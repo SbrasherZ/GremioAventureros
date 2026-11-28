@@ -81,3 +81,25 @@ Bajada con la aprobación del autor («Si, descargalo y veamos como queda») des
 
 
 Sin descargas nuevas (2026-11-27): `Resources/Personajes/ropa_interior/{punto,nylon}_detalle.png` salen del relieve 2k de «Jersey Melange» y «Cotton Jersey»; `{raso,lino}_detalle.png`, `lino_normal.jpg` y el `raso_normal.jpg` en 2k, de «Crepe Satin» y «Rough Linen» 2k (todos Poly Haven, CC0). Los arma `herramientas/ropa_interior_texturas.py`.
+
+## Superficies 2K de edificios, muebles y suelo (2026-11-27)
+Bajadas con la aprobación del autor (que edificios y entorno dejen de verse dibujados por código) desde la API pública de Poly Haven (`https://api.polyhaven.com/files/<id>`, archivos en dl.polyhaven.org): color, normal OpenGL, rugosidad y AO, JPG 2k (2048 px). Poly Haven publica todo como CC0. Originales en `herramientas/blender/descargas/edificios/<id>/` (fuera de git); `herramientas/pbr_edificios.py` los empaqueta en `Juego/Assets/Resources/Terceros/Edificios/<id>/` (`_base.jpg` gris con el AO horneado, `_nor.jpg`, `_mask.png` con la suavidad en alfa). Los carga `Game/PbrSets.cs` y los importa `Editor/BuildingAssetImport.cs`.
+
+| Fecha | Recurso | Origen | Licencia | Resolución | Para qué |
+|---|---|---|---|---|---|
+| 2026-11-27 | «Oak Veneer 01» (`oak_veneer_01`; Jenelle van Heerden) | https://polyhaven.com/a/oak_veneer_01 | CC0 | 2k | Veta: madera de muebles, madera pintada, cofres |
+| 2026-11-27 | «Rough Wood» (`rough_wood`; Rob Tuytel) | https://polyhaven.com/a/rough_wood | CC0 | 2k | Viga: madera oscura del estilo (vigas, marcos, patas) |
+| 2026-11-27 | «Bark Willow» (`bark_willow`; Dario Barresi, Dimitrios Savva) | https://polyhaven.com/a/bark_willow | CC0 | 2k | Corteza: troncos del bosque |
+| 2026-11-27 | «Wooden Planks» (`wooden_planks`; Dario Barresi, Charlotte Baglioni) | https://polyhaven.com/a/wooden_planks | CC0 | 2k | Tablones: pisos y tablas del estilo |
+| 2026-11-27 | «Weathered Planks» (`weathered_planks`; Dario Barresi, Dimitrios Savva) | https://polyhaven.com/a/weathered_planks | CC0 | 2k | Tablas: paredes de madera de las casas |
+| 2026-11-27 | «Plastered Wall» (`plastered_wall`; Amal Kumar) | https://polyhaven.com/a/plastered_wall | CC0 | 2k | Revoque: paredes, papel, roca y cielorraso de cripta |
+| 2026-11-27 | «Stone Brick Wall 001» (`stone_brick_wall_001`; Dimitrios Savva, Rico Cilliers) | https://polyhaven.com/a/stone_brick_wall_001 | CC0 | 2k | Sillares: muros de piedra, cripta, portón, bordillos |
+| 2026-11-27 | «Cobblestone Floor 08» (`cobblestone_floor_08`; Rob Tuytel) | https://polyhaven.com/a/cobblestone_floor_08 | CC0 | 2k | Adoquines: plaza y explanada |
+| 2026-11-27 | «Large Floor Tiles 02» (`large_floor_tiles_02`; Rob Tuytel) | https://polyhaven.com/a/large_floor_tiles_02 | CC0 | 2k | Losas del piso de la cripta |
+| 2026-11-27 | «Dirt Floor» (`dirt_floor`; eye-candy.xyz) | https://polyhaven.com/a/dirt_floor | CC0 | 2k | Tierra: arena y tierra del patio y del gremio, calles y camino de tierra |
+| 2026-11-27 | «Leafy Grass» (`leafy_grass`; Charlotte Baglioni) | https://polyhaven.com/a/leafy_grass | CC0 | 2k | Pasto del parque del gremio |
+| 2026-11-27 | «Clay Roof Tiles 02» (`clay_roof_tiles_02`; Amal Kumar) | https://polyhaven.com/a/clay_roof_tiles_02 | CC0 | 2k | Tejas: techos del estilo |
+| 2026-11-27 | «Roof Slates 03» (`roof_slates_03`; Rob Tuytel) | https://polyhaven.com/a/roof_slates_03 | CC0 | 2k | Pizarra: techos oscuros (RoofKind 2) |
+| 2026-11-27 | «Thatch Roof Angled» (`thatch_roof_angled`; Rob Tuytel, Dimitrios Savva) | https://polyhaven.com/a/thatch_roof_angled | CC0 | 2k | Paja: techos de paja (RoofKind 3) |
+| 2026-11-27 | «Medieval Red Brick» (`medieval_red_brick`; Rob Tuytel) | https://polyhaven.com/a/medieval_red_brick | CC0 | 2k | Ladrillo: chimeneas de las casas |
+| 2026-11-27 | «Rough Linen» (`rough_linen`; ya descargado a 2k, ver la tabla del kit de armaduras; sin AO) | https://polyhaven.com/a/rough_linen | CC0 | 2k | Tejido: telas de muebles, toldos, estandartes, sacos |

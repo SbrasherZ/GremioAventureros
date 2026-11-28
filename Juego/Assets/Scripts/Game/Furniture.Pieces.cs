@@ -21,7 +21,7 @@ public static partial class Furniture
     static Vector2 V(float r, float y) => new Vector2(r, y);
     static readonly Vector3 Up = Vector3.up;
 
-    public static Finish Tinted(Color c, Texture2D texture, float tile, float smooth) => new Finish(MaterialFor(c, 0, Color.black, false, texture, smooth), tile);
+    public static Finish Tinted(Color c, Texture2D texture, float tile, float smooth) => new Finish(MaterialFor(c, 0, Color.black, false, texture, smooth), PbrSets.Tile(texture, tile));
     static Finish Book(int i) => Plain(BookColors[i], 0, 0.35f);
     static Finish PaperOf(int i) => Tinted(PaperColors[i], Plaster, 0.5f, 0.05f);
     static Finish Dim(Finish f, Color c) => Tinted(c * 0.6f, Weave, f.Tile, 0.05f);

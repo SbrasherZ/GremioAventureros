@@ -275,7 +275,7 @@ public static class GuildSiteModels
     static void BuildPark(FurnitureKit k, List<(Vector3 center, Vector3 size)> colliders)
     {
         var s = k.S;
-        var grass = Furniture.Tinted(GrassColor, Furniture.Plaster, 1.6f, 0.05f);
+        var grass = Furniture.Tinted(GrassColor, Furniture.Grass, 1.6f, 0.05f);
         var hedge = Furniture.Tinted(HedgeColor, Furniture.Weave, 0.5f, 0.05f);
         var leafDark = Furniture.Tinted( Color.Lerp(HedgeColor, GrassColor, 0.45f), Furniture.Weave, 0.6f, 0.05f);
         var leafLight = Furniture.Tinted(LeafLightColor, Furniture.Weave, 0.6f, 0.05f);
@@ -674,8 +674,8 @@ public static class GuildSiteModels
     static void BuildTrainingGround(FurnitureKit k, List<(Vector3 center, Vector3 size)> colliders)
     {
         var s = k.S;
-        var sand = Furniture.Tinted(SandColor, Furniture.Plaster, 1.5f, 0.05f);
-        var ringSand = Furniture.Tinted(SandRingColor, Furniture.Plaster, 1.2f, 0.05f);
+        var sand = Furniture.Tinted(SandColor, Furniture.Dirt, 1.5f, 0.05f);
+        var ringSand = Furniture.Tinted(SandRingColor, Furniture.Dirt, 1.2f, 0.05f);
         var straw = Furniture.Tinted(StrawColor, Furniture.Weave, 0.35f, 0.05f);
         var rope = Furniture.Plain(LinenColor);
         var leather = Furniture.Plain(LeatherColor, 0f, 0.25f);
@@ -1052,7 +1052,7 @@ public static class GuildSiteModels
     static void BuildUnderConstruction(FurnitureKit k, List<(Vector3 center, Vector3 size)> colliders)
     {
         var s = k.S;
-        var dirt = Furniture.Tinted(WorkPadColor, Furniture.Plaster, 1.5f, 0.04f);
+        var dirt = Furniture.Tinted(WorkPadColor, Furniture.Dirt, 1.5f, 0.04f);
 
         // Work pad inside the foundation outline.
         k.Box(dirt, new Vector3(0f, 0.018f, 0f), new Vector3(8.20f, 0.036f, 8.20f));

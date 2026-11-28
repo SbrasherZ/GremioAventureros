@@ -45,7 +45,8 @@ public static class ProceduralMesh
         m = new Material(lit) { color = color };
         m.SetFloat("_Metallic", metallic);
         m.SetFloat("_Smoothness", smoothness >= 0 ? smoothness : metallic > 0 ? 0.75f : 0.25f);
-        if (texture) m.SetTexture("_BaseMap", texture);
+        // A code-drawn texture with a scanned set to its name gets the set's maps (metal keeps the drawn one: the set's mask has none).
+        if (texture && !(metallic == 0 && PbrSets.Apply(m, texture))) m.SetTexture("_BaseMap", texture);
         if (glow != Color.black)
         {
             m.EnableKeyword("_EMISSION");

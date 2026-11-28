@@ -56,7 +56,7 @@ public sealed class FurnitureStyle
         };
         var darkWood = Color.Lerp(Woods[dark], Color.black, 0.35f);
         s.Wood = Textured(Woods[wood], Furniture.Grain, 1f, 0.3f);
-        s.DarkWood = Textured(darkWood, Furniture.Grain, 1f, 0.25f);
+        s.DarkWood = Textured(darkWood, Furniture.Timber, 1f, 0.25f);
         s.Planks = Textured(Color.Lerp(Woods[wood], Woods[dark], 0.3f), Furniture.Boards, 2f, 0.2f);
         s.Stone = Textured(Stones[r.Next(Stones.Length)], Furniture.Masonry, 2f, 0.1f);
         s.Plaster = Textured(Plasters[r.Next(Plasters.Length)], Furniture.Plaster, 2f, 0.05f);
@@ -73,7 +73,7 @@ public sealed class FurnitureStyle
         return Cache[seed] = s;
     }
 
-    static Finish Textured(Color c, Texture2D texture, float tile, float smooth) => new Finish(MaterialFor(c, 0, Color.black, false, texture, smooth), tile);
+    static Finish Textured(Color c, Texture2D texture, float tile, float smooth) => new Finish(MaterialFor(c, 0, Color.black, false, texture, smooth), PbrSets.Tile(texture, tile));
 }
 
 public static partial class Furniture
@@ -222,6 +222,27 @@ public static partial class Furniture
         if (Mathf.Repeat(u, 32) < 2) return 0.35f;
         return 0.55f + 0.35f * (y % 32) / 32f * (0.8f + 0.2f * Hash(row * 9 + (int)(u / 32), 2));
     });
+
+    // The same drawings under other names. PbrSets gives each name its own scanned surface (timber, bark, cobbles...);
+    // without the scans they look like the texture they copy.
+    static Texture2D timber, bark, siding, cobbles, dirt, grass, slates, straw, bricks;
+    public static Texture2D Timber => timber ? timber : timber = Alias(Grain, "Viga");
+    public static Texture2D Bark => bark ? bark : bark = Alias(Grain, "Corteza");
+    public static Texture2D Siding => siding ? siding : siding = Alias(Boards, "Tablas");
+    public static Texture2D Cobbles => cobbles ? cobbles : cobbles = Alias(Masonry, "Adoquines");
+    public static Texture2D Dirt => dirt ? dirt : dirt = Alias(Plaster, "Tierra");
+    public static Texture2D Grass => grass ? grass : grass = Alias(Plaster, "Pasto");
+    public static Texture2D Slates => slates ? slates : slates = Alias(Shingles, "Pizarra");
+    public static Texture2D Straw => straw ? straw : straw = Alias(Grain, "Paja");
+    public static Texture2D Bricks => bricks ? bricks : bricks = Alias(Masonry, "Ladrillo");
+
+    static Texture2D Alias(Texture2D source, string name)
+    {
+        var t = new Texture2D(source.width, source.height, TextureFormat.RGBA32, true) { name = name, wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Bilinear, anisoLevel = 4 };
+        t.SetPixels32(source.GetPixels32());
+        t.Apply();
+        return t;
+    }
 
     static Texture2D Make(string name, int size, System.Func<int, int, float> value)
     {

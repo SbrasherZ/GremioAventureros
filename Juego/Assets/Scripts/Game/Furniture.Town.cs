@@ -20,7 +20,7 @@ public static partial class Furniture
         new Color(0.20f, 0.36f, 0.24f), new Color(0.18f, 0.28f, 0.48f), new Color(0.56f, 0.16f, 0.12f), new Color(0.48f, 0.38f, 0.16f),
         new Color(0.26f, 0.42f, 0.46f), new Color(0.40f, 0.22f, 0.30f),
     };
-    static readonly Color Thatch = new Color(0.72f, 0.60f, 0.36f), Hedge = new Color(0.20f, 0.38f, 0.16f), Soil = new Color(0.36f, 0.25f, 0.16f);
+    static readonly Color ChimneyBrick = new Color(0.72f, 0.46f, 0.38f), Thatch = new Color(0.72f, 0.60f, 0.36f), Hedge = new Color(0.20f, 0.38f, 0.16f), Soil = new Color(0.36f, 0.25f, 0.16f);
     static readonly Color[] Blooms = { new Color(0.85f, 0.20f, 0.25f), new Color(0.95f, 0.80f, 0.25f), new Color(0.65f, 0.35f, 0.80f), new Color(0.95f, 0.95f, 0.92f) };
 
     // What a seed decides about a house, the same at every stage so it keeps its looks as it grows. The tier (0 cottage,
@@ -358,7 +358,7 @@ public static partial class Furniture
     // Shared materials for one house: the guild's woods, stone and roof, with this house's plaster tint and paint.
     sealed class HouseFinishes
     {
-        public readonly Finish Wall, Upper, Roof, Paint, Window, Frame, Stone, Quoin, Wood, Planks, Metal;
+        public readonly Finish Wall, Upper, Roof, Paint, Window, Frame, Stone, Quoin, Wood, Planks, Metal, Chimney;
         public HouseFinishes(FurnitureStyle s, HouseLayout L)
         {
             var plaster = Tinted(Color.Lerp(s.Plaster.Material.color, HouseTints[L.Tint], 0.6f), Plaster, 2f, 0.05f);
@@ -367,11 +367,12 @@ public static partial class Furniture
             Wood = s.Wood;
             Planks = s.Planks;
             Metal = s.Metal;
+            Chimney = Tinted(ChimneyBrick, Bricks, 2f, 0.1f);
             Frame = s.DarkWood;
-            Wall = L.Walls == 1 ? Tinted(Color.Lerp(s.Wood.Material.color, Color.black, 0.12f), Boards, 2f, 0.2f) : L.Walls == 2 ? s.Stone : plaster;
+            Wall = L.Walls == 1 ? Tinted(Color.Lerp(s.Wood.Material.color, Color.black, 0.12f), Siding, 2f, 0.2f) : L.Walls == 2 ? s.Stone : plaster;
             Upper = L.Walls == 1 || L.District == District.Noble ? Wall : plaster;
-            Roof = L.RoofKind == 2 ? Tinted(Color.Lerp(s.Roof.Material.color, Color.black, 0.3f), Shingles, 2f, 0.15f)
-                : L.RoofKind == 3 ? Tinted(Thatch, Grain, 0.7f, 0.05f) : s.Roof;
+            Roof = L.RoofKind == 2 ? Tinted(Color.Lerp(s.Roof.Material.color, Color.black, 0.3f), Slates, 2f, 0.15f)
+                : L.RoofKind == 3 ? Tinted(Thatch, Straw, 0.7f, 0.05f) : s.Roof;
             Paint = Tinted(Paints[L.Paint], Grain, 1f, 0.3f);
             Window = WindowDark;
         }
@@ -704,8 +705,8 @@ public static partial class Furniture
             float z = L.Roof == 1 ? L.Z + L.D * 0.22f : L.Z + L.D * 0.12f;
             float chimneyBottom = open ? L.WallTop : L.WallTop - 0.4f;
             float chimneyTop = ridgeY + 0.7f;
-            k.Box(f.Stone, new Vector3(x, (chimneyBottom + chimneyTop) * 0.5f, z), new Vector3(0.6f, chimneyTop - chimneyBottom, 0.6f));
-            k.Box(f.Stone, new Vector3(x, ridgeY + 0.76f, z), new Vector3(0.74f, 0.12f, 0.74f));
+            k.Box(f.Chimney, new Vector3(x, (chimneyBottom + chimneyTop) * 0.5f, z), new Vector3(0.6f, chimneyTop - chimneyBottom, 0.6f));
+            k.Box(f.Chimney, new Vector3(x, ridgeY + 0.76f, z), new Vector3(0.74f, 0.12f, 0.74f));
             k.Box(k.S.Soot, new Vector3(x, ridgeY + 0.83f, z), new Vector3(0.36f, 0.03f, 0.36f));
         }
         Door(k, f, L, !open);
@@ -1570,7 +1571,7 @@ public static partial class Furniture
     {
         var k = new FurnitureKit(4242, style);
         var s = style;
-        var cobbles = Tinted(Color.Lerp(s.Stone.Material.color, new Color(0.55f, 0.55f, 0.55f), 0.5f), Masonry, 0.9f, 0.1f);
+        var cobbles = Tinted(Color.Lerp(s.Stone.Material.color, new Color(0.55f, 0.55f, 0.55f), 0.5f), Cobbles, 0.9f, 0.1f);
         var kerb = Tinted(Color.Lerp(s.Stone.Material.color, Color.black, 0.25f), Masonry, 1.5f, 0.1f);
         float doorX = entranceCenter.x, doorZ = entranceCenter.z;
         float plazaCenterZ = PlazaCenterZ(entranceCenter);

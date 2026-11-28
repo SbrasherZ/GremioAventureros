@@ -1020,8 +1020,8 @@ public static class ForestVisuals
         return new Palette
         {
             Style = style,
-            Trunk = MaterialFor(ForestGameTuning.TrunkColor, 0f, Color.black, false, Furniture.Grain, 0.15f),
-            PineTrunk = MaterialFor(ForestGameTuning.PineTrunkColor, 0f, Color.black, false, Furniture.Grain, 0.15f),
+            Trunk = MaterialFor(ForestGameTuning.TrunkColor, 0f, Color.black, false, Furniture.Bark, 0.15f),
+            PineTrunk = MaterialFor(ForestGameTuning.PineTrunkColor, 0f, Color.black, false, Furniture.Bark, 0.15f),
             RockA = MaterialFor(ForestGameTuning.RockColorA, 0f, Color.black, false, Furniture.Plaster, 0.10f),
             RockB = MaterialFor(ForestGameTuning.RockColorB, 0f, Color.black, false, Furniture.Plaster, 0.10f),
             Undergrowth = Mat(ForestGameTuning.UndergrowthColor, 0.08f),

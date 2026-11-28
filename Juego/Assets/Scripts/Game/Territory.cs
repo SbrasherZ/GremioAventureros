@@ -228,7 +228,7 @@ public class Territory : MonoBehaviour
     {
         cobbleMat = Furniture.Tinted(
             Color.Lerp(townStyle.Stone.Material.color, new Color(0.55f, 0.55f, 0.55f), 0.5f),
-            Furniture.Masonry, 0.9f, 0.1f).Material;
+            Furniture.Cobbles, 0.9f, 0.1f).Material;
         troddenRoadMat = MaterialFor(Color.white, 0f, Color.black, false, GuildBootstrap.SharedRoadTexture, 0.04f);
         plainDirtMat = MaterialFor(Color.white, 0f, Color.black, false, PlainDirtTexture(), 0.04f);
         stoneBorderMat = townStyle.Stone.Material;

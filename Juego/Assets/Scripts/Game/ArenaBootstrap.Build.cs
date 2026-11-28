@@ -17,8 +17,8 @@ public sealed partial class ArenaBootstrap
         var style = FurnitureStyle.FromSeed(YardSeed);
         var root = new GameObject("Patio").transform;
         var k = new FurnitureKit(YardSeed, style);
-        var earth = Furniture.Tinted(new Color(0.62f, 0.5f, 0.36f), Furniture.Plaster, 3f, 0.05f);
-        var sand = Furniture.Tinted(new Color(0.86f, 0.76f, 0.56f), Furniture.Plaster, 2f, 0.05f);
+        var earth = Furniture.Tinted(new Color(0.62f, 0.5f, 0.36f), Furniture.Dirt, 3f, 0.05f);
+        var sand = Furniture.Tinted(new Color(0.86f, 0.76f, 0.56f), Furniture.Dirt, 2f, 0.05f);
         k.Box(earth, new Vector3(0, -0.05f, 0), new Vector3(80, 0.1f, 80));
         k.Box(style.Stone, new Vector3(0, -0.04f, 0), new Vector3(2 * Wall, 0.1f, 2 * Wall));
         k.Shape(sand, k.Temp(Lathe(new[] { new Vector2(Half + 0.3f, 0), new Vector2(Half + 0.2f, 0.02f), new Vector2(0, 0.025f) }, 48)), Vector3.zero);
