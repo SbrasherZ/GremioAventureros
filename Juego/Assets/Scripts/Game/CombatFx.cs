@@ -5,7 +5,7 @@ using static ProceduralMesh;
 
 // What makes a hit feel like one, done cheaply by code: hit-stop, sparks, element auras, ground markers for telegraphs,
 // and a handful of tiny sounds synthesized at start (no imported audio). One per arena.
-public sealed class CombatFx : MonoBehaviour
+public sealed partial class CombatFx : MonoBehaviour
 {
     public bool HitStopEnabled = true;
     float stopUntil, savedScale = 1;
@@ -76,6 +76,7 @@ public sealed class CombatFx : MonoBehaviour
         if (stopping && Time.unscaledTime >= stopUntil) { Time.timeScale = savedScale; stopping = false; }
         TickFistRays(Time.deltaTime);
         TickGroundPools(Time.deltaTime);
+        TickSkillFx(Time.deltaTime);
     }
 
     void OnDestroy()
@@ -87,6 +88,7 @@ public sealed class CombatFx : MonoBehaviour
         for (int i = 0; i < groundPools.Count; i++)
             if (groundPools[i].Marker) Destroy(groundPools[i].Marker.gameObject);
         groundPools.Clear();
+        ClearSkillFx();
         sparks = dust = flash = gel = null;
         source = ambienceSource = null;
     }
@@ -267,6 +269,7 @@ public sealed class CombatFx : MonoBehaviour
         if (slime) Emit(gel, at, dir + Vector3.up * 0.5f, heavy ? 16 : 9, 3.5f, 0.07f, 0.6f, 0.6f);
         else Emit(sparks, at, dir, heavy ? 18 : 10, heavy ? 6 : 4.5f, 0.035f, 0.3f, 0.5f);
         Emit(dust, at - Vector3.up * 0.3f, Vector3.up, heavy ? 6 : 3, 1.2f, 0.08f, 0.5f, 0.8f);
+        if (element != Element.None) ElementBurst(at, dir, ElementColor(element), heavy);
         Play(slime ? sSlosh : sThud, heavy ? 1f : 0.75f, heavy ? 0.8f : Random.Range(0.95f, 1.1f));
     }
 
@@ -351,6 +354,7 @@ public sealed class CombatFx : MonoBehaviour
         Element.Lightning => new Color(1f, 0.92f, 0.3f),
         Element.Nature => new Color(0.45f, 0.95f, 0.25f),
         Element.Dark => DarkTint,
+        Element.Light => LightTint,
         _ => Color.white,
     };
 

@@ -84,6 +84,119 @@ public sealed class FirstPersonRig : MonoBehaviour
     static readonly Vector3 FocusEdge = V(-1, 0, 0.25f); // a grimoire's cover (its -z) toward the eye
     static readonly Vector3[] Elbow = { new Vector3(0.42f, -0.72f, 0.05f), new Vector3(-0.42f, -0.72f, 0.05f) };
 
+    // ---------- The light combo by weapon family ----------
+
+    // One-handed swords, sabres and katanas keep Light. A weapon pointing forward shows its flat with PointEdge.
+    static readonly Vector3 PointEdge = V(-0.3f, -1, 0);
+    // Dagger, reversed grip (the blade comes out under the fist): a stab down from the shoulder, a cross cut back from the
+    // left, a straight jab with the point.
+    static readonly Swing[] DaggerCombo =
+    {
+        new Swing(P(0.28f, 0.04f, 0.34f, V(0.15f, -0.45f, 0.88f), V(0, 0.6f, 0.5f)),
+                  P(0.06f, -0.12f, 0.62f, V(-0.1f, -0.85f, 0.5f), V(0, 0.4f, 0.9f)),
+                  P(0f, -0.3f, 0.5f, V(-0.2f, -0.95f, 0.15f), V(0, 0.2f, 1))),
+        new Swing(P(-0.08f, -0.02f, 0.4f, V(-0.75f, -0.3f, 0.55f), V(0.3f, 0.6f, 0.7f)),
+                  P(0.1f, -0.1f, 0.62f, V(0.5f, -0.4f, 0.75f), V(0.6f, 0.5f, -0.4f)),
+                  P(0.3f, -0.2f, 0.45f, V(0.9f, -0.3f, 0.2f), V(0.2f, 0.9f, 0.2f))),
+        new Swing(P(0.24f, -0.2f, 0.3f, V(0, 0.1f, 1), PointEdge),
+                  P(0.08f, -0.1f, 0.72f, V(-0.05f, 0.05f, 1), PointEdge),
+                  P(0.1f, -0.14f, 0.62f, V(0, 0.1f, 1), PointEdge)),
+    };
+    // Spear and rapier: a level thrust from the hip, one down from the shoulder, a long rising lunge.
+    static readonly Swing[] ThrustCombo =
+    {
+        new Swing(P(0.26f, -0.2f, 0.24f, V(-0.05f, 0.08f, 1), PointEdge),
+                  P(0.1f, -0.14f, 0.74f, V(-0.08f, 0.02f, 1), PointEdge),
+                  P(0.12f, -0.16f, 0.66f, V(-0.05f, 0.05f, 1), PointEdge)),
+        new Swing(P(0.28f, 0.02f, 0.22f, V(-0.1f, -0.12f, 1), PointEdge),
+                  P(0.08f, -0.06f, 0.74f, V(-0.1f, -0.2f, 1), PointEdge),
+                  P(0.1f, -0.1f, 0.64f, V(-0.08f, -0.15f, 1), PointEdge)),
+        new Swing(P(0.22f, -0.32f, 0.2f, V(0, 0.25f, 1), PointEdge),
+                  P(0.04f, -0.16f, 0.8f, V(-0.05f, 0.12f, 1), PointEdge),
+                  P(0.06f, -0.18f, 0.7f, V(-0.03f, 0.15f, 1), PointEdge)),
+    };
+    // Mace, axe and hammer: chops, from over the right shoulder, from over the left, and straight down the middle.
+    static readonly Swing[] ChopCombo =
+    {
+        new Swing(P(0.26f, 0.14f, 0.3f, V(0.2f, 0.8f, -0.55f), V(0, 0.6f, 0.8f)),
+                  P(0.14f, -0.08f, 0.6f, V(-0.1f, 0.1f, 1), V(0, -1, 0.1f)),
+                  P(0.08f, -0.4f, 0.46f, V(-0.1f, -0.8f, 0.55f), V(0, -0.55f, -0.8f))),
+        new Swing(P(-0.08f, 0.14f, 0.32f, V(-0.5f, 0.75f, -0.4f), V(0.5f, 0.4f, 0.7f)),
+                  P(0.06f, -0.08f, 0.6f, V(0.3f, 0.1f, 0.95f), V(0.3f, -0.95f, 0)),
+                  P(0.28f, -0.38f, 0.44f, V(0.45f, -0.75f, 0.45f), V(0.2f, -0.6f, -0.75f))),
+        Light[2],
+    };
+    // Gauntlets: jab, cross, hook. Keyed for the right fist; the left one throws the jab and the hook mirrored.
+    static readonly Swing[] FistCombo =
+    {
+        new Swing(P(0.2f, -0.2f, 0.36f, V(0.1f, 1, 0.1f), V(0, 0, 1)),
+                  P(0.06f, -0.1f, 0.74f, V(-0.2f, 0.95f, 0.2f), V(0, 0, 1)),
+                  P(0.12f, -0.14f, 0.6f, V(-0.1f, 1, 0.15f), V(0, 0, 1))),
+        new Swing(P(0.3f, -0.16f, 0.26f, V(0.3f, 0.9f, 0), V(0.2f, 0, 1)),
+                  P(-0.02f, -0.08f, 0.78f, V(-0.5f, 0.8f, 0.2f), V(-0.1f, 0, 1)),
+                  P(-0.06f, -0.14f, 0.62f, V(-0.5f, 0.8f, 0.1f), V(-0.1f, 0, 1))),
+        new Swing(P(0.42f, -0.14f, 0.36f, V(0.2f, 0.9f, -0.2f), V(-0.6f, 0, 0.8f)),
+                  P(0f, -0.1f, 0.56f, V(-0.3f, 0.9f, 0.1f), V(-1, 0, 0.2f)),
+                  P(-0.22f, -0.14f, 0.44f, V(-0.4f, 0.85f, -0.1f), V(-0.9f, 0, -0.3f))),
+    };
+    // Two-handed blades: a wide level arc from the right, the same back from the left, then down the middle.
+    static readonly Swing GreatWide = new Swing(P(0.42f, -0.04f, 0.3f, V(0.9f, 0.35f, -0.25f), V(-0.3f, 0.2f, 0.9f)),
+                  P(0.02f, -0.14f, 0.6f, V(-0.5f, 0.12f, 0.86f), V(-0.8f, -0.3f, -0.4f)),
+                  P(-0.38f, -0.24f, 0.36f, V(-0.95f, -0.1f, -0.25f), V(-0.2f, -0.9f, 0.3f)));
+    static readonly Swing[] GreatCombo = { GreatWide, GreatWide.Mirrored, Light[2] };
+    // Skills' own motions: the weapon tucked back and the arm barging across (a charge), the shield punched out, a throw.
+    static readonly Swing Barge = new Swing(P(0.36f, -0.28f, 0.3f, V(0.4f, 0.6f, -0.7f), V(-0.5f, -0.5f, 0.7f)),
+                  P(0.1f, -0.2f, 0.5f, V(-0.7f, 0.6f, 0.3f), V(-0.3f, -0.3f, 0.9f)),
+                  P(0f, -0.26f, 0.46f, V(-0.8f, 0.5f, 0.1f), V(-0.2f, -0.5f, 0.85f)));
+    static readonly Swing ShieldPunch = new Swing(BlockShield, BlockShield.Shifted(V(0.08f, 0.06f, 0.2f)), BlockShield.Shifted(V(0.05f, 0.02f, 0.1f)));
+    static readonly Swing Throw = new Swing(P(0.3f, 0.1f, 0.26f, V(0.1f, 0.7f, -0.7f), V(0, 0.7f, 0.7f)),
+                  P(0.12f, 0f, 0.68f, V(-0.05f, 0.2f, 1), V(0, -1, 0.2f)),
+                  P(0.08f, -0.3f, 0.5f, V(-0.1f, -0.6f, 0.8f), V(0, -0.8f, -0.6f)));
+
+    // Both hands on one grip: every two-handed weapon but a pair of gauntlets, one on each fist.
+    bool SharedGrip => loadout.IsTwoHanded && loadout.MainProfile.Family != WeaponFamily.Gauntlets;
+
+    static Swing[] ComboOf(Loadout l) => l.MainProfile.Family switch
+    {
+        WeaponFamily.Dagger => DaggerCombo,
+        WeaponFamily.Spear or WeaponFamily.Rapier => ThrustCombo,
+        WeaponFamily.Mace or WeaponFamily.Axe => ChopCombo,
+        WeaponFamily.Gauntlets => FistCombo,
+        _ => l.IsTwoHanded && l.MainProfile.Family is WeaponFamily.Sword or WeaponFamily.Katana ? GreatCombo : Light,
+    };
+
+    // A skill's own swing where its recipe asks for one, else null (the weapon's combo, alternating). step: which of its hits.
+    static Swing? SkillSwing(string id, int step, bool dual) => id switch
+    {
+        "wide_slash" or "low_sweep" => GreatWide,
+        "steel_whirl" => step % 2 == 0 || dual ? GreatWide : GreatWide.Mirrored, // two weapons: the off hand mirrors it by itself
+        "double_stab" => ThrustCombo[step % 2],
+        "knuckle_burst" => FistCombo[step % 2],
+        "rift_palm" => FistCombo[1],
+        "shoulder_charge" or "shield_slam" => Barge,
+        "iron_stomp" => Light[2],
+        "advantage_leap" => DaggerCombo[1],
+        "thrown_dagger" => Throw,
+        _ => (Swing?)null,
+    };
+
+    static Swing? HeavySkillSwing(string id) => id switch
+    {
+        "ambush" => DaggerCombo[0],
+        "fist_path" => FistCombo[1],
+        _ => (Swing?)null,
+    };
+
+    // Which of a cast's swings is playing, from 0. SkillCast shows only its clock, so this undoes
+    // FirstHit = hitAt × swing + prep and Length = prep + Hits × swing.
+    static int CastSwing(SkillCast c, float hitAt)
+    {
+        if (c.Hits <= 1) return 0;
+        float swing = (c.Length - c.FirstHit) / (c.Hits - hitAt);
+        float prep = c.Length - c.Hits * swing;
+        return Mathf.Clamp(Mathf.FloorToInt((c.Time - prep) / swing), 0, c.Hits - 1);
+    }
+
     ArenaPlayer player;
     Loadout loadout;
     readonly Transform[] hands = new Transform[2], forearms = new Transform[2], held = new Transform[2];
@@ -182,6 +295,14 @@ public sealed class FirstPersonRig : MonoBehaviour
         if (loadout == null || player == null) return;
         var p = player;
         var (right, left) = Compute(p);
+        if (gestureAge < GestureSeconds)
+        {
+            gestureAge += dt;
+            float w = p.Current == ArenaPlayer.Action.Idle ? Ease(gestureAge / GestureRise) * Ease((GestureSeconds - gestureAge) / GestureFall) : 0;
+            right = Pose.Lerp(right, gesturePose, w);
+            if (SharedGrip) left = new Pose(right.Pos - right.Blade * 0.13f, right.Blade, right.Edge);
+            else if (gestureShield && loadout.HasShield) left = Pose.Lerp(left, BlockShield, w);
+        }
 
         // Walking bob, a lag against the turn, a jolt when hit.
         float speed = p.HorizontalSpeed;
@@ -247,9 +368,20 @@ public sealed class FirstPersonRig : MonoBehaviour
         {
             case ArenaPlayer.Action.Swing:
             {
-                // Dual wield: the off hand cuts with the mirror of the forehand.
-                int hand = l.HandFor(p.ComboStep);
-                var keys = hand == 1 ? Light[0] : Light[p.ComboStep % Light.Length];
+                // The combo of the weapon's family; a skill alternates its hits through it, or plays its own swing.
+                var combo = ComboOf(l);
+                var cast = p.Cast;
+                int step = cast != null ? CastSwing(cast, CombatTuning.LightHitAt) : p.ComboStep;
+                if (cast != null && cast.Recipe.Id == "shield_slam" && l.HasShield)
+                {
+                    off = SwingPose(ShieldPunch, t, CombatTuning.LightWindup, CombatTuning.LightHitAt, RestShield);
+                    break;
+                }
+                // Bare fists alternate by themselves (the left jabs and hooks, the right crosses); two weapons, by the loadout's rule,
+                // and the off hand of two blades cuts with the mirror of the forehand.
+                int hand = combo == FistCombo && !l.HasShield ? (step % 3 == 1 ? 0 : 1) : l.HandFor(step);
+                var keys = cast != null && SkillSwing(cast.Recipe.Id, step, l.IsDual) is Swing own ? own
+                    : hand == 1 && combo == Light ? Light[0] : combo[step % combo.Length];
                 var swing = SwingPose(keys, t, CombatTuning.LightWindup, CombatTuning.LightHitAt, RestMain);
                 if (hand == 1) off = swing.Mirrored;
                 else main = swing;
@@ -268,7 +400,7 @@ public sealed class FirstPersonRig : MonoBehaviour
             }
             case ArenaPlayer.Action.Heavy:
             {
-                var heavy = HeavyFrom(p.HeavyArc);
+                var heavy = p.Cast != null && HeavySkillSwing(p.Cast.Recipe.Id) is Swing special ? special : HeavyFrom(p.HeavyArc);
                 main = SwingPose(heavy, t, 0.22f, CombatTuning.HeavyHitAt, RestMain);
                 if (l.IsDual) off = SwingPose(heavy, Mathf.Clamp01(t + 0.04f), 0.22f, CombatTuning.HeavyHitAt, RestMain).Mirrored; // the off hand leads
             }
@@ -291,7 +423,7 @@ public sealed class FirstPersonRig : MonoBehaviour
                 if (l.IsDual) off = Pose.Lerp(off, P(-0.2f, -0.2f, 0.42f, V(1, 0.45f, 0.15f), V(0, 0.7f, 0.7f)), w);
             }
         }
-        if (l.IsTwoHanded)
+        if (SharedGrip)
         {
             // The off hand lower on the same grip.
             off = new Pose(main.Pos - main.Blade * 0.13f - main.Rotation * Vector3.right * 0.01f, main.Blade, main.Edge);
@@ -355,6 +487,33 @@ public sealed class FirstPersonRig : MonoBehaviour
         /* Wave    */ new Swing(RestFocus, P(-0.3f, -0.26f, 0.45f, V(0.05f, 1, 0.1f), V(0.2f, 0, 1)), RestFocus),
         /* Offer   */ new Swing(RestFocus, P(-0.28f, -0.3f, 0.48f, V(0.05f, 1, 0.1f), V(0.2f, 0, 1)), RestFocus),
     };
+    // ---------- Gestures of skills with no swing (a shout, a stance) ----------
+
+    const float GestureSeconds = 0.7f, GestureRise = 0.15f, GestureFall = 0.3f; // s: the whole gesture, getting there, coming back
+    static readonly Pose RaiseWeapon = P(0.24f, 0.16f, 0.42f, V(0.05f, 1, -0.12f), V(-0.3f, 0, 1));
+    static readonly Pose PlantWeapon = P(0.1f, -0.12f, 0.55f, V(0, -1, 0.1f), V(-0.2f, 0, 1));
+    static readonly Pose SweepHand = P(-0.05f, -0.08f, 0.42f, V(-0.8f, 0.5f, 0.2f), V(0, 0.5f, 0.85f));
+    float gestureAge = float.MaxValue;
+    Pose gesturePose;
+    bool gestureShield;
+
+    // A skill that resolves at once with no swing still moves the arm for a moment: the weapon raised for a shout or a buff,
+    // planted (and the shield brought up) for a stance, a sweep of the hand for the smoke, a hand held out to an ally.
+    public void PlayGesture(SkillRecipe r)
+    {
+        Pose? pose = r.Id switch
+        {
+            "iron_stance" => PlantWeapon,
+            "smoke_veil" => SweepHand,
+            "shield_riposte" or "fleeting_step" => (Pose?)null, // the guard and the dash are their own motion
+            _ => r.Shape == SkillShape.Ally ? CastHand[(int)Gesture.Offer].Hit : RaiseWeapon,
+        };
+        if (pose is not Pose g) return;
+        gesturePose = g;
+        gestureShield = r.Id == "iron_stance";
+        gestureAge = 0;
+    }
+
     const float StrikeTime = 0.12f;   // s, the last stretch of the wind-up: the hand snaps from wound up to the spell
     const float WindReach = 0.3f;     // s the hand takes to reach the wound-up pose; a longer preparation holds it there, trembling
     const float FollowTime = 0.15f;   // s the hand keeps moving after the spell lands, then it eases back to rest

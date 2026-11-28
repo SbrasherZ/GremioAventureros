@@ -870,6 +870,7 @@ public sealed class ArenaPlayer : MonoBehaviour
         Moved?.Invoke(Loadout.IsRanged ? PlayerMove.Shot : PlayerMove.Basic);
         AimAssist(pendingBlow.Reach);
         arena.Fx.Whoosh(0.9f + 0.1f * ComboStep);
+        if (!Loadout.IsRanged) arena.Fx.SwingArc(transform.position, Forward, pendingBlow.Reach, Loadout.MainProfile.Family, ComboStep, false, Loadout.IsTwoHanded, actionLength * CombatTuning.LightHitAt);
     }
 
     void Release(double now)
@@ -896,6 +897,7 @@ public sealed class ArenaPlayer : MonoBehaviour
         AimAssist(pendingBlow.Reach);
         Note?.Invoke($"pesado nivel {level}: {(magic ? "maná" : "resistencia")} −{cost:0}" + (flicked ? $" · {DisplayText.Of(releasedArc)}" : ""));
         arena.Fx.Whoosh(0.7f);
+        if (!Loadout.IsRanged) arena.Fx.SwingArc(transform.position, Forward, pendingBlow.Reach, Loadout.MainProfile.Family, 2, true, Loadout.IsTwoHanded, actionLength * CombatTuning.HeavyHitAt);
     }
 
     void Advance(float dt, double now, Mouse mouse)
@@ -1201,10 +1203,13 @@ public sealed class ArenaPlayer : MonoBehaviour
             arena.Fx.Parry(Rig.TipWorld(0));
         }
         float dash = r.Sum(SkillEffectKind.SelfDash);
+        if (dash != 0) arena.Fx.SpeedLines(transform.position, dash < 0 ? -Forward : Forward, Mathf.Abs(dash));
         if (r.Motion == SkillMotion.None)
         {
+            Rig.PlayGesture(r);
             if (r.InvulnerableDash && dash != 0)
             {
+                SkillFx(r, transform.position);
                 Blocking = false;
                 dodgeDir = dash < 0 ? -Forward : Forward;
                 Reset(Action.Dodge);
@@ -1267,16 +1272,22 @@ public sealed class ArenaPlayer : MonoBehaviour
     {
         if (r.Shape == SkillShape.Ally)
         {
-            ApplyAllySkill(AllyFor(r), r, SkillHeal(r, use));
+            var ally = AllyFor(r);
+            SkillFx(r, ally ? ally.transform.position : transform.position);
+            ApplyAllySkill(ally, r, SkillHeal(r, use));
             return;
         }
         if (r.Shape == SkillShape.Ground && (r.Has(SkillEffectKind.Heal) || r.Has(SkillEffectKind.Cleanse)))
         {
             var at = GroundPoint(r.Range * Passives.SkillRangeFactor);
             arena.Fx.AreaBurst(at + Vector3.up * 0.05f, r.Radius);
+            SkillFx(r, at);
             HealArea(r, at, use);
             return;
         }
+        // A blink shows its strike where it lands; a zone on the floor shows each pulse (TickPulses).
+        if (!r.Has(SkillEffectKind.BlinkBehind) && !(r.Shape == SkillShape.Ground && r.Interval > 0))
+            SkillFx(r, r.Shape == SkillShape.Ground ? GroundPoint(r.Range * Passives.SkillRangeFactor) : transform.position);
         ApplyRecipeGrants(r);
         foreach (var e in r.Effects)
         {
@@ -1302,7 +1313,10 @@ public sealed class ArenaPlayer : MonoBehaviour
         {
             if (mark && mark.Alive)
             {
+                arena.Fx.BlinkPuff(transform.position);
                 BlinkBehind(mark);
+                arena.Fx.BlinkPuff(transform.position);
+                SkillFx(r, mark.transform.position);
                 int hits = SkillHit(mark, r, SkillBlow(r, use), 0, transform.position, false);
                 if (hits > 0)
                 {
@@ -1341,6 +1355,14 @@ public sealed class ArenaPlayer : MonoBehaviour
             || r.Has(SkillEffectKind.Silence) || r.Has(SkillEffectKind.Stun) || r.Has(SkillEffectKind.Slow))
             HitShape(r, r.Shape is SkillShape.Area or SkillShape.Line ? transform.position : cam.position, use);
         if (SkillRules.IsDisplacement(r)) Passives.Repositioned(Time.timeAsDouble);
+    }
+
+    // This hit's effect (CombatFx.SkillStrike), the same call a third-person caster makes. target: where a Ground skill lands
+    // or the ally an Ally skill touches.
+    void SkillFx(SkillRecipe r, Vector3 target)
+    {
+        float reach = r.Shape == SkillShape.Melee ? CombatRules.Light(Loadout, 0).Reach : r.Range * Passives.SkillRangeFactor; // a leap's Range is its jump, not its cut
+        arena.Fx.SkillStrike(r, Cast != null && Cast.Recipe == r ? Cast.Landed - 1 : 0, transform.position, Forward, reach, target);
     }
 
     void ApplyRecipeGrants(SkillRecipe r)
@@ -1618,6 +1640,7 @@ public sealed class ArenaPlayer : MonoBehaviour
             {
                 if (r.Shape == SkillShape.Shot) { FireSkillShot(r, target, use); continue; }
                 if (r.Element != Element.Dark) arena.Fx.AreaBurst(at + Vector3.up * 0.05f, r.Radius);
+                arena.Fx.SkillStrike(r, pulse.Landed - 1, transform.position, Forward, r.Radius, at);
                 HitShape(r, at, use);
             }
             if (pulse.Done) pulses.RemoveAt(i);

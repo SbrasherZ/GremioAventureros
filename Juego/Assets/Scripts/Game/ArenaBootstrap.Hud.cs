@@ -77,6 +77,7 @@ public sealed partial class ArenaBootstrap
     public void Healed(ArenaEnemy target, float amount)
     {
         if (amount <= 0f) return;
+        Fx.HealMotes(target ? target.transform.position : Player.transform.position);
         string text = $"+{amount:0.#}";
         if (target) Floating(target, text, HealthGreen);
         else Floating(Player.transform.position + Player.Forward * 1.2f + Vector3.up * 0.4f, text, HealthGreen);

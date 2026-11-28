@@ -1982,6 +1982,7 @@ public sealed class ArenaEnemy : MonoBehaviour
             var travel = lungeTo - lungeFrom;
             travel.y = 0;
             if (travel.sqrMagnitude > MinDashClipTravel * MinDashClipTravel) body.Dash(travel, windup); // MoveAlong covers it over the wind-up
+            if (Attack.Recipe != null) arena.Fx.SpeedLines(lungeFrom, travel, travel.magnitude);
         }
         bool supportGround = IsSupportAttack(Attack) && IsGroundCast;
         if (supportGround && Step == 0) landing = healGroundPoint;
@@ -2092,10 +2093,12 @@ public sealed class ArenaEnemy : MonoBehaviour
         if (IsSupportAttack(Attack))
         {
             hitDone = true;
+            SkillFx(player);
             ResolveSupportSkill(player, Attack.Recipe);
             arena.Fx.Whoosh(1f);
             return;
         }
+        if (Attack.Recipe != null && !Attack.Recipe.Has(SkillEffectKind.BlinkBehind)) SkillFx(player); // a blink shows its strike where it lands
         lungeFrom = transform.position;
         float rush = Attack.Reach;
         if (Attack == EnemyCatalog.ShieldCharge)
@@ -2154,10 +2157,26 @@ public sealed class ArenaEnemy : MonoBehaviour
             else if (Attack.Recipe is { Shape: SkillShape.Area } && Attack.Slow > 0f)
                 arena.Fx.Dust(transform.position, 12);
             if (Attack.Provoke > 0) ProvokeArea();
-            if (Attack.Recipe != null && Attack.Recipe.Has(SkillEffectKind.BlinkBehind) && Foe && Foe.Alive) BlinkBehindFoe(Foe);
+            if (Attack.Recipe != null && Attack.Recipe.Has(SkillEffectKind.BlinkBehind) && Foe && Foe.Alive)
+            {
+                arena.Fx.BlinkPuff(transform.position);
+                BlinkBehindFoe(Foe);
+                arena.Fx.BlinkPuff(transform.position);
+                SkillFx(player);
+            }
             arena.Fx.Whoosh(Attack.Heavy ? 0.7f : 1f);
             if (!NonDamagingSkill) Land(player, damage); // last: a parry may interrupt it
         }
+    }
+
+    // This step's effect (CombatFx.SkillStrike), the same call the player's skills make.
+    void SkillFx(ArenaPlayer player)
+    {
+        var r = Attack.Recipe;
+        var target = r.Shape == SkillShape.Ally
+            ? (healTargetIsPlayer && player ? player.transform.position : healTarget ? healTarget.transform.position : transform.position)
+            : IsGroundCast ? landing : FoePosition;
+        arena.Fx.SkillStrike(r, Step, transform.position, Facing, StepReach(Attack), target);
     }
 
     void ProvokeArea()
@@ -2459,7 +2478,7 @@ public sealed class ArenaEnemy : MonoBehaviour
         Flash(true);
         var hitPoint = Center + toAttacker.normalized * Radius * 0.8f;
         if (wound.Deflected) arena.Fx.Deflect(hitPoint, toAttacker.normalized);
-        else arena.Fx.Impact(hitPoint, -toAttacker.normalized + Vector3.up * 0.3f, b.Heavy, Spec.Species == Species.Slime, Spec.Element);
+        else arena.Fx.Impact(hitPoint, -toAttacker.normalized + Vector3.up * 0.3f, b.Heavy, Spec.Species == Species.Slime, b.Element != Element.None ? b.Element : Spec.Element);
 
         if (Health <= 0) { Die(); return true; }
         WakeAfterHit(from, by);

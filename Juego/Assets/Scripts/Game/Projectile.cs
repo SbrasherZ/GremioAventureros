@@ -7,6 +7,8 @@ public sealed class Projectile : MonoBehaviour
 {
     const float Life = 4, ArrowSpeed = 32, BoltSpeed = 20, EnemyArrowSpeed = 17, Gravity = 2.5f, HitRadius = 0.3f;
     const float HomingTurn = 360; // degrees per second a homing skill shot turns towards its mark
+    const float DaggerSpin = 1080; // degrees per second a thrown dagger turns end over end
+    const float HeavySkillBoltScale = 1.6f; // a heavy skill's spell (Precio de Sangre) reads bigger in flight
 
     ArenaBootstrap arena;
     Blow blow;
@@ -22,19 +24,18 @@ public sealed class Projectile : MonoBehaviour
     ArenaEnemy pierced; // the first one a piercing shot went through
     ArenaEnemy foe;     // a duelist's, companion's or companion-aimed shot: hits only foe, never the player
     bool duel, ally;
-
-    static Element BoltElement(Element e) => e == Element.None ? Element.Lightning : e;
-    static Color BoltColor(Element e) => e == Element.Light ? new Color(1f, 0.96f, 0.72f)
-        : e == Element.Dark ? CombatFx.DarkTint
-        : CombatFx.ElementColor(BoltElement(e));
+    // Its look (CombatFx.DressShot): a spell's element (None: pure mana), whether it is an arrow or a blade, a dagger's spin,
+    // a lightning bolt's zigzag.
+    Element element;
+    bool solid, spin;
+    LineRenderer crackle;
 
     // pierce: a charged arrow or bolt (CombatRules.Pierces) goes through its first target and hits one more behind, for less.
     public static void Fire(ArenaBootstrap arena, Vector3 from, Vector3 dir, Blow blow, bool arrow, bool pierce = false)
     {
         float speedFactor = arena && arena.Player && arena.Player.Passives != null ? arena.Player.Passives.ArrowSpeedFactor : 1f;
         float speed = (arrow ? ArrowSpeed * (blow.Heavy ? 1.3f : 1) : BoltSpeed) * speedFactor;
-        var element = BoltElement(blow.Element);
-        var p = Make(arena, from, dir * speed, arrow, arrow ? Color.white : BoltColor(blow.Element), element: element);
+        var p = Make(arena, from, dir * speed, arrow, element: blow.Element);
         p.fromPlayer = true;
         p.blow = blow;
         p.pierce = pierce;
@@ -52,14 +53,13 @@ public sealed class Projectile : MonoBehaviour
     {
         float speedFactor = !dagger && arena && arena.Player && arena.Player.Passives != null ? arena.Player.Passives.ArrowSpeedFactor : 1f;
         float speed = (arrow ? ArrowSpeed : BoltSpeed) * speedFactor;
-        var element = BoltElement(blow.Element);
-        var color = arrow ? Color.white : BoltColor(blow.Element);
-        var p = Make(arena, from, dir * speed, arrow, color, dagger, element);
+        var p = Make(arena, from, dir * speed, arrow, dagger, blow.Element);
         p.fromPlayer = true;
         p.blow = blow;
         p.onHit = onHit;
         p.homing = homing;
         p.life = range / speed;
+        if (!arrow && blow.Heavy) p.transform.localScale *= HeavySkillBoltScale;
     }
 
     public static void Fire(ArenaBootstrap arena, ArenaEnemy owner, EnemyAttack a, float damage, Vector3 from, Vector3 target)
@@ -70,7 +70,7 @@ public sealed class Projectile : MonoBehaviour
         var v = d / time + Vector3.up * (0.5f * Gravity * time);
         bool bolt = owner.Spec.Duelist is { Caster: true } || owner.Spec.Weapon == GoblinWeapon.Focus;
         var recipeElement = a?.Recipe != null ? a.Recipe.Element : Element.None;
-        var p = Make(arena, from, v, !bolt, bolt ? BoltColor(recipeElement) : Color.white, element: BoltElement(recipeElement));
+        var p = Make(arena, from, v, !bolt, element: recipeElement);
         p.owner = owner;
         p.foe = owner.Foe;
         p.duel = owner.Dueling;
@@ -80,7 +80,7 @@ public sealed class Projectile : MonoBehaviour
         p.gravity = Gravity;
     }
 
-    static Projectile Make(ArenaBootstrap arena, Vector3 from, Vector3 velocity, bool arrow, Color color, bool dagger = false, Element element = Element.Lightning)
+    static Projectile Make(ArenaBootstrap arena, Vector3 from, Vector3 velocity, bool arrow, bool dagger = false, Element element = Element.None)
     {
         var k = new FurnitureKit(0, null);
         if (dagger)
@@ -95,14 +95,23 @@ public sealed class Projectile : MonoBehaviour
             k.Box(Furniture.Plain(new Color(0.5f, 0.5f, 0.52f), 0.8f, 0.6f), new Vector3(0, 0, 0.37f), new Vector3(0.018f, 0.004f, 0.05f));
             for (int i = 0; i < 2; i++) k.Box(Furniture.Plain(new Color(0.85f, 0.85f, 0.8f)), new Vector3(0, 0, -0.3f), i == 0 ? new Vector3(0.002f, 0.035f, 0.08f) : new Vector3(0.035f, 0.002f, 0.08f));
         }
-        else k.Ball(Furniture.Glow(color, 4), Vector3.zero, Vector3.one * 0.14f);
+        else k.Ball(Furniture.Glow(CombatFx.SpellColor(element), 4), Vector3.zero, CombatFx.ShotCore(element));
         var go = k.Build(dagger ? "Daga" : arrow ? "Flecha" : "Proyectil");
         var p = go.AddComponent<Projectile>();
         p.arena = arena;
         p.velocity = velocity;
         go.transform.SetPositionAndRotation(from, Quaternion.LookRotation(velocity));
-        if (!arrow) CombatFx.Aura(go.transform, element, 0.05f, 0);
+        p.element = element;
+        p.solid = arrow || dagger;
+        p.spin = dagger;
+        if (arena && arena.Fx) p.crackle = arena.Fx.DressShot(go.transform, arrow && !dagger, dagger, element, from, velocity.normalized);
         return p;
+    }
+
+    // The burst where it ends on a body.
+    void Impact(Vector3 at)
+    {
+        if (arena && arena.Fx) arena.Fx.ShotImpact(at, velocity, solid, element);
     }
 
     void Update()
@@ -114,7 +123,8 @@ public sealed class Projectile : MonoBehaviour
         velocity += Vector3.down * gravity * dt;
         if (homing && homing.Alive) velocity = Vector3.RotateTowards(velocity, homing.Center - from, HomingTurn * Mathf.Deg2Rad * dt, 0);
         var to = from + velocity * dt;
-        transform.SetPositionAndRotation(to, Quaternion.LookRotation(velocity));
+        transform.SetPositionAndRotation(to, spin ? Quaternion.LookRotation(velocity) * Quaternion.Euler(age * DaggerSpin, 0, 0) : Quaternion.LookRotation(velocity));
+        if (crackle) CombatFx.Crackle(crackle);
         if (fromPlayer)
         {
             foreach (var e in arena.Enemies.ToArray()) // a copy: a kill may spawn more (a slime splits)
@@ -124,6 +134,7 @@ public sealed class Projectile : MonoBehaviour
                 if (onHit != null)
                 {
                     arena.Fx.HitStop(CombatTuning.HitStopLight);
+                    Impact(to);
                     onHit(e, from - velocity.normalized * 2);
                     Destroy(gameObject);
                     return;
@@ -132,6 +143,7 @@ public sealed class Projectile : MonoBehaviour
                 if (shot) b = b.Times(arena.Player.Passives.RangeFactor(Vector3.Distance(start, e.Center))); // Distancia Justa
                 if (e.TakeBlow(b, from - velocity.normalized * 2, true, pierce: pierce) && arena.Player)
                     arena.Player.CombatAlert.RecordCombat(Time.timeAsDouble);
+                Impact(to);
                 if (blow.Area > 0) Burst(e, to, from - velocity.normalized * 2);
                 arena.Fx.HitStop(CombatTuning.HitStopLight);
                 if (pierce && !pierced) { pierced = e; return; } // on through it, for one more
@@ -156,6 +168,7 @@ public sealed class Projectile : MonoBehaviour
                         if (attack.Slow > 0f) foe.Slowed(attack.Slow);
                     }
                 }
+                Impact(to);
                 Destroy(gameObject);
                 return;
             }
@@ -167,6 +180,7 @@ public sealed class Projectile : MonoBehaviour
             if (Mathf.Min(Distance(body + Vector3.up * 0.6f, from, to), Distance(body - Vector3.up * 0.4f, from, to), Distance(body, from, to)) < ArenaPlayer.Radius + 0.1f)
             {
                 arena.Player.ReceiveAttack(owner, attack, damage, true, from);
+                Impact(to);
                 Destroy(gameObject);
                 return;
             }

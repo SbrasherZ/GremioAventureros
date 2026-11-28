@@ -685,8 +685,23 @@ public sealed class GoblinBody : EnemyBody
                             return (Three(rest, HeavyLeftArm, new Vector3(-50, 0, 55), p), Spec.HasShield ? HeavyLeftShield : offReady, sway);
                     }
                 }
+                if (e != null && e.Attack?.Recipe != null) id = RecipeMotion(id, e.Step);
                 switch (id)
                 {
+                    case "none": // a dash or a vanishing: the body moves, the arms stay ready
+                        return (ready, offReady, 0);
+                    case "sweep_back": // the second turn of a whirl: the same sweep coming back
+                        return (Three(new Vector3(-5, 0, 8), new Vector3(-55, 0, -45), new Vector3(-55, 0, 75), p), null, Three1(0, 5, 12, p));
+                    case "jab": // fists and stabs: straight out from the hip, the hands taking turns
+                    {
+                        var punch = Three(new Vector3(-35, 0, 14), new Vector3(-10, 0, 28), new Vector3(-88, 0, -4), p);
+                        var mirror = new Vector3(punch.x, 0, -punch.z);
+                        return e != null && e.Step % 2 == 1 ? (ready, mirror, Three1(0, -4, 14, p)) : (punch, offReady, Three1(0, -4, 14, p));
+                    }
+                    case "raise": // a shout or a buff: the weapon held high
+                        return (Three(rest, new Vector3(-170, 0, 20), new Vector3(-170, 0, 20), p), offReady, Three1(0, -8, -8, p));
+                    case "guard": // a stance: braced as in a block
+                        return (new Vector3(-85, 0, -40), Spec.HasShield ? ShieldGuard : offReady, -4);
                     case "club_slam":
                     case "chief_slam":
                         return (Three(rest, new Vector3(-200, 0, 10), new Vector3(-30, 0, 8), p), offReady, Three1(0, -10, 20, p));
@@ -748,6 +763,25 @@ public sealed class GoblinBody : EnemyBody
         }
         return (ready, offReady, 0);
     }
+
+    // The arm motion a recipe skill borrows from the plain attacks, so each reads as what it is; a caster's spells keep the
+    // casting gesture. step: which of its hits (a whirl sweeps back on the second).
+    static string RecipeMotion(string id, int step) => id switch
+    {
+        "wide_slash" or "low_sweep" => "sweep",
+        "steel_whirl" => step % 2 == 0 ? "sweep" : "sweep_back",
+        "breaker" or "iron_stomp" or "ambush" => "club_slam",
+        "shoulder_charge" => "shield_charge",
+        "shield_slam" => "shield_bash",
+        "war_cry" or "challenge" => "raise",
+        "iron_stance" or "shield_riposte" => "guard",
+        "double_stab" or "knuckle_burst" or "rift_palm" => "jab",
+        "fist_path" => "thrust",
+        "thrown_dagger" or "advantage_leap" => "slash",
+        "volley_burst" or "arrow_fan" or "twin_bolts" or "fall_back" or "feather_downpour" => "arrow",
+        "smoke_veil" or "fleeting_step" => "none",
+        _ => id,
+    };
 
     // Three keyed arm poses across the wind-up (0..1), the blow (1..2) and the recovery (2..3).
     static Vector3 Three(Vector3 rest, Vector3 raised, Vector3 struck, float p) =>
