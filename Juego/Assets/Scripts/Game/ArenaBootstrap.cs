@@ -774,6 +774,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
     {
         if (propUsed || CurrentRoom?.Kind != DungeonRoomKind.Chest) return;
         propUsed = true;
+        GameAudio.Play(Snd.Chest);
         OpenChestProp();
         ApplyOpenChest(CurrentRoom);
     }

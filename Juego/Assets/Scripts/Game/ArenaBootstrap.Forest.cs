@@ -748,6 +748,7 @@ public sealed partial class ArenaBootstrap
                 Vector3 dir = Player.transform.position - fellTreeWorld;
                 dir.y = 0f;
                 dir = dir.sqrMagnitude > 1e-4f ? dir.normalized : Vector3.up;
+                GameAudio.Next(Snd.WoodChop); // the axe on the trunk instead of a blow on flesh
                 Fx.Impact(fellTreeWorld + Vector3.up * 0.9f, dir, heavy: false, slime: false, Element.None);
             }
             nextAxeSoundAt = Time.time + ForestGameTuning.AxeSwingIntervalSeconds;
@@ -903,6 +904,7 @@ public sealed partial class ArenaBootstrap
         if (ForestRun == null || index < 0 || index >= ForestRun.Pickups.Count) return false;
         var pk = ForestRun.Pickups[index];
         if (!ForestRun.Take(index)) return false;
+        GameAudio.Play(Snd.Pickup);
 
         if (index < forestPickupVisuals.Length && forestPickupVisuals[index])
         {

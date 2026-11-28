@@ -1726,6 +1726,7 @@ public sealed partial class ArenaBootstrap
     void OpenCaveChest(CavePropEntry prop)
     {
         if (prop == null || prop.Used || prop.Room.Kind != DungeonRoomKind.Chest) return;
+        GameAudio.Play(Snd.Chest);
         prop.Used = true;
         if (prop.ChestLid) prop.ChestLid.localRotation = Quaternion.Euler(-75f, 0, 0);
         ApplyOpenChest(prop.Room);

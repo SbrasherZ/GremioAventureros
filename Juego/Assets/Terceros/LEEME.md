@@ -104,3 +104,52 @@ Bajadas con la aprobación del autor (que edificios y entorno dejen de verse dib
 | 2026-11-27 | «Thatch Roof Angled» (`thatch_roof_angled`; Rob Tuytel, Dimitrios Savva) | https://polyhaven.com/a/thatch_roof_angled | CC0 | 2k | Paja: techos de paja (RoofKind 3) |
 | 2026-11-27 | «Medieval Red Brick» (`medieval_red_brick`; Rob Tuytel) | https://polyhaven.com/a/medieval_red_brick | CC0 | 2k | Ladrillo: chimeneas de las casas |
 | 2026-11-27 | «Rough Linen» (`rough_linen`; ya descargado a 2k, ver la tabla del kit de armaduras; sin AO) | https://polyhaven.com/a/rough_linen | CC0 | 2k | Tejido: telas de muebles, toldos, estandartes, sacos |
+
+
+## Sonido (2026-11-28)
+Bajado con la autorización general del autor para assets gratuitos de uso comercial (regla de `CLAUDE.md` desde el 2026-11-27). **Todo es CC0: ningún paquete obliga a dar crédito** (no hace falta pantalla de créditos por esto). Todo viene de OpenGameArt, descarga directa sin cuenta; la licencia se leyó en el campo «License(s)» de cada página el 2026-11-28. kenney.nl rechaza la descarga automática (403), así que los tres paquetes de Kenney se bajaron de su ficha de OpenGameArt (autor «Kenney», con su `license.txt` CC0 dentro del zip). Nada se escuchó: se eligió por nombre, duración y nivel.
+
+Originales en `herramientas/blender/descargas/sonido/<carpeta>/` (fuera de git, unos 850 MB). `herramientas/sonido_armar.py` los recorta, normaliza y pasa a OGG (efectos en mono) en `Juego/Assets/Resources/Sonido/<grupo>/<clave>_<n>.ogg` (185 archivos, 19,6 MB); ahí está qué archivo de cada paquete va a cada clave. Los usa `Scripts/Game/GameAudio.cs`; los importa `Editor/SoundImport.cs`.
+
+| Fecha | Recurso | Origen | Licencia | Dónde está | Para qué |
+|---|---|---|---|---|---|
+| 2026-11-28 | «Medieval: The Old Tower Inn» (RandomMind), bucle WAV | https://opengameart.org/content/medieval-the-old-tower-inn | CC0 | `.../sonido/randommind_old_tower_inn/` | Música del gremio (`music_guild`) |
+| 2026-11-28 | «Medieval: Market Day» (RandomMind), bucle WAV | https://opengameart.org/content/medieval-market-day | CC0 | `.../sonido/randommind_market_day/` | Música del pueblo de día (`music_town`) |
+| 2026-11-28 | «Fantasy: Rising Moon» (RandomMind), MP3 | https://opengameart.org/content/fantasy-rising-moon | CC0 | `.../sonido/randommind_rising_moon/` | Música de noche (`music_night`) |
+| 2026-11-28 | «Medieval: Exploration» (RandomMind), WAV | https://opengameart.org/content/medieval-exploration | CC0 | `.../sonido/randommind_exploration/` | Música del bosque (`music_forest`) |
+| 2026-11-28 | «Medieval: Battle» (RandomMind), WAV | https://opengameart.org/content/medieval-battle | CC0 | `.../sonido/randommind_battle/` | Música de combate (`music_combat`) |
+| 2026-11-28 | «Dark Cavern Ambient» (Paul Wortmann), el OGG 002 | https://opengameart.org/content/dark-cavern-ambient | CC0 | `.../sonido/wortmann_dark_cavern/` | Música de cueva (`music_cave`) |
+| 2026-11-28 | «Forgoten tomb ambience» (kindland), MP3 | https://opengameart.org/content/forgoten-tomb-ambience | CC0 | `.../sonido/kindland_forgotten_tomb/` | Música de cripta (`music_crypt`) |
+| 2026-11-28 | «Determined Pursuit (epic orchestra loop)» (Emma_MA), WAV | https://opengameart.org/content/determined-pursuit-epic-orchestra-loop | CC0 | `.../sonido/emma_ma_determined_pursuit/` | Música de jefe (`music_boss`) |
+| 2026-11-28 | «Crowded Pub» (Bobjt), el OGG de 2025 | https://opengameart.org/content/crowded-pub | CC0 | `.../sonido/bobjt_crowded_pub/` | Murmullo de taberna (`amb_tavern`) |
+| 2026-11-28 | «Fireplace Sound loop» (PagDev) | https://opengameart.org/content/fireplace-sound-loop | CC0 | `.../sonido/pagdev_fireplace/` | Fuego (`amb_fire`) |
+| 2026-11-28 | «Mild Wind Background Noise» (Bashar3A) | https://opengameart.org/content/mild-wind-background-noise | CC0 | `.../sonido/bashar3a_wind/` | Viento (`amb_wind`) |
+| 2026-11-28 | «Ambient Bird Sounds» (isaiah658) | https://opengameart.org/content/ambient-bird-sounds | CC0 | `.../sonido/isaiah658_birds/` | Pájaros (`amb_birds`) |
+| 2026-11-28 | «Dripping water loop» (qubodup) | https://opengameart.org/content/dripping-water-loop | CC0 | `.../sonido/qubodup_dripping/` | Goteo de cueva (`amb_cave`) |
+| 2026-11-28 | «Swishes Sound Pack» (artisticdude), 13 WAV | https://opengameart.org/content/swishes-sound-pack | CC0 | `.../sonido/artisticdude_swishes/` | Silbido genérico de un golpe (`swing`) |
+| 2026-11-28 | «RPG Sound Pack» (artisticdude), 96 WAV | https://opengameart.org/content/rpg-sound-pack | CC0 | `.../sonido/artisticdude_rpg_sound_pack/` | `swing_heavy`, `cast_mana`, `coins` |
+| 2026-11-28 | «20 Sword Sound Effects (Attacks and Clashes)» (StarNinjas) | https://opengameart.org/content/20-sword-sound-effects-attacks-and-clashes | CC0 | `.../sonido/starninjas_swords/` | `swing_sword`, `parry` |
+| 2026-11-28 | «10 Impact/Shield Blocks» (StarNinjas) | https://opengameart.org/content/10-impactshield-blocks | CC0 | `.../sonido/starninjas_shield_blocks/` | Bloqueo con escudo (`block`) |
+| 2026-11-28 | «7 Eating Crunches» (StarNinjas) | https://opengameart.org/content/7-eating-crunches | CC0 | `.../sonido/starninjas_eating/` | Comer (`eat`) |
+| 2026-11-28 | «Medieval sound effects - Weapon Textures» (MedicineStorm), dos 7z, WAV a 192 kHz | https://opengameart.org/content/medieval-sound-effects-weapon-textures | CC0 | `.../sonido/medicinestorm_weapon_textures/` | `swing_blade`, `swing_dagger`, `swing_axe`, `swing_spear`, `bow_draw`, `bow_release`, `crossbow_release` |
+| 2026-11-28 | «Punch» (qubodup) | https://opengameart.org/content/punch | CC0 | `.../sonido/qubodup_punch/` | Golpe en carne (`hit_flesh`) |
+| 2026-11-28 | «100 CC0 metal and wood SFX» (rubberduck) | https://opengameart.org/content/100-cc0-metal-and-wood-sfx | CC0 | `.../sonido/rubberduck_100_metal_wood/` | `hit_armour`, `arrow_hit`, `wood_chop` |
+| 2026-11-28 | «80 CC0 RPG SFX» (rubberduck) | https://opengameart.org/content/80-cc0-rpg-sfx | CC0 | `.../sonido/rubberduck_80_rpg_sfx/` | `hit_slime`, `cast_fire`, `cast_mana` |
+| 2026-11-28 | «Male Grunt/Yelling sounds» (HaelDB) | https://opengameart.org/content/male-gruntyelling-sounds | CC0 (la página ofrece CC0 u OGA-BY 3.0 a elección: se toma CC0) | `.../sonido/haeldb_yelling/` | `hurt`, `shout` |
+| 2026-11-28 | «Fire Staff Sound Effects» (LEGIT Audio), el zip gratuito | https://opengameart.org/content/fire-staff-sound-effects | CC0 | `.../sonido/legit_audio_fire_staff/` | Impacto de fuego (`impact_fire`) |
+| 2026-11-28 | «Ice spells» (bart) | https://opengameart.org/content/ice-spells | CC0 | `.../sonido/bart_ice_spells/` | `cast_ice`, `impact_ice` |
+| 2026-11-28 | «Freeze Spell» (artisticdude) | https://opengameart.org/content/freeze-spell-0 | CC0 | `.../sonido/artisticdude_freeze/` | `cast_ice` |
+| 2026-11-28 | «Misc SFX Pack» (Timopy) | https://opengameart.org/content/misc-sfx-pack | CC0 | `.../sonido/timopy_misc_sfx/` | `cast_lightning`, `impact_lightning`, `cast_light` |
+| 2026-11-28 | «Electricity Game Sound Pack» (faxcorp), 6 de sus WAV | https://opengameart.org/content/electricity-game-sound-pack | CC0 | `.../sonido/faxcorp_electricity/` | `cast_lightning`, `impact_lightning` |
+| 2026-11-28 | «3 dark magic spells» (qubodup) | https://opengameart.org/content/3-dark-magic-spells | CC0 | `.../sonido/qubodup_dark_magic/` | `cast_dark`, `impact_dark` |
+| 2026-11-28 | «Magic Spell SFX» (JaggedStone), 7 OGG | https://opengameart.org/content/magic-spell-sfx | CC0 | `.../sonido/jaggedstone_magic_spell/` | `cast_light`, `impact_light`, `impact_mana` |
+| 2026-11-28 | «Cure Magic» (Someoneman) | https://opengameart.org/content/cure-magic | CC0 | `.../sonido/someoneman_cure_magic/` | `heal`, `buff` |
+| 2026-11-28 | «Different steps on wood, stone, leaves, gravel and mud» (TinyWorlds) | https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud | CC0 | `.../sonido/tinyworlds_different_steps/` | `step_wood`, `step_grass` |
+| 2026-11-28 | «Fantozzi's Footsteps (Grass/Sand & Stone)» (qubodup) | https://opengameart.org/content/fantozzis-footsteps-grasssand-stone | CC0 | `.../sonido/qubodup_fantozzi_footsteps/` | `step_stone`, `step_dirt` |
+| 2026-11-28 | «RPG Audio» de Kenney (publicado en OpenGameArt como «50 RPG sound effects») | https://opengameart.org/content/50-rpg-sound-effects | CC0 | `.../sonido/kenney_rpg_audio/` | `step_grass`, `coins`, `door_open`, `door_close`, `pickup`, `wood_chop` |
+| 2026-11-28 | «Interface Sounds» (Kenney) | https://opengameart.org/content/interface-sounds | CC0 | `.../sonido/kenney_interface_sounds/` | `ui_click`, `ui_open`, `ui_close`, `ui_error` |
+| 2026-11-28 | «Music Jingles» de Kenney («85 Short music jingles») | https://opengameart.org/content/85-short-music-jingles | CC0 | `.../sonido/kenney_music_jingles/` | `level_up`, `quest_accept`, `quest_complete`, `group_return` |
+| 2026-11-28 | «Door Open, Door Close Set» (qubodup) | https://opengameart.org/content/door-open-door-close-set | CC0 | `.../sonido/qubodup_door_set/` | `door_open`, `door_close` |
+| 2026-11-28 | «open chest SFX» (Oiboo) | https://opengameart.org/content/open-chest-sfx | CC0 | `.../sonido/oiboo_open_chest/` | Cofre (`chest`) |
+| 2026-11-28 | «Mining sample» (jordan4ibanez) | https://opengameart.org/content/mining-sample | CC0 | `.../sonido/jordan4ibanez_mining/` | Pico en la veta (`mining`) |
+| 2026-11-28 | «Liquid Bottle Drink Set» (qubodup) | https://opengameart.org/content/liquid-bottle-drink-set | CC0 | `.../sonido/qubodup_bottle_drink/` | Beber (`drink`) |

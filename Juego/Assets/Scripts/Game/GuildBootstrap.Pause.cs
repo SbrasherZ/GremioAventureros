@@ -677,6 +677,7 @@ public partial class GuildBootstrap
         GUILayout.Label($"Volumen: {Mathf.RoundToInt(volume * 100f)} %", UiTheme.WindowText);
         float nextVolume = GUILayout.HorizontalSlider(volume, GameSettings.MinVolume, GameSettings.MaxVolume);
         if (!Mathf.Approximately(nextVolume, volume)) GameSettings.Volume = nextVolume;
+        GameAudio.DrawVolumeSliders();
 
         GUILayout.Space(rowGap);
 

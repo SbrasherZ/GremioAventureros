@@ -341,6 +341,7 @@ public sealed partial class CombatFx : MonoBehaviour
     void Play(AudioClip clip, float volume, float pitch)
     {
         if (!this || !clip || !source) return;
+        if (GameAudio.TrySynth(clip, volume, pitch)) return; // a recorded sound when there is one; the synthesized clip otherwise
         source.pitch = pitch;
         source.PlayOneShot(clip, volume);
     }
