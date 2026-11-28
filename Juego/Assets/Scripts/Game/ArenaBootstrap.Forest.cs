@@ -640,6 +640,10 @@ public sealed partial class ArenaBootstrap
     bool InForestCombatAlert =>
         (Player && !RestRules.CanCraftOrGather(Player.InAlert)) || HighestPlayerPerception == Awareness.Alert;
 
+    const string NeedAxeLine = "Necesitás un hacha de leñador";
+
+    // The nearest standing tree in reach that the player faces. Facing matters: beside a fresh stump, a tree behind or to
+    // the side used to offer itself, and it looked as if the stump could be felled again.
     int NearestFellableTree()
     {
         if (ForestMap == null || Cave == null || !Player) return -1;
@@ -647,6 +651,7 @@ public sealed partial class ArenaBootstrap
         float range = ForestGameTuning.FellInteractRange;
         float bestDist = range;
         var p = Player.transform.position;
+        var forward = Player.Forward;
         var props = ForestMap.Props;
         for (int i = 0; i < props.Count; i++)
         {
@@ -656,6 +661,7 @@ public sealed partial class ArenaBootstrap
             if (Mathf.Abs(wx - p.x) > range || Mathf.Abs(wz - p.z) > range) continue;
             float d = FlatDistance(p, new Vector3(wx, 0f, wz));
             if (d > bestDist) continue;
+            if (d > 1e-3f && ((wx - p.x) * forward.x + (wz - p.z) * forward.z) / d < ForestGameTuning.FellFacingMinDot) continue;
             if (!HasReachableAdjacentCell(p, prop.X, prop.Z)) continue;
             bestDist = d;
             best = i;
@@ -691,8 +697,8 @@ public sealed partial class ArenaBootstrap
             CancelForestFelling();
             if (k.eKey.wasPressedThisFrame && NearestFellableTree() >= 0)
             {
-                Note("Necesitas un hacha");
-                Floating(Player.transform.position + Player.Forward * 1.1f + Vector3.up * 0.4f, "Necesitas un hacha", UiTheme.WarningColor);
+                Note(NeedAxeLine);
+                Floating(Player.transform.position + Player.Forward * 1.1f + Vector3.up * 0.4f, NeedAxeLine, UiTheme.WarningColor);
             }
             return;
         }
@@ -988,7 +994,7 @@ public sealed partial class ArenaBootstrap
         else if (NearestFellableTree() >= 0)
         {
             string prompt = ActiveOuting != null && !ActiveOuting.HasAxe
-                ? "Necesitas un hacha"
+                ? NeedAxeLine
                 : InForestCombatAlert
                     ? "En alerta: no puedes talar"
                     : "Mantén E para talar";

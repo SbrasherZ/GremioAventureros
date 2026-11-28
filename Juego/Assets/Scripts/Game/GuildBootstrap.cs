@@ -64,7 +64,9 @@ public partial class GuildBootstrap : MonoBehaviour
     public static bool? ObeyDemandOverride;
 
     enum CounterRequestKind { Party, SoloJob, Plot, Trade }
-    enum CounterRequestState { Queued, Processing, HeldForBoss }
+    // WaitingToRecruit: the Boss asked it to look for one more while another party was recruiting; it keeps its place and
+    // starts recruiting when that one finishes (UpdateParty). Nobody serves it and its patience does not run meanwhile.
+    enum CounterRequestState { Queued, Processing, HeldForBoss, WaitingToRecruit }
 
     sealed class CounterRequest
     {
@@ -74,6 +76,8 @@ public partial class GuildBootstrap : MonoBehaviour
         public Mission Mission;                                                // null for Plot and Trade
         public int Estimate;
         public (double success, double fall, double death) Risk;
+        public double Power;          // the party's real power (MissionPower.Party)
+        public double ShownThreat;    // the mission's threat as appraised: the one that gives Risk.success against Power
         public float Duration;
         public float QueueWait;       // accumulates while someone can serve (Queued with receptionist/Boss, or HeldForBoss with Boss at counter); paused while Processing
         public float AwayWait;        // accumulates when nobody can serve (Queued without receptionist and Boss away, or HeldForBoss with Boss away)
@@ -1230,10 +1234,14 @@ public partial class GuildBootstrap : MonoBehaviour
         };
         req.Party.AddRange(members);
         req.Estimate = guild.EstimateDifficulty(req.Mission, guild.Precision, rng);
-        var raw = Guild.Risk(req.Party.ConvertAll(n => n.Data), req.Mission);
+        // The real odds (the same number the roll will use); the appraisal only blurs what is shown.
+        var data = req.Party.ConvertAll(n => n.Data);
+        var raw = guild.RealRisk(data, req.Mission);
         double precision = guild.Precision;
         // One appraisal error on the success; falling and dying follow it, so dying never shows above falling.
         double success = Guild.Appraise(raw.success, precision, rng);
+        req.Power = MissionPower.Party(data, req.Mission);
+        req.ShownThreat = MissionPower.ThreatFor(req.Power, success);
         double failScale = raw.success < 1 ? (1 - success) / (1 - raw.success) : 1;
         req.Risk = (success, System.Math.Min(1, raw.fall * failScale), System.Math.Min(1, raw.death * failScale));
         req.Duration = (float)(Guild.MissionHours(req.Mission, rng) * Guild.HourSeconds);
@@ -1304,7 +1312,8 @@ public partial class GuildBootstrap : MonoBehaviour
         && req.Party.Count > 0 && req.Party.Count < Mission.MaxParty
         && req.Mission != null && !req.Mission.IsAscension;
 
-    bool CanWaitForOneMore(CounterRequest req) => party.Count == 0 && IsDungeonGroupRequest(req);
+    // While another party recruits (only one recruiter walks the hall at a time) the request is queued, not refused.
+    bool CanWaitForOneMore(CounterRequest req) => IsDungeonGroupRequest(req);
 
     float PatienceLeft(CounterRequest req)
     {
@@ -1387,6 +1396,24 @@ public partial class GuildBootstrap : MonoBehaviour
                 }
             }
         }
+        if (party.Count > 0)
+        {
+            bool wasAttended = req == BossMissionRequest;
+            req.State = CounterRequestState.WaitingToRecruit;
+            req.HeldReason = null;
+            if (bossRequest == req) bossRequest = null;
+            RefreshCounterPatienceCaps();
+            if (wasAttended && BossMissionRequest == null) ClosePartyNote();
+            SyncCounterQueuePositions();
+            ShowBubble(req.Party[0], "Esperamos turno para buscar a uno más");
+            Log($"{req.Party[0].Data.Name} espera a que el otro grupo termine de reclutar para buscar a uno más", actor: req.Party[0].Data);
+            return;
+        }
+        BeginOneMoreRecruiting(req);
+    }
+
+    void BeginOneMoreRecruiting(CounterRequest req)
+    {
         bool wasPrimary = req == BossMissionRequest;
         counterRequests.Remove(req);
         if (bossRequest == req) bossRequest = null;
@@ -1524,6 +1551,12 @@ public partial class GuildBootstrap : MonoBehaviour
     {
         if (party.Count == 0)
         {
+            // The Boss already sent this one to look for one more: it goes before anyone new.
+            var waiting = counterRequests.Find(r => r.State == CounterRequestState.WaitingToRecruit && r.Party.Count > 0 && r.Party[0]);
+            if (waiting != null) BeginOneMoreRecruiting(waiting);
+        }
+        if (party.Count == 0)
+        {
             counterQueue.RemoveAll(n => !n || n.Data == null || !n.Visible || !guild.Adventurers.Contains(n.Data));
             if (counterQueue.Count > 0)
             {
@@ -1579,8 +1612,8 @@ public partial class GuildBootstrap : MonoBehaviour
             if (req == primary && req.Party[0].AtCounterSpot && !bossReading && Time.time >= req.NextBubbleAt)
                 ShowRequestBubble(req);
 
-            // Patience never ticks while a receptionist is actively processing this request.
-            if (req.State == CounterRequestState.Processing) continue;
+            // Patience never ticks while a receptionist is actively processing this request, nor while it waits its recruiting turn.
+            if (req.State is CounterRequestState.Processing or CounterRequestState.WaitingToRecruit) continue;
 
             if (req.State == CounterRequestState.HeldForBoss)
             {

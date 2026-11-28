@@ -134,6 +134,7 @@
     { "Id": "trigo", "Unit": "fardo de trigo", "Units": "fardos de trigo", "Price": 2, "Rarity": 0, "Trivial": true },
     { "Id": "libro_cocinero", "Unit": "Libro de Cocinero Principiante", "Units": "libros de Cocinero Principiante", "Price": 100, "Rarity": 0, "Crafted": true, "Goods": "libro" },
     { "Id": "cantimplora", "Unit": "cantimplora vacía", "Units": "cantimploras vacías", "Price": 20, "Rarity": 0, "Crafted": true, "Goods": "utensilio" },
+    { "Id": "hacha_lenador", "Unit": "hacha de leñador", "Units": "hachas de leñador", "Price": 30, "Rarity": 0, "Crafted": true, "Goods": "utensilio" },
     { "Id": "cantimplora_llena", "Unit": "cantimplora llena", "Units": "cantimploras llenas", "Price": 20, "Rarity": 0, "Crafted": true, "Goods": "agua" },
     { "Id": "pan", "Unit": "pan", "Units": "panes", "Price": 20, "Rarity": 0, "Crafted": true, "Goods": "comida" }
   ],

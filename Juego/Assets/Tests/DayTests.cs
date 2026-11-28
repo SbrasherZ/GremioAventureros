@@ -120,7 +120,8 @@ namespace AdventurersGuild.Core.Tests
             Assert.Less(Guild.SuccessChance(party, dark), Guild.SuccessChance(party, day));
             var job = g.Job(Rank.F, "Encargo");
             var hunt = g.Job(Rank.F, "Encargo", night: true);
-            Assert.AreEqual(Guild.SuccessChance(party[0], job) - Guild.NightJobPenalty, Guild.SuccessChance(party[0], hunt), 1e-9);
+            // A night job is NightDifficulty harder, as a night dungeon is (it was a flat NightJobPenalty before the power ratio).
+            Assert.Less(Guild.SuccessChance(party[0], hunt), Guild.SuccessChance(party[0], job));
             Assert.AreEqual((int)(job.Reward * Guild.NightReward), hunt.Reward);
         }
 

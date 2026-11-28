@@ -117,7 +117,6 @@ namespace AdventurersGuild.Core
         public const double CraftMarkup = 1.5;
         public const int CarryPotions = 2;
         public const int BigPackBonus = 6;
-        public const double PotionSuccessBonus = 0.03;
         public const double AntidoteDeathFactor = 0.5;
         public const double RecycleShare = 0.15;
         public const int ScrapCapacity = 10;

@@ -16,7 +16,7 @@ public partial class GuildBootstrap
     const float RecruitMaxSeconds = 90f;    // recruiting never takes longer: the party goes with whoever joined (or disbands below the minimum)
     const float RecruitGiveUpSeconds = 60f; // with nobody left to ask for this long, the party goes as it is (or disbands)
     const double GroupInviteChance = 0.4;       // chance to invite a free friend on an optional-party non-dungeon mission
-    const double RankDJobSoloFailRisk = 0.4;    // solo failure risk at or above which a rank D job looks for company
+    const double RankDJobSoloFailRisk = 0.25;   // solo failure risk at or above which a rank D job looks for company
     const int OptionalPartyTarget = 2;          // target party size when bringing company by choice on a non-dungeon mission
     const string RecruitAskFormat = "¿Te sumas a «{0}», {1}?";
     const string RecruitFrictionLine = "Paso, con ese no salgo.";

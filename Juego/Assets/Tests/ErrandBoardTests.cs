@@ -337,7 +337,7 @@ namespace AdventurersGuild.Core.Tests
 
             var errandMission = g.Job(Rank.F, "Encargo", rng: new Random(11));
             errandMission.Reward = 100;
-            double chance = Guild.SuccessChance(a, errandMission); // 0.70
+            double chance = Guild.SuccessChance(a, errandMission);
 
             // Miss by 0.10 (< NpcPartialMargin 0.20) with second draw 0.5 -> progress = 0.5 + 0.5 * (0.8 - 0.5) = 0.65.
             var partialRng = new ScriptedRandom(chance + 0.10, 0.5);
@@ -364,7 +364,8 @@ namespace AdventurersGuild.Core.Tests
 
             // Plain mission without Errand in the exact same miss band -> Failure, never Partial.
             var plainMission = new Mission("Sin encargo", Rank.F, false, 100);
-            var oPlain = g.ResolveAlone(a, plainMission, new ScriptedRandom(chance + 0.05, 0.99));
+            // Its own chance: a plain job and an errand no longer share one fixed solo chance.
+            var oPlain = g.ResolveAlone(a, plainMission, new ScriptedRandom(Guild.SuccessChance(a, plainMission) + 0.05, 0.99));
             Assert.AreEqual(MissionResult.Failure, oPlain.Result);
 
             // Narrative and enum checks for MissionResult.Partial.

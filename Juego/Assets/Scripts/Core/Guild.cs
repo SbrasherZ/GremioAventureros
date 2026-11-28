@@ -206,15 +206,11 @@ namespace AdventurersGuild.Core
 
         public const double ForestEncounterChance = 0.05;
 
-        public static double SuccessChance(Adventurer a, Mission m) =>
-            m.Personal ? 1 - ForestEncounterChance
-            : Math.Clamp(0.7 + 0.2 * ((int)a.Rank - (int)m.Rank) + 0.05 * a.Gear - (m.Night ? NightJobPenalty : 0), 0.05, 0.95);
+        public static double SuccessChance(Adventurer a, Mission m) => SuccessChance(new[] { a }, m);
 
-        // Dungeon calibration (same rank, difficulty 1, members at the reference level): 1 unarmed ≈ 20 %, 4 unarmed ≈ 59 %,
-        // 4 with a 12-damage sword ≈ 89 %.
-        public const double RankScale = 5;        // each rank is worth five of the previous one: two ranks up is nearly impossible
-        public const double DamagePerUnit = 8;    // every 8 weapon damage adds what the unarmed member is worth
-        public const double SuccessPerUnit = 0.2; // chance of an unarmed member against a dungeon of their rank
+        // Calibration (rank F, difficulty 1, fresh members with a common weapon): a dungeon alone ≈ 15 %, four ≈ 75 %;
+        // a job alone ≈ 70 %. See MissionPower and PowerTuning.
+        public const double RankScale = 5;        // each rank is worth five of the previous one in odds: two ranks up is nearly impossible
         public const double DefeatPerRank = 0.5;  // on failure, chance of being defeated per rank the mission is above them
         public const double DefeatFloor = 0.25;   // minimum defeat weight in Risk so same-rank dungeons show some fall risk
         public const double DeathChance = 0.15;   // chance each defeated member dies in a dungeon
@@ -229,49 +225,41 @@ namespace AdventurersGuild.Core
 
         public readonly Dictionary<Rank, double> DungeonDanger = new Dictionary<Rank, double>();
         public double DangerOf(Rank tier) => DungeonDanger.TryGetValue(tier, out double danger) ? danger : 1.0;
-        // Level inside the rank moves power: the middle level of the tier (8th of 15, 5th of S's 10) is the rank's power, ×1;
-        // the top level ×1.56 in every tier (as with the old 10-level tiers, so the ascension calibration holds); a fresh one
-        // ×0.64 in a 15-level tier (×0.70 in S). The top of a rank is clearly stronger than a fresh one and still weaker than
-        // a fresh one of the next rank (×3.2).
-        public static int ReferenceLevelInTier(Rank rank) => (Adventurer.TierSize(rank) + 1) / 2;
-        public const double TopLevelShare = 0.5 * 5 / 9; // share of a rank the top level adds over the reference one
+        public static int ReferenceLevelInTier(Rank rank) => (Adventurer.TierSize(rank) + 1) / 2; // the middle level of the tier
 
-        public static double Power(Adventurer a)
-        {
-            int reference = ReferenceLevelInTier(a.Rank);
-            double levels = a.LevelInTier - reference;
-            double power = Math.Pow(RankScale, (int)a.Rank + TopLevelShare * levels / (Adventurer.TierSize(a.Rank) - reference))
-                * (1 + WieldedDamage(a) / DamagePerUnit);
-            return a.IsStarving ? power * NeedsTuning.StarvingPower : power;
-        }
+        // One adventurer's power: their class's stats at their level, what they wield and their rank (MissionPower.Member).
+        public static double Power(Adventurer a) => MissionPower.Member(a);
 
-        // shortcut: provisional share until combat exists; a second weapon (or a shield, or a focus) helps but is not a second main hand.
+        // shortcut: a second weapon (or a shield, or a focus) helps but is not a second main hand.
         public const double OffHandShare = 0.5;
         static double WieldedDamage(Weapon main, Weapon off) => (main?.Damage ?? 0) + OffHandShare * (off?.Damage ?? 0);
         public static double WieldedDamage(Adventurer a) => WieldedDamage(a.MainHand, a.OffHand);
 
-        // Ascension: difficulty for a full party, above any normal dungeon of the tier (0.8-1.3), and scaled to the members who go:
-        // they are all at the same rank and top level, so headcount is their unarmed power; weapons stay out so they tilt the odds.
-        // Unarmed, any size: ≈ 56 %; everyone with a 12-damage sword ≈ 87 %.
+        // Ascension: difficulty for a full party, above any normal dungeon of the tier (0.8-1.3), and scaled to the members who go
+        // (they are all at the same rank and top level), so the odds are the same for any party size.
         public const double AscensionDifficulty = 1.7;
         public const int AscensionCooldownMissions = 3; // after failing, missions each member must finish before retrying
 
-        // Each unit of power equal to the difficulty has SuccessPerUnit to clear it, as independent rolls.
-        public static double SuccessChance(IReadOnlyList<Adventurer> party, Mission m)
-        {
-            if (m.Personal) return 1 - ForestEncounterChance;
-            double power = 0;
-            foreach (var a in party) power += Power(a);
-            double difficulty = Math.Pow(RankScale, (int)m.Rank) * m.Difficulty * (m.IsAscension ? (double)party.Count / Mission.MaxParty : 1)
-                * (m.Night ? NightDifficulty : 1) * (m.BloodMoon ? CalendarRules.BloodMoonDifficulty : 1);
-            return Math.Clamp(1 - Math.Pow(1 - SuccessPerUnit, power / difficulty), 0.05, 0.95);
-        }
+        // The party's power against the mission's threat, for any party size and any kind of mission.
+        public static double SuccessChance(IReadOnlyList<Adventurer> party, Mission m) =>
+            m.Personal ? 1 - ForestEncounterChance
+            : MissionPower.Chance(MissionPower.Party(party, m), MissionPower.Threat(m, party.Count));
+
+        // The chance the roll will use (Run): SuccessChance plus what this party's traits and friendships add.
+        public double RealChance(IReadOnlyList<Adventurer> party, Mission m) =>
+            m.Personal ? SuccessChance(party, m)
+            : Math.Clamp(SuccessChance(party, m) + SuccessModifier(party, m), PowerTuning.MinChance, PowerTuning.MaxChance);
+
+        // The same odds as Risk, on the real chance: what a perfect appraisal shows.
+        public (double success, double fall, double death) RealRisk(IReadOnlyList<Adventurer> party, Mission m) =>
+            party == null || party.Count == 0 || m == null ? (0, 0, 0) : Risk(party, m, RealChance(party, m));
 
         // Unappraised party odds before traits: success, falling (defeated and robbed) and the grave outcome.
-        public static (double success, double fall, double death) Risk(IReadOnlyList<Adventurer> party, Mission m)
+        public static (double success, double fall, double death) Risk(IReadOnlyList<Adventurer> party, Mission m) =>
+            party == null || party.Count == 0 || m == null ? (0, 0, 0) : Risk(party, m, SuccessChance(party, m));
+
+        static (double success, double fall, double death) Risk(IReadOnlyList<Adventurer> party, Mission m, double success)
         {
-            if (party == null || party.Count == 0 || m == null) return (0, 0, 0);
-            double success = SuccessChance(party, m);
             if (m.Personal) return (success, 0, 0);
             double defeatSum = 0;
             foreach (var a in party)
@@ -385,7 +373,8 @@ namespace AdventurersGuild.Core
                 foreach (var a in party)
                     if (a.Potions > 0) { a.Potions--; o.PotionsUsed++; }
             o.Modifier = SuccessModifier(party, m, o.Moments);
-            o.Chance = Math.Clamp(baseChance + o.Modifier + o.PotionsUsed * PotionSuccessBonus, 0.05, 0.95);
+            // A carried potion already counts in the party's power (MissionPower.Member).
+            o.Chance = Math.Clamp(baseChance + o.Modifier, PowerTuning.MinChance, PowerTuning.MaxChance);
             double roll = rng.NextDouble();
             bool success = roll < o.Chance;
             o.Decisive = success != roll < baseChance;

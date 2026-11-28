@@ -46,7 +46,7 @@ public partial class GuildBootstrap
     // Leader of the request the Boss is looking at, for tests that must tell requests apart now that several can wait.
     public AdventurerNpc PartyLeader => BossMissionRequest != null && BossMissionRequest.Party.Count > 0 ? BossMissionRequest.Party[0] : null;
 
-    public bool CanWaitForOneMoreNow => CanWaitForOneMore(BossMissionRequest); // false while another party is still forming
+    public bool CanWaitForOneMoreNow => party.Count == 0 && CanWaitForOneMore(BossMissionRequest); // false while another party is still forming (R then queues the wait)
     public bool CanApproveNow => CanApproveRequest(BossMissionRequest);
 
     public bool TryGetClosedRequest(AdventurerNpc npc, out int size, out Mission mission)
@@ -486,6 +486,7 @@ public partial class GuildBootstrap
             {
                 string suffix = req.State == CounterRequestState.Processing ? " (en trámite)"
                     : req.State == CounterRequestState.HeldForBoss ? " (para el Jefe)"
+                    : req.State == CounterRequestState.WaitingToRecruit ? " (espera turno para reclutar)"
                     : "";
                 waiting.Add((leader, suffix));
             }
@@ -545,7 +546,9 @@ public partial class GuildBootstrap
             durationText = days == 1 ? "vuelven en 1 día" : $"vuelven en {days} días";
         }
         GUILayout.Label($"Tiempo: {durationText}", textStyle);
-        GUILayout.Label($"Riesgo (tasación {Mathf.RoundToInt((float)(guild.Precision * 100))} %): éxito ~{Mathf.RoundToInt((float)(req.Risk.success * 100))} % · caer ~{Mathf.RoundToInt((float)(req.Risk.fall * 100))} % · {(guild.Hardcore ? "morir" : "herida grave")} ~{Mathf.RoundToInt((float)(req.Risk.death * 100))} %", textStyle);
+        if (!mission.Personal)
+            GUILayout.Label($"Poder del grupo {Mathf.RoundToInt((float)req.Power)} · peligro ~{Mathf.RoundToInt((float)req.ShownThreat)} → éxito ~{Mathf.RoundToInt((float)(req.Risk.success * 100))} %", textStyle);
+        GUILayout.Label($"Riesgo (tasación {Mathf.RoundToInt((float)(guild.Precision * 100))} %): caer ~{Mathf.RoundToInt((float)(req.Risk.fall * 100))} % · {(guild.Hardcore ? "morir" : "herida grave")} ~{Mathf.RoundToInt((float)(req.Risk.death * 100))} %", textStyle);
         int leaderRelation = req.Party[0].Data?.BossRelation ?? 0;
         if (leaderRelation != 0)
             GUILayout.Label($"Relación con el Jefe: {leaderRelation}", textStyle);
@@ -564,12 +567,16 @@ public partial class GuildBootstrap
             GUILayout.Space(4f);
             GUILayout.Label("«Quiero ir solo»", headingStyle);
         }
+        // The button is always there; when it cannot be used, or will not act at once, the note says why.
         bool canWait = CanWaitForOneMore(req);
-        bool blockedByFormingParty = !canWait && party.Count > 0 && IsDungeonGroupRequest(req);
-        if (blockedByFormingParty)
+        string waitWhy = mission.IsAscension ? "Un ascenso sale con quienes se anotaron: no puede sumar a nadie"
+            : req.Party.Count >= Mission.MaxParty ? $"El grupo ya está completo ({Mission.MaxParty}): no puede sumar a nadie"
+            : party.Count > 0 ? "Otro grupo está reclutando: si le pedís uno más, este espera su turno y después lo busca"
+            : null;
+        if (waitWhy != null)
         {
             GUILayout.Space(4f);
-            GUILayout.Label("Otro grupo está reclutando", textStyle);
+            GUILayout.Label(waitWhy, textStyle);
         }
         GUILayout.Space(8f);
 
@@ -582,13 +589,10 @@ public partial class GuildBootstrap
         GUI.enabled = !belowMinParty;
         if (UiTheme.FitButton(approveLabel, buttonStyle, btnH) && !belowMinParty) approve = true;
         GUI.enabled = prevApproveEnabled;
-        if (canWait || blockedByFormingParty)
-        {
-            bool prevEnabled = GUI.enabled;
-            GUI.enabled = canWait;
-            if (UiTheme.FitButton(waitLabel, buttonStyle, btnH) && canWait) waitMore = true;
-            GUI.enabled = prevEnabled;
-        }
+        bool prevEnabled = GUI.enabled;
+        GUI.enabled = canWait;
+        if (UiTheme.FitButton(waitLabel, buttonStyle, btnH) && canWait) waitMore = true;
+        GUI.enabled = prevEnabled;
         if (UiTheme.FitButton("Rechazar (Q)", buttonStyle, btnH)) reject = true;
         GUILayout.EndHorizontal();
     }

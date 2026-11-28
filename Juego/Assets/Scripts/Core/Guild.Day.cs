@@ -165,10 +165,10 @@ namespace AdventurersGuild.Core
         // split across ContractWaves waves (one per DayPhase: Morning at dawn, Day, Evening, Night; remainder in earlier waves).
         public const int DailyJobs = 15, DailyDungeons = 10, DailyGatherJobs = 3;
         public const int ContractWaves = 4;
-        // Plus the night contracts: posted at dawn, taken only at night, NightDifficulty harder (a dungeon) or NightJobPenalty
-        // less likely (a job), and NightReward better paid.
+        // Plus the night contracts: posted at dawn, taken only at night, NightDifficulty harder (dungeon or job), and NightReward
+        // better paid.
         public const int NightJobs = 1, NightDungeons = 2;
-        public const double NightDifficulty = 1.25, NightJobPenalty = 0.1, NightReward = 1.5;
+        public const double NightDifficulty = 1.25, NightReward = 1.5;
         public const int ContractDays = 2;               // a contract stays the day it is posted and the next one
         public const int ExpiredContractReputation = -1; // per contract that expires unfinished
         public const int TornContractReputation = ExpiredContractReputation; // per contract torn off the board

@@ -31,6 +31,9 @@ namespace AdventurersGuild.Core.Tests
         {
             var g = new Guild();
             var a = Member(Rank.F);
+            // A dungeon's threat is now its enemies, and even the easiest one has three rooms and a boss: only a well-armed
+            // adventurer finds the lower tier safe enough (with the old formula a 0.001 difficulty made it trivial for anyone).
+            a.MainHand = new Weapon { Type = WeaponType.Sword, Damage = 400 };
             var hard = g.Dungeon(Rank.D, 10.0, "Ruinas Profundas");
             var lower = g.Dungeon(Rank.E, 0.001, "Mina Vieja");
 

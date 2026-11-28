@@ -125,6 +125,7 @@ namespace AdventurersGuild.Core
         public KingdomId Kingdom = KingdomId.None;
         // True for every outing for now; becomes an equipment item once Boss tools exist.
         public bool HasPickaxe = true;
+        // A guild outing sets it from the player's backpack (Guild.PlayerHasAxe); test outings keep the default.
         public bool HasAxe = true;
 
         public Outing() { }

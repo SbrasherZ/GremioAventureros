@@ -182,7 +182,8 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(0, a.Potions);
             Assert.AreEqual(0, b.Potions);
             Assert.AreEqual(2, potionOutcome.PotionsUsed);
-            Assert.AreEqual(Math.Min(0.95, baseOutcome.Chance + 2 * Guild.PotionSuccessBonus), potionOutcome.Chance, 1e-9);
+            // A carried potion is more health in the party's power (it was a flat +3 points each before the power ratio).
+            Assert.Greater(potionOutcome.Chance, baseOutcome.Chance);
 
             // Jobs do not consume potions.
             var job = g.Job(Rank.F, "Encargo");

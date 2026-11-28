@@ -81,6 +81,19 @@ namespace AdventurersGuild.Core.Tests
         }
 
         [Test]
+        public void WoodcuttersAxeIsACommonUtensilBoughtAtTheShowcase()
+        {
+            var g = NewGuildWithRealData(copper: 5000);
+            var axe = g.Story.FindResource(ShowcaseTuning.AxeId);
+            Assert.AreEqual((ShowcaseTuning.GoodsUtensil, Rarity.Common), (axe.Goods, axe.Rarity));
+            Assert.AreEqual(ShowcaseTuning.AxeCrownCost, g.ShowcaseCrownCost(axe));
+            Assert.AreEqual(Math.Max(ShowcaseTuning.AxeCrownCost, Kingdoms.ApplySalePrice(g.Kingdom, ShowcaseTuning.AxePrice)), g.ShowcasePrice(axe));
+            Assert.IsFalse(g.PlayerHasAxe);
+            Assert.IsTrue(g.BuyFromShowcase(axe, 1));
+            Assert.IsTrue(g.PlayerHasAxe, "the axe in the backpack is what lets the player fell trees");
+        }
+
+        [Test]
         public void ShowcaseTabsAndPricesFollowTuningAndKingdomSalePriceFloor()
         {
             var g = NewGuildWithRealData(copper: 5000);
@@ -108,7 +121,7 @@ namespace AdventurersGuild.Core.Tests
             Assert.IsTrue(resItems.Exists(r => r.Id == "trigo"));
             Assert.IsFalse(resItems.Exists(r => r.Crafted || Guild.IsGoods(r)));
             CollectionAssert.AreEqual(new[] { ShowcaseTuning.CookBookId }, bookItems.Select(r => r.Id).ToArray());
-            CollectionAssert.AreEqual(new[] { ShowcaseTuning.CanteenId }, utensilItems.Select(r => r.Id).ToArray());
+            CollectionAssert.AreEqual(new[] { ShowcaseTuning.CanteenId, ShowcaseTuning.AxeId }, utensilItems.Select(r => r.Id).ToArray());
             Assert.IsFalse(g.IsSoldInShowcase(potion));
 
             int expectedWheatCrown = Math.Max(1, g.PriceToday(wheat) * (100 + ShowcaseTuning.ResourceCrownMarkup) / 100);

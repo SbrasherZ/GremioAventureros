@@ -27,6 +27,8 @@ namespace AdventurersGuild.Core
         public const int CanteenCrownCost = 20;
         public const int CanteenPrice = 40;
         public const int CanteenCarry = 3;
+        public const int AxeCrownCost = 30;
+        public const int AxePrice = 60;
         public const int ResourceCrownMarkup = 25;
         public const int ResourcePriceFactor = 2;
         public const int CookWishPercent = 25;
@@ -34,6 +36,7 @@ namespace AdventurersGuild.Core
         public const string CookBookId = "libro_cocinero";
         public const string CanteenId = "cantimplora"; // empty
         public const string FullCanteenId = "cantimplora_llena"; // Goods "agua": never sold, listed or looted
+        public const string AxeId = "hacha_lenador"; // woodcutter's axe: felling a tree needs one in the backpack
         public const string GoodsBook = "libro";
         public const string GoodsUtensil = "utensilio";
     }
@@ -126,7 +129,7 @@ namespace AdventurersGuild.Core
         {
             if (r == null) return 0;
             if (IsBook(r)) return ShowcaseTuning.BookCrownCost;
-            if (IsUtensil(r)) return ShowcaseTuning.CanteenCrownCost;
+            if (IsUtensil(r)) return r.Id == ShowcaseTuning.AxeId ? ShowcaseTuning.AxeCrownCost : ShowcaseTuning.CanteenCrownCost;
             return Math.Max(1, PriceToday(r) * (100 + ShowcaseTuning.ResourceCrownMarkup) / 100);
         }
 
@@ -135,10 +138,12 @@ namespace AdventurersGuild.Core
             int crownCost = ShowcaseCrownCost(r);
             if (crownCost <= 0) return 0;
             int basePrice = IsBook(r) ? ShowcaseTuning.BookPrice
-                : IsUtensil(r) ? ShowcaseTuning.CanteenPrice
+                : IsUtensil(r) ? (r.Id == ShowcaseTuning.AxeId ? ShowcaseTuning.AxePrice : ShowcaseTuning.CanteenPrice)
                 : crownCost * ShowcaseTuning.ResourcePriceFactor;
             return Math.Max(crownCost, Kingdoms.ApplySalePrice(Kingdom, basePrice));
         }
+
+        public bool PlayerHasAxe => PlayerGear.CountResource(ShowcaseTuning.AxeId) > 0;
 
         // Unit price the current player pays at the counter (Crown cost for the Boss, sale price for an adventurer).
         public int ShowcasePlayerPrice(Resource r) => AdventurerMode ? ShowcasePrice(r) : ShowcaseCrownCost(r);

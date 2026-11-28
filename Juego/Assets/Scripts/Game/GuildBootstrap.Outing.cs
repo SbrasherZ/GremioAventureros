@@ -83,6 +83,7 @@ public partial class GuildBootstrap
             Rain = Mathf.Clamp01((float)guild.RainStrength),
             Storm = guild.Weather == Weather.Storm,
             Kingdom = guild.Kingdom,
+            HasAxe = guild.PlayerHasAxe,
         };
     }
 

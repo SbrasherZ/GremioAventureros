@@ -5,7 +5,7 @@ namespace AdventurersGuild.Core.Tests
 {
     public class GuildTests
     {
-        // levelInTier 1..TierSize; by default the reference level (mid-tier), where the dungeon calibration holds exactly.
+        // levelInTier 1..TierSize; by default the reference level (mid-tier).
         static Adventurer Member(Rank rank, int damage = 0, int? levelInTier = null) =>
             new Adventurer("Miembro", rank) { Level = Adventurer.MinLevel(rank) + (levelInTier ?? Guild.ReferenceLevelInTier(rank)) - 1, MainHand = damage > 0 ? new Weapon { Damage = damage } : null };
 
@@ -233,20 +233,15 @@ namespace AdventurersGuild.Core.Tests
             double reference = Guild.Power(Member(Rank.E));
             double top = Guild.Power(Member(Rank.E, levelInTier: 15));
             double nextFresh = Guild.Power(Member(Rank.D, levelInTier: 1));
+            // Power now comes from the class's stats at the level (MissionPower): the old fixed shares (0.64, 1.56, 3.20) are gone.
             Assert.AreEqual(8, Guild.ReferenceLevelInTier(Rank.E), "mid-tier");
-            Assert.AreEqual(5, reference, 1e-9); // the reference level is exactly the old rank power
-            Assert.AreEqual(0.64 * 5, fresh, 0.01 * 5);
-            Assert.AreEqual(1.56 * 5, top, 0.01 * 5);
-            Assert.AreEqual(3.20 * 5, nextFresh, 0.01 * 5);
-            Assert.Greater(top, 2 * fresh, "top of the rank clearly stronger than a fresh one");
+            Assert.Greater(reference, fresh);
+            Assert.Greater(top, 1.2 * fresh, "top of the rank clearly stronger than a fresh one");
             Assert.Less(top, nextFresh);
+            Assert.Greater(nextFresh, PowerTuning.RankStep * fresh, "a rank is worth its step on top of what the levels give");
             for (int level = 1; level < 15; level++)
                 Assert.Less(Guild.Power(Member(Rank.E, levelInTier: level)), Guild.Power(Member(Rank.E, levelInTier: level + 1)));
-
-            // S has 10 levels: same reference power and top, as the old 10-level tiers.
-            Assert.AreEqual(Math.Pow(5, 6), Guild.Power(Member(Rank.S)), 1e-6);
-            Assert.AreEqual(0.70 * Math.Pow(5, 6), Guild.Power(Member(Rank.S, levelInTier: 1)), 0.01 * Math.Pow(5, 6));
-            Assert.AreEqual(1.56 * Math.Pow(5, 6), Guild.Power(Member(Rank.S, levelInTier: 10)), 0.01 * Math.Pow(5, 6));
+            Assert.Less(Guild.Power(Member(Rank.S, levelInTier: 1)), Guild.Power(Member(Rank.S, levelInTier: 10)));
         }
 
         [Test]
@@ -256,14 +251,20 @@ namespace AdventurersGuild.Core.Tests
             foreach (var rank in new[] { Rank.F, Rank.C })
                 for (int n = 2; n <= Mission.MaxParty; n++)
                 {
-                    // Unarmed top-of-tier: power n × 1.56 against 1.7 × n/4 → 1 − 0.8^3.68 ≈ 0.56, whatever the size.
-                    Assert.AreEqual(0.56, Guild.SuccessChance(ReadyToAscend(n, 0, rank), Ascension(rank)), 0.01);
-                    // Everyone with a 12-damage sword: × 2.5 → 1 − 0.8^9.2 ≈ 0.87.
-                    Assert.AreEqual(0.87, Guild.SuccessChance(ReadyToAscend(n, 12, rank), Ascension(rank)), 0.01);
+                    // The threat scales with the members who go: the same odds whatever the size (they were 0.56 and 0.87
+                    // under the old formula; now they come from the power ratio).
+                    double unarmed = Guild.SuccessChance(ReadyToAscend(n, 0, rank), Ascension(rank));
+                    double armed = Guild.SuccessChance(ReadyToAscend(n, 12, rank), Ascension(rank));
+                    Assert.AreEqual(Guild.SuccessChance(ReadyToAscend(2, 0, rank), Ascension(rank)), unarmed, 1e-9);
+                    Assert.AreEqual(Guild.SuccessChance(ReadyToAscend(2, 12, rank), Ascension(rank)), armed, 1e-9);
+                    Assert.That(unarmed, Is.InRange(0.15, 0.45), "unarmed, an ascension is unlikely");
+                    Assert.Greater(armed, unarmed + 0.05, "weapons tilt it");
                 }
             var pair = ReadyToAscend(2);
             pair[0].MainHand = new Weapon { Damage = 12 };
-            Assert.AreEqual(0.76, Guild.SuccessChance(pair, Ascension()), 0.01);
+            double one = Guild.SuccessChance(pair, Ascension());
+            Assert.Greater(one, Guild.SuccessChance(ReadyToAscend(2), Ascension()));
+            Assert.Less(one, Guild.SuccessChance(ReadyToAscend(2, 12), Ascension()));
         }
 
         [Test]
@@ -492,26 +493,27 @@ namespace AdventurersGuild.Core.Tests
         public void DungeonChanceByMembersWeaponsAndDifficulty()
         {
             var f = new Mission("Mazmorra", Rank.F, true, 400);
-            // Same rank and difficulty 1: p = 1 − 0.8^power; unarmed is worth 1, with a 12 sword 1 + 12/8 = 2.5.
-            Assert.AreEqual(0.20, Guild.SuccessChance(Party(1, 0), f), 0.03);  // 1 − 0.8
-            Assert.AreEqual(0.60, Guild.SuccessChance(Party(4, 0), f), 0.03);  // 1 − 0.8^4 ≈ 0.59
-            Assert.AreEqual(0.90, Guild.SuccessChance(Party(4, 12), f), 0.03); // 1 − 0.8^10 ≈ 0.89
+            // Same rank and difficulty 1 (power ratio; the old 1 − 0.8^power gave 0.20, 0.60 and 0.90 here): alone one usually
+            // fails, four usually succeed, and weapons matter.
+            Assert.Less(Guild.SuccessChance(Party(1, 12), f), 0.30);
+            Assert.Less(Guild.SuccessChance(Party(1, 0), f), Guild.SuccessChance(Party(1, 12), f));
+            Assert.Greater(Guild.SuccessChance(Party(4, 12), f), 0.65);
+            Assert.Greater(Guild.SuccessChance(Party(4, 12), f), Guild.SuccessChance(Party(4, 0), f) + 0.10);
             var c = new Mission("Mazmorra", Rank.C, true, 400);
-            Assert.AreEqual(0.60, Guild.SuccessChance(Party(4, 0, Rank.C), c), 0.03); // the rank difference counts, not the rank
+            Assert.AreEqual(Guild.SuccessChance(Party(4, 12, levelInTier: 1), f), Guild.SuccessChance(Party(4, 12, Rank.C, 1), c), 0.12); // the rank difference counts, not the rank (exact for the reference build: MissionPowerTests)
 
-            // Own difficulty: 4 unarmed at 0.8 → 1 − 0.8^5 ≈ 0.67; at 1.3 → 1 − 0.8^3.08 ≈ 0.50.
+            // Own difficulty: fewer and weaker enemies at 0.8, more at 1.3.
             double easy = Guild.SuccessChance(Party(4, 0), new Mission("Mazmorra", Rank.F, true, 400, 0.8));
             double hard = Guild.SuccessChance(Party(4, 0), new Mission("Mazmorra", Rank.F, true, 400, 1.3));
-            Assert.AreEqual(0.67, easy, 0.01);
-            Assert.AreEqual(0.50, hard, 0.01);
+            Assert.Greater(easy, Guild.SuccessChance(Party(4, 0), f) + 0.05);
+            Assert.Less(hard, Guild.SuccessChance(Party(4, 0), f) - 0.05);
 
-            // A higher-rank member is worth five: 3 F + 1 E → 1 − 0.8^8 ≈ 0.83, more than 4 F.
+            // A higher-rank member is worth more than one of the rank: 3 F + 1 E beats 4 F.
             var mixed = Party(4, 0);
             mixed[3] = Member(Rank.E);
-            Assert.AreEqual(0.83, Guild.SuccessChance(mixed, f), 0.01);
-            Assert.Greater(Guild.SuccessChance(mixed, f), Guild.SuccessChance(Party(4, 0), f));
+            Assert.Greater(Guild.SuccessChance(mixed, f), Guild.SuccessChance(Party(4, 0), f) + 0.10);
 
-            // Two ranks above, even with 4 armed: 10 / 5² = 0.4 → 1 − 0.8^0.4 ≈ 0.085.
+            // Two ranks above, even with 4 armed: nearly impossible.
             Assert.Less(Guild.SuccessChance(Party(4, 12), new Mission("Mazmorra", Rank.D, true, 400)), 0.10);
             Assert.AreEqual(0.05, Guild.SuccessChance(Party(1, 0), new Mission("Mazmorra", Rank.S, true, 400)), 1e-9);
             Assert.AreEqual(0.95, Guild.SuccessChance(Party(4, 500), f), 1e-9);
@@ -648,8 +650,9 @@ namespace AdventurersGuild.Core.Tests
             two.Equip(new Weapon { Type = WeaponType.Sword, Damage = 16 }, new Weapon { Type = WeaponType.Dagger, Damage = 16 });
             Assert.AreEqual(16 + Guild.OffHandShare * 16, Guild.WieldedDamage(two));
             Assert.Greater(Guild.Power(two), Guild.Power(one), "two weapons are better than one");
-            Assert.Less(Guild.Power(two), 5 * (1 + 32 / Guild.DamagePerUnit), "but not double");
-            Assert.AreEqual(5 * (1 + 16 / Guild.DamagePerUnit), Guild.Power(one), 1e-9, "one weapon counts as before");
+            var doubled = new Adventurer("Doble", Rank.E) { Level = one.Level };
+            doubled.Equip(new Weapon { Type = WeaponType.Sword, Damage = 32 });
+            Assert.Less(Guild.Power(two), Guild.Power(doubled), "but not double the damage");
         }
 
         [Test]
