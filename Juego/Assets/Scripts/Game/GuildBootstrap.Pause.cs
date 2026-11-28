@@ -192,6 +192,7 @@ public partial class GuildBootstrap
     Vector2 optionsScroll;
     string twitchChannelInput;
     bool twitchChannelInputLoaded;
+    bool chatPlatformKick; // options selector: Kick (true) or Twitch (false)
 
     static Texture2D pauseBackdropTex, pauseBoxTex;
     GUIStyle pauseBoxStyle, pauseTitleStyle, pauseHeadingStyle, pauseBodyStyle;
@@ -717,23 +718,32 @@ public partial class GuildBootstrap
         }
         GUILayout.EndHorizontal();
 
-        // --- Twitch ---
+        // --- Twitch / Kick ---
         GUILayout.Space(sectionGap);
-        DrawOptionsSectionHeading("Chat de Twitch", accentHex);
+        DrawOptionsSectionHeading("Chat de Twitch o Kick", accentHex);
         GUILayout.Space(tightGap);
 
         if (!twitchChannelInputLoaded) SyncTwitchChannelInput();
+        GUILayout.BeginHorizontal();
+        string twitchLabel = !chatPlatformKick ? $"<color=#{accentHex}>Twitch</color>" : "Twitch";
+        string kickLabel = chatPlatformKick ? $"<color=#{accentHex}>Kick</color>" : "Kick";
+        if (UiTheme.FitButton(twitchLabel, UiTheme.Button, optH)) chatPlatformKick = false;
+        if (UiTheme.FitButton(kickLabel, UiTheme.Button, optH)) chatPlatformKick = true;
+        GUILayout.EndHorizontal();
+        GUILayout.Space(tightGap);
         twitchChannelInput = GUILayout.TextField(twitchChannelInput ?? "", TwitchChannelFieldMaxLength, UiTheme.Window, GUILayout.Height(btnH));
+        if (chatPlatformKick)
+            GUILayout.Label("Canal de Kick, o el id numerico del chat si la busqueda falla", UiTheme.WindowSmall);
 
         GUILayout.Space(tightGap);
-        string normalizedChannel = TwitchIrc.NormalizeChannel(twitchChannelInput);
+        string normalizedChannel = chatPlatformKick ? KickProtocol.NormalizeChannel(twitchChannelInput) : TwitchIrc.NormalizeChannel(twitchChannelInput);
         bool canConnect = normalizedChannel != null;
-        bool canDisconnect = ChatSource is TwitchChat || !string.IsNullOrEmpty(GameSettings.TwitchChannel);
+        bool canDisconnect = ChatSource is IChatLink || !string.IsNullOrEmpty(GameSettings.TwitchChannel) || !string.IsNullOrEmpty(GameSettings.KickChannel);
 
         GUILayout.BeginHorizontal();
         GUI.enabled = canConnect;
         if (UiTheme.FitButton("Conectar", canConnect ? UiTheme.Button : UiTheme.ButtonOff, optH))
-            ConnectTwitchChat(normalizedChannel);
+            ConnectChat(chatPlatformKick, normalizedChannel);
         GUI.enabled = canDisconnect;
         if (UiTheme.FitButton("Desconectar", canDisconnect ? UiTheme.Button : UiTheme.ButtonOff, optH))
             DisconnectTwitchChat();
@@ -771,18 +781,27 @@ public partial class GuildBootstrap
 
     void SyncTwitchChannelInput()
     {
-        twitchChannelInput = ChatSource is TwitchChat active ? active.Channel : GameSettings.TwitchChannel;
+        if (ChatSource is IChatLink active)
+        {
+            chatPlatformKick = active is KickChat;
+            twitchChannelInput = active.Channel;
+        }
+        else
+        {
+            chatPlatformKick = string.IsNullOrEmpty(GameSettings.TwitchChannel) && !string.IsNullOrEmpty(GameSettings.KickChannel);
+            twitchChannelInput = chatPlatformKick ? GameSettings.KickChannel : GameSettings.TwitchChannel;
+        }
         twitchChannelInputLoaded = true;
     }
 
     static string TwitchStatusLine()
     {
-        if (!(ChatSource is TwitchChat twitch)) return "Desconectado";
-        return twitch.Status switch
+        if (!(ChatSource is IChatLink link)) return "Desconectado";
+        return link.Status switch
         {
-            TwitchStatus.Connected => $"Conectado a #{twitch.Channel}",
+            TwitchStatus.Connected => $"Conectado a {link.Platform}: {link.Channel}",
             TwitchStatus.Connecting => "Conectando...",
-            TwitchStatus.Error => string.IsNullOrEmpty(twitch.LastError) ? "Error" : $"Error: {twitch.LastError}",
+            TwitchStatus.Error => string.IsNullOrEmpty(link.LastError) ? "Error" : $"Error: {link.LastError}",
             _ => "Desconectado",
         };
     }

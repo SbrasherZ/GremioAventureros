@@ -10,6 +10,17 @@ public interface IChatSource
     bool IsModerator(string userId);
 }
 
+// A live connection to a stream platform's chat (Twitch, Kick): what the options status line and the reply feed need.
+// TwitchStatus is shared by every platform.
+public interface IChatLink : IChatSource, System.IDisposable
+{
+    string Platform { get; }
+    string Channel { get; }
+    TwitchStatus Status { get; }
+    string LastError { get; }
+    List<(string text, float time)> RecentReplies { get; }
+}
+
 // Chat typed by the developer in the F2 panel or fed by the tests. The user id is the lower-cased name.
 public class SimulatedChat : IChatSource
 {

@@ -153,6 +153,7 @@ public static class GameSettings
     public const string StyleKey = "gremio.estilo";
     public const string UiScaleKey = "gremio.interfaz.escala";
     public const string TwitchChannelKey = "gremio.twitch";
+    public const string KickChannelKey = "gremio.kick";
     public const string ViewerBalloonsKey = "gremio.twitch.globos";
 
     public const string GraphicsLevelKey = "gremio.graficos.nivel";
@@ -491,6 +492,19 @@ public static class GameSettings
             string normalized = TwitchIrc.NormalizeChannel(value) ?? "";
             if (PlayerPrefs.HasKey(TwitchChannelKey) && PlayerPrefs.GetString(TwitchChannelKey, "") == normalized) return;
             PlayerPrefs.SetString(TwitchChannelKey, normalized);
+            PlayerPrefs.Save();
+        }
+    }
+
+    // Kick slug, or the numeric chatroom id typed by hand. Only one of TwitchChannel / KickChannel is set at a time.
+    public static string KickChannel
+    {
+        get => KickProtocol.NormalizeChannel(PlayerPrefs.GetString(KickChannelKey, "")) ?? "";
+        set
+        {
+            string normalized = KickProtocol.NormalizeChannel(value) ?? "";
+            if (PlayerPrefs.HasKey(KickChannelKey) && PlayerPrefs.GetString(KickChannelKey, "") == normalized) return;
+            PlayerPrefs.SetString(KickChannelKey, normalized);
             PlayerPrefs.Save();
         }
     }

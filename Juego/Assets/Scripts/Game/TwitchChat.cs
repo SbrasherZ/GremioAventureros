@@ -15,7 +15,7 @@ public enum TwitchStatus { Disconnected, Connecting, Connected, Error }
 /// Anonymous read-only Twitch IRC chat source running on a dedicated background thread.
 /// Buffers incoming messages in a bounded lock-free queue and stores guild replies locally for on-screen display.
 /// </summary>
-public sealed class TwitchChat : IChatSource, IDisposable
+public sealed class TwitchChat : IChatLink
 {
     public const string DefaultHost = "irc.chat.twitch.tv";
     public const int DefaultPort = 6697;
@@ -32,12 +32,14 @@ public sealed class TwitchChat : IChatSource, IDisposable
 
     static readonly int[] BackoffSeconds = { 2, 4, 8, 16, 32, 60 };
 
+    public string Platform => "Twitch";
     public string Channel { get; }
     public TwitchStatus Status => status;
     public string LastError => lastError;
 
     // Main-thread only: recent guild answers shown in the bottom-left overlay (anonymous connections cannot post to Twitch).
     public readonly List<(string text, float time)> RecentReplies = new List<(string text, float time)>();
+    List<(string text, float time)> IChatLink.RecentReplies => RecentReplies;
 
     readonly string host;
     readonly int port;

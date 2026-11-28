@@ -75,33 +75,39 @@ public partial class GuildBootstrap
         if (GameSettings.UnderTest)
             return new SimulatedChat();
         string channel = GameSettings.TwitchChannel;
-        return string.IsNullOrEmpty(channel) ? (IChatSource)new SimulatedChat() : new TwitchChat(channel);
+        if (!string.IsNullOrEmpty(channel)) return new TwitchChat(channel);
+        string kick = GameSettings.KickChannel;
+        return string.IsNullOrEmpty(kick) ? (IChatSource)new SimulatedChat() : new KickChat(kick);
     }
 
+    // Disposes the live Twitch or Kick connection, whichever is active.
     static void DisposeTwitchChat()
     {
-        if (ChatSource is TwitchChat twitch)
+        if (ChatSource is IChatLink link)
         {
-            twitch.Dispose();
+            link.Dispose();
             ChatSource = null;
         }
     }
 
-    void ConnectTwitchChat(string rawInput)
+    // Only one platform at a time: connecting one forgets the other.
+    void ConnectChat(bool kick, string rawInput)
     {
-        string normalized = TwitchIrc.NormalizeChannel(rawInput);
+        string normalized = kick ? KickProtocol.NormalizeChannel(rawInput) : TwitchIrc.NormalizeChannel(rawInput);
         if (normalized == null) return;
-        GameSettings.TwitchChannel = normalized;
+        GameSettings.TwitchChannel = kick ? "" : normalized;
+        GameSettings.KickChannel = kick ? normalized : "";
         twitchChannelInput = normalized;
         DisposeTwitchChat();
         chatOpen = false;
-        ChatSource = new TwitchChat(normalized);
+        ChatSource = kick ? (IChatSource)new KickChat(normalized) : new TwitchChat(normalized);
     }
 
     void DisconnectTwitchChat()
     {
         DisposeTwitchChat();
         GameSettings.TwitchChannel = "";
+        GameSettings.KickChannel = "";
         twitchChannelInput = "";
         ChatSource = new SimulatedChat();
     }
@@ -688,8 +694,8 @@ public partial class GuildBootstrap
 
     void DrawTwitchReplyFeed()
     {
-        if (showPause || !(ChatSource is TwitchChat twitch)) return;
-        var replies = twitch.RecentReplies;
+        if (showPause || !(ChatSource is IChatLink link)) return;
+        var replies = link.RecentReplies;
         if (replies.Count == 0) return;
 
         float now = Time.unscaledTime;
