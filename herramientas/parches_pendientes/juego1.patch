@@ -1,0 +1,1017 @@
+diff --git a/Juego/Assets/Resources/Narrativa.json b/Juego/Assets/Resources/Narrativa.json
+index a0c4ed8..e1ba890 100644
+--- a/Juego/Assets/Resources/Narrativa.json
++++ b/Juego/Assets/Resources/Narrativa.json
+@@ -134,6 +134,7 @@
+     { "Id": "trigo", "Unit": "fardo de trigo", "Units": "fardos de trigo", "Price": 2, "Rarity": 0, "Trivial": true },
+     { "Id": "libro_cocinero", "Unit": "Libro de Cocinero Principiante", "Units": "libros de Cocinero Principiante", "Price": 100, "Rarity": 0, "Crafted": true, "Goods": "libro" },
+     { "Id": "cantimplora", "Unit": "cantimplora vacía", "Units": "cantimploras vacías", "Price": 20, "Rarity": 0, "Crafted": true, "Goods": "utensilio" },
++    { "Id": "hacha_lenador", "Unit": "hacha de leñador", "Units": "hachas de leñador", "Price": 30, "Rarity": 0, "Crafted": true, "Goods": "utensilio" },
+     { "Id": "cantimplora_llena", "Unit": "cantimplora llena", "Units": "cantimploras llenas", "Price": 20, "Rarity": 0, "Crafted": true, "Goods": "agua" },
+     { "Id": "pan", "Unit": "pan", "Units": "panes", "Price": 20, "Rarity": 0, "Crafted": true, "Goods": "comida" }
+   ],
+diff --git a/Juego/Assets/Scripts/Core/Guild.cs b/Juego/Assets/Scripts/Core/Guild.cs
+index 9c0660d..ac97d01 100644
+--- a/Juego/Assets/Scripts/Core/Guild.cs
++++ b/Juego/Assets/Scripts/Core/Guild.cs
+@@ -206,15 +206,11 @@ namespace AdventurersGuild.Core
+ 
+         public const double ForestEncounterChance = 0.05;
+ 
+-        public static double SuccessChance(Adventurer a, Mission m) =>
+-            m.Personal ? 1 - ForestEncounterChance
+-            : Math.Clamp(0.7 + 0.2 * ((int)a.Rank - (int)m.Rank) + 0.05 * a.Gear - (m.Night ? NightJobPenalty : 0), 0.05, 0.95);
++        public static double SuccessChance(Adventurer a, Mission m) => SuccessChance(new[] { a }, m);
+ 
+-        // Dungeon calibration (same rank, difficulty 1, members at the reference level): 1 unarmed ≈ 20 %, 4 unarmed ≈ 59 %,
+-        // 4 with a 12-damage sword ≈ 89 %.
+-        public const double RankScale = 5;        // each rank is worth five of the previous one: two ranks up is nearly impossible
+-        public const double DamagePerUnit = 8;    // every 8 weapon damage adds what the unarmed member is worth
+-        public const double SuccessPerUnit = 0.2; // chance of an unarmed member against a dungeon of their rank
++        // Calibration (rank F, difficulty 1, fresh members with a common weapon): a dungeon alone ≈ 15 %, four ≈ 75 %;
++        // a job alone ≈ 70 %. See MissionPower and PowerTuning.
++        public const double RankScale = 5;        // each rank is worth five of the previous one in odds: two ranks up is nearly impossible
+         public const double DefeatPerRank = 0.5;  // on failure, chance of being defeated per rank the mission is above them
+         public const double DefeatFloor = 0.25;   // minimum defeat weight in Risk so same-rank dungeons show some fall risk
+         public const double DeathChance = 0.15;   // chance each defeated member dies in a dungeon
+@@ -229,49 +225,41 @@ namespace AdventurersGuild.Core
+ 
+         public readonly Dictionary<Rank, double> DungeonDanger = new Dictionary<Rank, double>();
+         public double DangerOf(Rank tier) => DungeonDanger.TryGetValue(tier, out double danger) ? danger : 1.0;
+-        // Level inside the rank moves power: the middle level of the tier (8th of 15, 5th of S's 10) is the rank's power, ×1;
+-        // the top level ×1.56 in every tier (as with the old 10-level tiers, so the ascension calibration holds); a fresh one
+-        // ×0.64 in a 15-level tier (×0.70 in S). The top of a rank is clearly stronger than a fresh one and still weaker than
+-        // a fresh one of the next rank (×3.2).
+-        public static int ReferenceLevelInTier(Rank rank) => (Adventurer.TierSize(rank) + 1) / 2;
+-        public const double TopLevelShare = 0.5 * 5 / 9; // share of a rank the top level adds over the reference one
+-
+-        public static double Power(Adventurer a)
+-        {
+-            int reference = ReferenceLevelInTier(a.Rank);
+-            double levels = a.LevelInTier - reference;
+-            double power = Math.Pow(RankScale, (int)a.Rank + TopLevelShare * levels / (Adventurer.TierSize(a.Rank) - reference))
+-                * (1 + WieldedDamage(a) / DamagePerUnit);
+-            return a.IsStarving ? power * NeedsTuning.StarvingPower : power;
+-        }
++        public static int ReferenceLevelInTier(Rank rank) => (Adventurer.TierSize(rank) + 1) / 2; // the middle level of the tier
+ 
+-        // shortcut: provisional share until combat exists; a second weapon (or a shield, or a focus) helps but is not a second main hand.
++        // One adventurer's power: their class's stats at their level, what they wield and their rank (MissionPower.Member).
++        public static double Power(Adventurer a) => MissionPower.Member(a);
++
++        // shortcut: a second weapon (or a shield, or a focus) helps but is not a second main hand.
+         public const double OffHandShare = 0.5;
+         static double WieldedDamage(Weapon main, Weapon off) => (main?.Damage ?? 0) + OffHandShare * (off?.Damage ?? 0);
+         public static double WieldedDamage(Adventurer a) => WieldedDamage(a.MainHand, a.OffHand);
+ 
+-        // Ascension: difficulty for a full party, above any normal dungeon of the tier (0.8-1.3), and scaled to the members who go:
+-        // they are all at the same rank and top level, so headcount is their unarmed power; weapons stay out so they tilt the odds.
+-        // Unarmed, any size: ≈ 56 %; everyone with a 12-damage sword ≈ 87 %.
++        // Ascension: difficulty for a full party, above any normal dungeon of the tier (0.8-1.3), and scaled to the members who go
++        // (they are all at the same rank and top level), so the odds are the same for any party size.
+         public const double AscensionDifficulty = 1.7;
+         public const int AscensionCooldownMissions = 3; // after failing, missions each member must finish before retrying
+ 
+-        // Each unit of power equal to the difficulty has SuccessPerUnit to clear it, as independent rolls.
+-        public static double SuccessChance(IReadOnlyList<Adventurer> party, Mission m)
+-        {
+-            if (m.Personal) return 1 - ForestEncounterChance;
+-            double power = 0;
+-            foreach (var a in party) power += Power(a);
+-            double difficulty = Math.Pow(RankScale, (int)m.Rank) * m.Difficulty * (m.IsAscension ? (double)party.Count / Mission.MaxParty : 1)
+-                * (m.Night ? NightDifficulty : 1) * (m.BloodMoon ? CalendarRules.BloodMoonDifficulty : 1);
+-            return Math.Clamp(1 - Math.Pow(1 - SuccessPerUnit, power / difficulty), 0.05, 0.95);
+-        }
++        // The party's power against the mission's threat, for any party size and any kind of mission.
++        public static double SuccessChance(IReadOnlyList<Adventurer> party, Mission m) =>
++            m.Personal ? 1 - ForestEncounterChance
++            : MissionPower.Chance(MissionPower.Party(party, m), MissionPower.Threat(m, party.Count));
++
++        // The chance the roll will use (Run): SuccessChance plus what this party's traits and friendships add.
++        public double RealChance(IReadOnlyList<Adventurer> party, Mission m) =>
++            m.Personal ? SuccessChance(party, m)
++            : Math.Clamp(SuccessChance(party, m) + SuccessModifier(party, m), PowerTuning.MinChance, PowerTuning.MaxChance);
++
++        // The same odds as Risk, on the real chance: what a perfect appraisal shows.
++        public (double success, double fall, double death) RealRisk(IReadOnlyList<Adventurer> party, Mission m) =>
++            party == null || party.Count == 0 || m == null ? (0, 0, 0) : Risk(party, m, RealChance(party, m));
+ 
+         // Unappraised party odds before traits: success, falling (defeated and robbed) and the grave outcome.
+-        public static (double success, double fall, double death) Risk(IReadOnlyList<Adventurer> party, Mission m)
++        public static (double success, double fall, double death) Risk(IReadOnlyList<Adventurer> party, Mission m) =>
++            party == null || party.Count == 0 || m == null ? (0, 0, 0) : Risk(party, m, SuccessChance(party, m));
++
++        static (double success, double fall, double death) Risk(IReadOnlyList<Adventurer> party, Mission m, double success)
+         {
+-            if (party == null || party.Count == 0 || m == null) return (0, 0, 0);
+-            double success = SuccessChance(party, m);
+             if (m.Personal) return (success, 0, 0);
+             double defeatSum = 0;
+             foreach (var a in party)
+@@ -385,7 +373,8 @@ namespace AdventurersGuild.Core
+                 foreach (var a in party)
+                     if (a.Potions > 0) { a.Potions--; o.PotionsUsed++; }
+             o.Modifier = SuccessModifier(party, m, o.Moments);
+-            o.Chance = Math.Clamp(baseChance + o.Modifier + o.PotionsUsed * PotionSuccessBonus, 0.05, 0.95);
++            // A carried potion already counts in the party's power (MissionPower.Member).
++            o.Chance = Math.Clamp(baseChance + o.Modifier, PowerTuning.MinChance, PowerTuning.MaxChance);
+             double roll = rng.NextDouble();
+             bool success = roll < o.Chance;
+             o.Decisive = success != roll < baseChance;
+diff --git a/Juego/Assets/Scripts/Core/Guild.Day.cs b/Juego/Assets/Scripts/Core/Guild.Day.cs
+index ff6a92c..282c0fe 100644
+--- a/Juego/Assets/Scripts/Core/Guild.Day.cs
++++ b/Juego/Assets/Scripts/Core/Guild.Day.cs
+@@ -165,10 +165,10 @@ namespace AdventurersGuild.Core
+         // split across ContractWaves waves (one per DayPhase: Morning at dawn, Day, Evening, Night; remainder in earlier waves).
+         public const int DailyJobs = 15, DailyDungeons = 10, DailyGatherJobs = 3;
+         public const int ContractWaves = 4;
+-        // Plus the night contracts: posted at dawn, taken only at night, NightDifficulty harder (a dungeon) or NightJobPenalty
+-        // less likely (a job), and NightReward better paid.
++        // Plus the night contracts: posted at dawn, taken only at night, NightDifficulty harder (dungeon or job), and NightReward
++        // better paid.
+         public const int NightJobs = 1, NightDungeons = 2;
+-        public const double NightDifficulty = 1.25, NightJobPenalty = 0.1, NightReward = 1.5;
++        public const double NightDifficulty = 1.25, NightReward = 1.5;
+         public const int ContractDays = 2;               // a contract stays the day it is posted and the next one
+         public const int ExpiredContractReputation = -1; // per contract that expires unfinished
+         public const int TornContractReputation = ExpiredContractReputation; // per contract torn off the board
+diff --git a/Juego/Assets/Scripts/Core/Crafting.cs b/Juego/Assets/Scripts/Core/Crafting.cs
+index a3c197a..c8cb6bc 100644
+--- a/Juego/Assets/Scripts/Core/Crafting.cs
++++ b/Juego/Assets/Scripts/Core/Crafting.cs
+@@ -117,7 +117,6 @@ namespace AdventurersGuild.Core
+         public const double CraftMarkup = 1.5;
+         public const int CarryPotions = 2;
+         public const int BigPackBonus = 6;
+-        public const double PotionSuccessBonus = 0.03;
+         public const double AntidoteDeathFactor = 0.5;
+         public const double RecycleShare = 0.15;
+         public const int ScrapCapacity = 10;
+diff --git a/Juego/Assets/Scripts/Core/Showcase.cs b/Juego/Assets/Scripts/Core/Showcase.cs
+index 4ebd487..c548389 100644
+--- a/Juego/Assets/Scripts/Core/Showcase.cs
++++ b/Juego/Assets/Scripts/Core/Showcase.cs
+@@ -27,6 +27,8 @@ namespace AdventurersGuild.Core
+         public const int CanteenCrownCost = 20;
+         public const int CanteenPrice = 40;
+         public const int CanteenCarry = 3;
++        public const int AxeCrownCost = 30;
++        public const int AxePrice = 60;
+         public const int ResourceCrownMarkup = 25;
+         public const int ResourcePriceFactor = 2;
+         public const int CookWishPercent = 25;
+@@ -34,6 +36,7 @@ namespace AdventurersGuild.Core
+         public const string CookBookId = "libro_cocinero";
+         public const string CanteenId = "cantimplora"; // empty
+         public const string FullCanteenId = "cantimplora_llena"; // Goods "agua": never sold, listed or looted
++        public const string AxeId = "hacha_lenador"; // woodcutter's axe: felling a tree needs one in the backpack
+         public const string GoodsBook = "libro";
+         public const string GoodsUtensil = "utensilio";
+     }
+@@ -126,7 +129,7 @@ namespace AdventurersGuild.Core
+         {
+             if (r == null) return 0;
+             if (IsBook(r)) return ShowcaseTuning.BookCrownCost;
+-            if (IsUtensil(r)) return ShowcaseTuning.CanteenCrownCost;
++            if (IsUtensil(r)) return r.Id == ShowcaseTuning.AxeId ? ShowcaseTuning.AxeCrownCost : ShowcaseTuning.CanteenCrownCost;
+             return Math.Max(1, PriceToday(r) * (100 + ShowcaseTuning.ResourceCrownMarkup) / 100);
+         }
+ 
+@@ -135,11 +138,13 @@ namespace AdventurersGuild.Core
+             int crownCost = ShowcaseCrownCost(r);
+             if (crownCost <= 0) return 0;
+             int basePrice = IsBook(r) ? ShowcaseTuning.BookPrice
+-                : IsUtensil(r) ? ShowcaseTuning.CanteenPrice
++                : IsUtensil(r) ? (r.Id == ShowcaseTuning.AxeId ? ShowcaseTuning.AxePrice : ShowcaseTuning.CanteenPrice)
+                 : crownCost * ShowcaseTuning.ResourcePriceFactor;
+             return Math.Max(crownCost, Kingdoms.ApplySalePrice(Kingdom, basePrice));
+         }
+ 
++        public bool PlayerHasAxe => PlayerGear.CountResource(ShowcaseTuning.AxeId) > 0;
++
+         // Unit price the current player pays at the counter (Crown cost for the Boss, sale price for an adventurer).
+         public int ShowcasePlayerPrice(Resource r) => AdventurerMode ? ShowcasePrice(r) : ShowcaseCrownCost(r);
+ 
+diff --git a/Juego/Assets/Scripts/Core/Outing.cs b/Juego/Assets/Scripts/Core/Outing.cs
+index d313bc2..e0afc57 100644
+--- a/Juego/Assets/Scripts/Core/Outing.cs
++++ b/Juego/Assets/Scripts/Core/Outing.cs
+@@ -125,6 +125,7 @@ namespace AdventurersGuild.Core
+         public KingdomId Kingdom = KingdomId.None;
+         // True for every outing for now; becomes an equipment item once Boss tools exist.
+         public bool HasPickaxe = true;
++        // A guild outing sets it from the player's backpack (Guild.PlayerHasAxe); test outings keep the default.
+         public bool HasAxe = true;
+ 
+         public Outing() { }
+diff --git a/Juego/Assets/Scripts/Game/ArenaBootstrap.Forest.cs b/Juego/Assets/Scripts/Game/ArenaBootstrap.Forest.cs
+index 58a195d..fbb4630 100644
+--- a/Juego/Assets/Scripts/Game/ArenaBootstrap.Forest.cs
++++ b/Juego/Assets/Scripts/Game/ArenaBootstrap.Forest.cs
+@@ -640,6 +640,10 @@ public sealed partial class ArenaBootstrap
+     bool InForestCombatAlert =>
+         (Player && !RestRules.CanCraftOrGather(Player.InAlert)) || HighestPlayerPerception == Awareness.Alert;
+ 
++    const string NeedAxeLine = "Necesitás un hacha de leñador";
++
++    // The nearest standing tree in reach that the player faces. Facing matters: beside a fresh stump, a tree behind or to
++    // the side used to offer itself, and it looked as if the stump could be felled again.
+     int NearestFellableTree()
+     {
+         if (ForestMap == null || Cave == null || !Player) return -1;
+@@ -647,6 +651,7 @@ public sealed partial class ArenaBootstrap
+         float range = ForestGameTuning.FellInteractRange;
+         float bestDist = range;
+         var p = Player.transform.position;
++        var forward = Player.Forward;
+         var props = ForestMap.Props;
+         for (int i = 0; i < props.Count; i++)
+         {
+@@ -656,6 +661,7 @@ public sealed partial class ArenaBootstrap
+             if (Mathf.Abs(wx - p.x) > range || Mathf.Abs(wz - p.z) > range) continue;
+             float d = FlatDistance(p, new Vector3(wx, 0f, wz));
+             if (d > bestDist) continue;
++            if (d > 1e-3f && ((wx - p.x) * forward.x + (wz - p.z) * forward.z) / d < ForestGameTuning.FellFacingMinDot) continue;
+             if (!HasReachableAdjacentCell(p, prop.X, prop.Z)) continue;
+             bestDist = d;
+             best = i;
+@@ -691,8 +697,8 @@ public sealed partial class ArenaBootstrap
+             CancelForestFelling();
+             if (k.eKey.wasPressedThisFrame && NearestFellableTree() >= 0)
+             {
+-                Note("Necesitas un hacha");
+-                Floating(Player.transform.position + Player.Forward * 1.1f + Vector3.up * 0.4f, "Necesitas un hacha", UiTheme.WarningColor);
++                Note(NeedAxeLine);
++                Floating(Player.transform.position + Player.Forward * 1.1f + Vector3.up * 0.4f, NeedAxeLine, UiTheme.WarningColor);
+             }
+             return;
+         }
+@@ -988,7 +994,7 @@ public sealed partial class ArenaBootstrap
+         else if (NearestFellableTree() >= 0)
+         {
+             string prompt = ActiveOuting != null && !ActiveOuting.HasAxe
+-                ? "Necesitas un hacha"
++                ? NeedAxeLine
+                 : InForestCombatAlert
+                     ? "En alerta: no puedes talar"
+                     : "Mantén E para talar";
+diff --git a/Juego/Assets/Scripts/Game/ForestVisuals.cs b/Juego/Assets/Scripts/Game/ForestVisuals.cs
+index 190b7d7..ca4879c 100644
+--- a/Juego/Assets/Scripts/Game/ForestVisuals.cs
++++ b/Juego/Assets/Scripts/Game/ForestVisuals.cs
+@@ -20,6 +20,7 @@ public static class ForestGameTuning
+     public const float PickupCancelMoveDistance = 0.35f;
+     public const float FellInteractRange = 2.5f;
+     public const float FellCancelMoveDistance = 0.35f;
++    public const float FellFacingMinDot = 0.5f; // a tree is offered only within 60 degrees of where the player looks
+     public const float AxeSwingIntervalSeconds = 0.75f;
+     public const float WolfSearchArriveRadius = 2.5f;
+     public const float StartBannerSeconds = 4f;
+diff --git a/Juego/Assets/Scripts/Game/GuildBootstrap.cs b/Juego/Assets/Scripts/Game/GuildBootstrap.cs
+index 46f7b01..72327d5 100644
+--- a/Juego/Assets/Scripts/Game/GuildBootstrap.cs
++++ b/Juego/Assets/Scripts/Game/GuildBootstrap.cs
+@@ -64,7 +64,9 @@ public partial class GuildBootstrap : MonoBehaviour
+     public static bool? ObeyDemandOverride;
+ 
+     enum CounterRequestKind { Party, SoloJob, Plot, Trade }
+-    enum CounterRequestState { Queued, Processing, HeldForBoss }
++    // WaitingToRecruit: the Boss asked it to look for one more while another party was recruiting; it keeps its place and
++    // starts recruiting when that one finishes (UpdateParty). Nobody serves it and its patience does not run meanwhile.
++    enum CounterRequestState { Queued, Processing, HeldForBoss, WaitingToRecruit }
+ 
+     sealed class CounterRequest
+     {
+@@ -74,6 +76,8 @@ public partial class GuildBootstrap : MonoBehaviour
+         public Mission Mission;                                                // null for Plot and Trade
+         public int Estimate;
+         public (double success, double fall, double death) Risk;
++        public double Power;          // the party's real power (MissionPower.Party)
++        public double ShownThreat;    // the mission's threat as appraised: the one that gives Risk.success against Power
+         public float Duration;
+         public float QueueWait;       // accumulates while someone can serve (Queued with receptionist/Boss, or HeldForBoss with Boss at counter); paused while Processing
+         public float AwayWait;        // accumulates when nobody can serve (Queued without receptionist and Boss away, or HeldForBoss with Boss away)
+@@ -1230,10 +1234,14 @@ public partial class GuildBootstrap : MonoBehaviour
+         };
+         req.Party.AddRange(members);
+         req.Estimate = guild.EstimateDifficulty(req.Mission, guild.Precision, rng);
+-        var raw = Guild.Risk(req.Party.ConvertAll(n => n.Data), req.Mission);
++        // The real odds (the same number the roll will use); the appraisal only blurs what is shown.
++        var data = req.Party.ConvertAll(n => n.Data);
++        var raw = guild.RealRisk(data, req.Mission);
+         double precision = guild.Precision;
+         // One appraisal error on the success; falling and dying follow it, so dying never shows above falling.
+         double success = Guild.Appraise(raw.success, precision, rng);
++        req.Power = MissionPower.Party(data, req.Mission);
++        req.ShownThreat = MissionPower.ThreatFor(req.Power, success);
+         double failScale = raw.success < 1 ? (1 - success) / (1 - raw.success) : 1;
+         req.Risk = (success, System.Math.Min(1, raw.fall * failScale), System.Math.Min(1, raw.death * failScale));
+         req.Duration = (float)(Guild.MissionHours(req.Mission, rng) * Guild.HourSeconds);
+@@ -1304,7 +1312,8 @@ public partial class GuildBootstrap : MonoBehaviour
+         && req.Party.Count > 0 && req.Party.Count < Mission.MaxParty
+         && req.Mission != null && !req.Mission.IsAscension;
+ 
+-    bool CanWaitForOneMore(CounterRequest req) => party.Count == 0 && IsDungeonGroupRequest(req);
++    // While another party recruits (only one recruiter walks the hall at a time) the request is queued, not refused.
++    bool CanWaitForOneMore(CounterRequest req) => IsDungeonGroupRequest(req);
+ 
+     float PatienceLeft(CounterRequest req)
+     {
+@@ -1387,6 +1396,24 @@ public partial class GuildBootstrap : MonoBehaviour
+                 }
+             }
+         }
++        if (party.Count > 0)
++        {
++            bool wasAttended = req == BossMissionRequest;
++            req.State = CounterRequestState.WaitingToRecruit;
++            req.HeldReason = null;
++            if (bossRequest == req) bossRequest = null;
++            RefreshCounterPatienceCaps();
++            if (wasAttended && BossMissionRequest == null) ClosePartyNote();
++            SyncCounterQueuePositions();
++            ShowBubble(req.Party[0], "Esperamos turno para buscar a uno más");
++            Log($"{req.Party[0].Data.Name} espera a que el otro grupo termine de reclutar para buscar a uno más", actor: req.Party[0].Data);
++            return;
++        }
++        BeginOneMoreRecruiting(req);
++    }
++
++    void BeginOneMoreRecruiting(CounterRequest req)
++    {
+         bool wasPrimary = req == BossMissionRequest;
+         counterRequests.Remove(req);
+         if (bossRequest == req) bossRequest = null;
+@@ -1522,6 +1549,12 @@ public partial class GuildBootstrap : MonoBehaviour
+ 
+     void UpdateParty()
+     {
++        if (party.Count == 0)
++        {
++            // The Boss already sent this one to look for one more: it goes before anyone new.
++            var waiting = counterRequests.Find(r => r.State == CounterRequestState.WaitingToRecruit && r.Party.Count > 0 && r.Party[0]);
++            if (waiting != null) BeginOneMoreRecruiting(waiting);
++        }
+         if (party.Count == 0)
+         {
+             counterQueue.RemoveAll(n => !n || n.Data == null || !n.Visible || !guild.Adventurers.Contains(n.Data));
+@@ -1579,8 +1612,8 @@ public partial class GuildBootstrap : MonoBehaviour
+             if (req == primary && req.Party[0].AtCounterSpot && !bossReading && Time.time >= req.NextBubbleAt)
+                 ShowRequestBubble(req);
+ 
+-            // Patience never ticks while a receptionist is actively processing this request.
+-            if (req.State == CounterRequestState.Processing) continue;
++            // Patience never ticks while a receptionist is actively processing this request, nor while it waits its recruiting turn.
++            if (req.State is CounterRequestState.Processing or CounterRequestState.WaitingToRecruit) continue;
+ 
+             if (req.State == CounterRequestState.HeldForBoss)
+             {
+diff --git a/Juego/Assets/Scripts/Game/GuildBootstrap.Counter.cs b/Juego/Assets/Scripts/Game/GuildBootstrap.Counter.cs
+index c3d9eb2..129e2ec 100644
+--- a/Juego/Assets/Scripts/Game/GuildBootstrap.Counter.cs
++++ b/Juego/Assets/Scripts/Game/GuildBootstrap.Counter.cs
+@@ -46,7 +46,7 @@ public partial class GuildBootstrap
+     // Leader of the request the Boss is looking at, for tests that must tell requests apart now that several can wait.
+     public AdventurerNpc PartyLeader => BossMissionRequest != null && BossMissionRequest.Party.Count > 0 ? BossMissionRequest.Party[0] : null;
+ 
+-    public bool CanWaitForOneMoreNow => CanWaitForOneMore(BossMissionRequest); // false while another party is still forming
++    public bool CanWaitForOneMoreNow => party.Count == 0 && CanWaitForOneMore(BossMissionRequest); // false while another party is still forming (R then queues the wait)
+     public bool CanApproveNow => CanApproveRequest(BossMissionRequest);
+ 
+     public bool TryGetClosedRequest(AdventurerNpc npc, out int size, out Mission mission)
+@@ -486,6 +486,7 @@ public partial class GuildBootstrap
+             {
+                 string suffix = req.State == CounterRequestState.Processing ? " (en trámite)"
+                     : req.State == CounterRequestState.HeldForBoss ? " (para el Jefe)"
++                    : req.State == CounterRequestState.WaitingToRecruit ? " (espera turno para reclutar)"
+                     : "";
+                 waiting.Add((leader, suffix));
+             }
+@@ -545,7 +546,9 @@ public partial class GuildBootstrap
+             durationText = days == 1 ? "vuelven en 1 día" : $"vuelven en {days} días";
+         }
+         GUILayout.Label($"Tiempo: {durationText}", textStyle);
+-        GUILayout.Label($"Riesgo (tasación {Mathf.RoundToInt((float)(guild.Precision * 100))} %): éxito ~{Mathf.RoundToInt((float)(req.Risk.success * 100))} % · caer ~{Mathf.RoundToInt((float)(req.Risk.fall * 100))} % · {(guild.Hardcore ? "morir" : "herida grave")} ~{Mathf.RoundToInt((float)(req.Risk.death * 100))} %", textStyle);
++        if (!mission.Personal)
++            GUILayout.Label($"Poder del grupo {Mathf.RoundToInt((float)req.Power)} · peligro ~{Mathf.RoundToInt((float)req.ShownThreat)} → éxito ~{Mathf.RoundToInt((float)(req.Risk.success * 100))} %", textStyle);
++        GUILayout.Label($"Riesgo (tasación {Mathf.RoundToInt((float)(guild.Precision * 100))} %): caer ~{Mathf.RoundToInt((float)(req.Risk.fall * 100))} % · {(guild.Hardcore ? "morir" : "herida grave")} ~{Mathf.RoundToInt((float)(req.Risk.death * 100))} %", textStyle);
+         int leaderRelation = req.Party[0].Data?.BossRelation ?? 0;
+         if (leaderRelation != 0)
+             GUILayout.Label($"Relación con el Jefe: {leaderRelation}", textStyle);
+@@ -564,12 +567,16 @@ public partial class GuildBootstrap
+             GUILayout.Space(4f);
+             GUILayout.Label("«Quiero ir solo»", headingStyle);
+         }
++        // The button is always there; when it cannot be used, or will not act at once, the note says why.
+         bool canWait = CanWaitForOneMore(req);
+-        bool blockedByFormingParty = !canWait && party.Count > 0 && IsDungeonGroupRequest(req);
+-        if (blockedByFormingParty)
++        string waitWhy = mission.IsAscension ? "Un ascenso sale con quienes se anotaron: no puede sumar a nadie"
++            : req.Party.Count >= Mission.MaxParty ? $"El grupo ya está completo ({Mission.MaxParty}): no puede sumar a nadie"
++            : party.Count > 0 ? "Otro grupo está reclutando: si le pedís uno más, este espera su turno y después lo busca"
++            : null;
++        if (waitWhy != null)
+         {
+             GUILayout.Space(4f);
+-            GUILayout.Label("Otro grupo está reclutando", textStyle);
++            GUILayout.Label(waitWhy, textStyle);
+         }
+         GUILayout.Space(8f);
+ 
+@@ -582,13 +589,10 @@ public partial class GuildBootstrap
+         GUI.enabled = !belowMinParty;
+         if (UiTheme.FitButton(approveLabel, buttonStyle, btnH) && !belowMinParty) approve = true;
+         GUI.enabled = prevApproveEnabled;
+-        if (canWait || blockedByFormingParty)
+-        {
+-            bool prevEnabled = GUI.enabled;
+-            GUI.enabled = canWait;
+-            if (UiTheme.FitButton(waitLabel, buttonStyle, btnH) && canWait) waitMore = true;
+-            GUI.enabled = prevEnabled;
+-        }
++        bool prevEnabled = GUI.enabled;
++        GUI.enabled = canWait;
++        if (UiTheme.FitButton(waitLabel, buttonStyle, btnH) && canWait) waitMore = true;
++        GUI.enabled = prevEnabled;
+         if (UiTheme.FitButton("Rechazar (Q)", buttonStyle, btnH)) reject = true;
+         GUILayout.EndHorizontal();
+     }
+diff --git a/Juego/Assets/Scripts/Game/GuildBootstrap.Outing.cs b/Juego/Assets/Scripts/Game/GuildBootstrap.Outing.cs
+index b615406..9992205 100644
+--- a/Juego/Assets/Scripts/Game/GuildBootstrap.Outing.cs
++++ b/Juego/Assets/Scripts/Game/GuildBootstrap.Outing.cs
+@@ -83,6 +83,7 @@ public partial class GuildBootstrap
+             Rain = Mathf.Clamp01((float)guild.RainStrength),
+             Storm = guild.Weather == Weather.Storm,
+             Kingdom = guild.Kingdom,
++            HasAxe = guild.PlayerHasAxe,
+         };
+     }
+ 
+diff --git a/Juego/Assets/Scripts/Game/GuildBootstrap.Recruit.cs b/Juego/Assets/Scripts/Game/GuildBootstrap.Recruit.cs
+index a4ae105..34f8dc9 100644
+--- a/Juego/Assets/Scripts/Game/GuildBootstrap.Recruit.cs
++++ b/Juego/Assets/Scripts/Game/GuildBootstrap.Recruit.cs
+@@ -16,7 +16,7 @@ public partial class GuildBootstrap
+     const float RecruitMaxSeconds = 90f;    // recruiting never takes longer: the party goes with whoever joined (or disbands below the minimum)
+     const float RecruitGiveUpSeconds = 60f; // with nobody left to ask for this long, the party goes as it is (or disbands)
+     const double GroupInviteChance = 0.4;       // chance to invite a free friend on an optional-party non-dungeon mission
+-    const double RankDJobSoloFailRisk = 0.4;    // solo failure risk at or above which a rank D job looks for company
++    const double RankDJobSoloFailRisk = 0.25;   // solo failure risk at or above which a rank D job looks for company
+     const int OptionalPartyTarget = 2;          // target party size when bringing company by choice on a non-dungeon mission
+     const string RecruitAskFormat = "¿Te sumas a «{0}», {1}?";
+     const string RecruitFrictionLine = "Paso, con ese no salgo.";
+diff --git a/Juego/Assets/Scripts/Game/ResourceText.cs b/Juego/Assets/Scripts/Game/ResourceText.cs
+index d4488d8..37eb32d 100644
+--- a/Juego/Assets/Scripts/Game/ResourceText.cs
++++ b/Juego/Assets/Scripts/Game/ResourceText.cs
+@@ -54,6 +54,8 @@ public static class ResourceText
+                 lines.Add("Para desbloquear la profesión de Cocinero; doble clic para leerlo.");
+             else if (resourceId == ShowcaseTuning.CanteenId)
+                 lines.Add("Para llevar agua; se llena en el pozo de la plaza.");
++            else if (resourceId == ShowcaseTuning.AxeId)
++                lines.Add("Para talar árboles en los encargos; hay que llevarla en la mochila.");
+             else if (resourceId == ShowcaseTuning.FullCanteenId)
+                 lines.Add($"Beberla da {NeedsTuning.WaterRestores} de sed y queda vacía.");
+             else if (resourceId == NeedsTuning.BreadId)
+diff --git a/Juego/Assets/Tests/GuildTests.cs b/Juego/Assets/Tests/GuildTests.cs
+index 53e7d68..598267a 100644
+--- a/Juego/Assets/Tests/GuildTests.cs
++++ b/Juego/Assets/Tests/GuildTests.cs
+@@ -5,7 +5,7 @@ namespace AdventurersGuild.Core.Tests
+ {
+     public class GuildTests
+     {
+-        // levelInTier 1..TierSize; by default the reference level (mid-tier), where the dungeon calibration holds exactly.
++        // levelInTier 1..TierSize; by default the reference level (mid-tier).
+         static Adventurer Member(Rank rank, int damage = 0, int? levelInTier = null) =>
+             new Adventurer("Miembro", rank) { Level = Adventurer.MinLevel(rank) + (levelInTier ?? Guild.ReferenceLevelInTier(rank)) - 1, MainHand = damage > 0 ? new Weapon { Damage = damage } : null };
+ 
+@@ -233,20 +233,15 @@ namespace AdventurersGuild.Core.Tests
+             double reference = Guild.Power(Member(Rank.E));
+             double top = Guild.Power(Member(Rank.E, levelInTier: 15));
+             double nextFresh = Guild.Power(Member(Rank.D, levelInTier: 1));
++            // Power now comes from the class's stats at the level (MissionPower): the old fixed shares (0.64, 1.56, 3.20) are gone.
+             Assert.AreEqual(8, Guild.ReferenceLevelInTier(Rank.E), "mid-tier");
+-            Assert.AreEqual(5, reference, 1e-9); // the reference level is exactly the old rank power
+-            Assert.AreEqual(0.64 * 5, fresh, 0.01 * 5);
+-            Assert.AreEqual(1.56 * 5, top, 0.01 * 5);
+-            Assert.AreEqual(3.20 * 5, nextFresh, 0.01 * 5);
+-            Assert.Greater(top, 2 * fresh, "top of the rank clearly stronger than a fresh one");
++            Assert.Greater(reference, fresh);
++            Assert.Greater(top, 1.2 * fresh, "top of the rank clearly stronger than a fresh one");
+             Assert.Less(top, nextFresh);
++            Assert.Greater(nextFresh, PowerTuning.RankStep * fresh, "a rank is worth its step on top of what the levels give");
+             for (int level = 1; level < 15; level++)
+                 Assert.Less(Guild.Power(Member(Rank.E, levelInTier: level)), Guild.Power(Member(Rank.E, levelInTier: level + 1)));
+-
+-            // S has 10 levels: same reference power and top, as the old 10-level tiers.
+-            Assert.AreEqual(Math.Pow(5, 6), Guild.Power(Member(Rank.S)), 1e-6);
+-            Assert.AreEqual(0.70 * Math.Pow(5, 6), Guild.Power(Member(Rank.S, levelInTier: 1)), 0.01 * Math.Pow(5, 6));
+-            Assert.AreEqual(1.56 * Math.Pow(5, 6), Guild.Power(Member(Rank.S, levelInTier: 10)), 0.01 * Math.Pow(5, 6));
++            Assert.Less(Guild.Power(Member(Rank.S, levelInTier: 1)), Guild.Power(Member(Rank.S, levelInTier: 10)));
+         }
+ 
+         [Test]
+@@ -256,14 +251,20 @@ namespace AdventurersGuild.Core.Tests
+             foreach (var rank in new[] { Rank.F, Rank.C })
+                 for (int n = 2; n <= Mission.MaxParty; n++)
+                 {
+-                    // Unarmed top-of-tier: power n × 1.56 against 1.7 × n/4 → 1 − 0.8^3.68 ≈ 0.56, whatever the size.
+-                    Assert.AreEqual(0.56, Guild.SuccessChance(ReadyToAscend(n, 0, rank), Ascension(rank)), 0.01);
+-                    // Everyone with a 12-damage sword: × 2.5 → 1 − 0.8^9.2 ≈ 0.87.
+-                    Assert.AreEqual(0.87, Guild.SuccessChance(ReadyToAscend(n, 12, rank), Ascension(rank)), 0.01);
++                    // The threat scales with the members who go: the same odds whatever the size (they were 0.56 and 0.87
++                    // under the old formula; now they come from the power ratio).
++                    double unarmed = Guild.SuccessChance(ReadyToAscend(n, 0, rank), Ascension(rank));
++                    double armed = Guild.SuccessChance(ReadyToAscend(n, 12, rank), Ascension(rank));
++                    Assert.AreEqual(Guild.SuccessChance(ReadyToAscend(2, 0, rank), Ascension(rank)), unarmed, 1e-9);
++                    Assert.AreEqual(Guild.SuccessChance(ReadyToAscend(2, 12, rank), Ascension(rank)), armed, 1e-9);
++                    Assert.That(unarmed, Is.InRange(0.15, 0.45), "unarmed, an ascension is unlikely");
++                    Assert.Greater(armed, unarmed + 0.05, "weapons tilt it");
+                 }
+             var pair = ReadyToAscend(2);
+             pair[0].MainHand = new Weapon { Damage = 12 };
+-            Assert.AreEqual(0.76, Guild.SuccessChance(pair, Ascension()), 0.01);
++            double one = Guild.SuccessChance(pair, Ascension());
++            Assert.Greater(one, Guild.SuccessChance(ReadyToAscend(2), Ascension()));
++            Assert.Less(one, Guild.SuccessChance(ReadyToAscend(2, 12), Ascension()));
+         }
+ 
+         [Test]
+@@ -492,26 +493,27 @@ namespace AdventurersGuild.Core.Tests
+         public void DungeonChanceByMembersWeaponsAndDifficulty()
+         {
+             var f = new Mission("Mazmorra", Rank.F, true, 400);
+-            // Same rank and difficulty 1: p = 1 − 0.8^power; unarmed is worth 1, with a 12 sword 1 + 12/8 = 2.5.
+-            Assert.AreEqual(0.20, Guild.SuccessChance(Party(1, 0), f), 0.03);  // 1 − 0.8
+-            Assert.AreEqual(0.60, Guild.SuccessChance(Party(4, 0), f), 0.03);  // 1 − 0.8^4 ≈ 0.59
+-            Assert.AreEqual(0.90, Guild.SuccessChance(Party(4, 12), f), 0.03); // 1 − 0.8^10 ≈ 0.89
++            // Same rank and difficulty 1 (power ratio; the old 1 − 0.8^power gave 0.20, 0.60 and 0.90 here): alone one usually
++            // fails, four usually succeed, and weapons matter.
++            Assert.Less(Guild.SuccessChance(Party(1, 12), f), 0.30);
++            Assert.Less(Guild.SuccessChance(Party(1, 0), f), Guild.SuccessChance(Party(1, 12), f));
++            Assert.Greater(Guild.SuccessChance(Party(4, 12), f), 0.65);
++            Assert.Greater(Guild.SuccessChance(Party(4, 12), f), Guild.SuccessChance(Party(4, 0), f) + 0.10);
+             var c = new Mission("Mazmorra", Rank.C, true, 400);
+-            Assert.AreEqual(0.60, Guild.SuccessChance(Party(4, 0, Rank.C), c), 0.03); // the rank difference counts, not the rank
++            Assert.AreEqual(Guild.SuccessChance(Party(4, 12, levelInTier: 1), f), Guild.SuccessChance(Party(4, 12, Rank.C, 1), c), 0.12); // the rank difference counts, not the rank (exact for the reference build: MissionPowerTests)
+ 
+-            // Own difficulty: 4 unarmed at 0.8 → 1 − 0.8^5 ≈ 0.67; at 1.3 → 1 − 0.8^3.08 ≈ 0.50.
++            // Own difficulty: fewer and weaker enemies at 0.8, more at 1.3.
+             double easy = Guild.SuccessChance(Party(4, 0), new Mission("Mazmorra", Rank.F, true, 400, 0.8));
+             double hard = Guild.SuccessChance(Party(4, 0), new Mission("Mazmorra", Rank.F, true, 400, 1.3));
+-            Assert.AreEqual(0.67, easy, 0.01);
+-            Assert.AreEqual(0.50, hard, 0.01);
++            Assert.Greater(easy, Guild.SuccessChance(Party(4, 0), f) + 0.05);
++            Assert.Less(hard, Guild.SuccessChance(Party(4, 0), f) - 0.05);
+ 
+-            // A higher-rank member is worth five: 3 F + 1 E → 1 − 0.8^8 ≈ 0.83, more than 4 F.
++            // A higher-rank member is worth more than one of the rank: 3 F + 1 E beats 4 F.
+             var mixed = Party(4, 0);
+             mixed[3] = Member(Rank.E);
+-            Assert.AreEqual(0.83, Guild.SuccessChance(mixed, f), 0.01);
+-            Assert.Greater(Guild.SuccessChance(mixed, f), Guild.SuccessChance(Party(4, 0), f));
++            Assert.Greater(Guild.SuccessChance(mixed, f), Guild.SuccessChance(Party(4, 0), f) + 0.10);
+ 
+-            // Two ranks above, even with 4 armed: 10 / 5² = 0.4 → 1 − 0.8^0.4 ≈ 0.085.
++            // Two ranks above, even with 4 armed: nearly impossible.
+             Assert.Less(Guild.SuccessChance(Party(4, 12), new Mission("Mazmorra", Rank.D, true, 400)), 0.10);
+             Assert.AreEqual(0.05, Guild.SuccessChance(Party(1, 0), new Mission("Mazmorra", Rank.S, true, 400)), 1e-9);
+             Assert.AreEqual(0.95, Guild.SuccessChance(Party(4, 500), f), 1e-9);
+@@ -648,8 +650,9 @@ namespace AdventurersGuild.Core.Tests
+             two.Equip(new Weapon { Type = WeaponType.Sword, Damage = 16 }, new Weapon { Type = WeaponType.Dagger, Damage = 16 });
+             Assert.AreEqual(16 + Guild.OffHandShare * 16, Guild.WieldedDamage(two));
+             Assert.Greater(Guild.Power(two), Guild.Power(one), "two weapons are better than one");
+-            Assert.Less(Guild.Power(two), 5 * (1 + 32 / Guild.DamagePerUnit), "but not double");
+-            Assert.AreEqual(5 * (1 + 16 / Guild.DamagePerUnit), Guild.Power(one), 1e-9, "one weapon counts as before");
++            var doubled = new Adventurer("Doble", Rank.E) { Level = one.Level };
++            doubled.Equip(new Weapon { Type = WeaponType.Sword, Damage = 32 });
++            Assert.Less(Guild.Power(two), Guild.Power(doubled), "but not double the damage");
+         }
+ 
+         [Test]
+diff --git a/Juego/Assets/Tests/DayTests.cs b/Juego/Assets/Tests/DayTests.cs
+index 20881b5..4836d08 100644
+--- a/Juego/Assets/Tests/DayTests.cs
++++ b/Juego/Assets/Tests/DayTests.cs
+@@ -120,7 +120,8 @@ namespace AdventurersGuild.Core.Tests
+             Assert.Less(Guild.SuccessChance(party, dark), Guild.SuccessChance(party, day));
+             var job = g.Job(Rank.F, "Encargo");
+             var hunt = g.Job(Rank.F, "Encargo", night: true);
+-            Assert.AreEqual(Guild.SuccessChance(party[0], job) - Guild.NightJobPenalty, Guild.SuccessChance(party[0], hunt), 1e-9);
++            // A night job is NightDifficulty harder, as a night dungeon is (it was a flat NightJobPenalty before the power ratio).
++            Assert.Less(Guild.SuccessChance(party[0], hunt), Guild.SuccessChance(party[0], job));
+             Assert.AreEqual((int)(job.Reward * Guild.NightReward), hunt.Reward);
+         }
+ 
+diff --git a/Juego/Assets/Tests/CraftingTests.cs b/Juego/Assets/Tests/CraftingTests.cs
+index 497a3e4..5c9af03 100644
+--- a/Juego/Assets/Tests/CraftingTests.cs
++++ b/Juego/Assets/Tests/CraftingTests.cs
+@@ -182,7 +182,8 @@ namespace AdventurersGuild.Core.Tests
+             Assert.AreEqual(0, a.Potions);
+             Assert.AreEqual(0, b.Potions);
+             Assert.AreEqual(2, potionOutcome.PotionsUsed);
+-            Assert.AreEqual(Math.Min(0.95, baseOutcome.Chance + 2 * Guild.PotionSuccessBonus), potionOutcome.Chance, 1e-9);
++            // A carried potion is more health in the party's power (it was a flat +3 points each before the power ratio).
++            Assert.Greater(potionOutcome.Chance, baseOutcome.Chance);
+ 
+             // Jobs do not consume potions.
+             var job = g.Job(Rank.F, "Encargo");
+diff --git a/Juego/Assets/Tests/ShowcaseTests.cs b/Juego/Assets/Tests/ShowcaseTests.cs
+index a0f2071..703213d 100644
+--- a/Juego/Assets/Tests/ShowcaseTests.cs
++++ b/Juego/Assets/Tests/ShowcaseTests.cs
+@@ -80,6 +80,19 @@ namespace AdventurersGuild.Core.Tests
+             Assert.Less(selvardaRefund, 2 * Guild.Cost(Building.ShopCounter));
+         }
+ 
++        [Test]
++        public void WoodcuttersAxeIsACommonUtensilBoughtAtTheShowcase()
++        {
++            var g = NewGuildWithRealData(copper: 5000);
++            var axe = g.Story.FindResource(ShowcaseTuning.AxeId);
++            Assert.AreEqual((ShowcaseTuning.GoodsUtensil, Rarity.Common), (axe.Goods, axe.Rarity));
++            Assert.AreEqual(ShowcaseTuning.AxeCrownCost, g.ShowcaseCrownCost(axe));
++            Assert.AreEqual(Math.Max(ShowcaseTuning.AxeCrownCost, Kingdoms.ApplySalePrice(g.Kingdom, ShowcaseTuning.AxePrice)), g.ShowcasePrice(axe));
++            Assert.IsFalse(g.PlayerHasAxe);
++            Assert.IsTrue(g.BuyFromShowcase(axe, 1));
++            Assert.IsTrue(g.PlayerHasAxe, "the axe in the backpack is what lets the player fell trees");
++        }
++
+         [Test]
+         public void ShowcaseTabsAndPricesFollowTuningAndKingdomSalePriceFloor()
+         {
+@@ -108,7 +121,7 @@ namespace AdventurersGuild.Core.Tests
+             Assert.IsTrue(resItems.Exists(r => r.Id == "trigo"));
+             Assert.IsFalse(resItems.Exists(r => r.Crafted || Guild.IsGoods(r)));
+             CollectionAssert.AreEqual(new[] { ShowcaseTuning.CookBookId }, bookItems.Select(r => r.Id).ToArray());
+-            CollectionAssert.AreEqual(new[] { ShowcaseTuning.CanteenId }, utensilItems.Select(r => r.Id).ToArray());
++            CollectionAssert.AreEqual(new[] { ShowcaseTuning.CanteenId, ShowcaseTuning.AxeId }, utensilItems.Select(r => r.Id).ToArray());
+             Assert.IsFalse(g.IsSoldInShowcase(potion));
+ 
+             int expectedWheatCrown = Math.Max(1, g.PriceToday(wheat) * (100 + ShowcaseTuning.ResourceCrownMarkup) / 100);
+diff --git a/Juego/Assets/Tests/ErrandBoardTests.cs b/Juego/Assets/Tests/ErrandBoardTests.cs
+index 303c3f7..79a3fe2 100644
+--- a/Juego/Assets/Tests/ErrandBoardTests.cs
++++ b/Juego/Assets/Tests/ErrandBoardTests.cs
+@@ -337,7 +337,7 @@ namespace AdventurersGuild.Core.Tests
+ 
+             var errandMission = g.Job(Rank.F, "Encargo", rng: new Random(11));
+             errandMission.Reward = 100;
+-            double chance = Guild.SuccessChance(a, errandMission); // 0.70
++            double chance = Guild.SuccessChance(a, errandMission);
+ 
+             // Miss by 0.10 (< NpcPartialMargin 0.20) with second draw 0.5 -> progress = 0.5 + 0.5 * (0.8 - 0.5) = 0.65.
+             var partialRng = new ScriptedRandom(chance + 0.10, 0.5);
+@@ -364,7 +364,8 @@ namespace AdventurersGuild.Core.Tests
+ 
+             // Plain mission without Errand in the exact same miss band -> Failure, never Partial.
+             var plainMission = new Mission("Sin encargo", Rank.F, false, 100);
+-            var oPlain = g.ResolveAlone(a, plainMission, new ScriptedRandom(chance + 0.05, 0.99));
++            // Its own chance: a plain job and an errand no longer share one fixed solo chance.
++            var oPlain = g.ResolveAlone(a, plainMission, new ScriptedRandom(Guild.SuccessChance(a, plainMission) + 0.05, 0.99));
+             Assert.AreEqual(MissionResult.Failure, oPlain.Result);
+ 
+             // Narrative and enum checks for MissionResult.Partial.
+diff --git a/Juego/Assets/Tests/SoloRiskTests.cs b/Juego/Assets/Tests/SoloRiskTests.cs
+index eeeb7b1..5fec8db 100644
+--- a/Juego/Assets/Tests/SoloRiskTests.cs
++++ b/Juego/Assets/Tests/SoloRiskTests.cs
+@@ -31,6 +31,9 @@ namespace AdventurersGuild.Core.Tests
+         {
+             var g = new Guild();
+             var a = Member(Rank.F);
++            // A dungeon's threat is now its enemies, and even the easiest one has three rooms and a boss: only a well-armed
++            // adventurer finds the lower tier safe enough (with the old formula a 0.001 difficulty made it trivial for anyone).
++            a.MainHand = new Weapon { Type = WeaponType.Sword, Damage = 400 };
+             var hard = g.Dungeon(Rank.D, 10.0, "Ruinas Profundas");
+             var lower = g.Dungeon(Rank.E, 0.001, "Mina Vieja");
+ 
+diff --git a/Juego/Assets/Scripts/Core/MissionPower.cs b/Juego/Assets/Scripts/Core/MissionPower.cs
+new file mode 100644
+index 0000000..21b5caa
+--- /dev/null
++++ b/Juego/Assets/Scripts/Core/MissionPower.cs
+@@ -0,0 +1,154 @@
++using System;
++using System.Collections.Concurrent;
++using System.Collections.Generic;
++
++namespace AdventurersGuild.Core
++{
++    // Balance numbers of the one measure both sides of a contract share (MissionPower).
++    public static class PowerTuning
++    {
++        public const float UnarmedDamage = 4;       // a fist on the weapon damage scale (a common weapon deals 6-14)
++        public const double HealerSupport = 0.15;   // a healer adds this share of the others' power
++        public const double PotionHealth = ConsumableTuning.MinorHealthShare; // a carried potion is that much more health in a dungeon
++        public const double RatioExponent = 2;      // chance = r^k / (1 + r^k), r = party power / threat: even power is a coin toss
++        public const double MinChance = 0.05, MaxChance = 0.95;
++        // Odds go with the square of the ratio, so this step in power makes a rank worth Guild.RankScale in odds.
++        public static readonly double RankStep = Math.Sqrt(Guild.RankScale);
++        public const double EncounterShare = 0.26;  // share of the summed enemy power that counts: they come a room at a time
++        public const int ThreatSeeds = 8;           // dungeon plans averaged for a dungeon's threat
++        public const double JobThreatShare = 0.27;  // a job with no enemy list, as a share of its rank's average dungeon
++        public const double GatherThreatShare = 0.15; // the same for a gathering trip, and the floor of any errand
++        public const int ReferenceWeaponDamage = 10; // the common weapon of the reference adventurer the rank step is measured on
++    }
++
++    // Party power against mission threat, both from the numbers combat uses. Guild.SuccessChance is Chance(Party, Threat):
++    // the roll and the counter's appraisal read the same function, so what is shown is what happens.
++    public static class MissionPower
++    {
++        // sqrt(health x damage per blow): twice the health or twice the damage is the same gain.
++        static double Rating(double health, double blow) => Math.Sqrt(Math.Max(0, health) * Math.Max(0, blow));
++
++        static Stat MainStat(AdventurerClass c) =>
++            c == AdventurerClass.Knight ? Stat.Strength : StatTuning.ClassShares[(int)c][0].stat;
++
++        static double Rating(AdventurerClass c, int level, Weapon main, Weapon off, double healthFactor = 1)
++        {
++            var stats = StatRules.Suggested(c, level);
++            var lead = main ?? off;
++            double damage = (main?.Damage ?? 0) + Guild.OffHandShare * (off?.Damage ?? 0);
++            // Fists hit with the class's own stat; a weapon with its type's. A poor weapon in the wrong hands is never worse than fists.
++            double blow = PowerTuning.UnarmedDamage * StatRules.Potency(stats, MainStat(c)) * StatRules.CritFactor(stats, false);
++            if (lead != null && damage > 0)
++                blow = Math.Max(blow, damage * StatRules.Potency(stats, lead.Traits.Stat) * StatRules.CritFactor(stats, lead.Traits.Damage == DamageKind.Magic));
++            return Rating(StatRules.MaxHealth(stats) * healthFactor, blow);
++        }
++
++        // shortcut: adventurers carry no armour in the rules yet (EnemySpec.Defence says the same of duelists); add
++        // DefenceRules.Reduction to the health here when they do.
++        public static double Member(Adventurer a, bool dungeon = false)
++        {
++            if (a == null) return 0;
++            double power = Rating(a.Class, a.Level, a.MainHand, a.OffHand, dungeon && a.Potions > 0 ? 1 + PowerTuning.PotionHealth : 1)
++                * Math.Pow(PowerTuning.RankStep, (int)a.Rank);
++            return a.IsStarving ? power * NeedsTuning.StarvingPower : power;
++        }
++
++        public static double Party(IReadOnlyList<Adventurer> party, Mission m = null)
++        {
++            if (party == null) return 0;
++            double power = 0, healers = 0;
++            bool dungeon = m != null && m.IsDungeon;
++            foreach (var a in party)
++            {
++                double p = Member(a, dungeon);
++                power += p;
++                if (a != null && a.Class == AdventurerClass.Healer) healers = Math.Max(healers, p);
++            }
++            // One healer's support counts, on everyone but itself.
++            return healers > 0 ? power + PowerTuning.HealerSupport * (power - healers) : power;
++        }
++
++        public static double Enemy(EnemySpec e)
++        {
++            if (e == null) return 0;
++            double sum = 0;
++            int blows = 0;
++            foreach (var combo in e.Combos)
++                foreach (var step in combo)
++                    if (step.Damage > 0) { sum += step.Damage; blows++; }
++            return blows == 0 ? 0 : Rating(e.MaxHealth, sum / blows * e.DamageFactor);
++        }
++
++        static readonly ConcurrentDictionary<int, double> dungeonThreat = new ConcurrentDictionary<int, double>();
++        static readonly PartyProfile ReferenceParty = new PartyProfile
++        {
++            Count = DungeonTuning.ReferenceParty, Melee = DungeonTuning.ReferenceParty, AverageLevel = 1,
++            Preparedness = DungeonTuning.EmptyPartyPreparedness,
++        };
++
++        // The enemies DungeonDirector puts in a rank F dungeon of this difficulty (to the hundredth), averaged over ThreatSeeds plans.
++        // shortcut: there are no enemy specs above rank F yet, so higher ranks are this dungeon times RankFactor.
++        public static double DungeonEnemies(double difficulty)
++        {
++            int key = (int)Math.Round(difficulty * 100);
++            return dungeonThreat.GetOrAdd(key, k =>
++            {
++                var mission = new Mission("", Rank.F, true, 0, k / 100.0);
++                double sum = 0;
++                for (int seed = 1; seed <= PowerTuning.ThreatSeeds; seed++)
++                    foreach (var room in DungeonDirector.Plan(mission, ReferenceParty, seed).Rooms)
++                        foreach (var e in room.Enemies) sum += Enemy(e);
++                return sum / PowerTuning.ThreatSeeds * PowerTuning.EncounterShare;
++            });
++        }
++
++        // A rank's contract is to a fresh adventurer of that rank what a rank F one is to a fresh rank F adventurer.
++        public static double RankFactor(Rank rank) => RankFactors[(int)rank];
++
++        static readonly double[] RankFactors = BuildRankFactors();
++        static double[] BuildRankFactors()
++        {
++            var weapon = new Weapon { Type = WeaponType.Sword, Damage = PowerTuning.ReferenceWeaponDamage };
++            double Fresh(Rank r) => Rating(AdventurerClass.Warrior, Adventurer.MinLevel(r), weapon, null);
++            var factors = new double[(int)Rank.S + 1];
++            for (int r = 0; r < factors.Length; r++)
++                factors[r] = Math.Pow(PowerTuning.RankStep, r) * Fresh((Rank)r) / Fresh(Rank.F);
++            return factors;
++        }
++
++        // partySize only matters to an ascension, whose difficulty is for a full party.
++        public static double Threat(Mission m, int partySize = Mission.MaxParty)
++        {
++            if (m == null || m.Personal) return 0;
++            double threat;
++            if (m.IsDungeon)
++                threat = DungeonEnemies(m.Difficulty) * (m.IsAscension ? (double)partySize / Mission.MaxParty : 1);
++            else
++            {
++                double share = m.Gathers != null || m.Errand != null ? PowerTuning.GatherThreatShare : PowerTuning.JobThreatShare;
++                threat = share * DungeonEnemies(1) * m.Difficulty;
++                if (m.Errand != null)
++                {
++                    double enemies = 0;
++                    foreach (var (spec, _) in ErrandEncounters.Specs(m.Errand, m.Errand.Seed)) enemies += Enemy(spec);
++                    threat = Math.Max(threat, enemies * PowerTuning.EncounterShare);
++                }
++            }
++            return threat * RankFactor(m.Rank) * (m.Night ? Guild.NightDifficulty : 1) * (m.BloodMoon ? CalendarRules.BloodMoonDifficulty : 1);
++        }
++
++        public static double Chance(double power, double threat)
++        {
++            if (threat <= 0) return PowerTuning.MaxChance;
++            double odds = Math.Pow(Math.Max(0, power) / threat, PowerTuning.RatioExponent);
++            return Math.Clamp(odds / (1 + odds), PowerTuning.MinChance, PowerTuning.MaxChance);
++        }
++
++        // The threat a chance means for a power (the inverse of Chance): what the counter shows after an appraisal.
++        public static double ThreatFor(double power, double chance)
++        {
++            double c = Math.Clamp(chance, 0.01, 0.99);
++            return power * Math.Pow((1 - c) / c, 1 / PowerTuning.RatioExponent);
++        }
++    }
++}
+diff --git a/Juego/Assets/Tests/MissionPowerTests.cs b/Juego/Assets/Tests/MissionPowerTests.cs
+new file mode 100644
+index 0000000..b8f286a
+--- /dev/null
++++ b/Juego/Assets/Tests/MissionPowerTests.cs
+@@ -0,0 +1,159 @@
++using System;
++using System.Collections.Generic;
++using System.Linq;
++using NUnit.Framework;
++
++namespace AdventurersGuild.Core.Tests
++{
++    // Party power against mission threat: the one function behind the roll and the counter's appraisal.
++    public class MissionPowerTests
++    {
++        static Adventurer Fresh(string name, int level = 1, AdventurerClass c = AdventurerClass.Warrior) =>
++            new Adventurer(name) { Class = c, Level = level, Traits = new List<string>(), MainHand = new Weapon { Type = WeaponType.Sword, Damage = 10 } };
++
++        static Adventurer[] Four(int level = 1) => Enumerable.Range(0, 4).Select(i => Fresh("M" + i, level)).ToArray();
++
++        static Mission Errand(Random rng, params (ErrandSpecies species, int count)[] enemies) => new Mission("Encargo", Rank.F, false, 100)
++        {
++            Errand = new Errand
++            {
++                Seed = rng.Next(), Rank = Rank.F, Type = ErrandType.Hunt,
++                Enemies = enemies.Select(e => new ErrandEnemyGroup { Species = e.species, Spot = ErrandSpot.Camp, Count = e.count }).ToList(),
++            },
++        };
++
++        [Test]
++        public void AloneAFreshAdventurerUsuallyFailsARankFDungeonAndAPartyOfFourUsuallyClearsIt()
++        {
++            var g = new Guild();
++            foreach (double difficulty in new[] { Mission.MinDifficulty, 1.0, Mission.MaxDifficulty })
++            {
++                var dungeon = g.Dungeon(Rank.F, difficulty, "Cueva");
++                foreach (int level in new[] { 1, 2 })
++                {
++                    double alone = Guild.SuccessChance(new[] { Fresh("Sola", level) }, dungeon);
++                    double four = Guild.SuccessChance(Four(level), dungeon);
++                    Assert.Less(alone, 0.30, $"alone, level {level}, difficulty {difficulty}");
++                    Assert.Greater(four, 0.50, $"four, level {level}, difficulty {difficulty}");
++                    Assert.Greater(four, alone + 0.40);
++                }
++            }
++            var average = g.Dungeon(Rank.F, 1.0, "Cueva");
++            Assert.That(Guild.SuccessChance(new[] { Fresh("Sola") }, average), Is.InRange(0.08, 0.20));
++            Assert.That(Guild.SuccessChance(Four(), average), Is.InRange(0.62, 0.82));
++        }
++
++        [Test]
++        public void ErrandsAndJobsAreEasierThanDungeons()
++        {
++            var g = new Guild();
++            var solo = new[] { Fresh("Sola") };
++            double easiestDungeon = Guild.SuccessChance(solo, g.Dungeon(Rank.F, Mission.MinDifficulty, "Cueva"));
++            var rng = new Random(3);
++            // The biggest hunts the board rolls at rank F are about eight enemies.
++            foreach (var errand in new[] { Errand(rng, (ErrandSpecies.Slime, 3)), Errand(rng, (ErrandSpecies.Wolf, 5)), Errand(rng, (ErrandSpecies.Goblin, 8)) })
++                Assert.Greater(Guild.SuccessChance(solo, errand), easiestDungeon);
++            Assert.Greater(Guild.SuccessChance(solo, Errand(rng, (ErrandSpecies.Slime, 3))), Guild.SuccessChance(solo, Errand(rng, (ErrandSpecies.Goblin, 8))),
++                "the errand's own enemies set its threat");
++            Assert.That(Guild.SuccessChance(solo, new Mission("Encargo", Rank.F, false, 100)), Is.InRange(0.60, 0.80), "a plain job alone");
++            Assert.Greater(Guild.SuccessChance(solo, new Mission("Leña", Rank.F, false, 100) { Gathers = Guild.WoodId }),
++                Guild.SuccessChance(solo, new Mission("Encargo", Rank.F, false, 100)), "gathering is the safest");
++        }
++
++        [Test]
++        public void TheSamePartyAndMissionAlwaysGiveTheSameNumbers()
++        {
++            var g = new Guild();
++            var dungeon = g.Dungeon(Rank.F, 1.13, "Cueva");
++            var party = Four(2);
++            double threat = MissionPower.Threat(dungeon), power = MissionPower.Party(party, dungeon), chance = Guild.SuccessChance(party, dungeon);
++            for (int i = 0; i < 3; i++)
++            {
++                Assert.AreEqual(threat, MissionPower.Threat(g.Dungeon(Rank.F, 1.13, "Otra")));
++                Assert.AreEqual(power, MissionPower.Party(Four(2), dungeon));
++                Assert.AreEqual(chance, Guild.SuccessChance(Four(2), dungeon));
++            }
++            Assert.AreEqual(chance, MissionPower.Chance(power, threat), 1e-12);
++            Assert.AreEqual(threat, MissionPower.ThreatFor(power, chance), threat * 1e-9, "the shown threat is the inverse of the chance");
++            Assert.AreEqual(0.5, MissionPower.Chance(100, 100), 1e-12, "even power is a coin toss");
++        }
++
++        [Test]
++        public void WhatAPerfectAppraisalShowsIsTheChanceTheRollUses()
++        {
++            foreach (var make in new Func<Guild, Mission>[] { g => g.Dungeon(Rank.F, 1.0, "Cueva"), g => g.Dungeon(Rank.E, 0.9, "Mina"), g => new Mission("Encargo", Rank.E, false, 200) })
++            {
++                var g = new Guild();
++                var party = Four();
++                party[0].Potions = 1;
++                g.Adventurers.AddRange(party);
++                g.SetAffinity(party[0], party[1], Guild.FriendAffinity); // a friendship moves the real chance; the shown one follows
++                var mission = make(g);
++                var shown = g.RealRisk(party, mission);
++                Assert.AreEqual(shown.success, Guild.Appraise(shown.success, 1.0, new Random(1)), 1e-12, "full precision adds no error");
++                Assert.AreNotEqual(Guild.SuccessChance(party, mission), shown.success, "the friendship counts");
++                var outcome = g.Resolve(party, mission, new Random(1));
++                Assert.AreEqual(shown.success, outcome.Chance, 1e-12, mission.Name);
++            }
++            var guild = new Guild();
++            var alone = Fresh("Sola");
++            guild.Adventurers.Add(alone);
++            var job = new Mission("Encargo", Rank.F, false, 100);
++            Assert.AreEqual(guild.RealRisk(new[] { alone }, job).success, guild.ResolveAlone(alone, job, new Random(2)).Chance, 1e-12, "a solo job rolls what is shown too");
++        }
++
++        [Test]
++        public void PowerReadsLevelWeaponPotionHealerAndHunger()
++        {
++            var dungeon = new Guild().Dungeon(Rank.F, 1.0, "Cueva");
++            var plain = Fresh("Ana");
++            double basePower = MissionPower.Member(plain);
++            Assert.Greater(MissionPower.Member(Fresh("Ana", 10)), basePower, "level");
++            var unarmed = Fresh("Ana");
++            unarmed.MainHand = null;
++            Assert.Less(MissionPower.Member(unarmed), basePower, "weapon");
++            Assert.Greater(MissionPower.Member(unarmed), 0);
++            var carrying = Fresh("Ana");
++            carrying.Potions = 1;
++            Assert.Greater(MissionPower.Member(carrying, dungeon: true), basePower, "a potion counts in a dungeon");
++            Assert.AreEqual(basePower, MissionPower.Member(carrying), 1e-12, "and only there");
++            var hungry = Fresh("Ana");
++            hungry.Hunger = 0;
++            Assert.AreEqual(basePower * NeedsTuning.StarvingPower, MissionPower.Member(hungry), 1e-9);
++
++            var withHealer = new[] { Fresh("A"), Fresh("B"), Fresh("C", c: AdventurerClass.Healer) };
++            double sum = withHealer.Sum(a => MissionPower.Member(a));
++            Assert.AreEqual(sum + PowerTuning.HealerSupport * (sum - MissionPower.Member(withHealer[2])), MissionPower.Party(withHealer, dungeon), 1e-9);
++            Assert.AreEqual(MissionPower.Member(withHealer[2]), MissionPower.Party(new[] { withHealer[2] }, dungeon), 1e-9, "a healer alone supports nobody");
++        }
++
++        [Test]
++        public void ThreatReadsTheEnemiesTheRankTheNightAndTheBloodMoon()
++        {
++            var g = new Guild();
++            var chief = EnemyGenerator.Chief(1);
++            var slime = new EnemySpec { Species = Species.Slime };
++            Assert.Greater(MissionPower.Enemy(chief), 2 * MissionPower.Enemy(slime), "the boss weighs more than a slime");
++            Assert.Greater(MissionPower.Enemy(EnemyGenerator.Elite(Species.Goblin, EliteKind.Armoured, 1)), MissionPower.Enemy(new EnemySpec { Species = Species.Goblin, Weapon = GoblinWeapon.Club }));
++
++            double f = MissionPower.Threat(g.Dungeon(Rank.F, 1.0, "Cueva"));
++            Assert.Less(MissionPower.Threat(g.Dungeon(Rank.F, 0.8, "Cueva")), f);
++            Assert.Greater(MissionPower.Threat(g.Dungeon(Rank.F, 1.3, "Cueva")), f);
++            Assert.Greater(MissionPower.Threat(g.Dungeon(Rank.E, 1.0, "Mina")), PowerTuning.RankStep * f);
++            Assert.AreEqual(f * Guild.NightDifficulty, MissionPower.Threat(g.Dungeon(Rank.F, 1.0, "Cueva", night: true)), 1e-9);
++            Assert.AreEqual(f * CalendarRules.BloodMoonDifficulty, MissionPower.Threat(new Mission("Cueva", Rank.F, true, 400) { BloodMoon = true }), 1e-9);
++            Assert.AreEqual(0, MissionPower.Threat(g.ForestTrip(Guild.WoodId, "Leña")), "a personal trip has its own fixed chance");
++
++            // The same dungeon is to a fresh party of its rank what the rank F one is to a fresh rank F party.
++            Adventurer[] FreshOf(Rank rank) => Enumerable.Range(0, 4).Select(i =>
++            {
++                var a = Fresh("M" + i, Adventurer.MinLevel(rank));
++                a.Rank = rank;
++                return a;
++            }).ToArray();
++            foreach (Rank rank in Enum.GetValues(typeof(Rank)))
++                Assert.AreEqual(Guild.SuccessChance(FreshOf(Rank.F), g.Dungeon(Rank.F, 1.0, "Cueva")),
++                    Guild.SuccessChance(FreshOf(rank), g.Dungeon(rank, 1.0, "Cueva")), 1e-9, rank.ToString());
++        }
++    }
++}
