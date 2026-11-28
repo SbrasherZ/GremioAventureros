@@ -79,5 +79,5 @@ Ideas de la sesión para más servicios, **sin aprobar**: posadero (descanso y f
 ## Ojo
 Taberna, recepcionista jugador, guardias contra jugadores y cupos necesitan el modo en línea. En un jugador se pueden hacer antes: libros, niveles por oficio, recolección, fabricar y la versión NPC de los servicios.
 
-## Pedido nuevo sin construir (2026-11-27): compras y ventas en la fila
-El Jefe recibe en la fila, además de misiones y encargos, pedidos de compra y de venta, con Aceptar o Rechazar. Enfoque propuesto, esperando su sí: «Tobias quiere comprar 3 fardos de trigo por 18 c» y «Kaede quiere venderte 5 de madera por 20 c»; con recepcionista contratada los atiende ella.
+## Compras y ventas en la fila (2026-11-27): hechas
+Sin recepcionista, los NPC piden comprar o vender en el Mostrador de Tienda y el Jefe acepta o rechaza (encargos 114 y 115). Sin hacer: más de uno en esa fila, pedidos de armas y de recursos puestos en venta, y regateo.
