@@ -526,6 +526,7 @@ public partial class AdventurerFigure : MonoBehaviour
             if (clips != null)
             {
                 bool free = Fall == 0f && ArmOverride[0] == null && ArmOverride[1] == null && !Reaching; // combat poses, reaching hands and falls stay procedural
+                if (human.Jiggle != null) human.Jiggle.ArmsYield = free; // only then do the forearms give way to the bust
                 clips.Still(!walking && free);
                 clips.Move(walking && free ? speed : 0f, Vector3.Dot(moveDir, Facing), Pace ?? GaitRules.FromSpeed(speed), dt);
                 clips.Step(dt);
@@ -1038,14 +1039,16 @@ public partial class AdventurerFigure : MonoBehaviour
 
         bool uniformed = civil != null && civil.Length > 0 && human != null;
         bool armoured = attire == Attire.Knight && human != null && !uniformed;
-        var t = new Tailor(look) { Vroid = human != null, Armoured = armoured, Bare = uniformed && !bossClothes, PaintOnly = bossClothes };
+        var t = new Tailor(look) { Vroid = human != null, Female = human != null && human.Female, Armoured = armoured, Bare = uniformed && !bossClothes, PaintOnly = bossClothes };
         t.Dress(attire);
         if (human != null)
         {
             paint = t.Paint;
             human.SetOutfit(t.Paint);
-            human.SetHair(t.VroidHair == null ? null : customLook != null ? HumanBody.CreatorHairFor(customLook.Get("hair_style", 1)) : !human.Female && t.VroidHair == "coletas" ? "melena" : t.VroidHair); // the twin tails carry cat ears
-            human.SetAccessories(t.VroidHair == null || armoured ? null : customLook != null ? HeadAccessories.FromCreator(customLook) : HeadAccessories.DefaultsFor(human.HairStyle));
+            // A creator choice outside the catalogue falls back to the seeded hair of that sex, never to a bare scalp.
+            human.SetHair(t.VroidHair == null ? null : customLook != null ? HumanBody.CreatorHairFor(customLook.Get("hair_style", 1)) ?? t.VroidHair : t.VroidHair);
+            // Seeded men wear none: every default is a ribbon, a clip, a hair tie or cat ears (the creator still offers them all).
+            human.SetAccessories(t.VroidHair == null || armoured ? null : customLook != null ? HeadAccessories.FromCreator(customLook) : human.Female ? HeadAccessories.DefaultsFor(human.HairStyle) : null);
         }
         bootHeelDeg = bootHeelLift = 0f; // cloth outfits paint flat shoes
         if (armoured)

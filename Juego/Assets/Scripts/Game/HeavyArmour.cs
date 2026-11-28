@@ -310,7 +310,9 @@ public sealed class HeavyArmour : MonoBehaviour
                 if (civilPiece) softRenderers.Add(smr);
                 if (piece == HelmetPiece) helmet = smr;
                 if (piece.StartsWith(civilTopName, StringComparison.Ordinal)) topHem = Mathf.Min(topHem, LowestBind(smr));
-                if (Array.IndexOf(HairPlatePieces, piece) >= 0) plates.Add((smr, Array.IndexOf(HairSettlePieces, piece) >= 0));
+                // The uniform's top as well (author, 2026-11-28: the hair went through the uniform): the hair rests on its cloth.
+                bool clothTop = piece.StartsWith(civilTopName, StringComparison.Ordinal);
+                if (clothTop || Array.IndexOf(HairPlatePieces, piece) >= 0) plates.Add((smr, clothTop || Array.IndexOf(HairSettlePieces, piece) >= 0));
 
                 if (isClothPiece)
                 {

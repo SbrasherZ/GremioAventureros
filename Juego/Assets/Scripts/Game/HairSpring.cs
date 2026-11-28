@@ -52,6 +52,9 @@ public sealed class HairSpring : MonoBehaviour
     const float SpineRadius = 0.120f;
     const float UpperArmRadius = 0.050f;
     const float MinVectorSqrLength = 1e-12f;
+    public const float BustMargin = 0.012f; // m the hair stays off the bust's skin: the cloth over it and the card's own thickness
+    public const int BustSettleSteps = 45;  // 1.5 s at 30 Hz: the locks come to rest on the bust when it or the hair changes
+    public const float BustSettleDt = 1f / 30f;
     const float BackOffset = 0.02f;
     const float ChinDrop = 0.04f;
     const float BangsForward = 0.03f;
@@ -87,6 +90,7 @@ public sealed class HairSpring : MonoBehaviour
         public Vector3 restLocalPosition; // lengthening a strand moves its joints apart along it, so the strand keeps its width
         public Vector3 boneAxis;
         public float length;
+        public Quaternion bindLocalRotation; // as modelled; initialLocalRotation is the rest pose, which Settle moves
         public Vector3 prevTail;
         public Vector3 currentTail;
         public int groupIndex;
@@ -107,7 +111,8 @@ public sealed class HairSpring : MonoBehaviour
     JointData[] joints;
     Dictionary<Transform, HairZone> rootZones;
     SphereColliderData[] colliders;
-    int bodyColliderCount; // the first ones are the body's; SetExtraColliders appends after them
+    int bodyColliderCount; // the first ones are the body's; the bust's and the extras follow them (JoinColliders)
+    SphereColliderData[] bustColliders = Array.Empty<SphereColliderData>(), extraColliders = Array.Empty<SphereColliderData>();
     Vector3[] colliderCenters;
 
     Renderer hairRenderer;
@@ -216,12 +221,43 @@ public sealed class HairSpring : MonoBehaviour
     public void SetExtraColliders(IReadOnlyList<(Transform bone, Vector3 centre, float radius)> extra)
     {
         if (colliders == null) return;
-        var list = new List<SphereColliderData>(colliders);
-        list.RemoveRange(bodyColliderCount, list.Count - bodyColliderCount);
+        var list = new List<SphereColliderData>();
         foreach (var (bone, centre, radius) in extra)
             if (bone != null) list.Add(new SphereColliderData { bone = bone, localOffset = bone.InverseTransformPoint(centre), radius = radius, exact = true });
+        extraColliders = list.ToArray();
+        JoinColliders();
+    }
+
+    // The bust (BodyJiggle.BustSpheres: centre in the bone's space, so it rides the jiggle). Unlike the body's own spheres, a
+    // lock resting inside one is pushed out: the hair is modelled on a flat chest and sinks into a big one (author, 2026-11-28).
+    // A new call replaces the previous ones; the armour's extras stay.
+    public void SetBustColliders(IReadOnlyList<(Transform bone, Vector3 local, float radius)> bust)
+    {
+        if (colliders == null) return;
+        var list = new List<SphereColliderData>();
+        foreach (var (bone, local, radius) in bust)
+            if (bone != null) list.Add(new SphereColliderData { bone = bone, localOffset = local, radius = radius, exact = true });
+        bustColliders = list.ToArray();
+        JoinColliders();
+    }
+
+    void JoinColliders()
+    {
+        var list = new List<SphereColliderData>(bodyColliderCount + bustColliders.Length + extraColliders.Length);
+        for (int i = 0; i < bodyColliderCount; i++) list.Add(colliders[i]);
+        list.AddRange(bustColliders);
+        list.AddRange(extraColliders);
         colliders = list.ToArray();
         colliderCenters = new Vector3[colliders.Length];
+    }
+
+    // Back to the modelled rest pose, before settling again on something that changed (the bust bar going down).
+    public void Unsettle()
+    {
+        if (joints == null) return;
+        for (int i = 0; i < joints.Length; i++)
+            if (pinned == null || !pinned[i]) joints[i].initialLocalRotation = joints[i].bindLocalRotation;
+        ResetPose();
     }
 
     // Lets the hair fall onto what it rests on (armour spheres) and keeps that as its rest pose: unsimulated (far, low
@@ -526,6 +562,7 @@ public sealed class HairSpring : MonoBehaviour
             transform = current,
             parent = current.parent,
             initialLocalRotation = current.localRotation,
+            bindLocalRotation = current.localRotation,
             restLocalPosition = current.localPosition,
             boneAxis = boneAxis,
             length = length,

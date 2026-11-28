@@ -383,6 +383,56 @@ namespace AdventurersGuild.Core.Tests
             }
         }
 
+        // Author, 2026-11-28: a bridge ended two cells from the fort's wall, and a tree could be felled from its deck.
+        [Test]
+        public void SitesAndTreesKeepOffRoadsAndBridgesLeadOnAcross150Seeds()
+        {
+            var lib = RealLibrary();
+            var forestMaps = lib.Maps.Where(m => string.Equals(m.Biome, "forest", StringComparison.OrdinalIgnoreCase)).ToList();
+            Assert.IsNotEmpty(forestMaps);
+            bool IsRoad(ForestGround g) => g == ForestGround.Path || g == ForestGround.Trail || g == ForestGround.Bridge;
+            int bridgesSeen = 0;
+
+            foreach (var recipe in forestMaps)
+                for (int seed = 0; seed < 150; seed++)
+                {
+                    var map = ForestGenerator.Generate(recipe.Provides, seed);
+                    string ctx = $"{recipe.Id} seed={seed}";
+                    foreach (var prop in map.Props)
+                    {
+                        if (SiteCatalog.IsBuildingProp(prop.Kind))
+                        {
+                            SiteCatalog.PropBounds(prop, out int minX, out int maxX, out int minZ, out int maxZ);
+                            for (int z = minZ; z <= maxZ; z++)
+                                for (int x = minX; x <= maxX; x++)
+                                    if (IsRoad(map.At(x, z))) Assert.Fail($"{ctx}: {prop.Kind} stands on a road cell ({x},{z})"); // no Assert with a built message in hot loops: too slow in Unity
+                        }
+                        if (!FellingRules.IsFellable(prop)) continue;
+                        if (IsRoad(map.At(prop.X, prop.Z))) Assert.Fail($"{ctx}: tree on a road cell ({prop.X},{prop.Z})");
+                        int c = ForestTuning.BridgeTreeClearance;
+                        for (int dz = -c; dz <= c; dz++)
+                            for (int dx = -c; dx <= c; dx++)
+                                if (map.At(prop.X + dx, prop.Z + dz) == ForestGround.Bridge) Assert.Fail($"{ctx}: tree at ({prop.X},{prop.Z}) within felling reach of a bridge");
+                    }
+
+                    var bridges = map.SpotsOf(ForestSpotKind.Bridge);
+                    if (bridges.Count == 0) continue;
+                    bridgesSeen += bridges.Count;
+                    Assert.IsTrue(ForestGenerator.BridgeEndsClear(map), $"{ctx}: a wall, fence or cliff right off a bridge end");
+                    var dry = ForestGenerator.DryFlow(map); // from the entrance, the water closed
+                    var camp = map.SpotsOf(ForestSpotKind.Camp)[0];
+                    Assert.GreaterOrEqual(dry.DistanceAt(camp.X, camp.Z), 0, $"{ctx}: the lair is reached only by wading");
+                    foreach (var b in bridges)
+                        for (int dir = -1; dir <= 1; dir += 2)
+                        {
+                            int z = b.Z;
+                            while (map.At(b.X, z) == ForestGround.Bridge) z += dir;
+                            Assert.GreaterOrEqual(dry.DistanceAt(b.X, z), 0, $"{ctx}: bridge end ({b.X},{z}) is cut off from the entrance");
+                        }
+                }
+            Assert.Greater(bridgesSeen, 0, "no recipe with a bridge was checked");
+        }
+
         [Test]
         public void BridgeWithoutWaterAddsStreamAndRiverWithoutBridgeUsesFord()
         {

@@ -138,7 +138,7 @@ public partial class AdventurerFigure
         new[] { "lacio_largo", "lacio_cintura", "melena_larga", "flequillo_largo", "despeinado_largo" },
         new[] { "coletas" },
         new[] { "rodetes" },
-        new[] { "despeinado" },
+        new[] { "despeinado", "alborotado" },
         null,
         new[] { "rapado" },
         new[] { "media_melena", "media_melena_larga", "trenzas" },
@@ -152,6 +152,40 @@ public partial class AdventurerFigure
     {
         int n = VroidHairVariants(hairStyle);
         return n == 0 ? null : VroidHairs[hairStyle][(variant % n + n) % n];
+    }
+
+    // Who a seeded NPC's hairstyle suits (author, 2026-11-28: «hay hombres con peinados de mujer»). Nothing leaves the catalogue
+    // and the creator still offers every style to both sexes: only the random pick is filtered. A style not listed is unisex.
+    public enum HairSex { Unisex, Male, Female }
+
+    static readonly System.Collections.Generic.Dictionary<string, HairSex> HairSexes = new System.Collections.Generic.Dictionary<string, HairSex>(System.StringComparer.Ordinal)
+    {
+        { "rapado", HairSex.Male }, { "engominado", HairSex.Male }, { "alborotado", HairSex.Male },
+        { "despeinado", HairSex.Unisex }, { "despeinado_largo", HairSex.Unisex }, { "lacio_largo", HairSex.Unisex },
+        { "coletas", HairSex.Female }, { "colitas", HairSex.Female }, { "rodetes", HairSex.Female }, { "trenzas", HairSex.Female },
+        { "corona", HairSex.Female }, { "media_melena", HairSex.Female }, { "media_melena_larga", HairSex.Female },
+        { "melena", HairSex.Female }, { "melena_larga", HairSex.Female }, { "lacio_cintura", HairSex.Female },
+        { "flequillo", HairSex.Female }, { "flequillo_largo", HairSex.Female },
+    };
+    // What a sex gets when the look's style has nothing for it (the bald style and any index outside the table too).
+    static readonly string[] MaleShortHairs = { "engominado", "despeinado", "alborotado", "rapado" }, MaleLongHairs = { "lacio_largo", "despeinado_largo" };
+    static readonly string[] FemaleShortHairs = { "flequillo", "rodetes", "despeinado" }, FemaleLongHairs = { "lacio_largo", "media_melena", "melena" };
+
+    public static bool HairTagged(string hair) => hair != null && HairSexes.ContainsKey(hair);
+    public static HairSex HairSexOf(string hair) => hair != null && HairSexes.TryGetValue(hair, out var sex) ? sex : HairSex.Unisex;
+    public static bool HairSuits(string hair, bool female) => HairSexOf(hair) != (female ? HairSex.Male : HairSex.Female);
+
+    // The hair of a seeded NPC of that sex: the style's own that suit it, else one of the sex's of that length. Never null:
+    // no seeded human is left with a bare scalp (author, 2026-11-28: «NPC calvos») nor with the other sex's cut.
+    public static string VroidHairFor(int hairStyle, int variant, bool female)
+    {
+        var pool = new System.Collections.Generic.List<string>();
+        if (VroidHairVariants(hairStyle) > 0)
+            foreach (var hair in VroidHairs[hairStyle])
+                if (HairSuits(hair, female)) pool.Add(hair);
+        bool isLong = hairStyle == 1 || hairStyle == 2 || hairStyle == 7; // Look.LongHairStyles
+        if (pool.Count == 0) pool.AddRange(female ? (isLong ? FemaleLongHairs : FemaleShortHairs) : (isLong ? MaleLongHairs : MaleShortHairs));
+        return pool[(variant % pool.Count + pool.Count) % pool.Count];
     }
 
     static Finish Cloth(Color c) => Furniture.Tinted(c, Furniture.Weave, 0.12f, 0.08f);
@@ -176,6 +210,7 @@ public partial class AdventurerFigure
         public Vector3 FrontPivot, BackPivot;
         public float LegSwing = 1, ChestFront, BackZ, BadgeZ, Top = 1.84f, ArmSpread = 6;
         public bool Vroid, Armoured;
+        public bool Female; // the VRoid body's sex: which hairs suit it (VroidHairFor)
         public bool Bare; // 3D civil garments instead of the class outfit: no paint, no pieces (hair and beard stay)
         public bool PaintOnly; // the Boss: the worker's painted zones alone (his garments colour them), no belt and no apron
         public PaintedOutfit Paint;
@@ -184,7 +219,7 @@ public partial class AdventurerFigure
         readonly float W;
         float bulk = 1;
         bool hairCovered, browsCovered;
-        public string VroidHair => hairCovered ? null : VroidHairFor(L.HairStyle, L.HairVariant);
+        public string VroidHair => hairCovered ? null : VroidHairFor(L.HairStyle, L.HairVariant, Female);
         readonly Finish skin, hair, eye, lip;
 
         static Color ColorOf(Finish f)

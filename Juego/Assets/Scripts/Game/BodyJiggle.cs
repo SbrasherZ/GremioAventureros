@@ -55,6 +55,13 @@ public sealed class BodyJiggle : MonoBehaviour
     // The arms' lift stays under the soft cap (tanh never reaches it): at the biggest bust 0.9 x 35 mm = 31.5 mm.
     public const float MaxLiftShare = 0.9f;
     const int PushIterations = 4;
+    // The forearms stay out of the bust (author, 2026-11-28: the hand-to-mouth idle ran the forearm through a big one). From
+    // below the lift above answers; from the front and the sides the arm gives way: the elbow swings out round the line from
+    // shoulder to wrist, so the hand stays where the clip put it, and only what that cannot clear moves the whole arm.
+    public const float ArmClearMargin = 0.006f; // m of cloth and air kept between forearm and bust
+    public const float MaxElbowSwing = 60f;     // degrees
+    public const float ArmBelowCos = 0.5f;      // the forearm within 60 degrees of straight under the bust is the lift's, not this
+    const int ElbowSwingSteps = 12, ElbowSwingBisect = 5, ArmPushRounds = 2;
 
     struct Part
     {
@@ -68,6 +75,7 @@ public sealed class BodyJiggle : MonoBehaviour
         public Vector3 lastTarget;
         public Vector3 sampleLocal;
         public float sampleRadius; // m at body scale 1
+        public float coverRadius; // m at body scale 1: sampleRadius or the reach to the front, whichever is more (hair, forearms)
         public float support; // lift the arms hold it at (m along the body's up), 0 when they do not touch it
     }
 
@@ -75,6 +83,10 @@ public sealed class BodyJiggle : MonoBehaviour
     readonly HashSet<JiggleZone> suppressed = new HashSet<JiggleZone>();
     readonly HashSet<JiggleZone> held = new HashSet<JiggleZone>();
     readonly List<(Transform lowerArm, Transform hand, Transform knuckle)> arms = new List<(Transform, Transform, Transform)>();
+    struct ArmFix { public bool on; public Quaternion upperBase, upperWrote, handBase, handWrote; }
+    ArmFix[] armFix = new ArmFix[0];
+    // Off while something else owns the arms (a combat pose, a reaching hand, a fall): AdventurerFigure sets it each frame.
+    public bool ArmsYield = true;
     Renderer skin;
     float size = 0.5f;
     bool needsReset = true;
@@ -91,7 +103,8 @@ public sealed class BodyJiggle : MonoBehaviour
         {
             if (bone == null || tip == null) continue;
             Vector3 tipLocal = bone.InverseTransformPoint(tip.position);
-            parts.Add(new Part { bone = bone, zone = zone, restLocal = bone.localRotation, restLocalPosition = bone.localPosition, tipLocal = tipLocal, sampleLocal = tipLocal * SampleAlong, sampleRadius = Mathf.Lerp(SmallSampleRadius, LargeSampleRadius, size) });
+            float radius = Mathf.Lerp(SmallSampleRadius, LargeSampleRadius, size);
+            parts.Add(new Part { bone = bone, zone = zone, restLocal = bone.localRotation, restLocalPosition = bone.localPosition, tipLocal = tipLocal, sampleLocal = tipLocal * SampleAlong, sampleRadius = radius, coverRadius = radius });
         }
         needsReset = true;
     }
@@ -102,6 +115,7 @@ public sealed class BodyJiggle : MonoBehaviour
         arms.Clear();
         foreach (var a in list)
             if (a.lowerArm != null && a.hand != null) arms.Add(a);
+        armFix = new ArmFix[arms.Count];
     }
 
     // How high the arms hold that part now (m), 0 when free.
@@ -115,6 +129,15 @@ public sealed class BodyJiggle : MonoBehaviour
 
     public float SampleRadius(int part) => parts[part].sampleRadius;
 
+    // The bust as spheres for what must stay out of it (the hair): centre in the bone's space, radius in world metres, margin added.
+    public List<(Transform bone, Vector3 local, float radius)> BustSpheres(float margin)
+    {
+        var list = new List<(Transform, Vector3, float)>(parts.Count);
+        float scale = transform.lossyScale.y;
+        foreach (var p in parts) list.Add((p.bone, p.sampleLocal, (p.coverRadius + margin) * scale));
+        return list;
+    }
+
     // The sample sphere of each part from the skin as its keys stand now (bone-local, so the pose does not matter).
     void FitSamples()
     {
@@ -122,7 +145,7 @@ public sealed class BodyJiggle : MonoBehaviour
         {
             var p = parts[i];
             p.sampleLocal = p.tipLocal * SampleAlong;
-            p.sampleRadius = Mathf.Lerp(SmallSampleRadius, LargeSampleRadius, size);
+            p.sampleRadius = p.coverRadius = Mathf.Lerp(SmallSampleRadius, LargeSampleRadius, size);
             parts[i] = p;
         }
         if (!(skin is SkinnedMeshRenderer smr) || smr.sharedMesh == null || parts.Count == 0) return;
@@ -154,10 +177,16 @@ public sealed class BodyJiggle : MonoBehaviour
             foreach (var pt in points) centre += pt;
             centre /= points.Count;
             Vector3 down = p.bone.InverseTransformDirection(-transform.up).normalized;
-            float reach = 0f;
-            foreach (var pt in points) reach = Mathf.Max(reach, Vector3.Dot(pt - centre, down));
+            Vector3 front = p.bone.InverseTransformDirection(transform.forward).normalized;
+            float reach = 0f, frontReach = 0f;
+            foreach (var pt in points)
+            {
+                reach = Mathf.Max(reach, Vector3.Dot(pt - centre, down));
+                frontReach = Mathf.Max(frontReach, Vector3.Dot(pt - centre, front));
+            }
             p.sampleLocal = centre;
             p.sampleRadius = reach * p.bone.lossyScale.x / Mathf.Max(transform.lossyScale.y, 1e-6f);
+            p.coverRadius = Mathf.Max(reach, frontReach) * p.bone.lossyScale.x / Mathf.Max(transform.lossyScale.y, 1e-6f);
             parts[i] = p;
         }
     }
@@ -293,15 +322,99 @@ public sealed class BodyJiggle : MonoBehaviour
     void LateUpdate()
     {
         if (parts.Count == 0) return;
+        RestoreArms(); // before the lift reads them
         if (skin != null && !skin.isVisible) { Rest(); return; }
         float maxDist = GameSettings.EffectiveHairPhysicsDistance;
         var cam = Camera.main;
         if (maxDist <= 0f || (cam != null && (cam.transform.position - transform.position).sqrMagnitude > maxDist * maxDist))
-        {
             Rest();
-            return;
+        else
+            Simulate(Mathf.Min(Time.deltaTime, MaxStep));
+        if (ArmsYield) ClearArms(); // far away too: it is the silhouette that shows there
+    }
+
+    // Last frame's correction comes off if nothing posed the arm since (a culled Animator, a frozen clip): it must not pile up.
+    void RestoreArms()
+    {
+        for (int i = 0; i < armFix.Length; i++)
+        {
+            if (!armFix[i].on) continue;
+            var upper = arms[i].lowerArm != null ? arms[i].lowerArm.parent : null;
+            if (upper != null && upper.localRotation == armFix[i].upperWrote) upper.localRotation = armFix[i].upperBase;
+            if (arms[i].hand != null && arms[i].hand.localRotation == armFix[i].handWrote) arms[i].hand.localRotation = armFix[i].handBase;
+            armFix[i].on = false;
         }
-        Simulate(Mathf.Min(Time.deltaTime, MaxStep));
+    }
+
+    // Takes each forearm out of the bust as it stands now (after the lift). The hand keeps its place and its turn while the
+    // elbow's swing is enough.
+    public void ClearArms()
+    {
+        if (parts.Count == 0) return;
+        float scale = transform.lossyScale.y;
+        for (int i = 0; i < arms.Count; i++)
+        {
+            var (lower, hand, _) = arms[i];
+            var upper = lower.parent;
+            if (upper == null) continue;
+            Vector3 shoulder = upper.position, wrist = hand.position, arm = lower.position - shoulder;
+            if (ArmDepth(lower.position, wrist, scale, out _, out _) <= 0f) continue;
+            Quaternion upperBase = upper.localRotation, handBase = hand.localRotation, handTurn = hand.rotation;
+
+            Vector3 axis = wrist - shoulder;
+            Vector3 outward = transform.right * Mathf.Sign(Vector3.Dot(shoulder - transform.position, transform.right));
+            float sign = Vector3.Dot(Quaternion.AngleAxis(10f, axis) * arm - arm, outward) >= 0f ? 1f : -1f;
+            float Depth(float deg) => ArmDepth(shoulder + Quaternion.AngleAxis(sign * deg, axis) * arm, wrist, scale, out _, out _);
+            float lo = 0f, hi = MaxElbowSwing;
+            for (int s = 1; s <= ElbowSwingSteps; s++)
+            {
+                float a = MaxElbowSwing * s / ElbowSwingSteps;
+                if (Depth(a) <= 0f) { hi = a; break; }
+                lo = a;
+            }
+            if (lo < MaxElbowSwing) // cleared at hi: the least swing that does, so the answer follows the pose smoothly
+                for (int b = 0; b < ElbowSwingBisect; b++)
+                {
+                    float mid = (lo + hi) / 2f;
+                    if (Depth(mid) <= 0f) hi = mid; else lo = mid;
+                }
+            upper.rotation = Quaternion.AngleAxis(sign * hi, axis) * upper.rotation;
+
+            for (int round = 0; round < ArmPushRounds; round++) // what the swing could not clear: the whole arm moves out, hand and all
+            {
+                float depth = ArmDepth(lower.position, hand.position, scale, out Vector3 point, out Vector3 normal);
+                if (depth <= 0f) break;
+                upper.rotation = Quaternion.FromToRotation(point - shoulder, point + normal * depth - shoulder) * upper.rotation;
+            }
+            hand.rotation = handTurn;
+            armFix[i] = new ArmFix { on = true, upperBase = upperBase, upperWrote = upper.localRotation, handBase = handBase, handWrote = hand.localRotation };
+        }
+    }
+
+    // How deep the forearm (a capsule elbow -> wrist) sits in the bust (m; 0 or less: clear), the forearm's point nearest the
+    // sphere it is deepest in and the way out of it. A forearm under the bust does not count: the lift holds the bust on it.
+    float ArmDepth(Vector3 elbow, Vector3 wrist, float scale, out Vector3 point, out Vector3 normal)
+    {
+        float worst = 0f;
+        point = elbow;
+        normal = Vector3.zero;
+        Vector3 seg = wrist - elbow, up = transform.up;
+        for (int i = 0; i < parts.Count; i++)
+        {
+            var p = parts[i];
+            Vector3 c = p.bone.TransformPoint(p.sampleLocal);
+            float t = seg.sqrMagnitude > 1e-8f ? Mathf.Clamp01(Vector3.Dot(c - elbow, seg) / seg.sqrMagnitude) : 0f;
+            Vector3 d = elbow + seg * t - c;
+            float dist = d.magnitude;
+            Vector3 n = dist > 1e-6f ? d / dist : transform.forward;
+            if (Vector3.Dot(n, up) < -ArmBelowCos) continue;
+            float depth = (p.coverRadius + ForearmRadius + ArmClearMargin) * scale - dist;
+            if (depth <= worst) continue;
+            worst = depth;
+            point = elbow + seg * t;
+            normal = n;
+        }
+        return worst;
     }
 
     // Unsimulated (hidden, far, off): bones at rest, and a fresh start next time it runs.

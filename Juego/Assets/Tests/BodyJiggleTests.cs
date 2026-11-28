@@ -67,6 +67,62 @@ namespace AdventurersGuild.Core.Tests
             return (peak, jiggle.Swing(0).magnitude);
         }
 
+        // Author, 2026-11-28: the hand-to-mouth idle ran the forearm through a big bust.
+        (Transform upper, Transform lower, Transform hand) Arm(Vector3 shoulder, Vector3 elbow, Vector3 wrist)
+        {
+            var upper = new GameObject("LeftUpperArm").transform;
+            upper.SetParent(chest.transform, false);
+            upper.position = shoulder;
+            var lower = new GameObject("LeftLowerArm").transform;
+            lower.SetParent(upper, false);
+            lower.position = elbow;
+            var hand = new GameObject("LeftHand").transform;
+            hand.SetParent(lower, false);
+            hand.position = wrist;
+            jiggle.SetArms(new[] { (lower, hand, (Transform)null) });
+            return (upper, lower, hand);
+        }
+
+        float ForearmToBust(Transform lower, Transform hand)
+        {
+            Vector3 c = jiggle.BustSpheres(0f)[0].bone.TransformPoint(jiggle.BustSpheres(0f)[0].local);
+            Vector3 seg = hand.position - lower.position;
+            float t = Mathf.Clamp01(Vector3.Dot(c - lower.position, seg) / seg.sqrMagnitude);
+            return (lower.position + seg * t - c).magnitude;
+        }
+
+        [Test]
+        public void ForearmAcrossTheFrontOfABigBustSwingsOutAndTheHandStays()
+        {
+            jiggle.SetSize(1f);
+            var (upper, lower, hand) = Arm(new Vector3(0.18f, 0.12f, 0f), new Vector3(0.16f, -0.15f, 0.10f), new Vector3(0.02f, 0.12f, 0.13f));
+            float clear = jiggle.BustSpheres(0f)[0].radius + BodyJiggle.ForearmRadius + BodyJiggle.ArmClearMargin;
+            Assert.Less(ForearmToBust(lower, hand), clear - 0.03f, "the pose starts well inside the bust");
+            Vector3 wrist = hand.position;
+            Quaternion turn = hand.rotation;
+
+            jiggle.ClearArms();
+
+            Assert.GreaterOrEqual(ForearmToBust(lower, hand), clear - 0.001f, "forearm out of the bust");
+            Assert.Less((hand.position - wrist).magnitude, 0.001f, "the hand stays where the clip put it");
+            Assert.Less(Quaternion.Angle(turn, hand.rotation), 0.1f, "and keeps its turn");
+            Assert.Greater(lower.position.x, 0.16f, "the elbow went out, away from the body");
+
+            Quaternion settled = upper.rotation;
+            jiggle.ClearArms();
+            Assert.Less(Quaternion.Angle(settled, upper.rotation), 0.01f, "a clear arm is left alone");
+        }
+
+        [Test]
+        public void ForearmUnderTheBustIsLeftToTheLift()
+        {
+            jiggle.SetSize(1f);
+            var (upper, lower, hand) = Arm(new Vector3(0.18f, 0.12f, 0f), new Vector3(0.20f, -0.09f, 0.10f), new Vector3(-0.10f, -0.08f, 0.13f));
+            Quaternion before = upper.rotation;
+            jiggle.ClearArms();
+            Assert.Less(Quaternion.Angle(before, upper.rotation), 0.01f, "crossed arms under the bust: the bust rises onto them instead");
+        }
+
         [Test]
         public void StandingStillStaysAtRest()
         {

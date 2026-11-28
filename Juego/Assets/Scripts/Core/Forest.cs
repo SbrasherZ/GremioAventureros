@@ -68,6 +68,9 @@ namespace AdventurersGuild.Core
         public const int StreamAloneMinZ = 46, StreamAloneMaxZ = 54, StreamWithRiverMinZ = 71, StreamWithRiverMaxZ = 72, StreamSouthHalf = 0, StreamNorthHalf = 1;
         public const float StreamWaveAmp = 2.2f, StreamTightWaveAmp = 0.6f, StreamWaveFreq = 0.10f;
         public const int BridgeHalfWidth = 1, BridgeFlatHalf = 3, BridgeBlendSpan = 6, BridgeMinX = 18, BridgeMaxX = 82, FordHalfWidth = 1, FordMinSeparation = 16;
+        // Each bridge end: this many cells straight on, as wide as the deck, hold no site wall, fence or cliff; and no tree
+        // that can be felled stands within BridgeTreeClearance cells (Chebyshev) of the deck, further than the felling reach.
+        public const int BridgeApproachDepth = 3, BridgeTreeClearance = 3, SideClearingTrailPad = 1;
         public const float BankGrassRadius = 2.0f;
         public const int BankGrassStep = 3, BankMinX = 10, BankMaxX = 90, BankAnchorSpan = 24;
         public const double BankOuterChance = 0.72;
@@ -200,6 +203,7 @@ namespace AdventurersGuild.Core
             int lMinZ = lairOriginZ, lMaxZ = lairOriginZ + lairPlan.Height - 1;
             campX = lairOriginX + lairPlan.FarmSpotX;
             campZ = lairOriginZ + lairPlan.FarmSpotZ;
+            int gateTargetX = lairOriginX + (lairPlan.Entries.Count > 0 ? lairPlan.Entries[0].X : lairPlan.FarmSpotX);
 
             var pathPts = tags.Path ? BuildPathCurve(rng, entX, entZ, campX, campZ, lMinX, lMaxX, lMinZ, lMaxZ) : null;
             int[] riverZ = tags.River ? BuildWaterCurve(rng, ForestTuning.RiverBaseMinZ, ForestTuning.RiverBaseMaxZ, ForestTuning.RiverWaveAmp, ForestTuning.RiverWaveFreq) : null;
@@ -238,6 +242,9 @@ namespace AdventurersGuild.Core
                     sBridgeX = tags.River
                         ? Clamp((p2X + campX) / 2 + rng.Next(-6, 7), ForestTuning.BridgeMinX, ForestTuning.BridgeMaxX)
                         : Clamp((p1X + p2X) / 2 + rng.Next(-6, 7), ForestTuning.BridgeMinX, ForestTuning.BridgeMaxX);
+                    // With a river the stream runs right under the lair's south wall: a bridge anywhere else along it ended
+                    // two cells from the wall (author, 2026-11-28). It lands in front of the main gate.
+                    if (tags.River && tags.Bridge) sBridgeX = Clamp(gateTargetX, ForestTuning.BridgeMinX, ForestTuning.BridgeMaxX);
                     if (tags.Bridge) FlattenWaterCurve(streamZ, sBridgeX);
                 }
             }
@@ -271,17 +278,17 @@ namespace AdventurersGuild.Core
             }
             else if (tags.Stream && tags.Bridge)
             {
-                CarveTrail(ground, rng, p1X, p1Z, sBridgeX, streamZ[sBridgeX] - ForestTuning.StreamSouthHalf - 2, null, 0, false);
-                CarveTrail(ground, rng, sBridgeX, streamZ[sBridgeX] + ForestTuning.StreamNorthHalf + 2, p2X, p2Z, null, 0, false);
+                // Each leg held on its own side of the stream: a wobble into the water left the bridge's far end cut off but for wading.
+                CarveTrail(ground, rng, p1X, p1Z, sBridgeX, streamZ[sBridgeX] - ForestTuning.StreamSouthHalf - 2, streamZ, -(ForestTuning.StreamSouthHalf + 2), false);
+                CarveTrail(ground, rng, sBridgeX, streamZ[sBridgeX] + ForestTuning.StreamNorthHalf + 2, p2X, p2Z, streamZ, ForestTuning.StreamNorthHalf + 2, true);
             }
             else CarveTrail(ground, rng, p1X, p1Z, p2X, p2Z, null, 0, false);
 
-            var mainEntry = lairPlan.Entries.Count > 0 ? lairPlan.Entries[0] : (X: lairPlan.FarmSpotX, Z: 0);
-            int gateTargetX = lairOriginX + mainEntry.X;
             int gateTargetZ = Math.Max(ForestTuning.Border + 1, lMinZ - 1);
             if (tags.River && tags.Stream && tags.Bridge)
             {
-                CarveTrail(ground, rng, p2X, p2Z, sBridgeX, streamZ[sBridgeX] - ForestTuning.StreamSouthHalf - 2, riverZ, rNorthOff, true);
+                // Held south of the stream: its wobble ran into the water short of the bridge, which then stood in a dead end.
+                CarveTrail(ground, rng, p2X, p2Z, sBridgeX, streamZ[sBridgeX] - ForestTuning.StreamSouthHalf - 2, streamZ, -(ForestTuning.StreamSouthHalf + 2), false);
                 CarveTrail(ground, rng, sBridgeX, streamZ[sBridgeX] + ForestTuning.StreamNorthHalf + 2, gateTargetX, gateTargetZ, riverZ, rNorthOff, true);
             }
             else CarveTrail(ground, rng, p2X, p2Z, gateTargetX, gateTargetZ, riverZ, rNorthOff, true);
@@ -374,6 +381,7 @@ namespace AdventurersGuild.Core
             flow = new CaveFlow(nav, entX, entZ, total);
             PruneUnreachableWoods(map, flow);
             PopulateForestProps(map, rng, propOccupied);
+            KeepTreesOffBridges(map);
 
             valid = Validate(map, tags, flow, campX, campZ, fMinX, fMaxX, fMinZ, fMaxZ);
             return map;
@@ -674,6 +682,10 @@ namespace AdventurersGuild.Core
                 if (!CanPlaceSideClearingPoi(cx, cz, halfW, halfH, h == 0, entX, entZ, campX, campZ, p1X, p1Z, p2X, p2Z,
                     riverZ, rNorth, streamZ, pathPts, fMinX, fMaxX, fMinZ, fMaxZ, lMinX, lMaxX, lMinZ, lMaxZ))
                     return;
+                // Never across a trail already laid (the routes between clearings and to the crossings): its buildings cut it.
+                for (int z = cz - halfH - ForestTuning.SideClearingTrailPad; z <= cz + halfH + ForestTuning.SideClearingTrailPad; z++)
+                    for (int x = cx - halfW - ForestTuning.SideClearingTrailPad; x <= cx + halfW + ForestTuning.SideClearingTrailPad; x++)
+                        if (ground[z * ForestTuning.Width + x] == ForestGround.Trail) return;
                 float score = Math.Min(Math.Min(Dist(cx, cz, entX, entZ), Dist(cx, cz, campX, campZ)), Dist(cx, cz, hosts[1 - h].X, hosts[1 - h].Z));
                 if (pathPts != null)
                     for (int i = 0; i < pathPts.Count; i += 4)
@@ -1491,6 +1503,52 @@ namespace AdventurersGuild.Core
                 }
         }
 
+        // A tree by a bridge could be felled from the deck («Mantén E para talar» standing on the bridge): those become bushes.
+        static void KeepTreesOffBridges(ForestMap map)
+        {
+            int c = ForestTuning.BridgeTreeClearance;
+            for (int i = 0; i < map.Props.Count; i++)
+            {
+                var p = map.Props[i];
+                if (!FellingRules.IsFellable(p.Kind)) continue;
+                bool near = false;
+                for (int dz = -c; dz <= c && !near; dz++)
+                    for (int dx = -c; dx <= c && !near; dx++)
+                        near = map.At(p.X + dx, p.Z + dz) == ForestGround.Bridge;
+                if (!near) continue;
+                p.Kind = ForestPropKind.Bush;
+                p.Scale = ClampF(p.Scale, ForestTuning.BushMinScale, ForestTuning.BushMaxScale);
+            }
+        }
+
+        // The existing pathfinding from the entrance with the water closed: what is reached without wading.
+        public static CaveFlow DryFlow(ForestMap map)
+        {
+            var nav = map.Nav;
+            var dry = new CaveMap { Width = nav.Width, Height = nav.Height, Cells = (CaveCell[])nav.Cells.Clone() };
+            for (int i = 0; i < dry.Cells.Length; i++) if (dry.Cells[i] == CaveCell.Water) dry.Cells[i] = CaveCell.Rock;
+            return new CaveFlow(dry, nav.Entrance.X, nav.Entrance.Z, nav.Width * nav.Height);
+        }
+
+        // Straight on from each end of every bridge, as wide as its deck, no site wall, fence or cliff.
+        public static bool BridgeEndsClear(ForestMap map)
+        {
+            var bridges = map.SpotsOf(ForestSpotKind.Bridge);
+            for (int i = 0; i < bridges.Count; i++)
+                for (int dir = -1; dir <= 1; dir += 2)
+                {
+                    int z = bridges[i].Z;
+                    while (map.At(bridges[i].X, z) == ForestGround.Bridge) z += dir;
+                    for (int k = 0; k < ForestTuning.BridgeApproachDepth; k++)
+                        for (int x = bridges[i].X - ForestTuning.BridgeHalfWidth; x <= bridges[i].X + ForestTuning.BridgeHalfWidth; x++)
+                        {
+                            var g = map.At(x, z + dir * k);
+                            if (g == ForestGround.Building || g == ForestGround.Fence || g == ForestGround.Cliff) return false;
+                        }
+                }
+            return true;
+        }
+
         static void AddProp(List<ForestProp> props, bool[] occupied, Random rng, int x, int z, ForestPropKind kind, float minScale, float maxScale) =>
             AddProp(props, occupied, ForestTuning.Width, rng, x, z, kind, minScale, maxScale);
 
@@ -1545,6 +1603,10 @@ namespace AdventurersGuild.Core
                 var bridges = map.SpotsOf(ForestSpotKind.Bridge);
                 if (bridges.Count < 1) return false;
                 for (int i = 0; i < bridges.Count; i++) if (!BridgeSpansWater(map, bridges[i].X, bridges[i].Z)) return false;
+                if (!BridgeEndsClear(map)) return false;
+                var dry = DryFlow(map); // the bridges are the way: the lair is reached over them, never only by wading
+                if (dry.DistanceAt(campX, campZ) < 0) return false;
+                for (int i = 0; i < bridges.Count; i++) if (dry.DistanceAt(bridges[i].X, bridges[i].Z) < 0) return false;
             }
             if (CountCombatClearingThicket(map) < ForestTuning.MinCombatClearingThicket) return false;
             CountWoodsAndStandingTrunks(map, out int woodsCells, out int woodsTrunks, out int standingTrunks);

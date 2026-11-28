@@ -32,6 +32,27 @@ namespace AdventurersGuild.Core.Tests
             Assert.IsNull(AdventurerFigure.VroidHairFor(9));
         }
 
+        // Author, 2026-11-28: men with women's hairstyles and bald NPCs. Seeded NPCs get a hair of their sex, always.
+        [Test]
+        public void SeededNpcsAlwaysGetAHairOfTheirSex()
+        {
+            foreach (bool female in new[] { false, true })
+                for (int style = -1; style <= 9; style++) // 5 is the old bald style, -1 and 9 are outside the table
+                    for (int variant = 0; variant < 12; variant++)
+                    {
+                        string hair = AdventurerFigure.VroidHairFor(style, variant, female);
+                        string ctx = $"{(female ? "woman" : "man")} style {style} variant {variant} -> {hair}";
+                        Assert.IsNotNull(hair, ctx);
+                        Assert.IsTrue(AdventurerFigure.HairSuits(hair, female), ctx);
+                        Assert.AreEqual((style == 1 || style == 2 || style == 7), System.Array.IndexOf(LongHairs, hair) >= 0, ctx);
+                        Assert.IsNotNull(Resources.Load<GameObject>($"Personajes/pelo_{hair}_{(female ? "f" : "m")}"), ctx);
+                    }
+            foreach (var hair in new[] { "rodetes", "coletas", "trenzas", "melena", "lacio_cintura", "flequillo" })
+                Assert.IsFalse(AdventurerFigure.HairSuits(hair, false), $"{hair} on a seeded man");
+            for (int option = 0; option <= 17; option++) // the whole catalogue carries a tag
+                Assert.IsTrue(AdventurerFigure.HairTagged(HumanBody.CreatorHairFor(option)), $"creator option {option} has no sex tag");
+        }
+
         [Test]
         public void EveryMappedHairHasBothModels()
         {

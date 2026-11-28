@@ -751,6 +751,7 @@ public sealed partial class HumanBody : MonoBehaviour
         hairSideLean = (GetSlider(look, "hair_side_lean") - 50f) / 50f;
         hairBangsLean = (GetSlider(look, "hair_bangs_lean") - 50f) / 50f;
         ApplyHairZoneScales(hairRenderer);
+        SyncHairBust(hairRenderer);
         ShowBinding();
         UpdateStockingDent();
         SyncStockingRingBlendShapes();
@@ -1905,7 +1906,7 @@ public sealed partial class HumanBody : MonoBehaviour
     public void SetAccessories(IReadOnlyList<string> ids)
     {
         pendingAccessories.Clear();
-        if (ids != null)
+        if (ids != null && hairRenderer != null) // seated on the hair: over a bare scalp (no hair, or its model missing) they float
         {
             for (int i = 0; i < ids.Count; i++)
             {
@@ -1949,6 +1950,7 @@ public sealed partial class HumanBody : MonoBehaviour
         }
         AttachHairSpring(smr, style);
         ApplyHairZoneScales(smr);
+        SyncHairBust(smr);
         return smr;
     }
 
@@ -2119,6 +2121,18 @@ public sealed partial class HumanBody : MonoBehaviour
             if (!string.Equals(a[i], b[i], StringComparison.Ordinal)) return false;
         }
         return true;
+    }
+
+    // The hair rests on the bust as it stands now, not inside it (author, 2026-11-28: long locks went through a big bust and
+    // the uniform over it). Called when the bust or the hair changes.
+    // shortcut: Unsettle also drops the drape HeavyArmour laid on its plates at Equip; equip after the last Apply (Build does).
+    void SyncHairBust(SkinnedMeshRenderer smr)
+    {
+        var spring = smr != null ? smr.GetComponent<HairSpring>() : null;
+        if (spring == null || Jiggle == null) return;
+        spring.Unsettle();
+        spring.SetBustColliders(Jiggle.BustSpheres(HairSpring.BustMargin));
+        spring.Settle(HairSpring.BustSettleSteps, HairSpring.BustSettleDt);
     }
 
     void ApplyHairZoneScales(SkinnedMeshRenderer smr)
