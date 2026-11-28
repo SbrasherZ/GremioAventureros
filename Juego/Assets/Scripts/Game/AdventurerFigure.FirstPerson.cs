@@ -48,6 +48,28 @@ public partial class AdventurerFigure
         return true;
     }
 
+    const float ElbowDownBias = 0.02f; // m: a straight arm bends its elbow down rather than anywhere
+
+    // Tick poses the arm on the figure's own proportions; the VRoid arm is shorter and its shoulder sits elsewhere, so the real
+    // fist missed the point by centimetres. This puts the real arm bones on it: call after Tick and after the figure last moved.
+    // Returns how far short of the point the wrist is left (0 within reach), in metres. weight under 1: part of the way from
+    // where Tick left the arm (a hand coming into view).
+    public float SnapReach(int i, float weight = 1f)
+    {
+        Transform upper = upperArmBones[i], lower = lowerArmBones[i], hand = handBones[i];
+        if (reachAt[i] is not Vector3 at || !upper || !lower || !hand) return 0f;
+        var turn = reachTurn[i];
+        var wrist = at - turn * Vector3.down * PalmOffset;
+        var (elbow, end) = TwoBoneIk.Solve(upper.position, wrist, lower.position - upper.position + Vector3.down * ElbowDownBias,
+            Vector3.Distance(upper.position, lower.position), Vector3.Distance(lower.position, hand.position));
+        upper.rotation = Quaternion.Slerp(upper.rotation, Quaternion.FromToRotation(lower.position - upper.position, elbow - upper.position) * upper.rotation, weight);
+        lower.rotation = Quaternion.Slerp(lower.rotation, Quaternion.FromToRotation(hand.position - lower.position, end - lower.position) * lower.rotation, weight);
+        hand.rotation = Quaternion.Slerp(hand.rotation, turn * restRel[(i == 0 ? "Right" : "Left") + "Hand"], weight);
+        hands[i].rotation = Quaternion.Slerp(hands[i].rotation, turn, weight);
+        hands[i].position = hand.position + turn * Vector3.down * PalmOffset;
+        return Vector3.Distance(end, wrist);
+    }
+
     // The middle of the closed fist (where the grip goes): in the world, and from the hand's own point in the hand's axes (metres).
     public Vector3 FistWorld(int i) => human != null ? hands[i].TransformPoint(FistHole(i)) : hands[i].position;
     public Vector3 FistOffset(int i) => human != null ? Vector3.Scale(FistHole(i), hands[i].lossyScale) : Vector3.zero;

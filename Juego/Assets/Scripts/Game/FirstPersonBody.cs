@@ -8,9 +8,8 @@ using UnityEngine.InputSystem;
 // comes to it: the head and neck turn to the look (HeadLook: up and down shared by neck and head, sideways up to a limit and then the
 // body follows), the figure is moved so its eyes sit where the camera is, and everything of the head (face, eyes, hair, helmet)
 // is hidden from the camera while still casting its shadow. Looking down shows the chest, bust, clothes or armour.
-// Arms, two ways (F6 swaps them while playing):
-//   Real       the body's own arms reach for the first-person rig's fists (sleeves, gloves, bracers), the weapon stays on the rig;
-//   Procedural the rig's sleeves and fists as before, with the body's arms hanging at its sides.
+// Arms: the body's own reach for the first-person rig's fists (sleeves, gloves, bracers) and the weapon stays on the rig. The rig's
+// sleeves and fists of primitives (ArmStyle.Procedural) are only for an arena with no made character, and for comparing in tests.
 // F7 hides the body again (the old bodiless view), for comparing.
 [DefaultExecutionOrder(100)]
 public sealed class FirstPersonBody : MonoBehaviour
@@ -45,6 +44,12 @@ public sealed class FirstPersonBody : MonoBehaviour
     public float BodyYawDegrees => bodyYaw;
     public bool Active => active;
     public float EyeHeightAboveFeet { get; private set; }
+    readonly float[] reachMiss = new float[2];
+    readonly float[] gripRoll = new float[2];
+    readonly float[] handRise = new float[2];
+    const float HandRiseSeconds = 0.12f; // s for a hand that was hanging to settle exactly on the rig's point
+    public float GripRoll(int hand) => gripRoll[hand];   // degrees (signed) the fist is turned about the handle from the rig's keyed fist
+    public float ReachMiss(int hand) => reachMiss[hand]; // m the real arm was short of the rig's point last frame (0: reached)
 
     // rig: the arena's first-person arms, or null in the guild (no weapons in hand). busy: see above.
     public static FirstPersonBody Create(AdventurerFigure figure, Transform camera, Transform player, FirstPersonRig rig = null, Func<bool> busy = null)
@@ -179,14 +184,16 @@ public sealed class FirstPersonBody : MonoBehaviour
         var keyboard = Keyboard.current;
         if (keyboard != null && active)
         {
-            if (keyboard.f6Key.wasPressedThisFrame) Arms = Arms == ArmStyle.Real ? ArmStyle.Procedural : ArmStyle.Real;
             if (keyboard.f7Key.wasPressedThisFrame) BodyOn = !BodyOn;
         }
         Refresh();
     }
 
     // The body for this frame, from the camera and the rig as they stand. Also called by the screenshot tests with the time frozen.
-    public void Refresh()
+    public void Refresh() => Refresh(Time.deltaTime);
+
+    // dt 0 (frozen time, the screenshot tests): everything goes straight to its place.
+    public void Refresh(float dt)
     {
         if (!active) return;
         bool show = BodyOn;
@@ -195,7 +202,6 @@ public sealed class FirstPersonBody : MonoBehaviour
         if (!show) return;
 
         KeepStanceNeutral();
-        float dt = Time.deltaTime;
         var forward = cam.forward;
         float pitch = HeadLook.ClampPitch(Mathf.Asin(Mathf.Clamp(-forward.y, -1f, 1f)) * Mathf.Rad2Deg);
         float lookYaw = player.eulerAngles.y;
@@ -209,10 +215,18 @@ public sealed class FirstPersonBody : MonoBehaviour
         bool reach = rig && Arms == ArmStyle.Real && figure.IsRigged;
         for (int i = 0; i < 2; i++)
         {
-            if (reach)
+            // A hand with nothing to do hangs at the side, out of view; coming back it takes HandRiseSeconds to settle on its point.
+            bool use = reach && rig.HandInUse(i);
+            handRise[i] = !use ? 0f : dt > 0 ? Mathf.MoveTowards(handRise[i], 1f, dt / HandRiseSeconds) : 1f;
+            if (use)
             {
                 // The fist's middle (not the hand's own point) goes where the rig's fist is: there the weapon's grip is.
-                var turn = rig.Hand(i).rotation * Quaternion.Euler(HandTurn);
+                // Only the fist turns about the handle: the weapon stays as the rig keyed it, edge and all.
+                var keyed = rig.Hand(i).rotation;
+                float roll = rig.RoundGrip(i) ? NaturalRoll(i, keyed, rig.Hand(i).position) : 0f;
+                // The keyed fist can flip within a frame at the blow; the hand comes round the handle at its own pace.
+                gripRoll[i] = dt > 0 ? Mathf.MoveTowardsAngle(gripRoll[i], roll, FistRollSpeed * dt) : roll;
+                var turn = Quaternion.AngleAxis(gripRoll[i], keyed * Vector3.up) * keyed * Quaternion.Euler(HandTurn);
                 figure.ReachFor(i, rig.Hand(i).position - turn * figure.FistOffset(i), turn);
             }
             else figure.ReachFor(i, null, Quaternion.identity);
@@ -233,7 +247,32 @@ public sealed class FirstPersonBody : MonoBehaviour
         figure.transform.position += want - eye;
         // The weapon goes with the real fist: where the arm does not reach the rig's point, or the eyes moved the body, the grip
         // would be left in the air.
-        if (reach) for (int i = 0; i < 2; i++) rig.Hand(i).position = figure.FistWorld(i);
+        for (int i = 0; i < 2; i++)
+        {
+            reachMiss[i] = handRise[i] > 0 ? figure.SnapReach(i, handRise[i]) : 0f;
+            if (handRise[i] >= 1f) rig.Hand(i).position = figure.FistWorld(i);
+        }
+    }
+
+    // The rig keys where the knuckles face for a fist with no arm behind it; a real wrist only turns so far from its forearm. The
+    // fist is rolled about the handle (the weapon does not roll with it) until its knuckles are within WristGive of straight
+    // away from the elbow. A grip pointing along the arm (a thrust) is left as keyed.
+    const float WristGive = 50f;           // degrees
+    const float ElbowBelowShoulder = 0.2f; // m under the shoulder: where the elbow is taken to hang, to tell where the forearm comes from
+    const float PointedGrip = 0.3f;        // the part of the elbow-to-fist line across the grip under which the roll is not judged
+    const float FistRollSpeed = 600f;      // degrees/s the fist turns about the handle (10 a frame at 60 fps)
+
+    // Degrees about the grip from the keyed fist to the one the wrist allows.
+    float NaturalRoll(int i, Quaternion keyed, Vector3 at)
+    {
+        var shoulder = human.Bone(i == 0 ? "RightUpperArm" : "LeftUpperArm");
+        if (!shoulder) return 0f;
+        var grip = keyed * Vector3.up;
+        var arm = at - (shoulder.position + Vector3.down * ElbowBelowShoulder);
+        var across = Vector3.ProjectOnPlane(arm, grip);
+        if (across.magnitude < PointedGrip * arm.magnitude) return 0f;
+        float off = Vector3.SignedAngle(keyed * Vector3.forward, across, grip);
+        return off - Mathf.Clamp(off, -WristGive, WristGive);
     }
 
     // The fist's frame (grip along y, the forearm along z) to the figure hand's (fingers down, the forearm along y): about x.

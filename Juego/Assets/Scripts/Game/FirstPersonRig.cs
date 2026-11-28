@@ -66,11 +66,13 @@ public sealed partial class FirstPersonRig : MonoBehaviour
     static readonly Pose RestShield = P(-0.48f, -0.48f, 0.55f, V(0.05f, 1, 0.05f), V(0.4f, 0, 0.92f));
     static readonly Pose BlockShield = P(-0.15f, -0.32f, 0.56f, V(0, 1, 0.05f), V(1, 0, 0.15f));
     static readonly Pose BlockWeapon = P(0.22f, -0.12f, 0.44f, V(-1, 0.25f, 0.1f), V(0, 0.7f, 0.7f));
+    // A staff in both hands guards with its head to the right: the left hand, lower on the shaft, stays at the left.
+    static readonly Pose BlockStaff = P(0.22f, -0.12f, 0.44f, V(1, 0.25f, 0.1f), V(0, 0.7f, 0.7f));
     static readonly Pose RestBow = P(-0.26f, -0.32f, 0.55f, V(0.45f, 0.85f, 0.2f), V(0.1f, 0, 1));
     static readonly Pose DrawBow = P(-0.07f, -0.08f, 0.6f, V(0.12f, 1, 0.05f), V(0, 0, 1));
     static readonly Pose DrawHand = P(0.04f, -0.08f, 0.2f, V(0, 1, 0), V(-0.3f, 0, 1));
     static readonly Pose RestStaff = P(0.26f, -0.38f, 0.5f, V(0.05f, 1, 0.3f), V(0, -0.3f, 1));
-    static readonly Pose ThrustStaff = P(0.12f, -0.22f, 0.7f, V(-0.1f, 0.55f, 1), V(0, -1, 0.5f));
+    static readonly Pose ThrustStaff = P(0.12f, -0.22f, 0.58f, V(-0.1f, 0.55f, 1), V(0, -1, 0.5f));
     static readonly Pose RaiseStaff = P(0.2f, -0.02f, 0.38f, V(-0.15f, 1, -0.2f), V(0, 0.3f, 1));
     // A one-handed focus (wand, grimoire) is held higher than a staff; the other hand holds an orb up, palm under it.
     static readonly Vector3 OneHandLift = new Vector3(-0.02f, 0.1f, 0);
@@ -201,6 +203,7 @@ public sealed partial class FirstPersonRig : MonoBehaviour
     Loadout loadout;
     readonly Transform[] hands = new Transform[2], forearms = new Transform[2], held = new Transform[2];
     readonly Vector3[] tipLocal = new Vector3[2];
+    readonly Weapon[] heldWeapon = new Weapon[2];
     Transform glint, arrow;
     Vector3 lag, bob;
     float bobPhase, jolt;
@@ -254,6 +257,7 @@ public sealed partial class FirstPersonRig : MonoBehaviour
         {
             if (held[i]) { held[i].gameObject.SetActive(false); Destroy(held[i].gameObject); } // gone this frame, not at its end
             held[i] = null;
+            heldWeapon[i] = null;
         }
         bool bow = l.MainProfile.Family == WeaponFamily.Bow;
         Hold(l.Main, bow ? 1 : 0); // the bow sits in the left hand; the right one draws
@@ -273,6 +277,7 @@ public sealed partial class FirstPersonRig : MonoBehaviour
         t.localPosition = -(rotation * grip);
         foreach (var r in model.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         held[hand] = t;
+        heldWeapon[hand] = w;
         tipLocal[hand] = new Vector3(0, b.max.y, 0);
     }
 
@@ -302,6 +307,27 @@ public sealed partial class FirstPersonRig : MonoBehaviour
             right = Pose.Lerp(right, gesturePose, w);
             if (SharedGrip) left = new Pose(right.Pos - right.Blade * WeaponModel.TwoHandSpacing, right.Blade, right.Edge);
             else if (gestureShield && loadout.HasShield) left = Pose.Lerp(left, BlockShield, w);
+        }
+        if (!armsVisible)
+        {
+            // Two hands on one weapon keep their distance; the hand that holds it (the bow's is the left) is the one brought near.
+            bool together = loadout.MainProfile.Hands == Handedness.TwoHanded && loadout.MainProfile.Family != WeaponFamily.Gauntlets;
+            var apart = left.Pos - right.Pos;
+            if (loadout.MainProfile.Family == WeaponFamily.Bow)
+            {
+                left = Near(left, 1);
+                right = together ? new Pose(left.Pos - apart, right.Blade, right.Edge) : Near(right, 0);
+                // Drawn to the cheek the hand would fill the corner of the view: it stops short of the face.
+                if (right.Pos.z < RealDrawNearest) right = right.Shifted(new Vector3(0, 0, RealDrawNearest - right.Pos.z));
+            }
+            else
+            {
+                // The other hand goes with the weapon as Near turned it.
+                var keyed = right.Blade;
+                right = Near(right, 0);
+                var turned = Quaternion.FromToRotation(keyed, right.Blade);
+                left = together ? new Pose(right.Pos + turned * apart, turned * left.Blade, turned * left.Edge) : Near(left, 1);
+            }
         }
 
         // Walking bob, a lag against the turn, a jolt when hit.
@@ -336,6 +362,73 @@ public sealed partial class FirstPersonRig : MonoBehaviour
             arrow.rotation = Quaternion.LookRotation(to - from);
             arrow.localScale = new Vector3(1, 1, (to - from).magnitude);
         }
+    }
+
+    // The poses are keyed for sleeves that come up from under the screen, further out than the Boss's own arm reaches
+    // (FirstPersonBody). With the real arms each pose is brought toward the eye, which keeps its place on screen, and lifted so
+    // the weapon is not left low in the corner.
+    // A hand keyed near the middle is moved out to its own side, so the blow shows the blade across the picture and not its
+    // pommel; a hand keyed above the eye comes down, away from the face; a melee weapon points less straight ahead (seen from
+    // behind it is a pommel and a sliver of blade).
+    const float RealArmScale = 0.7f;        // of the keyed distance from the eye
+    const float RealTwoHandScale = 0.62f;   // the same with both hands on one grip
+    const float RealArmNearest = 0.3f;      // m ahead of the eye: a pose keyed nearer than this over the scale is brought less near, or not at all
+    const float RealArmLift = 0.09f;        // m up after scaling, for a hand keyed low (rest, the shield at the side)
+    const float RealArmLiftFullAt = -0.3f;  // keyed height (m from the eye) at and under which the whole lift applies
+    const float RealArmLiftNoneAt = -0.05f; // keyed height from which none does
+    const float RealArmOut = 0.1f;          // m to its own side for a hand at the middle
+    const float RealArmOutWithin = 0.2f;    // m from the middle where that fades to nothing
+    const float RealArmCeiling = -0.1f;     // m from the eye: over this height a hand rises only by the share below, so it stays under the face
+    const float RealArmCeilingShare = 0.3f;
+    const float RealArmBladeOut = 0.3f;     // of a melee weapon's lean out to its hand's side that is kept
+    const float RealArmBladeForward = 0.5f; // of a melee weapon's forward lean that is kept
+    const float RealDrawNearest = 0.2f;     // m ahead of the eye: the nearest the hand that draws the bow comes
+    const float RealArmSideMax = 0.6f;      // of its distance ahead: the furthest to a side a hand with a weapon goes (wound up it left the picture)
+    const float RealCrossbowSupport = 0.08f; // m ahead of the trigger hand for the hand under the stock (0.2 with the sleeves)
+    // The shield's guard with the real arm: low at the left, so the board covers a corner and not the middle of the view.
+    static readonly Pose RealBlockShield = P(-0.37f, -0.49f, 0.52f, V(0, 1, 0.05f), V(1, 0, 0.15f));
+    // A crossbow with the real arms is held before the chest, where the left hand reaches under its stock.
+    static readonly Vector3 RealCrossbowIn = new Vector3(-0.14f, 0, 0);
+
+    Pose Near(Pose p, int hand)
+    {
+        if (armsVisible) return p;
+        // Two hands on one grip: nearer and at the middle, where the other arm reaches it too.
+        float scale = Mathf.Max(SharedGrip ? RealTwoHandScale : RealArmScale, Mathf.Min(1f, RealArmNearest / Mathf.Max(p.Pos.z, 1e-3f)));
+        var at = p.Pos * scale;
+        bool melee = !loadout.IsRanged;
+        float side = hand == 0 ? 1 : -1;
+        if (melee && !SharedGrip) at.x += side * RealArmOut * (1 - Mathf.Clamp01(Mathf.Abs(at.x) / RealArmOutWithin));
+        at.y += RealArmLift * Mathf.InverseLerp(RealArmLiftNoneAt, RealArmLiftFullAt, p.Pos.y);
+        if (at.y > RealArmCeiling) at.y = RealArmCeiling + (at.y - RealArmCeiling) * RealArmCeilingShare;
+        if (heldWeapon[hand]?.Family != WeaponFamily.Shield) at.x = Mathf.Clamp(at.x, -RealArmSideMax * at.z, RealArmSideMax * at.z); // a shield rests at the side
+        var blade = p.Blade;
+        if (melee)
+        {
+            blade.z *= RealArmBladeForward;
+            if (blade.x * side > 0) blade.x *= RealArmBladeOut; // wound up over the shoulder the blade left the picture
+        }
+        return new Pose(at, blade, p.Edge);
+    }
+
+    // Whether the hand has something to do in view: it holds a weapon or a shield, helps with a two-handed one (the grip, the
+    // bowstring, the stock), holds what is being drunk or eaten, or makes a spell's gesture. An empty hand beside a one-handed
+    // weapon is not shown in first person (author, 2026-11-28): FirstPersonBody lets that arm hang.
+    public bool HandInUse(int hand)
+    {
+        if (loadout == null || player == null) return false;
+        if (held[hand] || loadout.MainProfile.Hands == Handedness.TwoHanded) return true;
+        if (hand == 1 && player.Consumable.Active) return true;
+        return loadout.IsMagic && player.Cast != null;
+    }
+
+    // Whether the hand is on a round handle, which a fist can hold turned any way about it (FirstPersonBody then turns the fist
+    // to its forearm); a shield's straps, a crossbow's stock or a book fix how the hand lies. A free hand: as the weapon it helps with.
+    public bool RoundGrip(int hand)
+    {
+        var w = heldWeapon[hand] ?? (loadout != null && loadout.MainProfile.Hands == Handedness.TwoHanded ? heldWeapon[1 - hand] : null);
+        if (w == null) return true;
+        return w.Family is not (WeaponFamily.Shield or WeaponFamily.Crossbow or WeaponFamily.RepeatingCrossbow) && WeaponModel.GripOf(w).Kind == WeaponModel.GripKind.Handle;
     }
 
     public void Jolt(float amount) => jolt = Mathf.Max(jolt, amount);
@@ -412,7 +505,7 @@ public sealed partial class FirstPersonRig : MonoBehaviour
             var flick = p.ParryFlick;
             if (l.HasShield)
             {
-                var guard = BlockShield.Shifted(new Vector3(0.04f, 0.03f, 0.12f) * flick); // the parry: a quick push out
+                var guard = (armsVisible ? BlockShield : RealBlockShield).Shifted(new Vector3(0.04f, 0.03f, 0.12f) * flick); // the parry: a quick push out
                 guard = new Pose(guard.Pos, Quaternion.AngleAxis(-25 * flick, Vector3.up) * guard.Blade, Quaternion.AngleAxis(-25 * flick, Vector3.up) * guard.Edge);
                 off = Pose.Lerp(off, guard, w);
                 main = Pose.Lerp(main, RestMain.Shifted(new Vector3(0.04f, -0.04f, -0.06f)), w);
@@ -545,12 +638,15 @@ public sealed partial class FirstPersonRig : MonoBehaviour
         if (loadout.MainProfile.Hands == Handedness.TwoHanded)
         {
             var staff = CastPose(CastHand[g], RestStaff, c);
-            return (staff, new Pose(staff.Pos - staff.Blade * 0.18f + new Vector3(-0.06f, 0, 0), staff.Blade, staff.Edge));
+            return (staff, LowerHand(staff));
         }
         var rest = new Pose(RestStaff.Pos + OneHandLift, RestStaff.Blade, FocusEdge);
         var hand = CastPose(CastHand[g], rest, c);
         return (new Pose(hand.Pos, hand.Blade, FocusEdge), CastPose(FreeHand[g], RestFocus, c));
     }
+
+    // The other hand lower on a staff: beside the shaft for the sleeves, on it for the Boss's own hand, which closes round it.
+    Pose LowerHand(Pose staff) => new Pose(staff.Pos - staff.Blade * 0.18f + (armsVisible ? new Vector3(-0.06f, 0, 0) : Vector3.zero), staff.Blade, staff.Edge);
 
     (Pose, Pose) StaffPoses(ArenaPlayer p, float t)
     {
@@ -561,9 +657,10 @@ public sealed partial class FirstPersonRig : MonoBehaviour
         else if (p.Current == ArenaPlayer.Action.Charge) staff = Pose.Lerp(RestStaff, RaiseStaff, Ease(p.ActionTime / 0.2f));
         else if (p.Current == ArenaPlayer.Action.Heavy)
             staff = t < 0.4f ? Pose.Lerp(RaiseStaff, ThrustStaff, Ease(t / 0.4f)) : Pose.Lerp(ThrustStaff, RestStaff, Ease((t - 0.4f) / 0.6f));
-        staff = Pose.Lerp(staff, BlockWeapon, p.BlockWeight);
-        if (loadout.MainProfile.Hands == Handedness.TwoHanded)
-            return (staff, new Pose(staff.Pos - staff.Blade * 0.18f + new Vector3(-0.06f, 0, 0), staff.Blade, staff.Edge));
+        bool both = loadout.MainProfile.Hands == Handedness.TwoHanded;
+        staff = Pose.Lerp(staff, both ? BlockStaff : BlockWeapon, p.BlockWeight);
+        if (both)
+            return (staff, LowerHand(staff));
         // One hand casts (a short focus moves less than a staff, from a little higher); the other holds its focus up, higher while
         // a spell charges or flies.
         float raise = p.Current == ArenaPlayer.Action.Charge ? 1 : p.Current is ArenaPlayer.Action.Swing or ArenaPlayer.Action.Heavy ? Mathf.Sin(t * Mathf.PI) : 0;
@@ -586,9 +683,12 @@ public sealed partial class FirstPersonRig : MonoBehaviour
         // Reloading: tilted down while the free hand works the lever back and forth.
         float reload = p.Magazine != null && p.Magazine.Reloading ? Mathf.Clamp01(Mathf.Min(p.Magazine.ReloadTime - p.Magazine.ReloadLeft, p.Magazine.ReloadLeft) / 0.2f) : 0;
         bow = Pose.Lerp(bow, ReloadCrossbow, reload);
+        if (!armsVisible) bow = bow.Shifted(RealCrossbowIn);
         bow = Pose.Lerp(bow, BlockWeapon, p.BlockWeight);
         float pump = reload * Mathf.Abs(Mathf.Sin(Time.time * 9));
-        var support = new Pose(bow.Pos + bow.Blade * (0.2f - 0.14f * pump) + bow.Rotation * new Vector3(0.05f, 0, 0) - new Vector3(0.03f, 0, 0), bow.Blade, bow.Edge);
+        // Under the stock, its palm against it; in the guard on the stock itself, closed round it like the other.
+        var under = (bow.Rotation * new Vector3(0.05f, 0, 0) - new Vector3(0.03f, 0, 0)) * (1 - p.BlockWeight);
+        var support = new Pose(bow.Pos + bow.Blade * ((armsVisible ? 0.2f : RealCrossbowSupport) - 0.14f * pump) + under, bow.Blade, bow.Edge);
         return (bow, support);
     }
 

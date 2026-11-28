@@ -46,7 +46,7 @@ public sealed partial class FirstPersonRig
         }
         else pose = Pose.Lerp(BiteHold, BiteMouth, Mathf.Abs(Mathf.Sin(t * BiteRate * Mathf.PI)));
         float weight = Ease(t / ConsumableBlend) * Ease((total - t) / ConsumableBlend);
-        Place(1, Pose.Lerp(left, pose, weight).Shifted(shift));
+        Place(1, Pose.Lerp(left, Near(pose, 1), weight).Shifted(shift));
 
         if (held[1] && held[1].gameObject.activeSelf) held[1].gameObject.SetActive(false);
         if (!consumableProp || consumablePropKind != def.Kind)

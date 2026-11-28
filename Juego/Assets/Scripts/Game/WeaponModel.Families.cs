@@ -939,6 +939,8 @@ public static partial class WeaponModel
 
     // A thick book standing up, held by its spine (at x = 0, the origin a third up it), the front cover facing -z: leather boards,
     // corner fittings, a strap and clasp across the fore-edge, an emblem with a gem, runes round it, and ribbons hanging below.
+    const float CoverRuneDepth = 0.006f; // m: a rune set in a book's cover; a blade's thick one stood 1.6 cm off it, floating from the side
+
     static void Grimoire(Kit k)
     {
         var w = k.W;
@@ -1011,7 +1013,7 @@ public static partial class WeaponModel
         for (int i = 0; i < k.Runes; i++)
         {
             float a = Mathf.PI / 2 + Mathf.PI * 2 * (i + 0.5f) / Mathf.Max(5, k.Runes);
-            k.Rune(i, new Vector3(e.x + Mathf.Cos(a) * r * 2.3f, e.y + Mathf.Sin(a) * r * 2.3f, face0), 0.014f);
+            k.Rune(i, new Vector3(e.x + Mathf.Cos(a) * r * 2.3f, e.y + Mathf.Sin(a) * r * 2.3f, face0), 0.014f, default, CoverRuneDepth);
         }
 
         // Ribbons hanging out below the pages.

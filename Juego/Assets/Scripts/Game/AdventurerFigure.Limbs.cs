@@ -168,10 +168,13 @@ public partial class AdventurerFigure
     const float MaxFistRadius = 0.06f;                                  // m: a wider circle of joints is an open hand, not a fist
     static readonly float[] MaxGripCurl = { 75f, 100f, 70f };           // degrees: no joint closes further, however thin the grip
     // The thumb on a grip: its base (in the palm) comes ThumbOut degrees out of the palm, and its two phalanges point, as
-    // (along the fingers, across to the little finger, out of the palm), over the handle beside the forefinger or round a thick haft.
+    // (along the fingers, across to the little finger, out of the palm). A thin handle: the first lies over it beside the
+    // forefinger, the second bends back down round it (pointing out of the palm, before, both stood off the handle like a spike).
+    // A thick one: the first up past the haft, the second over it.
     const float ThumbOut = 30f;
-    static readonly Vector3[] ThinThumbAim = { new Vector3(0.90f, 0.25f, 0.30f), new Vector3(0.80f, 0.50f, 0.00f) };
-    static readonly Vector3[] ThickThumbAim = { new Vector3(0.30f, 0.10f, 0.95f), new Vector3(0.70f, 0.10f, 0.70f) };
+    const float FistGripRadius = 0.015f; // m: what a plain fist (a shield's straps) closes round, for its thumb
+    static readonly Vector3[] ThinThumbAim = { new Vector3(1.10f, 0.40f, -0.05f), new Vector3(1.01f, -0.07f, -0.51f) };
+    static readonly Vector3[] ThickThumbAim = { new Vector3(0.30f, 0.15f, 0.95f), new Vector3(0.70f, 0.30f, 0.60f) };
     const float BookCoverRelief = 0.01f;   // m between the palm and a book's cover, for the emblem and studs on it
     static readonly float[] BookCurl = { 8f, 82f, 12f };                // a hook: the book stands on the last two phalanges
     static readonly float[] NoCurl = { 0f, 0f, 0f };                    // the thumb lies on the book's cover
@@ -198,14 +201,14 @@ public partial class AdventurerFigure
     void CurlFist(int i, bool on, WeaponModel.Grip? grip = null)
     {
         float[] fingers = FistCurl, thumb = ThumbCurl;
-        Vector3[] thumbAim = null; // on a handle: where the thumb's phalanges point, instead of the plain curl
-        if (grip is WeaponModel.Grip g)
+        Vector3[] thumbAim = null; // round a handle or in a fist: where the thumb's phalanges point, instead of the plain curl
+        bool book = grip is WeaponModel.Grip g && g.Kind == WeaponModel.GripKind.Book;
+        if (grip.HasValue) fingers = book ? BookCurl : GripCurl(grip.Value.Radius);
+        if (book) thumb = NoCurl;
+        else
         {
-            float thick = Mathf.InverseLerp(ThinGripRadius, ThickGripRadius, g.Radius);
-            bool book = g.Kind == WeaponModel.GripKind.Book;
-            fingers = book ? BookCurl : GripCurl(g.Radius);
-            if (book) thumb = NoCurl;
-            else thumbAim = new[] { Vector3.Lerp(ThinThumbAim[0], ThickThumbAim[0], thick), Vector3.Lerp(ThinThumbAim[1], ThickThumbAim[1], thick) };
+            float thick = Mathf.InverseLerp(ThinGripRadius, ThickGripRadius, grip?.Radius ?? FistGripRadius);
+            thumbAim = new[] { Vector3.Lerp(ThinThumbAim[0], ThickThumbAim[0], thick), Vector3.Lerp(ThinThumbAim[1], ThickThumbAim[1], thick) };
         }
         if (human == null || human.SkinRenderer == null) return;
         var skin = human.SkinRenderer;

@@ -113,10 +113,11 @@ public static partial class WeaponModel
             Piece(name, cylinder, position, Quaternion.FromToRotation(Vector3.up, axis), new Vector3(2 * radius, thickness / 2, 2 * radius), color, metallic);
 
         // The glowing mark of effect i: a flattened bead through a surface that faces ±z (or as rotated), thick enough to show on both faces.
-        public void Rune(int i, Vector3 position, float size, Vector3 euler = default)
+        // depth: how thick the mark is (0: thick enough to show on both sides of a blade).
+        public void Rune(int i, Vector3 position, float size, Vector3 euler = default, float depth = 0)
         {
             var c = EffectColor[W.Effects[i].type];
-            Piece("Runa", sphere, position, Quaternion.Euler(euler), new Vector3(size, size, Mathf.Max(size * 0.45f, 0.032f)), c, 0, c * RuneGlow);
+            Piece("Runa", sphere, position, Quaternion.Euler(euler), new Vector3(size, size, depth > 0 ? depth : Mathf.Max(size * 0.45f, 0.032f)), c, 0, c * RuneGlow);
         }
 
         public int Runes => W.Effects.Count;

@@ -157,35 +157,42 @@ public class ArenaGalleryTests : ArenaFixture
         Directory.CreateDirectory(Folder);
         var goblin = SpawnInFront(Goblin(GoblinWeapon.Club, EnemyTrait.Armoured), 2.6f);
         yield return Ready(goblin);
+        // The Boss's own arms hold every weapon (FirstPersonBody): the sheets show them, and how far each arm is from the grip.
+        Player.AttachBody(new CharacterLook { Name = "Prueba", Female = true, Values = new Dictionary<string, int> { { "height", 50 } } }, null);
         yield return Wait(0.3f);
         Time.timeScale = 0;
         yield return null;
         const int W = 640, H = 400;
+        Player.enabled = false; // its Update would end the frozen poses during the frame each picture waits
         for (int l = 0; l < ArenaBootstrap.LoadoutNames.Length; l++)
         {
             var tiles = new List<Texture2D>();
-            void Take(string what)
+            // what, action, progress, combo step, charge, block, loadout variant
+            var poses = new (string what, ArenaPlayer.Action action, float progress, int step, int charge, bool block, int variant)[]
             {
-                Player.Rig.Animate(0);
+                ("swing", ArenaPlayer.Action.Swing, CombatTuning.LightHitAt, 0, 0, false, 0),
+                ("swing 2", ArenaPlayer.Action.Swing, CombatTuning.LightHitAt, 1, 0, false, 0), // the dual wield's off hand, the backhand otherwise
+                ("charge", ArenaPlayer.Action.Charge, 0, 0, CombatTuning.ChargeLevels, false, 0),
+                ("block", ArenaPlayer.Action.Idle, 0, 0, 0, true, 0),
+                ("rest v3", ArenaPlayer.Action.Idle, 0, 0, 0, false, 2),
+                ("swing v3", ArenaPlayer.Action.Swing, CombatTuning.LightHitAt + 0.03f, 2, 0, false, 2),
+            };
+            int variant = -1;
+            foreach (var p in poses)
+            {
+                if (p.variant != variant)
+                {
+                    Arena.SelectLoadout(l, variant = p.variant);
+                    Player.LookAt(goblin.Center + Vector3.up * 0.3f);
+                }
+                bool swing = p.action == ArenaPlayer.Action.Swing;
+                Player.PoseForShot(p.action, swing && Player.Loadout.IsRanged ? 0.3f : p.progress, p.step, p.charge, p.block);
+                Player.Body.Refresh();
+                yield return null; // a skinned mesh is skinned once a frame: the picture waits for this pose's
+                Debug.Log($"[QA] arms {ArenaBootstrap.LoadoutNames[l]} {p.what}: short of the grip R {Player.Body.ReachMiss(0):0.000} L {Player.Body.ReachMiss(1):0.000} m, fists turned {Player.Body.GripRoll(0):0} {Player.Body.GripRoll(1):0} deg");
                 var cam = Player.View.transform;
-                tiles.Add(Render($"loadout {l} {what}", cam.position, cam.position + cam.forward, Player.View.fieldOfView, W, H, null, Player.View.nearClipPlane));
+                tiles.Add(Render($"loadout {l} {p.what}", cam.position, cam.position + cam.forward, Player.View.fieldOfView, W, H, null, Player.View.nearClipPlane));
             }
-            Arena.SelectLoadout(l, 0);
-            Player.LookAt(goblin.Center + Vector3.up * 0.3f);
-            bool ranged = Player.Loadout.IsRanged;
-            Player.PoseForShot(ArenaPlayer.Action.Swing, ranged ? 0.3f : CombatTuning.LightHitAt, 0, 0, false);
-            Take("swing");
-            Player.PoseForShot(ArenaPlayer.Action.Swing, ranged ? 0.3f : CombatTuning.LightHitAt, 1, 0, false); // the dual wield's off hand, the backhand otherwise
-            Take("swing 2");
-            Player.PoseForShot(ArenaPlayer.Action.Charge, 0, 0, CombatTuning.ChargeLevels, false);
-            Take("charge");
-            Player.PoseForShot(ArenaPlayer.Action.Idle, 0, 0, 0, true);
-            Take("block");
-            Arena.SelectLoadout(l, 2);
-            Player.PoseForShot(ArenaPlayer.Action.Idle, 0, 0, 0, false);
-            Take("rest v3");
-            Player.PoseForShot(ArenaPlayer.Action.Swing, ranged ? 0.3f : CombatTuning.LightHitAt + 0.03f, 2, 0, false);
-            Take("swing v3");
             var sheet = new Texture2D(W * 3, H * 2, TextureFormat.RGBA32, false);
             for (int i = 0; i < tiles.Count; i++)
             {
@@ -197,6 +204,7 @@ public class ArenaGalleryTests : ArenaFixture
             Object.Destroy(sheet);
             Player.PoseForShot(ArenaPlayer.Action.Idle, 0, 0, 0, false);
         }
+        Player.enabled = true;
         Time.timeScale = 1;
         Assert.IsEmpty(problems, string.Join("\n", problems));
     }
