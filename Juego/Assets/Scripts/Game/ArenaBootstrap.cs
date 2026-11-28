@@ -74,6 +74,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         Outing.Current = null;
         Outing.PendingReturn = null;
         ClearCryptHandover();
+        ClearConsumableHandover();
     }
 
     public const int BossLoadout = -1;
@@ -269,6 +270,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
                 Banner($"¡Oleada superada!  +{WaveXp} de experiencia", 4);
             }
         }
+        TickConsumables(Time.deltaTime);
         Keys(Keyboard.current);
         Floaters();
     }
@@ -315,6 +317,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
             StartCryptTestOuting(nextRarity, rng.Next(1, int.MaxValue));
             return;
         }
+        QuickBarKeys(k);
         if (k.tabKey.wasPressedThisFrame) ShowNumbers = !ShowNumbers;
         if (k.cKey.wasPressedThisFrame) ToggleBuildPanel();
         if (k.hKey.wasPressedThisFrame) ControlsHelpOpen = !ControlsHelpOpen;

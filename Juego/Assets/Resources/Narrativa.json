@@ -126,6 +126,8 @@
     { "Id": "esencia_sombra", "Unit": "frasco de esencia de sombra", "Units": "frascos de esencia de sombra", "Price": 110, "Rarity": 4 },
     { "Id": "pocion_menor", "Unit": "frasco de poción menor", "Units": "frascos de poción menor", "Price": 45, "Rarity": 0, "Crafted": true },
     { "Id": "antidoto", "Unit": "antídoto", "Units": "antídotos", "Price": 75, "Rarity": 1, "Crafted": true },
+    { "Id": "pocion_mana_menor", "Unit": "frasco de poción menor de maná", "Units": "frascos de poción menor de maná", "Price": 39, "Rarity": 1, "Crafted": true },
+    { "Id": "pocion_vigor_menor", "Unit": "frasco de poción menor de vigor", "Units": "frascos de poción menor de vigor", "Price": 51, "Rarity": 0, "Crafted": true },
     { "Id": "mochila_grande", "Unit": "mochila grande", "Units": "mochilas grandes", "Price": 110, "Rarity": 1, "Crafted": true },
     { "Id": "lingote_cobre", "Unit": "lingote de cobre", "Units": "lingotes de cobre", "Price": 75, "Rarity": 0, "Crafted": true },
     { "Id": "lingote_hierro", "Unit": "lingote de hierro", "Units": "lingotes de hierro", "Price": 105, "Rarity": 1, "Crafted": true },

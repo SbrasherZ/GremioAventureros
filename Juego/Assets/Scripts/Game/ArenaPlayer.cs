@@ -12,7 +12,7 @@ using UnityEngine.InputSystem;
 // Shift held: run, for a little vigor per second. Guard or a step while charging cancels the heavy: a feint. What enemies can see is announced through Moved.
 // Health, vigor, mana, damage, critical hits, shoves and resistances come from the character's stats (Stats, StatRules).
 // 1-5 (through the arena): skills, run from their recipes (Core/Skills.cs) by UseSkill.
-public sealed class ArenaPlayer : MonoBehaviour
+public sealed partial class ArenaPlayer : MonoBehaviour
 {
     public const float Speed = GaitTuning.StandardSpeed, Sensitivity = 0.1f, Radius = 0.4f, EyeHeight = 1.62f;
     // Airborne: thrown by an enemy's blow (CombatRules.KnockOnPlayer); Down: knocked down, getting up. No input in either.
@@ -601,6 +601,7 @@ public sealed class ArenaPlayer : MonoBehaviour
             }
         }
         TickPulses(dt);
+        TickConsumable(dt);
         // Reload speed means the same on a magazine as on a draw: the sheet, Frío and Carcaj Ligero (decision D6).
         if (Magazine != null && Magazine.Tick(dt * Sheet.ReloadSpeedFactor * Statuses.AttackSpeedFactor * QuiverFactor)) Note?.Invoke($"cargador lleno: {Magazine.Loaded} virotes");
 
@@ -2176,7 +2177,7 @@ public sealed class ArenaPlayer : MonoBehaviour
                     momentum = Mathf.Max(momentum, Passives.MomentumFactor(true, to.magnitude, Vector3.Angle(dir, to), Vector3.Angle(e.Facing, -to)));
                 }
             var velocity = dir * Speed * GearSpeed * factor * (Sprinting ? RunFactor * momentum : 1) * (Sneaking ? SenseTuning.SneakSpeedFactor : 1f) * Statuses.SpeedFactor * Sheet.MoveSpeedFactor * Passives.SpeedFactor(Health, MaxHealth) * Passives.IronHabitMove(Loadout.WeightClass == WeightClass.Heavy) * water * (arena.Dragged ? OutingTuning.DragSpeedFactor : 1f);
-            if (WalkToggled && !Sprinting) velocity = Vector3.ClampMagnitude(velocity, GaitTuning.WalkSpeed); // slowing effects still slow it
+            if (UsingConsumable || (WalkToggled && !Sprinting)) velocity = Vector3.ClampMagnitude(velocity, GaitTuning.WalkSpeed); // slowing effects still slow it
             if (Body) Body.Figure.Pace = Sprinting ? Gait.Run : WalkToggled ? Gait.Walk : Gait.Trot;
             if (cave) body.Move(velocity * dt);
             else body.SimpleMove(velocity);

@@ -999,6 +999,17 @@ namespace AdventurersGuild.Core
             return (Status)best;
         }
 
+        // Removes this one status (an antidote on Poison); false when it was not active.
+        public bool Remove(Status s)
+        {
+            int i = (int)s;
+            if (left[i] <= 0f) return false;
+            left[i] = 0f;
+            stacks[i] = 0;
+            if (s == Status.Curse) curseBonus = 0f;
+            return true;
+        }
+
         public bool Has(Status s) => left[(int)s] > 0;
         public float Remaining(Status s) => left[(int)s];
         public int Stacks(Status s) => left[(int)s] > 0 ? stacks[(int)s] : 0;

@@ -287,7 +287,7 @@ namespace AdventurersGuild.Core.Tests
             gear.Backpack[BossGear.BackpackSize - 1] = GearItem.OfWeapon(WeaponGenerator.Generate(WeaponFamily.Wand, 55, null, Rarity.Common));
 
             gear.TopTuckedIn = true;
-            Assert.AreEqual(61, SaveFormat.Version); // 61: cooking (Wheat, main job experience)
+            Assert.AreEqual(62, SaveFormat.Version); // 62: quick bar (GearData.QuickBar)
             var json = SaveFormat.Write(SaveFormat.Capture(g));
             var restored = SaveFormat.Restore(SaveFormat.Read(json));
             var loaded = restored.PlayerGear;

@@ -141,7 +141,7 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void SaveRoundTripKeepsTutorialProgressAndPreV52LoadsAsDone()
         {
-            Assert.AreEqual(61, SaveFormat.Version); // 61: cooking (Wheat, main job experience)
+            Assert.AreEqual(62, SaveFormat.Version); // 62: quick bar (GearData.QuickBar)
 
             // Save mid-tutorial during BuildMode after opening build mode (with 0 copper, gold not granted yet).
             var g = new Guild();

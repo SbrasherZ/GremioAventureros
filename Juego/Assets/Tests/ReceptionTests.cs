@@ -96,7 +96,7 @@ namespace AdventurersGuild.Core.Tests
             string json = SaveFormat.Write(SaveFormat.Capture(g));
             var restored = SaveFormat.Restore(SaveFormat.Read(json));
 
-            Assert.AreEqual(61, SaveFormat.Version); // 61: cooking (Wheat, main job experience)
+            Assert.AreEqual(62, SaveFormat.Version); // 62: quick bar (GearData.QuickBar)
             Assert.AreEqual(2, restored.Adventurers[0].Grudges);
             Assert.AreEqual(0, restored.Adventurers[1].Grudges);
 

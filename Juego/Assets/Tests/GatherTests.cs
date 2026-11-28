@@ -462,7 +462,7 @@ namespace AdventurersGuild.Core.Tests
 
             string json = SaveFormat.Write(SaveFormat.Capture(g));
             var read = SaveFormat.Read(json);
-            Assert.AreEqual(61, SaveFormat.Version); // 61: cooking (Wheat, main job experience)
+            Assert.AreEqual(62, SaveFormat.Version); // 62: quick bar (GearData.QuickBar)
             Assert.AreEqual(SaveFormat.Version, read.Version);
             var restored = SaveFormat.Restore(read);
 

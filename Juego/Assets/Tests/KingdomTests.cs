@@ -706,7 +706,7 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void KingdomAndGuildNameSurviveSaveRoundTripAndOldSavesMigrateToNoneAndDefaultName()
         {
-            Assert.AreEqual(61, SaveFormat.Version); // 61: cooking (Wheat, main job experience)
+            Assert.AreEqual(62, SaveFormat.Version); // 62: quick bar (GearData.QuickBar)
 
             foreach (var info in Kingdoms.Playable)
             {

@@ -112,6 +112,7 @@ namespace AdventurersGuild.Core
     {
         public SmeltOutcome SmeltStock(string oreId) => Crafting.SmeltFrom(Stock, oreId);
         public const string PotionId = "pocion_menor", AntidoteId = "antidoto", BigPackId = "mochila_grande";
+        public const string ManaPotionId = "pocion_mana_menor", VigorPotionId = "pocion_vigor_menor";
         public const int CraftsPerDay = 3;
         public const double CraftMarkup = 1.5;
         public const int CarryPotions = 2;
@@ -130,7 +131,9 @@ namespace AdventurersGuild.Core
         public static readonly CraftRecipe BigPackRecipe = new CraftRecipe(Trade.Tanner, BigPackId, ("piel_lobo", 2), ("seda_arana", 1));
         public static readonly CraftRecipe ForgeCommon = new CraftRecipe(Trade.Smith, Rarity.Common, ("mineral_hierro", 3), ("carbon", 2));
         public static readonly CraftRecipe ForgeUncommon = new CraftRecipe(Trade.Smith, Rarity.Uncommon, ("lingote_viejo", 4), ("colmillo_ogro", 2), ("carbon", 2));
-        public static readonly IReadOnlyList<CraftRecipe> Recipes = Array.AsReadOnly(new[] { MinorPotionRecipe, AntidoteRecipe, BigPackRecipe, ForgeCommon, ForgeUncommon });
+        public static readonly CraftRecipe MinorManaPotionRecipe = new CraftRecipe(Trade.Apothecary, ManaPotionId, ("chispa_fatua", 1), ("hierbas", 1));
+        public static readonly CraftRecipe MinorVigorPotionRecipe = new CraftRecipe(Trade.Apothecary, VigorPotionId, ("ala_murcielago", 2), ("hierbas", 1));
+        public static readonly IReadOnlyList<CraftRecipe> Recipes = Array.AsReadOnly(new[] { MinorPotionRecipe, AntidoteRecipe, MinorManaPotionRecipe, MinorVigorPotionRecipe, BigPackRecipe, ForgeCommon, ForgeUncommon });
 
         public static Trade TradeOf(string ownerName) => (Trade)(SaveFormat.StableHash(ownerName) % 3);
 

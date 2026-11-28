@@ -368,6 +368,7 @@ public partial class GuildBootstrap : MonoBehaviour
         CollectBossWoodcuttingExperience(ArenaBootstrap.PendingBossWoodcuttingExperience);
         ArenaBootstrap.PendingBossWoodcuttingExperience = 0;
         CollectBossScars();
+        CollectOutingConsumables();
         bool returningFromOuting = Outing.PendingReturn != null;
         if (returningFromOuting)
         {
@@ -556,6 +557,7 @@ public partial class GuildBootstrap : MonoBehaviour
         ArenaBootstrap.BossWoodcuttingExperience = 0;
         ArenaBootstrap.PendingBossWoodcuttingExperience = 0;
         ArenaBootstrap.PendingBossScars.Clear();
+        ArenaBootstrap.ClearConsumableHandover();
         BuildHall(rng.Next());
         EnsureShopCounterPlaced(new List<Rect>(hallTaken));
         SpawnPlayerBody(); // the new guild has no character yet: the old body goes
@@ -726,6 +728,7 @@ public partial class GuildBootstrap : MonoBehaviour
         if (PauseMenuOpen(keyboard)) { CancelPlayerCooking(); prevPlayerPos = player.transform.position; return; }
         PlayerInviteKeys(keyboard);
         ReceptionKeys(keyboard);
+        QuickBarUpdate(keyboard);
         if (keyboard.kKey.wasPressedThisFrame) // to the combat arena; the guild is saved and boots again from it on the way back
         {
             CancelPlayerCooking();
@@ -750,6 +753,7 @@ public partial class GuildBootstrap : MonoBehaviour
         float z = (keyboard.wKey.isPressed ? 1 : 0) - (keyboard.sKey.isPressed ? 1 : 0);
         if (keyboard.zKey.wasPressedThisFrame) walkToggled = !walkToggled;
         BossGait = keyboard.leftShiftKey.isPressed ? Gait.Run : walkToggled ? Gait.Walk : Gait.Trot;
+        if (QuickItemInUse) BossGait = Gait.Walk; // eating or drinking: at a walk
         // shortcut: the guild has no stat sheet for the Boss yet, so the standard trot is the base speed and the run counts the body only.
         float speed = GaitRules.Speed(BossGait, GaitTuning.StandardSpeed, CombatRules.RunFactor(CombatTuning.PlayerBodyKg));
         if (playerFigure) playerFigure.Pace = BossGait;
@@ -2667,6 +2671,7 @@ public partial class GuildBootstrap : MonoBehaviour
         DrawShowcaseMenu();
         DrawTradeNote(); // after the showcase: its button opens that window for the next GUI pass
         DrawInventoryMenu();
+        DrawQuickBar();
         DrawFaceGestures();
         DrawShopMenu();
         DrawCounterBar();

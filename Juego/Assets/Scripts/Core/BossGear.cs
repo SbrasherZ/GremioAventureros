@@ -158,6 +158,8 @@ namespace AdventurersGuild.Core
         public int GloveSides { get; set; }
         // The uniform top's look option: tucked into the skirt or trousers (true) or worn over them.
         public bool TopTuckedIn { get; set; }
+        // The item slots of the action bar (keys 6-9): ids of consumables in this backpack.
+        public readonly QuickBar QuickBar = new QuickBar();
 
         public int FreeCells
         {
@@ -457,6 +459,7 @@ namespace AdventurersGuild.Core
             StockingSides = 0;
             GloveSides = 0;
             TopTuckedIn = false;
+            QuickBar.ClearAll();
         }
 
         // Shirt, trousers and boots: separate garments the Boss starts with and may take off or swap (author, 2026-11-26).

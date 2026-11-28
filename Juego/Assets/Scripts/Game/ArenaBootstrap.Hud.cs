@@ -186,6 +186,7 @@ public sealed partial class ArenaBootstrap
 
         DrawPlayerFrame(h, s);
         SkillSlots(w, h);
+        DrawQuickBar();
 
         // The room or wave, the haul, the experience, the deaths.
         int alive = 0;

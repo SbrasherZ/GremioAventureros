@@ -135,6 +135,7 @@ namespace AdventurersGuild.Core
         public int StockingSides; // Version 45: 0 both legs, 1 left only, 2 right only; 0 when missing
         public int GloveSides; // Version 48: the same for the gloves
         public bool TopTuckedIn; // Version 47: the uniform top tucked in; false (worn over) when missing
+        public List<string> QuickBar; // Version 62: item ids of the action bar's item slots (null: an empty slot); empty when missing
     }
 
     public class CaseData
@@ -458,7 +459,8 @@ namespace AdventurersGuild.Core
         // 61: cooking and main-job experience (AdventurerData.Wheat, MainJobExperience, SaveData.PlayerMainJobExperience);
         //     older saves start Wheat at 0, unlocked main jobs at their level's base experience (0 for level 1), and move
         //     the player character's Bread into PlayerGear (on Restore).
-        public const int Version = 61;
+        // 62: the action bar's item slots (GearData.QuickBar); older saves start with an empty bar.
+        public const int Version = 62;
         const int OldDisplayCaseMaxLevel = 3;
         static int OldDisplayCaseUpgradeCost(int level) => Guild.Cost(Building.DisplayCase) * 2 * level;
         static readonly CellRect OldReception = new CellRect(-6, -4, 6, 4);
@@ -772,6 +774,7 @@ namespace AdventurersGuild.Core
                 foreach (var a in data.Adventurers ?? new List<AdventurerData>())
                     if (a != null) { a.Wheat = 0; a.MainJobExperience = null; }
             }
+            if (data.Version < 62 && data.PlayerGear != null) data.PlayerGear.QuickBar = null;
             data.Version = Version;
             return data;
         }
@@ -1202,6 +1205,7 @@ namespace AdventurersGuild.Core
                 g.PlayerGear.StockingSides = d.PlayerGear.StockingSides is >= 0 and <= 2 ? d.PlayerGear.StockingSides : 0;
                 g.PlayerGear.GloveSides = d.PlayerGear.GloveSides is >= 0 and <= 2 ? d.PlayerGear.GloveSides : 0;
                 g.PlayerGear.TopTuckedIn = d.PlayerGear.TopTuckedIn; // missing (older than 47): false, worn over
+                g.PlayerGear.QuickBar.Load(d.PlayerGear.QuickBar); // missing (older than 62): empty
             }
             foreach (var w in d.PlayerStorageWeapons ?? new List<WeaponData>())
             {
@@ -1462,6 +1466,7 @@ namespace AdventurersGuild.Core
                 StockingSides = gear.StockingSides,
                 GloveSides = gear.GloveSides,
                 TopTuckedIn = gear.TopTuckedIn,
+                QuickBar = new List<string>(gear.QuickBar.ToArray()),
             };
         }
 

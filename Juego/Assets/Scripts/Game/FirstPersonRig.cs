@@ -6,7 +6,7 @@ using UnityEngine;
 // weapon points, its y; kept exact) and Edge (where its cutting edge and the knuckles face). A swing is three keys: wound up,
 // the moment of the blow, the follow-through; the blow lands exactly at the middle key.
 // The forearm is drawn from a fixed point below the screen corner to the hand, so the arms always come from the bottom.
-public sealed class FirstPersonRig : MonoBehaviour
+public sealed partial class FirstPersonRig : MonoBehaviour
 {
     struct Pose
     {
@@ -315,6 +315,7 @@ public sealed class FirstPersonRig : MonoBehaviour
         var shift = bob + lag + new Vector3(0, -jolt, -jolt * 0.6f) + p.DodgeShift;
         Place(0, right.Shifted(shift));
         Place(1, left.Shifted(shift));
+        PoseConsumable(p, left, shift);
 
         // The charge shows as a growing glow at the weapon's tip.
         bool charging = p.Current == ArenaPlayer.Action.Charge;

@@ -1140,6 +1140,7 @@ public partial class GuildBootstrap
     void DrawBackpackCell(Rect rect, int index, GearItem item, Vector2 mousePos, ref GearItem hoveredItem, ref bool hoveredFromBackpack, ref Vector2 hoveredTipPos)
     {
         var evt = Event.current;
+        QuickBarDragSource(rect, item);
         if (item != null && evt != null && evt.type == EventType.MouseDown && evt.button == 1 && rect.Contains(evt.mousePosition))
         {
             if (item.Kind == GearKind.Resource)
