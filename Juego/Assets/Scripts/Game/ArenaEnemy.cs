@@ -134,7 +134,7 @@ public sealed class ArenaEnemy : MonoBehaviour
     public static ArenaEnemy Spawn(ArenaBootstrap arena, EnemySpec spec, Vector3 at, float yaw, bool ally = false)
     {
         var go = new GameObject(DisplayText.EnemyName(spec));
-        go.transform.position = new Vector3(at.x, 0, at.z);
+        go.transform.position = arena ? arena.OnGround(at) : new Vector3(at.x, 0, at.z);
         var e = go.AddComponent<ArenaEnemy>();
         e.arena = arena;
         e.Spec = spec;
@@ -173,9 +173,9 @@ public sealed class ArenaEnemy : MonoBehaviour
         for (int i = 0; i < e.renderers.Length; i++) e.originals[i] = e.renderers[i].sharedMaterial;
         e.flashMaterial = ProceduralMesh.MaterialFor(Color.white, 0, new Color(2.2f, 2.2f, 2.2f), false);
         e.Mind = new EnemyMind(spec, e.rng);
-        e.HomePosition = new Vector3(at.x, 0, at.z);
+        e.HomePosition = go.transform.position;
         e.homeYaw = yaw;
-        e.lastSeenPlayerPos = arena.Player ? new Vector3(arena.Player.transform.position.x, 0, arena.Player.transform.position.z) : e.HomePosition;
+        e.lastSeenPlayerPos = arena.Player ? arena.OnGround(arena.Player.transform.position) : e.HomePosition;
         e.alertness.OnHurt();
         e.cooldownUntil = Time.time + 0.6f + (float)e.rng.NextDouble() * 1.2f; // staggered first attacks
         e.strafe = e.rng.Next(2) == 0 ? -1 : 1;
@@ -224,7 +224,7 @@ public sealed class ArenaEnemy : MonoBehaviour
             {
                 if (!player.HiddenFrom(FlatDistance(pos, player.transform.position)))
                 {
-                    lastSeenPlayerPos = new Vector3(player.transform.position.x, 0, player.transform.position.z);
+                    lastSeenPlayerPos = arena.OnGround(player.transform.position);
                     if (!player.Hidden) stealthLossNotified = false;
                 }
             }
@@ -341,13 +341,23 @@ public sealed class ArenaEnemy : MonoBehaviour
         Separate(player);
         var p = transform.position;
         p = arena.Clamp(p, Radius, prevPos);
-        p.y = 0;
         p = CrowdMember.Slide(prevPos, p, Radius); // furniture and props
+        p.y = arena.GroundY(p);
         transform.position = p;
         var moved = p - prevPos;
         moved.y = 0;
         horizontalSpeed = dt > 0f ? moved.magnitude / dt : 0f;
         Pose(dt);
+    }
+
+    // Runs after CrowdSystem (-500) so horizontal crowd separation keeps every unit on the terrain slope.
+    void LateUpdate()
+    {
+        if (!arena || arena.Cave == null || !arena.Cave.Relief) return;
+        var p = transform.position;
+        float gy = arena.GroundY(p);
+        if (Mathf.Abs(p.y - gy) > 1e-5f)
+            transform.position = new Vector3(p.x, gy, p.z);
     }
 
     // Stands a seated companion when the player rises (at the player's pace) or at once, fast, when combat comes;
@@ -420,7 +430,7 @@ public sealed class ArenaEnemy : MonoBehaviour
         body.transform.localPosition = Vector3.zero;
         body.Glow(null);
         transform.localScale = Vector3.one;
-        transform.position = new Vector3(at.x, 0, at.z);
+        transform.position = arena.OnGround(at);
         yaw = facing;
         cooldownUntil = Time.time + 0.6f + (float)rng.NextDouble() * 1.2f;
         if (allyRing) allyRing.gameObject.SetActive(true);
@@ -448,7 +458,7 @@ public sealed class ArenaEnemy : MonoBehaviour
         body.transform.localPosition = Vector3.zero;
         body.Glow(null);
         transform.localScale = Vector3.one;
-        transform.position = new Vector3(at.x, 0, at.z);
+        transform.position = arena.OnGround(at);
         yaw = facing;
         if (Dormant)
         {
@@ -474,7 +484,7 @@ public sealed class ArenaEnemy : MonoBehaviour
     }
 
     // Moves an unconscious companion being dragged; it stays down.
-    public void DragTo(Vector3 at) => transform.position = new Vector3(at.x, 0, at.z);
+    public void DragTo(Vector3 at) => transform.position = arena ? arena.OnGround(at) : new Vector3(at.x, 0, at.z);
 
     // Revives a fallen companion at a campfire with a share of its max health.
     public void Revive(float healthShare, Vector3 at, float facing)
@@ -549,7 +559,7 @@ public sealed class ArenaEnemy : MonoBehaviour
         stealthLossNotified = false;
         lostScanTime = 0f;
         Vector3 at = intruderPos ?? (arena.Player ? arena.Player.transform.position : transform.position + Facing);
-        lastSeenPlayerPos = new Vector3(at.x, 0, at.z);
+        lastSeenPlayerPos = arena.OnGround(at);
         alertness.OnHurt();
         cooldownUntil = Time.time + 0.3f + (float)rng.NextDouble() * 0.6f;
         if (propagate)
@@ -628,8 +638,9 @@ public sealed class ArenaEnemy : MonoBehaviour
             float dist = toTarget.magnitude;
             float angle = dist > 1e-4f ? Vector3.Angle(Facing, toTarget) : 0f;
             bool clearLine = arena.HasClearSight(transform.position, targetPos);
+            bool canSpot = arena.CanSpot(transform.position, targetPos);
             float light = arena.SightLightFactorAt(targetPos, targetTorchLit);
-            float sight = SenseRules.SightStimulus(profile, Mind.Pericia, dist, angle, clearLine, targetSneaking, light);
+            float sight = SenseRules.SightStimulus(profile, Mind.Pericia, dist, angle, canSpot, targetSneaking, light);
             float sound = SenseRules.SoundStimulus(profile, Mind.Pericia, NoiseRules.Radius(targetNoise), dist, clearLine);
             float rate = sight * SenseTuning.SightGain + sound * SenseTuning.SoundGain;
             if (isPlayer) playerRate = rate;
@@ -701,7 +712,7 @@ public sealed class ArenaEnemy : MonoBehaviour
             float dist = toHome.magnitude;
             if (dist <= CaveTuningGame.HomeArrivalRadius)
             {
-                transform.position = new Vector3(HomePosition.x, 0, HomePosition.z);
+                transform.position = arena.OnGround(HomePosition);
                 returningHome = false;
             }
             else
@@ -760,7 +771,7 @@ public sealed class ArenaEnemy : MonoBehaviour
     }
 
     bool WithinWakeSight(Vector3 targetPos) =>
-        FlatDistance(transform.position, targetPos) <= CaveTuningGame.WakeRange && arena.HasClearSight(transform.position, targetPos);
+        FlatDistance(transform.position, targetPos) <= CaveTuningGame.WakeRange && arena.CanSpot(transform.position, targetPos);
 
     public void OnStealthEnded()
     {
@@ -1205,7 +1216,7 @@ public sealed class ArenaEnemy : MonoBehaviour
             var (bx, bz) = ThiefRules.MoveTarget(
                 Foe.transform.position.x, Foe.transform.position.z, Foe.Facing.x, Foe.Facing.z,
                 Foe.Radius, foeTargetingThief: false);
-            var behindSpot = new Vector3(bx, 0f, bz);
+            var behindSpot = arena.OnGround(bx, bz);
             bool spotInside = arena.Inside(behindSpot, Radius);
             var flankGoal = spotInside ? behindSpot : arena.Clamp(behindSpot, Radius, Foe.transform.position);
             var toFlank = flankGoal - transform.position;
@@ -1291,7 +1302,7 @@ public sealed class ArenaEnemy : MonoBehaviour
     void BlinkBehindFoe(ArenaEnemy target)
     {
         var (bx, bz) = SkillRules.BehindSpot(target.transform.position.x, target.transform.position.z, target.Facing.x, target.Facing.z, target.Radius);
-        var dest = new Vector3(bx, 0f, bz);
+        var dest = arena.OnGround(bx, bz);
         if (!arena.Inside(dest, Radius))
             dest = arena.Clamp(dest, Radius, target.transform.position);
         var toTarget = target.transform.position - dest;
@@ -1311,8 +1322,7 @@ public sealed class ArenaEnemy : MonoBehaviour
         }
         if (!arena.Inside(dest, Radius))
             dest = arena.Clamp(dest, Radius, target.transform.position);
-        dest.y = 0f;
-        transform.position = dest;
+        transform.position = arena.OnGround(dest);
         var look = target.transform.position - transform.position;
         look.y = 0f;
         if (look.sqrMagnitude > 1e-6f) yaw = Mathf.Atan2(look.x, look.z) * Mathf.Rad2Deg;
@@ -1484,7 +1494,7 @@ public sealed class ArenaEnemy : MonoBehaviour
         {
             healTarget = null;
             healTargetIsPlayer = false;
-            healGroundPoint = new Vector3(decision.GroundX, 0f, decision.GroundZ);
+            healGroundPoint = arena.OnGround(decision.GroundX, decision.GroundZ);
         }
         else
         {
@@ -1552,7 +1562,7 @@ public sealed class ArenaEnemy : MonoBehaviour
 
         if (r.Shape == SkillShape.Ground)
         {
-            arena.Fx.AreaBurst(landing + Vector3.up * 0.05f, r.Radius);
+            arena.Fx.AreaBurst(arena.OnGround(landing, 0.05f), r.Radius);
             for (int i = 0; i < arena.Enemies.Count; i++)
             {
                 var e = arena.Enemies[i];
@@ -1578,7 +1588,7 @@ public sealed class ArenaEnemy : MonoBehaviour
     void ApplySupportToAlly(ArenaEnemy ally, ArenaPlayer player, SkillRecipe r, float healAmount)
     {
         string skillName = DisplayText.Skill(r);
-        Vector3 fxPos = ally ? ally.transform.position : player.transform.position;
+        Vector3 fxPos = ally ? ally.transform.position : arena.OnGround(player.transform.position);
         if (r.Shape != SkillShape.Ground) arena.Fx.AreaBurst(fxPos + Vector3.up * 0.1f, 0.9f);
         if (SkillRules.Heals(r))
         {
@@ -1674,7 +1684,7 @@ public sealed class ArenaEnemy : MonoBehaviour
     {
         int n = 0;
         foreach (var o in arena.Enemies)
-            if (o && o != this && o.Alive && !o.Ally && o.Spec.Species == Species.Wolf && (o.transform.position - transform.position).sqrMagnitude <= EnemyAiTuning.PackRadius * EnemyAiTuning.PackRadius) n++;
+            if (o && o != this && o.Alive && !o.Ally && o.Spec.Species == Species.Wolf && FlatDistance(o.transform.position, transform.position) <= EnemyAiTuning.PackRadius) n++;
         return n;
     }
 
@@ -1978,7 +1988,7 @@ public sealed class ArenaEnemy : MonoBehaviour
         if (TracksFoe && Step == 0)
         {
             float d = Mathf.Min(toFoe.magnitude, StepReach(Attack));
-            landing = transform.position + toFoeDir * d;
+            landing = arena.OnGround(transform.position + toFoeDir * d);
         }
         bool area = Attack.Radius > 0;
         // A plain heavy gets no marker: the player learns it from the wind-up. A guard-crushing one keeps its orange ring.
@@ -1996,7 +2006,7 @@ public sealed class ArenaEnemy : MonoBehaviour
     void MoveAlong(Vector3 to, float t, bool easeOut = false)
     {
         var p = Vector3.Lerp(lungeFrom, to, easeOut ? 1 - (1 - t) * (1 - t) : t);
-        transform.position = new Vector3(p.x, 0, p.z);
+        transform.position = arena.OnGround(p);
     }
 
     void Windup(ArenaPlayer player, Vector3 toPlayer, float dt)
@@ -2051,7 +2061,7 @@ public sealed class ArenaEnemy : MonoBehaviour
             if (Step == 0 && left > GlintBefore)
             {
                 float d = Mathf.Min(toPlayer.magnitude, StepReach(Attack));
-                landing = transform.position + (toPlayer.sqrMagnitude > 1e-4f ? toPlayer.normalized : Facing) * d;
+                landing = arena.OnGround(transform.position + (toPlayer.sqrMagnitude > 1e-4f ? toPlayer.normalized : Facing) * d);
             }
             PlaceMarker(landing);
         }
@@ -2193,7 +2203,7 @@ public sealed class ArenaEnemy : MonoBehaviour
         ? transform.position + Facing * Mathf.Max(0, StepReach(Attack) - Attack.Radius)
         : transform.position + Facing * Mathf.Min(StepReach(Attack), 1.2f);
 
-    void PlaceMarker(Vector3 at) => marker.position = new Vector3(at.x, 0.03f, at.z);
+    void PlaceMarker(Vector3 at) => marker.position = arena.OnGround(at, 0.03f);
 
     void RecordKiFromHit()
     {
@@ -2219,6 +2229,7 @@ public sealed class ArenaEnemy : MonoBehaviour
             return Vector3.Distance(centre, targetPos) <= Attack.Radius + targetRadius;
         }
         var diff = targetPos - transform.position;
+        diff.y = 0;
         float halfAngle = Attack.Recipe is { Shape: SkillShape.Cone } cone ? cone.Angle * 0.5f : 50;
         return diff.magnitude <= StepReach(Attack) + targetRadius && (diff.magnitude < Radius + 0.6f || Vector3.Angle(Facing, diff) < halfAngle);
     }
@@ -2610,10 +2621,10 @@ public sealed class ArenaEnemy : MonoBehaviour
     void Fly()
     {
         var (along, up) = CombatRules.FlightAt(flight, StateTime);
-        var p = flightFrom + flightDir * along;
+        var p = arena.OnGround(flightFrom + flightDir * along);
         if (!arena.Inside(p, Radius))
         {
-            transform.position = arena.Clamp(p, Radius, transform.position);
+            transform.position = arena.OnGround(arena.Clamp(p, Radius, transform.position));
             body.Recoil(-flightDir, RecoilLaunched);
             arena.Fx.Dust(transform.position, 10);
             Hurt(CombatRules.ImpactDamage(CombatRules.FlightSpeed(flight, StateTime)), "contra el muro");

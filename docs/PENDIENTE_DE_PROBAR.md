@@ -58,6 +58,11 @@ Formato de cada tanda: título, estado (escrita / compilada / probada), archivos
   - **Fundición desde la mochila sin pasar por el almacén**: hoy ambas fuentes (almacén y mochila) se funden en la pestaña `Fundición` del Almacén del gremio (no requiere permiso de Jefe, funciona también en modo aventurero). Si más adelante existe una forja física, esa UI se puede mover allí reutilizando `Guild.SmeltStock` y `BossGear.SmeltOre`.
 
 
+## Cuelgue al cargar escena justo tras invitar a un NPC (2026-11-27, causa sin aclarar)
+
+- **Visto**: en pruebas, `ErrandBoardFlowTests` colgó Unity dos veces al terminar justo después de invitar a un NPC (se trababa al cargar la escena siguiente). Con 30 cuadros de espera no pasa (commit `956d63d`).
+- **Qué probar jugando**: invitar a un NPC y en el acto cambiar de escena. Podría colgar el juego; falta investigar la causa.
+
 ## Arreglos del modo Aventurero (escritos, sin compilar ni probar)
 
 - **Estado**: escrita (sin compilar ni probar).
@@ -261,6 +266,12 @@ EditMode completo: 856 en verde, 1 omitida (incluye recolección, fundición, ar
 - **Números nuevos**: tamaño de texto Normal 1,0, Grande 1,25, Muy grande 1,5; escala mínima de la interfaz 0,85 → **1,0** (más grande en 720p); aviso `NoticeSeconds` 5 s, `MaxWaitingNotices` 6, `NoticeFontScale` 1,35, ancho máximo 680 px. Pruebas: `MaxTestFrameSeconds` 0,05; `GateWalkSeconds` 120; `MaxSecondsInLine` 420; `OneHourTests` 3600 s a ×20, mínimo 20 aprobaciones.
 - **Placa de video**: Unity se cayó a las 06:42 con un error d3d12 mientras corría una simulación larga en el editor (causa sin confirmar). `OneHourTests` no dibuja la cámara y después las simulaciones corrieron sin caídas. Si le pasa al streamer jugando, bajar gráficos y anotar el log.
 
+## Encargos, tanda 4b: del tablón al bosque (2026-11-27, probada en pruebas; falta jugarla a mano)
+
+- **Cómo probar (Jefe)**: en el tablón, «Tomar» un encargo F de bosque y salir por el portón solo, o antes hablar con hasta 2 e invitarlos (también sirve **O**). Mantener E para juntar, E en la entrada para volver, **Enter** en el resultado.
+- **Cómo probar (Aventurero)**: «Tomar» en el tablón, invitar con R si se quiere, entrar en la plaza, fila del mostrador y portón.
+- **Revisar**: textos del cartel al pasar el mouse, resumen de vuelta y que K devuelva el contrato.
+
 ## Oficios, tanda 3: vender el almacén y tasación obligatoria (2026-11-27, probada en pruebas)
 - **Estado**: compilada y probada en el editor. EditMode completo 960: 956 en verde, 1 omitida y 3 en rojo por expectativas viejas (versión de guardado en dos pruebas; una llenaba la lista de venta con armas al azar, ahora Comunes); corregidas, las 6 clases afectadas 79 de 79. PlayMode `SaveLoadTests`, `TownPlayTests` y `GuildSimulationTests`: 31 de 31. «Del gremio», «Tasación» y almacén revisados en captura a 1280×720 y en la medida equivalente al texto «Muy grande».
 - **Archivos**: `Core/Guild.cs`, `Guild.Town.cs`, `Guild.Day.cs`, `Save.cs` (guardado 59), `Weapon.cs`; `Game/GuildBootstrap*.cs`, `GearText.cs`, `DisplayText.cs`.
@@ -272,6 +283,11 @@ EditMode completo: 856 en verde, 1 omitida (incluye recolección, fundición, ar
 - **Cómo probar**: partida de Aventurero, estar en el salón o la plaza mientras un NPC arma grupo para una mazmorra de tu rango; **F** acepta, **X** rechaza. Al aceptar: esperar a que el grupo esté completo, ir a la plaza, el líder pide el permiso y salir por el portón.
 - **Probado**: PlayMode `AdventurerModeFlowTests`, `ErrandBoardFlowTests` y `GuildGateTests` 26/26; EditMode `AdventurerModeTests` 12/12; en el editor, el cartel y el aviso de que te sumaste mirados en pantalla.
 - **Sin probar**: cuánto tarda en aparecer en una partida normal, el clic en los botones, que el líder deje el grupo, no llegar a la plaza y que se cansen en la fila.
+
+## Encargos, tanda 4c: tala y lobos (2026-11-27, probada en pruebas; falta jugarla a mano)
+
+- **Cómo probar**: en un encargo de bosque (o K y J en la arena), mantener **E** junto a un árbol sin objetos cerca. Moverse, recibir daño o soltar E corta.
+- **Revisar**: que el árbol quede como tocón, que el bosque se vea igual que antes, y cuántos lobos vienen y desde dónde.
 
 ## Oficios, tanda 4: pozo, cantimploras y fogatas (2026-11-27, probada en pruebas; falta jugarla a mano)
 - **Estado**: compilada en el editor. EditMode 228 de 228 en las clases del tema. PlayMode `SaveLoadTests`, `TownPlayTests`, `GuildSimulationTests` y `LongGameTests.OldSavesLoadAndPlay`: 32 de 32. Commit `c409f34`.
@@ -287,3 +303,8 @@ EditMode completo: 856 en verde, 1 omitida (incluye recolección, fundición, ar
 - **Estado**: compilada en el editor (commit `8ebb057`). EditMode 208 de 208 en las clases del tema. PlayMode `TownPlayTests`, `SaveLoadTests`, `SocialChatTests`, `GuildSimulationTests`, `BoardFlowTests`, `ViewerChatTests` y `LongGameTests`: 50 de 51, con la prueba nueva de vender en el mostrador. En rojo `ViewerChatTests.ViewersSummonCommandTheirAdventurers…`, que ya fallaba a ratos (espera ganar una mazmorra a tiempo; se pasó por 0,4 s).
 - **Qué probar jugando**: sin recepcionista, esperar a que alguien se pare delante del Mostrador de Tienda («Quiero comprar» / «Quiero vender»), E, aceptar y rechazar, R y Esc; con la caja en cero y con el almacén lleno; mover el mostrador con alguien esperando (y pegarlo a una pared: no se revisó); contratar recepcionista con un pedido pendiente; leer los botones a 1280×720 con la interfaz «Muy grande»; ver si se amontonan pedidos y si el gremio junta recursos para vender a la Corona.
 - **Números**: espera 180 s; vuelve a pedir a los 0,5 días de juego; se para a 1,45 m del mostrador.
+
+## Encargos, pradera caminable (2026-11-28, probada en pruebas; falta jugarla a mano)
+
+- **Cómo probar**: en la arena, **K** y después **M**; o tomar del tablón un encargo F que salga en pradera.
+- **Revisar**: subir y bajar lomas sin temblor, flechas hacia arriba y hacia abajo, esconderse en la hierba alta, que los barrancos se entiendan, niebla y horizonte.

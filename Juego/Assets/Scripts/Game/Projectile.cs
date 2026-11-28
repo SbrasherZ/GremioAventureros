@@ -171,7 +171,7 @@ public sealed class Projectile : MonoBehaviour
                 return;
             }
         }
-        if (age > life || to.y < 0 || !arena.Inside(to, -0.5f)
+        if (age > life || to.y < arena.GroundY(to.x, to.z) || !arena.Inside(to, -0.5f)
             || (arena.Cave != null && !arena.HasClearSight(from, to))) Destroy(gameObject);
     }
 

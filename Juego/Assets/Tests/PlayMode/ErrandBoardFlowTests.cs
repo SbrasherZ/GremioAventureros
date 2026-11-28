@@ -61,12 +61,12 @@ public class ErrandBoardFlowTests : GuildSceneFixture
         {
             if (!tpl.Allows(Rank.F) || tpl.Night) continue;
             var caveMap = lib.CompatibleMaps(tpl.Id)
-                .FirstOrDefault(m => !string.Equals(m.Biome, ErrandBoardTuning.ForestBiome, StringComparison.OrdinalIgnoreCase));
+                .FirstOrDefault(m => string.Equals(m.Biome, "cave", StringComparison.OrdinalIgnoreCase));
             if (caveMap == null) continue;
             for (int seed = 1; seed <= 60; seed++)
             {
                 var errand = lib.Generate(tpl.Id, Rank.F, seed, guild.ErrandZones);
-                if (errand != null && !string.Equals(errand.Biome, ErrandBoardTuning.ForestBiome, StringComparison.OrdinalIgnoreCase))
+                if (errand != null && string.Equals(errand.Biome, "cave", StringComparison.OrdinalIgnoreCase))
                 {
                     var mission = new Mission(errand.Title, Rank.F, false, errand.Reward)
                     {

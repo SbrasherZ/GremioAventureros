@@ -129,7 +129,7 @@ namespace AdventurersGuild.Core
     /// </summary>
     public static class MeadowGenerator
     {
-        struct Tags { public bool Path, Stream, Farm, Ruins, Clearing, Herbs, Rocks, Fort; }
+        struct Tags { public bool Path, Stream, Farm, Ruins, Clearing, Herbs, Rocks, Fort, Mill, Wagon; }
 
         static readonly float[] CampApproachAngles =
         {
@@ -192,6 +192,9 @@ namespace AdventurersGuild.Core
                 else if (ForestGenerator.Eq(tag, "herbs")) t.Herbs = true;
                 else if (ForestGenerator.Eq(tag, "rocks")) t.Rocks = true;
                 else if (ForestGenerator.Eq(tag, "fort")) t.Fort = true;
+                // A recipe that names one building forces that site, so the notice matches the map.
+                else if (ForestGenerator.Eq(tag, "mill")) t.Mill = t.Farm = true;
+                else if (ForestGenerator.Eq(tag, "wagon")) t.Wagon = t.Clearing = true;
             }
             return t;
         }
@@ -283,7 +286,7 @@ namespace AdventurersGuild.Core
             SitePlan farmPlan = null;
             if (tags.Farm)
             {
-                var farmKind = SiteCatalog.PickFarmSite(publicSeed, farmSiteOverride);
+                var farmKind = SiteCatalog.PickFarmSite(publicSeed, farmSiteOverride ?? (tags.Mill ? FarmSiteKind.Mill : (FarmSiteKind?)null));
                 map.FarmSite = farmKind;
                 farmPlan = PickFarmSiteAndBounds(rng, farmKind, entX, entZ, streamCenterZ, pathPts, out fMinX, out fMaxX, out fMinZ, out fMaxZ);
             }
@@ -323,7 +326,7 @@ namespace AdventurersGuild.Core
             int clearingRadius = Math.Max(MeadowTuning.ClearingRadius, SiteTuning.ClearingMinRadius);
             if (tags.Clearing)
             {
-                var clearingKind = SiteCatalog.PickClearingSite(publicSeed, clearingSiteOverride);
+                var clearingKind = SiteCatalog.PickClearingSite(publicSeed, clearingSiteOverride ?? (tags.Wagon ? ClearingSiteKind.WreckedWagon : (ClearingSiteKind?)null));
                 map.ClearingSite = clearingKind;
                 clearingPlan = SiteCatalog.BuildClearingSite(clearingKind, rng);
                 clearingCenter = PickClearingCenter(rng, entX, entZ, campX, campZ, p1X, p1Z, p2X, p2Z,

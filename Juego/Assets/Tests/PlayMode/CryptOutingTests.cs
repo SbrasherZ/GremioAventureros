@@ -285,6 +285,16 @@ public class CryptOutingTests
                 Assert.IsTrue(IsWalkable(Arena.Cave, ally.transform.position),
                     $"companion {ally.Name} stands on walkable crypt cell");
 
+        // The forest stays loaded underground: crypt sight must read the crypt walls, not the forest.
+        var from = Player.transform.position;
+        for (int z = 0; z < Arena.Cave.Height; z++)
+            for (int x = 0; x < Arena.Cave.Width; x++)
+            {
+                var (wx, wz) = Arena.Cave.CellToWorld(x, z);
+                var to = new Vector3(wx, 0f, wz);
+                Assert.AreEqual(Arena.HasClearSight(from, to), Arena.CanSpot(from, to), $"crypt sight at {x},{z}");
+            }
+
         bool hadSecret = Arena.CryptMap.Nav.SecretDoors.Count > 0;
         if (hadSecret)
         {
@@ -294,6 +304,18 @@ public class CryptOutingTests
 
         // Ascend back to the forest.
         Assert.IsTrue(Arena.ExitCryptForTest(), "ascending from crypt restores forest");
+        // Enemies are restored exactly. Checked before the next frame: the party reappears at the door and ordinary
+        // separation may then shove an enemy standing there.
+        var hostilesAfter = Arena.Enemies.Where(e => e && !e.Ally && e.Alive).ToList();
+        Assert.AreEqual(hostilesBefore.Count, hostilesAfter.Count, "hostile enemy count preserved");
+        foreach (var kv in positionsBefore)
+        {
+            Assert.IsTrue(kv.Key && kv.Key.Alive && kv.Key.gameObject.activeSelf,
+                $"enemy {kv.Key?.Name} restored alive and active");
+            Assert.LessOrEqual(Vector3.Distance(kv.Value, kv.Key.transform.position), 0.05f,
+                $"enemy {kv.Key.Name} kept its exact forest position");
+        }
+
         yield return null;
 
         Assert.IsFalse(Arena.InCrypt, "no longer inside crypt");
@@ -308,17 +330,6 @@ public class CryptOutingTests
             if (ally && ally.Alive)
                 Assert.IsTrue(IsWalkable(Arena.Cave, ally.transform.position),
                     $"companion {ally.Name} returned on walkable forest cell");
-
-        // Verify enemy count, enemy positions, and collected pickups are completely preserved.
-        var hostilesAfter = Arena.Enemies.Where(e => e && !e.Ally && e.Alive).ToList();
-        Assert.AreEqual(hostilesBefore.Count, hostilesAfter.Count, "hostile enemy count preserved");
-        foreach (var kv in positionsBefore)
-        {
-            Assert.IsTrue(kv.Key && kv.Key.Alive && kv.Key.gameObject.activeSelf,
-                $"enemy {kv.Key?.Name} restored alive and active");
-            Assert.LessOrEqual(Vector3.Distance(kv.Value, kv.Key.transform.position), 0.05f,
-                $"enemy {kv.Key.Name} kept its exact forest position");
-        }
 
         Assert.AreEqual(takenBefore.Length, Arena.ForestRun.Pickups.Count, "pickup count preserved");
         for (int i = 0; i < takenBefore.Length; i++)

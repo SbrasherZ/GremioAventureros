@@ -35,6 +35,8 @@ public static class ForestGameTuning
     public const float DaySunYaw = -34f;
     public const float DayFogStart = 55f;
     public const float DayFogEnd = 155f;
+    public const float MeadowDayFogStart = 75f;
+    public const float MeadowDayFogEnd = 215f;
     public static readonly Color DaySunColor = new Color(1.00f, 0.95f, 0.85f);
     public static readonly Color DaySkyColor = new Color(0.58f, 0.74f, 0.92f);
     public static readonly Color DayFogColor = new Color(0.64f, 0.77f, 0.88f);
@@ -82,6 +84,27 @@ public static class ForestGameTuning
 
     public static readonly Color GrassColorA = new Color(0.30f, 0.50f, 0.20f);
     public static readonly Color GrassColorB = new Color(0.41f, 0.57f, 0.24f);
+    public static readonly Color TallGrassGroundColorA = new Color(0.24f, 0.45f, 0.16f);
+    public static readonly Color TallGrassGroundColorB = new Color(0.36f, 0.54f, 0.19f);
+    public static readonly Color CliffGroundColorA = new Color(0.38f, 0.35f, 0.31f);
+    public static readonly Color CliffGroundColorB = new Color(0.27f, 0.25f, 0.22f);
+    public static readonly Color TallGrassBladeColorA = new Color(0.28f, 0.50f, 0.18f);
+    public static readonly Color TallGrassBladeColorB = new Color(0.42f, 0.58f, 0.21f);
+    public const int TallGrassTuftsPerCell = 6;
+    public const float TallGrassMinHeight = 0.68f;
+    public const float TallGrassMaxHeight = 0.98f;
+    public const float TallGrassBladeHalfWidth = 0.11f;
+    public const float TallGrassTipLean = 0.16f;
+    public const float TallGrassBaseSink = 0.06f;
+    public const float CliffFaceSink = 0.90f;
+    public const float CliffRimMinHeight = 0.32f;
+    public const float CliffRimMaxHeight = 0.62f;
+    public const float CliffMinBankHeight = 1.25f;
+    public const float CliffRockRadius = 0.58f;
+    public const float CliffSlabWidth = 0.86f;
+    public const float CliffSlabDepth = 0.68f;
+    public const float ReliefTrunkExtraSink = 0.24f;
+    public const float ReliefPropSink = 0.12f;
     public static readonly Color ThicketColorA = new Color(0.15f, 0.25f, 0.12f);
     public static readonly Color ThicketColorB = new Color(0.22f, 0.33f, 0.16f);
     public static readonly Color WoodsColorA = new Color(0.23f, 0.33f, 0.15f);
@@ -956,7 +979,7 @@ public static class ForestVisuals
     internal struct Palette
     {
         public FurnitureStyle Style;
-        public Material Trunk, PineTrunk, RockA, RockB, Undergrowth;
+        public Material Trunk, PineTrunk, RockA, RockB, Undergrowth, TallGrassA, TallGrassB;
         public Material[] TreeLeaves, PineLeaves, Bushes;
         public Material Planks, DarkWood, Plaster, Stone, Roof, Window;
         public Material CharredStone, CharredWood, CharredPlaster, CharredStoneBase, WellWater;
@@ -1002,6 +1025,8 @@ public static class ForestVisuals
             RockA = MaterialFor(ForestGameTuning.RockColorA, 0f, Color.black, false, Furniture.Plaster, 0.10f),
             RockB = MaterialFor(ForestGameTuning.RockColorB, 0f, Color.black, false, Furniture.Plaster, 0.10f),
             Undergrowth = Mat(ForestGameTuning.UndergrowthColor, 0.08f),
+            TallGrassA = Mat(ForestGameTuning.TallGrassBladeColorA, 0.08f),
+            TallGrassB = Mat(ForestGameTuning.TallGrassBladeColorB, 0.08f),
             TreeLeaves = new[]
             {
                 Mat(ForestGameTuning.TreeLeafColorA, 0.10f),
@@ -1071,7 +1096,7 @@ public static class ForestVisuals
             }
         }
 
-        BuildOuterSkirt(nav, noiseOx, noiseOz, groundRoot.transform, owned);
+        BuildOuterSkirt(map, noiseOx, noiseOz, groundRoot.transform, owned);
     }
 
     static void BuildGroundChunk(ForestMap map, List<CharredFootprint> charredFootprints, int cx0, int cz0, int cx1, int cz1, float ox, float oz, Transform parent, OwnedForestResources owned)
@@ -1140,29 +1165,75 @@ public static class ForestVisuals
         AttachMesh($"Suelo_{cx0}_{cz0}", mesh, mat, ShadowCastingMode.Off, parent);
     }
 
-    static void BuildOuterSkirt(CaveMap nav, float ox, float oz, Transform parent, OwnedForestResources owned)
+    static void BuildOuterSkirt(ForestMap map, float ox, float oz, Transform parent, OwnedForestResources owned)
     {
+        var nav = map.Nav;
         float xMin = CornerWorldX(nav, 0), xMax = CornerWorldX(nav, nav.Width);
         float zMin = CornerWorldZ(nav, 0), zMax = CornerWorldZ(nav, nav.Height);
         float m = ForestGameTuning.GroundMarginMetres;
         float x0 = xMin - m, x3 = xMax + m, z0 = zMin - m, z3 = zMax + m;
 
         var mb = new MeshBuilder();
-        void AddStrip(float ax, float az, float bx, float bz)
+        if (!nav.Relief)
         {
-            int i0 = mb.Add(new Vector3(ax, 0f, az), new Vector2(0f, 0f), Vector3.up);
-            int i1 = mb.Add(new Vector3(ax, 0f, bz), new Vector2(0f, 1f), Vector3.up);
-            int i2 = mb.Add(new Vector3(bx, 0f, bz), new Vector2(1f, 1f), Vector3.up);
-            int i3 = mb.Add(new Vector3(bx, 0f, az), new Vector2(1f, 0f), Vector3.up);
-            mb.Quad(i0, i1, i2, i3);
+            void AddStrip(float ax, float az, float bx, float bz)
+            {
+                int i0 = mb.Add(new Vector3(ax, 0f, az), new Vector2(0f, 0f), Vector3.up);
+                int i1 = mb.Add(new Vector3(ax, 0f, bz), new Vector2(0f, 1f), Vector3.up);
+                int i2 = mb.Add(new Vector3(bx, 0f, bz), new Vector2(1f, 1f), Vector3.up);
+                int i3 = mb.Add(new Vector3(bx, 0f, az), new Vector2(1f, 0f), Vector3.up);
+                mb.Quad(i0, i1, i2, i3);
+            }
+            AddStrip(x0, z0, x3, zMin);
+            AddStrip(x0, zMax, x3, z3);
+            AddStrip(x0, zMin, xMin, zMax);
+            AddStrip(xMax, zMin, x3, zMax);
         }
-        AddStrip(x0, z0, x3, zMin);
-        AddStrip(x0, zMax, x3, z3);
-        AddStrip(x0, zMin, xMin, zMax);
-        AddStrip(xMax, zMin, x3, zMax);
+        else
+        {
+            void AddQuad(Vector3 a, Vector3 b, Vector3 c, Vector3 d)
+            {
+                int i0 = mb.Add(a, Vector2.zero, Vector3.up);
+                int i1 = mb.Add(b, Vector2.up, Vector3.up);
+                int i2 = mb.Add(c, Vector2.one, Vector3.up);
+                int i3 = mb.Add(d, Vector2.right, Vector3.up);
+                mb.Quad(i0, i1, i2, i3);
+            }
 
-        Color skirtCol = Color.Lerp(ForestGameTuning.ThicketColorA, ForestGameTuning.ThicketColorB,
-            0.5f * Mathf.PerlinNoise(ox * 0.1f, oz * 0.1f) + 0.25f);
+            int w = nav.Width, h = nav.Height;
+            // South and north edges subdivided along map corners so the skirt meets border heights with no seams.
+            for (int gx = 0; gx < w; gx++)
+            {
+                float ax = CornerWorldX(nav, gx), bx = CornerWorldX(nav, gx + 1);
+                float yaS = GroundCornerHeight(map, gx, 0), ybS = GroundCornerHeight(map, gx + 1, 0);
+                AddQuad(new Vector3(ax, yaS, z0), new Vector3(ax, yaS, zMin), new Vector3(bx, ybS, zMin), new Vector3(bx, ybS, z0));
+
+                float yaN = GroundCornerHeight(map, gx, h), ybN = GroundCornerHeight(map, gx + 1, h);
+                AddQuad(new Vector3(ax, yaN, zMax), new Vector3(ax, yaN, z3), new Vector3(bx, ybN, z3), new Vector3(bx, ybN, zMax));
+            }
+            // West and east edges subdivided along map corners.
+            for (int gz = 0; gz < h; gz++)
+            {
+                float az = CornerWorldZ(nav, gz), bz = CornerWorldZ(nav, gz + 1);
+                float yaW = GroundCornerHeight(map, 0, gz), ybW = GroundCornerHeight(map, 0, gz + 1);
+                AddQuad(new Vector3(x0, yaW, az), new Vector3(x0, ybW, bz), new Vector3(xMin, ybW, bz), new Vector3(xMin, yaW, az));
+
+                float yaE = GroundCornerHeight(map, w, gz), ybE = GroundCornerHeight(map, w, gz + 1);
+                AddQuad(new Vector3(xMax, yaE, az), new Vector3(xMax, ybE, bz), new Vector3(x3, ybE, bz), new Vector3(x3, yaE, az));
+            }
+            // Four outer corner squares matching each corner's height.
+            float ySW = GroundCornerHeight(map, 0, 0), ySE = GroundCornerHeight(map, w, 0);
+            float yNW = GroundCornerHeight(map, 0, h), yNE = GroundCornerHeight(map, w, h);
+            AddQuad(new Vector3(x0, ySW, z0), new Vector3(x0, ySW, zMin), new Vector3(xMin, ySW, zMin), new Vector3(xMin, ySW, z0));
+            AddQuad(new Vector3(xMax, ySE, z0), new Vector3(xMax, ySE, zMin), new Vector3(x3, ySE, zMin), new Vector3(x3, ySE, z0));
+            AddQuad(new Vector3(x0, yNW, zMax), new Vector3(x0, yNW, z3), new Vector3(xMin, yNW, z3), new Vector3(xMin, yNW, zMax));
+            AddQuad(new Vector3(xMax, yNE, zMax), new Vector3(xMax, yNE, z3), new Vector3(x3, yNE, z3), new Vector3(x3, yNE, zMax));
+        }
+
+        float tCol = 0.5f * Mathf.PerlinNoise(ox * 0.1f, oz * 0.1f) + 0.25f;
+        Color skirtCol = nav.Relief
+            ? Color.Lerp(ForestGameTuning.GrassColorA, ForestGameTuning.GrassColorB, tCol)
+            : Color.Lerp(ForestGameTuning.ThicketColorA, ForestGameTuning.ThicketColorB, tCol);
         var mat = MaterialFor(skirtCol, 0f, Color.black, false, null, ForestGameTuning.GroundSmoothness);
         var mesh = mb.Build("BordeExterior", flat: false);
         owned.Assets.Add(mesh);
@@ -1171,6 +1242,7 @@ public static class ForestVisuals
 
     static float GroundCornerHeight(ForestMap map, int gx, int gz)
     {
+        float baseY = map.Nav.Relief ? Relief.GroundHeight(map.Nav, CornerWorldX(map.Nav, gx), CornerWorldZ(map.Nav, gz)) : 0f;
         int deep = 0, shallow = 0, bridge = 0, land = 0;
         for (int dz = -1; dz <= 0; dz++)
             for (int dx = -1; dx <= 0; dx++)
@@ -1182,12 +1254,12 @@ public static class ForestVisuals
                 else land++;
             }
         if (land > 0)
-            return (deep > 0 || shallow > 0) ? -ForestGameTuning.BankEdgeDrop : 0f;
-        if (bridge > 0) return -ForestGameTuning.BridgeBedDepth;
-        if (deep == 4) return -ForestGameTuning.DeepBedDepth;
-        if (deep > 0) return -Mathf.Lerp(ForestGameTuning.ShallowBedDepth, ForestGameTuning.DeepBedDepth, deep / 4f);
-        if (shallow > 0) return -ForestGameTuning.ShallowBedDepth;
-        return 0f;
+            return baseY + ((deep > 0 || shallow > 0) ? -ForestGameTuning.BankEdgeDrop : 0f);
+        if (bridge > 0) return baseY - ForestGameTuning.BridgeBedDepth;
+        if (deep == 4) return baseY - ForestGameTuning.DeepBedDepth;
+        if (deep > 0) return baseY - Mathf.Lerp(ForestGameTuning.ShallowBedDepth, ForestGameTuning.DeepBedDepth, deep / 4f);
+        if (shallow > 0) return baseY - ForestGameTuning.ShallowBedDepth;
+        return baseY;
     }
 
     static Color SampleGroundColor(ForestMap map, List<CharredFootprint> charredFootprints, float fx, float fz, float ox, float oz)
@@ -1207,6 +1279,10 @@ public static class ForestVisuals
                 case ForestGround.Grass:
                 case ForestGround.Fence:
                     return Color.Lerp(ForestGameTuning.GrassColorA, ForestGameTuning.GrassColorB, noise);
+                case ForestGround.TallGrass:
+                    return Color.Lerp(ForestGameTuning.TallGrassGroundColorA, ForestGameTuning.TallGrassGroundColorB, noise);
+                case ForestGround.Cliff:
+                    return Color.Lerp(ForestGameTuning.CliffGroundColorA, ForestGameTuning.CliffGroundColorB, noise);
                 case ForestGround.Thicket:
                     return Color.Lerp(ForestGameTuning.ThicketColorA, ForestGameTuning.ThicketColorB, noise);
                 case ForestGround.Woods:
@@ -1337,6 +1413,7 @@ public static class ForestVisuals
 
         var chunkBuckets = new Dictionary<Material, MeshBuilder>[chunksX * chunksZ];
         var chunkWater = new (MeshBuilder shallow, MeshBuilder deep)[chunksX * chunksZ];
+        var chunkTallGrass = new (MeshBuilder a, MeshBuilder b)[chunksX * chunksZ];
         var treeVisuals = new ForestTreeVisuals(map, pal, owned, root, chunksX, chunksZ, cs);
 
         MeshBuilder Bucket(int gx, int gz, Material mat)
@@ -1385,6 +1462,14 @@ public static class ForestVisuals
                     AddFenceRailsAndFallbackPost(map, x, z, hasProp[z * w + x], pal, m => Bucket(x, z, m));
                 else if (g == ForestGround.Thicket && !hasProp[z * w + x] && TouchesWalkable8(nav, x, z))
                     AddUndergrowth(nav, x, z, map.Seed, pal, m => Bucket(x, z, m));
+                else if (g == ForestGround.TallGrass)
+                {
+                    chunkTallGrass[cIdx].a ??= new MeshBuilder();
+                    chunkTallGrass[cIdx].b ??= new MeshBuilder();
+                    AddTallGrassCell(nav, x, z, map.Seed, chunkTallGrass[cIdx].a, chunkTallGrass[cIdx].b);
+                }
+                else if (g == ForestGround.Cliff && !hasProp[z * w + x])
+                    AddCliffCell(map, x, z, map.Seed, pal, m => Bucket(x, z, m));
             }
 
         // 2. Props (trees, pines, bushes, rocks, fence posts, buildings, enemy lair structures, and clearing POIs).
@@ -1574,16 +1659,17 @@ public static class ForestVisuals
         if (charredFootprints.Count > 0)
             BuildCharredRuins(nav, charredFootprints, map.Seed, pal, Bucket);
 
-        // A band of pines outside the map hides the bare skirt on the horizon.
+        // A band of trees outside the map hides the bare skirt on the horizon (broadleaf on relief meadows, pines in forests).
         int band = Mathf.RoundToInt(ForestGameTuning.OuterTreeBandMetres / nav.CellSize);
-        int step = ForestGameTuning.OuterTreeSpacingCells;
+        int step = nav.Relief ? ForestGameTuning.OuterTreeSpacingCells * 2 : ForestGameTuning.OuterTreeSpacingCells;
         for (int z = -band; z < h + band; z += step)
             for (int x = -band; x < w + band; x += step)
             {
                 int px = x + (int)(Hash01(x * 53 + z, map.Seed) * step), pz = z + (int)(Hash01(z * 71 + x, map.Seed) * step);
                 if (nav.InBounds(px, pz)) continue;
-                var prop = new ForestProp { Kind = ForestPropKind.Pine, X = px, Z = pz, Scale = 0.9f + 0.4f * Hash01(px * 13 + pz, map.Seed), Turn = px * 37 + pz * 11 };
-                AddPine(nav, prop, map.Seed, pal, m => Bucket(prop.X, prop.Z, m));
+                var prop = new ForestProp { Kind = nav.Relief ? ForestPropKind.Tree : ForestPropKind.Pine, X = px, Z = pz, Scale = 0.9f + 0.4f * Hash01(px * 13 + pz, map.Seed), Turn = px * 37 + pz * 11 };
+                if (nav.Relief) AddTree(nav, prop, map.Seed, pal, m => Bucket(prop.X, prop.Z, m));
+                else AddPine(nav, prop, map.Seed, pal, m => Bucket(prop.X, prop.Z, m));
             }
 
         // 3. Emit combined GameObjects per chunk and material.
@@ -1596,7 +1682,8 @@ public static class ForestVisuals
                 int idx = cz * chunksX + cx;
                 var dict = chunkBuckets[idx];
                 var (shallowMb, deepMb) = chunkWater[idx];
-                if (dict == null && shallowMb == null && deepMb == null) continue;
+                var (grassMbA, grassMbB) = chunkTallGrass[idx];
+                if (dict == null && shallowMb == null && deepMb == null && grassMbA == null && grassMbB == null) continue;
 
                 var chunkGo = new GameObject($"Bloque_{cx}_{cz}");
                 chunkGo.transform.SetParent(chunksRoot.transform, false);
@@ -1612,6 +1699,18 @@ public static class ForestVisuals
                     var mesh = deepMb.Build($"AguaHonda_{cx}_{cz}", flat: false);
                     owned.Assets.Add(mesh);
                     AttachMesh($"AguaHonda_{cx}_{cz}", mesh, pal.DeepWater, ShadowCastingMode.Off, chunkGo.transform);
+                }
+                if (grassMbA != null && grassMbA.VertexCount > 0)
+                {
+                    var mesh = grassMbA.Build($"HierbaAltaA_{cx}_{cz}", flat: false);
+                    owned.Assets.Add(mesh);
+                    AttachMesh($"HierbaAltaA_{cx}_{cz}", mesh, pal.TallGrassA, ShadowCastingMode.Off, chunkGo.transform);
+                }
+                if (grassMbB != null && grassMbB.VertexCount > 0)
+                {
+                    var mesh = grassMbB.Build($"HierbaAltaB_{cx}_{cz}", flat: false);
+                    owned.Assets.Add(mesh);
+                    AttachMesh($"HierbaAltaB_{cx}_{cz}", mesh, pal.TallGrassB, ShadowCastingMode.Off, chunkGo.transform);
                 }
                 if (dict != null)
                 {
@@ -1635,6 +1734,7 @@ public static class ForestVisuals
         var nav = map.Nav;
         float half = nav.CellSize * 0.5f;
         var (wx, wz) = nav.CellToWorld(x, z);
+        float wy = y + (nav.Relief ? Relief.GroundHeight(nav, wx, wz) : 0f);
         float pad = ForestGameTuning.WaterShoreOverlap;
         bool IsWater(int gx, int gz)
         {
@@ -1646,10 +1746,10 @@ public static class ForestVisuals
         float z0 = wz - half - (IsWater(x, z - 1) ? 0f : pad);
         float z1 = wz + half + (IsWater(x, z + 1) ? 0f : pad);
 
-        int i0 = mb.Add(new Vector3(x0, y, z0), new Vector2(x0 * 0.25f, z0 * 0.25f), Vector3.up);
-        int i1 = mb.Add(new Vector3(x0, y, z1), new Vector2(x0 * 0.25f, z1 * 0.25f), Vector3.up);
-        int i2 = mb.Add(new Vector3(x1, y, z1), new Vector2(x1 * 0.25f, z1 * 0.25f), Vector3.up);
-        int i3 = mb.Add(new Vector3(x1, y, z0), new Vector2(x1 * 0.25f, z0 * 0.25f), Vector3.up);
+        int i0 = mb.Add(new Vector3(x0, wy, z0), new Vector2(x0 * 0.25f, z0 * 0.25f), Vector3.up);
+        int i1 = mb.Add(new Vector3(x0, wy, z1), new Vector2(x0 * 0.25f, z1 * 0.25f), Vector3.up);
+        int i2 = mb.Add(new Vector3(x1, wy, z1), new Vector2(x1 * 0.25f, z1 * 0.25f), Vector3.up);
+        int i3 = mb.Add(new Vector3(x1, wy, z0), new Vector2(x1 * 0.25f, z0 * 0.25f), Vector3.up);
         mb.Quad(i0, i1, i2, i3);
     }
 
@@ -1657,6 +1757,7 @@ public static class ForestVisuals
     {
         var nav = map.Nav;
         var (wx, wz) = nav.CellToWorld(x, z);
+        float baseY = nav.Relief ? Relief.GroundHeight(nav, wx, wz) : 0f;
         float cell = nav.CellSize;
         var plankMb = bucket(pal.Planks);
         var beamMb = bucket(pal.DarkWood);
@@ -1666,58 +1767,61 @@ public static class ForestVisuals
         for (int p = 0; p < count; p++)
         {
             float pz = wz - cell * 0.5f + (p + 0.5f) * (cell / count);
-            AddBox(plankMb, new Vector3(wx, ForestGameTuning.BridgeDeckY, pz), Vector3.right, Vector3.forward, Vector3.up,
+            AddBox(plankMb, new Vector3(wx, baseY + ForestGameTuning.BridgeDeckY, pz), Vector3.right, Vector3.forward, Vector3.up,
                 cell * 0.98f, ForestGameTuning.BridgePlankThickness, plankDepth, 0.5f);
         }
 
         // Longitudinal support beams below deck.
         foreach (float side in new[] { -0.36f, 0.36f })
-            AddBox(beamMb, new Vector3(wx + side * cell, ForestGameTuning.BridgeStringerY, wz), Vector3.right, Vector3.forward, Vector3.up,
+            AddBox(beamMb, new Vector3(wx + side * cell, baseY + ForestGameTuning.BridgeStringerY, wz), Vector3.right, Vector3.forward, Vector3.up,
                 0.12f, 0.16f, cell, 0.5f);
 
         // Side rails along exposed west/east edges (bridges run north-south across east-west waterways).
         if (map.At(x - 1, z) != ForestGround.Bridge)
-            AddBridgeSideRail(beamMb, wx - cell * 0.45f, wz, cell, (x + z) % 2 == 0);
+            AddBridgeSideRail(beamMb, wx - cell * 0.45f, baseY, wz, cell, (x + z) % 2 == 0);
         if (map.At(x + 1, z) != ForestGround.Bridge)
-            AddBridgeSideRail(beamMb, wx + cell * 0.45f, wz, cell, (x + z) % 2 == 0);
+            AddBridgeSideRail(beamMb, wx + cell * 0.45f, baseY, wz, cell, (x + z) % 2 == 0);
     }
 
-    static void AddBridgeSideRail(MeshBuilder mb, float railX, float wz, float cell, bool withPost)
+    static void AddBridgeSideRail(MeshBuilder mb, float railX, float baseY, float wz, float cell, bool withPost)
     {
         float rw = ForestGameTuning.BridgeRailWidth;
         if (withPost)
-            AddBox(mb, new Vector3(railX, ForestGameTuning.BridgeRailPostHeight * 0.5f, wz), Vector3.right, Vector3.forward, Vector3.up,
+            AddBox(mb, new Vector3(railX, baseY + ForestGameTuning.BridgeRailPostHeight * 0.5f, wz), Vector3.right, Vector3.forward, Vector3.up,
                 rw * 1.25f, ForestGameTuning.BridgeRailPostHeight, rw * 1.25f, 0.8f);
-        AddBox(mb, new Vector3(railX, ForestGameTuning.BridgeRailLowY, wz), Vector3.right, Vector3.forward, Vector3.up, rw, rw, cell, 0.8f);
-        AddBox(mb, new Vector3(railX, ForestGameTuning.BridgeRailHighY, wz), Vector3.right, Vector3.forward, Vector3.up, rw, rw, cell, 0.8f);
+        AddBox(mb, new Vector3(railX, baseY + ForestGameTuning.BridgeRailLowY, wz), Vector3.right, Vector3.forward, Vector3.up, rw, rw, cell, 0.8f);
+        AddBox(mb, new Vector3(railX, baseY + ForestGameTuning.BridgeRailHighY, wz), Vector3.right, Vector3.forward, Vector3.up, rw, rw, cell, 0.8f);
     }
 
     static void AddFenceRailsAndFallbackPost(ForestMap map, int x, int z, bool hasPostProp, Palette pal, Func<Material, MeshBuilder> bucket)
     {
         var nav = map.Nav;
         var (wx, wz) = nav.CellToWorld(x, z);
+        float baseY = nav.Relief ? Relief.GroundHeight(nav, wx, wz) : 0f;
         var mb = bucket(pal.DarkWood);
         float cell = nav.CellSize;
 
         if (!hasPostProp && map.At(x - 1, z) != ForestGround.Fence && map.At(x + 1, z) != ForestGround.Fence
             && map.At(x, z - 1) != ForestGround.Fence && map.At(x, z + 1) != ForestGround.Fence)
         {
-            AddBox(mb, new Vector3(wx, ForestGameTuning.FencePostHeight * 0.5f, wz), Vector3.right, Vector3.forward, Vector3.up,
+            AddBox(mb, new Vector3(wx, baseY + ForestGameTuning.FencePostHeight * 0.5f, wz), Vector3.right, Vector3.forward, Vector3.up,
                 ForestGameTuning.FencePostWidth, ForestGameTuning.FencePostHeight, ForestGameTuning.FencePostWidth, 0.8f);
         }
 
         if (map.At(x + 1, z) == ForestGround.Fence)
         {
-            AddBox(mb, new Vector3(wx + cell * 0.5f, ForestGameTuning.FenceRailLowY, wz), Vector3.right, Vector3.forward, Vector3.up,
+            float railY = nav.Relief ? Relief.GroundHeight(nav, wx + cell * 0.5f, wz) : 0f;
+            AddBox(mb, new Vector3(wx + cell * 0.5f, railY + ForestGameTuning.FenceRailLowY, wz), Vector3.right, Vector3.forward, Vector3.up,
                 cell, ForestGameTuning.FenceRailHeight, ForestGameTuning.FenceRailThick, 0.8f);
-            AddBox(mb, new Vector3(wx + cell * 0.5f, ForestGameTuning.FenceRailHighY, wz), Vector3.right, Vector3.forward, Vector3.up,
+            AddBox(mb, new Vector3(wx + cell * 0.5f, railY + ForestGameTuning.FenceRailHighY, wz), Vector3.right, Vector3.forward, Vector3.up,
                 cell, ForestGameTuning.FenceRailHeight, ForestGameTuning.FenceRailThick, 0.8f);
         }
         if (map.At(x, z + 1) == ForestGround.Fence)
         {
-            AddBox(mb, new Vector3(wx, ForestGameTuning.FenceRailLowY, wz + cell * 0.5f), Vector3.right, Vector3.forward, Vector3.up,
+            float railY = nav.Relief ? Relief.GroundHeight(nav, wx, wz + cell * 0.5f) : 0f;
+            AddBox(mb, new Vector3(wx, railY + ForestGameTuning.FenceRailLowY, wz + cell * 0.5f), Vector3.right, Vector3.forward, Vector3.up,
                 ForestGameTuning.FenceRailThick, ForestGameTuning.FenceRailHeight, cell, 0.8f);
-            AddBox(mb, new Vector3(wx, ForestGameTuning.FenceRailHighY, wz + cell * 0.5f), Vector3.right, Vector3.forward, Vector3.up,
+            AddBox(mb, new Vector3(wx, railY + ForestGameTuning.FenceRailHighY, wz + cell * 0.5f), Vector3.right, Vector3.forward, Vector3.up,
                 ForestGameTuning.FenceRailThick, ForestGameTuning.FenceRailHeight, cell, 0.8f);
         }
     }
@@ -1725,10 +1829,11 @@ public static class ForestVisuals
     static void AddFencePost(CaveMap nav, ForestProp prop, Palette pal, Func<Material, MeshBuilder> bucket)
     {
         var (wx, wz) = nav.CellToWorld(prop.X, prop.Z);
+        float baseY = nav.Relief ? Relief.GroundHeight(nav, wx, wz) : 0f;
         float h = ForestGameTuning.FencePostHeight * prop.Scale;
         float w = ForestGameTuning.FencePostWidth;
         var mb = bucket(pal.DarkWood);
-        AddBox(mb, new Vector3(wx, h * 0.5f, wz), Vector3.right, Vector3.forward, Vector3.up, w, h, w, 0.8f);
+        AddBox(mb, new Vector3(wx, baseY + h * 0.5f, wz), Vector3.right, Vector3.forward, Vector3.up, w, h, w, 0.8f);
     }
 
     // ---------- Procedural site buildings (reading size and facing directly from ForestProp) ----------
@@ -5371,11 +5476,13 @@ public static class ForestVisuals
         }
     }
 
-    // ---------- Trees, pines, bushes, rocks and undergrowth ----------
+    // ---------- Trees, pines, bushes, rocks, undergrowth, tall grass and cliffs ----------
 
     internal static void AddTree(CaveMap nav, ForestProp prop, int mapSeed, Palette pal, Func<Material, MeshBuilder> bucket)
     {
         var (wx, wz) = nav.CellToWorld(prop.X, prop.Z);
+        float baseY = nav.Relief ? Relief.GroundHeight(nav, wx, wz) : 0f;
+        float sink = nav.Relief ? ForestGameTuning.ReliefTrunkExtraSink : 0f;
         float s = prop.Scale;
         float h = Hash01(prop.X * 97 + prop.Z * 31, mapSeed);
         float trunkH = ForestGameTuning.TreeTrunkHeight * Mathf.Lerp(0.85f, 1.20f, h) * s;
@@ -5384,7 +5491,7 @@ public static class ForestVisuals
         float rBase = Mathf.Clamp(ForestGameTuning.TreeBaseRadius * Mathf.Lerp(0.94f, 1.08f, s), 0.31f, 0.41f);
         float rMid = ForestGameTuning.TreeMidRadius * Mathf.Lerp(0.92f, 1.08f, s);
         float rTop = ForestGameTuning.TreeTopRadius * Mathf.Lerp(0.90f, 1.06f, s);
-        AddTaperedTrunk(bucket(pal.Trunk), new Vector3(wx, 0f, wz), rBase, rMid, rTop, trunkH, prop.Turn);
+        AddTaperedTrunk(bucket(pal.Trunk), new Vector3(wx, baseY - sink, wz), rBase, rMid, rTop, trunkH + sink, prop.Turn);
 
         // Layered low-poly crown: 3 faceted dome blobs (36 + 36 + 24 = 96 tris <= 100).
         int leafIdx = Math.Abs(prop.X * 19 + prop.Z * 41 + mapSeed) % pal.TreeLeaves.Length;
@@ -5394,31 +5501,33 @@ public static class ForestVisuals
 
         float crownR = 1.48f * s;
         float crownH = 1.42f * s;
-        AddFacetedBlob(crownMb, new Vector3(wx, trunkH + crownH * 0.18f, wz), crownR, crownH, 6, 3, yawRad);
-        AddFacetedBlob(crownMb, new Vector3(wx + cos * 0.38f * s, trunkH + crownH * 0.68f, wz + sin * 0.38f * s), crownR * 0.78f, crownH * 0.80f, 6, 3, yawRad + 0.52f);
-        AddFacetedBlob(crownMb, new Vector3(wx - cos * 0.48f * s, trunkH + crownH * 0.08f, wz - sin * 0.48f * s), crownR * 0.68f, crownH * 0.62f, 6, 2, yawRad + 1.05f);
+        AddFacetedBlob(crownMb, new Vector3(wx, baseY + trunkH + crownH * 0.18f, wz), crownR, crownH, 6, 3, yawRad);
+        AddFacetedBlob(crownMb, new Vector3(wx + cos * 0.38f * s, baseY + trunkH + crownH * 0.68f, wz + sin * 0.38f * s), crownR * 0.78f, crownH * 0.80f, 6, 3, yawRad + 0.52f);
+        AddFacetedBlob(crownMb, new Vector3(wx - cos * 0.48f * s, baseY + trunkH + crownH * 0.08f, wz - sin * 0.48f * s), crownR * 0.68f, crownH * 0.62f, 6, 2, yawRad + 1.05f);
     }
 
     internal static void AddPine(CaveMap nav, ForestProp prop, int mapSeed, Palette pal, Func<Material, MeshBuilder> bucket)
     {
         var (wx, wz) = nav.CellToWorld(prop.X, prop.Z);
+        float baseY = nav.Relief ? Relief.GroundHeight(nav, wx, wz) : 0f;
+        float sink = nav.Relief ? ForestGameTuning.ReliefTrunkExtraSink : 0f;
         float s = prop.Scale;
         float rBase = Mathf.Clamp(ForestGameTuning.PineBaseRadius * Mathf.Lerp(0.94f, 1.06f, s), 0.29f, 0.38f);
         float rMid = ForestGameTuning.PineMidRadius * Mathf.Lerp(0.92f, 1.06f, s);
         float rTop = ForestGameTuning.PineTopRadius * Mathf.Lerp(0.90f, 1.06f, s);
         float trunkH = ForestGameTuning.PineTrunkHeight * s;
-        AddTaperedTrunk(bucket(pal.PineTrunk), new Vector3(wx, 0f, wz), rBase, rMid, rTop, trunkH, prop.Turn);
+        AddTaperedTrunk(bucket(pal.PineTrunk), new Vector3(wx, baseY - sink, wz), rBase, rMid, rTop, trunkH + sink, prop.Turn);
 
         // Three stacked 6-sided cones (3 * 12 = 36 tris <= 100).
         int leafIdx = Math.Abs(prop.X * 29 + prop.Z * 13 + mapSeed) % pal.PineLeaves.Length;
         var coneMb = bucket(pal.PineLeaves[leafIdx]);
         float yawRad = prop.Turn * Mathf.Deg2Rad;
-        float baseY = ForestGameTuning.PineConeBaseY * s;
+        float coneBaseY = baseY + ForestGameTuning.PineConeBaseY * s;
         for (int tier = 0; tier < 3; tier++)
         {
             float rad = ForestGameTuning.PineBaseConeRadius * s * (1f - tier * 0.24f);
             float height = ForestGameTuning.PineTierHeight * s * (1f - tier * 0.10f);
-            float y = baseY + tier * ForestGameTuning.PineTierStepY * s;
+            float y = coneBaseY + tier * ForestGameTuning.PineTierStepY * s;
             AddCone(coneMb, new Vector3(wx, y, wz), rad, height, 6, yawRad + tier * 0.35f);
         }
     }
@@ -5426,31 +5535,34 @@ public static class ForestVisuals
     static void AddBush(CaveMap nav, ForestProp prop, int mapSeed, Palette pal, Func<Material, MeshBuilder> bucket)
     {
         var (wx, wz) = nav.CellToWorld(prop.X, prop.Z);
+        float baseY = nav.Relief ? Relief.GroundHeight(nav, wx, wz) - ForestGameTuning.ReliefPropSink : 0f;
         float s = prop.Scale;
         int idx = Math.Abs(prop.X * 17 + prop.Z * 37 + mapSeed) % pal.Bushes.Length;
         var mb = bucket(pal.Bushes[idx]);
         float yaw = prop.Turn * Mathf.Deg2Rad;
         float r = ForestGameTuning.BushRadius * s;
         float h = ForestGameTuning.BushHeight * s;
-        AddFacetedBlob(mb, new Vector3(wx, h * 0.42f, wz), r, h * 0.84f, 6, 2, yaw);
-        AddFacetedBlob(mb, new Vector3(wx + Mathf.Cos(yaw) * 0.24f * s, h * 0.34f, wz + Mathf.Sin(yaw) * 0.24f * s), r * 0.72f, h * 0.68f, 6, 2, yaw + 0.9f);
+        AddFacetedBlob(mb, new Vector3(wx, baseY + h * 0.42f, wz), r, h * 0.84f, 6, 2, yaw);
+        AddFacetedBlob(mb, new Vector3(wx + Mathf.Cos(yaw) * 0.24f * s, baseY + h * 0.34f, wz + Mathf.Sin(yaw) * 0.24f * s), r * 0.72f, h * 0.68f, 6, 2, yaw + 0.9f);
     }
 
     static void AddRock(CaveMap nav, ForestProp prop, int mapSeed, Palette pal, Func<Material, MeshBuilder> bucket)
     {
         var (wx, wz) = nav.CellToWorld(prop.X, prop.Z);
+        float baseY = nav.Relief ? Relief.GroundHeight(nav, wx, wz) - ForestGameTuning.ReliefPropSink : 0f;
         float s = prop.Scale;
         var mb = bucket(((prop.X + prop.Z + mapSeed) & 1) == 0 ? pal.RockA : pal.RockB);
         float yaw = prop.Turn * Mathf.Deg2Rad;
         float r = ForestGameTuning.RockRadius * s;
         float h = ForestGameTuning.RockHeight * s;
-        AddFacetedBlob(mb, new Vector3(wx, h * 0.38f, wz), r, h * 0.85f, 6, 2, yaw);
-        AddFacetedBlob(mb, new Vector3(wx - Mathf.Cos(yaw) * 0.22f * s, h * 0.26f, wz - Mathf.Sin(yaw) * 0.22f * s), r * 0.62f, h * 0.56f, 5, 2, yaw + 1.1f);
+        AddFacetedBlob(mb, new Vector3(wx, baseY + h * 0.38f, wz), r, h * 0.85f, 6, 2, yaw);
+        AddFacetedBlob(mb, new Vector3(wx - Mathf.Cos(yaw) * 0.22f * s, baseY + h * 0.26f, wz - Mathf.Sin(yaw) * 0.22f * s), r * 0.62f, h * 0.56f, 5, 2, yaw + 1.1f);
     }
 
     static void AddUndergrowth(CaveMap nav, int x, int z, int mapSeed, Palette pal, Func<Material, MeshBuilder> bucket)
     {
         var (wx, wz) = nav.CellToWorld(x, z);
+        float baseY = nav.Relief ? Relief.GroundHeight(nav, wx, wz) - ForestGameTuning.ReliefPropSink : 0f;
         float h0 = Hash01(x * 73 + z * 19, mapSeed);
         float h1 = Hash01(x * 41 + z * 89, mapSeed);
         float yaw = h0 * Mathf.PI * 2f;
@@ -5458,8 +5570,93 @@ public static class ForestVisuals
         float r = ForestGameTuning.UndergrowthRadius * scale;
         float h = ForestGameTuning.UndergrowthHeight * scale;
         var mb = bucket(pal.Undergrowth);
-        AddFacetedBlob(mb, new Vector3(wx, h * 0.36f, wz), r, h * 0.74f, 6, 2, yaw);
-        AddFacetedBlob(mb, new Vector3(wx + Mathf.Cos(yaw) * 0.20f, h * 0.28f, wz + Mathf.Sin(yaw) * 0.20f), r * 0.68f, h * 0.56f, 5, 2, yaw + 1.3f);
+        AddFacetedBlob(mb, new Vector3(wx, baseY + h * 0.36f, wz), r, h * 0.74f, 6, 2, yaw);
+        AddFacetedBlob(mb, new Vector3(wx + Mathf.Cos(yaw) * 0.20f, baseY + h * 0.28f, wz + Mathf.Sin(yaw) * 0.20f), r * 0.68f, h * 0.56f, 5, 2, yaw + 1.3f);
+    }
+
+    // Dense knee-to-waist crossed grass blades batched per chunk (ShadowCastingMode.Off, non-blocking).
+    static void AddTallGrassCell(CaveMap nav, int x, int z, int mapSeed, MeshBuilder mbA, MeshBuilder mbB)
+    {
+        var (wx, wz) = nav.CellToWorld(x, z);
+        float cell = nav.CellSize;
+        int count = ForestGameTuning.TallGrassTuftsPerCell;
+        int cols = 3, rows = 2;
+
+        for (int t = 0; t < count; t++)
+        {
+            int gx = t % cols;
+            int gz = t / cols;
+            int salt = x * 193 + z * 389 + t * 53;
+            float jx = (gx + 0.15f + 0.70f * Hash01(salt + 7, mapSeed)) / cols - 0.5f;
+            float jz = (gz + 0.15f + 0.70f * Hash01(salt + 19, mapSeed)) / rows - 0.5f;
+            float tx = wx + jx * cell * 0.92f;
+            float tz = wz + jz * cell * 0.92f;
+            float baseY = (nav.Relief ? Relief.GroundHeight(nav, tx, tz) : 0f) - ForestGameTuning.TallGrassBaseSink;
+
+            float height = Mathf.Lerp(ForestGameTuning.TallGrassMinHeight, ForestGameTuning.TallGrassMaxHeight, Hash01(salt + 31, mapSeed));
+            float halfW = ForestGameTuning.TallGrassBladeHalfWidth * Mathf.Lerp(0.85f, 1.20f, Hash01(salt + 47, mapSeed));
+            float yaw = Hash01(salt + 61, mapSeed) * Mathf.PI;
+            float lean = (Hash01(salt + 79, mapSeed) - 0.5f) * 2f * ForestGameTuning.TallGrassTipLean;
+            var mb = ((x + z + t) & 1) == 0 ? mbA : mbB;
+
+            for (int b = 0; b < 2; b++)
+            {
+                float a = yaw + b * (Mathf.PI * 0.5f);
+                float cx = Mathf.Cos(a), cz = Mathf.Sin(a);
+                float nx = -cz, nz = cx;
+                Vector3 pL = new Vector3(tx - cx * halfW, baseY, tz - cz * halfW);
+                Vector3 pR = new Vector3(tx + cx * halfW, baseY, tz + cz * halfW);
+                Vector3 tip = new Vector3(tx + nx * lean, baseY + height, tz + nz * lean);
+                Vector3 nFront = new Vector3(nx * 0.35f, 0.94f, nz * 0.35f).normalized;
+                Vector3 nBack = new Vector3(-nx * 0.35f, 0.94f, -nz * 0.35f).normalized;
+
+                mb.Tri(mb.Add(pL, Vector2.zero, nFront), mb.Add(tip, Vector2.up, nFront), mb.Add(pR, Vector2.right, nFront));
+                mb.Tri(mb.Add(pR, Vector2.right, nBack), mb.Add(tip, Vector2.up, nBack), mb.Add(pL, Vector2.zero, nBack));
+            }
+        }
+    }
+
+    // Steep rocky crag bank filling unwalkable Cliff cells so drops clearly read as impassable.
+    static void AddCliffCell(ForestMap map, int x, int z, int mapSeed, Palette pal, Func<Material, MeshBuilder> bucket)
+    {
+        var nav = map.Nav;
+        var (wx, wz) = nav.CellToWorld(x, z);
+        float centerY = nav.Relief ? Relief.GroundHeight(nav, wx, wz) : 0f;
+        float minNbY = centerY, maxNbY = centerY;
+        float slopeX = 0f, slopeZ = 0f;
+
+        for (int d = 0; d < Dir4.Length; d++)
+        {
+            int nx = x + Dir4[d].dx, nz = z + Dir4[d].dz;
+            if (!nav.InBounds(nx, nz)) continue;
+            var (nwx, nwz) = nav.CellToWorld(nx, nz);
+            float ny = nav.Relief ? Relief.GroundHeight(nav, nwx, nwz) : 0f;
+            if (ny < minNbY) minNbY = ny;
+            if (ny > maxNbY) maxNbY = ny;
+            float diff = centerY - ny;
+            slopeX += Dir4[d].dx * diff;
+            slopeZ += Dir4[d].dz * diff;
+        }
+
+        float h0 = Hash01(x * 83 + z * 29, mapSeed);
+        float h1 = Hash01(x * 47 + z * 97, mapSeed);
+        float wallBot = minNbY - ForestGameTuning.CliffFaceSink;
+        float wallTop = Math.Max(maxNbY, centerY) + Mathf.Lerp(ForestGameTuning.CliffRimMinHeight, ForestGameTuning.CliffRimMaxHeight, h0);
+        float wallH = Math.Max(ForestGameTuning.CliffMinBankHeight, wallTop - wallBot);
+        float yaw = Mathf.Abs(slopeX) + Mathf.Abs(slopeZ) > 0.05f
+            ? Mathf.Atan2(slopeX, slopeZ)
+            : h1 * Mathf.PI * 2f;
+
+        var mbMain = bucket(((x + z + mapSeed) & 1) == 0 ? pal.RockA : pal.RockB);
+        var mbAccent = bucket(((x + z + mapSeed) & 1) == 0 ? pal.RockB : pal.Stone);
+        AddFacetedBlob(mbMain, new Vector3(wx, wallBot + wallH * 0.5f, wz), ForestGameTuning.CliffRockRadius * Mathf.Lerp(0.95f, 1.12f, h1), wallH, 7, 4, yaw);
+
+        Vector3 dirZ = new Vector3(Mathf.Sin(yaw), 0f, Mathf.Cos(yaw));
+        Vector3 dirX = new Vector3(dirZ.z, 0f, -dirZ.x);
+        float slabH = wallH * Mathf.Lerp(0.76f, 0.92f, h0);
+        Vector3 slabCenter = new Vector3(wx, wallBot + slabH * 0.5f, wz) + dirZ * (0.12f * nav.CellSize);
+        AddBox(mbAccent, slabCenter, dirX, dirZ, Vector3.up,
+            ForestGameTuning.CliffSlabWidth, slabH, ForestGameTuning.CliffSlabDepth, 0.45f);
     }
 
     // ---------- Procedural pickup markers ----------
@@ -5475,7 +5672,7 @@ public static class ForestVisuals
         {
             var p = run.Pickups[i];
             var (wx, wz) = map.Nav.CellToWorld(p.Position.X, p.Position.Z);
-            var pos = new Vector3(wx, 0f, wz);
+            var pos = new Vector3(wx, map.Nav.Relief ? Relief.GroundHeight(map.Nav, wx, wz) : 0f, wz);
             var go = BuildPickupMarker(map, p, i, style, pos);
             go.transform.SetParent(pickupsRoot.transform, true);
             visuals[i] = go;

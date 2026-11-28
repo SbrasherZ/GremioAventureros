@@ -65,8 +65,7 @@ public partial class ArenaBootstrap
         var at = Dragged.transform.position;
         var off = new Vector3(at.x - from.x, 0, at.z - from.z);
         if (off.magnitude <= OutingTuning.DragDistance) return;
-        var to = from + off.normalized * OutingTuning.DragDistance;
-        to.y = 0;
+        var to = OnGround(from + off.normalized * OutingTuning.DragDistance);
         Dragged.DragTo(Clamp(to, ArenaPlayer.Radius, at));
         if (FlatDistance(from, Dragged.transform.position) > OutingTuning.InteractRange * 1.5f) DropDragged();
     }

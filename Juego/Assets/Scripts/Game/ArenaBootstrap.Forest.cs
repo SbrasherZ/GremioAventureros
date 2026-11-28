@@ -10,9 +10,10 @@ using UnityEngine.Rendering;
 public sealed partial class ArenaBootstrap
 {
     const string ForestBiomeName = "forest";
+    const string MeadowBiomeName = "meadow";
     const string PickupBarId = "player.pickup";
     const string FellBarId = "player.fell";
-    static readonly string[] PlaceTagPriority = { "fort", "farm", "river", "path", "stream", "clearing", "trees" };
+    static readonly string[] PlaceTagPriority = { "fort", "mill", "farm", "ruins", "river", "meadow", "path", "stream", "clearing", "trees" };
     static readonly (int dx, int dz)[] ForestDir8 =
     {
         (1, 0), (-1, 0), (0, 1), (0, -1),
@@ -26,6 +27,7 @@ public sealed partial class ArenaBootstrap
     public ErrandRun ForestRun { get; private set; }
     public ErrandOutcome ForestOutcome { get; private set; }
     public bool InForestOuting => !InCrypt && ForestMap != null && IsForestOuting(ActiveOuting);
+    public bool InMeadowOuting => InForestOuting && IsMeadowBiome(ActiveOuting?.Errand?.Biome);
     public bool ForestIsNight => ActiveOuting?.Errand?.Night ?? false;
     public string ForestZonePlace { get; private set; }
     public Vector3 ForestEntranceWorld => forestEntranceWorld;
@@ -66,8 +68,13 @@ public sealed partial class ArenaBootstrap
     int felledTreeCount;
     int sessionWoodcuttingExperience;
 
+    static bool IsMeadowBiome(string biome) =>
+        string.Equals(biome, MeadowBiomeName, StringComparison.OrdinalIgnoreCase);
+
     static bool IsForestOuting(Outing o) =>
-        o?.Errand != null && string.Equals(o.Errand.Biome, ForestBiomeName, StringComparison.OrdinalIgnoreCase);
+        o?.Errand != null
+        && (string.Equals(o.Errand.Biome, ForestBiomeName, StringComparison.OrdinalIgnoreCase)
+            || IsMeadowBiome(o.Errand.Biome));
 
     public static ErrandLibrary GetErrandLibrary()
     {
@@ -87,7 +94,7 @@ public sealed partial class ArenaBootstrap
         openedCryptSecretsByZoneSeed.Clear();
     }
 
-    public static Outing BuildForestTestOuting(int seed, List<ErrandZone> zones = null)
+    public static Outing BuildForestTestOuting(int seed, List<ErrandZone> zones = null, string biome = ForestBiomeName)
     {
         var lib = GetErrandLibrary();
         var targetZones = zones ?? sessionErrandZones;
@@ -98,7 +105,7 @@ public sealed partial class ArenaBootstrap
             int rollSeed = unchecked(seed + attempt * ForestGameTuning.RollSeedStep);
             var probeZones = CloneZones(targetZones);
             var trial = lib.Roll(Rank.F, rollSeed, probeZones);
-            if (trial != null && string.Equals(trial.Biome, ForestBiomeName, StringComparison.OrdinalIgnoreCase))
+            if (trial != null && string.Equals(trial.Biome, biome, StringComparison.OrdinalIgnoreCase))
             {
                 errand = lib.Roll(Rank.F, rollSeed, targetZones);
                 break;
@@ -114,7 +121,7 @@ public sealed partial class ArenaBootstrap
                 var maps = lib.CompatibleMaps(tpl.Id);
                 for (int m = 0; m < maps.Count; m++)
                 {
-                    if (!string.Equals(maps[m].Biome, ForestBiomeName, StringComparison.OrdinalIgnoreCase)) continue;
+                    if (!string.Equals(maps[m].Biome, biome, StringComparison.OrdinalIgnoreCase)) continue;
                     errand = lib.Generate(tpl.Id, Rank.F, seed, targetZones);
                     break;
                 }
@@ -122,7 +129,7 @@ public sealed partial class ArenaBootstrap
             }
         }
         if (errand == null)
-            throw new InvalidOperationException("No rank F forest errand template available.");
+            throw new InvalidOperationException($"No rank F {biome} errand template available.");
 
         var warrior = new Adventurer("Bram", Rank.F) { Class = AdventurerClass.Warrior, Level = ForestGameTuning.TestCompanionLevel };
         var marksman = new Adventurer("Lira", Rank.F) { Class = AdventurerClass.Marksman, Level = ForestGameTuning.TestCompanionLevel };
@@ -139,6 +146,19 @@ public sealed partial class ArenaBootstrap
         Outing.PendingReturn = null;
         string title = string.IsNullOrWhiteSpace(outing.Errand?.Title) ? "Encargo de bosque" : outing.Errand.Title;
         SceneSwitch.Load(SceneName, Boot, title, "Preparando el bosque…");
+    }
+
+    public static Outing BuildMeadowTestOuting(int seed, List<ErrandZone> zones = null) =>
+        BuildForestTestOuting(seed, zones, MeadowBiomeName);
+
+    public static void StartMeadowTestOuting(int seed)
+    {
+        var outing = BuildMeadowTestOuting(seed, sessionErrandZones);
+        Time.timeScale = 1f;
+        Outing.Current = outing;
+        Outing.PendingReturn = null;
+        string title = string.IsNullOrWhiteSpace(outing.Errand?.Title) ? "Encargo de pradera" : outing.Errand.Title;
+        SceneSwitch.Load(SceneName, Boot, title, "Preparando la pradera…");
     }
 
     static List<ErrandZone> CloneZones(List<ErrandZone> source)
@@ -198,7 +218,9 @@ public sealed partial class ArenaBootstrap
 
         var errandMap = lib.FindMap(errand.Zone?.MapId ?? errand.MapId);
         int terrainSeed = errand.Zone != null ? errand.Zone.Seed : errand.Seed;
-        ForestMap = ForestGenerator.Generate(errandMap?.Provides, terrainSeed);
+        ForestMap = IsMeadowBiome(errand.Biome)
+            ? MeadowGenerator.Generate(errandMap?.Provides, terrainSeed)
+            : ForestGenerator.Generate(errandMap?.Provides, terrainSeed);
         Cave = ForestMap.Nav;
         ForestRun = new ErrandRun(errand, ForestMap, outing.Seed);
         ForestZonePlace = ResolveZonePlaceName(lib, errandMap, errand.Zone);
@@ -209,7 +231,7 @@ public sealed partial class ArenaBootstrap
         var entrances = ForestMap.SpotsOf(ForestSpotKind.Entrance);
         var entCell = entrances.Count > 0 ? (entrances[0].X, entrances[0].Z) : Cave.Entrance;
         var (ex, ez) = Cave.CellToWorld(entCell.X, entCell.Z);
-        forestEntranceWorld = new Vector3(ex, 0f, ez);
+        forestEntranceWorld = OnGround(ex, ez);
 
         float yaw = OpenestYaw(forestEntranceWorld);
         var facing = Quaternion.Euler(0f, yaw, 0f);
@@ -306,8 +328,9 @@ public sealed partial class ArenaBootstrap
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.Linear;
             RenderSettings.fogColor = ForestGameTuning.DayFogColor;
-            RenderSettings.fogStartDistance = ForestGameTuning.DayFogStart;
-            RenderSettings.fogEndDistance = ForestGameTuning.DayFogEnd;
+            bool relief = ForestMap?.Nav != null && ForestMap.Nav.Relief;
+            RenderSettings.fogStartDistance = relief ? ForestGameTuning.MeadowDayFogStart : ForestGameTuning.DayFogStart;
+            RenderSettings.fogEndDistance = relief ? ForestGameTuning.MeadowDayFogEnd : ForestGameTuning.DayFogEnd;
 
             if (Player && Player.View)
             {
@@ -373,7 +396,7 @@ public sealed partial class ArenaBootstrap
                 if (!fireCells.Contains((cx, cz)))
                 {
                     var (wx, wz) = Cave.CellToWorld(cx, cz);
-                    var p = new Vector3(wx, 0f, wz);
+                    var p = OnGround(wx, wz);
                     bool interior = Cave.Walkable(cx - 1, cz) && Cave.Walkable(cx + 1, cz) && Cave.Walkable(cx, cz - 1) && Cave.Walkable(cx, cz + 1);
                     if (interior) openCells.Add(p);
                     else edgeCells.Add(p);
@@ -396,7 +419,7 @@ public sealed partial class ArenaBootstrap
                     {
                         if (!Cave.Walkable(x, z) || !InSpotRegion(x, z) || fireCells.Contains((x, z))) continue;
                         var (wx, wz) = Cave.CellToWorld(x, z);
-                        var p = new Vector3(wx, 0f, wz);
+                        var p = OnGround(wx, wz);
                         bool interior = Cave.Walkable(x - 1, z) && Cave.Walkable(x + 1, z) && Cave.Walkable(x, z - 1) && Cave.Walkable(x, z + 1);
                         if (interior) openCells.Add(p);
                         else edgeCells.Add(p);
@@ -425,7 +448,7 @@ public sealed partial class ArenaBootstrap
             var candidates = CandidatesFor(target, out int chamberId);
             var used = usedBySpot[(target.X, target.Z)];
             var (cx, cz) = Cave.CellToWorld(target.X, target.Z);
-            var fallback = Clamp(new Vector3(cx, 0f, cz), 0.6f);
+            var fallback = Clamp(OnGround(cx, cz), 0.6f);
             var pos = PickForestEnemySpot(candidates, used) ?? fallback;
             used.Add(pos);
 
@@ -697,7 +720,7 @@ public sealed partial class ArenaBootstrap
             var (wx, wz) = Cave.CellToWorld(prop.X, prop.Z);
             activeFellPropIndex = target;
             fellStartPos = Player.transform.position;
-            fellTreeWorld = new Vector3(wx, 0f, wz);
+            fellTreeWorld = OnGround(wx, wz);
             fellHoldTime = 0f;
             fellDuration = FellingRules.FellSeconds(PlayerWoodcuttingLevel);
             nextAxeSoundAt = Time.time;
@@ -743,7 +766,7 @@ public sealed partial class ArenaBootstrap
         if (!FellingRules.IsFellable(prop)) return false;
 
         var (wx, wz) = Cave.CellToWorld(prop.X, prop.Z);
-        var treeWorld = new Vector3(wx, 0f, wz);
+        var treeWorld = OnGround(wx, wz);
 
         // shortcut: felled tree cell stays non-walkable in ForestMap.Nav (stump blocks movement like the trunk did).
         if (forestTreeVisuals != null)
@@ -821,16 +844,23 @@ public sealed partial class ArenaBootstrap
         if (cells.Count == 0) return;
 
         var searchCell = Cave.NearestWalkable(treeX, treeZ, 2);
-        Vector3 searchPos = searchCell.HasValue
-            ? new Vector3(Cave.CellToWorld(searchCell.Value.X, searchCell.Value.Z).X, 0f, Cave.CellToWorld(searchCell.Value.X, searchCell.Value.Z).Z)
-            : treeWorld;
+        Vector3 searchPos;
+        if (searchCell.HasValue)
+        {
+            var (swx, swz) = Cave.CellToWorld(searchCell.Value.X, searchCell.Value.Z);
+            searchPos = OnGround(swx, swz);
+        }
+        else
+        {
+            searchPos = treeWorld;
+        }
 
         int spawned = 0;
         for (int i = 0; i < cells.Count; i++)
         {
             var (cx, cz) = cells[i];
             var (wx, wz) = Cave.CellToWorld(cx, cz);
-            var spawnPos = new Vector3(wx, 0f, wz);
+            var spawnPos = OnGround(wx, wz);
             var toTree = searchPos - spawnPos;
             float yaw = toTree.sqrMagnitude > 1e-4f ? Mathf.Atan2(toTree.x, toTree.z) * Mathf.Rad2Deg : 0f;
             var spec = FellingRules.CreateWolfSpec(wolfRng);
@@ -882,7 +912,7 @@ public sealed partial class ArenaBootstrap
 
         string desc = FormatItemCount(pk.ItemId, pk.Units);
         var (wx, wz) = Cave.CellToWorld(pk.Position.X, pk.Position.Z);
-        Floating(new Vector3(wx, 0.8f, wz), $"+{desc}", ForestGameTuning.PickupBarColor);
+        Floating(OnGround(wx, wz, 0.8f), $"+{desc}", ForestGameTuning.PickupBarColor);
         Note($"{(IsGatherItem(pk.ItemId) ? "Juntado" : "Recogido")}: {desc}");
         CancelForestPickup(requireRelease: true);
         return true;
@@ -1052,7 +1082,7 @@ public sealed partial class ArenaBootstrap
         string payLine = isTest
             ? $"Paga: {Currency.Format(ForestOutcome.Pay)} (de prueba, no se cobra)"
             : $"Paga: {Currency.Format(ForestOutcome.Pay)}";
-        string footerLine = isTest ? "J: otro encargo · K: volver" : "Enter / K: volver al gremio";
+        string footerLine = isTest ? "J: bosque · M: pradera · K: volver" : "Enter / K: volver al gremio";
 
         float titleH = Mathf.Ceil(UiTheme.WindowTitle.CalcHeight(new GUIContent(errand.Title), innerW));
         float resH = Mathf.Ceil(big.CalcHeight(new GUIContent(resultLabel), innerW));

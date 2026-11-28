@@ -18,6 +18,32 @@ namespace AdventurersGuild.Core.Tests
         }
 
         [Test]
+        public void MeadowTemplatesPlaceEveryBringGoalAndItsBuilding()
+        {
+            var lib = RealLibrary();
+            int checkedRuns = 0;
+            foreach (var template in lib.Templates)
+                for (int seed = 0; seed < 40; seed++)
+                {
+                    var errand = lib.Generate(template.Id, template.Ranks[0], seed);
+                    if (errand.Biome != "meadow") continue;
+                    var provides = lib.FindMap(errand.MapId).Provides;
+                    var map = MeadowGenerator.Generate(provides, errand.Zone.Seed, out bool valid, out _);
+                    string ctx = $"{template.Id} {errand.MapId} seed={seed}";
+                    Assert.IsTrue(valid, ctx);
+                    if (provides.Contains("mill")) Assert.AreEqual(FarmSiteKind.Mill, map.FarmSite, ctx);
+                    if (provides.Contains("wagon")) Assert.AreEqual(ClearingSiteKind.WreckedWagon, map.ClearingSite, ctx);
+                    var run = new ErrandRun(errand, map, seed);
+                    for (int i = 0; i < run.Pickups.Count; i++) run.Take(i);
+                    for (int g = 0; g < errand.Goals.Count; g++)
+                        if (errand.Goals[g].Kind == ErrandGoalKind.Bring)
+                            Assert.AreEqual(errand.Goals[g].Count, run.Done[g], ctx);
+                    checkedRuns++;
+                }
+            Assert.Greater(checkedRuns, 0);
+        }
+
+        [Test]
         public void ForestTemplatesCompleteAllGoalsAcross100Seeds()
         {
             var lib = RealLibrary();

@@ -97,7 +97,7 @@ public sealed class CombatFx : MonoBehaviour
         if (!this || radius <= 0f || duration <= 0f) return;
         var m = Marker(transform);
         Tint(m, color);
-        m.position = new Vector3(at.x, 0.03f, at.z);
+        m.position = new Vector3(at.x, at.y + 0.03f, at.z);
         m.localScale = Vector3.one * radius;
         m.gameObject.SetActive(true);
         groundPools.Add(new GroundPoolState { Marker = m, Left = duration });

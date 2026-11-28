@@ -365,8 +365,8 @@ public sealed partial class ArenaBootstrap
                     : "T: antorcha · E: subir / secreto · Ctrl: sigilo · H: controles · K: volver")
                 : InForestOuting
                     ? (ForestIsNight
-                        ? "T: antorcha · E: recoger / cripta / volver · Ctrl: sigilo · J: otro encargo · H: controles · K: volver"
-                        : "E: recoger / cripta / volver · Ctrl: sigilo · J: otro encargo · H: controles · K: volver")
+                        ? "T: antorcha · E: recoger / cripta / volver · Ctrl: sigilo · J: bosque · M: pradera · H: controles · K: volver"
+                        : "E: recoger / cripta / volver · Ctrl: sigilo · J: bosque · M: pradera · H: controles · K: volver")
                     : "T: antorcha · E: interactuar · Ctrl: sigilo · H: controles · K: abandonar");
             Vector2 cSize = UiTheme.WindowSmall.CalcSize(caveContent);
             float padH = Mathf.Round(8f * s), padV = Mathf.Round(3f * s);
@@ -386,10 +386,10 @@ public sealed partial class ArenaBootstrap
                 + (InCrypt
                     ? "E: subir por la escalera / abrir pasaje secreto\nT: antorcha" + (InStandaloneCrypt ? " · L: otra cripta (siguiente rareza)" : "") + "\nH: controles · Tab: números\nC: personaje (nivel y estadísticas)\nEsc: soltar el ratón · K: volver al gremio"
                     : InForestOuting
-                        ? "E: juntar / recoger · bajar en el mausoleo · volver al gremio\nJ: encargo de bosque (prueba)" + (ForestIsNight ? " · T: antorcha" : "") + "\nH: controles · Tab: números\nC: personaje (nivel y estadísticas)\nEsc: soltar el ratón · K: volver al gremio"
+                        ? "E: juntar / recoger · bajar en el mausoleo · volver al gremio\nJ: encargo de bosque · M: encargo de pradera (prueba)" + (ForestIsNight ? " · T: antorcha" : "") + "\nH: controles · Tab: números\nC: personaje (nivel y estadísticas)\nEsc: soltar el ratón · K: volver al gremio"
                         : ActiveOuting != null
                             ? "E: hoguera / cofre / núcleo / pasaje / minar veta\nT: antorcha · H: controles\nTab: números\nC: personaje (nivel y estadísticas)\nEsc: soltar el ratón · K: abandonar salida (vuelve al tablón)"
-                            : "F1 un slime · F2 tres slimes · F3 goblins\nF4 lobos · F5 mixta · G mixta nueva · F6 jefe · F7 chamán\nR: reiniciar oleada · Tab: números · H: controles\nV: duelo de aventureros (repetir: otro)\nB: Duelo con habilidades (repetir: otro)\nP: aliados · J: encargo de bosque · L: cripta (prueba)\nC: personaje (nivel y estadísticas)\nEsc: soltar el ratón · K: volver al gremio");
+                            : "F1 un slime · F2 tres slimes · F3 goblins\nF4 lobos · F5 mixta · G mixta nueva · F6 jefe · F7 chamán\nR: reiniciar oleada · Tab: números · H: controles\nV: duelo de aventureros (repetir: otro)\nB: Duelo con habilidades (repetir: otro)\nP: aliados · J: encargo de bosque · M: pradera (prueba) · L: cripta (prueba)\nC: personaje (nivel y estadísticas)\nEsc: soltar el ratón · K: volver al gremio");
 
             float titleH = UiTheme.WindowTitle.CalcHeight(new GUIContent("[ Controles ]"), innerW);
             float subH = UiTheme.WindowSmall.CalcHeight(new GUIContent("ARENA DE COMBATE (prototipo)"), innerW);

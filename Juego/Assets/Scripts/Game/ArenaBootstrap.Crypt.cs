@@ -178,7 +178,7 @@ public sealed partial class ArenaBootstrap
         }
 
         var (wx, wz) = ForestMap.Nav.CellToWorld(doorCell.X, doorCell.Z);
-        forestMausoleumDoorWorld = new Vector3(wx, 0f, wz);
+        forestMausoleumDoorWorld = OnGround(wx, wz);
         forestMausoleumOutwardYaw = mausoleum.Turn;
         hasForestMausoleumDoor = true;
     }

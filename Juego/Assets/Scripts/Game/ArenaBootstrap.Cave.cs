@@ -1251,6 +1251,11 @@ public sealed partial class ArenaBootstrap
     public bool HasClearSight(Vector3 from, Vector3 to) =>
         Cave == null || CaveNav.ClearSight(Cave, from.x, from.z, to.x, to.z);
 
+    public bool CanSpot(Vector3 observer, Vector3 target) =>
+        ForestMap != null && ForestMap.Nav == Cave // the forest stays loaded, suspended, while in its crypt
+            ? CaveNav.CanSpot(ForestMap, observer.x, observer.z, target.x, target.z)
+            : HasClearSight(observer, target);
+
     public float WaterFactorAt(Vector3 position)
     {
         if (Cave == null) return 1f;
@@ -1748,8 +1753,9 @@ public sealed partial class ArenaBootstrap
                 if (!Cave.Walkable(x, z)) continue;
                 if (cid >= 0 && Cave.ChamberAt(x, z) != cid) continue;
                 var (wx, wz) = Cave.CellToWorld(x, z);
-                var cand = new Vector3(wx, 0, wz);
-                float dSq = (cand - playerPos).sqrMagnitude;
+                var cand = OnGround(wx, wz);
+                float dx = cand.x - playerPos.x, dz = cand.z - playerPos.z;
+                float dSq = dx * dx + dz * dz;
                 if (dSq > bestDistSq) { bestDistSq = dSq; best = cand; }
             }
         }

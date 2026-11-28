@@ -1,0 +1,130 @@
+{
+  "Objects": [
+    { "Id": "fardo_lana", "One": "fardo de lana", "Many": "fardos de lana", "Rarity": 0, "Needs": [] },
+    { "Id": "atado_lino", "One": "atado de lino", "Many": "atados de lino", "Rarity": 0, "Needs": [] }
+  ],
+  "Maps": [
+    { "Id": "pradera_lomas", "Biome": "meadow", "Provides": ["meadow", "path", "clearing", "ruins", "rocks", "herbs"] },
+    { "Id": "pradera_granja", "Biome": "meadow", "Provides": ["meadow", "farm", "path", "clearing", "herbs"] },
+    { "Id": "pradera_molino", "Biome": "meadow", "Provides": ["meadow", "mill", "farm", "path", "clearing"] },
+    { "Id": "pradera_camino", "Biome": "meadow", "Provides": ["meadow", "path", "wagon", "clearing", "rocks"] },
+    { "Id": "pradera_arroyo", "Biome": "meadow", "Provides": ["meadow", "stream", "path", "herbs", "rocks", "clearing"] }
+  ],
+  "Places": [
+    { "Tag": "meadow", "Name": "praderas de {root}" },
+    { "Tag": "ruins", "Name": "ruinas de {root}" },
+    { "Tag": "mill", "Name": "molino de {root}" }
+  ],
+  "Errands": [
+    {
+      "Id": "rebano_loma",
+      "Type": "hunt",
+      "Ranks": "F",
+      "Night": false,
+      "Signers": ["familia_ortiz"],
+      "Needs": ["meadow"],
+      "Distances": ["medium"],
+      "Pay": 1.2,
+      "Enemies": [
+        { "Species": "wolf", "At": "patrol", "Min": 1, "Max": 2 },
+        { "Species": "wolf", "At": "camp", "Min": 3, "Max": 5 }
+      ],
+      "Goals": [
+        { "Do": "clear", "Target": "patrol" },
+        { "Do": "clear", "Target": "camp" },
+        { "Do": "bring", "Item": "fardo_lana", "Min": 3, "Max": 3 }
+      ],
+      "Titles": [
+        "El rebaño de la loma",
+        "Lobos en las {@meadow}",
+        "Ovejas que no vuelven"
+      ],
+      "Bodies": [
+        "Tres noches seguidas faltan ovejas. Los lobos suben desde la hondonada de {@zone}; si van, no se dejen ver en la cresta. Traigan además {fardo_lana} que quedaron tirados.",
+        "Perdimos medio rebaño en las {@meadow} y ya nadie quiere pastorear. Acaben con la patrulla y con su guarida, y recojan {fardo_lana} de la esquila que dejamos al huir.",
+        "La manada baja a plena luz y se esconde en el pasto alto. Límpienla entera y vuelvan con {fardo_lana}, que es lo que nos queda para pagar el invierno."
+      ]
+    },
+    {
+      "Id": "molino_tomado",
+      "Type": "hunt",
+      "Ranks": "F",
+      "Night": false,
+      "Signers": ["molinero_tomas"],
+      "Needs": ["meadow", "mill"],
+      "Distances": ["near", "medium"],
+      "Pay": 1.2,
+      "Enemies": [
+        { "Species": "goblin", "At": "patrol", "Min": 1, "Max": 2 },
+        { "Species": "goblin", "At": "camp", "Min": 3, "Max": 5 }
+      ],
+      "Goals": [
+        { "Do": "clear", "Target": "camp" },
+        { "Do": "bring", "Item": "saco_grano", "Min": 2, "Max": 4 }
+      ],
+      "Titles": [
+        "El molino tomado",
+        "Goblins junto al {@mill}",
+        "Las aspas paradas"
+      ],
+      "Bodies": [
+        "Unos goblins se instalaron cerca del {@mill} y no puedo ni abrir la puerta. Échenlos de su campamento y recuperen {saco_grano} antes de que se pudran.",
+        "Hace días que el {@mill} no muele porque esas alimañas esperan entre la hierba a quien se acerca. Limpien su escondite y traigan {saco_grano}.",
+        "Me robaron el grano del pueblo entero y lo guardan en su guarida. Quien la vacíe y me devuelva {saco_grano} se gana el agradecimiento de todos."
+      ]
+    },
+    {
+      "Id": "carreta_volcada",
+      "Type": "recover",
+      "Ranks": "F",
+      "Night": false,
+      "Signers": ["mercader_bren"],
+      "Needs": ["meadow", "wagon"],
+      "Distances": ["medium", "far"],
+      "Pay": 1.2,
+      "Enemies": [
+        { "Species": "bandit", "At": "patrol", "Min": 1, "Max": 2 },
+        { "Species": "bandit", "At": "camp", "Min": 3, "Max": 4 }
+      ],
+      "Goals": [
+        { "Do": "bring", "Item": "carga_robada", "Min": 2, "Max": 4 }
+      ],
+      "Titles": [
+        "Carreta volcada en las {@meadow}",
+        "Fardos perdidos en el {@path}",
+        "La carga de la loma"
+      ],
+      "Bodies": [
+        "Me volcaron la carreta en el {@path} y los bandidos se llevaron la carga a su campamento. No hace falta pelearlos a todos: tráiganme {carga_robada}.",
+        "En campo abierto se ve venir a cualquiera desde lejos, y a mí me vieron. Recuperen {carga_robada} sin que los descubran, o como puedan.",
+        "Abandoné la carreta entre las lomas de {@zone} cuando bajaron a rodearme. Necesito de vuelta {carga_robada} antes de la feria."
+      ]
+    },
+    {
+      "Id": "cosecha_lino",
+      "Type": "gather",
+      "Ranks": "F",
+      "Night": false,
+      "Signers": ["familia_ortiz", "herbolaria_marta"],
+      "Needs": ["meadow", "farm"],
+      "Distances": ["near", "medium"],
+      "Pay": 1.0,
+      "Enemies": [
+        { "Species": "wolf", "At": "patrol", "Min": 1, "Max": 2 }
+      ],
+      "Goals": [
+        { "Do": "bring", "Item": "atado_lino", "Min": 6, "Max": 8 }
+      ],
+      "Titles": [
+        "Cosecha de lino",
+        "Lino en las {@meadow}",
+        "Antes de que se pase el lino"
+      ],
+      "Bodies": [
+        "El lino está en su punto y los brazos no alcanzan. Recojan {atado_lino} en las {@meadow} antes de que el tiempo lo arruine.",
+        "Dejamos los atados repartidos por el campo cuando aparecieron los lobos y no hubo quien volviera. Traigan {atado_lino} y no se descuiden.",
+        "Para tejer vendas y sacos necesitamos fibra este mes. Junten {atado_lino} por los campos de {@zone}."
+      ]
+    }
+  ]
+}

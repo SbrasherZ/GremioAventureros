@@ -304,6 +304,11 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
             StartForestTestOuting(rng.Next(1, int.MaxValue));
             return;
         }
+        if ((!inOuting || (InForestOuting && ActiveOuting.IsTest)) && k.mKey.wasPressedThisFrame)
+        {
+            StartMeadowTestOuting(rng.Next(1, int.MaxValue));
+            return;
+        }
         if ((!inOuting || InCrypt) && k.lKey.wasPressedThisFrame)
         {
             Rarity nextRarity = InCrypt ? NextTestCryptRarity(CryptMap.Rarity) : Rarity.Common;
@@ -510,7 +515,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         foreach (var m in members) counts[(int)m.Class]++;
         var seen = new int[DuelRules.Classes.Length];
         var spawned = new ArenaEnemy[members.Length];
-        var playerFlat = new Vector3(Player.transform.position.x, 0, Player.transform.position.z);
+        var playerFlat = OnGround(Player.transform.position);
         var side = Player.transform.right;
         var forward = Player.Forward;
         for (int i = 0; i < members.Length; i++)
@@ -819,7 +824,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         if (Cave == null || chamberId < 0 || chamberId >= Cave.Chambers.Count) return;
         var ch = Cave.Chambers[chamberId];
         var (wx, wz) = Cave.CellToWorld(ch.X, ch.Z);
-        var centre = Clamp(new Vector3(wx, 0, wz), ArenaPlayer.Radius);
+        var centre = Clamp(OnGround(wx, wz), ArenaPlayer.Radius);
         var forward = Player.Forward;
         var side = Quaternion.Euler(0, Player.Yaw, 0) * Vector3.right;
         Player.PlaceAt(centre, Player.Yaw);
@@ -1105,6 +1110,11 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
     public void ReleaseToken(ArenaEnemy e) => tokens.Remove(e);
     public int TokensTaken => tokens.Count;
 
+    public float GroundY(float x, float z) => Cave != null && Cave.Relief ? Relief.GroundHeight(Cave, x, z) : 0f;
+    public float GroundY(Vector3 p) => GroundY(p.x, p.z);
+    public Vector3 OnGround(Vector3 p, float yOffset = 0f) => new Vector3(p.x, GroundY(p.x, p.z) + yOffset, p.z);
+    public Vector3 OnGround(float x, float z, float yOffset = 0f) => new Vector3(x, GroundY(x, z) + yOffset, z);
+
     public Vector3 Clamp(Vector3 p, float radius) =>
         Cave != null ? ClampCave(p, radius, false, Vector3.zero) : ClampSquare(p, radius);
 
@@ -1153,10 +1163,11 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         k.Shape(new Finish(CombatFx.Transparent(new Color(c.r, c.g, c.b, 0.55f), c * 0.6f), 1), k.Temp(ProceduralMesh.Lathe(new[] { new Vector2(1, 0), new Vector2(0.9f, 0.02f), new Vector2(0, 0.025f) }, 18)), Vector3.zero);
         var visual = k.Build("Charco");
         visual.transform.SetParent(go.transform, false);
-        go.transform.position = new Vector3(at.x, 0.01f, at.z);
+        var spot = OnGround(at);
+        go.transform.position = new Vector3(spot.x, spot.y + 0.01f, spot.z);
         go.transform.localScale = new Vector3(radius, 1, radius);
         CombatFx.Aura(go.transform, e, 0.5f, 0.2f);
-        puddles.Add(new Pool { At = at, Radius = radius, Element = e, Until = Time.time + 6, Visual = go });
+        puddles.Add(new Pool { At = spot, Radius = radius, Element = e, Until = Time.time + 6, Visual = go });
     }
 
     void UpdatePuddles()

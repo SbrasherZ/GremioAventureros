@@ -10,6 +10,7 @@ namespace AdventurersGuild.Core
         public const string StoneGatherTemplateId = "acopio_piedra";
         public const string HerbsResourceId = "hierbas";
         public const string ForestBiome = "forest";
+        public const string MeadowBiome = "meadow";
 
         public const double NpcPartialMargin = 0.20;
         public const double NpcPartialMin = 0.5;
@@ -21,11 +22,12 @@ namespace AdventurersGuild.Core
         public const double FullProgress = 1.0;
         public const double ZeroProgress = 0.0;
 
-        // Playable errand: rank F non-dungeon, non-ascension, non-personal board mission with a forest Errand.
+        // Playable errand: rank F non-dungeon, non-ascension, non-personal board mission with a forest or meadow Errand.
         public static bool IsPlayableErrand(Mission m) =>
             m != null && !m.IsDungeon && !m.IsAscension && !m.Personal
             && m.Rank == Rank.F && m.Errand != null
-            && string.Equals(m.Errand.Biome, ForestBiome, StringComparison.OrdinalIgnoreCase);
+            && (string.Equals(m.Errand.Biome, ForestBiome, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(m.Errand.Biome, MeadowBiome, StringComparison.OrdinalIgnoreCase));
 
         // Guild clock seconds that pass for a played errand: the longer of real time played and errand.Hours.
         public static double ElapsedOutingSeconds(Errand errand, double realSecondsPlayed)

@@ -157,10 +157,14 @@ public sealed class ArenaPlayer : MonoBehaviour
     float flightAlong;
     ScarSource knockSource;
 
+    const float BodyHalfHeight = 0.9f;
+    const float GroundRayStep = 0.25f;
+    const int GroundRayRefineSteps = 5;
+
     public static ArenaPlayer Create(ArenaBootstrap arena, Vector3 at, float yaw)
     {
         var go = new GameObject("Jugador");
-        go.transform.position = at + Vector3.up * 0.9f;
+        go.transform.position = arena ? arena.OnGround(at, BodyHalfHeight) : at + Vector3.up * BodyHalfHeight;
         var p = go.AddComponent<ArenaPlayer>();
         p.arena = arena;
         arena.EnemyKilled += p.OnEnemyKilled;
@@ -385,7 +389,7 @@ public sealed class ArenaPlayer : MonoBehaviour
     public void Teleport(Vector3 at)
     {
         body.enabled = false; // a CharacterController overwrites a plain transform move
-        transform.position = at + Vector3.up * 0.9f;
+        transform.position = arena ? arena.OnGround(at, BodyHalfHeight) : at + Vector3.up * BodyHalfHeight;
         body.enabled = true;
     }
 
@@ -991,8 +995,12 @@ public sealed class ArenaPlayer : MonoBehaviour
                 {
                     hitWall = true;
                     var clamped = arena.Clamp(transform.position, Radius, beforeAir);
-                    clamped.y = 0.9f;
-                    TeleportFlat(clamped);
+                    clamped.y = arena.GroundY(clamped) + BodyHalfHeight;
+                    MoveToGround(clamped);
+                }
+                else
+                {
+                    SnapToGround();
                 }
                 if (hitWall)
                 {
@@ -1354,7 +1362,7 @@ public sealed class ArenaPlayer : MonoBehaviour
     {
         float rangeFactor = Passives.SkillRangeFactor;
         float fxRadius = r.Shape == SkillShape.Ground ? r.Radius : r.Range * rangeFactor;
-        arena.Fx.AreaBurst(transform.position + Vector3.up * 0.05f, fxRadius);
+        arena.Fx.AreaBurst(arena.OnGround(transform.position, 0.05f), fxRadius);
         float baseSeconds = r.Sum(SkillEffectKind.Provoke);
         if (baseSeconds <= 0) baseSeconds = SkillTuning.ProvokeSeconds;
         float bonusSeconds = Passives.CommandSeconds;
@@ -1378,14 +1386,14 @@ public sealed class ArenaPlayer : MonoBehaviour
     void BlinkBehind(ArenaEnemy target)
     {
         var (bx, bz) = SkillRules.BehindSpot(target.transform.position.x, target.transform.position.z, target.Facing.x, target.Facing.z, target.Radius);
-        var dest = new Vector3(bx, transform.position.y, bz);
+        var dest = arena.OnGround(bx, bz, BodyHalfHeight);
         if (body.enabled) body.Move(dest - transform.position);
         else transform.position = dest;
         if (!arena.Inside(transform.position, Radius))
         {
             var clamped = arena.Clamp(transform.position, Radius);
-            clamped.y = transform.position.y;
-            TeleportFlat(clamped);
+            clamped.y = arena.GroundY(clamped) + BodyHalfHeight;
+            MoveToGround(clamped);
         }
         var toTarget = target.transform.position - transform.position;
         toTarget.y = 0;
@@ -1407,9 +1415,10 @@ public sealed class ArenaPlayer : MonoBehaviour
         if (!arena.Inside(transform.position, Radius))
         {
             var clamped = arena.Clamp(transform.position, Radius);
-            clamped.y = transform.position.y;
-            TeleportFlat(clamped);
+            clamped.y = arena.GroundY(clamped) + BodyHalfHeight;
+            MoveToGround(clamped);
         }
+        else SnapToGround();
         var look = target.transform.position - transform.position;
         look.y = 0;
         if (look.sqrMagnitude > 1e-6f) yaw = Mathf.Atan2(look.x, look.z) * Mathf.Rad2Deg;
@@ -1511,7 +1520,7 @@ public sealed class ArenaPlayer : MonoBehaviour
     void ApplyAllySkill(ArenaEnemy ally, SkillRecipe r, float healAmount)
     {
         string skillName = DisplayText.Skill(r);
-        Vector3 fxPos = ally ? ally.transform.position : transform.position;
+        Vector3 fxPos = ally ? ally.transform.position : arena.OnGround(transform.position);
         if (r.Shape != SkillShape.Ground) arena.Fx.AreaBurst(fxPos + Vector3.up * 0.1f, 0.9f);
         if (r.Has(SkillEffectKind.Heal))
         {
@@ -1557,11 +1566,43 @@ public sealed class ArenaPlayer : MonoBehaviour
         }
     }
 
-    // Where the crosshair's ray meets the floor (y = 0), at most max metres away on the flat; looking level or up: max ahead.
+    // Where the crosshair's ray meets the ground (terrain height when relief is active, else y = 0), at most max metres away on the flat.
     Vector3 GroundPoint(float max)
     {
         var f = cam.forward;
         float flat = new Vector2(f.x, f.z).magnitude;
+        if (arena && arena.Cave != null && arena.Cave.Relief)
+        {
+            if (flat < 1e-4f) return arena.OnGround(cam.position);
+            var horiz = Forward;
+            float slope = f.y / flat;
+            float prevD = 0f;
+            float startX = cam.position.x, startY = cam.position.y, startZ = cam.position.z;
+            for (float d = GroundRayStep; ; d += GroundRayStep)
+            {
+                float curD = Mathf.Min(d, max);
+                float px = startX + horiz.x * curD;
+                float pz = startZ + horiz.z * curD;
+                float rayY = startY + slope * curD;
+                if (rayY <= arena.GroundY(px, pz))
+                {
+                    float lo = prevD, hi = curD;
+                    for (int step = 0; step < GroundRayRefineSteps; step++)
+                    {
+                        float mid = (lo + hi) * 0.5f;
+                        float mx = startX + horiz.x * mid;
+                        float mz = startZ + horiz.z * mid;
+                        if (startY + slope * mid <= arena.GroundY(mx, mz)) hi = mid;
+                        else lo = mid;
+                    }
+                    float hit = (lo + hi) * 0.5f;
+                    return arena.OnGround(startX + horiz.x * hit, startZ + horiz.z * hit);
+                }
+                if (curD >= max) break;
+                prevD = curD;
+            }
+            return arena.OnGround(startX + horiz.x * max, startZ + horiz.z * max);
+        }
         float along = f.y < -1e-3f ? cam.position.y / -f.y * flat : max;
         var p = cam.position + Forward * Mathf.Min(max, along);
         p.y = 0;
@@ -1593,7 +1634,7 @@ public sealed class ArenaPlayer : MonoBehaviour
         if (r.Shape == SkillShape.Line && r.Resource == SkillResource.Ki)
             arena.Fx.FistRay(origin, Forward, r.Range * Passives.SkillRangeFactor, r.Radius);
         else if (r.Shape == SkillShape.Area && r.Has(SkillEffectKind.Slow))
-            arena.Fx.Dust(origin, 12);
+            arena.Fx.Dust(arena.OnGround(origin), 12);
         int hits = 0;
         ArenaEnemy nearest = null;
         float nearestDistance = float.MaxValue;
@@ -1965,7 +2006,7 @@ public sealed class ArenaPlayer : MonoBehaviour
         Reset(Action.Down);
         staggerLength = flight.GetUp * StatRules.Quickness(Stats);
         shake = Mathf.Max(shake, 0.3f);
-        arena.Fx.Dust(transform.position + Vector3.down * 0.9f, 8);
+        arena.Fx.Dust(arena.OnGround(transform.position), 8);
         TryInflictScar();
     }
 
@@ -2036,9 +2077,27 @@ public sealed class ArenaPlayer : MonoBehaviour
         if (arena.Cave != null)
         {
             var clamped = arena.Clamp(transform.position, Radius, before);
-            clamped.y = 0.9f;
-            if ((clamped - transform.position).sqrMagnitude > 1e-8f) TeleportFlat(clamped);
+            clamped.y = arena.GroundY(clamped) + BodyHalfHeight;
+            if ((clamped - transform.position).sqrMagnitude > 1e-8f) MoveToGround(clamped);
         }
+    }
+
+    void SnapToGround()
+    {
+        if (!arena || arena.Cave == null) return;
+        float targetY = arena.GroundY(transform.position) + BodyHalfHeight;
+        if (Mathf.Abs(transform.position.y - targetY) > 1e-5f)
+            MoveToGround(new Vector3(transform.position.x, targetY, transform.position.z));
+    }
+
+    void MoveToGround(Vector3 p)
+    {
+        if (body && body.enabled)
+        {
+            body.Move(p - transform.position);
+            if ((p - transform.position).sqrMagnitude <= 1e-6f) return;
+        }
+        TeleportFlat(p);
     }
 
     void TeleportFlat(Vector3 p)
@@ -2046,6 +2105,13 @@ public sealed class ArenaPlayer : MonoBehaviour
         body.enabled = false;
         transform.position = p;
         body.enabled = true;
+    }
+
+    // Runs after CrowdSystem (-500) and before FirstPersonBody (100) so horizontal crowd nudges never leave the player off the slope.
+    void LateUpdate()
+    {
+        if (arena && arena.Cave != null && arena.Cave.Relief)
+            SnapToGround();
     }
 
     // ---------- Body ----------
@@ -2116,10 +2182,9 @@ public sealed class ArenaPlayer : MonoBehaviour
         }
         if (cave)
         {
-            // shortcut: the cave is walked flat at y = 0; upgrade when slopes are built.
             var clamped = arena.Clamp(transform.position, Radius, before);
-            clamped.y = 0.9f;
-            if ((clamped - transform.position).sqrMagnitude > 1e-8f) TeleportFlat(clamped);
+            clamped.y = arena.GroundY(clamped) + BodyHalfHeight;
+            if ((clamped - transform.position).sqrMagnitude > 1e-8f) MoveToGround(clamped);
         }
         var step = transform.position - before;
         step.y = 0;
