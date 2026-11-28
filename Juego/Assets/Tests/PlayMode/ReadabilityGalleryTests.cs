@@ -93,6 +93,7 @@ public class ReadabilityGalleryTests : GuildSceneFixture
     IEnumerator Shot(string name)
     {
         yield return null;
+        yield return null; // notes size themselves from the previous repaint
         yield return new WaitForEndOfFrame();
         var tex = ScreenCapture.CaptureScreenshotAsTexture();
         File.WriteAllBytes(Path.Combine(Folder, name + ".png"), tex.EncodeToPNG());

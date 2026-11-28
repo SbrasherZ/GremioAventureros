@@ -159,8 +159,9 @@ namespace AdventurersGuild.Core
             if (PlayerGear.RoomFor(resource.Id) < units) return false;
 
             int unitCrown = ShowcaseCrownCost(resource);
-            long totalCrownLong = (long)unitCrown * units;
-            if (unitCrown <= 0 || totalCrownLong > int.MaxValue) return false;
+            if (unitCrown <= 0 || (long)unitCrown * units > int.MaxValue) return false;
+            int fromStock = FromStock(resource.Id, units); // the storeroom first, the Crown only for the rest
+            long totalCrownLong = (long)unitCrown * (units - fromStock);
 
             if (AdventurerMode)
             {
@@ -172,6 +173,7 @@ namespace AdventurersGuild.Core
                 int totalPrice = (int)totalPriceLong;
                 int margin = (int)(totalPriceLong - totalCrownLong);
                 if (PlayerGear.AddResource(resource.Id, units, resource.Rarity) != units) return false;
+                TakeStock(resource.Id, fromStock);
                 me.Copper -= totalPrice;
                 Copper += margin;
                 ShopIncomeToday += margin;
@@ -182,6 +184,7 @@ namespace AdventurersGuild.Core
                 int totalCrown = (int)totalCrownLong;
                 if (Copper < totalCrown) return false;
                 if (PlayerGear.AddResource(resource.Id, units, resource.Rarity) != units) return false;
+                TakeStock(resource.Id, fromStock);
                 Copper -= totalCrown;
                 return true;
             }

@@ -187,6 +187,33 @@ namespace AdventurersGuild.Core.Tests
             Assert.IsFalse(g.AcceptTrade(o), "it no longer has the wood");
         }
 
+        // Author, 2026-11-28: the guild sold wheat it did not have. The storeroom goes first; the Crown only fills the rest.
+        [Test]
+        public void ShowcaseSalesTakeTheStoreroomFirstAndOrderOnlyTheRest()
+        {
+            var g = NewGuild();
+            var wheat = g.Story.FindResource(NeedsTuning.WheatId);
+            int unitPrice = g.ShowcasePrice(wheat), unitCrown = g.ShowcaseCrownCost(wheat);
+            g.Stock[NeedsTuning.WheatId] = 3;
+            var cook = Add(g, "Mira", 1000, cook: true);
+            var o = g.NextTradeOffer(cook);
+            Assert.AreEqual(NeedsTuning.CookWheatBatch, o.Items[0].units);
+            Assert.AreEqual(3, g.FromStock(NeedsTuning.WheatId, o.Items[0].units));
+            Assert.IsTrue(g.AcceptTrade(o));
+            int income = 3 * unitPrice + (NeedsTuning.CookWheatBatch - 3) * (unitPrice - unitCrown);
+            Assert.AreEqual((0, 1000 + income, NeedsTuning.CookWheatBatch), (g.StockUnits, g.Copper, cook.Wheat));
+
+            // The player as an adventurer: same rule.
+            g.Stock[NeedsTuning.WheatId] = 2;
+            g.BossAtShop = true; // the shop is open
+            var me = Add(g, "Yo", 1000);
+            me.ViewerId = Guild.PlayerViewerId;
+            int till = g.Copper;
+            Assert.IsTrue(g.BuyFromShowcase(wheat, 3));
+            Assert.AreEqual((0, till + 2 * unitPrice + (unitPrice - unitCrown), 1000 - 3 * unitPrice),
+                (g.StockUnits, g.Copper, me.Copper));
+        }
+
         [Test]
         public void NpcsBuyNothingByThemselvesWhileTheBossHasToApprove()
         {

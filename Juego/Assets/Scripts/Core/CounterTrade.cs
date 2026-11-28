@@ -107,6 +107,10 @@ namespace AdventurersGuild.Core
             return Purchase(a, ShowcaseTuning.CookBookId, 1, price, ShowcaseTuning.BookCrownCost);
         }
 
+        // Units of a showcase sale the storeroom covers; the Crown supplies the rest.
+        public int FromStock(string id, int units) =>
+            Math.Max(0, Math.Min(units, id != null && Stock.TryGetValue(id, out int had) ? had : 0));
+
         static TradeOffer Purchase(Adventurer a, string id, int units, int price, int crownCost)
         {
             var o = new TradeOffer(a, false) { Price = price, Margin = Math.Max(0, price - crownCost) };
@@ -118,9 +122,15 @@ namespace AdventurersGuild.Core
         {
             var a = o.Adventurer;
             var (id, units) = o.Items[0];
+            // Author, 2026-11-28: what the storeroom holds goes first (the guild keeps all it is paid for it);
+            // only the rest is ordered from the Crown, which takes its cost out of the price.
+            int fromStock = FromStock(id, units);
+            TakeStock(id, fromStock);
+            int crownCost = (o.Price - o.Margin) / Math.Max(1, units) * (units - fromStock);
+            int income = Math.Max(0, o.Price - crownCost);
             a.Copper -= o.Price;
-            Copper += o.Margin;
-            ShopIncomeToday += o.Margin;
+            Copper += income;
+            ShopIncomeToday += income;
             if (id == ShowcaseTuning.CanteenId) a.EmptyCanteens += units;
             else if (id == NeedsTuning.WheatId) a.Wheat += units;
             else a.SetMainJobLevel(MainJob.Cook, 1);

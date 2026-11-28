@@ -44,7 +44,7 @@ public partial class GuildBootstrap : MonoBehaviour
     static readonly string[] DevTabNames = { "Números", "Aventureros", "Registro" };
     LogTab logTab = LogTab.Adventures;
     string logActorFilter;
-    Vector2 logScroll, adventurerScroll, leftPanelScroll, numbersScroll, npcSheetScroll, partyNoteScroll;
+    Vector2 logScroll, adventurerScroll, leftPanelScroll, numbersScroll, npcSheetScroll;
     static readonly string[] LogTabNames = { "Aventuras", "Comida y bebida", "Social", "Muertes", "Ventas", "Poblado" };
     string banner; // promotion of the guild, shown for a few seconds
     float bannerUntil;
@@ -2749,27 +2749,10 @@ public partial class GuildBootstrap : MonoBehaviour
         if (!showPartyNote || req == null || req.Party.Count == 0 || req.Mission == null) return;
         EnsurePartyNoteStyles();
 
-        float s = UiTheme.Scale;
-        float width = Mathf.Min(Mathf.Round(PartyNoteWidth * s), Screen.width - 40f);
-        float maxH = Screen.height - 40f;
-        GUILayout.BeginArea(new Rect(0f, 0f, Screen.width, Screen.height));
-        GUILayout.BeginVertical();
-        GUILayout.FlexibleSpace();
-        GUILayout.BeginHorizontal();
-        GUILayout.FlexibleSpace();
-        GUILayout.BeginVertical(noteBoxStyle, GUILayout.Width(width), GUILayout.MaxHeight(maxH));
-        partyNoteScroll = GUILayout.BeginScrollView(partyNoteScroll);
+        BeginCentredNote(PartyNoteKind);
         DrawPartyRequestContent(req, noteTitleStyle, noteHeadingStyle, noteTextStyle, noteButtonStyle,
             out bool approve, out bool waitMore, out bool reject);
-        GUILayout.Space(Mathf.Round(4f * s));
-        GUILayout.Label("Esc: cerrar sin decidir", noteHintStyle);
-        GUILayout.EndScrollView();
-        GUILayout.EndVertical();
-        GUILayout.FlexibleSpace();
-        GUILayout.EndHorizontal();
-        GUILayout.FlexibleSpace();
-        GUILayout.EndVertical();
-        GUILayout.EndArea();
+        EndCentredNote();
 
         if (approve && CanApproveRequest(req)) { ClosePartyNote(); Approve(req, true); }
         else if (waitMore) WaitForOneMore(req);

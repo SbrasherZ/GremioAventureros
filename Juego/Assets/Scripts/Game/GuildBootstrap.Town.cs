@@ -763,7 +763,12 @@ public partial class GuildBootstrap
         asker.Rest();
     }
 
-    Vector2 centredNoteScroll; // plot and trade notes: only one is open at a time
+    Vector2 centredNoteScroll; // party, plot and trade notes: only one is open at a time
+    // Content height per note (party, plot, trade), measured on the last repaint, so each note is as tall as what it holds.
+    readonly float[] centredNoteContentHeight = new float[3];
+    int centredNoteKind;
+    const int PartyNoteKind = 0, PlotNoteKind = 1, TradeNoteKind = 2;
+    const float UnmeasuredNoteHeight = 320f; // first frame of a note, before its rows were measured
 
     void DrawPlotNote()
     {
@@ -771,7 +776,7 @@ public partial class GuildBootstrap
         if (!showPlotNote || req == null) return;
         var plot = HasTerritory() ? territory.PlotByPlanId(req.PlotId) : null;
         if (plot == null) return;
-        BeginCentredNote();
+        BeginCentredNote(PlotNoteKind);
         DrawPlotRequestContent(req, noteTitleStyle, noteTextStyle, noteButtonStyle, out bool sell, out bool another, out bool cancel);
         EndCentredNote();
 
@@ -785,7 +790,7 @@ public partial class GuildBootstrap
         var req = ArrivedTradeRequest;
         if (!showTradeNote || req == null) return;
 
-        BeginCentredNote();
+        BeginCentredNote(TradeNoteKind);
         DrawTradeRequestContent(req, out bool accept, out bool refuse);
         float s = UiTheme.Scale;
         GUILayout.Space(Mathf.Round(4f * s));
@@ -798,27 +803,37 @@ public partial class GuildBootstrap
     }
 
     // A parchment note in the middle of the screen; EndCentredNote adds the Esc hint and closes it.
-    void BeginCentredNote()
+    void BeginCentredNote(int kind)
     {
+        centredNoteKind = kind;
         EnsurePartyNoteStyles();
 
         float s = UiTheme.Scale;
         float width = Mathf.Min(Mathf.Round(PartyNoteWidth * s), Screen.width - 40f);
-        float maxH = Screen.height - 40f;
+        float maxH = Screen.height - 40f - noteBoxStyle.padding.vertical;
+        // A scroll view fills all the height it may take; giving it the measured content height keeps the note
+        // as tall as its rows (more items, taller note) and scrolls only past the screen.
+        float measured = centredNoteContentHeight[kind];
+        float h = Mathf.Min(measured > 0f ? measured : Mathf.Round(UnmeasuredNoteHeight * s), maxH);
         GUILayout.BeginArea(new Rect(0f, 0f, Screen.width, Screen.height));
         GUILayout.BeginVertical();
         GUILayout.FlexibleSpace();
         GUILayout.BeginHorizontal();
         GUILayout.FlexibleSpace();
-        GUILayout.BeginVertical(noteBoxStyle, GUILayout.Width(width), GUILayout.MaxHeight(maxH));
-        // Not expanded: the note is as tall as its text, up to maxH, instead of filling the screen.
-        centredNoteScroll = GUILayout.BeginScrollView(centredNoteScroll, GUILayout.ExpandHeight(false));
+        GUILayout.BeginVertical(noteBoxStyle, GUILayout.Width(width));
+        bool fits = measured > 0f && measured <= maxH; // no scroll bar when every row is on screen
+        centredNoteScroll = GUILayout.BeginScrollView(centredNoteScroll, false, false, GUIStyle.none,
+            fits ? GUIStyle.none : GUI.skin.verticalScrollbar, GUILayout.Height(h));
+        GUILayout.BeginVertical();
     }
 
     void EndCentredNote()
     {
         GUILayout.Space(Mathf.Round(4f * UiTheme.Scale));
         GUILayout.Label("Esc: cerrar sin decidir", noteHintStyle);
+        GUILayout.EndVertical();
+        if (Event.current.type == EventType.Repaint)
+            centredNoteContentHeight[centredNoteKind] = GUILayoutUtility.GetLastRect().height + 2f;
         GUILayout.EndScrollView();
         GUILayout.EndVertical();
         GUILayout.FlexibleSpace();

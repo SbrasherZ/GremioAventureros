@@ -696,8 +696,15 @@ public partial class GuildBootstrap
             UiTheme.Cell(Capital(r.Units), noteTextStyle, bold: true);
             UiTheme.Cell($"{Currency.Format(each)} c/u", noteTextStyle, UiTheme.Tone.Money, Mathf.Round(TradeEachWidth * s), TextAnchor.UpperRight);
             UiTheme.Cell($"Corona hoy {Currency.Format(guild.PriceToday(r))}", noteTextStyle, UiTheme.Tone.Dim, Mathf.Round(TradeCrownWidth * s), TextAnchor.UpperRight);
-            UiTheme.Cell($"tenés {stored}", noteTextStyle, UiTheme.Tone.Dim, Mathf.Round(TradeStoredWidth * s), TextAnchor.UpperRight);
+            UiTheme.Cell(offer.Selling ? $"tenés {stored}" : $"almacén {stored}", noteTextStyle, UiTheme.Tone.Dim, Mathf.Round(TradeStoredWidth * s), TextAnchor.UpperRight);
             GUILayout.EndHorizontal();
+            if (!offer.Selling)
+            {
+                int fromStock = guild.FromStock(id, units), fromCrown = units - fromStock;
+                UiTheme.Note(fromCrown == 0 ? $"Salen las {units} del almacén."
+                    : fromStock == 0 ? $"El almacén no tiene: las {units} se le piden a la Corona."
+                    : $"Salen {fromStock} del almacén y {fromCrown} se le piden a la Corona.", noteTextStyle);
+            }
         }
         string blocker = guild.TradeBlocker(offer);
         GUILayout.Space(gap * 2f);
