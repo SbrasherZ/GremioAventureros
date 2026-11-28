@@ -13,8 +13,3 @@ Orden:
 
 Si un parche no entra porque otro chat tocó el archivo: `git apply --3way`.
 
-## `neon/` — arreglos de pruebas fallidas (Neon, 2026-11-28, sin compilar ni correr)
-Copias completas de archivos, no parches: comparar con `git diff --no-index` contra el archivo actual y pasar los cambios a mano dentro de un turno de Unity.
-- `CrowdPlayTests` (×3), `FirstPersonBodyGalleryTests` (×2: armaba placas en las ranuras de medias y guantes), `ViewerChatTests` (dos carreras de tiempo): arreglos en la prueba.
-- `BodyJiggleGalleryTests`: expectativa vieja (con busto 100 hoy se pone `peto_corse` a propósito); la prueba ahora revisa los tres petos.
-- `BodyJiggle.cs`: fallo real del juego: con el sostén por defecto la zona queda sostenida y se saltaba el empuje de los brazos; ahora los brazos cruzados levantan el busto también sostenido. Correr `BustArmLiftTests`, `UnderwearTests`, `BodyJiggleTests`.

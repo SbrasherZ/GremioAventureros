@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
@@ -101,6 +101,7 @@ public class ViewerChatTests : GuildSceneFixture
 
         // A second summon reports the adventurer instead of making another.
         chat.Send("Ana", "!invocar caballero");
+        yield return null; // let UpdateChat stamp lastCommand before counting Cooldown
         yield return Wait(Cooldown);
         StringAssert.StartsWith("@Ana ya tienes a Ana: Guerrero de rango F, nivel 1", LastReplyTo("Ana"));
         Assert.AreEqual(1, guild.Adventurers.Count(a => a.ViewerId == "ana"));
@@ -108,11 +109,15 @@ public class ViewerChatTests : GuildSceneFixture
         // !mision: Ana takes a job of her rank, turns down commands while busy, comes back with a reply and waits again.
         var ana = Viewer("ana");
         chat.Send("Ana", "!misión");
+        yield return null; // let UpdateChat stamp lastCommand before counting Cooldown
         yield return Wait(Cooldown);
         Assert.AreNotEqual(State.Idle, ana.Current, "Ana did not leave for the job");
+        int repliesBeforeBusy = RepliesTo("Ana").Count;
         chat.Send("Ana", "!grupo");
-        yield return Wait(0.5f);
-        StringAssert.EndsWith("espera a que termine", LastReplyTo("Ana"));
+        yield return null; // processed on the next UpdateChat; check new replies since Ana may also reach the board and reply "pide permiso"
+        var busyReplies = RepliesTo("Ana").Skip(repliesBeforeBusy).ToList();
+        Assert.IsTrue(busyReplies.Any(r => r.EndsWith("espera a que termine")),
+            "expected busy reply ending with 'espera a que termine', got: " + string.Join(" | ", busyReplies));
         // Any job of her rank: rank F board jobs are errands since task 95, so the title varies and the result may be partial.
         string Result(string name) => RepliesTo(name).FirstOrDefault(r => Regex.IsMatch(r, "«[^»]+»: (Exito|Fracaso|Derrota|Parcial)"));
         // Every job goes through the counter note (2026-11-21): the Boss approves the requests while she is out.

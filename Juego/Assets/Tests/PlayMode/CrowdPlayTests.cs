@@ -7,12 +7,44 @@ using UnityEngine;
 using UnityEngine.TestTools;
 using Stopwatch = System.Diagnostics.Stopwatch;
 
+// WaitForEndOfFrame is not invoked in Unity batchmode; a LateUpdate running after CrowdSystem (-500)
+// observes the same post-separation positions in both editor and batchmode.
+[DefaultExecutionOrder(1000)]
+public sealed class CrowdFrameProbe : MonoBehaviour
+{
+    public System.Action OnLateUpdate;
+    void LateUpdate() => OnLateUpdate?.Invoke();
+}
+
 // Nobody stands inside anybody else: measured at the end of every frame of a running guild, with screenshots.
 public class CrowdPlayTests : GuildSceneFixture
 {
     const float MinGap = 0.48f;     // two bodies of 0.28 m radius, with a few centimetres of give
     const float LongOverlap = 2.5f; // seconds: walking through for a moment to get free (1.2 s) is not standing inside someone
     static readonly string Folder = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Logs", "screenshots", "crowd"));
+    CrowdFrameProbe probe;
+
+    CrowdFrameProbe Probe() => probe ? probe : probe = new GameObject("CrowdProbe").AddComponent<CrowdFrameProbe>();
+
+    [TearDown]
+    public void ClearProbe()
+    {
+        if (probe) Object.Destroy(probe.gameObject);
+        probe = null;
+    }
+
+    IEnumerator AfterLateUpdate(System.Action action)
+    {
+        bool done = false;
+        var p = Probe();
+        p.OnLateUpdate = () =>
+        {
+            p.OnLateUpdate = null;
+            action();
+            done = true;
+        };
+        while (!done) yield return null;
+    }
 
     sealed class Overlaps
     {
@@ -56,9 +88,9 @@ public class CrowdPlayTests : GuildSceneFixture
         yield return new WaitForSeconds(5f); // those summoned on top of each other have parted
         float end = Time.time + 400f, shot = Time.time + 40f;
         int shots = 0;
-        while (Time.time < end)
+        var p = Probe();
+        p.OnLateUpdate = () =>
         {
-            yield return new WaitForEndOfFrame();
             seen.Sample(Boss.transform.position);
             if (shots < 3 && Time.time >= shot)
             {
@@ -66,8 +98,9 @@ public class CrowdPlayTests : GuildSceneFixture
                 shot += 110f;
                 Shoot($"gremio_{shots}");
             }
-            yield return null;
-        }
+        };
+        while (Time.time < end) yield return null;
+        p.OnLateUpdate = null;
         Time.timeScale = 1;
         Debug.Log($"[QA] crowd: {seen.BadFrames} of {seen.Frames} frames with someone inside someone; longest {seen.Longest:0.0} s; closest {seen.Closest:0.00} m; {seen.Culprit}");
         Assert.Less(seen.Longest, LongOverlap, seen.Culprit);
@@ -85,10 +118,12 @@ public class CrowdPlayTests : GuildSceneFixture
         }
         PutBossAt(point + new Vector3(0f, 0.1f, -3f));
         yield return new WaitForSeconds(1.5f);
-        yield return new WaitForEndOfFrame();
-        Shoot("mismo_punto");
         var seen = new Overlaps();
-        seen.Sample(Boss.transform.position);
+        yield return AfterLateUpdate(() =>
+        {
+            Shoot("mismo_punto");
+            seen.Sample(Boss.transform.position);
+        });
         Assert.AreEqual(0, seen.BadFrames, $"closest {seen.Closest:0.00} m: {seen.Culprit}");
     }
 
@@ -104,14 +139,15 @@ public class CrowdPlayTests : GuildSceneFixture
         yield return null;
         float closest = 10f;
         KeyDown(UnityEngine.InputSystem.Key.W);
-        for (float until = Time.time + 2f; Time.time < until;)
+        var p = Probe();
+        p.OnLateUpdate = () =>
         {
-            yield return new WaitForEndOfFrame();
             var a = npc.transform.position;
             var b = Boss.transform.position;
             closest = Mathf.Min(closest, Vector2.Distance(new Vector2(a.x, a.z), new Vector2(b.x, b.z)));
-            yield return null;
-        }
+        };
+        for (float until = Time.time + 2f; Time.time < until;) yield return null;
+        p.OnLateUpdate = null;
         KeysUp();
         Debug.Log($"[QA] crowd: the Boss walking into {npc.name} got {closest:0.00} m close");
         Assert.GreaterOrEqual(closest, MinGap);

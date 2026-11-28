@@ -171,11 +171,16 @@ public class BodyJiggleGalleryTests
                 if (after > 0.001f) problems.Add($"bust {chest}: still swinging {after * 1000f:0.0} mm 1.5 s after the stop");
                 if (dash < 0.002f) problems.Add($"bust {chest}: braking a dash barely moves it ({dash * 1000f:0.0} mm)");
 
-                if (chest == 100)
-                {
-                    HeavyArmour.Equip(body, 1);
-                    if (jiggle.ZoneEnabled(JiggleZone.Bust)) problems.Add("the plate breastplate (peto_placas) left the bust spring on");
-                }
+                // Heavy armour picks the female torso piece by bust bar (BustBar.TorsoPiece): closed plate up to 35,
+                // half-cup from 36 to 69, and under-bust corset from 70 up.
+                HeavyArmour.Equip(body, 1);
+                string torso = BustBar.TorsoPiece(chest, body.Bound);
+                if (torso == BustBar.ClosedPlate && jiggle.ZoneEnabled(JiggleZone.Bust))
+                    problems.Add($"bust {chest}: the closed plate ({torso}) left the bust spring on");
+                if (torso == BustBar.HalfCup && (!jiggle.ZoneEnabled(JiggleZone.Bust) || !jiggle.ZoneHeld(JiggleZone.Bust)))
+                    problems.Add($"bust {chest}: the half-cup plate ({torso}) should keep the bust spring on and held");
+                if (torso == BustBar.Corset && (!jiggle.ZoneEnabled(JiggleZone.Bust) || jiggle.ZoneHeld(JiggleZone.Bust)))
+                    problems.Add($"bust {chest}: the under-bust corset ({torso}) should leave the bust spring free");
                 Object.Destroy(go);
                 yield return null;
             }

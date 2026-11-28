@@ -24,8 +24,8 @@ public class FirstPersonBodyGalleryTests : ArenaFixture
         gear.Backpack[n++] = GearItem.OfWeapon(WeaponGenerator.Generate(WeaponFamily.Sword, 7, null, Rarity.Rare));
         gear.Backpack[n++] = GearItem.OfWeapon(WeaponGenerator.Generate(WeaponFamily.Shield, 8, null, Rarity.Rare));
         if (plate)
-            foreach (GearSlot slot in System.Enum.GetValues(typeof(GearSlot)))
-                gear.Backpack[n++] = GearItem.OfArmour(slot, AdventurersGuild.Core.Armour.Plate, Rarity.Rare, 3 + (int)slot);
+            for (int i = 0; i < GearTuning.SlotCount; i++) // armour slots only; Stockings and Gloves are civil accessories
+                gear.Backpack[n++] = GearItem.OfArmour((GearSlot)i, AdventurersGuild.Core.Armour.Plate, Rarity.Rare, 3 + i);
         for (int i = 0; i < n; i++) gear.Equip(i);
         return gear;
     }

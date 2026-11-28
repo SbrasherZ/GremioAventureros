@@ -172,7 +172,8 @@ public sealed class BodyJiggle : MonoBehaviour
 
     public bool ZoneEnabled(JiggleZone zone) => !suppressed.Contains(zone);
 
-    // Held from below by a piece (HeavyArmour): the zone keeps a small wobble but never moves up or down.
+    // Held from below by a piece or supportive underwear: keeps a small horizontal wobble with no vertical bounce,
+    // while still letting arm colliders lift the zone.
     public void SetZoneHeld(JiggleZone zone, bool on)
     {
         if (on) held.Add(zone);
@@ -235,14 +236,15 @@ public sealed class BodyJiggle : MonoBehaviour
             }
             p.lastTarget = target;
             float lift = 0f;
-            if (!isHeld && arms.Count > 0)
+            if (arms.Count > 0)
             {
                 // Contact is tested on the rest pose, so the lift does not feed back into it: no jitter. While the arms
                 // hold it the lift keeps the highest push since they met (a loop's arms dip; the bust stays up on them).
+                // Held zones (bra, half-cup) still rise onto crossed forearms: the hold only stops vertical bounce.
                 float need = LiftNeeded(RestPoint(p, p.sampleLocal), p.sampleRadius * transform.lossyScale.y, up);
                 p.support = need > 0f ? Mathf.Max(p.support, need) : 0f;
-                lift = Mathf.Min(p.support, MaxLiftShare * cap);
-                if (lift > 0f) // a floor for the spring: it cannot sink below the arm, nor keep speed into it
+                lift = Mathf.Min(p.support, MaxLiftShare * MaxSwing);
+                if (!isHeld && lift > 0f) // a floor for the spring: it cannot sink below the arm, nor keep speed into it
                 {
                     float floor = cap * Atanh(lift / cap); // raw offset whose soft-capped value is the lift
                     float rise = Vector3.Dot(p.mass - target, up);
@@ -255,7 +257,7 @@ public sealed class BodyJiggle : MonoBehaviour
                 }
             }
             else p.support = 0f;
-            if (isHeld) // the cup holds it: no vertical swing, nor vertical speed left to build one
+            if (isHeld) // the cup/bra holds it: no vertical swing, nor vertical speed left to build one
             {
                 p.mass -= Vector3.Project(p.mass - target, up);
                 p.velocity -= Vector3.Project(p.velocity - targetVelocity, up);
