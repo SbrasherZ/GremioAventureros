@@ -926,7 +926,7 @@ public partial class GuildBootstrap
         if (ry + rowH <= bottom + 1f)
         {
             var prev = GUI.contentColor;
-            GUI.contentColor = UiTheme.AccentColor;
+            GUI.contentColor = UiTheme.ToneColor(UiTheme.Tone.Money, UiTheme.WindowText); // money is gold in every panel
             DrawStatRow(new Rect(rightX, ry, colW, rowH),
                 AdventurerMode ? "Monedas" : "Caja",
                 Currency.Format(AdventurerMode ? guild.PlayerAdventurer.Copper : guild.Copper));

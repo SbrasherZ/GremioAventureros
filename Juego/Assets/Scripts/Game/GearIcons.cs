@@ -23,10 +23,17 @@ public static class GearIcons
     // which keeps the letter placeholder. Weapons and armour are generated gear without per-type icons yet.
     public static Texture2D Of(GearItem item)
     {
-        if (item == null || item.Kind != GearKind.Resource || string.IsNullOrEmpty(item.ResourceId)) return null;
-        if (iconCache.TryGetValue(item.ResourceId, out Texture2D cached)) return cached;
-        Texture2D icon = Resources.Load<Texture2D>(IconFolder + item.ResourceId);
-        iconCache[item.ResourceId] = icon;
+        if (item == null || item.Kind != GearKind.Resource) return null;
+        return OfResource(item.ResourceId);
+    }
+
+    // Same lookup by resource id, for the inline icons of lists outside the inventory (what an adventurer carries, the storeroom).
+    public static Texture2D OfResource(string resourceId)
+    {
+        if (string.IsNullOrEmpty(resourceId)) return null;
+        if (iconCache.TryGetValue(resourceId, out Texture2D cached)) return cached;
+        Texture2D icon = Resources.Load<Texture2D>(IconFolder + resourceId);
+        iconCache[resourceId] = icon;
         return icon;
     }
 

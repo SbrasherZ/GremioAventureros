@@ -9,8 +9,11 @@ using State = AdventurerNpc.State;
 public partial class GuildBootstrap
 {
     const float BossChairReach = 2.2f; // reachable from in front of the desk too (desk between the Boss and the chair)
-    const float BossMenuWidth = 760f;
-    const float BossMenuHeight = 520f;
+    const float BossMenuWidth = 880f; // wide enough for four figures in a row and the hire rows on one line
+    const float BossMenuHeight = 580f;
+    const float BossFactLabelWidth = 170f, BossSettingValueWidth = 250f;
+    const float BossHirePriceWidth = 100f, BossHireSpeedWidth = 170f, BossHireButtonWidth = 110f, BossShiftLeftWidth = 190f;
+    const float BossStockUnitsWidth = 70f, BossStockPriceWidth = 110f;
     const float BossTabHeight = 28f;
     const float BossButtonHeight = 28f;
     const float BossSmallButtonWidth = 34f;
@@ -32,7 +35,7 @@ public partial class GuildBootstrap
     public bool BossPlotsTabShown => showBossMenu && bossTab == BossTab.Plots;
     BossAdventurerSort bossAdventurerSort = BossAdventurerSort.Rank;
     Adventurer selectedBossAdventurer;
-    Vector2 bossAdventurerScroll, bossSheetScroll, bossGuildScroll, bossTownScroll;
+    Vector2 bossAdventurerScroll, bossSheetScroll, bossGuildScroll, bossTownScroll, bossTillScroll;
     GUIStyle bossListItemStyle, bossCalendarStyle;
     int bossMenuStylesVersion = -1;
 
@@ -283,67 +286,92 @@ public partial class GuildBootstrap
         float s = UiTheme.Scale;
         float btnH = Mathf.Round(BossButtonHeight * s);
         float smallW = Mathf.Round(BossSmallButtonWidth * s);
+        float factW = Mathf.Round(BossFactLabelWidth * s);
+        float valueW = Mathf.Round(BossSettingValueWidth * s);
+        float gap = Mathf.Round(4f * s);
+        GUIStyle body = pauseBodyStyle;
+        Color accent = UiTheme.AccentColor;
 
-        GUILayout.BeginVertical(GUILayout.ExpandHeight(true));
-        GUILayout.Label($"Caja: {Currency.Format(guild.Copper)}", pauseHeadingStyle);
-        GUILayout.Space(Mathf.Round(4f * s));
-        GUILayout.Label($"Deuda: {Currency.Format(guild.Debt)}", pauseBodyStyle);
-        GUILayout.Space(Mathf.Round(4f * s));
-        GUILayout.Label(guild.StockUnits > 0
-            ? $"Recursos: {guild.StockUnits} unidades (≈{Currency.Format(guild.StockValue)} hoy)"
-            : "Recursos: 0 unidades", pauseBodyStyle);
+        bossTillScroll = GUILayout.BeginScrollView(bossTillScroll, GUILayout.ExpandWidth(true), GUILayout.ExpandHeight(true));
+
+        // The money, big.
+        GUILayout.BeginHorizontal();
+        UiTheme.Figure("Caja", Currency.Format(guild.Copper), null, body, UiTheme.Tone.Money);
+        UiTheme.Figure("Deuda", Currency.Format(guild.Debt), null, body, guild.Debt > 0 ? UiTheme.Tone.Risk : UiTheme.Tone.Plain);
+        UiTheme.Figure("Recursos", guild.StockUnits == 1 ? "1 unidad" : $"{guild.StockUnits} unidades",
+            guild.StockUnits > 0 ? $"≈{Currency.Format(guild.StockValue)} hoy" : null, body);
+        GUILayout.EndHorizontal();
+
+        UiTheme.Block("La Corona", body, accent);
         if (guild.ActiveCrownOrder is PriceEvent order)
         {
             string resName = guild.Story.FindResource(order.ResourceId)?.Units ?? order.ResourceId;
             int daysLeft = Math.Max(0, order.EndDay - guild.Day);
-            GUILayout.Space(Mathf.Round(4f * s));
-            GUILayout.Label($"Pedido de la Corona: {resName} ({order.Delivered}/{order.Wanted}, quedan {daysLeft} {(daysLeft == 1 ? "día" : "días")})", pauseBodyStyle);
+            UiTheme.Fact("Pedido de la Corona", Capital(resName), body, factW);
+            UiTheme.Fact("Entregado", $"{order.Delivered}/{order.Wanted}", body, factW);
+            UiTheme.Fact("Plazo", $"quedan {daysLeft} {(daysLeft == 1 ? "día" : "días")}", body, factW);
+            GUILayout.Space(gap);
         }
-        GUILayout.Space(Mathf.Round(4f * s));
-        GUILayout.Label(guild.Debt > 0
-            ? $"Préstamo: deuda pendiente de {Currency.Format(guild.Debt)} (la Corona retiene hasta un 25 % de los pagos hasta saldarla)"
-            : $"Préstamo disponible: {Currency.Format(guild.Loan)} (interés {guild.LoanInterest} %, deuda total {Currency.Format(guild.DebtPerLoan)})", pauseBodyStyle);
+        if (guild.Debt > 0)
+        {
+            UiTheme.Fact("Préstamo", $"deuda pendiente de {Currency.Format(guild.Debt)}", body, factW, UiTheme.Tone.Risk);
+            UiTheme.Fact("Hasta saldarla", "la Corona retiene hasta un 25 % de los pagos", body, factW);
+        }
+        else
+        {
+            UiTheme.Fact("Préstamo disponible", Currency.Format(guild.Loan), body, factW, UiTheme.Tone.Money);
+            UiTheme.Fact("Interés", $"{guild.LoanInterest} %", body, factW);
+            UiTheme.Fact("Deuda total", Currency.Format(guild.DebtPerLoan), body, factW, UiTheme.Tone.Money);
+        }
 
-        GUILayout.Space(Mathf.Round(12f * s));
+        GUILayout.Space(gap * 2f);
         GUILayout.BeginHorizontal();
         if (guild.SaleValue > 0 && UiTheme.FitButton("Vender recursos a la Corona", UiTheme.Button, btnH))
             SellResourcesToCrown();
         if (UiTheme.FitButton("Pedir préstamo", UiTheme.Button, btnH))
             RequestLoanFromCrown();
         GUILayout.EndHorizontal();
-
         if (guild.StockUnits > 0 && guild.SaleValue <= 0)
-        {
-            GUILayout.Space(Mathf.Round(4f * s));
-            GUILayout.Label("El stock actual está a la venta en el Mostrador.", pauseBodyStyle);
-        }
+            UiTheme.Note("El stock actual está a la venta en el Mostrador.", body);
 
-        GUILayout.Space(Mathf.Round(12f * s));
-        GUILayout.Label("Compra de armas", pauseHeadingStyle);
-        GUILayout.Space(Mathf.Round(4f * s));
-        GUILayout.Label($"El gremio compra armas al {guild.WeaponBuyShare} % del valor, desde {DisplayText.Of(guild.WeaponBuyMinRarity)}", pauseBodyStyle);
-        GUILayout.Label($"Legendarias y míticas: {(guild.BuyTopWeapons ? "sí" : "no")}", pauseBodyStyle);
-        GUILayout.Space(Mathf.Round(4f * s));
+        UiTheme.Block("Compra de armas", body, accent);
         GUILayout.BeginHorizontal();
+        UiTheme.ButtonRowCell("El gremio paga", body, factW, btnH, UiTheme.Tone.Dim);
         if (UiTheme.FitButton("−", UiTheme.Button, smallW, btnH))
             ChangeWeaponBuyShare(-Guild.WeaponBuyShareStep);
+        UiTheme.ButtonRowCell($"{guild.WeaponBuyShare} % del valor", body, valueW, btnH, UiTheme.Tone.Plain, TextAnchor.MiddleCenter, bold: true);
         if (UiTheme.FitButton("+", UiTheme.Button, smallW, btnH))
             ChangeWeaponBuyShare(Guild.WeaponBuyShareStep);
+        GUILayout.FlexibleSpace();
+        GUILayout.EndHorizontal();
+        GUILayout.Space(gap);
+        GUILayout.BeginHorizontal();
+        UiTheme.ButtonRowCell("Compra desde", body, factW, btnH, UiTheme.Tone.Dim);
         if (UiTheme.FitButton("◀", UiTheme.Button, smallW, btnH))
             ChangeWeaponBuyMinRarity(-1);
+        UiTheme.ButtonRowCell(DisplayText.Of(guild.WeaponBuyMinRarity), body, valueW, btnH, UiTheme.Tone.Plain, TextAnchor.MiddleCenter, bold: true);
         if (UiTheme.FitButton("▶", UiTheme.Button, smallW, btnH))
             ChangeWeaponBuyMinRarity(1);
-        if (UiTheme.FitButton("Comprar legendarias y míticas", UiTheme.Button, btnH))
+        GUILayout.FlexibleSpace();
+        GUILayout.EndHorizontal();
+        GUILayout.Space(gap);
+        GUILayout.BeginHorizontal();
+        UiTheme.ButtonRowCell("Legendarias y míticas", body, factW, btnH, UiTheme.Tone.Dim);
+        GUILayout.Space(smallW);
+        UiTheme.ButtonRowCell(guild.BuyTopWeapons ? "sí" : "no", body, valueW, btnH,
+            guild.BuyTopWeapons ? UiTheme.Tone.Good : UiTheme.Tone.Plain, TextAnchor.MiddleCenter, bold: true);
+        if (UiTheme.FitButton("Cambiar", UiTheme.Button, Mathf.Round(BossHireButtonWidth * s), btnH))
         {
             guild.BuyTopWeapons = !guild.BuyTopWeapons;
             Log($"Comprar armas legendarias y míticas: {(guild.BuyTopWeapons ? "sí" : "no")}", LogTab.Sales);
             Save();
         }
-        GUILayout.EndHorizontal();
-        GUILayout.Space(Mathf.Round(4f * s));
-        GUILayout.Label($"Hoy al mercader: {guild.WeaponsToMerchantToday} armas, {Currency.Format(guild.WeaponMerchantPaidToday)}", pauseBodyStyle);
         GUILayout.FlexibleSpace();
-        GUILayout.EndVertical();
+        GUILayout.EndHorizontal();
+        GUILayout.Space(gap);
+        UiTheme.Fact("Hoy al mercader", $"{guild.WeaponsToMerchantToday} armas · {Currency.Format(guild.WeaponMerchantPaidToday)}", body, factW);
+
+        GUILayout.EndScrollView();
     }
 
     void ChangeWeaponBuyShare(int delta)
@@ -368,50 +396,41 @@ public partial class GuildBootstrap
     {
         float s = UiTheme.Scale;
         float btnH = Mathf.Round(BossButtonHeight * s);
-
-        GUILayout.BeginVertical(GUILayout.ExpandHeight(true));
+        float factW = Mathf.Round(BossFactLabelWidth * s);
+        float gap = Mathf.Round(4f * s);
+        GUIStyle body = pauseBodyStyle;
+        Color accent = UiTheme.AccentColor;
         var kingdom = Kingdoms.Of(guild.Kingdom);
-        int saleTaxPercent = Mathf.RoundToInt((float)(kingdom.SaleTax * 100.0));
-        string kingdomLine = guild.Kingdom == KingdomId.None
-            ? $"{guild.Name} · Reino: {kingdom.Name}"
-            : $"{guild.Name} · Reino: {kingdom.Name} (capital: {kingdom.Capital}) · impuesto de venta {saleTaxPercent} %";
-        GUILayout.Label(kingdomLine, pauseHeadingStyle);
-        if (guild.Kingdom != KingdomId.None)
-        {
-            GUILayout.Label($"Ventaja: {kingdom.ProText}", pauseBodyStyle);
-            GUILayout.Label($"Desventaja: {kingdom.ConText}", pauseBodyStyle);
-        }
-        GUILayout.Space(Mathf.Round(4f * s));
-        GUILayout.Label($"Rango {guild.Rank} · reputación {guild.Reputation}"
-            + (guild.Rank < Rank.S
-                ? $"/{guild.NextRankReputation} (faltan {Math.Max(0, guild.NextRankReputation - guild.Reputation)} para {guild.Rank + 1})"
-                : " (rango máximo)")
-            + $" · mazmorras hasta {guild.MaxDungeonRank}", pauseBodyStyle);
-        GUILayout.Space(Mathf.Round(4f * s));
-
-        GUILayout.Label(CalendarLine(), bossCalendarStyle);
-        GUILayout.Space(Mathf.Round(4f * s));
-
-        int night = guild.OpenNightContracts;
-        GUILayout.Label($"Contratos abiertos: {guild.OpenContracts}"
-            + (night == 0 ? "" : $", {night} nocturnos" + (guild.IsNight ? "" : $" (desde las {Guild.PhaseHours[(int)DayPhase.Night]}:00)")), pauseBodyStyle);
-        GUILayout.Space(Mathf.Round(4f * s));
-
-        GUILayout.Label($"Cupo: {guild.Adventurers.Count}/{guild.Capacity}   Tasación: {guild.Precision:P0}   Margen Corona: {guild.Commission:P0}   Recompensas: x{guild.RewardMultiplier:0.0}", pauseBodyStyle);
-        GUILayout.Space(Mathf.Round(8f * s));
 
         int maxWindows = MaxWindowCount();
         int usedWindows = Mathf.Min(guild.Receptionists.Count, maxWindows);
         int dismissIndex = -1, hireTier = -1;
 
+        GUILayout.BeginVertical(GUILayout.ExpandHeight(true));
         bossGuildScroll = GUILayout.BeginScrollView(bossGuildScroll, GUILayout.ExpandWidth(true), GUILayout.ExpandHeight(true));
 
-        GUILayout.Label($"Recepcionistas: {usedWindows} de {maxWindows} ventanillas · política {PolicyNames[(int)guild.Policy]}", pauseHeadingStyle);
-        GUILayout.Space(Mathf.Round(4f * s));
+        // Where the guild stands, big.
+        int night = guild.OpenNightContracts;
+        GUILayout.BeginHorizontal();
+        UiTheme.Figure("Rango", guild.Rank.ToString(), $"mazmorras hasta {guild.MaxDungeonRank}", body);
+        UiTheme.Figure("Reputación",
+            guild.Rank < Rank.S ? $"{guild.Reputation}/{guild.NextRankReputation}" : guild.Reputation.ToString(),
+            guild.Rank < Rank.S ? $"faltan {Math.Max(0, guild.NextRankReputation - guild.Reputation)} para {guild.Rank + 1}" : "rango máximo", body);
+        UiTheme.Figure("Cupo", $"{guild.Adventurers.Count}/{guild.Capacity}", "aventureros", body);
+        UiTheme.Figure("Contratos abiertos", guild.OpenContracts.ToString(),
+            night == 0 ? null : $"{night} nocturnos" + (guild.IsNight ? "" : $" (desde las {Guild.PhaseHours[(int)DayPhase.Night]}:00)"), body);
+        GUILayout.EndHorizontal();
+        GUILayout.Space(gap);
+        GUILayout.Label(CalendarLine(), bossCalendarStyle);
+
+        // What the Boss decides here: who serves the counter.
+        UiTheme.Block($"Recepcionistas · {usedWindows} de {maxWindows} ventanillas", body, accent);
+        UiTheme.Fact("Política", PolicyNames[(int)guild.Policy], body, factW);
+        GUILayout.Space(gap);
 
         if (guild.Receptionists.Count == 0)
         {
-            GUILayout.Label("Sin recepcionistas en turno.", pauseBodyStyle);
+            GUILayout.Label("Sin recepcionistas en turno.", body);
         }
         else
         {
@@ -424,39 +443,61 @@ public partial class GuildBootstrap
                 int minutes = totalMinutes % 60;
 
                 GUILayout.BeginHorizontal();
-                GUILayout.Label($"{i + 1}. {ReceptionistTierName(shift.Tier)} · quedan {hours} h {minutes:00} min", pauseBodyStyle, GUILayout.ExpandWidth(true));
-                if (GUILayout.Button("Despedir", UiTheme.Button, GUILayout.Height(btnH), GUILayout.ExpandWidth(false)))
+                UiTheme.ButtonRowCell($"{i + 1}. {ReceptionistTierName(shift.Tier)}", body, 0f, btnH, bold: true);
+                UiTheme.ButtonRowCell($"quedan {hours} h {minutes:00} min", body, Mathf.Round(BossShiftLeftWidth * s), btnH, UiTheme.Tone.Dim, TextAnchor.MiddleRight);
+                if (UiTheme.FitButton("Despedir", UiTheme.Button, Mathf.Round(BossHireButtonWidth * s), btnH))
                     dismissIndex = i;
                 GUILayout.EndHorizontal();
                 GUILayout.Space(Mathf.Round(3f * s));
             }
         }
-        GUILayout.Label("Despedir antes de fin de turno no devuelve el pago.", UiTheme.WindowSmall);
-        GUILayout.Space(Mathf.Round(6f * s));
+        UiTheme.Note("Despedir antes de fin de turno no devuelve el pago.", body);
+        GUILayout.Space(gap * 2f);
 
         for (int t = Guild.MinReceptionistTier; t <= Guild.MaxReceptionistTierCap; t++)
         {
             int price = Guild.ReceptionistPrice(t);
             double secs = Guild.ProcessSeconds(t);
-            string tierName = ReceptionistTierName(t);
             bool unlocked = t <= guild.MaxReceptionistTier;
             bool canAfford = guild.Copper >= price;
             bool hasWindow = guild.Receptionists.Count < maxWindows;
             bool canHire = unlocked && canAfford && hasWindow;
-            string label = unlocked
-                ? $"Contratar {tierName} · {Currency.Format(price)} · {secs:0} s/solic."
-                : $"Contratar {tierName} · {Currency.Format(price)} · {secs:0} s/solic. (bloqueado: rango {Guild.UnlockRankForReceptionistTier(t)})";
 
+            GUILayout.BeginHorizontal();
+            UiTheme.ButtonRowCell(ReceptionistTierName(t), body, 0f, btnH, canHire ? UiTheme.Tone.Plain : UiTheme.Tone.Dim, bold: true);
+            UiTheme.ButtonRowCell(Currency.Format(price), body, Mathf.Round(BossHirePriceWidth * s), btnH, UiTheme.Tone.Money, TextAnchor.MiddleRight);
+            UiTheme.ButtonRowCell($"{secs:0} s por solicitud", body, Mathf.Round(BossHireSpeedWidth * s), btnH, UiTheme.Tone.Dim, TextAnchor.MiddleRight);
             GUI.enabled = canHire;
-            if (UiTheme.FitButton(label, canHire ? UiTheme.Button : UiTheme.ButtonOff, btnH) && canHire)
+            if (UiTheme.FitButton("Contratar", canHire ? UiTheme.Button : UiTheme.ButtonOff, Mathf.Round(BossHireButtonWidth * s), btnH) && canHire)
                 hireTier = t;
             GUI.enabled = true;
+            GUILayout.EndHorizontal();
+            // Why the button is off, right under its row.
+            if (!unlocked)
+                UiTheme.Note($"Bloqueado: se desbloquea con el rango {Guild.UnlockRankForReceptionistTier(t)}", body, UiTheme.Tone.Dim, TextAnchor.UpperRight);
+            else if (!hasWindow)
+                UiTheme.Note("No hay ventanilla libre", body, UiTheme.Tone.Dim, TextAnchor.UpperRight);
+            else if (!canAfford)
+                UiTheme.Note("No alcanza la caja", body, UiTheme.Tone.Risk, TextAnchor.UpperRight);
             GUILayout.Space(Mathf.Round(3f * s));
         }
 
-        GUILayout.Space(Mathf.Round(10f * s));
-        GUILayout.Label("Paneles del gremio", pauseHeadingStyle);
-        GUILayout.Space(Mathf.Round(4f * s));
+        UiTheme.Block("Números del gremio", body, accent);
+        UiTheme.Fact("Tasación", $"{guild.Precision:P0}", body, factW);
+        UiTheme.Fact("Margen Corona", $"{guild.Commission:P0}", body, factW);
+        UiTheme.Fact("Recompensas", $"x{guild.RewardMultiplier:0.0}", body, factW);
+
+        UiTheme.Block("Reino", body, accent);
+        UiTheme.Fact("Gremio", guild.Name, body, factW);
+        UiTheme.Fact("Reino", guild.Kingdom == KingdomId.None ? kingdom.Name : $"{kingdom.Name} (capital: {kingdom.Capital})", body, factW);
+        if (guild.Kingdom != KingdomId.None)
+        {
+            UiTheme.Fact("Impuesto de venta", $"{Mathf.RoundToInt((float)(kingdom.SaleTax * 100.0))} %", body, factW);
+            UiTheme.Fact("Ventaja", kingdom.ProText, body, factW, UiTheme.Tone.Good);
+            UiTheme.Fact("Desventaja", kingdom.ConText, body, factW, UiTheme.Tone.Risk);
+        }
+
+        UiTheme.Block("Paneles del gremio", body, accent);
         GUILayout.BeginHorizontal();
         if (UiTheme.FitButton("Partes (L)", UiTheme.Button, btnH))
         {
@@ -496,28 +537,31 @@ public partial class GuildBootstrap
         float btnH = Mathf.Round(BossButtonHeight * s);
         float smallW = Mathf.Round(BossSmallButtonWidth * s);
         float useW = Mathf.Round(StorageUseButtonWidth * s);
+        float factW = Mathf.Round(BossFactLabelWidth * s);
+        GUIStyle body = pauseBodyStyle;
+        Color accent = UiTheme.AccentColor;
 
         GUILayout.BeginVertical(GUILayout.ExpandHeight(true));
 
+        UiTheme.Block("Compra de recursos a los aventureros", body, accent);
         GUILayout.BeginHorizontal();
-        GUILayout.Label($"Compra de recursos a los aventureros: {guild.BuyShare} % del precio de la Corona", pauseBodyStyle, GUILayout.ExpandWidth(false));
-        GUILayout.Space(Mathf.Round(8f * s));
+        UiTheme.ButtonRowCell("El gremio paga", body, factW, btnH, UiTheme.Tone.Dim);
         if (UiTheme.FitButton("−", UiTheme.Button, smallW, btnH))
             ChangeBuyShare(-1);
+        UiTheme.ButtonRowCell($"{guild.BuyShare} % del precio de la Corona", body, Mathf.Round(BossSettingValueWidth * s), btnH, UiTheme.Tone.Plain, TextAnchor.MiddleCenter, bold: true);
         if (UiTheme.FitButton("+", UiTheme.Button, smallW, btnH))
             ChangeBuyShare(1);
         GUILayout.FlexibleSpace();
         GUILayout.EndHorizontal();
 
-        GUILayout.Space(Mathf.Round(10f * s));
-        GUILayout.Label("Recursos", pauseHeadingStyle);
-        GUILayout.Space(Mathf.Round(4f * s));
+        UiTheme.Block("Recursos", body, accent);
 
         var rows = ResourceRows();
+        bool anyAtShop = false;
         bossTownScroll = GUILayout.BeginScrollView(bossTownScroll, GUILayout.ExpandWidth(true), GUILayout.ExpandHeight(true));
         if (rows.Count == 0)
         {
-            GUILayout.Label("No hay recursos en el almacén.", pauseBodyStyle);
+            GUILayout.Label("No hay recursos en el almacén.", body);
         }
         else
         {
@@ -528,9 +572,13 @@ public partial class GuildBootstrap
                 ResourceUse use = guild.UseOf(r.Id);
 
                 GUILayout.BeginHorizontal();
-                GUILayout.Label($"{Capital(r.Units)} · ×{units} · {Currency.Format(price)} c/u", pauseBodyStyle, GUILayout.ExpandWidth(true));
+                UiTheme.InlineIcon(GearIcons.OfResource(r.Id));
+                UiTheme.ButtonRowCell(Capital(r.Units), body, 0f, btnH);
+                UiTheme.ButtonRowCell($"×{units}", body, Mathf.Round(BossStockUnitsWidth * s), btnH, UiTheme.Tone.Plain, TextAnchor.MiddleRight, bold: true);
+                UiTheme.ButtonRowCell($"{Currency.Format(price)} c/u", body, Mathf.Round(BossStockPriceWidth * s), btnH, UiTheme.Tone.Money, TextAnchor.MiddleRight);
                 bool prevEnabled = GUI.enabled;
                 bool canToggle = use != ResourceUse.Shop;
+                anyAtShop |= !canToggle;
                 GUI.enabled = canToggle;
                 if (UiTheme.FitButton(UseNames[(int)use], canToggle ? UiTheme.Button : UiTheme.ButtonOff, useW, btnH) && canToggle)
                 {
@@ -545,6 +593,8 @@ public partial class GuildBootstrap
             }
         }
         GUILayout.EndScrollView();
+        if (anyAtShop)
+            UiTheme.Note($"«{UseNames[(int)ResourceUse.Shop]}»: está a la venta en el Mostrador de Tienda; no se cambia desde acá.", body);
         GUILayout.EndVertical();
     }
 }

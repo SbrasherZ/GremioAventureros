@@ -797,4 +797,161 @@ public static class UiTheme
         framedTextures[key] = tex;
         return tex;
     }
+
+    // ---------- Readable blocks: titled groups, one fact per line, key numbers big, colour that means something ----------
+
+    /// <summary>What a value's colour says, the same in every panel: green good, red risk, gold money, dim secondary.</summary>
+    public enum Tone { Plain, Good, Risk, Money, Dim }
+
+    const float BlockGap = 10f;
+    const float BlockRuleGap = 3f;
+    const float BlockRuleAlpha = 0.35f;
+    const float DimAlpha = 0.72f;
+    const float BigFontSize = 22f;
+    const float InlineIconSize = 20f;
+    const float InlineIconGap = 5f;
+
+    static readonly Color GoodOnDark = Hex(0x7ee08a), GoodOnLight = Hex(0x2f6b2a);
+    static readonly Color RiskOnDark = Hex(0xff7a6b), RiskOnLight = Hex(0xa3261c);
+    static readonly Color MoneyOnDark = Hex(0xffd66b), MoneyOnLight = Hex(0x80560a);
+
+    static readonly Dictionary<(GUIStyle source, int size, FontStyle face, TextAnchor anchor), GUIStyle> blockStyleCache = new();
+    static int blockStyleCacheVersion = -1;
+
+    public static int BigNumberFontSize => Mathf.RoundToInt(BigFontSize * Scale);
+
+    /// <summary>
+    /// Colour of <paramref name="tone"/> on the surface <paramref name="baseStyle"/> writes on: light text means a dark
+    /// surface (summoned windows), dark text a light one (parchment notes, the Ledger style).
+    /// </summary>
+    public static Color ToneColor(Tone tone, GUIStyle baseStyle)
+    {
+        Ensure();
+        Color text = (baseStyle ?? windowText).normal.textColor;
+        bool darkSurface = text.grayscale > 0.5f;
+        switch (tone)
+        {
+            case Tone.Good: return darkSurface ? GoodOnDark : GoodOnLight;
+            case Tone.Risk: return darkSurface ? RiskOnDark : RiskOnLight;
+            case Tone.Money: return darkSurface ? MoneyOnDark : MoneyOnLight;
+            case Tone.Dim: return new Color(text.r, text.g, text.b, text.a * DimAlpha);
+            default: return text;
+        }
+    }
+
+    static GUIStyle BlockStyle(GUIStyle baseStyle, int size, FontStyle face, TextAnchor anchor, Color color)
+    {
+        Ensure();
+        GUIStyle source = baseStyle ?? windowText;
+        if (blockStyleCacheVersion != version)
+        {
+            blockStyleCache.Clear();
+            blockStyleCacheVersion = version;
+        }
+        var key = (source, size, face, anchor);
+        if (!blockStyleCache.TryGetValue(key, out GUIStyle style))
+        {
+            style = new GUIStyle(source) { fontSize = size, fontStyle = face, alignment = anchor, wordWrap = true, richText = true };
+            blockStyleCache[key] = style;
+        }
+        SetAllTextColors(style, color);
+        return style;
+    }
+
+    /// <summary>Starts a titled block: a gap above, a small bold caption and a thin rule under it.</summary>
+    public static void Block(string title, GUIStyle baseStyle, Color? color = null)
+    {
+        float s = Scale;
+        Color ink = color ?? ToneColor(Tone.Dim, baseStyle);
+        GUILayout.Space(Mathf.Round(BlockGap * s));
+        GUILayout.Label((title ?? string.Empty).ToUpperInvariant(), BlockStyle(baseStyle, SmallFontSize, FontStyle.Bold, TextAnchor.MiddleLeft, ink));
+        Rect rule = GUILayoutUtility.GetRect(1f, Mathf.Max(1f, Mathf.Round(s)), GUILayout.ExpandWidth(true));
+        if (Event.current.type == EventType.Repaint)
+        {
+            Color prev = GUI.color;
+            GUI.color = new Color(ink.r, ink.g, ink.b, BlockRuleAlpha);
+            GUI.DrawTexture(rule, WhiteTex());
+            GUI.color = prev;
+        }
+        GUILayout.Space(Mathf.Round(BlockRuleGap * s));
+    }
+
+    /// <summary>One fact per line: a small dim label in a fixed column and its value beside it, with an optional inline icon.</summary>
+    public static void Fact(string label, string value, GUIStyle baseStyle, float labelWidth, Tone tone = Tone.Plain, Texture icon = null)
+    {
+        GUIStyle source = baseStyle ?? windowText;
+        int bodySize = source.fontSize > 0 ? source.fontSize : BodyFontSize;
+        GUILayout.BeginHorizontal();
+        GUILayout.Label(label ?? string.Empty, BlockStyle(source, SmallFontSize, FontStyle.Normal, TextAnchor.UpperLeft, ToneColor(Tone.Dim, source)), GUILayout.Width(labelWidth));
+        if (icon) InlineIcon(icon);
+        GUILayout.Label(value ?? string.Empty, BlockStyle(source, bodySize, FontStyle.Normal, TextAnchor.UpperLeft, ToneColor(tone, source)));
+        GUILayout.EndHorizontal();
+    }
+
+    /// <summary>
+    /// A key number: small dim caption, the value big and bold, and an optional small dim note under it.
+    /// Put several inside one horizontal group for a row of figures; <paramref name="width"/> 0 shares the row evenly.
+    /// </summary>
+    public static void Figure(string caption, string value, string note, GUIStyle baseStyle, Tone tone = Tone.Plain, float width = 0f)
+    {
+        GUIStyle source = baseStyle ?? windowText;
+        if (width > 0f) GUILayout.BeginVertical(GUILayout.Width(width));
+        else GUILayout.BeginVertical();
+        GUILayout.Label((caption ?? string.Empty).ToUpperInvariant(), BlockStyle(source, SmallFontSize, FontStyle.Normal, TextAnchor.UpperLeft, ToneColor(Tone.Dim, source)));
+        GUILayout.Label(value ?? string.Empty, BlockStyle(source, BigNumberFontSize, FontStyle.Bold, TextAnchor.UpperLeft, ToneColor(tone, source)));
+        if (!string.IsNullOrEmpty(note))
+            GUILayout.Label(note, BlockStyle(source, SmallFontSize, FontStyle.Normal, TextAnchor.UpperLeft, ToneColor(Tone.Dim, source)));
+        GUILayout.EndVertical();
+    }
+
+    /// <summary>A list row: icon (or its empty place, so names line up), name, and the count right-aligned in a fixed column.</summary>
+    public static void ItemRow(Texture icon, string name, string count, GUIStyle baseStyle, float countWidth, Tone tone = Tone.Plain)
+    {
+        GUIStyle source = baseStyle ?? windowText;
+        int bodySize = source.fontSize > 0 ? source.fontSize : BodyFontSize;
+        GUILayout.BeginHorizontal();
+        InlineIcon(icon);
+        GUILayout.Label(name ?? string.Empty, BlockStyle(source, bodySize, FontStyle.Normal, TextAnchor.UpperLeft, ToneColor(Tone.Plain, source)));
+        GUILayout.Label(count ?? string.Empty, BlockStyle(source, bodySize, FontStyle.Bold, TextAnchor.UpperRight, ToneColor(tone, source)), GUILayout.Width(countWidth));
+        GUILayout.EndHorizontal();
+    }
+
+    /// <summary>A small secondary line: a caption, a legend, or the reason under a button that is switched off.</summary>
+    public static void Note(string text, GUIStyle baseStyle, Tone tone = Tone.Dim, TextAnchor anchor = TextAnchor.UpperLeft)
+    {
+        if (string.IsNullOrEmpty(text)) return;
+        GUIStyle source = baseStyle ?? windowText;
+        GUILayout.Label(text, BlockStyle(source, SmallFontSize, FontStyle.Normal, anchor, ToneColor(tone, source)));
+    }
+
+    /// <summary>A body-size line in a tone, for a cell of a hand-made row.</summary>
+    public static void Cell(string text, GUIStyle baseStyle, Tone tone = Tone.Plain, float width = 0f, TextAnchor anchor = TextAnchor.UpperLeft, bool bold = false)
+    {
+        GUIStyle source = baseStyle ?? windowText;
+        int bodySize = source.fontSize > 0 ? source.fontSize : BodyFontSize;
+        GUIStyle style = BlockStyle(source, bodySize, bold ? FontStyle.Bold : FontStyle.Normal, anchor, ToneColor(tone, source));
+        if (width > 0f) GUILayout.Label(text ?? string.Empty, style, GUILayout.Width(width));
+        else GUILayout.Label(text ?? string.Empty, style);
+    }
+
+    /// <summary>A cell as tall as the buttons beside it, its text centred on their line (a label or value next to − + or an action).</summary>
+    public static void ButtonRowCell(string text, GUIStyle baseStyle, float width, float height, Tone tone = Tone.Plain, TextAnchor anchor = TextAnchor.MiddleLeft, bool bold = false)
+    {
+        GUIStyle source = baseStyle ?? windowText;
+        int bodySize = source.fontSize > 0 ? source.fontSize : BodyFontSize;
+        GUIStyle style = BlockStyle(source, bodySize, bold ? FontStyle.Bold : FontStyle.Normal, anchor, ToneColor(tone, source));
+        if (width > 0f) GUILayout.Label(text ?? string.Empty, style, GUILayout.Width(width), GUILayout.Height(height));
+        else GUILayout.Label(text ?? string.Empty, style, GUILayout.Height(height));
+    }
+
+    /// <summary>Reserves a square the height of a text line and draws <paramref name="icon"/> in it (nothing when null).</summary>
+    public static void InlineIcon(Texture icon)
+    {
+        float s = Scale;
+        float size = Mathf.Round(InlineIconSize * s);
+        Rect r = GUILayoutUtility.GetRect(size, size, GUILayout.Width(size), GUILayout.Height(size));
+        if (icon && Event.current.type == EventType.Repaint)
+            GUI.DrawTexture(r, icon, ScaleMode.ScaleToFit);
+        GUILayout.Space(Mathf.Round(InlineIconGap * s));
+    }
 }

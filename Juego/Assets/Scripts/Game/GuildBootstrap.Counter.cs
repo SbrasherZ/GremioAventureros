@@ -26,6 +26,12 @@ public partial class GuildBootstrap
     const float CounterProcessingBarHeight = 8f;
     const int CounterQueuePreviewLimit = 5;
     const float RequestBubbleSeconds = 10f;
+    // Layout of the request notes (party, plot, trade): column widths at scale 1 and the colour thresholds of the odds.
+    // The thresholds only pick a colour; they are not rules.
+    const float RequestFactLabelWidth = 150f, RequestMemberRankWidth = 108f, RequestMemberHungerWidth = 96f;
+    const float RequestWindowWidth = 96f, RequestProgressWidth = 96f;
+    const float TradeEachWidth = 96f, TradeCrownWidth = 150f, TradeStoredWidth = 84f;
+    const int RiskGoodSuccessPercent = 70, RiskPoorSuccessPercent = 40, RiskHighHarmPercent = 10;
 
     readonly List<CounterRequest> processingRequestsScratch = new List<CounterRequest>();
 
@@ -423,7 +429,12 @@ public partial class GuildBootstrap
                     string leaderName = proc.Party[0]?.Data?.Name ?? "";
                     string missionName = proc.Mission?.Name ?? "";
                     int winNum = proc.WindowIndex >= 0 ? proc.WindowIndex + 1 : i + 1;
-                    GUILayout.Label($"Ventanilla {winNum}: {leaderName} · {missionName} ({Mathf.RoundToInt(progress * 100f)} %, {remaining:0} s)", UiTheme.NoteText);
+                    GUILayout.BeginHorizontal();
+                    UiTheme.Cell($"Ventanilla {winNum}", UiTheme.NoteText, UiTheme.Tone.Dim, Mathf.Round(RequestWindowWidth * s));
+                    UiTheme.Cell($"{leaderName} · {missionName}", UiTheme.NoteText);
+                    UiTheme.Cell($"{Mathf.RoundToInt(progress * 100f)} % · {remaining:0} s", UiTheme.NoteText, UiTheme.Tone.Plain,
+                        Mathf.Round(RequestProgressWidth * s), TextAnchor.UpperRight, bold: true);
+                    GUILayout.EndHorizontal();
                     Rect barRect = GUILayoutUtility.GetRect(1f, Mathf.Round(CounterProcessingBarHeight * s), GUILayout.ExpandWidth(true));
                     GUI.DrawTexture(barRect, SolidTex(ref receptionistBarBgTex, ReceptionistBarBgColor));
                     float innerW = Mathf.Max(0f, (barRect.width - ReceptionistBarBorder * 2f) * progress);
@@ -518,67 +529,84 @@ public partial class GuildBootstrap
         var mission = req.Mission;
         bool isPartyRequest = mission.IsDungeon || req.Party.Count > 1 || mission.MinParty > 1;
         bool belowMinParty = req.Party.Count < mission.MinParty;
+        float s = UiTheme.Scale;
+        float gap = Mathf.Round(4f * s);
+        float factW = Mathf.Round(RequestFactLabelWidth * s);
 
         GUILayout.Label(isPartyRequest ? "Solicitud de grupo" : "Solicitud de encargo", titleStyle);
-        GUILayout.Space(6f);
+        GUILayout.Space(gap);
         GUILayout.Label($"{req.Party[0].Data.Name}: «Quiero registrarme para {mission.Name}»", textStyle);
-        GUILayout.Space(4f);
-        string payText = mission.Personal
-            ? "paga nada, viaje personal"
-            : $"paga {Currency.Format(mission.Reward)} a repartir · al gremio le quedan {Currency.Format(guild.GuildShare(mission))}";
-        GUILayout.Label($"Misión: rango {mission.Rank} · {payText}", textStyle);
-        GUILayout.Space(4f);
-        if (isPartyRequest) GUILayout.Label("Grupo:", headingStyle);
-        foreach (var npc in req.Party)
-        {
-            var a = npc.Data;
-            GUILayout.Label($"  · {a.Name} · rango {a.Rank} · nv {a.Level} · {WeaponName(a)} · hambre {Mathf.RoundToInt((float)a.Hunger)} %", textStyle);
-        }
-        GUILayout.Space(4f);
+        GUILayout.Space(gap * 2f);
+
+        // The three things the Boss decides on, big: what it pays, how long they are away, how likely it goes well.
         double hours = req.Duration / Guild.HourSeconds;
         int roundedHours = Mathf.Max(1, Mathf.RoundToInt((float)hours));
         string durationText;
         if (roundedHours < 24)
-            durationText = $"vuelven en unas {roundedHours} h";
+            durationText = $"unas {roundedHours} h";
         else
         {
             int days = Mathf.Max(1, Mathf.RoundToInt((float)(hours / 24.0)));
-            durationText = days == 1 ? "vuelven en 1 día" : $"vuelven en {days} días";
+            durationText = days == 1 ? "1 día" : $"{days} días";
         }
-        GUILayout.Label($"Tiempo: {durationText}", textStyle);
+        int successPercent = Mathf.RoundToInt((float)(req.Risk.success * 100));
+        int fallPercent = Mathf.RoundToInt((float)(req.Risk.fall * 100));
+        int harmPercent = Mathf.RoundToInt((float)(req.Risk.death * 100));
+        var successTone = successPercent >= RiskGoodSuccessPercent ? UiTheme.Tone.Good
+            : successPercent < RiskPoorSuccessPercent ? UiTheme.Tone.Risk
+            : UiTheme.Tone.Plain;
+
+        GUILayout.BeginHorizontal();
+        if (mission.Personal)
+            UiTheme.Figure("Paga", "Nada", "viaje personal", textStyle);
+        else
+            UiTheme.Figure("Paga", Currency.Format(mission.Reward), $"a repartir · al gremio le quedan {Currency.Format(guild.GuildShare(mission))}", textStyle, UiTheme.Tone.Money);
+        UiTheme.Figure("Vuelven en", durationText, $"misión de rango {mission.Rank}", textStyle);
+        UiTheme.Figure("Éxito", $"~{successPercent} %", null, textStyle, successTone);
+        GUILayout.EndHorizontal();
+
+        UiTheme.Block("Riesgo", textStyle);
+        UiTheme.Fact("Caer", $"~{fallPercent} %", textStyle, factW,
+            fallPercent >= RiskHighHarmPercent ? UiTheme.Tone.Risk : UiTheme.Tone.Plain);
+        UiTheme.Fact(guild.Hardcore ? "Morir" : "Herida grave", $"~{harmPercent} %", textStyle, factW,
+            harmPercent >= RiskHighHarmPercent ? UiTheme.Tone.Risk : UiTheme.Tone.Plain);
         if (!mission.Personal)
-            GUILayout.Label($"Poder del grupo {Mathf.RoundToInt((float)req.Power)} · peligro ~{Mathf.RoundToInt((float)req.ShownThreat)} → éxito ~{Mathf.RoundToInt((float)(req.Risk.success * 100))} %", textStyle);
-        GUILayout.Label($"Riesgo (tasación {Mathf.RoundToInt((float)(guild.Precision * 100))} %): caer ~{Mathf.RoundToInt((float)(req.Risk.fall * 100))} % · {(guild.Hardcore ? "morir" : "herida grave")} ~{Mathf.RoundToInt((float)(req.Risk.death * 100))} %", textStyle);
+            UiTheme.Fact("Poder / peligro", $"{Mathf.RoundToInt((float)req.Power)} contra ~{Mathf.RoundToInt((float)req.ShownThreat)}", textStyle, factW);
+        UiTheme.Fact("Tasación", $"{Mathf.RoundToInt((float)(guild.Precision * 100))} % (qué tan fiable es este cálculo)", textStyle, factW, UiTheme.Tone.Dim);
+
+        UiTheme.Block(isPartyRequest ? $"Grupo ({req.Party.Count})" : "Aventurero", textStyle);
+        float rankW = Mathf.Round(RequestMemberRankWidth * s);
+        float hungerW = Mathf.Round(RequestMemberHungerWidth * s);
+        foreach (var npc in req.Party)
+        {
+            var a = npc.Data;
+            GUILayout.BeginHorizontal();
+            UiTheme.Cell(a.Name, textStyle, bold: true);
+            UiTheme.Cell($"rango {a.Rank} · nv {a.Level}", textStyle, UiTheme.Tone.Plain, rankW);
+            UiTheme.Cell(WeaponName(a), textStyle);
+            UiTheme.Cell($"hambre {Mathf.RoundToInt((float)a.Hunger)} %", textStyle, UiTheme.Tone.Dim, hungerW, TextAnchor.UpperRight);
+            GUILayout.EndHorizontal();
+        }
+
         int leaderRelation = req.Party[0].Data?.BossRelation ?? 0;
-        if (leaderRelation != 0)
-            GUILayout.Label($"Relación con el Jefe: {leaderRelation}", textStyle);
-        if (req.HeldReason != null)
+        if (leaderRelation != 0 || req.HeldReason != null || req.Resisted)
         {
-            GUILayout.Space(4f);
-            GUILayout.Label($"Guardada por la recepcionista: {req.HeldReason}", textStyle);
+            UiTheme.Block("Avisos", textStyle);
+            if (leaderRelation != 0)
+                UiTheme.Fact("Relación con el Jefe", leaderRelation.ToString(), textStyle, factW,
+                    leaderRelation > 0 ? UiTheme.Tone.Good : UiTheme.Tone.Risk);
+            if (req.HeldReason != null)
+                UiTheme.Fact("La recepcionista la guardó", req.HeldReason, textStyle, factW);
+            if (req.Resisted)
+                GUILayout.Label("«Quiero ir solo»", headingStyle);
         }
-        if (belowMinParty)
-        {
-            GUILayout.Space(4f);
-            GUILayout.Label($"Este encargo pide al menos {mission.MinParty}", textStyle);
-        }
-        if (req.Resisted)
-        {
-            GUILayout.Space(4f);
-            GUILayout.Label("«Quiero ir solo»", headingStyle);
-        }
-        // The button is always there; when it cannot be used, or will not act at once, the note says why.
         bool canWait = CanWaitForOneMore(req);
+        // The wait button is always there; when it cannot be used, or will not act at once, the note says why.
         string waitWhy = mission.IsAscension ? "Un ascenso sale con quienes se anotaron: no puede sumar a nadie"
             : req.Party.Count >= Mission.MaxParty ? $"El grupo ya está completo ({Mission.MaxParty}): no puede sumar a nadie"
             : party.Count > 0 ? "Otro grupo está reclutando: si le pedís uno más, este espera su turno y después lo busca"
             : null;
-        if (waitWhy != null)
-        {
-            GUILayout.Space(4f);
-            GUILayout.Label(waitWhy, textStyle);
-        }
-        GUILayout.Space(8f);
+        GUILayout.Space(gap * 2f);
 
         string approveLabel = req.Resisted ? "Dejarlo ir solo (E)" : "Aprobar (E)";
         string waitLabel = req.Resisted ? "Exigir compañía (R)" : "Esperar a uno más (R)";
@@ -595,6 +623,11 @@ public partial class GuildBootstrap
         GUI.enabled = prevEnabled;
         if (UiTheme.FitButton("Rechazar (Q)", buttonStyle, btnH)) reject = true;
         GUILayout.EndHorizontal();
+        // Why a button is off, or what it will do, right under the row.
+        if (belowMinParty)
+            UiTheme.Note($"No se puede aprobar: este encargo pide al menos {mission.MinParty}", textStyle, UiTheme.Tone.Risk);
+        if (waitWhy != null)
+            UiTheme.Note(waitWhy, textStyle);
     }
 
     void DrawPlotRequestContent(CounterRequest req, GUIStyle titleStyle, GUIStyle textStyle, GUIStyle buttonStyle,
@@ -610,16 +643,18 @@ public partial class GuildBootstrap
         var resale = guild.ResaleHome(req.PlotId);
         int price = resale != null ? guild.ResalePrice(resale, plot.PriceFactor) : guild.PriceFor(plot.PriceFactor);
         string kind = resale != null ? "casa en reventa" : "para casa";
+        float gap = Mathf.Round(4f * UiTheme.Scale);
 
         GUILayout.Label("Solicitud de parcela", titleStyle);
-        GUILayout.Space(6f);
-        GUILayout.Label($"{a.Name} quiere la parcela {req.PlotId + 1} ({DisplayText.Of(plot.District)}, {kind}) por {Currency.Format(price)}. Tiene {Currency.Format(a.Copper)}.", textStyle);
-        if (req.PlotNoOtherLeft)
-        {
-            GUILayout.Space(4f);
-            GUILayout.Label("No puede pagar otra parcela libre", textStyle);
-        }
-        GUILayout.Space(8f);
+        GUILayout.Space(gap);
+        GUILayout.Label($"{a.Name} quiere comprar una parcela", textStyle);
+        GUILayout.Space(gap * 2f);
+        GUILayout.BeginHorizontal();
+        UiTheme.Figure("Parcela", $"N.º {req.PlotId + 1}", $"{DisplayText.Of(plot.District)} · {kind}", textStyle);
+        UiTheme.Figure("Precio", Currency.Format(price), null, textStyle, UiTheme.Tone.Money);
+        UiTheme.Figure($"Tiene {a.Name}", Currency.Format(a.Copper), null, textStyle, UiTheme.Tone.Money);
+        GUILayout.EndHorizontal();
+        GUILayout.Space(gap * 2f);
 
         float btnH = Mathf.Round(BossButtonHeight * UiTheme.Scale);
         GUILayout.BeginHorizontal();
@@ -629,32 +664,43 @@ public partial class GuildBootstrap
         GUI.enabled = true;
         if (UiTheme.FitButton("Cancelar (Q)", buttonStyle, btnH)) cancel = true;
         GUILayout.EndHorizontal();
+        if (req.PlotNoOtherLeft)
+            UiTheme.Note("No puede pedir otra: no puede pagar otra parcela libre", textStyle);
     }
 
     void DrawTradeRequestContent(CounterRequest req, out bool accept, out bool refuse)
     {
         accept = refuse = false;
         var offer = req.Offer;
+        float s = UiTheme.Scale;
+        float gap = Mathf.Round(4f * s);
 
         GUILayout.Label(offer.Selling ? "Venta" : "Compra", noteTitleStyle);
-        GUILayout.Space(6f);
-        GUILayout.Label($"{offer.Adventurer.Name} quiere {(offer.Selling ? "venderte" : "comprar")} {TradeItems(offer)} por {Currency.Format(offer.Price)}", noteTextStyle);
+        GUILayout.Space(gap);
+        GUILayout.Label($"{offer.Adventurer.Name} quiere {(offer.Selling ? "venderte" : "comprar")} {TradeItems(offer)}", noteTextStyle);
+        GUILayout.Space(gap * 2f);
+        GUILayout.BeginHorizontal();
+        UiTheme.Figure("Precio total", Currency.Format(offer.Price), null, noteTextStyle, UiTheme.Tone.Money);
+        if (offer.Selling)
+            UiTheme.Figure("Almacén", $"{guild.StockUnits} de {Guild.StockCapacity}", "unidades guardadas", noteTextStyle);
+        GUILayout.EndHorizontal();
+
+        UiTheme.Block("Por unidad", noteTextStyle);
         foreach (var (id, units) in offer.Items)
         {
             if (!(guild.Story.FindResource(id) is Resource r)) continue;
             guild.Stock.TryGetValue(id, out int stored);
             int each = offer.Selling ? guild.BuyPrice(r) : offer.Price / System.Math.Max(1, units);
-            GUILayout.Label($"{r.Units}: tenés {stored} en el almacén · {Currency.Format(each)} c/u (la Corona hoy: {Currency.Format(guild.PriceToday(r))})", noteTextStyle);
+            GUILayout.BeginHorizontal();
+            UiTheme.InlineIcon(GearIcons.OfResource(id));
+            UiTheme.Cell(Capital(r.Units), noteTextStyle, bold: true);
+            UiTheme.Cell($"{Currency.Format(each)} c/u", noteTextStyle, UiTheme.Tone.Money, Mathf.Round(TradeEachWidth * s), TextAnchor.UpperRight);
+            UiTheme.Cell($"Corona hoy {Currency.Format(guild.PriceToday(r))}", noteTextStyle, UiTheme.Tone.Dim, Mathf.Round(TradeCrownWidth * s), TextAnchor.UpperRight);
+            UiTheme.Cell($"tenés {stored}", noteTextStyle, UiTheme.Tone.Dim, Mathf.Round(TradeStoredWidth * s), TextAnchor.UpperRight);
+            GUILayout.EndHorizontal();
         }
-        if (offer.Selling)
-            GUILayout.Label($"Almacén: {guild.StockUnits} de {Guild.StockCapacity}", noteTextStyle);
         string blocker = guild.TradeBlocker(offer);
-        if (blocker != null)
-        {
-            GUILayout.Space(4f);
-            GUILayout.Label(blocker, noteTextStyle);
-        }
-        GUILayout.Space(8f);
+        GUILayout.Space(gap * 2f);
 
         float btnH = Mathf.Round(BossButtonHeight * UiTheme.Scale);
         GUILayout.BeginHorizontal();
@@ -663,5 +709,7 @@ public partial class GuildBootstrap
         GUI.enabled = true;
         if (UiTheme.FitButton("Rechazar (Q)", noteButtonStyle, btnH)) refuse = true;
         GUILayout.EndHorizontal();
+        if (blocker != null)
+            UiTheme.Note($"No se puede aceptar: {blocker}", noteTextStyle, UiTheme.Tone.Risk);
     }
 }

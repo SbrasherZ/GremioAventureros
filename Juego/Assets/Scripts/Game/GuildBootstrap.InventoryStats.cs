@@ -6,6 +6,7 @@ public partial class GuildBootstrap
 {
     const float InventoryStatsPageRowHeight = 26f, InventoryStatsPageButtonSize = 24f, InventoryStatsPageValueWidth = 70f;
     const float InventoryStatsXpBarHeight = 22f;
+    const int InventoryStatsSummaryColumns = 4;
     const float InventoryJobRowHeight = 18f, InventoryJobMinRowHeight = 12f, InventoryJobRowGap = 2f, InventoryJobBarHeight = 15f;
     const float InventoryJobNameWidth = 96f, InventoryJobLevelWidth = 54f;
     const float HudXpBarWidth = 360f, HudXpBarHeight = 18f, HudXpBarBottomMargin = 6f, HudXpBarSideMargin = 16f;
@@ -162,14 +163,21 @@ public partial class GuildBootstrap
             y += rowH;
         }
 
+        // What the points give, as label and value cells in the same two rows the old run-on sentence took.
         y += rowH * 0.5f;
         float summaryH = rowH * 2f;
         var main = guild.PlayerGear.MainHand?.Weapon;
-        string potency = main != null ? $" · potencia con el arma {StatRules.Potency(stats, main):0.00}" : "";
-        GUI.Label(new Rect(x, y, w, summaryH),
-            $"Vida {StatRules.MaxHealth(stats):0} · resistencia {StatRules.MaxStamina(stats):0} · maná {StatRules.MaxMana(stats):0}\n"
-            + $"Crítico {StatRules.CritChance(stats):P1} (físico ×{StatRules.CritMultiplier(stats, false):0.00}, mágico ×{StatRules.CritMultiplier(stats, true):0.00})" + potency,
-            inventoryStatLeftStyle);
+        float cellGap = pad * 2f;
+        float cellW = Mathf.Max(0f, (w - cellGap * (InventoryStatsSummaryColumns - 1)) / InventoryStatsSummaryColumns);
+        Rect SummaryCell(int column, int line) => new Rect(x + column * (cellW + cellGap), y + line * rowH, cellW, rowH);
+        DrawStatRow(SummaryCell(0, 0), "Vida", $"{StatRules.MaxHealth(stats):0}");
+        DrawStatRow(SummaryCell(1, 0), "Resistencia", $"{StatRules.MaxStamina(stats):0}");
+        DrawStatRow(SummaryCell(2, 0), "Maná", $"{StatRules.MaxMana(stats):0}");
+        if (main != null)
+            DrawStatRow(SummaryCell(3, 0), "Potencia arma", $"{StatRules.Potency(stats, main):0.00}");
+        DrawStatRow(SummaryCell(0, 1), "Crítico", $"{StatRules.CritChance(stats):P1}");
+        DrawStatRow(SummaryCell(1, 1), "Crít. físico", $"×{StatRules.CritMultiplier(stats, false):0.00}");
+        DrawStatRow(SummaryCell(2, 1), "Crít. mágico", $"×{StatRules.CritMultiplier(stats, true):0.00}");
 
         y += summaryH + barGap;
         GUI.Label(new Rect(x, y, w, headerH), "Oficios secundarios", inventoryBoxHeadingStyle);

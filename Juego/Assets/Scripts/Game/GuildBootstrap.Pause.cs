@@ -489,6 +489,8 @@ public partial class GuildBootstrap
         }
         GUI.enabled = true;
         GUILayout.EndHorizontal();
+        if (!canStepRes)
+            UiTheme.Note("No se puede cambiar: esta pantalla ofrece una sola resolución", UiTheme.WindowText);
 
         GUILayout.Space(rowGap);
         DrawOptionsToggleRow("Sincronización vertical (VSync)", GameSettings.VSync, "Activada", "Desactivada", accentHex, optH,
@@ -523,6 +525,7 @@ public partial class GuildBootstrap
         UiTheme.FitButton(customLabel, isCustom ? UiTheme.Button : UiTheme.ButtonOff, optH);
         GUI.enabled = true;
         GUILayout.EndHorizontal();
+        UiTheme.Note("«Personalizado» no se elige: se marca solo cuando cambiás un detalle de abajo", UiTheme.WindowText);
 
         // --- Individual details ---
         GUILayout.Space(sectionGap);
@@ -750,6 +753,10 @@ public partial class GuildBootstrap
             DisconnectTwitchChat();
         GUI.enabled = true;
         GUILayout.EndHorizontal();
+        if (!canConnect)
+            UiTheme.Note("No se puede conectar: escribí primero el canal", UiTheme.WindowText);
+        if (!canDisconnect)
+            UiTheme.Note("No se puede desconectar: no hay ningún chat conectado", UiTheme.WindowText);
 
         GUILayout.Space(tightGap);
         GUILayout.Label(TwitchStatusLine(), UiTheme.WindowSmall);
@@ -764,9 +771,10 @@ public partial class GuildBootstrap
         if (UiTheme.FitButton("Volver", UiTheme.Button, btnH)) pausePage = PausePage.Main;
     }
 
+    // A titled block (gap, caption, rule) like the ones of the Boss office; the colour comes from the theme.
     static void DrawOptionsSectionHeading(string title, string accentHex)
     {
-        GUILayout.Label($"<color=#{accentHex}><b>{title}</b></color>", UiTheme.WindowText);
+        UiTheme.Block(title, UiTheme.WindowText, UiTheme.AccentColor);
     }
 
     static void DrawOptionsToggleRow(string title, bool current, string onLabel, string offLabel, string accentHex, float btnHeight, System.Action<bool> setter)
