@@ -64,7 +64,7 @@ public partial class GuildBootstrap
         for (int r = 0; r < counterRequests.Count; r++)
         {
             var req = counterRequests[r];
-            if (req.Kind == CounterRequestKind.Plot || req == primary) continue;
+            if (!IsMissionRequest(req) || req == primary) continue;
             index = req.Party.IndexOf(npc);
             if (index >= 0)
             {

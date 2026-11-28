@@ -499,9 +499,13 @@ public class AdventurerNpc : MonoBehaviour
         WalkThroughDoors(State.Waiting, spot);
     }
 
-    // Walks to its spot beside the counter and waits there to ask the Boss for a plot.
-    public void AskForPlot(Vector3 spot)
+    Vector3? askLook; // what it faces while asking; null: the mission counter
+
+    // Walks to a spot and waits there to ask the Boss for a plot (beside the mission counter), or to buy or sell (a trade
+    // request, at the shop counter).
+    public void AskForPlot(Vector3 spot, Vector3? look = null)
     {
+        askLook = look;
         PendingRequestMessage = null;
         partyWaitMode = PartyWaitMode.None;
         ClearRecruitAndHold();
@@ -881,7 +885,8 @@ public class AdventurerNpc : MonoBehaviour
         figure.SetInParty(state == State.Escorting);
         figure.Sync(Data); // rank plate and weapons in hand follow ascensions and loot
         bool inLine = ((state == State.Waiting && partyWaitMode == PartyWaitMode.AtCounter) || state == State.AskingPlot) && At(target);
-        Vector3? face = inLine ? new Vector3(transform.position.x, 1f, GuildHall.Counter.z)
+        Vector3? face = inLine ? (state == State.AskingPlot && askLook != null ? askLook
+                : new Vector3(transform.position.x, 1f, GuildHall.Counter.z))
             : state == State.Escorting ? EscortFacingTarget()
             : state == State.Chatting && chatPartner != null ? chatPartner.transform.position
             : state == State.Strolling && strollPause > 0f ? strollFaceTarget

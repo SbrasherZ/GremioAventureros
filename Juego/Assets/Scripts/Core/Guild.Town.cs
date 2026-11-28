@@ -13,6 +13,7 @@ namespace AdventurersGuild.Core
         public readonly List<(Resource resource, int units)> Items = new List<(Resource, int)>();
         public int Bought, Paid, Kept;          // units the guild bought, the copper it paid for them, units the party kept
         public bool NotBought, NoMoney, Full;   // why some were kept: the Boss does not buy them, the till ran short, the stock is full
+        public bool AwaitsBoss;                 // or they wait for the Boss to accept them at the counter
 
         public int Units => Items.Sum(i => i.units);
 
@@ -214,6 +215,7 @@ namespace AdventurersGuild.Core
         // The guild buys from one adventurer's pack at BuyPrice: money from the till to them, units into the stock. What the
         // owner still needs to start building moves to their home chest; a shop owner's unsold leftover goes to the deposit,
         // and anything over PackCapacity goes to the deposit, then the chest, then directly to the travelling merchant.
+        // With CounterApprovalNeeded the guild buys nothing here: what it would buy stays in the pack until the Boss accepts it.
         public int SellPack(Adventurer a, Haul h = null)
         {
             h ??= new Haul();
@@ -231,14 +233,13 @@ namespace AdventurersGuild.Core
             bool stockedShop = false;
             foreach (var id in a.Pack.Keys.OrderBy(k => k, StringComparer.Ordinal).ToList())
             {
-                int total = a.Pack[id], keepGoal = id == WoodId ? woodNeed : id == StoneId ? stoneNeed : 0;
-                int inChest = home != null && home.Chest.TryGetValue(id, out int c) ? c : 0;
-                int keep = Math.Max(0, keepGoal - inChest);
-                int n = Math.Max(0, total - keep), buy = 0;
+                int n = SpareUnits(a, id, woodNeed, stoneNeed, home), buy = 0;
                 var r = Story.FindResource(id);
                 if (n > 0)
                 {
-                    if (r == null || r.Crafted || !string.IsNullOrEmpty(r.Goods) || UseOf(id) == ResourceUse.NotBought) h.NotBought |= r != null;
+                    bool waits = false;
+                    if (!GuildBuys(r)) h.NotBought |= r != null;
+                    else if (CounterApprovalNeeded && a != PlayerAdventurer && !IsChatViewer(a)) waits = h.AwaitsBoss = true;
                     else
                     {
                         int price = a == PlayerAdventurer ? Kingdoms.ApplySalePrice(Kingdom, BuyPrice(r)) : BuyPrice(r);
@@ -248,20 +249,14 @@ namespace AdventurersGuild.Core
                         h.NoMoney |= buy < Math.Min(n, fit);
                         if (buy > 0)
                         {
-                            Copper -= buy * price;
-                            a.Copper += buy * price;
+                            BuyFromPack(a, r, buy, price);
                             paid += buy * price;
-                            Add(Stock, id, buy);
-                            Take(a.Pack, id, buy);
-                            bool good = price >= r.Price;
-                            a.Memories.Add(good ? MemoryKind.GoodSale : MemoryKind.BadSale, Memory.BossId, null, Day,
-                                good ? Feeling.Joy : Feeling.Shame, good ? MemoryWeights.GoodSale : MemoryWeights.BadSale);
                         }
                     }
                     h.Bought += buy;
                     h.Kept += n - buy;
                     int leftover = n - buy;
-                    if (leftover > 0 && r != null && shop != null)
+                    if (!waits && leftover > 0 && r != null && shop != null)
                     {
                         int move = Math.Min(leftover, Math.Max(0, ShopStockCap - shop.ShopStock.Values.Sum()));
                         if (move > 0)
@@ -329,8 +324,31 @@ namespace AdventurersGuild.Core
             }
             if (stockedShop) RefillSaleList(shop);
             h.Paid += paid;
-            PaidForResourcesToday += paid;
             return paid;
+        }
+
+        bool GuildBuys(Resource r) =>
+            r != null && !r.Crafted && string.IsNullOrEmpty(r.Goods) && UseOf(r.Id) != ResourceUse.NotBought;
+
+        // Pack units their owner does not need to start building (what the home chest already holds counts).
+        static int SpareUnits(Adventurer a, string id, int woodNeed, int stoneNeed, Home home)
+        {
+            int keepGoal = id == WoodId ? woodNeed : id == StoneId ? stoneNeed : 0;
+            int inChest = home != null && home.Chest.TryGetValue(id, out int c) ? c : 0;
+            return Math.Max(0, a.Pack[id] - Math.Max(0, keepGoal - inChest));
+        }
+
+        // The till pays for units out of an adventurer's pack, which go into the stock; it remembers whether the price was fair.
+        void BuyFromPack(Adventurer a, Resource r, int units, int price)
+        {
+            Copper -= units * price;
+            a.Copper += units * price;
+            PaidForResourcesToday += units * price;
+            Add(Stock, r.Id, units);
+            Take(a.Pack, r.Id, units);
+            bool good = price >= r.Price;
+            a.Memories.Add(good ? MemoryKind.GoodSale : MemoryKind.BadSale, Memory.BossId, null, Day,
+                good ? Feeling.Joy : Feeling.Shame, good ? MemoryWeights.GoodSale : MemoryWeights.BadSale);
         }
 
         bool TrySellExcessAtFair(Adventurer a, ref int excess)

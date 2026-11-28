@@ -218,17 +218,9 @@ namespace AdventurersGuild.Core
         public bool TryBuyJobBook(Adventurer adventurer, out int price)
         {
             price = 0;
-            if (adventurer == null || IsChatViewer(adventurer) || adventurer == PlayerAdventurer) return false;
-            if (!GuildShopOpen || adventurer.HasMainJob || !WantsCookBook(adventurer)) return false;
-            int salePrice = ShowcaseBookSalePrice();
-            if (adventurer.Copper < (long)salePrice * ShowcaseTuning.NpcBookComfort) return false;
-            int margin = salePrice - ShowcaseTuning.BookCrownCost;
-            adventurer.Copper -= salePrice;
-            Copper += margin;
-            ShopIncomeToday += margin;
-            adventurer.SetMainJobLevel(MainJob.Cook, 1);
-            adventurer.Memories.Add(MemoryKind.Purchase, Memory.BossId, null, Day, Feeling.Joy, MemoryWeights.Purchase);
-            price = salePrice;
+            if (!BuysByItself(adventurer) || !(BookDeal(adventurer) is TradeOffer deal)) return false;
+            CompletePurchase(deal);
+            price = deal.Price;
             return true;
         }
 
@@ -238,17 +230,9 @@ namespace AdventurersGuild.Core
         public bool TryBuyCanteen(Adventurer adventurer, out int price)
         {
             price = 0;
-            if (adventurer == null || adventurer == PlayerAdventurer) return false;
-            if (!GuildShopOpen || adventurer.Water > 0 || adventurer.EmptyCanteens > 0) return false;
-            int salePrice = ShowcasePrice(Story?.FindResource(ShowcaseTuning.CanteenId));
-            if (salePrice <= 0 || adventurer.Copper < salePrice) return false;
-            int margin = salePrice - ShowcaseTuning.CanteenCrownCost;
-            adventurer.Copper -= salePrice;
-            Copper += margin;
-            ShopIncomeToday += margin;
-            adventurer.EmptyCanteens++;
-            adventurer.Memories.Add(MemoryKind.Purchase, Memory.BossId, null, Day, Feeling.Joy, MemoryWeights.Purchase);
-            price = salePrice;
+            if (!BuysByItself(adventurer) || !(CanteenDeal(adventurer) is TradeOffer deal)) return false;
+            CompletePurchase(deal);
+            price = deal.Price;
             return true;
         }
     }

@@ -52,7 +52,7 @@ public partial class GuildBootstrap
     public bool TryGetClosedRequest(AdventurerNpc npc, out int size, out Mission mission)
     {
         foreach (var r in counterRequests)
-            if (r.Kind != CounterRequestKind.Plot && r.Party.Contains(npc)) { size = r.Party.Count; mission = r.Mission; return true; }
+            if (IsMissionRequest(r) && r.Party.Contains(npc)) { size = r.Party.Count; mission = r.Mission; return true; }
         size = 0; mission = null;
         return false;
     }
@@ -362,7 +362,7 @@ public partial class GuildBootstrap
         for (int i = 0; i < counterRequests.Count; i++)
         {
             var r = counterRequests[i];
-            if (r.Kind != CounterRequestKind.Plot && r.State == CounterRequestState.Processing && r.Party.Count > 0)
+            if (IsMissionRequest(r) && r.State == CounterRequestState.Processing && r.Party.Count > 0)
                 results.Add(r);
         }
         results.Sort((a, b) => a.WindowIndex.CompareTo(b.WindowIndex));
@@ -480,7 +480,7 @@ public partial class GuildBootstrap
         var waiting = new List<(AdventurerNpc npc, string suffix)>(counterRequests.Count + counterQueue.Count);
         foreach (var req in counterRequests)
         {
-            if (req == shownReq || req.Party.Count == 0) continue;
+            if (req == shownReq || req.Party.Count == 0 || req.Kind == CounterRequestKind.Trade) continue; // trades wait at the shop counter
             var leader = req.Party[0];
             if (leader && leader.Data != null && leader.Visible && guild.Adventurers.Contains(leader.Data))
             {
@@ -624,6 +624,31 @@ public partial class GuildBootstrap
         if (UiTheme.FitButton("Que pida otra (R)", buttonStyle, btnH) && !req.PlotNoOtherLeft) another = true;
         GUI.enabled = true;
         if (UiTheme.FitButton("Cancelar (Q)", buttonStyle, btnH)) cancel = true;
+        GUILayout.EndHorizontal();
+    }
+
+    void DrawTradeRequestContent(CounterRequest req, out bool accept, out bool refuse)
+    {
+        accept = refuse = false;
+        var offer = req.Offer;
+
+        GUILayout.Label(offer.Selling ? "Venta" : "Compra", noteTitleStyle);
+        GUILayout.Space(6f);
+        GUILayout.Label($"{offer.Adventurer.Name} quiere {(offer.Selling ? "venderte" : "comprar")} {TradeItems(offer)} por {Currency.Format(offer.Price)}", noteTextStyle);
+        string blocker = guild.TradeBlocker(offer);
+        if (blocker != null)
+        {
+            GUILayout.Space(4f);
+            GUILayout.Label(blocker, noteTextStyle);
+        }
+        GUILayout.Space(8f);
+
+        float btnH = Mathf.Round(BossButtonHeight * UiTheme.Scale);
+        GUILayout.BeginHorizontal();
+        GUI.enabled = blocker == null;
+        if (UiTheme.FitButton("Aceptar (E)", noteButtonStyle, btnH) && blocker == null) accept = true;
+        GUI.enabled = true;
+        if (UiTheme.FitButton("Rechazar (Q)", noteButtonStyle, btnH)) refuse = true;
         GUILayout.EndHorizontal();
     }
 }

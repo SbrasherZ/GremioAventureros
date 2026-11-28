@@ -75,7 +75,7 @@ public class GuildSimulationTests : GuildSceneFixture
         // The town: resources bought from the adventurers and sold (the Boss presses C at the counter once a minute), the till's
         // curve, plots bought and houses built, everyone home at their own hours and back after.
         var till = new List<(float t, int copper)>();
-        int stockSeen = 0, gathered = 0;
+        int stockSeen = 0, gathered = 0, salesAccepted = 0;
         bool sellWeapons = false;
         var weaponSales = new List<(int weapons, int copper)>();
         var wentHome = new HashSet<AdventurerNpc>();
@@ -223,6 +223,11 @@ public class GuildSimulationTests : GuildSceneFixture
             }
             if (phase == 1 && Game.Guild.Policy != ReceptionPolicy.BossOnly && keys.Count == 0 && !keyHeld) Problem($"H did not reach 'solo el Jefe': {Game.Guild.Policy}");
             rankAtLastFrame = guild.Rank;
+
+            // With no receptionist the guild trades only what the Boss accepts: he takes every request that reaches the counter
+            // (the panel and its keys are TownPlayTests').
+            if (Game.TradeAsker && Game.TradeAsker.AtPlotSpot && Game.PendingTradeOffer is TradeOffer trade
+                && guild.AcceptTrade(trade) && trade.Selling) salesAccepted++;
 
             if (guild.Copper < 0 || guild.Debt < 0) Problem($"money went negative: copper {guild.Copper}, debt {guild.Debt}");
             minCopper = Mathf.Min(minCopper, guild.Copper);
@@ -400,7 +405,7 @@ public class GuildSimulationTests : GuildSceneFixture
 
         // Resources: bought from the adventurers who brought them.
         Debug.Log("[QA] resources: " + string.Join(" | ", Log.Where(l => l.Contains("el gremio les compra") || l.Contains("se quedan con") || l.Contains("mercader")).Take(12)));
-        if (!Log.Any(l => l.Contains("el gremio les compra"))) Problem("the guild never bought resources from the adventurers");
+        if (salesAccepted == 0 && !Log.Any(l => l.Contains("el gremio les compra"))) Problem("the guild never bought resources from the adventurers");
 
         // Traits, reports and the guild's rank: every mission is narrated from the data, and the record with the Crown grows.
         var story = Game.Narrator;

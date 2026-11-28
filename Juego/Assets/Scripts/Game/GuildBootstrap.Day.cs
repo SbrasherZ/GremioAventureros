@@ -254,7 +254,7 @@ public partial class GuildBootstrap
         for (int i = 0; i < counterRequests.Count; i++)
         {
             var r = counterRequests[i];
-            if (r.Kind != CounterRequestKind.Plot && r.State == CounterRequestState.Processing && r.Party.Count > 0)
+            if (IsMissionRequest(r) && r.State == CounterRequestState.Processing && r.Party.Count > 0)
                 return r;
         }
         return null;
@@ -266,14 +266,14 @@ public partial class GuildBootstrap
         for (int i = 0; i < counterRequests.Count; i++)
         {
             var r = counterRequests[i];
-            if (r.Kind != CounterRequestKind.Plot && r.State == CounterRequestState.Queued && r.Party.Count > 0 && r != claimedByBoss && r.QueueWindow == windowIndex
+            if (IsMissionRequest(r) && r.State == CounterRequestState.Queued && r.Party.Count > 0 && r != claimedByBoss && r.QueueWindow == windowIndex
                 && (!r.Party[0].PlayerAvatar || r.Party[0].AtCounterSpot))
                 return r;
         }
         for (int i = 0; i < counterRequests.Count; i++)
         {
             var r = counterRequests[i];
-            if (r.Kind != CounterRequestKind.Plot && r.State == CounterRequestState.Queued && r.Party.Count > 0 && r != claimedByBoss
+            if (IsMissionRequest(r) && r.State == CounterRequestState.Queued && r.Party.Count > 0 && r != claimedByBoss
                 && (!r.Party[0].PlayerAvatar || r.Party[0].AtCounterSpot))
                 return r;
         }
@@ -557,7 +557,7 @@ public partial class GuildBootstrap
         for (int i = 0; i < counterRequests.Count; i++)
         {
             var r = counterRequests[i];
-            if (r.Kind == CounterRequestKind.Plot || r.State != CounterRequestState.HeldForBoss) continue;
+            if (!IsMissionRequest(r) || r.State != CounterRequestState.HeldForBoss) continue;
             r.HeldReason = null;
             ResetProcessingRequest(r);
         }

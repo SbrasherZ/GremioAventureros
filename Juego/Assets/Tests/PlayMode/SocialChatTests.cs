@@ -27,6 +27,7 @@ public class SocialChatTests : GuildSceneFixture
         b.transform.position = GuildHall.ClampReceptionSpot(GuildHall.QueueCenter + new Vector3(0.7f, 0f, -2f));
         a.Data.Social = 0;
         b.Data.Social = 0;
+        a.Data.Wheat = b.Data.Wheat = NeedsTuning.WheatPerBread; // a cook without wheat would leave the chat to ask for it at the counter
 
         bool aEntered = false, bEntered = false;
         Time.timeScale = 4f;

@@ -176,23 +176,10 @@ namespace AdventurersGuild.Core
         {
             bought = 0;
             spent = 0;
-            if (a == null || a == PlayerAdventurer || a.MainJobLevel(MainJob.Cook) <= 0 || !GuildShopOpen) return false;
-            var wheat = Story?.FindResource(NeedsTuning.WheatId);
-            if (wheat == null) return false;
-            int unitPrice = ShowcasePrice(wheat);
-            int crownCost = ShowcaseCrownCost(wheat);
-            if (unitPrice <= 0) return false;
-            int count = Math.Min(NeedsTuning.CookWheatBatch, Math.Max(0, a.Copper) / unitPrice);
-            if (count <= 0) return false;
-            int total = count * unitPrice;
-            int margin = Math.Max(0, unitPrice - crownCost) * count;
-            a.Copper -= total;
-            a.Wheat += count;
-            Copper += margin;
-            ShopIncomeToday += margin;
-            a.Memories.Add(MemoryKind.Purchase, Memory.BossId, null, Day, Feeling.Joy, MemoryWeights.Purchase);
-            bought = count;
-            spent = total;
+            if (!BuysByItself(a) || !(WheatDeal(a) is TradeOffer deal)) return false;
+            CompletePurchase(deal);
+            bought = deal.Items[0].units;
+            spent = deal.Price;
             return true;
         }
 

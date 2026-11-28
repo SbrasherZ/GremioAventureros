@@ -63,21 +63,21 @@ public partial class GuildBootstrap : MonoBehaviour
     public static bool? ResistCompanyOverride;
     public static bool? ObeyDemandOverride;
 
-    enum CounterRequestKind { Party, SoloJob, Plot }
+    enum CounterRequestKind { Party, SoloJob, Plot, Trade }
     enum CounterRequestState { Queued, Processing, HeldForBoss }
 
     sealed class CounterRequest
     {
         public CounterRequestKind Kind;
         public CounterRequestState State = CounterRequestState.Queued;
-        public readonly List<AdventurerNpc> Party = new List<AdventurerNpc>(); // Count==1 for SoloJob/Plot; Party[0] is leader/asker
-        public Mission Mission;                                                // null for Plot
+        public readonly List<AdventurerNpc> Party = new List<AdventurerNpc>(); // Count==1 for SoloJob/Plot/Trade; Party[0] is leader/asker
+        public Mission Mission;                                                // null for Plot and Trade
         public int Estimate;
         public (double success, double fall, double death) Risk;
         public float Duration;
         public float QueueWait;       // accumulates while someone can serve (Queued with receptionist/Boss, or HeldForBoss with Boss at counter); paused while Processing
         public float AwayWait;        // accumulates when nobody can serve (Queued without receptionist and Boss away, or HeldForBoss with Boss away)
-        public float PatienceCap;     // scaled queue cap for Party/SoloJob, PlotAskPatience for Plot
+        public float PatienceCap;     // scaled queue cap for Party/SoloJob, PlotAskPatience for Plot, TradeAskPatience for Trade
         public float NextBubbleAt;
         public int WindowIndex = -1;  // -1 = unassigned/Boss, 0..MaxWindows-1 = receptionist slot
         public int QueueWindow = -1;  // assigned line while Queued (-1 = unassigned/Boss)
@@ -89,11 +89,16 @@ public partial class GuildBootstrap : MonoBehaviour
         public bool LedByPlayer;      // the player's avatar was the leader when the request closed (an NPC leader losing its place never hands it over)
         public Vector3 SquareCenter;
         public float SquareBaseAngle;
+        public bool Arrived;          // Plot and Trade: the asker has reached its spot at its counter
         // Plot-specific:
         public int PlotId = -1;
-        public bool PlotArrived, PlotNoOtherLeft, PlotRepicked;
+        public bool PlotNoOtherLeft, PlotRepicked;
         public readonly HashSet<int> OfferedPlotIds = new HashSet<int>();
+        public TradeOffer Offer;      // Trade only; refreshed while it waits
+        public Vector3 Spot;          // Trade only: where it was sent, to follow a moved shop counter
     }
+
+    static bool IsMissionRequest(CounterRequest r) => r.Kind is CounterRequestKind.Party or CounterRequestKind.SoloJob;
 
     readonly List<AdventurerNpc> party = new List<AdventurerNpc>();
     readonly List<AdventurerNpc> counterQueue = new List<AdventurerNpc>();
@@ -109,7 +114,7 @@ public partial class GuildBootstrap : MonoBehaviour
     float partySince; // Time.time when the first one joined the forming party
 
     static bool IsClaimableByBoss(CounterRequest r) =>
-        r != null && r.Kind != CounterRequestKind.Plot && r.Party.Count > 0
+        r != null && IsMissionRequest(r) && r.Party.Count > 0
         && (r.State == CounterRequestState.HeldForBoss || r.State == CounterRequestState.Queued);
 
     // Picks HeldForBoss first, then the oldest Queued request not being processed by a receptionist.
@@ -120,7 +125,7 @@ public partial class GuildBootstrap : MonoBehaviour
         for (int i = 0; i < counterRequests.Count; i++)
         {
             var r = counterRequests[i];
-            if (r.Kind == CounterRequestKind.Plot || r.Party.Count == 0 || r.State == CounterRequestState.Processing) continue;
+            if (!IsMissionRequest(r) || r.Party.Count == 0 || r.State == CounterRequestState.Processing) continue;
             if (r.State == CounterRequestState.HeldForBoss) return r;
             if (fallback == null && r.State == CounterRequestState.Queued) fallback = r;
         }
@@ -141,7 +146,7 @@ public partial class GuildBootstrap : MonoBehaviour
         return bossRequest;
     }
 
-    // Current claimable non-plot request for the Boss (never a request in Processing).
+    // Current claimable mission request for the Boss (never a request in Processing).
     CounterRequest BossMissionRequest
     {
         get
@@ -152,17 +157,18 @@ public partial class GuildBootstrap : MonoBehaviour
         }
     }
 
-    CounterRequest ActivePlotRequest
+    CounterRequest ActivePlotRequest => FirstRequestOf(CounterRequestKind.Plot);
+    CounterRequest ActiveTradeRequest => FirstRequestOf(CounterRequestKind.Trade);
+    CounterRequest ArrivedTradeRequest => ActiveTradeRequest is { Arrived: true } r ? r : null; // the one the Boss can answer
+
+    CounterRequest FirstRequestOf(CounterRequestKind kind)
     {
-        get
+        for (int i = 0; i < counterRequests.Count; i++)
         {
-            for (int i = 0; i < counterRequests.Count; i++)
-            {
-                var r = counterRequests[i];
-                if (r.Kind == CounterRequestKind.Plot && r.Party.Count > 0) return r;
-            }
-            return null;
+            var r = counterRequests[i];
+            if (r.Kind == kind && r.Party.Count > 0) return r;
         }
+        return null;
     }
 
     bool HasActiveMissionRequest => BossMissionRequest != null;
@@ -352,6 +358,7 @@ public partial class GuildBootstrap : MonoBehaviour
         SummonUpToCapacity();
         EnsureNpcCooksAndLog();
         CreateReceptionists();
+        SyncCounterApproval(); // before an outing return hands resources in
         int outingKillExperience = ArenaBootstrap.PendingBossExperience;
         int levelBeforeReturn = guild.PlayerAdventurer?.Level ?? 0;
         CollectBossExperience(outingKillExperience);
@@ -610,6 +617,17 @@ public partial class GuildBootstrap : MonoBehaviour
 
     bool AtCounter => counterMode || Vector3.Distance(player.transform.position, GuildHall.Counter) < CounterReach;
 
+    // The placed Mostrador de Tienda; null if there is none.
+    public Transform ShopCounterPiece
+    {
+        get
+        {
+            foreach (var (entry, _, piece) in placed)
+                if (Catalog[entry].building == Building.ShopCounter && piece) return piece.transform;
+            return null;
+        }
+    }
+
     bool AtShopCounter
     {
         get
@@ -622,6 +640,9 @@ public partial class GuildBootstrap : MonoBehaviour
             return false;
         }
     }
+
+    // With no receptionist hired, the guild buys nothing from its adventurers behind the Boss's back (CounterTrade).
+    void SyncCounterApproval() => guild.CounterApprovalNeeded = BossRole && !guild.ReceptionistHired;
 
     void Update()
     {
@@ -655,11 +676,13 @@ public partial class GuildBootstrap : MonoBehaviour
 
         RestoreEyeCamera(); // LateUpdate may have moved it behind the body for third person
         guild.BossAtShop = BossRole && AtShopCounter;
+        SyncCounterApproval();
         AdvanceDay(simDt);
         UpdateParty();
         TickReceptionist();
         UpdateCounterRequests();
         UpdatePlotRequest();
+        UpdateTradeRequest();
         SyncCounterQueuePositions();
         UpdateChat();
         AdvanceViewerNotice();
@@ -682,6 +705,7 @@ public partial class GuildBootstrap : MonoBehaviour
                 || LogPanelOpen(keyboard)
                 || PartyNoteOpen(keyboard)
                 || PlotNoteOpen(keyboard)
+                || TradeNoteOpen(keyboard)
                 || ClassMenuOpen(keyboard)
                 || BossMenuOpen(keyboard)
                 || ShowcaseMenuOpen(keyboard)
@@ -834,7 +858,7 @@ public partial class GuildBootstrap : MonoBehaviour
         renameInput = "";
         renameError = null;
         focusRename = false;
-        if (wasOpen && !showBossMenu && !showPause && !chatOpen && !showLog && !showPartyNote && !showPlotNote && !counterMode && !ReturnSummaryOpen && !MapOpen && !showOuting)
+        if (wasOpen && !showBossMenu && !showPause && !chatOpen && !showLog && !showPartyNote && !showPlotNote && !showTradeNote && !counterMode && !ReturnSummaryOpen && !MapOpen && !showOuting)
             Cursor.lockState = CursorLockMode.Locked;
     }
 
@@ -1038,7 +1062,7 @@ public partial class GuildBootstrap : MonoBehaviour
         for (int i = 0; i < counterRequests.Count; i++)
         {
             var r = counterRequests[i];
-            if (r.Kind == CounterRequestKind.Plot && r.Party.Count > 0 && r.Party[0])
+            if (!IsMissionRequest(r) && r.Party.Count > 0 && r.Party[0])
                 queueOccupiedScratch.Add(r.Party[0].CounterDestination);
         }
 
@@ -1052,7 +1076,7 @@ public partial class GuildBootstrap : MonoBehaviour
         for (int i = 0; i < counterRequests.Count; i++)
         {
             var r = counterRequests[i];
-            if (r.Kind == CounterRequestKind.Plot || r == attended || r.Party.Count == 0 || !r.Party[0]) continue;
+            if (!IsMissionRequest(r) || r == attended || r.Party.Count == 0 || !r.Party[0]) continue;
             if (r.State != CounterRequestState.Processing) continue;
             if (activeWindows > 0 && r.WindowIndex >= 0 && r.WindowIndex < activeWindows)
             {
@@ -1064,7 +1088,7 @@ public partial class GuildBootstrap : MonoBehaviour
         for (int i = 0; i < counterRequests.Count; i++)
         {
             var r = counterRequests[i];
-            if (r.Kind == CounterRequestKind.Plot || r == attended || r.Party.Count == 0 || !r.Party[0]) continue;
+            if (!IsMissionRequest(r) || r == attended || r.Party.Count == 0 || !r.Party[0]) continue;
             if (r.State == CounterRequestState.Processing) continue;
             AssignQueueLineSpot(r.Party[0], ref r.QueueWindow, activeWindows, ref bossDepth, forceBoss: r.State == CounterRequestState.HeldForBoss);
         }
@@ -1082,7 +1106,7 @@ public partial class GuildBootstrap : MonoBehaviour
         for (int i = 0; i < counterRequests.Count; i++)
         {
             var r = counterRequests[i];
-            if (r.Kind != CounterRequestKind.Plot && r.QueueWindow < 0 && r.Party.Count > 0)
+            if (IsMissionRequest(r) && r.QueueWindow < 0 && r.Party.Count > 0)
                 bossDepth++;
         }
         if (activeWindows == 0 && party.Count > 0 && (partyStage == PartyFormStage.WalkingToCounter || partyStage == PartyFormStage.AtCounter))
@@ -1226,7 +1250,7 @@ public partial class GuildBootstrap : MonoBehaviour
         for (int i = 0; i < counterRequests.Count; i++)
         {
             var r = counterRequests[i];
-            if (r.Kind == CounterRequestKind.Plot) continue;
+            if (!IsMissionRequest(r)) continue;
             if (r.State == CounterRequestState.Queued)
             {
                 float cap = (float)Guild.QueuePatienceCap(queuedAhead, serviceSeconds);
@@ -1244,7 +1268,7 @@ public partial class GuildBootstrap : MonoBehaviour
 
     bool CanServeRequest(CounterRequest req)
     {
-        if (req == null || req.Kind == CounterRequestKind.Plot) return AtCounter;
+        if (req == null || !IsMissionRequest(req)) return AtCounter;
         if (req.State == CounterRequestState.Processing) return true;
         if (req.State == CounterRequestState.HeldForBoss) return AtCounter;
         return ActiveWindowCount() > 0 || AtCounter;
@@ -1282,7 +1306,7 @@ public partial class GuildBootstrap : MonoBehaviour
     float PatienceLeft(CounterRequest req)
     {
         if (req == null) return 0f;
-        if (req.Kind == CounterRequestKind.Plot) return Mathf.Max(0f, req.PatienceCap - req.QueueWait);
+        if (!IsMissionRequest(req)) return Mathf.Max(0f, req.PatienceCap - req.QueueWait);
         return CanServeRequest(req)
             ? Mathf.Max(0f, req.PatienceCap - req.QueueWait)
             : Mathf.Max(0f, AwayPatience - req.AwayWait);
@@ -1452,7 +1476,7 @@ public partial class GuildBootstrap : MonoBehaviour
         for (int i = counterRequests.Count - 1; i >= 0; i--)
         {
             var req = counterRequests[i];
-            if (req.Kind != CounterRequestKind.Plot && req.Mission == mission)
+            if (IsMissionRequest(req) && req.Mission == mission)
                 DisbandParty(req, reason);
         }
     }
@@ -1519,7 +1543,7 @@ public partial class GuildBootstrap : MonoBehaviour
         for (int i = counterRequests.Count - 1; i >= 0; i--)
         {
             var req = counterRequests[i];
-            if (req.Kind == CounterRequestKind.Plot) continue;
+            if (!IsMissionRequest(req)) continue;
             req.Party.RemoveAll(n => !n || n.Data == null || !guild.Adventurers.Contains(n.Data));
             if (req.Party.Count > 0 && !req.LedByPlayer && req.Party[0].PlayerAvatar)
             {
@@ -1595,9 +1619,9 @@ public partial class GuildBootstrap : MonoBehaviour
         {
             var req = counterRequests[i];
             if (!req.Party.Contains(npc)) continue;
-            if (req.Kind == CounterRequestKind.Plot)
+            if (!IsMissionRequest(req))
             {
-                ClearPlotRequest(req);
+                ClearPlotRequest(req); // a trade request is simply removed too
                 continue;
             }
             bool wasPrimary = req == BossMissionRequest;
@@ -2061,7 +2085,7 @@ public partial class GuildBootstrap : MonoBehaviour
     // The resources they brought, what the guild paid for them, and what they kept and why.
     static string HaulNote(Haul h) => h.Units == 0 ? ""
         : $" · traen {h.Describe()}" + (h.Bought > 0 ? $"; el gremio les compra {h.Bought} por {Currency.Format(h.Paid)}" : "")
-            + (h.Kept > 0 ? $"; se quedan con {h.Kept} ({(h.NoMoney ? "la caja no alcanza" : h.Full ? "el almacén está lleno" : "el Jefe no los compra")})" : "");
+            + (h.Kept > 0 ? $"; se quedan con {h.Kept} ({(h.AwaitsBoss ? "esperan que el Jefe las compre en el mostrador" : h.NoMoney ? "la caja no alcanza" : h.Full ? "el almacén está lleno" : "el Jefe no los compra")})" : "");
 
     // The guild's own NPCs buy a unit as supplies at the Shop Counter after a mission (viewers' adventurers do not).
     string Supplies(IEnumerable<Adventurer> party)
@@ -2481,7 +2505,7 @@ public partial class GuildBootstrap : MonoBehaviour
             for (int i = 0; i < counterRequests.Count; i++)
             {
                 var r = counterRequests[i];
-                if (r.Kind != CounterRequestKind.Plot) totalWaiting += r.Party.Count;
+                if (IsMissionRequest(r)) totalWaiting += r.Party.Count;
             }
             return totalWaiting - PartySize;
         }
@@ -2493,6 +2517,9 @@ public partial class GuildBootstrap : MonoBehaviour
     public bool PartyNoteShown => showPartyNote || (CounterModeActive && BossMissionRequest != null);
     public bool PlotNoteShown => showPlotNote || (CounterModeActive && BossMissionRequest == null && ActivePlotRequest != null);
     public AdventurerNpc PlotAsker => ActivePlotRequest?.Party[0];
+    public AdventurerNpc TradeAsker => ActiveTradeRequest?.Party[0];
+    public TradeOffer PendingTradeOffer => ActiveTradeRequest?.Offer;
+    public bool TradeNoteShown => showTradeNote;
     public Mission PartyMission => BossMissionRequest is CounterRequest req ? req.Mission : (party.Count > 0 ? partyMission : null);
     public Narrator Narrator => narrator;
     public IReadOnlyList<string> Reports => reports;
@@ -2638,6 +2665,7 @@ public partial class GuildBootstrap : MonoBehaviour
         DrawBossMenu();
         DrawStorageMenu();
         DrawShowcaseMenu();
+        DrawTradeNote(); // after the showcase: its button opens that window for the next GUI pass
         DrawInventoryMenu();
         DrawFaceGestures();
         DrawShopMenu();
@@ -2710,7 +2738,7 @@ public partial class GuildBootstrap : MonoBehaviour
 
     void DrawNpcSheet()
     {
-        if (inspectedNpc == null || counterMode || showPause || showPartyNote || showPlotNote || showBossMenu || showStorageMenu || showShowcaseMenu || openShop != null || showContractsMenu) return;
+        if (inspectedNpc == null || counterMode || showPause || showPartyNote || showPlotNote || showTradeNote || showBossMenu || showStorageMenu || showShowcaseMenu || openShop != null || showContractsMenu) return;
         float s = UiTheme.Scale;
         float width = Mathf.Min(Mathf.Round((NpcSheetBaseWidth + 20f) * s), Screen.width - 28f);
         float areaH = Mathf.Max(120f, Screen.height - 32f);
@@ -3140,7 +3168,7 @@ public partial class GuildBootstrap : MonoBehaviour
         if (AtShopCounter)
         {
             title = "Mostrador de Tienda";
-            rows.Add(("E", "Abrir mostrador"));
+            rows.Add(("E", BossRole && ArrivedTradeRequest is CounterRequest trade ? $"Atender a {trade.Party[0].Data.Name}" : "Abrir mostrador"));
             return true;
         }
         if (AdventurerMode && AtStorage)
@@ -3204,7 +3232,7 @@ public partial class GuildBootstrap : MonoBehaviour
 
     void DrawBottomHint()
     {
-        if (counterMode || showPartyNote || showPlotNote || showBossMenu || showStorageMenu || showShowcaseMenu || openShop != null || showContractsMenu || showClassMenu || TutorialDialogueShown || MapOpen || ReturnSummaryOpen) return;
+        if (counterMode || showPartyNote || showPlotNote || showTradeNote || showBossMenu || showStorageMenu || showShowcaseMenu || openShop != null || showContractsMenu || showClassMenu || TutorialDialogueShown || MapOpen || ReturnSummaryOpen) return;
         float s = UiTheme.Scale;
         if (building)
         {

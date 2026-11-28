@@ -46,6 +46,8 @@ public partial class GuildBootstrap
     const float WorkerTorsoPitch = 8f, WorkerWallOffset = 0.6f, WorkerDoorSideOffset = 1.15f;
     const float PlotAskPatience = 180f;
     const double PlotAskCooldownDays = 2.0, PlotTimeoutCooldownDays = 1.0;
+    const float TradeAskPatience = 180f;
+    const double TradeAskCooldownDays = 0.5; // after an accept, a reject or a timeout
     Territory territory;
     GameObject square;
     GameObject plazaCampfire, campCampfire; // the plaza's goes with the square; the camp's with the town
@@ -86,8 +88,9 @@ public partial class GuildBootstrap
     float nextTownCheck;
 
     // shortcut: not saved, a reload lets them ask again; save them if that matters.
-    bool showPlotNote;
+    bool showPlotNote, showTradeNote;
     readonly Dictionary<Adventurer, double> plotAskCooldownUntil = new Dictionary<Adventurer, double>();
+    readonly Dictionary<Adventurer, double> tradeAskCooldownUntil = new Dictionary<Adventurer, double>();
 
     // Read-only view for the PlayMode tests.
     public IReadOnlyDictionary<Home, (GameObject house, HomeStage stage, bool building, int seed)> Houses => houses;
@@ -112,6 +115,7 @@ public partial class GuildBootstrap
         {
             nextTownCheck = Time.time + TownCheckSeconds;
             ShopForHomes();
+            AskForTrade(); // after the homes: whoever has both asks for the plot first
             RefreshTown();
         }
         TickOpenHouses();
@@ -452,8 +456,10 @@ public partial class GuildBootstrap
     void ResetPlotState()
     {
         ClosePlotNote();
-        counterRequests.RemoveAll(r => r.Kind == CounterRequestKind.Plot);
+        CloseTradeNote();
+        counterRequests.RemoveAll(r => !IsMissionRequest(r));
         plotAskCooldownUntil.Clear();
+        tradeAskCooldownUntil.Clear();
     }
 
     bool IsAskedPlotValid(CounterRequest req)
@@ -509,9 +515,9 @@ public partial class GuildBootstrap
                 }
             }
             if (!asker.AtPlotSpot) continue;
-            if (!req.PlotArrived)
+            if (!req.Arrived)
             {
-                req.PlotArrived = true;
+                req.Arrived = true;
                 ShowPlotBubble(req);
             }
             else if (req.State != CounterRequestState.Processing && Time.time >= req.NextBubbleAt)
@@ -529,6 +535,150 @@ public partial class GuildBootstrap
                 asker.Rest();
             }
         }
+    }
+
+    // ---------- Purchases and sales asked at the counter, with no receptionist (rules in CounterTrade.cs) ----------
+
+    // One idle adventurer with something to buy or sell walks to the shop counter and asks.
+    void AskForTrade()
+    {
+        var counter = ShopCounterPiece;
+        if (!counter || !HasTerritory() || territory.Plots.Count == 0 || ActiveTradeRequest != null) return;
+        AdventurerNpc[] npcs = null;
+        foreach (var a in guild.Adventurers)
+        {
+            if (a.ClassPending // still walking to the vocation crystal
+                || (tradeAskCooldownUntil.TryGetValue(a, out double until) && CurrentGameDays() < until)
+                || !(guild.NextTradeOffer(a) is TradeOffer offer)) continue;
+            npcs ??= FindObjectsByType<AdventurerNpc>();
+            var npc = System.Array.Find(npcs, n => n.Data == a);
+            if (npc == null || npc.Current is not (AdventurerNpc.State.Idle or AdventurerNpc.State.Chatting)
+                || IsPreparedForOuting(a) || GoesToBed(npc)) continue;
+            var req = new CounterRequest { Kind = CounterRequestKind.Trade, Offer = offer, PatienceCap = TradeAskPatience };
+            req.Party.Add(npc);
+            counterRequests.Add(req);
+            SendToShopCounter(req, counter);
+            return;
+        }
+    }
+
+    // In front of the shop counter (its front is local -z), as far from it as the reception queue is from its own counter.
+    static Vector3 ShopAskSpot(Transform counter)
+    {
+        var spot = counter.position + counter.rotation * Vector3.back * (GuildHall.Counter.z - GuildHall.QueueCenter.z);
+        spot.y = 1f;
+        return spot;
+    }
+
+    void SendToShopCounter(CounterRequest req, Transform counter)
+    {
+        req.Spot = ShopAskSpot(counter);
+        req.Arrived = false;
+        req.Party[0].AskForPlot(req.Spot, new Vector3(counter.position.x, 1f, counter.position.z));
+    }
+
+    void UpdateTradeRequest()
+    {
+        var req = ActiveTradeRequest;
+        if (req == null) return;
+        var asker = req.Party[0];
+        if (!asker || asker.Current != AdventurerNpc.State.AskingPlot)
+        {
+            counterRequests.Remove(req);
+            return;
+        }
+        if (GoesToBed(asker))
+        {
+            counterRequests.Remove(req);
+            asker.SendToBed();
+            return;
+        }
+        var offer = guild.NextTradeOffer(asker.Data); // null too once a receptionist is hired
+        var counter = ShopCounterPiece;
+        if (!counter || offer == null || offer.Selling != req.Offer.Selling)
+        {
+            counterRequests.Remove(req);
+            asker.Rest();
+            return;
+        }
+        req.Offer = offer;
+        if (ShopAskSpot(counter) != req.Spot) SendToShopCounter(req, counter); // the Boss moved it
+        if (!asker.AtPlotSpot) return;
+        if (!req.Arrived || Time.time >= req.NextBubbleAt)
+        {
+            req.Arrived = true;
+            ShowBubble(asker, offer.Selling ? "Quiero vender" : "Quiero comprar");
+            req.NextBubbleAt = Time.time + RequestBubbleEvery;
+        }
+        req.QueueWait += Time.deltaTime;
+        if (req.QueueWait < req.PatienceCap) return;
+        Log($"{asker.Data.Name} se cansó de esperar en el mostrador", LogTab.Sales, asker.Data);
+        EndTradeRequest(req);
+    }
+
+    // "9 fardos de trigo", "5 tablones de roble y 2 bloques de piedra".
+    string TradeItems(TradeOffer offer)
+    {
+        var haul = new Haul();
+        foreach (var (id, units) in offer.Items)
+            if (guild.Story.FindResource(id) is Resource r) haul.Items.Add((r, units));
+        return haul.Describe();
+    }
+
+    void AcceptTradeRequest(CounterRequest req)
+    {
+        var offer = req.Offer;
+        var a = offer.Adventurer;
+        if (!guild.AcceptTrade(offer)) return;
+        Log($"El Jefe le {(offer.Selling ? "compró" : "vendió")} {TradeItems(offer)} a {a.Name} por {Currency.Format(offer.Price)}", LogTab.Sales, a);
+        EndTradeRequest(req);
+        Save();
+    }
+
+    void RejectTradeRequest(CounterRequest req)
+    {
+        var a = req.Offer.Adventurer;
+        Log($"El Jefe rechazó la {(req.Offer.Selling ? "venta" : "compra")} de {a.Name}", LogTab.Sales, a);
+        EndTradeRequest(req);
+    }
+
+    // Answered or timed out: the asker leaves and waits before asking again.
+    void EndTradeRequest(CounterRequest req)
+    {
+        var asker = req.Party[0];
+        tradeAskCooldownUntil[asker.Data] = CurrentGameDays() + TradeAskCooldownDays;
+        counterRequests.Remove(req);
+        CloseTradeNote();
+        asker.Rest();
+    }
+
+    void OpenTradeNote()
+    {
+        showTradeNote = true;
+        showReports = showWall = showTown = showLog = false;
+        inspectedNpc = null;
+        confirmingNewGame = false;
+        Cursor.lockState = CursorLockMode.None;
+        Cursor.visible = true;
+    }
+
+    void CloseTradeNote()
+    {
+        if (!showTradeNote) return;
+        showTradeNote = false;
+        Cursor.lockState = chatOpen ? CursorLockMode.None : CursorLockMode.Locked;
+    }
+
+    bool TradeNoteOpen(Keyboard keyboard)
+    {
+        if (!showTradeNote) return false;
+        var req = ArrivedTradeRequest;
+        if (req == null) { CloseTradeNote(); return false; }
+        if (keyboard.escapeKey.wasPressedThisFrame) CloseTradeNote();
+        else if (keyboard.eKey.wasPressedThisFrame) AcceptTradeRequest(req); // does nothing while blocked
+        else if (keyboard.rKey.wasPressedThisFrame) { CloseTradeNote(); OpenShowcaseMenu(); }
+        else if (keyboard.qKey.wasPressedThisFrame) RejectTradeRequest(req);
+        return true;
     }
 
     void OpenPlotNote()
@@ -613,7 +763,7 @@ public partial class GuildBootstrap
         asker.Rest();
     }
 
-    Vector2 plotNoteScroll;
+    Vector2 centredNoteScroll; // plot and trade notes: only one is open at a time
 
     void DrawPlotNote()
     {
@@ -621,6 +771,35 @@ public partial class GuildBootstrap
         if (!showPlotNote || req == null) return;
         var plot = HasTerritory() ? territory.PlotByPlanId(req.PlotId) : null;
         if (plot == null) return;
+        BeginCentredNote();
+        DrawPlotRequestContent(req, noteTitleStyle, noteTextStyle, noteButtonStyle, out bool sell, out bool another, out bool cancel);
+        EndCentredNote();
+
+        if (sell) SellAskedPlot(req);
+        else if (another) AskAnotherPlot(req);
+        else if (cancel) CancelPlotRequest(req);
+    }
+
+    void DrawTradeNote()
+    {
+        var req = ArrivedTradeRequest;
+        if (!showTradeNote || req == null) return;
+
+        BeginCentredNote();
+        DrawTradeRequestContent(req, out bool accept, out bool refuse);
+        float s = UiTheme.Scale;
+        GUILayout.Space(Mathf.Round(4f * s));
+        bool browse = UiTheme.FitButton("Abrir el mostrador (R)", noteButtonStyle, Mathf.Round(BossButtonHeight * s));
+        EndCentredNote();
+
+        if (accept) AcceptTradeRequest(req);
+        else if (refuse) RejectTradeRequest(req);
+        else if (browse) { CloseTradeNote(); OpenShowcaseMenu(); }
+    }
+
+    // A parchment note in the middle of the screen; EndCentredNote adds the Esc hint and closes it.
+    void BeginCentredNote()
+    {
         EnsurePartyNoteStyles();
 
         float s = UiTheme.Scale;
@@ -632,9 +811,12 @@ public partial class GuildBootstrap
         GUILayout.BeginHorizontal();
         GUILayout.FlexibleSpace();
         GUILayout.BeginVertical(noteBoxStyle, GUILayout.Width(width), GUILayout.MaxHeight(maxH));
-        plotNoteScroll = GUILayout.BeginScrollView(plotNoteScroll);
-        DrawPlotRequestContent(req, noteTitleStyle, noteTextStyle, noteButtonStyle, out bool sell, out bool another, out bool cancel);
-        GUILayout.Space(Mathf.Round(4f * s));
+        centredNoteScroll = GUILayout.BeginScrollView(centredNoteScroll);
+    }
+
+    void EndCentredNote()
+    {
+        GUILayout.Space(Mathf.Round(4f * UiTheme.Scale));
         GUILayout.Label("Esc: cerrar sin decidir", noteHintStyle);
         GUILayout.EndScrollView();
         GUILayout.EndVertical();
@@ -643,10 +825,6 @@ public partial class GuildBootstrap
         GUILayout.FlexibleSpace();
         GUILayout.EndVertical();
         GUILayout.EndArea();
-
-        if (sell) SellAskedPlot(req);
-        else if (another) AskAnotherPlot(req);
-        else if (cancel) CancelPlotRequest(req);
     }
 
     double PlotPriceFactor(int plotId) => (HasTerritory() ? territory.PlotByPlanId(plotId) : null)?.PriceFactor ?? 1.0;

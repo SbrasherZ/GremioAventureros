@@ -110,7 +110,7 @@ public partial class GuildBootstrap
     {
         if (guild == null || showPause || showInventoryMenu || showBossMenu || showStorageMenu || showShowcaseMenu
             || openShop != null || showContractsMenu
-            || showPartyNote || showPlotNote || counterMode || ReturnSummaryOpen || MapOpen)
+            || showPartyNote || showPlotNote || showTradeNote || counterMode || ReturnSummaryOpen || MapOpen)
             return;
 
         float s = UiTheme.Scale;

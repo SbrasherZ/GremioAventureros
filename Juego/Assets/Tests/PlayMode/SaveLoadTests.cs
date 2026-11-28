@@ -36,6 +36,9 @@ public class SaveLoadTests : GuildSceneFixture
         var appraised = WeaponGenerator.Generate(WeaponFamily.Sword, 99, 5, Rarity.Rare); // a known appraised sword, in case no loot reached storage
         appraised.AppraisedValue = 1234;
         guild.Storage.Add(appraised);
+        // A receptionist on shift handles purchases and sales after the reboot, so nobody goes to the counter to ask the Boss.
+        guild.Copper += Guild.ReceptionistPrice(0);
+        Assert.IsTrue(guild.HireReceptionist(0, new System.Random(1)));
         var awayBefore = Npcs().Where(n => n.Mission != null)
             .ToDictionary(n => n.Data.Name, n => (mission: n.Mission.Name, wait: n.RemainingMissionSeconds));
         int expectedBoard = guild.Board.Count + guild.Reserved.Count;

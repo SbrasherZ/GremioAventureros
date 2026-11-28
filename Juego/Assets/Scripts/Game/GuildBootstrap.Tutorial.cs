@@ -77,7 +77,7 @@ public partial class GuildBootstrap
         !showMainMenu && !showCreator && !showKingdomMenu && !showPause
         && !showClassMenu && !showBossMenu && !showStorageMenu && !showShowcaseMenu && !showInventoryMenu
         && openShop == null && !showContractsMenu && !counterMode
-        && !showPartyNote && !showPlotNote && !MapOpen && !ReturnSummaryOpen && !chatOpen;
+        && !showPartyNote && !showPlotNote && !showTradeNote && !MapOpen && !ReturnSummaryOpen && !chatOpen;
 
     bool TutorialDialogueVisible => BossTutorialActive && tutorialDialogueOpen && TutorialOverlaysClear;
 

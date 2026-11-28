@@ -267,6 +267,76 @@ public class TownPlayTests : GuildSceneFixture
         Assert.IsNull(guild.HomeOf(buyer), "still no home after an hour");
     }
 
+    // With no receptionist, an NPC with wood in its pack asks to sell at the shop counter: E opens the note and E buys it;
+    // on the next one R goes on to the shop counter's window, and Q turns it down.
+    [UnityTest, Timeout(180000)]
+    public IEnumerator AnNpcAsksToSellAtTheCounterAndTheBossAcceptsWithEOrRejectsWithQ()
+    {
+        var save = new SaveData
+        {
+            Version = SaveFormat.Version, TutorialStep = TutorialStep.Done, Copper = 500, Day = 1, DayTime = Guild.TimeAt(Guild.BedHour(new Adventurer("Vecino 0")) + 11), // awake: sleep lasts at most about 10.5 h
+            // Fed, a canteen each and no money: nobody has anything to buy, and only Vecino 0 has something to sell.
+            Adventurers = Enumerable.Range(0, 8).Select(i => new AdventurerData
+            {
+                Name = $"Vecino {i}", Class = (AdventurerClass)i, Level = 1, Water = 1, Hunger = NeedsTuning.Full, Thirst = NeedsTuning.Full,
+                Pack = i == 0 ? new List<StockData> { new StockData { Id = Guild.WoodId, Units = 5 } } : null,
+            }).ToList(),
+        };
+        Saves.Json = SaveFormat.Write(save);
+        yield return BootScene();
+        var guild = Game.Guild;
+        var seller = guild.Adventurers.Single(a => a.Name == "Vecino 0");
+        var sellerNpc = Npcs().Single(n => n.Data == seller);
+        var counter = Game.ShopCounterPiece;
+        Assert.IsNotNull(counter, "every guild has its shop counter placed");
+        void AssertInFrontOfTheCounter(AdventurerNpc npc)
+        {
+            var d = npc.transform.position - counter.TransformPoint(Vector3.back * (CounterCenter.z - GuildHall.QueueCenter.z));
+            Assert.Less(new Vector2(d.x, d.z).magnitude, 0.5f, "the asker stands in front of the shop counter");
+        }
+
+        PutBossAt(counter.TransformPoint(new Vector3(0f, 1.1f, 1.1f))); // behind the shop counter
+        Time.timeScale = TimeScale;
+        yield return Until(() => Game.TradeAsker == sellerNpc && sellerNpc.AtPlotSpot, 120, "Vecino 0 to ask to sell");
+        Time.timeScale = 1;
+        AssertInFrontOfTheCounter(sellerNpc);
+        yield return Press(Key.E);
+        Assert.IsTrue(Game.TradeNoteShown, "E at the shop counter opens the trade note");
+        var offer = Game.PendingTradeOffer;
+        Assert.IsNotNull(offer, "opening the note answers nothing yet");
+        Assert.IsTrue(offer.Selling);
+        int units = offer.Items.Sum(i => i.units), stock = guild.StockUnits, till = guild.Copper, copper = seller.Copper;
+        Assert.Greater(units, 0);
+        yield return Press(Key.E);
+        Assert.IsFalse(Game.TradeNoteShown, "an answered note closes");
+        Assert.AreEqual(stock + units, guild.StockUnits, "the offered units reach the stock");
+        Assert.AreEqual(copper + offer.Price, seller.Copper, "the seller gets the offered price");
+        Assert.AreEqual(till - offer.Price, guild.Copper, "the till pays it");
+        Assert.AreNotEqual(sellerNpc, Game.TradeAsker, "an answered asker leaves");
+        Assert.IsTrue(Log.Any(l => l.Contains("El Jefe le compró ")));
+
+        foreach (var a in guild.Adventurers.Where(a => a != seller)) a.Pack[Guild.WoodId] = 5;
+        Time.timeScale = TimeScale;
+        yield return Until(() => Game.TradeAsker && Game.TradeAsker.AtPlotSpot, 120, "another one to ask to sell");
+        Time.timeScale = 1;
+        var second = Game.TradeAsker;
+        Assert.IsNotNull(second);
+        AssertInFrontOfTheCounter(second);
+        yield return Press(Key.E);
+        yield return Press(Key.R);
+        Assert.IsFalse(Game.TradeNoteShown, "R closes the note");
+        Assert.IsTrue(Game.ShowcaseMenuShown, "R opens the shop counter");
+        yield return Press(Key.Escape);
+        yield return Press(Key.E);
+        Assert.IsTrue(Game.TradeNoteShown);
+        var data = second.Data;
+        var before = (guild.StockUnits, guild.Copper, data.Copper, Guild.PackCount(data, Guild.WoodId));
+        yield return Press(Key.Q);
+        Assert.AreEqual(before, (guild.StockUnits, guild.Copper, data.Copper, Guild.PackCount(data, Guild.WoodId)), "Q changes nothing");
+        Assert.AreNotEqual(second, Game.TradeAsker, "a rejected asker leaves");
+        Assert.IsTrue(Log.Any(l => l.Contains($"El Jefe rechazó la venta de {data.Name}")));
+    }
+
     // The Boss lists wolf pelts for sale at the Shop Counter; the guild's adventurers buy them from Stock over time
     // within their daily demand while the shop is open; C sells the rest of the stock; listings survive a reboot.
     [UnityTest, Timeout(300000)]
@@ -880,6 +950,7 @@ public class TownPlayTests : GuildSceneFixture
         Assert.IsNotNull(pelt);
         guild.SetUse(pelt.Id, ResourceUse.NotBought);
         vendor.Data.Bread = NeedsTuning.CookStockBread; // a cook with nothing to bake goes to its stall
+        vendor.Data.Wheat = NeedsTuning.WheatPerBread; // and has no wheat to ask the Boss for at the counter
         vendor.Data.Pack[pelt.Id] = Guild.PackCapacity + 10;
         guild.SellPack(vendor.Data);
         Assert.IsTrue(guild.RentsStallToday(vendor.Data), "SellPack with excess must make the NPC a fair renter today");
@@ -931,6 +1002,7 @@ public class TownPlayTests : GuildSceneFixture
             npc.Data.Copper = npc == pilgrim ? Guild.TempleOffering * 4 : 0;
         }
         pilgrim.Data.Bread = NeedsTuning.CookStockBread; // a cook would buy wheat (and pay the till) instead of praying
+        pilgrim.Data.Wheat = NeedsTuning.WheatPerBread; // or go to the counter to ask the Boss for it
         int copperBefore = guild.Copper;
 
         try
