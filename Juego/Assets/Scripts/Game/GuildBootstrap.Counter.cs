@@ -635,6 +635,15 @@ public partial class GuildBootstrap
         GUILayout.Label(offer.Selling ? "Venta" : "Compra", noteTitleStyle);
         GUILayout.Space(6f);
         GUILayout.Label($"{offer.Adventurer.Name} quiere {(offer.Selling ? "venderte" : "comprar")} {TradeItems(offer)} por {Currency.Format(offer.Price)}", noteTextStyle);
+        foreach (var (id, units) in offer.Items)
+        {
+            if (!(guild.Story.FindResource(id) is Resource r)) continue;
+            guild.Stock.TryGetValue(id, out int stored);
+            int each = offer.Selling ? guild.BuyPrice(r) : offer.Price / System.Math.Max(1, units);
+            GUILayout.Label($"{r.Units}: tenés {stored} en el almacén · {Currency.Format(each)} c/u (la Corona hoy: {Currency.Format(guild.PriceToday(r))})", noteTextStyle);
+        }
+        if (offer.Selling)
+            GUILayout.Label($"Almacén: {guild.StockUnits} de {Guild.StockCapacity}", noteTextStyle);
         string blocker = guild.TradeBlocker(offer);
         if (blocker != null)
         {

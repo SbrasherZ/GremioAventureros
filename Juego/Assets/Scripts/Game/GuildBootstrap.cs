@@ -1240,7 +1240,6 @@ public partial class GuildBootstrap : MonoBehaviour
 
         counterRequests.Add(req);
         RefreshCounterPatienceCaps();
-        ShowRequestBubble(req);
         return req;
     }
 
@@ -1576,7 +1575,8 @@ public partial class GuildBootstrap : MonoBehaviour
                 continue;
             }
             bool bossReading = PartyNoteShown && req == primary;
-            if (!bossReading && Time.time >= req.NextBubbleAt)
+            // Only the party whose turn it is at the counter speaks up; the rest of the line waits quietly.
+            if (req == primary && req.Party[0].AtCounterSpot && !bossReading && Time.time >= req.NextBubbleAt)
                 ShowRequestBubble(req);
 
             // Patience never ticks while a receptionist is actively processing this request.

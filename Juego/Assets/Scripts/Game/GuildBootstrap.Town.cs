@@ -811,7 +811,8 @@ public partial class GuildBootstrap
         GUILayout.BeginHorizontal();
         GUILayout.FlexibleSpace();
         GUILayout.BeginVertical(noteBoxStyle, GUILayout.Width(width), GUILayout.MaxHeight(maxH));
-        centredNoteScroll = GUILayout.BeginScrollView(centredNoteScroll);
+        // Not expanded: the note is as tall as its text, up to maxH, instead of filling the screen.
+        centredNoteScroll = GUILayout.BeginScrollView(centredNoteScroll, GUILayout.ExpandHeight(false));
     }
 
     void EndCentredNote()
