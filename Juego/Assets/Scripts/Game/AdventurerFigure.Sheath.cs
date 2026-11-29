@@ -124,7 +124,7 @@ public partial class AdventurerFigure
 
     void BuildMounts(Weapon main, Weapon off)
     {
-        if (quiver && !quiverRested) { Settle(quiver, 1f, true, null); quiverRested = true; }
+        if (quiver && !quiverRested) { Settle(quiver, 1f, true, null); quiverRested = true; BindQuiver(); }
         for (int slot = 0; slot < 2; slot++)
         {
             var w = slot == 0 ? main : off;
@@ -259,6 +259,10 @@ public partial class AdventurerFigure
                     for (int k = 0; k < firstStowed.Count; k++) firstStowed[k] = mount.TransformPoint(firstStowed[k]);
                 }
             }
+            // The keepers of what is slung as it is (bow, crossbow, shield) hold nothing with the weapon in the hand: two
+            // loose blocks behind the back. A scabbard stays.
+            if (fitting != null && !sheathed && w.Family is WeaponFamily.Bow or WeaponFamily.Shield or WeaponFamily.Crossbow or WeaponFamily.RepeatingCrossbow)
+                fitting.SetActive(false);
             probe.SetActive(false);
             DestroyNow(probe);
         }
@@ -269,6 +273,46 @@ public partial class AdventurerFigure
     public const string QuiverName = "Carcaj";
     bool quiverRested;
     Transform quiver;          // a Marksman's quiver, rested on the back at Build: what goes on the back rests on it too
+
+    // The quiver hangs by its strap from the shoulder and lies on the small of the back: rigid on the chest bone alone, it
+    // stood 2 to 3 cm off the back when a walk leant the spine, and with its foot on the spine bone alone it went 1 cm in:
+    // the skin under it follows both. Its top goes with the chest, its foot QuiverFootBySpine of the way with the spine.
+    const float QuiverFootBySpine = 0.62f;
+    Transform quiverLow;                                   // the bone its foot follows
+    Vector3 quiverTop, quiverSpan, quiverFoot;             // its top and from there to its foot, in the chest's space; its foot in quiverLow's
+    (Vector3 position, Quaternion rotation) quiverRest;    // under the chest, as it was rested
+
+    void BindQuiver()
+    {
+        var chest = quiver.parent;
+        var low = sheathBones[(int)SheathBone.Spine];
+        var points = SheathFit.SampleMeshes(quiver);
+        if (!low || low == chest || points.Count == 0) return;
+        var box = new Bounds(points[0], Vector3.zero);
+        foreach (var p in points) box.Encapsulate(p);
+        var e = box.extents;
+        var half = e.x > e.y && e.x > e.z ? Vector3.right * e.x : e.y > e.z ? Vector3.up * e.y : Vector3.forward * e.z; // along the quiver
+        Vector3 top = quiver.TransformPoint(box.center + half), foot = quiver.TransformPoint(box.center - half);
+        if (top.y < foot.y) (top, foot) = (foot, top);
+        quiverTop = chest.InverseTransformPoint(top);
+        quiverSpan = chest.InverseTransformPoint(foot) - quiverTop;
+        quiverFoot = low.InverseTransformPoint(foot);
+        quiverRest = (quiver.localPosition, quiver.localRotation);
+        quiverLow = low;
+    }
+
+    // After the bones are set for the frame.
+    void HangQuiver()
+    {
+        if (!quiverLow || !quiver) return;
+        var chest = quiver.parent;
+        quiver.localPosition = quiverRest.position;
+        quiver.localRotation = quiverRest.rotation;
+        Vector3 top = chest.TransformPoint(quiverTop), rigid = chest.TransformPoint(quiverTop + quiverSpan);
+        var foot = Vector3.Lerp(rigid, quiverLow.TransformPoint(quiverFoot), QuiverFootBySpine);
+        var swing = Quaternion.FromToRotation(rigid - top, foot - top);
+        quiver.SetPositionAndRotation(top + swing * (quiver.position - top), swing * quiver.rotation);
+    }
 
     // What a slot's weapon lies on besides the body (world points): the quiver, and the main hand's weapon under the off hand's.
     List<Vector3> Under(int slot)

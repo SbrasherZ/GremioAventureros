@@ -243,16 +243,19 @@ public sealed class FirstPersonBody : MonoBehaviour
             }
             else figure.ReachFor(i, null, Quaternion.identity);
         }
-        var yawDir = Quaternion.Euler(0, bodyYaw, 0) * Vector3.forward;
+        // An archer stands side-on: drawing, the body turns its bow shoulder to the target (the bow arm then reaches the bow).
+        float facing = bodyYaw + (rig ? rig.BowStance : 0f);
+        var yawDir = Quaternion.Euler(0, facing, 0) * Vector3.forward;
+        if (dt == 0 && rig && rig.BowStance != 0f) figure.FaceNow(facing); // frozen time (screenshots): Tick keeps the yaw it has
         figure.Tick(dt, figure.transform.position + yawDir * 2f, false);
 
         // The neck and head to the look, then the figure moved so its eyes are at the camera.
         var (neckPitch, _) = HeadLook.SplitPitch(pitch);
-        var (neckYaw, _) = HeadLook.SplitYaw(bodyYaw, lookYaw);
+        var (neckYaw, _) = HeadLook.SplitYaw(facing, lookYaw);
         var rest = figure.BoneRest("Head");
         var neck = human.Bone("Neck");
         var head = human.Bone("Head");
-        if (neck) neck.rotation = Quaternion.Euler(neckPitch, bodyYaw + neckYaw, 0) * rest;
+        if (neck) neck.rotation = Quaternion.Euler(neckPitch, facing + neckYaw, 0) * rest;
         if (head) head.rotation = Quaternion.Euler(pitch, lookYaw, 0) * rest;
         var eye = figure.EyePoint();
         var want = cam.position - cam.forward * HeadLookTuning.EyeForward;

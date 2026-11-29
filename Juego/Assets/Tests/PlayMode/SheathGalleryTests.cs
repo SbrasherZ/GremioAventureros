@@ -22,6 +22,8 @@ public class SheathGalleryTests : GuildSceneFixture
     static readonly Vector3 Stage = new Vector3(0, 400, 0); // high above the guild: nothing else in the frame
     static readonly Color Background = new Color(0.2f, 0.21f, 0.24f);
     const int TileW = 360, TileH = 760, PerSheet = 6, ClothFrames = 12, CloseW = 640, CloseH = 720;
+    const int PostureFrames = 40;   // frames for a posture (aiming, walking) to settle before it is measured
+    const float WalkSpeed = 1.4f;   // m/s
     readonly List<string> problems = new List<string>();
 
     static Weapon Find(WeaponFamily family, Func<Weapon, bool> ok)
@@ -224,16 +226,62 @@ public class SheathGalleryTests : GuildSceneFixture
         archerRoot.transform.position = Stage + Vector3.up;
         var archer = AdventurerFigure.CreateFighter(archerRoot.transform, Attire.Marksman, 7, loadouts[12].main, null);
         CheckRests(archer, "arquera en guardia", worst, AdventurerFigure.QuiverName); // her quiver: on the back as a weapon is (her bow is in the hand)
+        // The quiver in every posture (carcaj_posturas.jpg: back and side): as she stands when equipped, aiming with the bow
+        // fully drawn, and walking. It hangs from the chest: measured again in each, it must still lie on her back.
+        var postures = new List<Texture2D>();
+        Vector3 Behind(Vector3 at) => at + new Vector3(0.3f, 1.35f, -2.1f);
+        Vector3 Beside(Vector3 at) => at + new Vector3(2.1f, 1.35f, -0.4f);
+        void Picture(string what)
+        {
+            var feet = archerRoot.transform.position + Vector3.down;
+            postures.Add(Shot($"quiver {what} back", Behind(feet), feet + new Vector3(0, 1.2f, 0), 30, CloseW, CloseH));
+            postures.Add(Shot($"quiver {what} side", Beside(feet), feet + new Vector3(0, 1.2f, -0.1f), 30, CloseW, CloseH));
+        }
         // Time runs a little: the bow arm takes its clip (the grip follows the hand).
         Time.timeScale = 1;
         for (int frame = 0; frame < ClothFrames; frame++) { archer.FaceNow(0); yield return null; }
         Time.timeScale = 0;
         archer.FaceNow(0);
         yield return null;
+        CheckRests(archer, "arquera en reposo", worst, AdventurerFigure.QuiverName);
+        Picture("rest");
         close.Add(Shot("quiver back", Stage + new Vector3(0.3f, 1.35f, -2.1f), Stage + new Vector3(0, 1.2f, 0), 30, CloseW, CloseH));
         close.Add(Shot("quiver side", Stage + new Vector3(2.1f, 1.35f, -0.4f), Stage + new Vector3(0, 1.2f, -0.1f), 30, CloseW, CloseH));
         close.Add(Shot("bow in hand side", Stage + new Vector3(2.3f, 1.2f, 0.3f), Stage + new Vector3(0, 1.0f, 0.1f), 30, CloseW, CloseH));
         close.Add(Shot("bow in hand front", Stage + new Vector3(1.0f, 1.3f, 2.2f), Stage + new Vector3(0.1f, 1.0f, 0), 30, CloseW, CloseH));
+
+        // Aiming, the string at her jaw.
+        var target = archerRoot.transform.position + Vector3.forward * 6f;
+        Time.timeScale = 1;
+        for (int frame = 0; frame < PostureFrames; frame++)
+        {
+            archer.DrawBow(target, 1f, true);
+            archer.Tick(Time.deltaTime, target, false);
+            archer.SnapBow();
+            yield return null;
+        }
+        Time.timeScale = 0;
+        yield return null;
+        CheckRests(archer, "arquera en combate", worst, AdventurerFigure.QuiverName);
+        Picture("combat");
+        archer.DrawBow(null, 0f, false);
+
+        // Walking forward at a villager's pace.
+        Time.timeScale = 1;
+        for (int frame = 0; frame < PostureFrames; frame++)
+        {
+            archerRoot.transform.position += Vector3.forward * WalkSpeed * Time.deltaTime;
+            archer.Tick(Time.deltaTime, null, false);
+            yield return null;
+        }
+        Time.timeScale = 0;
+        yield return null;
+        CheckRests(archer, "arquera caminando", worst, AdventurerFigure.QuiverName);
+        Picture("walking");
+        var postureSheet = Grid(postures, 6);
+        File.WriteAllBytes(Path.Combine(SheetFolder, "carcaj_posturas.jpg"), postureSheet.EncodeToJPG(90));
+        Object.Destroy(postureSheet);
+        foreach (var t in postures) Object.Destroy(t);
         Object.Destroy(archerRoot);
         yield return null;
         var closeSheet = Grid(close, 3);
@@ -245,6 +293,49 @@ public class SheathGalleryTests : GuildSceneFixture
         File.WriteAllLines(Path.Combine(Folder, "informe.txt"), worst.Select(pair => $"{pair.Key}: nearest {pair.Value.gap * 1000f:0.0} mm, far end {pair.Value.end * 1000f:0} mm, deepest {pair.Value.sink * 1000f:0.0} mm").Concat(problems.Select(p => "PROBLEM " + p)));
         Assert.IsEmpty(problems, string.Join("\n", problems));
     }
+
+    // For review by eye, docs/galeria/personajes/jubon_armar_unity.jpg: a woman in the plate kit with bust 70 and 100, from the
+    // front, the side and behind, the torso enlarged. Under the open plates the arming bodice shows, not the bra or bare skin.
+    // Third row: bust 100 with the school uniform's top under the plates, which then takes the bodice's place.
+    [UnityTest, Timeout(300000)]
+    public IEnumerator CaptureTheArmingBodice()
+    {
+        problems.Clear();
+        Time.timeScale = 0;
+        Game.Guild.DayTime = Guild.TimeAt(12);
+        yield return null;
+        var set = StageSet();
+        var tiles = new List<Texture2D>();
+        foreach (var (chest, uniform) in new[] { (70, false), (100, false), (100, true) })
+        {
+            HeavyArmour.CivilPieces = uniform ? new[] { GarmentStyles.Piece(GearSlot.Chest, GarmentStyles.UniformTop, true) } : null;
+            var figure = Plated(Look(true, chest), null, null);
+            HeavyArmour.CivilPieces = null;
+            Time.timeScale = 1;
+            for (int frame = 0; frame < ClothFrames; frame++) yield return null;
+            Time.timeScale = 0;
+            figure.FaceNow(0);
+            yield return null;
+            bool bodice = figure.GetComponentsInChildren<Renderer>().Any(r => r.enabled && (r.name.Contains("jubon_armar") || (r.transform.parent && r.transform.parent.name.Contains("jubon_armar"))));
+            if (uniform) { if (bodice) problems.Add($"bust {chest}: the arming bodice is worn over or under the uniform"); }
+            else if (!bodice) problems.Add($"bust {chest}: no arming bodice under the plates ({string.Join(", ", figure.GetComponentsInChildren<SkinnedMeshRenderer>().Select(r => r.name).Distinct())})");
+            var aim = Stage + new Vector3(0, 1.28f, 0);
+            foreach (var (what, from) in new[] { ("front", new Vector3(0.15f, 1.35f, 1.7f)), ("side", new Vector3(1.7f, 1.35f, 0.15f)), ("back", new Vector3(-0.15f, 1.35f, -1.7f)) })
+                tiles.Add(Shot($"bodice {chest} {(uniform ? "uniform " : "")}{what}", Stage + from, aim, 30, BodiceW, BodiceH));
+            Object.Destroy(figure.gameObject);
+            yield return null;
+        }
+        var sheet = Grid(tiles, 3);
+        string folder = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "docs", "galeria", "personajes"));
+        File.WriteAllBytes(Path.Combine(folder, "jubon_armar_unity.jpg"), sheet.EncodeToJPG(92));
+        Object.Destroy(sheet);
+        foreach (var t in tiles) Object.Destroy(t);
+        foreach (var o in set) Object.Destroy(o);
+        Time.timeScale = 1;
+        Assert.IsEmpty(problems, string.Join("\n", problems));
+    }
+
+    const int BodiceW = 800, BodiceH = 900;
 
     // Each sheathed weapon, with its fitting, against the surface it hangs on as it stands (skin, cloth, plate; and for the
     // off hand's, the main hand's weapon under it): the nearest point within SheathFit.MaxGap, nothing deeper than MaxSink.

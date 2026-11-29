@@ -38,8 +38,19 @@ public static class SheathFit
         var points = new List<Vector3>();
         foreach (var f in frame.GetComponentsInChildren<MeshFilter>())
             if (f.sharedMesh && (skip == null || !skip(f)))
-                Sample(f.sharedMesh.vertices, f.sharedMesh.triangles, frame.worldToLocalMatrix * f.transform.localToWorldMatrix, points);
+                Sample(f.sharedMesh.vertices, f.sharedMesh.triangles, ToFrame(f.transform, frame), points);
         return points;
+    }
+
+    // From a child's space to the frame's by their own local places, not through the world: through the world the same weapon
+    // came out a hair different wherever the frame stood, Sample then started its triangles from other corners (points up to a
+    // cell apart) and a weapon being rested changed under the measure. One time in ten that left a wand 2 cm inside the Boss's
+    // tunic, by where the idle sway had her (SheathGalleryTests, red in some runs only).
+    static Matrix4x4 ToFrame(Transform child, Transform frame)
+    {
+        var m = Matrix4x4.identity;
+        for (var t = child; t && t != frame; t = t.parent) m = Matrix4x4.TRS(t.localPosition, t.localRotation, t.localScale) * m;
+        return m;
     }
 
     static long Key(Vector3 p) => ((long)Mathf.FloorToInt(p.x / Cell) << 32) ^ (uint)Mathf.FloorToInt(p.y / Cell);

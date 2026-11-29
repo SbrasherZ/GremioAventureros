@@ -20,9 +20,9 @@ public partial class GuildBootstrap
     const float StorageSmeltButtonWidth = 176f;
     const double SalePriceStepShare = 0.1;
 
-    enum StorageTab { Weapons, Resources, Smelting }
+    enum StorageTab { Weapons, Resources, Smelting, Ammo }
 
-    static readonly string[] StorageTabNames = { "Armas", "Recursos", "Fundición" };
+    static readonly string[] StorageTabNames = { "Armas", "Recursos", "Fundición", "Munición" };
 
     bool showStorageMenu;
     StorageTab storageTab = StorageTab.Weapons;
@@ -66,6 +66,7 @@ public partial class GuildBootstrap
         storageResourcesScroll = Vector2.zero;
         storageSmeltingScroll = Vector2.zero;
         smeltFeedback = null;
+        fletchFeedback = null;
         showReports = showWall = showTown = showLog = false;
         inspectedNpc = null;
         confirmingNewGame = false;
@@ -124,7 +125,8 @@ public partial class GuildBootstrap
 
             if (storageTab == StorageTab.Weapons) DrawStorageWeaponsTab();
             else if (storageTab == StorageTab.Resources) DrawStorageResourcesTab(area, storageMousePos, ref hoveredResource, ref hoveredResourceUnits);
-            else DrawStorageSmeltingTab();
+            else if (storageTab == StorageTab.Smelting) DrawStorageSmeltingTab();
+            else DrawStorageAmmoTab();
         }
 
         GUILayout.Space(Mathf.Round(6f * s));
@@ -504,6 +506,78 @@ public partial class GuildBootstrap
         var r = narrative?.FindResource(resourceId);
         if (r != null && !string.IsNullOrEmpty(r.Units)) return Capital(r.Units);
         return resourceId ?? "";
+    }
+
+    // ---------- Wooden arrows and bolts out of the storeroom's planks (Guild.FletchStock) ----------
+    const float FletchNameWidth = 190f, FletchCountWidth = 90f, FletchButtonWidth = 190f, FletchFigureWidth = 170f;
+    const int FletchPlanksMax = 99; // planks in one go
+    int fletchPlanks = 1;
+    string fletchFeedback;
+
+    void OpenStorageAmmoTab()
+    {
+        storageTab = StorageTab.Ammo;
+        OpenStorageMenu();
+    }
+
+    void DrawStorageAmmoTab()
+    {
+        float s = UiTheme.Scale;
+        float btnH = Mathf.Round(BossButtonHeight * s), small = Mathf.Round(StorageSmallButtonWidth * s);
+        int wood = guild.Stock.TryGetValue(Guild.WoodId, out int w) ? w : 0;
+        int planks = Mathf.Clamp(fletchPlanks, 1, Mathf.Clamp(wood, 1, FletchPlanksMax));
+        fletchPlanks = planks;
+        int made = planks * Crafting.CraftArrowsPerWood;
+        bool can = wood >= planks;
+
+        GUILayout.BeginHorizontal();
+        UiTheme.Figure("En el almacén", wood.ToString(), SmeltResourceLabel(Guild.WoodId).ToLowerInvariant(), pauseBodyStyle, wood > 0 ? UiTheme.Tone.Plain : UiTheme.Tone.Risk, Mathf.Round(FletchFigureWidth * s));
+        UiTheme.Figure("Gastas", planks.ToString(), planks == 1 ? "tablón" : "tablones", pauseBodyStyle, can ? UiTheme.Tone.Plain : UiTheme.Tone.Risk, Mathf.Round(FletchFigureWidth * s));
+        UiTheme.Figure("Sale", made.ToString(), "flechas o virotes de madera", pauseBodyStyle, UiTheme.Tone.Good);
+        GUILayout.EndHorizontal();
+
+        UiTheme.Block("Cuántos tablones", pauseBodyStyle);
+        GUILayout.BeginHorizontal();
+        if (UiTheme.FitButton("−", UiTheme.Button, small, btnH)) fletchPlanks = Mathf.Max(1, planks - 1);
+        UiTheme.ButtonRowCell(planks.ToString(), pauseBodyStyle, Mathf.Round(44f * s), btnH, UiTheme.Tone.Plain, TextAnchor.MiddleCenter, true);
+        if (UiTheme.FitButton("+", UiTheme.Button, small, btnH)) fletchPlanks = Mathf.Min(Mathf.Clamp(wood, 1, FletchPlanksMax), planks + 1);
+        GUILayout.Space(Mathf.Round(8f * s));
+        if (UiTheme.FitButton("Todos", UiTheme.Button, Mathf.Round(StorageTakeOffButtonWidth * s), btnH)) fletchPlanks = Mathf.Clamp(wood, 1, FletchPlanksMax);
+        GUILayout.Space(Mathf.Round(12f * s));
+        UiTheme.ButtonRowCell($"1 tablón = {Crafting.CraftArrowsPerWood}", pauseBodyStyle, 0f, btnH, UiTheme.Tone.Dim);
+        GUILayout.FlexibleSpace();
+        GUILayout.EndHorizontal();
+
+        UiTheme.Block("Fabricar", pauseBodyStyle);
+        foreach (var kind in new[] { AmmoKind.Arrow, AmmoKind.Bolt })
+        {
+            string id = Ammo.Ids(kind)[0];
+            int have = guild.Stock.TryGetValue(id, out int n) ? n : 0;
+            GUILayout.BeginHorizontal();
+            UiTheme.ButtonRowCell(SmeltResourceLabel(id), pauseBodyStyle, Mathf.Round(FletchNameWidth * s), btnH);
+            UiTheme.ButtonRowCell($"hay {have}", pauseBodyStyle, Mathf.Round(FletchCountWidth * s), btnH, UiTheme.Tone.Dim);
+            UiTheme.ButtonRowCell($"→ {have + made}", pauseBodyStyle, Mathf.Round(FletchCountWidth * s), btnH, can ? UiTheme.Tone.Good : UiTheme.Tone.Dim, TextAnchor.MiddleLeft, true);
+            GUILayout.FlexibleSpace();
+            bool prevEnabled = GUI.enabled;
+            GUI.enabled = can;
+            if (UiTheme.FitButton($"Fabricar {made} {(kind == AmmoKind.Arrow ? "flechas" : "virotes")}", can ? UiTheme.Button : UiTheme.ButtonOff, Mathf.Round(FletchButtonWidth * s), btnH))
+            {
+                int done = guild.FletchStock(id, planks);
+                if (done > 0)
+                {
+                    fletchFeedback = $"Fabricaste {done} {SmeltResourceLabel(id).ToLowerInvariant()} con {done / Crafting.CraftArrowsPerWood} {(done == Crafting.CraftArrowsPerWood ? "tablón" : "tablones")}";
+                    Log(fletchFeedback, LogTab.Sales);
+                    Save();
+                }
+            }
+            GUI.enabled = prevEnabled;
+            GUILayout.EndHorizontal();
+            GUILayout.Space(Mathf.Round(4f * s));
+        }
+        if (!can) UiTheme.Note("Faltan tablones de roble en el almacén.", pauseBodyStyle, UiTheme.Tone.Risk, TextAnchor.UpperRight);
+        else if (!string.IsNullOrEmpty(fletchFeedback)) UiTheme.Note(fletchFeedback, pauseBodyStyle, UiTheme.Tone.Good, TextAnchor.UpperRight);
+        UiTheme.Note("Las de hierro y acero no se fabrican: se compran.", pauseBodyStyle);
+        GUILayout.FlexibleSpace();
     }
 
     void DrawStorageSmeltingTab()

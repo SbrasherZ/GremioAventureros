@@ -282,7 +282,9 @@ def build_bust_variant(body_obj, rig, name, st=STYLE, keys=True):
     ARMCUT_FRONT = tuple((a, min(z, float(np.interp(a, [x for x, _ in base], [y for _, y in base]))))
                          for a, z in v["top"])
     try:
-        ob = build(body_obj, rig, dict(st, **{k: x for k, x in v.items() if k != "top"}), name=name, keys=keys)
+        # no breastplate under the gorget's flange in these: it lies on the skin (the arming bodice)
+        ob = build(body_obj, rig, dict(st, gorget_fit=FLANGE_FIT, **{k: x for k, x in v.items() if k != "top"}),
+                   name=name, keys=keys)
     finally:
         ARMCUT_FRONT = base
     ob["rareza"] = RARITY
@@ -460,6 +462,123 @@ def smooth_keys(ob, rounds=KEY_SMOOTH, names=None):
         kb.data.foreach_set("co", basis + d.ravel())
 
 
+# Gorget fitted to the woman (author, 2026-11-28, on the big-bust petos: «la parte de arriba queda mal»): pp.gorget's
+# collar is a straight tube of the male radius scaled (0.066) round a vertical axis, far off the short, leaning female
+# neck; and its flange ends on the breastplate's surface (cups, ease, 2 cm of push), which is not there under the
+# big-bust petos: it stood out level like a visor over the bodice, its edge showing.
+COLLAR_GAP = 0.011          # m collar to the neck's skin (the head turns +-14 deg and nods ~10 in the game)
+COLLAR_R = (0.046, 0.066)   # its radius stays in this range (the old tube: 0.066)
+COLLAR_BLUR = 6             # columns each way the measured radius is blurred over (of pp.NU["gola"])
+FLANGE_FIT = 0.007          # m flange to the skin where no plate lies under it (bodice 3.2 mm + 1 + 3 of air)
+FLANGE_FIT_T = (-0.60, -0.30)  # cos t: the fit fades in from the first to the second (the back lies on the back plate)
+# The fit measures the skin itself with rays from the torso axis (arms and shoulders in): FTorso's map over the armpit
+# is made up (no torso skin there to hit) and pushed the flange's corners out as a brim; laid on the skin with rays
+# down they hung as two fangs over the chest.
+GORGET_KEY_SMOOTH = 60      # more rounds of smooth_keys on the fitted gorget alone: following the skin of a big bust
+                            # vertex by vertex it came out dented
+FLANGE_FIT_ROLL = (0.003, 0.003)   # its rim (pm.ROLL 5 x 5 mm read as a thick edge standing off the chest)
+
+
+def gorget(T, st, body_obj, rig):
+    """pp.gorget with the collar measured on the neck (rays from the Neck-Head line, per column, at the collar's base
+    and top) and, with st['gorget_fit'], the front of the flange lying FLANGE_FIT over the skin: a straight run from
+    the collar's base to the skin under its edge, never nearer the skin than that."""
+    taper = st["flange"][3]
+    edge = pp.escote(st)
+    ztf, ztb, rc, z0 = st["collar"]
+    n = pp.NU["gola"]
+    nk, hd = (np.array(rig.data.bones[b].head_local) for b in ("Neck", "Head"))
+    bvh = ab.tree(body_obj)
+
+    def centre(z):
+        return nk + (hd - nk) * (z - nk[2]) / (hd[2] - nk[2])
+
+    def radius(t, z):
+        c = centre(z)
+        hit = bvh.ray_cast(Vector((c[0], c[1], z)), Vector((math.sin(t), -math.cos(t), 0)), 0.2)
+        return min(COLLAR_R[1], max(COLLAR_R[0], (hit[3] if hit[0] is not None else COLLAR_R[1]) + COLLAR_GAP))
+    ts = [2 * math.pi * k / n for k in range(n)]
+    tops = [ztf * max(0.0, math.cos(t)) + ztb * (1 - max(0.0, math.cos(t))) for t in ts]
+    R = np.array([[radius(t, z0) for t in ts], [radius(t, zt) for t, zt in zip(ts, tops)]])
+    R = 0.5 * (R + R[:, (-np.arange(n)) % n])                      # the same on both sides
+    R = np.minimum(ab.blur(R, COLLAR_BLUR, 1, True), COLLAR_R[1])
+    R[1] = np.maximum(R[1], R[0] - 0.006)      # no funnel: the top never much narrower than the base
+    fit = st.get("gorget_fit")
+
+    def skin_r(t, z):
+        hit = bvh.ray_cast(Vector((pp.AXIS[0], pp.AXIS[1], z)), Vector((math.sin(t), -math.cos(t), 0)), 0.4)
+        return hit[3] if hit[0] is not None else T.r(t, z)
+    bm = bmesh.new()
+    rings = []
+    for k, t in enumerate(ts):
+        sn, cs = math.sin(t), math.cos(t)
+        front, back = max(0.0, cs), max(0.0, -cs)
+        d = Vector((sn, -cs, 0))
+        ct, c0 = centre(tops[k]), centre(z0)
+        top = Vector((ct[0], ct[1], tops[k])) + d * R[1, k]
+        p0 = Vector((c0[0], c0[1], z0)) + d * R[0, k]
+        p2 = T.point(t, edge(t), st["push"]["gola"], ridge=True)
+        p2.x = pp.AXIS[0] + (p2.x - pp.AXIS[0]) * (taper + (1 - taper) * (front + back))
+        w = al.smooth((cs - FLANGE_FIT_T[0]) / (FLANGE_FIT_T[1] - FLANGE_FIT_T[0])) if fit else 0.0
+        # (the closed peto keeps its flange on the breastplate everywhere: fitting only its corners over the armhole cut,
+        # tried 2026-11-29, bared 1,200 mm2 more of each shoulder between collar and pauldron)
+        if w:
+            p2 = p2.lerp(Vector((pp.AXIS[0], pp.AXIS[1], edge(t))) + d * (skin_r(t, edge(t)) + FLANGE_FIT), w)
+        p1 = p0.lerp(p2, 0.45)
+        p1.z = z0 - (pp.FLANGE_SAG + (0.5 - pp.FLANGE_SAG) * w) * (z0 - p2.z)     # fitted: a straight run, no shelf
+        col = [top]
+        for j in range(pp.GORGET_RINGS + 1):
+            u = j / pp.GORGET_RINGS
+            q = p0 * (1 - u) ** 2 + p1 * 2 * u * (1 - u) + p2 * u * u
+            if w and j:         # never nearer the skin than the fit (the collarbones under a straight run)
+                r = math.hypot(q.x - pp.AXIS[0], q.y - pp.AXIS[1])
+                need = (skin_r(t, q.z) + FLANGE_FIT) * w
+                if r < need:
+                    q.x, q.y = pp.AXIS[0] + (q.x - pp.AXIS[0]) * need / r, pp.AXIS[1] + (q.y - pp.AXIS[1]) * need / r
+            col.append(q)
+        rings.append([bm.verts.new(c) for c in col])
+    for k in range(n):
+        a, b = rings[k], rings[(k + 1) % n]
+        for j in range(len(a) - 1):
+            bm.faces.new((a[j], b[j], b[j + 1], a[j + 1]))
+    print("gola: radio del cuello %.3f-%.3f en la base, %.3f-%.3f arriba (antes %.3f)%s" % (
+        R[0].min(), R[0].max(), R[1].min(), R[1].max(), rc, ", faldon sobre la piel" if fit else ""))
+    return bm
+
+
+def smooth_island(ob, seed, rounds):
+    """smooth_keys with more rounds on the mesh island of vertex `seed` (the gorget: it holds the highest vertex)."""
+    me = ob.data
+    n = len(me.vertices)
+    e = np.empty(len(me.edges) * 2, dtype=np.int64)
+    me.edges.foreach_get("vertices", e)
+    a, b = e[0::2], e[1::2]
+    isl = np.zeros(n, bool)
+    isl[seed] = True
+    while True:
+        grow = isl.copy()
+        grow[a[isl[b]]] = True
+        grow[b[isl[a]]] = True
+        if grow.sum() == isl.sum():
+            break
+        isl = grow
+    m = isl[a]
+    a, b = a[m], b[m]
+    deg = np.maximum(np.bincount(a, minlength=n) + np.bincount(b, minlength=n), 1)
+    basis = np.empty(n * 3)
+    me.shape_keys.key_blocks[0].data.foreach_get("co", basis)
+    for kb in me.shape_keys.key_blocks[1:]:
+        co = np.empty(n * 3)
+        kb.data.foreach_get("co", co)
+        d = (co - basis).reshape(n, 3)
+        for _ in range(rounds):
+            sm = np.zeros_like(d)
+            np.add.at(sm, a, d[b])
+            np.add.at(sm, b, d[a])
+            d[isl] = 0.5 * d[isl] + 0.5 * sm[isl] / deg[isl, None]
+        kb.data.foreach_set("co", basis + d.ravel())
+
+
 def build(body_obj, rig, st=STYLE, name=NAME, keys=True):
     mats = [pp.soft_mat(n) for n in ("acero", "acero_borde", "cuero")]
     T = FTorso(body_obj, st)
@@ -470,11 +589,15 @@ def build(body_obj, rig, st=STYLE, name=NAME, keys=True):
             pp.outward(bm, Vector((pp.AXIS[0], pp.AXIS[1], 1.18)))
             pp.roll_except(bm, seam, tucked)
             objs.append(pp.to_object(bm, n, mats))
-        bm = pp.gorget(T, st)
+        bm = gorget(T, st, body_obj, rig)
     finally:
         pp.escote = base_escote
     pp.outward(bm, Vector((pp.NECK_AXIS[0], pp.NECK_AXIS[1], 1.32)))
-    pp.pm_roll_edges(bm, [e for e in bm.edges if e.is_boundary])
+    roll, pm.ROLL = pm.ROLL, FLANGE_FIT_ROLL if st.get("gorget_fit") else pm.ROLL
+    try:
+        pp.pm_roll_edges(bm, [e for e in bm.edges if e.is_boundary])
+    finally:
+        pm.ROLL = roll
     objs.append(pp.to_object(bm, "gola", mats))
     for o in objs:
         pp.harden(o, st["thick"])
@@ -494,6 +617,8 @@ def build(body_obj, rig, st=STYLE, name=NAME, keys=True):
     assert all(sum(g.weight for g in v.groups) > 1e-4 for v in ob.data.vertices), "unweighted verts"
     if keys:
         copy_keys(ob, body_obj, rig, flat=cup_lift(ob, st))
+        if st.get("gorget_fit"):
+            smooth_island(ob, max(ob.data.vertices, key=lambda v: v.co.z).index, GORGET_KEY_SMOOTH)
     print("%s: %d verts, %d tris, %d to Neck, %d to UpperChest" % (
         name, len(ob.data.vertices), sum(len(p.vertices) - 2 for p in ob.data.polygons),
         len(neck), len(lone) - len(neck)))

@@ -78,7 +78,14 @@ def build_variant(name):
             uv.data.foreach_get("uv", a)
             saved[(o.name, uv.name)] = a
         o.select_set(False)
-    ob = fp.build_bust_variant(body, rig, name)
+    if name in fp.BUST_VARIANTS:
+        ob = fp.build_bust_variant(body, rig, name)
+    else:               # the closed peto itself, rebuilt in place (its old object goes)
+        old = bpy.data.objects.get(name)
+        if old:
+            bpy.data.objects.remove(old)
+        ob = fp.build(body, rig)
+        ob["rareza"] = fp.RARITY
     for (on, un), a in saved.items():
         bpy.data.objects[on].data.uv_layers[un].data.foreach_set("uv", a)
     return ob
@@ -107,6 +114,12 @@ def export_piece(name):
 
 
 def run(args=()):
+    if "peto" in args:          # the closed peto rebuilt on the kit (a change in femenina_peto), kit saved, exported
+        bpy.ops.wm.open_mainfile(filepath=KIT)
+        build_variant(fp.NAME)
+        bpy.ops.wm.save_as_mainfile(filepath=KIT)
+        export_piece(fp.NAME)
+        return
     if "variants" in args:      # only the big-bust petos, from the kit already saved with the new body
         for name in fp.BUST_VARIANTS:
             bpy.ops.wm.open_mainfile(filepath=KIT)

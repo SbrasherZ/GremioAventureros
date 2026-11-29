@@ -16,6 +16,7 @@ public static class PbrSets
     public const float UvMetres = 2f;
     public const float NormalStrength = 1f;
     public const float SmoothnessScale = 1f; // multiplies the scanned smoothness
+    const float BeamGloss = 0.35f;           // at full gloss the hall's beams mirrored the open sky, blue
 
     // Road strips map U across the street and V along it (Territory.AddRingStreet, GuildBootstrap main road).
     const float RoadUMetres = 8f;          // about one street width (TownTuning.RingStreetWidth)
@@ -31,8 +32,10 @@ public static class PbrSets
         public readonly float Metres; // side of one repeat of the scan in the world
         public readonly Vector2 Span; // metres one UV unit spans on the meshes that use this texture name
         public readonly Color Tint;
-        public Use(string id, float metres, float spanU = UvMetres, float spanV = UvMetres, Color? tint = null)
+        public readonly float Gloss;  // multiplies the scanned smoothness
+        public Use(string id, float metres, float spanU = UvMetres, float spanV = UvMetres, Color? tint = null, float gloss = SmoothnessScale)
         {
+            Gloss = gloss;
             Id = id;
             Metres = metres;
             Span = new Vector2(spanU, spanV);
@@ -44,7 +47,7 @@ public static class PbrSets
     static readonly Dictionary<string, Use> Uses = new Dictionary<string, Use>
     {
         { "Veta", new Use("oak_veneer_01", 1.83f) },
-        { "Viga", new Use("rough_wood", 1f) },          // scanned at 0.5 m; doubled so a long beam does not repeat its cracks
+        { "Viga", new Use("rough_wood", 1f, gloss: BeamGloss) }, // scanned at 0.5 m; doubled so a long beam does not repeat its cracks
         { "Corteza", new Use("bark_willow", 1f) },
         { "Tablones", new Use("wooden_planks", 2f) },
         { "Tablas", new Use("weathered_planks", 2f) },
@@ -112,7 +115,7 @@ public static class PbrSets
         {
             m.SetTexture("_MetallicGlossMap", maps[2]); // RGB 0: no metal; alpha: smoothness
             m.SetFloat("_SmoothnessTextureChannel", 0f);
-            m.SetFloat("_Smoothness", SmoothnessScale);
+            m.SetFloat("_Smoothness", use.Gloss);
             m.EnableKeyword("_METALLICSPECGLOSSMAP");
         }
         return true;

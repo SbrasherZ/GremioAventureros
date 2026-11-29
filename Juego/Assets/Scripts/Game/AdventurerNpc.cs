@@ -820,7 +820,7 @@ public class AdventurerNpc : MonoBehaviour
         nextFarCheck = Time.unscaledTime + FarCheckInterval;
         if (!viewCam || !viewCam.isActiveAndEnabled)
         {
-            viewCam = Camera.main;
+            viewCam = GraphicsApplier.GuildCamera ? GraphicsApplier.GuildCamera : Camera.main; // never the tutorial portrait's camera
             if (!viewCam) viewCam = FindAnyObjectByType<Camera>();
         }
         if (!viewCam)

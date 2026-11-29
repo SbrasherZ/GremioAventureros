@@ -81,6 +81,74 @@ public partial class AdventurerFigure
             if (go) foreach (var r in go.GetComponentsInChildren<Renderer>(true)) r.enabled = visible;
     }
 
+    // ---------- Drawing a bow ----------
+    // Figure units, from the middle of the shoulders: the bow's grip held out ahead, the drawing hand brought back to the jaw on
+    // its own side, both on one line to the target, a little over the shoulders.
+    public const float BowGripAhead = 0.48f, BowAnchorAhead = 0.06f, BowAimSide = 0.08f, BowAimRise = 0.05f;
+
+    BowString bowString; // of the bow in a hand (Hold)
+    int bowHand;
+    bool drawingBow;
+
+    /// The moving parts of the bow in the hand: null with no bow, or with the bow slung.
+    public BowString BowString => bowString;
+    public int BowDrawHand => 1 - bowHand;
+
+    /// Call every frame before Tick. target: what the archer shoots at (null: the bow is lowered); the bow is held up at it,
+    /// upright, and the free hand goes to the string and brings it back to the jaw as progress goes 0 to 1 (0 lets go).
+    /// After Tick, SnapBow puts the real arms on it.
+    public void DrawBow(Vector3? target, float progress, bool arrow)
+    {
+        if (!bowString || !bowString.isActiveAndEnabled) return;
+        int other = 1 - bowHand;
+        if (target is not Vector3 point)
+        {
+            if (aimingBow && Rigged) { ReachFor(bowHand, null, Quaternion.identity); ReachFor(other, null, Quaternion.identity); }
+            if (drawingBow && human != null) CurlFist(other, false);
+            aimingBow = drawingBow = false;
+            bowString.Loose();
+            return;
+        }
+        aimingBow = true;
+        if (drawingBow != progress > 0 && human != null) CurlFist(other, progress > 0); // the fingers on the string
+        drawingBow = progress > 0;
+        if (Rigged)
+        {
+            var ahead = point - transform.position;
+            ahead.y = 0;
+            ahead = ahead.sqrMagnitude > 1e-4f ? ahead.normalized : transform.forward;
+            var aside = Vector3.Cross(Vector3.up, ahead) * (other == 0 ? 1f : -1f); // to the drawing hand's side
+            var middle = (arms[0].position + arms[1].position) * 0.5f + (Vector3.up * BowAimRise + aside * BowAimSide) * scale;
+            // The bow upright, its string (+x) toward the archer: the hand turned so the bow it holds stands so.
+            var bow = bowString.transform;
+            var upright = Quaternion.LookRotation(Vector3.Cross(-ahead, Vector3.up), Vector3.up);
+            var gripTurn = upright * Quaternion.Inverse(Quaternion.Inverse(hands[bowHand].rotation) * bow.rotation);
+            ReachFor(bowHand, middle + ahead * BowGripAhead * scale - gripTurn * FistOffset(bowHand), gripTurn);
+            if (drawingBow)
+            {
+                // To the string first, then back along the arrow; the forearm in line with it.
+                var turn = Quaternion.LookRotation(Vector3.up, -ahead);
+                // The anchor by the jaw, level with where the arrow lies on the bow.
+                var anchor = bowString.ArrowRestWorld - ahead * (BowGripAhead - BowAnchorAhead) * scale;
+                var at = Vector3.Lerp(bowString.RestNockWorld, anchor, Mathf.InverseLerp(BowString.NockReach, 1f, progress));
+                ReachFor(other, at - turn * FistOffset(other), turn);
+            }
+            else ReachFor(other, null, Quaternion.identity);
+        }
+        if (drawingBow) bowString.Pull(() => FistWorld(other), progress, arrow);
+        else bowString.Loose();
+    }
+
+    bool aimingBow;
+
+    /// After Tick, while DrawBow has a target: the real arm bones on the points (as the Boss's own body does).
+    public void SnapBow()
+    {
+        if (!aimingBow || !Rigged) return;
+        SnapReach(bowHand);
+        if (drawingBow) SnapReach(1 - bowHand);
+    }
+
     // Where the eyes are: between the two eye bones, in world space.
     public Vector3 EyePoint()
     {

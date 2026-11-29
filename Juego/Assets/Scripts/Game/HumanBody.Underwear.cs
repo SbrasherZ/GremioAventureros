@@ -110,6 +110,28 @@ public sealed partial class HumanBody
 
     float StrapWidthShown(UnderwearLook look) => underStrapsHidden || look == null ? 0f : look.StrapWidth;
 
+    bool underTopHidden;
+    Color outfitShirt; // the painted shirt SetOutfit gave
+
+    // Hides the painted underwear top and the painted shirt under a garment that covers the bust but is cut lower or wider
+    // than them (the arming bodice's neck and armholes showed them); kept over a later SetUnderwear or SetOutfit.
+    public void SetUnderTopHidden(bool hidden)
+    {
+        if (underTopHidden == hidden) return;
+        underTopHidden = hidden;
+        foreach (var mat in skinMaterials)
+        {
+            if (mat == null || Mathf.Abs(mat.GetFloat(SkinPartId) - SkinPartBody) >= 0.1f) continue;
+            Vector4 top = mat.GetVector(UnderTop0Id);
+            top.x = (float)TopStyleShown(Underwear);
+            mat.SetVector(UnderTop0Id, top);
+            mat.SetColor(ShirtColorId, hidden ? Color.clear : outfitShirt);
+        }
+    }
+
+    // Men never draw a top.
+    UnderTop TopStyleShown(UnderwearLook look) => !Female || underTopHidden || look == null ? UnderTop.None : look.TopStyle;
+
     UnderwearMetrics GetOrMeasureUnderwearMetrics()
     {
         if (SharedUnderwearMetrics.TryGetValue(Female, out var cached))
@@ -238,7 +260,7 @@ public sealed partial class HumanBody
         Underwear = src;
 
         // Men never draw a top; a Suit keeps only the bottom with a waist at WaistFront of the default.
-        UnderTop topStyle = Female ? src.TopStyle : UnderTop.None;
+        UnderTop topStyle = TopStyleShown(src);
         float waistFront = src.WaistFront;
         float waistBack = src.WaistBack;
         if (!Female && src.TopStyle == UnderTop.Suit)

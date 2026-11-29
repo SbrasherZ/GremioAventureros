@@ -66,6 +66,7 @@ public static partial class WeaponModel
     sealed class Kit
     {
         public readonly Transform Root;
+        public Transform Into; // where the next pieces hang, when not on the root (a bow's moving parts)
         public readonly Weapon W;
         public readonly Color Metal, Trim, Wood;
 
@@ -83,7 +84,7 @@ public static partial class WeaponModel
         {
             var go = new GameObject(name, typeof(MeshFilter), typeof(MeshRenderer));
             var t = go.transform;
-            t.SetParent(Root, false);
+            t.SetParent(Into ? Into : Root, false);
             t.localPosition = position;
             t.localRotation = rotation;
             t.localScale = scale;

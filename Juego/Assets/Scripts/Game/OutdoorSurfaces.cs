@@ -15,9 +15,11 @@ public static class OutdoorSurfaces
     // Packed sets under PbrSets.Folder and the metres one repeat covers (Poly Haven's own sizes; mud doubled so its
     // puddles do not repeat along a whole river).
     const string GrassSet = "leafy_grass", MeadowGrassSet = "sparse_grass", ForestFloorSet = "forest_ground_04";
-    const string DirtSet = "dirt_floor", MudSet = "brown_mud_03";
+    const string DirtSet = "dirt_floor", MudSet = "brown_mud_03", CobbleSet = "cobblestone_floor_08";
     public const float GrassMetres = 2f, MeadowGrassMetres = 2f, ForestFloorMetres = 3.15f, DirtMetres = 2.07f, MudMetres = 2.6f;
     public const float GrassSmoothness = 0.08f, ForestFloorSmoothness = 0.08f, DirtSmoothness = 0.06f, MudSmoothness = 0.38f;
+    public const float CobbleMetres = 2f, CobbleSmoothness = 0.2f;
+    public const float TownHeightBlend = 5f; // the joints between cobbles fill with dirt before the stones do
     public const float MacroGain = 1.6f;       // the packed bases average 0.6 linear: this gives the zone's colours back
     public const float NormalStrength = 1f;
     public const float BlendSharpness = 1.5f;
@@ -95,18 +97,40 @@ public static class OutdoorSurfaces
     public static Material Ground(Texture2D colourMap, Texture2D control, bool meadow)
     {
         if (!GroundReady(meadow)) return null;
+        return Layered(colourMap, control, new[] { meadow ? MeadowGrassSet : GrassSet, ForestFloorSet, DirtSet, MudSet },
+            new Vector4(meadow ? MeadowGrassMetres : GrassMetres, ForestFloorMetres, DirtMetres, MudMetres),
+            new Vector4(GrassSmoothness, ForestFloorSmoothness, DirtSmoothness, MudSmoothness));
+    }
+
+    public static bool TownReady()
+    {
+        Look();
+        return groundShader && Set(GrassSet) != null && Set(MeadowGrassSet) != null && Set(DirtSet) != null && Set(CobbleSet) != null;
+    }
+
+    // The town's floor: grass, worn grass, dirt, cobbles. Without a control map (the land around it) it is all grass.
+    public static Material Town(Texture colourMap, Texture control)
+    {
+        var m = Layered(colourMap, control, new[] { GrassSet, MeadowGrassSet, DirtSet, CobbleSet },
+            new Vector4(GrassMetres, MeadowGrassMetres, DirtMetres, CobbleMetres),
+            new Vector4(GrassSmoothness, GrassSmoothness, DirtSmoothness, CobbleSmoothness));
+        m.SetFloat("_HeightBlend", TownHeightBlend);
+        return m;
+    }
+
+    static Material Layered(Texture colourMap, Texture control, string[] ids, Vector4 metres, Vector4 smoothness)
+    {
         var m = groundTemplate ? new Material(groundTemplate) : new Material(groundShader);
         m.SetTexture("_MainTex", colourMap);
-        m.SetTexture("_Control", control);
-        string[] ids = { meadow ? MeadowGrassSet : GrassSet, ForestFloorSet, DirtSet, MudSet };
+        if (control) m.SetTexture("_Control", control);
         for (int i = 0; i < ids.Length; i++)
         {
             var maps = Set(ids[i]);
             m.SetTexture("_Layer" + i, maps[0]);
             if (maps[1]) m.SetTexture("_Normal" + i, maps[1]);
         }
-        m.SetVector("_Tiling", new Vector4(1f / (meadow ? MeadowGrassMetres : GrassMetres), 1f / ForestFloorMetres, 1f / DirtMetres, 1f / MudMetres));
-        m.SetVector("_Smooth", new Vector4(GrassSmoothness, ForestFloorSmoothness, DirtSmoothness, MudSmoothness));
+        m.SetVector("_Tiling", new Vector4(1f / metres.x, 1f / metres.y, 1f / metres.z, 1f / metres.w));
+        m.SetVector("_Smooth", smoothness);
         m.SetFloat("_MacroGain", MacroGain);
         m.SetFloat("_NormalStrength", NormalStrength);
         m.SetFloat("_Sharpness", BlendSharpness);

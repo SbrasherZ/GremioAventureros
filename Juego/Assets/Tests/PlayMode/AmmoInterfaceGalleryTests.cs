@@ -59,5 +59,74 @@ public class AmmoInterfaceGalleryTests : GuildSceneFixture
         Resolution(1920, 1080);
     }
 
+    static readonly string Sheets = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "docs", "galeria", "armas"));
+
+    static IEnumerator Grab(System.Action<Texture2D> into)
+    {
+        yield return null;
+        yield return null;
+        yield return new WaitForEndOfFrame();
+        into(ScreenCapture.CaptureScreenshotAsTexture());
+    }
+
+    static void SaveStack(string file, params Texture2D[] shots)
+    {
+        int w = shots.Max(t => t.width), h = shots.Sum(t => t.height);
+        var sheet = new Texture2D(w, h, TextureFormat.RGB24, false);
+        int y = h;
+        foreach (var t in shots)
+        {
+            y -= t.height;
+            sheet.SetPixels(0, y, t.width, t.height, t.GetPixels());
+            Object.Destroy(t);
+        }
+        sheet.Apply();
+        Directory.CreateDirectory(Sheets);
+        File.WriteAllBytes(Path.Combine(Sheets, file), sheet.EncodeToJPG(92));
+        Object.Destroy(sheet);
+    }
+
+    T Field<T>(string name) => (T)typeof(GuildBootstrap).GetField(name, Any).GetValue(Game);
+
+    // docs/galeria/armas/municion_fabricar.jpg: the storeroom's "Munición" tab with planks (the button on) and without (off,
+    // with its reason), and inventario_720.jpg: at 1280x720 the inventory leaves the top sign and the item bar (6-9) clear, and
+    // the inhabitants' panel keeps out of the bar.
+    [UnityTest, Timeout(300000)]
+    public IEnumerator CaptureFletchingAndTheInventoryAt720()
+    {
+        if (Application.isBatchMode) Assert.Ignore("IMGUI is not drawn in batch mode");
+        Resolution(1280, 720);
+        for (int i = 0; i < 5; i++) yield return null;
+        var guild = Game.Guild;
+        guild.Stock[Guild.WoodId] = 7;
+        guild.Stock.Remove("flecha_madera");
+        typeof(GuildBootstrap).GetField("fletchPlanks", Any).SetValue(Game, 3);
+        Call("OpenStorageAmmoTab");
+        Texture2D with = null, made = null, without = null, open = null, closed = null;
+        yield return Grab(t => with = t);
+        Assert.AreEqual(15, guild.FletchStock("flecha_madera", 3), "three planks, fifteen arrows");
+        typeof(GuildBootstrap).GetField("fletchFeedback", Any).SetValue(Game, "Fabricaste 15 flechas de madera con 3 tablones");
+        yield return Grab(t => made = t);
+        guild.Stock.Remove(Guild.WoodId);
+        yield return Grab(t => without = t);
+        Call("CloseStorageMenu");
+        SaveStack("municion_fabricar.jpg", with, made, without);
+
+        guild.PlayerGear.AddResource("flecha_madera", 30);
+        guild.PlayerGear.AddResource("pan", 2);
+        yield return Grab(t => closed = t);
+        Call("OpenInventoryMenu");
+        yield return Grab(t => open = t);
+        var area = Field<Rect>("inventoryArea");
+        var bar = QuickBarHud.Bounds(false);
+        float sign = Field<float>("topHudBottomY");
+        Call("CloseInventoryMenu");
+        SaveStack("inventario_720.jpg", open, closed);
+        Resolution(1920, 1080);
+        Assert.Greater(area.height, 400f, "the inventory was drawn");
+        Assert.IsFalse(area.Overlaps(bar), $"the inventory {area} runs under the item bar {bar}");
+        Assert.GreaterOrEqual(area.y, sign, "the inventory covers the top sign");
+    }
+
     void Call(string method) => typeof(GuildBootstrap).GetMethods(Any).First(x => x.Name == method && x.GetParameters().Length == 0).Invoke(Game, null);
 }

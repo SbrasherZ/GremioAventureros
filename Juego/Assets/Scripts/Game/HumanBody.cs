@@ -794,7 +794,7 @@ public sealed partial class HumanBody : MonoBehaviour
         {
             var mat = skinMaterials[i];
             mat.SetFloat(PaintOnId, paintOn);
-            mat.SetColor(ShirtColorId, o.Shirt);
+            mat.SetColor(ShirtColorId, underTopHidden ? Color.clear : o.Shirt);
             mat.SetColor(SleeveColorId, o.Sleeve);
             mat.SetColor(PantsColorId, o.Pants);
             mat.SetColor(BootColorId, o.Boots);
@@ -806,6 +806,7 @@ public sealed partial class HumanBody : MonoBehaviour
             mat.SetFloat(WaistId, o.Waist);
             mat.SetFloat(NecklineId, o.Neckline);
         }
+        outfitShirt = o.Shirt;
         shirtPainted = o.Shirt.a > 0f;
         paintedNipple = Mathf.Clamp01(o.Nipple);
         nippleShow = garmentNipple is float g ? Mathf.Clamp01(g) : shirtPainted ? paintedNipple : UnderNipple;

@@ -666,12 +666,16 @@ public sealed class GoblinBody : EnemyBody
         figure.ArmExtend[0] = figure.ArmExtend[1] = straight ? 1 : AdventurerFigure.RestArmExtend;
         // The chief's guard and its charge: the shield squared in front of the chest, where the player can see it is up.
         figure.ShieldFront[1] = Spec.HasShield && (s == EnemyState.Block || ((s is EnemyState.Windup or EnemyState.Strike) && e != null && e.Attack == EnemyCatalog.ShieldCharge));
+        // An archer's string comes back with the wind-up of its shot and is let go at the strike.
+        bool shooting = s is EnemyState.Windup or EnemyState.Strike && e != null && e.Attack != null && e.Attack.Id == "arrow";
+        figure.DrawBow(shooting ? face : (Vector3?)null, s == EnemyState.Windup ? Mathf.Clamp01(t) : 0f, true);
         if (figure.FallSeconds > 0) FallWithTake(e, s, t);
         else figure.Fall = s == EnemyState.Dead ? Ease(t * 3) : Downed(s, t); // a goblin tips over at once
         figure.Pace = s == EnemyState.Flee ? Gait.Run : null; // on a mission a figure runs only fleeing (GaitRules.Npc)
         var d = face - transform.position;
         if (dt == 0) figure.FaceNow(Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg); // posed with the time frozen (screenshots)
         else figure.Tick(dt, face, false);
+        figure.SnapBow();
     }
 
     // A human knocked down drops in KnockFallSeconds, lies, and gets up over the last RiseSeconds of the state.

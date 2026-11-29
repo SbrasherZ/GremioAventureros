@@ -449,9 +449,10 @@ public partial class AdventurerFigure
             Legs(pants, leather, 0.4f);
             Arms(shirt, 1f, leather, 1f, 0, null);
             float lx = -ShoulderX(W, L.ShoulderScale);
-            Turn(Arm[1], leather, lx, 0.003f, new[] { V(0.045f * W, ShoulderY - 0.55f), V(0.053f * W, ShoulderY - 0.36f) }); // bracer
+            // The bracer. Not on the VRoid arm: fitted to it and split at the elbow it came out a 22 cm tub round the forearm.
+            if (!Vroid) Turn(Arm[1], leather, lx, 0.003f, new[] { V(0.045f * W, ShoulderY - 0.55f), V(0.053f * W, ShoulderY - 0.36f) });
             Belt(leather, 1.0f, 0.05f, Metal(Gold));
-            Strap(leather, 1);
+            if (!Vroid) Strap(leather, 1); // a straight bar: on the VRoid chest it stood off the bust
             int top = R.Next(3);
             if (Chance(0.5)) Capelet(Cloth(L.Dye2), 1.3f);
             Quiver(leather, Cloth(Pick(L.Dye2, new Color(0.92f, 0.9f, 0.85f), new Color(0.7f, 0.15f, 0.12f))));

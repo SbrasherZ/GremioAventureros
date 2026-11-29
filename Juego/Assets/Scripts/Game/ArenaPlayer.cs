@@ -43,6 +43,7 @@ public sealed partial class ArenaPlayer : MonoBehaviour
     readonly System.Random ammoRng = new System.Random();
     float nextNoAmmoNote;
     int AmmoLeft => Quiver?.Count ?? int.MaxValue;
+    public bool HasAmmo => Quiver == null || !Quiver.Empty;
     bool LoadsBolt => Loadout.MainProfile.Family == WeaponFamily.Crossbow;
     // What a deliberate shot is worth over the plain basic with the ammunition loaded (CombatRules.ShotFactor).
     float AmmoFactor => Quiver?.DamageFactor ?? CombatTuning.DrawnShotDamage;
@@ -503,6 +504,15 @@ public sealed partial class ArenaPlayer : MonoBehaviour
         Blocking = blocking;
         BlockWeight = blocking ? 1 : 0;
         blockStart = Time.time - 1;
+        Rig.Animate(0);
+    }
+
+    // For the gallery tests: the bow drawn this far (0..1), with the clock frozen.
+    public void PoseForDraw(float drawn)
+    {
+        Reset(Action.Charge, false);
+        DrawProgress = drawn;
+        ActionTime = 1;
         Rig.Animate(0);
     }
 

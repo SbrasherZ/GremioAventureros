@@ -21,6 +21,7 @@ Shader "Gremio/Suelo"
         _MacroGain ("Colour map gain", Float) = 1.6
         _NormalStrength ("Normal strength", Float) = 1
         _Sharpness ("Blend sharpness", Float) = 1.5
+        _HeightBlend ("Bright texels of a layer win its border", Float) = 0
     }
 
     SubShader
@@ -51,6 +52,7 @@ Shader "Gremio/Suelo"
             half _MacroGain;
             half _NormalStrength;
             half _Sharpness;
+            half _HeightBlend;
         CBUFFER_END
         ENDHLSL
 
@@ -102,7 +104,7 @@ Shader "Gremio/Suelo"
                 output.positionCS = posInputs.positionCS;
                 output.positionWS = posInputs.positionWS;
                 output.normalWS = TransformObjectToWorldNormal(input.normalOS);
-                output.uv = input.uv;
+                output.uv = TRANSFORM_TEX(input.uv, _MainTex);
                 output.fogFactor = (half)ComputeFogFactor(posInputs.positionCS.z);
                 return output;
             }
@@ -113,13 +115,16 @@ Shader "Gremio/Suelo"
                 half3 macro = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, input.uv).rgb;
                 half4 w = SAMPLE_TEXTURE2D(_Control, sampler_MainTex, input.uv);
                 w = pow(max(w, 1e-4h), _Sharpness);
-                w /= (w.r + w.g + w.b + w.a);
 
                 float2 xz = input.positionWS.xz;
-                half3 base = SAMPLE_TEXTURE2D(_Layer0, sampler_Layer0, xz * _Tiling.x).rgb * w.r
-                           + SAMPLE_TEXTURE2D(_Layer1, sampler_Layer0, xz * _Tiling.y).rgb * w.g
-                           + SAMPLE_TEXTURE2D(_Layer2, sampler_Layer0, xz * _Tiling.z).rgb * w.b
-                           + SAMPLE_TEXTURE2D(_Layer3, sampler_Layer0, xz * _Tiling.w).rgb * w.a;
+                half3 base0 = SAMPLE_TEXTURE2D(_Layer0, sampler_Layer0, xz * _Tiling.x).rgb;
+                half3 base1 = SAMPLE_TEXTURE2D(_Layer1, sampler_Layer0, xz * _Tiling.y).rgb;
+                half3 base2 = SAMPLE_TEXTURE2D(_Layer2, sampler_Layer0, xz * _Tiling.z).rgb;
+                half3 base3 = SAMPLE_TEXTURE2D(_Layer3, sampler_Layer0, xz * _Tiling.w).rgb;
+                w *= pow(max(half4(base0.g, base1.g, base2.g, base3.g), 0.02h), _HeightBlend); // 0: all ones
+                w = max(w, 1e-6h);
+                w /= (w.r + w.g + w.b + w.a);
+                half3 base = base0 * w.r + base1 * w.g + base2 * w.b + base3 * w.a;
                 half3 normalTS = UnpackNormal(SAMPLE_TEXTURE2D(_Normal0, sampler_Normal0, xz * _Tiling.x)) * w.r
                                + UnpackNormal(SAMPLE_TEXTURE2D(_Normal1, sampler_Normal0, xz * _Tiling.y)) * w.g
                                + UnpackNormal(SAMPLE_TEXTURE2D(_Normal2, sampler_Normal0, xz * _Tiling.z)) * w.b

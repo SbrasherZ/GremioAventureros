@@ -20,7 +20,7 @@ public partial class GuildBootstrap
 
     const float RoadTransitionLength = 3.5f;
     const float RoadStartOverlap = 0.3f;
-    const float MainRoadContinuePastGate = 14f;
+    internal const float MainRoadContinuePastGate = 14f;
     const float TowerSize = 4f, TowerHeight = 11f;
     const float WallStubLength = 6f, WallStubHeight = 6.2f, WallStubThickness = 1.6f;
     const float ArchSpringY = 2.2f, ArchDepth = 2.4f, ArchWallTopY = 8.4f;
@@ -561,11 +561,14 @@ public partial class GuildBootstrap
                 mb.Quad(a, b, e, d);
             }
 
-        var roadSurf = new GameObject("Calzada", typeof(MeshFilter), typeof(MeshRenderer));
-        roadSurf.transform.SetParent(root.transform, false);
-        roadSurf.GetComponent<MeshFilter>().sharedMesh = mb.Build("Calzada camino", false);
-        var roadMat = MaterialFor(Color.white, 0f, Color.black, false, RoadTexture(), 0.04f);
-        roadSurf.GetComponent<MeshRenderer>().sharedMaterial = roadMat;
+        if (!Territory.PaintsGround) // else the road is part of the painted floor
+        {
+            var roadSurf = new GameObject("Calzada", typeof(MeshFilter), typeof(MeshRenderer));
+            roadSurf.transform.SetParent(root.transform, false);
+            roadSurf.GetComponent<MeshFilter>().sharedMesh = mb.Build("Calzada camino", false);
+            var roadMat = MaterialFor(Color.white, 0f, Color.black, false, RoadTexture(), 0.04f);
+            roadSurf.GetComponent<MeshRenderer>().sharedMaterial = roadMat;
+        }
 
         // Border stones and grass tufts scattered along the road edges (clear of ring-street intersections and the plaza).
         var k = new FurnitureKit(6102, s);
@@ -602,7 +605,7 @@ public partial class GuildBootstrap
                         new Vector3(k.Range(0.22f, 0.48f), k.Range(0.10f, 0.22f), k.Range(0.20f, 0.44f)));
                     k.Pop();
                 }
-                if (k.Chance(0.7f))
+                if (!Greenery.Ready && k.Chance(0.7f)) // else Territory plants the verges
                 {
                     float tx = side * (MainRoadWidth * 0.5f + k.Range(0.15f, 1.25f));
                     float tz = z + k.Range(-1.2f, 1.2f);

@@ -118,6 +118,8 @@ public partial class AdventurerFigure : MonoBehaviour
             var inHand = i == 0 || twoHanded ? main : off;
             if (inHand != null && inHand.Family != WeaponFamily.Shield && inHand.Family != WeaponFamily.Gauntlets) CurlFist(i, true, WeaponModel.GripOf(inHand));
         }
+        // A bow is in the left hand there; the right one closes on the string, not on a handle that is not in it.
+        if (human != null && main != null && main.Family == WeaponFamily.Bow) CurlFist(0, true, new WeaponModel.Grip(Vector3.zero, ThinGripRadius));
         Tick(0f, null, false);
     }
 }

@@ -13,7 +13,7 @@ sealed class ArmourImport : AssetPostprocessor
     const string TexturasRoot = "Assets/Resources/Armaduras/texturas/";
     const string LitShaderName = "Universal Render Pipeline/Lit";
 
-    const uint ImporterVersion = 12; // bump when the settings below change so armour assets reimport
+    const uint ImporterVersion = 16; // bump when the settings below change so armour assets reimport
     const float FullMetallic = 1f; // multiplier over _MetallicGlossMap RGB (metallic channel)
     const float FullSmoothness = 1f; // multiplier over _MetallicGlossMap A (smoothness channel)
     const float MetallicAlphaChannel = 0f; // URP Lit smoothness source: 0 = Metallic Alpha, 1 = Albedo Alpha
@@ -42,6 +42,13 @@ sealed class ArmourImport : AssetPostprocessor
     {
         new MaterialSpec("acero_borde", 2f, 0.2f),
         new MaterialSpec("acero",       2f, 0.5f),
+        // light leather kit and the arming bodice (cuero_ligero.py, femenina_jubon_armar.py): before "cuero", which is its prefix
+        // (the maps are per material name: the key is the whole name, colour included). Rep 12, normal 0.8: at the book's 3 and
+        // 2.6 the grain came out as centimetre-long strokes on these UVs and the leather read as fur.
+        new MaterialSpec("cuero_ligero_metal_hierro", 2f, 2f),
+        new MaterialSpec("cuero_ligero_borde_negro", 12f, 0.8f),
+        new MaterialSpec("cuero_ligero_dos_negro", 12f, 0.8f),
+        new MaterialSpec("cuero_ligero_negro", 12f, 0.8f),
         new MaterialSpec("cuero",       3f, 0.6f),
         // knee mail of rodilleras_f (femenina_piernas.py MAIL_MAT: rep 8, nor 1): numpy-generated rings, no scan
         new MaterialSpec("malla",       8f, 1.0f),

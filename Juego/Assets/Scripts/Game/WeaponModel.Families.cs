@@ -167,14 +167,15 @@ public static partial class WeaponModel
         public readonly Vector3 Centre;
         public readonly float Radius;
         public readonly GripKind Kind;
-        public Grip(Vector3 centre, float radius, GripKind kind = GripKind.Handle) { Centre = centre; Radius = radius; Kind = kind; }
+        public readonly bool Stout; // a handle thick enough that the palm needs its room (a bow's): see AdventurerFigure PalmPad
+        public Grip(Vector3 centre, float radius, GripKind kind = GripKind.Handle, bool stout = false) { Centre = centre; Radius = radius; Kind = kind; Stout = stout; }
     }
 
     public const float TwoHandSpacing = 0.13f;   // m between the two fists on a shared grip (the first-person rig's off hand)
     const float FistHalfWidth = 0.045f;          // m: half a fist along the grip; the fist's middle stays this far below a guard
     const float MinHalfGrip = 0.04f;             // m: the fist's middle is at least this far below the guard on a short grip
     const float SwordGripRadius = 0.015f, DaggerGripRadius = 0.012f, RapierGripRadius = 0.013f, KatanaGripRadius = 0.0145f;
-    const float WandGripRadius = 0.0115f, BowGripRadius = 0.014f, OrbStemRadius = 0.016f, StrapGripRadius = 0.015f;
+    const float WandGripRadius = 0.0115f, OrbStemRadius = 0.016f, StrapGripRadius = 0.015f;
     const float StockGripRadius = 0.0225f;       // m: half the depth of a crossbow's stock at the trigger
     const float HaftGripSwell = 1.15f;           // the leather wrap is this much thicker than the haft (Haft, HolySymbol)
 
@@ -202,7 +203,7 @@ public static partial class WeaponModel
             case WeaponFamily.HolySymbol: return new Grip(new Vector3(0, -0.005f, 0), w.Width * HaftGripSwell); // the middle of its wrap
             case WeaponFamily.Crossbow:
             case WeaponFamily.RepeatingCrossbow: return new Grip(Vector3.zero, Mathf.Max(StockGripRadius, w.Width * 0.5f));
-            case WeaponFamily.Bow: return new Grip(Vector3.zero, BowGripRadius);
+            case WeaponFamily.Bow: return new Grip(Vector3.up * BowLift(w), BowHandle(w), stout: true); // a long bow's grip is over its origin; the handle's own thickness
             // A book rests by its bottom edge, near the spine (the hand beside the cover's emblem), in the hooked fingers; Radius is half its thickness.
             case WeaponFamily.Grimoire: return new Grip(new Vector3(w.Width * GrimoireHoldAcross, -w.Length * GrimoireBelow, 0), w.HeadSize * 0.5f, GripKind.Book);
             case WeaponFamily.Orb: return new Grip(Vector3.zero, OrbStemRadius, GripKind.Palm);
@@ -383,13 +384,27 @@ public static partial class WeaponModel
 
     // ---------- Ranged ----------
 
+    const float BowHandleSwell = 1.6f; // the leather handle's radius over the limb's (the middle of its lathe)
+    const float MaxBowHandle = 0.018f; // m: no handle thicker than a hand closes round (at 0.03 the fingers lay open on it); a stout bow's handle is a waist
+    const float BowHandleFlat = 0.36f; // of the grip's length to each side of its middle: the handle's even part, as wide as the fist
+    const float BowHandleEnd = 1.15f;  // the handle's radius over the limb's where it meets the ferrules
+    const float BowHandlePast = 0.01f; // m the handle runs on under each ferrule
+    static float BowHandle(Weapon w) => Mathf.Min(w.Width * BowHandleSwell, MaxBowHandle);
+    /// The bow's handle as it is turned: its radius at a height from the grip's middle (m).
+    public static float BowHandleRadius(Weapon w, float y)
+    {
+        float flat = w.GripLength * BowHandleFlat, a = Mathf.Abs(y);
+        return a <= flat ? BowHandle(w) : Mathf.Lerp(BowHandle(w), w.Width * BowHandleEnd, (a - flat) / (w.GripLength / 2 + BowHandlePast - flat));
+    }
+    static float BowLift(Weapon w) => Mathf.Max(0, w.Length / 2 - 0.6f); // keeps the lower tip above the stand
+
     // Limbs bow toward +x so the string closes the D on that side; recurve and reflex tips curl back.
     static void Bow(Kit k)
     {
         var w = k.W;
         float half = w.Length / 2, g = w.GripLength, depth = w.Curve * w.Length * 0.55f;
         float curl = w.HeadShape == 0 ? 0 : w.Tip * (w.HeadShape == 2 ? 2.4f : 1.4f);
-        float lift = Mathf.Max(0, half - 0.6f); // keep the lower tip above the stand
+        float lift = BowLift(w);
         // The string is always on +x (the archer's side; every hold counts on it): a recurve whose tips curl past the grip is
         // mirrored, or its string would lie on the target's side and the bow read as held the wrong way round.
         float side = depth - curl < 0 ? -1f : 1f;
@@ -403,25 +418,58 @@ public static partial class WeaponModel
         }
         var limbColor = Color.Lerp(k.Wood, DarkColor, w.HeadShape == 2 ? 0.35f : 0);
         var upper = Tube(limb, radius, 7);
-        var tips = new[] { limb[limb.Count - 1], Vector3.Scale(limb[limb.Count - 1], new Vector3(1, -1, 1)) };
+        var tip = limb[limb.Count - 1];
         var up = Vector3.up * lift;
-        k.Mesh("Pala", upper, up, limbColor, 0f);
-        k.Piece("Pala", upper, up, Quaternion.identity, new Vector3(1, -1, 1), limbColor, 0f); // mirrored: same mesh, flipped
-        k.Mesh("Empuñadura", Lathe(new[] { new Vector2(w.Width * 1.15f, -g / 2 - 0.01f), new Vector2(w.Width * 1.6f, -g / 4), new Vector2(w.Width * 1.6f, g / 4), new Vector2(w.Width * 1.15f, g / 2 + 0.01f) }, 8),
+        // What moves in the draw (BowString) hangs apart from the rest: each limb about its root, the string and the arrow.
+        var moving = Hang(k.Root, "Tensado", Vector3.zero);
+        Vector3 root = up + Vector3.up * (g / 2), rootLow = up + Vector3.down * (g / 2);
+        Transform high = Hang(moving, "Pala", root), low = Hang(moving, "Pala", rootLow);
+        low.localScale = new Vector3(1, -1, 1); // mirrored: same meshes, flipped
+        foreach (var limbRoot in new[] { high, low })
+        {
+            k.Into = limbRoot;
+            k.Mesh("Pala", upper, Vector3.down * (g / 2), limbColor, 0f);
+            k.Ball("Culatín", tip + Vector3.down * (g / 2), Vector3.one * w.PommelSize * 2.2f, k.Metal, 0.8f);
+        }
+        for (int i = 0; i < k.Runes; i++)
+        {
+            var p = limb[3 + (i / 2) * 2];
+            k.Into = i % 2 == 0 ? high : low;
+            k.Rune(i, new Vector3(p.x, p.y - g / 2, -w.Width * 0.7f), w.Width * 1.3f);
+        }
+        k.Into = moving;
+        var runs = new[] { k.Piece("Cuerda", cylinder, Vector3.zero, Quaternion.identity, Vector3.one, StringColor, 0f), k.Piece("Cuerda", cylinder, Vector3.zero, Quaternion.identity, Vector3.one, StringColor, 0f) };
+        var arrow = Hang(moving, "Flecha", Vector3.zero);
+        k.Into = arrow;
+        k.Rod("Astil", Vector3.zero, Vector3.up * (BowString.ArrowLength - ArrowHead), ArrowShaftRadius, WoodColor, 0f);
+        k.Mesh("Punta", Lathe(new[] { new Vector2(ArrowShaftRadius * 2.2f, 0), new Vector2(0, ArrowHead) }, 6), Vector3.up * (BowString.ArrowLength - ArrowHead), k.Trim, 0.8f);
+        for (int i = 0; i < 3; i++)
+            k.Box("Pluma", Quaternion.Euler(0, 120 * i, 0) * new Vector3(ArrowFeather.x / 2, 0, 0) + Vector3.up * (0.03f + ArrowFeather.y / 2), ArrowFeather, FeatherColor, 0f, new Vector3(0, 120 * i, 0));
+        k.Into = null;
+        var tipInLimb = tip + Vector3.down * (g / 2);
+        // The arrow passes over the hand, beside the grip on the archer's left.
+        moving.gameObject.AddComponent<BowString>().Build(high, tipInLimb, low, tipInLimb, runs[0], runs[1], arrow,
+            up + new Vector3(0, g / 2 + ArrowShaftRadius, -(w.Width * 1.15f + ArrowShaftRadius)));
+        k.Mesh("Empuñadura", Lathe(new[] { new Vector2(w.Width * BowHandleEnd, -g / 2 - BowHandlePast), new Vector2(BowHandle(w), -g * BowHandleFlat), new Vector2(BowHandle(w), g * BowHandleFlat), new Vector2(w.Width * BowHandleEnd, g / 2 + BowHandlePast) }, 8),
             up, LeatherColor, 0f);
         k.Disc("Virola", up + Vector3.up * (g / 2 + 0.01f), Vector3.up, w.Width * 1.35f, 0.012f, k.Trim, 0.8f);
         k.Disc("Virola", up + Vector3.down * (g / 2 + 0.01f), Vector3.up, w.Width * 1.35f, 0.012f, k.Trim, 0.8f);
-        foreach (var tip in tips) k.Ball("Culatín", up + tip, Vector3.one * w.PommelSize * 2.2f, k.Metal, 0.8f);
-        k.Rod("Cuerda", up + tips[0], up + tips[1], 0.003f, StringColor, 0f);
         if (w.Detail == 2) k.Ball("Gema", up + new Vector3(-w.Width * 1.5f, 0, 0), new Vector3(0.025f, 0.035f, 0.025f), k.GemColor, 0.2f, k.GemGlow);
         else if (w.Detail == 1)
             foreach (float sign in new[] { 1f, -1f })
                 k.Box("Placa", up + new Vector3(-w.Width * 0.6f, sign * (g / 2 + 0.05f), 0), new Vector3(0.012f, 0.06f, w.Width * 2.2f), k.Metal, 0.8f);
-        for (int i = 0; i < k.Runes; i++)
-        {
-            var p = limb[3 + (i / 2) * 2];
-            k.Rune(i, up + new Vector3(p.x, i % 2 == 0 ? p.y : -p.y, -w.Width * 0.7f), w.Width * 1.3f);
-        }
+    }
+
+    const float ArrowShaftRadius = 0.004f, ArrowHead = 0.045f; // m
+    static readonly Vector3 ArrowFeather = new Vector3(0.016f, 0.07f, 0.0015f); // m: out from the shaft, along it, thick
+    static readonly Color FeatherColor = new Color(0.7f, 0.15f, 0.12f);
+
+    static Transform Hang(Transform parent, string name, Vector3 at)
+    {
+        var t = new GameObject(name).transform;
+        t.SetParent(parent, false);
+        t.localPosition = at;
+        return t;
     }
 
     // Stood on its butt: the stock runs up the y axis, the prod lies across x at the top and its string pulls back to the nut.

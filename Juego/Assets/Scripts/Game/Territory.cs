@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using AdventurersGuild.Core;
 using UnityEngine;
@@ -110,6 +111,17 @@ public class Territory : MonoBehaviour
     readonly List<GameObject> openTownObjects = new List<GameObject>();
     readonly List<GameObject> freeGrassObjects = new List<GameObject>();
 
+    TownGround ground;         // null: the flat surfaces (a scan or the shader is missing, or the legacy ring)
+    GreeneryField landGreenery; // trees and bushes around the open town
+    GreeneryField plotGreenery; // grass and flowers on the free plots
+    bool needPaint, needLand;   // still to do by Dress
+    bool dressed;               // once the town has been dressed whole, later changes are spread over frames
+    Coroutine dressing;
+    Mesh lanes, roads;          // the streets' footprint, until it is painted
+
+    // The floor is one scanned surface (TownGround) instead of separate flat meshes.
+    public static bool PaintsGround => !OldMountainRing && OutdoorSurfaces.TownReady();
+
     Material baseMat, plainDirtMat, troddenRoadMat, cobbleMat, stoneBorderMat, grassPatchMat, grassTuftMat;
     Mesh cube, signMesh;
     Material[] houseSignMaterials, businessSignMaterials;
@@ -187,6 +199,8 @@ public class Territory : MonoBehaviour
         UpdateSaleSignTexts();
     }
 
+    void OnDestroy() => ground?.Destroy();
+
     void RebuildForSeed()
     {
         ClearObjectList(worldObjects);
@@ -210,10 +224,15 @@ public class Territory : MonoBehaviour
 
         townStyle = FurnitureStyle.FromSeed(seed);
         EnsureTownMaterials();
+        if (dressing != null) StopCoroutine(dressing);
+        dressing = null;
+        dressed = false;
+        ground?.Destroy();
+        ground = PaintsGround ? new TownGround(TownMapFromTerrainUv) : null;
 
         CreateTerrain();
         if (!OldMountainRing) CreateMountainRanges();
-        CreateForests(rng);
+        if (!Greenery.Ready) CreateForests(rng); // else PlantSurroundings
         BuildEsplanadeCobbles();
 
         OpenBands = 0;
@@ -350,6 +369,7 @@ public class Territory : MonoBehaviour
         ClearOpenTownMeshes();
         BuildStreets();
         BuildPlotBorders();
+        needLand = true;
         RebuildFreePlotGrassAndSigns();
         FitBoundary();
         UpdateFreeCount();
@@ -455,14 +475,17 @@ public class Territory : MonoBehaviour
                 uv[z * n + x] = new Vector2((x + 0.5f) / n, (z + 0.5f) / n);
             }
 
-        var triangles = new int[(n - 1) * (n - 1) * 6];
-        int t = 0;
+        // The quads under the town's map are a second submesh, with the map's own material.
+        int edge = Mathf.RoundToInt((Size * 0.5f - TownGround.Half) / Step), far = n - 1 - edge;
+        var land = new List<int>((n - 1) * (n - 1) * 6);
+        var town = new List<int>();
         for (int z = 0; z < n - 1; z++)
             for (int x = 0; x < n - 1; x++)
             {
                 int a = z * n + x, b = a + 1, c = a + n, d = c + 1;
-                triangles[t++] = a; triangles[t++] = c; triangles[t++] = b;
-                triangles[t++] = b; triangles[t++] = c; triangles[t++] = d;
+                var list = ground != null && x >= edge && x < far && z >= edge && z < far ? town : land;
+                list.Add(a); list.Add(c); list.Add(b);
+                list.Add(b); list.Add(c); list.Add(d);
             }
 
         var colors = new Color32[n * n];
@@ -481,22 +504,48 @@ public class Territory : MonoBehaviour
         var mesh = new Mesh { name = "Terreno", indexFormat = IndexFormat.UInt32 };
         mesh.vertices = vertices;
         mesh.uv = uv;
-        mesh.triangles = triangles;
+        mesh.subMeshCount = ground != null ? 2 : 1;
+        mesh.SetTriangles(land, 0);
+        if (ground != null) mesh.SetTriangles(town, 1);
         mesh.RecalculateNormals();
 
-        var ground = new GameObject("Terreno", typeof(MeshFilter), typeof(MeshRenderer), typeof(MeshCollider));
-        ground.transform.SetParent(transform, false);
-        ground.GetComponent<MeshFilter>().sharedMesh = mesh;
-        var material = Paint(Color.white);
-        material.mainTexture = texture;
-        ground.GetComponent<MeshRenderer>().sharedMaterial = material;
-        ground.GetComponent<MeshCollider>().sharedMesh = mesh;
-        worldObjects.Add(ground);
+        var go = new GameObject("Terreno", typeof(MeshFilter), typeof(MeshRenderer), typeof(MeshCollider));
+        go.transform.SetParent(transform, false);
+        go.GetComponent<MeshFilter>().sharedMesh = mesh;
+        if (ground != null)
+        {
+            go.GetComponent<MeshRenderer>().sharedMaterials = new[] { OutdoorSurfaces.Town(texture, null), ground.Terrain };
+        }
+        else
+        {
+            var material = Paint(Color.white);
+            material.mainTexture = texture;
+            go.GetComponent<MeshRenderer>().sharedMaterial = material;
+        }
+        go.GetComponent<MeshCollider>().sharedMesh = mesh;
+        worldObjects.Add(go);
     }
+
+    // TownGround.MapUv of the terrain's UVs (CreateTerrain: half a texel in, one texel per vertex).
+    static Vector4 TownMapFromTerrainUv
+    {
+        get
+        {
+            float span = Size + Step, start = -Size * 0.5f - Step * 0.5f, side = 2f * TownGround.Half;
+            return new Vector4(span / side, span / side, (start + TownGround.Half) / side, (start + TownGround.Half) / side);
+        }
+    }
+
+    const float GrassPatchScale = 0.08f, GrassDryScale = 0.013f, GrassDryShare = 0.55f;
+    static readonly Color GrassA = new Color(0.25f, 0.375f, 0.16f), GrassB = new Color(0.35f, 0.445f, 0.21f), GrassDry = new Color(0.44f, 0.445f, 0.24f);
+
+    Color GrassColor(float x, float z) => Color.Lerp(
+        Color.Lerp(GrassA, GrassB, Noise(x, z, GrassPatchScale)), GrassDry,
+        GrassDryShare * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.4f, 0.8f, Noise(x + 700f, z + 300f, GrassDryScale))));
 
     Color GroundColor(Vector3 p, float slope)
     {
-        Color grass = Color.Lerp(new Color(0.30f, 0.50f, 0.20f), new Color(0.42f, 0.58f, 0.25f), Noise(p.x, p.z, 0.08f));
+        Color grass = GrassColor(p.x, p.z);
         Color rock = Color.Lerp(new Color(0.40f, 0.38f, 0.36f), new Color(0.55f, 0.52f, 0.48f), Noise(p.x, p.z, 0.05f));
         float toRock = Mathf.Max(Mathf.InverseLerp(0.5f, 0.9f, slope), Mathf.InverseLerp(40f, 65f, p.y));
         float toSnow = Mathf.InverseLerp(100f, 112f, p.y + Noise(p.x, p.z, 0.04f) * 20f) * (1 - Mathf.InverseLerp(1.2f, 1.8f, slope));
@@ -755,6 +804,7 @@ public class Territory : MonoBehaviour
         const float Y = 0.006f;
         const float Tile = 0.45f;
         const int Rings = 4;
+        Vector2 Uv(Vector3 p) => ground != null ? TownGround.MapUv(p.x, p.z) : new Vector2(p.x * Tile, p.z * Tile);
         var mb = new MeshBuilder();
         int n = unique.Count;
         for (int i = 0; i < n; i++)
@@ -775,15 +825,15 @@ public class Territory : MonoBehaviour
                 Vector3 p01 = new Vector3(rb0 * c0, Y, rb0 * s0);
                 Vector3 p11 = new Vector3(rb1 * c1, Y, rb1 * s1);
                 Vector3 p10 = new Vector3(ra1 * c1, Y, ra1 * s1);
-                int i0 = mb.Add(p00, new Vector2(p00.x * Tile, p00.z * Tile), Vector3.up);
-                int i1 = mb.Add(p01, new Vector2(p01.x * Tile, p01.z * Tile), Vector3.up);
-                int i2 = mb.Add(p11, new Vector2(p11.x * Tile, p11.z * Tile), Vector3.up);
-                int i3 = mb.Add(p10, new Vector2(p10.x * Tile, p10.z * Tile), Vector3.up);
+                int i0 = mb.Add(p00, Uv(p00), Vector3.up);
+                int i1 = mb.Add(p01, Uv(p01), Vector3.up);
+                int i2 = mb.Add(p11, Uv(p11), Vector3.up);
+                int i3 = mb.Add(p10, Uv(p10), Vector3.up);
                 mb.Quad(i0, i3, i2, i1);
             }
         }
 
-        worldObjects.Add(CreateMeshObject("Explanada", mb.Build("Explanada", false), cobbleMat, ShadowCastingMode.Off));
+        worldObjects.Add(CreateMeshObject("Explanada", mb.Build("Explanada", false), ground != null ? ground.Slab : cobbleMat, ShadowCastingMode.Off));
     }
 
     void BuildStreets()
@@ -872,8 +922,17 @@ public class Territory : MonoBehaviour
             AddMinorAvenue(troddenMb, av, outerBase, AveY);
         }
 
-        openTownObjects.Add(CreateMeshObject("Calles tierra", plainMb.Build("Calles tierra", false), plainDirtMat, ShadowCastingMode.Off));
-        openTownObjects.Add(CreateMeshObject("Calles principales", troddenMb.Build("Calles principales", false), troddenRoadMat, ShadowCastingMode.Off));
+        if (lanes) Destroy(lanes);
+        if (roads) Destroy(roads);
+        lanes = plainMb.Build("Calles tierra", false);
+        roads = troddenMb.Build("Calles principales", false);
+        if (ground != null)
+        {
+            needPaint = true; // Dress
+            return;
+        }
+        openTownObjects.Add(CreateMeshObject("Calles tierra", lanes, plainDirtMat, ShadowCastingMode.Off));
+        openTownObjects.Add(CreateMeshObject("Calles principales", roads, troddenRoadMat, ShadowCastingMode.Off));
     }
 
     void AddPolarBand(MeshBuilder mb, double r0Base, double r1Base, double angleStartDeg, double angleEndDeg,
@@ -1087,11 +1146,215 @@ public class Territory : MonoBehaviour
             saleSigns.Remove(toRemove[i]);
         }
 
+        StartDressing();
+        if (ground != null && Greenery.Ready)
+        {
+            UpdateSaleSignTexts();
+            return;
+        }
         if (patchMb.VertexCount > 0)
             freeGrassObjects.Add(CreateMeshObject("Pasto parcelas", patchMb.Build("Pasto parcelas", false), grassPatchMat, ShadowCastingMode.Off));
         if (tuftMb.VertexCount > 0)
             freeGrassObjects.Add(CreateMeshObject("Matas parcelas", tuftMb.Build("Matas parcelas", true), grassTuftMat, ShadowCastingMode.Off));
         UpdateSaleSignTexts();
+    }
+
+    // ---------- Plants ----------
+
+    const float PlotGrassMinScale = 0.5f, PlotGrassMaxScale = 0.85f; // shorter than the meadows': someone cuts it
+    const float PlotGrass = 0.9f, PlotWeeds = 0.03f, PlotFlowers = 0.35f; // per square metre at the High level; flowers only in patches
+    const float PlotInset = 0.5f;                  // metres off the plot's stone border
+    const float FlowerPatchScale = 0.07f, FlowerPatchFrom = 0.6f;
+    const float VergeGrass = 1.1f, VergeWidth = 1.6f; // per metre of road side
+    const float RimGrass = 0.5f, RimMetres = 16f;  // the strip just outside the town, per square metre
+    const float LandSpacing = 8f;                  // grid of trees and bushes around the town
+    const float LandDepth = 115f;                  // how far past the wall it goes, as the code-built forest did
+    const float WoodsFrom = 0.5f, WoodsFull = 0.78f, WoodsDense = 0.68f; // biome noise
+    const float LoneTree = 0.07f, LoneBush = 0.10f;
+    const int MaxLandTrees = 1200;
+    const float LandTreeCull = 700f;
+    const float RoadClearMetres = 14f, GateClearMetres = 24f;
+
+    const double DressSliceMs = 4.0; // main thread time per frame while the town is dressed again
+
+    // Paints the floor and plants what changed: at once the first time, in slices over the next frames after that. The old
+    // plants stay until the new ones are in.
+    void StartDressing()
+    {
+        if (dressing != null) StopCoroutine(dressing);
+        dressing = null;
+        var steps = Dress();
+        if (dressed) dressing = StartCoroutine(steps);
+        else while (steps.MoveNext()) { }
+        dressed = true;
+    }
+
+    IEnumerator Dress()
+    {
+        if (needPaint && ground != null)
+        {
+            while (ground.Painting) yield return null; // one that a newer change overtook
+            float half = (float)Plan.MainAvenue.Width * 0.5f;
+            float end = -(float)Plan.WallRadius(TownTuning.MainAvenueAngle) - GuildBootstrap.MainRoadContinuePastGate;
+            ground.Paint(lanes, roads, Rect.MinMaxRect(-half, end, half, -(float)TownTuning.PlazaRadius + 2f), cobbleMat.color, ox, oz, GrassColor);
+            yield return null;
+            while (dressed && ground.Painting) yield return null;
+            ground.SendColour();
+            yield return null;
+            ground.SendLayers();
+            needPaint = false;
+            yield return null;
+        }
+        if (Greenery.Ready && ground != null)
+        {
+            var fresh = NewField("Pasto del pueblo");
+            var planting = PlantFreePlots(fresh);
+            while (planting.MoveNext()) yield return null;
+            if (plotGreenery) Destroy(plotGreenery.gameObject);
+            plotGreenery = fresh;
+            fresh.enabled = true;
+        }
+        if (Greenery.Ready && needLand)
+        {
+            var fresh = NewField("Vegetación alrededor del pueblo");
+            fresh.TreeCullMetres = LandTreeCull;
+            var planting = PlantSurroundings(fresh);
+            while (planting.MoveNext()) yield return null;
+            if (landGreenery) Destroy(landGreenery.gameObject);
+            landGreenery = fresh;
+            fresh.enabled = true;
+            needLand = false;
+        }
+        dressing = null;
+    }
+
+    // Not drawn until it is whole. One that was left half planted goes first.
+    GreeneryField NewField(string name)
+    {
+        foreach (var left in GetComponentsInChildren<GreeneryField>())
+            if (!left.enabled) Destroy(left.gameObject);
+        var go = new GameObject(name);
+        go.transform.SetParent(transform, false);
+        var field = go.AddComponent<GreeneryField>();
+        field.enabled = false;
+        return field;
+    }
+
+    static void Plant(GreeneryField field, System.Random rng, GreeneryRole role, Vector3 at, float minScale, float maxScale, float pick = -1f)
+    {
+        var kinds = Greenery.Of(role);
+        if (kinds.Length == 0) return;
+        float roll = pick >= 0f ? pick : (float)rng.NextDouble();
+        float scale = Mathf.Lerp(minScale, maxScale, (float)rng.NextDouble());
+        field.Add(kinds[(int)(roll * kinds.Length) % kinds.Length], at, (float)rng.NextDouble() * 360f, scale, scale);
+    }
+
+    // Grass, weeds and flower patches on the plots nobody owns and along the main road. Nothing that blocks: people walk there.
+    IEnumerator PlantFreePlots(GreeneryField field)
+    {
+        var slice = System.Diagnostics.Stopwatch.StartNew();
+        var rng = new System.Random(seed ^ 0x3A55);
+        float density = Greenery.DensityScale;
+        foreach (var plot in Plots)
+        {
+            if (plot.Occupied) continue;
+            var c = plot.Corners;
+            float width = Vector3.Distance(c[0], c[1]), depth = Vector3.Distance(c[1], c[2]);
+            float u0 = Mathf.Min(0.4f, PlotInset / width), v0 = Mathf.Min(0.4f, PlotInset / depth);
+            float area = width * depth;
+            void Cover(GreeneryRole role, float perMetre, bool inPatches)
+            {
+                int count = Mathf.RoundToInt(area * perMetre * density);
+                for (int i = 0; i < count; i++)
+                {
+                    float u = Mathf.Lerp(u0, 1f - u0, (float)rng.NextDouble()), v = Mathf.Lerp(v0, 1f - v0, (float)rng.NextDouble());
+                    var p = Vector3.Lerp(Vector3.Lerp(c[0], c[1], u), Vector3.Lerp(c[3], c[2], u), v);
+                    if (ground.GrassAt(p.x, p.z) < 0.5f || inPatches && Noise(p.x, p.z, FlowerPatchScale) < FlowerPatchFrom) continue;
+                    float species = inPatches ? Noise(p.x + 500f, p.z, 0.02f) * 0.999f : -1f; // one flower per patch
+                    if (role == GreeneryRole.Grass) Plant(field, rng, role, p, PlotGrassMinScale, PlotGrassMaxScale);
+                    else Plant(field, rng, role, p, GreeneryTuning.ScatterMinScale, GreeneryTuning.ScatterMaxScale, species);
+                }
+            }
+            Cover(GreeneryRole.Grass, PlotGrass, false);
+            Cover(GreeneryRole.Weed, PlotWeeds, false);
+            Cover(GreeneryRole.Flower, PlotFlowers, true);
+            if (slice.Elapsed.TotalMilliseconds < DressSliceMs) continue;
+            yield return null;
+            slice.Restart();
+        }
+
+        float half = (float)Plan.MainAvenue.Width * 0.5f, gate = (float)Plan.WallRadius(TownTuning.MainAvenueAngle);
+        int tufts = Mathf.RoundToInt((gate - (float)TownTuning.PlazaRadius) * VergeGrass * density);
+        for (int side = -1; side <= 1; side += 2)
+            for (int i = 0; i < tufts; i++)
+            {
+                var p = new Vector3(side * (half + (float)rng.NextDouble() * VergeWidth), 0f, -Mathf.Lerp((float)TownTuning.PlazaRadius + 2f, gate - 4f, (float)rng.NextDouble()));
+                if (ground.GrassAt(p.x, p.z) > 0.4f) Plant(field, rng, GreeneryRole.Grass, p, PlotGrassMinScale, PlotGrassMaxScale);
+            }
+    }
+
+    // Trees, bushes and tall grass where nobody can walk: from just outside the open town to past the wall, thinned to lone trees
+    // where the noise makes no wood. The gate, its road and the camp stay clear.
+    IEnumerator PlantSurroundings(GreeneryField field)
+    {
+        var slice = System.Diagnostics.Stopwatch.StartNew();
+        var rng = new System.Random(seed ^ 0x5B1D);
+        float density = Greenery.DensityScale;
+        double openBase = Plan.OuterStreetBaseRadius(OpenBands) + Margin;
+        float gateZ = -(float)Plan.WallRadius(TownTuning.MainAvenueAngle);
+
+        // Where the land starts in a direction: past the limit of the open town, or past the wall around the camp and the gate.
+        float StartAt(float angle) => Mathf.Abs(Mathf.DeltaAngle(angle, (float)TownTuning.MainAvenueAngle)) <= TownTuning.CampHalfAngle + 4f
+            ? (float)Plan.WallRadius(angle) + TerrainFlatMargin
+            : (float)Plan.Radius(openBase, angle) + 2f;
+        bool Clear(float x, float z) => z < 0f && z > gateZ - 60f && (Mathf.Abs(x) < RoadClearMetres || Mathf.Abs(z - gateZ) < 35f && Mathf.Abs(x) < GateClearMetres);
+
+        float reach = 0f;
+        for (int a = 0; a < 360; a += 10) reach = Mathf.Max(reach, (float)Plan.WallRadius(a) + TerrainFlatMargin + LandDepth);
+        int trees = 0;
+        for (float gz = -reach; gz < reach; gz += LandSpacing)
+        {
+            if (slice.Elapsed.TotalMilliseconds > DressSliceMs) { yield return null; slice.Restart(); }
+            for (float gx = -reach; gx < reach; gx += LandSpacing)
+            {
+                float x = gx + (float)rng.NextDouble() * LandSpacing, z = gz + (float)rng.NextDouble() * LandSpacing;
+                float treeRoll = (float)rng.NextDouble(), bushRoll = (float)rng.NextDouble();
+                float r = Mathf.Sqrt(x * x + z * z);
+                if (r > reach || r < StartAt(Mathf.Atan2(z, x) * Mathf.Rad2Deg) + 3f || Clear(x, z)) continue;
+                var at = new Vector3(x, Height(x, z) - 0.1f, z);
+                float biome = Noise(x + 3000f, z + 3000f, 0.01f);
+                // shortcut: past the cap the last rows (north) get no trees; lower the density if a seed reaches it.
+                if (trees < MaxLandTrees && treeRoll < Mathf.Max(LoneTree, Mathf.InverseLerp(WoodsFrom, WoodsFull, biome)))
+                {
+                    trees++;
+                    Plant(field, rng, biome > WoodsDense ? GreeneryRole.Conifer : GreeneryRole.Broadleaf, at, GreeneryTuning.TreeMinScale, GreeneryTuning.TreeMaxScale);
+                }
+                else if (bushRoll < LoneBush * (1f + biome))
+                {
+                    Plant(field, rng, bushRoll < LoneBush * 0.5f ? GreeneryRole.Shrub : GreeneryRole.Bush, at, GreeneryTuning.ScatterMinScale, GreeneryTuning.ScatterMaxScale);
+                }
+            }
+        }
+
+        // The rim the player sees from the outer street.
+        double rim = Plan.OuterStreetBaseRadius(OpenBands);
+        int grass = Mathf.RoundToInt(2f * Mathf.PI * (float)rim * RimMetres * RimGrass * density);
+        for (int i = 0; i < grass; i++)
+        {
+            if (slice.Elapsed.TotalMilliseconds > DressSliceMs) { yield return null; slice.Restart(); }
+            float angle = (float)rng.NextDouble() * 360f, r = (float)Plan.Radius(rim, angle) + 0.6f + (float)rng.NextDouble() * RimMetres;
+            float x = r * Mathf.Cos(angle * Mathf.Deg2Rad), z = r * Mathf.Sin(angle * Mathf.Deg2Rad);
+            if (Clear(x, z) || ground != null && ground.GrassAt(x, z) < 0.5f || NearTent(x, z)) continue;
+            Plant(field, rng, i % 12 == 0 ? GreeneryRole.Weed : GreeneryRole.Grass, new Vector3(x, Height(x, z), z), GreeneryTuning.GrassMinScale, GreeneryTuning.GrassMaxScale);
+        }
+    }
+
+    bool NearTent(float x, float z)
+    {
+        foreach (var t in Plan.TentSpots)
+            if ((t.X - x) * (t.X - x) + (t.Z - z) * (t.Z - z) < 9.0) return true;
+        double fx = Plan.CampfireSpot.X - x, fz = Plan.CampfireSpot.Z - z;
+        return fx * fx + fz * fz < 16.0;
     }
 
     SaleSignEntry CreateSaleSign(Plot plot, int price, bool business)
@@ -1165,7 +1428,7 @@ public class Territory : MonoBehaviour
     void UpdateSaleSignTexts()
     {
         if (saleSigns.Count == 0) return;
-        var cam = Camera.main;
+        var cam = GraphicsApplier.GuildCamera ? GraphicsApplier.GuildCamera : Camera.main;
         if (!cam) cam = FindAnyObjectByType<Camera>();
         if (!cam) return;
 
@@ -1374,13 +1637,23 @@ public class Territory : MonoBehaviour
 
     void OnGUI()
     {
-        var content = new GUIContent($"Habitantes {Inhabitants}   Parcelas libres {free}/{Plots.Count}   Límite {BoundaryRadius:0} m");
-        Vector2 textSize = UiTheme.WindowSmall.CalcSize(content);
+        string[] facts = { $"Habitantes {Inhabitants}", $"Parcelas libres {free}/{Plots.Count}", $"Límite {BoundaryRadius:0} m" };
         RectOffset pad = UiTheme.Window.padding;
-        float w = Mathf.Ceil(textSize.x) + pad.horizontal + 4f;
-        float h = Mathf.Ceil(textSize.y) + pad.vertical;
         float margin = Mathf.Round(10f * UiTheme.Scale);
-        Rect boxRect = new Rect(Screen.width - w - margin, Screen.height - h - margin, w, h);
+        Rect Box(GUIContent c)
+        {
+            Vector2 textSize = UiTheme.WindowSmall.CalcSize(c);
+            float w = Mathf.Ceil(textSize.x) + pad.horizontal + 4f, h = Mathf.Ceil(textSize.y) + pad.vertical;
+            return new Rect(Screen.width - w - margin, Screen.height - h - margin, w, h);
+        }
+        var content = new GUIContent(string.Join("   ", facts));
+        Rect boxRect = Box(content);
+        // On a narrow screen the one line runs under the item bar (keys 6-9): stacked, it fits beside it.
+        if (boxRect.Overlaps(QuickBarHud.Bounds(false)))
+        {
+            content = new GUIContent(string.Join("\n", facts));
+            boxRect = Box(content);
+        }
         GUI.Box(boxRect, GUIContent.none, UiTheme.Window);
         GUI.Label(new Rect(boxRect.x + pad.left, boxRect.y + pad.top, boxRect.width - pad.horizontal, boxRect.height - pad.vertical), content, UiTheme.WindowSmall);
     }

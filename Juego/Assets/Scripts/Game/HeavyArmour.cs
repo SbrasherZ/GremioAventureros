@@ -11,6 +11,9 @@ public sealed class HeavyArmour : MonoBehaviour
     const string ResourcePrefix = "Armaduras/";
     const string MaleSuffix = "_m";
     const string FemaleSuffix = "_f";
+    const string ArmingBodice = "jubon_armar"; // femenina_jubon_armar.py: black leather under the big-bust plates
+    const int BareCorsetOneIn = 50;            // one seed in this many keeps the big-bust plate over the underwear alone
+    const int BareCorsetSalt = 0x5bd1;
     const int LowerSeedSalt = 0x51A7; // its own random stream: the palette pick takes the seed's first draw
     const int StockingBandSeedSalt = 0x5B4D; // its own random stream for the short-skirt stocking band style
     const string DecorBordePrefix = "decor_borde";
@@ -245,10 +248,16 @@ public sealed class HeavyArmour : MonoBehaviour
         Lower lower = LowerFor(seed, female);
         var pieces = !kit ? Array.Empty<string>() : female ? Concat(FemalePieceNames, LowerPieces(lower)) : PieceNames;
         if (female) pieces = Array.ConvertAll(pieces, p => p == BustBar.ClosedPlate ? BustBar.TorsoPiece(body.BustBarValue, body.Bound) : p);
+        // Big-bust plates (half cup, corset) leave the bust to what is worn under them: with no civilian top that was the bra and a
+        // bare belly (author, 2026-11-28: not that open). The arming bodice covers bust and torso; the bare one stays a very rare roll.
+        if (female && kit && civil.Length == 0 && Array.IndexOf(pieces, BustBar.ClosedPlate) < 0
+            && new System.Random(seed ^ BareCorsetSalt).Next(BareCorsetOneIn) != 0)
+            pieces = Concat(pieces, new[] { ArmingBodice });
         int kitCount = pieces.Length;
         pieces = Concat(pieces, civil);
         string under = female ? body.Underwear?.Piece : null; // 3D underwear over its painted fallback (banador_f.py)
-        if (!string.IsNullOrEmpty(under) && Array.IndexOf(pieces, under) < 0) pieces = Concat(pieces, new[] { under });
+        // Not under the arming bodice: a swimsuit's neck and straps showed at its neck and armholes; the painted bottom is enough there.
+        if (!string.IsNullOrEmpty(under) && Array.IndexOf(pieces, under) < 0 && Array.IndexOf(pieces, ArmingBodice) < 0) pieces = Concat(pieces, new[] { under });
         var clothPieces = female ? FemaleClothPieces : MaleClothPieces;
         // Women: the skirt's leg and arm capsules are measured on the worn pieces once they are all on (below).
         var capsules = female || !kit ? Array.Empty<CapsuleCollider>() : BuildThighColliders();
@@ -370,6 +379,7 @@ public sealed class HeavyArmour : MonoBehaviour
             body.SetNippleShow(0f);
         }
         body.SetUnderStrapsHidden(workTunic); // its wide neck would show the painted shoulder straps
+        body.SetUnderTopHidden(Array.IndexOf(pieces, ArmingBodice) >= 0); // the bodice's neck and armholes would show the painted top
         SyncShapes();
         SetupSitKeys();
         ResetCloth();

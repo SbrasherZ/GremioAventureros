@@ -60,6 +60,16 @@ public sealed class QuickBarHud
         return char.ToUpperInvariant(unit[0]) + unit.Substring(1);
     }
 
+    /// The screen rectangle the bar takes, key caps included (GUI pixels): other panels keep out of it.
+    public static Rect Bounds(bool healthSlot)
+    {
+        float s = UiTheme.Scale;
+        float size = Mathf.Round(SlotSize * s), gap = Mathf.Round(SlotGap * s);
+        int slots = QuickBar.Size + (healthSlot ? 1 : 0);
+        return new Rect(Screen.width * 0.5f + Mathf.Round(BarOffsetX * s), Screen.height - Mathf.Round(BarBottom * s),
+            slots * size + (slots - 1) * gap, size + Mathf.Round(KeyCapGap * s) + Mathf.Round(KeyCapHeight * s));
+    }
+
     // Draws the bar and handles its mouse. True when a slot changed; clicked is the item of a slot pressed and let go on it.
     public bool Draw(QuickBar bar, Func<string, int> carried, NarrativeData story, ConsumableUse use, bool healthSlot, out string clicked)
     {

@@ -204,7 +204,8 @@ public sealed partial class FirstPersonRig : MonoBehaviour
     readonly Transform[] hands = new Transform[2], forearms = new Transform[2], held = new Transform[2];
     readonly Vector3[] tipLocal = new Vector3[2];
     readonly Weapon[] heldWeapon = new Weapon[2];
-    Transform glint, arrow;
+    Transform glint;
+    BowString bowString; // of the bow in the left hand
     Vector3 lag, bob;
     float bobPhase, jolt;
 
@@ -221,8 +222,6 @@ public sealed partial class FirstPersonRig : MonoBehaviour
         }
         rig.glint = Ball(go.transform, "Carga", Furniture.Glow(new Color(1f, 0.85f, 0.5f), 3f));
         rig.glint.gameObject.SetActive(false);
-        rig.arrow = Arrow(go.transform);
-        rig.arrow.gameObject.SetActive(false);
         return rig;
     }
 
@@ -262,6 +261,8 @@ public sealed partial class FirstPersonRig : MonoBehaviour
         bool bow = l.MainProfile.Family == WeaponFamily.Bow;
         Hold(l.Main, bow ? 1 : 0); // the bow sits in the left hand; the right one draws
         if (l.Off != null) Hold(l.Off, 1);
+        bowString = bow ? held[1].GetComponentInChildren<BowString>() : null;
+        BowStance = 0f;
         if (!armsVisible) ApplyArmsVisible();
         ShowHeld();
     }
@@ -298,7 +299,7 @@ public sealed partial class FirstPersonRig : MonoBehaviour
         var grip = w.Family == WeaponFamily.Shield ? new Vector3(0, Mathf.Max(0, w.Length / 2 - 0.55f), 0.03f) : WeaponModel.GripOf(w).Centre; // the fist on the middle of the grip
         t.localRotation = rotation;
         t.localPosition = -(rotation * grip);
-        foreach (var r in model.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        foreach (var r in model.GetComponentsInChildren<Renderer>(true)) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         held[hand] = t;
         heldWeapon[hand] = w;
         tipLocal[hand] = new Vector3(0, b.max.y, 0);
@@ -353,6 +354,35 @@ public sealed partial class FirstPersonRig : MonoBehaviour
             }
         }
 
+        // The hand that draws the bow: on the string, then back along the arrow; let go, it eases to its keyed place.
+        if (bowString)
+        {
+            float pulled = BowPull(p);
+            if (pulled > 0)
+            {
+                // The bow comes to where the arrow on it lies by the crosshair (it is where the last frame left it).
+                var rest = transform.InverseTransformPoint(bowString.ArrowRestWorld) - bowShift;
+                float raised = Ease(pulled / BowString.NockReach);
+                bowShift = (DrawRestAt - rest) * raised;
+                BowStance = BowStanceDegrees * raised;
+                var keyed = right.Pos;
+                right = DrawnHand(right, pulled);
+                drawShift = right.Pos - keyed;
+                left = new Pose(left.Pos + bowShift, Vector3.Lerp(left.Blade, DrawCant, raised), left.Edge);
+            }
+            else
+            {
+                float k = dt > 0 ? 1 - Mathf.Exp(-DrawLetGoRate * dt) : 1;
+                drawShift = Vector3.Lerp(drawShift, Vector3.zero, k);
+                bowShift = Vector3.Lerp(bowShift, Vector3.zero, k);
+                BowStance = Mathf.Lerp(BowStance, 0f, k);
+                right = right.Shifted(drawShift);
+                left = left.Shifted(bowShift);
+            }
+        }
+
+        if (bowString) left = StringAside(left, 1f - Mathf.Clamp01(BowStance / BowStanceDegrees));
+
         ShowHeld();
         float travel = p.Sheath.Travel;
         if (travel < 1f) { right = FromSheath(0, right, travel); left = FromSheath(1, left, travel); }
@@ -378,18 +408,54 @@ public sealed partial class FirstPersonRig : MonoBehaviour
             glint.position = loadout.IsRanged ? Muzzle : TipWorld(0);
             glint.localScale = Vector3.one * (0.03f + 0.025f * p.ChargeLevel + 0.01f * Mathf.Sin(Time.unscaledTime * 30));
         }
-        // An arrow on the string while a bow is drawn.
-        bool drawing = loadout.MainProfile.Family == WeaponFamily.Bow && (charging || (p.Current == ArenaPlayer.Action.Swing && p.Progress < CombatTuning.LightHitAt));
-        arrow.gameObject.SetActive(drawing);
-        if (drawing)
-        {
-            var from = hands[0].position;
-            var to = hands[1].position + transform.forward * 0.25f;
-            arrow.position = from;
-            arrow.rotation = Quaternion.LookRotation(to - from);
-            arrow.localScale = new Vector3(1, 1, (to - from).magnitude);
-        }
+        // The string comes back with the hand that draws, the arrow on it while there is one to nock.
+        if (bowString) bowString.Pull(DrawingHand, BowPull(p), p.HasAmmo);
     }
+
+    Vector3 DrawingHand() => hands[0].position;
+
+    // The bow arm comes up to the handle from its shoulder, on the string's side of the bow: the bow is turned about its handle
+    // so the string stands off to the inside of the forearm instead of running through it (the fist rolls round the handle).
+    static readonly Vector3 BowShoulderAt = new Vector3(-0.18f, -0.2f, -0.05f); // from the eye (m), about where that shoulder is
+    const float StringAsideDegrees = 28f;
+
+    Pose StringAside(Pose bow, float weight)
+    {
+        var back = Vector3.ProjectOnPlane(BowShoulderAt - bow.Pos, bow.Blade);
+        if (weight <= 0 || back.sqrMagnitude < 1e-6f) return bow;
+        Vector3 a = Quaternion.AngleAxis(StringAsideDegrees, bow.Blade) * back, b = Quaternion.AngleAxis(-StringAsideDegrees, bow.Blade) * back;
+        var toString = (a.x > b.x ? a : b).normalized; // to the archer's right of the arm
+        return new Pose(bow.Pos, bow.Blade, Vector3.Slerp(Vector3.ProjectOnPlane(bow.Edge, bow.Blade).normalized, -toString, weight)); // the string is on the pose's -Edge
+    }
+
+    // From the eye (m): where the arrow lies on the bow while it is drawn, and the hand at full draw, under the cheek. The
+    // arrow through both has its point by the crosshair.
+    static readonly Vector3 DrawRestAt = new Vector3(0.121f, -0.093f, 0.4f), DrawHandAt = new Vector3(0.165f, -0.12f, 0.22f);
+    const float BowStanceDegrees = 35f; // the body's turn to the right of the look while the bow is drawn
+    /// Degrees the body stands turned from the look, drawing a bow (FirstPersonBody).
+    public float BowStance { get; private set; }
+    static readonly Vector3 DrawCant = new Vector3(0.3f, 1f, 0.15f); // the drawn bow's upper limb leans to the right and ahead, clear of the crosshair
+    const float DrawHandLeaves = 4f;    // times faster than the bow comes down, the hand that let go leaves the view
+    const float DrawLetGoRate = 18f;    // per second: how fast the hand and the bow leave the draw once the string is loose
+    Vector3 drawShift, bowShift;
+
+    // Where the drawing hand is with the string this far back: from its keyed place to the string, then back to the cheek.
+    Pose DrawnHand(Pose keyed, float pulled)
+    {
+        var onString = transform.InverseTransformPoint(bowString.RestNockWorld);
+        float reach = BowString.NockReach;
+        var at = pulled < reach ? Vector3.Lerp(keyed.Pos, onString, Ease(pulled / reach)) : Vector3.Lerp(onString, DrawHandAt, (pulled - reach) / (1 - reach));
+        return new Pose(at, keyed.Blade, keyed.Edge);
+    }
+
+    /// The bow's moving parts (string, limbs, arrow), when a bow is held.
+    public BowString BowString => bowString;
+
+    // How far the string is back: the draw held on the right button, or the wind-up of a shot that draws by itself.
+    static float BowPull(ArenaPlayer p) =>
+        p.Current == ArenaPlayer.Action.Charge ? p.DrawProgress
+        : (p.Current is ArenaPlayer.Action.Swing or ArenaPlayer.Action.Heavy) && p.Progress < CombatTuning.LightHitAt ? p.Progress / CombatTuning.LightHitAt
+        : 0;
 
     // The poses are keyed for sleeves that come up from under the screen, further out than the Boss's own arm reaches
     // (FirstPersonBody). With the real arms each pose is brought toward the eye, which keeps its place on screen, and lifted so
@@ -572,7 +638,10 @@ public sealed partial class FirstPersonRig : MonoBehaviour
         else if (p.Current == ArenaPlayer.Action.Swing || p.Current == ArenaPlayer.Action.Heavy)
             draw = t < CombatTuning.LightHitAt ? Ease(t / CombatTuning.LightHitAt) : 1 - Ease((t - CombatTuning.LightHitAt) / (1 - CombatTuning.LightHitAt));
         bow = Pose.Lerp(bow, DrawBow, Mathf.Max(draw, p.BlockWeight));
-        hand = Pose.Lerp(hand, DrawHand, draw);
+        // Its place while drawing is DrawnHand's; once the arrow is gone it drops out of the view at once.
+        bool loosed = p.Current != ArenaPlayer.Action.Charge && t >= CombatTuning.LightHitAt;
+        hand = Pose.Lerp(hand, DrawHand, p.Current == ArenaPlayer.Action.Charge ? Ease(p.DrawProgress)
+            : loosed ? 1 - Ease((t - CombatTuning.LightHitAt) / (1 - CombatTuning.LightHitAt) * DrawHandLeaves) : draw);
         if (p.Current == ArenaPlayer.Action.Charge) hand = hand.Shifted(new Vector3(0.01f, 0, -0.03f * p.ChargeProgress));
         return (hand, bow);
     }
@@ -764,16 +833,6 @@ public sealed partial class FirstPersonRig : MonoBehaviour
     }
 
     // Unit length along +z, from the nock (in the drawing hand) to the head.
-    static Transform Arrow(Transform parent)
-    {
-        var k = new FurnitureKit(0, null);
-        k.Rod(Furniture.Plain(new Color(0.55f, 0.4f, 0.24f)), Vector3.zero, new Vector3(0, 0, 1), 0.004f);
-        var go = k.Build("Flecha");
-        go.transform.SetParent(parent, false);
-        NoShadows(go);
-        return go.transform;
-    }
-
     static void NoShadows(GameObject go)
     {
         foreach (var r in go.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;

@@ -545,6 +545,7 @@ public sealed class GreeneryField : MonoBehaviour
     }
 
     public bool Night;
+    public float TreeCullMetres; // over 0: how far this field's trees are drawn, whatever the graphics level (billboards, cheap)
     public int InstanceCount { get; private set; }
 
     // What the last frame drew, for the performance test and for tuning.
@@ -679,6 +680,7 @@ public sealed class GreeneryField : MonoBehaviour
                 var k = kinds[group.Kind];
                 var d = Greenery.Distances(k.Class);
                 float lod0 = d.lod0 * scale, lod1 = d.lod1 * scale, cull = d.cull * scale;
+                if (TreeCullMetres > 0f && k.Class == GreeneryClass.Tree) cull = TreeCullMetres;
                 if (near >= cull) continue;
                 bool board = k.Billboard;
                 int slot = group.Kind * 3;

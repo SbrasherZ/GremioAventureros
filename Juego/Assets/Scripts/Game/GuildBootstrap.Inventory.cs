@@ -17,6 +17,8 @@ public partial class GuildBootstrap
     const float InventoryMenuWidth = 1040f;
     const float InventoryMenuHeight = 640f;
     const float InventoryScreenMargin = 40f;
+    Rect inventoryArea; // where the window was last drawn
+    const float InventoryHudGap = 6f; // between the window and the top sign, and the item bar
     const float InventoryDoubleClickSeconds = 0.35f;
     const float InventoryErrorSeconds = 3f;
     const float InventorySectionGap = 14f;
@@ -503,8 +505,14 @@ public partial class GuildBootstrap
 
         float s = UiTheme.Scale;
         float width = Mathf.Min(Mathf.Round(InventoryMenuWidth * s), Screen.width - InventoryScreenMargin);
-        float height = Mathf.Min(Mathf.Round(InventoryMenuHeight * s), Screen.height - InventoryScreenMargin);
-        var area = new Rect((Screen.width - width) * 0.5f, (Screen.height - height) * 0.5f, width, height);
+        // Between the sign at the top and the item bar at the bottom (items are dragged from here onto it): at 1280x720 the
+        // window covered both.
+        float gap = Mathf.Round(InventoryHudGap * s);
+        float top = (topHudBottomY > 0f ? topHudBottomY : InventoryScreenMargin * 0.5f) + gap;
+        float bottom = QuickBarHud.Bounds(false).y - gap;
+        float height = Mathf.Min(Mathf.Round(InventoryMenuHeight * s), bottom - top);
+        var area = new Rect((Screen.width - width) * 0.5f, top + (bottom - top - height) * 0.5f, width, height);
+        inventoryArea = area;
 
         GUI.Box(area, GUIContent.none, pauseBoxStyle);
 

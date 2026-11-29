@@ -1275,17 +1275,25 @@ public static class GuildHall
             float gSlope = (PeakY - wallTop) / HalfW;
             float gAngle = Mathf.Atan(gSlope) * Mathf.Rad2Deg;
             float gRun = HalfW + 0.35f, gLen = gRun * Mathf.Sqrt(1f + gSlope * gSlope), gDepth = 2.6f;
-            float gCenterZ = entPos.z + gDepth * 0.5f - 0.45f;
-            k.Push(new Vector3(entPos.x, 0f, gCenterZ), 0f);
+            const float RoofThick = 0.14f; // of the main roof's slab
+            const float Eave = 0.45f;  // how far it hangs out over the door
+            const int Strips = 8;      // cut in strips along its slope, each only as deep as it stands over the main roof: none shows inside
+            k.Push(new Vector3(entPos.x, 0f, entPos.z - Eave), 0f);
             foreach (float side in new[] { -1f, 1f })
             {
                 var n = new Vector3(side * gSlope, 1f, 0f).normalized;
                 var mid = new Vector3(side * gRun * 0.5f, PeakY - gSlope * gRun * 0.5f, 0f);
                 var tilt = new Vector3(0f, 0f, -side * gAngle);
-                k.Box(s.Roof, mid + n * 0.06f, new Vector3(gLen, 0.12f, gDepth), tilt);
-                k.Box(s.DarkWood, mid + n * 0.06f + new Vector3(0f, 0f, -gDepth * 0.5f), new Vector3(gLen, 0.2f, 0.05f), tilt);
+                for (int i = 0; i < Strips; i++)
+                {
+                    float x = gRun * (i + 0.5f) / Strips, y = PeakY - gSlope * x;
+                    float depth = Mathf.Clamp(Eave + (y - wallTop - RoofThick) / slope, Eave - HalfThick, gDepth);
+                    k.Box(s.Roof, new Vector3(side * x, y, depth * 0.5f) + n * 0.06f, new Vector3(gLen / Strips + 0.01f, 0.12f, depth), tilt);
+                }
+                k.Box(s.DarkWood, mid + n * 0.06f, new Vector3(gLen, 0.2f, 0.05f), tilt);
             }
-            k.Box(s.Roof, new Vector3(0f, PeakY + 0.15f, 0f), new Vector3(0.36f, 0.1f, gDepth + 0.06f));
+            float ridge = Mathf.Min(gDepth, Eave + (PeakY + 0.15f - wallTop) / slope);
+            k.Box(s.Roof, new Vector3(0f, PeakY + 0.15f, ridge * 0.5f), new Vector3(0.36f, 0.1f, ridge + 0.06f));
             k.Pop();
         }
     }

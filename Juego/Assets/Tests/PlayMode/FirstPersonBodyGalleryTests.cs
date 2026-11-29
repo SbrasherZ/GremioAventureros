@@ -319,6 +319,254 @@ public class FirstPersonBodyGalleryTests : ArenaFixture
         Assert.IsEmpty(problems, string.Join("\n", problems));
     }
 
+    const float MaxHandInGrip = 0.002f;  // m the bow hand's skin may be under the surface of the bow's handle
+    const float MinStringToArm = 0.01f;  // m between the string and the skin of the bow arm (forearm and hand)
+    const int PlayedW = 1600, PlayedH = 1000; // the pictures of the game's own view
+    const float BowArmSkin = 0.075f;     // m round the bow arm's bones: the skin that is its forearm and hand
+    const float MaxFingerOffGrip = 0.024f; // m between the handle's surface and a finger joint of the hand closed on it (the bone runs up to 19 mm behind the pad; straight fingers end 40 mm off)
+
+    static float ToSegment(Vector3 p, Vector3 a, Vector3 b)
+    {
+        var d = b - a;
+        float t = d.sqrMagnitude > 1e-9f ? Mathf.Clamp01(Vector3.Dot(p - a, d) / d.sqrMagnitude) : 0;
+        return Vector3.Distance(p, a + d * t);
+    }
+
+    // The Boss with a bow and no arrows (as the author played it: a Warrior who picked up a bow), a short bow, a long one and a
+    // recurve: at rest, half drawn, drawn and just let go, the hand holds the handle round it (its skin not in the wood) and the
+    // string passes clear of the bow arm, and its fingers lie round the handle. In docs/galeria/armas: arco_mano_primer_plano.jpg and
+    // arco_mano_tensando.jpg (the game's own view, at rest and drawn) and the close-ups in arco_mano_hoja.jpg (from the eye, and from outside).
+    [UnityTest, Timeout(600000)]
+    public IEnumerator TheBowHandHoldsTheHandleAndTheStringClearsTheArm()
+    {
+        problems.Clear();
+        Weapon Find(System.Func<Weapon, bool> ok) => Enumerable.Range(1, 4000).Select(s => WeaponGenerator.Generate(WeaponFamily.Bow, s * 7919, null, Rarity.Common)).First(ok);
+        var bows = new (string what, Weapon bow)[]
+        {
+            ("corto", Find(w => w.Type == WeaponType.ShortBow)), ("largo", Find(w => w.Type == WeaponType.LongBow)), ("recurvo", Find(w => w.Type == WeaponType.RecurveBow)),
+        };
+        var tiles = new List<Texture2D>();
+        var look = Look(false, 50);
+        foreach (var (what, weapon) in bows)
+        {
+            Player.enabled = true;
+            Time.timeScale = 1;
+            var gear = new BossGear();
+            gear.Backpack[0] = GearItem.OfWeapon(weapon);
+            gear.Equip(0);
+            ArenaBootstrap.BossGear = gear;
+            ArenaBootstrap.BossLook = look;
+            Assert.IsTrue(Arena.SelectBossLoadout());
+            Player.AttachBody(look, gear);
+            Player.Sheath.DrawNow();
+            yield return null;
+            Assert.IsTrue(Player.Quiver.Empty, "no arrows, as the author played it");
+            yield return Look(Player.Yaw, 0, 0.3f);
+            Time.timeScale = 0;
+            yield return null;
+            Player.enabled = false;
+            var bow = Player.Rig.BowString;
+            var figure = Player.Body.Figure;
+            Transform lower = figure.Human.Bone("LeftLowerArm"), hand = figure.Human.Bone("LeftHand");
+            foreach (var (moment, drawn) in new[] { ("reposo", 0f), ("medio", 0.5f), ("tensado", 1f), ("soltando", -1f) })
+            {
+                for (int pass = 0; pass < 3; pass++)
+                {
+                    if (drawn > 0) Player.PoseForDraw(drawn);
+                    else if (drawn < 0) Player.PoseForShot(ArenaPlayer.Action.Swing, CombatTuning.LightHitAt + 0.02f, 0, 0, false);
+                    else Player.PoseForShot(ArenaPlayer.Action.Idle, 0, 0, 0, false);
+                    Player.Body.Refresh();
+                    yield return null;
+                }
+                // The bow arm's skin: what lies round its forearm and hand bones.
+                var fist = figure.FistWorld(1);
+                var skin = new List<Vector3>();
+                var baked = new Mesh();
+                foreach (var smr in figure.GetComponentsInChildren<SkinnedMeshRenderer>())
+                {
+                    if (!smr.enabled || !smr.gameObject.activeInHierarchy || !smr.sharedMesh) continue;
+                    smr.BakeMesh(baked, true);
+                    var toWorld = Matrix4x4.TRS(smr.transform.position, smr.transform.rotation, Vector3.one);
+                    foreach (var v in baked.vertices)
+                    {
+                        var p = toWorld.MultiplyPoint3x4(v);
+                        if (Mathf.Min(ToSegment(p, lower.position, hand.position), ToSegment(p, hand.position, fist)) < BowArmSkin) skin.Add(p);
+                    }
+                }
+                Object.Destroy(baked);
+                Assert.Greater(skin.Count, 50, "the bow arm's skin was found");
+                // In the handle: under its surface, between its two ferrules.
+                var frame = bow.transform;
+                var grip = WeaponModel.GripOf(weapon).Centre;
+                float sunk = 0;
+                Vector3 deepest = default;
+                foreach (var p in skin)
+                {
+                    var q = frame.InverseTransformPoint(p) - grip;
+                    if (Mathf.Abs(q.y) > weapon.GripLength / 2) continue;
+                    float d = WeaponModel.BowHandleRadius(weapon, q.y) - new Vector2(q.x, q.z).magnitude;
+                    if (d > sunk) { sunk = d; deepest = q; }
+                }
+                if (moment == "reposo") Debug.Log($"[QA] bow hand {what}: width {weapon.Width:0.0000} grip {weapon.GripLength:0.000} radius {WeaponModel.GripOf(weapon).Radius:0.0000}; deepest at {deepest.ToString("0.000")} (bow frame), in the hand's frame {hand.InverseTransformPoint(frame.TransformPoint(deepest + grip)).ToString("0.000")}; nearest bone {(from f in new[] { "Thumb", "Index", "Middle", "Ring", "Little" } from j in new[] { "Proximal", "Intermediate", "Distal" } let b = figure.Human.Bone("Left" + f + j) where b orderby Vector3.Distance(b.position, frame.TransformPoint(deepest + grip)) select f + j + " " + (Vector3.Distance(b.position, frame.TransformPoint(deepest + grip)) * 1000f).ToString("0") + " mm, bone " + ((Vector2)new Vector2((frame.InverseTransformPoint(b.position) - grip).x, (frame.InverseTransformPoint(b.position) - grip).z)).magnitude.ToString("0.000") + " from the axis").First()}");
+                // Closed round it: no finger joint stands off the handle (straight fingers laid across it end 4 cm away).
+                float off = 0;
+                string loose = "";
+                foreach (var f in new[] { "Index", "Middle", "Ring", "Little" })
+                    foreach (var j in new[] { "Intermediate", "Distal" })
+                    {
+                        var q = frame.InverseTransformPoint(figure.Human.Bone("Left" + f + j).position) - grip;
+                        float d = new Vector2(q.x, q.z).magnitude - WeaponModel.BowHandleRadius(weapon, q.y);
+                        if (d > off) { off = d; loose = f + j; }
+                    }
+                if (off > MaxFingerOffGrip) problems.Add($"{what} {moment}: {loose} is {off * 1000f:0.0} mm off the handle (the fingers do not close on it)");
+                float clear = float.MaxValue;
+                for (int run = 0; run < 2; run++)
+                    foreach (var p in skin) clear = Mathf.Min(clear, ToSegment(p, bow.TipWorld(run), bow.NockWorld));
+                Debug.Log($"[QA] bow hand {what} {moment}: skin {sunk * 1000f:0.0} mm in the handle, fingers at most {off * 1000f:0.0} mm off it ({loose}), string {clear * 100f:0.0} cm from the bow arm, wrist short {Player.Body.ReachMiss(1):0.000} m");
+                if (sunk > MaxHandInGrip) problems.Add($"{what} {moment}: the hand is {sunk * 1000f:0.0} mm inside the handle");
+                if (clear < MinStringToArm) problems.Add($"{what} {moment}: the string is {clear * 100f:0.0} cm from the bow arm");
+                if (moment is "reposo" or "tensado")
+                {
+                    var eye = Player.View.transform;
+                    if (what == "corto")
+                    {
+                        // As it is seen playing: the game's own view, large.
+                        var played = Render($"arco {moment} jugando", eye.position, eye.rotation, Player.View.fieldOfView, PlayedW, PlayedH, Player.View.nearClipPlane);
+                        File.WriteAllBytes(Path.Combine(WeaponFolder, moment == "reposo" ? "arco_mano_primer_plano.jpg" : "arco_mano_tensando.jpg"), played.EncodeToJPG(92));
+                        Object.Destroy(played);
+                    }
+                    tiles.Add(Render($"arco {what} {moment} ojo", eye.position, Quaternion.LookRotation(fist - eye.position, eye.up), HandZoomFov * 1.6f, W, H, Player.View.nearClipPlane));
+                    var outside = fist - eye.right * 0.34f + eye.forward * 0.1f + eye.up * 0.1f;
+                    tiles.Add(Render($"arco {what} {moment} fuera", outside, Quaternion.LookRotation(fist - outside, Vector3.up), HandZoomFov * 1.6f, W, H, 0.03f));
+                }
+            }
+        }
+        Player.enabled = true;
+        Time.timeScale = 1;
+        Sheet(Path.Combine(WeaponFolder, "arco_mano_hoja.jpg"), tiles, 4);
+        Assert.IsEmpty(problems, string.Join("\n", problems));
+    }
+
+    const float NockInHand = 0.02f;     // m: at full draw the string's middle is in the hand that draws
+    const float StraightString = 0.001f; // m: at rest the string's middle is on the line between the limb tips
+    const float MaxArrowOffAim = 12f;    // degrees between an archer's nocked arrow and her front
+    const float MinArrowOnScreen = 0.25f; // of the picture's height: the drawn arrow as seen from the eye
+    const float JustLoosed = 0.1f;        // of the shot's time after the arrow leaves, for the picture
+    const float MaxPointOffCrosshair = 6f; // degrees from the eye between the arrow's point and the middle of the view
+
+    static float OffTheLine(BowString s) => Vector3.Cross(s.NockWorld - s.TipWorld(0), (s.TipWorld(1) - s.TipWorld(0)).normalized).magnitude;
+
+    // The bow drawn (docs/galeria/armas/arco_tensado.jpg): at rest, half drawn, fully drawn and just let go, from the Boss's
+    // eyes and on an archer seen from the side. Drawn, the string's middle is in the hand that draws and the arrow points where
+    // the archer looks; at rest the string is straight; with no arrows left nothing is nocked.
+    [UnityTest, Timeout(600000)]
+    public IEnumerator CaptureTheBowDrawn()
+    {
+        problems.Clear();
+        yield return Build(Look(true, 50), false, false, -1, WeaponFamily.Bow);
+        ArenaBootstrap.BossGear.AddResource("flecha_madera", 20);
+        Player.Equip(Player.Loadout, ArenaBootstrap.BossGear);
+        Player.Sheath.DrawNow();
+        yield return Look(Player.Yaw, 0, 0.3f);
+        Time.timeScale = 0;
+        yield return null;
+        Player.enabled = false;
+        var bow = Player.Rig.BowString;
+        Assert.IsNotNull(bow, "the bow in the hand has its string");
+        var tiles = new List<Texture2D>();
+        var moments = new (string what, float drawn)[] { ("reposo", 0f), ("medio", 0.5f), ("tensado", 1f), ("suelta", 0f) };
+        foreach (var (what, drawn) in moments)
+        {
+            for (int pass = 0; pass < 3; pass++) // the hand goes where the string was a frame ago
+            {
+                if (drawn > 0) Player.PoseForDraw(drawn);
+                else if (what == "suelta") Player.PoseForShot(ArenaPlayer.Action.Swing, CombatTuning.LightHitAt + JustLoosed, 0, 0, false); // the arrow has just left
+                else Player.PoseForShot(ArenaPlayer.Action.Idle, 0, 0, 0, false);
+                Player.Body.Refresh();
+                yield return null;
+            }
+            if (what == "suelta")
+            {
+                // A sixth of the shiver in: the string is back between the tips, still moving.
+                bow.Apply(BowString.TwangSeconds / 6f);
+                if (OffTheLine(bow) < StraightString) problems.Add("just let go, the string does not shiver");
+                tiles.Add(Tile("primera persona suelta"));
+                bow.Apply(BowString.TwangSeconds);
+            }
+            float off = OffTheLine(bow), miss = Vector3.Distance(bow.NockWorld, Player.Rig.Hand(0).position);
+            Debug.Log($"[QA] bow first person {what}: string {off * 1000f:0.0} mm off the line, nock to hand {miss * 100f:0.0} cm, arrow {bow.ArrowShown}");
+            if (drawn == 0 && off > StraightString) problems.Add($"first person {what}: the string is {off * 1000f:0.0} mm off straight");
+            if (drawn >= 1 && miss > NockInHand) problems.Add($"first person: fully drawn, the string is {miss * 100f:0.0} cm from the hand");
+            if (drawn > 0 != bow.ArrowShown) problems.Add($"first person {what}: arrow shown {bow.ArrowShown}");
+            if (drawn >= 1)
+            {
+                // From the eye, the arrow's point lies by the crosshair.
+                var eye = Player.View.transform;
+                var point = eye.InverseTransformPoint(bow.NockWorld + bow.ArrowAim * BowString.ArrowLength);
+                float aside = Vector3.Angle(point, Vector3.forward);
+                Debug.Log($"[QA] bow first person: arrow's point {aside:0.0} degrees off the crosshair, hand {eye.InverseTransformPoint(Player.Rig.Hand(0).position)}, rest {eye.InverseTransformPoint(bow.ArrowRestWorld)}");
+                if (aside > MaxPointOffCrosshair) problems.Add($"first person: the arrow's point is {aside:0} degrees off the crosshair");
+                // The arrow reads long on the screen: the part of it inside the picture, in picture heights.
+                var view = Player.View;
+                Vector3 PointAt(float u) => view.WorldToViewportPoint(bow.NockWorld + bow.ArrowAim * BowString.ArrowLength * u);
+                float seen = 0;
+                const int Steps = 60;
+                for (int i = 0; i < Steps; i++)
+                {
+                    Vector3 a = PointAt(i / (float)Steps), b = PointAt((i + 1) / (float)Steps);
+                    bool inside = a.z > 0 && b.z > 0 && a.x >= 0 && a.x <= 1 && a.y >= 0 && a.y <= 1 && b.x >= 0 && b.x <= 1 && b.y >= 0 && b.y <= 1;
+                    if (inside) seen += new Vector2((b.x - a.x) * W / H, b.y - a.y).magnitude;
+                }
+                Debug.Log($"[QA] bow first person: arrow {seen:0.00} of the picture's height, hands short R {Player.Body.ReachMiss(0):0.000} L {Player.Body.ReachMiss(1):0.000} m");
+                if (seen < MinArrowOnScreen) problems.Add($"first person: the arrow takes {seen:0.00} of the picture's height");
+            }
+            if (what != "suelta") tiles.Add(Tile($"primera persona {what}"));
+        }
+        // Out of arrows: the string still comes back (a pose), nothing on it.
+        ArenaBootstrap.BossGear.RemoveResourceUnits("flecha_madera", 20);
+        Player.PoseForDraw(1f);
+        yield return null;
+        if (bow.ArrowShown) problems.Add("an arrow is nocked with the quiver empty");
+
+        // An archer of the duels and the companies, from her side.
+        var root = new GameObject("Arquera");
+        root.transform.position = Player.transform.position + new Vector3(0, 60, 0);
+        var archer = AdventurerFigure.CreateFighter(root.transform, Attire.Marksman, 7, Player.Loadout.Main, null);
+        archer.FaceNow(0);
+        yield return null;
+        var theirs = archer.BowString;
+        var at = root.transform.position;
+        foreach (var (what, drawn) in moments)
+        {
+            for (int pass = 0; pass < 3; pass++)
+            {
+                archer.DrawBow(what == "reposo" ? (Vector3?)null : at + Vector3.forward * 5f, drawn, true);
+                archer.Tick(0, at + Vector3.forward * 5f, false);
+                archer.SnapBow();
+                yield return null;
+            }
+            if (what == "suelta") theirs.Apply(BowString.TwangSeconds / 6f);
+            var shot = Render($"arquera {what}", at + new Vector3(2.6f, 0.45f, 0.25f), Quaternion.LookRotation(new Vector3(-2.6f, -0.1f, 0f)), 30, W, H, 0.05f);
+            if (what == "suelta") theirs.Apply(BowString.TwangSeconds);
+            float off = OffTheLine(theirs), miss = Vector3.Distance(theirs.NockWorld, archer.FistWorld(archer.BowDrawHand));
+            Debug.Log($"[QA] bow third person {what}: string {off * 1000f:0.0} mm off the line, nock to hand {miss * 100f:0.0} cm");
+            if (drawn == 0 && off > StraightString) problems.Add($"third person {what}: the string is {off * 1000f:0.0} mm off straight");
+            if (drawn >= 1 && miss > NockInHand) problems.Add($"third person: fully drawn, the string is {miss * 100f:0.0} cm from the hand");
+            if (drawn >= 1)
+            {
+                float aside = Vector3.Angle(theirs.ArrowAim, root.transform.forward);
+                Debug.Log($"[QA] bow third person: arrow {aside:0.0} degrees off her front");
+                if (aside > MaxArrowOffAim) problems.Add($"third person: the arrow points {aside:0} degrees off her front");
+            }
+            tiles.Add(shot);
+        }
+        Object.Destroy(root);
+        Player.enabled = true;
+        Time.timeScale = 1;
+        Sheet(Path.Combine(WeaponFolder, "arco_tensado.jpg"), tiles, 4);
+        Assert.IsEmpty(problems, string.Join("\n", problems));
+    }
+
     Texture2D Render(string name, Vector3 from, Quaternion rotation, float fov, int width, int height, float near)
     {
         var cam = new GameObject("QA camera").AddComponent<Camera>();

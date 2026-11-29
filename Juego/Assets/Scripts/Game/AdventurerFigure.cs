@@ -613,6 +613,7 @@ public partial class AdventurerFigure : MonoBehaviour
         }
         if (clips != null && clips.Falling) RestOnFloor();
         SheathReach();
+        HangQuiver();
         if (w > 0f && !clips.Falling) SteadyCarried(w); // falling, what the hands hold goes down with them
     }
 
@@ -1150,11 +1151,13 @@ public partial class AdventurerFigure : MonoBehaviour
             if (t.QuiverKit != null && chest != null)
             {
                 // The quiver: where the tailor hangs it, then rested on the back as it really is, strap side down.
-                quiver = Attach(t.QuiverKit, torso);
+                // Beside the torso's own pieces, which already hang from the chest: their place and fit are in the chest's
+                // space by now (copied onto the quiver under the procedural torso, it hung 25 cm low and behind the body).
+                quiver = Attach(t.QuiverKit, chest);
                 quiver.name = QuiverName;
                 quiver.localPosition = torsoPart.localPosition;
-                quiver.localScale = torsoPart.localScale;
-                quiver.SetParent(chest, true); // rested on the back at the first Equip, once the figure is whole (rigged, dressed)
+                quiver.localRotation = torsoPart.localRotation;
+                quiver.localScale = Vector3.one * torsoPart.localScale.y; // round, not as deep as the bust makes the torso's fit; rested on the back at the first Equip, once the figure is whole (rigged, dressed)
             }
             if (hipsBone != null) hipsPart.SetParent(hipsBone, true);
         }
@@ -1261,6 +1264,8 @@ public partial class AdventurerFigure : MonoBehaviour
     {
         foreach (var go in held) if (go) { go.SetActive(false); Destroy(go); } // gone this frame: a re-equip mid-gesture shows no double
         held.Clear();
+        bowString = null;
+        drawingBow = aimingBow = false;
         carried.Clear();
         ClearMounts();
         for (int i = 0; i < 2; i++) { heldShield[i] = null; CurlFist(i, false); wrist[i] = Quaternion.identity; elbowBend[i] = 0f; }
@@ -1359,6 +1364,7 @@ public partial class AdventurerFigure : MonoBehaviour
         Flatten(model);
         var bounds = LocalBounds(model);
         held.Add(model);
+        if (w.Family == WeaponFamily.Bow && carry != Carry.Back) { bowString = model.GetComponentInChildren<BowString>(); bowHand = hand; }
         var t = model.transform;
         Transform anchor;
         Quaternion want;   // in body space
@@ -1459,7 +1465,8 @@ public partial class AdventurerFigure : MonoBehaviour
         var groups = new Dictionary<Material, List<CombineInstance>>();
         var generated = new HashSet<Mesh>();
         var toRoot = root.transform.worldToLocalMatrix;
-        var filters = root.GetComponentsInChildren<MeshFilter>();
+        // A bow's limbs, string and arrow move (BowString): they stay as they are.
+        var filters = System.Array.FindAll(root.GetComponentsInChildren<MeshFilter>(), f => !f.GetComponentInParent<BowString>());
         foreach (var f in filters)
         {
             var material = f.GetComponent<MeshRenderer>().sharedMaterial;
