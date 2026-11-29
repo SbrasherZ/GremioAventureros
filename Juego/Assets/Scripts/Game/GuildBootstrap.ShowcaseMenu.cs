@@ -76,6 +76,8 @@ public partial class GuildBootstrap
             return "Tienda cerrada (sin recepcionista)";
         if (r.Id == ShowcaseTuning.CanteenId && guild.PlayerCanteens() + units > ShowcaseTuning.CanteenCarry)
             return $"Máximo {ShowcaseTuning.CanteenCarry} cantimploras en la mochila";
+        if (Ammo.KindOf(r.Id) is AmmoKind kind && guild.PlayerGear.AmmoCount(kind) + units > AmmoTuning.QuiverSize)
+            return $"Carcaj lleno (máximo {AmmoTuning.QuiverSize})";
         if (guild.PlayerGear.RoomFor(r.Id) < units)
             return "Sin espacio en la mochila";
         long total = (long)guild.ShowcasePlayerPrice(r) * units;
@@ -554,26 +556,41 @@ public partial class GuildBootstrap
 
         showcaseScroll = GUILayout.BeginScrollView(showcaseScroll, GUILayout.ExpandWidth(true), GUILayout.ExpandHeight(true));
         bool showBulk = tab == ShowcaseTab.Resources;
+        bool ammoBlock = false;
         for (int i = 0; i < items.Count; i++)
         {
             var r = items[i];
-            int unitPrice = guild.ShowcasePlayerPrice(r);
-            string reason1 = ShowcaseCannotBuyReason(r, 1);
+            // Arrows and bolts go by the sheaf; the last one is cut to what still fits in the quiver.
+            int sheaf = 1;
+            int? quiver = null;
+            if (Ammo.KindOf(r.Id) is AmmoKind ammoKind)
+            {
+                quiver = guild.PlayerGear.AmmoCount(ammoKind);
+                sheaf = Mathf.Clamp(AmmoTuning.QuiverSize - quiver.Value, 1, AmmoTuning.BundleSize);
+                if (!ammoBlock) UiTheme.Block($"Munición, en haces de {AmmoTuning.BundleSize}", pauseBodyStyle, UiTheme.AccentColor);
+                ammoBlock = true;
+            }
+            int unitPrice = guild.ShowcasePlayerPrice(r) * sheaf;
+            string reason1 = ShowcaseCannotBuyReason(r, sheaf);
             bool canBuy1 = reason1 == null;
             string reason10 = showBulk ? ShowcaseCannotBuyReason(r, ShowcaseBulkUnits) : null;
             bool canBuy10 = showBulk && reason10 == null;
             string label = !string.IsNullOrEmpty(r.Unit) ? Capital(r.Unit) : ResourceText.Name(guild, r.Id);
             if (r.Id == ShowcaseTuning.CanteenId)
                 label += $" ({guild.PlayerCanteens()}/{ShowcaseTuning.CanteenCarry})";
+            if (quiver.HasValue)
+                label = $"{Capital(r.Units)} ({quiver.Value}/{AmmoTuning.QuiverSize})";
 
             GUILayout.BeginHorizontal();
+            if (quiver.HasValue && GearIcons.OfResource(r.Id) is Texture2D ammoIcon)
+                GUILayout.Label(ammoIcon, GUILayout.Width(btnH), GUILayout.Height(btnH));
             GUILayout.Label(label, pauseBodyStyle, GUILayout.ExpandWidth(true));
             GUILayout.Label(Currency.Format(unitPrice), pauseHeadingStyle, GUILayout.Width(priceW));
 
             bool prevEnabled = GUI.enabled;
             GUI.enabled = canBuy1;
-            if (UiTheme.FitButton("Comprar", canBuy1 ? UiTheme.Button : UiTheme.ButtonOff, buyW, btnH) && canBuy1)
-                BuyShowcaseItem(r, 1);
+            if (UiTheme.FitButton(quiver.HasValue ? $"Comprar {sheaf}" : "Comprar", canBuy1 ? UiTheme.Button : UiTheme.ButtonOff, buyW, btnH) && canBuy1)
+                BuyShowcaseItem(r, sheaf);
             if (showBulk)
             {
                 GUI.enabled = canBuy10;

@@ -206,7 +206,7 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void TheBarIsSavedAndOlderSavesStartWithItEmpty()
         {
-            Assert.AreEqual(62, SaveFormat.Version); // 62: quick bar (GearData.QuickBar)
+            Assert.AreEqual(63, SaveFormat.Version); // 63: ammunition (GearData.AmmoChoice)
             var g = new Guild();
             g.PlayerGear.AddResource(NeedsTuning.BreadId, 2);
             g.PlayerGear.QuickBar.Assign(1, NeedsTuning.BreadId);

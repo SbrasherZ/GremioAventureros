@@ -14,18 +14,55 @@ public static partial class WeaponModel
     const float LoopHalf = 0.012f;          // m: half the height of a leather loop or an iron ring
     const float LoopWall = 0.005f;          // m of leather or iron round what goes through it
     const float BackLoopSpread = 0.14f;     // m from the grip to each of the two loops that tie a shaft to the back
+    const float SlingSpread = 0.3f;         // share of the weapon's half height at which each keeper of a slung weapon sits
+    const float SlingTab = 0.07f;           // m: width of each tab behind a slung shield
+    const float SlingSplit = 0.03f;         // m of air that tells two pieces of a weapon apart at a keeper's height
+    const float SlingHeight = 0.03f;        // m
+    const float SlingThickness = 0.006f;    // m
     const float HangStrap = 0.07f;          // m of strap from a hanging book or orb up to the belt
     public const float HangStrapLength = HangStrap;
     static readonly Color SheathLeather = new Color(0.2f, 0.12f, 0.07f);
 
     // Null: nothing shows for this weapon (gauntlets are worn; a bow, a shield and a crossbow are slung as they are).
-    public static GameObject SheathFor(Weapon w)
+    // points: the weapon model's own surface (SheathFit.SampleMeshes; metres, its frame). On the back the body lies toward +z.
+    public static GameObject SheathFor(Weapon w, System.Collections.Generic.List<Vector3> points)
     {
         Init();
         var spot = Sheath.SpotOf(w);
-        if (spot == SheathSpot.Worn || w.Family is WeaponFamily.Bow or WeaponFamily.Shield or WeaponFamily.Crossbow or WeaponFamily.RepeatingCrossbow) return null;
+        if (spot == SheathSpot.Worn) return null;
         var root = new GameObject("Funda");
         var k = new Kit(root.transform, w);
+        if (w.Family is WeaponFamily.Bow or WeaponFamily.Shield or WeaponFamily.Crossbow or WeaponFamily.RepeatingCrossbow)
+        {
+            // Slung as it is, held by two leather keepers: a sleeve round the limb or the stock at each, or two tabs behind a shield.
+            var b = new Bounds(points[0], Vector3.zero);
+            foreach (var p in points) b.Encapsulate(p);
+            for (int i = -1; i <= 1; i += 2)
+            {
+                float y = b.center.y + i * b.extents.y * SlingSpread;
+                if (w.Family == WeaponFamily.Shield)
+                {
+                    k.Box("Presilla", new Vector3(b.center.x, y, b.max.z + SlingThickness * 0.5f), new Vector3(SlingTab, SlingHeight, SlingThickness), SheathLeather, 0f);
+                    continue;
+                }
+                // What the weapon is at that height: the piece with the most of it (a bow's string runs beside its limb).
+                var xs = new System.Collections.Generic.List<Vector3>();
+                foreach (var p in points) if (Mathf.Abs(p.y - y) < SlingHeight * 0.5f) xs.Add(p);
+                if (xs.Count == 0) continue;
+                xs.Sort((p, q) => p.x.CompareTo(q.x));
+                int best = 0, bestCount = 0, start = 0;
+                for (int j = 1; j <= xs.Count; j++)
+                    if (j == xs.Count || xs[j].x - xs[j - 1].x > SlingSplit)
+                    {
+                        if (j - start > bestCount) { bestCount = j - start; best = start; }
+                        start = j;
+                    }
+                var piece = new Bounds(xs[best], Vector3.zero);
+                for (int j = best; j < best + bestCount; j++) piece.Encapsulate(xs[j]);
+                k.Box("Presilla", new Vector3(piece.center.x, y, piece.center.z), new Vector3(piece.size.x + 2 * SlingThickness, SlingHeight, piece.size.z + 2 * SlingThickness), SheathLeather, 0f);
+            }
+            return root;
+        }
         switch (w.Family)
         {
             case WeaponFamily.Sword: Scabbard(k, t => w.Curve * t * t, 0.015f); break;

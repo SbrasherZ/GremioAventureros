@@ -164,7 +164,9 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         Player.Moved += m => { for (int i = 0; i < Enemies.Count; i++) if (Enemies[i]) Enemies[i].See(m); };
         Player.Note += Note;
         if (!SelectBossLoadout()) SelectLoadout(0, 0);
-        if (BossLook != null) Player.AttachBody(BossLook, BossGear);
+        // No character made (the free arena, tests): a default body, so the hands are always the character's own, never the
+        // rig's blocks (author, 2026-11-28).
+        Player.AttachBody(BossLook ?? new CharacterLook { Name = "Jefe" }, BossGear);
         Cursor.lockState = CursorLockMode.Locked;
         outingStartUnscaled = Time.unscaledTime;
         if (HasPendingCryptTest)
@@ -318,6 +320,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
             return;
         }
         QuickBarKeys(k);
+        if (k.nKey.wasPressedThisFrame && Player.InputEnabled && !BuildPanelOpen) CycleAmmo();
         if (k.tabKey.wasPressedThisFrame) ShowNumbers = !ShowNumbers;
         if (k.cKey.wasPressedThisFrame) ToggleBuildPanel();
         if (k.hKey.wasPressedThisFrame) ControlsHelpOpen = !ControlsHelpOpen;
@@ -340,6 +343,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
     public static void ToGuild()
     {
         Time.timeScale = 1;
+        FindAnyObjectByType<ArenaPlayer>()?.RecoverAmmo(); // what was shot in a fight still on: half comes back before the pack is handed over
         SceneSwitch.Load(GuildScene, GuildBootstrap.BootAll, "Gremio de Aventureros", "Volviendo al gremio…");
     }
 

@@ -10,19 +10,18 @@ using UnityEngine.Rendering;
 using UnityEngine.TestTools;
 using Object = UnityEngine.Object;
 
-// For review by eye, docs/galeria/armas/enfundado.jpg: every weapon family put away on a woman and a man (from behind and from
-// the side it hangs on), the same on a woman with the largest bust and on both in the plate kit, and six moments of drawing a
-// sword and two daggers. Fails on a blank or magenta shot, on a weapon that is not where its state says, and on a sheathed
-// weapon or fitting sunk into the body or the armour.
+// For review by eye, docs/galeria/armas/enfundado_1.jpg and on (six figures a sheet: back, side, front): every weapon family put
+// away on the Boss in the clothes the game gives him and her, on adventurers in the school uniform and in the plate kit, and on
+// the largest bust, and six moments of drawing a sword and two daggers. Every family is measured on every body. Fails on a blank
+// or magenta shot, on a weapon that is not where its state says, and on a sheathed weapon or fitting that stands off the surface
+// it hangs on by more than SheathFit.MaxGap at its nearest point, or is sunk into the body or the armour.
 public class SheathGalleryTests : GuildSceneFixture
 {
     static readonly string Folder = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Logs", "screenshots", "enfundado"));
-    static readonly string SheetFile = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "docs", "galeria", "armas", "enfundado.jpg"));
+    static readonly string SheetFolder = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "docs", "galeria", "armas"));
     static readonly Vector3 Stage = new Vector3(0, 400, 0); // high above the guild: nothing else in the frame
     static readonly Color Background = new Color(0.2f, 0.21f, 0.24f);
-    const int TileW = 300, TileH = 440, Columns = 8;
-    const int SunkAllowed = 12;      // body or armour vertices inside a sheathed weapon's box before it counts as sunk in
-    const float SunkMargin = 0.006f; // m the box is shrunk by: touching is not sinking
+    const int TileW = 360, TileH = 760, PerSheet = 6, ClothFrames = 12, CloseW = 640, CloseH = 720;
     readonly List<string> problems = new List<string>();
 
     static Weapon Find(WeaponFamily family, Func<Weapon, bool> ok)
@@ -65,29 +64,49 @@ public class SheathGalleryTests : GuildSceneFixture
     static readonly Color Skin = new Color(0.93f, 0.78f, 0.68f), Hair = new Color(0.25f, 0.17f, 0.12f), Eyes = new Color(0.3f, 0.45f, 0.7f);
 
     // An adventurer of the guild (school uniform, or the plate kit for a Knight): weapons put away, as every NPC goes.
-    static AdventurerFigure Npc(bool female, bool plate, Weapon main, Weapon off, Vector3 feet, float yaw)
+    static AdventurerFigure Npc(bool female, bool plate, Weapon main, Weapon off)
     {
         var a = new Adventurer(female ? "Ana" : "Bruno", Rank.D) { Class = plate ? AdventurerClass.Knight : AdventurerClass.Warrior, Gender = female ? Gender.Female : Gender.Male };
         a.Equip(main, off);
         var go = new GameObject(a.Name);
-        go.transform.position = feet + Vector3.up;
+        go.transform.position = Stage + Vector3.up;
         var figure = AdventurerFigure.Create(go.transform, a);
-        figure.FaceNow(yaw);
         return figure;
     }
 
-    // A made character (the creator's sliders): the bust at its largest, bare of the kit or in it.
-    static AdventurerFigure Made(CharacterLook look, bool plate, Weapon main, Weapon off, Vector3 feet, float yaw)
+    // The Boss as the guild shows him: the clothes a new game starts with (BossGear.Starter), on the creator's sliders.
+    static AdventurerFigure Boss(bool female, int chest, Weapon main, Weapon off)
+    {
+        var go = new GameObject("Jefe");
+        go.transform.position = Stage + Vector3.up;
+        var figure = AdventurerFigure.CreateBoss(go.transform, Look(female, chest), Skin, Hair, Eyes, BossGear.Starter());
+        figure.WearSheathed(main, off);
+        return figure;
+    }
+
+    // A made character in the plate kit: the bust at its largest under the breastplate.
+    static AdventurerFigure Plated(CharacterLook look, Weapon main, Weapon off)
     {
         var go = new GameObject("Hecha");
-        go.transform.position = feet + Vector3.up;
-        var figure = AdventurerFigure.CreatePlayer(go.transform, plate ? Attire.Knight : Attire.Worker, look, Skin, Hair, Eyes);
+        go.transform.position = Stage + Vector3.up;
+        var figure = AdventurerFigure.CreatePlayer(go.transform, Attire.Knight, look, Skin, Hair, Eyes);
         figure.WearSheathed(main, off);
-        figure.FaceNow(yaw);
         return figure;
     }
 
-    [UnityTest, Timeout(900000)]
+    static readonly (string name, bool female, Func<Weapon, Weapon, AdventurerFigure> make)[] Bodies =
+    {
+        ("jefa", true, (m, o) => Boss(true, 50, m, o)),
+        ("jefe", false, (m, o) => Boss(false, 50, m, o)),
+        ("aventurera", true, (m, o) => Npc(true, false, m, o)),
+        ("aventurero", false, (m, o) => Npc(false, false, m, o)),
+        ("jefa busto 100", true, (m, o) => Boss(true, 100, m, o)),
+        ("hombre placas", false, (m, o) => Npc(false, true, m, o)),
+        ("mujer placas", true, (m, o) => Npc(true, true, m, o)),
+        ("busto 100 placas", true, (m, o) => Plated(Look(true, 100), m, o)),
+    };
+
+    [UnityTest, Timeout(1800000)]
     public IEnumerator CaptureSheathedWeaponsAndTheDraw()
     {
         problems.Clear();
@@ -95,58 +114,68 @@ public class SheathGalleryTests : GuildSceneFixture
         Game.Guild.DayTime = Guild.TimeAt(12);
         yield return null;
         Directory.CreateDirectory(Folder);
+        Directory.CreateDirectory(SheetFolder);
+        foreach (var old in Directory.GetFiles(SheetFolder, "enfundado*.jpg")) File.Delete(old);
         var set = StageSet();
         var loadouts = Loadouts();
-        var tiles = new List<Texture2D>();
+        var figures = new List<Texture2D>();
+        var worst = new Dictionary<string, (float gap, float end, float sink)>(); // per weapon, over every body
 
-        // Every family, woman then man: from behind, and from the side the main weapon hangs on.
-        foreach (var (name, main, off) in loadouts)
-            foreach (bool female in new[] { true, false })
-            {
-                var figure = Npc(female, false, main, off, Stage, 0);
-                yield return null;
-                Assert.IsTrue(figure.Sheathed, "an adventurer of the guild goes about with the weapon put away");
-                CheckStowed(figure, $"{name} {(female ? "mujer" : "hombre")}");
-                CheckSunk(figure, $"{name} {(female ? "mujer" : "hombre")}");
-                tiles.Add(Back($"{name} back"));
-                tiles.Add(Side($"{name} side", Sheath.SpotOf(main) == SheathSpot.Hip));
-                Object.Destroy(figure.gameObject);
-                yield return null;
-            }
-        Save(Grid(tiles.Skip(0).Take(72).ToList(), Columns), "1_familias");
-
-        // The largest bust, and the plate kit on both: what clears a uniform must clear these too.
-        var hard = new[] { loadouts[0], loadouts[3], loadouts[9], loadouts[5] };
-        var bodies = new (string name, Func<Weapon, Weapon, AdventurerFigure> make)[]
+        // Every family on every body is measured; each is pictured on one woman and one man, the bodies taking turns.
+        var women = Bodies.Where(b => b.female).ToArray();
+        var men = Bodies.Where(b => !b.female).ToArray();
+        for (int i = 0; i < loadouts.Length; i++)
         {
-            ("busto 100", (m, o) => Made(Look(true, 100), false, m, o, Stage, 0)),
-            ("busto 100 placas", (m, o) => Made(Look(true, 100), true, m, o, Stage, 0)),
-            ("mujer placas", (m, o) => Npc(true, true, m, o, Stage, 0)),
-            ("hombre placas", (m, o) => Npc(false, true, m, o, Stage, 0)),
-        };
-        foreach (var (bodyName, make) in bodies)
-            foreach (var (name, main, off) in hard)
+            var (name, main, off) = loadouts[i];
+            foreach (var body in Bodies)
             {
-                var figure = make(main, off);
+                var figure = body.make(main, off);
+                string what = $"{name} {body.name}";
+                // Measured as it stands when equipped, before a frame goes by: simulated cloth and springs then move on
+                // their own and do not know about the weapon (known limit).
+                CheckRests(figure, what, worst);
                 yield return null;
-                CheckStowed(figure, $"{name} {bodyName}");
-                CheckSunk(figure, $"{name} {bodyName}");
-                tiles.Add(Back($"{name} {bodyName} back"));
-                tiles.Add(Side($"{name} {bodyName} side", Sheath.SpotOf(main) == SheathSpot.Hip));
+                figure.FaceNow(0);
+                Assert.IsTrue(figure.Sheathed, "everyone goes about the guild with the weapon put away");
+                CheckStowed(figure, what);
+                if (body.name == women[i % women.Length].name || body.name == men[i % men.Length].name)
+                {
+                    bool left = Sheath.SpotOf(main) == SheathSpot.Hip;
+                    // Skirts and capes are cloth: a few frames of time for them to hang before the pictures.
+                    Time.timeScale = 1;
+                    for (int frame = 0; frame < ClothFrames; frame++) yield return null;
+                    Time.timeScale = 0;
+                    figure.FaceNow(0);
+                    yield return null;
+                    var views = new List<Texture2D> { Back(what + " back"), Side(what + " side", left), Front(what + " front", left) };
+                    var tile = Grid(views, 3);
+                    File.WriteAllBytes(Path.Combine(Folder, $"{i + 1:00}_{name}_{body.name.Replace(' ', '_')}.jpg"), tile.EncodeToJPG(90));
+                    figures.Add(tile);
+                    foreach (var v in views) Object.Destroy(v);
+                }
                 Object.Destroy(figure.gameObject);
                 yield return null;
             }
-        Save(Grid(tiles.Skip(72).ToList(), Columns), "2_busto_y_placas");
+        }
+        foreach (var pair in worst)
+            Debug.Log($"[QA] rests {pair.Key}: nearest point up to {pair.Value.gap * 1000f:0.0} mm off, far end up to {pair.Value.end * 1000f:0} mm, deepest {pair.Value.sink * 1000f:0.0} mm");
+        int sheets = 0;
+        for (int i = 0; i < figures.Count; i += PerSheet)
+        {
+            var sheet = Grid(figures.Skip(i).Take(PerSheet).ToList(), 2);
+            File.WriteAllBytes(Path.Combine(SheetFolder, $"enfundado_{++sheets}.jpg"), sheet.EncodeToJPG(88));
+            Object.Destroy(sheet);
+        }
+        foreach (var t in figures) Object.Destroy(t);
 
-        // Six moments of the draw: a sword from the left hip (seen from the front left), two daggers from the small of the back
+        // Six moments of the draw: a sword from the left hip (seen from the front left), two daggers from the waist behind
         // with both hands at once (seen from behind).
         float[] moments = { 0.12f, 0.3f, 0.48f, 0.56f, 0.75f, 0.95f };
         var drawTiles = new List<Texture2D>();
         foreach (var (name, main, off, from) in new[] { ("espada", loadouts[0].main, (Weapon)null, new Vector3(-1.9f, 1.25f, 2.4f)), ("dagas", loadouts[3].main, loadouts[3].off, new Vector3(1.3f, 1.3f, -2.7f)) })
         {
-            var go = new GameObject("Desenfunda");
-            go.transform.position = Stage + Vector3.up;
-            var figure = AdventurerFigure.CreatePlayer(go.transform, Attire.Worker, Look(true, 50), Skin, Hair, Eyes);
+            var figure = Boss(true, 50, main, off);
+            var go = figure.gameObject;
             figure.ShowBossHands(main, off);
             figure.SetSheathed(true);
             figure.FaceNow(0);
@@ -161,36 +190,96 @@ public class SheathGalleryTests : GuildSceneFixture
                 bool inSheath = figure.SheathGrip(0, out var grip, out _) && HeldNear(figure, grip);
                 if (inSheath != t < Sheath.SwapAt) problems.Add($"{name} t={t}: the weapon is {(inSheath ? "in the sheath" : "out of it")}");
                 if (Mathf.Abs(t - 0.48f) < 0.01f)
-                {
-                    float miss = Vector3.Distance(figure.FistWorld(0), grip);
-                    Debug.Log($"[QA] {name}: hand to grip at the swap {miss * 100f:0.0} cm");
-                    if (miss > 0.12f) problems.Add($"{name}: the hand is {miss * 100f:0} cm from the grip when the weapon changes place");
-                }
-                drawTiles.Add(Shot($"{name} {t}", Stage + from, Stage + new Vector3(0, 1.0f, 0), 30, 400, TileH));
+                    for (int slot = 0; slot < (off == null ? 1 : 2); slot++)
+                    {
+                        figure.SheathGrip(slot, out var at, out _);
+                        float miss = Vector3.Distance(figure.FistWorld(figure.SheathHand[slot]), at);
+                        Debug.Log($"[QA] {name}: hand {slot} to grip at the swap {miss * 100f:0.0} cm");
+                        if (miss > 0.12f) problems.Add($"{name}: hand {slot} is {miss * 100f:0} cm from the grip when the weapon changes place");
+                    }
+                drawTiles.Add(Shot($"{name} {t}", Stage + from, Stage + new Vector3(0, 1.0f, 0), 30, 480, 640));
             }
             Object.Destroy(go);
             yield return null;
         }
         var draw = Grid(drawTiles, 6);
-        Save(draw, "3_desenfundar", keep: true);
-
-        // One sheet: the families, the hard bodies, the draw.
-        var all = Grid(tiles, Columns);
-        var sheet = new Texture2D(all.width, all.height + draw.height, TextureFormat.RGBA32, false);
-        var fill = Enumerable.Repeat((Color32)Background, sheet.width * sheet.height).ToArray();
-        sheet.SetPixels32(fill);
-        sheet.SetPixels(0, draw.height, all.width, all.height, all.GetPixels());
-        sheet.SetPixels(0, 0, draw.width, draw.height, draw.GetPixels());
-        sheet.Apply();
-        Directory.CreateDirectory(Path.GetDirectoryName(SheetFile));
-        File.WriteAllBytes(SheetFile, sheet.EncodeToJPG(88));
-        foreach (var t in tiles) Object.Destroy(t);
-        Object.Destroy(all);
+        File.WriteAllBytes(Path.Combine(SheetFolder, $"enfundado_{++sheets}.jpg"), draw.EncodeToJPG(88));
         Object.Destroy(draw);
-        Object.Destroy(sheet);
+        foreach (var t in drawTiles) Object.Destroy(t);
+
+        // Close up: the bow and the crossbow slung (from behind and from the side), and the bow in a fighter's hand (from his
+        // side and from the front): string to the archer, prod up.
+        var close = new List<Texture2D>();
+        foreach (var slung in new[] { loadouts[12].main, loadouts[13].main })
+        {
+            var figure = Boss(false, 50, slung, null);
+            yield return null;
+            figure.FaceNow(0);
+            close.Add(Shot("slung back", Stage + new Vector3(0.25f, 1.3f, -1.9f), Stage + new Vector3(0, 1.15f, 0), 30, CloseW, CloseH));
+            close.Add(Shot("slung side", Stage + new Vector3(1.9f, 1.3f, -0.35f), Stage + new Vector3(0, 1.15f, -0.1f), 30, CloseW, CloseH));
+            Object.Destroy(figure.gameObject);
+            yield return null;
+        }
+        var archerRoot = new GameObject("Arquero");
+        archerRoot.transform.position = Stage + Vector3.up;
+        var archer = AdventurerFigure.CreateFighter(archerRoot.transform, Attire.Marksman, 7, loadouts[12].main, null);
+        CheckRests(archer, "arquera en guardia", worst, AdventurerFigure.QuiverName); // her quiver: on the back as a weapon is (her bow is in the hand)
+        // Time runs a little: the bow arm takes its clip (the grip follows the hand).
+        Time.timeScale = 1;
+        for (int frame = 0; frame < ClothFrames; frame++) { archer.FaceNow(0); yield return null; }
+        Time.timeScale = 0;
+        archer.FaceNow(0);
+        yield return null;
+        close.Add(Shot("quiver back", Stage + new Vector3(0.3f, 1.35f, -2.1f), Stage + new Vector3(0, 1.2f, 0), 30, CloseW, CloseH));
+        close.Add(Shot("quiver side", Stage + new Vector3(2.1f, 1.35f, -0.4f), Stage + new Vector3(0, 1.2f, -0.1f), 30, CloseW, CloseH));
+        close.Add(Shot("bow in hand side", Stage + new Vector3(2.3f, 1.2f, 0.3f), Stage + new Vector3(0, 1.0f, 0.1f), 30, CloseW, CloseH));
+        close.Add(Shot("bow in hand front", Stage + new Vector3(1.0f, 1.3f, 2.2f), Stage + new Vector3(0.1f, 1.0f, 0), 30, CloseW, CloseH));
+        Object.Destroy(archerRoot);
+        yield return null;
+        var closeSheet = Grid(close, 3);
+        File.WriteAllBytes(Path.Combine(SheetFolder, "enfundado_arco_primer_plano.jpg"), closeSheet.EncodeToJPG(90));
+        Object.Destroy(closeSheet);
+        foreach (var t in close) Object.Destroy(t);
         foreach (var o in set) Object.Destroy(o);
         Time.timeScale = 1;
+        File.WriteAllLines(Path.Combine(Folder, "informe.txt"), worst.Select(pair => $"{pair.Key}: nearest {pair.Value.gap * 1000f:0.0} mm, far end {pair.Value.end * 1000f:0} mm, deepest {pair.Value.sink * 1000f:0.0} mm").Concat(problems.Select(p => "PROBLEM " + p)));
         Assert.IsEmpty(problems, string.Join("\n", problems));
+    }
+
+    // Each sheathed weapon, with its fitting, against the surface it hangs on as it stands (skin, cloth, plate; and for the
+    // off hand's, the main hand's weapon under it): the nearest point within SheathFit.MaxGap, nothing deeper than MaxSink.
+    void CheckRests(AdventurerFigure figure, string what, Dictionary<string, (float gap, float end, float sink)> worst, string only = null)
+    {
+        var mounts = figure.GetComponentsInChildren<Transform>().Where(t => t.name == "Enfundada" || t.name == AdventurerFigure.QuiverName).ToList();
+        var clouds = mounts.Select(m => SheathFit.SampleMeshes(m)).ToList();
+        for (int i = 0; i < mounts.Count; i++)
+        {
+            var mount = mounts[i];
+            if (clouds[i].Count == 0) continue;
+            var around = new Bounds(mount.TransformPoint(clouds[i][0]), Vector3.zero);
+            foreach (var p in clouds[i]) around.Encapsulate(mount.TransformPoint(p));
+            around.Expand(0.5f);
+            var surface = SheathFit.Surface(figure, around);
+            for (int j = 0; j < i; j++) surface.AddRange(clouds[j].Select(p => mounts[j].TransformPoint(p)));
+            var toMount = mount.worldToLocalMatrix;
+            for (int k = 0; k < surface.Count; k++) surface[k] = toMount.MultiplyPoint3x4(surface[k]);
+            if (only != null && mount.name != only) continue;
+            // The body lies on the side of the piece the hips are on.
+            float side = Mathf.Sign(toMount.MultiplyPoint3x4(figure.transform.position + Vector3.down * 0.1f).z - clouds[i].Average(p => p.z));
+            string weapon = mount.name == AdventurerFigure.QuiverName ? mount.name : mount.Cast<Transform>().First(c => c.name != "Funda").name;
+            if (!SheathFit.Gaps(surface, clouds[i], side, out float min, out float top, out _, out float bottom, out _))
+            {
+                problems.Add($"{what}: {weapon} hangs clear of the body altogether");
+                continue;
+            }
+            float end = Mathf.Max(top > 1f ? 0f : top, bottom > 1f ? 0f : bottom);
+            Debug.Log($"[QA] rests {what}: {weapon} nearest {min * 1000f:0.0} mm, ends {top * 1000f:0} / {bottom * 1000f:0} mm");
+            string key = what.Substring(0, what.IndexOf(' ')) + " " + weapon;
+            worst.TryGetValue(key, out var w);
+            worst[key] = (Mathf.Max(w.gap, min), Mathf.Max(w.end, end), Mathf.Max(w.sink, -min));
+            if (min > SheathFit.MaxGap) problems.Add($"{what}: {weapon} floats {min * 1000f:0} mm off the surface");
+            if (min < -SheathFit.MaxSink) problems.Add($"{what}: {weapon} is {-min * 1000f:0} mm into the surface");
+        }
     }
 
     // A weapon model of the figure lies at the point (its sheath's grip).
@@ -215,65 +304,10 @@ public class SheathGalleryTests : GuildSceneFixture
         if (stowed.Count != want) problems.Add($"{what}: {stowed.Count} weapons on the body, {want} equipped");
     }
 
-    // Body and armour vertices inside the box of each sheathed weapon and fitting (shrunk by SunkMargin). Hair hangs over the back
-    // and is left out.
-    void CheckSunk(AdventurerFigure figure, string what)
-    {
-        // Arms out to the sides: a hanging hand beside a hilt is not a weapon sunk into the body.
-        figure.ArmOverride[0] = new Vector3(0, 0, 80);
-        figure.ArmOverride[1] = new Vector3(0, 0, -80);
-        figure.FaceNow(0);
-        try { CountSunk(figure, what); }
-        finally
-        {
-            figure.ArmOverride[0] = figure.ArmOverride[1] = null;
-            figure.FaceNow(0);
-        }
-    }
-
-    void CountSunk(AdventurerFigure figure, string what)
-    {
-        var boxes = new List<(Transform t, Bounds b, string name)>();
-        foreach (var f in figure.GetComponentsInChildren<MeshFilter>())
-        {
-            var mount = f.transform.parent ? f.transform.parent.parent : null;
-            if (!mount || mount.name != "Enfundada" || !f.sharedMesh) continue;
-            if (f.transform.parent.name.StartsWith("Escudo")) continue; // a slung shield is hollow toward the back: the back is inside its box by design
-            var b = f.sharedMesh.bounds;
-            b.Expand(-2 * SunkMargin);
-            if (b.size.x <= 0 || b.size.y <= 0 || b.size.z <= 0) continue;
-            boxes.Add((f.transform, b, f.transform.parent.name));
-        }
-        var baked = new Mesh();
-        var counts = new Dictionary<string, int>();
-        foreach (var smr in figure.GetComponentsInChildren<SkinnedMeshRenderer>())
-        {
-            if (!smr.enabled || !smr.gameObject.activeInHierarchy || !smr.sharedMesh) continue;
-            string n = (smr.name + " " + smr.sharedMesh.name).ToLowerInvariant();
-            if (n.Contains("hair") || n.Contains("pelo") || n.Contains("sombra")) continue;
-            smr.BakeMesh(baked, true);
-            var toWorld = smr.transform.localToWorldMatrix;
-            var verts = baked.vertices;
-            foreach (var (t, b, name) in boxes)
-            {
-                var toBox = t.worldToLocalMatrix * toWorld;
-                int inside = 0;
-                for (int k = 0; k < verts.Length; k++) if (b.Contains(toBox.MultiplyPoint3x4(verts[k]))) inside++;
-                if (inside == 0) continue;
-                string key = $"{name} <- {smr.name}";
-                counts[key] = counts.TryGetValue(key, out int c) ? c + inside : inside;
-            }
-        }
-        Object.Destroy(baked);
-        foreach (var pair in counts)
-        {
-            Debug.Log($"[QA] sunk {what}: {pair.Key} {pair.Value}");
-            if (pair.Value > SunkAllowed) problems.Add($"{what}: {pair.Value} vertices of {pair.Key}");
-        }
-    }
-
-    Texture2D Back(string name) => Shot(name, Stage + new Vector3(0.5f, 1.25f, -3.55f), Stage + new Vector3(0, 1.08f, 0), 34, TileW, TileH);
-    Texture2D Side(string name, bool left) => Shot(name, Stage + new Vector3(left ? -3.5f : 3.5f, 1.2f, -0.7f), Stage + new Vector3(0, 1.08f, 0), 34, TileW, TileH);
+    static readonly Vector3 Aim = new Vector3(0, 0.98f, 0);
+    Texture2D Back(string name) => Shot(name, Stage + new Vector3(0.45f, 1.2f, -4.3f), Stage + Aim, 30, TileW, TileH);
+    Texture2D Side(string name, bool left) => Shot(name, Stage + new Vector3(left ? -4.3f : 4.3f, 1.15f, -0.5f), Stage + Aim, 30, TileW, TileH);
+    Texture2D Front(string name, bool left) => Shot(name, Stage + new Vector3(left ? -2.2f : 2.2f, 1.2f, 3.7f), Stage + Aim, 30, TileW, TileH);
 
     static List<Object> StageSet()
     {

@@ -9,6 +9,7 @@ using static ProceduralMesh;
 public partial class AdventurerFigure
 {
     const float Depth = 0.66f; // front-to-back over side-to-side, for the torso
+    const float VroidQuiverRise = 0.14f; // figure units a quiver sits higher on the VRoid back than on the old puppet's
     const float BadgeX = -0.075f, BadgeY = 1.37f; // the rank plate: on the left of the chest (x times the build)
 
     sealed class Look
@@ -204,7 +205,7 @@ public partial class AdventurerFigure
         const float CuffFrom = 0.63f;
 
         public readonly FurnitureKit Hips, Torso, Head;
-        public FurnitureKit Front, Back;
+        public FurnitureKit Front, Back, QuiverKit;
         public readonly FurnitureKit[] Arm = new FurnitureKit[2], Leg = new FurnitureKit[2], Hand = new FurnitureKit[2];
         public bool FrontUsed, BackUsed;
         public Vector3 FrontPivot, BackPivot;
@@ -915,6 +916,9 @@ public partial class AdventurerFigure
         // A short cape over the shoulders, wide enough for the arms to swing under it.
         void Capelet(Finish f, float bottom)
         {
+            // shortcut: left off the VRoid body (cut for the old puppet's torso, it stands out as a stiff disc round the
+            // shoulders), until a cape that hangs is made as a garment of the kit.
+            if (Vroid) return;
             float sw = W * L.ShoulderScale;
             Turn(Torso, f, 0, -0.005f, new[] { V(0.275f * sw, bottom), V(0.255f * sw, bottom + 0.06f), V(0.2f * sw, 1.45f), V(0.13f * sw, 1.505f), V(0.072f, 1.545f) }, 0.74f);
             BackZ = Mathf.Max(BackZ, 0.275f * sw * 0.74f);
@@ -947,8 +951,11 @@ public partial class AdventurerFigure
         // Quiver across the back, its mouth over the right shoulder, with fletched arrows.
         void Quiver(Finish leather, Finish fletching)
         {
-            var k = Torso;
-            k.Push(new Vector3(0.07f * W, 1.17f, -BackZ - 0.06f), Quaternion.Euler(0, 0, -22));
+            // On the VRoid body it is a piece of its own, which the figure rests on the real back (as a sheathed weapon).
+            var k = Vroid ? QuiverKit = Kit(new Vector3(0, SpineY, 0)) : Torso;
+            // Higher on the VRoid back, clear of the hips: it hangs from the chest, and what reached the buttocks swung off them
+            // with every lean of the spine.
+            k.Push(new Vector3(0.07f * W, 1.17f + (Vroid ? VroidQuiverRise : 0f), -BackZ - 0.06f), Quaternion.Euler(0, 0, -22));
             Turn(k, leather, 0, 0, new[] { V(0.046f, -0.26f), V(0.052f, 0.19f), V(0.056f, 0.23f) });
             Turn(k, Metal(Gold), 0, 0, new[] { V(0.059f, 0.2f), V(0.059f, 0.235f) });
             for (int i = 0; i < 5; i++)

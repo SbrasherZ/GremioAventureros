@@ -352,10 +352,11 @@ namespace AdventurersGuild.Core
             r == null || r.LifeShare <= 0f || (maxHealth > 0f && health > LifeCost(r, maxHealth, lifeCostFactor));
 
         // What a skill's 100 % is worth before stat potency: for a magic focus, the full spell power without MagicBasicFactor;
-        // for a drawn weapon (bow, single-shot crossbow), one normal drawn arrow (CombatTuning.DrawnShotDamage); else the plain basic blow.
-        public static float BasePower(Loadout l) => l.IsMagic
+        // for a bow or single-shot crossbow, one normal shot with the ammunition loaded (CombatRules.ShotFactor; ammo is its
+        // AmmoTuning factor, wood when not told); else the plain basic blow.
+        public static float BasePower(Loadout l, float ammo = CombatTuning.DrawnShotDamage) => l.IsMagic
             ? l.MainDamage / CombatTuning.MagicBasicFactor
-            : CombatRules.Light(l, 0).Damage * (l.Draws ? CombatTuning.DrawnShotDamage : 1);
+            : CombatRules.Light(l, 0).Damage * CombatRules.ShotFactor(l, ammo);
 
         // Kinds of skill derived from recipe data (passives act on kinds, never on skill ids).
         public static bool IsHeavy(SkillRecipe r) => r.Motion == SkillMotion.Heavy;
@@ -431,12 +432,12 @@ namespace AdventurersGuild.Core
 
         // One hit's blow before stats and passives: BasePower × the recipe's %, with no element when Pure (else the recipe's
         // Element, or the weapon's own when Element is None).
-        public static Blow Blow(Loadout l, SkillRecipe r)
+        public static Blow Blow(Loadout l, SkillRecipe r, float ammo = CombatTuning.DrawnShotDamage)
         {
             var basic = CombatRules.Light(l, 0);
             var element = r.Pure ? Element.None : r.Element != Element.None ? r.Element : basic.Element;
             float share = r.Pure ? 0 : r.Element != Element.None ? 1 : basic.ElementShare;
-            return new Blow(HitDamage(BasePower(l), r), basic.Kind, element, share, basic.Reach, IsHeavy(r), 0);
+            return new Blow(HitDamage(BasePower(l, ammo), r), basic.Kind, element, share, basic.Reach, IsHeavy(r), 0);
         }
 
         // The status an elemental blow inflicts, or null for Element.None.

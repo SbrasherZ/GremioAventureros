@@ -1147,6 +1147,15 @@ public partial class AdventurerFigure : MonoBehaviour
             // Hats, hoods, mantles and belts too: on the procedural proxies they stayed behind when a clip leant the body.
             if (headBone != null) headPart.SetParent(headBone, true);
             if (chest != null) torsoPart.SetParent(chest, true);
+            if (t.QuiverKit != null && chest != null)
+            {
+                // The quiver: where the tailor hangs it, then rested on the back as it really is, strap side down.
+                quiver = Attach(t.QuiverKit, torso);
+                quiver.name = QuiverName;
+                quiver.localPosition = torsoPart.localPosition;
+                quiver.localScale = torsoPart.localScale;
+                quiver.SetParent(chest, true); // rested on the back at the first Equip, once the figure is whole (rigged, dressed)
+            }
             if (hipsBone != null) hipsPart.SetParent(hipsBone, true);
         }
 
@@ -1384,7 +1393,8 @@ public partial class AdventurerFigure : MonoBehaviour
                 var hold = WeaponModel.GripOf(w, carry == Carry.Upright); // where the hand closes, the same in every carry
                 grip = hold.Centre;
                 if (carry == Carry.Upright)
-                    want = Quaternion.AngleAxis(w.Family is WeaponFamily.DarkFocus or WeaponFamily.HolySymbol ? 180 : -90, Vector3.up);
+                    // A bow's string is on its +x: toward the archer, its back to the target (it was held the other way round).
+                    want = Quaternion.AngleAxis(w.Family is WeaponFamily.DarkFocus or WeaponFamily.HolySymbol ? 180 : w.Family == WeaponFamily.Bow ? 90 : -90, Vector3.up);
                 else if (carry == Carry.Forward)
                     want = Quaternion.AngleAxis(95, Vector3.right);
                 else if (carry == Carry.Book)

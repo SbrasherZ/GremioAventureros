@@ -160,6 +160,78 @@ namespace AdventurersGuild.Core
         public bool TopTuckedIn { get; set; }
         // The item slots of the action bar (keys 6-9): ids of consumables in this backpack.
         public readonly QuickBar QuickBar = new QuickBar();
+        // The quiver is the pack itself: ammunition stacks in the backpack, at most AmmoTuning.QuiverSize of each kind, and the
+        // material chosen per kind (a resource id; null: whatever is carried).
+        readonly string[] ammoChoice = new string[2];
+
+        public int AmmoCount(AmmoKind kind)
+        {
+            int total = 0;
+            foreach (var id in Ammo.Ids(kind)) total += CountResource(id);
+            return total;
+        }
+
+        // What a shot takes: the chosen material while it lasts, else the first one carried; null with none.
+        public string ChosenAmmo(AmmoKind kind)
+        {
+            string chosen = ammoChoice[(int)kind];
+            if (chosen != null && CountResource(chosen) > 0) return chosen;
+            foreach (var id in Ammo.Ids(kind))
+                if (CountResource(id) > 0) return id;
+            return null;
+        }
+
+        public bool ChooseAmmo(string id)
+        {
+            if (!(Ammo.KindOf(id) is AmmoKind kind) || CountResource(id) < 1) return false;
+            ammoChoice[(int)kind] = id;
+            return true;
+        }
+
+        // Moves the choice to the next material carried and returns it; null when there is no other.
+        public string CycleAmmo(AmmoKind kind)
+        {
+            var ids = Ammo.Ids(kind);
+            string now = ChosenAmmo(kind);
+            int start = now == null ? -1 : IndexOf(ids, now);
+            for (int i = 1; i < ids.Count; i++)
+            {
+                string id = ids[(start + i) % ids.Count];
+                if (CountResource(id) < 1) continue;
+                ammoChoice[(int)kind] = id;
+                return id;
+            }
+            return null;
+        }
+
+        static int IndexOf(System.Collections.Generic.IReadOnlyList<string> list, string id)
+        {
+            for (int i = 0; i < list.Count; i++)
+                if (list[i] == id) return i;
+            return -1;
+        }
+
+        public string[] AmmoChoices => (string[])ammoChoice.Clone();
+
+        // From a save: ids that are not ammunition of that kind are dropped.
+        public void LoadAmmoChoices(System.Collections.Generic.IReadOnlyList<string> ids)
+        {
+            for (int k = 0; k < ammoChoice.Length; k++)
+                ammoChoice[k] = ids != null && k < ids.Count && Ammo.KindOf(ids[k]) == (AmmoKind)k ? ids[k] : null;
+        }
+
+        // StarterAmmo wooden arrows or bolts for the weapon in hand (carried: in the backpack too), unless some are carried already.
+        public void GrantStarterAmmo(bool carried = false)
+        {
+            void For(GearItem item)
+            {
+                if (item?.Weapon != null && Ammo.KindFor(item.Weapon.Family) is AmmoKind kind && AmmoCount(kind) == 0)
+                    AddResource(Ammo.Ids(kind)[0], AmmoTuning.StarterAmmo);
+            }
+            For(MainHand);
+            if (carried)
+                foreach (var item in (GearItem[])Backpack.Clone()) For(item);
+        }
 
         public int FreeCells
         {
@@ -201,6 +273,7 @@ namespace AdventurersGuild.Core
             for (int i = 0; i < Backpack.Length; i++)
                 if (Backpack[i] != null && Backpack[i].Kind == GearKind.Resource && Backpack[i].ResourceId == resourceId)
                     room += GearTuning.StackMax - Backpack[i].Count;
+            if (Ammo.KindOf(resourceId) is AmmoKind kind) room = Math.Min(room, Math.Max(0, AmmoTuning.QuiverSize - AmmoCount(kind)));
             return room;
         }
 
@@ -208,6 +281,7 @@ namespace AdventurersGuild.Core
         public int AddResource(string resourceId, int count, Rarity rarity = Rarity.Common)
         {
             if (string.IsNullOrEmpty(resourceId) || count < 1) return 0;
+            if (Ammo.IsAmmo(resourceId)) count = Math.Min(count, RoomFor(resourceId)); // the quiver's limit
             int left = count;
             for (int i = 0; i < Backpack.Length && left > 0; i++)
             {
@@ -460,6 +534,7 @@ namespace AdventurersGuild.Core
             GloveSides = 0;
             TopTuckedIn = false;
             QuickBar.ClearAll();
+            Array.Clear(ammoChoice, 0, ammoChoice.Length);
         }
 
         // Shirt, trousers and boots: separate garments the Boss starts with and may take off or swap (author, 2026-11-26).

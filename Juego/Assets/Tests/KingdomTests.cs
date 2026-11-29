@@ -706,7 +706,7 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void KingdomAndGuildNameSurviveSaveRoundTripAndOldSavesMigrateToNoneAndDefaultName()
         {
-            Assert.AreEqual(62, SaveFormat.Version); // 62: quick bar (GearData.QuickBar)
+            Assert.AreEqual(63, SaveFormat.Version); // 63: ammunition (GearData.AmmoChoice)
 
             foreach (var info in Kingdoms.Playable)
             {

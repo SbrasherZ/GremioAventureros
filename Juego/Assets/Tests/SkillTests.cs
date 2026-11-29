@@ -154,11 +154,11 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void ADrawnWeaponsSkillPowerCountsTheDraw()
         {
-            foreach (var f in new[] { WeaponFamily.Bow, WeaponFamily.Crossbow })
-            {
-                var l = Plain(f);
-                Assert.AreEqual(CombatRules.Light(l, 0).Damage * CombatTuning.DrawnShotDamage, SkillRules.BasePower(l), 1e-4, $"{f}: 100 % is one drawn arrow");
-            }
+            var bow = Plain(WeaponFamily.Bow);
+            Assert.AreEqual(CombatRules.Light(bow, 0).Damage * CombatTuning.DrawnShotDamage, SkillRules.BasePower(bow), 1e-4, "bow: 100 % is one drawn wooden arrow");
+            // A single-shot crossbow is no longer drawn (2026-11-28): 100 % is one bolt, the bigger blow of its reload.
+            var crossbow = Plain(WeaponFamily.Crossbow);
+            Assert.AreEqual(CombatRules.Light(crossbow, 0).Damage * CombatRules.ShotFactor(crossbow), SkillRules.BasePower(crossbow), 1e-4, "crossbow: 100 % is one bolt");
             foreach (var f in new[] { WeaponFamily.RepeatingCrossbow, WeaponFamily.Sword })
             {
                 var l = Plain(f);

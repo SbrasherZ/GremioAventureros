@@ -63,6 +63,7 @@ namespace AdventurersGuild.Core
                 var (main, off) = ClassGuide.StarterWeapons(c);
                 PlayerGear.MainHand = GearItem.OfWeapon(main);
                 if (off != null) PlayerGear.OffHand = GearItem.OfWeapon(off);
+                PlayerGear.GrantStarterAmmo(); // a Marksman's first arrows
             }
             var me = PlayerAdventurer;
             if (me != null) // adventurer mode: that guild member takes the class and its own copy of the weapons

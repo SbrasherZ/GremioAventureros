@@ -105,7 +105,8 @@ namespace AdventurersGuild.Core
             if (!string.IsNullOrEmpty(id) && Listings.ContainsKey(id)) return ResourceUse.Shop;
             return Uses.TryGetValue(id, out var u) && u == ResourceUse.NotBought ? ResourceUse.NotBought : ResourceUse.Crown;
         }
-        public int BuyPrice(Resource r) => Math.Max(1, PriceToday(r) * BuyShare / 100);
+        // Ammunition is never bought back for more than the Crown sells it at: no buying low from one to sell to the other.
+        public int BuyPrice(Resource r) => Math.Max(1, Math.Min(PriceToday(r) * BuyShare / 100, Ammo.IsAmmo(r.Id) ? ShowcaseCrownCost(r) : int.MaxValue));
         public void SetBuyShare(int percent) => BuyShare = Math.Clamp(percent, MinBuyShare, MaxBuyShare);
 
         public void SetUse(string id, ResourceUse use)

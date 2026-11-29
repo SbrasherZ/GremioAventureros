@@ -35,7 +35,48 @@ public sealed partial class ArenaPlayer : MonoBehaviour
     public Camera View { get; private set; }
     public FirstPersonRig Rig { get; private set; }
     public Loadout Loadout { get; private set; }
-    public Magazine Magazine { get; private set; } // the bolts of a repeating crossbow; null for everything else
+    // The bolts of a repeating crossbow, or the one bolt of a single-shot crossbow (loaded again after each shot, walking slowly); null for everything else.
+    public Magazine Magazine { get; private set; }
+    // Arrows or bolts for a bow or crossbow (Core/Ammo.cs): the Boss's own pack, or endless wooden ones for a loadout picked in
+    // the arena (free arena, tests); null for everything else.
+    public Quiver Quiver { get; private set; }
+    readonly System.Random ammoRng = new System.Random();
+    float nextNoAmmoNote;
+    int AmmoLeft => Quiver?.Count ?? int.MaxValue;
+    bool LoadsBolt => Loadout.MainProfile.Family == WeaponFamily.Crossbow;
+    // What a deliberate shot is worth over the plain basic with the ammunition loaded (CombatRules.ShotFactor).
+    float AmmoFactor => Quiver?.DamageFactor ?? CombatTuning.DrawnShotDamage;
+    public float ShotFactor => CombatRules.ShotFactor(Loadout, AmmoFactor);
+
+    void NoAmmo()
+    {
+        if (Time.time < nextNoAmmoNote) return;
+        nextNoAmmoNote = Time.time + 1f;
+        Note?.Invoke(Quiver.Kind == AmmoKind.Arrow ? "sin flechas" : "sin virotes");
+    }
+
+    // One arrow or bolt leaves the pack; the guild is told (it boots again from its save).
+    void SpendAmmo()
+    {
+        string id = Quiver?.Take();
+        if (id != null && !Quiver.Endless) ArenaBootstrap.AmmoSpent(id, 1);
+    }
+
+    // The next material carried (key N in the arena).
+    public string CycleAmmo() => Quiver == null || Quiver.Endless ? null : Quiver.Cycle();
+
+    // The fight is over (or the arena is left): half of what was shot comes back to the pack, by chance.
+    public void RecoverAmmo()
+    {
+        if (Quiver == null || Quiver.ShotCount == 0 || !Alive) return;
+        int total = 0;
+        foreach (var (id, count) in Quiver.Recover(ammoRng))
+        {
+            ArenaBootstrap.AmmoSpent(id, -count);
+            total += count;
+        }
+        Note?.Invoke($"recuperas {total} {(Quiver.Kind == AmmoKind.Arrow ? "flechas" : "virotes")}");
+    }
     public StatBlock Stats { get; private set; } = StatBlock.Reference();
     // Vigor is stamina in code (shown on screen as "resistencia"); SkillVigor is the skill resource (shown as "vigor").
     public Vigor Vigor { get; private set; }
@@ -212,12 +253,17 @@ public sealed partial class ArenaPlayer : MonoBehaviour
         if (Loadout != null) { Body.OnEquip(Loadout); Body.SetSheathed(!Sheath.InHand); }
     }
 
-    public void Equip(Loadout l)
+    // ammo: the pack the arrows or bolts come from (the Boss's own); null: endless wooden ones.
+    public void Equip(Loadout l, BossGear ammo = null)
     {
+        RecoverAmmo();
         Loadout = l;
         Sheet.Add(HiddenStat.PhysicalDefence, DefenceRules.Defence(l.Armour, l.ArmourTier, false), StatSources.ArmourSource);
         Sheet.Add(HiddenStat.MagicalDefence, DefenceRules.Defence(l.Armour, l.ArmourTier, true), StatSources.ArmourSource);
-        Magazine = l.MainProfile.Magazine > 0 ? new Magazine(l.MainProfile.Magazine, l.MainProfile.Reload) : null;
+        Quiver = Ammo.KindFor(l.MainProfile.Family) is AmmoKind kind ? new Quiver(kind, ammo) : null;
+        Magazine = l.MainProfile.Magazine > 0 ? new Magazine(l.MainProfile.Magazine, l.MainProfile.Reload)
+            : LoadsBolt ? new Magazine(1, CombatRules.CrossbowReload(l.Main)) : null;
+        Magazine?.Refill(AmmoLeft);
         if (l.MainProfile.Family == WeaponFamily.Gauntlets) Sheath.DrawNow(); // worn, never put away
         Rig.Equip(l);
         if (Body) { Body.OnEquip(l); Body.SetSheathed(!Sheath.InHand); }
@@ -234,7 +280,7 @@ public sealed partial class ArenaPlayer : MonoBehaviour
     {
         var l = gear?.ToLoadout();
         if (l == null) return false;
-        Equip(l);
+        Equip(l, gear);
         Sheet.RemoveSource(StatSources.ArmourSource);
         Sheet.Add(HiddenStat.PhysicalDefence, gear.PhysicalDefence, StatSources.ArmourSource);
         Sheet.Add(HiddenStat.MagicalDefence, gear.MagicalDefence, StatSources.ArmourSource);
@@ -382,7 +428,7 @@ public sealed partial class ArenaPlayer : MonoBehaviour
         SkillVigor.Refill();
         Mana.Refill();
         Ki.Reset(Passives.StartingKi, Time.timeAsDouble);
-        Magazine?.Refill();
+        Magazine?.Refill(AmmoLeft);
         Skills.Reset();
         pulses.Clear();
         Passives.Reset();
@@ -431,7 +477,7 @@ public sealed partial class ArenaPlayer : MonoBehaviour
         SkillVigor.Refill();
         Mana.Refill();
         Ki.Reset(Passives.StartingKi, Time.timeAsDouble);
-        Magazine?.Refill();
+        Magazine?.Refill(AmmoLeft);
         Statuses.Clear();
         EndRestImmediate();
     }
@@ -616,7 +662,16 @@ public sealed partial class ArenaPlayer : MonoBehaviour
         TickPulses(dt);
         TickConsumable(dt);
         // Reload speed means the same on a magazine as on a draw: the sheet, Frío and Carcaj Ligero (decision D6).
-        if (Magazine != null && Magazine.Tick(dt * Sheet.ReloadSpeedFactor * Statuses.AttackSpeedFactor * QuiverFactor)) Note?.Invoke($"cargador lleno: {Magazine.Loaded} virotes");
+        // A single-shot crossbow's reload also takes what quickens a bow's draw (DrawSpeed), so the two keep the same damage per second.
+        if (Magazine != null)
+        {
+            if (AmmoLeft > 0) Magazine.StartReload(); // empty and idle: bolts came back
+            float pace = Sheet.ReloadSpeedFactor * Statuses.AttackSpeedFactor * QuiverFactor
+                * (LoadsBolt ? StatRules.DrawSpeedFactor(Stats) * Loadout.Speed / Loadout.Main.Traits.Speed : 1);
+            if (Magazine.Tick(dt * pace, AmmoLeft))
+                Note?.Invoke(Magazine.Loaded == 0 ? "sin virotes" : LoadsBolt ? "ballesta cargada" : $"cargador lleno: {Magazine.Loaded} virotes");
+        }
+        if (Quiver != null && Quiver.ShotCount > 0 && !alert) RecoverAmmo();
 
         // Statuses: burns and poison hurt; a shock stuns for an instant.
         float dot = Statuses.Tick(dt, HorizontalSpeed > 0.5f || Attacking);
@@ -872,6 +927,12 @@ public sealed partial class ArenaPlayer : MonoBehaviour
         bool aim = mouse.rightButton.isPressed;
         var left = mouse.leftButton;
         if (!aim) arrowSpent = false;
+        if (Quiver.Empty) // nothing to nock
+        {
+            if (left.wasPressedThisFrame || mouse.rightButton.wasPressedThisFrame) NoAmmo();
+            if (Current == Action.Charge) Reset(Action.Idle);
+            return;
+        }
         if (left.wasPressedThisFrame && !aim) Note?.Invoke("tensa primero (clic derecho)");
         if (Current == Action.Charge && !aim) { Moved?.Invoke(PlayerMove.Feint); Reset(Action.Idle); return; }
         if (Current == Action.Idle && aim && !arrowSpent) { Reset(Action.Charge); Moved?.Invoke(PlayerMove.ChargeStart); }
@@ -880,26 +941,30 @@ public sealed partial class ArenaPlayer : MonoBehaviour
         if (overdraw && !left.isPressed) Loose(now);
     }
 
-    // The draw was the wind-up: the arrow leaves at once, harder for the slow pace (CombatTuning.DrawnShotDamage).
+    // The draw was the wind-up: the arrow leaves at once, harder for the slow pace by its material (ShotFactor).
     void Loose(double now)
     {
         arrowSpent = true;
         if (!CanSwing) { Reset(Action.Idle); Note?.Invoke("sin resistencia"); return; }
+        float shot = ShotFactor; // before the arrow leaves the quiver: the last one of a material changes what is loaded
         bool charged = ChargeLevel > 0;
         if (charged) Release(now);
         else StartSwing(0, now);
         Progress = charged ? CombatTuning.HeavyHitAt : CombatTuning.LightHitAt;
-        pendingBlow = pendingBlow.Times(CombatTuning.DrawnShotDamage);
+        pendingBlow = pendingBlow.Times(shot);
     }
 
     void StartSwing(int step, double now)
     {
         if (!CanSwing) { Note?.Invoke("sin resistencia"); return; }
+        if (Quiver != null && Quiver.Empty) { NoAmmo(); return; }
+        float shot = ShotFactor; // before the bolt leaves the quiver
         if (Magazine != null)
         {
             if (!Magazine.Fire()) return; // reloading: the click is lost
-            if (Magazine.Reloading) Note?.Invoke($"cargador vacío: recargando ({Magazine.ReloadTime:0.0} s)");
+            if (Magazine.Reloading && !LoadsBolt) Note?.Invoke($"cargador vacío: recargando ({Magazine.ReloadTime:0.0} s)");
         }
+        SpendAmmo();
         float cost = CombatRules.LightVigorCost(Loadout);
         if (cost > 0) Vigor.Spend(cost, now); // a spend of 0 (magic focus) must not hold back regeneration
         Passives.Fought(now);
@@ -914,6 +979,8 @@ public sealed partial class ArenaPlayer : MonoBehaviour
         Swung?.Invoke(pendingBlow.Hand, false);
         Moved?.Invoke(Loadout.IsRanged ? PlayerMove.Shot : PlayerMove.Basic);
         AimAssist(pendingBlow.Reach);
+        // A crossbow's bolt was loaded beforehand: it leaves at the click, with the bigger blow of its slow reload.
+        if (LoadsBolt) { pendingBlow = pendingBlow.Times(shot); Progress = CombatTuning.LightHitAt; }
         arena.Fx.Whoosh(0.9f + 0.1f * ComboStep);
         if (!Loadout.IsRanged) arena.Fx.SwingArc(transform.position, Forward, pendingBlow.Reach, Loadout.MainProfile.Family, ComboStep, false, Loadout.IsTwoHanded, actionLength * CombatTuning.LightHitAt);
     }
@@ -925,6 +992,7 @@ public sealed partial class ArenaPlayer : MonoBehaviour
         int level = Mathf.Max(1, ChargeLevel);
         float cost = magic ? CombatRules.HeavyManaCost(Loadout, level) : CombatRules.HeavyVigorCost(Loadout, level);
         if (cost > 0) (magic ? Mana : Vigor).Spend(cost, now);
+        SpendAmmo(); // a bow's charged arrow (Loose)
         Passives.Fought(now);
         CombatAlert.RecordCombat(now);
         MarkCombatNoise();
@@ -1496,7 +1564,7 @@ public sealed partial class ArenaPlayer : MonoBehaviour
     }
 
     // One hit's blow: Core builds it from BasePower × the recipe's % (with Pure or weapon element), then stats and passives.
-    Blow SkillBlow(SkillRecipe r, SkillUse use = null) => WithStats(SkillRules.Blow(Loadout, r))
+    Blow SkillBlow(SkillRecipe r, SkillUse use = null) => WithStats(SkillRules.Blow(Loadout, r, AmmoFactor))
         .Times((SkillRules.IsHeavy(r) ? Passives.HeavySkillFactor : 1)
             * Passives.SkillKiDamageFactor(kiAtCast)
             * Passives.LifeCostSkillDamageFactor(r)
@@ -1541,7 +1609,7 @@ public sealed partial class ArenaPlayer : MonoBehaviour
     }
 
     // One hit's heal scaled with Wisdom potency, crits and Manos Tibias, mirroring SkillBlow.
-    float SkillHeal(SkillRecipe r, SkillUse use = null) => HealScaled(SkillRules.HitHeal(SkillRules.BasePower(Loadout), r), use);
+    float SkillHeal(SkillRecipe r, SkillUse use = null) => HealScaled(SkillRules.HitHeal(SkillRules.BasePower(Loadout, AmmoFactor), r), use);
 
     float HealScaled(float baseHeal, SkillUse use)
     {
@@ -1556,7 +1624,7 @@ public sealed partial class ArenaPlayer : MonoBehaviour
     // share of healing power (scaled like a heal: Wisdom, crit, Manos Tibias).
     void RaiseBarrier(ArenaEnemy ally, SkillRecipe r, SkillUse use)
     {
-        float healPower = r.Has(SkillEffectKind.Barrier) ? HealScaled(SkillRules.BasePower(Loadout), use) : 0f;
+        float healPower = r.Has(SkillEffectKind.Barrier) ? HealScaled(SkillRules.BasePower(Loadout, AmmoFactor), use) : 0f;
         float points = SkillRules.BarrierPoints(r, Mana.Max, healPower);
         string skillName = DisplayText.Skill(r);
         bool up = ally ? ally.Shield(points, r.Duration, "Jefe") : Shield(points, r.Duration);
@@ -2237,6 +2305,7 @@ public sealed partial class ArenaPlayer : MonoBehaviour
             float factor = Blocking ? 0.5f
                 : Cast is { Preparing: true } ? Passives.PrepMoveFactor(SkillRules.IsMagic(Cast.Recipe) ? Passives.OpenChannelFactor : baseFactor)
                 : baseFactor;
+            if (LoadsBolt && Magazine.Reloading) factor = Mathf.Min(factor, AmmoTuning.ReloadWalkFactor); // loading the crossbow
             var dir = Quaternion.Euler(0, yaw, 0) * new Vector3(input.x, 0, input.y).normalized;
             // Impulso: the best of the enemies whose back the run points at.
             float momentum = 1;

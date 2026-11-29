@@ -22,10 +22,8 @@ public partial class AdventurerFigure
     const float HipBladeTilt = 26f;          // degrees a hip scabbard trails back from straight down, at least
     const float HipBladeMaxTilt = 72f;       // and at most, for a blade longer than the leg
     const float HipBladeFloor = 0.14f;       // m the scabbard's end stays over the floor
-    const float DaggerAcross = 0.065f;       // figure units from the spine to a reversed dagger's guard
-    const float DaggerAboveSpine = 0.04f;    // figure units over the spine bone: the small of the back
-    const float DaggerLean = 38f;            // degrees the reversed sheath leans, grip down and out to its hand
-    const float DaggerStack = 0.024f;        // m the second dagger sits behind the first where they cross
+    const float DaggerAboveBelt = 0.02f;     // figure units over the belt line: daggers lie across the waist behind
+    const float DaggerBetween = 0.004f;      // m between two daggers lying one over the other
     const float BackBelowShoulder = 0.2f;    // figure units under the shoulders: the middle of what is slung on the back
     const float BackShaftAcross = 0.08f;     // figure units from the spine toward the drawing shoulder for a shaft: its head clears the person's
     const float ShieldOverShoulder = 0.04f;  // m a slung shield's rim rises over the shoulders
@@ -34,7 +32,8 @@ public partial class AdventurerFigure
     const float BackBladeTurn = 145f;        // degrees about the forward axis: a greatsword's grip over the drawing shoulder, point down
     const float BackShaftTurn = -24f;        // a shaft: head up over the drawing shoulder
     const float BackBowTurn = 32f;           // a bow, as it has always been slung
-    const float BackCrossbowTurn = 152f;     // a crossbow: stock up at the shoulder
+    const float BackCrossbowTurn = -20f;     // a crossbow: prod up across the shoulder blades, stock down (never upside down)
+    const float CrossbowBelowShoulder = 0.02f; // m its prod stays under the shoulders, clear of the head
     const float GestureElbowBias = 0.02f;    // as ElbowDownBias, toward the gesture's own elbow side
 
     float fitHipHalf, fitHipBackZ, fitHipFrontZ, fitLumbarBackZ, fitUpperBackZ, fitHipsY, fitSpineY, fitShoulderY; // figure units, model space, at rest
@@ -84,6 +83,8 @@ public partial class AdventurerFigure
         mounts[0] = mounts[1] = null;
     }
 
+
+
     // The weapon in its sheath or in the hand, at once (the middle of the gesture). Same weapons, built again in their place.
     public void SetSheathed(bool value)
     {
@@ -123,6 +124,7 @@ public partial class AdventurerFigure
 
     void BuildMounts(Weapon main, Weapon off)
     {
+        if (quiver && !quiverRested) { Settle(quiver, 1f, true, null); quiverRested = true; }
         for (int slot = 0; slot < 2; slot++)
         {
             var w = slot == 0 ? main : off;
@@ -137,8 +139,6 @@ public partial class AdventurerFigure
 
             var probe = WeaponModel.Create(w);
             var b = LocalBounds(probe);
-            probe.SetActive(false);
-            DestroyNow(probe);
             float thick = Mathf.Max(Mathf.Abs(b.min.z), Mathf.Abs(b.max.z));
             float relief = (plated ? SheathPlateRelief : SheathClothRelief) + SheathGap;
             float hand = slot == 0 ? 1f : -1f;
@@ -172,11 +172,16 @@ public partial class AdventurerFigure
                     break;
                 }
                 case SheathSpot.LowBack:
-                    bone = SheathBone.Spine;
-                    at = new Vector3(hand * DaggerAcross, fitSpineY + DaggerAboveSpine, fitLumbarBackZ - (relief + thick + (slot == 1 ? DaggerStack : 0f)) / scale);
-                    pivot = Vector3.zero;
-                    turn = Frame(new Vector3(-hand * Mathf.Sin(DaggerLean * Mathf.Deg2Rad), Mathf.Cos(DaggerLean * Mathf.Deg2Rad), 0), Vector3.back);
+                {
+                    // Across the waist behind, flat on the back, the grip out to the hand that draws it; two lie one over the
+                    // other and opposite ways (author's drawing, 2026-11-28).
+                    float half = Mathf.Max(b.extents.x * 0.6f, w.Width * 0.5f + 0.012f) + DaggerBetween * 0.5f;
+                    bone = SheathBone.Hips;
+                    at = new Vector3(0, beltY + DaggerAboveBelt + (otherSpot == SheathSpot.LowBack ? hand * half / scale : 0f), fitLumbarBackZ - (relief + thick) / scale);
+                    pivot = b.center;
+                    turn = Frame(new Vector3(-hand, 0, 0), Vector3.back);
                     break;
+                }
                 case SheathSpot.Belt:
                 {
                     bool wand = w.Family == WeaponFamily.Wand;
@@ -213,29 +218,14 @@ public partial class AdventurerFigure
                     float behind = relief + b.extents.z + (slot == 1 && otherSpot == SheathSpot.Back ? BackSecondOut : 0f);
                     at = new Vector3(angle == BackShaftTurn ? hand * BackShaftAcross : 0f, fitShoulderY - BackBelowShoulder, fitUpperBackZ - behind / scale);
                     if (w.Family == WeaponFamily.Shield) at.y = fitShoulderY + (ShieldOverShoulder - b.extents.y) / scale; // its rim under the neck
+                    if (angle == BackCrossbowTurn) at.y = fitShoulderY - (CrossbowBelowShoulder + b.extents.y * Mathf.Cos(angle * Mathf.Deg2Rad)) / scale;
                     pivot = b.center;
                     turn = Quaternion.AngleAxis(angle * hand, Vector3.forward);
-                    // What reaches down past the hips leans back over them, its upper end still on the shoulder blades.
-                    float low = float.MaxValue, high = float.MinValue;
-                    for (int c = 0; c < 8; c++)
-                    {
-                        float y = (turn * Vector3.Scale(b.extents, new Vector3((c & 1) * 2 - 1, (c >> 1 & 1) * 2 - 1, (c >> 2 & 1) * 2 - 1))).y;
-                        low = Mathf.Min(low, y);
-                        high = Mathf.Max(high, y);
-                    }
-                    float hipsUnder = (fitHipsY - (fitShoulderY - BackBelowShoulder)) * scale; // m from the back's middle down to the hips (negative)
-                    float over = (fitUpperBackZ - fitHipBackZ) * scale + SheathSkirtRelief;      // m the buttocks stand behind the upper back
-                    if (low < hipsUnder + 0.1f && over > 0f)
-                    {
-                        float lean = Mathf.Atan2(over, -hipsUnder);
-                        turn = Quaternion.AngleAxis(lean * Mathf.Rad2Deg, Vector3.right) * turn;
-                        at.z -= Mathf.Min(high, 0.25f) * Mathf.Sin(lean) / scale; // the upper end comes forward by the lean: back out by that much
-                    }
                     break;
                 }
             }
             var parent = sheathBones[(int)bone];
-            if (!parent) continue;
+            if (!parent) { DestroyNow(probe); continue; }
             var mount = new GameObject("Enfundada").transform;
             mount.SetParent(parent, false);
             mount.localRotation = Quaternion.Inverse(sheathBoneRest[(int)bone]) * turn;
@@ -244,12 +234,85 @@ public partial class AdventurerFigure
             mounts[slot] = mount;
             mountGrip[slot] = w.Family == WeaponFamily.Shield ? b.center : WeaponModel.GripOf(w, Sheath.SpotOf(w) == SheathSpot.Back && w.Family != WeaponFamily.Sword).Centre;
             sheaths.Add(mount.gameObject);
-            var fitting = WeaponModel.SheathFor(w);
-            if (fitting == null) continue;
-            Flatten(fitting);
-            fitting.transform.SetParent(mount, false);
+            var fitting = WeaponModel.SheathFor(w, SheathFit.SampleMeshes(probe.transform));
+            if (fitting != null)
+            {
+                Flatten(fitting);
+                fitting.transform.SetParent(mount, false);
+            }
+            // Rest it on the real surface (skin, cloth or plate), once per weapon and outfit: the pose it is measured in is the
+            // one the figure stands in when it is first equipped.
+            // shortcut: a first equip in the middle of a bent pose fits that pose; measure at rest if that ever shows.
+            if (settled[slot].weapon == w && settled[slot].other == other)
+            {
+                mount.localPosition = settled[slot].position;
+                mount.localRotation = settled[slot].rotation;
+            }
+            else
+            {
+                probe.transform.SetParent(mount, false);
+                Settle(mount, spot == SheathSpot.Back ? 1f : -1f, spot is SheathSpot.Back or SheathSpot.HipRing, Under(slot));
+                settled[slot] = (w, other, mount.localPosition, mount.localRotation);
+                if (slot == 0)
+                {
+                    firstStowed = SheathFit.SampleMeshes(mount);
+                    for (int k = 0; k < firstStowed.Count; k++) firstStowed[k] = mount.TransformPoint(firstStowed[k]);
+                }
+            }
+            probe.SetActive(false);
+            DestroyNow(probe);
         }
     }
+
+    readonly (Weapon weapon, Weapon other, Vector3 position, Quaternion rotation)[] settled = new (Weapon, Weapon, Vector3, Quaternion)[2];
+    List<Vector3> firstStowed; // world points of the main hand's stowed weapon: the off hand's rests on it too
+    public const string QuiverName = "Carcaj";
+    bool quiverRested;
+    Transform quiver;          // a Marksman's quiver, rested on the back at Build: what goes on the back rests on it too
+
+    // What a slot's weapon lies on besides the body (world points): the quiver, and the main hand's weapon under the off hand's.
+    List<Vector3> Under(int slot)
+    {
+        var under = slot == 1 && firstStowed != null ? new List<Vector3>(firstStowed) : new List<Vector3>();
+        if (quiver)
+            foreach (var p in SheathFit.SampleMeshes(quiver)) under.Add(quiver.TransformPoint(p));
+        return under.Count > 0 ? under : null;
+    }
+
+    // Moves the mount along its own z (and leans it about its x, for what lies along the back or the thigh) until the nearest
+    // point of the weapon and its fitting is SheathFit.Rest off the surface, both ends as near as the shape allows.
+    void Settle(Transform mount, float side, bool lean, List<Vector3> also)
+    {
+        var weapon = SheathFit.SampleMeshes(mount);
+        if (weapon.Count == 0) return;
+        var around = new Bounds(mount.TransformPoint(weapon[0]), Vector3.zero);
+        foreach (var p in weapon) around.Encapsulate(mount.TransformPoint(p));
+        around.Expand(SettleReach * 2f);
+        var surface = SheathFit.Surface(this, around);
+        if (also != null) surface.AddRange(also);
+        // Only what lies over or under the weapon can touch it: the rest of the body is dropped once.
+        var footprint = new Bounds(weapon[0], Vector3.zero);
+        foreach (var p in weapon) footprint.Encapsulate(p);
+        footprint.Expand(new Vector3(SettleReach, SettleReach, 100f));
+        var first = mount.worldToLocalMatrix;
+        surface.RemoveAll(p => !footprint.Contains(first.MultiplyPoint3x4(p)));
+        var local = new List<Vector3>(surface.Count);
+        for (int pass = 0; pass < 6; pass++)
+        {
+            var toMount = mount.worldToLocalMatrix;
+            local.Clear();
+            foreach (var p in surface) local.Add(toMount.MultiplyPoint3x4(p));
+            if (!SheathFit.Gaps(local, weapon, side, out float min, out float top, out float topY, out float bottom, out float bottomY)) return;
+            if (lean && pass % 2 == 0 && pass < 4 && top < 1f && bottom < 1f && topY - bottomY > SettleLeanSpan)
+                mount.rotation *= Quaternion.AngleAxis(Mathf.Clamp(Mathf.Atan2(top - bottom, topY - bottomY) * Mathf.Rad2Deg * side, -SettleLeanMax, SettleLeanMax), Vector3.right);
+            else
+                mount.position += mount.rotation * new Vector3(0, 0, side * (min - SheathFit.Rest));
+        }
+    }
+
+    const float SettleReach = 0.15f;    // m round the weapon within which the body is looked at
+    const float SettleLeanSpan = 0.12f; // m between the two points a weapon rests on before it is leaned onto both
+    const float SettleLeanMax = 25f;    // degrees per pass
 
     void Stow(Weapon w, int slot)
     {

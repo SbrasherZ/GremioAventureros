@@ -20,12 +20,17 @@ public partial class GuildBootstrap
     // keeps the order it was given there, and each companion loses the potions it drank.
     void CollectOutingConsumables()
     {
-        bool any = ArenaBootstrap.PendingConsumed.Count > 0 || ArenaBootstrap.PendingQuickBar != null || ArenaBootstrap.PendingCompanionPotions.Count > 0;
+        bool any = ArenaBootstrap.PendingAmmo.Count > 0 || ArenaBootstrap.PendingConsumed.Count > 0 || ArenaBootstrap.PendingQuickBar != null || ArenaBootstrap.PendingCompanionPotions.Count > 0;
         if (!any || guild == null) return;
         foreach (var id in ArenaBootstrap.PendingConsumed)
         {
             var def = Consumables.Find(id);
             if (ConsumableRules.Spend(def, guild.PlayerGear, guild.PlayerStorage)) ConsumableRules.ApplyNeeds(def, guild.PlayerAdventurer);
+        }
+        foreach (var pair in ArenaBootstrap.PendingAmmo) // arrows and bolts shot and not recovered
+        {
+            int gone = Mathf.Min(pair.Value, guild.PlayerGear.CountResource(pair.Key));
+            if (gone > 0) guild.PlayerGear.RemoveResourceUnits(pair.Key, gone);
         }
         if (ArenaBootstrap.PendingQuickBar != null) guild.PlayerGear.QuickBar.Load(ArenaBootstrap.PendingQuickBar);
         var me = guild.PlayerAdventurer;

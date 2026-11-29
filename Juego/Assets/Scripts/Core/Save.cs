@@ -136,6 +136,7 @@ namespace AdventurersGuild.Core
         public int GloveSides; // Version 48: the same for the gloves
         public bool TopTuckedIn; // Version 47: the uniform top tucked in; false (worn over) when missing
         public List<string> QuickBar; // Version 62: item ids of the action bar's item slots (null: an empty slot); empty when missing
+        public List<string> AmmoChoice; // Version 63: the ammunition chosen per AmmoKind (resource ids; null: whatever is carried)
     }
 
     public class CaseData
@@ -460,7 +461,9 @@ namespace AdventurersGuild.Core
         //     older saves start Wheat at 0, unlocked main jobs at their level's base experience (0 for level 1), and move
         //     the player character's Bread into PlayerGear (on Restore).
         // 62: the action bar's item slots (GearData.QuickBar); older saves start with an empty bar.
-        public const int Version = 62;
+        // 63: ammunition (GearData.AmmoChoice; arrows and bolts are backpack resources); older saves whose player carries a
+        //     bow or crossbow get AmmoTuning.StarterAmmo wooden ones in a free backpack cell.
+        public const int Version = 63;
         const int OldDisplayCaseMaxLevel = 3;
         static int OldDisplayCaseUpgradeCost(int level) => Guild.Cost(Building.DisplayCase) * 2 * level;
         static readonly CellRect OldReception = new CellRect(-6, -4, 6, 4);
@@ -775,6 +778,21 @@ namespace AdventurersGuild.Core
                     if (a != null) { a.Wheat = 0; a.MainJobExperience = null; }
             }
             if (data.Version < 62 && data.PlayerGear != null) data.PlayerGear.QuickBar = null;
+            if (data.Version < 63 && data.PlayerGear != null)
+            {
+                var gear = data.PlayerGear;
+                gear.AmmoChoice = null;
+                var pack = gear.Backpack ??= new List<GearItemData>();
+                var carried = new List<GearItemData>(pack) { gear.MainHand };
+                foreach (AmmoKind kind in Enum.GetValues(typeof(AmmoKind)))
+                {
+                    if (!carried.Exists(i => i?.Weapon != null && Ammo.KindFor(i.Weapon.Family) == kind)) continue;
+                    var ammo = new GearItemData { Kind = GearKind.Resource, ResourceId = Ammo.Ids(kind)[0], Count = AmmoTuning.StarterAmmo, Rarity = Rarity.Common };
+                    int free = pack.IndexOf(null); // a full pack gets none: nowhere to put them
+                    if (free >= 0) pack[free] = ammo;
+                    else if (pack.Count < BossGear.BackpackSize) pack.Add(ammo);
+                }
+            }
             data.Version = Version;
             return data;
         }
@@ -1206,6 +1224,7 @@ namespace AdventurersGuild.Core
                 g.PlayerGear.GloveSides = d.PlayerGear.GloveSides is >= 0 and <= 2 ? d.PlayerGear.GloveSides : 0;
                 g.PlayerGear.TopTuckedIn = d.PlayerGear.TopTuckedIn; // missing (older than 47): false, worn over
                 g.PlayerGear.QuickBar.Load(d.PlayerGear.QuickBar); // missing (older than 62): empty
+                g.PlayerGear.LoadAmmoChoices(d.PlayerGear.AmmoChoice); // missing (older than 63): whatever is carried
             }
             foreach (var w in d.PlayerStorageWeapons ?? new List<WeaponData>())
             {
@@ -1467,6 +1486,7 @@ namespace AdventurersGuild.Core
                 GloveSides = gear.GloveSides,
                 TopTuckedIn = gear.TopTuckedIn,
                 QuickBar = new List<string>(gear.QuickBar.ToArray()),
+                AmmoChoice = new List<string>(gear.AmmoChoices),
             };
         }
 

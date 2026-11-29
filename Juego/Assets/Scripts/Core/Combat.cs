@@ -69,8 +69,9 @@ namespace AdventurersGuild.Core
         // Bows and crossbows spend ArrowVigor / BoltVigor per shot; a magic focus's basic attack is free and its charged spell spends mana.
         public const float RangedShotTimeFactor = 1.4f; // a single-shot bow or crossbow takes this much longer per shot: the free shot's price
         // The player draws a bow or single-shot crossbow before each arrow (CombatRules.DrawTime): DrawBase seconds at attack
-        // speed 1, never under DrawFloor. What a draw looses (plain or over-drawn) hits DrawnShotDamage times harder for the slow pace.
-        public const float DrawBase = 2.0f, DrawFloor = 0.75f, DrawnShotDamage = 3f;
+        // speed 1, never under DrawFloor. What a draw looses (plain or over-drawn) hits harder for the slow pace, by its
+        // ammunition (AmmoTuning); DrawnShotDamage is the wooden one, the rule's default when no quiver is known.
+        public const float DrawBase = 2.0f, DrawFloor = 0.75f, DrawnShotDamage = AmmoTuning.WoodDamage;
         public const float MagicBasicFactor = 0.5f;     // weakens only a magic focus's own basic attack, not its skills (spells use full SpellDamage)
         public const float OrbCastFactor = 0.75f;       // an orb in the off hand: skills cast in this share of the time
         public const float GrimoireManaFactor = 0.7f;   // a grimoire in the main hand: skills cost this share of their mana
@@ -393,8 +394,8 @@ namespace AdventurersGuild.Core
         public bool IsMagic => IsRanged && MainProfile.Kind == DamageKind.Magic; // a focus in the main hand: mana instead of vigor
         // A bow or crossbow takes both hands to hold: no guard, so no parry. A magic focus guards (Guard: RangedReduction).
         public bool CanGuard => !IsRanged || IsMagic;
-        // A bow or single-shot crossbow is drawn before each arrow (the right button, free of a guard); a magazine is not.
-        public bool Draws => MainProfile.Family is WeaponFamily.Bow or WeaponFamily.Crossbow;
+        // A bow is drawn before each arrow (the right button, free of a guard); a crossbow is not: it loads after the shot.
+        public bool Draws => MainProfile.Family == WeaponFamily.Bow;
         // What a heavy blow swings, for the shove contest: the main hand, or both blades when dual wielding.
         public float SwungWeight => MainProfile.Weight + (IsDual ? OffProfile.Value.Weight : 0);
 
@@ -483,6 +484,18 @@ namespace AdventurersGuild.Core
 
         // Seconds to draw a bow or single-shot crossbow at this attack speed (AttackSpeed × the statuses' pace).
         public static float DrawTime(float attackSpeed) => Math.Max(CombatTuning.DrawFloor, CombatTuning.DrawBase / attackSpeed);
+
+        // Seconds a single-shot crossbow takes to load its next bolt.
+        public static float CrossbowReload(Weapon w) => w.Type == WeaponType.HeavyCrossbow ? AmmoTuning.HeavyCrossbowReload : AmmoTuning.CrossbowReload;
+
+        // What the player's deliberate shot is worth over the plain basic blow: the ammunition's factor for a bow; for a
+        // single-shot crossbow the bow's damage per second over its longer reload (a bigger blow); 1 for everything else.
+        public static float ShotFactor(Loadout l, float ammo = CombatTuning.DrawnShotDamage) => l.MainProfile.Family switch
+        {
+            WeaponFamily.Bow => ammo,
+            WeaponFamily.Crossbow => ammo * CrossbowReload(l.Main) * l.Main.Traits.Speed / CombatTuning.DrawBase,
+            _ => 1,
+        };
 
         // A bow or crossbow shoots for free, so each shot reloads longer (a magazine's price is its own reload, Weapon.cs).
         static float ShotTimeFactor(Loadout l) => l.IsRanged && !l.IsMagic && l.MainProfile.Magazine == 0 ? CombatTuning.RangedShotTimeFactor : 1;
@@ -980,6 +993,14 @@ namespace AdventurersGuild.Core
 
         public Magazine(int size, float reloadTime) { Size = size; ReloadTime = reloadTime; Loaded = size; }
 
+        // Empty and idle (it ran out of ammunition, and some came back): the reload starts now.
+        public bool StartReload()
+        {
+            if (Loaded > 0 || Reloading) return false;
+            ReloadLeft = ReloadTime;
+            return true;
+        }
+
         // True if a bolt went; emptying it starts the reload.
         public bool Fire()
         {
@@ -989,18 +1010,18 @@ namespace AdventurersGuild.Core
             return true;
         }
 
-        // True on the tick the reload finishes.
-        public bool Tick(float dt)
+        // True on the tick the reload finishes; it loads what there is (available: the bolts carried).
+        public bool Tick(float dt, int available = int.MaxValue)
         {
             if (ReloadLeft <= 0) return false;
             ReloadLeft -= dt;
             if (ReloadLeft > 0) return false;
             ReloadLeft = 0;
-            Loaded = Size;
+            Loaded = Math.Clamp(available, 0, Size);
             return true;
         }
 
-        public void Refill() { Loaded = Size; ReloadLeft = 0; }
+        public void Refill(int available = int.MaxValue) { Loaded = Math.Clamp(available, 0, Size); ReloadLeft = 0; }
     }
 
     // Poise: damage soaked before a stagger; whole again after a while without being hit.

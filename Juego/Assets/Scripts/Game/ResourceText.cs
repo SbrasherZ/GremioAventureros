@@ -56,6 +56,12 @@ public static class ResourceText
                 lines.Add("Para llevar agua; se llena en el pozo de la plaza.");
             else if (resourceId == ShowcaseTuning.AxeId)
                 lines.Add("Para talar árboles en los encargos; hay que llevarla en la mochila.");
+            else if (Ammo.KindOf(resourceId) is AmmoKind ammo)
+            {
+                lines.Add(ammo == AmmoKind.Arrow ? "Munición de arco." : "Munición de ballesta.");
+                lines.Add($"Daño del tiro: ×{Ammo.DamageFactor(resourceId):0.#}");
+                lines.Add(guild.PlayerGear.ChosenAmmo(ammo) == resourceId ? "En uso." : "Doble clic para usarla.");
+            }
             else if (resourceId == ShowcaseTuning.FullCanteenId)
                 lines.Add($"Beberla da {NeedsTuning.WaterRestores} de sed y queda vacía.");
             else if (resourceId == NeedsTuning.BreadId)

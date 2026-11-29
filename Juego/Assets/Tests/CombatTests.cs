@@ -809,7 +809,7 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(CombatTuning.DrawFloor, CombatRules.DrawTime(10), 1e-5);
             Assert.AreEqual(0.75f, CombatTuning.DrawFloor, 1e-5);
             Assert.IsTrue(new Loadout(Find(WeaponFamily.Bow, w => true)).Draws);
-            Assert.IsTrue(new Loadout(Find(WeaponFamily.Crossbow, w => true)).Draws);
+            Assert.IsFalse(new Loadout(Find(WeaponFamily.Crossbow, w => true)).Draws, "a crossbow loads after the shot (2026-11-28)");
             Assert.IsFalse(new Loadout(Plain(WeaponFamily.RepeatingCrossbow)).Draws, "a magazine is not drawn");
             Assert.IsFalse(new Loadout(Sword, Shield).Draws);
         }

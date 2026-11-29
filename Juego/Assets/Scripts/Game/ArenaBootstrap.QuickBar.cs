@@ -16,8 +16,23 @@ public sealed partial class ArenaBootstrap
     // Potions each companion drank, by name.
     public static readonly Dictionary<string, int> PendingCompanionPotions = new Dictionary<string, int>();
 
+    // Arrows and bolts shot and not recovered since leaving the guild, by resource id; the guild takes them out of the saved pack.
+    public static readonly Dictionary<string, int> PendingAmmo = new Dictionary<string, int>();
+
+    public static void AmmoSpent(string id, int units) => PendingAmmo[id] = (PendingAmmo.TryGetValue(id, out int n) ? n : 0) + units;
+
+    // Key N: the next arrow or bolt material carried.
+    void CycleAmmo()
+    {
+        if (Player.Quiver == null || Player.Quiver.Endless) return;
+        string id = Player.CycleAmmo();
+        Floating(Player.transform.position + Player.Forward * 1.2f + Vector3.up * 0.4f,
+            id != null ? $"{QuickBarHud.Name(QuickStory, id)} ×{Player.Quiver.Count}" : "No llevas otra munición", id != null ? UiTheme.TextColor : UiTheme.WarningColor);
+    }
+
     public static void ClearConsumableHandover()
     {
+        PendingAmmo.Clear();
         PendingConsumed.Clear();
         PendingQuickBar = null;
         PendingCompanionPotions.Clear();

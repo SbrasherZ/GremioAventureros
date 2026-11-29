@@ -72,6 +72,21 @@ namespace AdventurersGuild.Core
         public const string IronIngotId = "lingote_hierro";
 
         public static readonly string[] SmeltableOres = { CopperOreId, IronOreId };
+        public const int CraftArrowsPerWood = 5; // wooden arrows, or wooden bolts, out of one plank; iron and steel are not made yet
+
+        // Turns up to `planks` of woodId in a resource dictionary into wooden arrows or bolts (ammoId). No trade is asked for.
+        // Returns how many were made: 0 for anything but the wooden ammunition, or with no wood.
+        public static int FletchFrom(Dictionary<string, int> stock, string woodId, string ammoId, int planks)
+        {
+            if (stock == null || planks <= 0 || !(Ammo.KindOf(ammoId) is AmmoKind kind) || Ammo.Ids(kind)[0] != ammoId) return 0;
+            int used = Math.Min(planks, stock.TryGetValue(woodId, out int wood) ? wood : 0);
+            if (used <= 0) return 0;
+            if (wood > used) stock[woodId] = wood - used;
+            else stock.Remove(woodId);
+            int made = used * CraftArrowsPerWood;
+            stock[ammoId] = (stock.TryGetValue(ammoId, out int had) ? had : 0) + made;
+            return made;
+        }
 
         public static string IngotForOre(string oreId) => oreId switch
         {
@@ -111,6 +126,8 @@ namespace AdventurersGuild.Core
     public partial class Guild
     {
         public SmeltOutcome SmeltStock(string oreId) => Crafting.SmeltFrom(Stock, oreId);
+        // Wooden arrows or bolts from the storeroom's planks; how many were made.
+        public int FletchStock(string ammoId, int planks) => Crafting.FletchFrom(Stock, WoodId, ammoId, planks);
         public const string PotionId = "pocion_menor", AntidoteId = "antidoto", BigPackId = "mochila_grande";
         public const string ManaPotionId = "pocion_mana_menor", VigorPotionId = "pocion_vigor_menor";
         public const int CraftsPerDay = 3;

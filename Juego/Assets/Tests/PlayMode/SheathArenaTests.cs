@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Linq;
 using AdventurersGuild.Core;
 using NUnit.Framework;
 using UnityEngine;
@@ -52,5 +53,52 @@ public class SheathArenaTests : ArenaFixture
         yield return WaitUntil(() => Player.Sheath.Current == Sheath.State.Sheathed, 2f, "put away");
         yield return Press(Key.U);
         Assert.AreEqual(Sheath.State.Drawing, Player.Sheath.Current, "and U draws it again");
+    }
+
+    // The bow model has its string on +x and its back (what faces the target) on -x: drawn in first person, and held by a
+    // fighter seen from outside, the string is on the archer's side and the bow stands upright.
+    [UnityTest]
+    public IEnumerator ABowTurnsItsStringToTheArcher()
+    {
+        Weapon Bow(System.Func<Weapon, bool> ok) => Enumerable.Range(1, 5000).Select(seed => WeaponGenerator.Generate(WeaponFamily.Bow, seed * 7919, null, Rarity.Common)).First(ok);
+        var bow = Bow(w => w.HeadShape == 0);
+        var gear = new BossGear();
+        gear.AddResource("flecha_madera", 5);
+        Player.Equip(new Loadout(bow), gear);
+        Player.Sheath.DrawNow();
+        yield return null;
+        RightButton(true);
+        yield return WaitUntil(() => Player.Drawn, 4f, "drawn");
+        var cam = Object.FindObjectsByType<Camera>().First(c => c.enabled && c.targetTexture == null).transform;
+        var mine = Object.FindObjectsByType<Transform>().FirstOrDefault(t => t.name == DisplayText.WeaponName(bow) && t.GetComponentInChildren<Renderer>());
+        Assert.IsNotNull(mine, "the bow in the first-person hands");
+        Debug.Log($"[QA] bow first person: back to target {Vector3.Dot(mine.TransformDirection(Vector3.left), cam.forward):0.00}, upright {Vector3.Dot(mine.up, Vector3.up):0.00}, side of the view {cam.InverseTransformPoint(mine.position).x:0.00}");
+        Assert.Greater(Vector3.Dot(mine.TransformDirection(Vector3.left), cam.forward), 0.7f, "first person: the bow's back faces the target, the string the player");
+        Assert.Greater(Mathf.Abs(Vector3.Dot(mine.up, Vector3.up)), 0.7f, "first person: drawn upright");
+        RightButton(false);
+
+        // A plain bow and a recurve, once the arm has taken its clip: the string (the line between the limbs' tips) stays
+        // behind the grip.
+        foreach (var held in new[] { bow, Bow(w => w.HeadShape == 2) })
+        {
+            var root = new GameObject("Arquero");
+            root.transform.position = new Vector3(0, 300, 0);
+            var figure = AdventurerFigure.CreateFighter(root.transform, Attire.Marksman, 7, held, null);
+            figure.FaceNow(0);
+            yield return Wait(0.5f);
+            figure.FaceNow(0);
+            yield return null;
+            var theirs = System.Array.Find(root.GetComponentsInChildren<Transform>(), t => t.name == DisplayText.WeaponName(held) && t.GetComponentInChildren<Renderer>());
+            Assert.IsNotNull(theirs, "the bow in the fighter's hand");
+            var points = SheathFit.SampleMeshes(theirs);
+            float top = points.Max(p => p.y), bottom = points.Min(p => p.y);
+            float stringX = points.Where(p => p.y > top - 0.03f || p.y < bottom + 0.03f).Average(p => p.x);
+            Assert.Greater(stringX, 0.02f, $"{DisplayText.WeaponName(held)}: the model's string is on +x of the grip");
+            float back = Vector3.Dot(theirs.TransformDirection(Vector3.left), Vector3.forward);
+            Debug.Log($"[QA] bow third person {DisplayText.WeaponName(held)}: back to front {back:0.00}, string {stringX * 100f:0} cm behind the grip");
+            Assert.Greater(back, 0.5f, $"{DisplayText.WeaponName(held)}, third person: the bow's back faces forward, the string the archer");
+            Assert.Greater(Mathf.Abs(Vector3.Dot(theirs.up, Vector3.up)), 0.7f, "third person: held upright");
+            Object.Destroy(root);
+        }
     }
 }

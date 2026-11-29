@@ -4,7 +4,7 @@ namespace AdventurersGuild.Core
     public enum SheathSpot
     {
         Hip,        // a scabbard at the hip across from the hand that draws it (sword, katana, rapier)
-        LowBack,    // a reversed sheath on the small of the back, grip down (daggers: one each, crossed when there are two)
+        LowBack,    // across the waist behind, grip out to its hand (daggers: one each, one over the other and opposite ways)
         Belt,       // through the belt on the hand's own side (wand, a short focus)
         HipRing,    // head up in a ring at the hip (one-handed axe and mace)
         Back,       // across the back (greatsword, spear, staff, bow, crossbows, shield, two-handed axes and maces)

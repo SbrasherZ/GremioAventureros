@@ -390,12 +390,15 @@ public static partial class WeaponModel
         float half = w.Length / 2, g = w.GripLength, depth = w.Curve * w.Length * 0.55f;
         float curl = w.HeadShape == 0 ? 0 : w.Tip * (w.HeadShape == 2 ? 2.4f : 1.4f);
         float lift = Mathf.Max(0, half - 0.6f); // keep the lower tip above the stand
+        // The string is always on +x (the archer's side; every hold counts on it): a recurve whose tips curl past the grip is
+        // mirrored, or its string would lie on the target's side and the bow read as held the wrong way round.
+        float side = depth - curl < 0 ? -1f : 1f;
         var limb = new List<Vector3>();
         var radius = new List<float>();
         for (int i = 0; i <= 12; i++)
         {
             float s = i / 12f, end = Mathf.Max(0, (s - 0.68f) / 0.32f);
-            limb.Add(new Vector3(depth * Mathf.Pow(s, 1.6f) - curl * end * end, g / 2 + s * (half - g / 2) - curl * 0.3f * end * end, 0));
+            limb.Add(new Vector3(side * (depth * Mathf.Pow(s, 1.6f) - curl * end * end), g / 2 + s * (half - g / 2) - curl * 0.3f * end * end, 0));
             radius.Add(Mathf.Lerp(w.Width, w.Width * 0.45f, s));
         }
         var limbColor = Color.Lerp(k.Wood, DarkColor, w.HeadShape == 2 ? 0.35f : 0);

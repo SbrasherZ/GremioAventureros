@@ -1148,6 +1148,7 @@ public partial class GuildBootstrap
                 selectedBackpackIndex = index;
                 if (Guild.JobForBook(item.ResourceId).HasValue)
                     TryReadJobBookFromBackpack(index);
+                else ChooseAmmoFromBackpack(item);
             }
             else
             {
@@ -1167,6 +1168,8 @@ public partial class GuildBootstrap
                 {
                     if (Guild.JobForBook(item.ResourceId).HasValue && RegisterInventoryClick(InventoryClickKind.Backpack, index))
                         TryReadJobBookFromBackpack(index);
+                    else if (Ammo.IsAmmo(item.ResourceId) && RegisterInventoryClick(InventoryClickKind.Backpack, index))
+                        ChooseAmmoFromBackpack(item);
                 }
                 else if (RegisterInventoryClick(InventoryClickKind.Backpack, index))
                 {
@@ -1199,6 +1202,17 @@ public partial class GuildBootstrap
 
         if (index == selectedBackpackIndex && current != null)
             DrawRectOutline(rect, UiTheme.AccentColor, Mathf.Round(InventorySelectionBorder * UiTheme.Scale));
+        // The arrows or bolts the quiver shoots: a green frame.
+        else if (current != null && current.Kind == GearKind.Resource && Ammo.KindOf(current.ResourceId) is AmmoKind kind && guild.PlayerGear.ChosenAmmo(kind) == current.ResourceId)
+            DrawRectOutline(rect, UiTheme.ToneColor(UiTheme.Tone.Good, UiTheme.WindowText), Mathf.Max(1f, Mathf.Round(UiTheme.Scale)));
+    }
+
+    // Right click or double click on arrows or bolts: the quiver shoots those from now on.
+    void ChooseAmmoFromBackpack(GearItem item)
+    {
+        if (item == null || !guild.PlayerGear.ChooseAmmo(item.ResourceId)) return;
+        ShowFloatingNote($"Carcaj: {ResourceText.Name(guild, item)}");
+        Save();
     }
 
     void DrawItemTile(Rect cellRect, GearItem item)

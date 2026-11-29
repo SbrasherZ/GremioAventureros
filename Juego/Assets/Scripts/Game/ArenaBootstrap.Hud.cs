@@ -383,7 +383,7 @@ public sealed partial class ArenaBootstrap
         {
             float panelW = Mathf.Min(Mathf.Round(310f * s), w - margin * 2f);
             float innerW = panelW - UiTheme.Window.padding.horizontal;
-            string body1 = "Clic izq.: golpe (clics seguidos: cadena de 3)\nMantener clic izq.: cargar pesado, soltar: golpear\n(cargando, un giro rápido del ratón a un lado o arriba:\nel pesado sale desde ese lado)\n(ballesta de repetición: mantener = ráfaga hasta vaciar el cargador)\nArco y ballesta: clic der. mantenido tensa; tensado, clic izq.\ndispara (mantener: tiro cargado); una flecha por tensada\nClic der. mantenido: guardia (al alzarla: parry a pesados;\nno con arco ni ballesta)\nCon guardia y escudo, clic izq.: golpe de escudo\nEspacio + dirección: paso rápido (solo Espacio: atrás)\nShift mantenido: correr (gasta un poco de resistencia)\nCtrl izq. mantenido: sigilo\nX: descansar (W: levantarse, doble W: rápido)\nU: enfundar o desenfundar (enfundada, un clic la saca)\nF: arrastrar a un compañero caído (junto a una fogata despierta)\nWASD y ratón: moverse y mirar";
+            string body1 = "Clic izq.: golpe (clics seguidos: cadena de 3)\nMantener clic izq.: cargar pesado, soltar: golpear\n(cargando, un giro rápido del ratón a un lado o arriba:\nel pesado sale desde ese lado)\n(ballesta de repetición: mantener = ráfaga hasta vaciar el cargador)\nArco: clic der. mantenido tensa; tensado, clic izq.\ndispara (mantener: tiro cargado); una flecha por tensada\nBallesta: clic izq. dispara; se carga sola después, caminando lento\nN: cambiar de flechas o virotes\nClic der. mantenido: guardia (al alzarla: parry a pesados;\nno con arco ni ballesta)\nCon guardia y escudo, clic izq.: golpe de escudo\nEspacio + dirección: paso rápido (solo Espacio: atrás)\nShift mantenido: correr (gasta un poco de resistencia)\nCtrl izq. mantenido: sigilo\nX: descansar (W: levantarse, doble W: rápido)\nU: enfundar o desenfundar (enfundada, un clic la saca)\nF: arrastrar a un compañero caído (junto a una fogata despierta)\nWASD y ratón: moverse y mirar";
             string body2 = (SkillsAvailable ? $"1-5: habilidades de {DisplayText.Of(preset ?? AdventurerClass.Warrior)}\n" : "") + "Alt + 1-8: armas (repetir: otra versión)\n1 espada y escudo · 2 dos armas · 3 a dos manos · 4 arco\n5 bastón · 6 ballesta de repetición · 7 varita y orbe\n8 grimorio y orbe\n"
                 + (InCrypt
                     ? "E: subir por la escalera / abrir pasaje secreto\nT: antorcha" + (InStandaloneCrypt ? " · L: otra cripta (siguiente rareza)" : "") + "\nH: controles · Tab: números\nC: personaje (nivel y estadísticas)\nEsc: soltar el ratón · K: volver al gremio"
@@ -549,10 +549,29 @@ public sealed partial class ArenaBootstrap
         if (Player.Magazine is Magazine mag)
         {
             var magRect = new Rect(barsX, afterBarsY + rowGap, barW, resH);
-            string bolts = mag.Reloading ? $"Recargando {mag.ReloadLeft:0.0}s" : $"{mag.Loaded}/{mag.Size}";
+            string bolts = mag.Reloading ? $"Recargando {mag.ReloadLeft:0.0}s" : mag.Size > 1 ? $"{mag.Loaded}/{mag.Size}" : mag.Loaded > 0 ? "Cargada" : "Sin virote";
             float magFrac = mag.Reloading ? 1f - mag.ReloadLeft / mag.ReloadTime : mag.Loaded / (float)mag.Size;
             DrawFancyBar(magRect, "player.mag", magFrac, MagazineBarColor, bolts, ticks: false, isHealth: false);
             afterBarsY = magRect.yMax;
+        }
+
+        // The quiver beside the bars: the count large, what is loaded under it; red when empty.
+        if (Player.Quiver is Quiver quiver)
+        {
+            string count = quiver.Endless ? "∞" : quiver.Count.ToString();
+            string loaded = quiver.Empty ? (quiver.Kind == AmmoKind.Arrow ? "Sin flechas" : "Sin virotes") : QuickBarHud.Name(QuickStory, quiver.Current);
+            float pad = Mathf.Round(6f * s);
+            float qx = barsX + barW + Mathf.Round(10f * s);
+            float qw = Mathf.Ceil(Mathf.Max(UiTheme.WindowTitle.CalcSize(new GUIContent(count)).x, UiTheme.WindowSmall.CalcSize(new GUIContent(loaded)).x)) + 2 * pad;
+            // On its own dark plate, as the status tags: bare text is lost against sand and sky.
+            Color plate = UiTheme.WindowBgColor;
+            plate.a = Mathf.Max(plate.a, 0.85f);
+            DrawThemedFrame(new Rect(qx, hpRect.y - Mathf.Round(6f * s), qw, Mathf.Round(46f * s)), plate, quiver.Empty ? UiTheme.WarningColor : UiTheme.BorderColor, 1);
+            GUI.color = quiver.Empty ? UiTheme.WarningColor : UiTheme.AccentColor;
+            GUI.Label(new Rect(qx + pad, hpRect.y - Mathf.Round(4f * s), qw, Mathf.Round(22f * s)), count, UiTheme.WindowTitle);
+            GUI.color = quiver.Empty ? UiTheme.WarningColor : UiTheme.TextColor;
+            GUI.Label(new Rect(qx + pad, hpRect.y + Mathf.Round(18f * s), qw, Mathf.Round(18f * s)), loaded, UiTheme.WindowSmall);
+            GUI.color = Color.white;
         }
 
         // Player statuses, buffs, Sigilo, (corriendo) and (invulnerable) as small framed tags under the frame.
