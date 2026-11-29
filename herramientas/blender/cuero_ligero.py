@@ -1,7 +1,8 @@
 """Light leather set (Armour.Leather; thieves, archers), woman first with three seeds, then a simpler man's set.
 
-    blender --background --factory-startup --python cuero_ligero.py -- f s0 [quick|nokeys] [nosheet] [save] [export]
+    blender --background --factory-startup --python cuero_ligero.py -- f s0 [comun|pococomun|raro|epico] [quick|nokeys] [nosheet] [save] [export]
     blender --background --factory-startup --python cuero_ligero.py -- m s0 save export
+    blender --background --factory-startup --python cuero_ligero.py -- f raro zarza | f epico halcon   (cuero_juegos.py)
     blender --background --factory-startup --python cuero_ligero.py -- hoja f      (stitches the sheet from the saved tiles)
 
 Method: banador_f's "cloth out of the skin" (book, Bitacora 2026-11-27): every leather vertex is a fixed mix of skin
@@ -15,6 +16,7 @@ salida/Armaduras/_tiles_cuero_ligero, sheet docs/galeria/personajes/cuero_ligero
 """
 import math
 import os
+import random
 import sys
 import types
 
@@ -33,19 +35,34 @@ import adornos  # noqa: E402  (LEATHER, TRIM_FABRIC)
 pp, ap, pg, fp, at = bf.pp, bf.ap, bf.pg, bf.fp, bf.at
 
 RARITY = "Comun"
-GROOVE = 0.0014             # m the panel seams sink
-SEAM_W = (0.0022, 0.0050)   # m from the seam line: flat bottom of the groove, where it is back at the surface
-TRIM_W = 0.009              # m: band of darker leather along every opening
+GROOVE = 0.0014             # m the panel seams sink (0.0020 of the 0.0032 ease: 1 cup vertex under the skin, bust 100 on guard)
+SEAM_W = (0.0016, 0.0045)   # m from the seam line: flat bottom of the groove, where it is back at the surface
+SEAM_REFINE = (0.006, 1)    # m round a seam line, rounds: the cut is refined there before the seam is sliced in
+TRIM_W = 0.009             # m: band of darker leather along every opening
 OVER = 0.0028               # m more ease where a piece lies over the one below (jerkin over the trousers' waist)
 STRAP_T = 0.0026            # m strap thickness
 SINK = 0.0008               # m the straps' underside sinks under the leather line (no gap on a curve)
-TRIM_DARK = 0.55            # trim and straps: the tone times this
+TRIM_DARK = 0.42            # trim and straps: the tone times this
 TONES = {"marron": (0.36, 0.21, 0.11), "negro": (0.10, 0.09, 0.085), "rojizo": (0.44, 0.17, 0.10),
-         "oscuro": (0.24, 0.15, 0.09)}
+         "oscuro": (0.24, 0.15, 0.09), "miel": (0.55, 0.36, 0.16), "gris": (0.30, 0.29, 0.28),
+         "verde": (0.20, 0.24, 0.13), "hueso": (0.62, 0.57, 0.48), "vino": (0.30, 0.07, 0.09)}
+TONE2 = {"marron": (0.52, 0.34, 0.18), "negro": (0.27, 0.20, 0.16), "rojizo": (0.28, 0.13, 0.085),
+         "oscuro": (0.38, 0.26, 0.15), "miel": (0.33, 0.19, 0.10), "gris": (0.16, 0.15, 0.15),
+         "verde": (0.36, 0.25, 0.13), "hueso": (0.40, 0.25, 0.14), "vino": (0.12, 0.09, 0.09)}     # second leather of each set: side panels, cuffs, pouches
+GRAIN = dict(grain=6.5, nor=2.6)    # pores that read from 3 m (adornos.LEATHER's 5 / 2 looked flat brown on a whole set)
 SCARF = (0.20, 0.30, 0.24)  # seed 2's cowl (linen; baked: no tint slot yet)
 FINGERS = ("Thumb", "Index", "Middle", "Ring", "Little")
-FOOT = dict(z=0.105, ease=0.0035, rounds=30, sole=0.005, welt=0.014)   # boot foot: under z, more ease, smoothing, sole under the
+FOOT = dict(z=0.105, ease=0.006, rounds=80, sole=0.010, welt=0.020, lip=0.003, heel=(0.052, 0.050, 0.008), heel_y=0.004)   # boot foot: under z, more ease, smoothing, sole under the
                                                                     # lowest skin, the sole's dark edge up to welt
+RARITIES = ("Comun", "PocoComun", "Raro", "Epico")
+SET = {"Comun": "del Sendero", "PocoComun": "del Acecho", "Raro": "de la Zarza", "Epico": "del Halcon de Alba"}  # the set's
+# name, shared by its pieces (DECISIONES 2026-11-28; Raro and Epico renamed 2026-11-29: the hand-made sets of cuero_juegos.py)
+METAL = {"Comun": ("hierro", (0.40, 0.40, 0.43)), "PocoComun": ("bronce", (0.62, 0.40, 0.22)), "Raro": ("plata", adornos.SILVER),
+         "Epico": ("oro", adornos.GOLD)}    # buckles and studs; all scratched (the kit's polished steel on flat buckles: white squares)
+TONE_BY = (("marron", "oscuro", "miel", "gris"), ("rojizo", "negro", "verde"), (), ("hueso", "vino"))   # tones each rarity adds
+CUPS = ("redonda", "partida", "media")      # the leather cups' three styles (author 2026-11-28), one per seed
+CUP = dict(rx=0.054, up=0.058, lo=0.044, half=0.012, cover=0.006)   # m on the basis: half width, height over and under
+# the nipple line, the half cup's seam over it, leather kept past the cup's seam whatever the cut
 TILES = os.path.join(ap.OUT, "_tiles_cuero_ligero")
 
 
@@ -75,7 +92,7 @@ def weights_fn(skin, S=None, n=None):
     return w
 
 
-def topology(skin, dfun, split=True):
+def topology(skin, dfun, split=True, fine=None):
     """bf.build's cut: clip wide, split, refine near the true cut, clip again, smooth the border."""
     d = np.full(len(skin.P0), -1.0)
     d[skin.used] = dfun(skin.P0[skin.used], weights_fn(skin))
@@ -88,7 +105,10 @@ def topology(skin, dfun, split=True):
         S1 = bf.sparse(rows_, n1)
         return dfun(bf.mix(S1, skin.P0, n1), weights_fn(skin, S1, n1))
     rows, tris = bf.refine(rows, tris, (np.abs(cut_d(rows)[tris]) < bf.CUT_REFINE).any(1))
-    d1 = bf.fill_holes(tris, cut_d(rows))
+    for _ in range(2 if fine else 0):       # thin bands of leather (lacing): finer still along the cut, where fine(G)
+        G = bf.mix(bf.sparse(rows, len(rows)), skin.P0, len(rows))     # (along every cut: 365,000 triangles)
+        rows, tris = bf.refine(rows, tris, ((np.abs(cut_d(rows)) < 0.006) & fine(G))[tris].any(1))
+    d1 = bf.fill_holes(tris, cut_d(rows)) if not fine else cut_d(rows)
     rows2, tris = bf.clip(types.SimpleNamespace(E=bf.edges_of(tris), T=tris), d1)
     return bf.smooth_border(skin, bf.compose(rows2, rows), tris), tris
 
@@ -104,10 +124,13 @@ class Layer:
     """One sheet of leather cut out of the skin. torso: through bf.Cloth.shape (bridges); else the skin's offset."""
 
     def __init__(self, skin, M, dfun, ease, torso=False, seams=(), trim=TRIM_W, extra=None, mats=(0, 1), split=True,
-                 dark=None, foot=None):
-        rows, tris = topology(skin, dfun, split)
+                 dark=None, foot=None, panel=None, fine=None):
+        rows, tris = topology(skin, dfun, split, fine)
         for fn in seams:        # exact edge loops at the groove's bottom and rim
-            for o in (-SEAM_W[1], -SEAM_W[0], SEAM_W[0], SEAM_W[1]):
+            for _ in range(SEAM_REFINE[1]):     # 2 mm loops across the torso's 1-2 cm triangles came out ragged
+                G = bf.mix(bf.sparse(rows, len(rows)), skin.P0, len(rows))
+                rows, tris = bf.refine(rows, tris, (np.abs(fn(G))[tris] < SEAM_REFINE[0]).any(1))
+            for o in (-SEAM_W[1], -SEAM_W[0], 0.0, SEAM_W[0], SEAM_W[1]):     # (0: where two leathers meet)
                 rows, tris, _ = slice_at(skin, rows, tris, lambda G, T, o=o: fn(G) - o)
         band = np.zeros(len(tris), bool)
         if trim:
@@ -116,20 +139,26 @@ class Layer:
         cl = self.cl = bf.Cloth(skin, M, rows, tris)
         G0 = bf.mix(cl.S, skin.P0, cl.n)
         self.off = np.zeros(cl.n)
-        seam = np.zeros(cl.n, bool)
+        Gc = G0[tris].mean(1)   # materials by the triangle's centre: the loops snap onto near vertices (bf.TRIM_SNAP)
+        seam = np.zeros(len(tris), bool)    # and a test on the vertices left the seam's dark line patchy and ragged
         for fn in seams:
-            sv = np.abs(fn(G0))
-            self.off -= GROOVE * (1 - bf.smoothstep(SEAM_W[0], SEAM_W[1], sv))
-            seam |= sv <= SEAM_W[0] + 3e-4
+            # the deepest groove, not their sum: where two seams cross the leather sank under the skin (a hole on the nipple)
+            self.off = np.minimum(self.off, -GROOVE * (1 - bf.smoothstep(SEAM_W[0], SEAM_W[1], np.abs(fn(G0)))))
+            seam |= np.abs(fn(Gc)) <= SEAM_W[0]
+            cl.pin |= np.abs(fn(G0)) <= SEAM_W[1] + 5e-4    # out of bf's general smoothing: it slid the loops along the
+            # surface and the panels' edges wobbled 1 cm on the back (bf pins its trim line for the same reason)
         if extra:
             self.off += extra(G0)
         if dark:        # leather of the trim's tone by a rule (the sole)
-            band |= dark(G0)[tris].all(1)
-        self.mat = np.where(band | seam[tris].all(1), mats[1], mats[0])
+            band |= dark(Gc)
+        self.mat = np.where(band | seam, mats[1], mats[0])
+        if panel:       # panels of the second leather
+            self.mat = np.where((self.mat == mats[0]) & panel(Gc), 3, self.mat)
         self.foot = foot
         if foot:        # the VRoid foot has toes: the boot's foot is smoothed over them and its sole is flat
             self.foot_w = 1 - bf.smoothstep(foot["z"] - 0.03, foot["z"], G0[:, 2])
             self.foot_idx = np.where(self.foot_w > 0)[0]
+            self.g0z = G0[:, 2]
             self.sole = np.where((bf.vnormals(skin.P0, skin.T)[[max(r, key=r.get) for r in rows]][:, 2] < -0.75) & (self.foot_w > 0.5))[0]
         self.wall_mat = mats[1]
         self.bidx = np.where(cl.border)[0]
@@ -159,6 +188,13 @@ class Layer:
                 G[self.sole, 2] = P[self.skin.used, 2].min() - f["sole"]
         Nc = bf.vnormals(G, cl.T)
         G = G + Nc * self.off[:, None]
+        if self.foot:
+            f, idx = self.foot, self.foot_idx
+            # the welt is a level line (after the lip: it moves along normals that tilt there): the smoothing above slides the foot's vertices and the sole's top edge came
+            # out torn (1 cm teeth); the loop cut at the welt goes back to its height, the rest stays on its side
+            zw, z0 = P[self.skin.used, 2].min() + f["welt"], self.g0z[idx] - f["welt"]
+            G[idx, 2] = np.where(z0 < -0.0012, np.minimum(G[idx, 2], zw),
+                                 np.where(z0 > 0.0012, np.maximum(G[idx, 2], zw), zw))
         wall = G[self.bidx] - Ns[self.bidx] * (self.ease + self.off[self.bidx] - 0.0001)[:, None]
         self.last = (G, Nc)
         if P is self.skin.P0:
@@ -236,7 +272,7 @@ class Deco:
         for q in ((4, 5, 7, 6), (0, 2, 6, 4), (1, 3, 7, 5), (0, 1, 5, 4), (2, 3, 7, 6)):
             self.f.append((tuple(base + j for j in q), mat, ref, False))
 
-    def buckle(self, i, w, h, mat, z=STRAP_T - 0.0006, bar=0.0034, t=0.0026):
+    def buckle(self, i, w, h, mat, z=STRAP_T - 0.0006, bar=0.0046, t=0.0036):
         """Rectangular frame (w along the strap, h across) and its prong."""
         for sx in (-1, 1):
             self.box(i, (bar, h + bar, t), (sx * w / 2, 0, z), mat)
@@ -261,7 +297,7 @@ class Deco:
         """Belt pouch hanging under the anchor: body, flap over its top, stud."""
         z = STRAP_T * 0.3
         self.box(i, (w, h + up, d), (0, (up - h) / 2, z), mat)
-        self.box(i, (w + 0.005, h * 0.5 + up, d + 0.004), (0, up / 2 - h * 0.25 + 0.002, z), mat)
+        self.box(i, (w + 0.005, h * 0.5 + up, d + 0.004), (0, up / 2 - h * 0.25 + 0.002, z), 1)
         self.stud(i, 0.004, 0.0025, metal, (0, -h * 0.42, z + d + 0.004))
 
     def place(self):
@@ -325,7 +361,10 @@ def assemble(name, body, rig, skin, layers, decos, mats, keys=True):
         loff.append(off)
         directed = {(t[k], t[(k + 1) % 3]) for t in cl.T for k in range(3)}
         for (a, b, c), m in zip(cl.T, L.mat):
-            bm.faces.new((V[off + a], V[off + b], V[off + c])).material_index = int(m)
+            try:
+                bm.faces.new((V[off + a], V[off + b], V[off + c])).material_index = int(m)
+            except ValueError:      # a sliver the seam loops left twice
+                pass
         wall = {v: off + cl.n + i for i, v in enumerate(L.bidx)}
         for a, b in cl.hem_edges:
             if (a, b) not in directed:      # the wall faces out: it runs the edge against its triangle
@@ -362,7 +401,7 @@ def assemble(name, body, rig, skin, layers, decos, mats, keys=True):
     for m in mats:
         me.materials.append(m)
     pp.world_uv(ob)
-    ob["rareza"] = RARITY
+    ob["rareza"], ob["juego"], ob["material"] = RARITY, SET[RARITY], "Cuero"
 
     # weights: torso layers from the skin under them on Bust_Max (bf.set_weights), limbs from their own mix
     Ws = []
@@ -377,6 +416,9 @@ def assemble(name, body, rig, skin, layers, decos, mats, keys=True):
         rows += [W, W[L.bidx]]
     for D in decos:
         W = Ws[layers.index(D.L)]
+        if hasattr(D, "weights"):       # free geometry with its own rule (cuero_juegos.Free: hanging cloth, hoods)
+            rows.append(D.weights(W))
+            continue
         A = (W[np.array(D.tri)] * np.array(D.bary)[:, :, None]).sum(1)
         rows.append(A[[v[0] for v in D.v]])
     Wv = np.vstack(rows)
@@ -423,6 +465,12 @@ class Ctx:
         self.sex = sex
         self.B = {n: np.array(rig.data.bones[("Left" + n) if ("Left" + n) in rig.data.bones else n].head_local)
                   for n in ("UpperArm", "LowerArm", "Hand", "UpperLeg", "LowerLeg", "Foot", "Neck", "Hips")}
+        u = skin.used[(skin.warm[skin.used] < 0.5) & (np.abs(skin.P0[skin.used, 0]) < 0.2)]
+        z, y = skin.P0[u, 2], skin.P0[u, 1]     # side seam: mid depth of the body at each height (a level plane drifted
+        self.sz = np.arange(0.0, z.max(), 0.02)  # onto the back at the hips)
+        mid = [0.5 * (y[np.abs(z - c) < 0.02].min() + y[np.abs(z - c) < 0.02].max()) if (np.abs(z - c) < 0.02).any() else 0.0
+               for c in self.sz]
+        self.sy = np.convolve(np.pad(mid, 2, mode="edge"), np.ones(5) / 5, mode="valid")
         print("huesos: " + ", ".join("%s %s" % (k, np.round(v, 3)) for k, v in self.B.items()))
 
     def torso(self, P):
@@ -430,6 +478,9 @@ class Ctx:
         M = self.M
         f = -P[:, 1] - M["hipf"]
         return np.abs(P[:, 0]), (P[:, 2] - M["crotch"]) / M["nipH"], bf.smoothstep(-0.03, 0.03, -f)
+
+    def side(self, G):
+        return G[:, 1] - np.interp(G[:, 2], self.sz, self.sy)
 
     def z(self, u):
         return self.M["crotch"] + u * self.M["nipH"]
@@ -445,14 +496,20 @@ def cut_corset(C, S):
     def d(P, w):
         a, h, bt = C.torso(P)
         nS, nH = C.M["nipS"], C.M["nipH"]
-        top = lerp(S["dip"], S["cup"], bf.smoothstep(0, nS * 1.05, a))
+        top = lerp(S["dip"], S["cup"], bf.smoothstep(0, nS * 0.8, a))
         top = lerp(top, S["side"], bf.smoothstep(nS * 1.3, nS * 1.8, a))
         top = lerp(top, S["back"], bt)
         dd = (top - h) * nH
         if S.get("strap"):
             dd = np.maximum(dd, np.minimum(S["strap"] / 2 - np.abs(a - nS * S.get("strap_x", 1.1)), (h - S["cup"] + 0.12) * nH))
         bot = S["bot"] + S["point"] * np.exp(-(a / 0.05) ** 2) * (1 - bt)
-        return no_limbs(np.minimum(dd, (h - bot) * nH), w)
+        dd = np.minimum(dd, (h - bot) * nH)
+        if S.get("lace"):       # open front: skin between the two halves, crossed by bands of the leather itself
+            g, pitch, bw = S["lace"]
+            tri = np.abs(np.mod(P[:, 2] / pitch, 1.0) * 2 - 1)
+            band = (bw / 2 - np.abs(a - g * tri) * pitch / np.hypot(pitch, 2 * g))
+            dd = np.where(bt < 0.5, np.minimum(dd, np.maximum(a - g, band)), dd)
+        return no_limbs(dd, w)
     return d
 
 
@@ -467,8 +524,9 @@ def cut_halter(C, S):
         dd = np.minimum(top - h, h - S["bot"]) * nH
         dd = np.maximum(dd, np.minimum((h - S["col"][0]) * nH, 0.060 - a))        # the collar goes round the nape
         dd = np.minimum(dd, (S["col"][1] - h) * nH)
-        ell = np.hypot(a / S["key"][0], (h - S["key"][1]) * nH / S["key"][2])
-        dd = np.where(bt < 0.5, np.minimum(dd, (ell - 1) * S["key"][0]), dd)
+        if S.get("key"):
+            ell = np.hypot(a / S["key"][0], (h - S["key"][1]) * nH / S["key"][2])
+            dd = np.where(bt < 0.5, np.minimum(dd, (ell - 1) * S["key"][0]), dd)
         return no_limbs(dd, w)
     return d
 
@@ -505,8 +563,9 @@ def cut_bracer(C, S):
         s = (np.abs(P[:, 0]) - E[0]) / L
         s0 = S["s0"] - S["point"] * bf.smoothstep(-0.01, 0.03, P[:, 2] - E[2])      # points up the outer side
         dd = (s - s0) * L
-        if S.get("hand"):       # fingerless: on over the hand, the fingers left out
-            dd = np.minimum(dd, (0.5 - w("finger")) * 0.05)
+        if S.get("hand"):       # glove: on over the hand; fingerless leaves the fingers out
+            if not S.get("fingers"):
+                dd = np.minimum(dd, (0.5 - w("finger")) * 0.05)
         else:
             dd = np.minimum(dd, (S["s1"] - s) * L)
         return np.minimum(dd, (w("arm") - 0.5) * 0.05)
@@ -535,6 +594,7 @@ def cut_flap(C, S):
         t = np.arctan2(a, -P[:, 1] - M["hipf"])
         u = (t - S["t"]) / S["half"]
         dd = np.minimum((1 - np.abs(u)) * S["half"] * 0.13, S["top"] - h)
+        dd = np.minimum(dd, a - 0.075)      # the hip side only (near the body's axis, under the crotch, t is anything: a tail)
         return np.minimum(np.minimum(dd, h - (S["bot"] + S["round"] * u * u)), (0.5 - w("arm")) * 0.06)
     return d
 
@@ -551,6 +611,42 @@ def cut_boot(C, S):
     return d
 
 
+def cut_spaulder(C, S):
+    """Shoulder cap: the skin inside a ball round the shoulder joint, over drop under it; side: +1 left, -1 right, 0 both."""
+    def d(P, w):
+        c = C.B["UpperArm"] + np.array((0.012, 0.0, 0.004))
+        Q = np.abs(P[:, :1]) * (1, 0, 0) + P * (0, 1, 1)
+        dd = np.minimum(S["r"] - np.linalg.norm(Q - c, axis=1), Q[:, 2] - (c[2] - S["drop"]))
+        if S.get("side"):
+            dd = np.where(P[:, 0] * S["side"] > 0, dd, -0.05)
+        return np.minimum(dd, (0.3 - w("Head")) * 0.06)
+    return d
+
+
+def cup_ell(C):
+    """Signed m from the cup's seam on the basis (< 0 inside the cup), front only."""
+    def ell(G):
+        dz = G[:, 2] - C.z(1.0)
+        e = np.hypot((np.abs(G[:, 0]) - C.M["nipS"]) / CUP["rx"], dz / np.where(dz > 0, CUP["up"], CUP["lo"]))
+        return np.where(C.side(G) < 0, (e - 1) * CUP["rx"], 0.05)
+    return ell
+
+
+def cups(C, style):
+    """The cup's seams, its panel of the second leather and whether the princess seams run: redonda (one piece, no
+    princess seam), partida (the princess seam runs through the nipple, the outer half of the second leather), media (a
+    seam round the chest over the nipple line, the cup under it of the second leather).
+    No seam is cut off with np.where: a jump in a seam's function is sliced as loops of its own (150,000-250,000
+    triangles a chest)."""
+    ell = cup_ell(C)
+    if style == "partida":
+        return [ell], lambda G: (ell(G) < 0) & (np.abs(G[:, 0]) > C.M["nipS"]), True
+    if style == "media":
+        line = C.z(1.0) + CUP["half"]
+        return [ell, lambda G: G[:, 2] - line], lambda G: (ell(G) < 0) & (G[:, 2] < line), False
+    return [ell], lambda G: ell(G) < 0, False
+
+
 def seams_torso(C, princess=True, side=True):
     M = C.M
     out = [lambda G: G[:, 0]]
@@ -558,7 +654,7 @@ def seams_torso(C, princess=True, side=True):
         out.append(lambda G: np.abs(G[:, 0]) - lerp(M["nipS"] * 0.62, M["nipS"],
                                                     np.clip(((G[:, 2] - M["crotch"]) / M["nipH"] - 0.3) / 0.7, 0, 1)))
     if side:
-        out.append(lambda G: G[:, 1] + M["hipf"] - 0.012)
+        out.append(C.side)
     return out
 
 
@@ -574,10 +670,13 @@ def limb_point(C, a, b, s, side):
 
 def mats_for(tone, scarf=False):
     col = TONES[tone]
-    L = dict(adornos.LEATHER)
+    L = dict(adornos.LEATHER, **GRAIN)
+    metal = METAL[RARITY]
     m = [pp.pbr_mat("cuero_ligero_" + tone, dict(L, col=col)),
          pp.pbr_mat("cuero_ligero_borde_" + tone, dict(L, col=tuple(c * TRIM_DARK for c in col))),
-         pp.soft_mat("acero_borde")]
+         pp.pbr_mat("cuero_ligero_metal_" + metal[0], dict(pp.SOFT["acero_borde"], col=metal[1], grain=5.0, mix=0.45,
+                                                          nor=2.0, rough=(0.30, 0.70))),
+         pp.pbr_mat("cuero_ligero_dos_" + tone, dict(L, col=TONE2[tone]))]
     if scarf:
         m.append(pp.pbr_mat("cuero_ligero_panuelo", dict(at.DECOR_BORDE, col=SCARF, emit=0.0, **adornos.TRIM_FABRIC), sheen=0.3))
     return m
@@ -588,10 +687,22 @@ def over_fn(z_edge, span=0.05):
     return lambda G: OVER * (1 - bf.smoothstep(z_edge, z_edge + span, G[:, 2]))
 
 
-def chest(C, body, rig, skin, spec, tone, keys):
+def chest_parts(C, skin, spec):
     kind, S = spec["cut"]
     cut = {"corset": cut_corset, "halter": cut_halter, "vest": cut_vest}[kind](C, S)
-    L = Layer(skin, C.M, cut, spec.get("ease", 0.0032), torso=True, seams=seams_torso(C, **spec.get("seams", {})), split=False,
+    st = dict(spec.get("seams", {}))
+    if spec.get("cups"):
+        cs, cp, st["princess"] = cups(C, spec["cups"])
+    sm = seams_torso(C, **st)
+    princess = sm[1]
+    panel = (lambda G: princess(G) > 0) if st.get("princess", True) and spec.get("side_panel", True) else None
+    if spec.get("cups"):        # the cups are leather whatever the cut does there (no breast skin by mistake)
+        cut0, ell = cut, cup_ell(C)
+        cut = lambda P, w: np.maximum(cut0(P, w), no_limbs(CUP["cover"] - ell(P), w))  # noqa: E731
+        sm, side = sm + cs, panel
+        panel = lambda G: cp(G) | (side(G) if side else False)  # noqa: E731
+    L = Layer(skin, C.M, cut, spec.get("ease", 0.0032), torso=True, seams=sm, split=False, trim=spec.get("trim", TRIM_W),
+              fine=(lambda G: (np.abs(G[:, 0]) < 0.035) & (C.side(G) < 0) & (G[:, 2] < C.z(0.92))) if S.get("lace") else None, panel=panel,
               extra=over_fn(C.z(S["bot"] + S.get("point", 0))) if spec.get("over", True) else None)
     NP = bf.vnormals(skin.P0, skin.T)
     L.shape(skin.P0, NP)
@@ -618,16 +729,39 @@ def chest(C, body, rig, skin, spec, tone, keys):
             hang = 1 - bf.smoothstep(W["front"], W["top"], h)
             return W["hang"] * hang + W["fold"] * np.sin((G[:, 2] - C.z(W["front"])) / W["pitch"] * 2 * math.pi
                                                          + 2.2 * np.sin(np.arctan2(G[:, 0], -G[:, 1]) * 2))
-        Lc = Layer(skin, C.M, cut_cowl(C, W), W["ease"], trim=0, extra=folds, mats=(3, 3))
+        Lc = Layer(skin, C.M, cut_cowl(C, W), W["ease"], trim=0, extra=folds, mats=(4, 4))
         Lc.shape(skin.P0, NP)
         layers.append(Lc)
+    if spec.get("spaulder"):    # shoulder caps of the second leather over the straps, studs along the crest
+        W = spec["spaulder"]
+        Ls = Layer(skin, C.M, cut_spaulder(C, W), W["ease"], mats=(3, 1))
+        Ls.shape(skin.P0, NP)
+        layers.append(Ls)
+        Ds = Deco(Ls)
+        c = C.B["UpperArm"]
+        for sx in (1, -1):
+            for run, _ in Ds.ring((sx * (c[0] + 0.012), c[1], c[2] + 0.2), (0, 1, 0), -0.2, 0.2, 2 * W["studs"] + 1,
+                                  front=(0, 0, -1)):
+                for i in run[::2] if W["studs"] else ():
+                    Ds.stud(i, 0.0034, 0.0022, 2)
+        decos.append(Ds)
+    return layers, decos
+
+
+def chest(C, body, rig, skin, spec, tone, keys):
+    layers, decos = chest_parts(C, skin, spec)
     return assemble(spec["name"], body, rig, skin, layers, decos, mats_for(tone, bool(spec.get("cowl"))), keys)
 
 
 def bracers(C, body, rig, skin, spec, tone, keys):
     L = Layer(skin, C.M, cut_bracer(C, spec["cut"]), spec.get("ease", 0.003))
-    L.shape(skin.P0, bf.vnormals(skin.P0, skin.T))
+    NP = bf.vnormals(skin.P0, skin.T)
+    L.shape(skin.P0, NP)
     D = Deco(L)
+    S = spec["cut"]     # a cuff of the second leather over the elbow end
+    Lc = Layer(skin, C.M, cut_bracer(C, dict(s0=S["s0"] - 0.012, s1=S["s0"] + spec.get("cuff", 0.16), point=S["point"])),
+               spec.get("ease", 0.003) + 0.0035, mats=(3, 1))
+    Lc.shape(skin.P0, NP)
     for side in (1, -1):
         for s, w in spec["straps"]:
             c, ax = limb_point(C, "LowerArm", "Hand", s, side)
@@ -637,14 +771,14 @@ def bracers(C, body, rig, skin, spec, tone, keys):
             a = -math.pi / 2 * side
             for run, _ in D.ring(c, ax, a - 0.05, a + 0.05, 3, reach=0.08):
                 D.stud(run[len(run) // 2], 0.0032, 0.002, 2)
-    return assemble(spec["name"], body, rig, skin, [L], [D], mats_for(tone), keys)
+    return assemble(spec["name"], body, rig, skin, [L, Lc], [D], mats_for(tone), keys)
 
 
 def legs(C, body, rig, skin, spec, tone, keys):
     M = C.M
     S = spec["cut"]
     L = Layer(skin, M, cut_shorts(C, S), spec.get("ease", 0.0022), torso=True,
-              seams=[lambda G: G[:, 0], lambda G: G[:, 1] + M["hipf"] - 0.012] if spec.get("seams", True) else ())
+              seams=[lambda G: G[:, 0], C.side] if spec.get("seams", True) else ())
     NP = bf.vnormals(skin.P0, skin.T)
     L.shape(skin.P0, NP)
     D = Deco(L)
@@ -653,14 +787,14 @@ def legs(C, body, rig, skin, spec, tone, keys):
     runs = belt(D, c, (0, 0, 1), bw, 1, 2, buckle_at=0.5, size=(0.034, bw + 0.012), n=120)
     run = max(runs, key=lambda r: len(r[0]))[0]
     for share, (w, h, d) in spec.get("pouches", ()):
-        D.pouch(run[int(round(share * (len(run) - 1)))], w, h, d, 0, 2)
+        D.pouch(run[int(round(share * (len(run) - 1)))], w, h, d, 3, 2)
     if spec.get("hip_belt"):        # a second belt hanging aslant over one hip
         hb = spec["hip_belt"]
         t = math.radians(hb["tilt"])
         runs2 = belt(D, c + (0, 0, hb["dh"]), (math.sin(t), 0, math.cos(t)), hb["w"], 1, 2, buckle_at=0.42, n=120)
         run2 = max(runs2, key=lambda r: len(r[0]))[0]
         for share, (w, h, d) in hb.get("pouches", ()):
-            D.pouch(run2[int(round(share * (len(run2) - 1)))], w, h, d, 0, 2)
+            D.pouch(run2[int(round(share * (len(run2) - 1)))], w, h, d, 3, 2)
     for side, s, w in spec.get("thigh_straps", ()):
         p, ax = limb_point(C, "LowerLeg", "UpperLeg", s, side)
         belt(D, p, ax, w, 1, 2, buckle_at=0.75 if side > 0 else 0.25, size=(0.022, 0.024), n=56, reach=0.14)
@@ -680,12 +814,15 @@ def legs(C, body, rig, skin, spec, tone, keys):
     return assemble(spec["name"], body, rig, skin, layers, [D], mats_for(tone), keys)
 
 
-def boots(C, body, rig, skin, spec, tone, keys):
+def boots_parts(C, skin, spec):
     B = C.B
     legx = lambda G: lerp(B["Foot"][0], B["UpperLeg"][0], np.clip((G[:, 2] - B["Foot"][2]) / (B["UpperLeg"][2] - B["Foot"][2]), 0, 1))  # noqa: E731
-    L = Layer(skin, C.M, cut_boot(C, spec["cut"]), spec.get("ease", 0.0035), dark=lambda G: G[:, 2] < FOOT["welt"],
+    L = Layer(skin, C.M, cut_boot(C, spec["cut"]), spec.get("ease", 0.0045), dark=lambda G: G[:, 2] < FOOT["welt"],
+              mats=spec.get("mats", (0, 1)),
               seams=[lambda G: np.where(G[:, 2] > FOOT["z"], np.abs(G[:, 0]) - legx(G), 0.05),     # front and back seams
-                     lambda G: G[:, 2] - (B["Foot"][2] + 0.035)], foot=FOOT)
+                     lambda G: G[:, 2] - (B["Foot"][2] + 0.035),
+                     lambda G: G[:, 2] - FOOT["welt"]],                                            # the welt
+              extra=lambda G: FOOT["lip"] * (G[:, 2] < FOOT["welt"] + 0.001), foot=FOOT)                  # the sole's edge stands out
     NP = bf.vnormals(skin.P0, skin.T)
     L.shape(skin.P0, NP)
     D = Deco(L)
@@ -697,55 +834,28 @@ def boots(C, body, rig, skin, spec, tone, keys):
             else:
                 p, ax = limb_point(C, "Foot", "LowerLeg", (z - C.B["Foot"][2]) / (K[2] - C.B["Foot"][2]), side)
             belt(D, p, ax, w, 1, 2, buckle_at=0.75 if side > 0 else 0.25, size=(0.022, 0.024), n=56, reach=0.14)
+        h = FOOT["heel"]       # heel block under the sole (ray up from under the heel; frame: x back to front, z down)
+        for run, _ in D.ring((side * B["Foot"][0], B["Foot"][1] + FOOT["heel_y"], -0.06), (1, 0, 0), -0.02, 0.02, 3,
+                             front=(0, 0, 1)):
+            D.box(run[len(run) // 2], h, (0, 0, 0), spec.get("mats", (0, 1))[1])
     layers = [L]
     if spec.get("cuff"):        # the top folded down: a second sheet over the first
         cz = spec["cuff"]
         cs = dict(spec["cut"], bot=spec["cut"]["top"] - cz, top=spec["cut"]["top"] + 0.003)
-        Lc = Layer(skin, C.M, cut_boot(C, cs), spec.get("ease", 0.0035) + 0.004, trim=0, mats=(1, 1))
+        Lc = Layer(skin, C.M, cut_boot(C, cs), spec.get("ease", 0.0045) + 0.004, mats=(3, 1))
         Lc.shape(skin.P0, NP)
         layers.append(Lc)
-    return assemble(spec["name"], body, rig, skin, layers, [D], mats_for(tone), keys)
+    return layers, [D]
+
+
+def boots(C, body, rig, skin, spec, tone, keys):
+    layers, decos = boots_parts(C, skin, spec)
+    return assemble(spec["name"], body, rig, skin, layers, decos, mats_for(tone), keys)
 
 
 # heights: chest cuts in bust heights over the crotch (C.torso), belts and leg lines in metres over the crotch,
 # boots in metres from the floor (humano_f 1.70 m; the man's set has its own numbers)
 SEEDS = {
-    "f": {
-        0: dict(tone="marron",
-                chest=dict(name="cuero_corse_f", cut=("corset", dict(dip=0.93, cup=1.13, side=1.05, back=1.0, bot=0.29,
-                                                                    point=-0.055, strap=0.034)),
-                           front_straps=((0.41, 0.42, 0.016), (0.56, 0.42, 0.016), (0.71, 0.40, 0.016)),
-                           studs=((1.28, 0.075),)),
-                arms=dict(name="cuero_brazales_f", cut=dict(s0=0.18, s1=0.93, point=0.10), straps=((0.38, 0.014), (0.78, 0.014)),
-                          studs=(0.58,)),
-                legs=dict(name="cuero_short_f", cut=dict(top=0.125, in_=-0.03, out=0.022), belt=dict(h=0.064, w=0.030),
-                          pouches=((0.72, (0.055, 0.060, 0.022)), (0.17, (0.042, 0.050, 0.018)))),
-                feet=dict(name="cuero_botas_altas_f", cut=dict(top=0.725, slant=0.022), straps=((0.69, 0.018), (0.13, 0.016)),
-                          sole=0.004)),
-        1: dict(tone="negro",
-                chest=dict(name="cuero_top_f", cut=("halter", dict(side=1.05, neck=1.44, back=0.94, bot=0.72, col=(1.40, 1.50),
-                                                                  key=(0.022, 1.06, 0.040))),
-                           over=False, belts=((0.775, 0.020, 0.62),)),
-                arms=dict(name="cuero_brazales_largos_f", cut=dict(s0=-0.42, s1=0.93, point=0.10),
-                          straps=((0.30, 0.014), (0.82, 0.014))),
-                legs=dict(name="cuero_calzon_f", cut=dict(top=0.125, brief=dict(side=0.045, gus=(0.26, 0.40), taper=(0.6, 1.0),
-                                                                            curve=(1.5, 1.2))),
-                          belt=dict(h=0.064, w=0.026), pouches=((0.80, (0.045, 0.052, 0.020)),),
-                          flap=dict(t=1.50, half=0.80, top=0.046, bot=-0.150, round=0.055, ease=0.0062)),
-                feet=dict(name="cuero_botas_rodilla_f", cut=dict(top=0.505, tab=0.055), straps=((0.40, 0.016), (0.22, 0.016)),
-                          cuff=0.045)),
-        2: dict(tone="rojizo",
-                chest=dict(name="cuero_chaleco_f", cut=("vest", dict(v=(0.72, 1.40, 0.055), nape=0.058, bot=0.33, arm=0.35)),
-                           belts=((0.56, 0.040, 0.5),),
-                           cowl=dict(front=1.30, back=1.34, out=0.10, top=1.50, x=0.105, ease=0.006, hang=0.007, fold=0.0028,
-                                     pitch=0.024)),
-                arms=dict(name="cuero_mitones_f", cut=dict(s0=0.34, point=0.14, hand=True), straps=((0.86, 0.016),)),
-                legs=dict(name="cuero_bermuda_f", cut=dict(top=0.125, in_=-0.135, out=-0.125), belt=dict(h=0.064, w=0.030),
-                          hip_belt=dict(tilt=11, dh=-0.012, w=0.022, pouches=((0.84, (0.050, 0.058, 0.022)),)),
-                          thigh_straps=((1, 0.42, 0.018),)),
-                feet=dict(name="cuero_botas_cortas_f", cut=dict(top=0.335, slant=0.012), cuff=0.035,
-                          straps=((0.27, 0.016), (0.19, 0.016), (0.11, 0.016)))),
-    },
     "m": {
         0: dict(tone="oscuro",
                 chest=dict(name="cuero_jubon_m", cut=("vest", dict(v=(1.08, 1.34, 0.045), nape=0.062, bot=0.24, arm=0.35)),
@@ -759,6 +869,99 @@ SEEDS = {
                           straps=((0.40, 0.018), (0.14, 0.018)))),
     },
 }
+def pick(r, table):
+    """One name out of ((name, weight), ...): weak or odd options get a low weight, never dropped (author's rule)."""
+    return r.choices([n for n, _ in table], [w for _, w in table])[0]
+
+
+def variant(seed, rarity="Comun"):
+    """The woman's set for a seed and a rarity: cut, cups, straps, buckles, studs, shoulder caps, leather tones, gloves,
+    legs and boots. Rarity adds: tones, the metal (METAL), studs, shoulder caps, the cowl."""
+    r = random.Random("cuero/%d/%s" % (seed, rarity))
+    lvl = RARITIES.index(rarity)
+    tag = "f_%s_%d" % (rarity.lower(), seed)
+    tone = r.choice([t for ts in TONE_BY[:lvl + 1] for t in ts])
+    # author, 2026-11-28: the chest covered and a moderate neckline at most; the open rolls (deep neckline, cleavage
+    # keyhole, vest open to the belly) stay as very rare ones
+    kind = pick(r, (("corse", 30), ("top", 22), ("lazo", 16), ("bustier", 16), ("palabra", 8), ("chaleco", 8)))
+    studs = [(1.28, 0.075)] + [(0.36, 0.05), (0.36, 0.10), (0.50, 0.115)][:lvl]
+    ch = dict(name="cuero_pecho_" + tag, cups=r.choice(CUPS), side_panel=r.random() < 0.5, studs=tuple(studs))
+    nfs = r.choice((0, 2, 3, 3))
+    fs = tuple((0.41 + 0.15 * k, 0.42, 0.016) for k in range(nfs))
+    if kind in ("corse", "palabra", "bustier"):
+        strap = 0 if kind == "palabra" else r.choice((0.028, 0.034, 0.042))
+        crop = kind == "bustier"
+        ch.update(cut=("corset", dict(dip=r.uniform(1.04, 1.10) if r.random() < 0.97 else 0.96, cup=1.105 + 0.02 * (not strap), side=1.06 + 0.02 * (not strap),
+                                      back=1.0, bot=0.74 if crop else r.uniform(0.30, 0.34),
+                                      point=-0.015 if crop else -r.uniform(0.02, 0.04), strap=strap)),   # (lower: the point crossed the belt, 442 faces)
+                  front_straps=() if crop else fs, over=not crop,
+                  belts=((0.775, 0.020, 0.62),) if crop and r.random() < 0.6 else ())
+        if not strap:
+            ch["studs"] = tuple(st for st in studs if st[0] < 1.2)
+    elif kind == "lazo":
+        ch.update(cut=("corset", dict(dip=1.16, cup=1.16, side=1.07, back=1.0, bot=0.31, point=-0.04,
+                                      strap=r.choice((0.026, 0.030, 0.036)), lace=(0.022, r.choice((0.028, 0.034, 0.042)), 0.007))),
+                  belts=((0.40, 0.022, 0.5),) if r.random() < 0.6 else ())
+    elif kind == "top":
+        key = pick(r, ((None, 55), ((0.026, 1.215, 0.030), 43), ((0.036, 1.06, 0.050), 2)))   # none, at the collarbones, cleavage
+        ch.update(cut=("halter", dict(side=1.05, neck=1.44, back=r.uniform(0.92, 1.0), bot=r.uniform(0.70, 0.76),
+                                      col=(1.40, 1.50), key=key)),
+                  over=False, belts=((0.775, 0.020, 0.62),) if r.random() < 0.6 else (),
+                  studs=tuple(st for st in studs if 0.8 < st[0] < 1.2))
+    else:
+        ch.update(cut=("vest", dict(v=(r.uniform(1.00, 1.08) if r.random() < 0.97 else 0.74, 1.40, 0.055), nape=0.058, bot=0.33, arm=0.35)),
+                  belts=((0.56, r.choice((0.028, 0.040)), 0.5),), studs=())
+        if r.random() < (0.25, 0.45, 0.6, 0.6)[lvl]:
+            ch["cowl"] = dict(front=1.30, back=1.34, out=0.10, top=1.50, x=0.105, ease=0.006, hang=0.007, fold=0.0028,
+                              pitch=0.024)
+    if kind != "top" and r.random() < (0.15, 0.45, 0.70, 0.90)[lvl]:    # (the halter's collar lies where the cap would)
+        ch["spaulder"] = dict(r=r.uniform(0.062, 0.074), drop=r.uniform(0.012, 0.028), ease=0.008,
+                              side=pick(r, ((0, 50), (1, 30), (-1, 20))), studs=min(lvl, 2))
+
+    s0 = pick(r, ((0.62, 35), (0.30, 40), (0.05, 20), (-0.42, 5)))      # wrist, half forearm, forearm, over the elbow
+    gs = [x for x in (0.45, 0.66, 0.86) if x > s0 + 0.12]
+    arms = dict(name="cuero_guantes_" + tag, cuff=r.uniform(0.10, 0.18),
+                cut=dict(s0=s0, point=r.uniform(0.04, 0.12), hand=True, fingers=r.random() < 0.75),
+                straps=tuple((x, 0.014) for x in r.sample(gs, r.randint(1, len(gs)))),
+                studs=tuple(x + 0.10 for x in gs[:-1])[:lvl])
+
+    lk = pick(r, (("short", 35), ("calzon_faldon", 30), ("bermuda", 25), ("calzon", 10)))
+    pouch = ((0.66, (0.070, 0.080, 0.030)), (0.31, (0.050, 0.060, 0.024)), (0.62, (0.050, 0.058, 0.022)))
+    legs_ = dict(name="cuero_piernas_" + tag, belt=dict(h=0.064, w=r.choice((0.026, 0.030, 0.034))),
+                 pouches=tuple(r.sample(pouch[:2], r.randint(0, 2))))
+    if lk == "short":
+        legs_["cut"] = dict(top=0.125, in_=-r.uniform(0.035, 0.06), out=-r.uniform(0.0, 0.02))
+    elif lk == "bermuda":
+        legs_["cut"] = dict(top=0.125, in_=-0.135, out=-0.125)
+        if r.random() < 0.5:
+            legs_["thigh_straps"] = ((r.choice((1, -1)), 0.42, 0.018),)
+    else:
+        legs_["cut"] = dict(top=0.125, brief=dict(side=0.045, gus=(0.26, 0.40), taper=(0.6, 1.0), curve=(1.5, 1.2)))
+        if lk == "calzon_faldon":
+            legs_["flap"] = dict(t=1.50, half=r.uniform(0.65, 0.85), top=0.046, bot=-r.uniform(0.11, 0.17), round=0.055,
+                                 ease=0.0062)
+    if r.random() < 0.35:
+        legs_["hip_belt"] = dict(tilt=r.choice((-11, 11)), dh=-0.012, w=0.022,
+                                 pouches=(((0.84, pouch[2][1]),) if r.random() < 0.6 else ()))
+    if "flap" in legs_:     # the pouches hung half behind the flaps
+        legs_["pouches"] = ()
+        legs_.pop("hip_belt", None)
+
+    bk = pick(r, (("altas", 35), ("rodilla", 35), ("cortas", 30)))
+    feet = dict(name="cuero_botas_" + tag, cuff=r.choice((0, 0.035, 0.045)))
+    if bk == "altas":
+        feet.update(cut=dict(top=r.uniform(0.69, 0.74), slant=0.022), straps=((0.66, 0.018), (0.13, 0.016))[:r.randint(1, 2)])
+    elif bk == "rodilla":
+        feet.update(cut=dict(top=0.505, tab=r.choice((0, 0.055))), straps=((0.40, 0.016), (0.22, 0.016))[:r.randint(1, 2)])
+    else:
+        feet.update(cut=dict(top=r.uniform(0.30, 0.36), slant=0.012),
+                    straps=((0.27, 0.016), (0.19, 0.016), (0.11, 0.016))[:r.randint(1, 3)])
+    print("variante %s: %s, pecho %s copas %s%s, guantes s0 %.2f %s, piernas %s, botas %s" % (
+        tag, tone, kind, ch["cups"], " hombreras" if "spaulder" in ch else "", s0,
+        "enteros" if arms["cut"]["fingers"] else "sin dedos", lk, bk))
+    return dict(tone=tone, chest=ch, arms=arms, legs=legs_, feet=feet)
+
+
 SLOTS = (("chest", chest), ("arms", bracers), ("legs", legs), ("feet", boots))
 
 
@@ -796,6 +999,25 @@ def inside(body, skin, ob, depth=0.0015):
     return bad, worst * 1000
 
 
+def bare_cup(body, skin, ob, C):
+    """Skin vertices of the cups (basis coordinates) with no leather of ob over them in the current shape and pose:
+    a ray out along the skin's normal (or to the front) has to meet the piece. Has to be 0 on every bust bar."""
+    dg = bpy.context.evaluated_depsgraph_get()
+    eb, eo = body.evaluated_get(dg), ob.evaluated_get(dg)
+    P = np.array([v.co for v in eb.to_mesh().vertices])
+    eb.to_mesh_clear()
+    me = eo.to_mesh()
+    me.calc_loop_triangles()
+    bvh = BVHTree.FromPolygons([tuple(v.co) for v in me.vertices], [tuple(t.vertices) for t in me.loop_triangles])
+    eo.to_mesh_clear()
+    N = bf.vnormals(P, skin.T)
+    u = skin.used[(cup_ell(C)(skin.P0[skin.used]) < 0) & (skin.warm[skin.used] < 0.5)]
+    front = Vector((0, -1, 0))      # (the walls of the cleavage look at each other: the bridge is in front of them)
+    return sum(bvh.ray_cast(Vector(P[i] + N[i] * 0.0002), Vector(N[i]), 0.03)[0] is None
+               and bvh.ray_cast(Vector(P[i]) + front * 0.0002, front, 0.15)[0] is None
+               for i in u), len(u)
+
+
 def poses(sex):
     import armadura_piernas as al
     out = [("T", lambda r, k: None), ("abajo", fp.arms_down), ("paso", al.pose_walk)]
@@ -808,7 +1030,7 @@ def poses(sex):
     return out
 
 
-def measure(body, rig, skin, obs, sex):
+def measure(body, rig, skin, obs, sex, C=None):
     print("MEDIDAS: vertices de la pieza a mas de 1.5 mm bajo la piel (cantidad / peor mm)")
     bars = (0, 35, 70, 100) if sex == "f" else (0,)
     P = poses(sex)
@@ -819,6 +1041,10 @@ def measure(body, rig, skin, obs, sex):
             fn(rig, 1.0)
             bpy.context.view_layer.update()
             print("  busto %3d %-8s " % (bar, label) + "  ".join("%s %d/%.1f" % ((o.name,) + inside(body, skin, o)) for o in obs))
+            if sex == "f" and C and ("pecho" in obs[0].name or "jubon" in obs[0].name):
+                bare = bare_cup(body, skin, obs[0], C)
+                print("  busto %3d %-8s COPAS piel sin cuero %d de %d" % ((bar, label) + bare))
+                assert bare[0] == 0, "breast skin without leather"
     pg.reset_pose(rig)
     for k in HEAVY:
         if k in body.data.shape_keys.key_blocks:
@@ -827,16 +1053,17 @@ def measure(body, rig, skin, obs, sex):
     set_keys([body] + obs, {})
 
 
-def tiles_for(body, rig, obs, sex, seed, bust=True):
+def tiles_for(body, rig, obs, sex, seed, bust=True, tag=None):
     """Tiles of one kit: whole character (front, three quarters, back, stride, seated), close-ups, bust bar."""
     os.makedirs(TILES, exist_ok=True)
     body.hide_render = False
     if sex == "f":
         bf.hide_under(body)
     pp.review_light()
+    bpy.context.scene.render.resolution_percentage = 200    # ap.tile is 420 px: 840, to check each figure enlarged
     P = dict(poses(sex))
     H = 1.70 if sex == "f" else 1.80
-    tag = "%s%d" % (sex, seed)
+    tag = tag or "%s%d" % (sex, seed)
 
     def shot(name, label, pose, rz, pivot=0.52, ortho=1.12):
         pg.reset_pose(rig)
@@ -854,6 +1081,7 @@ def tiles_for(body, rig, obs, sex, seed, bust=True):
             set_keys([body] + obs, BAR[bar])
             shot("b%d" % bar, "busto %d" % bar, "abajo", -35, 0.70, 0.46)
             shot("p%d" % bar, "busto %d perfil" % bar, "abajo", -90, 0.70, 0.46)
+        shot("f100", "busto 100 frente", "abajo", 0, 0.72, 0.36)
         set_keys([body] + obs, {"Weight_Heavy": 1.0})
         shot("gorda", "Weight_Heavy", "abajo", -35)
     set_keys([body] + obs, {})
@@ -861,15 +1089,13 @@ def tiles_for(body, rig, obs, sex, seed, bust=True):
 
 
 def stitch_sheet(sex):
+    """The man's sheet (the woman's is stitched by cuero_hoja.py from the tiles of several seeds and rarities)."""
     t = lambda tag, names: [os.path.join(TILES, "%s_%s.png" % (tag, n)) for n in names]  # noqa: E731
-    whole = ("frente", "tc", "espalda", "paso", "sit", "guardia")
-    close = ("c_pecho", "c_espalda", "c_cadera", "c_brazo", "c_bota")
     rows = []
     for seed in sorted(SEEDS[sex]):
         tag = "%s%d" % (sex, seed)
-        rows += [t(tag, whole), t(tag, close + (("gorda",) if sex == "f" else ()))]
-        if sex == "f":
-            rows.append(t(tag, ("b0", "b35", "b70", "b100", "p0", "p100")))
+        rows += [t(tag, ("frente", "tc", "espalda", "paso", "sit", "guardia")),
+                 t(tag, ("c_pecho", "c_espalda", "c_cadera", "c_brazo", "c_bota"))]
     rows = [[p for p in r if os.path.exists(p)] for r in rows]
     pg.stitch([r for r in rows if r], os.path.join(pg.GAL, "cuero_ligero_%s.png" % sex))
 
@@ -899,12 +1125,18 @@ def export(kit, names):
 
 
 def main(args):
+    global RARITY
     sex = "m" if "m" in args else "f"
+    if "zarza" in args or "halcon" in args:     # the two hand-made sets (Raro, Epico)
+        import cuero_juegos
+        return cuero_juegos.main(args)
     if "hoja" in args:
         return stitch_sheet(sex)
     seed = next((int(a[1:]) for a in args if a[0] == "s" and a[1:].isdigit()), 0)
-    spec = SEEDS[sex][seed]
-    kit = os.path.join(ap.OUT, "cuero_ligero_%s_s%d.blend" % (sex, seed))
+    RARITY = next((r for r in RARITIES if r.lower() in args), "Comun")
+    spec = variant(seed, RARITY) if sex == "f" else SEEDS[sex][seed]
+    tag = "f%d%s" % (seed, RARITY[0].lower()) if sex == "f" else None
+    kit = os.path.join(ap.OUT, "cuero_ligero_%s_s%d%s.blend" % (sex, seed, "_" + RARITY.lower() if sex == "f" else ""))
     names = [spec[slot]["name"] for slot, _ in SLOTS]
     if "solohoja" in args or "solomedir" in args:
         bpy.ops.wm.open_mainfile(filepath=kit)
@@ -912,9 +1144,10 @@ def main(args):
         rig = bpy.data.objects["humano_%s_rig" % sex]
         obs = [bpy.data.objects[n] for n in names]
         if "solomedir" in args:
-            measure(body, rig, bf.Skin(body), obs, sex)
+            skin = bf.Skin(body)
+            measure(body, rig, skin, obs, sex, Ctx(skin, rig, sex))
         else:
-            tiles_for(body, rig, obs, sex, seed)
+            tiles_for(body, rig, obs, sex, seed, tag=tag)
         return
     body, rig = pg.open_sex(sex)
     skin = bf.Skin(body)
@@ -923,18 +1156,18 @@ def main(args):
     keys = False if "nokeys" in args else True
     if "quick" in args:
         keys = [k.name for k in kb if k.name.startswith("Bust")] + ["Weight_Heavy"]
-    only = [a for a in args if a in dict(SLOTS)]
+    only = [a for a in args if a in dict(SLOTS)] or list(spec.get("only", ()))
     obs = [fn(C, body, rig, skin, spec[slot], spec["tone"], keys) for slot, fn in SLOTS if not only or slot in only]
     sys.stdout.flush()
     if "save" in args or "export" in args:
         bpy.ops.wm.save_as_mainfile(filepath=kit)
     if keys and "nomedir" not in args:
-        measure(body, rig, skin, obs, sex)
+        measure(body, rig, skin, obs, sex, C)
         sys.stdout.flush()
     if "nosheet" not in args:
-        tiles_for(body, rig, obs, sex, seed, bust=bool(keys))
+        tiles_for(body, rig, obs, sex, seed, bust=bool(keys), tag=tag)
     if "export" in args:
-        export(kit, names)
+        export(kit, [o.name for o in obs] if spec.get("only") else names)
 
 
 if __name__ == "__main__":
