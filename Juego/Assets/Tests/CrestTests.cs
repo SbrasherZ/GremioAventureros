@@ -18,6 +18,19 @@ namespace AdventurersGuild.Core.Tests
         }
 
         [Test]
+        public void EveryFigureIsInOneGroupAndTheOldOnesKeepTheirNumber()
+        {
+            var all = Enum.GetValues(typeof(CrestFigure)).Cast<CrestFigure>().ToList();
+            Assert.AreEqual(100, all.Count);
+            var groups = Enum.GetValues(typeof(CrestGroup)).Cast<CrestGroup>().ToList();
+            CollectionAssert.AreEquivalent(all, groups.SelectMany(g => CrestRules.Figures(g)));
+            foreach (var g in groups)
+                foreach (var f in CrestRules.Figures(g)) Assert.AreEqual(g, CrestRules.GroupOf(f));
+            Assert.AreEqual((0, 17, 41), ((int)CrestFigure.Lion, (int)CrestFigure.Sword, (int)CrestFigure.Wings), "saves hold the number");
+            Assert.AreEqual(100, Enumerable.Range(0, 2000).Select(seed => Crest.FromSeed(seed).Figure).Distinct().Count(), "chance uses them all");
+        }
+
+        [Test]
         public void ASeedAlwaysGivesTheSameLegibleCrest()
         {
             for (int seed = 0; seed < 500; seed++)

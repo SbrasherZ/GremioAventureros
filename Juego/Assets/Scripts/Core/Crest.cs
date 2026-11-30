@@ -12,13 +12,22 @@ namespace AdventurersGuild.Core
         Cross, Saltire, Gyronny, Chequy, Lozengy, Paly, Barry,
     }
 
-    // Same order as the atlas of silhouettes (Resources/Escudo/figuras, made by herramientas/escudo/figuras.py).
+    // Same order as the atlas of silhouettes (Resources/Escudo/figuras, made by herramientas/escudo/figuras.py). Saved by
+    // number: new ones go at the end.
     public enum CrestFigure
     {
         Lion, Griffin, Wyvern, DragonHead, Wolf, Bear, Eagle, Stag, Raven, Owl, Unicorn, Pegasus, Rooster, Serpent,
         Castle, Tower, Crown, Sword, CrossedSwords, WingedSword, CrossedAxes, Hammer, Bow, Helmet, Fist, Chalice, Key,
         Oak, FleurDeLis, Rose, Sun, Moon, Star, PolarStar, Flame, Skull, Anvil, Anchor, Wheat, Harp, Book, Wings,
+        Bull, Boar, Cat, Tiger, Cobra, Turtle, Koi, Spider, Scorpion, Bat,
+        Phoenix, Hydra, Cerberus, Kraken, Minotaur, Medusa, Chimera, Basilisk, EasternDragon, CoiledDragon, NineTails, Oni, Mermaid, Golem,
+        SummonCircle, Portal, Slime, CoreCrystal, GuildTag, Scroll, Potion, WizardHat, Grimoire, SwordInStone, Mimic, DemonCrown, Fairy, Gem,
+        RuneFire, RuneTide, RuneGale, RuneStone, RuneStar, RuneGate, AllSeeingEye, EndlessKnot, Ouroboros, TwinSpirits, Elements, RuneTree,
+        Trident, Scythe, RoundShield, Lantern, Lotus, Mountain, Mushroom, Laurel,
     }
+
+    // How the editor sorts the figures; which are in each: CrestRules.Figures.
+    public enum CrestGroup { Beasts, Mythical, Arms, Isekai, Runes, Symbols, Nature, Buildings }
 
     public enum CrestBanner { Straight, Swallowtail, Pointed, Rounded, TwoPoints, ThreePoints, Fringed }
 
@@ -139,6 +148,56 @@ namespace AdventurersGuild.Core
 
     public static class CrestRules
     {
+        static readonly CrestFigure[][] ByGroup = // CrestGroup order
+        {
+            new[]
+            {
+                CrestFigure.Lion, CrestFigure.Wolf, CrestFigure.Bear, CrestFigure.Eagle, CrestFigure.Stag, CrestFigure.Raven, CrestFigure.Owl,
+                CrestFigure.Rooster, CrestFigure.Bull, CrestFigure.Boar, CrestFigure.Cat, CrestFigure.Tiger, CrestFigure.Cobra,
+                CrestFigure.Turtle, CrestFigure.Koi, CrestFigure.Spider, CrestFigure.Scorpion, CrestFigure.Bat,
+            },
+            new[]
+            {
+                CrestFigure.Griffin, CrestFigure.Wyvern, CrestFigure.DragonHead, CrestFigure.Unicorn, CrestFigure.Pegasus, CrestFigure.Serpent,
+                CrestFigure.Phoenix, CrestFigure.Hydra, CrestFigure.Cerberus, CrestFigure.Kraken, CrestFigure.Minotaur, CrestFigure.Medusa,
+                CrestFigure.Chimera, CrestFigure.Basilisk, CrestFigure.EasternDragon, CrestFigure.CoiledDragon, CrestFigure.NineTails,
+                CrestFigure.Oni, CrestFigure.Mermaid, CrestFigure.Golem,
+            },
+            new[]
+            {
+                CrestFigure.Sword, CrestFigure.CrossedSwords, CrestFigure.WingedSword, CrestFigure.CrossedAxes, CrestFigure.Hammer,
+                CrestFigure.Bow, CrestFigure.Helmet, CrestFigure.Fist, CrestFigure.Anvil, CrestFigure.Anchor, CrestFigure.Harp,
+                CrestFigure.Trident, CrestFigure.Scythe, CrestFigure.RoundShield, CrestFigure.Lantern,
+            },
+            new[]
+            {
+                CrestFigure.SummonCircle, CrestFigure.Portal, CrestFigure.Slime, CrestFigure.CoreCrystal, CrestFigure.GuildTag,
+                CrestFigure.Scroll, CrestFigure.Potion, CrestFigure.WizardHat, CrestFigure.Grimoire, CrestFigure.SwordInStone,
+                CrestFigure.Mimic, CrestFigure.DemonCrown, CrestFigure.Fairy, CrestFigure.Gem,
+            },
+            new[]
+            {
+                CrestFigure.RuneFire, CrestFigure.RuneTide, CrestFigure.RuneGale, CrestFigure.RuneStone, CrestFigure.RuneStar,
+                CrestFigure.RuneGate, CrestFigure.AllSeeingEye, CrestFigure.EndlessKnot, CrestFigure.Ouroboros, CrestFigure.TwinSpirits,
+                CrestFigure.Elements, CrestFigure.RuneTree,
+            },
+            new[]
+            {
+                CrestFigure.Crown, CrestFigure.Chalice, CrestFigure.Key, CrestFigure.FleurDeLis, CrestFigure.Sun, CrestFigure.Moon,
+                CrestFigure.Star, CrestFigure.PolarStar, CrestFigure.Skull, CrestFigure.Book, CrestFigure.Wings,
+            },
+            new[]
+            {
+                CrestFigure.Oak, CrestFigure.Rose, CrestFigure.Flame, CrestFigure.Wheat, CrestFigure.Lotus, CrestFigure.Mountain,
+                CrestFigure.Mushroom, CrestFigure.Laurel,
+            },
+            new[] { CrestFigure.Castle, CrestFigure.Tower },
+        };
+
+        public static IReadOnlyList<CrestFigure> Figures(CrestGroup group) => ByGroup[(int)group];
+
+        public static CrestGroup GroupOf(CrestFigure figure) => (CrestGroup)Array.FindIndex(ByGroup, g => Array.IndexOf(g, figure) >= 0);
+
         /// <summary>Whether a point of the field takes the second colour. edge: distance inwards from the rim.</summary>
         public static bool IsSecond(CrestField field, float x, float y, float edge, float top, float bottom)
         {

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using System.Threading;
@@ -140,6 +141,32 @@ public class CrestImageTests
         Assert.IsTrue(CrestImages.TryPixels(result.File, out _, out int w, out int h));
         Assert.AreEqual((40, 40), (w, h), "cut to its middle square, never blown up");
         Assert.AreEqual(1, CrestImages.Dropped().Count, "what the game keeps is not listed");
+    }
+
+    [Test]
+    public void EveryFigureIsDrawnWholeAndNamed()
+    {
+        const int Size = 64;
+        var names = new HashSet<string>();
+        foreach (CrestFigure f in Enum.GetValues(typeof(CrestFigure)))
+        {
+            var pixels = CrestArt.Figure(f, Size).GetPixels32();
+            int ink = 0, x0 = Size, x1 = 0, y0 = Size, y1 = 0;
+            for (int i = 0; i < pixels.Length; i++)
+            {
+                if (pixels[i].a < 128) continue;
+                int x = i % Size, y = i / Size;
+                ink++;
+                x0 = Mathf.Min(x0, x); x1 = Mathf.Max(x1, x); y0 = Mathf.Min(y0, y); y1 = Mathf.Max(y1, y);
+            }
+            Assert.That(ink / (float)pixels.Length, Is.InRange(0.08f, 0.65f), $"{f}: empty or a blot");
+            Assert.IsTrue(x0 >= 2 && y0 >= 2 && x1 < Size - 2 && y1 < Size - 2, $"{f}: cut by its cell");
+            Assert.Greater(Mathf.Max(x1 - x0, y1 - y0) + 1, Size * 3 / 4, $"{f}: too small");
+            Assert.That(x0 + x1, Is.InRange(Size - 4, Size + 2), $"{f}: off centre");
+            Assert.That(y0 + y1, Is.InRange(Size - 4, Size + 2), $"{f}: off centre");
+            Assert.IsTrue(!string.IsNullOrWhiteSpace(DisplayText.Of(f)) && names.Add(DisplayText.Of(f)), $"{f}: its own name");
+            Assert.IsFalse(string.IsNullOrWhiteSpace(DisplayText.Of(CrestRules.GroupOf(f))), $"{f}: its group's name");
+        }
     }
 
     [Test]

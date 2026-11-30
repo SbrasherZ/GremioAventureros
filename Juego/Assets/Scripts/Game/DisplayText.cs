@@ -157,6 +157,24 @@ public static class DisplayText
     };
     public static string Of(RoomKind k) => GuildRoomKindNames[(int)k];
 
+    static readonly string[] CrestFigureNames = // CrestFigure order
+    {
+        "León", "Grifo", "Guiverno", "Cabeza de dragón", "Lobo", "Oso", "Águila coronada", "Ciervo", "Cuervo", "Búho", "Unicornio",
+        "Pegaso", "Gallo", "Serpiente marina", "Castillo", "Torre", "Corona", "Espada", "Espadas cruzadas", "Espada alada",
+        "Hachas cruzadas", "Martillo", "Arco", "Yelmo", "Guantelete", "Cáliz", "Llave", "Roble", "Flor de lis", "Rosa", "Sol", "Luna",
+        "Estrella", "Rosa de los vientos", "Llama", "Calavera", "Yunque", "Ancla", "Gavilla de trigo", "Arpa", "Libro y pluma", "Alas",
+        "Toro", "Jabalí", "Gato", "Tigre", "Cobra", "Tortuga", "Carpa koi", "Araña", "Escorpión", "Murciélago", "Fénix", "Hidra", "Cerbero",
+        "Kraken", "Minotauro", "Medusa", "Quimera", "Basilisco", "Dragón oriental", "Dragón enroscado", "Zorro de nueve colas", "Oni",
+        "Sirena", "Gólem", "Círculo de invocación", "Portal", "Slime", "Cristal de núcleo", "Placa de aventurero", "Pergamino de contrato",
+        "Poción", "Sombrero de mago", "Grimorio", "Espada en la piedra", "Mímico", "Corona de Rey Demonio", "Hada", "Gema", "Runa de fuego",
+        "Runa de marea", "Runa de viento", "Runa de piedra", "Runa de estrella", "Runa del umbral", "Ojo que todo lo ve", "Nudo",
+        "Uróboros", "Espíritus gemelos", "Triángulo de elementos", "Árbol rúnico", "Tridente", "Guadaña", "Rodela", "Farol", "Loto",
+        "Montaña", "Seta", "Laurel",
+    };
+    static readonly string[] CrestGroupNames = { "Bestias", "Míticas", "Armas y oficios", "Isekai", "Runas", "Símbolos", "Naturaleza", "Edificios" }; // CrestGroup order
+    public static string Of(CrestFigure f) => CrestFigureNames[(int)f];
+    public static string Of(CrestGroup g) => CrestGroupNames[(int)g];
+
     static readonly string[] PlanProblemNames = // PlanProblem order
     {
         "",

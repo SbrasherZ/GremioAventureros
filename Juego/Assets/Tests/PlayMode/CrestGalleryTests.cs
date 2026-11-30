@@ -68,7 +68,7 @@ public class CrestGalleryTests : GuildSceneFixture
     {
         var ground = new Color(0.16f, 0.17f, 0.2f);
         int figures = Enum.GetValues(typeof(CrestFigure)).Length;
-        Write(Sheet(7, 220, figures, ground, i => CrestArt.Figure((CrestFigure)i, 200)), "figuras");
+        Write(Sheet(10, 220, figures, ground, i => CrestArt.Figure((CrestFigure)i, 200)), "figuras");
         Write(Sheet(4, 520, 12, ground, i => Pair(Crest.FromSeed(100 + i))), "doce_al_azar");
         int fields = Enum.GetValues(typeof(CrestField)).Length;
         Write(Sheet(5, 520, fields, ground, i => Pair(new Crest { Field = (CrestField)i, Shape = (CrestShape)(i % 8), Banner = (CrestBanner)(i % 7), Figure = CrestFigure.Lion, Count = 1 + i % 3, Size = i % 3, FieldColor = 3, SecondColor = 2, FigureColor = 0, BorderColor = 1 }.Normalize())), "campos");
@@ -108,6 +108,17 @@ public class CrestGalleryTests : GuildSceneFixture
                 Game.SelectCrestTabForTest(tab);
                 yield return Screen($"{h}_creador_{tab}_{tabs[tab]}");
             }
+            Game.SelectCrestTabForTest(2);
+            foreach (CrestGroup g in Enum.GetValues(typeof(CrestGroup)))
+            {
+                Game.SelectCrestGroupForTest(g);
+                yield return Screen($"{h}_figura_{(int)g + 1}_{g}");
+            }
+            var last = GalleryCrest();
+            last.Figure = CrestFigure.Mushroom;
+            Game.SetCrestForTest(last);
+            Game.SelectCrestGroupForTest(null);
+            yield return Screen($"{h}_figura_0_todas_abajo");
             Game.CloseCrestEditorForTest(true);
         }
         Game.ConfirmKingdomForTest();
@@ -180,6 +191,44 @@ public class CrestGalleryTests : GuildSceneFixture
     }
 
     static Vector3 Front(Transform piece, float y, float metres, float side = 0f) => piece.position + piece.rotation * new Vector3(side, y, -metres);
+
+    // Twelve of the new figures where they are seen: the guild's crest on the front and on a wall's banner, repainted.
+    [UnityTest, Timeout(600000)]
+    public IEnumerator NewFigures()
+    {
+        Game.OpenCreator(fromPause: false);
+        Game.ConfirmCreatorOnlyForTest("Aria");
+        Game.SetCrestForTest(GalleryCrest());
+        Game.ConfirmKingdomForTest();
+        foreach (var n in Npcs()) n.gameObject.SetActive(false);
+        yield return new WaitForSeconds(1f);
+        var e = GuildHall.EntranceCenter;
+        e.y = 0f;
+        var worn = CrestArt.MaterialOf(Game.Guild.Crest);
+        var pieces = UnityEngine.Object.FindObjectsByType<MeshRenderer>(FindObjectsInactive.Include).Where(r => r.sharedMaterial == worn).ToList();
+        var banner = UnityEngine.Object.FindObjectsByType<Transform>().Where(t => t.name == "Estandarte").OrderByDescending(t => t.position.z).First();
+        var lamp = new GameObject("Luz", typeof(Light)).GetComponent<Light>(); // the hall is dim at the founding's hour
+        lamp.transform.position = Front(banner, 2.6f, 1.6f);
+        lamp.range = 6f;
+        lamp.intensity = 3f;
+        var looks = new (CrestFigure figure, int field, int second, int ink)[]
+        {
+            (CrestFigure.Kraken, 3, 15, 1), (CrestFigure.NineTails, 9, 4, 0), (CrestFigure.Oni, 4, 2, 14), (CrestFigure.Phoenix, 2, 9, 0),
+            (CrestFigure.SummonCircle, 6, 15, 1), (CrestFigure.Slime, 11, 5, 1), (CrestFigure.GuildTag, 10, 4, 0), (CrestFigure.RuneStar, 15, 6, 8),
+            (CrestFigure.EndlessKnot, 5, 4, 0), (CrestFigure.Medusa, 11, 15, 14), (CrestFigure.Lotus, 12, 9, 1), (CrestFigure.EasternDragon, 0, 14, 2),
+        };
+        for (int i = 0; i < looks.Length; i++)
+        {
+            var c = GalleryCrest();
+            (c.Figure, c.FieldColor, c.SecondColor, c.FigureColor) = looks[i];
+            var m = CrestArt.MaterialOf(c.Normalize());
+            foreach (var r in pieces) r.sharedMaterial = m;
+            lamp.enabled = false;
+            yield return Shot($"nueva_{i:00}_fachada", e + new Vector3(0.8f, 4.6f, -2.8f), e + new Vector3(0, 5.1f, 0), 35f);
+            lamp.enabled = true;
+            yield return Shot($"nueva_{i:00}_estandarte", Front(banner, 2.2f, 2.2f, 0.6f), banner.position + Vector3.up * 2.8f, 50f);
+        }
+    }
 
     [UnityTest, Timeout(600000)]
     public IEnumerator World()

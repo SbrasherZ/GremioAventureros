@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using AdventurersGuild.Core;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -16,12 +17,8 @@ public partial class GuildBootstrap
     enum CrestTab { Shape, Field, Figure, Colors, Banner, Image }
     static readonly string[] CrestTabNames = { "Forma", "Campo", "Figura", "Colores", "Estandarte", "Imagen" };
 
-    static readonly string[] CrestFigureNames =
-    {
-        "León", "Grifo", "Dragón", "Cabeza de dragón", "Lobo", "Oso", "Águila", "Ciervo", "Cuervo", "Búho", "Unicornio", "Pegaso", "Gallo", "Sierpe",
-        "Castillo", "Torre", "Corona", "Espada", "Espadas cruzadas", "Espada alada", "Hachas", "Martillo", "Arco", "Yelmo", "Puño", "Cáliz", "Llave",
-        "Roble", "Flor de lis", "Rosa", "Sol", "Luna", "Estrella", "Estrella polar", "Llama", "Calavera", "Yunque", "Ancla", "Espigas", "Arpa", "Libro", "Alas",
-    };
+    static readonly CrestFigure[] AllCrestFigures =
+        Enum.GetValues(typeof(CrestGroup)).Cast<CrestGroup>().SelectMany(g => CrestRules.Figures(g)).ToArray();
     static readonly string[] CrestShapeNames = { "Clásico", "Francés", "Español", "Suizo", "Cometa", "Redondo", "Inglés", "Angular" };
     static readonly string[] CrestFieldNames =
     {
@@ -38,6 +35,9 @@ public partial class GuildBootstrap
     bool showCrestEditor;
     Crest draftCrest, crestBefore; // what is being edited, and what "Volver" goes back to
     CrestTab crestTab;
+    CrestGroup? crestGroup; // null: all
+    Vector2 crestFigureScroll;
+    bool crestFigureReveal; // scroll to the chosen figure
     readonly System.Random crestRng = new System.Random();
     string crestImagePath = "", crestChannel, crestImageStatus;
     bool crestChannelKick;
@@ -52,6 +52,7 @@ public partial class GuildBootstrap
     public Crest DraftCrestForTest => draftCrest;
     public void OpenCrestEditorForTest() => OpenCrestEditor();
     public void SelectCrestTabForTest(int tab) => SelectCrestTab((CrestTab)tab);
+    public void SelectCrestGroupForTest(CrestGroup? group) => SelectCrestGroup(group);
     public void SetCrestForTest(Crest crest) => draftCrest = crest.Clone().Normalize();
     public void RandomCrestForTest() => RandomCrest();
     public void CloseCrestEditorForTest(bool keep) => CloseCrestEditor(keep);
@@ -86,7 +87,14 @@ public partial class GuildBootstrap
     void SelectCrestTab(CrestTab tab)
     {
         crestTab = tab;
+        crestFigureReveal = true;
         if (tab == CrestTab.Image) crestDropped = CrestImages.Dropped();
+    }
+
+    void SelectCrestGroup(CrestGroup? group)
+    {
+        crestGroup = group;
+        crestFigureReveal = true;
     }
 
     void RandomCrest()
@@ -95,6 +103,7 @@ public partial class GuildBootstrap
         made.ImageFile = draftCrest?.ImageFile; // the dice do not throw away the player's picture
         if (draftCrest != null && draftCrest.HasImage) made.Image = draftCrest.Image;
         draftCrest = made.Normalize();
+        crestFigureReveal = true;
     }
 
     // ---------- Picture as a figure ----------
@@ -260,28 +269,74 @@ public partial class GuildBootstrap
         for (int i = 1; i <= CrestTuning.MaxCount; i++)
             if (CrestChoice(new Rect(x + labelW + (i - 1) * (cw + gap), body.y, cw, rowH), i.ToString(), draftCrest.Count == i)) { draftCrest.Count = i; draftCrest.Normalize(); }
 
-        var grid = new Rect(body.x, body.y + rowH + 10f * s, body.width, body.height - rowH - 10f * s);
-        const int Columns = 8;
-        int rows = (CrestFigureNames.Length + Columns - 1) / Columns;
-        float nameH = 22f * s;
-        float tg = 6f * s, tw = (grid.width - tg * (Columns - 1)) / Columns, th = Mathf.Min((grid.height - nameH - tg * rows) / rows, tw);
-        int named = (int)draftCrest.Figure;
-        for (int i = 0; i < CrestFigureNames.Length; i++)
+        // The groups in two rows; a line marks the one that holds the chosen figure.
+        const int GroupColumns = 5, Columns = 8;
+        int groups = Enum.GetValues(typeof(CrestGroup)).Length;
+        var chosenGroup = CrestRules.GroupOf(draftCrest.Figure);
+        float y = body.y + rowH + 10f * s, groupH = 28f * s, tg = 6f * s, gw = (body.width - tg * (GroupColumns - 1)) / GroupColumns;
+        for (int i = 0; i <= groups; i++)
         {
-            var rect = new Rect(grid.x + i % Columns * (tw + tg), grid.y + i / Columns * (th + tg), tw, th);
-            if (rect.Contains(Event.current.mousePosition)) named = i;
-            bool on = (int)draftCrest.Figure == i && !draftCrest.HasImage;
-            bool clicked = CrestTile(rect, on, null, out var inner);
-            var before = GUI.color;
-            GUI.color = on ? UiTheme.AccentColor : UiTheme.TextColor;
-            GUI.DrawTexture(inner, CrestArt.Figure((CrestFigure)i, CrestTilePixels), ScaleMode.ScaleToFit);
-            GUI.color = before;
+            var rect = new Rect(body.x + i % GroupColumns * (gw + tg), y + i / GroupColumns * (groupH + tg), gw, groupH);
+            var group = i == 0 ? (CrestGroup?)null : (CrestGroup)(i - 1);
+            if (CrestChoice(rect, i == 0 ? "Todas" : DisplayText.Of(group.Value), crestGroup == group)) SelectCrestGroup(group);
+            if (group == chosenGroup && !draftCrest.HasImage) DrawSolidRect(new Rect(rect.x + 8f * s, rect.yMax - 5f * s, rect.width - 16f * s, 2f * s), UiTheme.AccentColor);
+        }
+        y += 2f * (groupH + tg) + 4f * s;
+
+        // The silhouettes, scrolled when they do not fit, and the chosen one below whichever group is shown.
+        float chosenH = 40f * s;
+        var grid = new Rect(body.x, y, body.width, body.yMax - chosenH - 8f * s - y);
+        IReadOnlyList<CrestFigure> shown = crestGroup.HasValue ? CrestRules.Figures(crestGroup.Value) : AllCrestFigures;
+        int rows = (shown.Count + Columns - 1) / Columns, at = 0;
+        float tw = (grid.width - tg * (Columns - 1)) / Columns, th = Mathf.Min((grid.height - tg * (rows - 1)) / rows, tw);
+        bool scrolls = th < tw * 0.78f;
+        if (scrolls)
+        {
+            tw = (grid.width - 18f * s - tg * (Columns - 1)) / Columns;
+            th = tw * 0.8f;
+        }
+        for (int i = 0; i < shown.Count; i++) if (shown[i] == draftCrest.Figure) at = i;
+        if (crestFigureReveal)
+        {
+            crestFigureScroll.y = Mathf.Max(0, at / Columns - 1) * (th + tg);
+            crestFigureReveal = false;
+        }
+        CrestFigure? hovered = null;
+        if (scrolls) crestFigureScroll = GUI.BeginScrollView(grid, crestFigureScroll, new Rect(0f, 0f, grid.width - 18f * s, rows * (th + tg) - tg));
+        else GUI.BeginGroup(grid);
+        bool inside = new Rect(0f, scrolls ? crestFigureScroll.y : 0f, grid.width, grid.height).Contains(Event.current.mousePosition);
+        for (int i = 0; i < shown.Count; i++)
+        {
+            var rect = new Rect(i % Columns * (tw + tg), i / Columns * (th + tg), tw, th);
+            if (inside && rect.Contains(Event.current.mousePosition)) hovered = shown[i];
+            bool clicked = CrestTile(rect, shown[i] == draftCrest.Figure && !draftCrest.HasImage, null, out var inner);
+            DrawCrestFigure(inner, shown[i]);
             if (!clicked) continue;
-            draftCrest.Figure = (CrestFigure)i;
+            draftCrest.Figure = shown[i];
             draftCrest.Image = CrestImage.None; // choosing a drawing puts the picture aside
             draftCrest.Normalize();
         }
-        UiTheme.FitLabel(new Rect(grid.x, grid.yMax - nameH, grid.width, nameH), CrestFigureNames[named], crestTileStyle);
+        if (scrolls) GUI.EndScrollView();
+        else GUI.EndGroup();
+
+        var chosen = new Rect(body.x, body.yMax - chosenH, chosenH, chosenH);
+        DrawSolidRect(chosen, ClassHighlight(draftCrest.HasImage ? 0.07f : 0.30f));
+        DrawRectOutline(chosen, draftCrest.HasImage ? UiTheme.BorderColor : UiTheme.AccentColor, draftCrest.HasImage ? 1f : 2f);
+        DrawCrestFigure(new Rect(chosen.x + 4f * s, chosen.y + 4f * s, chosenH - 8f * s, chosenH - 8f * s), draftCrest.Figure);
+        float nameW = (body.width - chosenH) * 0.5f;
+        UiTheme.FitLabel(new Rect(chosen.xMax + 10f * s, chosen.y, nameW - 10f * s, chosenH), draftCrest.HasImage ? "Se usa tu imagen"
+            : $"Elegida: {DisplayText.Of(draftCrest.Figure)}", classAccentStyle);
+        if (hovered.HasValue) UiTheme.FitLabel(new Rect(chosen.xMax + nameW, chosen.y, nameW, chosenH), DisplayText.Of(hovered.Value), crestTileStyle);
+    }
+
+    void DrawCrestFigure(Rect rect, CrestFigure figure)
+    {
+        if (Event.current.type != EventType.Repaint) return;
+        float side = Mathf.Round(Mathf.Min(rect.width, rect.height));
+        var before = GUI.color;
+        GUI.color = figure == draftCrest.Figure && !draftCrest.HasImage ? UiTheme.AccentColor : UiTheme.TextColor;
+        GUI.DrawTexture(new Rect(Mathf.Round(rect.center.x - side * 0.5f), Mathf.Round(rect.center.y - side * 0.5f), side, side), CrestArt.Figure(figure, (int)side));
+        GUI.color = before;
     }
 
     bool CrestChoice(Rect rect, string text, bool on)

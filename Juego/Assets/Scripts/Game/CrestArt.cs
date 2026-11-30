@@ -5,7 +5,7 @@ using UnityEngine;
 
 // Draws a guild's crest (Core/Crest) into textures, once per crest: the atlas its one world material uses (the shield on
 // the left half, the banner's cloth on the right) and the pictures the menus show. The figures are distance fields
-// (Resources/Escudo/figuras, see Assets/Terceros/LEEME.md), so their edges stay sharp and take outlines and relief.
+// (Resources/Escudo/figuras, made by herramientas/escudo/figuras.py), so their edges stay sharp and take outlines and relief.
 public static class CrestArt
 {
     public const int AtlasWidth = 2048, AtlasHeight = 1024;
@@ -155,7 +155,7 @@ public static class CrestArt
 
     // ---------- Figures ----------
 
-    const int Cell = 256, Columns = 7;
+    const int Cell = 256, Columns = 10;
     const float Spread = 24f; // cell pixels either side of an edge (herramientas/escudo/figuras.py)
     static byte[] figures;
     static int figuresWidth, figuresHeight;
@@ -173,11 +173,12 @@ public static class CrestArt
         }
         else
         {
-            var pixels = t.GetPixels32();
+            var raw = t.GetPixelData<byte>(0); // no managed copy of 2560 x 2560 colours
             figuresWidth = t.width;
             figuresHeight = t.height;
-            figures = new byte[pixels.Length];
-            for (int i = 0; i < pixels.Length; i++) figures[i] = pixels[i].r;
+            figures = new byte[figuresWidth * figuresHeight];
+            int step = raw.Length / figures.Length, grey = step > 1 ? 1 : 0; // grey: the second byte is a colour in RGB, RGBA and ARGB
+            for (int i = 0; i < figures.Length; i++) figures[i] = raw[i * step + grey];
         }
         Object.DestroyImmediate(t);
     }
@@ -488,15 +489,25 @@ public static class CrestArt
         return Texture("Escudo menu", pixels, w, h, false, false);
     }
 
+    // A store of their own: a hundred of them at the size they are seen would push the crests out of Pictures.
+    static readonly Dictionary<(CrestFigure, int), Texture2D> FigurePictures = new Dictionary<(CrestFigure, int), Texture2D>();
+    const int MaxFigurePictures = 400; // a full list in each of a few tile sizes
+
     // A figure alone, white on clear, to be tinted.
-    public static Texture2D Figure(CrestFigure figure, int size) => Cached($"f{size}{(int)figure}", () =>
+    public static Texture2D Figure(CrestFigure figure, int size)
     {
+        if (FigurePictures.TryGetValue((figure, size), out var t) && t) return t;
+        if (FigurePictures.Count >= MaxFigurePictures)
+        {
+            foreach (var old in FigurePictures.Values) if (old) Object.Destroy(old);
+            FigurePictures.Clear();
+        }
         LoadFigures();
         var pixels = new Color32[size * size];
         for (int row = 0; row < size; row++)
             for (int col = 0; col < size; col++)
                 pixels[row * size + col] = new Color32(255, 255, 255,
                     Byte(FigureDistance(figure, (col + 0.5f) / size, (row + 0.5f) / size) * size + 0.5f));
-        return Texture("Figura", pixels, size, size, false, false);
-    });
+        return FigurePictures[(figure, size)] = Texture("Figura", pixels, size, size, false, false);
+    }
 }
