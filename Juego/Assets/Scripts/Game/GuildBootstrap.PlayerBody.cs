@@ -31,14 +31,24 @@ public partial class GuildBootstrap
             var slot = SlotForArmourPiece(piece);
             return slot.HasValue && IsPlateEquipped(gear, slot.Value);
         };
+        var hat = hideHelmet ? null : ClothHat(gear);
+        if (hat != null) HeavyArmour.CivilPieces = new[] { HeavyArmour.HatPiece };
         try
         {
             var figure = AdventurerFigure.CreatePlayer(root, Attire.Knight, look, skin, hair, eyes);
+            if (hat != null) figure.Armour.DyeHat(hat);
             figure.ShowBossAccessories(gear);
             return figure;
         }
-        finally { HeavyArmour.PieceFilter = null; }
+        finally
+        {
+            HeavyArmour.PieceFilter = null;
+            HeavyArmour.CivilPieces = null;
+        }
     }
+
+    static GearItem ClothHat(BossGear gear) =>
+        gear?.Armour[(int)GearSlot.Head] is GearItem piece && AdventurerFigure.ModelOf(piece) == AdventurerFigure.ArmourModel.Hat ? piece : null;
 
     // Rebuilt whenever the look changes: on load and when a character is created. No look yet: no body, first person only.
     void SpawnPlayerBody()

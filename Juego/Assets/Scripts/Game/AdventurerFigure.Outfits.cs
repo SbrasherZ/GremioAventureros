@@ -204,7 +204,7 @@ public partial class AdventurerFigure
         const float LowShoeTop = 0.07f;
         const float CuffFrom = 0.63f;
 
-        public readonly FurnitureKit Hips, Torso, Head;
+        public readonly FurnitureKit Hips, Torso, Head, HatKit; // HatKit: the pointed hat, seated on the VRoid head by SeatHat
         public FurnitureKit Front, Back, QuiverKit;
         public readonly FurnitureKit[] Arm = new FurnitureKit[2], Leg = new FurnitureKit[2], Hand = new FurnitureKit[2];
         public bool FrontUsed, BackUsed;
@@ -241,6 +241,7 @@ public partial class AdventurerFigure
             Hips = Kit(new Vector3(0, HipY, 0));
             Torso = Kit(new Vector3(0, SpineY, 0));
             Head = Kit(new Vector3(0, NeckY, 0));
+            HatKit = Kit(new Vector3(0, NeckY, 0));
             for (int i = 0; i < 2; i++)
             {
                 float side = i == 0 ? 1 : -1;
@@ -468,6 +469,18 @@ public partial class AdventurerFigure
             else if (top == 1) HoodDown(Cloth(L.Dye));
         }
 
+        public static readonly Vector3 HatBase = new Vector3(0, 1.775f, -0.01f); // the middle of its brim
+        public const float HatHeight = 0.325f, HatRadius = 0.13f, HatTaper = 0.28f; // HatTaper: radius lost per metre up its first stretch
+
+        void PointedHat(Finish hat, Finish trim)
+        {
+            Turn(HatKit, hat, 0, HatBase.z, new[] { V(0.26f, 1.772f), V(0.255f, 1.784f) });
+            var cone = new List<Vector3> { HatBase, new Vector3(0, 1.9f, -0.02f), new Vector3(0, 2.0f, -0.04f), new Vector3(0, 2.07f, -0.085f), new Vector3(0, HatBase.y + HatHeight, -0.15f) };
+            HatKit.Shape(hat, HatKit.Temp(Tube(cone, new[] { HatRadius, 0.095f, 0.06f, 0.03f, 0.006f }, 12)), Vector3.zero);
+            Turn(HatKit, trim, 0, HatBase.z, new[] { V(0.132f, 1.786f), V(0.128f, 1.818f) });
+            Top = 2.12f;
+        }
+
         // A long robe to the ankles with wide bell sleeves, a sash, and the pointed hat with a broad brim (most of the time);
         // sometimes a glowing pendant.
         void Sorcerer()
@@ -488,13 +501,8 @@ public partial class AdventurerFigure
             }
             if (Chance(0.75))
             {
-                var hat = Cloth(Pick(L.Dye, L.Dye, L.Dye2));
-                Turn(Head, hat, 0, -0.01f, new[] { V(0.26f, 1.772f), V(0.255f, 1.784f) });
-                var cone = new List<Vector3> { new Vector3(0, 1.775f, -0.01f), new Vector3(0, 1.9f, -0.02f), new Vector3(0, 2.0f, -0.04f), new Vector3(0, 2.07f, -0.085f), new Vector3(0, 2.1f, -0.15f) };
-                Head.Shape(hat, Head.Temp(Tube(cone, new[] { 0.13f, 0.095f, 0.06f, 0.03f, 0.006f }, 12)), Vector3.zero);
-                Turn(Head, trim, 0, -0.01f, new[] { V(0.132f, 1.786f), V(0.128f, 1.818f) });
-                if (Chance(0.4)) Head.Box(Metal(Gold), new Vector3(0, 1.8f, 0.12f), new Vector3(0.035f, 0.035f, 0.01f), new Vector3(0, 0, 45));
-                Top = 2.12f;
+                PointedHat(Cloth(Pick(L.Dye, L.Dye, L.Dye2)), trim);
+                if (Chance(0.4)) HatKit.Box(Metal(Gold), new Vector3(0, 1.8f, 0.12f), new Vector3(0.035f, 0.035f, 0.01f), new Vector3(0, 0, 45));
             }
             else if (Chance(0.5)) Band(Metal(Gold), 1.76f, 0.014f);
         }

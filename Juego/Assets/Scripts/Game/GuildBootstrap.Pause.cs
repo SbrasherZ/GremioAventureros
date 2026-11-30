@@ -766,6 +766,11 @@ public partial class GuildBootstrap
         DrawOptionsToggleRow("Globos de los espectadores (!globo)", GameSettings.ViewerBalloons, "Activados", "Desactivados", accentHex, optH,
             SetViewerBalloons);
 
+        GUILayout.Space(rowGap);
+        DrawOptionsToggleRow("Quién puede invocar (!invocar)", !GameSettings.SummonSubscribersOnly, "Todos", "Suscriptores", accentHex, optH,
+            everyone => GameSettings.SummonSubscribersOnly = !everyone);
+        UiTheme.Note("Los moderadores y el streamer siempre pueden invocar", UiTheme.WindowText);
+
         GUILayout.EndScrollView();
 
         GUILayout.Space(Mathf.Round(8f * s));

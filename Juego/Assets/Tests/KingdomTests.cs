@@ -666,8 +666,9 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(duelistSpec.MaxHealth, duelistSpec.MaxHealthFor(KingdomId.Ascuria), 1e-5f);
 
             // Arena enemy kill XP.
-            Assert.AreEqual(goblin.Xp, goblin.XpFor(KingdomId.None));
-            Assert.AreEqual(Kingdoms.ApplyCombatXp(KingdomId.Ascuria, goblin.Xp), goblin.XpFor(KingdomId.Ascuria));
+            int killXp = (int)Math.Round(goblin.Xp * BossXp.KillFactor, MidpointRounding.AwayFromZero);
+            Assert.AreEqual(killXp, goblin.XpFor(KingdomId.None));
+            Assert.AreEqual(Kingdoms.ApplyCombatXp(KingdomId.Ascuria, killXp), goblin.XpFor(KingdomId.Ascuria));
             Assert.Greater(goblin.XpFor(KingdomId.Ascuria), goblin.XpFor(KingdomId.None));
 
             // Simulated combat mission XP (dungeons & jobs scale; gathering trips do not).
@@ -706,7 +707,7 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void KingdomAndGuildNameSurviveSaveRoundTripAndOldSavesMigrateToNoneAndDefaultName()
         {
-            Assert.AreEqual(63, SaveFormat.Version); // 63: ammunition (GearData.AmmoChoice)
+            Assert.AreEqual(69, SaveFormat.Version); // 69: who made a piece of armour, and the shops' own
 
             foreach (var info in Kingdoms.Playable)
             {

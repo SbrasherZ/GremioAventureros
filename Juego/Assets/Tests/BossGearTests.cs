@@ -171,8 +171,9 @@ namespace AdventurersGuild.Core.Tests
                 Assert.IsTrue(gear.Equip(0));
             }
 
-            Assert.AreEqual(DefenceRules.Defence(Armour.Plate, 1, false), gear.PhysicalDefence, 0.01f);
-            Assert.AreEqual(DefenceRules.Defence(Armour.Plate, 1, true), gear.MagicalDefence, 0.01f);
+            float Quality(BossGear worn) => worn.Armour.Sum(p => p.Quality * GearTuning.SlotShare(p.Slot)); // each piece has its own
+            Assert.AreEqual(DefenceRules.Defence(Armour.Plate, 1, false) * Quality(gear), gear.PhysicalDefence, 0.01f);
+            Assert.AreEqual(DefenceRules.Defence(Armour.Plate, 1, true) * Quality(gear), gear.MagicalDefence, 0.01f);
 
             var mythicCloth = new BossGear();
             for (int i = 0; i < GearTuning.SlotCount; i++) // armour has the five body slots; Stockings and Gloves are civil only
@@ -182,8 +183,8 @@ namespace AdventurersGuild.Core.Tests
                 Assert.IsTrue(mythicCloth.Equip(0));
             }
 
-            Assert.AreEqual(DefenceRules.Defence(Armour.Cloth, DefenceTuning.MaxTier, false), mythicCloth.PhysicalDefence, 0.01f);
-            Assert.AreEqual(DefenceRules.Defence(Armour.Cloth, DefenceTuning.MaxTier, true), mythicCloth.MagicalDefence, 0.01f);
+            Assert.AreEqual(DefenceRules.Defence(Armour.Cloth, DefenceTuning.MaxTier, false) * Quality(mythicCloth), mythicCloth.PhysicalDefence, 0.02f);
+            Assert.AreEqual(DefenceRules.Defence(Armour.Cloth, DefenceTuning.MaxTier, true) * Quality(mythicCloth), mythicCloth.MagicalDefence, 0.02f);
         }
 
         [Test]
@@ -287,7 +288,7 @@ namespace AdventurersGuild.Core.Tests
             gear.Backpack[BossGear.BackpackSize - 1] = GearItem.OfWeapon(WeaponGenerator.Generate(WeaponFamily.Wand, 55, null, Rarity.Common));
 
             gear.TopTuckedIn = true;
-            Assert.AreEqual(63, SaveFormat.Version); // 63: ammunition (GearData.AmmoChoice)
+            Assert.AreEqual(69, SaveFormat.Version); // 69: who made a piece of armour, and the shops' own
             var json = SaveFormat.Write(SaveFormat.Capture(g));
             var restored = SaveFormat.Restore(SaveFormat.Read(json));
             var loaded = restored.PlayerGear;

@@ -234,7 +234,7 @@ namespace AdventurersGuild.Core.Tests
             Assert.IsNull(Array.Find(SkillCatalog.Sorcerer, r => r.Id == "mana_wave"));
             var r = SkillCatalog.Sorcerer[1];
             Assert.AreEqual("mage_barrier", r.Id);
-            Assert.AreEqual(SkillTuning.UnlockLevels[1], r.Level, "level 4");
+            Assert.AreEqual(SkillTuning.UnlockLevels[1], r.Level, "the first choice's level");
             Assert.AreEqual(SkillShape.Self, r.Shape);
             Assert.AreEqual(SkillResource.Mana, r.Resource);
             Assert.IsTrue(SkillRules.Shields(r));
@@ -258,7 +258,7 @@ namespace AdventurersGuild.Core.Tests
             Assert.IsNull(Array.Find(SkillCatalog.Healer, r => r.Id == "serene_mantle"));
             var r = SkillCatalog.Healer[2];
             Assert.AreEqual("protective_barrier", r.Id);
-            Assert.AreEqual(SkillTuning.UnlockLevels[2], r.Level, "level 8");
+            Assert.AreEqual(SkillTuning.UnlockLevels[2], r.Level, "the second choice's level");
             Assert.AreEqual(SkillShape.Ally, r.Shape, "on an ally, or on the caster with no ally to pick");
             Assert.AreEqual(SkillTuning.AllyTargetRange, r.Range, 1e-6);
             Assert.IsTrue(SkillRules.Shields(r));

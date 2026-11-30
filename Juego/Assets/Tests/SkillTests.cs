@@ -10,7 +10,7 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void TheWarriorHasFiveSkillsAtTheUnlockLevels()
         {
-            CollectionAssert.AreEqual(new[] { 1, 4, 8, 12, 15 }, System.Array.ConvertAll(SkillCatalog.Warrior, r => r.Level));
+            CollectionAssert.AreEqual(SkillTuning.UnlockLevels, System.Array.ConvertAll(SkillCatalog.Warrior, r => r.Level));
         }
 
         [Test]
@@ -100,7 +100,7 @@ namespace AdventurersGuild.Core.Tests
         public void TheMarksmanHasFiveSkillsWithTheirCostsAndCooldowns()
         {
             var m = SkillCatalog.Marksman;
-            CollectionAssert.AreEqual(new[] { 1, 4, 8, 12, 15 }, System.Array.ConvertAll(m, r => r.Level));
+            CollectionAssert.AreEqual(SkillTuning.UnlockLevels, System.Array.ConvertAll(m, r => r.Level));
             CollectionAssert.AreEqual(new[] { 50f, 50, 40, 40, 75 }, System.Array.ConvertAll(m, r => r.Cost));
             CollectionAssert.AreEqual(new[] { 12f, 14, 14, 20, 60 }, System.Array.ConvertAll(m, r => r.Cooldown));
             CollectionAssert.AreEqual(new[] { 0f, 0.3f, 0.3f, 0, 0.8f }, System.Array.ConvertAll(m, r => r.Prep));
@@ -237,7 +237,7 @@ namespace AdventurersGuild.Core.Tests
         public void TheSorcererHasFiveSkillsWithTheirCostsAndCooldowns()
         {
             var s = SkillCatalog.Sorcerer;
-            CollectionAssert.AreEqual(new[] { 1, 4, 8, 12, 15 }, System.Array.ConvertAll(s, r => r.Level));
+            CollectionAssert.AreEqual(SkillTuning.UnlockLevels, System.Array.ConvertAll(s, r => r.Level));
             CollectionAssert.AreEqual(new[] { 10f, 25, 20, 35, 45 }, System.Array.ConvertAll(s, r => r.Cost));
             CollectionAssert.AreEqual(new[] { 3f, 30, 14, 28, 60 }, System.Array.ConvertAll(s, r => r.Cooldown));
             CollectionAssert.AreEqual(new[] { 0.3f, 0f, 0.5f, 1.5f, 1.8f }, System.Array.ConvertAll(s, r => r.Prep));
@@ -452,7 +452,7 @@ namespace AdventurersGuild.Core.Tests
             var knight = DuelRules.Skills(AdventurerClass.Knight);
             Assert.AreSame(SkillCatalog.Knight, knight);
             Assert.AreEqual(5, knight.Length);
-            CollectionAssert.AreEqual(new[] { 1, 4, 8, 12, 15 }, System.Array.ConvertAll(knight, r => r.Level));
+            CollectionAssert.AreEqual(SkillTuning.UnlockLevels, System.Array.ConvertAll(knight, r => r.Level));
             CollectionAssert.AreEqual(new[] { 25f, 25f, 50f, 60f, 40f }, System.Array.ConvertAll(knight, r => r.Cost));
             CollectionAssert.AreEqual(new[] { 12f, 24f, 20f, 30f, 45f }, System.Array.ConvertAll(knight, r => r.Cooldown));
 
@@ -583,7 +583,7 @@ namespace AdventurersGuild.Core.Tests
             var thief = DuelRules.Skills(AdventurerClass.Thief);
             Assert.AreSame(SkillCatalog.Thief, thief);
             Assert.AreEqual(5, thief.Length);
-            CollectionAssert.AreEqual(new[] { 1, 4, 8, 12, 15 }, System.Array.ConvertAll(thief, r => r.Level));
+            CollectionAssert.AreEqual(SkillTuning.UnlockLevels, System.Array.ConvertAll(thief, r => r.Level));
             CollectionAssert.AreEqual(new[] { 25f, 25f, 25f, 50f, 60f }, System.Array.ConvertAll(thief, r => r.Cost));
             CollectionAssert.AreEqual(new[] { 5f, 8f, 24f, 24f, 45f }, System.Array.ConvertAll(thief, r => r.Cooldown));
             CollectionAssert.AreEqual(new[] { 0f, 0f, 0f, 0f, 0.4f }, System.Array.ConvertAll(thief, r => r.Prep));
@@ -670,13 +670,13 @@ namespace AdventurersGuild.Core.Tests
             var w = SkillCatalog.Warrior;
             Assert.IsTrue(SkillRules.Unlocked(w[0], 1));
             Assert.IsFalse(SkillRules.Unlocked(w[1], 1));
-            Assert.IsTrue(SkillRules.Unlocked(w[1], 4));
+            Assert.IsTrue(SkillRules.Unlocked(w[1], 3));
             Assert.IsTrue(SkillRules.Unlocked(w[3], 14));
             Assert.IsFalse(SkillRules.Unlocked(w[4], 14));
             Assert.IsTrue(SkillRules.Unlocked(w[4], 15));
 
             CollectionAssert.AreEqual(new[] { w[0] }, SkillRules.UnlockedSkills(w, 1));
-            CollectionAssert.AreEqual(new[] { w[0], w[1] }, SkillRules.UnlockedSkills(w, 4));
+            CollectionAssert.AreEqual(new[] { w[0], w[1] }, SkillRules.UnlockedSkills(w, 3));
             CollectionAssert.AreEqual(new[] { w[0], w[1], w[2], w[3] }, SkillRules.UnlockedSkills(w, 14));
             CollectionAssert.AreEqual(w, SkillRules.UnlockedSkills(w, 15));
         }
@@ -689,26 +689,26 @@ namespace AdventurersGuild.Core.Tests
 
             Assert.IsTrue(bar.Unlocked(0, 1));
             Assert.IsFalse(bar.Unlocked(1, 1));
-            Assert.IsFalse(bar.Unlocked(1, 3));
-            Assert.IsTrue(bar.Unlocked(1, 4));
+            Assert.IsFalse(bar.Unlocked(1, 2));
+            Assert.IsTrue(bar.Unlocked(1, 3));
 
-            Assert.AreEqual(SkillRefusal.Locked, bar.Use(1, vigor, 10, level: 3), "locked below unlock level");
+            Assert.AreEqual(SkillRefusal.Locked, bar.Use(1, vigor, 10, level: 2), "locked below unlock level");
             Assert.AreEqual(100, vigor.Current, 1e-4, "locked use pays nothing");
             Assert.AreEqual(0, bar.CooldownLeft(1, 10), 1e-4, "locked use starts no cooldown");
 
-            Assert.AreEqual(SkillRefusal.None, bar.Use(1, vigor, 10, level: 4), "works at unlock level");
+            Assert.AreEqual(SkillRefusal.None, bar.Use(1, vigor, 10, level: 3), "works at unlock level");
             Assert.AreEqual(100 - SkillCatalog.Warrior[1].Cost, vigor.Current, 1e-4);
 
             // Locked is checked before cooldown and resource.
             var emptyVigor = new Vigor(0);
-            Assert.AreEqual(SkillRefusal.Locked, bar.Use(1, emptyVigor, 10.5, level: 3));
-            Assert.AreEqual(SkillRefusal.Cooldown, bar.Use(1, emptyVigor, 10.5, level: 4));
+            Assert.AreEqual(SkillRefusal.Locked, bar.Use(1, emptyVigor, 10.5, level: 2));
+            Assert.AreEqual(SkillRefusal.Cooldown, bar.Use(1, emptyVigor, 10.5, level: 3));
         }
 
         [Test]
         public void EveryClassCatalogUsesUnlockLevelsByPosition()
         {
-            CollectionAssert.AreEqual(new[] { 1, 4, 8, 12, 15 }, SkillTuning.UnlockLevels);
+            CollectionAssert.AreEqual(new[] { 1, 3, 6, 10, 15 }, SkillTuning.UnlockLevels);
             var catalogs = new[] { SkillCatalog.Warrior, SkillCatalog.Knight, SkillCatalog.Brawler, SkillCatalog.Marksman, SkillCatalog.Sorcerer, SkillCatalog.Thief, SkillCatalog.Healer };
             foreach (var catalog in catalogs)
             {
@@ -726,7 +726,7 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(5, healer.Length);
             Assert.AreEqual(DuelTuning.HealerSkillPower, DuelRules.SkillPower(AdventurerClass.Healer));
             CollectionAssert.AreEqual(new[] { "soothing_touch", "dawn_spark", "protective_barrier", "relief_circle", "swift_succour" }, System.Array.ConvertAll(healer, r => r.Id));
-            CollectionAssert.AreEqual(new[] { 1, 4, 8, 12, 15 }, System.Array.ConvertAll(healer, r => r.Level));
+            CollectionAssert.AreEqual(SkillTuning.UnlockLevels, System.Array.ConvertAll(healer, r => r.Level));
             CollectionAssert.AreEqual(new[] { 15f, 10f, 20f, 35f, 30f }, System.Array.ConvertAll(healer, r => r.Cost));
             CollectionAssert.AreEqual(new[] { 1.2f, 0.5f, 0.6f, 2.5f, 0f }, System.Array.ConvertAll(healer, r => r.Prep));
             CollectionAssert.AreEqual(new[] { 2f, 4f, 20f, 28f, 75f }, System.Array.ConvertAll(healer, r => r.Cooldown));
@@ -1360,7 +1360,7 @@ namespace AdventurersGuild.Core.Tests
             ready[KnightRules.ShieldSlamSlot] = 30;
             Assert.IsFalse(KnightRules.Decide(new KnightSituation(100f, 15, 10, ready, enemies, 5f)).HasAction, "shield_riposte stays ineligible");
 
-            // Level gating: at level 4, iron_stomp (12) and shield_slam (8) are locked; with challenge on cooldown, iron_stance (4) fires.
+            // Level gating: at level 4, iron_stomp (10) and shield_slam (6) are locked; with challenge on cooldown, iron_stance (3) fires.
             var lv4Ready = AllReady(SkillCatalog.Knight.Length);
             lv4Ready[KnightRules.ChallengeSlot] = 30;
             Assert.AreEqual("iron_stance", KnightRules.Decide(new KnightSituation(100f, 4, 10, lv4Ready, enemies, 5f)).Recipe.Id);
@@ -1561,7 +1561,7 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(DuelTuning.BrawlerSkillPower, DuelRules.SkillPower(AdventurerClass.Brawler));
 
             CollectionAssert.AreEqual(new[] { "knuckle_burst", "fleeting_step", "rift_palm", "low_sweep", "fist_path" }, System.Array.ConvertAll(brawler, r => r.Id));
-            CollectionAssert.AreEqual(new[] { 1, 4, 8, 12, 15 }, System.Array.ConvertAll(brawler, r => r.Level));
+            CollectionAssert.AreEqual(SkillTuning.UnlockLevels, System.Array.ConvertAll(brawler, r => r.Level));
             CollectionAssert.AreEqual(new[] { 0f, 15f, 25f, 30f, 60f }, System.Array.ConvertAll(brawler, r => r.Cost));
             CollectionAssert.AreEqual(new[] { 4f, 16f, 20f, 28f, 60f }, System.Array.ConvertAll(brawler, r => r.Cooldown));
             CollectionAssert.AreEqual(new[] { 0f, 0f, 0f, 0f, 0f }, System.Array.ConvertAll(brawler, r => r.Prep));
@@ -1839,7 +1839,7 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(GoblinWeapon.Focus, DuelRules.Style(AdventurerClass.Warlock, skilled: true));
 
             CollectionAssert.AreEqual(new[] { "umbral_bolt", "dusk_mark", "vital_sip", "penumbra_pool", "blood_price" }, System.Array.ConvertAll(warlock, r => r.Id));
-            CollectionAssert.AreEqual(new[] { 1, 4, 8, 12, 15 }, System.Array.ConvertAll(warlock, r => r.Level));
+            CollectionAssert.AreEqual(SkillTuning.UnlockLevels, System.Array.ConvertAll(warlock, r => r.Level));
             CollectionAssert.AreEqual(new[] { 10f, 15f, 25f, 30f, 40f }, System.Array.ConvertAll(warlock, r => r.Cost));
             CollectionAssert.AreEqual(new[] { 0f, 0f, 0f, 0f, SkillTuning.BloodPriceLifeShare }, System.Array.ConvertAll(warlock, r => r.LifeShare));
             CollectionAssert.AreEqual(new[] { 0.4f, 0f, 0.8f, 0.6f, 0.8f }, System.Array.ConvertAll(warlock, r => r.Prep));

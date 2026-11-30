@@ -41,6 +41,7 @@ TUBE = dict(r=0.0026, sides=6)      # rolled edge
 SETTLE = 3                          # smoothing rounds of the hood grid
 FOLDS = dict(neck=(9, 0.006), back=(0.008, 4.5), side=(0.009, 2.6), cape=(9, 0.008))
 SHORT = (0.12, 0.20, 0.45)          # m: a cape this short keeps only this share of the arm's weights, a longer one all
+KEY_EVEN = 8                        # smoothing rounds of a body key's push off the garments
 HEAD_UP = (0.04, 0.42)              # t where the weights go from the chest to the head
 
 
@@ -475,7 +476,7 @@ def build(name, body, rig, skin, chest, mats, spec, keys):
             for it in range(8):
                 X = np.einsum("nij,nj->ni", A4[:, :3, :3], R0 + d.reshape(-1, 3)) + A4[:, :3, 3]
                 Y = X.reshape(nu, nv, 3)
-                Y = cape_out(kb_, Y, nck, CLEAR * 0.9)
+                Y = cape_out(kb_, Y, nck, CLEAR * 0.7)
                 e_ = (np.linalg.solve(A4[:, :3, :3], (Y.reshape(-1, 3) - A4[:, :3, 3])[:, :, None])[:, :, 0] - R0).reshape(nu, nv, 3)
                 d = e_
                 if it < 7:
@@ -483,7 +484,17 @@ def build(name, body, rig, skin, chest, mats, spec, keys):
                     R[1:-1, 1:-1] = 0.5 * e_[1:-1, 1:-1] + 0.125 * (e_[:-2, 1:-1] + e_[2:, 1:-1] + e_[1:-1, :-2] + e_[1:-1, 2:])
                     d = np.where(fade > 0, R, e_)
             near = ss(nck - 6, nck - 15, np.arange(nv))[None, :, None]      # not by the neckline: there the push pinched the crease
-            d = d0 + (d - d0) * near
+            # only where this shape moves the body, and evened: a lone vertex pushed off the edge of a shoulder lame stayed as a
+            # dark pit on the shoulder (up to 8 mm, every bust key)
+            mv = np.linalg.norm(d0, axis=2)
+            for _ in range(12):
+                mv[1:-1, 1:-1] = 0.5 * mv[1:-1, 1:-1] + 0.125 * (mv[:-2, 1:-1] + mv[2:, 1:-1] + mv[1:-1, :-2] + mv[1:-1, 2:])
+            push = (d - d0) * near * ss(0.0004, 0.0030, mv)[:, :, None]
+            for _ in range(KEY_EVEN):
+                R = push.copy()
+                R[1:-1, 1:-1] = 0.4 * push[1:-1, 1:-1] + 0.15 * (push[:-2, 1:-1] + push[2:, 1:-1] + push[1:-1, :-2] + push[1:-1, 2:])
+                push = R
+            d = d0 + push
             cl.set_keys([body, chest], {})
             sk = ob.shape_key_add(name=key.name, from_mix=False)
             sk.data.foreach_set("co", (rest + spread(d)).ravel())

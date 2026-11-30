@@ -9,8 +9,9 @@ namespace AdventurersGuild.Core
         // E (from 16) 1500 + 115 per level (1 E dungeon at 16, ~2 at 29).
         public const int FirstLevelCost = 565, FirstLevelCostStep = 43;
         public const int FirstELevel = 16, FirstELevelCost = 1500, FirstELevelCostStep = 115;
-        // shortcut: the Boss tops out at 15 (the end of F) until the rank promotion and the curve from D are decided.
-        public const int MaxLevel = 15;
+        // The beta's top level for everyone (Boss, NPCs, players and viewers); the Boss goes past 15 with no ascension mission.
+        public const int MaxLevel = 20;
+        public const double KillFactor = 1.2; // × what each enemy gives (EnemySpec.XpFor)
 
         // Contract or dungeon completed (§6.4, proposed there). shortcut: D and above pay like E until the curve from D exists.
         public const int ContractBonusF = 100, ContractBonusE = 250;

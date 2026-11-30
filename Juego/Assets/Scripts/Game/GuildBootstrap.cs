@@ -29,7 +29,7 @@ public partial class GuildBootstrap : MonoBehaviour
     const int LogLines = 12;
     const float LogToastSeconds = 8f;
     const int LogToastCount = 3;
-    readonly List<(string text, float until)> logToasts = new List<(string, float)>();
+    readonly List<(string text, float until, Color tint)> logToasts = new List<(string, float, Color)>();
     readonly ActivityLog activityLog = new ActivityLog();
 
     // Traits, report templates and hall chatter, from Assets/Resources/Narrativa.json (writers edit it). Without it the game
@@ -258,7 +258,7 @@ public partial class GuildBootstrap : MonoBehaviour
         narrator = new Narrator(narrative);
         guild = SaveFormat.Load(Repository, Debug.LogWarning, out var save, narrative);
         loadedFromSave = guild != null;
-        if (guild == null) guild = new Guild { Copper = Guild.StartingCopper, Seed = rng.Next() };
+        if (guild == null) guild = new Guild { Copper = Guild.StartingCopper, BossCopper = Guild.StartingBossCopper, Seed = rng.Next() };
         else
         {
             Log("Partida cargada");
@@ -274,6 +274,7 @@ public partial class GuildBootstrap : MonoBehaviour
         guild.Log = activityLog;
         guild.NeedsEvent += OnNeedsEvent;
         guild.EnsureTraits(); // older saves: from each one's user id or name
+        guild.EnsureNames();  // and their surnames and aliases
         int effectiveHallSeed = save?.HallSeed ?? rng.Next();
         if (save != null && guild.Homes.Count > 0)
             guild.MapSavedPlots(TownPlan.Generate(effectiveHallSeed));
@@ -437,8 +438,9 @@ public partial class GuildBootstrap : MonoBehaviour
             var adventurer = new Adventurer(name) { Gender = gender, Class = DuelRules.SkilledClasses[rng.Next(DuelRules.SkilledClasses.Length)], Traits = guild.RollTraits(rng.Next()) };
             Arrive(adventurer);
             guild.Adventurers.Add(adventurer);
+            guild.EnsureNames();
             Say(Spawn(adventurer, onCircle: true), "arrival", 0.5);
-            Log($"{name} fue invocado desde otro mundo{TraitList(adventurer, " ({0})")}", LogTab.Town, adventurer);
+            Log($"{adventurer.ShownName} fue invocado desde otro mundo{TraitList(adventurer, " ({0})")}", LogTab.Town, adventurer);
         }
         EnsureNpcCooksAndLog();
         lastCapacity = guild.Capacity;
@@ -452,7 +454,7 @@ public partial class GuildBootstrap : MonoBehaviour
         for (int i = 0; i < promoted.Count; i++)
         {
             var cook = promoted[i];
-            Log($"{cook.Name} se hace {DisplayText.Gendered(cook, "cocinero", "cocinera")}", LogTab.Town, cook);
+            Log($"{cook.ShownName} se hace {DisplayText.Gendered(cook, "cocinero", "cocinera")}", LogTab.Town, cook);
         }
     }
 
@@ -528,7 +530,7 @@ public partial class GuildBootstrap : MonoBehaviour
     // Starts over in place: the scene stays; the guild, its NPCs and its buildings go, and the hall is built anew in another style.
     // holdArrivals: a new Boss is alone until the tutorial lets the others in (ArrivalsOnHold).
     void NewGame(bool holdArrivals = false, KingdomId kingdom = KingdomId.None, string guildName = null, bool startBossTutorial = false,
-        bool hardcore = false)
+        bool hardcore = false, Crest crest = null)
     {
         AdventurerNpc.ClearGatherings();
         foreach (var npc in FindObjectsByType<AdventurerNpc>())
@@ -542,6 +544,7 @@ public partial class GuildBootstrap : MonoBehaviour
         guild = new Guild
         {
             Copper = startBossTutorial ? 0 : Guild.StartingCopper,
+            BossCopper = Guild.StartingBossCopper,
             Story = narrative,
             Errands = ArenaBootstrap.GetErrandLibrary(),
             Log = activityLog,
@@ -549,6 +552,7 @@ public partial class GuildBootstrap : MonoBehaviour
             Kingdom = kingdom,
             Name = Guild.NormalizeName(guildName),
             Hardcore = hardcore,
+            Crest = crest,
         };
         guild.NeedsEvent += OnNeedsEvent;
         guild.ClassPending = holdArrivals;
@@ -695,6 +699,7 @@ public partial class GuildBootstrap : MonoBehaviour
         UpdateLight();
         RefreshBoards();
         UpdateTown();
+        TickHallDoor();
         var keyboard = Keyboard.current;
         var mouse = Mouse.current;
         if (keyboard == null || mouse == null) return;
@@ -741,6 +746,8 @@ public partial class GuildBootstrap : MonoBehaviour
             ArenaBootstrap.BossLook = guild.PlayerLook;
             ArenaBootstrap.BossStats = guild.PlayerStats;
             ArenaBootstrap.BossClass = guild.PlayerClass;
+            ArenaBootstrap.BossSkillPicks = guild.ClassPending ? null : guild.PlayerSkillPicks.ToArray();
+            ArenaBootstrap.BossPassives = guild.PlayerPassives.Ranks();
             ArenaBootstrap.BossKingdom = guild.Kingdom;
             ArenaBootstrap.BossGatheringExperience = guild.ActivePlayerJobExperience(GatherJob.Miner);
             ArenaBootstrap.BossWoodcuttingExperience = guild.ActivePlayerJobExperience(GatherJob.Woodcutter);
@@ -763,12 +770,13 @@ public partial class GuildBootstrap : MonoBehaviour
         if (playerFigure) playerFigure.Pace = BossGait;
         player.SimpleMove(player.transform.TransformDirection(new Vector3(x, 0, z).normalized) * speed);
         UpdateGate(keyboard);
+        UpdateHallDoor(keyboard);
         UpdateHouseDoors(keyboard);
         UpdateWell(keyboard);
         UpdateCampfire(keyboard);
         prevPlayerPos = player.transform.position;
 
-        if (HandleNpcSheetModerationKeys(keyboard))
+        if (HandshakeKey(keyboard) || HandleNpcSheetModerationKeys(keyboard))
         {
             UpdateDisplayStand();
             UpdateNpcSheet(keyboard);
@@ -843,6 +851,7 @@ public partial class GuildBootstrap : MonoBehaviour
         {
             inspectedNpc = LookedAtNpc();
             ClearModerationUiState();
+            HearRealName(inspectedNpc);
         }
     }
 
@@ -1001,7 +1010,7 @@ public partial class GuildBootstrap : MonoBehaviour
             {
                 npc.Depart(mission, awayWait);
                 TellViewer(npc.Data, $"{(byBoss ? "el Jefe" : "la recepcionista")} aprobó el encargo: sale a «{mission.Name}»");
-                Log($"{(byBoss ? "Aprobado: " : "")}{npc.Data.Name} sale a «{mission.Name}» (rango {mission.Rank})", actor: npc.Data);
+                Log($"{(byBoss ? "Aprobado: " : "")}{npc.Data.ShownName} sale a «{mission.Name}» (rango {mission.Rank})", actor: npc.Data);
             }
         }
     }
@@ -1376,7 +1385,7 @@ public partial class GuildBootstrap : MonoBehaviour
                     req.Resisted = true;
                     ShowBubble(leader, ResistBubbleLine);
                     req.NextBubbleAt = Time.time + RequestBubbleEvery;
-                    Log($"{leader.Data.Name} se resiste: quiere ir solo", actor: leader.Data);
+                    Log($"{leader.Data.ShownName} se resiste: quiere ir solo", actor: leader.Data);
                     return;
                 }
             }
@@ -1387,7 +1396,7 @@ public partial class GuildBootstrap : MonoBehaviour
                 if (obeyed)
                 {
                     req.Resisted = false;
-                    Log($"{leader.Data.Name} acepta ir acompañado", actor: leader.Data);
+                    Log($"{leader.Data.ShownName} acepta ir acompañado", actor: leader.Data);
                 }
                 else
                 {
@@ -1406,7 +1415,7 @@ public partial class GuildBootstrap : MonoBehaviour
             if (wasAttended && BossMissionRequest == null) ClosePartyNote();
             SyncCounterQueuePositions();
             ShowBubble(req.Party[0], "Esperamos turno para buscar a uno más");
-            Log($"{req.Party[0].Data.Name} espera a que el otro grupo termine de reclutar para buscar a uno más", actor: req.Party[0].Data);
+            Log($"{req.Party[0].Data.ShownName} espera a que el otro grupo termine de reclutar para buscar a uno más", actor: req.Party[0].Data);
             return;
         }
         BeginOneMoreRecruiting(req);
@@ -1494,7 +1503,7 @@ public partial class GuildBootstrap : MonoBehaviour
         var refusedParty = refused ? members.FindAll(n => n && n.Data != null).ConvertAll(n => n.Data) : null;
         if (refused && refusedParty.Count > 0 && refusedMission != null) guild.PartyRefused(refusedParty, refusedMission);
         if (angry && members.Count > 0 && members[0] && members[0].Data != null)
-            Log($"{members[0].Data.Name} se enoja con el Jefe y se va", actor: members[0].Data);
+            Log($"{members[0].Data.ShownName} se enoja con el Jefe y se va", actor: members[0].Data);
         else
             Log($"Grupo disuelto: {reason}" + (refused ? $" (la Corona lo anota: {Guild.RefusedPartyReputation} de reputación)" : ""));
     }
@@ -1517,7 +1526,7 @@ public partial class GuildBootstrap : MonoBehaviour
         if (req.Party.Exists(n => n && n.PlayerAvatar))
         {
             // nobody ignored the player: there is no Boss to hold a grudge against
-            DisbandParty(req, req.Party[0].PlayerAvatar ? "te fuiste de la fila" : $"{req.Party[0].Data.Name} se cansó de esperar en la fila");
+            DisbandParty(req, req.Party[0].PlayerAvatar ? "te fuiste de la fila" : $"{req.Party[0].Data.ShownName} se cansó de esperar en la fila");
             return;
         }
         var members = new List<AdventurerNpc>(req.Party);
@@ -1543,7 +1552,7 @@ public partial class GuildBootstrap : MonoBehaviour
         if (!npc) return;
         var a = npc.Data;
         RemoveAdventurerNpc(a, npc, depositWeapons: false, walkOut: true, alreadyRemovedFromGuild: false);
-        Log($"{a.Name} deja el gremio harto de esperar", actor: a);
+        Log($"{a.ShownName} deja el gremio harto de esperar", actor: a);
         TellViewer(a, "deja el gremio harto de esperar");
     }
 
@@ -1778,7 +1787,7 @@ public partial class GuildBootstrap : MonoBehaviour
                 var plan = guild.PlanSolo(a, mission, options, out bool alone);
                 if (alone)
                 {
-                    if (plan != mission) Log($"{a.Name} prefiere ir solo a «{plan.Name}», más seguro", actor: a);
+                    if (plan != mission) Log($"{a.ShownName} prefiere ir solo a «{plan.Name}», más seguro", actor: a);
                     ReserveMission(plan);
                     StartSoloRequest(npc, plan);
                     TellViewer(a, $"pide permiso para «{plan.Name}»; el Jefe decide");
@@ -1862,7 +1871,7 @@ public partial class GuildBootstrap : MonoBehaviour
         var m = npc.Mission;
         npc.Mission = null; // no longer in flight
         // Should not happen (rank does not change while away and MinParty > 1 missions go through ReturnParty), but ResolveAlone would throw.
-        if (m == null || m.MinParty > 1 || !guild.CanAccept(a, m)) { Log($"{a.Name} volvió sin poder cumplir la misión", actor: a); return; }
+        if (m == null || m.MinParty > 1 || !guild.CanAccept(a, m)) { Log($"{a.ShownName} volvió sin poder cumplir la misión", actor: a); return; }
 
         int copperBefore = guild.Copper, memberCopperBefore = a.Copper, debtBefore = guild.Debt, levelBefore = a.Level;
         var guildRankBefore = guild.Rank;
@@ -1877,19 +1886,42 @@ public partial class GuildBootstrap : MonoBehaviour
             ? $" · la Corona pagó {Currency.Format(crownTotal)}, quedan {Currency.Format(profit)} al gremio" + Withholding(debtBefore) + TavernNote(outcome)
             : "";
         var found = !m.Personal && result == MissionResult.Success ? guild.DistributeLoot(a, m, rng, outcome) : null;
+        var finds = Finds(a, found, result == MissionResult.Success ? guild.DistributeArmour(a, m, rng) : null);
         var haul = died ? new Haul() : guild.Gather(m, 1, result, rng);
         var survivors = died ? System.Array.Empty<Adventurer>() : new[] { a };
         if (!died) guild.HandIn(haul, survivors);
-        Log($"{a.Name} · {m.Name} · {DisplayText.Of(result)}" + payment + (found != null ? $" · halló {DisplayText.WeaponName(found)} [{DisplayText.Of(found.Rarity)}]" : "")
-            + HaulNote(haul) + Supplies(survivors), actor: a);
+        Log($"{a.ShownName} · {m.Name} · {DisplayText.Of(result)}" + payment + HaulNote(haul) + Supplies(survivors), actor: a);
         if (!died) PayShopInstallment(a, memberEarned);
         BuyAtShops(survivors);
         var report = new MissionReport { Mission = m, Party = new[] { a }, Outcome = outcome, Haul = haul };
         if (found != null) report.Found.Add((a, DisplayText.WeaponName(found), found.Rarity, DisplayText.Of(found.Rarity)));
         LogInjured(outcome, m);
         string story = Narrate(report, died ? System.Array.Empty<AdventurerNpc>() : new[] { npc }, new[] { levelBefore }, new[] { a.Rank }, guildRankBefore);
+        string told = TellFinds(a, finds, m);
         if (died) BuryDead(new[] { npc }, m, story);
-        else ReportToViewer(a, m, result, levelBefore, a.Rank, found, story);
+        else ReportToViewer(a, m, result, levelBefore, a.Rank, told, story);
+    }
+
+    // What somebody brought back and did with it (GearText.FoundPhrase). Built before the shops, where they may change what they wear.
+    static List<(string text, Rarity rarity, GearItem armour)> Finds(Adventurer a, Weapon weapon, GearItem armour)
+    {
+        var finds = new List<(string, Rarity, GearItem)>();
+        if (weapon != null) finds.Add((GearText.FoundPhrase(a, weapon), weapon.Rarity, null));
+        if (armour != null) finds.Add((GearText.FoundPhrase(a, armour), armour.Rarity, armour));
+        return finds;
+    }
+
+    // Announces them in the system log, one line each in its rarity's colour, and an armour from Legendary up on the wall of
+    // deeds (a weapon's deed is recorded with the report). Returns them joined, or null.
+    string TellFinds(Adventurer a, List<(string text, Rarity rarity, GearItem armour)> finds, Mission m)
+    {
+        foreach (var (text, rarity, armour) in finds)
+        {
+            Log($"{a.ShownName} {text}", actor: a, tint: WeaponModel.RarityColor[(int)rarity]);
+            if (armour != null && rarity >= Rarity.Legendary)
+                guild.Record(DeedKind.Find, m.Rank, $"{a.ShownName} halló {GearText.Name(armour)} [{DisplayText.Of(rarity)}] en «{m.Name}»");
+        }
+        return finds.Count == 0 ? null : string.Join("; ", finds.ConvertAll(f => f.text));
     }
 
     // The first member of the party to finish brings everyone back: resolved only once and in a single log line.
@@ -1913,7 +1945,7 @@ public partial class GuildBootstrap : MonoBehaviour
         var copperBefore = data.ConvertAll(d => d.Copper);
         var levelBefore = data.ConvertAll(d => d.Level);
         var rankBefore = data.ConvertAll(d => d.Rank);
-        var found = new Weapon[data.Count];
+        var finds = new List<(string text, Rarity rarity, GearItem armour)>[data.Count];
         int tillBefore = guild.Copper, debtBefore = guild.Debt;
         var guildRankBefore = guild.Rank;
         var outcome = guild.Resolve(data, m, rng); // all passed CanAccept when joining and rank has not changed since
@@ -1934,13 +1966,14 @@ public partial class GuildBootstrap : MonoBehaviour
                 {
                     earned[i] = data[i].Copper - copperBefore[i];
                     partyPaid += earned[i];
-                    string line = $"{data[i].Name} +{Currency.Format(earned[i])}"; // measured before their loot
+                    string line = $"{data[i].ShownName} +{Currency.Format(earned[i])}"; // measured before their loot
                     if (result == MissionResult.Success)
                     {
-                        found[i] = guild.DistributeLoot(data[i], m, rng, outcome);
-                        if (found[i] != null) report.Found.Add((data[i], DisplayText.WeaponName(found[i]), found[i].Rarity, DisplayText.Of(found[i].Rarity)));
+                        var found = guild.DistributeLoot(data[i], m, rng, outcome);
+                        if (found != null) report.Found.Add((data[i], DisplayText.WeaponName(found), found.Rarity, DisplayText.Of(found.Rarity)));
+                        finds[i] = Finds(data[i], found, guild.DistributeArmour(data[i], m, rng));
                     }
-                    details.Add(found[i] != null ? $"{line} y halló {DisplayText.WeaponName(found[i])} [{DisplayText.Of(found[i].Rarity)}]" : line);
+                    details.Add(line);
                 }
                 text += $" · la Corona pagó {Currency.Format(profit + partyPaid)}, quedan {Currency.Format(profit)} al gremio" + Withholding(debtBefore) + TavernNote(outcome);
                 text += " · " + string.Join(", ", details);
@@ -1952,7 +1985,7 @@ public partial class GuildBootstrap : MonoBehaviour
         text += HaulNote(haul) + Supplies(survivors);
         if (m.IsAscension) // last: the names close the line
             text += result == MissionResult.Success
-                ? $" · ascienden a rango {data[0].Rank}: {string.Join(", ", data.ConvertAll(d => d.Name))}"
+                ? $" · ascienden a rango {data[0].Rank}: {string.Join(", ", data.ConvertAll(d => d.ShownName))}"
                 : $" · nadie asciende; deben esperar {Guild.AscensionCooldownMissions} misiones para reintentar";
         Log(text);
         LogInjured(outcome, m);
@@ -1962,7 +1995,10 @@ public partial class GuildBootstrap : MonoBehaviour
         var aliveNpcs = members.FindAll(n => !deadSet.Contains(n.Data));
         string story = Narrate(report, aliveNpcs, levelBefore, rankBefore, guildRankBefore);
         for (int i = 0; i < data.Count; i++)
-            if (!deadSet.Contains(data[i])) ReportToViewer(data[i], m, result, levelBefore[i], rankBefore[i], found[i], story);
+        {
+            string told = finds[i] == null ? null : TellFinds(data[i], finds[i], m);
+            if (!deadSet.Contains(data[i])) ReportToViewer(data[i], m, result, levelBefore[i], rankBefore[i], told, story);
+        }
         if (deadSet.Count > 0) BuryDead(members.FindAll(n => deadSet.Contains(n.Data)), m, story);
     }
 
@@ -1972,7 +2008,7 @@ public partial class GuildBootstrap : MonoBehaviour
         if (paid <= 0) return;
         int owed = guild.ShopOf(a)?.Owed ?? 0;
         string tail = owed > 0 ? $"faltan {Currency.Format(owed)}" : "tienda pagada";
-        Log($"{a.Name} paga {Currency.Format(paid)} de su tienda, {tail}", LogTab.Town, a);
+        Log($"{a.ShownName} paga {Currency.Format(paid)} de su tienda, {tail}", LogTab.Town, a);
     }
 
     // "2 hierbas" or "30c": what was taken from someone left unconscious.
@@ -1988,10 +2024,10 @@ public partial class GuildBootstrap : MonoBehaviour
     void LogInjured(Outcome outcome, Mission m)
     {
         foreach (var t in outcome.Stolen)
-            if (t.Who != null) Log($"A {t.Who.Name} le robaron {TheftText(t)} en {m.Name}", actor: t.Who);
+            if (t.Who != null) Log($"A {t.Who.ShownName} le robaron {TheftText(t)} en {m.Name}", actor: t.Who);
         foreach (var a in outcome.Injured)
         {
-            Log($"{a.Name} salió con heridas graves de {m.Name}: {Guild.InjuryDays} días sin misiones", LogTab.Deaths, a);
+            Log($"{a.ShownName} salió con heridas graves de {m.Name}: {Guild.InjuryDays} días sin misiones", LogTab.Deaths, a);
             TellViewer(a, $"salió con heridas graves de «{m.Name}»: {Guild.InjuryDays} días sin misiones");
         }
     }
@@ -2004,11 +2040,11 @@ public partial class GuildBootstrap : MonoBehaviour
             var a = deadNpc.Data;
             var home = guild.HomeOf(a);
             Log(m.IsDungeon
-                ? $"{a.Name} murió en {m.Name}; la mazmorra de rango {m.Rank} ahora es más peligrosa (x{guild.DangerOf(m.Rank):0.00})"
-                : $"{a.Name} murió en {m.Name}", LogTab.Deaths, a);
-            guild.Bury(a, $"{a.Name} murió en «{m.Name}»");
+                ? $"{a.ShownName} murió en {m.Name}; la mazmorra de rango {m.Rank} ahora es más peligrosa (x{guild.DangerOf(m.Rank):0.00})"
+                : $"{a.ShownName} murió en {m.Name}", LogTab.Deaths, a);
+            guild.Bury(a, $"{a.ShownName} murió en «{m.Name}»");
             if (home != null)
-                Log($"La parcela {home.Plot + 1}{DistrictSuffix(home.Plot)} de {a.Name} vuelve al gremio y queda en venta por {Currency.Format(ResalePriceFor(home))}", LogTab.Town, a);
+                Log($"La parcela {home.Plot + 1}{DistrictSuffix(home.Plot)} de {a.ShownName} vuelve al gremio y queda en venta por {Currency.Format(ResalePriceFor(home))}", LogTab.Town, a);
             TellViewer(a, $"murió en «{m.Name}»" + (story != null ? $". {story}" : "") + "; puedes volver a invocar con !invocar");
             EnqueueViewerDeathNotice(a, m);
             CleanupAndDestroyNpc(deadNpc);
@@ -2092,6 +2128,8 @@ public partial class GuildBootstrap : MonoBehaviour
             {
                 if (a.MainHand != null) guild.Storage.Add(a.MainHand);
                 if (a.OffHand != null) guild.Storage.Add(a.OffHand);
+                foreach (var piece in a.Armour)
+                    if (piece != null) guild.ArmourStorage.Add(piece);
             }
             if (!alreadyRemovedFromGuild)
                 guild.Depart(a);
@@ -2129,7 +2167,7 @@ public partial class GuildBootstrap : MonoBehaviour
     {
         var bought = new List<string>();
         foreach (var a in party)
-            if (a.ViewerId == null && guild.BuySupplies(a, out int paid) is Resource r) bought.Add($"{a.Name} ({r.Unit}, {Currency.Format(paid)})");
+            if (a.ViewerId == null && guild.BuySupplies(a, out int paid) is Resource r) bought.Add($"{a.ShownName} ({r.Unit}, {Currency.Format(paid)})");
         return bought.Count == 0 ? "" : " · compran en el mostrador: " + string.Join(", ", bought);
     }
 
@@ -2141,7 +2179,8 @@ public partial class GuildBootstrap : MonoBehaviour
 
     public void BuyAtShops(Adventurer a)
     {
-        if (a == null || a.ViewerId != null) return;
+        if (a == null) return;
+        if (a.ViewerId != null) { BuyAtCounter(a); return; } // a viewer's adventurer: only what the shop counter sells
         string needs = guild.BuyNeeds(a);
         if (needs != null)
         {
@@ -2151,25 +2190,35 @@ public partial class GuildBootstrap : MonoBehaviour
         {
             var sale = guild.BuyAtShop(a, rng);
             if (sale.HasValue)
-                Log($"{a.Name} compró {sale.Value.resource.Unit} en la tienda de {sale.Value.owner.Name} por {Currency.Format(sale.Value.price)}", LogTab.Sales, a);
+                Log($"{a.ShownName} compró {sale.Value.resource.Unit} en la tienda de {sale.Value.owner.ShownName} por {Currency.Format(sale.Value.price)}", LogTab.Sales, a);
         }
         var weaponSale = guild.BuyWeapon(a, rng);
         if (weaponSale.HasValue)
         {
             var (w, seller, price) = weaponSale.Value;
-            string from = seller == null ? "el gremio" : seller.Name;
-            Log($"{a.Name} compró {DisplayText.WeaponName(w)} a {from} por {Currency.Format(price)}", LogTab.Sales, a);
+            string from = seller == null ? "el gremio" : seller.ShownName;
+            Log($"{a.ShownName} compró {DisplayText.WeaponName(w)} a {from} por {Currency.Format(price)}", LogTab.Sales, a);
         }
+        if (guild.BuyArmourAtShop(a) is (GearItem made, Adventurer maker, int cost))
+            Log($"{a.ShownName} compró {GearText.ArmourPhrase(made)} en la tienda de {maker.ShownName} por {Currency.Format(cost)} y se {GearText.ArmourPronoun(made)} puso", LogTab.Sales, a);
+        BuyAtCounter(a);
+    }
+
+    // What the guild's shop counter sells, bought without asking (with a receptionist; otherwise they queue, AskForTrade).
+    void BuyAtCounter(Adventurer a)
+    {
         if (guild.TryBuyJobBook(a, out int bookPrice))
-            Log($"{a.Name} compró el Libro de Cocinero Principiante en el mostrador por {Currency.Format(bookPrice)} y aprendió Cocinero (nivel 1)", LogTab.Sales, a);
+            Log($"{a.ShownName} compró el Libro de {DisplayText.Of(a.PrimaryMainJob.Value)} Principiante en el mostrador por {Currency.Format(bookPrice)} y aprendió {DisplayText.Of(a.PrimaryMainJob.Value)} (nivel 1)", LogTab.Sales, a);
         BuyCanteen(a);
+        if (guild.TryBuyArmour(a, out var piece, out int price))
+            Log($"{a.ShownName} compró {GearText.ArmourPhrase(piece)} en el mostrador por {Currency.Format(price)} y se {GearText.ArmourPronoun(piece)} puso", LogTab.Sales, a);
     }
 
     // An NPC with no canteen buys one at the counter, if it can (Guild.TryBuyCanteen).
     public void BuyCanteen(Adventurer a)
     {
         if (guild.TryBuyCanteen(a, out int price))
-            Log($"{a.Name} compró una cantimplora en el mostrador por {Currency.Format(price)}", LogTab.Sales, a);
+            Log($"{a.ShownName} compró una cantimplora en el mostrador por {Currency.Format(price)}", LogTab.Sales, a);
     }
 
     // An NPC at the well (AdventurerNpc's well trip).
@@ -2177,7 +2226,7 @@ public partial class GuildBootstrap : MonoBehaviour
     {
         int filled = guild.FillCanteens(a);
         if (filled > 0)
-            Log($"{a.Name} llenó {(filled == 1 ? "su cantimplora" : "sus cantimploras")} en el pozo", LogTab.Needs, a);
+            Log($"{a.ShownName} llenó {(filled == 1 ? "su cantimplora" : "sus cantimploras")} en el pozo", LogTab.Needs, a);
     }
 
     // ---------- The player at the square's well ----------
@@ -2243,14 +2292,14 @@ public partial class GuildBootstrap : MonoBehaviour
     {
         if (guild == null || buyer == null) return;
         foreach (var (seller, bought, spent) in guild.TryBuyBread(buyer, PresentAdventurersInGuild()))
-            Log($"{buyer.Name} compró {bought} {(bought == 1 ? "pan" : "panes")} a {seller.Name} por {Currency.Format(spent)}", LogTab.Needs, buyer);
+            Log($"{buyer.ShownName} compró {bought} {(bought == 1 ? "pan" : "panes")} a {seller.ShownName} por {Currency.Format(spent)}", LogTab.Needs, buyer);
     }
 
     internal bool TryBuyWheatForNpc(Adventurer cook)
     {
         if (guild == null || cook == null) return false;
         if (!guild.TryBuyWheat(cook, out int bought, out int spent)) return false;
-        Log($"{cook.Name} compró {bought} {(bought == 1 ? "fardo de trigo" : "fardos de trigo")} en el mostrador por {Currency.Format(spent)}", LogTab.Sales, cook);
+        Log($"{cook.ShownName} compró {bought} {(bought == 1 ? "fardo de trigo" : "fardos de trigo")} en el mostrador por {Currency.Format(spent)}", LogTab.Sales, cook);
         return true;
     }
 
@@ -2259,7 +2308,7 @@ public partial class GuildBootstrap : MonoBehaviour
         if (guild == null || cook == null) return;
         guild.StockFoodShop(cook);
         if (baked > 0)
-            Log($"{cook.Name} horneó {baked} {(baked == 1 ? "pan" : "panes")} en la fogata", LogTab.Needs, cook);
+            Log($"{cook.ShownName} horneó {baked} {(baked == 1 ? "pan" : "panes")} en la fogata", LogTab.Needs, cook);
     }
 
     // Why the player cannot bake a loaf right now; null when they can.
@@ -2326,7 +2375,7 @@ public partial class GuildBootstrap : MonoBehaviour
             string personalStory = success ? null
                 : r.Party.Count > 1
                     ? $"{Narrator.Names(r.Party)} se cruzaron con un animal salvaje cerca del pueblo y volvieron a medias."
-                    : $"{r.Party[0].Name} se cruzó con un animal salvaje cerca del pueblo y volvió a medias.";
+                    : $"{r.Party[0].ShownName} se cruzó con un animal salvaje cerca del pueblo y volvió a medias.";
             if (personalStory != null)
             {
                 Log("   " + personalStory, actor: r.Party.Count == 1 ? r.Party[0] : null);
@@ -2405,7 +2454,7 @@ public partial class GuildBootstrap : MonoBehaviour
     {
         if (npc == null || string.IsNullOrEmpty(line)) return;
         bubbles.RemoveAll(b => b.npc == npc);
-        bubbles.Add((npc, line, Time.time + duration, tint ?? Color.white, width, viewerBalloon));
+        bubbles.Add((npc, SpanishText.Polish(line), Time.time + duration, tint ?? Color.white, width, viewerBalloon));
     }
 
     void ShowDoorBubble(Vector3 world, string line, float duration = BubbleTime)
@@ -2436,8 +2485,8 @@ public partial class GuildBootstrap : MonoBehaviour
     // data: the speaker's real slot values ({lugar}, {otro}, {veces}, {falta}, {meta}) for talks about a need or a memory.
     public Conversation PickConversation(Adventurer a, Adventurer b, ChatTone tone, out Dictionary<string, string> data)
     {
-        var ctx = new TalkContext(guild, a);
-        var conv = Conversations.Pick(tone, guild != null ? guild.Affinity(a, b) : 0, DisplayText.Of(a.Class), DisplayText.Of(b.Class), rng, ctx.HasNeed, ctx.HasMemory);
+        var ctx = new TalkContext(guild, a, b);
+        var conv = Conversations.Pick(tone, guild != null ? guild.Affinity(a, b) : 0, DisplayText.Of(a.Class), DisplayText.Of(b.Class), rng, ctx.HasNeed, ctx.HasMemory, ctx.HasSituation);
         data = ctx.DataFor(conv);
         return conv;
     }
@@ -2451,7 +2500,7 @@ public partial class GuildBootstrap : MonoBehaviour
     }
 
     public void SayConversationTurn(AdventurerNpc speaker, Conversation conv, int turn, AdventurerNpc listener, Dictionary<string, string> data = null) =>
-        ShowBubble(speaker, Conversations.Turn(conv, turn, DisplayText.Gendered(speaker.Data, "o", "a"), listener.Data.Name,
+        ShowBubble(speaker, Conversations.Turn(conv, turn, DisplayText.Gendered(speaker.Data, "o", "a"), listener.Data.ShownName,
             ClassWord(speaker.Data), ClassWord(listener.Data), data), (float)NeedsTuning.ChatLineSeconds);
 
     public const double StrollBubbleChance = 0.25, BackBubbleChance = 0.2;
@@ -2477,16 +2526,16 @@ public partial class GuildBootstrap : MonoBehaviour
     public void LogSocialChatStart(Adventurer a, Adventurer b)
     {
         if (a == null || b == null) return;
-        Log($"{a.Name} charla con {b.Name}", LogTab.Social, a);
-        Log($"{b.Name} charla con {a.Name}", LogTab.Social, b);
+        Log($"{a.ShownName} charla con {b.ShownName}", LogTab.Social, a);
+        Log($"{b.ShownName} charla con {a.ShownName}", LogTab.Social, b);
     }
 
     public void LogSocialChatEnd(Adventurer a, Adventurer b, bool together)
     {
         if (a == null || b == null) return;
         string ending = together ? "se van juntos" : "se separan";
-        Log($"{a.Name} y {b.Name} {ending}", LogTab.Social, a);
-        Log($"{b.Name} y {a.Name} {ending}", LogTab.Social, b);
+        Log($"{a.ShownName} y {b.ShownName} {ending}", LogTab.Social, a);
+        Log($"{b.ShownName} y {a.ShownName} {ending}", LogTab.Social, b);
     }
 
     public void CompleteSocialChat(AdventurerNpc a, AdventurerNpc b, ChatTone tone, bool together)
@@ -2516,8 +2565,8 @@ public partial class GuildBootstrap : MonoBehaviour
         string milestone = SocialMomentText(moment);
         if (milestone != null)
         {
-            Log($"{a.Name} y {b.Name} {milestone}", LogTab.Social, a);
-            Log($"{b.Name} y {a.Name} {milestone}", LogTab.Social, b);
+            Log($"{a.ShownName} y {b.ShownName} {milestone}", LogTab.Social, a);
+            Log($"{b.ShownName} y {a.ShownName} {milestone}", LogTab.Social, b);
         }
     }
 
@@ -2567,16 +2616,18 @@ public partial class GuildBootstrap : MonoBehaviour
     bool walkToggled; // Z: walk instead of the standard trot
     public event System.Action<string> Logged;
 
-    void OnNeedsEvent(Adventurer a, string text) => Log($"{a.Name} {text}", LogTab.Needs, a);
+    void OnNeedsEvent(Adventurer a, string text) => Log($"{a.ShownName} {text}", LogTab.Needs, a);
 
-    void Log(string line, LogTab tab = LogTab.Adventures, Adventurer actor = null)
+    // tint: the colour of its line in the system box (a find's rarity).
+    void Log(string line, LogTab tab = LogTab.Adventures, Adventurer actor = null, Color? tint = null)
     {
+        line = SpanishText.Polish(line);
         Logged?.Invoke(line);
         log.Add(line);
         if (log.Count > LogLines) log.RemoveAt(0);
         if (tab is LogTab.Adventures or LogTab.Sales)
         {
-            logToasts.Add((line, Time.unscaledTime + LogToastSeconds));
+            logToasts.Add((line, Time.unscaledTime + LogToastSeconds, tint ?? Color.white));
             if (logToasts.Count > LogToastCount) logToasts.RemoveAt(0);
         }
         activityLog.Add(tab, guild?.Day ?? 0, guild?.Hour ?? Guild.DawnHour, actor?.Name, line);
@@ -2797,7 +2848,7 @@ public partial class GuildBootstrap : MonoBehaviour
         }
 
         GUILayout.BeginVertical(UiTheme.Window, GUILayout.Width(width));
-        GUILayout.Label($"[ Estado ] {a.Name}", UiTheme.WindowTitle);
+        GUILayout.Label($"[ Estado ] {SpanishText.Polish(npc != null && !showBossMenu ? SeenName(a) : a.ShownName)}", UiTheme.WindowTitle); // the office reads the register: always the alias
 
         // Who it is and what it is doing, first.
         GUILayout.BeginHorizontal();
@@ -2844,6 +2895,8 @@ public partial class GuildBootstrap : MonoBehaviour
         int emptyCanteens = isPlayer ? guild.PlayerGear.CountResource(ShowcaseTuning.CanteenId) : a.EmptyCanteens;
         UiTheme.Block("Lleva", body, accent);
         Row("Arma", WeaponName(a));
+        var worn = (isPlayer ? guild.PlayerGear.Armour : a.Armour).Where(p => p != null).ToList();
+        Row("Armadura", worn.Count > 0 ? string.Join(", ", worn.ConvertAll(GearText.Name)) : "ninguna");
         Item(NeedsTuning.BreadId, "Panes", breadCount);
         Item(ShowcaseTuning.FullCanteenId, "Cantimploras llenas", fullCanteens);
         Item(ShowcaseTuning.CanteenId, "Cantimploras vacías", emptyCanteens);
@@ -2882,19 +2935,21 @@ public partial class GuildBootstrap : MonoBehaviour
             Row("Depósito", $"{shop.ShopStock.Values.Sum()}/{Guild.ShopStockCap}");
             Row("A la venta", shop.ShopForSale.Values.Sum().ToString());
             Row("Armas", $"{shop.Weapons.Count}/{Guild.ShopDepositWeapons}");
+            if (Guild.ArmourRecipes.Any(r => r.Job == Guild.JobOf(shop.Trade)))
+                Row("Armaduras", $"{shop.Armour.Count}/{ArmourCraftTuning.ShopDeposit}");
             if (shop.Trade == Trade.Smith)
                 Row("Chatarra", $"{shop.Scrap.Count}/{Guild.ScrapCapacity}");
         }
 
         var partner = guild.PartnerOf(a);
-        var friends = guild.FriendsOf(a).Take(4).Select(x => x.Name).ToList();
-        var rivals = guild.RivalsOf(a).Take(4).Select(x => x.Name).ToList();
+        var friends = guild.FriendsOf(a).Take(4).Select(x => x.ShownName).ToList();
+        var rivals = guild.RivalsOf(a).Take(4).Select(x => x.ShownName).ToList();
         if (partner == null && friends.Count == 0 && rivals.Count == 0) Row("Vínculos", "ninguno");
         else
         {
             UiTheme.Block("Vínculos", body, accent);
             if (partner != null)
-                Row("Pareja", partner.Name);
+                Row("Pareja", SpanishText.Polish(partner.ShownName));
             Row("Amigos", friends.Count > 0 ? string.Join(", ", friends) : "ninguno");
             Row("Rivales", rivals.Count > 0 ? string.Join(", ", rivals) : "ninguno");
         }
@@ -2903,6 +2958,12 @@ public partial class GuildBootstrap : MonoBehaviour
         float actionBtnH = Mathf.Round(DevTabButtonHeight * s);
         if (npc != null && !npc.PlayerAvatar)
         {
+            if (!showBossMenu && CanShakeHands(npc))
+            {
+                if (UiTheme.FitButton("Estrechar la mano", UiTheme.Button, actionBtnH))
+                    ShakeHandsWith(npc);
+                GUILayout.Space(Mathf.Round(4f * s));
+            }
             if (UiTheme.FitButton("Invitar al grupo", UiTheme.Button, actionBtnH))
                 InviteToGroup(npc);
             GUILayout.Space(Mathf.Round(4f * s));
@@ -2918,8 +2979,8 @@ public partial class GuildBootstrap : MonoBehaviour
                 GUI.enabled = canOffer;
                 if (UiTheme.FitButton(offerLabel, canOffer ? UiTheme.Button : UiTheme.ButtonOff, actionBtnH) && guild.PlayerOffersBread(a))
                 {
-                    string seller = AdventurerMode ? $"a {guild.PlayerAdventurer.Name}" : "al gremio";
-                    Log($"{a.Name} compró 1 pan {seller} por {breadPriceText}", LogTab.Sales, a);
+                    string seller = AdventurerMode ? $"a {guild.PlayerAdventurer.ShownName}" : "al Jefe";
+                    Log($"{a.ShownName} compró 1 pan {seller} por {breadPriceText}", LogTab.Sales, a);
                     Save();
                 }
                 GUI.enabled = prevEnabled;
@@ -2935,7 +2996,7 @@ public partial class GuildBootstrap : MonoBehaviour
                 GUI.enabled = canBuy;
                 if (UiTheme.FitButton(buyLabel, canBuy ? UiTheme.Button : UiTheme.ButtonOff, actionBtnH) && guild.PlayerAsksBread(a))
                 {
-                    Log($"{guild.PlayerAdventurer.Name} compró 1 pan a {a.Name} por {breadPriceText}", LogTab.Sales, guild.PlayerAdventurer);
+                    Log($"{guild.PlayerAdventurer.ShownName} compró 1 pan a {a.ShownName} por {breadPriceText}", LogTab.Sales, guild.PlayerAdventurer);
                     Save();
                 }
                 GUI.enabled = prevEnabled;
@@ -3027,6 +3088,13 @@ public partial class GuildBootstrap : MonoBehaviour
             float rowH = Mathf.Max(Mathf.Ceil(rSize.y), Mathf.Max(Mathf.Ceil(eSize.y), Mathf.Ceil(escSize.y)));
 
             GUILayout.BeginHorizontal();
+            if (CanShakeHands(npc))
+            {
+                var fContent = new GUIContent("F");
+                GUILayout.Label(fContent, UiTheme.KeyCap, GUILayout.Width(Mathf.Max(minKeyW, Mathf.Ceil(UiTheme.KeyCap.CalcSize(fContent).x) + 2f)), GUILayout.Height(rowH));
+                GUILayout.Space(gap);
+                GUILayout.Label("dar la mano   ", UiTheme.WindowSmall, GUILayout.Height(rowH));
+            }
             GUILayout.Label(rContent, UiTheme.KeyCap, GUILayout.Width(rW), GUILayout.Height(rowH));
             GUILayout.Space(gap);
             GUILayout.Label("invitar   ", UiTheme.WindowSmall, GUILayout.Height(rowH));
@@ -3101,7 +3169,7 @@ public partial class GuildBootstrap : MonoBehaviour
         string guildTitle = string.IsNullOrWhiteSpace(guild?.Name) ? Guild.DefaultGuildName : guild.Name;
         string accentHex = ColorUtility.ToHtmlStringRGB(UiTheme.AccentColor);
         string firstLine = AdventurerMode
-            ? $"{CalendarLine()} · Tus monedas {Currency.Format(guild.PlayerAdventurer.Copper)}"
+            ? CalendarLine() // one's own money shows in the inventory only (author, 2026-11-29)
             : $"{CalendarLine()} · Caja del gremio {Currency.Format(guild.Copper)}";
         // Fixed width: the flexible spaces that centre each line would otherwise stretch the box across the screen.
         float titleWidth = UiTheme.WindowText.CalcSize(new GUIContent(guildTitle)).x;
@@ -3172,8 +3240,12 @@ public partial class GuildBootstrap : MonoBehaviour
         GUILayout.FlexibleSpace();
         GUILayout.BeginVertical(UiTheme.Window, GUILayout.Width(width));
         GUILayout.Label("[ Sistema ]", UiTheme.WindowTitle);
-        foreach (var (text, _) in logToasts)
+        foreach (var (text, _, tint) in logToasts)
+        {
+            GUI.contentColor = tint;
             GUILayout.Label(text, UiTheme.WindowSmall);
+        }
+        GUI.contentColor = Color.white;
         GUILayout.EndVertical();
         GUILayout.EndArea();
     }
@@ -3215,13 +3287,13 @@ public partial class GuildBootstrap : MonoBehaviour
         if (AtShopCounter)
         {
             title = "Mostrador de Tienda";
-            rows.Add(("E", BossRole && ArrivedTradeRequest is CounterRequest trade ? $"Atender a {trade.Party[0].Data.Name}" : "Abrir mostrador"));
+            rows.Add(("E", BossRole && ArrivedTradeRequest is CounterRequest trade ? $"Atender a {trade.Party[0].Data.ShownName}" : "Abrir mostrador"));
             return true;
         }
         if (AdventurerMode && AtStorage)
         {
-            title = "Fundición";
-            rows.Add(("E", "Fundir minerales"));
+            title = "Taller";
+            rows.Add(("E", "Fundir y fabricar"));
             return true;
         }
         if (AtBossChair)
@@ -3240,12 +3312,12 @@ public partial class GuildBootstrap : MonoBehaviour
         switch (NearestTownInteractable(out var shop, out var doorHome))
         {
             case TownInteractableKind.Shop:
-                title = $"Tienda de {shop.Owner.Name}";
+                title = $"Tienda de {shop.Owner.ShownName}";
                 rows.Add(("E", "Entrar"));
                 rows.Add((null, "Preguntar precios"));
                 return true;
             case TownInteractableKind.HouseDoor:
-                title = doorHome.Owner != null ? $"Casa de {doorHome.Owner.Name}" : "Casa vacía";
+                title = doorHome.Owner == null ? "Casa vacía" : doorHome.Owner.WorldName is string resident ? $"Casa de {resident}" : "Casa de alguien que no conocés";
                 rows.Add(("E", houseDoors[doorHome].TargetOpen ? "Cerrar la puerta"
                     : permittedHouses.Contains(doorHome) ? "Abrir la puerta"
                     : "Tocar la puerta"));
@@ -3265,10 +3337,16 @@ public partial class GuildBootstrap : MonoBehaviour
             rows.Add(("E", "Cocinar pan"));
             return true;
         }
+        if (HallDoorInReach())
+        {
+            title = "Puerta del gremio";
+            rows.Add(("E", guild.HallDoorClosed ? "Abrir la puerta" : "Cerrar la puerta"));
+            return true;
+        }
         if (inspectedNpc == null && LookedAtNpc() is AdventurerNpc target)
         {
-            title = target.Data.Name;
-            rows.Add(("E", "Ver estado"));
+            title = SeenName(target.Data);
+            rows.Add(("E", CanShakeHands(target) ? "Ver estado y estrechar la mano" : "Ver estado"));
             rows.Add(("R", "Invitar al grupo"));
             rows.Add((null, "Hablar"));
             rows.Add((null, "Invitar a un trago"));
@@ -3309,7 +3387,7 @@ public partial class GuildBootstrap : MonoBehaviour
 
         GUILayout.BeginArea(new Rect(x, y, width, Mathf.Max(60f, Screen.height - y - 8f)));
         GUILayout.BeginVertical(UiTheme.Window, GUILayout.Width(width));
-        GUILayout.Label($"[ Acción ] {title}", UiTheme.WindowTitle);
+        GUILayout.Label($"[ Acción ] {SpanishText.Polish(title)}", UiTheme.WindowTitle);
         bool anyLocked = false;
         foreach (var (key, label) in actionRows)
         {
@@ -3483,7 +3561,7 @@ public partial class GuildBootstrap : MonoBehaviour
         float gutter = Mathf.Round(LogScrollGutter * s);
         adventurerScroll = GUILayout.BeginScrollView(adventurerScroll);
         foreach (var a in guild.Adventurers)
-            GUILayout.Label($"{a.Name}  {Describe(a)}{TraitList(a, " · {0}")} · hambre {Mathf.RoundToInt((float)a.Hunger)}% sed {Mathf.RoundToInt((float)a.Thirst)}% social {Mathf.RoundToInt((float)a.Social)}%", UiTheme.WindowText, GUILayout.Width(textW - gutter));
+            GUILayout.Label($"{a.ShownName}  {Describe(a)}{TraitList(a, " · {0}")} · hambre {Mathf.RoundToInt((float)a.Hunger)}% sed {Mathf.RoundToInt((float)a.Thirst)}% social {Mathf.RoundToInt((float)a.Social)}%", UiTheme.WindowText, GUILayout.Width(textW - gutter));
         GUILayout.EndScrollView();
 
         var missionReq = BossMissionRequest ?? FirstProcessingMissionRequest();
@@ -3492,7 +3570,7 @@ public partial class GuildBootstrap : MonoBehaviour
             GUILayout.Space(8);
             Color prevColor = GUI.contentColor;
             GUI.contentColor = UiTheme.AccentColor;
-            string members = string.Join("\n", missionReq.Party.ConvertAll(n => $"   {n.Data.Name}  {Describe(n.Data)}"));
+            string members = string.Join("\n", missionReq.Party.ConvertAll(n => $"   {n.Data.ShownName}  {Describe(n.Data)}"));
             string timing = missionReq.State == CounterRequestState.Processing
                 ? $"en trámite, {Mathf.Max(0f, missionReq.ProcessTotal - missionReq.ProcessTimer):0} s"
                 : $"{PatienceLeft(missionReq):0} s";
@@ -3505,7 +3583,7 @@ public partial class GuildBootstrap : MonoBehaviour
             GUILayout.Space(8);
             Color prevColor = GUI.contentColor;
             GUI.contentColor = UiTheme.AccentColor;
-            string members = string.Join("\n", party.ConvertAll(n => $"   {n.Data.Name}  {Describe(n.Data)}"));
+            string members = string.Join("\n", party.ConvertAll(n => $"   {n.Data.ShownName}  {Describe(n.Data)}"));
             GUILayout.Label($"Grupo en formación para «{partyMission.Name}» ({party.Count}/{partyTarget})\n{members}", UiTheme.WindowText, GUILayout.Width(textW));
             GUI.contentColor = prevColor;
         }
@@ -3531,7 +3609,7 @@ public partial class GuildBootstrap : MonoBehaviour
         GUILayout.EndHorizontal();
 
         GUILayout.BeginHorizontal();
-        GUILayout.Label(logActorFilter != null ? $"Filtro: {logActorFilter}" : "Filtro: todos", UiTheme.WindowSmall);
+        GUILayout.Label(logActorFilter != null ? $"Filtro: {guild.ShownNameOf(logActorFilter)}" : "Filtro: todos", UiTheme.WindowSmall);
         GUI.enabled = logActorFilter != null;
         if (UiTheme.FitButton("Todos", logActorFilter != null ? UiTheme.Button : UiTheme.ButtonOff, Mathf.Round(LogAllButtonWidth * s), tabH))
         {
@@ -3558,7 +3636,7 @@ public partial class GuildBootstrap : MonoBehaviour
                 {
                     GUILayout.BeginHorizontal();
                     GUILayout.Label(stamp, UiTheme.WindowText, GUILayout.ExpandWidth(false));
-                    if (GUILayout.Button(entry.Actor + ":", logActorStyle, GUILayout.ExpandWidth(false)))
+                    if (GUILayout.Button(guild.ShownNameOf(entry.Actor) + ":", logActorStyle, GUILayout.ExpandWidth(false)))
                     {
                         logActorFilter = entry.Actor;
                         logScroll = Vector2.zero;

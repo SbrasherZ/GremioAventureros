@@ -264,7 +264,7 @@ namespace AdventurersGuild.Core.Tests
             g.PlayerStorage.AddResource(Crafting.CopperOreId, 11);
             g.PlayerStorage.AddWeapon(WeaponGenerator.Generate(WeaponFamily.Axe, 33, null, Rarity.Rare));
             var restored = SaveFormat.Restore(SaveFormat.Read(SaveFormat.Write(SaveFormat.Capture(g))));
-            Assert.AreEqual(63, SaveFormat.Version); // 63: ammunition (GearData.AmmoChoice)
+            Assert.AreEqual(69, SaveFormat.Version); // 69: who made a piece of armour, and the shops' own
             Assert.AreEqual(11, restored.PlayerStorage.Resources[Crafting.CopperOreId]);
             Assert.AreEqual(1, restored.PlayerStorage.Weapons.Count);
             Assert.AreEqual(WeaponFamily.Axe, restored.PlayerStorage.Weapons[0].Family);
@@ -324,12 +324,12 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(5, player.Copper);
             Assert.AreEqual(500, g.Copper);
 
-            // Boss mode still charges guild.Copper.
-            var bossGuild = new Guild { Copper = Guild.TempleCureCost + 10, PlayerLook = new CharacterLook { Name = "Jefe", Values = new Dictionary<string, int>() } };
+            // Boss mode charges the Boss's own money, not the till.
+            var bossGuild = new Guild { Copper = 500, BossCopper = Guild.TempleCureCost + 10, PlayerLook = new CharacterLook { Name = "Jefe", Values = new Dictionary<string, int>() } };
             bossGuild.Sites[0] = new GuildSiteState { SiteId = 0, Kind = GuildSiteKind.Temple, Building = false, Level = 1 };
             Assert.IsTrue(ScarRules.Apply(bossGuild.PlayerLook, new ScarMark(ScarRules.ShapeClaw, 1, 50, 50, 0, 0)));
             Assert.IsTrue(bossGuild.CureBossScars());
-            Assert.AreEqual(10, bossGuild.Copper);
+            Assert.AreEqual((10, 500), (bossGuild.BossCopper, bossGuild.Copper));
             Assert.IsFalse(ScarRules.HasScars(bossGuild.PlayerLook));
         }
 

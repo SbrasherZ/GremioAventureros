@@ -36,7 +36,7 @@ D:\Blender\blender.exe -b salida\Armaduras\<kit>.blend --python calidad.py -- [p
 | `despegue` | distancia de la pieza a la piel, p50 y p90 en mm | la referencia es la base, no un número fijo |
 | `qa` | normales, z-fighting a 2 mm, pesos, caras degeneradas | `qa_check.py` de blender-agent-skills, pieza por pieza en reposo |
 
-**Arquetipos** (`ALLOW`, piel que sí se puede ver): `completa` y `falda` = cabeza, cuello, brazos, manos, muslos, el costado de la cadera bajo el corte alto (`HIGH_CUT`, Hips hasta 6 cm sobre la articulación); la corva ya no (`KNEE_PIT` salió el 2026-11-23: la tapa la malla de la rodillera, y la piel de canilla a la vista tiene que dar 0); `corto` suma vientre (Spine, Chest); `masculino` = cabeza, cuello y manos. Un arquetipo nuevo con más piel (escote, espalda) se agrega ahí con su región; si la región por huesos no alcanza, pintar una máscara.
+**Arquetipos** (`ALLOW`, piel que sí se puede ver): `completa` y `falda` = cabeza, cuello, brazos, manos, muslos, el costado de la cadera bajo el corte alto (`HIGH_CUT`, Hips hasta 6 cm sobre la articulación); la corva ya no (`KNEE_PIT` salió el 2026-11-23: la tapa la malla de la rodillera, y la piel de canilla a la vista tiene que dar 0); `corto` suma vientre (Spine, Chest); `masculino` = cabeza, cuello y manos; `cuero` (cuero ligero de mujer, 2026-11-28) = lo de `completa` más vientre, pecho alto, hombros, canillas y la cadera por encima de la articulación + 3 cm: queda prohibido el busto (huesos `Bust`), la pelvis y los pies. Un arquetipo nuevo con más piel (escote, espalda) se agrega ahí con su región; si la región por huesos no alcanza, pintar una máscara.
 
 **Lo que no ve**: proporción, gusto, siluetas parecidas entre semillas, sombreado, bordes dentados, colores. Para eso está el revisor (punto 3). Tampoco ve el lado derecho de cerca (las articulaciones son las izquierdas) ni la tela simulada de Unity.
 
@@ -86,6 +86,11 @@ Cada fila es una corrección real del autor (o del coordinador) del libro §12 y
 | D29 | Recargado: lo de la escuela en cada placa | hombrera gótica como gorguera o repollo | frente | ojo |
 | D30 | Pieza chica o achatada que no se entiende (gorra, rayas) | hombrera de láminas cortas | frente | ojo |
 | D31 | Ranura entre placas articuladas al doblar (se ve la malla o el hueco) | rodilla femenina sentada desde abajo: «se ven la separación de las cosas de acero» (11-23) | sentada, rodilla a 90°, desde abajo en tres cuartos | ojo; corte sagital de la rodilla (ángulos de cada placa, vuelta 4) |
+
+| D32 | Plastilina: material sin mapas 2K, o pieza sin UV (un solo texel plano) | «TODO va con texturas 2K … para que no se vea como plastilina» (11-27) | primeros planos de cinto y adornos | ojo |
+| D33 | Ropa interior o sostén a la vista como si fuera la prenda; pecho destapado por un corte | pesada con `peto_corse_f` sin nada debajo: «no tan abierta» (11-28) | frente y tres cuartos con busto 70 y 100, ampliado | `piel` con `arq=cuero` (huesos `Bust`); `cuero_ligero.bare_cup` |
+| D34 | Defecto que solo se ve ampliado (agujero en una costura, borde serruchado, suela desflecada) | cuadrado de piel en el pezón con busto 100, invisible a 420 px | cada figura recortada y ampliada, una por una | ojo |
+| D35 | Placa que sale en horizontal como visera o ala, con el canto a la vista; cuello o anillo como tubo recto lejos del miembro | faldón del gorjal sobre el jubón en los petos de busto grande: «la parte de arriba queda mal» (11-28) | perfil y tres cuartos del cuello y los hombros, ampliado, con busto 0, 35, 70 y 100 | ojo; `despegue` p90 del peto; `pares` hombreras-peto |
 
 ## 5. Línea base actual
 

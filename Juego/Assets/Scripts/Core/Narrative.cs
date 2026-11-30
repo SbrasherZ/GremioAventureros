@@ -260,13 +260,13 @@ namespace AdventurersGuild.Core
         // A is who the line is about; B someone else in the party (given, or any).
         static Dictionary<string, string> With(Dictionary<string, string> baseSlots, Adventurer a, Adventurer b, MissionReport r, Random rng)
         {
-            var s = new Dictionary<string, string>(baseSlots) { ["A"] = a.Name };
+            var s = new Dictionary<string, string>(baseSlots) { ["A"] = a.ShownName };
             if (b == null)
             {
                 var others = r.Party.Where(x => x != a).ToList();
                 if (others.Count > 0) b = others[rng.Next(others.Count)];
             }
-            if (b != null) s["B"] = b.Name;
+            if (b != null) s["B"] = b.ShownName;
             return s;
         }
 
@@ -280,10 +280,10 @@ namespace AdventurersGuild.Core
         // "Ana", "Ana y Bruno", "Ana, Bruno e Iris".
         public static string Names(IReadOnlyList<Adventurer> party)
         {
-            if (party.Count == 1) return party[0].Name;
-            string last = party[party.Count - 1].Name;
+            if (party.Count == 1) return party[0].ShownName;
+            string last = party[party.Count - 1].ShownName;
             bool e = Regex.IsMatch(last, "^(?i)(i|hi)(?!e)");
-            return string.Join(", ", party.Take(party.Count - 1).Select(a => a.Name)) + (e ? " e " : " y ") + last;
+            return string.Join(", ", party.Take(party.Count - 1).Select(a => a.ShownName)) + (e ? " e " : " y ") + last;
         }
 
         // freshOnly: nothing rather than a line told in the last RecentMemory reports.
@@ -303,13 +303,13 @@ namespace AdventurersGuild.Core
             recent.Enqueue(pick.Id ?? pick.Text);
             while (recent.Count > RecentMemory) recent.Dequeue();
             LastUsed.Add(pick);
-            return Fill(pick.Text, slots);
+            return SpanishText.Polish(Fill(pick.Text, slots));
         }
 
         static string PartialFallback(MissionReport r, Adventurer lead) =>
             r.Party.Count > 1
                 ? $"{Names(r.Party)} cumplieron parte del encargo «{r.Mission.Name}» y cobraron su parte."
-                : $"{lead.Name} cumplió parte del encargo «{r.Mission.Name}» y cobró su parte.";
+                : $"{lead.ShownName} cumplió parte del encargo «{r.Mission.Name}» y cobró su parte.";
 
         static string Key(MissionResult result) => result switch
         {

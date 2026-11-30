@@ -62,7 +62,7 @@ public partial class GuildBootstrap
     public bool VerifyAtCrystal(AdventurerNpc npc)
     {
         if (!Guild.VerifyClass(npc.Data, rng)) return false;
-        Log($"{npc.Data.Name} verifica su clase en el cristal: {DisplayText.Of(npc.Data.Class)}", LogTab.Town, npc.Data);
+        Log($"{npc.Data.ShownName} verifica su clase en el cristal: {DisplayText.Of(npc.Data.Class)}", LogTab.Town, npc.Data);
         return true;
     }
 
@@ -127,7 +127,7 @@ public partial class GuildBootstrap
     {
         if (!guild.ChooseClass(classPick)) return;
         classPage = ClassPage.Stats;
-        Log($"{guild.PlayerLook?.Name ?? "El Jefe"} verifica su clase en el cristal: {DisplayText.Of(classPick)}");
+        Log($"{(string.IsNullOrEmpty(guild.PlayerShownName) ? guild.PlayerLook?.Name ?? "El Jefe" : guild.PlayerShownName)} verifica su clase en el cristal: {DisplayText.Of(classPick)}");
         Save();
     }
 
@@ -244,7 +244,7 @@ public partial class GuildBootstrap
         UiTheme.FitLabel(new Rect(x + gap, y + 26f * s, w - gap * 2f, 26f * s), $"1.º {StatList(first)}        2.º {StatList(second)}", classAccentStyle);
         y += advice.height + gap;
 
-        UiTheme.FitLabel(new Rect(x, y, w, 22f * s), "Habilidades (se desbloquean solas al subir de nivel)", classSmallStyle);
+        UiTheme.FitLabel(new Rect(x, y, w, 22f * s), "Habilidades: la 1.ª ya es tuya; en los niveles 3, 6 y 10 elegís una de las del medio; la Definitiva llega al 15", classSmallStyle);
         y += 24f * s;
         float footer = 96f * s;
         var skills = DuelRules.Skills(classPick);
@@ -254,7 +254,7 @@ public partial class GuildBootstrap
         {
             var row = new Rect(x, y, w, rowH - 3f * s);
             DrawSolidRect(row, ClassHighlight(i % 2 == 0 ? 0.10f : 0.05f));
-            UiTheme.FitLabel(new Rect(x + gap, row.y, levelW, row.height), $"Nv {skills[i].Level}", classSmallStyle);
+            UiTheme.FitLabel(new Rect(x + gap, row.y, levelW, row.height), i > 0 && i < skills.Length - 1 ? "A elegir" : $"Nv {skills[i].Level}", classSmallStyle);
             UiTheme.FitLabel(new Rect(x + gap + levelW, row.y, nameW, row.height), DisplayText.Skill(skills[i]), classAccentStyle);
             float dx = x + gap * 2f + levelW + nameW;
             UiTheme.FitLabel(new Rect(dx, row.y, x + w - dx - gap, row.height), DisplayText.SkillBlurb(skills[i]), classTextStyle);

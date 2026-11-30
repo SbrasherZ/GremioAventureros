@@ -40,6 +40,7 @@ public sealed class KickChat : IChatLink
 
     readonly ConcurrentQueue<(string userId, string userName, string text)> incoming =
         new ConcurrentQueue<(string userId, string userName, string text)>();
+    readonly ConcurrentDictionary<string, bool> subscribers = new ConcurrentDictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
     readonly ConcurrentDictionary<string, bool> moderators =
         new ConcurrentDictionary<string, bool>(StringComparer.Ordinal);
     readonly CancellationTokenSource cts = new CancellationTokenSource();
@@ -69,6 +70,9 @@ public sealed class KickChat : IChatLink
 
     public bool IsModerator(string userId) =>
         !string.IsNullOrEmpty(userId) && moderators.TryGetValue(userId, out bool isMod) && isMod;
+
+    public bool IsSubscriber(string userId) =>
+        !string.IsNullOrEmpty(userId) && subscribers.TryGetValue(userId, out bool isSub) && isSub;
 
     public void Reply(string text)
     {
@@ -155,7 +159,7 @@ public sealed class KickChat : IChatLink
             } while (!result.EndOfMessage);
             if (overflow) continue;
 
-            switch (KickProtocol.ParseFrame(frame.ToString(), out string userId, out string userName, out string text, out bool isMod))
+            switch (KickProtocol.ParseFrame(frame.ToString(), out string userId, out string userName, out string text, out bool isMod, out bool isSub))
             {
                 case KickProtocol.FrameKind.ConnectionEstablished:
                     Send(ws, KickProtocol.SubscribeFrame(chatroomId), ct);
@@ -170,6 +174,7 @@ public sealed class KickChat : IChatLink
                     break;
                 case KickProtocol.FrameKind.Chat:
                     moderators[userId] = isMod;
+                    subscribers[userId] = isSub;
                     incoming.Enqueue((userId, userName, text));
                     while (incoming.Count > MaxQueuedMessages && incoming.TryDequeue(out _)) { }
                     break;

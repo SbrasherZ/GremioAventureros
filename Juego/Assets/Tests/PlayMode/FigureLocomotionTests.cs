@@ -340,6 +340,7 @@ public class FigureLocomotionTests
     static Rig Build(Kit kit, bool female)
     {
         var a = new Adventurer("Loco " + kit.Label + (female ? " f" : " m"), Rank.C) { Class = kit.Class, Gender = female ? Gender.Female : Gender.Male };
+        if (kit.Class == AdventurerClass.Knight) a.Plated(); // the kit it has always been measured in
         if (kit.Main != null)
         {
             var main = kit.Main();

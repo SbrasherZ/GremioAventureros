@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace AdventurersGuild.Core
 {
@@ -40,7 +41,8 @@ namespace AdventurersGuild.Core
     {
         public static readonly int[] RankCost = { 1, 1, 2, 2, 3 }; // cumulative 1 / 2 / 4 / 6 / 9
         public static int Ranks => RankCost.Length;
-        public const int ArenaPoints = 30;          // HABILIDADES.md §4.3: the total at level 30
+        public const int ArenaPoints = 30;          // the practice arena's panel C
+        public static int PointsAt(int level) => Math.Max(0, level - 1); // 1 per level from level 2
         public const int FeralChainMaxStacks = 3;
         public const float SecondWindVigor = 50;    // fixed, every rank
         public const float SecondWindCooldown = 300; // seconds
@@ -158,7 +160,7 @@ namespace AdventurersGuild.Core
     public sealed class PassiveBuild
     {
         readonly int[] ranks = new int[PassiveCatalog.All.Length];
-        public readonly int Points;
+        public int Points;
         // The build's class: only its class passives (and the general ones) give anything or can be bought. Changing it refunds the others.
         public AdventurerClass Class { get; private set; } = AdventurerClass.Warrior;
 
@@ -177,6 +179,23 @@ namespace AdventurersGuild.Core
         public bool Raise(PassiveId p) { if (!CanRaise(p)) return false; ranks[(int)p]++; Changed?.Invoke(); return true; }
         public bool Lower(PassiveId p) { if (!CanLower(p)) return false; ranks[(int)p]--; Changed?.Invoke(); return true; }
         public void Clear() { Array.Clear(ranks, 0, ranks.Length); Changed?.Invoke(); }
+
+        // Ranks bought by passive name, for the save and the arena; loading buys them again, so a set that breaks the rules stops short.
+        public Dictionary<string, int> Ranks()
+        {
+            var bought = new Dictionary<string, int>();
+            foreach (var d in PassiveCatalog.All) if (Rank(d.Id) > 0) bought[d.Id.ToString()] = Rank(d.Id);
+            return bought;
+        }
+
+        public void Load(IReadOnlyDictionary<string, int> bought)
+        {
+            Clear();
+            if (bought == null) return;
+            foreach (var d in PassiveCatalog.All)
+                if (bought.TryGetValue(d.Id.ToString(), out int rank))
+                    while (Rank(d.Id) < rank && Raise(d.Id)) { }
+        }
 
         public void SetClass(AdventurerClass c)
         {

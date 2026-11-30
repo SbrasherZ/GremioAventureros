@@ -915,14 +915,14 @@ public partial class GuildBootstrap
         bool isBusiness = (home != null && home.IsShop) || guild.IsBusiness(planId);
         int price = openPlot != null ? PlotPrice(openPlot) : guild.PriceFor(planPlot);
         string stateText = PlotStateText(planId, openPlot, home);
-        string ownerName = home?.Owner != null ? home.Owner.Name : "nadie";
-        string residentName = home != null && !home.IsShop && home.Owner != null ? home.Owner.Name : "nadie";
+        string ownerName = home?.Owner != null ? home.Owner.ShownName : "nadie";
+        string residentName = home != null && !home.IsShop && home.Owner != null ? home.Owner.ShownName : "nadie";
 
         var presentNames = new List<string>();
         foreach (var npc in FindObjectsByType<AdventurerNpc>())
         {
             if (npc && npc.Data != null && territory.PlotAt(npc.transform.position)?.PlanId == planId)
-                presentNames.Add(npc.Data.Name);
+                presentNames.Add(SeenName(npc.Data));
         }
         presentNames.Sort(StringComparer.CurrentCulture);
         string presentText = presentNames.Count > 0 ? string.Join(", ", presentNames) : "nadie";

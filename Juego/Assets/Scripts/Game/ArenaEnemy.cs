@@ -1164,9 +1164,12 @@ public sealed class ArenaEnemy : MonoBehaviour
         }
     }
 
+    // A skill this companion does not know is never ready, so the rules are told no level (Duelist.Skills decided).
     void FillSkillReadyAt(SkillRecipe[] catalog, double[] readyAt)
     {
-        for (int s = 0; s < readyAt.Length; s++) readyAt[s] = double.NegativeInfinity;
+        var known = Spec.Duelist.Skills;
+        for (int s = 0; s < readyAt.Length; s++)
+            readyAt[s] = System.Array.IndexOf(known, catalog[s]) >= 0 ? double.NegativeInfinity : double.PositiveInfinity;
         var combos = Spec.Combos;
         for (int i = 0; i < combos.Length; i++)
         {
@@ -1208,8 +1211,7 @@ public sealed class ArenaEnemy : MonoBehaviour
         }
 
         FillSkillReadyAt(SkillCatalog.Knight, knightReadyAt);
-        int level = Spec.Duelist.Stats?.Level ?? StatTuning.MinLevel;
-        var situation = new KnightSituation(SkillVigor.Current, level, Time.timeAsDouble, knightReadyAt,
+        var situation = new KnightSituation(SkillVigor.Current, int.MaxValue, Time.timeAsDouble, knightReadyAt,
             enemies.ToArray(), foeDistance, foeClearLine: true, hasGuard: Buffs.Has(Buff.Guard));
         var decision = KnightRules.Decide(in situation);
         if (!decision.HasAction) return false;
@@ -1303,8 +1305,7 @@ public sealed class ArenaEnemy : MonoBehaviour
     bool TryThiefSkill(float foeDistance, bool foeTargetingThief, bool behindFoe)
     {
         FillSkillReadyAt(SkillCatalog.Thief, thiefReadyAt);
-        int level = Spec.Duelist.Stats?.Level ?? StatTuning.MinLevel;
-        var situation = new ThiefSituation(SkillVigor.Current, level, Time.timeAsDouble, thiefReadyAt,
+        var situation = new ThiefSituation(SkillVigor.Current, int.MaxValue, Time.timeAsDouble, thiefReadyAt,
             foeAlive: FoeAlive, foeDistance: foeDistance, foeClearLine: true,
             foeTargetingThief: foeTargetingThief, behindFoe: behindFoe, hidden: false);
         var decision = ThiefRules.Decide(in situation);
@@ -1478,19 +1479,9 @@ public sealed class ArenaEnemy : MonoBehaviour
             allyRefs.Add(e);
         }
 
-        for (int s = 0; s < healerReadyAt.Length; s++) healerReadyAt[s] = double.NegativeInfinity;
+        FillSkillReadyAt(SkillCatalog.Healer, healerReadyAt);
         var combos = Spec.Combos;
-        for (int i = 0; i < combos.Length; i++)
-        {
-            var r = combos[i][0].Recipe;
-            if (r == null) continue;
-            int slot = System.Array.IndexOf(SkillCatalog.Healer, r);
-            if (slot >= 0 && comboReadyAt != null && i < comboReadyAt.Length)
-                healerReadyAt[slot] = comboReadyAt[i];
-        }
-
-        int level = Spec.Duelist.Stats?.Level ?? StatTuning.MinLevel;
-        var situation = new HealerSituation(Mana.Current, level, Time.timeAsDouble, healerReadyAt,
+        var situation = new HealerSituation(Mana.Current, int.MaxValue, Time.timeAsDouble, healerReadyAt,
             allyList.ToArray(), enemyDist, enemyClear, transform.position.x, transform.position.z);
         var decision = HealerRules.Decide(in situation);
         if (!decision.HasAction) return false;

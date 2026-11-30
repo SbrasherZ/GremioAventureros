@@ -386,6 +386,7 @@ public class FigureClipTests
             foreach (var (kit, cls, mainFamily, offFamily, female, gait, speed, pace) in combos)
             {
                 var a = new Adventurer("ShotTester", Rank.C) { Class = cls, Gender = female ? Gender.Female : Gender.Male };
+                if (cls == AdventurerClass.Knight) a.Plated(); // the kit it has always been measured in
                 if (kit != "sinarmas") a.Equip(WeaponGenerator.Generate(mainFamily, 7), offFamily.HasValue ? WeaponGenerator.Generate(offFamily.Value, 9) : null);
                 var go = new GameObject(a.Name);
                 go.transform.position = Stage + Vector3.up;

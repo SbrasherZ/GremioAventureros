@@ -11,6 +11,19 @@ public partial class AdventurerFigure : MonoBehaviour
 
     // The 3D civil garments (GarmentStyles.Piece names) the Boss wears, in the slots shown accepts (null: all): armour rules
     // over civil clothes, so a slot under armour is left out. The top tucked in only over a 3D skirt or trousers.
+    // The one lookup of what an armour piece looks like, by weight and slot: the plate kit's pieces, the mage robe, the
+    // mage's hat (HeavyArmour.Hat, on casters), a woman's Rare or Epic leather set (HeavyArmour.LeatherPiece) or nothing yet (the rest of the
+    // leather and cloth and the mail are only numbers: the clothes show). A new set adds its row here.
+    public enum ArmourModel { None, PlateKit, Robe, Hat, LeatherThorn, LeatherFalcon }
+
+    public static ArmourModel ModelOf(GearItem piece, bool woman = false) => piece == null || piece.Kind != GearKind.Armour ? ArmourModel.None : piece.Weight switch
+    {
+        AdventurersGuild.Core.Armour.Plate => ArmourModel.PlateKit,
+        AdventurersGuild.Core.Armour.Cloth when piece.Slot == GearSlot.Chest => ArmourModel.Robe,
+        AdventurersGuild.Core.Armour.Cloth when piece.Slot == GearSlot.Head => ArmourModel.Hat,
+        _ => HeavyArmour.LeatherPiece(piece, woman) == null ? ArmourModel.None : piece.Rarity == Rarity.Epic ? ArmourModel.LeatherFalcon : ArmourModel.LeatherThorn,
+    };
+
     public static string[] CivilPieces(BossGear gear, bool female, System.Func<GearSlot, bool> shown = null)
     {
         var pieces = new System.Collections.Generic.List<string>();

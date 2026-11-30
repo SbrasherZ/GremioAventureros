@@ -47,9 +47,13 @@ namespace AdventurersGuild.Core
         public int Pericia;
         public StatBlock Stats;
         public bool Skilled;
+        public SkillRecipe[] Known;   // the skills it knows; null: its class's, by level (a duelist rolled for the arena)
+        public PassiveBuild Passives; // null: none
+        public Adventurer Who; // the guild's adventurer it is (worn armour and look); null: rolled for the arena
 
         // The stat its blows scale with: the class's largest share, but a Knight's largest is Constitution and it hits with Strength.
         public Stat MainStat => Class == AdventurerClass.Knight ? Stat.Strength : StatTuning.ClassShares[(int)Class][0].stat;
+        public SkillRecipe[] Skills => Known ?? DuelRules.Skills(Class, Stats?.Level ?? StatTuning.MinLevel);
         public bool Caster => Class is AdventurerClass.Sorcerer or AdventurerClass.Warlock or AdventurerClass.Healer;
     }
 

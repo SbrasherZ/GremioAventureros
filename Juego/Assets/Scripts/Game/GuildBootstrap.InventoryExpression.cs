@@ -67,7 +67,7 @@ public partial class GuildBootstrap
         float noteH = Mathf.Round(ExpressionNoteHeight * s);
         bool hasScars = ScarRules.HasScars(look);
         bool hasTemple = guild.FinishedSiteCount(GuildSiteKind.Temple) > 0;
-        int payerCopper = AdventurerMode ? guild.PlayerAdventurer.Copper : guild.Copper;
+        int payerCopper = guild.PlayerCopper;
         bool hasCopper = payerCopper >= Guild.TempleCureCost;
         bool canCure = hasScars && hasTemple && hasCopper;
         string cureReason = !hasScars ? "Sin cicatrices que curar"
@@ -93,7 +93,7 @@ public partial class GuildBootstrap
         SpawnPlayerBody();
         Save();
         Log(AdventurerMode
-            ? $"El Templo curó las cicatrices de {guild.PlayerAdventurer.Name} ({Currency.Format(Guild.TempleCureCost)})"
+            ? $"El Templo curó las cicatrices de {guild.PlayerAdventurer.ShownName} ({Currency.Format(Guild.TempleCureCost)})"
             : $"El Templo curó las cicatrices del Jefe ({Currency.Format(Guild.TempleCureCost)})");
         return true;
     }

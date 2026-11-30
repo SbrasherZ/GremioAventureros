@@ -178,7 +178,7 @@ namespace AdventurersGuild.Core.Tests
             g.Adventurers.Add(ana);
 
             var data = SaveFormat.Read(SaveFormat.Write(SaveFormat.Capture(g)));
-            Assert.AreEqual(63, SaveFormat.Version); // 63: ammunition (GearData.AmmoChoice)
+            Assert.AreEqual(69, SaveFormat.Version); // 69: who made a piece of armour, and the shops' own
             Assert.AreEqual(SaveFormat.Version, data.Version);
             var loaded = SaveFormat.Restore(data);
 

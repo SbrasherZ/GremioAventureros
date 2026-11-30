@@ -41,7 +41,7 @@ namespace AdventurersGuild.Core
         {
             var list = tabs[(int)tab];
             if (list.Count >= MaxEntriesPerTab) list.RemoveAt(0);
-            list.Add(new LogEntry(tab, day, hour, actor, text));
+            list.Add(new LogEntry(tab, day, hour, actor, SpanishText.Polish(text)));
         }
 
         public int Count(LogTab tab) => tabs[(int)tab].Count;

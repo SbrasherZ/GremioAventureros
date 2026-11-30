@@ -113,6 +113,12 @@ public static partial class Furniture
 
     static void Emblem(FurnitureKit k, Vector3 at, float size)
     {
+        if (k.S.Crest != null)
+        {
+            k.Chance(0.5f); k.Int(0, 3); // the rolls Charge takes, so the rest of the piece stays the same
+            CrestEmblem(k, at, size);
+            return;
+        }
         var outline = new Vector2[ShieldOutline.Length];
         var rim = new Vector2[ShieldOutline.Length];
         for (int i = 0; i < outline.Length; i++) { outline[i] = ShieldOutline[i] * size; rim[i] = ShieldOutline[i] * size * 1.1f; }
@@ -500,7 +506,7 @@ public static partial class Furniture
             k.Box(s.DarkWood, new Vector3(cx, height - 0.25f, depth / 2 - 0.02f), new Vector3(pw - 0.08f, 0.16f, 0.02f));
             k.Ball(s.Metal, new Vector3(cx, height - 0.25f, depth / 2 - 0.002f), new Vector3(0.03f, 0.03f, 0.03f));
         }
-        Emblem(k, new Vector3(0, height * 0.55f, frameZ - 0.04f), 0.36f);
+        Emblem(k, new Vector3(0, height * 0.55f, frameZ - 0.03f), 0.36f);
 
         // On top: the ledger, ink and quill, the bell and papers, in shuffled slots along the length.
         float y = height + top;
@@ -632,6 +638,7 @@ public static partial class Furniture
         {
             k.Box(s.DarkWood, new Vector3(0, top + 0.16f, zBack), new Vector3(w * (wall ? 0.45f : 0.6f), 0.18f, 0.05f));
             Carving(k, new Vector3(0, top + 0.16f, zBack - 0.03f), w * (wall ? 0.38f : 0.5f), 0.08f);
+            if (s.Crest != null) CrestEmblem(k, new Vector3(0, top + 0.17f, zBack - 0.047f), wall ? 0.34f : 0.24f);
         }
 
         // The notices: a shuffled grid of cells, each paper a little crooked, pinned, with lines of writing and now and then a wax seal.
@@ -1311,7 +1318,7 @@ public static partial class Furniture
         Candle(k, new Vector3(w / 2 - 0.15f, shelf, -d / 2 - 0.05f), k.Range(0.12f, 0.2f));
         if (k.Chance(0.6f)) Mug(k, new Vector3(k.Range(-0.4f, 0.4f), shelf, -d / 2 - 0.05f));
         float face = -d + 0.23f; // just in front of the chimney breast
-        if (k.Chance(0.5f)) Emblem(k, new Vector3(0, mantel + 0.85f, face), 0.42f);
+        if (k.Chance(0.5f) || s.Crest != null) Emblem(k, new Vector3(0, mantel + 0.85f, face), 0.42f);
         else Shield(k, new Vector3(0, mantel + 0.85f, face + 0.005f), 0.32f, Quaternion.Euler(-90, 0, 0));
     }
 
@@ -1319,6 +1326,7 @@ public static partial class Furniture
 
     static void Banner(FurnitureKit k)
     {
+        if (k.S.Crest != null) { CrestBannerPiece(k); return; }
         var s = k.S;
         float w = k.Range(0.7f, 1.05f), len = k.Mounted ? k.Range(1.6f, 2.3f) : k.Range(1.3f, 1.8f);
         float top = k.Mounted ? k.Range(3.4f, 3.7f) : len + k.Range(0.5f, 0.7f), z = k.Mounted ? -0.07f : 0;

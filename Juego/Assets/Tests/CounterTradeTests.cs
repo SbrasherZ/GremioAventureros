@@ -64,12 +64,17 @@ namespace AdventurersGuild.Core.Tests
             me.Pack[Guild.WoodId] = 2;
             Assert.Greater(adventurerGame.SellPack(me), 0, "the player's own character sells as before");
 
-            // A viewer's adventurer cannot walk up and ask, so the guild keeps buying from it by itself.
+            // A viewer's adventurer queues like any other, so its units stay in the pack too.
             g.CounterApprovalNeeded = true;
             var watched = Add(g, "Ana");
             watched.ViewerId = "ana";
             watched.Pack[Guild.WoodId] = 2;
-            Assert.Greater(g.SellPack(watched), 0);
+            Assert.AreEqual(0, g.SellPack(watched));
+            Assert.AreEqual(2, Guild.PackCount(watched, Guild.WoodId));
+            var sale = g.NextTradeOffer(watched);
+            Assert.IsTrue(sale.Selling && g.AcceptTrade(sale));
+            Assert.AreEqual((0, sale.Price), (Guild.PackCount(watched, Guild.WoodId), watched.Copper));
+            Assert.IsNull(g.NextTradeOffer(watched), "sold once");
         }
 
         [Test]
@@ -139,13 +144,15 @@ namespace AdventurersGuild.Core.Tests
         }
 
         [Test]
-        public void NothingIsOfferedForViewersThePlayerOrWithoutApproval()
+        public void ViewersAskLikeAnyOtherAndNothingIsOfferedForThePlayerOrWithoutApproval()
         {
             var g = NewGuild();
             var viewer = Add(g, "Ana", 1000, water: 0);
             viewer.ViewerId = "ana";
             viewer.Pack[Guild.WoodId] = 3;
-            Assert.IsNull(g.NextTradeOffer(viewer));
+            CollectionAssert.AreEqual(new[] { (ShowcaseTuning.CanteenId, 1) }, Items(g.NextTradeOffer(viewer)));
+            viewer.Water = 1;
+            Assert.IsTrue(g.NextTradeOffer(viewer).Selling);
             Assert.IsNull(g.NextTradeOffer(null));
 
             var npc = Add(g, "Bram", 1000, water: 0);
@@ -227,7 +234,7 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual((1000, 1000, 1000), (cook.Copper, reader.Copper, g.Copper));
             var watched = Add(g, "Ana", 1000, water: 0);
             watched.ViewerId = "ana";
-            Assert.IsTrue(g.TryBuyCanteen(watched), "a viewer's adventurer cannot ask, so it buys as before");
+            Assert.IsFalse(g.TryBuyCanteen(watched), "a viewer's adventurer asks as well");
 
             g.CounterApprovalNeeded = false;
             Assert.IsTrue(g.TryBuyCanteen(cook));

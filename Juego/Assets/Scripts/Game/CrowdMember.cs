@@ -107,6 +107,7 @@ public sealed class CrowdSystem : MonoBehaviour
 
     void LateUpdate()
     {
-        if (Time.deltaTime > 0f) CrowdMember.Resolve();
+        // A menu that froze time this very frame still finds its deltaTime here: the scale says nobody moves any more.
+        if (Time.deltaTime > 0f && Time.timeScale > 0f) CrowdMember.Resolve();
     }
 }

@@ -69,7 +69,7 @@ public partial class AdventurerFigure : MonoBehaviour
     NameTag nameTag;
     string tagName;
     Color outfitColor;
-    bool tagViewer, inParty, tagInParty, shown = true, simpleLod, unscaledTime;
+    bool tagViewer, inParty, tagInParty, shown = true, simpleLod, distant, unscaledTime;
     float scale = 1, legSwing = 1, yaw, yawSpeed, targetYaw, phase, walk, idleSeed, gestureClock, gesturePeriod, gesture = -1, lookYaw;
     Vector3 lastPosition;
 
@@ -120,6 +120,7 @@ public partial class AdventurerFigure : MonoBehaviour
 
     public bool Visible => shown;
     public bool SimpleLod => simpleLod;
+    public bool Distant => distant;
     public bool InParty => inParty;
     public Vector3 Facing => Quaternion.Euler(0, yaw, 0) * Vector3.forward;
     public float Height { get; private set; }  // of the person, in metres
@@ -250,13 +251,11 @@ public partial class AdventurerFigure : MonoBehaviour
     {
         var f = root.gameObject.AddComponent<AdventurerFigure>();
         int seed = SaveFormat.StableHash(a.ViewerId ?? a.Name);
-        // The reincarnated arrive in the school uniform (author, 2026-11-25); the Knight keeps his plate kit (armour rules).
+        f.DressAs(a, seed);
         var shownClass = a.ClassPending ? AdventurerClass.Warrior : a.Class; // no class yet: nothing gives it away
-        if (shownClass != AdventurerClass.Knight) f.civil = SchoolUniform(a.Gender == Gender.Female, new System.Random(seed ^ TuckSeedSalt).Next(2) == 0);
         f.Build((Attire)(int)shownClass, seed, gender: a.Gender);
         f.clips?.SetStance(IdleStances.Pick(a.Gender == Gender.Female, a.Traits, seed));
         f.SetFaceMood(FaceMoods.Pick(a.Traits, seed ^ FaceSeedSalt)); // resting face from the personality
-        f.tagName = a.Name;
         f.tagViewer = a.ViewerId != null;
         f.Sync(a);
         return f;
@@ -314,6 +313,54 @@ public partial class AdventurerFigure : MonoBehaviour
         GarmentStyles.Piece(GearSlot.Feet, GarmentStyles.UniformShoes, female),
     };
 
+    System.Func<string, bool> plate; // set before Build: which pieces of the plate kit are worn (null: none, or the attire's whole kit)
+    bool helmeted, wornRobe, hooded;
+    GearItem hat; // set before Build: the mage's hat worn (null: none)
+    const float HatTip = 0.44f; // over the Head joint (m, unscaled body)
+    const float RobeSleeveReach = 0.03f;
+    Armour? wornWeight; // the worn armour's weight class (null: nothing worn, by weapon as Loadout does)
+
+    // What an adventurer wears: the school uniform everyone arrives in (author, 2026-11-25 and 2026-11-29) and, over it, the
+    // pieces they bought or found. A garment whose slot an armour piece covers is not drawn. Before Build.
+    void DressAs(Adventurer a, int seed)
+    {
+        bool woman = a.Gender == Gender.Female;
+        bool Plate(GearSlot slot) => ModelOf(a.Armour[(int)slot]) == ArmourModel.PlateKit;
+        bool robe = ModelOf(a.Armour[(int)GearSlot.Chest]) == ArmourModel.Robe; // it covers the top and a woman's skirt
+        // A woman's leather set, piece by piece; its skirt or tail under the robe's would be Cloth under Cloth.
+        string Leather(GearSlot slot) => slot == GearSlot.Legs && robe ? null : HeavyArmour.LeatherPiece(a.Armour[(int)slot], woman);
+        bool Covered(GearSlot slot) => Plate(slot) || Leather(slot) != null;
+        var uniform = SchoolUniform(woman, new System.Random(seed ^ TuckSeedSalt).Next(2) == 0 && !Covered(GearSlot.Legs) && !robe);
+        var shown = new System.Collections.Generic.List<string>();
+        foreach (var slot in new[] { GearSlot.Chest, GearSlot.Legs, GearSlot.Feet, GearSlot.Hands, GearSlot.Head }) // first: the uniform's waist goes in under the corset
+            if (Leather(slot) != null) shown.Add(Leather(slot));
+        if (!Covered(GearSlot.Chest) && !robe) shown.Add(uniform[0]);
+        // A woman's plate lower body is a brief and knee cops under the breastplate's tassets: with no breastplate she keeps the skirt.
+        bool skirtStays = woman && Plate(GearSlot.Legs) && !Plate(GearSlot.Chest) && HeavyArmour.LowerFor(seed, true) == HeavyArmour.Lower.Plate;
+        if ((!Covered(GearSlot.Legs) || skirtStays) && !(robe && woman)) shown.Add(uniform[1]);
+        if (!Covered(GearSlot.Feet)) shown.Add(uniform[2]);
+        if (robe) shown.Add(HeavyArmour.RobePiece);
+        wornRobe = robe;
+        // Brawlers and healers wear cloth too, but not the pointed hat (author, 2026-11-29).
+        hat = ModelOf(a.Armour[(int)GearSlot.Head]) == ArmourModel.Hat && a.Class is (AdventurerClass.Sorcerer or AdventurerClass.Warlock) ? a.Armour[(int)GearSlot.Head] : null;
+        if (hat != null) shown.Add(HeavyArmour.HatPiece);
+        civil = shown.ToArray();
+        hooded = Leather(GearSlot.Head) != null;
+        helmeted = Plate(GearSlot.Head);
+        if (System.Array.Exists(a.Armour, p => ModelOf(p) == ArmourModel.PlateKit))
+            plate = piece => GuildBootstrap.SlotForArmourPiece(piece) is GearSlot slot && Plate(slot) && !(skirtStays && piece is ("faldar" or "pantalon"));
+        WearWeight(a);
+    }
+
+    void WearWeight(Adventurer a) => wornWeight = WornArmour.Set(a.Armour).weight;
+
+    // A piece with no model of its own was put on: only its weight shows, in how the figure moves.
+    public void SyncArmourWeight(Adventurer a)
+    {
+        WearWeight(a);
+        Load = heldMain != null && Adventurer.CanHold(heldMain, heldOff) ? new Loadout(heldMain, heldOff, wornWeight).WeightClass : WeightClass.Light;
+    }
+
     string[] civil; // set before Build: 3D civil garments worn instead of the class's painted outfit and pieces
     bool bossClothes; // set before Build: the painted zones come from the Boss's garments (ShowBossCivil)
     CharacterLook customLook; // set by CreatePlayer before Build
@@ -339,12 +386,14 @@ public partial class AdventurerFigure : MonoBehaviour
     }
 
     // An adventurer fighting in the arena's duel: dressed by class, rigged and holding its weapons ready, as a goblin is.
-    public static AdventurerFigure CreateFighter(Transform root, Attire attire, int seed, Weapon main, Weapon off)
+    // who: the guild's adventurer it is, with its own body, uniform and worn armour.
+    public static AdventurerFigure CreateFighter(Transform root, Attire attire, int seed, Weapon main, Weapon off, Adventurer who = null)
     {
         var f = root.gameObject.AddComponent<AdventurerFigure>();
         f.combatCarry = true;
         f.sheathed = false; // duelists and companions fight with the weapon out
-        f.Build(attire, seed);
+        if (who != null) f.DressAs(who, seed = SaveFormat.StableHash(who.ViewerId ?? who.Name));
+        f.Build(attire, seed, gender: who?.Gender);
         f.Rig();
         f.Equip(main, off);
         f.Tick(0, null, false);
@@ -354,7 +403,8 @@ public partial class AdventurerFigure : MonoBehaviour
     // Follows the adventurer: rank badge, name tag and the weapons in hand, rebuilt only when they change (loot, defeat, party, rename).
     public void Sync(Adventurer a)
     {
-        bool rebuildTag = badgeRank != a.Rank || tagInParty != inParty || tagName != a.Name;
+        string shownTag = a.RealNameKnown ? $"{a.WorldName}/{a.RealName}" : a.WorldName ?? "";
+        bool rebuildTag = badgeRank != a.Rank || tagInParty != inParty || tagName != shownTag;
         if (badgeRank != a.Rank)
         {
             badgeRank = a.Rank;
@@ -362,10 +412,13 @@ public partial class AdventurerFigure : MonoBehaviour
         }
         if (rebuildTag)
         {
-            tagName = a.Name;
+            tagName = shownTag;
             tagInParty = inParty;
             if (nameTag) Destroy(nameTag.gameObject);
-            nameTag = NameTag.Create(tagRoot, tagName, a.Rank.ToString(), tagViewer ? NameTag.ViewerColor : NameTag.GuildColor, inParty ? "en tu grupo" : null);
+            nameTag = null;
+            string note = (a.RealNameKnown ? a.RealName : "") + (a.RealNameKnown && inParty ? "\n" : "") + (inParty ? "en tu grupo" : "");
+            if (a.WorldName != null || inParty) // nothing over someone the player has not met
+                nameTag = NameTag.Create(tagRoot, a.WorldName ?? "", a.WorldName == null ? null : a.Rank.ToString(), tagViewer ? NameTag.ViewerColor : NameTag.GuildColor, note);
         }
         if (a.MainHand != heldMain || a.OffHand != heldOff) Equip(a.MainHand, a.OffHand);
     }
@@ -394,6 +447,16 @@ public partial class AdventurerFigure : MonoBehaviour
         ApplyVisibility();
     }
 
+    // Far from the view: what is worn changes to its far meshes and its Cloth stops.
+    public void SetDistant(bool value)
+    {
+        if (distant == value) return;
+        distant = value;
+        if (armour == null) return;
+        armour.SetFar(distant);
+        if (shown && !simpleLod && GameSettings.EffectiveArmourCloth) armour.FadeCloth(!distant);
+    }
+
     void ApplyVisibility()
     {
         bool fullVisible = shown && !simpleLod;
@@ -405,7 +468,7 @@ public partial class AdventurerFigure : MonoBehaviour
         if (model) model.gameObject.SetActive(fullVisible);
         if (armour != null && fullVisible)
         {
-            bool clothOn = GameSettings.EffectiveArmourCloth;
+            bool clothOn = GameSettings.EffectiveArmourCloth && !distant;
             armour.SetClothActive(clothOn);
             if (clothOn) armour.ResetCloth();
         }
@@ -417,7 +480,7 @@ public partial class AdventurerFigure : MonoBehaviour
     public void RefreshClothSetting()
     {
         if (armour == null) return;
-        bool active = shown && !simpleLod && GameSettings.EffectiveArmourCloth;
+        bool active = shown && !simpleLod && !distant && GameSettings.EffectiveArmourCloth;
         armour.SetClothActive(active);
     }
 
@@ -439,10 +502,14 @@ public partial class AdventurerFigure : MonoBehaviour
     // Turns at once to a world heading in degrees (0: +z), e.g. to stand someone for a picture.
     public void FaceNow(float worldYaw)
     {
+        bool jump = Mathf.Abs(Mathf.DeltaAngle(yaw, worldYaw)) > ClothJumpDegrees;
         yaw = targetYaw = worldYaw;
         yawSpeed = 0;
         Tick(0, null, false);
+        if (jump && armour != null) armour.ResetCloth(); // a turn in no time threw a robe's slit panels over each other
     }
+
+    const float ClothJumpDegrees = 45f; // smaller ones (the first-person body, every frame) swing the cloth
 
     // Once per frame after moving. face: what to turn to when standing still (null: keep facing); waiting: in a queue
     // or a party line, where they gesture now and then.
@@ -486,7 +553,8 @@ public partial class AdventurerFigure : MonoBehaviour
             legs[1].localRotation = Quaternion.Euler(-left, 0, 0);
             legs[0].localRotation = Quaternion.Euler(-right, 0, 0);
             // The hips dip as the legs open, so both feet stay on the floor (straight legs, no knees).
-            body.localPosition = new Vector3(0, -RootHeight - HipY * scale * (1 - legLength) - HipY * scale * legLength * (1 - Mathf.Cos(Mathf.Abs(left) * Mathf.Deg2Rad)), 0);
+            walkDrop = HipY * scale * legLength * (1 - Mathf.Cos(Mathf.Abs(left) * Mathf.Deg2Rad));
+            body.localPosition = new Vector3(0, -RootHeight - HipY * scale * (1 - legLength) - walkDrop, 0);
         }
         if (flapFront) flapFront.localRotation = Quaternion.Euler(-0.9f * Mathf.Max(0, Mathf.Max(left, right)), 0, 0);
         if (flapBack) flapBack.localRotation = Quaternion.Euler(0.9f * Mathf.Max(0, -Mathf.Min(left, right)), 0, 0);
@@ -530,7 +598,8 @@ public partial class AdventurerFigure : MonoBehaviour
                 bool free = Fall == 0f && ArmOverride[0] == null && ArmOverride[1] == null && !Reaching; // combat poses, reaching hands and falls stay procedural
                 if (human.Jiggle != null) human.Jiggle.ArmsYield = free; // only then do the forearms give way to the bust
                 clips.Still(!walking && free);
-                clips.Move(walking && free ? speed : 0f, Vector3.Dot(moveDir, Facing), Pace ?? GaitRules.FromSpeed(speed), dt);
+                // Who turns to where it walks only goes forwards: rounding a corner is no sidestep.
+                clips.Move(walking && free ? speed : 0f, FaceWhileWalking && face != null ? Vector3.Dot(moveDir, Facing) : 1f, Pace ?? GaitRules.FromSpeed(speed), dt);
                 clips.Step(dt);
                 clips.SetFall(Fall, Knockdown, Rise);
             }
@@ -560,7 +629,9 @@ public partial class AdventurerFigure : MonoBehaviour
         float clipHeel = HeelFromBoots && clips != null ? clips.HeelContent : 0f;
         float heelDeg = bootHeelDeg - ClipHeelFootDeg * clipHeel, heelLift = bootHeelLift - ClipHeelHipLift * clipHeel;
         float lying = clips != null && clips.Falling ? LyingLift * LyingShare(0.4f, 0.8f) * (1f - Risen(0.1f, 0.5f)) : 0f;
-        model.localPosition = body.localPosition + Vector3.up * (heelLift * human.transform.localScale.y + lying);
+        // The procedural step's bob beats at its own pace (one step each GaitStride): under a clip it shook the hips.
+        float bob = walkDrop * w;
+        model.localPosition = body.localPosition + Vector3.up * (heelLift * human.transform.localScale.y + lying + bob);
         model.rotation = body.rotation;
         if (clips != null && clips.Falling) model.position += body.rotation * (clips.FallOffset * human.transform.lossyScale.y);
 
@@ -730,10 +801,10 @@ public partial class AdventurerFigure : MonoBehaviour
     {
         if (k <= 0f || clips == null || hipsBone == null || spineBone == null) return;
         var g = Load == WeightClass.Heavy ? HeavyGait : clips.RunGait != null && ClassGait.TryGetValue(clips.RunGait, out var c) ? c : default;
-        bool running = clips.Pace == Gait.Run;
-        float lean = running ? g.runLean : clips.Pace == Gait.Walk ? g.lean * WalkLeanShare : g.lean;
-        float elbows = g.elbows + (!human.Female ? 0f : armour != null && armour.HasCloth ? SkirtElbows : FemaleElbows);
-        float armsBack = running ? g.armsBack : 0f;
+        float running = clips.PaceShare(Gait.Run); // blended as the takes are: at once, the trunk jumped 16 degrees in a frame
+        float lean = Mathf.Lerp(g.lean * Mathf.Lerp(1f, WalkLeanShare, clips.PaceShare(Gait.Walk)), g.runLean, running);
+        float elbows = g.elbows + (human.Female && armour != null && armour.HasCloth ? SkirtElbows : human.Female ? FemaleElbows : 0f);
+        float armsBack = running * g.armsBack;
         float sway = human.Female ? -FemaleSway * Mathf.Sin(2f * Mathf.PI * clips.LocoPhase) : 0f; // the captured takes start on the left foot: the right hip drops first
         if (sway != 0f)
         {
@@ -1015,7 +1086,8 @@ public partial class AdventurerFigure : MonoBehaviour
             }
 
             clips?.OnDestroy();
-            clips = new FigureClips(human); // starts on Normal; Create picks the adventurer's stance from their traits
+            clips = new FigureClips(human);
+            clips.StartPhase(idleSeed); // starts on Normal; Create picks the adventurer's stance from their traits
             clips.SetGait(female ? FigureClips.WalkFeminine : FigureClips.WalkNeutral, RunStyleOf(attire), null);
             dashKind = DashKindOf(attire);
         }
@@ -1055,8 +1127,8 @@ public partial class AdventurerFigure : MonoBehaviour
         }
 
         bool uniformed = civil != null && civil.Length > 0 && human != null;
-        bool armoured = attire == Attire.Knight && human != null && !uniformed;
-        var t = new Tailor(look) { Vroid = human != null, Female = human != null && human.Female, Armoured = armoured, Bare = uniformed && !bossClothes, PaintOnly = bossClothes };
+        bool armoured = human != null && (plate != null || (attire == Attire.Knight && !uniformed));
+        var t = new Tailor(look) { Vroid = human != null, Female = human != null && human.Female, Armoured = armoured, Bare = (uniformed || plate != null) && !bossClothes, PaintOnly = bossClothes };
         t.Dress(attire);
         if (human != null)
         {
@@ -1065,23 +1137,31 @@ public partial class AdventurerFigure : MonoBehaviour
             // A creator choice outside the catalogue falls back to the seeded hair of that sex, never to a bare scalp.
             human.SetHair(t.VroidHair == null ? null : customLook != null ? HumanBody.CreatorHairFor(customLook.Get("hair_style", 1)) ?? t.VroidHair : t.VroidHair);
             // Seeded men wear none: every default is a ribbon, a clip, a hair tie or cat ears (the creator still offers them all).
-            human.SetAccessories(t.VroidHair == null || armoured ? null : customLook != null ? HeadAccessories.FromCreator(customLook) : human.Female ? HeadAccessories.DefaultsFor(human.HairStyle) : null);
+            human.SetAccessories(t.VroidHair == null || hat != null || hooded || (plate != null ? helmeted : armoured) ? null : customLook != null ? HeadAccessories.FromCreator(customLook) : human.Female ? HeadAccessories.DefaultsFor(human.HairStyle) : null);
         }
         bootHeelDeg = bootHeelLift = 0f; // cloth outfits paint flat shoes
         plated = armoured;
         if (armoured)
         {
-            armour = HeavyArmour.Equip(human, seed);
-            armour.SetClothActive(GameSettings.EffectiveArmourCloth);
+            var filter = HeavyArmour.PieceFilter; // a caller's own (the armour tests) still holds
+            if (plate != null) HeavyArmour.PieceFilter = piece => plate(piece) && (filter == null || filter(piece));
+            try { armour = HeavyArmour.Equip(human, seed, civil); }
+            finally { HeavyArmour.PieceFilter = filter; }
+            armour.SetFar(distant);
+            armour.SetClothActive(GameSettings.EffectiveArmourCloth && !distant);
             (bootHeelDeg, bootHeelLift) = armour.Heel ?? (0f, 0f);
             if (human.Female) { GuardOut = FemaleGuardOut; ElbowFlare = FemaleElbowFlare; }
         }
         else if (uniformed)
         {
-            armour = HeavyArmour.Equip(human, seed, civil, kit: false);
-            armour.SetClothActive(GameSettings.EffectiveArmourCloth);
+            if (wornRobe) HeavyArmour.SleeveReach = RobeSleeveReach;
+            try { armour = HeavyArmour.Equip(human, seed, civil, kit: false); }
+            finally { HeavyArmour.SleeveReach = null; }
+            armour.SetFar(distant);
+            armour.SetClothActive(GameSettings.EffectiveArmourCloth && !distant);
             if (human.Female) { GuardOut = FemaleGuardOut; ElbowFlare = FemaleElbowFlare; } // the hands clear the skirt, as the kit's
         }
+        if (hat != null && armour != null) armour.DyeHat(hat);
         for (int i = 0; i < 2 && human != null; i++) // every human: the clips' heel pose may need taking off
         {
             toeBones[i] = human.Bone((i == 0 ? "Right" : "Left") + "Toes");
@@ -1090,6 +1170,7 @@ public partial class AdventurerFigure : MonoBehaviour
         var hipsPart = Attach(t.Hips, hips);
         var torsoPart = Attach(t.Torso, torso);
         var headPart = Attach(t.Head, head);
+        var hatPart = Attach(t.HatKit, head);
         var legParts = new Transform[2];
         var armParts = new Transform[2];
         for (int i = 0; i < 2; i++)
@@ -1122,6 +1203,8 @@ public partial class AdventurerFigure : MonoBehaviour
             }
             float headFit = ClampFit(Mathf.Max((crownY - pHead.y) / (HairCrownY - NeckY), ClothMargin * headHalfWidth / OldHairHalfWidth));
             headPart.localScale = Vector3.one * headFit;
+            if (hatPart.childCount > 0) t.Top = head.localPosition.y + torso.localPosition.y + hips.localPosition.y + SeatHat(hatPart);
+            if (hat != null) t.Top = pHead.y + HatTip;
             torsoFit = new Vector3(ClampFit(ClothMargin * torsoRatioX), torsoFitY, ClampFit(ClothMargin * torsoRatioZ));
             torsoPart.localScale = torsoFit;
         }
@@ -1147,6 +1230,7 @@ public partial class AdventurerFigure : MonoBehaviour
             if (chest != null) badge.transform.SetParent(chest, true);
             // Hats, hoods, mantles and belts too: on the procedural proxies they stayed behind when a clip leant the body.
             if (headBone != null) headPart.SetParent(headBone, true);
+            if (headBone != null) hatPart.SetParent(headBone, true);
             if (chest != null) torsoPart.SetParent(chest, true);
             if (t.QuiverKit != null && chest != null)
             {
@@ -1193,6 +1277,63 @@ public partial class AdventurerFigure : MonoBehaviour
     }
 
     // A kit built in absolute body coordinates (it was pushed by minus its joint) goes under the pivot at that joint.
+    const float HatSit = 0.08f;      // the hat's brim this far under the skull's crown (m, as HatBand and HatHairLid)
+    const float HatBand = 0.012f;    // the head's width and depth at the brim: its skin this far over and under it
+    const float HatClearance = 1.07f; // the cone is a 12-sided tube: its flats stand closer than its radius
+    const float HatHairLid = 0.003f; // the hair that rose over the brim stays at this height, inside its thickness
+
+    // The pointed hat on this head as it is, over the hair or the bare scalp: the cone around the skull (and most of the hair at
+    // its brim), and the hair above the brim flattened into it. At the figure's birth, in the T pose. Returns its tip's height
+    // over the head's joint. shortcut: until the Blender hat with its own hair keys.
+    float SeatHat(Transform hat)
+    {
+        Vector3[] Points(SkinnedMeshRenderer smr)
+        {
+            var baked = new Mesh();
+            smr.BakeMesh(baked, true);
+            var v = baked.vertices;
+            DestroyNow(baked);
+            for (int i = 0; i < v.Length; i++) v[i] = head.InverseTransformPoint(smr.transform.TransformPoint(v[i]));
+            return System.Array.FindAll(v, p => p.y > 0f);
+        }
+        var skull = Points(human.SkinRenderer);
+        float crown = 0f, halfX = 0f, front = float.NegativeInfinity, back = float.PositiveInfinity;
+        foreach (var p in skull) crown = Mathf.Max(crown, p.y);
+        float brim = crown - HatSit;
+        foreach (var p in skull)
+        {
+            if (Mathf.Abs(p.y - brim) > HatBand) continue;
+            halfX = Mathf.Max(halfX, Mathf.Abs(p.x));
+            front = Mathf.Max(front, p.z);
+            back = Mathf.Min(back, p.z);
+        }
+        float halfZ = (front - back) / 2, midZ = (front + back) / 2;
+        float Rho(Vector3 p) => new Vector2(p.x / halfX, (p.z - midZ) / halfZ).magnitude;
+        float wide = 1f;
+        foreach (var p in skull)
+            if (p.y > brim) wide = Mathf.Max(wide, Rho(p) / (1f - Tailor.HatTaper / Tailor.HatRadius * (p.y - brim)));
+        wide *= HatClearance;
+        if (human.HairRenderer != null)
+        {
+            var over = new List<float>();
+            foreach (var p in Points(human.HairRenderer)) if (Mathf.Abs(p.y - brim) < HatBand) over.Add(Rho(p));
+            over.Sort();
+            if (over.Count > 0) wide = Mathf.Max(wide, over[over.Count * 3 / 4]);
+            float lid = brim + HatHairLid;
+            if (armour != null)
+                armour.ReshapeHair(p =>
+                {
+                    var q = head.InverseTransformPoint(p);
+                    if (q.y <= lid) return p;
+                    q.y = lid;
+                    return head.TransformPoint(q);
+                }, p => head.InverseTransformPoint(p).y > lid);
+        }
+        hat.localScale = new Vector3(wide * halfX / Tailor.HatRadius, 1f, wide * halfZ / Tailor.HatRadius);
+        hat.localPosition = new Vector3(0, brim, midZ) - Vector3.Scale(hat.localScale, Tailor.HatBase - new Vector3(0, NeckY, 0));
+        return brim + Tailor.HatHeight;
+    }
+
     static Transform Attach(FurnitureKit k, Transform pivot)
     {
         var part = k.Build(pivot.name).transform;
@@ -1282,7 +1423,7 @@ public partial class AdventurerFigure : MonoBehaviour
         bool stowed = sheathed && human != null;
         if (main != null) { if (stowed && mounts[0]) Stow(main, 0); else Hold(main, 0); }
         if (off != null) { if (stowed && mounts[1]) Stow(off, 1); else Hold(off, 1); }
-        Load = main != null && Adventurer.CanHold(main, off) ? new Loadout(main, off).WeightClass : WeightClass.Light;
+        Load = main != null && Adventurer.CanHold(main, off) ? new Loadout(main, off, wornWeight).WeightClass : WeightClass.Light;
         clips?.SetGait(clips.WalkGait, clips.RunGait, stowed ? null : ArmsOf(main, off));
         clips?.RefreshRestSnapshot();
         // The name goes over the head, or over a staff or a spear held upright beside it.
@@ -1334,6 +1475,15 @@ public partial class AdventurerFigure : MonoBehaviour
         var carry = combatCarry && w.Family == WeaponFamily.Bow ? Carry.Upright : combatCarry && w.Family == WeaponFamily.Spear ? Carry.Forward : CarryOf(w);
         // People sling what goes on the back in its sheath (Stow): drawn, it is in the hand.
         if (carry == Carry.Back && human != null) carry = w.Family == WeaponFamily.Bow ? Carry.Upright : Carry.Low;
+        if (w.Bare) // closed fists, nothing on them
+        {
+            for (int i = 0; i < 2; i++)
+            {
+                Pose(i, carry);
+                if (human != null) CurlFist(i, true, new WeaponModel.Grip(Vector3.zero, ThinGripRadius));
+            }
+            return;
+        }
         var model = WeaponModel.Create(w);
         if (carry == Carry.Fists)
         {

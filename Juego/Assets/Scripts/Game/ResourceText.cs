@@ -50,8 +50,8 @@ public static class ResourceText
         var r = guild.Story?.FindResource(resourceId);
         if (r != null && Guild.IsGoods(r))
         {
-            if (resourceId == ShowcaseTuning.CookBookId)
-                lines.Add("Para desbloquear la profesión de Cocinero; doble clic para leerlo.");
+            if (Guild.JobForBook(resourceId) is MainJob job)
+                lines.Add($"Para desbloquear la profesión de {DisplayText.Of(job)}; doble clic para leerlo.");
             else if (resourceId == ShowcaseTuning.CanteenId)
                 lines.Add("Para llevar agua; se llena en el pozo de la plaza.");
             else if (resourceId == ShowcaseTuning.AxeId)
@@ -89,6 +89,10 @@ public static class ResourceText
             string trade = DisplayText.Of(recipe.Trade);
             lines.Add($"Se usa para fabricar: {product} ({trade})");
         }
+
+        foreach (var recipe in Guild.ArmourRecipes)
+            if (recipe.Uses(resourceId))
+                lines.Add($"Se usa para fabricar: armadura {DisplayText.Of(recipe.Rarity).ToLowerInvariant()} ({DisplayText.Of(recipe.Job)})");
 
         if (r != null && r.Crafted)
             lines.Add("Se fabrica en un taller");

@@ -29,7 +29,10 @@ namespace AdventurersGuild.Core
 
     public class Adventurer
     {
-        public string Name;
+        public string Name; // the first name, and everyone's identity: memories, seeds and saves use it, screens ShownName or WorldName
+        public string Surname, Alias; // null: a viewer, or one from before aliases (Guild.EnsureNames)
+        public bool Met;           // the player shook hands with them (Guild.ShakeHands)
+        public bool RealNameKnown; // and they told their real name (Guild.LearnRealName)
         public Gender Gender;
         public AdventurerClass Class;
         public bool ClassPending; // reincarnated and not yet verified at the vocation crystal (Guild.VerifyClass)
@@ -46,7 +49,10 @@ namespace AdventurersGuild.Core
         public int Copper;
         public int Gear; // gear level; lost on defeat
         public Weapon MainHand, OffHand; // a two-handed weapon goes in the main hand and leaves the off hand empty
+        // The worn pieces, by GearSlot (null: the school uniform shows). The player's own character wears PlayerGear.Armour instead.
+        public readonly GearItem[] Armour = new GearItem[GearTuning.SlotCount];
         public string ViewerId; // the stream viewer who summoned and commands it (chat user id); null for the guild's own NPCs
+        public List<string> SkillPicks; // skills an old save had already given (SkillChoice.AutoPicks); null: none
         public string ChatName; // original chat name when renamed by moderation; null unless renamed
         public List<string> Traits; // personality trait ids from the narrative data (Guild.TraitsOf); null until given one
         public int? Tent; // presentation only: their pitch in the camp (the Game layer gives it); here so it saves with them
@@ -63,6 +69,11 @@ namespace AdventurersGuild.Core
         // shortcut: blessing is not saved, save it if players notice.
         public bool Blessed;
         public MemoryBook Memories = new MemoryBook();
+
+        public string ShownName => string.IsNullOrEmpty(Alias) ? Name : Alias; // what people call them and the guild's papers say
+        public string RealName => string.IsNullOrEmpty(Surname) ? Name : $"{Name} {Surname}";
+        // What the player can read over their head: a viewer always, anyone else nothing before shaking hands (null).
+        public string WorldName => ViewerId == null && !Met ? null : ShownName;
 
         public bool IsStarving => Hunger <= 0 || Thirst <= 0;
 
@@ -96,16 +107,20 @@ namespace AdventurersGuild.Core
 
         public bool CanAscend => Rank < Rank.S && Level == MaxLevel(Rank) && AscensionCooldown == 0;
 
+        // The level where they stop: the top of the rank (until they ascend) or the beta's.
+        public int LevelCap => Math.Min(MaxLevel(Rank), BossXp.MaxLevel);
+
         // At the top level of the rank, experience is not banked: they must ascend to grow again.
         public void GainExperience(int amount)
         {
+            if (Level > LevelCap) return; // from before the beta's cap: kept as they were
             Experience += amount;
-            while (Level < MaxLevel(Rank) && Experience >= ExperienceToLevelUp(Level))
+            while (Level < LevelCap && Experience >= ExperienceToLevelUp(Level))
             {
                 Experience -= ExperienceToLevelUp(Level);
                 Level++;
             }
-            if (Level >= MaxLevel(Rank)) Experience = 0;
+            if (Level >= LevelCap) Experience = 0;
         }
 
         public int JobExperience(GatherJob job)

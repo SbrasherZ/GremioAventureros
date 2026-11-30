@@ -65,17 +65,20 @@ namespace AdventurersGuild.Core
         // Armour rarity maps to metal tier 1..DefenceTuning.MaxTier (Common = iron = 1 .. Mythic = adamantite = 6).
         public int Tier => Kind == GearKind.Armour ? Math.Clamp((int)Rarity + 1, 1, DefenceTuning.MaxTier) : 0;
 
+        public string Maker { get; } // armour made by somebody: the name people call them by; null when found or the Crown's
+        public float Quality { get; } // armour: its own, from its seed (ArmouryTuning.QualityOf)
+
         public float PhysicalDefence => Kind == GearKind.Armour
-            ? DefenceRules.Defence(Weight, Tier, false) * GearTuning.SlotShare(Slot)
+            ? DefenceRules.Defence(Weight, Tier, false, Quality) * GearTuning.SlotShare(Slot)
             : 0f;
 
         public float MagicalDefence => Kind == GearKind.Armour
-            ? DefenceRules.Defence(Weight, Tier, true) * GearTuning.SlotShare(Slot)
+            ? DefenceRules.Defence(Weight, Tier, true, Quality) * GearTuning.SlotShare(Slot)
             : 0f;
 
         GearItem(GearKind kind, Weapon weapon, GearSlot slot, Armour weight, Rarity rarity, int seed, int style, string resourceId = null, int count = 1,
             uint tint = 0, uint tint2 = 0, uint bandTint = 0, uint bowTint = 0,
-            uint cuffTint = 0, uint trimTint = 0, uint metalTint = 0, uint leatherTint = 0)
+            uint cuffTint = 0, uint trimTint = 0, uint metalTint = 0, uint leatherTint = 0, string maker = null)
         {
             Kind = kind;
             Weapon = weapon;
@@ -83,6 +86,7 @@ namespace AdventurersGuild.Core
             Weight = weight;
             Rarity = rarity;
             Seed = seed;
+            Quality = kind == GearKind.Armour ? ArmouryTuning.QualityOf(seed) : 1f;
             Style = style;
             ResourceId = resourceId;
             Count = count;
@@ -94,6 +98,7 @@ namespace AdventurersGuild.Core
             TrimTint = trimTint;
             MetalTint = metalTint;
             LeatherTint = leatherTint;
+            Maker = maker;
         }
 
         public static GearItem OfWeapon(Weapon weapon)
@@ -102,12 +107,12 @@ namespace AdventurersGuild.Core
             return new GearItem(GearKind.Weapon, weapon, default, default, weapon.Rarity, 0, 0);
         }
 
-        public static GearItem OfArmour(GearSlot slot, Armour weight, Rarity rarity, int seed)
+        public static GearItem OfArmour(GearSlot slot, Armour weight, Rarity rarity, int seed, string maker = null)
         {
             if (!Enum.IsDefined(typeof(GearSlot), slot) || (int)slot >= GearTuning.SlotCount) throw new ArgumentOutOfRangeException(nameof(slot));
             if (!Enum.IsDefined(typeof(Armour), weight)) throw new ArgumentOutOfRangeException(nameof(weight));
             if (!Enum.IsDefined(typeof(Rarity), rarity)) throw new ArgumentOutOfRangeException(nameof(rarity));
-            return new GearItem(GearKind.Armour, null, slot, weight, rarity, seed, 0);
+            return new GearItem(GearKind.Armour, null, slot, weight, rarity, seed, 0, maker: maker);
         }
 
         // A stack of one resource; its rarity (colour) is the resource's own, set by the caller.
@@ -244,27 +249,9 @@ namespace AdventurersGuild.Core
             }
         }
 
-        public float PhysicalDefence
-        {
-            get
-            {
-                float total = 0f;
-                for (int i = 0; i < Armour.Length; i++)
-                    if (Armour[i] != null) total += Armour[i].PhysicalDefence;
-                return total;
-            }
-        }
+        public float PhysicalDefence => WornArmour.Defence(Armour, false);
 
-        public float MagicalDefence
-        {
-            get
-            {
-                float total = 0f;
-                for (int i = 0; i < Armour.Length; i++)
-                    if (Armour[i] != null) total += Armour[i].MagicalDefence;
-                return total;
-            }
-        }
+        public float MagicalDefence => WornArmour.Defence(Armour, true);
 
         // Units of this resource that still fit: the room left in its stacks plus the free cells.
         public int RoomFor(string resourceId)
@@ -497,30 +484,23 @@ namespace AdventurersGuild.Core
             return true;
         }
 
-        // What the arena fights with: the weapons in hand and the weight class most of the worn armour belongs to (a tie goes to
-        // the heavier one; nothing worn: the loadout picks by weapon). The defence itself comes from PhysicalDefence and
-        // MagicalDefence, not from this set. Null when the main hand is empty: there is nothing to attack with.
+        // What the arena fights with: the weapons in hand and the worn armour's set (WornArmour.Set). The defence itself comes
+        // from PhysicalDefence and MagicalDefence, not from this set. Null when the main hand is empty: there is nothing to attack with.
         public Loadout ToLoadout()
         {
             if (MainHand?.Weapon == null) return null;
-            var count = new int[CombatTuning.ArmourWeight.Length];
-            int tierSum = 0, worn = 0;
-            foreach (var piece in Armour)
-            {
-                if (piece == null) continue;
-                count[(int)piece.Weight]++;
-                tierSum += piece.Tier;
-                worn++;
-            }
-            AdventurersGuild.Core.Armour? dominant = null;
-            if (worn > 0)
-            {
-                int best = 0;
-                for (int w = 0; w < count.Length; w++)
-                    if (count[w] >= count[best]) best = w; // >= : a tie goes to the heavier weight
-                dominant = (AdventurersGuild.Core.Armour)best;
-            }
-            return new Loadout(MainHand.Weapon, OffHand?.Weapon, dominant, worn > 0 ? tierSum / worn : 0);
+            var (weight, tier) = WornArmour.Set(Armour);
+            return new Loadout(MainHand.Weapon, OffHand?.Weapon, weight, tier);
+        }
+
+        // What the player fights with when the main hand is empty too: a one-handed weapon in the other hand, else the fists.
+        // shortcut: a shield alone stays on the arm unused (the punches take both hands); worth it if someone plays shield and fists.
+        public Loadout CombatLoadout()
+        {
+            if (ToLoadout() is Loadout armed) return armed;
+            var (weight, tier) = WornArmour.Set(Armour);
+            var other = OffHand?.Weapon;
+            return new Loadout(other != null && other.Hands == Handedness.OneHanded ? other : Weapon.Fists(), null, weight, tier);
         }
 
         internal void Clear()

@@ -60,6 +60,7 @@ namespace AdventurersGuild.Core
         public readonly Dictionary<string, int> ShopStock = new Dictionary<string, int>(); // private shop deposit
         public readonly Dictionary<string, int> ShopForSale = new Dictionary<string, int>(); // public sale list
         public readonly List<Weapon> Weapons = new List<Weapon>(); // spares in a house, private deposit in a shop
+        public readonly List<GearItem> Armour = new List<GearItem>(); // a smith's, tanner's or tailor's pieces for sale
         public readonly List<Weapon> Scrap = new List<Weapon>();   // weapons bought by a smith for melting at dawn
 
         public bool Finished => Stage >= HomeStage.Cottage; // a roof: they sleep here instead of in their tent
@@ -240,7 +241,7 @@ namespace AdventurersGuild.Core
                 {
                     bool waits = false;
                     if (!GuildBuys(r)) h.NotBought |= r != null;
-                    else if (CounterApprovalNeeded && a != PlayerAdventurer && !IsChatViewer(a)) waits = h.AwaitsBoss = true;
+                    else if (CounterApprovalNeeded && a != PlayerAdventurer) waits = h.AwaitsBoss = true;
                     else
                     {
                         int price = a == PlayerAdventurer ? Kingdoms.ApplySalePrice(Kingdom, BuyPrice(r)) : BuyPrice(r);
@@ -653,9 +654,11 @@ namespace AdventurersGuild.Core
         public bool PlotTaken(int plot) => Homes.Exists(h => h.Plot == plot);
         public bool IsBusiness(int planId) => BusinessPlots.Contains(planId);
 
-        // Stable merchant trait per NPC; viewers' adventurers are never merchants.
+        // Stable merchant trait per NPC, and whoever learns to make armour: they open a shop with a down payment. Viewers' adventurers
+        // are never merchants.
         public static bool IsMerchant(Adventurer a) =>
-            a != null && a.ViewerId == null && SaveFormat.StableHash(a.ViewerId ?? a.Name) % 100 < MerchantShare * 100;
+            a != null && a.ViewerId == null
+                && (SaveFormat.StableHash(a.Name) % 100 < MerchantShare * 100 || ArmourRecipes.Any(r => a.MainJobLevel(r.Job) > 0));
 
         public static int ShopDownPaymentFor(int price) => (int)Math.Ceiling(price * ShopDownPayment);
 
@@ -864,16 +867,18 @@ namespace AdventurersGuild.Core
             }
         }
 
-        // The Boss buys units from an NPC's shop sale list, paying the owner from the guild's Copper (goods go to PlayerGear, resources to Stock).
+        // The Boss buys units from an NPC's shop sale list: goods for PlayerGear with their own money, resources for Stock with the till's.
         public bool BossBuysAtShop(Home shop, Resource r, int units)
         {
             if (shop == null || !shop.IsShop || shop.Owner == null || r == null || units <= 0) return false;
             if (!shop.ShopForSale.TryGetValue(r.Id, out int available) || available < units) return false;
             long totalLong = (long)ShopSellPrice(r) * units;
             bool toBackpack = IsGoods(r);
-            if (totalLong > Copper || (toBackpack ? PlayerGear.RoomFor(r.Id) < units : StockUnits + units > StockCapacity)) return false;
+            if (totalLong > (toBackpack ? BossCopper : Copper)
+                || (toBackpack ? PlayerGear.RoomFor(r.Id) < units : StockUnits + units > StockCapacity)) return false;
             int total = (int)totalLong;
-            Copper -= total;
+            if (toBackpack) BossCopper -= total;
+            else Copper -= total;
             shop.Owner.Copper += total;
             Take(shop.ShopForSale, r.Id, units);
             if (toBackpack) PlayerGear.AddResource(r.Id, units, r.Rarity);
@@ -1070,7 +1075,7 @@ namespace AdventurersGuild.Core
             var parts = new List<string>();
             if (boughtWood > 0) parts.Add($"{boughtWood} de madera");
             if (boughtStone > 0) parts.Add($"{boughtStone} de piedra");
-            return $"{a.Name} compró {string.Join(" y ", parts)} por {Currency.Format(spent)}";
+            return $"{a.ShownName} compró {string.Join(" y ", parts)} por {Currency.Format(spent)}";
         }
 
         // The stage the owner would pay for next; null when there is none (a manor, or work already under way).
@@ -1305,23 +1310,14 @@ namespace AdventurersGuild.Core
         }
 
         // Heals all battle scars (1, 2, 3, 9) on the player's look at a finished Temple, keeping tattoos intact.
-        // Charges the guild till in Boss mode, or PlayerAdventurer.Copper in adventurer mode.
+        // Paid with the player's own money.
         public bool CureBossScars()
         {
             if (PlayerLook == null || !ScarRules.HasScars(PlayerLook)
                 || FinishedSiteCount(GuildSiteKind.Temple) <= 0)
                 return false;
-            var me = PlayerAdventurer;
-            if (me != null)
-            {
-                if (me.Copper < TempleCureCost) return false;
-                me.Copper -= TempleCureCost;
-            }
-            else
-            {
-                if (Copper < TempleCureCost) return false;
-                Copper -= TempleCureCost;
-            }
+            if (PlayerCopper < TempleCureCost) return false;
+            PlayerCopper -= TempleCureCost;
             ScarRules.ClearScars(PlayerLook);
             return true;
         }
@@ -1539,7 +1535,7 @@ namespace AdventurersGuild.Core
             }
             Adventurers.Remove(a);
             Forget(a);
-            Record(DeedKind.Death, a.Rank, string.IsNullOrEmpty(deed) ? $"{a.Name} ({a.Rank})" : deed);
+            Record(DeedKind.Death, a.Rank, string.IsNullOrEmpty(deed) ? $"{a.ShownName} ({a.Rank})" : deed);
             var home = HomeOf(a);
             if (home != null)
             {

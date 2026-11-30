@@ -221,7 +221,7 @@ public partial class GuildBootstrap
             partyLedByPlayer = npc.PlayerAvatar;
             party.Add(npc);
             npc.ApproachForRecruit(null);
-            Log($"{npc.Data.Name} arma un grupo para {mission.Name}", actor: npc.Data);
+            Log($"{npc.Data.ShownName} arma un grupo para {mission.Name}", actor: npc.Data);
             TellViewer(npc.Data, $"se une al grupo para «{mission.Name}» ({party.Count}/{partyTarget}); al cerrarse, el Jefe decide");
             return;
         }
@@ -478,7 +478,7 @@ public partial class GuildBootstrap
         {
             ["mision"] = partyMission.Name,
             ["rango"] = partyMission.Rank.ToString(),
-            ["otro"] = FrictionMember(candidate.Data)?.Data.Name ?? "ese",
+            ["otro"] = FrictionMember(candidate.Data)?.Data.ShownName ?? "ese",
         };
         recruitTalkTurn = 0;
         float talkSeconds = recruitTalk == null ? RecruitReplyDelay : recruitTalk.lineas.Length * RecruitTalkLineSeconds;
@@ -486,7 +486,7 @@ public partial class GuildBootstrap
         candidate.HoldFor(talkSeconds);
         if (recruitTalk == null)
         {
-            ShowBubble(recruiter, string.Format(RecruitAskFormat, partyMission.Name, candidate.Data.Name));
+            ShowBubble(recruiter, string.Format(RecruitAskFormat, partyMission.Name, candidate.Data.ShownName));
             recruitReplyAt = Time.time + RecruitReplyDelay;
             return;
         }
@@ -511,7 +511,7 @@ public partial class GuildBootstrap
             if (!Guild.GoesAnyway(leader.Data))
             {
                 ShowBubble(leader, RecruitNotTodayLine);
-                Log($"{leader.Data.Name} decide no salir hoy: nadie se sumó para «{partyMission.Name}»", actor: leader.Data);
+                Log($"{leader.Data.ShownName} decide no salir hoy: nadie se sumó para «{partyMission.Name}»", actor: leader.Data);
                 for (int i = 0; i < party.Count; i++)
                     party[i].SendToBed();
                 ResetPartyState();

@@ -184,7 +184,9 @@ public partial class GuildBootstrap
             bool robe = gear?.Armour[(int)GearSlot.Chest] is GearItem chest && chest.Kind == GearKind.Armour && chest.Weight == Armour.Cloth;
             var civil = AdventurerFigure.CivilPieces(gear, look.Female, slot => !IsPlateEquipped(gear, slot)
                 && !(robe && (slot == GearSlot.Chest || (look.Female && slot == GearSlot.Legs))));
-            HeavyArmour.CivilPieces = robe ? civil.Append(HeavyArmour.RobePiece).ToArray() : civil;
+            if (robe) civil = civil.Append(HeavyArmour.RobePiece).ToArray();
+            var hat = inventoryHideHelmet ? null : ClothHat(gear);
+            HeavyArmour.CivilPieces = hat != null ? civil.Append(HeavyArmour.HatPiece).ToArray() : civil;
             try
             {
                 inventoryPreviewFigure = AdventurerFigure.CreatePlayer(root, Attire.Knight, look, skin, hair, eyes);
@@ -194,6 +196,7 @@ public partial class GuildBootstrap
                 HeavyArmour.PieceFilter = null;
                 HeavyArmour.CivilPieces = null;
             }
+            if (hat != null) inventoryPreviewFigure.Armour.DyeHat(hat);
             inventoryPreviewFigure.ShowBossAccessories(gear);
             inventoryPreviewFigure.ShowBossHands(inventoryBuiltBareHands ? null : gear?.MainHand?.Weapon,
                 inventoryBuiltBareHands ? null : gear?.OffHand?.Weapon);
@@ -209,10 +212,10 @@ public partial class GuildBootstrap
         return item != null && item.Kind == GearKind.Armour && item.Weight == Armour.Plate;
     }
 
-    static GearSlot? SlotForArmourPiece(string piece) => piece switch
+    internal static GearSlot? SlotForArmourPiece(string piece) => piece switch
     {
         "casco" => GearSlot.Head,
-        "peto_placas" or "peto_media_copa" or "peto_corse" or "camisa" or "hombreras" => GearSlot.Chest,
+        "peto_placas" or "peto_media_copa" or "peto_corse" or "jubon_armar" or "camisa" or "hombreras" => GearSlot.Chest,
         "coderas" or "brazales" => GearSlot.Hands,
         "pantalon" or "faldar" or "faldon" or "faja" or "rodilleras" or "falda_tela" or "falda_larga" => GearSlot.Legs,
         "grebas" or "medias" => GearSlot.Feet,

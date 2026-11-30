@@ -11,11 +11,12 @@ namespace AdventurersGuild.Core
         public const string BossWord = "el Jefe"; // how {otro} reads when the memory is with the boss
 
         readonly Guild guild;
-        readonly Adventurer a;
+        readonly Adventurer a, listener;
 
-        public TalkContext(Guild guild, Adventurer speaker)
+        public TalkContext(Guild guild, Adventurer speaker, Adventurer listener = null)
         {
             this.guild = guild;
+            this.listener = listener;
             a = speaker ?? throw new ArgumentNullException(nameof(speaker));
         }
 
@@ -34,6 +35,8 @@ namespace AdventurersGuild.Core
                 default: return false;
             }
         }
+
+        public bool HasSituation(string situation) => Situations.Hold(situation, guild, a, listener);
 
         // kind ending in Conversations.RepeatedMark: the memory must have happened at least twice (the line says how many times).
         public bool HasMemory(string kind) =>
@@ -54,7 +57,8 @@ namespace AdventurersGuild.Core
             return (null, 0);
         }
 
-        // Slot values for a picked conversation: {lugar}, {otro}, {veces} from its memory; {falta}, {meta} from the money goal.
+        // Slot values for a picked conversation: {lugar}, {otro}, {veces} from its memory; {falta}, {meta} from the money goal;
+        // {apodo} the speaker's own alias, {jugador} how they call the player, {reino} the guild's kingdom.
         public Dictionary<string, string> DataFor(Conversation c)
         {
             var data = new Dictionary<string, string>();
@@ -62,12 +66,15 @@ namespace AdventurersGuild.Core
             if (!string.IsNullOrEmpty(c.recuerdo) && Memory(c.recuerdo) is Memory m)
             {
                 data["lugar"] = string.IsNullOrEmpty(m.Place) ? "aquella salida" : m.Place;
-                data["otro"] = m.Other == Core.Memory.BossId ? BossWord : string.IsNullOrEmpty(m.Other) ? "alguien" : m.Other;
+                data["otro"] = m.Other == Core.Memory.BossId ? BossWord : string.IsNullOrEmpty(m.Other) ? "alguien" : guild?.ShownNameOf(m.Other) ?? m.Other;
                 data["veces"] = m.Count.ToString();
             }
             var (goal, missing) = Goal();
             data["meta"] = goal ?? "mis ahorros";
             data["falta"] = missing.ToString();
+            data["apodo"] = a.ShownName;
+            data["jugador"] = guild?.PlayerAdventurer?.ShownName ?? BossWord;
+            data["reino"] = Situations.KingdomWord(guild?.Kingdom ?? KingdomId.None);
             return data;
         }
     }

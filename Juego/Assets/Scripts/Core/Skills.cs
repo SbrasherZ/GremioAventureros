@@ -85,7 +85,8 @@ namespace AdventurersGuild.Core
 
     public static class SkillTuning
     {
-        public static readonly int[] UnlockLevels = { 1, 4, 8, 12, 15 };
+        // By position: the fixed skill, the three choices (SkillChoice) and the ultimate.
+        public static readonly int[] UnlockLevels = { 1, 3, 6, 10, 15 };
         public const float VigorHold = 1.5f;       // extra seconds without regen after a skill, on top of VigorRegenDelay
         public const float BuffTime = 8;           // seconds, every buff (HABILIDADES.md §1.2)
         public const float MightDamage = 1.15f;    // Fortaleza: × damage
@@ -574,9 +575,14 @@ namespace AdventurersGuild.Core
         readonly float[] lastPaid;
         readonly float[] lastLifePaid;
 
-        public SkillBar(SkillRecipe[] slots) { Slots = slots; readyAt = new double[slots.Length]; lastPaid = new float[slots.Length]; lastLifePaid = new float[slots.Length]; Reset(); }
+        readonly int choices; // middle slots chosen; int.MaxValue: nothing to choose, the level alone unlocks (the practice arena)
 
-        public bool Unlocked(int i, int level) => i >= 0 && i < Slots.Length && SkillRules.Unlocked(Slots[i], level);
+        public SkillBar(SkillRecipe[] slots, int choices = int.MaxValue) { Slots = slots; this.choices = choices; readyAt = new double[slots.Length]; lastPaid = new float[slots.Length]; lastLifePaid = new float[slots.Length]; Reset(); }
+
+        // A middle slot still waiting for the player's choice (SkillChoice), whatever the level.
+        public bool Unchosen(int i) => i > choices && i < Slots.Length - 1;
+        public int SlotLevel(int i) => choices == int.MaxValue ? Slots[i].Level : SkillTuning.UnlockLevels[i];
+        public bool Unlocked(int i, int level) => i >= 0 && i < Slots.Length && !Unchosen(i) && level >= SlotLevel(i);
 
         public float CooldownLeft(int i, double now) => (float)Math.Max(0, readyAt[i] - now);
 
@@ -593,7 +599,7 @@ namespace AdventurersGuild.Core
             float cooldownFactor = 1f, float cooldownReduction = 0f, float costFactor = 1f, Ki ki = null, float lifeCostFactor = 1f)
         {
             var r = Slots[i];
-            if (!SkillRules.Unlocked(r, level)) return SkillRefusal.Locked;
+            if (!Unlocked(i, level)) return SkillRefusal.Locked;
             if (now < readyAt[i]) return SkillRefusal.Cooldown;
             float cost = r.Cost * Math.Max(0f, costFactor);
             bool usesKi = r.Resource == SkillResource.Ki;

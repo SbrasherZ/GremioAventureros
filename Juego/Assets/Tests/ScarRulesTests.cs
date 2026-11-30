@@ -135,7 +135,7 @@ namespace AdventurersGuild.Core.Tests
         {
             var g = new Guild
             {
-                Copper = Guild.TempleCureCost,
+                BossCopper = Guild.TempleCureCost,
                 PlayerLook = new CharacterLook(),
             };
             g.PlayerLook.Set("mark1_shape", ScarRules.ShapeClaw);
@@ -144,31 +144,31 @@ namespace AdventurersGuild.Core.Tests
 
             // No Temple yet -> fails without charging.
             Assert.IsFalse(g.CureBossScars());
-            Assert.AreEqual(Guild.TempleCureCost, g.Copper);
+            Assert.AreEqual(Guild.TempleCureCost, g.BossCopper);
 
             // Temple still under construction -> fails.
             g.Sites[0] = new GuildSiteState { SiteId = 0, Kind = GuildSiteKind.Temple, Building = true };
             Assert.IsFalse(g.CureBossScars());
-            Assert.AreEqual(Guild.TempleCureCost, g.Copper);
+            Assert.AreEqual(Guild.TempleCureCost, g.BossCopper);
 
             // Finished Temple, not enough copper -> fails.
             g.Sites[0].Building = false;
-            g.Copper = Guild.TempleCureCost - 1;
+            g.BossCopper = Guild.TempleCureCost - 1;
             Assert.IsFalse(g.CureBossScars());
-            Assert.AreEqual(Guild.TempleCureCost - 1, g.Copper);
+            Assert.AreEqual(Guild.TempleCureCost - 1, g.BossCopper);
 
             // Finished Temple and enough copper -> cures scars, keeps tattoo, charges cost.
-            g.Copper = Guild.TempleCureCost;
+            g.BossCopper = Guild.TempleCureCost;
             Assert.IsTrue(g.CureBossScars());
-            Assert.AreEqual(0, g.Copper);
+            Assert.AreEqual(0, g.BossCopper);
             Assert.AreEqual(0, g.PlayerLook.Get("mark1_shape"));
             Assert.AreEqual(6, g.PlayerLook.Get("mark2_shape"));
             Assert.AreEqual(0, g.PlayerLook.Get("mark3_shape"));
 
             // No scars left (only tattoo) -> returns false and charges nothing.
-            g.Copper = Guild.TempleCureCost;
+            g.BossCopper = Guild.TempleCureCost;
             Assert.IsFalse(g.CureBossScars());
-            Assert.AreEqual(Guild.TempleCureCost, g.Copper);
+            Assert.AreEqual(Guild.TempleCureCost, g.BossCopper);
             Assert.AreEqual(6, g.PlayerLook.Get("mark2_shape"));
         }
     

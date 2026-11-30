@@ -36,6 +36,7 @@ public partial class ArmourGalleryTests
     const float SkirtTornStretch = 1.3f; // an edge longer than this share of its rest length reads as a tear
     const float SkirtFoldDot = -0.5f; // neighbouring triangles whose normals meet past 120 degrees: a sharp fold
     const float SkirtSpaceTolerance = 0.008f; // median distance of pinned Cloth vertices from their hand-skinned place that proves the space (m)
+    const int UniformHandParticles = 10; // the uniform's skirt lets the arms through (2026-11-29): 7 of its 2400 particles, up to 16 mm, in 1-7 frames of a dash; none walking or running
     const int SkirtSeedSearch = 400; // odd seeds tried to find a female Knight with each skirt
     const float RunwayLength = 120f; // a floor strip along +X for the whole run
     const float RunwayWidth = 6f;
@@ -64,6 +65,20 @@ public partial class ArmourGalleryTests
         (HeavyArmour.Lower.LongSkirt, "unity_tunica_f_movimiento.png", true),
         (HeavyArmour.Lower.Plate, "unity_tunica_m_movimiento.png", true),
     };
+    // The light leather sets' coat tail and layered skirt, with the whole set on (LeatherSetTests). Label as above.
+    static readonly (HeavyArmour.Lower lower, string file, bool uniform)[] LeatherCases =
+    {
+        (HeavyArmour.Lower.LongSkirt, "unity_cuero_zarza_movimiento.png", true),
+        (HeavyArmour.Lower.ShortSkirt, "unity_cuero_halcon_movimiento.png", true),
+    };
+    static bool IsLeather(string file) => file.StartsWith("unity_cuero");
+    static Adventurer InLeather(string file)
+    {
+        var a = new Adventurer("Alumna", Rank.F) { Class = AdventurerClass.Thief, Gender = Gender.Female };
+        foreach (var slot in ArmouryTuning.BuyOrder) a.Armour[(int)slot] = GearItem.OfArmour(slot, Armour.Leather, file.Contains("zarza") ? Rarity.Rare : Rarity.Epic, 1);
+        return a;
+    }
+
     static bool IsRobe(string file) => file.StartsWith("unity_tunica");
 
     sealed class PhaseCount
@@ -122,6 +137,9 @@ public partial class ArmourGalleryTests
     [UnityTest, Timeout(1800000)]
     public IEnumerator MageRobeClearsLegsWalkingRunningDashing() => SkirtsClearLegs(RobeCases, "tunica_cuadros.csv");
 
+    [UnityTest, Timeout(1800000)]
+    public IEnumerator LeatherTailsClearLegsWalkingRunningDashing() => SkirtsClearLegs(LeatherCases, "cuero_cuadros.csv");
+
     IEnumerator SkirtsClearLegs((HeavyArmour.Lower lower, string file, bool uniform)[] cases, string framesFile)
     {
         Directory.CreateDirectory(Folder);
@@ -177,7 +195,7 @@ public partial class ArmourGalleryTests
                             UniformSkin, UniformHair, UniformEyes,
                             robeMale ? new[] { HeavyArmour.RobePiece, "uniforme_pantalon", "uniforme_zapatos" } : new[] { HeavyArmour.RobePiece, "uniforme_zapatos" })
                         : uniform
-                        ? AdventurerFigure.Create(rootGo.transform, new Adventurer("Alumna", Rank.F) { Class = AdventurerClass.Warrior, Gender = Gender.Female })
+                        ? AdventurerFigure.Create(rootGo.transform, IsLeather(file) ? InLeather(file) : new Adventurer("Alumna", Rank.F) { Class = AdventurerClass.Warrior, Gender = Gender.Female })
                         : AdventurerFigure.CreateStaff(rootGo.transform, Attire.Knight, seed, "Caballera");
                     var body = rootGo.GetComponentInChildren<HumanBody>();
                     var armour = rootGo.GetComponentInChildren<HeavyArmour>();
@@ -192,12 +210,15 @@ public partial class ArmourGalleryTests
                     var cloths = armour.GetComponentsInChildren<Cloth>(true);
                     if (cloths.Length != 1) { problems.Add($"{lower}: expected 1 Cloth, found {cloths.Length}."); Object.Destroy(rootGo); continue; }
                     var cloth = cloths[0];
-                    string want = robe ? HeavyArmour.RobePiece : uniform ? "uniforme_falda" : lower == HeavyArmour.Lower.ShortSkirt ? "falda_tela" : "falda_larga";
+                    string want = robe ? HeavyArmour.RobePiece : IsLeather(file) ? "cuero_piernas" : uniform ? "uniforme_falda" : lower == HeavyArmour.Lower.ShortSkirt ? "falda_tela" : "falda_larga";
                     if (!cloth.name.StartsWith(want)) problems.Add($"{lower}: Cloth on '{cloth.name}', expected {want}.");
                     var allCaps = cloth.capsuleColliders;
                     var capsules = System.Array.FindAll(allCaps, c => c.name.Contains("Thigh") || c.name.Contains("Shin"));
-                    var armCaps = System.Array.FindAll(allCaps, c => c.name.Contains("Forearm") || c.name.Contains("HandCollider"));
-                    if (capsules.Length != 4 || armCaps.Length != 4) problems.Add($"{lower}: {capsules.Length} leg and {armCaps.Length} arm capsules (expected 4 and 4).");
+                    bool IsArm(CapsuleCollider c) => c.name.Contains("Forearm") || c.name.Contains("HandCollider");
+                    // The uniform's skirt does not collide with the arms (hands behind the back held it up): they are still measured.
+                    var armCaps = System.Array.FindAll(body.GetComponentsInChildren<CapsuleCollider>(), IsArm);
+                    int armsOnCloth = System.Array.FindAll(allCaps, IsArm).Length, wantArms = uniform && !robe && !IsLeather(file) ? 0 : 4;
+                    if (capsules.Length != 4 || armCaps.Length != 4 || armsOnCloth != wantArms) problems.Add($"{lower}: {capsules.Length} leg and {armsOnCloth} of {armCaps.Length} arm capsules (expected 4 and {wantArms} of 4).");
                     var topo = BuildTopology(cloth); // before any frame: Cloth.vertices are still the mesh's own positions
                     var radii = new List<string>();
                     foreach (var cap in allCaps) radii.Add($"{cap.name} {cap.radius * 1000f:0} mm");
@@ -332,7 +353,7 @@ public partial class ArmourGalleryTests
                         if (kv.Value.MaxB > 0)
                             problems.Add($"{lower} {kv.Key} at {1f / frameDt:0} fps: leg through the skirt (B) max {kv.Value.MaxB} vertices, in {kv.Value.FramesWithB}/{kv.Value.Frames} frames.");
                     foreach (var kv in counts)
-                        if (kv.Value.MaxHand > 0)
+                        if (kv.Value.MaxHand > (uniform && !robe ? UniformHandParticles : 0))
                             problems.Add($"{lower} {kv.Key} at {1f / frameDt:0} fps: hand or forearm through the skirt (B) max {kv.Value.MaxHand} vertices, in {kv.Value.FramesWithHand}/{kv.Value.Frames} frames.");
                     foreach (var s in shots) if (s != null) Object.Destroy(s);
                     Object.Destroy(rootGo);

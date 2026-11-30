@@ -25,6 +25,7 @@ namespace AdventurersGuild.Core
         public int Crafted;  // units crafted by NPC shops at dawn
         public int Recycled; // weapons melted by smiths at dawn
         public int Rent;     // shop rent collected at dawn
+        public int BossSalary; // what the Crown paid the Boss
         public string OrderStarted, OrderFilled, OrderExpired; // resource ids for Crown order updates at dawn
         public readonly List<Adventurer> Left = new List<Adventurer>(); // adventurers who left the guild at dawn (low BossRelation)
     }
@@ -144,6 +145,7 @@ namespace AdventurersGuild.Core
                 a.Memories.Forget(Day);
             }
             MeltAtSmiths(dawn);
+            CraftArmourAtShops(dawn, rng); // first: one piece a day, before the rest takes the materials
             CraftAtShops(dawn, rng);
             foreach (var h in Homes)
                 if (h.IsShop && h.Owner != null)
@@ -152,6 +154,7 @@ namespace AdventurersGuild.Core
                     AppraiseShopWeapons(h, rng);
                 }
             CollectShopRent(dawn);
+            if (Day > 1 && !AdventurerMode) BossCopper += dawn.BossSalary = BossSalary;
             ExpireContracts(dawn, keep);
             PostContracts(dawn, rng, name, gatherName, posted);
             UpdateCrownOrder(dawn, new Random(SaveFormat.StableHash($"{Seed}/order/{Day}"))); // own stream, like the weather: never shifts the shared rolls

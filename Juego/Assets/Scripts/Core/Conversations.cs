@@ -13,6 +13,7 @@ namespace AdventurersGuild.Core
     {
         public string tema, tono, claseA, claseB; // claseA / claseB: optional class names (masculine form) the speaker / listener must have
         public string necesita, recuerdo;         // optional: a need (hambre, sed, social, cansancio, plata) or a MemoryKind the speaker must have
+        public string situacion;                  // optional: what must be true now (Situations), comma-separated
         public string tipo, resultado, motivo;    // recruitment talks only: mission kind (mazmorra, mazmorraAlta, ascenso), outcome (acepta, ocupado, roce) and busy reason
         public int afinidadMin = -100, afinidadMax = 100;
         public string[] lineas;
@@ -30,6 +31,7 @@ namespace AdventurersGuild.Core
     {
         public const int MinTurns = 2, MaxTurns = 4;
         public const double DataTalkChance = 0.5; // when the speaker has a need or memory that fits, how often the talk is about it
+        public const double SituationTalkChance = 0.45; // when some talk about what is going on fits, how often it is one of those
         public const string RepeatedMark = "*"; // asked of hasMemory for talks that say {veces}: the memory must have happened twice or more
         static readonly DataContractJsonSerializer Serializer = new DataContractJsonSerializer(typeof(ConversationFile));
         static readonly List<Conversation> all = new List<Conversation>();
@@ -95,17 +97,20 @@ namespace AdventurersGuild.Core
         // A random conversation for this tone and affinity. Talks about a need or a memory only come up when the speaker has it
         // (hasNeed / hasMemory say so), and then half the time. Falls back to any plain one of the tone, then null.
         public static Conversation Pick(ChatTone tone, int affinity, string classA, string classB, Random rng,
-            Func<string, bool> hasNeed = null, Func<string, bool> hasMemory = null)
+            Func<string, bool> hasNeed = null, Func<string, bool> hasMemory = null, Func<string, bool> hasSituation = null)
         {
             if (rng == null) throw new ArgumentNullException(nameof(rng));
             bool Usable(Conversation c) =>
-                (string.IsNullOrEmpty(c.necesita) || (hasNeed != null && hasNeed(c.necesita)))
+                (string.IsNullOrEmpty(c.situacion) || (hasSituation != null && hasSituation(c.situacion)))
+                && (string.IsNullOrEmpty(c.necesita) || (hasNeed != null && hasNeed(c.necesita)))
                 && (string.IsNullOrEmpty(c.recuerdo) || (hasMemory != null && hasMemory(c.lineas.Any(l => l.Contains("{veces}")) ? c.recuerdo + RepeatedMark : c.recuerdo)));
             var fit = all.Where(c => c.Fits(tone, affinity, classA, classB) && Usable(c)).ToList();
             var data = fit.Where(c => c.NeedsData).ToList();
             if (data.Count > 0 && rng.NextDouble() < DataTalkChance) return data[rng.Next(data.Count)];
-            var plain = fit.Where(c => !c.NeedsData).ToList();
-            if (plain.Count == 0) plain = all.Where(c => c.Tone == tone && !c.NeedsData && string.IsNullOrEmpty(c.claseA) && string.IsNullOrEmpty(c.claseB)).ToList();
+            var now = fit.Where(c => !c.NeedsData && !string.IsNullOrEmpty(c.situacion)).ToList();
+            if (now.Count > 0 && rng.NextDouble() < SituationTalkChance) return now[rng.Next(now.Count)];
+            var plain = fit.Where(c => !c.NeedsData && string.IsNullOrEmpty(c.situacion)).ToList();
+            if (plain.Count == 0) plain = all.Where(c => c.Tone == tone && !c.NeedsData && string.IsNullOrEmpty(c.situacion) && string.IsNullOrEmpty(c.claseA) && string.IsNullOrEmpty(c.claseB)).ToList();
             return plain.Count == 0 ? null : plain[rng.Next(plain.Count)];
         }
 
@@ -117,7 +122,7 @@ namespace AdventurersGuild.Core
             string line = c.lineas[turn].Replace("{o}", speakerSuffix ?? "o").Replace("{nombre}", listener ?? "")
                 .Replace("{clase}", speakerClass ?? "aventurero").Replace("{claseOtro}", listenerClass ?? "aventurero");
             if (data != null) foreach (var kv in data) line = line.Replace("{" + kv.Key + "}", kv.Value ?? "");
-            return line;
+            return SpanishText.Polish(line);
         }
     }
 }

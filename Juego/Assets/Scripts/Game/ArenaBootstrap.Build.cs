@@ -15,6 +15,7 @@ public sealed partial class ArenaBootstrap
     void BuildYard()
     {
         var style = FurnitureStyle.FromSeed(YardSeed);
+        var guildStyle = FurnitureStyle.FromSeed(YardSeed, CrestArt.Guild ?? Crest.FromSeed(YardSeed)); // the yard is the guild's: its banners too
         var root = new GameObject("Patio").transform;
         var k = new FurnitureKit(YardSeed, style);
         var earth = Furniture.Tinted(new Color(0.62f, 0.5f, 0.36f), Furniture.Dirt, 3f, 0.05f);
@@ -32,7 +33,7 @@ public sealed partial class ArenaBootstrap
         int n = 0;
         void Put(FurnitureType type, Vector3 at, float yaw, bool mounted = false, bool collide = true)
         {
-            var piece = Furniture.Create(type, YardSeed + 31 * n++, style, mounted);
+            var piece = Furniture.Create(type, YardSeed + 31 * n++, type == FurnitureType.Banner ? guildStyle : style, mounted);
             if (collide && !mounted && Furniture.TakesFloor(type)) Furniture.AddCollider(piece);
             piece.transform.SetPositionAndRotation(at, Quaternion.Euler(0, yaw, 0));
             piece.transform.SetParent(root, true);

@@ -426,7 +426,7 @@ public partial class GuildBootstrap
                     var proc = processingRequestsScratch[i];
                     float progress = proc.ProcessTotal > 0f ? Mathf.Clamp01(proc.ProcessTimer / proc.ProcessTotal) : 1f;
                     float remaining = Mathf.Max(0f, proc.ProcessTotal - proc.ProcessTimer);
-                    string leaderName = proc.Party[0]?.Data?.Name ?? "";
+                    string leaderName = proc.Party[0]?.Data?.ShownName ?? "";
                     string missionName = proc.Mission?.Name ?? "";
                     int winNum = proc.WindowIndex >= 0 ? proc.WindowIndex + 1 : i + 1;
                     GUILayout.BeginHorizontal();
@@ -516,7 +516,7 @@ public partial class GuildBootstrap
 
         int shown = Mathf.Min(waiting.Count, CounterQueuePreviewLimit);
         for (int i = 0; i < shown; i++)
-            GUILayout.Label($"· {waiting[i].npc.Data.Name}{waiting[i].suffix}", UiTheme.NoteText);
+            GUILayout.Label($"· {waiting[i].npc.Data.ShownName}{waiting[i].suffix}", UiTheme.NoteText);
         if (waiting.Count > shown)
             GUILayout.Label($"· y {waiting.Count - shown} más", counterSubStyle);
     }
@@ -535,7 +535,7 @@ public partial class GuildBootstrap
 
         GUILayout.Label(isPartyRequest ? "Solicitud de grupo" : "Solicitud de encargo", titleStyle);
         GUILayout.Space(gap);
-        GUILayout.Label($"{req.Party[0].Data.Name}: «Quiero registrarme para {mission.Name}»", textStyle);
+        GUILayout.Label($"{req.Party[0].Data.ShownName}: «Quiero registrarme para {mission.Name}»", textStyle);
         GUILayout.Space(gap * 2f);
 
         // The three things the Boss decides on, big: what it pays, how long they are away, how likely it goes well.
@@ -581,7 +581,7 @@ public partial class GuildBootstrap
         {
             var a = npc.Data;
             GUILayout.BeginHorizontal();
-            UiTheme.Cell(a.Name, textStyle, bold: true);
+            UiTheme.Cell(SpanishText.Polish(a.ShownName), textStyle, bold: true);
             UiTheme.Cell($"rango {a.Rank} · nv {a.Level}", textStyle, UiTheme.Tone.Plain, rankW);
             UiTheme.Cell(WeaponName(a), textStyle);
             UiTheme.Cell($"hambre {Mathf.RoundToInt((float)a.Hunger)} %", textStyle, UiTheme.Tone.Dim, hungerW, TextAnchor.UpperRight);
@@ -647,12 +647,12 @@ public partial class GuildBootstrap
 
         GUILayout.Label("Solicitud de parcela", titleStyle);
         GUILayout.Space(gap);
-        GUILayout.Label($"{a.Name} quiere comprar una parcela", textStyle);
+        GUILayout.Label($"{SpanishText.Polish(a.ShownName)} quiere comprar una parcela", textStyle);
         GUILayout.Space(gap * 2f);
         GUILayout.BeginHorizontal();
         UiTheme.Figure("Parcela", $"N.º {req.PlotId + 1}", $"{DisplayText.Of(plot.District)} · {kind}", textStyle);
         UiTheme.Figure("Precio", Currency.Format(price), null, textStyle, UiTheme.Tone.Money);
-        UiTheme.Figure($"Tiene {a.Name}", Currency.Format(a.Copper), null, textStyle, UiTheme.Tone.Money);
+        UiTheme.Figure($"Tiene {a.ShownName}", Currency.Format(a.Copper), null, textStyle, UiTheme.Tone.Money);
         GUILayout.EndHorizontal();
         GUILayout.Space(gap * 2f);
 
@@ -668,6 +668,18 @@ public partial class GuildBootstrap
             UiTheme.Note("No puede pedir otra: no puede pagar otra parcela libre", textStyle);
     }
 
+    // The piece asked for and what the asker wears there now.
+    void DrawTradeArmour(TradeOffer offer)
+    {
+        var piece = offer.Armour;
+        var worn = offer.Adventurer.Armour[(int)piece.Slot];
+        UiTheme.Block(GearText.SlotName(piece.Slot), noteTextStyle);
+        UiTheme.Cell($"{GearText.Name(piece)} · {DisplayText.Of(piece.Rarity)}", noteTextStyle, bold: true);
+        UiTheme.Note(GearText.BaseStatLine(piece), noteTextStyle);
+        UiTheme.Note(worn == null ? "Ahora no lleva nada ahí." : $"Reemplaza: {GearText.Name(worn)} ({GearText.BaseStatLine(worn)}).", noteTextStyle);
+        UiTheme.Note(offer.FromStorage ? "Sale del almacén." : $"Se le pide a la Corona, que se lleva {Currency.Format(Guild.ArmourCrownCost(piece))}.", noteTextStyle);
+    }
+
     void DrawTradeRequestContent(CounterRequest req, out bool accept, out bool refuse)
     {
         accept = refuse = false;
@@ -677,7 +689,7 @@ public partial class GuildBootstrap
 
         GUILayout.Label(offer.Selling ? "Venta" : "Compra", noteTitleStyle);
         GUILayout.Space(gap);
-        GUILayout.Label($"{offer.Adventurer.Name} quiere {(offer.Selling ? "venderte" : "comprar")} {TradeItems(offer)}", noteTextStyle);
+        GUILayout.Label($"{SpanishText.Polish(offer.Adventurer.ShownName)} quiere {(offer.Selling ? "venderte" : "comprar")} {TradeItems(offer)}", noteTextStyle);
         GUILayout.Space(gap * 2f);
         GUILayout.BeginHorizontal();
         UiTheme.Figure("Precio total", Currency.Format(offer.Price), null, noteTextStyle, UiTheme.Tone.Money);
@@ -685,7 +697,8 @@ public partial class GuildBootstrap
             UiTheme.Figure("Almacén", $"{guild.StockUnits} de {Guild.StockCapacity}", "unidades guardadas", noteTextStyle);
         GUILayout.EndHorizontal();
 
-        UiTheme.Block("Por unidad", noteTextStyle);
+        if (offer.Armour != null) DrawTradeArmour(offer);
+        else UiTheme.Block("Por unidad", noteTextStyle);
         foreach (var (id, units) in offer.Items)
         {
             if (!(guild.Story.FindResource(id) is Resource r)) continue;

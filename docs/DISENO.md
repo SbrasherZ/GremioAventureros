@@ -345,4 +345,38 @@ Propuesta en `borradores/comercio.md`. Aprobado: valor de las armas por rareza, 
 
 Detalle en `borradores/regreso_comision_felicidad.md`. Al volver cobran solos y presentan el informe en el mostrador, donde el Jefe (o la recepcionista) decide qué compra de lo que traen. El Jefe fija una comisión de 1 a 50 % (10 % por defecto) sobre la paga del aventurero, aparte del margen que paga el cliente (10 %, Ascuria 15 %). Cada aventurero tiene felicidad de 0 a 100: la comisión, el trato del Jefe, las misiones, la casa, los amigos y el hambre la mueven; en 0 se va del gremio. Más adelante decide si aceptan las misiones privadas que solo le llegan al Jefe.
 
+## Equipo de los aventureros, escudo y fabricar armaduras (2026-11-29)
+
+**Todos empiezan con el uniforme** y compran pieza por pieza: ninguna clase regala conjunto (tampoco el Caballero). Aventureros y viewers tienen cinco ranuras de armadura (cabeza, pecho, manos, piernas, pies); lo puesto defiende, se guarda y se ve pieza por pieza. En el prototipo (sin commit, guardado 64): ranuras, defensa y vista; cuero sin modelo en Unity todavía.
+
+**Tienda de armaduras** (Mostrador de Tienda): el Jefe compra el Pack inicial de la Corona (10 de plata, una vez) y desde ahí se venden piezas Comunes de tela, cuero y hierro. La Corona vende solo la de menor defensa: una pieza por tipo y ranura, calidad 0,85. Lo mejor sale del almacén, del botín o de fabricar. Precio = base × rareza × (calidad ÷ 0,85)⁴; la calidad (0,85 a 1,15) multiplica la defensa y sale de la semilla. Los NPC, también los de viewers, compran solos en la fila (pecho primero, del peso de su clase); el viewer no elige. Los de viewers hacen fila para todo: cantimplora, trigo, libros, vender y equipo.
+
+**Botín de equipo**: al volver de una misión puede aparecer armadura, se anuncia («X encontró…») y, si es de su clase y mejor, se la pone.
+
+**Fabricar armaduras** (en el prototipo: construido, guardado 69; pestaña «Armaduras» del almacén; falta seda de gusano y mitril): herrero hierro, curtidor cuero, sastre tela. La defensa sale al azar y el nivel del oficio sube el mínimo (novato 0,88 a 1,00, maestro 1,05 a 1,15); la rareza la da el metal o la fibra; la pieza dice quién la hizo; los NPC con oficio también fabrican y venden.
+
+**Juegos por clase**: Guerrero, media, Norteña, Raro, «del Oso Gris»; Luchador, ligera, Monje, Raro, «de la Grulla» (sin metal). Primero mujer, después hombre, una sola rareza por ahora. **Mago**: su casco es el sombrero, de tela, con defensa, precio y rareza; la capucha del abrigo no es pieza aparte y al ponérsela lo oculta (conserva sus números, a confirmar). La capucha de mago es estética, abierta y con la cara a la vista; la de asesino oculta la parte alta del rostro.
+
+**Ligeras y medias de mujer**: parte de las variantes son cortas o abiertas y no traen camisa, pantalón ni mangas; lo de abajo lo pone la ropa civil. Cada pieza se revisa sola y con civil debajo. La pesada sigue con el pecho cubierto.
+
+**Escudo del gremio** (aprobado): se elige al fundar el gremio, en el mismo apartado del nombre, con escudo y estandarte editables por separado, imagen propia o la foto del canal; aparece en fachada, estandartes, sillón, tablón y chimenea. **Puerta del gremio**: el Jefe la abre y cierra con E; los NPC la abren, pasan y se vuelve a cerrar. A futuro: cerrarla con llave (online), tabardos y mejor interfaz de construcción.
+
+## Bolsillo del Jefe, progresión, nombres e invocación (2026-11-30)
+
+**Bolsillo del Jefe.** El Jefe tiene dinero propio, aparte de la caja del gremio: empieza con 1 de plata, la Corona le paga un sueldo diario según el rango del gremio (40 de cobre en F, 450 en S) y recibe su parte igual del cobre de cada salida. Lo que compra para sí sale de su bolsillo; obras, sueldos, contratos, préstamos, Pack de la Corona y compras a los aventureros, de la caja. Puede aportar a la caja y no sacar de ella. En pantalla se ve solo la caja y solo al Jefe; el dinero personal, en el inventario y al comprar. En el prototipo: construido (guardado 66).
+
+**Nivel y habilidades.** En el prototipo: construido (guardado 67), salvo el efecto de la mayoría de las pasivas en el combate de los NPC. En la beta el tope es 20 para Jefe, NPC y jugadores; los enemigos dan 20 % más de experiencia; la subclase llega al 20 y cambia la Definitiva. La 1.ª habilidad de la clase se tiene al nivel 1; en 3, 6 y 10 se elige libremente una de las tres del medio; la Definitiva, al 15. Pasivas: 1 punto por nivel, se reparten libremente y se guardan; con cada etapa (subclase, especialización, maestría) llegan pasivas y habilidades nuevas. Los NPC y los viewers eligen solos.
+
+**Nombres.** En el prototipo: construido (guardado 68; se niega la mano con relación de −40 o menos y da su nombre real desde 15). Nada sobre la cabeza hasta estrechar la mano (E); después el apodo de aventurero, y con buena relación también el nombre real. Apodo procedural para cada NPC; Jefe y aventurero eligen nombre, apellido y apodo con «Al azar»; los papeles del gremio usan el apodo; los viewers llevan su nombre del chat. Con esto van MUCHAS charlas nuevas condicionadas por lo agregado.
+
+**Quién puede invocar** (en el prototipo: construido, en Opciones): Todos o Suscriptores, lo elige el Jefe; se lee de las insignias de Twitch y Kick.
+
+**Héroes** (a futuro): se proclaman por temporada (1 o 2 meses) en un evento o competición, no por llegar al 100, y son los que pelean contra el Heraldo Oscuro; habrá un título para el malvado más poderoso.
+
+**Familias de armadura para la pre-beta**: Caballero, Guerrero, Ladrón, Tirador, Luchador, Hechicero y Brujo (comparten) y Sanador, de Común a Épica, mujer y hombre, con 1 o 2 armaduras por rareza.
+
+**Figuras del escudo**: 100 propias, con categorías en el creador, en lugar de las descargadas.
+
+## Enfundar
+
 **Enfundar y desenfundar.** El arma equipada cuelga del cuerpo en una funda hecha según su largo y ancho, y se saca con un gesto de 1 s. En el prototipo: el arma se apoya en la superficie real del cuerpo, la ropa o la placa (a 5 mm, medido); dagas horizontales y opuestas en la cintura por detrás; ballesta con la pala arriba; presillas en arco, ballesta y escudo. Construido el 2026-11-28 (`Core/Sheath.cs`, `AdventurerFigure.Sheath.cs`, `WeaponModel.Sheaths.cs`); afuera el primer clic desenfunda, **U** enfunda o desenfunda, en el gremio el Jefe y los NPC la llevan enfundada. Falta el karma (hoy nadie ataca en la ciudad) y una correa que cruce el pecho. Hoja: `docs/galeria/armas/enfundado.jpg`.

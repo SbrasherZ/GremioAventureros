@@ -15,6 +15,7 @@ namespace AdventurersGuild.Core
     {
         public int Version;
         public int Copper, Debt, ResourceValue;
+        public int BossCopper; // version 66: the Boss's own money; 0 when missing
         public int[] Built; // per Building, by enum index
         public List<AdventurerData> Adventurers;
         public List<MissionData> Board;
@@ -67,6 +68,8 @@ namespace AdventurersGuild.Core
         public List<GuildSiteData> GuildSites;
         // Player character look: null in older saves means PlayerLook stays null.
         public string PlayerName;
+        public string PlayerSurname, PlayerAlias; // version 68: null in older saves
+        public List<AliasData> Aliases; // version 68: every alias given, by name; missing: none (Guild.EnsureNames gives them)
         public bool PlayerFemale;
         public List<LookValueData> PlayerLook;
         // Version 44: Expresividad, the player's idle stance and floor sit (IdleStances names); older saves: Normal and the first sit.
@@ -84,14 +87,21 @@ namespace AdventurersGuild.Core
         public int[] PlayerJobExperience; // version 56: per GatherJob experience for the Boss (by enum index)
         public int[] PlayerMainJobs;      // version 57: per MainJob levels for the Boss (by enum index; 0 = locked)
         public int[] PlayerMainJobExperience; // version 61: per MainJob experience for the Boss (by enum index)
+        public List<string> PlayerSkillPicks; // version 67: skills the player chose, in order (none when missing)
+        public Dictionary<string, int> PlayerPassives; // version 67: PassiveId name -> rank (none when missing)
         public bool ClassPending;         // version 50: the player has not verified a class yet (false when missing)
         public AdventurerClass BossClass; // version 50: the class the Boss verified (Warrior when missing)
         public KingdomId Kingdom;         // version 51: chosen kingdom (KingdomId.None when missing)
         public string GuildName;          // version 51: guild name (Guild.DefaultGuildName when missing)
         public bool Hardcore;             // version 55: chosen at the founding (false when missing)
+        public Crest Crest;               // version 65: the guild's arms (from HallSeed when missing)
+        public bool HallDoorClosed;       // version 65: false when missing
         public TutorialStep TutorialStep; // version 52: Boss tutorial step (Done for saves < 52)
         public bool TutorialGoldGranted;  // version 52: whether StartingCopper was already granted (true for saves < 52)
         public bool TutorialBuildOpened;  // version 52: whether build mode was opened during TutorialStep.BuildMode
+        public bool CrownArmourPack;              // version 64: false when missing
+        public List<GearItemData> ArmourStorage;  // version 64: the guild's armour; empty when missing
+        public List<ArmourOfferData> ArmourSaleList; // version 64: pieces on sale; empty when missing
         public List<ErrandZoneData> ErrandZones; // version 54: reusable errand zones; missing before version 54: none
         [IgnoreDataMember]
         public bool NeedsSaleListMigration;
@@ -125,6 +135,7 @@ namespace AdventurersGuild.Core
         public uint Tint, Tint2, BandTint, BowTint;
         // Version 48, gloves (Slot Gloves; Style is the GloveCatalog type): Tint, Tint2 and BandTint above plus these four; 0 when missing.
         public uint CuffTint, TrimTint, MetalTint, LeatherTint;
+        public string Maker; // Version 69, armour: who made it; null when found, the Crown's or older
     }
 
     public class GearData
@@ -186,6 +197,12 @@ namespace AdventurersGuild.Core
         public int Price;
     }
 
+    public class ArmourOfferData
+    {
+        public GearItemData Piece;
+        public int Price;
+    }
+
     public class WeatherData
     {
         public double Cover;
@@ -224,6 +241,7 @@ namespace AdventurersGuild.Core
         public List<StockData> ShopForSale;
         public List<WeaponData> Weapons;
         public List<WeaponData> Scrap;
+        public List<GearItemData> Armour; // Version 69, shops: pieces for sale; empty when missing
     }
 
     public class DeedData
@@ -263,7 +281,13 @@ namespace AdventurersGuild.Core
         public int[] MainJobExperience;   // version 61: per MainJob experience (by enum index)
         public bool ClassPending;         // missing before version 50: false
         public int InjuredUntilDay;       // missing before version 55: 0 (healthy)
+        public List<GearItemData> Armour; // version 64, by GearSlot: nothing worn when missing
+        public List<string> SkillPicks;   // version 67: skills an older save had given (null when missing)
+        public string Surname, Alias;     // version 68: given on loading when missing (Guild.EnsureNames)
+        public bool Met, RealNameKnown;   // version 68: older saves have met those who already like the Boss enough
     }
+
+    public class AliasData { public string Name, Alias; }
 
     public class MemoryData
     {
@@ -463,7 +487,19 @@ namespace AdventurersGuild.Core
         // 62: the action bar's item slots (GearData.QuickBar); older saves start with an empty bar.
         // 63: ammunition (GearData.AmmoChoice; arrows and bolts are backpack resources); older saves whose player carries a
         //     bow or crossbow get AmmoTuning.StarterAmmo wooden ones in a free backpack cell.
-        public const int Version = 63;
+        // 64: the adventurers' worn armour (AdventurerData.Armour) and the guild's (SaveData.CrownArmourPack, ArmourStorage,
+        //     ArmourSaleList); older saves start with nothing worn (the Knight's old plate was only drawn) and no pack.
+        // 65: the guild's crest and its building's entrance (SaveData.Crest, HallDoorClosed); older saves take the crest from
+        //     HallSeed and load with the entrance open.
+        // 66: the Boss's own money (SaveData.BossCopper); older saves start it at 0 and keep the till whole.
+        // 67: chosen skills (SaveData.PlayerSkillPicks, AdventurerData.SkillPicks) and passives (SaveData.PlayerPassives); older
+        //     saves keep the skills their level had given, in the same order, and start with every passive point unspent.
+        // 68: surnames, adventurer's names and handshakes (AdventurerData.Surname, Alias, Met, RealNameKnown; SaveData.Aliases,
+        //     PlayerSurname, PlayerAlias); the name an older save has stays the real one, its NPCs get a surname and an alias on
+        //     loading, and the player's character keeps being called by its name.
+        public const int CrestVersion = 65;
+        // 69: armour says who made it (GearItemData.Maker) and NPC shops sell their own (HomeData.Armour); older saves: nobody, none.
+        public const int Version = 69;
         const int OldDisplayCaseMaxLevel = 3;
         static int OldDisplayCaseUpgradeCost(int level) => Guild.Cost(Building.DisplayCase) * 2 * level;
         static readonly CellRect OldReception = new CellRect(-6, -4, 6, 4);
@@ -508,6 +544,7 @@ namespace AdventurersGuild.Core
                 if (data.Version < 42) a.BossRelation = 0;
                 if (data.Version < 49) a.GatheringExperience = 0;
                 if (data.Version < 50) a.ClassPending = false;
+                if (data.Version < 68) a.Met = a.RealNameKnown = a.ViewerId == null && a.BossRelation >= Guild.RealNameBossRelation;
                 if (data.Version < 60) { a.Water = Math.Min(a.Water, ShowcaseTuning.CanteenCarry); a.EmptyCanteens = 0; }
                 if (!Enum.IsDefined(typeof(AdventurerClass), a.Class)) throw new SerializationException($"Unknown class {(int)a.Class}");
                 if (!Enum.IsDefined(typeof(Gender), a.Gender)) throw new SerializationException($"Unknown gender {(int)a.Gender}");
@@ -662,6 +699,7 @@ namespace AdventurersGuild.Core
             if (data.Version < 49) data.PlayerGatheringExperience = 0;
             if (data.Version < 50) { data.ClassPending = false; data.BossClass = AdventurerClass.Warrior; }
             if (data.Version < 51) { data.Kingdom = KingdomId.None; data.GuildName = null; }
+            if (data.Version < CrestVersion) { data.Crest = Crest.FromSeed(data.HallSeed); data.HallDoorClosed = false; }
             if (data.Version < 52) { data.TutorialStep = TutorialStep.Done; data.TutorialGoldGranted = true; data.TutorialBuildOpened = false; }
             if (data.Version < 53 && data.PlayerGear != null)
             {
@@ -793,6 +831,26 @@ namespace AdventurersGuild.Core
                     else if (pack.Count < BossGear.BackpackSize) pack.Add(ammo);
                 }
             }
+            if (data.Version < 64)
+            {
+                data.CrownArmourPack = false;
+                data.ArmourStorage = null;
+                data.ArmourSaleList = null;
+                foreach (var a in data.Adventurers ?? new List<AdventurerData>())
+                    if (a != null) a.Armour = null;
+            }
+            if (data.Version < 66) data.BossCopper = 0;
+            if (data.Version < 67)
+            {
+                foreach (var a in data.Adventurers ?? new List<AdventurerData>())
+                    if (a != null) a.SkillPicks = SkillChoice.Legacy(a.Class, a.Level);
+                var me = data.Adventurers?.Find(a => a != null && a.ViewerId == Guild.PlayerViewerId);
+                data.PlayerSkillPicks = data.ClassPending ? null : SkillChoice.Legacy(me?.Class ?? data.BossClass, data.PlayerLevel);
+                data.PlayerPassives = null;
+            }
+            if (data.Version < 69)
+                foreach (var h in data.Homes ?? new List<HomeData>())
+                    if (h != null) h.Armour = null;
             data.Version = Version;
             return data;
         }
@@ -852,14 +910,15 @@ namespace AdventurersGuild.Core
         {
             var data = new SaveData
             {
-                Version = Version, Copper = g.Copper, Debt = g.Debt, ResourceValue = g.ResourceValue,
+                Version = Version, Copper = g.Copper, BossCopper = g.BossCopper, Debt = g.Debt, ResourceValue = g.ResourceValue,
                 Built = (int[])g.built.Clone(),
                 Adventurers = g.Adventurers.ConvertAll(a => new AdventurerData
                 {
-                    Name = a.Name, Gender = a.Gender, Class = a.Class, Rank = a.Rank, Level = a.Level, Experience = a.Experience,
+                    Name = a.Name, Surname = a.Surname, Alias = a.Alias, Met = a.Met, RealNameKnown = a.RealNameKnown, Gender = a.Gender, Class = a.Class, Rank = a.Rank, Level = a.Level, Experience = a.Experience,
                     JobExperience = (int[])a.jobExperience.Clone(), MainJobs = (int[])a.mainJobLevels.Clone(), MainJobExperience = (int[])a.mainJobExperience.Clone(), ClassPending = a.ClassPending, InjuredUntilDay = a.InjuredUntilDay,
                     AscensionCooldown = a.AscensionCooldown, Grudges = a.Grudges, BossRelation = a.BossRelation, Copper = a.Copper, Gear = a.Gear,
-                    Weapon = Of(a.MainHand), OffHand = Of(a.OffHand), ViewerId = a.ViewerId, ChatName = a.ChatName,
+                    Weapon = Of(a.MainHand), OffHand = Of(a.OffHand), ViewerId = a.ViewerId, ChatName = a.ChatName, SkillPicks = a.SkillPicks == null ? null : new List<string>(a.SkillPicks),
+                    Armour = a.Armour.Select(Of).ToList(),
                     Traits = a.Traits == null ? null : new List<string>(a.Traits), Tent = a.Tent, Pack = Of(a.Pack),
                     Hunger = a.Hunger, Thirst = a.Thirst, Bread = a.Bread, Water = a.Water, EmptyCanteens = a.EmptyCanteens, Wheat = a.Wheat, Social = a.Social,
                     Potions = a.Potions, Antidotes = a.Antidotes, BigPack = a.BigPack,
@@ -875,6 +934,9 @@ namespace AdventurersGuild.Core
                 Away = new List<AwayData>(),
                 Storage = g.Storage.ConvertAll(Of),
                 SaleList = g.SaleList.ConvertAll(o => new SaleOfferData { Weapon = Of(o.Weapon), Price = o.Price }),
+                CrownArmourPack = g.CrownArmourPack,
+                ArmourStorage = g.ArmourStorage.ConvertAll(Of),
+                ArmourSaleList = g.ArmourSaleList.ConvertAll(o => new ArmourOfferData { Piece = Of(o.Piece), Price = o.Price }),
                 Reputation = g.Reputation, GuildRank = g.Rank,
                 Relations = new List<RelationData>(),
                 Couples = new List<CoupleData>(),
@@ -888,7 +950,8 @@ namespace AdventurersGuild.Core
                 }).ToList(),
                 Stock = Of(g.Stock),
                 MarketSeed = g.Seed, PlotPrice = g.PlotPrice,
-                PlayerName = g.PlayerLook?.Name,
+                PlayerName = g.PlayerLook?.Name, PlayerSurname = g.PlayerLook?.Surname, PlayerAlias = g.PlayerLook?.Alias,
+                Aliases = g.Aliases.Count == 0 ? null : g.Aliases.OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => new AliasData { Name = p.Key, Alias = p.Value }).ToList(),
                 PlayerFemale = g.PlayerLook?.Female ?? false,
                 PlayerLook = g.PlayerLook == null ? null : (g.PlayerLook.Values ?? new Dictionary<string, int>())
                     .Select(p => new LookValueData { Id = p.Key, Value = p.Value })
@@ -903,8 +966,9 @@ namespace AdventurersGuild.Core
                 PlayerJobExperience = (int[])g.playerJobExperience.Clone(),
                 PlayerMainJobs = (int[])g.playerMainJobs.Clone(),
                 PlayerMainJobExperience = (int[])g.playerMainJobExperience.Clone(),
+                PlayerSkillPicks = new List<string>(g.PlayerSkillPicks), PlayerPassives = g.PlayerPassives.Ranks(),
                 ClassPending = g.ClassPending, BossClass = g.BossClass,
-                Kingdom = g.Kingdom, GuildName = g.Name, Hardcore = g.Hardcore,
+                Kingdom = g.Kingdom, GuildName = g.Name, Hardcore = g.Hardcore, Crest = g.Crest?.Clone(), HallDoorClosed = g.HallDoorClosed,
                 TutorialStep = g.Tutorial.Step,
                 TutorialGoldGranted = g.Tutorial.GoldGranted,
                 TutorialBuildOpened = g.Tutorial.BuildModeOpened,
@@ -918,6 +982,7 @@ namespace AdventurersGuild.Core
                     ShopForSale = h.IsShop ? Of(h.ShopForSale) : null,
                     Weapons = h.Weapons.ConvertAll(Of),
                     Scrap = h.IsShop ? h.Scrap.ConvertAll(Of) : null,
+                    Armour = h.IsShop ? h.Armour.ConvertAll(Of) : null,
                 }),
                 BuyShare = g.BuyShare,
                 Listings = g.Listings.OrderBy(p => p.Key, StringComparer.Ordinal)
@@ -1030,7 +1095,7 @@ namespace AdventurersGuild.Core
 
         public static Guild Restore(SaveData d, NarrativeData story = null)
         {
-            var g = new Guild { Copper = d.Copper, Debt = d.Debt, ResourceValue = d.ResourceValue };
+            var g = new Guild { Copper = d.Copper, BossCopper = Math.Max(0, d.BossCopper), Debt = d.Debt, ResourceValue = d.ResourceValue };
             if (story != null) g.Story = story;
             if (d.Built != null) Array.Copy(d.Built, g.built, Math.Min(d.Built.Length, g.built.Length));
             g.built[(int)Building.ShopCounter] = 1;
@@ -1042,10 +1107,12 @@ namespace AdventurersGuild.Core
                     Gender = a.Gender, Class = a.Class, Level = Math.Clamp(a.Level, Adventurer.MinLevel(a.Rank), Adventurer.MaxLevel(a.Rank)),
                     Experience = a.Experience,
                     ClassPending = a.ClassPending,
+                    Surname = a.Surname, Alias = a.Alias, Met = a.Met, RealNameKnown = a.Met && a.RealNameKnown,
                     AscensionCooldown = Math.Max(0, a.AscensionCooldown), Grudges = Math.Max(0, a.Grudges),
                     BossRelation = Math.Clamp(a.BossRelation, -Guild.MaxBossRelation, Guild.MaxBossRelation), Copper = a.Copper, Gear = a.Gear,
                     MainHand = Of(a.Weapon), OffHand = Of(a.OffHand), ViewerId = a.ViewerId,
                     ChatName = string.IsNullOrEmpty(a.ChatName) ? null : a.ChatName,
+                    SkillPicks = a.SkillPicks == null ? null : SkillChoice.Clean(a.Class, a.SkillPicks),
                     Traits = a.Traits?.FindAll(id => !string.IsNullOrEmpty(id)), Tent = a.Tent >= 0 ? a.Tent : null,
                     Hunger = double.IsNaN(a.Hunger) ? NeedsTuning.Full : Math.Clamp(a.Hunger, 0, NeedsTuning.Full),
                     Thirst = double.IsNaN(a.Thirst) ? NeedsTuning.Full : Math.Clamp(a.Thirst, 0, NeedsTuning.Full),
@@ -1059,6 +1126,7 @@ namespace AdventurersGuild.Core
                     BigPack = a.BigPack,
                     InjuredUntilDay = Math.Max(0, a.InjuredUntilDay),
                 };
+                RestoreArmour(a.Armour, adventurer.Armour);
                 RestoreJobExperience(a.JobExperience, adventurer.jobExperience);
                 RestoreMainJobs(a.MainJobs, a.MainJobExperience, adventurer.mainJobLevels, adventurer.mainJobExperience);
                 Units(a.Pack, adventurer.Pack);
@@ -1130,6 +1198,12 @@ namespace AdventurersGuild.Core
                 if (Weapon.HasHiddenMagic(w)) g.Storage.Add(w);
                 else if (o.Price >= 1) g.SaleList.Add(new SaleOffer { Weapon = w, Price = o.Price });
             }
+            g.CrownArmourPack = d.CrownArmourPack;
+            foreach (var p in d.ArmourStorage ?? new List<GearItemData>())
+                if (Of(p) is { Kind: GearKind.Armour } piece) g.ArmourStorage.Add(piece);
+            foreach (var o in d.ArmourSaleList ?? new List<ArmourOfferData>())
+                if (o != null && o.Price >= 1 && Of(o.Piece) is { Kind: GearKind.Armour } piece)
+                    g.ArmourSaleList.Add(new ArmourOffer { Piece = piece, Price = o.Price });
             // Relations pointing at no one (only a hand-edited save) are dropped; a rank the save cannot back is clamped.
             foreach (var r in d.Relations ?? new List<RelationData>())
                 if (r != null && r.A >= 0 && r.B >= 0 && r.A < g.Adventurers.Count && r.B < g.Adventurers.Count)
@@ -1164,12 +1238,14 @@ namespace AdventurersGuild.Core
             g.SetWeaponBuyMinRarity((Rarity)(d.WeaponBuyMinRarity ?? (int)Guild.DefaultWeaponBuyMinRarity));
             g.BuyTopWeapons = d.BuyTopWeapons ?? false;
             g.Seed = d.MarketSeed;
+            foreach (var p in d.Aliases ?? new List<AliasData>())
+                if (!string.IsNullOrEmpty(p?.Name) && !string.IsNullOrEmpty(p.Alias)) g.aliases[p.Name] = p.Alias;
             g.SetPlotPrice(d.PlotPrice > 0 ? d.PlotPrice : Guild.DefaultPlotPrice); // 0: a save written from code without it
             if (d.PlayerLook != null || !string.IsNullOrEmpty(d.PlayerName))
             {
                 var look = new CharacterLook
                 {
-                    Name = d.PlayerName ?? "", Female = d.PlayerFemale,
+                    Name = d.PlayerName ?? "", Surname = d.PlayerSurname, Alias = d.PlayerAlias, Female = d.PlayerFemale,
                     IdleStance = IdleStances.ValidStance(d.PlayerIdleStance, d.PlayerFemale),
                     SitStyle = IdleStances.ValidSit(d.PlayerSitStyle, d.PlayerFemale),
                 };
@@ -1200,16 +1276,7 @@ namespace AdventurersGuild.Core
                     if (Adventurer.CanHold(g.PlayerGear.MainHand?.Weapon, off.Weapon)) g.PlayerGear.OffHand = off;
                     else g.PlayerGear.TryAddToBackpack(off);
                 }
-                if (d.PlayerGear.Armour != null)
-                {
-                    int n = Math.Min(d.PlayerGear.Armour.Count, GearTuning.SlotCount);
-                    for (int i = 0; i < n; i++)
-                    {
-                        var piece = Of(d.PlayerGear.Armour[i]);
-                        if (piece != null && piece.Kind == GearKind.Armour && (int)piece.Slot == i)
-                            g.PlayerGear.Armour[i] = piece;
-                    }
-                }
+                RestoreArmour(d.PlayerGear.Armour, g.PlayerGear.Armour);
                 if (d.PlayerGear.Civil != null)
                 {
                     int n = Math.Min(d.PlayerGear.Civil.Count, GearTuning.CivilSlotCount);
@@ -1259,9 +1326,13 @@ namespace AdventurersGuild.Core
             RestoreMainJobs(d.PlayerMainJobs, d.PlayerMainJobExperience, g.playerMainJobs, g.playerMainJobExperience);
             g.ClassPending = d.ClassPending;
             g.BossClass = Enum.IsDefined(typeof(AdventurerClass), d.BossClass) ? d.BossClass : AdventurerClass.Warrior;
+            if (!g.ClassPending) g.PlayerSkillPicks.AddRange(SkillChoice.Clean(g.PlayerClass, d.PlayerSkillPicks, SkillChoice.Earned(stats.Level)));
+            g.PlayerPassives.Load(d.PlayerPassives);
             g.Kingdom = Enum.IsDefined(typeof(KingdomId), d.Kingdom) ? d.Kingdom : KingdomId.None;
             g.Name = Guild.NormalizeName(d.GuildName);
             g.Hardcore = d.Hardcore;
+            g.Crest = d.Crest?.Clone().Normalize();
+            g.HallDoorClosed = d.HallDoorClosed;
             g.Tutorial.Restore(d.TutorialStep, d.TutorialGoldGranted, d.TutorialBuildOpened);
             if (d.BusinessPlots != null)
                 foreach (int id in d.BusinessPlots)
@@ -1347,6 +1418,9 @@ namespace AdventurersGuild.Core
                         if (w != null) home.Weapons.Add(w);
                     }
                     if (h.IsShop)
+                        foreach (var pd in h.Armour ?? new List<GearItemData>())
+                            if (Of(pd) is { Kind: GearKind.Armour } piece) home.Armour.Add(piece);
+                    if (h.IsShop)
                         foreach (var wd in h.Scrap ?? new List<WeaponData>())
                         {
                             var w = Of(wd);
@@ -1426,6 +1500,16 @@ namespace AdventurersGuild.Core
             return s;
         }
 
+        // Each piece in its own slot; anything else (only a hand-edited save) is dropped.
+        static void RestoreArmour(List<GearItemData> from, GearItem[] to)
+        {
+            for (int i = 0; i < to.Length && i < (from?.Count ?? 0); i++)
+            {
+                var piece = Of(from[i]);
+                if (piece != null && piece.Kind == GearKind.Armour && (int)piece.Slot == i) to[i] = piece;
+            }
+        }
+
         static GearItemData Of(GearItem item) => item == null ? null : new GearItemData
         {
             Kind = item.Kind,
@@ -1439,6 +1523,7 @@ namespace AdventurersGuild.Core
             Count = item.Count,
             Tint = item.Tint, Tint2 = item.Tint2, BandTint = item.BandTint, BowTint = item.BowTint,
             CuffTint = item.CuffTint, TrimTint = item.TrimTint, MetalTint = item.MetalTint, LeatherTint = item.LeatherTint,
+            Maker = item.Maker,
         };
 
         static GearItem Of(GearItemData d)
@@ -1452,7 +1537,7 @@ namespace AdventurersGuild.Core
                 case GearKind.Armour:
                     if (!Enum.IsDefined(typeof(GearSlot), d.Slot) || !Enum.IsDefined(typeof(Armour), d.Weight)) return null;
                     var rarity = (Rarity)Math.Clamp((int)d.Rarity, (int)Rarity.Common, (int)Rarity.Mythic);
-                    return GearItem.OfArmour(d.Slot, d.Weight, rarity, d.Seed);
+                    return GearItem.OfArmour(d.Slot, d.Weight, rarity, d.Seed, d.Maker);
                 case GearKind.Garment:
                     if (!Enum.IsDefined(typeof(GearSlot), d.Slot)) return null;
                     if (d.Slot == GearSlot.Stockings) return GearItem.OfStockings(Math.Max(0, d.Style), d.Tint, d.Tint2, d.BandTint, d.BowTint);

@@ -366,10 +366,28 @@ public partial class AdventurerFigure
         modelOf.transform.SetParent(mounts[slot], false);
     }
 
+    Vector3? handAt;
+    float handWeight;
+
+    // The right hand held out to a world point (a handshake), weight of the way there from where the frame left it; null: none.
+    public void HandTo(Vector3? worldPoint, float weight)
+    {
+        handAt = worldPoint;
+        handWeight = weight;
+    }
+
+    static readonly Vector3 HandOutBend = new Vector3(0.7f, -0.7f, 0f); // the elbow: down and out
+
+    void HandReach()
+    {
+        if (handAt is Vector3 at && human != null && upperArmBones[0] && lowerArmBones[0] && handBones[0]) ArmTo(0, at, HandOutBend, handWeight);
+    }
+
     // After the bones are set for the frame: each hand that draws goes to its weapon's grip and back, most of the way there at
     // the middle of the gesture, where the weapon changes place.
     void SheathReach()
     {
+        HandReach();
         if (SheathGesture < 0f || human == null) return;
         float w = Mathf.SmoothStep(0f, 1f, Mathf.Sin(Mathf.Clamp01(SheathGesture) * Mathf.PI));
         for (int slot = 0; slot < 2; slot++)
@@ -384,16 +402,24 @@ public partial class AdventurerFigure
             float side = i == 0 ? 1 : -1;
             // The elbow: up and forward for a grip over the shoulder, out and back for the small of the back, out and forward otherwise.
             var bend = local.z < -0.05f ? (local.y > -0.1f ? new Vector3(side * 0.6f, 0.6f, 0.7f) : new Vector3(side, 0f, -0.6f)) : new Vector3(side * 0.8f, -0.4f, 0.5f);
-            var along = (at - upper.position).normalized;
-            var turn = Quaternion.FromToRotation(facing * Vector3.down, along) * facing;
-            var wrist = at - along * PalmOffset;
-            var (elbow, end) = TwoBoneIk.Solve(upper.position, wrist, facing * bend + Vector3.down * GestureElbowBias,
-                Vector3.Distance(upper.position, lower.position), Vector3.Distance(lower.position, hand.position));
-            upper.rotation = Quaternion.Slerp(upper.rotation, Quaternion.FromToRotation(lower.position - upper.position, elbow - upper.position) * upper.rotation, w);
-            lower.rotation = Quaternion.Slerp(lower.rotation, Quaternion.FromToRotation(hand.position - lower.position, end - lower.position) * lower.rotation, w);
-            hand.rotation = Quaternion.Slerp(hand.rotation, turn * restRel[(i == 0 ? "Right" : "Left") + "Hand"], w);
-            hands[i].rotation = hand.rotation * Quaternion.Inverse(restRel[(i == 0 ? "Right" : "Left") + "Hand"]);
-            hands[i].position = hand.position + hands[i].rotation * Vector3.down * PalmOffset;
+            ArmTo(i, at, bend, w);
         }
+    }
+
+    // Real arm i w of the way to putting its palm on a world point; bend: where the elbow goes, in body space.
+    void ArmTo(int i, Vector3 at, Vector3 bend, float w)
+    {
+        Transform upper = upperArmBones[i], lower = lowerArmBones[i], hand = handBones[i];
+        var facing = body.rotation;
+        var along = (at - upper.position).normalized;
+        var turn = Quaternion.FromToRotation(facing * Vector3.down, along) * facing;
+        var wrist = at - along * PalmOffset;
+        var (elbow, end) = TwoBoneIk.Solve(upper.position, wrist, facing * bend + Vector3.down * GestureElbowBias,
+            Vector3.Distance(upper.position, lower.position), Vector3.Distance(lower.position, hand.position));
+        upper.rotation = Quaternion.Slerp(upper.rotation, Quaternion.FromToRotation(lower.position - upper.position, elbow - upper.position) * upper.rotation, w);
+        lower.rotation = Quaternion.Slerp(lower.rotation, Quaternion.FromToRotation(hand.position - lower.position, end - lower.position) * lower.rotation, w);
+        hand.rotation = Quaternion.Slerp(hand.rotation, turn * restRel[(i == 0 ? "Right" : "Left") + "Hand"], w);
+        hands[i].rotation = hand.rotation * Quaternion.Inverse(restRel[(i == 0 ? "Right" : "Left") + "Hand"]);
+        hands[i].position = hand.position + hands[i].rotation * Vector3.down * PalmOffset;
     }
 }

@@ -199,3 +199,9 @@ Bajados sin aprobación por descarga (regla del 2026-11-27). Todo es de Poly Hav
 | 2026-11-28 | «Wood Trunk Wall» (`wood_trunk_wall`) | Amal Kumar | https://polyhaven.com/a/wood_trunk_wall | CC0 | 2k (color, normal OpenGL, rugosidad, AO) | Sin uso todavía (queda en descargas) |
 
 Sin descarga nueva: las rocas sueltas `roca_a`, `roca_b` y `roca_c` salen decimadas de `rock_07`, `rock_09` y `boulder_01`, y la roca de riscos y piedras hechas por código (`Furniture.Rock`) del juego `mossy_rock`; los cuatro ya están en `Resources/Terceros/Cueva/` (ver su `LEEME.md`, CC0). El pasto del bosque y la tierra de los caminos usan `leafy_grass` y `dirt_floor`, de los edificios.
+
+## Figuras del escudo del gremio (2026-11-29)
+
+| Fecha | Recurso | Origen | Licencia | Dónde está | Para qué |
+|---|---|---|---|---|---|
+| 2026-11-29 | Siluetas de game-icons.net (`lorc`: lion, wyvern, wolf-head, eagle-emblem, raven, owl, sea-dragon, stone-tower, queen-crown, crossed-swords, winged-sword, crossed-axes, pocket-bow, crested-helmet, mailed-fist, jeweled-chalice, oak, rose, small-fire, skull-crossed-bones, anvil, anchor, wheat, open-book, steelwing-emblem; `delapouite`: griffin-symbol, spiked-dragon-head, bear-head, unicorn, rooster, castle, thor-hammer, fleur-de-lys, polar-star, harp; `caro-asercion`: deer, heraldic-sun; `skoll`: pegasus) | https://github.com/game-icons/icons (https://game-icons.net) | CC BY 3.0: uso comercial permitido **con crédito**. El crédito va dentro del juego en `Resources/Escudo/CREDITOS.txt`; falta mostrarlo en una pantalla de créditos | SVG en `herramientas/escudo/svg/`; salen de `herramientas/escudo/figuras.py` a `Resources/Escudo/figuras.bytes` | Figuras del creador de escudo. La espada, la llave, la luna y la estrella están dibujadas en ese script |

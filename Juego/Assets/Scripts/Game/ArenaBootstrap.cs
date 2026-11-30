@@ -44,6 +44,8 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
     public static CharacterLook BossLook; // the Boss's made character, handed over with the gear; null outside the guild (no body then)
     public static StatBlock BossStats; // the Boss's stats, handed over with the gear; null outside the guild
     public static AdventurerClass? BossClass; // the class verified at the guild's crystal, handed over with the stats
+    public static string[] BossSkillPicks; // the skills the player chose (Guild.PlayerSkillPicks) and their passives, handed over with the stats
+    public static Dictionary<string, int> BossPassives;
     public static KingdomId BossKingdom = KingdomId.None; // the guild's kingdom, handed over for enemy health, combat XP and ore chance
     public static string BossPlateName; // the player adventurer's name for the HUD plate; null for the Boss
     // Experience the Boss earned by kills since leaving the guild; the guild reboots from its save, so it collects this on the way back.
@@ -66,6 +68,8 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         BossLook = null;
         BossStats = null;
         BossClass = null;
+        BossSkillPicks = null;
+        BossPassives = null;
         BossKingdom = KingdomId.None;
         BossPlateName = null;
         BossGatheringExperience = PendingBossExperience = PendingBossGatheringExperience = 0;
@@ -96,6 +100,8 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
     public bool OutingWon => outingState == OutingState.Won;
     public bool OutingLost => outingState == OutingState.Lost;
     public bool OutingEnded => outingState is OutingState.Won or OutingState.Lost or OutingState.Abandoned;
+    // Test equipment and levels (Alt + number, panel C) belong here only, never in a real outing.
+    public bool PracticeArena => !IsGuildOuting;
     bool IsGuildOuting => ActiveOuting != null && !ActiveOuting.IsTest && !InStandaloneCrypt;
     public IReadOnlyList<Adventurer> OutingFallen => outingFallen;
     public Awareness HighestPlayerPerception
@@ -296,11 +302,14 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         }
         // Alt + 1-8: loadouts; Alt + 9: the Boss's own equipment; 1-5 alone: the skills.
         bool alt = k.altKey.isPressed;
-        if (alt && k.digit9Key.wasPressedThisFrame && !SelectBossLoadout()) Note("El Jefe no tiene un arma en la mano principal");
+        if (alt && PracticeArena && k.digit9Key.wasPressedThisFrame && !SelectBossLoadout()) Note("El Jefe no tiene un arma en la mano principal");
         for (int i = 0; i < LoadoutKeys.Length; i++)
         {
             if (!k[LoadoutKeys[i]].wasPressedThisFrame) continue;
-            if (alt) SelectLoadout(i, i == LoadoutIndex ? Variant + 1 : 0);
+            if (alt)
+            {
+                if (PracticeArena) SelectLoadout(i, i == LoadoutIndex ? Variant + 1 : 0);
+            }
             else if (i < Player.Skills.Slots.Length && SkillsAvailable && Player.InputEnabled && !Dragged) Player.UseSkill(i);
         }
         if ((!inOuting || (InForestOuting && ActiveOuting.IsTest)) && k.jKey.wasPressedThisFrame)
@@ -322,7 +331,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         QuickBarKeys(k);
         if (k.nKey.wasPressedThisFrame && Player.InputEnabled && !BuildPanelOpen) CycleAmmo();
         if (k.tabKey.wasPressedThisFrame) ShowNumbers = !ShowNumbers;
-        if (k.cKey.wasPressedThisFrame) ToggleBuildPanel();
+        if (PracticeArena && k.cKey.wasPressedThisFrame) ToggleBuildPanel();
         if (k.hKey.wasPressedThisFrame) ControlsHelpOpen = !ControlsHelpOpen;
         if (Cave != null && k.tKey.wasPressedThisFrame) TogglePlayerTorch();
         if (k.escapeKey.wasPressedThisFrame && !BuildPanelOpen) Cursor.lockState = Cursor.lockState == CursorLockMode.Locked ? CursorLockMode.None : CursorLockMode.Locked;
@@ -426,22 +435,27 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         };
     }
 
-    // The Boss's equipment from the guild: false when it was not handed over or the main hand is empty.
+    // The Boss's equipment from the guild, fists when the main hand is empty: false when it was not handed over, or in the practice
+    // arena with no weapon (the test loadouts are there for that; an outing never gives any).
     public bool SelectBossLoadout()
     {
-        if (BossGear == null || BossGear.ToLoadout() == null) return false;
+        bool practice = PracticeArena && (Outing.Current == null || Outing.Current.IsTest); // Start asks before the outing begins
+        if (BossGear == null || (practice && BossGear.ToLoadout() == null)) return false;
         if (BossStats != null)
         {
             preset = BossClass;
             BuildName = "tu personaje";
             Player.Passives.Build.SetClass(preset ?? AdventurerClass.Warrior);
-            if (SkillSet != null) Player.UseSkillSet(SkillSet);
+            Player.Passives.Build.Load(BossPassives);
+            var c = preset ?? AdventurerClass.Warrior;
+            if (BossSkillPicks != null) Player.UseSkillSet(SkillChoice.Order(c, BossSkillPicks), SkillChoice.Clean(c, BossSkillPicks).Count);
+            else if (SkillSet != null) Player.UseSkillSet(SkillSet);
             Player.SetStats(BossStats.Copy()); // before the gear: SetStats refills health to the new maximum
         }
         Player.EquipBoss(BossGear);
         LoadoutIndex = BossLoadout;
         var l = Player.Loadout;
-        Note($"Tu equipo: {DisplayText.WeaponName(l.Main)} [{DisplayText.Of(l.Main.Rarity)}]" + (l.Off != null ? $" + {DisplayText.WeaponName(l.Off)} [{DisplayText.Of(l.Off.Rarity)}]" : "")
+        Note($"Tu equipo: {DisplayText.WeaponName(l.Main)}" + (l.Main.Bare ? "" : $" [{DisplayText.Of(l.Main.Rarity)}]") + (l.Off != null ? $" + {DisplayText.WeaponName(l.Off)} [{DisplayText.Of(l.Off.Rarity)}]" : "")
             + $" · defensa {Player.Sheet.Reduction(false):P0} física, {Player.Sheet.Reduction(true):P0} mágica");
         return true;
     }
@@ -606,7 +620,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
             for (int i = 0; i < members.Length; i++)
             {
                 duelists[i] = OutingRules.Companion(members[i]);
-                names[i] = members[i].Name;
+                names[i] = members[i].ShownName;
             }
             SpawnParty(duelists, names);
             for (int i = 0; i < Party.Length && i < members.Length; i++)

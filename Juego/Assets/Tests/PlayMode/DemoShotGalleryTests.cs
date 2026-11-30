@@ -31,7 +31,7 @@ public class DemoShotGalleryTests : GuildSceneFixture
     const float CrowdSeconds = 1.6f;
     const float CounterSideStep = 1.6f, CounterBackStep = 1.0f;
 
-    // The guild's adventurers wear the school uniform unless they are Knights (AdventurerFigure.Create): a guild shows both.
+    // The guild's adventurers wear the school uniform and, the Knights here, a full plate set: a guild shows both.
     static readonly Dictionary<string, (AdventurerClass cls, WeaponFamily weapon)> Uniformed = new Dictionary<string, (AdventurerClass, WeaponFamily)>
     {
         ["Ana"] = (AdventurerClass.Marksman, WeaponFamily.Bow), ["Haruto"] = (AdventurerClass.Sorcerer, WeaponFamily.Staff),
@@ -220,6 +220,7 @@ public class DemoShotGalleryTests : GuildSceneFixture
         SetStatic(typeof(OutdoorSurfaces), "looked", false); // MeasureTheSquare denies the scans: look again
         SetStatic(typeof(Greenery), "loaded", false);
         Time.captureFramerate = 0;
+        GameSettings.FigureDetailForTest = false;
 #if UNITY_EDITOR
         UnityEditor.ShaderUtil.allowAsyncCompilation = true;
 #endif
@@ -240,6 +241,7 @@ public class DemoShotGalleryTests : GuildSceneFixture
     IEnumerator BootTown()
     {
         problems.Clear();
+        GameSettings.FigureDetailForTest = true; // as a player sees and pays for the figures
         Directory.CreateDirectory(Folder);
         var save = ScreenshotTests.FurnishedSave(7);
         save.Adventurers = Names.Take(AdventurerCount).Select((n, i) => new AdventurerData
@@ -252,6 +254,7 @@ public class DemoShotGalleryTests : GuildSceneFixture
             Hunger = NeedsTuning.Full, Thirst = NeedsTuning.Full, Social = NeedsTuning.Full, Bread = 3, Water = 3,
             ViewerId = i % 3 == 0 ? n.ToLowerInvariant() : null,
             Weapon = new WeaponData { Family = Role(n, i).weapon, BlueprintSeed = 900 + 13 * i, ValueSeed = 7 + i, Rarity = (Rarity)(i % 4) },
+            Armour = Knights.Contains(n) ? TestArmour.PlateData() : null, // the worst case: full plate on every Knight
             OffHand = Knights.Contains(n) && i % KnightWeapons.Length == 0 ? new WeaponData { Family = WeaponFamily.Shield, BlueprintSeed = 400 + i, Rarity = (Rarity)(i % 3) } : null,
         }).ToList();
         HomeStage[] stages = { HomeStage.House, HomeStage.Cottage, HomeStage.Manor, HomeStage.Cottage, HomeStage.House };

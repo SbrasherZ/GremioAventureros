@@ -415,6 +415,15 @@ public sealed partial class HumanBody : MonoBehaviour
     public StockingLook StockingRight => stockingRight;
     public float StockingTopLegPos => stockingTopLegPos;
     public float LegFloor => SharedLegMetrics.TryGetValue(Female, out var m) ? m.Floor : 0f;
+    // Up and forward in the body mesh's bind pose.
+    public bool TryBindAxes(out Vector3 up, out Vector3 forward)
+    {
+        bool any = SharedLegMetrics.TryGetValue(Female, out var m);
+        up = any ? m.Up : Vector3.up;
+        forward = any ? m.Forward : Vector3.forward;
+        return any;
+    }
+
     public float LegSpan => SharedLegMetrics.TryGetValue(Female, out var m) ? m.Span : 1f;
 
     public Transform Bone(string boneName) => bones.TryGetValue(boneName, out var bone) ? bone : null;

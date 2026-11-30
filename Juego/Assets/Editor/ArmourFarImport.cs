@@ -1,0 +1,89 @@
+using System;
+using System.Collections.Generic;
+using UnityEditor;
+using UnityEngine;
+using Object = UnityEngine.Object;
+
+/// <summary>
+/// Adds to each armour and clothing model its far mesh (HeavyArmour.SetFar): one level of Unity's Mesh LOD kept as a mesh of
+/// its own with only the vertices it uses, because skinning and blend shapes cost by vertex and Mesh LOD alone keeps them all.
+/// Apart from ArmourImport so that its version does not reimport textures.
+/// </summary>
+sealed class ArmourFarImport : AssetPostprocessor
+{
+    const string ArmadurasRoot = "Assets/Resources/Armaduras/";
+    const int MinVertices = 2000; // smaller pieces stay as they are
+    const uint ImporterVersion = 4;
+    const int Lod = 2; // about 1/4 of the triangles and 1/3 of the vertices; at 3 the toes, trousers and chest showed through
+    const int ShirtLod = 1; // a man's bent shoulder came out of his long-sleeved shirt at 2
+    const string ShirtPiece = "camisa";
+    const string HoodPiece = "cuero_capucha"; // a cape over a loose sleeve
+    const float HoodInflateMetres = 0.008f;
+    const string LeatherPiece = "cuero_"; // close on the skin, and already few triangles near: skin showed through the boots
+    // Outwards, so that the coarser surface still covers what is under it: skin, then cloth, then plate (1 px is 11 mm at 12 m).
+    const float ClothInflateMetres = 0.002f, PlateInflateMetres = 0.004f;
+    const string PlateMaterial = "acero";
+    // The triangles are chosen on the fullest body: chosen at rest, a big bust came out through a chest that was flat there.
+    static readonly string[] FullShapes = { "Bust_Max", "Chest_Big", "Weight_Heavy" };
+    const int PostprocessOrder = 200; // after ArmourImport, which may change the mesh's normals
+
+    public override uint GetVersion() => ImporterVersion;
+    public override int GetPostprocessOrder() => PostprocessOrder;
+
+    void OnPostprocessModel(GameObject model)
+    {
+        if (!assetPath.Replace('\\', '/').StartsWith(ArmadurasRoot, StringComparison.OrdinalIgnoreCase)) return;
+        foreach (var smr in model.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+        {
+            var mesh = smr.sharedMesh;
+            if (mesh == null || mesh.vertexCount < MinVertices) continue;
+            bool leather = smr.name.StartsWith(LeatherPiece, StringComparison.OrdinalIgnoreCase);
+            int level = leather || smr.name.StartsWith(ShirtPiece, StringComparison.OrdinalIgnoreCase) ? ShirtLod : Lod;
+            var lods = Object.Instantiate(mesh);
+            lods.vertices = Shaped(mesh);
+            MeshLodUtility.GenerateMeshLods(lods, -1);
+            if (lods.lodCount > level)
+            {
+                var tris = new List<int>[mesh.subMeshCount];
+                for (int sub = 0; sub < tris.Length; sub++) tris[sub] = new List<int>(lods.GetIndices(sub, level));
+                var far = HeavyArmour.SubMesh(mesh, tris, HeavyArmour.FarSuffix);
+                Inflate(far, (smr.name.StartsWith(HoodPiece, StringComparison.OrdinalIgnoreCase) ? HoodInflateMetres : leather || IsPlate(smr) ? PlateInflateMetres : ClothInflateMetres) / smr.transform.lossyScale.x);
+                context.AddObjectToAsset(far.name, far);
+            }
+            Object.DestroyImmediate(lods);
+        }
+    }
+
+    static bool IsPlate(SkinnedMeshRenderer smr) =>
+        Array.Exists(smr.sharedMaterials, m => m != null && m.name.StartsWith(PlateMaterial, StringComparison.OrdinalIgnoreCase));
+
+    static Vector3[] Shaped(Mesh mesh)
+    {
+        var verts = mesh.vertices;
+        var delta = new Vector3[verts.Length];
+        foreach (string shape in FullShapes)
+        {
+            int index = mesh.GetBlendShapeIndex(shape);
+            if (index < 0) continue;
+            mesh.GetBlendShapeFrameVertices(index, mesh.GetBlendShapeFrameCount(index) - 1, delta, null, null);
+            for (int i = 0; i < verts.Length; i++) verts[i] += delta[i];
+        }
+        return verts;
+    }
+
+    // Along the normal averaged over the vertices in the same place: hard edges and seams stay closed.
+    static void Inflate(Mesh mesh, float by)
+    {
+        var verts = mesh.vertices;
+        var normals = mesh.normals;
+        var sum = new Dictionary<Vector3, Vector3>(verts.Length);
+        for (int i = 0; i < verts.Length; i++)
+        {
+            sum.TryGetValue(verts[i], out var n);
+            sum[verts[i]] = n + normals[i];
+        }
+        for (int i = 0; i < verts.Length; i++) verts[i] += sum[verts[i]].normalized * by;
+        mesh.vertices = verts;
+        mesh.RecalculateBounds();
+    }
+}

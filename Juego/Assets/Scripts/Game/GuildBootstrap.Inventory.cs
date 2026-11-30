@@ -100,7 +100,7 @@ public partial class GuildBootstrap
     static readonly string[] InventoryModeNames = { "Combate", "Civil" };
     static readonly string[] InventorySidesLabels = { "Ambas", "Izq.", "Der." }; // the numbers of StockingSides
     static readonly string[] InventoryTuckLabels = { "Afuera", "Dentro" }; // BossGear.TopTuckedIn false, true
-    static readonly string[] InventoryPageLabels = { "Personaje", "Atributos", "Expresividad", "Clan", "Casa", "Montura", "Mascota" };
+    static readonly string[] InventoryPageLabels = { "Personaje", "Atributos", "Habilidades", "Expresividad", "Clan", "Casa", "Montura", "Mascota" };
     static readonly GearSlot[] InventoryGearSlots = { GearSlot.Head, GearSlot.Chest, GearSlot.Hands, GearSlot.Legs, GearSlot.Feet };
     // Accessory slots have no item kinds yet; shown disabled as placeholders with their note in the hover tooltip.
     static readonly string[] InventoryAccessorySlotNames = { "Anillo", "Anillo", "Amuleto", "Capa", "Accesorio" };
@@ -120,7 +120,7 @@ public partial class GuildBootstrap
         ("piel_lobo", 3),
     };
 
-    enum InventoryPage { Character, Stats, Expression, Clan, House, Mount, Pet }
+    enum InventoryPage { Character, Stats, Skills, Expression, Clan, House, Mount, Pet }
     enum InventoryInfoField { Name, Nickname, Rank, City, LevelAndClass }
     enum InventoryClickKind { None, Backpack, ArmourSlot, CivilSlot, MainHand, OffHand }
 
@@ -146,7 +146,7 @@ public partial class GuildBootstrap
     GUIStyle inventoryCellLabelStyle, inventoryCellRarityStyle, inventoryCellCountStyle;
     GUIStyle inventoryStatLeftStyle, inventoryStatRightStyle, inventoryErrorStyle;
     GUIStyle inventoryTipTitleStyle, inventoryTipBodyStyle, inventoryTipStatStyle, inventoryTipHeadingStyle, inventoryTipHintStyle;
-    GUIStyle inventoryBoxHeadingStyle, inventoryCenteredHeadingStyle;
+    GUIStyle inventoryBoxHeadingStyle, inventoryMoneyStyle, inventoryCenteredHeadingStyle;
     GUIStyle inventoryDimNoteStyle, inventoryTabButtonStyle, inventoryModeButtonStyle, inventoryTinyButtonStyle;
     int inventoryStylesVersion = -1;
 
@@ -398,6 +398,9 @@ public partial class GuildBootstrap
             margin = new RectOffset(0, 0, 0, 0),
         };
 
+        inventoryMoneyStyle = new GUIStyle(inventoryBoxHeadingStyle) { alignment = TextAnchor.MiddleRight };
+        SetInventoryStyleTextColor(inventoryMoneyStyle, UiTheme.ToneColor(UiTheme.Tone.Money, UiTheme.WindowText)); // gold, as in every panel
+
         inventoryCenteredHeadingStyle = new GUIStyle(pauseHeadingStyle)
         {
             fontSize = Mathf.RoundToInt(15f * s),
@@ -472,9 +475,9 @@ public partial class GuildBootstrap
         switch (field)
         {
             case InventoryInfoField.Name:
-                return !string.IsNullOrWhiteSpace(guild?.PlayerLook?.Name) ? guild.PlayerLook.Name : "Jefe del gremio";
+                return !string.IsNullOrWhiteSpace(guild?.PlayerLook?.Name) ? $"{guild.PlayerLook.Name} {guild.PlayerLook.Surname}".Trim() : "Jefe del gremio";
             case InventoryInfoField.Nickname:
-                return null; // shortcut: no data source yet
+                return guild?.PlayerLook?.Alias;
             case InventoryInfoField.Rank:
                 return null; // shortcut: no data source yet
             case InventoryInfoField.City:
@@ -557,6 +560,9 @@ public partial class GuildBootstrap
             case InventoryPage.Stats:
                 DrawInventoryStatsPage(leftRect, mousePos, ref hoveredTextTip);
                 break;
+            case InventoryPage.Skills:
+                DrawInventorySkillsPage(new Rect(leftX, bodyY, innerW, bodyH));
+                break;
             case InventoryPage.Expression:
                 DrawInventoryExpressionPage(leftRect);
                 break;
@@ -574,7 +580,8 @@ public partial class GuildBootstrap
                 break;
         }
 
-        DrawInventoryBackpackColumn(rightRect, gear, mousePos, ref hoveredItem, ref hoveredFromBackpack, ref hoveredTipPos);
+        if (inventoryPage != InventoryPage.Skills) // its two lists take the whole window
+            DrawInventoryBackpackColumn(rightRect, gear, mousePos, ref hoveredItem, ref hoveredFromBackpack, ref hoveredTipPos);
 
         DrawInventoryBottomBar(
             new Rect(leftX, bottomY, leftW, tabBarH),
@@ -920,7 +927,7 @@ public partial class GuildBootstrap
         ly += rowH;
         DrawHiddenStatRow(new Rect(leftX, ly, colW, rowH), HiddenStat.MagicalDefence, mousePos, ref hoveredTextTip);
 
-        // Right column: speed stats and guild copper.
+        // Right column: speed stats.
         float ry = y;
         for (int i = 0; i < AllHiddenStats.Length; i++)
         {
@@ -929,16 +936,6 @@ public partial class GuildBootstrap
             if (ry + rowH > bottom + 1f) break;
             DrawHiddenStatRow(new Rect(rightX, ry, colW, rowH), stat, mousePos, ref hoveredTextTip);
             ry += rowH;
-        }
-
-        if (ry + rowH <= bottom + 1f)
-        {
-            var prev = GUI.contentColor;
-            GUI.contentColor = UiTheme.ToneColor(UiTheme.Tone.Money, UiTheme.WindowText); // money is gold in every panel
-            DrawStatRow(new Rect(rightX, ry, colW, rowH),
-                AdventurerMode ? "Monedas" : "Caja",
-                Currency.Format(AdventurerMode ? guild.PlayerAdventurer.Copper : guild.Copper));
-            GUI.contentColor = prev;
         }
     }
 
@@ -967,7 +964,8 @@ public partial class GuildBootstrap
         float maxCell = Mathf.Round(InventoryBackpackMaxCellSize * s);
 
         int used = BossGear.BackpackSize - gear.FreeCells;
-        GUI.Label(new Rect(rect.x, rect.y, rect.width, headerH), $"Mochila ({used}/{BossGear.BackpackSize})", inventoryBoxHeadingStyle);
+        GUI.Label(new Rect(rect.x, rect.y, rect.width * 0.5f, headerH), $"Mochila ({used}/{BossGear.BackpackSize})", inventoryBoxHeadingStyle);
+        GUI.Label(new Rect(rect.x + rect.width * 0.5f, rect.y, rect.width * 0.5f, headerH), $"Monedas: {Currency.Format(guild.PlayerCopper)}", inventoryMoneyStyle);
 
         float gridY = rect.y + headerH + smallGap;
         int cols = BossGear.BackpackColumns;
@@ -1392,6 +1390,7 @@ public partial class GuildBootstrap
         string name = GearText.Name(item, guild);
         string rarityLine = GearText.RarityLine(item);
         string typeLine = GearText.TypeLine(item);
+        if (GearText.MakerLine(item) is string maker && maker != "") typeLine += "\n" + maker;
         string baseStat = GearText.BaseStatLine(item);
 
         string compareShort = null;

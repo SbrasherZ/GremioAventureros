@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using AdventurersGuild.Core;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -34,6 +35,7 @@ public class NameTag : MonoBehaviour
         go.transform.SetParent(parent, false);
         var tag = go.AddComponent<NameTag>();
         tag.color = color;
+        name = SpanishText.Polish(name);
         string plain = rank == null ? name : $"{name} {rank}";
         string rich = rank == null ? name : $"{name} <color={RankColor}>{rank}</color>";
         if (!string.IsNullOrEmpty(subtitle))

@@ -34,6 +34,15 @@ namespace AdventurersGuild.Core
             ["Mira"] = Gender.Female, ["Kaede"] = Gender.Female, ["Lyra"] = Gender.Female, ["Yuki"] = Gender.Female, ["Elise"] = Gender.Female,
         };
 
+        static readonly string[] SurnameStarts =
+        {
+            "Ar", "Bel", "Cas", "Dor", "Es", "Fal", "Gren", "Hal", "Lan", "Mon", "Nar", "Or", "Pel", "Quin", "Ros", "Sal", "Tor", "Ul", "Ver", "Zar"
+        };
+        static readonly string[] SurnameEnds =
+        {
+            "amar", "avel", "dano", "enza", "ilar", "onte", "quera", "salde", "tegui", "vado", "bero", "zano", "dival", "galde", "mera", "tiel", "varro", "condo", "landa", "brisa"
+        };
+
         const int Retries = 16;
 
         public static Gender? StartingGender(string name) =>
@@ -76,6 +85,25 @@ namespace AdventurersGuild.Core
                 string numbered = $"{baseName} {n}";
                 if (!IsUsed(used, numbered)) return numbered;
             }
+        }
+
+        public static string Surname(Random rng)
+        {
+            if (rng == null) throw new ArgumentNullException(nameof(rng));
+            return SurnameStarts[rng.Next(SurnameStarts.Length)] + SurnameEnds[rng.Next(SurnameEnds.Length)];
+        }
+
+        // One of the guild's own names: a starting one or one Make can give (not a viewer's chat name).
+        public static bool IsOurs(string name)
+        {
+            if (string.IsNullOrEmpty(name)) return false;
+            if (StartingGenders.ContainsKey(name)) return true;
+            int space = name.LastIndexOf(' ');
+            if (space > 0 && int.TryParse(name.Substring(space + 1), out _)) name = name.Substring(0, space);
+            foreach (var start in Starts)
+                if (name.StartsWith(start, StringComparison.Ordinal)
+                    && (Array.IndexOf(FemaleEnds, name.Substring(start.Length)) >= 0 || Array.IndexOf(MaleEnds, name.Substring(start.Length)) >= 0)) return true;
+            return false;
         }
 
         static bool IsUsed(ICollection<string> used, string name)

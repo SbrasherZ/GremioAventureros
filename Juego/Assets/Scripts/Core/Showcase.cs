@@ -31,9 +31,9 @@ namespace AdventurersGuild.Core
         public const int AxePrice = 60;
         public const int ResourceCrownMarkup = 25;
         public const int ResourcePriceFactor = 2;
-        public const int CookWishPercent = 25;
+        public const int CookWishPercent = 25, CraftWishPercent = 15; // of the NPCs: the cook's book; each of the smith's, tanner's and tailor's
         public const int NpcBookComfort = 2;
-        public const string CookBookId = "libro_cocinero";
+        public const string CookBookId = "libro_cocinero", SmithBookId = "libro_herrero", TannerBookId = "libro_curtidor", TailorBookId = "libro_sastre";
         public const string CanteenId = "cantimplora"; // empty
         public const string FullCanteenId = "cantimplora_llena"; // Goods "agua": never sold, listed or looted
         public const string AxeId = "hacha_lenador"; // woodcutter's axe: felling a tree needs one in the backpack
@@ -151,8 +151,8 @@ namespace AdventurersGuild.Core
         public int ShowcasePlayerPrice(Resource r) => AdventurerMode ? ShowcasePrice(r) : ShowcaseCrownCost(r);
 
         // Buys units of a showcase item into PlayerGear. All or nothing.
-        // Adventurer mode: needs GuildShopOpen, own Copper and backpack room; till receives (price - crownCost) and ShopIncomeToday adds that margin.
-        // Boss mode: pays only crownCost from the till (never into the red).
+        // Paid with the player's own money (an adventurer the sale price, with GuildShopOpen; the Boss the Crown's cost); the till
+        // keeps what the Crown does not take, so what the storeroom supplied is paid to the guild in full.
         public bool BuyFromShowcase(Resource resource, int units)
         {
             if (resource == null || units <= 0 || !IsSoldInShowcase(resource)) return false;
@@ -160,43 +160,43 @@ namespace AdventurersGuild.Core
                 return false;
             if (PlayerGear.RoomFor(resource.Id) < units) return false;
 
-            int unitCrown = ShowcaseCrownCost(resource);
-            if (unitCrown <= 0 || (long)unitCrown * units > int.MaxValue) return false;
+            if (AdventurerMode && !GuildShopOpen) return false;
+            int unitPrice = ShowcasePlayerPrice(resource);
+            long total = (long)unitPrice * units;
+            if (unitPrice <= 0 || total > int.MaxValue || PlayerCopper < total) return false;
             int fromStock = FromStock(resource.Id, units); // the storeroom first, the Crown only for the rest
-            long totalCrownLong = (long)unitCrown * (units - fromStock);
-
-            if (AdventurerMode)
-            {
-                var me = PlayerAdventurer;
-                if (me == null || !GuildShopOpen) return false;
-                int unitPrice = ShowcasePrice(resource);
-                long totalPriceLong = (long)unitPrice * units;
-                if (unitPrice <= 0 || totalPriceLong > int.MaxValue || me.Copper < totalPriceLong) return false;
-                int totalPrice = (int)totalPriceLong;
-                int margin = (int)(totalPriceLong - totalCrownLong);
-                if (PlayerGear.AddResource(resource.Id, units, resource.Rarity) != units) return false;
-                TakeStock(resource.Id, fromStock);
-                me.Copper -= totalPrice;
-                Copper += margin;
-                ShopIncomeToday += margin;
-                return true;
-            }
-            else
-            {
-                int totalCrown = (int)totalCrownLong;
-                if (Copper < totalCrown) return false;
-                if (PlayerGear.AddResource(resource.Id, units, resource.Rarity) != units) return false;
-                TakeStock(resource.Id, fromStock);
-                Copper -= totalCrown;
-                return true;
-            }
+            int margin = (int)(total - (long)ShowcaseCrownCost(resource) * (units - fromStock));
+            if (PlayerGear.AddResource(resource.Id, units, resource.Rarity) != units) return false;
+            TakeStock(resource.Id, fromStock);
+            PlayerCopper -= (int)total;
+            Copper += margin;
+            ShopIncomeToday += margin;
+            return true;
         }
 
         public bool BuyFromShowcase(string resourceId, int units) =>
             BuyFromShowcase(Story?.FindResource(resourceId), units);
 
-        public static MainJob? JobForBook(string resourceId) =>
-            resourceId == ShowcaseTuning.CookBookId ? MainJob.Cook : (MainJob?)null;
+        public static MainJob? JobForBook(string resourceId) => resourceId switch
+        {
+            ShowcaseTuning.CookBookId => MainJob.Cook,
+            ShowcaseTuning.SmithBookId => MainJob.Blacksmith,
+            ShowcaseTuning.TannerBookId => MainJob.Tanner,
+            ShowcaseTuning.TailorBookId => MainJob.Tailor,
+            _ => null,
+        };
+
+        static readonly string[] CraftBooks = { ShowcaseTuning.SmithBookId, ShowcaseTuning.TannerBookId, ShowcaseTuning.TailorBookId };
+
+        // The beginner book an NPC would buy: the cook's by wish; a shopkeeper's, its trade's; otherwise a crafter's by wish. Null: none.
+        public string WantedBook(Adventurer a)
+        {
+            if (a == null) return null;
+            if (WantsCookBook(a)) return ShowcaseTuning.CookBookId;
+            if (ShopOf(a) is Home shop) return Array.Find(CraftBooks, b => JobForBook(b) == JobOf(shop.Trade));
+            int wish = (SaveFormat.StableHash(a.Name) % 100 - ShowcaseTuning.CookWishPercent) / ShowcaseTuning.CraftWishPercent;
+            return wish < CraftBooks.Length ? CraftBooks[wish] : null;
+        }
 
         // Reads a job book from the player's backpack to unlock that principal job at level 1.
         public bool ReadJobBook(string resourceId) => ReadJobBook(resourceId, out _);
@@ -222,13 +222,13 @@ namespace AdventurersGuild.Core
         public int ShowcaseBookSalePrice() =>
             Math.Max(ShowcaseTuning.BookCrownCost, Kingdoms.ApplySalePrice(Kingdom, ShowcaseTuning.BookPrice));
 
-        // Eligible NPCs with no principal job buy the beginner Cook book at the guild counter when open and they can comfortably afford it.
+        // Eligible NPCs with no principal job buy their beginner book (WantedBook) at the guild counter when open and they can comfortably afford it.
         public bool TryBuyJobBook(Adventurer adventurer) => TryBuyJobBook(adventurer, out _);
 
         public bool TryBuyJobBook(Adventurer adventurer, out int price)
         {
             price = 0;
-            if (!BuysByItself(adventurer) || !(BookDeal(adventurer) is TradeOffer deal)) return false;
+            if (!BuysByItself || !(BookDeal(adventurer) is TradeOffer deal)) return false;
             CompletePurchase(deal);
             price = deal.Price;
             return true;
@@ -240,7 +240,7 @@ namespace AdventurersGuild.Core
         public bool TryBuyCanteen(Adventurer adventurer, out int price)
         {
             price = 0;
-            if (!BuysByItself(adventurer) || !(CanteenDeal(adventurer) is TradeOffer deal)) return false;
+            if (!BuysByItself || !(CanteenDeal(adventurer) is TradeOffer deal)) return false;
             CompletePurchase(deal);
             price = deal.Price;
             return true;

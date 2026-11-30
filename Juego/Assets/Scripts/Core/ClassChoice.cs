@@ -44,6 +44,8 @@ namespace AdventurersGuild.Core
         {
             ClassPending = true;
             BossClass = AdventurerClass.Warrior;
+            PlayerSkillPicks.Clear();
+            playerPassives.Clear();
             PlayerGear.MainHand = null;
             PlayerGear.OffHand = null;
             var me = PlayerAdventurer;

@@ -82,7 +82,7 @@ public class SoloCompanyTests : GuildSceneFixture
         Assert.AreSame(dungeon, mission);
         Assert.AreEqual(0, Game.FormingPartyCount, "resisted request must not start recruiting");
         Assert.AreEqual("Quiero ir solo", Game.BubbleTextOf(npc));
-        Assert.IsTrue(Log.Any(l => l.Contains($"{npc.Data.Name} se resiste: quiere ir solo")), "missing Spanish resist log line");
+        Assert.IsTrue(Log.Any(l => l.Contains(SpanishText.Polish($"{npc.Data.ShownName} se resiste: quiere ir solo"))), "missing Spanish resist log line");
 
         // Letting him go solo with E approves the request and adds ApproveRelationGain (+1).
         int relationBefore = npc.Data.BossRelation;
@@ -118,7 +118,7 @@ public class SoloCompanyTests : GuildSceneFixture
             "disobeying NPC must set AngryUntil to Time.time + Guild.AngryRestSeconds");
         Assert.IsTrue(npc.IsAngryResting, "disobeying NPC must be in angry rest");
         Assert.AreEqual("Haré lo que yo quiera", Game.BubbleTextOf(npc));
-        Assert.IsTrue(Log.Any(l => l.Contains($"{npc.Data.Name} se enoja con el Jefe y se va")), "missing Spanish anger log line");
+        Assert.IsTrue(Log.Any(l => l.Contains(SpanishText.Polish($"{npc.Data.ShownName} se enoja con el Jefe y se va"))), "missing Spanish anger log line");
         Assert.IsTrue(npc.Current is State.Returning or State.Idle or State.Strolling, "angry NPC must walk away to idle/stroll");
     }
 
@@ -144,6 +144,6 @@ public class SoloCompanyTests : GuildSceneFixture
         Assert.IsTrue(guild.Reserved.Contains(dungeon), "paper must stay reserved while recruiting one more");
         Assert.AreEqual(-Guild.DemandRelationDrop, npc.Data.BossRelation, "obeying non-bold NPC must lose DemandRelationDrop");
         Assert.IsFalse(npc.IsAngryResting, "obeying NPC must not be angry-resting");
-        Assert.IsTrue(Log.Any(l => l.Contains($"{npc.Data.Name} acepta ir acompañado")), "missing Spanish obey log line");
+        Assert.IsTrue(Log.Any(l => l.Contains(SpanishText.Polish($"{npc.Data.ShownName} acepta ir acompañado"))), "missing Spanish obey log line");
     }
 }

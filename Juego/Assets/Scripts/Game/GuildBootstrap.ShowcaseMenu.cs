@@ -8,7 +8,7 @@ using UnityEngine.InputSystem;
 // Offers guild resource listings and weapons on sale ("Del gremio"), Crown showcase goods, and personal weapon appraisal ("Tasación").
 public partial class GuildBootstrap
 {
-    enum CounterMenuTab { Guild, Resources, Books, Utensils, Appraisal }
+    enum CounterMenuTab { Guild, Resources, Books, Utensils, Armour, Appraisal }
 
     const float ShowcaseMenuWidth = 840f;
     const float ShowcaseMenuHeight = 540f;
@@ -21,7 +21,7 @@ public partial class GuildBootstrap
     const int ShowcaseBulkUnits = 10;
     const int ShowcaseListingStepDivisor = 20;
 
-    static readonly string[] CounterTabNames = { "Del gremio", "Recursos", "Libros de trabajo", "Utensilios", "Tasación" };
+    static readonly string[] CounterTabNames = { "Del gremio", "Recursos", "Libros de trabajo", "Utensilios", "Armaduras", "Tasación" };
 
     bool showShowcaseMenu;
     CounterMenuTab counterMenuTab = CounterMenuTab.Guild;
@@ -81,9 +81,8 @@ public partial class GuildBootstrap
         if (guild.PlayerGear.RoomFor(r.Id) < units)
             return "Sin espacio en la mochila";
         long total = (long)guild.ShowcasePlayerPrice(r) * units;
-        int money = AdventurerMode ? (guild.PlayerAdventurer?.Copper ?? 0) : guild.Copper;
-        if (money < total)
-            return AdventurerMode ? "No te alcanzan las monedas" : "No alcanza la caja del gremio";
+        if (guild.PlayerCopper < total)
+            return "No te alcanzan las monedas";
         return null;
     }
 
@@ -123,9 +122,8 @@ public partial class GuildBootstrap
         if (AdventurerMode && !guild.GuildShopOpen)
             return "Tienda cerrada (sin recepcionista)";
         int cost = guild.AppraisalCostOf(w);
-        int money = AdventurerMode ? (guild.PlayerAdventurer?.Copper ?? 0) : guild.Copper;
-        if (money < cost)
-            return AdventurerMode ? "No te alcanzan las monedas" : "No alcanza la caja del gremio";
+        if (guild.PlayerCopper < cost)
+            return "No te alcanzan las monedas";
         return null;
     }
 
@@ -219,19 +217,15 @@ public partial class GuildBootstrap
         GUILayout.EndHorizontal();
         GUILayout.Space(Mathf.Round(6f * s));
 
+        // The Boss sees whichever purse pays in the open tab: the till for the guild's business, their own for the rest.
         string moneyLine;
-        if (AdventurerMode)
-        {
-            moneyLine = $"Tus monedas: {Currency.Format(guild.PlayerAdventurer?.Copper ?? 0)} · huecos libres en mochila: {guild.PlayerGear.FreeCells}/{BossGear.BackpackSize}";
-        }
-        else if (counterMenuTab == CounterMenuTab.Guild || counterMenuTab == CounterMenuTab.Appraisal)
-        {
+        if (!AdventurerMode && counterMenuTab == CounterMenuTab.Guild)
             moneyLine = $"Caja del gremio: {Currency.Format(guild.Copper)} · armas en venta: {guild.SaleList.Count}/{guild.SaleListCapacity}";
-        }
+        else if (!AdventurerMode && counterMenuTab == CounterMenuTab.Armour && !guild.CrownArmourPack)
+            moneyLine = $"Caja del gremio: {Currency.Format(guild.Copper)}";
         else
-        {
-            moneyLine = $"Caja del gremio: {Currency.Format(guild.Copper)} · huecos libres en mochila: {guild.PlayerGear.FreeCells}/{BossGear.BackpackSize} · al costo de la Corona";
-        }
+            moneyLine = $"Tus monedas: {Currency.Format(guild.PlayerCopper)} · huecos libres en mochila: {guild.PlayerGear.FreeCells}/{BossGear.BackpackSize}"
+                + (AdventurerMode || counterMenuTab == CounterMenuTab.Appraisal ? "" : " · al costo de la Corona");
         GUILayout.Label(moneyLine, pauseHeadingStyle);
 
         if (AdventurerMode && !guild.GuildShopOpen)
@@ -262,6 +256,9 @@ public partial class GuildBootstrap
                 break;
             case CounterMenuTab.Utensils:
                 DrawCrownShowcaseTab(ShowcaseTab.Utensils, s);
+                break;
+            case CounterMenuTab.Armour:
+                DrawCounterArmourTab(s);
                 break;
             case CounterMenuTab.Appraisal:
                 DrawCounterAppraisalTab(s);

@@ -42,6 +42,15 @@ Shader "Gremio/AnimeToon"
         [Header(Skin, Medium and High graphics)]
         _SkinPart ("Skin Part (0 none, 1 body, 2 face)", Float) = 0.0
         _Freckles ("Freckles (face, High)", Range(0, 1)) = 0.0
+        [Header(Shade of a hood on the face, HeavyArmour.Leather)]
+        _HoodUp ("Height Plane Over The Bind Pose", Vector) = (0, 1, 0, 0)
+        _HoodSide ("Side Plane Over The Bind Pose", Vector) = (1, 0, 0, 0)
+        _HoodShade ("Hood Shade (from, whole, bow at the sides, strength)", Vector) = (0, 1, 0, 0)
+        [Header(Skin not drawn under a garment)]
+        _Cover0 ("Covered 0 (bind pose low, high, inner, outer)", Vector) = (0, 0, 0, 0)
+        _Cover1 ("Covered 1", Vector) = (0, 0, 0, 0)
+        _Cover2 ("Covered 2", Vector) = (0, 0, 0, 0)
+        _Cover3 ("Covered 3", Vector) = (0, 0, 0, 0)
         [Header(Painted stockings on leg skin)]
         _StockingColor ("Stocking Color", Color) = (0, 0, 0, 0)
         _StockingTop ("Stocking Top", Float) = 0.0
@@ -232,6 +241,13 @@ Shader "Gremio/AnimeToon"
             half _ShineMask;
             half _SkinPart;
             half _Freckles;
+            float4 _HoodUp;
+            float4 _HoodSide;
+            float4 _HoodShade;
+            float4 _Cover0;
+            float4 _Cover1;
+            float4 _Cover2;
+            float4 _Cover3;
             half4 _StockingColor;
             float _StockingTop;
             float _StockingBand;
@@ -349,6 +365,8 @@ Shader "Gremio/AnimeToon"
         half _GremioHairShineOff;
         // Global, set by GraphicsApplier to the skin level minus 2 (Low -2, Medium -1, High 0), so never set means High.
         half _GremioSkinQuality;
+
+        #define HOOD_SHADE_COLOR half3(0.055, 0.022, 0.030) // dark violet (capucha_ligera.py SHADE)
 
         // Skin look on Medium (Smooth) and High (Detailed); Low keeps the shared grey shade.
         #define SKIN_SHADE_COLOR half3(0.80, 0.60, 0.58)
@@ -764,6 +782,16 @@ Shader "Gremio/AnimeToon"
         }
 
         // Band dent and flesh roll above the band; shared by all four passes so silhouette, outline and shadow agree.
+        bool InCover(float4 c, float z, float x) { return c.y > c.x && z > c.x && z < c.y && x >= c.z && x < c.w; }
+
+        // Skin under a garment that covers it all round is not drawn: it came through the cloth where the body bends.
+        bool CoveredSkin(float3 bindPos)
+        {
+            float z = dot(bindPos, _HoodUp.xyz) + _HoodUp.w;
+            float x = abs(dot(bindPos, _HoodSide.xyz) + _HoodSide.w);
+            return InCover(_Cover0, z, x) || InCover(_Cover1, z, x) || InCover(_Cover2, z, x) || InCover(_Cover3, z, x);
+        }
+
         float3 ApplyStockingDisplace(float3 positionOS, float3 normalOS, float4 paint, float3 bindPos)
         {
             if ((int)round(paint.x) == 3 && !StockingRingOn(bindPos.x))
@@ -1876,6 +1904,7 @@ Shader "Gremio/AnimeToon"
             half4 ForwardFrag(Varyings input, bool isFront : SV_IsFrontFace) : SV_Target
             {
                 UNITY_SETUP_INSTANCE_ID(input);
+                clip(CoveredSkin(input.bindPos) ? -1.0 : 1.0);
 
                 half browAlpha = 1.0h;
                 float2 baseUV = _BrowWarp.w > 0.5 ? WarpBrowUV(input.uv, browAlpha) : input.uv;
@@ -2763,8 +2792,8 @@ Shader "Gremio/AnimeToon"
                 }
 
                 half ndotl = dot(normalWS, mainLight.direction);
-                half band = smoothstep(_ShadeThreshold - softness, _ShadeThreshold + softness, ndotl);
-                band *= mainLight.shadowAttenuation;
+                half turned = smoothstep(_ShadeThreshold - softness, _ShadeThreshold + softness, ndotl);
+                half band = turned * mainLight.shadowAttenuation;
 
                 half3 toonLight = mainLight.color * lerp(shadeColor, half3(1.0h, 1.0h, 1.0h), band);
                 half3 ambient = SampleSH(normalWS);
@@ -2777,7 +2806,8 @@ Shader "Gremio/AnimeToon"
                     color = albedo.rgb * total;
                     if (skinHigh)
                     {
-                        half edge = Gauss((band - 0.5h) / SKIN_TERMINATOR_WIDTH);
+                        // where the skin turns from the light, not at the edge of a shadow thrown on it (a bright line under sleeves and skirts)
+                        half edge = Gauss((turned - 0.5h) / SKIN_TERMINATOR_WIDTH) * mainLight.shadowAttenuation;
                         color += albedo.rgb * SKIN_TERMINATOR_COLOR * (edge * skinExpose) * mainLight.color;
                         half rim = pow(1.0h - saturate(dot(normalWS, viewDir)), 4.0h) * SKIN_RIM;
                         color += mainLight.color * albedo.rgb * rim * (0.35h + 0.65h * band);
@@ -2859,6 +2889,12 @@ Shader "Gremio/AnimeToon"
                     color += mainLight.color * albedo.rgb * rim * (0.35h + 0.65h * band);
                 }
 
+                if (_HoodShade.w > 0.001)
+                {
+                    float hoodX = dot(input.bindPos, _HoodSide.xyz) + _HoodSide.w;
+                    float hoodZ = dot(input.bindPos, _HoodUp.xyz) + _HoodUp.w + _HoodShade.z * hoodX * hoodX;
+                    color = lerp(color, HOOD_SHADE_COLOR, (half)(smoothstep(_HoodShade.x, _HoodShade.y, hoodZ) * _HoodShade.w));
+                }
                 return half4(color, albedo.a);
             }
             ENDHLSL
@@ -2935,6 +2971,7 @@ Shader "Gremio/AnimeToon"
             half4 OutlineFrag(Varyings input) : SV_Target
             {
                 UNITY_SETUP_INSTANCE_ID(input);
+                clip(CoveredSkin(input.bindPos) ? -1.0 : 1.0);
                 bool isRing = input.isRing > 0.5;
                 if (isRing && input.isRing < STOCKING_PART_PLATE - 0.5 && !StockingRingOn(input.bindPos.x))
                     clip(-1.0);
@@ -3021,6 +3058,7 @@ Shader "Gremio/AnimeToon"
             half4 ShadowFrag(Varyings input) : SV_Target
             {
                 UNITY_SETUP_INSTANCE_ID(input);
+                clip(CoveredSkin(input.bindPos) ? -1.0 : 1.0);
                 if (_Cutoff > 0.001h)
                 {
                     half browAlpha = 1.0h;
@@ -3093,6 +3131,7 @@ Shader "Gremio/AnimeToon"
             half DepthFrag(Varyings input) : SV_Target
             {
                 UNITY_SETUP_INSTANCE_ID(input);
+                clip(CoveredSkin(input.bindPos) ? -1.0 : 1.0);
                 if (_Cutoff > 0.001h)
                 {
                     half browAlpha = 1.0h;

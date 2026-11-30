@@ -155,6 +155,7 @@ public static class GameSettings
     public const string TwitchChannelKey = "gremio.twitch";
     public const string KickChannelKey = "gremio.kick";
     public const string ViewerBalloonsKey = "gremio.twitch.globos";
+    public const string SummonSubscribersOnlyKey = "gremio.twitch.solo_suscriptores";
 
     public const string GraphicsLevelKey = "gremio.graficos.nivel";
     public const string SunShadowKey = "gremio.graficos.sombras_sol";
@@ -509,6 +510,19 @@ public static class GameSettings
         }
     }
 
+    // A key of its own under test: the streamer's setting must not turn away the tests' viewers.
+    static string SummonPrefsKey => UnderTest ? SummonSubscribersOnlyKey + ".prueba" : SummonSubscribersOnlyKey;
+    public static bool SummonSubscribersOnly
+    {
+        get => PlayerPrefs.GetInt(SummonPrefsKey, 0) != 0;
+        set
+        {
+            if (SummonSubscribersOnly == value) return;
+            PlayerPrefs.SetInt(SummonPrefsKey, value ? 1 : 0);
+            PlayerPrefs.Save();
+        }
+    }
+
     public static bool ViewerBalloons
     {
         get => PlayerPrefs.GetInt(ViewerBalloonsKey, DefaultViewerBalloons ? 1 : 0) != 0;
@@ -841,6 +855,11 @@ public static class GameSettings
     // Test-safe effective getters so PlayMode tests keep their baseline look and frame times.
     public static float EffectiveFigureDistance =>
         GameSettings.UnderTest ? AdventurerNpc.DefaultMidLodMetres : FigureDistance;
+
+    // Full detail at any distance under test (galleries photograph figures from cameras the game knows nothing of).
+    public static bool FigureDetailForTest; // true: the game's own distance in a test too
+    public static float EffectiveFigureDetailDistance =>
+        GameSettings.UnderTest && !FigureDetailForTest ? float.PositiveInfinity : AdventurerNpc.DetailMetres;
 
     public static float EffectiveHairPhysicsDistance =>
         GameSettings.UnderTest ? HairSpring.SimulateDistance : HairPhysicsDistance;

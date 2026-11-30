@@ -20,7 +20,7 @@ public static class GuildHall
     const float DoorHalf = 1.5f; // 3 m main entrance half-width
     const float EntranceJambWidth = 0.25f;
     const float EntranceFrameThick = Thick + 0.12f;
-    const float EntranceLeafWidth = DoorHalf;
+    public const float EntranceLeafWidth = DoorHalf;
     const float EntranceTorchLeafClearance = 0.4f;
     // Plan doors are GuildPlanTuning.DoorWidth (1 m), widened to 1.2 m clear in the mesh and colliders so the Boss's
     // CharacterController (0.5 m radius + 0.08 m skinWidth) and NPCs (0.32 m radius) pass through without snagging.
@@ -742,10 +742,10 @@ public static class GuildHall
     }
 
     // Builds the whole guild building from `plan` under one root ("Salon"); `taken` receives the floor its furniture covers.
-    public static GameObject Build(GuildPlan plan, int seed, List<Rect> taken, int openContracts = -1)
+    public static GameObject Build(GuildPlan plan, int seed, List<Rect> taken, int openContracts = -1, Crest crest = null)
     {
         ApplyPlan(plan);
-        var style = FurnitureStyle.FromSeed(seed);
+        var style = FurnitureStyle.FromSeed(seed, crest);
         var root = new GameObject("Salon");
         var k = new FurnitureKit(seed, style);
 
@@ -851,6 +851,7 @@ public static class GuildHall
         SummoningCircle(k);
 
         Attach(k.Build("Edificio"), root);
+        BuildEntranceLeaves(root.transform, style);
 
         // 7. Roofs: one pitched shingle roof per room under one "Tejado" object so hiding Tejado reveals all rooms from above.
         var roofKit = new FurnitureKit(seed, style);
@@ -1078,7 +1079,11 @@ public static class GuildHall
             k.Box(s.DarkWood, new Vector3(c, (sill + head) * 0.5f + 0.06f, 0f), new Vector3(w, 0.06f, 0.1f));
             if (!o.small)
                 foreach (float side in new[] { -1f, 1f })
+                {
+                    // None where the entrance's leaves fold back.
+                    if (isEntrance && Mathf.Abs(c + side * (Win + 0.36f) - doorOffset) < 2f * DoorHalf + 0.33f) continue;
                     k.Box(s.Painted, new Vector3(c + side * (Win + 0.36f), (sill + head) * 0.5f, Thick * 0.5f + 0.05f), new Vector3(0.56f, head - sill - 0.05f, 0.04f));
+                }
         }
         k.Pop();
     }
@@ -1121,21 +1126,92 @@ public static class GuildHall
         }
     }
 
-    // Jambs and lintel round the 3 m gap, and the two leaves folded open against the outside (+z in the wall's frame).
+    // Jambs and lintel round the 3 m gap. The leaves are pieces of their own (BuildEntranceLeaves).
     static void Doorway(FurnitureKit k)
     {
         var s = k.S;
         foreach (float side in new[] { -1f, 1f })
             k.Box(s.DarkWood, new Vector3(side * (DoorHalf + EntranceJambWidth * 0.5f), 1.5f, 0f), new Vector3(EntranceJambWidth, 3.0f, EntranceFrameThick));
         k.Box(s.DarkWood, new Vector3(0f, 3.15f, 0f), new Vector3(2f * (DoorHalf + EntranceJambWidth), 0.3f, EntranceFrameThick));
-        foreach (float side in new[] { -1f, 1f })
+        k.Box(s.DarkWood, new Vector3(0f, 3.03f, EntranceFrameThick * 0.5f + 0.012f), new Vector3(2f * DoorHalf, 0.06f, 0.03f)); // what the leaves shut against
+    }
+
+    const float LeafPivotOut = 0.38f;  // metres outside the wall's middle: clear of the frame, the sills and the shutters
+    const float LeafThick = 0.07f, LeafBottom = 0.03f, LeafTop = 3.06f;
+    const float LeafHeel = 0.05f;      // past the hinge, over the jamb's edge, so no light comes in beside it
+    public const float LeafColliderHalf = 0.07f;
+    const float DoorwayDepth = 0.5f;   // of the collider that fills the shut doorway
+    static readonly Transform[] leaves = new Transform[2]; // left (-x), right
+    static BoxCollider doorwayCollider;
+
+    // Two leaves of planks, iron bands and a ring on each face, hinged outside the jambs: shut they cover the gap side by side,
+    // and swing outwards until they lie along the wall.
+    static void BuildEntranceLeaves(Transform root, FurnitureStyle s)
+    {
+        for (int n = 0; n < 2; n++)
         {
-            k.Push(new Vector3(side * (DoorHalf + EntranceJambWidth), 0f, 0.35f), 0f);
-            for (int i = 0; i < 6; i++) k.Box(s.Wood, new Vector3(side * (0.125f + i * 0.25f), 1.42f, 0f), new Vector3(0.245f, 2.84f, 0.06f));
-            foreach (float y in new[] { 0.5f, 1.45f, 2.4f }) k.Box(s.Metal, new Vector3(side * 0.75f, y, 0.035f), new Vector3(1.4f, 0.07f, 0.012f));
-            k.Shape(s.Metal, k.Temp(Ring(0.07f, 0.008f)), new Vector3(side * 1.25f, 1.2f, 0.05f));
-            k.Pop();
+            int side = n == 0 ? -1 : 1;
+            var pivot = new GameObject("Hoja de entrada").transform;
+            pivot.SetParent(root, false);
+            pivot.localPosition = new Vector3(EntranceCenter.x + side * DoorHalf, 0f, EntranceCenter.z - LeafPivotOut);
+            var k = new FurnitureKit(7400 + n, s);
+            const int Planks = 6;
+            const float Meeting = 0.004f; // half the slit between the leaves
+            float plank = (EntranceLeafWidth + LeafHeel - Meeting) / Planks, tall = LeafTop - LeafBottom;
+            for (int i = 0; i < Planks; i++)
+                k.Box(s.Wood, new Vector3(-side * ((i + 0.5f) * plank - LeafHeel), LeafBottom + tall * 0.5f, 0f), new Vector3(plank - 0.004f, tall, LeafThick));
+            k.Box(s.DarkWood, new Vector3(-side * (EntranceLeafWidth - LeafHeel) * 0.5f, LeafBottom + tall * 0.5f, 0f), new Vector3(EntranceLeafWidth + LeafHeel - 0.012f, tall - 0.004f, LeafThick - 0.02f)); // behind the gaps
+            foreach (float face in new[] { -1f, 1f })
+            {
+                foreach (float y in new[] { 0.5f, 1.45f, 2.4f })
+                {
+                    k.Box(s.Metal, new Vector3(-side * 0.72f, y, face * (LeafThick * 0.5f + 0.004f)), new Vector3(1.36f, 0.08f, 0.012f));
+                    for (int b = 0; b < 5; b++)
+                        k.Ball(s.Metal, new Vector3(-side * (0.14f + b * 0.29f), y, face * (LeafThick * 0.5f + 0.01f)), new Vector3(0.035f, 0.035f, 0.02f));
+                }
+                k.Shape(s.Metal, k.Temp(Ring(0.075f, 0.009f)), new Vector3(-side * 1.3f, 1.14f, face * (LeafThick * 0.5f + 0.012f)));
+                k.Ball(s.Metal, new Vector3(-side * 1.3f, 1.215f, face * (LeafThick * 0.5f + 0.008f)), new Vector3(0.05f, 0.05f, 0.03f));
+            }
+            foreach (float y in new[] { 0.5f, 2.4f }) // hinges
+                k.Rod(s.Metal, new Vector3(0f, y - 0.09f, 0f), new Vector3(0f, y + 0.09f, 0f), 0.045f);
+            k.Build("Hoja").transform.SetParent(pivot, false);
+            var box = pivot.gameObject.AddComponent<BoxCollider>();
+            box.center = new Vector3(-side * EntranceLeafWidth * 0.5f, 1.5f, 0f);
+            box.size = new Vector3(EntranceLeafWidth, 3f, 2f * LeafColliderHalf);
+            CrowdMember.Passable.Add(box); // who may pass, and when, is GuildBootstrap.HallDoor's
+            leaves[n] = pivot;
         }
+        doorwayCollider = root.gameObject.AddComponent<BoxCollider>();
+        doorwayCollider.center = new Vector3(EntranceCenter.x, 1.5f, EntranceCenter.z - 0.15f);
+        doorwayCollider.size = new Vector3(2f * DoorHalf, 3f, DoorwayDepth);
+        doorwayCollider.enabled = false;
+        CrowdMember.Passable.Add(doorwayCollider);
+        SetDoorAngle(180f, false);
+    }
+
+    // 0 shut, 180 folded against the wall outside.
+    public static void SetDoorAngle(float degrees, bool blocked)
+    {
+        for (int n = 0; n < 2; n++)
+            if (leaves[n]) leaves[n].localRotation = Quaternion.Euler(0f, (n == 0 ? 1f : -1f) * degrees, 0f);
+        if (doorwayCollider) doorwayCollider.enabled = blocked;
+    }
+
+    // Whether a body overlaps the left (-1) or right (1) leaf at that angle: how far ahead of its opening swing it is
+    // (negative: behind it), and the push along the swing that frees it.
+    public static bool TouchesLeaf(int side, float degrees, Vector3 at, float radius, out float ahead, out Vector3 away)
+    {
+        float a = degrees * Mathf.Deg2Rad;
+        var along = new Vector2(-side * Mathf.Cos(a), -Mathf.Sin(a));  // from the hinge to the free edge
+        var swing = new Vector2(side * Mathf.Sin(a), -Mathf.Cos(a));   // where an opening leaf goes
+        var p = new Vector2(at.x - EntranceCenter.x - side * DoorHalf, at.z - EntranceCenter.z + LeafPivotOut);
+        float t = Mathf.Clamp(Vector2.Dot(p, along), 0f, EntranceLeafWidth);
+        float d = (p - along * t).magnitude;
+        ahead = Vector2.Dot(p, swing);
+        away = Vector3.zero;
+        if (d >= radius) return false;
+        away = new Vector3(swing.x, 0f, swing.y) * (radius - ahead);
+        return true;
     }
 
     static void RoomGables(FurnitureKit k, Room room)
@@ -1180,8 +1256,8 @@ public static class GuildHall
         k.Shape(s.Plaster, k.Temp(Extrude(new[] { new Vector2(-HalfW, wallTop), new Vector2(HalfW, wallTop), new Vector2(0f, PeakY) }, (Thick - 0.06f) * 0.5f)), Vector3.zero);
         k.Box(s.DarkWood, new Vector3(0f, (wallTop + PeakY) * 0.5f, 0f), new Vector3(0.18f, PeakY - wallTop, Thick + 0.04f));
         k.Box(s.DarkWood, new Vector3(0f, wallTop + 0.08f, 0f), new Vector3(2f * HalfW, 0.16f, Thick + 0.04f));
-        k.Push(new Vector3(0f, wallTop + 0.72f, Thick * 0.5f + 0.03f), 180f);
-        Furniture.HallEmblem(k, 0.95f);
+        k.Push(new Vector3(0f, wallTop + 0.7f, Thick * 0.5f + 0.03f), 180f);
+        Furniture.HallEmblem(k, 0.84f); // between the rafters
         k.Pop();
         k.Pop();
     }
@@ -1298,6 +1374,21 @@ public static class GuildHall
         }
     }
 
+    const float BannerDoorClearance = 1.2f; // from the middle of a door: half the door, its frame and half a banner
+
+    // A banner on Reception's north wall, moved aside if it would hang over a doorway.
+    static float ClearOfNorthDoors(float x)
+    {
+        int wall = CurrentPlan.Reception.Rect.ZMax;
+        foreach (var d in CurrentPlan.Doors)
+        {
+            if (!d.Edge.IsHorizontal || d.Edge.ZMin != wall) continue;
+            float dx = x - DoorCenter(d, 0f).x;
+            if (Mathf.Abs(dx) < BannerDoorClearance) x += (dx < 0f ? -1f : 1f) * (BannerDoorClearance - Mathf.Abs(dx));
+        }
+        return x;
+    }
+
     static void Attach(GameObject child, GameObject root) => child.transform.SetParent(root.transform, false);
 
     // Floor colliders (one per room) and one BoxCollider per solid wall run, with gaps at every door.
@@ -1407,8 +1498,8 @@ public static class GuildHall
 
         Put(FurnitureType.WeaponRack, receptionInner.xMin + 0.3f, Counter.z + 0.9f, -90f);
         Put(FurnitureType.Banner, receptionInner.xMin, Counter.z - 0.35f, -90f, true);
-        Put(FurnitureType.Banner, Counter.x - 1.1f, receptionInner.yMax, 0f, true);
-        Put(FurnitureType.Banner, Counter.x + 1.5f, receptionInner.yMax, 0f, true);
+        Put(FurnitureType.Banner, ClearOfNorthDoors(Counter.x - 1.1f), receptionInner.yMax, 0f, true);
+        Put(FurnitureType.Banner, ClearOfNorthDoors(Counter.x + 1.5f), receptionInner.yMax, 0f, true);
         Put(FurnitureType.Chandelier, receptionInner.xMin + 2.8f, receptionInner.yMin + 3.0f, 0f);
         Put(FurnitureType.Chandelier, receptionInner.xMax - 2.8f, receptionInner.yMin + 3.0f, 0f);
         Put(FurnitureType.Rug, Counter.x, QueueCenter.z - 0.2f, 0f);

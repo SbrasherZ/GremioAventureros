@@ -24,6 +24,8 @@ public partial class GuildBootstrap
     const float BossPlotsScreenShare = 0.92f;
 
     enum BossTab { Adventurers, Till, Guild, Town, Plots }
+    static readonly int[] TillContributions = { 10, 100, 1000 }; // copper, from the Boss's purse
+
     enum BossAdventurerSort { Rank, Copper }
 
     static readonly string[] BossTabNames = { "Aventureros", "Caja", "Gremio", "Pueblo", "Parcelas" };
@@ -128,6 +130,9 @@ public partial class GuildBootstrap
         GUILayout.Label("cerrar", UiTheme.WindowSmall, GUILayout.Height(rowH));
     }
 
+    const float BossCrestSize = 38f;
+    const int BossCrestPixels = 96;
+
     void DrawBossMenu()
     {
         if (!showBossMenu) return;
@@ -147,7 +152,16 @@ public partial class GuildBootstrap
         var area = new Rect((Screen.width - width) * 0.5f, (Screen.height - height) * 0.5f, width, height);
 
         GUILayout.BeginArea(area, pauseBoxStyle);
-        GUILayout.Label($"[ {guild.Name} · Oficina del Jefe ]", pauseTitleStyle);
+        var bossTitle = new GUIContent($"[ {guild.Name} · Oficina del Jefe ]");
+        GUILayout.Label(bossTitle, pauseTitleStyle);
+        if (Event.current.type == EventType.Repaint && guild.Crest != null)
+        {
+            // The guild's shield, beside the centred title.
+            var titleRect = GUILayoutUtility.GetLastRect();
+            float side = Mathf.Round(BossCrestSize * s), half = Mathf.Min(pauseTitleStyle.CalcSize(bossTitle).x, titleRect.width) * 0.5f;
+            float crestX = Mathf.Max(titleRect.x, titleRect.center.x - half - side - Mathf.Round(6f * s));
+            GUI.DrawTexture(new Rect(crestX, titleRect.center.y - side * 0.5f, side, side), CrestArt.Shield(guild.Crest, BossCrestPixels), ScaleMode.ScaleToFit);
+        }
         GUILayout.Space(Mathf.Round(8f * s));
 
         GUILayout.BeginHorizontal();
@@ -203,7 +217,7 @@ public partial class GuildBootstrap
             if (cmp != 0) return cmp;
             cmp = b.Level.CompareTo(a.Level);
             if (cmp != 0) return cmp;
-            return string.Compare(a.Name, b.Name, StringComparison.CurrentCulture);
+            return string.Compare(a.ShownName, b.ShownName, StringComparison.CurrentCulture);
         });
 
         if (selectedBossAdventurer != null && !guild.Adventurers.Contains(selectedBossAdventurer))
@@ -236,9 +250,9 @@ public partial class GuildBootstrap
             {
                 npcByData.TryGetValue(a, out var npc);
                 string marker = AdventurerLocationMarker(npc);
-                string line = $"{a.Name} · {DisplayText.ClassOf(a)} · {a.Rank}·nv {a.Level} · {marker}";
+                string line = $"{SpanishText.Polish(a.ShownName)} · {DisplayText.ClassOf(a)} · {a.Rank}·nv {a.Level} · {marker}";
                 GUI.contentColor = a == selectedBossAdventurer ? UiTheme.AccentColor : Color.white;
-                if (GUILayout.Button(line, bossListItemStyle))
+                if (UiTheme.FitButton(line, bossListItemStyle, Mathf.Ceil(bossListItemStyle.CalcSize(new GUIContent(line)).y)))
                 {
                     if (selectedBossAdventurer != a) ClearModerationUiState();
                     selectedBossAdventurer = a;
@@ -301,6 +315,26 @@ public partial class GuildBootstrap
         UiTheme.Figure("Recursos", guild.StockUnits == 1 ? "1 unidad" : $"{guild.StockUnits} unidades",
             guild.StockUnits > 0 ? $"≈{Currency.Format(guild.StockValue)} hoy" : null, body);
         GUILayout.EndHorizontal();
+
+        UiTheme.Block("Tu plata", body, accent);
+        UiTheme.Fact("Tus monedas", Currency.Format(guild.BossCopper), body, factW, UiTheme.Tone.Money);
+        UiTheme.Fact("Sueldo diario", $"{Currency.Format(guild.BossSalary)} de la Corona, al amanecer (rango {guild.Rank})", body, factW);
+        GUILayout.BeginHorizontal();
+        UiTheme.ButtonRowCell("Aportar a la caja", body, factW, btnH, UiTheme.Tone.Dim);
+        foreach (int amount in TillContributions)
+        {
+            bool can = guild.BossCopper >= amount;
+            GUI.enabled = can;
+            if (UiTheme.FitButton(Currency.Format(amount), can ? UiTheme.Button : UiTheme.ButtonOff, valueW / 2f, btnH) && guild.ContributeToTill(amount))
+            {
+                Log($"Aportaste {Currency.Format(amount)} a la caja del gremio", LogTab.Sales);
+                Save();
+            }
+            GUI.enabled = true;
+        }
+        GUILayout.FlexibleSpace();
+        GUILayout.EndHorizontal();
+        UiTheme.Note("Lo que aportás a la caja no se puede sacar.", body);
 
         UiTheme.Block("La Corona", body, accent);
         if (guild.ActiveCrownOrder is PriceEvent order)

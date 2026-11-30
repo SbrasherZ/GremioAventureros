@@ -384,13 +384,14 @@ public sealed partial class ArenaBootstrap
             float panelW = Mathf.Min(Mathf.Round(310f * s), w - margin * 2f);
             float innerW = panelW - UiTheme.Window.padding.horizontal;
             string body1 = "Clic izq.: golpe (clics seguidos: cadena de 3)\nMantener clic izq.: cargar pesado, soltar: golpear\n(cargando, un giro rápido del ratón a un lado o arriba:\nel pesado sale desde ese lado)\n(ballesta de repetición: mantener = ráfaga hasta vaciar el cargador)\nArco: clic der. mantenido tensa; tensado, clic izq.\ndispara (mantener: tiro cargado); una flecha por tensada\nBallesta: clic izq. dispara; se carga sola después, caminando lento\nN: cambiar de flechas o virotes\nClic der. mantenido: guardia (al alzarla: parry a pesados;\nno con arco ni ballesta)\nCon guardia y escudo, clic izq.: golpe de escudo\nEspacio + dirección: paso rápido (solo Espacio: atrás)\nShift mantenido: correr (gasta un poco de resistencia)\nCtrl izq. mantenido: sigilo\nX: descansar (W: levantarse, doble W: rápido)\nU: enfundar o desenfundar (enfundada, un clic la saca)\nF: arrastrar a un compañero caído (junto a una fogata despierta)\nWASD y ratón: moverse y mirar";
-            string body2 = (SkillsAvailable ? $"1-5: habilidades de {DisplayText.Of(preset ?? AdventurerClass.Warrior)}\n" : "") + "Alt + 1-8: armas (repetir: otra versión)\n1 espada y escudo · 2 dos armas · 3 a dos manos · 4 arco\n5 bastón · 6 ballesta de repetición · 7 varita y orbe\n8 grimorio y orbe\n"
+            string panelC = PracticeArena ? "\nC: personaje (nivel y estadísticas)" : "";
+            string body2 = (SkillsAvailable ? $"1-5: habilidades de {DisplayText.Of(preset ?? AdventurerClass.Warrior)}\n" : "") + (PracticeArena ? "Alt + 1-8: armas (repetir: otra versión)\n1 espada y escudo · 2 dos armas · 3 a dos manos · 4 arco\n5 bastón · 6 ballesta de repetición · 7 varita y orbe\n8 grimorio y orbe\n" : "")
                 + (InCrypt
-                    ? "E: subir por la escalera / abrir pasaje secreto\nT: antorcha" + (InStandaloneCrypt ? " · L: otra cripta (siguiente rareza)" : "") + "\nH: controles · Tab: números\nC: personaje (nivel y estadísticas)\nEsc: soltar el ratón · K: volver al gremio"
+                    ? "E: subir por la escalera / abrir pasaje secreto\nT: antorcha" + (InStandaloneCrypt ? " · L: otra cripta (siguiente rareza)" : "") + "\nH: controles · Tab: números" + panelC + "\nEsc: soltar el ratón · K: volver al gremio"
                     : InForestOuting
-                        ? "E: juntar / recoger · bajar en el mausoleo · volver al gremio\nJ: encargo de bosque · M: encargo de pradera (prueba)" + (ForestIsNight ? " · T: antorcha" : "") + "\nH: controles · Tab: números\nC: personaje (nivel y estadísticas)\nEsc: soltar el ratón · K: volver al gremio"
+                        ? "E: juntar / recoger · bajar en el mausoleo · volver al gremio\nJ: encargo de bosque · M: encargo de pradera (prueba)" + (ForestIsNight ? " · T: antorcha" : "") + "\nH: controles · Tab: números" + panelC + "\nEsc: soltar el ratón · K: volver al gremio"
                         : ActiveOuting != null
-                            ? "E: hoguera / cofre / núcleo / pasaje / minar veta\nT: antorcha · H: controles\nTab: números\nC: personaje (nivel y estadísticas)\nEsc: soltar el ratón · K: abandonar salida (vuelve al tablón)"
+                            ? "E: hoguera / cofre / núcleo / pasaje / minar veta\nT: antorcha · H: controles\nTab: números" + panelC + "\nEsc: soltar el ratón · K: abandonar salida (vuelve al tablón)"
                             : "F1 un slime · F2 tres slimes · F3 goblins\nF4 lobos · F5 mixta · G mixta nueva · F6 jefe · F7 chamán\nR: reiniciar oleada · Tab: números · H: controles\nV: duelo de aventureros (repetir: otro)\nB: Duelo con habilidades (repetir: otro)\nP: aliados · J: encargo de bosque · M: pradera (prueba) · L: cripta (prueba)\nC: personaje (nivel y estadísticas)\nEsc: soltar el ratón · K: volver al gremio");
 
             float titleH = UiTheme.WindowTitle.CalcHeight(new GUIContent("[ Controles ]"), innerW);
@@ -701,7 +702,7 @@ public sealed partial class ArenaBootstrap
 
         if (lastSkillKey >= 0 && lastSkillKey < count && Time.unscaledTime < lastSkillKeyUntil)
         {
-            string activeName = DisplayText.Skill(bar.Slots[lastSkillKey]);
+            string activeName = bar.Unchosen(lastSkillKey) ? "Habilidad por elegir" : DisplayText.Skill(bar.Slots[lastSkillKey]);
             var nameContent = new GUIContent(activeName);
             Vector2 nSize = pillTextStyle.CalcSize(nameContent);
             float nw = Mathf.Ceil(nSize.x) + Mathf.Round(12f * s);
@@ -749,7 +750,7 @@ public sealed partial class ArenaBootstrap
             GUI.matrix = prevMat;
 
             // Glyph or short abbreviation inside the diamond, unlock level when locked, or cooldown seconds when cooling down.
-            string centerText = !unlocked ? $"{recipe.Level}" : left > 0f ? $"{left:0.0}" : ShortSkillGlyph(recipe);
+            string centerText = !unlocked ? (Player.Stats.Level >= bar.SlotLevel(i) ? "?" : $"{bar.SlotLevel(i)}") : left > 0f ? $"{left:0.0}" : ShortSkillGlyph(recipe);
             GUI.color = new Color(0f, 0f, 0f, 0.85f * dim);
             GUI.Label(new Rect(sq.x + 1f, sq.y + 1f, sq.width, sq.height), centerText, pillTextStyle);
             GUI.color = !unlocked
@@ -761,7 +762,7 @@ public sealed partial class ArenaBootstrap
 
             // Cost in top-right corner of the diamond (or centred above when it also spends life).
             bool hasLifeCost = recipe.LifeShare > 0f;
-            string costText = hasLifeCost ? $"{recipe.Cost:0} · {recipe.LifeShare * 100f:0} % vida"
+            string costText = bar.Unchosen(i) ? "" : hasLifeCost ? $"{recipe.Cost:0} · {recipe.LifeShare * 100f:0} % vida"
                 : ki ? $"{recipe.Cost:0} ki"
                 : $"{recipe.Cost:0}";
             Color costCol = hasLifeCost ? new Color(1f, 0.55f, 0.55f, dim)
@@ -816,7 +817,8 @@ public sealed partial class ArenaBootstrap
             string state = StateTag(e);
             string carried = e.Spec.Species == Species.Goblin && e.Spec.Duelist == null ? DisplayText.Carried(e.Spec.Weapon) : "";
             string extra = string.IsNullOrEmpty(carried) ? "" : " " + carried;
-            string nameTag = e.Name + extra + (state != null ? $"\n{state}" : "");
+            string shown = outingCompanions.TryGetValue(e, out var who) ? who.WorldName : e.Name; // a companion: nothing before shaking hands
+            string nameTag = shown + extra + (state != null ? $"\n{state}" : "");
             float tw = Mathf.Round(240f * s), th = Mathf.Round(30f * s);
             GUI.color = new Color(0f, 0f, 0f, 0.8f);
             GUI.Label(new Rect(sx - tw * 0.5f + 1f, sy - bh * 0.5f - th - 1f, tw, th), nameTag, tagStyle);

@@ -207,7 +207,7 @@ namespace AdventurersGuild.Core.Tests
         }
 
         [Test]
-        public void TheBossOffersBreadAndTheTillIsPaid()
+        public void TheBossOffersBreadForHisOwnPurse()
         {
             var g = NewGuild(copper: 100);
             var npc = Add(g, "Mira", NeedsTuning.BreadPrice);
@@ -215,7 +215,7 @@ namespace AdventurersGuild.Core.Tests
             g.PlayerGear.AddResource(NeedsTuning.BreadId, 3);
             Assert.IsTrue(g.PlayerOffersBread(npc));
             Assert.AreEqual((1, 0, 2), (npc.Bread, npc.Copper, Pan(g)));
-            Assert.AreEqual((100 + NeedsTuning.BreadPrice, NeedsTuning.BreadPrice), (g.Copper, g.ShopIncomeToday));
+            Assert.AreEqual((NeedsTuning.BreadPrice, 100, 0), (g.BossCopper, g.Copper, g.ShopIncomeToday));
             Assert.IsFalse(g.PlayerOffersBread(npc), "cannot pay");
             npc.Copper = 500;
             npc.Bread = NeedsTuning.CarryBread;
@@ -317,8 +317,10 @@ namespace AdventurersGuild.Core.Tests
             Assert.IsFalse(g.ListResource(NeedsTuning.BreadId));
             Assert.IsFalse(g.IsSoldInShowcase(bread));
             g.Copper = 1000;
+            g.BossCopper = 2 * Guild.ShopSellPrice(bread);
             Assert.IsTrue(g.BossBuysAtShop(shop, bread, 2));
-            Assert.AreEqual(2, Pan(g));
+            Assert.AreEqual((2, 0, 1000), (Pan(g), g.BossCopper, g.Copper), "what goes to the backpack is paid with his own money");
+            Assert.IsFalse(g.BossBuysAtShop(shop, bread, 1));
             Assert.IsFalse(g.Stock.ContainsKey(NeedsTuning.BreadId));
             g.Stock[NeedsTuning.BreadId] = 4;
             Assert.AreEqual(0, g.SaleValue);

@@ -487,6 +487,8 @@ public partial class AdventurerFigure
 
     // Feet from the gait phase in the body's own frame; returns how far forward each thigh points (degrees), and sets the body's
     // height. Hips space, figure units.
+    float walkDrop; // m of body.localPosition that is the procedural step's bob: a clip brings its own
+
     (float left, float right) PlaceLegs()
     {
         float thigh = (HipY - KneeY) * legLength, shin = (KneeY - AnkleY) * legLength, stand = (HipY - AnkleY) * legLength;
@@ -510,6 +512,7 @@ public partial class AdventurerFigure
             float reach = (thigh + shin) * 0.995f;
             drop = Mathf.Max(drop, stand - lift - Mathf.Sqrt(Mathf.Max(0, reach * reach - off * off)));
         }
+        walkDrop = (drop - KneeRestBend * legLength) * scale;
         body.localPosition = new Vector3(0, -RootHeight - HipY * scale * (1 - legLength) - drop * scale, 0);
         var pitch = new float[2];
         for (int i = 0; i < 2; i++)

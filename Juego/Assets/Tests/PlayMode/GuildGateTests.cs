@@ -230,8 +230,8 @@ public class GuildGateTests : GuildSceneFixture
         var eligible = Npcs().Where(n => OutingRules.CanJoin(n.Data, mission, Game.Guild)).Take(2).ToArray();
         Assert.AreEqual(2, eligible.Length);
         // Names the generator cannot repeat: the reboot reseeds it, and a replacement could take a dead one's name.
-        eligible[0].Data.Name = "Prueba En Pie";
-        eligible[1].Data.Name = "Prueba Caído";
+        eligible[0].Data.Name = eligible[0].Data.Alias = "Prueba En Pie";
+        eligible[1].Data.Name = eligible[1].Data.Alias = "Prueba Caído";
         string standing = eligible[0].Data.Name, down = eligible[1].Data.Name;
         Game.Save();
 
@@ -398,12 +398,12 @@ public class GuildGateTests : GuildSceneFixture
         Assert.IsTrue(Game.ReturnSummaryOpen, "return summary should be open after returning from an outing");
         Assert.IsTrue(Game.ReturnSummaryHasCrownBlock, "return summary must show the Crown core block when haul holds the core");
         StringAssert.Contains("Núcleo entregado a la Corona", Game.ReturnSummaryText);
-        StringAssert.Contains(eligible[0].Data.Name, Game.ReturnSummaryText);
-        StringAssert.Contains(eligible[1].Data.Name, Game.ReturnSummaryText);
+        StringAssert.Contains(eligible[0].Data.ShownName, Game.ReturnSummaryText);
+        StringAssert.Contains(eligible[1].Data.ShownName, Game.ReturnSummaryText);
 
         Assert.AreEqual(expectedRepDelta, Game.Guild.Reputation - repBefore, "guild reputation/prestige must match the rules");
         int expectedCore = mission.Reward / 2;
-        Assert.AreEqual(expectedContractProfit + haul.Copper + expectedCore, Game.Guild.Copper - copperBefore, "guild copper must match contract profit plus haul copper plus the Crown's core payment");
+        Assert.AreEqual(expectedContractProfit + expectedCore, Game.Guild.Copper - copperBefore, "guild copper must match contract profit plus the Crown core payment; the haul copper is shared, never for the till");
         StringAssert.Contains("Pago de la Corona por el núcleo", Game.ReturnSummaryText);
 
         foreach (var member in outing.Party)

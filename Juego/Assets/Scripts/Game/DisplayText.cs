@@ -5,7 +5,7 @@ using AdventurersGuild.Core;
 public static class DisplayText
 {
     // Enum labels: kept exactly as the old Spanish enum names were printed.
-    static readonly string[] RarityNames = { "Comun", "PocoComun", "Raro", "Epico", "Legendario", "Mitico" };
+    static readonly string[] RarityNames = { "Común", "Poco común", "Raro", "Épico", "Legendario", "Mítico" };
     static readonly string[] ResultNames = { "Exito", "Fracaso", "Derrota", "Parcial" };
     static readonly string[] BuildingNames = { "Mesa", "Tablón de misiones", "Cristal de tasación", "Taberna", "Vitrina", "Mostrador de tienda" };
     static readonly string[] DifficultyNames = { "baja", "media", "alta" }; // indices from Guild.EstimateDifficulty
@@ -222,6 +222,15 @@ public static class DisplayText
     public static string Carried(GoblinWeapon w) => CarriedNames[(int)w];
     public static string Of(Status s) => StatusNames[(int)s];
     public static string Of(Buff b) => b switch { Buff.Might => "Fortaleza", Buff.Haste => "Celeridad", Buff.Guard => "Guardia", Buff.Flurry => "Frenesí", _ => "Bendición" };
+    // Element, cost and cooldown of a skill, for the inventory.
+    public static string SkillFacts(SkillRecipe r)
+    {
+        string element = r.Element != Element.None ? DamageOf(r.Element) : !r.Has(SkillEffectKind.Damage) ? null : r.Pure ? DamageOf(Element.None) : "el de tu arma";
+        string cost = r.Cost > 0 ? $"{r.Cost:0} de {(r.Resource == SkillResource.Mana ? "maná" : r.Resource == SkillResource.Ki ? "ki" : "vigor")}" : "gratis";
+        if (r.LifeShare > 0) cost += $" y {r.LifeShare * 100:0} % de tu vida";
+        return (element != null ? $"Elemento: {element} · " : "Sin daño · ") + $"Costo: {cost} · Espera: {r.Cooldown:0.#} s";
+    }
+
     public static string Skill(SkillRecipe r) => r.Id switch
     {
         "wide_slash" => "Tajo Ancho", "shoulder_charge" => "Embestida de Hombro", "war_cry" => "Aliento de Guerra",
@@ -365,7 +374,7 @@ public static class DisplayText
         return "";
     }
 
-    static readonly string[] TradeNames = { "Botica", "Curtiduría", "Herrería", "Comida" }; // Trade order
+    static readonly string[] TradeNames = { "Botica", "Curtiduría", "Herrería", "Comida", "Sastrería" }; // Trade order
     public static string Of(Trade t) => TradeNames[(int)t];
 
     static readonly string[] DistrictNames = { "barrio noble", "barrio medio", "barrio del borde" }; // District order
@@ -402,9 +411,18 @@ public static class DisplayText
         return text;
     }
 
+    // Gender and number of a weapon's noun: m, f, and in capitals when plural.
+    public static char WeaponForm(Weapon w)
+    {
+        var (_, feminine, plural) = TypeNames[(int)w.Type];
+        char form = feminine ? 'f' : 'm';
+        return plural ? char.ToUpperInvariant(form) : form;
+    }
+
     // e.g. "Sable de acero del viento", "Garras de mithril perforantes", or "«Valdris», espadón de mithril sagrado" from Legendary up.
     public static string WeaponName(Weapon w)
     {
+        if (w.Bare) return "Puños";
         var (noun, feminine, plural) = TypeNames[(int)w.Type];
         string name = $"{noun} de {MaterialNames[w.Material].ToLower()}";
         if (!Weapon.HasHiddenMagic(w) && w.NameEffect is int effect)

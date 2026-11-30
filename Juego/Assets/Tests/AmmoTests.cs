@@ -184,25 +184,25 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void TheShowcaseSellsThemAtTheUnitPriceUpToTheQuiver()
         {
-            var g = new Guild { Copper = 1000, Story = RealData(), Seed = 42, Day = 1 };
+            var g = new Guild { Copper = 1000, BossCopper = 1000, Story = RealData(), Seed = 42, Day = 1 };
             var utensils = g.ShowcaseItems(ShowcaseTab.Utensils).Select(r => r.Id).ToList();
             foreach (AmmoKind kind in System.Enum.GetValues(typeof(AmmoKind)))
                 foreach (var id in Ammo.Ids(kind)) CollectionAssert.Contains(utensils, id);
             var iron = g.Story.FindResource(IronArrow);
             Assert.AreEqual((6, 12), (g.ShowcaseCrownCost(iron), g.ShowcasePrice(iron)));
             Assert.IsTrue(g.BuyFromShowcase(iron, AmmoTuning.BundleSize));
-            Assert.AreEqual(1000 - 120, g.Copper, "the Boss pays the Crown's cost: twenty iron arrows, 120 copper");
+            Assert.AreEqual((1000 - 120, 1000), (g.BossCopper, g.Copper), "the Boss pays the Crown's cost: twenty iron arrows, 120 copper");
             Assert.AreEqual(20, g.PlayerGear.CountResource(IronArrow));
             Assert.IsTrue(g.BuyFromShowcase(WoodArrow, 40));
             Assert.IsFalse(g.BuyFromShowcase(WoodArrow, 1), "the quiver is full");
             Assert.IsTrue(g.BuyFromShowcase(WoodBolt, 20), "bolts are another quiver");
-            Assert.AreEqual(1000 - 120 - 80 - 40, g.Copper);
+            Assert.AreEqual((1000 - 120 - 80 - 40, 1000), (g.BossCopper, g.Copper));
 
-            // The storeroom's own first, the Crown for the rest.
-            var stocked = new Guild { Copper = 100, Story = RealData(), Seed = 42, Day = 1 };
+            // The storeroom's own first, paid to the guild; the Crown for the rest.
+            var stocked = new Guild { BossCopper = 100, Story = RealData(), Seed = 42, Day = 1 };
             stocked.Stock[WoodArrow] = 5;
             Assert.IsTrue(stocked.BuyFromShowcase(WoodArrow, 20));
-            Assert.AreEqual(100 - 30, stocked.Copper);
+            Assert.AreEqual((100 - 40, 10), (stocked.BossCopper, stocked.Copper));
             Assert.IsFalse(stocked.Stock.TryGetValue(WoodArrow, out int left) && left > 0);
         }
 
@@ -265,7 +265,7 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void TheChoiceIsSavedAndOlderSavesWithARangedWeaponGetForty()
         {
-            Assert.AreEqual(63, SaveFormat.Version);
+            Assert.AreEqual(69, SaveFormat.Version); // 69: who made a piece of armour, and the shops' own
             var g = new Guild();
             g.PlayerGear.AddResource(WoodArrow, 12);
             g.PlayerGear.AddResource(IronArrow, 7);

@@ -103,7 +103,7 @@ public class LongGameTests : GuildSceneFixture
                 for (; logRead < Log.Count; logRead++)
                 {
                     string line = Log[logRead];
-                    if (line.Contains(" compró ") && (line.Contains(" pan a ") || line.Contains(" panes a "))) sawBreadPurchase = true; // from a cook or a shop
+                    if (line.Contains(" compró ") && (line.Contains(" pan a") || line.Contains(" panes a"))) sawBreadPurchase = true; // from a cook or a shop
                     if (line.Contains("compró la parcela")) sawPlotPurchase = true;
                     if (line.Contains(" murió en ")) deaths++;
                 }

@@ -291,6 +291,7 @@ public sealed partial class FirstPersonRig : MonoBehaviour
 
     void Hold(Weapon w, int hand)
     {
+        if (w.Bare) return; // the body's own fists, nothing on them
         var model = WeaponModel.Create(w);
         var t = model.transform;
         var b = Bounds(model);

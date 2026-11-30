@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace AdventurersGuild.Core
 {
-    public enum Trade { Apothecary, Tanner, Smith, Food }
+    public enum Trade { Apothecary, Tanner, Smith, Food, Tailor }
 
     public sealed class CraftRecipe
     {
@@ -153,9 +153,16 @@ namespace AdventurersGuild.Core
 
         public static Trade TradeOf(string ownerName) => (Trade)(SaveFormat.StableHash(ownerName) % 3);
 
-        // An NPC cook opens a food shop; everyone else (the player's character too) keeps the trade of their name.
+        // An NPC opens the shop of its job; everyone else (the player's character too) keeps the trade of their name.
         public static Trade TradeOf(Adventurer owner) =>
-            owner?.PrimaryMainJob == MainJob.Cook && !IsPlayerViewerId(owner.ViewerId) ? Trade.Food : TradeOf(owner?.Name);
+            owner == null || IsPlayerViewerId(owner.ViewerId) ? TradeOf(owner?.Name) : owner.PrimaryMainJob switch
+            {
+                MainJob.Cook => Trade.Food,
+                MainJob.Blacksmith => Trade.Smith,
+                MainJob.Tanner => Trade.Tanner,
+                MainJob.Tailor => Trade.Tailor,
+                _ => TradeOf(owner.Name),
+            };
 
         static bool IsOwnInput(Home shop, string id)
         {
@@ -163,6 +170,9 @@ namespace AdventurersGuild.Core
                 if (r.Trade == shop.Trade)
                     foreach (var (input, _) in r.Inputs)
                         if (input == id) return true;
+            if (shop.Owner?.MainJobLevel(JobOf(shop.Trade)) > 0)
+                foreach (var r in ArmourRecipes)
+                    if (r.Job == JobOf(shop.Trade) && r.Uses(id)) return true;
             return false;
         }
 
@@ -278,40 +288,9 @@ namespace AdventurersGuild.Core
             }
             else if (Story?.FindResource(recipe.ProductId) == null) return false;
 
-            int depositTotal = shop.ShopStock.Values.Sum();
-            int fromDepositTotal = 0;
-            int buyCost = 0;
-            var plan = new List<(string id, int fromDeposit, int fromGuild)>(recipe.Inputs.Count);
-            foreach (var (id, need) in recipe.Inputs)
-            {
-                var inputRes = Story?.FindResource(id);
-                if (inputRes == null) return false;
-                int inDeposit = shop.ShopStock.TryGetValue(id, out int d) ? d : 0;
-                int fromDeposit = Math.Min(need, inDeposit);
-                int missing = need - fromDeposit;
-                if (missing > 0)
-                {
-                    int inGuild = Stock.TryGetValue(id, out int g) ? g : 0;
-                    if (inGuild < missing) return false;
-                    buyCost += missing * Kingdoms.ApplySalePrice(Kingdom, DefaultStallPrice(inputRes));
-                }
-                fromDepositTotal += fromDeposit;
-                plan.Add((id, fromDeposit, missing));
-            }
-            if (recipe.WeaponRarity == null && depositTotal - fromDepositTotal + 1 > ShopStockCap) return false;
-            if (buyCost > 0 && (shop.Owner.Copper < buyCost || !CanComfortablyPay(shop.Owner, buyCost))) return false;
-
-            foreach (var (id, fromDeposit, fromGuild) in plan)
-            {
-                if (fromDeposit > 0) Take(shop.ShopStock, id, fromDeposit);
-                if (fromGuild > 0) Take(Stock, id, fromGuild);
-            }
-            if (buyCost > 0)
-            {
-                shop.Owner.Copper -= buyCost;
-                Copper += buyCost;
-                ShopIncomeToday += buyCost;
-            }
+            if (!(SuppliesFor(shop, recipe.Inputs) is ShopSupplies supplies)) return false;
+            if (recipe.WeaponRarity == null && shop.ShopStock.Values.Sum() - supplies.FromDeposit + 1 > ShopStockCap) return false;
+            TakeSupplies(shop, supplies);
             if (recipe.WeaponRarity is Rarity weaponRarity)
             {
                 var family = AllWeaponFamilies[rng.Next(AllWeaponFamilies.Length)];
@@ -320,6 +299,49 @@ namespace AdventurersGuild.Core
             else
                 Add(shop.ShopStock, recipe.ProductId, 1);
             return true;
+        }
+
+        // Where a shop takes the materials of one product from, and what it owes the guild for its part.
+        sealed class ShopSupplies
+        {
+            public readonly List<(string id, int fromDeposit, int fromGuild)> Plan = new List<(string, int, int)>();
+            public int FromDeposit, BuyCost;
+        }
+
+        // The deposit first, the guild's Stock at DefaultStallPrice for the rest. Null: missing, or the owner cannot comfortably pay.
+        ShopSupplies SuppliesFor(Home shop, IReadOnlyList<(string resourceId, int units)> inputs)
+        {
+            var s = new ShopSupplies();
+            foreach (var (id, need) in inputs)
+            {
+                var inputRes = Story?.FindResource(id);
+                if (inputRes == null) return null;
+                int inDeposit = shop.ShopStock.TryGetValue(id, out int d) ? d : 0;
+                int fromDeposit = Math.Min(need, inDeposit);
+                int missing = need - fromDeposit;
+                if (missing > 0)
+                {
+                    int inGuild = Stock.TryGetValue(id, out int g) ? g : 0;
+                    if (inGuild < missing) return null;
+                    s.BuyCost += missing * Kingdoms.ApplySalePrice(Kingdom, DefaultStallPrice(inputRes));
+                }
+                s.FromDeposit += fromDeposit;
+                s.Plan.Add((id, fromDeposit, missing));
+            }
+            return s.BuyCost > 0 && (shop.Owner.Copper < s.BuyCost || !CanComfortablyPay(shop.Owner, s.BuyCost)) ? null : s;
+        }
+
+        void TakeSupplies(Home shop, ShopSupplies s)
+        {
+            foreach (var (id, fromDeposit, fromGuild) in s.Plan)
+            {
+                if (fromDeposit > 0) Take(shop.ShopStock, id, fromDeposit);
+                if (fromGuild > 0) Take(Stock, id, fromGuild);
+            }
+            if (s.BuyCost <= 0) return;
+            shop.Owner.Copper -= s.BuyCost;
+            Copper += s.BuyCost;
+            ShopIncomeToday += s.BuyCost;
         }
 
         // Buys needed crafted goods from other adventurers' shop sale lists at ShopSellPrice when the buyer can comfortably pay.
@@ -380,7 +402,7 @@ namespace AdventurersGuild.Core
             AddPart(antidotes, AntidoteId);
             AddPart(bigPacks, BigPackId);
             string bought = parts.Count <= 1 ? parts[0] : string.Join(", ", parts.Take(parts.Count - 1)) + " y " + parts[parts.Count - 1];
-            return $"{buyer.Name} compró {bought} por {Currency.Format(spent)}";
+            return $"{buyer.ShownName} compró {bought} por {Currency.Format(spent)}";
         }
     }
 }

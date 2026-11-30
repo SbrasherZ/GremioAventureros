@@ -89,11 +89,14 @@ public partial class GuildBootstrap
         hallTaken.Clear();
         hallSeed = seed;
         HasHallSeed = true;
-        style = FurnitureStyle.FromSeed(seed);
+        if (guild != null) guild.Crest ??= Crest.FromSeed(seed);
+        CrestArt.Guild = guild?.Crest ?? Crest.FromSeed(seed);
+        style = FurnitureStyle.FromSeed(seed, CrestArt.Guild);
         var townPlan = TownPlan.Generate(seed);
         activeTownPlan = townPlan;
         ApplyRoadAndGatePlan(townPlan);
-        hall = GuildHall.Build(GuildPlan.Starting(), seed, hallTaken, guild?.OpenContracts ?? -1);
+        hall = GuildHall.Build(GuildPlan.Starting(), seed, hallTaken, guild?.OpenContracts ?? -1, CrestArt.Guild);
+        ResetHallDoor();
         if (guild != null)
         {
             var rows = ContractList.Build(guild);
@@ -245,7 +248,7 @@ public partial class GuildBootstrap
             {
                 aimedHome.Seed = NextHomeSeed(aimedHome.Seed);
                 Log(aimedHome.Owner != null
-                    ? $"El Jefe cambió el estilo de la casa de {aimedHome.Owner.Name}"
+                    ? $"El Jefe cambió el estilo de la casa de {aimedHome.Owner.ShownName}"
                     : $"El Jefe cambió el estilo de la casa en la parcela {aimedHome.Plot + 1}", LogTab.Town, aimedHome.Owner);
                 RefreshTown();
                 Save();

@@ -25,12 +25,40 @@ public static class GearText
     // Indexed by [GearSlot, Armour] in order: Cloth, Leather, Mail, Plate.
     static readonly string[,] ArmourBaseNames =
     {
-        { "Capucha", "Gorro de cuero", "Almófar", "Yelmo" },                       // Head
+        { "Sombrero", "Gorro de cuero", "Almófar", "Yelmo" },                       // Head
         { "Túnica", "Jubón de cuero", "Cota de malla", "Peto" },                   // Chest
         { "Guantes de tela", "Guantes de cuero", "Mitones de malla", "Manoplas" }, // Hands
         { "Pantalón de tela", "Calzas de cuero", "Calzas de malla", "Musleras" },  // Legs
         { "Zapatillas", "Botas de cuero", "Botas de malla", "Escarpes" },          // Feet
     };
+
+    // Gender and number of the names above, by the same indices: m, f, and in capitals when plural.
+    static readonly string[] ArmourNameForms = { "mmmm", "fmfm", "MMMF", "mFFF", "FFFM" };
+
+    static char Form(GearItem piece) => ArmourNameForms[(int)piece.Slot][(int)piece.Weight];
+    static string Pronoun(char form) => form switch { 'f' => "la", 'M' => "los", 'F' => "las", _ => "lo" };
+    public static string ArmourPronoun(GearItem piece) => Pronoun(Form(piece));
+
+    // "un peto de hierro (Común)", "una túnica (Común)", "unas botas de cuero (Raro)".
+    public static string ArmourPhrase(GearItem piece)
+    {
+        string name = Name(piece), rarity = $"({DisplayText.Of(piece.Rarity)})";
+        string article = Form(piece) switch { 'f' => "una", 'M' => "unos", 'F' => "unas", _ => "un" };
+        return $"{article} {char.ToLower(name[0])}{name.Substring(1)}" + (name.EndsWith(rarity) ? "" : " " + rarity);
+    }
+
+    // What an adventurer did with what it came back with, without its name: "encontró un peto de hierro (Común) y se lo puso".
+    public static string FoundPhrase(Adventurer a, GearItem piece)
+    {
+        string it = ArmourPronoun(piece);
+        return $"encontró {ArmourPhrase(piece)} y " + (a.Armour[(int)piece.Slot] == piece ? $"se {it} puso" : $"{it} dejó para vender");
+    }
+
+    public static string FoundPhrase(Adventurer a, Weapon w)
+    {
+        string it = Pronoun(DisplayText.WeaponForm(w));
+        return $"encontró {DisplayText.WeaponName(w)} ({DisplayText.Of(w.Rarity)}) y {it} " + (a.MainHand == w || a.OffHand == w ? "equipó" : "dejó para vender");
+    }
 
     static readonly string[] WeightNames = { "Ligera", "Ligera", "Media", "Pesada" };
     static readonly string[] SlotNames = { "Cabeza", "Torso", "Manos", "Piernas", "Pies", "Medias", "Guantes" };
@@ -161,6 +189,7 @@ public static class GearText
             {
                 string line = BaseStatLine(item);
                 if (!string.IsNullOrEmpty(line)) yield return line;
+                if (MakerLine(item) is string maker && maker != "") yield return maker;
                 break;
             }
             case GearKind.Garment:
@@ -168,6 +197,10 @@ public static class GearText
                 break;
         }
     }
+
+    // Armour somebody made: who. Empty when it was found or comes from the Crown.
+    public static string MakerLine(GearItem item) =>
+        string.IsNullOrEmpty(item?.Maker) ? "" : SpanishText.Polish($"La hizo {item.Maker}");
 
     public const string HiddenMagicText = "Efectos mágicos sin identificar (hace falta tasarla)";
 

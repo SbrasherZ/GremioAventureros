@@ -104,17 +104,18 @@ FALDON = dict(
     bottom=0.55,                # world z of the panel bottom edge (m)
     flare=0.012,                # outward radial flare from top (0) to bottom (1) (m)
     ease=0.006,                 # radial clearance over the hanging hull (m)
+    tucked=0.055,               # under this far below the top edge it lies flat against the hull, inside the sash band
+    tucked_ease=0.0015,         # clearance there (m): with ease + gathers it came out through the sash in stripes
     back=True,                  # whether to build a rear panel at t = 180 deg in addition to t = 0
     bottom_kind="straight",     # bottom outline shape (PANEL_BOTTOMS)
     drop=0.045,                 # vertical shaping depth for non-straight bottom outlines (m)
     tuck=0.005,                 # how far below peto bottom bot(t) the panel top edge starts (m)
-    front_follow=0.9,           # UpperLeg weight share at the bottom of each front half (its own side's leg)
-    back_follow=0.8,            # same for the back halves (sitting: they fold under the thighs, as cloth sat on)
-    slit_overlap=0.008,         # the two halves of a panel overlap this much at the centre slit (m)
-    slit_step=0.0035,           # the +X half sits this much further out where they overlap (no z-fight) (m)
+    front_follow=0.9,           # UpperLeg weight share at the bottom sides of the front panel (its own side's leg)
+    back_follow=0.8,            # same for the back panel (sitting: it folds under the thighs, as cloth sat on)
+    centre=0.03,                # m to each side of the centre over which the thigh share goes from one leg to the other
     ramp=0.40,                  # top fraction of panel height over which Hips ramps to leg follow
     folds=0.016,                # depth of the vertical drape folds at the hem (m); 5 mm still read as an apron
-    fold_top=0.25,              # share of that depth already at the top edge (cloth gathered under the sash)
+    fold_top=0.25,              # share of that depth already where it comes out from under the sash (gathered)
     fold_n=6.0,                 # folds across the whole panel (both halves)
     fold_phase=0.0,             # shifts the folds sideways (variants)
     hem=(0.0015, 0.004),        # rolled hem lip on sides and bottom: (normal lift, outward extension) (m)
@@ -127,7 +128,7 @@ NG = dict(
     knot_rings=10,              # latitudinal rings of the squashed knot UV sphere
     tail_cols=12,               # columns across each sash tail strip (resolves v/ragged cuts)
     tail_rows=20,               # rows along each sash tail strip
-    panel_cols=60,              # columns across each skirt panel (both halves; resolves the folds)
+    panel_cols=60,              # columns across each skirt panel (resolves the folds)
     panel_rows=24,              # rows down each skirt panel
 )
 
@@ -393,32 +394,29 @@ def panel_skirt(C, edge, st, mats):
             a = math.pi * st["fold_n"] * (u + 1.0) + st["fold_phase"]
             f = 0.5 + 0.5 * (0.65 * math.sin(a) + 0.35 * math.sin(2.3 * a + 1.7))
             pleat = st["folds"] * f * (st["fold_top"] + (1.0 - st["fold_top"]) * v)
-            return e + flare * v + pleat
+            out = al.smooth((bot(t) - st["tuck"] - z - 0.5 * st["tucked"]) / (0.5 * st["tucked"]))
+            return st["tucked_ease"] + (e - st["tucked_ease"] + flare * v + pleat) * out
 
         span_z = max(0.05, zt_c - st["bottom"])
         ramp_z = st["ramp"] * span_z
-        ov = 0.5 * st["slit_overlap"] / r_top
-        # split in two halves at the centre, each following its own thigh: one whole panel between
-        # the legs is crossed by the forward thigh when walking (about 500 verts inside the body)
-        for side, (t0, t1) in ((-1, (tc - ht, tc + ov)), (1, (tc - ov, tc + ht))):
-            x_sign = math.sin(0.5 * (t0 + t1))
-            bone = "LeftUpperLeg" if x_sign > 0 else "RightUpperLeg"
-            step = st["slit_step"] if x_sign > 0 else 0.0
-            half_push = (lambda t, z, v, f=push, k=step: f(t, z, v) + k)
-            bm, rows = ab.grid(C, t0, t1, NG["panel_cols"] // 2, lo, hi, NG["panel_rows"], half_push)
-            pp.outward(bm, C.origin(0.0, 0.5 * (zt_c + st["bottom"])))
-            roll = pm.ROLL
-            pm.ROLL = st["hem"]
-            ab.rim(bm, rows["hi"])
-            pm.ROLL = roll
+        # one closed panel (book 19: in Unity two halves open in a dark slit at the centre); each side follows its
+        # own thigh and the middle both (on Hips alone it stayed behind in the lap when sitting)
+        bm, rows = ab.grid(C, tc - ht, tc + ht, NG["panel_cols"], lo, hi, NG["panel_rows"], push)
+        pp.outward(bm, C.origin(0.0, 0.5 * (zt_c + st["bottom"])))
+        roll = pm.ROLL
+        pm.ROLL = st["hem"]
+        ab.rim(bm, rows["hi"])
+        pm.ROLL = roll
 
-            def panel_w(co, z0=zt_c, rz=ramp_z, fl=follow, b=bone):
-                s_ = fl * al.smooth((z0 - co.z) / max(1e-4, rz))
-                return {"Hips": 1.0 - s_, b: s_} if s_ > 1e-4 else {"Hips": 1.0}
+        def panel_w(co, z0=zt_c, rz=ramp_z, fl=follow):
+            s_ = fl * al.smooth((z0 - co.z) / max(1e-4, rz))
+            left = al.smooth(0.5 + 0.5 * co.x / st["centre"])
+            w = {"Hips": 1.0 - s_, "LeftUpperLeg": s_ * left, "RightUpperLeg": s_ * (1.0 - left)}
+            return {b: x for b, x in w.items() if x > 1e-4}
 
-            ob = ab.obj(bm, "%s_%d" % (pname, side), mats, panel_w)
-            freedom(ob, lambda co, z0=zt_c, sz=span_z: al.smooth((z0 - co.z) / sz))
-            parts.append(ob)
+        ob = ab.obj(bm, pname, mats, panel_w)
+        freedom(ob, lambda co, z0=zt_c, sz=span_z: al.smooth((z0 - co.z) / sz))
+        parts.append(ob)
 
     return parts
 

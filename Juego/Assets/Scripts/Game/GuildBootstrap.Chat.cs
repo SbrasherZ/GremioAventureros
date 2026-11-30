@@ -145,7 +145,7 @@ public partial class GuildBootstrap
         else if (command == ChatCommand.Balloon) Balloon(userId, name, argument, npc);
         else if (command == ChatCommand.Plot) Reply(name, PlotCommand(npc.Data)); // paperwork at any time: nobody has to walk
         else if (command == ChatCommand.Style) Reply(name, StyleCommand(npc.Data));
-        else if (npc.Current is not (State.Idle or State.Home or State.ToHome)) Reply(name, $"{npc.Data.Name} {Doing(npc)}: espera a que termine");
+        else if (npc.Current is not (State.Idle or State.Home or State.ToHome or State.AskingPlot)) Reply(name, $"{npc.Data.ShownName} {Doing(npc)}: espera a que termine");
         else if (command == ChatCommand.Request) Request(name, argument, npc);
         else
         {
@@ -198,7 +198,7 @@ public partial class GuildBootstrap
                 return;
             }
             if (TryRenameViewer(target, newNameRaw, out string error))
-                Reply(modName, $"ahora se llama {target.Name}");
+                Reply(modName, $"ahora se llama {target.ShownName}");
             else
                 Reply(modName, error);
         }
@@ -307,7 +307,7 @@ public partial class GuildBootstrap
         for (int i = 0; i < log.Count; i++)
             log[i] = ActivityLog.ReplaceWholeWord(log[i], oldName, shown);
         for (int i = 0; i < logToasts.Count; i++)
-            logToasts[i] = (ActivityLog.ReplaceWholeWord(logToasts[i].text, oldName, shown), logToasts[i].until);
+            logToasts[i] = (ActivityLog.ReplaceWholeWord(logToasts[i].text, oldName, shown), logToasts[i].until, logToasts[i].tint);
         for (int i = 0; i < reports.Count; i++)
             reports[i] = ActivityLog.ReplaceWholeWord(reports[i], oldName, shown);
     }
@@ -323,7 +323,7 @@ public partial class GuildBootstrap
             ? "va al tablón a hacer su pedido (tu mensaje no se pudo mostrar)"
             : "va al tablón a hacer su pedido";
         Reply(name, reply);
-        if (clean != null) Log($"{npc.Data.Name} pide una mazmorra: «{clean}»", actor: npc.Data);
+        if (clean != null) Log($"{npc.Data.ShownName} pide una mazmorra: «{clean}»", actor: npc.Data);
     }
 
     void Balloon(string userId, string name, string argument, AdventurerNpc npc)
@@ -347,13 +347,18 @@ public partial class GuildBootstrap
         }
         lastBalloon[userId] = Time.time;
         ShowBubble(npc, clean, BalloonSeconds, ViewerBubbleColor(userId), BalloonBubbleWidth, viewerBalloon: true);
-        Log($"{npc.Data.Name} dice: «{clean}»", actor: npc.Data);
+        Log($"{npc.Data.ShownName} dice: «{clean}»", actor: npc.Data);
     }
 
     void Summon(string userId, string name, string argument, AdventurerNpc existing)
     {
         if (bannedViewerIds.Contains(userId)) { Reply(name, "el Jefe te quitó del gremio"); return; }
         if (existing != null) { Reply(name, Status(existing)); return; }
+        if (!ChatCommands.MaySummon(GameSettings.SummonSubscribersOnly, ChatSource.IsModerator(userId), ChatSource.IsSubscriber(userId)))
+        {
+            Reply(name, "por ahora solo los suscriptores del canal pueden invocar");
+            return;
+        }
         if (pendingSummons.Exists(p => p.userId == userId)) { Reply(name, "ya estás en la cola de invocación"); return; }
         if (FullOfViewers) { Reply(name, GuildFull); return; }
         if (pendingSummons.Count >= MaxPendingSummons) { Reply(name, "la cola de invocación está llena; prueba más tarde"); return; }
@@ -408,21 +413,22 @@ public partial class GuildBootstrap
         return pick;
     }
 
-    // The retiring NPC leaves its weapons in the guild storage (the Boss can sell them) and takes its own copper home.
+    // The retiring NPC leaves its weapons and armour in the guild storage (the Boss can sell them) and takes its own copper home.
     void Retire(AdventurerNpc npc, string newcomer)
     {
         if (!npc) return;
         var a = npc.Data;
-        var left = new List<Weapon>();
-        foreach (var w in new[] { a.MainHand, a.OffHand }) if (w != null) left.Add(w);
+        var left = new List<string>();
+        foreach (var w in new[] { a.MainHand, a.OffHand }) if (w != null) left.Add(DisplayText.WeaponName(w));
+        foreach (var piece in a.Armour) if (piece != null) left.Add(GearText.Name(piece));
         RemoveAdventurerNpc(a, npc, depositWeapons: true, walkOut: false, alreadyRemovedFromGuild: false);
-        Log($"{a.Name} vuelve a su mundo para dejar sitio a {newcomer}"
-            + (left.Count > 0 ? $"; deja {string.Join(" y ", left.ConvertAll(DisplayText.WeaponName))} en el almacén" : "")
+        Log($"{a.ShownName} vuelve a su mundo para dejar sitio a {newcomer}"
+            + (left.Count > 0 ? $"; deja {string.Join(" y ", left)} en el almacén" : "")
             + (a.Copper > 0 ? $"; se lleva sus {Currency.Format(a.Copper)}" : ""), actor: a);
     }
 
     string Status(AdventurerNpc n) =>
-        $"ya tienes a {n.Data.Name}: {DisplayText.ClassOf(n.Data)} de rango {n.Data.Rank}, nivel {n.Data.Level}{(n.Data.IsHero ? ", Héroe" : "")}"
+        $"ya tienes a {n.Data.ShownName}: {DisplayText.ClassOf(n.Data)} de rango {n.Data.Rank}, nivel {n.Data.Level}{(n.Data.IsHero ? ", Héroe" : "")}"
         + $"{TraitList(n.Data, " ({0})")}; {Doing(n)}; tiene {Currency.Format(n.Data.Copper)}; {HomeStatus(n.Data)}";
 
     static string Doing(AdventurerNpc n) => n.Current switch
@@ -438,19 +444,19 @@ public partial class GuildBootstrap
         State.Home => "duerme",
         State.Escorting => "te acompaña en tu grupo",
         State.Strolling => "pasea por el pueblo",
-        State.AskingPlot => "pide una parcela en el mostrador",
+        State.AskingPlot => "espera en el Mostrador de Tienda",
         State.Gathering => "charla en la plaza",
         _ => "vuelve al salón",
     };
 
     // One message per return: the result, whatever changed for them, and the narrated report when there is one.
-    void ReportToViewer(Adventurer a, Mission m, MissionResult result, int levelBefore, Rank rankBefore, Weapon found, string story)
+    void ReportToViewer(Adventurer a, Mission m, MissionResult result, int levelBefore, Rank rankBefore, string found, string story)
     {
         if (!Guild.IsChatViewer(a)) return;
         string text = $"«{m.Name}»: {DisplayText.Of(result)}";
         if (a.Rank > rankBefore) text += $"; asciende a rango {a.Rank}";
         else if (a.Level > levelBefore) text += $"; sube a nivel {a.Level}" + (a.IsHero ? ": ¡ahora es Héroe!" : "");
-        if (found != null) text += $"; halló {DisplayText.WeaponName(found)} [{DisplayText.Of(found.Rarity)}]";
+        if (found != null) text += $"; {found}";
         if (story != null) text += $". {story}";
         TellViewer(a, text);
         EnqueueViewerReturnNotice(a, m, result, levelBefore, rankBefore);
@@ -474,7 +480,7 @@ public partial class GuildBootstrap
     void EnqueueViewerReturnNotice(Adventurer a, Mission m, MissionResult result, int levelBefore, Rank rankBefore)
     {
         if (!Guild.IsChatViewer(a) || m == null) return;
-        string text = $"{a.Name} volvió: {NoticeResultText(result)} · «{m.Name}»";
+        string text = $"{a.ShownName} volvió: {NoticeResultText(result)} · «{m.Name}»";
         if (a.Rank > rankBefore) text += $" · asciende a rango {a.Rank}";
         else if (a.Level > levelBefore) text += $" · subió a nivel {a.Level}" + (a.IsHero ? " (¡Héroe!)" : "");
         EnqueueViewerNotice(a, text, isDeath: false);
@@ -483,7 +489,7 @@ public partial class GuildBootstrap
     void EnqueueViewerDeathNotice(Adventurer a, Mission m)
     {
         if (!Guild.IsChatViewer(a) || m == null) return;
-        EnqueueViewerNotice(a, $"{a.Name} murió en «{m.Name}»", isDeath: true);
+        EnqueueViewerNotice(a, $"{a.ShownName} murió en «{m.Name}»", isDeath: true);
     }
 
     void EnqueueViewerNotice(Adventurer subject, string text, bool isDeath)
@@ -652,7 +658,7 @@ public partial class GuildBootstrap
 
         GUILayout.BeginArea(area, UiTheme.Window);
         GUILayout.Label("CHAT SIMULADO (F2: cerrar)", UiTheme.WindowTitle);
-        GUILayout.Label("Escribe «usuario: !comando», p. ej. «pepe: !invocar guerrero» (jefe/mod = moderador).\nComandos: !invocar, !mision, !grupo, !pedido, !parcela, !estilo, !globo, !quitar, !renombrar, !globos", UiTheme.WindowSmall);
+        GUILayout.Label("Escribe «usuario: !comando», p. ej. «pepe: !invocar guerrero» (jefe/mod = moderador, sub = suscriptor).\nComandos: !invocar, !mision, !grupo, !pedido, !parcela, !estilo, !globo, !quitar, !renombrar, !globos", UiTheme.WindowSmall);
         chatScroll = GUILayout.BeginScrollView(chatScroll, GUILayout.ExpandHeight(true));
         for (int i = Mathf.Max(0, chat.Lines.Count - 20); i < chat.Lines.Count; i++)
             GUILayout.Label(chat.Lines[i], UiTheme.WindowSmall);

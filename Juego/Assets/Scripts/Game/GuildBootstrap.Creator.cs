@@ -17,7 +17,7 @@ public partial class GuildBootstrap
     const float CreatorControlButtonHeight = 28f;
     const float CreatorArrowButtonWidth = 34f;
     const float CreatorBottomButtonHeight = 38f;
-    const float CreatorNameFieldWidth = 180f;
+    const float CreatorNameFieldWidth = 150f, CreatorNameBarHeight = 58f, CreatorRollButtonWidth = 84f;
     const float CreatorSexButtonWidth = 84f;
     const float CreatorActionButtonWidth = 116f;
     const float CreatorCreateButtonWidth = 152f;
@@ -28,7 +28,7 @@ public partial class GuildBootstrap
     const float CreatorPreviewNoticeWidth = 340f;
     const float CreatorPreviewNoticeHeight = 28f;
     const float CreatorPreviewBottomOffset = 10f;
-    const int CreatorMaxNameLength = 20;
+    const int CreatorMaxNameLength = 20; // name and surname; the alias has AliasGen.MaxLength
     const int CreatorSliderMin = 0;
     const int CreatorSliderMax = 100;
     const int CreatorSliderDefault = 50;
@@ -583,7 +583,7 @@ public partial class GuildBootstrap
     public void ConfirmCreateCharacterForTest(string name)
     {
         if (!showCreator || draftLook == null) return;
-        draftLook.Name = name;
+        FillDraftNamesForTest(name);
         ConfirmCreateCharacter();
         if (showKingdomMenu) ConfirmKingdomChoice();
     }
@@ -592,18 +592,39 @@ public partial class GuildBootstrap
     public void ConfirmCreatorOnlyForTest(string name)
     {
         if (!showCreator || draftLook == null) return;
-        draftLook.Name = name;
+        FillDraftNamesForTest(name);
         ConfirmCreateCharacter();
     }
 
+    // The test hooks give the name; the surname and the alias, when the test did not set them, at random.
+    void FillDraftNamesForTest(string name)
+    {
+        draftLook.Name = name;
+        if (string.IsNullOrWhiteSpace(draftLook.Surname)) RollDraftSurname();
+        if (string.IsNullOrWhiteSpace(draftLook.Alias)) RollDraftAlias();
+    }
+
+    void RollDraftName() => draftLook.Name = NameGen.Make(rng, draftLook.Female ? Gender.Female : Gender.Male);
+    void RollDraftSurname() => draftLook.Surname = NameGen.Surname(rng);
+    void RollDraftAlias() => draftLook.Alias = AliasGen.Make(rng, draftLook.Female ? Gender.Female : Gender.Male, null, null, KingdomId.None);
+
+    // What stops the character from being created, or null.
+    string DraftNameProblem() =>
+        string.IsNullOrWhiteSpace(draftLook?.Name) ? "Falta el nombre"
+        : string.IsNullOrWhiteSpace(draftLook.Surname) ? "Falta el apellido"
+        : string.IsNullOrWhiteSpace(draftLook.Alias) ? "Falta el apodo"
+        : draftLook.Name.Length > CreatorMaxNameLength || draftLook.Surname.Length > CreatorMaxNameLength || draftLook.Alias.Length > AliasGen.MaxLength ? "Nombre demasiado largo"
+        : null;
+
     void ConfirmCreateCharacter()
     {
-        string trimmed = draftLook?.Name?.Trim() ?? "";
-        if (trimmed.Length == 0) return;
+        if (DraftNameProblem() != null) return;
 
         var finalLook = new CharacterLook
         {
-            Name = trimmed,
+            Name = draftLook.Name.Trim(),
+            Surname = draftLook.Surname.Trim(),
+            Alias = draftLook.Alias.Trim(),
             Female = draftLook.Female,
             Values = new Dictionary<string, int>(draftLook.Values, StringComparer.Ordinal),
         };
@@ -643,14 +664,16 @@ public partial class GuildBootstrap
         float s = UiTheme.Scale;
         float margin = Mathf.Round(CreatorMargin * s);
         float bottomH = Mathf.Round(CreatorBottomHeight * s);
-        float contentMaxH = Mathf.Max(200f, Screen.height - bottomH - margin * 3f);
+        float belowH = bottomH + Mathf.Round(CreatorNameBarHeight * s); // the buttons' bar and the names' over it
+        float contentMaxH = Mathf.Max(200f, Screen.height - belowH - margin * 3f);
 
         DrawCreatorViewBar(s, margin);
         if (creatorHideUi) return;
         DrawCreatorLeftPanel(s, margin, contentMaxH);
         DrawCreatorRightPanel(s, margin, contentMaxH);
-        DrawCreatorPreviewNotice(s, margin, bottomH);
-        DrawCreatorDesigns(s, margin, bottomH);
+        DrawCreatorPreviewNotice(s, margin, belowH);
+        DrawCreatorDesigns(s, margin, belowH);
+        DrawCreatorNameBar(s, margin, bottomH);
         DrawCreatorBottomBar(s, margin, bottomH);
     }
 
@@ -967,12 +990,40 @@ public partial class GuildBootstrap
         GUILayout.EndArea();
     }
 
+    // Name, surname and alias, each with its own "Al azar": the alias is what everyone else reads.
+    void DrawCreatorNameBar(float s, float margin, float bottomH)
+    {
+        float barW = Screen.width - margin * 2f;
+        float nameBarH = Mathf.Round(CreatorNameBarHeight * s);
+        float btnH = Mathf.Round(CreatorBottomButtonHeight * s);
+        float gap = Mathf.Round(CreatorRowGap * s);
+        float rollW = Mathf.Round(CreatorRollButtonWidth * s);
+        GUILayout.BeginArea(new Rect(margin, Screen.height - bottomH - margin - nameBarH, barW, nameBarH));
+        GUILayout.BeginHorizontal(UiTheme.Window, GUILayout.Width(barW), GUILayout.Height(nameBarH));
+        string Field(string label, string value, int max, System.Func<string> roll)
+        {
+            GUILayout.Label(label, UiTheme.WindowText, GUILayout.Height(btnH), GUILayout.ExpandWidth(false));
+            GUILayout.Space(gap * 0.5f);
+            string next = GUILayout.TextField(value ?? "", max, UiTheme.Window, GUILayout.MinWidth(Mathf.Round(CreatorNameFieldWidth * s)), GUILayout.Height(btnH));
+            GUILayout.Space(gap * 0.5f);
+            if (UiTheme.FitButton("Al azar", UiTheme.Button, rollW, btnH)) next = roll();
+            return next.Length > max ? next.Substring(0, max) : next;
+        }
+        draftLook.Name = Field("Nombre", draftLook.Name, CreatorMaxNameLength, () => { RollDraftName(); return draftLook.Name; });
+        GUILayout.Space(gap * 1.5f);
+        draftLook.Surname = Field("Apellido", draftLook.Surname, CreatorMaxNameLength, () => { RollDraftSurname(); return draftLook.Surname; });
+        GUILayout.Space(gap * 1.5f);
+        draftLook.Alias = Field("Apodo", draftLook.Alias, AliasGen.MaxLength, () => { RollDraftAlias(); return draftLook.Alias; });
+        GUILayout.EndHorizontal();
+        UiTheme.Corners(GUILayoutUtility.GetLastRect());
+        GUILayout.EndArea();
+    }
+
     void DrawCreatorBottomBar(float s, float margin, float bottomH)
     {
         float barW = Screen.width - margin * 2f;
         var area = new Rect(margin, Screen.height - bottomH - margin, barW, bottomH);
         float btnH = Mathf.Round(CreatorBottomButtonHeight * s);
-        float nameW = Mathf.Round(CreatorNameFieldWidth * s);
         float sexW = Mathf.Round(CreatorSexButtonWidth * s);
         float actW = Mathf.Round(CreatorActionButtonWidth * s);
         float createW = Mathf.Round(CreatorCreateButtonWidth * s);
@@ -982,14 +1033,6 @@ public partial class GuildBootstrap
         GUILayout.BeginArea(area);
         GUILayout.BeginHorizontal(UiTheme.Window, GUILayout.Width(barW), GUILayout.Height(bottomH));
 
-        GUILayout.Label("Nombre", UiTheme.WindowText, GUILayout.Height(btnH));
-        GUILayout.Space(gap * 0.5f);
-        string nextName = GUILayout.TextField(draftLook.Name ?? "", CreatorMaxNameLength, UiTheme.Window,
-            GUILayout.Width(nameW), GUILayout.Height(btnH));
-        if (nextName != draftLook.Name)
-            draftLook.Name = nextName.Length > CreatorMaxNameLength ? nextName.Substring(0, CreatorMaxNameLength) : nextName;
-
-        GUILayout.Space(gap * 1.5f);
         GUILayout.Label("Sexo", UiTheme.WindowText, GUILayout.Height(btnH));
         GUILayout.Space(gap * 0.5f);
 
@@ -1025,15 +1068,15 @@ public partial class GuildBootstrap
             ReturnFromCreator();
 
         GUILayout.Space(gap * 0.5f);
-        bool hasName = !string.IsNullOrWhiteSpace(draftLook.Name);
-        if (hasName)
+        string problem = DraftNameProblem();
+        if (problem == null)
         {
             if (UiTheme.FitButton("Crear personaje", UiTheme.Button, createW, btnH))
                 ConfirmCreateCharacter();
         }
         else
         {
-            UiTheme.FitButton("Crear personaje", UiTheme.ButtonOff, createW, btnH);
+            UiTheme.FitButton(problem, UiTheme.ButtonOff, createW, btnH);
         }
 
         GUILayout.EndHorizontal();

@@ -214,6 +214,22 @@ namespace AdventurersGuild.Core
             return shares;
         }
 
+        // Pays each companion its equal share of the haul's coins; the player's own (PlayerCopper) is the caller's to pay.
+        public static OutingHaulDistribution ShareHaulCopper(OutingHaul haul, IReadOnlyList<Adventurer> companions)
+        {
+            int compCount = companions?.Count ?? 0;
+            var result = new OutingHaulDistribution { CompanionCopper = new int[compCount] };
+            if (haul == null || haul.Copper <= 0) return result;
+            var shares = SplitCopper(haul.Copper, 1 + compCount);
+            result.PlayerCopper = shares[0];
+            for (int i = 0; i < compCount; i++)
+            {
+                result.CompanionCopper[i] = shares[i + 1];
+                if (companions[i] != null) companions[i].Copper += shares[i + 1];
+            }
+            return result;
+        }
+
         // Distributes an adventurer-mode outing haul: coins split equally between the player (leader, index 0) and companions;
         // weapons and resources go to the leader's backpack (gear), with any overflow placed in personalStorage so nothing is lost.
         public static OutingHaulDistribution DistributeAdventurerHaul(
@@ -224,21 +240,9 @@ namespace AdventurersGuild.Core
             PlayerStorage personalStorage,
             NarrativeData story = null)
         {
-            int compCount = companions?.Count ?? 0;
-            var result = new OutingHaulDistribution { CompanionCopper = new int[compCount] };
-            if (haul == null || leader == null) return result;
-
-            if (haul.Copper > 0)
-            {
-                var shares = SplitCopper(haul.Copper, 1 + compCount);
-                result.PlayerCopper = shares[0];
-                leader.Copper += shares[0];
-                for (int i = 0; i < compCount; i++)
-                {
-                    result.CompanionCopper[i] = shares[i + 1];
-                    if (companions[i] != null) companions[i].Copper += shares[i + 1];
-                }
-            }
+            if (haul == null || leader == null) return new OutingHaulDistribution { CompanionCopper = new int[companions?.Count ?? 0] };
+            var result = ShareHaulCopper(haul, companions);
+            leader.Copper += result.PlayerCopper;
 
             foreach (var pair in haul.Resources)
             {
@@ -276,9 +280,12 @@ namespace AdventurersGuild.Core
             if (a == null) throw new ArgumentNullException(nameof(a));
             return new Duelist
             {
+                Who = a,
                 Class = a.Class,
                 Stats = StatRules.Suggested(a.Class, a.Level),
                 Skilled = true,
+                Known = SkillChoice.Known(a),
+                Passives = PassivePlan.For(a),
                 Pericia = OutingTuning.PericiaBase + OutingTuning.PericiaPerRank * (int)a.Rank,
             };
         }

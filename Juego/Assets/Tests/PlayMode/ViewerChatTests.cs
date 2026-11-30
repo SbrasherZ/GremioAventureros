@@ -129,7 +129,8 @@ public class ViewerChatTests : GuildSceneFixture
         if (Result("Ana").Contains("Exito"))
             Assert.Greater(ana.Data.Experience, 0, "a successful job still grants experience");
         yield return Until(() => ana.Current == State.Idle, GateWalkSeconds, "Ana back in the hall");
-        yield return Wait(15, () => Assert.AreEqual(State.Idle, ana.Current, "Ana left again on her own"));
+        // Since 2026-11-29 a viewer's adventurer may walk to the shop counter on its own, to sell what it brought or to buy.
+        yield return Wait(15, () => Assert.That(ana.Current, Is.EqualTo(State.Idle).Or.EqualTo(State.AskingPlot), "Ana left again on her own"));
 
         // !grupo: the three go to the counter and into a party; the Boss approves every request; each hears how it went.
         // A viewer turned away (another party waiting for the Boss, or a disbanded one) asks again once back in the hall.

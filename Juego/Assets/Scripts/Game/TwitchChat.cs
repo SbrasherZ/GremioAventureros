@@ -46,6 +46,7 @@ public sealed class TwitchChat : IChatLink
     readonly bool useTls;
     readonly ConcurrentQueue<(string userId, string userName, string text)> incoming =
         new ConcurrentQueue<(string userId, string userName, string text)>();
+    readonly ConcurrentDictionary<string, bool> subscribers = new ConcurrentDictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
     readonly ConcurrentDictionary<string, bool> moderators =
         new ConcurrentDictionary<string, bool>(StringComparer.Ordinal);
     readonly object clientLock = new object();
@@ -85,6 +86,9 @@ public sealed class TwitchChat : IChatLink
 
     public bool IsModerator(string userId) =>
         !string.IsNullOrEmpty(userId) && moderators.TryGetValue(userId, out bool isMod) && isMod;
+
+    public bool IsSubscriber(string userId) =>
+        !string.IsNullOrEmpty(userId) && subscribers.TryGetValue(userId, out bool isSub) && isSub;
 
     public void Reply(string text)
     {
@@ -173,9 +177,10 @@ public sealed class TwitchChat : IChatLink
                         if (TwitchIrc.IsReconnect(line))
                             break;
 
-                        if (TwitchIrc.TryParsePrivmsg(line, out string userId, out string userName, out string text, out bool isMod))
+                        if (TwitchIrc.TryParsePrivmsg(line, out string userId, out string userName, out string text, out bool isMod, out bool isSub))
                         {
                             moderators[userId] = isMod;
+                            subscribers[userId] = isSub;
                             EnqueueMessage(userId, userName, text);
                         }
                     }

@@ -1,0 +1,328 @@
+using System;
+using System.Collections.Generic;
+
+namespace AdventurersGuild.Core
+{
+    // Balance numbers of the adventurers' armour: who wears what, what the shop charges and how often it drops.
+    public static class ArmouryTuning
+    {
+        public const int CrownPackCost = 1000; // 10 silver, once, from the till
+        // Copper for a Common piece of the Crown's quality (QualityMin), by Armour (Cloth, Leather, Mail, Plate) and GearSlot (Head, Chest, Hands, Legs,
+        // Feet). Mail is not sold yet: its row only values a piece, as Plate does.
+        static readonly int[,] CommonPrice =
+        {
+            { 30, 60, 24, 30, 16 },
+            { 48, 84, 36, 48, 24 },
+            { 80, 140, 60, 80, 40 },
+            { 80, 140, 60, 80, 40 },
+        };
+        public const int CrownCostDivisor = 2; // the Crown takes half of the price
+        // Each piece's own quality, rolled from its seed: it multiplies its defence. The span (x1.35) stays under a metal's step
+        // (DefenceTuning.TierFactor, x1.4), so a better metal always beats a worse one.
+        public const float QualityMin = 0.85f, QualityMax = 1.15f;
+        public const double PriceExponent = 4; // price goes with quality over QualityMin to this power: x1 to about x3.35
+        public const int CrownSeed = 0;        // the Crown's pieces: QualityOf gives it exactly QualityMin
+        // An adventurer pays to replace a worn piece only for this much more defence (whatever it finds better, it puts on).
+        public const float UpgradeGain = 1.10f;
+        public const double JobLootChance = 0.15, DungeonLootChance = 0.30;
+        public static readonly Armour[] ShopWeights = { Armour.Cloth, Armour.Leather, Armour.Plate };
+        // The order an adventurer fills its slots in.
+        public static readonly GearSlot[] BuyOrder = { GearSlot.Chest, GearSlot.Head, GearSlot.Legs, GearSlot.Hands, GearSlot.Feet };
+
+        public static int BasePrice(Armour weight, GearSlot slot) => CommonPrice[(int)weight, (int)slot];
+
+        public static float QualityOf(int seed)
+        {
+            unchecked
+            {
+                uint h = (uint)seed; // mixed, so neighbouring seeds do not get neighbouring qualities
+                h = (h ^ (h >> 16)) * 0x45d9f3b;
+                h = (h ^ (h >> 16)) * 0x45d9f3b;
+                h ^= h >> 16;
+                return QualityMin + (QualityMax - QualityMin) * (h / (float)uint.MaxValue);
+            }
+        }
+
+        // The weight an adventurer buys, finds and puts on by itself (the player's own character wears anything).
+        public static Armour WeightOf(AdventurerClass c) => c switch
+        {
+            AdventurerClass.Knight or AdventurerClass.Warrior => Armour.Plate, // the Warrior goes to Mail when it has its own set
+            AdventurerClass.Thief or AdventurerClass.Marksman => Armour.Leather,
+            _ => Armour.Cloth, // Brawler, casters and Healer
+        };
+    }
+
+    // What a set of worn pieces (one per armour slot, null: an empty slot) does, for the player and for every adventurer.
+    public static class WornArmour
+    {
+        public static float Defence(IReadOnlyList<GearItem> pieces, bool magical)
+        {
+            float total = 0f;
+            if (pieces != null)
+                for (int i = 0; i < pieces.Count; i++)
+                    if (pieces[i] != null) total += magical ? pieces[i].MagicalDefence : pieces[i].PhysicalDefence;
+            return total;
+        }
+
+        // The weight class most of the pieces belong to (a tie goes to the heavier one) and their average metal tier; null and 0
+        // when nothing is worn: the loadout picks by weapon.
+        public static (Armour? weight, int tier) Set(IReadOnlyList<GearItem> pieces)
+        {
+            var count = new int[CombatTuning.ArmourWeight.Length];
+            int tierSum = 0, worn = 0;
+            if (pieces != null)
+                foreach (var piece in pieces)
+                {
+                    if (piece == null) continue;
+                    count[(int)piece.Weight]++;
+                    tierSum += piece.Tier;
+                    worn++;
+                }
+            if (worn == 0) return (null, 0);
+            int best = 0;
+            for (int w = 0; w < count.Length; w++)
+                if (count[w] >= count[best]) best = w; // >= : a tie goes to the heavier weight
+            return ((Armour)best, tierSum / worn);
+        }
+
+        public static float TotalDefence(GearItem piece) => piece == null ? 0f : piece.PhysicalDefence + piece.MagicalDefence;
+
+        // A tie is not better: what is worn stays.
+        public static bool IsBetter(GearItem piece, GearItem worn) =>
+            piece != null && piece.Kind == GearKind.Armour && (worn == null || TotalDefence(piece) > TotalDefence(worn));
+    }
+
+    public class ArmourOffer
+    {
+        public GearItem Piece;
+        public int Price;
+    }
+
+    // The armour of the guild and its adventurers: the Crown's starter pack and its plain pieces, the storeroom's better
+    // ones, what adventurers buy and what they find.
+    public partial class Guild
+    {
+        public bool CrownArmourPack; // bought: the shop counter sells Common armour
+        public readonly List<GearItem> ArmourStorage = new List<GearItem>();
+        public readonly List<ArmourOffer> ArmourSaleList = new List<ArmourOffer>();
+
+        public bool BuyCrownArmourPack()
+        {
+            if (CrownArmourPack || !Spend(ArmouryTuning.CrownPackCost)) return false;
+            CrownArmourPack = true;
+            return true;
+        }
+
+        // What a piece is worth: its base price, as far from Common as a weapon of its rarity is, and how much better than the
+        // Crown's its quality is. Everything that sells, buys or pays for armour starts from it.
+        public static int ArmourValue(GearItem piece) => piece == null || piece.Kind != GearKind.Armour ? 0
+            : Math.Max(1, (int)Math.Round(ArmouryTuning.BasePrice(piece.Weight, piece.Slot)
+                * WeaponValue.Power[(int)piece.Rarity] * WeaponValue.DropRarity[(int)piece.Rarity]
+                * Math.Pow(piece.Quality / ArmouryTuning.QualityMin, ArmouryTuning.PriceExponent)));
+
+        // ---------- The shop's Common pieces (endless, ordered from the Crown) ----------
+
+        // The one piece of a kind the Crown sends, always of the least defence (author, 2026-11-29): the better ones are found.
+        // Null: not sold.
+        public GearItem CrownPiece(Armour weight, GearSlot slot) =>
+            CrownArmourPack && Array.IndexOf(ArmouryTuning.ShopWeights, weight) >= 0 && Array.IndexOf(ArmouryTuning.BuyOrder, slot) >= 0
+                ? GearItem.OfArmour(slot, weight, Rarity.Common, ArmouryTuning.CrownSeed) : null;
+
+        public static int ArmourCrownCost(GearItem piece) => Math.Max(1, ArmourValue(piece) / ArmouryTuning.CrownCostDivisor);
+
+        public int ArmourPrice(GearItem piece) => Math.Max(ArmourCrownCost(piece), Kingdoms.ApplySalePrice(Kingdom, ArmourValue(piece)));
+
+        // What the current player pays at the counter (Crown cost for the Boss, sale price for an adventurer).
+        public int ArmourPlayerPrice(GearItem piece) => AdventurerMode ? ArmourPrice(piece) : ArmourCrownCost(piece);
+
+        // The Crown's piece into the player's backpack, on BuyFromShowcase's terms.
+        public bool BuyArmour(Armour weight, GearSlot slot)
+        {
+            var piece = CrownPiece(weight, slot);
+            if (piece == null || PlayerGear.FreeCells <= 0) return false;
+            int crown = ArmourCrownCost(piece), price = ArmourPlayerPrice(piece);
+            if ((AdventurerMode && !GuildShopOpen) || PlayerCopper < price) return false;
+            if (!PlayerGear.TryAddToBackpack(piece)) return false;
+            PlayerCopper -= price;
+            Copper += price - crown; // the Boss pays the Crown's cost, so nothing is left for the till
+            ShopIncomeToday += price - crown;
+            return true;
+        }
+
+        // ---------- The storeroom's pieces (bought from adventurers) ----------
+
+        public int SuggestedArmourPrice(GearItem piece) => Math.Max(1, (int)Math.Round(ArmourValue(piece) * SuggestedMarkup * PriceIndex));
+
+        public static int MerchantArmourPay(GearItem piece) => (int)Math.Round(ArmourValue(piece) * MerchantWeaponShare);
+
+        public bool PutArmourOnSale(GearItem piece, int price)
+        {
+            if (piece == null || price < 1 || ArmourSaleList.Count >= SaleListCapacity || !ArmourStorage.Remove(piece)) return false;
+            ArmourSaleList.Add(new ArmourOffer { Piece = piece, Price = price });
+            return true;
+        }
+
+        public bool TakeArmourOffSale(ArmourOffer offer)
+        {
+            if (offer == null || !ArmourSaleList.Remove(offer)) return false;
+            ArmourStorage.Add(offer.Piece);
+            return true;
+        }
+
+        // The travelling merchant takes a piece out of the storeroom. Returns what it paid (0: not there).
+        public int SellArmour(GearItem piece)
+        {
+            if (piece == null || !ArmourStorage.Remove(piece)) return 0;
+            int pay = MerchantArmourPay(piece);
+            Copper += pay;
+            return pay;
+        }
+
+        public int ListedArmourPrice(ArmourOffer offer) =>
+            offer?.Piece == null || offer.Price < 1 ? 0 : Kingdoms.ApplySalePrice(Kingdom, offer.Price);
+
+        // Adventurer mode: a listed piece into the player's backpack.
+        public bool BuyListedArmour(ArmourOffer offer)
+        {
+            var me = PlayerAdventurer;
+            int price = ListedArmourPrice(offer);
+            if (me == null || !GuildShopOpen || price <= 0 || me.Copper < price || !ArmourSaleList.Contains(offer)
+                || !PlayerGear.TryAddToBackpack(offer.Piece)) return false;
+            me.Copper -= price;
+            SoldListedArmour(offer, price);
+            return true;
+        }
+
+        void SoldListedArmour(ArmourOffer offer, int price)
+        {
+            int tax = Kingdoms.ApplySaleTax(Kingdom, price);
+            Copper += price - tax;
+            ShopIncomeToday += price - tax;
+            SaleTaxToday += tax;
+            ArmourSaleList.Remove(offer);
+        }
+
+        // An adventurer's unworn piece: the guild buys it on the weapons' terms (StashLeftover), else the travelling merchant does.
+        // shortcut: no shop deposit, home spare, smith recycling or appraisal, when homes and shops keep armour.
+        void StashArmour(Adventurer a, GearItem piece)
+        {
+            int offer = (int)Math.Round(ArmourValue(piece) * WeaponBuyShare / 100.0);
+            if (piece.Rarity >= WeaponBuyMinRarity && (BuyTopWeapons || piece.Rarity < Rarity.Legendary)
+                && ArmourStorage.Count < WeaponStorageCapacity && WeaponBuyShare >= WeaponAsk(a) && Copper >= offer)
+            {
+                Copper -= offer;
+                a.Copper += offer;
+                ArmourStorage.Add(piece);
+            }
+            else a.Copper += MerchantArmourPay(piece);
+        }
+
+        // Puts the piece on if it is better than what the slot holds; whichever is left over leaves by StashArmour.
+        void WearOrStash(Adventurer a, GearItem piece)
+        {
+            var worn = a.Armour[(int)piece.Slot];
+            bool wear = WornArmour.IsBetter(piece, worn);
+            if (wear) a.Armour[(int)piece.Slot] = piece;
+            var left = wear ? worn : piece;
+            if (left != null) StashArmour(a, left);
+        }
+
+        // ---------- Adventurers buying ----------
+
+        // The next piece this adventurer would buy: slot by slot (chest first), the one with most defence it can comfortably pay out
+        // of the Crown's (for an empty slot only) and the listed ones of its class's weight, or out of the NPC shops' ones. It saves
+        // for an empty slot before looking at the next.
+        TradeOffer ArmourDeal(Adventurer a, bool atShops = false)
+        {
+            if (a == null || a == PlayerAdventurer || a.ClassPending) return null;
+            var weight = ArmouryTuning.WeightOf(a.Class);
+            foreach (var slot in ArmouryTuning.BuyOrder)
+            {
+                var worn = a.Armour[(int)slot];
+                TradeOffer best = null;
+                bool saving = false;
+                void Consider(GearItem piece, int price, int crownCost, ArmourOffer listed, Home shop = null)
+                {
+                    if (price <= 0 || WornArmour.TotalDefence(piece) <= WornArmour.TotalDefence(worn) * ArmouryTuning.UpgradeGain) return;
+                    if (!CanComfortablyPay(a, price)) { saving |= worn == null; return; }
+                    float gain = WornArmour.TotalDefence(piece), had = WornArmour.TotalDefence(best?.Armour);
+                    if (best != null && (gain < had || (gain == had && price >= best.Price))) return;
+                    best = new TradeOffer(a, false) { Price = price, Margin = price - crownCost, Armour = piece, Listed = listed, Shop = shop };
+                }
+                if (atShops)
+                {
+                    foreach (var h in Homes)
+                        if (h.IsShop && h.Owner != null && h.Owner != a)
+                            foreach (var made in h.Armour)
+                                if (made.Slot == slot && made.Weight == weight) Consider(made, ArmourValue(made), 0, null, h);
+                    if (best != null) return best;
+                    if (saving) return null;
+                    continue;
+                }
+                if (worn == null && CrownPiece(weight, slot) is GearItem piece)
+                    Consider(piece, ArmourPrice(piece), ArmourCrownCost(piece), null);
+                foreach (var offer in ArmourSaleList)
+                    if (offer?.Piece != null && offer.Piece.Slot == slot && offer.Piece.Weight == weight)
+                        Consider(offer.Piece, ListedArmourPrice(offer), 0, offer);
+                if (best != null) return best;
+                if (saving) return null;
+            }
+            return null;
+        }
+
+        static bool SameArmour(TradeOffer a, TradeOffer b) => a?.Armour != null && b?.Armour != null && a.Listed == b.Listed
+            && a.Armour.Slot == b.Armour.Slot && a.Armour.Weight == b.Armour.Weight && a.Armour.Rarity == b.Armour.Rarity && a.Armour.Seed == b.Armour.Seed;
+
+        void CompleteArmour(TradeOffer o)
+        {
+            var a = o.Adventurer;
+            a.Copper -= o.Price;
+            if (o.Listed != null) SoldListedArmour(o.Listed, o.Price);
+            else
+            {
+                Copper += o.Margin;
+                ShopIncomeToday += o.Margin;
+            }
+            WearOrStash(a, o.Armour);
+            a.Memories.Add(MemoryKind.Purchase, Memory.BossId, null, Day, Feeling.Joy, MemoryWeights.Purchase);
+        }
+
+        // With a receptionist an adventurer, a viewer's too, buys its next piece by itself.
+        public bool TryBuyArmour(Adventurer a, out GearItem piece, out int price)
+        {
+            piece = null;
+            price = 0;
+            if (!BuysByItself || !(ArmourDeal(a) is TradeOffer deal)) return false;
+            CompleteArmour(deal);
+            piece = deal.Armour;
+            price = deal.Price;
+            return true;
+        }
+
+        // ---------- Adventurers finding ----------
+
+        // After a successful mission, besides the weapon (DistributeLoot): a piece of their class's weight may drop, its slot at
+        // random and its rarity from the same rank table. Better than what they wear, they put it on; what is left over is sold.
+        public GearItem DistributeArmour(Adventurer a, Mission m, Random rng)
+        {
+            if (a == null || a == PlayerAdventurer || m == null || m.Personal) return null;
+            var (chance, baseRolls, extraRolls) = LootOdds(a, m, ArmouryTuning.JobLootChance, ArmouryTuning.DungeonLootChance);
+            if (rng.NextDouble() >= chance) return null;
+            var rarity = Rarity.Common;
+            for (int i = 0; i < baseRolls + extraRolls; i++)
+                rarity = (Rarity)Math.Max((int)rarity, (int)WeaponGenerator.RollRarity(m.Rank, rng));
+            var piece = GearItem.OfArmour((GearSlot)rng.Next(GearTuning.SlotCount), ArmouryTuning.WeightOf(a.Class), rarity, rng.Next(ArmouryTuning.CrownSeed + 1, int.MaxValue)); // never the Crown's own
+            WearOrStash(a, piece);
+            return piece;
+        }
+
+        // Loot traits: more chance of a drop, or extra rarity rolls.
+        (double chance, int baseRolls, int extraRolls) LootOdds(Adventurer a, Mission m, double job, double dungeon)
+        {
+            double extraChance = 0;
+            int extraRolls = 0;
+            foreach (var t in TraitsOf(a)) { extraChance += t.Loot / 100; extraRolls += Math.Max(0, t.LootRolls); }
+            return (Math.Clamp((m.IsDungeon ? dungeon : job) + extraChance, 0, 1), (int)m.Rank / 2 + 1, extraRolls);
+        }
+    }
+}

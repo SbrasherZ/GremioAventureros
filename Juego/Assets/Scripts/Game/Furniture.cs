@@ -23,6 +23,7 @@ public sealed class FurnitureStyle
     public float Heft;  // thickness: 0.85 slender .. 1.3 massive
     public int Legs;    // 0 square tapered, 1 turned, 2 chunky (trestles and slabs)
     public bool Studded; // iron brackets and studs on the furniture
+    public AdventurersGuild.Core.Crest Crest; // the player's guild: its banners and shields carry it, its colours dye the cloth; null elsewhere
 
     static readonly Color[] Woods = { new Color(0.86f, 0.64f, 0.40f), new Color(0.52f, 0.34f, 0.21f), new Color(0.74f, 0.38f, 0.24f), new Color(0.70f, 0.58f, 0.44f) };
     static readonly Color[] Stones = { new Color(0.66f, 0.64f, 0.60f), new Color(0.84f, 0.74f, 0.56f), new Color(0.56f, 0.59f, 0.63f), new Color(0.86f, 0.82f, 0.72f) };
@@ -37,12 +38,13 @@ public sealed class FurnitureStyle
     static readonly (Color color, float metallic, float smooth)[] Metals =
         { (new Color(0.30f, 0.30f, 0.32f), 0.7f, 0.45f), (new Color(0.80f, 0.60f, 0.30f), 0.85f, 0.6f), (new Color(0.16f, 0.16f, 0.17f), 0.6f, 0.35f) };
 
-    static readonly Dictionary<int, FurnitureStyle> Cache = new Dictionary<int, FurnitureStyle>();
+    static readonly Dictionary<(int seed, string crest), FurnitureStyle> Cache = new Dictionary<(int, string), FurnitureStyle>();
 
-    public static FurnitureStyle FromSeed(int seed)
+    public static FurnitureStyle FromSeed(int seed, AdventurersGuild.Core.Crest crest = null)
     {
+        var key = (seed, crest?.Key());
         // Domain reload is off in this project: a cached style can outlive its materials between play sessions.
-        if (Cache.TryGetValue(seed, out var s) && s.Wood.Material) return s;
+        if (Cache.TryGetValue(key, out var s) && s.Wood.Material) return s;
         var r = new System.Random(seed);
         int wood = r.Next(Woods.Length), dark = (wood + 1 + r.Next(Woods.Length - 1)) % Woods.Length;
         int dye = r.Next(Dyes.Length), dye2 = (dye + 1 + r.Next(Dyes.Length - 1)) % Dyes.Length;
@@ -54,6 +56,14 @@ public sealed class FurnitureStyle
             Studded = r.NextDouble() < 0.5,
             ClothColor = Dyes[dye], Cloth2Color = Dyes[dye2], TrimColor = Trims[r.Next(Trims.Length)],
         };
+        if (crest != null)
+        {
+            s.Crest = crest.Clone();
+            s.ClothColor = CrestArt.ColorOf(crest.FieldColor);
+            s.Cloth2Color = CrestArt.ColorOf(crest.Field == AdventurersGuild.Core.CrestField.Plain ? crest.BorderColor : crest.SecondColor);
+            s.TrimColor = CrestArt.ColorOf(AdventurersGuild.Core.CrestRules.Contrast(crest.FigureColor, crest.FieldColor) >= TrimContrast ? crest.FigureColor
+                : AdventurersGuild.Core.CrestRules.BestAgainst(crest.FieldColor));
+        }
         var darkWood = Color.Lerp(Woods[dark], Color.black, 0.35f);
         s.Wood = Textured(Woods[wood], Furniture.Grain, 1f, 0.3f);
         s.DarkWood = Textured(darkWood, Furniture.Timber, 1f, 0.25f);
@@ -70,8 +80,10 @@ public sealed class FurnitureStyle
         s.Paper = Textured(new Color(0.98f, 0.93f, 0.80f), Furniture.Plaster, 0.5f, 0.05f);
         s.Ink = Furniture.Plain(new Color(0.18f, 0.14f, 0.12f));
         s.Candle = Furniture.Plain(new Color(0.95f, 0.90f, 0.78f), 0, 0.4f);
-        return Cache[seed] = s;
+        return Cache[key] = s;
     }
+
+    const double TrimContrast = 1.8; // the crest's figure colour trims the cloth when it shows on it
 
     static Finish Textured(Color c, Texture2D texture, float tile, float smooth) => new Finish(MaterialFor(c, 0, Color.black, false, texture, smooth), PbrSets.Tile(texture, tile));
 }
@@ -300,6 +312,7 @@ sealed class FurnitureKit
         public readonly List<Vector3> V = new List<Vector3>(), N = new List<Vector3>();
         public readonly List<Vector2> UV = new List<Vector2>();
         public readonly List<int> T = new List<int>();
+        public bool Mapped; // has its own UVs and a normal map laid out on them
     }
 
     readonly Dictionary<Material, Part> parts = new Dictionary<Material, Part>();
@@ -343,6 +356,19 @@ sealed class FurnitureKit
     public void Box(Finish f, Vector3 center, Vector3 size, Vector3 euler = default) => Add(f, cube, center, Quaternion.Euler(euler), size);
     public void Ball(Finish f, Vector3 center, Vector3 size) => Add(f, LowBall, center, Quaternion.identity, size);
     public void Shape(Finish f, Mesh mesh, Vector3 at, Vector3 euler = default, float scale = 1) => Add(f, mesh, at, Quaternion.Euler(euler), Vector3.one * scale);
+
+    // A mesh that brings its own UVs (the guild's crest) instead of the projected grain.
+    public void Mapped(Finish f, Mesh mesh, Vector3 at)
+    {
+        if (!parts.TryGetValue(f.Material, out var p)) parts[f.Material] = p = new Part();
+        p.Mapped = true;
+        var m = frame * Matrix4x4.Translate(at);
+        int start = p.V.Count;
+        foreach (var v in mesh.vertices) p.V.Add(m.MultiplyPoint3x4(v));
+        foreach (var n in mesh.normals) p.N.Add(m.MultiplyVector(n).normalized);
+        p.UV.AddRange(mesh.uv);
+        foreach (int t in mesh.triangles) p.T.Add(start + t);
+    }
 
     // A cylinder from one point to another.
     public void Rod(Finish f, Vector3 from, Vector3 to, float radius)
@@ -409,6 +435,7 @@ sealed class FurnitureKit
             mesh.SetUVs(0, p.UV);
             mesh.SetTriangles(p.T, 0);
             mesh.RecalculateBounds();
+            if (p.Mapped) mesh.RecalculateTangents();
             owned.Meshes.Add(mesh);
             var go = new GameObject(pair.Key.mainTexture ? pair.Key.mainTexture.name : "Pieza", typeof(MeshFilter), typeof(MeshRenderer));
             go.transform.SetParent(root.transform, false);

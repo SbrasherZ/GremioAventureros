@@ -2,7 +2,7 @@
 VRoid AvatarSample_D's sweater vest with the white shirt's sleeves, collar and placket (one piece: there is no shirt
 under the vest in the source), fitted and draped with tela_base (no skirt path). Common.
 
-    blender --background --factory-startup --python uniforme_f.py [-- quick | save nomeasure nosheet | sheetonly]
+    blender --background --factory-startup --python uniforme_f.py [-- hombre dentro quick | crudo | sheetonly]
 
 quick: basis drape only and a four-view look (scratch). Out: salida/Armaduras/uniforme_arriba_f.blend (save),
 docs/galeria/personajes/uniforme_arriba_f.png.
@@ -26,6 +26,7 @@ import armadura_tela as at  # noqa: E402
 import femenina_peto as fp  # noqa: E402
 import personajes_galeria as pg  # noqa: E402
 import tela_base as tb  # noqa: E402
+import uniforme_camisa as uc  # noqa: E402
 
 # "hombre": the boys' uniform of VRoid Sakurada Fumiriya on humano_m (same build: vest, shirt pieces, tie)
 MALE = "hombre" in sys.argv
@@ -35,7 +36,8 @@ tb.SRC_MAT = "Tops"
 tb.NAME = "uniforme_arriba_" + SX
 tb.SHEET = os.path.join(pg.GAL, tb.NAME + ".png")
 tb.TILES = os.path.join(ap.OUT, "_tiles_uniforme_" + SX)
-tb.PUSH_Z = (0.95, 0.99, 1.30, 1.36)     # the vest hangs to the hip: the cut (hull + cenido) reaches its hem
+tb.PUSH_Z = (0.95, 0.99, 1.30, 1.36)     # the vest hangs to the hip: the cut (hull + cenido) reaches the band grown over the bottom,
+# which brings it back to the hip down to its hem (grow_hem)
 if MALE:
     tb.use_male()     # heights x ZK (neck ratio), no bust chain nor nipple keys
 tb.FRAME = (1.12 * tb.ZK, 0.66 * tb.ZK)
@@ -114,7 +116,6 @@ tb.import_source = import_tagged
 RIB = dict(hem=0.035, neck=0.012, armhole=0.012,    # m of knit rib band from each vest edge (photos: hem 3-4 cm)
            period=0.005, depth=1.0, rep=40.0)        # one rib every 5 mm; normal strength; tiles per metre
 RIB_COLOUR = (0.085, 0.095, 0.17)
-TIE_ON_Z = 1.46         # humano_m: shirt faces under this (the placket, not the collar) carry the tie
 BOW = dict(colour=(0.62, 0.07, 0.09), gap=0.002, near=40, scale=1.0 if MALE else 0.8)   # red bow (photos: red, navy or blue), 2 mm
                                                                        # over the collar; VRoid's read big (anime)
 VNECK = dict(bottom=1.378 if MALE else 1.318, slope=0.9, half=0.05 if MALE else 0.045)   # the V was painted on VRoid's vest texture: cut in the mesh along
@@ -195,7 +196,6 @@ def rib(ob):
             front = {v for f in ring for v in f.verts}
         for f in seen:
             band.setdefault(f.index, part)
-    # the hem is a roll turned inside (no open edge): its band by height, the roll included
     zmin = min(v.co.z for f in bm.faces if vest[f.index] for v in f.verts)
     for f in bm.faces:
         if vest[f.index] and max(v.co.z for v in f.verts) < zmin + RIB["hem"]:
@@ -220,6 +220,11 @@ def rib(ob):
             else:
                 u, v = np.arctan2(q[2] - 1.28 * tb.ZK, q[1] - ax[1]) * 0.06, abs(q[0])
             uv[li].uv = (u, v)
+        if part == "hem":       # the face where the angle wraps round
+            top = max(uv[li].uv.x for li in p.loop_indices)
+            for li in p.loop_indices:
+                if uv[li].uv.x < top - 0.15 * np.pi:
+                    uv[li].uv.x += 0.15 * 2 * np.pi
     print("rib: %d caras (ruedo %d, cuello %d, sisas %d), arista %.1f mm" % (len(band), *(list(band.values()).count(x) for x in ("hem", "neck", "armhole")), elen * 1000))
 
 
@@ -232,6 +237,13 @@ def bow(rig, ob):
     V = np.array([v.co for v in g.data.vertices])
     V = V.mean(0) + (V - V.mean(0)) * BOW["scale"]
     F = [tuple(p.vertices) for p in g.data.polygons]
+    if MALE:    # the tie's band round the neck: under the collar now
+        lab = tb.islands(len(V), np.array([e.vertices[:] for e in g.data.edges]))
+        band = {k for k in set(lab) if V[lab == k][:, 1].max() > 0}
+        F = [f for f in F if lab[f[0]] not in band]
+        used = sorted({i for f in F for i in f})
+        at_ = {i: j for j, i in enumerate(used)}
+        V, F = V[used], [tuple(at_[i] for i in f) for f in F]
     bpy.data.objects.remove(g)
     kb = ob.data.shape_keys.key_blocks
     Q0 = np.array([v.co for v in kb[0].data])
@@ -239,9 +251,7 @@ def bow(rig, ob):
     c = V.mean(0)
     near = [i for _, i, _ in t.find_n(c, BOW["near"])]
     # the tie rests on the shirt and goes under the vest (on everything, its tip over the closed V pushed it 4.5 cm out)
-    # (VRoid's knot sits under the collar points: against the collar too it went 4.5 cm out) - the placket only
-    on = [tuple(p.vertices) for p in ob.data.polygons
-          if not MALE or (p.material_index == 1 and p.center.z < TIE_ON_Z)]
+    on = [tuple(p.vertices) for p in ob.data.polygons if not MALE or p.material_index == 1]
     bvh = BVHTree.FromPolygons([tuple(q) for q in Q0], on)
     need = 0.0
     for q in V:      # each bow point in front of the garment's front surface at its (x, z)
@@ -255,42 +265,7 @@ def bow(rig, ob):
               lambda W: ad._weights_near(ob, c[None])[:1].repeat(len(W), 0), np.zeros(len(V)), mat)
 
 
-UNDER = dict(reach=0.015, depth=0.002, edge=0.004)   # shirt within 1.5 cm of the vest goes 2 mm under it (the sleeve
-                                                      # caps poked white chips out at the armholes), not by its edges
-
-
-def shirt_under(ob):
-    """On the basis and every key: shirt vertices over the inside of the vest (not by its edges) go `depth` under it."""
-    me = ob.data
-    mi = np.array([p.material_index for p in me.polygons])
-    F = [tuple(p.vertices) for p in me.polygons]
-    vestf = [F[i] for i in np.where(mi != 1)[0]]
-    vv = {i for f in vestf for i in f}
-    sv = np.array(sorted({i for i in np.where(mi == 1)[0] for i in F[i]} - vv))
-    sv_faces = {i for f in (F[k] for k in np.where(mi == 1)[0]) for i in f}
-    edge = np.array(sorted(vv & sv_faces))
-    kb = me.shape_keys.key_blocks
-    moved = 0
-    for k in kb:
-        Q = np.array([v.co for v in k.data])
-        bvh = BVHTree.FromPolygons([tuple(q) for q in Q], vestf)
-        et = ad._tree(Q[edge]) if len(edge) else None
-        for i in sv:
-            loc, n, _, d = bvh.find_nearest(Vector(Q[i]), UNDER["reach"])
-            if loc is None or (et is not None and et.find(loc)[2] < UNDER["edge"]):
-                continue
-            off = (Vector(Q[i]) - loc).dot(n)
-            if off > -UNDER["depth"]:
-                Q[i] = np.array(loc - n * UNDER["depth"])
-                moved += k is kb[0]
-        k.data.foreach_set("co", Q.ravel())
-    me.update()
-    print("camisa bajo el chaleco: %d vertices (base), %d claves" % (moved, len(kb)))
-
-
-OVER = dict(gap=0.004, z=(1.06, 1.11), nt=120, dz=0.005, dilate=3, blur=3 if MALE else 0)   # the vest over the uniform skirt: below z[0] it stands
-# gap out of the skirt (fading out up to z[1]); the skirt's band and pleats came out over the vest and its hem roll
-# showed through them (photos: the vest covers the waistband). Needs uniforme_falda_f.blend (build the skirt first).
+OVER = dict(z=(1.06, 1.11))   # the bottom's waistband top +- 2.5 cm. Needs the bottom's .blend (build the skirt or the trousers first)
 SKIRT_BLEND = os.path.join(ap.OUT, BOTTOM + ".blend")
 
 
@@ -306,208 +281,205 @@ def bottom_top():
     print("pretina de %s a %.3f: sobre %.3f-%.3f, dentro corte %.3f" % (BOTTOM, z, *OVER["z"], TUCK_ST["cut"]))
 
 
-def drop_roll(ob):
-    """The vest hem's roll turned inside goes (faces of the vest's lowest 4 cm looking at the torso axis): pushed over
-    the trousers it reached the outer layer and showed as a jagged grey rim."""
-    ax = np.array(pp.AXIS)
+HEM = dict(over=0.030, end=0.004, rows=16, gap=0.0045, skin=0.006, dilate=3, blur=24, lip=0.003, turn=0.006)
+# m over the bottom's waistband where the vest is cut, and over VRoid's lowest point where the new hem ends; rows of the band
+# grown down from the cut; m it stands out of the bottom under it and of the skin; its radius widened over that many columns and evened out
+# that many rounds; the edge's thickness and how far it turns up inside
+
+
+def cut_vest(ob):
+    """VRoid's hem is a roll turned inside, torn at the back (teeth, dark slits, a notch; author 2026-11-30): the vest is cut
+    flat over it. Returns (z of the cut, z of the hem)."""
     bm = bmesh.new()
     bm.from_mesh(ob.data)
-    zmin = min(v.co.z for f in bm.faces if f.material_index == 0 for v in f.verts)
-    drop = []
-    for f in bm.faces:
-        c = f.calc_center_median()
-        if f.material_index == 0 and c.z < zmin + 0.04:
-            if f.normal.x * (c.x - ax[0]) + f.normal.y * (c.y - ax[1]) < 0:
-                drop.append(f)
-    bmesh.ops.delete(bm, geom=drop, context="FACES")
+    vest = lambda f: f.material_index != 1  # noqa: E731
+    z0 = min(v.co.z for f in bm.faces if vest(f) for v in f.verts)
+    z = OVER["z"][1] - 0.025 + HEM["over"]
+    fs = [f for f in bm.faces if vest(f)]
+    geo = list({v for f in fs for v in f.verts}) + list({e for f in fs for e in f.edges}) + fs
+    bmesh.ops.bisect_plane(bm, geom=geo, plane_co=(0, 0, z), plane_no=(0, 0, 1), dist=1e-5, clear_inner=True)
+    # what is left of the roll inside: loose islands
+    seen, isl = set(), []
+    for f0 in bm.faces:
+        if f0 in seen or not vest(f0):
+            continue
+        st, c = [f0], []
+        seen.add(f0)
+        while st:
+            f = st.pop()
+            c.append(f)
+            for e in f.edges:
+                for g in e.link_faces:
+                    if g not in seen and vest(g):
+                        seen.add(g)
+                        st.append(g)
+        isl.append(c)
+    big = max(isl, key=len)
+    bmesh.ops.delete(bm, geom=[f for c in isl if c is not big for f in c], context="FACES")
     bmesh.ops.delete(bm, geom=[x for x in bm.verts if not x.link_faces], context="VERTS")
     bm.to_mesh(ob.data)
     bm.free()
     ob.data.update()
-    print("rollo del ruedo: %d caras fuera" % len(drop))
+    print("ruedo: chaleco cortado a %.3f (ruedo %.3f), %d islas fuera" % (z, z0 + HEM["end"], len(isl) - 1))
+    return z, z0 + HEM["end"]
 
 
-def cut_hem(ob, z):
-    """Faces wholly under z go (the tucked part inside the skirt past the band); keys and weights ride along."""
-    bm = bmesh.new()
-    bm.from_mesh(ob.data)
-    drop = [f for f in bm.faces if max(v.co.z for v in f.verts) < z]
-    bmesh.ops.delete(bm, geom=drop, context="FACES")
-    bmesh.ops.delete(bm, geom=[x for x in bm.verts if not x.link_faces], context="VERTS")
-    bm.to_mesh(ob.data)
-    bm.free()
-    ob.data.update()
-    print("camisa dentro: %d caras bajo %.3f fuera" % (len(drop), z))
+VEST = dict(rounds=14, skin=0.0045)
 
 
-def skirt_sections(key_name, skb, s0, nt, dz, ztop, inner, z0=None):
-    """Skirt section radius on a (z, angle) grid for one key: the crests (max) or the inside (min), each angle
-    interpolated in z between its filled cells (the skirt rows are ~2 cm apart). Returns (zs, ts, R)."""
-    S = skb.get(key_name, skb[s0])
+def even_vest(ob, skin):
+    """The vest's surface evened out (its sides stood in ripples, its shoulders in creases), the open edges held, and
+    VEST['skin'] off the skin of every key."""
+    mean = uc.neighbour_mean(ob.data)
+    VT = np.unique(uc._tris(ob, lambda p: p.material_index != 1))
+    held = {v for lp in uc.loops(ob) for v in lp}
+    ix = np.array([i for i in VT if i not in held])
+    Qs = uc.coords(ob)
+    for n, Q in Qs.items():
+        for _ in range(VEST["rounds"]):
+            Q[ix] = 0.5 * Q[ix] + 0.5 * mean(Q)[ix]
+        B = skin.at(n)
+        tri, bary, d = tb.bary_bind(Q[ix], B, skin.T)
+        N = uc._unit((tb.vnormals(B, skin.T)[tri] * bary[:, :, None]).sum(1))
+        need = np.zeros((len(Q), 1))
+        need[ix, 0] = np.maximum(0.0, VEST["skin"] - d) * (d > -0.02)
+        for _ in range(3):
+            need[ix] = np.maximum(need[ix], mean(need)[ix])
+        Q[ix] += N * need[ix]
+    uc.put(ob, Qs)
+
+
+def slide(ob, lp, rounds=30, even=4):
+    """The cut's points slid along it to even angles (its zigzag drew creases down the band), where the cut is on every key."""
     ax = np.array(pp.AXIS)
-    ts = np.linspace(-np.pi, np.pi, nt, endpoint=False)
-    zs = np.arange(S[:, 2].min() if z0 is None else z0, ztop + dz, dz)
-    S = S[S[:, 2] >= zs[0]]
-    R = np.full((len(zs), len(ts)), np.inf if inner else 0.0)
-    ti = ((np.arctan2(S[:, 0] - ax[0], -(S[:, 1] - ax[1])) + np.pi) / (2 * np.pi) * nt).astype(int) % nt
-    zi = np.clip(((S[:, 2] - zs[0]) / dz).astype(int), 0, len(zs) - 1)
-    (np.minimum if inner else np.maximum).at(R, (zi, ti), np.linalg.norm(S[:, :2] - ax, axis=1))
-    for j in range(len(ts)):
-        ok = np.isfinite(R[:, j]) & (R[:, j] > 0)
-        if ok.sum() >= 2:
-            R[:, j] = np.interp(zs, zs[ok], R[ok, j])
-    # columns with no vertex at all (the trousers' ~1 cm mesh left many 3-degree columns empty: lumps on the vest)
-    for i in range(len(zs)):
-        ok = np.isfinite(R[i]) & (R[i] > 0)
-        if 2 <= ok.sum() < len(ts):
-            R[i] = np.interp(ts, ts[ok], R[i, ok], period=2 * np.pi)
-    return zs, ts, R
+    Qs = uc.coords(ob)
+    for Q in Qs.values():
+        P = Q[lp]
+        t = np.unwrap(np.arctan2(P[:, 0] - ax[0], -(P[:, 1] - ax[1])))
+        turn = 2 * np.pi * np.sign(t[-1] - t[0])
+        w = t.copy()
+        for _ in range(rounds):
+            w = 0.5 * w + 0.25 * (np.concatenate([[w[-1] - turn], w[:-1]]) + np.concatenate([w[1:], [w[0] + turn]]))
+        o = np.argsort(t)
+        r = np.interp(w, t[o], np.linalg.norm(P[:, :2] - ax, axis=1)[o], period=2 * np.pi)
+        z = np.interp(w, t[o], P[o, 2], period=2 * np.pi)
+        for _ in range(even):
+            r = 0.5 * r + 0.25 * (np.roll(r, 1) + np.roll(r, -1))
+            z = 0.5 * z + 0.25 * (np.roll(z, 1) + np.roll(z, -1))
+        Q[lp] = np.column_stack([ax[0] + np.sin(w) * r, ax[1] - np.cos(w) * r, z])
+    uc.put(ob, Qs)
+    uc.smooth_loops(ob, [list(lp)], 0)
 
 
-def tuck(ob, body):
-    """Vest (and rib) vertices under the band go TUCK_ST['gap'] inside the skirt's inner radius (fading out up to
-    fade[1]), per shape key: the skirt lies over the tucked top; never closer than TUCK_ST['skin'] to the skin of that
-    key (the band sits 4 mm over the hull: 2 mm under it put the top 9 mm into the body with Waist_Wide)."""
-    bkb = body.data.shape_keys.key_blocks
-    body.data.calc_loop_triangles()
-    BT = np.array([t.vertices[:] for t in body.data.loop_triangles])
+def grow_hem(ob, skin, zc, zh, inside=False):
+    """The vest's band from the cut down to its hem, grown over the bottom it is worn on: every column stands HEM['gap'] out
+    of the bottom's own key, evened out round the body, and ends in an edge with thickness. The skin's weights. inside: worn
+    tucked, TUCK_ST['gap'] inside the bottom and off the skin."""
+    h = HEM
     with bpy.data.libraries.load(SKIRT_BLEND) as (src, dst):
         dst.meshes = [BOTTOM]
     sme = dst.meshes[0]
-    skb = {k.name: np.array([v.co for v in k.data]) for k in sme.shape_keys.key_blocks}
+    SF = [tuple(p.vertices) for p in sme.polygons]
+    SK = {k.name: np.array([v.co for v in k.data]) for k in sme.shape_keys.key_blocks}
     s0 = sme.shape_keys.key_blocks[0].name
     me = ob.data
     ax = np.array(pp.AXIS)
-    vest = np.zeros(len(me.vertices), bool)
-    for p in me.polygons:
-        if p.material_index != 1:
-            vest[list(p.vertices)] = True
-    nt, dz = OVER["nt"], OVER["dz"]
-    moved = 0
-    for k in me.shape_keys.key_blocks:
-        zs, ts, R = skirt_sections(k.name, skb, s0, nt, dz, TUCK_ST["fade"][1], True)
-        R = np.minimum(R, np.minimum(np.roll(R, 1, 1), np.roll(R, -1, 1)))
-        Q = np.array([v.co for v in k.data])
-        m = vest & (Q[:, 2] < TUCK_ST["fade"][1])
-        xy = Q[m, :2] - ax
-        r = np.linalg.norm(xy, axis=1)
-        t = np.arctan2(xy[:, 0], -xy[:, 1])
-        lim = R[np.clip(((Q[m, 2] - zs[0]) / dz).astype(int), 0, len(zs) - 1),
-                (((t + np.pi) / (2 * np.pi) * nt).astype(int)) % nt] - TUCK_ST["gap"]
-        f = 1 - tb.smoothstep(TUCK_ST["fade"][0], TUCK_ST["fade"][1], Q[m, 2])
-        rn = np.minimum(r, r + (lim - r) * f)
-        Q[m, :2] = ax + xy / np.maximum(r, 1e-6)[:, None] * rn[:, None]
-        # never closer than `skin` to this key's skin (sections of a ~1.5 cm body mesh left most 3-degree cells
-        # empty: a floor from them did nothing): out along the skin normal
-        PB = np.array([v.co for v in (bkb[k.name] if k.name in bkb else bkb[0]).data])
-        ix = np.where(m)[0]
-        tri, bary, d = tb.bary_bind(Q[ix], PB, BT)
-        N = (tb.vnormals(PB, BT)[tri] * bary[:, :, None]).sum(1)
-        N /= np.maximum(np.linalg.norm(N, axis=1), 1e-12)[:, None]
-        low = d < TUCK_ST["skin"]
-        Q[ix[low]] += N[low] * (TUCK_ST["skin"] - d[low])[:, None]
-        k.data.foreach_set("co", Q.ravel())
-        moved = max(moved, int((rn < r - 1e-5).sum()))
-    me.update()
-    bpy.data.meshes.remove(sme)
-    print("camisa dentro de la falda: hasta %d vertices adentro por clave" % moved)
+    Q0 = np.array([v.co for v in me.shape_keys.key_blocks[0].data])
+    lp = np.array(min(uc.loops(ob), key=lambda x: Q0[x][:, 2].mean()))
+    slide(ob, lp)
+    Q0 = np.array([v.co for v in me.shape_keys.key_blocks[0].data])
+    assert abs(Q0[lp][:, 2] - zc).max() < 0.01, (Q0[lp][:, 2].min(), Q0[lp][:, 2].max(), zc)
+    ang = lambda P: np.arctan2(P[:, 0] - ax[0], -(P[:, 1] - ax[1]))  # noqa: E731
+    if np.unwrap(ang(Q0[lp]))[-1] < np.unwrap(ang(Q0[lp]))[0]:
+        lp = lp[::-1]
+    n = len(lp)
+    t = np.unwrap(ang(Q0[lp]))
+    even_t = np.linspace(0, 2 * np.pi, n, endpoint=False)
+    even_t += (t - even_t).mean()       # the rows go to even columns: the cut's own zigzag drew creases down the band
+    ray = np.column_stack([np.sin(even_t), -np.cos(even_t)])
+    r0 = np.linalg.norm(Q0[lp][:, :2] - ax, axis=1)
+    trunk = skin.T[(np.abs(skin.P[skin.T][:, :, 0]) < 0.28).all(1) & (skin.P[skin.T][:, :, 2] > zh - 0.25).all(1)
+                   & (skin.P[skin.T][:, :, 2] < zc + 0.2).all(1)].tolist()
+    us = np.linspace(0, 1, h["rows"] + 1)[1:]
+    cache = {}
 
+    def radii(bvh, z, inner=False):
+        """Outermost (or innermost) hit of a horizontal ray per column at its own height."""
+        out = np.zeros(n)
+        for j in range(n):
+            way = Vector((ray[j][0], ray[j][1], 0))
+            axis = Vector((ax[0], ax[1], z[j]))
+            hit = (bvh.ray_cast(axis, way, 0.6) if inner else bvh.ray_cast(axis + way * 0.6, -way, 0.59))[0]
+            if hit is not None:
+                out[j] = np.hypot(hit.x - ax[0], hit.y - ax[1])
+        return out
 
-def over_near(ob):
-    """Trousers (fitted, no pleats): only the vest vertices that reach the trousers go out along their surface normal
-    to OVER['gap'] (fading out up to the band), per key; the section envelope of over_skirt made the vest flare
-    over the hips in bumps."""
-    with bpy.data.libraries.load(SKIRT_BLEND) as (src, dst):
-        dst.meshes = [BOTTOM]
-    sme = dst.meshes[0]
-    F = [tuple(p.vertices) for p in sme.polygons]
-    skb = {k.name: [v.co.copy() for v in k.data] for k in sme.shape_keys.key_blocks}
-    s0 = sme.shape_keys.key_blocks[0].name
-    me = ob.data
-    vest = np.zeros(len(me.vertices), bool)
-    for p in me.polygons:
-        if p.material_index != 1:
-            vest[list(p.vertices)] = True
-    moved = 0
-    for k in me.shape_keys.key_blocks:
-        bvh = BVHTree.FromPolygons(skb.get(k.name, skb[s0]), F)
-        Q = np.array([v.co for v in k.data])
-        n = 0
-        for i in np.where(vest & (Q[:, 2] < OVER["z"][1]))[0]:
-            loc, nrm, _, _ = bvh.find_nearest(Vector(Q[i]), 0.05)
-            if loc is None:
+    def geo(Q, key):
+        if key in cache:
+            return cache[key]
+        E = Q[lp]
+        r = np.linalg.norm(E[:, :2] - ax, axis=1)
+        dz = E[:, 2] - Q0[lp][:, 2]
+        S, B = SK.get(key, SK[s0]), skin.at(key)
+        tgt = []
+        over, flesh = BVHTree.FromPolygons(S.tolist(), SF), BVHTree.FromPolygons(B.tolist(), trunk)
+        for u in us:
+            z = zc + (zh - zc) * u + dz * (1 - u)
+            if inside:
+                B_, S_ = radii(flesh, z) + TUCK_ST["skin"], radii(over, z, True) - TUCK_ST["gap"]
+                R = np.maximum(B_, np.where(S_ > 0, np.minimum(S_, B_ + h["skin"]), B_ + h["skin"]))
+                tgt.append(R)
                 continue
-            off = (Vector(Q[i]) - loc).dot(nrm)
-            f = 1 - tb.smoothstep(OVER["z"][0], OVER["z"][1], Q[i, 2])
-            if off < OVER["gap"] and f > 0:
-                Q[i] = np.array(Q[i]) + np.array(nrm) * (OVER["gap"] - off) * f
-                n += 1
-        k.data.foreach_set("co", Q.ravel())
-        moved = max(moved, n)
-    me.update()
+            R = np.maximum(radii(over, z) + h["gap"], radii(flesh, z) + h["skin"])
+            D = R.copy()
+            for k in range(1, h["dilate"] + 1):
+                D = np.maximum(D, np.maximum(np.roll(R, k), np.roll(R, -k)))
+            even = lambda X, m: X if m == 0 else even(0.5 * X + 0.25 * (np.roll(X, 1) + np.roll(X, -1)), m - 1)  # noqa: E731
+            D = even(D, h["blur"])
+            for _ in range(4):      # what still comes out of it, itself evened out
+                D = D + even(np.maximum(0.0, R - D), h["blur"] // 2)
+            tgt.append(D)
+        tgt = np.array(tgt)
+        for _ in range(8):      # even down the band too, never in
+            m = tgt.copy()
+            m[1:-1] = 0.5 * tgt[1:-1] + 0.25 * (tgt[:-2] + tgt[2:])
+            tgt = np.maximum(tgt, m)
+        rows = [E]
+        for i, u in enumerate(us):
+            at_t = t + (even_t - t) * tb.smoothstep(0.0, 0.25, u)
+            dirs = np.column_stack([np.sin(at_t), -np.cos(at_t)])
+            rr = tgt[i] + (r - tgt[0]) * (1 - tb.smoothstep(0.0, 0.35 if inside else 0.95, u))
+            z = zc + (zh - zc) * u + dz * (1 - u)
+            rows.append(np.column_stack([ax + dirs * rr[:, None], z]))
+        L = rows[-1]
+        inward = np.column_stack([-ray, np.zeros(n)])
+        rows.append(L + inward * h["lip"] * 0.5 - [0, 0, h["lip"] * 0.5])
+        rows.append(L + inward * h["lip"])
+        rows.append(L + inward * h["lip"] + [0, 0, h["turn"]])
+        V = np.vstack(rows)
+        cache[key] = V, uc._grid(len(rows), n, True)
+        return cache[key]
+
+    V0 = geo(Q0, me.shape_keys.key_blocks[0].name)[0]
+    tri, bary, _ = tb.bary_bind(V0, skin.P, np.array(trunk))
+    W = uc._weights(ob, skin, (skin.W[tri] * bary[:, :, None]).sum(1))
+    OW = uc._own_weights(ob)
+    f = np.clip(np.repeat(np.concatenate([[0], us, [1, 1, 1]]), n) / 0.4, 0, 1)[:, None]
+    W = uc._trim_weights((1 - f) * np.tile(OW[lp], (len(V0) // n, 1)) + f * W)
+    nr = len(V0) // n
+    ad._child(ob, "ruedo", geo, lambda V: W, np.zeros(len(W)), me.materials[0], keyed=True)
+    # the columns meet the cut vertex for vertex: welded
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    bm.verts.ensure_lookup_table()
+    start = len(bm.verts) - len(V0)
+    bmesh.ops.weld_verts(bm, targetmap={bm.verts[start + c]: bm.verts[int(lp[c])] for c in range(n)})
+    bmesh.ops.recalc_face_normals(bm, faces=[f for f in bm.faces if f.material_index != 1])
+    bm.to_mesh(ob.data)
+    bm.free()
+    ob.data.update()
     bpy.data.meshes.remove(sme)
-    print("chaleco sobre el pantalon: hasta %d vertices afuera por clave" % moved)
-
-
-def over_skirt(ob):
-    """Vest (and its rib) vertices out of the skirt's section radius at their angle and height, measured on the basis
-    only; the same push goes on every key, then over_near clears what each key's skirt adds. Per-key sections were noise
-    (the hem moved 9-14 cm with Hips_Wide, Thighs_Thin, Hips_Narrow while the skirt moves 1-3 cm: the vest opened like a
-    ruffle in Unity, author 2026-11-25)."""
-    me = ob.data
-    before = {k.name: np.array([v.co for v in k.data]) for k in me.shape_keys.key_blocks}
-    _over_skirt_sections(ob, basis_only=True)
-    kb = me.shape_keys.key_blocks
-    push = np.array([v.co for v in kb[0].data]) - before[kb[0].name]
-    for k in kb[1:]:
-        k.data.foreach_set("co", (before[k.name] + push).ravel())
-    me.update()
-    over_near(ob)
-
-
-def _over_skirt_sections(ob, basis_only=False):
-    """Vest (and its rib) vertices out of the skirt's section radius at their angle and height, per shape key (the
-    skirt's key of the same name, or its basis)."""
-    if not os.path.exists(SKIRT_BLEND):
-        print("AVISO: sin %s, el chaleco no se mide sobre la falda" % SKIRT_BLEND)
-        return
-    with bpy.data.libraries.load(SKIRT_BLEND) as (src, dst):
-        dst.meshes = [BOTTOM]
-    sme = dst.meshes[0]
-    skb = {k.name: np.array([v.co for v in k.data]) for k in sme.shape_keys.key_blocks}
-    s0 = sme.shape_keys.key_blocks[0].name
-    me = ob.data
-    ax = np.array(pp.AXIS)
-    vest = np.zeros(len(me.vertices), bool)
-    for p in me.polygons:
-        if p.material_index != 1:       # vest and rib, not the shirt
-            vest[list(p.vertices)] = True
-    moved = 0
-    for k in me.shape_keys.key_blocks[:1] if basis_only else me.shape_keys.key_blocks:
-        # the bottom's crests per (height, angle), interpolated between its rows and across empty columns; then
-        # widened over a pleat (OVER['dilate'] bins) so the vest clears the pleat crests, and one mean across angles
-        zs, ts, R = skirt_sections(k.name, skb, s0, OVER["nt"], OVER["dz"], OVER["z"][1], False)
-        D = R.copy()
-        for k_ in range(1, OVER["dilate"] + 1):
-            D = np.maximum(D, np.maximum(np.roll(R, k_, 1), np.roll(R, -k_, 1)))
-        R = (np.roll(D, 1, 1) + D + np.roll(D, -1, 1)) / 3
-        for _ in range(OVER["blur"]):       # smooth in height too (the vest stood in bumps over the trousers)
-            R = (np.vstack([R[:1], R[:-1]]) + R + np.vstack([R[1:], R[-1:]])) / 3
-        Q = np.array([v.co for v in k.data])
-        m = vest & (Q[:, 2] < OVER["z"][1]) & (Q[:, 2] > zs[0])
-        xy = Q[m, :2] - ax
-        r = np.linalg.norm(xy, axis=1)
-        t = np.arctan2(xy[:, 0], -xy[:, 1])
-        need = R[np.clip(((Q[m, 2] - zs[0]) / OVER["dz"]).astype(int), 0, len(zs) - 1),
-                 (((t + np.pi) / (2 * np.pi) * OVER["nt"]).astype(int)) % OVER["nt"]] + OVER["gap"]
-        f = 1 - tb.smoothstep(OVER["z"][0], OVER["z"][1], Q[m, 2])
-        rn = np.maximum(r, r + (need - r) * f)
-        Q[m, :2] = ax + xy / np.maximum(r, 1e-6)[:, None] * rn[:, None]
-        k.data.foreach_set("co", Q.ravel())
-        moved = max(moved, int((rn > r + 1e-5).sum()))
-    me.update()
-    bpy.data.meshes.remove(sme)
-    print("chaleco sobre la falda: hasta %d vertices afuera por clave" % moved)
+    print("ruedo: %d columnas, %d filas, radio %.0f-%.0f mm" % (n, nr, 1000 * r0.min(), 1000 * r0.max()))
 
 
 def finish(body, rig, ob):
@@ -520,16 +492,24 @@ def finish(body, rig, ob):
     a.data.foreach_get("value", v)
     me.polygons.foreach_set("material_index", v)
     print("caras: chaleco %d, camisa %d" % (v.count(0), v.count(1)))
+    uc.drop_shirt(ob)
+    skin = uc.Skin(body, rig)
+    if not MALE:
+        uc.cut_armholes(ob)
+    uc.smooth_loops(ob, [lp for lp in uc.loops(ob) if len(lp) > 20])
+    even_vest(ob, skin)
+    uc.panel(ob, VNECK)
     vneck(ob)
-    if MALE:
-        drop_roll(ob)
     bottom_top()
-    if TUCK:
-        cut_hem(ob, TUCK_ST["cut"])
+    zc, zh = cut_vest(ob)
+    grow_hem(ob, skin, zc, TUCK_ST["cut"] if TUCK else zh, inside=TUCK)
     rib(ob)
-    if "sinsobre" not in sys.argv:      # diagnosis switch
-        tuck(ob, body) if TUCK else (over_near(ob) if MALE else over_skirt(ob))
-    shirt_under(ob)
+    shirt = me.materials[1]
+    uc.sleeves(ob, rig, skin, shirt)
+    uc.arm_lining(ob, skin, shirt)
+    uc.lining(ob, skin, me.materials[0])
+    uc.face_out(ob, skin)
+    uc.collar(ob, rig, skin, shirt)     # last: a fold has an inside, face_out would turn it
     bow(rig, ob)
 
 
@@ -591,8 +571,17 @@ if __name__ == "__main__":
         tb.main(args)
     else:
         b, r = pg.open_sex(SX)
-        o = tb.build(b, r, ST)
+        raw = os.path.join(ap.OUT, tb.NAME + "_crudo.blend")
+        if "crudo" in args:     # the last build, only the finishing steps again
+            bpy.ops.wm.open_mainfile(filepath=raw)
+            b = bpy.data.objects["humano_" + SX]
+            r, o = b.find_armature(), bpy.data.objects[tb.NAME]
+        else:
+            o = tb.build(b, r, ST)
+            bpy.ops.wm.save_as_mainfile(filepath=raw)
         finish(b, r, o)
         bpy.ops.wm.save_as_mainfile(filepath=os.path.join(ap.OUT, tb.NAME + ".blend"))
+        if "nomide" in args:
+            sys.exit()
         tb.measure(b, r, o)
         measure_shapes(b, r, o)

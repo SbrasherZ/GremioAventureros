@@ -65,10 +65,11 @@ public class SheathGalleryTests : GuildSceneFixture
 
     static readonly Color Skin = new Color(0.93f, 0.78f, 0.68f), Hair = new Color(0.25f, 0.17f, 0.12f), Eyes = new Color(0.3f, 0.45f, 0.7f);
 
-    // An adventurer of the guild (school uniform, or the plate kit for a Knight): weapons put away, as every NPC goes.
+    // An adventurer of the guild (school uniform, or a full plate set): weapons put away, as every NPC goes.
     static AdventurerFigure Npc(bool female, bool plate, Weapon main, Weapon off)
     {
         var a = new Adventurer(female ? "Ana" : "Bruno", Rank.D) { Class = plate ? AdventurerClass.Knight : AdventurerClass.Warrior, Gender = female ? Gender.Female : Gender.Male };
+        if (plate) a.Plated();
         a.Equip(main, off);
         var go = new GameObject(a.Name);
         go.transform.position = Stage + Vector3.up;

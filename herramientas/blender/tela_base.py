@@ -584,8 +584,9 @@ def bary_bind(Q, P, T):
         v0, v1, v2 = b - a, c - a, np.array(loc) - a
         d00, d01, d11, d20, d21 = v0 @ v0, v0 @ v1, v1 @ v1, v2 @ v0, v2 @ v1
         den = d00 * d11 - d01 * d01
-        y = (d11 * d20 - d01 * d21) / den
-        z = (d00 * d21 - d01 * d20) / den
+        # a degenerate skin triangle (den 0) gave NaN: that vertex got no weights and stayed behind when posed
+        y = (d11 * d20 - d01 * d21) / den if den > 1e-20 else 0.0
+        z = (d00 * d21 - d01 * d20) / den if den > 1e-20 else 0.0
         tri[i], bary[i] = T[k], (1 - y - z, y, z)
         n = (N[T[k]] * bary[i][:, None]).sum(0)
         d[i] = (q - np.array(loc)) @ (n / max(np.linalg.norm(n), 1e-12))

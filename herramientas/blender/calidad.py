@@ -81,6 +81,8 @@ ALLOW = {
     "falda": FEMALE,
     "corto": FEMALE + ("Spine", "Chest"),               # bare belly under the crop top
     "masculino": HEAD + HANDS,                          # shirt and trousers under
+    # light leather (cuero_ligero.py): what stays forbidden is the breast (Bust bones), the pelvis and the feet
+    "cuero": FEMALE + ("Spine", "Chest", "Shoulder", "LowerLeg", ("Hips", lambda c, j: c.z > j["hip"].z + 0.03)),  # + the midriff
 }
 
 

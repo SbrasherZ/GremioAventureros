@@ -38,8 +38,13 @@ namespace AdventurersGuild.Core
         /// Parses a Twitch IRC PRIVMSG line (with optional IRCv3 tags) into viewer id, display name, text, and
         /// whether the sender is a channel moderator or the broadcaster (from mod=1 or badges tags).
         /// </summary>
-        public static bool TryParsePrivmsg(string line, out string userId, out string userName, out string text, out bool isModerator)
+        public static bool TryParsePrivmsg(string line, out string userId, out string userName, out string text, out bool isModerator) =>
+            TryParsePrivmsg(line, out userId, out userName, out text, out isModerator, out _);
+
+        /// <summary>Also whether the sender is subscribed to the channel (a subscriber or founder badge).</summary>
+        public static bool TryParsePrivmsg(string line, out string userId, out string userName, out string text, out bool isModerator, out bool isSubscriber)
         {
+            isSubscriber = false;
             userId = null;
             userName = null;
             text = null;
@@ -52,14 +57,14 @@ namespace AdventurersGuild.Core
             int pos = 0;
             string tagUserId = null;
             string tagDisplayName = null;
-            bool tagIsModerator = false;
+            bool tagIsModerator = false, tagIsSubscriber = false;
 
             // Optional IRCv3 tags block: @key=value;key2=value2
             if (raw[pos] == '@')
             {
                 int space = raw.IndexOf(' ', pos + 1);
                 if (space <= pos + 1) return false;
-                ParseTags(raw, pos + 1, space, out tagUserId, out tagDisplayName, out tagIsModerator);
+                ParseTags(raw, pos + 1, space, out tagUserId, out tagDisplayName, out tagIsModerator, out tagIsSubscriber);
                 pos = SkipSpaces(raw, space + 1);
                 if (pos >= raw.Length) return false;
             }
@@ -98,6 +103,7 @@ namespace AdventurersGuild.Core
             userName = resolvedName;
             text = body;
             isModerator = tagIsModerator;
+            isSubscriber = tagIsSubscriber;
             return true;
         }
 
@@ -191,11 +197,12 @@ namespace AdventurersGuild.Core
             return s;
         }
 
-        static void ParseTags(string raw, int start, int end, out string userId, out string displayName, out bool isModerator)
+        static void ParseTags(string raw, int start, int end, out string userId, out string displayName, out bool isModerator, out bool isSubscriber)
         {
             userId = null;
             displayName = null;
             isModerator = false;
+            isSubscriber = false;
 
             int pos = start;
             while (pos < end)
@@ -215,13 +222,16 @@ namespace AdventurersGuild.Core
                     else if (EqualsSlice(raw, pos, keyLen, "mod"))
                         isModerator |= valLen == 1 && raw[valStart] == '1';
                     else if (EqualsSlice(raw, pos, keyLen, "badges") && valLen > 0)
-                        isModerator |= HasModeratorBadge(raw, valStart, valLen);
+                    {
+                        isModerator |= HasBadge(raw, valStart, valLen, "broadcaster/", "moderator/");
+                        isSubscriber |= HasBadge(raw, valStart, valLen, "subscriber/", "founder/");
+                    }
                 }
                 pos = entryEnd + 1;
             }
         }
 
-        static bool HasModeratorBadge(string raw, int start, int length)
+        static bool HasBadge(string raw, int start, int length, string badgeA, string badgeB)
         {
             int end = start + length;
             int pos = start;
@@ -230,7 +240,7 @@ namespace AdventurersGuild.Core
                 int comma = raw.IndexOf(',', pos, end - pos);
                 int itemEnd = comma < 0 ? end : comma;
                 int itemLen = itemEnd - pos;
-                if (StartsWithSlice(raw, pos, itemLen, "broadcaster/") || StartsWithSlice(raw, pos, itemLen, "moderator/"))
+                if (StartsWithSlice(raw, pos, itemLen, badgeA) || StartsWithSlice(raw, pos, itemLen, badgeB))
                     return true;
                 pos = itemEnd + 1;
             }

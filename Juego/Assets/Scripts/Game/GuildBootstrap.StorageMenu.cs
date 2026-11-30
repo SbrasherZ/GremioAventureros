@@ -20,9 +20,9 @@ public partial class GuildBootstrap
     const float StorageSmeltButtonWidth = 176f;
     const double SalePriceStepShare = 0.1;
 
-    enum StorageTab { Weapons, Resources, Smelting, Ammo }
+    enum StorageTab { Weapons, Resources, Smelting, Ammo, Armour }
 
-    static readonly string[] StorageTabNames = { "Armas", "Recursos", "Fundición", "Munición" };
+    static readonly string[] StorageTabNames = { "Armas", "Recursos", "Fundición", "Munición", "Armaduras" };
 
     bool showStorageMenu;
     StorageTab storageTab = StorageTab.Weapons;
@@ -45,7 +45,6 @@ public partial class GuildBootstrap
         if (!building && !NearGate() && !(AtCounter && HasCounterRequest) && !(BossRole && AtCounterFacing) && !AtBossChair
             && (canOpenBossStorage || canOpenAdventurerSmelt) && keyboard.eKey.wasPressedThisFrame)
         {
-            if (AdventurerMode) storageTab = StorageTab.Smelting;
             OpenStorageMenu();
             return true;
         }
@@ -67,6 +66,7 @@ public partial class GuildBootstrap
         storageSmeltingScroll = Vector2.zero;
         smeltFeedback = null;
         fletchFeedback = null;
+        craftResult = null;
         showReports = showWall = showTown = showLog = false;
         inspectedNpc = null;
         confirmingNewGame = false;
@@ -101,10 +101,16 @@ public partial class GuildBootstrap
         GUILayout.BeginArea(area, pauseBoxStyle);
         if (AdventurerMode)
         {
-            storageTab = StorageTab.Smelting;
-            GUILayout.Label("[ Fundición ]", pauseTitleStyle);
+            if (storageTab != StorageTab.Armour) storageTab = StorageTab.Smelting; // the rest is the guild's
+            GUILayout.Label("[ Taller ]", pauseTitleStyle);
+            GUILayout.Space(Mathf.Round(6f * s));
+            GUILayout.BeginHorizontal();
+            foreach (var tab in new[] { StorageTab.Smelting, StorageTab.Armour })
+                if (CraftChoice(StorageTabNames[(int)tab], tab == storageTab, tabH)) storageTab = tab;
+            GUILayout.EndHorizontal();
             GUILayout.Space(Mathf.Round(8f * s));
-            DrawStorageSmeltingTab();
+            if (storageTab == StorageTab.Armour) DrawStorageArmourTab();
+            else DrawStorageSmeltingTab();
         }
         else
         {
@@ -126,7 +132,8 @@ public partial class GuildBootstrap
             if (storageTab == StorageTab.Weapons) DrawStorageWeaponsTab();
             else if (storageTab == StorageTab.Resources) DrawStorageResourcesTab(area, storageMousePos, ref hoveredResource, ref hoveredResourceUnits);
             else if (storageTab == StorageTab.Smelting) DrawStorageSmeltingTab();
-            else DrawStorageAmmoTab();
+            else if (storageTab == StorageTab.Ammo) DrawStorageAmmoTab();
+            else DrawStorageArmourTab();
         }
 
         GUILayout.Space(Mathf.Round(6f * s));

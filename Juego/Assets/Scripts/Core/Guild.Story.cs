@@ -40,6 +40,7 @@ namespace AdventurersGuild.Core
         public int PotionsUsed, AntidotesUsed;
         public readonly List<Moment> Moments = new List<Moment>();
         public readonly Dictionary<Adventurer, Weapon> Found = new Dictionary<Adventurer, Weapon>();
+        public readonly Dictionary<Adventurer, GearItem> FoundArmour = new Dictionary<Adventurer, GearItem>();
 
         public void Deconstruct(out MissionResult result, out List<Adventurer> defeated) { result = Result; defeated = Defeated; }
     }
@@ -408,7 +409,7 @@ namespace AdventurersGuild.Core
             {
                 if (!Depart(a)) continue;
                 dawn?.Left.Add(a);
-                Log?.Add(LogTab.Social, Day, Hour, a.Name, $"{a.Name} deja el gremio por mala relación con el Jefe");
+                Log?.Add(LogTab.Social, Day, Hour, a.Name, $"{a.ShownName} deja el gremio por mala relación con el Jefe");
             }
         }
 

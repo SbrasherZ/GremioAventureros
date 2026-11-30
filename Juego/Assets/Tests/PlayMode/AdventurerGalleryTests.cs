@@ -260,7 +260,7 @@ public class AdventurerGalleryTests : GuildSceneFixture
         yield return null;
         Directory.CreateDirectory(Folder);
         var set = StageSet();
-        var knight = new Adventurer("Rodrigo", Rank.C) { Class = AdventurerClass.Knight };
+        var knight = new Adventurer("Rodrigo", Rank.C) { Class = AdventurerClass.Knight }.Plated();
         knight.Equip(Find(WeaponFamily.Sword, Rarity.Epic, w => w.Hands == Handedness.OneHanded && w.Type == WeaponType.Sword), Find(WeaponFamily.Shield, Rarity.Rare, w => w.Type == WeaponType.Shield));
         var warlock = new Adventurer("Nyx", Rank.B) { Class = AdventurerClass.Warlock, ViewerId = "nyx" };
         warlock.Equip(Find(WeaponFamily.Dagger, Rarity.Legendary, w => true), Find(WeaponFamily.DarkFocus, Rarity.Epic, w => w.Type == WeaponType.Totem));
@@ -462,6 +462,64 @@ public class AdventurerGalleryTests : GuildSceneFixture
     }
 
     static WeaponData Data(Weapon w) => w == null ? null : new WeaponData { Family = w.Family, BlueprintSeed = w.BlueprintSeed, ValueSeed = w.ValueSeed, Rarity = w.Rarity };
+
+    // The uniform and what is worn over it, piece by piece: plate on both sexes, the robe, cloth and leather without a model.
+    // Sheets (front and back) in docs/galeria/tienda_equipo.
+    [UnityTest, Timeout(300000)]
+    public IEnumerator CaptureWornArmour()
+    {
+        problems.Clear();
+        Game.Guild.DayTime = Guild.TimeAt(12);
+        yield return null;
+        string folder = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "docs", "galeria", "tienda_equipo"));
+        Directory.CreateDirectory(folder);
+        var set = StageSet();
+        var plateRow = new[]
+        {
+            System.Array.Empty<GearSlot>(), new[] { GearSlot.Chest }, new[] { GearSlot.Chest, GearSlot.Legs }, ArmouryTuning.BuyOrder,
+        };
+        var oddRow = new[] { new[] { GearSlot.Legs }, new[] { GearSlot.Feet }, new[] { GearSlot.Head }, new[] { GearSlot.Hands } };
+        const int Width = 1800, Height = 1000;
+        foreach (var gender in new[] { Gender.Female, Gender.Male })
+            foreach (var (label, cls, weight, rows, salt) in new[]
+            {
+                ("placas", AdventurerClass.Knight, Armour.Plate, plateRow, 0), ("placas_b", AdventurerClass.Knight, Armour.Plate, plateRow, 4),
+                ("placas_sueltas", AdventurerClass.Warrior, Armour.Plate, oddRow, 8),
+                ("tela", AdventurerClass.Sorcerer, Armour.Cloth, plateRow, 12), ("tela_sanador", AdventurerClass.Healer, Armour.Cloth, plateRow, 20), ("cuero", AdventurerClass.Thief, Armour.Leather, plateRow, 16),
+            })
+            {
+                var figures = new List<GameObject>();
+                for (int i = 0; i < rows.Length; i++)
+                {
+                    var a = new Adventurer($"Prueba {salt + i}", Rank.F) { Class = cls, Gender = gender };
+                    foreach (var slot in rows[i]) a.Armour[(int)slot] = GearItem.OfArmour(slot, weight, Rarity.Common, 1);
+                    figures.Add(Stand(a, Stage + new Vector3((i - 1.5f) * 1.0f, 0, 0), 165));
+                }
+                for (float t = 0; t < 1.5f; t += Time.deltaTime)
+                {
+                    foreach (var f in figures) f.GetComponent<AdventurerFigure>().Tick(Time.deltaTime, null, false);
+                    yield return null;
+                }
+                var from = Stage + new Vector3(0, 1.1f, -5.2f);
+                var at = Stage + new Vector3(0, 0.95f, 0);
+                var front = Shot($"{label}_{gender}", from, at, 24, Width, Height);
+                foreach (var f in figures) f.GetComponent<AdventurerFigure>().FaceNow(-25);
+                for (float t = 0; t < 3f; t += Time.deltaTime)
+                {
+                    foreach (var f in figures) f.GetComponent<AdventurerFigure>().Tick(Time.deltaTime, null, false);
+                    yield return null;
+                }
+                var back = Shot($"{label}_{gender}_back", from, at, 24, Width, Height);
+                string sex = gender == Gender.Female ? "mujer" : "hombre";
+                File.WriteAllBytes(Path.Combine(folder, $"npc_{label}_{sex}_frente.png"), front.EncodeToPNG());
+                File.WriteAllBytes(Path.Combine(folder, $"npc_{label}_{sex}_espalda.png"), back.EncodeToPNG());
+                foreach (var t in new[] { front, back }) Object.Destroy(t);
+                foreach (var f in figures) Object.Destroy(f);
+                yield return null;
+            }
+        foreach (var o in set) Object.Destroy(o);
+        Assert.IsEmpty(problems, string.Join("\n", problems));
+    }
 
     static GameObject Stand(Adventurer a, Vector3 feet, float yaw)
     {

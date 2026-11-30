@@ -59,6 +59,7 @@ public partial class GuildBootstrap
             if (dawn.Crafted > 0) line += $" · las tiendas fabricaron {dawn.Crafted} productos";
             if (dawn.Recycled > 0) line += $" · la herrería fundió {dawn.Recycled} {(dawn.Recycled == 1 ? "arma" : "armas")}";
             if (dawn.Rent > 0) line += $" · alquiler de las tiendas: {Currency.Format(dawn.Rent)}";
+            if (dawn.BossSalary > 0) line += $" · la Corona te pagó tu sueldo: {Currency.Format(dawn.BossSalary)}";
             Log(line);
             if (dawn.OrderFilled != null)
                 Log($"Pedido de la Corona cumplido (+{Guild.CrownOrderReputation} de reputación)");
@@ -578,7 +579,7 @@ public partial class GuildBootstrap
         if (a != null && guild.HomeOf(a) != null)
         {
             ShowReceptionistBubble(windowIndex, "Parcela registrada. ¡Felicitaciones!");
-            Log($"Recepcionista: tramitó la parcela de {a.Name}", LogTab.Town, a);
+            Log($"Recepcionista: tramitó la parcela de {a.ShownName}", LogTab.Town, a);
         }
         else
         {
@@ -610,7 +611,7 @@ public partial class GuildBootstrap
         var verdict = guild.Review(req.Party.ConvertAll(n => n.Data), req.Mission, req.Estimate);
         string why = guild.Policy == ReceptionPolicy.BossOnly ? "su orden es dejarle todo al Jefe"
             : $"estima dificultad {DisplayText.Difficulty(req.Estimate)}; "
-              + (verdict.Below != null ? $"{verdict.Below.Name} está por debajo del rango {req.Mission.Rank}" : $"todos son de rango {req.Mission.Rank} o más");
+              + (verdict.Below != null ? $"{verdict.Below.ShownName} está por debajo del rango {req.Mission.Rank}" : $"todos son de rango {req.Mission.Rank} o más");
         if (fig) fig.Gesture();
         if (verdict.Approve)
         {

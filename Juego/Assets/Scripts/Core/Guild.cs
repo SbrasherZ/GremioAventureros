@@ -22,6 +22,8 @@ namespace AdventurersGuild.Core
         public KingdomId Kingdom = KingdomId.None;
         public bool Hardcore; // chosen when the guild is founded, never changed afterwards; death is for good only against monsters
         public string Name = DefaultGuildName;
+        public Crest Crest;         // null until the hall stands: then Crest.FromSeed of it
+        public bool HallDoorClosed; // the Boss shut the guild building's entrance
         public readonly BossTutorial Tutorial = new BossTutorial();
 
         public bool TutorialAllowsArrivals => Tutorial.AllowsArrivals;
@@ -45,6 +47,32 @@ namespace AdventurersGuild.Core
         }
 
         public int Copper;
+        public int BossCopper; // the Boss's own money, apart from the till
+        // What the player pays their own things with: the adventurer's coins or the Boss's purse, never the till.
+        public int PlayerCopper
+        {
+            get => PlayerAdventurer?.Copper ?? BossCopper;
+            set
+            {
+                if (PlayerAdventurer is Adventurer me) me.Copper = value;
+                else BossCopper = value;
+            }
+        }
+
+        public const int StartingBossCopper = 100; // 1 silver, as any newcomer's StarterCopper
+        // The Boss's daily salary, paid by the Crown, by guild rank (F..S).
+        public static readonly int[] BossSalaryByRank = { 40, 60, 90, 135, 200, 300, 450 };
+        public int BossSalary => BossSalaryByRank[(int)Rank];
+
+        // The Boss's own money into the till; there is no way back.
+        public bool ContributeToTill(int amount)
+        {
+            if (AdventurerMode || amount <= 0 || BossCopper < amount) return false;
+            BossCopper -= amount;
+            Copper += amount;
+            return true;
+        }
+
         public int ResourceValue; // loose value of resources from before they had names (older saves); sold with the stock (Guild.Town.cs)
         public int Debt;
         public CharacterLook PlayerLook;
@@ -462,18 +490,17 @@ namespace AdventurersGuild.Core
             o.Stolen.Add(new Theft(a, stack.id, taken, 0));
         }
 
-        // The same for the player's character: a resource stack of the backpack, or coins from their own purse. The Boss carries
-        // no purse (the money is the guild's till).
+        // The same for the player's character: a resource stack of the backpack, or coins from their own purse (never the till).
         void RobPlayer(Random rng, Outcome o)
         {
             var me = PlayerAdventurer;
             var cells = new List<int>();
             for (int i = 0; i < PlayerGear.Backpack.Length; i++)
                 if (PlayerGear.Backpack[i]?.Kind == GearKind.Resource) cells.Add(i);
-            if (me != null && me.Copper > 0 && (cells.Count == 0 || rng.Next(2) == 0))
+            if (PlayerCopper > 0 && (cells.Count == 0 || rng.Next(2) == 0))
             {
-                int coins = Share(me.Copper);
-                me.Copper -= coins;
+                int coins = Share(PlayerCopper);
+                PlayerCopper -= coins;
                 o.Stolen.Add(new Theft(me, null, 0, coins));
                 return;
             }
@@ -573,6 +600,12 @@ namespace AdventurersGuild.Core
                     var weapon = DistributeLoot(a, m, rng, o);
                     if (weapon != null) o.Found[a] = weapon;
                 }
+                foreach (var a in companions) // after every weapon roll, which keeps its draws
+                {
+                    if (a == null || a == me || IsFallen(a)) continue;
+                    var piece = DistributeArmour(a, m, rng);
+                    if (piece != null) o.FoundArmour[a] = piece;
+                }
             }
             else
             {
@@ -604,7 +637,10 @@ namespace AdventurersGuild.Core
             {
                 if (a == null || a == me || o.Dead.Contains(a)) continue;
                 if (me == null)
+                {
+                    AddBossRelation(a, OutingRelationGain);
                     a.Memories.Add(MemoryKind.OutingWithBoss, Memory.BossId, m.Name, Day, Feeling.Pride, MemoryWeights.OutingWithBoss);
+                }
                 if (IsFallen(a))
                     a.Memories.Add(MemoryKind.NearDeath, CompanionName(a, settlementParty) ?? Memory.BossId, m.Name, Day, Feeling.Fear, MemoryWeights.NearDeath);
             }
@@ -612,21 +648,23 @@ namespace AdventurersGuild.Core
         }
 
         // Applies the haul brought back from a won outing.
-        // Boss mode: copper to the till, resources to guild Stock, weapons to guild Storage.
-        // Adventurer mode: coins split equally with companions; weapons and resources go to PlayerGear backpack, overflow to PlayerStorage.
+        // Coins are split equally between the player and the companions.
+        // Boss mode: resources to guild Stock, weapons to guild Storage.
+        // Adventurer mode: weapons and resources go to PlayerGear backpack, overflow to PlayerStorage.
         // A lost or abandoned outing applies nothing.
         public OutingHaulDistribution ApplyOutingHaul(OutingHaul haul, bool won, IReadOnlyList<Adventurer> companions = null)
         {
             if (!won || haul == null) return new OutingHaulDistribution();
             if (AdventurerMode)
                 return OutingRules.DistributeAdventurerHaul(haul, PlayerAdventurer, companions, PlayerGear, PlayerStorage, Story);
-            if (haul.Copper > 0) Copper += haul.Copper;
+            var shared = OutingRules.ShareHaulCopper(haul, companions);
+            BossCopper += shared.PlayerCopper;
             foreach (var pair in haul.Resources)
                 if (!string.IsNullOrEmpty(pair.Key) && pair.Value > 0)
                     Add(Stock, pair.Key, pair.Value);
             foreach (var w in haul.Weapons)
                 if (w != null) Storage.Add(w);
-            return new OutingHaulDistribution();
+            return shared;
         }
 
         public const double CoreRewardShare = 0.5; // the Crown pays this share of the mission's wages for a delivered core
@@ -766,11 +804,8 @@ namespace AdventurersGuild.Core
         public Weapon DistributeLoot(Adventurer a, Mission m, Random rng, Outcome o = null)
         {
             if (m != null && m.Personal) return null;
-            double extraChance = 0;
-            int baseRolls = (int)m.Rank / 2 + 1, extraRolls = 0;
-            foreach (var t in TraitsOf(a)) { extraChance += t.Loot / 100; extraRolls += Math.Max(0, t.LootRolls); }
-            double baseChance = m.IsDungeon ? DungeonLootChance : JobLootChance;
-            if (rng.NextDouble() >= Math.Clamp(baseChance + extraChance, 0, 1)) return null;
+            var (chance, baseRolls, extraRolls) = LootOdds(a, m, JobLootChance, DungeonLootChance);
+            if (rng.NextDouble() >= chance) return null;
             var families = ClassWeapons.Of(a.Class);
             Weapon found = null;
             int bestRoll = 0;
@@ -910,23 +945,14 @@ namespace AdventurersGuild.Core
         }
 
         // Appraises an unappraised weapon carried by the player (hands or backpack).
-        // Adventurer mode: paid from own Copper into the till, needs GuildShopOpen. Boss mode: paid from the till.
+        // Paid with the player's own money into the till; adventurer mode needs GuildShopOpen.
         public bool AppraisePlayerWeapon(Weapon w, Random rng)
         {
             if (w == null || w.AppraisedValue != null || rng == null || !OwnsPlayerWeapon(w)) return false;
             int cost = AppraisalCostOf(w);
-            if (AdventurerMode)
-            {
-                var me = PlayerAdventurer;
-                if (me == null || !GuildShopOpen || me.Copper < cost) return false;
-                me.Copper -= cost;
-                Copper += cost;
-            }
-            else
-            {
-                if (Copper < cost) return false;
-                Copper -= cost;
-            }
+            if ((AdventurerMode && !GuildShopOpen) || PlayerCopper < cost) return false;
+            PlayerCopper -= cost;
+            Copper += cost;
             RollAppraisal(w, rng);
             return true;
         }

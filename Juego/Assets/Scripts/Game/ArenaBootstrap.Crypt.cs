@@ -136,7 +136,7 @@ public sealed partial class ArenaBootstrap
         for (int i = 0; i < members.Length; i++)
         {
             duelists[i] = OutingRules.Companion(members[i]);
-            names[i] = members[i].Name;
+            names[i] = members[i].ShownName;
         }
         SpawnParty(duelists, names);
         for (int i = 0; i < Party.Length && i < members.Length; i++)

@@ -43,12 +43,14 @@ namespace AdventurersGuild.Core
             return Rating(StatRules.MaxHealth(stats) * healthFactor, blow);
         }
 
-        // shortcut: adventurers carry no armour in the rules yet (EnemySpec.Defence says the same of duelists); add
-        // DefenceRules.Reduction to the health here when they do.
+        // Worn armour is that much more health: what is left of a blow after its reduction (empty slots: none).
+        // shortcut: physical defence only, most enemies hit with steel; weigh magic in when whole dungeons of casters exist.
         public static double Member(Adventurer a, bool dungeon = false)
         {
             if (a == null) return 0;
-            double power = Rating(a.Class, a.Level, a.MainHand, a.OffHand, dungeon && a.Potions > 0 ? 1 + PowerTuning.PotionHealth : 1)
+            double health = (dungeon && a.Potions > 0 ? 1 + PowerTuning.PotionHealth : 1)
+                / (1 - DefenceRules.Reduction(WornArmour.Defence(a.Armour, false)));
+            double power = Rating(a.Class, a.Level, a.MainHand, a.OffHand, health)
                 * Math.Pow(PowerTuning.RankStep, (int)a.Rank);
             return a.IsStarving ? power * NeedsTuning.StarvingPower : power;
         }

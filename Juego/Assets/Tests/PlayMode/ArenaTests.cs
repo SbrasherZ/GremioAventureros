@@ -40,7 +40,7 @@ public class ArenaTests : ArenaFixture
         Assert.IsFalse(slime.Alive, $"health by blow: {string.Join(", ", healths.Select(h => h.ToString("0.#")))}");
         for (int i = 1; i < healths.Count; i++) Assert.Less(healths[i], healths[i - 1], "every blow landed");
         Assert.LessOrEqual(healths.Count - 1, 4, "a slime takes about three basic blows");
-        Assert.AreEqual(10, Arena.WaveXp, "a plain slime gives 10 experience");
+        Assert.AreEqual(12, Arena.WaveXp, "a plain slime gives 10 × 1.2 experience");
         Assert.AreEqual(Player.MaxHealth, Player.Health, "a passive slime never hit back");
     }
 
@@ -320,7 +320,7 @@ public class ArenaTests : ArenaFixture
         Arena.StartWave(WaveKind.Mixed, 77);
         Player.GodMode = true;
         int spawned = Arena.Enemies.Count, xp = 0;
-        Arena.EnemyKilled += e => xp += e.Spec.Xp;
+        Arena.EnemyKilled += e => xp += e.Spec.XpFor(KingdomId.None);
         float end = Time.time + 240;
         bool blocking = false, walking = false;
         int frame = 0;

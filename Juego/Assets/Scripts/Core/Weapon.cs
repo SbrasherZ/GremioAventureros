@@ -187,6 +187,14 @@ namespace AdventurersGuild.Core
         public int HeadShape, PommelShape, Detail;
 
         public int Damage;
+        public bool Bare; // no weapon at all: the fists of someone with nothing in the hand (Fists); never owned nor saved
+
+        // Punches are the gauntlets' ones, with nothing on the hands.
+        public static Weapon Fists() => new Weapon
+        {
+            Family = WeaponFamily.Gauntlets, Type = WeaponType.Knuckles, Bare = true, Damage = (int)PowerTuning.UnarmedDamage, Length = 0.05f, Width = 0.09f, Tip = 0.01f,
+        };
+
         public readonly List<(int type, int value)> Effects = new List<(int, int)>(); // type: index 0..EffectCount-1
         public int? Passive, Active;  // index 0..PassiveCount-1 / 0..ActiveCount-1; null if none
         public int EstimatedValue;    // raw power score; the player does not see it

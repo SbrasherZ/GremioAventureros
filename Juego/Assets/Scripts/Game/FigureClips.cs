@@ -39,12 +39,14 @@ public sealed class FigureClips
     public const float WalkClipSpeed = 0.9f;
     public const float TrotClipSpeed = GaitTuning.StandardSpeed; // m/s the Trot takes are to be baked at (Bitácora 47)
     public const float PaceRateSpread = 0.25f;     // trot and run follow the character's speed within ±25 % of their take's own
+    public const float MaxRunRate = 1.5f;          // the run follows further up: no capture reaches the game's 7.7 m/s (slid 2 m/s at 1.25)
     public const float RunTakeMinSpeed = 5f;       // m/s: a run take baked slower than this is one of the old trot-speed ones
     // Captured locomotion for every body (Quaternius' Universal Animation Library, CC0; Editor/UalAnimationImport): the hand-keyed
     // walk and runs read badly (crossed legs, heel steps). The old takes stay as the fallback when the file is missing.
     // The first holds the locomotion and the death; every file is searched for a take (clip names are unique across them).
     static readonly string[] CapturedFiles = { "Animaciones/UAL1_Standard_RM", "Animaciones/UAL2_Standard_RM" };
-    public const string CapturedWalk = "UAL_Walk_Loop", CapturedWalkFeminine = "UAL_Walk_Formal_Loop", CapturedTrot = "UAL_Jog_Fwd_Loop", CapturedRun = "UAL_Sprint_Loop";
+    // Per pace, men's then women's take (walk, trot, run).
+    static readonly string[] GaitTakes = { "UAL_Walk_Loop", "UAL_Walk_Formal_Loop", "UAL_Jog_Fwd_Loop", "UAL_Jog_Fwd_Loop", "UAL_Sprint_Loop", "UAL_Sprint_Loop" };
     public const float RunClipSpeedMale = 3.9f;    // m/s at playback rate 1, the base run (no class style)
     public const float RunClipSpeedFemale = 3.5f;
     // Each class style was baked at its own speed (kit-animaciones §10b, male / female, m/s); timing every style by the base
@@ -200,6 +202,8 @@ public sealed class FigureClips
     public string TrotClipName => trotClip != null ? trotClip.name : null;
     public float RunShare => 1f - paceWeights[0]; // the share of the locomotion off the walk take (trot and run)
     public float LocoPhase => locoPhase;
+    public float PaceShare(Gait pace) => paceWeights[(int)pace];
+    public void StartPhase(float phase) => locoPhase = Mathf.Repeat(phase, 1f); // people do not march in step
     public string Stance => stance;
 
     // What the menu offers: Normal (no clip, the procedural idle) first, then the clip stances.
@@ -366,9 +370,10 @@ public sealed class FigureClips
         ArmsGait = arms;
         string sex = human.Female ? "f" : "m";
         string style = string.IsNullOrEmpty(runStyle) ? "" : "_" + runStyle;
-        walkClip = CapturedTake(walk == WalkFeminine ? CapturedWalkFeminine : CapturedWalk);
-        trotClip = CapturedTake(CapturedTrot);
-        runClip = CapturedTake(CapturedRun);
+        int who = human.Female ? 1 : 0;
+        walkClip = CapturedTake(GaitTakes[walk == WalkFeminine ? 1 : 0]);
+        trotClip = CapturedTake(GaitTakes[2 + who]);
+        runClip = CapturedTake(GaitTakes[4 + who]);
         captured = walkClip != null && trotClip != null && runClip != null;
         if (captured)
         {
@@ -392,6 +397,10 @@ public sealed class FigureClips
         walkPlayable = Reconnect(locoMixer, 0, walkPlayable, walkClip);
         trotPlayable = Reconnect(locoMixer, 1, trotPlayable, trotClip);
         runPlayable = Reconnect(locoMixer, 2, runPlayable, runClip);
+        // The take's own footfalls, not the legs' angles on other proportions: without it planted feet slid up to twice as fast.
+        if (walkPlayable.IsValid()) walkPlayable.SetApplyFootIK(true);
+        if (trotPlayable.IsValid()) trotPlayable.SetApplyFootIK(true);
+        if (runPlayable.IsValid()) runPlayable.SetApplyFootIK(true);
         armsPlayable = Reconnect(layerMixer, 1, armsPlayable, armsClip);
     }
 
@@ -415,7 +424,7 @@ public sealed class FigureClips
             Pace = pace;
             WalkRate = Rate(speed, walkClipSpeed, true);
             TrotRate = Rate(speed, trotClipSpeed, trotStandIn);
-            RunRate = Rate(speed, runClipSpeed, !captured && runClipSpeed < RunTakeMinSpeed);
+            RunRate = captured ? Mathf.Clamp(speed / runClipSpeed, 1f - PaceRateSpread, MaxRunRate) : Rate(speed, runClipSpeed, runClipSpeed < RunTakeMinSpeed);
         }
         locoWeight = Mathf.MoveTowards(locoWeight, forward ? 1f : 0f, BlendTime > 0f ? dt / BlendTime : 1f);
         if (locoWeight <= 0f || walkClip == null || runClip == null) return;
@@ -1124,6 +1133,8 @@ public sealed class FigureClips
         foreach (string file in CapturedFiles)
             foreach (var c in LoadClips(file))
                 if (c != null && c.name == name) return c;
+        foreach (var c in LoadClips(AnimFolder + name)) // a take in a file of its own
+            if (c != null && c.name == name) return c;
         return null;
     }
 

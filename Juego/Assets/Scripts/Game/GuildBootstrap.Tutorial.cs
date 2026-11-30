@@ -458,7 +458,7 @@ public partial class GuildBootstrap
                 return new[]
                 {
                     $"Ya conocés tu oficina y cómo amueblar el salón. Solo te falta el fondo inicial para poner en marcha «{guildName}».",
-                    $"La Corona me encargó entregarte 5 de plata ({Currency.Format(Guild.StartingCopper)}) para la caja del gremio. Administralos bien: sirven para mejoras, recepcionistas y compras.",
+                    $"La Corona me encargó entregarte 5 de plata ({Currency.Format(Guild.StartingCopper)}) para la caja del gremio. Administralos bien: sirven para mejoras, recepcionistas y lo que les compres a los aventureros. Tus cosas las pagás con tu propia plata, que ves en el inventario (Tab).",
                 };
 
             case TutorialStep.NpcTutorial:

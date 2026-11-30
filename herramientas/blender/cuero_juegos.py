@@ -3,7 +3,7 @@
 
     blender --background --factory-startup --python cuero_ligero.py -- f raro zarza [quick|nokeys] [nosheet] [chest arms legs feet head]
     blender --background --factory-startup --python cuero_ligero.py -- f epico halcon ...
-    ... -- f raro zarza solohoja | solomedir      (on the saved kit)
+    ... -- f raro zarza solohoja | solomedir | export      (on the saved kit)
 
 Each set: chest, gloves, legs, boots and a hood (head piece, its own object). Cloth under the leather is more skin
 Layers (shirt, sleeves, leggings); what hangs (coat tail, skirt, feather tails) is a one-layer grid hung from the belt
@@ -19,6 +19,7 @@ import bpy
 import numpy as np
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
+from mathutils.kdtree import KDTree
 
 import adornos
 import capucha_ligera as ch
@@ -173,7 +174,7 @@ class Free:
     W: weights (n x skin groups), or a function of the anchors' skin weights. free: `libre` per vertex."""
 
     def __init__(self, layer, V, faces, W=None, ride=True, free=None):
-        self.L, self.V, self.W, self.free = layer, np.asarray(V, float), W, free
+        self.L, self.V, self.W, self.free, self.shell = layer, np.asarray(V, float), W, free, None
         self.v = [0] * len(self.V)
         self.f = [(tuple(q), m, tuple(q), True) for q, m in faces]
         self.tri = None
@@ -188,6 +189,8 @@ class Free:
     def place(self):
         if self.tri is None:
             return self.V
+        if self.shell:
+            return self.V + self.shell(self.L.shaped, self.L.last[0])
         return self.V + (self.L.last[0][self.tri] * self.bary[:, :, None]).sum(1) - self.p0
 
     def weights(self, Wl):
@@ -197,10 +200,11 @@ class Free:
         return self.W(A) if self.W else A
 
 
-def hang_map(C, skin, top, bottom, under, nt=180, dz=0.01):
+def hang_map(C, skin, top, bottom, under, nt=180, dz=0.01, P=None, G=None):
     """Radius of the hanging shell round the hips' axis by height and angle (0 front, + to her left): the outermost
     skin or layer `under` it (its bridges stand over the skin: it came through the sheet under the belt), never closing in under a wider section by more than HANG_CLOSE."""
-    bvh = BVHTree.FromPolygons([tuple(p) for p in skin.P0] + [tuple(p) for p in under.base[0]],
+    P, G = (skin.P0, under.base[0]) if P is None else (P, G)
+    bvh = BVHTree.FromPolygons([tuple(p) for p in P] + [tuple(p) for p in G],
                                [tuple(t) for t in skin.T] + [tuple(int(v) + len(skin.P0) for v in t) for t in under.cl.T])
     ax = np.array((0.0, -C.M["hipf"]))
     zs = np.arange(top, bottom - dz, -dz)
@@ -220,7 +224,8 @@ def hang_map(C, skin, top, bottom, under, nt=180, dz=0.01):
 
 def sheet(C, skin, layer, hm, S):
     """A one-layer hanging grid under the belt. S: span(v) -> (t0, t1), top z, hem(t) -> z, nu, nv, ease (top, body),
-    flare m/m, folds (waves, depth), mats (cloth, band), band (rows of the hem, columns of the open edges)."""
+    flare m/m, folds (waves, depth), mats (cloth, band), band (rows of the hem, columns of the open edges), bottom (the map's; over
+    an Even layer: follow the taut shell in the body keys)."""
     ax, zs, ts, R = hm
     nu, nv = S["nu"], S["nv"]
     V, free, T_ = np.zeros((nv, nu, 3)), np.zeros((nv, nu)), np.zeros((nv, nu))
@@ -239,29 +244,32 @@ def sheet(C, skin, layer, hm, S):
             V[j, i] = (ax[0] + r * math.sin(t), ax[1] - r * math.cos(t), z)
             free[j, i], T_[j, i] = bf.smoothstep(0.03, 1.0, v), tt
     bj, bi = S.get("band", (2, 0))
+    shaft = set()
+    if S.get("rachis"):     # the feathers' shafts, fine at the belt, fullest high up, tapering into the point: columns of the sheet
+        N = np.cross(np.gradient(V, axis=1), np.gradient(V, axis=0))        # (on their own they flew off it in Unity's Cloth)
+        N /= np.maximum(np.linalg.norm(N, axis=2), 1e-9)[:, :, None]
+        N *= np.sign((N[:, :, :2] * (V[:, :, :2] - ax)).sum(2))[:, :, None]
+        u = np.clip((np.arange(nv) - 1) / (nv - 2), 0, 1)
+        w = (SHAFT * (0.16 + 0.84 * bf.smoothstep(0.0, 0.30, u)) * (1 - 0.92 * bf.smoothstep(0.30, 1.0, u)))[:, None]
+        cols, fr, tt_ = [], [], []
+        for c in range(nu):
+            mid = c % S["rachis"] == S["rachis"] // 2
+            if mid:
+                side = V[:, c + 1] - V[:, c - 1]
+                side /= np.maximum(np.linalg.norm(side, axis=1), 1e-9)[:, None]
+                shaft |= {len(cols), len(cols) + 1}
+            for k in ((-1, 0, 1) if mid else (0,)):
+                cols.append(V[:, c] + side * w * k + N[:, c] * (0.0010 + 0.35 * w) * (k == 0) if mid else V[:, c])
+                fr.append(free[:, c]), tt_.append(T_[:, c])
+        V, free, T_ = np.stack(cols, 1), np.stack(fr, 1), np.stack(tt_, 1)
+        nu = len(cols)
     faces = []
     for j in range(nv - 1):
         for i in range(nu - 1):
             edge = j >= nv - 1 - bj or i < bi or i >= nu - 1 - bi
-            faces.append(((j * nu + i, (j + 1) * nu + i, (j + 1) * nu + i + 1, j * nu + i + 1), S["mats"][1 if edge else 0]))
+            faces.append(((j * nu + i, (j + 1) * nu + i, (j + 1) * nu + i + 1, j * nu + i + 1),
+                          2 if i in shaft else S["mats"][1 if edge else 0]))
     V, T_, free = V.reshape(-1, 3), T_.ravel(), free.ravel()
-    if S.get("rachis"):     # the feathers' shafts: fine at the belt, fullest high up, tapering into the point
-        N = bf.vnormals(V, np.array([t for q, _ in faces for t in ((q[0], q[1], q[2]), (q[0], q[2], q[3]))]))
-        N *= np.sign((N[:, :2] * (V[:, :2] - ax)).sum(1))[:, None]
-        add, at_ = [], []
-        for c in range(S["rachis"] // 2, nu, S["rachis"]):
-            b0 = len(V) + len(add)
-            for j in range(1, nv):
-                k, u = j * nu + c, (j - 1) / (nv - 2)
-                w = SHAFT * (0.16 + 0.84 * bf.smoothstep(0.0, 0.30, u)) * (1 - 0.92 * bf.smoothstep(0.30, 1.0, u))
-                side = V[k + 1] - V[k - 1]
-                side = side / np.linalg.norm(side)
-                add += [V[k] - side * w - N[k] * 0.0006, V[k] + N[k] * (0.0010 + 0.35 * w), V[k] + side * w - N[k] * 0.0006]
-                at_ += [k] * 3
-            for j in range(nv - 2):
-                for r in range(2):
-                    faces.append(((b0 + 3 * j + r, b0 + 3 * j + 3 + r, b0 + 3 * j + 4 + r, b0 + 3 * j + 1 + r), 2))
-        V, T_, free = np.vstack([V, add]), np.append(T_, T_[at_]), np.append(free, free[at_])
     g = {n: skin.groups.index(n) for n in ("Hips", "LeftUpperLeg", "RightUpperLeg")}
     zh = C.B["UpperLeg"][2]
     ramp = bf.smoothstep(HIP_RAMP[0], HIP_RAMP[1], zh - V[:, 2])
@@ -274,7 +282,21 @@ def sheet(C, skin, layer, hm, S):
         W[:, g["Hips"]] += ramp - share
         W[np.arange(len(V)), np.where(T_ > 0, g["LeftUpperLeg"], g["RightUpperLeg"])] += share
         return W
-    return Free(layer, V, faces, W=weights, free=free)
+    F = Free(layer, V, faces, W=weights, free=free)
+    zi = np.clip((zs[0] - V[:, 2]) / (zs[0] - zs[1]), 0, len(zs) - 1.001)
+    ti = (T_ - ts[0]) / (ts[1] - ts[0])
+    i0, j0 = zi.astype(int), np.floor(ti).astype(int)
+    fi, fj = zi - i0, ti - j0
+
+    def shell(P, G):
+        """The body shape moves the sheet as it moves its taut shell: carried by the nearest point of the leggings it creased
+        at the cleft of wide hips and big glutes, and they came through it."""
+        D = hang_map(C, skin, zs[0], S["bottom"], layer, P=P, G=G)[3] - R
+        at = lambda i, j: D[np.minimum(i, len(zs) - 1), j % len(ts)]     # noqa: E731
+        d = (at(i0, j0) * (1 - fi) * (1 - fj) + at(i0 + 1, j0) * fi * (1 - fj) + at(i0, j0 + 1) * (1 - fi) * fj + at(i0 + 1, j0 + 1) * fi * fj)
+        return np.stack([d * np.sin(T_), -d * np.cos(T_), np.zeros(len(d))], 1)
+    F.shell = shell if "bottom" in S else None
+    return F
 
 
 # ------------------------------------------------------------------ assembling a piece
@@ -332,6 +354,7 @@ class Even(Layer):
             self.on |= deg > 0
 
     def shape(self, P, NP):
+        self.shaped = P
         if P is self.skin.P0 and self.base is not None:
             return super().shape(P, NP)
         G, wall = super().shape(P, NP)
@@ -778,7 +801,7 @@ def zarza(C, body, rig, skin, keys, only):
         T_ = Z["tail"]
         top = M["crotch"] + BELT_H - BELT_W * 0.3       # from under the belt
         hm = hang_map(C, skin, top, 0.44, lg)
-        tail = sheet(C, skin, lg, hm, dict(span=tail_span(T_), top=top, hem=tail_hem(T_),
+        tail = sheet(C, skin, lg, hm, dict(bottom=0.44, span=tail_span(T_), top=top, hem=tail_hem(T_),
                                            nu=T_["teeth"] * 2 * T_["sub"] + 1, nv=T_["nv"], ease=T_["ease"], flare=T_["flare"],
                                            folds=T_["folds"], mats=(0, 1), band=(2, 2), closed=True, hold=0.055))
         out["legs"] = piece("cuero_piernas_f_zarza", "zarza", body, rig, skin, [lg, pad], [D, Dp, tail], keys)
@@ -826,7 +849,7 @@ HALCON = dict(
     stockings=dict(z0=0.50, z1=0.800),
     garter=0.62,        # share of the thigh, from the knee
     pad=dict(side=-1, z0=0.700, z1=0.790, zig0=(6, 0.026, "pluma")),
-    skirt=dict(slit=-0.62, gap=(0.035, 0.17), hem=(0.765, 0.640), nu=73, nv=16, ease=(0.0024, 0.010), flare=0.30, folds=(10.0, 0.026)),
+    skirt=dict(slit=-0.62, gap=(0.035, 0.17), hem=(0.765, 0.640), lap=0.26, nv=16, ease=(0.0024, 0.010), flare=0.30, folds=(10.0, 0.026)),
     tails=(dict(half=1.20, hem=0.50, lobes=5, depth=0.075, more=0.005, mat=5), dict(half=0.82, hem=0.60, lobes=3, depth=0.065, more=0.010, mat=4)),
     boots=dict(name="x", cut=dict(top=0.67), straps=((0.13, 0.016),), cuff=0, mats=(0, 3)),
     boot_cuff=dict(z0=0.575, z1=0.673, zig0=(6, 0.045, "pluma")),
@@ -897,16 +920,17 @@ def halcon(C, body, rig, skin, keys, only):
         top = M["crotch"] + BELT_H - BELT_W * 0.3       # from under the belt
         hm = hang_map(C, skin, top, 0.40, bri)
         back = lambda t: (1 - np.cos(t)) / 2    # noqa: E731
-        fl = [sheet(C, skin, bri, hm, dict(span=lambda v: (K["slit"] + lerp(K["gap"][0], K["gap"][1], v),
-                                                           K["slit"] + 2 * math.pi - lerp(K["gap"][0], K["gap"][1], v)),
-                                           top=top, hem=lambda t: lerp(K["hem"][0], K["hem"][1], back(t)), nu=K["nu"], nv=K["nv"],
-                                           ease=K["ease"], flare=K["flare"], folds=K["folds"], mats=(4, 1), band=(1, 1), hold=0.018))]
+        lap = math.pi - Z["tails"][0]["half"] + K["lap"]        # (not under the feather tail: a third layer there came through the others)
+        gap = lambda v: lerp(K["gap"][0], K["gap"][1], v)    # noqa: E731
+        fl = [sheet(C, skin, bri, hm, dict(bottom=0.40, span=span, top=top, hem=lambda t: lerp(K["hem"][0], K["hem"][1], back(t)), nu=n_, nv=K["nv"],
+                                           ease=K["ease"], flare=K["flare"], folds=K["folds"], mats=(4, 1), band=(1, 1), hold=0.018))
+              for span, n_ in ((lambda v: (K["slit"] + gap(v), lap), 33), (lambda v: (2 * math.pi - lap, K["slit"] + 2 * math.pi - gap(v)), 19))]
         for T_ in Z["tails"]:       # the feather tail: layers over the back of the skirt, the shortest on top
             a0, a1 = math.pi - T_["half"], math.pi + T_["half"]
             hemf = lambda t, T_=T_, a0=a0, a1=a1: (T_["hem"] + 0.10 * (1 - np.sin(math.pi * (t - a0) / (a1 - a0))) ** 2   # noqa: E731
                                                    + T_["depth"] * (1 - tooth((t - a0) / (a1 - a0) * T_["lobes"], "pluma")))
             low = BELT_W * 0.2 + 0.003      # from just under the belt's lower edge, lying on the skirt
-            fl.append(sheet(C, skin, bri, hm, dict(span=lambda v, a0=a0, a1=a1: (a0, a1), top=top - low, drop0=low, hem=hemf,
+            fl.append(sheet(C, skin, bri, hm, dict(bottom=0.40, span=lambda v, a0=a0, a1=a1: (a0, a1), top=top - low, drop0=low, hem=hemf,
                                                    nu=T_["lobes"] * 8 + 1, nv=K["nv"] + 6,
                                                    ease=(K["ease"][0] + T_["more"], K["ease"][1] + T_["more"]), flare=K["flare"], folds=K["folds"],
                                                    mats=(T_["mat"], 1), band=(1, 1), rachis=8, hold=0.018)))
@@ -925,20 +949,208 @@ SLOTS = ("chest", "arms", "legs", "feet", "head")
 NAMES = dict(chest="pecho", arms="guantes", legs="piernas", feet="botas", head="capucha")
 
 
-TRIS = {"zarza": dict(chest=21000, arms=8500, legs=9500, feet=9000, head=10000),       # a whole set under 60.000: 25 full kits
-        "halcon": dict(chest=22000, arms=8300, legs=10000, feet=8600, head=9500)}      # on screen cost 25 ms
+TRIS = {"zarza": dict(chest=21000, arms=8500, legs=11500, feet=9000, head=10000),       # a whole set under 60.000: 25 full kits
+        "halcon": dict(chest=22000, arms=8300, legs=11500, feet=8600, head=9500)}      # on screen cost 25 ms
 LIGHT_CAP = 0.006
 BUST = ("Bust_35", "Bust_Max", "Bust_Max", "Bust_Max")      # the big bust counts three times (a crease came out across the cups)
+HIPS = ("Hips_Wide", "Thighs_Thick", "Glutes_Big", "Thighs_Thin")
+COVER = dict(reach=0.014, off=0.0009, rounds=4)     # m: a piece lies this near over the skin it covers; off the skin at least
+NO_KEYS = ("Pezon", "Bust_Lift")    # keys these pieces go without: under leather nothing shows, and the game has no lift
 
 
-def lighten(built, rig, sset):
+def samples(P, T):
+    """Skin points to check: vertices, edge middles, triangle centres."""
+    return np.concatenate([P[T].reshape(-1, 3), (P[T[:, [0, 1, 2]]] + P[T[:, [1, 2, 0]]]).reshape(-1, 3) / 2, P[T].mean(1)])
+
+
+def sample_normals(P, T):
+    N = samples(bf.vnormals(P, T), T)
+    return N / np.maximum(np.linalg.norm(N, axis=1), 1e-9)[:, None]
+
+
+def covered(X, T, Q, NQ):
+    """Where the outermost surface of X, T lies along each sample's normal, from the skin (m; nan: nothing within reach),
+    and its triangle. A surface that faces the other way (the other leg's) does not count."""
+    bvh = BVHTree.FromPolygons([tuple(p) for p in X], [tuple(t) for t in T])
+    out, tri = np.full(len(Q), np.nan), np.full(len(Q), -1)
+    c = COVER["reach"]
+    for i in range(len(Q)):
+        n, d = Vector(NQ[i]), 0.0
+        o = Vector(Q[i]) + n * c
+        for _ in range(4):
+            hit = bvh.ray_cast(o - n * d, -n, 2 * c - d)
+            if hit[0] is None:
+                break
+            d += hit[3]
+            if abs(hit[1].dot(n)) > 0.3 and np.cross(X[T[hit[2]][1]] - X[T[hit[2]][0]], X[T[hit[2]][2]] - X[T[hit[2]][0]]) @ NQ[i] > 0:
+                out[i], tri[i] = c - d, hit[2]
+                break
+            d += 1e-5
+    return out, tri
+
+
+def push_out(X, T, Q, NQ):
+    """X with the triangles of T pushed until they lie COVER.off over the samples they cover."""
+    for _ in range(COVER["rounds"]):
+        h, tri = covered(X, T, Q, NQ)
+        low = np.where(h < COVER["off"])[0]
+        if not len(low):
+            break
+        need, way = np.zeros(len(X)), np.zeros((len(X), 3))
+        for i in low:
+            d = COVER["off"] - h[i]
+            for v in T[tri[i]]:
+                if d > need[v]:
+                    need[v], way[v] = d, NQ[i]
+        X = X + way * need[:, None]
+    return X
+
+
+def faces_of(ob, cloth=False):
+    """Triangles of the piece off the Cloth (or on it) and their materials."""
+    me = ob.data
+    me.calc_loop_triangles()
+    T = np.array([t.vertices[:] for t in me.loop_triangles])
+    m = np.array([me.polygons[t.polygon_index].material_index for t in me.loop_triangles])
+    free = me.color_attributes.get("libre")
+    hang = np.array([d.color[0] for d in free.data]) > 0 if free else np.zeros(len(me.vertices), bool)
+    on = hang[T].any(1) == cloth
+    return T[on], m[on]
+
+
+TOGETHER = (("Hips_Wide", "Thighs_Thick", "Glutes_Big"), ("Weight_Heavy", "Hips_Wide", "Thighs_Thick"), ("Muscle_High", "Arms_Thick", "Shoulders_Wide"))
+
+
+def recover(ob, skin, body, before):
+    """What the collapses left under the skin comes back out, and what hangs over it out of that: in the basis, in every key
+    and in the worst ones together (their push shared between them; a key's push adds up with the others' as the skin's own
+    moves do). before: the skin samples the dense piece covered."""
+    me, (T, m), (Th, _) = ob.data, faces_of(ob), faces_of(ob, True)
+    Tc = T[m >= 4]      # the cloth under what hangs
+    bk = body.data.shape_keys.key_blocks
+    kb = list(me.shape_keys.key_blocks) if me.shape_keys else []
+    get = lambda k: np.array([v.co for v in k.data])     # noqa: E731
+
+    def out(X, P, over):
+        X = push_out(X, T, samples(P, skin.T)[before], sample_normals(P, skin.T)[before])
+        if len(Th) and len(Tc):
+            Q, NQ = samples(X, Tc), sample_normals(X, Tc)
+            if over is None:
+                over = np.where(covered(X, Th, Q, NQ)[0] > 0.0002)[0]
+            X = push_out(X, Th, Q[over], NQ[over])
+        return X, over
+    X0 = get(kb[0]) if kb else np.array([v.co for v in me.vertices])
+    B, over = out(X0, skin.P0, None)
+    push0, shape, total = B - X0, {}, {}
+    for k in kb[1:]:
+        X = get(k) + push0
+        shape[k.name], _ = out(X, get(bk[k.name]), over)
+        total[k.name] = round(float(np.linalg.norm(shape[k.name] - X, axis=1).max()) * 1000, 1)
+    for names in TOGETHER:
+        own = [n for n in names if n in shape]
+        if len(own) < 2:
+            continue
+        X = B + sum(shape[n] - B for n in own)
+        P = skin.P0 + sum(get(bk[n]) - skin.P0 for n in names)
+        Y, _ = out(X, P, over)
+        total["+".join(own)] = round(float(np.linalg.norm(Y - X, axis=1).max()) * 1000, 1)
+        for n in own:
+            shape[n] = shape[n] + (Y - X) / len(own)
+    me.vertices.foreach_set("co", B.ravel())
+    if kb:
+        kb[0].data.foreach_set("co", B.ravel())
+    for k in kb[1:]:
+        k.data.foreach_set("co", shape[k.name].ravel())
+    me.update()
+    print("TAPAR %s: empuje mas grande (mm) base %.1f %s" % (ob.name, np.linalg.norm(push0, axis=1).max() * 1000, {k: v for k, v in total.items() if v > 0.5}))
+
+
+ARMS_OUT = (0, 14)      # degrees the arms stand out from the sheets' arms down
+
+
+def evaluated(ob):
+    e = ob.evaluated_get(bpy.context.evaluated_depsgraph_get())
+    X = np.array([v.co for v in e.to_mesh().vertices])
+    e.to_mesh_clear()
+    return X
+
+
+def over_chest(hood, chest, body, rig):
+    """The cape out of the dressed shoulders once both are light, arms down: in the basis, in every key and in the worst ones
+    together (a loose sleeve came through it by the hem). Its lining, edges and clasp go with the cloth."""
+    me = hood.data
+    me.calc_loop_triangles()
+    T = np.array([t.vertices[:] for t in me.loop_triangles])
+    T0 = T[np.array([me.polygons[t.polygon_index].material_index for t in me.loop_triangles]) == 0]
+    chest.data.calc_loop_triangles()
+    Tc = np.array([t.vertices[:] for t in chest.data.loop_triangles])
+    cloth = np.unique(T0)
+    kd = KDTree(len(cloth))
+    for i in cloth:
+        kd.insert(me.vertices[i].co, int(i))
+    kd.balance()
+    own = np.array([kd.find(v.co)[1] for v in me.vertices])
+    names = [g.name for g in hood.vertex_groups]
+    kb = list(me.shape_keys.key_blocks)
+    objs = [body, chest, hood]
+
+    def push(values, down):
+        cl.set_keys(objs, values)
+        pg.reset_pose(rig)
+        fp.arms_down(rig, 1.0)
+        for side in (1, -1):        # the game's stance holds the arms a little out
+            pg.side(rig, side, "UpperArm", (0, 1, 0), -down)
+        bpy.context.view_layer.update()
+        X, Y = evaluated(hood), evaluated(chest)
+        d = (push_out(X, T0, samples(Y, Tc), sample_normals(Y, Tc)) - X)[own]
+        Ms = [np.array(rig.pose.bones[n].matrix @ rig.data.bones[n].matrix_local.inverted())[:3, :3] for n in names]
+        for i in np.where(np.abs(d).max(1) > 1e-6)[0]:
+            A = sum(Ms[g.group] * g.weight for g in me.vertices[i].groups)
+            d[i] = np.linalg.solve(A, d[i])
+        return d
+
+    def add(k, d):
+        X = np.array([v.co for v in k.data]) + d
+        k.data.foreach_set("co", X.ravel())
+        if k == kb[0]:
+            me.vertices.foreach_set("co", X.ravel())
+        me.update()
+    total = {}
+    for down in ARMS_OUT:
+        d0 = push({}, down)
+        for k in kb:
+            add(k, d0)      # (the basis' push rides along in every key)
+        total["base %d" % down] = np.abs(d0).max()
+        for k in kb[1:]:
+            d = push({k.name: 1.0}, down)
+            add(k, d)
+            total["%s %d" % (k.name, down)] = np.abs(d).max()
+        for ns in TOGETHER:
+            mine = [k for k in kb if k.name in ns]
+            if len(mine) > 1:
+                d = push({n: 1.0 for n in ns}, down)
+                total["%s %d" % ("+".join(ns), down)] = np.abs(d).max()
+                for k in mine:
+                    add(k, d / len(mine))
+    cl.set_keys(objs, {})
+    pg.reset_pose(rig)
+    print("CAPA %s: empuje mas grande (mm) %s" % (hood.name, {k: round(float(v) * 1000, 1) for k, v in total.items() if v > 0.0005}))
+
+
+def lighten(built, rig, sset, body, skin):
     """Every piece down to its budget, the error measured over the basis, guard, seated, the big bust and the heavy body."""
     P = dict(cl.poses("f"))
     total = [0, 0]
     for s, ob in built.items():
-        r = ml.lighten(ob, ml.shapes_of(ob, rig, (P["guardia"], P["sentada"]), BUST + ("Weight_Heavy",)), TRIS[sset][s],
-                       cap=LIGHT_CAP, uv_by_vertex=s == "head")
+        shapes = ml.shapes_of(ob, rig, (P["guardia"], P["sentada"]), BUST + ("Weight_Heavy",) + (HIPS if s == "legs" else ()))
+        if s not in ("head", "arms"):     # (between the fingers the samples saw the next finger and pulled the glove 19 mm)
+            h, _ = covered(shapes[0], faces_of(ob)[0], samples(skin.P0, skin.T), sample_normals(skin.P0, skin.T))
+        r = ml.lighten(ob, shapes, TRIS[sset][s], cap=LIGHT_CAP, uv_by_vertex=s == "head")
+        if s not in ("head", "arms"):
+            recover(ob, skin, body, np.where(h > 0.0005)[0])
         total = [total[0] + r[0], total[1] + r[1]]
+    if "head" in built and "chest" in built and built["head"].data.shape_keys:
+        over_chest(built["head"], built["chest"], body, rig)
     print("JUEGO %s: %d -> %d triangulos" % (sset, *total))
 
 
@@ -1038,6 +1250,25 @@ def shots(body, rig, obs, sset, which=None):
     pg.reset_pose(rig)
 
 
+def game_keys(body):
+    """Hips_Wide and Thighs_Thick as the game's body has them (femenina_controles.py remade both): a set built on
+    humano_f.blend's own let the skin through at wide hips in Unity."""
+    with bpy.data.libraries.load(os.path.join(os.path.dirname(os.path.abspath(__file__)), "salida", "madura", "humano_f_controles.blend")) as (src, dst):
+        dst.objects = ["humano_f"]
+    other = dst.objects[0]
+    assert len(other.data.vertices) == len(body.data.vertices)
+    for n in ("Hips_Wide", "Thighs_Thick"):
+        co = np.empty(3 * len(other.data.vertices), np.float32)
+        other.data.shape_keys.key_blocks[n].data.foreach_get("co", co)
+        ref = np.empty_like(co)
+        other.data.shape_keys.key_blocks[0].data.foreach_get("co", ref)
+        own = np.empty_like(co)
+        body.data.shape_keys.key_blocks[0].data.foreach_get("co", own)
+        assert np.abs(own - ref).max() < 1e-4, n
+        body.data.shape_keys.key_blocks[n].data.foreach_set("co", co)
+    bpy.data.objects.remove(other)
+
+
 def main(args):
     sset = next(s for s in SETS if s in args)
     cl.RARITY = SETS[sset]
@@ -1045,6 +1276,8 @@ def main(args):
     kit = os.path.join(ap.OUT, "cuero_ligero_f_%s.blend" % sset)
     which = [a[5:] for a in args if a.startswith("foto=")]
     HAIR[0] = next((a[5:] for a in args if a.startswith("pelo=")), HAIR[0])
+    if "export" in args:     # the saved kit: cuero_<piece>_<set>_f.fbx, the kit's naming in Unity (sex last)
+        return cl.export(kit, ["cuero_%s_f_%s" % (NAMES[s], sset) for s in SLOTS], lambda n: n.replace("_f_" + sset, "_%s_f" % sset))
     if "solohoja" in args or "solomedir" in args:
         bpy.ops.wm.open_mainfile(filepath=kit)
         body, rig = bpy.data.objects["humano_f"], bpy.data.objects["humano_f_rig"]
@@ -1056,16 +1289,17 @@ def main(args):
             shots(body, rig, obs, sset, which)
         return
     body, rig = pg.open_sex("f")
+    game_keys(body)
     skin = bf.Skin(body)
     C = cl.Ctx(skin, rig, "f")
-    keys = False if "nokeys" in args else True
+    keys = False if "nokeys" in args else [k.name for k in body.data.shape_keys.key_blocks[1:] if not k.name.startswith(NO_KEYS)]
     if "quick" in args:
         keys = [k.name for k in body.data.shape_keys.key_blocks if k.name.startswith("Bust")] + ["Weight_Heavy"]
     only = [a for a in args if a in SLOTS] or SLOTS
     built = BUILD[sset](C, body, rig, skin, keys, only)
     obs = [built[s] for s in SLOTS if s in built]
     if "denso" not in args:
-        lighten(built, rig, sset)
+        lighten(built, rig, sset, body, skin)
     sys.stdout.flush()
     if len(only) == len(SLOTS) or "save" in args:
         bpy.ops.wm.save_as_mainfile(filepath=kit)

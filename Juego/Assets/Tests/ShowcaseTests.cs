@@ -52,7 +52,7 @@ namespace AdventurersGuild.Core.Tests
             // 1) Old save with 0 counters: no refund, count becomes 1, ignores legacy ShopkeeperHired.
             const string v56None = "{\"Version\":56,\"Copper\":250,\"Built\":[0,0,0,0,0,0],\"ShopkeeperHired\":true}";
             var dNone = SaveFormat.Read(v56None);
-            Assert.AreEqual(63, SaveFormat.Version); // 63: ammunition (GearData.AmmoChoice)
+            Assert.AreEqual(69, SaveFormat.Version); // 69: who made a piece of armour, and the shops' own
             Assert.AreEqual(SaveFormat.Version, dNone.Version);
             var gNone = SaveFormat.Restore(dNone);
             Assert.AreEqual(250, gNone.Copper);
@@ -83,7 +83,8 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void WoodcuttersAxeIsACommonUtensilBoughtAtTheShowcase()
         {
-            var g = NewGuildWithRealData(copper: 5000);
+            var g = NewGuildWithRealData();
+            g.BossCopper = 5000;
             var axe = g.Story.FindResource(ShowcaseTuning.AxeId);
             Assert.AreEqual((ShowcaseTuning.GoodsUtensil, Rarity.Common), (axe.Goods, axe.Rarity));
             Assert.AreEqual(ShowcaseTuning.AxeCrownCost, g.ShowcaseCrownCost(axe));
@@ -120,7 +121,7 @@ namespace AdventurersGuild.Core.Tests
 
             Assert.IsTrue(resItems.Exists(r => r.Id == "trigo"));
             Assert.IsFalse(resItems.Exists(r => r.Crafted || Guild.IsGoods(r)));
-            CollectionAssert.AreEqual(new[] { ShowcaseTuning.CookBookId }, bookItems.Select(r => r.Id).ToArray());
+            CollectionAssert.AreEquivalent(new[] { ShowcaseTuning.CookBookId, ShowcaseTuning.SmithBookId, ShowcaseTuning.TannerBookId, ShowcaseTuning.TailorBookId }, bookItems.Select(r => r.Id).ToArray());
             CollectionAssert.AreEqual(new[] { ShowcaseTuning.CanteenId, ShowcaseTuning.AxeId }, utensilItems.Select(r => r.Id).Where(id => !Ammo.IsAmmo(id)).ToArray());
             Assert.IsFalse(g.IsSoldInShowcase(potion));
 
@@ -143,15 +144,16 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void BuyFromShowcaseMoneyFlowWorksInBossAndAdventurerModes()
         {
-            // Boss mode: pays only Crown cost from till, never into red.
-            var boss = NewGuildWithRealData(copper: 150);
+            // Boss mode: pays only the Crown's cost from his own money, never into the red; the till neither pays nor lends.
+            var boss = NewGuildWithRealData(copper: 1000);
+            boss.BossCopper = 150;
             var book = boss.Story.FindResource(ShowcaseTuning.CookBookId);
             Assert.IsFalse(boss.BuyFromShowcase(book, 2), "must not go into the red");
-            Assert.AreEqual(150, boss.Copper);
+            Assert.AreEqual((150, 1000), (boss.BossCopper, boss.Copper));
             Assert.AreEqual(0, boss.PlayerGear.CountResource(ShowcaseTuning.CookBookId));
 
             Assert.IsTrue(boss.BuyFromShowcase(book, 1));
-            Assert.AreEqual(150 - ShowcaseTuning.BookCrownCost, boss.Copper);
+            Assert.AreEqual((150 - ShowcaseTuning.BookCrownCost, 1000), (boss.BossCopper, boss.Copper));
             Assert.AreEqual(0, boss.ShopIncomeToday, "Boss buys at Crown cost with no shop margin");
             Assert.AreEqual(1, boss.PlayerGear.CountResource(ShowcaseTuning.CookBookId));
 
@@ -194,11 +196,12 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void CanteenCarryLimitIsEnforcedAtomically()
         {
-            var g = NewGuildWithRealData(copper: 1000);
+            var g = NewGuildWithRealData();
+            g.BossCopper = 1000;
             var canteen = g.Story.FindResource(ShowcaseTuning.CanteenId);
 
             Assert.IsFalse(g.BuyFromShowcase(canteen, ShowcaseTuning.CanteenCarry + 1));
-            Assert.AreEqual(1000, g.Copper);
+            Assert.AreEqual(1000, g.BossCopper);
             Assert.AreEqual(0, g.PlayerGear.CountResource(ShowcaseTuning.CanteenId));
 
             Assert.IsTrue(g.BuyFromShowcase(canteen, 2));
@@ -208,7 +211,7 @@ namespace AdventurersGuild.Core.Tests
             Assert.IsTrue(g.BuyFromShowcase(canteen, 1));
             Assert.AreEqual(ShowcaseTuning.CanteenCarry, g.PlayerGear.CountResource(ShowcaseTuning.CanteenId));
             Assert.IsFalse(g.BuyFromShowcase(canteen, 1));
-            Assert.AreEqual(1000 - ShowcaseTuning.CanteenCarry * ShowcaseTuning.CanteenCrownCost, g.Copper);
+            Assert.AreEqual(1000 - ShowcaseTuning.CanteenCarry * ShowcaseTuning.CanteenCrownCost, g.BossCopper);
 
             // Full canteens count towards the limit too.
             Assert.AreEqual(ShowcaseTuning.CanteenCarry, g.FillCanteens(null));
@@ -300,7 +303,8 @@ namespace AdventurersGuild.Core.Tests
         public void ReadJobBookUnlocksCookInBothModesAndRejectsDuplicatesOrMissing()
         {
             // Boss mode.
-            var boss = NewGuildWithRealData(copper: 500);
+            var boss = NewGuildWithRealData();
+            boss.BossCopper = 500;
             Assert.AreEqual(0, boss.PlayerMainJobLevel(MainJob.Cook));
             Assert.IsFalse(boss.ReadJobBook(ShowcaseTuning.CookBookId), "no book in backpack");
             Assert.IsFalse(boss.ReadJobBook(ShowcaseTuning.CanteenId), "canteen is not a job book");
@@ -359,9 +363,13 @@ namespace AdventurersGuild.Core.Tests
             // Open shop via BossAtShop.
             g.BossAtShop = true;
 
-            // Chat viewer rejected.
+            // A chat viewer's buys it like any other (in a guild of its own here: the till below stays as it was).
             var viewer = new Adventurer(willingName) { ViewerId = "viewer_1", Copper = comfort * 2 };
-            Assert.IsFalse(g.TryBuyJobBook(viewer));
+            var viewerGuild = NewGuildWithRealData(copper: 100);
+            Assert.IsFalse(viewerGuild.TryBuyJobBook(viewer), "closed shop");
+            viewerGuild.BossAtShop = true;
+            Assert.IsTrue(viewerGuild.TryBuyJobBook(viewer));
+            Assert.AreEqual(1, viewer.MainJobLevel(MainJob.Cook));
 
             // PlayerAdventurer rejected.
             var playerAdv = new Adventurer(willingName) { ViewerId = Guild.PlayerViewerId, Copper = comfort * 2 };
@@ -399,7 +407,8 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void MainJobsSurviveSaveRoundTripClampOutOfRangeAndMigrateFromV56()
         {
-            var g = NewGuildWithRealData(copper: 500);
+            var g = NewGuildWithRealData();
+            g.BossCopper = 500;
             Assert.IsTrue(g.BuyFromShowcase(ShowcaseTuning.CookBookId, 1));
             Assert.IsTrue(g.ReadJobBook(ShowcaseTuning.CookBookId));
 
@@ -411,7 +420,7 @@ namespace AdventurersGuild.Core.Tests
 
             string json = SaveFormat.Write(SaveFormat.Capture(g));
             var read = SaveFormat.Read(json);
-            Assert.AreEqual(63, SaveFormat.Version); // 63: ammunition (GearData.AmmoChoice)
+            Assert.AreEqual(69, SaveFormat.Version); // 69: who made a piece of armour, and the shops' own
             Assert.AreEqual(SaveFormat.Version, read.Version);
             var restored = SaveFormat.Restore(read);
 
@@ -538,8 +547,9 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void PlayerAppraisesOwnWeaponsInBothModesFromHandsAndBackpack()
         {
-            // Boss mode: paid from guild till, works even while GuildShopOpen is false.
-            var boss = NewGuildWithRealData(copper: 50000);
+            // Boss mode: paid with his own money into the till, works even while GuildShopOpen is false.
+            var boss = NewGuildWithRealData();
+            boss.BossCopper = 50000;
             var mainRare = WeaponGenerator.Generate(WeaponFamily.Sword, 21, null, Rarity.Rare);
             var bagEpic = WeaponGenerator.Generate(WeaponFamily.Axe, 22, null, Rarity.Epic);
             var foreign = WeaponGenerator.Generate(WeaponFamily.Bow, 23, null, Rarity.Rare);
@@ -554,14 +564,14 @@ namespace AdventurersGuild.Core.Tests
             int costMain = boss.AppraisalCostOf(mainRare);
             Assert.IsTrue(boss.AppraisePlayerWeapon(mainRare, new Random(2)));
             Assert.IsNotNull(mainRare.AppraisedValue);
-            Assert.AreEqual(50000 - costMain, boss.Copper);
+            Assert.AreEqual((50000 - costMain, costMain), (boss.BossCopper, boss.Copper));
             Assert.IsFalse(boss.AppraisePlayerWeapon(mainRare, new Random(3)), "already appraised");
 
-            int copperBeforeBag = boss.Copper;
+            int copperBeforeBag = boss.BossCopper;
             int costBag = boss.AppraisalCostOf(bagEpic);
             Assert.IsTrue(boss.AppraisePlayerWeapon(bagEpic, new Random(4)));
             Assert.IsNotNull(bagEpic.AppraisedValue);
-            Assert.AreEqual(copperBeforeBag - costBag, boss.Copper);
+            Assert.AreEqual((copperBeforeBag - costBag, costMain + costBag), (boss.BossCopper, boss.Copper));
 
             // Adventurer mode: paid from own Copper into till, requires GuildShopOpen.
             var adv = AdventurerGuild(guildCopper: 100, playerCopper: 50000, open: false);

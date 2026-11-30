@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using AdventurersGuild.Core;
 using UnityEngine;
 
-// The build panel (C): the player's level and seven stats, the typical build of each base class at that level, and the numbers
+// The practice arena's build panel (C; closed in real outings, PracticeArena): the player's level and seven stats, the typical build of each base class at that level, and the numbers
 // they give with the weapons in hand. Every number comes from Core (StatRules, CombatRules); this only shows and edits.
 // While it is open the player stands still and the mouse is free.
 public sealed partial class ArenaBootstrap

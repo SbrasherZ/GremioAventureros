@@ -11,6 +11,8 @@ sealed class ArmourImport : AssetPostprocessor
 {
     const string ArmadurasRoot = "Assets/Resources/Armaduras/";
     const string TexturasRoot = "Assets/Resources/Armaduras/texturas/";
+    const string LeatherSets = "cuero_";
+    const string TwoSidedShaderPath = "Assets/Resources/Armaduras/TelaDosCaras.shader";
     const string LitShaderName = "Universal Render Pipeline/Lit";
 
     const uint ImporterVersion = 16; // bump when the settings below change so armour assets reimport
@@ -26,9 +28,14 @@ sealed class ArmourImport : AssetPostprocessor
         public readonly float Rep;
         public readonly float Nor;
         public readonly bool TwoSided;
+        public readonly Color Glow; // emission (black: none)
+        public readonly string MsKey, NorKey; // another row's map where it is the same one
 
-        public MaterialSpec(string key, float rep, float nor, bool twoSided = false)
+        public MaterialSpec(string key, float rep, float nor, bool twoSided = false, Color glow = default, string msKey = null, string norKey = null)
         {
+            MsKey = msKey ?? key;
+            NorKey = norKey ?? key;
+            Glow = glow;
             Key = key;
             Rep = rep;
             Nor = nor;
@@ -49,6 +56,24 @@ sealed class ArmourImport : AssetPostprocessor
         new MaterialSpec("cuero_ligero_borde_negro", 12f, 0.8f),
         new MaterialSpec("cuero_ligero_dos_negro", 12f, 0.8f),
         new MaterialSpec("cuero_ligero_negro", 12f, 0.8f),
+        // the woman's two light leather sets (cuero_juegos.py PALETTE): colour baked into each base map; cloth that hangs, the
+        // cape and its lining are one layer seen from both sides
+        new MaterialSpec("cuero_zarza_cuero2",  3f, 1.6f, twoSided: true),
+        new MaterialSpec("cuero_zarza_cuero",   3f, 1.6f, twoSided: true),
+        new MaterialSpec("cuero_zarza_ribete",  3f, 0.7f, twoSided: true),
+        new MaterialSpec("cuero_zarza_metal",   2f, 1.0f),
+        new MaterialSpec("cuero_zarza_tela2",   5f, 2.0f, twoSided: true),
+        new MaterialSpec("cuero_zarza_tela",    5f, 2.0f, twoSided: true),
+        new MaterialSpec("cuero_zarza_capucha", 5f, 2.0f, twoSided: true),
+        new MaterialSpec("cuero_zarza_forro",   5f, 2.0f, twoSided: true),
+        new MaterialSpec("cuero_halcon_cuero2", 3f, 1.6f, twoSided: true),
+        new MaterialSpec("cuero_halcon_cuero",  3f, 1.6f, twoSided: true),
+        new MaterialSpec("cuero_halcon_ribete", 2f, 1.0f, twoSided: true),
+        new MaterialSpec("cuero_halcon_metal",  2f, 1.0f, twoSided: true),
+        new MaterialSpec("cuero_halcon_tela2",  4f, 1.6f, twoSided: true),
+        new MaterialSpec("cuero_halcon_tela",   5f, 2.0f, twoSided: true),
+        new MaterialSpec("cuero_halcon_forro",  5f, 2.0f, twoSided: true),
+        new MaterialSpec("cuero_halcon_gema",   2f, 0.2f, glow: new Color(0.05f, 0.60f, 0.55f)),
         new MaterialSpec("cuero",       3f, 0.6f),
         // knee mail of rodilleras_f (femenina_piernas.py MAIL_MAT: rep 8, nor 1): numpy-generated rings, no scan
         new MaterialSpec("malla",       8f, 1.0f),
@@ -68,6 +93,13 @@ sealed class ArmourImport : AssetPostprocessor
         new MaterialSpec("decor_tunica_lana_estola", 3f, 0.8f, twoSided: true),
         new MaterialSpec("decor_tunica_lana_faja",   3f, 0.8f, twoSided: true),
         new MaterialSpec("decor_tunica_lana",        2f, 2.4f, twoSided: true),
+        // mage hat (sombrero_mago.py): grey maps, tinted by rarity and seed (HeavyArmour.DyeHat); the metal's is silver
+        new MaterialSpec("decor_sombrero_fieltro", 5f, 2.2f),
+        new MaterialSpec("decor_sombrero_forro",   5f, 1.6f),
+        new MaterialSpec("decor_sombrero_cinta",   1f, 1.3f),
+        new MaterialSpec("decor_sombrero_costura", 1f, 1.6f, msKey: "decor_sombrero_fieltro"),
+        new MaterialSpec("sombrero_metal",         2f, 2.0f, norKey: "acero"),
+        // came out in patches on a big bust)
         // wool twill (FABRICS["sarga"]): roughness-only denim scan, the tint comes from the skirt's colour
         new MaterialSpec("decor_borde_sarga", 2.5f, 1.4f, twoSided: true),
         new MaterialSpec("decor_sarga",       2.5f, 1.4f, twoSided: true),
@@ -178,11 +210,16 @@ sealed class ArmourImport : AssetPostprocessor
             Debug.LogWarning($"ArmourImport: shader '{LitShaderName}' not found.");
             return;
         }
+        if (spec.Key.StartsWith(LeatherSets, StringComparison.Ordinal) && spec.TwoSided) // sheets whose backs show: their backs' own normals
+        {
+            context.DependsOnSourceAsset(TwoSidedShaderPath);
+            shader = AssetDatabase.LoadAssetAtPath<Shader>(TwoSidedShaderPath) ?? shader;
+        }
         material.shader = shader;
 
         string basePath = $"{TexturasRoot}{spec.Key}_base.png";
-        string msPath = $"{TexturasRoot}{spec.Key}_ms.png";
-        string norPath = $"{TexturasRoot}{spec.Key}_nor.png";
+        string msPath = $"{TexturasRoot}{spec.MsKey}_ms.png";
+        string norPath = $"{TexturasRoot}{spec.NorKey}_nor.png";
 
         context.DependsOnSourceAsset(basePath);
         context.DependsOnSourceAsset(msPath);
@@ -214,6 +251,12 @@ sealed class ArmourImport : AssetPostprocessor
         // materials anyway, and on the light decor linen it washed out the tint.
         material.SetColor("_EmissionColor", Color.black);
         material.DisableKeyword("_EMISSION");
+        if (spec.Glow.maxColorComponent > 0f)
+        {
+            material.SetColor("_EmissionColor", spec.Glow);
+            material.EnableKeyword("_EMISSION");
+            material.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
+        }
 
         if (spec.TwoSided)
         {

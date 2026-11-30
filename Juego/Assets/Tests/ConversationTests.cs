@@ -11,7 +11,7 @@ namespace AdventurersGuild.Tests
     {
         static readonly string[] ClassNames = { "Guerrero", "Caballero", "Luchador", "Ladrón", "Tirador", "Hechicero", "Brujo", "Sanador" };
         static readonly string[] Slots = { "{o}", "{nombre}", "{clase}", "{claseOtro}" };
-        static readonly string[] MemorySlots = { "{lugar}", "{otro}", "{veces}" }, MoneySlots = { "{falta}", "{meta}" };
+        static readonly string[] MemorySlots = { "{lugar}", "{otro}", "{veces}" }, MoneySlots = { "{falta}", "{meta}" }, SituationSlots = { "{apodo}", "{jugador}", "{reino}" };
         static readonly string[] Needs = { "hambre", "sed", "social", "cansancio", "plata" };
 
         static List<Conversation> LoadAll()
@@ -30,7 +30,8 @@ namespace AdventurersGuild.Tests
         public void EveryConversationIsWellFormed()
         {
             var all = LoadAll();
-            Assert.GreaterOrEqual(all.Count, 1000);
+            Assert.GreaterOrEqual(all.Count, 1960);
+            Assert.GreaterOrEqual(all.Count(c => !string.IsNullOrEmpty(c.situacion)), 350);
             foreach (var c in all)
             {
                 string who = c?.lineas != null && c.lineas.Length > 0 ? c.lineas[0] : "(no lines)";
@@ -39,6 +40,7 @@ namespace AdventurersGuild.Tests
                 Assert.IsFalse(string.IsNullOrWhiteSpace(c.tema), "topic: " + who);
                 Assert.LessOrEqual(c.afinidadMin, c.afinidadMax, who);
                 Assert.IsTrue(string.IsNullOrEmpty(c.necesita) || Needs.Contains(c.necesita), "need: " + who);
+                Assert.IsTrue(string.IsNullOrEmpty(c.situacion) || Situations.Known(c.situacion), "situation " + c.situacion + ": " + who);
                 Assert.IsTrue(string.IsNullOrEmpty(c.recuerdo) || Enum.TryParse<MemoryKind>(c.recuerdo, out _), "memory: " + who);
                 foreach (var cls in new[] { c.claseA, c.claseB }) Assert.IsTrue(string.IsNullOrEmpty(cls) || ClassNames.Contains(cls), "class: " + who);
                 foreach (var l in c.lineas)
@@ -46,11 +48,33 @@ namespace AdventurersGuild.Tests
                     Assert.LessOrEqual(l.Length, 110, l);
                     Assert.IsFalse(l.Contains("\""), l);
                     var allowed = Slots.Concat(string.IsNullOrEmpty(c.recuerdo) ? new string[0] : MemorySlots)
-                        .Concat(c.necesita == "plata" ? MoneySlots : new string[0]);
+                        .Concat(c.necesita == "plata" ? MoneySlots : new string[0]).Concat(string.IsNullOrEmpty(c.situacion) ? new string[0] : SituationSlots);
                     var left = allowed.Aggregate(l, (s, slot) => s.Replace(slot, ""));
                     Assert.IsFalse(left.Contains("{") || left.Contains("}"), "unknown slot: " + l);
                 }
             }
+        }
+
+        // Nobody says a real name in the world: talks name people only through slots, which carry aliases (or a viewer's chat name).
+        [Test]
+        public void NoTalkSaysARealName()
+        {
+            var names = new[] { "Aldric", "Tobias", "Haruto", "Dorian", "Bram", "Kaede", "Lyra", "Yuki", "Elise" };
+            foreach (var c in LoadAll())
+                foreach (var l in c.lineas)
+                    foreach (var n in names) Assert.IsFalse(System.Text.RegularExpressions.Regex.IsMatch(l, "\\b" + n + "\\b"), l);
+            var a = new Adventurer("Kaede") { Alias = "Luna Serena", Surname = "Torvado" };
+            var b = new Adventurer("Bram") { Alias = "Puño de Roble", Surname = "Casamar" };
+            var g = new Guild();
+            g.Adventurers.Add(a);
+            g.Adventurers.Add(b);
+            foreach (var c in LoadAll())
+                for (int i = 0; i < c.lineas.Length; i++)
+                {
+                    var speaker = i % 2 == 0 ? a : b;
+                    string line = Conversations.Turn(c, i, "o", (i % 2 == 0 ? b : a).ShownName, "guerrero", "guerrero", new TalkContext(g, speaker, a).DataFor(c));
+                    Assert.IsFalse(line.Contains("Kaede") || line.Contains("Bram") || line.Contains("Torvado") || line.Contains("Casamar"), line);
+                }
         }
 
         [Test]

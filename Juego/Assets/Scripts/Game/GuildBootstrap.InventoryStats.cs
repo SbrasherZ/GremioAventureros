@@ -53,11 +53,13 @@ public partial class GuildBootstrap
         EnsureXpBarStyles();
 
         var stats = guild.PlayerStats;
-        bool atCap = stats.Level >= BossXp.MaxLevel;
+        var me = guild.PlayerAdventurer;
+        bool atCap = stats.Level >= (me?.LevelCap ?? BossXp.MaxLevel);
+        bool byRank = me != null && me.LevelCap < BossXp.MaxLevel;
         int need = atCap ? 0 : BossXp.ToNextLevel(stats.Level);
         float share = atCap ? 1f : (need > 0 ? Mathf.Clamp01((float)guild.PlayerExperience / need) : 1f);
         string label = atCap
-            ? $"Nivel {stats.Level} · máximo por ahora"
+            ? $"Nivel {stats.Level} · " + (byRank ? $"ascendé a rango {me.Rank + 1} para seguir" : "máximo por ahora")
             : $"Nivel {stats.Level} · {guild.PlayerExperience} / {need} exp";
 
         DrawSolidRect(rect, XpBarTrackColor);
@@ -120,6 +122,7 @@ public partial class GuildBootstrap
         float bottom = Mathf.Round(HudXpBarBottomMargin * s);
         var rect = new Rect((Screen.width - barW) * 0.5f, Screen.height - barH - bottom, barW, barH);
         DrawBossExperienceBar(rect, compact: true);
+        DrawSkillChoiceHint();
     }
 
     void DrawInventoryStatsPage(Rect rect, Vector2 mousePos, ref string hoveredTextTip)

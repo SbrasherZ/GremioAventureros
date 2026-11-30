@@ -204,7 +204,8 @@ namespace AdventurersGuild.Core.Tests
             var top = new Adventurer("Leyenda", Rank.S) { Level = 99 };
             Assert.IsFalse(top.IsHero);
             top.GainExperience(1000000);
-            Assert.AreEqual((Rank.S, 100), (top.Rank, top.Level));
+            Assert.AreEqual((Rank.S, 99), (top.Rank, top.Level), "nobody rises above the beta's level 20");
+            top.Level = 100;
             Assert.IsTrue(top.IsHero, "level 100 is the Hero");
             Assert.IsFalse(top.CanAscend, "there is no rank above S");
         }

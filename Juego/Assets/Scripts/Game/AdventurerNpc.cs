@@ -87,6 +87,9 @@ public class AdventurerNpc : MonoBehaviour
     static readonly float FarHideMetres = (float)System.Math.Ceiling(
         TownTuning.OpenTownBaseRadius * (1.0 + TownTuning.Wobble3AmplitudeMax + TownTuning.Wobble5AmplitudeMax));
     public const float DefaultMidLodMetres = 80f; // by how small a figure looks on screen, not by the town size (task 68 had tied it to half the town)
+    // Beyond this the worn pieces use their far meshes and their Cloth stops (AdventurerFigure.SetDistant). With the hysteresis
+    // and a runner between two checks nobody nearer than ~6 m shows them.
+    public const float DetailMetres = 12f;
     const float LodHysteresisMetres = 2f, FarCheckInterval = 0.5f;
     const float GateExitBeyond = 2.5f; // past the gate arch (half-depth 1.2 m) while inside Territory.IsInsideTownBounds (+3 m)
     const float EscortRunSpeed = 15f;    // catch-up sprint beyond EscortCatchUpDistance; within it they keep the Boss's pace
@@ -191,7 +194,7 @@ public class AdventurerNpc : MonoBehaviour
         wait = Random.Range(2f, 8f);
         crowd = CrowdMember.Add(gameObject);
         crowd.Presence = () => shown && !PlayerAvatar;
-        figure = AdventurerFigure.Create(transform, data);
+        CreateFigure();
         figure.FaceNow(SaveFormat.StableHash(data.Name) % 360); // no draw from Random: the tests' walks stay as they were
         nextFarCheck = Time.unscaledTime + ((SaveFormat.StableHash(data.Name) & 0x7fffffff) % 500) * 0.001f;
         if (!GuildHall.IsInReception(transform.position, -0.35f))
@@ -206,7 +209,7 @@ public class AdventurerNpc : MonoBehaviour
         Vector3 spot = GuildBootstrap.CrystalStandSpot(SaveFormat.StableHash(Data.Name));
         if (FlatDistance(transform.position, spot) < CrystalArriveMetres || At(spot)) // there, or beside whoever stands on it
         {
-            if (guild.VerifyAtCrystal(this) && Data.Class == AdventurerClass.Knight) RebuildFigure(); // the Knight swaps the uniform for its kit
+            guild.VerifyAtCrystal(this);
             BeginIdleWalkToReception();
         }
         else if (!toCrystal)
@@ -216,11 +219,39 @@ public class AdventurerNpc : MonoBehaviour
         }
     }
 
+    readonly GearItem[] dressed = new GearItem[GearTuning.SlotCount]; // the armour the figure was built with
+
+    void CreateFigure()
+    {
+        figure = AdventurerFigure.Create(transform, Data);
+        Data.Armour.CopyTo(dressed, 0);
+    }
+
+    // A piece bought or found: redrawn at once when it has a model.
+    void SyncArmour()
+    {
+        bool changed = false, redraw = false;
+        for (int i = 0; i < dressed.Length; i++)
+        {
+            if (dressed[i] == Data.Armour[i]) continue;
+            changed = true;
+            redraw |= AdventurerFigure.ModelOf(Data.Armour[i]) == AdventurerFigure.ArmourModel.Hat; // its colours and ornaments are the piece's
+            redraw |= AdventurerFigure.ModelOf(dressed[i], Data.Gender == Gender.Female) != AdventurerFigure.ModelOf(Data.Armour[i], Data.Gender == Gender.Female);
+        }
+        if (!changed) return;
+        if (redraw) RebuildFigure();
+        else
+        {
+            figure.SyncArmourWeight(Data);
+            Data.Armour.CopyTo(dressed, 0);
+        }
+    }
+
     void RebuildFigure()
     {
         Destroy(figure);
         foreach (Transform child in transform) { child.gameObject.SetActive(false); Destroy(child.gameObject); }
-        figure = AdventurerFigure.Create(transform, Data);
+        CreateFigure();
         figure.FaceNow(transform.eulerAngles.y);
         SetShown(shown);
     }
@@ -379,6 +410,24 @@ public class AdventurerNpc : MonoBehaviour
         }
         WalkThroughDoors(State.ToDoor, GuildHall.EntranceOutside);
         if (guild != null && guild.HasGate) route.Enqueue(GateExitPoint());
+    }
+
+    Vector3? handshakeFace;
+
+    public AdventurerFigure Figure => figure;
+
+    // While shaking hands with the player: whom to face (null: done).
+    public void LookAtForHandshake(Vector3? at) => handshakeFace = at;
+
+    // One step closer to a point, up to reach of it: false once there.
+    public bool StepToward(Vector3 point, float reach, float step)
+    {
+        Vector3 to = point - transform.position;
+        to.y = 0;
+        float left = to.magnitude - reach;
+        if (left <= 0) return false;
+        transform.position += to.normalized * Mathf.Min(step, left);
+        return true;
     }
 
     // Pauses the NPC's movement and routine steps for the given duration (e.g. while replying to a recruiter).
@@ -717,7 +766,8 @@ public class AdventurerNpc : MonoBehaviour
     // Its own trot: the standard one slowed by the kg of its gear (CombatRules.GearSpeed), as the Boss's in the arena; the walk
     // stays the same for all. The escort keeps the Boss's pace instead, so the party moves together.
     float GearTrot => TrotSpeed * CombatRules.GearSpeed(
-        Data?.MainHand != null && Adventurer.CanHold(Data.MainHand, Data.OffHand) ? new Loadout(Data.MainHand, Data.OffHand).Weight : 0f);
+        Data?.MainHand != null && Adventurer.CanHold(Data.MainHand, Data.OffHand)
+            ? new Loadout(Data.MainHand, Data.OffHand, WornArmour.Set(Data.Armour).weight).Weight : 0f);
 
     float RemainingDistance(Vector3 first, Queue<Vector3> rest)
     {
@@ -828,6 +878,7 @@ public class AdventurerNpc : MonoBehaviour
             simpleLod = false;
             hiddenFar = false;
             figure.SetLod(false);
+            figure.SetDistant(false);
             if (!figure.Visible) figure.Show(true);
             return;
         }
@@ -838,6 +889,8 @@ public class AdventurerNpc : MonoBehaviour
         float midLimit = simpleLod ? fullDist - LodHysteresisMetres : fullDist;
         hiddenFar = sqr > farLimit * farLimit;
         simpleLod = sqr > midLimit * midLimit;
+        float detail = GameSettings.EffectiveFigureDetailDistance - (figure.Distant ? LodHysteresisMetres : 0f);
+        figure.SetDistant(sqr > detail * detail);
         figure.SetLod(simpleLod);
         if (figure.Visible != !hiddenFar) figure.Show(!hiddenFar);
     }
@@ -883,9 +936,10 @@ public class AdventurerNpc : MonoBehaviour
         }
         UpdateDistance();
         figure.SetInParty(state == State.Escorting);
+        SyncArmour();
         figure.Sync(Data); // rank plate and weapons in hand follow ascensions and loot
         bool inLine = ((state == State.Waiting && partyWaitMode == PartyWaitMode.AtCounter) || state == State.AskingPlot) && At(target);
-        Vector3? face = inLine ? (state == State.AskingPlot && askLook != null ? askLook
+        Vector3? face = handshakeFace != null ? handshakeFace : inLine ? (state == State.AskingPlot && askLook != null ? askLook
                 : new Vector3(transform.position.x, 1f, GuildHall.Counter.z))
             : state == State.Escorting ? EscortFacingTarget()
             : state == State.Chatting && chatPartner != null ? chatPartner.transform.position
@@ -997,8 +1051,8 @@ public class AdventurerNpc : MonoBehaviour
                 if (TryStartWellTrip()) return;
                 if (Data.Hunger < NeedsTuning.EatBelow && Data.Bread <= 0)
                     guild?.TryBuyBreadForNpc(Data);
-                if (IsViewer) { ResetIdleWait(); return; } // waits in the hall for its viewer's next command, looking for food and water now and then
                 if (TryStartCookTrip()) return;
+                if (IsViewer) { ResetIdleWait(); return; } // waits in the hall for its viewer's next command, looking for food and water now and then
                 bool canOutingIdle = !justStrolled && !justGathered && guild != null && !IsViewer
                     && !guild.IsPreparedForOuting(Data) && !guild.GoesToBed(this);
                 float fairChance = FairTendChanceOverride ?? FairTendChance;
@@ -1480,7 +1534,7 @@ public class AdventurerNpc : MonoBehaviour
     bool TryStartCookTrip()
     {
         var g = guild?.Guild;
-        if (g == null || Data == null || IsViewer || guild.IsPreparedForOuting(Data) || guild.GoesToBed(this)) return false;
+        if (g == null || Data == null || guild.IsPreparedForOuting(Data) || guild.GoesToBed(this)) return false;
         if (Data.MainJobLevel(MainJob.Cook) <= 0 || Data.Bread >= NeedsTuning.CookStockBread) return false;
         if (Data.Wheat < NeedsTuning.WheatPerBread) guild.TryBuyWheatForNpc(Data);
         if (Data.Wheat < NeedsTuning.WheatPerBread) return false;
@@ -1902,7 +1956,7 @@ public class AdventurerNpc : MonoBehaviour
             guild.RecordGatheringChat(speaker, listener, tone);
             group.Conv = guild.PickConversation(speaker.Data, listener.Data, tone, out group.ConvData);
             group.Turn = 0;
-            if (group.Conv == null) { guild.SaySmallTalk(speaker, tone, listener.Data.Name); group.LastSpeaker = speaker; return; }
+            if (group.Conv == null) { guild.SaySmallTalk(speaker, tone, listener.Data.ShownName); group.LastSpeaker = speaker; return; }
         }
         group.LastSpeaker = speaker;
         group.LastListener = listener;
@@ -2037,7 +2091,7 @@ public class AdventurerNpc : MonoBehaviour
             if (FlatDistance(transform.position, other.transform.position) > GreetDistance) continue;
             nextGreetTime = Time.time + GreetCooldown;
             other.nextGreetTime = Time.time + GreetCooldown;
-            guild.Greet(this, other.Data.Name);
+            guild.Greet(this, other.Data.ShownName);
             return;
         }
     }
@@ -2155,7 +2209,7 @@ public class AdventurerNpc : MonoBehaviour
         {
             var speaker = (chatTurn & 1) == 0 ? this : chatPartner;
             var listener = speaker == this ? chatPartner : this;
-            if (chatConv == null) guild?.SaySmallTalk(speaker, chatTone, listener.Data.Name);
+            if (chatConv == null) guild?.SaySmallTalk(speaker, chatTone, listener.Data.ShownName);
             else if (chatTurn < chatConv.lineas.Length) guild?.SayConversationTurn(speaker, chatConv, chatTurn, listener, chatConvData);
             else chatTimeLeft = 0f; // the exchange is over: end the chat instead of repeating
             chatTurn++;
@@ -2344,6 +2398,7 @@ public class AdventurerNpc : MonoBehaviour
     {
         var body = crowd.Body;
         var p = transform.position;
+        if (guild && guild.HallDoorHolds(p, to)) return false; // waits for the guild's door to open
         body.X = p.x;
         body.Z = p.z;
         bool there = walker.Step(body, to.x, to.z, final, shove ? CrowdTuning.ShoveRank : HoldRank(), speed, Time.deltaTime,

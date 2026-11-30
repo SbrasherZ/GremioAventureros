@@ -46,6 +46,9 @@ namespace AdventurersGuild.Core
             return ChatCommand.None;
         }
 
+        // Who may summon: everyone, or only subscribers when the Boss says so; the streamer and moderators always may.
+        public static bool MaySummon(bool subscribersOnly, bool isModerator, bool isSubscriber) => !subscribersOnly || isModerator || isSubscriber;
+
         public static bool IsModeratorCommand(ChatCommand command) =>
             command is ChatCommand.Remove or ChatCommand.Rename or ChatCommand.Balloons;
 

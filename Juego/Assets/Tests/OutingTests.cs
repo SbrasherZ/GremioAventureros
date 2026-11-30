@@ -67,7 +67,7 @@ namespace AdventurersGuild.Core.Tests
         }
 
         [Test]
-        public void ApplyOutingHaulAddsCopperStockAndStorageWhenWon()
+        public void ApplyOutingHaulSharesCopperAndFillsStockAndStorageWhenWon()
         {
             var g = new Guild { Copper = 500 };
             g.Stock["gel_slime"] = 2;
@@ -80,9 +80,12 @@ namespace AdventurersGuild.Core.Tests
             haul.AddResource("piel_lobo", 4);
             haul.Weapons.Add(chestWeapon);
 
-            g.ApplyOutingHaul(haul, won: true);
+            var ana = new Adventurer("Ana") { Copper = 1 };
+            var bram = new Adventurer("Bram");
+            var shared = g.ApplyOutingHaul(haul, won: true, new[] { ana, bram });
 
-            Assert.AreEqual(625, g.Copper);
+            Assert.AreEqual((42, 1 + 42, 41, 500), (g.BossCopper, ana.Copper, bram.Copper, g.Copper), "equal shares; nothing to the till");
+            Assert.AreEqual(42, shared.PlayerCopper);
             Assert.AreEqual(5, g.Stock["gel_slime"]);
             Assert.AreEqual(4, g.Stock["piel_lobo"]);
             Assert.AreEqual(2, g.Storage.Count);
@@ -283,7 +286,8 @@ namespace AdventurersGuild.Core.Tests
                 var adv = new Adventurer("Aldric", Rank.F) { Class = AdventurerClass.Warrior, Level = level };
                 var comp = OutingRules.Companion(adv);
                 var spec = new EnemySpec { Species = Species.Goblin, Weapon = DuelRules.Style(comp), Duelist = comp, Seed = 1 };
-                var expected = SkillRules.UnlockedSkills(SkillCatalog.Warrior, level);
+                var expected = SkillChoice.Known(adv); // its own choices, not the catalog's order
+                Assert.AreEqual(level switch { 1 => 1, 8 => 3, _ => 5 }, expected.Length);
                 Assert.AreEqual(basicCount + expected.Length, spec.Combos.Length, $"level {level}");
                 for (int i = 0; i < expected.Length; i++)
                     Assert.AreSame(expected[i], spec.Combos[basicCount + i][0].Recipe, $"level {level} slot {i}");

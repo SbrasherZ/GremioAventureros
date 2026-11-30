@@ -121,6 +121,62 @@ public class OutingArenaTests
         return 1;
     }
 
+    // Panel C and Alt + number are the practice arena's; a real outing fights with the guild's own skills and passives.
+    [UnityTest]
+    public IEnumerator ARealOutingClosesTheTestPanelAndUsesTheChosenSkillsAndPassives()
+    {
+        var stats = new StatBlock(6);
+        var guild = new Guild();
+        guild.AwaitClassChoice();
+        guild.ChooseClass(AdventurerClass.Warrior); // its starter sword
+        ArenaBootstrap.BossGear = guild.PlayerGear;
+        ArenaBootstrap.BossStats = stats;
+        ArenaBootstrap.BossClass = AdventurerClass.Warrior;
+        ArenaBootstrap.BossSkillPicks = new[] { "breaker" };
+        ArenaBootstrap.BossPassives = new Dictionary<string, int> { ["AnvilArm"] = 3 };
+        try
+        {
+            yield return BootWithOuting(SampleOuting());
+            Assert.IsFalse(Arena.PracticeArena);
+            Assert.AreEqual("breaker", Player.Skills.Slots[1].Id);
+            Assert.IsTrue(Player.Skills.Unlocked(1, 6) && Player.Skills.Unchosen(2));
+            Assert.AreEqual(3, Player.Passives.Build.Rank(PassiveId.AnvilArm));
+            int loadout = Arena.LoadoutIndex;
+            yield return Press(Key.C);
+            Assert.IsFalse(Arena.BuildPanelOpen);
+            InputSystem.QueueStateEvent(Keys, new KeyboardState(Key.LeftAlt, Key.Digit3));
+            yield return null;
+            InputSystem.QueueStateEvent(Keys, new KeyboardState());
+            yield return null;
+            Assert.AreEqual(loadout, Arena.LoadoutIndex);
+        }
+        finally { ArenaBootstrap.ClearHandover(); }
+    }
+
+    // Nothing in the hand: the outing is fought with the fists, at the player's own level and passives, never with the test gear.
+    [UnityTest]
+    public IEnumerator AnOutingWithEmptyHandsKeepsLevelAndPassivesAndFightsWithTheFists()
+    {
+        ArenaBootstrap.BossGear = new BossGear();
+        ArenaBootstrap.BossStats = new StatBlock(6);
+        ArenaBootstrap.BossClass = AdventurerClass.Warrior;
+        ArenaBootstrap.BossSkillPicks = new[] { "breaker" };
+        ArenaBootstrap.BossPassives = new Dictionary<string, int> { ["AnvilArm"] = 3 };
+        try
+        {
+            yield return BootWithOuting(SampleOuting());
+            Assert.IsTrue(Player.Loadout.Main.Bare);
+            Assert.IsNull(Player.Loadout.Off);
+            Assert.AreEqual((int)PowerTuning.UnarmedDamage, Player.Loadout.Main.Damage);
+            Assert.AreEqual(6, Player.Stats.Level);
+            Assert.AreEqual(3, Player.Passives.Build.Rank(PassiveId.AnvilArm));
+            Assert.AreEqual("breaker", Player.Skills.Slots[1].Id);
+            Assert.AreEqual("Puños", DisplayText.WeaponName(Player.Loadout.Main));
+            yield return new WaitForSeconds(0.5f); // drawn every frame without a model in the hands
+        }
+        finally { ArenaBootstrap.ClearHandover(); }
+    }
+
     [UnityTest]
     public IEnumerator OutingWalkedFromEntranceToCoreEndsWonVisitsEveryRoomAndCollectsHaul()
     {

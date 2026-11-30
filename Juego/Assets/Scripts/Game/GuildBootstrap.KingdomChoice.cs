@@ -12,9 +12,11 @@ public partial class GuildBootstrap
     const float KingdomMenuHeight = 580f;
     const float KingdomListWidth = 220f;
     const float KingdomListButtonHeight = 46f;
-    const float KingdomNameLabelWidth = 170f;
+    const float KingdomNameLabelWidth = 160f;
     const float KingdomNameFieldHeight = 34f;
-    const float KingdomModeButtonWidth = 200f;
+    const float KingdomModeButtonWidth = 170f;
+    const float KingdomCrestSize = 92f, KingdomCrestButtonWidth = 150f;
+    const int KingdomCrestPixels = 192;
     const float KingdomConfirmButtonWidth = 200f;
     const float KingdomBackButtonWidth = 130f;
     const float KingdomFooterButtonHeight = 44f;
@@ -47,6 +49,8 @@ public partial class GuildBootstrap
         kingdomPick = Kingdoms.IsPlayable(kingdomPick) ? kingdomPick : KingdomId.Corvenna;
         if (string.IsNullOrWhiteSpace(draftGuildName))
             draftGuildName = Guild.DefaultGuildName;
+        draftCrest ??= Crest.Random(crestRng);
+        showCrestEditor = false;
         Paused = true;
         if (Time.timeScale > 0f) savedTimeScale = Time.timeScale;
         Time.timeScale = 0f;
@@ -58,6 +62,7 @@ public partial class GuildBootstrap
     void ReturnFromKingdomMenuToCreator()
     {
         showKingdomMenu = false;
+        showCrestEditor = false;
         showCreator = true;
         if (pendingBossLook != null && draftLook == null)
             draftLook = pendingBossLook;
@@ -77,14 +82,17 @@ public partial class GuildBootstrap
         pendingBossLook = null;
         bool hardcore = draftHardcore;
         draftHardcore = false;
-        StartNewWorld(look, adventurer: false, kingdom: chosenKingdom, guildName: finalGuildName, hardcore: hardcore);
+        var crest = draftCrest;
+        draftCrest = null;
+        showCrestEditor = false;
+        StartNewWorld(look, adventurer: false, kingdom: chosenKingdom, guildName: finalGuildName, hardcore: hardcore, crest: crest);
     }
 
-    void StartNewWorld(CharacterLook finalLook, bool adventurer, KingdomId kingdom, string guildName, bool hardcore = false)
+    void StartNewWorld(CharacterLook finalLook, bool adventurer, KingdomId kingdom, string guildName, bool hardcore = false, Crest crest = null)
     {
         // Always start a fresh guild on day 1 morning when confirming a new character, never keeping the boot guild.
         NewGame(holdArrivals: !adventurer, kingdom: kingdom, guildName: guildName, startBossTutorial: !adventurer && !SkipTutorialForTest, // an adventurer joins a guild that already has people
-            hardcore: hardcore);
+            hardcore: hardcore, crest: crest);
         PlaceAtSummoningCircle(); // where the reincarnated arrive
         if (adventurer) BecomeAdventurer(finalLook); // before the body: the avatar stands where the player will
         guild.AwaitClassChoice(); // no class and empty hands until the vocation crystal
@@ -100,13 +108,19 @@ public partial class GuildBootstrap
 
     void HandleKingdomMenuInput(Keyboard keyboard)
     {
-        if (keyboard.escapeKey.wasPressedThisFrame)
-            ReturnFromKingdomMenuToCreator();
+        if (!keyboard.escapeKey.wasPressedThisFrame) return;
+        if (showCrestEditor) CloseCrestEditor(false);
+        else ReturnFromKingdomMenuToCreator();
     }
 
     void DrawKingdomMenu()
     {
         if (!showKingdomMenu) return;
+        if (showCrestEditor)
+        {
+            DrawCrestEditor();
+            return;
+        }
         EnsureClassStyles();
 
         GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height), MainMenuBackdropTex());
@@ -123,18 +137,28 @@ public partial class GuildBootstrap
         float gap = 8f * s;
         var r = new Rect(window.x + pad, window.y + pad, w - pad * 2f, h - pad * 2f);
 
-        UiTheme.FitLabel(new Rect(r.x, r.y, r.width, 28f * s), "[ Fundación del gremio ] Elegí nombre y reino", UiTheme.WindowTitle);
-        UiTheme.FitLabel(new Rect(r.x, r.y + 30f * s, r.width, 22f * s),
+        // The crest at the left of the heading and the name.
+        float crestSide = KingdomCrestSize * s, headX = r.x + crestSide + 14f * s, headW = r.xMax - headX;
+        if (draftCrest != null && Event.current.type == EventType.Repaint)
+            GUI.DrawTexture(new Rect(r.x, r.y, crestSide, crestSide), CrestArt.Shield(draftCrest, KingdomCrestPixels), ScaleMode.ScaleToFit);
+        UiTheme.FitLabel(new Rect(headX, r.y, headW, 28f * s), "[ Fundación del gremio ] Elegí nombre, escudo y reino", UiTheme.WindowTitle);
+        UiTheme.FitLabel(new Rect(headX, r.y + 30f * s, headW, 22f * s),
             "Tu gremio nacerá en el reino que elijas y seguirá sus leyes, impuestos y ventajas.", classSmallStyle);
 
         // Guild name row.
         float nameY = r.y + 60f * s;
         float nameH = KingdomNameFieldHeight * s;
-        float nameLabelW = Mathf.Min(KingdomNameLabelWidth * s, r.width * 0.34f);
-        UiTheme.FitLabel(new Rect(r.x, nameY, nameLabelW, nameH), "Nombre del gremio", classAccentStyle);
-        float fieldX = r.x + nameLabelW + gap;
-        float modeW = Mathf.Min(KingdomModeButtonWidth * s, r.width * 0.28f);
-        float fieldW = Mathf.Max(120f, r.xMax - fieldX - modeW - gap);
+        float nameLabelW = Mathf.Min(KingdomNameLabelWidth * s, headW * 0.24f);
+        UiTheme.FitLabel(new Rect(headX, nameY, nameLabelW, nameH), "Nombre del gremio", classAccentStyle);
+        float fieldX = headX + nameLabelW + gap;
+        float modeW = Mathf.Min(KingdomModeButtonWidth * s, headW * 0.24f);
+        float crestButtonW = Mathf.Min(KingdomCrestButtonWidth * s, headW * 0.22f);
+        float fieldW = Mathf.Max(120f, r.xMax - fieldX - modeW - crestButtonW - gap * 2f);
+        if (UiTheme.FitButton(new Rect(r.xMax - modeW - gap - crestButtonW, nameY, crestButtonW, nameH), "Editar escudo", UiTheme.Button))
+        {
+            OpenCrestEditor();
+            return;
+        }
         if (UiTheme.FitButton(new Rect(r.xMax - modeW, nameY, modeW, nameH), draftHardcore ? "Modo: Hardcore" : "Modo: Normal", UiTheme.Button))
             draftHardcore = !draftHardcore;
         string editedName = GUI.TextField(new Rect(fieldX, nameY, fieldW, nameH), draftGuildName ?? "", Guild.MaxGuildNameLength, UiTheme.Window);

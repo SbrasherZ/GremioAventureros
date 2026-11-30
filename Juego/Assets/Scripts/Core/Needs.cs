@@ -176,7 +176,7 @@ namespace AdventurersGuild.Core
         {
             bought = 0;
             spent = 0;
-            if (!BuysByItself(a) || !(WheatDeal(a) is TradeOffer deal)) return false;
+            if (!BuysByItself || !(WheatDeal(a) is TradeOffer deal)) return false;
             CompletePurchase(deal);
             bought = deal.Items[0].units;
             spent = deal.Price;
@@ -216,7 +216,7 @@ namespace AdventurersGuild.Core
             return sales;
         }
 
-        // The player sells one loaf from PlayerGear hand to hand to an NPC. Boss mode pays the till and ShopIncomeToday.
+        // The player sells one loaf from PlayerGear hand to hand to an NPC, for their own purse.
         public bool PlayerOffersBread(Adventurer npc)
         {
             if (npc == null || npc == PlayerAdventurer) return false;
@@ -225,12 +225,7 @@ namespace AdventurersGuild.Core
             if (!PlayerGear.RemoveResourceUnits(NeedsTuning.BreadId, 1)) return false;
             npc.Bread++;
             npc.Copper -= NeedsTuning.BreadPrice;
-            if (PlayerAdventurer != null) PlayerAdventurer.Copper += NeedsTuning.BreadPrice;
-            else
-            {
-                Copper += NeedsTuning.BreadPrice;
-                ShopIncomeToday += NeedsTuning.BreadPrice;
-            }
+            PlayerCopper += NeedsTuning.BreadPrice;
             npc.Memories.Add(MemoryKind.Purchase, PlayerAdventurer?.Name ?? Memory.BossId, null, Day, Feeling.Joy, MemoryWeights.Purchase);
             return true;
         }

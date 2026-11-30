@@ -465,6 +465,7 @@ public partial class GuildBootstrap
 
     void ShowFloatingNote(string text)
     {
+        text = SpanishText.Polish(text);
         floatingNote = text;
         gateNoteUntil = Time.unscaledTime + FloatingNoteSeconds;
         Log(text);

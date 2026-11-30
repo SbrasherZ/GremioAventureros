@@ -11,6 +11,10 @@ namespace AdventurersGuild.Core
         public readonly bool Selling; // true: it sells to the guild; false: it buys from it
         public readonly List<(string resourceId, int units)> Items = new List<(string, int)>();
         public int Price; // total, copper
+        public GearItem Armour; // a piece of armour instead of Items; it is put on at once
+        internal ArmourOffer Listed; // that piece comes from the storeroom's sale list (null: a Common one, from the Crown)
+        internal Home Shop; // that piece is an NPC's, in its shop (Guild.BuyArmourAtShop)
+        public bool FromStorage => Listed != null;
         internal int Margin; // a purchase: what the till keeps (the rest is the Crown's)
 
         internal TradeOffer(Adventurer adventurer, bool selling)
@@ -25,17 +29,38 @@ namespace AdventurersGuild.Core
     public partial class Guild
     {
         public bool CounterApprovalNeeded; // set by Game; not saved
-        // A viewer's adventurer cannot walk up and ask, so it keeps buying by itself while the shop is open.
-        bool BuysByItself(Adventurer a) => GuildShopOpen && (!CounterApprovalNeeded || IsChatViewer(a));
+        // Viewers' adventurers queue for everything like the guild's own NPCs (author, 2026-11-29).
+        bool BuysByItself => GuildShopOpen && !CounterApprovalNeeded;
 
         // The next thing this adventurer would ask the Boss for, or null.
         public TradeOffer NextTradeOffer(Adventurer a)
         {
-            if (!CounterApprovalNeeded || a == null || a == PlayerAdventurer || IsChatViewer(a)) return null;
+            if (!CounterApprovalNeeded || a == null || a == PlayerAdventurer) return null;
             if (CanteenDeal(a) is TradeOffer canteen) return canteen;
             if (a.Wheat < NeedsTuning.WheatPerBread && WheatDeal(a) is TradeOffer wheat
                 && wheat.Items[0].units >= NeedsTuning.WheatPerBread - a.Wheat) return wheat;
-            return BookDeal(a) ?? SaleOffer(a);
+            return BookDeal(a) ?? ArmourDeal(a) ?? SaleOffer(a);
+        }
+
+        // Who walks up next out of the free ones: somebody with no canteen first, then a cook out of wheat (the guild's bread), then
+        // whoever has waited longest since its last turn: a Boss who never answers does not leave the same few ahead of everyone.
+        // cooldownUntil: when each may ask again, in game days (missing: never asked).
+        public TradeOffer NextTradeAsker(IReadOnlyDictionary<Adventurer, double> cooldownUntil, double now, Func<Adventurer, bool> free)
+        {
+            TradeOffer best = null;
+            (int need, double since) bestKey = default;
+            foreach (var a in Adventurers)
+            {
+                double until = cooldownUntil.TryGetValue(a, out double u) ? u : double.MinValue;
+                if (a.ClassPending || now < until || !(NextTradeOffer(a) is TradeOffer offer)) continue;
+                string id = !offer.Selling && offer.Items.Count > 0 ? offer.Items[0].resourceId : null;
+                int need = id == ShowcaseTuning.CanteenId ? 0 : id == NeedsTuning.WheatId ? 1 : 2;
+                if (best != null && (need == bestKey.need ? until >= bestKey.since : need > bestKey.need)) continue;
+                if (!free(a)) continue;
+                best = offer;
+                bestKey = (need, until);
+            }
+            return best;
         }
 
         // Why the offer cannot be accepted now (on screen), or null.
@@ -46,6 +71,12 @@ namespace AdventurersGuild.Core
             if (!o.Selling)
             {
                 if (a.Copper < o.Price) return "Ya no le alcanza el dinero";
+                if (o.Armour != null)
+                {
+                    var deal = ArmourDeal(a);
+                    if (!SameArmour(o, deal)) return "Ya no puede comprarlo";
+                    return deal.Price == o.Price ? null : "Cambió el precio";
+                }
                 var (id, units) = o.Items[0];
                 var now = id == ShowcaseTuning.CanteenId ? CanteenDeal(a) : id == NeedsTuning.WheatId ? WheatDeal(a) : BookDeal(a);
                 if (now == null || now.Items[0].units < units) return "Ya no puede comprarlo";
@@ -68,7 +99,8 @@ namespace AdventurersGuild.Core
         public bool AcceptTrade(TradeOffer o)
         {
             if (TradeBlocker(o) != null) return false;
-            if (!o.Selling) CompletePurchase(o);
+            if (o.Armour != null) CompleteArmour(o);
+            else if (!o.Selling) CompletePurchase(o);
             else
                 foreach (var (id, units) in o.Items)
                 {
@@ -101,10 +133,10 @@ namespace AdventurersGuild.Core
 
         TradeOffer BookDeal(Adventurer a)
         {
-            if (a == null || IsChatViewer(a) || a == PlayerAdventurer || a.HasMainJob || !WantsCookBook(a)) return null;
+            if (a == null || a == PlayerAdventurer || a.HasMainJob || !(WantedBook(a) is string book)) return null;
             int price = ShowcaseBookSalePrice();
             if (a.Copper < (long)price * ShowcaseTuning.NpcBookComfort) return null;
-            return Purchase(a, ShowcaseTuning.CookBookId, 1, price, ShowcaseTuning.BookCrownCost);
+            return Purchase(a, book, 1, price, ShowcaseTuning.BookCrownCost);
         }
 
         // Units of a showcase sale the storeroom covers; the Crown supplies the rest.
@@ -133,7 +165,7 @@ namespace AdventurersGuild.Core
             ShopIncomeToday += income;
             if (id == ShowcaseTuning.CanteenId) a.EmptyCanteens += units;
             else if (id == NeedsTuning.WheatId) a.Wheat += units;
-            else a.SetMainJobLevel(MainJob.Cook, 1);
+            else if (JobForBook(id) is MainJob job) a.SetMainJobLevel(job, 1);
             a.Memories.Add(MemoryKind.Purchase, Memory.BossId, null, Day, Feeling.Joy, MemoryWeights.Purchase);
         }
 

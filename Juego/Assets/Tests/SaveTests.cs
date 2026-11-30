@@ -28,7 +28,7 @@ namespace AdventurersGuild.Core.Tests
             g.Build(Building.AppraisalCrystal);
             g.Build(Building.AppraisalCrystal);
             var veteran = new Adventurer("Mira", Rank.C) { Gender = Gender.Female, Copper = 321, Class = AdventurerClass.Healer, Level = 52, AscensionCooldown = 2 };
-            veteran.GainExperience(150);
+            veteran.Experience = 150; // above the beta's cap nothing more is earned
             // Both hands, other families; forced rarity: the seed alone would roll lower.
             veteran.Equip(WeaponGenerator.Generate(WeaponFamily.Mace, 1, null, Rarity.Mythic), WeaponGenerator.Generate(WeaponFamily.HolySymbol, 3));
             Assert.IsNotNull(veteran.OffHand);
@@ -88,7 +88,7 @@ namespace AdventurersGuild.Core.Tests
             StringAssert.Contains("\"Family\":16", json);
             StringAssert.Contains("\"Family\":17", json);
             StringAssert.Contains("\"Family\":15", json);
-            Assert.AreEqual(63, SaveFormat.Version); // 63: ammunition (GearData.AmmoChoice)
+            Assert.AreEqual(69, SaveFormat.Version); // 69: who made a piece of armour, and the shops' own
             var r = SaveFormat.Restore(SaveFormat.Read(json));
             for (int i = 0; i < g.Adventurers.Count; i++)
             {

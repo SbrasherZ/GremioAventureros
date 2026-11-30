@@ -160,6 +160,7 @@ namespace AdventurersGuild.Core
         {
             get
             {
+                if (Duelist != null) return Duelist.Passives;
                 if (Passives == null || Passives.Length == 0) return null;
                 if (cachedPassiveBuild == null || !ReferenceEquals(cachedPassives, Passives))
                 {
@@ -180,10 +181,10 @@ namespace AdventurersGuild.Core
         public bool IsBoss => Species == Species.HobgoblinChief;
 
         // DEF and DEF MAG in defence points: plate on the Armoured trait and the chief, the shaman's warded robe, bare hide on the rest.
-        // shortcut: a Duelist has none, adventurers' gear does not count in the arena yet; give it its armour's DefenceRules.Defence then.
+        // A guild companion has its worn armour's; a rolled duelist has none.
         public float PhysicalDefence => Defence(false);
         public float MagicalDefence => Defence(true);
-        float Defence(bool magical) => Duelist != null ? 0
+        float Defence(bool magical) => Duelist != null ? WornArmour.Defence(Duelist.Who?.Armour, magical)
             : Armoured ? DefenceRules.Defence(EnemyDefenceTuning.ArmouredSet, EnemyDefenceTuning.ArmouredTier, magical)
             : Weapon == GoblinWeapon.Focus ? (magical ? ShamanTuning.MagicalDefence : ShamanTuning.PhysicalDefence) : 0;
         public float Reduction(bool magical) => DefenceRules.Reduction(Defence(magical));
@@ -278,7 +279,7 @@ namespace AdventurersGuild.Core
                     {
                         cachedDuelist = Duelist;
                         cachedDuelistLevel = level;
-                        cachedCombos = EnemyCatalog.AppendRecipes(EnemyCatalog.DuelistCombos(Weapon), DuelRules.Skills(Duelist.Class), DuelRules.SkillPower(Duelist.Class), level: level);
+                        cachedCombos = EnemyCatalog.AppendRecipes(EnemyCatalog.DuelistCombos(Weapon), Duelist.Skills, DuelRules.SkillPower(Duelist.Class));
                     }
                     return cachedCombos;
                 }
@@ -308,7 +309,9 @@ namespace AdventurersGuild.Core
             }
         }
 
-        public int XpFor(KingdomId kingdom) => Kingdoms.ApplyCombatXp(kingdom, Xp);
+        // What killing it gives. Xp stays its threat (the dungeon's budget), so BossXp.KillFactor goes only here.
+        public int XpFor(KingdomId kingdom) =>
+            Kingdoms.ApplyCombatXp(kingdom, (int)Math.Round(Xp * BossXp.KillFactor, MidpointRounding.AwayFromZero));
 
         public IEnumerable<Feature> Features()
         {

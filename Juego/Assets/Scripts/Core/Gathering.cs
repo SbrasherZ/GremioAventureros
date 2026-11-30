@@ -101,6 +101,7 @@ namespace AdventurersGuild.Core
             "piedra" or "carbon" or "mineral_cobre" or "mineral_hierro" => GatherJob.Miner,
             "piel_lobo" or "escama_pantano" or "escama_guiverno" => GatherJob.Skinner,
             "hierbas" or "hierba_cienaga" or "flor_lunar" => GatherJob.Herbalist,
+            Guild.FlaxId => GatherJob.Farmer,
             _ => null,
         };
 

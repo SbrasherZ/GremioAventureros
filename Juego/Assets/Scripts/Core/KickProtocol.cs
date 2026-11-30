@@ -70,6 +70,16 @@ namespace AdventurersGuild.Core
         // Kick's API uses hyphens where the display name has underscores.
         public static string ApiSlug(string normalized) => normalized.Replace('_', '-');
 
+        /// <summary>Reads user.profile_pic (the photo's address) out of the channels API response.</summary>
+        public static bool TryParseProfilePic(string json, out string url)
+        {
+            url = null;
+            if (!(TryParseJson(json) is Dictionary<string, object> root)) return false;
+            url = root.TryGetValue("user", out object user) && user is Dictionary<string, object> u
+                && u.TryGetValue("profile_pic", out object pic) ? pic as string : null;
+            return !string.IsNullOrEmpty(url);
+        }
+
         /// <summary>Reads chatroom.id out of the channels API response.</summary>
         public static bool TryParseChatroomId(string json, out long chatroomId)
         {
@@ -83,8 +93,13 @@ namespace AdventurersGuild.Core
         /// Classifies one websocket text frame. For <see cref="FrameKind.Chat"/> the out values are filled
         /// (userId carries <see cref="ViewerIdPrefix"/>); a chat event that cannot be read is <see cref="FrameKind.Other"/>.
         /// </summary>
-        public static FrameKind ParseFrame(string frame, out string userId, out string userName, out string text, out bool isModerator)
+        public static FrameKind ParseFrame(string frame, out string userId, out string userName, out string text, out bool isModerator) =>
+            ParseFrame(frame, out userId, out userName, out text, out isModerator, out _);
+
+        /// <summary>Also whether the sender is subscribed to the channel (a subscriber, founder or og badge).</summary>
+        public static FrameKind ParseFrame(string frame, out string userId, out string userName, out string text, out bool isModerator, out bool isSubscriber)
         {
+            isSubscriber = false;
             userId = userName = text = null;
             isModerator = false;
             if (string.IsNullOrEmpty(frame) || frame.Length > MaxFrameLength) return FrameKind.Other;
@@ -117,6 +132,7 @@ namespace AdventurersGuild.Core
                     {
                         string type = GetString(bd, "type");
                         if (type == "moderator" || type == "broadcaster") isModerator = true;
+                        if (type == "subscriber" || type == "founder" || type == "og") isSubscriber = true;
                     }
 
             userId = ViewerIdPrefix + id.ToString(CultureInfo.InvariantCulture);

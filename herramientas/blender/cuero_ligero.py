@@ -212,6 +212,7 @@ class Deco:
         self.G0 = G0
         self.bvh = BVHTree.FromPolygons([tuple(p) for p in G0], [tuple(t) for t in layer.cl.T])
         self.tri, self.bary, self.pv, self.nx = [], [], [], []
+        self.rows, self.dz0 = [], None      # runs of the short front straps, bottom up (space)
         self.v, self.f = [], []     # (anchor, x, y, z); (vertices, material, vertices of its solid, smooth)
 
     def ring(self, c, axis, a0=-math.pi, a1=math.pi, n=72, reach=0.3, front=(0, -1, 0)):
@@ -305,6 +306,8 @@ class Deco:
         tri, ba = np.array(self.tri), np.array(self.bary)
         p = (G[tri] * ba[:, :, None]).sum(1)
         n = (Nc[tri] * ba[:, :, None]).sum(1)
+        if len(self.rows) == 3:
+            self.space(p, n, G, Nc)
         n /= np.maximum(np.linalg.norm(n, axis=1), 1e-12)[:, None]
         t = p[self.nx] - p[self.pv]
         t -= n * (t * n).sum(1)[:, None]
@@ -313,6 +316,22 @@ class Deco:
         V = np.array(self.v)
         i = V[:, 0].astype(int)
         return p[i] + t[i] * V[:, 1:2] + b[i] * V[:, 2:3] + n[i] * V[:, 3:4]
+
+    def space(self, p, n, G, Nc):
+        """The middle one of three short straps kept half way between the other two in every body shape: a big bust takes up
+        the leather under it and the two top buckles ran into each other."""
+        z = [p[r[len(r) // 2], 2] for r in self.rows]
+        dz = (z[0] + z[2]) / 2 - z[1]
+        if G is self.G0 or self.dz0 is None:
+            self.dz0 = dz
+        dz -= self.dz0
+        if abs(dz) < 1e-4:
+            return
+        bvh = BVHTree.FromPolygons([tuple(q) for q in G], [tuple(t) for t in self.L.cl.T])
+        for i in self.rows[1]:
+            loc, _, fi, _ = bvh.find_nearest(Vector(p[i] + (0, 0, dz)))
+            tri = self.L.cl.T[fi]
+            p[i], n[i] = loc, (Nc[tri] * np.array(bf.bary_of(G, tri, np.array(loc)))[:, None]).sum(0)
 
 
 def belt(D, c, axis, w, mat, metal, buckle_at=0.5, size=(0.030, 0.034), **kw):
@@ -711,6 +730,7 @@ def chest_parts(C, skin, spec):
     for u, half, w in spec.get("front_straps", ()):      # short straps buckled over the centre seam
         for run, closed in D.ring((ax[0], ax[1], C.z(u)), (0, 0, 1), -half, half, 25):
             D.strap(run, closed, w, 1)
+            D.rows.append(run)
             D.buckle(run[len(run) // 2], 0.020, w + 0.007, 2)
             for k in (1, len(run) - 2):
                 D.stud(run[k], 0.0028, 0.0018, 2, (0, 0, STRAP_T))
@@ -1100,11 +1120,14 @@ def stitch_sheet(sex):
     pg.stitch([r for r in rows if r], os.path.join(pg.GAL, "cuero_ligero_%s.png" % sex))
 
 
-def export(kit, names):
+def export(kit, names, rename=lambda n: n):
+    """One FBX per piece; rename: the object's name in the kit -> the file's and the mesh's."""
     import gotica_casco as gc
     for name in names:
         bpy.ops.wm.open_mainfile(filepath=kit)
         piece = bpy.data.objects[name]
+        name = rename(name)
+        piece.name = piece.data.name = name
         rig = piece.find_armature()
         for o in [o for o in bpy.data.objects if o.type == "MESH" and o != piece]:
             bpy.data.objects.remove(o)

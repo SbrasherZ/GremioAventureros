@@ -346,6 +346,11 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual((90, 90), (a.Copper, b.Copper));
             Assert.AreEqual(18, g.PlayerGear.CountResource("hierbas"), "the Boss loses part of a stack, never the till");
             Assert.AreEqual(500, g.Copper);
+
+            Assert.IsTrue(g.PlayerGear.RemoveResourceUnits("hierbas", 18));
+            g.BossCopper = 100;
+            g.SettleOuting(new Outing(m, new[] { a, b }, 3), false, new[] { a, b }, new Random(1), null);
+            Assert.AreEqual((90, 500), (g.BossCopper, g.Copper), "or part of his own coins, like the rest");
         }
 
         [Test]

@@ -98,8 +98,8 @@ public sealed partial class ArenaPlayer : MonoBehaviour
     // Keys 1-5 (ArenaPlayer.UseSkill): a class's recipes (Core/Skills.cs), the Warrior's until the arena sets another
     // (UseSkillSet). Unlock levels are enforced against Stats.Level.
     public SkillBar Skills { get; private set; } = new SkillBar(SkillCatalog.Warrior);
-    public void UseSkillSet(SkillRecipe[] set) { if (Skills.Slots != set) Skills = new SkillBar(set); }
-    // Passive ranks (Core/Passives.cs), bought in the build panel; each modifier is read where its rule is.
+    public void UseSkillSet(SkillRecipe[] set, int choices = int.MaxValue) { if (Skills.Slots != set) Skills = new SkillBar(set, choices); }
+    // Passive ranks (Core/Passives.cs), the guild's (ArenaBootstrap.SelectBossLoadout) or the practice build panel's; each modifier is read where its rule is.
     public readonly PassiveCombat Passives = new PassiveCombat(new PassiveBuild());
     public SkillCast Cast { get; private set; } // the skill being performed; its motion is shown as a Swing or a Heavy
     int castSlot = -1;
@@ -276,10 +276,10 @@ public sealed partial class ArenaPlayer : MonoBehaviour
     }
 
     // The Boss's own gear: its weapons and armour weight class, with the defence of the pieces actually worn (none worn: none).
-    // False, changing nothing, when the main hand is empty.
+    // An empty main hand fights with the fists. False, changing nothing, without gear.
     public bool EquipBoss(BossGear gear)
     {
-        var l = gear?.ToLoadout();
+        var l = gear?.CombatLoadout();
         if (l == null) return false;
         Equip(l, gear);
         Sheet.RemoveSource(StatSources.ArmourSource);
@@ -1280,7 +1280,13 @@ public sealed partial class ArenaPlayer : MonoBehaviour
         if (!Sheath.MayAttack(InTown, Karma)) { Note?.Invoke("En la ciudad no se ataca"); return; }
         var r = Skills.Slots[slot];
         string name = DisplayText.Skill(r);
-        if (!Skills.Unlocked(slot, Stats.Level)) { Note?.Invoke($"Desbloqueas {name} en el nivel {r.Level}"); return; }
+        if (!Skills.Unlocked(slot, Stats.Level))
+        {
+            int level = Skills.SlotLevel(slot);
+            Note?.Invoke(!Skills.Unchosen(slot) ? $"Desbloqueas {name} en el nivel {level}"
+                : Stats.Level >= level ? "Elegí tu habilidad en el gremio: Tab, pestaña Habilidades" : $"En el nivel {level} elegís una habilidad");
+            return;
+        }
         if (SkillRules.NeedsFocus(r))
         {
             if (!Loadout.IsMagic) { Note?.Invoke($"{name}: hace falta un foco mágico"); return; }
@@ -1306,7 +1312,7 @@ public sealed partial class ArenaPlayer : MonoBehaviour
         float lifeCost = SkillRules.LifeCost(r, MaxHealth, lifeCostFactor);
         switch (Skills.Use(slot, SkillVigor, now, ref hp, MaxHealth, Mana, Stats.Level, cooldownFactor, Passives.SkillCooldownReduction(r), costFactor, Ki, lifeCostFactor))
         {
-            case SkillRefusal.Locked: Note?.Invoke($"Desbloqueas {name} en el nivel {r.Level}"); return;
+            case SkillRefusal.Locked: return; // told above
             case SkillRefusal.Cooldown: Note?.Invoke($"{name}: lista en {Skills.CooldownLeft(slot, now):0.0} s"); return;
             case SkillRefusal.Vigor: Note?.Invoke($"{name}: sin vigor (pide {cost:0.#})"); return;
             case SkillRefusal.Mana: Note?.Invoke($"{name}: sin maná (pide {cost:0.#})"); return;
