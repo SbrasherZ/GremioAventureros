@@ -91,6 +91,8 @@ Cada fila es una corrección real del autor (o del coordinador) del libro §12 y
 | D33 | Ropa interior o sostén a la vista como si fuera la prenda; pecho destapado por un corte | pesada con `peto_corse_f` sin nada debajo: «no tan abierta» (11-28) | frente y tres cuartos con busto 70 y 100, ampliado | `piel` con `arq=cuero` (huesos `Bust`); `cuero_ligero.bare_cup` |
 | D34 | Defecto que solo se ve ampliado (agujero en una costura, borde serruchado, suela desflecada) | cuadrado de piel en el pezón con busto 100, invisible a 420 px | cada figura recortada y ampliada, una por una | ojo |
 | D35 | Placa que sale en horizontal como visera o ala, con el canto a la vista; cuello o anillo como tubo recto lejos del miembro | faldón del gorjal sobre el jubón en los petos de busto grande: «la parte de arriba queda mal» (11-28) | perfil y tres cuartos del cuello y los hombros, ampliado, con busto 0, 35, 70 y 100 | ojo; `despegue` p90 del peto; `pares` hombreras-peto |
+| D36 | Capa con pesos de piel que sale por la placa rígida que la tapa (astilla, parche) al mover el brazo | malla de la axila por el peto del Caballero; se tomó por una «astilla» de la Épica (11-30) | guardia, brazos arriba, adelante; primer plano del borde de la sisa | ojo; `pares` no lo ve (misma pieza) |
+| D37 | Pieza recta (cinto, correa ancha) sobre una cadera en pendiente: un borde al aire | cinto del Caballero despegado (11-30) | perfil | distancia al soporte, p90 ≤ 4 mm |
 
 ## 5. Línea base actual
 

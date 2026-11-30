@@ -1,8 +1,10 @@
 """The woman's Knight set "Placas" (heavy), made anew as one suit: open helm with a lifted visor, gorget, keeled breastplate and
-cusped plackart, backplate, fauld and tassets over a pleated cloth skirt, layered pauldrons (the shield side bigger), full arms with
-fingered gauntlets, cuisses, knees, greaves and sabatons over leather boots. The game keeps its kit (femenina_*) until the author says.
+cusped plackart, backplate, fauld and tassets, layered pauldrons (the shield side bigger), full arms with fingered gauntlets, cuisses,
+knees, greaves and sabatons over leather boots; the pleated cloth skirt is a garment of its own. One object per slot, each whole by itself:
+yelmo, pecho (with pauldrons and arms down to the elbow), guanteletes, piernas (belt, fauld, tassets, cuisses, knees), botas (greaves,
+sabatons) and falda (civil). The game keeps its kit (femenina_*) until the author says.
 
-    blender --background --factory-startup --python placas_caballero.py -- [chest head shoulder arms skirt legs] [look=Epico] [seed=N]
+    blender --background --factory-startup --python placas_caballero.py -- [head chest arms legs feet skirt] [look=Epico] [seed=N]
             [nokeys] [denso] [nomedir] [nosheet] [foto=frente ...] [px=N]
     ... -- solohoja [foto=...] | solomedir          (on the saved kit)
 
@@ -17,7 +19,7 @@ import sys
 import bmesh
 import bpy
 import numpy as np
-from mathutils import Vector
+from mathutils import Matrix, Quaternion, Vector
 from mathutils.bvhtree import BVHTree
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -31,10 +33,10 @@ lerp, sst, D2 = cl.lerp, bf.smoothstep, math.pi / 180
 SETNAME, WEIGHT = "de Placas", "Pesada"
 KIT = os.path.join(ap.OUT, "placas_caballero_f.blend")
 TILES = os.path.join(ap.OUT, "_tiles_placas_caballero")
-NAMES = dict(chest="pecho", head="yelmo", shoulder="hombreras", arms="brazos", skirt="faldar", legs="piernas")
+NAMES = dict(chest="pecho", head="yelmo", arms="guanteletes", legs="piernas", feet="botas", skirt="falda")
 SLOTS = tuple(NAMES)
-TRIS = dict(head=8200, chest=14500, shoulder=7800, arms=12600, skirt=10600, legs=12800)
-CAP = dict(head=0.0009, chest=0.0010, shoulder=0.0011, arms=0.0016, skirt=0.0017, legs=0.0015)      # m: how far decimation may leave the dense plate
+TRIS = dict(head=8200, chest=28500, arms=13500, legs=16500, feet=9000, skirt=3400)
+CAP = dict(head=0.0009, chest=0.0010, arms=0.0009, legs=0.0015, feet=0.0015, skirt=0.0017)      # m: how far decimation may leave the dense plate
 KEYS = go.KEYS
 # material slots: guerrero_oso's numbers (its boots are reused), other looks
 LEATHER, TRIM, STEEL, BUCKLE, MAIL, CLOTH2, GOLD, DARK, CLOTH, EDGE, PAD = range(11)
@@ -629,7 +631,7 @@ def breast_hi(t):
     """Neckline, up to the shoulder, then the armhole down to the side."""
     a = np.abs(t)
     neck = 1.336 + 0.024 * sst(0.10, 0.72, a)
-    return neck - 0.136 * sst(0.78, 1.34, a) - 0.008 * sst(1.2, T_SIDE, a)
+    return neck - 0.136 * sst(0.84, 1.40, a) - 0.008 * sst(1.2, T_SIDE, a)
 
 
 def back_hi(t):
@@ -651,7 +653,8 @@ def breast_grid(S):
         f = 0
         for c in (0.42, 0.86):        # flutes fanning up from the waist over the bust (they break the globes into planes)
             f = f + 0.0030 * soft(np.abs(t) - c * (0.45 + 0.55 * sst(1.12, 1.30, z)), 0.050) * sst(1.13, 1.19, z) * sst(1.335, 1.27, z + 0.02 * (c > 0.5))
-        return E_BREAST - side_in(t) + keel(t, z) + f + 0.0013 * np.clip(band, 0, 1)
+        room = 0.0050 * soft(np.abs(t) - 1.05, 0.24) * sst(0.10, 0.03, hi - z)      # the armhole's corner: with the arms up the breast rises into it
+        return E_BREAST - side_in(t) + keel(t, z) + f + room + 0.0013 * np.clip(band, 0, 1)
     vs = np.concatenate([np.linspace(0, 0.80, 25), np.linspace(0.83, 0.955, 7), [0.975, 1.0]])
     return torso_grid(S, us, vs, breast_lo, breast_hi, push)
 
@@ -675,7 +678,7 @@ def plack_grid(S):
         for c in np.linspace(0.30, 0.95, VAR["flutes"]) if VAR["flutes"] else ():      # flutes fanning out of the waist's point
             f = f + 0.0030 * soft(np.abs(t) - c * (0.35 + 0.65 * k), 0.055) * sst(1.0, 0.80, v) * sst(0.0, 0.18, v)
         edge = sst(0.014, 0.011, plack_hi(t) - z)
-        return E_PLACK - side_in(t) + 0.85 * keel(t, z) + f + 0.0012 * edge + 0.0040 * (1 - sst(0.0, 0.35, v)) ** 2
+        return E_PLACK - side_in(t) + 0.85 * keel(t, z) + f + 0.0012 * edge + 0.0052 * (1 - sst(0.0, 0.35, v)) ** 2
     return torso_grid(S, us, rowsv(20, 0.04), plack_lo, plack_hi, push)
 
 
@@ -685,7 +688,7 @@ def back_grid(S):
     def push(t, z, v):
         a = t - math.pi
         return E_BACK - side_in(t) + 0.0030 * tent(a, 0.14) ** 1.3 + 0.0022 * soft(np.abs(a) - 0.62 - 0.55 * (1.30 - z), 0.06) * sst(1.36, 1.28, z) * sst(1.09, 1.16, z) \
-            + 0.0040 * (1 - sst(0.0, 0.25, v)) ** 2
+            + 0.0090 * (1 - sst(0.0, 0.25, v)) ** 2
     vs = np.concatenate([[0, 0.03], np.linspace(0.09, 0.94, 22), [0.975, 1.0]])
     return torso_grid(S, us, vs, lambda t: 1.064 + 0.012 * soft(t - math.pi, 0.5), back_hi, push)
 
@@ -751,13 +754,13 @@ def on_neck(S, t, h, push):
 def flange_e(t):
     """Elevation of the gorget's lower edge: a point down the front and the back, short on the shoulders."""
     a = np.abs(t)
-    return (44 - 25 * soft(a, 0.62) - 17 * soft(math.pi - a, 0.70)) * D2
+    return (47.2 - 28.2 * soft(a, 0.62) - 20.2 * soft(math.pi - a, 0.70)) * D2
 
 
 def gorget(M, S, side=1):
     us = np.linspace(-math.pi, math.pi, 65)[:-1]
     t, v = np.meshgrid(us, rowsv(9, 0.07), indexing="ij")
-    F = top_pt(S, t, flange_e(t) + (50 * D2 - flange_e(t)) * v, 0.0138 + 0 * v)
+    F = top_pt(S, t, flange_e(t) + (50 * D2 - flange_e(t)) * v, 0.0138 - 0.0034 * (1 - v) * soft(np.abs(t) - 1.57, 0.5))      # close to the shoulder at the sides
     t2, h = np.meshgrid(us, np.array((0.010, 0.016, 0.021, 0.026)), indexing="ij")
     N2 = on_neck(S, t2, h, 0.0132 - 0.0022 * (h - 0.010) / 0.016)
     k = np.array((0.30, 0.62, 0.86))[None, :, None]      # the sweep from one to the other
@@ -866,21 +869,71 @@ def cut_arming(C):
 def arming(C, skin, NP):
     """Mail collar and sleeves under the plates."""
     return [cj.layer(skin, C, cut_arming(C), 0.0034, NP, torso=True, split=False, trim=0, mats=(MAIL, MAIL)),
-            cj.layer(skin, C, cj.cut_sleeve(C, dict(s1=(0.34, 0.34), arm=cj.SLEEVE_ARM)), 0.0042, NP, trim=0, mats=(MAIL, MAIL))]
+            cj.layer(skin, C, cj.cut_sleeve(C, dict(s1=(0.36, 0.36), arm=cj.SLEEVE_ARM)), 0.0042, NP, trim=0.009, mats=(MAIL, TRIM))]
+
+
+def arming_hem(M, S, side=1):
+    """Padded hem under the cuirass: its lower edge is finished when nothing is worn below."""
+    us = np.linspace(-math.pi, math.pi, 65)[:-1]
+    G = torso_grid(S, us, np.array((0, 0.06, 0.5, 1.0)), lambda t: 1.040 + 0 * t, lambda t: 1.112 + 0 * t, lambda t, z, v: 0.0040 + 0 * t)
+    plate(M, G, S.mid(G), th=0.0016, mat=PAD, bead=0.0016, sides="b", closed=True, lining=2, edge=TRIM)
+
+
+def skin_w(K, bones):
+    """The skin's own weights, only these bones."""
+    sk = K.skin
+
+    def w(V):
+        A = cl.nearest_weights(sk, sk.P0, V)
+        A[:, [i for i, g in enumerate(sk.groups) if g not in bones]] = 0
+        return A / np.maximum(A.sum(1), 1e-6)[:, None]
+    return w
 
 
 def chest(C, body, rig, skin, keys):
+    """The whole slot: cuirass, gorget, pauldrons and the arms down to the elbow."""
     NP = bf.vnormals(skin.P0, skin.T)
     ghost = go.Ghost(skin)
     K = Kit(ghost)
     cuirass(K)
-    return piece("chest", body, rig, skin, arming(C, skin, NP) + [ghost], [K], keys)
+    K.add(made(arming_hem), skin_w(K, ("Hips", "Spine", "Chest", "UpperChest")))
+    pauldrons(K, skin)
+    K.both(made(rerebrace), {"UpperArm": 1.0})
+    K.both(made(couter_lames(True)), {"UpperArm": 1.0})
+    K.both(made(couter_lames(False)), {"LowerArm": 1.0})
+    K.both(made(couter), {"UpperArm": 0.5, "LowerArm": 0.5})
+    ob = piece("chest", body, rig, skin, arming(C, skin, NP) + [ghost], [K], keys)
+    still_mail(ob)
+    return ob
+
+
+def still_mail(ob):
+    """The mail under the plates turns with them: with the skin's weights an arm forward or up pushed it through the breastplate."""
+    me = ob.data
+    S = Form.of(Form.skin.P0)
+    cy = S.torso()[1]
+    g = {v.index: v for v in ob.vertex_groups}
+    for i in {i for p in me.polygons if me.materials[p.material_index].name.startswith("placas_malla") for i in p.vertices}:
+        x, y, z = me.vertices[i].co
+        t = math.atan2(x, np.interp(z, ZS, cy) - y)
+        a = abs(wrap(t))
+        f = float(sst(0.022, 0.055, (breast_hi(np.array(t)) if a < T_SIDE else back_hi(np.array(t))) - z))
+        if f <= 0 or z < 1.06:
+            continue
+        w = {g[x_.group].name: x_.weight * (1 - f) for x_ in me.vertices[i].groups}
+        for n, q in CHEST_W.items():
+            w[n] = w.get(n, 0) + q * f
+        top = dict(sorted(w.items(), key=lambda e: -e[1])[:4])
+        for n in w:
+            ob.vertex_groups[n].remove([i])
+        for n, q in top.items():
+            ob.vertex_groups[n].add([i], q / sum(top.values()), "REPLACE")
 
 
 # ------------------------------------------------------------------ pauldrons
 
-PAUL = dict(L=dict(cap=(-31, -16, 66), reach=(70, 66), dome=0.028, stand=0.023, h=27, ov=11, wrap=0.5),
-            R=dict(cap=(-24, -10, 62), reach=(58, 62), dome=0.024, stand=0.020, h=28, ov=11, wrap=0.5))
+PAUL = dict(L=dict(cap=(-9, -8, 66), reach=(80, 68), dome=0.027, stand=0.020, h=27, ov=11, wrap=0.5),
+            R=dict(cap=(-18, -8, 62), reach=(72, 64), dome=0.024, stand=0.020, h=28, ov=11, wrap=0.5))
 
 
 def pauldron_parts(S, side):
@@ -930,7 +983,7 @@ def pauldrons(K, skin):
     for side in (1, -1):
         n = VAR["lames"][0 if side > 0 else 1]
         for k in range(n + 1):
-            share = lerp(0.38, 0.75, (k - 1) / max(n - 1, 1))
+            share = lerp(0.32, 0.66, (k - 1) / max(n - 1, 1))      # more and the lames end in the cheek with the arms up
 
             def build(S, k=k, side=side):
                 G, w, sides = pauldron_parts(S, side)[k]
@@ -968,19 +1021,17 @@ def pauldrons(K, skin):
             K.add(rest, weights)
 
 
-def shoulder(C, body, rig, skin, keys):
-    ghost = go.Ghost(skin)
-    K = Kit(ghost)
-    pauldrons(K, skin)
-    return piece("shoulder", body, rig, skin, [ghost], [K], keys)
+# ------------------------------------------------------------------ arms: rerebrace and couter (chest), vambrace and gauntlet (hands)
 
-
-# ------------------------------------------------------------------ arms: rerebrace, couter, vambrace, gauntlet
-
-def limb_grid(S, name, aa, vs, lo, hi, push):
+def limb_grid(S, name, aa, vs, lo, hi, push, wrist=None):
+    """wrist: from this s on the plate keeps that section (the hulls past it take the thumb's root in)."""
     a, v = np.meshgrid(aa, vs, indexing="ij")
     s = lo(a) + (hi(a) - lo(a)) * v
-    return S.on_limb(name, a, s, push(a, s, v))
+    G = S.on_limb(name, a, s if wrist is None else np.minimum(s, wrist), push(a, s, v))
+    if wrist is not None:
+        m = S.limb(name)
+        G = G + m["n"] * (m["L"] * np.maximum(s - wrist, 0))[..., None]
+    return G
 
 
 def oval(a, c, w, e=2.6):
@@ -1037,7 +1088,7 @@ def couter_lames(up):
         aa = np.linspace(-1.28, 1.28, 21) + ELBOW_A
         ov = lambda a: 0.45 + 0.55 * oval(a, ELBOW_A, 1.32, 2.2)     # noqa: E731
         lo, hi = ((lambda a: -0.245 * ov(a) + 0.005), (lambda a: 0.020 + 0 * a)) if up else ((lambda a: -0.010 + 0 * a), (lambda a: 0.245 * ov(a) + 0.005))
-        G = limb_grid(S, "farm", aa, rowsv(7), lo, hi, lambda a, s, v: 0.0098 - 0.0030 * sst(0.25, 1.0, v if up else 1 - v))
+        G = limb_grid(S, "farm", aa, rowsv(7), lo, hi, lambda a, s, v: 0.0098 - 0.0030 * sst(0.25, 1.0, v if up else 1 - v) + (0 if up else 0.0024 * sst(0.4, 1.0, v)))
         plate(M, G, S.axis("farm", G), th=0.0022, bead=0.0018, sides="brl" if up else "rtl")
     return f
 
@@ -1046,7 +1097,7 @@ def vambrace(M, S, side):
     aa = np.linspace(-math.pi, math.pi, 41)[:-1]
     G = limb_grid(S, "farm", aa, np.concatenate([[0, 0.03], np.linspace(0.10, 0.90, 10), [0.97, 1.0]]),
                   lambda a: 0.185 - 0.030 * np.cos(a - ELBOW_A) ** 2 * (np.cos(a - ELBOW_A) > 0) + 0.075 * np.maximum(np.cos(a - ELBOW_A - math.pi), 0) ** 2, lambda a: 0.93 + 0 * a,
-                  lambda a, s, v: (0.0080 + 0.0040 * (1 - sst(0, 0.22, v)) ** 1.5 + 0.0032 * tent(a, 0.30) ** 1.2 * sst(0.03, 0.2, v)) * lerp(1.0, 0.75, sst(0.2, 1.0, -np.cos(a))))
+                  lambda a, s, v: (0.0074 + 0.0006 * sst(0.1, 0.3, v) + 0.0032 * tent(a, 0.30) ** 1.2 * sst(0.12, 0.3, v)) * lerp(1.0, 0.75, sst(0.2, 1.0, -np.cos(a))))
     N = plate(M, G, S.axis("farm", G), bead=0.0020, sides="bt", closed=True)
     for s in (0.36, 0.60):
         strap_round(M, S, "farm", s, -math.pi, math.pi, lambda a: (0.0084 + 0.0032 * tent(a, 0.30) ** 1.2) * lerp(1.0, 0.77, sst(0.2, 1.0, -np.cos(a))), closed=True, n=40)
@@ -1063,8 +1114,9 @@ def cuff(M, S, side):
     """The gauntlet's bell, over the vambrace's end."""
     aa = np.linspace(-math.pi, math.pi, 37)[:-1]
     G = limb_grid(S, "farm", aa, np.concatenate([np.linspace(0, 0.9, 10), [0.97, 1.0]]), lambda a: 0.66 - 0.070 * np.maximum(np.cos(a), 0) ** 2 + 0.03 * np.maximum(-np.cos(a), 0),
-                  lambda a: 1.015 - 0.03 * np.maximum(-np.cos(a), 0),
-                  lambda a, s, v: (0.0120 + 0.0125 * (1 - sst(0.0, 0.85, v)) ** 1.6 * lerp(1.0, 0.0, sst(-0.3, 0.8, -np.cos(a)))) * lerp(1.0, 0.72, sst(0.2, 1.0, -np.cos(a))) - 0.0020 * sst(0.75, 1, v) + 0.0028 * tent(a, 0.26) * (1 - v))
+                  lambda a: 1.005 - 0.03 * np.maximum(-np.cos(a), 0),
+                  lambda a, s, v: (0.0120 + 0.0125 * (1 - sst(0.0, 0.85, v)) ** 1.6 * lerp(1.0, 0.0, sst(-0.3, 0.8, -np.cos(a)))) * lerp(1.0, 0.72, sst(0.2, 1.0, -np.cos(a))) - 0.0020 * sst(0.75, 1, v) + 0.0028 * tent(a, 0.26) * (1 - v),
+                  wrist=0.93)
     N = plate(M, G, S.axis("farm", G), th=0.0024, bead=0.0023, sides="bt", closed=True, lining=99)
     for x in (0.34, 0.66):
         rivet(M, at_grid(G, x, 0.2), unit(at_grid(N, x, 0.2)))
@@ -1125,7 +1177,7 @@ def hand_grid(S, x0, x1, nx, ny, over, wide=1.0, bow=0.0):
 
 
 FINGERS = (("Index", "Proximal", "Intermediate", "Distal"), ("Middle", "Proximal", "Intermediate", "Distal"), ("Ring", "Proximal", "Intermediate", "Distal"),
-           ("Little", "Proximal", "Intermediate", "Distal"), ("Thumb", "Intermediate", "Distal"))
+           ("Little", "Proximal", "Intermediate", "Distal"), ("Thumb", "Proximal", "Intermediate", "Distal"))
 
 
 def metacarpal(M, S, side):
@@ -1146,6 +1198,14 @@ def metacarpal(M, S, side):
 def wrist_lame(M, S, side):
     G = hand_grid(S, -0.20, 0.20, 6, 15, 0.0084)
     plate(M, G, G - (0, 0, 0.05), th=0.0020, bead=0.0016, sides="rtl")
+
+
+def wrist_pad(M, S, side):
+    """Padded leather round the wrist: it fills the bell's mouth when the hand bends."""
+    aa = np.linspace(-math.pi, math.pi, 33)[:-1]
+    G = limb_grid(S, "farm", aa, np.linspace(0, 1, 8), lambda a: 0.86 + 0 * a, lambda a: 1.06 + 0 * a,
+                  lambda a, s, v: 0.0062 - 0.0030 * np.abs(2 * v - 1) ** 3 + 0.0011 * np.sin(v * 6 * math.pi), wrist=0.97)
+    plate(M, G, S.axis("farm", G), th=0.0020, mat=TRIM, bead=0.0015, sides="t", closed=True, lining=2, edge=LEATHER)
 
 
 def phalanx(f, k):
@@ -1172,10 +1232,10 @@ def phalanx(f, k):
         c = np.array([(np.percentile(q @ e, 4) + np.percentile(q @ e, 96)) / 2 for e in (up, sd)])
         ru, rs = (np.percentile(q @ e, 97) - np.percentile(q @ e, 3) for e in (up, sd))
         ru, rs = ru / 2 + 0.0046, rs / 2 + 0.0030
-        ss = np.array(((0.08, 0.16) if k == 0 and f != "Thumb" else (-0.10, 0.0)) + (0.50, 0.95, 1.0))
+        ss = np.array(((0.08, 0.16) if k == 0 else (-0.10, 0.0)) + (0.50, 0.95, 1.0))
         tip = k == len(names) - 1
         flare = np.array((0.0002, 0.0004, 0.0, 0.0014, 0.0015)) if not tip else np.array((0.0002, 0.0003, -0.0002, -0.0026, -0.0034))
-        aa = np.linspace(-82, 82, 9) * D2
+        aa = np.linspace(-1, 1, 9) * (50 if f == "Thumb" and k == 0 else 82) * D2      # the thumb's root lies on the palm: a narrower plate
         G = np.array([[a_ + n * (L * s * (1.0 - (0.06 * (abs(a) / 1.7) ** 2 if s > 0.5 else 0))) + up * (c[0] + (ru + fl_ + 0.0006 * k * 0) * math.cos(a)) + sd * (c[1] + (rs + fl_) * math.sin(a))
                        for s, fl_ in zip(ss, flare)] for a in aa])
         G = G + up * (0.0007 * tent(aa, 0.45))[:, None, None]
@@ -1184,18 +1244,26 @@ def phalanx(f, k):
     return g
 
 
+def wrist_w(K, V, s):
+    """From the forearm to the hand across the wrist pad."""
+    g = K.skin.groups
+    W = np.zeros((len(V), len(g)))
+    h = sst(BONE["Hand"][0] - 0.020, BONE["Hand"][0] + 0.016, np.abs(V[:, 0]))
+    sd = "Left" if s > 0 else "Right"
+    W[:, g.index(sd + "Hand")], W[:, g.index(sd + "LowerArm")] = h, 1 - h
+    return W
+
+
 def arms(C, body, rig, skin, keys):
+    """The hands' slot: forearm and gauntlet."""
     NP = bf.vnormals(skin.P0, skin.T)
     ghost = go.Ghost(skin)
-    gl = cj.layer(skin, C, cj.cut_arm(C, dict(s0=0.70)), 0.0020, NP, trim=0, mats=(LEATHER, TRIM))
+    gl = cj.layer(skin, C, cj.cut_arm(C, dict(s0=0.24)), 0.0026, NP, trim=0.008, mats=(LEATHER, TRIM))
     K = Kit(ghost)
-    K.both(made(rerebrace), {"UpperArm": 1.0})
-    K.both(made(couter_lames(True)), {"UpperArm": 1.0})
-    K.both(made(couter_lames(False)), {"LowerArm": 1.0})
-    K.both(made(couter), {"UpperArm": 0.5, "LowerArm": 0.5})
     K.both(made(vambrace), {"LowerArm": 1.0})
     K.both(made(cuff), {"LowerArm": 1.0})
     K.both(made(wrist_lame), {"Hand": 0.5, "LowerArm": 0.5})
+    K.both(made(wrist_pad), lambda V, s: wrist_w(K, V, s))
     K.both(made(metacarpal), {"Hand": 1.0})
     for f in FINGERS:
         for k, nm in enumerate(f[1:]):
@@ -1207,7 +1275,13 @@ def arms(C, body, rig, skin, keys):
 # ------------------------------------------------------------------ fauld, belt, tassets, skirt
 
 FAULD = ((1.088, 1.030), (1.040, 0.982), (0.993, 0.932))      # z of each lame, the upper over the lower
-SK_TOP = 0.990
+FAULD_W = ({"Spine": 0.6, "Hips": 0.4}, {"Spine": 0.2, "Hips": 0.8}, {"Hips": 1.0})
+SK_TOP, SK_BAND = 0.990, 1.038      # where the pleats start, top of the waistband
+
+
+def fauld_push(k, t, v):
+    w = v if k else 1.1 * sst(0.38, 1.0, v)      # the first one stays under the cuirass
+    return (0.0078 if k == 0 else 0.0095) + 0.0065 * w * (0.35 + 0.65 * hip(t)) + 0.0024 * tent(t, 0.16) * sst(0.4 if k == 0 else 0.1, 0.8 if k == 0 else 0.5, v) + 0.0010 * np.clip(sst(0.62, 0.66, v) - sst(0.97, 1.0, v), 0, 1)
 
 
 def fauld_lame(k):
@@ -1217,8 +1291,8 @@ def fauld_lame(k):
         us = np.linspace(-math.pi, math.pi, 81)[:-1]
         dip = lambda t: z0 - 0.010 * soft(np.abs(t) - 0.0, 0.30) * (k < 2) + (0.016 * soft(np.abs(t) - 0.50, 0.40) if k == 2 else 0)      # noqa: E731  (the last one arches over the thighs)
         G = torso_grid(S, us, np.array((0, 0.04, 0.16, 0.36, 0.56, 0.76, 0.92, 1.0)), lambda t: z1 + 0 * t, dip,
-                       lambda t, z, v: 0.0095 + 0.0065 * v * (0.35 + 0.65 * hip(t)) + 0.0024 * tent(t, 0.16) * sst(0.1, 0.5, v) + 0.0010 * np.clip(sst(0.62, 0.66, v) - sst(0.97, 1.0, v), 0, 1))
-        N = plate(M, G, S.mid(G), th=0.0023, bead=0.0020, sides="t", closed=True, lining=3)
+                       lambda t, z, v: fauld_push(k, t, v))
+        N = plate(M, G, S.mid(G), th=0.0023, bead=0.0020 if k else 0.0016, sides="t" if k else "bt", closed=True, lining=3)
         for s in (1, -1):       # riveted at the sides, front and back of the seam
             for a in (1.38, 1.78):
                 i = int(round((s * a + math.pi) / (2 * math.pi) * 80)) % 80
@@ -1228,22 +1302,24 @@ def fauld_lame(k):
 
 def belt(M, S, side):
     us = np.linspace(-math.pi, math.pi, 97)[:-1]
-    zc = lambda t: 1.026 - 0.008 * np.cos(t - 0.5)     # noqa: E731  (lower on her left front)
-    P = S.on_torso(us, zc(us), 0.0192 - 0.0050 * (1 - hip(us)) + 0.0012 * tent(us, 0.16))
-    Q = unit(P - S.mid(P))
-    ribbon(M, P, Q, 0.030, 0.0032, LEATHER, True)
+    zc = lambda t: 1.001 - 0.003 * np.cos(t - 0.5)     # noqa: E731  (lower on her left front)
+    z1, z0 = FAULD[1]        # a band lying on the second lame, sloped as it is (a vertical one stood off the hips) and moving with it
+    G = torso_grid(S, us, np.array((0, 0.12, 0.5, 0.88, 1.0)), lambda t: zc(t) - 0.0135, lambda t: zc(t) + 0.0135,
+                   lambda t, z, v: fauld_push(1, t, (z1 - z) / (z1 - z0)) + 0.0006 + 0.0034 * np.where((v < 0.05) | (v > 0.95), 0.55, 1))
+    N = plate(M, G, S.mid(G), th=0.0032, mat=LEATHER, bead=0, closed=True, lining=1)
+    P, Q, up = G[:, 2], N[:, 2], unit(G[:, -1] - G[:, 0])
     f = lambda t: int(round((t + math.pi) / (2 * math.pi) * 96)) % 96      # noqa: E731
     i = f(0.0)
-    buckle(M, P[i] + Q[i] * 0.0012, Q[i], P[i + 1] - P[i - 1], 0.040, 0.044, BUCKLE, r=0.0030, z=0.0042)
+    buckle(M, P[i] - Q[i] * 0.0020, Q[i], P[i + 1] - P[i - 1], 0.040, 0.042, BUCKLE, r=0.0030, z=0.0042)
     i = f(0.22)
-    ribbon(M, np.array([P[i] + d for d in (Q[i] * 0.0005,)] * 2) + np.array([[0, 0, 0.0165], [0, 0, -0.0165]]), np.array([Q[i]] * 2), 0.009, 0.0052, TRIM)      # keeper
+    ribbon(M, np.array([P[i] - Q[i] * 0.0030] * 2) + np.array([up[i] * 0.0150, up[i] * -0.0150]), np.array([Q[i]] * 2), 0.009, 0.0052, TRIM)      # keeper
     for k in range(4):      # eyelets
         j = f(-0.18 - 0.085 * k)
-        M.add(*go.disc(P[j] + Q[j] * 0.0026, Q[j], ((0.0036, 0), (0.0034, 0.0012), (0.0020, 0.0014)), 10, BUCKLE))
+        M.add(*go.disc(P[j] - Q[j] * 0.0004, Q[j], ((0.0036, 0), (0.0034, 0.0012), (0.0020, 0.0014)), 10, BUCKLE))
     # the free end, hanging from the keeper
     z = np.linspace(0, 1, 12)
     t = 0.30 + 0.06 * z
-    T = S.on_torso(t, zc(0.3) + 0.004 - 0.135 * z, 0.0222 + 0.0030 * sst(0.05, 0.4, z) + 0.004 * z)
+    T = S.on_torso(t, zc(0.3) + 0.004 - 0.066 * z, 0.0184 + 0.0030 * sst(0.05, 0.4, z) + 0.0020 * z)
     Qt = unit(T - S.mid(T))
     ribbon(M, T, Qt, 0.024, 0.0028, LEATHER)
     tip = T[-1]
@@ -1274,49 +1350,74 @@ def pleat(x):
     return np.where(u < 0.72, -1 + 2 * u / 0.72, 1 - 2 * (u - 0.72) / 0.28) * 0.8
 
 
-def skirt_push(t, z):
+def skirt_pleats(t, z):
     d = np.maximum(SK_TOP - z, 0)
-    return 0.0052 + 1.10 * flare(z, t) + (0.0110 * sst(0.02, 0.20, d) * (0.25 + 0.75 * np.maximum(hip(t), sst(0.80, 0.72, z))) + 0.0110 * sst(0.20, 0.50, d)) * pleat(24 * t + 0.5 * np.sin(3 * t))
+    return (0.0110 * sst(0.02, 0.20, d) * (0.25 + 0.75 * np.maximum(hip(t), sst(0.80, 0.72, z))) + 0.0110 * sst(0.20, 0.50, d)) * pleat(24 * t + 0.5 * np.sin(3 * t))
+
+
+def skirt_push(t, z):
+    return 0.0046 + 1.10 * flare(z, t) + skirt_pleats(t, z)
 
 
 def skirt_hem(t):
     f, b = LOOKS[LOOK]["hem"]        # short in front, a tail behind
-    return lerp(f - 0.012 * sst(0.6, 1.5, np.abs(t)), b, sst(1.55, 3.00, np.abs(t)))
+    return lerp(f - 0.012 * sst(0.6, 1.5, np.abs(t)), b, sst(1.75, 3.00, np.abs(t)))
 
 
 def skirt(M, S, side):
     us = np.linspace(-math.pi, math.pi, 145)[:-1]
     vs = np.concatenate([np.linspace(0, 0.80, 7), [0.915, 1.0]])
-    G = torso_grid(S, us, vs, lambda t: SK_TOP + 0 * t, skirt_hem, lambda t, z, v: skirt_push(t, z))
+    n = len(vs) + 3
+    t = np.repeat(us[:, None], n, 1)
+    z = np.concatenate([np.repeat([[SK_BAND, SK_BAND - 0.004, SK_TOP + 0.003]], 144, 0), SK_TOP + (skirt_hem(us)[:, None] - SK_TOP) * vs], 1)
+    G = S.on_torso(t, z, skirt_push(t, z) + 0.0010 * (z > SK_TOP))      # the waistband stands a little over the pleats
     N, ok = normals(G, S.mid(G), True)
-    band = lambda Fs: [(q, CLOTH2 if min(k % len(vs) for k in q) >= len(vs) - 2 else m) for q, m in Fs]     # noqa: E731
-    M.add(G, band(quads(144, len(vs), CLOTH, True, not ok)))
-    M.add(G - N * 0.0011, [(q, CLOTH) for q, m in quads(144, len(vs), CLOTH, True, ok)])
+    band = lambda Fs: [(q, CLOTH2 if min(k % n for k in q) >= n - 2 or max(k % n for k in q) <= 2 else m) for q, m in Fs]     # noqa: E731
+    M.add(G, band(quads(144, n, CLOTH, True, not ok)))
+    M.add(G - N * 0.0011, [(q, CLOTH) for q, m in quads(144, n, CLOTH, True, ok)])
+
+
+def skirt_trim(M, S, side):
+    """The waistband's rolled top and its two buttons on the left."""
+    us = np.linspace(-math.pi, math.pi, 145)[:-1]
+    P = S.on_torso(us, np.full(144, SK_BAND), np.full(144, 0.0056))
+    roll(M, P, unit(P - S.mid(P)), np.tile((0, 0, -1.0), (144, 1)), 0.0013, 0.0011, CLOTH2, True)
+    for z in (1.025, 1.004):
+        P = S.on_torso(np.array([1.30]), np.array([z]), np.array([0.0056]))[0]
+        rivet(M, P, unit(P - S.mid(P)), BUCKLE, r=0.0058, h=0.0030, m=10)
+
+
+def thigh_share(z):
+    """How much of the thigh's turn cloth and tassets take at height z."""
+    return 0.95 * sst(-0.03, 0.10, BONE["UpperLeg"][2] - z)
 
 
 def skirt_w(K):
     sk = K.skin
 
     def w(V):
-        g = {n: sk.groups.index(n) for n in ("Hips", "LeftUpperLeg", "RightUpperLeg")}
+        g = {n: sk.groups.index(n) for n in ("Hips", "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg")}
         W = np.zeros((len(V), len(sk.groups)))
-        s = 0.95 * sst(-0.06, 0.08, BONE["UpperLeg"][2] - V[:, 2])
-        L = sst(-0.045, 0.045, V[:, 0])
-        W[:, g["Hips"]], W[:, g["LeftUpperLeg"]], W[:, g["RightUpperLeg"]] = 1 - s, s * L, s * (1 - L)
+        s = thigh_share(V[:, 2])
+        L = sst(-0.025, 0.025, V[:, 0])
+        low = 0.4 * sst(0.10, -0.02, V[:, 2] - BONE["LowerLeg"][2]) * sst(1.6, 2.2, np.abs(np.arctan2(V[:, 0], -V[:, 1])))      # the tail goes back with the calf
+        W[:, g["Hips"]] = 1 - s
+        for sd, q in (("Left", s * L), ("Right", s * (1 - L))):
+            W[:, g[sd + "UpperLeg"]], W[:, g[sd + "LowerLeg"]] = q * (1 - low), q * low
         A = cl.nearest_weights(sk, sk.P0, V)
-        A[:, [i for i in range(len(sk.groups)) if i not in g.values()]] = 0
+        A[:, [i for i in range(len(sk.groups)) if i not in list(g.values())[:3]]] = 0
         A /= np.maximum(A.sum(1), 1e-6)[:, None]
         A = A.reshape(2, 144, -1, len(sk.groups))
         for _ in range(5):
             A = 0.5 * A + 0.25 * (np.roll(A, 1, 1) + np.roll(A, -1, 1))
-        k = sst(0.80, 0.88, V[:, 2])[:, None]
+        k = (sst(0.80, 0.88, V[:, 2]) * sst(1.7, 2.3, np.abs(np.arctan2(V[:, 0], -V[:, 1]))))[:, None]      # in front and at the sides it moves as the tassets do
         return A.reshape(len(V), -1) * k + W * (1 - k)
     return w
 
 
-# tassets: (centre, half width, z of each lame (top, bottom), thigh share of each lame, tag)
-TASSET = dict(front=(0.50, 0.335, ((0.948, 0.872), (0.888, 0.818), (0.834, 0.752)), (0.30, 0.65, 0.92), 1),
-              side=(1.43, 0.46, ((0.956, 0.878), (0.894, 0.802)), (0.35, 0.80), 4))
+# tassets: (centre, half width, z of each lame (top, bottom), x the cloth's thigh share, tag)
+TASSET = dict(front=(0.50, 0.335, ((0.948, 0.872), (0.888, 0.818), (0.834, 0.752)), 1.0, 1),
+              side=(1.43, 0.46, ((0.956, 0.878), (0.894, 0.802)), 0.8, 4))
 
 
 def tasset(name, k):
@@ -1362,21 +1463,26 @@ def culet(M, S, side):
     plate(M, G, S.mid(G), th=0.0023, bead=0.0020, sides="brl", lining=99)
 
 
+def tasset_w(K, part):
+    """The lames bend with the cloth under them (same thigh share at each height): they never cross it nor each other."""
+    g = K.skin.groups
+
+    def w(V, s):
+        W = np.zeros((len(V), len(g)))
+        u = part * thigh_share(V[:, 2])
+        W[:, g.index("Hips")], W[:, g.index(("Left" if s > 0 else "Right") + "UpperLeg")] = 1 - u, u
+        return W
+    return w
+
+
 def skirt_piece(C, body, rig, skin, keys):
-    NP = bf.vnormals(skin.P0, skin.T)
+    """The civil garment: worn under the tassets or on its own."""
     ghost = go.Ghost(skin)
-    sh = cj.layer(skin, C, cl.cut_shorts(C, dict(top=0.145, in_=-0.070, out=-0.060)), 0.0028, NP, torso=True, seams=(), trim=0.006, mats=(PAD, TRIM))
     K = Kit(ghost)
-    for k, w in enumerate(({"Spine": 0.6, "Hips": 0.4}, {"Spine": 0.2, "Hips": 0.8}, {"Hips": 1.0})):
-        K.add(made(fauld_lame(k)), w)
-    K.add(made(culet), {"Hips": 1.0})
-    K.add(made(belt), {"Spine": 0.4, "Hips": 0.6})
-    for nm, (_, _, zz, share, tag) in TASSET.items():
-        for k, s in enumerate(share):
-            K.both(made(tasset(nm, k)), {"Hips": 1 - s, "UpperLeg": s}, tag + k)
     V0 = made(skirt)(K.S0)[0]
     K.add(made(skirt), skirt_w(K), 100, sst(0.05, 1.0, (SK_TOP - 0.05 - V0[:, 2]) / 0.25))
-    return piece("skirt", body, rig, skin, [sh, ghost], [K], keys)
+    K.add(made(skirt_trim), skin_w(K, ("Hips",)))
+    return piece("skirt", body, rig, skin, [ghost], [K], keys)
 
 
 def sit_keys(ob, body, rig, skin):
@@ -1413,27 +1519,43 @@ def sit_keys(ob, body, rig, skin):
     M4 = go.bone_mats(rig, names)
     drop = np.maximum(BONE["UpperLeg"][2] - rest[cloth, 2], 0)
     short = rest[cloth].copy()
+    cy = np.interp(short[:, 2], ZS, Form.of(skin.P0).torso()[1])
+    t = np.arctan2(short[:, 0], cy - short[:, 1])
+    flat = -0.95 * skirt_pleats(t, short[:, 2])      # in the lap the pleats lie flat (they stuck out as points under the belt)
+    short[:, 0] += flat * np.sin(t)
+    short[:, 1] -= flat * np.cos(t)
     short[:, 2] += np.maximum(drop - np.minimum(drop, 0.20 + 0.35 * np.maximum(drop - 0.20, 0)), 0)
-    A = np.einsum("nb,bij->nij", W[cloth], M4)
+    Wc = W[cloth].copy()        # in the lap the tail lies along the thighs, not down the calves
+    for sd in ("Left", "Right"):
+        if sd + "LowerLeg" in names:
+            Wc[:, names.index(sd + "UpperLeg")] += Wc[:, names.index(sd + "LowerLeg")]
+            Wc[:, names.index(sd + "LowerLeg")] = 0
+    A = np.einsum("nb,bij->nij", Wc, M4)
     Y[cloth] = np.einsum("nij,nj->ni", A, np.hstack([short, np.ones((len(cloth), 1))]))[:, :3]
     for _ in range(4):
         d, nn = over(Y[cloth])
-        Y[cloth] += nn * np.where((d < 0.0045) & (rest[cloth, 2] < 0.95), np.maximum(0.0045 - d, 0), 0)[:, None]
+        Y[cloth] += nn * np.where((d < 0.0035) & (rest[cloth, 2] < 0.95), np.maximum(0.0035 - d, 0), 0)[:, None]
     for k in sorted({int(x) for x in np.round(tag) if x and x != 100}):
         ids = np.where(np.round(tag) == k)[0]
         a, b = rest[ids], X[ids]
         ca, cb = a.mean(0), b.mean(0)
         U, _, Vt = np.linalg.svd((a - ca).T @ (b - cb))
         R = Vt.T @ np.diag((1, 1, np.sign(np.linalg.det(Vt.T @ U.T)))) @ U.T
-        y = (a - ca) @ R.T + cb
-        for _ in range(4):
+        hip_ = abs(k) >= TASSET["side"][4]
+        if hip_:        # the hip's lames hang on beside the seat, as they stand (turned with the thigh they went into the hand)
+            R = np.array(M4[names.index("Hips")])[:3, :3]
+            y = a @ R.T + M4[names.index("Hips")][:3, 3]
+        else:
+            top = a[:, 2] > np.percentile(a[:, 2], 80)      # hung from their upper edge
+            y = (a - a[top].mean(0)) @ R.T + b[top].mean(0)
+        for _ in range(1 if hip_ else 4):
             d, nn = over(y)
             m = d < 0.055
             if not m.any():
                 break
             u = unit(nn[m].mean(0))
-            worst = 0.0125 - np.percentile(d[m], 2)
-            y = y + u * np.clip(worst, -0.02, 0.03)
+            worst = (0.0055 if hip_ else 0.0125) - np.percentile(d[m], 2)
+            y = y + u * np.clip(worst, 0.0 if hip_ else -0.02, 0.007 if hip_ else 0.03)
         Y[ids] = y
     move = go.unpose(Y, W, M4) - go.unpose(X, W, M4)
     if not me.shape_keys:
@@ -1510,9 +1632,9 @@ def greave(M, S, side):
     aa = np.linspace(-math.pi, math.pi, 49)[:-1]
     G = limb_grid(S, "shin", aa, np.concatenate([[0, 0.02], np.linspace(0.07, 0.93, 16), [0.98, 1.0]]),
                   lambda a: 0.112 + 0.060 * np.maximum(-np.sin(a), 0) ** 2, lambda a: 0.893 - 0.030 * np.maximum(-np.sin(a), 0) ** 2 + 0.006 * np.sin(a),
-                  lambda a, s, v: 0.0080 + 0.0040 * sst(0.60, 0.80, s) + 0.0030 * sst(0.90, 1.0, v) + 0.0036 * tent(a - FR, 0.24) ** 1.2 * sst(0.03, 0.12, v) * sst(1.0, 0.85, v)
+                  lambda a, s, v: 0.0052 + 0.0028 * sst(0.10, 0.30, v) + 0.0040 * sst(0.60, 0.80, s) + 0.0030 * sst(0.90, 1.0, v) + 0.0036 * tent(a - FR, 0.24) ** 1.2 * sst(0.03, 0.12, v) * sst(1.0, 0.85, v)
                   + 0.0016 * soft(a + FR, 0.10) + 0.0016 * (soft(a, 0.035) + soft(np.abs(a) - math.pi, 0.035)))        # the seams where front and back shells meet
-    N = plate(M, G, S.axis("shin", G), bead=0.0021, sides="bt", closed=True, lining=3)
+    N = plate(M, G, S.axis("shin", G), bead=0.0018, sides="bt", closed=True, lining=3)
     for s in (0.32, 0.56, 0.78):      # straps over the outer seam, buckled
         a = np.linspace(-0.42, 0.42, 9)
         P = S.on_limb("shin", a, np.full(9, s), 0.0084 + 0.0040 * sst(0.60, 0.80, s) + 0.0016 * soft(a, 0.05))
@@ -1587,10 +1709,33 @@ def sabaton(car, skin, C):
 
 
 def legs(C, body, rig, skin, keys):
+    """The legs' slot: padded breeches, belt, fauld, culet, tassets, cuisses and knees over padded stockings."""
     NP = bf.vnormals(skin.P0, skin.T)
     ghost = go.Ghost(skin)
     top = LOOKS[LOOK]["stocking"]
-    hose = cj.layer(skin, C, cj.cut_legband(C, dict(z0=0.150, z1=top)), 0.0020, NP, trim=0.010, mats=(PAD, CLOTH2))
+    sh = cj.layer(skin, C, cl.cut_shorts(C, dict(top=1.076 - C.M["crotch"], in_=-0.070, out=-0.060)), 0.0028, NP, torso=True, seams=(), trim=0.006, mats=(PAD, TRIM))
+    hose = cj.layer(skin, C, cj.cut_legband(C, dict(z0=0.456, z1=top)), 0.0026, NP, trim=0.010, mats=(PAD, CLOTH2))
+    K = Kit(ghost)
+    for k, w in enumerate(FAULD_W):
+        K.add(made(fauld_lame(k)), w)
+    K.add(made(culet), {"Hips": 1.0})
+    K.add(made(belt), FAULD_W[1])
+    for nm, (_, _, zz, part, tag) in TASSET.items():
+        for k in range(len(zz)):
+            K.both(made(tasset(nm, k)), tasset_w(K, part), tag + k)
+    K.both(made(cuisse), {"UpperLeg": 1.0})
+    for k in (1, 0):
+        K.both(made(knee_lames(True, k)), {"UpperLeg": 1.0})
+        K.both(made(knee_lames(False, k)), {"LowerLeg": 1.0})
+    K.both(made(knee), {"UpperLeg": 0.5, "LowerLeg": 0.5})
+    return piece("legs", body, rig, skin, [sh, hose, ghost], [K], keys)
+
+
+def feet(C, body, rig, skin, keys):
+    """The feet's slot: greaves, sabatons, the boots under them and their padded stockings."""
+    NP = bf.vnormals(skin.P0, skin.T)
+    ghost = go.Ghost(skin)
+    hose = cj.layer(skin, C, cj.cut_legband(C, dict(z0=0.150, z1=0.512)), 0.0016, NP, trim=0.010, mats=(PAD, TRIM))
     keep = dict(go.LAST)
     go.LAST.update(top=0.175, ease=0.0044)
     car = go.Carrier(ghost, skin.wleg > 0.5)
@@ -1598,13 +1743,8 @@ def legs(C, body, rig, skin, keys):
     sabaton(car, skin, C)
     go.LAST.update(keep)
     K = Kit(ghost)
-    K.both(made(cuisse), {"UpperLeg": 1.0})
-    for k in (1, 0):
-        K.both(made(knee_lames(True, k)), {"UpperLeg": 1.0})
-        K.both(made(knee_lames(False, k)), {"LowerLeg": 1.0})
-    K.both(made(knee), {"UpperLeg": 0.5, "LowerLeg": 0.5})
     K.both(made(greave), {"LowerLeg": 1.0})
-    return piece("legs", body, rig, skin, [hose, ghost], [K, car.bind()], keys)
+    return piece("feet", body, rig, skin, [hose, ghost], [K, car.bind()], keys)
 
 
 # ------------------------------------------------------------------ helm
@@ -1757,7 +1897,7 @@ def piece(slot, body, rig, skin, layers, decos, keys):
         if isinstance(D, Kit):
             tag[off:off + len(D.v)] = D.tag
         off += len(D.v)
-    if slot == "skirt":
+    if slot in ("skirt", "legs"):
         ob.data.attributes.new("sit", "FLOAT", "POINT").data.foreach_set("value", tag)
     return ob
 
@@ -1902,18 +2042,18 @@ def measure(body, rig, skin, obs, C):
     pg.reset_pose(rig)
 
 
-BUILD = dict(chest=chest, head=head, shoulder=shoulder, arms=arms, skirt=skirt_piece, legs=legs)
+BUILD = dict(chest=chest, head=head, arms=arms, skirt=skirt_piece, legs=legs, feet=feet)
 
 
 def finish(built, body, rig, skin, light=True):
     if light:
         lighten(built, rig)
     for s, ob in built.items():
-        if s == "arms":
-            fl.knee_keys(ob, rig, skip_mat="nada", prefix="Elbow_")
+        if s == "chest":
+            fl.knee_keys(ob, rig, skip_mat=("placas_malla", "placas_ribete"), prefix="Elbow_")
         if s == "legs":
-            fl.knee_keys(ob, rig, skip_mat="placas_acolchado", prefix="Knee_")
-        if s == "skirt":
+            fl.knee_keys(ob, rig, skip_mat=("placas_acolchado", "placas_tela2", "placas_ribete"), prefix="Knee_")
+        if s in ("skirt", "legs"):
             sit_keys(ob, body, rig, skin)
             ob.data.attributes.remove(ob.data.attributes["sit"])
 
