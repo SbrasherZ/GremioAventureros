@@ -362,6 +362,8 @@ Detalle en `borradores/regreso_comision_felicidad.md`. Al volver cobran solos y 
 
 **Malla de mujer (aprobado el 2026-11-30, sin hacer)**: calada, deja ver la piel. Común, calada; Poco común, abierta en la cintura; Raro, body de corte alto, escote y espalda abierta; Épico, además medias de malla con liguero (ranura de medias), dorada y con cadenitas. También suelta, como prenda interior. De lejos, textura lisa para que no titile.
 
+**Malla y magos (2026-11-30)**: la malla Rara es un body calado de corte alto (aprobado). Los magos se rehacen: maga Rara «de la Bruja» a juego con su sombrero, en cinco piezas que se mezclan (detalle en `DECISIONES.md`).
+
 **Armas y escudos (2026-11-30)**: se rehacen con el kit de piezas de Blender ya decidido; el ejemplo de espada y escudo (Común y Raro, `galeria/armas/kit_nuevo/`) está aprobado y es el estilo de todas. En Unity, todavía no.
 
 **Ligeras y medias de mujer**: parte de las variantes son cortas o abiertas y no traen camisa, pantalón ni mangas; lo de abajo lo pone la ropa civil. Cada pieza se revisa sola y con civil debajo. La pesada sigue con el pecho cubierto.
