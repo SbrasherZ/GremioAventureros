@@ -364,7 +364,7 @@ Detalle en `borradores/regreso_comision_felicidad.md`. Al volver cobran solos y 
 
 **Malla y magos (2026-11-30)**: la malla Rara es un body calado de corte alto (aprobado). Los magos se rehacen: maga Rara «de la Bruja» a juego con su sombrero, en cinco piezas que se mezclan (detalle en `DECISIONES.md`). Calidad aprobada (`galeria/personajes/maga_bruja/`); por semilla habrá variantes más abiertas, parecidas al vestido actual.
 
-**Armas y escudos (2026-11-30)**: se rehacen con el kit de piezas de Blender ya decidido; el ejemplo de espada y escudo (Común y Raro, `galeria/armas/kit_nuevo/`) está aprobado y es el estilo de todas. En Unity, todavía no.
+**Armas y escudos (2026-11-30)**: En el prototipo: espada, katana, ropera, daga y escudo se arman con las piezas de Blender por semilla y rareza, con su agarre y funda (`galeria/armas/unity/`); el resto de las familias, después.
 
 **Ligeras y medias de mujer**: parte de las variantes son cortas o abiertas y no traen camisa, pantalón ni mangas; lo de abajo lo pone la ropa civil. Cada pieza se revisa sola y con civil debajo. La pesada sigue con el pecho cubierto.
 

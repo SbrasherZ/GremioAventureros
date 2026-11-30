@@ -3,16 +3,19 @@ using AdventurersGuild.Core;
 using UnityEngine;
 using static ProceduralMesh;
 
-// Builds a weapon's 3D model from code, from its numbers. No prefab models.
+// Builds a weapon's 3D model from its numbers. No prefab models.
 // Every family follows the same frame: y up, the main hand's grip at the origin, the broad or telling side facing ±z,
 // and nothing more than about 0.6 m below the origin (the display stand puts the origin 0.6 m over its top).
-// One builder per family lives in WeaponModel.Families.cs; this file holds what they share: colours, materials and meshes.
+// Blades and shields are assembled from modelled parts (WeaponModel.Pieces.cs); the rest have a builder per family in
+// WeaponModel.Families.cs. This file holds what those share: colours, materials and meshes.
 public static partial class WeaponModel
 {
+    // Iron, steel, mithril, orichalcum, lunar, adamantite (author, 2026-11-20 and 21; docs/MUNDO.md): dark grey, bright, pale bluish
+    // silver, reddish gold, moon pale, dark violet.
     static readonly Color[] MaterialColor =
     {
-        new Color(0.45f, 0.45f, 0.47f), new Color(0.7f, 0.72f, 0.75f), new Color(0.92f, 0.92f, 0.95f),
-        new Color(0.55f, 0.85f, 1f), new Color(1f, 0.65f, 0.25f), new Color(0.4f, 0.2f, 0.6f),
+        new Color(0.45f, 0.45f, 0.47f), new Color(0.75f, 0.77f, 0.80f), new Color(0.82f, 0.88f, 0.96f),
+        new Color(1f, 0.72f, 0.42f), new Color(0.93f, 0.95f, 0.98f), new Color(0.33f, 0.20f, 0.46f),
     };
     static readonly Color[] EffectColor =
     {
@@ -35,10 +38,11 @@ public static partial class WeaponModel
         var k = new Kit(root.transform, w);
         switch (w.Family)
         {
-            case WeaponFamily.Sword: Sword(k); break;
-            case WeaponFamily.Katana: Katana(k); break;
-            case WeaponFamily.Rapier: Rapier(k); break;
-            case WeaponFamily.Dagger: Dagger(k); break;
+            case WeaponFamily.Sword:
+            case WeaponFamily.Katana:
+            case WeaponFamily.Rapier:
+            case WeaponFamily.Dagger:
+            case WeaponFamily.Shield: Assemble(root, w); break;
             case WeaponFamily.Axe: Axe(k); break;
             case WeaponFamily.Mace: Mace(k); break;
             case WeaponFamily.Spear: Spear(k); break;
@@ -48,7 +52,6 @@ public static partial class WeaponModel
             case WeaponFamily.Wand: Wand(k); break;
             case WeaponFamily.DarkFocus: DarkFocus(k); break;
             case WeaponFamily.HolySymbol: HolySymbol(k); break;
-            case WeaponFamily.Shield: Shield(k); break;
             case WeaponFamily.Gauntlets: Gauntlets(k); break;
             case WeaponFamily.RepeatingCrossbow: RepeatingCrossbow(k); break;
             case WeaponFamily.Grimoire: Grimoire(k); break;

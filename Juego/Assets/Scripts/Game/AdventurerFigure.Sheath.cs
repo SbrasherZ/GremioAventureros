@@ -138,6 +138,7 @@ public partial class AdventurerFigure
             if (slot == 1 && OnHip(spot) && OnHip(otherSpot) && HipSide(otherSpot, 0) == side) side = -side;
 
             var probe = WeaponModel.Create(w);
+            WeaponModel.HideStraps(probe.transform);
             var b = LocalBounds(probe);
             float thick = Mathf.Max(Mathf.Abs(b.min.z), Mathf.Abs(b.max.z));
             float relief = (plated ? SheathPlateRelief : SheathClothRelief) + SheathGap;
@@ -361,6 +362,7 @@ public partial class AdventurerFigure
     void Stow(Weapon w, int slot)
     {
         var modelOf = WeaponModel.Create(w);
+        WeaponModel.HideStraps(modelOf.transform); // a slung shield lies flat on the back
         Flatten(modelOf);
         held.Add(modelOf);
         modelOf.transform.SetParent(mounts[slot], false);

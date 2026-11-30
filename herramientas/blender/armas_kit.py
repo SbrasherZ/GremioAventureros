@@ -31,7 +31,7 @@ TILES = os.path.join(OUT, "_tiles")
 
 FILO, ACERO, CANAL, LATON, HIERRO, HIERRO_B, CUERO, CUERO_O, MADERA, LIENZO, GEMA, OSCURO, DORADO, ORO, ROBLE, HOJA, BISEL, FONDO, HOJA_C, BISEL_C, FONDO_C, ALAMBRE = range(22)
 TILE = 0.25         # m: side of the blade maps (grain along V; across the bevel exactly one tile, from the edge inwards)
-SHARP = math.radians(27)
+SHARP, RIDGE = math.radians(27), math.radians(7)
 PAINT = 0.76        # m: side of the painted map
 
 
@@ -97,12 +97,18 @@ class Mesh:
         me.uv_layers.new(name="UVMap").data.foreach_set("uv", np.array([c for t in self.uv for c in t], np.float32).ravel())
         bm = bmesh.new()
         bm.from_mesh(me)
+        crisp = bm.verts.layers.int.new("crisp")        # a blade's shallow ridges stay crisp
+        bm.verts.ensure_lookup_table()
+        for nm, a, b in self.shells:
+            for i in range(a, b if nm == "hoja" else a):
+                bm.verts[i][crisp] = 1
         bmesh.ops.dissolve_degenerate(bm, dist=2e-6, edges=bm.edges)
         for e in bm.edges:
-            if len(e.link_faces) == 2 and (e.calc_face_angle(0) > SHARP or e.link_faces[0].material_index != e.link_faces[1].material_index):
+            if len(e.link_faces) == 2 and (e.calc_face_angle(0) > (RIDGE if e.verts[0][crisp] and e.verts[1][crisp] else SHARP) or e.link_faces[0].material_index != e.link_faces[1].material_index):
                 e.smooth = False
         for f in bm.faces:
             f.smooth = True
+        bm.verts.layers.int.remove(crisp)
         bm.to_mesh(me)
         bm.free()
         ob = bpy.data.objects.new(name, me)
@@ -342,9 +348,10 @@ def guard(M, kind="recta", span=0.20, mat=LATON, edge=DORADO):
         lathe(M, (0, sd * .0142, .0015), (0, sd, 0), [(.0071, 0), (.0071, .0012), (.0060, .0032), (.0038, .0046), (.0014, .0051)], 12, GEMA, "gema")
 
 
-def grip(M, rng, kind="liso", top=-0.010, L=0.112, rx=0.0160, ry=0.0132, metal=LATON):
+def grip(M, rng, kind="liso", top=-0.010, L=0.112, rx=0.0160, ry=0.0132, metal=LATON, loose=1.0):
     """Oval grip with a swell, between two ferrules: leather strip wound in a spiral, or leather with a twisted wire in the turns."""
     pitch = 0.0112 if kind == "alambre" else rng.uniform(0.0135, 0.015)
+    pitch *= loose
     prof = ([(.02, .0002), (.33, .0014), (.64, .0002), (.69, .0008), (.83, .0015), (.97, .0008)] if kind == "alambre"
             else [(0, -.0004), (.06, .0012), (.30, .0012), (.65, .0006), (.95, -.0002)])
     seg = 14
@@ -417,7 +424,7 @@ def planks(M, S, O, n, h, out, hole=0.0, groove=0.0032, mat=MADERA):
 
     def span(x):
         x = min(max(x, lo + 1e-5), hi - 1e-5)
-        z = [a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]) for a, b in E if (a[0] - x) * (b[0] - x) < 0]
+        z = [a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]) for a, b in E if (a[0] <= x) != (b[0] <= x)]
         return min(z), max(z)
     sg = 1 if out[1] < 0 else -1
     for k in range(n):
@@ -500,18 +507,24 @@ def band(M, path, across, wid, thick, mat, name):
     return P, T, N
 
 
-def straps(M, S, th, xg=-0.115, xa=0.065, zc=0.02):
-    """Enarmes: rolled leather hand grip, forearm strap with buckle, quilted arm pad. Returns the hand point."""
-    def arc(x, half, lift, foot, n=25, base=0.0015):
-        s = np.linspace(-1, 1, n)
-        z = zc + s * (half + foot)
-        k = np.clip((half - np.abs(s) * (half + foot)) / half, 0, 1)
-        return [S(x, a, -th - base - lift * math.sin(math.pi / 2 * min(b * 1.25, 1)) ** 1.1) for a, b in zip(z, k)], k
-    def flat(x):        # across the strap, lying on the bent board
-        d = np.asarray(S(x + .01, zc)) - S(x - .01, zc)
-        return d / np.linalg.norm(d)
-    p, k = arc(xg, 0.066, 0.066, 0.028)
-    X = flat(xg)
+def strap_arc(S, th, x, zc, half, lift, foot, n=25, base=0.0015):
+    """Path of a strap over the back of the board, how raised it is (0..1) and its width direction."""
+    s = np.linspace(-1, 1, n)
+    z = zc + s * (half + foot)
+    k = np.clip((half - np.abs(s) * (half + foot)) / half, 0, 1)
+    d = np.asarray(S(x + .01, zc)) - S(x - .01, zc)     # lying on the bent board
+    return [S(x, a, -th - base - lift * math.sin(math.pi / 2 * min(b * 1.25, 1)) ** 1.1) for a, b in zip(z, k)], k, d / np.linalg.norm(d)
+
+
+def strap_rivets(M, S, th, x, zc, half, foot):
+    for s in (-1, 1):
+        for dx in (-0.009, 0.009):
+            rivet(M, S, x + dx, zc + s * (half + foot * 0.55), -th - 0.0030, 0.0046, 0.0026, LATON, -1)
+
+
+def hand_strap(M, S, th, xg, zc):
+    """Rolled leather hand grip bound with cord. Returns the hand point."""
+    p, k, X = strap_arc(S, th, xg, zc, 0.066, 0.066, 0.028)
     g = np.clip(k * 3 - 0.5, 0, 1)
     P, T, N = band(M, p, X, 0.034 - 0.010 * g, 0.0042 + 0.0188 * g, CUERO, "asa")
     hand = P[len(P) // 2]
@@ -520,8 +533,13 @@ def straps(M, S, th, xg=-0.115, xa=0.065, zc=0.02):
         t = np.arange(10) / 10 * 2 * math.pi
         M.grid([P[i] + T[i] * o + np.cos(t)[:, None] * X * r + np.sin(t)[:, None] * N[i] * r for o, r in ((-.0028, .0108), (-.0016, .0138), (.0016, .0138), (.0028, .0108))],
                CUERO_O, "cordon", closed=True)
-    X = flat(xa)
-    p, k = arc(xa, 0.092, 0.104, 0.030, 31)
+    strap_rivets(M, S, th, xg, zc, 0.066, 0.028)
+    return hand
+
+
+def arm_strap(M, S, th, xa, zc):
+    """Forearm strap with buckle and a quilted pad (stuffed rolls) beside it."""
+    p, k, X = strap_arc(S, th, xa, zc, 0.092, 0.104, 0.030, 31)
     P, T, N = band(M, p, X, np.full(31, 0.036), np.full(31, 0.0038), CUERO, "correa")
     sg = 1 if N[15][1] > 0 else -1
     q = np.arange(11, 25)       # second layer: the free end through the buckle
@@ -535,23 +553,22 @@ def straps(M, S, th, xg=-0.115, xa=0.065, zc=0.02):
     i = 19
     c, n = P[i] + sg * N[i] * 0.0018, sg * N[i]
     tube(M, [c + X * 0.0195 * sq(math.cos(b), .35) + n * 0.0046 * sq(math.sin(b), .6) for b in a], 0.0018, 4, CUERO_O, "pasador", loop=True)
-    for x, half, foot in ((xg, 0.066, 0.028), (xa, 0.092, 0.030)):
-        for s in (-1, 1):
-            for dx in (-0.009, 0.009):
-                rivet(M, S, x + dx, zc + s * (half + foot * 0.55), -th - 0.0030, 0.0046, 0.0026, LATON, -1)
-    # arm pad between them
-    px, pz = 0.040, 0.085
-    G = []
-    for b in np.linspace(-1, 1, 25):
+    strap_rivets(M, S, th, xa, zc, 0.092, 0.030)
+    G, uv = [], []
+    for b in np.linspace(-1, 1, 37):        # six stuffed rolls across the arm
         r = []
-        for a in np.linspace(-1, 1, 11):
-            e = np.clip(min(1 - abs(a), (1 - abs(b)) * 2) * 3.5, 0, 1) ** 0.5
-            lx, lz = a * px / 0.040, b * pz / 0.0425
-            d = min(abs(((lx + lz) / 2) % 1 - .5), abs(((lx - lz) / 2) % 1 - .5)) * 2      # quilting lines
-            r.append(S(-0.024 + a * px * (1 - 0.08 * abs(b) ** 6), zc + b * pz * (1 - 0.08 * abs(a) ** 6), -th + 0.001 - e * (0.0035 + 0.0090 * min(d * 1.4, 1) ** 0.7)))
+        for a in np.linspace(-1, 1, 7):
+            e = np.clip(min(1 - abs(a), (1 - abs(b)) * 1.6) * 4, 0, 1) ** 0.5
+            roll = abs(math.sin(math.pi * 3 * (b + 1)))
+            r.append(S(xa - 0.048 + a * 0.044 * (1 - 0.10 * abs(b) ** 6), zc + b * 0.085, -th + 0.002 - e * (0.0035 + 0.0125 * roll ** 0.55)))
         G.append(r)
     M.grid(G, CUERO_O, "almohadilla", out=(0, 1, 0))
-    return hand
+
+
+def straps(M, S, th, xg=-0.160, xa=0.020, zc=0.02):
+    """Enarmes: hand grip far enough to the side that the elbow stays behind the board. Returns the hand point."""
+    arm_strap(M, S, th, xa, zc)
+    return hand_strap(M, S, th, xg, zc)
 
 
 def bar_grip(M, S, th, half=0.118):
@@ -645,8 +662,9 @@ def scan_maps(name, src, tint, rough):
     return out
 
 
-def paint_maps(name, col, line, seed=3):
-    """2K painted canvas of the heater: field, a line along the border, wear to gesso and linen at the edges, scratches, grime."""
+def paint_maps(name, col, line, seed=3, disc=False, lozenges=True):
+    """2K painted canvas of the heater (or of any outline mapped to a disc): field, a line along the border, wear to gesso and linen
+    at the edges, scratches, grime."""
     out = {q: os.path.join(pp.MAPS, "%s_%s.png" % (name, q)) for q in ("base", "ms", "nor")}
     if all(os.path.exists(x) for x in out.values()):
         return out
@@ -662,6 +680,8 @@ def paint_maps(name, col, line, seed=3):
     i0, f = i.astype(int), i % 1
     d = d[i0] * (1 - f)[:, None] + d[i0 + 1] * f[:, None]
     d = d[:, i0] * (1 - f)[None, :] + d[:, i0 + 1] * f[None, :]
+    if disc:
+        d = (1 - np.hypot(X4, Z4) / (0.48 * PAINT)) * 0.27
     k = np.hypot(*np.meshgrid(np.fft.fftfreq(n), np.fft.fftfreq(n)))
 
     def noise(sc, pw):
@@ -686,7 +706,7 @@ def paint_maps(name, col, line, seed=3):
     rgb = rgb + (np.array(line) * (.75 + .4 * thin[..., None]) - rgb) * ln[..., None]
     a_, b_ = ((X4 + Z4) / .058 % 1 - .5), ((X4 - Z4) / .058 % 1 - .5)       # tone on tone lozenges with a dot
     loz = np.maximum(np.clip(1.4 - np.abs(np.minimum(np.abs(a_), np.abs(b_))) * .058 / .0011, 0, 1), np.clip(1.4 - (np.hypot(np.abs(a_) - .5, np.abs(b_) - .5) * .058 - .0035) / .0012, 0, 1)) * (d > .046)
-    rgb = rgb * (1 - .34 * loz * np.clip(1.1 - .25 * np.maximum(cloud, 0), 0, 1))[..., None]
+    rgb = rgb * (1 - .34 * lozenges * loz * np.clip(1.1 - .25 * np.maximum(cloud, 0), 0, 1))[..., None]
     gesso = np.array((.62, .55, .43)) * (.8 + .25 * thin[..., None])
     rgb = rgb + (gesso - rgb) * np.maximum(wear, .75 * S)[..., None]
     grime = np.clip(.55 * np.exp(-np.maximum(d - .02, 0) / .012) + .10 * np.maximum(-cloud, 0), 0, .6)
@@ -699,8 +719,8 @@ def paint_maps(name, col, line, seed=3):
     return out
 
 
-def blade_maps(name, col, rough, seed, bevel=False, marks=60):
-    """2K steel of a blade: polish streaks along V, faint forging clouds, a few scratches. bevel: bright and glossy at U 0 (the edge), fading inwards."""
+def blade_maps(name, col, rough, seed, bevel=False, marks=60, cloud=1.0):
+    """2K steel of a blade: polish streaks along V, faint forging clouds, a few scratches. bevel (1, or how much of it): bright and glossy at U 0 (the edge), fading inwards."""
     out = {q: os.path.join(pp.MAPS, "%s_%s.png" % (name, q)) for q in ("base", "ms", "nor")}
     if all(os.path.exists(x) for x in out.values()):
         return out
@@ -710,7 +730,7 @@ def blade_maps(name, col, rough, seed, bevel=False, marks=60):
     def noise(across, along):
         z = np.fft.ifft2(np.fft.fft2(rng.normal(size=(n, n))) * np.exp(-(fu * across) ** 2 - (fv * along) ** 2)).real
         return (z - z.mean()) / z.std()
-    fine, wide, forge = noise(3, 260), noise(26, 1400), noise(150, 190)
+    fine, wide, forge = noise(3, 260), noise(26, 1400) * cloud, noise(150, 190) * cloud
     S = np.zeros((n, n), np.float32)
     for _ in range(marks):
         x, y, L, a = rng.uniform(0, n), rng.uniform(0, n), rng.uniform(60, 420), rng.choice([rng.normal(1.57, .10), rng.normal(.8, .3)])
@@ -718,7 +738,7 @@ def blade_maps(name, col, rough, seed, bevel=False, marks=60):
         S[(y + t * math.sin(a)).astype(int) % n, (x + t * math.cos(a)).astype(int) % n] += np.sin(math.pi * t / L) * rng.uniform(.3, 1)
     S = np.clip(S + .5 * np.roll(S, 1, 1), 0, 1)
     u = (np.arange(n) + .5)[None, :] / n
-    fade = 1 - .32 * u ** .7 if bevel else np.ones((1, n))
+    fade = 1 - .32 * float(bevel) * u ** .7 if bevel else np.ones((1, n))
     tone = (1 + .05 * fine + .025 * wide + .035 * forge) * fade + .45 * S
     pp._save(np.dstack([np.clip(np.array(col)[None, None] * tone[..., None], 0, 1), np.ones((n, n))]), (n, n), out["base"], True)
     ro = rough[0] + (rough[1] - rough[0]) * np.clip(.5 + .14 * fine + .07 * wide + .10 * forge, 0, 1)
@@ -754,8 +774,8 @@ def materials():
         return pp.pbr_mat("armas_" + n, dict(go.adornos.LEATHER, col=col, grain=3.0, nor=0.7, rep=5.0, rough=(0.48, 0.85), emit=0.0))
     gem = bpy.data.materials.new("armas_gema")
     b = next(n for n in gem.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
-    b.inputs["Base Color"].default_value, b.inputs["Roughness"].default_value = (0.008, 0.045, 0.30, 1), 0.06
-    b.inputs["Specular IOR Level"].default_value, b.inputs["Coat Weight"].default_value = 1.0, 1.0
+    b.inputs["Base Color"].default_value, b.inputs["Roughness"].default_value = (0.008, 0.045, 0.30, 1), 0.22
+    b.inputs["Specular IOR Level"].default_value = 0.5      # no coat: frontal light whitened the whole gem
     b.inputs["Emission Color"].default_value, b.inputs["Emission Strength"].default_value = (0.02, 0.16, 0.9, 1), 0.06
     def bl(n, col, rough, seed, bevel=False, marks=60):
         return pp.pbr_mat("armas_" + n, dict(pp.SOFT["acero"], col=col, nor=1.0, rep=1 / TILE, emit=0.0, maps=blade_maps("armas_" + n, col, rough, seed, bevel, marks)))

@@ -44,6 +44,11 @@ public partial class AdventurerFigure : MonoBehaviour
     }
 
 
+    // The knight's skirt worn as a civil garment goes on under the plates' tassets too (armour covers any other), or null.
+    public static string SkirtUnderPlates(BossGear gear, bool female) =>
+        female && gear != null && ModelOf(gear.Armour[(int)GearSlot.Legs]) == ArmourModel.PlateKit && gear.Civil[(int)GearSlot.Legs] is { Kind: GearKind.Garment, Style: GarmentStyles.KnightSkirt }
+            ? HeavyArmour.KnightSkirtPiece : null;
+
     // Paints the Boss's civil clothes from BossGear.Civil; an empty slot shows nothing (down to the underwear). 3D pieces
     // are worn at Build and leave their painted zone clear.
     public void ShowBossCivil(BossGear gear)
@@ -111,6 +116,7 @@ public partial class AdventurerFigure : MonoBehaviour
             var item = gear.Civil[(int)slot];
             if (item == null || item.Kind != GearKind.Garment) continue;
             if (GarmentStyles.WorkDye(slot, item.Style) is { } work) worn.Dye(work.Material, work.Dye);
+            if (slot == GearSlot.Legs && item.Style == GarmentStyles.KnightSkirt) worn.DyeKnightSkirt(item.Seed);
         }
     }
 
@@ -131,7 +137,7 @@ public partial class AdventurerFigure : MonoBehaviour
         for (int i = 0; i < 2 && human != null; i++)
         {
             var inHand = i == 0 || twoHanded ? main : off;
-            if (inHand != null && inHand.Family != WeaponFamily.Shield && inHand.Family != WeaponFamily.Gauntlets) CurlFist(i, true, WeaponModel.GripOf(inHand));
+            if (inHand != null && inHand.Family != WeaponFamily.Gauntlets) CurlFist(i, true, WeaponModel.GripOf(inHand));
         }
         // A bow is in the left hand there; the right one closes on the string, not on a handle that is not in it.
         if (human != null && main != null && main.Family == WeaponFamily.Bow) CurlFist(0, true, new WeaponModel.Grip(Vector3.zero, ThinGripRadius));

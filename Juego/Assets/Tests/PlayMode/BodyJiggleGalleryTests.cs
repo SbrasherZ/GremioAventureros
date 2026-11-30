@@ -173,7 +173,9 @@ public class BodyJiggleGalleryTests
 
                 // Heavy armour picks the female torso piece by bust bar (BustBar.TorsoPiece): closed plate up to 35,
                 // half-cup from 36 to 69, and under-bust corset from 70 up.
-                HeavyArmour.Equip(body, 1);
+                HeavyArmour.OldWomanPlates = true; // the knight's breastplate closes over any bust (KnightPlatesTests)
+                try { HeavyArmour.Equip(body, 1); }
+                finally { HeavyArmour.OldWomanPlates = false; }
                 string torso = BustBar.TorsoPiece(chest, body.Bound);
                 if (torso == BustBar.ClosedPlate && jiggle.ZoneEnabled(JiggleZone.Bust))
                     problems.Add($"bust {chest}: the closed plate ({torso}) left the bust spring on");

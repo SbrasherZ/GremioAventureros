@@ -6,9 +6,15 @@ using static ProceduralMesh;
 // frame: the fitting goes on the body at the very pose the sheathed weapon has, and stays there when the weapon is drawn.
 public static partial class WeaponModel
 {
-    const float ScabbardWall = 0.007f;      // m of leather each side of the blade's width
+    const float ScabbardWall = 0.005f;      // m of leather round the blade
     const float ScabbardMinWidth = 0.024f;  // m: the scabbard does not thin out to the point
-    const float ScabbardThickness = 0.026f; // m through the flat
+    const float ScabbardThroat = 0.035f;    // m of metal at the mouth
+    const float ScabbardChape = 0.1f;       // of its length: the metal at the point
+    const float ScabbardMetal = 0.002f;     // m the metal stands over the leather
+    const float ScabbardBandFrom = 0.4f;    // m: longer ones have a band too
+    const float ScabbardThin = 0.7f;        // of its depth at the mouth, what it has at the point
+    const float ScabbardRound = 0.94f, ScabbardTip = 0.55f; // from this share of its length it narrows, to this
+    const float ScabbardSquare = 0.75f;     // 1: an ellipse across; less: flatter faces
     const float ScabbardPastTip = 0.02f;    // m beyond the point
     const float ScabbardMouth = 0.012f;     // m under the guard where it starts
     const float LoopHalf = 0.012f;          // m: half the height of a leather loop or an iron ring
@@ -65,10 +71,10 @@ public static partial class WeaponModel
         }
         switch (w.Family)
         {
-            case WeaponFamily.Sword: Scabbard(k, t => w.Curve * t * t, 0.015f); break;
-            case WeaponFamily.Dagger: Scabbard(k, t => w.Curve * t * t, 0.01f); break;
-            case WeaponFamily.Katana: Scabbard(k, t => -w.Curve * t * t, 0.007f); break;
-            case WeaponFamily.Rapier: Scabbard(k, t => 0f, 0.008f); break;
+            case WeaponFamily.Sword:
+            case WeaponFamily.Dagger:
+            case WeaponFamily.Katana:
+            case WeaponFamily.Rapier: Scabbard(k); break;
             case WeaponFamily.Wand:
                 // A narrow holster the rod drops into, open at the top.
                 float top = w.Length - w.GripLength;
@@ -114,19 +120,64 @@ public static partial class WeaponModel
         return w.Family == WeaponFamily.Axe ? top - w.HeadSize * 0.825f - 0.02f : top - w.HeadSize * 2.05f - 0.025f;
     }
 
-    // A scabbard on the blade's own line: its width and curve, a little wider, blunt at the point, with a metal throat and chape.
-    static void Scabbard(Kit k, System.Func<float, float> offset, float bladeThickness)
+    // A scabbard on the blade's own line, a little wider: each height as wide as the widest the blade is from there to the point
+    // (it has to slide in). Leather with a metal throat, band and chape.
+    static void Scabbard(Kit k)
     {
-        var w = k.W;
-        float length = w.Length + ScabbardPastTip - ScabbardMouth;
-        float taper = w.Family is WeaponFamily.Dagger or WeaponFamily.Katana ? 0.25f : 0f; // these blades narrow along their length
-        float Width(float t) => Mathf.Max(ScabbardMinWidth, w.Width * (1 - taper * t) + 2 * ScabbardWall) * (t > 0.94f ? Mathf.Lerp(1f, 0.55f, (t - 0.94f) / 0.06f) : 1f);
-        float Offset(float t) => offset(Mathf.Clamp01((ScabbardMouth + t * length) / w.Length));
-        float thick = Mathf.Max(ScabbardThickness, bladeThickness + 2 * ScabbardWall);
-        var at = new Vector3(0, ScabbardMouth, 0);
-        k.Mesh("Vaina", Blade(length, Width, Offset, thick), at, SheathLeather, 0f);
-        k.Box("Brocal", at + new Vector3(Offset(0.03f), 0.016f, 0), new Vector3(Width(0) + 0.006f, 0.032f, thick * 0.8f), k.Trim, 0.8f);
-        k.Box("Contera", at + new Vector3(Offset(0.95f), length * 0.95f, 0), new Vector3(Width(0.95f) + 0.004f, length * 0.1f, thick * 0.55f), k.Trim, 0.8f);
+        var made = Find(k.W);
+        var line = made.Line;
+        float length = k.W.Length + ScabbardPastTip - ScabbardMouth;
+        const int steps = BladeLine.Steps;
+        var left = new float[steps + 1];
+        var right = new float[steps + 1];
+        float Axis(float y) => line.Curve * Mathf.Pow(Mathf.Clamp01(y / line.Length), 2);
+        for (int i = steps; i >= 0; i--)
+        {
+            float axis = Axis(line.Length * i / steps);
+            left[i] = Mathf.Max(axis - line.Lo[i], i < steps ? left[i + 1] : 0);
+            right[i] = Mathf.Max(line.Hi[i] - axis, i < steps ? right[i + 1] : 0);
+        }
+        float deep = line.Thick + ScabbardWall;
+        Mesh Sleeve(string name, float from, float to, float grow)
+        {
+            const int rings = 18, sides = 16;
+            var m = new MeshBuilder();
+            for (int r = 0; r <= rings + 1; r++)
+            {
+                float y = ScabbardMouth + length * Mathf.Lerp(from, to, Mathf.Min(r, rings) / (float)rings), t = (y - ScabbardMouth) / length;
+                float f = Mathf.Clamp01(y / line.Length) * steps;
+                int i = Mathf.Min((int)f, steps - 1);
+                float end = t > ScabbardRound ? Mathf.Lerp(1f, ScabbardTip, (t - ScabbardRound) / (1 - ScabbardRound)) : 1f;
+                float lo = Mathf.Max(ScabbardMinWidth / 2, Mathf.Lerp(left[i], left[i + 1], f - i) + ScabbardWall) * end;
+                float hi = Mathf.Max(ScabbardMinWidth / 2, Mathf.Lerp(right[i], right[i + 1], f - i) + ScabbardWall) * end;
+                float x = Axis(y) + (hi - lo) / 2, half = (lo + hi) / 2 + grow, z = deep * Mathf.Lerp(1f, ScabbardThin, t) * end + grow, round = 0;
+                Vector2 last = default;
+                for (int s = 0; s <= sides; s++)
+                {
+                    float a = 2 * Mathf.PI * s / sides, c = Mathf.Cos(a), q = Mathf.Sin(a);
+                    var p = new Vector2(x + half * Mathf.Sign(c) * Mathf.Pow(Mathf.Abs(c), ScabbardSquare), z * Mathf.Sign(q) * Mathf.Pow(Mathf.Abs(q), ScabbardSquare));
+                    if (s > 0) round += (p - last).magnitude;
+                    last = p;
+                    if (r > rings) p = new Vector2(x, 0); // the end's lid
+                    m.Add(new Vector3(p.x, y, p.y), new Vector2(round, y));
+                }
+            }
+            for (int r = 0; r <= rings; r++)
+                for (int s = 0; s < sides; s++)
+                {
+                    int n = r * (sides + 1) + s;
+                    m.Quad(n, n + sides + 1, n + sides + 2, n + 1);
+                }
+            return m.Build(name, false, true);
+        }
+        void Fit(string name, Mesh mesh, Material material) =>
+            k.Piece(name, mesh, Vector3.zero, Quaternion.identity, Vector3.one, Color.white, 0f).GetComponent<MeshRenderer>().sharedMaterial = material;
+        var trim = MaterialOf(Slot.Trim, k.W, made.Choice);
+        Fit("Vaina", Sleeve("Vaina", 0, 1, 0), LeatherSurface(SheathLeather));
+        float throat = ScabbardThroat / length;
+        Fit("Brocal", Sleeve("Brocal", 0, throat, ScabbardMetal), trim);
+        if (length > ScabbardBandFrom) Fit("Abrazadera", Sleeve("Abrazadera", 0.2f, 0.2f + throat * 0.4f, ScabbardMetal), trim);
+        Fit("Contera", Sleeve("Contera", 1 - ScabbardChape, 1, ScabbardMetal), trim);
     }
 
     static void SheathLoop(Kit k, float y, float radius, Color color, float metallic, float x = 0f) =>

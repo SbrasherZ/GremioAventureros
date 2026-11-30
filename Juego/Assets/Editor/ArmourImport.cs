@@ -11,7 +11,7 @@ sealed class ArmourImport : AssetPostprocessor
 {
     const string ArmadurasRoot = "Assets/Resources/Armaduras/";
     const string TexturasRoot = "Assets/Resources/Armaduras/texturas/";
-    const string LeatherSets = "cuero_", BrawlerSets = "luchador_";
+    const string LeatherSets = "cuero_", BrawlerSets = "luchador_", KnightSets = "placas_";
     const string TwoSidedShaderPath = "Assets/Resources/Armaduras/TelaDosCaras.shader";
     const string LitShaderName = "Universal Render Pipeline/Lit";
 
@@ -111,6 +111,12 @@ sealed class ArmourImport : AssetPostprocessor
         new MaterialSpec("luchador_grulla",        1f, 1.6f, twoSided: true),
         new MaterialSpec("luchador_plumas_cuello", 1f, 1.6f, twoSided: true),
         new MaterialSpec("luchador_plumas_faja",   1f, 1.6f, twoSided: true),
+        // the woman's plates (placas_caballero.py): grey maps dyed by rarity and seed (HeavyArmour.DyeKnight), one steel for all metals
+        new MaterialSpec("placas_acero",  2f, 0.8f),
+        new MaterialSpec("placas_malla", 15f, 1.0f, twoSided: true),
+        new MaterialSpec("placas_cuero",  3f, 1.6f, twoSided: true),
+        new MaterialSpec("placas_lienzo", 5f, 1.2f, twoSided: true),
+        new MaterialSpec("placas_tela",   4f, 1.4f, twoSided: true),
         // wool twill (FABRICS["sarga"]): roughness-only denim scan, the tint comes from the skirt's colour
         new MaterialSpec("decor_borde_sarga", 2.5f, 1.4f, twoSided: true),
         new MaterialSpec("decor_sarga",       2.5f, 1.4f, twoSided: true),
@@ -221,7 +227,7 @@ sealed class ArmourImport : AssetPostprocessor
             Debug.LogWarning($"ArmourImport: shader '{LitShaderName}' not found.");
             return;
         }
-        if ((spec.Key.StartsWith(LeatherSets, StringComparison.Ordinal) || spec.Key.StartsWith(BrawlerSets, StringComparison.Ordinal)) && spec.TwoSided) // sheets whose backs show: their backs' own normals
+        if ((spec.Key.StartsWith(LeatherSets, StringComparison.Ordinal) || spec.Key.StartsWith(BrawlerSets, StringComparison.Ordinal) || spec.Key.StartsWith(KnightSets, StringComparison.Ordinal)) && spec.TwoSided) // sheets whose backs show: their backs' own normals
         {
             context.DependsOnSourceAsset(TwoSidedShaderPath);
             shader = AssetDatabase.LoadAssetAtPath<Shader>(TwoSidedShaderPath) ?? shader;

@@ -27,6 +27,7 @@ public static class GarmentStyles
         ("Falda tableada del uniforme", new Color(0.09f, 0.11f, 0.24f)), // UniformSkirt
         ("Pantalón del uniforme", new Color(0.16f, 0.16f, 0.18f)), // UniformTrousers
         ("Pantalón de trabajador", new Color(0.30f, 0.21f, 0.14f)), // GearTuning.BossTrousersStyle
+        ("Falda del Caballero", new Color(0.065f, 0.135f, 0.33f)), // KnightSkirt
     };
 
     static readonly (string Name, Color Color)[] FeetStyles =
@@ -40,6 +41,7 @@ public static class GarmentStyles
     // The school uniform (author, 2026-11-25): the reincarnated's starting clothes, 3D pieces (HeavyArmour civil pieces)
     // instead of paint. Style numbers in the lists above; saved by number, so the lists only grow at the end.
     public const int UniformTop = 4, UniformSkirt = 3, UniformTrousers = 4, UniformShoes = 2;
+    public const int KnightSkirt = 6; // placas_caballero.py; a man gets his trousers, as with the uniform's skirt
 
     // The 3D piece (Resources/Armaduras/<piece>_f|_m) a civil garment wears, or null when it is painted on the skin.
     // shortcut: each sex has one uniform lower piece, so the skirt on a man shows his trousers (and back); a male skirt
@@ -48,6 +50,7 @@ public static class GarmentStyles
     {
         GearSlot.Chest when style == UniformTop => "uniforme_arriba",
         GearSlot.Legs when style == UniformSkirt || style == UniformTrousers => female ? "uniforme_falda" : "uniforme_pantalon",
+        GearSlot.Legs when style == KnightSkirt => female ? HeavyArmour.KnightSkirtPiece : "uniforme_pantalon",
         GearSlot.Feet when style == UniformShoes => "uniforme_zapatos",
         // The guild master's work clothes (author, 2026-11-27: painted looked bad; the woman wears the same with short
         // trousers). The shoes are the uniform's.

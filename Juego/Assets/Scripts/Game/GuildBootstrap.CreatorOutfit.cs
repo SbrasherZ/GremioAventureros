@@ -10,7 +10,6 @@ public partial class GuildBootstrap
     const float CreatorStillArmSpread = 90f - CreatorArmDropDegrees; // degrees from vertical, matching the T-pose arm drop
     const float CreatorMaxAnimDt = 0.1f;                             // cap unscaled dt on frame hitches
     const float CreatorMinHeightScale = 0.01f;
-    const string CreatorHelmetPiece = "casco";                       // omitted in armour preview so head, hair and face stay editable
     const string CreatorStillPoseLabel = "Brazos abajo";
 
     enum CreatorOutfit { Underwear, Uniform, Armour }
@@ -79,7 +78,7 @@ public partial class GuildBootstrap
         }
     }
 
-    static bool CreatorArmourPieceFilter(string piece) => piece != CreatorHelmetPiece;
+    static bool CreatorArmourPieceFilter(string piece) => !HeavyArmour.IsHelmetPiece(piece); // head, hair and face stay editable
 
     static float CreatorLegScale(CharacterLook look)
     {

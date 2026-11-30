@@ -207,11 +207,13 @@ public sealed partial class HeavyArmour
             else if (IsLeatherTop(piece)) covers.AddRange(new[] { CoverWaist, CoverChest });
             else if (IsLeatherLegs(piece)) covers.Add(CoverLegs);
             else if (piece.StartsWith(LeatherBoots, StringComparison.Ordinal)) covers.Add(CoverBoots);
+            else covers.AddRange(CoverOf(piece));
+        MergeCovers(covers);
         if (covers.Count == 0 || !TryBlenderFrame(out _, out var up, out var side)) return;
         var block = new MaterialPropertyBlock();
         block.SetVector(HoodUpId, up);
         block.SetVector(HoodSideId, side);
-        for (int i = 0; i < covers.Count; i++) block.SetVector(CoverIds[i], covers[i]);
+        for (int i = 0; i < covers.Count && i < CoverIds.Length; i++) block.SetVector(CoverIds[i], covers[i]);
         var mats = body.SkinRenderer.sharedMaterials;
         for (int i = 0; i < mats.Length; i++)
             if (mats[i] != null && mats[i].name.Contains("Body")) body.SkinRenderer.SetPropertyBlock(block, i);

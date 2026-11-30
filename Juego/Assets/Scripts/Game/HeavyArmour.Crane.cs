@@ -105,9 +105,10 @@ public sealed partial class HeavyArmour
         return new Color(c.r / k, c.g / k, c.b / k);
     }
 
-    // Each worn piece in its own seed's palette and its rarity's cloth. After Equip.
+    // Each worn piece in its own seed's palette and its rarity's cloth (the knight's plates with them). After Equip.
     public void DyeCrane(IEnumerable<GearItem> worn, bool woman, AdventurerClass? cls)
     {
+        if (woman) DyeKnight(worn);
         foreach (var item in worn)
         {
             string piece = CranePiece(item, woman, cls);

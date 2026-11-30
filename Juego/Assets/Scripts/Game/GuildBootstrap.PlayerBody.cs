@@ -28,13 +28,14 @@ public partial class GuildBootstrap
         var eyes = PaletteAt(EyePalette, look.Get("eye_color"));
         HeavyArmour.PieceFilter = piece =>
         {
-            if (hideHelmet && piece == "casco") return false;
+            if (hideHelmet && HeavyArmour.IsHelmetPiece(piece)) return false;
             var slot = SlotForArmourPiece(piece);
             return slot.HasValue && IsPlateEquipped(gear, slot.Value);
         };
         var hat = hideHelmet ? null : ClothHat(gear);
         var worn = CranePieces(gear, look.Female, cls);
         if (hat != null) worn.Add(HeavyArmour.HatPiece);
+        if (AdventurerFigure.SkirtUnderPlates(gear, look.Female) is string skirt) worn.Add(skirt);
         if (worn.Count > 0) HeavyArmour.CivilPieces = worn.ToArray();
         try
         {

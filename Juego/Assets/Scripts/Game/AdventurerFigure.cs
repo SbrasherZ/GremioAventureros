@@ -323,7 +323,7 @@ public partial class AdventurerFigure : MonoBehaviour
     System.Func<string, bool> plate; // set before Build: which pieces of the plate kit are worn (null: none, or the attire's whole kit)
     bool helmeted, wornRobe, hooded;
     GearItem hat; // set before Build: the mage's hat worn (null: none)
-    GearItem[] crane; // set before Build: a woman brawler's armour, for its colours (null: nobody's)
+    GearItem[] crane; // set before Build: a woman's armour, for its colours (null: nobody's)
     const float HatTip = 0.44f; // over the Head joint (m, unscaled body)
     const float RobeSleeveReach = 0.03f;
     Armour? wornWeight; // the worn armour's weight class (null: nothing worn, by weapon as Loadout does)
@@ -339,15 +339,13 @@ public partial class AdventurerFigure : MonoBehaviour
         string Leather(GearSlot slot) => slot == GearSlot.Legs && robe ? null
             : HeavyArmour.CranePiece(a.Armour[(int)slot], woman, a.Class) ?? HeavyArmour.LeatherPiece(a.Armour[(int)slot], woman);
         bool Covered(GearSlot slot) => Plate(slot) || Leather(slot) != null;
-        if (woman && a.Class == AdventurerClass.Brawler) crane = a.Armour;
+        if (woman) crane = a.Armour;
         var uniform = SchoolUniform(woman, new System.Random(seed ^ TuckSeedSalt).Next(2) == 0 && !Covered(GearSlot.Legs) && !robe);
         var shown = new System.Collections.Generic.List<string>();
         foreach (var slot in new[] { GearSlot.Chest, GearSlot.Legs, GearSlot.Feet, GearSlot.Hands, GearSlot.Head }) // first: the uniform's waist goes in under the corset
             if (Leather(slot) != null) shown.Add(Leather(slot));
         if (!Covered(GearSlot.Chest) && !robe) shown.Add(uniform[0]);
-        // A woman's plate lower body is a brief and knee cops under the breastplate's tassets: with no breastplate she keeps the skirt.
-        bool skirtStays = woman && Plate(GearSlot.Legs) && !Plate(GearSlot.Chest) && HeavyArmour.LowerFor(seed, true) == HeavyArmour.Lower.Plate;
-        if ((!Covered(GearSlot.Legs) || skirtStays) && !(robe && woman)) shown.Add(uniform[1]);
+        if (!Covered(GearSlot.Legs) && !(robe && woman)) shown.Add(uniform[1]);
         if (!Covered(GearSlot.Feet)) shown.Add(uniform[2]);
         if (robe) shown.Add(HeavyArmour.RobePiece);
         wornRobe = robe;
@@ -358,7 +356,7 @@ public partial class AdventurerFigure : MonoBehaviour
         hooded = Leather(GearSlot.Head) != null;
         helmeted = Plate(GearSlot.Head);
         if (System.Array.Exists(a.Armour, p => ModelOf(p) == ArmourModel.PlateKit))
-            plate = piece => GuildBootstrap.SlotForArmourPiece(piece) is GearSlot slot && Plate(slot) && !(skirtStays && piece is ("faldar" or "pantalon"));
+            plate = piece => GuildBootstrap.SlotForArmourPiece(piece) is GearSlot slot && Plate(slot);
         WearWeight(a);
     }
 
@@ -726,6 +724,7 @@ public partial class AdventurerFigure : MonoBehaviour
                 else if (!Rigged) hands[i].localRotation = wrist[i];
                 hands[i].position = handBones[i].position + hands[i].rotation * Vector3.down * PalmOffset;
             }
+            BraceShield(i);
             PlaceShield(i);
         }
         if (clips != null && clips.Falling) RestOnFloor();
@@ -858,6 +857,7 @@ public partial class AdventurerFigure : MonoBehaviour
     // A woman in a Cloth skirt walks with the elbows out instead of in: on the captured takes the hands swept the skirt
     // (up to 5 particles inside a hand in 330 of 433 frames, book 19); FemaleKitArmSpread only reaches the procedural pose.
     const float SkirtElbows = 12f;
+    float hipsOut; // degrees more over wide hips in plates (HeavyArmour.HipsOut)
 
     // The weight class of what this figure wears and holds (Loadout.WeightClass): Equip guesses it from the weapons as combat
     // does; the Boss's body takes its real loadout.
@@ -869,7 +869,7 @@ public partial class AdventurerFigure : MonoBehaviour
         var g = Load == WeightClass.Heavy ? HeavyGait : clips.RunGait != null && ClassGait.TryGetValue(clips.RunGait, out var c) ? c : default;
         float running = clips.PaceShare(Gait.Run); // blended as the takes are: at once, the trunk jumped 16 degrees in a frame
         float lean = Mathf.Lerp(g.lean * Mathf.Lerp(1f, WalkLeanShare, clips.PaceShare(Gait.Walk)), g.runLean, running);
-        float elbows = g.elbows + (human.Female && armour != null && armour.HasCloth ? SkirtElbows : human.Female ? FemaleElbows : 0f);
+        float elbows = g.elbows + (human.Female && armour != null && armour.HasCloth ? SkirtElbows : human.Female ? FemaleElbows : 0f) + hipsOut;
         float armsBack = running * g.armsBack;
         float sway = human.Female ? -FemaleSway * Mathf.Sin(2f * Mathf.PI * clips.LocoPhase) : 0f; // the captured takes start on the left foot: the right hip drops first
         if (sway != 0f)
@@ -1322,7 +1322,8 @@ public partial class AdventurerFigure : MonoBehaviour
         tagRoot = Node("Nombre", transform, new Vector3(0, Top - RootHeight + 0.12f, 0));
         yaw = targetYaw = transform.eulerAngles.y;
         lastPosition = transform.position;
-        float armSpread = (armoured || uniformed) && human.Female ? FemaleKitArmSpread : t.ArmSpread; // the uniform skirt and vest hem too
+        hipsOut = human != null && human.Female && armour != null ? armour.HipsOut : 0f;
+        float armSpread = (armoured || uniformed) && human.Female ? FemaleKitArmSpread + hipsOut : t.ArmSpread; // the uniform skirt and vest hem too
         for (int i = 0; i < 2; i++) armRoll[i] = (i == 0 ? 1 : -1) * armSpread;
         Pose(0, null);
         Pose(1, null);
@@ -1609,10 +1610,12 @@ public partial class AdventurerFigure : MonoBehaviour
                 float outward = hand == 0 ? 1 : -1;
                 want = ShieldWant(hand);
                 at =new Vector3(outward * 0.07f, Rigged ? ArmReach - 0.42f : -0.42f, 0.03f);
-                grip = new Vector3(0, Mathf.Max(0, w.Length / 2 - 0.55f), 0);
+                bool strapped = Rigged && human != null; // a figure with no real arm keeps the board's middle on its box of an arm
+                grip = WeaponModel.ShieldHand(w, true);
+                if (!strapped) grip.z = 0;
                 t.SetParent(anchor, false);
                 t.localRotation = Quaternion.Inverse(ArmRest(hand)) * want;
-                if (Rigged && human != null) StrapShield(hand, t, grip, bounds);
+                if (strapped) StrapShield(hand, t, w, bounds);
                 else CurlFist(hand, true); // the hand holds the straps
                 break;
             default:
@@ -1684,6 +1687,7 @@ public partial class AdventurerFigure : MonoBehaviour
     // are freed with the figure (OwnedMeshes) instead of left behind when equipment changes.
     static void Flatten(GameObject root)
     {
+        if (root.GetComponent<WeaponMeshLease>()) return; // assembled in one mesh already, shared with its other copies
         var groups = new Dictionary<Material, List<CombineInstance>>();
         var generated = new HashSet<Mesh>();
         var toRoot = root.transform.worldToLocalMatrix;

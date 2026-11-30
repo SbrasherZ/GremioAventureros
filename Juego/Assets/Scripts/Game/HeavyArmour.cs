@@ -91,11 +91,11 @@ public sealed partial class HeavyArmour : MonoBehaviour
     };
     // Pieces with a rigid plate over the bust: the bust spring stays off under them. A piece with cloth or leather there
     // (even a heavy one) is not listed and leaves it on.
-    static readonly string[] RigidBustPieces = { BustBar.ClosedPlate };
+    static readonly string[] RigidBustPieces = { BustBar.ClosedPlate, KnightTop };
     // The half cup holds the bust from below: no up-and-down bounce, only a small quick wobble (BodyJiggle held zone).
     static readonly string[] HeldBustPieces = { BustBar.HalfCup };
     static readonly string[] MaleClothPieces = { "faja", "faldon", RobePiece };
-    static readonly string[] FemaleClothPieces = { "falda_tela", "falda_larga", UniformSkirtPiece, RobePiece };
+    static readonly string[] FemaleClothPieces = { "falda_tela", "falda_larga", UniformSkirtPiece, RobePiece, KnightSkirtPiece };
 
     // The Common mage tunic (tunica_maga.py, seed 0 of each sex for now): Cloth light armour over the civil clothes, its skirt
     // and bell sleeves on the skirts' recipe (book 19) for both sexes; colour baked into its maps (no palette tint yet).
@@ -165,7 +165,7 @@ public sealed partial class HeavyArmour : MonoBehaviour
     const int RimBisect = 8; // halvings of the last 1 deg step
     // Hair resting on the plates: spheres laid just inside the outer surface of these pieces, for HairSpring to collide with.
     // The hair settles on the torso piece alone (see LayHairOnPlates): any of the women's three, by bust size.
-    static readonly string[] HairSettlePieces = { BustBar.ClosedPlate, BustBar.HalfCup, BustBar.Corset };
+    static readonly string[] HairSettlePieces = { BustBar.ClosedPlate, BustBar.HalfCup, BustBar.Corset, KnightTop };
     static readonly string[] HairPlatePieces = Concat(HairSettlePieces, new[] { "hombreras" });
     const float HairPlateRadius = 0.05f; // sphere radius (m); centred this far inside the surface
     const float HairPlateGap = 0.015f; // hair joints rest this far off the plate (m); the per-lock hitRadius (up to 3 cm) is not added
@@ -225,6 +225,7 @@ public sealed partial class HeavyArmour : MonoBehaviour
         ["cuero_botas_zarza_f"] = (0f, LeatherSole),
         ["cuero_botas_halcon_f"] = (0f, LeatherSole),
         [CraneSandals + CraneSet + FemaleSuffix] = (0f, CraneSole),
+        [KnightBoots + FemaleSuffix] = (0f, KnightSole),
     };
 
     // The heel pose of the boots this kit put on, or null when they are flat (or no boots were built).
@@ -267,6 +268,7 @@ public sealed partial class HeavyArmour : MonoBehaviour
         limbRadii.Clear();
         cloths.Clear();
         farMeshes.Clear();
+        knight.Clear();
         Heel = null;
 
         int paletteIndex = new System.Random(seed).Next(Palette.Length);
@@ -275,19 +277,25 @@ public sealed partial class HeavyArmour : MonoBehaviour
         bool female = body.Female;
         string suffix = female ? FemaleSuffix : MaleSuffix;
         Lower lower = LowerFor(seed, female);
-        var pieces = !kit ? Array.Empty<string>() : female ? Concat(FemalePieceNames, LowerPieces(lower)) : PieceNames;
+        bool knightKit = female && kit && !OldWomanPlates;
+        bool InKit(string p) => PieceFilter == null || PieceFilter(p);
+        var pieces = !kit ? Array.Empty<string>() : knightKit ? KnightPieceNames : female ? Concat(FemalePieceNames, LowerPieces(lower)) : PieceNames;
+        var knightWorn = knightKit ? Array.FindAll(KnightPieceNames, InKit) : Array.Empty<string>();
         if (female) pieces = Array.ConvertAll(pieces, p => p == BustBar.ClosedPlate ? BustBar.TorsoPiece(body.BustBarValue, body.Bound) : p);
         // Big-bust plates (half cup, corset) leave the bust to what is worn under them: with no civilian top that was the bra and a
         // bare belly (author, 2026-11-28: not that open). The arming bodice covers bust and torso; the bare one stays a very rare roll.
-        if (female && kit && !HasTop(civil) && Array.IndexOf(pieces, BustBar.ClosedPlate) < 0 && (PieceFilter == null || PieceFilter(ArmingBodice))
+        if (female && kit && !knightKit && !HasTop(civil) && Array.IndexOf(pieces, BustBar.ClosedPlate) < 0 && (PieceFilter == null || PieceFilter(ArmingBodice))
             && new System.Random(seed ^ BareCorsetSalt).Next(BareCorsetOneIn) != 0)
             pieces = Concat(pieces, new[] { ArmingBodice });
         int kitCount = pieces.Length;
+        if (Array.IndexOf(knightWorn, KnightLegs) >= 0) // the fauld covers the waist: an untucked hem came out over it in rags
+            civil = Array.ConvertAll(civil, p => p == GarmentStyles.Piece(GearSlot.Chest, GarmentStyles.UniformTop, female) ? p + GarmentStyles.TuckedSuffix : p);
         pieces = Concat(pieces, civil);
         string under = female ? body.Underwear?.Piece : null; // 3D underwear over its painted fallback (banador_f.py)
         // Not under the arming bodice: a swimsuit's neck and straps showed at its neck and armholes; the painted bottom is enough there.
         if (!string.IsNullOrEmpty(under) && Array.IndexOf(pieces, under) < 0 && Array.IndexOf(pieces, ArmingBodice) < 0
-            && !Array.Exists(civil, p => IsLeatherTop(p) || IsLeatherLegs(p) || IsCraneTop(p) || IsCraneLegs(p))) pieces = Concat(pieces, new[] { under });
+            && !Array.Exists(civil, p => IsLeatherTop(p) || IsLeatherLegs(p) || IsCraneTop(p) || IsCraneLegs(p))
+            && !Array.Exists(knightWorn, p => p == KnightTop || p == KnightLegs)) pieces = Concat(pieces, new[] { under });
         var clothPieces = female ? FemaleClothPieces : MaleClothPieces;
         // Women: the skirt's leg and arm capsules are measured on the worn pieces once they are all on (below).
         var capsules = female || !kit ? Array.Empty<CapsuleCollider>() : BuildThighColliders();
@@ -356,7 +364,12 @@ public sealed partial class HeavyArmour : MonoBehaviour
                 var far = smr.sharedMesh != null && !hanging ? Array.Find(farOfPiece, m => m.name == smr.sharedMesh.name + FarSuffix) : null;
                 if (far != null) farMeshes.Add((smr, smr.sharedMesh, far));
                 if (civilPiece && !IsCraneLegs(piece)) softRenderers.Add(smr); // (the brawler's trousers stand out all round: measured as a plate, or they come through the sash's ends)
-                if (piece == HelmetPiece) helmet = smr;
+                if (IsHelmetPiece(piece)) helmet = smr;
+                if (IsKnight(piece))
+                {
+                    knight.Add((smr, smr.sharedMaterials));
+                    DyeKnight(piece, Rarity.Common, seed);
+                }
                 if (!civilPiece && Array.IndexOf(HairSettlePieces, piece) >= 0) torso = smr;
                 if (piece.StartsWith(civilTopName, StringComparison.Ordinal)) topHem = Mathf.Min(topHem, LowestBind(smr));
                 // The uniform's top as well (author, 2026-11-28: the hair went through the uniform): the hair rests on its cloth.
@@ -366,7 +379,7 @@ public sealed partial class HeavyArmour : MonoBehaviour
                 if (IsHood(piece)) hood = smr;
                 if (smr.name.StartsWith(HatPiece, StringComparison.Ordinal)) hat = smr;
                 if (IsHood(piece) || piece.StartsWith(LeatherGloves, StringComparison.Ordinal) || piece.StartsWith(CraneWraps, StringComparison.Ordinal)) overUniform.Add(smr);
-                if (IsCraneLegs(piece) && !hanging) craneLegs = smr;
+                if ((IsCraneLegs(piece) && !hanging) || piece == KnightLegs) craneLegs = smr;
                 if (IsCraneTop(piece) && !hanging) plates.Add((smr, true));
                 if (hanging)
                 {
@@ -417,7 +430,7 @@ public sealed partial class HeavyArmour : MonoBehaviour
                     bool slit = robe || leatherLegs; // open panels hang from the hips and the legs push them
                     bool faldon = !female && piece == "faldon";
                     var cloth = SetupCloth(smr, capsules, female || robe || faldon, uniformSkirt ? topHem + UniformSkirtPinOverHem : float.PositiveInfinity,
-                        faldon ? FaldonReach : leatherLegs && piece.EndsWith("halcon", StringComparison.Ordinal) ? LeatherSkirtReach : slit ? RobeMaxDistance : SkirtMaxDistance, slit ? RobeReachPower : 1f, slit ? RobeSolverFrequency : SkirtSolverFrequency);
+                        faldon ? FaldonReach : piece == KnightSkirtPiece ? KnightSkirtReach : leatherLegs && piece.EndsWith("halcon", StringComparison.Ordinal) ? LeatherSkirtReach : slit ? RobeMaxDistance : SkirtMaxDistance, slit ? RobeReachPower : piece != KnightSkirtPiece ? 1f : Array.IndexOf(knightWorn, KnightLegs) >= 0 ? KnightSkirtPlatesPower : KnightSkirtReachPower, slit ? RobeSolverFrequency : SkirtSolverFrequency);
                     if (robe)
                     {
                         robeWorn = true;
@@ -445,7 +458,7 @@ public sealed partial class HeavyArmour : MonoBehaviour
             var all = Concat(legs, BuildSkirtArmColliders(baked, margin));
             // Not the arms on the uniform's short skirt: hands on the hips or behind the back held it up and bared the brief (the
             // forearm alone gathered it round the wrist, and a bracer lifted it).
-            foreach (var cloth in cloths) cloth.capsuleColliders = cloth.name.StartsWith(UniformSkirtPiece, StringComparison.Ordinal) ? legs : all;
+            foreach (var cloth in cloths) cloth.capsuleColliders = cloth.name.StartsWith(UniformSkirtPiece, StringComparison.Ordinal) || cloth.name.StartsWith(KnightSkirtPiece, StringComparison.Ordinal) ? legs : all;
         }
         if (capsules.Length > 0 && cloths.Count > 0) // the man's thigh capsules as wide as the tassets and cuisses he wears
         {
@@ -467,7 +480,7 @@ public sealed partial class HeavyArmour : MonoBehaviour
                 if (!IsLeatherTop(uniformTop.name))
                     foreach (var over in overUniform) PressUnder(uniformTop, over);
         }
-        if (craneLegs != null) // the uniform's top goes in under the sash
+        if (craneLegs != null) // the uniform's top goes in under the sash (or the knight's fauld)
             foreach (var uniformTop in tops)
                 if (!IsLeatherTop(uniformTop.name))
                 {
@@ -491,7 +504,7 @@ public sealed partial class HeavyArmour : MonoBehaviour
         if (helmet != null) TuckHair(helmet);
         if (hat != null) TuckHairUnderHat(hat);
         if (hood == null) LayHairOnPlates(plates);
-        bool wearStockings = kit && female && lower == Lower.ShortSkirt && (PieceFilter == null || PieceFilter("medias"));
+        bool wearStockings = kit && female && !knightKit && lower == Lower.ShortSkirt && (PieceFilter == null || PieceFilter("medias"));
         body.SetStocking(wearStockings
             ? new StockingLook
             {
@@ -520,7 +533,7 @@ public sealed partial class HeavyArmour : MonoBehaviour
         }
         body.SetUnderTopHidden(leatherTop || Array.IndexOf(pieces, ArmingBodice) >= 0); // the bodice's neck and armholes would show the painted top
         SyncShapes();
-        CoverSkin(civil);
+        CoverSkin(Concat(civil, knightWorn));
         if (hood != null) WearHood(hood, tops.Count > 0 ? tops[0] : null);
         SetupSitKeys();
         ResetCloth();
@@ -942,7 +955,8 @@ public sealed partial class HeavyArmour : MonoBehaviour
         var baked = new Mesh();
         over.BakeMesh(baked, true);
         var ov = baked.vertices;
-        var tris = baked.triangles;
+        var tris = IsKnight(over.name) ? Enumerable.Range(0, over.sharedMaterials.Length).Where(i => over.sharedMaterials[i].name.Contains("acero")).SelectMany(i => baked.GetTriangles(i)).ToArray() // not its padded hem, which lies on the skin
+            : baked.triangles;
         for (int i = 0; i < ov.Length; i++) ov[i] = Local(over, ov[i]);
         for (int t = 0; t < tris.Length; t += 3)
             for (int u = 0; u <= 4; u++) // a small grid on each triangle: the plates' are longer than a row
@@ -1335,7 +1349,8 @@ public sealed partial class HeavyArmour : MonoBehaviour
         var mesh = new Mesh();
         var skins = new List<SkinnedMeshRenderer> { body.SkinRenderer };
         foreach (var r in renderers)
-            if (r != null && r.GetComponent<Cloth>() == null && !fittedParts.Contains(r)) skins.Add(r);
+            if (r != null && r.GetComponent<Cloth>() == null && !fittedParts.Contains(r)
+                && !r.name.StartsWith(KnightLegs, StringComparison.Ordinal)) skins.Add(r); // (its tassets hang over the skirt: measured, they held it out)
         foreach (var smr in skins)
         {
             if (smr == null || smr.sharedMesh == null) continue;

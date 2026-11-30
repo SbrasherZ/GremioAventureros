@@ -7,6 +7,8 @@ sabatons) and falda (civil). The game keeps its kit (femenina_*) until the autho
     blender --background --factory-startup --python placas_caballero.py -- [head chest arms legs feet skirt] [look=Epico] [seed=N]
             [nokeys] [denso] [nomedir] [nosheet] [foto=frente ...] [px=N]
     ... -- solohoja [foto=...] | solomedir          (on the saved kit)
+    ... -- look=Juego nosheet, then: ... -- export   (the game's: every creator key, the ornaments of every rarity in slots of their own;
+                                                      export: the FBX and the maps Unity takes)
 
 Every plate is a clean grid measured over the body (hulls of its sections round the torso, the limbs and the shoulder) and measured again
 in every body shape, so the overlaps hold with any bust. Rolled edges, rigid weights per plate.
@@ -40,6 +42,7 @@ CAP = dict(head=0.0009, chest=0.0010, arms=0.0009, legs=0.0015, feet=0.0015, ski
 KEYS = go.KEYS
 # material slots: guerrero_oso's numbers (its boots are reused), other looks
 LEATHER, TRIM, STEEL, BUCKLE, MAIL, CLOTH2, GOLD, DARK, CLOTH, EDGE, PAD = range(11)
+INK, ADORN, WING, WING_EDGE, WING_ADORN = range(11, 16)     # look=Juego: lines (dark or gold), and, last, what only richer rarities show (HeavyArmour.Knight)
 FLAT = 100      # + material: flat shaded
 
 LOOKS = dict(        # what rarity enriches: the metal, its edges, the cloth, how much of it, the ornaments
@@ -49,7 +52,20 @@ LOOKS = dict(        # what rarity enriches: the metal, its edges, the cloth, ho
     Epico=dict(steel=(0.150, 0.165, 0.215), rough=(0.26, 0.50), edge=(0.78, 0.57, 0.22), erough=(0.20, 0.40), gold=(0.80, 0.58, 0.22),
                cloth=(0.330, 0.010, 0.026), cloth2=(0.62, 0.45, 0.18), leather=(0.075, 0.060, 0.058), pad=(0.050, 0.048, 0.055),
                hem=(0.775, 0.430), stocking=0.655, engraved=True, wings=True, src="velour_velvet"))
+LOOKS["Juego"] = dict(LOOKS["Comun"], engraved=True, wings=True)
 LOOK = "Comun"
+
+
+def gold(m=ADORN):
+    return m if LOOK == "Juego" else GOLD
+
+
+def ink():
+    return INK if LOOK == "Juego" else GOLD if LOOKS[LOOK]["engraved"] else DARK
+
+
+def knob():
+    return GOLD if LOOK != "Juego" and LOOKS[LOOK]["engraved"] else EDGE
 
 
 def variant(seed):
@@ -113,7 +129,7 @@ def steel_maps(name, col, rough):
 
 
 def mats(_set=None):
-    k, tag = LOOKS[LOOK], "" if LOOK == "Comun" else "_" + LOOK.lower()
+    k, tag = LOOKS[LOOK], "" if LOOK in ("Comun", "Juego") else "_" + LOOK.lower()
     ctag = tag + ("_c%d" % VAR["cloth"] if VAR["cloth"] else "")
     c1 = tuple(min(a * b, 0.9) for a, b in zip(k["cloth"], CLOTHS[VAR["cloth"]]))
     L = dict(go.adornos.LEATHER, **dict(cl.GRAIN, grain=5.5, nor=1.6, rough=(0.55, 0.92)))
@@ -122,8 +138,8 @@ def mats(_set=None):
         return pp.pbr_mat("placas_" + n + tag, dict(pp.SOFT["acero"], col=col, rough=rough, nor=0.8, maps=steel_maps("placas_" + n + tag, col, rough)))
 
     def cloth(n, col, src, rep=4.0, nor=1.4, t=tag, grain=4.0):
-        return pp.pbr_mat("placas_" + n + t, dict(at.DECOR_BORDE, col=col, emit=0.0, src=src, rep=rep, nor=nor, mix=0.7, grain=grain, rough=(0.72, 1.0)), sheen=0.25 if LOOK == "Comun" else 0.03)
-    return [pp.pbr_mat("placas_cuero" + tag, dict(L, col=k["leather"])),
+        return pp.pbr_mat("placas_" + n + t, dict(at.DECOR_BORDE, col=col, emit=0.0, src=src, rep=rep, nor=nor, mix=0.7, grain=grain, rough=(0.72, 1.0)), sheen=0.25 if not tag else 0.03)
+    M = [pp.pbr_mat("placas_cuero" + tag, dict(L, col=k["leather"])),
             pp.pbr_mat("placas_ribete" + tag, dict(L, col=tuple(c * 0.50 for c in k["leather"]), nor=1.2, mix=0.5)),
             st("acero", k["steel"], k["rough"]),
             st("hebilla", (0.36, 0.34, 0.31) if LOOK == "Comun" else k["gold"], (0.35, 0.60)),
@@ -134,6 +150,7 @@ def mats(_set=None):
             cloth("tela", c1, k["src"], t=ctag),
             st("borde", k["edge"], k["erough"]),
             cloth("acolchado", k["pad"], "rough_linen", 5.0, 1.2)]
+    return M if LOOK != "Juego" else M + [M[DARK], M[GOLD], M[STEEL], M[EDGE], M[GOLD]]
 
 
 # ------------------------------------------------------------------ the body, measured in each shape
@@ -815,18 +832,17 @@ def cuirass_back(M, S):
 def cuirass_breast(M, S):
     G = breast_grid(S)
     N = plate(M, G, S.mid(G), bead=0.0024, sides="rtl", lining=3)
-    ink = GOLD if LOOKS[LOOK]["engraved"] else DARK
-    groove(M, G, N, np.linspace(0.05, 0.95, 70), np.full(70, 0.79), 0.0011, 0.0004, ink)
+    groove(M, G, N, np.linspace(0.05, 0.95, 70), np.full(70, 0.79), 0.0011, 0.0004, ink())
     if LOOKS[LOOK]["engraved"]:
         for s in (1, -1):
             scroll(M, G, N, 0.5 + s * 0.175, 0.80, s * 0.085, 0.16)
-            groove(M, G, N, 0.5 + s * np.linspace(0.012, 0.30, 40), 0.915 - 0.03 * np.sin(np.linspace(0, math.pi, 40)), 0.0011, 0.0008, GOLD)
+            groove(M, G, N, 0.5 + s * np.linspace(0.012, 0.30, 40), 0.915 - 0.03 * np.sin(np.linspace(0, math.pi, 40)), 0.0011, 0.0008, gold())
 
 
 def cuirass_plackart(M, S):
     G = plack_grid(S)
     N = plate(M, G, S.mid(G), bead=0.0023, lining=3)
-    rivet(M, at_grid(G, 0.5, 0.90), unit(at_grid(N, 0.5, 0.90)), GOLD if LOOKS[LOOK]["engraved"] else EDGE, r=0.0058, h=0.0040, m=12)
+    rivet(M, at_grid(G, 0.5, 0.90), unit(at_grid(N, 0.5, 0.90)), knob(), r=0.0058, h=0.0040, m=12)
     for s in (1, -1):
         for v in (0.30, 0.78):
             rivet(M, at_grid(G, 0.5 + s * 0.455, v), unit(at_grid(N, 0.5 + s * 0.455, v)))
@@ -844,17 +860,17 @@ def cuirass_plackart(M, S):
             buckle(M, P[3], Q[3], P[4] - P[2], 0.014, 0.017, r=0.0014, z=0.0026)
 
 
-def scroll(M, G, N, u, v, du, dv, mat=GOLD):
+def scroll(M, G, N, u, v, du, dv):
     """An S scroll inlaid on a plate: two spirals turned half round from each other, and two leaves."""
     k = np.linspace(0, 1, 30)
     a = -0.5 * math.pi + 3.1 * math.pi * k
     r = 1 - 0.86 * k ** 0.85
     x, y = r * np.cos(a), 1 + r * np.sin(a)       # from (0, 0), curling up
     X, Y = np.concatenate([-x[::-1], x[1:]]), np.concatenate([-y[::-1], y[1:]])
-    groove(M, G, N, u + du * 0.36 * X + du * 0.16 * Y, v + dv * 0.36 * Y, 0.0017, 0.0010, mat)
+    groove(M, G, N, u + du * 0.36 * X + du * 0.16 * Y, v + dv * 0.36 * Y, 0.0017, 0.0010, gold())
     for s in (1, -1):
         q = np.linspace(0, 1, 14)
-        groove(M, G, N, u + s * du * (0.50 * q - 0.30 * q ** 2), v + s * dv * (-0.10 - 0.55 * q), 0.0019, 0.0008, mat)
+        groove(M, G, N, u + s * du * (0.50 * q - 0.30 * q ** 2), v + s * dv * (-0.10 - 0.55 * q), 0.0019, 0.0008, gold())
 
 
 def cut_arming(C):
@@ -875,7 +891,7 @@ def arming(C, skin, NP):
 def arming_hem(M, S, side=1):
     """Padded hem under the cuirass: its lower edge is finished when nothing is worn below."""
     us = np.linspace(-math.pi, math.pi, 65)[:-1]
-    G = torso_grid(S, us, np.array((0, 0.06, 0.5, 1.0)), lambda t: 1.040 + 0 * t, lambda t: 1.112 + 0 * t, lambda t, z, v: 0.0040 + 0 * t)
+    G = torso_grid(S, us, np.array((0, 0.06, 0.5, 1.0)), lambda t: (1.040 if LOOK != "Juego" else 1.012) + 0 * t, lambda t: 1.112 + 0 * t, lambda t, z, v: 0.0040 + 0 * t)
     plate(M, G, S.mid(G), th=0.0016, mat=PAD, bead=0.0016, sides="b", closed=True, lining=2, edge=TRIM)
 
 
@@ -1000,7 +1016,7 @@ def pauldrons(K, skin):
                         for x, d in ((0.27, 0.13), (0.73, -0.13)):
                             scroll(M, G, N, x, 0.62, d, 0.25)
                 elif LOOKS[LOOK]["engraved"]:
-                    groove(M, G, N, np.linspace(0.08, 0.92, 50), np.full(50, 0.74), 0.0010, 0.0008, GOLD)
+                    groove(M, G, N, np.linspace(0.08, 0.92, 50), np.full(50, 0.74), 0.0010, 0.0008, gold())
                 return M.out()
 
             def rest(S, k=k, side=side, build=build, share=share):
@@ -1077,7 +1093,7 @@ def couter(M, S, side):
     G = limb_grid(S, "farm", aa, rowsv(11, 0.07), lambda a: 0.005 - half(a), lambda a: 0.005 + half(a) * 0.92,
                   lambda a, s, v: 0.0185 - 0.0015 * x(a) + 0.0032 * tent(v - 0.5, 0.16))
     N = plate(M, G, S.axis("farm", G), bead=0.0020, lining=99)
-    rivet(M, at_grid(G, 0.13, 0.5), unit(at_grid(N, 0.13, 0.5)), GOLD if LOOKS[LOOK]["engraved"] else EDGE, r=0.0062, h=0.0040, m=12)
+    rivet(M, at_grid(G, 0.13, 0.5), unit(at_grid(N, 0.13, 0.5)), knob(), r=0.0062, h=0.0040, m=12)
     strap_round(M, S, "farm", 0.005, a1 - 0.15, 2 * math.pi + ELBOW_A - 1.22, lambda a: np.interp(a, (a1 - 0.15, a1 + 0.2, 2 * math.pi + ELBOW_A - 1.5, 2 * math.pi + ELBOW_A - 1.22),
                                                                                          (0.0150, 0.0050, 0.0050, 0.0110)), at=0.5, w=0.011)
 
@@ -1364,9 +1380,13 @@ def skirt_hem(t):
     return lerp(f - 0.012 * sst(0.6, 1.5, np.abs(t)), b, sst(1.75, 3.00, np.abs(t)))
 
 
+SK_FRONT, SK_BACK = 0.40, 0.35
+SK_ROWS = 9     # the game's: the grid as it is, for Cloth to bend
+
+
 def skirt(M, S, side):
     us = np.linspace(-math.pi, math.pi, 145)[:-1]
-    vs = np.concatenate([np.linspace(0, 0.80, 7), [0.915, 1.0]])
+    vs = np.concatenate([np.linspace(0, 0.80, SK_ROWS if LOOK == "Juego" else 7), [0.915, 1.0]])
     n = len(vs) + 3
     t = np.repeat(us[:, None], n, 1)
     z = np.concatenate([np.repeat([[SK_BAND, SK_BAND - 0.004, SK_TOP + 0.003]], 144, 0), SK_TOP + (skirt_hem(us)[:, None] - SK_TOP) * vs], 1)
@@ -1374,7 +1394,8 @@ def skirt(M, S, side):
     N, ok = normals(G, S.mid(G), True)
     band = lambda Fs: [(q, CLOTH2 if min(k % n for k in q) >= n - 2 or max(k % n for k in q) <= 2 else m) for q, m in Fs]     # noqa: E731
     M.add(G, band(quads(144, n, CLOTH, True, not ok)))
-    M.add(G - N * 0.0011, [(q, CLOTH) for q, m in quads(144, n, CLOTH, True, ok)])
+    if LOOK != "Juego":     # (on Cloth: one layer, seen from both sides)
+        M.add(G - N * 0.0011, [(q, CLOTH) for q, m in quads(144, n, CLOTH, True, ok)])
 
 
 def skirt_trim(M, S, side):
@@ -1399,6 +1420,8 @@ def skirt_w(K):
         g = {n: sk.groups.index(n) for n in ("Hips", "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg")}
         W = np.zeros((len(V), len(sk.groups)))
         s = thigh_share(V[:, 2])
+        if LOOK == "Juego":     # behind it hangs from the hips and Cloth does the rest (HeavyArmour.HangBackFromHips: on both thighs a run bunched the tail)
+            s = s * lerp(1.0, SK_BACK, sst(1.75, 2.5, np.abs(np.arctan2(V[:, 0], -V[:, 1]))))
         L = sst(-0.025, 0.025, V[:, 0])
         low = 0.4 * sst(0.10, -0.02, V[:, 2] - BONE["LowerLeg"][2]) * sst(1.6, 2.2, np.abs(np.arctan2(V[:, 0], -V[:, 1])))      # the tail goes back with the calf
         W[:, g["Hips"]] = 1 - s
@@ -1407,7 +1430,7 @@ def skirt_w(K):
         A = cl.nearest_weights(sk, sk.P0, V)
         A[:, [i for i in range(len(sk.groups)) if i not in list(g.values())[:3]]] = 0
         A /= np.maximum(A.sum(1), 1e-6)[:, None]
-        A = A.reshape(2, 144, -1, len(sk.groups))
+        A = A.reshape(1 if LOOK == "Juego" else 2, 144, -1, len(sk.groups))
         for _ in range(5):
             A = 0.5 * A + 0.25 * (np.roll(A, 1, 1) + np.roll(A, -1, 1))
         k = (sst(0.80, 0.88, V[:, 2]) * sst(1.7, 2.3, np.abs(np.arctan2(V[:, 0], -V[:, 1]))))[:, None]      # in front and at the sides it moves as the tassets do
@@ -1448,7 +1471,7 @@ def tasset(name, k):
                 buckle(M, P[6], Q[6], P[7] - P[5], 0.015, 0.019, r=0.0015, z=0.0028)
         if last:
             q = np.linspace(0.10, 0.90, 24)
-            groove(M, G, N, q, 0.16 + 0.10 * np.abs(2 * q - 1) ** 2, 0.0010, 0.0005, GOLD if LOOKS[LOOK]["engraved"] else DARK)
+            groove(M, G, N, q, 0.16 + 0.10 * np.abs(2 * q - 1) ** 2, 0.0010, 0.0005, ink())
         if LOOKS[LOOK]["engraved"] and last:
             for s in (1, -1):
                 scroll(M, G, N, 0.5 + s * 0.16, 0.50, s * 0.16, 0.26)
@@ -1480,7 +1503,10 @@ def skirt_piece(C, body, rig, skin, keys):
     ghost = go.Ghost(skin)
     K = Kit(ghost)
     V0 = made(skirt)(K.S0)[0]
-    K.add(made(skirt), skirt_w(K), 100, sst(0.05, 1.0, (SK_TOP - 0.05 - V0[:, 2]) / 0.25))
+    free = sst(0.05, 1.0, (SK_TOP - 0.05 - V0[:, 2]) / 0.25)
+    if LOOK == "Juego":     # under the tassets, in front and at the sides, half as free as the tail
+        free = free * lerp(SK_FRONT, 1.0, sst(1.75, 2.4, np.abs(np.arctan2(V0[:, 0], -V0[:, 1]))))
+    K.add(made(skirt), skirt_w(K), 100, free)
     K.add(made(skirt_trim), skin_w(K, ("Hips",)))
     return piece("skirt", body, rig, skin, [ghost], [K], keys)
 
@@ -1582,7 +1608,7 @@ def cuisse(M, S, side):
     G = limb_grid(S, "thigh", aa, np.concatenate([[0, 0.03], np.linspace(0.10, 0.92, 12), [1.0]]), up, lambda a: 0.895 + 0 * a,
                   lambda a, s, v: 0.0078 + 0.0040 * (1 - sst(0, 0.16, v)) ** 1.5 + 0.0030 * tent(a - FR, 0.22) * sst(0.06, 0.25, v) + 0.0012 * np.clip(sst(0.10, 0.12, v) - sst(0.19, 0.21, v), 0, 1))
     N = plate(M, G, S.axis("thigh", G), bead=0.0022, sides="blr", lining=3)
-    groove(M, G, N, np.linspace(0.06, 0.94, 40), np.full(40, 0.245), 0.0010, 0.0005, GOLD if LOOKS[LOOK]["engraved"] else DARK)
+    groove(M, G, N, np.linspace(0.06, 0.94, 40), np.full(40, 0.245), 0.0010, 0.0005, ink())
     for s in (0.68, 0.81):
         strap_round(M, S, "thigh", s, c + w - 0.14, c - w + 2 * math.pi + 0.14, lambda a: np.interp(a, (c + w - 0.14, c + w + 0.25, c - w + 2 * math.pi - 0.25, c - w + 2 * math.pi + 0.14), (0.0082, 0.0042, 0.0042, 0.0082)),
                     w=0.015, at=0.86)
@@ -1607,7 +1633,7 @@ def knee(M, S, side):
     G = limb_grid(S, "shin", aa, rowsv(11, 0.07), lambda a: -0.012 - h(a), lambda a: -0.012 + h(a) * 0.95,
                   lambda a, s, v: 0.0208 - 0.0050 * x(a) + 0.0036 * tent(v - 0.5, 0.15))
     N = plate(M, G, S.axis("shin", G), bead=0.0021, lining=99)
-    rivet(M, at_grid(G, 0.87, 0.5), unit(at_grid(N, 0.87, 0.5)), GOLD if LOOKS[LOOK]["engraved"] else EDGE, r=0.0068, h=0.0044, m=12)
+    rivet(M, at_grid(G, 0.87, 0.5), unit(at_grid(N, 0.87, 0.5)), knob(), r=0.0068, h=0.0044, m=12)
 
 
 def knee_lames(up, k):
@@ -1832,7 +1858,7 @@ def helm(M, S, side):
         G3 = head_grid(S, us3, rowsv(13, 0.05), lo, lambda t: (2 - 5 * y(t)) * D2, lambda t, e, v: 0.0090 + 0.0055 * v + 0.0022 * soft(y(t) - 0.46, 0.16) * sst(1.0, 0.8, v))
         N3 = plate(M, G3, HC * np.ones_like(G3), th=0.0023, bead=0.0020, sides="brl", lining=99)
         rivet(M, at_grid(G3, 0.5, 0.16), unit(at_grid(N3, 0.5, 0.16)), r=0.0042)
-        groove(M, G3, N3, 0.5 + 0.34 * np.cos(np.linspace(math.pi, 2 * math.pi, 24)), 0.50 + 0.36 * np.sin(np.linspace(math.pi, 2 * math.pi, 24)), 0.0010, 0.0006, GOLD if look["engraved"] else DARK)
+        groove(M, G3, N3, 0.5 + 0.34 * np.cos(np.linspace(math.pi, 2 * math.pi, 24)), 0.50 + 0.36 * np.sin(np.linspace(math.pi, 2 * math.pi, 24)), 0.0010, 0.0006, ink())
     # the visor, lifted: a prow over the brow, narrowing to its pivots
     w = 1.30
     us4 = cols(-w, w, 45, (0.0,), 0.35)
@@ -1851,10 +1877,10 @@ def helm(M, S, side):
             a = np.interp((0.12 + 0.085 * i) * s, us4, np.linspace(0, 1, 45))
             groove(M, G4, N4, np.full(6, a), np.linspace(0.58, 0.72, 6), 0.0013, 0.0004, DARK)
         p = on_head(S, np.array([1.33 * s]), np.array([2.5 * D2]), np.array([E_HAIR + 0.0040]))[0]      # pivot
-        M.add(*go.disc(p - unit(p - HC) * 0.002, unit(p - HC), ((0.0150, 0), (0.0150, 0.0060), (0.0130, 0.0078), (0.0100, 0.0070), (0.0060, 0.0105), (0.0020, 0.0118)), 20, GOLD if look["engraved"] else EDGE))
+        M.add(*go.disc(p - unit(p - HC) * 0.002, unit(p - HC), ((0.0150, 0), (0.0150, 0.0060), (0.0130, 0.0078), (0.0100, 0.0070), (0.0060, 0.0105), (0.0020, 0.0118)), 20, knob()))
         if look["engraved"]:
             scroll(M, G4, N4, 0.5 + 0.22 * s, 0.22, 0.10 * s, 0.10)
-            groove(M, G4, N4, 0.5 + s * np.linspace(0.015, 0.44, 40), np.full(40, 0.10), 0.0011, 0.0008, GOLD)
+            groove(M, G4, N4, 0.5 + s * np.linspace(0.015, 0.44, 40), np.full(40, 0.10), 0.0011, 0.0008, gold())
         if look["wings"]:       # three feathers of plate on each pivot
             for k in range(3):
                 feather(M, S, s, k)
@@ -1873,8 +1899,9 @@ def feather(M, S, s, k):
         for j, v in enumerate(vs):
             ww = wd * (0.45 + 0.75 * math.sin(math.pi * (0.10 + 0.62 * v))) * (1 - v ** 5 * 0.93)
             G[i, j] = b + d * (L * v) + c * (u * ww) * s + n * (0.020 * v ** 2 + 0.0030 * (1 - u * u)) + d * (-0.010 * abs(u) * v ** 3)
-    N = plate(M, G, G - n * 0.05, th=0.0022, bead=0.0016, lining=99)
-    groove(M, G, N, np.full(16, 0.5), np.linspace(0.06, 0.92, 16), 0.0010, 0.0008, GOLD)
+    game = LOOK == "Juego"
+    N = plate(M, G, G - n * 0.05, th=0.0022, mat=WING if game else STEEL, bead=0.0016, lining=99, edge=WING_EDGE if game else EDGE)
+    groove(M, G, N, np.full(16, 0.5), np.linspace(0.06, 0.92, 16), 0.0010, 0.0008, gold(WING_ADORN))
 
 
 def head(C, body, rig, skin, keys):
@@ -1910,16 +1937,30 @@ def poses():
     return P
 
 
+def loose(ob):
+    """Without the ghost's vertices (malla_ligera drops the others')."""
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    for v in [v for v in bm.verts if not v.link_faces]:
+        bm.verts.remove(v)
+    bm.to_mesh(ob.data)
+    bm.free()
+
+
 def lighten(built, rig):
     """Fewer triangles; the shading stays the dense plates' (their vertex normals travel with the vertices)."""
     P = poses()
     tot = [0, 0]
     small, ml.SMALL = ml.SMALL, 24
     for s, ob in built.items():
+        if LOOK == "Juego" and s == "skirt":
+            loose(ob)
+            continue
+        more = sum(len(p.vertices) - 2 for p in ob.data.polygons if p.material_index >= ADORN)
         n = np.array([v.normal for v in ob.data.vertices])
         a = ob.data.attributes.get("n_pelo") or ob.data.attributes.new("n_pelo", "FLOAT_VECTOR", "POINT")
         a.data.foreach_set("vector", n.ravel())
-        r = ml.lighten(ob, ml.shapes_of(ob, rig, (P["guardia"], P["sentada"]), cj.BUST + ("Weight_Heavy", "Weight_Thin")), TRIS[s], cap=CAP[s])
+        r = ml.lighten(ob, ml.shapes_of(ob, rig, (P["guardia"], P["sentada"]), cj.BUST + ("Weight_Heavy", "Weight_Thin")), TRIS[s] + more, cap=CAP[s])
         go.fur_normals(ob)
         ob.data.attributes.remove(ob.data.attributes["n_pelo"])
         tot = [tot[0] + r[0], tot[1] + r[1]]
@@ -2045,10 +2086,93 @@ def measure(body, rig, skin, obs, C):
 BUILD = dict(chest=chest, head=head, arms=arms, skirt=skirt_piece, legs=legs, feet=feet)
 
 
+def settle_keys(ob, null):
+    """What the layers' smoothing adds to every key but the basis (luchador_grulla.settle_keys): null is a key that does not touch the piece.
+    Keys that move nothing go."""
+    me = ob.data
+    n, kb = len(me.vertices), me.shape_keys.key_blocks
+
+    def get(k):
+        a = np.empty(3 * n)
+        k.data.foreach_get("co", a)
+        return a.reshape(-1, 3)
+    X0 = get(kb[0])
+    N = get(kb[null]) - X0
+    gone = []
+    for k in list(kb)[1:]:
+        D = get(k) - X0 - N
+        k.data.foreach_set("co", (X0 + D).ravel())
+        if np.linalg.norm(D, axis=1).max() < 0.00015:
+            gone.append(k.name)
+    for name in gone:
+        ob.shape_key_remove(kb[name])
+    print("CLAVES %s: lo comun a todas, %.1f mm; quedan %d: %s (fuera: %s)" % (ob.name, np.linalg.norm(N, axis=1).max() * 1000, len(kb) - 1, " ".join(k.name for k in kb), " ".join(gone)))
+
+
+GREY = (0.73,) * 3      # the game's maps: under half in linear, where unity_maps only multiplies; Unity's tint over it is the rarity's colour
+GAME = os.environ.get("GAME_OUT") or os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "Juego", "Assets", "Resources", "Armaduras"))
+PLAIN = {LEATHER: "placas_cuero", TRIM: "placas_cuero_ribete", STEEL: "placas_acero", BUCKLE: "placas_acero_hebilla", MAIL: "placas_malla", CLOTH2: "placas_lienzo_ribete",
+         GOLD: "placas_acero_bronce", DARK: "placas_acero_oscuro", CLOTH: "placas_tela", EDGE: "placas_acero_borde", PAD: "placas_lienzo", INK: "placas_acero_tinta",
+         ADORN: "placas_acero_adorno", WING: "placas_acero_ala", WING_EDGE: "placas_acero_ala_borde", WING_ADORN: "placas_acero_ala_adorno"}
+OWN_MAPS = (LEATHER, STEEL, MAIL, CLOTH, PAD)       # the others take these (ArmourImport's prefix match)
+
+
+def export_maps():
+    import shutil
+    global LOOK
+    tex = os.path.join(GAME, "texturas")
+    LOOK = "Gris"
+    LOOKS[LOOK] = dict(LOOKS["Juego"], **{k: GREY for k in ("steel", "edge", "gold", "cloth", "cloth2", "leather", "pad")})
+    M = mats()
+    for i in OWN_MAPS:
+        for n in M[i].node_tree.nodes:
+            if n.type == "TEX_IMAGE" and n.image:
+                p = bpy.path.abspath(n.image.filepath)
+                shutil.copyfile(p, os.path.join(tex, "%s_%s.png" % (PLAIN[i], p[:-4].split("_")[-1])))
+    for m in M:
+        print("MAPA %s: rep %s normal %s" % (m.name, [round(n.inputs["Scale"].default_value[0], 2) for n in m.node_tree.nodes if n.type == "MAPPING"],
+                                             [round(n.inputs["Strength"].default_value, 2) for n in m.node_tree.nodes if n.type == "NORMAL_MAP"]))
+
+
+def export():
+    """placas_<x>_caballero_f.fbx: one per slot, each material a name of PLAIN's, the rarities' ornaments last."""
+    import shutil
+    import gotica_casco as gc
+    for s in SLOTS:
+        bpy.ops.wm.open_mainfile(filepath=KIT.replace(".blend", "_juego0.blend"))
+        ob, name = bpy.data.objects["placas_%s_f_caballero" % NAMES[s]], "placas_%s_caballero_f" % NAMES[s]
+        rig = ob.find_armature()
+        for o in [o for o in bpy.data.objects if o.type == "MESH" and o != ob]:
+            bpy.data.objects.remove(o)
+        me = ob.data
+        ob.name = me.name = name
+        assert len(me.materials) == len(PLAIN), (s, [m.name for m in me.materials])
+        for m in bpy.data.materials:
+            m.name = "vieja_" + m.name
+        for i in range(len(me.materials)):
+            me.materials[i] = bpy.data.materials.new(PLAIN[i])
+        if me.shape_keys:
+            me.vertices.foreach_set("co", [c for k in me.shape_keys.reference_key.data for c in k.co])
+            for k in me.shape_keys.key_blocks:
+                k.value = 0.0
+        me.update()
+        used = {q.material_index for q in me.polygons}
+        for i in reversed(range(len(me.materials))):       # no slot without faces (Unity makes a material of each)
+            if i not in used:
+                me.materials.pop(index=i)
+        me.calc_loop_triangles()
+        print("EXPORTADO %s: %d triangulos, %d vertices, %d claves, %s" % (name, len(me.loop_triangles), len(me.vertices), len(me.shape_keys.key_blocks) - 1 if me.shape_keys else 0, [m.name for m in me.materials]))
+        fbx = os.path.join(ap.OUT, name + ".fbx")
+        gc.export(rig, [ob], fbx)
+        shutil.copyfile(fbx, os.path.join(GAME, name + ".fbx"))
+
+
 def finish(built, body, rig, skin, light=True):
     if light:
         lighten(built, rig)
     for s, ob in built.items():
+        if LOOK == "Juego" and ob.data.shape_keys:
+            settle_keys(ob, "Thighs_Thin" if s == "chest" else "Jaw_Wide")
         if s == "chest":
             fl.knee_keys(ob, rig, skip_mat=("placas_malla", "placas_ribete"), prefix="Elbow_")
         if s == "legs":
@@ -2065,8 +2189,13 @@ def main(args):
     VAR = variant(seed)
     which = [a[5:] for a in args if a.startswith("foto=")]
     px = next((int(a[3:]) for a in args if a.startswith("px=")), 1400)
-    cl.RARITY = LOOK
+    cl.RARITY = "Comun" if LOOK == "Juego" else LOOK
     kit = KIT if LOOK == "Comun" and not seed else KIT.replace(".blend", "_%s%d.blend" % (LOOK.lower(), seed))
+    if "export" in args:
+        if "nofbx" not in args:
+            export()
+        pg.open_sex("f")
+        return export_maps()
     if "vieja" in args:
         return old_kit(px)
     if "solohoja" in args or "solomedir" in args:
@@ -2085,7 +2214,7 @@ def main(args):
     skin = bf.Skin(body)
     C = cl.Ctx(skin, rig, "f")
     prepare(rig, skin, C)
-    keys = False if "nokeys" in args else list(BODY["b35"]) if "k35" in args else [k.name for k in body.data.shape_keys.key_blocks if k.name.startswith("Bust") or k.name in KEYS]
+    keys = False if "nokeys" in args else [k.name for k in body.data.shape_keys.key_blocks[1:] if not k.name.startswith(cj.NO_KEYS)] if LOOK == "Juego" else list(BODY["b35"]) if "k35" in args else [k.name for k in body.data.shape_keys.key_blocks if k.name.startswith("Bust") or k.name in KEYS]
     only = [a for a in args if a in SLOTS] or SLOTS
     built = {s: BUILD[s](C, body, rig, skin, keys) for s in SLOTS if s in only}
     finish(built, body, rig, skin, "denso" not in args)

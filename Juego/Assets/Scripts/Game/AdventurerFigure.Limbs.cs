@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using AdventurersGuild.Core;
 using UnityEngine;
 
 // Elbows and knees for the arena's goblins (the guild's people keep their straight one-piece limbs). Rig() cuts the arm and
@@ -152,9 +153,8 @@ public partial class AdventurerFigure
     // The fist closes on the shield's grip and the board is laid each frame just outside the hand and forearm: beside them,
     // facing out, as it hangs or is held ready (arm through the straps), and square in front of the knuckles in the block (the
     // centre grip behind the boss). Measured in ArmourGalleryTests.ShieldHandBehindBoard.
-    const float ShieldBackFace = 0.016f;  // m from the board's middle plane to its back (WeaponModel Shield: face 0.012, rim 0.004 further back)
+    const float ShieldBackFace = 0.016f;  // m from the board's middle plane to its back (the boards' 0.011 and the planks' relief)
     const float ShieldGap = 0.004f;       // m between the board's back and the nearest hand or forearm skin under it
-    const float ShieldCarryRaise = ArmReach - 0.42f; // figure units from the fist up the forearm to the board's middle when carried (as before)
     const float ShieldGuardWrist = 70f;   // degrees the fist is raised from hanging in the block: the forearm points ~67 deg forward of down
     const float ShieldElbowReach = 0.1f;  // m: upper-arm skin this near the elbow also keeps the board off
     const float ShieldLeanFrom = 0.02f;   // m up the forearm from the fist where the arm may lean the board out (the bracer, the elbow cop)
@@ -191,7 +191,8 @@ public partial class AdventurerFigure
     static readonly string[] FingerJoints = { "Proximal", "Intermediate", "Distal" };
 
     readonly Transform[] heldShield = new Transform[2];
-    readonly Vector3[] shieldGrip = new Vector3[2];      // the board's middle in the shield's own space (m)
+    readonly (Vector3 carry, Vector3 guard, float bar, Vector3 hole)[] shieldGrip = new (Vector3, Vector3, float, Vector3)[2]; // where the hand straps are in the shield's own space (WeaponModel.ShieldHand), how far behind the board its bar is (m), and the fist's hole in hands[i]
+    readonly bool[] armStrapped = new bool[2];            // the forearm goes through a strap: the guard lays it across the board (BraceShield)
     readonly Bounds[] shieldBox = new Bounds[2];          // the shield's extent in its own space (m)
     readonly (Transform bone, Vector3 local, bool hand)[][] shieldArm = new (Transform, Vector3, bool)[2][]; // the arm's skin, by bone
     readonly float[] shieldFrontSmooth = new float[2];
@@ -382,11 +383,12 @@ public partial class AdventurerFigure
 
     // The shield in hand i: fist closed, and the arm's skin (hand, fingers, forearm, the upper arm by the elbow) kept by bone so
     // PlaceShield can lay the board just outside it in any pose.
-    void StrapShield(int i, Transform shield, Vector3 grip, Bounds box)
+    void StrapShield(int i, Transform shield, Weapon w, Bounds box)
     {
-        CurlFist(i, true);
+        CurlFist(i, true, WeaponModel.GripOf(w)); // round the bar of the strap
         heldShield[i] = shield;
-        shieldGrip[i] = grip;
+        armStrapped[i] = WeaponModel.HasArmStrap(w);
+        shieldGrip[i] = (WeaponModel.ShieldHand(w, true), Vector3.Scale(WeaponModel.ShieldHand(w, false), new Vector3(i == 1 ? 1 : -1, 1, 1)), WeaponModel.ShieldBar(w), FistHole(i));
         shieldBox[i] = box;
         string side = i == 0 ? "Right" : "Left";
         var elbow = lowerArmBones[i] != null ? lowerArmBones[i].position : Vector3.zero;
@@ -433,13 +435,22 @@ public partial class AdventurerFigure
         var outward = Vector3.ProjectOnPlane(body.rotation * (ShieldWant(i) * Vector3.back), along).normalized;
         var ahead = Vector3.ProjectOnPlane(body.forward, Vector3.up).normalized;
         float w = shieldFrontSmooth[i];
+        if (armStrapped[i]) ahead = Vector3.ProjectOnPlane(ahead, along).normalized; // flat on the forearm across it
         var n = Vector3.Slerp(outward, ahead, w).normalized; // the board's face
         var up = Vector3.ProjectOnPlane(Vector3.Slerp(along, Vector3.up, w), n).normalized;
+        LayBoard(i, t, n, up, Vector3.Lerp(shieldGrip[i].carry, shieldGrip[i].guard, w)); // the hand under the board's middle, or beside it
+        if (clips != null && clips.Falling) LayShield(t, shieldBox[i], along, hands[i].position);
+        FitStraps(i, t);
+    }
+
+    // The board of shield t on arm i, its face along n and its top along up, the place `grip` of it (its own space) at the fist.
+    void LayBoard(int i, Transform t, Vector3 n, Vector3 up, Vector3 grip)
+    {
         var rot = Quaternion.LookRotation(-n, up); // the shield's front is its -z
-        var anchor = hands[i].position + along * (ShieldCarryRaise * scale * (1 - w));
+        var anchor = hands[i].position;
         var right = rot * Vector3.right;
         var box = shieldBox[i];
-        Vector2 off = (Vector2)(box.center - shieldGrip[i]);
+        Vector2 off = (Vector2)(box.center - grip);
         var fist = hands[i].position;
         // The board's back as a line h = a + b v over the arm under it (h out along n, v up from the fist): through the fist's
         // outer side, leaning out (b) just enough to clear the bracer and elbow, then pushed out (a) past anything still in it.
@@ -462,13 +473,78 @@ public partial class AdventurerFigure
         b = Mathf.Min(b, Mathf.Tan(ShieldMaxLean * Mathf.Deg2Rad));
         for (int k = 0; k < arm.Length; k++)
             if (under[k]) a = Mathf.Max(a, hv[k].x - b * hv[k].y);
+        // No nearer than leaves the bar of the strap in the fist's hole.
+        a = Mathf.Max(a, Vector3.Dot(hands[i].TransformPoint(shieldGrip[i].hole) - fist, n) + shieldGrip[i].bar - ShieldBackFace - ShieldGap);
         var lean = Quaternion.FromToRotation(up, (up + b * n).normalized); // the board's top leans out by atan(b)
         var nl = lean * n;
         rot = lean * rot;
         float rise = Vector3.Dot(anchor - fist, up);
         var back = fist + up * rise + n * (a + b * rise); // on the board's back line, level with the board's middle
-        t.SetPositionAndRotation(back + nl * (ShieldBackFace + ShieldGap) - rot * shieldGrip[i], rot);
-        if (clips != null && clips.Falling) LayShield(t, box, along, fist);
+        t.SetPositionAndRotation(back + nl * (ShieldBackFace + ShieldGap) - rot * grip, rot);
+    }
+
+    // The shield the first-person rig holds, on the real arm (FirstPersonBody): flat on the forearm that goes through its strap,
+    // or facing where the rig keyed it (a fist on a bar), and its straps fitted.
+    public void HoldBoard(int i, Transform t, Vector3 facing)
+    {
+        if (!t || shieldArm[i] == null || lowerArmBones[i] == null || handBones[i] == null) return;
+        var n = facing;
+        if (armStrapped[i])
+        {
+            var along = (lowerArmBones[i].position - handBones[i].position).normalized;
+            n = Vector3.Cross(along, hands[i].rotation * Vector3.forward);
+            if (Vector3.Dot(n, facing) < 0) n = -n;
+        }
+        n.Normalize();
+        LayBoard(i, t, n, Vector3.ProjectOnPlane(Vector3.up, n).normalized, shieldGrip[i].guard);
+        FitStraps(i, t);
+    }
+
+    // The straps of a shield on arm i where that arm is: the bar through the fist's hole, the loop round the forearm over its
+    // skin and its bracer.
+    void FitStraps(int i, Transform shield)
+    {
+        if (!shield || shieldArm[i] == null || lowerArmBones[i] == null || handBones[i] == null) return;
+        if (strapsOf[i].shield != shield) strapsOf[i] = (shield, shield.GetComponentInChildren<ShieldStraps>());
+        var straps = strapsOf[i].straps;
+        if (!straps) return;
+        straps.Fit(FistWorld(i), hands[i].rotation * Vector3.forward, handBones[i].position, lowerArmBones[i].position, out var loop, out var along);
+        float top = straps.Depth(loop) + ForearmHalf; // how far behind the board the arm under the loop comes (a bare one has few vertices)
+        foreach (var p in shieldArm[i])
+        {
+            if (p.hand) continue;
+            var at = p.bone.TransformPoint(p.local);
+            if (Mathf.Abs(Vector3.Dot(at - loop, along)) < StrapWidth) top = Mathf.Max(top, straps.Depth(at));
+        }
+        straps.FitLoop(top + StrapSlack);
+    }
+
+    readonly (Transform shield, ShieldStraps straps)[] strapsOf = new (Transform, ShieldStraps)[2];
+    const float ForearmHalf = 0.034f; // m: a bare forearm, half through
+    const float StrapWidth = 0.02f;  // m along the forearm to each side of the loop's middle where the arm is looked at
+    const float StrapSlack = 0.006f; // m the loop stands over the arm
+
+    // The guard of an arm that goes through a strap: the fist before the chest and the forearm across it, the elbow out, so
+    // that the board lies on the forearm. Shares of the arm's length from the shoulder: toward the other arm, up, forward.
+    static readonly Vector3 BraceFist = new Vector3(0.2f, -0.42f, 0.62f), BraceElbow = new Vector3(1f, -0.25f, 0.2f);
+
+    void BraceShield(int i)
+    {
+        Transform upper = upperArmBones[i], lower = lowerArmBones[i], hand = handBones[i];
+        float w = shieldFrontSmooth[i];
+        if (!armStrapped[i] || heldShield[i] == null || w < 0.01f || !upper || !lower || !hand || TryReachTurn(i, out _) || (clips != null && clips.Falling)) return;
+        var facing = body.rotation;
+        float a = Vector3.Distance(upper.position, lower.position), b = Vector3.Distance(lower.position, hand.position), outward = i == 0 ? 1 : -1;
+        var at = Vector3.Lerp(hand.position, upper.position + facing * new Vector3(-outward * BraceFist.x, BraceFist.y, BraceFist.z) * (a + b), w);
+        var (elbow, end) = TwoBoneIk.Solve(upper.position, at, facing * new Vector3(outward * BraceElbow.x, BraceElbow.y, BraceElbow.z), a, b);
+        upper.rotation = Quaternion.Slerp(upper.rotation, Quaternion.FromToRotation(lower.position - upper.position, elbow - upper.position) * upper.rotation, w);
+        lower.rotation = Quaternion.Slerp(lower.rotation, Quaternion.FromToRotation(hand.position - lower.position, end - lower.position) * lower.rotation, w);
+        // The fist straight on the forearm, its hole upright.
+        var down = (hand.position - lower.position).normalized;
+        string side = i == 0 ? "Right" : "Left";
+        hand.rotation = Quaternion.Slerp(hand.rotation, Quaternion.LookRotation(Vector3.ProjectOnPlane(Vector3.up, down), -down) * restRel[side + "Hand"], w);
+        hands[i].rotation = hand.rotation * Quaternion.Inverse(restRel[side + "Hand"]);
+        hands[i].position = hand.position + hands[i].rotation * Vector3.down * PalmOffset;
     }
 
     // Falling, the board ends flat on the floor by the fist, face up: upright beside the forearm it stood half buried.

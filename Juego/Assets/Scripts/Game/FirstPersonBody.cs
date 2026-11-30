@@ -178,7 +178,7 @@ public sealed class FirstPersonBody : MonoBehaviour
     }
 
     static bool IsHelmet(SkinnedMeshRenderer r) =>
-        HeavyArmour.IsHood(r.name) || HeavyArmour.IsHat(r.name) || r.name.IndexOf("casco", StringComparison.OrdinalIgnoreCase) >= 0 || (r.sharedMesh && r.sharedMesh.name.IndexOf("casco", StringComparison.OrdinalIgnoreCase) >= 0);
+        HeavyArmour.IsHood(r.name) || HeavyArmour.IsHat(r.name) || HeavyArmour.IsHelmetPiece(r.name) || r.name.IndexOf("casco", StringComparison.OrdinalIgnoreCase) >= 0 || (r.sharedMesh && r.sharedMesh.name.IndexOf("casco", StringComparison.OrdinalIgnoreCase) >= 0);
 
     void ShowHead()
     {
@@ -264,6 +264,15 @@ public sealed class FirstPersonBody : MonoBehaviour
         // would be left in the air.
         for (int i = 0; i < 2; i++)
         {
+            var shield = handRise[i] > 0 ? rig.HeldShield(i) : null;
+            if (shield) // the fist straight on its forearm; the board on the arm
+            {
+                var keyed = rig.Hand(i);
+                var boardFacing = -keyed.right;
+                reachMiss[i] = figure.SnapShieldArm(i, keyed.position, figure.ArmStrapped(i) ? keyed.forward : (Vector3?)null, handRise[i]);
+                figure.HoldBoard(i, shield, boardFacing);
+                continue;
+            }
             reachMiss[i] = handRise[i] > 0 ? figure.SnapReach(i, handRise[i]) : 0f;
             if (handRise[i] >= 1f) rig.Hand(i).position = figure.FistWorld(i);
         }

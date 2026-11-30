@@ -63,7 +63,7 @@ public sealed partial class FirstPersonRig : MonoBehaviour
     static Swing HeavyFrom(HeavyArc a) => a == HeavyArc.Left ? HeavyLeft : a == HeavyArc.Overhead ? HeavyOverhead : Heavy;
 
     static readonly Pose RestMain = P(0.3f, -0.34f, 0.5f, V(0.15f, 0.55f, 0.82f), V(-0.2f, -0.8f, 0.5f));
-    static readonly Pose RestShield = P(-0.48f, -0.48f, 0.55f, V(0.05f, 1, 0.05f), V(0.4f, 0, 0.92f));
+    static readonly Pose RestShield = P(-0.46f, -0.42f, 0.55f, V(0.05f, 1, 0.05f), V(0.4f, 0, 0.92f));
     static readonly Pose BlockShield = P(-0.15f, -0.32f, 0.56f, V(0, 1, 0.05f), V(1, 0, 0.15f));
     static readonly Pose BlockWeapon = P(0.22f, -0.12f, 0.44f, V(-1, 0.25f, 0.1f), V(0, 0.7f, 0.7f));
     // A staff in both hands guards with its head to the right: the left hand, lower on the shaft, stays at the left.
@@ -297,7 +297,7 @@ public sealed partial class FirstPersonRig : MonoBehaviour
         var b = Bounds(model);
         t.SetParent(hands[hand], false);
         var rotation = Quaternion.LookRotation(Vector3.right, Vector3.up); // the weapon's y along Blade, its flat side across the fist
-        var grip = w.Family == WeaponFamily.Shield ? new Vector3(0, Mathf.Max(0, w.Length / 2 - 0.55f), 0.03f) : WeaponModel.GripOf(w).Centre; // the fist on the middle of the grip
+        var grip = WeaponModel.GripOf(w).Centre; // the fist on the middle of the grip
         t.localRotation = rotation;
         t.localPosition = -(rotation * grip);
         foreach (var r in model.GetComponentsInChildren<Renderer>(true)) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
@@ -480,7 +480,11 @@ public sealed partial class FirstPersonRig : MonoBehaviour
     const float RealArmSideMax = 0.6f;      // of its distance ahead: the furthest to a side a hand with a weapon goes (wound up it left the picture)
     const float RealCrossbowSupport = 0.08f; // m ahead of the trigger hand for the hand under the stock (0.2 with the sleeves)
     // The shield's guard with the real arm: low at the left, so the board covers a corner and not the middle of the view.
-    static readonly Pose RealBlockShield = P(-0.37f, -0.49f, 0.52f, V(0, 1, 0.05f), V(1, 0, 0.15f));
+    static readonly Pose RealBlockShield = P(-0.36f, -0.39f, 0.54f, V(0, 1, 0.05f), V(1, 0, 0.15f));
+    // The same with the forearm through a strap: nearer the middle, where the forearm lies across behind the board.
+    static readonly Pose RealStrappedShield = P(-0.2f, -0.33f, 0.54f, V(0, 1, 0.05f), V(1, 0, 0.35f));
+    // A tower shield on its bar is wider than the rest: further out, so that the middle stays clear.
+    static readonly Vector3 RealTowerOut = new Vector3(-0.12f, -0.02f, 0);
     // A crossbow with the real arms is held before the chest, where the left hand reaches under its stock.
     static readonly Vector3 RealCrossbowIn = new Vector3(-0.14f, 0, 0);
 
@@ -516,6 +520,9 @@ public sealed partial class FirstPersonRig : MonoBehaviour
         if (held[hand] || loadout.MainProfile.Hands == Handedness.TwoHanded) return true;
         return loadout.IsMagic && player.Cast != null;
     }
+
+    // The shield in that hand, if it is one.
+    public Transform HeldShield(int hand) => heldWeapon[hand]?.Family == WeaponFamily.Shield ? held[hand] : null;
 
     // Whether the hand is on a round handle, which a fist can hold turned any way about it (FirstPersonBody then turns the fist
     // to its forearm); a shield's straps, a crossbow's stock or a book fix how the hand lies. A free hand: as the weapon it helps with.
@@ -600,7 +607,7 @@ public sealed partial class FirstPersonRig : MonoBehaviour
             var flick = p.ParryFlick;
             if (l.HasShield)
             {
-                var guard = (armsVisible ? BlockShield : RealBlockShield).Shifted(new Vector3(0.04f, 0.03f, 0.12f) * flick); // the parry: a quick push out
+                var guard = (armsVisible ? BlockShield : heldWeapon[1] != null && WeaponModel.HasArmStrap(heldWeapon[1]) ? RealStrappedShield : heldWeapon[1]?.Type == WeaponType.TowerShield ? RealBlockShield.Shifted(RealTowerOut) : RealBlockShield).Shifted(new Vector3(0.04f, 0.03f, 0.12f) * flick); // the parry: a quick push out
                 guard = new Pose(guard.Pos, Quaternion.AngleAxis(-25 * flick, Vector3.up) * guard.Blade, Quaternion.AngleAxis(-25 * flick, Vector3.up) * guard.Edge);
                 off = Pose.Lerp(off, guard, w);
                 main = Pose.Lerp(main, RestMain.Shifted(new Vector3(0.04f, -0.04f, -0.06f)), w);

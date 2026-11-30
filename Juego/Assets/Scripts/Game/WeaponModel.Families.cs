@@ -6,150 +6,8 @@ using static ProceduralMesh;
 // One builder per weapon family. What each Weapon shape field means per family is listed on Weapon in Core.
 public static partial class WeaponModel
 {
-    // ---------- Blades ----------
-
-    // The original sword: blade, guard, grip and pommel; one rune per effect along the blade.
-    static void Sword(Kit k)
-    {
-        var s = k.W;
-        float Offset(float t) => s.Curve * t * t; // gives the saber its curve
-        float Width(float t)
-        {
-            float tipStart = 1 - s.Tip;
-            return t < tipStart ? s.Width : s.Width * (1 - (t - tipStart) / s.Tip);
-        }
-        k.Mesh("Filo", Blade(s.Length, Width, Offset, 0.015f), Vector3.zero, k.Metal, 0.9f);
-        Hilt(k, s.HeadSize, s.HeadShape, s.GripLength, SwordGripRadius * 2, s.PommelSize, s.PommelShape);
-        for (int i = 0; i < k.Runes; i++)
-        {
-            float t = (i + 1f) / (k.Runes + 1) * (1 - s.Tip);
-            k.Rune(i, new Vector3(Offset(t), t * s.Length, 0), s.Width * 0.8f);
-        }
-    }
-
-    // Guard (bar, round bar or flattened bead), grip and pommel (gem, disc or ball), as the sword always had.
-    static void Hilt(Kit k, float guardWidth, int guardShape, float grip, float gripWidth, float pommel, int pommelShape)
-    {
-        float depth = gripWidth * 1.6f;
-        if (guardShape == 1) k.Rod("Guarda", new Vector3(-guardWidth / 2, 0, 0), new Vector3(guardWidth / 2, 0, 0), depth * 0.4f, k.Trim, 0.8f);
-        else k.Piece("Guarda", guardShape == 0 ? cube : sphere, Vector3.zero, Quaternion.identity, new Vector3(guardWidth, gripWidth * 1.15f, depth), k.Trim, 0.8f);
-        k.Rod("Mango", Vector3.zero, new Vector3(0, -grip, 0), gripWidth / 2, LeatherColor, 0f);
-        var at = new Vector3(0, -grip, 0);
-        if (pommelShape == 0) k.Piece("Pomo", cube, at, Quaternion.Euler(45, 0, 45), Vector3.one * pommel, k.Trim, 0.8f);
-        else if (pommelShape == 1) k.Disc("Pomo", at, Vector3.forward, pommel / 2, pommel * 0.35f, k.Trim, 0.8f);
-        else k.Ball("Pomo", at, Vector3.one * pommel, k.Trim, 0.8f);
-    }
-
-    static void Dagger(Kit k)
-    {
-        var d = k.W;
-        float Offset(float t) => d.Curve * t * t;
-        float Width(float t) => t < 1 - d.Tip ? d.Width * (1 - 0.25f * t) : d.Width * (1 - 0.25f * t) * (1 - (t - (1 - d.Tip)) / d.Tip);
-        k.Mesh("Filo", Blade(d.Length, Width, Offset, 0.01f), Vector3.zero, k.Metal, 0.9f);
-        if (d.HeadShape == 0) k.Box("Guarda", Vector3.zero, new Vector3(d.HeadSize, 0.018f, 0.026f), k.Trim, 0.8f);
-        else if (d.HeadShape == 1) k.Disc("Guarda", Vector3.zero, Vector3.up, d.HeadSize * 0.35f, 0.01f, k.Trim, 0.8f); // rondel
-        else
-        {
-            var s = new List<Vector3>();
-            for (int i = 0; i <= 10; i++)
-            {
-                float u = i / 10f * 2 - 1;
-                s.Add(new Vector3(u * d.HeadSize / 2, 0.02f * Mathf.Sin(u * Mathf.PI), 0));
-            }
-            k.Mesh("Guarda", Tube(s, 0.007f, 0.004f), Vector3.zero, k.Trim, 0.8f);
-        }
-        k.Rod("Mango", Vector3.zero, new Vector3(0, -d.GripLength, 0), DaggerGripRadius, LeatherColor, 0f);
-        for (int i = 1; i < 4; i++) k.Disc("Ligadura", new Vector3(0, -d.GripLength * i / 4, 0), Vector3.up, 0.0135f, 0.005f, DarkColor, 0f);
-        var at = new Vector3(0, -d.GripLength - d.PommelSize * 0.6f, 0);
-        if (d.PommelShape == 0) k.Ball("Pomo", at, Vector3.one * d.PommelSize * 1.4f, k.Trim, 0.8f);
-        else if (d.PommelShape == 1) k.Mesh("Pomo", Ring(d.PommelSize, 0.005f), at + Vector3.down * d.PommelSize * 0.4f, k.Trim, 0.8f);
-        else k.Disc("Pomo", at, Vector3.forward, d.PommelSize, 0.012f, k.Trim, 0.8f);
-        for (int i = 0; i < k.Runes; i++)
-        {
-            float t = (i + 1f) / (k.Runes + 1) * (1 - d.Tip);
-            k.Rune(i, new Vector3(Offset(t), t * d.Length, 0), d.Width * 0.6f);
-        }
-    }
-
+    // Swords, katanas, rapiers, daggers and shields: WeaponModel.Pieces.cs.
     static readonly Color[] WrapColor = { new Color(0.07f, 0.07f, 0.08f), new Color(0.1f, 0.13f, 0.32f), new Color(0.5f, 0.06f, 0.08f), new Color(0.38f, 0.24f, 0.1f) };
-
-    // Curved single blade with a short point, a round or square tsuba and the long diamond-wrapped grip.
-    static void Katana(Kit k)
-    {
-        var w = k.W;
-        float Offset(float t) => -w.Curve * t * t;
-        float Width(float t) => t < 1 - w.Tip ? w.Width * (1 - 0.2f * t) : w.Width * (1 - 0.2f * t) * Mathf.Sqrt(Mathf.Max(0, 1 - (t - (1 - w.Tip)) / w.Tip));
-        k.Mesh("Filo", Blade(w.Length, Width, Offset, 0.007f), Vector3.zero, k.Metal, 0.95f);
-        k.Box("Habaki", new Vector3(0, 0.018f, 0), new Vector3(w.Width * 1.15f, 0.03f, 0.02f), new Color(0.85f, 0.65f, 0.25f), 0.9f);
-        var tsuba = Color.Lerp(DarkColor, k.Metal, 0.35f);
-        float r = w.HeadSize;
-        if (w.HeadShape == 0) k.Disc("Tsuba", Vector3.zero, Vector3.up, r, 0.008f, tsuba, 0.7f);
-        else if (w.HeadShape == 1) k.Box("Tsuba", Vector3.zero, new Vector3(r * 1.6f, 0.008f, r * 1.6f), tsuba, 0.7f, new Vector3(0, 45, 0));
-        else for (int i = 0; i < 4; i++)
-        {
-            float a = Mathf.PI / 2 * i + Mathf.PI / 4;
-            k.Disc("Tsuba", new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)) * r * 0.45f, Vector3.up, r * 0.6f, 0.008f, tsuba, 0.7f);
-        }
-        float g = w.GripLength;
-        k.Piece("Tsuka", cylinder, new Vector3(0, -g / 2, 0), Quaternion.identity, new Vector3(0.032f, g / 2, 0.026f), new Color(0.88f, 0.86f, 0.8f), 0f);
-        var wrap = WrapColor[w.Detail];
-        int diamonds = Mathf.FloorToInt(g / 0.028f);
-        for (int i = 0; i < diamonds; i++)
-            k.Box("Ito", new Vector3(0, -0.016f - i * g / diamonds, 0), new Vector3(0.019f, 0.019f, 0.03f), wrap, 0f, new Vector3(0, 0, 45));
-        k.Piece("Kashira", w.PommelShape == 0 ? cylinder : sphere, new Vector3(0, -g, 0), Quaternion.identity, new Vector3(0.036f, w.PommelSize, 0.03f), tsuba, 0.7f);
-        for (int i = 0; i < k.Runes; i++)
-        {
-            float t = (i + 1f) / (k.Runes + 1) * 0.8f;
-            k.Rune(i, new Vector3(Offset(t), t * w.Length, 0), w.Width * 0.85f);
-        }
-    }
-
-    // Long thin blade, quillons and a cup, swept rings or shells, with a knuckle bow on the last two.
-    static void Rapier(Kit k)
-    {
-        var w = k.W;
-        float Width(float t) => t < 1 - w.Tip ? w.Width : w.Width * (1 - (t - (1 - w.Tip)) / w.Tip);
-        k.Mesh("Filo", Blade(w.Length, Width, t => 0, 0.008f), Vector3.zero, k.Metal, 0.9f);
-        float g = w.GripLength;
-        k.Rod("Gavilanes", new Vector3(-w.HeadSize / 2, 0, 0), new Vector3(w.HeadSize / 2, 0, 0), 0.006f, k.Trim, 0.85f);
-        k.Ball("Remate", new Vector3(-w.HeadSize / 2, 0, 0), Vector3.one * 0.018f, k.Trim, 0.85f);
-        k.Ball("Remate", new Vector3(w.HeadSize / 2, 0, 0), Vector3.one * 0.018f, k.Trim, 0.85f);
-        if (w.HeadShape == 0)
-            k.Mesh("Taza", Lathe(new[] { new Vector2(0.07f, -0.03f), new Vector2(0.068f, -0.005f), new Vector2(0.055f, 0.02f), new Vector2(0.03f, 0.035f), new Vector2(0.004f, 0.04f) }, 16),
-                Vector3.zero, k.Metal, 0.85f, twoSided: true);
-        else
-        {
-            if (w.HeadShape == 1)
-                for (int i = 0; i < w.Detail; i++)
-                {
-                    float y = 0.012f + 0.016f * i, r = 0.03f - 0.004f * i;
-                    k.Mesh("Anillo", Ring(r, 0.0045f), new Vector3(-r * 0.9f, y, 0), k.Trim, 0.85f);
-                    k.Mesh("Anillo", Ring(r, 0.0045f), new Vector3(r * 0.9f, y, 0), k.Trim, 0.85f);
-                }
-            else
-            {
-                k.Ball("Concha", new Vector3(-0.035f, 0.006f, 0), new Vector3(0.065f, 0.016f, 0.05f), k.Metal, 0.85f);
-                k.Ball("Concha", new Vector3(0.035f, 0.006f, 0), new Vector3(0.065f, 0.016f, 0.05f), k.Metal, 0.85f);
-            }
-            var bow = new List<Vector3>();
-            for (int i = 0; i <= 10; i++)
-            {
-                float u = i / 10f;
-                bow.Add(new Vector3(w.HeadSize / 2 * (1 - u) + 0.055f * Mathf.Sin(u * Mathf.PI) * (u < 0.5f ? 0.6f : 1), -u * (g + 0.01f), 0));
-            }
-            k.Mesh("Guardamano", Tube(bow, 0.0055f, 0.005f), Vector3.zero, k.Trim, 0.85f);
-        }
-        k.Rod("Puño", Vector3.zero, new Vector3(0, -g, 0), RapierGripRadius, DarkColor, 0.3f);
-        for (int i = 1; i < 6; i++) k.Disc("Alambre", new Vector3(0, -g * i / 6, 0), Vector3.up, 0.0145f, 0.004f, k.Trim, 0.8f);
-        var at = new Vector3(0, -g - w.PommelSize * 0.5f, 0);
-        var size = w.PommelShape == 1 ? new Vector3(w.PommelSize, w.PommelSize * 1.4f, w.PommelSize) : Vector3.one * w.PommelSize;
-        k.Piece("Pomo", w.PommelShape == 2 ? cube : sphere, at, Quaternion.Euler(0, 45, w.PommelShape == 2 ? 45 : 0), size, k.Trim, 0.85f);
-        for (int i = 0; i < k.Runes; i++)
-        {
-            float t = (i + 1f) / (k.Runes + 1) * (1 - w.Tip);
-            k.Rune(i, new Vector3(0, t * w.Length, 0), Mathf.Max(w.Width, 0.022f));
-        }
-    }
 
     // ---------- Hafted weapons ----------
 
@@ -207,7 +65,8 @@ public static partial class WeaponModel
             // A book rests by its bottom edge, near the spine (the hand beside the cover's emblem), in the hooked fingers; Radius is half its thickness.
             case WeaponFamily.Grimoire: return new Grip(new Vector3(w.Width * GrimoireHoldAcross, -w.Length * GrimoireBelow, 0), w.HeadSize * 0.5f, GripKind.Book);
             case WeaponFamily.Orb: return new Grip(Vector3.zero, OrbStemRadius, GripKind.Palm);
-            default: return new Grip(Vector3.zero, StrapGripRadius); // shields and gauntlets place themselves
+            case WeaponFamily.Shield: return new Grip(ShieldHand(w, false) + Vector3.forward * ShieldBar(w), StrapGripRadius);
+            default: return new Grip(Vector3.zero, StrapGripRadius); // gauntlets place themselves
         }
     }
 
@@ -763,87 +622,7 @@ public static partial class WeaponModel
             k.Piece("Runa", cylinder, new Vector3(0, top - 0.08f - 0.035f * i, 0), Quaternion.identity, new Vector3(w.Width * 2.6f, 0.005f, w.Width * 2.6f), k.EffectColorOf(i), 0, k.EffectColorOf(i) * RuneGlow);
     }
 
-    // ---------- Off-hand and fists ----------
-
-    static readonly Color[] Paint =
-    {
-        new Color(0.55f, 0.08f, 0.08f), new Color(0.1f, 0.18f, 0.5f), new Color(0.1f, 0.35f, 0.16f),
-        new Color(0.12f, 0.11f, 0.12f), new Color(0.85f, 0.82f, 0.74f), new Color(0.7f, 0.5f, 0.15f),
-    };
-
-    static List<Vector2> ShieldOutline(int shape, float width, float height)
-    {
-        var p = new List<Vector2>();
-        if (shape == 0)
-            for (int i = 0; i < 24; i++)
-            {
-                float a = 2 * Mathf.PI * i / 24;
-                p.Add(new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * height / 2);
-            }
-        else if (shape == 1)
-        {
-            // Heater: flat top, straight upper sides, curving into a point at the bottom.
-            p.Add(new Vector2(-width / 2, 0.45f * height));
-            p.Add(new Vector2(width / 2, 0.45f * height));
-            for (int i = 0; i <= 8; i++)
-            {
-                float u = i / 8f * Mathf.PI / 2;
-                p.Add(new Vector2(width / 2 * Mathf.Cos(u), 0.1f * height - 0.65f * height * Mathf.Sin(u)));
-            }
-            for (int i = 7; i >= 0; i--)
-            {
-                float u = i / 8f * Mathf.PI / 2;
-                p.Add(new Vector2(-width / 2 * Mathf.Cos(u), 0.1f * height - 0.65f * height * Mathf.Sin(u)));
-            }
-        }
-        else
-        {
-            // Tower: tall rectangle with an arched top.
-            p.Add(new Vector2(-width / 2, -height / 2));
-            p.Add(new Vector2(width / 2, -height / 2));
-            for (int i = 0; i <= 6; i++)
-            {
-                float u = i / 6f;
-                p.Add(new Vector2(width / 2 - u * width, height / 2 - 0.06f * height + 0.06f * height * Mathf.Sin(u * Mathf.PI)));
-            }
-        }
-        return p;
-    }
-
-    // Faces -z, toward the viewer: painted face with an emblem, boss, rim, and a grip on the back.
-    static void Shield(Kit k)
-    {
-        var w = k.W;
-        var c = new Vector3(0, Mathf.Max(0, w.Length / 2 - 0.55f), 0);
-        var outline = ShieldOutline(w.HeadShape, w.Width, w.Length);
-        int paint = (int)(w.Tip * Paint.Length) % Paint.Length;
-        var face = Paint[paint];
-        var emblem = w.Material >= 3 ? k.Metal : Paint[(paint + 4) % Paint.Length];
-        k.Mesh("Cara", Extrude(outline, 0.012f), c, face, 0.1f);
-        if (w.PommelShape == 0) k.Mesh("Canto", Extrude(outline.ConvertAll(p => p * 1.04f), 0.011f), c + Vector3.forward * 0.004f, Dim(k.Wood, 0.8f), 0f);
-        else k.Mesh("Borde", Extrude(outline.ConvertAll(p => p * 1.06f), 0.012f), c + Vector3.forward * 0.004f, k.Metal, 0.85f);
-        if (w.PommelShape == 2)
-            for (int i = 0; i < outline.Count; i += w.HeadShape == 0 ? 2 : 1)
-                k.Ball("Tachón", c + (Vector3)(outline[i] * 0.92f) + Vector3.back * 0.014f, Vector3.one * 0.02f, k.Metal, 0.85f);
-        float W = w.Width, H = w.Length, z = -0.014f;
-        if (w.Detail == 1)
-        {
-            k.Box("Emblema", c + new Vector3(0, w.HeadShape == 1 ? 0.03f * H : 0, z), new Vector3(0.13f * W, 0.8f * H, 0.004f), emblem, 0.3f);
-            k.Box("Emblema", c + new Vector3(0, w.HeadShape == 1 ? 0.18f * H : 0.05f * H, z), new Vector3(0.78f * W, 0.13f * H, 0.004f), emblem, 0.3f);
-        }
-        else if (w.Detail == 2) k.Box("Emblema", c + new Vector3(0, w.HeadShape == 1 ? 0.05f * H : 0, z), new Vector3(0.28f * W, (w.HeadShape == 0 ? 0.85f : 0.8f) * H, 0.004f), emblem, 0.3f);
-        else if (w.Detail == 3)
-            for (int side = -1; side <= 1; side += 2)
-                k.Box("Emblema", c + new Vector3(side * 0.16f * W, -0.02f * H, z), new Vector3(0.48f * W, 0.11f * H, 0.004f), emblem, 0.3f, new Vector3(0, 0, -side * 35));
-        k.Mesh("Umbo", Lathe(new[] { new Vector2(w.HeadSize, 0), new Vector2(w.HeadSize * 0.8f, w.Curve * 0.4f + 0.01f), new Vector2(w.HeadSize * 0.35f, w.Curve * 0.8f + 0.02f), new Vector2(0, w.Curve * 0.85f + 0.022f) }, 14),
-            c + Vector3.back * 0.012f, k.Metal, 0.85f, new Vector3(-90, 0, 0));
-        k.Rod("Asa", c + new Vector3(-0.06f, 0, 0.03f), c + new Vector3(0.06f, 0, 0.03f), 0.01f, LeatherColor, 0f);
-        for (int i = 0; i < k.Runes; i++)
-        {
-            float a = Mathf.PI / 2 + 2 * Mathf.PI * i / k.Runes, rr = w.HeadSize * 1.7f;
-            k.Rune(i, c + new Vector3(Mathf.Cos(a) * rr, Mathf.Sin(a) * rr, z - 0.002f), 0.024f);
-        }
-    }
+    // ---------- Fists ----------
 
     // A pair of raised fists, knuckles up and fingers toward the viewer: knuckle-dusters, plated gauntlets or claws.
     static void Gauntlets(Kit k)

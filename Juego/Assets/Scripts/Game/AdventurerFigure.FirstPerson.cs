@@ -54,13 +54,13 @@ public partial class AdventurerFigure
     // fist missed the point by centimetres. This puts the real arm bones on it: call after Tick and after the figure last moved.
     // Returns how far short of the point the wrist is left (0 within reach), in metres. weight under 1: part of the way from
     // where Tick left the arm (a hand coming into view).
-    public float SnapReach(int i, float weight = 1f)
+    public float SnapReach(int i, float weight = 1f, Vector3? bend = null)
     {
         Transform upper = upperArmBones[i], lower = lowerArmBones[i], hand = handBones[i];
         if (reachAt[i] is not Vector3 at || !upper || !lower || !hand) return 0f;
         var turn = reachTurn[i];
         var wrist = at - turn * Vector3.down * PalmOffset;
-        var (elbow, end) = TwoBoneIk.Solve(upper.position, wrist, lower.position - upper.position + Vector3.down * ElbowDownBias,
+        var (elbow, end) = TwoBoneIk.Solve(upper.position, wrist, bend ?? lower.position - upper.position + Vector3.down * ElbowDownBias,
             Vector3.Distance(upper.position, lower.position), Vector3.Distance(lower.position, hand.position));
         upper.rotation = Quaternion.Slerp(upper.rotation, Quaternion.FromToRotation(lower.position - upper.position, elbow - upper.position) * upper.rotation, weight);
         lower.rotation = Quaternion.Slerp(lower.rotation, Quaternion.FromToRotation(hand.position - lower.position, end - lower.position) * lower.rotation, weight);
@@ -69,6 +69,32 @@ public partial class AdventurerFigure
         hands[i].position = hand.position + turn * Vector3.down * PalmOffset;
         return Vector3.Distance(end, wrist);
     }
+
+    // The real arm with its fist's hole at a world point and the fist straight on the forearm, its hole upright, as a shield is
+    // held: after Tick, in place of SnapReach. forearm: which way it is wanted to run, elbow to fist (the elbow turns to it as
+    // far as the reach lets it); none: wherever Tick left the elbow.
+    public float SnapShieldArm(int i, Vector3 fist, Vector3? forearm, float weight = 1f)
+    {
+        Transform upper = upperArmBones[i], lower = lowerArmBones[i], hand = handBones[i];
+        if (!upper || !lower || !hand) return 0f;
+        float a = Vector3.Distance(upper.position, lower.position), b = Vector3.Distance(lower.position, hand.position);
+        var along = forearm ?? (fist - lower.position).normalized;
+        var turn = Quaternion.identity;
+        for (int pass = 0; pass < ShieldArmPasses; pass++) // the fist's turn follows the forearm, whose end the fist's turn moves
+        {
+            turn = Quaternion.LookRotation(Vector3.ProjectOnPlane(Vector3.up, along), -along);
+            var wrist = fist - turn * (FistOffset(i) + Vector3.down * PalmOffset);
+            var bend = forearm is Vector3 f ? wrist - f * b - upper.position : lower.position - upper.position + Vector3.down * ElbowDownBias;
+            var (elbow, end) = TwoBoneIk.Solve(upper.position, wrist, bend, a, b);
+            along = (end - elbow).normalized;
+        }
+        reachTurn[i] = turn;
+        reachAt[i] = fist - turn * FistOffset(i);
+        return SnapReach(i, weight, forearm is Vector3 want ? (Vector3?)(reachAt[i].Value - turn * Vector3.down * PalmOffset - want * b - upper.position) : null);
+    }
+
+    const int ShieldArmPasses = 4;
+    public bool ArmStrapped(int i) => armStrapped[i];
 
     // The middle of the closed fist (where the grip goes): in the world, and from the hand's own point in the hand's axes (metres).
     public Vector3 FistWorld(int i) => human != null ? hands[i].TransformPoint(FistHole(i)) : hands[i].position;

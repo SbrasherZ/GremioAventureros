@@ -174,7 +174,7 @@ public partial class GuildBootstrap
             // Cloth and Leather armour have no 3D model yet; only equipped Plate slots enable their kit pieces.
             HeavyArmour.PieceFilter = piece =>
             {
-                if (inventoryHideHelmet && piece == "casco") return false;
+                if (inventoryHideHelmet && HeavyArmour.IsHelmetPiece(piece)) return false;
                 var slot = SlotForArmourPiece(piece);
                 return slot.HasValue && IsPlateEquipped(gear, slot.Value);
             };
@@ -187,6 +187,7 @@ public partial class GuildBootstrap
                 && !(robe && (slot == GearSlot.Chest || (look.Female && slot == GearSlot.Legs))));
             civil = CranePieces(gear, look.Female, guild.PlayerClass).Concat(civil).ToArray();
             if (robe) civil = civil.Append(HeavyArmour.RobePiece).ToArray();
+            if (AdventurerFigure.SkirtUnderPlates(gear, look.Female) is string skirt) civil = civil.Append(skirt).ToArray();
             var hat = inventoryHideHelmet ? null : ClothHat(gear);
             HeavyArmour.CivilPieces = hat != null ? civil.Append(HeavyArmour.HatPiece).ToArray() : civil;
             try
@@ -217,11 +218,11 @@ public partial class GuildBootstrap
 
     internal static GearSlot? SlotForArmourPiece(string piece) => piece switch
     {
-        "casco" => GearSlot.Head,
-        "peto_placas" or "peto_media_copa" or "peto_corse" or "jubon_armar" or "camisa" or "hombreras" => GearSlot.Chest,
-        "coderas" or "brazales" => GearSlot.Hands,
-        "pantalon" or "faldar" or "faldon" or "faja" or "rodilleras" or "falda_tela" or "falda_larga" => GearSlot.Legs,
-        "grebas" or "medias" => GearSlot.Feet,
+        "casco" or HeavyArmour.KnightHelm => GearSlot.Head,
+        "peto_placas" or "peto_media_copa" or "peto_corse" or "jubon_armar" or "camisa" or "hombreras" or HeavyArmour.KnightTop => GearSlot.Chest,
+        "coderas" or "brazales" or HeavyArmour.KnightGloves => GearSlot.Hands,
+        "pantalon" or "faldar" or "faldon" or "faja" or "rodilleras" or "falda_tela" or "falda_larga" or HeavyArmour.KnightLegs => GearSlot.Legs,
+        "grebas" or "medias" or HeavyArmour.KnightBoots => GearSlot.Feet,
         _ => null,
     };
 

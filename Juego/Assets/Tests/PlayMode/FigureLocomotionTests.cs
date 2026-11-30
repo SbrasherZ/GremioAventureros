@@ -668,11 +668,12 @@ public class FigureLocomotionTests
         Rig knight = null, mage = null, bare = null;
         try
         {
+            HeavyArmour.OldWomanPlates = true; // the only heeled boots; the knight's are flat
             knight = Build(Kits.First(k => k.Label == "knight_none"), true);
             mage = Build(Kits.First(k => k.Label == "sorcerer_none"), true);
             HeavyArmour.PieceFilter = piece => piece != "grebas";
             try { bare = Build(Kits.First(k => k.Label == "knight_none"), true); }
-            finally { HeavyArmour.PieceFilter = null; }
+            finally { HeavyArmour.PieceFilter = null; HeavyArmour.OldWomanPlates = false; }
             yield return null;
             float boot = HeavyArmour.HeelBoots["grebas_f"].footDeg;
             Assert.AreEqual(-boot, knight.RestPitch[0] - mage.RestPitch[0], HeelPoseTolerance, "The plate boots should tip the foot by their heel.");
