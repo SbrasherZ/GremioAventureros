@@ -316,6 +316,7 @@ public partial class AdventurerFigure : MonoBehaviour
     System.Func<string, bool> plate; // set before Build: which pieces of the plate kit are worn (null: none, or the attire's whole kit)
     bool helmeted, wornRobe, hooded;
     GearItem hat; // set before Build: the mage's hat worn (null: none)
+    GearItem[] crane; // set before Build: a woman brawler's armour, for its colours (null: nobody's)
     const float HatTip = 0.44f; // over the Head joint (m, unscaled body)
     const float RobeSleeveReach = 0.03f;
     Armour? wornWeight; // the worn armour's weight class (null: nothing worn, by weapon as Loadout does)
@@ -326,10 +327,12 @@ public partial class AdventurerFigure : MonoBehaviour
     {
         bool woman = a.Gender == Gender.Female;
         bool Plate(GearSlot slot) => ModelOf(a.Armour[(int)slot]) == ArmourModel.PlateKit;
-        bool robe = ModelOf(a.Armour[(int)GearSlot.Chest]) == ArmourModel.Robe; // it covers the top and a woman's skirt
+        bool robe = ModelOf(a.Armour[(int)GearSlot.Chest], woman, a.Class) == ArmourModel.Robe; // it covers the top and a woman's skirt
         // A woman's leather set, piece by piece; its skirt or tail under the robe's would be Cloth under Cloth.
-        string Leather(GearSlot slot) => slot == GearSlot.Legs && robe ? null : HeavyArmour.LeatherPiece(a.Armour[(int)slot], woman);
+        string Leather(GearSlot slot) => slot == GearSlot.Legs && robe ? null
+            : HeavyArmour.CranePiece(a.Armour[(int)slot], woman, a.Class) ?? HeavyArmour.LeatherPiece(a.Armour[(int)slot], woman);
         bool Covered(GearSlot slot) => Plate(slot) || Leather(slot) != null;
+        if (woman && a.Class == AdventurerClass.Brawler) crane = a.Armour;
         var uniform = SchoolUniform(woman, new System.Random(seed ^ TuckSeedSalt).Next(2) == 0 && !Covered(GearSlot.Legs) && !robe);
         var shown = new System.Collections.Generic.List<string>();
         foreach (var slot in new[] { GearSlot.Chest, GearSlot.Legs, GearSlot.Feet, GearSlot.Hands, GearSlot.Head }) // first: the uniform's waist goes in under the corset
@@ -1162,6 +1165,7 @@ public partial class AdventurerFigure : MonoBehaviour
             if (human.Female) { GuardOut = FemaleGuardOut; ElbowFlare = FemaleElbowFlare; } // the hands clear the skirt, as the kit's
         }
         if (hat != null && armour != null) armour.DyeHat(hat);
+        if (crane != null && armour != null) armour.DyeCrane(crane, true, AdventurerClass.Brawler);
         for (int i = 0; i < 2 && human != null; i++) // every human: the clips' heel pose may need taking off
         {
             toeBones[i] = human.Bone((i == 0 ? "Right" : "Left") + "Toes");

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using AdventurersGuild.Core;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -20,7 +21,7 @@ public partial class GuildBootstrap
 
     // The Boss's body as the inventory's combat view dresses it: a Knight whose plate pieces are the ones equipped, empty hands
     // until ShowBossHands; the arena builds its own copy from this (no helmet when hideHelmet).
-    internal static AdventurerFigure BuildBossCombatFigure(Transform root, CharacterLook look, BossGear gear, bool hideHelmet = false)
+    internal static AdventurerFigure BuildBossCombatFigure(Transform root, CharacterLook look, BossGear gear, bool hideHelmet = false, AdventurerClass? cls = null)
     {
         var skin = PaletteAt(SkinPalette, look.Get("skin_color"));
         var hair = PaletteAt(HairPalette, look.Get("hair_color"));
@@ -32,11 +33,14 @@ public partial class GuildBootstrap
             return slot.HasValue && IsPlateEquipped(gear, slot.Value);
         };
         var hat = hideHelmet ? null : ClothHat(gear);
-        if (hat != null) HeavyArmour.CivilPieces = new[] { HeavyArmour.HatPiece };
+        var worn = CranePieces(gear, look.Female, cls);
+        if (hat != null) worn.Add(HeavyArmour.HatPiece);
+        if (worn.Count > 0) HeavyArmour.CivilPieces = worn.ToArray();
         try
         {
             var figure = AdventurerFigure.CreatePlayer(root, Attire.Knight, look, skin, hair, eyes);
             if (hat != null) figure.Armour.DyeHat(hat);
+            if (gear != null) figure.Armour.DyeCrane(gear.Armour, look.Female, cls);
             figure.ShowBossAccessories(gear);
             return figure;
         }
@@ -45,6 +49,15 @@ public partial class GuildBootstrap
             HeavyArmour.PieceFilter = null;
             HeavyArmour.CivilPieces = null;
         }
+    }
+
+    // A woman brawler's cloth set on the Boss, slot by slot (HeavyArmour.CranePiece).
+    static List<string> CranePieces(BossGear gear, bool woman, AdventurerClass? cls)
+    {
+        var pieces = new List<string>();
+        for (int slot = 0; gear != null && slot < gear.Armour.Length; slot++)
+            if (HeavyArmour.CranePiece(gear.Armour[slot], woman, cls) is string piece) pieces.Add(piece);
+        return pieces;
     }
 
     static GearItem ClothHat(BossGear gear) =>

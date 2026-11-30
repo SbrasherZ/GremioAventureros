@@ -241,13 +241,13 @@ public sealed partial class ArenaPlayer : MonoBehaviour
     }
 
     // The Boss's own body seen from the eyes (FirstPersonBody), made from its look and the plate it wears; the camera takes its eye height.
-    public void AttachBody(CharacterLook look, BossGear gear)
+    public void AttachBody(CharacterLook look, BossGear gear, AdventurerClass? cls = null)
     {
         if (Body) Destroy(Body.Figure.gameObject);
         var root = new GameObject("CuerpoJefe").transform;
         root.SetParent(transform, false);
         root.localPosition = new Vector3(0, AdventurerFigure.FeetBelowRoot - body.height / 2, 0); // the figure hangs 1 m below its root; the player's origin is half a body above the floor
-        var figure = GuildBootstrap.BuildBossCombatFigure(root, look, gear, hideHelmet: false);
+        var figure = GuildBootstrap.BuildBossCombatFigure(root, look, gear, hideHelmet: false, cls);
         figure.RigArms();
         Body = FirstPersonBody.Create(figure, cam, transform, Rig, () => Attacking || Cast != null || Blocking || Current == Action.Charge);
         eyeHeight = Body.EyeHeightAboveFeet;

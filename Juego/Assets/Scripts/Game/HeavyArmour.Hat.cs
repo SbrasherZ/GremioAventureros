@@ -67,11 +67,6 @@ public sealed partial class HeavyArmour
                 DestroyNow(smr.gameObject);
                 continue;
             }
-            Color Over(Color c, float grey) // a colour lighter than the grey stays its hue
-            {
-                float k = Mathf.Max(grey, c.maxColorComponent);
-                return new Color(c.r / k, c.g / k, c.b / k);
-            }
             var mats = smr.sharedMaterials;
             for (int i = 0; i < mats.Length; i++)
             {
@@ -188,6 +183,7 @@ public sealed partial class HeavyArmour
     // down whole under the brim, and so does a lock that stands out over it; the rest goes into the crown or under the brim, evened
     // along the strands; what still crosses the cloth is pulled in.
     // shortcut: a later SetHair shows the hair untucked (equip again), as TuckHair.
+    // The tucked places are kept by hairstyle, hat and head shape (TuckKey): solving them takes 16-132 ms.
     void TuckHairUnderHat(SkinnedMeshRenderer hat)
     {
         var clock = System.Diagnostics.Stopwatch.StartNew();
@@ -204,6 +200,50 @@ public sealed partial class HeavyArmour
         Vector3 centre = BlenderHead + (body.Female ? HatBandFemale : HatBandMale);
         var headToHat = Matrix4x4.Rotate(Quaternion.AngleAxis(HatTilt, Vector3.right)) * Matrix4x4.Translate(-centre) * toBlender * skinToHead.inverse;
         var hairToHat = headToHat * hairToHead;
+        string key = TuckKey(hair.sharedMesh, hat.sharedMesh, skin);
+        if (!HatTucks.TryGetValue(key, out var tuck))
+        {
+            if (HatTucks.Count >= HatTucksKept) HatTucks.Clear();
+            HatTucks[key] = tuck = SolveHatTuck(hat, hair, skin, headBone, headToHat, hatToHead, skinToHead, hairToHat);
+            HatTucksSolved++;
+        }
+        HatCrossings = tuck.crossings;
+        var mesh = Instantiate(hair.sharedMesh);
+        mesh.name = hair.sharedMesh.name + " (tucked)";
+        mesh.vertices = tuck.verts;
+        mesh.RecalculateBounds();
+        var spring = hair.GetComponent<HairSpring>();
+        if (spring != null) spring.PinJoints(p => headToHat.MultiplyPoint3x4(headBone.InverseTransformPoint(p)).z > HatPinFrom);
+        hoodedHair = hair;
+        untuckedHair = hair.sharedMesh;
+        hair.sharedMesh = tuckedHair = mesh;
+        HoodTuckMs = (float)clock.Elapsed.TotalMilliseconds;
+    }
+
+    const int HatTucksKept = 64; // each about 100 KB; all dropped past this many
+    const float HatTuckShapeStep = 20f; // blend shape percent: head shapes closer than this share their hair
+    // shortcut: the shapes that reach the hat's band (the skull under it); another that did would need adding here.
+    static readonly string[] HatTuckShapes = { "Face_", "Cheeks_", "Ears_", "Brows_", "Eyes_" };
+    static readonly Dictionary<string, (Vector3[] verts, int crossings)> HatTucks = new Dictionary<string, (Vector3[], int)>();
+    public static int HatTucksSolved { get; private set; }
+
+    static string TuckKey(Mesh hair, Mesh hat, SkinnedMeshRenderer skin)
+    {
+        var key = new System.Text.StringBuilder($"{hair.name.Replace(HumanBody.TonedHairSuffix, "")}|{hair.vertexCount}|{hat.name}");
+        var mesh = skin.sharedMesh;
+        for (int i = 0; i < mesh.blendShapeCount; i++)
+        {
+            float w = skin.GetBlendShapeWeight(i);
+            if (Mathf.Abs(w) < 1f) continue;
+            string shape = mesh.GetBlendShapeName(i);
+            if (Array.Exists(HatTuckShapes, p => shape.StartsWith(p, StringComparison.Ordinal))) key.Append('|').Append(shape).Append(Mathf.RoundToInt(w / HatTuckShapeStep));
+        }
+        return key.ToString();
+    }
+
+    (Vector3[] verts, int crossings) SolveHatTuck(SkinnedMeshRenderer hat, SkinnedMeshRenderer hair, SkinnedMeshRenderer skin, Transform headBone,
+        Matrix4x4 headToHat, Matrix4x4 hatToHead, Matrix4x4 skinToHead, Matrix4x4 hairToHat)
+    {
         bool backfaces = Physics.queriesHitBackfaces;
         Physics.queriesHitBackfaces = true;
         MeshCollider shell = null, skull = null;
@@ -255,21 +295,13 @@ public sealed partial class HeavyArmour
                 }
                 check = check.FindAll(e => bad.Contains(e.a) || bad.Contains(e.b));
             }
-            HatCrossings = 0;
-            foreach (var (a, b) in strands.Edges) if (Crosses(shell, q[a], q[b])) HatCrossings++;
+            int crossings = 0;
+            foreach (var (a, b) in strands.Edges) if (Crosses(shell, q[a], q[b])) crossings++;
 
-            var mesh = Instantiate(hair.sharedMesh);
-            mesh.name = hair.sharedMesh.name + " (tucked)";
             var back = hairToHat.inverse;
             var verts = new Vector3[strands.Of.Length];
             for (int i = 0; i < verts.Length; i++) verts[i] = back.MultiplyPoint3x4(q[strands.Of[i]]);
-            mesh.vertices = verts;
-            mesh.RecalculateBounds();
-            var spring = hair.GetComponent<HairSpring>();
-            if (spring != null) spring.PinJoints(p => headToHat.MultiplyPoint3x4(headBone.InverseTransformPoint(p)).z > HatPinFrom);
-            hoodedHair = hair;
-            untuckedHair = hair.sharedMesh;
-            hair.sharedMesh = tuckedHair = mesh;
+            return (verts, crossings);
         }
         finally
         {
@@ -277,7 +309,6 @@ public sealed partial class HeavyArmour
             if (shell != null) Discard(shell);
             if (skull != null) Discard(skull);
         }
-        HoodTuckMs = (float)clock.Elapsed.TotalMilliseconds;
     }
 
     public int HatCrossings { get; private set; } // hair edges still through the hat's cloth when it was put on

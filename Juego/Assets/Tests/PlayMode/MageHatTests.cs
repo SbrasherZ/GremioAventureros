@@ -72,6 +72,26 @@ public class MageHatTests : GuildSceneFixture
     }
 
     [UnityTest]
+    public IEnumerator TheSecondHatOnTheSameHairIsNotSolvedAgain()
+    {
+        var a = Wearer(Gender.Female, AdventurerClass.Sorcerer, Rarity.Rare);
+        var first = Dress(a);
+        yield return null;
+        var tucked = first.Human.HairRenderer.sharedMesh.vertices;
+        int solved = HeavyArmour.HatTucksSolved;
+        float firstMs = first.Armour.HoodTuckMs;
+        Object.Destroy(first.gameObject);
+        yield return null;
+        var second = Dress(a);
+        yield return null;
+        Assert.AreEqual(solved, HeavyArmour.HatTucksSolved, "kept from the first time");
+        CollectionAssert.AreEqual(tucked, second.Human.HairRenderer.sharedMesh.vertices);
+        Debug.Log($"Hat hair: {firstMs:0.0} ms first, {second.Armour.HoodTuckMs:0.0} ms again");
+        Object.Destroy(second.gameObject);
+        yield return null;
+    }
+
+    [UnityTest]
     public IEnumerator TheBossWearsItInTheArenaOnlyWithThePiece()
     {
         var build = typeof(GuildBootstrap).GetMethod("BuildBossCombatFigure", BindingFlags.NonPublic | BindingFlags.Static);

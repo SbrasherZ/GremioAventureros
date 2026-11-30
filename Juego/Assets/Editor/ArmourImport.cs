@@ -11,7 +11,7 @@ sealed class ArmourImport : AssetPostprocessor
 {
     const string ArmadurasRoot = "Assets/Resources/Armaduras/";
     const string TexturasRoot = "Assets/Resources/Armaduras/texturas/";
-    const string LeatherSets = "cuero_";
+    const string LeatherSets = "cuero_", BrawlerSets = "luchador_";
     const string TwoSidedShaderPath = "Assets/Resources/Armaduras/TelaDosCaras.shader";
     const string LitShaderName = "Universal Render Pipeline/Lit";
 
@@ -99,7 +99,18 @@ sealed class ArmourImport : AssetPostprocessor
         new MaterialSpec("decor_sombrero_cinta",   1f, 1.3f),
         new MaterialSpec("decor_sombrero_costura", 1f, 1.6f, msKey: "decor_sombrero_fieltro"),
         new MaterialSpec("sombrero_metal",         2f, 2.0f, norKey: "acero"),
+        // the woman brawler's set (luchador_grulla.py): grey maps dyed by seed and rarity (HeavyArmour.DyeCrane), embroidered ones with
+        // a base per palette (_c1.._c3 in the same folder); the linens share theirs, their weave under the sheets' 2.6 (in raking light it
         // came out in patches on a big bust)
+        new MaterialSpec("luchador_lino",          5f, 1.7f, twoSided: true),
+        new MaterialSpec("luchador_pantalon",      3f, 1.8f, twoSided: true),
+        new MaterialSpec("luchador_venda",         7f, 1.6f, twoSided: true),
+        new MaterialSpec("luchador_madera",        9f, 0.8f),
+        new MaterialSpec("luchador_paja",          9f, 2.6f),
+        new MaterialSpec("luchador_cordon",        9f, 2.0f),
+        new MaterialSpec("luchador_grulla",        1f, 1.6f, twoSided: true),
+        new MaterialSpec("luchador_plumas_cuello", 1f, 1.6f, twoSided: true),
+        new MaterialSpec("luchador_plumas_faja",   1f, 1.6f, twoSided: true),
         // wool twill (FABRICS["sarga"]): roughness-only denim scan, the tint comes from the skirt's colour
         new MaterialSpec("decor_borde_sarga", 2.5f, 1.4f, twoSided: true),
         new MaterialSpec("decor_sarga",       2.5f, 1.4f, twoSided: true),
@@ -210,7 +221,7 @@ sealed class ArmourImport : AssetPostprocessor
             Debug.LogWarning($"ArmourImport: shader '{LitShaderName}' not found.");
             return;
         }
-        if (spec.Key.StartsWith(LeatherSets, StringComparison.Ordinal) && spec.TwoSided) // sheets whose backs show: their backs' own normals
+        if ((spec.Key.StartsWith(LeatherSets, StringComparison.Ordinal) || spec.Key.StartsWith(BrawlerSets, StringComparison.Ordinal)) && spec.TwoSided) // sheets whose backs show: their backs' own normals
         {
             context.DependsOnSourceAsset(TwoSidedShaderPath);
             shader = AssetDatabase.LoadAssetAtPath<Shader>(TwoSidedShaderPath) ?? shader;

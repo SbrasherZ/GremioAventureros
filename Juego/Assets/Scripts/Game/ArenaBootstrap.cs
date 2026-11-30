@@ -172,7 +172,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         if (!SelectBossLoadout()) SelectLoadout(0, 0);
         // No character made (the free arena, tests): a default body, so the hands are always the character's own, never the
         // rig's blocks (author, 2026-11-28).
-        Player.AttachBody(BossLook ?? new CharacterLook { Name = "Jefe" }, BossGear);
+        Player.AttachBody(BossLook ?? new CharacterLook { Name = "Jefe" }, BossGear, BossClass);
         Cursor.lockState = CursorLockMode.Locked;
         outingStartUnscaled = Time.unscaledTime;
         if (HasPendingCryptTest)

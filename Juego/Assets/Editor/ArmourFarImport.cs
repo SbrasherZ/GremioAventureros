@@ -19,7 +19,7 @@ sealed class ArmourFarImport : AssetPostprocessor
     const string ShirtPiece = "camisa";
     const string HoodPiece = "cuero_capucha"; // a cape over a loose sleeve
     const float HoodInflateMetres = 0.008f;
-    const string LeatherPiece = "cuero_"; // close on the skin, and already few triangles near: skin showed through the boots
+    const string LeatherPiece = "cuero_", BrawlerPiece = "luchador_"; // close on the skin, and already few triangles near: skin showed through the boots
     // Outwards, so that the coarser surface still covers what is under it: skin, then cloth, then plate (1 px is 11 mm at 12 m).
     const float ClothInflateMetres = 0.002f, PlateInflateMetres = 0.004f;
     const string PlateMaterial = "acero";
@@ -37,7 +37,7 @@ sealed class ArmourFarImport : AssetPostprocessor
         {
             var mesh = smr.sharedMesh;
             if (mesh == null || mesh.vertexCount < MinVertices) continue;
-            bool leather = smr.name.StartsWith(LeatherPiece, StringComparison.OrdinalIgnoreCase);
+            bool leather = smr.name.StartsWith(LeatherPiece, StringComparison.OrdinalIgnoreCase) || smr.name.StartsWith(BrawlerPiece, StringComparison.OrdinalIgnoreCase);
             int level = leather || smr.name.StartsWith(ShirtPiece, StringComparison.OrdinalIgnoreCase) ? ShirtLod : Lod;
             var lods = Object.Instantiate(mesh);
             lods.vertices = Shaped(mesh);

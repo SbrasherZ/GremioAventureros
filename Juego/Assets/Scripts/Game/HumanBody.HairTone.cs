@@ -7,6 +7,7 @@ using UnityEngine;
 // AnimeToon "paint" channel (uv 3, unused on hair) and the shader blends _Tint into _Tint2 along the strand.
 public sealed partial class HumanBody
 {
+    public const string TonedHairSuffix = " (dos colores)"; // the hair mesh copy that carries the tones: same vertices
     static readonly int HairToneOnId = Shader.PropertyToID("_HairToneOn");
     static readonly int HairTint2Id = Shader.PropertyToID("_Tint2");
     static readonly int HairToneId = Shader.PropertyToID("_HairTone");
@@ -112,7 +113,7 @@ public sealed partial class HumanBody
 
         if (hairToneMesh) Destroy(hairToneMesh);
         hairToneMesh = Instantiate(src);
-        hairToneMesh.name = src.name + " (dos colores)";
+        hairToneMesh.name = src.name + TonedHairSuffix;
         hairRenderer.sharedMesh = hairToneMesh;
         hairToneMaskKey = ((HairToneStyle)(-1), -1f);
     }

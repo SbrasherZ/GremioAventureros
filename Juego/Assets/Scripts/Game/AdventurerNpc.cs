@@ -235,8 +235,9 @@ public class AdventurerNpc : MonoBehaviour
         {
             if (dressed[i] == Data.Armour[i]) continue;
             changed = true;
-            redraw |= AdventurerFigure.ModelOf(Data.Armour[i]) == AdventurerFigure.ArmourModel.Hat; // its colours and ornaments are the piece's
-            redraw |= AdventurerFigure.ModelOf(dressed[i], Data.Gender == Gender.Female) != AdventurerFigure.ModelOf(Data.Armour[i], Data.Gender == Gender.Female);
+            var model = AdventurerFigure.ModelOf(Data.Armour[i], Data.Gender == Gender.Female, Data.Class);
+            redraw |= model is AdventurerFigure.ArmourModel.Hat or AdventurerFigure.ArmourModel.Crane; // its colours and ornaments are the piece's
+            redraw |= AdventurerFigure.ModelOf(dressed[i], Data.Gender == Gender.Female, Data.Class) != model;
         }
         if (!changed) return;
         if (redraw) RebuildFigure();

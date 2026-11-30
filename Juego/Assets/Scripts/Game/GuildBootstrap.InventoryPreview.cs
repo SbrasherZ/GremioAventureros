@@ -181,9 +181,11 @@ public partial class GuildBootstrap
             // The 3D civil clothes show where no armour covers them (armour rules over civil clothes, author 2026-11-25).
             // A cloth chest piece is the mage tunic for now: it covers the civil top and, on a woman, the skirt (Cloth under Cloth
             // has no recipe yet); trousers, stockings and shoes show through its slits.
-            bool robe = gear?.Armour[(int)GearSlot.Chest] is GearItem chest && chest.Kind == GearKind.Armour && chest.Weight == Armour.Cloth;
+            bool robe = AdventurerFigure.ModelOf(gear?.Armour[(int)GearSlot.Chest], look.Female, guild.PlayerClass) == AdventurerFigure.ArmourModel.Robe;
             var civil = AdventurerFigure.CivilPieces(gear, look.Female, slot => !IsPlateEquipped(gear, slot)
+                && HeavyArmour.CranePiece(gear.Armour[(int)slot], look.Female, guild.PlayerClass) == null
                 && !(robe && (slot == GearSlot.Chest || (look.Female && slot == GearSlot.Legs))));
+            civil = CranePieces(gear, look.Female, guild.PlayerClass).Concat(civil).ToArray();
             if (robe) civil = civil.Append(HeavyArmour.RobePiece).ToArray();
             var hat = inventoryHideHelmet ? null : ClothHat(gear);
             HeavyArmour.CivilPieces = hat != null ? civil.Append(HeavyArmour.HatPiece).ToArray() : civil;
@@ -197,6 +199,7 @@ public partial class GuildBootstrap
                 HeavyArmour.CivilPieces = null;
             }
             if (hat != null) inventoryPreviewFigure.Armour.DyeHat(hat);
+            if (gear != null) inventoryPreviewFigure.Armour.DyeCrane(gear.Armour, look.Female, guild.PlayerClass);
             inventoryPreviewFigure.ShowBossAccessories(gear);
             inventoryPreviewFigure.ShowBossHands(inventoryBuiltBareHands ? null : gear?.MainHand?.Weapon,
                 inventoryBuiltBareHands ? null : gear?.OffHand?.Weapon);

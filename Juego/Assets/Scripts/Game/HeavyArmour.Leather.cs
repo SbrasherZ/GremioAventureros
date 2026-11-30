@@ -202,7 +202,9 @@ public sealed partial class HeavyArmour
     {
         var covers = new List<Vector4>();
         foreach (var piece in civil)
-            if (IsLeatherTop(piece)) covers.AddRange(new[] { CoverWaist, CoverChest });
+            if (IsCraneTop(piece)) covers.AddRange(new[] { CoverJacket, CoverJacketSides });
+            else if (IsCraneLegs(piece)) covers.Add(CoverTrousers);
+            else if (IsLeatherTop(piece)) covers.AddRange(new[] { CoverWaist, CoverChest });
             else if (IsLeatherLegs(piece)) covers.Add(CoverLegs);
             else if (piece.StartsWith(LeatherBoots, StringComparison.Ordinal)) covers.Add(CoverBoots);
         if (covers.Count == 0 || !TryBlenderFrame(out _, out var up, out var side)) return;
