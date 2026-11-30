@@ -35,6 +35,7 @@ public sealed class FigureClips
     // Locomotion: forward only, three paces (Core Gait: walk, trot, run), one take each; sideways and backward steps stay procedural.
     public const float MinMoveSpeed = 0.2f;        // m/s on the floor
     public const float ForwardOnly = 0.7f;         // dot of move direction and facing
+    public const float ForwardKeep = 0.5f;         // the dot a forward walk holds on to: a diagonal does not flicker in and out
     // shortcut: the 30-frame walk cycle covers 0.9 m (heeled steps); 1.4 once the walks are re-baked at walking speed (Bitácora 47).
     public const float WalkClipSpeed = 0.9f;
     public const float TrotClipSpeed = GaitTuning.StandardSpeed; // m/s the Trot takes are to be baked at (Bitácora 47)
@@ -142,7 +143,7 @@ public sealed class FigureClips
     bool trotStandIn, captured;
     float walkClipSpeed = WalkClipSpeed, trotClipSpeed = TrotClipSpeed, runClipSpeed; // m/s each take covers at rate 1
     readonly float[] paceWeights = { 1f, 0f, 0f }; // walk, trot, run
-    float stateWeight, locoWeight, locoPhase;
+    float stateWeight, locoWeight, locoPhase, walkInTrot;
     AnimationClipPlayable dashPlayable;
     AnimationClip dashClip;
     float dashWeight, dashLeft;
@@ -167,6 +168,7 @@ public sealed class FigureClips
 
     public ClipState State { get; private set; }
     public float Weight => Mathf.Max(Mathf.Max(Mathf.Max(stateWeight, locoWeight), Mathf.Max(dashWeight, castWeight)), Mathf.Max(fallWeight, actWeight));
+    public float WeightOverWalk => Mathf.Max(Mathf.Max(stateWeight, dashWeight), Mathf.Max(castWeight, Mathf.Max(fallWeight, actWeight)));
     public float FallLength => fallClip != null ? fallClip.length : 0f; // s of the fall take; 0: no take
     public bool Falling => fallPlayable.IsValid();
     public float FallWeight => fallWeight;
@@ -413,7 +415,7 @@ public sealed class FigureClips
     {
         if (dt <= 0f) return;
         bool sitting = State == ClipState.SitDown || State == ClipState.SitLoop || State == ClipState.StandUp;
-        bool forward = !sitting && speed > MinMoveSpeed && forwardness > ForwardOnly && walkClip != null && runClip != null;
+        bool forward = !sitting && speed > MinMoveSpeed && forwardness > (locoWeight > 0f ? ForwardKeep : ForwardOnly) && walkClip != null && runClip != null;
         if (forward)
         {
             if (locoWeight <= 0f)
@@ -422,6 +424,8 @@ public sealed class FigureClips
                 for (int i = 0; i < paceWeights.Length; i++) paceWeights[i] = i == (int)pace ? 1f : 0f; // from standing: the pace at once
             }
             Pace = pace;
+            // Slower than the trot take follows: part of the walk comes in and shortens the stride (a fight's 3 m/s slid).
+            walkInTrot = captured && pace == Gait.Trot ? 1f - Mathf.InverseLerp(GaitTuning.WalkReadsUpTo, trotClipSpeed * (1f - PaceRateSpread), speed) : 0f;
             WalkRate = Rate(speed, walkClipSpeed, true);
             TrotRate = Rate(speed, trotClipSpeed, trotStandIn);
             RunRate = captured ? Mathf.Clamp(speed / runClipSpeed, 1f - PaceRateSpread, MaxRunRate) : Rate(speed, runClipSpeed, runClipSpeed < RunTakeMinSpeed);
@@ -431,13 +435,16 @@ public sealed class FigureClips
 
         float sum = 0f;
         for (int i = 0; i < paceWeights.Length; i++)
-            sum += paceWeights[i] = Mathf.MoveTowards(paceWeights[i], i == (int)Pace ? 1f : 0f, BlendTime > 0f ? dt / BlendTime : 1f);
+            sum += paceWeights[i] = Mathf.MoveTowards(paceWeights[i], i == (int)Pace ? 1f - walkInTrot : i == (int)Gait.Walk ? walkInTrot : 0f, BlendTime > 0f ? dt / BlendTime : 1f);
         for (int i = 0; i < paceWeights.Length; i++) paceWeights[i] /= sum;
 
         // One normalized phase for every locomotion clip, advanced at the blended cycle rate: the feet of the paces land
         // together, so a crossfade never scissors the legs. The playables stand still and take their time from it.
         float cyclesPerSecond = paceWeights[0] * WalkRate / walkClip.length + paceWeights[1] * TrotRate / trotClip.length
             + paceWeights[2] * RunRate / runClip.length;
+        if (walkInTrot > 0f && speed > 0f) // the mixed stride is as long as its parts' share: the beat that covers the speed
+            cyclesPerSecond = speed / (paceWeights[0] * walkClipSpeed * walkClip.length + paceWeights[1] * trotClipSpeed * trotClip.length
+                + paceWeights[2] * runClipSpeed * runClip.length);
         locoPhase = Mathf.Repeat(locoPhase + cyclesPerSecond * dt, 1f);
         walkPlayable.SetTime(locoPhase * walkClip.length);
         trotPlayable.SetTime(locoPhase * trotClip.length);
@@ -871,6 +878,21 @@ public sealed class FigureClips
             var entry = restBones[i];
             if (entry.isFinger && entry.bone != null)
                 restBones[i] = (entry.bone, entry.bone.localRotation, true);
+        }
+    }
+
+    // The trunk bones the figure does not pose (NonSyncBoneNames' first): the graph would set them whole at any weight, a jump
+    // coming in and out, and swing them under a guard.
+    const int TrunkBones = 3;
+    public void EaseTrunk(float w)
+    {
+        if (!restCaptured || w >= 1f) return;
+        for (int i = 0; i < TrunkBones; i++)
+        {
+            var bone = human.Bone(NonSyncBoneNames[i]);
+            if (bone == null) continue;
+            foreach (var entry in restBones)
+                if (entry.bone == bone) bone.localRotation = Quaternion.Slerp(entry.localRotation, bone.localRotation, w);
         }
     }
 

@@ -118,7 +118,8 @@ public partial class AdventurerFigure
             ahead.y = 0;
             ahead = ahead.sqrMagnitude > 1e-4f ? ahead.normalized : transform.forward;
             var aside = Vector3.Cross(Vector3.up, ahead) * (other == 0 ? 1f : -1f); // to the drawing hand's side
-            var middle = (arms[0].position + arms[1].position) * 0.5f + (Vector3.up * BowAimRise + aside * BowAimSide) * scale;
+            var middle = (arms[0].position + arms[1].position) * 0.5f + (Vector3.up * BowAimRise + aside * BowAimSide) * scale
+                + Vector3.up * (clips != null ? walkDrop * clips.Weight : 0f); // as SyncBones: not shaken by the procedural step
             // The bow upright, its string (+x) toward the archer: the hand turned so the bow it holds stands so.
             var bow = bowString.transform;
             var upright = Quaternion.LookRotation(Vector3.Cross(-ahead, Vector3.up), Vector3.up);

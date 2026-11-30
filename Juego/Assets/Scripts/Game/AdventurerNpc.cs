@@ -221,9 +221,12 @@ public class AdventurerNpc : MonoBehaviour
 
     readonly GearItem[] dressed = new GearItem[GearTuning.SlotCount]; // the armour the figure was built with
 
+    const float FigureEase = 0.12f; // s: the walker goes from standing to full speed in a frame; what is seen does not
+
     void CreateFigure()
     {
         figure = AdventurerFigure.Create(transform, Data);
+        figure.EaseSeconds = FigureEase;
         Data.Armour.CopyTo(dressed, 0);
     }
 

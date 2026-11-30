@@ -358,6 +358,12 @@ Detalle en `borradores/regreso_comision_felicidad.md`. Al volver cobran solos y 
 
 **Juegos por clase**: Guerrero, media, Norteña, Raro, «del Oso Gris»; Luchador, ligera, Monje, Raro, «de la Grulla» (sin metal). Primero mujer, después hombre, una sola rareza por ahora. **Mago**: su casco es el sombrero, de tela, con defensa, precio y rareza; la capucha del abrigo no es pieza aparte y al ponérsela lo oculta (conserva sus números, a confirmar). La capucha de mago es estética, abierta y con la cara a la vista; la de asesino oculta la parte alta del rostro.
 
+**Piezas sueltas (aprobado el 2026-11-30)**: cualquier pieza se combina con las de otra familia. Cabeza: yelmo. Pecho: peto, espaldar, gola, hombreras y placas del brazo hasta el codo. Manos: brazal y guantelete. Piernas: escarcelas, quijotes y rodilleras. Pies: grebas y zapatos. Las correas y cintos agarran solo a su propia pieza y ciñen el cuerpo aunque falten las demás; las faldas de tela bajo placas son prendas civiles. Las placas nuevas de Blender todavía no están separadas así.
+
+**Malla de mujer (aprobado el 2026-11-30, sin hacer)**: calada, deja ver la piel. Común, calada; Poco común, abierta en la cintura; Raro, body de corte alto, escote y espalda abierta; Épico, además medias de malla con liguero (ranura de medias), dorada y con cadenitas. También suelta, como prenda interior. De lejos, textura lisa para que no titile.
+
+**Armas y escudos (2026-11-30)**: se rehacen con el kit de piezas de Blender ya decidido; primero ejemplo de una espada y un escudo.
+
 **Ligeras y medias de mujer**: parte de las variantes son cortas o abiertas y no traen camisa, pantalón ni mangas; lo de abajo lo pone la ropa civil. Cada pieza se revisa sola y con civil debajo. La pesada sigue con el pecho cubierto.
 
 **Escudo del gremio** (aprobado): se elige al fundar el gremio, en el mismo apartado del nombre, con escudo y estandarte editables por separado, imagen propia o la foto del canal; aparece en fachada, estandartes, sillón, tablón y chimenea. **Puerta del gremio**: el Jefe la abre y cierra con E; los NPC la abren, pasan y se vuelve a cerrar. A futuro: cerrarla con llave (online), tabardos y mejor interfaz de construcción.

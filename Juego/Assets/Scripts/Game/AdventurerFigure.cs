@@ -78,6 +78,13 @@ public partial class AdventurerFigure : MonoBehaviour
     public readonly Vector3?[] ArmOverride = new Vector3?[2];
     public float TorsoPitch, TorsoRoll; // TorsoRoll: degrees, positive tips the shoulders to the figure's left
     public bool FaceWhileWalking;
+    // Seconds the visible figure takes to pick up or drop its pace behind a root that changes speed at once (0: sticks to it);
+    // it then also turns slower (EasedTurn*).
+    public float EaseSeconds;
+    const float EaseMaxLag = 0.3f, EaseTeleport = 1f; // m behind the root at most; further away it was put there, not walked
+    const float TurnSeconds = 0.12f, TurnMax = 900f, EasedTurnSeconds = 0.18f, EasedTurnMax = 300f; // degrees/s
+    const float StepTurnRate = 8f; // 1/s: a half turn of the steps (forward to back) takes 0.25 s instead of one frame
+    Vector3 eased, easeVelocity;
     // The pace the mover is going at (walk, trot, run); null reads it from the speed (GaitRules.FromSpeed), which never runs.
     public Gait? Pace;
     public float Fall; // 0 standing .. 1 lying (dead or knocked down)
@@ -524,7 +531,7 @@ public partial class AdventurerFigure : MonoBehaviour
             book?.Flash(new Color(0.55f, 0.75f, 1f));
             orb?.Flash();
         }
-        var p = transform.position;
+        var p = EasedPosition(dt);
         var step = p - lastPosition;
         lastPosition = p;
         step.y = 0;
@@ -536,7 +543,7 @@ public partial class AdventurerFigure : MonoBehaviour
             var d = f - p;
             if (d.x * d.x + d.z * d.z > 0.01f) targetYaw = Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg;
         }
-        if (dt > 0) yaw = Mathf.SmoothDampAngle(yaw, targetYaw, ref yawSpeed, 0.12f, 900, dt); // frozen (time scale 0): keeps the pose
+        if (dt > 0) yaw = Mathf.SmoothDampAngle(yaw, targetYaw, ref yawSpeed, EaseSeconds > 0f ? EasedTurnSeconds : TurnSeconds, EaseSeconds > 0f ? EasedTurnMax : TurnMax, dt); // frozen (time scale 0): keeps the pose
         if (simpleLod)
         {
             if (standIn) standIn.rotation = Quaternion.Euler(0, yaw, 0);
@@ -545,7 +552,7 @@ public partial class AdventurerFigure : MonoBehaviour
         body.rotation = BodyRotation; // world yaw: the root's own rotation plays no part
 
         walk = Mathf.MoveTowards(walk, walking ? 1 : 0, dt * 5);
-        if (walking) moveDir = step / step.magnitude;
+        if (walking) moveDir = walk > 0.2f && FaceWhileWalking ? Vector3.MoveTowards(moveDir, step / step.magnitude, StepTurnRate * dt) : step / step.magnitude;
         if (walking) phase += step.magnitude / (Rigged ? GaitStride * body.lossyScale.x : StepLength * scale) * Mathf.PI;
         else if (walk == 0) phase = 0;
         float swing = Mathf.Sin(phase) * MaxSwing * walk; // > 0: the left leg forward, the right arm forward
@@ -559,6 +566,7 @@ public partial class AdventurerFigure : MonoBehaviour
             walkDrop = HipY * scale * legLength * (1 - Mathf.Cos(Mathf.Abs(left) * Mathf.Deg2Rad));
             body.localPosition = new Vector3(0, -RootHeight - HipY * scale * (1 - legLength) - walkDrop, 0);
         }
+        if (EaseSeconds > 0f) body.position += p - transform.position;
         if (flapFront) flapFront.localRotation = Quaternion.Euler(-0.9f * Mathf.Max(0, Mathf.Max(left, right)), 0, 0);
         if (flapBack) flapBack.localRotation = Quaternion.Euler(0.9f * Mathf.Max(0, -Mathf.Min(left, right)), 0, 0);
 
@@ -599,10 +607,20 @@ public partial class AdventurerFigure : MonoBehaviour
             if (clips != null)
             {
                 bool free = Fall == 0f && ArmOverride[0] == null && ArmOverride[1] == null && !Reaching; // combat poses, reaching hands and falls stay procedural
+                bool legsFree = Fall == 0f && (!Reaching || aimingBow); // the legs walk on the clip under them, but not under the Boss's own eyes (FirstPersonBody)
+                for (int i = 0; i < 2; i++)
+                {
+                    if (clips.Acting) continue; // the take has the arms: as before it when it ends
+                    float guarded = ArmOverride[i] != null || reachAt[i] != null ? 1f : 0f;
+                    guard[i] = clips.Weight > 0f && dt > 0f ? Mathf.MoveTowards(guard[i], guarded, dt / FigureClips.BlendTime) : guarded;
+                }
                 if (human.Jiggle != null) human.Jiggle.ArmsYield = free; // only then do the forearms give way to the bust
                 clips.Still(!walking && free);
                 // Who turns to where it walks only goes forwards: rounding a corner is no sidestep.
-                clips.Move(walking && free ? speed : 0f, FaceWhileWalking && face != null ? Vector3.Dot(moveDir, Facing) : 1f, Pace ?? GaitRules.FromSpeed(speed), dt);
+                // Between the clip and the procedural step (sideways, back) the feet keep their beat.
+                if (Rigged && walk >= 1f && clips.LocomotionWeight <= 0f) clips.StartPhase((phase / Mathf.PI - 0.5f) * 0.5f + LeftContact);
+                clips.Move(walking && legsFree ? speed : 0f, FaceWhileWalking && face != null ? Vector3.Dot(moveDir, Facing) : 1f, Pace ?? GaitRules.FromSpeed(speed), dt);
+                if (Rigged && clips.LocomotionWeight >= 1f) phase = ((clips.LocoPhase - LeftContact) * 2f + 0.5f) * Mathf.PI;
                 clips.Step(dt);
                 clips.SetFall(Fall, Knockdown, Rise);
             }
@@ -615,6 +633,25 @@ public partial class AdventurerFigure : MonoBehaviour
         if (human == null || simpleLod || !shown) return;
         if (clips == null || clips.Weight <= 0f) return;
         SyncBones();
+        SnapBow();
+    }
+
+    const float LeftContact = 0.965f; // of the cycle: the left foot lands, in the three captured takes
+    // Per arm, how much a pose from outside (ArmOverride, ReachFor) holds it over a walking clip: 0 the clip's, 1 the pose's.
+    readonly float[] guard = new float[2];
+
+    Vector3 EasedPosition(float dt)
+    {
+        var root = transform.position;
+        if (EaseSeconds <= 0f) return root;
+        if ((eased - root).sqrMagnitude > EaseTeleport * EaseTeleport)
+        {
+            easeVelocity = Vector3.zero;
+            return eased = lastPosition = root;
+        }
+        if (dt > 0f) eased = Vector3.SmoothDamp(eased, root, ref easeVelocity, EaseSeconds, float.PositiveInfinity, dt);
+        eased.y = root.y;
+        return eased = root + Vector3.ClampMagnitude(eased - root, EaseMaxLag);
     }
 
     static void BlendBone(Transform bone, Quaternion procedural, float w)
@@ -643,15 +680,20 @@ public partial class AdventurerFigure : MonoBehaviour
 
         BlendBone(hipsBone, hips.rotation * restRel["Hips"], w);
         BlendBone(spineBone, torso.rotation * restRel["Spine"], w);
-        BlendBone(headBone, head.rotation * restRel["Head"], w);
+        float guarding = Mathf.Max(guard[0], guard[1]), over = w - UpperWeight(w, guarding);
+        if (w > 0f) clips.EaseTrunk(w - over); // under a guard the chest does not swing with the walk's arms
+        if (over > 0f && spineBone) // the fight's lean over the walking trunk
+            spineBone.rotation = Quaternion.AngleAxis(TorsoPitch * over, model.right) * Quaternion.AngleAxis(TorsoRoll * over, model.forward) * spineBone.rotation;
+        BlendBone(headBone, head.rotation * restRel["Head"], UpperWeight(w, guarding));
         for (int i = 0; i < 2; i++)
         {
             string side = i == 0 ? "Right" : "Left";
-            BlendBone(upperArmBones[i], arms[i].rotation * restRel[side + "UpperArm"], w);
+            float armW = UpperWeight(w, guard[i]);
+            BlendBone(upperArmBones[i], arms[i].rotation * restRel[side + "UpperArm"], armW);
             var lowerArmProxy = Rigged ? forearms[i] : arms[i];
             if (!Rigged) hands[i].localRotation = wrist[i]; // the fist turned to its grip (GripTurn)
-            BlendBone(lowerArmBones[i], lowerArmProxy.rotation * Quaternion.Euler(-elbowBend[i], 0, 0) * restRel[side + "LowerArm"], w);
-            BlendBone(handBones[i], hands[i].rotation * restRel[side + "Hand"], w);
+            BlendBone(lowerArmBones[i], lowerArmProxy.rotation * Quaternion.Euler(-elbowBend[i], 0, 0) * restRel[side + "LowerArm"], armW);
+            BlendBone(handBones[i], hands[i].rotation * restRel[side + "Hand"], armW);
 
             BlendBone(upperLegBones[i], legs[i].rotation * restRel[side + "UpperLeg"], w);
             var lowerLegProxy = Rigged ? knees[i] : legs[i];
@@ -674,6 +716,7 @@ public partial class AdventurerFigure : MonoBehaviour
             PlantFeet(); // before the leg pieces follow the bones
             FollowBones(clips.FallWeight);
         }
+        else if (w > 0f) FollowLegs(w);
         for (int i = 0; i < 2; i++)
         {
             string side = i == 0 ? "Right" : "Left";
@@ -690,6 +733,9 @@ public partial class AdventurerFigure : MonoBehaviour
         HangQuiver();
         if (w > 0f && !clips.Falling) SteadyCarried(w); // falling, what the hands hold goes down with them
     }
+
+    // The clips' weight over an arm (or the head): under a guard only what is not the walk keeps it (a take, a dash, a stance).
+    float UpperWeight(float w, float guarded) => clips == null ? w : Mathf.Lerp(w, clips.WeightOverWalk, guarded);
 
     // ---------- Lying on the floor ----------
     const float LyingLift = 0.04f; // m: the take's mannequin is thinner than these bodies, whose backs sank this much
@@ -711,18 +757,35 @@ public partial class AdventurerFigure : MonoBehaviour
             string side = i == 0 ? "Right" : "Left";
             Follow(arms[i], side + "UpperArm", upperArmBones[i], w);
             Follow(forearms[i], side + "LowerArm", lowerArmBones[i], w);
+        }
+        FollowLegs(w);
+    }
+
+    // The knee cops are all a VRoid leg hangs from its pivots: with one pivot for the whole leg they ride the shin.
+    void FollowLegs(float w)
+    {
+        for (int i = 0; i < 2; i++)
+        {
+            string side = i == 0 ? "Right" : "Left";
+            if (!Rigged)
+            {
+                Follow(legs[i], side + "LowerLeg", lowerLegBones[i], w, kneeFromPivot[i]);
+                continue;
+            }
             Follow(legs[i], side + "UpperLeg", upperLegBones[i], w);
-            Follow(knees[i], side + "LowerLeg", lowerLegBones[i], w);
+            Follow(knees[i], side + "LowerLeg", lowerLegBones[i], w, kneeFromPivot[i]);
             Follow(feet[i], side + "Foot", footBones[i], w);
         }
     }
 
-    void Follow(Transform node, string boneName, Transform bone, float w)
+    readonly Vector3[] kneeFromPivot = new Vector3[2]; // at rest, from the pivot a leg piece hangs from to the real knee, in its axes
+
+    void Follow(Transform node, string boneName, Transform bone, float w, Vector3 offset = default)
     {
         if (!node || !bone) return;
         followed.Add((node, node.localPosition, node.localRotation));
-        node.SetPositionAndRotation(Vector3.Lerp(node.position, bone.position, w),
-            Quaternion.Slerp(node.rotation, bone.rotation * Quaternion.Inverse(restRel[boneName]), w));
+        var turn = bone.rotation * Quaternion.Inverse(restRel[boneName]);
+        node.SetPositionAndRotation(Vector3.Lerp(node.position, bone.position - turn * offset, w), Quaternion.Slerp(node.rotation, turn, w));
     }
 
     void Unfollow()
@@ -819,9 +882,12 @@ public partial class AdventurerFigure : MonoBehaviour
         }
         if (lean != 0f) spineBone.rotation = Quaternion.AngleAxis(lean * k, model.right) * spineBone.rotation;
         for (int i = 0; i < 2; i++) // 0 the right arm
+        {
+            float arm = k * (1f - guard[i]); // a guard is posed whole
             if (upperArmBones[i] && (elbows != 0f || armsBack != 0f))
-                upperArmBones[i].rotation = Quaternion.AngleAxis(armsBack * k, model.right) // + swings a hanging arm behind
-                    * Quaternion.AngleAxis((i == 0 ? elbows : -elbows) * k, model.forward) * upperArmBones[i].rotation;
+                upperArmBones[i].rotation = Quaternion.AngleAxis(armsBack * arm, model.right) // + swings a hanging arm behind
+                    * Quaternion.AngleAxis((i == 0 ? elbows : -elbows) * arm, model.forward) * upperArmBones[i].rotation;
+        }
     }
 
     // ---------- Feet on the floor under clips ----------
@@ -854,6 +920,8 @@ public partial class AdventurerFigure : MonoBehaviour
             stanceAnkle[i] = Quaternion.Inverse(body.rotation) * (ankle - transform.position);
             stanceFoot[i] = Quaternion.Inverse(body.rotation) * footBones[i].rotation;
             stanceToes[i] = toeBones[i].localRotation;
+            var pivot = Rigged ? knees[i] : legs[i];
+            if (pivot && lowerLegBones[i]) kneeFromPivot[i] = Quaternion.Inverse(pivot.rotation) * (lowerLegBones[i].position - pivot.position);
             heelSole[i] = footBones[i].InverseTransformPoint(new Vector3(ankle.x, floor, ankle.z));
             ballSole[i] = toeBones[i].InverseTransformPoint(new Vector3(ball.x, floor, ball.z));
             heelBack[i] = footBones[i].InverseTransformPoint(new Vector3(ankle.x, floor, ankle.z) - along * HeelBackShare);

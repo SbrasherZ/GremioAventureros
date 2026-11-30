@@ -46,6 +46,7 @@ public partial class AdventurerFigure
             thigh.localScale = Vector3.Scale(thigh.localScale, limb);
             knees[i] = Split(thigh, KneeY - HipY, "Rodilla");
             feet[i] = Split(knees[i].GetChild(0), AnkleY - HipY, "Tobillo");
+            if (solesKnown) kneeFromPivot[i] -= Vector3.Scale(knees[i].localPosition, legs[i].lossyScale); // learnt from the hip: now from the knee
         }
     }
 
