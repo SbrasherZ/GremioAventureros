@@ -248,7 +248,9 @@ public static partial class Furniture
     public static Texture2D Straw => straw ? straw : straw = Alias(Grain, "Paja");
     public static Texture2D Bricks => bricks ? bricks : bricks = Alias(Masonry, "Ladrillo");
     // Outdoor errand zones: loose rock and cliffs, the mossy walls of ruins, pine trunks.
-    static Texture2D rock, mossyMasonry, pineBark;
+    static Texture2D rock, mossyMasonry, pineBark, burlap;
+    // Burlap canvas (PbrSets "Lona" = hessian_230, one repeat about 0.6 m): tents, wagon cover, hides, sacks, cloth bundles.
+    public static Texture2D Burlap => burlap ? burlap : burlap = Alias(Weave, "Lona");
     public static Texture2D Rock => rock ? rock : rock = Alias(Plaster, "Roca");
     public static Texture2D MossyMasonry => mossyMasonry ? mossyMasonry : mossyMasonry = Alias(Masonry, "SillaresMusgo");
     public static Texture2D PineBark => pineBark ? pineBark : pineBark = Alias(Grain, "CortezaPino");

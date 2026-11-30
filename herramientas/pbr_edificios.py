@@ -27,7 +27,7 @@ JPG_QUALITY = 92
 # a part's longest side).
 ROTATED = {"oak_veneer_01", "rough_wood", "weathered_planks"}
 # Sets whose own colour is dropped completely: dyed cloth and roof tiles take the hue of the game tint only.
-GREY = {"rough_linen", "clay_roof_tiles_02"}
+GREY = {"rough_linen", "clay_roof_tiles_02", "hessian_230"}
 
 
 def find(folder, set_id, *kinds):

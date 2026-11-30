@@ -199,3 +199,17 @@ Bajados sin aprobación por descarga (regla del 2026-11-27). Todo es de Poly Hav
 | 2026-11-28 | «Wood Trunk Wall» (`wood_trunk_wall`) | Amal Kumar | https://polyhaven.com/a/wood_trunk_wall | CC0 | 2k (color, normal OpenGL, rugosidad, AO) | Sin uso todavía (queda en descargas) |
 
 Sin descarga nueva: las rocas sueltas `roca_a`, `roca_b` y `roca_c` salen decimadas de `rock_07`, `rock_09` y `boulder_01`, y la roca de riscos y piedras hechas por código (`Furniture.Rock`) del juego `mossy_rock`; los cuatro ya están en `Resources/Terceros/Cueva/` (ver su `LEEME.md`, CC0). El pasto del bosque y la tierra de los caminos usan `leafy_grass` y `dirt_floor`, de los edificios.
+
+## Objetos escaneados de bosque, pradera y cripta (2026-11-30)
+Pedido del autor («mejora todos esos encargos con buenas texturas 2K», «no puede haber dos tipos de gráficos»). Poly Haven publica todo como CC0: uso comercial libre, sin crédito. Originales en `herramientas/blender/descargas/props/` (fuera de git), bajados desde la API (dl.polyhaven.org); `herramientas/pbr_props.py` los copia a `Resources/Terceros/Props/<id>/` (FBX 2k, color, normal OpenGL y máscara metal/lisura).
+
+| Fecha | Recurso | Origen | Licencia | Para qué |
+|---|---|---|---|---|
+| 2026-11-30 | wooden_crate_01, wooden_crate_02 | https://polyhaven.com/a/wooden_crate_01 , /wooden_crate_02 | CC0 | Cajas y arcones |
+| 2026-11-30 | wine_barrel_01 | https://polyhaven.com/a/wine_barrel_01 | CC0 | Barriles |
+| 2026-11-30 | wooden_bucket_01 | https://polyhaven.com/a/wooden_bucket_01 | CC0 | Balde del pozo |
+| 2026-11-30 | stone_fire_pit | https://polyhaven.com/a/stone_fire_pit | CC0 | Aro de piedras de fogatas |
+| 2026-11-30 | treasure_chest | https://polyhaven.com/a/treasure_chest | CC0 | Reliquia familiar |
+| 2026-11-30 | wicker_basket_02 | https://polyhaven.com/a/wicker_basket_02 | CC0 | Canasta de hierbas |
+| 2026-11-30 | wooden_axe_03 | https://polyhaven.com/a/wooden_axe_03 | CC0 | Hacha del tajo |
+| 2026-11-30 | hessian_230 (ya listado arriba, ahora también en el escenario) | https://polyhaven.com/a/hessian_230 | CC0 | Lona de carpas, carreta y sacos (`Edificios/hessian_230`) |

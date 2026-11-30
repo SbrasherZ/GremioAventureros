@@ -53,3 +53,7 @@ Construido (commit 9614204): Resistencia, Vigor, maná nuevo, costos ×2,5, flec
 
 ## encargos, pradera (2026-11-28)
 1. ¿Quedan los 4 encargos nuevos (rebaño en la loma, molino tomado, carreta volcada, cosecha de lino) y su aspecto? Imagen: `docs/galeria/encargos_pradera_unity.png`. Recomiendo dejarlos. (Subir y tirar desde arriba: sigue la pregunta 3 de «encargos»; hoy no hacen nada.)
+
+## encargos, estilo (2026-11-30)
+1. ¿Los personajes anime quedan como están sobre el escenario realista? Recomiendo dejarlos (contraste a propósito, como en muchos juegos de anime) y llevar armas y enemigos al mismo acabado 2K. Imagen: `docs/galeria/encargos_objetos_2k.png`.
+2. ¿Paso la espada y el escudo en primera persona y los duendes a texturas escaneadas? Recomiendo sí, en ese orden.

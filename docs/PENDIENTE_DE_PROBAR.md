@@ -308,3 +308,8 @@ EditMode completo: 856 en verde, 1 omitida (incluye recolección, fundición, ar
 
 - **Cómo probar**: en la arena, **K** y después **M**; o tomar del tablón un encargo F que salga en pradera.
 - **Revisar**: subir y bajar lomas sin temblor, flechas hacia arriba y hacia abajo, esconderse en la hierba alta, que los barrancos se entiendan, niebla y horizonte.
+
+## Encargos, un solo estilo 2K (2026-11-30, probada en pruebas; falta jugarla a mano)
+
+- **Cómo probar**: en la arena, **K** y después **J** (bosque), **M** (pradera) o **L** (cripta).
+- **Revisar**: cajas, barriles y fogatas apoyados en el suelo; objetos de encargo fáciles de encontrar entre el pasto; el cofre de la reliquia; rocas de los barrancos (se ven rojizas); techo de la cripta; fluidez.

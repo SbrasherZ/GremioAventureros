@@ -226,6 +226,7 @@ public static class CryptGameTuning
     public static readonly Color BrassTrimColor = new Color(0.62f, 0.49f, 0.24f);
     public static readonly Color ChestWoodColor = new Color(0.30f, 0.20f, 0.12f);
     public static readonly Color BoneColor = new Color(0.82f, 0.78f, 0.68f);
+    public const float ScannedBoneBoost = 1.2f; // the scanned surface under the bone averages darker than the flat colour it had
     public static readonly Color ParchmentColor = new Color(0.90f, 0.84f, 0.68f);
     public static readonly Color WaxSealColor = new Color(0.66f, 0.12f, 0.11f);
     public static readonly Color CandleWaxColor = new Color(0.88f, 0.83f, 0.70f);
@@ -480,8 +481,8 @@ public static class CryptVisuals
         {
             WallBase = StoneMat(CryptGameTuning.WallBaseColor, Furniture.Masonry),
             WallDark = StoneMat(CryptGameTuning.WallDarkColor, Furniture.Masonry),
-            WallTrim = StoneMat(CryptGameTuning.WallTrimColor, Furniture.Plaster),
-            Ceiling = StoneMat(CryptGameTuning.CeilingColor, Furniture.Plaster, 0.08f),
+            WallTrim = StoneMat(CryptGameTuning.WallTrimColor, Furniture.Rock),
+            Ceiling = StoneMat(CryptGameTuning.CeilingColor, Furniture.Rock, 0.08f),
             SealedWall = StoneMat(CryptGameTuning.SealedWallColor, Furniture.Masonry, 0.16f),
             SecretWall = StoneMat(CryptGameTuning.SecretWallColor, Furniture.Masonry),
             TombWall = StoneMat(CryptGameTuning.TombWallColor, Furniture.Masonry, 0.18f),
@@ -497,14 +498,14 @@ public static class CryptVisuals
             FloorSecret = StoneMat(CryptGameTuning.SecretFloorColor, flagTex, 0.14f),
             FloorTomb = StoneMat(CryptGameTuning.TombFloorColor, flagTex, 0.22f),
             TombCarpet = StoneMat(CryptGameTuning.TombCarpetColor, Furniture.Weave, 0.06f),
-            DrainBed = StoneMat(CryptGameTuning.DrainBedColor, Furniture.Plaster, CryptGameTuning.WetStoneSmoothness),
+            DrainBed = StoneMat(CryptGameTuning.DrainBedColor, Furniture.Rock, CryptGameTuning.WetStoneSmoothness),
             DrainWater = water,
-            Iron = MaterialFor(CryptGameTuning.IronColor, 0.65f, Color.black, false, null, CryptGameTuning.MetalSmoothness),
+            Iron = ScannedProps.Metal(CryptGameTuning.IronColor, 0.65f, CryptGameTuning.MetalSmoothness),
             SteelSpike = MaterialFor(CryptGameTuning.SteelSpikeColor, 0.82f, Color.black, false, null, 0.68f),
             Gold = MaterialFor(CryptGameTuning.GoldTrimColor, 0.85f, Color.black, false, null, CryptGameTuning.GoldSmoothness),
-            Brass = MaterialFor(CryptGameTuning.BrassTrimColor, 0.72f, Color.black, false, null, 0.56f),
+            Brass = ScannedProps.Metal(CryptGameTuning.BrassTrimColor, 0.72f, 0.56f),
             ChestWood = MaterialFor(CryptGameTuning.ChestWoodColor, 0f, Color.black, false, Furniture.Grain, 0.18f),
-            Bone = MaterialFor(CryptGameTuning.BoneColor, 0f, Color.black, false, null, 0.28f),
+            Bone = MaterialFor(CryptGameTuning.BoneColor * CryptGameTuning.ScannedBoneBoost, 0f, Color.black, false, Furniture.Plaster, 0.28f),
             Parchment = MaterialFor(CryptGameTuning.ParchmentColor, 0f, Color.black, false, Furniture.Plaster, 0.10f),
             WaxSeal = MaterialFor(CryptGameTuning.WaxSealColor, 0f, Color.black, false, null, 0.35f),
             CandleWax = MaterialFor(CryptGameTuning.CandleWaxColor, 0f, Color.black, false, null, 0.35f),

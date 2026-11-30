@@ -672,7 +672,7 @@ public sealed partial class ArenaBootstrap
         caveCeilMat = CreateCaveRockMaterial("CeilDarkRock", "dark_rock", CaveTuningGame.CeilingRockTint, CaveTuningGame.CeilingColor, 0f, Color.black, CaveTuningGame.RockSmoothness);
     }
 
-    static Material MaterialForRockModel(string modelId)
+    internal static Material MaterialForRockModel(string modelId)
     {
         if (RockPropMaterialCache.TryGetValue(modelId, out var cached) && cached)
             return cached;
@@ -702,7 +702,7 @@ public sealed partial class ArenaBootstrap
         return m;
     }
 
-    static GameObject LoadRockModelPrefab(string modelId)
+    internal static GameObject LoadRockModelPrefab(string modelId)
     {
         if (RockPropPrefabCache.TryGetValue(modelId, out var cached) && cached)
             return cached;

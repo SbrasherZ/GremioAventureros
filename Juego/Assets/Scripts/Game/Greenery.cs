@@ -53,8 +53,20 @@ public static class GreeneryTuning
     // Sizes.
     public const float BushPropHeight = 1.25f;     // a Bush prop of scale 1
     public const float RockPropHeight = 0.62f;     // a Rock prop of scale 1
+    // Cliff banks: scanned rocks piled over a Cliff cell so the drop is hidden and reads as not walkable.
+    public const float CliffRockRadius = 0.62f;        // metres: horizontal reach of the main rock of a cell
+    public const float CliffRockRadiusJitter = 0.14f;  // +- share of that reach
+    public const float CliffRockHeightShare = 1.0f;    // main rock height as a share of the bank height
+    public const float CliffRockMinHeight = 0.95f;     // metres
+    public const float CliffRockSink = 0.10f;          // main rock base below the lowest neighbouring ground
+    public const float CliffSecondRockChance = 0.75f;  // the second, overlapping rock of a cell
+    public const float CliffSecondRockOffset = 0.34f;  // metres towards the drop
+    public const float CliffSecondRockRadiusShare = 0.82f;
+    public const float CliffSecondRockHeightShare = 0.74f;
+    public const float CliffSecondRockSink = 0.06f;
     public const float ScatterMinScale = 0.8f, ScatterMaxScale = 1.3f;
     public const float GrassMinScale = 0.85f, GrassMaxScale = 1.35f;
+    public const float TreeBaseSink = 0.18f;       // metres: buries the flat pale root flare the scanned broadleaf trunks stand on
     public const float TallGrassHeight = 0.95f;    // waist high, like the code-built blades it replaces
     public const float TreeMinScale = 0.9f, TreeMaxScale = 1.15f;
     public const float DominantTreeShare = 0.6f;   // share of a zone's trees that are its seed's own species
@@ -317,6 +329,7 @@ public static class Greenery
         if (kind < 0) return;
         var (wx, wz) = nav.CellToWorld(prop.X, prop.Z);
         float y = nav.Relief ? Relief.GroundHeight(nav, wx, wz) - ForestGameTuning.ReliefTrunkExtraSink : 0f;
+        if (prop.Kind == ForestPropKind.Tree) y -= GreeneryTuning.TreeBaseSink;
         float scale = prop.Scale * Mathf.Lerp(GreeneryTuning.TreeMinScale, GreeneryTuning.TreeMaxScale, ForestVisuals.Hash01(prop.X * 41 + prop.Z * 17, seed));
         field.Add(kind, new Vector3(wx, y, wz), prop.Turn, scale, scale, id);
     }
@@ -331,6 +344,55 @@ public static class Greenery
         int kind = stumps[(int)(ForestVisuals.Hash01(prop.X * 29 + prop.Z * 53, seed) * stumps.Length) % stumps.Length];
         field.Add(kind, new Vector3(wx, y, wz), prop.Turn, prop.Scale, prop.Scale, id);
         return true;
+    }
+
+    // A rocky bank on a Cliff cell: one or two scanned rocks (role Rock) overlapping, with seeded yaw, scale and sink, drawn
+    // through the field's instancing. baseY: the lowest neighbouring ground; topY: the rim the bank must reach. downhill: unit
+    // x/z direction of the drop. False (nothing added) when there are no rock scans: the caller keeps its code-built bank.
+    public static bool AddCliffBank(GreeneryField field, CaveMap nav, int x, int z, int seed, float baseY, float topY, Vector2 downhill)
+    {
+        var rocks = Of(GreeneryRole.Rock);
+        if (!field || rocks.Length == 0) return false;
+        var (wx, wz) = nav.CellToWorld(x, z);
+        int salt = x * 211 + z * 307;
+        float bankH = Mathf.Max(GreeneryTuning.CliffRockMinHeight, topY - baseY);
+        int pick = rocks[(int)(ForestVisuals.Hash01(salt + 3, seed) * rocks.Length) % rocks.Length];
+        float jitter = 1f + (ForestVisuals.Hash01(salt + 7, seed) - 0.5f) * 2f * GreeneryTuning.CliffRockRadiusJitter;
+        float reach = GreeneryTuning.CliffRockRadius * jitter;
+        field.Add(pick, new Vector3(wx, baseY - GreeneryTuning.CliffRockSink, wz), ForestVisuals.Hash01(salt + 11, seed) * 360f,
+            reach / Kinds[pick].Radius, bankH * GreeneryTuning.CliffRockHeightShare / Kinds[pick].Height);
+
+        if (ForestVisuals.Hash01(salt + 13, seed) < GreeneryTuning.CliffSecondRockChance)
+        {
+            int pick2 = rocks[(int)(ForestVisuals.Hash01(salt + 17, seed) * rocks.Length) % rocks.Length];
+            float reach2 = reach * GreeneryTuning.CliffSecondRockRadiusShare * (1f + (ForestVisuals.Hash01(salt + 19, seed) - 0.5f) * 0.3f);
+            float y2 = baseY - GreeneryTuning.CliffSecondRockSink;
+            float off = GreeneryTuning.CliffSecondRockOffset;
+            field.Add(pick2, new Vector3(wx + downhill.x * off, y2, wz + downhill.y * off), ForestVisuals.Hash01(salt + 23, seed) * 360f,
+                reach2 / Kinds[pick2].Radius, bankH * GreeneryTuning.CliffSecondRockHeightShare / Kinds[pick2].Height);
+        }
+        return true;
+    }
+
+    // One plant as GameObjects of its own: an errand pickup is hidden when taken, so it cannot live in a field.
+    public static void SpawnPlant(Transform parent, int index, Vector3 at, float yawDegrees, float scale)
+    {
+        var kind = Kinds[index];
+        var matrix = Matrix4x4.TRS(at, Quaternion.Euler(0f, yawDegrees, 0f), Vector3.one * scale) * kind.Fix;
+        Part(kind.Wood[0], kind.WoodMat);
+        Part(kind.Leaves[0], kind.LeafMat);
+
+        void Part(Mesh mesh, Material material)
+        {
+            if (!mesh || !material) return;
+            var go = new GameObject(kind.Name, typeof(MeshFilter), typeof(MeshRenderer));
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = matrix.GetColumn(3);
+            go.transform.localRotation = matrix.rotation;
+            go.transform.localScale = matrix.lossyScale;
+            go.GetComponent<MeshFilter>().sharedMesh = mesh;
+            go.GetComponent<MeshRenderer>().sharedMaterial = material;
+        }
     }
 
     // Everything but the standing trees of the map (ForestTreeVisuals adds those, so one can be felled): bush and rock

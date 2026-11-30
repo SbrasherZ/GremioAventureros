@@ -803,6 +803,73 @@ public static class ForestGameTuning
     public const float CargoBarrelRadius = 0.24f;
     public const float CargoBarrelHeight = 0.64f;
     public const float CargoBarrelHoopThick = 0.045f;
+
+    // Scanned props (ScannedProps) in the forest and meadow. Sizes in metres; footprints stay inside the one-metre prop cells.
+    public const float CoplanarOffset = 0.004f;           // lifts a trim or window face off the face it overlaps (z-fighting)
+    public const float CargoCrateScannedLength = 0.88f;   // longest side of crates 01 and 02 (chests about twice as wide as tall)
+    public const float CargoBarrelScannedHeight = 0.90f;  // wine barrel, upright or lying
+    public const float CrateStackBaseLength = 0.88f;
+    public const float CrateStackTopLength = 0.60f;
+    public const float CrateStackTopYawDeg = 18f;
+    public const float CrateStackBarrelHeight = 0.72f;
+    public const float CrateStackBarrelOffsetX = -0.22f;
+    public const float CrateStackSmallLength = 0.44f;
+    public const float CrateStackSmallOffsetX = 0.22f;
+    public const float CrateStackSmallOffsetZ = 0.10f;
+    public const float CrateStackYawJitterDeg = 26f;
+    public const float FirePitRingScale = 1.0f;           // multiplies the ring's outer diameter (2 * (ring + stone radius))
+    public const float WellBucketHeight = 0.32f;
+    public const float WellBucketGap = 0.20f;             // metres between the stone ring and the bucket
+    public const float WellBucketEdgeMargin = 0.14f;      // keeps the bucket on the apron
+    public const float AxeScannedLength = 0.66f;
+    public const float AxeLeanDeg = 12f;
+    public const float AxeLeanClearance = 0.04f;
+
+    // Errand pickups made of scanned props.
+    public const float PickupCrateLength = 0.70f;
+    public const float PickupBarrelHeight = 0.75f;
+    public const float PickupRelicLength = 0.60f;
+    public const float PickupRelicGlowRange = 2.6f;
+    public const float PickupRelicGlowIntensity = 0.45f;
+    public const float PickupRelicGlowHeight = 0.85f; // well above the lid: closer it burns the chest white
+    public const float PickupRelicRingRadius = 0.46f;
+    public const float PickupRelicRingThick = 0.014f;
+    public static readonly Color PickupRelicGlowColor = new Color(1.00f, 0.80f, 0.34f);
+    public const float PickupBundleCrateOffsetX = -0.22f;
+    public const float PickupBundleOffsetX = 0.40f;
+    public const float PickupBundleSackScale = 0.68f;
+    // A filled sack, radius and height: flat base, belly, tied neck and the loose mouth above the rope.
+    public static readonly Vector2[] SackProfile =
+    {
+        new Vector2(0f, 0f), new Vector2(0.21f, 0.005f), new Vector2(0.27f, 0.09f), new Vector2(0.265f, 0.24f), new Vector2(0.22f, 0.37f),
+        new Vector2(0.13f, 0.46f), new Vector2(0.07f, 0.51f), new Vector2(0.08f, 0.545f), new Vector2(0.14f, 0.63f), new Vector2(0.10f, 0.635f), new Vector2(0f, 0.57f),
+    };
+    public const float SackNeckRadius = 0.078f, SackNeckHeight = 0.52f;
+    public const int SackSides = 14;
+    public const float PickupRockSize = 0.52f;            // longest side of the two scanned rocks
+    public const float PickupRockSmallSize = 0.32f;
+    public const float PickupBasketHeight = 0.30f;
+    public const int PickupHerbLeaves = 3;
+    public const int PickupHerbFlowers = 4;
+    public const float PickupHerbScale = 1.25f;
+    public const float PickupHerbRingRadius = 0.30f;
+    public const float PickupHerbBasketRise = 0.6f;       // share of the basket's height where the tuft inside it starts
+    public const float PickupHerbBasketScale = 0.7f;
+    public static readonly Color WoolColor = new Color(0.93f, 0.89f, 0.80f);
+    public static readonly Color RopeColor = new Color(0.55f, 0.44f, 0.28f);
+    public static readonly Color FlaxColor = new Color(0.82f, 0.72f, 0.46f);
+    public const int FlaxStalks = 11;
+    public const float FlaxStalkHeight = 0.74f;
+    public const float FlaxStalkRadius = 0.016f;
+    public const float FlaxLeanDeg = 9f;
+
+    // Weathered scanned wood and iron of the forest palette (muted browns instead of the guild's saturated orange).
+    public static readonly Color WeatheredPlankTint = new Color(0.64f, 0.55f, 0.45f);
+    public static readonly Color WeatheredTimberTint = new Color(0.43f, 0.35f, 0.28f);
+    public static readonly Color IronTint = new Color(0.36f, 0.36f, 0.38f);
+    public const float IronMetallic = 0.5f;
+    public const float IronSmoothness = 0.35f;
+    public const float CliffRockBaseSink = 0.30f;         // scanned cliff bank: base below the lowest neighbouring ground
 }
 
 // Frees per-forest dynamically allocated meshes, textures and materials when the forest root is destroyed.
@@ -1014,6 +1081,9 @@ public static class ForestVisuals
     static readonly (int dx, int dz)[] Dir4 = { (1, 0), (-1, 0), (0, 1), (0, -1) };
     static readonly (int dx, int dz)[] Dir8 = { (1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1) };
 
+    // Parent of the scanned props of the forest being built (set by BuildChunkedGeometry; the props live and die with its root).
+    static Transform scannedRoot;
+
     internal struct Palette
     {
         public FurnitureStyle Style;
@@ -1049,6 +1119,8 @@ public static class ForestVisuals
     {
         var style = FurnitureStyle.FromSeed(seed);
         Material Mat(Color c, float smooth = 0.12f) => MaterialFor(c, 0f, Color.black, false, null, smooth);
+        // A surface with a scanned 2K set under the drawn texture's name (PbrSets), tinted: no flat colour is left outdoors.
+        Material Scan(Color c, Texture2D texture, float smooth = 0.12f) => MaterialFor(c, 0f, Color.black, false, texture, smooth);
         Material WaterMat(Color c)
         {
             // Rippling, reflecting water when its shader is in Resources; the flat see-through one otherwise.
@@ -1073,27 +1145,28 @@ public static class ForestVisuals
             PineTrunk = MaterialFor(ForestGameTuning.PineTrunkColor, 0f, Color.black, false, Furniture.PineBark, 0.15f),
             RockA = MaterialFor(ForestGameTuning.RockColorA, 0f, Color.black, false, Furniture.Rock, 0.10f),
             RockB = MaterialFor(ForestGameTuning.RockColorB, 0f, Color.black, false, Furniture.Rock, 0.10f),
-            Undergrowth = Mat(ForestGameTuning.UndergrowthColor, 0.08f),
-            TallGrassA = Mat(ForestGameTuning.TallGrassBladeColorA, 0.08f),
-            TallGrassB = Mat(ForestGameTuning.TallGrassBladeColorB, 0.08f),
+            Undergrowth = Scan(ForestGameTuning.UndergrowthColor, Furniture.Grass, 0.08f),
+            TallGrassA = Scan(ForestGameTuning.TallGrassBladeColorA, Furniture.Grass, 0.08f),
+            TallGrassB = Scan(ForestGameTuning.TallGrassBladeColorB, Furniture.Grass, 0.08f),
             TreeLeaves = new[]
             {
-                Mat(ForestGameTuning.TreeLeafColorA, 0.10f),
-                Mat(ForestGameTuning.TreeLeafColorB, 0.10f),
-                Mat(ForestGameTuning.TreeLeafColorC, 0.10f),
+                Scan(ForestGameTuning.TreeLeafColorA, Furniture.Grass, 0.10f),
+                Scan(ForestGameTuning.TreeLeafColorB, Furniture.Grass, 0.10f),
+                Scan(ForestGameTuning.TreeLeafColorC, Furniture.Grass, 0.10f),
             },
             PineLeaves = new[]
             {
-                Mat(ForestGameTuning.PineLeafColorA, 0.10f),
-                Mat(ForestGameTuning.PineLeafColorB, 0.10f),
+                Scan(ForestGameTuning.PineLeafColorA, Furniture.Grass, 0.10f),
+                Scan(ForestGameTuning.PineLeafColorB, Furniture.Grass, 0.10f),
             },
             Bushes = new[]
             {
-                Mat(ForestGameTuning.BushColorA, 0.10f),
-                Mat(ForestGameTuning.BushColorB, 0.10f),
+                Scan(ForestGameTuning.BushColorA, Furniture.Grass, 0.10f),
+                Scan(ForestGameTuning.BushColorB, Furniture.Grass, 0.10f),
             },
-            Planks = style.Planks.Material,
-            DarkWood = style.DarkWood.Material,
+            // Weathered scanned wood with muted brown tints, not the guild's saturated orange.
+            Planks = Furniture.Tinted(ForestGameTuning.WeatheredPlankTint, Furniture.Siding, 2f, 0.2f).Material,
+            DarkWood = Furniture.Tinted(ForestGameTuning.WeatheredTimberTint, Furniture.Timber, 1f, 0.25f).Material,
             Plaster = style.Plaster.Material,
             Stone = stone,
             Roof = style.Roof.Material,
@@ -1103,20 +1176,20 @@ public static class ForestVisuals
             CharredPlaster = MaterialFor(ForestGameTuning.CharredPlasterColor, 0f, Color.black, false, Furniture.Plaster, ForestGameTuning.CharredPlasterSmoothness),
             CharredStoneBase = MaterialFor(ForestGameTuning.CharredStoneBaseColor, 0f, Color.black, false, Furniture.Plaster, ForestGameTuning.CharredStoneBaseSmoothness),
             WellWater = Mat(ForestGameTuning.WellWaterColor, 0.85f),
-            TentClothA = MaterialFor(ForestGameTuning.TentClothColorA, 0f, Color.black, false, Furniture.Weave, 0.08f),
-            TentClothB = MaterialFor(ForestGameTuning.TentClothColorB, 0f, Color.black, false, Furniture.Weave, 0.08f),
-            Hide = MaterialFor(ForestGameTuning.HideClothColor, 0f, Color.black, false, Furniture.Weave, 0.12f),
-            Bone = Mat(ForestGameTuning.BoneColor, 0.28f),
-            CaveDark = Mat(ForestGameTuning.CaveDarkColor, 0.02f),
+            TentClothA = MaterialFor(ForestGameTuning.TentClothColorA, 0f, Color.black, false, Furniture.Burlap, 0.08f),
+            TentClothB = MaterialFor(ForestGameTuning.TentClothColorB, 0f, Color.black, false, Furniture.Burlap, 0.08f),
+            Hide = MaterialFor(ForestGameTuning.HideClothColor, 0f, Color.black, false, Furniture.Burlap, 0.12f),
+            Bone = Scan(ForestGameTuning.BoneColor, Furniture.Plaster, 0.28f),
+            CaveDark = Scan(ForestGameTuning.CaveDarkColor, Furniture.Rock, 0.02f),
             Ember = MaterialFor(ForestGameTuning.EmberColor, 0f, ForestGameTuning.EmberEmissionColor, false, null, 0.10f),
             Flame = MaterialFor(ForestGameTuning.FlameColor, 0f, ForestGameTuning.FlameEmissionColor, false, null, 0.10f),
-            GraveEarth = Mat(ForestGameTuning.GraveEarthColor, 0.06f),
+            GraveEarth = Scan(ForestGameTuning.GraveEarthColor, Furniture.Dirt, 0.06f),
             CutWood = MaterialFor(ForestGameTuning.CutWoodEndColor, 0f, Color.black, false, Furniture.Grain, 0.16f),
-            SackCloth = MaterialFor(ForestGameTuning.SackClothColor, 0f, Color.black, false, Furniture.Weave, 0.08f),
-            Iron = style.Metal.Material,
-            FlowerYellow = Mat(ForestGameTuning.HerbFlowerColor, 0.25f),
-            FlowerRed = Mat(ForestGameTuning.WaxSealColor, 0.25f),
-            Ash = Mat(ForestGameTuning.CharredAshColorA, 0.05f),
+            SackCloth = MaterialFor(ForestGameTuning.SackClothColor, 0f, Color.black, false, Furniture.Burlap, 0.08f),
+            Iron = ScannedProps.Metal(ForestGameTuning.IronTint, ForestGameTuning.IronMetallic, ForestGameTuning.IronSmoothness),
+            FlowerYellow = Scan(ForestGameTuning.HerbFlowerColor, Furniture.Burlap, 0.25f),
+            FlowerRed = Scan(ForestGameTuning.WaxSealColor, Furniture.Burlap, 0.25f),
+            Ash = Scan(ForestGameTuning.CharredAshColorA, Furniture.Dirt, 0.05f),
             ShallowWater = WaterMat(ForestGameTuning.ShallowWaterColor),
             DeepWater = WaterMat(ForestGameTuning.DeepWaterColor),
         };
@@ -1480,6 +1553,10 @@ public static class ForestVisuals
         var chunkWater = new (MeshBuilder shallow, MeshBuilder deep)[chunksX * chunksZ];
         var chunkTallGrass = new (MeshBuilder a, MeshBuilder b)[chunksX * chunksZ];
         var treeVisuals = new ForestTreeVisuals(map, pal, owned, root, chunksX, chunksZ, cs, greenery);
+        // Scanned props (crates, barrels, fire pits, buckets, axes) are spawned under this node, not merged into chunk meshes.
+        var propsGo = new GameObject("PropsEscaneados");
+        propsGo.transform.SetParent(root, false);
+        scannedRoot = propsGo.transform;
 
         MeshBuilder Bucket(int gx, int gz, Material mat)
         {
@@ -1538,7 +1615,7 @@ public static class ForestVisuals
                     AddTallGrassCell(nav, x, z, map.Seed, chunkTallGrass[cIdx].a, chunkTallGrass[cIdx].b);
                 }
                 else if (g == ForestGround.Cliff && !hasProp[z * w + x])
-                    AddCliffCell(map, x, z, map.Seed, pal, m => Bucket(x, z, m));
+                    AddCliffCell(map, x, z, map.Seed, pal, m => Bucket(x, z, m), greenery);
             }
 
         // 2. Props (trees, pines, bushes, rocks, fence posts, buildings, enemy lair structures, and clearing POIs).
@@ -2355,6 +2432,14 @@ public static class ForestVisuals
             AddBox(roofMb, mid, sx, sz, sy, ridgeLen, 0.10f, slopeLen, 0.5f);
         }
         AddBox(frameMb, ToWorld(0f, roofBaseY + rise + 0.06f, 0f), right, forward, Vector3.up, ridgeLen + 0.04f, 0.12f, 0.18f, 0.8f);
+
+        // A scanned bucket on a corner of the apron, outside the stone ring.
+        float diagonal = (outerR + ForestGameTuning.WellBucketGap) * Mathf.Sqrt(0.5f);
+        float margin = ForestGameTuning.WellBucketEdgeMargin;
+        if (scannedRoot)
+            ScannedProps.Spawn(scannedRoot, "wooden_bucket_01",
+                ToWorld(Mathf.Min(diagonal, wellW * 0.5f - margin), apronH, Mathf.Min(diagonal, wellD * 0.5f - margin)),
+                Hash01(prop.X * 31, prop.Z * 57) * 360f, ForestGameTuning.WellBucketHeight, ScannedProps.Fit.Height);
     }
 
     // Small plank hut with sloped shed roof and front wooden door.
@@ -4196,6 +4281,8 @@ public static class ForestVisuals
                 float baseY = Relief.GroundHeight(nav, wx, wz);
                 int key = gx * 79 + gz * 43;
                 bool barrel = ((gx + gz + mapSeed) & 1) == 1 && (minX != maxX || minZ != maxZ);
+                // Scanned chests and wine barrel when the models are there; the code-built stack below is the fallback.
+                if (AddScannedStackCell(wx, wz, baseY, key, mapSeed, barrel)) continue;
                 if (barrel)
                 {
                     AddTaperedPrism(plankMb, new Vector3(wx - 0.14f, baseY, wz), ForestGameTuning.BarrelRadius,
@@ -4212,8 +4299,10 @@ public static class ForestVisuals
                     Quaternion q = Quaternion.Euler(0f, yaw, 0f);
                     Vector3 rx = q * Vector3.right, rz = q * Vector3.forward;
                     AddBox(plankMb, new Vector3(wx, baseY + cs * 0.5f, wz), rx, rz, Vector3.up, cs, cs, cs, 0.6f);
-                    AddBox(trimMb, new Vector3(wx, baseY + cs - tr * 0.5f, wz), rx, rz, Vector3.up, cs + 0.03f, tr, cs + 0.03f, 0.8f);
-                    AddBox(trimMb, new Vector3(wx, baseY + tr * 0.5f, wz), rx, rz, Vector3.up, cs + 0.03f, tr, cs + 0.03f, 0.8f);
+                    // The frames stick out by CoplanarOffset: their top and bottom faces used to be coplanar with the box's (z-fighting).
+                    float lift = ForestGameTuning.CoplanarOffset;
+                    AddBox(trimMb, new Vector3(wx, baseY + cs - tr * 0.5f + lift * 0.5f, wz), rx, rz, Vector3.up, cs + 0.03f, tr + lift, cs + 0.03f, 0.8f);
+                    AddBox(trimMb, new Vector3(wx, baseY + tr * 0.5f - lift * 0.5f, wz), rx, rz, Vector3.up, cs + 0.03f, tr + lift, cs + 0.03f, 0.8f);
                     if (Hash01(key + 29, mapSeed) > 0.35f)
                     {
                         Quaternion q2 = Quaternion.Euler(0f, yaw + 18f, 0f);
@@ -4224,6 +4313,33 @@ public static class ForestVisuals
             }
     }
 
+    // One cell of a crate stack made of scanned props; false (nothing spawned) when a model it needs is missing.
+    static bool AddScannedStackCell(float wx, float wz, float baseY, int key, int mapSeed, bool barrel)
+    {
+        if (!scannedRoot || !ScannedProps.Has("wooden_crate_01") || !ScannedProps.Has("wooden_crate_02")
+            || (barrel && !ScannedProps.Has("wine_barrel_01"))) return false;
+        string CrateId(int salt) => Hash01(key + salt, mapSeed) < 0.5f ? "wooden_crate_01" : "wooden_crate_02";
+        float yaw = (Hash01(key + 11, mapSeed) - 0.5f) * ForestGameTuning.CrateStackYawJitterDeg;
+        if (barrel)
+        {
+            ScannedProps.Spawn(scannedRoot, "wine_barrel_01", new Vector3(wx + ForestGameTuning.CrateStackBarrelOffsetX, baseY, wz), yaw,
+                ForestGameTuning.CrateStackBarrelHeight, ScannedProps.Fit.Height);
+            ScannedProps.Spawn(scannedRoot, CrateId(41), new Vector3(wx + ForestGameTuning.CrateStackSmallOffsetX, baseY,
+                wz + ForestGameTuning.CrateStackSmallOffsetZ), yaw, ForestGameTuning.CrateStackSmallLength);
+            return true;
+        }
+        ScannedProps.Spawn(scannedRoot, CrateId(41), new Vector3(wx, baseY, wz), yaw, ForestGameTuning.CrateStackBaseLength, out Bounds lower);
+        if (Hash01(key + 29, mapSeed) > 0.35f) // the upper crate rests on the measured top of the lower one
+            ScannedProps.Spawn(scannedRoot, CrateId(43), new Vector3(wx, lower.max.y, wz), yaw + ForestGameTuning.CrateStackTopYawDeg,
+                ForestGameTuning.CrateStackTopLength);
+        return true;
+    }
+
+    // The scanned ring of stones around a fire; false when the model is missing, so the caller sets its own stones.
+    static bool AddScannedFireRing(Vector3 center, float yawDegrees, float ringR, float stoneR) =>
+        scannedRoot && ScannedProps.Spawn(scannedRoot, "stone_fire_pit", center, yawDegrees,
+            2f * (ringR + stoneR) * ForestGameTuning.FirePitRingScale);
+
     // Lit walkable campfire or larger goblin bonfire with stone ring, crossed logs, glowing flames, and warm point light.
     static void AddFirePit(CaveMap nav, ForestProp prop, int mapSeed, Palette pal, Func<Material, MeshBuilder> bucket, Transform firesRoot)
     {
@@ -4233,7 +4349,6 @@ public static class ForestVisuals
         float baseY = Relief.GroundHeight(nav, wx, wz);
         Vector3 center = new Vector3(wx, baseY, wz);
 
-        var stoneMb = bucket(pal.RockA);
         var logMb = bucket(pal.CharredWood);
         var emberMb = bucket(pal.Ember);
         var flameMb = bucket(pal.Flame);
@@ -4241,12 +4356,13 @@ public static class ForestVisuals
         // Ring of stones around the fire pit.
         float ringR = ForestGameTuning.CampfireRingRadius * scale;
         float stoneR = ForestGameTuning.CampfireStoneRadius * scale;
-        for (int s = 0; s < ForestGameTuning.CampfireStones; s++)
-        {
-            float a = 2f * Mathf.PI * s / ForestGameTuning.CampfireStones;
-            Vector3 sp = center + new Vector3(Mathf.Cos(a) * ringR, stoneR * 0.65f, Mathf.Sin(a) * ringR);
-            AddFacetedBlob(stoneMb, sp, stoneR, stoneR * 1.15f, 5, 2, a);
-        }
+        if (!AddScannedFireRing(center, Hash01(prop.X * 23, prop.Z + mapSeed) * 360f, ringR, stoneR))
+            for (int s = 0; s < ForestGameTuning.CampfireStones; s++)
+            {
+                float a = 2f * Mathf.PI * s / ForestGameTuning.CampfireStones;
+                Vector3 sp = center + new Vector3(Mathf.Cos(a) * ringR, stoneR * 0.65f, Mathf.Sin(a) * ringR);
+                AddFacetedBlob(bucket(pal.RockA), sp, stoneR, stoneR * 1.15f, 5, 2, a);
+            }
 
         // Crossed firewood logs (stacked into a pyre for bonfires).
         float logLen = ForestGameTuning.CampfireLogLength * scale;
@@ -5233,18 +5349,18 @@ public static class ForestVisuals
         float baseY = Relief.GroundHeight(nav, wx, wz);
         Vector3 center = new Vector3(wx, baseY, wz);
 
-        var stoneMb = bucket(pal.RockA);
         var ashMb = bucket(pal.Ash);
         var logMb = bucket(pal.CharredWood);
 
         float ringR = ForestGameTuning.CampfireRingRadius;
         float stoneR = ForestGameTuning.CampfireStoneRadius;
-        for (int s = 0; s < ForestGameTuning.CampfireStones; s++)
-        {
-            float a = 2f * Mathf.PI * s / ForestGameTuning.CampfireStones;
-            Vector3 sp = center + new Vector3(Mathf.Cos(a) * ringR, stoneR * 0.60f, Mathf.Sin(a) * ringR);
-            AddFacetedBlob(stoneMb, sp, stoneR, stoneR * 1.10f, 5, 2, a);
-        }
+        if (!AddScannedFireRing(center, Hash01(prop.X * 23, prop.Z + mapSeed) * 360f, ringR, stoneR))
+            for (int s = 0; s < ForestGameTuning.CampfireStones; s++)
+            {
+                float a = 2f * Mathf.PI * s / ForestGameTuning.CampfireStones;
+                Vector3 sp = center + new Vector3(Mathf.Cos(a) * ringR, stoneR * 0.60f, Mathf.Sin(a) * ringR);
+                AddFacetedBlob(bucket(pal.RockA), sp, stoneR, stoneR * 1.10f, 5, 2, a);
+            }
         AddFacetedBlob(ashMb, center + Vector3.up * 0.06f, ringR * 0.74f, 0.14f, 6, 2, 0f);
         float logLen = ForestGameTuning.CampfireLogLength;
         float logW = ForestGameTuning.CampfireLogWidth;
@@ -5301,24 +5417,29 @@ public static class ForestVisuals
 
         var barkMb = bucket(pal.Trunk);
         var cutMb = bucket(pal.CutWood);
-        var plankMb = bucket(pal.Planks);
-        var ironMb = bucket(pal.Iron);
 
         // Upright round chopping block with pale top face.
         AddTaperedPrism(barkMb, origin, r * 1.06f, r, h, ForestGameTuning.PoiLogSides, 0.2f);
         AddTaperedPrism(cutMb, origin + Vector3.up * (h - 0.02f), r * 0.92f, r * 0.92f, 0.03f, ForestGameTuning.PoiLogSides, 0.2f);
 
-        // Axe wedged diagonally into the top of the block (iron blade + wooden handle).
-        Quaternion axeRot = rot * Quaternion.Euler(0f, 24f, -28f);
-        Vector3 ax = axeRot * Vector3.right;
-        Vector3 ay = axeRot * Vector3.up;
-        Vector3 az = axeRot * Vector3.forward;
-        Vector3 bite = origin + Vector3.up * (h + 0.02f) + right * 0.04f;
-        AddBox(ironMb, bite + ay * (ForestGameTuning.AxeBladeHeight * 0.45f), ax, az, ay,
-            ForestGameTuning.AxeBladeLen, ForestGameTuning.AxeBladeHeight, ForestGameTuning.AxeBladeThick, 0.8f);
-        Vector3 handleBase = bite - ax * (ForestGameTuning.AxeBladeLen * 0.28f) + ay * (ForestGameTuning.AxeBladeHeight * 0.55f);
-        Vector3 handleEnd = handleBase + ay * ForestGameTuning.AxeHandleLen - ax * 0.14f;
-        AddBeam(plankMb, handleBase, handleEnd, ForestGameTuning.AxeHandleThick, ForestGameTuning.AxeHandleThick, 0.8f);
+        // Scanned axe leaning on the front of the block: head on the ground, haft against the bark.
+        float axeDist = r + ForestGameTuning.AxeLeanClearance
+            + ForestGameTuning.AxeScannedLength * Mathf.Sin(ForestGameTuning.AxeLeanDeg * Mathf.Deg2Rad) * 0.5f;
+        if (!scannedRoot || !ScannedProps.Spawn(scannedRoot, "wooden_axe_03", origin + forward * axeDist, prop.Turn + 180f,
+                ForestGameTuning.AxeScannedLength, ScannedProps.Fit.Height, new Vector3(ForestGameTuning.AxeLeanDeg, 0f, 0f), standLongest: true))
+        {
+            // Axe wedged diagonally into the top of the block (iron blade + wooden handle).
+            Quaternion axeRot = rot * Quaternion.Euler(0f, 24f, -28f);
+            Vector3 ax = axeRot * Vector3.right;
+            Vector3 ay = axeRot * Vector3.up;
+            Vector3 az = axeRot * Vector3.forward;
+            Vector3 bite = origin + Vector3.up * (h + 0.02f) + right * 0.04f;
+            AddBox(bucket(pal.Iron), bite + ay * (ForestGameTuning.AxeBladeHeight * 0.45f), ax, az, ay,
+                ForestGameTuning.AxeBladeLen, ForestGameTuning.AxeBladeHeight, ForestGameTuning.AxeBladeThick, 0.8f);
+            Vector3 handleBase = bite - ax * (ForestGameTuning.AxeBladeLen * 0.28f) + ay * (ForestGameTuning.AxeBladeHeight * 0.55f);
+            Vector3 handleEnd = handleBase + ay * ForestGameTuning.AxeHandleLen - ax * 0.14f;
+            AddBeam(bucket(pal.Planks), handleBase, handleEnd, ForestGameTuning.AxeHandleThick, ForestGameTuning.AxeHandleThick, 0.8f);
+        }
 
         // Two split firewood billets resting beside the block.
         Vector3 bPos = origin - right * (r + 0.14f) + forward * 0.10f;
@@ -5432,12 +5553,20 @@ public static class ForestVisuals
 
         float cs = ForestGameTuning.CargoCrateSize;
         float tr = ForestGameTuning.CargoCrateTrim;
+
+        // Scanned chest (crate 01 or 02 by seed); the code-built crate below is the fallback when the model is missing.
+        string crateId = Hash01(prop.X * 17 + prop.Z * 61, mapSeed) < 0.5f ? "wooden_crate_01" : "wooden_crate_02";
+        if (scannedRoot && ScannedProps.Spawn(scannedRoot, crateId, new Vector3(wx, baseY, wz), yaw, ForestGameTuning.CargoCrateScannedLength)) return;
+
         var plankMb = bucket(pal.Planks);
         var darkMb = bucket(pal.DarkWood);
 
+        // The lid and base frames are a little wider than the box and their outer face used to sit exactly in the plane of the
+        // box's top (and bottom): that coplanar face flickered as a dark triangle. They now stick out by CoplanarOffset.
+        float lift = ForestGameTuning.CoplanarOffset;
         AddBox(plankMb, new Vector3(wx, baseY + cs * 0.5f, wz), rx, rz, Vector3.up, cs, cs, cs, ForestGameTuning.PoiUvWood);
-        AddBox(darkMb, new Vector3(wx, baseY + tr * 0.5f, wz), rx, rz, Vector3.up, cs + 0.03f, tr, cs + 0.03f, 0.8f);
-        AddBox(darkMb, new Vector3(wx, baseY + cs - tr * 0.5f, wz), rx, rz, Vector3.up, cs + 0.03f, tr, cs + 0.03f, 0.8f);
+        AddBox(darkMb, new Vector3(wx, baseY + tr * 0.5f - lift * 0.5f, wz), rx, rz, Vector3.up, cs + 0.03f, tr + lift, cs + 0.03f, 0.8f);
+        AddBox(darkMb, new Vector3(wx, baseY + cs - tr * 0.5f + lift * 0.5f, wz), rx, rz, Vector3.up, cs + 0.03f, tr + lift, cs + 0.03f, 0.8f);
     }
 
     // Walkable wooden merchant barrel (upright or rolled on its side) with iron hoops.
@@ -5448,10 +5577,13 @@ public static class ForestVisuals
         float bh = ForestGameTuning.CargoBarrelHeight;
         float ht = ForestGameTuning.CargoBarrelHoopThick;
 
+        bool tipped = ((prop.X + prop.Z + mapSeed) & 1) == 0;
+        // Scanned wine barrel, upright or rolled on its side along the prop's forward axis (it still touches the ground);
+        // the code-built barrel below is the fallback when the model is missing.
+        if (scannedRoot && ScannedProps.Spawn(scannedRoot, "wine_barrel_01", origin, prop.Turn, ForestGameTuning.CargoBarrelScannedHeight,
+                ScannedProps.Fit.Height, tipped ? new Vector3(90f, 0f, 0f) : Vector3.zero)) return;
         var plankMb = bucket(pal.Planks);
         var ironMb = bucket(pal.Iron);
-
-        bool tipped = ((prop.X + prop.Z + mapSeed) & 1) == 0;
         if (tipped)
         {
             Vector3 p0 = origin - forward * (bh * 0.5f) + Vector3.up * br;
@@ -5686,7 +5818,7 @@ public static class ForestVisuals
     }
 
     // Steep rocky crag bank filling unwalkable Cliff cells so drops clearly read as impassable.
-    static void AddCliffCell(ForestMap map, int x, int z, int mapSeed, Palette pal, Func<Material, MeshBuilder> bucket)
+    static void AddCliffCell(ForestMap map, int x, int z, int mapSeed, Palette pal, Func<Material, MeshBuilder> bucket, GreeneryField scannedRocks = null)
     {
         var nav = map.Nav;
         var (wx, wz) = nav.CellToWorld(x, z);
@@ -5715,6 +5847,12 @@ public static class ForestVisuals
         float yaw = Mathf.Abs(slopeX) + Mathf.Abs(slopeZ) > 0.05f
             ? Mathf.Atan2(slopeX, slopeZ)
             : h1 * Mathf.PI * 2f;
+
+        // Scanned rock meshes (Greenery role Rock) overlap into the bank, drawn by the field's instancing; the pyramid blobs and the
+        // slab below stay only as the fallback when Greenery is not ready.
+        if (scannedRocks && Greenery.AddCliffBank(scannedRocks, nav, x, z, mapSeed, minNbY - ForestGameTuning.CliffRockBaseSink, wallTop,
+                new Vector2(Mathf.Sin(yaw), Mathf.Cos(yaw))))
+            return;
 
         var mbMain = bucket(((x + z + mapSeed) & 1) == 0 ? pal.RockA : pal.RockB);
         var mbAccent = bucket(((x + z + mapSeed) & 1) == 0 ? pal.RockB : pal.Stone);
@@ -5755,13 +5893,67 @@ public static class ForestVisuals
         var k = new FurnitureKit(seed, style);
         string id = (pickup.ItemId ?? "").ToLowerInvariant();
         Vector3 worldPos = cellWorld;
+        Action<Transform> scans = null; // scanned models, added as children of the pickup's single root once it is built
+
+        void Scan(string model, Vector3 at, float size, ScannedProps.Fit fit = ScannedProps.Fit.Longest)
+        {
+            float yaw = k.Range(0f, 360f);
+            scans += root => ScannedProps.Spawn(root, model, at, yaw, size, fit);
+        }
+        Finish Sacking(Color c) => Furniture.Tinted(c, Furniture.Burlap, 0.6f, 0.08f);
+        Finish Rope() => Furniture.Tinted(ForestGameTuning.RopeColor, Furniture.Straw, 0.3f, 0.1f);
+        Finish Iron() => new Finish(ScannedProps.Metal(ForestGameTuning.IronTint, ForestGameTuning.IronMetallic, ForestGameTuning.IronSmoothness), 1f);
+
+        void Sack(Vector3 at, float scale, Finish cloth)
+        {
+            float yaw = k.Range(0f, 360f);
+            k.Shape(cloth, k.Temp(Lathe(ForestGameTuning.SackProfile, ForestGameTuning.SackSides)), at, new Vector3(0f, yaw, 0f), scale);
+            k.Shape(Rope(), k.Temp(Ring(ForestGameTuning.SackNeckRadius, 0.022f, 12)), at + Vector3.up * ForestGameTuning.SackNeckHeight * scale,
+                new Vector3(90f, 0f, 0f), scale);
+        }
+
+        // Crate 02, or a code-built box with iron bands when the model is missing.
+        void Crate(Vector3 at)
+        {
+            if (ScannedProps.Has("wooden_crate_02"))
+            {
+                Scan("wooden_crate_02", at, ForestGameTuning.PickupCrateLength);
+                return;
+            }
+            k.Box(style.Wood, at + new Vector3(0f, 0.24f, 0f), new Vector3(0.62f, 0.46f, 0.48f), new Vector3(0f, 10f, 0f));
+            k.Box(Iron(), at + new Vector3(-0.20f, 0.24f, 0f), new Vector3(0.05f, 0.48f, 0.50f), new Vector3(0f, 10f, 0f));
+            k.Box(Iron(), at + new Vector3(0.20f, 0.24f, 0f), new Vector3(0.05f, 0.48f, 0.50f), new Vector3(0f, 10f, 0f));
+        }
 
         switch (id)
         {
             case "hierbas":
             {
-                var stem = Furniture.Plain(ForestGameTuning.HerbStemColor, 0f, 0.25f);
-                var bud = Furniture.Plain(ForestGameTuning.HerbFlowerColor, 0f, 0.35f);
+                var weeds = Greenery.Of(GreeneryRole.Weed);
+                var flowers = Greenery.Of(GreeneryRole.Flower);
+                if (ScannedProps.Has("wicker_basket_02"))
+                    Scan("wicker_basket_02", Vector3.zero, ForestGameTuning.PickupBasketHeight, ScannedProps.Fit.Height);
+                if (weeds.Length > 0 && flowers.Length > 0)
+                {
+                    // Scanned weeds and flowers alternate in a ring, with one more tuft coming out of the basket.
+                    int plants = ForestGameTuning.PickupHerbLeaves + ForestGameTuning.PickupHerbFlowers;
+                    for (int i = 0; i <= plants; i++)
+                    {
+                        bool inBasket = i == plants;
+                        var list = inBasket || (i & 1) == 1 ? weeds : flowers;
+                        int kind = list[k.Int(0, list.Length - 1)];
+                        float a = i * Mathf.PI * 2f / plants;
+                        var at = inBasket
+                            ? new Vector3(0f, ForestGameTuning.PickupBasketHeight * ForestGameTuning.PickupHerbBasketRise, 0f)
+                            : new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * ForestGameTuning.PickupHerbRingRadius;
+                        float yaw = k.Range(0f, 360f);
+                        float scale = ForestGameTuning.PickupHerbScale * (inBasket ? ForestGameTuning.PickupHerbBasketScale : 1f);
+                        scans += root => Greenery.SpawnPlant(root, kind, at, yaw, scale);
+                    }
+                    break;
+                }
+                var stem = Furniture.Tinted(ForestGameTuning.HerbStemColor, Furniture.Straw, 0.3f, 0.2f);
+                var bud = Furniture.Tinted(ForestGameTuning.HerbFlowerColor, Furniture.Burlap, 0.3f, 0.2f);
                 for (int b = 0; b < 6; b++)
                 {
                     float a = b * Mathf.PI * 2f / 6f + k.Range(-0.2f, 0.2f);
@@ -5776,8 +5968,8 @@ public static class ForestVisuals
             }
             case "madera":
             {
-                var bark = Furniture.Plain(ForestGameTuning.TrunkColor, 0f, 0.2f);
-                var cut = Furniture.Plain(ForestGameTuning.CutWoodEndColor, 0f, 0.25f);
+                var bark = Furniture.Tinted(ForestGameTuning.TrunkColor, Furniture.Bark, 1f, 0.15f);
+                var cut = Furniture.Tinted(ForestGameTuning.CutWoodEndColor, Furniture.Grain, 1f, 0.16f);
                 Vector3[] offsets = { new Vector3(0f, 0.11f, -0.14f), new Vector3(0f, 0.11f, 0.14f), new Vector3(0f, 0.29f, 0f) };
                 for (int l = 0; l < offsets.Length; l++)
                 {
@@ -5790,8 +5982,22 @@ public static class ForestVisuals
             }
             case "piedra":
             {
-                var stoneA = Furniture.Plain(ForestGameTuning.RockColorA, 0f, 0.15f);
-                var stoneB = Furniture.Plain(ForestGameTuning.RockColorB, 0f, 0.15f);
+                var big = ArenaBootstrap.LoadRockModelPrefab("rock_07");
+                var small = ArenaBootstrap.LoadRockModelPrefab("rock_09");
+                if (big && small)
+                {
+                    float yawBig = k.Range(0f, 360f), yawSmall = k.Range(0f, 360f);
+                    scans += root =>
+                    {
+                        ScannedProps.Spawn(root, big, ArenaBootstrap.MaterialForRockModel("rock_07"), new Vector3(-0.12f, 0f, 0.08f),
+                            yawBig, ForestGameTuning.PickupRockSize, out _, ScannedProps.Fit.Longest);
+                        ScannedProps.Spawn(root, small, ArenaBootstrap.MaterialForRockModel("rock_09"), new Vector3(0.22f, 0f, -0.16f),
+                            yawSmall, ForestGameTuning.PickupRockSmallSize, out _, ScannedProps.Fit.Longest);
+                    };
+                    break;
+                }
+                var stoneA = Furniture.Tinted(ForestGameTuning.RockColorA, Furniture.Rock, 1f, 0.1f);
+                var stoneB = Furniture.Tinted(ForestGameTuning.RockColorB, Furniture.Rock, 1f, 0.1f);
                 k.Ball(stoneA, new Vector3(-0.14f, 0.16f, 0.08f), new Vector3(0.36f, 0.28f, 0.32f));
                 k.Ball(stoneB, new Vector3(0.18f, 0.13f, -0.06f), new Vector3(0.32f, 0.24f, 0.28f));
                 k.Ball(stoneA, new Vector3(0.02f, 0.10f, -0.22f), new Vector3(0.24f, 0.18f, 0.22f));
@@ -5805,8 +6011,8 @@ public static class ForestVisuals
                 var ripple = Furniture.Glow(ForestGameTuning.RippleColor, 0.45f);
                 var fishFinish = golden
                     ? Furniture.Glow(ForestGameTuning.GoldenCarpColor, 1.3f)
-                    : Furniture.Plain(ForestGameTuning.SilverFishColor, 0.3f, 0.7f);
-                var reed = Furniture.Plain(ForestGameTuning.HerbStemColor, 0f, 0.2f);
+                    : new Finish(ScannedProps.Metal(ForestGameTuning.SilverFishColor, 0.3f, 0.7f), 1f);
+                var reed = Furniture.Tinted(ForestGameTuning.HerbStemColor, Furniture.Straw, 0.3f, 0.2f);
 
                 // Shift the ripple onto the adjacent Deep water edge while leaving a small reed marker at the bank.
                 Vector3 waterDir = Vector3.forward;
@@ -5825,46 +6031,80 @@ public static class ForestVisuals
                 break;
             }
             case "saco_grano":
+                Sack(Vector3.zero, 1f, Sacking(ForestGameTuning.SackClothColor));
+                break;
+            case "fardo_lana":
             {
-                var sack = Furniture.Tinted(ForestGameTuning.SackClothColor, Furniture.Weave, 0.4f, 0.08f);
-                var tie = style.DarkWood;
-                k.Ball(sack, new Vector3(0f, 0.28f, 0f), new Vector3(0.54f, 0.56f, 0.48f));
-                k.Ball(sack, new Vector3(0f, 0.58f, 0f), new Vector3(0.22f, 0.16f, 0.20f));
-                k.Shape(tie, k.Temp(Ring(0.11f, 0.025f, 10)), new Vector3(0f, 0.50f, 0f), new Vector3(90f, 0f, 0f));
+                var wool = Furniture.Tinted(ForestGameTuning.WoolColor, Furniture.Burlap, 0.3f, 0.02f);
+                for (int i = -1; i <= 1; i++)
+                    k.Ball(wool, new Vector3(i * 0.18f, 0.20f, 0f), new Vector3(0.34f, 0.40f, 0.46f));
+                var loop = k.Temp(Ring(0.18f, 0.016f, 16)); // squeezed to the bale's oval cross-section
+                foreach (float x in new[] { -0.09f, 0.09f })
+                    k.Add(Rope(), loop, new Vector3(x, 0.20f, 0f), Quaternion.Euler(0f, 90f, 0f), new Vector3(1.1f, 0.98f, 1f));
+                break;
+            }
+            case "atado_lino":
+            {
+                var flax = Furniture.Tinted(ForestGameTuning.FlaxColor, Furniture.Straw, 0.3f, 0.08f);
+                float h = ForestGameTuning.FlaxStalkHeight, waist = h * 0.45f;
+                float spread = Mathf.Tan(ForestGameTuning.FlaxLeanDeg * Mathf.Deg2Rad);
+                for (int i = 0; i < ForestGameTuning.FlaxStalks; i++)
+                {
+                    float a = i * Mathf.PI * 2f / ForestGameTuning.FlaxStalks;
+                    var dir = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
+                    float r = i % 3 == 0 ? 0.015f : 0.045f;
+                    var tie = dir * r + Vector3.up * waist;
+                    var tip = dir * (r + (h - waist) * spread) + Vector3.up * (h * k.Range(0.9f, 1.05f));
+                    k.Rod(flax, dir * (r + waist * spread), tie, ForestGameTuning.FlaxStalkRadius);
+                    k.Rod(flax, tie, tip, ForestGameTuning.FlaxStalkRadius);
+                    k.Ball(flax, tip, new Vector3(0.05f, 0.09f, 0.05f));
+                }
+                k.Shape(Rope(), k.Temp(Ring(0.065f, 0.02f, 14)), new Vector3(0f, waist, 0f), new Vector3(90f, 0f, 0f));
                 break;
             }
             case "barril_cerveza":
             {
-                var wood = style.Wood;
-                var hoop = style.Metal;
-                k.Shape(wood, k.Temp(Lathe(new[] { new Vector2(0.24f, 0f), new Vector2(0.30f, 0.34f), new Vector2(0.24f, 0.68f) }, 10)), Vector3.zero);
+                if (ScannedProps.Has("wine_barrel_01"))
+                {
+                    Scan("wine_barrel_01", Vector3.zero, ForestGameTuning.PickupBarrelHeight, ScannedProps.Fit.Height);
+                    break;
+                }
+                var hoop = Iron();
+                k.Shape(style.Wood, k.Temp(Lathe(new[] { new Vector2(0.24f, 0f), new Vector2(0.30f, 0.34f), new Vector2(0.24f, 0.68f) }, 10)), Vector3.zero);
                 k.Shape(hoop, k.Temp(Ring(0.27f, 0.02f, 12)), new Vector3(0f, 0.14f, 0f), new Vector3(90f, 0f, 0f));
                 k.Shape(hoop, k.Temp(Ring(0.27f, 0.02f, 12)), new Vector3(0f, 0.54f, 0f), new Vector3(90f, 0f, 0f));
                 break;
             }
             case "carga_robada":
             {
-                var cloth = Furniture.Tinted(ForestGameTuning.BundleClothColor, Furniture.Weave, 0.4f, 0.1f);
-                var rope = Furniture.Plain(ForestGameTuning.SackClothColor, 0f, 0.2f);
-                k.Box(cloth, new Vector3(0f, 0.24f, 0f), new Vector3(0.70f, 0.44f, 0.52f), new Vector3(0f, 14f, 0f));
-                k.Box(rope, new Vector3(0f, 0.24f, 0f), new Vector3(0.73f, 0.06f, 0.55f), new Vector3(0f, 14f, 0f));
-                k.Box(rope, new Vector3(0f, 0.25f, 0f), new Vector3(0.08f, 0.47f, 0.55f), new Vector3(0f, 14f, 0f));
+                Crate(new Vector3(ForestGameTuning.PickupBundleCrateOffsetX, 0f, 0f));
+                var bundle = new Vector3(ForestGameTuning.PickupBundleOffsetX, 0f, 0f);
+                Sack(bundle, ForestGameTuning.PickupBundleSackScale, Sacking(ForestGameTuning.BundleClothColor));
                 break;
             }
             case "reliquia_familiar":
             {
-                var chest = style.DarkWood;
                 var gold = Furniture.Glow(ForestGameTuning.GoldenCarpColor, 0.6f);
-                k.Box(chest, new Vector3(0f, 0.18f, 0f), new Vector3(0.56f, 0.34f, 0.38f));
-                k.Box(gold, new Vector3(0f, 0.35f, 0f), new Vector3(0.58f, 0.05f, 0.40f));
-                k.Box(gold, new Vector3(0f, 0.22f, -0.20f), new Vector3(0.10f, 0.10f, 0.03f));
+                if (ScannedProps.Has("treasure_chest"))
+                    Scan("treasure_chest", Vector3.zero, ForestGameTuning.PickupRelicLength);
+                else
+                {
+                    k.Box(style.DarkWood, new Vector3(0f, 0.18f, 0f), new Vector3(0.56f, 0.34f, 0.38f));
+                    k.Box(gold, new Vector3(0f, 0.35f, 0f), new Vector3(0.58f, 0.05f, 0.40f));
+                    k.Box(gold, new Vector3(0f, 0.22f, -0.20f), new Vector3(0.10f, 0.10f, 0.03f));
+                }
+                // Soft golden cue so the relic is still easy to find.
+                k.Shape(gold, k.Temp(Ring(ForestGameTuning.PickupRelicRingRadius, ForestGameTuning.PickupRelicRingThick, 24)),
+                    new Vector3(0f, 0.03f, 0f), new Vector3(90f, 0f, 0f));
+                k.Light(new Vector3(0f, ForestGameTuning.PickupRelicGlowHeight, 0f), ForestGameTuning.PickupRelicGlowColor,
+                    ForestGameTuning.PickupRelicGlowRange, ForestGameTuning.PickupRelicGlowIntensity);
                 break;
             }
             case "paquete_cartas":
             {
-                var paper = Furniture.Plain(ForestGameTuning.ParcelPaperColor, 0f, 0.12f);
+                var paper = Furniture.Tinted(ForestGameTuning.ParcelPaperColor, Furniture.Plaster, 0.5f, 0.1f);
                 var twine = style.DarkWood;
-                var seal = Furniture.Plain(ForestGameTuning.WaxSealColor, 0f, 0.35f);
+                var seal = Furniture.Tinted(ForestGameTuning.WaxSealColor, Furniture.Plaster, 0.5f, 0.35f);
                 k.Box(paper, new Vector3(0f, 0.10f, 0f), new Vector3(0.44f, 0.18f, 0.32f), new Vector3(0f, 22f, 0f));
                 k.Box(twine, new Vector3(0f, 0.11f, 0f), new Vector3(0.46f, 0.04f, 0.04f), new Vector3(0f, 22f, 0f));
                 k.Box(twine, new Vector3(0f, 0.11f, 0f), new Vector3(0.04f, 0.04f, 0.34f), new Vector3(0f, 22f, 0f));
@@ -5873,16 +6113,13 @@ public static class ForestVisuals
             }
             default: // caja_herramientas and fallback crate
             {
-                var wood = style.Wood;
-                var metal = style.Metal;
-                k.Box(wood, new Vector3(0f, 0.24f, 0f), new Vector3(0.62f, 0.46f, 0.48f), new Vector3(0f, 10f, 0f));
-                k.Box(metal, new Vector3(-0.20f, 0.24f, 0f), new Vector3(0.05f, 0.48f, 0.50f), new Vector3(0f, 10f, 0f));
-                k.Box(metal, new Vector3(0.20f, 0.24f, 0f), new Vector3(0.05f, 0.48f, 0.50f), new Vector3(0f, 10f, 0f));
+                Crate(Vector3.zero);
                 break;
             }
         }
 
         var go = k.Build($"Objeto_{index}_{pickup.ItemId}");
+        scans?.Invoke(go.transform);
         go.transform.position = worldPos;
         return go;
     }

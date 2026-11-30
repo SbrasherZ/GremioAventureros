@@ -67,6 +67,7 @@ public static class PbrSets
         { "Roca", new Use("mossy_rock", 2f) },
         { "SillaresMusgo", new Use("mossy_stone_wall", 2.5f) },
         { "CortezaPino", new Use("pine_bark", 1f) },
+        { "Lona", new Use("hessian_230", 0.6f) }, // burlap canvas: tents, wagon cover, hides, sacks, cloth bundles
     };
 
     // Set id -> base, normal, mask; null when the set is not in Resources.
