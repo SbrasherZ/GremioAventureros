@@ -19,7 +19,7 @@ public sealed partial class HeavyArmour
     static bool IsCraneCloth(string renderer) => renderer.StartsWith("luchador_", StringComparison.Ordinal) && renderer.Contains(CraneHanging);
 
     // The model of a cloth piece on a woman brawler (the name under Resources/Armaduras without its sex), or null when it has none.
-    // shortcut: every rarity wears the Common model in richer cloth (CraneClothOf) until its own is made.
+    // shortcut: every rarity wears the Common model, in the same cloth, until its own is made.
     public static string CranePiece(GearItem piece, bool woman, AdventurerClass? cls)
     {
         if (!woman || cls != AdventurerClass.Brawler || piece == null || piece.Kind != GearKind.Armour || piece.Weight != Armour.Cloth) return null;
@@ -105,7 +105,7 @@ public sealed partial class HeavyArmour
         return new Color(c.r / k, c.g / k, c.b / k);
     }
 
-    // Each worn piece in its own seed's palette and its rarity's cloth (the knight's plates with them). After Equip.
+    // Each worn piece in its own seed's palette (the knight's plates with them). After Equip.
     public void DyeCrane(IEnumerable<GearItem> worn, bool woman, AdventurerClass? cls)
     {
         if (woman) DyeKnight(worn);
@@ -114,7 +114,7 @@ public sealed partial class HeavyArmour
             string piece = CranePiece(item, woman, cls);
             if (piece == null) continue;
             string slot = piece.Substring(0, piece.Length - CraneSet.Length);
-            int palette = CranePaletteOf(item.Seed), richness = CraneClothOf(item.Rarity);
+            int palette = CranePaletteOf(item.Seed), richness = CraneClothOf(Rarity.Common);
             foreach (var smr in renderers)
             {
                 if (smr == null || !smr.name.StartsWith(slot, StringComparison.Ordinal)) continue;

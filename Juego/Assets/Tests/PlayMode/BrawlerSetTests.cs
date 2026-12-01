@@ -99,7 +99,7 @@ public class BrawlerSetTests : GuildSceneFixture
     }
 
     [UnityTest]
-    public IEnumerator SeedsPickThePaletteAndRaritiesTheClothFromSharedMaterials()
+    public IEnumerator SeedsPickThePaletteAndNoRarityRecolours()
     {
         Material Of(AdventurerFigure f, string cloth) => f.Armour.Renderers.SelectMany(r => r.sharedMaterials).First(m => m.name.Contains(cloth));
         var jackets = new HashSet<Color>();
@@ -111,8 +111,8 @@ public class BrawlerSetTests : GuildSceneFixture
             yield return null;
             jackets.Add(Of(f, "lino_chaqueta").GetColor("_BaseColor"));
             Assert.AreSame(Of(f, "lino_chaqueta"), Of(twin, "lino_chaqueta"), "one material for all");
-            Assert.Greater(Of(epic, "lino_chaqueta").GetFloat("_Smoothness"), Of(f, "lino_chaqueta").GetFloat("_Smoothness"), "richer cloth");
-            Assert.AreNotEqual(Of(epic, "cordon").GetColor("_BaseColor"), Of(f, "cordon").GetColor("_BaseColor"));
+            Assert.AreSame(Of(epic, "lino_chaqueta"), Of(f, "lino_chaqueta"), "rarity never recolours");
+            Assert.AreSame(Of(epic, "cordon"), Of(f, "cordon"));
             StringAssert.Contains(p == 0 ? "luchador_grulla_base" : $"luchador_grulla_c{p}_base", Of(f, "luchador_grulla").GetTexture("_BaseMap").name);
             foreach (var x in new[] { f, twin, epic }) Object.Destroy(x.gameObject);
             yield return null;

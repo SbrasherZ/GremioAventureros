@@ -102,7 +102,7 @@ public class KnightPlatesTests : GuildSceneFixture
     }
 
     [UnityTest]
-    public IEnumerator RaritiesAndSeedsDyeTheSameMeshesFromSharedMaterials()
+    public IEnumerator NoRarityRecoloursAndSeedsDyeTheClothFromSharedMaterials()
     {
         Material Of(AdventurerFigure f, string piece, string name) => Piece(f, piece).sharedMaterials.First(m => m.name == name);
         bool Shows(AdventurerFigure f, string name) => f.Armour.Renderers.SelectMany(r => r.sharedMaterials).Any(m => m.name.Contains(name));
@@ -115,17 +115,16 @@ public class KnightPlatesTests : GuildSceneFixture
             yield return null;
             steels.Add(Of(f, HeavyArmour.KnightTop, "placas_acero").GetColor("_BaseColor"));
             Assert.AreSame(Of(f, HeavyArmour.KnightTop, "placas_acero"), Of(twin, HeavyArmour.KnightTop, "placas_acero"), "one material for all");
-            Assert.AreEqual(rarity >= Rarity.Rare, Shows(f, "acero_adorno"), $"{rarity}: ornaments");
-            Assert.AreEqual(rarity >= Rarity.Epic, Shows(f, "acero_ala"), $"{rarity}: wings");
+            Assert.IsFalse(Shows(f, "acero_adorno"), $"{rarity}: ornaments");
+            Assert.IsFalse(Shows(f, "acero_ala"), $"{rarity}: wings");
             foreach (var name in Names)
             {
                 Assert.AreSame(Piece(common, name).sharedMesh, Piece(f, name).sharedMesh, "no mesh of its own");
-                if (rarity >= Rarity.Epic) Assert.AreEqual(Piece(f, name).sharedMesh.subMeshCount, Piece(f, name).sharedMaterials.Length, name);
             }
             foreach (var x in new[] { f, twin }) Object.Destroy(x.gameObject);
             yield return null;
         }
-        Assert.AreEqual(6, steels.Count, "a metal per rarity");
+        Assert.AreEqual(1, steels.Count, "rarity never recolours");
         int other = Enumerable.Range(1, 50).First(s => HeavyArmour.KnightClothOf(s) != 0);
         var seeded = Dress(Wearer(seed: other));
         yield return null;

@@ -30,7 +30,7 @@ public class WarriorSetTests : GuildSceneFixture
     };
     const int W = 900, H = 1600;
 
-    static Adventurer Wearer(Rarity rarity = Rarity.Rare, int seed = 1, AdventurerClass cls = AdventurerClass.Warrior,
+    static Adventurer Wearer(Rarity rarity = Rarity.Common, int seed = 1, AdventurerClass cls = AdventurerClass.Warrior,
         Gender gender = Gender.Female, Armour weight = Armour.Mail, params GearSlot[] slots)
     {
         var a = new Adventurer("Astrid", Rank.D) { Class = cls, Gender = gender };
@@ -177,7 +177,7 @@ public class WarriorSetTests : GuildSceneFixture
     }
 
     [UnityTest]
-    public IEnumerator OnlyRareMailHasTheSetAndNoSeedOrRarityChangesItsColour()
+    public IEnumerator EveryRarityWearsTheCommonSetAndNoSeedOrRarityChangesItsColour()
     {
         var chestPrefab = Resources.Load<GameObject>("Armaduras/guerrero_pecho_oso_f");
         var shoulderPrefab = Resources.Load<GameObject>("Armaduras/guerrero_hombrera_oso_f");
@@ -196,10 +196,8 @@ public class WarriorSetTests : GuildSceneFixture
             var f = Dress(Wearer(r));
             var boss = Model(35, r);
             yield return null;
-            Assert.AreEqual(r == Rarity.Rare, Any(f), $"figure in {r} mail");
-            Assert.AreEqual(r == Rarity.Rare, Any(boss), $"boss in {r} mail");
-            if (r != Rarity.Rare)
-                Assert.IsTrue(Worn(f).Any(n => n.StartsWith("uniforme")), $"figure in {r} mail keeps uniform");
+            Assert.IsTrue(Any(f), $"figure in {r} mail");
+            Assert.IsTrue(Any(boss), $"boss in {r} mail");
             Object.Destroy(f.gameObject);
             Object.Destroy(boss.transform.root.gameObject);
             yield return null;
@@ -207,11 +205,11 @@ public class WarriorSetTests : GuildSceneFixture
 
         int[] seeds = { 1, 2, 3, 77 };
         var figures = new AdventurerFigure[seeds.Length];
-        for (int i = 0; i < seeds.Length; i++) figures[i] = Dress(Wearer(Rarity.Rare, seeds[i]));
+        for (int i = 0; i < seeds.Length; i++) figures[i] = Dress(Wearer(seed: seeds[i]));
         yield return null;
 
         var baseline = figures[0].Armour.Renderers.Where(r => r != null && r.name.StartsWith("guerrero_")).ToArray();
-        Assert.IsNotEmpty(baseline, "Rare warrior wears guerrero_ renderers");
+        Assert.IsNotEmpty(baseline, "the warrior wears guerrero_ renderers");
         for (int i = 1; i < figures.Length; i++)
         {
             var other = figures[i].Armour.Renderers.Where(r => r != null && r.name.StartsWith("guerrero_")).ToArray();
@@ -315,7 +313,7 @@ public class WarriorSetTests : GuildSceneFixture
 
     static readonly MethodInfo BuildBoss = typeof(GuildBootstrap).GetMethod("BuildBossCombatFigure", BindingFlags.NonPublic | BindingFlags.Static);
 
-    static AdventurerFigure BossFigure(int chest, AdventurerClass? cls, Rarity rarity = Rarity.Rare, int seed = 1, params (string key, int value)[] more)
+    static AdventurerFigure BossFigure(int chest, AdventurerClass? cls, Rarity rarity = Rarity.Common, int seed = 1, params (string key, int value)[] more)
     {
         var go = new GameObject("Jefa");
         go.transform.position = Stage + Vector3.up;
@@ -324,7 +322,7 @@ public class WarriorSetTests : GuildSceneFixture
         return (AdventurerFigure)BuildBoss.Invoke(null, new object[] { go.transform, Look(chest, more), gear, false, cls });
     }
 
-    static AdventurerFigure Model(int chest, Rarity rarity = Rarity.Rare, int seed = 1, params (string key, int value)[] more) =>
+    static AdventurerFigure Model(int chest, Rarity rarity = Rarity.Common, int seed = 1, params (string key, int value)[] more) =>
         BossFigure(chest, AdventurerClass.Warrior, rarity, seed, more);
 
     [UnityTest]

@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using AdventurersGuild.Core;
 using UnityEngine;
 
-// The woman warrior's Rare mail set "del Oso Gris" (herramientas/blender/guerrero_oso.py): torso wears cuirass and fur mantle together,
+// The woman warrior's Common mail set "del Oso Gris" (herramientas/blender/guerrero_oso.py): torso wears cuirass and fur mantle together,
 // legs carry hanging strips and wool as a plain skinned mesh with bone weights and Sit keys (no Unity Cloth: with it they broke into
 // shards at a run and kneeling), and boots stand flat on a 17.5 mm heel-to-toe sole. One colour until the smith's picker exists.
 public sealed partial class HeavyArmour
@@ -36,11 +36,12 @@ public sealed partial class HeavyArmour
     static bool IsWarriorLegs(string piece) => piece.StartsWith(WarriorLegs, StringComparison.Ordinal);
     static bool IsWarriorBoots(string piece) => piece.StartsWith(WarriorBoots, StringComparison.Ordinal);
 
-    // The meshes of a Rare mail piece on a woman warrior (names under Resources/Armaduras without _f), or empty when none applies.
+    // The meshes of a mail piece on a woman warrior (names under Resources/Armaduras without _f), or empty when none applies.
+    // shortcut: every rarity wears this Common model until its own is made.
     // Chest wears pecho and hombrera together; Head keeps whatever head gear the wearer already has.
     public static string[] WarriorPieces(GearItem piece, bool woman, AdventurerClass? cls)
     {
-        if (!woman || cls != AdventurerClass.Warrior || piece == null || piece.Kind != GearKind.Armour || piece.Weight != Armour.Mail || piece.Rarity != Rarity.Rare)
+        if (!woman || cls != AdventurerClass.Warrior || piece == null || piece.Kind != GearKind.Armour || piece.Weight != Armour.Mail)
             return Array.Empty<string>();
         return piece.Slot switch
         {

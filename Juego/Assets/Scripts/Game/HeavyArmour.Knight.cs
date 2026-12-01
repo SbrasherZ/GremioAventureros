@@ -106,11 +106,12 @@ public sealed partial class HeavyArmour
         }
     }
 
-    // Each worn piece in its rarity's metal and its seed's cloth. After Equip.
+    // Each worn piece in its seed's cloth. This model is the Common one and rarity never recolours (author, 2026-12-01). After Equip.
+    // shortcut: the other rarities wear it too until their own models are made.
     public void DyeKnight(IEnumerable<GearItem> worn)
     {
         foreach (var item in worn)
-            if (item != null && item.Kind == GearKind.Armour && item.Weight == Armour.Plate && KnightPieceOf(item.Slot) is string piece) DyeKnight(piece, item.Rarity, item.Seed);
+            if (item != null && item.Kind == GearKind.Armour && item.Weight == Armour.Plate && KnightPieceOf(item.Slot) is string piece) DyeKnight(piece, Rarity.Common, item.Seed);
     }
 
     public void DyeKnightSkirt(int seed) => DyeKnight(KnightSkirtPiece, Rarity.Common, seed);
