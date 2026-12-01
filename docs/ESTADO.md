@@ -6,6 +6,10 @@ Actualizado: 2026-11-19. Es el punto de partida para retomar en una conversació
 
 > **Lo que sigue (pedido del autor, 2026-11-19 a la tarde): interfaz jugable**, plan y orden en [borradores/interfaz_jugable.md](borradores/interfaz_jugable.md). Hechos a mano, sin probar en suite: botón dorado clickeable y «Partir» en el mapa del portón (`GuildBootstrap.Gate.cs`); cartel de casa por encima del cerco; figura completa hasta 80 m y silueta hasta 160 m (`AdventurerNpc.cs`, pruebas `PopulationTests` y `NightGalleryTests` ajustadas).
 
+## RELEVO a «coord-alfa-6» (2026-12-01). EMPEZAR POR ACÁ
+**La pausa terminó para el código**: Neon volvió (Gemini 100 %). Todo el código con `gemini-4-neon-high` (receta en `PROCESO_COORDINADOR.md`); Claude solo revisa y prueba; sin subagentes Opus hasta el sábado 5-12 a las 15:00 (semanal de Claude ~75 % el 30-11). Modelado de Blender, en espera.
+**Orden**: (1) menú de TAB en 3D, tanda 1, aprobado: `borradores/menu_3d.md`; (2) llamadas de dibujo de las armas; (3) pruebas sin correr de Placas y armas (lista de la sección de abajo); (4) Guerrero del Oso Gris a Unity (la parte de código) y mezcla en Unity; (5) menú 3D, tanda 2 (NPC y privacidad); (6) pasivas de NPC y lo del nivel 20 que sea solo código.
+
 ## PAUSA Y RELEVO «coord-alfa-5» (2026-11-30 noche). EMPEZAR POR ACÁ
 **El autor pausó el proyecto (30-11 y 1-12) por cupo** (semanal de Claude ~75 %, reinicia el sábado 5-12 a las 15:00). Se retoma cuando Neon (Gemini de `agy`) se reinicie: el código va con Neon, Claude solo coordina, revisa y modela lo que haga falta. No lanzar subagentes Opus antes. Notas de la tanda: `side-session-notes/local_1a30b358…/` (`armas/ placas/ malla/ magos/`, cada una con INFORME).
 **Aprobado hoy**: espada y escudo, biblioteca de piezas y armas en Unity («Sí, guardalas»); malla body calada (ejemplo); Placas de mujer en cinco ranuras; maga Rara «de la Bruja» (calidad, con variantes más abiertas por semilla, fila del 2026-11-30).

@@ -366,6 +366,8 @@ Detalle en `borradores/regreso_comision_felicidad.md`. Al volver cobran solos y 
 
 **Armas y escudos (2026-11-30)**: En el prototipo: espada, katana, ropera, daga y escudo se arman con las piezas de Blender por semilla y rareza, con su agarre y funda (`galeria/armas/unity/`); el resto de las familias, después.
 
+**Menú de TAB en 3D (aprobado el 2026-12-01, sin construir)**: ventana isekai delante del personaje, la cámara se acerca y se usa el inventario de siempre. TAB abre, TAB cierra, TAB durante la animación la cancela. Los NPC abren la suya; con apretón de manos se lee, sin él se ve borrosa (Público, Amigos u Oculto). Detalle en `borradores/menu_3d.md`.
+
 **Ligeras y medias de mujer**: parte de las variantes son cortas o abiertas y no traen camisa, pantalón ni mangas; lo de abajo lo pone la ropa civil. Cada pieza se revisa sola y con civil debajo. La pesada sigue con el pecho cubierto.
 
 **Escudo del gremio** (aprobado): se elige al fundar el gremio, en el mismo apartado del nombre, con escudo y estandarte editables por separado, imagen propia o la foto del canal; aparece en fachada, estandartes, sillón, tablón y chimenea. **Puerta del gremio**: el Jefe la abre y cierra con E; los NPC la abren, pasan y se vuelve a cerrar. A futuro: cerrarla con llave (online), tabardos y mejor interfaz de construcción.
