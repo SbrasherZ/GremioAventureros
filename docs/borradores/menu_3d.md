@@ -17,6 +17,10 @@ Pedido y aprobado por el autor el 2026-12-01 (con sus cambios al teclado; ver `D
 - Fondo: profundidad de campo gaussiana con un `Volume` propio de peso animado (ver `GraphicsApplier.cs` ~287); si los gráficos no tienen posproceso, nada.
 - `InventoryMenuShown` y las llamadas directas a abrir/cerrar de las pruebas tienen que seguir andando: 10 fixtures de PlayMode lo usan (`InventoryGalleryTests`, `ProgressionPlayTests`, `BossPursePlayTests`, `ExpressionMenuTests`, `AmmoInterfaceGalleryTests`, `ArmourCraftPlayTests`, `StockingInventoryGalleryTests`, `ReadabilityGalleryTests`, `MageHatTests`, `BrawlerSetTests`). `Time.timeScale` 0 no debe trabarlo. Pausa, muerte, salidas y cambio de escena cierran y devuelven la cámara.
 
+## Ventana de estado (aprobada el 2026-12-01, `menu_3d/maqueta.png`)
+- Lo que flota es lo que se abre: TAB abre la página **Estado** (el propio panel 3D, con el mouse activo); las pestañas llevan a Inventario, Habilidades, Expresividad, Casa y las demás de hoy.
+- Panel chico a la izquierda: runa de la clase, nivel, rango, reino, gremio, días en el mundo, mazmorras completadas (contador nuevo, guardado con versión). Panel grande: nombre, apodo, clase, título («Sin título» por ahora), experiencia; vida, maná, resistencia; atributos (con «+» si hay puntos); 5 ranuras de habilidad (la 1.ª fija del nivel 1 visible; las demás vacías hasta elegirlas; clic abre el menú de elección, vacío si no hay nada para elegir); pasivas en rombos con rango, tooltip y clic para subir.
+
 ## Tandas
 1. Ventana del jugador, cámara y teclado. Prueba PlayMode: un TAB abre y termina abierto; TAB en medio cancela y devuelve el control en ese cuadro; TAB abierto cierra; la cámara vuelve exacta; pausa a mitad. Capturas de la animación (inicio, medio, abierta) al autor, y su sí antes de commitear.
 2. NPC con su ventana y gesto de tocarla, privacidad (regla en `Core/`, opción en Pausa, guardado con versión), borroso.

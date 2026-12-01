@@ -1,0 +1,72 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><style>
+*{box-sizing:border-box;margin:0}
+body{width:1600px;height:960px;background:radial-gradient(circle at 18% 70%,#5a3216 0,#2a1a12 30%,#120f12 75%);font-family:"Palatino Linotype","Book Antiqua",Georgia,serif;color:#e9f4ff;position:relative;overflow:hidden}
+.beam{position:absolute;inset:0;background:repeating-linear-gradient(100deg,rgba(60,38,22,.25) 0 90px,rgba(20,14,12,.25) 90px 180px);filter:blur(14px)}
+.glass{position:absolute;background:linear-gradient(170deg,rgba(18,52,96,.82),rgba(7,20,48,.86) 60%,rgba(14,38,82,.82));box-shadow:0 0 44px rgba(90,180,255,.38),inset 0 0 60px rgba(80,170,255,.16)}
+.glass::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(150,210,255,.045) 0 2px,transparent 2px 5px);pointer-events:none}
+.main{left:470px;top:110px;width:1010px;height:730px}
+.side{left:130px;top:190px;width:310px;height:540px}
+.fr{overflow:visible;position:absolute;inset:-14px;pointer-events:none;z-index:4}
+.in{position:absolute;inset:0;z-index:3}
+.g{color:#f3d48a}
+h1{position:absolute;top:14px;left:0;right:0;text-align:center;font-size:46px;letter-spacing:3px;font-weight:600;text-shadow:0 0 18px rgba(120,200,255,.8)}
+.nick{position:absolute;top:70px;left:0;right:0;text-align:center;font-style:italic;font-size:23px;color:#a9d8ff}
+.meta{position:absolute;top:112px;left:60px;right:60px;display:flex;justify-content:space-between;font-size:21px;border-top:1px solid rgba(140,205,255,.5);border-bottom:1px solid rgba(140,205,255,.5);padding:9px 14px}
+.meta b{color:#f3d48a;font-weight:600}
+.bars{position:absolute;top:182px;left:60px;right:60px;display:grid;grid-template-columns:1fr 1fr;gap:12px 40px;font-size:18px}
+.bar{display:grid;grid-template-columns:104px 1fr 104px;align-items:center;gap:12px}
+.bar i{height:10px;background:rgba(0,0,0,.5);border:1px solid rgba(150,205,255,.45);transform:skewX(-24deg);display:block;overflow:hidden}
+.bar i u{display:block;height:100%}
+.bar span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.col{position:absolute;top:280px;z-index:3}
+.h{font-size:20px;letter-spacing:4px;color:#f3d48a;display:flex;align-items:center;gap:14px;margin-bottom:12px}
+.h::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,rgba(243,212,138,.8),transparent)}
+.st{display:flex;font-size:21px;padding:10px 4px;border-bottom:1px solid rgba(140,205,255,.18)}
+.st::before{content:"";width:9px;height:9px;transform:rotate(45deg);background:#6cc4ff;margin-right:14px;align-self:center}
+.st b{margin-left:auto;font-variant-numeric:tabular-nums}
+.st em{font-style:normal;color:#8ff0c0;width:46px;text-align:right;font-size:17px;align-self:center}
+.sk{display:grid;grid-template-columns:52px 1fr auto;align-items:center;gap:14px;padding:6px 8px;margin-bottom:7px;background:linear-gradient(90deg,rgba(80,170,255,.2),transparent);border-left:2px solid #6cc4ff}
+.sk .ic{width:44px;height:44px;transform:rotate(45deg) scale(.76);border:2px solid #8fd0ff;background:radial-gradient(circle,#2f78c8,#0a2148);display:grid;place-items:center;box-shadow:0 0 12px rgba(100,190,255,.6)}
+.sk .ic svg{transform:rotate(-45deg);width:30px;height:30px}
+.sk .n{font-size:22px}.sk .d{font-size:15px;color:#a9cbe8}
+.sk .k{font-size:17px;color:#cfe7ff;border:1px solid rgba(150,205,255,.6);padding:2px 11px}
+.sk.off{opacity:.55;border-color:#556677;background:none}.sk.off .ic{border-color:#667788;background:#0d1c33;box-shadow:none}
+.sk.ult,.sk.ult .ic{border-color:#f3d48a}
+.crest{position:absolute;left:50%;top:34px;transform:translateX(-50%)}
+.lv{position:absolute;top:262px;left:0;right:0;text-align:center;font-size:20px;letter-spacing:4px}
+.lv b{display:block;font-size:56px;line-height:1.05;color:#f3d48a;letter-spacing:0;text-shadow:0 0 20px rgba(243,212,138,.6)}
+.sd{position:absolute;top:370px;left:34px;right:34px;font-size:18px}
+.sd div{display:flex;padding:7px 0;border-bottom:1px solid rgba(140,205,255,.2)}.sd b{margin-left:auto;color:#cfe7ff;font-weight:500}
+.tabs{position:absolute;bottom:-64px;left:0;right:0;display:flex;gap:10px;z-index:5;justify-content:center;font-size:19px}
+.tabs span{padding:8px 22px;border:1px solid rgba(140,205,255,.55);background:rgba(9,28,62,.88);color:#bfe0ff}
+.tabs .a{color:#10203a;background:linear-gradient(#bfe6ff,#6fbdf5);font-weight:700}
+.mc{position:absolute;right:20px;bottom:10px;opacity:.1;z-index:1}
+.meta{align-items:center}.xp{display:flex;align-items:center;gap:12px;color:#f3d48a}.xp em{font-style:normal;color:#e9f4ff}.xp i{width:190px;height:12px;background:rgba(0,0,0,.5);border:1px solid rgba(243,212,138,.6);transform:skewX(-24deg);overflow:hidden}.xp i u{display:block;height:100%}
+.bars{grid-template-columns:1fr 1fr 1fr;gap:12px 30px;top:190px}.bar{grid-template-columns:62px 1fr 86px;gap:10px}
+.col{top:246px}.st{padding:9px 4px}.sk{padding:4px 8px;margin-bottom:5px}.sk.off .ic{color:#9fc4e8;font-size:30px;line-height:40px;text-align:center}.sk.off .ic{transform:rotate(45deg) scale(.76);place-items:center}.sk.off .n{font-size:20px;color:#9fb6cc}
+.h small{letter-spacing:0;font-size:17px;color:#8ff0c0}.prow{display:flex;gap:18px;padding-left:8px}.ps{width:56px;text-align:center;opacity:.45}.ps.on{opacity:1}.ps .ic{width:40px;height:40px;margin:4px auto 10px;transform:rotate(45deg);border:2px solid #8fd0ff;background:radial-gradient(circle,#2f78c8,#0a2148);color:#fff;font:22px/36px "Segoe UI Symbol",sans-serif}.ps .ic{display:grid;place-items:center}
+.pp{display:flex;gap:3px;justify-content:center}.pp i{width:8px;height:8px;border:1px solid #f3d48a}.pp .f{background:#f3d48a}
+.tip{position:absolute;left:1010px;top:850px;width:330px;padding:12px 16px;background:rgba(4,14,34,.96);border:1px solid #e9c877;font-size:17px;line-height:1.4;z-index:9;box-shadow:0 0 22px rgba(0,0,0,.6)}
+.tabs{justify-content:flex-start;padding-left:10px;right:auto}.side{height:580px;top:170px}.sd div{padding:6px 0}
+</style></head><body><div class="beam"></div>
+<svg width="0" height="0" style="position:absolute"><defs><g id="cor"><path d="M2 92V34L34 2H92" fill="none" stroke="#e9c877" stroke-width="3"/><path d="M12 92V40L40 12H92" fill="none" stroke="#8fd0ff" stroke-width="1.6"/><path d="M2 60C26 58 30 46 28 28C46 30 58 26 60 2" fill="none" stroke="#e9c877" stroke-width="2"/><path d="M19 10l9 9-9 9-9-9z" transform="translate(9 9)" fill="#bfe6ff" stroke="#e9c877" stroke-width="2"/><path d="M60 18c10-4 16 4 28 0M18 60c-4 10 4 16 0 28" fill="none" stroke="#e9c877" stroke-width="2"/></g></defs></svg>
+<div class="glass side"><svg class="fr" viewBox="0 0 338 608" width="338" height="608"><path d="M92 2H246M92 606H246M2 92V516M336 92V516" stroke="#e9c877" stroke-width="3"/><path d="M92 12H246M92 596H246M12 92V516M326 92V516" stroke="#8fd0ff" stroke-width="1.4"/><use href="#cor"/><use href="#cor" transform="translate(338 0) scale(-1 1)"/><use href="#cor" transform="translate(0 608) scale(1 -1)"/><use href="#cor" transform="translate(338 608) scale(-1 -1)"/></svg>
+<div class="in"><svg class="crest" width="216" height="216" viewBox="-110 -110 220 220" fill="none" stroke="#8fd0ff"><circle r="104" stroke="#e9c877" stroke-width="2"/><circle r="94" stroke-dasharray="3 8"/><circle r="84"/><path d="M0-84L84 0L0 84L-84 0Z M-59-59H59V59H-59Z" opacity=".6"/><circle r="46" stroke="#e9c877" fill="rgba(8,26,58,.8)"/><path d="M0-36L7-22V10H-7V-22Z" fill="#cfe7ff" stroke="#ffffff"/><path d="M-18 12H18M0 12V32" stroke="#e9c877" stroke-width="5"/></svg>
+<div class="lv">NIVEL<b>12</b></div>
+<div class="sd"><div>Rango<b class="g">F</b></div><div>Reino<b>Valmar</b></div><div>Gremio<b>Los Lobos</b></div><div>Días en el mundo<b>34</b></div><div>Mazmorras<b>7</b></div></div></div></div>
+<div class="glass main"><svg class="fr" viewBox="0 0 1038 758" width="1038" height="758"><path d="M92 2H330M708 2H946M92 756H946M2 92V666M1036 92V666" stroke="#e9c877" stroke-width="3"/><path d="M92 12H946M92 746H946M12 92V666M1026 92V666" stroke="#8fd0ff" stroke-width="1.4"/><path d="M330 2C362 2 362-10 400-10H638C676-10 676 2 708 2" fill="none" stroke="#e9c877" stroke-width="3"/><path d="M519 738l14 14-14 14-14-14z" fill="#bfe6ff" stroke="#e9c877" stroke-width="2"/><use href="#cor"/><use href="#cor" transform="translate(1038 0) scale(-1 1)"/><use href="#cor" transform="translate(0 758) scale(1 -1)"/><use href="#cor" transform="translate(1038 758) scale(-1 -1)"/></svg>
+<svg class="mc" width="420" height="420" viewBox="-110 -110 220 220" fill="none" stroke="#bfe6ff"><circle r="104"/><circle r="92" stroke-dasharray="2 6"/><path d="M0-92L92 0L0 92L-92 0Z M-65-65H65V65H-65Z"/><circle r="46"/></svg>
+<div class="in"><h1>Aldric Valmar</h1><div class="nick">«Filo Sereno»</div>
+<div class="meta"><span>Clase <b>Guerrero</b></span><span>Título <b>Cazador de lobos</b></span><span class="xp"><em>Exp.</em><i><u style="width:66%;background:linear-gradient(90deg,#b0600c,#ffd37a)"></u></i>1.240 / 1.880</span></div>
+<div class="bars"><div class="bar"><span>Vida</span><i><u style="width:86%;background:linear-gradient(90deg,#a01830,#ff6a6a)"></u></i><span>148 / 172</span></div><div class="bar"><span>Maná</span><i><u style="width:64%;background:linear-gradient(90deg,#1c4fd0,#6cc4ff)"></u></i><span>98 / 152</span></div><div class="bar"><span>Resist.</span><i><u style="width:100%;background:linear-gradient(90deg,#1f8a4c,#8ff0a0)"></u></i><span>120 / 120</span></div></div>
+<div class="col" style="left:60px;width:350px"><div class="h">ATRIBUTOS</div><div class="st">Fuerza<b>24</b><em>+6</em></div><div class="st">Destreza<b>14</b><em></em></div><div class="st">Inteligencia<b>8</b><em></em></div><div class="st">Sabiduría<b>9</b><em></em></div><div class="st">Constitución<b>20</b><em>+3</em></div><div class="st">Carisma<b>11</b><em></em></div><div class="st">Suerte<b>7</b><em></em></div></div>
+<div class="col" style="left:450px;width:500px"><div class="h">HABILIDADES</div>
+<div class="sk"><div class="ic"><svg viewBox="0 0 30 30" fill="none" stroke="#eaf6ff" stroke-width="2.4"><path d="M4 22C14 22 22 14 26 4"/><path d="M8 26C18 25 25 18 28 10" opacity=".6"/></svg></div><div><div class="n">Tajo Ancho</div><div class="d">Barre al frente</div></div><span class="k">1</span></div>
+<div class="sk"><div class="ic"><svg viewBox="0 0 30 30" fill="none" stroke="#eaf6ff" stroke-width="2.4"><path d="M4 15H22M16 8L24 15L16 22"/></svg></div><div><div class="n">Embestida de Hombro</div><div class="d">Carga y derriba</div></div><span class="k">2</span></div>
+<div class="sk off"><div class="ic">+</div><div><div class="n">Vacía</div></div><span class="k">3</span></div>
+<div class="sk off"><div class="ic">+</div><div><div class="n">Vacía</div></div><span class="k">4</span></div>
+<div class="sk off"><div class="ic">+</div><div><div class="n">Vacía</div></div><span class="k">5</span></div>
+<div class="h" style="margin:16px 0 10px">PASIVAS <small>2 puntos</small></div><div class="prow"><div class="ps on"><div class="ic">⚒</div><div class="pp"><i class="f"></i><i class="f"></i><i class="f"></i><i></i><i></i></div></div><div class="ps on"><div class="ic">⛓</div><div class="pp"><i class="f"></i><i></i><i></i><i></i><i></i></div></div><div class="ps"><div class="ic">♪</div><div class="pp"><i></i><i></i><i></i><i></i><i></i></div></div><div class="ps on"><div class="ic">⛨</div><div class="pp"><i class="f"></i><i class="f"></i><i></i><i></i><i></i></div></div><div class="ps"><div class="ic">✚</div><div class="pp"><i></i><i></i><i></i><i></i><i></i></div></div><div class="ps"><div class="ic">➤</div><div class="pp"><i></i><i></i><i></i><i></i><i></i></div></div></div>
+</div></div>
+<div class="tabs"><span class="a">Estado</span><span>Inventario</span><span>Habilidades</span><span>Expresividad</span><span>Casa</span></div></div>
+<div class="tip"><b>Brazo de Yunque · rango 3 de 5</b><br>Los golpes pesados hacen más daño.<br><span class="g">Subir: 2 puntos</span></div></body></html>
