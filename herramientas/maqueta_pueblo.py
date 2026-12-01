@@ -161,8 +161,7 @@ for x in np.arange(-176, 176, 14.):
     for z in np.arange(-92, 176, 14.):
         r = math.hypot(x, z)
         if r > 74 and clear(x, z, 8.2) and clear(x, z, 4.) and rng.random() < .8:
-            k = math.sin(x * .031 + 2) * math.cos(z * .029)
-            fields.append((x, z, math.atan2(z, x), 'trigo' if k > .3 else 'frutal' if k < -.35 else rng.choice(['huerta', 'pastura', 'pastura', 'flores', 'trigo'])))
+            pass  # free plots stay free (author, 2026-12-01)
 for x, z, a, what in fields:
     ca, sa = math.cos(a), math.sin(a)
 
@@ -203,59 +202,43 @@ for a in np.arange(0, 6.283, math.pi / 8):
             n = (-math.sin(a) * .45, math.cos(a) * .45)
             poly([(x + n[0], z + n[1]), (x - n[0], z - n[1]), (x - n[0] + math.cos(a), z - n[1] + math.sin(a)), (x + n[0] + math.cos(a), z + n[1] + math.sin(a))], (128, 114, 100, 150))
 
-# main avenue: a planted middle, flag poles and lanterns
-for z in np.arange(-96, -52, 1.0):
-    poly([(-1.3, z), (1.3, z), (1.3, z + 1.05), (-1.3, z + 1.05)], (*vary((96, 112, 52), 8), 255))
-    for s in (-1.45, 1.45):
-        poly([(s - .18, z), (s + .18, z), (s + .18, z + .8), (s - .18, z + .8)], (*vary((158, 150, 136), 10), 255))
-for z in np.arange(-94, -53, 2.0):
-    items.append((z, lambda z=z: (flowers(0, z, rng.choice(FLOWERS), 10, 1.0), bush(0, z + .9, .5))))
-for z in np.arange(-92, -52, 9.):
+# main avenue: trees and flowers on its sides, the road itself clear
+for z in np.arange(-96, -52, 7.):
     for s in (-1, 1):
-        items.append((z, lambda z=z, s=s: pole_banner(s * 8.6, z)))
-        items.append((z + 4, lambda z=z, s=s: lantern(s * 8.2, z + 4.5)))
-        items.append((z + 3, lambda z=z, s=s: tree(s * 10.6, z + 4.5, 7.5, (84, 120, 48))))
+        items.append((z, lambda z=z, s=s: tree(s * 9.6, z, 7.2, (84, 120, 48))))
+        items.append((z + 3, lambda z=z, s=s: (bush(s * 9.4, z + 3.4, .6), flowers(s * 9.2, z + 3.5, rng.choice(FLOWERS), 7, .9))))
 
 # ---- standing things --------------------------------------------------------------------------------------------
-for i, a in enumerate(np.arange(0, 6.283, math.pi / 18)):
-    x, z = 42.6 * math.cos(a), 42.6 * math.sin(a)
-    if kind(x, z) == 'plaza' and abs(x) > 7:
-        if i % 2:
-            items.append((z, lambda x=x, z=z: (box(x, z, 2., 2., .6, (132, 120, 104), (70, 96, 44)), tree(x, z, 5.4, (96, 130, 54)))))
-        else:
-            items.append((z, lambda x=x, z=z: (box(x, z, 2.6, 1., .5, (126, 92, 60), (70, 96, 44)), flowers(x, z, rng.choice(FLOWERS), 9, 1.))))
-cols = [(184, 62, 58), (62, 104, 168), (214, 164, 62), (70, 136, 92)]
-for i, (x, z) in enumerate(((-30, -18), (-25.5, -22), (-20.5, -25.5), (30, -18), (25.5, -22), (20.5, -25.5))):
-    items.append((z, lambda x=x, z=z, i=i: stall(x, z, cols[i % 4], math.atan2(-z, -x) + math.pi / 2)))
+SITES = [(34, -13), (34, 0), (34, 13), (-13, 34), (0, 34), (13, 34), (-34, -13), (-34, 0), (-34, 13)]
 
 
-def fountain(x, z):
-    for rad, c, y in ((4.2, (146, 138, 124), .1), (3.6, (150, 142, 130), .7), (3.1, (92, 158, 188), .72)):
-        poly([(x + math.cos(a) * rad, z + math.sin(a) * rad) for a in np.arange(0, 6.28, .2)], (*c, 255), y)
-    box(x, z, .9, .9, 2.4, (160, 152, 138))
-    u, v, s = proj(x, z, 2.6)
-    for _ in range(16):
-        blob(u + rng.uniform(-1, 1) * s, v + rng.uniform(-.2, 1.4) * s, s * .14, (214, 236, 244), 220)
+def site_outline(x, z):
+    for a, b, c, e in ((-5.5, -5.5, 5.5, -5.5), (5.5, -5.5, 5.5, 5.5), (5.5, 5.5, -5.5, 5.5), (-5.5, 5.5, -5.5, -5.5)):
+        for q in np.arange(0, 1, .12):
+            u0, v0, _ = proj(x + a + (c - a) * q, z + b + (e - b) * q)
+            u1, v1, _ = proj(x + a + (c - a) * (q + .06), z + b + (e - b) * (q + .06))
+            d.line([(u0, v0), (u1, v1)], fill=(250, 226, 140, 230), width=2)
 
 
-items.append((-34, lambda: fountain(0, -33.5)))
-for x, z in ((-34, 8), (34, 8), (-27, 22), (27, 22), (-16, -34), (16, -34)):
-    items.append((z, lambda x=x, z=z: pole_banner(x, z)))
-for x, z in ((-12, -30), (12, -30), (-36, -6), (36, -6), (-31, 16), (31, 16)):
-    items.append((z, lambda x=x, z=z: lantern(x, z)))
-for x, z in ((-14, -20), (13, -19), (-33, 0), (33, 2), (-22, -18), (23, -16)):
-    items.append((z, lambda x=x, z=z: (box(x, z, 1.1, 1.1, 1.1, (128, 92, 58)), box(x + 1.4, z + .4, .9, .9, .9, (150, 112, 72)), box(x + .4, z - 1.3, 1., 1., .7, (116, 82, 52)))))
+for x, z in SITES:
+    if kind(x, z) == 'plaza':
+        items.append((z, lambda x=x, z=z: site_outline(x, z)))
+
+
+def near_site(x, z, m=2.):
+    return any(abs(x - a) < 5.5 + m and abs(z - b) < 5.5 + m for a, b in SITES)
+
 
 # roadside trees, bushes, flowers and wild groups
 last = []
 cand = [(x, z) for (x, z), k in grid.items() if k == 'pasto']
 rng.shuffle(cand)
 for x, z in cand:
-    if math.hypot(x, z) < 49:
+    if math.hypot(x, z) < 49 or near_site(x, z):
         continue
-    road = near(x, z, 'camino', 4.4)
+    road = near(x, z, 'camino', 2.4)
     build = near(x, z, 'otro', 2.2)
-    if road and not build and not near(x, z, 'camino', 1.6) and abs(x) > 12:
+    if road and not build and abs(x) > 12:
         if all(math.hypot(x - a, z - b) > 7.2 for a, b in last):
             last.append((x, z))
             t = rng.choice([(78, 116, 46), (96, 126, 50), (66, 104, 48), (122, 128, 52)])
@@ -266,12 +249,10 @@ for x, z in cand:
             items.append((z, lambda x=x, z=z: flowers(x, z, rng.choice(FLOWERS), 8, 1.3)))
     elif not build:
         n = math.sin(x * .09) * math.cos(z * .08 + 1)
-        if n > .72 and rng.random() < .3:
+        if n > .45 and rng.random() < .3:
             items.append((z, lambda x=x, z=z: flowers(x, z, FLOWERS[int(abs(x * 3 + z)) % 5], 10, 2.)))
-        elif n < -.5 and rng.random() < .05 and math.hypot(x, z) > 70:
-            for _ in range(3):
-                tx, tz = x + rng.uniform(-3, 3), z + rng.uniform(-3, 3)
-                items.append((tz, lambda x=tx, z=tz: tree(x, z, rng.uniform(5., 9), vary((70, 104, 46)))))
+        elif n < -.3 and rng.random() < .22:
+            items.append((z, lambda x=x, z=z: bush(x, z, rng.uniform(.6, 1.2), vary((84, 110, 50)))))
         elif rng.random() < .04:
             items.append((z, lambda x=x, z=z: bush(x, z, rng.uniform(.5, 1.1))))
     else:  # foot of the houses and hedges
