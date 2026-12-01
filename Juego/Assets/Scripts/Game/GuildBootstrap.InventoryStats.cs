@@ -175,7 +175,9 @@ public partial class GuildBootstrap
         Rect SummaryCell(int column, int line) => new Rect(x + column * (cellW + cellGap), y + line * rowH, cellW, rowH);
         DrawStatRow(SummaryCell(0, 0), "Vida", $"{StatRules.MaxHealth(stats):0}");
         DrawStatRow(SummaryCell(1, 0), "Resistencia", $"{StatRules.MaxStamina(stats):0}");
-        DrawStatRow(SummaryCell(2, 0), "Maná", $"{StatRules.MaxMana(stats):0}");
+        var (resource, _, resourceMax) = BossResource();
+        if (resource is SkillResource kind)
+            DrawStatRow(SummaryCell(2, 0), DisplayText.Of(kind), $"{resourceMax:0}");
         if (main != null)
             DrawStatRow(SummaryCell(3, 0), "Potencia arma", $"{StatRules.Potency(stats, main):0.00}");
         DrawStatRow(SummaryCell(0, 1), "Crítico", $"{StatRules.CritChance(stats):P1}");

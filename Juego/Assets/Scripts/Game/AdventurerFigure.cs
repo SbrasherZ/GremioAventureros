@@ -327,6 +327,7 @@ public partial class AdventurerFigure : MonoBehaviour
     AdventurerClass? craneClass;
     const float HatTip = 0.44f; // over the Head joint (m, unscaled body)
     const float RobeSleeveReach = 0.03f;
+    float? wornKg; // what the worn pieces weigh (null: nothing worn)
     Armour? wornWeight; // the worn armour's weight class (null: nothing worn, by weapon as Loadout does)
 
     // What an adventurer wears: the school uniform everyone arrives in (author, 2026-11-25 and 2026-11-29) and, over it, the
@@ -367,13 +368,17 @@ public partial class AdventurerFigure : MonoBehaviour
         WearWeight(a);
     }
 
-    void WearWeight(Adventurer a) => wornWeight = WornArmour.Set(a.Armour).weight;
+    void WearWeight(Adventurer a)
+    {
+        wornWeight = WornArmour.Set(a.Armour).weight;
+        wornKg = wornWeight == null ? (float?)null : WornArmour.Kg(a.Armour);
+    }
 
     // A piece with no model of its own was put on: only its weight shows, in how the figure moves.
     public void SyncArmourWeight(Adventurer a)
     {
         WearWeight(a);
-        Load = heldMain != null && Adventurer.CanHold(heldMain, heldOff) ? new Loadout(heldMain, heldOff, wornWeight).WeightClass : WeightClass.Light;
+        Load = heldMain != null && Adventurer.CanHold(heldMain, heldOff) ? new Loadout(heldMain, heldOff, wornWeight, armourKg: wornKg).WeightClass : WeightClass.Light;
     }
 
     string[] civil; // set before Build: 3D civil garments worn instead of the class's painted outfit and pieces
@@ -1506,7 +1511,7 @@ public partial class AdventurerFigure : MonoBehaviour
         bool stowed = sheathed && human != null;
         if (main != null) { if (stowed && mounts[0]) Stow(main, 0); else Hold(main, 0); }
         if (off != null) { if (stowed && mounts[1]) Stow(off, 1); else Hold(off, 1); }
-        Load = main != null && Adventurer.CanHold(main, off) ? new Loadout(main, off, wornWeight).WeightClass : WeightClass.Light;
+        Load = main != null && Adventurer.CanHold(main, off) ? new Loadout(main, off, wornWeight, armourKg: wornKg).WeightClass : WeightClass.Light;
         clips?.SetGait(clips.WalkGait, clips.RunGait, stowed ? null : ArmsOf(main, off));
         clips?.RefreshRestSnapshot();
         // The name goes over the head, or over a staff or a spear held upright beside it.

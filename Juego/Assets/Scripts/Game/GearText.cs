@@ -173,7 +173,7 @@ public static class GearText
             case GearKind.Weapon:
                 return item.Weapon != null ? $"Daño {item.Weapon.Damage}" : "";
             case GearKind.Armour:
-                return $"Defensa física {item.PhysicalDefence:0.0}  ·  Defensa mágica {item.MagicalDefence:0.0}";
+                return $"Defensa física {item.PhysicalDefence:0.0}  ·  Defensa mágica {item.MagicalDefence:0.0}  ·  Peso {item.Kg:0.0} kg";
             default:
                 return "";
         }

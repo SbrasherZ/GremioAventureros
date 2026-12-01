@@ -92,10 +92,11 @@ namespace AdventurersGuild.Core
         public const float DodgeTime = 0.32f, DodgeDistance = 3.2f; // invulnerable for StatRules.DodgeInvulnerable of it
         public const float PlayerStaggerTime = 0.8f;    // guard broken or parried by an enemy
         public const float PlayerFlinchTime = 0.2f;     // a hit that lands interrupts the attack in progress
-        // The quick step by the loadout's weight class (Light, Medium, Heavy): heavier steps shorter, slower and costs more.
-        public static readonly float[] DodgeDistanceFactor = { 1.1f, 1f, 0.75f };
-        public static readonly float[] DodgeTimeFactor = { 0.9f, 1f, 1.2f };
-        public static readonly float[] DodgeVigorFactor = { 0.85f, 1f, 1.4f };
+        // The quick step by the kg of gear felt (StatRules.FeltKg), kilo by kilo: factor at 0 kg and what each kg adds. Heavier
+        // steps shorter (never under DodgeDistanceMin), slower and dearer (author, 2026-12-01: docs/borradores/peso_del_equipo.md).
+        public const float DodgeDistanceBase = 1.14f, DodgeDistancePerKg = -0.016f, DodgeDistanceMin = 0.5f;
+        public const float DodgeTimeBase = 0.87f, DodgeTimePerKg = 0.0145f;
+        public const float DodgeVigorBase = 0.80f, DodgeVigorPerKg = 0.025f;
         // Gear slows every pace but the walk: the trot loses TrotLossPerKg per kg of gear (CombatRules.GearSpeed, never under
         // GearSpeedMin), and the sprint on top of it loses RunLossPerKg of its factor per kg. Real soldiers with a 21.6 kg load
         // sprint 30 m about 32 % slower (DTIC); the two together give that at 21.6 kg, about 1.5 % a kg, the trot a third of it.
@@ -104,9 +105,9 @@ namespace AdventurersGuild.Core
         // Sprint (Shift held): trotting speed × the run factor, by the whole weight (body and gear) in kg: RunFactorAtBody with no
         // gear, RunLossPerKg less per kg of gear, within RunFactorMin..RunFactorMax; then × the run's Dexterity factor
         // (StatRules.RunDexterity). StatTests.RunningSpeedFallsWithWeightAndRisesWithDexterity prints the m/s of each build.
-        // It spends SprintVigorPerSecond while running (a quick step costs DodgeVigor at once) and vigor does not come back meanwhile.
+        // It spends CombatRules.SprintVigor (SprintVigorBase and SprintVigorPerKg of gear felt) a second while running (a quick step costs DodgeVigor at once) and vigor does not come back meanwhile.
         public const float RunFactorAtBody = 1.76f, RunLossPerKg = 0.018f, RunFactorMin = 1.1f, RunFactorMax = 1.8f;
-        public const float SprintVigorPerSecond = 6;
+        public const float SprintVigorBase = 5, SprintVigorPerKg = 0.18f;
 
         // ---- Parry: only against heavy blows ----
         public const float OutweighedRatio = 2f;        // attacker's weapon this many times the parrying one's weight: outweighed
@@ -127,7 +128,8 @@ namespace AdventurersGuild.Core
         public static readonly float[] ArmourWeight = { 1, 5, 12, 20 };
         public const float MediumFrom = 10, HeavyFrom = 20;         // kg of gear (armour and all held) from which a loadout is Medium, Heavy
         public const float ArmouredWeightFactor = 1.4f;             // an armoured enemy
-        public const float PlayerBodyKg = 75;                       // the player's body, without gear
+        public const float PlayerBodyKg = 75;                       // the body, without gear, of one with no made look
+        public const float BodyKgMin = 50, BodyKgPerHeight = 0.25f, BodyKgPerBuild = 0.25f; // the creator's height and weight bars (0..100): 50 to 100 kg
         // Enemies count as an average adventurer; the player's Strength and Constitution come from the stats (StatRules.Push, Poise).
         public const float EnemyStrength = 10, EnemyConstitution = 10;
         // The contest in kilograms: push = Strength × PushPerStrength + kg swung × PushPerGearKg + the move's power; poise = the
@@ -364,9 +366,11 @@ namespace AdventurersGuild.Core
 
         public readonly Armour Armour;
         public readonly int ArmourTier;
+        public readonly float ArmourKg;
 
         // armour null: a shield wears plate, a two-handed blade mail, a caster cloth, the rest leather.
-        public Loadout(Weapon main, Weapon off = null, Armour? armour = null, int armourTier = 0)
+        // armourKg: what the worn pieces really weigh (WornArmour.Kg); null: a whole set of that armour.
+        public Loadout(Weapon main, Weapon off = null, Armour? armour = null, int armourTier = 0, float? armourKg = null)
         {
             if (main == null) throw new ArgumentNullException(nameof(main));
             if (!Adventurer.CanHold(main, off)) throw new ArgumentException("Those two cannot be held together");
@@ -376,13 +380,14 @@ namespace AdventurersGuild.Core
             OffProfile = off == null ? (WeaponProfile?)null : WeaponProfile.Of(off);
             Armour = armour ?? (HasShield ? Armour.Plate : IsTwoHanded ? Armour.Mail : IsMagic ? Armour.Cloth : Armour.Leather);
             ArmourTier = Math.Clamp(armourTier, 0, DefenceTuning.MaxTier);
+            ArmourKg = armourKg ?? CombatTuning.ArmourWeight[(int)Armour];
         }
 
         // Percentage damage reduction from the loadout's armour and metal tier (docs/borradores/estadisticas_y_danio.md section 4).
         public float DefenceReduction(bool magical) => DefenceRules.Reduction(Armour, ArmourTier, magical);
 
         // Armour and everything held.
-        public float Weight => CombatTuning.ArmourWeight[(int)Armour] + MainProfile.Weight + (OffProfile?.Weight ?? 0);
+        public float Weight => ArmourKg + MainProfile.Weight + (OffProfile?.Weight ?? 0);
         public WeightClass WeightClass => CombatRules.ClassOf(Weight);
         // What meets a blow in a parry: the shield if there is one, else the main hand.
         public float ParryWeight => HasShield ? OffProfile.Value.Weight : MainProfile.Weight;
@@ -617,12 +622,17 @@ namespace AdventurersGuild.Core
             Push(CombatTuning.EnemyStrength, a.Body ? 0 : e.WeaponWeight, a.Power > 0 ? a.Power : a.Knockback ? CombatTuning.EnemyKnockbackPower : CombatTuning.EnemyHeavyPower)
             + (a.Body ? e.Weight * CombatTuning.PushPerBodyKg : 0);
 
-        // The player's whole weight in a contest: body and gear.
-        public static float PlayerKg(Loadout l) => CombatTuning.PlayerBodyKg + l.Weight;
+        // The player's whole weight in a contest: body and gear (all of it: strength makes it lighter to carry, not to push).
+        public static float PlayerKg(Loadout l, float bodyKg = CombatTuning.PlayerBodyKg) => bodyKg + l.Weight;
+
+        // A made character's body: its height and build bars; 75 kg with neither set or no look.
+        public static float BodyKg(CharacterLook look) => look == null ? CombatTuning.PlayerBodyKg
+            : CombatTuning.BodyKgMin + CombatTuning.BodyKgPerHeight * look.Get("height", 50) + CombatTuning.BodyKgPerBuild * look.Get("weight", 50);
 
         // What an enemy blow does to the player (straight back from the blow: HeavyArc.Thrust; its side only matters to the guard).
-        public static Knock KnockOnPlayer(EnemySpec e, EnemyAttack a, Loadout l, float constitution = StatTuning.ReferenceStat, float poiseFactor = 1) =>
-            KnockOf(ShoveRatio(EnemyPush(e, a), PlayerKg(l), constitution, poiseFactor: poiseFactor), HeavyArc.Thrust, PlayerKg(l));
+        public static Knock KnockOnPlayer(EnemySpec e, EnemyAttack a, Loadout l, float constitution = StatTuning.ReferenceStat, float poiseFactor = 1,
+            float bodyKg = CombatTuning.PlayerBodyKg) =>
+            KnockOf(ShoveRatio(EnemyPush(e, a), PlayerKg(l, bodyKg), constitution, poiseFactor: poiseFactor), HeavyArc.Thrust, PlayerKg(l, bodyKg));
 
         // A family's own heavy, with no flick: maces and hammers come down overhead; thrusting weapons and fists drive straight;
         // blades, axes and the rest swing across from the right (right to left).
@@ -713,17 +723,21 @@ namespace AdventurersGuild.Core
         public static Blow ShieldBash(Loadout l) =>
             new Blow(l.OffProfile.Value.Damage * CombatTuning.ShieldBashDamage, DamageKind.Blunt, Element.None, 0, CombatTuning.ShieldBashReach, false, 1);
 
-        // The quick step by the loadout's weight. lightBonus: extra metres for WeightClass.Light (Sin Peso).
-        public static float DodgeDistance(Loadout l, float lightBonus = 0) =>
-            CombatTuning.DodgeDistance * CombatTuning.DodgeDistanceFactor[(int)l.WeightClass]
+        // The quick step by the kg of gear the stepper feels (StatRules.FeltKg; null: the gear's own). lightBonus: extra metres for
+        // WeightClass.Light (Sin Peso).
+        public static float DodgeDistance(Loadout l, float lightBonus = 0, float? feltKg = null) =>
+            CombatTuning.DodgeDistance * Math.Max(CombatTuning.DodgeDistanceMin, CombatTuning.DodgeDistanceBase + CombatTuning.DodgeDistancePerKg * (feltKg ?? l.Weight))
             + (l.WeightClass == WeightClass.Light ? lightBonus : 0);
-        public static float DodgeTime(Loadout l, float heavyPenaltyFactor = 1)
+        public static float DodgeTime(Loadout l, float heavyPenaltyFactor = 1, float? feltKg = null)
         {
-            float factor = CombatTuning.DodgeTimeFactor[(int)l.WeightClass];
-            if (l.WeightClass == WeightClass.Heavy) factor = 1 + (factor - 1) * heavyPenaltyFactor;
+            float factor = CombatTuning.DodgeTimeBase + CombatTuning.DodgeTimePerKg * (feltKg ?? l.Weight);
+            if (l.WeightClass == WeightClass.Heavy && factor > 1) factor = 1 + (factor - 1) * heavyPenaltyFactor;
             return CombatTuning.DodgeTime * factor;
         }
-        public static float DodgeVigor(Loadout l) => CombatTuning.DodgeVigor * CombatTuning.DodgeVigorFactor[(int)l.WeightClass];
+        public static float DodgeVigor(Loadout l, float? feltKg = null) =>
+            CombatTuning.DodgeVigor * (CombatTuning.DodgeVigorBase + CombatTuning.DodgeVigorPerKg * (feltKg ?? l.Weight));
+        // Stamina a second of running.
+        public static float SprintVigor(float feltKg) => CombatTuning.SprintVigorBase + CombatTuning.SprintVigorPerKg * Math.Max(0, feltKg);
 
         // Trotting speed over the unburdened one, by the kg of gear (Loadout.Weight): whatever the Dexterity, plate trots slower.
         public static float GearSpeed(float gearKg) => Math.Max(CombatTuning.GearSpeedMin, 1 - CombatTuning.TrotLossPerKg * Math.Max(0, gearKg));

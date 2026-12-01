@@ -1,4 +1,4 @@
-# Peso del equipo: resistencia y velocidad (propuesta, sin aprobar ni programar)
+# Peso del equipo: resistencia y velocidad (aprobado y construido el 2026-12-01)
 
 Pedido del autor, 2026-12-01: un número, el peso del equipo entero, decide cuánta resistencia gastás al dashear y correr, y a qué velocidad corrés y dasheás, para elegir entre defensa y resistencia. Ya existe el peso total del personaje para los empujes.
 

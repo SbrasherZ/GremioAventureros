@@ -945,11 +945,11 @@ public partial class GuildBootstrap
         my += rowH * 1.4f;
         GUI.Label(new Rect(mx, my, mw, rowH), $"Clase: {data.ClassName}   Título: {data.TitleText}   Exp.: {data.XpText}", inventoryInfoLabelStyle);
         my += rowH * 1.2f;
-        GUI.Label(new Rect(mx, my, mw, rowH), $"Vida: {data.HealthText}   Maná: {data.ManaText}   Resist.: {data.StaminaText}", inventoryInfoValueStyle);
+        GUI.Label(new Rect(mx, my, mw, rowH), $"Vida: {data.HealthText}   {(data.ResourceLabel != null ? $"{data.ResourceLabel}: {data.ResourceText}   " : "")}Resist.: {data.StaminaText}", inventoryInfoValueStyle);
 
         // Plain Attributes list aligned with StatPlusButtons
         Rect attrHead = HoloPanelLayout.ScreenRect(layout.AttributesHeader, area);
-        GUI.Label(attrHead, "ATRIBUTOS", inventoryBoxHeadingStyle);
+        GUI.Label(attrHead, data.UnspentStatPoints > 0 ? $"ATRIBUTOS ({data.UnspentStatPoints} {(data.UnspentStatPoints == 1 ? "punto" : "puntos")})" : "ATRIBUTOS", inventoryBoxHeadingStyle);
         if (data.Stats != null)
         {
             for (int i = 0; i < data.Stats.Length && i < layout.StatPlusButtons.Length; i++)
@@ -1330,8 +1330,21 @@ public partial class GuildBootstrap
         ly += rowH;
         DrawHiddenStatRow(new Rect(leftX, ly, colW, rowH), HiddenStat.MagicalDefence, mousePos, ref hoveredTextTip);
 
-        // Right column: speed stats.
+        // Right column: the gear's weight and the speed stats.
         float ry = y;
+        var carried = gear.CombatLoadout();
+        var weightRow = new Rect(rightX, ry, colW, rowH);
+        DrawStatRow(weightRow, "Peso del equipo", $"{carried.Weight:0.0} kg");
+        if (weightRow.Contains(mousePos))
+        {
+            float felt = StatRules.FeltKg(guild.PlayerStats, carried.Weight);
+            hoveredTextTip = $"Armadura {carried.ArmourKg:0.0} kg y armas {carried.Weight - carried.ArmourKg:0.0} kg"
+                + (felt < carried.Weight - 0.05f ? $"; con tu Fuerza lo sentís como {felt:0.0} kg" : "")
+                + $"\nPaso rápido: {CombatRules.DodgeVigor(carried, felt):0.0} de resistencia, {CombatRules.DodgeDistance(carried, 0, felt):0.0} m"
+                + $"\nCorrer: {CombatRules.SprintVigor(felt):0.0} de resistencia por segundo, {CombatRules.GearSpeed(felt) * CombatRules.RunFactor(CombatTuning.PlayerBodyKg + felt) / CombatTuning.RunFactorAtBody * 100f:0} % de la velocidad sin equipo"
+                + $"\nPeso total contra los empujes: {CombatRules.PlayerKg(carried, CombatRules.BodyKg(guild.PlayerLook)):0} kg";
+        }
+        ry += rowH;
         for (int i = 0; i < AllHiddenStats.Length; i++)
         {
             var stat = AllHiddenStats[i];

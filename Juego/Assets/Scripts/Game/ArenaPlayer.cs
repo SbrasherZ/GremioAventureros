@@ -1107,7 +1107,7 @@ public sealed partial class ArenaPlayer : MonoBehaviour
             }
             case Action.Dodge:
             {
-                Progress = Mathf.Min(1, ActionTime / CombatRules.DodgeTime(Loadout, Passives.HeavyPenaltyFactor));
+                Progress = Mathf.Min(1, ActionTime / CombatRules.DodgeTime(Loadout, Passives.HeavyPenaltyFactor, FeltKg));
                 if (Progress >= 1)
                 {
                     var finishedDash = pendingDashRecipe;
@@ -1366,7 +1366,7 @@ public sealed partial class ArenaPlayer : MonoBehaviour
             if (dash != 0 || r.Has(SkillEffectKind.Riposte))
             {
                 if (Current != Action.Idle) Reset(Action.Idle);
-                if (dash != 0) StartDash(dash, CombatRules.DodgeTime(Loadout, Passives.HeavyPenaltyFactor));
+                if (dash != 0) StartDash(dash, CombatRules.DodgeTime(Loadout, Passives.HeavyPenaltyFactor, FeltKg));
             }
             ResolveSkill(r, use);
             return;
@@ -1973,7 +1973,7 @@ public sealed partial class ArenaPlayer : MonoBehaviour
     {
         bool free = Current == Action.Idle || Current == Action.Charge || ((Current == Action.Swing || Current == Action.Heavy) && resolved);
         if (!free || !Vigor.CanAct) return;
-        float cost = CombatRules.DodgeVigor(Loadout) * StatRules.Quickness(Stats) * Passives.DodgeVigorFactor;
+        float cost = CombatRules.DodgeVigor(Loadout, FeltKg) * StatRules.Quickness(Stats) * Passives.DodgeVigorFactor;
         Passives.Dodged(Buffs);
         Sheet.SyncBuffs(Buffs); // Reflejos writes Celeridad straight into Buffs
         Passives.Repositioned(now);
@@ -2019,11 +2019,13 @@ public sealed partial class ArenaPlayer : MonoBehaviour
         bool can = want && Current == Action.Idle && !Blocking && Vigor.CanAct;
         if (want && !can && !Sprinting && !Vigor.CanAct && Current == Action.Idle) Note?.Invoke("sin resistencia para correr");
         Sprinting = can;
-        if (Sprinting) Vigor.Spend(CombatTuning.SprintVigorPerSecond * dt, now);
+        if (Sprinting) Vigor.Spend(CombatRules.SprintVigor(FeltKg) * dt, now);
     }
 
-    public float RunFactor => CombatRules.RunFactor(CombatRules.PlayerKg(Loadout), StatRules.RunDexterity(Stats), Passives.RunLossFactor);
-    public float GearSpeed => CombatRules.GearSpeed(Loadout.Weight);
+    float FeltKg => StatRules.FeltKg(Stats, Loadout.Weight);
+    float BodyKg => CombatRules.BodyKg(ArenaBootstrap.BossLook);
+    public float RunFactor => CombatRules.RunFactor(CombatTuning.PlayerBodyKg + FeltKg, StatRules.RunDexterity(Stats), Passives.RunLossFactor);
+    public float GearSpeed => CombatRules.GearSpeed(FeltKg);
 
     // Flat distance to the nearest living party companion, or PositiveInfinity when alone.
     float NearestAllyDistance()
@@ -2162,8 +2164,8 @@ public sealed partial class ArenaPlayer : MonoBehaviour
     {
         bool casting = (Cast != null && Cast.Landed == 0) || (Current == Action.Charge && Loadout.IsMagic);
         var k = a.ForcedPush > 0f
-            ? CombatRules.ForcedKnock(a.ForcedPush, CombatRules.PlayerKg(Loadout))
-            : CombatRules.KnockOnPlayer(from.Spec, a, Loadout, StatRules.Poise(Stats), Passives.PoiseFactor);
+            ? CombatRules.ForcedKnock(a.ForcedPush, CombatRules.PlayerKg(Loadout, BodyKg))
+            : CombatRules.KnockOnPlayer(from.Spec, a, Loadout, StatRules.Poise(Stats), Passives.PoiseFactor, BodyKg);
         var away = -toAttacker;
         away.y = 0;
         away = away.sqrMagnitude > 1e-6f ? away.normalized : -Forward;
@@ -2315,10 +2317,10 @@ public sealed partial class ArenaPlayer : MonoBehaviour
         if (Current == Action.Dodge)
         {
             float t = Progress;
-            float dur = CombatRules.DodgeTime(Loadout, Passives.HeavyPenaltyFactor);
+            float dur = CombatRules.DodgeTime(Loadout, Passives.HeavyPenaltyFactor, FeltKg);
             float speed = skillDodgeDistance > 0f
                 ? skillDodgeDistance / dur * 1.5f * (1 - t * t) * water
-                : (CombatRules.DodgeDistance(Loadout, Passives.LightDodgeBonus) + Passives.DodgeReachBonus) * Passives.IronHabitMove(Loadout.WeightClass == WeightClass.Heavy) * StatRules.Agility(Stats) / dur * 1.6f * (1 - t * t) * water; // fast out, easing in
+                : (CombatRules.DodgeDistance(Loadout, Passives.LightDodgeBonus, FeltKg) + Passives.DodgeReachBonus) * Passives.IronHabitMove(Loadout.WeightClass == WeightClass.Heavy) * StatRules.Agility(Stats) / dur * 1.6f * (1 - t * t) * water; // fast out, easing in
             if (cave) body.Move(dodgeDir * speed * dt);
             else body.SimpleMove(dodgeDir * speed);
             DodgeShift = Quaternion.Inverse(Quaternion.Euler(0, yaw, 0)) * -dodgeDir * (0.05f * Mathf.Sin(t * Mathf.PI)) + Vector3.down * 0.06f * Mathf.Sin(t * Mathf.PI);

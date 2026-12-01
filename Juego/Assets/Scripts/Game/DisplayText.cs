@@ -92,6 +92,8 @@ public static class DisplayText
     public static string ClassRole(AdventurerClass c) => ClassRoleLines[(int)c];
 
     // One short line per base skill, without numbers (those live in Core/Skills.cs and change with balance).
+    public static string Of(SkillResource r) => r == SkillResource.Mana ? "Maná" : r == SkillResource.Ki ? "Ki" : "Vigor";
+
     public static string SkillBlurb(SkillRecipe r) => r.Id switch
     {
         "wide_slash" => "Barrido frontal que alcanza a todos los de adelante.",

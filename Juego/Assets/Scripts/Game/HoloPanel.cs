@@ -23,6 +23,7 @@ public struct HoloSkillSlotData
     public int KeyNumber;
     public bool IsLearned;
     public bool IsUltimate;
+    public int LockedUntil; // the level an unlearned slot asks for; 0: reached
 }
 
 public struct HoloPassiveData
@@ -59,13 +60,16 @@ public sealed class HoloPanelData
     public float XpShare;
     public string HealthText;
     public float HealthShare;
-    public string ManaText;
-    public float ManaShare;
+    // What the class's skills spend (vigor, ki or mana); null label: none yet.
+    public string ResourceLabel;
+    public SkillResource ResourceKind;
+    public string ResourceText;
+    public float ResourceShare;
     public string StaminaText;
     public float StaminaShare;
 
     // Main panel columns
-    public bool HasUnspentStatPoints;
+    public int UnspentStatPoints;
     public HoloStatRowData[] Stats;
     public HoloSkillSlotData[] Skills;
     public int PassivePointsLeft;
@@ -149,7 +153,7 @@ public struct HoloPanelLayout
         }
 
         float skTop = colTop + headingH + colH * 0.010f;
-        float skAvailH = colH * 0.605f;
+        float skAvailH = colH * (passiveCount > 8 ? 0.605f : 0.66f); // one row of passives leaves the skills more
         float skGap = 5f / areaH;
         float skH = (skAvailH - skGap * (SkillSlotCount - 1)) / SkillSlotCount;
         var skillSlots = new Rect[SkillSlotCount];
@@ -256,6 +260,8 @@ public sealed class HoloPanel : MonoBehaviour
     static readonly Color BarTrackColor = new Color(0.02f, 0.05f, 0.11f, 0.88f);
     static readonly Color HealthBarColor = new Color(0.86f, 0.24f, 0.28f, 0.95f);
     static readonly Color ManaBarColor = new Color(0.24f, 0.56f, 0.96f, 0.95f);
+    static readonly Color VigorBarColor = new Color(0.94f, 0.56f, 0.20f, 0.95f);
+    static readonly Color KiBarColor = new Color(0.30f, 0.82f, 0.86f, 0.95f);
     static readonly Color StaminaBarColor = new Color(0.24f, 0.78f, 0.46f, 0.95f);
     static readonly Color XpBarColor = new Color(0.92f, 0.68f, 0.26f, 0.95f);
     static readonly Color DiamondActiveFill = new Color(0.14f, 0.40f, 0.72f, 0.95f);
@@ -686,13 +692,16 @@ public sealed class HoloPanel : MonoBehaviour
 
         BuildMetaStrip(innerLeft, innerW, innerH, metaY);
 
-        // 3. Resource bars row: Vida, Maná, Resist. (each third measures label + numbers, bar takes what is left >= 18%).
+        // 3. Resource bars row: Vida, the class's own resource, Resist. (each measures label + numbers, bar takes what is left >= 18%).
         float barsY = innerTop - innerH * 0.244f;
         float segGap = innerW * 0.032f;
-        float segW = (innerW - segGap * 2f) / 3f;
+        int segments = data.ResourceLabel != null ? 3 : 2;
+        float segW = (innerW - segGap * (segments - 1)) / segments;
         BuildResourceSegment("Vida", "Vida", innerLeft, barsY, segW, innerH * 0.031f, innerH * 0.019f, data.HealthShare, HealthBarColor, data.HealthText);
-        BuildResourceSegment("Mana", "Maná", innerLeft + segW + segGap, barsY, segW, innerH * 0.031f, innerH * 0.019f, data.ManaShare, ManaBarColor, data.ManaText);
-        BuildResourceSegment("Resist", "Resist.", innerLeft + (segW + segGap) * 2f, barsY, segW, innerH * 0.031f, innerH * 0.019f, data.StaminaShare, StaminaBarColor, data.StaminaText);
+        if (data.ResourceLabel != null)
+            BuildResourceSegment("Recurso", data.ResourceLabel, innerLeft + segW + segGap, barsY, segW, innerH * 0.031f, innerH * 0.019f, data.ResourceShare,
+                data.ResourceKind == SkillResource.Mana ? ManaBarColor : data.ResourceKind == SkillResource.Ki ? KiBarColor : VigorBarColor, data.ResourceText);
+        BuildResourceSegment("Resist", "Resist.", innerLeft + (segW + segGap) * (segments - 1), barsY, segW, innerH * 0.031f, innerH * 0.019f, data.StaminaShare, StaminaBarColor, data.StaminaText);
 
         // 4. Lower Left Column: ATRIBUTOS.
         BuildAttributesColumn();
@@ -858,6 +867,8 @@ public sealed class HoloPanel : MonoBehaviour
         }
     }
 
+    static string PointsText(int points) => points == 1 ? "1 punto" : $"{points} puntos";
+
     void BuildSectionHeader(string id, string headingText, Rect headerNorm, string mintSuffix = null)
     {
         HoloPanelLayout.ToLocalRect(headerNorm, contentWidth, contentHeight, out Vector2 hc, out Vector2 hsz);
@@ -871,6 +882,7 @@ public sealed class HoloPanel : MonoBehaviour
         float titleEndX = titleMr ? Mathf.Min(hc.x + hsz.x * 0.45f, titleMr.bounds.max.x + hsz.y * 0.25f) : leftX + hsz.x * 0.3f;
         if (!string.IsNullOrEmpty(mintSuffix))
         {
+            titleEndX += hsz.y * 0.35f;
             var suffixMr = AddText($"CabSub_{id}", mintSuffix, new Vector3(titleEndX, hc.y, TextZ), fontH * 0.82f,
                 TextAnchor.MiddleLeft, TextAlignment.Left, FontStyle.Normal, MintColor, hsz.x * 0.36f);
             if (suffixMr)
@@ -890,7 +902,8 @@ public sealed class HoloPanel : MonoBehaviour
 
     void BuildAttributesColumn()
     {
-        BuildSectionHeader("Atributos", "ATRIBUTOS", currentLayout.AttributesHeader);
+        BuildSectionHeader("Atributos", "ATRIBUTOS", currentLayout.AttributesHeader,
+            data.UnspentStatPoints > 0 ? PointsText(data.UnspentStatPoints) : null);
 
         var stats = data.Stats;
         if (stats == null) return;
@@ -923,13 +936,13 @@ public sealed class HoloPanel : MonoBehaviour
                 45f, accentColor, OrderBarFill);
 
             float textLeft = bulletX + bulletSize * 1.4f;
-            float valRight = data.HasUnspentStatPoints ? (bc.x - bsz.x * 0.5f - plusGap) : (colRight - bsz.x * 0.12f);
+            float valRight = data.UnspentStatPoints > 0 ? (bc.x - bsz.x * 0.5f - plusGap) : (colRight - bsz.x * 0.12f);
             AddFittedRowPair(
                 $"StatL{i}", stats[i].Label ?? "", FontStyle.Normal, LabelColor,
                 $"StatV{i}", stats[i].Value ?? "", FontStyle.Bold, ValueColor,
                 textLeft, valRight, rowY, lineH, colW * 0.03f);
 
-            if (data.HasUnspentStatPoints)
+            if (data.UnspentStatPoints > 0)
             {
                 bool canSpend = stats[i].CanSpend;
                 Color plusBorder = canSpend ? accentColor : DiamondDimBorder;
@@ -975,7 +988,7 @@ public sealed class HoloPanel : MonoBehaviour
             AddShapeQuad($"SkillDia{i}", new Vector3(diaX, sc.y, TrackAndShapeZ), new Vector2(diaSize, diaSize),
                 shape: 2f, accent: diaBorder, fill: diaFill, margin: 0.04f, OrderBarFill);
 
-            string diaChar = slot.IsLearned ? (slot.Initial ?? "?") : "+";
+            string diaChar = slot.IsLearned ? (slot.Initial ?? "?") : slot.LockedUntil > 0 ? "" : "+";
             Color diaTextCol = slot.IsLearned ? TitleColor : DimTextColor;
             AddText($"SkillSym{i}", diaChar, new Vector3(diaX, sc.y, TextZ), diaSize * 0.44f,
                 TextAnchor.MiddleCenter, TextAlignment.Center, FontStyle.Bold, diaTextCol, diaSize * 0.6f);
@@ -989,7 +1002,11 @@ public sealed class HoloPanel : MonoBehaviour
             AddText($"SkillKey{i}", slot.KeyNumber.ToString(), new Vector3(keyX, sc.y, TextZ), keySize * 0.56f,
                 TextAnchor.MiddleCenter, TextAlignment.Center, FontStyle.Normal, slot.IsLearned ? LabelColor : DimTextColor, keySize * 0.85f);
 
-            // Learned skill name and blurb (unlearned grey slots show '+' and no name).
+            if (!slot.IsLearned && slot.LockedUntil > 0)
+                AddText($"SkillLock{i}", $"Nivel {slot.LockedUntil}", new Vector3(diaX + diaSize * 0.66f, sc.y, TextZ), ssz.y * 0.36f,
+                    TextAnchor.MiddleLeft, TextAlignment.Left, FontStyle.Normal, DimTextColor, ssz.x * 0.5f);
+
+            // Learned skill name and blurb (a grey slot shows a '+' once it can be chosen, the level it asks before).
             if (slot.IsLearned)
             {
                 float textX = diaX + diaSize * 0.66f;
@@ -1009,8 +1026,7 @@ public sealed class HoloPanel : MonoBehaviour
 
     void BuildPassivesGrid()
     {
-        string ptsSuffix = data.PassivePointsLeft == 1 ? "1 punto" : $"{data.PassivePointsLeft} puntos";
-        BuildSectionHeader("Pasivas", "PASIVAS", currentLayout.PassivesHeader, ptsSuffix);
+        BuildSectionHeader("Pasivas", "PASIVAS", currentLayout.PassivesHeader, PointsText(data.PassivePointsLeft));
 
         var passives = data.Passives;
         if (passives == null || passives.Length == 0) return;

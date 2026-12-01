@@ -30,6 +30,7 @@ namespace AdventurersGuild.Core
         // ---- Movement and defence ----
         public const float AttackSpeedBase = 0.97f, AttackSpeedPerDex = 0.003f; // the total keeps CombatTuning.MaxAttackSpeed
         public const float DrawSpeedPerDex = 0.005f; // author's trial value; 0.004 is the other candidate
+        public const float StrengthRelief = 0.01f, StrengthReliefMax = 0.30f;   // of the gear's weight (FeltKg)
         public const float DodgeVigorBase = 1.03f, DodgeVigorPerDex = 0.003f;   // also the get-up time's factor (Quickness)
         public const float DodgeInvulnBase = 0.23f, DodgeInvulnPerDex = 0.001f, DodgeInvulnMax = 0.30f;
         public const float BlockVigorBase = 1.05f, BlockVigorPerStr = 0.005f;
@@ -162,6 +163,11 @@ namespace AdventurersGuild.Core
         // ---- Movement and defence ----
         // Physical attacks only: a spell's pace is the focus's.
         public static float AttackSpeedFactor(StatBlock b) => StatTuning.AttackSpeedBase + StatTuning.AttackSpeedPerDex * b.E(Stat.Dexterity);
+        // The kg of gear it feels running and stepping: Strength over the reference carries StrengthRelief of it a point, up to
+        // StrengthReliefMax. Never the weight in a shove (CombatRules.PlayerKg).
+        public static float FeltKg(StatBlock b, float gearKg) =>
+            gearKg * (1 - Math.Clamp(StatTuning.StrengthRelief * (b.E(Stat.Strength) - StatTuning.ReferenceStat), 0f, StatTuning.StrengthReliefMax));
+
         // How fast a bow or crossbow is drawn (CombatRules.DrawTime): Dexterity weighs more here than on a swing.
         public static float DrawSpeedFactor(StatBlock b) => StatTuning.AttackSpeedBase + StatTuning.DrawSpeedPerDex * b.E(Stat.Dexterity);
         // The quick step's vigor and the time to get up after a knockdown: × this.

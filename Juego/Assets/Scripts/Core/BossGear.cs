@@ -68,6 +68,8 @@ namespace AdventurersGuild.Core
         public string Maker { get; } // armour made by somebody: the name people call them by; null when found or the Crown's
         public float Quality { get; } // armour: its own, from its seed (ArmouryTuning.QualityOf)
 
+        public float Kg => Kind == GearKind.Armour ? CombatTuning.ArmourWeight[(int)Weight] * GearTuning.SlotShare(Slot) : 0f;
+
         public float PhysicalDefence => Kind == GearKind.Armour
             ? DefenceRules.Defence(Weight, Tier, false, Quality) * GearTuning.SlotShare(Slot)
             : 0f;
@@ -490,7 +492,7 @@ namespace AdventurersGuild.Core
         {
             if (MainHand?.Weapon == null) return null;
             var (weight, tier) = WornArmour.Set(Armour);
-            return new Loadout(MainHand.Weapon, OffHand?.Weapon, weight, tier);
+            return new Loadout(MainHand.Weapon, OffHand?.Weapon, weight, tier, WornArmour.Kg(Armour));
         }
 
         // What the player fights with when the main hand is empty too: a one-handed weapon in the other hand, else the fists.
@@ -500,7 +502,7 @@ namespace AdventurersGuild.Core
             if (ToLoadout() is Loadout armed) return armed;
             var (weight, tier) = WornArmour.Set(Armour);
             var other = OffHand?.Weapon;
-            return new Loadout(other != null && other.Hands == Handedness.OneHanded ? other : Weapon.Fists(), null, weight, tier);
+            return new Loadout(other != null && other.Hands == Handedness.OneHanded ? other : Weapon.Fists(), null, weight, tier, WornArmour.Kg(Armour));
         }
 
         internal void Clear()

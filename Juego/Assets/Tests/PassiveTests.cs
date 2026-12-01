@@ -313,8 +313,9 @@ namespace AdventurersGuild.Core.Tests
             var light = new Loadout(bow, null, Armour.Cloth);
             var heavy = new Loadout(WeaponGenerator.Generate(WeaponFamily.Sword, 7919, null, Rarity.Common),
                 WeaponGenerator.Generate(WeaponFamily.Shield, 7919, null, Rarity.Common), Armour.Plate);
-            Assert.AreEqual(CombatTuning.DodgeDistance * CombatTuning.DodgeDistanceFactor[(int)light.WeightClass], CombatRules.DodgeDistance(light), 1e-5f);
-            Assert.AreEqual(CombatTuning.DodgeDistance * CombatTuning.DodgeDistanceFactor[(int)heavy.WeightClass], CombatRules.DodgeDistance(heavy), 1e-5f);
+            float Step(Loadout l) => CombatTuning.DodgeDistance * (CombatTuning.DodgeDistanceBase + CombatTuning.DodgeDistancePerKg * l.Weight);
+            Assert.AreEqual(Step(light), CombatRules.DodgeDistance(light), 1e-5f);
+            Assert.AreEqual(Step(heavy), CombatRules.DodgeDistance(heavy), 1e-5f);
         }
 
         [Test]
@@ -1039,8 +1040,8 @@ namespace AdventurersGuild.Core.Tests
             var iron = Knight((PassiveId.IronHabit, 5));
             float fullDodge = CombatRules.DodgeTime(heavyLoadout);
             float reducedDodge = CombatRules.DodgeTime(heavyLoadout, iron.HeavyPenaltyFactor);
-            Assert.AreEqual(CombatTuning.DodgeTime * 1.2f, fullDodge, 1e-5f);
-            Assert.AreEqual(CombatTuning.DodgeTime * 1.1f, reducedDodge, 1e-5f);
+            Assert.Greater(fullDodge, CombatTuning.DodgeTime);
+            Assert.AreEqual((fullDodge + CombatTuning.DodgeTime) * 0.5f, reducedDodge, 1e-5f, "half of what the weight adds");
 
             var lightLoadout = new Loadout(WeaponGenerator.Generate(WeaponFamily.Dagger, 7919, null, Rarity.Common), null, Armour.Cloth);
             Assert.AreEqual(WeightClass.Light, lightLoadout.WeightClass);

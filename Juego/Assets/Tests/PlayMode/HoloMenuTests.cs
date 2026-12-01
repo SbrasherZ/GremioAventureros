@@ -415,6 +415,13 @@ public class HoloMenuTests : GuildSceneFixture
             SetHoloClock(null);
             yield return WaitReal(0.8f);
             Assert.AreEqual("State", Game.CurrentInventoryPage, "holo_4_abierta is captured on State");
+            var shown = UnityEngine.Object.FindAnyObjectByType<HoloPanel>().GetComponentsInChildren<TextMesh>(true);
+            bool Says(string text) => Array.Exists(shown, x => x.text.Contains(text));
+            Assert.IsFalse(Says("Maná"), "a Warrior has no mana");
+            Assert.IsTrue(Says("Vigor"));
+            Assert.IsTrue(Array.Exists(shown, x => x.name == "CabSub_Atributos" && x.text == $"{Game.Guild.PlayerStats.Unspent} puntos"), "attribute points left");
+            Assert.AreEqual(8, Array.FindAll(shown, x => x.name.StartsWith("PasSym")).Length, "the class's eight passives");
+            Assert.IsTrue(Says($"Nivel {SkillTuning.UnlockLevels[4]}"), "the ultimate says its level");
             yield return Shot("holo_4_abierta");
 
             var openPanel = UnityEngine.Object.FindAnyObjectByType<HoloPanel>();
@@ -537,7 +544,7 @@ public class HoloMenuTests : GuildSceneFixture
         Assert.IsNotNull(panel.transform.Find("Contenido/SkillName1"), "chosen skill slot now shows skill name");
         var sym2 = panel.transform.Find("Contenido/SkillSym2")?.GetComponent<TextMesh>();
         Assert.IsNotNull(sym2);
-        Assert.AreEqual("+", sym2.text, "unchosen slot keeps '+' glyph");
+        Assert.AreEqual(Game.Guild.PlayerStats.Level < SkillTuning.UnlockLevels[2] ? "" : "+", sym2.text, "a slot to choose keeps '+'; one not reached yet says its level");
         Assert.IsNull(panel.transform.Find("Contenido/SkillName2"), "unchosen slot has no name");
 
         var saved = SaveFormat.Restore(SaveFormat.Read(Saves.Json));

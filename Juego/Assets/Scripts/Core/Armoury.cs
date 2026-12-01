@@ -43,10 +43,39 @@ namespace AdventurersGuild.Core
             }
         }
 
-        // The weight an adventurer buys, finds and puts on by itself (the player's own character wears anything).
+        // What each class may wear (AdventurerClass order); a subclass will be able to change its own. The Boss wears anything.
+        static readonly Armour[][] Wearable =
+        {
+            new[] { Armour.Cloth, Armour.Leather, Armour.Mail, Armour.Plate }, // Warrior: the versatile one
+            new[] { Armour.Mail, Armour.Plate },     // Knight
+            new[] { Armour.Cloth, Armour.Leather },  // Brawler
+            new[] { Armour.Cloth, Armour.Leather },  // Thief
+            new[] { Armour.Cloth, Armour.Leather },  // Marksman: elf-like archers and crossbowmen
+            new[] { Armour.Cloth },                  // Sorcerer
+            new[] { Armour.Cloth },                  // Warlock
+            new[] { Armour.Cloth, Armour.Leather },  // Healer
+        };
+        public static bool CanWear(AdventurerClass c, Armour w) => Array.IndexOf(Wearable[(int)c], w) >= 0;
+        static readonly Armour[] WarriorTastes = { Armour.Leather, Armour.Mail, Armour.Plate };
+
+        // The heaviest an adventurer goes for by itself: a Warrior's own taste, by name; the rest, their class's.
+        // shortcut: no Marksman goes for cloth until the archer's set is made (its chest would be the mage's robe).
+        public static Armour WeightOf(Adventurer a) => a.Class == AdventurerClass.Warrior
+            ? WarriorTastes[(int)((uint)SaveFormat.StableHash(a.Name ?? "") % (uint)WarriorTastes.Length)] : WeightOf(a.Class);
+        // What it would put on: what its class may wear, up to the weight it goes for.
+        public static bool Takes(Adventurer a, Armour w) => CanWear(a.Class, w) && w <= WeightOf(a);
+        // The Crown's stock for it: the heaviest of what it takes that the Crown sells (no mail).
+        public static Armour CrownWeightOf(Adventurer a)
+        {
+            for (int i = ShopWeights.Length - 1; i >= 0; i--)
+                if (Takes(a, ShopWeights[i])) return ShopWeights[i];
+            return WeightOf(a);
+        }
+
+        // The weight a class goes for.
         public static Armour WeightOf(AdventurerClass c) => c switch
         {
-            AdventurerClass.Knight or AdventurerClass.Warrior => Armour.Plate, // the Warrior goes to Mail when it has its own set
+            AdventurerClass.Knight or AdventurerClass.Warrior => Armour.Plate,
             AdventurerClass.Thief or AdventurerClass.Marksman => Armour.Leather,
             _ => Armour.Cloth, // Brawler, casters and Healer
         };
@@ -61,6 +90,16 @@ namespace AdventurersGuild.Core
             if (pieces != null)
                 for (int i = 0; i < pieces.Count; i++)
                     if (pieces[i] != null) total += magical ? pieces[i].MagicalDefence : pieces[i].PhysicalDefence;
+            return total;
+        }
+
+        // What the pieces weigh, each its slot's share of a whole set of its own material.
+        public static float Kg(IReadOnlyList<GearItem> pieces)
+        {
+            float total = 0f;
+            if (pieces != null)
+                for (int i = 0; i < pieces.Count; i++)
+                    if (pieces[i] != null) total += pieces[i].Kg;
             return total;
         }
 
@@ -235,7 +274,7 @@ namespace AdventurersGuild.Core
         TradeOffer ArmourDeal(Adventurer a, bool atShops = false)
         {
             if (a == null || a == PlayerAdventurer || a.ClassPending) return null;
-            var weight = ArmouryTuning.WeightOf(a.Class);
+            var crown = ArmouryTuning.CrownWeightOf(a);
             foreach (var slot in ArmouryTuning.BuyOrder)
             {
                 var worn = a.Armour[(int)slot];
@@ -254,15 +293,15 @@ namespace AdventurersGuild.Core
                     foreach (var h in Homes)
                         if (h.IsShop && h.Owner != null && h.Owner != a)
                             foreach (var made in h.Armour)
-                                if (made.Slot == slot && made.Weight == weight) Consider(made, ArmourValue(made), 0, null, h);
+                                if (made.Slot == slot && ArmouryTuning.Takes(a, made.Weight)) Consider(made, ArmourValue(made), 0, null, h);
                     if (best != null) return best;
                     if (saving) return null;
                     continue;
                 }
-                if (worn == null && CrownPiece(weight, slot) is GearItem piece)
+                if (worn == null && CrownPiece(crown, slot) is GearItem piece)
                     Consider(piece, ArmourPrice(piece), ArmourCrownCost(piece), null);
                 foreach (var offer in ArmourSaleList)
-                    if (offer?.Piece != null && offer.Piece.Slot == slot && offer.Piece.Weight == weight)
+                    if (offer?.Piece != null && offer.Piece.Slot == slot && ArmouryTuning.Takes(a, offer.Piece.Weight))
                         Consider(offer.Piece, ListedArmourPrice(offer), 0, offer);
                 if (best != null) return best;
                 if (saving) return null;
@@ -311,7 +350,7 @@ namespace AdventurersGuild.Core
             var rarity = Rarity.Common;
             for (int i = 0; i < baseRolls + extraRolls; i++)
                 rarity = (Rarity)Math.Max((int)rarity, (int)WeaponGenerator.RollRarity(m.Rank, rng));
-            var piece = GearItem.OfArmour((GearSlot)rng.Next(GearTuning.SlotCount), ArmouryTuning.WeightOf(a.Class), rarity, rng.Next(ArmouryTuning.CrownSeed + 1, int.MaxValue)); // never the Crown's own
+            var piece = GearItem.OfArmour((GearSlot)rng.Next(GearTuning.SlotCount), ArmouryTuning.WeightOf(a), rarity, rng.Next(ArmouryTuning.CrownSeed + 1, int.MaxValue)); // never the Crown's own
             WearOrStash(a, piece);
             return piece;
         }

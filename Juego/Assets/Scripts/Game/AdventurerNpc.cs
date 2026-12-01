@@ -771,7 +771,7 @@ public class AdventurerNpc : MonoBehaviour
     // stays the same for all. The escort keeps the Boss's pace instead, so the party moves together.
     float GearTrot => TrotSpeed * CombatRules.GearSpeed(
         Data?.MainHand != null && Adventurer.CanHold(Data.MainHand, Data.OffHand)
-            ? new Loadout(Data.MainHand, Data.OffHand, WornArmour.Set(Data.Armour).weight).Weight : 0f);
+            ? new Loadout(Data.MainHand, Data.OffHand, armourKg: WornArmour.Kg(Data.Armour)).Weight : 0f);
 
     float RemainingDistance(Vector3 first, Queue<Vector3> rest)
     {

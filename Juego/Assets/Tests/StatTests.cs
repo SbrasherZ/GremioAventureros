@@ -300,7 +300,7 @@ namespace AdventurersGuild.Core.Tests
             Assert.Greater(Run(light, thief60), Run(light, thief10), "more Dexterity, faster still");
             Assert.LessOrEqual(StatRules.RunDexterity(thief60), StatTuning.RunDexMax);
             Assert.Greater(CombatRules.RunFactor(CombatRules.PlayerKg(light)), CombatRules.RunFactor(CombatRules.PlayerKg(plate)), "weight still counts");
-            Assert.Less(CombatTuning.SprintVigorPerSecond, CombatTuning.DodgeVigor / 2, "a second of running is far cheaper than a step");
+            Assert.Less(CombatRules.SprintVigor(10), CombatTuning.DodgeVigor / 2, "a second of running is far cheaper than a step");
         }
 
         // (d) A typical Warrior of level 1 and 10 (and today's arena) against today's goblin, wolf and chief: a common weapon of

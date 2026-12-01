@@ -38,7 +38,21 @@ namespace AdventurersGuild.Core.Tests
                 [AdventurerClass.Warlock] = Armour.Cloth, [AdventurerClass.Healer] = Armour.Cloth,
             };
             foreach (AdventurerClass c in Enum.GetValues(typeof(AdventurerClass)))
+            {
                 Assert.AreEqual(expected[c], ArmouryTuning.WeightOf(c), c.ToString());
+                Assert.IsTrue(ArmouryTuning.CanWear(c, ArmouryTuning.WeightOf(c)), c.ToString());
+                Assert.AreEqual(c == AdventurerClass.Warrior || c == AdventurerClass.Knight, ArmouryTuning.CanWear(c, Armour.Plate), c.ToString());
+            }
+            var tastes = new HashSet<Armour>();
+            for (int i = 0; i < 200; i++)
+            {
+                var a = new Adventurer($"Ana {i}") { Class = AdventurerClass.Warrior };
+                Assert.AreEqual(ArmouryTuning.WeightOf(a), ArmouryTuning.WeightOf(new Adventurer(a.Name) { Class = AdventurerClass.Warrior }), "its own taste, always the same");
+                Assert.Contains(ArmouryTuning.CrownWeightOf(a), ArmouryTuning.ShopWeights);
+                Assert.IsFalse(ArmouryTuning.Takes(a, Armour.Plate) && ArmouryTuning.WeightOf(a) != Armour.Plate);
+                tastes.Add(ArmouryTuning.WeightOf(a));
+            }
+            Assert.AreEqual(3, tastes.Count, "light, medium and heavy warriors");
         }
 
         [Test]

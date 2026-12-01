@@ -540,7 +540,24 @@ namespace AdventurersGuild.Core.Tests
             Assert.Less(CombatRules.DodgeDistance(heavy), CombatRules.DodgeDistance(light));
             Assert.Greater(CombatRules.DodgeTime(heavy), CombatRules.DodgeTime(light));
             Assert.Greater(CombatRules.DodgeVigor(heavy), CombatRules.DodgeVigor(light));
-            Assert.AreEqual(CombatTuning.DodgeDistance, CombatRules.DodgeDistance(new Loadout(Sword, null, Armour.Mail)), 1e-4, "medium is the reference step");
+            var mixed = new Loadout(Sword, null, Armour.Leather, 0, 12f);
+            Assert.AreEqual(12f + mixed.MainProfile.Weight, mixed.Weight, 1e-4, "the pieces' own kg, not a whole set's");
+            Assert.AreEqual(CombatTuning.DodgeVigor * (CombatTuning.DodgeVigorBase + CombatTuning.DodgeVigorPerKg * mixed.Weight), CombatRules.DodgeVigor(mixed), 1e-4, "kilo by kilo");
+            Assert.Less(CombatRules.DodgeVigor(light), CombatRules.DodgeVigor(mixed));
+            Assert.Less(CombatRules.DodgeVigor(mixed), CombatRules.DodgeVigor(heavy));
+            Assert.Less(CombatRules.SprintVigor(5), CombatRules.SprintVigor(20));
+            var strong = StatBlock.Reference();
+            strong.Set(Stat.Strength, StatTuning.ReferenceStat + 20);
+            Assert.AreEqual(10f, StatRules.FeltKg(StatBlock.Reference(), 10f), 1e-4);
+            Assert.AreEqual(8f, StatRules.FeltKg(strong, 10f), 1e-4, "Strength carries part of it");
+            strong.Set(Stat.Strength, 99);
+            Assert.AreEqual(7f, StatRules.FeltKg(strong, 10f), 1e-4, "up to StrengthReliefMax");
+            var look = new CharacterLook();
+            Assert.AreEqual(CombatTuning.PlayerBodyKg, CombatRules.BodyKg(look), 1e-4);
+            look.Set("height", 100);
+            look.Set("weight", 100);
+            Assert.AreEqual(100f, CombatRules.BodyKg(look), 1e-4);
+            Assert.AreEqual(100f + heavy.Weight, CombatRules.PlayerKg(heavy, CombatRules.BodyKg(look)), 1e-4, "a shove meets all of it");
         }
 
         [Test]

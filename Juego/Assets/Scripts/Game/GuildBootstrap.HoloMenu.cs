@@ -441,7 +441,7 @@ public partial class GuildBootstrap
         var me = guild.PlayerAdventurer;
 
         float maxHealth = StatRules.MaxHealth(stats);
-        float maxMana = StatRules.MaxMana(stats);
+        var (resource, resourceNow, resourceMax) = BossResource();
         float maxStamina = StatRules.MaxStamina(stats);
 
         int cap = me?.LevelCap ?? BossXp.MaxLevel;
@@ -492,31 +492,28 @@ public partial class GuildBootstrap
                     KeyNumber = i + 1,
                     IsLearned = learned,
                     IsUltimate = learned && i == 4,
+                    LockedUntil = !learned && stats.Level < SkillTuning.UnlockLevels[i] ? SkillTuning.UnlockLevels[i] : 0,
                 };
             }
         }
 
         var passivesList = new System.Collections.Generic.List<HoloPassiveData>();
         var build = guild.PlayerPassives;
-        for (int pass = 0; pass < 2; pass++)
+        foreach (var d in PassiveCatalog.All)
         {
-            bool wantClass = pass == 0;
-            foreach (var d in PassiveCatalog.All)
+            if (d.Class == null || !build.Usable(d.Id)) continue; // the class's eight; the general ones are in Habilidades
+            int rank = build.Rank(d.Id);
+            bool atMax = rank >= PassiveTuning.Ranks;
+            passivesList.Add(new HoloPassiveData
             {
-                if ((d.Class != null) != wantClass || !build.Usable(d.Id)) continue;
-                int rank = build.Rank(d.Id);
-                bool atMax = rank >= PassiveTuning.Ranks;
-                passivesList.Add(new HoloPassiveData
-                {
-                    Id = d.Id,
-                    Name = DisplayText.Of(d.Id),
-                    Initial = HoloPanel.PassiveInitial(d.Id),
-                    Rank = rank,
-                    MaxRank = PassiveTuning.Ranks,
-                    NextCost = !atMax ? PassiveTuning.RankCost[rank] : 0,
-                    CanRaise = build.CanRaise(d.Id),
-                });
-            }
+                Id = d.Id,
+                Name = DisplayText.Of(d.Id),
+                Initial = HoloPanel.PassiveInitial(d.Id),
+                Rank = rank,
+                MaxRank = PassiveTuning.Ranks,
+                NextCost = !atMax ? PassiveTuning.RankCost[rank] : 0,
+                CanRaise = build.CanRaise(d.Id),
+            });
         }
 
         return new HoloPanelData
@@ -538,17 +535,37 @@ public partial class GuildBootstrap
             XpShare = xpShare,
             HealthText = $"{maxHealth:0} / {maxHealth:0}",
             HealthShare = 1f,
-            ManaText = $"{maxMana:0} / {maxMana:0}",
-            ManaShare = 1f,
+            ResourceLabel = resource is SkillResource kind ? DisplayText.Of(kind) : null,
+            ResourceKind = resource ?? default,
+            ResourceText = $"{resourceNow:0} / {resourceMax:0}",
+            ResourceShare = resourceMax > 0f ? resourceNow / resourceMax : 0f,
             StaminaText = $"{maxStamina:0} / {maxStamina:0}",
             StaminaShare = 1f,
 
-            HasUnspentStatPoints = (stats?.Unspent ?? 0) > 0,
+            UnspentStatPoints = stats?.Unspent ?? 0,
             Stats = statRows,
             Skills = skillSlots,
             PassivePointsLeft = build.Left,
             Passives = passivesList.ToArray(),
         };
+    }
+
+    // What the Boss's class spends on skills and how much of it they start a fight with (null: no class yet).
+    (SkillResource? kind, float now, float max) BossResource()
+    {
+        if (guild.ClassPending) return (null, 0f, 0f);
+        var skills = SkillChoice.Order(guild.PlayerClass, guild.PlayerSkillPicks);
+        if (skills.Length == 0) return (null, 0f, 0f);
+        switch (skills[0].Resource)
+        {
+            case SkillResource.Mana:
+                float mana = StatRules.MaxMana(guild.PlayerStats);
+                return (SkillResource.Mana, mana, mana);
+            case SkillResource.Ki:
+                return (SkillResource.Ki, new PassiveCombat(guild.PlayerPassives).StartingKi, CombatTuning.KiMax);
+            default:
+                return (SkillResource.Vigor, CombatTuning.SkillVigorMax, CombatTuning.SkillVigorMax);
+        }
     }
 
     string BossClassAndLevelLine()

@@ -144,7 +144,7 @@ public sealed partial class ArenaBootstrap
     // and conditional passives on a separate "condicional:" note line (docs/borradores/estadisticas_ocultas.md §2).
     public static string FormatStatsSummary(StatBlock s, Loadout l, StatSheet sheet, PassiveCombat passives, float baseWalkSpeed = ArenaPlayer.Speed)
     {
-        var summary = CombatStatSummary.Compute(s, l, sheet, passives, baseWalkSpeed);
+        var summary = CombatStatSummary.Compute(s, l, sheet, passives, baseWalkSpeed, CombatRules.BodyKg(BossLook));
         var main = l.Main;
         float push = CombatRules.HeavyPush(StatRules.Push(s), l, CombatTuning.ChargeLevels);
         string shoves = "";
@@ -170,7 +170,7 @@ public sealed partial class ArenaBootstrap
             atkSources.Add(FormatPctSource(summary.QuiverFactor - 1f, DisplayText.Of(PassiveId.LightQuiver)));
 
         var moveSources = new List<string>();
-        float gearSpeed = CombatRules.GearSpeed(l.Weight);
+        float gearSpeed = CombatRules.GearSpeed(StatRules.FeltKg(s, l.Weight));
         if (gearSpeed < 1f)
             moveSources.Add($"−{(1f - gearSpeed) * 100f:0.#} % por {l.Weight:0.#} kg de equipo");
         AddSheetSources(moveSources, sheet, HiddenStat.MoveSpeed);

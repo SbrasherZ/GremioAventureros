@@ -669,8 +669,10 @@ namespace AdventurersGuild.Core
             StatusFactor = statusFactor; PoisonResist = poisonResist; ShockResist = shockResist;
         }
 
-        public static CombatStatSummary Compute(StatBlock stats, Loadout loadout, StatSheet sheet, PassiveCombat passives, float baseWalkSpeed)
+        public static CombatStatSummary Compute(StatBlock stats, Loadout loadout, StatSheet sheet, PassiveCombat passives, float baseWalkSpeed,
+            float bodyKg = CombatTuning.PlayerBodyKg)
         {
+            float felt = StatRules.FeltKg(stats, loadout.Weight);
             bool heavy = loadout.WeightClass == WeightClass.Heavy;
             bool shieldOrHeavy = loadout.HasShield || heavy;
             float livingBulwark = passives?.MaxHealthFactor(shieldOrHeavy) ?? 1f;
@@ -692,20 +694,20 @@ namespace AdventurersGuild.Core
             float sheetAttackSpeed = sheet?.AttackSpeedFactor ?? 1f;
             float attackSpeed = CombatRules.AttackSpeed(loadout, statSpeedFactor * sheetAttackSpeed * quiverFactor);
 
-            float kg = CombatRules.PlayerKg(loadout);
+            float kg = CombatRules.PlayerKg(loadout, bodyKg);
             float runLoss = passives?.RunLossFactor ?? 1f;
-            float runFactor = CombatRules.RunFactor(kg, StatRules.RunDexterity(stats), runLoss);
+            float runFactor = CombatRules.RunFactor(CombatTuning.PlayerBodyKg + felt, StatRules.RunDexterity(stats), runLoss);
             float sheetMoveSpeed = sheet?.MoveSpeedFactor ?? 1f;
             float ironHabitMove = passives?.IronHabitMove(heavy) ?? 1f;
-            float gearSpeed = CombatRules.GearSpeed(loadout.Weight);
+            float gearSpeed = CombatRules.GearSpeed(felt);
             float walkSpeed = baseWalkSpeed * gearSpeed * sheetMoveSpeed * ironHabitMove;
             float runSpeed = baseWalkSpeed * gearSpeed * runFactor * sheetMoveSpeed * ironHabitMove;
 
             float lightDodge = loadout.WeightClass == WeightClass.Light ? (passives?.LightDodgeBonus ?? 0f) : 0f;
             float reachBonus = passives?.DodgeReachBonus ?? 0f;
-            float dodgeDistance = (CombatRules.DodgeDistance(loadout, lightDodge) + reachBonus) * ironHabitMove * StatRules.Agility(stats);
+            float dodgeDistance = (CombatRules.DodgeDistance(loadout, lightDodge, felt) + reachBonus) * ironHabitMove * StatRules.Agility(stats);
             float dodgeVigorFactor = passives?.DodgeVigorFactor ?? 1f;
-            float dodgeVigor = CombatRules.DodgeVigor(loadout) * StatRules.Quickness(stats) * dodgeVigorFactor;
+            float dodgeVigor = CombatRules.DodgeVigor(loadout, felt) * StatRules.Quickness(stats) * dodgeVigorFactor;
             float dodgeInvulnBonus = passives?.DodgeInvulnerableBonus ?? 0f;
             float dodgeInvuln = StatRules.DodgeInvulnerable(stats, dodgeInvulnBonus);
 
