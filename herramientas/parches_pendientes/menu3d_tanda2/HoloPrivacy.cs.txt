@@ -1,0 +1,117 @@
+using System;
+
+namespace AdventurersGuild.Core
+{
+    public enum HoloPrivacy
+    {
+        Public = 0,
+        Friends = 1,
+        Hidden = 2,
+    }
+
+    public static class HoloWindowTuning
+    {
+        public const double MinDurationSeconds = 7.0;
+        public const double MaxDurationSeconds = 11.0;
+        public const double FreeIntervalMinSeconds = 90.0;
+        public const double FreeIntervalMaxSeconds = 180.0;
+        public const int MaxOpenNearPlayer = 4;
+        public const double MaxDistanceFromPlayer = 14.0;
+        public const double TextLodDistance = 9.0;
+
+        public const int NpcPublicPercent = 25;
+        public const int NpcFriendsPercent = 65;
+        public const int NpcHiddenPercent = 10;
+    }
+
+    public static class HoloPrivacyRules
+    {
+        public static bool CanRead(HoloPrivacy owner, bool friends) => owner switch
+        {
+            HoloPrivacy.Public => true,
+            HoloPrivacy.Friends => friends,
+            HoloPrivacy.Hidden => false,
+            _ => false,
+        };
+
+        public static HoloPrivacy ForNpc(Adventurer adventurer) =>
+            ForNpcSeed(adventurer?.ViewerId ?? adventurer?.Name ?? "");
+
+        public static HoloPrivacy ForNpcSeed(string key) =>
+            ForNpcSeed(SaveFormat.StableHash(key ?? ""));
+
+        public static HoloPrivacy ForNpcSeed(int seed)
+        {
+            uint roll = unchecked((uint)seed) % 100u;
+            if (roll < HoloWindowTuning.NpcPublicPercent) return HoloPrivacy.Public;
+            if (roll < HoloWindowTuning.NpcPublicPercent + HoloWindowTuning.NpcFriendsPercent) return HoloPrivacy.Friends;
+            return HoloPrivacy.Hidden;
+        }
+    }
+
+    public static class HoloWindowRules
+    {
+        public static double RollDuration(Random rng)
+        {
+            if (rng == null) throw new ArgumentNullException(nameof(rng));
+            return HoloWindowTuning.MinDurationSeconds
+                + rng.NextDouble() * (HoloWindowTuning.MaxDurationSeconds - HoloWindowTuning.MinDurationSeconds);
+        }
+
+        public static double RollFreeInterval(Random rng)
+        {
+            if (rng == null) throw new ArgumentNullException(nameof(rng));
+            return HoloWindowTuning.FreeIntervalMinSeconds
+                + rng.NextDouble() * (HoloWindowTuning.FreeIntervalMaxSeconds - HoloWindowTuning.FreeIntervalMinSeconds);
+        }
+
+        public static bool CanOpenNow(
+            int openNearCount,
+            double distanceFromPlayer,
+            bool fighting,
+            bool talkingWithPlayer,
+            bool sittingAtTableEating,
+            bool sleeping,
+            bool walking)
+        {
+            if (fighting || talkingWithPlayer || sittingAtTableEating || sleeping || walking)
+                return false;
+            if (double.IsNaN(distanceFromPlayer) || distanceFromPlayer < 0.0 || distanceFromPlayer > HoloWindowTuning.MaxDistanceFromPlayer)
+                return false;
+            return openNearCount >= 0 && openNearCount < HoloWindowTuning.MaxOpenNearPlayer;
+        }
+
+        public static bool ShouldOpen(
+            double secondsSinceLast,
+            bool idleFreeMoment,
+            bool justReturned,
+            bool justLevelledUp,
+            int openNearCount,
+            double distanceFromPlayer,
+            bool fighting,
+            bool talkingWithPlayer,
+            bool sittingAtTableEating,
+            bool sleeping,
+            bool walking,
+            Random rng)
+        {
+            if (!CanOpenNow(openNearCount, distanceFromPlayer, fighting, talkingWithPlayer, sittingAtTableEating, sleeping, walking))
+                return false;
+
+            if (justReturned || justLevelledUp)
+                return true;
+
+            if (!idleFreeMoment)
+                return false;
+
+            if (secondsSinceLast < HoloWindowTuning.FreeIntervalMinSeconds)
+                return false;
+
+            if (secondsSinceLast >= HoloWindowTuning.FreeIntervalMaxSeconds)
+                return true;
+
+            if (rng == null) throw new ArgumentNullException(nameof(rng));
+            return secondsSinceLast >= RollFreeInterval(rng);
+        }
+    }
+}

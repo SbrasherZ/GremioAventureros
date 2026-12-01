@@ -1,0 +1,657 @@
+diff --git a/Juego/Assets/Resources/Interfaz/HoloPanel.shader b/Juego/Assets/Resources/Interfaz/HoloPanel.shader
+index 1a7111f..6ecc4c4 100644
+--- a/Juego/Assets/Resources/Interfaz/HoloPanel.shader
++++ b/Juego/Assets/Resources/Interfaz/HoloPanel.shader
+@@ -241,6 +241,42 @@ Shader "Gremio/HoloPanel"
+                 return half4(col, saturate(alpha));
+             }
+ 
++            float SmudgeHash(float x)
++            {
++                return frac(sin(x * 127.1) * 43758.5453123);
++            }
++
++            float SmudgeNoise1D(float x)
++            {
++                float i = floor(x);
++                float f = frac(x);
++                f = f * f * (3.0 - 2.0 * f);
++                return lerp(SmudgeHash(i), SmudgeHash(i + 1.0), f);
++            }
++
++            half4 RenderSmudgeBar(float2 uv, float contentReveal)
++            {
++                float aspect = max(_Aspect, 0.1);
++                float2 p = float2((uv.x - 0.5) * aspect, uv.y - 0.5);
++                float soft = 0.19;
++                float radius = min(0.16, max(0.02, 0.5 * aspect - soft));
++                float2 halfInner = max(float2(0.5 * aspect - soft - radius, 0.5 - soft - radius), float2(0.01, 0.01));
++                float2 q = abs(p) - halfInner;
++                float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - radius;
++
++                float edgeDist = max(d + 0.07, 0.0);
++                float gaussian = exp(-(edgeDist * edgeDist) / (2.0 * 0.075 * 0.075));
++
++                float phase = max(_Margin, 0.0);
++                float n = SmudgeNoise1D(p.x * 3.8 + phase * 17.3) * 0.65
++                    + SmudgeNoise1D(p.x * 8.5 - phase * 11.1 + p.y * 2.0) * 0.35;
++                float noiseMod = lerp(0.58, 1.0, n);
++
++                float alpha = _Background.a * gaussian * noiseMod * contentReveal;
++                clip(alpha - 0.002);
++                return half4(_Background.rgb, saturate(alpha));
++            }
++
+             half4 frag(Varyings input) : SV_Target
+             {
+                 float contentReveal = saturate(_Content);
+@@ -250,6 +286,10 @@ Shader "Gremio/HoloPanel"
+                 {
+                     return half4(_Background.rgb, _Background.a * contentReveal);
+                 }
++                if (_Shape > 3.5)
++                {
++                    return RenderSmudgeBar(input.uv, contentReveal);
++                }
+                 if (_Shape > 2.5)
+                 {
+                     return RenderBoxOutline(input.uv, contentReveal);
+diff --git a/Juego/Assets/Scripts/Core/Guild.cs b/Juego/Assets/Scripts/Core/Guild.cs
+index 15c5795..a3c074b 100644
+--- a/Juego/Assets/Scripts/Core/Guild.cs
++++ b/Juego/Assets/Scripts/Core/Guild.cs
+@@ -82,6 +82,7 @@ namespace AdventurersGuild.Core
+         public StatBlock PlayerStats = new StatBlock();
+         public int PlayerExperience; // toward the next level; 0 at the top level
+         public int DungeonsCompleted; // player-led dungeon outings ending in victory
++        public HoloPrivacy HoloPrivacy = HoloPrivacy.Friends;
+         internal readonly int[] playerJobExperience = new int[GatherTuning.JobCount]; // per GatherJob for the Boss (in adventurer mode, PlayerAdventurer holds it); internal: SaveFormat reads and restores it
+ 
+         public int BossJobExperience(GatherJob job)
+diff --git a/Juego/Assets/Scripts/Core/Save.cs b/Juego/Assets/Scripts/Core/Save.cs
+index 593a821..1625f6c 100644
+--- a/Juego/Assets/Scripts/Core/Save.cs
++++ b/Juego/Assets/Scripts/Core/Save.cs
+@@ -104,6 +104,7 @@ namespace AdventurersGuild.Core
+         public List<ArmourOfferData> ArmourSaleList; // version 64: pieces on sale; empty when missing
+         public List<ErrandZoneData> ErrandZones; // version 54: reusable errand zones; missing before version 54: none
+         public int DungeonsCompleted; // version 70: player-led dungeon outings completed; missing before version 70: 0
++        public HoloPrivacy HoloPrivacy = HoloPrivacy.Friends; // version 71: player status window privacy; missing before version 71: Friends
+         [IgnoreDataMember]
+         public bool NeedsSaleListMigration;
+     }
+@@ -501,7 +502,8 @@ namespace AdventurersGuild.Core
+         public const int CrestVersion = 65;
+         // 69: armour says who made it (GearItemData.Maker) and NPC shops sell their own (HomeData.Armour); older saves: nobody, none.
+         // 70: Guild.DungeonsCompleted (player-led dungeon outings won); older saves: 0.
+-        public const int Version = 70;
++        // 71: Guild.HoloPrivacy (player status window privacy); older saves: Friends.
++        public const int Version = 71;
+         const int OldDisplayCaseMaxLevel = 3;
+         static int OldDisplayCaseUpgradeCost(int level) => Guild.Cost(Building.DisplayCase) * 2 * level;
+         static readonly CellRect OldReception = new CellRect(-6, -4, 6, 4);
+@@ -855,6 +857,8 @@ namespace AdventurersGuild.Core
+                     if (h != null) h.Armour = null;
+             if (data.Version < 70)
+                 data.DungeonsCompleted = 0;
++            if (data.Version < 71 || !Enum.IsDefined(typeof(HoloPrivacy), data.HoloPrivacy))
++                data.HoloPrivacy = HoloPrivacy.Friends;
+             data.Version = Version;
+             return data;
+         }
+@@ -977,6 +981,7 @@ namespace AdventurersGuild.Core
+                 TutorialGoldGranted = g.Tutorial.GoldGranted,
+                 TutorialBuildOpened = g.Tutorial.BuildModeOpened,
+                 DungeonsCompleted = g.DungeonsCompleted,
++                HoloPrivacy = g.HoloPrivacy,
+                 PlayerStats = Enumerable.Range(0, StatBlock.Count).Select(i => g.PlayerStats[(Stat)i]).ToList(),
+                 Homes = g.Homes.ConvertAll(h => new HomeData
+                 {
+@@ -1339,6 +1344,7 @@ namespace AdventurersGuild.Core
+             g.Crest = d.Crest?.Clone().Normalize();
+             g.HallDoorClosed = d.HallDoorClosed;
+             g.DungeonsCompleted = Math.Max(0, d.DungeonsCompleted);
++            g.HoloPrivacy = Enum.IsDefined(typeof(HoloPrivacy), d.HoloPrivacy) ? d.HoloPrivacy : HoloPrivacy.Friends;
+             g.Tutorial.Restore(d.TutorialStep, d.TutorialGoldGranted, d.TutorialBuildOpened);
+             if (d.BusinessPlots != null)
+                 foreach (int id in d.BusinessPlots)
+diff --git a/Juego/Assets/Scripts/Game/HoloPanel.cs b/Juego/Assets/Scripts/Game/HoloPanel.cs
+index 063fc41..242b5c0 100644
+--- a/Juego/Assets/Scripts/Game/HoloPanel.cs
++++ b/Juego/Assets/Scripts/Game/HoloPanel.cs
+@@ -238,6 +238,9 @@ public sealed class HoloPanel : MonoBehaviour
+     const int OrderRuleAndTrack = 1;
+     const int OrderBarFill = 2;
+     const int OrderText = 3;
++    const float SmudgeShape = 4f;
++    const float SmudgeAlpha = 0.45f;
++    const float SmudgePadY = 1.58f; // leaves soft Gaussian falloff room inside the unit quad
+ 
+     public static readonly Color GoldColor = new Color(233f / 255f, 200f / 255f, 119f / 255f, 1f);
+     public static readonly Color GoldTextColor = new Color(243f / 255f, 212f / 255f, 138f / 255f, 1f);
+@@ -264,6 +267,8 @@ public sealed class HoloPanel : MonoBehaviour
+     static readonly Color SkillUltHighlight = new Color(0.85f, 0.66f, 0.25f, 0.16f);
+     static readonly Color SkillUnlearnedHighlight = new Color(0.42f, 0.50f, 0.60f, 0.09f);
+     static readonly Color SkillUnlearnedBar = new Color(0.45f, 0.52f, 0.60f, 0.45f);
++    static readonly Color GreyBarFillColor = new Color(0.46f, 0.50f, 0.56f, 0.82f);
++    static readonly Color GreyBarOutlineColor = new Color(0.55f, 0.59f, 0.65f, 0.65f);
+ 
+     static readonly int LineId = Shader.PropertyToID("_Line");
+     static readonly int FrameId = Shader.PropertyToID("_Frame");
+@@ -286,6 +291,9 @@ public sealed class HoloPanel : MonoBehaviour
+     HoloPanelData data;
+     bool alwaysOnTop;
+     int panelLayer;
++    bool readable = true;
++    bool distantLod;
++    int smudgeSeedCounter;
+     float contentWidth = DefaultContentHeight * DefaultAspect;
+     float contentHeight = DefaultContentHeight;
+     float areaWidthPx = 1040f;
+@@ -331,6 +339,9 @@ public sealed class HoloPanel : MonoBehaviour
+     public float ContentHeight => contentHeight;
+     public float FrameReveal => currentFrame;
+     public HoloPanelLayout Layout => currentLayout;
++    public bool Readable => readable;
++    public bool DistantLod => distantLod;
++    bool TextsActive => readable && !distantLod;
+ 
+     public static string ClassInitial(AdventurerClass c, bool pending)
+     {
+@@ -407,6 +418,22 @@ public sealed class HoloPanel : MonoBehaviour
+         ApplyTextAlpha();
+     }
+ 
++    public void SetReadable(bool value)
++    {
++        if (readable == value) return;
++        readable = value;
++        RebuildContent();
++        ApplyTextAlpha();
++    }
++
++    public void SetDistantLod(bool distant)
++    {
++        if (distantLod == distant) return;
++        distantLod = distant;
++        RebuildContent();
++        ApplyTextAlpha();
++    }
++
+     public void SetReveal(float line, float frame, float content)
+     {
+         currentLine = Mathf.Clamp01(line);
+@@ -495,7 +522,7 @@ public sealed class HoloPanel : MonoBehaviour
+     static void EnsureFont()
+     {
+         if (!sharedFont)
+-            sharedFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
++            sharedFont = Resources.Load<Font>("Interfaz/texgyrepagella-regular") ?? Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+     }
+ 
+     static Shader LoadHoloShader() =>
+@@ -606,16 +633,16 @@ public sealed class HoloPanel : MonoBehaviour
+             shape: 1f, accent: accentColor, fill: RuneCenterBgColor, margin: 0.04f, OrderRuleAndTrack);
+ 
+         string runeSymbol = ClassInitial(data.PlayerClass, data.ClassPending);
+-        AddText("RunaSimbolo", runeSymbol, new Vector3(sc.x, runeCenterY, TextZ), runeSize * 0.34f,
++        AddTextOrSmudge("RunaSimbolo", runeSymbol, new Vector3(sc.x, runeCenterY, TextZ), runeSize * 0.34f,
+             TextAnchor.MiddleCenter, TextAlignment.Center, FontStyle.Bold, TitleColor, runeSize * 0.42f);
+ 
+         // Level label & big gold number.
+         float nivelY = runeCenterY - runeSize * 0.5f - ssz.y * 0.052f;
+-        AddText("EtiquetaNivel", LetterSpace("NIVEL"), new Vector3(sc.x, nivelY, TextZ), ssz.y * 0.042f,
++        AddTextOrSmudge("EtiquetaNivel", LetterSpace("NIVEL"), new Vector3(sc.x, nivelY, TextZ), ssz.y * 0.042f,
+             TextAnchor.MiddleCenter, TextAlignment.Center, FontStyle.Normal, LabelColor, innerW);
+ 
+         float bigLvY = nivelY - ssz.y * 0.092f;
+-        AddText("ValorNivel", Mathf.Max(1, data.Level).ToString(), new Vector3(sc.x, bigLvY, TextZ), ssz.y * 0.132f,
++        AddTextOrSmudge("ValorNivel", Mathf.Max(1, data.Level).ToString(), new Vector3(sc.x, bigLvY, TextZ), ssz.y * 0.132f,
+             TextAnchor.MiddleCenter, TextAlignment.Center, FontStyle.Bold, GoldTextColor, innerW);
+ 
+         // Info rows: only drawn when data is present.
+@@ -642,7 +669,7 @@ public sealed class HoloPanel : MonoBehaviour
+             for (int i = 0; i < rows.Count; i++)
+             {
+                 float ry = rowsTop - (i + 0.5f) * step;
+-                AddFittedRowPair(
++                AddFittedRowPairOrSmudge(
+                     $"SideL{i}", rows[i].label, FontStyle.Normal, LabelColor,
+                     $"SideV{i}", rows[i].val, FontStyle.Bold, rows[i].valColor,
+                     leftX, rightX, ry, lineH, innerW * 0.04f);
+@@ -665,13 +692,13 @@ public sealed class HoloPanel : MonoBehaviour
+ 
+         // 1. Name and optional nickname.
+         string title = string.IsNullOrWhiteSpace(data.Name) ? "Jefe del gremio" : SpanishText.Polish(data.Name.Trim());
+-        AddText("Nombre", title, new Vector3(mc.x, innerTop - innerH * 0.042f, TextZ), innerH * 0.070f,
++        AddTextOrSmudge("Nombre", title, new Vector3(mc.x, innerTop - innerH * 0.042f, TextZ), innerH * 0.070f,
+             TextAnchor.MiddleCenter, TextAlignment.Center, FontStyle.Bold, TitleColor, innerW);
+ 
+         if (!string.IsNullOrWhiteSpace(data.Nickname))
+         {
+             string nick = $"«{SpanishText.Polish(data.Nickname.Trim())}»";
+-            AddText("Apodo", nick, new Vector3(mc.x, innerTop - innerH * 0.103f, TextZ), innerH * 0.036f,
++            AddTextOrSmudge("Apodo", nick, new Vector3(mc.x, innerTop - innerH * 0.103f, TextZ), innerH * 0.036f,
+                 TextAnchor.MiddleCenter, TextAlignment.Center, FontStyle.Italic, NicknameColor, innerW);
+         }
+ 
+@@ -710,33 +737,68 @@ public sealed class HoloPanel : MonoBehaviour
+ 
+         float metaFontH = innerH * 0.035f;
+         string classVal = string.IsNullOrWhiteSpace(data.ClassName) ? "Sin clase" : data.ClassName;
+-        string titleVal = string.IsNullOrWhiteSpace(data.TitleText) ? "Sin título" : data.TitleText;
++        bool hasTitle = !string.IsNullOrWhiteSpace(data.TitleText);
++        string titleVal = hasTitle ? data.TitleText : "";
++        bool hasXp = !string.IsNullOrWhiteSpace(data.XpText);
+         string xpVal = data.XpText ?? "";
+ 
+-        var (tmClase, mrClase) = CreateTextMesh("MetaClase", new Vector3(stripLeft, metaY, TextZ), metaFontH,
+-            TextAnchor.MiddleLeft, TextAlignment.Left, FontStyle.Normal, Color.white, richText: true);
+-        var (tmTitulo, mrTitulo) = CreateTextMesh("MetaTitulo", new Vector3(stripLeft, metaY, TextZ), metaFontH,
+-            TextAnchor.MiddleLeft, TextAlignment.Left, FontStyle.Normal, Color.white, richText: true);
+-        var (tmExpL, mrExpL) = CreateTextMesh("MetaExpLabel", new Vector3(stripLeft, metaY, TextZ), metaFontH,
+-            TextAnchor.MiddleLeft, TextAlignment.Left, FontStyle.Normal, LabelColor, richText: false);
+-        var (tmExpV, mrExpV) = CreateTextMesh("MetaExpVal", new Vector3(stripRight, metaY, TextZ), metaFontH * 0.92f,
+-            TextAnchor.MiddleRight, TextAlignment.Right, FontStyle.Normal, TitleColor, richText: false);
+-
+-        tmClase.text = FormatRichPair("Clase ", LabelColor, classVal, GoldTextColor, 1f);
+-        tmTitulo.text = FormatRichPair("Título ", LabelColor, titleVal, GoldTextColor, 1f);
+-        tmExpL.text = "Exp.";
+-        tmExpV.text = xpVal;
+-
+         float xpGap = innerW * 0.014f;
+         float xpBarW = innerW * 0.145f;
+         float xpBarH = innerH * 0.021f;
+         float minGroupGap = innerW * 0.024f;
+ 
++        if (!TextsActive)
++        {
++            float w1 = Mathf.Min(stripW * 0.34f, EstimateTextWidth("Clase " + classVal, metaFontH));
++            float w2 = hasTitle ? Mathf.Min(stripW * 0.30f, EstimateTextWidth("Título " + titleVal, metaFontH)) : 0f;
++            float wEL = hasXp ? EstimateTextWidth("Exp.", metaFontH) : 0f;
++            float wEV = hasXp ? EstimateTextWidth(xpVal, metaFontH * 0.92f) : 0f;
++            float w3 = hasXp ? (wEL + xpGap + xpBarW + xpGap + wEV) : 0f;
++            float free = Mathf.Max(0f, (stripRight - w3) - (stripLeft + w1) - w2);
++
++            AddSmudgeForAnchor("MetaClaseSmudge", new Vector3(stripLeft, metaY, TextZ), w1, metaFontH, TextAnchor.MiddleLeft, GoldTextColor);
++            if (hasTitle)
++                AddSmudgeForAnchor("MetaTituloSmudge", new Vector3(stripLeft + w1 + free * 0.5f, metaY, TextZ), w2, metaFontH, TextAnchor.MiddleLeft, GoldTextColor);
++            if (hasXp)
++            {
++                AddSmudgeForAnchor("MetaExpLSmudge", new Vector3(stripRight - w3, metaY, TextZ), wEL, metaFontH, TextAnchor.MiddleLeft, LabelColor);
++                float barX = stripRight - wEV - xpGap - xpBarW * 0.5f;
++                AddSimpleBar("BarraExp", barX, metaY, xpBarW, xpBarH, 1f, GreyBarFillColor, GreyBarOutlineColor);
++                AddSmudgeForAnchor("MetaExpVSmudge", new Vector3(stripRight, metaY, TextZ), wEV, metaFontH * 0.92f, TextAnchor.MiddleRight, TitleColor);
++            }
++            return;
++        }
++
++        var (tmClase, mrClase) = CreateTextMesh("MetaClase", new Vector3(stripLeft, metaY, TextZ), metaFontH,
++            TextAnchor.MiddleLeft, TextAlignment.Left, FontStyle.Normal, Color.white, richText: true);
++        tmClase.text = FormatRichPair("Clase ", LabelColor, classVal, GoldTextColor, 1f);
++
++        TextMesh tmTitulo = null;
++        MeshRenderer mrTitulo = null;
++        if (hasTitle)
++        {
++            (tmTitulo, mrTitulo) = CreateTextMesh("MetaTitulo", new Vector3(stripLeft, metaY, TextZ), metaFontH,
++                TextAnchor.MiddleLeft, TextAlignment.Left, FontStyle.Normal, Color.white, richText: true);
++            tmTitulo.text = FormatRichPair("Título ", LabelColor, titleVal, GoldTextColor, 1f);
++        }
++
++        TextMesh tmExpL = null, tmExpV = null;
++        MeshRenderer mrExpL = null, mrExpV = null;
++        if (hasXp)
++        {
++            (tmExpL, mrExpL) = CreateTextMesh("MetaExpLabel", new Vector3(stripLeft, metaY, TextZ), metaFontH,
++                TextAnchor.MiddleLeft, TextAlignment.Left, FontStyle.Normal, LabelColor, richText: false);
++            (tmExpV, mrExpV) = CreateTextMesh("MetaExpVal", new Vector3(stripRight, metaY, TextZ), metaFontH * 0.92f,
++                TextAnchor.MiddleRight, TextAlignment.Right, FontStyle.Normal, TitleColor, richText: false);
++            tmExpL.text = "Exp.";
++            tmExpV.text = xpVal;
++        }
++
+         float wG1 = mrClase.bounds.size.x;
+-        float wG2 = mrTitulo.bounds.size.x;
+-        float wExpL = mrExpL.bounds.size.x;
+-        float wExpV = mrExpV.bounds.size.x;
+-        float wG3 = wExpL + xpGap + xpBarW + xpGap + wExpV;
++        float wG2 = mrTitulo ? mrTitulo.bounds.size.x : 0f;
++        float wExpL = mrExpL ? mrExpL.bounds.size.x : 0f;
++        float wExpV = mrExpV ? mrExpV.bounds.size.x : 0f;
++        float wG3 = hasXp ? (wExpL + xpGap + xpBarW + xpGap + wExpV) : 0f;
+         float availW = Mathf.Max(0.02f, stripW - minGroupGap * 2f);
+ 
+         if (wG1 + wG2 + wG3 > availW)
+@@ -744,37 +806,30 @@ public sealed class HoloPanel : MonoBehaviour
+             float scale = Mathf.Clamp((availW / Mathf.Max(0.0001f, wG1 + wG2 + wG3)) * 0.99f, MinShrinkScale, 1f);
+             float scaledH = metaFontH * scale;
+             SetLineHeight(tmClase, scaledH);
+-            SetLineHeight(tmTitulo, scaledH);
+-            SetLineHeight(tmExpL, scaledH);
+-            SetLineHeight(tmExpV, scaledH * 0.92f);
++            if (tmTitulo) SetLineHeight(tmTitulo, scaledH);
++            if (tmExpL) SetLineHeight(tmExpL, scaledH);
++            if (tmExpV) SetLineHeight(tmExpV, scaledH * 0.92f);
+ 
+             wG1 = mrClase.bounds.size.x;
+-            wG2 = mrTitulo.bounds.size.x;
+-            wExpL = mrExpL.bounds.size.x;
+-            wExpV = mrExpV.bounds.size.x;
+-            wG3 = wExpL + xpGap + xpBarW + xpGap + wExpV;
++            wG2 = mrTitulo ? mrTitulo.bounds.size.x : 0f;
++            wExpL = mrExpL ? mrExpL.bounds.size.x : 0f;
++            wExpV = mrExpV ? mrExpV.bounds.size.x : 0f;
++            wG3 = hasXp ? (wExpL + xpGap + xpBarW + xpGap + wExpV) : 0f;
+ 
+             if (wG1 + wG2 + wG3 > availW)
+             {
+                 float textAvail = Mathf.Max(0.01f, availW - wG3);
+-                float g1Max = Mathf.Min(wG1, textAvail * 0.45f);
++                float g1Max = hasTitle ? Mathf.Min(wG1, textAvail * 0.45f) : textAvail;
+                 float g2Max = Mathf.Max(0.005f, textAvail - g1Max);
+                 classVal = FitBodyOnlyEllipsis(tmClase, mrClase, classVal, g1Max, s => FormatRichPair("Clase ", LabelColor, s, GoldTextColor, 1f));
+-                titleVal = FitBodyOnlyEllipsis(tmTitulo, mrTitulo, titleVal, g2Max, s => FormatRichPair("Título ", LabelColor, s, GoldTextColor, 1f));
++                if (tmTitulo) titleVal = FitBodyOnlyEllipsis(tmTitulo, mrTitulo, titleVal, g2Max, s => FormatRichPair("Título ", LabelColor, s, GoldTextColor, 1f));
+                 wG1 = mrClase.bounds.size.x;
+-                wG2 = mrTitulo.bounds.size.x;
++                wG2 = mrTitulo ? mrTitulo.bounds.size.x : 0f;
+             }
+         }
+ 
+         float freeSpace = Mathf.Max(0f, (stripRight - wG3) - (stripLeft + wG1) - wG2);
+         tmClase.transform.localPosition = new Vector3(stripLeft, metaY, TextZ);
+-        tmTitulo.transform.localPosition = new Vector3(stripLeft + wG1 + freeSpace * 0.5f, metaY, TextZ);
+-        tmExpL.transform.localPosition = new Vector3(stripRight - wG3, metaY, TextZ);
+-        tmExpV.transform.localPosition = new Vector3(stripRight, metaY, TextZ);
+-
+-        float xpBarX = stripRight - wExpV - xpGap - xpBarW * 0.5f;
+-        AddSimpleBar("BarraExp", xpBarX, metaY, xpBarW, xpBarH, data.XpShare, XpBarColor, GoldColor);
+-
+         textEntries.Add(new TextEntry
+         {
+             Mesh = tmClase,
+@@ -784,17 +839,28 @@ public sealed class HoloPanel : MonoBehaviour
+             PrefixColor = LabelColor,
+             Body = classVal,
+         });
+-        textEntries.Add(new TextEntry
++        if (tmTitulo)
+         {
+-            Mesh = tmTitulo,
+-            Renderer = mrTitulo,
+-            BaseColor = GoldTextColor,
+-            Prefix = "Título ",
+-            PrefixColor = LabelColor,
+-            Body = titleVal,
+-        });
+-        textEntries.Add(new TextEntry { Mesh = tmExpL, Renderer = mrExpL, BaseColor = LabelColor });
+-        textEntries.Add(new TextEntry { Mesh = tmExpV, Renderer = mrExpV, BaseColor = TitleColor });
++            tmTitulo.transform.localPosition = new Vector3(stripLeft + wG1 + freeSpace * 0.5f, metaY, TextZ);
++            textEntries.Add(new TextEntry
++            {
++                Mesh = tmTitulo,
++                Renderer = mrTitulo,
++                BaseColor = GoldTextColor,
++                Prefix = "Título ",
++                PrefixColor = LabelColor,
++                Body = titleVal,
++            });
++        }
++        if (hasXp)
++        {
++            tmExpL.transform.localPosition = new Vector3(stripRight - wG3, metaY, TextZ);
++            tmExpV.transform.localPosition = new Vector3(stripRight, metaY, TextZ);
++            float xpBarX = stripRight - wExpV - xpGap - xpBarW * 0.5f;
++            AddSimpleBar("BarraExp", xpBarX, metaY, xpBarW, xpBarH, data.XpShare, XpBarColor, GoldColor);
++            textEntries.Add(new TextEntry { Mesh = tmExpL, Renderer = mrExpL, BaseColor = LabelColor });
++            textEntries.Add(new TextEntry { Mesh = tmExpV, Renderer = mrExpV, BaseColor = TitleColor });
++        }
+     }
+ 
+     void BuildResourceSegment(string id, string label, float segLeft, float y, float segW, float fontH, float barH, float share, Color fillColor, string valueText)
+@@ -804,6 +870,24 @@ public sealed class HoloPanel : MonoBehaviour
+         float minBarW = segW * 0.18f;
+         float availTextW = Mathf.Max(0.01f, segW - minBarW - gap * 2f);
+ 
++        if (!TextsActive)
++        {
++            float estL = EstimateTextWidth(label, fontH);
++            float estV = EstimateTextWidth(valueText, valFontH);
++            if (estL + estV > availTextW)
++            {
++                float ratio = availTextW / Mathf.Max(0.0001f, estL + estV);
++                estL *= ratio;
++                estV *= ratio;
++            }
++            float smBarW = Mathf.Max(minBarW, segW - estL - estV - gap * 2f);
++            float smBarX = segLeft + estL + gap + smBarW * 0.5f;
++            AddSmudgeForAnchor($"BarL_{id}Smudge", new Vector3(segLeft, y, TextZ), estL, fontH, TextAnchor.MiddleLeft, LabelColor);
++            AddSimpleBar($"Bar_{id}", smBarX, y, smBarW, barH, 1f, GreyBarFillColor, GreyBarOutlineColor);
++            AddSmudgeForAnchor($"BarV_{id}Smudge", new Vector3(segLeft + segW, y, TextZ), estV, valFontH, TextAnchor.MiddleRight, ValueColor);
++            return;
++        }
++
+         var (tmL, mrL) = CreateTextMesh($"BarL_{id}", new Vector3(segLeft, y, TextZ), fontH,
+             TextAnchor.MiddleLeft, TextAlignment.Left, FontStyle.Normal, LabelColor, richText: false);
+         var (tmV, mrV) = CreateTextMesh($"BarV_{id}", new Vector3(segLeft + segW, y, TextZ), valFontH,
+@@ -864,16 +948,15 @@ public sealed class HoloPanel : MonoBehaviour
+         float fontH = hsz.y * 0.74f;
+         string spaced = LetterSpace(headingText);
+         float maxTitleW = hsz.x * (string.IsNullOrEmpty(mintSuffix) ? 0.85f : 0.62f);
+-        var titleMr = AddText($"Cab_{id}", spaced, new Vector3(leftX, hc.y, TextZ), fontH,
++        float endX = AddTextOrSmudge($"Cab_{id}", spaced, new Vector3(leftX, hc.y, TextZ), fontH,
+             TextAnchor.MiddleLeft, TextAlignment.Left, FontStyle.Normal, GoldTextColor, maxTitleW);
+ 
+-        float titleEndX = titleMr ? Mathf.Min(hc.x + hsz.x * 0.45f, titleMr.bounds.max.x + hsz.y * 0.25f) : leftX + hsz.x * 0.3f;
++        float titleEndX = Mathf.Min(hc.x + hsz.x * 0.45f, endX + hsz.y * 0.25f);
+         if (!string.IsNullOrEmpty(mintSuffix))
+         {
+-            var suffixMr = AddText($"CabSub_{id}", mintSuffix, new Vector3(titleEndX, hc.y, TextZ), fontH * 0.82f,
++            float subEndX = AddTextOrSmudge($"CabSub_{id}", mintSuffix, new Vector3(titleEndX, hc.y, TextZ), fontH * 0.82f,
+                 TextAnchor.MiddleLeft, TextAlignment.Left, FontStyle.Normal, MintColor, hsz.x * 0.36f);
+-            if (suffixMr)
+-                titleEndX = Mathf.Min(hc.x + hsz.x * 0.88f, suffixMr.bounds.max.x + hsz.y * 0.25f);
++            titleEndX = Mathf.Min(hc.x + hsz.x * 0.88f, subEndX + hsz.y * 0.25f);
+         }
+ 
+         float ruleLeft = titleEndX + hsz.y * 0.18f;
+@@ -923,7 +1006,7 @@ public sealed class HoloPanel : MonoBehaviour
+ 
+             float textLeft = bulletX + bulletSize * 1.4f;
+             float valRight = data.HasUnspentStatPoints ? (bc.x - bsz.x * 0.5f - plusGap) : (colRight - bsz.x * 0.12f);
+-            AddFittedRowPair(
++            AddFittedRowPairOrSmudge(
+                 $"StatL{i}", stats[i].Label ?? "", FontStyle.Normal, LabelColor,
+                 $"StatV{i}", stats[i].Value ?? "", FontStyle.Bold, ValueColor,
+                 textLeft, valRight, rowY, lineH, colW * 0.03f);
+@@ -936,7 +1019,7 @@ public sealed class HoloPanel : MonoBehaviour
+                 Color plusText = canSpend ? TitleColor : DimTextColor;
+                 AddShapeQuad($"StatPlusBox{i}", new Vector3(bc.x, bc.y, TrackAndShapeZ), bsz,
+                     shape: 3f, accent: plusBorder, fill: plusFill, margin: 0.06f, OrderBarFill);
+-                AddText($"StatPlusSym{i}", "+", new Vector3(bc.x, bc.y, TextZ), bsz.y * 0.64f,
++                AddTextOrSmudge($"StatPlusSym{i}", "+", new Vector3(bc.x, bc.y, TextZ), bsz.y * 0.64f,
+                     TextAnchor.MiddleCenter, TextAlignment.Center, FontStyle.Bold, plusText, bsz.x * 0.9f);
+             }
+ 
+@@ -947,10 +1030,9 @@ public sealed class HoloPanel : MonoBehaviour
+ 
+     void BuildSkillsColumn()
+     {
+-        BuildSectionHeader("Habilidades", "HABILIDADES", currentLayout.SkillsHeader);
+-
+         var skills = data.Skills;
+-        if (skills == null) return;
++        if (skills == null || skills.Length == 0) return;
++        BuildSectionHeader("Habilidades", "HABILIDADES", currentLayout.SkillsHeader);
+         int count = Mathf.Min(skills.Length, currentLayout.SkillSlots.Length);
+ 
+         for (int i = 0; i < count; i++)
+@@ -976,7 +1058,7 @@ public sealed class HoloPanel : MonoBehaviour
+ 
+             string diaChar = slot.IsLearned ? (slot.Initial ?? "?") : "+";
+             Color diaTextCol = slot.IsLearned ? TitleColor : DimTextColor;
+-            AddText($"SkillSym{i}", diaChar, new Vector3(diaX, sc.y, TextZ), diaSize * 0.44f,
++            AddTextOrSmudge($"SkillSym{i}", diaChar, new Vector3(diaX, sc.y, TextZ), diaSize * 0.44f,
+                 TextAnchor.MiddleCenter, TextAlignment.Center, FontStyle.Bold, diaTextCol, diaSize * 0.6f);
+ 
+             // Key badge on right.
+@@ -985,7 +1067,7 @@ public sealed class HoloPanel : MonoBehaviour
+             Color keyBorder = slot.IsLearned ? (slot.IsUltimate ? GoldTextColor : new Color(accentColor.r, accentColor.g, accentColor.b, 0.75f)) : DiamondDimBorder;
+             AddShapeQuad($"SkillKeyBox{i}", new Vector3(keyX, sc.y, TrackAndShapeZ), new Vector2(keySize, keySize),
+                 shape: 3f, accent: keyBorder, fill: new Color(0.03f, 0.08f, 0.16f, 0.55f), margin: 0.06f, OrderBarFill);
+-            AddText($"SkillKey{i}", slot.KeyNumber.ToString(), new Vector3(keyX, sc.y, TextZ), keySize * 0.56f,
++            AddTextOrSmudge($"SkillKey{i}", slot.KeyNumber.ToString(), new Vector3(keyX, sc.y, TextZ), keySize * 0.56f,
+                 TextAnchor.MiddleCenter, TextAlignment.Center, FontStyle.Normal, slot.IsLearned ? LabelColor : DimTextColor, keySize * 0.85f);
+ 
+             // Learned skill name and blurb (unlearned grey slots show '+' and no name).
+@@ -995,11 +1077,11 @@ public sealed class HoloPanel : MonoBehaviour
+                 float textMaxW = Mathf.Max(0.01f, keyX - keySize * 0.65f - textX);
+                 bool hasBlurb = !string.IsNullOrWhiteSpace(slot.Blurb);
+                 float nameY = hasBlurb ? sc.y + ssz.y * 0.17f : sc.y;
+-                AddText($"SkillName{i}", slot.Name ?? "", new Vector3(textX, nameY, TextZ), ssz.y * 0.43f,
++                AddTextOrSmudge($"SkillName{i}", slot.Name ?? "", new Vector3(textX, nameY, TextZ), ssz.y * 0.43f,
+                     TextAnchor.MiddleLeft, TextAlignment.Left, FontStyle.Bold, TitleColor, textMaxW);
+                 if (hasBlurb)
+                 {
+-                    AddText($"SkillDesc{i}", slot.Blurb, new Vector3(textX, sc.y - ssz.y * 0.19f, TextZ), ssz.y * 0.29f,
++                    AddTextOrSmudge($"SkillDesc{i}", slot.Blurb, new Vector3(textX, sc.y - ssz.y * 0.19f, TextZ), ssz.y * 0.29f,
+                         TextAnchor.MiddleLeft, TextAlignment.Left, FontStyle.Normal, SubtextColor, textMaxW);
+                 }
+             }
+@@ -1008,11 +1090,10 @@ public sealed class HoloPanel : MonoBehaviour
+ 
+     void BuildPassivesGrid()
+     {
+-        string ptsSuffix = data.PassivePointsLeft == 1 ? "1 punto" : $"{data.PassivePointsLeft} puntos";
+-        BuildSectionHeader("Pasivas", "PASIVAS", currentLayout.PassivesHeader, ptsSuffix);
+-
+         var passives = data.Passives;
+         if (passives == null || passives.Length == 0) return;
++        string ptsSuffix = data.PassivePointsLeft == 1 ? "1 punto" : $"{data.PassivePointsLeft} puntos";
++        BuildSectionHeader("Pasivas", "PASIVAS", currentLayout.PassivesHeader, ptsSuffix);
+         int count = Mathf.Min(passives.Length, currentLayout.PassiveSlots.Length);
+ 
+         for (int i = 0; i < count; i++)
+@@ -1028,7 +1109,7 @@ public sealed class HoloPanel : MonoBehaviour
+             AddShapeQuad($"PasDia{i}", new Vector3(pc.x, diaY, TrackAndShapeZ), new Vector2(diaSize, diaSize),
+                 shape: 2f, accent: border, fill: fill, margin: 0.04f, OrderBarFill);
+ 
+-            AddText($"PasSym{i}", p.Initial ?? "?", new Vector3(pc.x, diaY, TextZ), diaSize * 0.40f,
++            AddTextOrSmudge($"PasSym{i}", p.Initial ?? "?", new Vector3(pc.x, diaY, TextZ), diaSize * 0.40f,
+                 TextAnchor.MiddleCenter, TextAlignment.Center, FontStyle.Bold, active ? TitleColor : DimTextColor, diaSize * 0.58f);
+ 
+             int ranks = Mathf.Max(1, p.MaxRank);
+@@ -1059,6 +1140,7 @@ public sealed class HoloPanel : MonoBehaviour
+ 
+     void ClearContent()
+     {
++        smudgeSeedCounter = 0;
+         textEntries.Clear();
+         for (int i = 0; i < solidEntries.Count; i++)
+         {
+@@ -1066,7 +1148,7 @@ public sealed class HoloPanel : MonoBehaviour
+             if (mat)
+             {
+                 ownedMaterials.Remove(mat);
+-                Destroy(mat);
++                DestroyNow(mat);
+             }
+         }
+         solidEntries.Clear();
+@@ -1074,11 +1156,26 @@ public sealed class HoloPanel : MonoBehaviour
+         if (contentRoot)
+         {
+             contentRoot.gameObject.SetActive(false);
+-            Destroy(contentRoot.gameObject);
++            if (Application.isPlaying)
++            {
++                contentRoot.SetParent(null, false);
++                Destroy(contentRoot.gameObject);
++            }
++            else
++            {
++                DestroyImmediate(contentRoot.gameObject);
++            }
+             contentRoot = null;
+         }
+     }
+ 
++    static void DestroyNow(UnityEngine.Object obj)
++    {
++        if (!obj) return;
++        if (Application.isPlaying) Destroy(obj);
++        else DestroyImmediate(obj);
++    }
++
+     void AddSolidQuad(string goName, Vector3 localPos, Vector2 size, Color color, int order) =>
+         AddRotatedSolidQuad(goName, localPos, size, 0f, color, order);
+ 
+@@ -1148,6 +1245,67 @@ public sealed class HoloPanel : MonoBehaviour
+         return sb.ToString();
+     }
+ 
++    void AddFittedRowPairOrSmudge(string labelName, string labelText, FontStyle labelStyle, Color labelColor,
++        string valName, string valText, FontStyle valStyle, Color valColor,
++        float leftX, float rightX, float y, float lineHeight, float minGap)
++    {
++        if (TextsActive)
++        {
++            AddFittedRowPair(labelName, labelText, labelStyle, labelColor, valName, valText, valStyle, valColor, leftX, rightX, y, lineHeight, minGap);
++            return;
++        }
++        float availW = Mathf.Max(0.01f, rightX - leftX - minGap);
++        float wL = EstimateTextWidth(labelText, lineHeight);
++        float wV = EstimateTextWidth(valText, lineHeight);
++        if (wL + wV > availW)
++        {
++            float scale = availW / Mathf.Max(0.0001f, wL + wV);
++            wL *= scale;
++            wV *= scale;
++        }
++        AddSmudgeForAnchor(labelName + "Smudge", new Vector3(leftX, y, TextZ), wL, lineHeight, TextAnchor.MiddleLeft, labelColor);
++        AddSmudgeForAnchor(valName + "Smudge", new Vector3(rightX, y, TextZ), wV, lineHeight, TextAnchor.MiddleRight, valColor);
++    }
++
++    static float EstimateTextWidth(string text, float lineHeight)
++    {
++        if (string.IsNullOrEmpty(text)) return lineHeight * 0.6f;
++        return Mathf.Max(lineHeight * 0.65f, text.Length * lineHeight * 0.44f);
++    }
++
++    float AddTextOrSmudge(string goName, string content, Vector3 localPos, float lineHeight, TextAnchor anchor, TextAlignment alignment, FontStyle style, Color color, float maxWidth)
++    {
++        if (TextsActive)
++        {
++            var mr = AddText(goName, content, localPos, lineHeight, anchor, alignment, style, color, maxWidth);
++            return mr ? mr.bounds.max.x : localPos.x;
++        }
++        float estW = Mathf.Clamp(EstimateTextWidth(content, lineHeight), lineHeight * 0.55f, Mathf.Max(lineHeight * 0.55f, maxWidth));
++        return AddSmudgeForAnchor(goName + "Smudge", localPos, estW, lineHeight, anchor, color);
++    }
++
++    float AddSmudgeForAnchor(string goName, Vector3 anchorPos, float visualW, float lineHeight, TextAnchor anchor, Color textColor)
++    {
++        float quadH = Mathf.Max(0.003f, lineHeight * SmudgePadY);
++        float quadW = Mathf.Max(quadH * 0.75f, visualW + quadH * 0.35f);
++        float centerX = anchor switch
++        {
++            TextAnchor.MiddleLeft or TextAnchor.UpperLeft or TextAnchor.LowerLeft => anchorPos.x + visualW * 0.5f,
++            TextAnchor.MiddleRight or TextAnchor.UpperRight or TextAnchor.LowerRight => anchorPos.x - visualW * 0.5f,
++            _ => anchorPos.x,
++        };
++        var pos = new Vector3(centerX, anchorPos.y, anchorPos.z);
++        AddSmudgeQuad(goName, pos, new Vector2(quadW, quadH), textColor);
++        return centerX + visualW * 0.5f;
++    }
++
++    void AddSmudgeQuad(string goName, Vector3 localPos, Vector2 size, Color textColor)
++    {
++        Color tint = new Color(textColor.r, textColor.g, textColor.b, textColor.a * SmudgeAlpha);
++        float phase = 1f + ((++smudgeSeedCounter * 37) % 100) * 0.08f;
++        AddShapeQuad(goName, localPos, size, SmudgeShape, tint, tint, phase, OrderText);
++    }
++
+     void AddFittedRowPair(string labelName, string labelText, FontStyle labelStyle, Color labelColor,
+         string valName, string valText, FontStyle valStyle, Color valColor,
+         float leftX, float rightX, float y, float lineHeight, float minGap)

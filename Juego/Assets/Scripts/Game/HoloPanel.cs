@@ -226,6 +226,7 @@ public sealed class HoloPanel : MonoBehaviour
     public const float DefaultAspect = 1040f / 640f;
     public const float DefaultTabReservePx = 46f;
     const int FontSize = 64;
+    const float FontDrop = 0.12f; // em: Pagella's capitals stand above the middle of its line
     const float LayoutResizeEpsilon = 0.002f;
     const float MinShrinkScale = 0.70f;
 
@@ -495,7 +496,7 @@ public sealed class HoloPanel : MonoBehaviour
     static void EnsureFont()
     {
         if (!sharedFont)
-            sharedFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            sharedFont = Resources.Load<Font>("Interfaz/texgyrepagella-regular") ?? Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
     }
 
     static Shader LoadHoloShader() =>
@@ -1201,7 +1202,7 @@ public sealed class HoloPanel : MonoBehaviour
         var go = new GameObject(goName);
         go.layer = panelLayer;
         go.transform.SetParent(contentRoot, false);
-        go.transform.localPosition = localPos;
+        go.transform.localPosition = localPos + Vector3.down * (lineHeight * FontDrop);
 
         var tm = go.AddComponent<TextMesh>();
         tm.font = sharedFont;
