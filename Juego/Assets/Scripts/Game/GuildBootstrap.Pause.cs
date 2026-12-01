@@ -202,6 +202,7 @@ public partial class GuildBootstrap
     void OnDestroy()
     {
         GameSettings.Changed -= OnGraphicsSettingsChanged;
+        CloseHoloImmediate();
         RestoreWorldFromMainMenu();
         if (cam) GraphicsApplier.ClearGuildCamera(cam.GetComponent<Camera>());
         DisposeTwitchChat();
@@ -242,6 +243,8 @@ public partial class GuildBootstrap
     {
         if (showPause) return;
         showPause = true;
+        CloseHoloImmediate();
+        if (showInventoryMenu) CloseInventoryMenu();
         CloseCounterModeImmediate();
         pausePage = PausePage.Main;
         tutorialPage = 0;

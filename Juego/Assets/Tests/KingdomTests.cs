@@ -707,7 +707,7 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void KingdomAndGuildNameSurviveSaveRoundTripAndOldSavesMigrateToNoneAndDefaultName()
         {
-            Assert.AreEqual(69, SaveFormat.Version); // 69: who made a piece of armour, and the shops' own
+            Assert.AreEqual(70, SaveFormat.Version); // 70: DungeonsCompleted
 
             foreach (var info in Kingdoms.Playable)
             {

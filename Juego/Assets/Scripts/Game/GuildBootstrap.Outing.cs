@@ -715,6 +715,7 @@ public partial class GuildBootstrap
         var outcome = guild.SettleOuting(new Outing(mission, partyOut, ret.Outing.Seed), ret.Won, fallen, rng, ret.CompanionExperience);
         if (ret.Won)
         {
+            if (mission.IsDungeon) guild.DungeonsCompleted++;
             returnTitle = $"¡CONTRATO CUMPLIDO! · [{mission.Rank}] {mission.Name}";
             int contractBonus = guild.OutingContractBonus(mission.Rank);
             CollectBossExperience(contractBonus, false);

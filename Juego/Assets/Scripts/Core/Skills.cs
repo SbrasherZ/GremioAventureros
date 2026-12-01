@@ -441,6 +441,55 @@ namespace AdventurersGuild.Core
             return new Blow(HitDamage(BasePower(l, ammo), r), basic.Kind, element, share, basic.Reach, IsHeavy(r), 0);
         }
 
+        // Shared weapon-stat and element-passive multiplier used by both ArenaPlayer.WithStats and ExpectedBlow.
+        public static float BlowStatMultiplier(StatBlock stats, Weapon weapon, Element element, PassiveCombat passives,
+            bool crit = false, float critMultBonus = 0f, bool potency = true, float extraFactor = 1f)
+        {
+            float critMultFactor = passives?.CritMultiplierFactor ?? 1f;
+            return StatRules.DamageFactor(stats, weapon, crit, critMultFactor, potency, critMultBonus)
+                * extraFactor
+                * (passives?.ElementDamageFactor(element) ?? 1f);
+        }
+
+        // Always-on skill damage passives that do not depend on a moment of the fight.
+        public static float AlwaysOnSkillFactor(SkillRecipe r, PassiveCombat passives) =>
+            passives == null
+                ? 1f
+                : (IsHeavy(r) ? passives.HeavySkillFactor : 1f) * passives.LifeCostSkillDamageFactor(r);
+
+        // One hit's blow with stats and always-on passives (no crit, no buffs, no target resistance, no fight-moment conditionals).
+        public static Blow ExpectedBlow(Loadout l, SkillRecipe r, StatBlock stats, PassiveCombat passives = null, float ammo = CombatTuning.DrawnShotDamage)
+        {
+            var blow = Blow(l, r, ammo);
+            return blow.Times(BlowStatMultiplier(stats, l.Main, blow.Element, passives))
+                .Times(AlwaysOnSkillFactor(r, passives));
+        }
+
+        // Expected damage per hit for tooltips and non-combat previews; returns 0 if the recipe deals no damage.
+        public static float ExpectedHit(Loadout l, SkillRecipe r, StatBlock stats, PassiveCombat passives = null, float ammo = CombatTuning.DrawnShotDamage) =>
+            l != null && r != null && stats != null && r.Has(SkillEffectKind.Damage)
+                ? ExpectedBlow(l, r, stats, passives, ammo).Damage
+                : 0f;
+
+        // Shared heal scaling used by both ArenaPlayer.HealScaled and ExpectedHeal.
+        public static float AlwaysOnHeal(float baseHeal, StatBlock stats, PassiveCombat passives = null, bool crit = false, float critMultBonus = 0f) =>
+            baseHeal <= 0f ? 0f : baseHeal * StatRules.HealFactor(stats, crit, passives?.CritMultiplierFactor ?? 1f, critMultBonus) * (passives?.HealFactor ?? 1f);
+
+        // Expected heal per hit for tooltips and non-combat previews; returns 0 if the recipe does no healing.
+        public static float ExpectedHeal(Loadout l, SkillRecipe r, StatBlock stats, PassiveCombat passives = null, float ammo = CombatTuning.DrawnShotDamage) =>
+            l != null && r != null && stats != null && r.Has(SkillEffectKind.Heal)
+                ? AlwaysOnHeal(HitHeal(BasePower(l, ammo), r), stats, passives)
+                : 0f;
+
+        // Boss's active combat loadout (bare fists when unarmed) and ammo damage factor matching ArenaPlayer.EquipBoss.
+        public static Loadout EffectiveLoadout(BossGear gear) =>
+            gear?.CombatLoadout() ?? new Loadout(Weapon.Fists());
+
+        public static float AmmoDamageFactor(Loadout l, BossGear gear) =>
+            l != null && Ammo.KindFor(l.MainProfile.Family) is AmmoKind kind
+                ? new Quiver(kind, gear).DamageFactor
+                : CombatTuning.DrawnShotDamage;
+
         // The status an elemental blow inflicts, or null for Element.None.
         public static Status? StatusOf(Element e) => e switch
         {

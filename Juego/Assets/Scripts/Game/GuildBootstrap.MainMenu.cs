@@ -51,6 +51,9 @@ public partial class GuildBootstrap
 
     void HideWorldForMainMenu()
     {
+        bool holoWasUp = holoState == HoloState.Opening || holoState == HoloState.Open;
+        CloseHoloImmediate();
+        if (holoWasUp && showInventoryMenu) CloseInventoryMenu();
         var guildCam = cam ? cam.GetComponent<Camera>() : null;
         if (!guildCam) return;
         if (!worldHiddenForMainMenu)

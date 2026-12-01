@@ -158,9 +158,9 @@ public partial class GuildBootstrap
             GUI.Label(new Rect(x + labelW, y, valueW, rowH), value, inventoryStatRightStyle);
             float bx = x + labelW + valueW + pad;
             GUI.enabled = stats.CanRefund(stat);
-            if (GUI.Button(new Rect(bx, y, btn, btn), "−", UiTheme.Button)) stats.Refund(stat);
+            if (GUI.Button(new Rect(bx, y, btn, btn), "−", UiTheme.Button) && stats.Refund(stat)) RefreshBossHoloPanel();
             GUI.enabled = stats.CanSpend(stat);
-            if (GUI.Button(new Rect(bx + btn, y, btn, btn), "+", UiTheme.Button)) stats.Spend(stat);
+            if (GUI.Button(new Rect(bx + btn, y, btn, btn), "+", UiTheme.Button)) SpendPlayerStat(stat);
             GUI.enabled = true;
             if (row.Contains(mousePos)) hoveredTextTip = StatGives(stat);
             y += rowH;

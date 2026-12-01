@@ -13,13 +13,14 @@ public partial class AdventurerFigure : MonoBehaviour
     // over civil clothes, so a slot under armour is left out. The top tucked in only over a 3D skirt or trousers.
     // The one lookup of what an armour piece looks like, by weight and slot: the plate kit's pieces, the mage robe, the
     // mage's hat (HeavyArmour.Hat, on casters), a woman's Rare or Epic leather set (HeavyArmour.LeatherPiece), a woman brawler's
-    // cloth set (HeavyArmour.CranePiece, only with her class) or nothing yet (the rest of the
-    // leather and cloth and the mail are only numbers: the clothes show). A new set adds its row here.
-    public enum ArmourModel { None, PlateKit, Robe, Hat, LeatherThorn, LeatherFalcon, Crane }
+    // cloth set (HeavyArmour.CranePiece, only with her class), a woman warrior's mail set (HeavyArmour.WarriorPieces, only with her
+    // class) or nothing yet (the rest of the leather, cloth and mail are only numbers: the clothes show). A new set adds its row here.
+    public enum ArmourModel { None, PlateKit, Robe, Hat, LeatherThorn, LeatherFalcon, Crane, Bear }
 
     public static ArmourModel ModelOf(GearItem piece, bool woman = false, AdventurerClass? cls = null) => piece == null || piece.Kind != GearKind.Armour ? ArmourModel.None : piece.Weight switch
     {
         AdventurersGuild.Core.Armour.Plate => ArmourModel.PlateKit,
+        AdventurersGuild.Core.Armour.Mail => HeavyArmour.WarriorPieces(piece, woman, cls).Length > 0 ? ArmourModel.Bear : ArmourModel.None,
         AdventurersGuild.Core.Armour.Cloth when HeavyArmour.CranePiece(piece, woman, cls) != null => ArmourModel.Crane,
         AdventurersGuild.Core.Armour.Cloth when piece.Slot == GearSlot.Chest => ArmourModel.Robe,
         AdventurersGuild.Core.Armour.Cloth when piece.Slot == GearSlot.Head => ArmourModel.Hat,

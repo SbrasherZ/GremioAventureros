@@ -34,6 +34,7 @@ public partial class GuildBootstrap
         };
         var hat = hideHelmet ? null : ClothHat(gear);
         var worn = CranePieces(gear, look.Female, cls);
+        worn.AddRange(WarriorPieces(gear, look.Female, cls));
         if (hat != null) worn.Add(HeavyArmour.HatPiece);
         if (AdventurerFigure.SkirtUnderPlates(gear, look.Female) is string skirt) worn.Add(skirt);
         if (worn.Count > 0) HeavyArmour.CivilPieces = worn.ToArray();
@@ -41,7 +42,10 @@ public partial class GuildBootstrap
         {
             var figure = AdventurerFigure.CreatePlayer(root, Attire.Knight, look, skin, hair, eyes);
             if (hat != null) figure.Armour.DyeHat(hat);
-            if (gear != null) figure.Armour.DyeCrane(gear.Armour, look.Female, cls);
+            if (gear != null)
+            {
+                figure.Armour.DyeCrane(gear.Armour, look.Female, cls);
+            }
             figure.ShowBossAccessories(gear);
             return figure;
         }
@@ -58,6 +62,15 @@ public partial class GuildBootstrap
         var pieces = new List<string>();
         for (int slot = 0; gear != null && slot < gear.Armour.Length; slot++)
             if (HeavyArmour.CranePiece(gear.Armour[slot], woman, cls) is string piece) pieces.Add(piece);
+        return pieces;
+    }
+
+    // A woman warrior's mail set on the Boss, slot by slot (HeavyArmour.WarriorPieces).
+    static List<string> WarriorPieces(BossGear gear, bool woman, AdventurerClass? cls)
+    {
+        var pieces = new List<string>();
+        for (int slot = 0; gear != null && slot < gear.Armour.Length; slot++)
+            pieces.AddRange(HeavyArmour.WarriorPieces(gear.Armour[slot], woman, cls));
         return pieces;
     }
 
@@ -124,7 +137,13 @@ public partial class GuildBootstrap
 
     void RestoreEyeCamera()
     {
-        if (cam) cam.localPosition = EyeLocal;
+        if (!cam) return;
+        cam.localPosition = EyeLocal;
+        if (holoMovedCamera)
+        {
+            cam.localEulerAngles = new Vector3(pitch, 0f, 0f);
+            holoMovedCamera = false;
+        }
     }
 
     void LateUpdate()

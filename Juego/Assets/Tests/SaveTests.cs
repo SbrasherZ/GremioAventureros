@@ -88,7 +88,7 @@ namespace AdventurersGuild.Core.Tests
             StringAssert.Contains("\"Family\":16", json);
             StringAssert.Contains("\"Family\":17", json);
             StringAssert.Contains("\"Family\":15", json);
-            Assert.AreEqual(69, SaveFormat.Version); // 69: who made a piece of armour, and the shops' own
+            Assert.AreEqual(70, SaveFormat.Version); // 70: DungeonsCompleted counter
             var r = SaveFormat.Restore(SaveFormat.Read(json));
             for (int i = 0; i < g.Adventurers.Count; i++)
             {
@@ -530,6 +530,22 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual("Ana", migrated.Adventurers[0].Name);
             Assert.AreEqual("67890", migrated.Adventurers[0].ViewerId);
             Assert.IsNull(migrated.Adventurers[0].ChatName);
+        }
+
+        [Test]
+        public void DungeonsCompletedRoundTripsAndVersion69MigratesToZero()
+        {
+            var g = new Guild { DungeonsCompleted = 7 };
+            string json = SaveFormat.Write(SaveFormat.Capture(g));
+            var loaded = SaveFormat.Restore(SaveFormat.Read(json));
+            Assert.AreEqual(7, loaded.DungeonsCompleted);
+
+            const string v69 = "{\"Version\":69}";
+            var data = SaveFormat.Read(v69);
+            Assert.AreEqual(SaveFormat.Version, data.Version);
+            Assert.AreEqual(0, data.DungeonsCompleted);
+            var migrated = SaveFormat.Restore(data);
+            Assert.AreEqual(0, migrated.DungeonsCompleted);
         }
     }
 }

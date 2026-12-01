@@ -2233,5 +2233,28 @@ namespace AdventurersGuild.Core.Tests
             StringAssert.Contains("+20 % (Hábito de Hierro)", knightText);
             StringAssert.DoesNotContain("condicional:", knightText);
         }
+
+        [Test]
+        public void PassiveFigureMatchesEveryNumberAndUnitInsideDescribeAcrossAllRanks()
+        {
+            var numberPattern = new System.Text.RegularExpressions.Regex(@"[+\u2212]?\d+(?:[.,]\d+)?");
+            foreach (PassiveId id in System.Enum.GetValues(typeof(PassiveId)))
+            {
+                for (int rank = 1; rank <= PassiveTuning.Ranks; rank++)
+                {
+                    string fig = DisplayText.PassiveFigure(id, rank);
+                    string desc = DisplayText.Describe(id, rank);
+                    Assert.IsFalse(string.IsNullOrEmpty(fig), $"{id} rank {rank} figure empty");
+
+                    var numbers = numberPattern.Matches(fig);
+                    Assert.Greater(numbers.Count, 0, $"{id} rank {rank} figure '{fig}' had no numbers");
+                    foreach (System.Text.RegularExpressions.Match m in numbers)
+                        StringAssert.Contains(m.Value, desc, $"{id} rank {rank}: number '{m.Value}' missing from '{desc}'");
+
+                    foreach (string part in fig.Split(new[] { " / " }, System.StringSplitOptions.RemoveEmptyEntries))
+                        StringAssert.Contains(part, desc, $"{id} rank {rank}: unit figure '{part}' missing from '{desc}'");
+                }
+            }
+        }
     }
 }

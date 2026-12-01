@@ -2120,5 +2120,51 @@ namespace AdventurersGuild.Core.Tests
                 }
             }
         }
+
+        [Test]
+        public void ExpectedHitMatchesArenaNonCritBlowAcrossClassesAndGrowsWithMainStat()
+        {
+            var cases = new (AdventurerClass cls, WeaponFamily family, SkillRecipe[] set)[]
+            {
+                (AdventurerClass.Warrior, WeaponFamily.Sword, SkillCatalog.Warrior),
+                (AdventurerClass.Sorcerer, WeaponFamily.Staff, SkillCatalog.Sorcerer),
+                (AdventurerClass.Marksman, WeaponFamily.Bow, SkillCatalog.Marksman),
+            };
+
+            var go = new UnityEngine.GameObject("ExpectedHitTestPlayer");
+            try
+            {
+                var ap = go.AddComponent<ArenaPlayer>();
+                foreach (var (cls, family, set) in cases)
+                {
+                    var weapon = WeaponGenerator.Generate(family, 4242, null, Rarity.Common);
+                    var loadout = new Loadout(weapon);
+                    var mainStat = weapon.Traits.Stat; // a Crook scales with Wisdom, a Staff with Intelligence
+                    var lowStats = StatBlock.Reference();
+                    var highStats = StatBlock.Reference();
+                    highStats.Set(mainStat, lowStats[mainStat] + 15);
+
+                    foreach (var r in set)
+                    {
+                        if (!r.Has(SkillEffectKind.Damage)) continue;
+
+                        ap.EquipHeadlessForTest(loadout, lowStats);
+                        float expectedLow = SkillRules.ExpectedHit(loadout, r, lowStats, ap.Passives);
+                        float arenaLow = ap.SkillBlowNonCritForTest(r).Damage;
+                        Assert.AreEqual(arenaLow, expectedLow, 1e-4f, $"{cls} {r.Id} at reference stats");
+
+                        ap.EquipHeadlessForTest(loadout, highStats);
+                        float expectedHigh = SkillRules.ExpectedHit(loadout, r, highStats, ap.Passives);
+                        float arenaHigh = ap.SkillBlowNonCritForTest(r).Damage;
+                        Assert.AreEqual(arenaHigh, expectedHigh, 1e-4f, $"{cls} {r.Id} at raised {mainStat}");
+                        Assert.Greater(expectedHigh, expectedLow, $"{cls} {r.Id} grows with {mainStat}");
+                    }
+                }
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(go);
+            }
+        }
     }
 }

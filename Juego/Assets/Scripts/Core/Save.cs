@@ -103,6 +103,7 @@ namespace AdventurersGuild.Core
         public List<GearItemData> ArmourStorage;  // version 64: the guild's armour; empty when missing
         public List<ArmourOfferData> ArmourSaleList; // version 64: pieces on sale; empty when missing
         public List<ErrandZoneData> ErrandZones; // version 54: reusable errand zones; missing before version 54: none
+        public int DungeonsCompleted; // version 70: player-led dungeon outings completed; missing before version 70: 0
         [IgnoreDataMember]
         public bool NeedsSaleListMigration;
     }
@@ -499,7 +500,8 @@ namespace AdventurersGuild.Core
         //     loading, and the player's character keeps being called by its name.
         public const int CrestVersion = 65;
         // 69: armour says who made it (GearItemData.Maker) and NPC shops sell their own (HomeData.Armour); older saves: nobody, none.
-        public const int Version = 69;
+        // 70: Guild.DungeonsCompleted (player-led dungeon outings won); older saves: 0.
+        public const int Version = 70;
         const int OldDisplayCaseMaxLevel = 3;
         static int OldDisplayCaseUpgradeCost(int level) => Guild.Cost(Building.DisplayCase) * 2 * level;
         static readonly CellRect OldReception = new CellRect(-6, -4, 6, 4);
@@ -851,6 +853,8 @@ namespace AdventurersGuild.Core
             if (data.Version < 69)
                 foreach (var h in data.Homes ?? new List<HomeData>())
                     if (h != null) h.Armour = null;
+            if (data.Version < 70)
+                data.DungeonsCompleted = 0;
             data.Version = Version;
             return data;
         }
@@ -972,6 +976,7 @@ namespace AdventurersGuild.Core
                 TutorialStep = g.Tutorial.Step,
                 TutorialGoldGranted = g.Tutorial.GoldGranted,
                 TutorialBuildOpened = g.Tutorial.BuildModeOpened,
+                DungeonsCompleted = g.DungeonsCompleted,
                 PlayerStats = Enumerable.Range(0, StatBlock.Count).Select(i => g.PlayerStats[(Stat)i]).ToList(),
                 Homes = g.Homes.ConvertAll(h => new HomeData
                 {
@@ -1333,6 +1338,7 @@ namespace AdventurersGuild.Core
             g.Hardcore = d.Hardcore;
             g.Crest = d.Crest?.Clone().Normalize();
             g.HallDoorClosed = d.HallDoorClosed;
+            g.DungeonsCompleted = Math.Max(0, d.DungeonsCompleted);
             g.Tutorial.Restore(d.TutorialStep, d.TutorialGoldGranted, d.TutorialBuildOpened);
             if (d.BusinessPlots != null)
                 foreach (int id in d.BusinessPlots)

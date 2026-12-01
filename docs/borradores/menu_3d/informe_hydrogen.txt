@@ -1,0 +1,31 @@
+Gemini Models	Weekly Limit Remaining	60%	2026-12-08T07:17:33Z
+Gemini Models	Five Hour Limit Remaining	100%	2026-12-01T22:17:33Z
+### Files
+- [Guild.cs](file:///E:/GremioAventureros/Juego/Assets/Scripts/Core/Guild.cs) — Added `Guild.DungeonsCompleted` counter.
+- [Save.cs](file:///E:/GremioAventureros/Juego/Assets/Scripts/Core/Save.cs) — Added `SaveData.DungeonsCompleted`, bumped `SaveFormat.Version` from `69` to `70`, defaulted saves `< 70` to `0`, and wired capture/restore.
+- [SaveTests.cs](file:///E:/GremioAventureros/Juego/Assets/Tests/SaveTests.cs) — Updated expected save version check to `70` and added `DungeonsCompletedRoundTripsAndVersion69MigratesToZero`.
+- [GuildBootstrap.Outing.cs](file:///E:/GremioAventureros/Juego/Assets/Scripts/Game/GuildBootstrap.Outing.cs) — Incremented `guild.DungeonsCompleted` in `ApplyOutingReturn` when `ret.Won && mission.IsDungeon`.
+- [HoloPanel.shader](file:///E:/GremioAventureros/Juego/Assets/Resources/Interfaz/HoloPanel.shader) — Implemented antialiased SDF gold outer border `(233,200,119)` + blue inner border, bevelled corners with diamond and two flourish curves, main-panel raised top arch (`_TopArch`), bottom center diamond (`_BottomDiamond`), bottom-right octagram magic circle (`_MagicCircle`), plus SDF utility modes (`_Shape` 1 = class rune, 2 = diamond box, 3 = box outline) alongside existing solid mode (`_Margin < 0`) and `_Line`/`_Frame`/`_Content` reveal.
+- [HoloPanel.cs](file:///E:/GremioAventureros/Juego/Assets/Scripts/Game/HoloPanel.cs) — Added shared normalized `HoloPanelLayout`, expanded `HoloPanelData` / slot structs, and rebuilt `HoloPanel` into synchronized `MarcoLateral` (class rune, `NIVEL`, big level number, conditional side rows) and `MarcoPrincipal` (name, nickname, `Clase` / `Título` / `Exp.` strip, `Vida` / `Maná` / `Resistencia` full bars, `ATRIBUTOS`, `HABILIDADES`, `PASIVAS`).
+- [GuildBootstrap.HoloMenu.cs](file:///E:/GremioAventureros/Juego/Assets/Scripts/Game/GuildBootstrap.HoloMenu.cs) — `BeginHoloOpening` now selects `InventoryPage.State`; kept world text visible on `State` (`holoCurTextAlpha` stays `1`) while crossfading world text and IMGUI window alpha over `HoloImguiFadeSeconds` (`0.08 s`) when switching tabs; updated `BuildBossHoloData`, `UpdateHoloLayout`, and `RefreshBossHoloPanel`.
+- [GuildBootstrap.Inventory.cs](file:///E:/GremioAventureros/Juego/Assets/Scripts/Game/GuildBootstrap.Inventory.cs) — Appended `InventoryPage.State` last in the enum, placed `"Estado"` first and renamed `"Personaje"` to `"Inventario"` via `InventoryTabOrder` / `InventoryPageLabels`; added `DrawInventoryStateInteractive`, `DrawStateSkillPicker`, `DrawPlainStateLayout`, attribute `+` handling, passive click/tooltip (`inventoryForcedPassiveHover`), and `0.08 s` tab transition handling while keeping direct `OpenInventoryMenu` on `Character`.
+- [GuildBootstrap.InventorySkills.cs](file:///E:/GremioAventureros/Juego/Assets/Scripts/Game/GuildBootstrap.InventorySkills.cs) — Refreshes active `HoloPanel` when choosing, raising passives, or reassigning.
+- [GuildBootstrap.InventoryStats.cs](file:///E:/GremioAventureros/Juego/Assets/Scripts/Game/GuildBootstrap.InventoryStats.cs) — Routed `+` / `−` spend/refund through `SpendPlayerStat` / `RefreshBossHoloPanel`.
+- [HoloMenuTests.cs](file:///E:/GremioAventureros/Juego/Assets/Tests/PlayMode/HoloMenuTests.cs) — Updated `CaptureTheOpening` (`holo_4_abierta` in `State`, `holo_6_selector`, `holo_7_pasiva_tooltip`, `holo_8_inventario`, `holo_5_cerrando`) and added tests `TabOpensOnStateAndWorldTextStays`, `StateSkillPickerOpensEmptyAndWithOptionsAndChoosingFillsSlot`, `RaisingPassiveInStateSpendsPointsAndSaves`, `SwitchingToInventarioHidesWorldTextAndBackRestoresIt`, and `SubPanelRectanglesMatchLayoutIn720pAnd1080p`.
+
+### Constants
+- `HoloPanelLayout`: `GapPx = 12f`, `SideWidthShare = 0.23f`, `SideHeightShare = 0.82f`, `TopReserveShare = 0.022f`, `AttributeCount = StatBlock.Count` (7), `SkillSlotCount = 5`.
+- `HoloPanel`: `FrameMargin = 0.045f`, `GoldColor = (233/255f, 200/255f, 119/255f, 1f)`, `FontSize = 64`.
+- `SaveFormat.Version = 70`.
+
+### Decisions
+- **Icons & gear stat bonuses**: Searched `ArenaBootstrap.Hud.cs`, `Core/StatSheet.cs`, and `Core/Gear.cs`; no skill/passive icon textures exist and gear has no primary 7-`Stat` bonus helper, so diamonds render the capitalized initial letter (or `+` for empty skill slots) and `ATRIBUTOS` omits green gear bonus text.
+- **No new `.cs` file**: Added `State` IMGUI rendering inside existing `GuildBootstrap.Inventory.cs` so `.csproj` files stay valid without Unity regenerating project files.
+- **Bottom tab bar width**: Expanded the tab strip width across unused gap space when needed (and proportionally fit tabs if tight) so all 9 tabs (`Estado`, `Inventario`, `Atributos`, `Habilidades`, `Expresividad`, `Clan`, `Casa`, `Montura`, `Mascota`) stay clear of the `Cerrar` button and key hints.
+- **Passive wrapping**: Split usable passives (`class` first, then `general`) cleanly across 1 row up to 6 items and 2 balanced rows above 6.
+
+### Not verified
+- Compilation of C# scripts and URP HLSL shader `Gremio/HoloPanel` (no terminal, Unity Editor, or MCP tool calls were run per session rules).
+- Execution of `SaveTests`, `HoloMenuTests`, and other PlayMode/EditMode suites, as well as visual inspection of captured PNGs (`holo_4_abierta`, `holo_6_selector`, `holo_7_pasiva_tooltip`, `holo_8_inventario`) in windowed Editor mode.
+
+[exited with code 0]

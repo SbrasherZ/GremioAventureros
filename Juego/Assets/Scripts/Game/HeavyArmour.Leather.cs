@@ -207,6 +207,9 @@ public sealed partial class HeavyArmour
             else if (IsLeatherTop(piece)) covers.AddRange(new[] { CoverWaist, CoverChest });
             else if (IsLeatherLegs(piece)) covers.Add(CoverLegs);
             else if (piece.StartsWith(LeatherBoots, StringComparison.Ordinal)) covers.Add(CoverBoots);
+            else if (IsWarriorTop(piece)) covers.Add(CoverWarriorTorso);
+            else if (IsWarriorLegs(piece)) covers.Add(CoverWarriorLegs);
+            else if (IsWarriorBoots(piece)) covers.Add(CoverWarriorBoots);
             else covers.AddRange(CoverOf(piece));
         MergeCovers(covers);
         if (covers.Count == 0 || !TryBlenderFrame(out _, out var up, out var side)) return;

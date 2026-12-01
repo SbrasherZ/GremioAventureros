@@ -184,8 +184,11 @@ public partial class GuildBootstrap
             bool robe = AdventurerFigure.ModelOf(gear?.Armour[(int)GearSlot.Chest], look.Female, guild.PlayerClass) == AdventurerFigure.ArmourModel.Robe;
             var civil = AdventurerFigure.CivilPieces(gear, look.Female, slot => !IsPlateEquipped(gear, slot)
                 && HeavyArmour.CranePiece(gear.Armour[(int)slot], look.Female, guild.PlayerClass) == null
+                && HeavyArmour.WarriorPieces(gear.Armour[(int)slot], look.Female, guild.PlayerClass).Length == 0
                 && !(robe && (slot == GearSlot.Chest || (look.Female && slot == GearSlot.Legs))));
-            civil = CranePieces(gear, look.Female, guild.PlayerClass).Concat(civil).ToArray();
+            civil = CranePieces(gear, look.Female, guild.PlayerClass)
+                .Concat(WarriorPieces(gear, look.Female, guild.PlayerClass))
+                .Concat(civil).ToArray();
             if (robe) civil = civil.Append(HeavyArmour.RobePiece).ToArray();
             if (AdventurerFigure.SkirtUnderPlates(gear, look.Female) is string skirt) civil = civil.Append(skirt).ToArray();
             var hat = inventoryHideHelmet ? null : ClothHat(gear);
@@ -200,7 +203,10 @@ public partial class GuildBootstrap
                 HeavyArmour.CivilPieces = null;
             }
             if (hat != null) inventoryPreviewFigure.Armour.DyeHat(hat);
-            if (gear != null) inventoryPreviewFigure.Armour.DyeCrane(gear.Armour, look.Female, guild.PlayerClass);
+            if (gear != null)
+            {
+                inventoryPreviewFigure.Armour.DyeCrane(gear.Armour, look.Female, guild.PlayerClass);
+            }
             inventoryPreviewFigure.ShowBossAccessories(gear);
             inventoryPreviewFigure.ShowBossHands(inventoryBuiltBareHands ? null : gear?.MainHand?.Weapon,
                 inventoryBuiltBareHands ? null : gear?.OffHand?.Weapon);
@@ -219,10 +225,10 @@ public partial class GuildBootstrap
     internal static GearSlot? SlotForArmourPiece(string piece) => piece switch
     {
         "casco" or HeavyArmour.KnightHelm => GearSlot.Head,
-        "peto_placas" or "peto_media_copa" or "peto_corse" or "jubon_armar" or "camisa" or "hombreras" or HeavyArmour.KnightTop => GearSlot.Chest,
-        "coderas" or "brazales" or HeavyArmour.KnightGloves => GearSlot.Hands,
-        "pantalon" or "faldar" or "faldon" or "faja" or "rodilleras" or "falda_tela" or "falda_larga" or HeavyArmour.KnightLegs => GearSlot.Legs,
-        "grebas" or "medias" or HeavyArmour.KnightBoots => GearSlot.Feet,
+        "peto_placas" or "peto_media_copa" or "peto_corse" or "jubon_armar" or "camisa" or "hombreras" or HeavyArmour.KnightTop or HeavyArmour.WarriorTop or HeavyArmour.WarriorShoulder => GearSlot.Chest,
+        "coderas" or "brazales" or HeavyArmour.KnightGloves or HeavyArmour.WarriorBracers => GearSlot.Hands,
+        "pantalon" or "faldar" or "faldon" or "faja" or "rodilleras" or "falda_tela" or "falda_larga" or HeavyArmour.KnightLegs or HeavyArmour.WarriorLegs => GearSlot.Legs,
+        "grebas" or "medias" or HeavyArmour.KnightBoots or HeavyArmour.WarriorBoots => GearSlot.Feet,
         _ => null,
     };
 

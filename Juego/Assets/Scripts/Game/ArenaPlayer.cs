@@ -399,10 +399,21 @@ public sealed partial class ArenaPlayer : MonoBehaviour
     // The draw has its own Dexterity weight and no MaxAttackSpeed cap: only DrawFloor stops it.
     public float DrawSpeed => Loadout.Speed * StatRules.DrawSpeedFactor(Stats) * Sheet.ReloadSpeedFactor * Statuses.AttackSpeedFactor * QuiverFactor;
 
-    // The blow with this build's potency (omitted for a focus's basic attack), Fortaleza, Maldición, Concentración, Luz Severa and, if it crits, the critical multiplier.
-    Blow WithStats(Blow b, bool forceCrit = false, bool basicFocus = false)
+    // Headless test setup and non-crit blow query for EditMode parity tests against SkillRules.ExpectedHit.
+    public void EquipHeadlessForTest(Loadout l, StatBlock stats, BossGear ammo = null)
     {
-        bool crit = StatRules.RollCrit(Stats, Rng, forceCrit, Sheet.Total(HiddenStat.CritChance));
+        Loadout = l;
+        Quiver = Ammo.KindFor(l.MainProfile.Family) is AmmoKind kind ? new Quiver(kind, ammo) : null;
+        Stats = stats;
+        Passives.Build.Clear();
+    }
+
+    public Blow SkillBlowNonCritForTest(SkillRecipe r) => SkillBlow(r, suppressCrit: true);
+
+    // The blow with this build's potency (omitted for a focus's basic attack), Fortaleza, Maldición, Concentración, Luz Severa and, if it crits, the critical multiplier.
+    Blow WithStats(Blow b, bool forceCrit = false, bool basicFocus = false, bool suppressCrit = false)
+    {
+        bool crit = !suppressCrit && StatRules.RollCrit(Stats, Rng, forceCrit, Sheet.Total(HiddenStat.CritChance));
         var weapon = b.Hand == 1 ? Loadout.Off : Loadout.Main;
         bool magic = weapon.Traits.Damage == DamageKind.Magic;
         float critMultFactor = Passives.CritMultiplierFactor;
@@ -410,7 +421,8 @@ public sealed partial class ArenaPlayer : MonoBehaviour
         float critMult = StatRules.CritMultiplier(Stats, magic, critMultFactor, critMultBonus);
         if (crit) Note?.Invoke("¡crítico!");
         // Fortaleza and any physical or magical damage bonus come from the sheet (StatSheet.DamageFactor).
-        return b.Times(StatRules.DamageFactor(Stats, weapon, crit, critMultFactor, potency: !basicFocus, critMultBonus) * Sheet.DamageFactor(magic) * Statuses.DamageFactor * Passives.ConcentrationFactor(Time.timeAsDouble) * Passives.ElementDamageFactor(b.Element))
+        float extra = Sheet.DamageFactor(magic) * Statuses.DamageFactor * Passives.ConcentrationFactor(Time.timeAsDouble);
+        return b.Times(SkillRules.BlowStatMultiplier(Stats, weapon, b.Element, Passives, crit, critMultBonus, !basicFocus, extra))
             .WithCrit(crit, critMult);
     }
 
@@ -1580,10 +1592,9 @@ public sealed partial class ArenaPlayer : MonoBehaviour
     }
 
     // One hit's blow: Core builds it from BasePower × the recipe's % (with Pure or weapon element), then stats and passives.
-    Blow SkillBlow(SkillRecipe r, SkillUse use = null) => WithStats(SkillRules.Blow(Loadout, r, AmmoFactor))
-        .Times((SkillRules.IsHeavy(r) ? Passives.HeavySkillFactor : 1)
+    Blow SkillBlow(SkillRecipe r, SkillUse use = null, bool suppressCrit = false) => WithStats(SkillRules.Blow(Loadout, r, AmmoFactor), suppressCrit: suppressCrit)
+        .Times(SkillRules.AlwaysOnSkillFactor(r, Passives)
             * Passives.SkillKiDamageFactor(kiAtCast)
-            * Passives.LifeCostSkillDamageFactor(r)
             * (use?.OverchargeFactor ?? 1)
             * (use != null ? use.TakeShieldEdge(Time.timeAsDouble) : Passives.ConsumeShieldEdge(Time.timeAsDouble)));
 
@@ -1632,8 +1643,8 @@ public sealed partial class ArenaPlayer : MonoBehaviour
         if (baseHeal <= 0f) return 0f;
         bool crit = StatRules.RollCrit(Stats, Rng, false, Sheet.Total(HiddenStat.CritChance));
         if (crit) Note?.Invoke("¡crítico!");
-        return baseHeal * StatRules.HealFactor(Stats, crit, Passives.CritMultiplierFactor, Sheet.Total(HiddenStat.CritMultiplier))
-            * Passives.HealFactor * Sheet.HealingDoneFactor * (use?.OverchargeFactor ?? 1f);
+        return SkillRules.AlwaysOnHeal(baseHeal, Stats, Passives, crit, Sheet.Total(HiddenStat.CritMultiplier))
+            * Sheet.HealingDoneFactor * (use?.OverchargeFactor ?? 1f);
     }
 
     // The barrier a recipe raises on an ally (null: on the player): Barrera de Mago's share of max mana, Barrera Protectora's

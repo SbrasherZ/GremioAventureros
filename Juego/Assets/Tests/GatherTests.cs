@@ -462,7 +462,7 @@ namespace AdventurersGuild.Core.Tests
 
             string json = SaveFormat.Write(SaveFormat.Capture(g));
             var read = SaveFormat.Read(json);
-            Assert.AreEqual(69, SaveFormat.Version); // 69: who made a piece of armour, and the shops' own
+            Assert.AreEqual(70, SaveFormat.Version); // 70: DungeonsCompleted
             Assert.AreEqual(SaveFormat.Version, read.Version);
             var restored = SaveFormat.Restore(read);
 

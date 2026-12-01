@@ -81,6 +81,7 @@ namespace AdventurersGuild.Core
         // The Boss's stats like any character's: level 1 with the creation points unspent; how they level up is not decided yet.
         public StatBlock PlayerStats = new StatBlock();
         public int PlayerExperience; // toward the next level; 0 at the top level
+        public int DungeonsCompleted; // player-led dungeon outings ending in victory
         internal readonly int[] playerJobExperience = new int[GatherTuning.JobCount]; // per GatherJob for the Boss (in adventurer mode, PlayerAdventurer holds it); internal: SaveFormat reads and restores it
 
         public int BossJobExperience(GatherJob job)

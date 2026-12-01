@@ -2,12 +2,15 @@
 thick leather cuirass in lames over short mail, one big steel pauldron on the weapon side (her right), grey bear fur on the
 shoulders, wide belt with a round buckle, skirt of leather strips, steel bracers, boots wrapped in fur.
 
-    blender --background --factory-startup --python guerrero_oso.py -- [nokeys] [seed=N] [denso] [nomedir] [nosheet] [foto=frente ...]
-    ... -- solohoja [foto=...] | solomedir          (on the saved kit)
+    blender --background --factory-startup --python guerrero_oso.py -- [juego] [nokeys] [seed=N] [denso] [nomedir] [nosheet] [foto=frente ...] [px=N]
+    ... -- [juego] chest|shoulder|arms|legs|feet ... (build only those slots)
+    ... -- [juego] solohoja [foto=...] [px=N] | solomedir          (on the saved kit)
+    ... -- export [nofbx] [nomapas]                  (guerrero_oso_f_juego.blend -> FBX + grey maps -> Juego)
 
-Five objects: guerrero_{pecho,hombrera,brazales,piernas,botas}_f_oso. Fur is geometry (curved alpha cards of 6 triangles lying on a thick shell),
+Five objects: guerrero_{pecho,hombrera,brazales,piernas,botas}_f_oso (FBX: guerrero_<slot>_oso_f, plus
+guerrero_piernas_tela_oso_f separated by `libre`). Fur is geometry (curved alpha cards of 6 triangles lying on a thick shell),
 its strand map is made here (numpy); what hangs carries `libre` for Unity Cloth.
-Out: salida/Armaduras/guerrero_oso_f.blend, tiles in _tiles_guerrero_oso/."""
+Out: salida/Armaduras/guerrero_oso_f.blend (_juego.blend with `juego`), tiles in _tiles_guerrero_oso/."""
 import math
 import os
 import random
@@ -33,6 +36,8 @@ Deco, lerp, sst = cl.Deco, cl.lerp, bf.smoothstep
 
 RARITY, SETNAME, WEIGHT = "Raro", "del Oso Gris", "Media"
 KIT = os.path.join(ap.OUT, "guerrero_oso_f.blend")
+KIT_JUEGO = KIT.replace(".blend", "_juego.blend")
+ALL_KEYS = False
 TILES = os.path.join(ap.OUT, "_tiles_guerrero_oso")
 NAMES = dict(chest="pecho", shoulder="hombrera", arms="brazales", legs="piernas", feet="botas")
 TRIS = dict(chest=21600, shoulder=21000, arms=6000, legs=11400, feet=14900)      # under 75,000: the fur is the set's identity
@@ -851,7 +856,7 @@ def chest(C, body, rig, skin, keys):
         x = k - (VAR["claws"] - 1) / 2
         s = np.linspace(0, 1, 16)
         claw_run(front, C, [(0.105 * x + 0.05 * q + 0.03 * math.sin(math.pi * q), 0.547 - 0.080 * q + 0.008 * (1 - abs(x) / 2)) for q in s], 0.0046, 0.0022, TRIM)
-    return piece("chest", body, rig, skin, Ls + Pl + [shirt, sl, cuff], Ds, keys)
+    return piece("chest", body, rig, skin, Ls + Pl + [shirt, sl, cuff] + ([Ghost(skin)] if ALL_KEYS else []), Ds, keys)
 
 
 # ------------------------------------------------------------------ pauldron and mantle
@@ -1763,7 +1768,7 @@ def legs(C, body, rig, skin, keys):
             hang.append(f)
     for sx in (1, -1):
         hang += tasset(C, skin, sh, hm, z0, lo, sx)
-    return piece("legs", body, rig, skin, [sh, bl], [D, De] + hang, keys)
+    return piece("legs", body, rig, skin, [sh, bl] + ([Ghost(skin)] if ALL_KEYS else []), [D, De] + hang, keys)
 
 
 # ------------------------------------------------------------------ boots
@@ -2422,14 +2427,171 @@ def measure(body, rig, skin, obs, C):
     pg.reset_pose(rig)
 
 
+def drop_loose(ob):
+    """Removes loose Ghost vertices when lighten() did not run (denso)."""
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    for v in [v for v in bm.verts if not v.link_faces]:
+        bm.verts.remove(v)
+    bm.to_mesh(ob.data)
+    bm.free()
+
+
+def settle_keys(ob, null):
+    """Subtracts the unfolding change common to all non-basis keys and drops zero-delta keys (reuses placas_caballero.settle_keys)."""
+    import placas_caballero as pc
+    pc.settle_keys(ob, null)
+
+
+GREY = (0.73,) * 3      # sRGB: under half in linear, where unity_maps only multiplies; Unity's tint over it is the rarity's colour
+GREY_FUR = ((0.20,) * 3, GREY, (0.95,) * 3)     # root, mid (= GREY), tip: keeps root-to-tip contrast when Unity tints mid by rarity
+GAME = os.environ.get("GAME_OUT") or os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "Juego", "Assets", "Resources", "Armaduras"))
+PLAIN = {LEATHER: "guerrero_cuero", TRIM: "guerrero_cuero_ribete", STEEL: "guerrero_hierro", LEATHER2: "guerrero_cuero2",
+         MAIL: "guerrero_malla", FURBASE: "guerrero_piel_base", FUR: "guerrero_pelo", DARK: "guerrero_acero_oscuro",
+         WOOL: "guerrero_lana", EDGE: "guerrero_hierro_borde"}
+SHARED = {LEATHER: "placas_cuero", TRIM: "placas_cuero", LEATHER2: "placas_cuero",
+          MAIL: "placas_malla", DARK: "placas_acero", WOOL: "placas_tela"}
+
+
+def export_maps():
+    """Exports grey maps (for Unity tinting) of materials unique to oso (iron, fur) and reuses Poly Haven / mail maps already
+    in Juego/Assets/Resources/Armaduras/texturas; prints MAPA lines with tiling and normal strength."""
+    import shutil
+    tex = os.path.join(GAME, "texturas")
+    os.makedirs(pp.MAPS, exist_ok=True)
+    os.makedirs(tex, exist_ok=True)
+    M = mats()
+    has = lambda name: all(os.path.exists(os.path.join(tex, "%s_%s.png" % (name, q))) for q in ("base", "ms", "nor"))  # noqa: E731
+
+    def put(src_maps, dst_name):
+        for q, p in src_maps.items():
+            shutil.copyfile(bpy.path.abspath(p), os.path.join(tex, "%s_%s.png" % (dst_name, q)))
+    used_map = {}
+    L = dict(adornos.LEATHER, **dict(cl.GRAIN, grain=5.5, nor=1.9, rough=(0.58, 0.95), col=GREY))
+    if has(SHARED[LEATHER]):
+        used_map[LEATHER] = used_map[TRIM] = used_map[LEATHER2] = SHARED[LEATHER]
+    else:
+        put(pp.unity_maps(PLAIN[LEATHER] + "_gris", L), PLAIN[LEATHER])
+        used_map[LEATHER] = used_map[TRIM] = used_map[LEATHER2] = PLAIN[LEATHER]
+    put(iron_maps(PLAIN[STEEL], GREY, (0.36, 0.70), 8), PLAIN[STEEL])
+    used_map[STEEL] = used_map[EDGE] = PLAIN[STEEL]
+    if has(SHARED[MAIL]):
+        used_map[MAIL] = SHARED[MAIL]
+    else:
+        put(mail_maps("oso_malla"), PLAIN[MAIL])
+        used_map[MAIL] = PLAIN[MAIL]
+    put(hide_maps(PLAIN[FURBASE], GREY_FUR), PLAIN[FURBASE])
+    used_map[FURBASE] = PLAIN[FURBASE]
+    put(fur_maps(PLAIN[FUR], GREY_FUR), PLAIN[FUR])
+    used_map[FUR] = PLAIN[FUR]
+    if has(SHARED[DARK]):
+        used_map[DARK] = SHARED[DARK]
+    else:
+        put(pp.unity_maps(PLAIN[DARK] + "_gris", dict(pp.SOFT["acero"], col=GREY, grain=4.0, mix=0.40, nor=1.2, rough=(0.45, 0.80))), PLAIN[DARK])
+        used_map[DARK] = PLAIN[DARK]
+    if has(SHARED[WOOL]):
+        used_map[WOOL] = SHARED[WOOL]
+    else:
+        put(pp.unity_maps(PLAIN[WOOL] + "_gris", dict(at.DECOR_BORDE, col=GREY, emit=0.0, src="poly_wool_herringbone", rep=3.0, nor=2.0, mix=0.8, grain=4.0, rough=(0.7, 1.0))), PLAIN[WOOL])
+        used_map[WOOL] = PLAIN[WOOL]
+    for i, m in enumerate(M):
+        tag = "shared:%s" % used_map[i] if used_map[i] != PLAIN[i] else "own:%s" % used_map[i]
+        print("MAPA %s (%s): rep %s normal %s" % (
+            PLAIN[i], tag,
+            [round(n.inputs["Scale"].default_value[0], 2) for n in m.node_tree.nodes if n.type == "MAPPING"],
+            [round(n.inputs["Strength"].default_value, 2) for n in m.node_tree.nodes if n.type == "NORMAL_MAP"]))
+
+
+def export():
+    """guerrero_<pecho|hombrera|brazales|piernas|botas>_oso_f.fbx in salida/Armaduras and Juego/Assets/Resources/Armaduras;
+    hanging cloth separated by `libre` as guerrero_<slot>_tela_oso_f when present; verified with ap.verify and triangle/key counts."""
+    import shutil
+    import gotica_casco as gc
+    kit = KIT_JUEGO if os.path.exists(KIT_JUEGO) else KIT
+    if kit != KIT_JUEGO:
+        print("AVISO: %s no existe, exportando desde %s" % (KIT_JUEGO, KIT))
+    os.makedirs(GAME, exist_ok=True)
+    for s in SLOTS:
+        bpy.ops.wm.open_mainfile(filepath=kit)
+        ob, name = bpy.data.objects["guerrero_%s_f_oso" % NAMES[s]], "guerrero_%s_oso_f" % NAMES[s]
+        rig = ob.find_armature()
+        for o in [o for o in bpy.data.objects if o.type == "MESH" and o != ob]:
+            bpy.data.objects.remove(o)
+        me = ob.data
+        ob.name = me.name = name
+        assert len(me.materials) == len(PLAIN), (s, [m.name for m in me.materials])
+        for m in bpy.data.materials:
+            m.name = "vieja_" + m.name
+        for i in range(len(me.materials)):
+            me.materials[i] = bpy.data.materials.new(PLAIN[i])
+        if me.shape_keys:
+            me.vertices.foreach_set("co", [c for k in me.shape_keys.reference_key.data for c in k.co])
+            for k in me.shape_keys.key_blocks:
+                k.value = 0.0
+        me.update()
+        out = [ob]
+        if at.FREE_ATTR in me.color_attributes:
+            lib = np.array([d.color[0] for d in me.color_attributes[at.FREE_ATTR].data])
+            sel = [any(lib[v] > 0 for v in q.vertices) for q in me.polygons]
+            if any(sel):
+                bpy.context.view_layer.objects.active = ob
+                for o in bpy.context.selected_objects:
+                    o.select_set(False)
+                ob.hide_set(False)
+                ob.select_set(True)
+                ob.active_shape_key_index = 0
+                bpy.ops.object.mode_set(mode="EDIT")
+                bpy.ops.mesh.select_mode(type="FACE")
+                bpy.ops.mesh.select_all(action="DESELECT")
+                bpy.ops.object.mode_set(mode="OBJECT")
+                me.polygons.foreach_set("select", sel)
+                bpy.ops.object.mode_set(mode="EDIT")
+                bpy.ops.mesh.separate(type="SELECTED")
+                bpy.ops.object.mode_set(mode="OBJECT")
+                new = next(o for o in bpy.context.selected_objects if o != ob)
+                new.name = new.data.name = name.replace("_oso", "_tela_oso")
+                out.append(new)
+        want = {}
+        for o in out:       # no slot without faces (Unity makes a material of each)
+            used = {q.material_index for q in o.data.polygons}
+            for i in reversed(range(len(o.data.materials))):
+                if i not in used:
+                    o.data.materials.pop(index=i)
+            o.data.calc_loop_triangles()
+            nkeys = len(o.data.shape_keys.key_blocks) - 1 if o.data.shape_keys else 0
+            want[o.name] = (len(o.data.loop_triangles), nkeys)
+            print("EXPORTADO %s: %d triangulos, %d vertices, %d claves, %s" % (
+                o.name, len(o.data.loop_triangles), len(o.data.vertices), nkeys, [m.name for m in o.data.materials]))
+        fbx = os.path.join(ap.OUT, name + ".fbx")
+        gc.export(rig, out, fbx)
+        ap.verify(fbx, list(want))
+        for n, (tris, nkeys) in want.items():
+            o2 = bpy.data.objects[n]
+            o2.data.calc_loop_triangles()
+            got_tris = len(o2.data.loop_triangles)
+            got_keys = len(o2.data.shape_keys.key_blocks) - 1 if o2.data.shape_keys else 0
+            assert got_tris == tris, (n, got_tris, tris)
+            assert got_keys == nkeys, (n, got_keys, nkeys)
+        shutil.copyfile(fbx, os.path.join(GAME, name + ".fbx"))
+
+
 def main(args):
-    global VAR
+    global VAR, ALL_KEYS
     VAR = variant(next((int(a[5:]) for a in args if a.startswith("seed=")), 0))
     which = [a[5:] for a in args if a.startswith("foto=")]
     px = next((int(a[3:]) for a in args if a.startswith("px=")), 1600)
+    juego = "juego" in args
+    kit = KIT_JUEGO if juego else KIT
     cl.RARITY = RARITY
+    if "export" in args:
+        if "nofbx" not in args:
+            export()
+        if "nomapas" not in args:
+            pg.open_sex("f")
+            export_maps()
+        return
     if "solohoja" in args or "solomedir" in args:
-        bpy.ops.wm.open_mainfile(filepath=KIT)
+        bpy.ops.wm.open_mainfile(filepath=kit)
         body, rig = bpy.data.objects["humano_f"], bpy.data.objects["humano_f_rig"]
         obs = [bpy.data.objects["guerrero_%s_f_oso" % NAMES[s]] for s in SLOTS if "guerrero_%s_f_oso" % NAMES[s] in bpy.data.objects]
         if "solomedir" in args:
@@ -2443,18 +2605,29 @@ def main(args):
     cj.game_keys(body)
     skin = bf.Skin(body)
     C = cl.Ctx(skin, rig, "f")
-    keys = False if "nokeys" in args else [k.name for k in body.data.shape_keys.key_blocks if k.name.startswith("Bust") or k.name in KEYS]
-    only = [a for a in args if a in SLOTS] or SLOTS
-    built = {}
-    if "chest" in only or "shoulder" in only:
-        built["chest"] = chest(C, body, rig, skin, keys)
-    if "shoulder" in only:
-        built["shoulder"] = shoulder(C, body, rig, skin, built["chest"], keys)
-    for s, fn in (("arms", arms), ("legs", legs), ("feet", feet)):
-        if s in only:
-            built[s] = fn(C, body, rig, skin, keys)
+    all_keys = ALL_KEYS = juego and "nokeys" not in args
+    try:
+        keys = False if "nokeys" in args else [k.name for k in body.data.shape_keys.key_blocks[1:] if not k.name.startswith(cj.NO_KEYS)] if juego else [k.name for k in body.data.shape_keys.key_blocks if k.name.startswith("Bust") or k.name in KEYS]
+        only = [a for a in args if a in SLOTS] or SLOTS
+        built = {}
+        if "chest" in only or "shoulder" in only:
+            built["chest"] = chest(C, body, rig, skin, keys)
+        if "shoulder" in only:
+            built["shoulder"] = shoulder(C, body, rig, skin, built["chest"], keys)
+        for s, fn in (("arms", arms), ("legs", legs), ("feet", feet)):
+            if s in only:
+                built[s] = fn(C, body, rig, skin, keys)
+    finally:
+        ALL_KEYS = False
     if "denso" not in args:
         lighten(built, rig)
+    elif all_keys:
+        for ob in built.values():
+            drop_loose(ob)
+    if all_keys:
+        for s, ob in built.items():
+            if ob.data.shape_keys:
+                settle_keys(ob, "Thighs_Thin" if s == "chest" else "Jaw_Wide")
     if "legs" in built:
         sit_keys(built["legs"], body, rig, skin)
     obs = [built[s] for s in SLOTS if s in built]
@@ -2463,7 +2636,7 @@ def main(args):
         print("FINAL %s: %d triangulos, %d vertices" % (o.name, len(o.data.loop_triangles), len(o.data.vertices)))
     sys.stdout.flush()
     if keys and len(only) == len(SLOTS) and not VAR_TEST(args):       # (a test without keys saved over the kit: the body's bust came out through it)
-        bpy.ops.wm.save_as_mainfile(filepath=KIT)
+        bpy.ops.wm.save_as_mainfile(filepath=kit)
     if keys and "nomedir" not in args:
         gaps(body, rig, skin, obs)
         measure(body, rig, skin, obs, C)

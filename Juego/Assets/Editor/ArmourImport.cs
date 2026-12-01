@@ -11,11 +11,11 @@ sealed class ArmourImport : AssetPostprocessor
 {
     const string ArmadurasRoot = "Assets/Resources/Armaduras/";
     const string TexturasRoot = "Assets/Resources/Armaduras/texturas/";
-    const string LeatherSets = "cuero_", BrawlerSets = "luchador_", KnightSets = "placas_";
+    const string LeatherSets = "cuero_", BrawlerSets = "luchador_", KnightSets = "placas_", WarriorSets = "guerrero_";
     const string TwoSidedShaderPath = "Assets/Resources/Armaduras/TelaDosCaras.shader";
     const string LitShaderName = "Universal Render Pipeline/Lit";
 
-    const uint ImporterVersion = 16; // bump when the settings below change so armour assets reimport
+    const uint ImporterVersion = 18; // bump when the settings below change so armour assets reimport
     const float FullMetallic = 1f; // multiplier over _MetallicGlossMap RGB (metallic channel)
     const float FullSmoothness = 1f; // multiplier over _MetallicGlossMap A (smoothness channel)
     const float MetallicAlphaChannel = 0f; // URP Lit smoothness source: 0 = Metallic Alpha, 1 = Albedo Alpha
@@ -29,12 +29,15 @@ sealed class ArmourImport : AssetPostprocessor
         public readonly float Nor;
         public readonly bool TwoSided;
         public readonly Color Glow; // emission (black: none)
-        public readonly string MsKey, NorKey; // another row's map where it is the same one
+        public readonly string BaseKey, MsKey, NorKey; // another row's map where it is the same one
+        public readonly float AlphaClip; // alpha test cutoff (0: opaque)
 
-        public MaterialSpec(string key, float rep, float nor, bool twoSided = false, Color glow = default, string msKey = null, string norKey = null)
+        public MaterialSpec(string key, float rep, float nor, bool twoSided = false, Color glow = default, string msKey = null, string norKey = null, string mapsKey = null, float alphaClip = 0f)
         {
-            MsKey = msKey ?? key;
-            NorKey = norKey ?? key;
+            BaseKey = mapsKey ?? key;
+            MsKey = msKey ?? mapsKey ?? key;
+            NorKey = norKey ?? mapsKey ?? key;
+            AlphaClip = alphaClip;
             Glow = glow;
             Key = key;
             Rep = rep;
@@ -117,6 +120,17 @@ sealed class ArmourImport : AssetPostprocessor
         new MaterialSpec("placas_cuero",  3f, 1.6f, twoSided: true),
         new MaterialSpec("placas_lienzo", 5f, 1.2f, twoSided: true),
         new MaterialSpec("placas_tela",   4f, 1.4f, twoSided: true),
+        // the woman warrior's Rare mail set (guerrero_oso.py): grey maps tinted in HeavyArmour.WarriorMaterial; longer prefix first
+        new MaterialSpec("guerrero_cuero_ribete",  3.0f, 1.4f, mapsKey: "placas_cuero"),
+        new MaterialSpec("guerrero_cuero2",        3.0f, 1.9f, twoSided: true, mapsKey: "placas_cuero"),
+        new MaterialSpec("guerrero_cuero",         3.0f, 1.9f, twoSided: true, mapsKey: "placas_cuero"),
+        new MaterialSpec("guerrero_hierro_borde", 6.25f, 0.35f, mapsKey: "guerrero_hierro"),
+        new MaterialSpec("guerrero_hierro",       6.25f, 0.45f),
+        new MaterialSpec("guerrero_malla",        15.0f, 1.0f, twoSided: true, mapsKey: "placas_malla"),
+        new MaterialSpec("guerrero_piel_base",     1.0f, 0.8f, twoSided: true),
+        new MaterialSpec("guerrero_pelo",          1.0f, 0.8f, twoSided: true, alphaClip: 0.4f),
+        new MaterialSpec("guerrero_acero_oscuro",  2.0f, 1.2f, mapsKey: "placas_acero"),
+        new MaterialSpec("guerrero_lana",          3.0f, 2.0f, twoSided: true, mapsKey: "placas_tela"),
         // wool twill (FABRICS["sarga"]): roughness-only denim scan, the tint comes from the skirt's colour
         new MaterialSpec("decor_borde_sarga", 2.5f, 1.4f, twoSided: true),
         new MaterialSpec("decor_sarga",       2.5f, 1.4f, twoSided: true),
@@ -227,14 +241,15 @@ sealed class ArmourImport : AssetPostprocessor
             Debug.LogWarning($"ArmourImport: shader '{LitShaderName}' not found.");
             return;
         }
-        if ((spec.Key.StartsWith(LeatherSets, StringComparison.Ordinal) || spec.Key.StartsWith(BrawlerSets, StringComparison.Ordinal) || spec.Key.StartsWith(KnightSets, StringComparison.Ordinal)) && spec.TwoSided) // sheets whose backs show: their backs' own normals
+        if ((spec.Key.StartsWith(LeatherSets, StringComparison.Ordinal) || spec.Key.StartsWith(BrawlerSets, StringComparison.Ordinal)
+            || spec.Key.StartsWith(KnightSets, StringComparison.Ordinal) || spec.Key.StartsWith(WarriorSets, StringComparison.Ordinal)) && spec.TwoSided) // sheets whose backs show: their backs' own normals
         {
             context.DependsOnSourceAsset(TwoSidedShaderPath);
             shader = AssetDatabase.LoadAssetAtPath<Shader>(TwoSidedShaderPath) ?? shader;
         }
         material.shader = shader;
 
-        string basePath = $"{TexturasRoot}{spec.Key}_base.png";
+        string basePath = $"{TexturasRoot}{spec.BaseKey}_base.png";
         string msPath = $"{TexturasRoot}{spec.MsKey}_ms.png";
         string norPath = $"{TexturasRoot}{spec.NorKey}_nor.png";
 
@@ -279,6 +294,14 @@ sealed class ArmourImport : AssetPostprocessor
         {
             material.SetFloat("_Cull", CullBothSides);
             material.doubleSidedGI = true;
+        }
+        if (spec.AlphaClip > 0f)
+        {
+            material.SetFloat("_AlphaClip", 1f);
+            material.SetFloat("_Cutoff", spec.AlphaClip);
+            material.EnableKeyword("_ALPHATEST_ON");
+            material.SetOverrideTag("RenderType", "TransparentCutout");
+            material.renderQueue = (int)UnityEngine.Rendering.RenderQueue.AlphaTest;
         }
     }
 

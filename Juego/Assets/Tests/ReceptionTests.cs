@@ -96,7 +96,7 @@ namespace AdventurersGuild.Core.Tests
             string json = SaveFormat.Write(SaveFormat.Capture(g));
             var restored = SaveFormat.Restore(SaveFormat.Read(json));
 
-            Assert.AreEqual(69, SaveFormat.Version); // 69: who made a piece of armour, and the shops' own
+            Assert.AreEqual(70, SaveFormat.Version); // 70: DungeonsCompleted
             Assert.AreEqual(2, restored.Adventurers[0].Grudges);
             Assert.AreEqual(0, restored.Adventurers[1].Grudges);
 

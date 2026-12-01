@@ -281,86 +281,191 @@ public static class DisplayText
         "Segundo Paso", "Respiro", "Oportunista", "Sangre Fría", "Espalda con Espalda", "Mula de Carga", "Adrenalina", "Primer Golpe",
     };
     public static string Of(PassiveId p) => CombatPassiveNames[(int)p];
+
+    enum PassiveMeasure { Percent, Seconds, Metres, Flat }
+
+    readonly struct PassiveSpec
+    {
+        public readonly PassiveMeasure Measure;
+        public readonly string Format;
+        public readonly string Sign;
+        public readonly string Suffix;
+
+        public PassiveSpec(PassiveMeasure measure, string format, string sign, string suffix)
+        {
+            Measure = measure;
+            Format = format;
+            Sign = sign;
+            Suffix = suffix;
+        }
+
+        public float Scale => Measure == PassiveMeasure.Percent ? 100f : 1f;
+        public string FormatValue(float rawValue) => Sign + (rawValue * Scale).ToString(Format) + Suffix;
+        public string FormatDelta(float rawDelta, bool perPoint)
+        {
+            string fmt = perPoint && Format == "0" ? "0.#" : Format;
+            string sign = Sign.Length > 0 ? Sign : "+";
+            return sign + (rawDelta * Scale).ToString(fmt) + Suffix;
+        }
+    }
+
+    static PassiveSpec SpecOf(PassiveId p) => p switch
+    {
+        PassiveId.BattleRhythm => new(PassiveMeasure.Seconds, "0.0", "", " s"),
+        PassiveId.CommandVoice or PassiveId.LongDusk or PassiveId.LongBlessing => new(PassiveMeasure.Seconds, "0", "+", " s"),
+        PassiveId.CleanHands => new(PassiveMeasure.Seconds, "0", "\u2212", " s"),
+        PassiveId.DryBlow => new(PassiveMeasure.Seconds, "0.0", "+", " s"),
+        PassiveId.BrawlerMomentum or PassiveId.SilentSteps => new(PassiveMeasure.Seconds, "0.#", "+", " s"),
+        PassiveId.Reflexes => new(PassiveMeasure.Seconds, "0.#", "", " s"),
+        PassiveId.Slip => new(PassiveMeasure.Seconds, "0.00", "+", " s"),
+        PassiveId.Vanish => new(PassiveMeasure.Seconds, "0.##", "", " s"),
+
+        PassiveId.Contagion => new(PassiveMeasure.Metres, "0", "", " m"),
+        PassiveId.Weightless or PassiveId.LongLeap => new(PassiveMeasure.Metres, "0.#", "+", " m"),
+
+        PassiveId.LatentKi => new(PassiveMeasure.Flat, "0", "", " de ki"),
+        PassiveId.Forearms or PassiveId.Counterstep => new(PassiveMeasure.Flat, "0", "+", " ki"),
+        PassiveId.ArcaneEconomy => new(PassiveMeasure.Flat, "0", "+", " maná"),
+
+        PassiveId.TannedHide or PassiveId.BulwarkArm or PassiveId.IronHabit or PassiveId.LooseHand
+            or PassiveId.ShortVolley or PassiveId.AgileTongue or PassiveId.CrimsonDebt or PassiveId.BriefWord
+            or PassiveId.SteadyHands or PassiveId.SereneSpring or PassiveId.SecondStep or PassiveId.ColdBlood
+            or PassiveId.BackToBack or PassiveId.PackMule => new(PassiveMeasure.Percent, "0", "\u2212", " %"),
+
+        PassiveId.SecondWind or PassiveId.QuickHand or PassiveId.ColdMind
+            or PassiveId.Overcharge or PassiveId.ExtraProjectile or PassiveId.OpenChannel => new(PassiveMeasure.Percent, "0", "", " %"),
+
+        _ => new(PassiveMeasure.Percent, "0", "+", " %"),
+    };
+
+    static readonly PassiveSpec IronHabitMoveSpec = new(PassiveMeasure.Percent, "0.#", "+", " %");
+    static readonly PassiveSpec AgileTongueChargeSpec = new(PassiveMeasure.Percent, "0", "+", " %");
+    static readonly PassiveSpec SecondWindHealSpec = new(PassiveMeasure.Percent, "0", "", " %");
+
+    // Short figure (value + unit as written by Describe) at the given 1-based rank; both figures for Values2 passives.
+    public static string PassiveFigure(PassiveId p, int rank)
+    {
+        var d = PassiveCatalog.Of(p);
+        int i = System.Math.Clamp(rank, 1, d.Values.Length) - 1;
+        var spec = SpecOf(p);
+        string primary = spec.FormatValue(d.Values[i]);
+        if (p == PassiveId.SecondWind && d.Values2 != null && i < d.Values2.Length)
+            return $"{primary} / {SecondWindHealSpec.FormatValue(d.Values2[i])}";
+        if (p == PassiveId.IronHabit)
+            return $"{IronHabitMoveSpec.FormatValue(d.Values[i] * PassiveTuning.IronHabitMoveShare)} / {primary}";
+        if (p == PassiveId.AgileTongue)
+            return $"{primary} / {AgileTongueChargeSpec.FormatValue(d.Values[i])}";
+        return primary;
+    }
+
+    // Gain from currentRank (0..Max-1) to nextRank in the same unit as PassiveFigure, optionally divided by point cost.
+    public static string PassiveGainFigure(PassiveId p, int currentRank, int divisor = 1)
+    {
+        var d = PassiveCatalog.Of(p);
+        int nextIndex = System.Math.Clamp(currentRank, 0, d.Values.Length - 1);
+        float prev1 = currentRank > 0 ? d.Values[currentRank - 1] : 0f;
+        float delta1 = (d.Values[nextIndex] - prev1) / System.Math.Max(1, divisor);
+        bool perPoint = divisor > 1;
+        var spec = SpecOf(p);
+
+        if (p == PassiveId.SecondWind && d.Values2 != null && nextIndex < d.Values2.Length)
+        {
+            float prev2 = currentRank > 0 ? d.Values2[currentRank - 1] : 0f;
+            float delta2 = (d.Values2[nextIndex] - prev2) / System.Math.Max(1, divisor);
+            string part1 = spec.FormatDelta(delta1, perPoint);
+            string part2 = SecondWindHealSpec.FormatDelta(delta2, perPoint);
+            return currentRank > 0 && System.Math.Abs(delta1) < 0.0001f ? part2
+                : currentRank > 0 && System.Math.Abs(delta2) < 0.0001f ? part1
+                : $"{part1} / {part2}";
+        }
+        if (p == PassiveId.IronHabit)
+            return $"{IronHabitMoveSpec.FormatDelta(delta1 * PassiveTuning.IronHabitMoveShare, perPoint)} / {spec.FormatDelta(delta1, perPoint)}";
+        if (p == PassiveId.AgileTongue)
+            return $"{spec.FormatDelta(delta1, perPoint)} / {AgileTongueChargeSpec.FormatDelta(delta1, perPoint)}";
+        return spec.FormatDelta(delta1, perPoint);
+    }
+
     // One line with the value at the current rank (rank 1's when none is bought yet).
     public static string Describe(PassiveId p, int rank)
     {
         var d = PassiveCatalog.Of(p);
         int i = System.Math.Max(rank, 1) - 1;
-        float v = d.Values[i] * 100;
+        float raw = d.Values[i];
+        string f = SpecOf(p).FormatValue(raw);
         return p switch
         {
-            PassiveId.AnvilArm => $"+{v:0} % daño de pesados cargados y habilidades pesadas",
-            PassiveId.FeralChain => $"+{v:0} % al siguiente pesado por cada pesado seguido sin esquivar (hasta {PassiveTuning.FeralChainMaxStacks})",
-            PassiveId.BattleRhythm => $"cada golpe básico que acierta quita {d.Values[i]:0.0} s a las esperas",
-            PassiveId.TannedHide => $"−{v:0} % daño recibido mientras atacas",
-            PassiveId.SecondWind => $"con vida ≤ {v:0} %: cura {d.Values2[i] * 100:0} % y +{PassiveTuning.SecondWindVigor:0} vigor (cada {PassiveTuning.SecondWindCooldown:0} s)",
-            PassiveId.Momentum => $"+{v:0} % velocidad corriendo hacia la espalda de un enemigo a {PassiveTuning.MomentumRange:0} m",
-            PassiveId.Steadfast => $"cargando un pesado, los golpes ligeros no te interrumpen pero hacen +{v:0} % daño",
-            PassiveId.GuardBreaker => $"+{v:0} % resistencia que le cuesta a un enemigo bloquear tus pesados",
-            PassiveId.BulwarkArm => $"−{v:0} % resistencia por golpe bloqueado",
-            PassiveId.DeepShield => $"el bloqueo absorbe +{v:0} % más de daño (tope {CombatTuning.MaxBlockReduction * 100:0} %)",
-            PassiveId.Immovable => $"+{v:0} % aplomo contra empujes y derribos",
-            PassiveId.IronHabit => $"con equipo pesado: +{v * PassiveTuning.IronHabitMoveShare:0.#} % velocidad de movimiento y distancia del esquive, y −{v:0} % de lo que el peso alarga el esquive",
-            PassiveId.CommandVoice => $"las provocaciones y Guardia duran +{d.Values[i]:0} s",
-            PassiveId.ShieldEdge => $"tras bloquear un golpe, tu siguiente ataque o habilidad en {PassiveTuning.ShieldEdgeWindow:0} s hace +{v:0} % daño",
-            PassiveId.LivingBulwark => $"con escudo o armadura pesada: +{v:0} % de vida máxima",
-            PassiveId.DryBlow => $"tus aturdimientos duran +{d.Values[i]:0.0} s",
-            PassiveId.DeepBreath => $"+{v:0} % ki ganado de cualquier fuente",
-            PassiveId.LatentKi => $"empiezas cada combate con {d.Values[i]:0} de ki en vez de 0",
-            PassiveId.Forearms => $"parry exitoso: +{d.Values[i]:0} ki extra",
-            PassiveId.StoneKnuckles => $"+{v:0} % daño de golpes básicos",
-            PassiveId.ChargedFist => $"+{v:0} % daño de habilidades mientras tengas {PassiveTuning.ChargedFistKiThreshold:0} o más de ki",
-            PassiveId.BrawlerMomentum => $"los bonos que suben la velocidad de ataque duran +{d.Values[i]:0.#} s",
-            PassiveId.Slip => $"la invulnerabilidad del esquive dura +{d.Values[i]:0.00} s",
-            PassiveId.Counterstep => $"esquivar un ataque en sus últimos {PassiveTuning.CounterstepWindow:0.0} s da +{d.Values[i]:0} ki",
-            PassiveId.SilentSteps => $"el sigilo dura +{d.Values[i]:0.#} s",
-            PassiveId.Advantage => $"+{v:0} % daño en cualquier golpe por la espalda",
-            PassiveId.ColdPulse => $"+{v:0} % daño crítico",
-            PassiveId.VitalPoint => $"+{v:0} % prob. de crítico contra quien no te tiene de blanco (tope {StatTuning.CritCap * 100:0} %)",
-            PassiveId.Reflexes => $"tras esquivar, Celeridad {d.Values[i]:0.#} s",
-            PassiveId.LooseHand => $"−{v:0} % enfriamiento de habilidades de desplazamiento y arrojadas",
-            PassiveId.Vanish => $"matar te da sigilo {d.Values[i]:0.##} s (cada {PassiveTuning.VanishCooldown:0} s)",
-            PassiveId.Weightless => $"con armadura ligera o sin ella, la esquiva recorre +{d.Values[i]:0.#} m",
-            PassiveId.RightDistance => $"+{v:0} % daño de flechas y virotes que aciertan a más de {PassiveTuning.RightDistanceFrom:0} m",
-            PassiveId.QuickHand => $"sobretensar va {v:0} % más rápido",
-            PassiveId.LightQuiver => $"+{v:0} % velocidad de ataque con arco o ballesta",
-            PassiveId.SureStep => $"+{v:0} % velocidad al moverte tensando el arco",
-            PassiveId.AlertFoot => $"tras un paso rápido o un desplazamiento, la siguiente flecha en {PassiveTuning.AlertFootWindow:0} s hace +{v:0} % daño",
-            PassiveId.SwiftFlight => $"+{v:0} % velocidad de flechas y virotes",
-            PassiveId.ShortVolley => $"−{v:0} % enfriamiento de habilidades que sueltan varias flechas",
-            PassiveId.LongLeap => $"+{d.Values[i]:0.#} m al paso rápido y a los desplazamientos de habilidad",
-            PassiveId.Concentration => $"+{v:0} % daño tras {PassiveTuning.ConcentrationDelay:0} s sin recibir un golpe",
-            PassiveId.AgileTongue => $"−{v:0} % casteo de habilidades y +{v:0} % carga de hechizos",
-            PassiveId.ArcaneEconomy => $"si una habilidad acierta {PassiveTuning.ArcaneEconomyMinHits} o más veces, +{d.Values[i]:0} maná (una vez por uso)",
-            PassiveId.LongWave => $"+{v:0} % alcance máximo de habilidades (el radio no cambia)",
-            PassiveId.ColdMind => $"{v:0} % de resistir un ataque que interrumpe el casteo",
-            PassiveId.Overcharge => $"{v:0} % prob. al usar una habilidad de sobrecargarla (+{(PassiveTuning.OverchargeDamage - 1) * 100:0} % daño)",
-            PassiveId.ExtraProjectile => $"{v:0} % prob. de lanzar un proyectil extra en habilidades de proyectil",
-            PassiveId.OpenChannel => $"permite moverse al {v:0} % de velocidad durante el casteo de maná",
-            PassiveId.LingeringShadow => $"las habilidades de zona duran +{v:0} % más",
-            PassiveId.ColdAsh => $"+{v:0} % daño contra objetivos con Maldición o Veneno",
-            PassiveId.Thirst => $"la curación por drenaje es +{v:0} % mayor",
-            PassiveId.FleshAsCoin => $"las habilidades que cuestan vida hacen +{v:0} % daño",
-            PassiveId.CrimsonDebt => $"−{v:0} % costo de vida de las habilidades",
-            PassiveId.DeepCurse => $"la Maldición recorta +{v:0} % más el daño y la curación recibida",
-            PassiveId.LongDusk => $"la Maldición dura +{d.Values[i]:0} s",
-            PassiveId.Contagion => $"al morir un enemigo maldito, la Maldición pasa al más cercano a {d.Values[i]:0} m con su duración restante",
-            PassiveId.WarmHands => $"+{v:0} % curación",
-            PassiveId.BriefWord => $"−{v:0} % preparación de habilidades que curan",
-            PassiveId.Triage => $"curar a un aliado con menos de {PassiveTuning.TriageThreshold * 100:0} % de vida cura +{v:0} % más",
-            PassiveId.LongBlessing => $"Bendición dura +{d.Values[i]:0} s",
-            PassiveId.CleanHands => $"−{d.Values[i]:0} s enfriamiento de habilidades que limpian",
-            PassiveId.SteadyHands => $"−{v:0} % ralentización al preparar una habilidad",
-            PassiveId.SereneSpring => $"−{v:0} % maná en habilidades que curan",
-            PassiveId.SternLight => $"+{v:0} % daño de luz",
-            PassiveId.SecondStep => $"−{v:0} % resistencia del paso rápido",
-            PassiveId.Breather => $"+{v:0} % recuperación de resistencia tras {PassiveTuning.BreatherDelay:0} s sin atacar ni recibir",
-            PassiveId.Opportunist => $"+{v:0} % daño a enemigos derribados o aturdidos",
-            PassiveId.ColdBlood => $"−{v:0} % duración de estados negativos",
-            PassiveId.BackToBack => $"−{v:0} % daño recibido con un aliado a {PassiveTuning.BackToBackRange:0} m",
-            PassiveId.PackMule => $"−{v:0} % de lo que el peso frena al correr",
-            PassiveId.Adrenaline => $"hasta +{v:0} % velocidad cuanto menos vida",
-            PassiveId.FirstStrike => $"+{v:0} % daño del primer golpe a cada enemigo",
+            PassiveId.AnvilArm => $"{f} daño de pesados cargados y habilidades pesadas",
+            PassiveId.FeralChain => $"{f} al siguiente pesado por cada pesado seguido sin esquivar (hasta {PassiveTuning.FeralChainMaxStacks})",
+            PassiveId.BattleRhythm => $"cada golpe básico que acierta quita {f} a las esperas",
+            PassiveId.TannedHide => $"{f} daño recibido mientras atacas",
+            PassiveId.SecondWind => $"con vida ≤ {f}: cura {SecondWindHealSpec.FormatValue(d.Values2[i])} y +{PassiveTuning.SecondWindVigor:0} vigor (cada {PassiveTuning.SecondWindCooldown:0} s)",
+            PassiveId.Momentum => $"{f} velocidad corriendo hacia la espalda de un enemigo a {PassiveTuning.MomentumRange:0} m",
+            PassiveId.Steadfast => $"cargando un pesado, los golpes ligeros no te interrumpen pero hacen {f} daño",
+            PassiveId.GuardBreaker => $"{f} resistencia que le cuesta a un enemigo bloquear tus pesados",
+            PassiveId.BulwarkArm => $"{f} resistencia por golpe bloqueado",
+            PassiveId.DeepShield => $"el bloqueo absorbe {f} más de daño (tope {CombatTuning.MaxBlockReduction * 100:0} %)",
+            PassiveId.Immovable => $"{f} aplomo contra empujes y derribos",
+            PassiveId.IronHabit => $"con equipo pesado: {IronHabitMoveSpec.FormatValue(raw * PassiveTuning.IronHabitMoveShare)} velocidad de movimiento y distancia del esquive, y {f} de lo que el peso alarga el esquive",
+            PassiveId.CommandVoice => $"las provocaciones y Guardia duran {f}",
+            PassiveId.ShieldEdge => $"tras bloquear un golpe, tu siguiente ataque o habilidad en {PassiveTuning.ShieldEdgeWindow:0} s hace {f} daño",
+            PassiveId.LivingBulwark => $"con escudo o armadura pesada: {f} de vida máxima",
+            PassiveId.DryBlow => $"tus aturdimientos duran {f}",
+            PassiveId.DeepBreath => $"{f} ki ganado de cualquier fuente",
+            PassiveId.LatentKi => $"empiezas cada combate con {f} en vez de 0",
+            PassiveId.Forearms => $"parry exitoso: {f} extra",
+            PassiveId.StoneKnuckles => $"{f} daño de golpes básicos",
+            PassiveId.ChargedFist => $"{f} daño de habilidades mientras tengas {PassiveTuning.ChargedFistKiThreshold:0} o más de ki",
+            PassiveId.BrawlerMomentum => $"los bonos que suben la velocidad de ataque duran {f}",
+            PassiveId.Slip => $"la invulnerabilidad del esquive dura {f}",
+            PassiveId.Counterstep => $"esquivar un ataque en sus últimos {PassiveTuning.CounterstepWindow:0.0} s da {f}",
+            PassiveId.SilentSteps => $"el sigilo dura {f}",
+            PassiveId.Advantage => $"{f} daño en cualquier golpe por la espalda",
+            PassiveId.ColdPulse => $"{f} daño crítico",
+            PassiveId.VitalPoint => $"{f} prob. de crítico contra quien no te tiene de blanco (tope {StatTuning.CritCap * 100:0} %)",
+            PassiveId.Reflexes => $"tras esquivar, Celeridad {f}",
+            PassiveId.LooseHand => $"{f} enfriamiento de habilidades de desplazamiento y arrojadas",
+            PassiveId.Vanish => $"matar te da sigilo {f} (cada {PassiveTuning.VanishCooldown:0} s)",
+            PassiveId.Weightless => $"con armadura ligera o sin ella, la esquiva recorre {f}",
+            PassiveId.RightDistance => $"{f} daño de flechas y virotes que aciertan a más de {PassiveTuning.RightDistanceFrom:0} m",
+            PassiveId.QuickHand => $"sobretensar va {f} más rápido",
+            PassiveId.LightQuiver => $"{f} velocidad de ataque con arco o ballesta",
+            PassiveId.SureStep => $"{f} velocidad al moverte tensando el arco",
+            PassiveId.AlertFoot => $"tras un paso rápido o un desplazamiento, la siguiente flecha en {PassiveTuning.AlertFootWindow:0} s hace {f} daño",
+            PassiveId.SwiftFlight => $"{f} velocidad de flechas y virotes",
+            PassiveId.ShortVolley => $"{f} enfriamiento de habilidades que sueltan varias flechas",
+            PassiveId.LongLeap => $"{f} al paso rápido y a los desplazamientos de habilidad",
+            PassiveId.Concentration => $"{f} daño tras {PassiveTuning.ConcentrationDelay:0} s sin recibir un golpe",
+            PassiveId.AgileTongue => $"{f} casteo de habilidades y {AgileTongueChargeSpec.FormatValue(raw)} carga de hechizos",
+            PassiveId.ArcaneEconomy => $"si una habilidad acierta {PassiveTuning.ArcaneEconomyMinHits} o más veces, {f} (una vez por uso)",
+            PassiveId.LongWave => $"{f} alcance máximo de habilidades (el radio no cambia)",
+            PassiveId.ColdMind => $"{f} de resistir un ataque que interrumpe el casteo",
+            PassiveId.Overcharge => $"{f} prob. al usar una habilidad de sobrecargarla (+{(PassiveTuning.OverchargeDamage - 1) * 100:0} % daño)",
+            PassiveId.ExtraProjectile => $"{f} prob. de lanzar un proyectil extra en habilidades de proyectil",
+            PassiveId.OpenChannel => $"permite moverse al {f} de velocidad durante el casteo de maná",
+            PassiveId.LingeringShadow => $"las habilidades de zona duran {f} más",
+            PassiveId.ColdAsh => $"{f} daño contra objetivos con Maldición o Veneno",
+            PassiveId.Thirst => $"la curación por drenaje es {f} mayor",
+            PassiveId.FleshAsCoin => $"las habilidades que cuestan vida hacen {f} daño",
+            PassiveId.CrimsonDebt => $"{f} costo de vida de las habilidades",
+            PassiveId.DeepCurse => $"la Maldición recorta {f} más el daño y la curación recibida",
+            PassiveId.LongDusk => $"la Maldición dura {f}",
+            PassiveId.Contagion => $"al morir un enemigo maldito, la Maldición pasa al más cercano a {f} con su duración restante",
+            PassiveId.WarmHands => $"{f} curación",
+            PassiveId.BriefWord => $"{f} preparación de habilidades que curan",
+            PassiveId.Triage => $"curar a un aliado con menos de {PassiveTuning.TriageThreshold * 100:0} % de vida cura {f} más",
+            PassiveId.LongBlessing => $"Bendición dura {f}",
+            PassiveId.CleanHands => $"{f} enfriamiento de habilidades que limpian",
+            PassiveId.SteadyHands => $"{f} ralentización al preparar una habilidad",
+            PassiveId.SereneSpring => $"{f} maná en habilidades que curan",
+            PassiveId.SternLight => $"{f} daño de luz",
+            PassiveId.SecondStep => $"{f} resistencia del paso rápido",
+            PassiveId.Breather => $"{f} recuperación de resistencia tras {PassiveTuning.BreatherDelay:0} s sin atacar ni recibir",
+            PassiveId.Opportunist => $"{f} daño a enemigos derribados o aturdidos",
+            PassiveId.ColdBlood => $"{f} duración de estados negativos",
+            PassiveId.BackToBack => $"{f} daño recibido con un aliado a {PassiveTuning.BackToBackRange:0} m",
+            PassiveId.PackMule => $"{f} de lo que el peso frena al correr",
+            PassiveId.Adrenaline => $"hasta {f} velocidad cuanto menos vida",
+            PassiveId.FirstStrike => $"{f} daño del primer golpe a cada enemigo",
             _ => "",
         };
     }
@@ -488,4 +593,366 @@ public static class DisplayText
         "pout" => "Puchero",
         _ => id,
     };
+
+    // Detailed Spanish tooltip for one combat passive: current rank description, all 5 ranks with figure and point cost,
+    // gain and per-point efficiency on the next rank, and remaining passive points (or "Al máximo").
+    public static string PassiveTooltip(PassiveId id, int rank, int pointsLeft)
+    {
+        var sb = new System.Text.StringBuilder();
+        sb.Append(Of(id)).Append(" · rango ").Append(rank).Append(" de ").Append(PassiveTuning.Ranks);
+        sb.Append('\n');
+        if (rank <= 0) sb.Append("Sin aprender · ");
+        sb.Append(Describe(id, rank));
+
+        sb.Append("\n");
+        for (int r = 1; r <= PassiveTuning.Ranks; r++)
+        {
+            int cost = PassiveTuning.RankCost[r - 1];
+            string costText = cost == 1 ? "1 pto" : $"{cost} ptos";
+            string line = $"Rango {r}: {PassiveFigure(id, r)} ({costText})";
+            sb.Append('\n');
+            if (r == rank)
+                sb.Append("<color=#FFD76A>▸ ").Append(line).Append("</color>");
+            else
+                sb.Append("  ").Append(line);
+        }
+
+        sb.Append('\n');
+        if (rank >= PassiveTuning.Ranks)
+            sb.Append("Al máximo");
+        else
+        {
+            int cost = PassiveTuning.RankCost[rank];
+            string gain = PassiveGainFigure(id, rank);
+            string costWord = cost == 1 ? "1 pto" : $"{cost} ptos";
+            if (cost > 1)
+                sb.Append("Próximo: ").Append(gain).Append(" (").Append(PassiveGainFigure(id, rank, cost)).Append(" por punto · ").Append(costWord).Append(')');
+            else
+                sb.Append("Próximo: ").Append(gain).Append(" (").Append(costWord).Append(')');
+            sb.Append("\nPuntos disponibles: ").Append(pointsLeft);
+        }
+        return sb.ToString();
+    }
+
+    // Detailed Spanish tooltip for a skill using Core rules: name, blurb, applicable facts with today's weapon and stats,
+    // always-on passives modifying this skill (before -> after), and the resistance/crit disclaimer.
+    public static string SkillTooltip(SkillRecipe r, BossGear gear, StatBlock stats, PassiveCombat passives)
+    {
+        if (r == null) return string.Empty;
+        stats ??= StatBlock.Reference();
+        var loadout = SkillRules.EffectiveLoadout(gear);
+        float ammo = SkillRules.AmmoDamageFactor(loadout, gear);
+        var basic = CombatRules.Light(loadout, 0);
+        var element = r.Pure ? Element.None : r.Element != Element.None ? r.Element : basic.Element;
+        float rangeFactor = passives?.SkillRangeFactor ?? 1f;
+
+        var lines = new System.Collections.Generic.List<string> { Skill(r) };
+        string blurb = SkillBlurb(r);
+        if (!string.IsNullOrWhiteSpace(blurb)) lines.Add(blurb);
+
+        if (r.Has(SkillEffectKind.Damage))
+        {
+            float dmgPct = r.Sum(SkillEffectKind.Damage);
+            float hit = SkillRules.ExpectedHit(loadout, r, stats, passives, ammo);
+            int extraPulses = SkillRules.ZoneExtraHits(r, passives?.ZoneDurationFactor(r) ?? 1f);
+            int totalHits = System.Math.Max(1, r.Hits + extraPulses) * System.Math.Max(1, r.Arrows);
+            string elemNote = element != Element.None ? $" ({DamageOf(element)})" : r.Pure ? " (sin elemento)" : "";
+            string dmgLine = totalHits > 1
+                ? $"Daño: {dmgPct:0.#} % del básico por golpe · {hit:0.#} × {totalHits} = {hit * totalHits:0.#}{elemNote}"
+                : $"Daño: {dmgPct:0.#} % del básico · {hit:0.#}{elemNote}";
+            if (r.Has(SkillEffectKind.BackBonus))
+                dmgLine += $" · +{r.Sum(SkillEffectKind.BackBonus):0.#} % por la espalda";
+            lines.Add(dmgLine);
+            if (r.Has(SkillEffectKind.Drain))
+                lines.Add($"Robo de vida: {r.Sum(SkillEffectKind.Drain) * (passives?.DrainHealFactor ?? 1f):0.#} % del daño");
+        }
+
+        if (r.Has(SkillEffectKind.Heal))
+        {
+            float healPct = r.Sum(SkillEffectKind.Heal);
+            float heal = SkillRules.ExpectedHeal(loadout, r, stats, passives, ammo);
+            int extraPulses = SkillRules.ZoneExtraHits(r, passives?.ZoneDurationFactor(r) ?? 1f);
+            int totalHeals = System.Math.Max(1, r.Hits + extraPulses);
+            lines.Add(totalHeals > 1
+                ? $"Curación: {healPct:0.#} % por pulso · {heal:0.#} × {totalHeals} = {heal * totalHeals:0.#} vida"
+                : $"Curación: {healPct:0.#} % · {heal:0.#} vida");
+        }
+
+        if (SkillRules.Shields(r))
+        {
+            float maxMana = StatRules.MaxMana(stats);
+            float healPower = SkillRules.AlwaysOnHeal(SkillRules.BasePower(loadout, ammo), stats, passives);
+            float pts = SkillRules.BarrierPoints(r, maxMana, healPower);
+            string pct = r.Has(SkillEffectKind.ManaBarrier)
+                ? $"{r.Sum(SkillEffectKind.ManaBarrier):0.#} % del maná máx."
+                : $"{r.Sum(SkillEffectKind.Barrier):0.#} % del poder curativo";
+            lines.Add($"Barrera: {pct} · {pts:0.#} pts ({r.Duration:0.#} s)");
+        }
+
+        if (r.Has(SkillEffectKind.Stun))
+            lines.Add($"Aturde: {r.Sum(SkillEffectKind.Stun) + (passives?.StunBonus ?? 0f):0.##} s");
+        if (r.Has(SkillEffectKind.Slow))
+            lines.Add($"Ralentiza: {r.Sum(SkillEffectKind.Slow):0.##} s");
+
+        foreach (var e in r.Effects)
+        {
+            if (e.Kind == SkillEffectKind.Inflict)
+                lines.Add($"Estado: {Of(e.Status)} ({StatusSeconds(e.Status, passives):0.##} s)");
+            else if (e.Kind == SkillEffectKind.InflictElement)
+            {
+                if (SkillRules.StatusOf(element) is Status es)
+                    lines.Add($"Estado: {Of(es)} ({StatusSeconds(es, passives):0.##} s)");
+                else
+                    lines.Add("Estado: según el elemento del arma");
+            }
+            else if (e.Kind == SkillEffectKind.Grant)
+                lines.Add($"Otorga: {Of(e.Buff)} ({EffectiveBuffSeconds(e, passives):0.#} s)");
+        }
+
+        if (r.Has(SkillEffectKind.Stealth))
+            lines.Add($"Sigilo: {r.Sum(SkillEffectKind.Stealth) + (passives?.StealthBonus ?? 0f):0.#} s");
+        if (r.Has(SkillEffectKind.Provoke))
+        {
+            float baseProv = r.Sum(SkillEffectKind.Provoke) > 0f ? r.Sum(SkillEffectKind.Provoke) : SkillTuning.ProvokeSeconds;
+            lines.Add($"Provoca: {baseProv + (passives?.CommandSeconds ?? 0f):0.#} s");
+        }
+        if (r.Has(SkillEffectKind.Silence)) lines.Add("Interrumpe y silencia");
+        if (r.Has(SkillEffectKind.Cleanse)) lines.Add("Limpia un estado negativo");
+        if (r.Has(SkillEffectKind.GainKi)) lines.Add($"Genera: +{r.Sum(SkillEffectKind.GainKi):0} ki");
+        if (r.Has(SkillEffectKind.Riposte)) lines.Add($"Contragolpe: {r.Sum(SkillEffectKind.Riposte):0.##} s");
+
+        if (r.Has(SkillEffectKind.Push))
+            lines.Add($"Empuje: potencia {r.Sum(SkillEffectKind.Push):0.#}");
+        if (r.Has(SkillEffectKind.ForcedPush))
+            lines.Add($"Empuja: {r.Sum(SkillEffectKind.ForcedPush):0.#} m");
+        if (r.Has(SkillEffectKind.SelfDash))
+        {
+            float rawDash = r.Sum(SkillEffectKind.SelfDash);
+            float effDash = System.Math.Abs(rawDash) + (passives?.DodgeReachBonus ?? 0f);
+            lines.Add($"Desplazamiento: {effDash:0.#} m {(rawDash < 0f ? "hacia atrás" : "hacia adelante")}");
+        }
+
+        string reachLine = FormatSkillReach(r, basic.Reach, rangeFactor);
+        if (reachLine != null) lines.Add(reachLine);
+        if (SkillRules.IsZone(r))
+            lines.Add($"Duración de zona: {SkillRules.ZoneDuration(r, passives?.ZoneDurationFactor(r) ?? 1f):0.#} s");
+
+        string resName = r.Resource == SkillResource.Mana ? "maná" : r.Resource == SkillResource.Ki ? "ki" : "vigor";
+        if (r.Cost > 0f)
+        {
+            float costFactor = CombatRules.SkillCostFactor(loadout, r, passives?.SkillCostFactor(r) ?? 1f);
+            lines.Add($"Costo: {r.Cost * costFactor:0.#} de {resName}");
+        }
+        else if (r.LifeShare <= 0f)
+        {
+            lines.Add("Costo: gratis");
+        }
+
+        if (r.LifeShare > 0f)
+        {
+            float effShare = r.LifeShare * (passives?.SkillLifeCostFactor(r) ?? 1f);
+            bool shieldOrHeavy = loadout.HasShield || loadout.WeightClass == WeightClass.Heavy;
+            float maxHp = StatRules.MaxHealth(stats) * (passives?.MaxHealthFactor(shieldOrHeavy) ?? 1f);
+            lines.Add($"Costo de vida: {effShare * 100f:0.#} % ({maxHp * effShare:0.#} vida)");
+        }
+
+        if (r.Cooldown > 0f)
+        {
+            float effCd = System.Math.Max(0f, r.Cooldown * (passives?.SkillCooldownFactor(r) ?? 1f) - (passives?.SkillCooldownReduction(r) ?? 0f));
+            lines.Add($"Espera: {effCd:0.##} s");
+        }
+
+        if (r.Prep > 0f)
+        {
+            float passivePrep = passives?.SkillPrepFactorFor(r) ?? 1f;
+            float effPrep = r.Prep * CombatRules.SkillPrepFactor(loadout, r, passivePrep);
+            lines.Add($"Casteo: {effPrep:0.##} s");
+        }
+
+        if (passives != null)
+        {
+            var passiveLines = CollectSkillPassiveChanges(r, loadout, element, passives);
+            if (passiveLines.Count > 0)
+            {
+                lines.Add("");
+                lines.Add("Con tus pasivas:");
+                lines.AddRange(passiveLines);
+            }
+        }
+
+        if (r.Has(SkillEffectKind.Damage) || r.Has(SkillEffectKind.Heal))
+            lines.Add("Sin contar resistencia ni críticos");
+
+        return string.Join("\n", lines);
+    }
+
+    static string FormatSkillReach(SkillRecipe r, float weaponReach, float rangeFactor) => r.Shape switch
+    {
+        SkillShape.Melee => r.Has(SkillEffectKind.BlinkBehind)
+            ? $"Alcance: {r.Sum(SkillEffectKind.BlinkBehind) * rangeFactor:0.#} m (salto detrás)"
+            : $"Alcance: {weaponReach:0.#} m (arma)",
+        SkillShape.Cone => $"Alcance: {(r.Range > 0f ? r.Range * rangeFactor : weaponReach):0.#} m · cono {r.Angle:0}°",
+        SkillShape.Area => $"Radio: {(r.Range > 0f ? r.Range * rangeFactor : weaponReach):0.#} m",
+        SkillShape.Ground => $"Alcance: {r.Range * rangeFactor:0.#} m · radio {r.Radius:0.#} m",
+        SkillShape.Line => $"Alcance: {r.Range * rangeFactor:0.#} m · ancho {r.Radius * 2f:0.#} m",
+        SkillShape.Shot => r.Angle > 0f ? $"Alcance: {r.Range * rangeFactor:0.#} m · abanico {r.Angle:0}°" : $"Alcance: {r.Range * rangeFactor:0.#} m",
+        SkillShape.Ally => r.Radius > 0f ? $"Alcance: {r.Range * rangeFactor:0.#} m · radio {r.Radius:0.#} m" : $"Alcance: {r.Range * rangeFactor:0.#} m",
+        _ => r.Range > 0f ? $"Alcance: {r.Range * rangeFactor:0.#} m" : null,
+    };
+
+    static float StatusSeconds(Status s, PassiveCombat p) => s switch
+    {
+        Status.Burn => CombatTuning.BurnTime,
+        Status.Poison => CombatTuning.PoisonTime,
+        Status.Bleed => CombatTuning.BleedTime,
+        Status.Chill => CombatTuning.ChillTime,
+        Status.Shock => CombatTuning.ShockTime,
+        Status.Curse => CombatTuning.CurseTime + (p?.CurseDurationBonus ?? 0f),
+        _ => 0f,
+    };
+
+    static float EffectiveBuffSeconds(SkillEffect e, PassiveCombat p)
+    {
+        float baseSec = e.Value > 0f ? e.Value : BuffSet.DefaultDuration(e.Buff);
+        if (p == null) return baseSec;
+        return baseSec
+            + (e.Buff == Buff.Guard ? p.CommandSeconds : 0f)
+            + (e.Buff == Buff.Bless ? p.BlessBonus : 0f)
+            + p.AttackSpeedBuffBonus(e.Buff);
+    }
+
+    static bool HasStatus(SkillRecipe r, Status s, Element element)
+    {
+        foreach (var e in r.Effects)
+        {
+            if (e.Kind == SkillEffectKind.Inflict && e.Status == s) return true;
+            if (e.Kind == SkillEffectKind.InflictElement && SkillRules.StatusOf(element) == s) return true;
+        }
+        return false;
+    }
+
+    static bool TryGetGrantDuration(SkillRecipe r, Buff b, out float baseSec)
+    {
+        foreach (var e in r.Effects)
+        {
+            if (e.Kind == SkillEffectKind.Grant && e.Buff == b)
+            {
+                baseSec = e.Value > 0f ? e.Value : BuffSet.DefaultDuration(b);
+                return true;
+            }
+        }
+        baseSec = 0f;
+        return false;
+    }
+
+    // Collects before -> after lines only for always-on passives currently altering this recipe (never fight-moment conditionals).
+    static System.Collections.Generic.List<string> CollectSkillPassiveChanges(SkillRecipe r, Loadout loadout, Element element, PassiveCombat p)
+    {
+        var list = new System.Collections.Generic.List<string>();
+        var b = p.Build;
+
+        if (r.Has(SkillEffectKind.Damage) && SkillRules.IsHeavy(r) && p.HeavySkillFactor > 1f)
+            list.Add($"· {Of(PassiveId.AnvilArm)}: factor de daño ×1 → ×{p.HeavySkillFactor:0.##}");
+        if (r.Has(SkillEffectKind.Damage) && SkillRules.CostsLife(r) && p.LifeCostSkillDamageFactor(r) > 1f)
+            list.Add($"· {Of(PassiveId.FleshAsCoin)}: factor de daño ×1 → ×{p.LifeCostSkillDamageFactor(r):0.##}");
+        if (r.Has(SkillEffectKind.Damage) && element == Element.Light && p.ElementDamageFactor(Element.Light) > 1f)
+            list.Add($"· {Of(PassiveId.SternLight)}: daño luz ×1 → ×{p.ElementDamageFactor(Element.Light):0.##}");
+
+        if (r.Cooldown > 0f)
+        {
+            if (b.Value(PassiveId.LooseHand) > 0f && (SkillRules.IsDisplacement(r) || r.Thrown))
+                list.Add($"· {Of(PassiveId.LooseHand)}: espera {r.Cooldown:0.##} s → {r.Cooldown * (1f - b.Value(PassiveId.LooseHand)):0.##} s");
+            if (b.Value(PassiveId.ShortVolley) > 0f && !SkillRules.IsMagic(r) && r.Shape is SkillShape.Shot or SkillShape.Ground && (r.Arrows > 1 || r.Hits > 1))
+                list.Add($"· {Of(PassiveId.ShortVolley)}: espera {r.Cooldown:0.##} s → {r.Cooldown * (1f - b.Value(PassiveId.ShortVolley)):0.##} s");
+            if (SkillRules.Cleanses(r) && p.SkillCooldownReduction(r) > 0f)
+            {
+                float before = r.Cooldown * p.SkillCooldownFactor(r);
+                float after = System.Math.Max(0f, before - p.SkillCooldownReduction(r));
+                list.Add($"· {Of(PassiveId.CleanHands)}: espera {before:0.##} s → {after:0.##} s");
+            }
+        }
+
+        if (r.Prep > 0f)
+        {
+            float basePrep = r.Prep * CombatRules.SkillPrepFactor(loadout, r, 1f);
+            if (b.Value(PassiveId.AgileTongue) > 0f)
+                list.Add($"· {Of(PassiveId.AgileTongue)}: casteo {basePrep:0.##} s → {basePrep * p.SkillPrepFactor:0.##} s");
+            if (SkillRules.Heals(r) && b.Value(PassiveId.BriefWord) > 0f)
+            {
+                float beforeWord = basePrep * p.SkillPrepFactor;
+                list.Add($"· {Of(PassiveId.BriefWord)}: casteo {beforeWord:0.##} s → {beforeWord * (1f - b.Value(PassiveId.BriefWord)):0.##} s");
+            }
+            if (SkillRules.IsMagic(r) && p.OpenChannelFactor > 0f)
+                list.Add($"· {Of(PassiveId.OpenChannel)}: movimiento al castear 0 % → {p.OpenChannelFactor * 100f:0} %");
+            if (b.Value(PassiveId.SteadyHands) > 0f)
+                list.Add($"· {Of(PassiveId.SteadyHands)}: ralentización al preparar 100 % → {(1f - b.Value(PassiveId.SteadyHands)) * 100f:0} %");
+            if (b.Value(PassiveId.ColdMind) > 0f)
+                list.Add($"· {Of(PassiveId.ColdMind)}: resistir interrupción 0 % → {b.Value(PassiveId.ColdMind) * 100f:0} %");
+        }
+
+        if (r.Cost > 0f && SkillRules.Heals(r) && SkillRules.IsMagic(r) && p.SkillCostFactor(r) < 1f)
+        {
+            float before = r.Cost * CombatRules.SkillCostFactor(loadout, r, 1f);
+            float after = r.Cost * CombatRules.SkillCostFactor(loadout, r, p.SkillCostFactor(r));
+            list.Add($"· {Of(PassiveId.SereneSpring)}: costo {before:0.#} → {after:0.#} maná");
+        }
+
+        if (r.LifeShare > 0f && p.SkillLifeCostFactor(r) < 1f)
+            list.Add($"· {Of(PassiveId.CrimsonDebt)}: costo de vida {r.LifeShare * 100f:0.#} % → {r.LifeShare * p.SkillLifeCostFactor(r) * 100f:0.#} %");
+
+        if (r.Range > 0f && r.Shape != SkillShape.Self && p.SkillRangeFactor > 1f)
+            list.Add($"· {Of(PassiveId.LongWave)}: alcance {r.Range:0.#} m → {r.Range * p.SkillRangeFactor:0.#} m");
+
+        if (SkillRules.IsZone(r) && p.ZoneDurationFactor(r) > 1f)
+        {
+            float beforeDur = SkillRules.ZoneDuration(r, 1f);
+            float afterDur = SkillRules.ZoneDuration(r, p.ZoneDurationFactor(r));
+            int extraHits = SkillRules.ZoneExtraHits(r, p.ZoneDurationFactor(r));
+            string extra = extraHits > 0 ? $" (+{extraHits} pulsos)" : "";
+            list.Add($"· {Of(PassiveId.LingeringShadow)}: zona {beforeDur:0.#} s → {afterDur:0.#} s{extra}");
+        }
+
+        if ((SkillRules.Heals(r) || r.Has(SkillEffectKind.Barrier)) && p.HealFactor > 1f)
+            list.Add($"· {Of(PassiveId.WarmHands)}: curación ×1 → ×{p.HealFactor:0.##}");
+        if (r.Has(SkillEffectKind.Drain) && p.DrainHealFactor > 1f)
+            list.Add($"· {Of(PassiveId.Thirst)}: robo de vida {r.Sum(SkillEffectKind.Drain):0.#} % → {r.Sum(SkillEffectKind.Drain) * p.DrainHealFactor:0.#} %");
+        if (r.Has(SkillEffectKind.Stun) && p.StunBonus > 0f)
+            list.Add($"· {Of(PassiveId.DryBlow)}: aturdimiento {r.Sum(SkillEffectKind.Stun):0.##} s → {r.Sum(SkillEffectKind.Stun) + p.StunBonus:0.##} s");
+        if (r.Has(SkillEffectKind.Stealth) && p.StealthBonus > 0f)
+            list.Add($"· {Of(PassiveId.SilentSteps)}: sigilo {r.Sum(SkillEffectKind.Stealth):0.#} s → {r.Sum(SkillEffectKind.Stealth) + p.StealthBonus:0.#} s");
+
+        if (p.CommandSeconds > 0f)
+        {
+            if (r.Has(SkillEffectKind.Provoke))
+            {
+                float bProv = r.Sum(SkillEffectKind.Provoke) > 0f ? r.Sum(SkillEffectKind.Provoke) : SkillTuning.ProvokeSeconds;
+                list.Add($"· {Of(PassiveId.CommandVoice)}: provocación {bProv:0.#} s → {bProv + p.CommandSeconds:0.#} s");
+            }
+            else if (TryGetGrantDuration(r, Buff.Guard, out float gSec))
+                list.Add($"· {Of(PassiveId.CommandVoice)}: Guardia {gSec:0.#} s → {gSec + p.CommandSeconds:0.#} s");
+        }
+        if (p.BlessBonus > 0f && TryGetGrantDuration(r, Buff.Bless, out float blSec))
+            list.Add($"· {Of(PassiveId.LongBlessing)}: Bendición {blSec:0.#} s → {blSec + p.BlessBonus:0.#} s");
+        if (b.Value(PassiveId.BrawlerMomentum) > 0f)
+        {
+            if (TryGetGrantDuration(r, Buff.Haste, out float hSec))
+                list.Add($"· {Of(PassiveId.BrawlerMomentum)}: {Of(Buff.Haste)} {hSec:0.#} s → {hSec + p.AttackSpeedBuffBonus(Buff.Haste):0.#} s");
+            if (TryGetGrantDuration(r, Buff.Flurry, out float fSec))
+                list.Add($"· {Of(PassiveId.BrawlerMomentum)}: {Of(Buff.Flurry)} {fSec:0.#} s → {fSec + p.AttackSpeedBuffBonus(Buff.Flurry):0.#} s");
+        }
+
+        if (r.Has(SkillEffectKind.SelfDash) && p.DodgeReachBonus > 0f)
+        {
+            float d = System.Math.Abs(r.Sum(SkillEffectKind.SelfDash));
+            list.Add($"· {Of(PassiveId.LongLeap)}: desplazamiento {d:0.#} m → {d + p.DodgeReachBonus:0.#} m");
+        }
+        if (HasStatus(r, Status.Curse, element))
+        {
+            if (p.CurseDurationBonus > 0f)
+                list.Add($"· {Of(PassiveId.LongDusk)}: Maldición {CombatTuning.CurseTime:0.#} s → {CombatTuning.CurseTime + p.CurseDurationBonus:0.#} s");
+            if (p.CurseStrengthBonus > 0f)
+                list.Add($"· {Of(PassiveId.DeepCurse)}: recorte de Maldición {(1f - CombatTuning.CurseDamageFactor) * 100f:0} % → {(1f - CombatTuning.CurseDamageFactor + p.CurseStrengthBonus) * 100f:0} %");
+        }
+        return list;
+    }
 }

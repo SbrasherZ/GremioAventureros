@@ -575,6 +575,7 @@ public partial class GuildBootstrap : MonoBehaviour
         CloseBossMenu();
         CloseStorageMenu();
         CloseShowcaseMenu();
+        CloseHoloImmediate();
         CloseInventoryMenu();
         CloseShopMenu();
         CloseContractsMenu();
@@ -658,6 +659,7 @@ public partial class GuildBootstrap : MonoBehaviour
     {
         if (showMainMenu || showCreator || showKingdomMenu)
         {
+            CloseHoloImmediate();
             CancelPlayerCooking();
             var menuKeys = Keyboard.current;
             if (showCreator)
@@ -684,7 +686,8 @@ public partial class GuildBootstrap : MonoBehaviour
             simDt = 0f;
         }
 
-        RestoreEyeCamera(); // LateUpdate may have moved it behind the body for third person
+        RestoreEyeCamera(); // LateUpdate may have moved it behind the body for third person or toward the holo menu
+        TickHoloMenu();
         guild.BossAtShop = BossRole && AtShopCounter;
         SyncCounterApproval();
         AdvanceDay(simDt);
@@ -740,6 +743,7 @@ public partial class GuildBootstrap : MonoBehaviour
         QuickBarUpdate(keyboard);
         if (keyboard.kKey.wasPressedThisFrame) // to the combat arena; the guild is saved and boots again from it on the way back
         {
+            CloseHoloImmediate();
             CancelPlayerCooking();
             Save();
             ArenaBootstrap.BossGear = guild.PlayerGear;

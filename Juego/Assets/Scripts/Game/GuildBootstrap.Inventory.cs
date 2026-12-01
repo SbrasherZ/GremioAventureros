@@ -57,7 +57,7 @@ public partial class GuildBootstrap
     const float InventoryErrorLineHeight = 18f;
     const float InventorySelectionBorder = 2f;
     const float InventoryTooltipWidth = 320f;
-    const float InventoryTextTooltipWidth = 270f;
+    const float InventoryTextTooltipWidth = 420f;
     const float InventoryTooltipPadding = 10f;
     const float InventoryTooltipOffset = 14f;
     const float InventoryTooltipBorder = 2.5f;
@@ -100,7 +100,12 @@ public partial class GuildBootstrap
     static readonly string[] InventoryModeNames = { "Combate", "Civil" };
     static readonly string[] InventorySidesLabels = { "Ambas", "Izq.", "Der." }; // the numbers of StockingSides
     static readonly string[] InventoryTuckLabels = { "Afuera", "Dentro" }; // BossGear.TopTuckedIn false, true
-    static readonly string[] InventoryPageLabels = { "Personaje", "Atributos", "Habilidades", "Expresividad", "Clan", "Casa", "Montura", "Mascota" };
+    static readonly InventoryPage[] InventoryTabOrder =
+    {
+        InventoryPage.State, InventoryPage.Character, InventoryPage.Stats, InventoryPage.Skills,
+        InventoryPage.Expression, InventoryPage.Clan, InventoryPage.House, InventoryPage.Mount, InventoryPage.Pet,
+    };
+    static readonly string[] InventoryPageLabels = { "Estado", "Inventario", "Atributos", "Habilidades", "Expresividad", "Clan", "Casa", "Montura", "Mascota" };
     static readonly GearSlot[] InventoryGearSlots = { GearSlot.Head, GearSlot.Chest, GearSlot.Hands, GearSlot.Legs, GearSlot.Feet };
     // Accessory slots have no item kinds yet; shown disabled as placeholders with their note in the hover tooltip.
     static readonly string[] InventoryAccessorySlotNames = { "Anillo", "Anillo", "Amuleto", "Capa", "Accesorio" };
@@ -120,7 +125,7 @@ public partial class GuildBootstrap
         ("piel_lobo", 3),
     };
 
-    enum InventoryPage { Character, Stats, Skills, Expression, Clan, House, Mount, Pet }
+    enum InventoryPage { Character, Stats, Skills, Expression, Clan, House, Mount, Pet, State }
     enum InventoryInfoField { Name, Nickname, Rank, City, LevelAndClass }
     enum InventoryClickKind { None, Backpack, ArmourSlot, CivilSlot, MainHand, OffHand }
 
@@ -129,8 +134,12 @@ public partial class GuildBootstrap
 
     InventoryPage inventoryPage = InventoryPage.Character;
     int selectedBackpackIndex = -1;
-    // Internal test hook: when >= 0, forces the item tooltip to show for that backpack cell at its centre.
+    // Internal test hooks: force item, passive or skill tooltips to show cleanly for screenshot/PlayMode tests.
     int inventoryForcedHover = -1;
+    int inventoryForcedPassiveHover = -1;
+    int inventoryForcedSkillHover = -1;
+    public string LastHoveredTextTooltipForTest { get; private set; }
+    int stateSkillPickerSlot = -1;
     float inventoryErrorUntil;
     string inventoryErrorText;
     float inventoryLastClickTime = -10f;
@@ -152,18 +161,29 @@ public partial class GuildBootstrap
 
     bool InventoryMenuOpen(Keyboard keyboard)
     {
+        bool tabPressed = keyboard.tabKey.wasPressedThisFrame;
+        bool escPressed = keyboard.escapeKey.wasPressedThisFrame;
         if (showInventoryMenu)
         {
-            if (keyboard.tabKey.wasPressedThisFrame || keyboard.escapeKey.wasPressedThisFrame)
+            if (tabPressed || escPressed)
+            {
+                if (holoState == HoloState.Opening)
+                {
+                    BeginHoloClosing(HoloCancelSeconds);
+                    CloseInventoryMenu();
+                    return escPressed; // TAB hands control back this frame; Esc stays consumed so pause does not open
+                }
                 CloseInventoryMenu();
+            }
             return true;
         }
 
         if (guild != null && !building && !counterMode && !(BossRole && AtCounterFacing) && !(AtCounter && HasCounterRequest)
             && openShop == null && !showContractsMenu && !showShowcaseMenu
-            && keyboard.tabKey.wasPressedThisFrame)
+            && tabPressed)
         {
             OpenInventoryMenu();
+            BeginHoloOpening();
             return true;
         }
         return false;
@@ -175,6 +195,9 @@ public partial class GuildBootstrap
         showInventoryMenu = true;
         inventoryPage = InventoryPage.Character;
         selectedBackpackIndex = -1;
+        stateSkillPickerSlot = -1;
+        inventoryForcedPassiveHover = -1;
+        inventoryForcedSkillHover = -1;
         inventoryErrorUntil = 0f;
         inventoryLastClickTime = -10f;
         inventoryLastClickKind = InventoryClickKind.None;
@@ -187,6 +210,7 @@ public partial class GuildBootstrap
         InventoryPreviewOpen();
         InventoryHouseOpen();
         SyncInventoryCameras();
+        RefreshBossHoloPanel();
         inventoryPreviewDirty = true;
     }
 
@@ -196,9 +220,14 @@ public partial class GuildBootstrap
         showInventoryMenu = false;
         selectedBackpackIndex = -1;
         inventoryForcedHover = -1;
+        inventoryForcedPassiveHover = -1;
+        inventoryForcedSkillHover = -1;
+        LastHoveredTextTooltipForTest = null;
+        stateSkillPickerSlot = -1;
         InventoryPreviewClose();
         InventoryHouseClose();
         Cursor.lockState = chatOpen ? CursorLockMode.None : CursorLockMode.Locked;
+        OnInventoryMenuClosed();
     }
 
     void SyncInventoryCameras()
@@ -347,7 +376,7 @@ public partial class GuildBootstrap
             fontSize = tipBodySize,
             alignment = TextAnchor.UpperLeft,
             wordWrap = true,
-            richText = false,
+            richText = true,
             padding = new RectOffset(0, 0, 0, 0),
             margin = new RectOffset(0, 0, 0, 0),
         };
@@ -469,7 +498,7 @@ public partial class GuildBootstrap
     // - Nickname (Apodo): adventurer nickname (docs/borradores/rol_e_identidad.md).
     // - Rank (Rango): adventurer rank.
     // - City (Ciudad): city name the Boss gives, or where their tent, house or plot is, or where they first logged in.
-    // - LevelAndClass (Nivel y clase): Boss level and class do not exist yet.
+    // - LevelAndClass (Nivel y clase): current Boss class and level.
     string InventoryInfoValue(InventoryInfoField field)
     {
         switch (field)
@@ -483,7 +512,7 @@ public partial class GuildBootstrap
             case InventoryInfoField.City:
                 return null; // shortcut: no data source yet
             case InventoryInfoField.LevelAndClass:
-                return null; // shortcut: no data source yet
+                return BossClassAndLevelLine();
             default:
                 return null;
         }
@@ -492,9 +521,95 @@ public partial class GuildBootstrap
     static bool IsPlaceholderInventoryPage(InventoryPage page) =>
         page == InventoryPage.Clan || page == InventoryPage.Mount || page == InventoryPage.Pet;
 
+    Rect InventoryAreaRect()
+    {
+        float s = UiTheme.Scale;
+        float width = Mathf.Min(Mathf.Round(InventoryMenuWidth * s), Screen.width - InventoryScreenMargin);
+        // Between the sign at the top and the item bar at the bottom (items are dragged from here onto it): at 1280x720 the
+        // window covered both.
+        float gap = Mathf.Round(InventoryHudGap * s);
+        float top = (topHudBottomY > 0f ? topHudBottomY : InventoryScreenMargin * 0.5f) + gap;
+        float bottom = QuickBarHud.Bounds(false).y - gap;
+        float height = Mathf.Min(Mathf.Round(InventoryMenuHeight * s), bottom - top);
+        return new Rect((Screen.width - width) * 0.5f, top + (bottom - top - height) * 0.5f, width, height);
+    }
+
+    internal bool SpendPlayerStat(Stat stat)
+    {
+        if (guild?.PlayerStats == null || !guild.PlayerStats.Spend(stat)) return false;
+        RefreshBossHoloPanel();
+        return true;
+    }
+
+    public bool RaisePlayerPassive(PassiveId id)
+    {
+        var build = guild?.PlayerPassives;
+        if (build == null || !build.CanRaise(id) || !build.Raise(id)) return false;
+        Save();
+        RefreshBossHoloPanel();
+        return true;
+    }
+
+    public bool StateSkillPickerOpen => stateSkillPickerSlot >= 0;
+
+    public void OpenStateSkillPickerForTest(int slotIndex)
+    {
+        if (slotIndex >= 0 && slotIndex < HoloPanelLayout.SkillSlotCount)
+            stateSkillPickerSlot = slotIndex;
+    }
+
+    public int StateSkillPickerOptionCount() => CollectStateSkillPickerOptions().Count;
+
+    public bool ChooseFirstPickerOptionForTest()
+    {
+        var opts = CollectStateSkillPickerOptions();
+        if (opts.Count == 0 || !ChoosePlayerSkill(opts[0].Id)) return false;
+        stateSkillPickerSlot = -1;
+        return true;
+    }
+
+    public void SelectInventoryPageForTest(string pageName)
+    {
+        if (Enum.TryParse<InventoryPage>(pageName, out var page))
+            SelectInventoryPage(page);
+    }
+
+    void SelectInventoryPage(InventoryPage page)
+    {
+        if (inventoryPage == page) return;
+        inventoryPage = page;
+        stateSkillPickerSlot = -1;
+        inventoryForcedPassiveHover = -1;
+        inventoryForcedSkillHover = -1;
+        SyncInventoryCameras();
+        RefreshBossHoloPanel();
+    }
+
+    float InventoryStateTabReservePx()
+    {
+        float s = UiTheme.Scale;
+        int padBot = pauseBoxStyle != null ? pauseBoxStyle.padding.bottom : Mathf.RoundToInt(14f * s);
+        return Mathf.Round((InventoryTabBarHeight + InventoryRowGap * 2.8f) * s) + padBot;
+    }
+
+    System.Collections.Generic.List<SkillRecipe> CollectStateSkillPickerOptions()
+    {
+        var options = new System.Collections.Generic.List<SkillRecipe>();
+        if (guild == null || guild.ClassPending || guild.PendingSkillChoices <= 0) return options;
+        foreach (var opt in SkillChoice.Options(guild.PlayerClass))
+        {
+            if (!guild.PlayerSkillPicks.Contains(opt.Id))
+                options.Add(opt);
+        }
+        return options;
+    }
+
     void DrawInventoryMenu()
     {
         if (!showInventoryMenu || guild == null) return;
+        float holoAlpha = HoloImguiAlpha;
+        if (holoAlpha <= 0f) return;
+
         EnsureInventoryStyles();
         SyncInventoryCameras();
         RebuildInventoryStats();
@@ -507,17 +622,12 @@ public partial class GuildBootstrap
         }
 
         float s = UiTheme.Scale;
-        float width = Mathf.Min(Mathf.Round(InventoryMenuWidth * s), Screen.width - InventoryScreenMargin);
-        // Between the sign at the top and the item bar at the bottom (items are dragged from here onto it): at 1280x720 the
-        // window covered both.
-        float gap = Mathf.Round(InventoryHudGap * s);
-        float top = (topHudBottomY > 0f ? topHudBottomY : InventoryScreenMargin * 0.5f) + gap;
-        float bottom = QuickBarHud.Bounds(false).y - gap;
-        float height = Mathf.Min(Mathf.Round(InventoryMenuHeight * s), bottom - top);
-        var area = new Rect((Screen.width - width) * 0.5f, top + (bottom - top - height) * 0.5f, width, height);
+        var area = InventoryAreaRect();
         inventoryArea = area;
 
-        GUI.Box(area, GUIContent.none, pauseBoxStyle);
+        bool use3DPanel = holoState != HoloState.Closed && holoPanel != null;
+        bool isStatePage = inventoryPage == InventoryPage.State;
+        float windowAlpha = isStatePage ? (use3DPanel ? 0f : 1f) : HoloWindowAlpha;
 
         var pad = pauseBoxStyle.padding;
         float innerX = area.x + pad.left;
@@ -530,9 +640,6 @@ public partial class GuildBootstrap
         float sectionGap = Mathf.Round(InventorySectionGap * s);
         float rowGap = Mathf.Round(InventoryRowGap * s);
 
-        string title = InventoryInfoValue(InventoryInfoField.Name);
-        GUI.Label(new Rect(innerX, innerY, innerW, titleH), title, pauseTitleStyle);
-
         float bodyY = innerY + titleH + rowGap;
         float bottomY = innerY + innerH - tabBarH;
         float bodyH = Mathf.Max(0f, bottomY - rowGap - bodyY);
@@ -543,8 +650,10 @@ public partial class GuildBootstrap
         float leftX = innerX;
         float rightX = leftX + leftW + sectionGap;
 
-        var leftRect = new Rect(leftX, bodyY, leftW, bodyH);
-        var rightRect = new Rect(rightX, bodyY, rightW, bodyH);
+        float rightBarW = Mathf.Min(innerW * 0.4f, Mathf.Round((BossCloseButtonWidth + 165f) * s));
+        float tabsW = Mathf.Max(leftW, innerW - rightBarW - sectionGap);
+        var tabsRect = new Rect(leftX, bottomY, tabsW, tabBarH);
+        var rightBarRect = new Rect(innerX + innerW - rightBarW, bottomY, rightBarW, tabBarH);
 
         Vector2 mousePos = Event.current != null ? Event.current.mousePosition : new Vector2(-1f, -1f);
         Vector2 hoveredTipPos = mousePos;
@@ -552,48 +661,342 @@ public partial class GuildBootstrap
         bool hoveredFromBackpack = false;
         string hoveredTextTip = null;
 
-        switch (inventoryPage)
+        Color prevGuiColor = GUI.color;
+        try
         {
-            case InventoryPage.Character:
-                DrawInventoryCharacterPage(leftRect, gear, mousePos, ref hoveredItem, ref hoveredTextTip);
-                break;
-            case InventoryPage.Stats:
-                DrawInventoryStatsPage(leftRect, mousePos, ref hoveredTextTip);
-                break;
-            case InventoryPage.Skills:
-                DrawInventorySkillsPage(new Rect(leftX, bodyY, innerW, bodyH));
-                break;
-            case InventoryPage.Expression:
-                DrawInventoryExpressionPage(leftRect);
-                break;
-            case InventoryPage.House:
-                DrawInventoryHousePage(leftRect);
-                break;
-            case InventoryPage.Clan:
-                DrawInventoryComingSoonPage(leftRect, "Aquí verás el clan al que pertenezcas");
-                break;
-            case InventoryPage.Mount:
-                DrawInventoryComingSoonPage(leftRect, "Aquí verás tu montura");
-                break;
-            case InventoryPage.Pet:
-                DrawInventoryComingSoonPage(leftRect, "Aquí verás tu mascota");
-                break;
+            if (isStatePage && use3DPanel)
+            {
+                GUI.color = new Color(prevGuiColor.r, prevGuiColor.g, prevGuiColor.b, prevGuiColor.a * holoAlpha);
+                var data = BossHoloData();
+                DrawInventoryStateInteractive(area, plainFallback: false, data, mousePos, ref hoveredTextTip, ref hoveredTipPos);
+                DrawInventoryBottomBar(tabsRect, rightBarRect);
+                if (stateSkillPickerSlot >= 0)
+                    DrawStateSkillPicker(area, mousePos, ref hoveredTextTip, ref hoveredTipPos);
+            }
+            else
+            {
+                float pageAlpha = holoAlpha * windowAlpha;
+                if (pageAlpha > 0.002f)
+                {
+                    GUI.color = new Color(prevGuiColor.r, prevGuiColor.g, prevGuiColor.b, prevGuiColor.a * pageAlpha);
+                    GUI.Box(area, GUIContent.none, pauseBoxStyle);
+
+                    var leftRect = new Rect(leftX, bodyY, leftW, bodyH);
+                    var rightRect = new Rect(rightX, bodyY, rightW, bodyH);
+
+                    if (!isStatePage)
+                    {
+                        string title = InventoryInfoValue(InventoryInfoField.Name);
+                        GUI.Label(new Rect(innerX, innerY, innerW, titleH), title, pauseTitleStyle);
+                    }
+
+                    switch (inventoryPage)
+                    {
+                        case InventoryPage.Character:
+                            DrawInventoryCharacterPage(leftRect, gear, mousePos, ref hoveredItem, ref hoveredTextTip);
+                            break;
+                        case InventoryPage.Stats:
+                            DrawInventoryStatsPage(leftRect, mousePos, ref hoveredTextTip);
+                            break;
+                        case InventoryPage.Skills:
+                            DrawInventorySkillsPage(new Rect(leftX, bodyY, innerW, bodyH), mousePos, ref hoveredTextTip);
+                            break;
+                        case InventoryPage.Expression:
+                            DrawInventoryExpressionPage(leftRect);
+                            break;
+                        case InventoryPage.House:
+                            DrawInventoryHousePage(leftRect);
+                            break;
+                        case InventoryPage.Clan:
+                            DrawInventoryComingSoonPage(leftRect, "Aquí verás el clan al que pertenezcas");
+                            break;
+                        case InventoryPage.Mount:
+                            DrawInventoryComingSoonPage(leftRect, "Aquí verás tu montura");
+                            break;
+                        case InventoryPage.Pet:
+                            DrawInventoryComingSoonPage(leftRect, "Aquí verás tu mascota");
+                            break;
+                        case InventoryPage.State:
+                            DrawInventoryStateInteractive(area, plainFallback: true, BossHoloData(), mousePos, ref hoveredTextTip, ref hoveredTipPos);
+                            break;
+                    }
+
+                    if (inventoryPage != InventoryPage.Skills && inventoryPage != InventoryPage.State)
+                        DrawInventoryBackpackColumn(rightRect, gear, mousePos, ref hoveredItem, ref hoveredFromBackpack, ref hoveredTipPos);
+
+                    UiTheme.Corners(area);
+                }
+
+                GUI.color = new Color(prevGuiColor.r, prevGuiColor.g, prevGuiColor.b, prevGuiColor.a * holoAlpha);
+                DrawInventoryBottomBar(tabsRect, rightBarRect);
+                if (isStatePage && stateSkillPickerSlot >= 0)
+                    DrawStateSkillPicker(area, mousePos, ref hoveredTextTip, ref hoveredTipPos);
+            }
+
+            if (Event.current != null && Event.current.type == EventType.Repaint)
+                LastHoveredTextTooltipForTest = hoveredTextTip;
+
+            // Tooltips render last so they always stay on top of the window, picker, and corner accents.
+            GUI.color = new Color(prevGuiColor.r, prevGuiColor.g, prevGuiColor.b, prevGuiColor.a * holoAlpha);
+            if (hoveredItem != null)
+                DrawInventoryItemTooltip(hoveredItem, hoveredFromBackpack, gear, hoveredTipPos);
+            else if (!string.IsNullOrEmpty(hoveredTextTip))
+                DrawInventoryTextTooltip(hoveredTextTip, hoveredTipPos);
+        }
+        finally
+        {
+            GUI.color = prevGuiColor;
+        }
+    }
+
+    void DrawInventoryStateInteractive(Rect area, bool plainFallback, HoloPanelData data, Vector2 mousePos,
+        ref string hoveredTextTip, ref Vector2 hoveredTipPos)
+    {
+        if (guild == null || data == null) return;
+        float s = UiTheme.Scale;
+        var passives = data.Passives ?? Array.Empty<HoloPassiveData>();
+        var layout = HoloPanelLayout.Compute(area.width, area.height, InventoryStateTabReservePx(), passives.Length);
+        bool pickerOpen = stateSkillPickerSlot >= 0;
+
+        if (plainFallback)
+            DrawPlainStateLayout(area, layout, data);
+
+        // 1. Attribute + buttons when unspent points > 0 (3D HoloPanel draws the box & glyph; IMGUI keeps a transparent click target with hover highlight).
+        var stats = guild.PlayerStats;
+        if (stats != null && stats.Unspent > 0)
+        {
+            for (int i = 0; i < HoloPanelLayout.AttributeCount && i < layout.StatPlusButtons.Length; i++)
+            {
+                var stat = (Stat)i;
+                Rect btnRect = HoloPanelLayout.ScreenRect(layout.StatPlusButtons[i], area);
+                bool canSpend = !pickerOpen && stats.CanSpend(stat);
+                if (!plainFallback && canSpend && btnRect.Contains(mousePos))
+                {
+                    DrawSolidRect(btnRect, new Color(0.56f, 0.82f, 1f, 0.22f));
+                    DrawRectOutline(btnRect, UiTheme.AccentColor, Mathf.Max(1f, Mathf.Round(s)));
+                }
+                bool prevEnabled = GUI.enabled;
+                GUI.enabled = canSpend;
+                bool clicked = plainFallback
+                    ? GUI.Button(btnRect, "+", inventoryTinyButtonStyle)
+                    : GUI.Button(btnRect, GUIContent.none, GUIStyle.none);
+                if (clicked)
+                    SpendPlayerStat(stat);
+                GUI.enabled = prevEnabled;
+            }
         }
 
-        if (inventoryPage != InventoryPage.Skills) // its two lists take the whole window
-            DrawInventoryBackpackColumn(rightRect, gear, mousePos, ref hoveredItem, ref hoveredFromBackpack, ref hoveredTipPos);
+        // 2. Five skill slots: click empty grey slot opens picker; hover learned slot shows exact skill tooltip (built only while hovered).
+        if (data.Skills != null)
+        {
+            int skCount = Mathf.Min(data.Skills.Length, layout.SkillSlots.Length);
+            for (int i = 0; i < skCount; i++)
+            {
+                var slot = data.Skills[i];
+                Rect slotRect = HoloPanelLayout.ScreenRect(layout.SkillSlots[i], area);
+                if (!slot.IsLearned)
+                {
+                    if (!pickerOpen && GUI.Button(slotRect, GUIContent.none, GUIStyle.none))
+                        stateSkillPickerSlot = i;
+                }
+                else if (!pickerOpen && (inventoryForcedSkillHover == i || slotRect.Contains(mousePos)))
+                {
+                    hoveredTextTip = BossSkillTooltip(slot.Recipe);
+                    hoveredTipPos = inventoryForcedSkillHover == i ? slotRect.center : mousePos;
+                }
+            }
+        }
 
-        DrawInventoryBottomBar(
-            new Rect(leftX, bottomY, leftW, tabBarH),
-            new Rect(rightX, bottomY, rightW, tabBarH));
+        // 3. Passive diamonds: click raises rank (and saves); hover builds the detailed tooltip only for the hovered passive.
+        for (int i = 0; i < passives.Length && i < layout.PassiveSlots.Length; i++)
+        {
+            var p = passives[i];
+            Rect pasRect = HoloPanelLayout.ScreenRect(layout.PassiveSlots[i], area);
+            if (!pickerOpen && GUI.Button(pasRect, GUIContent.none, GUIStyle.none))
+                RaisePlayerPassive(p.Id);
 
-        UiTheme.Corners(area);
+            if (!pickerOpen && (inventoryForcedPassiveHover == i || pasRect.Contains(mousePos)))
+            {
+                hoveredTextTip = DisplayText.PassiveTooltip(p.Id, p.Rank, data.PassivePointsLeft);
+                hoveredTipPos = inventoryForcedPassiveHover == i ? pasRect.center : mousePos;
+            }
+        }
+    }
 
-        // Tooltips render last so they always stay on top of the window and corner accents.
-        if (hoveredItem != null)
-            DrawInventoryItemTooltip(hoveredItem, hoveredFromBackpack, gear, hoveredTipPos);
-        else if (!string.IsNullOrEmpty(hoveredTextTip))
-            DrawInventoryTextTooltip(hoveredTextTip, mousePos);
+    string BossSkillTooltip(SkillRecipe recipe)
+    {
+        if (recipe == null || guild == null) return null;
+        return DisplayText.SkillTooltip(recipe, guild.PlayerGear, guild.PlayerStats, new PassiveCombat(guild.PlayerPassives));
+    }
+
+    public string FormatPassiveTooltipForTest(PassiveId id)
+    {
+        if (guild?.PlayerPassives == null) return null;
+        return DisplayText.PassiveTooltip(id, guild.PlayerPassives.Rank(id), guild.PlayerPassives.Left);
+    }
+
+    public string FormatSkillTooltipForTest(SkillRecipe recipe) => BossSkillTooltip(recipe);
+
+    void DrawStateSkillPicker(Rect area, Vector2 mousePos, ref string hoveredTextTip, ref Vector2 hoveredTipPos)
+    {
+        float s = UiTheme.Scale;
+        var options = CollectStateSkillPickerOptions();
+        float btnW = Mathf.Round(SkillsButtonWidth * s);
+        float btnH = Mathf.Round(SkillsButtonHeight * s);
+        float pickW = Mathf.Min(area.width - Mathf.Round(24f * s), Mathf.Round(460f * s));
+
+        var winStyle = UiTheme.Window;
+        var noteStyle = UiTheme.WindowSmall;
+        float contentW = Mathf.Max(40f, pickW - winStyle.padding.horizontal);
+        float titleSpace = Mathf.Round(6f * s);
+        float optSpace = Mathf.Round(4f * s);
+        float rowMarginV = Mathf.Max(UiTheme.Button.margin.vertical, UiTheme.WindowText.margin.vertical);
+
+        float measuredH = Mathf.Ceil(UiTheme.WindowTitle.CalcHeight(new GUIContent("Elegir habilidad"), contentW))
+            + UiTheme.WindowTitle.margin.vertical
+            + titleSpace;
+
+        for (int i = 0; i < options.Count; i++)
+        {
+            var opt = options[i];
+            measuredH += btnH + rowMarginV;
+            string blurb = DisplayText.SkillBlurb(opt);
+            if (!string.IsNullOrEmpty(blurb))
+                measuredH += Mathf.Ceil(noteStyle.CalcHeight(new GUIContent(blurb), contentW)) + noteStyle.margin.vertical;
+            string facts = DisplayText.SkillFacts(opt);
+            if (!string.IsNullOrEmpty(facts))
+                measuredH += Mathf.Ceil(noteStyle.CalcHeight(new GUIContent(facts), contentW)) + noteStyle.margin.vertical;
+            measuredH += optSpace;
+        }
+
+        measuredH += optSpace + btnH + UiTheme.Button.margin.vertical;
+        float pickH = Mathf.Min(area.height - Mathf.Round(40f * s), Mathf.Ceil(winStyle.padding.vertical + measuredH + Mathf.Round(4f * s)));
+        var pickRect = new Rect(
+            area.x + Mathf.Floor((area.width - pickW) * 0.5f),
+            area.y + Mathf.Floor((area.height - pickH) * 0.5f),
+            pickW,
+            pickH);
+
+        DrawSolidRect(pickRect, new Color(10f / 255f, 24f / 255f, 52f / 255f, 1f));
+        GUILayout.BeginArea(pickRect, winStyle);
+        GUILayout.Label("Elegir habilidad", UiTheme.WindowTitle);
+        GUILayout.Space(titleSpace);
+
+        if (options.Count > 0)
+        {
+            var body = UiTheme.WindowText;
+            for (int i = 0; i < options.Count; i++)
+            {
+                var opt = options[i];
+                GUILayout.BeginVertical();
+                GUILayout.BeginHorizontal();
+                UiTheme.ButtonRowCell(DisplayText.Skill(opt), body, 0f, btnH, UiTheme.Tone.Plain, bold: true);
+                if (UiTheme.FitButton("Elegir", UiTheme.Button, btnW, btnH) && ChoosePlayerSkill(opt.Id))
+                    stateSkillPickerSlot = -1;
+                GUILayout.EndHorizontal();
+                UiTheme.Note(DisplayText.SkillBlurb(opt), body, UiTheme.Tone.Plain);
+                UiTheme.Note(DisplayText.SkillFacts(opt), body);
+                GUILayout.EndVertical();
+                Rect optRect = GUILayoutUtility.GetLastRect();
+                if (pickRect.Contains(mousePos) && Event.current != null && Event.current.type != EventType.Layout
+                    && optRect.Contains(Event.current.mousePosition))
+                {
+                    hoveredTextTip = BossSkillTooltip(opt);
+                    hoveredTipPos = mousePos;
+                }
+                GUILayout.Space(optSpace);
+            }
+        }
+
+        GUILayout.Space(optSpace);
+        GUILayout.BeginHorizontal();
+        GUILayout.FlexibleSpace();
+        if (UiTheme.FitButton("Cerrar", UiTheme.Button, btnW, btnH))
+            stateSkillPickerSlot = -1;
+        GUILayout.EndHorizontal();
+        GUILayout.EndArea();
+        UiTheme.Corners(pickRect);
+    }
+
+    void DrawPlainStateLayout(Rect area, HoloPanelLayout layout, HoloPanelData data)
+    {
+        float s = UiTheme.Scale;
+        float pad = Mathf.Round(8f * s);
+        float rowH = Mathf.Round(20f * s);
+
+        Rect sideRect = HoloPanelLayout.ScreenRect(layout.SidePanel, area);
+        Rect mainRect = HoloPanelLayout.ScreenRect(layout.MainPanel, area);
+        GUI.Box(sideRect, GUIContent.none, UiTheme.Window);
+        GUI.Box(mainRect, GUIContent.none, UiTheme.Window);
+
+        // Plain Side panel
+        float sx = sideRect.x + pad, sw = Mathf.Max(20f, sideRect.width - pad * 2f), sy = sideRect.y + pad;
+        GUI.Label(new Rect(sx, sy, sw, rowH * 1.4f), $"[{HoloPanel.ClassInitial(data.PlayerClass, data.ClassPending)}]  NIVEL {data.Level}", inventoryCenteredHeadingStyle);
+        sy += rowH * 1.8f;
+        DrawPlainSideRow(ref sy, sx, sw, rowH, "Rango", data.RankText);
+        DrawPlainSideRow(ref sy, sx, sw, rowH, "Reino", data.KingdomText);
+        DrawPlainSideRow(ref sy, sx, sw, rowH, "Gremio", data.GuildName);
+        DrawPlainSideRow(ref sy, sx, sw, rowH, "Días en el mundo", data.DaysText);
+        DrawPlainSideRow(ref sy, sx, sw, rowH, "Mazmorras completadas", data.DungeonsText);
+
+        // Plain Main panel header + bars
+        float mx = mainRect.x + pad, mw = Mathf.Max(40f, mainRect.width - pad * 2f), my = mainRect.y + pad;
+        GUI.Label(new Rect(mx, my, mw, rowH * 1.2f), string.IsNullOrEmpty(data.Nickname) ? data.Name : $"{data.Name} · «{data.Nickname}»", inventoryCenteredHeadingStyle);
+        my += rowH * 1.4f;
+        GUI.Label(new Rect(mx, my, mw, rowH), $"Clase: {data.ClassName}   Título: {data.TitleText}   Exp.: {data.XpText}", inventoryInfoLabelStyle);
+        my += rowH * 1.2f;
+        GUI.Label(new Rect(mx, my, mw, rowH), $"Vida: {data.HealthText}   Maná: {data.ManaText}   Resist.: {data.StaminaText}", inventoryInfoValueStyle);
+
+        // Plain Attributes list aligned with StatPlusButtons
+        Rect attrHead = HoloPanelLayout.ScreenRect(layout.AttributesHeader, area);
+        GUI.Label(attrHead, "ATRIBUTOS", inventoryBoxHeadingStyle);
+        if (data.Stats != null)
+        {
+            for (int i = 0; i < data.Stats.Length && i < layout.StatPlusButtons.Length; i++)
+            {
+                Rect br = HoloPanelLayout.ScreenRect(layout.StatPlusButtons[i], area);
+                float labelW = Mathf.Max(20f, br.x - attrHead.x - 4f);
+                GUI.Label(new Rect(attrHead.x, br.y, labelW * 0.7f, br.height), data.Stats[i].Label, inventoryStatLeftStyle);
+                GUI.Label(new Rect(attrHead.x + labelW * 0.7f, br.y, labelW * 0.3f, br.height), data.Stats[i].Value, inventoryStatRightStyle);
+            }
+        }
+
+        // Plain Skill slots
+        Rect skHead = HoloPanelLayout.ScreenRect(layout.SkillsHeader, area);
+        GUI.Label(skHead, "HABILIDADES", inventoryBoxHeadingStyle);
+        if (data.Skills != null)
+        {
+            for (int i = 0; i < data.Skills.Length && i < layout.SkillSlots.Length; i++)
+            {
+                Rect sr = HoloPanelLayout.ScreenRect(layout.SkillSlots[i], area);
+                var sk = data.Skills[i];
+                GUI.Box(sr, GUIContent.none, UiTheme.Window);
+                string txt = sk.IsLearned ? $"[{sk.KeyNumber}] {sk.Name}" : $"[+] {sk.KeyNumber}";
+                GUI.Label(new Rect(sr.x + 6f, sr.y, Mathf.Max(10f, sr.width - 12f), sr.height), txt, sk.IsLearned ? inventoryStatLeftStyle : inventoryDimNoteStyle);
+            }
+        }
+
+        // Plain Passives
+        Rect pasHead = HoloPanelLayout.ScreenRect(layout.PassivesHeader, area);
+        GUI.Label(pasHead, $"PASIVAS ({data.PassivePointsLeft} {(data.PassivePointsLeft == 1 ? "punto" : "puntos")})", inventoryBoxHeadingStyle);
+        if (data.Passives != null)
+        {
+            for (int i = 0; i < data.Passives.Length && i < layout.PassiveSlots.Length; i++)
+            {
+                Rect pr = HoloPanelLayout.ScreenRect(layout.PassiveSlots[i], area);
+                var p = data.Passives[i];
+                GUI.Box(pr, GUIContent.none, UiTheme.Window);
+                GUI.Label(pr, $"{p.Initial}\n{p.Rank}/{p.MaxRank}", p.Rank > 0 ? inventoryCenteredHeadingStyle : inventoryDimNoteStyle);
+            }
+        }
+    }
+
+    void DrawPlainSideRow(ref float y, float x, float w, float rowH, string label, string value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return;
+        GUI.Label(new Rect(x, y, w * 0.72f, rowH), label, inventoryStatLeftStyle);
+        GUI.Label(new Rect(x + w * 0.72f, y, w * 0.28f, rowH), value, inventoryStatRightStyle);
+        y += rowH * 1.15f;
     }
 
     void DrawInventoryCharacterPage(Rect rect, BossGear gear, Vector2 mousePos, ref GearItem hoveredItem, ref string hoveredTextTip)
@@ -1283,17 +1686,19 @@ public partial class GuildBootstrap
     {
         float s = UiTheme.Scale;
         float tabGap = Mathf.Round(InventorySmallGap * s);
-        int tabCount = InventoryPageLabels.Length;
-        // Each tab gets its label's width plus an even share of what is left, so a long label ("Expresividad") fits.
+        int tabCount = InventoryTabOrder.Length;
+        // Each tab gets its label's width plus an even share of what is left (or scaled down cleanly if tight).
         float labelsW = 0f;
         for (int i = 0; i < tabCount; i++) labelsW += inventoryTabButtonStyle.CalcSize(new GUIContent(InventoryPageLabels[i])).x;
-        float spare = Mathf.Max(0f, tabsRect.width - tabGap * (tabCount - 1) - labelsW) / Mathf.Max(1, tabCount);
+        float availLabelsW = Mathf.Max(1f, tabsRect.width - tabGap * (tabCount - 1));
+        float fitScale = Mathf.Min(1f, availLabelsW / Mathf.Max(1f, labelsW));
+        float spare = Mathf.Max(0f, availLabelsW - labelsW) / Mathf.Max(1, tabCount);
         float tabX = tabsRect.x;
 
         var prev = GUI.contentColor;
         for (int i = 0; i < tabCount; i++)
         {
-            var page = (InventoryPage)i;
+            var page = InventoryTabOrder[i];
             bool selected = page == inventoryPage;
             bool placeholder = IsPlaceholderInventoryPage(page);
             if (placeholder)
@@ -1301,14 +1706,11 @@ public partial class GuildBootstrap
             else
                 GUI.contentColor = selected ? UiTheme.AccentColor : Color.white;
 
-            float tabW = inventoryTabButtonStyle.CalcSize(new GUIContent(InventoryPageLabels[i])).x + spare;
+            float tabW = inventoryTabButtonStyle.CalcSize(new GUIContent(InventoryPageLabels[i])).x * fitScale + spare;
             var r = new Rect(tabX, tabsRect.y, tabW, tabsRect.height);
             tabX += tabW + tabGap;
             if (GUI.Button(r, InventoryPageLabels[i], inventoryTabButtonStyle) && inventoryPage != page)
-            {
-                inventoryPage = page;
-                SyncInventoryCameras();
-            }
+                SelectInventoryPage(page);
         }
         GUI.contentColor = prev;
 
@@ -1918,6 +2320,7 @@ public partial class GuildBootstrap
                 selectedBackpackIndex = -1;
             inventoryPreviewDirty = true;
             RefreshPlayerClothes();
+            RefreshBossHoloPanel();
             Save();
         }
         else
@@ -1954,6 +2357,7 @@ public partial class GuildBootstrap
         {
             inventoryPreviewDirty = true;
             RefreshPlayerClothes();
+            RefreshBossHoloPanel();
             Save();
         }
         else
@@ -1967,6 +2371,7 @@ public partial class GuildBootstrap
         if (guild.PlayerGear.UnequipHand(offHand))
         {
             inventoryPreviewDirty = true;
+            RefreshBossHoloPanel();
             Save();
         }
         else
