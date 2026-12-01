@@ -6,7 +6,13 @@ Actualizado: 2026-11-19. Es el punto de partida para retomar en una conversació
 
 > **Lo que sigue (pedido del autor, 2026-11-19 a la tarde): interfaz jugable**, plan y orden en [borradores/interfaz_jugable.md](borradores/interfaz_jugable.md). Hechos a mano, sin probar en suite: botón dorado clickeable y «Partir» en el mapa del portón (`GuildBootstrap.Gate.cs`); cartel de casa por encima del cerco; figura completa hasta 80 m y silueta hasta 160 m (`AdventurerNpc.cs`, pruebas `PopulationTests` y `NightGalleryTests` ajustadas).
 
-## RELEVO a «coord-alfa-7» (2026-12-01, ~11:20). EMPEZAR POR ACÁ
+## «coord-alfa-7» (2026-12-01, tarde). EMPEZAR POR ACÁ
+**En commit `a8d8441`** (aprobado): ventana de estado con carteles de números y Guerrero solo Raro. EditMode 1188 de 1189; menú 15/15, inventario y arena 71/71, armaduras 27/27. Corridas con `Juego/Logs/unity_run.ps1` (`-Windowed` para capturas IMGUI). **Cupo: `agy` en plan gratuito desde hoy, 25 % semanal hasta el 8-12** (una corrida larga gastó 70 %): encargos cortos, de a uno; mirar `/usage` antes. **Sin contestar**: rango del Caballero, qué se ve en rangos sin modelo, Guerrero a armadura media. **Por hacer**: letra TeX Gyre Pagella en `HoloPanel`, quitar el color por rareza de Caballero y Grulla, títulos (lista en `borradores/titulos_por_hazanas.md`, la revisa el autor).
+**Queda del Guerrero**: de rodillas la rodillera rígida queda bajo el piso (clave `Knee_L/R` en Blender); la lana azul asoma atrás al correr. **Del menú**: sin probar a mano ni en partida real; sin íconos (iniciales).
+**En marcha**: menú 3D tanda 2 con Hydrogen (`borradores/menu_3d/encargo_tanda2.txt`; marca en `Juego/Logs/marca_tanda2.txt`).
+**Después**: menú 3D tanda 2 (NPC y privacidad), pasivas de NPC, nivel 20.
+
+## RELEVO a «coord-alfa-7» (2026-12-01, ~11:20)
 **Actualizado 14:50**: el autor aprobó la ventana de estado con cambios (`borradores/menu_3d.md`, `menu_3d/maqueta.png`); Hydrogen la está escribiendo con `menu_3d/encargo_ventana.txt` (marca del árbol antes: `2e7c1595f3f5e4d26409b4cee06c49140203f93c`; su salida, si el chat coord-alfa-6 no la revisó, es el diff contra esa marca). Al terminar: leer el diff, compilar, HoloMenuTests y las 10 fixtures del inventario, SaveTests, mirar capturas `Logs/screenshots/interfaz/holo_*` ampliadas, mostrar y esperar su sí antes de commitear.
 **Guerrero: no commitear así**: las «rarezas» que tiñe no valen (la rareza cambia la forma). Falta: que el Oso Gris sea solo Raro (como la Zarza en `LeatherPiece`), quitar `WarriorTiers` y el tinte por rareza, y que la semilla no elija el color (lo elige el herrero; lo saqueado o comprado, al azar: ver 2026-11-21 y 2026-11-25). Las variantes de forma por semilla salen de Blender. Sin contestar todavía: si Hydrogen queda como creador y si el Guerrero pasa a armadura media.
 **Títulos por hazañas**: idea anotada, sin diseñar (proponer ejemplo corto).
