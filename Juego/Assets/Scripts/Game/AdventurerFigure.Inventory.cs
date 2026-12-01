@@ -12,7 +12,7 @@ public partial class AdventurerFigure : MonoBehaviour
     // The 3D civil garments (GarmentStyles.Piece names) the Boss wears, in the slots shown accepts (null: all): armour rules
     // over civil clothes, so a slot under armour is left out. The top tucked in only over a 3D skirt or trousers.
     // The one lookup of what an armour piece looks like, by weight and slot: the plate kit's pieces, the mage robe, the
-    // mage's hat (HeavyArmour.Hat, on casters), a woman's Rare or Epic leather set (HeavyArmour.LeatherPiece), a woman brawler's
+    // mage's hat (HeavyArmour.Hat, on casters), a woman's Uncommon or Rare leather set (HeavyArmour.LeatherPiece), a woman brawler's
     // cloth set (HeavyArmour.CranePiece, only with her class), a woman warrior's mail set (HeavyArmour.WarriorPieces, only with her
     // class) or nothing yet (the rest of the leather, cloth and mail are only numbers: the clothes show). A new set adds its row here.
     public enum ArmourModel { None, PlateKit, Robe, Hat, LeatherThorn, LeatherFalcon, Crane, Bear }
@@ -24,7 +24,7 @@ public partial class AdventurerFigure : MonoBehaviour
         AdventurersGuild.Core.Armour.Cloth when HeavyArmour.CranePiece(piece, woman, cls) != null => ArmourModel.Crane,
         AdventurersGuild.Core.Armour.Cloth when piece.Slot == GearSlot.Chest => ArmourModel.Robe,
         AdventurersGuild.Core.Armour.Cloth when piece.Slot == GearSlot.Head => ArmourModel.Hat,
-        _ => HeavyArmour.LeatherPiece(piece, woman) == null ? ArmourModel.None : piece.Rarity == Rarity.Epic ? ArmourModel.LeatherFalcon : ArmourModel.LeatherThorn,
+        _ => HeavyArmour.LeatherPiece(piece, woman) == null ? ArmourModel.None : piece.Rarity == Rarity.Uncommon ? ArmourModel.LeatherFalcon : ArmourModel.LeatherThorn,
     };
 
     public static string[] CivilPieces(BossGear gear, bool female, System.Func<GearSlot, bool> shown = null)

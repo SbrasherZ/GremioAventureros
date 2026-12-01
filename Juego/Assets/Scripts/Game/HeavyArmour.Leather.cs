@@ -23,7 +23,8 @@ public sealed partial class HeavyArmour
     public static string LeatherPiece(GearItem piece, bool woman)
     {
         if (!woman || piece == null || piece.Kind != GearKind.Armour || piece.Weight != Armour.Leather) return null;
-        string set = piece.Rarity == Rarity.Rare ? "zarza" : piece.Rarity == Rarity.Epic ? "halcon" : null;
+        // shortcut: Epic and up wear the Rare set, and Common none, until their own models are in.
+        string set = piece.Rarity >= Rarity.Rare ? "zarza" : piece.Rarity == Rarity.Uncommon ? "halcon" : null;
         string slot = piece.Slot switch
         {
             GearSlot.Head => LeatherHood,

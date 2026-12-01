@@ -75,7 +75,7 @@ public partial class ArmourGalleryTests
     static Adventurer InLeather(string file)
     {
         var a = new Adventurer("Alumna", Rank.F) { Class = AdventurerClass.Thief, Gender = Gender.Female };
-        foreach (var slot in ArmouryTuning.BuyOrder) a.Armour[(int)slot] = GearItem.OfArmour(slot, Armour.Leather, file.Contains("zarza") ? Rarity.Rare : Rarity.Epic, 1);
+        foreach (var slot in ArmouryTuning.BuyOrder) a.Armour[(int)slot] = GearItem.OfArmour(slot, Armour.Leather, file.Contains("zarza") ? Rarity.Rare : Rarity.Uncommon, 1);
         return a;
     }
 

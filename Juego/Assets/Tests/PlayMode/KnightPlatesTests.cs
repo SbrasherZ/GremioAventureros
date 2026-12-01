@@ -188,7 +188,7 @@ public class KnightPlatesTests : GuildSceneFixture
         yield return ("piernas_pecho_grulla", With(AdventurerClass.Brawler, Armour.Cloth, Rarity.Common, GearSlot.Chest, GearSlot.Hands));
         yield return ("pecho_piernas_zarza", With(AdventurerClass.Warrior, Armour.Leather, Rarity.Rare, GearSlot.Legs, GearSlot.Feet));
         yield return ("piernas_pecho_zarza", With(AdventurerClass.Warrior, Armour.Leather, Rarity.Rare, GearSlot.Chest, GearSlot.Hands));
-        yield return ("pecho_piernas_halcon", With(AdventurerClass.Warrior, Armour.Leather, Rarity.Epic, GearSlot.Legs, GearSlot.Head));
+        yield return ("pecho_piernas_halcon", With(AdventurerClass.Warrior, Armour.Leather, Rarity.Uncommon, GearSlot.Legs, GearSlot.Head));
     }
 
     [UnityTest]

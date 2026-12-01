@@ -49,7 +49,7 @@ namespace AdventurersGuild.Core
             ["cuero"] = (g, a) => Wears(a, p => p.Weight == Armour.Leather),
             ["tela"] = (g, a) => Wears(a, p => p.Weight == Armour.Cloth),
             ["zarza"] = (g, a) => LeatherSet(a, Rarity.Rare),
-            ["halcon"] = (g, a) => LeatherSet(a, Rarity.Epic),
+            ["halcon"] = (g, a) => LeatherSet(a, Rarity.Uncommon),
             ["sombrero"] = (g, a) => Wears(a, p => p.Slot == GearSlot.Head && p.Weight == Armour.Cloth),
             ["novato"] = (g, a) => a.Level < FirstChoiceLevel,
             ["eligio"] = (g, a) => a.Level >= FirstChoiceLevel,

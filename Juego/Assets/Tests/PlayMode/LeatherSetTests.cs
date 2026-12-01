@@ -38,7 +38,7 @@ public class LeatherSetTests : GuildSceneFixture
     static int Loose<T>() where T : Object => Resources.FindObjectsOfTypeAll<T>().Length;
 
     [UnityTest]
-    public IEnumerator ASetGoesOnPieceByPieceAndComesOffCleanly([Values(Rarity.Rare, Rarity.Epic)] Rarity rarity)
+    public IEnumerator ASetGoesOnPieceByPieceAndComesOffCleanly([Values(Rarity.Rare, Rarity.Uncommon)] Rarity rarity)
     {
         string set = rarity == Rarity.Rare ? "zarza" : "halcon";
         var figure = Dress(Wearer(rarity));
@@ -95,7 +95,7 @@ public class LeatherSetTests : GuildSceneFixture
         Assert.IsFalse(Worn(common).Any(n => n.StartsWith("cuero_")), "Common leather has no model yet");
         Object.Destroy(common.gameObject);
 
-        var man = Wearer(Rarity.Epic);
+        var man = Wearer(Rarity.Uncommon);
         man.Gender = Gender.Male;
         var him = Dress(man);
         yield return null;
@@ -169,7 +169,7 @@ public class LeatherSetTests : GuildSceneFixture
             Object.Destroy(f.gameObject);
             yield return null;
 
-            var rarity = name == "zarza" ? Rarity.Rare : Rarity.Epic;
+            var rarity = name == "zarza" ? Rarity.Rare : Rarity.Uncommon;
             var root = new GameObject("Guardia");
             root.transform.position = Stage + Vector3.up;
             var weapon = WeaponGenerator.Generate(WeaponFamily.Sword, 7919, null, Rarity.Rare);
@@ -213,7 +213,7 @@ public class LeatherSetTests : GuildSceneFixture
 
         // Mixed with the uniform, as an adventurer who has bought a piece or two goes.
         foreach (var (label, slots) in new[] { ("pecho", new[] { GearSlot.Chest }), ("capucha_guantes", new[] { GearSlot.Head, GearSlot.Hands }), ("piernas_botas", new[] { GearSlot.Legs, GearSlot.Feet }) })
-            foreach (var rarity in new[] { Rarity.Rare, Rarity.Epic })
+            foreach (var rarity in new[] { Rarity.Rare, Rarity.Uncommon })
             {
                 var m = Dress(Wearer(rarity, slots));
                 yield return Run(m, 60);
