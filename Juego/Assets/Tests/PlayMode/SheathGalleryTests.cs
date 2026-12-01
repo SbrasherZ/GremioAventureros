@@ -310,8 +310,10 @@ public class SheathGalleryTests : GuildSceneFixture
         foreach (var (chest, uniform) in new[] { (70, false), (100, false), (100, true) })
         {
             HeavyArmour.CivilPieces = uniform ? new[] { GarmentStyles.Piece(GearSlot.Chest, GarmentStyles.UniformTop, true) } : null;
+            HeavyArmour.OldWomanPlates = true; // the arming bodice goes only with the old plates: the knight's close over any bust
             var figure = Plated(Look(true, chest), null, null);
             HeavyArmour.CivilPieces = null;
+            HeavyArmour.OldWomanPlates = false;
             Time.timeScale = 1;
             for (int frame = 0; frame < ClothFrames; frame++) yield return null;
             Time.timeScale = 0;

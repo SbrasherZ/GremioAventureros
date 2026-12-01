@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using AdventurersGuild.Core;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace AdventurersGuild.Core.Tests
 {
@@ -50,9 +51,10 @@ namespace AdventurersGuild.Core.Tests
                         Assert.AreEqual(1f, n[i].magnitude, 0.01f, what);
                     }
                     int triangles = 0;
-                    foreach (var f in model.GetComponentsInChildren<MeshFilter>()) triangles += f.sharedMesh.triangles.Length / 3;
+                    foreach (var f in model.GetComponentsInChildren<MeshFilter>())
+                        if (f.name != WeaponModel.ShadowName) triangles += f.sharedMesh.triangles.Length / 3;
                     Assert.LessOrEqual(triangles, MaxTriangles, what);
-                    Assert.LessOrEqual(model.GetComponentsInChildren<MeshRenderer>().Length, 2, what);
+                    Assert.LessOrEqual(model.GetComponentsInChildren<MeshRenderer>().Length, 3, what);
                     Assert.LessOrEqual(mesh.subMeshCount, MaxMaterials, what);
                     foreach (var renderer in model.GetComponentsInChildren<MeshRenderer>(true))
                         foreach (var m in renderer.sharedMaterials)
@@ -101,6 +103,55 @@ namespace AdventurersGuild.Core.Tests
                     var cells = new HashSet<int>();
                     foreach (int i in made.Mesh.GetTriangles(gems)) cells.Add(Mathf.FloorToInt(made.Mesh.uv[i].x * 12));
                     foreach (var (type, _) in w.Effects) Assert.IsTrue(cells.Contains(type), $"{family} {w.BlueprintSeed} {w.Rarity}: effect {type}");
+                    Object.DestroyImmediate(model);
+                }
+        }
+
+        [Test]
+        public void AssembledWeaponsCastSingleSubmeshShadow()
+        {
+            for (int seed = 0; seed < 3; seed++)
+                foreach (var family in Families)
+                {
+                    var w = WeaponGenerator.Generate(family, 500 + seed, null, (Rarity)(seed * 2));
+                    string what = $"{family} {w.BlueprintSeed}";
+                    var model = WeaponModel.Create(w);
+
+                    var shadowsOnly = new List<MeshRenderer>();
+                    MeshRenderer visible = null;
+                    int visibleRenderers = 0;
+                    foreach (var r in model.GetComponentsInChildren<MeshRenderer>(true))
+                    {
+                        if (r.shadowCastingMode == ShadowCastingMode.ShadowsOnly) shadowsOnly.Add(r);
+                        else visibleRenderers++;
+                        if (r.name == "Pieza") visible = r;
+                    }
+
+                    Assert.AreEqual(1, shadowsOnly.Count, what);
+                    var shadow = shadowsOnly[0];
+                    Assert.AreEqual(WeaponModel.ShadowName, shadow.name, what);
+                    Assert.IsFalse(shadow.receiveShadows, what);
+                    Assert.AreEqual(LightProbeUsage.Off, shadow.lightProbeUsage, what);
+                    Assert.AreEqual(ReflectionProbeUsage.Off, shadow.reflectionProbeUsage, what);
+
+                    var shadowMesh = shadow.GetComponent<MeshFilter>().sharedMesh;
+                    Assert.IsNotNull(shadowMesh, what);
+                    Assert.AreEqual(1, shadowMesh.subMeshCount, what);
+
+                    Assert.IsNotNull(visible, what);
+                    Assert.AreEqual(ShadowCastingMode.Off, visible.shadowCastingMode, what);
+                    var visibleMesh = visible.GetComponent<MeshFilter>().sharedMesh;
+                    Assert.AreEqual(visibleMesh.triangles.Length / 3, shadowMesh.triangles.Length / 3, what);
+
+                    WeaponModel.CastNoShadow(model);
+
+                    Assert.AreEqual(visibleRenderers, model.GetComponentsInChildren<Renderer>().Length, what);
+                    foreach (var r in model.GetComponentsInChildren<Renderer>(true))
+                    {
+                        Assert.AreEqual(ShadowCastingMode.Off, r.shadowCastingMode, what);
+                        if (r.gameObject.activeInHierarchy) Assert.AreNotEqual(WeaponModel.ShadowName, r.name, what);
+                    }
+
                     Object.DestroyImmediate(model);
                 }
         }

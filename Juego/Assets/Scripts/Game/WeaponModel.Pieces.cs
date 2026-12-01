@@ -166,6 +166,7 @@ public static partial class WeaponModel
         public int Uses;
         public Choice Choice;
         public Mesh Mesh;
+        public Mesh Shadow;
         public Slot[] Slots;
         public BladeLine Line;
         public float GripTop, GripBottom;             // y of the grip itself
@@ -198,7 +199,7 @@ public static partial class WeaponModel
         key.Append('|').Append(w.HeadShape).Append('|').Append(w.PommelShape).Append('|').Append(w.Detail);
         foreach (var e in w.Effects) key.Append('|').Append(e.type);
         string k = key.ToString();
-        if (assembled.TryGetValue(k, out var a) && a.Mesh) return a;
+        if (assembled.TryGetValue(k, out var a) && a.Mesh && a.Shadow) return a;
         a = w.Family == WeaponFamily.Shield ? AssembleShield(w) : AssembleBlade(w);
         a.Key = k;
         return assembled[k] = a;
@@ -209,6 +210,7 @@ public static partial class WeaponModel
         if (a == null || --a.Uses > 0) return;
         if (assembled.TryGetValue(a.Key, out var now) && now == a) assembled.Remove(a.Key);
         if (a.Mesh) UnityEngine.Object.Destroy(a.Mesh);
+        if (a.Shadow) UnityEngine.Object.Destroy(a.Shadow);
     }
 
     delegate void Bend(ref Vector3 p, ref Vector3 n);
@@ -278,6 +280,37 @@ public static partial class WeaponModel
             mesh.RecalculateBounds();
             return (mesh, slots);
         }
+
+        // Single-submesh positions+normals mesh across all opaque slots for the shadow pass.
+        public Mesh BuildShadow(string name)
+        {
+            int total = 0;
+            foreach (var pair in Tris) total += pair.Value.Count;
+            var all = new List<int>(total);
+            foreach (var pair in Tris) all.AddRange(pair.Value);
+            var mesh = new Mesh { name = name, subMeshCount = 1 };
+            mesh.SetVertices(V);
+            mesh.SetNormals(N);
+            mesh.SetTriangles(all, 0, false);
+            mesh.RecalculateBounds();
+            return mesh;
+        }
+    }
+
+    static Assembled FinishAssembly(Assembly a, Choice c, string name, BladeLine line = null, float gripTop = 0f, float gripBottom = 0f)
+    {
+        var (mesh, slots) = a.Build(name);
+        return new Assembled
+        {
+            Choice = c,
+            Mesh = mesh,
+            Shadow = a.BuildShadow(name + " Sombra"),
+            Slots = slots,
+            Line = line,
+            GripTop = gripTop,
+            GripBottom = gripBottom,
+            Ranges = a.Ranges,
+        };
     }
 
     // Vector3.normalized gives zero for the small cross products of small triangles; a part's degenerate corners have none at all.
@@ -370,9 +403,7 @@ public static partial class WeaponModel
                 if (Inlay(a, a.Ranges[0], new Vector2((lo + hi) / 2, y), size, w.Effects[i].type, EffectCell(w, i), true)) break;
             }
         }
-        var made = new Assembled { Choice = c, Line = line, GripTop = -UnderGuard * k, GripBottom = -UnderGuard * k - grip, Ranges = a.Ranges };
-        (made.Mesh, made.Slots) = a.Build("Arma " + b.name);
-        return made;
+        return FinishAssembly(a, c, "Arma " + b.name, line, -UnderGuard * k, -UnderGuard * k - grip);
     }
 
     const float PommelCollar = -0.004f; // m: the pommel's part over this goes into the grip
@@ -505,9 +536,7 @@ public static partial class WeaponModel
                 if (RimAt(a, a.Ranges[2], new Vector2(0, lift + middle), new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)), out var at, out float band)
                     && Inlay(a, a.Ranges[2], at, Mathf.Min(RimGlyph, band * RimGlyphOfBand) * Mathf.Pow(GlyphShrink, attempt), w.Effects[i].type, EffectCell(w, i), false)) break;
         }
-        var made = new Assembled { Choice = c, Ranges = a.Ranges };
-        (made.Mesh, made.Slots) = a.Build("Escudo " + c.Front.name);
-        return made;
+        return FinishAssembly(a, c, "Escudo " + c.Front.name);
     }
 
     // Where the hand takes the board, on its bent middle surface (model space): beside the middle behind a raised guard (the
@@ -684,14 +713,16 @@ public static partial class WeaponModel
     // ---------- Models ----------
 
     public const string StrapsName = "Asas"; // a shield's child, fitted to the arm that holds it (ShieldStraps)
+    public const string ShadowName = "Sombra";
 
-    // The assembled weapon under the root: one renderer, and another for a shield's straps.
+    // The assembled weapon under the root: visible renderer (no shadows), a single-submesh shadow proxy, and shield straps.
     static void Assemble(GameObject root, Weapon w)
     {
         var a = Find(w);
         a.Uses++;
         root.AddComponent<WeaponMeshLease>().Assembled = a;
-        Place(root, "Pieza", a.Mesh, a.Slots, w, a.Choice);
+        Place(root, "Pieza", a.Mesh, a.Slots, w, a.Choice).GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        PlaceShadow(root, a.Shadow, MaterialOf(Slot.Metal, w, a.Choice));
         if (w.Family == WeaponFamily.Shield) AddStraps(root, w, a.Choice);
     }
 
@@ -702,6 +733,34 @@ public static partial class WeaponModel
         go.GetComponent<MeshFilter>().sharedMesh = mesh;
         go.GetComponent<MeshRenderer>().sharedMaterials = Array.ConvertAll(slots, s => MaterialOf(s, w, c));
         return go;
+    }
+
+    static void PlaceShadow(GameObject root, Mesh shadow, Material material)
+    {
+        var go = new GameObject(ShadowName, typeof(MeshFilter), typeof(MeshRenderer));
+        go.transform.SetParent(root.transform, false);
+        go.GetComponent<MeshFilter>().sharedMesh = shadow;
+        var mr = go.GetComponent<MeshRenderer>();
+        mr.sharedMaterial = material;
+        mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly;
+        mr.receiveShadows = false;
+        mr.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off;
+        mr.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.Off;
+    }
+
+    // First-person held weapons cast no shadows; removing Sombra avoids turning a ShadowsOnly proxy visible.
+    public static void CastNoShadow(GameObject model)
+    {
+        if (!model) return;
+        var shadow = model.transform.Find(ShadowName);
+        if (shadow)
+        {
+            shadow.gameObject.SetActive(false);
+            if (Application.isPlaying) UnityEngine.Object.Destroy(shadow.gameObject);
+            else UnityEngine.Object.DestroyImmediate(shadow.gameObject);
+        }
+        foreach (var r in model.GetComponentsInChildren<Renderer>(true))
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
     }
 
     // Straps folded flat against the board, out of the way: a shield slung on the back.

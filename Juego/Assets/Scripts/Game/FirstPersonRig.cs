@@ -300,7 +300,7 @@ public sealed partial class FirstPersonRig : MonoBehaviour
         var grip = WeaponModel.GripOf(w).Centre; // the fist on the middle of the grip
         t.localRotation = rotation;
         t.localPosition = -(rotation * grip);
-        foreach (var r in model.GetComponentsInChildren<Renderer>(true)) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        WeaponModel.CastNoShadow(model);
         held[hand] = t;
         heldWeapon[hand] = w;
         tipLocal[hand] = new Vector3(0, b.max.y, 0);
