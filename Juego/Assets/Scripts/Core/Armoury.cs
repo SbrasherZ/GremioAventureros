@@ -8,12 +8,12 @@ namespace AdventurersGuild.Core
     {
         public const int CrownPackCost = 1000; // 10 silver, once, from the till
         // Copper for a Common piece of the Crown's quality (QualityMin), by Armour (Cloth, Leather, Mail, Plate) and GearSlot (Head, Chest, Hands, Legs,
-        // Feet). Mail is not sold yet: its row only values a piece, as Plate does.
+        // Feet). Mail stands midway between leather and plate.
         static readonly int[,] CommonPrice =
         {
             { 30, 60, 24, 30, 16 },
             { 48, 84, 36, 48, 24 },
-            { 80, 140, 60, 80, 40 },
+            { 64, 112, 48, 64, 32 },
             { 80, 140, 60, 80, 40 },
         };
         public const int CrownCostDivisor = 2; // the Crown takes half of the price
@@ -25,7 +25,7 @@ namespace AdventurersGuild.Core
         // An adventurer pays to replace a worn piece only for this much more defence (whatever it finds better, it puts on).
         public const float UpgradeGain = 1.10f;
         public const double JobLootChance = 0.15, DungeonLootChance = 0.30;
-        public static readonly Armour[] ShopWeights = { Armour.Cloth, Armour.Leather, Armour.Plate };
+        public static readonly Armour[] ShopWeights = { Armour.Cloth, Armour.Leather, Armour.Mail, Armour.Plate };
         // The order an adventurer fills its slots in.
         public static readonly GearSlot[] BuyOrder = { GearSlot.Chest, GearSlot.Head, GearSlot.Legs, GearSlot.Hands, GearSlot.Feet };
 
@@ -64,7 +64,7 @@ namespace AdventurersGuild.Core
             ? WarriorTastes[(int)((uint)SaveFormat.StableHash(a.Name ?? "") % (uint)WarriorTastes.Length)] : WeightOf(a.Class);
         // What it would put on: what its class may wear, up to the weight it goes for.
         public static bool Takes(Adventurer a, Armour w) => CanWear(a.Class, w) && w <= WeightOf(a);
-        // The Crown's stock for it: the heaviest of what it takes that the Crown sells (no mail).
+        // The Crown's stock for it: the heaviest of what it takes that the Crown sells.
         public static Armour CrownWeightOf(Adventurer a)
         {
             for (int i = ShopWeights.Length - 1; i >= 0; i--)

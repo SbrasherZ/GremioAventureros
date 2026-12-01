@@ -95,6 +95,7 @@ namespace AdventurersGuild.Core.Tests
             int[] Row(Armour w) => new[] { GearSlot.Chest, GearSlot.Head, GearSlot.Legs, GearSlot.Hands, GearSlot.Feet }.Select(s => Guild.ArmourValue(g.CrownPiece(w, s))).ToArray();
             CollectionAssert.AreEqual(new[] { 60, 30, 30, 24, 16 }, Row(Armour.Cloth));
             CollectionAssert.AreEqual(new[] { 84, 48, 48, 36, 24 }, Row(Armour.Leather));
+            CollectionAssert.AreEqual(new[] { 112, 64, 64, 48, 32 }, Row(Armour.Mail));
             CollectionAssert.AreEqual(new[] { 140, 80, 80, 60, 40 }, Row(Armour.Plate));
         }
 
@@ -126,7 +127,7 @@ namespace AdventurersGuild.Core.Tests
                     var piece = g.CrownPiece(w, s);
                     Assert.AreEqual((Rarity.Common, w, s, ArmouryTuning.QualityMin), (piece.Rarity, piece.Weight, piece.Slot, piece.Quality));
                 }
-            Assert.IsNull(g.CrownPiece(Armour.Mail, GearSlot.Chest));
+            Assert.IsNotNull(g.CrownPiece(Armour.Mail, GearSlot.Chest), "mail too");
         }
 
         [Test]
@@ -139,7 +140,7 @@ namespace AdventurersGuild.Core.Tests
             Assert.IsTrue(g.BuyArmour(Armour.Leather, GearSlot.Feet));
             Assert.AreEqual((100 - Guild.ArmourCrownCost(piece), 1000), (g.BossCopper, g.Copper), "the Boss pays the Crown's cost");
             Assert.AreEqual(1, g.PlayerGear.Backpack.Count(p => p != null && p.Slot == GearSlot.Feet && p.Weight == Armour.Leather && p.Quality == piece.Quality));
-            Assert.IsFalse(g.BuyArmour(Armour.Mail, GearSlot.Feet), "not sold");
+            Assert.IsFalse(g.BuyArmour(Armour.Plate, GearSlot.Stockings), "not sold");
 
             var me = Add(g, "Yo", copper: g.ArmourPrice(piece) - 1, viewer: Guild.PlayerViewerId);
             int till = g.Copper;

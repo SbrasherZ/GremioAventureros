@@ -104,7 +104,7 @@ public class ArmouryPlayTests : GuildSceneFixture
         tab.SetValue(Game, System.Enum.Parse(tab.FieldType, "Armour"));
         yield return Screens("pestana_antes_del_pack");
         Assert.IsTrue(guild.BuyCrownArmourPack());
-        typeof(GuildBootstrap).GetField("armourWeightShown", Any).SetValue(Game, 2);
+        typeof(GuildBootstrap).GetField("armourWeightShown", Any).SetValue(Game, 3);
         yield return Screens("pestana_hierro");
         typeof(GuildBootstrap).GetField("armourWeightShown", Any).SetValue(Game, 1);
         yield return Screens("pestana_cuero");

@@ -8,8 +8,8 @@ public partial class GuildBootstrap
 {
     const float ArmourPackButtonWidth = 380f;
     const float ArmourSellButtonWidth = 150f;
-    static readonly string[] ArmourWeightNames = { "Tela", "Cuero", "Hierro" }; // ArmouryTuning.ShopWeights
-    static readonly string[] ArmourWeightWearers = { "luchador, hechiceros y sanador", "ladrón y tirador", "caballero y guerrero" };
+    static readonly string[] ArmourWeightNames = { "Tela", "Cuero", "Cota", "Placas" }; // ArmouryTuning.ShopWeights
+    static readonly string[] ArmourWeightWearers = { "el luchador, los hechiceros y el sanador", "el ladrón, el tirador y los guerreros ligeros", "los guerreros medios", "el caballero y los guerreros pesados" };
     int armourWeightShown;
 
     string ArmourCannotBuyReason(int price)

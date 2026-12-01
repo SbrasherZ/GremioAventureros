@@ -49,7 +49,7 @@ public class BossPursePlayTests : GuildSceneFixture
 
         Call("OpenShowcaseMenu");
         SetEnum("counterMenuTab", "Armour");
-        typeof(GuildBootstrap).GetField("armourWeightShown", Any).SetValue(Game, 2);
+        typeof(GuildBootstrap).GetField("armourWeightShown", Any).SetValue(Game, 3);
         yield return Screens("mostrador_armaduras");
         guild.BossCopper = 20;
         yield return Screens("mostrador_sin_monedas");
