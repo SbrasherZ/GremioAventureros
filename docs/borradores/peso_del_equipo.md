@@ -21,15 +21,17 @@ Pedido del autor, 2026-12-01: un número, el peso del equipo entero, decide cuá
 4. **Peso total para empujes** = cuerpo + equipo, con el **mismo** número; el cuerpo sale de la altura y la contextura del creador (50 a 100 kg, decisión del 2026-11-17) en vez de 75 fijos.
 5. Ligero, Medio y Pesado quedan solo para la animación y las pasivas que los nombran.
 
-| Ejemplo (armadura Común) | Peso | Reduce daño físico | Dash cuesta | Dash llega | Correr gasta | Velocidad al correr |
-|---|---|---|---|---|---|---|
-| Maga, tela y bastón | 2,7 kg | 22 % | 15,6 | 3,5 m | 5,5 /s | 96 % |
-| Ladrona, cuero y dagas | 7 kg | 34 % | 17,6 | 3,3 m | 6,3 /s | 89 % |
-| Mezcla: peto de placas, resto cuero, espada | 12 kg | 38 % | 19,9 | 3,0 m | 7,2 /s | 81 % |
-| Guerrera, malla y espadón | 15 kg | 39 % | 21,2 | 2,9 m | 7,7 /s | 77 % |
-| Caballera, placas, espada y escudo | 26 kg | 44 % | 26,1 | 2,3 m | 9,7 /s | 62 % |
+| Ejemplo | Peso | Dash cuesta | Dash llega | Correr gasta | Velocidad al correr |
+|---|---|---|---|---|---|
+| Maga, tela y bastón | 2,7 kg | 15,6 | 3,5 m | 5,5 /s | 96 % |
+| Ladrona, cuero y dagas | 7 kg | 17,6 | 3,3 m | 6,3 /s | 89 % |
+| Mezcla: peto de placas, resto cuero, espada | 12 kg | 19,9 | 3,0 m | 7,2 /s | 81 % |
+| Guerrera, malla y espadón | 15 kg | 21,2 | 2,9 m | 7,7 /s | 77 % |
+| Caballera, placas, espada y escudo | 26 kg | 26,1 | 2,3 m | 9,7 /s | 62 % |
 
 Hoy los dash cuestan 15,3 / 15,3 / 18 / 18 / 25,2 en esas filas: la ladrona paga algo más y los extremos quedan casi igual.
+
+**La defensa no sale de esta tabla** (autor, 2026-12-01): no es fija, la da cada pieza (rareza, calidad de su semilla, quién la hizo), como hoy en `GearItem.PhysicalDefence`. Dos armaduras iguales pesan lo mismo y pueden defender distinto. Fijo por el peso: costo, distancia y duración del dash, lo que gasta correr y las velocidades.
 
 ## Límite por clase
 Lista de pesos que puede llevar cada clase, con un agregado por subclase cuando existan. Guerrero, todas; Tirador, tela y cuero según cada uno. La tabla está en el chat del 2026-12-01.
