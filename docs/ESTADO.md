@@ -14,6 +14,7 @@ Actualizado: 2026-11-19. Es el punto de partida para retomar en una conversació
 **Maga**: `bruja_maga.py`; faltan 88 mil triángulos a 75 mil, la media (cosido escrito sin correr), sentada, mano en falda, rayitas del corsé, las 13 claves, FBX y Unity; luego variantes abiertas, Común, Poco común, Épica y hombre.
 **Malla**: `malla_body.py`; producir con todas las claves (defectos en la fila del 2026-11-30).
 **Todo lo de hoy está en commit local, sin push.** **Orden al retomar**: (1) pruebas sin correr de Placas y armas (lista de arriba); (2) Guerrero del Oso Gris a Unity y mezcla en Unity; (3) malla; (4) maga; (5) hombres; y el resto de la cola de abajo.
+**Hasta el nivel 20** (revisado con el autor el 30-11, en este orden): enemigos de rango E (hoy solo hay de F; `borradores/enemigos_rango_e.md`, aprobado; modelos elegidos en `investigacion/criaturas_candidatas.md`, sin descargar: hace falta que el autor entre a Sketchfab; primero una fila de prueba de estilo), partida entera del 1 al 20, balance, estabilidad y build, pasivas de NPC; después Twitch y Kick reales, viewers que ganan mazmorra, sonido y meta del directo.
 **Para el relevo con Neon**: Neon solo hace código (no Blender): lo primero es llamadas de dibujo de las armas, sin cambiar el aspecto, y Guerrero a Unity con el patrón de `HeavyArmour.Crane.cs`/`.Knight.cs`.
 
 ## RELEVO «coord-alfa-4» → «coord-alfa-5» (2026-11-30 ~15:45). EMPEZAR POR ACÁ
