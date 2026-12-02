@@ -679,8 +679,9 @@ public sealed partial class ArenaBootstrap
 
     // ---------- Herd wolves runtime (rank E) ----------
 
-    // An awake wolf that stays within SheepBiteRadius of an unpenned sheep for SheepBiteSeconds kills it.
-    // Dormant wolves are ignored so a sheep never dies unseen before the party gets there.
+    // A wolf that stays within SheepBiteRadius of an unpenned sheep for SheepBiteSeconds kills it.
+    // Once the player is near a sheep, sleeping wolves within WolfScentRadius stalk it too; before that only awake wolves bite,
+    // so a sheep never dies unseen before the party gets there.
     void UpdateForestHerdWolves()
     {
         if (forestSiteVisuals == null || ForestRun?.Sites == null || !ErrandRunRules.HasRankTwists(ForestRun.Errand)) return;
@@ -690,7 +691,10 @@ public sealed partial class ArenaBootstrap
             var site = sites[i];
             if (site.Kind != ErrandGoalKind.Herd || site.Done || site.Lost) continue;
             var sheep = forestSiteVisuals.SheepForSite(i);
-            if (!sheep || sheep.Penned || !HasAwakeWolfNear(sheep.transform.position))
+            bool hunted = sheep && !sheep.Penned && Player
+                && FlatDistance(Player.transform.position, sheep.transform.position) <= ErrandSiteTuning.WolfHuntPlayerRadius;
+            if (hunted) LureWolvesTo(sheep.transform.position);
+            if (!sheep || sheep.Penned || !HasWolfNear(sheep.transform.position, includeDormant: hunted))
             {
                 sheepBiteTimers.Remove(i);
                 continue;
@@ -705,16 +709,28 @@ public sealed partial class ArenaBootstrap
         }
     }
 
-    bool HasAwakeWolfNear(Vector3 pos)
+    bool HasWolfNear(Vector3 pos, bool includeDormant)
     {
         for (int i = 0; i < Enemies.Count; i++)
         {
             var e = Enemies[i];
-            if (e && e.Alive && !e.Ally && !e.Dormant && e.Spec.Species == Species.Wolf
+            if (e && e.Alive && !e.Ally && (includeDormant || !e.Dormant) && e.Spec.Species == Species.Wolf
                 && FlatDistance(e.transform.position, pos) <= ErrandSiteTuning.SheepBiteRadius)
                 return true;
         }
         return false;
+    }
+
+    // Sleeping wolves that smell the sheep walk to it (same lure as the escort ambush); awake ones keep fighting the party.
+    void LureWolvesTo(Vector3 sheepPos)
+    {
+        for (int i = 0; i < Enemies.Count; i++)
+        {
+            var e = Enemies[i];
+            if (e && e.Alive && !e.Ally && e.Dormant && e.Spec.Species == Species.Wolf
+                && FlatDistance(e.transform.position, sheepPos) <= ErrandSiteTuning.WolfScentRadius)
+                e.ReceiveAlarm(sheepPos, immediateAlert: false, fromPlayer: false);
+        }
     }
 
     // ---------- Investigate accusation UI ----------

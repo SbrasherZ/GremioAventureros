@@ -453,6 +453,72 @@ public class ErrandVerbsOutingTests
         return Arena.OnGround(best.Value);
     }
 
+    [UnityTest]
+    public IEnumerator RankEHerdOuting_SleepingWolfStalksSheepOncePlayerIsNear()
+    {
+        yield return BootTemplateOuting("rebano_acosado", 818, withCompanion: false);
+        int site = SiteIndicesOfKind(Arena.ForestRun, ErrandGoalKind.Herd)[0];
+        var sheep = Arena.ForestSheepForTest(site);
+        ArenaEnemy wolf = null;
+        foreach (var e in Arena.Enemies)
+            if (e && e.Alive && !e.Ally && e.Dormant && e.Spec.Species == Species.Wolf) { wolf = e; break; }
+        Assert.IsNotNull(wolf, "rank E herd must spawn a sleeping wolf pack");
+
+        // The wolf sleeps within scent range; the player stands near the sheep but on its far side.
+        var sheepPos = sheep.transform.position;
+        wolf.transform.position = WalkableAround(sheepPos, 10f, ErrandSiteTuning.WolfScentRadius - 2f, null);
+        Player.PlaceAt(WalkableAround(sheepPos, 6f, ErrandSiteTuning.WolfHuntPlayerRadius - 2f, wolf.transform.position), 0f);
+        float start = Vector3.Distance(wolf.transform.position, sheep.transform.position);
+        float until = Time.time + 8f;
+        while (Time.time < until && !Arena.ForestRun.Sites[site].Lost
+               && Vector3.Distance(wolf.transform.position, sheep.transform.position) > start * 0.5f) yield return null;
+        Assert.Less(Vector3.Distance(wolf.transform.position, sheep.transform.position), start * 0.5f + 0.01f, "a sleeping wolf walks to the sheep once the player is near");
+    }
+
+    // Gallery for the author: rank E twists (elite leader, dead sheep, ambush at the merchant), saved to Juego/Logs/rangoe_*.png.
+    [UnityTest]
+    public IEnumerator Gallery_RankE()
+    {
+        yield return BootTemplateOuting("rebano_acosado", 828, withCompanion: false);
+        Player.transform.position += Vector3.right * 40f;
+        ArenaEnemy elite = null, wolf = null;
+        foreach (var e in Arena.Enemies)
+            if (e && e.Alive && !e.Ally && e.Spec.Species == Species.Wolf)
+            {
+                if (e.Spec.Elite != EliteKind.None) elite ??= e; else wolf ??= e;
+            }
+        Assert.IsNotNull(elite, "a rank E wolf pack of 3+ has an elite leader");
+        yield return null;
+        Shoot("rangoe_elite", elite.gameObject, 4f);
+        Shoot("rangoe_elite_top", elite.gameObject, 6f, top: true);
+        if (wolf) Shoot("rangoe_lobo_comun", wolf.gameObject, 4f);
+
+        int site = SiteIndicesOfKind(Arena.ForestRun, ErrandGoalKind.Herd)[0];
+        var sheep = Arena.ForestSheepForTest(site);
+        elite.Wake(propagate: false);
+        float until = Time.time + ErrandSiteTuning.SheepBiteSeconds + 1.5f;
+        while (Time.time < until && !Arena.ForestRun.Sites[site].Lost)
+        {
+            elite.transform.position = sheep.transform.position + Vector3.right * 0.5f;
+            yield return null;
+        }
+        for (int i = 0; i < 10; i++)
+        {
+            elite.transform.position = sheep.transform.position + Vector3.right * 1.2f;
+            yield return null;
+        }
+        Shoot("rangoe_oveja_muerta", sheep.gameObject, 4f); // the elite stands beside the sheep it killed, out of the tall grass
+
+        yield return BootTemplateOuting("escolta_bosque", 929, withCompanion: false);
+        var merchant = Arena.ForestSiteVisualsForTest.EscortMerchantTransform;
+        Player.PlaceAt(WalkableAround(merchant.position, 30f, 200f, null), 0f);
+        yield return null;
+        Arena.TriggerEscortAmbushForTest();
+        until = Time.time + 20f;
+        while (Time.time < until && ClosestAmbusher(Arena.EscortAmbushEnemiesForTest, merchant.position, out _) > 3f) yield return null;
+        Shoot("rangoe_emboscada", merchant.gameObject, 12f, top: true);
+    }
+
     // Gallery for the author: one shot per new site kind (before and after acting), saved to Juego/Logs/verbos_*.png.
     [UnityTest]
     public IEnumerator Gallery_NewSiteKinds()

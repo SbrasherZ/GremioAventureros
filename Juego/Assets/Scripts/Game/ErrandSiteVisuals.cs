@@ -81,6 +81,8 @@ public static class ErrandSiteTuning
     // Rank E herd: an awake wolf this close to an unpenned sheep for this long kills it
     public const float SheepBiteRadius = 1.5f;
     public const float SheepBiteSeconds = 2.0f;
+    public const float WolfHuntPlayerRadius = 15f; // the player this close to a sheep sets sleeping wolves on it
+    public const float WolfScentRadius = 20f;      // how far a sleeping wolf smells that sheep
 
     // Investigate clue visual constants
     public const float InvestigateAxeLength = 0.64f;
