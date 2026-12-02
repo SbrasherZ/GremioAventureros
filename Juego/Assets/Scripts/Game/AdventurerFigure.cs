@@ -172,6 +172,14 @@ public partial class AdventurerFigure : MonoBehaviour
         }
         SyncBones();
     }
+    // Settles the clips, the bones and a drawn bow now, as the frame's LateUpdate would (the statue bakes the figure in the same call).
+    public void PoseNow()
+    {
+        clips?.EvaluateNow();
+        SyncBones();
+        SnapBow();
+    }
+
     public void SetFaceMood(int mood) { if (human != null) human.SetFaceMood(mood); }
     public void PlayFaceGesture(int gesture) { if (human != null) human.PlayFaceGesture(gesture); }
     public void Sit() => clips?.Sit();

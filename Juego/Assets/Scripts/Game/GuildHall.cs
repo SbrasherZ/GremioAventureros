@@ -134,7 +134,10 @@ public static class GuildHall
     public const float OutdoorSquareVerge = 2f;
     public const float OutdoorRoadLength = 25f;
     public const float OutdoorRoadVerge = 4f;
+    public const float OutdoorStreetVerge = 1.5f;
     public const float OutdoorEntranceClearWidth = 2.5f;
+    public const float EntranceArchPlazaClearance = 6f;
+    public const float EntranceArchGateClearance = 12f;
 
     static float PlazaCenterZ() => Furniture.PlazaCenterZ(EntranceCenter);
 
@@ -260,7 +263,56 @@ public static class GuildHall
             float across = Mathf.Abs(-x * dz + z * dx);
             if (across <= (float)(av.Width * 0.5) + OutdoorRoadVerge) return true;
         }
+        // Any corner on a town street within OutdoorStreetVerge of a plot edge (sampled in 8 compass directions) is allowed;
+        // FitsOutdoor still rejects plots, guild sites, avenue lanes and taken pieces.
+        if (townPlan.IsStreet(x, z))
+        {
+            const float Diag = 0.70710678f;
+            float d = OutdoorStreetVerge, diag = OutdoorStreetVerge * Diag;
+            if (townPlan.PlotAt(x + d, z) != null || townPlan.PlotAt(x - d, z) != null
+                || townPlan.PlotAt(x, z + d) != null || townPlan.PlotAt(x, z - d) != null
+                || townPlan.PlotAt(x + diag, z + diag) != null || townPlan.PlotAt(x + diag, z - diag) != null
+                || townPlan.PlotAt(x - diag, z + diag) != null || townPlan.PlotAt(x - diag, z - diag) != null)
+                return true;
+        }
         return false;
+    }
+
+    public static (Rect left, Rect right) EntranceArchPillarFootprints(Vector3 position, float spanWidth)
+    {
+        float span = spanWidth > 1f ? spanWidth : Furniture.DefaultEntranceArchSpan;
+        float halfSpan = span * 0.5f;
+        const float Slack = 0.02f;
+        float hw = Furniture.EntranceArchPillarWidth * 0.5f - Slack;
+        float hd = Furniture.EntranceArchPillarDepth * 0.5f - Slack;
+        return (CenteredRect(position.x - halfSpan, position.z, hw, hd), CenteredRect(position.x + halfSpan, position.z, hw, hd));
+    }
+
+    // Placement rule for the single guild entrance arch: centred on TownPlan.MainAvenue (x = 0), facing along the avenue,
+    // strictly between (plaza rim + 6 m) and (gate - 12 m), with neither pillar overlapping plots, guild sites or taken pieces.
+    public static bool FitsEntranceArch(Vector3 position, float yawDegrees, float spanWidth, TownPlan townPlan, float gateZ, IEnumerable<Rect> taken)
+    {
+        if (townPlan == null) return false;
+        if (Mathf.Abs(position.x) > 0.05f) return false;
+        bool alongAvenue = Mathf.Abs(Mathf.DeltaAngle(yawDegrees, 0f)) < 5f || Mathf.Abs(Mathf.DeltaAngle(yawDegrees, 180f)) < 5f;
+        if (!alongAvenue) return false;
+
+        float maxZ = -(float)TownTuning.PlazaRadius - EntranceArchPlazaClearance;
+        float minZ = gateZ + EntranceArchGateClearance;
+        if (position.z > maxZ || position.z < minZ) return false;
+
+        var (left, right) = EntranceArchPillarFootprints(position, spanWidth);
+        foreach (var site in townPlan.GuildSites)
+        {
+            var sr = CenteredRect((float)site.Center.X, (float)site.Center.Z, (float)site.HalfSize, (float)site.HalfSize);
+            if (sr.Overlaps(left) || sr.Overlaps(right)) return false;
+        }
+        foreach (var plot in townPlan.Plots)
+            if (OverlapsQuad(left, plot.Corners) || OverlapsQuad(right, plot.Corners)) return false;
+        if (taken != null)
+            foreach (var r in taken)
+                if (r.Overlaps(left) || r.Overlaps(right)) return false;
+        return true;
     }
 
     static bool OverlapsAvenueLane(Rect footprint, Avenue av, float startRadius)

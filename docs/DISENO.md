@@ -16,7 +16,7 @@ Isekai clásico. Los jugadores son personas de nuestro mundo **invocadas** a est
 
 El continente, los reinos, la Corona, el Rey Demonio, la invocación y el templo están en [MUNDO.md](MUNDO.md).
 
-*En el prototipo:* la sala del gremio y 18 tipos de mueble se generan por código a partir de la semilla (piedra, entramado de madera, techo a dos aguas, círculo de invocación con runas, chimenea), y cada gremio tiene su propio estilo de maderas, piedra, tintes y techo. El modo construcción ofrece 15 piezas (4 con efecto y 11 decorativas) con variantes y giro.
+*En el prototipo:* la sala del gremio y 18 tipos de mueble se generan por código a partir de la semilla (piedra, entramado de madera, techo a dos aguas, círculo de invocación con runas, chimenea), y cada gremio tiene su propio estilo de maderas, piedra, tintes y techo. El modo construcción ofrece 15 piezas (4 con efecto y 11 decorativas) con variantes y giro. Pestaña Afuera (2026-12-02): banco de plaza, maceta, macetas, jardinera, farol común, farol con estandarte, fuente chica, estatua del gremio (aventurera real de su clase en piedra; F cambia la clase), árbol plantado y arco de entrada con escudo (uno, sobre la avenida); van en la plaza fuera de los solares y en los bordes de avenida y calles.
 
 ## Roles
 | Rol | Qué hace |

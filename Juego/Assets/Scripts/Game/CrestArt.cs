@@ -329,15 +329,39 @@ public static class CrestArt
 
     // ---------- World material ----------
 
-    sealed class World { public Material Material; public Texture2D Base, Normal, Mask; }
+    sealed class World { public Material Material; public Texture2D Base, StoneBase, Normal, Mask; }
     static readonly Dictionary<string, World> Worlds = new Dictionary<string, World>();
+    static readonly Dictionary<(string key, Color32 tint), Material> StoneMaterials = new Dictionary<(string, Color32), Material>();
 
     // The one material of a crest. Its textures die with the play session (domain reload is off): redrawn when they did.
-    public static Material MaterialOf(Crest crest)
+    public static Material MaterialOf(Crest crest) => WorldOf(crest).Material;
+
+    // Carved-stone crest plaque material: monochrome luminance and bevel relief of the crest texture tinted with the guild's stone colour.
+    public static Material StoneMaterialOf(Crest crest, Color stoneColor)
+    {
+        var w = WorldOf(crest);
+        var key = (crest.Key(), (Color32)stoneColor);
+        if (StoneMaterials.TryGetValue(key, out var mat) && mat && mat.GetTexture("_BaseMap") == w.StoneBase) return mat;
+        mat = new Material(ProceduralMesh.MaterialFor(stoneColor, 0, Color.black, false, null, StonePlaqueSmoothness))
+        {
+            name = "Escudo piedra",
+            color = stoneColor,
+        };
+        mat.SetTexture("_BaseMap", w.StoneBase);
+        mat.SetTexture("_BumpMap", w.Normal);
+        mat.SetFloat("_BumpScale", StonePlaqueBumpScale);
+        mat.EnableKeyword("_NORMALMAP");
+        return StoneMaterials[key] = mat;
+    }
+
+    const float StonePlaqueSmoothness = 0.12f;
+    const float StonePlaqueBumpScale = 1.6f;
+
+    static World WorldOf(Crest crest)
     {
         string key = crest.Key();
-        if (Worlds.TryGetValue(key, out var w) && w.Material && w.Base && w.Normal && w.Mask) return w.Material;
-        return (Worlds[key] = Draw(crest)).Material;
+        if (Worlds.TryGetValue(key, out var w) && w.Material && w.Base && w.StoneBase && w.Normal && w.Mask) return w;
+        return Worlds[key] = Draw(crest);
     }
 
     // Where a point of the shield, or of the cloth, is in the atlas.
@@ -352,6 +376,7 @@ public static class CrestArt
         var cloth = new Painter(crest, true);
         const int W = AtlasWidth, H = AtlasHeight;
         var colors = new Color32[W * H];
+        var stoneColors = new Color32[W * H];
         var heights = new float[W * H];
         var masks = new Color32[W * H];
         Parallel.For(0, H, row =>
@@ -387,6 +412,9 @@ public static class CrestArt
                 }
                 else heights[i] = height * ShieldRelief;
                 colors[i] = new Color32(Byte(ink.R * shade), Byte(ink.G * shade), Byte(ink.B * shade), 255);
+                float lum = 0.299f * ink.R + 0.587f * ink.G + 0.114f * ink.B;
+                byte stone = Byte(Mathf.Clamp01((0.68f + 0.18f * lum + 0.20f * height) * shade));
+                stoneColors[i] = new Color32(stone, stone, stone, 255);
                 masks[i] = new Color32(banner ? (byte)0 : Byte(metal * MetalOfGold), 0, 0, Byte(banner ? ClothGloss : ShieldGloss));
             }
         });
@@ -406,6 +434,7 @@ public static class CrestArt
         var world = new World
         {
             Base = Texture("Escudo", colors, W, H, false, true),
+            StoneBase = Texture("Escudo piedra", stoneColors, W, H, false, true),
             Normal = Texture("Escudo relieve", normals, W, H, true, true),
             Mask = Texture("Escudo brillo", masks, W, H, true, true),
         };

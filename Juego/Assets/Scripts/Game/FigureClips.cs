@@ -702,6 +702,9 @@ public sealed class FigureClips
         return Act(take, windup, after);
     }
 
+    // Applies the mix now, outside the frame's own evaluation (a statue is posed and baked within one call).
+    public void EvaluateNow() { if (graph.IsValid()) graph.Evaluate(0f); }
+
     // Lets go of the action (a held guard, a blow cut short): it fades back to whatever is under it.
     public void StopAct() => actOn = false;
 

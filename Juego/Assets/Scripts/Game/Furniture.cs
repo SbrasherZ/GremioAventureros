@@ -4,7 +4,12 @@ using UnityEngine.Rendering;
 using static ProceduralMesh;
 
 // Every piece of furniture the guild can hold. Built from code from a seed and the guild's style, like the weapons.
-public enum FurnitureType { Table, TableSet, Chair, Bench, Counter, MissionBoard, Bookcase, Barrel, Crate, Bar, WeaponRack, Crystal, Pedestal, Chandelier, Torch, Hearth, Banner, Rug, DisplayCase, Bed, BossChair, ManaLamp }
+public enum FurnitureType
+{
+    Table, TableSet, Chair, Bench, Counter, MissionBoard, Bookcase, Barrel, Crate, Bar, WeaponRack, Crystal, Pedestal,
+    Chandelier, Torch, Hearth, Banner, Rug, DisplayCase, Bed, BossChair, ManaLamp,
+    PlazaBench, FlowerPot, FlowerPots, Planter, StreetLamp, BannerLamp, Fountain, GuildStatue, PlantedTree, EntranceArch
+}
 
 // A surface: one shared material and the metres one repeat of its texture covers.
 public readonly struct Finish
@@ -19,7 +24,7 @@ public readonly struct Finish
 public sealed class FurnitureStyle
 {
     public Finish Wood, DarkWood, Planks, Metal, Stone, Plaster, Cloth, Cloth2, Trim, Roof, Soot, Painted, Paper, Ink, Candle;
-    public Color ClothColor, Cloth2Color, TrimColor;
+    public Color ClothColor, Cloth2Color, TrimColor, StoneColor;
     public float Heft;  // thickness: 0.85 slender .. 1.3 massive
     public int Legs;    // 0 square tapered, 1 turned, 2 chunky (trestles and slabs)
     public bool Studded; // iron brackets and studs on the furniture
@@ -68,7 +73,8 @@ public sealed class FurnitureStyle
         s.Wood = Textured(Woods[wood], Furniture.Grain, 1f, 0.3f);
         s.DarkWood = Textured(darkWood, Furniture.Timber, 1f, 0.25f);
         s.Planks = Textured(Color.Lerp(Woods[wood], Woods[dark], 0.3f), Furniture.Boards, 2f, 0.2f);
-        s.Stone = Textured(Stones[r.Next(Stones.Length)], Furniture.Masonry, 2f, 0.1f);
+        s.StoneColor = Stones[r.Next(Stones.Length)];
+        s.Stone = Textured(s.StoneColor, Furniture.Masonry, 2f, 0.1f);
         s.Plaster = Textured(Plasters[r.Next(Plasters.Length)], Furniture.Plaster, 2f, 0.05f);
         s.Cloth = Textured(s.ClothColor, Furniture.Weave, 0.4f, 0.05f);
         s.Cloth2 = Textured(s.Cloth2Color, Furniture.Weave, 0.4f, 0.05f);
@@ -96,13 +102,34 @@ public static partial class Furniture
         "Mesa de taberna", "Mesa con asientos", "Silla", "Banco", "Mostrador", "Tablón de misiones", "Estantería", "Barril", "Cajas",
         "Barra de taberna", "Armero", "Cristal de tasación", "Expositor", "Candelabro", "Antorcha", "Chimenea", "Estandarte", "Alfombra", "Vitrina", "Cama", "Sillón del Jefe",
         "Farol de maná",
+        "Banco de plaza", "Maceta con flores", "Macetas con flores", "Jardinera larga", "Farol común", "Farol con estandarte",
+        "Fuente chica", "Estatua del gremio", "Árbol plantado", "Arco de entrada con escudo",
     };
 
     // Pieces that do not take floor: they can sit under or over others and need no collider.
     public static bool TakesFloor(FurnitureType t) => t != FurnitureType.Rug && t != FurnitureType.Chandelier;
 
     // Pieces placed outdoors (square and roads); indoor pieces keep the room-only rules.
-    public static bool IsOutdoor(FurnitureType t) => t == FurnitureType.ManaLamp;
+    public static bool IsOutdoor(FurnitureType t)
+    {
+        switch (t)
+        {
+            case FurnitureType.ManaLamp:
+            case FurnitureType.PlazaBench:
+            case FurnitureType.FlowerPot:
+            case FurnitureType.FlowerPots:
+            case FurnitureType.Planter:
+            case FurnitureType.StreetLamp:
+            case FurnitureType.BannerLamp:
+            case FurnitureType.Fountain:
+            case FurnitureType.GuildStatue:
+            case FurnitureType.PlantedTree:
+            case FurnitureType.EntranceArch:
+                return true;
+            default:
+                return false;
+        }
+    }
 
     public const float ShopCounterLength = 3f;
 
@@ -138,13 +165,30 @@ public static partial class Furniture
             case FurnitureType.Bed: Bed(k); break;
             case FurnitureType.BossChair: BossChair(k); break;
             case FurnitureType.ManaLamp: ManaLamp(k); break;
+            case FurnitureType.PlazaBench: PlazaBench(k); break;
+            case FurnitureType.FlowerPot: FlowerPot(k); break;
+            case FurnitureType.FlowerPots: FlowerPots(k); break;
+            case FurnitureType.Planter: Planter(k); break;
+            case FurnitureType.StreetLamp: StreetLamp(k); break;
+            case FurnitureType.BannerLamp: BannerLamp(k); break;
+            case FurnitureType.Fountain: Fountain(k); break;
+            case FurnitureType.GuildStatue: GuildStatue(k); break;
+            case FurnitureType.PlantedTree: PlantedTree(k); break;
+            case FurnitureType.EntranceArch: EntranceArch(k, width); break;
         }
         return k.Build(Names[(int)type]);
     }
 
     // One box around the piece as built (call before moving it): blocks the Boss, never shoves him (it does not move).
+    // Pieces that declare explicit colliders (pillars of an arch, trunk capsule of a planted tree) receive only those;
+    // potted foliage marked NonCollidingPlant never contributes to the collider or floor footprint.
     public static void AddCollider(GameObject piece)
     {
+        if (piece.TryGetComponent<PieceColliders>(out var custom))
+        {
+            custom.ApplyTo(piece);
+            return;
+        }
         var b = LocalBounds(piece);
         var box = piece.AddComponent<BoxCollider>();
         box.center = b.center;
@@ -153,9 +197,7 @@ public static partial class Furniture
 
     static Bounds LocalBounds(GameObject piece)
     {
-        var renderers = piece.GetComponentsInChildren<Renderer>();
-        var b = renderers[0].bounds;
-        foreach (var r in renderers) b.Encapsulate(r.bounds);
+        var b = FloorRendererBounds(piece);
         b.center -= piece.transform.position; // only ever called at the origin, unrotated
         return b;
     }
@@ -163,11 +205,28 @@ public static partial class Furniture
     // The floor a placed piece covers, as an x/z rectangle (Rect.y is world z), a little inside its edges so pieces may touch.
     public static Rect Footprint(GameObject piece)
     {
-        var renderers = piece.GetComponentsInChildren<Renderer>();
-        var b = renderers[0].bounds;
-        foreach (var r in renderers) b.Encapsulate(r.bounds);
+        var b = FloorRendererBounds(piece);
         const float Slack = 0.02f;
         return Rect.MinMaxRect(b.min.x + Slack, b.min.z + Slack, b.max.x - Slack, b.max.z - Slack);
+    }
+
+    static Bounds FloorRendererBounds(GameObject piece)
+    {
+        var renderers = piece.GetComponentsInChildren<Renderer>();
+        var b = new Bounds();
+        bool any = false;
+        foreach (var r in renderers)
+        {
+            if (r.GetComponent<NonCollidingPlant>() != null) continue;
+            if (!any) { b = r.bounds; any = true; }
+            else b.Encapsulate(r.bounds);
+        }
+        if (!any && renderers.Length > 0)
+        {
+            b = renderers[0].bounds;
+            for (int i = 1; i < renderers.Length; i++) b.Encapsulate(renderers[i].bounds);
+        }
+        return b;
     }
 
     public static Finish Plain(Color c, float metallic = 0, float smooth = 0.3f) => new Finish(MaterialFor(c, metallic, Color.black, false, null, smooth), 1);
@@ -305,6 +364,7 @@ public static partial class Furniture
 // UVs are projected per part in metres (texture grain along each part's longest side), so a texture keeps its scale on any size.
 sealed class FurnitureKit
 {
+    public readonly int Seed; // the piece's own seed, for choices a player steps through (the statue's class)
     public readonly System.Random R;
     public readonly FurnitureStyle S;
     public readonly bool Mounted;
@@ -322,12 +382,16 @@ sealed class FurnitureKit
     readonly List<Mesh> temps = new List<Mesh>();
     readonly List<(Vector3 at, Color color, float range, float intensity)> lights = new List<(Vector3, Color, float, float)>();
     readonly List<(Vector3 at, Quaternion rot, float width, float height)> noticeSlots = new List<(Vector3, Quaternion, float, float)>();
+    readonly List<(Vector3 center, Vector3 size)> colliderBoxes = new List<(Vector3, Vector3)>();
+    readonly List<(Vector3 center, float radius, float height)> colliderCapsules = new List<(Vector3, float, float)>();
+    readonly List<System.Action<GameObject>> onBuilt = new List<System.Action<GameObject>>();
     Matrix4x4 frame = Matrix4x4.identity;
     int count;
 
     public FurnitureKit(int seed, FurnitureStyle style, bool mounted = false)
     {
         Init();
+        Seed = seed;
         R = new System.Random(seed);
         S = style;
         Mounted = mounted;
@@ -390,6 +454,10 @@ sealed class FurnitureKit
     public void Light(Vector3 at, Color color, float range, float intensity) => lights.Add((frame.MultiplyPoint3x4(at), color, range, intensity));
 
     public void NoticeSlot(float width, float height) => noticeSlots.Add((frame.MultiplyPoint3x4(Vector3.zero), frame.rotation, width, height));
+
+    public void AddColliderBox(Vector3 center, Vector3 size) => colliderBoxes.Add((frame.MultiplyPoint3x4(center), size));
+    public void AddColliderCapsule(Vector3 center, float radius, float height) => colliderCapsules.Add((frame.MultiplyPoint3x4(center), radius, height));
+    public void OnBuilt(System.Action<GameObject> action) => onBuilt.Add(action);
 
     static readonly Dictionary<Mesh, (Vector3[] v, Vector3[] n, int[] t)> Primitives = new Dictionary<Mesh, (Vector3[], Vector3[], int[])>();
 
@@ -464,7 +532,44 @@ sealed class FurnitureKit
             marker.Width = width;
             marker.Height = height;
         }
+        if (colliderBoxes.Count > 0 || colliderCapsules.Count > 0)
+        {
+            var custom = root.AddComponent<PieceColliders>();
+            custom.Boxes.AddRange(colliderBoxes);
+            custom.Capsules.AddRange(colliderCapsules);
+        }
+        foreach (var action in onBuilt) action(root);
         foreach (var t in temps) Object.DestroyImmediate(t);
         return root;
+    }
+}
+
+// Marks scanned foliage spawned inside pots, planters or planted trees so it never enters colliders or floor footprints.
+public sealed class NonCollidingPlant : MonoBehaviour { }
+
+// Stores custom collider geometry (pillar boxes for EntranceArch, trunk capsule for PlantedTree) resolved by Furniture.AddCollider.
+sealed class PieceColliders : MonoBehaviour
+{
+    public readonly List<(Vector3 center, Vector3 size)> Boxes = new List<(Vector3, Vector3)>();
+    public readonly List<(Vector3 center, float radius, float height)> Capsules = new List<(Vector3, float, float)>();
+
+    public void ApplyTo(GameObject piece)
+    {
+        for (int i = 0; i < Boxes.Count; i++)
+        {
+            var (center, size) = Boxes[i];
+            var box = piece.AddComponent<BoxCollider>();
+            box.center = center;
+            box.size = size;
+        }
+        for (int i = 0; i < Capsules.Count; i++)
+        {
+            var (center, radius, height) = Capsules[i];
+            var cap = piece.AddComponent<CapsuleCollider>();
+            cap.center = center;
+            cap.radius = radius;
+            cap.height = height;
+            cap.direction = 1;
+        }
     }
 }

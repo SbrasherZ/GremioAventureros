@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using AdventurersGuild.Core;
 using UnityEngine;
 using static ProceduralMesh;
 
@@ -1574,6 +1575,804 @@ public static partial class Furniture
         k.LightsCastShadows = true; // author's call (2026-11-22): the lamps need shadows to look right; the Low graphics level switches them off
         k.Light(Up * (crystalBotY + ch * 0.5f), Color.Lerp(crystalColor, Color.white, 0.25f), ManaLampLightRange, ManaLampLightIntensity);
         k.Pop();
+    }
+
+    // ---------- Outdoor plaza and avenue pieces ----------
+
+    const float PlazaBenchLengthMin = 1.50f, PlazaBenchLengthMax = 2.00f;
+    const float PlazaBenchDepthMin = 0.42f, PlazaBenchDepthMax = 0.50f;
+    const float PlazaBenchHeightMin = 0.44f, PlazaBenchHeightMax = 0.48f;
+    const float PlazaBenchBackHeight = 0.44f;
+
+    static void PlazaBench(FurnitureKit k)
+    {
+        var s = k.S;
+        float length = k.Range(PlazaBenchLengthMin, PlazaBenchLengthMax);
+        float depth = k.Range(PlazaBenchDepthMin, PlazaBenchDepthMax);
+        float height = k.Range(PlazaBenchHeightMin, PlazaBenchHeightMax);
+        bool stoneSeat = k.Chance(0.45f);
+        bool hasBack = k.Chance(0.60f);
+        bool ironLegs = stoneSeat ? k.Chance(0.35f) : k.Chance(0.75f);
+        float endX = length * 0.5f - 0.18f;
+        float seatThick = stoneSeat ? 0.075f : 0.046f;
+        float legTop = height - seatThick;
+
+        if (stoneSeat)
+        {
+            k.Box(s.Stone, new Vector3(0f, height - seatThick * 0.5f, 0f), new Vector3(length, seatThick, depth));
+            k.Box(s.Stone, new Vector3(0f, legTop - 0.025f, 0f), new Vector3(length - 0.10f, 0.05f, depth * 0.78f));
+        }
+        else
+        {
+            const int Planks = 3;
+            float plankDepth = (depth - 0.03f) / Planks;
+            for (int i = 0; i < Planks; i++)
+            {
+                float pz = -depth * 0.5f + plankDepth * (i + 0.5f) + i * 0.015f;
+                k.Box(s.Planks, new Vector3(0f, height - seatThick * 0.5f, pz), new Vector3(length, seatThick, plankDepth - 0.008f));
+            }
+            var rail = ironLegs ? s.Metal : s.DarkWood;
+            foreach (float rz in new[] { -depth * 0.34f, depth * 0.34f })
+                k.Box(rail, new Vector3(0f, legTop - 0.018f, rz), new Vector3(length - 0.16f, 0.036f, 0.04f));
+        }
+
+        foreach (float x in new[] { -endX, endX })
+        {
+            if (ironLegs)
+            {
+                foreach (float zSign in new[] { -1f, 1f })
+                {
+                    float fz = zSign * (depth * 0.44f);
+                    float tz = zSign * (depth * 0.36f);
+                    k.Box(s.Metal, new Vector3(x, 0.014f, fz), new Vector3(0.08f, 0.028f, 0.09f));
+                    k.Rod(s.Metal, new Vector3(x, 0.025f, fz), new Vector3(x, legTop, tz), 0.022f);
+                }
+                k.Rod(s.Metal, new Vector3(x, legTop * 0.38f, -depth * 0.38f), new Vector3(x, legTop * 0.38f, depth * 0.38f), 0.014f);
+                if (hasBack)
+                {
+                    var arm = new[]
+                    {
+                        new Vector3(x, height, -depth * 0.38f),
+                        new Vector3(x, height + 0.16f, -depth * 0.28f),
+                        new Vector3(x, height + 0.18f, depth * 0.08f),
+                        new Vector3(x, height + 0.14f, depth * 0.42f),
+                    };
+                    k.Shape(s.Metal, k.Temp(Tube(arm, 0.016f, 0.014f, 6)), Vector3.zero);
+                }
+            }
+            else
+            {
+                k.Box(s.Stone, new Vector3(x, 0.035f, 0f), new Vector3(0.22f, 0.07f, depth * 0.94f));
+                k.Box(s.Stone, new Vector3(x, (legTop + 0.07f) * 0.5f, 0f), new Vector3(0.15f, Mathf.Max(0.05f, legTop - 0.07f), depth * 0.80f));
+            }
+        }
+        if (ironLegs) k.Rod(s.Metal, new Vector3(-endX, legTop * 0.36f, 0f), new Vector3(endX, legTop * 0.36f, 0f), 0.015f);
+
+        if (!hasBack) return;
+        float backTopY = height + PlazaBenchBackHeight;
+        float backTopZ = depth * 0.44f + 0.07f;
+        float backBotZ = depth * 0.44f - 0.02f;
+        var postFinish = ironLegs ? s.Metal : (stoneSeat ? s.Stone : s.DarkWood);
+        foreach (float x in new[] { -endX, 0f, endX })
+        {
+            if (x == 0f && length < 1.75f) continue;
+            k.Beam(postFinish, new Vector3(x, legTop, backBotZ), new Vector3(x, backTopY, backTopZ), 0.042f, 0.042f);
+        }
+        if (stoneSeat)
+        {
+            k.Beam(s.Stone, new Vector3(0f, height + 0.22f, Mathf.Lerp(backBotZ, backTopZ, 0.55f)),
+                new Vector3(0f, backTopY - 0.04f, backTopZ - 0.01f), length - 0.08f, 0.06f);
+        }
+        else
+        {
+            for (int r = 0; r < 2; r++)
+            {
+                float t = r == 0 ? 0.48f : 0.86f;
+                float ry = Mathf.Lerp(height, backTopY, t);
+                float rz = Mathf.Lerp(backBotZ, backTopZ, t);
+                k.Box(s.Planks, new Vector3(0f, ry, rz), new Vector3(length - 0.06f, 0.10f, 0.028f), new Vector3(-9f, 0f, 0f));
+            }
+        }
+    }
+
+    static readonly Color[] TerracottaColors =
+    {
+        new Color(0.74f, 0.36f, 0.22f),
+        new Color(0.68f, 0.31f, 0.19f),
+        new Color(0.79f, 0.44f, 0.27f),
+    };
+    static readonly Color GardenSoilColor = new Color(0.24f, 0.17f, 0.12f);
+    static readonly Color[] FallbackPetalColors =
+    {
+        new Color(0.92f, 0.78f, 0.18f),
+        new Color(0.92f, 0.88f, 0.78f),
+        new Color(0.56f, 0.34f, 0.78f),
+        new Color(0.84f, 0.30f, 0.26f),
+    };
+    static readonly Color FallbackLeafColor = new Color(0.22f, 0.46f, 0.19f);
+
+    static Finish GardenSoilFinish() => Tinted(GardenSoilColor, Plaster, 0.8f, 0.05f);
+
+    static void PickPlantIndices(FurnitureKit k, int[] flowerKinds, int[] grassKinds, int[] shrubKinds,
+        out int flowerKind, out int grassKind, out int shrubKind)
+    {
+        flowerKind = flowerKinds.Length > 0 ? flowerKinds[k.Int(0, flowerKinds.Length - 1)] : -1;
+        grassKind = grassKinds.Length > 0 ? grassKinds[k.Int(0, grassKinds.Length - 1)] : -1;
+        shrubKind = shrubKinds.Length > 0 ? shrubKinds[k.Int(0, shrubKinds.Length - 1)] : -1;
+    }
+
+    static void SpawnNonCollidingPlant(Transform parent, int kindIndex, Vector3 at, float yaw, float wantedHeight)
+    {
+        if (kindIndex < 0 || kindIndex >= Greenery.Kinds.Count) return;
+        float kindH = Mathf.Max(0.05f, Greenery.Kinds[kindIndex].Height);
+        float scale = wantedHeight / kindH;
+        int before = parent.childCount;
+        Greenery.SpawnPlant(parent, kindIndex, at, yaw, scale);
+        for (int i = before; i < parent.childCount; i++)
+            parent.GetChild(i).gameObject.AddComponent<NonCollidingPlant>();
+    }
+
+    static void ProceduralBloomFallback(FurnitureKit k, Vector3 at, float height, Color petalColor)
+    {
+        var stem = Tinted(FallbackLeafColor, Plaster, 0.4f, 0.2f);
+        var petal = Plain(petalColor, 0f, 0.25f);
+        k.Rod(stem, at, at + Up * height, 0.010f);
+        k.Ball(petal, at + Up * height, new Vector3(height * 0.35f, height * 0.20f, height * 0.35f));
+        for (int b = 0; b < 3; b++)
+        {
+            float a = b * 2.094f;
+            k.Box(stem, at + new Vector3(Mathf.Cos(a) * 0.03f, height * 0.35f, Mathf.Sin(a) * 0.03f),
+                new Vector3(0.05f, 0.012f, 0.025f), new Vector3(0f, -a * Mathf.Rad2Deg, 25f));
+        }
+    }
+
+    static void AddPottedPlant(FurnitureKit k, Vector3 at, float height, float baseRadius, int potSides,
+        int flowerKind, int grassKind, Color petalColor, float yaw)
+    {
+        var s = k.S;
+        bool terracotta = k.Chance(0.62f);
+        var potFinish = terracotta
+            ? Tinted(TerracottaColors[k.Int(0, TerracottaColors.Length - 1)], Plaster, 1.2f, 0.16f)
+            : s.Stone;
+        float topR = baseRadius * (1.28f + 0.08f * (s.Heft - 1f));
+        float bellyR = topR * 0.96f;
+        float rimTop = height;
+        float rimBot = height - 0.055f;
+        float innerR = topR * 0.84f;
+        float soilY = height - 0.045f;
+
+        // Carved stone foot pad keeps every pot grounded at y = 0 and carrying the guild stone finish.
+        k.Shape(s.Stone, k.Temp(Lathe(new[] { V(baseRadius * 1.06f, 0f), V(baseRadius * 1.02f, 0.03f), V(0f, 0.03f) }, potSides)), at);
+        k.Shape(potFinish, k.Temp(Lathe(new[]
+        {
+            V(baseRadius * 0.94f, 0.025f),
+            V(bellyR, height * 0.65f),
+            V(topR, rimBot),
+            V(topR * 1.09f, rimBot + 0.015f),
+            V(topR * 1.09f, rimTop),
+            V(innerR, rimTop),
+            V(innerR * 0.94f, soilY - 0.02f),
+        }, potSides)), at);
+        k.Shape(GardenSoilFinish(), k.Temp(Lathe(new[] { V(0f, soilY - 0.01f), V(innerR * 0.96f, soilY - 0.01f), V(0f, soilY + 0.02f) }, potSides)), at);
+
+        var worldSoil = at + new Vector3(0f, soilY, 0f);
+        var flowers = Greenery.Of(GreeneryRole.Flower);
+        if (flowers.Length > 0 && flowerKind >= 0)
+        {
+            float flowerH = height * k.Range(0.75f, 1.05f);
+            float grassH = height * k.Range(0.45f, 0.65f);
+            float gx = Mathf.Cos(yaw * Mathf.Deg2Rad) * innerR * 0.35f;
+            float gz = Mathf.Sin(yaw * Mathf.Deg2Rad) * innerR * 0.35f;
+            k.OnBuilt(root =>
+            {
+                SpawnNonCollidingPlant(root.transform, flowerKind, worldSoil, yaw, flowerH);
+                if (grassKind >= 0)
+                    SpawnNonCollidingPlant(root.transform, grassKind, worldSoil + new Vector3(gx, -0.005f, gz), yaw + 75f, grassH);
+            });
+        }
+        else
+        {
+            ProceduralBloomFallback(k, worldSoil, height * 0.65f, petalColor);
+        }
+    }
+
+    const float SinglePotHeightMin = 0.40f, SinglePotHeightMax = 0.52f;
+    const float SinglePotBaseRadiusMin = 0.16f, SinglePotBaseRadiusMax = 0.21f;
+
+    static void FlowerPot(FurnitureKit k)
+    {
+        float h = k.Range(SinglePotHeightMin, SinglePotHeightMax);
+        float r = k.Range(SinglePotBaseRadiusMin, SinglePotBaseRadiusMax);
+        PickPlantIndices(k, Greenery.Of(GreeneryRole.Flower), Greenery.Of(GreeneryRole.Grass), System.Array.Empty<int>(),
+            out int flowerKind, out int grassKind, out _);
+        AddPottedPlant(k, Vector3.zero, h, r, 14, flowerKind, grassKind, k.Pick(FallbackPetalColors), k.Range(0f, 360f));
+    }
+
+    static void FlowerPots(FurnitureKit k)
+    {
+        int count = k.Int(2, 3);
+        float clusterYaw = k.Range(0f, 360f);
+        var flowers = Greenery.Of(GreeneryRole.Flower);
+        var grass = Greenery.Of(GreeneryRole.Grass);
+        float[] heights = count == 2
+            ? new[] { k.Range(0.42f, 0.50f), k.Range(0.30f, 0.36f) }
+            : new[] { k.Range(0.44f, 0.52f), k.Range(0.34f, 0.40f), k.Range(0.26f, 0.31f) };
+        float[] radii = count == 2
+            ? new[] { k.Range(0.16f, 0.19f), k.Range(0.13f, 0.15f) }
+            : new[] { k.Range(0.16f, 0.19f), k.Range(0.13f, 0.15f), k.Range(0.11f, 0.13f) };
+        Vector3[] offsets = count == 2
+            ? new[] { new Vector3(-0.15f, 0f, -0.05f), new Vector3(0.19f, 0f, 0.08f) }
+            : new[] { new Vector3(-0.08f, 0f, 0.15f), new Vector3(0.20f, 0f, -0.04f), new Vector3(-0.18f, 0f, -0.16f) };
+
+        for (int i = 0; i < count; i++)
+        {
+            PickPlantIndices(k, flowers, grass, System.Array.Empty<int>(), out int fk, out int gk, out _);
+            var localOff = Quaternion.Euler(0f, clusterYaw, 0f) * offsets[i];
+            AddPottedPlant(k, localOff, heights[i], radii[i], 12, fk, gk, k.Pick(FallbackPetalColors), k.Range(0f, 360f));
+        }
+    }
+
+    const float PlanterLengthMin = 1.52f, PlanterLengthMax = 1.68f;
+    const float PlanterWidthMin = 0.46f, PlanterWidthMax = 0.54f;
+    const float PlanterHeightMin = 0.40f, PlanterHeightMax = 0.48f;
+    const int PlanterShrubCountMin = 2, PlanterShrubCountMax = 3;
+    const int PlanterFlowerCount = 5;
+
+    static void Planter(FurnitureKit k)
+    {
+        var s = k.S;
+        float l = k.Range(PlanterLengthMin, PlanterLengthMax);
+        float w = k.Range(PlanterWidthMin, PlanterWidthMax);
+        float h = k.Range(PlanterHeightMin, PlanterHeightMax);
+        bool stoneBox = k.Chance(0.45f);
+        float wall = stoneBox ? 0.065f : 0.045f;
+        float soilY = h - 0.065f;
+
+        if (stoneBox)
+        {
+            k.Box(s.Stone, new Vector3(0f, 0.04f, 0f), new Vector3(l + 0.06f, 0.08f, w + 0.06f));
+            k.Box(s.Stone, new Vector3(0f, soilY * 0.5f, 0f), new Vector3(l - 0.02f, soilY, w - 0.02f));
+            foreach (float sx in new[] { -(l - wall) * 0.5f, (l - wall) * 0.5f })
+                k.Box(s.Stone, new Vector3(sx, h - 0.04f, 0f), new Vector3(wall, 0.08f, w));
+            foreach (float sz in new[] { -(w - wall) * 0.5f, (w - wall) * 0.5f })
+                k.Box(s.Stone, new Vector3(0f, h - 0.04f, sz), new Vector3(l, 0.08f, wall));
+            k.Box(s.Stone, new Vector3(0f, h - 0.015f, -w * 0.5f + wall * 0.3f), new Vector3(l + 0.05f, 0.03f, wall * 1.3f));
+            k.Box(s.Stone, new Vector3(0f, h - 0.015f, w * 0.5f - wall * 0.3f), new Vector3(l + 0.05f, 0.03f, wall * 1.3f));
+            foreach (float sx in new[] { -l * 0.5f + 0.03f, l * 0.5f - 0.03f })
+                k.Box(s.Stone, new Vector3(sx, h - 0.015f, 0f), new Vector3(wall * 1.3f, 0.03f, w + 0.05f));
+        }
+        else
+        {
+            foreach (float px in new[] { -l * 0.5f + 0.04f, l * 0.5f - 0.04f })
+                foreach (float pz in new[] { -w * 0.5f + 0.04f, w * 0.5f - 0.04f })
+                    k.Box(s.DarkWood, new Vector3(px, h * 0.5f, pz), new Vector3(0.08f, h, 0.08f));
+            foreach (float sx in new[] { -(l - wall) * 0.5f, (l - wall) * 0.5f })
+                k.Box(s.Planks, new Vector3(sx, h * 0.5f, 0f), new Vector3(wall, h - 0.04f, w - 0.04f));
+            foreach (float sz in new[] { -(w - wall) * 0.5f, (w - wall) * 0.5f })
+                k.Box(s.Planks, new Vector3(0f, h * 0.5f, sz), new Vector3(l - 0.04f, h - 0.04f, wall));
+            foreach (float sz in new[] { -(w - wall) * 0.5f, (w - wall) * 0.5f })
+                k.Box(s.DarkWood, new Vector3(0f, h - 0.02f, sz), new Vector3(l + 0.03f, 0.04f, wall * 1.4f));
+            foreach (float sx in new[] { -(l - wall) * 0.5f, (l - wall) * 0.5f })
+                k.Box(s.DarkWood, new Vector3(sx, h - 0.02f, 0f), new Vector3(wall * 1.4f, 0.04f, w + 0.03f));
+            k.Box(s.Metal, new Vector3(0f, 0.14f, -w * 0.5f - 0.004f), new Vector3(l - 0.06f, 0.022f, 0.008f));
+            k.Box(s.Metal, new Vector3(0f, 0.14f, w * 0.5f + 0.004f), new Vector3(l - 0.06f, 0.022f, 0.008f));
+        }
+
+        k.Box(GardenSoilFinish(), new Vector3(0f, soilY - 0.03f, 0f), new Vector3(l - wall * 2.1f, 0.06f, w - wall * 2.1f));
+
+        var flowers = Greenery.Of(GreeneryRole.Flower);
+        var shrubs = Greenery.Of(GreeneryRole.Shrub);
+        var grass = Greenery.Of(GreeneryRole.Grass);
+        int shrubCount = k.Int(PlanterShrubCountMin, PlanterShrubCountMax);
+        var spawns = new List<(int kind, Vector3 at, float yaw, float wantedHeight)>();
+        for (int i = 0; i < shrubCount; i++)
+        {
+            if (shrubs.Length == 0) break;
+            float t = shrubCount == 1 ? 0.5f : i / (float)(shrubCount - 1);
+            float sx = Mathf.Lerp(-l * 0.30f, l * 0.30f, t) + k.Range(-0.08f, 0.08f);
+            float sz = k.Range(-w * 0.14f, w * 0.14f);
+            spawns.Add((shrubs[k.Int(0, shrubs.Length - 1)], new Vector3(sx, soilY, sz), k.Range(0f, 360f), k.Range(0.32f, 0.48f)));
+        }
+        for (int i = 0; i < PlanterFlowerCount; i++)
+        {
+            float fx = Mathf.Lerp(-l * 0.38f, l * 0.38f, i / (float)(PlanterFlowerCount - 1)) + k.Range(-0.06f, 0.06f);
+            float fz = k.Range(-w * 0.24f, w * 0.24f);
+            if (flowers.Length > 0)
+            {
+                spawns.Add((flowers[k.Int(0, flowers.Length - 1)], new Vector3(fx, soilY, fz), k.Range(0f, 360f), k.Range(0.24f, 0.38f)));
+                if (grass.Length > 0 && i % 2 == 0)
+                    spawns.Add((grass[k.Int(0, grass.Length - 1)], new Vector3(fx + k.Range(-0.06f, 0.06f), soilY, fz * 0.6f), k.Range(0f, 360f), k.Range(0.16f, 0.24f)));
+            }
+            else
+            {
+                ProceduralBloomFallback(k, new Vector3(fx, soilY, fz), k.Range(0.22f, 0.32f), k.Pick(FallbackPetalColors));
+            }
+        }
+        if (spawns.Count > 0)
+        {
+            k.OnBuilt(root =>
+            {
+                foreach (var sp in spawns) SpawnNonCollidingPlant(root.transform, sp.kind, sp.at, sp.yaw, sp.wantedHeight);
+            });
+        }
+    }
+
+    const float StreetLampHeightMin = 2.50f, StreetLampHeightMax = 2.82f;
+    const float StreetLampPlinthWidth = 0.32f, StreetLampPlinthHeight = 0.12f;
+    const float StreetLampArmReachMin = 0.22f, StreetLampArmReachMax = 0.27f;
+    public const float StreetLampLightRange = 8f, StreetLampLightIntensity = 2.0f;
+
+    // Shared wrought-iron post and warm candle lantern used by both StreetLamp and BannerLamp.
+    static void BuildStreetLampCore(FurnitureKit k, out float postTopY, out float armBaseY, out float armReach)
+    {
+        var s = k.S;
+        float totalH = k.Range(StreetLampHeightMin, StreetLampHeightMax);
+        armReach = k.Range(StreetLampArmReachMin, StreetLampArmReachMax);
+        int cageSides = k.Chance(0.5f) ? 4 : 6;
+        float cageH = k.Range(0.26f, 0.32f);
+        float cageR = k.Range(0.085f, 0.10f);
+        float botR = cageR * 0.72f;
+
+        k.Box(s.Stone, new Vector3(0f, StreetLampPlinthHeight * 0.5f, 0f), new Vector3(StreetLampPlinthWidth, StreetLampPlinthHeight, StreetLampPlinthWidth));
+        float baseTop = StreetLampPlinthHeight + 0.26f;
+        postTopY = totalH - 0.14f;
+        float midCollarY = Mathf.Lerp(baseTop, postTopY, k.Range(0.42f, 0.54f));
+        armBaseY = postTopY - 0.20f;
+        k.Shape(s.Metal, k.Temp(Lathe(new[]
+        {
+            V(0.105f, StreetLampPlinthHeight), V(0.095f, StreetLampPlinthHeight + 0.06f),
+            V(0.068f, StreetLampPlinthHeight + 0.16f), V(0.040f, baseTop),
+            V(0.036f, midCollarY - 0.03f), V(0.052f, midCollarY), V(0.034f, midCollarY + 0.03f),
+            V(0.030f, armBaseY - 0.03f), V(0.050f, armBaseY), V(0.028f, armBaseY + 0.03f),
+            V(0.026f, postTopY),
+        }, 10)), Vector3.zero);
+        k.Shape(s.Metal, k.Temp(Lathe(new[] { V(0.034f, postTopY), V(0.040f, postTopY + 0.025f), V(0f, totalH) }, 8, true)), Vector3.zero);
+
+        float armPeakY = Mathf.Min(totalH - 0.04f, postTopY + 0.02f);
+        float hangY = armPeakY - 0.08f;
+        k.Shape(s.Metal, k.Temp(Tube(new[]
+        {
+            new Vector3(0f, armBaseY, -0.02f),
+            new Vector3(0f, armBaseY + 0.14f, -armReach * 0.30f),
+            new Vector3(0f, armPeakY, -armReach * 0.62f),
+            new Vector3(0f, hangY, -armReach),
+        }, 0.013f, 0.010f, 6)), Vector3.zero);
+
+        float lanternZ = -armReach;
+        k.Shape(s.Metal, k.Temp(Ring(0.018f, 0.005f, 10)), new Vector3(0f, hangY - 0.015f, lanternZ), new Vector3(0f, 90f, 0f));
+        float capTopY = hangY - 0.026f;
+        float eavesY = capTopY - 0.085f;
+        float cageBotY = eavesY - cageH;
+        float cageYaw = cageSides == 4 ? 45f : 0f;
+
+        k.Push(new Vector3(0f, 0f, lanternZ), cageYaw);
+        k.Shape(s.Metal, k.Temp(Lathe(new[] { V(cageR * 1.05f, eavesY - 0.015f), V(cageR * 1.15f, eavesY), V(0f, capTopY) }, cageSides, true)), Vector3.zero);
+        k.Shape(s.Metal, k.Temp(Lathe(new[] { V(0f, cageBotY - 0.06f), V(botR * 1.05f, cageBotY), V(botR * 0.98f, cageBotY + 0.015f) }, cageSides, true)), Vector3.zero);
+        for (int i = 0; i < cageSides; i++)
+        {
+            float a0 = 2f * Mathf.PI * i / cageSides;
+            float a1 = 2f * Mathf.PI * ((i + 1) % cageSides) / cageSides;
+            var b0 = new Vector3(Mathf.Cos(a0) * botR, cageBotY + 0.008f, Mathf.Sin(a0) * botR);
+            var t0 = new Vector3(Mathf.Cos(a0) * cageR, eavesY - 0.008f, Mathf.Sin(a0) * cageR);
+            var b1 = new Vector3(Mathf.Cos(a1) * botR, cageBotY + 0.008f, Mathf.Sin(a1) * botR);
+            var t1 = new Vector3(Mathf.Cos(a1) * cageR, eavesY - 0.008f, Mathf.Sin(a1) * cageR);
+            k.Rod(s.Metal, b0, t0, 0.007f);
+            k.Rod(s.Metal, b0, b1, 0.006f);
+            k.Rod(s.Metal, t0, t1, 0.006f);
+        }
+        k.Shape(ManaLampGlass, k.Temp(Lathe(new[] { V(botR * 0.86f, cageBotY + 0.015f), V(cageR * 0.86f, eavesY - 0.015f) }, cageSides, true)), Vector3.zero);
+
+        float candleBase = cageBotY + 0.02f;
+        float candleH = cageH * 0.40f;
+        k.Rod(s.Candle, Up * candleBase, Up * (candleBase + candleH), 0.022f);
+        float flameY = candleBase + candleH + 0.028f;
+        k.Ball(ManaLampGlow(FlameOuter, 1.4f), Up * flameY, new Vector3(0.024f, 0.052f, 0.024f));
+        k.Ball(ManaLampGlow(FlameInner, 1.8f), Up * (flameY - 0.006f), new Vector3(0.013f, 0.030f, 0.013f));
+        k.LightsCastShadows = true;
+        k.Light(Up * (flameY + 0.02f), WarmLight, StreetLampLightRange, StreetLampLightIntensity);
+        k.Pop();
+    }
+
+    static void StreetLamp(FurnitureKit k)
+    {
+        BuildStreetLampCore(k, out _, out _, out _);
+    }
+
+    const float BannerLampArmLength = 0.62f, BannerLampClothWidth = 0.44f;
+
+    static void BannerLamp(FurnitureKit k)
+    {
+        BuildStreetLampCore(k, out _, out float armBaseY, out _);
+        var s = k.S;
+        float barY = armBaseY - 0.14f;
+        float startX = 0.03f;
+        float endX = startX + BannerLampArmLength;
+        float midX = (startX + endX) * 0.5f;
+        k.Rod(s.Metal, new Vector3(startX, barY, 0f), new Vector3(endX, barY, 0f), 0.014f);
+        k.Rod(s.Metal, new Vector3(startX, barY - 0.24f, 0f), new Vector3(endX * 0.68f, barY, 0f), 0.010f);
+        k.Ball(s.Metal, new Vector3(endX + 0.02f, barY, 0f), Vector3.one * 0.044f);
+
+        float w = k.Range(BannerLampClothWidth * 0.90f, BannerLampClothWidth * 1.08f);
+        var clothAt = new Vector3(midX, barY - 0.02f, 0f);
+        if (s.Crest != null)
+        {
+            var crest = CrestFinish(s.Crest);
+            k.Mapped(crest, k.Temp(BannerCloth(s.Crest.Banner, w, 0.024f, k.Range(0f, 6f))), clothAt);
+            k.Mapped(crest, k.Temp(BannerLoops(w, 0.014f, 4)), clothAt);
+        }
+        else
+        {
+            float len = w * 1.95f;
+            var main = k.Chance(0.7f) ? s.Cloth : s.Cloth2;
+            Vector2[] outline = { V(-w * 0.5f, 0f), V(w * 0.5f, 0f), V(w * 0.5f, -len), V(0f, -len + w * 0.28f), V(-w * 0.5f, -len) };
+            var inset = new Vector2[outline.Length];
+            for (int i = 0; i < inset.Length; i++) inset[i] = new Vector2(outline[i].x * 0.84f, -len * 0.5f + (outline[i].y + len * 0.5f) * 0.92f);
+            k.Shape(s.Trim, k.Temp(Extrude(outline, 0.004f)), clothAt + new Vector3(0f, 0f, 0.004f));
+            k.Shape(main, k.Temp(Extrude(inset, 0.004f)), clothAt + new Vector3(0f, 0f, -0.003f));
+            Charge(k, clothAt + new Vector3(0f, -len * 0.36f, -0.009f), w * 0.54f);
+        }
+    }
+
+    const float FountainWidthMin = 2.24f, FountainWidthMax = 2.52f;
+    const float FountainRimHeightMin = 0.50f, FountainRimHeightMax = 0.58f;
+    const float FountainColumnHeightMin = 1.42f, FountainColumnHeightMax = 1.68f;
+    static readonly Color FountainWaterColor = new Color(0.18f, 0.54f, 0.56f, 0.62f);
+    static Finish fountainWater;
+    static Finish FountainWater => fountainWater.Material
+        ? fountainWater
+        : fountainWater = new Finish(CombatFx.Transparent(FountainWaterColor, Color.black), 1);
+
+    static void Fountain(FurnitureKit k)
+    {
+        var s = k.S;
+        float radius = k.Range(FountainWidthMin, FountainWidthMax) * 0.5f;
+        int sides = k.Chance(0.55f) ? 8 : 24;
+        bool flat = sides == 8;
+        float rimH = k.Range(FountainRimHeightMin, FountainRimHeightMax);
+        float wallThick = 0.16f * (0.92f + 0.08f * s.Heft);
+        float innerR = radius - wallThick;
+        float colBaseR = 0.23f;
+        float floorY = 0.14f;
+        float waterY = rimH - 0.10f;
+        float colH = k.Range(FountainColumnHeightMin, FountainColumnHeightMax);
+        float bowlY = colH * 0.68f;
+        float bowlR = k.Range(0.42f, 0.50f);
+
+        // Stepped stone plinth sitting cleanly on y = 0 and hollow moulded outer basin.
+        k.Shape(s.Stone, k.Temp(Lathe(new[] { V(radius * 1.07f, 0f), V(radius * 1.04f, 0.07f), V(0f, 0.07f) }, sides, flat)), Vector3.zero);
+        k.Shape(s.Stone, k.Temp(Lathe(new[]
+        {
+            V(radius * 0.96f, 0.06f),
+            V(radius * 0.98f, rimH - 0.09f),
+            V(radius * 1.05f, rimH - 0.05f),
+            V(radius * 1.05f, rimH),
+            V(innerR, rimH),
+            V(innerR * 0.98f, floorY),
+            V(colBaseR, floorY),
+            V(colBaseR, 0.06f),
+        }, sides, flat)), Vector3.zero);
+
+        // Central turned column and upper catch bowl with top finial.
+        k.Shape(s.Stone, k.Temp(Lathe(new[]
+        {
+            V(colBaseR * 1.12f, floorY - 0.01f), V(colBaseR * 0.85f, floorY + 0.14f),
+            V(0.14f, floorY + 0.24f), V(0.12f, bowlY - 0.14f),
+            V(bowlR * 0.42f, bowlY - 0.08f), V(bowlR, bowlY), V(bowlR * 1.06f, bowlY + 0.06f),
+            V(bowlR * 0.88f, bowlY + 0.06f), V(0.11f, bowlY - 0.01f),
+            V(0.10f, bowlY + 0.24f), V(0.14f, colH - 0.16f), V(0.06f, colH - 0.06f), V(0f, colH),
+        }, 16)), Vector3.zero);
+
+        // Small metal water spouts around the central column.
+        for (int i = 0; i < 4; i++)
+        {
+            float a = (i * 90f + 45f) * Mathf.Deg2Rad;
+            var dir = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
+            k.Rod(s.Metal, dir * 0.10f + Up * (bowlY - 0.12f), dir * 0.20f + Up * (bowlY - 0.14f), 0.014f);
+        }
+
+        // Still translucent blue-green water discs in lower basin and upper bowl.
+        k.Shape(FountainWater, k.Temp(Lathe(new[]
+        {
+            V(0.08f, waterY - 0.01f), V(innerR * 0.98f, waterY - 0.01f),
+            V(innerR * 0.98f, waterY), V(0.08f, waterY),
+        }, sides, flat)), Vector3.zero);
+        k.Shape(FountainWater, k.Temp(Lathe(new[]
+        {
+            V(0.08f, bowlY + 0.02f), V(bowlR * 0.86f, bowlY + 0.02f),
+            V(bowlR * 0.86f, bowlY + 0.03f), V(0.08f, bowlY + 0.03f),
+        }, 14)), Vector3.zero);
+    }
+
+    const float StatueFigureScale = 1.15f;    // a little larger than life, as statues are
+    const float StatueStoneLighten = 0.6f;    // the figure's stone mostly pale carving stone, a touch of the plinth's colour
+    static readonly Color StatueMarble = new Color(0.80f, 0.79f, 0.76f);
+    const float StatueStoneSmoothness = 0.15f;
+
+    // Who the statue shows, by the piece's seed (the next seed, the next class: F in build mode steps through them): a woman of a
+    // class in that class's Blender armour set (the ones the author approved; painted clothes vanish in stone, and the old robe
+    // is out), what she holds, and the heroic moment she is caught in: a captured take held at `hold` of its wind-up, or the bow.
+    static readonly (AdventurerClass cls, Armour weight, Rarity minRarity, WeaponFamily main, WeaponFamily? off, FigureClips.ActionTake? take, float hold)[] StatueHeroes =
+    {
+        (AdventurerClass.Knight, Armour.Plate, Rarity.Common, WeaponFamily.Sword, WeaponFamily.Shield, FigureClips.ActionTake.Block, 0.9f), // braced behind the shield
+        (AdventurerClass.Warrior, Armour.Mail, Rarity.Common, WeaponFamily.Axe, null, FigureClips.ActionTake.Chop, 0.85f),                // the axe raised over the head
+        (AdventurerClass.Marksman, Armour.Leather, Rarity.Uncommon, WeaponFamily.Bow, null, null, 0f),                                     // the bow drawn to the jaw
+        (AdventurerClass.Thief, Armour.Leather, Rarity.Uncommon, WeaponFamily.Dagger, WeaponFamily.Dagger, FigureClips.ActionTake.SlashA, 1.05f), // the rising cut landing
+        (AdventurerClass.Brawler, Armour.Cloth, Rarity.Common, WeaponFamily.Gauntlets, null, FigureClips.ActionTake.Cross, 1.05f),         // the straight right landing
+    };
+    const float StatuePoseWindup = 0.8f;      // s of wind-up the take is played with before it is frozen
+    const float StatuePoseStep = 1f / 30f;    // s per tick while it plays
+    const float StatueBowAimDistance = 6f, StatueBowAimRise = 0.3f; // m: where the archer aims, ahead of her and a little up
+    const int StatueBowTicks = 10;            // ticks for the arms to reach the drawn bow
+
+    static int StatueHeroOf(int seed) => (seed & int.MaxValue) % StatueHeroes.Length;
+    public static AdventurerClass StatueClassOf(int seed) => StatueHeroes[StatueHeroOf(seed)].cls;
+
+    // Every slot but the head: the face shows, as on a statue.
+    static readonly GearSlot[] StatueSlots = { GearSlot.Chest, GearSlot.Hands, GearSlot.Legs, GearSlot.Feet };
+
+    // UVs from the dominant axis of each normal, in metres over PbrSets.UvMetres, so a scanned stone lies evenly on any shape.
+    static void BoxProjectUvs(Mesh mesh)
+    {
+        var v = mesh.vertices;
+        var n = mesh.normals;
+        var uv = new Vector2[v.Length];
+        for (int i = 0; i < v.Length; i++)
+        {
+            var a = new Vector3(Mathf.Abs(n[i].x), Mathf.Abs(n[i].y), Mathf.Abs(n[i].z));
+            var p = v[i] / PbrSets.UvMetres;
+            uv[i] = a.x >= a.y && a.x >= a.z ? new Vector2(p.z, p.y) : a.y >= a.z ? new Vector2(p.x, p.z) : new Vector2(p.x, p.y);
+        }
+        mesh.uv = uv;
+        mesh.RecalculateTangents();
+    }
+
+    // Dresses and arms a real figure, bakes every part in its pose into one mesh, gives it the stone and drops the figure.
+    static void StoneFigure(Transform statue, int heroIndex, int seed, float plinthTop, Material stone)
+    {
+        var hero = StatueHeroes[heroIndex];
+        var holder = new GameObject("Figura de la estatua");
+        holder.transform.position = Vector3.up; // a figure's origin is a metre above its soles
+        var baked = new List<Mesh>();
+        try
+        {
+            var rng = new System.Random(seed);
+            var who = new Adventurer("Estatua " + seed, Rank.C) { Class = hero.cls, Gender = Gender.Female };
+            var rarity = (Rarity)rng.Next((int)hero.minRarity, (int)Rarity.Rare + 1);
+            foreach (var slot in StatueSlots) who.Armour[(int)slot] = GearItem.OfArmour(slot, hero.weight, rarity, rng.Next());
+            var figure = AdventurerFigure.CreateFighter(holder.transform, (Attire)(int)hero.cls, seed,
+                WeaponGenerator.Generate(hero.main, seed), hero.off is WeaponFamily off ? WeaponGenerator.Generate(off, seed + 1) : null, who);
+            figure.FaceNow(180f); // towards -z, the plaque's side
+            var aim = holder.transform.position + new Vector3(0f, StatueBowAimRise, -StatueBowAimDistance);
+            if (hero.take is FigureClips.ActionTake take && figure.Act(take, StatuePoseWindup, 1f))
+                for (float t = 0f; t < StatuePoseWindup * hero.hold; t += StatuePoseStep) figure.Tick(StatuePoseStep, null, false);
+            else if (hero.main == WeaponFamily.Bow)
+                for (int i = 0; i < StatueBowTicks; i++)
+                {
+                    figure.DrawBow(aim, 1f, true);
+                    figure.Tick(StatuePoseStep, aim, false);
+                    figure.SnapBow();
+                }
+            if (hero.take != null) figure.PoseNow(); // the bow's arms are already set by SnapBow each tick
+            var parts = new List<CombineInstance>();
+            foreach (var r in holder.GetComponentsInChildren<Renderer>())
+            {
+                if (!r.enabled) continue;
+                Mesh mesh;
+                Matrix4x4 m;
+                if (r is SkinnedMeshRenderer skin && skin.sharedMesh)
+                {
+                    mesh = new Mesh();
+                    skin.BakeMesh(mesh, true);
+                    baked.Add(mesh);
+                    m = Matrix4x4.TRS(r.transform.position, r.transform.rotation, Vector3.one);
+                }
+                else if (r is MeshRenderer && r.TryGetComponent<MeshFilter>(out var mf) && mf.sharedMesh)
+                {
+                    mesh = mf.sharedMesh;
+                    m = r.transform.localToWorldMatrix;
+                }
+                else continue;
+                for (int i = 0; i < mesh.subMeshCount; i++) parts.Add(new CombineInstance { mesh = mesh, subMeshIndex = i, transform = m });
+            }
+            var combined = new Mesh { name = "Figura de piedra", indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
+            combined.CombineMeshes(parts.ToArray(), true, true);
+            combined.RecalculateBounds();
+            BoxProjectUvs(combined);
+            var go = new GameObject("Figura");
+            go.transform.SetParent(statue, false);
+            go.transform.localScale = Vector3.one * StatueFigureScale;
+            go.transform.localPosition = new Vector3(0f, plinthTop - combined.bounds.min.y * StatueFigureScale, 0f);
+            go.AddComponent<MeshFilter>().sharedMesh = combined;
+            go.AddComponent<MeshRenderer>().sharedMaterial = stone;
+            go.AddComponent<NonCollidingPlant>(); // like potted plants, out of the footprint: a held bow or spear may reach past the plinth
+        }
+        finally
+        {
+            Object.DestroyImmediate(holder);
+            foreach (var mesh in baked) Object.DestroyImmediate(mesh);
+        }
+    }
+    const float StatuePlinthHeightMin = 1.02f, StatuePlinthHeightMax = 1.14f;
+
+    static void GuildStatue(FurnitureKit k)
+    {
+        var s = k.S;
+        float plinthH = k.Range(StatuePlinthHeightMin, StatuePlinthHeightMax);
+
+        // Stepped stone plinth with bevelled base and cornice standing squarely on y = 0.
+        k.Box(s.Stone, new Vector3(0f, 0.07f, 0f), new Vector3(1.12f, 0.14f, 1.12f));
+        k.Box(s.Stone, new Vector3(0f, 0.19f, 0f), new Vector3(0.94f, 0.10f, 0.94f));
+        float pierH = plinthH - 0.36f;
+        float pierW = 0.76f * (0.94f + 0.06f * s.Heft);
+        k.Box(s.Stone, new Vector3(0f, 0.24f + pierH * 0.5f, 0f), new Vector3(pierW, pierH, pierW));
+        k.Box(s.Stone, new Vector3(0f, plinthH - 0.08f, 0f), new Vector3(0.90f, 0.08f, 0.90f));
+        k.Box(s.Stone, new Vector3(0f, plinthH - 0.02f, 0f), new Vector3(0.68f, 0.04f, 0.68f));
+
+        // Carved stone crest plaque mounted on the front (-z) of the plinth.
+        float plaqueY = 0.24f + pierH * 0.52f;
+        float plaqueZ = -pierW * 0.5f - 0.01f;
+        k.Box(s.Stone, new Vector3(0f, plaqueY, plaqueZ), new Vector3(0.54f, 0.60f, 0.045f));
+        if (s.Crest != null)
+        {
+            var outline = CrestArt.Outline(s.Crest.Shape);
+            const float PlaqueSize = 0.42f;
+            float depth = Mathf.Max(0.022f, RimDepth * PlaqueSize);
+            var stoneCrest = new Finish(CrestArt.StoneMaterialOf(s.Crest, s.StoneColor), 1);
+            k.Shape(s.Stone, k.Temp(ShieldFrame(outline, PlaqueSize, depth)), new Vector3(0f, plaqueY, plaqueZ - 0.015f));
+            k.Mapped(stoneCrest, k.Temp(ShieldFace(outline, PlaqueSize)), new Vector3(0f, plaqueY, plaqueZ - 0.015f - depth * 0.55f));
+        }
+        else
+        {
+            k.Shape(s.Stone, k.Temp(Extrude(ShieldOutline, 0.018f)), new Vector3(0f, plaqueY, plaqueZ - 0.024f), default, 0.40f);
+            Charge(k, new Vector3(0f, plaqueY, plaqueZ - 0.036f), 0.22f);
+        }
+
+        // The figure is a real adventurer (a class's body, gear and weapon by seed) baked into one stone mesh.
+        int figureSeed = k.R.Next();
+        // Fine-grained scanned limestone (the plaster scan) in the guild's stone colour, laid on box-projected UVs.
+        var figureStone = MaterialFor(Color.Lerp(s.StoneColor, StatueMarble, StatueStoneLighten), 0f, Color.black, false, Plaster, StatueStoneSmoothness);
+        int heroIndex = StatueHeroOf(k.Seed);
+        k.OnBuilt(root => StoneFigure(root.transform, heroIndex, figureSeed, plinthH, figureStone));
+    }
+
+    const float PlantedTreeRingRadiusMin = 0.56f, PlantedTreeRingRadiusMax = 0.66f;
+    const float PlantedTreeRingHeightMin = 0.22f, PlantedTreeRingHeightMax = 0.28f;
+    const float PlantedTreeScaleMin = 0.50f, PlantedTreeScaleMax = 0.65f;
+    const float PlantedTreeTrunkY = 0.10f;
+    const float PlantedTreeTrunkColliderRadius = 0.22f, PlantedTreeTrunkColliderHeight = 2.20f;
+
+    static void PlantedTree(FurnitureKit k)
+    {
+        var s = k.S;
+        float outerR = k.Range(PlantedTreeRingRadiusMin, PlantedTreeRingRadiusMax);
+        float ringH = k.Range(PlantedTreeRingHeightMin, PlantedTreeRingHeightMax);
+        float innerR = outerR - 0.12f * (0.92f + 0.08f * s.Heft);
+        float soilEdgeY = ringH - 0.05f;
+        float soilPeakY = ringH + 0.03f;
+        float treeScale = k.Range(PlantedTreeScaleMin, PlantedTreeScaleMax);
+        float treeYaw = k.Range(0f, 360f);
+
+        // Round stone ring sitting cleanly on y = 0 with a heaped bed of earth inside.
+        k.Shape(s.Stone, k.Temp(Lathe(new[]
+        {
+            V(outerR * 1.04f, 0f), V(outerR * 1.04f, 0.06f),
+            V(outerR, 0.07f), V(outerR, ringH - 0.04f),
+            V(outerR * 1.03f, ringH - 0.02f), V(outerR * 1.01f, ringH),
+            V(innerR, ringH), V(innerR * 0.98f, soilEdgeY - 0.03f),
+        }, 18)), Vector3.zero);
+        k.Shape(GardenSoilFinish(), k.Temp(Lathe(new[]
+        {
+            V(0f, soilEdgeY - 0.02f), V(innerR * 0.99f, soilEdgeY - 0.01f),
+            V(innerR * 0.45f, soilPeakY), V(0f, soilPeakY + 0.01f),
+        }, 16)), Vector3.zero);
+
+        var broadleaf = Greenery.Of(GreeneryRole.Broadleaf);
+        int treeKind = broadleaf.Length > 0 ? broadleaf[k.Int(0, broadleaf.Length - 1)] : -1;
+        if (treeKind >= 0)
+        {
+            k.OnBuilt(root =>
+            {
+                int before = root.transform.childCount;
+                Greenery.SpawnPlant(root.transform, treeKind, new Vector3(0f, PlantedTreeTrunkY, 0f), treeYaw, treeScale);
+                for (int i = before; i < root.transform.childCount; i++)
+                    root.transform.GetChild(i).gameObject.AddComponent<NonCollidingPlant>();
+            });
+        }
+        else
+        {
+            // Lightweight fallback sapling if tree scans are unavailable during isolated tests.
+            float trunkTop = PlantedTreeTrunkY + 1.85f * treeScale;
+            var crown = Tinted(FallbackLeafColor, Plaster, 0.8f, 0.1f);
+            k.Shape(s.DarkWood, k.Temp(Lathe(new[]
+            {
+                V(0.11f * treeScale, PlantedTreeTrunkY), V(0.08f * treeScale, trunkTop), V(0.05f * treeScale, trunkTop + 0.5f * treeScale),
+            }, 8)), Vector3.zero);
+            k.Ball(crown, new Vector3(0f, trunkTop + 0.65f * treeScale, 0f), new Vector3(1.45f, 1.20f, 1.45f) * treeScale);
+            k.Ball(crown, new Vector3(0.32f * treeScale, trunkTop + 0.45f * treeScale, -0.22f * treeScale), Vector3.one * 0.85f * treeScale);
+        }
+
+        // Only the tree trunk collides (so pedestrians can step over the stone ring without hitting overhead leaves).
+        k.AddColliderCapsule(new Vector3(0f, PlantedTreeTrunkColliderHeight * 0.5f, 0f), PlantedTreeTrunkColliderRadius, PlantedTreeTrunkColliderHeight);
+    }
+
+    public const float DefaultEntranceArchSpan = 16f;
+    public const float EntranceArchPillarWidth = 1.06f, EntranceArchPillarDepth = 1.06f;
+    const float EntranceArchSpringYMin = 4.05f, EntranceArchSpringYMax = 4.35f;
+    const float EntranceArchRiseMin = 1.95f, EntranceArchRiseMax = 2.35f;
+    const float EntranceArchRimThickness = 0.62f;
+
+    static void EntranceArch(FurnitureKit k, float spanWidth)
+    {
+        var s = k.S;
+        float span = spanWidth > 1f ? spanWidth : DefaultEntranceArchSpan;
+        float pillarX = span * 0.5f;
+        float springY = k.Range(EntranceArchSpringYMin, EntranceArchSpringYMax);
+        float archRise = k.Range(EntranceArchRiseMin, EntranceArchRiseMax);
+        float crownInnerY = springY + archRise;
+        float corniceY = crownInnerY + EntranceArchRimThickness + 0.24f;
+        float pw = k.Range(0.90f, 1.02f) * (0.94f + 0.06f * s.Heft);
+        float pd = pw;
+        float plinthW = EntranceArchPillarWidth;
+        float plinthD = EntranceArchPillarDepth;
+
+        // Twin stone piers astride the avenue; only the two pillars receive BoxColliders so the carriageway remains free.
+        foreach (float side in new[] { -1f, 1f })
+        {
+            float px = side * pillarX;
+            k.Box(s.Stone, new Vector3(px, 0.18f, 0f), new Vector3(plinthW, 0.36f, plinthD));
+            k.Box(s.Stone, new Vector3(px, 0.44f, 0f), new Vector3(pw * 1.08f, 0.16f, pd * 1.08f));
+            k.Box(s.Stone, new Vector3(px, (0.52f + springY) * 0.5f, 0f), new Vector3(pw, springY - 0.52f, pd));
+            k.Box(s.Stone, new Vector3(px, springY + 0.14f, 0f), new Vector3(pw * 1.18f, 0.28f, pd * 1.18f));
+            float turretH = corniceY + 0.34f - (springY + 0.28f);
+            k.Box(s.Stone, new Vector3(px, springY + 0.28f + turretH * 0.5f, 0f), new Vector3(pw * 0.94f, turretH, pd * 0.94f));
+            k.Box(s.Stone, new Vector3(px, corniceY + 0.42f, 0f), new Vector3(pw * 1.12f, 0.16f, pd * 1.12f));
+            k.Shape(s.Metal, k.Temp(Lathe(new[] { V(0.11f, corniceY + 0.50f), V(0.13f, corniceY + 0.56f), V(0f, corniceY + 0.84f) }, 8, true)),
+                new Vector3(px, 0f, 0f));
+
+            k.AddColliderBox(new Vector3(px, corniceY * 0.5f, 0f), new Vector3(plinthW, corniceY, plinthD));
+        }
+
+        // Segmental stone arch voussoirs and spandrel infill bridging cleanly between both piers.
+        const int ArchSteps = 20;
+        float halfClear = pillarX - pw * 0.20f;
+        float archDepth = pd * 0.86f;
+        float spandrelDepth = pd * 0.72f;
+        for (int i = 0; i < ArchSteps; i++)
+        {
+            float u0 = Mathf.Lerp(-1f, 1f, i / (float)ArchSteps);
+            float u1 = Mathf.Lerp(-1f, 1f, (i + 1) / (float)ArchSteps);
+            float um = (u0 + u1) * 0.5f;
+            float x0 = u0 * halfClear, x1 = u1 * halfClear, xm = um * halfClear;
+            float y0 = springY + archRise * (1f - u0 * u0);
+            float y1 = springY + archRise * (1f - u1 * u1);
+            float ym = springY + archRise * (1f - um * um);
+            float segLen = Mathf.Sqrt((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0)) + 0.08f;
+            float tiltZ = Mathf.Atan2(y1 - y0, x1 - x0) * Mathf.Rad2Deg;
+            var normal = new Vector3(-Mathf.Sin(tiltZ * Mathf.Deg2Rad), Mathf.Cos(tiltZ * Mathf.Deg2Rad), 0f);
+            var ringCenter = new Vector3(xm, ym, 0f) + normal * (EntranceArchRimThickness * 0.5f);
+            k.Box(s.Stone, ringCenter, new Vector3(segLen, EntranceArchRimThickness, archDepth), new Vector3(0f, 0f, tiltZ));
+
+            float spandrelBot = ringCenter.y + normal.y * (EntranceArchRimThickness * 0.42f);
+            float spandrelH = corniceY - spandrelBot;
+            if (spandrelH > 0.04f)
+                k.Box(s.Stone, new Vector3(xm, spandrelBot + spandrelH * 0.5f, 0f), new Vector3(Mathf.Abs(x1 - x0) + 0.06f, spandrelH, spandrelDepth));
+        }
+
+        // Moulded upper entablature and central crest gable facing both directions (-z and +z) along the avenue.
+        k.Box(s.Stone, new Vector3(0f, corniceY + 0.14f, 0f), new Vector3(span + pw * 0.45f, 0.28f, pd * 1.02f));
+        k.Box(s.Stone, new Vector3(0f, corniceY + 0.56f, 0f), new Vector3(1.65f, 0.56f, pd * 0.90f));
+        k.Box(s.Stone, new Vector3(0f, corniceY + 0.92f, 0f), new Vector3(1.22f, 0.18f, pd * 0.98f));
+
+        float crestY = corniceY + 0.50f;
+        float faceOffsetZ = pd * 0.47f;
+        const float ArchCrestSize = 0.86f;
+        foreach (float dir in new[] { 0f, 180f })
+        {
+            k.Push(new Vector3(0f, crestY, 0f), dir);
+            if (s.Crest != null) CrestEmblem(k, new Vector3(0f, 0f, -faceOffsetZ), ArchCrestSize);
+            else Emblem(k, new Vector3(0f, 0f, -faceOffsetZ), ArchCrestSize);
+            k.Pop();
+        }
     }
 
     // Small faceted glowing class crystal on a stone pedestal (Cristal de vocación): scenery in ClassRoom.

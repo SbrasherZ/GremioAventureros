@@ -283,7 +283,7 @@ public partial class GuildBootstrap : MonoBehaviour
         ghostSeed = rng.Next();
         var taken = new List<Rect>(hallTaken);
         int refunded = 0;
-        bool hasShopCounter = false;
+        bool hasShopCounter = false, hasEntranceArch = false;
         foreach (var p in save?.Placements ?? new List<PlacementData>())
         {
             if (p.Piece == null && p.Type == Building.DisplayCase) continue; // retired in v59: dropped without further refund
@@ -293,14 +293,22 @@ public partial class GuildBootstrap : MonoBehaviour
             bool isShopCounter = Catalog[entry].building == Building.ShopCounter;
             if (isShopCounter && hasShopCounter) continue;
             var model = Catalog[entry].model;
+            if (model == FurnitureType.EntranceArch && hasEntranceArch)
+            {
+                guild.Copper += CostOf(entry);
+                refunded++;
+                continue;
+            }
             bool takesFloor = Furniture.TakesFloor(model);
             var pos = new Vector3(p.X, p.Y, p.Z);
             var rot = Quaternion.Euler(0, p.Yaw, 0);
             var candidate = Make(entry, pos, rot, p.Seed);
             var fp = Furniture.Footprint(candidate);
-            bool fits = Furniture.IsOutdoor(model)
-                ? GuildHall.FitsOutdoor(fp, ActiveTownPlan(), taken)
-                : (takesFloor ? GuildHall.Fits(fp, taken) : GuildHall.Inside(fp));
+            bool fits = model == FurnitureType.EntranceArch
+                ? GuildHall.FitsEntranceArch(pos, p.Yaw, WidthOf(entry), ActiveTownPlan(), GateDoorwayZ(), taken)
+                : Furniture.IsOutdoor(model)
+                    ? GuildHall.FitsOutdoor(fp, ActiveTownPlan(), taken)
+                    : (takesFloor ? GuildHall.Fits(fp, taken) : GuildHall.Inside(fp));
             if (!fits)
             {
                 if (Catalog[entry].building is Building b)
@@ -329,8 +337,9 @@ public partial class GuildBootstrap : MonoBehaviour
                 }
             }
             if (isShopCounter) hasShopCounter = true;
+            if (model == FurnitureType.EntranceArch) hasEntranceArch = true;
             placed.Add((entry, p.Seed, candidate));
-            if (takesFloor) taken.Add(fp);
+            if (takesFloor) AddOutdoorTakenRects(taken, model, candidate);
         }
         if (!hasShopCounter)
             EnsureShopCounterPlaced(taken);

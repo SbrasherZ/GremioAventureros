@@ -12,7 +12,10 @@ namespace AdventurersGuild.Core.Tests
     {
         // Every vertex of every part and its material, so any change in the generated piece shows.
         static string Fingerprint(GameObject piece) => string.Join("|", piece.GetComponentsInChildren<MeshFilter>().Select(f =>
-            $"{f.sharedMesh.vertexCount}:{f.sharedMesh.vertices.Sum(v => (double)v.x * 1.3 + v.y * 2.1 + v.z * 3.7):F5}:{f.GetComponent<MeshRenderer>().sharedMaterial.color}"));
+            $"{f.sharedMesh.vertexCount}:{f.sharedMesh.vertices.Sum(v => (double)v.x * 1.3 + v.y * 2.1 + v.z * 3.7):F5}:{Tint(f.GetComponent<MeshRenderer>().sharedMaterial)}"));
+
+        // Foliage shaders (potted flowers, planted trees) have no base colour: their material name stands in.
+        static string Tint(Material m) => m.HasProperty("_BaseColor") ? m.GetColor("_BaseColor").ToString() : m.name;
 
         static Bounds BoundsOf(GameObject piece)
         {
@@ -40,8 +43,12 @@ namespace AdventurersGuild.Core.Tests
                     var bounds = BoundsOf(a);
                     if (type == FurnitureType.Chandelier) Assert.Greater(bounds.min.y, 2f, "a chandelier hangs above heads");
                     else Assert.AreEqual(0, bounds.min.y, 0.011f, $"{type} must stand on the floor, neither floating nor buried");
-                    Assert.Less(Mathf.Max(bounds.size.x, bounds.size.z), 6.2f, $"{type} too big for the hall");
-                    Assert.Less(a.GetComponentsInChildren<MeshFilter>().Sum(f => f.sharedMesh.triangles.Length / 3), 20000, $"{type} too heavy");
+                    // The arch spans the avenue; a planted tree's crown spreads past its ring like the plot trees.
+                    float maxSpan = type == FurnitureType.EntranceArch ? 22f : type == FurnitureType.PlantedTree ? 10f : 6.2f;
+                    Assert.Less(Mathf.Max(bounds.size.x, bounds.size.z), maxSpan, $"{type} too big");
+                    // The statue carries a whole baked adventurer in her Blender armour set, as heavy as one walking the plaza.
+                    int maxTriangles = type == FurnitureType.GuildStatue ? 200000 : 20000;
+                    Assert.Less(a.GetComponentsInChildren<MeshFilter>().Sum(f => f.sharedMesh.triangles.Length / 3), maxTriangles, $"{type} too heavy");
                 }
                 finally
                 {
@@ -480,7 +487,8 @@ namespace AdventurersGuild.Core.Tests
             Assert.IsFalse(GuildHall.FitsOutdoor(LampAt(0.0f, sq.yMin - 10.0f), townPlan, Array.Empty<Rect>()), "on the main road lane");
             Assert.IsFalse(GuildHall.FitsOutdoor(LampAt(-5.5f, cz + 1.8f), townPlan, Array.Empty<Rect>()), "on the square well");
             Assert.IsFalse(GuildHall.FitsOutdoor(LampAt(-3.2f, cz - 2.4f), townPlan, Array.Empty<Rect>()), "on a square bench");
-            Assert.IsFalse(GuildHall.FitsOutdoor(LampAt(mainHalf + 1.5f, sq.yMin - 30.0f), townPlan, Array.Empty<Rect>()), "beyond 25 m from the square");
+            // Since 2026-12-02 street verges next to plots are allowed anywhere in town, not only 25 m from the square.
+            Assert.IsTrue(GuildHall.FitsOutdoor(LampAt(mainHalf + 1.5f, sq.yMin - 30.0f), townPlan, Array.Empty<Rect>()), "street verge beyond 25 m from the square");
             Assert.IsFalse(GuildHall.FitsOutdoor(freeSquare, townPlan, new[] { freeSquare }), "overlapping another placed floor piece");
 
             var samplePlot = townPlan.Plots[0];
@@ -488,6 +496,98 @@ namespace AdventurersGuild.Core.Tests
 
             // Indoor pieces still cannot be placed outside.
             Assert.IsFalse(GuildHall.Fits(freeSquare, Array.Empty<Rect>()), "indoor rule still rejects outdoor spots");
+        }
+
+        [Test]
+        public void NewOutdoorPiecesBuildAreOutdoorVaryBySeedAndRespectColliders()
+        {
+            var newOutdoor = new[]
+            {
+                FurnitureType.PlazaBench, FurnitureType.FlowerPot, FurnitureType.FlowerPots, FurnitureType.Planter,
+                FurnitureType.StreetLamp, FurnitureType.BannerLamp, FurnitureType.Fountain, FurnitureType.GuildStatue,
+                FurnitureType.PlantedTree, FurnitureType.EntranceArch,
+            };
+            var style = FurnitureStyle.FromSeed(3, Crest.FromSeed(5));
+            foreach (var type in newOutdoor)
+            {
+                Assert.IsTrue(Furniture.IsOutdoor(type), $"{type} must be outdoor");
+                Assert.IsTrue(Furniture.TakesFloor(type), $"{type} takes floor");
+                var a = Furniture.Create(type, 21, style);
+                var b = Furniture.Create(type, 22, style);
+                try
+                {
+                    var filters = a.GetComponentsInChildren<MeshFilter>();
+                    Assert.Greater(filters.Length, 0, $"{type} must build meshes");
+                    Assert.Greater(filters.Sum(f => f.sharedMesh.vertexCount), 0, $"{type} must be non-empty");
+                    Assert.AreNotEqual(Fingerprint(a), Fingerprint(b), $"{type} must vary with seed");
+
+                    Furniture.AddCollider(a);
+                    if (type == FurnitureType.StreetLamp || type == FurnitureType.BannerLamp)
+                    {
+                        var lights = a.GetComponentsInChildren<Light>();
+                        Assert.AreEqual(1, lights.Length, $"{type} light count");
+                        Assert.AreEqual(Furniture.StreetLampLightRange, lights[0].range, 0.01f, $"{type} range");
+                        Assert.AreEqual(Furniture.StreetLampLightIntensity, lights[0].intensity, 0.01f, $"{type} intensity");
+                        Assert.Less(lights[0].range, Furniture.ManaLampLightRange, $"{type} dimmer than mana lamp");
+                        Assert.Less(lights[0].intensity, Furniture.ManaLampLightIntensity, $"{type} lower intensity than mana lamp");
+                    }
+                    else if (type == FurnitureType.EntranceArch)
+                    {
+                        var boxes = a.GetComponents<BoxCollider>();
+                        Assert.AreEqual(2, boxes.Length, "arch collides on its two pillars only");
+                        Assert.Less(boxes[0].center.x, -4f, "left pillar collider");
+                        Assert.Greater(boxes[1].center.x, 4f, "right pillar collider");
+                        Assert.IsFalse(boxes.Any(c => c.bounds.Contains(new Vector3(0f, 1f, 0f))), "road between arch pillars remains clear");
+                    }
+                    else if (type == FurnitureType.PlantedTree)
+                    {
+                        Assert.AreEqual(1, a.GetComponents<CapsuleCollider>().Length, "planted tree uses trunk capsule collider only");
+                        Assert.AreEqual(0, a.GetComponents<BoxCollider>().Length, "planted tree has no box collider");
+                    }
+                    foreach (var plant in a.GetComponentsInChildren<NonCollidingPlant>(true))
+                        Assert.AreEqual(0, plant.GetComponents<Collider>().Length, "plants inside pots/tree must never collide");
+                }
+                finally
+                {
+                    Object.DestroyImmediate(a);
+                    Object.DestroyImmediate(b);
+                }
+            }
+        }
+
+        [Test]
+        public void OutdoorPlacementAllowsStreetVergesAndMainAvenueArchOnlyInValidSpan()
+        {
+            GuildHall.ApplyPlan(GuildPlan.Starting());
+            var townPlan = TownPlan.Generate(42);
+            Rect PieceAt(float x, float z) => Rect.MinMaxRect(x - 0.25f, z - 0.25f, x + 0.25f, z + 0.25f);
+
+            // Pick a ring-street point just outside the front edge of an outer-band plot (within OutdoorStreetVerge = 1.5 m).
+            TownPlot ringPlot = townPlan.Plots.First(p => p.Band == 1 && p.Row == 0);
+            var frontMid = 0.5 * (ringPlot.Corners[0] + ringPlot.Corners[1]);
+            double facingRad = ringPlot.FacingDegrees * Math.PI / 180.0;
+            var facing = new Point2(Math.Cos(facingRad), Math.Sin(facingRad));
+            var vergePt = frontMid + facing * 0.75;
+            Assert.IsTrue(townPlan.IsStreet(vergePt.X, vergePt.Z), "sample verge point must lie on street");
+            Assert.IsTrue(GuildHall.FitsOutdoor(PieceAt((float)vergePt.X, (float)vergePt.Z), townPlan, Array.Empty<Rect>()),
+                "street verge within 1.5 m of a plot edge must be buildable");
+
+            // Midpoint of an 8 m ring street (> 1.5 m from every plot) must remain blocked.
+            var midStreet = frontMid + facing * 4.0;
+            Assert.IsTrue(townPlan.IsStreet(midStreet.X, midStreet.Z), "mid-street point lies on street");
+            Assert.IsFalse(GuildHall.FitsOutdoor(PieceAt((float)midStreet.X, (float)midStreet.Z), townPlan, Array.Empty<Rect>()),
+                "middle of ring street beyond 1.5 m verge must be blocked");
+
+            // EntranceArch placement constraints.
+            float gateZ = -(float)townPlan.WallRadius(TownTuning.MainAvenueAngle);
+            float archZ = -((float)TownTuning.PlazaRadius + 14f);
+            float span = (float)townPlan.MainAvenue.Width + 1f;
+            Assert.IsTrue(GuildHall.FitsEntranceArch(new Vector3(0f, 0f, archZ), 0f, span, townPlan, gateZ, Array.Empty<Rect>()));
+            Assert.IsTrue(GuildHall.FitsEntranceArch(new Vector3(0f, 0f, archZ), 180f, span, townPlan, gateZ, Array.Empty<Rect>()));
+            Assert.IsFalse(GuildHall.FitsEntranceArch(new Vector3(4f, 0f, archZ), 0f, span, townPlan, gateZ, Array.Empty<Rect>()), "must stand at x = 0");
+            Assert.IsFalse(GuildHall.FitsEntranceArch(new Vector3(0f, 0f, -((float)TownTuning.PlazaRadius + 2f)), 0f, span, townPlan, gateZ, Array.Empty<Rect>()), "too close to plaza");
+            Assert.IsFalse(GuildHall.FitsEntranceArch(new Vector3(0f, 0f, gateZ + 6f), 0f, span, townPlan, gateZ, Array.Empty<Rect>()), "too close to gate");
+            Assert.IsFalse(GuildHall.FitsEntranceArch(new Vector3(0f, 0f, archZ), 90f, span, townPlan, gateZ, Array.Empty<Rect>()), "must face along avenue");
         }
     }
 }
