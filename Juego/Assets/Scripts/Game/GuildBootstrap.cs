@@ -2709,6 +2709,7 @@ public partial class GuildBootstrap : MonoBehaviour
         DrawBubbles();
         DrawTopHud();
         DrawViewerNotice();
+        DrawMessengerLetter();
         DrawHudExperienceBar();
 
         float s = UiTheme.Scale;

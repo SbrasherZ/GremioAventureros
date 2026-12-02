@@ -21,9 +21,11 @@ namespace AdventurersGuild.Core
         public readonly bool BloodMoon;
         public readonly int DaysLeft;
         public readonly int? OpensAtHour;
+        public readonly RivalStake Stake;
 
-        public ContractRow(string name, Rank rank, ContractKind kind, int reward, bool night, bool bloodMoon, int daysLeft, int? opensAtHour)
+        public ContractRow(string name, Rank rank, ContractKind kind, int reward, bool night, bool bloodMoon, int daysLeft, int? opensAtHour, RivalStake stake = RivalStake.None)
         {
+            Stake = stake;
             Name = name;
             Rank = rank;
             Kind = kind;
@@ -56,7 +58,7 @@ namespace AdventurersGuild.Core
                     : !string.IsNullOrEmpty(m.Gathers) ? ContractKind.Gathering
                     : ContractKind.Job;
 
-                int daysLeft = Math.Max(0, Guild.ContractDays - (guild.Day - m.PostedDay));
+                int daysLeft = DaysLeft(guild, m);
                 int? opensAt = !guild.Available(m) ? nightOpensAt : (int?)null;
 
                 rows.Add(new ContractRow(
@@ -67,12 +69,15 @@ namespace AdventurersGuild.Core
                     m.Night,
                     m.BloodMoon,
                     daysLeft,
-                    opensAt));
+                    opensAt,
+                    m.Stake));
             }
 
             rows.Sort((a, b) =>
             {
-                int cmp = a.Rank.CompareTo(b.Rank);
+                int cmp = (b.Stake != RivalStake.None).CompareTo(a.Stake != RivalStake.None); // the rival's stakes on top
+                if (cmp != 0) return cmp;
+                cmp = a.Rank.CompareTo(b.Rank);
                 if (cmp != 0) return cmp;
                 cmp = b.Reward.CompareTo(a.Reward);
                 if (cmp != 0) return cmp;
@@ -80,5 +85,9 @@ namespace AdventurersGuild.Core
             });
             return rows;
         }
+
+        // Days the paper stays: a special Crown contract goes to the rival sooner (Guild.SpecialContractDays).
+        public static int DaysLeft(Guild guild, Mission m) =>
+            Math.Max(0, (m.Stake == RivalStake.CrownSpecial ? Guild.SpecialContractDays : Guild.ContractDays) - (guild.Day - m.PostedDay));
     }
 }

@@ -265,7 +265,7 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void TheChoiceIsSavedAndOlderSavesWithARangedWeaponGetForty()
         {
-            Assert.AreEqual(70, SaveFormat.Version); // 70: DungeonsCompleted
+            Assert.AreEqual(71, SaveFormat.Version); // 71: the rival guild
             var g = new Guild();
             g.PlayerGear.AddResource(WoodArrow, 12);
             g.PlayerGear.AddResource(IronArrow, 7);

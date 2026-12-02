@@ -224,7 +224,7 @@ namespace AdventurersGuild.Core.Tests
 
             string json = SaveFormat.Write(SaveFormat.Capture(g));
             var data = SaveFormat.Read(json);
-            Assert.AreEqual(70, SaveFormat.Version); // 70: DungeonsCompleted
+            Assert.AreEqual(71, SaveFormat.Version); // 71: the rival guild
             Assert.AreEqual(SaveFormat.Version, data.Version);
 
             var loaded = SaveFormat.Restore(data);

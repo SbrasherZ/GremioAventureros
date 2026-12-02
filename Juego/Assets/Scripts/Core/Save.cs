@@ -103,6 +103,7 @@ namespace AdventurersGuild.Core
         public List<GearItemData> ArmourStorage;  // version 64: the guild's armour; empty when missing
         public List<ArmourOfferData> ArmourSaleList; // version 64: pieces on sale; empty when missing
         public List<ErrandZoneData> ErrandZones; // version 54: reusable errand zones; missing before version 54: none
+        public RivalGuild Rival; // version 71: the rival guild; missing: met at the next dawn, level with our reputation
         public int DungeonsCompleted; // version 70: player-led dungeon outings completed; missing before version 70: 0
         [IgnoreDataMember]
         public bool NeedsSaleListMigration;
@@ -361,6 +362,7 @@ namespace AdventurersGuild.Core
         public bool Night;    // a night contract; missing before version 8: false
         public bool BloodMoon; // empowered by a Blood Moon; missing before version 18: false
         public string Gathers; // resource id for a gathering job; missing before version 14: null
+        public RivalStake Stake; // version 71: special Crown contract or rival race; missing: None
         public bool Personal;  // personal trip (never on the board, unpaid); missing in older saves: false
         public ErrandData Errand; // generated errand; missing before version 54: null
     }
@@ -501,7 +503,9 @@ namespace AdventurersGuild.Core
         public const int CrestVersion = 65;
         // 69: armour says who made it (GearItemData.Maker) and NPC shops sell their own (HomeData.Armour); older saves: nobody, none.
         // 70: Guild.DungeonsCompleted (player-led dungeon outings won); older saves: 0.
-        public const int Version = 70;
+        // 71: the rival guild (SaveData.Rival) and board stakes (MissionData.Stake); older saves meet their rival at the next dawn,
+        //     starting from our reputation, and have no stakes.
+        public const int Version = 71;
         const int OldDisplayCaseMaxLevel = 3;
         static int OldDisplayCaseUpgradeCost(int level) => Guild.Cost(Building.DisplayCase) * 2 * level;
         static readonly CellRect OldReception = new CellRect(-6, -4, 6, 4);
@@ -977,6 +981,7 @@ namespace AdventurersGuild.Core
                 TutorialGoldGranted = g.Tutorial.GoldGranted,
                 TutorialBuildOpened = g.Tutorial.BuildModeOpened,
                 DungeonsCompleted = g.DungeonsCompleted,
+                Rival = g.Rival,
                 PlayerStats = Enumerable.Range(0, StatBlock.Count).Select(i => g.PlayerStats[(Stat)i]).ToList(),
                 Homes = g.Homes.ConvertAll(h => new HomeData
                 {
@@ -1339,6 +1344,7 @@ namespace AdventurersGuild.Core
             g.Crest = d.Crest?.Clone().Normalize();
             g.HallDoorClosed = d.HallDoorClosed;
             g.DungeonsCompleted = Math.Max(0, d.DungeonsCompleted);
+            g.Rival = d.Rival?.Normalize();
             g.Tutorial.Restore(d.TutorialStep, d.TutorialGoldGranted, d.TutorialBuildOpened);
             if (d.BusinessPlots != null)
                 foreach (int id in d.BusinessPlots)
@@ -1677,10 +1683,10 @@ namespace AdventurersGuild.Core
         }
 
         static MissionData Of(Mission m) =>
-            new MissionData { Name = m.Name, Rank = m.Rank, IsDungeon = m.IsDungeon, Reward = m.Reward, Difficulty = m.Difficulty, IsAscension = m.IsAscension, PostedDay = m.PostedDay, Night = m.Night, BloodMoon = m.BloodMoon, Gathers = m.Gathers, Personal = m.Personal, Errand = Of(m.Errand) };
+            new MissionData { Name = m.Name, Rank = m.Rank, IsDungeon = m.IsDungeon, Reward = m.Reward, Difficulty = m.Difficulty, IsAscension = m.IsAscension, PostedDay = m.PostedDay, Night = m.Night, BloodMoon = m.BloodMoon, Gathers = m.Gathers, Personal = m.Personal, Stake = m.Stake, Errand = Of(m.Errand) };
 
         static Mission Of(MissionData m, Dictionary<int, ErrandZone> zonesById = null) =>
             new Mission(m.Name ?? "?", m.Rank, m.IsDungeon, m.Reward, m.Difficulty == 0 ? 1 : m.Difficulty)
-                { IsAscension = m.IsAscension, PostedDay = Math.Max(0, m.PostedDay), Night = m.Night, BloodMoon = m.BloodMoon, Gathers = m.Gathers, Personal = m.Personal, Errand = Of(m.Errand, zonesById) };
+                { IsAscension = m.IsAscension, PostedDay = Math.Max(0, m.PostedDay), Night = m.Night, BloodMoon = m.BloodMoon, Gathers = m.Gathers, Personal = m.Personal, Stake = Enum.IsDefined(typeof(RivalStake), m.Stake) ? m.Stake : RivalStake.None, Errand = Of(m.Errand, zonesById) };
     }
 }

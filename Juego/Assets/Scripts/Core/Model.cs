@@ -223,6 +223,7 @@ namespace AdventurersGuild.Core
         public bool BloodMoon;     // empowered by a Blood Moon: harder and better paid
         public string Gathers;     // resource id for a gathering job; null otherwise
         public bool Personal;      // true for a personal trip (e.g. forest gathering): never on the board, unpaid
+        public RivalStake Stake;   // a special Crown contract or a race with the rival guild (Guild.Rival.cs); None otherwise
         public Errand Errand;      // generated errand for rank F non-dungeon board jobs when Guild.Errands is set; null otherwise
 
         public int MinParty => IsAscension ? 2

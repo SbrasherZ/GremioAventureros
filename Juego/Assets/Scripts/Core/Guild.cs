@@ -701,6 +701,7 @@ namespace AdventurersGuild.Core
             Relate(party, m, o);
             o.Reputation = ReputationFor(m, o.Result);
             Earn(o.Reputation);
+            SettleRivalStake(m, o.Result);
             foreach (var a in party)
             {
                 if (a == null) continue;

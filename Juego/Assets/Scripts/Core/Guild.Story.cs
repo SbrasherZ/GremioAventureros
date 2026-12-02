@@ -523,7 +523,8 @@ namespace AdventurersGuild.Core
         public static int ReputationFor(Mission m, MissionResult result) => m != null && m.Personal ? 0 : result switch
         {
             MissionResult.Success => ReputationPerTier * ((int)m.Rank + 1) * (m.IsDungeon ? DungeonReputation : 1)
-                + (m.IsAscension ? AscensionReputation * ((int)m.Rank + 1) : 0),
+                + (m.IsAscension ? AscensionReputation * ((int)m.Rank + 1) : 0)
+                + (m.Stake == RivalStake.CrownSpecial ? SpecialContractReputation : 0),
             MissionResult.Partial => 0,
             MissionResult.Failure => FailureReputation,
             _ => DefeatReputation,

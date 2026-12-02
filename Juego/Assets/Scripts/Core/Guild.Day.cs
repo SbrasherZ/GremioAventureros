@@ -155,6 +155,7 @@ namespace AdventurersGuild.Core
                 }
             CollectShopRent(dawn);
             if (Day > 1 && !AdventurerMode) BossCopper += dawn.BossSalary = BossSalary;
+            if (rng != null) UpdateRival(name, keep);
             ExpireContracts(dawn, keep);
             PostContracts(dawn, rng, name, gatherName, posted);
             UpdateCrownOrder(dawn, new Random(SaveFormat.StableHash($"{Seed}/order/{Day}"))); // own stream, like the weather: never shifts the shared rolls
@@ -292,6 +293,7 @@ namespace AdventurersGuild.Core
         {
             if (m == null || m.PostedDay <= 0 || m.IsAscension || Reserved.Contains(m) || !Board.Remove(m)) return false;
             if (TornContractReputation != 0) Earn(TornContractReputation);
+            if (m.Stake == RivalStake.Race && Rival != null) SettleChallenge(false, m.Name, m.Rank, null); // tearing a challenge forfeits it
             return true;
         }
 

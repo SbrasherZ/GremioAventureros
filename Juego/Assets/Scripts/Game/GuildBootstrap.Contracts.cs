@@ -71,7 +71,7 @@ public partial class GuildBootstrap
         foreach (var m in guild.Board)
         {
             if (m == null || m.PostedDay <= 0 || m.Personal || matched.Contains(m)) continue;
-            int daysLeft = System.Math.Max(0, Guild.ContractDays - (guild.Day - m.PostedDay));
+            int daysLeft = ContractList.DaysLeft(guild, m);
             if ((m.Name ?? "") == row.Name && m.Rank == row.Rank && m.Reward == row.Reward
                 && m.Night == row.Night && m.BloodMoon == row.BloodMoon
                 && ContractKindOf(m) == row.Kind && daysLeft == row.DaysLeft)
@@ -199,13 +199,16 @@ public partial class GuildBootstrap
             pendingHoverBoardMission = null;
 
         GUILayout.BeginArea(area, UiTheme.NoteBox);
-        GUILayout.Label("Tablón de contratos", UiTheme.NoteTitle);
+        GUILayout.Label(showKingdomSheet ? "Hoja del reino" : "Tablón de contratos", UiTheme.NoteTitle);
         GUILayout.Space(Mathf.Round(2f * s));
+        Mission toTear = null;
+        if (showKingdomSheet) DrawKingdomSheet(s);
+        else
+        {
         string openWord = rows.Count == 1 ? "abierto" : "abiertos";
         GUILayout.Label($"{rows.Count} {openWord}, vencen hoy: {expiringToday}", contractsHeaderStyle);
         GUILayout.Space(Mathf.Round(8f * s));
 
-        Mission toTear = null;
         if (rows.Count == 0)
         {
             GUILayout.Label("No hay contratos abiertos en el tablón.", contractsRowStyle);
@@ -224,8 +227,9 @@ public partial class GuildBootstrap
             }
             GUILayout.EndScrollView();
         }
+        }
 
-        if (previewMission?.Errand is Errand previewErrand)
+        if (!showKingdomSheet && previewMission?.Errand is Errand previewErrand)
         {
             GUILayout.Space(Mathf.Round(6f * s));
             GUILayout.BeginVertical(UiTheme.NoteBox);
@@ -245,6 +249,8 @@ public partial class GuildBootstrap
         GUILayout.BeginHorizontal();
         DrawNoteCloseKeyHint();
         GUILayout.FlexibleSpace();
+        if (UiTheme.FitButton(showKingdomSheet ? "Contratos" : "Hoja del reino", UiTheme.NoteButton, closeW * 1.6f, btnH))
+            showKingdomSheet = !showKingdomSheet;
         if (UiTheme.FitButton("Cerrar", UiTheme.NoteButton, closeW, btnH))
             CloseContractsMenu();
         GUILayout.EndHorizontal();
@@ -343,6 +349,8 @@ public partial class GuildBootstrap
 
     static string ContractTags(ContractRow row)
     {
+        if (row.Stake == RivalStake.CrownSpecial) return "Corona: para el primero";
+        if (row.Stake == RivalStake.Race) return "Desafío del gremio rival";
         if (row.Night && row.BloodMoon) return "Noche, Luna de Sangre";
         if (row.Night) return "Noche";
         if (row.BloodMoon) return "Luna de Sangre";
