@@ -50,7 +50,7 @@ BASE = dict(
     nipple=0.3,
     # Poly Haven herringbone wool (author 2026-11-25: the linen read matte and dull); its own material name so its
     # maps do not overwrite the base cloth's in texturas/
-    fabric=dict(src="poly_wool_herringbone", rep=2.0, nor=2.4, mix=0.8, alb=True),   # nor 1.6 read flat
+    fabric=dict(src="poly_wool_herringbone", rep=2.0, nor=2.4, mix=0.6, alb=True, grain=4.0),   # nor 1.6 read flat
     mat="decor_tunica_lana",
 )
 # Common colours: muted robes, a lighter or warmer trim (sheet only: Unity tints by seed)
@@ -102,7 +102,7 @@ def _combos_f():
                 (False, True), (False, True), (False, True)):
             for pl in ((False,) if key else (False, True)):
                 for bu, waist, st_ in itertools.product((False, True) if pl else (False,),
-                                                        ("cordon", "cinturon", "faja", None), (False, True)):
+                                                        ("cordon", "cinturon", "faja", None) + adornos.WAISTS, (False, True)):
                     for br in ((False,) if bu else (False, True)):
                         out.append((hem, slit, front, sleeve, key, cu, do, bo, pl, bu, waist, br, st_))
     return out
@@ -121,7 +121,8 @@ def _make_f(c, seed):
                                                   ("frente", pl)) if on]
     trims = [t for t in TRIMS if abs(_lum(t) - _lum(st["colour"])) > 0.2] or TRIMS      # trims that read on the robe
     return st, dict(trim=tuple(edges), cord=waist == "cordon", belt=waist == "cinturon", sash=waist == "faja",
-                    buttons=bu, brooch=br, stole=stole, trim_colour=rc.choice(trims), length=hem, sleeves=sleeve)
+                    buttons=bu, brooch=br, stole=stole, trim_colour=rc.choice(trims), length=hem, sleeves=sleeve,
+                    waist=waist if waist in adornos.WAISTS else None, waist_colour=rc.choice(ROBES))
 
 
 F_BASE = (0.13, 0.72, None, "campana", False, True, True, False, False, False, "cordon", True, False)
@@ -213,6 +214,8 @@ def decorate(deco, seed=0, male=False):
             adornos.belt(ob)
         if deco.get("sash"):
             adornos.sash(ob, deco["trim_colour"])
+        if deco.get("waist"):
+            adornos.waist(ob, deco["waist"], deco["waist_colour"], deco["trim_colour"])
         if deco["brooch"]:
             adornos.brooch(ob)
         if "cuello" in deco["trim"]:
@@ -227,7 +230,8 @@ def decorate(deco, seed=0, male=False):
         ob["colores"] = ",".join(m.name for m in ob.data.materials)        # one tint slot each
         ob["adornos"] = "+".join(list(deco["trim"]) + ["cordon"] * deco["cord"] + ["cinturon"] * deco.get("belt", False)
                                  + ["broche"] * deco["brooch"] + ["botones"] * deco.get("buttons", False)
-                                 + ["estola"] * deco.get("stole", False) + ["faja"] * deco.get("sash", False))
+                                 + ["estola"] * deco.get("stole", False) + ["faja"] * deco.get("sash", False)
+                                 + [deco["waist"]] * bool(deco.get("waist")))
     return post
 
 

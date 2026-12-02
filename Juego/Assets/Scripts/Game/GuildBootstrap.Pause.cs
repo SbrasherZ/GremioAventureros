@@ -150,11 +150,15 @@ public partial class GuildBootstrap
             Entries = new[]
             {
                 "B: entrar o salir del modo construir",
+                "Z / X: pestaña anterior / siguiente (Funcionales, Adentro, Afuera)",
                 "1–4: elegir edificio",
-                "Rueda del ratón: recorrer el catálogo",
-                "F: otra variante de la pieza (o estilo de la casa apuntada)",
+                "Rueda del ratón: recorrer la pestaña actual",
+                "Alt: soltar el cursor para elegir pestaña o fila",
+                "M: mover la pieza apuntada (clic para soltar, Esc o M para cancelar)",
+                "Supr: quitar la pieza apuntada",
+                "F: otra variante de la pieza (apuntada o nueva) o estilo de casa",
                 "R: girar 90°",
-                "Clic izq.: colocar pieza",
+                "Clic izq.: colocar o soltar pieza",
             },
         },
         new ControlGroup
@@ -208,6 +212,7 @@ public partial class GuildBootstrap
         DisposeTwitchChat();
         if (showInventoryMenu) CloseInventoryMenu();
         DestroyTutorialPortrait();
+        RestoreBuildCursor();
         if (showPause) ClosePauseMenu();
         Paused = false;
     }
@@ -230,7 +235,12 @@ public partial class GuildBootstrap
 
         if (!keyboard.escapeKey.wasPressedThisFrame) return false;
         if (inspectedNpc != null) { inspectedNpc = null; ClearModerationUiState(); return true; }
-        if (building) { SetBuildMode(false); return true; }
+        if (building)
+        {
+            if (CancelBuildMoveIfActive()) return true;
+            SetBuildMode(false);
+            return true;
+        }
         if (showReports) { showReports = false; return true; }
         if (showWall) { showWall = false; return true; }
         if (showTown) { showTown = false; return true; }

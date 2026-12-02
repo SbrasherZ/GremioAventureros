@@ -10,6 +10,48 @@ Los chats anotan acá, al final, lo que necesita tu respuesta (ver `docs/TURNOS.
 5. **Carteles de la fortaleza y la cripta.** Ejemplo: «Bandidos en el fuerte de Brezo: cobran peaje desde las murallas viejas». ¿Escribo carteles así para las guaridas? Recomendación: sí.
 6. **Números de la pradera y la cripta** (fila en `DECISIONES.md`). Imágenes: `docs/galeria/encargos_pradera.png`, `encargos_criptas.png`.
 
+## sentado (poses sentado en el suelo) — 2026-11-27
+- **¿Aprobás la meditación de la mujer (seiza con mudra)?** Imagen: `docs/galeria/animaciones/meditacion_seiza_f.png`. Recomendación: aprobarla; las rodilleras que se abrían las corrige otra sesión (rodilleras). Mientras tanto sigo con la mujer de piernas cruzadas tomándose los tobillos.
+
+## armaduras-busto (2026-11-27, anotado por el coordinador)
+Terminado (commit bed6c17), sin trabajo aprobado. ¿Cuáles de estos pendientes querés en la cola?
+1. Guardia con busto grande: el brazal cruza el costado del busto (abrir los codos según el busto).
+2. Labio con sombra de la media copa entre 55 y 70 de busto.
+3. Rareza de `peto_placas_f`.
+4. `Knee_L/R` en `femenina_madura_kit.copy_keys`.
+5. Probar a mano en el juego venda, pezón y madurez.
+Recomendación del coordinador: 1 y 5 primero (son lo que se ve jugando).
+
+## tela-drape (2026-11-27, anotado por el coordinador)
+Cerrado en el commit 1200ee3, sin trabajo aprobado. ¿Querés que se haga: pasar las bases del mago a Unity, hornear las runas y probar la capucha con Cloth en Unity? Esperan el corte en Unity del chat tunica-cloth. Recomendación: sí, después de ese corte.
+
+## streamer (2026-11-27)
+1. **Sonido mínimo.** ¿Aprobás las 5 descargas CC0 de `docs/borradores/sonido_minimo.md`? Dos músicas tienen la licencia sin verificar: hay que abrir la página antes de bajar. Recomendación: bajar primero los dos paquetes de Kenney y el de hechizos, y elegir música de oído.
+2. **Metas de sesión** (`docs/borradores/metas_de_sesion.md`): ¿sale sola en orden y el Jefe la puede saltear, premio chico en monedas y se guarda entre directos? Recomendación: sí a las tres.
+3. **Espectador quitado.** Hoy puede volver a `!invocar` al reiniciar el juego. ¿Debe quedar vetado para siempre (se guarda en la partida, con un comando para perdonar)? Recomendación: sí.
+4. **Fila del mostrador.** La paciencia crece con la posición: quien entró tercero aguanta 6 min aunque ya esté primero, y la fila espera detrás si estás en el mostrador sin contestar. ¿Al llegar primero le quedan como mucho 2 min? Recomendación: sí.
+
+## mago-raro (vestido de hechicera Raro), 2026-11-27
+1. **¿Aprobás la hoja actual de la mujer?** `docs/galeria/personajes/vestido_maga_f.png`: sin mangas sueltas, cinto de 5 cm bajado bajo el pecho y recto con busto 100, tela ceñida con cinto, texturas 2K. Recomiendo sí; queda un detalle chico: el ribete del borde de arriba roza dentro del costado del pecho con busto 70-100.
+2. **¿El hombre Raro así?** Sotana larga cerrada de seda de araña con capucha-esclavina caída, ruedo de runas, libro encadenado y puños bordados; sin fan service. Recomiendo sí.
+3. **Mangas sueltas como prenda aparte**: ¿guantes largos de seda con el puño de encaje (lo que tenía el vestido), en la ranura de guantes? Recomiendo sí.
+
+## inconsciente (caer y revivir), 2026-11-27
+1. **¿En PvP te pueden robar al caer inconsciente?** Respondida (2026-11-27): sí, 25 % del dinero y un objeto, aunque sea una pila. En duelos amistosos no (autor: «No en duelos»).
+2. **Cuánto se pierde.** Puse 10 % (redondeado hacia arriba) de una pila de la mochila o de las monedas; nunca equipo puesto. ¿Sirve? Recomendación: dejarlo y ajustar jugando.
+
+## animacion (caída de compañeros y rivales), 2026-11-27
+1. **¿Aprobás la muerte y la levantada completa?** Los pies y los 3,2 s ya están aprobados. Ver `docs/galeria/animacion/caida_muerte_antes_despues.mp4` y `docs/galeria/animacion/caida_levantada_pies.mp4`. Recomendación: sí; queda un detalle conocido, la túnica rígida del hechicero no dobla con las rodillas.
+- **¿Aprobás a la mujer con piernas cruzadas tomándose los tobillos?** Imagen: `docs/galeria/animaciones/tobillos_f.png` (referencia: PoseMy.Art 5568). Las piernas son las de la meditación del hombre; como el tobillo izquierdo queda escondido bajo el muslo derecho, las dos manos toman las canillas en el cruce, como el maniquí. Recomendación: aprobarla. Sigo con el hombre de piernas cruzadas.
+
+## sentado (2026-11-27, anotado por el coordinador)
+Sigue el hombre con piernas cruzadas (candidato PoseMy.Art 5567, apoyado en la mano izquierda mirando arriba; relevo en ESTADO, «Variantes de sentado»). Espera tu sí a la mujer: `docs/galeria/animaciones/tobillos_f.png`. ¿Lo hago? Recomendación: sí, en un chat nuevo, afinando la pose en vivo por MCP.
+
+## rodilleras (2026-11-27)
+Rodilleras y coderas ya están en Unity (sin commit). En el juego, la clave del codo da justo lo que pide la fórmula. Quedan dos cosas:
+1. **¿Me dejás cerrar Unity un rato para correr en segundo plano `FemaleSitKeysFollowThighs`?** En el editor abierto no termina, ni con 15 minutos (tres faldas de tela cuadro a cuadro); en segundo plano sí terminaba, y el 26 la parte de rodilla pasó. Recomendación: sí, apenas lo cierres; la corro yo.
+2. Falla aparte, que no viene de este cambio: `FemaleGuardElbowsOut` encuentra 128 vértices del peto dentro del brazo y acepta como máximo 119 (1199 con las poses del duelo). Recomendación: revisarlo en el chat del peto.
+
 ## recursos (2026-11-27)
 Construido (commit 9614204): Resistencia, Vigor, maná nuevo, costos ×2,5, flechas y pociones. Los números están en `PENDIENTE_DE_PROBAR.md`. Imagen: `docs/galeria/combate/hud_recursos.png`.
 1. **Cómo se consiguen las pociones de maná y vigor.** Solo existe el efecto, con botones de prueba en el panel C. Propuesta sin construir: se fabrican en la Botica como la poción menor (maná: 2 hierbas + 1 flor de luna; vigor: 2 hierbas + 1 gel de slime; precio ×1,5 sobre los insumos), se beben con una tecla (Q) y comparten 20 s de espera. ¿Sirve o cambiás algo?
@@ -29,15 +71,24 @@ Construido (commit 9614204): Resistencia, Vigor, maná nuevo, costos ×2,5, flec
 6. **Vender sin tasar a la Corona.** La Corona sigue comprando armas sin tasar a menor precio (regla vieja); la tasación obligatoria vale para el mostrador y las tiendas de NPC, que la pagan solos al gremio. ¿La Corona también debería exigirla? Recomendación: no.
 7. **Armaduras en el mostrador.** Pediste vender también armaduras, pero el almacén del gremio todavía solo guarda armas, así que no hay qué poner. Recomendación: sumarlas cuando las armaduras sean un objeto de almacén.
 
-## streamer (2026-11-27)
-1. **Sonido mínimo.** ¿Aprobás las 5 descargas CC0 de `docs/borradores/sonido_minimo.md`? Dos músicas tienen la licencia sin verificar: hay que abrir la página antes de bajar. Recomendación: bajar primero los dos paquetes de Kenney y el de hechizos, y elegir música de oído.
-2. **Metas de sesión** (`docs/borradores/metas_de_sesion.md`): ¿sale sola en orden y el Jefe la puede saltear, premio chico en monedas y se guarda entre directos? Recomendación: sí a las tres.
-3. **Espectador quitado.** Hoy puede volver a `!invocar` al reiniciar el juego. ¿Debe quedar vetado para siempre (se guarda en la partida, con un comando para perdonar)? Recomendación: sí.
-4. **Fila del mostrador.** La paciencia crece con la posición: quien entró tercero aguanta 6 min aunque ya esté primero, y la fila espera detrás si estás en el mostrador sin contestar. ¿Al llegar primero le quedan como mucho 2 min? Recomendación: sí.
+## cinturones (2026-11-27)
+Cintos por semilla y ribete hechos en Blender, sin commit. La pregunta 1 de «mago-raro» queda reemplazada por la 1 de acá (el ribete ya no se mete en el pecho).
+1. **¿Aprobás el vestido de hechicera con estos cintos?** Hojas en `docs/galeria/personajes/`: `vestido_maga_cintos.png` (los seis estilos, con busto 100), `vestido_maga_f.png` (semilla 0, busto 0/35/70/100) y `vestido_maga_variantes.png` (8 de 400 semillas). Recomendación: sí.
+2. **¿Los cintos nuevos también quedan en la túnica Común y en el abrigo?** (`tunica_maga_cintos.png`, `abrigo_mago_cintos.png`). Efecto: la semilla 0 de cada prenda no cambia, las demás dan otra prenda que antes. La cadena dorada quedó disponible también en Común. Recomendación: sí; si la cadena te parece demasiado para Común, la saco de la túnica.
+3. **Túnica con busto grande: ¿la ceñimos cuando lleva cinto, como el vestido?** En `tunica_maga_cintos_busto.png` el cinto no choca ni trepa, pero la tela cae recta desde el busto y de perfil se ve ancha (ya pasaba con el cordón y el cinturón de antes). Recomendación: sí, `cenido` 2,5 en toda variante con cinto; cambia la silueta de la túnica que aprobaste.
 
 ## civil (2026-11-27)
 1. **¿Bajo los 2K que faltan del punto?** «Jersey Melange» y «Cotton Jersey» (Poly Haven, CC0): color y rugosidad 2k. Hoy salen del relieve 2K. Recomendación: solo si de cerca no te convence. Hoja: `docs/galeria/personajes/ropa_interior_antes_despues.png`.
 2. **¿Armo los guantes largos de la maga Raro?** (pedido que pasó el chat «mago-raro»: las mangas sueltas salen del vestido, «que sea guantes»). Propuesta: guante de ópera de seda con la mano entera, desde donde empiezan los guantes largos, con puño de encaje arriba y ribete dorado, como tipo nuevo de `GloveCatalog` (ranura de guantes). Referencia: las mangas con puño de encaje de las versiones viejas en `docs/galeria/personajes/vestido_maga_variantes.png`. Recomendación: sí.
+
+## revision (2026-11-27)
+1. **Hardcore: ¿se puede esquivar la muerte cerrando el juego?** Cerrar en plena salida equivale a abandonar sin que nadie muera. Recomendación: guardar cada caída en el momento, solo en Hardcore. Informe: `docs/investigacion/revision_codigo_2026-11-27.md`.
+
+## sentado (2026-11-27, hombre apoyado)
+1. **¿Aprobás al hombre con piernas cruzadas apoyado atrás en la mano izquierda?** Imagen: `docs/galeria/animaciones/apoyado_m.png` (referencia: PoseMy.Art 5567, sin cojín). Tiene las piernas de su meditación, el torso reclinado atrás y un poco a su izquierda, y mira arriba. La mano derecha descansa sobre el muslo y la canilla: los brazos VRoid no llegan al tobillo junto a la rodilla como el maniquí. Recomendación: aprobarla. Corregido después: la rodillera izquierda se abría (el kit no tenía la clave de rodilla); ahora va con la clave y la rodilla izquierda un poco más abierta (151°): `docs/galeria/animaciones/apoyado_m_rodillera_antes_ahora.png`. **Respondido (2026-11-27): aprobada.**
+2. **Meditación del hombre rehecha** (pediste «Sí, rehacela»): la rodillera izquierda ya no se abre (rodilla a 150°); manos y mudra igual que lo aprobado. `docs/galeria/animaciones/meditacion_m_rodillera_antes_ahora.png`. ¿Queda? Recomendación: sí. Lo de fondo es regenerar las piernas góticas del kit (la clave existe desde el 11-26 pero no se exportó). **Respondido (2026-11-27): aprobada.**
+3. **La mujer tomándose los tobillos (`tobillos_f`), corregida** (dijiste «Sí, revisala»). Tenía la rodillera vieja del kit, que se inflaba y dejaba ver la malla; ahora usa la rodillera nueva y la pierna izquierda abierta como el hombre (rodillas a 144° y 152°). Separé un poco las manos porque un pulgar se metía en la otra mano. Imágenes: `docs/galeria/animaciones/tobillos_f.png` y `tobillos_f_rodillera_antes_ahora.png`. ¿Queda? Recomendación: sí.
+   **Después** (dijiste que los pies atravesaban los muslos): ahora cada pie está en el piso, afuera, como en la referencia; el izquierdo bajo la rodilla derecha. La canilla derecha va encima en el cruce, así que esa rodilla queda más alta (con grebas no entran las dos a la misma altura). Antes/ahora: `tobillos_f_pies_antes_ahora.png`. ¿Queda? **Respondido (2026-11-27): «Sí, queda».**
 
 ## encargos, tala (2026-11-27)
 1. ¿Dejás la racha de ruido en 60 s y 10 de experiencia de leñador por árbol? Recomiendo probarlos jugando antes de tocar.
@@ -57,3 +108,7 @@ Construido (commit 9614204): Resistencia, Vigor, maná nuevo, costos ×2,5, flec
 ## encargos, estilo (2026-11-30)
 1. ¿Los personajes anime quedan como están sobre el escenario realista? Recomiendo dejarlos (contraste a propósito, como en muchos juegos de anime) y llevar armas y enemigos al mismo acabado 2K. Imagen: `docs/galeria/encargos_objetos_2k.png`.
 2. ¿Paso la espada y el escudo en primera persona y los duendes a texturas escaneadas? Recomiendo sí, en ese orden.
+
+## coord-alfa-6 (2026-12-01)
+1. ¿Hydrogen queda como creador de armas y armaduras? Imágenes: `docs/galeria/armas/hacha_hydrogen/`, `docs/galeria/personajes/luchador_rara_hydrogen/`. Recomiendo armas sí; armaduras sí con supervisión (el busto grande le cuesta).
+2. ¿El Guerrero pasa a armadura media? El hombre no tiene conjunto todavía. Recomiendo solo la mujer, o esperar al del hombre.

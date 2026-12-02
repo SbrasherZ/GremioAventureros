@@ -142,6 +142,7 @@ namespace AdventurersGuild.Core
         internal readonly int[] built = { 0, 0, 0, 0, 0, 1 }; // per Building (every guild starts with 1 permanent ShopCounter); internal: SaveFormat reads and restores it
 
         public const int ShopCounterCost = 1500; // shortcut: placeholder price
+        public const int RemoveRefundDivisor = 2;
 
         public static int Cost(Building b) => b switch
         {
@@ -176,6 +177,17 @@ namespace AdventurersGuild.Core
             built[(int)b]--;
             Copper += CostOf(b);
             return true;
+        }
+
+        // Demolishes a placed building, removes its rule effect and refunds half its current cost (rounded down).
+        public int Demolish(Building b)
+        {
+            if (b == Building.ShopCounter || b == Building.DisplayCase) return -1;
+            if (built[(int)b] <= 0) return -1;
+            built[(int)b]--;
+            int refund = CostOf(b) / RemoveRefundDivisor;
+            Copper += refund;
+            return refund;
         }
 
         // Purchases with no rule effect (decoration): paid from the till, never into the red.

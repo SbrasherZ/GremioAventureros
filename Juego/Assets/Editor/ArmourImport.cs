@@ -147,7 +147,18 @@ sealed class ArmourImport : AssetPostprocessor
         // swimsuits (banador_f.py): fine knit, colour baked into each base map; one layer of cloth
         new MaterialSpec("banador_azul",   14f, 0.9f, twoSided: true),
         new MaterialSpec("banador_blanco", 14f, 0.9f, twoSided: true),
+        new MaterialSpec("banador_parche_borde", 14f, 0.9f, twoSided: true), // before banador_parche (prefix match)
         new MaterialSpec("banador_parche", 14f, 0.9f, twoSided: true),
+        new MaterialSpec("banador_marino", 14f, 0.9f, twoSided: true),
+        new MaterialSpec("banador_real",   14f, 0.9f, twoSided: true),
+        new MaterialSpec("banador_rojo",   14f, 0.9f, twoSided: true),
+        new MaterialSpec("banador_ribete_blanco", 14f, 0.9f, twoSided: true),
+        new MaterialSpec("banador_ribete_rojo",   14f, 0.9f, twoSided: true),
+        // corset and bustier (banador_f.py): the long skirts' satin scan, colour baked into each base map
+        new MaterialSpec("corse_ribete_negro", 3f, 0.8f, twoSided: true),
+        new MaterialSpec("corse_ribete_vino",  3f, 0.8f, twoSided: true),
+        new MaterialSpec("corse_negro",        3f, 0.8f, twoSided: true),
+        new MaterialSpec("corse_vino",         3f, 0.8f, twoSided: true),
         // bust binding (femenina_venda.py): white linen with its own baked base, never tinted
         new MaterialSpec("decor_borde_venda", 4f, 0.6f, twoSided: true),
         new MaterialSpec("decor_borde", 4f, 0.6f, twoSided: true),

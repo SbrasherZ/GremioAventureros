@@ -919,7 +919,7 @@ LOTO = dict(hip=(0.0, 0.60), pr=(-2.0, 0.0, 0.0), thigh=65.0, shin=(106.0, -80.0
 # hand follows it (flex -15). The mudra after the pose (mudra()).
 
 
-def loto_m(S_only=True):
+def loto_m(S_only=True, yaw=None):
     S = _v1_keys(S_only=True)
     S.update(sp=(2, 0, 0), ch=(1, 0, 0), uc=(0, 0, 0), nk=LOTO["neck"], hd=LOTO["head"], sh_R=(0, 0, 0),
              sh_L=(0, 0, 0), tf_L=0.0, tf_R=0.0)
@@ -927,7 +927,7 @@ def loto_m(S_only=True):
         if "A_" + sd in CAL:             # each foot on its outer edge, toes across
             c, A = R[sd], CAL["A_" + sd]
             along = Vector((A - CAL["K_" + sd]).xy).to_3d().normalized()
-            flat = Matrix.Rotation(math.radians(LOTO["toes_yaw"][s]), 3, "Z") @ along
+            flat = Matrix.Rotation(math.radians((yaw or LOTO["toes_yaw"])[s]), 3, "Z") @ along
             toes = (flat + Vector((0, 0, -math.tan(math.radians(LOTO["plantar"]))))).normalized()
             fr = _foot_turn(toes, LOTO["sole"])
             piv = c["ball"] if fr[0] > 0 else c["heel"]
@@ -978,7 +978,8 @@ def _foot_turn(t, sole_out):
 def calibrate_loto_m(rig, mesh):
     sn.FEM_POSE[0] = "yoko"
     sn.FEM.update(hip=LOTO["hip"], pr=LOTO["pr"])
-    sn.fold_legs = _fold_loto
+    sn.fold_legs = _fold_apoyado    # the left leg a little open (2026-11-27): at 65 / -80 the left knee bent 164 deg,
+    # past the gothic cop's Knee_ key (160); the author saw the cop open on `apoyado`, the same legs
     sn.keys_female = loto_m
     for k in [k for k in CAL if k.startswith("loto")]:
         CAL.pop(k)
@@ -999,17 +1000,20 @@ def _loto_seat(rig, mesh):
     print("loto seat: skin %.1f mm, hips z %.3f" % (seat * 1000, CAL["hip_z"]))
 
 
-def arm_to_leg(mesh, sd):
+def arm_to_leg(mesh, sd, legs=None, bones=None):
     """Nearest distance (m) from a forearm and hand (skin and armour) to its leg (skin and armour). The arm over
-    the knee measured within 4 cm of a point read the cuff and left the hands 6 cm over the knees."""
+    the knee measured within 4 cm of a point read the cuff and left the hands 6 cm over the knees. legs: the legs'
+    sides (its own unless given); bones: the arm's bones measured (forearm and hand unless given)."""
     from mathutils.bvhtree import BVHTree
+    legs = legs or (sd,)
+    lb = [x + b for x in legs for b in ("UpperLeg", "LowerLeg", "Foot")]
     trees, pts = [], []
     for o in mesh.objs:
         c, dom = mesh.co(o), np.asarray(mesh.dom[o.name])
-        f = [p_.vertices[:] for p_ in o.data.polygons if dom[p_.vertices[0]] in (sd + "UpperLeg", sd + "LowerLeg")]
+        f = [p_.vertices[:] for p_ in o.data.polygons if dom[p_.vertices[0]] in lb]
         if f:
             trees.append(BVHTree.FromPolygons([Vector(p_) for p_ in c], f))
-        pts.extend(c[np.isin(dom, [sd + "LowerArm", sd + "Hand"])][::2])
+        pts.extend(c[np.isin(dom, bones or [sd + "LowerArm", sd + "Hand"])][::2])
     best = 1.0
     for v in pts:
         for t in trees:
@@ -1145,17 +1149,371 @@ def calibrate_seiza_mudra_f(rig, mesh):
     _loto_hands(rig, mesh, seiza_mudra_f, SEIZA_M, "seizaH_")
 
 
+# ------------------------------------------------------------------ female: legs crossed, holding the ankles
+
+TOBILLOS = dict(lean=8.0, reach=0.93, side=0.07, ahead=0.01, up=0.025, curl=0.9, arm_gap=0.004, elbow=(0.8, -0.5, -0.8),
+                fing=(-0.05, -0.97, 0.0), head=(6.0, 0.0, 0.0), neck=(2.0, 0.0, 0.0), turn=-15.0,
+                feet=dict(A_Right=(0.0, -0.342, 0.0), A_Left=(0.02, -0.212, 0.0), K_Right=(0.0, 0.0, 0.118),
+                          K_Left=(0.0, 0.0, -0.084)), toes_yaw=dict(R=0.0, L=53.1), elbow_R=(0.8, -0.8, -0.6))
+# The feet (2026-11-27, the author: "both feet go through the thighs, it looks ugly... look at the reference"):
+# loto_m's feet lay together by the groin, each toe run back under the other thigh by the hip and out behind it
+# (~1000 points of one leg inside the other, 58 mm). As the mannequin: each foot on the floor out at the side, the
+# left one under the right knee, the right one out past the crossing by the left knee, the right shin on top where
+# they cross (two shins at one height meet there: greaves are 10 cm thick). feet: moves (m) of loto_m's calibrated
+# ankle (A_) and knee pole (K_, its height lifts that knee) targets; the knees left off the floor (pk 0) so they
+# rise over the feet; toes_yaw: as loto_m's. Found by a coordinate search in the author's Blender (points of one leg
+# inside the other, depth x6, each toe's distance from under the other knee, knees under 25-27 cm): legs 114 / 31
+# points, deepest 11 / 10 mm (greave on greave at the crossing, the left sabot under the right knee), knees 15 / 27
+# cm, the left toes 26 mm from under the right knee, the right ones 15 cm short of the left knee (the left knee
+# cannot come further forward: thigh 0.38 m). A right knee at 31 cm left 3 mm but read as one knee up. elbow_R: the
+# right elbow's pole over the raised right knee (with elbow the forearm guard lay 12 mm in the thigh; 2.6 mm).
+# PoseMy.Art's "woman sitting with crossed legs" (render: assets/poses_imgs/5568_full.png): the legs of the
+# approved male meditation (loto_m: crossed wide and flat, the right shin ahead, the feet together in front of the
+# groin), the trunk bowed forward from the spine up (lean, deg; raised by calibration until each palm is within
+# reach of the arm from the shoulder; the neck and head take most of it back), the head turned a little to her
+# right (turn, deg about +Z), both palms side by side on top of the shins where they cross (the left foot lies
+# hidden under the right thigh, as approved: there is no left ankle to hold, and by the right ankle, by the groin,
+# the left thigh held the palms 10-15 cm up; side: each palm's centre from the crossing, m, out to its side; back:
+# ahead: m forward of the front shin's ridge there (its highest top in front of the crossing), so the fingers
+# hang over its front (centred on the crossing, only the fingertips touched and the palms floated 5 cm up; set
+# behind the shins' front edge by 3.5-6 cm, the palm lay behind the shin, the fingertips on the greave's back); up: first palm height over the legs' top, then the palm settled on them
+# (arm_gap) and lifted while a finger is in them; the
+# lean never under lean, the mannequin's shoulders come forward), palm flat and down, the fingers straight ahead
+# and a little in (fing, left side; x mirrored) and curled round the shin's front (curl; with the fingers pointed
+# down 0.5-0.8 the hand arched over the greave on its fingertips, the palms 3-5 cm up: level and curled 0.9 the
+# palms lie 4-18 mm off it, the wrists bent back 44-56 deg, as a hand flat on a knee), the elbows hanging by the sides
+# (elbow: the pole, x mirrored; out (1, 0.1, -0.6) the forearms lay level like wings and the right elbow went 31 mm
+# into the waist; down and back (0.4, 0.3, -1) the left one went 76 mm into the back; at (0.6, -0.2, -1) 9 mm;
+# at side 0.04 the hands lay crossed into each other; at 0.055, once the left leg opened to 150 deg
+# (2026-11-27), the left thumb lay 12 mm into the right hand). Fingers down (-0.15, -0.6,
+# -0.75) held the palms 10 cm over the shins with the wrists bent 68 deg, the claw again; at lean 16 the arms bent
+# 90 deg (the mannequin's hang nearly straight).
+
+
+def tobillos_f(S_only=True):
+    T = TOBILLOS
+    S = loto_m(S_only=True, yaw=T["toes_yaw"] if "tob_feet" in CAL else None)
+    if "tob_feet" in CAL:
+        S.update(pk_R=0.0, pk_L=0.0)
+    ln = CAL.get("tob_lean", T["lean"])
+    S.update(sp=(2 + 0.45 * ln, 0, 0), ch=(1 + 0.35 * ln, 0, 0), uc=(0.2 * ln, 0, 0),
+             nk=(T["neck"][0] - 0.4 * ln, 0, 0.4 * T["turn"]), hd=(T["head"][0] - 0.5 * ln, 0, 0.6 * T["turn"]))
+    for s, sd, sgn in SD:
+        if "tobH_" + s in CAL:
+            S.update({"hp_" + s: CAL["tobH_" + s], "ho_" + s: CAL["tobH_ho_" + s], "ep_" + s: CAL["tobH_ep_" + s],
+                      "cu_" + s: T["curl"], "hs_" + s: 0.0, "hk_" + s: 0.0})
+    return S
+
+
+tobillos_f.v1 = _v1_keys
+
+
+def calibrate_tobillos_f(rig, mesh):
+    sn.FEM_POSE[0] = "yoko"
+    sn.FEM.update(hip=LOTO["hip"], pr=LOTO["pr"])
+    sn.fold_legs = _fold_apoyado    # the left knee 150, not 164: past the cop key's 160 (as loto_m, 2026-11-27)
+    sn.keys_female = tobillos_f
+    for k in [k for k in CAL if k.startswith(("loto", "tob"))]:
+        CAL.pop(k)
+    sn.calibrate_female(rig, mesh)
+    _loto_seat(rig, mesh)
+    for k, d in TOBILLOS["feet"].items():
+        CAL[k] = CAL[k] + Vector(d)
+    CAL["tob_feet"] = True
+    _grip_ankles(rig, mesh)
+    CAL["seat_y"] = LOTO["hip"][1]
+
+
+def _grip_ankles(rig, mesh):
+    """Each palm on the crossed ankle on its side, the trunk bowed until both are within reach."""
+    T = TOBILLOS
+    P = rig.pose.bones
+    for it in range(16):
+        sn.pose(rig, sn.Track([(1, tobillos_f())]).at(1))
+        worst = 0.0
+        (a1, b1), (a2, b2) = [(P[l + "LowerLeg"].head.xy, P[l + "Foot"].head.xy) for l in ("Left", "Right")]
+        d1, d2 = b1 - a1, b2 - a2
+        u = ((a2 - a1).x * d2.y - (a2 - a1).y * d2.x) / (d1.x * d2.y - d1.y * d2.x)
+        cross = (a1 + d1 * u).to_3d()            # where the shins cross, seen from above
+        if not 0.0 <= u <= 1.0:     # one shin wholly before the other (the feet out at the sides, 2026-11-27: the
+            # "crossing" fell 40 cm out and the lean ran to 104 deg): between them on the body's midline
+            hx = (P["LeftUpperLeg"].head.x + P["RightUpperLeg"].head.x) / 2
+            cross = ((a1 + d1 * ((hx - a1.x) / d1.x) + a2 + d2 * ((hx - a2.x) / d2.x)) / 2).to_3d()
+        for s, sd, sgn in SD:
+            sh = P[sd + "UpperArm"].head.copy()
+            if "tobE_" + s not in CAL:          # the front shin's ridge in front of the crossing, at this hand
+                q0 = cross + Vector((sgn * T["side"], 0, 0))
+                qs = [q0 - Vector((0, 0.01 * k, 0)) for k in range(25)]
+                tops = [max([z_ for z_ in t_ if z_ is not None] or [None], key=lambda v: v or -1)
+                        for t_ in zip(*(leg_tops(mesh, l, qs) for l in ("Left", "Right")))]
+                k = max(range(len(qs)), key=lambda k_: tops[k_] or -1.0)
+                CAL["tobE_" + s] = qs[k].y
+                print("tob %s: front shin's ridge %.0f mm ahead of the crossing, top at %.3f m" % (
+                    s, (q0.y - qs[k].y) * 1000, tops[k] or 0.0))
+            q = cross + Vector((sgn * T["side"], 0, 0))
+            q.y = CAL["tobE_" + s] - T["ahead"]
+            zs = [z_ for z_ in (leg_tops(mesh, l, [q])[0] for l in ("Left", "Right")) if z_ is not None]
+            z = max(zs) if zs else None
+            leg = "crossing"
+            up = CAL.get("tobH_up_" + s, T["up"])
+            Pm = Vector((q.x, q.y, (z if z is not None else q.z) + up))
+            worst = max(worst, (Pm - sh).length / R[sd]["arm_len"])
+            f = T["fing"]
+            Rd = sn.eul(sn.hand_eul(sd, (sgn * f[0], *f[1:]), (0, 0, -1)))
+            if "tobH_" + s in CAL:           # the wrist eased into its range on the forearm as posed
+                Du, Dl = sn.dev(P[sd + "UpperArm"]), sn.dev(P[sd + "LowerArm"])
+                sup, _, flex, uln = sn.arm_angles(sd, Du, Dl, Rd)
+                lim = (sn.WRIST["sup"], sn.WRIST["flex"], (-sn.WRIST["radial"], sn.WRIST["ulnar"]))
+                Rd = sn.hand_from_forearm(sd, Du, Dl, *[sn.soft_range(v_, lo_, hi_)
+                                                        for v_, (lo_, hi_) in zip((sup, flex, uln), lim)])
+                d_, _ = sn.hand_depth(sd)
+                gap = arm_to_leg(mesh, sd, ("Left", "Right"), [sd + "Hand"])     # the palm, not the fingers
+                CAL["tobH_up_" + s] = up + (d_ + 0.002 if d_ > 0 else 0.5 * (T["arm_gap"] - gap))  # halved: the
+                # palm down by its whole gap put the fingers into the shin, the next round lifted it out: 15-62 mm
+            CAL["tobH_ho_" + s] = sn.deg_eul(Rd)
+            CAL["tobH_" + s] = Pm
+            e = T.get("elbow_" + s, T["elbow"])
+            CAL["tobH_ep_" + s] = (sgn * e[0], *e[1:])
+            print("tob %d %s: palm on the %s %s, over its top %.1f mm, reach %.2f of the arm" % (
+                it, s, leg, tuple(round(x, 3) for x in Pm), up * 1000, (Pm - sh).length / R[sd]["arm_len"]))
+        ln = CAL.get("tob_lean", T["lean"])
+        CAL["tob_lean"] = max(T["lean"], ln + max(-3.0, min(6.0, (worst - T["reach"]) * 50.0)))
+        print("tob %d: lean %.1f -> %.1f deg (worst reach %.2f)" % (it, ln, CAL["tob_lean"], worst))
+    for it in range(4):                  # lift only, until no finger is in the legs
+        sn.pose(rig, sn.Track([(1, tobillos_f())]).at(1))
+        for s, sd, sgn in SD:
+            d_, _ = sn.hand_depth(sd)
+            if d_ > 0.001:
+                CAL["tobH_up_" + s] += d_ + 0.002
+                CAL["tobH_" + s] = CAL["tobH_" + s] + Vector((0, 0, d_ + 0.002))
+            print("tob lift %d %s: finger in the legs %.1f mm" % (it, s, d_ * 1000))
+
+
+# ------------------------------------------------------------------ male: legs crossed, leaning back on the left hand
+
+APOYADO = dict(lean=20.0, side_k=0.6, spine=0.2, head_back=0.6, look_up=20.0, turn=15.0, shrug=-8.0,
+               hand_dir=(0.85, 0.55, 0.0), fing_L=(0.95, -0.3, 0.0),
+               reach_hand=0.96, wrist_at=0.8, up=0.03, arm_gap=0.004, curl=0.15, fing=(-0.3, -0.95, -0.05),
+               elbow=(-0.8, 0.3, -0.6), thigh_L=58.0, shin_L=-88.0)
+# PoseMy.Art 5567 (render: assets/poses_imgs/5567_full.png; the cushion left out): the approved meditation's legs
+# (loto_m), the trunk leaned back (lean, deg) and a little to his left (side_k of it, a side bend of the spine) onto
+# the left hand, flat on the floor straight down the arm from the shoulder, out and back (hand_dir), the fingers
+# out and a little ahead (fing_L). The back lean is the pelvis rolled back (the spine takes only `spine`: echado's
+# rule), the neck and head take head_back of it back and look up (look_up) and a little to his left (turn). The
+# floor arm's shoulder shrugs up. A lean calibrated toward a floor arm 10 deg off plumb (as echado) swung 15-36 deg:
+# at 15 the arm already stands 15-18 deg off, the mannequin's look; so lean is fixed. The right hand rests palm down
+# on the right thigh toward the knee, as near it as the arm reaches (wrist_at along the thigh, reach_hand of the
+# arm), fingers ahead and out (fing), elbow out and back (elbow: the pole): the mannequin's hand lies on the ankle
+# by its knee, out of VRoid's reach. The palm settles as tobillos' (palm only, half steps, then lift only).
+# The left leg opens a little (thigh_L, shin_L, deg as LOTO's): with loto_m's 65 / -80 the left knee bent 164 deg,
+# past the gothic cop's Knee_ key (built to 160; at 164 the cop pinched and the lames' rims stood out like fins;
+# without the key it folded open, the author saw it).
+
+
+def apoyado_m(S_only=True):
+    S = loto_m(S_only=True)
+    A = APOYADO
+    ln = CAL.get("apo_lean", A["lean"])
+    sd_, k, hb = A["side_k"] * ln, A["spine"], A["head_back"]
+    for key, share in (("sp", 0.45), ("ch", 0.35), ("uc", 0.2)):
+        x, y, z = S[key]
+        S[key] = (x - share * k * ln, y + share * sd_, z)
+    S["pr"] = (LOTO["pr"][0] - (1 - k) * ln, *LOTO["pr"][1:])
+    for key, share in (("nk", 0.4), ("hd", 0.6)):
+        x0 = LOTO["neck" if key == "nk" else "head"][0]
+        S[key] = (x0 + share * (hb * ln - A["look_up"]), -share * hb * sd_, share * A["turn"])
+    S["sh_L"] = (0, A["shrug"], 0)
+    if "apoL" in CAL:
+        S.update(hp_L=CAL["apoL"], ho_L=CAL["apoL_ho"], ep_L=(0.3, 1.0, 0.1), cu_L=0.05, hs_L=0.0, hk_L=0.0)
+    if "apoH_R" in CAL:
+        S.update(hp_R=CAL["apoH_R"], ho_R=CAL["apoH_ho_R"], ep_R=CAL["apoH_ep_R"], cu_R=A["curl"], hs_R=0.0, hk_R=0.0)
+    return S
+
+
+apoyado_m.v1 = _v1_keys
+
+
+def _fold_apoyado(rig, st):
+    _fold_loto(rig, st)
+    sn.FEM["thigh"]["Left"], sn.FEM["shin"]["Left"] = APOYADO["thigh_L"], APOYADO["shin_L"]
+
+
+_fold_apoyado.v1 = _fold0
+
+
+def calibrate_apoyado_m(rig, mesh):
+    sn.FEM_POSE[0] = "yoko"
+    sn.FEM.update(hip=LOTO["hip"], pr=LOTO["pr"])
+    sn.fold_legs = _fold_apoyado
+    sn.keys_female = apoyado_m
+    for k in [k for k in CAL if k.startswith(("loto", "apo"))]:
+        CAL.pop(k)
+    sn.calibrate_female(rig, mesh)
+    _apoyado_floor(rig, mesh)
+    _apoyado_rest(rig, mesh)
+    CAL["seat_y"] = LOTO["hip"][1]
+
+
+def _apoyado_floor(rig, mesh):
+    """Seat skin on the floor and the left hand flat on it, straight down the arm from the shoulder."""
+    A, P, body = APOYADO, rig.pose.bones, mesh.objs[0]
+    skin = {o: i for o, i in mesh.part("seat").items() if o == body}
+    CAL["apoL_ho"] = sn.hand_eul("Left", A["fing_L"], (0, 0, -1))
+    hz = 0.03
+    for it in range(8):
+        sn.pose(rig, sn.Track([(1, apoyado_m())]).at(1))
+        seat = mesh.lowest(skin)[0] - R["floor"]
+        CAL["hip_z"] += sn.FLOOR_GAP["seat"] - seat
+        sh = P["LeftUpperArm"].head.copy()
+        if "apoL" in CAL:
+            hl = mesh.lowest({o: i[np.isin(mesh.dom[o.name][i], ["LeftHand", "LeftThumbProximal"])]
+                              for o, i in mesh.part("hand_L").items()})[0] - R["floor"]
+            hz += sn.FLOOR_GAP["hand"] - hl
+            sn.level_hand(mesh, body, "Left", "apoL_ho")
+            tilt = math.degrees((P["LeftHand"].head - sh).angle(Vector((0, 0, -1))))
+            print("apoyado %d: floor arm %.1f deg from vertical, seat %.1f mm, hand %.1f mm" % (
+                it, tilt, seat * 1000, hl * 1000))
+        reach = sn.HAND_REACH * R["Left"]["arm_len"]
+        flat = math.sqrt(max(0.0, reach ** 2 - (sh.z - hz) ** 2))
+        wrist = Vector((sh.x, sh.y, hz)) + Vector(A["hand_dir"]).normalized() * flat
+        CAL["apoL"] = wrist + sn.eul(CAL["apoL_ho"]) @ R["Left"]["palm_off"]
+
+
+def _apoyado_rest(rig, mesh):
+    """The right palm down on the right thigh, as near the knee as the arm reaches."""
+    A, P, sd = APOYADO, rig.pose.bones, "Right"
+    up, t = A["up"], None
+    for it in range(10):
+        sn.pose(rig, sn.Track([(1, apoyado_m())]).at(1))
+        sh = P[sd + "UpperArm"].head.copy()
+        a, b = P[sd + "UpperLeg"].head.copy(), P[sd + "LowerLeg"].head.copy()
+        if t is None:                    # the point along the thigh, chosen once (moving it made the hand hop)
+            for t in [A["wrist_at"] - 0.025 * i for i in range(26)]:
+                q = a.lerp(b, t)
+                z = leg_tops(mesh, sd, [q])[0]
+                if (Vector((q.x, q.y, (z or q.z) + up)) - sh).length < A["reach_hand"] * R[sd]["arm_len"]:
+                    break
+        q = a.lerp(b, t)
+        z = leg_tops(mesh, sd, [q])[0]
+        W = Vector((q.x, q.y, (z if z is not None else q.z) + up))
+        hd = Vector(A["fing"][:2]).normalized().to_3d()      # the hand along the slope from the thigh to the cop
+        z2 = leg_tops(mesh, sd, [q + hd * 0.15])[0]
+        fing = hd + Vector((0, 0, (z2 - W.z + up) / 0.15 if z2 is not None and z is not None else A["fing"][2]))
+        Rd = sn.eul(sn.hand_eul(sd, fing.normalized(), (0, 0, -1)))
+        if "apoH_R" in CAL:              # the wrist eased into its range on the forearm as posed
+            Du, Dl = sn.dev(P[sd + "UpperArm"]), sn.dev(P[sd + "LowerArm"])
+            sup, _, flex, uln = sn.arm_angles(sd, Du, Dl, Rd)
+            lim = (sn.WRIST["sup"], sn.WRIST["flex"], (-sn.WRIST["radial"], sn.WRIST["ulnar"]))
+            Rd = sn.hand_from_forearm(sd, Du, Dl, *[sn.soft_range(v_, lo_, hi_)
+                                                    for v_, (lo_, hi_) in zip((sup, flex, uln), lim)])
+            d_, _ = sn.hand_depth(sd)
+            gap = arm_to_leg(mesh, sd, ("Left", "Right"), [sd + "Hand"])    # the palm, not the fingers
+            up += d_ + 0.001 if d_ > 0.0025 else 0.5 * (A["arm_gap"] - gap)    # a finger 2.5 mm in is a touch
+            print("apoyado rest %d: wrist at %.2f of the thigh, palm %.1f mm off, finger in %.1f mm, up %.1f mm" % (
+                it, t, gap * 1000, d_ * 1000, up * 1000))
+        W = Vector((q.x, q.y, (z if z is not None else q.z) + up))
+        CAL["apoH_ho_R"] = sn.deg_eul(Rd)
+        CAL["apoH_R"] = W + sn.eul(CAL["apoH_ho_R"]) @ R[sd]["palm_off"]
+        CAL["apoH_ep_R"] = A["elbow"]
+    for it in range(4):                  # lift only, until no finger is in the legs
+        sn.pose(rig, sn.Track([(1, apoyado_m())]).at(1))
+        d_, _ = sn.hand_depth(sd)
+        if d_ > 0.0025:
+            CAL["apoH_R"] = CAL["apoH_R"] + Vector((0, 0, d_ + 0.001))
+        print("apoyado lift %d: finger in the legs %.1f mm" % (it, d_ * 1000))
+
+
 VARIANTS = dict(
     m=dict(picnic=(calibrate_picnic_m, picnic_m), triste=(calibrate_triste_f, abrazo_f),
            cruzada=(calibrate_cruzada_f, cruzada_f), echado=(calibrate_echado_m, echado_m),
-           meditacion=(calibrate_loto_m, loto_m, mudra)),
+           meditacion=(calibrate_loto_m, loto_m, mudra), apoyado=(calibrate_apoyado_m, apoyado_m)),
     f=dict(abrazo=(calibrate_abrazo_f, abrazo_f), triste=(calibrate_triste_f, abrazo_f), yoko=(calibrate_yoko_f, yoko_f),
            rodillas=(calibrate_kneel_f, kneel_f), cruzada=(calibrate_cruzada_f, cruzada_f), leer=(calibrate_leer_f, leer_f, place_book),
-           meditacion=(calibrate_seiza_mudra_f, seiza_mudra_f, mudra)),
+           meditacion=(calibrate_seiza_mudra_f, seiza_mudra_f, mudra),
+           tobillos=(calibrate_tobillos_f, tobillos_f)),
 )
 
 
 # ------------------------------------------------------------------ main
+
+def gothic_knee_keys(ob, body, rig):
+    """The gothic knee cops with gotica_piernas' Knee_L/R key and deep lames (2026-11-26), built here in the open kit
+    over the old piece. Without it the cop folds open past ~120 deg (crossed legs: 141 / 165; the author saw it).
+    shortcut: gotica_conjunto_m.blend (11-22) predates the key; drop this once the gothic legs and set are rebuilt."""
+    rod = ob.get("gotica_rodilleras_m")
+    if rod is None or (rod.data.shape_keys and "Knee_L" in rod.data.shape_keys.key_blocks):
+        return
+    import contextlib
+    import gotica_piernas as gpn
+    wm = bpy.context.window_manager
+    area = next((a for w_ in (wm.windows if wm else []) for a in w_.screen.areas if a.type == "VIEW_3D"), None)
+    with (bpy.context.temp_override(window=wm.windows[0], area=area,       # the MCP runs without a window context:
+                                    region=next(r for r in area.regions if r.type == "WINDOW"))   # world_uv selects
+          if area else contextlib.nullcontext()):
+        _gothic_knee_build(ob, body, rig, rod, gpn)
+
+
+def _gothic_knee_build(ob, body, rig, rod, gpn):
+    gpn.al.UNDER[:] = [ob["gotica_pantalon_m"]]
+    gpn.ab.UNDER[:] = [ob["gotica_camisa_m"]]
+    mats = list(ob[gpn.gp.NAME].data.materials[:3])
+    old_mats = list(rod.data.materials)
+    rod.name = "gotica_rodilleras_viejas"
+    T, Kc, _ = gpn.frames(rig, body)
+    over, fst, kst = [ob["gotica_faldar_m"]], gpn.FALDAR, gpn.RODILLERA
+    new = gpn.ab.finish(gpn.knee(T, Kc, gpn.al.tasset_bottom(T, fst), over, kst, mats), "gotica_rodilleras_m",
+                        body, rig, True)
+    deep = gpn.ab.finish(gpn.knee(T, Kc, gpn.al.tasset_bottom(T, fst), over, kst, mats, deep=True),
+                         "gotica_rodilleras_hondo_m", body, rig, False)
+    assert len(deep.data.vertices) == len(new.data.vertices)
+    slide = np.array([b.co - a.co for a, b in zip(new.data.vertices, deep.data.vertices)])
+    bpy.data.objects.remove(deep)
+    fl.knee_keys(new, rig, extra=slide)
+    gpn.gb.weighted(new)
+    for c in rod.users_collection:       # where the old piece lived
+        if new.name not in c.objects:
+            c.objects.link(new)
+    for c in list(new.users_collection):
+        if c not in rod.users_collection:
+            c.objects.unlink(new)
+    print("materials old %s new %s" % ([m.name for m in old_mats if m], [m.name for m in new.data.materials if m]))
+    print("gothic knees rebuilt with Knee_L/R: %d verts (old %d), deep slide up to %.4f m" % (
+        len(new.data.vertices), len(rod.data.vertices), np.linalg.norm(slide, axis=1).max()))
+    bpy.data.objects.remove(rod)
+
+
+def female_knee_keys(ob, rig):
+    """The female knees from rodilleras_f.blend (2026-11-26: Knee_ key at 120 deg, lames sliding deep under the cop)
+    over the kit's older piece, whose 90-deg key the new rule (sec) over-turned: on crossed legs the cops ballooned
+    and the mail showed between cop and lames.
+    shortcut: falda_larga_v3.blend (11-25) predates it; drop this once the kit is rebuilt."""
+    rod = next((o for o in ob if o.type == "MESH" and o.name.startswith(w.KNEES)), None)   # "rodilleras_f.001"
+    kb = rod.data.shape_keys.key_blocks if rod is not None and rod.data.shape_keys else {}
+    if rod is None or "Knee_L" not in kb or kb["Knee_L"].slider_max > 2.0:
+        return
+    name = rod.name
+    with bpy.data.libraries.load(os.path.join(ap.OUT, "rodilleras_f.blend")) as (src, dst):
+        dst.objects = ["rodilleras_f"]
+    new = dst.objects[0]
+    stray = {new.parent} | {m.object for m in new.modifiers if m.type == "ARMATURE"}
+    new.parent = rig
+    for m in new.modifiers:
+        if m.type == "ARMATURE":
+            m.object = rig
+    for i, m in enumerate(new.data.materials):      # the kit's own materials (same names, loaded as .001)
+        base = m.name.rsplit(".", 1)[0] if m and m.name[-4:-3] == "." and m.name[-3:].isdigit() else None
+        if base and bpy.data.materials.get(base):
+            new.data.materials[i] = bpy.data.materials[base]
+    for c in rod.users_collection:
+        c.objects.link(new)
+    print("female knees from rodilleras_f.blend: %d verts (old %d), keys %s" % (
+        len(new.data.vertices), len(rod.data.vertices), [k.name for k in new.data.shape_keys.key_blocks][-4:]))
+    bpy.data.objects.remove(rod)
+    new.name = name
+    for o in stray:
+        if o is not None and o is not rig and not o.users_collection:
+            bpy.data.objects.remove(o)
+
 
 def setup(sx, load=True):
     """animacion_sentarse.main's opening: the kit, the standing reference and the meshes. load=False: the kit is
@@ -1174,6 +1532,10 @@ def setup(sx, load=True):
     body, rig = ob[w.BODY], ob[w.BODY + "_rig"]
     w.BODY_OB = body
     sn.BODY_RIG[0] = rig
+    if sx == "m":
+        gothic_knee_keys(ob, body, rig)
+    else:
+        female_knee_keys(ob, rig)
     skirt = ob[w.SKIRT]
     boot = next(o for o in ob if o.type == "MESH" and o.name.startswith(w.BOOT))
     for pb in rig.pose.bones:

@@ -196,6 +196,13 @@ public static class UnderwearCatalog
     public const float SchoolStrapWidth = 0.028f;
     public const float SchoolFlapHeight = 0.07f;
     public const string SchoolSwimsuitPiece = "banador_escolar"; // 3D cloth (banador_f.py), same cut as the paint
+    public const string OldSchoolSwimsuitPiece = "banador_escolar_antiguo"; // + the front flap as a layer over the cloth
+    public const string WhiteSchoolSwimsuitPiece = "banador_escolar_blanco";
+    public const string OnePieceSwimsuitPiece = "banador_entero";
+    public const string CompetitionSwimsuitPiece = "banador_competicion"; // with its trim as a ribbon over the openings
+    public const string SlingshotSwimsuitPiece = "banador_slingshot";
+    public const string CorsetPiece = "corse"; // satin with its lace trim, back lacing cords and briefs (banador_f.py)
+    public const string BustierPiece = "bustier";
 
     // Men's bottoms (slip, boxer, medieval linen braies).
     public const float MenBriefWaistFront = 0.14f;
@@ -372,7 +379,7 @@ public static class UnderwearCatalog
             GussetFront = LaceGussetFront, GussetBack = LaceGussetBack, TaperFront = LaceTaperFront, TaperBack = LaceTaperBack,
             CurveFront = ClassicCurveFront, CurveBack = ClassicCurveBack,
             TopStyle = UnderTop.Corset, CorsetLow = CorsetLowHeight, CupRadius = BraCupRadius, CupLower = BraCupLower, CupUpper = CorsetCupUpper,
-            CupDepth = BraCupDepth, StrapWidth = SlimStrapWidth, BustSupport = SupportFull,
+            CupDepth = BraCupDepth, StrapWidth = SlimStrapWidth, BustSupport = SupportFull, Piece = CorsetPiece,
         }),
         // 14: wine-red satin strapless bustier (shorter corset)
         ("Bustier", new UnderwearLook
@@ -382,7 +389,7 @@ public static class UnderwearCatalog
             GussetFront = LaceGussetFront, GussetBack = LaceGussetBack, TaperFront = LaceTaperFront, TaperBack = LaceTaperBack,
             CurveFront = ClassicCurveFront, CurveBack = ClassicCurveBack,
             TopStyle = UnderTop.Corset, CorsetLow = BustierLowHeight, CupRadius = BraCupRadius, CupLower = BraCupLower, CupUpper = BustierCupUpper,
-            CupDepth = BraCupDepth, StrapWidth = 0f, BustSupport = SupportFull,
+            CupDepth = BraCupDepth, StrapWidth = 0f, BustSupport = SupportFull, Piece = BustierPiece,
         }),
         // 15: pink lace babydoll with sheer tulle front-split overlay
         ("Babydoll", new UnderwearLook
@@ -404,7 +411,7 @@ public static class UnderwearCatalog
             GussetFront = ClassicGussetFront, GussetBack = ClassicGussetBack, TaperFront = LaceTaperFront, TaperBack = ClassicTaperBack,
             CurveFront = ClassicCurveFront, CurveBack = ClassicCurveBack,
             TopStyle = UnderTop.Suit, NeckFront = SuitNeckFront, NeckBack = SuitScoopBack, ArmholeU = SuitArmholeU,
-            StrapWidth = SuitStrapWidth, StrapOffset = SuitStrapOffset, BustSupport = SupportBra,
+            StrapWidth = SuitStrapWidth, StrapOffset = SuitStrapOffset, BustSupport = SupportBra, Piece = OnePieceSwimsuitPiece,
         }),
         // 17: competition swimsuit (high-cut legs, racerback thin straps)
         ("Bañador de competición", new UnderwearLook
@@ -414,7 +421,7 @@ public static class UnderwearCatalog
             GussetFront = LaceGussetFront, GussetBack = LaceGussetBack, TaperFront = LaceTaperFront, TaperBack = LaceTaperBack,
             CurveFront = HighCutCurveFront, CurveBack = BikiniCurveBack,
             TopStyle = UnderTop.Suit, NeckFront = CompNeckFront, NeckBack = CompNeckBack, ArmholeU = CompArmholeU,
-            StrapWidth = CompStrapWidth, Halter = true, BustSupport = SupportSport,
+            StrapWidth = CompStrapWidth, Halter = true, BustSupport = SupportSport, Piece = CompetitionSwimsuitPiece,
         }),
         // 18: slingshot swimsuit (Suit with ArmholeU tiny, low necklines, and high SideHeight -> central V + two wide shoulder straps)
         ("Bañador slingshot", new UnderwearLook
@@ -424,7 +431,7 @@ public static class UnderwearCatalog
             GussetFront = SlingshotGussetFront, GussetBack = SlingshotGussetBack, TaperFront = SlingshotTaperFront, TaperBack = SlingshotTaperBack,
             CurveFront = SlingshotCurveFront, CurveBack = SlingshotCurveBack,
             TopStyle = UnderTop.Suit, NeckFront = SlingshotNeckFront, NeckBack = SlingshotNeckBack, ArmholeU = SlingshotArmholeU,
-            StrapWidth = SlingshotStrapWidth, BustSupport = SupportBikini,
+            StrapWidth = SlingshotStrapWidth, BustSupport = SupportBikini, Piece = SlingshotSwimsuitPiece,
         }),
         // 19: old-style school swimsuit (navy knit, front flap, chest name tag)
         ("Escolar antiguo", new UnderwearLook
@@ -435,6 +442,7 @@ public static class UnderwearCatalog
             CurveFront = SchoolCurveFront, CurveBack = SchoolCurveBack,
             TopStyle = UnderTop.Suit, NeckFront = SchoolNeckFront, NeckBack = SchoolNeckBack, ArmholeU = SchoolArmholeU,
             StrapWidth = SchoolStrapWidth, NameTag = true, FrontFlap = true, FlapHeight = SchoolFlapHeight, BustSupport = SupportBra,
+            Piece = OldSchoolSwimsuitPiece,
         }),
         // 20: modern school swimsuit (navy knit, chest name tag)
         ("Escolar nuevo", new UnderwearLook
@@ -454,7 +462,7 @@ public static class UnderwearCatalog
             GussetFront = SchoolGussetFront, GussetBack = SchoolGussetBack, TaperFront = SchoolTaperFront, TaperBack = SchoolTaperBack,
             CurveFront = SchoolCurveFront, CurveBack = SchoolCurveBack,
             TopStyle = UnderTop.Suit, NeckFront = SchoolNeckFront, NeckBack = SchoolNeckBack, ArmholeU = SchoolArmholeU,
-            StrapWidth = SchoolStrapWidth, NameTag = true, BustSupport = SupportBra,
+            StrapWidth = SchoolStrapWidth, NameTag = true, BustSupport = SupportBra, Piece = WhiteSchoolSwimsuitPiece,
         }),
         // 22: men's knit briefs (slip)
         ("Slip", new UnderwearLook

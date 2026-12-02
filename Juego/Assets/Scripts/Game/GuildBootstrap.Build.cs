@@ -11,8 +11,14 @@ public partial class GuildBootstrap
     const int ManaLampCost = 40;
     const float MarkerY = 0.05f; // clears square cobbles (0.03 m) and main road crown (0.036 m) as well as hall planks
     const int MinCatalogWindow = 7;
+    const float TabButtonHeight = 28f;
+    const float CatalogRowHeightScale = 34f;
+    const float CatalogChromeReserve = 165f;
 
-    // What build mode offers, in HUD order: keys 1-4 pick the buildings, the mouse wheel walks the whole list.
+    enum BuildTab { Functional, Indoor, Outdoor }
+    static readonly string[] BuildTabNames = { "Funcionales", "Adentro", "Afuera" };
+
+    // What build mode offers, in HUD order: keys 1-4 pick the buildings, tabs split functional, indoor and outdoor pieces.
     static readonly (FurnitureType model, Building? building, int cost, string effect)[] Catalog =
     {
         (FurnitureType.TableSet, Building.Table, 0, "+2 de cupo: se invocan más aventureros"),
@@ -34,6 +40,25 @@ public partial class GuildBootstrap
         (FurnitureType.Counter, Building.ShopCounter, 0, "mueve el mostrador existente gratis (no se compra otro)"),
         (FurnitureType.ManaLamp, null, ManaLampCost, null),
     };
+
+    static readonly int[][] TabEntries =
+    {
+        BuildTabList(BuildTab.Functional),
+        BuildTabList(BuildTab.Indoor),
+        BuildTabList(BuildTab.Outdoor),
+    };
+
+    static BuildTab TabOf(int entry) => Catalog[entry].building != null
+        ? BuildTab.Functional
+        : Furniture.IsOutdoor(Catalog[entry].model) ? BuildTab.Outdoor : BuildTab.Indoor;
+
+    static int[] BuildTabList(BuildTab tab)
+    {
+        var list = new List<int>();
+        for (int i = 0; i < Catalog.Length; i++)
+            if (TabOf(i) == tab) list.Add(i);
+        return list.ToArray();
+    }
 
     static string NameOf(int entry) => Catalog[entry].building is Building b ? DisplayText.Of(b) : Furniture.Names[(int)Catalog[entry].model];
     int CostOf(int entry) => Catalog[entry].building is Building b
@@ -77,11 +102,26 @@ public partial class GuildBootstrap
 
     public int HallSeed => hallSeed;
     public bool HasHallSeed { get; private set; }
+    const float AimSlack = 0.25f; // metres around a placed piece's footprint that still count as aiming at it (half the snap step)
+    public int PlacedCount => placed.Count;
+    public GameObject PlacedPiece(int index) => index >= 0 && index < placed.Count ? placed[index].piece : null;
 
     bool building;
     int selected, ghostSeed;
+    BuildTab buildTab = BuildTab.Functional;
+    readonly int[] tabSelected = { -1, -1, -1 };
     GameObject ghost, marker;
     float ghostRotation;
+    int aimedPlacedIndex = -1;
+    int movingPieceIndex = -1;
+    Vector3 moveSavedPosition;
+    Quaternion moveSavedRotation;
+    float moveRotation;
+    bool buildCursorFreed;
+    CursorLockMode savedBuildCursorLock;
+    bool savedBuildCursorVisible;
+    GUIStyle catalogRowStyle;
+    int catalogStylesVersion = -1;
 
     void BuildHall(int seed)
     {
@@ -183,14 +223,106 @@ public partial class GuildBootstrap
         {
             var (entry, seed, piece) = placed[i];
             if (Catalog[entry].model != model) continue;
-            placed[i] = (entry, seed, Make(entry, piece.transform.position, piece.transform.rotation, seed));
+            var rebuilt = Make(entry, piece.transform.position, piece.transform.rotation, seed);
+            if (movingPieceIndex == i) rebuilt.SetActive(false);
+            placed[i] = (entry, seed, rebuilt);
             Destroy(piece);
         }
+    }
+
+    int OwnedCount(int entry)
+    {
+        if (Catalog[entry].building is Building b)
+            return guild != null ? guild.BuiltCount(b) : 0;
+        var model = Catalog[entry].model;
+        int count = 0;
+        for (int i = 0; i < placed.Count; i++)
+            if (placed[i].piece && Catalog[placed[i].entry].model == model) count++;
+        return count;
+    }
+
+    void EnsureMarker()
+    {
+        if (marker) return;
+        // The footprint under the preview or aimed piece: green where valid, red where blocked.
+        marker = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        marker.name = "Huella";
+        DestroyImmediate(marker.GetComponent<Collider>());
+    }
+
+    void ShowMarker(Rect footprint, bool green)
+    {
+        EnsureMarker();
+        marker.SetActive(true);
+        marker.transform.position = new Vector3(footprint.center.x, MarkerY, footprint.center.y);
+        marker.transform.localScale = new Vector3(footprint.width, 0.01f, footprint.height);
+        marker.GetComponent<Renderer>().sharedMaterial = Furniture.Glow(green ? new Color(0.3f, 1f, 0.4f) : new Color(1f, 0.2f, 0.15f), 0.8f).Material;
+    }
+
+    void CreateGhost(int entry, int seed)
+    {
+        if (ghost) Destroy(ghost);
+        var model = Catalog[entry].model;
+        ghost = Furniture.Create(model, seed, style,
+            notices: model == FurnitureType.MissionBoard ? (guild?.OpenContracts ?? -1) : -1,
+            width: WidthOf(entry));
+        ghost.name = "Vista previa"; // no collider: the Boss walks through the preview
+        EnsureMarker();
+    }
+
+    void SyncBuildCursor(bool freeCursor)
+    {
+        if (freeCursor == buildCursorFreed) return;
+        if (freeCursor)
+        {
+            savedBuildCursorLock = Cursor.lockState;
+            savedBuildCursorVisible = Cursor.visible;
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
+            buildCursorFreed = true;
+        }
+        else
+        {
+            RestoreBuildCursor();
+        }
+    }
+
+    void RestoreBuildCursor()
+    {
+        if (!buildCursorFreed) return;
+        Cursor.lockState = savedBuildCursorLock;
+        Cursor.visible = savedBuildCursorVisible;
+        buildCursorFreed = false;
+    }
+
+    bool CancelBuildMoveIfActive()
+    {
+        if (movingPieceIndex < 0) return false;
+        CancelBuildMove(restoreTransform: true);
+        if (building) Select(selected);
+        return true;
+    }
+
+    void CancelBuildMove(bool restoreTransform)
+    {
+        if (movingPieceIndex >= 0 && movingPieceIndex < placed.Count && placed[movingPieceIndex].piece)
+        {
+            var piece = placed[movingPieceIndex].piece;
+            if (restoreTransform) piece.transform.SetPositionAndRotation(moveSavedPosition, moveSavedRotation);
+            piece.SetActive(true);
+        }
+        movingPieceIndex = -1;
     }
 
     void SetBuildMode(bool active)
     {
         bool changed = building != active;
+        if (!active)
+        {
+            CancelBuildMove(restoreTransform: true);
+            RestoreBuildCursor();
+            aimedPlacedIndex = -1;
+        }
         building = active;
         if (ghost) Destroy(ghost);
         if (marker) Destroy(marker);
@@ -201,90 +333,207 @@ public partial class GuildBootstrap
     void Select(int entry)
     {
         selected = entry;
-        if (ghost) Destroy(ghost);
-        ghost = Furniture.Create(Catalog[entry].model, ghostSeed, style, width: WidthOf(entry));
-        ghost.name = "Vista previa"; // no collider: the Boss walks through the preview
-        if (marker) return;
-        // The footprint under the preview: green where it fits, red where it does not.
-        marker = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        marker.name = "Huella";
-        DestroyImmediate(marker.GetComponent<Collider>());
+        buildTab = TabOf(entry);
+        tabSelected[(int)buildTab] = entry;
+        if (movingPieceIndex < 0) CreateGhost(entry, ghostSeed);
+    }
+
+    void SetBuildTab(BuildTab tab)
+    {
+        var entries = TabEntries[(int)tab];
+        if (entries.Length == 0) return;
+        int candidate = tabSelected[(int)tab];
+        if (candidate < 0 || System.Array.IndexOf(entries, candidate) < 0) candidate = entries[0];
+        Select(candidate);
+    }
+
+    void SwitchBuildTab(int delta)
+    {
+        int count = BuildTabNames.Length;
+        int next = (((int)buildTab + delta) % count + count) % count;
+        SetBuildTab((BuildTab)next);
+    }
+
+    void StepInCurrentTab(int delta)
+    {
+        var entries = TabEntries[(int)buildTab];
+        int idx = System.Array.IndexOf(entries, selected);
+        if (idx < 0) idx = 0;
+        int next = ((idx + delta) % entries.Length + entries.Length) % entries.Length;
+        Select(entries[next]);
     }
 
     // Footprints placement must not overlap: the hall's furniture, every placed piece that takes floor, and the Boss himself.
-    bool Fits(int entry, Rect footprint)
+    bool Fits(int entry, Rect footprint, int ignorePlacedIndex = -1)
     {
         var model = Catalog[entry].model;
         if (Furniture.IsOutdoor(model))
         {
             var op = player.transform.position;
             var outdoorTaken = new List<Rect> { Rect.MinMaxRect(op.x - 0.45f, op.z - 0.45f, op.x + 0.45f, op.z + 0.45f) };
-            foreach (var q in placed)
+            for (int i = 0; i < placed.Count; i++)
+            {
+                if (i == ignorePlacedIndex || !placed[i].piece) continue;
+                var q = placed[i];
                 if (Furniture.TakesFloor(Catalog[q.entry].model)) outdoorTaken.Add(Furniture.Footprint(q.piece));
+            }
             return GuildHall.FitsOutdoor(footprint, ActiveTownPlan(), outdoorTaken);
         }
         if (!Furniture.TakesFloor(model)) return GuildHall.Inside(footprint); // rugs and chandeliers go under or over
         var p = player.transform.position;
         var taken = new List<Rect>(hallTaken) { Rect.MinMaxRect(p.x - 0.45f, p.z - 0.45f, p.x + 0.45f, p.z + 0.45f) };
         bool movingShopCounter = Catalog[entry].building == Building.ShopCounter;
-        foreach (var q in placed)
+        for (int i = 0; i < placed.Count; i++)
         {
+            if (i == ignorePlacedIndex || !placed[i].piece) continue;
+            var q = placed[i];
             if (movingShopCounter && Catalog[q.entry].building == Building.ShopCounter) continue;
             if (Furniture.TakesFloor(Catalog[q.entry].model)) taken.Add(Furniture.Footprint(q.piece));
         }
         return GuildHall.Fits(footprint, taken);
     }
 
-    void Build(Keyboard keyboard, Mouse mouse)
+    int FindAimedPlacedPiece(Ray ray, bool hasFloorHit, Vector3 floorPoint)
     {
-        Key[] keys = { Key.Digit1, Key.Digit2, Key.Digit3, Key.Digit4 };
-        for (int i = 0; i < keys.Length; i++)
-            if (keyboard[keys[i]].wasPressedThisFrame) Select(i);
-        float wheel = mouse.scroll.ReadValue().y;
-        if (wheel != 0) Select((selected + (wheel < 0 ? 1 : Catalog.Length - 1)) % Catalog.Length);
-        if (keyboard.fKey.wasPressedThisFrame)
+        if (Physics.Raycast(ray, out var hit, BuildReach, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
         {
-            if (LookedAtHome() is Home aimedHome)
+            for (int i = 0; i < placed.Count; i++)
             {
-                aimedHome.Seed = NextHomeSeed(aimedHome.Seed);
-                Log(aimedHome.Owner != null
-                    ? $"El Jefe cambió el estilo de la casa de {aimedHome.Owner.ShownName}"
-                    : $"El Jefe cambió el estilo de la casa en la parcela {aimedHome.Plot + 1}", LogTab.Town, aimedHome.Owner);
-                RefreshTown();
-                Save();
-            }
-            else
-            {
-                ghostSeed = rng.Next();
-                Select(selected);
+                var piece = placed[i].piece;
+                if (piece && piece.activeInHierarchy && hit.collider.transform.IsChildOf(piece.transform))
+                    return i;
             }
         }
-        if (keyboard.rKey.wasPressedThisFrame) ghostRotation += 90;
-
-        // Floor point the camera looks at, snapped to a half-meter grid.
-        var ray = new Ray(cam.position, cam.forward);
-        bool valid = new Plane(Vector3.up, Vector3.zero).Raycast(ray, out float distance) && distance < BuildReach;
-        ghost.SetActive(valid);
-        marker.SetActive(valid);
-        if (!valid) return;
-
-        Vector3 point = ray.GetPoint(distance);
-        ghost.transform.SetPositionAndRotation(new Vector3(Mathf.Round(point.x * 2) / 2, 0, Mathf.Round(point.z * 2) / 2), Quaternion.Euler(0, ghostRotation, 0));
-        var footprint = Furniture.Footprint(ghost);
-        bool fits = Fits(selected, footprint);
-        marker.transform.position = new Vector3(footprint.center.x, MarkerY, footprint.center.y);
-        marker.transform.localScale = new Vector3(footprint.width, 0.01f, footprint.height);
-        marker.GetComponent<Renderer>().sharedMaterial = Furniture.Glow(fits ? new Color(0.3f, 1f, 0.4f) : new Color(1f, 0.2f, 0.15f), 0.8f).Material;
-
-        if (!mouse.leftButton.wasPressedThisFrame) return;
-        var entry = Catalog[selected];
-        if (!fits)
+        if (!hasFloorHit) return -1;
+        // The grid snap can leave a piece just past the aimed floor point, so the footprint gets half a snap step of slack.
+        Vector2 xz = new Vector2(floorPoint.x, floorPoint.z);
+        int best = -1;
+        float bestSq = float.MaxValue;
+        for (int i = 0; i < placed.Count; i++)
         {
-            Log(Furniture.IsOutdoor(entry.model)
-                ? $"No se puede colocar ahí: {NameOf(selected)} va en la plaza o al costado del camino, sin tapar pasos ni parcelas"
-                : $"No cabe ahí: {NameOf(selected)} pisaría otra pieza, la pared o un paso que debe quedar libre");
+            var piece = placed[i].piece;
+            if (!piece || !piece.activeInHierarchy) continue;
+            var fp = Furniture.Footprint(piece);
+            var near = Rect.MinMaxRect(fp.xMin - AimSlack, fp.yMin - AimSlack, fp.xMax + AimSlack, fp.yMax + AimSlack);
+            if (!near.Contains(xz)) continue;
+            float sq = (fp.center - xz).sqrMagnitude;
+            if (sq < bestSq) { bestSq = sq; best = i; }
+        }
+        return best;
+    }
+
+    static Vector3 SnapFloorPoint(Vector3 point) =>
+        new Vector3(Mathf.Round(point.x * 2) / 2, 0, Mathf.Round(point.z * 2) / 2);
+
+    void LogRefusal(int entry)
+    {
+        Log(Furniture.IsOutdoor(Catalog[entry].model)
+            ? $"No se puede colocar ahí: {NameOf(entry)} va en la plaza o al costado del camino, sin tapar pasos ni parcelas"
+            : $"No cabe ahí: {NameOf(entry)} pisaría otra pieza, la pared o un paso que debe quedar libre");
+    }
+
+    void StartBuildMove(int index)
+    {
+        var (entry, seed, piece) = placed[index];
+        movingPieceIndex = index;
+        aimedPlacedIndex = -1;
+        moveSavedPosition = piece.transform.position;
+        moveSavedRotation = piece.transform.rotation;
+        moveRotation = Mathf.Round(moveSavedRotation.eulerAngles.y / 90f) * 90f;
+        piece.SetActive(false);
+        CreateGhost(entry, seed);
+    }
+
+    void BuildMoveStep(Keyboard keyboard, Mouse mouse, bool hasFloorHit, Vector3 floorPoint, bool altHeld, bool justPicked = false)
+    {
+        if (movingPieceIndex < 0 || movingPieceIndex >= placed.Count || !placed[movingPieceIndex].piece)
+        {
+            movingPieceIndex = -1;
+            Select(selected);
             return;
         }
+        if (!justPicked && keyboard.mKey.wasPressedThisFrame)
+        {
+            CancelBuildMoveIfActive();
+            return;
+        }
+        if (keyboard.rKey.wasPressedThisFrame) moveRotation += 90f;
+
+        ghost.SetActive(hasFloorHit);
+        if (!hasFloorHit)
+        {
+            marker.SetActive(false);
+            return;
+        }
+
+        int entry = placed[movingPieceIndex].entry;
+        ghost.transform.SetPositionAndRotation(SnapFloorPoint(floorPoint), Quaternion.Euler(0, moveRotation, 0));
+        var footprint = Furniture.Footprint(ghost);
+        bool fits = Fits(entry, footprint, movingPieceIndex);
+        ShowMarker(footprint, green: fits);
+
+        if (justPicked || altHeld || !mouse.leftButton.wasPressedThisFrame) return;
+        if (!fits) { LogRefusal(entry); return; }
+
+        var moved = placed[movingPieceIndex];
+        moved.piece.transform.SetPositionAndRotation(ghost.transform.position, ghost.transform.rotation);
+        moved.piece.SetActive(true);
+        movingPieceIndex = -1;
+        nextLampScan = 0f;
+        Log($"Movido: {NameOf(moved.entry)}");
+        Select(selected);
+        Save();
+    }
+
+    void RemovePlacedPiece(int index)
+    {
+        if (index < 0 || index >= placed.Count || !placed[index].piece) return;
+        var (entryIndex, _, piece) = placed[index];
+        var entry = Catalog[entryIndex];
+        int refund;
+        if (entry.building is Building b)
+        {
+            if (b == Building.ShopCounter || b == Building.DisplayCase)
+            {
+                Log($"No se puede quitar {NameOf(entryIndex)}: es permanente");
+                return;
+            }
+            refund = guild.Demolish(b);
+            if (refund < 0) return;
+            if (b == Building.Table) lastCapacity = Mathf.Min(lastCapacity, guild.Capacity);
+        }
+        else
+        {
+            refund = CostOf(entryIndex) / Guild.RemoveRefundDivisor;
+            guild.Copper += refund;
+        }
+        piece.SetActive(false);
+        Destroy(piece);
+        placed.RemoveAt(index);
+        nextLampScan = 0f;
+        Log($"Quitado: {NameOf(entryIndex)} (devuelve {Currency.Format(refund)})");
+        Save();
+    }
+
+    void RerollPlacedPiece(int index)
+    {
+        if (index < 0 || index >= placed.Count || !placed[index].piece) return;
+        var (entry, oldSeed, piece) = placed[index];
+        int newSeed = rng.Next();
+        if (newSeed == oldSeed) newSeed = unchecked(oldSeed + 1);
+        var rebuilt = Make(entry, piece.transform.position, piece.transform.rotation, newSeed);
+        piece.SetActive(false);
+        Destroy(piece);
+        placed[index] = (entry, newSeed, rebuilt);
+        nextLampScan = 0f;
+        Log($"Variante nueva: {NameOf(entry)}");
+        Save();
+    }
+
+    void PlaceSelected(bool fits)
+    {
+        var entry = Catalog[selected];
+        if (!fits) { LogRefusal(selected); return; }
         if (entry.building == Building.ShopCounter)
         {
             int existing = placed.FindIndex(q => Catalog[q.entry].building == Building.ShopCounter && q.piece);
@@ -307,34 +556,197 @@ public partial class GuildBootstrap
         Save();
     }
 
+    void Build(Keyboard keyboard, Mouse mouse)
+    {
+        bool altHeld = keyboard.leftAltKey.isPressed || keyboard.rightAltKey.isPressed;
+        SyncBuildCursor(altHeld);
+
+        var ray = new Ray(cam.position, cam.forward);
+        bool hasFloorHit = new Plane(Vector3.up, Vector3.zero).Raycast(ray, out float distance) && distance < BuildReach;
+        Vector3 floorPoint = hasFloorHit ? ray.GetPoint(distance) : Vector3.zero;
+
+        if (movingPieceIndex >= 0)
+        {
+            BuildMoveStep(keyboard, mouse, hasFloorHit, floorPoint, altHeld);
+            return;
+        }
+
+        Key[] keys = { Key.Digit1, Key.Digit2, Key.Digit3, Key.Digit4 };
+        for (int i = 0; i < keys.Length; i++)
+            if (keyboard[keys[i]].wasPressedThisFrame) Select(i);
+        // Q is used at the counter (Serve) and E for world interactions (Gate, Well, Campfire) even in build mode, so Z/X switch tabs.
+        if (keyboard.zKey.wasPressedThisFrame) SwitchBuildTab(-1);
+        if (keyboard.xKey.wasPressedThisFrame) SwitchBuildTab(1);
+        float wheel = mouse.scroll.ReadValue().y;
+        if (wheel != 0) StepInCurrentTab(wheel < 0 ? 1 : -1);
+
+        aimedPlacedIndex = FindAimedPlacedPiece(ray, hasFloorHit, floorPoint);
+
+        if (keyboard.fKey.wasPressedThisFrame)
+        {
+            if (aimedPlacedIndex >= 0)
+            {
+                RerollPlacedPiece(aimedPlacedIndex);
+            }
+            else if (LookedAtHome() is Home aimedHome)
+            {
+                aimedHome.Seed = NextHomeSeed(aimedHome.Seed);
+                Log(aimedHome.Owner != null
+                    ? $"El Jefe cambió el estilo de la casa de {aimedHome.Owner.ShownName}"
+                    : $"El Jefe cambió el estilo de la casa en la parcela {aimedHome.Plot + 1}", LogTab.Town, aimedHome.Owner);
+                RefreshTown();
+                Save();
+            }
+            else
+            {
+                ghostSeed = rng.Next();
+                Select(selected);
+            }
+            aimedPlacedIndex = FindAimedPlacedPiece(ray, hasFloorHit, floorPoint);
+        }
+
+        if (aimedPlacedIndex >= 0)
+        {
+            if (keyboard.mKey.wasPressedThisFrame)
+            {
+                StartBuildMove(aimedPlacedIndex);
+                BuildMoveStep(keyboard, mouse, hasFloorHit, floorPoint, altHeld, justPicked: true);
+                return;
+            }
+            if (keyboard.deleteKey.wasPressedThisFrame)
+            {
+                RemovePlacedPiece(aimedPlacedIndex);
+                aimedPlacedIndex = FindAimedPlacedPiece(ray, hasFloorHit, floorPoint);
+            }
+        }
+
+        if (keyboard.rKey.wasPressedThisFrame) ghostRotation += 90;
+
+        bool hoveringPlaced = aimedPlacedIndex >= 0 && aimedPlacedIndex < placed.Count && placed[aimedPlacedIndex].piece;
+        if (!hasFloorHit)
+        {
+            ghost.SetActive(false);
+            if (hoveringPlaced) ShowMarker(Furniture.Footprint(placed[aimedPlacedIndex].piece), green: true);
+            else marker.SetActive(false);
+            return;
+        }
+
+        ghost.SetActive(true); // active before measuring Furniture.Footprint so Renderer.bounds updates
+        ghost.transform.SetPositionAndRotation(SnapFloorPoint(floorPoint), Quaternion.Euler(0, ghostRotation, 0));
+        var footprint = Furniture.Footprint(ghost);
+        bool fits = Fits(selected, footprint);
+        if (hoveringPlaced)
+        {
+            ghost.SetActive(false);
+            ShowMarker(Furniture.Footprint(placed[aimedPlacedIndex].piece), green: true);
+        }
+        else
+        {
+            ShowMarker(footprint, green: fits);
+        }
+
+        if (altHeld || !mouse.leftButton.wasPressedThisFrame) return;
+        PlaceSelected(fits);
+    }
+
+    string BuildBottomHintText()
+    {
+        if (movingPieceIndex >= 0)
+            return "Clic: soltar aquí   R: girar   M o Esc: devolver a su sitio";
+        if (aimedPlacedIndex >= 0 && aimedPlacedIndex < placed.Count)
+        {
+            string removeHint = Catalog[placed[aimedPlacedIndex].entry].building == Building.ShopCounter ? "" : "   Supr: quitar";
+            return $"M: mover   F: otra variante{removeHint}   Z/X: pestaña   Alt: cursor   B: salir";
+        }
+        string fHint = LookedAtHome() != null ? "F: otro estilo de casa" : "F: otra variante";
+        return $"1-4 o rueda: elegir   Z/X: pestaña   Alt: cursor   {fHint}   R: girar   Clic: colocar   B: salir";
+    }
+
+    GUIStyle CatalogRowStyle()
+    {
+        if (catalogRowStyle != null && catalogStylesVersion == UiTheme.Version) return catalogRowStyle;
+        catalogStylesVersion = UiTheme.Version;
+        catalogRowStyle = new GUIStyle(UiTheme.WindowText)
+        {
+            padding = new RectOffset(4, 4, 2, 2),
+        };
+        catalogRowStyle.hover.background = UiTheme.Button.hover.background;
+        catalogRowStyle.hover.textColor = UiTheme.AccentColor;
+        return catalogRowStyle;
+    }
+
+    string CatalogRowText(int entry, bool isSelected)
+    {
+        string mark = isSelected ? ">" : "  ";
+        string keyNum = entry < 4 ? $"{entry + 1}. " : "";
+        int owned = OwnedCount(entry);
+        if (Catalog[entry].building is Building b)
+        {
+            string price = b == Building.ShopCounter ? "gratis" : Currency.Format(CostOf(entry));
+            return $"{mark} {keyNum}{NameOf(entry)} ({price}, tienes {owned}): {Catalog[entry].effect}";
+        }
+        return $"{mark} {NameOf(entry)} ({Currency.Format(CostOf(entry))}, tienes {owned}): decoración";
+    }
+
     void DrawCatalog()
     {
         float s = UiTheme.Scale;
         float panelW = Mathf.Min(460f * s, Screen.width * 0.42f);
         float textW = panelW - UiTheme.Window.padding.horizontal;
         float maxH = Mathf.Max(160f, Screen.height - Mathf.Round(78f * s) - Mathf.Round(150f * s));
-        int visible = Mathf.Clamp(Mathf.FloorToInt((maxH - 100f * s) / (34f * s)), MinCatalogWindow, Catalog.Length);
-        int start = visible < Catalog.Length ? Mathf.Clamp(selected - visible / 2, 0, Catalog.Length - visible) : 0;
-        int end = Mathf.Min(Catalog.Length, start + visible);
+        float tabH = Mathf.Round(TabButtonHeight * s);
 
         GUILayout.Label("[ Construcción ]", UiTheme.WindowTitle, GUILayout.Width(textW));
-        if (start > 0)
-            GUILayout.Label($"▲ {start} más arriba (rueda)", UiTheme.WindowSmall, GUILayout.Width(textW));
+
         Color prevColor = GUI.contentColor;
-        for (int i = start; i < end; i++)
+        GUILayout.BeginHorizontal(GUILayout.Width(textW));
+        for (int t = 0; t < BuildTabNames.Length; t++)
         {
-            bool isSelected = i == selected;
-            string mark = isSelected ? ">" : "  ";
-            GUI.contentColor = isSelected ? UiTheme.AccentColor : prevColor;
-            GUILayout.Label(Catalog[i].building is Building b
-                ? (b == Building.ShopCounter
-                    ? $"{mark}     {DisplayText.Of(b)} (mover gratis): {Catalog[i].effect}"
-                    : $"{mark} {(i < 4 ? $"{i + 1}." : "  ")} {DisplayText.Of(b)} ({Currency.Format(CostOf(i))}, tienes {guild.BuiltCount(b)}): {Catalog[i].effect}")
-                : $"{mark}     {NameOf(i)} ({Currency.Format(CostOf(i))}): decoración", UiTheme.WindowText, GUILayout.Width(textW));
+            var tab = (BuildTab)t;
+            GUI.contentColor = tab == buildTab ? UiTheme.AccentColor : prevColor;
+            if (UiTheme.FitButton(BuildTabNames[t], UiTheme.Button, tabH) && movingPieceIndex < 0)
+                SetBuildTab(tab);
         }
         GUI.contentColor = prevColor;
-        if (end < Catalog.Length)
-            GUILayout.Label($"▼ {Catalog.Length - end} más abajo (rueda)", UiTheme.WindowSmall, GUILayout.Width(textW));
-        GUILayout.Label("B o Esc: salir", UiTheme.WindowSmall, GUILayout.Width(textW));
+        GUILayout.EndHorizontal();
+
+        int[] entries = TabEntries[(int)buildTab];
+        int localSelected = Mathf.Max(0, System.Array.IndexOf(entries, selected));
+        int minVisible = Mathf.Min(MinCatalogWindow, entries.Length);
+        int visible = Mathf.Clamp(Mathf.FloorToInt((maxH - CatalogChromeReserve * s) / (CatalogRowHeightScale * s)), minVisible, entries.Length);
+        int start = visible < entries.Length ? Mathf.Clamp(localSelected - visible / 2, 0, entries.Length - visible) : 0;
+        int end = Mathf.Min(entries.Length, start + visible);
+
+        if (start > 0)
+            GUILayout.Label($"▲ {start} más arriba (rueda)", UiTheme.WindowSmall, GUILayout.Width(textW));
+        GUIStyle rowStyle = CatalogRowStyle();
+        for (int k = start; k < end; k++)
+        {
+            int entry = entries[k];
+            bool isSelected = entry == selected;
+            GUI.contentColor = isSelected ? UiTheme.AccentColor : prevColor;
+            if (GUILayout.Button(CatalogRowText(entry, isSelected), rowStyle, GUILayout.Width(textW)) && movingPieceIndex < 0)
+                Select(entry);
+        }
+        GUI.contentColor = prevColor;
+        if (end < entries.Length)
+            GUILayout.Label($"▼ {entries.Length - end} más abajo (rueda)", UiTheme.WindowSmall, GUILayout.Width(textW));
+
+        if (movingPieceIndex >= 0 && movingPieceIndex < placed.Count && placed[movingPieceIndex].piece)
+        {
+            GUI.contentColor = UiTheme.AccentColor;
+            GUILayout.Label($"Moviendo: {NameOf(placed[movingPieceIndex].entry)} — clic colocar · R girar · M/Esc cancelar", UiTheme.WindowSmall, GUILayout.Width(textW));
+            GUI.contentColor = prevColor;
+        }
+        else if (aimedPlacedIndex >= 0 && aimedPlacedIndex < placed.Count && placed[aimedPlacedIndex].piece)
+        {
+            int aimedEntry = placed[aimedPlacedIndex].entry;
+            string removeHint = Catalog[aimedEntry].building == Building.ShopCounter ? "no se quita" : "Supr quitar";
+            GUI.contentColor = UiTheme.AccentColor;
+            GUILayout.Label($"Bajo la mira: {NameOf(aimedEntry)} — M mover · F variante · {removeHint}", UiTheme.WindowSmall, GUILayout.Width(textW));
+            GUI.contentColor = prevColor;
+        }
+
+        GUILayout.Label("Z/X: pestaña · 1-4/rueda: elegir · Alt: cursor · B/Esc: salir", UiTheme.WindowSmall, GUILayout.Width(textW));
     }
 }

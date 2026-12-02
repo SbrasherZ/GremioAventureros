@@ -593,6 +593,28 @@ namespace AdventurersGuild.Core.Tests
         }
 
         [Test]
+        public void DemolishRefundsHalfDecrementsCountAndRefusesProtectedOrMissing()
+        {
+            var g = new Guild { Copper = 500 };
+            Assert.AreEqual(-1, g.Demolish(Building.Table));
+            Assert.AreEqual(-1, g.Demolish(Building.ShopCounter));
+            Assert.AreEqual(-1, g.Demolish(Building.DisplayCase));
+            Assert.AreEqual(500, g.Copper);
+
+            Assert.IsTrue(g.Build(Building.Table));
+            Assert.AreEqual(1, g.BuiltCount(Building.Table));
+            Assert.AreEqual(12, g.Capacity);
+
+            int beforeCopper = g.Copper;
+            int expectedRefund = g.CostOf(Building.Table) / Guild.RemoveRefundDivisor;
+            Assert.AreEqual(expectedRefund, g.Demolish(Building.Table));
+            Assert.AreEqual(0, g.BuiltCount(Building.Table));
+            Assert.AreEqual(10, g.Capacity);
+            Assert.AreEqual(beforeCopper + expectedRefund, g.Copper);
+            Assert.AreEqual(-1, g.Demolish(Building.Table));
+        }
+
+        [Test]
         public void LootIsEquippedAndTheLeftoverGoesToStorage()
         {
             var g = new Guild { Copper = 1000000 };

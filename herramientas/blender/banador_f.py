@@ -20,6 +20,7 @@ Out: salida/Armaduras/<name>.blend/.fbx, docs/galeria/personajes/<name>.png.
 import math
 import os
 import sys
+import types
 
 DIR = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, DIR)
@@ -37,6 +38,7 @@ import armadura_tela as at  # noqa: E402  (DECOR_BORDE)
 import femenina_peto as fp  # noqa: E402  (arms_down)
 import femenina_venda as fvd  # noqa: E402  (hull_radius)
 import personajes_galeria as pg  # noqa: E402
+import personajes_vroid as pv  # noqa: E402  (base_image, raster, grow, blur, skin_fill)
 
 RARITY = "Comun"
 EASE = 0.0010        # m over the skin (author: 0.5-1 mm; with 0.7 the skin came through by 0.1-0.3 mm in 7 spots in T)
@@ -63,29 +65,78 @@ WEIGHT_KEYS = ("Bust_Max",)   # body shapes the weights are taken on (skin under
 BORDER_SMOOTH = 12   # rounds along the openings
 BORDER_RINGS = 3     # rings of cloth next to them that follow
 SNAP_T = 0.25        # a cut crossing an edge this close to a vertex moves onto the vertex (no slivers)
+CUT_MARGIN = 0.015   # m: first cut this much wider on the skin, the true cut on the split cloth (the competition suit's
+                     # 12 mm straps vanished between 2 cm skin triangles)
+HOLE_MAX = 40        # vertices: bigger outside islands are meant (the 2 cm gap between the corset and its briefs)
+CUT_REFINE = 0.012   # m: cloth triangles this close to the cut are split once more first (the racerback's diagonal 12 mm
+                     # straps crossed 1.5 cm triangles between their corners and broke into bits)
 MIN_KEY = 1e-4       # m: body keys that move the cloth less than this are left out
 LIMB = ("UpperArm", "LowerArm", "Hand", "Thumb", "Index", "Middle", "Ring", "Little")
 LEG = ("UpperLeg", "LowerLeg", "Foot", "Toes")
 
 # AnimeToon constants (Suit branch)
 BACK_SPAN, SLOPE_EPS, SCOOP_LIFT, ARMHOLE_DROP = 0.03, 0.001, 0.03, 0.02
+SLINGSHOT_ARMHOLE_MAX, SLINGSHOT_ATTACH, RACER_BACK_S = 0.20, 0.08, 0.025
+# AnimeToon constants (Corset branch, lace trim): sweetheart dip and its width, back lacing slit half width, cord pitch
+# and half width, scalloped edge pitch and depth
+CORSET_DIP, CORSET_DIP_W, LACE_HALF, LACE_PITCH, LACE_CORD = 0.016, 0.04, 0.018, 0.022, 0.0014
+SCALLOP_PITCH, SCALLOP_DEPTH = 0.018, 0.005
+LACE_UP = 0.0012     # m the cords stand over the cloth line between their ends (over the spine's groove)
+LACE_SEG = 6         # points along each straight cord segment
 # HumanBody.Underwear metrics
 CROTCH_MID, HIP_H, HIP_SLAB = 0.05, 0.08, 0.03
 
 SCHOOL_NAVY = (0.09, 0.12, 0.26)
 KNIT = dict(src="rough_linen", rep=14.0, nor=0.9, mix=0.45, grain=2.5, rough=(0.62, 0.86))   # fine swimsuit knit, 2k (0.42-0.68 read as blotchy wet latex in Unity)
+NYLON = dict(KNIT, grain=1.8, rough=(0.55, 0.80))     # smoother, a little more sheen (UnderFabric.Nylon)
+SATIN = dict(src="crepe_satin", rep=3.0, nor=0.8, mix=0.25, rough=(0.58, 0.78))   # the skirts' raso scan; their 0.22-0.45
+                                                                                    # read as black latex on the body, 0.42-0.62 still did in URP
 # UnderwearCatalog numbers (School*)
 SCHOOL = dict(side=0.09, gus=(0.26, 0.42), taper=(0.60, 1.00), curve=(1.50, 1.20), neck=(0.08, 0.02), arm_u=0.80,
               strap_w=0.028, strap_off=0.0)
 TAG_UP = 0.0008      # m the patch stands over the cloth it is laid on
 TAG_NU, TAG_NV = 21, 10     # patch grid
+TAG_BORDER = 0.002   # m: the patch's stitched border ring (AnimeToon UNDER_NAMETAG_BORDER)
+TAG_BORDER_DARK = 0.22   # its darkening on the white suit, where white on white would not read (UNDER_NAMETAG_BORDER_DARK)
 TAG_NECK = 0.008     # m the patch's top stays under the front neckline
 TAG_MIN_SCALE = 0.5
 TAG = dict(w=0.10, h=0.045, dz=0.035, col=(0.93, 0.93, 0.94))    # name patch: size, centre over the nipple line
+TRIM_REFINE = (0.006, 2)   # m round the trim's inner line, rounds: refined there first (a 7 mm trim cut across 1 cm
+#                            back triangles zigzagged by a few mm: the competition suit's back edge read torn)
+TRIM_SNAP = 0.1      # the trim line is cut into the cloth: barely any snapping (its edge reads)
+# UnderwearCatalog numbers: Bañador entero (16), de competición (17, racerback), slingshot (18)
+ENTERO = dict(side=0.12, gus=(0.24, 0.36), taper=(0.50, 0.90), curve=(1.40, 1.10), neck=(0.05, -0.10), arm_u=0.76,
+              strap_w=0.022, strap_off=0.005)
+COMP = dict(side=0.16, gus=(0.22, 0.30), taper=(0.50, 0.70), curve=(1.10, 0.90), neck=(0.08, -0.04), arm_u=0.72,
+            strap_w=0.012, strap_off=0.0, halter=True)
+# Corsé (13) and bustier (14): Lace briefs + the Corset top (UnderwearCatalog)
+CORSET = dict(side=0.12, gus=(0.22, 0.30), taper=(0.50, 0.70), curve=(1.40, 1.10), waist=(0.12, 0.14), low=0.14,
+              cup_r=0.078, cup_lo=0.85, cup_up=0.80, cup_depth=0.11, strap_w=0.010, strap_off=0.0, scallop=True)
+BUSTIER = dict(CORSET, low=0.21, cup_up=0.78, strap_w=0.0)
+SLING = dict(side=0.34, gus=(0.20, 0.06), taper=(0.0, 0.10), curve=(0.60, 0.32), neck=(-0.24, -0.24), arm_u=0.06,
+             strap_w=0.048, strap_off=0.0)
+# old school suit's front flap (UnderwearCatalog SchoolFlapHeight): band over the seam, how far its hanging edge stands out,
+# how deep its top and sides sink under the cloth, from where (share of the band) it sinks, the side fade (share of angle)
+FLAP = dict(span=0.045, up=0.0025, sink=0.0, ramp=0.3, side=0.88)
+FLAP_NU, FLAP_NV = 81, 10    # flap grid (a clean grid: the cloth's own triangles clipped on the seam left slivers whose
+                             # normals drew light teeth along the edge)
 SUITS = {
-    "escolar": dict(name="banador_escolar_f", cut=SCHOOL, col=SCHOOL_NAVY, tag=True, flap=False),
-    "escolar_antiguo": dict(name="banador_escolar_antiguo_f", cut=SCHOOL, col=SCHOOL_NAVY, tag=True, flap=True),
-    "escolar_blanco": dict(name="banador_escolar_blanco_f", cut=SCHOOL, col=(0.93, 0.93, 0.94), tag=True, flap=False),
+    "escolar": dict(name="banador_escolar_f", mat="banador_azul", cut=SCHOOL, col=SCHOOL_NAVY, tag=True, flap=None),
+    "escolar_antiguo": dict(name="banador_escolar_antiguo_f", mat="banador_azul", cut=SCHOOL, col=SCHOOL_NAVY, tag=True,
+                            flap=0.07),
+    "escolar_blanco": dict(name="banador_escolar_blanco_f", mat="banador_blanco", cut=SCHOOL, col=(0.93, 0.93, 0.94),
+                           tag=True, tag_border=True, flap=None),
+    "entero": dict(name="banador_entero_f", mat="banador_marino", cut=ENTERO, col=(0.11, 0.15, 0.30), fabric=NYLON),
+    # trims: ThinElasticWidth in CottonWhite; MicroCordWidth in the main colour lightened 0.14 toward white (HumanBody)
+    "competicion": dict(name="banador_competicion_f", mat="banador_real", cut=COMP, col=(0.14, 0.34, 0.76), fabric=NYLON,
+                        trim=dict(w=0.007, col=(0.93, 0.93, 0.94), mat="banador_ribete_blanco")),
+    "slingshot": dict(name="banador_slingshot_f", mat="banador_rojo", cut=SLING, col=(0.68, 0.10, 0.16), fabric=NYLON,
+                      trim=dict(w=0.004, col=(0.725, 0.226, 0.278), mat="banador_ribete_rojo")),
+    # lace trim (LaceTrimWidth) in the main colour lightened 0.14 toward white; the cords take the trim colour too
+    "corse": dict(name="corse_f", mat="corse_negro", cut=CORSET, col=(0.075, 0.075, 0.085), fabric=SATIN, corset=True,
+                  trim=dict(w=0.018, col=(0.204, 0.204, 0.213), mat="corse_ribete_negro")),
+    "bustier": dict(name="bustier_f", mat="corse_vino", cut=BUSTIER, col=(0.42, 0.07, 0.13), fabric=SATIN, corset=True,
+                    trim=dict(w=0.018, col=(0.501, 0.200, 0.252), mat="corse_ribete_vino")),
 }
 
 
@@ -151,19 +202,15 @@ def metrics(skin, rig):
         nip.append(i)
     nipS = np.abs(P[nip, 0]).mean()
     nipH = P[nip, 2].mean() - crotch
-    M = dict(crotch=crotch, hipf=hipf, hipw=hipw, neck=neck, nipS=nipS, nipH=nipH)
+    nipF = f[nip].mean() - hipf
+    M = dict(crotch=crotch, hipf=hipf, hipw=hipw, neck=neck, nipS=nipS, nipH=nipH, nipF=nipF)
     print("medidas: " + ", ".join("%s %.3f" % kv for kv in M.items()))
     return M
 
 
-def suit_sdf(P, M, S):
-    """AnimeToon UnderShapeSdf, Suit branch (not halter, not slingshot): > 0 inside the cut (m)."""
-    a = np.abs(P[:, 0])
-    h = P[:, 2] - M["crotch"]
-    f = -P[:, 1] - M["hipf"]
-    bt = smoothstep(-BACK_SPAN, BACK_SPAN, -f)
+def leg_sdf(a, h, bt, hw, S):
+    """AnimeToon UnderBottomLegSdf (no leg drop): > 0 above the leg opening (m)."""
     lerp = lambda x, y: x + (y - x) * bt  # noqa: E731
-    hw = M["hipw"]
     gus = np.clip(lerp(*S["gus"]) + np.maximum(h, 0) * lerp(*S["taper"]), 0.01, 0.95)
     cur = np.maximum(lerp(*S["curve"]), 0.05)
 
@@ -177,15 +224,76 @@ def suit_sdf(P, M, S):
     inner = (u0 <= gus) & (h > 0)
     ht = np.clip(h / S["side"], 0, 1)
     uat = gus + (1 - gus) * np.where(ht > 1e-6, ht ** (1 / cur), 0.0)
-    dleg = np.where(inner, np.minimum(h, (uat - u0) * hw), dleg)
+    return np.where(inner, np.minimum(h, (uat - u0) * hw), dleg)
+
+
+def corset_sdf(P, M, S):
+    """AnimeToon UnderShapeSdf, Corset branch, with its briefs, the back lacing slit and the lace trim's scallops: > 0
+    inside the cut (m)."""
+    a = np.abs(P[:, 0])
+    h = P[:, 2] - M["crotch"]
+    f = -P[:, 1] - M["hipf"]
+    bt = smoothstep(-BACK_SPAN, BACK_SPAN, -f)
+    lerp = lambda x, y: x + (y - x) * bt  # noqa: E731
+    dbottom = np.minimum(leg_sdf(a, h, bt, M["hipw"], S), lerp(*S["waist"]) - h)
+    rx, dh, ds = S["cup_r"], h - M["nipH"], a - M["nipS"]
+    ry = rx * np.where(dh >= 0, S["cup_up"], S["cup_lo"])
+    ell = np.hypot(ds / rx, dh / ry)
+    g = np.hypot(ds / rx ** 2, dh / ry ** 2)
+    dcup = np.where(ell > 0.05, (1 - ell) / np.maximum(g, 1e-4), np.minimum(rx, ry))
+    dcup = np.minimum(dcup, f - (M["nipF"] - S["cup_depth"]))
+    top = M["nipH"] + rx * S["cup_up"] * 0.15 - (1 - bt) * CORSET_DIP * np.exp(-(a / CORSET_DIP_W) ** 2)
+    dband = np.minimum(h - S["low"], top - h)
+    dtop = np.maximum(dband, dcup)
+    if S["strap_w"] > 0:
+        fa = M["nipH"] + rx * S["cup_up"] * 0.45
+        dtop = np.maximum(dtop, np.minimum(0.5 * S["strap_w"] - np.abs(a - M["nipS"] - S["strap_off"]), h - lerp(fa, top - 0.02)))
+    slit = (f < 0) & (h > S["low"] + 0.01)
+    dtop = np.where(slit, np.minimum(dtop, a - LACE_HALF), dtop)
+    return np.maximum(dbottom, dtop) + scallop(P, M, S)
+
+
+def scallop(P, M, S):
+    """The lace trim's scalloped edge (AnimeToon dOuter): lobes pushed out past the cut (m), 0 without lace."""
+    if not S.get("scallop"):
+        return np.zeros(len(P))
+    f = -P[:, 1] - M["hipf"]
+    arc = np.arctan2(np.abs(P[:, 0]), f) * M["hipw"] + (P[:, 2] - M["crotch"]) * 0.6
+    x = np.mod(arc / SCALLOP_PITCH, 1.0) * 2 - 1
+    return np.sqrt(np.maximum(0, 1 - x * x)) * SCALLOP_DEPTH
+
+
+def suit_sdf(P, M, S):
+    """AnimeToon UnderShapeSdf, Suit branch, with UnderStrapSdf's slingshot and racerback (halter) straps: > 0 inside
+    the cut (m)."""
+    a = np.abs(P[:, 0])
+    h = P[:, 2] - M["crotch"]
+    f = -P[:, 1] - M["hipf"]
+    bt = smoothstep(-BACK_SPAN, BACK_SPAN, -f)
+    lerp = lambda x, y: x + (y - x) * bt  # noqa: E731
+    hw = M["hipw"]
+    dleg = leg_sdf(a, h, bt, hw, S)
     strap_s = M["nipS"] + S["strap_off"]
-    scoop = SCOOP_LIFT * np.clip(a / max(strap_s, 0.05), 0, 1) ** 2
+    sling = S["arm_u"] < SLINGSHOT_ARMHOLE_MAX
+    scoop = 0.0 if sling else SCOOP_LIFT * np.clip(a / max(strap_s, 0.05), 0, 1) ** 2
     dneck = M["nipH"] + lerp(*S["neck"]) + scoop - h
     darm = np.maximum(S["arm_u"] * hw - a, M["nipH"] - ARMHOLE_DROP - h)
     dbody = np.minimum(dleg, np.minimum(dneck, darm))
-    fa = min(M["nipH"] + S["neck"][0], M["nipH"] - 0.01)
-    ba = min(M["nipH"] + S["neck"][1], M["nipH"] - 0.01)
-    dstrap = np.minimum(0.5 * S["strap_w"] - np.abs(a - strap_s), h - lerp(fa, ba))
+    fa = SLINGSHOT_ATTACH if sling else min(M["nipH"] + S["neck"][0], M["nipH"] - 0.01)
+    ba = SLINGSHOT_ATTACH if sling else min(M["nipH"] + S["neck"][1], M["nipH"] - 0.01)
+    ss, cos = strap_s, 1.0
+    if sling:       # from the crotch V up over the nipples
+        crotch_s = lerp(*S["gus"]) * hw * 0.5
+        dy = max(M["nipH"], 0.1)
+        ss = crotch_s + (strap_s - crotch_s) * np.clip(h / dy, 0, 1)
+        cos = np.where(h < M["nipH"], dy / np.sqrt((strap_s - crotch_s) ** 2 + dy * dy), 1.0)
+    elif S.get("halter"):   # racerback: on the back the straps run in to RACER_BACK_S
+        dy = max(M["neck"] - ba, 0.05)
+        back_s = strap_s + (RACER_BACK_S - strap_s) * np.clip((M["neck"] - h) / dy, 0, 1)
+        ss = lerp(strap_s, back_s)
+        dx = (RACER_BACK_S - strap_s) * bt
+        cos = dy / np.sqrt(dx * dx + dy * dy)
+    dstrap = np.minimum((0.5 * S["strap_w"] - np.abs(a - ss)) * cos, h - lerp(fa, ba))
     return np.maximum(dbody, dstrap)
 
 
@@ -248,6 +356,171 @@ def split(rows, tris):
         ab, bc, ca = mid(a, b), mid(b, c), mid(c, a)
         out += [(a, ab, ca), (ab, b, bc), (ca, bc, c), (ab, bc, ca)]
     return rows, np.array(out)
+
+
+def refine(rows, tris, mark):
+    """Split the marked triangles into four and their neighbours into two or three along the shared split edges (no
+    cracks). Midpoints mix the rows, like split()."""
+    rows = list(rows)
+    mids = {}
+
+    def mid(a, b):
+        k = (min(a, b), max(a, b))
+        if k not in mids:
+            r = {}
+            for s_, w in list(rows[a].items()) + list(rows[b].items()):
+                r[s_] = r.get(s_, 0.0) + 0.5 * w
+            mids[k] = len(rows)
+            rows.append(r)
+        return mids[k]
+    cut = {(min(e), max(e)) for t in tris[mark] for e in ((t[0], t[1]), (t[1], t[2]), (t[2], t[0]))}
+    out = []
+    for t in tris:
+        a, b, c = t
+        on = [(min(x, y), max(x, y)) in cut for x, y in ((a, b), (b, c), (c, a))]
+        n = sum(on)
+        if n == 0:
+            out.append((a, b, c))
+        elif n == 3:
+            ab, bc, ca = mid(a, b), mid(b, c), mid(c, a)
+            out += [(a, ab, ca), (ab, b, bc), (ca, bc, c), (ab, bc, ca)]
+        else:
+            k = on.index(True) if n == 1 else on.index(False)
+            a, b, c = (t[k], t[(k + 1) % 3], t[(k + 2) % 3])
+            if n == 1:          # a-b split
+                m = mid(a, b)
+                out += [(a, m, c), (m, b, c)]
+            else:               # a-b whole, b-c and c-a split
+                m1, m2 = mid(b, c), mid(c, a)
+                out += [(a, b, m1), (a, m1, m2), (m2, m1, c)]
+    return rows, np.array(out)
+
+
+def edges_of(tris):
+    return np.array(sorted({(min(a, b), max(a, b)) for t in tris for a, b in ((t[0], t[1]), (t[1], t[2]), (t[0], t[2]))}))
+
+
+def compose(rows2, rows):
+    """Rows over rows -> rows over the skin."""
+    out = []
+    for r in rows2:
+        o = {}
+        for k, w in r.items():
+            for j, v in rows[k].items():
+                o[j] = o.get(j, 0.0) + w * v
+        out.append(o)
+    return out
+
+
+def fill_holes(tris, d):
+    """Outside islands that do not reach the mesh's edge are filled (d set inside): the armhole's level corner cut a
+    hole in the side of the bust once the cut was fine enough to see it."""
+    cnt = {}
+    for a, b, c in tris:
+        for e in ((a, b), (b, c), (c, a)):
+            k = (min(e), max(e))
+            cnt[k] = cnt.get(k, 0) + 1
+    edge = np.zeros(len(d), bool)
+    for (a, b), c in cnt.items():
+        if c == 1:
+            edge[a] = edge[b] = True
+    nb = [[] for _ in d]
+    for a, b in cnt:
+        if d[a] <= 0 and d[b] <= 0:
+            nb[a].append(b)
+            nb[b].append(a)
+    seen = np.zeros(len(d), bool)
+    d = d.copy()
+    filled = 0
+    for v in np.where((d <= 0) & np.isin(np.arange(len(d)), tris))[0]:
+        if seen[v]:
+            continue
+        comp, stack = [], [v]
+        seen[v] = True
+        while stack:
+            u = stack.pop()
+            comp.append(u)
+            for w in nb[u]:
+                if not seen[w]:
+                    seen[w] = True
+                    stack.append(w)
+        if not edge[comp].any() and len(comp) <= HOLE_MAX:
+            d[comp] = 1e-3
+            filled += len(comp)
+    if filled:
+        print("agujeros rellenados: %d vertices" % filled)
+    return d
+
+
+def border_dist(G, tris):
+    """Distance from each vertex to the mesh's open edges (segments): the trim follows the smoothed border at an even
+    width (the paint's distance left islands round a filled hole and wobbled along the neckline)."""
+    cnt = {}
+    for a, b, c in tris:
+        for e in ((a, b), (b, c), (c, a)):
+            k = (min(e), max(e))
+            cnt[k] = cnt.get(k, 0) + 1
+    hem = [k for k, c in cnt.items() if c == 1]
+    segs = {}
+    for a, b in hem:
+        segs.setdefault(a, []).append((a, b))
+        segs.setdefault(b, []).append((a, b))
+    bv = list(segs)
+    kd = KDTree(len(bv))
+    for i, v in enumerate(bv):
+        kd.insert(G[v], i)
+    kd.balance()
+    out = np.zeros(len(G))
+    for i, g in enumerate(G):
+        best = 1.0
+        for _, j, _ in kd.find_n(g, 4):
+            for a, b in segs[bv[j]]:
+                e = G[b] - G[a]
+                t = np.clip((g - G[a]) @ e / max(e @ e, 1e-12), 0, 1)
+                best = min(best, np.linalg.norm(g - G[a] - t * e))
+        out[i] = best
+    return out
+
+
+def slice_iso(tris, s_):
+    """Cut the triangles along s_ = 0 keeping both sides: rows over the vertices, triangles, and which lie on s_ < 0."""
+    s_ = s_.copy()
+    for a, b in edges_of(tris):
+        if s_[a] * s_[b] < 0:
+            t = s_[a] / (s_[a] - s_[b])
+            if t < TRIM_SNAP:
+                s_[a] = 0.0
+            elif t > 1 - TRIM_SNAP:
+                s_[b] = 0.0
+    rows, idx = [], {}
+
+    def vid(key, row):
+        if key not in idx:
+            idx[key] = len(rows)
+            rows.append(row)
+        return idx[key]
+    out, low = [], []
+    for tri in tris:
+        pos, neg = [], []
+        for k in range(3):
+            a, b = tri[k], tri[(k + 1) % 3]
+            if s_[a] >= 0:
+                pos.append(vid(("v", a), {a: 1.0}))
+            if s_[a] <= 0:
+                neg.append(vid(("v", a), {a: 1.0}))
+            if s_[a] * s_[b] < 0:
+                t = s_[a] / (s_[a] - s_[b])
+                c = vid(("e", min(a, b), max(a, b)), {a: 1 - t, b: t})
+                pos.append(c)
+                neg.append(c)
+        for poly, side in ((pos, False), (neg, True)):
+            poly = [q for i, q in enumerate(poly) if q != poly[i - 1]]
+            for k in range(1, len(poly) - 1):
+                if len({poly[0], poly[k], poly[k + 1]}) == 3:
+                    out.append((poly[0], poly[k], poly[k + 1]))
+                    low.append(side)
+    line = [i for k, i in idx.items() if k[0] == "e" or s_[k[1]] == 0]
+    return rows, np.array(out), np.array(low), line
 
 
 def sparse(rows, n):
@@ -337,6 +610,7 @@ class Cloth:
         self.hem_edges = [k for k, c in cnt.items() if c == 1]
         self.border = np.zeros(self.n, bool)
         self.border[[v for e in self.hem_edges for v in e]] = True
+        self.pin = self.border.copy()     # left out of the general smoothing (+ the trim line, which it made wobble)
         keep = np.zeros(len(skin.P0), bool)
         keep[skin.used] = (skin.warm[skin.used] < 0.5) & (skin.wleg[skin.used] < 0.5) & (np.abs(skin.P0[skin.used, 0]) < ARM_X)
         self.keep = keep
@@ -492,7 +766,7 @@ class Cloth:
             G[lifted] += 0.5 * (mean[lifted] - G[lifted])
         G, _ = self.lifted(G, Rm)     # smoothing sagged it into the cleavage: back onto the taut surface
         # taut cloth is smooth: it does not copy the body mesh's poles (dark dots on the belly)
-        inner = np.where(~self.border)[0]
+        inner = np.where(~self.pin)[0]
         for _ in range(SMOOTH):
             mean = np.stack([np.bincount(self.ei, G[self.ej, c], self.n) for c in range(3)], 1) / self.deg[:, None]
             G[inner] += 0.5 * (mean[inner] - G[inner])
@@ -605,7 +879,7 @@ def hem_offset(cl, G, Nn):
     return out
 
 
-def set_weights(ob, cl, skin, bidx, samples, patch=()):
+def set_weights(ob, cl, skin, bidx, samples, extra=()):
     """Each cloth vertex takes the weights of the skin under it on the WEIGHT_KEYS shapes (averaged).
     From its source skin alone, the cloth that a bust-100 bridge laid over the armhole kept the bust bones while the
     skin under it follows the arm: arms down, that skin came through (author, 2026-11-27; 145 spots)."""
@@ -617,7 +891,8 @@ def set_weights(ob, cl, skin, bidx, samples, patch=()):
             tri = skin.T[k]
             W[i] += (skin.Wb[tri] * bary_of(P, tri, np.array(loc))[:, None]).sum(0)
     W /= len(samples)
-    Wv = np.vstack([W, W[bidx]] + ([np.array([(W[t] * b[:, None]).sum(0) for t, b in patch])] if len(patch) else []))
+    # extra vertices (patch, flap) after the cloth and its hem wall: (cloth vertices, shares) each
+    Wv = np.vstack([W, W[bidx]] + ([np.array([(W[t] * b[:, None]).sum(0) for t, b in extra])] if len(extra) else []))
     me = ob.data
     for g in skin.groups:
         ob.vertex_groups.new(name=g)
@@ -644,6 +919,12 @@ def bary_of(P, tri, q):
     return np.array((1 - y - z, y, z))
 
 
+def tag_axis(n, size):
+    """n grid stops over 0..1 with the outer cells TAG_BORDER wide (the stitched border ring)."""
+    b = TAG_BORDER / size
+    return np.concatenate([[0.0], b + np.linspace(0, 1, n - 2) * (1 - 2 * b), [1.0]])
+
+
 def patch_place(G, cl, zc0):
     """The white name patch: a separate grid laid over the cloth shape G as a rigid rectangle, upright and facing front,
     centred on x = 0 at TAG["dz"] over this shape's nipple line (never higher than in the basis), TAG_UP over the
@@ -661,15 +942,110 @@ def patch_place(G, cl, zc0):
         scale = float(np.clip((G[neck, 2].min() - TAG_NECK - zc) / (TAG["h"] / 2), TAG_MIN_SCALE, 1.0))
     bvh = BVHTree.FromPolygons([tuple(p) for p in G], [tuple(t) for t in cl.T])
     pts, on = [], []
+    us, vs = tag_axis(TAG_NU, TAG["w"] * scale), tag_axis(TAG_NV, TAG["h"] * scale)
     for j in range(TAG_NV):
         for i in range(TAG_NU):
-            x = (i / (TAG_NU - 1) - 0.5) * TAG["w"] * scale
-            z = zc + (j / (TAG_NV - 1) - 0.5) * TAG["h"] * scale
+            x = (us[i] - 0.5) * TAG["w"] * scale
+            z = zc + (vs[j] - 0.5) * TAG["h"] * scale
             hit, hn, k, _ = bvh.ray_cast(Vector((x, -0.5, z)), Vector((0, 1, 0)))
             assert hit is not None, (x, z)
             pts.append(np.array(hit) + np.array(hn) * TAG_UP)
             on.append((cl.T[k], bary_of(G, cl.T[k], np.array(hit))))
     return np.array(pts), on
+
+
+def flap_layer(cl, G0, flap_h):
+    """The old school swimsuit's front flap: the front panel's lower edge hangs over the crotch piece at flap_h over the
+    crotch. A separate layer (like the name patch; never cut into the cloth): a grid over the front of the cloth, from the
+    seam up by FLAP["span"] and round to where the seam meets the leg openings, cast from the body axis onto the basis
+    cloth and bound to the triangle it lands on (a sewn panel stretches with the suit). Its hanging edge stands FLAP["up"]
+    out; its top and sides sink under the cloth, so only the edge reads. Returns the grid's binding and offsets."""
+    ax = np.array(pp.AXIS)
+    bvh = BVHTree.FromPolygons([tuple(p) for p in G0], [tuple(t) for t in cl.T])
+    z0 = cl.M["crotch"] + flap_h
+
+    def cast(t, z):
+        return bvh.ray_cast(Vector((ax[0], ax[1], z)), Vector((math.sin(t), -math.cos(t), 0)))
+    tmax = math.pi
+    for side in (1, -1):        # round each side while the seam line is on cloth
+        t = 0.0
+        while t < math.pi and cast(side * (t + 0.005), z0)[0] is not None:
+            t += 0.005
+        tmax = min(tmax, t)
+    on, off = [], []
+    for j in range(FLAP_NV):
+        z = z0 + 0.0005 + FLAP["span"] * j / (FLAP_NV - 1)
+        for i in range(FLAP_NU):
+            u = 2 * i / (FLAP_NU - 1) - 1
+            hit, _, k, _ = cast(u * tmax, z)
+            assert hit is not None, (u, z)
+            on.append((cl.T[k], bary_of(G0, cl.T[k], np.array(hit))))
+            sink = max(smoothstep(FLAP["ramp"] * FLAP["span"], FLAP["span"], z - z0), smoothstep(FLAP["side"], 1.0, abs(u)))
+            off.append(FLAP["up"] * (1 - sink) - FLAP["sink"] * sink)
+    off = np.array(off)
+    hang = [i for i in range(FLAP_NU - 1) if min(off[i], off[i + 1]) > 0.0002]
+    print("solapa: %.0f grados por lado, %d columnas que cuelgan" % (math.degrees(tmax), len(hang)))
+    return dict(on=on, off=off, hang=hang)
+
+
+def lacing_layer(cl, G0, S):
+    """The corset's back lacing: two cords zigzag across the slit, crossing every LACE_PITCH (AnimeToon's criss-cross),
+    each straight segment running from just inside one edge of the slit to the other, its ends bound to the basis cloth
+    there (the cords follow the corset; between the ends they stand over the spine's groove)."""
+    M = cl.M
+    bvh = BVHTree.FromPolygons([tuple(p) for p in G0], [tuple(t) for t in cl.T])
+    z0 = M["crotch"] + S["low"] + 0.01 + LACE_PITCH / 4
+    z1 = M["crotch"] + M["nipH"] + S["cup_r"] * S["cup_up"] * 0.15 - 0.012
+    zs = np.arange(z0, z1, LACE_PITCH / 2)
+    ends = {}
+    for k, z in enumerate(zs):
+        for side in (-1, 1):
+            hit, _, f_, _ = bvh.ray_cast(Vector((side * (LACE_HALF + 0.003), 0.5, z)), Vector((0, -1, 0)))
+            assert hit is not None, (side, z)
+            ends[k, side] = (cl.T[f_], bary_of(G0, cl.T[f_], np.array(hit)))
+    segs = [((k, (-1) ** (k + c)), (k + 1, (-1) ** (k + 1 + c))) for c in (0, 1) for k in range(len(zs) - 1)]
+    print("cordon: %d tramos" % len(segs))
+    return dict(ends=ends, segs=segs)
+
+
+def lacing_place(G, Nc, lc, w):
+    """Cord ribbons over the cloth shape G: per segment LACE_SEG points across, two rows LACE_CORD either side."""
+    out = []
+    for a, b in lc["segs"]:
+        pa, na = [((G[t] * bb[:, None]).sum(0), (Nc[t] * bb[:, None]).sum(0)) for t, bb in (lc["ends"][a],)][0]
+        pb, nb = [((G[t] * bb[:, None]).sum(0), (Nc[t] * bb[:, None]).sum(0)) for t, bb in (lc["ends"][b],)][0]
+        n = na + nb
+        n /= max(np.linalg.norm(n), 1e-12)
+        side = np.cross(n, pb - pa)
+        side /= max(np.linalg.norm(side), 1e-12)
+        for i in range(LACE_SEG):
+            t = i / (LACE_SEG - 1)
+            c = pa + (pb - pa) * t + n * LACE_UP
+            out += [c - side * w, c + side * w]
+    return np.array(out)
+
+
+def lacing_weights(lc):
+    """(cloth vertices, shares) per cord vertex: its segment's two ends mixed along it."""
+    out = []
+    for a, b in lc["segs"]:
+        (ta, ba), (tb, bb) = lc["ends"][a], lc["ends"][b]
+        for i in range(LACE_SEG):
+            t = i / (LACE_SEG - 1)
+            out += [(np.concatenate([ta, tb]), np.concatenate([ba * (1 - t), bb * t]))] * 2
+    return out
+
+
+def flap_place(G, Nc, fl):
+    """The flap grid over the cloth shape G (Nc: its vertex normals), then its hanging edge's wall: the bottom row again
+    (own vertices, so the wall does not bend the flap's normals) and down under the cloth."""
+    T = np.array([t for t, _ in fl["on"]])
+    B = np.array([b for _, b in fl["on"]])
+    P = (G[T] * B[:, :, None]).sum(1)
+    N = (Nc[T] * B[:, :, None]).sum(1)
+    N /= np.maximum(np.linalg.norm(N, axis=1), 1e-12)[:, None]
+    top = P + N * fl["off"][:, None]
+    return np.vstack([top, top[:FLAP_NU], P[:FLAP_NU] - N[:FLAP_NU] * 0.0002])
 
 
 # ------------------------------------------------------------------ build
@@ -678,14 +1054,37 @@ def build(body, rig, spec, keys=True):
     skin = Skin(body)
     M = metrics(skin, rig)
     d = np.full(len(skin.P0), -1.0)
-    d[skin.used] = suit_sdf(skin.P0[skin.used], M, spec["cut"])
+    sdf = corset_sdf if spec.get("corset") else suit_sdf
+    d[skin.used] = sdf(skin.P0[skin.used], M, spec["cut"])
     d[skin.warm > 0.5] = -1.0          # Unity paints the arms too; the cut never reaches them
     head = skin.Wb[:, [i for i, g in enumerate(skin.groups) if g == "Head"]].sum(1)
     d[head > 0.3] = -1.0               # the straps' band went on up the scalp
-    rows, tris = clip(skin, d)
-    rows, tris = split(rows, tris)
-    rows = smooth_border(skin, rows, tris)
+    rows_split, tris = split(*clip(skin, d + CUT_MARGIN))
+
+    def cut_d(rows_):
+        S1 = sparse(rows_, len(rows_))
+        n1 = len(rows_)
+        d_ = sdf(mix(S1, skin.P0, n1), M, spec["cut"])
+        d_[(mix(S1, skin.warm, n1) > 0.5) | (mix(S1, head, n1) > 0.3)] = -1.0
+        return d_
+    d1 = cut_d(rows_split)
+    rows_split, tris = refine(rows_split, tris, (np.abs(d1[tris]) < CUT_REFINE).any(1))
+    d1 = fill_holes(tris, cut_d(rows_split))
+    rows2, tris = clip(types.SimpleNamespace(E=edges_of(tris), T=tris), d1)
+    rows = smooth_border(skin, compose(rows2, rows_split), tris)
+    band = np.zeros(len(tris), bool)
+    if spec.get("trim"):    # the trim is the cloth itself, cut along a line its width in from the border
+        def trim_s(rows_, tris_):
+            Gs = mix(sparse(rows_, len(rows_)), skin.P0, len(rows_))
+            # its inner line is level with the cut, not with the lace's scallops (as the paint's band)
+            return border_dist(Gs, tris_) - scallop(Gs, M, spec["cut"]) - spec["trim"]["w"]
+        for _ in range(TRIM_REFINE[1]):
+            rows, tris = refine(rows, tris, (np.abs(trim_s(rows, tris)[tris]) < TRIM_REFINE[0]).any(1))
+        rows3, tris, band, line = slice_iso(tris, trim_s(rows, tris))
+        rows = compose(rows3, rows)
     cl = Cloth(skin, M, rows, tris)
+    if spec.get("trim"):
+        cl.pin[line] = True
     print("tela: %d vertices, %d triangulos, %d aristas de borde" % (cl.n, len(tris), len(cl.hem_edges)))
     kb = body.data.shape_keys.key_blocks
     P0 = skin.P0
@@ -701,26 +1100,52 @@ def build(body, rig, spec, keys=True):
 
     zc0 = M["crotch"] + M["nipH"] + TAG["dz"]
     tag0 = cl.n + len(bidx)
+    fl = flap_layer(cl, G0, spec["flap"]) if spec.get("flap") else None
+    flap0 = tag0 + (TAG_NU * TAG_NV if spec.get("tag") else 0)
+    tr = spec.get("trim")
+    lc = lacing_layer(cl, G0, spec["cut"]) if spec.get("corset") else None
+    lace0 = flap0 + (FLAP_NU * (FLAP_NV + 2) if fl else 0)
+    border = spec.get("tag_border")
+    mats = ([spec["mat"]] + (["banador_parche"] if spec.get("tag") else []) + (["banador_parche_borde"] if border else [])
+            + ([spec["trim"]["mat"]] if tr else []))
 
     def full(G, N):
         parts = [G + hemd, G[bidx] - N[bidx] * (EASE - 0.0001)]
         if spec.get("tag"):
             parts.append(patch_place(G, cl, zc0)[0])
+        if fl:
+            parts.append(flap_place(G + hemd, vnormals(G, cl.T), fl))
+        if lc:
+            parts.append(lacing_place(G + hemd, vnormals(G, cl.T), lc, LACE_CORD))
         return np.vstack(parts)
     me = bpy.data.meshes.new(spec["name"])
     bm = bmesh.new()
     V = [bm.verts.new(p) for p in full(G0, N0)]
-    for a, b, c in tris:
-        bm.faces.new((V[a], V[b], V[c]))
+    for (a, b, c), trim in zip(tris, band):
+        bm.faces.new((V[a], V[b], V[c])).material_index = len(mats) - 1 if trim else 0
     for a, b in cl.hem_edges:
         try:
-            bm.faces.new((V[a], V[b], V[wall[b]], V[wall[a]]))
+            bm.faces.new((V[a], V[b], V[wall[b]], V[wall[a]])).material_index = len(mats) - 1 if tr else 0
         except ValueError:
             pass
     for j in range(TAG_NV - 1 if spec.get("tag") else 0):
         for i in range(TAG_NU - 1):
             a = tag0 + j * TAG_NU + i
-            bm.faces.new((V[a], V[a + 1], V[a + TAG_NU + 1], V[a + TAG_NU])).material_index = 1
+            ring = border and (i in (0, TAG_NU - 2) or j in (0, TAG_NV - 2))
+            bm.faces.new((V[a], V[a + 1], V[a + TAG_NU + 1], V[a + TAG_NU])).material_index = 2 if ring else 1
+    if fl:
+        for j in range(FLAP_NV - 1):
+            for i in range(FLAP_NU - 1):
+                a = flap0 + j * FLAP_NU + i
+                bm.faces.new((V[a], V[a + 1], V[a + FLAP_NU + 1], V[a + FLAP_NU]))
+        w0 = flap0 + FLAP_NU * FLAP_NV
+        for i in fl["hang"]:
+            bm.faces.new((V[w0 + i + 1], V[w0 + i], V[w0 + FLAP_NU + i], V[w0 + FLAP_NU + i + 1]))
+    if lc:
+        for sgi in range(len(lc["segs"])):
+            for i in range(LACE_SEG - 1):
+                a = lace0 + (sgi * LACE_SEG + i) * 2
+                bm.faces.new((V[a], V[a + 1], V[a + 3], V[a + 2])).material_index = len(mats) - 1
     bm.to_mesh(me)
     bm.free()
     ob = bpy.data.objects.new(spec["name"], me)
@@ -728,9 +1153,16 @@ def build(body, rig, spec, keys=True):
     ob.parent = rig
     mods = ob.modifiers.new("Armature", "ARMATURE")
     mods.object = rig
-    me.materials.append(pp.pbr_mat("banador_" + ("blanco" if spec["col"][0] > 0.5 else "azul"),
-                                   dict(at.DECOR_BORDE, col=spec["col"], emit=0.0, **KNIT), sheen=0.3))
-    me.materials.append(pp.pbr_mat("banador_parche", dict(at.DECOR_BORDE, col=TAG["col"], emit=0.0, **KNIT), sheen=0.3))
+    fabric = spec.get("fabric", KNIT)
+    me.materials.append(pp.pbr_mat(spec["mat"], dict(at.DECOR_BORDE, col=spec["col"], emit=0.0, **fabric), sheen=0.3))
+    if spec.get("tag"):
+        me.materials.append(pp.pbr_mat("banador_parche", dict(at.DECOR_BORDE, col=TAG["col"], emit=0.0, **KNIT), sheen=0.3))
+    if border:
+        me.materials.append(pp.pbr_mat("banador_parche_borde", dict(at.DECOR_BORDE, col=tuple(c * (1 - TAG_BORDER_DARK)
+                                       for c in TAG["col"]), emit=0.0, **KNIT), sheen=0.3))
+    if tr:
+        me.materials.append(pp.pbr_mat(spec["trim"]["mat"], dict(at.DECOR_BORDE, col=spec["trim"]["col"], emit=0.0, **KNIT),
+                                       sheen=0.3))
     for p in me.polygons:
         p.use_smooth = True
     pp.world_uv(ob)
@@ -761,7 +1193,12 @@ def build(body, rig, spec, keys=True):
         if not any(n == k.name for k in (ob.data.shape_keys.key_blocks if ob.data.shape_keys else [])):
             P = np.array([v.co for v in kb[n].data])
             samples.append((P, cl.shape(P)[0]))
-    set_weights(ob, cl, skin, bidx, samples, patch_place(G0, cl, zc0)[1] if spec.get("tag") else [])
+    extra = [(np.array(t), b) for t, b in patch_place(G0, cl, zc0)[1]] if spec.get("tag") else []
+    if fl:
+        extra += fl["on"] + fl["on"][:FLAP_NU] * 2
+    if lc:
+        extra += lacing_weights(lc)
+    set_weights(ob, cl, skin, bidx, samples, extra)
     return ob, cl, M
 
 
@@ -769,6 +1206,52 @@ def build(body, rig, spec, keys=True):
 
 BAR = {0: {"Bust_Small": 1.0}, 35: {"Bust_15": 0.44, "Bust_35": 0.56}, 70: {"Bust_55": 0.548, "Bust_75": 0.452},
        100: {"Bust_Max": 1.0}}
+
+
+UNDER_HIDE = dict(tone=-0.10, grow=6, feather=4)   # = vestido_maga.BRA_HIDE
+UNDER_Z = ((1.10, 1.47), (0.78, 1.08))   # m on humano_f: the painted bra (personajes_vroid.BRA_Z) and briefs
+
+
+def hide_under(body):
+    """Sheets only (author, 2026-11-27: «no tiene que tener sujetador si tiene traje de baño»; in Unity the swimsuit is
+    the whole underwear look): the Blender body's painted bra and briefs filled with the skin round them, on a copy of
+    its skin texture (vestido_maga.hide_bra for both bands; not imported: another chat edits that file)."""
+    me = body.data
+    mi = next(i for i, m in enumerate(me.materials) if m and m.name.endswith("Body_00_SKIN"))
+    img = pv.base_image(me.materials[mi])
+    if img.name.endswith("_sin_ropa_interior"):
+        return
+    w, h = img.size
+    px = np.empty(w * h * 4, np.float32)
+    img.pixels.foreach_get(px)
+    px = px.reshape(h, w, 4)
+    uvs = me.uv_layers.active.data
+    me.calc_loop_triangles()
+    size = np.array([w, h], float)
+    tris = [(np.array([uvs[lp].uv for lp in t.loops]) * size, np.mean([me.vertices[v].co.z for v in t.vertices]))
+            for t in me.loop_triangles if t.material_index == mi]
+    for z0, z1 in UNDER_Z:
+        region = np.zeros((h, w), bool)
+        other = np.zeros((h, w), bool)
+        for uv, z in tris:
+            pv.raster(region if z0 < z < z1 else other, uv)
+        rgb = px[..., :3]
+        area = pv.grow(region, 6) & ~other
+        under = area & (rgb[..., 2] - rgb[..., 0] > UNDER_HIDE["tone"])
+        cover = pv.grow(under, UNDER_HIDE["grow"]) & area
+        known = region & ~pv.grow(under, UNDER_HIDE["grow"] + 4)
+        fill = pv.skin_fill(rgb, known, rgb[known].mean(0), pv.BRA_NEAR)
+        f = UNDER_HIDE["feather"]
+        alpha = np.clip(pv.blur(pv.grow(cover, f).astype(np.float32), f, f) * 1.5, 0, 1)
+        alpha = (np.maximum(alpha, cover) * ~other)[..., None]
+        px[..., :3] = rgb * (1 - alpha) + fill * alpha
+        print("ropa interior pintada tapada: %d px" % int(under.sum()))
+    new = img.copy()
+    new.name = img.name + "_sin_ropa_interior"
+    new.pixels.foreach_set(px.ravel())
+    for n in me.materials[mi].node_tree.nodes:
+        if n.type == "TEX_IMAGE" and n.image == img:
+            n.image = new
 
 
 def set_bar(body, ob, bar):
@@ -782,6 +1265,7 @@ def set_bar(body, ob, bar):
 
 def sheet(body, rig, ob, path):
     body.hide_render = False
+    hide_under(body)
     pp.review_light()
     tiles = os.path.join(ap.OUT, "_tiles_banador")
     os.makedirs(tiles, exist_ok=True)
@@ -804,6 +1288,12 @@ def main(args):
     which = [a for a in args if a in SUITS] or ["escolar"]
     for w in which:
         spec = SUITS[w]
+        if "solohoja" in args:      # sheet again from the saved .blend
+            bpy.ops.wm.open_mainfile(filepath=os.path.join(ap.OUT, spec["name"] + ".blend"))
+            body = next(o for o in bpy.data.objects if o.name.startswith("humano_f"))
+            rig = body.parent or next(o for o in bpy.data.objects if o.type == "ARMATURE")
+            sheet(body, rig, bpy.data.objects[spec["name"]], os.path.join(pg.GAL, spec["name"] + ".png"))
+            continue
         body, rig = pg.open_sex("f")
         ob, cl, M = build(body, rig, spec, keys="nokeys" not in args)
         if "nosheet" not in args:

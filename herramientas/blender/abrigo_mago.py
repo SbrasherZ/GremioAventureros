@@ -23,7 +23,7 @@ import tunica_maga as tm  # noqa: E402
 
 tb = tm.tb
 # Poly Haven satin as silk; rougher than the trims' satin (0.22-0.45 over a whole coat read as latex)
-SILK = dict(src="crepe_satin", rep=3.0, nor=1.6, mix=0.25, rough=(0.45, 0.65))   # nor 0.8 read flat
+SILK = dict(src="rough_linen", rep=3.0, nor=1.8, mix=0.45, grain=2.5, rough=(0.45, 0.75))   # satin scan: plastic
 BASE_U = dict(tm.BASE, fabric=SILK, mat="decor_abrigo_seda", slit_z=-1.0, colour=(0.12, 0.14, 0.26))
 OPEN = dict(w0=0.04, spread=0.05)        # half width of the opening at the collar top, widening per m down (0.012: the
                                          # lapels met on the chest and read as a placket)
@@ -47,7 +47,8 @@ def _combos(male=False):
     """Every Uncommon coat, colour aside: length, sleeves, opening, lapel width, double stripe, stitched line, waist,
     and for her a short front (high-low hem) and a clasp with a gem; her waist may be a laced corset.
     Hood, lining and rune lapels always (they are what makes it Uncommon)."""
-    waists = ("faja", "cinturon", "cordon", None) + (() if male else ("corse",))
+    # her: every adornos.WAISTS style ("corse" here is the coat's own wide laced one)
+    waists = ("faja", "cinturon", "cordon", None) + (() if male else adornos.WAISTS)
     her = ((False,), (False,)) if male else ((False, True), (False, True))
     return list(itertools.product(LENGTHS, tm.SLEEVES, range(len(OPENINGS)), range(len(LAPEL_W)), (False, True),
                                   (False, True), waists, *her))
@@ -89,7 +90,8 @@ def variant(seed, male=False):
     deco = dict(trim=tuple(["ruedo", "puno"] + ["doble"] * do + ["bordado"] * bo), cord=waist == "cordon",
                 belt=waist == "cinturon", sash=waist == "faja", open=OPENINGS[op], lapel=LAPEL_W[lw],
                 trim_colour=rc.choice(trims), lining=rc.choice(LININGS), thread=rc.choice(THREADS), sleeves=sleeve,
-                length=hem, corset=waist == "corse", clasp=has_clasp, high_low=high_low)
+                length=hem, corset=waist == "corse", clasp=has_clasp, high_low=high_low,
+                waist=waist if waist in adornos.WAISTS and waist != "corse" else None)
     return st, deco
 
 
@@ -113,6 +115,8 @@ def decorate(deco, seed=0, male=False):
             adornos.cord(ob, deco["trim_colour"])
         if deco["corset"]:
             adornos.corset(ob, deco["lining"], deco["trim_colour"])
+        if deco["waist"]:
+            adornos.waist(ob, deco["waist"], deco["lining"], deco["trim_colour"])
         if deco["clasp"]:
             adornos.clasp(ob, deco["lining"])
         adornos.hood_down(ob, deco["trim_colour"], deco["lining"])

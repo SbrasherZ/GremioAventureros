@@ -545,7 +545,7 @@ public class GuildSimulationTests : GuildSceneFixture
         PutBossAt(new Vector3(3.0f, 1.1f, -3.0f));
         yield return Look(new Vector2(0, -450));
         yield return Press(Key.B);
-        for (int i = 0; i < 4; i++) yield return Scroll(-120); // past the four buildings to the first decoration, the chair
+        yield return Press(Key.X); // next tab (Adentro): starts on the first indoor decoration, the chair
         string first = Fingerprint(GameObject.Find("Vista previa"));
         yield return Press(Key.F);
         Assert.AreNotEqual(first, Fingerprint(GameObject.Find("Vista previa")), "F should roll another variant");
@@ -569,6 +569,66 @@ public class GuildSimulationTests : GuildSceneFixture
         yield return Press(Key.B);
         Assert.IsNull(GameObject.Find("Vista previa"), "the preview stays after leaving build mode");
         Assert.IsNull(GameObject.Find("Huella"), "the footprint marker stays after leaving build mode");
+    }
+
+    [UnityTest, Timeout(300000)]
+    public IEnumerator BuildModeMovesRerollsRemovesAndPersistsPosition()
+    {
+        var guild = Game.Guild;
+        int startCopper = guild.Copper;
+        int initialPlaced = Game.PlacedCount;
+
+        PutBossAt(new Vector3(3.0f, 1.1f, -3.0f));
+        yield return Look(new Vector2(0, -450));
+        yield return Press(Key.B);
+        yield return Press(Key.X); // Adentro tab -> Chair (cost 10)
+        yield return Click();
+
+        var chair = Game.PlacedPiece(initialPlaced); // the hall may hold other chairs
+        Assert.IsNotNull(chair, "the chair was not placed");
+        Vector3 firstPos = chair.transform.position;
+        Assert.AreEqual(startCopper - 10, guild.Copper);
+        Assert.AreEqual(initialPlaced + 1, Game.PlacedCount);
+
+        var beforeVariant = chair;
+        yield return Press(Key.F); // change variant in place while aiming at the placed chair
+        chair = Game.PlacedPiece(initialPlaced);
+        Assert.IsNotNull(chair);
+        // Some chair seeds share a mesh, so the rebuild itself is what is checked, not the shape.
+        Assert.AreNotSame(beforeVariant, chair, "F should rebuild the aimed piece with a new seed");
+        Assert.AreEqual(firstPos, chair.transform.position, "the new variant stays where the old one was");
+        Assert.AreEqual(startCopper - 10, guild.Copper, "changing variant on a placed piece must be free");
+        Assert.IsTrue(Log.Any(l => l.StartsWith("Variante nueva")));
+
+        yield return Press(Key.M); // pick up to move
+        PutBossAt(new Vector3(2.0f, 1.1f, -3.0f));
+        yield return null;
+        yield return Click(); // drop at new spot
+
+        Vector3 movedPos = Game.PlacedPiece(initialPlaced).transform.position;
+        Assert.Greater(Vector3.Distance(firstPos, movedPos), 0.4f, "the chair should move to the new floor spot");
+        Assert.AreEqual(initialPlaced + 1, Game.PlacedCount, "moving must keep the placed count unchanged");
+        Assert.AreEqual(startCopper - 10, guild.Copper, "moving a piece must be free");
+        Assert.IsTrue(Log.Any(l => l.StartsWith("Movido")));
+
+        yield return Press(Key.B);
+        yield return BootScene();
+
+        var reloadedChair = Game.PlacedPiece(initialPlaced);
+        Assert.IsNotNull(reloadedChair, "save and load must preserve the placed chair");
+        Assert.Less(Vector3.Distance(movedPos, reloadedChair.transform.position), 0.05f, "save and load must preserve the moved position");
+        Assert.AreEqual(initialPlaced + 1, Game.PlacedCount);
+
+        PutBossAt(new Vector3(2.0f, 1.1f, -3.0f));
+        yield return Look(new Vector2(0, -450));
+        yield return Press(Key.B);
+        yield return Press(Key.Delete);
+
+        Assert.IsFalse(reloadedChair, "Delete should remove the aimed chair");
+        Assert.AreEqual(initialPlaced, Game.PlacedCount);
+        Assert.AreEqual(startCopper - 10 + 10 / Guild.RemoveRefundDivisor, Game.Guild.Copper, "removing should refund half the decoration cost");
+        Assert.IsTrue(Log.Any(l => l.StartsWith("Quitado:") && l.Contains("devuelve")));
+        yield return Press(Key.B);
     }
 
     [UnityTest, Timeout(300000)]

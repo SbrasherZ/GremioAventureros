@@ -538,6 +538,9 @@ public partial class GuildBootstrap : MonoBehaviour
             npc.gameObject.SetActive(false); // no more Updates this frame
             Destroy(npc.gameObject);
         }
+        CancelBuildMove(restoreTransform: false);
+        RestoreBuildCursor();
+        aimedPlacedIndex = -1;
         foreach (var p in placed) Destroy(p.piece);
         placed.Clear();
         ClearTown();
@@ -759,14 +762,17 @@ public partial class GuildBootstrap : MonoBehaviour
             return;
         }
 
-        Vector2 turn = mouse.delta.ReadValue() * (Sensitivity * GameSettings.MouseSensitivity);
-        pitch = Mathf.Clamp(pitch - turn.y, -HeadLookTuning.LookUpMax, HeadLookTuning.LookDownMax);
-        cam.localEulerAngles = new Vector3(pitch, 0, 0);
-        player.transform.Rotate(0, turn.x, 0);
+        if (!buildCursorFreed)
+        {
+            Vector2 turn = mouse.delta.ReadValue() * (Sensitivity * GameSettings.MouseSensitivity);
+            pitch = Mathf.Clamp(pitch - turn.y, -HeadLookTuning.LookUpMax, HeadLookTuning.LookDownMax);
+            cam.localEulerAngles = new Vector3(pitch, 0, 0);
+            player.transform.Rotate(0, turn.x, 0);
+        }
 
         float x = (keyboard.dKey.isPressed ? 1 : 0) - (keyboard.aKey.isPressed ? 1 : 0);
         float z = (keyboard.wKey.isPressed ? 1 : 0) - (keyboard.sKey.isPressed ? 1 : 0);
-        if (keyboard.zKey.wasPressedThisFrame) walkToggled = !walkToggled;
+        if (!building && keyboard.zKey.wasPressedThisFrame) walkToggled = !walkToggled;
         BossGait = keyboard.leftShiftKey.isPressed ? Gait.Run : walkToggled ? Gait.Walk : Gait.Trot;
         if (QuickItemInUse) BossGait = Gait.Walk; // eating or drinking: at a walk
         // shortcut: the guild has no stat sheet for the Boss yet, so the standard trot is the base speed and the run counts the body only.
@@ -799,7 +805,7 @@ public partial class GuildBootstrap : MonoBehaviour
         PlayerViewKeys(keyboard);
         if (keyboard.rKey.wasPressedThisFrame && !building) TryInviteLookedAt();
         if (keyboard.lKey.wasPressedThisFrame) { showReports = !showReports; showWall = showTown = false; }
-        if (keyboard.mKey.wasPressedThisFrame) { showWall = !showWall; showReports = showTown = false; }
+        if (keyboard.mKey.wasPressedThisFrame && !building) { showWall = !showWall; showReports = showTown = false; }
         TownKeys(keyboard);
         if (keyboard.bKey.wasPressedThisFrame && BossRole) SetBuildMode(!building);
         if (building) Build(keyboard, mouse);
@@ -3365,8 +3371,7 @@ public partial class GuildBootstrap : MonoBehaviour
         float s = UiTheme.Scale;
         if (building)
         {
-            string fHint = LookedAtHome() != null ? "F: otro estilo de casa" : "F: otra variante";
-            string hint = $"1-4 o rueda: elegir   {fHint}   R: girar   Clic: colocar   B: salir";
+            string hint = BuildBottomHintText();
             float areaH = Mathf.Round(64f * s);
             GUILayout.BeginArea(new Rect(0f, Screen.height - areaH - HintBottomMargin, Screen.width, areaH));
             GUILayout.BeginVertical();
