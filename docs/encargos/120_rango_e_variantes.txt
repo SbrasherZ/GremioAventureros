@@ -1,0 +1,52 @@
+HARD RULE: do not use any terminal or shell tool; only read and edit files.
+
+TASK 120: rank E errands. The 9 errand verbs (Clear, Bring, Herd, Free, Repair, Track, Defend, Escort, Investigate) get harder rank E versions. Rules, scene, data and tests in one go.
+
+Work alone. No subagents, no MCP, no terminal. Only read and edit files. Do not run anything; the main session compiles, runs Unity and tests.
+
+WORK COPY (edit ONLY here, never under E:\GremioAventureros\Juego):
+  E:\GremioAventureros\herramientas\verbos_trabajo\work\Juego\Assets\
+It is STALE: before editing any file, copy the current one from E:\GremioAventureros\Juego\Assets\<same relative path> over the work copy, then edit the copy. New files go in the work copy with their project-relative path.
+DO NOT copy or edit (other chats own them): AdventurerFigure*.cs, AdventurerNpc.cs, FigureClips.cs, ArmourImport.cs, UnderwearCatalog.cs, UnderwearPieceTests.cs. You may call their public API.
+
+READ FIRST (the last two batches, docs/encargos/117, 118, 119, built the verbs; follow the same patterns exactly):
+  Core: Scripts/Core/Errands.cs (templates, Ranks, Allows, parsing, validation, ErrandTuning.RewardFor, Evaluate), ErrandRun.cs (ErrandRunTuning, ErrandEncounters.Specs / BuildSpec, ErrandRun sites), ErrandBoard.cs (IsPlayableErrand, RollBoardErrand, GenerateDailyGatherErrand: today all gated to Rank.F), Guild.Day.cs (who calls them per guild rank), Enemies.cs (EnemyGenerator.Elite: Goblin Armoured or Swift, Wolf Swift only).
+  Game: Scripts/Game/ArenaBootstrap.ErrandSites.cs (defend waves, escort ambush OnEscortMidpointAmbush and escortHealth, herd sheep), ArenaBootstrap.Forest.cs (outing errand roll uses Rank.F), HerdSheep.cs, ErrandSiteVisuals.cs.
+  Data: Resources/Encargos/*.json (verbos.json and verbos2.json show the voice: the client speaks to the party as ustedes, rioplatense touches, short and concrete; 3 titles and 3 bodies per template are REQUIRED by a test).
+  Tests: Tests/ErrandVerbsTests.cs, Tests/ErrandRunTests.cs, Tests/ErrandBoard*Tests.cs if present, Tests/PlayMode/ErrandVerbsOutingTests.cs.
+Rules: Core has no UnityEngine, all randomness from seeds; every balance number a named constant (list them all in your final report); English code and comments, Spanish on-screen text; do not change expectations of existing tests (rank F must behave exactly as today); append enum values, never reorder. NO save version bump and NO new saved field: derive everything from errand.Rank, errand.Seed and the template (errand.Rank is already saved).
+
+1. Board gates (Core/ErrandBoard.cs). Playable errands are rank F or E: IsPlayableErrand accepts m.Rank F or E; RollBoardErrand and GenerateDailyGatherErrand return null only for tiers above E. Add a named constant (e.g. ErrandBoardTuning.HighestPlayableRank = Rank.E) instead of repeating the check. Check Guild.Day.cs: the board must offer E errands only when the guild rank reaches E (it already rolls one per guild rank tier; verify, do not invent a new rule if it exists).
+
+2. Enemy strength by rank (Core/ErrandRun.cs, ErrandRunTuning + BuildSpec). BuildEnemies / ErrandEncounters.Specs must know errand.Rank.
+  a. Bandits: level and Pericia by rank, constant arrays indexed by (int)rank: F level 3 Pericia 25 (today), E level 18 Pericia 35.
+  b. Elite leader: at rank E or above, in every Goblin or Wolf group whose (party-scaled) Count is at least EliteGroupMinCount = 3, the FIRST enemy of the group is an elite from EnemyGenerator.Elite (Wolf: Swift; Goblin: Armoured or Swift picked from the seeded rng). Rank F never gets elites. Deterministic from the seed.
+  The elite already shows its name ("veloz de élite") through DisplayText; check it appears over the enemy in the forest like in dungeons.
+
+3. Verb twists at rank E (only when errand.Rank >= E; F unchanged):
+  a. Defend: the final wave adds one extra elite (species of the template's Patrol group if Goblin or Wolf, else Goblin Armoured) on top of the normal wave. Waves count stays goal.Count (E templates use 3).
+  b. Escort: the ambush enemies chase the MERCHANT, not the player (find how enemies pick their target in the arena; give ambush enemies the merchant as target while it is alive, the simplest way the arena allows; if retargeting is impossible, report it and instead spawn the ambush between the merchant and the destination and double EscortDamagePerSecond at rank E through a named constant). Merchant max health at rank E: EscortHealthRankE constant lower than F's. Merchant dead = escort goal failed (as today).
+  c. Herd: a wolf pack attacks the herd. Template has a Wolf group at Patrol. When a wolf stays within SheepBiteRadius of an unpenned following sheep for SheepBiteSeconds, the sheep dies: Core ErrandRun.LoseSheep(siteIndex) marks that site lost (new runtime-only state, not saved); a lost sheep cannot be penned and its site counts as not done. The goal can still end Partial through ErrandRules.Evaluate (progress = penned / Count). Visual: the sheep falls over and stays, a short HUD line "¡Los lobos mataron una oveja!".
+  d. Investigate: validation accepts 3 OR 4 suspects (constants MinSuspects 3, MaxSuspects 4). E templates use 4 suspects and 4 clue sites, with suspects that share some clues so only the full set points to one.
+  e. Track, Free, Repair, Clear, Bring: no new code; the E templates are harder by data (longer trails, guards at the cages and on the bridge, bigger groups, which get elites by rule 2b).
+
+4. Data:
+  a. New file Resources/Encargos/rango_e.json: 9 templates, Ranks "E", one per verb: Clear (bandit camp with Goblin group 4), Bring (gather in a wolf zone), Herd (6 sheep with wolf pack), Free (cages guarded by a Goblin group 3 at the same Camp), Repair (bridge harassed by a group), Track (trail of 7 clues ending at a camp of 4), Defend (3 waves), Escort (merchant through the forest, bigger ambush), Investigate (4 suspects, 4 clues). Use forest and meadow maps the same way verbos*.json do. Spanish text: real village problems, no repeated titles with rank F ones, 3 titles and 3 bodies each.
+  b. Do NOT change Ranks of existing templates.
+
+5. Test/dev roll (Game/ArenaBootstrap.Forest.cs and LoadOutingForTest): a template that does not allow Rank.F must still load by title: use the template's first allowed rank instead of hard-coded Rank.F where the template is picked by title. The biome dev roll stays Rank.F.
+
+6. Tests (keep all old ones green):
+  EditMode, new file Tests/ErrandRankETests.cs:
+   - board: IsPlayableErrand true for F and E, false for D; RollBoardErrand returns an E errand for tier E and null for tier D.
+   - bandit at E has level 18 and Pericia 35; at F unchanged.
+   - a Wolf group of 3 at rank E: first spec is Swift elite, others not; same group at F: no elite.
+   - LoseSheep: lost sheep cannot be penned; with 6 sheep, 4 penned and 2 lost the outcome is Partial with progress 4/6.
+   - 4-suspect investigate parses; 5 suspects throws.
+   - every rank_e template generates at rank E across 100 seeds and completes (extend ForestTemplatesCompleteAllGoalsAcross100Seeds or add a twin for rank E; it must call LoseSheep never).
+   - content: all rango_e templates have 3 titles and 3 bodies (the existing content test may already cover every json; check).
+  PlayMode (Tests/PlayMode/ErrandVerbsOutingTests.cs, add 2 tests in the same style, light, one outing each):
+   - load the rank E Herd template by title: a wolf exists and at least one sheep site; after forcing a wolf next to a following sheep for SheepBiteSeconds + margin the sheep is lost.
+   - load the rank E Escort template: after triggering the ambush, at least one ambush enemy targets the merchant (or, with the fallback, escort health drops faster than at F).
+
+FINAL REPORT (short, English): files changed, every new constant with its value, what you could not do and why, anything you were unsure about.
