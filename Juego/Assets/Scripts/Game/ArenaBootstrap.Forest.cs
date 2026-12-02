@@ -203,6 +203,7 @@ public sealed partial class ArenaBootstrap
         sessionWoodcuttingExperience = 0;
         ForceFellingWolfRollForTest = false;
         ResetForestCryptState();
+        ClearErrandSitesState();
     }
 
     void BeginForestOuting(Outing outing)
@@ -256,6 +257,7 @@ public sealed partial class ArenaBootstrap
         if (errand.Night) SetupCaveTorches(outing.Seed);
         SpawnForestEnemies(errand, outing.Seed);
         DetectForestMausoleumEntrance();
+        InitErrandSites();
 
         OutingGateOpen = false;
         outingState = OutingState.RoomActive;
@@ -515,24 +517,31 @@ public sealed partial class ArenaBootstrap
         if (k == null || !Player.InputEnabled || outingState != OutingState.RoomActive)
         {
             CancelForestPickup();
-            if (k == null || !k.eKey.isPressed) { pickupNeedsRelease = false; fellNeedsRelease = false; }
+            if (k == null || !k.eKey.isPressed) { pickupNeedsRelease = false; fellNeedsRelease = false; siteNeedsRelease = false; }
             return;
         }
 
-        if (!k.eKey.isPressed) { pickupNeedsRelease = false; fellNeedsRelease = false; }
+        if (!k.eKey.isPressed) { pickupNeedsRelease = false; fellNeedsRelease = false; siteNeedsRelease = false; }
 
-        int nearPickup = NearestForestPickup();
-        if (nearPickup >= 0 || activePickupIndex >= 0)
+        NearestForestInteractable(out int nearPickup, out int nearSite);
+        if (activePickupIndex >= 0 || (activeSiteIndex < 0 && nearPickup >= 0))
         {
             CancelForestFelling();
             UpdateForestPickupHold(k, nearPickup);
             return;
         }
 
+        if (activeSiteIndex >= 0 || nearSite >= 0)
+        {
+            CancelForestFelling();
+            UpdateForestSiteHold(k, nearSite);
+            return;
+        }
+
         if (CanEnterForestCrypt())
         {
             CancelForestFelling();
-            if (!pickupNeedsRelease && !fellNeedsRelease && k.eKey.wasPressedThisFrame)
+            if (!pickupNeedsRelease && !fellNeedsRelease && !siteNeedsRelease && k.eKey.wasPressedThisFrame)
                 BeginEnterCryptFromForest();
             return;
         }
@@ -540,7 +549,7 @@ public sealed partial class ArenaBootstrap
         if (CanReturnAtForestEntrance())
         {
             CancelForestFelling();
-            if (!pickupNeedsRelease && !fellNeedsRelease && k.eKey.wasPressedThisFrame)
+            if (!pickupNeedsRelease && !fellNeedsRelease && !siteNeedsRelease && k.eKey.wasPressedThisFrame)
                 FinishForestOuting(groupFell: false);
             return;
         }
@@ -620,6 +629,7 @@ public sealed partial class ArenaBootstrap
         activePickupIndex = -1;
         pickupHoldTime = 0f;
         if (requireRelease) pickupNeedsRelease = true;
+        CancelForestSiteHold(requireRelease);
         if (activeFellPropIndex >= 0)
             CancelForestFelling(requireRelease, requireRelease ? "Tala interrumpida" : null);
         else if (requireRelease)
@@ -690,7 +700,7 @@ public sealed partial class ArenaBootstrap
             if (activeFellPropIndex >= 0) CancelForestFelling();
             return;
         }
-        if (fellNeedsRelease || pickupNeedsRelease) return;
+        if (fellNeedsRelease || pickupNeedsRelease || siteNeedsRelease) return;
 
         if (ActiveOuting != null && !ActiveOuting.HasAxe)
         {
@@ -968,19 +978,27 @@ public sealed partial class ArenaBootstrap
         topRightBottom = DrawTopRightLine(header, w, s);
 
         string goalsLine = FormatForestGoalsInline();
-        string progressText = string.IsNullOrEmpty(goalsLine)
+        string repairMat = FormatRepairMaterialsSuffix();
+        string goalAndCarry = string.IsNullOrEmpty(repairMat)
+            ? goalsLine
+            : (string.IsNullOrEmpty(goalsLine) ? repairMat : $"{goalsLine} · {repairMat}");
+        string progressText = string.IsNullOrEmpty(goalAndCarry)
             ? $"Entrada a {dist:0} m"
-            : $"{goalsLine} · Entrada a {dist:0} m";
+            : $"{goalAndCarry} · Entrada a {dist:0} m";
         topRightBottom = DrawTopRightLine(progressText, w, s, topRightBottom + Mathf.Round(4f * s));
 
-        if (outingState != OutingState.RoomActive || ForestOutcome != null || IsTakingPickup || IsFelling) return;
+        if (outingState != OutingState.RoomActive || ForestOutcome != null || IsTakingPickup || IsInteractingWithSite || IsFelling) return;
 
-        int nearPickup = NearestForestPickup();
+        NearestForestInteractable(out int nearPickup, out int nearSite);
         if (nearPickup >= 0)
         {
             var pk = ForestRun.Pickups[nearPickup];
             string prompt = IsGatherItem(pk.ItemId) ? "Mantén E para juntar" : "Mantén E para recoger";
             DrawInteractPrompt(w, h, s, prompt);
+        }
+        else if (nearSite >= 0)
+        {
+            DrawInteractPrompt(w, h, s, SiteInteractPrompt(nearSite));
         }
         else if (CanEnterForestCrypt())
         {
@@ -1007,9 +1025,10 @@ public sealed partial class ArenaBootstrap
         if (!InForestOuting || !IsTakingPickup || activePickupIndex >= ForestRun.Pickups.Count)
         {
             shownBars.Remove(PickupBarId);
-            DrawFellBar(w, h, s);
+            DrawSiteBar(w, h, s);
             return;
         }
+        shownBars.Remove(SiteBarId);
         shownBars.Remove(FellBarId);
         var pk = ForestRun.Pickups[activePickupIndex];
         float fraction = PickupProgress;
@@ -1179,11 +1198,25 @@ public sealed partial class ArenaBootstrap
     static string GoalLabelSpanish(ErrandGoal goal)
     {
         if (goal == null) return "";
-        if (goal.Kind == ErrandGoalKind.Clear)
-            return goal.Spot == ErrandSpot.Camp ? "Campamento" : "Patrulla";
-        var obj = GetErrandLibrary().FindObject(goal.ItemId);
-        if (obj == null) return goal.ItemId ?? "";
-        return Capitalize(goal.Count == 1 ? obj.One : obj.Many);
+        switch (goal.Kind)
+        {
+            case ErrandGoalKind.Clear:
+                return goal.Spot == ErrandSpot.Camp ? "Campamento" : "Patrulla";
+            case ErrandGoalKind.Herd:
+                return "Ovejas en el corral";
+            case ErrandGoalKind.Free:
+                return "Cautivos liberados";
+            case ErrandGoalKind.Repair:
+                return "Tramos reparados";
+            case ErrandGoalKind.Track:
+                return "Rastros";
+            default:
+            {
+                var obj = GetErrandLibrary().FindObject(goal.ItemId);
+                if (obj == null) return goal.ItemId ?? "";
+                return Capitalize(goal.Count == 1 ? obj.One : obj.Many);
+            }
+        }
     }
 
     static string FormatItemCount(string itemId, int units)

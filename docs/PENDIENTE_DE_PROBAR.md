@@ -313,3 +313,8 @@ EditMode completo: 856 en verde, 1 omitida (incluye recolección, fundición, ar
 
 - **Cómo probar**: en la arena, **K** y después **J** (bosque), **M** (pradera) o **L** (cripta).
 - **Revisar**: cajas, barriles y fogatas apoyados en el suelo; objetos de encargo fáciles de encontrar entre el pasto; el cofre de la reliquia; rocas de los barrancos (se ven rojizas); techo de la cripta; fluidez.
+
+## Encargos con verbos nuevos (2026-12-02, probados en pruebas; falta jugarlos a mano)
+
+- **Cómo probar**: tomar del tablón «Ovejas sueltas…», «Viajeros secuestrados…», «Cercas rotas…» o «Huellas en el…» (aparecen al azar entre los encargos de rango F).
+- **Revisar**: que las ovejas se dejen arrear caminando detrás y entren al corral; abrir una jaula con E; arreglar una cerca con un tronco en mano (sin tronco avisa); encontrar las pistas en el pasto y que el aviso de dirección sirva; el pago al volver.

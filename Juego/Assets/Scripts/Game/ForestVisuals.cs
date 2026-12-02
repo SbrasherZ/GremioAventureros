@@ -1111,6 +1111,7 @@ public static class ForestVisuals
         BuildGroundAndSkirt(map, charredFootprints, root.transform, owned);
         treeVisuals = BuildChunkedGeometry(map, charredFootprints, palette, root.transform, owned, night);
         pickupVisuals = BuildPickups(map, run, palette.Style, root.transform);
+        ErrandSiteVisuals.Build(map, run, root.transform, owned);
         OutdoorSurfaces.Forget();
         return root;
     }

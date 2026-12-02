@@ -961,7 +961,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         if (ActiveOuting.Errand != null)
         {
             var outcome = abandoned ? null : ForestOutcome;
-            var gathered = abandoned ? null : ForestRun?.GatheredUnits();
+            var gathered = abandoned ? null : DeliverableGatheredForReturn();
             var done = abandoned ? null : ForestRun?.Done;
             bool won = !abandoned && outcome != null && outcome.Result != ErrandResult.Failed;
             Outing.PendingReturn = new OutingReturn(

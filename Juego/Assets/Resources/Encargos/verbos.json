@@ -1,0 +1,387 @@
+{
+  "Errands": [
+    {
+      "Id": "ovejas_sueltas",
+      "Type": "gather",
+      "Ranks": "F",
+      "Night": false,
+      "Signers": [
+        "familia_ortiz"
+      ],
+      "Needs": [
+        "meadow"
+      ],
+      "Distances": [
+        "near",
+        "medium"
+      ],
+      "Pay": 1.1,
+      "Enemies": [
+        {
+          "Species": "wolf",
+          "At": "patrol",
+          "Min": 1,
+          "Max": 2
+        }
+      ],
+      "Goals": [
+        {
+          "Do": "herd",
+          "Min": 4,
+          "Max": 6
+        }
+      ],
+      "Titles": [
+        "Ovejas sueltas en las {@meadow}",
+        "El corral quedó abierto",
+        "Rebaño perdido en {@zone}"
+      ],
+      "Bodies": [
+        "Anoche se rompió la tranquera y el rebaño se desparramó por {@zone}. Arreen las ovejas de vuelta al corral; caminen detrás de ellas, que se apartan de la gente. Ojo con los lobos.",
+        "Las ovejas están pastando lejos y solas. Llévenlas al corral antes de que las encuentre la manada que ronda {@zone}.",
+        "Las ovejas se asustaron con la tormenta y quedaron dispersas por {@zone}. Caminen detrás de cada una hasta que entre al corral; si las corren de frente, se escapan."
+      ]
+    },
+    {
+      "Id": "rebano_molino",
+      "Type": "gather",
+      "Ranks": "F",
+      "Night": false,
+      "Signers": [
+        "molinero_tomas"
+      ],
+      "Needs": [
+        "meadow",
+        "farm"
+      ],
+      "Distances": [
+        "medium"
+      ],
+      "Pay": 1.3,
+      "Enemies": [
+        {
+          "Species": "wolf",
+          "At": "patrol",
+          "Min": 2,
+          "Max": 3
+        },
+        {
+          "Species": "wolf",
+          "At": "camp",
+          "Min": 1,
+          "Max": 2
+        }
+      ],
+      "Goals": [
+        {
+          "Do": "herd",
+          "Min": 5,
+          "Max": 7
+        }
+      ],
+      "Titles": [
+        "El rebaño del molino",
+        "Ovejas entre los lobos",
+        "Ovejas sueltas cerca del molino"
+      ],
+      "Bodies": [
+        "Mis ovejas huyeron cuando los lobos bajaron a {@zone}. Junten las que queden y métanlas en el corral; si quieren, despejen la manada primero.",
+        "No me importa la lana, me importan los animales. Arreen todas las que puedan hasta el corral y vuelvan enteros.",
+        "El molino quedó sin pastor y las ovejas andan sueltas por {@zone}. Llévenlas al corral antes de que caiga la tarde."
+      ]
+    },
+    {
+      "Id": "viajeros_cautivos",
+      "Type": "recover",
+      "Ranks": "F",
+      "Night": false,
+      "Signers": [
+        "mercader_bren",
+        "guardia_pueblo"
+      ],
+      "Needs": [
+        "path"
+      ],
+      "Distances": [
+        "medium",
+        "far"
+      ],
+      "Pay": 1.5,
+      "Enemies": [
+        {
+          "Species": "bandit",
+          "At": "patrol",
+          "Min": 1,
+          "Max": 2
+        },
+        {
+          "Species": "bandit",
+          "At": "camp",
+          "Min": 2,
+          "Max": 3
+        }
+      ],
+      "Goals": [
+        {
+          "Do": "free",
+          "Min": 2,
+          "Max": 3
+        }
+      ],
+      "Titles": [
+        "Viajeros secuestrados en el {@path}",
+        "Rehenes en el campamento",
+        "Jaulas en el campamento bandido"
+      ],
+      "Bodies": [
+        "Unos bandidos asaltaron la caravana en {@zone} y se llevaron gente para pedir rescate. Los tienen enjaulados en su campamento. Ábranles las jaulas; no hace falta pelear con todos.",
+        "Mis peones siguen presos de los bandidos del {@path}. Libérenlos y que vuelvan solos al camino; el pago es el mismo si nadie más sale herido.",
+        "Los bandidos de {@zone} cobran por cada viajero que devuelven. No vamos a pagar: entren, abran las jaulas y dejen que los nuestros vuelvan al camino."
+      ]
+    },
+    {
+      "Id": "pastores_duendes",
+      "Type": "recover",
+      "Ranks": "F",
+      "Night": false,
+      "Signers": [
+        "familia_ortiz",
+        "guardia_pueblo"
+      ],
+      "Needs": [
+        "clearing"
+      ],
+      "Distances": [
+        "near",
+        "medium"
+      ],
+      "Pay": 1.4,
+      "Enemies": [
+        {
+          "Species": "goblin",
+          "At": "patrol",
+          "Min": 1,
+          "Max": 2
+        },
+        {
+          "Species": "goblin",
+          "At": "camp",
+          "Min": 2,
+          "Max": 4
+        }
+      ],
+      "Goals": [
+        {
+          "Do": "free",
+          "Min": 1,
+          "Max": 2
+        },
+        {
+          "Do": "clear",
+          "Target": "camp"
+        }
+      ],
+      "Titles": [
+        "Pastores en manos de los duendes",
+        "Los duendes se llevaron a los chicos",
+        "Rescate en {@zone}"
+      ],
+      "Bodies": [
+        "Los duendes de {@zone} atraparon a nuestros pastores y los tienen en jaulas de palo. Sáquenlos de ahí y que ese campamento no vuelva a molestar.",
+        "Dos muchachos salieron a juntar leña y no volvieron. Hay rastro de duendes hacia {@zone}. Libérenlos y limpien el campamento.",
+        "Los duendes de {@zone} encierran a la gente para hacerla trabajar. Liberen a los que tengan y desarmen el campamento."
+      ]
+    },
+    {
+      "Id": "cerca_rota",
+      "Type": "gather",
+      "Ranks": "F",
+      "Night": false,
+      "Signers": [
+        "carpintero_gaston",
+        "familia_ortiz"
+      ],
+      "Needs": [
+        "trees",
+        "farm"
+      ],
+      "Distances": [
+        "near",
+        "medium"
+      ],
+      "Pay": 1.1,
+      "Enemies": [
+        {
+          "Species": "wolf",
+          "At": "patrol",
+          "Min": 1,
+          "Max": 2
+        }
+      ],
+      "Goals": [
+        {
+          "Do": "repair",
+          "Item": "madera",
+          "Min": 2,
+          "Max": 3
+        }
+      ],
+      "Titles": [
+        "Cercas rotas en las {@farm}",
+        "Arreglar el cercado",
+        "Tramos caídos del corral"
+      ],
+      "Bodies": [
+        "La tormenta tiró varios tramos de la cerca en {@zone} y los animales se escapan. Junten troncos en el bosque y arreglen cada tramo caído.",
+        "Necesito manos para el cercado. Hay madera de sobra en el bosque; traigan un tronco por tramo y déjenlo firme.",
+        "El viento y los jabalíes tiraron la cerca de {@zone}. Cada tramo necesita un tronco; el bosque está al lado."
+      ]
+    },
+    {
+      "Id": "corrales_lobos",
+      "Type": "hunt",
+      "Ranks": "F",
+      "Night": false,
+      "Signers": [
+        "familia_ortiz"
+      ],
+      "Needs": [
+        "trees",
+        "farm"
+      ],
+      "Distances": [
+        "medium"
+      ],
+      "Pay": 1.4,
+      "Enemies": [
+        {
+          "Species": "wolf",
+          "At": "patrol",
+          "Min": 1,
+          "Max": 2
+        },
+        {
+          "Species": "wolf",
+          "At": "camp",
+          "Min": 2,
+          "Max": 4
+        }
+      ],
+      "Goals": [
+        {
+          "Do": "repair",
+          "Item": "madera",
+          "Min": 2,
+          "Max": 3
+        },
+        {
+          "Do": "clear",
+          "Target": "camp"
+        }
+      ],
+      "Titles": [
+        "Los lobos rompen los corrales",
+        "Cercado y manada",
+        "Lobos contra el cercado de {@zone}"
+      ],
+      "Bodies": [
+        "Los lobos de {@zone} derriban la cerca de noche. Arreglen los tramos rotos con troncos del bosque y acaben con la manada para que no vuelva.",
+        "Cada mañana hay un tramo menos de cerca. Repárenlo y busquen la guarida de los lobos en {@zone}.",
+        "Arreglen la cerca rota con troncos del bosque y después busquen a los lobos que la tiran; están cerca de {@zone}."
+      ]
+    },
+    {
+      "Id": "huellas_bestia",
+      "Type": "hunt",
+      "Ranks": "F",
+      "Night": false,
+      "Signers": [
+        "guardia_pueblo",
+        "familia_ortiz"
+      ],
+      "Needs": [
+        "trees"
+      ],
+      "Distances": [
+        "medium",
+        "far"
+      ],
+      "Pay": 1.4,
+      "Enemies": [
+        {
+          "Species": "wolf",
+          "At": "camp",
+          "Min": 2,
+          "Max": 3
+        }
+      ],
+      "Goals": [
+        {
+          "Do": "track",
+          "Min": 3,
+          "Max": 5
+        },
+        {
+          "Do": "clear",
+          "Target": "camp"
+        }
+      ],
+      "Titles": [
+        "Huellas en el {@trees}",
+        "¿Qué se lleva las gallinas?",
+        "Rastro de sangre en {@zone}"
+      ],
+      "Bodies": [
+        "Algo se lleva los animales de noche y nadie lo vio. Sigan el rastro desde la entrada de {@zone}: huellas, ramas rotas, sangre. Al final del rastro está la guarida.",
+        "El cazador encontró huellas grandes cerca de {@zone}. Síganlas pista por pista hasta la guarida y terminen con lo que haya ahí.",
+        "Hay sangre y pelo en el gallinero. Sigan las marcas pista por pista desde la entrada de {@zone} hasta la guarida, y acaben con lo que encuentren."
+      ]
+    },
+    {
+      "Id": "rastro_ladrones",
+      "Type": "hunt",
+      "Ranks": "F",
+      "Night": false,
+      "Signers": [
+        "mercader_bren",
+        "guardia_pueblo"
+      ],
+      "Needs": [
+        "path"
+      ],
+      "Distances": [
+        "medium"
+      ],
+      "Pay": 1.3,
+      "Enemies": [
+        {
+          "Species": "bandit",
+          "At": "camp",
+          "Min": 2,
+          "Max": 3
+        }
+      ],
+      "Goals": [
+        {
+          "Do": "track",
+          "Min": 3,
+          "Max": 4
+        },
+        {
+          "Do": "clear",
+          "Target": "camp"
+        }
+      ],
+      "Titles": [
+        "El rastro de los ladrones",
+        "Siguiendo a los bandidos del {@path}",
+        "Pisadas hacia el monte"
+      ],
+      "Bodies": [
+        "Me robaron y se escaparon campo traviesa por {@zone}. Dejaron rastro: pisadas, una tela rota, ramas quebradas. Síganlo hasta su escondite y echenlos.",
+        "Los bandidos no usan el camino; cortan por el monte. Lean el rastro desde la entrada de {@zone} y encuentren su campamento.",
+        "Los ladrones dejaron pisadas y ramas rotas al huir por {@zone}. Sigan el rastro sin perderlo y saquen a los bandidos de su escondite."
+      ]
+    }
+  ]
+}

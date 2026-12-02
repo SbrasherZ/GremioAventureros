@@ -106,6 +106,17 @@ namespace AdventurersGuild.Core.Tests
                     foreach (var (_, spot) in specs)
                         run.EnemyDown(spot);
 
+                    // New goal kinds are completed through their sites (all pickups, including repair material, are taken above).
+                    var sites = run.Sites.Select((s, i) => (Site: s, Index: i)).OrderBy(x => x.Site.Order).ToList();
+                    foreach (var (site, i) in sites)
+                    {
+                        bool ok = site.Kind == ErrandGoalKind.Herd ? run.PenSheep(i)
+                            : site.Kind == ErrandGoalKind.Free ? run.Free(i)
+                            : site.Kind == ErrandGoalKind.Repair ? run.Repair(i)
+                            : site.Kind == ErrandGoalKind.Track && run.Find(i);
+                        Assert.IsTrue(ok, $"{ctx}: {site.Kind} site {i} could not be completed");
+                    }
+
                     var doneAll = run.Done;
                     for (int g = 0; g < errand.Goals.Count; g++)
                         Assert.AreEqual(errand.Goals[g].Count, doneAll[g], $"{ctx}: Goal {g} incomplete");
