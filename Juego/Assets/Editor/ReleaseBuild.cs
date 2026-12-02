@@ -1,0 +1,18 @@
+using System.Linq;
+using UnityEditor;
+using UnityEditor.Build.Reporting;
+using UnityEngine;
+
+// Windows build for the GitHub releases: Unity.exe -batchmode -projectPath Juego -executeMethod ReleaseBuild.Windows -quit
+public static class ReleaseBuild
+{
+    const string Output = "Builds/GremioAventureros/GremioAventureros.exe";
+
+    public static void Windows()
+    {
+        var scenes = EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToArray();
+        var report = BuildPipeline.BuildPlayer(scenes, Output, BuildTarget.StandaloneWindows64, BuildOptions.None);
+        Debug.Log($"ReleaseBuild: {report.summary.result}, {report.summary.totalErrors} errors, {report.summary.totalSize / (1024 * 1024)} MB");
+        EditorApplication.Exit(report.summary.result == BuildResult.Succeeded ? 0 : 1);
+    }
+}
