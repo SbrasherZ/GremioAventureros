@@ -67,6 +67,7 @@ public static class ErrandSiteTuning
     public const float EscortArriveRadius = 2.2f;
     public const float EscortTurnSpeed = 8.0f;
     public const float EscortHealth = 60f;
+    public const float EscortHealthRankE = 40f;
     public const float EscortHitRadius = 2.0f;
     public const float EscortDamagePerSecond = 8f;
     public const float EscortCartBackOffset = 1.15f;
@@ -76,6 +77,10 @@ public static class ErrandSiteTuning
     public const float EscortCartSideHeight = 0.36f;
     public const float EscortCartWheelRadius = 0.36f;
     public const int EscortCartWheelSpokes = 6;
+
+    // Rank E herd: an awake wolf this close to an unpenned sheep for this long kills it
+    public const float SheepBiteRadius = 1.5f;
+    public const float SheepBiteSeconds = 2.0f;
 
     // Investigate clue visual constants
     public const float InvestigateAxeLength = 0.64f;

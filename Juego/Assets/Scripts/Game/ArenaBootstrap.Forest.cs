@@ -519,6 +519,7 @@ public sealed partial class ArenaBootstrap
         UpdateForestNoiseWolves();
         UpdateForestDefend();
         UpdateForestEscort();
+        UpdateForestHerdWolves();
 
         float distToEntrance = FlatDistance(Player.transform.position, forestEntranceWorld);
         if (distToEntrance > ErrandRunTuning.ReturnRadiusMetres)
@@ -1021,12 +1022,12 @@ public sealed partial class ArenaBootstrap
         if (forestSiteVisuals != null && forestSiteVisuals.HasEscort)
         {
             int hpCur = Mathf.CeilToInt(escortHealth);
-            int hpMax = Mathf.CeilToInt(ErrandSiteTuning.EscortHealth);
+            int hpMax = Mathf.CeilToInt(EscortMaxHealth);
             string status = escortLost ? "Mercader caído" : $"Salud mercader: {hpCur}/{hpMax}";
             topRightBottom = DrawTopRightLine(status, w, s, topRightBottom + Mathf.Round(4f * s));
             float barW = Mathf.Round(170f * s), barH = Mathf.Round(10f * s);
             var barRect = new Rect(w - barW - Mathf.Round(10f * s), topRightBottom + Mathf.Round(3f * s), barW, barH);
-            float ratio = Mathf.Clamp01(escortHealth / ErrandSiteTuning.EscortHealth);
+            float ratio = Mathf.Clamp01(escortHealth / EscortMaxHealth);
             shownBars[EscortHpBarId] = ratio;
             DrawFancyBar(barRect, EscortHpBarId, ratio, HealthGreen, $"{hpCur}/{hpMax}", ticks: false, isHealth: true);
             topRightBottom = barRect.yMax;

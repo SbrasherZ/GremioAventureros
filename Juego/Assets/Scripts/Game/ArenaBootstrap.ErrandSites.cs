@@ -16,6 +16,7 @@ public sealed partial class ArenaBootstrap
     const string AlertTrackLine = "En alerta: no podés examinar";
     const string AlertDefendLine = "En alerta: no podés iniciar la defensa";
     const string AlertInvestigateLine = "En alerta: no podés investigar";
+    const string SheepLostLine = "¡Los lobos mataron una oveja!";
 
     public static void LoadOutingForTest(string title) => SceneSwitch.Load(SceneName, Boot, title, "Preparando el encargo…");
 
@@ -29,6 +30,7 @@ public sealed partial class ArenaBootstrap
     public float DefendHealth => defendPointHealth;
     public int DefendSpawnedWaveCount => defendSpawnedWaves;
     public float EscortHealth => escortHealth;
+    public float EscortMaxHealth => ErrandRunRules.HasRankTwists(ForestRun?.Errand) ? ErrandSiteTuning.EscortHealthRankE : ErrandSiteTuning.EscortHealth;
     public bool IsEscortLost => escortLost;
     public bool IsEscortArrived => escortArrived;
     public bool IsInvestigateAccuseOpen => investigateAccuseOpen;
@@ -59,6 +61,9 @@ public sealed partial class ArenaBootstrap
     bool escortArrived;
     readonly List<ArenaEnemy> escortAmbushEnemies = new List<ArenaEnemy>();
 
+    // Herd runtime state (rank E): seconds a wolf has been biting each herd site's sheep
+    readonly Dictionary<int, float> sheepBiteTimers = new Dictionary<int, float>();
+
     // Investigate runtime state
     readonly List<string> investigateClueLog = new List<string>();
     bool investigateAccuseOpen;
@@ -87,6 +92,7 @@ public sealed partial class ArenaBootstrap
         escortLost = false;
         escortArrived = false;
         escortAmbushEnemies.Clear();
+        sheepBiteTimers.Clear();
 
         investigateClueLog.Clear();
         investigateAccuseOpen = false;
@@ -102,7 +108,7 @@ public sealed partial class ArenaBootstrap
             forestSiteVisuals.BindRuntime(Player ? Player.transform : null, forestEntranceWorld, OnSheepPennedFromScene);
             if (forestSiteVisuals.HasEscort)
             {
-                escortHealth = ErrandSiteTuning.EscortHealth;
+                escortHealth = EscortMaxHealth;
                 escortLost = false;
                 escortArrived = false;
                 forestSiteVisuals.BindEscortCallbacks(HasEnemyNearEscort, OnEscortMidpointAmbush, OnEscortArrivedFromScene);
@@ -400,6 +406,8 @@ public sealed partial class ArenaBootstrap
         for (int i = 0; i < specs.Count; i++)
             if (specs[i].Spot == ErrandSpot.Patrol)
                 patrolSpecs.Add(specs[i].Spec);
+        if (waveNum == defendTotalWaves && ErrandEncounters.DefendFinalWaveElite(ForestRun.Errand, waveSeed) is EnemySpec finalElite)
+            patrolSpecs.Add(finalElite);
 
         if (patrolSpecs.Count == 0)
         {
@@ -640,6 +648,14 @@ public sealed partial class ArenaBootstrap
         var merch = forestSiteVisuals.EscortMerchantTransform;
         if (!merch) return;
 
+        // Rank E: ambushers stalk the merchant (dormant investigation toward him) until the party engages them.
+        if (ErrandRunRules.HasRankTwists(ForestRun?.Errand))
+            for (int i = 0; i < escortAmbushEnemies.Count; i++)
+            {
+                var e = escortAmbushEnemies[i];
+                if (e && e.Alive && e.Dormant) e.ReceiveAlarm(merch.position, immediateAlert: false, fromPlayer: false);
+            }
+
         // Enemies remain focused on player/allies via ArenaEnemy, but any hostile within EscortHitRadius physically strikes the merchant.
         int closeEnemies = 0;
         for (int i = 0; i < Enemies.Count; i++)
@@ -659,6 +675,46 @@ public sealed partial class ArenaBootstrap
                 Floating(merch.position + Vector3.up * 1.2f, "Mercader caído", UiTheme.WarningColor);
             }
         }
+    }
+
+    // ---------- Herd wolves runtime (rank E) ----------
+
+    // An awake wolf that stays within SheepBiteRadius of an unpenned sheep for SheepBiteSeconds kills it.
+    // Dormant wolves are ignored so a sheep never dies unseen before the party gets there.
+    void UpdateForestHerdWolves()
+    {
+        if (forestSiteVisuals == null || ForestRun?.Sites == null || !ErrandRunRules.HasRankTwists(ForestRun.Errand)) return;
+        var sites = ForestRun.Sites;
+        for (int i = 0; i < sites.Count; i++)
+        {
+            var site = sites[i];
+            if (site.Kind != ErrandGoalKind.Herd || site.Done || site.Lost) continue;
+            var sheep = forestSiteVisuals.SheepForSite(i);
+            if (!sheep || sheep.Penned || !HasAwakeWolfNear(sheep.transform.position))
+            {
+                sheepBiteTimers.Remove(i);
+                continue;
+            }
+            float bitten = (sheepBiteTimers.TryGetValue(i, out float had) ? had : 0f) + Time.deltaTime;
+            sheepBiteTimers[i] = bitten;
+            if (bitten < ErrandSiteTuning.SheepBiteSeconds || !ForestRun.LoseSheep(i)) continue;
+            sheepBiteTimers.Remove(i);
+            sheep.MarkLost();
+            Note(SheepLostLine);
+            Floating(sheep.transform.position + Vector3.up * 0.9f, "¡Oveja perdida!", UiTheme.WarningColor);
+        }
+    }
+
+    bool HasAwakeWolfNear(Vector3 pos)
+    {
+        for (int i = 0; i < Enemies.Count; i++)
+        {
+            var e = Enemies[i];
+            if (e && e.Alive && !e.Ally && !e.Dormant && e.Spec.Species == Species.Wolf
+                && FlatDistance(e.transform.position, pos) <= ErrandSiteTuning.SheepBiteRadius)
+                return true;
+        }
+        return false;
     }
 
     // ---------- Investigate accusation UI ----------
@@ -952,4 +1008,12 @@ public sealed partial class ArenaBootstrap
     public GameObject ForestSiteObjectForTest(int siteIndex) => forestSiteVisuals?.SiteObjectForTest(siteIndex);
 
     public HerdSheep ForestSheepForTest(int siteIndex) => forestSiteVisuals?.SheepForSite(siteIndex);
+
+    public IReadOnlyList<ArenaEnemy> EscortAmbushEnemiesForTest => escortAmbushEnemies;
+
+    public void TriggerEscortAmbushForTest()
+    {
+        var merch = forestSiteVisuals?.EscortMerchantTransform;
+        if (merch) OnEscortMidpointAmbush(merch.position);
+    }
 }

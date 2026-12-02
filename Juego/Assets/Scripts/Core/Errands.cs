@@ -20,7 +20,7 @@ namespace AdventurersGuild.Core
     {
         public const int BaseReward = 100, NearHours = 3, MediumHours = 6, FarHours = 12, RewardRounding = 10;
         public const int DefaultWeight = 10, MaxZones = 6;
-        public const int InvestigateSuspectCount = 3;
+        public const int MinSuspects = 3, MaxSuspects = 4;
         public const double NearPayFactor = 1.0, MediumPayFactor = 1.3, FarPayFactor = 1.8;
         public const double PartialThreshold = 0.5, ProgressEpsilon = 1e-9, ZoneReuseChance = 0.5;
 
@@ -396,8 +396,8 @@ namespace AdventurersGuild.Core
                 return new List<ErrandSuspect>(0);
             }
 
-            if (raw == null || raw.Count != ErrandTuning.InvestigateSuspectCount)
-                throw new ArgumentException($"Errand '{errandId}' with Investigate goal must define {ErrandTuning.InvestigateSuspectCount} suspects.");
+            if (raw == null || raw.Count < ErrandTuning.MinSuspects || raw.Count > ErrandTuning.MaxSuspects)
+                throw new ArgumentException($"Errand '{errandId}' with Investigate goal must define {ErrandTuning.MinSuspects} to {ErrandTuning.MaxSuspects} suspects.");
 
             var list = new List<ErrandSuspect>(raw.Count);
             var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);

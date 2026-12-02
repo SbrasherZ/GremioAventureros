@@ -63,17 +63,19 @@ public class ErrandVerbsOutingTests
         yield return null;
     }
 
-    IEnumerator BootTemplateOuting(string templateId, int seed)
+    IEnumerator BootTemplateOuting(string templateId, int seed, bool withCompanion = true)
     {
         var previous = Arena;
         var lib = ArenaBootstrap.GetErrandLibrary();
         var zones = new List<ErrandZone>();
-        var errand = lib.Generate(templateId, Rank.F, seed, zones);
-        Assert.IsNotNull(errand, $"template {templateId} must generate a rank F errand");
+        var rank = lib.FindTemplate(templateId).Ranks[0]; // rank E templates do not allow rank F
+        var errand = lib.Generate(templateId, rank, seed, zones);
+        Assert.IsNotNull(errand, $"template {templateId} must generate a rank {rank} errand");
 
         var warrior = new Adventurer("Bram", Rank.F) { Class = AdventurerClass.Warrior, Level = ForestGameTuning.TestCompanionLevel };
         var mission = new Mission(errand.Title, errand.Rank, false, errand.Reward, 1.0) { Night = errand.Night };
-        var outing = new Outing(mission, new[] { warrior }, seed) { Errand = errand, IsTest = true };
+        var party = withCompanion ? new[] { warrior } : new Adventurer[0];
+        var outing = new Outing(mission, party, seed) { Errand = errand, IsTest = true };
 
         Time.timeScale = 1f;
         Outing.Current = outing;
@@ -354,6 +356,101 @@ public class ErrandVerbsOutingTests
 
         var outcome = Arena.ReturnFromForestForTest();
         Assert.AreEqual(ErrandResult.Completed, outcome.Result);
+    }
+
+    [UnityTest]
+    public IEnumerator RankEHerdOuting_WolfBesideSheepKillsIt()
+    {
+        yield return BootTemplateOuting("rebano_acosado", 808, withCompanion: false);
+        Assert.AreEqual(Rank.E, Arena.ForestRun.Errand.Rank);
+
+        var herdSites = SiteIndicesOfKind(Arena.ForestRun, ErrandGoalKind.Herd);
+        Assert.Greater(herdSites.Count, 0, "rank E herd must place sheep sites");
+        ArenaEnemy wolf = null;
+        foreach (var e in Arena.Enemies)
+            if (e && e.Alive && !e.Ally && e.Spec.Species == Species.Wolf) { wolf = e; break; }
+        Assert.IsNotNull(wolf, "rank E herd must spawn a wolf pack");
+
+        int site = herdSites[0];
+        var sheep = Arena.ForestSheepForTest(site);
+        Assert.IsNotNull(sheep);
+        wolf.Wake(propagate: false);
+        float until = Time.time + ErrandSiteTuning.SheepBiteSeconds + 1.5f;
+        while (Time.time < until && !Arena.ForestRun.Sites[site].Lost)
+        {
+            wolf.transform.position = sheep.transform.position + Vector3.right * 0.5f;
+            yield return null;
+        }
+
+        Assert.IsTrue(Arena.ForestRun.Sites[site].Lost, "a wolf biting a sheep for SheepBiteSeconds kills it");
+        Assert.IsTrue(sheep.Lost);
+        sheep.transform.position = Arena.ForestSiteVisualsForTest.PenWorldCenter;
+        yield return null;
+        yield return null;
+        Assert.IsFalse(Arena.ForestRun.Sites[site].Done, "a dead sheep never counts as penned");
+    }
+
+    [UnityTest]
+    public IEnumerator RankEEscortOuting_AmbushFollowsTheMerchant()
+    {
+        yield return BootTemplateOuting("escolta_bosque", 909, withCompanion: false);
+        Assert.AreEqual(Rank.E, Arena.ForestRun.Errand.Rank);
+        Assert.Less(ErrandSiteTuning.EscortHealthRankE, ErrandSiteTuning.EscortHealth);
+        Assert.AreEqual(ErrandSiteTuning.EscortHealthRankE, Arena.EscortHealth, 0.1f);
+
+        var merchant = Arena.ForestSiteVisualsForTest.EscortMerchantTransform;
+        Assert.IsNotNull(merchant);
+        // Player far away: the merchant waits and the ambushers neither see nor hear the player.
+        Player.PlaceAt(WalkableAround(merchant.position, 30f, 200f, null), 0f);
+        yield return null;
+
+        Arena.TriggerEscortAmbushForTest();
+        var ambush = Arena.EscortAmbushEnemiesForTest;
+        Assert.Greater(ambush.Count, 0, "the ambush must spawn");
+
+        float until = Time.time + 20f;
+        while (Time.time < until && ClosestAmbusher(ambush, merchant.position, out _) > 4f) yield return null;
+        Assert.LessOrEqual(ClosestAmbusher(ambush, merchant.position, out var closest), 4f, "ambushers walk to the merchant");
+
+        // Move the merchant: rank E ambushers follow him instead of stopping where the alarm was.
+        merchant.position = WalkableAround(merchant.position, 6f, 8f, closest.transform.position) + Vector3.up * ErrandSiteTuning.CaptiveRootHeight;
+        until = Time.time + 20f;
+        while (Time.time < until && ClosestAmbusher(ambush, merchant.position, out _) > ErrandSiteTuning.EscortHitRadius) yield return null;
+        Assert.LessOrEqual(ClosestAmbusher(ambush, merchant.position, out _), ErrandSiteTuning.EscortHitRadius, "ambushers follow the moved merchant");
+    }
+
+    static float ClosestAmbusher(IReadOnlyList<ArenaEnemy> ambush, Vector3 at, out ArenaEnemy closest)
+    {
+        closest = null;
+        float best = float.MaxValue;
+        foreach (var e in ambush)
+        {
+            if (!e || !e.Alive) continue;
+            float d = Vector2.Distance(new Vector2(e.transform.position.x, e.transform.position.z), new Vector2(at.x, at.z));
+            if (d < best) { best = d; closest = e; }
+        }
+        return best;
+    }
+
+    // A walkable ground point between minDist and maxDist from 'from', farthest from 'awayFrom' when given.
+    Vector3 WalkableAround(Vector3 from, float minDist, float maxDist, Vector3? awayFrom)
+    {
+        var cave = Arena.Cave;
+        Vector3? best = null;
+        float bestScore = float.MinValue;
+        for (int z = 0; z < cave.Height; z++)
+            for (int x = 0; x < cave.Width; x++)
+            {
+                if (!cave.Walkable(x, z)) continue;
+                var (wx, wz) = cave.CellToWorld(x, z);
+                var p = new Vector3(wx, 0f, wz);
+                float d = Vector2.Distance(new Vector2(wx, wz), new Vector2(from.x, from.z));
+                if (d < minDist || d > maxDist) continue;
+                float score = awayFrom.HasValue ? Vector2.Distance(new Vector2(wx, wz), new Vector2(awayFrom.Value.x, awayFrom.Value.z)) : d;
+                if (score > bestScore) { bestScore = score; best = p; }
+            }
+        Assert.IsTrue(best.HasValue, $"no walkable cell {minDist}-{maxDist} m away");
+        return Arena.OnGround(best.Value);
     }
 
     // Gallery for the author: one shot per new site kind (before and after acting), saved to Juego/Logs/verbos_*.png.

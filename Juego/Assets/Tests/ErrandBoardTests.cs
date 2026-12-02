@@ -45,26 +45,28 @@ namespace AdventurersGuild.Core.Tests
             Assert.IsNull(legacy.Job(Rank.F, "Encargo manual", rng: new Random(1)).Errand);
             Assert.IsNull(legacy.Gathering(Rank.F, Guild.WoodId, "Madera", rng: new Random(1)).Errand);
 
-            // With Errands library: rank F non-dungeon contracts carry errands; dungeons, ascensions, personal trips and E..A do not.
+            // With Errands library: rank F and E non-dungeon contracts carry errands; dungeons, ascensions, personal trips and D..A do not.
             var g = new Guild { Rank = Rank.A, Errands = lib };
             for (int day = 0; day < 4; day++)
                 g.Advance(day == 0 ? 0 : Guild.DaySeconds, new Random(100 + day), ContractName);
 
-            var rankFJobs = g.Board.Where(m => m.Rank == Rank.F && !m.IsDungeon && !m.Personal).ToList();
+            var rankFJobs = g.Board.Where(m => m.Rank <= ErrandBoardTuning.HighestPlayableRank && !m.IsDungeon && !m.Personal).ToList();
             Assert.IsNotEmpty(rankFJobs);
+            Assert.IsTrue(rankFJobs.Any(m => m.Rank == Rank.E), "a rank A guild posts rank E jobs too");
             foreach (var m in rankFJobs)
             {
-                Assert.IsNotNull(m.Errand, $"Rank F board job '{m.Name}' should carry an errand");
+                Assert.IsNotNull(m.Errand, $"Rank {m.Rank} board job '{m.Name}' should carry an errand");
                 Assert.AreEqual(m.Errand.Title, m.Name);
+                Assert.AreEqual(m.Rank, m.Errand.Rank);
             }
 
             var dungeons = g.Board.Where(m => m.IsDungeon).ToList();
             Assert.IsNotEmpty(dungeons);
             Assert.IsTrue(dungeons.All(m => m.Errand == null), "dungeons must not carry errands");
 
-            var higherJobs = g.Board.Where(m => m.Rank > Rank.F && !m.IsDungeon).ToList();
+            var higherJobs = g.Board.Where(m => m.Rank > ErrandBoardTuning.HighestPlayableRank && !m.IsDungeon).ToList();
             Assert.IsNotEmpty(higherJobs);
-            Assert.IsTrue(higherJobs.All(m => m.Errand == null), "ranks E..A jobs must not carry errands");
+            Assert.IsTrue(higherJobs.All(m => m.Errand == null), "ranks D..A jobs must not carry errands");
 
             Assert.IsNull(g.Ascension(Rank.F, "Ascenso F").Errand);
             Assert.IsNull(g.ForestTrip(Guild.WoodId, "Buscar madera").Errand);

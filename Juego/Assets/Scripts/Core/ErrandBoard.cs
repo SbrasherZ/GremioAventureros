@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace AdventurersGuild.Core
 {
-    // Pure tuning and resource-mapping rules for generated rank F board errands.
+    // Pure tuning and resource-mapping rules for generated rank F and E board errands.
     public static class ErrandBoardTuning
     {
         public const string WoodGatherTemplateId = "acopio_madera";
@@ -16,16 +16,19 @@ namespace AdventurersGuild.Core
         public const double NpcPartialMin = 0.5;
         public const double NpcPartialMax = 0.8;
 
+        // Board errands are generated and playable up to this rank (F and E); higher tiers keep plain contracts.
+        public const Rank HighestPlayableRank = Rank.E;
+
         public const int MinPartySize = 1;
         public const int MaxPartySize = 3;
 
         public const double FullProgress = 1.0;
         public const double ZeroProgress = 0.0;
 
-        // Playable errand: rank F non-dungeon, non-ascension, non-personal board mission with a forest or meadow Errand.
+        // Playable errand: rank F or E non-dungeon, non-ascension, non-personal board mission with a forest or meadow Errand.
         public static bool IsPlayableErrand(Mission m) =>
             m != null && !m.IsDungeon && !m.IsAscension && !m.Personal
-            && m.Rank == Rank.F && m.Errand != null
+            && m.Rank <= HighestPlayableRank && m.Errand != null
             && (string.Equals(m.Errand.Biome, ForestBiome, StringComparison.OrdinalIgnoreCase)
                 || string.Equals(m.Errand.Biome, MeadowBiome, StringComparison.OrdinalIgnoreCase));
 
@@ -108,7 +111,7 @@ namespace AdventurersGuild.Core
 
         internal Errand RollBoardErrand(Rank tier, bool night, Random rng)
         {
-            if (Errands == null || tier != Rank.F || rng == null) return null;
+            if (Errands == null || tier > ErrandBoardTuning.HighestPlayableRank || rng == null) return null;
             Func<ErrandTemplate, bool> filter = night
                 ? t => t.Type == ErrandType.Hunt && !ErrandBoardTuning.IsDailyGatherTemplate(t.Id)
                 : t => !t.Night && !ErrandBoardTuning.IsDailyGatherTemplate(t.Id);
@@ -119,7 +122,7 @@ namespace AdventurersGuild.Core
 
         internal Errand GenerateDailyGatherErrand(Rank tier, string resourceId, Random rng)
         {
-            if (Errands == null || tier != Rank.F || rng == null) return null;
+            if (Errands == null || tier > ErrandBoardTuning.HighestPlayableRank || rng == null) return null;
             string templateId = ErrandBoardTuning.DailyGatherTemplateFor(resourceId);
             if (templateId == null) return null;
             var template = Errands.FindTemplate(templateId);

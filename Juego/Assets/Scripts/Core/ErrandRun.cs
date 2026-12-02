@@ -8,6 +8,13 @@ namespace AdventurersGuild.Core
         public const double SoloEnemyFactor = 0.7, PairEnemyFactor = 0.85, FullPartyEnemyFactor = 1.0;
         public const int FullPartySize = 3, MinGroupEnemies = 1;
         public const int BanditLevel = 3, BanditPericia = 25;
+        public const int BanditLevelRankE = 18, BanditPericiaRankE = 35;
+        // Indexed by (int)errand.Rank; ranks past the end use the last entry.
+        public static readonly int[] BanditLevels = { BanditLevel, BanditLevelRankE };
+        public static readonly int[] BanditPericias = { BanditPericia, BanditPericiaRankE };
+        // From this rank on: elite group leaders and the verb twists (defend elite, escort lure, herd wolves).
+        public const Rank TwistMinRank = Rank.E;
+        public const int EliteGroupMinCount = 3;
         public const int GatherUnitsPerSpot = 3, DefaultUnitsPerSpot = 1;
         public const float PickupHoldSeconds = 2.5f, ReturnRadiusMetres = 4f;
         public const int TrackClueMinSpacing = 6, InvestigateClueMinSpacing = 6, MinHerdEntranceDistance = 15, EscortStartSearchRadius = 4, CampFallbackRadius = 8, NoGoalIndex = -1;
@@ -17,6 +24,10 @@ namespace AdventurersGuild.Core
     // Party scaling and cloning for an errand before building enemies and tracking progress.
     public static class ErrandRunRules
     {
+        public static bool HasRankTwists(Errand errand) => errand != null && errand.Rank >= ErrandRunTuning.TwistMinRank;
+
+        public static int ByRank(int[] values, Rank rank) => values[Math.Min((int)rank, values.Length - 1)];
+
         // Deep-copies an Errand (including Zone, Enemies, Goals and Suspects) so ScaleToParty never mutates the saved board mission.
         public static Errand Copy(Errand source)
         {
@@ -123,16 +134,43 @@ namespace AdventurersGuild.Core
             if (errand.Enemies == null) return list;
 
             var rng = new Random(seed);
+            bool twists = ErrandRunRules.HasRankTwists(errand);
             for (int i = 0; i < errand.Enemies.Count; i++)
             {
                 var group = errand.Enemies[i];
                 if (group == null || group.Count <= 0) continue;
-                for (int k = 0; k < group.Count; k++) list.Add((BuildSpec(group.Species, rng), group.Spot));
+                bool eliteLeader = twists && group.Count >= ErrandRunTuning.EliteGroupMinCount
+                    && (group.Species == ErrandSpecies.Goblin || group.Species == ErrandSpecies.Wolf);
+                for (int k = 0; k < group.Count; k++)
+                    list.Add((eliteLeader && k == 0 ? BuildElite(group.Species, rng) : BuildSpec(group.Species, errand.Rank, rng), group.Spot));
             }
             return list;
         }
 
-        static EnemySpec BuildSpec(ErrandSpecies species, Random rng)
+        // Rank E+ defend: one extra elite on the final wave (the Patrol group's species if Goblin or Wolf, else an armoured Goblin); null below.
+        public static EnemySpec DefendFinalWaveElite(Errand errand, int seed)
+        {
+            if (!ErrandRunRules.HasRankTwists(errand)) return null;
+            var rng = new Random(seed);
+            if (errand.Enemies != null)
+                for (int i = 0; i < errand.Enemies.Count; i++)
+                {
+                    var g = errand.Enemies[i];
+                    if (g != null && g.Spot == ErrandSpot.Patrol && (g.Species == ErrandSpecies.Goblin || g.Species == ErrandSpecies.Wolf))
+                        return BuildElite(g.Species, rng);
+                }
+            return EnemyGenerator.Elite(Species.Goblin, EliteKind.Armoured, rng.Next(1, int.MaxValue));
+        }
+
+        // Wolf elites are always Swift; Goblin elites are Armoured or Swift from the seeded stream.
+        static EnemySpec BuildElite(ErrandSpecies species, Random rng)
+        {
+            int specSeed = rng.Next(1, int.MaxValue);
+            if (species == ErrandSpecies.Wolf) return EnemyGenerator.Elite(Species.Wolf, EliteKind.Swift, specSeed);
+            return EnemyGenerator.Elite(Species.Goblin, rng.Next(2) == 0 ? EliteKind.Armoured : EliteKind.Swift, specSeed);
+        }
+
+        static EnemySpec BuildSpec(ErrandSpecies species, Rank rank, Random rng)
         {
             int specSeed = rng.Next(1, int.MaxValue);
             switch (species)
@@ -145,7 +183,11 @@ namespace AdventurersGuild.Core
                     return new EnemySpec { Species = Species.Slime, Seed = specSeed };
                 case ErrandSpecies.Bandit:
                     var cls = DuelRules.SkilledClasses[rng.Next(DuelRules.SkilledClasses.Length)];
-                    var duelist = new Duelist { Class = cls, Pericia = ErrandRunTuning.BanditPericia, Stats = StatRules.Suggested(cls, ErrandRunTuning.BanditLevel), Skilled = false };
+                    var duelist = new Duelist
+                    {
+                        Class = cls, Pericia = ErrandRunRules.ByRank(ErrandRunTuning.BanditPericias, rank),
+                        Stats = StatRules.Suggested(cls, ErrandRunRules.ByRank(ErrandRunTuning.BanditLevels, rank)), Skilled = false
+                    };
                     return new EnemySpec { Species = Species.Goblin, Weapon = DuelRules.Style(duelist), Duelist = duelist, Seed = specSeed };
                 default:
                     throw new ArgumentOutOfRangeException(nameof(species), species, "Unsupported errand species.");
@@ -155,7 +197,8 @@ namespace AdventurersGuild.Core
 
     public sealed class ErrandPickup { public (int X, int Z) Position; public string ItemId; public int Units; public bool Taken; public int GoalIndex; }
 
-    public sealed class ErrandSite { public (int X, int Z) Position; public ErrandGoalKind Kind; public int GoalIndex; public int Order; public bool Done; }
+    // Lost: runtime only (never saved); a herd sheep killed by wolves, which can no longer be penned.
+    public sealed class ErrandSite { public (int X, int Z) Position; public ErrandGoalKind Kind; public int GoalIndex; public int Order; public bool Done; public bool Lost; }
 
     // Pure runtime progress tracker for playing an errand on a generated forest or meadow map.
     public sealed class ErrandRun
@@ -323,6 +366,16 @@ namespace AdventurersGuild.Core
         }
 
         public bool PenSheep(int siteIndex) => CompleteSite(siteIndex, ErrandGoalKind.Herd);
+
+        // Wolves killed the sheep of this herd site: it stays not done and can no longer be penned.
+        public bool LoseSheep(int siteIndex)
+        {
+            if (siteIndex < 0 || siteIndex >= sites.Count) return false;
+            var site = sites[siteIndex];
+            if (site.Kind != ErrandGoalKind.Herd || site.Done || site.Lost) return false;
+            site.Lost = true;
+            return true;
+        }
 
         public bool Free(int siteIndex) => CompleteSite(siteIndex, ErrandGoalKind.Free);
 
@@ -500,7 +553,7 @@ namespace AdventurersGuild.Core
         {
             if (siteIndex < 0 || siteIndex >= sites.Count) return false;
             var site = sites[siteIndex];
-            if (site.Kind != expectedKind || site.Done) return false;
+            if (site.Kind != expectedKind || site.Done || site.Lost) return false;
             site.Done = true;
             AddProgress(site.GoalIndex, 1);
             return true;

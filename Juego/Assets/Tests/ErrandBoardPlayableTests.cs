@@ -34,7 +34,7 @@ namespace AdventurersGuild.Core.Tests
             Assert.IsFalse(ErrandBoardTuning.IsPlayableErrand(null));
             Assert.IsFalse(ErrandBoardTuning.IsPlayableErrand(new Mission("Sin encargo", Rank.F, false, 120)));
             Assert.IsFalse(ErrandBoardTuning.IsPlayableErrand(new Mission("Cueva", Rank.F, false, 120) { Errand = caveErrand }));
-            Assert.IsFalse(ErrandBoardTuning.IsPlayableErrand(new Mission("Rango E", Rank.E, false, 200) { Errand = forestErrand }));
+            Assert.IsFalse(ErrandBoardTuning.IsPlayableErrand(new Mission("Rango D", Rank.D, false, 300) { Errand = forestErrand }));
             Assert.IsFalse(ErrandBoardTuning.IsPlayableErrand(new Mission("Mazmorra", Rank.F, true, 250) { Errand = forestErrand }));
             Assert.IsFalse(ErrandBoardTuning.IsPlayableErrand(new Mission("Ascenso", Rank.F, false, 200) { IsAscension = true, Errand = forestErrand }));
             Assert.IsFalse(ErrandBoardTuning.IsPlayableErrand(new Mission("Personal", Rank.F, false, 0) { Personal = true, Errand = forestErrand }));

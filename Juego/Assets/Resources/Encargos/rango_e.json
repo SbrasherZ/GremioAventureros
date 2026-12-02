@@ -1,0 +1,463 @@
+{
+  "Errands": [
+    {
+      "Id": "banda_y_duendes",
+      "Type": "hunt",
+      "Ranks": "E",
+      "Night": false,
+      "Signers": [
+        "guardia_pueblo",
+        "mercader_bren"
+      ],
+      "Needs": [
+        "path"
+      ],
+      "Distances": [
+        "medium",
+        "far"
+      ],
+      "Pay": 1.4,
+      "Enemies": [
+        {
+          "Species": "bandit",
+          "At": "patrol",
+          "Min": 1,
+          "Max": 2
+        },
+        {
+          "Species": "bandit",
+          "At": "camp",
+          "Min": 2,
+          "Max": 2
+        },
+        {
+          "Species": "goblin",
+          "At": "camp",
+          "Min": 4,
+          "Max": 4
+        }
+      ],
+      "Goals": [
+        {
+          "Do": "clear",
+          "Target": "camp"
+        }
+      ],
+      "Titles": [
+        "Bandidos y duendes en el {@path}",
+        "Una banda que no está sola",
+        "El campamento revuelto de {@zone}"
+      ],
+      "Bodies": [
+        "Los bandidos del {@path} les pagan a los duendes para que les cuiden el campamento. Ya no es una banda de tres: vayan preparados y no dejen a nadie en pie.",
+        "La guardia no da abasto. En {@zone} se juntaron bandidos y una partida de duendes con un jefe que pega duro. Desarmen ese campamento entero.",
+        "Cada carro que pasa por {@zone} llega vacío. Los bandidos tienen duendes de guardia y uno de ellos no es como los otros. Limpien el campamento y el camino vuelve a ser nuestro."
+      ]
+    },
+    {
+      "Id": "hierbas_lobos",
+      "Type": "gather",
+      "Ranks": "E",
+      "Night": false,
+      "Signers": [
+        "herbolaria_marta",
+        "nieto_mateo"
+      ],
+      "Needs": [
+        "herbs"
+      ],
+      "Distances": [
+        "medium",
+        "far"
+      ],
+      "Pay": 1.3,
+      "Enemies": [
+        {
+          "Species": "wolf",
+          "At": "patrol",
+          "Min": 3,
+          "Max": 4
+        },
+        {
+          "Species": "wolf",
+          "At": "camp",
+          "Min": 2,
+          "Max": 3
+        }
+      ],
+      "Goals": [
+        {
+          "Do": "bring",
+          "Item": "hierbas",
+          "Min": 9,
+          "Max": 12
+        }
+      ],
+      "Titles": [
+        "Hierbas en tierra de lobos",
+        "La raíz amarga de {@zone}",
+        "Remedio para la fiebre del pueblo"
+      ],
+      "Bodies": [
+        "Media aldea está con fiebre y la única raíz que sirve crece en {@zone}, justo donde caza la manada. Tráiganme {hierbas} y no se separen.",
+        "Necesito {hierbas} para los emplastos de la temporada. Crecen en {@zone}, pero los lobos ya mataron a un perro allá. Junten rápido y vuelvan juntos.",
+        "Mi abuelo dice que los lobos de {@zone} tienen una cabeza que manda. Tengan cuidado con esa y tráiganme {hierbas} antes de que oscurezca."
+      ]
+    },
+    {
+      "Id": "rebano_acosado",
+      "Type": "gather",
+      "Ranks": "E",
+      "Night": false,
+      "Signers": [
+        "familia_ortiz",
+        "molinero_tomas"
+      ],
+      "Needs": [
+        "meadow"
+      ],
+      "Distances": [
+        "medium",
+        "far"
+      ],
+      "Pay": 1.3,
+      "Enemies": [
+        {
+          "Species": "wolf",
+          "At": "patrol",
+          "Min": 3,
+          "Max": 4
+        }
+      ],
+      "Goals": [
+        {
+          "Do": "herd",
+          "Min": 6,
+          "Max": 6
+        }
+      ],
+      "Titles": [
+        "La manada acecha el rebaño",
+        "Ovejas entre colmillos",
+        "Seis ovejas y una manada en {@zone}"
+      ],
+      "Bodies": [
+        "Se me escaparon seis ovejas por {@zone} y la manada ya las olfateó. Llévenlas al corral; si un lobo se les pega a una, la pierden. Peleen cerca del rebaño.",
+        "Los lobos de las {@meadow} ya no esperan la noche. Junten las ovejas en el corral y no dejen que ningún lobo se quede rondando a una.",
+        "Cada oveja que entra viva al corral se paga. Las que agarren los lobos, no. Están sueltas por {@zone}; arreen con cuidado y espanten a la manada."
+      ]
+    },
+    {
+      "Id": "jaulas_custodiadas",
+      "Type": "recover",
+      "Ranks": "E",
+      "Night": false,
+      "Signers": [
+        "carpintero_gaston",
+        "guardia_pueblo"
+      ],
+      "Needs": [
+        "clearing"
+      ],
+      "Distances": [
+        "medium",
+        "far"
+      ],
+      "Pay": 1.5,
+      "Enemies": [
+        {
+          "Species": "goblin",
+          "At": "patrol",
+          "Min": 1,
+          "Max": 2
+        },
+        {
+          "Species": "goblin",
+          "At": "camp",
+          "Min": 3,
+          "Max": 4
+        }
+      ],
+      "Goals": [
+        {
+          "Do": "free",
+          "Min": 3,
+          "Max": 3
+        }
+      ],
+      "Titles": [
+        "Jaulas con guardia en {@zone}",
+        "Prisioneros de los duendes del {@clearing}",
+        "Los leñadores que no volvieron"
+      ],
+      "Bodies": [
+        "Tres de mis leñadores están enjaulados en el campamento de los duendes de {@zone}. Las jaulas tienen guardia día y noche: vayan por las jaulas, no por la gloria.",
+        "Los duendes del {@clearing} encierran gente y la cuidan con los suyos al lado de las jaulas. Ábranlas todas; cada uno que vuelva a casa vale la paga.",
+        "No volvieron del {@clearing} y vimos humo de campamento. Tienen a los nuestros en jaulas y un grupo entero mirándolas. Sáquenlos de ahí."
+      ]
+    },
+    {
+      "Id": "puente_hostigado",
+      "Type": "gather",
+      "Ranks": "E",
+      "Night": false,
+      "Signers": [
+        "carpintero_gaston",
+        "pescador_lorenzo"
+      ],
+      "Needs": [
+        "bridge"
+      ],
+      "Distances": [
+        "medium",
+        "far"
+      ],
+      "Pay": 1.4,
+      "Enemies": [
+        {
+          "Species": "goblin",
+          "At": "patrol",
+          "Min": 3,
+          "Max": 4
+        }
+      ],
+      "Goals": [
+        {
+          "Do": "repair",
+          "Item": "madera",
+          "Min": 3,
+          "Max": 4
+        }
+      ],
+      "Titles": [
+        "El {@bridge} se cae a pedazos",
+        "Tablones para el puente",
+        "Arreglar el paso bajo acoso"
+      ],
+      "Bodies": [
+        "Los duendes arrancan los tablones del {@bridge} para que nadie cruce. Traigan troncos del bosque y arreglen cada tramo; ellos van a volver a molestar.",
+        "Sin puente no hay pesca ni mercado. Hay un grupo de duendes rondando {@zone}: cubran la obra, junten madera y dejen el paso firme.",
+        "Cada vez que clavo una tabla aparecen los duendes. Necesito gente que arregle el {@bridge} con troncos y que los espante mientras tanto."
+      ]
+    },
+    {
+      "Id": "rastro_incursores",
+      "Type": "hunt",
+      "Ranks": "E",
+      "Night": false,
+      "Signers": [
+        "guardia_pueblo",
+        "familia_ortiz"
+      ],
+      "Needs": [
+        "trees"
+      ],
+      "Distances": [
+        "medium",
+        "far"
+      ],
+      "Pay": 1.5,
+      "Enemies": [
+        {
+          "Species": "goblin",
+          "At": "camp",
+          "Min": 4,
+          "Max": 4
+        }
+      ],
+      "Goals": [
+        {
+          "Do": "track",
+          "Min": 7,
+          "Max": 7
+        },
+        {
+          "Do": "clear",
+          "Target": "camp"
+        }
+      ],
+      "Titles": [
+        "Siete marcas hasta la guarida",
+        "La incursión de los duendes",
+        "Rastro largo por el {@trees}"
+      ],
+      "Bodies": [
+        "Una partida de duendes saqueó tres granjas y se metió en {@zone}. Borran sus huellas, pero no todas. Lean el rastro marca por marca hasta la guarida y terminen con ellos.",
+        "El rastro es largo y se pierde entre los árboles del {@trees}. Sigan cada pista en orden; al final hay un campamento con un jefe que no es cualquier duende.",
+        "Se llevaron gallinas, herramientas y a un perro. Desde la entrada de {@zone} hay marcas para quien sepa mirar. Encuentren la guarida y vacíenla."
+      ]
+    },
+    {
+      "Id": "defensa_granero",
+      "Type": "hunt",
+      "Ranks": "E",
+      "Night": false,
+      "Signers": [
+        "familia_ortiz",
+        "molinero_tomas"
+      ],
+      "Needs": [
+        "farm"
+      ],
+      "Distances": [
+        "near",
+        "medium"
+      ],
+      "Pay": 1.4,
+      "Enemies": [
+        {
+          "Species": "goblin",
+          "At": "patrol",
+          "Min": 3,
+          "Max": 4
+        }
+      ],
+      "Goals": [
+        {
+          "Do": "defend",
+          "Min": 3,
+          "Max": 3
+        }
+      ],
+      "Titles": [
+        "El granero de {@zone} no se entrega",
+        "Tres oleadas sobre las {@farm}",
+        "Aguantar el portón del granero"
+      ],
+      "Bodies": [
+        "Los duendes avisaron que vienen por el grano de las {@farm}, y vienen en tandas. Cuiden el portón, aguanten tres oleadas y ojo con la última, que trae a los más bravos.",
+        "Ya probaron el portón dos noches seguidas. Esta vez vienen con todo. Inicien la defensa cuando estén listos y no dejen que lo tiren.",
+        "Es el grano de todo el invierno. Quédense en el portón de {@zone} y rechacen cada ataque hasta que los duendes se cansen."
+      ]
+    },
+    {
+      "Id": "escolta_bosque",
+      "Type": "recover",
+      "Ranks": "E",
+      "Night": false,
+      "Signers": [
+        "mercader_bren"
+      ],
+      "Needs": [
+        "path",
+        "trees"
+      ],
+      "Distances": [
+        "medium",
+        "far"
+      ],
+      "Pay": 1.4,
+      "Enemies": [
+        {
+          "Species": "bandit",
+          "At": "patrol",
+          "Min": 3,
+          "Max": 4
+        }
+      ],
+      "Goals": [
+        {
+          "Do": "escort",
+          "Min": 1,
+          "Max": 1
+        }
+      ],
+      "Titles": [
+        "Cruzar el {@trees} con la carga",
+        "El carro de sal de la feria",
+        "Escolta por el monte de {@zone}"
+      ],
+      "Bodies": [
+        "Llevo sal para la feria y en el {@trees} me esperan; ya me robaron una vez. Esta banda va derecho al carro, no a ustedes: no me dejen solo.",
+        "Los bandidos de {@zone} saben lo que llevo. Si me emboscan, vienen por mí. Ataquen antes de que lleguen al carro y llegamos todos.",
+        "Mi carro no aguanta otro asalto y yo tampoco. Crucemos el {@trees} juntos; si ven gente entre los árboles, sálganles al cruce."
+      ]
+    },
+    {
+      "Id": "pajar_quemado",
+      "Type": "recover",
+      "Ranks": "E",
+      "Night": false,
+      "Signers": [
+        "familia_ortiz",
+        "guardia_pueblo"
+      ],
+      "Needs": [
+        "farm",
+        "clearing"
+      ],
+      "Distances": [
+        "medium",
+        "far"
+      ],
+      "Pay": 1.35,
+      "Enemies": [
+        {
+          "Species": "wolf",
+          "At": "patrol",
+          "Min": 2,
+          "Max": 3
+        }
+      ],
+      "Goals": [
+        {
+          "Do": "investigate",
+          "Min": 4,
+          "Max": 4
+        }
+      ],
+      "Suspects": [
+        {
+          "Id": "carbonero",
+          "Name": "El carbonero del monte",
+          "Clues": [
+            "Manchas de hollín negro en el poste del portón.",
+            "Pisadas de botas pesadas que vienen del camino.",
+            "Ramas cortadas a hacha que marcan un atajo al monte.",
+            "Carbón desparramado junto a la puerta del pajar."
+          ]
+        },
+        {
+          "Id": "bandidos",
+          "Name": "Los bandidos del camino",
+          "Clues": [
+            "Pisadas de botas pesadas que vienen del camino.",
+            "Olor a aceite de lámpara en la pared quemada.",
+            "Ramas cortadas a hacha que marcan un atajo al monte.",
+            "Una cuerda de cáñamo cortada a cuchillo, atada a la cerca."
+          ]
+        },
+        {
+          "Id": "aprendiz",
+          "Name": "El aprendiz del herrero",
+          "Clues": [
+            "Manchas de hollín negro en el poste del portón.",
+            "Una yesca y un pedernal caídos entre la paja.",
+            "Olor a aceite de lámpara en la pared quemada.",
+            "Carbón desparramado junto a la puerta del pajar."
+          ]
+        },
+        {
+          "Id": "duende",
+          "Name": "Un duende del claro",
+          "Clues": [
+            "Una yesca y un pedernal caídos entre la paja.",
+            "Huellas de pies descalzos con los dedos torcidos.",
+            "Una cuerda de cáñamo cortada a cuchillo, atada a la cerca.",
+            "Restos de comida cruda mordisqueada al lado del pajar."
+          ]
+        }
+      ],
+      "Titles": [
+        "¿Quién quemó el pajar de {@zone}?",
+        "Fuego en las {@farm}",
+        "Cenizas y sospechosos en el {@clearing}"
+      ],
+      "Bodies": [
+        "Anoche se quemó el pajar de las {@farm} y en el pueblo hay cuatro nombres en boca de todos. Cada pista sola señala a más de uno: júntenlas todas antes de acusar.",
+        "No quiero colgarle la culpa al primero que pase. Revisen lo que quedó en {@zone}, comparen las pistas y díganme quién fue.",
+        "Alrededor del {@clearing} quedaron rastros de varios. Algunas pistas les calzan a dos o tres; solo todas juntas apuntan a uno. Examinen todo y señalen al culpable."
+      ]
+    }
+  ]
+}

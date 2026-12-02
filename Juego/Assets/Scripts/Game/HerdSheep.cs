@@ -19,6 +19,8 @@ public static class HerdTuning
     public const float HerdIdleWaitMax = 4.0f;
     public const float HerdPenRoamRadius = 1.1f;
     public const float HerdTurnSpeed = 8.0f;
+    public const float LostTipDeg = 90.0f;   // a sheep killed by wolves lies on its side
+    public const float LostLiftY = 0.24f;    // keeps the tipped wool body above the ground
 
     public const float CorralSize = 6.0f;
     public const float CorralHalfSpan = 3.0f;
@@ -47,6 +49,7 @@ public sealed class HerdSheep : MonoBehaviour
 {
     public int SiteIndex { get; private set; }
     public bool Penned { get; private set; }
+    public bool Lost { get; private set; }
 
     ForestMap map;
     Vector3 penCenter;
@@ -116,9 +119,18 @@ public sealed class HerdSheep : MonoBehaviour
         idleWait = NextRange(HerdTuning.HerdIdleWaitMin, HerdTuning.HerdIdleWaitMax);
     }
 
+    // Killed by wolves: falls on its side and stays there; it no longer moves or reaches the pen.
+    public void MarkLost()
+    {
+        if (Lost || Penned) return;
+        Lost = true;
+        transform.SetPositionAndRotation(transform.position + Vector3.up * HerdTuning.LostLiftY,
+            transform.rotation * Quaternion.Euler(0f, 0f, HerdTuning.LostTipDeg));
+    }
+
     void Update()
     {
-        if (map == null) return;
+        if (map == null || Lost) return;
         float dt = Time.deltaTime;
         if (dt <= 0f) return;
 

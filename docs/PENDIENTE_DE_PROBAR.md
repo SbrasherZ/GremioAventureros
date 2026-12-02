@@ -323,3 +323,8 @@ EditMode completo: 856 en verde, 1 omitida (incluye recolección, fundición, ar
 
 - **Cómo probar**: del tablón, «Defensa del molino…», «Lobos contra el aprisco…», «Escolta hasta las granjas…», «Escolta hasta el río…», «¿Quién roba las ovejas…?» o «¿Quién envenenó el pozo…?».
 - **Revisar**: que la defensa arranque con E y las oleadas lleguen al portón; que el mercader espere y siga el camino; que las pistas se lean y la elección de culpable aparezca al final; el pago al acertar y al errar.
+
+## Encargos de rango E (2026-12-02, probados en pruebas; falta jugarlos a mano)
+
+- **Cómo probar**: con el gremio en rango E, del tablón: «Rebaño acosado», «Jaulas custodiadas», «Escolta por el bosque», «Defensa del granero», «Pajar quemado» u otro de rango E.
+- **Revisar**: que la élite se vea y se lea su nombre; que la oveja caiga al morder un lobo y el encargo salga parcial; que la emboscada vaya hacia el mercader; que la última oleada traiga la élite; que con 4 sospechosos se pueda deducir el culpable.
