@@ -14,12 +14,13 @@ namespace AdventurersGuild.Core
     public enum ErrandResult { Completed, Partial, Failed }
     public enum ErrandSpecies { Slime, Goblin, Wolf, Bandit }
     public enum ErrandSpot { Patrol, Camp }
-    public enum ErrandGoalKind { Clear, Bring, Herd, Free, Repair, Track }
+    public enum ErrandGoalKind { Clear, Bring, Herd, Free, Repair, Track, Defend, Escort, Investigate }
 
     public static class ErrandTuning
     {
         public const int BaseReward = 100, NearHours = 3, MediumHours = 6, FarHours = 12, RewardRounding = 10;
         public const int DefaultWeight = 10, MaxZones = 6;
+        public const int InvestigateSuspectCount = 3;
         public const double NearPayFactor = 1.0, MediumPayFactor = 1.3, FarPayFactor = 1.8;
         public const double PartialThreshold = 0.5, ProgressEpsilon = 1e-9, ZoneReuseChance = 0.5;
 
@@ -45,6 +46,7 @@ namespace AdventurersGuild.Core
     public class ErrandGoalDef { public ErrandGoalKind Kind; public ErrandSpot Target; public string Item; public int Min, Max; }
     public class ErrandEnemyGroup { public ErrandSpecies Species; public ErrandSpot Spot; public int Count; }
     public class ErrandGoal { public ErrandGoalKind Kind; public ErrandSpot Spot; public string ItemId; public int Count; }
+    public class ErrandSuspect { public string Id, Name; public IReadOnlyList<string> Clues; }
     public class ErrandOutcome { public ErrandResult Result; public double Progress; public int Pay; }
 
     public class ErrandTemplate
@@ -59,6 +61,7 @@ namespace AdventurersGuild.Core
         public int Weight;
         public IReadOnlyList<ErrandEnemyDef> Enemies;
         public IReadOnlyList<ErrandGoalDef> Goals;
+        public IReadOnlyList<ErrandSuspect> Suspects;
         public bool Allows(Rank rank) => Ranks.Contains(rank);
     }
 
@@ -73,6 +76,7 @@ namespace AdventurersGuild.Core
         public ErrandZone Zone;
         public IReadOnlyList<ErrandEnemyGroup> Enemies;
         public IReadOnlyList<ErrandGoal> Goals;
+        public IReadOnlyList<ErrandSuspect> Suspects;
     }
 
     public static class ErrandRules
@@ -121,6 +125,7 @@ namespace AdventurersGuild.Core
         [DataContract] class PlaceDto { [DataMember] public string Tag; [DataMember] public string Name; }
         [DataContract] class EnemyDto { [DataMember] public string Species; [DataMember] public string At; [DataMember] public int Min; [DataMember] public int Max; }
         [DataContract] class GoalDto { [DataMember] public string Do; [DataMember] public string Target; [DataMember] public string Item; [DataMember] public int Min; [DataMember] public int Max; }
+        [DataContract] class SuspectDto { [DataMember] public string Id; [DataMember] public string Name; [DataMember] public List<string> Clues; }
         [DataContract] class TemplateDto
         {
             [DataMember] public string Id; [DataMember] public string Type; [DataMember] public string Ranks;
@@ -128,6 +133,7 @@ namespace AdventurersGuild.Core
             [DataMember] public List<string> Signers; [DataMember] public List<string> Needs; [DataMember] public List<string> Distances;
             [DataMember] public double? Pay; [DataMember] public int? Weight;
             [DataMember] public List<EnemyDto> Enemies; [DataMember] public List<GoalDto> Goals;
+            [DataMember] public List<SuspectDto> Suspects;
             [DataMember] public List<string> Titles; [DataMember] public List<string> Bodies;
         }
 
@@ -321,6 +327,7 @@ namespace AdventurersGuild.Core
             var repairItems = new HashSet<string>();
             var uniqueVerbKinds = new HashSet<ErrandGoalKind>();
             bool hasCampClear = false, hasTrack = false;
+            ErrandGoalDef investigateGoal = null;
             foreach (var g in t.Goals)
             {
                 if (g == null) throw new ArgumentException($"Errand '{id}' has a null goal entry.");
@@ -355,20 +362,63 @@ namespace AdventurersGuild.Core
                     if (g.Min < 1 || g.Max < g.Min) throw new ArgumentException($"Errand '{id}' has invalid {kind} range {g.Min}..{g.Max}.");
                     if ((kind == ErrandGoalKind.Free || kind == ErrandGoalKind.Track) && !occupiedSpots.Contains(ErrandSpot.Camp))
                         throw new ArgumentException($"Errand '{id}' has a {kind} goal with no enemy group at Camp.");
+                    if (kind == ErrandGoalKind.Defend && !occupiedSpots.Contains(ErrandSpot.Patrol))
+                        throw new ArgumentException($"Errand '{id}' has a Defend goal with no enemy group at Patrol.");
+                    if (kind == ErrandGoalKind.Escort && (g.Min != 1 || g.Max != 1))
+                        throw new ArgumentException($"Errand '{id}' has an Escort goal whose range must be 1..1.");
                     if (kind == ErrandGoalKind.Track) hasTrack = true;
-                    goals.Add(new ErrandGoalDef { Kind = kind, Min = g.Min, Max = g.Max });
+                    var def = new ErrandGoalDef { Kind = kind, Min = g.Min, Max = g.Max };
+                    if (kind == ErrandGoalKind.Investigate) investigateGoal = def;
+                    goals.Add(def);
                 }
             }
             if (hasTrack && !hasCampClear)
                 throw new ArgumentException($"Errand '{id}' has a Track goal without a Clear goal on Camp.");
 
+            var suspects = ParseSuspects(t.Suspects, id, investigateGoal);
+
             return new ErrandTemplate
             {
                 Id = id, Type = type, Ranks = ranks, Night = t.Night, Signers = new List<string>(t.Signers),
                 Needs = CleanTags(t.Needs, id), Distances = distances, Pay = pay, Weight = weight, Enemies = enemies, Goals = goals,
+                Suspects = suspects,
                 Titles = ValidateTexts(t.Titles, id, "titles", bringItems, places),
                 Bodies = ValidateTexts(t.Bodies, id, "bodies", bringItems, places)
             };
+        }
+
+        static List<ErrandSuspect> ParseSuspects(List<SuspectDto> raw, string errandId, ErrandGoalDef investigateGoal)
+        {
+            if (investigateGoal == null)
+            {
+                if (raw != null && raw.Count > 0)
+                    throw new ArgumentException($"Errand '{errandId}' defines Suspects without an Investigate goal.");
+                return new List<ErrandSuspect>(0);
+            }
+
+            if (raw == null || raw.Count != ErrandTuning.InvestigateSuspectCount)
+                throw new ArgumentException($"Errand '{errandId}' with Investigate goal must define {ErrandTuning.InvestigateSuspectCount} suspects.");
+
+            var list = new List<ErrandSuspect>(raw.Count);
+            var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var s in raw)
+            {
+                string sId = RequireUnique(s?.Id, "suspect", ids.Contains);
+                ids.Add(sId);
+                if (string.IsNullOrWhiteSpace(s.Name))
+                    throw new ArgumentException($"Suspect '{sId}' in errand '{errandId}' is missing Name.");
+                if (s.Clues == null || s.Clues.Count < investigateGoal.Max)
+                    throw new ArgumentException($"Suspect '{sId}' in errand '{errandId}' needs at least {investigateGoal.Max} clues.");
+                var clues = new List<string>(s.Clues.Count);
+                foreach (string line in s.Clues)
+                {
+                    if (string.IsNullOrWhiteSpace(line))
+                        throw new ArgumentException($"Suspect '{sId}' in errand '{errandId}' has an empty clue.");
+                    clues.Add(line);
+                }
+                list.Add(new ErrandSuspect { Id = sId, Name = s.Name, Clues = clues });
+            }
+            return list;
         }
 
         static List<string> ValidateTexts(
@@ -505,13 +555,21 @@ namespace AdventurersGuild.Core
                 }
             }
 
+            var suspects = new List<ErrandSuspect>(t.Suspects?.Count ?? 0);
+            if (t.Suspects != null)
+                for (int i = 0; i < t.Suspects.Count; i++)
+                {
+                    var s = t.Suspects[i];
+                    suspects.Add(new ErrandSuspect { Id = s.Id, Name = s.Name, Clues = new List<string>(s.Clues) });
+                }
+
             return new Errand
             {
                 TemplateId = t.Id, Seed = seed, Type = t.Type, Rank = rank, Night = t.Night,
                 Distance = zone.Distance, Zone = zone, MapId = zone.MapId, Biome = map.Biome,
                 SignerId = signer.Id, SignerName = signer.Name,
                 Title = Expand(titleRaw, bringCounts, zone), Body = Expand(bodyRaw, bringCounts, zone),
-                Enemies = enemies, Goals = goals,
+                Enemies = enemies, Goals = goals, Suspects = suspects,
                 Reward = ErrandTuning.RewardFor(rank, zone.Distance, t.Pay),
                 Hours = ErrandTuning.DistanceHours(zone.Distance)
             };

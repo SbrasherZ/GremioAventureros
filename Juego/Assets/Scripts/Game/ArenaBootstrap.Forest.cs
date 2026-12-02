@@ -346,11 +346,22 @@ public sealed partial class ArenaBootstrap
         yardSunBaseColor = dirLight.color;
     }
 
+    static bool HasGoalKind(Errand errand, ErrandGoalKind kind)
+    {
+        if (errand?.Goals == null) return false;
+        for (int i = 0; i < errand.Goals.Count; i++)
+            if (errand.Goals[i] != null && errand.Goals[i].Kind == kind)
+                return true;
+        return false;
+    }
+
     void SpawnForestEnemies(Errand errand, int seed)
     {
         var specs = ErrandEncounters.Specs(errand, seed);
         ForestSpawnedEnemyCount = 0;
         if (specs.Count == 0) return;
+
+        bool deferPatrolToRuntime = HasGoalKind(errand, ErrandGoalKind.Defend) || HasGoalKind(errand, ErrandGoalKind.Escort);
 
         var patrolSpots = ForestMap.SpotsOf(ForestSpotKind.Patrol);
         var campSpots = ForestMap.SpotsOf(ForestSpotKind.Camp);
@@ -359,10 +370,7 @@ public sealed partial class ArenaBootstrap
         var candidatesBySpot = new Dictionary<(int X, int Z), List<Vector3>>();
         var usedBySpot = new Dictionary<(int X, int Z), List<Vector3>>();
         var chamberBySpot = new Dictionary<(int X, int Z), int>();
-        var fireCells = new HashSet<(int X, int Z)>();
-        for (int i = 0; i < ForestMap.Props.Count; i++)
-            if (SiteCatalog.IsFireProp(ForestMap.Props[i].Kind))
-                fireCells.Add((ForestMap.Props[i].X, ForestMap.Props[i].Z));
+        var fireCells = CollectForestFireCells();
 
         List<Vector3> CandidatesFor(ForestSpot spot, out int chamberId)
         {
@@ -442,6 +450,7 @@ public sealed partial class ArenaBootstrap
         for (int i = 0; i < specs.Count; i++)
         {
             var (spec, errandSpot) = specs[i];
+            if (errandSpot == ErrandSpot.Patrol && deferPatrolToRuntime) continue;
             ForestSpot target = errandSpot == ErrandSpot.Patrol
                 ? (patrolSpots.Count > 0 ? patrolSpots[patrolToggle++ % patrolSpots.Count] : (campSpots.Count > 0 ? campSpots[0] : null))
                 : (campSpots.Count > 0 ? campSpots[0] : (patrolSpots.Count > 0 ? patrolSpots[0] : null));
@@ -508,13 +517,15 @@ public sealed partial class ArenaBootstrap
         if (!Player || !Player.Alive) { CancelForestPickup(); return; }
 
         UpdateForestNoiseWolves();
+        UpdateForestDefend();
+        UpdateForestEscort();
 
         float distToEntrance = FlatDistance(Player.transform.position, forestEntranceWorld);
         if (distToEntrance > ErrandRunTuning.ReturnRadiusMetres)
             forestLeftEntrance = true;
 
         var k = Keyboard.current;
-        if (k == null || !Player.InputEnabled || outingState != OutingState.RoomActive)
+        if (k == null || !Player.InputEnabled || outingState != OutingState.RoomActive || investigateAccuseOpen)
         {
             CancelForestPickup();
             if (k == null || !k.eKey.isPressed) { pickupNeedsRelease = false; fellNeedsRelease = false; siteNeedsRelease = false; }
@@ -852,10 +863,7 @@ public sealed partial class ArenaBootstrap
         if (toSpawn <= 0 || !Player) return;
 
         var playerCell = Cave.WorldToCell(Player.transform.position.x, Player.transform.position.z);
-        var fireCells = new HashSet<(int X, int Z)>();
-        for (int i = 0; i < ForestMap.Props.Count; i++)
-            if (SiteCatalog.IsFireProp(ForestMap.Props[i].Kind))
-                fireCells.Add((ForestMap.Props[i].X, ForestMap.Props[i].Z));
+        var fireCells = CollectForestFireCells();
 
         var cells = FellingRules.PickWolfSpawnCells(Cave, (treeX, treeZ), playerCell, toSpawn, wolfRng, fireCells);
         if (cells.Count == 0) return;
@@ -949,6 +957,11 @@ public sealed partial class ArenaBootstrap
     {
         if (!InForestOuting || ForestRun == null || ForestOutcome != null) return;
         CancelForestPickup();
+        if (investigateAccuseOpen)
+        {
+            investigateAccuseOpen = false;
+            if (Player) Player.InputEnabled = false;
+        }
         forestGroupFell = groupFell;
         ForestOutcome = ForestRun.Evaluate(groupFell, expired: false);
         outingState = ForestOutcome.Result == ErrandResult.Failed ? OutingState.Lost : OutingState.Won;
@@ -986,6 +999,54 @@ public sealed partial class ArenaBootstrap
             ? $"Entrada a {dist:0} m"
             : $"{goalAndCarry} · Entrada a {dist:0} m";
         topRightBottom = DrawTopRightLine(progressText, w, s, topRightBottom + Mathf.Round(4f * s));
+
+        if (defendSiteIndex >= 0)
+        {
+            int hpCur = Mathf.CeilToInt(defendPointHealth);
+            int hpMax = Mathf.CeilToInt(ErrandSiteTuning.DefendPointHealth);
+            string status = defendLost ? $"Portón caído ({hpCur}/{hpMax})" : $"Portón: {hpCur}/{hpMax}";
+            topRightBottom = DrawTopRightLine(status, w, s, topRightBottom + Mathf.Round(4f * s));
+            float barW = Mathf.Round(170f * s), barH = Mathf.Round(10f * s);
+            var barRect = new Rect(w - barW - Mathf.Round(10f * s), topRightBottom + Mathf.Round(3f * s), barW, barH);
+            float ratio = Mathf.Clamp01(defendPointHealth / ErrandSiteTuning.DefendPointHealth);
+            shownBars[DefendHpBarId] = ratio;
+            DrawFancyBar(barRect, DefendHpBarId, ratio, ErrandSiteTuning.DefendBarColor, $"{hpCur}/{hpMax}", ticks: false, isHealth: true);
+            topRightBottom = barRect.yMax;
+        }
+        else
+        {
+            shownBars.Remove(DefendHpBarId);
+        }
+
+        if (forestSiteVisuals != null && forestSiteVisuals.HasEscort)
+        {
+            int hpCur = Mathf.CeilToInt(escortHealth);
+            int hpMax = Mathf.CeilToInt(ErrandSiteTuning.EscortHealth);
+            string status = escortLost ? "Mercader caído" : $"Salud mercader: {hpCur}/{hpMax}";
+            topRightBottom = DrawTopRightLine(status, w, s, topRightBottom + Mathf.Round(4f * s));
+            float barW = Mathf.Round(170f * s), barH = Mathf.Round(10f * s);
+            var barRect = new Rect(w - barW - Mathf.Round(10f * s), topRightBottom + Mathf.Round(3f * s), barW, barH);
+            float ratio = Mathf.Clamp01(escortHealth / ErrandSiteTuning.EscortHealth);
+            shownBars[EscortHpBarId] = ratio;
+            DrawFancyBar(barRect, EscortHpBarId, ratio, HealthGreen, $"{hpCur}/{hpMax}", ticks: false, isHealth: true);
+            topRightBottom = barRect.yMax;
+        }
+        else
+        {
+            shownBars.Remove(EscortHpBarId);
+        }
+
+        if (investigateClueLog.Count > 0)
+        {
+            string logText = "Pistas:\n" + string.Join("\n", investigateClueLog);
+            topRightBottom = DrawTopRightLine(logText, w, s, topRightBottom + Mathf.Round(4f * s));
+        }
+
+        if (investigateAccuseOpen)
+        {
+            DrawInvestigateAccusePanel(w, h, s);
+            return;
+        }
 
         if (outingState != OutingState.RoomActive || ForestOutcome != null || IsTakingPickup || IsInteractingWithSite || IsFelling) return;
 
@@ -1210,6 +1271,12 @@ public sealed partial class ArenaBootstrap
                 return "Tramos reparados";
             case ErrandGoalKind.Track:
                 return "Rastros";
+            case ErrandGoalKind.Defend:
+                return "Oleadas";
+            case ErrandGoalKind.Escort:
+                return "Mercader llega";
+            case ErrandGoalKind.Investigate:
+                return "Pistas";
             default:
             {
                 var obj = GetErrandLibrary().FindObject(goal.ItemId);

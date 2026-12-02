@@ -10,13 +10,14 @@ namespace AdventurersGuild.Core
         public const int BanditLevel = 3, BanditPericia = 25;
         public const int GatherUnitsPerSpot = 3, DefaultUnitsPerSpot = 1;
         public const float PickupHoldSeconds = 2.5f, ReturnRadiusMetres = 4f;
-        public const int TrackClueMinSpacing = 6, MinHerdEntranceDistance = 15, CampFallbackRadius = 8, NoGoalIndex = -1;
+        public const int TrackClueMinSpacing = 6, InvestigateClueMinSpacing = 6, MinHerdEntranceDistance = 15, EscortStartSearchRadius = 4, CampFallbackRadius = 8, NoGoalIndex = -1;
+        public const int CulpritSeedSalt = 0x51A73B;
     }
 
     // Party scaling and cloning for an errand before building enemies and tracking progress.
     public static class ErrandRunRules
     {
-        // Deep-copies an Errand (including Zone, Enemies and Goals) so ScaleToParty never mutates the saved board mission.
+        // Deep-copies an Errand (including Zone, Enemies, Goals and Suspects) so ScaleToParty never mutates the saved board mission.
         public static Errand Copy(Errand source)
         {
             if (source == null) return null;
@@ -49,6 +50,15 @@ namespace AdventurersGuild.Core
                         goalsCopy.Add(new ErrandGoal { Kind = g.Kind, Spot = g.Spot, ItemId = g.ItemId, Count = g.Count });
                 }
 
+            var suspectsCopy = new List<ErrandSuspect>(source.Suspects?.Count ?? 0);
+            if (source.Suspects != null)
+                for (int i = 0; i < source.Suspects.Count; i++)
+                {
+                    var s = source.Suspects[i];
+                    if (s != null)
+                        suspectsCopy.Add(new ErrandSuspect { Id = s.Id, Name = s.Name, Clues = s.Clues != null ? new List<string>(s.Clues) : new List<string>(0) });
+                }
+
             return new Errand
             {
                 TemplateId = source.TemplateId,
@@ -68,6 +78,7 @@ namespace AdventurersGuild.Core
                 Zone = zoneCopy,
                 Enemies = enemiesCopy,
                 Goals = goalsCopy,
+                Suspects = suspectsCopy,
             };
         }
 
@@ -159,6 +170,27 @@ namespace AdventurersGuild.Core
             ForestSpotKind.Bridge, ForestSpotKind.Farm, ForestSpotKind.Clearing, ForestSpotKind.Item,
             ForestSpotKind.Wood, ForestSpotKind.Herb, ForestSpotKind.Stone, ForestSpotKind.Patrol
         };
+        static readonly ForestSpotKind[] DefendTiers =
+        {
+            ForestSpotKind.Clearing, ForestSpotKind.Farm, ForestSpotKind.Item,
+            ForestSpotKind.Wood, ForestSpotKind.Herb, ForestSpotKind.Stone, ForestSpotKind.Patrol, ForestSpotKind.Entrance
+        };
+        static readonly ForestSpotKind[] EscortDestTiers =
+        {
+            ForestSpotKind.Item, ForestSpotKind.Clearing, ForestSpotKind.Farm
+        };
+        static readonly ForestSpotKind[] EscortFallbackTiers =
+        {
+            ForestSpotKind.Wood, ForestSpotKind.Herb, ForestSpotKind.Stone, ForestSpotKind.Patrol, ForestSpotKind.Bridge
+        };
+        static readonly ForestSpotKind[] InvestigateTiers =
+        {
+            ForestSpotKind.Item, ForestSpotKind.Clearing, ForestSpotKind.Farm, ForestSpotKind.Patrol
+        };
+        static readonly ForestSpotKind[] InvestigateFallbackTiers =
+        {
+            ForestSpotKind.Wood, ForestSpotKind.Herb, ForestSpotKind.Stone, ForestSpotKind.Bridge
+        };
         static readonly ForestSpotKind[] TrackPrimaryTiers =
         {
             ForestSpotKind.Patrol, ForestSpotKind.Item, ForestSpotKind.Clearing
@@ -173,12 +205,32 @@ namespace AdventurersGuild.Core
         readonly Dictionary<string, int> extraGathered = new Dictionary<string, int>(StringComparer.Ordinal);
         readonly Dictionary<string, int> spent = new Dictionary<string, int>(StringComparer.Ordinal);
         readonly int[] done;
+        readonly ErrandSuspect culpritSuspect;
+        bool accused;
 
         public Errand Errand { get; }
         public ForestMap Map { get; }
         public IReadOnlyList<ErrandPickup> Pickups => pickups;
         public IReadOnlyList<ErrandSite> Sites => sites;
         public (int X, int Z)? PenCell { get; }
+        public string Culprit => culpritSuspect?.Id;
+        public bool HasAccused => accused;
+        public bool AccusedCorrectly { get; private set; }
+        public int WavesLeft
+        {
+            get
+            {
+                if (Errand.Goals == null) return 0;
+                int left = 0;
+                for (int i = 0; i < Errand.Goals.Count; i++)
+                {
+                    var g = Errand.Goals[i];
+                    if (g != null && g.Kind == ErrandGoalKind.Defend)
+                        left += Math.Max(0, g.Count - done[i]);
+                }
+                return left;
+            }
+        }
         public int NextClue
         {
             get
@@ -201,6 +253,11 @@ namespace AdventurersGuild.Core
             Map = map ?? throw new ArgumentNullException(nameof(map));
             int goalCount = errand.Goals?.Count ?? 0;
             done = new int[goalCount];
+            if (errand.Suspects != null && errand.Suspects.Count > 0)
+            {
+                int idx = new Random(unchecked(errand.Seed ^ ErrandRunTuning.CulpritSeedSalt)).Next(errand.Suspects.Count);
+                culpritSuspect = errand.Suspects[idx];
+            }
             if (goalCount == 0) return;
 
             var rng = new Random(seed);
@@ -244,6 +301,15 @@ namespace AdventurersGuild.Core
                     case ErrandGoalKind.Track:
                         PlaceTrackSites(g, goal.Count, map, rng, usedCells, camp);
                         break;
+                    case ErrandGoalKind.Defend:
+                        AddSitesFromTiers(g, 1, ErrandGoalKind.Defend, map, rng, usedCells, DefendTiers, preferAwayFromEntrance: false);
+                        break;
+                    case ErrandGoalKind.Escort:
+                        PlaceEscortSites(g, map, rng, usedCells, camp);
+                        break;
+                    case ErrandGoalKind.Investigate:
+                        PlaceInvestigateSites(g, goal.Count, map, rng, usedCells);
+                        break;
                 }
             }
         }
@@ -262,6 +328,84 @@ namespace AdventurersGuild.Core
 
         public bool Find(int siteIndex) =>
             siteIndex >= 0 && siteIndex < sites.Count && sites[siteIndex].Order == NextClue && CompleteSite(siteIndex, ErrandGoalKind.Track);
+
+        public bool WaveCleared()
+        {
+            int goalIdx = FindGoalIndex(ErrandGoalKind.Defend);
+            if (goalIdx < 0 || done[goalIdx] >= Errand.Goals[goalIdx].Count) return false;
+            AddProgress(goalIdx, 1);
+            if (done[goalIdx] >= Errand.Goals[goalIdx].Count)
+            {
+                for (int i = 0; i < sites.Count; i++)
+                    if (sites[i].Kind == ErrandGoalKind.Defend && sites[i].GoalIndex == goalIdx)
+                        sites[i].Done = true;
+            }
+            return true;
+        }
+
+        public bool Arrived()
+        {
+            int goalIdx = FindGoalIndex(ErrandGoalKind.Escort);
+            if (goalIdx < 0 || done[goalIdx] >= Errand.Goals[goalIdx].Count) return false;
+            AddProgress(goalIdx, 1);
+            for (int i = 0; i < sites.Count; i++)
+                if (sites[i].Kind == ErrandGoalKind.Escort && sites[i].GoalIndex == goalIdx)
+                    sites[i].Done = true;
+            return true;
+        }
+
+        public string Examine(int siteIndex)
+        {
+            if (siteIndex < 0 || siteIndex >= sites.Count) return null;
+            var site = sites[siteIndex];
+            if (site.Kind != ErrandGoalKind.Investigate || site.Done) return null;
+            site.Done = true;
+
+            if (site.GoalIndex >= 0 && site.GoalIndex < Errand.Goals.Count)
+            {
+                int cap = Math.Max(0, Errand.Goals[site.GoalIndex].Count - 1);
+                if (done[site.GoalIndex] < cap) done[site.GoalIndex] = Math.Min(cap, done[site.GoalIndex] + 1);
+            }
+
+            if (culpritSuspect?.Clues == null || culpritSuspect.Clues.Count == 0) return "";
+            int clueIdx = Math.Abs(site.Order) % culpritSuspect.Clues.Count;
+            return culpritSuspect.Clues[clueIdx];
+        }
+
+        public bool AllCluesExamined()
+        {
+            int goalIdx = FindGoalIndex(ErrandGoalKind.Investigate);
+            if (goalIdx < 0) return false;
+            bool anySite = false;
+            for (int i = 0; i < sites.Count; i++)
+            {
+                var s = sites[i];
+                if (s.Kind == ErrandGoalKind.Investigate && s.GoalIndex == goalIdx)
+                {
+                    anySite = true;
+                    if (!s.Done) return false;
+                }
+            }
+            return anySite;
+        }
+
+        public bool Accuse(string suspectId)
+        {
+            int goalIdx = FindGoalIndex(ErrandGoalKind.Investigate);
+            if (goalIdx < 0 || accused || !AllCluesExamined() || string.IsNullOrWhiteSpace(suspectId) || culpritSuspect == null)
+                return false;
+
+            accused = true;
+            if (!Eq(suspectId, culpritSuspect.Id))
+            {
+                AccusedCorrectly = false;
+                return false;
+            }
+
+            AccusedCorrectly = true;
+            done[goalIdx] = Errand.Goals[goalIdx].Count;
+            return true;
+        }
 
         public int Carried(string itemId)
         {
@@ -341,6 +485,15 @@ namespace AdventurersGuild.Core
                 totals[pair.Key] = (totals.TryGetValue(pair.Key, out int had) ? had : 0) + pair.Value;
             }
             return totals;
+        }
+
+        int FindGoalIndex(ErrandGoalKind kind)
+        {
+            if (Errand.Goals == null) return -1;
+            for (int i = 0; i < Errand.Goals.Count; i++)
+                if (Errand.Goals[i] != null && Errand.Goals[i].Kind == kind)
+                    return i;
+            return -1;
         }
 
         bool CompleteSite(int siteIndex, ErrandGoalKind expectedKind)
@@ -508,11 +661,165 @@ namespace AdventurersGuild.Core
             }
         }
 
+        void PlaceEscortSites(int goalIndex, ForestMap map, Random rng, HashSet<(int X, int Z)> usedCells, ForestSpot camp)
+        {
+            if (!TryGetEntranceCell(map, out int entX, out int entZ)) return;
+
+            var nav = map.Nav;
+            CaveFlow flow = nav != null ? new CaveFlow(nav, entX, entZ, nav.Width * nav.Height) : null;
+            int campChamber = -1;
+            if (TryGetCampCell(map, camp, out int cx, out int cz) && nav != null && nav.ChamberGrid != null)
+                campChamber = nav.ChamberAt(cx, cz);
+            if (campChamber < 0 && nav != null && nav.CoreChamberId >= 0 && nav.Chambers.Count > nav.CoreChamberId)
+                campChamber = nav.CoreChamberId;
+
+            bool OutsideCamp(ForestSpot s) =>
+                campChamber < 0 || nav == null || nav.ChamberGrid == null || nav.ChamberAt(s.X, s.Z) != campChamber;
+
+            var seen = new HashSet<(int X, int Z)>();
+            var primary = CollectUnused(map, EscortDestTiers, usedCells, seen);
+            var candidates = primary.FindAll(OutsideCamp);
+            if (candidates.Count == 0) candidates = primary;
+            if (candidates.Count == 0)
+            {
+                var fallback = CollectUnused(map, EscortFallbackTiers, usedCells, seen);
+                candidates = fallback.FindAll(OutsideCamp);
+                if (candidates.Count == 0) candidates = fallback;
+            }
+
+            (int X, int Z)? dest = null;
+            if (candidates.Count > 0)
+            {
+                Shuffle(candidates, rng);
+                int bestScore = int.MinValue;
+                int bestDistSq = -1;
+                for (int i = 0; i < candidates.Count; i++)
+                {
+                    var c = candidates[i];
+                    int pathDist = flow != null ? flow.DistanceAt(c.X, c.Z) : -1;
+                    int d2 = DistSq(c.X, c.Z, entX, entZ);
+                    if (pathDist > bestScore || (pathDist == bestScore && d2 > bestDistSq))
+                    {
+                        bestScore = pathDist;
+                        bestDistSq = d2;
+                        dest = (c.X, c.Z);
+                    }
+                }
+            }
+            else if (nav != null)
+            {
+                int bestDistSq = -1;
+                for (int z = 0; z < nav.Height; z++)
+                    for (int x = 0; x < nav.Width; x++)
+                    {
+                        if (!nav.Walkable(x, z) || usedCells.Contains((x, z))) continue;
+                        if (campChamber >= 0 && nav.ChamberGrid != null && nav.ChamberAt(x, z) == campChamber) continue;
+                        int d2 = DistSq(x, z, entX, entZ);
+                        if (d2 > bestDistSq) { bestDistSq = d2; dest = (x, z); }
+                    }
+            }
+
+            var start = FindEscortStartCell(map, entX, entZ, usedCells, dest);
+            usedCells.Add(start);
+            sites.Add(new ErrandSite { Position = start, Kind = ErrandGoalKind.Escort, GoalIndex = goalIndex, Order = 0 });
+
+            if (dest.HasValue && dest.Value != start)
+            {
+                usedCells.Add(dest.Value);
+                sites.Add(new ErrandSite { Position = dest.Value, Kind = ErrandGoalKind.Escort, GoalIndex = goalIndex, Order = 1 });
+            }
+        }
+
+        static (int X, int Z) FindEscortStartCell(ForestMap map, int entX, int entZ, HashSet<(int X, int Z)> usedCells, (int X, int Z)? dest)
+        {
+            var nav = map.Nav;
+            if (nav == null) return (entX, entZ);
+            if (!usedCells.Contains((entX, entZ)) && (!dest.HasValue || dest.Value != (entX, entZ)))
+            {
+                int r = ErrandRunTuning.EscortStartSearchRadius;
+                int bestSq = int.MaxValue;
+                (int X, int Z)? best = null;
+                for (int dz = -r; dz <= r; dz++)
+                    for (int dx = -r; dx <= r; dx++)
+                    {
+                        int x = entX + dx, z = entZ + dz;
+                        int d2 = dx * dx + dz * dz;
+                        if (d2 == 0 || !nav.Walkable(x, z) || usedCells.Contains((x, z))) continue;
+                        if (dest.HasValue && dest.Value == (x, z)) continue;
+                        if (d2 < bestSq) { bestSq = d2; best = (x, z); }
+                    }
+                if (best.HasValue) return best.Value;
+                return (entX, entZ);
+            }
+
+            int maxR = Math.Max(nav.Width, nav.Height);
+            int minDistSq = int.MaxValue;
+            (int X, int Z) fallbackStart = (entX, entZ);
+            for (int z = 0; z < nav.Height; z++)
+                for (int x = 0; x < nav.Width; x++)
+                {
+                    if (!nav.Walkable(x, z) || usedCells.Contains((x, z))) continue;
+                    if (dest.HasValue && dest.Value == (x, z)) continue;
+                    int d2 = DistSq(x, z, entX, entZ);
+                    if (d2 < minDistSq && d2 <= maxR * maxR) { minDistSq = d2; fallbackStart = (x, z); }
+                }
+            return fallbackStart;
+        }
+
+        void PlaceInvestigateSites(int goalIndex, int count, ForestMap map, Random rng, HashSet<(int X, int Z)> usedCells)
+        {
+            var seen = new HashSet<(int X, int Z)>();
+            var primary = CollectUnused(map, InvestigateTiers, usedCells, seen);
+            Shuffle(primary, rng);
+
+            var chosen = new List<ForestSpot>(count);
+            var picked = new bool[primary.Count];
+            int minSq = ErrandRunTuning.InvestigateClueMinSpacing * ErrandRunTuning.InvestigateClueMinSpacing;
+
+            for (int i = 0; i < primary.Count && chosen.Count < count; i++)
+            {
+                var s = primary[i];
+                bool farFromAll = true;
+                for (int j = 0; j < chosen.Count; j++)
+                    if (DistSq(s.X, s.Z, chosen[j].X, chosen[j].Z) < minSq) { farFromAll = false; break; }
+                if (farFromAll) { chosen.Add(s); picked[i] = true; }
+            }
+            for (int i = 0; i < primary.Count && chosen.Count < count; i++)
+                if (!picked[i]) chosen.Add(primary[i]);
+
+            if (chosen.Count < count)
+            {
+                var fallback = CollectUnused(map, InvestigateFallbackTiers, usedCells, seen);
+                Shuffle(fallback, rng);
+                for (int i = 0; i < fallback.Count && chosen.Count < count; i++) chosen.Add(fallback[i]);
+            }
+
+            if (chosen.Count < count && map.Nav != null)
+            {
+                var nav = map.Nav;
+                var extra = new List<ForestSpot>();
+                for (int z = 0; z < nav.Height; z++)
+                    for (int x = 0; x < nav.Width; x++)
+                    {
+                        var cell = (x, z);
+                        if (nav.Walkable(x, z) && !usedCells.Contains(cell) && seen.Add(cell))
+                            extra.Add(new ForestSpot { X = x, Z = z });
+                    }
+                Shuffle(extra, rng);
+                for (int i = 0; i < extra.Count && chosen.Count < count; i++) chosen.Add(extra[i]);
+            }
+
+            for (int i = 0; i < chosen.Count; i++)
+            {
+                var s = chosen[i];
+                usedCells.Add((s.X, s.Z));
+                sites.Add(new ErrandSite { Position = (s.X, s.Z), Kind = ErrandGoalKind.Investigate, GoalIndex = goalIndex, Order = i });
+            }
+        }
+
         static (int X, int Z)? ResolvePenCell(ForestMap map)
         {
-            var farms = UnusedSpots(map, ForestSpotKind.Farm, null);
-            if (farms.Count > 0) return (farms[0].X, farms[0].Z);
-
+            // Clearings first: a Farm spot is a sown field with its own fence, and a corral on top of it looked wrong.
             bool hasEnt = TryGetEntranceCell(map, out int entX, out int entZ);
             var clearings = UnusedSpots(map, ForestSpotKind.Clearing, null);
             if (clearings.Count > 0)
@@ -529,6 +836,9 @@ namespace AdventurersGuild.Core
                 }
                 return (best.X, best.Z);
             }
+
+            var farms = UnusedSpots(map, ForestSpotKind.Farm, null);
+            if (farms.Count > 0) return (farms[0].X, farms[0].Z);
 
             return hasEnt ? ((int X, int Z)?)(entX, entZ) : null;
         }

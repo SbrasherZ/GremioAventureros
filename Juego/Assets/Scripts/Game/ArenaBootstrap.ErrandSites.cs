@@ -4,14 +4,18 @@ using AdventurersGuild.Core;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
-// Scene integration and interaction loop for Herd, Free, Repair, and Track errand sites in forest and meadow outings.
+// Scene integration and interaction loop for Herd, Free, Repair, Track, Defend, Escort, and Investigate errand sites.
 public sealed partial class ArenaBootstrap
 {
     const string SiteBarId = "player.site";
+    const string DefendHpBarId = "forest.defend.hp";
+    const string EscortHpBarId = "forest.escort.hp";
     const string NeedRepairMaterialLine = "Necesitás un tronco de madera para reparar esta cerca";
     const string AlertFreeLine = "En alerta: no podés liberar";
     const string AlertRepairLine = "En alerta: no podés reparar";
     const string AlertTrackLine = "En alerta: no podés examinar";
+    const string AlertDefendLine = "En alerta: no podés iniciar la defensa";
+    const string AlertInvestigateLine = "En alerta: no podés investigar";
 
     public static void LoadOutingForTest(string title) => SceneSwitch.Load(SceneName, Boot, title, "Preparando el encargo…");
 
@@ -19,6 +23,16 @@ public sealed partial class ArenaBootstrap
     public float SiteHoldProgress => activeSiteIndex >= 0 && siteHoldDuration > 0f ? Mathf.Clamp01(siteHoldTime / siteHoldDuration) : 0f;
     public float SiteHoldRemainingSeconds => activeSiteIndex >= 0 ? Mathf.Max(0f, siteHoldDuration - siteHoldTime) : 0f;
     public ErrandSiteVisuals ForestSiteVisualsForTest => forestSiteVisuals;
+
+    public bool IsDefendStarted => defendStarted;
+    public bool IsDefendLost => defendLost;
+    public float DefendHealth => defendPointHealth;
+    public int DefendSpawnedWaveCount => defendSpawnedWaves;
+    public float EscortHealth => escortHealth;
+    public bool IsEscortLost => escortLost;
+    public bool IsEscortArrived => escortArrived;
+    public bool IsInvestigateAccuseOpen => investigateAccuseOpen;
+    public IReadOnlyList<string> InvestigateClueLog => investigateClueLog;
 
     ErrandSiteVisuals forestSiteVisuals;
     int activeSiteIndex = -1;
@@ -28,6 +42,28 @@ public sealed partial class ArenaBootstrap
     bool siteNeedsRelease;
     int pennedSheepVisualCount;
 
+    // Defend runtime state
+    bool defendStarted;
+    bool defendLost;
+    int defendSiteIndex = -1;
+    Vector3 defendSiteWorld;
+    float defendPointHealth = ErrandSiteTuning.DefendPointHealth;
+    int defendSpawnedWaves;
+    int defendTotalWaves;
+    float defendNextWaveAt;
+    readonly List<List<ArenaEnemy>> defendPendingWaves = new List<List<ArenaEnemy>>();
+
+    // Escort runtime state
+    float escortHealth = ErrandSiteTuning.EscortHealth;
+    bool escortLost;
+    bool escortArrived;
+    readonly List<ArenaEnemy> escortAmbushEnemies = new List<ArenaEnemy>();
+
+    // Investigate runtime state
+    readonly List<string> investigateClueLog = new List<string>();
+    bool investigateAccuseOpen;
+    bool investigateInputBefore = true;
+
     void ClearErrandSitesState()
     {
         forestSiteVisuals = null;
@@ -36,6 +72,25 @@ public sealed partial class ArenaBootstrap
         siteHoldDuration = 0f;
         siteNeedsRelease = false;
         pennedSheepVisualCount = 0;
+
+        defendStarted = false;
+        defendLost = false;
+        defendSiteIndex = -1;
+        defendSiteWorld = Vector3.zero;
+        defendPointHealth = ErrandSiteTuning.DefendPointHealth;
+        defendSpawnedWaves = 0;
+        defendTotalWaves = 0;
+        defendNextWaveAt = 0f;
+        defendPendingWaves.Clear();
+
+        escortHealth = ErrandSiteTuning.EscortHealth;
+        escortLost = false;
+        escortArrived = false;
+        escortAmbushEnemies.Clear();
+
+        investigateClueLog.Clear();
+        investigateAccuseOpen = false;
+        investigateInputBefore = true;
     }
 
     void InitErrandSites()
@@ -43,7 +98,40 @@ public sealed partial class ArenaBootstrap
         forestSiteVisuals = forestRoot ? forestRoot.GetComponentInChildren<ErrandSiteVisuals>(true) : null;
         pennedSheepVisualCount = 0;
         if (forestSiteVisuals != null)
+        {
             forestSiteVisuals.BindRuntime(Player ? Player.transform : null, forestEntranceWorld, OnSheepPennedFromScene);
+            if (forestSiteVisuals.HasEscort)
+            {
+                escortHealth = ErrandSiteTuning.EscortHealth;
+                escortLost = false;
+                escortArrived = false;
+                forestSiteVisuals.BindEscortCallbacks(HasEnemyNearEscort, OnEscortMidpointAmbush, OnEscortArrivedFromScene);
+            }
+        }
+
+        if (ForestRun?.Errand?.Goals != null && ForestRun?.Sites != null)
+        {
+            for (int g = 0; g < ForestRun.Errand.Goals.Count; g++)
+            {
+                var goal = ForestRun.Errand.Goals[g];
+                if (goal != null && goal.Kind == ErrandGoalKind.Defend)
+                {
+                    defendTotalWaves = goal.Count;
+                    defendPointHealth = ErrandSiteTuning.DefendPointHealth;
+                    for (int s = 0; s < ForestRun.Sites.Count; s++)
+                    {
+                        if (ForestRun.Sites[s].Kind == ErrandGoalKind.Defend)
+                        {
+                            defendSiteIndex = s;
+                            var (wx, wz) = Cave.CellToWorld(ForestRun.Sites[s].Position.X, ForestRun.Sites[s].Position.Z);
+                            defendSiteWorld = OnGround(wx, wz);
+                            break;
+                        }
+                    }
+                    break;
+                }
+            }
+        }
     }
 
     Vector3 OnSheepPennedFromScene(int siteIndex)
@@ -72,6 +160,8 @@ public sealed partial class ArenaBootstrap
             ErrandGoalKind.Free => true,
             ErrandGoalKind.Repair => true,
             ErrandGoalKind.Track => site.Order == ForestRun.NextClue,
+            ErrandGoalKind.Defend => !defendStarted && !defendLost,
+            ErrandGoalKind.Investigate => true,
             _ => false,
         };
     }
@@ -247,9 +337,437 @@ public sealed partial class ArenaBootstrap
                 CancelForestSiteHold(requireRelease: true);
                 return true;
             }
+            case ErrandGoalKind.Defend:
+            {
+                if (defendStarted || defendLost) return false;
+                StartForestDefense(siteIndex, siteWorld);
+                CancelForestSiteHold(requireRelease: true);
+                return true;
+            }
+            case ErrandGoalKind.Escort:
+            {
+                if (escortLost || escortArrived) return false;
+                forestSiteVisuals?.CompleteEscortForTest();
+                OnEscortArrivedFromScene();
+                CancelForestSiteHold(requireRelease: true);
+                return escortArrived;
+            }
+            case ErrandGoalKind.Investigate:
+            {
+                string clue = ForestRun.Examine(siteIndex);
+                if (clue == null) return false;
+                GameAudio.Play(Snd.Pickup);
+                forestSiteVisuals?.ApplyInvestigateVisual(siteIndex);
+                if (!string.IsNullOrWhiteSpace(clue))
+                {
+                    investigateClueLog.Add(clue);
+                    Note(clue);
+                }
+                Floating(siteWorld + Vector3.up * 0.8f, "Pista anotada", ErrandSiteTuning.InvestigateBarColor);
+                CancelForestSiteHold(requireRelease: true);
+                if (ForestRun.AllCluesExamined() && !ForestRun.HasAccused && ForestRun.Errand?.Suspects != null && ForestRun.Errand.Suspects.Count > 0)
+                    OpenInvestigateAccusePanel();
+                return true;
+            }
             default:
                 return false;
         }
+    }
+
+    // ---------- Defend wave defense runtime ----------
+
+    void StartForestDefense(int siteIndex, Vector3 siteWorld)
+    {
+        defendStarted = true;
+        defendLost = false;
+        defendSiteIndex = siteIndex;
+        defendSiteWorld = siteWorld;
+        defendPointHealth = ErrandSiteTuning.DefendPointHealth;
+        defendSpawnedWaves = 0;
+        GameAudio.Play(Snd.Pickup);
+        SpawnNextDefendWave();
+        Floating(siteWorld + Vector3.up * 1.4f, "¡Defensa iniciada!", ErrandSiteTuning.DefendBarColor);
+    }
+
+    void SpawnNextDefendWave()
+    {
+        if (defendLost || Cave == null || ForestRun?.Errand == null || defendSpawnedWaves >= defendTotalWaves) return;
+
+        int waveNum = defendSpawnedWaves + 1;
+        int waveSeed = unchecked((ActiveOuting?.Seed ?? 1) + waveNum * 7919);
+        var specs = ErrandEncounters.Specs(ForestRun.Errand, waveSeed);
+        var patrolSpecs = new List<EnemySpec>();
+        for (int i = 0; i < specs.Count; i++)
+            if (specs[i].Spot == ErrandSpot.Patrol)
+                patrolSpecs.Add(specs[i].Spec);
+
+        if (patrolSpecs.Count == 0)
+        {
+            defendSpawnedWaves++;
+            defendNextWaveAt = Time.time + ErrandSiteTuning.DefendWaveGapSeconds;
+            return;
+        }
+
+        var site = ForestRun.Sites[defendSiteIndex];
+        var flow = new CaveFlow(Cave, site.Position.X, site.Position.Z, Cave.Width * Cave.Height);
+        var fireCells = CollectForestFireCells();
+        var hiddenCandidates = new List<Vector3>();
+        var farCandidates = new List<Vector3>();
+        var fallbackCells = new List<(Vector3 Pos, float Dist)>();
+        float minDist = ErrandSiteTuning.DefendMinWaveSpawnDistance;
+
+        for (int z = 0; z < Cave.Height; z++)
+            for (int x = 0; x < Cave.Width; x++)
+            {
+                if (!Cave.Walkable(x, z) || fireCells.Contains((x, z))) continue;
+                if (flow.DistanceAt(x, z) < 0) continue;
+                var (wx, wz) = Cave.CellToWorld(x, z);
+                var p = OnGround(wx, wz);
+                float d = FlatDistance(p, defendSiteWorld);
+                if (d >= minDist)
+                {
+                    farCandidates.Add(p);
+                    if (IsOutOfPlayerView(p)) hiddenCandidates.Add(p);
+                }
+                else if (d >= 4f)
+                {
+                    fallbackCells.Add((p, d));
+                }
+            }
+
+        var rng = new System.Random(waveSeed ^ 0x4D3F);
+        List<Vector3> primaryPool;
+        if (hiddenCandidates.Count > 0)
+        {
+            Shuffle(hiddenCandidates, rng);
+            Shuffle(farCandidates, rng);
+            primaryPool = hiddenCandidates;
+            for (int i = 0; i < farCandidates.Count; i++)
+                if (!primaryPool.Contains(farCandidates[i])) primaryPool.Add(farCandidates[i]);
+        }
+        else if (farCandidates.Count > 0)
+        {
+            Shuffle(farCandidates, rng);
+            primaryPool = farCandidates;
+        }
+        else
+        {
+            fallbackCells.Sort((a, b) => b.Dist.CompareTo(a.Dist));
+            primaryPool = new List<Vector3>(fallbackCells.Count);
+            for (int i = 0; i < fallbackCells.Count; i++) primaryPool.Add(fallbackCells[i].Pos);
+        }
+
+        var used = new List<Vector3>();
+        var waveList = new List<ArenaEnemy>(patrolSpecs.Count);
+        for (int i = 0; i < patrolSpecs.Count; i++)
+        {
+            var pos = PickForestEnemySpot(primaryPool, used) ?? Clamp(defendSiteWorld + new Vector3(4f, 0f, 4f), 0.6f);
+            used.Add(pos);
+            var toSite = defendSiteWorld - pos;
+            float yaw = toSite.sqrMagnitude > 0.01f ? Mathf.Atan2(toSite.x, toSite.z) * Mathf.Rad2Deg : 0f;
+            var enemy = Spawn(patrolSpecs[i], pos, yaw: yaw);
+            var cell = Cave.WorldToCell(pos.x, pos.z);
+            enemy.SetDormant(Cave.ChamberAt(cell.X, cell.Z));
+            enemy.ReceiveAlarm(defendSiteWorld, immediateAlert: false, fromPlayer: false);
+            waveList.Add(enemy);
+            ForestSpawnedEnemyCount++;
+        }
+
+        defendPendingWaves.Add(waveList);
+        defendSpawnedWaves++;
+        defendNextWaveAt = Time.time + ErrandSiteTuning.DefendWaveGapSeconds;
+        Note($"Oleada {waveNum}/{defendTotalWaves} en camino");
+    }
+
+    bool IsOutOfPlayerView(Vector3 worldPos)
+    {
+        if (!Player) return true;
+        Vector3 pPos = Player.transform.position;
+        Vector3 delta = worldPos - pPos;
+        delta.y = 0f;
+        if (delta.sqrMagnitude < 1f) return false;
+        float dot = Vector3.Dot(Player.Forward, delta.normalized);
+        if (dot <= 0.1f) return true;
+        return !HasClearSight(pPos, worldPos);
+    }
+
+    void UpdateForestDefend()
+    {
+        if (!defendStarted || defendLost || ForestRun == null) return;
+
+        // Check completed waves and apply damage from enemies hugging the gate unguarded.
+        int attackers = 0;
+        for (int w = defendPendingWaves.Count - 1; w >= 0; w--)
+        {
+            var wave = defendPendingWaves[w];
+            bool anyAlive = false;
+            for (int i = 0; i < wave.Count; i++)
+            {
+                var e = wave[i];
+                if (!e || !e.Alive) continue;
+                anyAlive = true;
+
+                if (e.Dormant && e.AlertLevel < SenseTuning.AlarmSuspicion)
+                    e.ReceiveAlarm(defendSiteWorld, immediateAlert: false, fromPlayer: false);
+
+                if (FlatDistance(e.transform.position, defendSiteWorld) <= ErrandSiteTuning.DefendDamageRadius)
+                {
+                    bool playerGuarding = Player && Player.Alive
+                        && FlatDistance(e.transform.position, Player.transform.position) <= ErrandSiteTuning.DefendPlayerGuardRadius;
+                    if (!playerGuarding) attackers++;
+                }
+            }
+
+            if (!anyAlive)
+            {
+                defendPendingWaves.RemoveAt(w);
+                if (ForestRun.WaveCleared())
+                {
+                    int cleared = defendTotalWaves - ForestRun.WavesLeft;
+                    Note(ForestRun.WavesLeft > 0
+                        ? $"Oleada superada ({cleared}/{defendTotalWaves})"
+                        : "¡Defensa completada!");
+                }
+            }
+        }
+
+        if (attackers > 0 && ForestRun.WavesLeft > 0)
+        {
+            defendPointHealth = Mathf.Max(0f, defendPointHealth - attackers * ErrandSiteTuning.DefendDamagePerSecond * Time.deltaTime);
+            forestSiteVisuals?.SetDefendHealthRatio(defendSiteIndex, defendPointHealth / ErrandSiteTuning.DefendPointHealth);
+
+            if (defendPointHealth <= 0f)
+            {
+                defendLost = true;
+                Note("¡Han destruido el portón! Defensa perdida");
+                Floating(defendSiteWorld + Vector3.up * 1.4f, "¡Portón caído!", UiTheme.WarningColor);
+                return;
+            }
+        }
+
+        if (ForestRun.WavesLeft > 0 && defendSpawnedWaves < defendTotalWaves)
+        {
+            if (defendPendingWaves.Count == 0 || Time.time >= defendNextWaveAt)
+                SpawnNextDefendWave();
+        }
+    }
+
+    // ---------- Escort runtime ----------
+
+    bool HasEnemyNearEscort(Vector3 merchantPos)
+    {
+        for (int i = 0; i < Enemies.Count; i++)
+        {
+            var e = Enemies[i];
+            if (e && e.Alive && !e.Ally && FlatDistance(e.transform.position, merchantPos) <= ErrandSiteTuning.EscortEnemyPauseRadius)
+                return true;
+        }
+        return false;
+    }
+
+    void OnEscortMidpointAmbush(Vector3 merchantPos)
+    {
+        if (escortLost || escortArrived || Cave == null || ForestRun?.Errand == null) return;
+        int ambushSeed = unchecked((ActiveOuting?.Seed ?? 1) ^ 0x6A41);
+        var specs = ErrandEncounters.Specs(ForestRun.Errand, ambushSeed);
+        var patrolSpecs = new List<EnemySpec>();
+        for (int i = 0; i < specs.Count; i++)
+            if (specs[i].Spot == ErrandSpot.Patrol)
+                patrolSpecs.Add(specs[i].Spec);
+        if (patrolSpecs.Count == 0) return;
+
+        var dest = forestSiteVisuals ? forestSiteVisuals.EscortDestinationWorld : merchantPos;
+        var anchor = Vector3.Lerp(merchantPos, dest, 0.35f);
+        var fireCells = CollectForestFireCells();
+        var candidates = new List<Vector3>();
+        for (int z = 0; z < Cave.Height; z++)
+            for (int x = 0; x < Cave.Width; x++)
+            {
+                if (!Cave.Walkable(x, z) || fireCells.Contains((x, z))) continue;
+                var (wx, wz) = Cave.CellToWorld(x, z);
+                var p = OnGround(wx, wz);
+                float dMerch = FlatDistance(p, merchantPos);
+                float dAnchor = FlatDistance(p, anchor);
+                if (dMerch >= 6f && dMerch <= 16f && dAnchor <= 12f)
+                    candidates.Add(p);
+            }
+
+        var rng = new System.Random(ambushSeed);
+        if (candidates.Count == 0)
+        {
+            var cell = Cave.NearestWalkable(Cave.WorldToCell(anchor.x, anchor.z).X, Cave.WorldToCell(anchor.x, anchor.z).Z, 6);
+            if (cell.HasValue)
+            {
+                var (wx, wz) = Cave.CellToWorld(cell.Value.X, cell.Value.Z);
+                candidates.Add(OnGround(wx, wz));
+            }
+        }
+        else Shuffle(candidates, rng);
+
+        var used = new List<Vector3>();
+        for (int i = 0; i < patrolSpecs.Count; i++)
+        {
+            var pos = PickForestEnemySpot(candidates, used) ?? Clamp(anchor, 0.6f);
+            used.Add(pos);
+            var toMerch = merchantPos - pos;
+            float yaw = toMerch.sqrMagnitude > 0.01f ? Mathf.Atan2(toMerch.x, toMerch.z) * Mathf.Rad2Deg : 0f;
+            var enemy = Spawn(patrolSpecs[i], pos, yaw: yaw);
+            var c = Cave.WorldToCell(pos.x, pos.z);
+            enemy.SetDormant(Cave.ChamberAt(c.X, c.Z));
+            enemy.ReceiveAlarm(merchantPos, immediateAlert: false, fromPlayer: false);
+            escortAmbushEnemies.Add(enemy);
+            ForestSpawnedEnemyCount++;
+        }
+
+        Note("¡Emboscada en el camino!");
+        Floating(merchantPos + Vector3.up * 1.4f, "¡Emboscada!", UiTheme.WarningColor);
+    }
+
+    void OnEscortArrivedFromScene()
+    {
+        if (escortLost || escortArrived || ForestRun == null) return;
+        if (!ForestRun.Arrived()) return;
+        escortArrived = true;
+        GameAudio.Play(Snd.Pickup);
+        Note("El mercader llegó a destino");
+        Vector3 at = forestSiteVisuals != null ? forestSiteVisuals.EscortDestinationWorld : Vector3.zero;
+        Floating(at + Vector3.up * 1.1f, "¡A salvo!", ForestGameTuning.PickupBarColor);
+    }
+
+    void UpdateForestEscort()
+    {
+        if (forestSiteVisuals == null || !forestSiteVisuals.HasEscort || escortLost || escortArrived) return;
+        var merch = forestSiteVisuals.EscortMerchantTransform;
+        if (!merch) return;
+
+        // Enemies remain focused on player/allies via ArenaEnemy, but any hostile within EscortHitRadius physically strikes the merchant.
+        int closeEnemies = 0;
+        for (int i = 0; i < Enemies.Count; i++)
+        {
+            var e = Enemies[i];
+            if (e && e.Alive && !e.Ally && FlatDistance(e.transform.position, merch.position) <= ErrandSiteTuning.EscortHitRadius)
+                closeEnemies++;
+        }
+        if (closeEnemies > 0)
+        {
+            escortHealth = Mathf.Max(0f, escortHealth - closeEnemies * ErrandSiteTuning.EscortDamagePerSecond * Time.deltaTime);
+            if (escortHealth <= 0f)
+            {
+                escortLost = true;
+                forestSiteVisuals.MarkEscortDead();
+                Note("El mercader ha caído");
+                Floating(merch.position + Vector3.up * 1.2f, "Mercader caído", UiTheme.WarningColor);
+            }
+        }
+    }
+
+    // ---------- Investigate accusation UI ----------
+
+    void OpenInvestigateAccusePanel()
+    {
+        if (investigateAccuseOpen || ForestRun == null || ForestRun.HasAccused) return;
+        investigateAccuseOpen = true;
+        investigateInputBefore = Player ? Player.InputEnabled : true;
+        if (Player) Player.InputEnabled = false;
+        Cursor.lockState = CursorLockMode.None;
+    }
+
+    bool SubmitInvestigateAccusation(string suspectId)
+    {
+        if (ForestRun == null) return false;
+        string suspectName = suspectId;
+        if (ForestRun.Errand?.Suspects != null)
+            for (int i = 0; i < ForestRun.Errand.Suspects.Count; i++)
+                if (string.Equals(ForestRun.Errand.Suspects[i].Id, suspectId, StringComparison.OrdinalIgnoreCase))
+                {
+                    suspectName = ForestRun.Errand.Suspects[i].Name;
+                    break;
+                }
+
+        bool right = ForestRun.Accuse(suspectId);
+        investigateAccuseOpen = false;
+        if (Player) Player.InputEnabled = investigateInputBefore;
+        Cursor.lockState = CursorLockMode.Locked;
+
+        if (right)
+        {
+            GameAudio.Play(Snd.Pickup);
+            Note($"Acusación correcta: ¡fue {suspectName}!");
+            Banner($"¡Caso resuelto!\nEl culpable era {suspectName}", 3f);
+        }
+        else if (ForestRun.HasAccused)
+        {
+            Note($"Acusación equivocada: no era {suspectName}");
+            Banner($"Sospechoso equivocado\nNo era {suspectName}", 3f);
+        }
+        return right;
+    }
+
+    void DrawInvestigateAccusePanel(float w, float h, float s)
+    {
+        if (!investigateAccuseOpen || ForestRun?.Errand?.Suspects == null || ForestOutcome != null) return;
+        var suspects = ForestRun.Errand.Suspects;
+        if (suspects.Count == 0) return;
+
+        float panelW = Mathf.Min(Mathf.Round(420f * s), w - Mathf.Round(36f * s));
+        float pad = Mathf.Round(18f * s);
+        float gap = Mathf.Round(8f * s);
+        float innerW = panelW - pad * 2f;
+
+        float titleH = Mathf.Ceil(UiTheme.WindowTitle.CalcHeight(new GUIContent("¿Quién fue?"), innerW));
+        float subH = Mathf.Ceil(UiTheme.WindowText.CalcHeight(new GUIContent("Elegí al culpable según las pistas:"), innerW));
+        float clueLinesH = 0f;
+        for (int i = 0; i < investigateClueLog.Count; i++)
+            clueLinesH += Mathf.Ceil(UiTheme.WindowSmall.CalcHeight(new GUIContent($"• {investigateClueLog[i]}"), innerW)) + 3f;
+
+        float btnH = Mathf.Round(30f * s);
+        float panelH = pad * 2f + titleH + subH + clueLinesH + gap * 3f + suspects.Count * (btnH + gap);
+        var panelRect = new Rect(w * 0.5f - panelW * 0.5f, h * 0.5f - panelH * 0.5f, panelW, panelH);
+
+        GUI.Box(panelRect, GUIContent.none, UiTheme.Window);
+        UiTheme.Corners(panelRect);
+
+        float y = panelRect.y + pad;
+        Color prev = GUI.color;
+        GUI.color = UiTheme.TextColor;
+        GUI.Label(new Rect(panelRect.x + pad, y, innerW, titleH), "¿Quién fue?", UiTheme.WindowTitle);
+        y += titleH + gap * 0.5f;
+
+        GUI.Label(new Rect(panelRect.x + pad, y, innerW, subH), "Elegí al culpable según las pistas:", UiTheme.WindowText);
+        y += subH + gap * 0.5f;
+
+        GUI.color = new Color(UiTheme.TextColor.r, UiTheme.TextColor.g, UiTheme.TextColor.b, 0.88f);
+        for (int i = 0; i < investigateClueLog.Count; i++)
+        {
+            string line = $"• {investigateClueLog[i]}";
+            float lh = Mathf.Ceil(UiTheme.WindowSmall.CalcHeight(new GUIContent(line), innerW));
+            GUI.Label(new Rect(panelRect.x + pad, y, innerW, lh), line, UiTheme.WindowSmall);
+            y += lh + 3f;
+        }
+        y += gap;
+
+        GUI.color = Color.white;
+        for (int i = 0; i < suspects.Count; i++)
+        {
+            var sup = suspects[i];
+            if (GUI.Button(new Rect(panelRect.x + pad, y, innerW, btnH), sup.Name, UiTheme.Button))
+            {
+                SubmitInvestigateAccusation(sup.Id);
+                break;
+            }
+            y += btnH + gap;
+        }
+        GUI.color = prev;
+    }
+
+    HashSet<(int X, int Z)> CollectForestFireCells()
+    {
+        var fireCells = new HashSet<(int X, int Z)>();
+        if (ForestMap?.Props != null)
+            for (int i = 0; i < ForestMap.Props.Count; i++)
+                if (SiteCatalog.IsFireProp(ForestMap.Props[i].Kind))
+                    fireCells.Add((ForestMap.Props[i].X, ForestMap.Props[i].Z));
+        return fireCells;
     }
 
     bool TryGetTrackSiteWorld(int order, out Vector3 worldPos)
@@ -272,6 +790,8 @@ public sealed partial class ArenaBootstrap
     static float HoldSecondsForSite(ErrandGoalKind kind) => kind switch
     {
         ErrandGoalKind.Track => ErrandSiteTuning.TrackExamineSeconds,
+        ErrandGoalKind.Investigate => ErrandSiteTuning.InvestigateExamineSeconds,
+        ErrandGoalKind.Defend => ErrandSiteTuning.DefendStartHoldSeconds,
         ErrandGoalKind.Repair => ErrandSiteTuning.RepairHoldSeconds,
         _ => ErrandSiteTuning.FreeHoldSeconds,
     };
@@ -280,6 +800,8 @@ public sealed partial class ArenaBootstrap
     {
         ErrandGoalKind.Repair => AlertRepairLine,
         ErrandGoalKind.Track => AlertTrackLine,
+        ErrandGoalKind.Defend => AlertDefendLine,
+        ErrandGoalKind.Investigate => AlertInvestigateLine,
         _ => AlertFreeLine,
     };
 
@@ -296,6 +818,8 @@ public sealed partial class ArenaBootstrap
             ErrandGoalKind.Free => "Mantén E para liberar",
             ErrandGoalKind.Repair => "Mantén E para reparar",
             ErrandGoalKind.Track => "Mantén E para examinar",
+            ErrandGoalKind.Defend => "Mantené E para empezar la defensa",
+            ErrandGoalKind.Investigate => "Mantén E para examinar",
             _ => "",
         };
     }
@@ -355,6 +879,8 @@ public sealed partial class ArenaBootstrap
             ErrandGoalKind.Free => ("Liberando… cautivo", ErrandSiteTuning.FreeBarColor),
             ErrandGoalKind.Repair => ("Reparando… cerca", ErrandSiteTuning.RepairBarColor),
             ErrandGoalKind.Track => ("Examinando… rastro", ErrandSiteTuning.TrackBarColor),
+            ErrandGoalKind.Defend => ("Preparando… defensa", ErrandSiteTuning.DefendBarColor),
+            ErrandGoalKind.Investigate => ("Examinando… pista", ErrandSiteTuning.InvestigateBarColor),
             _ => ("Interactuando…", ForestGameTuning.PickupBarColor),
         };
 
@@ -420,6 +946,8 @@ public sealed partial class ArenaBootstrap
     // ---------- Test helpers ----------
 
     public bool CompleteForestSiteForTest(int siteIndex) => CompleteForestSite(siteIndex);
+
+    public bool AccuseSuspectForTest(string suspectId) => SubmitInvestigateAccusation(suspectId);
 
     public GameObject ForestSiteObjectForTest(int siteIndex) => forestSiteVisuals?.SiteObjectForTest(siteIndex);
 

@@ -675,6 +675,43 @@ public sealed class GreeneryField : MonoBehaviour
         return true;
     }
 
+    // Takes out grass and small plants (not trees, bushes or rocks) within radius, so a clue on the ground stays readable.
+    public int ClearGroundAround(Vector3 center, float radius)
+    {
+        var kinds = Greenery.Kinds;
+        float r2 = radius * radius;
+        int removed = 0;
+        for (int c = 0; c < chunkList.Count; c++)
+        {
+            var chunk = chunkList[c];
+            if (!chunk.Any || chunk.Bounds.SqrDistance(center) > r2) continue;
+            foreach (var grp in chunk.Groups)
+            {
+                var cls = kinds[grp.Kind].Class;
+                if (cls != GreeneryClass.Grass && cls != GreeneryClass.TallGrass && cls != GreeneryClass.Small) continue;
+                for (int i = grp.Matrices.Count - 1; i >= 0; i--)
+                {
+                    var m = grp.Matrices[i];
+                    float dx = m.m03 - center.x, dz = m.m23 - center.z;
+                    if (dx * dx + dz * dz > r2) continue;
+                    int last = grp.Matrices.Count - 1;
+                    grp.Matrices[i] = grp.Matrices[last];
+                    grp.Matrices.RemoveAt(last);
+                    if (grp.Ids != null && grp.Ids.Count > last)
+                    {
+                        if (grp.Ids[i] >= 0) byId.Remove(grp.Ids[i]);
+                        grp.Ids[i] = grp.Ids[last];
+                        grp.Ids.RemoveAt(last);
+                        if (i < grp.Ids.Count && grp.Ids[i] >= 0) byId[grp.Ids[i]] = (chunk, grp);
+                    }
+                    removed++;
+                }
+            }
+        }
+        InstanceCount -= removed;
+        return removed;
+    }
+
     public bool Has(int id) => byId.ContainsKey(id);
 
     // Triangles of the full mesh of the instance with this id; 0 when there is none.

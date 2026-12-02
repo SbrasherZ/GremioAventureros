@@ -75,6 +75,9 @@ public partial class GuildBootstrap
         {
             errandCopy = ErrandRunRules.Copy(mission.Errand);
             errandCopy.Reward = mission.Reward;
+            // Suspects are not saved with the board; take them back from the template so a loaded investigation still has them.
+            if ((errandCopy.Suspects == null || errandCopy.Suspects.Count == 0) && ArenaBootstrap.GetErrandLibrary().FindTemplate(errandCopy.TemplateId) is ErrandTemplate tpl)
+                errandCopy.Suspects = tpl.Suspects;
         }
         return new Outing(mission, partyData ?? Array.Empty<Adventurer>(), rng.Next())
         {

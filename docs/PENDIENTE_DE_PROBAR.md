@@ -318,3 +318,8 @@ EditMode completo: 856 en verde, 1 omitida (incluye recolección, fundición, ar
 
 - **Cómo probar**: tomar del tablón «Ovejas sueltas…», «Viajeros secuestrados…», «Cercas rotas…» o «Huellas en el…» (aparecen al azar entre los encargos de rango F).
 - **Revisar**: que las ovejas se dejen arrear caminando detrás y entren al corral; abrir una jaula con E; arreglar una cerca con un tronco en mano (sin tronco avisa); encontrar las pistas en el pasto y que el aviso de dirección sirva; el pago al volver.
+
+## Encargos con verbos nuevos, tanda 2 (2026-12-02, probados en pruebas; falta jugarlos a mano)
+
+- **Cómo probar**: del tablón, «Defensa del molino…», «Lobos contra el aprisco…», «Escolta hasta las granjas…», «Escolta hasta el río…», «¿Quién roba las ovejas…?» o «¿Quién envenenó el pozo…?».
+- **Revisar**: que la defensa arranque con E y las oleadas lleguen al portón; que el mercader espere y siga el camino; que las pistas se lean y la elección de culpable aparezca al final; el pago al acertar y al errar.

@@ -108,13 +108,46 @@ namespace AdventurersGuild.Core.Tests
 
                     // New goal kinds are completed through their sites (all pickups, including repair material, are taken above).
                     var sites = run.Sites.Select((s, i) => (Site: s, Index: i)).OrderBy(x => x.Site.Order).ToList();
+                    bool handledDefend = false, handledEscort = false, hasInvestigate = false;
                     foreach (var (site, i) in sites)
                     {
+                        if (site.Kind == ErrandGoalKind.Defend)
+                        {
+                            if (!handledDefend)
+                            {
+                                handledDefend = true;
+                                while (run.WavesLeft > 0)
+                                    Assert.IsTrue(run.WaveCleared(), $"{ctx}: WaveCleared failed");
+                            }
+                            continue;
+                        }
+                        if (site.Kind == ErrandGoalKind.Escort)
+                        {
+                            if (!handledEscort)
+                            {
+                                handledEscort = true;
+                                Assert.IsTrue(run.Arrived(), $"{ctx}: Escort Arrived failed");
+                                Assert.IsFalse(run.Arrived(), $"{ctx}: Duplicate Escort Arrived must return false");
+                            }
+                            continue;
+                        }
+                        if (site.Kind == ErrandGoalKind.Investigate)
+                        {
+                            hasInvestigate = true;
+                            Assert.IsNotNull(run.Examine(i), $"{ctx}: Investigate Examine site {i} returned null");
+                            continue;
+                        }
+
                         bool ok = site.Kind == ErrandGoalKind.Herd ? run.PenSheep(i)
                             : site.Kind == ErrandGoalKind.Free ? run.Free(i)
                             : site.Kind == ErrandGoalKind.Repair ? run.Repair(i)
                             : site.Kind == ErrandGoalKind.Track && run.Find(i);
                         Assert.IsTrue(ok, $"{ctx}: {site.Kind} site {i} could not be completed");
+                    }
+                    if (hasInvestigate)
+                    {
+                        Assert.IsTrue(run.AllCluesExamined(), $"{ctx}: expected all clues examined");
+                        Assert.IsTrue(run.Accuse(run.Culprit), $"{ctx}: Accuse(Culprit) failed");
                     }
 
                     var doneAll = run.Done;
@@ -143,6 +176,44 @@ namespace AdventurersGuild.Core.Tests
             }
 
             Assert.Greater(checkedRuns, 0, "Expected at least one forest errand run to be tested");
+        }
+
+        [Test]
+        public void Verbos2MeadowRunsCompleteAcrossSeeds()
+        {
+            var lib = RealLibrary();
+            string[] ids = { "defensa_molino", "defensa_aprisco", "escolta_granjas", "escolta_herbolaria", "investigar_ovejas", "investigar_pozo" };
+            int checkedMeadowRuns = 0;
+
+            foreach (string id in ids)
+            {
+                Assert.IsNotNull(lib.FindTemplate(id), $"Missing verbos2 template '{id}'");
+                for (int seed = 0; seed < 40; seed++)
+                {
+                    var errand = lib.Generate(id, Rank.F, seed);
+                    if (!string.Equals(errand.Biome, "meadow", StringComparison.OrdinalIgnoreCase)) continue;
+                    var map = MeadowGenerator.Generate(lib.FindMap(errand.MapId).Provides, errand.Zone.Seed, out bool valid, out _);
+                    Assert.IsTrue(valid, $"{id} meadow seed={seed}");
+
+                    var run = new ErrandRun(errand, map, seed);
+                    checkedMeadowRuns++;
+                    for (int i = 0; i < run.Sites.Count; i++)
+                    {
+                        if (run.Sites[i].Kind == ErrandGoalKind.Investigate)
+                            Assert.IsNotNull(run.Examine(i));
+                    }
+                    if (run.Sites.Any(s => s.Kind == ErrandGoalKind.Defend))
+                        while (run.WavesLeft > 0) Assert.IsTrue(run.WaveCleared());
+                    if (run.Sites.Any(s => s.Kind == ErrandGoalKind.Escort))
+                        Assert.IsTrue(run.Arrived());
+                    if (run.Sites.Any(s => s.Kind == ErrandGoalKind.Investigate))
+                        Assert.IsTrue(run.Accuse(run.Culprit));
+
+                    Assert.AreEqual(ErrandResult.Completed, run.Evaluate(false, false).Result, $"{id} meadow seed={seed}");
+                }
+            }
+
+            Assert.Greater(checkedMeadowRuns, 0, "Expected meadow-compatible runs in verbos2");
         }
 
         [Test]

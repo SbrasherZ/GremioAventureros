@@ -262,6 +262,100 @@ public class ErrandVerbsOutingTests
         Assert.AreEqual(ErrandResult.Completed, outcome.Result);
     }
 
+    [UnityTest]
+    public IEnumerator DefendOuting_GateBuiltAndClearingWavesCompletesErrand()
+    {
+        yield return BootTemplateOuting("defensa_aprisco", 505);
+
+        var defendSites = SiteIndicesOfKind(Arena.ForestRun, ErrandGoalKind.Defend);
+        int defendGoalIdx = GoalIndexOfKind(Arena.ForestRun.Errand, ErrandGoalKind.Defend);
+        Assert.GreaterOrEqual(defendGoalIdx, 0);
+        Assert.AreEqual(1, defendSites.Count);
+        int waveCount = Arena.ForestRun.Errand.Goals[defendGoalIdx].Count;
+
+        var gate = Arena.ForestSiteObjectForTest(defendSites[0]);
+        Assert.IsNotNull(gate, "Defend gate object must exist");
+        Assert.IsFalse(Arena.IsDefendStarted);
+        Assert.AreEqual(0, Arena.DefendSpawnedWaveCount, "waves must not spawn before defence starts");
+
+        Assert.IsTrue(Arena.CompleteForestSiteForTest(defendSites[0]), "starting defence must succeed");
+        Assert.IsTrue(Arena.IsDefendStarted);
+        Assert.AreEqual(ErrandSiteTuning.DefendPointHealth, Arena.DefendHealth, 0.1f);
+        Assert.GreaterOrEqual(Arena.DefendSpawnedWaveCount, 1);
+
+        for (int guard = 0; guard < 16 && Arena.ForestRun.WavesLeft > 0; guard++)
+        {
+            Arena.KillAllForestEnemiesForTest();
+            yield return null;
+            yield return null;
+        }
+
+        Assert.AreEqual(0, Arena.ForestRun.WavesLeft);
+        Assert.IsFalse(Arena.IsDefendLost);
+        Assert.AreEqual(waveCount, Arena.ForestRun.Done[defendGoalIdx]);
+
+        var outcome = Arena.ReturnFromForestForTest();
+        Assert.AreEqual(ErrandResult.Completed, outcome.Result);
+    }
+
+    [UnityTest]
+    public IEnumerator EscortOuting_MerchantCartAndDestinationExistAndArrivalCompletesErrand()
+    {
+        yield return BootTemplateOuting("escolta_granjas", 606);
+
+        var escortSites = SiteIndicesOfKind(Arena.ForestRun, ErrandGoalKind.Escort);
+        escortSites.Sort((a, b) => Arena.ForestRun.Sites[a].Order.CompareTo(Arena.ForestRun.Sites[b].Order));
+        int escortGoalIdx = GoalIndexOfKind(Arena.ForestRun.Errand, ErrandGoalKind.Escort);
+        Assert.GreaterOrEqual(escortGoalIdx, 0);
+        Assert.AreEqual(2, escortSites.Count);
+
+        var merchantObj = Arena.ForestSiteObjectForTest(escortSites[0]);
+        var destObj = Arena.ForestSiteObjectForTest(escortSites[1]);
+        Assert.IsNotNull(merchantObj, "Escort merchant object must exist");
+        Assert.IsNotNull(destObj, "Escort destination object must exist");
+        Assert.IsNotNull(merchantObj.transform.parent.Find("CarretaEscolta"), "Escort hand cart must exist on merchant");
+        Assert.Greater(Vector3.Distance(merchantObj.transform.position, destObj.transform.position), 8f);
+        Assert.AreEqual(ErrandSiteTuning.EscortHealth, Arena.EscortHealth, 0.1f);
+
+        Assert.IsTrue(Arena.CompleteForestSiteForTest(escortSites[0]), "arriving Escort must succeed");
+        Assert.IsTrue(Arena.IsEscortArrived);
+        Assert.AreEqual(1, Arena.ForestRun.Done[escortGoalIdx]);
+
+        var outcome = Arena.ReturnFromForestForTest();
+        Assert.AreEqual(ErrandResult.Completed, outcome.Result);
+    }
+
+    [UnityTest]
+    public IEnumerator InvestigateOuting_CluesExamineAndAccusingCulpritCompletesErrand()
+    {
+        yield return BootTemplateOuting("investigar_ovejas", 707);
+
+        var invSites = SiteIndicesOfKind(Arena.ForestRun, ErrandGoalKind.Investigate);
+        int invGoalIdx = GoalIndexOfKind(Arena.ForestRun.Errand, ErrandGoalKind.Investigate);
+        Assert.GreaterOrEqual(invGoalIdx, 0);
+        int needCount = Arena.ForestRun.Errand.Goals[invGoalIdx].Count;
+        Assert.AreEqual(needCount, invSites.Count);
+
+        for (int i = 0; i < invSites.Count; i++)
+        {
+            var clueObj = Arena.ForestSiteObjectForTest(invSites[i]);
+            Assert.IsNotNull(clueObj, $"Investigate clue {invSites[i]} must exist");
+            Assert.IsTrue(Arena.CompleteForestSiteForTest(invSites[i]), $"must examine Investigate clue {i}");
+        }
+
+        Assert.AreEqual(needCount, Arena.InvestigateClueLog.Count);
+        Assert.IsTrue(Arena.ForestRun.AllCluesExamined());
+        Assert.IsTrue(Arena.IsInvestigateAccuseOpen, "accuse panel must open once all clues are examined");
+
+        Assert.IsTrue(Arena.AccuseSuspectForTest(Arena.ForestRun.Culprit), "accusing the deterministic culprit must succeed");
+        Assert.IsFalse(Arena.IsInvestigateAccuseOpen);
+        Assert.IsTrue(Arena.ForestRun.AccusedCorrectly);
+        Assert.AreEqual(needCount, Arena.ForestRun.Done[invGoalIdx]);
+
+        var outcome = Arena.ReturnFromForestForTest();
+        Assert.AreEqual(ErrandResult.Completed, outcome.Result);
+    }
+
     // Gallery for the author: one shot per new site kind (before and after acting), saved to Juego/Logs/verbos_*.png.
     [UnityTest]
     public IEnumerator Gallery_NewSiteKinds()
@@ -270,6 +364,8 @@ public class ErrandVerbsOutingTests
         {
             ("ovejas_sueltas", ErrandGoalKind.Herd, 101), ("viajeros_cautivos", ErrandGoalKind.Free, 202),
             ("cerca_rota", ErrandGoalKind.Repair, 303), ("huellas_bestia", ErrandGoalKind.Track, 404),
+            ("defensa_aprisco", ErrandGoalKind.Defend, 505), ("escolta_granjas", ErrandGoalKind.Escort, 606),
+            ("investigar_ovejas", ErrandGoalKind.Investigate, 707),
         };
         foreach (var shot in shots)
         {
@@ -281,10 +377,12 @@ public class ErrandVerbsOutingTests
             Player.transform.position += Vector3.right * 40f; // keep the player out of the frame
             yield return null;
             Shoot($"verbos_{shot.Template}_a", target);
+            Shoot($"verbos_{shot.Template}_top", target, 10f, top: true);
             if (shot.Kind == ErrandGoalKind.Herd && Arena.ForestSiteVisualsForTest.CorralObject)
                 Shoot($"verbos_{shot.Template}_corral", Arena.ForestSiteVisualsForTest.CorralObject, 9f);
             if (shot.Kind == ErrandGoalKind.Repair) Arena.ForestRun.AddGathered("madera", 1);
-            if (shot.Kind != ErrandGoalKind.Herd && Arena.CompleteForestSiteForTest(sites[0]))
+            if (shot.Kind == ErrandGoalKind.Defend) Arena.ForestSiteVisualsForTest?.SetDefendHealthRatio(sites[0], 0.25f);
+            if (shot.Kind != ErrandGoalKind.Herd && shot.Kind != ErrandGoalKind.Escort && Arena.CompleteForestSiteForTest(sites[0]))
             {
                 for (int i = 0; i < 30; i++) yield return null;
                 Shoot($"verbos_{shot.Template}_b", target);
@@ -292,12 +390,12 @@ public class ErrandVerbsOutingTests
         }
     }
 
-    void Shoot(string name, GameObject target, float distance = 4f)
+    void Shoot(string name, GameObject target, float distance = 4f, bool top = false)
     {
         var bounds = new Bounds(target.transform.position, Vector3.zero);
         foreach (var r in target.GetComponentsInChildren<Renderer>()) bounds.Encapsulate(r.bounds);
         var look = bounds.center;
-        var from = look + new Vector3(0.6f, 0.45f, -1f).normalized * distance;
+        var from = look + (top ? new Vector3(0.2f, 1.6f, -0.6f) : new Vector3(0.6f, 0.45f, -1f)).normalized * distance;
         var cam = new GameObject("QA camera").AddComponent<Camera>();
         cam.enabled = false;
         cam.fieldOfView = 50f;

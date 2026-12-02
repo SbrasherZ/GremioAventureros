@@ -255,7 +255,7 @@ namespace AdventurersGuild.Core.Tests
                 Goals = new[] { new ErrandGoal { Kind = ErrandGoalKind.Herd, Count = count } }
             };
 
-            // Farm spot preferred for PenCell.
+            // Clearing nearest the entrance preferred over a Farm spot (a farm is a sown field; changed 2026-12-02).
             var farmMap = new ForestMap
             {
                 Seed = 1,
@@ -271,7 +271,7 @@ namespace AdventurersGuild.Core.Tests
                 }
             };
             var farmRun = new ErrandRun(MakeHerd(3), farmMap, 5);
-            Assert.AreEqual((3, 1), farmRun.PenCell);
+            Assert.AreEqual((5, 1), farmRun.PenCell);
             Assert.AreEqual(3, farmRun.Sites.Count);
             Assert.IsTrue(farmRun.Sites.All(s => s.Kind == ErrandGoalKind.Herd && s.Order == 0 && s.Position != farmRun.PenCell.Value));
 
@@ -626,6 +626,292 @@ namespace AdventurersGuild.Core.Tests
             var outcome = run.Evaluate(false, false);
             Assert.AreEqual(ErrandResult.Partial, outcome.Result);
             Assert.AreEqual(50, outcome.Pay);
+        }
+
+        [Test]
+        public void ParseAcceptsDefendEscortInvestigateAndSuspects()
+        {
+            string suspects = "'Suspects': ["
+                + "{ 'Id': 'a', 'Name': 'Lobos', 'Clues': ['Pista A1', 'Pista A2', 'Pista A3', 'Pista A4'] },"
+                + "{ 'Id': 'b', 'Name': 'Bandidos', 'Clues': ['Pista B1', 'Pista B2', 'Pista B3', 'Pista B4'] },"
+                + "{ 'Id': 'c', 'Name': 'Molino', 'Clues': ['Pista C1', 'Pista C2', 'Pista C3', 'Pista C4'] }"
+                + "]";
+
+            string errands =
+                "{ 'Id': 't_defend', 'Type': 'hunt', 'Ranks': 'F', 'Signers': ['s1'], 'Needs': ['farm'], 'Distances': ['near'],"
+                + "'Enemies': [{ 'Species': 'wolf', 'At': 'patrol', 'Min': 2, 'Max': 3 }],"
+                + "'Goals': [{ 'Do': 'defend', 'Min': 2, 'Max': 4 }], 'Titles': ['Defender'], 'Bodies': ['Defiendan el portón en {@zone}.'] },"
+                + "{ 'Id': 't_escort', 'Type': 'recover', 'Ranks': 'F', 'Signers': ['s1'], 'Needs': ['path'], 'Distances': ['near'],"
+                + "'Enemies': [{ 'Species': 'bandit', 'At': 'patrol', 'Min': 2, 'Max': 3 }],"
+                + "'Goals': [{ 'Do': 'escort', 'Min': 1, 'Max': 1 }], 'Titles': ['Escolta'], 'Bodies': ['Acompañen al mercader por {@zone}.'] },"
+                + "{ 'Id': 't_investigate', 'Type': 'gather', 'Ranks': 'F', 'Signers': ['s1'], 'Needs': ['clearing'], 'Distances': ['near'],"
+                + "'Goals': [{ 'Do': 'investigate', 'Min': 3, 'Max': 4 }], " + suspects + ", 'Titles': ['Investigar'], 'Bodies': ['Busquen pistas en {@zone}.'] }";
+
+            var lib = ErrandLibrary.Parse(new[] { BuildJson(errands) });
+
+            var defend = lib.FindTemplate("t_defend");
+            Assert.AreEqual(ErrandGoalKind.Defend, defend.Goals[0].Kind);
+            Assert.AreEqual((2, 4), (defend.Goals[0].Min, defend.Goals[0].Max));
+
+            var escort = lib.FindTemplate("t_escort");
+            Assert.AreEqual(ErrandGoalKind.Escort, escort.Goals[0].Kind);
+            Assert.AreEqual((1, 1), (escort.Goals[0].Min, escort.Goals[0].Max));
+
+            var investigate = lib.FindTemplate("t_investigate");
+            Assert.AreEqual(ErrandGoalKind.Investigate, investigate.Goals[0].Kind);
+            Assert.AreEqual((3, 4), (investigate.Goals[0].Min, investigate.Goals[0].Max));
+            Assert.AreEqual(3, investigate.Suspects.Count);
+            Assert.AreEqual("a", investigate.Suspects[0].Id);
+            Assert.AreEqual(4, investigate.Suspects[0].Clues.Count);
+        }
+
+        [Test]
+        public void ParseRejectsInvalidDefendEscortInvestigateRules()
+        {
+            string threeSuspects = "'Suspects': ["
+                + "{ 'Id': 'a', 'Name': 'A', 'Clues': ['1', '2', '3', '4'] },"
+                + "{ 'Id': 'b', 'Name': 'B', 'Clues': ['1', '2', '3', '4'] },"
+                + "{ 'Id': 'c', 'Name': 'C', 'Clues': ['1', '2', '3', '4'] }"
+                + "]";
+
+            string[] badCases =
+            {
+                // Defend without Patrol enemies or Camp-only enemies
+                "{ 'Id': 'def_no_enemies', 'Type': 'hunt', 'Ranks': 'F', 'Signers': ['s1'], 'Distances': ['near'], 'Goals': [{ 'Do': 'defend', 'Min': 2, 'Max': 3 }], 'Titles': ['T'], 'Bodies': ['B'] }",
+                "{ 'Id': 'def_camp_only', 'Type': 'hunt', 'Ranks': 'F', 'Signers': ['s1'], 'Distances': ['near'], 'Enemies': [{ 'Species': 'wolf', 'At': 'camp', 'Min': 1, 'Max': 2 }], 'Goals': [{ 'Do': 'defend', 'Min': 2, 'Max': 3 }], 'Titles': ['T'], 'Bodies': ['B'] }",
+                // Escort must be 1..1
+                "{ 'Id': 'esc_max2', 'Type': 'recover', 'Ranks': 'F', 'Signers': ['s1'], 'Distances': ['near'], 'Goals': [{ 'Do': 'escort', 'Min': 1, 'Max': 2 }], 'Titles': ['T'], 'Bodies': ['B'] }",
+                "{ 'Id': 'esc_min2', 'Type': 'recover', 'Ranks': 'F', 'Signers': ['s1'], 'Distances': ['near'], 'Goals': [{ 'Do': 'escort', 'Min': 2, 'Max': 2 }], 'Titles': ['T'], 'Bodies': ['B'] }",
+                // Suspects disallowed without Investigate
+                "{ 'Id': 'sus_without_inv', 'Type': 'gather', 'Ranks': 'F', 'Signers': ['s1'], 'Distances': ['near'], 'Goals': [{ 'Do': 'bring', 'Item': 'madera', 'Min': 1, 'Max': 2 }], " + threeSuspects + ", 'Titles': ['T'], 'Bodies': ['{madera}'] }",
+                // Investigate without Suspects or wrong suspect count / duplicate id / too few clues / empty clue
+                "{ 'Id': 'inv_no_sus', 'Type': 'gather', 'Ranks': 'F', 'Signers': ['s1'], 'Distances': ['near'], 'Goals': [{ 'Do': 'investigate', 'Min': 3, 'Max': 3 }], 'Titles': ['T'], 'Bodies': ['B'] }",
+                "{ 'Id': 'inv_two_sus', 'Type': 'gather', 'Ranks': 'F', 'Signers': ['s1'], 'Distances': ['near'], 'Goals': [{ 'Do': 'investigate', 'Min': 3, 'Max': 3 }], 'Suspects': [{ 'Id': 'a', 'Name': 'A', 'Clues': ['1', '2', '3'] }, { 'Id': 'b', 'Name': 'B', 'Clues': ['1', '2', '3'] }], 'Titles': ['T'], 'Bodies': ['B'] }",
+                "{ 'Id': 'inv_dup_id', 'Type': 'gather', 'Ranks': 'F', 'Signers': ['s1'], 'Distances': ['near'], 'Goals': [{ 'Do': 'investigate', 'Min': 3, 'Max': 3 }], 'Suspects': [{ 'Id': 'a', 'Name': 'A', 'Clues': ['1', '2', '3'] }, { 'Id': 'A', 'Name': 'B', 'Clues': ['1', '2', '3'] }, { 'Id': 'c', 'Name': 'C', 'Clues': ['1', '2', '3'] }], 'Titles': ['T'], 'Bodies': ['B'] }",
+                "{ 'Id': 'inv_few_clues', 'Type': 'gather', 'Ranks': 'F', 'Signers': ['s1'], 'Distances': ['near'], 'Goals': [{ 'Do': 'investigate', 'Min': 3, 'Max': 4 }], 'Suspects': [{ 'Id': 'a', 'Name': 'A', 'Clues': ['1', '2', '3', '4'] }, { 'Id': 'b', 'Name': 'B', 'Clues': ['1', '2', '3'] }, { 'Id': 'c', 'Name': 'C', 'Clues': ['1', '2', '3', '4'] }], 'Titles': ['T'], 'Bodies': ['B'] }",
+                "{ 'Id': 'inv_empty_clue', 'Type': 'gather', 'Ranks': 'F', 'Signers': ['s1'], 'Distances': ['near'], 'Goals': [{ 'Do': 'investigate', 'Min': 3, 'Max': 3 }], 'Suspects': [{ 'Id': 'a', 'Name': 'A', 'Clues': ['1', '', '3'] }, { 'Id': 'b', 'Name': 'B', 'Clues': ['1', '2', '3'] }, { 'Id': 'c', 'Name': 'C', 'Clues': ['1', '2', '3'] }], 'Titles': ['T'], 'Bodies': ['B'] }",
+            };
+
+            foreach (string c in badCases)
+                Assert.Throws<ArgumentException>(() => ParseSingleErrand(c), c);
+        }
+
+        [Test]
+        public void DefendPlacesSingleSitePreferringClearingThenFarmAndWaveClearedTracksWavesLeft()
+        {
+            var nav = CaveMap.FromText(
+                "###########",
+                "#E........#",
+                "#.........#",
+                "#.........#",
+                "###########"
+            );
+
+            var farmMap = new ForestMap
+            {
+                Seed = 1,
+                Nav = nav,
+                Ground = new ForestGround[nav.Width * nav.Height],
+                Spots = new List<ForestSpot>
+                {
+                    new ForestSpot { Kind = ForestSpotKind.Entrance, X = 1, Z = 1 },
+                    new ForestSpot { Kind = ForestSpotKind.Item, X = 8, Z = 3 },
+                    new ForestSpot { Kind = ForestSpotKind.Clearing, X = 6, Z = 2 },
+                    new ForestSpot { Kind = ForestSpotKind.Farm, X = 4, Z = 1 },
+                }
+            };
+
+            var errand = new Errand
+            {
+                TemplateId = "def_unit",
+                Reward = 150,
+                Enemies = new[] { new ErrandEnemyGroup { Species = ErrandSpecies.Wolf, Spot = ErrandSpot.Patrol, Count = 2 } },
+                Goals = new[] { new ErrandGoal { Kind = ErrandGoalKind.Defend, Count = 3 } }
+            };
+
+            var run = new ErrandRun(errand, farmMap, 9);
+            Assert.AreEqual(1, run.Sites.Count);
+            Assert.AreEqual(ErrandGoalKind.Defend, run.Sites[0].Kind);
+            Assert.AreEqual((6, 2), run.Sites[0].Position, "Clearing must be preferred for Defend (a farm spot is a sown field; changed 2026-12-02)");
+            Assert.AreEqual(3, run.WavesLeft);
+
+            Assert.IsTrue(run.WaveCleared());
+            Assert.AreEqual(2, run.WavesLeft);
+            Assert.AreEqual(1, run.Done[0]);
+            Assert.IsFalse(run.Sites[0].Done);
+
+            Assert.IsTrue(run.WaveCleared());
+            Assert.IsTrue(run.WaveCleared());
+            Assert.AreEqual(0, run.WavesLeft);
+            Assert.AreEqual(3, run.Done[0]);
+            Assert.IsTrue(run.Sites[0].Done);
+            Assert.IsFalse(run.WaveCleared());
+            Assert.AreEqual(ErrandResult.Completed, run.Evaluate(false, false).Result);
+
+            // Clearing chosen when Farm is absent.
+            var clearingOnlyMap = new ForestMap
+            {
+                Seed = 2,
+                Nav = nav,
+                Ground = new ForestGround[nav.Width * nav.Height],
+                Spots = new List<ForestSpot>
+                {
+                    new ForestSpot { Kind = ForestSpotKind.Entrance, X = 1, Z = 1 },
+                    new ForestSpot { Kind = ForestSpotKind.Item, X = 8, Z = 3 },
+                    new ForestSpot { Kind = ForestSpotKind.Clearing, X = 6, Z = 2 },
+                }
+            };
+            var clearingRun = new ErrandRun(errand, clearingOnlyMap, 9);
+            Assert.AreEqual((6, 2), clearingRun.Sites[0].Position);
+        }
+
+        [Test]
+        public void EscortPlacesTwoFarSitesOutsideCampAndArrivedCompletesOnce()
+        {
+            string escortJson = "{ 'Id': 'esc_only', 'Type': 'recover', 'Ranks': 'F', 'Signers': ['s1'], 'Needs': ['path', 'farm'], 'Distances': ['near'], 'Enemies': [{ 'Species': 'bandit', 'At': 'patrol', 'Min': 2, 'Max': 2 }], 'Goals': [{ 'Do': 'escort', 'Min': 1, 'Max': 1 }], 'Titles': ['Escolta'], 'Bodies': ['Lleva al mercader.'] }";
+            var lib = ParseSingleErrand(escortJson);
+            var errand = lib.Generate("esc_only", Rank.F, 15);
+            var map = GenerateMap(lib, errand);
+            var run = new ErrandRun(errand, map, 15);
+
+            Assert.AreEqual(2, run.Sites.Count);
+            var start = run.Sites[0];
+            var dest = run.Sites[1];
+            Assert.AreEqual(ErrandGoalKind.Escort, start.Kind);
+            Assert.AreEqual(ErrandGoalKind.Escort, dest.Kind);
+            Assert.AreEqual(0, start.Order);
+            Assert.AreEqual(1, dest.Order);
+            Assert.IsTrue(map.Nav.Walkable(start.Position.X, start.Position.Z));
+            Assert.IsTrue(map.Nav.Walkable(dest.Position.X, dest.Position.Z));
+            Assert.AreNotEqual(start.Position, dest.Position);
+
+            if (map.Nav.CoreChamberId > 0)
+                Assert.AreNotEqual(map.Nav.CoreChamberId, map.Nav.ChamberAt(dest.Position.X, dest.Position.Z),
+                    "Escort destination must not be inside the enemy camp chamber");
+
+            var flow = new CaveFlow(map.Nav, map.Nav.Entrance.X, map.Nav.Entrance.Z, map.Nav.Cells.Length);
+            int dStart = flow.DistanceAt(start.Position.X, start.Position.Z);
+            int dDest = flow.DistanceAt(dest.Position.X, dest.Position.Z);
+            Assert.GreaterOrEqual(dStart, 0);
+            Assert.Greater(dDest, dStart + 10, "Escort destination must be far from start");
+
+            Assert.IsTrue(run.Arrived());
+            Assert.IsFalse(run.Arrived());
+            Assert.IsTrue(start.Done);
+            Assert.IsTrue(dest.Done);
+            Assert.AreEqual(1, run.Done[0]);
+            Assert.AreEqual(ErrandResult.Completed, run.Evaluate(false, false).Result);
+        }
+
+        [Test]
+        public void InvestigatePlacementCulpritDeterminismExamineAndAccuseRightAndWrong()
+        {
+            string suspects = "'Suspects': ["
+                + "{ 'Id': 'lobos', 'Name': 'Los lobos', 'Clues': ['L1', 'L2', 'L3', 'L4'] },"
+                + "{ 'Id': 'bandidos', 'Name': 'Los bandidos', 'Clues': ['B1', 'B2', 'B3', 'B4'] },"
+                + "{ 'Id': 'molinero', 'Name': 'El molinero', 'Clues': ['M1', 'M2', 'M3', 'M4'] }"
+                + "]";
+            string invJson = "{ 'Id': 'inv_only', 'Type': 'gather', 'Ranks': 'F', 'Signers': ['s1'], 'Needs': ['clearing'], 'Distances': ['near'], 'Goals': [{ 'Do': 'investigate', 'Min': 4, 'Max': 4 }], " + suspects + ", 'Titles': ['Investigar'], 'Bodies': ['Averigua quién fue.'] }";
+
+            var lib = ParseSingleErrand(invJson);
+
+            // Deterministic culprit and placement from Seed; different seeds pick different culprits cleanly.
+            var seenCulprits = new HashSet<string>(StringComparer.Ordinal);
+            for (int seed = 1; seed <= 25; seed++)
+            {
+                var e = lib.Generate("inv_only", Rank.F, seed);
+                var m = GenerateMap(lib, e);
+                var r1 = new ErrandRun(e, m, seed);
+                var r2 = new ErrandRun(e, m, seed);
+                Assert.AreEqual(r1.Culprit, r2.Culprit);
+                Assert.IsFalse(string.IsNullOrEmpty(r1.Culprit));
+                Assert.IsTrue(r1.Sites.Select(s => s.Position).SequenceEqual(r2.Sites.Select(s => s.Position)));
+                seenCulprits.Add(r1.Culprit);
+            }
+            Assert.Greater(seenCulprits.Count, 1, "Culprit should vary with errand seed");
+
+            var errand = lib.Generate("inv_only", Rank.F, 12);
+            var map = GenerateMap(lib, errand);
+
+            // Case 1: examine out of order works, progress caps at Count - 1 until Accuse, right accusation completes.
+            var rightRun = new ErrandRun(errand, map, 12);
+            Assert.AreEqual(4, rightRun.Sites.Count);
+            Assert.IsFalse(rightRun.AllCluesExamined());
+            Assert.IsFalse(rightRun.Accuse(rightRun.Culprit), "Cannot accuse before examining all clues");
+            Assert.IsFalse(rightRun.HasAccused);
+
+            var culpritSuspect = errand.Suspects.First(s => s.Id == rightRun.Culprit);
+            var wrongSuspect = errand.Suspects.First(s => s.Id != rightRun.Culprit);
+
+            // Examine out of sequential site order (3, 1, 2, 0).
+            string c3 = rightRun.Examine(3);
+            Assert.AreEqual(culpritSuspect.Clues[rightRun.Sites[3].Order % culpritSuspect.Clues.Count], c3);
+            Assert.IsNull(rightRun.Examine(3), "Duplicate Examine must return null");
+            Assert.AreEqual(1, rightRun.Done[0]);
+
+            Assert.IsNotNull(rightRun.Examine(1));
+            Assert.IsNotNull(rightRun.Examine(2));
+            Assert.AreEqual(3, rightRun.Done[0]);
+
+            Assert.IsNotNull(rightRun.Examine(0));
+            Assert.AreEqual(3, rightRun.Done[0], "Examining final clue leaves progress at Count - 1 until accusation");
+            Assert.IsTrue(rightRun.AllCluesExamined());
+
+            Assert.IsTrue(rightRun.Accuse(rightRun.Culprit));
+            Assert.IsTrue(rightRun.HasAccused);
+            Assert.IsTrue(rightRun.AccusedCorrectly);
+            Assert.AreEqual(4, rightRun.Done[0]);
+            Assert.AreEqual(ErrandResult.Completed, rightRun.Evaluate(false, false).Result);
+
+            // Case 2: wrong accusation gives Partial at Count - 1 and disallows a second try.
+            var wrongRun = new ErrandRun(errand, map, 12);
+            for (int i = 0; i < wrongRun.Sites.Count; i++)
+                Assert.IsNotNull(wrongRun.Examine(i));
+            Assert.AreEqual(3, wrongRun.Done[0]);
+            Assert.IsFalse(wrongRun.Accuse(wrongSuspect.Id));
+            Assert.IsTrue(wrongRun.HasAccused);
+            Assert.IsFalse(wrongRun.AccusedCorrectly);
+            Assert.IsFalse(wrongRun.Accuse(wrongRun.Culprit), "No second try after wrong accusation");
+            Assert.AreEqual(3, wrongRun.Done[0]);
+
+            var partial = wrongRun.Evaluate(false, false);
+            Assert.AreEqual(ErrandResult.Partial, partial.Result);
+            Assert.AreEqual(0.75, partial.Progress, 1e-9);
+            Assert.AreEqual((int)Math.Round(errand.Reward * 0.75), partial.Pay);
+        }
+
+        [Test]
+        public void CopyPreservesSuspectsAndLatestGoalKinds()
+        {
+            var original = new Errand
+            {
+                TemplateId = "copy_verbos2",
+                Reward = 140,
+                Zone = new ErrandZone { Id = 2, Seed = 17, Root = "Fresno", MapId = "m1", Distance = ErrandDistance.Medium },
+                Enemies = new List<ErrandEnemyGroup>
+                {
+                    new ErrandEnemyGroup { Species = ErrandSpecies.Goblin, Spot = ErrandSpot.Patrol, Count = 2 }
+                },
+                Goals = new List<ErrandGoal>
+                {
+                    new ErrandGoal { Kind = ErrandGoalKind.Defend, Count = 3 },
+                    new ErrandGoal { Kind = ErrandGoalKind.Escort, Count = 1 },
+                    new ErrandGoal { Kind = ErrandGoalKind.Investigate, Count = 4 },
+                },
+                Suspects = new List<ErrandSuspect>
+                {
+                    new ErrandSuspect { Id = "s1", Name = "Uno", Clues = new List<string> { "C1", "C2", "C3", "C4" } },
+                    new ErrandSuspect { Id = "s2", Name = "Dos", Clues = new List<string> { "D1", "D2", "D3", "D4" } },
+                    new ErrandSuspect { Id = "s3", Name = "Tres", Clues = new List<string> { "E1", "E2", "E3", "E4" } },
+                }
+            };
+
+            var copy = ErrandRunRules.Copy(original);
+            Assert.AreEqual(3, copy.Goals.Count);
+            Assert.AreEqual(3, copy.Suspects.Count);
+            Assert.AreNotSame(original.Suspects[0], copy.Suspects[0]);
+            Assert.AreNotSame(original.Suspects[0].Clues, copy.Suspects[0].Clues);
+            Assert.AreEqual(original.Suspects[0].Clues, copy.Suspects[0].Clues);
         }
     }
 }

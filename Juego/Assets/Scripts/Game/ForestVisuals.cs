@@ -244,13 +244,13 @@ public static class ForestGameTuning
     public const float StandingStoneCollarTopRatio = 1.02f;
     public const int StandingStoneSides = 6;
 
-    public static readonly Color CharredStoneColor = new Color(0.20f, 0.18f, 0.17f);
-    public static readonly Color CharredWoodColor = new Color(0.14f, 0.11f, 0.09f);
+    public static readonly Color CharredStoneColor = new Color(0.36f, 0.34f, 0.32f);
+    public static readonly Color CharredWoodColor = new Color(0.24f, 0.20f, 0.17f);
     public static readonly Color WellWaterColor = new Color(0.10f, 0.26f, 0.38f);
 
     // Burnt farm ruins: thin continuous sooty plaster walls, low stone base, timber framing, rafters, rubble and ash
-    public static readonly Color CharredPlasterColor = new Color(0.30f, 0.26f, 0.22f);
-    public static readonly Color CharredStoneBaseColor = new Color(0.41f, 0.38f, 0.34f);
+    public static readonly Color CharredPlasterColor = new Color(0.34f, 0.30f, 0.27f);
+    public static readonly Color CharredStoneBaseColor = new Color(0.55f, 0.52f, 0.48f);
     public static readonly Color CharredAshColorA = new Color(0.23f, 0.22f, 0.20f);
     public static readonly Color CharredAshColorB = new Color(0.35f, 0.32f, 0.29f);
     public const float CharredPlasterSmoothness = 0.06f;
@@ -1172,10 +1172,10 @@ public static class ForestVisuals
             Stone = stone,
             Roof = style.Roof.Material,
             Window = (night ? Furniture.WindowLit : Furniture.WindowDark).Material,
-            CharredStone = MaterialFor(ForestGameTuning.CharredStoneColor, 0f, Color.black, false, Furniture.Plaster, 0.06f),
-            CharredWood = MaterialFor(ForestGameTuning.CharredWoodColor, 0f, Color.black, false, Furniture.Grain, 0.06f),
-            CharredPlaster = MaterialFor(ForestGameTuning.CharredPlasterColor, 0f, Color.black, false, Furniture.Plaster, ForestGameTuning.CharredPlasterSmoothness),
-            CharredStoneBase = MaterialFor(ForestGameTuning.CharredStoneBaseColor, 0f, Color.black, false, Furniture.Plaster, ForestGameTuning.CharredStoneBaseSmoothness),
+            CharredStone = Furniture.Tinted(ForestGameTuning.CharredStoneColor, Furniture.Masonry, 2f, 0.08f).Material,
+            CharredWood = Furniture.Tinted(ForestGameTuning.CharredWoodColor, Furniture.Timber, 1f, 0.18f).Material,
+            CharredPlaster = Furniture.Tinted(ForestGameTuning.CharredPlasterColor, Furniture.Plaster, 2f, ForestGameTuning.CharredPlasterSmoothness).Material,
+            CharredStoneBase = Furniture.Tinted(ForestGameTuning.CharredStoneBaseColor, Furniture.Masonry, 2f, ForestGameTuning.CharredStoneBaseSmoothness).Material,
             WellWater = Mat(ForestGameTuning.WellWaterColor, 0.85f),
             TentClothA = MaterialFor(ForestGameTuning.TentClothColorA, 0f, Color.black, false, Furniture.Burlap, 0.08f),
             TentClothB = MaterialFor(ForestGameTuning.TentClothColorB, 0f, Color.black, false, Furniture.Burlap, 0.08f),
@@ -1865,7 +1865,7 @@ public static class ForestVisuals
                     foreach (var pair in dict)
                     {
                         if (pair.Value.VertexCount == 0) continue;
-                        var mesh = pair.Value.Build($"Malla_{cx}_{cz}_{partIdx}", flat: false);
+                        var mesh = pair.Value.Build($"Malla_{cx}_{cz}_{partIdx}", flat: false, tangents: true);
                         owned.Assets.Add(mesh);
                         AttachMesh($"Malla_{cx}_{cz}_{partIdx++}", mesh, pair.Key, ShadowCastingMode.On, chunkGo.transform);
                     }
