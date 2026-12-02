@@ -10,6 +10,7 @@ namespace AdventurersGuild.Core
         public const int BanditLevel = 3, BanditPericia = 25;
         public const int GatherUnitsPerSpot = 3, DefaultUnitsPerSpot = 1;
         public const float PickupHoldSeconds = 2.5f, ReturnRadiusMetres = 4f;
+        public const int TrackClueMinSpacing = 6, MinHerdEntranceDistance = 15, CampFallbackRadius = 8, NoGoalIndex = -1;
     }
 
     // Party scaling and cloning for an errand before building enemies and tracking progress.
@@ -143,16 +144,55 @@ namespace AdventurersGuild.Core
 
     public sealed class ErrandPickup { public (int X, int Z) Position; public string ItemId; public int Units; public bool Taken; public int GoalIndex; }
 
-    // Pure runtime progress tracker for playing an errand on a generated forest map.
+    public sealed class ErrandSite { public (int X, int Z) Position; public ErrandGoalKind Kind; public int GoalIndex; public int Order; public bool Done; }
+
+    // Pure runtime progress tracker for playing an errand on a generated forest or meadow map.
     public sealed class ErrandRun
     {
+        static readonly ForestSpotKind[] HerdTiers =
+        {
+            ForestSpotKind.Clearing, ForestSpotKind.Farm, ForestSpotKind.Item,
+            ForestSpotKind.Wood, ForestSpotKind.Herb, ForestSpotKind.Stone, ForestSpotKind.Patrol
+        };
+        static readonly ForestSpotKind[] RepairTiers =
+        {
+            ForestSpotKind.Bridge, ForestSpotKind.Farm, ForestSpotKind.Clearing, ForestSpotKind.Item,
+            ForestSpotKind.Wood, ForestSpotKind.Herb, ForestSpotKind.Stone, ForestSpotKind.Patrol
+        };
+        static readonly ForestSpotKind[] TrackPrimaryTiers =
+        {
+            ForestSpotKind.Patrol, ForestSpotKind.Item, ForestSpotKind.Clearing
+        };
+        static readonly ForestSpotKind[] TrackFallbackTiers =
+        {
+            ForestSpotKind.Wood, ForestSpotKind.Herb, ForestSpotKind.Stone, ForestSpotKind.Farm, ForestSpotKind.Bridge
+        };
+
         readonly List<ErrandPickup> pickups = new List<ErrandPickup>();
+        readonly List<ErrandSite> sites = new List<ErrandSite>();
         readonly Dictionary<string, int> extraGathered = new Dictionary<string, int>(StringComparer.Ordinal);
+        readonly Dictionary<string, int> spent = new Dictionary<string, int>(StringComparer.Ordinal);
         readonly int[] done;
 
         public Errand Errand { get; }
         public ForestMap Map { get; }
         public IReadOnlyList<ErrandPickup> Pickups => pickups;
+        public IReadOnlyList<ErrandSite> Sites => sites;
+        public (int X, int Z)? PenCell { get; }
+        public int NextClue
+        {
+            get
+            {
+                int best = -1;
+                for (int i = 0; i < sites.Count; i++)
+                {
+                    var s = sites[i];
+                    if (s.Kind == ErrandGoalKind.Track && !s.Done && (best < 0 || s.Order < best))
+                        best = s.Order;
+                }
+                return best;
+            }
+        }
         public int[] Done => (int[])done.Clone();
 
         public ErrandRun(Errand errand, ForestMap map, int seed)
@@ -173,28 +213,38 @@ namespace AdventurersGuild.Core
             {
                 var goal = errand.Goals[g];
                 if (goal == null || goal.Kind != ErrandGoalKind.Bring || goal.Count <= 0) continue;
+                PlacePickups(goal.ItemId, goal.Count, g, map, rng, usedCells, recoverAtCamp, camp);
+            }
 
-                var kind = SpotKindFor(goal.ItemId);
-                var pool = UnusedSpots(map, kind, usedCells);
-                bool usingItems = kind == ForestSpotKind.Item;
-                if (pool.Count == 0 && kind != ForestSpotKind.Item) { pool = UnusedSpots(map, ForestSpotKind.Item, usedCells); usingItems = true; }
-                if (pool.Count == 0) continue;
+            bool hasHerd = false;
+            for (int g = 0; g < goalCount; g++)
+                if (errand.Goals[g] != null && errand.Goals[g].Kind == ErrandGoalKind.Herd) { hasHerd = true; break; }
+            if (hasHerd)
+            {
+                PenCell = ResolvePenCell(map);
+                if (PenCell.HasValue) usedCells.Add(PenCell.Value);
+            }
 
-                Shuffle(pool, rng);
-                if (recoverAtCamp && usingItems && camp != null) SortNearestToCamp(pool, map, camp.X, camp.Z);
-
-                int perSpot = UnitsPerSpot(goal.ItemId);
-                int count = Math.Min((goal.Count + perSpot - 1) / perSpot, pool.Count);
-                int start = pickups.Count, remaining = goal.Count;
-                for (int i = 0; i < count; i++)
+            for (int g = 0; g < goalCount; g++)
+            {
+                var goal = errand.Goals[g];
+                if (goal == null || goal.Count <= 0) continue;
+                switch (goal.Kind)
                 {
-                    var spot = pool[i];
-                    usedCells.Add((spot.X, spot.Z));
-                    int units = Math.Min(perSpot, remaining);
-                    remaining -= units;
-                    pickups.Add(new ErrandPickup { Position = (spot.X, spot.Z), ItemId = goal.ItemId, Units = units, GoalIndex = g });
+                    case ErrandGoalKind.Herd:
+                        AddSitesFromTiers(g, goal.Count, ErrandGoalKind.Herd, map, rng, usedCells, HerdTiers, preferAwayFromEntrance: true);
+                        break;
+                    case ErrandGoalKind.Free:
+                        PlaceFreeSites(g, goal.Count, map, rng, usedCells, camp);
+                        break;
+                    case ErrandGoalKind.Repair:
+                        AddSitesFromTiers(g, goal.Count, ErrandGoalKind.Repair, map, rng, usedCells, RepairTiers, preferAwayFromEntrance: false);
+                        PlacePickups(goal.ItemId, goal.Count, ErrandRunTuning.NoGoalIndex, map, rng, usedCells, recoverAtCamp, camp);
+                        break;
+                    case ErrandGoalKind.Track:
+                        PlaceTrackSites(g, goal.Count, map, rng, usedCells, camp);
+                        break;
                 }
-                for (int r = 0; r < remaining; r++) pickups[start + (r % count)].Units++;
             }
         }
 
@@ -203,6 +253,43 @@ namespace AdventurersGuild.Core
             if (pickupIndex < 0 || pickupIndex >= pickups.Count || pickups[pickupIndex].Taken) return false;
             pickups[pickupIndex].Taken = true;
             AddProgress(pickups[pickupIndex].GoalIndex, pickups[pickupIndex].Units);
+            return true;
+        }
+
+        public bool PenSheep(int siteIndex) => CompleteSite(siteIndex, ErrandGoalKind.Herd);
+
+        public bool Free(int siteIndex) => CompleteSite(siteIndex, ErrandGoalKind.Free);
+
+        public bool Find(int siteIndex) =>
+            siteIndex >= 0 && siteIndex < sites.Count && sites[siteIndex].Order == NextClue && CompleteSite(siteIndex, ErrandGoalKind.Track);
+
+        public int Carried(string itemId)
+        {
+            if (string.IsNullOrEmpty(itemId)) return 0;
+            var gathered = GatheredUnits();
+            int have = gathered.TryGetValue(itemId, out int g) ? g : 0;
+            int used = spent.TryGetValue(itemId, out int s) ? s : 0;
+            return Math.Max(0, have - used);
+        }
+
+        public bool CanRepair(int siteIndex)
+        {
+            if (siteIndex < 0 || siteIndex >= sites.Count) return false;
+            var site = sites[siteIndex];
+            if (site.Kind != ErrandGoalKind.Repair || site.Done) return false;
+            if (site.GoalIndex < 0 || site.GoalIndex >= Errand.Goals.Count) return false;
+            string material = Errand.Goals[site.GoalIndex]?.ItemId;
+            return !string.IsNullOrEmpty(material) && Carried(material) >= 1;
+        }
+
+        public bool Repair(int siteIndex)
+        {
+            if (!CanRepair(siteIndex)) return false;
+            var site = sites[siteIndex];
+            string material = Errand.Goals[site.GoalIndex].ItemId;
+            spent[material] = (spent.TryGetValue(material, out int had) ? had : 0) + 1;
+            site.Done = true;
+            AddProgress(site.GoalIndex, 1);
             return true;
         }
 
@@ -256,10 +343,221 @@ namespace AdventurersGuild.Core
             return totals;
         }
 
+        bool CompleteSite(int siteIndex, ErrandGoalKind expectedKind)
+        {
+            if (siteIndex < 0 || siteIndex >= sites.Count) return false;
+            var site = sites[siteIndex];
+            if (site.Kind != expectedKind || site.Done) return false;
+            site.Done = true;
+            AddProgress(site.GoalIndex, 1);
+            return true;
+        }
+
         void AddProgress(int goalIndex, int amount)
         {
             if (goalIndex >= 0 && goalIndex < done.Length && amount > 0)
                 done[goalIndex] = Math.Min(Errand.Goals[goalIndex].Count, done[goalIndex] + amount);
+        }
+
+        void PlacePickups(string itemId, int totalUnits, int goalIndex, ForestMap map, Random rng,
+            HashSet<(int X, int Z)> usedCells, bool recoverAtCamp, ForestSpot camp)
+        {
+            var kind = SpotKindFor(itemId);
+            var pool = UnusedSpots(map, kind, usedCells);
+            bool usingItems = kind == ForestSpotKind.Item;
+            if (pool.Count == 0 && kind != ForestSpotKind.Item) { pool = UnusedSpots(map, ForestSpotKind.Item, usedCells); usingItems = true; }
+            if (pool.Count == 0) return;
+
+            Shuffle(pool, rng);
+            if (recoverAtCamp && usingItems && camp != null) SortNearestToCamp(pool, map, camp.X, camp.Z);
+
+            int perSpot = UnitsPerSpot(itemId);
+            int count = Math.Min((totalUnits + perSpot - 1) / perSpot, pool.Count);
+            int start = pickups.Count, remaining = totalUnits;
+            for (int i = 0; i < count; i++)
+            {
+                var spot = pool[i];
+                usedCells.Add((spot.X, spot.Z));
+                int units = Math.Min(perSpot, remaining);
+                remaining -= units;
+                pickups.Add(new ErrandPickup { Position = (spot.X, spot.Z), ItemId = itemId, Units = units, GoalIndex = goalIndex });
+            }
+            for (int r = 0; r < remaining; r++) pickups[start + (r % count)].Units++;
+        }
+
+        void AddSitesFromTiers(int goalIndex, int count, ErrandGoalKind siteKind, ForestMap map, Random rng,
+            HashSet<(int X, int Z)> usedCells, ForestSpotKind[] tiers, bool preferAwayFromEntrance)
+        {
+            int placed = 0;
+            int entX = 0, entZ = 0;
+            bool hasEnt = preferAwayFromEntrance && TryGetEntranceCell(map, out entX, out entZ);
+            int minEntSq = ErrandRunTuning.MinHerdEntranceDistance * ErrandRunTuning.MinHerdEntranceDistance;
+
+            for (int t = 0; t < tiers.Length && placed < count; t++)
+            {
+                var pool = UnusedSpots(map, tiers[t], usedCells);
+                if (pool.Count == 0) continue;
+                Shuffle(pool, rng);
+
+                if (hasEnt)
+                {
+                    var far = new List<ForestSpot>(pool.Count);
+                    var near = new List<ForestSpot>();
+                    for (int i = 0; i < pool.Count; i++)
+                    {
+                        var s = pool[i];
+                        if (DistSq(s.X, s.Z, entX, entZ) >= minEntSq) far.Add(s);
+                        else near.Add(s);
+                    }
+                    far.AddRange(near);
+                    pool = far;
+                }
+
+                for (int i = 0; i < pool.Count && placed < count; i++)
+                {
+                    var s = pool[i];
+                    usedCells.Add((s.X, s.Z));
+                    sites.Add(new ErrandSite { Position = (s.X, s.Z), Kind = siteKind, GoalIndex = goalIndex, Order = 0 });
+                    placed++;
+                }
+            }
+        }
+
+        void PlaceFreeSites(int goalIndex, int count, ForestMap map, Random rng, HashSet<(int X, int Z)> usedCells, ForestSpot camp)
+        {
+            var pool = UnusedSpots(map, ForestSpotKind.Item, usedCells);
+            Shuffle(pool, rng);
+            bool hasCamp = TryGetCampCell(map, camp, out int cx, out int cz);
+            if (hasCamp) SortNearestToCamp(pool, map, cx, cz);
+
+            int placed = 0;
+            for (int i = 0; i < pool.Count && placed < count; i++)
+            {
+                var s = pool[i];
+                usedCells.Add((s.X, s.Z));
+                sites.Add(new ErrandSite { Position = (s.X, s.Z), Kind = ErrandGoalKind.Free, GoalIndex = goalIndex, Order = 0 });
+                placed++;
+            }
+
+            if (placed >= count || !hasCamp || map.Nav == null) return;
+
+            var nav = map.Nav;
+            int r = ErrandRunTuning.CampFallbackRadius;
+            var fallback = new List<ForestSpot>();
+            int x0 = Math.Max(0, cx - r), x1 = Math.Min(nav.Width - 1, cx + r);
+            int z0 = Math.Max(0, cz - r), z1 = Math.Min(nav.Height - 1, cz + r);
+            for (int z = z0; z <= z1; z++)
+                for (int x = x0; x <= x1; x++)
+                    if (DistSq(x, z, cx, cz) <= r * r && !usedCells.Contains((x, z)) && nav.Walkable(x, z))
+                        fallback.Add(new ForestSpot { X = x, Z = z });
+
+            if (fallback.Count == 0) return;
+            Shuffle(fallback, rng);
+            SortNearestToCamp(fallback, map, cx, cz, keepCenterLast: true);
+
+            for (int i = 0; i < fallback.Count && placed < count; i++)
+            {
+                var s = fallback[i];
+                usedCells.Add((s.X, s.Z));
+                sites.Add(new ErrandSite { Position = (s.X, s.Z), Kind = ErrandGoalKind.Free, GoalIndex = goalIndex, Order = 0 });
+                placed++;
+            }
+        }
+
+        void PlaceTrackSites(int goalIndex, int count, ForestMap map, Random rng, HashSet<(int X, int Z)> usedCells, ForestSpot camp)
+        {
+            var seen = new HashSet<(int X, int Z)>();
+            var primary = CollectUnused(map, TrackPrimaryTiers, usedCells, seen);
+            Shuffle(primary, rng);
+
+            bool hasCamp = TryGetCampCell(map, camp, out int cx, out int cz);
+            if (hasCamp) SortFarthestFromPoint(primary, cx, cz);
+
+            int target = Math.Min(count, primary.Count);
+            var chosen = new List<ForestSpot>(count);
+            var picked = new bool[primary.Count];
+            int minSq = ErrandRunTuning.TrackClueMinSpacing * ErrandRunTuning.TrackClueMinSpacing;
+
+            for (int i = 0; i < primary.Count && chosen.Count < target; i++)
+            {
+                var s = primary[i];
+                if (chosen.Count == 0 || DistSq(s.X, s.Z, chosen[chosen.Count - 1].X, chosen[chosen.Count - 1].Z) >= minSq)
+                {
+                    chosen.Add(s);
+                    picked[i] = true;
+                }
+            }
+            for (int i = 0; i < primary.Count && chosen.Count < target; i++)
+                if (!picked[i]) chosen.Add(primary[i]);
+
+            if (chosen.Count < count)
+            {
+                var fallback = CollectUnused(map, TrackFallbackTiers, usedCells, seen);
+                Shuffle(fallback, rng);
+                if (hasCamp) SortFarthestFromPoint(fallback, cx, cz);
+                for (int i = 0; i < fallback.Count && chosen.Count < count; i++) chosen.Add(fallback[i]);
+            }
+
+            if (hasCamp) SortFarthestFromPoint(chosen, cx, cz);
+
+            for (int i = 0; i < chosen.Count; i++)
+            {
+                var s = chosen[i];
+                usedCells.Add((s.X, s.Z));
+                sites.Add(new ErrandSite { Position = (s.X, s.Z), Kind = ErrandGoalKind.Track, GoalIndex = goalIndex, Order = i });
+            }
+        }
+
+        static (int X, int Z)? ResolvePenCell(ForestMap map)
+        {
+            var farms = UnusedSpots(map, ForestSpotKind.Farm, null);
+            if (farms.Count > 0) return (farms[0].X, farms[0].Z);
+
+            bool hasEnt = TryGetEntranceCell(map, out int entX, out int entZ);
+            var clearings = UnusedSpots(map, ForestSpotKind.Clearing, null);
+            if (clearings.Count > 0)
+            {
+                ForestSpot best = clearings[0];
+                if (hasEnt)
+                {
+                    int bestSq = DistSq(best.X, best.Z, entX, entZ);
+                    for (int i = 1; i < clearings.Count; i++)
+                    {
+                        int d2 = DistSq(clearings[i].X, clearings[i].Z, entX, entZ);
+                        if (d2 < bestSq) { bestSq = d2; best = clearings[i]; }
+                    }
+                }
+                return (best.X, best.Z);
+            }
+
+            return hasEnt ? ((int X, int Z)?)(entX, entZ) : null;
+        }
+
+        static bool TryGetEntranceCell(ForestMap map, out int x, out int z)
+        {
+            var entrances = UnusedSpots(map, ForestSpotKind.Entrance, null);
+            if (entrances.Count > 0) { x = entrances[0].X; z = entrances[0].Z; return true; }
+            if (map.Nav != null && map.Nav.Walkable(map.Nav.Entrance.X, map.Nav.Entrance.Z))
+            {
+                x = map.Nav.Entrance.X;
+                z = map.Nav.Entrance.Z;
+                return true;
+            }
+            x = 0; z = 0;
+            return false;
+        }
+
+        static bool TryGetCampCell(ForestMap map, ForestSpot camp, out int x, out int z)
+        {
+            if (camp != null) { x = camp.X; z = camp.Z; return true; }
+            if (map.Nav != null && map.Nav.CoreChamberId >= 0 && map.Nav.CoreChamberId < map.Nav.Chambers.Count)
+            {
+                var ch = map.Nav.Chambers[map.Nav.CoreChamberId];
+                x = ch.X; z = ch.Z;
+                return true;
+            }
+            x = 0; z = 0;
+            return false;
         }
 
         static bool HasCampEnemies(Errand e)
@@ -279,6 +577,23 @@ namespace AdventurersGuild.Core
             !string.IsNullOrEmpty(id) && (Eq(id, "hierbas") || Eq(id, "madera") || Eq(id, "piedra") || id.StartsWith("mineral_", StringComparison.OrdinalIgnoreCase))
                 ? ErrandRunTuning.GatherUnitsPerSpot : ErrandRunTuning.DefaultUnitsPerSpot;
 
+        static List<ForestSpot> CollectUnused(ForestMap map, ForestSpotKind[] kinds, HashSet<(int X, int Z)> used, HashSet<(int X, int Z)> seen)
+        {
+            var list = new List<ForestSpot>();
+            for (int k = 0; k < kinds.Length; k++)
+            {
+                var raw = map.SpotsOf(kinds[k]);
+                for (int i = 0; i < raw.Count; i++)
+                {
+                    var s = raw[i];
+                    var cell = (s.X, s.Z);
+                    if ((used == null || !used.Contains(cell)) && seen.Add(cell) && (map.Nav == null || map.Nav.Walkable(s.X, s.Z)))
+                        list.Add(s);
+                }
+            }
+            return list;
+        }
+
         static List<ForestSpot> UnusedSpots(ForestMap map, ForestSpotKind kind, HashSet<(int X, int Z)> used)
         {
             var raw = map.SpotsOf(kind);
@@ -288,31 +603,44 @@ namespace AdventurersGuild.Core
             {
                 var s = raw[i];
                 var cell = (s.X, s.Z);
-                if (!used.Contains(cell) && seen.Add(cell) && (map.Nav == null || map.Nav.Walkable(s.X, s.Z))) list.Add(s);
+                if ((used == null || !used.Contains(cell)) && seen.Add(cell) && (map.Nav == null || map.Nav.Walkable(s.X, s.Z))) list.Add(s);
             }
             return list;
         }
 
-        static void SortNearestToCamp(List<ForestSpot> spots, ForestMap map, int cx, int cz)
+        static void SortNearestToCamp(List<ForestSpot> spots, ForestMap map, int cx, int cz, bool keepCenterLast = false)
         {
             var nav = map.Nav;
             int campChamber = nav != null && nav.ChamberGrid != null ? nav.ChamberAt(cx, cz) : -1;
             if (campChamber < 0 && nav != null && nav.CoreChamberId >= 0 && nav.Chambers.Count > nav.CoreChamberId)
                 campChamber = nav.CoreChamberId;
 
-            var keyed = new List<(ForestSpot Spot, int OutsideRank, int DistSq, int Order)>(spots.Count);
+            var keyed = new List<(ForestSpot Spot, int OutsideRank, int CenterRank, int DistSq, int Order)>(spots.Count);
             for (int i = 0; i < spots.Count; i++)
             {
                 var s = spots[i];
-                bool insideCamp = campChamber >= 0 && nav != null && nav.ChamberAt(s.X, s.Z) == campChamber;
+                bool insideCamp = campChamber >= 0 && nav != null && nav.ChamberGrid != null && nav.ChamberAt(s.X, s.Z) == campChamber;
                 int outsideRank = insideCamp ? 0 : 1;
-                int distSq = (s.X - cx) * (s.X - cx) + (s.Z - cz) * (s.Z - cz);
-                keyed.Add((s, outsideRank, distSq, i));
+                int distSq = DistSq(s.X, s.Z, cx, cz);
+                int centerRank = keepCenterLast && distSq == 0 ? 1 : 0;
+                keyed.Add((s, outsideRank, centerRank, distSq, i));
             }
             keyed.Sort((a, b) => a.OutsideRank != b.OutsideRank ? a.OutsideRank.CompareTo(b.OutsideRank)
+                : a.CenterRank != b.CenterRank ? a.CenterRank.CompareTo(b.CenterRank)
                 : a.DistSq != b.DistSq ? a.DistSq.CompareTo(b.DistSq) : a.Order.CompareTo(b.Order));
             for (int i = 0; i < keyed.Count; i++) spots[i] = keyed[i].Spot;
         }
+
+        static void SortFarthestFromPoint(List<ForestSpot> spots, int cx, int cz)
+        {
+            var keyed = new List<(ForestSpot Spot, int DistSq, int Order)>(spots.Count);
+            for (int i = 0; i < spots.Count; i++)
+                keyed.Add((spots[i], DistSq(spots[i].X, spots[i].Z, cx, cz), i));
+            keyed.Sort((a, b) => a.DistSq != b.DistSq ? b.DistSq.CompareTo(a.DistSq) : a.Order.CompareTo(b.Order));
+            for (int i = 0; i < keyed.Count; i++) spots[i] = keyed[i].Spot;
+        }
+
+        static int DistSq(int ax, int az, int bx, int bz) => (ax - bx) * (ax - bx) + (az - bz) * (az - bz);
 
         static void Shuffle<T>(List<T> list, Random rng)
         {

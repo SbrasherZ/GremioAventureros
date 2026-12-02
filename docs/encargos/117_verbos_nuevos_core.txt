@@ -1,0 +1,50 @@
+HARD RULE: do not use any terminal or shell tool; only read and edit files.
+
+TASK 117 (stage 1 of 2): four new errand goal kinds in the pure Core rules, with tests. No Unity scene work in this stage.
+
+Work alone. No subagents, no MCP, no terminal. Only read and edit files. Do not run anything; the main session compiles and runs the tests.
+
+WORK COPY (edit ONLY here, never under E:\GremioAventureros\Juego):
+  E:\GremioAventureros\herramientas\verbos_trabajo\work\Juego\Assets\
+It already holds copies of: Scripts/Core/Errands.cs, ErrandRun.cs, Forest.cs, ErrandBoard.cs and Tests/ErrandRunTests.cs, ErrandTests.cs.
+You may READ the real project at E:\GremioAventureros\Juego\Assets for anything else (Meadow generator, Save.cs, existing JSON in Resources/Encargos, other tests) but write only in the work copy. Create new files in the work copy with the same relative path they would have in the project.
+
+BACKGROUND
+Today an errand has two goal kinds only: Clear (kill all enemies of a spot) and Bring (carry N items). The author wants more varied, interactive contracts. This stage adds four kinds. Code, comments and names in English. No double quotes in your own notes. C# 9. Named constants (put new ones in ErrandRunTuning). Core must stay free of UnityEngine and deterministic: all randomness comes from the seed.
+
+NEW GOAL KINDS (append to enum ErrandGoalKind AFTER Bring, never reorder; Save.cs stores Kind, Spot, ItemId, Count so no new saved fields and no save version bump are needed; confirm that by reading Save.cs and say so in your report)
+  Herd   - Count sheep must be led to a pen. Meadow errands. Wolves/bandits roam as normal enemy groups.
+  Free   - Count captives in cages at the camp must be freed (hold E in the scene). The captors are the camp enemy group.
+  Repair - Count broken points (bridge, fence, wheel) must be repaired. ItemId is the material (for example madera). Each repair spends one unit of that material, which the player gathers in the zone.
+  Track  - Count clues (footprints, broken branches, blood) lead from the entrance to the camp. They must be found in order. After the last one the camp enemy group (the beast) is cleared with a normal Clear goal.
+
+JSON (Errands.cs, ErrandLibrary)
+  GoalDto.Do accepts herd, free, repair, track (ParseEnum already is case-insensitive). All four use Min/Max like Bring. Repair also needs Item that exists in Objects (material). Rules checked at Parse with clear ArgumentException messages like the existing ones:
+   - Min >= 1 and Max >= Min.
+   - Free needs an enemy group at Camp (captors) in the same template.
+   - Track needs both an enemy group at Camp and a Clear goal on Camp.
+   - Repair: the material object tags (its Needs) are added to the required map tags, exactly like Bring does, so a compatible map must exist.
+   - Duplicate rules: at most one goal of each new kind per template; Repair material may not also be a Bring item.
+  ErrandLibrary.Generate: roll the count with rng, like Bring does; store Kind and Count in ErrandGoal (and ItemId for Repair). Text placeholders {item} already work for Bring items only; do not extend them. Also add a placeholder {count}? NO, skip.
+  ErrandRules.Evaluate needs no change (done[] per goal); add a test that proves partial pay works for the new kinds.
+  ErrandRunRules.Copy already copies Kind/Count/ItemId; add a test.
+
+RUNTIME (ErrandRun.cs)
+Keep Bring and Clear behaving exactly as today. Add a public sealed class ErrandSite { (int X, int Z) Position; ErrandGoalKind Kind; int GoalIndex; int Order; bool Done; } and ErrandRun.Sites (IReadOnlyList<ErrandSite>). Build the sites in the constructor with the same style as the pickups (deterministic from rng, only walkable cells, no two sites or pickups on one cell). Use map.SpotsOf(kind) and the Forest.cs / meadow data to decide cells; read how the meadow map (MeadowGenerator) fills spots, because meadow maps have different spot kinds than forests. Always fall back gracefully when a kind has no spots (use another kind, as the Bring code does) and never throw; if there are fewer cells than Count, create as many as fit (the goal Count in the errand is NOT changed afterwards, evaluation will then just be partial).
+  Herd: Count sites of Order 0 where sheep start (prefer Clearing, then Farm, then Item spots, away from the entrance, shuffled). One extra property ErrandRun.PenCell ((int,int)?) = a Farm spot if any, else the Clearing spot nearest the Entrance, else the Entrance cell. Method PenSheep(int siteIndex): marks Done and adds progress 1 to that goal; false if already done or wrong kind.
+  Free: Count sites near the camp (reuse the SortNearestToCamp idea: items inside the camp chamber first, then nearest to camp; fall back to cells next to the camp spot). Method Free(int siteIndex): marks Done, +1 progress.
+  Repair: Count sites chosen from Bridge, Farm, Clearing, Item spots (Bridge first when present). Also place material pickups exactly like a Bring goal for the same ItemId would (same SpotKindFor / UnitsPerSpot logic, same total units = Count) but with GoalIndex = -1 so they give material and no direct progress (Take must keep working with GoalIndex -1; AddProgress already ignores it). Methods: int Carried(string itemId) = units gathered (GatheredUnits()) minus units spent; bool CanRepair(int siteIndex) (site kind Repair, not done, Carried(material) >= 1); bool Repair(int siteIndex) spends one unit, marks Done, +1 progress. Ensure GatheredUnits() semantics for Bring stay unchanged.
+  Track: Count sites ordered along the way from the entrance to the camp (sort by distance to the camp, farthest first; use Patrol, Item and Clearing spots, keep at least 6 cells between consecutive clues when possible). Site.Order = 0..n-1. Property int NextClue = Order of the first not-done track site (or -1). Method Find(int siteIndex): only valid when that site is the next one in order; marks Done, +1 progress; otherwise false.
+  Done[] keeps working: progress for every kind goes through AddProgress.
+
+TESTS (new file Tests/ErrandVerbsTests.cs, NUnit like the neighbours, namespace and usings copied from ErrandRunTests.cs, read it for how maps are generated for forest and meadow)
+  - Parse: each new Do works; each rule above fails with ArgumentException (one test per rule).
+  - Generate then run on a forest map and on a meadow map for each kind: site count == goal Count, all cells unique and walkable, deterministic for the same seed, different for another seed.
+  - Herd: PenCell exists; PenSheep progress; double call false.
+  - Free: Free twice false; evaluation after all done is Completed, after half is Partial with pay rounded as ErrandRules does.
+  - Repair: CanRepair false without material; taking pickups then repairing spends units; Carried never negative; material pickups exist and have GoalIndex -1.
+  - Track: Find out of order false, in order true; NextClue advances; clues are ordered far-to-near by distance to the camp.
+  - Existing tests must still pass unchanged: do not edit expectations of existing tests.
+
+DELIVERABLE
+Edit/create only inside the work copy. At the end write a short report (plain text, English) listing files changed, every new constant with its value, the spot-kind choices you made for the meadow (and why), and anything you could not verify. Do not touch docs or JSON data files in the project.

@@ -14,7 +14,7 @@ namespace AdventurersGuild.Core
     public enum ErrandResult { Completed, Partial, Failed }
     public enum ErrandSpecies { Slime, Goblin, Wolf, Bandit }
     public enum ErrandSpot { Patrol, Camp }
-    public enum ErrandGoalKind { Clear, Bring }
+    public enum ErrandGoalKind { Clear, Bring, Herd, Free, Repair, Track }
 
     public static class ErrandTuning
     {
@@ -253,7 +253,7 @@ namespace AdventurersGuild.Core
                 var parsed = ParseTemplate(t, signerMap, objectMap, placeMap);
                 var reqTags = new HashSet<string>(parsed.Needs, StringComparer.OrdinalIgnoreCase);
                 foreach (var g in parsed.Goals)
-                    if (g.Kind == ErrandGoalKind.Bring)
+                    if (g.Kind == ErrandGoalKind.Bring || g.Kind == ErrandGoalKind.Repair)
                         foreach (string tag in objectMap[g.Item].Needs) reqTags.Add(tag);
 
                 var matching = maps.FindAll(m => ProvidesAll(m, reqTags));
@@ -318,6 +318,9 @@ namespace AdventurersGuild.Core
             if (t.Goals == null || t.Goals.Count == 0) throw new ArgumentException($"Errand '{id}' has no goals.");
             var goals = new List<ErrandGoalDef>();
             var bringItems = new HashSet<string>();
+            var repairItems = new HashSet<string>();
+            var uniqueVerbKinds = new HashSet<ErrandGoalKind>();
+            bool hasCampClear = false, hasTrack = false;
             foreach (var g in t.Goals)
             {
                 if (g == null) throw new ArgumentException($"Errand '{id}' has a null goal entry.");
@@ -326,16 +329,38 @@ namespace AdventurersGuild.Core
                 {
                     var target = ParseEnum<ErrandSpot>(g.Target, id, "spot");
                     if (!occupiedSpots.Contains(target)) throw new ArgumentException($"Errand '{id}' clears '{target}' with no enemy group.");
+                    if (target == ErrandSpot.Camp) hasCampClear = true;
                     goals.Add(new ErrandGoalDef { Kind = kind, Target = target });
                 }
-                else
+                else if (kind == ErrandGoalKind.Bring)
                 {
                     if (string.IsNullOrWhiteSpace(g.Item) || !objects.ContainsKey(g.Item)) throw new ArgumentException($"Errand '{id}' references unknown object '{g.Item}'.");
                     if (g.Min < 1 || g.Max < g.Min) throw new ArgumentException($"Errand '{id}' has invalid bring range {g.Min}..{g.Max} for '{g.Item}'.");
+                    if (repairItems.Contains(g.Item)) throw new ArgumentException($"Errand '{id}' cannot use '{g.Item}' for both Bring and Repair.");
                     if (!bringItems.Add(g.Item)) throw new ArgumentException($"Errand '{id}' has duplicate bring goal for '{g.Item}'.");
                     goals.Add(new ErrandGoalDef { Kind = kind, Item = g.Item, Min = g.Min, Max = g.Max });
                 }
+                else if (kind == ErrandGoalKind.Repair)
+                {
+                    if (!uniqueVerbKinds.Add(kind)) throw new ArgumentException($"Errand '{id}' has duplicate {kind} goal.");
+                    if (string.IsNullOrWhiteSpace(g.Item) || !objects.ContainsKey(g.Item)) throw new ArgumentException($"Errand '{id}' references unknown object '{g.Item}'.");
+                    if (g.Min < 1 || g.Max < g.Min) throw new ArgumentException($"Errand '{id}' has invalid repair range {g.Min}..{g.Max} for '{g.Item}'.");
+                    if (bringItems.Contains(g.Item)) throw new ArgumentException($"Errand '{id}' cannot use '{g.Item}' for both Bring and Repair.");
+                    repairItems.Add(g.Item);
+                    goals.Add(new ErrandGoalDef { Kind = kind, Item = g.Item, Min = g.Min, Max = g.Max });
+                }
+                else
+                {
+                    if (!uniqueVerbKinds.Add(kind)) throw new ArgumentException($"Errand '{id}' has duplicate {kind} goal.");
+                    if (g.Min < 1 || g.Max < g.Min) throw new ArgumentException($"Errand '{id}' has invalid {kind} range {g.Min}..{g.Max}.");
+                    if ((kind == ErrandGoalKind.Free || kind == ErrandGoalKind.Track) && !occupiedSpots.Contains(ErrandSpot.Camp))
+                        throw new ArgumentException($"Errand '{id}' has a {kind} goal with no enemy group at Camp.");
+                    if (kind == ErrandGoalKind.Track) hasTrack = true;
+                    goals.Add(new ErrandGoalDef { Kind = kind, Min = g.Min, Max = g.Max });
+                }
             }
+            if (hasTrack && !hasCampClear)
+                throw new ArgumentException($"Errand '{id}' has a Track goal without a Clear goal on Camp.");
 
             return new ErrandTemplate
             {
@@ -474,8 +499,9 @@ namespace AdventurersGuild.Core
                 else
                 {
                     int count = rng.Next(g.Min, g.Max + 1);
-                    bringCounts[g.Item] = count;
-                    goals.Add(new ErrandGoal { Kind = g.Kind, ItemId = g.Item, Count = count });
+                    if (g.Kind == ErrandGoalKind.Bring) bringCounts[g.Item] = count;
+                    string itemId = g.Kind == ErrandGoalKind.Bring || g.Kind == ErrandGoalKind.Repair ? g.Item : null;
+                    goals.Add(new ErrandGoal { Kind = g.Kind, ItemId = itemId, Count = count });
                 }
             }
 
