@@ -5,6 +5,7 @@ using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.TestTools;
 using Object = UnityEngine.Object;
 using Random = UnityEngine.Random;
@@ -553,12 +554,290 @@ public class ErrandVerbsOutingTests
         }
     }
 
-    void Shoot(string name, GameObject target, float distance = 4f, bool top = false)
+    // ---------- Rank E verbs (brief 121) ----------
+
+    readonly List<Key> held = new List<Key>();
+    void KeyDown(Key k) { held.Add(k); InputSystem.QueueStateEvent(Keys, new KeyboardState(held.ToArray())); }
+    void KeyUp(Key k) { held.Remove(k); InputSystem.QueueStateEvent(Keys, new KeyboardState(held.ToArray())); }
+
+    Vector3 SiteWorld(int siteIndex)
+    {
+        var p = Arena.ForestRun.Sites[siteIndex].Position;
+        var (wx, wz) = Arena.Cave.CellToWorld(p.X, p.Z);
+        return Arena.OnGround(new Vector3(wx, 0f, wz));
+    }
+
+    static float Flat(Vector3 a, Vector3 b) => Vector2.Distance(new Vector2(a.x, a.z), new Vector2(b.x, b.z));
+
+    IEnumerator WaitGameSeconds(float seconds, float timeScale, System.Func<bool> until = null)
+    {
+        Time.timeScale = timeScale;
+        float end = Time.time + seconds;
+        while (Time.time < end && (until == null || !until())) yield return null;
+        Time.timeScale = 1f;
+    }
+
+    [UnityTest]
+    public IEnumerator NestOuting_BreedsWhilePlayerIsNearAndBurningStopsIt()
+    {
+        yield return BootTemplateOuting("guaridas_lobos", 1101, withCompanion: false);
+        var nests = SiteIndicesOfKind(Arena.ForestRun, ErrandGoalKind.Nest);
+        Assert.GreaterOrEqual(nests.Count, 2);
+        int nest = nests[0];
+        Assert.IsNotNull(Arena.ForestSiteObjectForTest(nest));
+        Assert.AreEqual(0, Arena.NestBroodForTest(nest), "nothing breeds before the party comes near");
+
+        Player.PlaceAt(WalkableAround(SiteWorld(nest), 5f, 9f, null), 0f);
+        yield return WaitGameSeconds(ErrandSiteTuning.NestSpawnSeconds + 3f, 4f, () => Arena.NestBroodForTest(nest) > 0);
+        Assert.AreEqual(1, Arena.NestBroodForTest(nest), "a nest breeds within NestSpawnSeconds while the player is near");
+
+        Assert.IsTrue(Arena.CompleteForestSiteForTest(nest), "holding E burns the nest");
+        Assert.IsTrue(Arena.ForestRun.Sites[nest].Done);
+        Assert.IsTrue(Arena.ForestSiteVisualsForTest.IsCharred(nest));
+        Assert.IsTrue(Arena.ForestSiteVisualsForTest.FireBurningForTest, "a small fire flares up");
+        Arena.KillAllForestEnemiesForTest();
+        yield return null;
+        yield return WaitGameSeconds(ErrandSiteTuning.NestSpawnSeconds + 3f, 4f);
+        Assert.AreEqual(0, Arena.NestBroodForTest(nest), "a burned nest breeds no more");
+        Assert.IsFalse(Arena.ForestSiteVisualsForTest.FireBurningForTest, "the fire dies out");
+    }
+
+    [UnityTest]
+    public IEnumerator BeastOuting_WoundedBeastFleesToLairOneLeavingBlood()
+    {
+        yield return BootTemplateOuting("bestia_oreja_partida", 1202, withCompanion: false);
+        var beast = Arena.BeastForTest;
+        Assert.IsNotNull(beast, "the marked beast spawns");
+        Assert.AreEqual(EliteKind.Swift, beast.Spec.Elite);
+        Assert.IsTrue(beast.Dormant, "it sleeps at its first lair");
+        Assert.AreEqual(ErrandSiteTuning.BeastScale, beast.Body.transform.localScale.x, 0.01f);
+        var lairs = SiteIndicesOfKind(Arena.ForestRun, ErrandGoalKind.Beast);
+        lairs.Sort((a, b) => Arena.ForestRun.Sites[a].Order.CompareTo(Arena.ForestRun.Sites[b].Order));
+        Assert.AreEqual(3, lairs.Count);
+        Assert.Less(Flat(beast.transform.position, SiteWorld(lairs[0])), 2f);
+
+        Player.PlaceAt(WalkableAround(beast.transform.position, 5f, 8f, null), 0f);
+        beast.Wake(propagate: false);
+        beast.SetHealthForTest(beast.MaxHealth * 0.4f);
+        yield return null;
+        yield return null;
+        Assert.AreEqual(lairs[1], Arena.ForestRun.BeastLair, "below half health it breaks off for lair 1");
+        Assert.IsTrue(Arena.ForestRun.Sites[lairs[0]].Done);
+        Assert.IsTrue(beast.RunTarget.HasValue);
+        Assert.GreaterOrEqual(Arena.ForestSiteVisualsForTest.BloodDropCount, 1, "a blood drop where it broke off");
+
+        var lair1 = SiteWorld(lairs[1]);
+        float start = Flat(beast.transform.position, lair1);
+        yield return WaitGameSeconds(20f, 2f, () => Flat(beast.transform.position, lair1) < start * 0.5f);
+        Assert.Less(Flat(beast.transform.position, lair1), start * 0.5f + 0.01f, "it runs toward lair 1");
+        Assert.Greater(Arena.ForestSiteVisualsForTest.BloodDropCount, 1, "drops along the run");
+        Assert.IsFalse(Arena.ForestRun.BeastDown);
+    }
+
+    [UnityTest]
+    public IEnumerator RaidOuting_WokenCampSendsRunnerAndTheHornBringsHelp()
+    {
+        yield return BootTemplateOuting("contrabandistas_cuerno", 1303, withCompanion: false);
+        int horn = Arena.ForestRun.HornSite;
+        Assert.GreaterOrEqual(horn, 0, "the camp has an alarm horn");
+        Assert.IsNotNull(Arena.ForestSiteObjectForTest(horn));
+        Player.PlaceAt(WalkableAround(SiteWorld(horn), 30f, 400f, null), 0f);
+        yield return null;
+
+        Arena.WakeRaidCampForTest();
+        yield return WaitGameSeconds(ErrandSiteTuning.RaidAlarmDelay + 1f, 1f, () => Arena.RaidRunnerForTest);
+        var runner = Arena.RaidRunnerForTest;
+        Assert.IsNotNull(runner, "a sentinel runs for the horn");
+        var hornAt = SiteWorld(horn);
+        float startDist = Flat(runner.transform.position, hornAt);
+        var startPos = runner.transform.position;
+        yield return WaitGameSeconds(30f, 3f, () => Arena.ForestRun.HornBlown);
+        Assert.IsTrue(Arena.ForestRun.HornBlown, $"the runner reaches the horn and blows it (runner state={runner.State} dormant={runner.Dormant} "
+            + $"alive={runner.Alive} run={runner.RunTarget} start={startDist:0.0} m now={Flat(runner.transform.position, hornAt):0.0} m moved={Flat(runner.transform.position, startPos):0.0} m)");
+        Assert.AreEqual(ErrandSiteTuning.RaidReinforcements, Arena.RaidReinforcementsForTest.Count);
+        foreach (var e in Arena.RaidReinforcementsForTest)
+            Assert.IsTrue(e && e.Alive && !e.Dormant && e.Spec.Duelist != null, "reinforcements arrive awake, bandits like the camp");
+    }
+
+    [UnityTest]
+    public IEnumerator RaidOuting_SabotagedHornBringsNoHelp()
+    {
+        yield return BootTemplateOuting("contrabandistas_cuerno", 1313, withCompanion: false);
+        int horn = Arena.ForestRun.HornSite;
+        Player.PlaceAt(WalkableAround(SiteWorld(horn), 30f, 400f, null), 0f);
+        Assert.IsTrue(Arena.CompleteForestSiteForTest(horn), "holding E breaks the horn");
+        Assert.IsTrue(Arena.ForestRun.HornSabotaged);
+
+        Arena.WakeRaidCampForTest();
+        yield return WaitGameSeconds(ErrandSiteTuning.RaidAlarmDelay + 10f, 3f);
+        Assert.IsFalse(Arena.ForestRun.HornBlown);
+        Assert.AreEqual(0, Arena.RaidReinforcementsForTest.Count, "no help comes");
+
+        var piles = SiteIndicesOfKind(Arena.ForestRun, ErrandGoalKind.Raid).FindAll(i => i != horn);
+        foreach (int i in piles) Assert.IsTrue(Arena.CompleteForestSiteForTest(i), "burning a pile");
+        Assert.IsTrue(Arena.ForestSiteVisualsForTest.IsCharred(piles[0]));
+        Arena.KillAllForestEnemiesForTest();
+        yield return null;
+        Assert.AreEqual(ErrandResult.Completed, Arena.ReturnFromForestForTest().Result);
+    }
+
+    [UnityTest]
+    public IEnumerator CargoOuting_LiftingSlowsThePlayerAndThreeHitsBreakIt()
+    {
+        yield return BootTemplateOuting("remedio_a_tiempo", 1404, withCompanion: false);
+        var cargo = SiteIndicesOfKind(Arena.ForestRun, ErrandGoalKind.Cargo);
+        cargo.Sort((a, b) => Arena.ForestRun.Sites[a].Order.CompareTo(Arena.ForestRun.Sites[b].Order));
+        Assert.AreEqual(2, cargo.Count);
+        var crate = Arena.ForestSiteVisualsForTest.CargoCrate;
+        Assert.IsNotNull(crate, "the crate waits at the pickup");
+        ArenaEnemy foe = null;
+        foreach (var e in Arena.Enemies) if (e && !e.Ally) { foe = e; break; }
+        Assert.IsNotNull(foe);
+        Arena.KillAllForestEnemiesForTest();
+        yield return null;
+
+        // The player starts at the entrance looking down its longest free line: walk it with empty arms, then with the crate.
+        var start = Player.transform.position;
+        float yaw = Player.Yaw;
+        float Walk()
+        {
+            return Flat(Player.transform.position, start);
+        }
+        KeyDown(Key.W);
+        yield return WaitGameSeconds(0.8f, 1f);
+        KeyUp(Key.W);
+        float free = Walk();
+        yield return WaitGameSeconds(0.5f, 1f);
+
+        Player.PlaceAt(start, yaw);
+        Assert.IsTrue(Arena.CompleteForestSiteForTest(cargo[0]), "holding E lifts the crate");
+        Assert.IsTrue(Arena.CarryingCargo);
+        yield return null;
+        start = Player.transform.position;
+        KeyDown(Key.W);
+        yield return WaitGameSeconds(0.8f, 1f);
+        KeyUp(Key.W);
+        float loaded = Walk();
+        Assert.Greater(free, 1f, "the free walk moved");
+        Assert.AreEqual(ErrandSiteTuning.CargoSpeedFactor, loaded / free, 0.12f, "carrying slows the walk");
+        Assert.Less(Flat(crate.position, Player.transform.position), 1.5f, "the crate travels in front of the player");
+
+        for (int i = 0; i < ErrandRunTuning.CargoMaxHits; i++) Player.StruckForTest(foe, 1f);
+        yield return null;
+        Assert.IsTrue(Arena.ForestRun.CargoBroken, "three blows break the crate");
+        Assert.IsFalse(Arena.CarryingCargo);
+        Assert.IsFalse(Arena.ForestRun.DeliverCargo());
+        Assert.AreNotEqual(ErrandResult.Completed, Arena.ReturnFromForestForTest().Result);
+    }
+
+    // Gallery for the author: the rank E verb sites, saved to Juego/Logs/rangoe_verbo_*.png.
+    [UnityTest]
+    public IEnumerator Gallery_RankEVerbs()
+    {
+        // Wolf den, burned.
+        yield return BootTemplateOuting("guaridas_lobos", 1501, withCompanion: false);
+        int den = SiteIndicesOfKind(Arena.ForestRun, ErrandGoalKind.Nest)[0];
+        var denObj = Arena.ForestSiteObjectForTest(den);
+        Player.transform.position += Vector3.right * 40f;
+        yield return null;
+        ShootClear("rangoe_verbo_nido_lobo", denObj, 5f);
+        Arena.CompleteForestSiteForTest(den);
+        for (int i = 0; i < 20; i++) yield return null;
+        ShootClear("rangoe_verbo_nido_lobo_quemado", denObj, 5f);
+
+        // Slime pool.
+        yield return BootTemplateOuting("charcos_limos", 1502, withCompanion: false);
+        var pool = Arena.ForestSiteObjectForTest(SiteIndicesOfKind(Arena.ForestRun, ErrandGoalKind.Nest)[0]);
+        Player.transform.position += Vector3.right * 40f;
+        yield return null;
+        ShootClear("rangoe_verbo_nido_limo", pool, 5f);
+
+        // The beast asleep at its lair, then the blood trail of its flight.
+        yield return BootTemplateOuting("bestia_oreja_partida", 1503, withCompanion: false);
+        var beast = Arena.BeastForTest;
+        Player.PlaceAt(WalkableAround(beast.transform.position, 25f, 60f, null), 0f);
+        yield return null;
+        ShootClear("rangoe_verbo_bestia_guarida", Arena.ForestSiteObjectForTest(Arena.ForestRun.BeastLair), 6f);
+        beast.Wake(propagate: false);
+        beast.SetHealthForTest(beast.MaxHealth * 0.4f);
+        yield return WaitGameSeconds(6f, 1f);
+        var visuals = Arena.ForestSiteVisualsForTest;
+        var drop = visuals.BloodDropForTest(visuals.BloodDropCount / 2);
+        if (drop) ShootClear("rangoe_verbo_rastro_sangre", drop, 4f);
+
+        // Raid: horn and supply pile, before and after.
+        yield return BootTemplateOuting("contrabandistas_cuerno", 1504, withCompanion: false);
+        int horn = Arena.ForestRun.HornSite;
+        int pile = SiteIndicesOfKind(Arena.ForestRun, ErrandGoalKind.Raid).Find(i => i != horn);
+        var hornObj = Arena.ForestSiteObjectForTest(horn);
+        var pileObj = Arena.ForestSiteObjectForTest(pile);
+        Player.transform.position += Vector3.right * 40f;
+        yield return null;
+        ShootClear("rangoe_verbo_cuerno", hornObj, 5f);
+        ShootClear("rangoe_verbo_pertrechos", pileObj, 4f);
+        Arena.CompleteForestSiteForTest(pile);
+        Arena.CompleteForestSiteForTest(horn);
+        for (int i = 0; i < 20; i++) yield return null;
+        ShootClear("rangoe_verbo_pertrechos_quemados", pileObj, 4f);
+        ShootClear("rangoe_verbo_cuerno_roto", hornObj, 5f);
+
+        // Cargo: the crate on the ground, its drop-off, then carried.
+        yield return BootTemplateOuting("torta_de_bodas", 1505, withCompanion: false);
+        var cargo = SiteIndicesOfKind(Arena.ForestRun, ErrandGoalKind.Cargo);
+        cargo.Sort((a, b) => Arena.ForestRun.Sites[a].Order.CompareTo(Arena.ForestRun.Sites[b].Order));
+        var crate = Arena.ForestSiteVisualsForTest.CargoCrate.gameObject;
+        var playerHome = Player.transform.position;
+        Player.transform.position += Vector3.right * 40f;
+        yield return null;
+        ShootClear("rangoe_verbo_carga_suelo", crate, 3f);
+        ShootClear("rangoe_verbo_carga_destino", Arena.ForestSiteObjectForTest(cargo[1]), 5f);
+        Player.PlaceAt(playerHome, Player.Yaw);
+        Arena.CompleteForestSiteForTest(cargo[0]);
+        for (int i = 0; i < 5; i++) yield return null;
+        Shoot("rangoe_verbo_carga_llevada", Player.gameObject, 4f);
+    }
+
+    // Like Shoot, but walks round the target for a camera spot on open ground with a clear line of sight (forest
+    // trees, palisades and tents otherwise hide sites placed in thick woods).
+    void ShootClear(string name, GameObject target, float distance = 5f)
+    {
+        var look = target.transform.position;
+        Vector3? best = null;
+        for (int pass = 0; pass < 2 && !best.HasValue; pass++) // wide open ground first, then any walkable cell
+        for (float d = distance; d >= 2.5f && !best.HasValue; d -= 1f)
+            for (int a = 0; a < 16 && !best.HasValue; a++)
+            {
+                float ang = (210f + a * 22.5f) * Mathf.Deg2Rad;
+                var from = look + new Vector3(Mathf.Cos(ang), 0f, Mathf.Sin(ang)) * d;
+                if (!OpenGround(from, pass == 0 ? 1.5f : 0f) || !Arena.HasClearSight(from, look)) continue;
+                if (Physics.Linecast(from + Vector3.up * 1.5f, look + Vector3.up * 0.5f, out var hit) && !hit.transform.IsChildOf(target.transform)) continue;
+                best = from;
+            }
+        var spot = best ?? look + new Vector3(0.6f, 0f, -1f).normalized * distance;
+        foreach (var field in Object.FindObjectsByType<GreeneryField>(FindObjectsSortMode.None)) field.ClearGroundAround(Vector3.Lerp(spot, look, 0.5f), Flat(spot, look) * 0.5f + 0.5f);
+        Shoot(name, target, Flat(spot, look), viewFrom: spot);
+    }
+
+    // Walkable here and all round within `clearance`, so a wide trunk next to the camera cannot fill the frame.
+    bool OpenGround(Vector3 at, float clearance)
+    {
+        for (int i = 0; i <= 8; i++)
+        {
+            float a = i * Mathf.PI / 4f, r = i == 8 ? 0f : clearance;
+            var cell = Arena.Cave.WorldToCell(at.x + Mathf.Cos(a) * r, at.z + Mathf.Sin(a) * r);
+            if (!Arena.Cave.Walkable(cell.X, cell.Z)) return false;
+        }
+        return true;
+    }
+
+    void Shoot(string name, GameObject target, float distance = 4f, bool top = false, Vector3? viewFrom = null)
     {
         var bounds = new Bounds(target.transform.position, Vector3.zero);
         foreach (var r in target.GetComponentsInChildren<Renderer>()) bounds.Encapsulate(r.bounds);
         var look = bounds.center;
-        var from = look + (top ? new Vector3(0.2f, 1.6f, -0.6f) : new Vector3(0.6f, 0.45f, -1f)).normalized * distance;
+        var dir = top ? new Vector3(0.2f, 1.6f, -0.6f) : new Vector3(0.6f, 0.45f, -1f);
+        if (viewFrom.HasValue) dir = new Vector3(viewFrom.Value.x - look.x, 0f, viewFrom.Value.z - look.z).normalized * 2.2f + Vector3.up * 0.9f;
+        var from = look + dir.normalized * distance;
         var cam = new GameObject("QA camera").AddComponent<Camera>();
         cam.enabled = false;
         cam.fieldOfView = 50f;

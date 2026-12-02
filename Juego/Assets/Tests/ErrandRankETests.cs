@@ -156,7 +156,7 @@ namespace AdventurersGuild.Core.Tests
         {
             var lib = RealLibrary();
             var templates = lib.Templates.Where(t => t.Allows(Rank.E)).ToList();
-            Assert.AreEqual(9, templates.Count, "one rank E template per verb");
+            Assert.AreEqual(17, templates.Count, "one rank E template per older verb (rango_e) and two per rank E verb (rango_e2)");
             CollectionAssert.AreEquivalent(Enum.GetValues(typeof(ErrandGoalKind)),
                 templates.SelectMany(t => t.Goals.Select(g => g.Kind)).Distinct());
 
@@ -187,6 +187,8 @@ namespace AdventurersGuild.Core.Tests
                     foreach (var (_, spot) in specs) run.EnemyDown(spot);
                     while (run.WavesLeft > 0) Assert.IsTrue(run.WaveCleared(), ctx);
                     if (run.Sites.Any(s => s.Kind == ErrandGoalKind.Escort)) Assert.IsTrue(run.Arrived(), ctx);
+                    if (run.Sites.Any(s => s.Kind == ErrandGoalKind.Beast)) Assert.IsTrue(run.BeastKilled(), ctx);
+                    if (run.Sites.Any(s => s.Kind == ErrandGoalKind.Cargo)) Assert.IsTrue(run.LiftCargo() && run.DeliverCargo(), ctx);
 
                     foreach (int i in Enumerable.Range(0, run.Sites.Count).OrderBy(i => run.Sites[i].Order))
                     {
@@ -198,6 +200,10 @@ namespace AdventurersGuild.Core.Tests
                             case ErrandGoalKind.Repair: Assert.IsTrue(run.Repair(i), ctx); break;
                             case ErrandGoalKind.Track: Assert.IsTrue(run.Find(i), ctx); break;
                             case ErrandGoalKind.Investigate: Assert.IsNotNull(run.Examine(i), ctx); break;
+                            case ErrandGoalKind.Nest: Assert.IsTrue(run.BurnNest(i), ctx); break;
+                            case ErrandGoalKind.Raid:
+                                Assert.IsTrue(site.Order == ErrandRunTuning.RaidHornOrder ? run.SabotageHorn() : run.BurnSupply(i), ctx);
+                                break;
                         }
                     }
                     if (run.Sites.Any(s => s.Kind == ErrandGoalKind.Investigate)) Assert.IsTrue(run.Accuse(run.Culprit), ctx);

@@ -89,6 +89,48 @@ public static class ErrandSiteTuning
     public const float InvestigateClothWidth = 0.48f;
     public const float InvestigateClothLength = 0.62f;
 
+    // Rank E verbs (brief 121): nests, marked beast, raid with alarm horn, cargo against the clock
+    public const float NestActiveRadius = 25f;      // the player this close to an unburned nest makes it breed
+    public const float NestSpawnSeconds = 20f;
+    public const int NestMaxAlive = 2;              // per nest
+    public const float NestBurnSeconds = 4f;        // hold E to burn a nest or a supply pile
+    public const float NestSpawnOffset = 1.6f;      // a brood appears this far from the nest centre
+    public const float NestClearRadius = 3.0f;      // grass removed around nests, lairs, piles, the horn and the cargo spots
+    public const float BeastScale = 1.35f;
+    public const float BeastTrailSpacing = 1.5f;
+    public const float BeastRegenPerSecond = 0.03f; // share of max health per second at a lair
+    public const float BeastCalmRadius = 12f;       // no player this close: the beast regains health
+    public const float RunArriveRadius = 1.5f;      // a scripted run (horn runner, fleeing beast) ends this close
+    public const float RunSpeedFactor = 1.15f;      // of the enemy's move speed
+    public const float RaidAlarmDelay = 5f;
+    public const int RaidReinforcements = 3;
+    public const float RaidSabotageSeconds = 3f;
+    public const float RaidReinforceDistance = 14f; // reinforcements appear this far from the camp, toward the entrance
+    public const float CargoSpeedFactor = 0.7f;
+    public const float CargoLiftSeconds = 1f;
+    public const float CargoCarryForward = 0.5f;    // the crate in front of the carrier
+    public const float CargoCarryHeight = 0.8f;
+    public const float CargoCrateSize = 0.62f;
+    public const float BurnFireSeconds = 14f;       // the small fire on a burned site dies out over this time
+    public const float BurnCharFactor = 0.32f;
+    public const float BurnFireLightRange = 6f;
+    public const float BurnFireLightIntensity = 2.2f;
+    public const float BloodDropLift = 0.02f;
+    public const float WolfDenRockSize = 1.9f;
+    public const float WolfDenSideRockSize = 1.1f;
+    public const float SlimePoolRadius = 1.3f;
+    public const float LairRockSize = 1.3f;
+    public const float SupplyCrateSize = 0.72f;
+    public const float SupplyBarrelSize = 0.95f;
+    public const float HornPostHeight = 2.3f;
+
+    public static readonly Color SlimeMoundTint = new Color(0.30f, 0.42f, 0.20f);
+    public static readonly Color SlimePoolTint = new Color(0.36f, 0.62f, 0.22f);
+    public static readonly Color LairStrawTint = new Color(0.55f, 0.46f, 0.30f);
+    public static readonly Color NestBarColor = new Color(0.90f, 0.46f, 0.18f);
+    public static readonly Color HornBarColor = new Color(0.70f, 0.62f, 0.44f);
+    public static readonly Color CargoBarColor = new Color(0.62f, 0.50f, 0.34f);
+
     public static readonly Color TrackMudTint = new Color(0.22f, 0.16f, 0.12f);
     public static readonly Color TrackBloodTint = new Color(0.38f, 0.05f, 0.05f);
     public static readonly Color TornClothTint = new Color(0.58f, 0.44f, 0.32f);
@@ -109,7 +151,7 @@ public static class ErrandSiteTuning
 /// <summary>
 /// Builds and updates scene visuals for Herd, Free, Repair, Track, Defend, Escort, and Investigate errand sites.
 /// </summary>
-public sealed class ErrandSiteVisuals : MonoBehaviour
+public sealed partial class ErrandSiteVisuals : MonoBehaviour
 {
     sealed class FreeEntry
     {
@@ -223,10 +265,12 @@ public sealed class ErrandSiteVisuals : MonoBehaviour
         for (int i = 0; i < run.Sites.Count; i++)
         {
             var kind = run.Sites[i].Kind;
-            if (kind != ErrandGoalKind.Track && kind != ErrandGoalKind.Investigate) continue;
+            bool rankE = kind is ErrandGoalKind.Nest or ErrandGoalKind.Beast or ErrandGoalKind.Raid or ErrandGoalKind.Cargo;
+            if (kind != ErrandGoalKind.Track && kind != ErrandGoalKind.Investigate && !rankE) continue;
             var site = visuals.SiteObjectForTest(i);
             if (!site) continue;
-            foreach (var field in fields) field.ClearGroundAround(site.transform.position, ErrandSiteTuning.ClueClearRadius);
+            float radius = rankE ? ErrandSiteTuning.NestClearRadius : ErrandSiteTuning.ClueClearRadius;
+            foreach (var field in fields) field.ClearGroundAround(site.transform.position, radius);
         }
         return visuals;
     }
@@ -309,6 +353,7 @@ public sealed class ErrandSiteVisuals : MonoBehaviour
         if (trackBySite.TryGetValue(siteIndex, out var trk)) return trk.Root;
         if (defendBySite.TryGetValue(siteIndex, out var def)) return def.Root;
         if (investigateBySite.TryGetValue(siteIndex, out var inv)) return inv.Root;
+        if (rankEBySite.TryGetValue(siteIndex, out var rankE)) return rankE;
         if (escort != null)
         {
             if (siteIndex == escort.StartSiteIndex) return escort.MerchantRoot;
@@ -464,6 +509,12 @@ public sealed class ErrandSiteVisuals : MonoBehaviour
                     allSiteObjects.Add(entry.Root);
                     break;
                 }
+                case ErrandGoalKind.Nest:
+                case ErrandGoalKind.Beast:
+                case ErrandGoalKind.Raid:
+                case ErrandGoalKind.Cargo:
+                    BuildRankESite(site, i, seed, pos, style, planks, darkWood, rope, sackCloth);
+                    break;
             }
         }
 
@@ -480,6 +531,7 @@ public sealed class ErrandSiteVisuals : MonoBehaviour
 
         UpdateCages(dt);
         UpdateEscort(dt);
+        UpdateFires(dt);
     }
 
     void UpdateCages(float dt)

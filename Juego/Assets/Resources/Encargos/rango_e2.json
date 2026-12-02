@@ -1,0 +1,372 @@
+{
+  "Errands": [
+    {
+      "Id": "guaridas_lobos",
+      "Type": "hunt",
+      "Ranks": "E",
+      "Night": false,
+      "Signers": [
+        "familia_ortiz",
+        "nieto_mateo"
+      ],
+      "Needs": [
+        "meadow"
+      ],
+      "Distances": [
+        "medium",
+        "far"
+      ],
+      "Pay": 1.4,
+      "Enemies": [
+        {
+          "Species": "wolf",
+          "At": "patrol",
+          "Min": 2,
+          "Max": 3
+        }
+      ],
+      "Goals": [
+        {
+          "Do": "nests",
+          "Min": 2,
+          "Max": 3
+        }
+      ],
+      "Titles": [
+        "Las guaridas de lobos de {@zone}",
+        "Madrigueras junto al pastizal",
+        "Fuego a las cuevas de las {@meadow}"
+      ],
+      "Bodies": [
+        "Los lobos cavaron cuevas en las {@meadow}, a un tiro de piedra del pastizal, y de ahí salen lobos nuevos cada semana. Quemen cada guarida; si se quedan cerca, van a salirles al cruce.",
+        "Ya perdimos tres corderos este mes. La manada tiene madrigueras en {@zone} y no paran de salir. Préndanles fuego a todas, que mientras quede una en pie vuelven.",
+        "Mi perro encontró huesos y una cueva llena de pelo en {@zone}, y hay más de una. Vayan con fuego, quemen las guaridas y no se demoren al lado: los lobos salen solos."
+      ]
+    },
+    {
+      "Id": "charcos_limos",
+      "Type": "hunt",
+      "Ranks": "E",
+      "Night": false,
+      "Signers": [
+        "pescador_lorenzo",
+        "herbolaria_marta"
+      ],
+      "Needs": [
+        "stream"
+      ],
+      "Distances": [
+        "medium",
+        "far"
+      ],
+      "Pay": 1.35,
+      "Enemies": [
+        {
+          "Species": "slime",
+          "At": "patrol",
+          "Min": 2,
+          "Max": 3
+        }
+      ],
+      "Goals": [
+        {
+          "Do": "nests",
+          "Min": 2,
+          "Max": 3
+        }
+      ],
+      "Titles": [
+        "Limos en el {@stream}",
+        "Charcos que crían babosas",
+        "El agua turbia de {@zone}"
+      ],
+      "Bodies": [
+        "El {@stream} está lleno de charcos verdes y de cada uno sale un limo nuevo. Ya no se puede dar de beber a los animales. Quemen esos charcos uno por uno.",
+        "Lavaba la ropa en el {@stream} y me salió una babosa del agua. Hay pozones que las crían sin parar. Quémenlos todos, y ojo, que mientras anden cerca van a seguir saliendo.",
+        "Los limos de {@zone} se multiplican en charcos tibios de la orilla. Si queman los criaderos, el resto se termina solo; si no, en una semana vuelven."
+      ]
+    },
+    {
+      "Id": "bestia_oreja_partida",
+      "Type": "hunt",
+      "Ranks": "E",
+      "Night": false,
+      "Signers": [
+        "guardia_pueblo",
+        "carpintero_gaston"
+      ],
+      "Needs": [
+        "trees"
+      ],
+      "Distances": [
+        "medium",
+        "far"
+      ],
+      "Pay": 1.5,
+      "Enemies": [
+        {
+          "Species": "wolf",
+          "At": "patrol",
+          "Min": 1,
+          "Max": 2
+        }
+      ],
+      "Goals": [
+        {
+          "Do": "beast",
+          "Min": 1,
+          "Max": 1
+        }
+      ],
+      "Titles": [
+        "El lobo que come gente",
+        "La bestia marcada del {@trees}",
+        "Una oreja partida en {@zone}"
+      ],
+      "Bodies": [
+        "Un lobo enorme, con la oreja partida, ya se llevó a dos leñadores del {@trees}. Si lo hieren se escapa a otra guarida: sigan la sangre y no lo dejen descansar, que se repone.",
+        "Le clavé el hacha a esa bestia y se me escapó. Es más grande que cualquier lobo de {@zone} y le tomó el gusto a la gente. Rastréenla hasta el final.",
+        "Dicen que la bestia de {@zone} tiene tres cuevas. Cuando la apuran, huye a la siguiente y se lame las heridas. No le den tiempo: sigan el rastro y termínenla."
+      ]
+    },
+    {
+      "Id": "lobo_cebado",
+      "Type": "hunt",
+      "Ranks": "E",
+      "Night": false,
+      "Signers": [
+        "familia_ortiz",
+        "molinero_tomas"
+      ],
+      "Needs": [
+        "meadow"
+      ],
+      "Distances": [
+        "medium",
+        "far"
+      ],
+      "Pay": 1.5,
+      "Enemies": [
+        {
+          "Species": "wolf",
+          "At": "patrol",
+          "Min": 1,
+          "Max": 2
+        }
+      ],
+      "Goals": [
+        {
+          "Do": "beast",
+          "Min": 1,
+          "Max": 1
+        }
+      ],
+      "Titles": [
+        "El lobo cebado de las {@meadow}",
+        "Una bestia entre las ovejas",
+        "Cacería en {@zone}"
+      ],
+      "Bodies": [
+        "Hay un lobo cebado en las {@meadow} que ya no le teme a nadie; la semana pasada mató a un pastor. Si lo lastiman se escapa a otra cueva: sigan la sangre y terminen el trabajo.",
+        "No es un lobo cualquiera: es más grande, más rápido y tiene una marca blanca en el lomo. Ronda {@zone}. Si huye, no lo dejen recuperarse.",
+        "La bestia de {@zone} caza de noche y duerme de día en sus guaridas. Despiértenla, persíganla de cueva en cueva y no vuelvan hasta que caiga."
+      ]
+    },
+    {
+      "Id": "contrabandistas_cuerno",
+      "Type": "hunt",
+      "Ranks": "E",
+      "Night": false,
+      "Signers": [
+        "guardia_pueblo",
+        "mercader_bren"
+      ],
+      "Needs": [
+        "path",
+        "trees"
+      ],
+      "Distances": [
+        "medium",
+        "far"
+      ],
+      "Pay": 1.5,
+      "Enemies": [
+        {
+          "Species": "bandit",
+          "At": "camp",
+          "Min": 3,
+          "Max": 3
+        },
+        {
+          "Species": "bandit",
+          "At": "patrol",
+          "Min": 1,
+          "Max": 1
+        }
+      ],
+      "Goals": [
+        {
+          "Do": "raid",
+          "Min": 2,
+          "Max": 3
+        },
+        {
+          "Do": "clear",
+          "Target": "camp"
+        }
+      ],
+      "Titles": [
+        "El campamento de los contrabandistas",
+        "Un cuerno en el {@path}",
+        "Quemen la mercadería de {@zone}"
+      ],
+      "Bodies": [
+        "Unos contrabandistas acampan cerca del {@path} con mercadería robada. Tienen un vigía con un cuerno: si suena, cae media banda más. Rompan el cuerno o paren al que corra a soplarlo, y quemen las pilas.",
+        "Sin provisiones se van solos. Pero ojo, que en {@zone} tienen un cuerno de alarma; si alguno llega a tocarlo, se les viene encima una tanda de refuerzos. Quemen todo y limpien el campamento.",
+        "La guardia quiere ese campamento vacío. Quemen sus pilas de mercadería y no dejen a nadie en pie. Si hay un cuerno, mejor que no suene."
+      ]
+    },
+    {
+      "Id": "despensa_duendes",
+      "Type": "hunt",
+      "Ranks": "E",
+      "Night": false,
+      "Signers": [
+        "familia_ortiz",
+        "carpintero_gaston"
+      ],
+      "Needs": [
+        "meadow",
+        "clearing"
+      ],
+      "Distances": [
+        "medium",
+        "far"
+      ],
+      "Pay": 1.45,
+      "Enemies": [
+        {
+          "Species": "goblin",
+          "At": "camp",
+          "Min": 3,
+          "Max": 4
+        },
+        {
+          "Species": "goblin",
+          "At": "patrol",
+          "Min": 1,
+          "Max": 2
+        }
+      ],
+      "Goals": [
+        {
+          "Do": "raid",
+          "Min": 2,
+          "Max": 3
+        },
+        {
+          "Do": "clear",
+          "Target": "camp"
+        }
+      ],
+      "Titles": [
+        "La despensa de los duendes del {@clearing}",
+        "Las provisiones robadas",
+        "Humo y cuernos en {@zone}"
+      ],
+      "Bodies": [
+        "Los duendes juntaron en el {@clearing} todo lo que nos robaron: grano, lana, herramientas. Quemen esas pilas para que no pasen el invierno y limpien el campamento.",
+        "Tienen un cuerno colgado de un palo y un centinela que sabe usarlo. Si suena, vienen más duendes desde el camino. Rompan el cuerno antes, o paren al que salga corriendo.",
+        "Es su despensa de invierno; sin provisiones se van de {@zone}. Quemen todo y terminen con los que queden."
+      ]
+    },
+    {
+      "Id": "remedio_a_tiempo",
+      "Type": "recover",
+      "Ranks": "E",
+      "Night": false,
+      "Signers": [
+        "herbolaria_marta",
+        "nieto_mateo"
+      ],
+      "Needs": [
+        "path",
+        "trees"
+      ],
+      "Distances": [
+        "medium",
+        "far"
+      ],
+      "Pay": 1.4,
+      "Enemies": [
+        {
+          "Species": "wolf",
+          "At": "patrol",
+          "Min": 2,
+          "Max": 3
+        }
+      ],
+      "Goals": [
+        {
+          "Do": "cargo",
+          "Min": 1,
+          "Max": 1
+        }
+      ],
+      "Titles": [
+        "Remedio antes de que oscurezca",
+        "Una caja que no se puede romper",
+        "Medicina para el fondo de {@zone}"
+      ],
+      "Bodies": [
+        "Tengo una caja de frascos para la granja del fondo de {@zone}; el chico tiene fiebre y no aguanta otra noche. Llévenla entera y rápido: si la golpean, se rompe.",
+        "Son ungüentos en frascos de vidrio. Con la caja en brazos no se puede pelear, así que vayan atentos. Tres golpes y se pierde todo; si tardan, el remedio ya no sirve.",
+        "La caja espera a la entrada del {@path}. Hay lobos rondando el camino: que uno la cargue y los demás le abran paso, que el tiempo corre."
+      ]
+    },
+    {
+      "Id": "torta_de_bodas",
+      "Type": "recover",
+      "Ranks": "E",
+      "Night": false,
+      "Signers": [
+        "familia_ortiz",
+        "molinero_tomas"
+      ],
+      "Needs": [
+        "meadow",
+        "farm"
+      ],
+      "Distances": [
+        "near",
+        "medium"
+      ],
+      "Pay": 1.35,
+      "Enemies": [
+        {
+          "Species": "goblin",
+          "At": "patrol",
+          "Min": 2,
+          "Max": 3
+        }
+      ],
+      "Goals": [
+        {
+          "Do": "cargo",
+          "Min": 1,
+          "Max": 1
+        }
+      ],
+      "Titles": [
+        "La torta de la boda",
+        "Que llegue entera a las {@farm}",
+        "Fiesta en {@zone}"
+      ],
+      "Bodies": [
+        "Mi hija se casa esta tarde en las {@farm} y la torta quedó acá. Llévenla entera y a tiempo, por favor: si la sacuden mucho se desarma.",
+        "Es una torta de tres pisos en un cajón. Con el cajón en brazos no se puede pelear, y andan duendes por {@zone}. Que uno la lleve y los demás lo cuiden.",
+        "Si la torta llega rota o tarde, no hay boda que valga. El cajón está en la entrada: apúrense, pero que no lo golpeen."
+      ]
+    }
+  ]
+}

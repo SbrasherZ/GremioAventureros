@@ -14,7 +14,7 @@ namespace AdventurersGuild.Core
     public enum ErrandResult { Completed, Partial, Failed }
     public enum ErrandSpecies { Slime, Goblin, Wolf, Bandit }
     public enum ErrandSpot { Patrol, Camp }
-    public enum ErrandGoalKind { Clear, Bring, Herd, Free, Repair, Track, Defend, Escort, Investigate }
+    public enum ErrandGoalKind { Clear, Bring, Herd, Free, Repair, Track, Defend, Escort, Investigate, Nest, Beast, Raid, Cargo }
 
     public static class ErrandTuning
     {
@@ -331,7 +331,7 @@ namespace AdventurersGuild.Core
             foreach (var g in t.Goals)
             {
                 if (g == null) throw new ArgumentException($"Errand '{id}' has a null goal entry.");
-                var kind = ParseEnum<ErrandGoalKind>(g.Do, id, "goal");
+                var kind = ParseEnum<ErrandGoalKind>(GoalVerb(g.Do), id, "goal");
                 if (kind == ErrandGoalKind.Clear)
                 {
                     var target = ParseEnum<ErrandSpot>(g.Target, id, "spot");
@@ -366,6 +366,12 @@ namespace AdventurersGuild.Core
                         throw new ArgumentException($"Errand '{id}' has a Defend goal with no enemy group at Patrol.");
                     if (kind == ErrandGoalKind.Escort && (g.Min != 1 || g.Max != 1))
                         throw new ArgumentException($"Errand '{id}' has an Escort goal whose range must be 1..1.");
+                    if (kind == ErrandGoalKind.Cargo && (g.Min != 1 || g.Max != 1))
+                        throw new ArgumentException($"Errand '{id}' has a Cargo goal whose range must be 1..1.");
+                    if (kind == ErrandGoalKind.Nest && !enemies.Any(e => e.Species == ErrandSpecies.Wolf || e.Species == ErrandSpecies.Slime))
+                        throw new ArgumentException($"Errand '{id}' has a Nest goal with no Wolf or Slime enemy group.");
+                    if (kind == ErrandGoalKind.Raid && !enemies.Any(e => e.At == ErrandSpot.Camp && (e.Species == ErrandSpecies.Bandit || e.Species == ErrandSpecies.Goblin)))
+                        throw new ArgumentException($"Errand '{id}' has a Raid goal with no Bandit or Goblin group at Camp.");
                     if (kind == ErrandGoalKind.Track) hasTrack = true;
                     var def = new ErrandGoalDef { Kind = kind, Min = g.Min, Max = g.Max };
                     if (kind == ErrandGoalKind.Investigate) investigateGoal = def;
@@ -485,6 +491,10 @@ namespace AdventurersGuild.Core
             }
             return list;
         }
+
+        // The data says "nests" for the Nest verb.
+        static string GoalVerb(string raw) =>
+            string.Equals(raw, "nests", StringComparison.OrdinalIgnoreCase) ? nameof(ErrandGoalKind.Nest) : raw;
 
         static T ParseEnum<T>(string raw, string id, string kind) where T : struct
         {

@@ -735,6 +735,12 @@ public sealed partial class ArenaPlayer : MonoBehaviour
                         held = false;
                         if (Blocking && riposteLeft <= 0) Blocking = false;
                     }
+                    else if (arena.CarryingCargo)
+                    {
+                        // Both arms around the errand crate: no blow, no guard (dodge still works).
+                        held = false;
+                        if (Blocking && riposteLeft <= 0) Blocking = false;
+                    }
                     else
                     {
                         Attack(mouse, now);
@@ -2233,6 +2239,8 @@ public sealed partial class ArenaPlayer : MonoBehaviour
         Blocking = false;
     }
 
+    public void StruckForTest(ArenaEnemy from, float amount) => Damage(amount, from);
+
     void Damage(float amount, ArenaEnemy from)
     {
         if (arena.Spectate && arena.ActiveOuting != null) return;
@@ -2245,7 +2253,7 @@ public sealed partial class ArenaPlayer : MonoBehaviour
         }
         if (!GodMode) Health = Mathf.Max(0, Health - amount);
         shake = Mathf.Max(shake, Mathf.Clamp(amount / 25f, 0.15f, 0.6f));
-        if (from) { Rig.Jolt(0.04f); arena.Fx.Hurt(); arena.DropDragged(); } // a blow breaks the grip; poison and burns do not
+        if (from) { Rig.Jolt(0.04f); arena.Fx.Hurt(); arena.DropDragged(); arena.OnPlayerStruck(); } // a blow breaks the grip; poison and burns do not
         arena.Hurt(amount);
         float heal = Passives.SecondWind(Health, MaxHealth, Time.timeAsDouble);
         if (heal > 0)
@@ -2346,7 +2354,7 @@ public sealed partial class ArenaPlayer : MonoBehaviour
                     to.y = 0;
                     momentum = Mathf.Max(momentum, Passives.MomentumFactor(true, to.magnitude, Vector3.Angle(dir, to), Vector3.Angle(e.Facing, -to)));
                 }
-            var velocity = dir * Speed * GearSpeed * factor * (Sprinting ? RunFactor * momentum : 1) * (Sneaking ? SenseTuning.SneakSpeedFactor : 1f) * Statuses.SpeedFactor * Sheet.MoveSpeedFactor * Passives.SpeedFactor(Health, MaxHealth) * Passives.IronHabitMove(Loadout.WeightClass == WeightClass.Heavy) * water * (arena.Dragged ? OutingTuning.DragSpeedFactor : 1f);
+            var velocity = dir * Speed * GearSpeed * factor * (Sprinting ? RunFactor * momentum : 1) * (Sneaking ? SenseTuning.SneakSpeedFactor : 1f) * Statuses.SpeedFactor * Sheet.MoveSpeedFactor * Passives.SpeedFactor(Health, MaxHealth) * Passives.IronHabitMove(Loadout.WeightClass == WeightClass.Heavy) * water * (arena.Dragged ? OutingTuning.DragSpeedFactor : 1f) * (arena.CarryingCargo ? ErrandSiteTuning.CargoSpeedFactor : 1f);
             if (UsingConsumable || (WalkToggled && !Sprinting)) velocity = Vector3.ClampMagnitude(velocity, GaitTuning.WalkSpeed); // slowing effects still slow it
             if (Body) Body.Figure.Pace = Sprinting ? Gait.Run : WalkToggled ? Gait.Walk : Gait.Trot;
             if (cave) body.Move(velocity * dt);

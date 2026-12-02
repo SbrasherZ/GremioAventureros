@@ -273,6 +273,7 @@ public sealed class ArenaEnemy : MonoBehaviour
             Interrupt();
             Enter(EnemyState.Flinch, CombatTuning.FlinchTime);
         }
+        if (RunTarget.HasValue) pending = EnemyResponse.None;
         if (!Dormant && pending != EnemyResponse.None && Time.time >= pendingAt)
         {
             var r = pending;
@@ -280,7 +281,7 @@ public sealed class ArenaEnemy : MonoBehaviour
             if (State == EnemyState.Engage && !Passive && Mood != VigorMood.Spent && FoeAlive) Respond(r, player, toPlayer, distance);
         }
         // Kept at range (the chief): a shield charge. Core times it; the clock runs whatever it is doing.
-        if (!Dormant && Mind.WantsCharge(Time.timeAsDouble, distance, State == EnemyState.Engage && !Passive && FoeAlive && Mood == VigorMood.Fight && Afford(EnemyCatalog.ShieldCharge)) && HasClearLineToFoe())
+        if (!Dormant && !RunTarget.HasValue && Mind.WantsCharge(Time.timeAsDouble, distance, State == EnemyState.Engage && !Passive && FoeAlive && Mood == VigorMood.Fight && Afford(EnemyCatalog.ShieldCharge)) && HasClearLineToFoe())
             StartCharge();
 
         switch (State)
@@ -290,7 +291,12 @@ public sealed class ArenaEnemy : MonoBehaviour
                 if (StateTime >= stateLength) { transform.localScale = Vector3.one; Enter(EnemyState.Engage, 0); }
                 break;
             case EnemyState.Engage:
-                if (Dormant)
+                if (RunTarget.HasValue)
+                {
+                    ReleaseToken();
+                    RunToTarget(dt);
+                }
+                else if (Dormant)
                 {
                     ReleaseToken();
                     UpdateDormantBehaviour(dt);
@@ -550,6 +556,41 @@ public sealed class ArenaEnemy : MonoBehaviour
     {
         float dx = a.x - b.x, dz = a.z - b.z;
         return Mathf.Sqrt(dx * dx + dz * dz);
+    }
+
+    // Errand scripting: while set, the enemy breaks off the fight and runs here (a camp's horn runner, a wounded beast);
+    // it clears on arrival. Blows still stagger it on the way.
+    public Vector3? RunTarget { get; private set; }
+
+    public void RunTo(Vector3 at)
+    {
+        if (!Alive) return;
+        Interrupt();
+        ReleaseToken();
+        if (State is EnemyState.Windup or EnemyState.Strike or EnemyState.Recover or EnemyState.Block or EnemyState.ParryStance) Enter(EnemyState.Engage, 0);
+        RunTarget = at;
+    }
+
+    public void StopRun() => RunTarget = null;
+
+    void RunToTarget(float dt)
+    {
+        var target = RunTarget.Value;
+        var to = target - transform.position;
+        to.y = 0;
+        float dist = to.magnitude;
+        if (dist <= ErrandSiteTuning.RunArriveRadius) { RunTarget = null; return; }
+        var dir = FlowOrDirectPointDir(to, dist, target, arena.HasClearLine(transform.position, target));
+        Turn(dir, 500, dt);
+        Move(dir, MoveSpeed * ErrandSiteTuning.RunSpeedFactor, dt);
+    }
+
+    public void SetHealthForTest(float health) => Health = Mathf.Clamp(health, 1f, MaxHealth);
+
+    // An errand beast licking its wounds at a lair (Heal is for companions and duelists only).
+    public void Regenerate(float amount)
+    {
+        if (Alive && amount > 0f) Health = Mathf.Min(MaxHealth, Health + amount);
     }
 
     public void SetDormant(int chamberId)

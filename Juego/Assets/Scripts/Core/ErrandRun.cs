@@ -19,6 +19,17 @@ namespace AdventurersGuild.Core
         public const float PickupHoldSeconds = 2.5f, ReturnRadiusMetres = 4f;
         public const int TrackClueMinSpacing = 6, InvestigateClueMinSpacing = 6, MinHerdEntranceDistance = 15, EscortStartSearchRadius = 4, CampFallbackRadius = 8, NoGoalIndex = -1;
         public const int CulpritSeedSalt = 0x51A73B;
+
+        // Rank E verbs (Nest, Beast, Raid, Cargo); distances in cells (1 cell = 1 m).
+        public const int NestMinSpacing = 12, NestMinEntranceDistance = 20;
+        public const int BeastLairs = 3, BeastLairMinSpacing = 15;
+        public const double BeastFleeFraction = 0.5, BeastSecondFleeFraction = 0.25;
+        public const float BeastEmpower = 1.5f;
+        public const int RaidSiteRadius = 10, RaidSiteMinCampDistance = 3, RaidPileMinSpacing = 3, RaidFireClearance = 2;
+        public const int RaidPileOrder = 0, RaidHornOrder = 1;
+        public const int CargoMaxHits = 3;
+        public const double CargoSeconds = 300;
+        public const int BeastSeedSalt = 0x4B3A57, NestSeedSalt = 0x2E57, RaidSeedSalt = 0x7A1D;
     }
 
     // Party scaling and cloning for an errand before building enemies and tracking progress.
@@ -27,6 +38,27 @@ namespace AdventurersGuild.Core
         public static bool HasRankTwists(Errand errand) => errand != null && errand.Rank >= ErrandRunTuning.TwistMinRank;
 
         public static int ByRank(int[] values, Rank rank) => values[Math.Min((int)rank, values.Length - 1)];
+
+        // What a nest breeds: the species of the first Wolf or Slime group.
+        public static ErrandSpecies? NestSpecies(Errand errand) =>
+            FirstGroup(errand, g => g.Species == ErrandSpecies.Wolf || g.Species == ErrandSpecies.Slime)?.Species;
+
+        // Who answers a raided camp's horn: the species of the first Bandit or Goblin group at Camp.
+        public static ErrandSpecies? RaidCampSpecies(Errand errand) =>
+            FirstGroup(errand, g => g.Spot == ErrandSpot.Camp && (g.Species == ErrandSpecies.Bandit || g.Species == ErrandSpecies.Goblin))?.Species;
+
+        // The marked beast breaks off below half health, and again below a quarter.
+        public static bool BeastFleesAt(int fleesSoFar, double healthFraction) =>
+            fleesSoFar == 0 ? healthFraction < ErrandRunTuning.BeastFleeFraction
+            : fleesSoFar == 1 && healthFraction < ErrandRunTuning.BeastSecondFleeFraction;
+
+        static ErrandEnemyGroup FirstGroup(Errand errand, Func<ErrandEnemyGroup, bool> match)
+        {
+            if (errand?.Enemies == null) return null;
+            for (int i = 0; i < errand.Enemies.Count; i++)
+                if (errand.Enemies[i] != null && match(errand.Enemies[i])) return errand.Enemies[i];
+            return null;
+        }
 
         // Deep-copies an Errand (including Zone, Enemies, Goals and Suspects) so ScaleToParty never mutates the saved board mission.
         public static Errand Copy(Errand source)
@@ -162,6 +194,17 @@ namespace AdventurersGuild.Core
             return EnemyGenerator.Elite(Species.Goblin, EliteKind.Armoured, rng.Next(1, int.MaxValue));
         }
 
+        // The marked beast: a Swift elite wolf made tougher by Empower.
+        public static EnemySpec BeastSpec(Errand errand, int seed)
+        {
+            var spec = EnemyGenerator.Elite(Species.Wolf, EliteKind.Swift, new Random(unchecked(seed ^ ErrandRunTuning.BeastSeedSalt)).Next(1, int.MaxValue));
+            spec.Empower = ErrandRunTuning.BeastEmpower;
+            return spec;
+        }
+
+        // One more enemy of a group's species, built as the group's own (a nest's brood, a horn's reinforcement).
+        public static EnemySpec Spawned(ErrandSpecies species, Rank rank, int seed) => BuildSpec(species, rank, new Random(seed));
+
         // Wolf elites are always Swift; Goblin elites are Armoured or Swift from the seeded stream.
         static EnemySpec BuildElite(ErrandSpecies species, Random rng)
         {
@@ -242,6 +285,12 @@ namespace AdventurersGuild.Core
         {
             ForestSpotKind.Wood, ForestSpotKind.Herb, ForestSpotKind.Stone, ForestSpotKind.Farm, ForestSpotKind.Bridge
         };
+        static readonly ForestSpotKind[] NestTiers = { ForestSpotKind.Patrol, ForestSpotKind.Clearing, ForestSpotKind.Stone };
+        static readonly ForestSpotKind[] BeastLairTiers = { ForestSpotKind.Clearing, ForestSpotKind.Patrol, ForestSpotKind.Item };
+        static readonly ForestSpotKind[] SpacedFallbackTiers =
+        {
+            ForestSpotKind.Item, ForestSpotKind.Wood, ForestSpotKind.Herb, ForestSpotKind.Stone, ForestSpotKind.Farm, ForestSpotKind.Bridge
+        };
 
         readonly List<ErrandPickup> pickups = new List<ErrandPickup>();
         readonly List<ErrandSite> sites = new List<ErrandSite>();
@@ -289,6 +338,34 @@ namespace AdventurersGuild.Core
             }
         }
         public int[] Done => (int[])done.Clone();
+
+        // Raid horn: runtime only (never saved).
+        public bool HornSabotaged { get; private set; }
+        public bool HornBlown { get; private set; }
+        public int HornSite => SiteOf(ErrandGoalKind.Raid, ErrandRunTuning.RaidHornOrder);
+
+        // Marked beast: the lair it holds now (lowest Order not done), -1 once killed.
+        public bool BeastDown { get; private set; }
+        public int BeastLair
+        {
+            get
+            {
+                int best = -1;
+                for (int i = 0; i < sites.Count; i++)
+                    if (sites[i].Kind == ErrandGoalKind.Beast && !sites[i].Done && (best < 0 || sites[i].Order < sites[best].Order)) best = i;
+                return best;
+            }
+        }
+
+        // Cargo: runtime only (never saved); the clock starts at the first lift and the game feeds it through TickCargo.
+        public bool CargoCarrying { get; private set; }
+        public bool CargoLifted { get; private set; }
+        public bool CargoDelivered { get; private set; }
+        public bool CargoBroken { get; private set; }
+        public bool CargoLate { get; private set; }
+        public bool CargoFailed => CargoBroken || CargoLate;
+        public int CargoHits { get; private set; }
+        public double CargoSecondsLeft { get; private set; } = ErrandRunTuning.CargoSeconds;
 
         public ErrandRun(Errand errand, ForestMap map, int seed)
         {
@@ -348,10 +425,24 @@ namespace AdventurersGuild.Core
                         AddSitesFromTiers(g, 1, ErrandGoalKind.Defend, map, rng, usedCells, DefendTiers, preferAwayFromEntrance: false);
                         break;
                     case ErrandGoalKind.Escort:
-                        PlaceEscortSites(g, map, rng, usedCells, camp);
+                        PlaceEscortSites(g, map, rng, usedCells, camp, ErrandGoalKind.Escort);
                         break;
                     case ErrandGoalKind.Investigate:
                         PlaceInvestigateSites(g, goal.Count, map, rng, usedCells);
+                        break;
+                    case ErrandGoalKind.Nest:
+                        AddSpacedSites(g, goal.Count, ErrandGoalKind.Nest, map, rng, usedCells, NestTiers,
+                            ErrandRunTuning.NestMinSpacing, ErrandRunTuning.NestMinEntranceDistance, ordered: false);
+                        break;
+                    case ErrandGoalKind.Beast:
+                        AddSpacedSites(g, ErrandRunTuning.BeastLairs, ErrandGoalKind.Beast, map, rng, usedCells, BeastLairTiers,
+                            ErrandRunTuning.BeastLairMinSpacing, 0, ordered: true);
+                        break;
+                    case ErrandGoalKind.Raid:
+                        PlaceRaidSites(g, goal.Count, map, rng, usedCells, camp);
+                        break;
+                    case ErrandGoalKind.Cargo:
+                        PlaceEscortSites(g, map, rng, usedCells, camp, ErrandGoalKind.Cargo);
                         break;
                 }
             }
@@ -404,6 +495,103 @@ namespace AdventurersGuild.Core
             for (int i = 0; i < sites.Count; i++)
                 if (sites[i].Kind == ErrandGoalKind.Escort && sites[i].GoalIndex == goalIdx)
                     sites[i].Done = true;
+            return true;
+        }
+
+        public bool BurnNest(int siteIndex) => CompleteSite(siteIndex, ErrandGoalKind.Nest);
+
+        public bool BurnSupply(int siteIndex) =>
+            siteIndex >= 0 && siteIndex < sites.Count && sites[siteIndex].Order == ErrandRunTuning.RaidPileOrder && CompleteSite(siteIndex, ErrandGoalKind.Raid);
+
+        // The horn is broken before anyone blows it: no reinforcements. It does not count toward the piles.
+        public bool SabotageHorn()
+        {
+            int horn = HornSite;
+            if (horn < 0 || HornSabotaged || HornBlown) return false;
+            HornSabotaged = true;
+            sites[horn].Done = true;
+            return true;
+        }
+
+        // A camp runner reached an unbroken horn.
+        public bool BlowHorn()
+        {
+            if (HornSite < 0 || HornSabotaged || HornBlown) return false;
+            HornBlown = true;
+            return true;
+        }
+
+        // The wounded beast leaves its lair for the next one: the lair it held is done; returns the next lair's site, or -1.
+        public int BeastFled()
+        {
+            int current = BeastLair;
+            if (BeastDown || current < 0) return -1;
+            int next = -1;
+            for (int i = 0; i < sites.Count; i++)
+                if (sites[i].Kind == ErrandGoalKind.Beast && !sites[i].Done && sites[i].Order > sites[current].Order
+                    && (next < 0 || sites[i].Order < sites[next].Order)) next = i;
+            if (next < 0) return -1;
+            sites[current].Done = true;
+            return next;
+        }
+
+        public bool BeastKilled()
+        {
+            int goalIdx = FindGoalIndex(ErrandGoalKind.Beast);
+            if (goalIdx < 0 || BeastDown) return false;
+            BeastDown = true;
+            AddProgress(goalIdx, Errand.Goals[goalIdx].Count);
+            for (int i = 0; i < sites.Count; i++)
+                if (sites[i].Kind == ErrandGoalKind.Beast) sites[i].Done = true;
+            return true;
+        }
+
+        public bool LiftCargo()
+        {
+            if (FindGoalIndex(ErrandGoalKind.Cargo) < 0 || CargoCarrying || CargoFailed || CargoDelivered) return false;
+            CargoCarrying = true;
+            CargoLifted = true;
+            return true;
+        }
+
+        public bool DropCargo()
+        {
+            if (!CargoCarrying) return false;
+            CargoCarrying = false;
+            return true;
+        }
+
+        // An enemy blow landed on the carrier: true once the crate is broken.
+        public bool CargoHit()
+        {
+            if (!CargoCarrying || CargoFailed) return false;
+            CargoHits++;
+            if (CargoHits >= ErrandRunTuning.CargoMaxHits)
+            {
+                CargoBroken = true;
+                CargoCarrying = false;
+            }
+            return CargoBroken;
+        }
+
+        public void TickCargo(double seconds)
+        {
+            if (!CargoLifted || CargoFailed || CargoDelivered || seconds <= 0) return;
+            CargoSecondsLeft = Math.Max(0, CargoSecondsLeft - seconds);
+            if (CargoSecondsLeft > 0) return;
+            CargoLate = true;
+            CargoCarrying = false;
+        }
+
+        public bool DeliverCargo()
+        {
+            int goalIdx = FindGoalIndex(ErrandGoalKind.Cargo);
+            if (goalIdx < 0 || !CargoCarrying || CargoFailed || CargoDelivered) return false;
+            CargoDelivered = true;
+            CargoCarrying = false;
+            AddProgress(goalIdx, 1);
+            for (int i = 0; i < sites.Count; i++)
+                if (sites[i].Kind == ErrandGoalKind.Cargo) sites[i].Done = true;
             return true;
         }
 
@@ -546,6 +734,13 @@ namespace AdventurersGuild.Core
             for (int i = 0; i < Errand.Goals.Count; i++)
                 if (Errand.Goals[i] != null && Errand.Goals[i].Kind == kind)
                     return i;
+            return -1;
+        }
+
+        int SiteOf(ErrandGoalKind kind, int order)
+        {
+            for (int i = 0; i < sites.Count; i++)
+                if (sites[i].Kind == kind && sites[i].Order == order) return i;
             return -1;
         }
 
@@ -714,7 +909,8 @@ namespace AdventurersGuild.Core
             }
         }
 
-        void PlaceEscortSites(int goalIndex, ForestMap map, Random rng, HashSet<(int X, int Z)> usedCells, ForestSpot camp)
+        // Escort and Cargo: a start beside the entrance (Order 0) and the farthest reachable destination outside the camp (Order 1).
+        void PlaceEscortSites(int goalIndex, ForestMap map, Random rng, HashSet<(int X, int Z)> usedCells, ForestSpot camp, ErrandGoalKind kind)
         {
             if (!TryGetEntranceCell(map, out int entX, out int entZ)) return;
 
@@ -774,12 +970,12 @@ namespace AdventurersGuild.Core
 
             var start = FindEscortStartCell(map, entX, entZ, usedCells, dest);
             usedCells.Add(start);
-            sites.Add(new ErrandSite { Position = start, Kind = ErrandGoalKind.Escort, GoalIndex = goalIndex, Order = 0 });
+            sites.Add(new ErrandSite { Position = start, Kind = kind, GoalIndex = goalIndex, Order = 0 });
 
             if (dest.HasValue && dest.Value != start)
             {
                 usedCells.Add(dest.Value);
-                sites.Add(new ErrandSite { Position = dest.Value, Kind = ErrandGoalKind.Escort, GoalIndex = goalIndex, Order = 1 });
+                sites.Add(new ErrandSite { Position = dest.Value, Kind = kind, GoalIndex = goalIndex, Order = 1 });
             }
         }
 
@@ -817,6 +1013,86 @@ namespace AdventurersGuild.Core
                     if (d2 < minDistSq && d2 <= maxR * maxR) { minDistSq = d2; fallbackStart = (x, z); }
                 }
             return fallbackStart;
+        }
+
+        // Nests and beast lairs: tier spots first (then the fallback tiers), at least minSpacing apart when the map allows,
+        // those at least minEntranceDistance from the entrance first. ordered: Order 0..count-1, else all Order 0.
+        void AddSpacedSites(int goalIndex, int count, ErrandGoalKind kind, ForestMap map, Random rng, HashSet<(int X, int Z)> usedCells,
+            ForestSpotKind[] tiers, int minSpacing, int minEntranceDistance, bool ordered)
+        {
+            var seen = new HashSet<(int X, int Z)>();
+            var pool = CollectUnused(map, tiers, usedCells, seen);
+            Shuffle(pool, rng);
+            var fallback = CollectUnused(map, SpacedFallbackTiers, usedCells, seen);
+            Shuffle(fallback, rng);
+            pool.AddRange(fallback);
+
+            if (minEntranceDistance > 0 && TryGetEntranceCell(map, out int ex, out int ez))
+            {
+                int minEntSq = minEntranceDistance * minEntranceDistance;
+                var far = pool.FindAll(s => DistSq(s.X, s.Z, ex, ez) >= minEntSq);
+                far.AddRange(pool.FindAll(s => DistSq(s.X, s.Z, ex, ez) < minEntSq));
+                pool = far;
+            }
+
+            var chosen = new List<ForestSpot>(count);
+            var picked = new bool[pool.Count];
+            int minSq = minSpacing * minSpacing;
+            for (int i = 0; i < pool.Count && chosen.Count < count; i++)
+            {
+                bool farFromAll = true;
+                for (int j = 0; j < chosen.Count && farFromAll; j++)
+                    farFromAll = DistSq(pool[i].X, pool[i].Z, chosen[j].X, chosen[j].Z) >= minSq;
+                if (farFromAll) { chosen.Add(pool[i]); picked[i] = true; }
+            }
+            for (int i = 0; i < pool.Count && chosen.Count < count; i++)
+                if (!picked[i]) chosen.Add(pool[i]);
+
+            for (int i = 0; i < chosen.Count; i++)
+            {
+                usedCells.Add((chosen[i].X, chosen[i].Z));
+                sites.Add(new ErrandSite { Position = (chosen[i].X, chosen[i].Z), Kind = kind, GoalIndex = goalIndex, Order = ordered ? i : 0 });
+            }
+        }
+
+        // Raid: supply piles (RaidPileOrder) and one alarm horn (RaidHornOrder) on walkable cells around the camp, clear of its fires.
+        void PlaceRaidSites(int goalIndex, int count, ForestMap map, Random rng, HashSet<(int X, int Z)> usedCells, ForestSpot camp)
+        {
+            var nav = map.Nav;
+            if (nav == null || !TryGetCampCell(map, camp, out int cx, out int cz)) return;
+
+            var fires = new List<(int X, int Z)>();
+            if (map.Props != null)
+                for (int i = 0; i < map.Props.Count; i++)
+                    if (SiteCatalog.IsFireProp(map.Props[i].Kind)) fires.Add((map.Props[i].X, map.Props[i].Z));
+            int fireSq = ErrandRunTuning.RaidFireClearance * ErrandRunTuning.RaidFireClearance;
+
+            int r = ErrandRunTuning.RaidSiteRadius, rMin = ErrandRunTuning.RaidSiteMinCampDistance;
+            var ring = new List<ForestSpot>();
+            for (int z = cz - r; z <= cz + r; z++)
+                for (int x = cx - r; x <= cx + r; x++)
+                {
+                    int d2 = DistSq(x, z, cx, cz);
+                    if (d2 > r * r || d2 < rMin * rMin || !nav.Walkable(x, z) || usedCells.Contains((x, z))) continue;
+                    if (fires.Exists(f => DistSq(x, z, f.X, f.Z) <= fireSq)) continue;
+                    ring.Add(new ForestSpot { X = x, Z = z });
+                }
+            Shuffle(ring, rng);
+
+            int want = count + 1; // the piles, then the horn
+            var chosen = new List<ForestSpot>(want);
+            int minSq = ErrandRunTuning.RaidPileMinSpacing * ErrandRunTuning.RaidPileMinSpacing;
+            for (int i = 0; i < ring.Count && chosen.Count < want; i++)
+                if (chosen.TrueForAll(c => DistSq(c.X, c.Z, ring[i].X, ring[i].Z) >= minSq)) chosen.Add(ring[i]);
+            for (int i = 0; i < ring.Count && chosen.Count < want; i++)
+                if (!chosen.Contains(ring[i])) chosen.Add(ring[i]);
+
+            for (int i = 0; i < chosen.Count; i++)
+            {
+                usedCells.Add((chosen[i].X, chosen[i].Z));
+                int order = i < count ? ErrandRunTuning.RaidPileOrder : ErrandRunTuning.RaidHornOrder;
+                sites.Add(new ErrandSite { Position = (chosen[i].X, chosen[i].Z), Kind = ErrandGoalKind.Raid, GoalIndex = goalIndex, Order = order });
+            }
         }
 
         void PlaceInvestigateSites(int goalIndex, int count, ForestMap map, Random rng, HashSet<(int X, int Z)> usedCells)

@@ -97,6 +97,7 @@ public sealed partial class ArenaBootstrap
         investigateClueLog.Clear();
         investigateAccuseOpen = false;
         investigateInputBefore = true;
+        ClearRankEVerbsState();
     }
 
     void InitErrandSites()
@@ -138,6 +139,7 @@ public sealed partial class ArenaBootstrap
                 }
             }
         }
+        InitRankEVerbs();
     }
 
     Vector3 OnSheepPennedFromScene(int siteIndex)
@@ -168,9 +170,25 @@ public sealed partial class ArenaBootstrap
             ErrandGoalKind.Track => site.Order == ForestRun.NextClue,
             ErrandGoalKind.Defend => !defendStarted && !defendLost,
             ErrandGoalKind.Investigate => true,
+            ErrandGoalKind.Nest => true,
+            ErrandGoalKind.Raid => site.Order == ErrandRunTuning.RaidPileOrder || (!ForestRun.HornSabotaged && !ForestRun.HornBlown),
+            ErrandGoalKind.Cargo => site.Order == 0 && !ForestRun.CargoCarrying && !ForestRun.CargoFailed && !ForestRun.CargoDelivered,
             _ => false,
         };
     }
+
+    // Where a site is now: its cell, except the cargo crate, which moves with whoever carried it.
+    Vector3 ForestSiteFlatWorld(int siteIndex)
+    {
+        var site = ForestRun.Sites[siteIndex];
+        if (site.Kind == ErrandGoalKind.Cargo && site.Order == 0 && forestSiteVisuals && forestSiteVisuals.CargoCrate)
+            return forestSiteVisuals.CargoCrate.position;
+        var (wx, wz) = Cave.CellToWorld(site.Position.X, site.Position.Z);
+        return new Vector3(wx, 0f, wz);
+    }
+
+    // Burning, breaking the horn and lifting the crate go on in a fight; a blow still cancels the hold (OnPlayerStruck).
+    static bool HoldAllowedInAlert(ErrandGoalKind kind) => kind is ErrandGoalKind.Nest or ErrandGoalKind.Raid or ErrandGoalKind.Cargo;
 
     int NearestForestSite(out float bestDist)
     {
@@ -182,8 +200,7 @@ public sealed partial class ArenaBootstrap
         for (int i = 0; i < sites.Count; i++)
         {
             if (!IsSiteInteractable(i)) continue;
-            var (wx, wz) = Cave.CellToWorld(sites[i].Position.X, sites[i].Position.Z);
-            float d = FlatDistance(p, new Vector3(wx, 0f, wz));
+            float d = FlatDistance(p, ForestSiteFlatWorld(i));
             if (d <= bestDist)
             {
                 bestDist = d;
@@ -220,9 +237,10 @@ public sealed partial class ArenaBootstrap
             return;
         }
 
-        if (InForestCombatAlert)
+        int heldOrNear = activeSiteIndex >= 0 ? activeSiteIndex : nearSite;
+        if (InForestCombatAlert && !(heldOrNear >= 0 && HoldAllowedInAlert(ForestRun.Sites[heldOrNear].Kind)))
         {
-            int idx = activeSiteIndex >= 0 ? activeSiteIndex : nearSite;
+            int idx = heldOrNear;
             CancelForestSiteHold(requireRelease: true);
             if (idx >= 0 && idx < ForestRun.Sites.Count)
             {
@@ -251,7 +269,7 @@ public sealed partial class ArenaBootstrap
             activeSiteIndex = nearSite;
             siteHoldStartPos = Player.transform.position;
             siteHoldTime = 0f;
-            siteHoldDuration = HoldSecondsForSite(cand.Kind);
+            siteHoldDuration = HoldSecondsForSite(cand);
         }
 
         if (!IsSiteInteractable(activeSiteIndex))
@@ -268,9 +286,8 @@ public sealed partial class ArenaBootstrap
             return;
         }
 
-        var (wx, wz) = Cave.CellToWorld(site.Position.X, site.Position.Z);
         if (FlatDistance(Player.transform.position, siteHoldStartPos) > ForestGameTuning.PickupCancelMoveDistance
-            || FlatDistance(Player.transform.position, new Vector3(wx, 0f, wz)) > ForestGameTuning.PickupInteractRange)
+            || FlatDistance(Player.transform.position, ForestSiteFlatWorld(activeSiteIndex)) > ForestGameTuning.PickupInteractRange)
         {
             CancelForestSiteHold(requireRelease: true);
             return;
@@ -374,6 +391,14 @@ public sealed partial class ArenaBootstrap
                 if (ForestRun.AllCluesExamined() && !ForestRun.HasAccused && ForestRun.Errand?.Suspects != null && ForestRun.Errand.Suspects.Count > 0)
                     OpenInvestigateAccusePanel();
                 return true;
+            }
+            case ErrandGoalKind.Nest:
+            case ErrandGoalKind.Raid:
+            case ErrandGoalKind.Cargo:
+            {
+                bool ok = CompleteRankESite(siteIndex, siteWorld);
+                CancelForestSiteHold(requireRelease: true);
+                return ok;
             }
             default:
                 return false;
@@ -859,8 +884,11 @@ public sealed partial class ArenaBootstrap
         return false;
     }
 
-    static float HoldSecondsForSite(ErrandGoalKind kind) => kind switch
+    static float HoldSecondsForSite(ErrandSite site) => site.Kind switch
     {
+        ErrandGoalKind.Nest => ErrandSiteTuning.NestBurnSeconds,
+        ErrandGoalKind.Raid => site.Order == ErrandRunTuning.RaidHornOrder ? ErrandSiteTuning.RaidSabotageSeconds : ErrandSiteTuning.NestBurnSeconds,
+        ErrandGoalKind.Cargo => ErrandSiteTuning.CargoLiftSeconds,
         ErrandGoalKind.Track => ErrandSiteTuning.TrackExamineSeconds,
         ErrandGoalKind.Investigate => ErrandSiteTuning.InvestigateExamineSeconds,
         ErrandGoalKind.Defend => ErrandSiteTuning.DefendStartHoldSeconds,
@@ -883,10 +911,13 @@ public sealed partial class ArenaBootstrap
         var site = ForestRun.Sites[siteIndex];
         if (site.Kind == ErrandGoalKind.Repair && !ForestRun.CanRepair(siteIndex))
             return NeedRepairMaterialLine;
-        if (InForestCombatAlert)
+        if (InForestCombatAlert && !HoldAllowedInAlert(site.Kind))
             return AlertLineForSite(site.Kind);
         return site.Kind switch
         {
+            ErrandGoalKind.Nest => "Mantené E para quemar el nido",
+            ErrandGoalKind.Raid => site.Order == ErrandRunTuning.RaidHornOrder ? "Mantené E para romper el cuerno" : "Mantené E para quemar los pertrechos",
+            ErrandGoalKind.Cargo => "Mantené E para levantar la carga",
             ErrandGoalKind.Free => "Mantén E para liberar",
             ErrandGoalKind.Repair => "Mantén E para reparar",
             ErrandGoalKind.Track => "Mantén E para examinar",
@@ -953,6 +984,11 @@ public sealed partial class ArenaBootstrap
             ErrandGoalKind.Track => ("Examinando… rastro", ErrandSiteTuning.TrackBarColor),
             ErrandGoalKind.Defend => ("Preparando… defensa", ErrandSiteTuning.DefendBarColor),
             ErrandGoalKind.Investigate => ("Examinando… pista", ErrandSiteTuning.InvestigateBarColor),
+            ErrandGoalKind.Nest => ("Quemando… nido", ErrandSiteTuning.NestBarColor),
+            ErrandGoalKind.Raid => site.Order == ErrandRunTuning.RaidHornOrder
+                ? ("Rompiendo… cuerno", ErrandSiteTuning.HornBarColor)
+                : ("Quemando… pertrechos", ErrandSiteTuning.NestBarColor),
+            ErrandGoalKind.Cargo => ("Levantando… carga", ErrandSiteTuning.CargoBarColor),
             _ => ("Interactuando…", ForestGameTuning.PickupBarColor),
         };
 

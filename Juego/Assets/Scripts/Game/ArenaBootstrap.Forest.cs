@@ -520,6 +520,7 @@ public sealed partial class ArenaBootstrap
         UpdateForestDefend();
         UpdateForestEscort();
         UpdateForestHerdWolves();
+        UpdateForestRankEVerbs();
 
         float distToEntrance = FlatDistance(Player.transform.position, forestEntranceWorld);
         if (distToEntrance > ErrandRunTuning.ReturnRadiusMetres)
@@ -534,6 +535,14 @@ public sealed partial class ArenaBootstrap
         }
 
         if (!k.eKey.isPressed) { pickupNeedsRelease = false; fellNeedsRelease = false; siteNeedsRelease = false; }
+
+        if (CarryingCargo)
+        {
+            // Arms full: E only sets the crate down.
+            CancelForestFelling();
+            if (k.eKey.wasPressedThisFrame && !siteNeedsRelease) SetCargoDown();
+            return;
+        }
 
         NearestForestInteractable(out int nearPickup, out int nearSite);
         if (activePickupIndex >= 0 || (activeSiteIndex < 0 && nearPickup >= 0))
@@ -1037,6 +1046,10 @@ public sealed partial class ArenaBootstrap
             shownBars.Remove(EscortHpBarId);
         }
 
+        string rankELine = RankEVerbsStatusLine();
+        if (!string.IsNullOrEmpty(rankELine))
+            topRightBottom = DrawTopRightLine(rankELine, w, s, topRightBottom + Mathf.Round(4f * s));
+
         if (investigateClueLog.Count > 0)
         {
             string logText = "Pistas:\n" + string.Join("\n", investigateClueLog);
@@ -1050,6 +1063,12 @@ public sealed partial class ArenaBootstrap
         }
 
         if (outingState != OutingState.RoomActive || ForestOutcome != null || IsTakingPickup || IsInteractingWithSite || IsFelling) return;
+
+        if (CarryingCargo)
+        {
+            DrawInteractPrompt(w, h, s, "E: soltar la carga");
+            return;
+        }
 
         NearestForestInteractable(out int nearPickup, out int nearSite);
         if (nearPickup >= 0)
@@ -1278,6 +1297,14 @@ public sealed partial class ArenaBootstrap
                 return "Mercader llega";
             case ErrandGoalKind.Investigate:
                 return "Pistas";
+            case ErrandGoalKind.Nest:
+                return "Nidos quemados";
+            case ErrandGoalKind.Beast:
+                return "Bestia marcada";
+            case ErrandGoalKind.Raid:
+                return "Pertrechos quemados";
+            case ErrandGoalKind.Cargo:
+                return "Carga entregada";
             default:
             {
                 var obj = GetErrandLibrary().FindObject(goal.ItemId);

@@ -310,7 +310,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
             {
                 if (PracticeArena) SelectLoadout(i, i == LoadoutIndex ? Variant + 1 : 0);
             }
-            else if (i < Player.Skills.Slots.Length && SkillsAvailable && Player.InputEnabled && !Dragged) Player.UseSkill(i);
+            else if (i < Player.Skills.Slots.Length && SkillsAvailable && Player.InputEnabled && !Dragged && !CarryingCargo) Player.UseSkill(i);
         }
         if ((!inOuting || (InForestOuting && ActiveOuting.IsTest)) && k.jKey.wasPressedThisFrame)
         {
@@ -1012,7 +1012,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
 
     public ArenaEnemy Spawn(EnemySpec spec, Vector3 at, bool ally = false, float? yaw = null)
     {
-        if (!ally && ActiveOuting?.Mission is { BloodMoon: true }) spec.Empower = CalendarRules.BloodMoonEnemyFactor;
+        if (!ally && ActiveOuting?.Mission is { BloodMoon: true }) spec.Empower = Mathf.Max(spec.Empower, CalendarRules.BloodMoonEnemyFactor); // keeps a stronger errand beast
         var d = Player.transform.position - at;
         float facingYaw = yaw ?? (ally ? Player.Yaw : Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg);
         var e = ArenaEnemy.Spawn(this, spec, Clamp(at, 0.6f), facingYaw, ally);

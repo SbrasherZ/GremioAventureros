@@ -109,6 +109,9 @@ namespace AdventurersGuild.Core.Tests
                     // New goal kinds are completed through their sites (all pickups, including repair material, are taken above).
                     var sites = run.Sites.Select((s, i) => (Site: s, Index: i)).OrderBy(x => x.Site.Order).ToList();
                     bool handledDefend = false, handledEscort = false, hasInvestigate = false;
+                    // Rank E verbs (brief 121): the beast and the cargo complete once, not per site.
+                    if (run.Sites.Any(s => s.Kind == ErrandGoalKind.Beast)) Assert.IsTrue(run.BeastKilled(), $"{ctx}: BeastKilled failed");
+                    if (run.Sites.Any(s => s.Kind == ErrandGoalKind.Cargo)) Assert.IsTrue(run.LiftCargo() && run.DeliverCargo(), $"{ctx}: cargo delivery failed");
                     foreach (var (site, i) in sites)
                     {
                         if (site.Kind == ErrandGoalKind.Defend)
@@ -137,8 +140,11 @@ namespace AdventurersGuild.Core.Tests
                             Assert.IsNotNull(run.Examine(i), $"{ctx}: Investigate Examine site {i} returned null");
                             continue;
                         }
+                        if (site.Kind is ErrandGoalKind.Beast or ErrandGoalKind.Cargo) continue;
 
-                        bool ok = site.Kind == ErrandGoalKind.Herd ? run.PenSheep(i)
+                        bool ok = site.Kind == ErrandGoalKind.Nest ? run.BurnNest(i)
+                            : site.Kind == ErrandGoalKind.Raid ? (site.Order == ErrandRunTuning.RaidHornOrder ? run.SabotageHorn() : run.BurnSupply(i))
+                            : site.Kind == ErrandGoalKind.Herd ? run.PenSheep(i)
                             : site.Kind == ErrandGoalKind.Free ? run.Free(i)
                             : site.Kind == ErrandGoalKind.Repair ? run.Repair(i)
                             : site.Kind == ErrandGoalKind.Track && run.Find(i);

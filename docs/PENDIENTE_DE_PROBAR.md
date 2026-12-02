@@ -328,3 +328,8 @@ EditMode completo: 856 en verde, 1 omitida (incluye recolección, fundición, ar
 
 - **Cómo probar**: con el gremio en rango E, del tablón: «Rebaño acosado», «Jaulas custodiadas», «Escolta por el bosque», «Defensa del granero», «Pajar quemado» u otro de rango E.
 - **Revisar**: que la élite se vea y se lea su nombre; que la oveja caiga al morder un lobo y el encargo salga parcial; que la emboscada vaya hacia el mercader; que la última oleada traiga la élite; que con 4 sospechosos se pueda deducir el culpable.
+
+## Verbos nuevos de rango E (2026-12-02, probados en pruebas; falta jugarlos a mano)
+
+- **Cómo probar**: con el gremio en rango E, del tablón: «Guaridas de lobos», «Charcos de limo», «La bestia de la oreja partida», «Lobo cebado», «Contrabandistas del cuerno», «Despensa de duendes», «Remedio a tiempo» o «Torta de bodas» (los títulos varían).
+- **Revisar**: que los nidos dejen de soltar enemigos al quemarlos; que la bestia huya y se vea el rastro de sangre; que el corredor llegue al cuerno y vengan refuerzos, y que romper el cuerno lo evite; que la caja vaya más lenta, se rompa con 3 golpes y el reloj se vea.
