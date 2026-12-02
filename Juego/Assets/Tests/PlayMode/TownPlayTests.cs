@@ -1133,6 +1133,90 @@ public class TownPlayTests : GuildSceneFixture
             "owner must remember the BossVisit");
     }
 
+    [UnityTest, Timeout(60000)]
+    public IEnumerator TownTreesGrowOnlyInFreePlotsWithTheCrownInside()
+    {
+        var save = new SaveData
+        {
+            Version = SaveFormat.Version, TutorialStep = TutorialStep.Done,
+            Copper = 500,
+            HallSeed = 20261117,
+            Adventurers = Enumerable.Range(0, 8).Select(i => new AdventurerData { Name = $"Vecino {i}", Class = (AdventurerClass)i, Level = 1 }).ToList(),
+            Homes = new List<HomeData>
+            {
+                new HomeData { Owner = 0, Plot = 0, Stage = HomeStage.Cottage, Seed = 5 },
+                new HomeData { Owner = 1, Plot = 5, Stage = HomeStage.House, Seed = 17 },
+            },
+        };
+        Saves.Json = SaveFormat.Write(save);
+        yield return BootScene();
+        yield return Until(() => Territory.IsTownDressed, 30f, "town to finish dressing");
+
+        Assert.IsTrue(Greenery.Ready, "greenery scans must be ready");
+        Assert.IsNotNull(Territory.TownGreenery, "town greenery field must exist");
+        Assert.IsTrue(Territory.TownGreenery.NoShadows, "town greenery must not cast shadows");
+        Assert.Greater(Territory.TownTrees.Count, 0, "dressed town must have free-plot trees");
+
+        void AssertTownTreesValid()
+        {
+            var plan = Territory.Plan;
+            foreach (var tree in Territory.TownTrees)
+            {
+                var p2 = new Vector2(tree.Position.x, tree.Position.z);
+                var plot = Territory.PlotAt(tree.Position);
+                Assert.IsNotNull(plot, $"town tree at {tree.Position} must lie inside a plot");
+                Assert.IsFalse(plot.Occupied, $"town tree at {tree.Position} must not lie inside occupied plot {plot.PlanId}");
+                Assert.IsFalse(plan.IsStreet(p2.x, p2.y), $"town tree at {tree.Position} must not lie on a street");
+                Assert.GreaterOrEqual(p2.magnitude, (float)TownTuning.PlazaRadius + tree.CrownRadius + Territory.CrownClear - 0.01f,
+                    $"town tree at {tree.Position} must clear plaza plus crown");
+                for (int i = 0; i < 4; i++)
+                {
+                    Vector2 a = new Vector2(plot.Corners[i].x, plot.Corners[i].z);
+                    Vector2 b = new Vector2(plot.Corners[(i + 1) & 3].x, plot.Corners[(i + 1) & 3].z);
+                    float edgeDist = DistanceToSegment(p2, a, b);
+                    Assert.GreaterOrEqual(edgeDist, tree.CrownRadius - 0.01f,
+                        $"town tree at {tree.Position} (crown {tree.CrownRadius:F2}) edge {i} distance {edgeDist:F2} m outside plot {plot.PlanId}");
+                }
+            }
+
+            var treeInstances = new List<(int kind, Vector3 position)>();
+            Territory.TownGreenery.CopyInstances(GreeneryClass.Tree, treeInstances);
+            Assert.AreEqual(Territory.TownTrees.Count, treeInstances.Count, "TownTrees must match Tree instances in town greenery");
+            foreach (var (kind, pos) in treeInstances)
+            {
+                Assert.AreEqual(GreeneryRole.Broadleaf, Greenery.Kinds[kind].Role, "town trees must be Broadleaf only");
+                var instPlot = Territory.PlotAt(pos);
+                Assert.IsNotNull(instPlot, $"Tree instance at {pos} must be inside a plot");
+                Assert.IsFalse(instPlot.Occupied, $"Tree instance at {pos} must not be in occupied plot {instPlot.PlanId}");
+                Assert.IsFalse(plan.IsStreet(pos.x, pos.z), $"Tree instance at {pos} must not be on a street");
+            }
+        }
+
+        AssertTownTreesValid();
+
+        // Buying a free plot rebuilds the town greenery and removes all trees inside the sold plot.
+        var freePlot = Territory.Plots.FirstOrDefault(p => !p.Occupied
+            && Territory.TownTrees.Any(t => Territory.PlotAt(t.Position)?.PlanId == p.PlanId))
+            ?? Territory.Plots.First(p => !p.Occupied);
+        var buyer = Game.Guild.Adventurers.First(a => Game.Guild.HomeOf(a) == null);
+        buyer.Copper = 500000;
+        Assert.IsTrue(Game.Guild.BuyPlot(buyer, freePlot.PlanId, 42, freePlot.PriceFactor));
+        Game.RefreshTown();
+        yield return Until(() => Territory.IsTownDressed, 30f, "town to re-dress after plot purchase");
+        Assert.IsTrue(freePlot.Occupied);
+        Assert.IsFalse(Territory.TownTrees.Any(t => Territory.PlotAt(t.Position)?.PlanId == freePlot.PlanId),
+            $"bought plot {freePlot.PlanId} must have no trees after rebuild");
+        AssertTownTreesValid();
+    }
+
+    static float DistanceToSegment(Vector2 p, Vector2 a, Vector2 b)
+    {
+        Vector2 ab = b - a;
+        float lenSq = ab.sqrMagnitude;
+        float t = lenSq > 1e-8f ? Mathf.Clamp01(Vector2.Dot(p - a, ab) / lenSq) : 0f;
+        return Vector2.Distance(p, a + ab * t);
+    }
+
     static bool PointInQuad(Vector2 p, Vector3[] corners)
     {
         bool pos = false, neg = false;

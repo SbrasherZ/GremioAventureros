@@ -7,7 +7,7 @@ using UnityEngine.Rendering;
 using static ProceduralMesh;
 
 // Guild exterior built from code around TownPlan: seeded terrain, distant mountains, forests, esplanade cobbles,
-// warped ring streets and fanned avenues, plot borders, free-plot grass and sale signs, and the open-band boundary.
+// warped ring streets and fanned avenues, plot borders, free-plot greenery and trees, street-edge plants, sale signs, and the open-band boundary.
 // shortcut: meshes are built on the main thread on startup and when a new band opens or a plot sells.
 public class Territory : MonoBehaviour
 {
@@ -74,6 +74,18 @@ public class Territory : MonoBehaviour
         }
     }
 
+    public readonly struct TownTreeInfo
+    {
+        public readonly Vector3 Position;
+        public readonly float CrownRadius;
+
+        public TownTreeInfo(Vector3 position, float crownRadius)
+        {
+            Position = position;
+            CrownRadius = crownRadius;
+        }
+    }
+
     sealed class SaleSignEntry
     {
         public Plot Plot;
@@ -94,6 +106,9 @@ public class Territory : MonoBehaviour
     public Transform MountainsRoot { get; private set; }
     public int SpotCount => spots.Count;
     public IReadOnlyList<Vector3> Spots => spots;
+    public IReadOnlyList<TownTreeInfo> TownTrees => townTrees;
+    public GreeneryField TownGreenery => plotGreenery;
+    public bool IsTownDressed => dressed && dressing == null && !needPaint && !needLand;
 
     public Plot PlotByPlanId(int planId) => byPlanId.TryGetValue(planId, out var p) ? p : null;
     public Plot PlotAt(Vector3 point)
@@ -110,14 +125,17 @@ public class Territory : MonoBehaviour
     readonly List<GameObject> worldObjects = new List<GameObject>();
     readonly List<GameObject> openTownObjects = new List<GameObject>();
     readonly List<GameObject> freeGrassObjects = new List<GameObject>();
+    readonly List<TownTreeInfo> townTrees = new List<TownTreeInfo>();
 
     TownGround ground;         // null: the flat surfaces (a scan or the shader is missing, or the legacy ring)
     GreeneryField landGreenery; // trees and bushes around the open town
-    GreeneryField plotGreenery; // grass and flowers on the free plots
+    GreeneryField plotGreenery; // grass, flowers, shrubs, tall grass and trees on the free plots, plus avenue-verge and street-edge plants
     bool needPaint, needLand;   // still to do by Dress
     bool dressed;               // once the town has been dressed whole, later changes are spread over frames
     Coroutine dressing;
     Mesh lanes, roads;          // the streets' footprint, until it is painted
+    GameObject lanesObject, roadsObject;
+    int paintedHomesSignature;
 
     // The floor is one scanned surface (TownGround) instead of separate flat meshes.
     public static bool PaintsGround => !OldMountainRing && OutdoorSurfaces.TownReady();
@@ -210,6 +228,8 @@ public class Territory : MonoBehaviour
         Plots.Clear();
         byPlanId.Clear();
         spots.Clear();
+        townTrees.Clear();
+        paintedHomesSignature = 0;
         MountainsRoot = null;
         signMesh = null;
         houseSignMaterials = businessSignMaterials = null;
@@ -255,7 +275,9 @@ public class Territory : MonoBehaviour
         grassTuftMat = Paint(new Color(0.25f, 0.45f, 0.17f));
     }
 
-    public void SyncTown(Guild guild)
+    public void SyncTown(Guild guild) => SyncTownInternal(guild, false);
+
+    void SyncTownInternal(Guild guild, bool forceFreeGrassRebuild)
     {
         if (Plan == null) return;
         if (guild != null) boundGuild = guild;
@@ -280,15 +302,14 @@ public class Territory : MonoBehaviour
         }
         else
         {
-            UpdatePlotOccupancy();
+            UpdatePlotOccupancy(forceFreeGrassRebuild);
         }
     }
 
     public void OnPlotsOccupiedChanged()
     {
         if (Plan == null) return;
-        SyncTown(boundGuild);
-        RebuildFreePlotGrassAndSigns();
+        SyncTownInternal(boundGuild, true);
     }
 
     public void RefreshSignPrices()
@@ -375,22 +396,51 @@ public class Territory : MonoBehaviour
         UpdateFreeCount();
     }
 
-    void UpdatePlotOccupancy()
+    void UpdatePlotOccupancy(bool forceFreeGrassRebuild)
     {
-        if (boundGuild == null) return;
-        bool changed = false;
-        free = 0;
-        for (int i = 0; i < Plots.Count; i++)
+        bool occChanged = false;
+        if (boundGuild != null)
         {
-            bool taken = boundGuild.PlotTaken(Plots[i].PlanId);
-            if (Plots[i].Occupied != taken)
+            free = 0;
+            for (int i = 0; i < Plots.Count; i++)
             {
-                Plots[i].Occupied = taken;
-                changed = true;
+                bool taken = boundGuild.PlotTaken(Plots[i].PlanId);
+                if (Plots[i].Occupied != taken)
+                {
+                    Plots[i].Occupied = taken;
+                    occChanged = true;
+                }
+                if (!taken) free++;
             }
-            if (!taken) free++;
         }
-        if (changed) RebuildFreePlotGrassAndSigns();
+        bool homesChanged = CurrentHomesSignature() != paintedHomesSignature;
+        if (occChanged || forceFreeGrassRebuild)
+        {
+            BuildStreets();
+            RebuildFreePlotGrassAndSigns();
+        }
+        else if (homesChanged)
+        {
+            BuildStreets();
+            StartDressing();
+        }
+    }
+
+    int CurrentHomesSignature()
+    {
+        if (boundGuild == null) return 0;
+        unchecked
+        {
+            int hash = 17;
+            for (int i = 0; i < boundGuild.Homes.Count; i++)
+            {
+                var h = boundGuild.Homes[i];
+                hash = hash * 31 + h.Plot;
+                hash = hash * 31 + (int)h.Stage;
+                hash = hash * 31 + h.Seed;
+            }
+            return hash;
+        }
     }
 
     void UpdateFreeCount()
@@ -922,6 +972,24 @@ public class Territory : MonoBehaviour
             AddMinorAvenue(troddenMb, av, outerBase, AveY);
         }
 
+        // 4. Dirt paths from each home's door straight to its plot front edge and just past it.
+        if (boundGuild != null)
+        {
+            for (int i = 0; i < boundGuild.Homes.Count; i++)
+            {
+                var home = boundGuild.Homes[i];
+                var plot = PlotByPlanId(home.Plot);
+                var tp = Plan.Plot(home.Plot);
+                if (plot == null || tp == null) continue;
+                Vector3 door = plot.Center + Quaternion.LookRotation(-plot.FacingDirection)
+                    * Furniture.Layout(home.Seed, home.Stage, plot.District).DoorStep;
+                Vector3 edgeA = tp.Row == 0 ? plot.Corners[0] : plot.Corners[3];
+                Vector3 edgeB = tp.Row == 0 ? plot.Corners[1] : plot.Corners[2];
+                AddDoorPath(plainMb, door, edgeA, edgeB, plot.FacingDirection, PlainY);
+            }
+        }
+        paintedHomesSignature = CurrentHomesSignature();
+
         if (lanes) Destroy(lanes);
         if (roads) Destroy(roads);
         lanes = plainMb.Build("Calles tierra", false);
@@ -931,8 +999,41 @@ public class Territory : MonoBehaviour
             needPaint = true; // Dress
             return;
         }
-        openTownObjects.Add(CreateMeshObject("Calles tierra", lanes, plainDirtMat, ShadowCastingMode.Off));
-        openTownObjects.Add(CreateMeshObject("Calles principales", roads, troddenRoadMat, ShadowCastingMode.Off));
+        if (lanesObject) { openTownObjects.Remove(lanesObject); Destroy(lanesObject); }
+        if (roadsObject) { openTownObjects.Remove(roadsObject); Destroy(roadsObject); }
+        lanesObject = CreateMeshObject("Calles tierra", lanes, plainDirtMat, ShadowCastingMode.Off);
+        roadsObject = CreateMeshObject("Calles principales", roads, troddenRoadMat, ShadowCastingMode.Off);
+        openTownObjects.Add(lanesObject);
+        openTownObjects.Add(roadsObject);
+    }
+
+    static void AddDoorPath(MeshBuilder mb, Vector3 door, Vector3 edgeA, Vector3 edgeB, Vector3 facingDirection, float y)
+    {
+        const float Tile = 0.25f;
+        Vector2 door2 = new Vector2(door.x, door.z);
+        Vector2 a2 = new Vector2(edgeA.x, edgeA.z);
+        Vector2 b2 = new Vector2(edgeB.x, edgeB.z);
+        Vector2 ab = b2 - a2;
+        float abLenSq = ab.sqrMagnitude;
+        float t = abLenSq > 1e-6f ? Mathf.Clamp01(Vector2.Dot(door2 - a2, ab) / abLenSq) : 0.5f;
+        Vector2 edgePt2 = a2 + ab * t;
+        Vector2 dir2 = edgePt2 - door2;
+        if (dir2.sqrMagnitude > 1e-6f) dir2.Normalize();
+        else dir2 = new Vector2(facingDirection.x, facingDirection.z).normalized;
+
+        Vector2 end2 = edgePt2 + dir2 * DoorPathPastEdge;
+        Vector2 side2 = new Vector2(dir2.y, -dir2.x) * (DoorPathWidth * 0.5f);
+
+        Vector3 p0 = new Vector3(door2.x - side2.x, y, door2.y - side2.y);
+        Vector3 p1 = new Vector3(door2.x + side2.x, y, door2.y + side2.y);
+        Vector3 p2 = new Vector3(end2.x + side2.x, y, end2.y + side2.y);
+        Vector3 p3 = new Vector3(end2.x - side2.x, y, end2.y - side2.y);
+
+        int v0 = mb.Add(p0, new Vector2(p0.x * Tile, p0.z * Tile), Vector3.up);
+        int v1 = mb.Add(p1, new Vector2(p1.x * Tile, p1.z * Tile), Vector3.up);
+        int v2 = mb.Add(p2, new Vector2(p2.x * Tile, p2.z * Tile), Vector3.up);
+        int v3 = mb.Add(p3, new Vector2(p3.x * Tile, p3.z * Tile), Vector3.up);
+        mb.Quad(v0, v3, v2, v1);
     }
 
     void AddPolarBand(MeshBuilder mb, double r0Base, double r1Base, double angleStartDeg, double angleEndDeg,
@@ -1162,14 +1263,33 @@ public class Territory : MonoBehaviour
     // ---------- Plants ----------
 
     const float PlotGrassMinScale = 0.5f, PlotGrassMaxScale = 0.85f; // shorter than the meadows': someone cuts it
-    const float PlotGrass = 0.9f, PlotWeeds = 0.03f, PlotFlowers = 0.35f; // per square metre at the High level; flowers only in patches
+    const float PlotGrass = 0.9f, PlotWeeds = 0.03f, PlotFlowers = 0.8f; // per square metre at the High level; flowers only in patches
+    const float PlotShrubs = 0.04f, PlotTallGrass = 0.45f; // per square metre at the High level; both in patches
     const float PlotInset = 0.5f;                  // metres off the plot's stone border
-    const float FlowerPatchScale = 0.07f, FlowerPatchFrom = 0.6f;
-    const float VergeGrass = 1.1f, VergeWidth = 1.6f; // per metre of road side
+    const float FlowerPatchScale = 0.07f, FlowerPatchFrom = 0.52f;
+    const float ShrubPatchScale = 0.08f, ShrubPatchFrom = 0.58f;
+    const float TallGrassPatchScale = 0.07f, TallGrassPatchFrom = 0.58f;
+    const float PlotShrubMinScale = 0.55f, PlotShrubMaxScale = 0.85f;
+    const float PlotTallGrassMinScale = 0.70f, PlotTallGrassMaxScale = 1.0f;
+    const float VergeGrass = 1.1f, VergeFlowers = 0.45f, VergeWidth = 1.6f; // per metre of road side
+    public const float CrownClear = 1.0f;
+    const float PlotTreesPerSquareMetre = 0.005f;
+    const float PlotTreePatchScale = 0.03f, PlotTreePatchFrom = 0.35f, PlotTreePatchFull = 0.8f;
+    const int PlotTreesMax = 4, PlotTreeTries = 12;
+    const float PlotTreeEdgeClear = 0.5f, TrunkClearOfPlants = 1.2f;
+    const float PlotTreeMinScale = 0.75f * GreeneryTuning.TreeMinScale;
+    const float PlotTreeMaxScale = 0.95f * GreeneryTuning.TreeMaxScale;
+    const float StreetTrunkRadius = 0.3f, StreetTrunkHeight = 3f;
+    const float VergePlantMinOffset = 0.2f, VergePlantWidth = 1.2f;
+    const float VergePlantsPerMetre = 0.6f, VergeCornerClear = 3f, VergeAvenueClear = 1.5f;
+    const float VergeShrubMinScale = 0.35f, VergeShrubMaxScale = 0.55f;
+    const float DoorPathWidth = 1.2f, DoorPathPastEdge = 0.5f;
     const float RimGrass = 0.5f, RimMetres = 16f;  // the strip just outside the town, per square metre
     const float LandSpacing = 8f;                  // grid of trees and bushes around the town
     const float LandDepth = 115f;                  // how far past the wall it goes, as the code-built forest did
     const float WoodsFrom = 0.5f, WoodsFull = 0.78f, WoodsDense = 0.68f; // biome noise
+    const float ForestEdgeBand = 40f, ForestEdgePatchScale = 0.02f, ForestEdgePatchFrom = 0.55f;
+    const float ForestEdgeTreeChance = 0.6f, ForestEdgePropChance = 0.35f;
     const float LoneTree = 0.07f, LoneBush = 0.10f;
     const int MaxLandTrees = 1200;
     const float LandTreeCull = 700f;
@@ -1208,10 +1328,13 @@ public class Territory : MonoBehaviour
         if (Greenery.Ready && ground != null)
         {
             var fresh = NewField("Pasto del pueblo");
-            var planting = PlantFreePlots(fresh);
+            var freshTrees = new List<TownTreeInfo>();
+            var planting = PlantFreePlots(fresh, freshTrees);
             while (planting.MoveNext()) yield return null;
             if (plotGreenery) Destroy(plotGreenery.gameObject);
             plotGreenery = fresh;
+            townTrees.Clear();
+            townTrees.AddRange(freshTrees);
             fresh.enabled = true;
         }
         if (Greenery.Ready && needLand)
@@ -1240,57 +1363,261 @@ public class Territory : MonoBehaviour
         return field;
     }
 
-    static void Plant(GreeneryField field, System.Random rng, GreeneryRole role, Vector3 at, float minScale, float maxScale, float pick = -1f)
+    static void Plant(GreeneryField field, System.Random rng, GreeneryRole role, Vector3 at, float minScale, float maxScale, float pick = -1f, bool matchTallGrassHeight = false)
     {
         var kinds = Greenery.Of(role);
         if (kinds.Length == 0) return;
         float roll = pick >= 0f ? pick : (float)rng.NextDouble();
+        int kind = kinds[(int)(roll * kinds.Length) % kinds.Length];
         float scale = Mathf.Lerp(minScale, maxScale, (float)rng.NextDouble());
-        field.Add(kinds[(int)(roll * kinds.Length) % kinds.Length], at, (float)rng.NextDouble() * 360f, scale, scale);
+        float heightScale = matchTallGrassHeight ? GreeneryTuning.TallGrassHeight / Greenery.Kinds[kind].Height * scale : scale;
+        field.Add(kind, at, (float)rng.NextDouble() * 360f, scale, heightScale);
     }
 
-    // Grass, weeds and flower patches on the plots nobody owns and along the main road. Nothing that blocks: people walk there.
-    IEnumerator PlantFreePlots(GreeneryField field)
+    void TryPlantFlowerPatch(GreeneryField field, System.Random rng, Vector3 p)
     {
+        if (Noise(p.x, p.z, FlowerPatchScale) < FlowerPatchFrom) return;
+        float species = Noise(p.x + 500f, p.z, 0.02f) * 0.999f; // one flower per patch
+        Plant(field, rng, GreeneryRole.Flower, p, GreeneryTuning.ScatterMinScale, GreeneryTuning.ScatterMaxScale, species);
+    }
+
+    // Trees, grass, weeds, flowers, shrubs and tall grass on unoccupied plots, plus avenue-verge and street-edge plants.
+    IEnumerator PlantFreePlots(GreeneryField field, List<TownTreeInfo> freshTrees)
+    {
+        field.NoShadows = true;
+        field.TreeCullMetres = LandTreeCull;
         var slice = System.Diagnostics.Stopwatch.StartNew();
-        var rng = new System.Random(seed ^ 0x3A55);
         float density = Greenery.DensityScale;
+        var broadleaf = Greenery.Of(GreeneryRole.Broadleaf);
+        var kinds = Greenery.Kinds;
+
+        bool TryAcceptPlotTree(Vector2 pos, float crownRadius, Vector3[] corners)
+        {
+            if (!PointInQuad(pos, corners)) return false;
+            if (MinEdgeDistance(pos, corners) < crownRadius + PlotTreeEdgeClear) return false;
+            if (pos.magnitude < (float)TownTuning.PlazaRadius + crownRadius + CrownClear) return false;
+            if (NearTent(pos.x, pos.y)) return false;
+            if (!ClearOfTownTrees(pos, crownRadius, freshTrees)) return false;
+            return true;
+        }
+
         foreach (var plot in Plots)
         {
             if (plot.Occupied) continue;
+            var plotRng = new System.Random(unchecked(seed ^ 0x3A55 ^ (plot.PlanId * 7919)));
             var c = plot.Corners;
             float width = Vector3.Distance(c[0], c[1]), depth = Vector3.Distance(c[1], c[2]);
             float u0 = Mathf.Min(0.4f, PlotInset / width), v0 = Mathf.Min(0.4f, PlotInset / depth);
             float area = width * depth;
-            void Cover(GreeneryRole role, float perMetre, bool inPatches)
+
+            int firstPlotTree = freshTrees.Count;
+            if (broadleaf.Length > 0)
+            {
+                float patch = Noise(plot.Center.x + 3700f, plot.Center.z + 2300f, PlotTreePatchScale);
+                if (patch >= PlotTreePatchFrom)
+                {
+                    var treeRng = new System.Random(unchecked(seed ^ (plot.PlanId * 48611) ^ 0x2F41));
+                    float patchShare = Mathf.InverseLerp(PlotTreePatchFrom, PlotTreePatchFull, patch);
+                    int baseCount = Mathf.RoundToInt(area * PlotTreesPerSquareMetre);
+                    int treeCount = Mathf.Min(PlotTreesMax, Mathf.RoundToInt(baseCount * patchShare));
+                    for (int t = 0; t < treeCount; t++)
+                    {
+                        for (int attempt = 0; attempt < PlotTreeTries; attempt++)
+                        {
+                            float u = (float)treeRng.NextDouble(), v = (float)treeRng.NextDouble();
+                            Vector3 p = Vector3.Lerp(Vector3.Lerp(c[0], c[1], u), Vector3.Lerp(c[3], c[2], u), v);
+                            int kind = broadleaf[treeRng.Next(broadleaf.Length)];
+                            float scale = Mathf.Lerp(PlotTreeMinScale, PlotTreeMaxScale, (float)treeRng.NextDouble());
+                            float yaw = (float)treeRng.NextDouble() * 360f;
+                            float crownRadius = kinds[kind].Radius * scale;
+                            if (!TryAcceptPlotTree(new Vector2(p.x, p.z), crownRadius, c)) continue;
+                            PlantTownTree(field, freshTrees, kind, p.x, p.z, yaw, scale, crownRadius);
+                            break;
+                        }
+                    }
+                }
+            }
+
+            bool ClearOfPlotTrunks(Vector3 p)
+            {
+                float clearSq = TrunkClearOfPlants * TrunkClearOfPlants;
+                for (int t = firstPlotTree; t < freshTrees.Count; t++)
+                {
+                    Vector3 tp = freshTrees[t].Position;
+                    float dx = p.x - tp.x, dz = p.z - tp.z;
+                    if (dx * dx + dz * dz < clearSq) return false;
+                }
+                return true;
+            }
+
+            void Cover(GreeneryRole role, float perMetre)
             {
                 int count = Mathf.RoundToInt(area * perMetre * density);
                 for (int i = 0; i < count; i++)
                 {
-                    float u = Mathf.Lerp(u0, 1f - u0, (float)rng.NextDouble()), v = Mathf.Lerp(v0, 1f - v0, (float)rng.NextDouble());
+                    float u = Mathf.Lerp(u0, 1f - u0, (float)plotRng.NextDouble()), v = Mathf.Lerp(v0, 1f - v0, (float)plotRng.NextDouble());
                     var p = Vector3.Lerp(Vector3.Lerp(c[0], c[1], u), Vector3.Lerp(c[3], c[2], u), v);
-                    if (ground.GrassAt(p.x, p.z) < 0.5f || inPatches && Noise(p.x, p.z, FlowerPatchScale) < FlowerPatchFrom) continue;
-                    float species = inPatches ? Noise(p.x + 500f, p.z, 0.02f) * 0.999f : -1f; // one flower per patch
-                    if (role == GreeneryRole.Grass) Plant(field, rng, role, p, PlotGrassMinScale, PlotGrassMaxScale);
-                    else Plant(field, rng, role, p, GreeneryTuning.ScatterMinScale, GreeneryTuning.ScatterMaxScale, species);
+                    if (ground.GrassAt(p.x, p.z) < 0.5f || !ClearOfPlotTrunks(p)) continue;
+                    switch (role)
+                    {
+                        case GreeneryRole.Grass:
+                            Plant(field, plotRng, role, p, PlotGrassMinScale, PlotGrassMaxScale);
+                            break;
+                        case GreeneryRole.Flower:
+                            TryPlantFlowerPatch(field, plotRng, p);
+                            break;
+                        case GreeneryRole.Shrub:
+                            if (Noise(p.x + 2100f, p.z + 1500f, ShrubPatchScale) >= ShrubPatchFrom)
+                                Plant(field, plotRng, role, p, PlotShrubMinScale, PlotShrubMaxScale);
+                            break;
+                        case GreeneryRole.TallGrass:
+                            if (Noise(p.x + 1200f, p.z + 800f, TallGrassPatchScale) >= TallGrassPatchFrom)
+                                Plant(field, plotRng, role, p, PlotTallGrassMinScale, PlotTallGrassMaxScale, matchTallGrassHeight: true);
+                            break;
+                        default:
+                            Plant(field, plotRng, role, p, GreeneryTuning.ScatterMinScale, GreeneryTuning.ScatterMaxScale);
+                            break;
+                    }
                 }
             }
-            Cover(GreeneryRole.Grass, PlotGrass, false);
-            Cover(GreeneryRole.Weed, PlotWeeds, false);
-            Cover(GreeneryRole.Flower, PlotFlowers, true);
+
+            Cover(GreeneryRole.Grass, PlotGrass);
+            Cover(GreeneryRole.Weed, PlotWeeds);
+            Cover(GreeneryRole.Flower, PlotFlowers);
+            Cover(GreeneryRole.Shrub, PlotShrubs);
+            Cover(GreeneryRole.TallGrass, PlotTallGrass);
             if (slice.Elapsed.TotalMilliseconds < DressSliceMs) continue;
             yield return null;
             slice.Restart();
         }
 
+        var aveRng = new System.Random(unchecked(seed ^ 0x6A09));
         float half = (float)Plan.MainAvenue.Width * 0.5f, gate = (float)Plan.WallRadius(TownTuning.MainAvenueAngle);
         int tufts = Mathf.RoundToInt((gate - (float)TownTuning.PlazaRadius) * VergeGrass * density);
         for (int side = -1; side <= 1; side += 2)
             for (int i = 0; i < tufts; i++)
             {
-                var p = new Vector3(side * (half + (float)rng.NextDouble() * VergeWidth), 0f, -Mathf.Lerp((float)TownTuning.PlazaRadius + 2f, gate - 4f, (float)rng.NextDouble()));
-                if (ground.GrassAt(p.x, p.z) > 0.4f) Plant(field, rng, GreeneryRole.Grass, p, PlotGrassMinScale, PlotGrassMaxScale);
+                var p = new Vector3(side * (half + (float)aveRng.NextDouble() * VergeWidth), 0f, -Mathf.Lerp((float)TownTuning.PlazaRadius + 2f, gate - 4f, (float)aveRng.NextDouble()));
+                if (ground.GrassAt(p.x, p.z) > 0.4f) Plant(field, aveRng, GreeneryRole.Grass, p, PlotGrassMinScale, PlotGrassMaxScale);
             }
+        int vergeFlowers = Mathf.RoundToInt((gate - (float)TownTuning.PlazaRadius) * VergeFlowers * density);
+        for (int side = -1; side <= 1; side += 2)
+            for (int i = 0; i < vergeFlowers; i++)
+            {
+                var p = new Vector3(side * (half + (float)aveRng.NextDouble() * VergeWidth), 0f, -Mathf.Lerp((float)TownTuning.PlazaRadius + 2f, gate - 4f, (float)aveRng.NextDouble()));
+                if (ground.GrassAt(p.x, p.z) > 0.4f && Plan.PlotAt(p.x, p.z) == null && !NearTent(p.x, p.z))
+                    TryPlantFlowerPatch(field, aveRng, p);
+            }
+
+        // Low plants along the street-facing and side edges of every plot.
+        foreach (var plot in Plots)
+        {
+            var tp = Plan.Plot(plot.PlanId);
+            if (tp == null) continue;
+            var vergeRng = new System.Random(unchecked(seed ^ (plot.PlanId * 48611) ^ 0x7E13));
+            int backEdge = tp.Row == 0 ? 2 : 0;
+
+            for (int e = 0; e < 4; e++)
+            {
+                if (e == backEdge) continue;
+                Vector3 a = plot.Corners[e];
+                Vector3 b = plot.Corners[(e + 1) & 3];
+                float edgeLen = Vector3.Distance(a, b);
+                float usableLen = edgeLen - 2f * VergeCornerClear;
+                if (usableLen <= 0f) continue;
+
+                Vector3 edgeDir = (b - a) / edgeLen;
+                Vector3 normal = new Vector3(-edgeDir.z, 0f, edgeDir.x);
+                Vector3 edgeMid = 0.5f * (a + b);
+                if (Vector3.Dot(normal, edgeMid - plot.Center) < 0f) normal = -normal;
+
+                int count = Mathf.RoundToInt(usableLen * VergePlantsPerMetre * density);
+                for (int i = 0; i < count; i++)
+                {
+                    float t = Mathf.Lerp(VergeCornerClear, edgeLen - VergeCornerClear, (float)vergeRng.NextDouble());
+                    float outDist = Mathf.Lerp(VergePlantMinOffset, VergePlantWidth, (float)vergeRng.NextDouble());
+                    Vector3 p = a + edgeDir * t + normal * outDist;
+
+                    if (!Plan.IsStreet(p.x, p.z)) continue;
+                    if (p.z < 0f && Mathf.Abs(p.x) < half - VergeAvenueClear) continue;
+                    if (NearTent(p.x, p.z)) continue;
+
+                    float roll = (float)vergeRng.NextDouble();
+                    if (roll < 0.45f)
+                        Plant(field, vergeRng, GreeneryRole.Weed, p, GreeneryTuning.ScatterMinScale, GreeneryTuning.ScatterMaxScale);
+                    else if (roll < 0.80f)
+                        TryPlantFlowerPatch(field, vergeRng, p);
+                    else
+                        Plant(field, vergeRng, GreeneryRole.Shrub, p, VergeShrubMinScale, VergeShrubMaxScale);
+                }
+            }
+            if (slice.Elapsed.TotalMilliseconds >= DressSliceMs)
+            {
+                yield return null;
+                slice.Restart();
+            }
+        }
+    }
+
+    static void PlantTownTree(GreeneryField field, List<TownTreeInfo> freshTrees, int kind, float x, float z, float yaw, float scale, float crownRadius)
+    {
+        field.Add(kind, new Vector3(x, -GreeneryTuning.TreeBaseSink, z), yaw, scale, scale);
+        var colGo = new GameObject("Tronco", typeof(CapsuleCollider));
+        colGo.transform.SetParent(field.transform, false);
+        colGo.transform.position = new Vector3(x, StreetTrunkHeight * 0.5f, z);
+        var col = colGo.GetComponent<CapsuleCollider>();
+        col.radius = StreetTrunkRadius;
+        col.height = StreetTrunkHeight;
+        freshTrees.Add(new TownTreeInfo(new Vector3(x, 0f, z), crownRadius));
+    }
+
+    static bool ClearOfTownTrees(Vector2 pos, float crownRadius, List<TownTreeInfo> existing)
+    {
+        for (int i = 0; i < existing.Count; i++)
+        {
+            var other = existing[i];
+            float req = crownRadius + other.CrownRadius;
+            float dx = pos.x - other.Position.x, dz = pos.y - other.Position.z;
+            if (dx * dx + dz * dz < req * req) return false;
+        }
+        return true;
+    }
+
+    static float MinEdgeDistance(Vector2 p, Vector3[] corners)
+    {
+        float minSq = float.MaxValue;
+        for (int i = 0; i < 4; i++)
+        {
+            Vector2 a = new Vector2(corners[i].x, corners[i].z);
+            Vector2 b = new Vector2(corners[(i + 1) & 3].x, corners[(i + 1) & 3].z);
+            float sq = PointToSegmentSqrDistance(p, a, b);
+            if (sq < minSq) minSq = sq;
+        }
+        return Mathf.Sqrt(minSq);
+    }
+
+    static bool PointInQuad(Vector2 p, Vector3[] corners)
+    {
+        bool pos = false, neg = false;
+        for (int i = 0; i < 4; i++)
+        {
+            Vector2 a = new Vector2(corners[i].x, corners[i].z);
+            Vector2 b = new Vector2(corners[(i + 1) & 3].x, corners[(i + 1) & 3].z);
+            float cross = (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x);
+            if (cross > 1e-4f) pos = true;
+            else if (cross < -1e-4f) neg = true;
+            if (pos && neg) return false;
+        }
+        return true;
+    }
+
+    static float PointToSegmentSqrDistance(Vector2 p, Vector2 a, Vector2 b)
+    {
+        Vector2 ab = b - a;
+        float lenSq = ab.sqrMagnitude;
+        if (lenSq < 1e-8f) return (p - a).sqrMagnitude;
+        float t = Mathf.Clamp01(Vector2.Dot(p - a, ab) / lenSq);
+        return (p - (a + ab * t)).sqrMagnitude;
     }
 
     // Trees, bushes and tall grass where nobody can walk: from just outside the open town to past the wall, thinned to lone trees
@@ -1318,16 +1645,26 @@ public class Territory : MonoBehaviour
             for (float gx = -reach; gx < reach; gx += LandSpacing)
             {
                 float x = gx + (float)rng.NextDouble() * LandSpacing, z = gz + (float)rng.NextDouble() * LandSpacing;
-                float treeRoll = (float)rng.NextDouble(), bushRoll = (float)rng.NextDouble();
+                float treeRoll = (float)rng.NextDouble(), bushRoll = (float)rng.NextDouble(), propRoll = (float)rng.NextDouble();
                 float r = Mathf.Sqrt(x * x + z * z);
-                if (r > reach || r < StartAt(Mathf.Atan2(z, x) * Mathf.Rad2Deg) + 3f || Clear(x, z)) continue;
+                float startR = StartAt(Mathf.Atan2(z, x) * Mathf.Rad2Deg);
+                if (r > reach || r < startR + 3f || Clear(x, z) || NearTent(x, z)) continue;
                 var at = new Vector3(x, Height(x, z) - 0.1f, z);
                 float biome = Noise(x + 3000f, z + 3000f, 0.01f);
+                bool inEdgePatch = r - startR <= ForestEdgeBand && Noise(x + 4700f, z + 1900f, ForestEdgePatchScale) > ForestEdgePatchFrom;
+                float treeChance = Mathf.Max(LoneTree, Mathf.InverseLerp(WoodsFrom, WoodsFull, biome));
+                if (inEdgePatch) treeChance = Mathf.Max(treeChance, ForestEdgeTreeChance);
                 // shortcut: past the cap the last rows (north) get no trees; lower the density if a seed reaches it.
-                if (trees < MaxLandTrees && treeRoll < Mathf.Max(LoneTree, Mathf.InverseLerp(WoodsFrom, WoodsFull, biome)))
+                if (trees < MaxLandTrees && treeRoll < treeChance)
                 {
                     trees++;
                     Plant(field, rng, biome > WoodsDense ? GreeneryRole.Conifer : GreeneryRole.Broadleaf, at, GreeneryTuning.TreeMinScale, GreeneryTuning.TreeMaxScale);
+                }
+                else if (inEdgePatch && propRoll < ForestEdgePropChance)
+                {
+                    GreeneryRole role = propRoll < ForestEdgePropChance * 0.45f ? GreeneryRole.Rock
+                        : propRoll < ForestEdgePropChance * 0.75f ? GreeneryRole.Log : GreeneryRole.Stump;
+                    Plant(field, rng, role, at, GreeneryTuning.ScatterMinScale, GreeneryTuning.ScatterMaxScale);
                 }
                 else if (bushRoll < LoneBush * (1f + biome))
                 {
@@ -1602,7 +1939,11 @@ public class Territory : MonoBehaviour
         return plainDirtTexture;
     }
 
-    void ClearOpenTownMeshes() => ClearObjectList(openTownObjects);
+    void ClearOpenTownMeshes()
+    {
+        ClearObjectList(openTownObjects);
+        lanesObject = roadsObject = null;
+    }
     void ClearFreeGrass() => ClearObjectList(freeGrassObjects);
 
     void ClearSaleSigns()

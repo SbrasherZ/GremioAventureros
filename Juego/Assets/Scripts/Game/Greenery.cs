@@ -607,6 +607,7 @@ public sealed class GreeneryField : MonoBehaviour
     }
 
     public bool Night;
+    public bool NoShadows;
     public float TreeCullMetres; // over 0: how far this field's trees are drawn, whatever the graphics level (billboards, cheap)
     public int InstanceCount { get; private set; }
 
@@ -678,6 +679,27 @@ public sealed class GreeneryField : MonoBehaviour
 
     // Triangles of the full mesh of the instance with this id; 0 when there is none.
     public int TrianglesOf(int id) => byId.TryGetValue(id, out var at) ? Greenery.Kinds[at.group.Kind].Triangles(0) : 0;
+
+    // Copies (kind, world position) of every instance of the given class in this field.
+    public void CopyInstances(GreeneryClass cls, List<(int kind, Vector3 position)> into)
+    {
+        var kinds = Greenery.Kinds;
+        for (int c = 0; c < chunkList.Count; c++)
+        {
+            var groups = chunkList[c].Groups;
+            for (int g = 0; g < groups.Count; g++)
+            {
+                var grp = groups[g];
+                if (kinds[grp.Kind].Class != cls) continue;
+                var mats = grp.Matrices;
+                for (int i = 0; i < mats.Count; i++)
+                {
+                    var m = mats[i];
+                    into.Add((grp.Kind, new Vector3(m.m03, m.m13, m.m23)));
+                }
+            }
+        }
+    }
 
     void LateUpdate()
     {
@@ -791,7 +813,7 @@ public sealed class GreeneryField : MonoBehaviour
         var rp = new RenderParams(material)
         {
             worldBounds = worldBounds,
-            shadowCastingMode = castShadows && !Night ? ShadowCastingMode.On : ShadowCastingMode.Off,
+            shadowCastingMode = castShadows && !Night && !NoShadows ? ShadowCastingMode.On : ShadowCastingMode.Off,
             receiveShadows = true,
             layer = gameObject.layer,
         };

@@ -15,7 +15,8 @@ public sealed class TownGround
     public const float Half = 290f;              // metres from the centre; past the widest wall and the road beyond the gate
     const float TexelMetres = 2f * Half / Texels;
 
-    const int EdgeBlur = 3, VergeBlur = 8;       // texels: how wide an edge frays and how far the worn grass reaches
+    const int EdgeBlur = 3, VergeBlur = 12;      // texels: how wide an edge frays and how far the worn grass reaches
+    const float VergeFrom = 0.03f, VergeTo = 0.45f, VergeNoise = 0.45f, VergeTint = 0.80f; // worn verge along street edges
     const float FineScale = 1.1f, MidScale = 0.31f, WideScale = 0.045f; // noise cycles per metre
     const float EdgeFray = 0.75f;                // noise added to the blurred footprint before it is cut
     const float LanePatch = 0.64f;               // weeds take the middle of an alley where the noise passes this
@@ -127,7 +128,7 @@ public sealed class TownGround
                 float isDirt = foot <= 0f ? 0f : foot >= 1f ? 1f : Smooth(0.3f, 0.7f, foot + fray);
                 if (road[i] == 0 && lane[i] > 0)
                     isDirt *= 1f - 0.85f * Smooth(LanePatch, LanePatch + 0.12f, 0.5f + mid + wide * 0.4f + fine * 0.2f);
-                float worn = verge[i] == 0 ? 0f : Smooth(0.05f, 0.6f, verge[i] / 255f + mid * 0.5f) * (1f - isDirt);
+                float worn = verge[i] == 0 ? 0f : Smooth(VergeFrom, VergeTo, verge[i] / 255f + mid * VergeNoise) * (1f - isDirt);
                 float r = Mathf.Sqrt(x * x + z * z);
                 float stone = r > square + SquareRimMetres ? 0f
                     : Smooth(0f, SquareRimMetres, square - r + SquareRimMetres * (0.5f + (fine + mid) * 0.9f));
@@ -146,7 +147,7 @@ public sealed class TownGround
                 soil *= 1f + fine * 0.16f;
                 var paving = cobbleTint * (1f + wide * 0.35f + mid * 0.22f);
 
-                var c = Color.Lerp(Color.Lerp(land, WornGrass, worn * 0.65f), soil, isDirt);
+                var c = Color.Lerp(Color.Lerp(land, WornGrass, worn * VergeTint), soil, isDirt);
                 c = Color.Lerp(c, paving, stone);
                 c.a = 1f;
                 colourPixels[i] = c;

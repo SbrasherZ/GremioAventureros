@@ -1,4 +1,4 @@
-# Ambiente del pueblo (propuesta, segunda vuelta, sin aprobar ni programar)
+# Ambiente del pueblo (aprobado; tanda 1 programada el 2026-12-02)
 
 Pedido del autor, 2026-12-01: «Todo se ve puesto ahí sin más, sin integración y sin sentirse envolvente, haz una propuesta con elementos decorativos acorde a la temática… que no se sienta vacío y que llene de vida el lugar, no agregues sombras a los elementos decorativos». Correcciones sobre la primera vuelta: «lo de las parcelas libres dejalas libres… Ponele flores, arbustos, etc. Pero también hay que ver qué hacer con los árboles, porque sería fácil cortar los árboles del lugar para obtener madera… sobre la avenida principal acordate de las edificaciones que se pueden construir en ese círculo. Fijate bien que integra todo antes de proponer».
 
@@ -16,8 +16,8 @@ Maqueta pintada sobre la captura real, con la misma cámara: `docs/galeria/puebl
 
 1. **Suelo**: bordes de calle gastados con tierra y pasto mezclados; huella más clara por donde más se camina; senderito de tierra a cada puerta; pasto que cambia de tono por manchas.
 2. **Parcelas libres, libres**: flores silvestres en manchas, arbustos chicos, pasto alto. Nunca árboles ni cultivos. Al venderse una parcela, se limpia sola.
-3. **Árboles de calle**: en el borde de cada calle, cada 7 a 9 m, nunca dentro de una parcela, de un solar, de una puerta ni del cruce.
-4. **Avenida principal**: árboles y flores a los dos lados hasta el portón; la calzada libre (pasan grupos y el Jefe a caballo algún día). Lo demás (estandartes, faroles, arco) lo pone el Jefe.
+3. **Árboles**: ~~en el borde de cada calle~~ (autor, 2026-12-02: quedan feos en la calle) dentro de las parcelas libres, con la copa entera adentro; se quitan al comprarse la parcela. En los bordes de calle, plantas bajas.
+4. **Avenida principal**: flores y plantas bajas a los dos lados hasta el portón (sin árboles, 2026-12-02); la calzada libre (pasan grupos y el Jefe a caballo algún día). Lo demás (estandartes, faroles, arco) lo pone el Jefe.
 5. **Plaza**: solo suelo (anillos y rayos de piedra de otro tono, juntas con musgo donde toca la tierra). Los solares quedan libres; lo que se construye ahí ya trae su decorado.
 6. **Al pie de las casas**: flores, matas y alguna maceta según el barrio, sin tocar el cerco que ya tienen.
 7. **Borde**: el bosque baja en manchones hasta la última calle, con rocas y troncos.

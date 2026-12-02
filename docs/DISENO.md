@@ -301,6 +301,8 @@ Ver la sección "Abiertas" de [DECISIONES.md](DECISIONES.md).
 
 En el prototipo: registro por pestañas (G); hambre, sed y social por NPC con pan y agua en el mostrador; población de 10 que crece una invocación cada 3 horas de juego hasta 100 (4 antes de las misiones de horas); charlas de 10 a 15 s entre dos NPC; muerte del 15 % de los caídos en mazmorra, que endurece la mazmorra de ese rango y deja la casa en venta con lo construido a +30 %; encargos de recolección de madera y piedra (los cimientos piden 10 y 10); tiendas básicas en parcelas de negocio que venden a 1,5 veces el precio lo que el gremio no compró. Números en `DECISIONES.md` (filas del 2026-11-19, decisiones de la sesión a confirmar).
 
+En el prototipo (ambiente del pueblo, tanda 1, 2026-12-02; `borradores/ambiente_pueblo.md`): árboles solo dentro de las parcelas libres (0 a 4 por manchas de la semilla, copa entera adentro), que se quitan al comprarse la parcela; nunca en calles ni avenida. Parcelas libres con flores en manchas, arbustos chicos y pasto alto; bordes de calle con plantas bajas; borde de calle más gastado y senderito de tierra a cada puerta; el bosque baja en manchones hasta la última calle con rocas, troncos y tocones. Nada del pueblo proyecta sombra; solo chocan los troncos; no se talan.
+
 ## Interfaz jugable (2026-11-19)
 
 Se juega con menús y una sola pista en pantalla, no con letras por todos lados (plan en `borradores/interfaz_jugable.md`).
