@@ -92,6 +92,8 @@ namespace AdventurersGuild.Core
                 couples.Add((a, b));
                 a.Memories.Add(MemoryKind.Couple, b.Name, null, Day, Feeling.Affection, MemoryWeights.Couple);
                 b.Memories.Add(MemoryKind.Couple, a.Name, null, Day, Feeling.Affection, MemoryWeights.Couple);
+                AddHappiness(a, NewCoupleHappiness);
+                AddHappiness(b, NewCoupleHappiness);
                 return Couple;
             }
             if (AreCouple(a, b) && after < FriendAffinity)

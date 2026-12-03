@@ -44,7 +44,9 @@ namespace AdventurersGuild.Core
         internal readonly int[] mainJobExperience = new int[ShowcaseTuning.MainJobCount]; // per MainJob, by enum index (0 while locked); internal: SaveFormat reads and restores it
         public int AscensionCooldown; // missions left to finish before trying the ascension again
         public int InjuredUntilDay;   // badly hurt: no missions before this guild day (Guild.IsInjured)
-        public int Grudges;    // ignored at the counter: leaves the guild at Guild.GrudgesToLeave
+        public int Grudges;    // times ignored at the counter (DoorKnock reads them); each one also cost Guild.SnubHappiness
+        public int Happiness = Guild.StartHappiness; // 0..100 (Guild.Happiness.cs): at 0 they leave the guild, unless Loyal
+        public bool StarvedToday; // went hungry or thirsty since dawn (costs happiness at the next one); not saved
         public int BossRelation; // relationship with the Boss (-100..100; positive = likes the Boss)
         public int Copper;
         public int Gear; // gear level; lost on defeat

@@ -206,7 +206,7 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void TheBarIsSavedAndOlderSavesStartWithItEmpty()
         {
-            Assert.AreEqual(71, SaveFormat.Version); // 71: the rival guild
+            Assert.AreEqual(72, SaveFormat.Version); // 72: adventurer happiness
             var g = new Guild();
             g.PlayerGear.AddResource(NeedsTuning.BreadId, 2);
             g.PlayerGear.QuickBar.Assign(1, NeedsTuning.BreadId);

@@ -256,7 +256,6 @@ namespace AdventurersGuild.Core
         public const double DefeatFloor = 0.25;   // minimum defeat weight in Risk so same-rank dungeons show some fall risk
         public const double DeathChance = 0.15;   // chance each defeated member dies in a dungeon
         public const double AppraisalSpread = 0.5; // max error at precision 0 when appraising party risk
-        public const int GrudgesToLeave = 3;      // counter ignores before an adventurer leaves the guild for good
         public const double DeathDangerStep = 0.15; // difficulty multiplier added to that dungeon tier per death
         public const double MaxDungeonDanger = 2.0;
         public const int InjuryDays = 2;             // normal mode: days without missions after what would have been a death
@@ -423,7 +422,7 @@ namespace AdventurersGuild.Core
             if (success)
             {
                 Pay(party, m, o);
-                if (m.IsAscension) foreach (var a in party) a.Ascend();
+                if (m.IsAscension) foreach (var a in party) { a.Ascend(); AddHappiness(a, RankUpHappiness); }
                 o.Result = MissionResult.Success;
             }
             else if (m.Errand != null && roll - o.Chance < ErrandBoardTuning.NpcPartialMargin)
@@ -467,6 +466,7 @@ namespace AdventurersGuild.Core
                         o.Injured.Add(a);
                     }
                     a.Memories.Add(MemoryKind.NearDeath, CompanionName(a, party), m.Name, Day, Feeling.Fear, MemoryWeights.NearDeath);
+                    AddHappiness(a, NearDeathHappiness);
                 }
             foreach (var a in o.Defeated) // after the death rolls, so an antidote is used before it can be stolen
                 if (!o.Dead.Contains(a)) Rob(a, rng, o);
@@ -600,7 +600,7 @@ namespace AdventurersGuild.Core
                 if (m.IsAscension)
                 {
                     foreach (var a in settlementParty)
-                        if (a != null) a.Ascend();
+                        if (a != null) { a.Ascend(); AddHappiness(a, RankUpHappiness); }
                     if (me != null)
                     {
                         PlayerStats.SetLevel(me.Level);
@@ -655,7 +655,10 @@ namespace AdventurersGuild.Core
                     a.Memories.Add(MemoryKind.OutingWithBoss, Memory.BossId, m.Name, Day, Feeling.Pride, MemoryWeights.OutingWithBoss);
                 }
                 if (IsFallen(a))
+                {
                     a.Memories.Add(MemoryKind.NearDeath, CompanionName(a, settlementParty) ?? Memory.BossId, m.Name, Day, Feeling.Fear, MemoryWeights.NearDeath);
+                    AddHappiness(a, NearDeathHappiness);
+                }
             }
             return o;
         }
@@ -710,10 +713,12 @@ namespace AdventurersGuild.Core
                 {
                     int weight = m.Rank > a.Rank ? MemoryWeights.MissionWonAboveRank : MemoryWeights.MissionWon;
                     a.Memories.Add(MemoryKind.MissionWon, other, m.Name, Day, Feeling.Pride, weight);
+                    AddHappiness(a, m.Rank > a.Rank ? SuccessAboveRankHappiness : SuccessHappiness);
                 }
                 else if (o.Result == MissionResult.Failure || o.Result == MissionResult.Defeat)
                 {
                     a.Memories.Add(MemoryKind.MissionLost, other, m.Name, Day, Feeling.Shame, MemoryWeights.MissionLost);
+                    AddHappiness(a, FailureHappiness);
                 }
             }
         }

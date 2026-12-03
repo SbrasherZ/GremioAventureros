@@ -808,6 +808,7 @@ namespace AdventurersGuild.Core
             TownIncomeToday += price;
             Homes.Add(new Home { Owner = a, Plot = plot, Seed = seed });
             a.Memories.Add(MemoryKind.Home, null, null, Day, Feeling.Joy, MemoryWeights.Home);
+            AddHappiness(a, OwnHomeHappiness);
             return true;
         }
 
@@ -943,6 +944,7 @@ namespace AdventurersGuild.Core
             h.Owner = a;
             h.ForSale = false;
             a.Memories.Add(MemoryKind.Home, null, null, Day, Feeling.Joy, MemoryWeights.Home);
+            AddHappiness(a, OwnHomeHappiness);
             return true;
         }
 
@@ -1531,7 +1533,10 @@ namespace AdventurersGuild.Core
             {
                 if (other == null || other == a) continue;
                 if (Affinity(other, a) >= FriendAffinity || AreCouple(other, a))
+                {
                     other.Memories.Add(MemoryKind.FriendDied, a.Name, null, Day, Feeling.Affection, MemoryWeights.FriendDied);
+                    AddHappiness(other, FriendDiedHappiness);
+                }
             }
             Adventurers.Remove(a);
             Forget(a);

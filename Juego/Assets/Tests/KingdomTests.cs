@@ -707,7 +707,7 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void KingdomAndGuildNameSurviveSaveRoundTripAndOldSavesMigrateToNoneAndDefaultName()
         {
-            Assert.AreEqual(71, SaveFormat.Version); // 71: the rival guild
+            Assert.AreEqual(72, SaveFormat.Version); // 72: adventurer happiness
 
             foreach (var info in Kingdoms.Playable)
             {

@@ -63,6 +63,7 @@ namespace AdventurersGuild.Core
                 AdvanceNeed(a, ref a.Thirst, ref full, thirstLoss, NeedsTuning.DrinkBelow, NeedsTuning.WaterRestores, "bebe agua", "pasa sed");
                 if (full < had) EmptyOneCanteen(a);
                 a.Social = Math.Max(0, a.Social - socialLoss);
+                NoteStarving(a);
             }
         }
 

@@ -205,70 +205,27 @@ namespace AdventurersGuild.Core.Tests
         }
 
         [Test]
-        public void LowRelationAdventurerCanLeaveAtDawnFreeingAssetsAndReportingInDawnAndLog()
+        public void VeryLowRelationNoLongerLeavesButCostsHappinessEachDawn()
         {
-            // Just above LeaveRelation never leaves on dawn.
+            // Since 2026-12-02 the relation sends nobody away: happiness at 0 is the one reason to leave (HappinessTests).
             for (int seed = 0; seed < 50; seed++)
             {
                 var g = new Guild { Day = 1 };
-                var safe = new Adventurer("Casi") { BossRelation = Guild.LeaveRelation + 1 };
-                g.Adventurers.Add(safe);
-                var dawn = g.Advance(Guild.DaySeconds, new Random(seed), Name);
+                var angry = new Adventurer("Harto") { BossRelation = -Guild.MaxBossRelation, Happiness = Guild.HappinessRest };
+                g.Adventurers.Add(angry);
+                g.DayTime = Guild.DaySeconds - 1; // just before dawn: a whole day would leave them thirsty too
+                var dawn = g.Advance(2, new Random(seed), Name);
                 Assert.IsEmpty(dawn.Left);
-                CollectionAssert.Contains(g.Adventurers, safe);
-                Assert.AreEqual(Guild.LeaveRelation + 1 + Guild.RelationDailyRecovery, safe.BossRelation);
+                CollectionAssert.Contains(g.Adventurers, angry);
+                Assert.AreEqual(-Guild.MaxBossRelation + Guild.RelationDailyRecovery, angry.BossRelation);
+                Assert.AreEqual(Guild.HappinessRest + Guild.AngryAtBossDayHappiness, angry.Happiness);
             }
-
-            // At or below LeaveRelation leaves roughly LeaveChancePerDay, frees home/shop/relations, reports in Dawn.Left and logs.
-            int leftCount = 0;
-            bool checkedCleanup = false;
-            const int trials = 300;
-            for (int seed = 0; seed < trials; seed++)
-            {
-                var g = new Guild { Day = 1, Copper = 1000, Log = new ActivityLog() };
-                var leaver = new Adventurer("Harto") { Copper = 100000, BossRelation = Guild.LeaveRelation };
-                var friend = new Adventurer("Amigo");
-                g.Adventurers.AddRange(new[] { leaver, friend });
-                g.SetAffinity(leaver, friend, Guild.CoupleAffinity);
-                g.SetCouple(leaver, friend);
-                Assert.IsTrue(g.BuyPlot(leaver, 0, 1));
-                Assert.IsTrue(g.SetPlotUse(1, true));
-                Assert.IsTrue(g.BuyShopPlot(leaver, 1, 2));
-
-                var dawn = g.Advance(Guild.DaySeconds, new Random(seed), Name);
-                if (dawn.Left.Count == 0)
-                {
-                    CollectionAssert.Contains(g.Adventurers, leaver);
-                    Assert.AreEqual(Guild.LeaveRelation + Guild.RelationDailyRecovery, leaver.BossRelation);
-                    continue;
-                }
-
-                leftCount++;
-                CollectionAssert.AreEqual(new[] { leaver }, dawn.Left);
-                Assert.IsFalse(g.Adventurers.Contains(leaver));
-                Assert.AreEqual(0, g.Affinity(leaver, friend), "relationships are forgotten");
-                Assert.IsNull(g.PartnerOf(friend), "couple is cleared");
-                Assert.IsNull(g.HomeOf(leaver), "home plot is released");
-                Assert.IsNull(g.ShopOf(leaver), "shop plot is released");
-                Assert.IsFalse(g.PlotTaken(0));
-                Assert.IsFalse(g.PlotTaken(1));
-
-                var socialLog = g.Log.Entries(LogTab.Social, leaver.Name);
-                Assert.AreEqual(1, socialLog.Count);
-                StringAssert.Contains(leaver.Name, socialLog[0].Text);
-                checkedCleanup = true;
-            }
-
-            Assert.IsTrue(checkedCleanup);
-            double rate = (double)leftCount / trials;
-            Assert.That(rate, Is.InRange(Guild.LeaveChancePerDay - 0.08, Guild.LeaveChancePerDay + 0.08),
-                $"leave rate was {rate:P1}");
         }
 
         [Test]
         public void SaveRoundTripKeepsBossRelationAndVersion41LoadsZero()
         {
-            Assert.AreEqual(71, SaveFormat.Version); // 71: the rival guild
+            Assert.AreEqual(72, SaveFormat.Version); // 72: adventurer happiness
 
             var g = new Guild();
             g.Adventurers.Add(new Adventurer("Ana") { BossRelation = -65 });

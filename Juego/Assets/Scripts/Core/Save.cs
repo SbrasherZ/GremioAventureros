@@ -273,6 +273,7 @@ namespace AdventurersGuild.Core
         public int Wheat;             // missing before version 61: 0
         public double Social;         // missing before version 12: NeedsTuning.Full
         public int Grudges;           // missing before version 17: 0
+        public int Happiness;         // missing before version 72: StartHappiness - SnubHappiness x Grudges (OldSaveHappiness)
         public int Potions, Antidotes; // missing before version 24: 0
         public bool BigPack;           // missing before version 24: false
         public List<MemoryData> Memories; // missing before version 32: empty
@@ -505,8 +506,11 @@ namespace AdventurersGuild.Core
         // 70: Guild.DungeonsCompleted (player-led dungeon outings won); older saves: 0.
         // 71: the rival guild (SaveData.Rival) and board stakes (MissionData.Stake); older saves meet their rival at the next dawn,
         //     starting from our reputation, and have no stakes.
-        public const int Version = 71;
+        // 72: adventurer happiness (AdventurerData.Happiness); older saves: StartHappiness minus 15 per grudge (OldSaveHappiness).
+        public const int Version = 72;
         const int OldDisplayCaseMaxLevel = 3;
+        // A save from before happiness: each grudge already cost what a snub costs now. Never below 1, so nobody leaves on load.
+        public static int OldSaveHappiness(int grudges) => Math.Max(1, Guild.StartHappiness + Guild.SnubHappiness * Math.Max(0, grudges));
         static int OldDisplayCaseUpgradeCost(int level) => Guild.Cost(Building.DisplayCase) * 2 * level;
         static readonly CellRect OldReception = new CellRect(-6, -4, 6, 4);
         static readonly CellRect OldClassRoom = new CellRect(-14, -4, -6, 4);
@@ -548,6 +552,7 @@ namespace AdventurersGuild.Core
                 if (data.Version < 27) a.Gender = NameGen.StartingGender(a.Name) ?? NameGen.GuessGender(a.Name);
                 if (data.Version < 32) a.Memories = null;
                 if (data.Version < 42) a.BossRelation = 0;
+                if (data.Version < 72) a.Happiness = OldSaveHappiness(a.Grudges);
                 if (data.Version < 49) a.GatheringExperience = 0;
                 if (data.Version < 50) a.ClassPending = false;
                 if (data.Version < 68) a.Met = a.RealNameKnown = a.ViewerId == null && a.BossRelation >= Guild.RealNameBossRelation;
@@ -924,7 +929,7 @@ namespace AdventurersGuild.Core
                 {
                     Name = a.Name, Surname = a.Surname, Alias = a.Alias, Met = a.Met, RealNameKnown = a.RealNameKnown, Gender = a.Gender, Class = a.Class, Rank = a.Rank, Level = a.Level, Experience = a.Experience,
                     JobExperience = (int[])a.jobExperience.Clone(), MainJobs = (int[])a.mainJobLevels.Clone(), MainJobExperience = (int[])a.mainJobExperience.Clone(), ClassPending = a.ClassPending, InjuredUntilDay = a.InjuredUntilDay,
-                    AscensionCooldown = a.AscensionCooldown, Grudges = a.Grudges, BossRelation = a.BossRelation, Copper = a.Copper, Gear = a.Gear,
+                    AscensionCooldown = a.AscensionCooldown, Grudges = a.Grudges, Happiness = a.Happiness, BossRelation = a.BossRelation, Copper = a.Copper, Gear = a.Gear,
                     Weapon = Of(a.MainHand), OffHand = Of(a.OffHand), ViewerId = a.ViewerId, ChatName = a.ChatName, SkillPicks = a.SkillPicks == null ? null : new List<string>(a.SkillPicks),
                     Armour = a.Armour.Select(Of).ToList(),
                     Traits = a.Traits == null ? null : new List<string>(a.Traits), Tent = a.Tent, Pack = Of(a.Pack),
@@ -1118,7 +1123,7 @@ namespace AdventurersGuild.Core
                     Experience = a.Experience,
                     ClassPending = a.ClassPending,
                     Surname = a.Surname, Alias = a.Alias, Met = a.Met, RealNameKnown = a.Met && a.RealNameKnown,
-                    AscensionCooldown = Math.Max(0, a.AscensionCooldown), Grudges = Math.Max(0, a.Grudges),
+                    AscensionCooldown = Math.Max(0, a.AscensionCooldown), Grudges = Math.Max(0, a.Grudges), Happiness = Math.Clamp(a.Happiness, 0, Guild.MaxHappiness),
                     BossRelation = Math.Clamp(a.BossRelation, -Guild.MaxBossRelation, Guild.MaxBossRelation), Copper = a.Copper, Gear = a.Gear,
                     MainHand = Of(a.Weapon), OffHand = Of(a.OffHand), ViewerId = a.ViewerId,
                     ChatName = string.IsNullOrEmpty(a.ChatName) ? null : a.ChatName,

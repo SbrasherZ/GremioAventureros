@@ -382,7 +382,7 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void SaveRoundTripPreservesBoardReservedAndAwayErrandsAndZonesAndLoadsV53WithoutErrands()
         {
-            Assert.AreEqual(71, SaveFormat.Version); // 71: the rival guild
+            Assert.AreEqual(72, SaveFormat.Version); // 72: adventurer happiness
 
             var lib = RealLibrary();
             var g = new Guild { Day = 2, DayTime = Guild.HourSeconds * 3, Errands = lib };

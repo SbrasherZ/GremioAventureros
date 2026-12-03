@@ -711,6 +711,7 @@ public partial class GuildBootstrap : MonoBehaviour
         SyncCounterQueuePositions();
         UpdateChat();
         TickRumours();
+        TickHappiness();
         AdvanceViewerNotice();
         UpdateLight();
         RefreshBoards();
@@ -1521,7 +1522,7 @@ public partial class GuildBootstrap : MonoBehaviour
             TellViewer(npc.Data, $"el grupo se disolvió: {reason}");
         }
         var refusedParty = refused ? members.FindAll(n => n && n.Data != null).ConvertAll(n => n.Data) : null;
-        if (refused && refusedParty.Count > 0 && refusedMission != null) guild.PartyRefused(refusedParty, refusedMission);
+        if (refused && refusedParty.Count > 0 && refusedMission != null) guild.PartyRefused(refusedParty, refusedMission, byBoss: rejected);
         if (angry && members.Count > 0 && members[0] && members[0].Data != null)
             Log($"{members[0].Data.ShownName} se enoja con el Jefe y se va", actor: members[0].Data);
         else
@@ -1551,12 +1552,11 @@ public partial class GuildBootstrap : MonoBehaviour
         }
         var members = new List<AdventurerNpc>(req.Party);
         ShowBubble(members[0], "¡Nos ignoró!");
-        foreach (var npc in members) npc.Data.Grudges++;
+        var leaving = members.FindAll(npc => guild.Snub(npc.Data)); // each snub costs Guild.SnubHappiness
         DisbandParty(req, "el Jefe los ignoró", refused: true);
         bool left = false;
-        foreach (var npc in members)
+        foreach (var npc in leaving)
         {
-            if (npc.Data.Grudges < Guild.GrudgesToLeave) continue;
             LeaveGuild(npc);
             left = true;
         }
@@ -1572,8 +1572,8 @@ public partial class GuildBootstrap : MonoBehaviour
         if (!npc) return;
         var a = npc.Data;
         RemoveAdventurerNpc(a, npc, depositWeapons: false, walkOut: true, alreadyRemovedFromGuild: false);
-        Log($"{a.ShownName} deja el gremio harto de esperar", actor: a);
-        TellViewer(a, "deja el gremio harto de esperar");
+        Log($"{a.ShownName} deja el gremio: no es feliz acá (harto de esperar)", LogTab.Social, actor: a);
+        TellViewer(a, "deja el gremio: no es feliz acá (harto de esperar)");
     }
 
     void UpdateParty()
@@ -2880,6 +2880,7 @@ public partial class GuildBootstrap : MonoBehaviour
         GUILayout.Space(Mathf.Round(4f * s));
         Row("Clase", DisplayText.ClassOf(a));
         Row("Ahora", npc != null ? DisplayText.Of(npc.Current) : "en el gremio");
+        if (a != guild.PlayerAdventurer) Row("Felicidad", HappinessText(a), HappinessTone(a));
         Row("Meta", Goal(a));
         string traits = TraitList(a);
         if (traits != "")

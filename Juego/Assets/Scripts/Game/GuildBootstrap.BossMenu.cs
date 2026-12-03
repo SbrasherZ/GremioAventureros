@@ -18,6 +18,7 @@ public partial class GuildBootstrap
     const float BossButtonHeight = 28f;
     const float BossSmallButtonWidth = 34f;
     const float BossSortButtonWidth = 80f;
+    const float BossHappinessSortWidthFactor = 1.4f; // «Felicidad» is longer than «Rango» and «Plata»
     const float BossCloseButtonWidth = 90f;
     const float BossPanelGap = 10f;
     const float BossSheetScrollPadding = 16f;
@@ -26,7 +27,7 @@ public partial class GuildBootstrap
     enum BossTab { Adventurers, Till, Guild, Town, Plots }
     static readonly int[] TillContributions = { 10, 100, 1000 }; // copper, from the Boss's purse
 
-    enum BossAdventurerSort { Rank, Copper }
+    enum BossAdventurerSort { Rank, Copper, Happiness }
 
     static readonly string[] BossTabNames = { "Aventureros", "Caja", "Gremio", "Pueblo", "Parcelas" };
 
@@ -209,8 +210,8 @@ public partial class GuildBootstrap
         var list = new List<Adventurer>(guild.Adventurers);
         list.Sort((a, b) =>
         {
-            int cmp = bossAdventurerSort == BossAdventurerSort.Copper
-                ? b.Copper.CompareTo(a.Copper)
+            int cmp = bossAdventurerSort == BossAdventurerSort.Copper ? b.Copper.CompareTo(a.Copper)
+                : bossAdventurerSort == BossAdventurerSort.Happiness ? a.Happiness.CompareTo(b.Happiness) // the unhappiest first
                 : b.Rank.CompareTo(a.Rank);
             if (cmp != 0) return cmp;
             cmp = b.Rank.CompareTo(a.Rank);
@@ -235,6 +236,9 @@ public partial class GuildBootstrap
         GUI.contentColor = bossAdventurerSort == BossAdventurerSort.Copper ? UiTheme.AccentColor : Color.white;
         if (UiTheme.FitButton("Plata", UiTheme.Button, sortW, btnH))
             bossAdventurerSort = BossAdventurerSort.Copper;
+        GUI.contentColor = bossAdventurerSort == BossAdventurerSort.Happiness ? UiTheme.AccentColor : Color.white;
+        if (UiTheme.FitButton("Felicidad", UiTheme.Button, Mathf.Round(sortW * BossHappinessSortWidthFactor), btnH))
+            bossAdventurerSort = BossAdventurerSort.Happiness;
         GUI.contentColor = Color.white;
         GUILayout.EndHorizontal();
         GUILayout.Space(Mathf.Round(4f * s));
@@ -250,8 +254,10 @@ public partial class GuildBootstrap
             {
                 npcByData.TryGetValue(a, out var npc);
                 string marker = AdventurerLocationMarker(npc);
-                string line = $"{SpanishText.Polish(a.ShownName)} · {DisplayText.ClassOf(a)} · {a.Rank}·nv {a.Level} · {marker}";
-                GUI.contentColor = a == selectedBossAdventurer ? UiTheme.AccentColor : Color.white;
+                string mood = a == guild.PlayerAdventurer ? "" : $" · felicidad {a.Happiness}"; // discontent: the row turns red
+                string line = $"{SpanishText.Polish(a.ShownName)} · {DisplayText.ClassOf(a)} · {a.Rank}·nv {a.Level}{mood} · {marker}";
+                GUI.contentColor = a == selectedBossAdventurer ? UiTheme.AccentColor
+                    : a != guild.PlayerAdventurer && Guild.IsDiscontent(a) ? UiTheme.ToneColor(UiTheme.Tone.Risk, bossListItemStyle) : Color.white;
                 if (UiTheme.FitButton(line, bossListItemStyle, Mathf.Ceil(bossListItemStyle.CalcSize(new GUIContent(line)).y)))
                 {
                     if (selectedBossAdventurer != a) ClearModerationUiState();

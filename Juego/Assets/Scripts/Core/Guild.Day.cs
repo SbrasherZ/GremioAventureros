@@ -27,7 +27,8 @@ namespace AdventurersGuild.Core
         public int Rent;     // shop rent collected at dawn
         public int BossSalary; // what the Crown paid the Boss
         public string OrderStarted, OrderFilled, OrderExpired; // resource ids for Crown order updates at dawn
-        public readonly List<Adventurer> Left = new List<Adventurer>(); // adventurers who left the guild at dawn (low BossRelation)
+        public readonly List<Adventurer> Left = new List<Adventurer>(); // adventurers who left the guild at dawn (happiness at 0)
+        public readonly List<Adventurer> StayedLoyal = new List<Adventurer>(); // at 0 but Loyal: they stay and say so
     }
 
     // Why the receptionist turned a request down when there is no Boss to hold it for.
@@ -135,7 +136,10 @@ namespace AdventurersGuild.Core
             ResourceIncomeToday = TownIncomeToday = ShopIncomeToday = PaidForResourcesToday = WeaponsToMerchantToday = WeaponMerchantPaidToday = ResourcesToMerchantToday = ResourceMerchantPaidToday = WeaponsSoldToday = WeaponSalesToday = SaleTaxToday = FairSoldToday = FairPaidToday = FairRentToday = 0;
             fairRentersToday.Clear();
             if (Day > 1)
-                UpdateBossRelations(dawn, rng);
+            {
+                UpdateHappiness(dawn); // reads the anger before it eases
+                UpdateBossRelations();
+            }
             ExpireReceptionists();
             FinishBuilding(dawn);
             if (IsMerchantHereToday) MerchantBuysPacks(dawn);

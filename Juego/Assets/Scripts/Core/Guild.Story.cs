@@ -329,10 +329,8 @@ namespace AdventurersGuild.Core
         public const int AngerRelationDrop = 6;
         public const int ApproveRelationGain = 1;
         public const int AngryRelation = -40;
-        public const int LeaveRelation = -80;
         public const double AngryRestSeconds = 120; // real seconds a Game NPC waits before returning to the board after getting angry
         public const int RelationDailyRecovery = 2;
-        public const double LeaveChancePerDay = 0.20;
 
         static bool HasTrait(Adventurer a, string traitId) => a?.Traits != null && a.Traits.Contains(traitId);
         static bool IsBoldOrProud(Adventurer a) => HasTrait(a, "reckless") || HasTrait(a, "braggart") || HasTrait(a, "proud");
@@ -392,25 +390,12 @@ namespace AdventurersGuild.Core
         static int DriftTowardZero(int value, int step) =>
             value > 0 ? Math.Max(0, value - step) : value < 0 ? Math.Min(0, value + step) : 0;
 
-        void UpdateBossRelations(Dawn dawn, Random rng)
+        // The relation no longer sends anyone away (2026-12-02): at AngryRelation or under it costs happiness each day
+        // (UpdateHappiness), and happiness at 0 is the one reason to leave.
+        void UpdateBossRelations()
         {
-            var leavers = new List<Adventurer>();
             foreach (var a in Adventurers)
-            {
-                if (a == null) continue;
-                if (a.BossRelation <= LeaveRelation && rng != null && rng.NextDouble() < LeaveChancePerDay)
-                {
-                    leavers.Add(a);
-                    continue;
-                }
-                a.BossRelation = DriftTowardZero(a.BossRelation, RelationDailyRecovery);
-            }
-            foreach (var a in leavers)
-            {
-                if (!Depart(a)) continue;
-                dawn?.Left.Add(a);
-                Log?.Add(LogTab.Social, Day, Hour, a.Name, $"{a.ShownName} deja el gremio por mala relación con el Jefe");
-            }
+                if (a != null) a.BossRelation = DriftTowardZero(a.BossRelation, RelationDailyRecovery);
         }
 
         // ---- Relationships -----------------------------------------------------------------------------------------------
@@ -540,12 +525,15 @@ namespace AdventurersGuild.Core
         }
 
         // A party request the Boss turned down or let expire: the Crown notices contracts left waiting.
-        public void PartyRefused(IReadOnlyList<Adventurer> party = null, Mission mission = null)
+        public void PartyRefused(IReadOnlyList<Adventurer> party = null, Mission mission = null, bool byBoss = false)
         {
             Earn(RefusedPartyReputation);
             if (party == null) return;
             foreach (var a in party)
+            {
                 a?.Memories.Add(MemoryKind.RefusedByBoss, Memory.BossId, mission?.Name, Day, Feeling.Grudge, MemoryWeights.RefusedByBoss);
+                if (byBoss) NoteRejected(a);
+            }
         }
 
         // ---- Wall of deeds -----------------------------------------------------------------------------------------------
