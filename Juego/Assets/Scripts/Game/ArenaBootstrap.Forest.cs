@@ -369,6 +369,7 @@ public sealed partial class ArenaBootstrap
         var spotRng = new System.Random(unchecked(seed * 419 + 37));
 
         var candidatesBySpot = new Dictionary<(int X, int Z), List<Vector3>>();
+        var wolfCandidatesBySpot = new Dictionary<(int X, int Z), List<Vector3>>();
         var usedBySpot = new Dictionary<(int X, int Z), List<Vector3>>();
         var chamberBySpot = new Dictionary<(int X, int Z), int>();
         var fireCells = CollectForestFireCells();
@@ -447,6 +448,39 @@ public sealed partial class ArenaBootstrap
             return list;
         }
 
+        List<Vector3> WolfCandidatesFor(ForestSpot spot, List<Vector3> baseCandidates)
+        {
+            var key = (spot.X, spot.Z);
+            if (wolfCandidatesBySpot.TryGetValue(key, out var cached)) return cached;
+
+            var (sx, sz) = Cave.CellToWorld(spot.X, spot.Z);
+            float radiusSq = ForestGameTuning.WolfGrassRestRadius * ForestGameTuning.WolfGrassRestRadius;
+            var deep = new List<Vector3>();
+            var edge = new List<Vector3>();
+            var rest = new List<Vector3>();
+            for (int i = 0; i < baseCandidates.Count; i++)
+            {
+                var p = baseCandidates[i];
+                float dx = p.x - sx, dz = p.z - sz;
+                if (dx * dx + dz * dz <= radiusSq && InTallGrass(p, deep: false))
+                {
+                    if (InTallGrass(p, deep: true)) deep.Add(p);
+                    else edge.Add(p);
+                }
+                else
+                {
+                    rest.Add(p);
+                }
+            }
+
+            var list = new List<Vector3>(baseCandidates.Count);
+            list.AddRange(deep);
+            list.AddRange(edge);
+            list.AddRange(rest);
+            wolfCandidatesBySpot[key] = list;
+            return list;
+        }
+
         int patrolToggle = 0;
         for (int i = 0; i < specs.Count; i++)
         {
@@ -458,6 +492,7 @@ public sealed partial class ArenaBootstrap
             if (target == null) continue;
 
             var candidates = CandidatesFor(target, out int chamberId);
+            if (spec.Species == Species.Wolf) candidates = WolfCandidatesFor(target, candidates);
             var used = usedBySpot[(target.X, target.Z)];
             var (cx, cz) = Cave.CellToWorld(target.X, target.Z);
             var fallback = Clamp(OnGround(cx, cz), 0.6f);
@@ -492,6 +527,18 @@ public sealed partial class ArenaBootstrap
         PickCaveEnemySpot(candidates, used, CaveTuningGame.MinEnemySpawnSpread)
         ?? PickCaveEnemySpot(candidates, used, ForestGameTuning.EnemySpawnSpreadFallbackMid)
         ?? PickCaveEnemySpot(candidates, used, ForestGameTuning.EnemySpawnSpreadFallbackMin);
+
+    bool InTallGrass(Vector3 worldPos, bool deep)
+    {
+        if (ForestMap == null) return false;
+        var (x, z) = Cave.WorldToCell(worldPos.x, worldPos.z);
+        if (ForestMap.At(x, z) != ForestGround.TallGrass) return false;
+        if (!deep) return true;
+        for (int dz = -1; dz <= 1; dz++)
+            for (int dx = -1; dx <= 1; dx++)
+                if (ForestMap.At(x + dx, z + dz) != ForestGround.TallGrass) return false;
+        return true;
+    }
 
     void UpdateForestOuting()
     {

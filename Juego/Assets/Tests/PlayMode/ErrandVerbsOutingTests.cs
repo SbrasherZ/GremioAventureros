@@ -531,6 +531,32 @@ public class ErrandVerbsOutingTests
         Assert.AreEqual(before - 1, Arena.EnemyGrassRustleCountForTest);
     }
 
+    [UnityTest]
+    public IEnumerator RankEHerdOuting_SleepingWolvesLieInTallGrass()
+    {
+        yield return BootTemplateOuting("rebano_acosado", 818, withCompanion: false);
+        yield return null;
+        yield return null;
+
+        var wolves = Arena.Enemies
+            .Where(e => e && e.Alive && !e.Ally && e.Dormant && e.Spec.Species == Species.Wolf)
+            .ToArray();
+        Assert.Greater(wolves.Length, 0, "rank E herd must spawn a sleeping wolf pack");
+
+        var map = Arena.ForestMap;
+        var rustles = Object.FindObjectsByType<GrassRustle>(FindObjectsSortMode.None);
+        int wolvesInTallGrass = 0;
+        foreach (var wolf in wolves)
+        {
+            var (x, z) = Arena.Cave.WorldToCell(wolf.transform.position.x, wolf.transform.position.z);
+            if (map.At(x, z) != ForestGround.TallGrass) continue;
+            wolvesInTallGrass++;
+            var rustle = rustles.FirstOrDefault(r => Flat(r.transform.position, wolf.transform.position) < 0.1f);
+            Assert.IsNotNull(rustle, "every dormant wolf in tall grass gets a GrassRustle over it");
+        }
+        Assert.Greater(wolvesInTallGrass, 0, "at least one dormant wolf stands on tall grass");
+    }
+
     // The cell and its eight neighbours are tall grass: the middle of a patch, not its edge.
     static bool DeepInTallGrass(ForestMap map, int x, int z)
     {

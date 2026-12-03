@@ -27,6 +27,7 @@ public static class ForestGameTuning
     public const float EnemySpawnSpreadFallbackMid = 1.1f;
     public const float EnemySpawnSpreadFallbackMin = 0.2f;
     public const float EnemyFallbackSearchRadius = 8f;
+    public const float WolfGrassRestRadius = 18f; // metres from its errand spot a sleeping wolf looks for tall grass to lie in
 
     // Outdoor day and night lighting
     public const float DaySunIntensity = 1.65f;
