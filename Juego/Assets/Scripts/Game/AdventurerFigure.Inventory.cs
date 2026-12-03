@@ -15,13 +15,14 @@ public partial class AdventurerFigure : MonoBehaviour
     // mage's hat (HeavyArmour.Hat, on casters), a woman's Uncommon or Rare leather set (HeavyArmour.LeatherPiece), a woman brawler's
     // cloth set (HeavyArmour.CranePiece, only with her class), a woman warrior's mail set (HeavyArmour.WarriorPieces, only with her
     // class) or nothing yet (the rest of the leather, cloth and mail are only numbers: the clothes show). A new set adds its row here.
-    public enum ArmourModel { None, PlateKit, Robe, Hat, LeatherThorn, LeatherFalcon, Crane, Bear }
+    public enum ArmourModel { None, PlateKit, Robe, Hat, LeatherThorn, LeatherFalcon, Crane, Bear, MageCommon }
 
     public static ArmourModel ModelOf(GearItem piece, bool woman = false, AdventurerClass? cls = null) => piece == null || piece.Kind != GearKind.Armour ? ArmourModel.None : piece.Weight switch
     {
         AdventurersGuild.Core.Armour.Plate => ArmourModel.PlateKit,
         AdventurersGuild.Core.Armour.Mail => HeavyArmour.WarriorPieces(piece, woman, cls).Length > 0 ? ArmourModel.Bear : ArmourModel.None,
         AdventurersGuild.Core.Armour.Cloth when HeavyArmour.CranePiece(piece, woman, cls) != null => ArmourModel.Crane,
+        AdventurersGuild.Core.Armour.Cloth when HeavyArmour.MagePieces(piece, woman, cls).Length > 0 => ArmourModel.MageCommon,
         AdventurersGuild.Core.Armour.Cloth when piece.Slot == GearSlot.Chest => ArmourModel.Robe,
         AdventurersGuild.Core.Armour.Cloth when piece.Slot == GearSlot.Head => ArmourModel.Hat,
         _ => HeavyArmour.LeatherPiece(piece, woman) == null ? ArmourModel.None : piece.Rarity == Rarity.Uncommon ? ArmourModel.LeatherFalcon : ArmourModel.LeatherThorn,

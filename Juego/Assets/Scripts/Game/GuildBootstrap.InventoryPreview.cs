@@ -181,13 +181,17 @@ public partial class GuildBootstrap
             // The 3D civil clothes show where no armour covers them (armour rules over civil clothes, author 2026-11-25).
             // A cloth chest piece is the mage tunic for now: it covers the civil top and, on a woman, the skirt (Cloth under Cloth
             // has no recipe yet); trousers, stockings and shoes show through its slits.
-            bool robe = AdventurerFigure.ModelOf(gear?.Armour[(int)GearSlot.Chest], look.Female, guild.PlayerClass) == AdventurerFigure.ArmourModel.Robe;
+            var chestModel = AdventurerFigure.ModelOf(gear?.Armour[(int)GearSlot.Chest], look.Female, guild.PlayerClass);
+            bool robe = chestModel == AdventurerFigure.ArmourModel.Robe;
+            bool mageSkirt = chestModel == AdventurerFigure.ArmourModel.MageCommon;
             var civil = AdventurerFigure.CivilPieces(gear, look.Female, slot => !IsPlateEquipped(gear, slot)
                 && HeavyArmour.CranePiece(gear.Armour[(int)slot], look.Female, guild.PlayerClass) == null
                 && HeavyArmour.WarriorPieces(gear.Armour[(int)slot], look.Female, guild.PlayerClass).Length == 0
-                && !(robe && (slot == GearSlot.Chest || (look.Female && slot == GearSlot.Legs))));
+                && HeavyArmour.MagePieces(gear.Armour[(int)slot], look.Female, guild.PlayerClass).Length == 0
+                && !((robe || mageSkirt) && (slot == GearSlot.Chest || (look.Female && slot == GearSlot.Legs))));
             civil = CranePieces(gear, look.Female, guild.PlayerClass)
                 .Concat(WarriorPieces(gear, look.Female, guild.PlayerClass))
+                .Concat(MagePieces(gear, look.Female, guild.PlayerClass))
                 .Concat(civil).ToArray();
             if (robe) civil = civil.Append(HeavyArmour.RobePiece).ToArray();
             if (AdventurerFigure.SkirtUnderPlates(gear, look.Female) is string skirt) civil = civil.Append(skirt).ToArray();
@@ -206,6 +210,7 @@ public partial class GuildBootstrap
             if (gear != null)
             {
                 inventoryPreviewFigure.Armour.DyeCrane(gear.Armour, look.Female, guild.PlayerClass);
+                inventoryPreviewFigure.Armour.DyeMage(gear.Armour, look.Female, guild.PlayerClass);
             }
             inventoryPreviewFigure.ShowBossAccessories(gear);
             inventoryPreviewFigure.ShowBossHands(inventoryBuiltBareHands ? null : gear?.MainHand?.Weapon,
@@ -228,7 +233,8 @@ public partial class GuildBootstrap
         "peto_placas" or "peto_media_copa" or "peto_corse" or "jubon_armar" or "camisa" or "hombreras" or HeavyArmour.KnightTop or HeavyArmour.WarriorTop or HeavyArmour.WarriorShoulder => GearSlot.Chest,
         "coderas" or "brazales" or HeavyArmour.KnightGloves or HeavyArmour.WarriorBracers => GearSlot.Hands,
         "pantalon" or "faldar" or "faldon" or "faja" or "rodilleras" or "falda_tela" or "falda_larga" or HeavyArmour.KnightLegs or HeavyArmour.WarriorLegs => GearSlot.Legs,
-        "grebas" or "medias" or HeavyArmour.KnightBoots or HeavyArmour.WarriorBoots => GearSlot.Feet,
+        "grebas" or "medias" or HeavyArmour.KnightBoots or HeavyArmour.WarriorBoots or HeavyArmour.MageBoots => GearSlot.Feet,
+        _ when HeavyArmour.IsMageTop(piece) => GearSlot.Chest,
         _ => null,
     };
 

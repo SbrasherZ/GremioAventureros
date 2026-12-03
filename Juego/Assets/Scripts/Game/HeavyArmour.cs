@@ -206,9 +206,11 @@ public sealed partial class HeavyArmour : MonoBehaviour
     readonly List<Material> ownedMaterials = new List<Material>(); // tinted copies, freed with the armour
     readonly List<Mesh> tuckedGarments = new List<Mesh>(); // copies made by TuckUnder, freed with the armour
     Mesh tuckedHair; // the body's hair mesh squashed under the helmet, freed with the armour
-    // kind: 0 Sit_, 1 Knee_, 2 Elbow_ (JointKeyPrefixes)
+    // kind: 0 Sit_, 1 Knee_, 2 Elbow_ (JointKeyPrefixes), 3 Sentada (single key driven when both thighs flex seated)
     readonly List<(SkinnedMeshRenderer smr, int key, int side, int kind)> sitKeys = new List<(SkinnedMeshRenderer, int, int, int)>();
     static readonly string[] JointKeyPrefixes = { "Sit_", "Knee_", "Elbow_" };
+    const string SitBothKey = "Sentada";
+    const int SitBothKind = 3;
     readonly Transform[,] armBones = new Transform[2, 3]; // per side: UpperArm, LowerArm, Hand
     LegAngles legAngles;
     bool civilTop; // the uniform top is on: it set the body's nipple show (given back when the pieces go)
@@ -227,6 +229,7 @@ public sealed partial class HeavyArmour : MonoBehaviour
         [CraneSandals + CraneSet + FemaleSuffix] = (0f, CraneSole),
         [KnightBoots + FemaleSuffix] = (0f, KnightSole),
         [WarriorBoots + FemaleSuffix] = (0f, WarriorSole),
+        [MageBoots + FemaleSuffix] = (0f, MageSole),
     };
 
     // The heel pose of the boots this kit put on, or null when they are flat (or no boots were built).
@@ -254,7 +257,7 @@ public sealed partial class HeavyArmour : MonoBehaviour
         return armour;
     }
 
-    static bool HasTop(string[] civil) => Array.Exists(civil, p => p == RobePiece || IsLeatherTop(p) || IsCraneTop(p) || IsWarriorTop(p)
+    static bool HasTop(string[] civil) => Array.Exists(civil, p => p == RobePiece || IsLeatherTop(p) || IsCraneTop(p) || IsWarriorTop(p) || IsMageTop(p)
         || p.StartsWith(GarmentStyles.Piece(GearSlot.Chest, GarmentStyles.UniformTop, true), StringComparison.Ordinal)
         || p == GarmentStyles.Piece(GearSlot.Chest, GearTuning.BossShirtStyle, true));
 
@@ -295,7 +298,7 @@ public sealed partial class HeavyArmour : MonoBehaviour
         string under = female ? body.Underwear?.Piece : null; // 3D underwear over its painted fallback (banador_f.py)
         // Not under the arming bodice: a swimsuit's neck and straps showed at its neck and armholes; the painted bottom is enough there.
         if (!string.IsNullOrEmpty(under) && Array.IndexOf(pieces, under) < 0 && Array.IndexOf(pieces, ArmingBodice) < 0
-            && !Array.Exists(civil, p => IsLeatherTop(p) || IsLeatherLegs(p) || IsCraneTop(p) || IsCraneLegs(p) || IsWarriorTop(p) || IsWarriorLegs(p))
+            && !Array.Exists(civil, p => IsLeatherTop(p) || IsLeatherLegs(p) || IsCraneTop(p) || IsCraneLegs(p) || IsWarriorTop(p) || IsWarriorLegs(p) || IsMageTop(p))
             && !Array.Exists(knightWorn, p => p == KnightTop || p == KnightLegs)) pieces = Concat(pieces, new[] { under });
         var clothPieces = female ? FemaleClothPieces : MaleClothPieces;
         // Women: the skirt's leg and arm capsules are measured on the worn pieces once they are all on (below).
@@ -364,7 +367,7 @@ public sealed partial class HeavyArmour : MonoBehaviour
                 bool hanging = IsCraneCloth(smr.name);
                 var far = smr.sharedMesh != null && !hanging ? Array.Find(farOfPiece, m => m.name == smr.sharedMesh.name + FarSuffix) : null;
                 if (far != null) farMeshes.Add((smr, smr.sharedMesh, far));
-                if (civilPiece && !IsCraneLegs(piece) && !IsWarriorTop(piece) && !IsWarriorShoulder(piece) && !IsWarriorBracers(piece) && !IsWarriorBoots(piece)) softRenderers.Add(smr); // (the brawler's trousers stand out all round; warrior metal/fur pieces measure at PlateRadiusQuantile)
+                if (civilPiece && !IsCraneLegs(piece) && !IsWarriorTop(piece) && !IsWarriorShoulder(piece) && !IsWarriorBracers(piece) && !IsWarriorBoots(piece) && !IsMageBoots(piece)) softRenderers.Add(smr); // (the brawler's trousers stand out all round; warrior metal/fur pieces measure at PlateRadiusQuantile)
                 if (IsHelmetPiece(piece)) helmet = smr;
                 if (IsKnight(piece))
                 {
@@ -377,17 +380,23 @@ public sealed partial class HeavyArmour : MonoBehaviour
                     for (int m = 0; m < mats.Length; m++) mats[m] = WarriorMaterial(mats[m]);
                     smr.sharedMaterials = mats;
                 }
+                if (IsMage(piece))
+                {
+                    var mats = smr.sharedMaterials;
+                    for (int m = 0; m < mats.Length; m++) mats[m] = MageMaterial(mats[m], seed);
+                    smr.sharedMaterials = mats;
+                }
                 if (!civilPiece && Array.IndexOf(HairSettlePieces, piece) >= 0) torso = smr;
                 if (piece.StartsWith(civilTopName, StringComparison.Ordinal)) topHem = Mathf.Min(topHem, LowestBind(smr));
                 // The uniform's top as well (author, 2026-11-28: the hair went through the uniform): the hair rests on its cloth.
                 bool clothTop = piece.StartsWith(civilTopName, StringComparison.Ordinal) || IsLeatherTop(piece);
                 if (clothTop) tops.Add(smr);
-                if (IsLeatherTop(piece) || IsWarriorTop(piece)) torso = smr; // the uniform's skirt goes in under its hem, as under a breastplate's
+                if (IsLeatherTop(piece) || IsWarriorTop(piece) || IsMageTop(piece)) torso = smr; // the uniform's skirt goes in under its hem, as under a breastplate's
                 if (IsHood(piece)) hood = smr;
                 if (smr.name.StartsWith(HatPiece, StringComparison.Ordinal)) hat = smr;
                 if (IsHood(piece) || piece.StartsWith(LeatherGloves, StringComparison.Ordinal) || piece.StartsWith(CraneWraps, StringComparison.Ordinal) || IsWarriorBracers(piece)) overUniform.Add(smr);
                 if (((IsCraneLegs(piece) || IsWarriorLegs(piece)) && !hanging) || piece == KnightLegs) craneLegs = smr;
-                if ((IsCraneTop(piece) || IsWarriorTop(piece)) && !hanging) plates.Add((smr, true));
+                if ((IsCraneTop(piece) || IsWarriorTop(piece) || IsMageTop(piece)) && !hanging) plates.Add((smr, true));
                 if (IsWarriorShoulder(piece)) plates.Add((smr, false));
                 if (hanging)
                 {
@@ -404,7 +413,7 @@ public sealed partial class HeavyArmour : MonoBehaviour
                 {
                     SyncShapes();
                     TuckUnder(smr, torso);
-                    if (IsLeatherTop(torso.name) || IsWarriorTop(torso.name)) PressUnder(smr, torso, toAxis: true); // leather lies closer than a plate: TuckUnder has no room there
+                    if (IsLeatherTop(torso.name) || IsWarriorTop(torso.name) || IsMageTop(torso.name)) PressUnder(smr, torso, toAxis: true); // leather lies closer than a plate: TuckUnder has no room there
                     topHem = Mathf.Min(topHem, LowestBind(torso));
                 }
                 if (piece == UniformTrousersPiece) trousers = smr;
@@ -536,7 +545,7 @@ public sealed partial class HeavyArmour : MonoBehaviour
             body.SetNippleShow(0f);
         }
         body.SetUnderStrapsHidden(workTunic); // its wide neck would show the painted shoulder straps
-        bool leatherTop = Array.Exists(civil, p => IsLeatherTop(p) || IsCraneTop(p) || IsWarriorTop(p));
+        bool leatherTop = Array.Exists(civil, p => IsLeatherTop(p) || IsCraneTop(p) || IsWarriorTop(p) || IsMageTop(p));
         if (leatherTop)
         {
             civilTop = true; // leather over a shirt, or the brawler's quilted jacket, shows nothing
@@ -564,6 +573,8 @@ public sealed partial class HeavyArmour : MonoBehaviour
                     int key = smr.sharedMesh.GetBlendShapeIndex(JointKeyPrefixes[kind] + (side == 0 ? "L" : "R"));
                     if (key >= 0) sitKeys.Add((smr, key, side, kind));
                 }
+            int sentada = smr.sharedMesh.GetBlendShapeIndex(SitBothKey);
+            if (sentada >= 0) sitKeys.Add((smr, sentada, 0, SitBothKind));
         }
         if (sitKeys.Count == 0) return;
         for (int side = 0; side < 2; side++)
@@ -591,7 +602,7 @@ public sealed partial class HeavyArmour : MonoBehaviour
         foreach (var (smr, key, side, kind) in sitKeys)
         {
             if (smr == null) continue;
-            float w = kind == 0 ? (side == 0 ? l : r) : kind == 1 ? (side == 0 ? kl : kr) : (side == 0 ? el : er);
+            float w = kind == 0 ? (side == 0 ? l : r) : kind == 1 ? (side == 0 ? kl : kr) : kind == 2 ? (side == 0 ? el : er) : Mathf.Min(l, r);
             smr.SetBlendShapeWeight(key, w * BlendShapeFull);
         }
     }

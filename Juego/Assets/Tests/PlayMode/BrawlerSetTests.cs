@@ -92,7 +92,9 @@ public class BrawlerSetTests : GuildSceneFixture
             var f = Dress(Wearer(cls: cls, gender: gender));
             yield return null;
             Assert.IsFalse(Any(f), $"{cls} {gender}");
-            Assert.IsTrue(Worn(f).Any(n => n.StartsWith(HeavyArmour.RobePiece)), $"{cls} {gender}: as before");
+            // a woman's cloth chest is the Common mage set since 2026-12-03; a man keeps the old robe
+            string robe = gender == Gender.Female ? HeavyArmour.MageTopPrefix : HeavyArmour.RobePiece;
+            Assert.IsTrue(Worn(f).Any(n => n.StartsWith(robe)), $"{cls} {gender}: as before");
             Object.Destroy(f.gameObject);
             yield return null;
         }

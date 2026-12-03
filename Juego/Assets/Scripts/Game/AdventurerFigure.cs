@@ -345,23 +345,26 @@ public partial class AdventurerFigure : MonoBehaviour
         bool woman = a.Gender == Gender.Female;
         bool Plate(GearSlot slot) => ModelOf(a.Armour[(int)slot]) == ArmourModel.PlateKit;
         bool robe = ModelOf(a.Armour[(int)GearSlot.Chest], woman, a.Class) == ArmourModel.Robe; // it covers the top and a woman's skirt
-        // A woman's class or leather set, piece by piece; its skirt or tail under the robe's would be Cloth under Cloth.
+        bool mageSkirt = ModelOf(a.Armour[(int)GearSlot.Chest], woman, a.Class) == ArmourModel.MageCommon; // the woman's mage tunic covers her skirt too
+        // A woman's class or leather set, piece by piece; its skirt or tail under the robe's or mage tunic's would be Cloth under Cloth.
         string[] Extra(GearSlot slot)
         {
-            if (slot == GearSlot.Legs && robe) return System.Array.Empty<string>();
+            if (slot == GearSlot.Legs && (robe || mageSkirt)) return System.Array.Empty<string>();
             var warrior = HeavyArmour.WarriorPieces(a.Armour[(int)slot], woman, a.Class);
             if (warrior.Length > 0) return warrior;
+            var mage = HeavyArmour.MagePieces(a.Armour[(int)slot], woman, a.Class);
+            if (mage.Length > 0) return mage;
             string single = HeavyArmour.CranePiece(a.Armour[(int)slot], woman, a.Class) ?? HeavyArmour.LeatherPiece(a.Armour[(int)slot], woman);
             return single != null ? new[] { single } : System.Array.Empty<string>();
         }
         bool Covered(GearSlot slot) => Plate(slot) || Extra(slot).Length > 0;
         if (woman) { crane = a.Armour; craneClass = a.Class; }
-        var uniform = SchoolUniform(woman, new System.Random(seed ^ TuckSeedSalt).Next(2) == 0 && !Covered(GearSlot.Legs) && !robe);
+        var uniform = SchoolUniform(woman, new System.Random(seed ^ TuckSeedSalt).Next(2) == 0 && !Covered(GearSlot.Legs) && !robe && !mageSkirt);
         var shown = new System.Collections.Generic.List<string>();
         foreach (var slot in new[] { GearSlot.Chest, GearSlot.Legs, GearSlot.Feet, GearSlot.Hands, GearSlot.Head }) // first: the uniform's waist goes in under the corset
             shown.AddRange(Extra(slot));
         if (!Covered(GearSlot.Chest) && !robe) shown.Add(uniform[0]);
-        if (!Covered(GearSlot.Legs) && !(robe && woman)) shown.Add(uniform[1]);
+        if (!Covered(GearSlot.Legs) && !((robe || mageSkirt) && woman)) shown.Add(uniform[1]);
         if (!Covered(GearSlot.Feet)) shown.Add(uniform[2]);
         if (robe) shown.Add(HeavyArmour.RobePiece);
         wornRobe = robe;
@@ -1256,6 +1259,7 @@ public partial class AdventurerFigure : MonoBehaviour
         if (crane != null && armour != null)
         {
             armour.DyeCrane(crane, true, craneClass ?? AdventurerClass.Brawler);
+            armour.DyeMage(crane, true, craneClass ?? AdventurerClass.Brawler);
         }
         for (int i = 0; i < 2 && human != null; i++) // every human: the clips' heel pose may need taking off
         {

@@ -11,11 +11,11 @@ sealed class ArmourImport : AssetPostprocessor
 {
     const string ArmadurasRoot = "Assets/Resources/Armaduras/";
     const string TexturasRoot = "Assets/Resources/Armaduras/texturas/";
-    const string LeatherSets = "cuero_", BrawlerSets = "luchador_", KnightSets = "placas_", WarriorSets = "guerrero_";
+    const string LeatherSets = "cuero_", BrawlerSets = "luchador_", KnightSets = "placas_", WarriorSets = "guerrero_", MageSets = "maga_comun_";
     const string TwoSidedShaderPath = "Assets/Resources/Armaduras/TelaDosCaras.shader";
     const string LitShaderName = "Universal Render Pipeline/Lit";
 
-    const uint ImporterVersion = 18; // bump when the settings below change so armour assets reimport
+    const uint ImporterVersion = 19; // bump when the settings below change so armour assets reimport
     const float FullMetallic = 1f; // multiplier over _MetallicGlossMap RGB (metallic channel)
     const float FullSmoothness = 1f; // multiplier over _MetallicGlossMap A (smoothness channel)
     const float MetallicAlphaChannel = 0f; // URP Lit smoothness source: 0 = Metallic Alpha, 1 = Albedo Alpha
@@ -131,6 +131,17 @@ sealed class ArmourImport : AssetPostprocessor
         new MaterialSpec("guerrero_pelo",          1.0f, 0.8f, twoSided: true, alphaClip: 0.4f),
         new MaterialSpec("guerrero_acero_oscuro",  2.0f, 1.2f, mapsKey: "placas_acero"),
         new MaterialSpec("guerrero_lana",          3.0f, 2.0f, twoSided: true, mapsKey: "placas_tela"),
+        // the woman's Common mage set (maga_comun.py): grey maps tinted in HeavyArmour.MageMaterial; longer prefix first
+        new MaterialSpec("maga_comun_lino",     4.5f, 2.2f, twoSided: true, mapsKey: "luchador_lino"),
+        new MaterialSpec("maga_comun_crema",    5.0f, 1.8f, twoSided: true, mapsKey: "luchador_lino"),
+        new MaterialSpec("maga_comun_faja",     4.5f, 2.2f, twoSided: true, mapsKey: "luchador_lino"),
+        new MaterialSpec("maga_comun_papel",    8.0f, 1.0f, mapsKey: "luchador_lino"),
+        new MaterialSpec("maga_comun_lana",     2.5f, 2.2f, twoSided: true, mapsKey: "placas_tela"),
+        new MaterialSpec("maga_comun_pespunte", 1.0f, 1.6f, twoSided: true),
+        new MaterialSpec("maga_comun_cuero2",   3.0f, 1.9f, twoSided: true, mapsKey: "placas_cuero"),
+        new MaterialSpec("maga_comun_cuero",    3.0f, 1.9f, twoSided: true, mapsKey: "placas_cuero"),
+        new MaterialSpec("maga_comun_laton",    2.0f, 1.4f, mapsKey: "placas_acero"),
+        new MaterialSpec("maga_comun_cristal",  2.0f, 0.8f),
         // wool twill (FABRICS["sarga"]): roughness-only denim scan, the tint comes from the skirt's colour
         new MaterialSpec("decor_borde_sarga", 2.5f, 1.4f, twoSided: true),
         new MaterialSpec("decor_sarga",       2.5f, 1.4f, twoSided: true),
@@ -253,7 +264,8 @@ sealed class ArmourImport : AssetPostprocessor
             return;
         }
         if ((spec.Key.StartsWith(LeatherSets, StringComparison.Ordinal) || spec.Key.StartsWith(BrawlerSets, StringComparison.Ordinal)
-            || spec.Key.StartsWith(KnightSets, StringComparison.Ordinal) || spec.Key.StartsWith(WarriorSets, StringComparison.Ordinal)) && spec.TwoSided) // sheets whose backs show: their backs' own normals
+            || spec.Key.StartsWith(KnightSets, StringComparison.Ordinal) || spec.Key.StartsWith(WarriorSets, StringComparison.Ordinal)
+            || spec.Key.StartsWith(MageSets, StringComparison.Ordinal)) && spec.TwoSided) // sheets whose backs show: their backs' own normals
         {
             context.DependsOnSourceAsset(TwoSidedShaderPath);
             shader = AssetDatabase.LoadAssetAtPath<Shader>(TwoSidedShaderPath) ?? shader;

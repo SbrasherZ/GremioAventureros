@@ -35,6 +35,7 @@ public partial class GuildBootstrap
         var hat = hideHelmet ? null : ClothHat(gear);
         var worn = CranePieces(gear, look.Female, cls);
         worn.AddRange(WarriorPieces(gear, look.Female, cls));
+        worn.AddRange(MagePieces(gear, look.Female, cls));
         if (hat != null) worn.Add(HeavyArmour.HatPiece);
         if (AdventurerFigure.SkirtUnderPlates(gear, look.Female) is string skirt) worn.Add(skirt);
         if (worn.Count > 0) HeavyArmour.CivilPieces = worn.ToArray();
@@ -45,6 +46,7 @@ public partial class GuildBootstrap
             if (gear != null)
             {
                 figure.Armour.DyeCrane(gear.Armour, look.Female, cls);
+                figure.Armour.DyeMage(gear.Armour, look.Female, cls);
             }
             figure.ShowBossAccessories(gear);
             return figure;
@@ -71,6 +73,15 @@ public partial class GuildBootstrap
         var pieces = new List<string>();
         for (int slot = 0; gear != null && slot < gear.Armour.Length; slot++)
             pieces.AddRange(HeavyArmour.WarriorPieces(gear.Armour[slot], woman, cls));
+        return pieces;
+    }
+
+    // A woman's Common mage cloth set on the Boss, slot by slot (HeavyArmour.MagePieces).
+    static List<string> MagePieces(BossGear gear, bool woman, AdventurerClass? cls)
+    {
+        var pieces = new List<string>();
+        for (int slot = 0; gear != null && slot < gear.Armour.Length; slot++)
+            pieces.AddRange(HeavyArmour.MagePieces(gear.Armour[slot], woman, cls));
         return pieces;
     }
 
