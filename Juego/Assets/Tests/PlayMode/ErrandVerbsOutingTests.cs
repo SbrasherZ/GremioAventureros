@@ -515,9 +515,11 @@ public class ErrandVerbsOutingTests
         Player.PlaceAt(WalkableAround(merchant.position, 30f, 200f, null), 0f);
         yield return null;
         Arena.TriggerEscortAmbushForTest();
-        until = Time.time + 20f;
-        while (Time.time < until && ClosestAmbusher(Arena.EscortAmbushEnemiesForTest, merchant.position, out _) > 3f) yield return null;
-        Shoot("rangoe_emboscada", merchant.gameObject, 12f, top: true);
+        yield return WaitGameSeconds(60f, 3f, () => ClosestAmbusher(Arena.EscortAmbushEnemiesForTest, merchant.position, out _) <= 3f);
+        // Eye level from open ground, on the nearest ambusher (the merchant stands within a few metres): a top view was all leaves.
+        float ambushGap = ClosestAmbusher(Arena.EscortAmbushEnemiesForTest, merchant.position, out var ambusher);
+        Debug.Log($"[gallery] nearest ambusher {ambushGap:0.0} m from the merchant");
+        if (ambusher) ShootClear("rangoe_emboscada", ambusher.gameObject, 6f);
     }
 
     // Gallery for the author: one shot per new site kind (before and after acting), saved to Juego/Logs/verbos_*.png.
@@ -658,6 +660,37 @@ public class ErrandVerbsOutingTests
         foreach (var e in Arena.RaidReinforcementsForTest)
             Assert.IsTrue(e && e.Alive && !e.Dormant && e.Spec.Duelist != null, "reinforcements arrive awake, bandits like the camp");
     }
+
+    [UnityTest]
+    public IEnumerator RaidOuting_RunnerReachesTheHornOnManyMaps()
+    {
+        var log = new System.Text.StringBuilder();
+        int slow = 0;
+        foreach (var (template, seed) in new[] { ("contrabandistas_cuerno", 1301), ("contrabandistas_cuerno", 1302), ("contrabandistas_cuerno", 1304),
+            ("contrabandistas_cuerno", 1305), ("contrabandistas_cuerno", 1306), ("contrabandistas_cuerno", 1307), ("contrabandistas_cuerno", 1308),
+            ("despensa_duendes", 1301), ("despensa_duendes", 1302), ("despensa_duendes", 1303), ("despensa_duendes", 1304), ("despensa_duendes", 1305) })
+        {
+            yield return BootTemplateOuting(template, seed, withCompanion: false);
+            int horn = Arena.ForestRun.HornSite;
+            Player.PlaceAt(WalkableAround(SiteWorld(horn), 30f, 400f, null), 0f);
+            yield return null;
+            Arena.WakeRaidCampForTest();
+            yield return WaitGameSeconds(ErrandSiteTuning.RaidAlarmDelay + 1f, 1f, () => Arena.RaidRunnerForTest);
+            var runner = Arena.RaidRunnerForTest;
+            if (!runner) { log.Append($"{template}/{seed}: no runner; "); slow++; continue; }
+            float start = Flat(runner.transform.position, SiteWorld(horn));
+            float t0 = Time.time;
+            yield return WaitGameSeconds(ErrandRaidRunnerLimit, 3f, () => Arena.ForestRun.HornBlown);
+            float took = Time.time - t0;
+            if (!Arena.ForestRun.HornBlown) slow++;
+            log.Append($"{template}/{seed}: {start:0.0} m in {took:0.0} s{(Arena.ForestRun.HornBlown ? "" : $" STUCK at {Flat(runner.transform.position, SiteWorld(horn)):0.0} m")}; ");
+        }
+        Debug.Log("[raid sweep] " + log);
+        Assert.AreEqual(0, slow, log.ToString());
+    }
+
+    // A camp runner covers its few metres well inside this; the old corner snag left some standing for good.
+    const float ErrandRaidRunnerLimit = 15f;
 
     [UnityTest]
     public IEnumerator RaidOuting_SabotagedHornBringsNoHelp()
@@ -803,13 +836,14 @@ public class ErrandVerbsOutingTests
     {
         var look = target.transform.position;
         Vector3? best = null;
-        for (int pass = 0; pass < 2 && !best.HasValue; pass++) // wide open ground first, then any walkable cell
+        float[] clearances = { 3f, 1.5f, 0f }; // out from under the canopies first, then open ground, then any walkable cell
+        for (int pass = 0; pass < clearances.Length && !best.HasValue; pass++)
         for (float d = distance; d >= 2.5f && !best.HasValue; d -= 1f)
             for (int a = 0; a < 16 && !best.HasValue; a++)
             {
                 float ang = (210f + a * 22.5f) * Mathf.Deg2Rad;
                 var from = look + new Vector3(Mathf.Cos(ang), 0f, Mathf.Sin(ang)) * d;
-                if (!OpenGround(from, pass == 0 ? 1.5f : 0f) || !Arena.HasClearSight(from, look)) continue;
+                if (!OpenGround(from, clearances[pass]) || !Arena.HasClearSight(from, look)) continue;
                 if (Physics.Linecast(from + Vector3.up * 1.5f, look + Vector3.up * 0.5f, out var hit) && !hit.transform.IsChildOf(target.transform)) continue;
                 best = from;
             }

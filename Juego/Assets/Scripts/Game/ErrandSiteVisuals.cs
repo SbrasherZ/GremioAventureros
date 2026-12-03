@@ -109,13 +109,15 @@ public static class ErrandSiteTuning
     public const float CargoSpeedFactor = 0.7f;
     public const float CargoLiftSeconds = 1f;
     public const float CargoCarryForward = 0.5f;    // the crate in front of the carrier
-    public const float CargoCarryHeight = 0.8f;
+    public const float CargoCarryHeight = 0f;       // crate bottom at the waist (the carrier's root is 0.9 m up): held against the chest
     public const float CargoCrateSize = 0.62f;
     public const float BurnFireSeconds = 14f;       // the small fire on a burned site dies out over this time
     public const float BurnCharFactor = 0.32f;
     public const float BurnFireLightRange = 6f;
     public const float BurnFireLightIntensity = 2.2f;
-    public const float BloodDropLift = 0.02f;
+    public const float BloodDropLift = 0.012f;      // a flat splash sits just over the ground mesh
+    public const float BloodSplashRadius = 0.11f;   // main splash, metres
+    public const float BloodGloss = 0.6f;           // multiplies the scanned mud's smoothness: wet, but full gloss mirrored the sky purple
     public const float WolfDenRockSize = 1.9f;
     public const float WolfDenSideRockSize = 1.1f;
     public const float SlimePoolRadius = 1.3f;
@@ -124,15 +126,15 @@ public static class ErrandSiteTuning
     public const float SupplyBarrelSize = 0.95f;
     public const float HornPostHeight = 2.3f;
 
-    public static readonly Color SlimeMoundTint = new Color(0.30f, 0.42f, 0.20f);
-    public static readonly Color SlimePoolTint = new Color(0.36f, 0.62f, 0.22f);
+    public static readonly Color SlimeMoundTint = new Color(0.26f, 0.27f, 0.16f); // over the grey scanned mud
+    public static readonly Color SlimePoolTint = new Color(0.28f, 0.44f, 0.10f);  // a murky, wet green, not a painted one
     public static readonly Color LairStrawTint = new Color(0.55f, 0.46f, 0.30f);
     public static readonly Color NestBarColor = new Color(0.90f, 0.46f, 0.18f);
     public static readonly Color HornBarColor = new Color(0.70f, 0.62f, 0.44f);
     public static readonly Color CargoBarColor = new Color(0.62f, 0.50f, 0.34f);
 
     public static readonly Color TrackMudTint = new Color(0.22f, 0.16f, 0.12f);
-    public static readonly Color TrackBloodTint = new Color(0.38f, 0.05f, 0.05f);
+    public static readonly Color TrackBloodTint = new Color(0.30f, 0.035f, 0.025f);
     public static readonly Color TornClothTint = new Color(0.58f, 0.44f, 0.32f);
     public static readonly Color FreeBarColor = new Color(0.32f, 0.62f, 0.78f);
     public static readonly Color RepairBarColor = new Color(0.76f, 0.56f, 0.26f);
@@ -1297,13 +1299,13 @@ public sealed partial class ErrandSiteVisuals : MonoBehaviour
         // Dark red drops for wolf templates.
         if (wolfTracks)
         {
-            var blood = Furniture.Tinted(ErrandSiteTuning.TrackBloodTint, Furniture.Dirt, 0.35f, 0.36f);
+            var blood = MudFinish(ErrandSiteTuning.TrackBloodTint, ErrandSiteTuning.BloodGloss, "Sangre");
             for (int d = 0; d < 4; d++)
             {
                 float alongDist = (d - 1.5f) * 0.38f + ((seed >> d) & 1) * 0.06f;
                 float latOffset = ((d & 1) == 0 ? 0.07f : -0.09f);
                 Vector3 dropPos = WithLocalY(pos, dir * alongDist + perp * latOffset, ErrandSiteTuning.TrackGroundLift + 0.005f);
-                ck.Ball(blood, dropPos, new Vector3(0.18f, 0.03f, 0.21f));
+                BloodSplash(ck, blood, dropPos, seed * 13 + d, 0.9f);
             }
         }
 
@@ -1324,13 +1326,16 @@ public sealed partial class ErrandSiteVisuals : MonoBehaviour
         return new Vector3(localXZ.x, gy + lift, localXZ.z);
     }
 
-    Finish MudFinish()
+    Finish MudFinish() => MudFinish(ErrandSiteTuning.TrackMudTint, 0.28f, "HuellaBarro");
+
+    // The scanned brown mud under a tint: tracks, and (glossier, recoloured) slime film and blood.
+    Finish MudFinish(Color tint, float smoothness, string name)
     {
         Texture2D mudBase = Resources.Load<Texture2D>($"{PbrSets.Folder}/brown_mud_03/brown_mud_03_base");
         if (mudBase)
         {
-            var mat = new Material(MaterialFor(ErrandSiteTuning.TrackMudTint, 0f, Color.black, false, mudBase, 0.28f));
-            mat.name = "HuellaBarro";
+            var mat = new Material(MaterialFor(tint, 0f, Color.black, false, mudBase, smoothness));
+            mat.name = name;
             Texture2D mudNor = Resources.Load<Texture2D>($"{PbrSets.Folder}/brown_mud_03/brown_mud_03_nor");
             Texture2D mudMask = Resources.Load<Texture2D>($"{PbrSets.Folder}/brown_mud_03/brown_mud_03_mask");
             if (mudNor)
@@ -1342,13 +1347,13 @@ public sealed partial class ErrandSiteVisuals : MonoBehaviour
             if (mudMask)
             {
                 mat.SetTexture("_MetallicGlossMap", mudMask);
-                mat.SetFloat("_Smoothness", 0.30f);
+                mat.SetFloat("_Smoothness", smoothness);
                 mat.EnableKeyword("_METALLICSPECGLOSSMAP");
             }
             owned?.Assets.Add(mat);
             return new Finish(mat, OutdoorSurfaces.MudMetres);
         }
-        return Furniture.Tinted(ErrandSiteTuning.TrackMudTint, Furniture.Dirt, 0.9f, 0.28f);
+        return Furniture.Tinted(tint, Furniture.Dirt, 0.9f, smoothness);
     }
 
     Vector3 NextTrackTargetWorld(IReadOnlyList<ErrandSite> sites, int currentIdx)

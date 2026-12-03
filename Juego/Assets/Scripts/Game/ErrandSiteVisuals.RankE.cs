@@ -128,25 +128,73 @@ public sealed partial class ErrandSiteVisuals
         AddBones(k, pos, dir, perp, seed, 3);
     }
 
-    // A low wet mound by the water with a glossy green puddle on top and a few slime beads.
+    // A low wet mound by the water with a sheen of green slime over scanned mud, and a few slime beads.
     void BuildSlimePool(Transform root, FurnitureKit k, Vector3 pos, Vector3 dir, Vector3 perp, int seed)
     {
         float r = ErrandSiteTuning.SlimePoolRadius;
-        var mound = Furniture.Tinted(ErrandSiteTuning.SlimeMoundTint, Furniture.Dirt, 0.8f, 0.55f);
-        // Mud grain under the gloss, so the slime reads as wet ground rather than a painted disc.
-        var gloss = Furniture.Tinted(ErrandSiteTuning.SlimePoolTint, Furniture.Dirt, 0.6f, 0.86f);
-        k.Ball(mound, WithLocalY(pos, Vector3.zero, 0.04f), new Vector3(r * 2f, 0.32f, r * 1.75f));
-        IrregularPatch(k, gloss, pos, dir, perp, seed, 0.17f, r * 1.4f, r * 1.15f, 0.05f);
+        var mound = MudFinish(ErrandSiteTuning.SlimeMoundTint, 0.45f, "LodoLimo");
+        var film = MudFinish(ErrandSiteTuning.SlimePoolTint, 1f, "PelículaLimo");
+        const float MoundLift = 0.04f, MoundHalf = 0.16f, MoundDepth = 0.875f, RimSink = 0.06f, FilmLift = 0.012f;
+        var centre = WithLocalY(pos, Vector3.zero, 0f);
+        // A smooth dome whose rim dips just under the ground (a low ball showed its ten facets), and one ragged film lying on
+        // it rather than overlapping ovals, whose curved rims drew dark seams where they met.
+        float MoundY(float x, float z)
+        {
+            float q = 1f - (x / r) * (x / r) - (z / (r * MoundDepth)) * (z / (r * MoundDepth));
+            return q > 0f ? MoundLift + MoundHalf * Mathf.Sqrt(q) - RimSink * (1f - q) * (1f - q) : MoundLift - RimSink;
+        }
+        k.Shape(mound, k.Temp(SplatMesh(seed + 7, r, r * MoundDepth, 0f, (x, z, f) => MoundY(x, z))), centre);
+        k.Shape(film, k.Temp(SplatMesh(seed, r * 0.85f, r * 0.7f, 0.22f, (x, z, f) => MoundY(x, z) + FilmLift)), centre);
+        float yaw = Mathf.Atan2(dir.x, dir.z) * Mathf.Rad2Deg;
         for (int b = 0; b < 4; b++)
         {
             float a = b * 1.7f + (seed & 7) * 0.4f;
             Vector3 off = dir * Mathf.Cos(a) * r * 0.95f + perp * Mathf.Sin(a) * r * 0.85f;
             float s = 0.16f + 0.05f * (b % 3);
-            k.Ball(gloss, WithLocalY(pos, off, s * 0.35f), new Vector3(s, s * 0.7f, s));
+            k.Ball(film, WithLocalY(pos, off, s * 0.35f), new Vector3(s, s * 0.7f, s));
         }
-        float yaw = Mathf.Atan2(dir.x, dir.z) * Mathf.Rad2Deg;
         RockOrBlob(root, k, "rock_09", pos, -dir * r * 1.05f + perp * 0.4f, yaw + 25f, 0.75f);
         RockOrBlob(root, k, "rock_09", pos, perp * r * 1.1f, yaw - 60f, 0.55f);
+    }
+
+    // A stain with a ragged rim (a slime film, a blood splash): rings of vertices out to a wandering rim, one mesh, so no
+    // seams. `ragged` is how far the rim wanders (share of the radius); `height` gives each vertex's rise from its position
+    // in the mesh and its ring share (0 centre, 1 rim).
+    internal static Mesh SplatMesh(int seed, float radiusX, float radiusZ, float ragged, System.Func<float, float, float, float> height)
+    {
+        const int Rim = 28, Rings = 6;
+        var rng = new System.Random(seed);
+        float p1 = (float)rng.NextDouble() * 6.283f, p2 = (float)rng.NextDouble() * 6.283f, p3 = (float)rng.NextDouble() * 6.283f;
+        var v = new Vector3[1 + Rim * Rings];
+        var t = new System.Collections.Generic.List<int>(Rim * 3 * (2 * Rings - 1));
+        v[0] = new Vector3(0f, height(0f, 0f, 0f), 0f);
+        for (int i = 0; i < Rim; i++)
+        {
+            float a = i * 6.283f / Rim;
+            // Three waves of different count give lobes and notches that never repeat evenly.
+            float w = 1f + ragged * (0.55f * Mathf.Sin(3f * a + p1) + 0.3f * Mathf.Sin(5f * a + p2) + 0.15f * Mathf.Sin(9f * a + p3));
+            for (int j = 1; j <= Rings; j++)
+            {
+                float f = (float)j / Rings;
+                float x = Mathf.Sin(a) * radiusX * w * f, z = Mathf.Cos(a) * radiusZ * w * f;
+                v[1 + i * Rings + (j - 1)] = new Vector3(x, height(x, z, f), z);
+            }
+        }
+        for (int i = 0; i < Rim; i++)
+        {
+            int c = 1 + i * Rings, d = 1 + (i + 1) % Rim * Rings;
+            t.Add(0); t.Add(c); t.Add(d);
+            for (int j = 0; j < Rings - 1; j++)
+            {
+                t.Add(c + j); t.Add(c + j + 1); t.Add(d + j + 1);
+                t.Add(c + j); t.Add(d + j + 1); t.Add(d + j);
+            }
+        }
+        var m = new Mesh { name = "Mancha", vertices = v };
+        m.SetTriangles(t, 0);
+        m.RecalculateNormals();
+        m.RecalculateBounds();
+        return m;
     }
 
     // Where the marked beast sleeps: scanned rocks, a flattened straw bed and gnawed bones.
@@ -269,16 +317,33 @@ public sealed partial class ErrandSiteVisuals
         CharRenderers(hornModel.gameObject, ErrandSiteTuning.FoundClueDimFactor);
     }
 
+    // A drop of blood as it lands: one ragged splash with two or three specks flung ahead of it.
+    internal static void BloodSplash(FurnitureKit k, Finish f, Vector3 at, int seed, float size)
+    {
+        var rng = new System.Random(seed);
+        float yaw = (float)rng.NextDouble() * 360f;
+        float r = ErrandSiteTuning.BloodSplashRadius * size;
+        k.Shape(f, k.Temp(SplatMesh(seed, r, r * 1.25f, 0.35f, (x, z, s) => 0.004f * (1f - s * s))), at, new Vector3(0f, yaw, 0f));
+        var ahead = Quaternion.Euler(0f, yaw, 0f) * Vector3.forward;
+        int specks = 2 + rng.Next(2);
+        for (int i = 0; i < specks; i++)
+        {
+            float d = r * (2.1f + 0.7f * i + (float)rng.NextDouble() * 0.4f); // clear of the ragged splash
+            var side = Quaternion.Euler(0f, ((float)rng.NextDouble() - 0.5f) * 50f, 0f) * ahead;
+            float s = r * (0.28f - 0.06f * i);
+            k.Shape(f, k.Temp(SplatMesh(seed + 101 * (i + 1), s, s * 1.3f, 0.25f, (x, z, q) => 0.002f * (1f - q * q))), at + side * d, new Vector3(0f, yaw, 0f));
+        }
+    }
+
     public void AddBloodDrop(Vector3 world)
     {
-        bloodFinish ??= Furniture.Tinted(ErrandSiteTuning.TrackBloodTint, Furniture.Dirt, 0.35f, 0.36f);
+        bloodFinish ??= MudFinish(ErrandSiteTuning.TrackBloodTint, ErrandSiteTuning.BloodGloss, "Sangre");
         var go = new GameObject($"Sangre_{bloodDrops.Count}");
         go.transform.SetParent(transform, false);
         go.transform.position = new Vector3(world.x, GroundAt(map, world.x, world.z) + ErrandSiteTuning.BloodDropLift, world.z);
         var k = new FurnitureKit(bloodDrops.Count * 31 + 7, FurnitureStyle.FromSeed(map.Seed));
         int n = bloodDrops.Count;
-        k.Ball(bloodFinish.Value, Vector3.zero, new Vector3(0.2f, 0.03f, 0.24f));
-        k.Ball(bloodFinish.Value, new Vector3(0.16f * ((n & 1) * 2 - 1), 0f, 0.12f), new Vector3(0.1f, 0.025f, 0.12f));
+        BloodSplash(k, bloodFinish.Value, Vector3.zero, map.Seed * 17 + n * 31, 1f);
         var mesh = k.Build("Gotas");
         mesh.transform.SetParent(go.transform, false);
         bloodDrops.Add(go);

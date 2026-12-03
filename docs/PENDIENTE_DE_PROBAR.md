@@ -333,3 +333,8 @@ EditMode completo: 856 en verde, 1 omitida (incluye recolección, fundición, ar
 
 - **Cómo probar**: con el gremio en rango E, del tablón: «Guaridas de lobos», «Charcos de limo», «La bestia de la oreja partida», «Lobo cebado», «Contrabandistas del cuerno», «Despensa de duendes», «Remedio a tiempo» o «Torta de bodas» (los títulos varían).
 - **Revisar**: que los nidos dejen de soltar enemigos al quemarlos; que la bestia huya y se vea el rastro de sangre; que el corredor llegue al cuerno y vengan refuerzos, y que romper el cuerno lo evite; que la caja vaya más lenta, se rompa con 3 golpes y el reloj se vea.
+
+## Mejoras de encargos de rango E (2026-12-02, probadas en pruebas; falta jugarlas a mano)
+
+- **Cómo probar**: los mismos encargos de rango E de arriba. Hoja `galeria/encargos_mejoras_rango_e_antes_despues.jpg`.
+- **Revisar**: que el centinela del campamento llegue derecho al cuerno sin quedarse pegado a un tronco (ahora sigue el camino por celdas); que la caja se lleve a la altura del pecho (los brazos todavía no la abrazan: eso es del chat de animación); que el charco de limo se vea como barro mojado con limo y sin costuras; que la sangre de la bestia y de las huellas se vea como salpicadura y no como discos rojos.

@@ -580,7 +580,8 @@ public sealed class ArenaEnemy : MonoBehaviour
         to.y = 0;
         float dist = to.magnitude;
         if (dist <= ErrandSiteTuning.RunArriveRadius) { RunTarget = null; return; }
-        var dir = FlowOrDirectPointDir(to, dist, target, arena.HasClearLine(transform.position, target));
+        // Always the cell path (straight only in the goal cell): a thin clear line let the body snag on a trunk's corner for good.
+        var dir = FlowOrDirectPointDir(to, dist, target, false);
         Turn(dir, 500, dt);
         Move(dir, MoveSpeed * ErrandSiteTuning.RunSpeedFactor, dt);
     }
