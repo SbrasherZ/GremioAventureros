@@ -397,7 +397,7 @@ public partial class AdventurerFigure : MonoBehaviour
     static readonly Color PlayerShirt = new Color(0.2f, 0.3f, 0.55f); // the guild's blue
 
     // A goblin of the arena: green-skinned (or tinted by its element), short-legged and big-headed, holding its real weapons ready.
-    // gear: 1 armoured, 2 agile, 4 cowardly, 8 brutish, 16 chief (what each adds is in Tailor.Goblin). eye: glowing eye colour, or yellow.
+    // gear: 1 armoured, 2 agile, 4 cowardly, 8 brutish, 16 chief, 32 elite (what each adds is in Tailor.Goblin). eye: glowing eye colour, or yellow.
     public static AdventurerFigure CreateGoblin(Transform root, int seed, Color skin, int gear, Color? eye, Weapon main, Weapon off)
     {
         var f = root.gameObject.AddComponent<AdventurerFigure>();

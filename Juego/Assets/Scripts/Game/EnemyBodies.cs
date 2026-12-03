@@ -544,6 +544,7 @@ public sealed class GoblinBody : EnemyBody
     AdventurerFigure figure;
     float scale;
 
+    static readonly Color EliteGoblinEye = new Color(1f, 0.45f, 0.05f); // glowing amber, as a dire wolf's
     static readonly Color[] Skins = { new Color(0.42f, 0.56f, 0.24f), new Color(0.36f, 0.5f, 0.28f), new Color(0.5f, 0.55f, 0.27f), new Color(0.32f, 0.44f, 0.22f) };
 
     protected override void Build()
@@ -562,8 +563,8 @@ public sealed class GoblinBody : EnemyBody
             _ => skin,
         };
         int gear = (Spec.Has(EnemyTrait.Armoured) ? 1 : 0) | (Spec.Has(EnemyTrait.Agile) ? 2 : 0) | (Spec.Has(EnemyTrait.Cowardly) ? 4 : 0)
-            | (Spec.Has(EnemyTrait.Brutish) ? 8 : 0) | (Spec.IsBoss ? 16 | 1 : 0);
-        Color? eye = e == Element.None ? (Color?)null : CombatFx.ElementColor(e);
+            | (Spec.Has(EnemyTrait.Brutish) ? 8 : 0) | (Spec.IsBoss ? 16 | 1 : 0) | (Spec.Elite != EliteKind.None ? 32 : 0);
+        Color? eye = e != Element.None ? CombatFx.ElementColor(e) : Spec.Elite != EliteKind.None ? EliteGoblinEye : (Color?)null;
         var (main, off) = Weapons(Spec, r.Next());
         var holder = Node("Figura", transform, new Vector3(0, scale, 0));
         holder.localScale = Vector3.one * scale;

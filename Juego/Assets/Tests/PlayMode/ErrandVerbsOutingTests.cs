@@ -520,6 +520,30 @@ public class ErrandVerbsOutingTests
         }
         Shoot("rangoe_oveja_muerta", sheep.gameObject, 4f); // the elite stands beside the sheep it killed, out of the tall grass
 
+        // Goblin elites beside common goblins of the same gear: armoured, armoured elite, agile, swift elite.
+        var goblinSpecs = new[]
+        {
+            new EnemySpec { Species = Species.Goblin, Weapon = GoblinWeapon.Club, Trait = EnemyTrait.Armoured, Seed = 4101 },
+            EnemyGenerator.Elite(Species.Goblin, EliteKind.Armoured, 4102),
+            new EnemySpec { Species = Species.Goblin, Weapon = GoblinWeapon.Club, Trait = EnemyTrait.Agile, Seed = 4103 },
+            EnemyGenerator.Elite(Species.Goblin, EliteKind.Swift, 4104),
+        };
+        var goblins = new List<ArenaEnemy>();
+        foreach (var spec in goblinSpecs) goblins.Add(Arena.Spawn(spec, Arena.OnGround(pairAt)));
+        yield return WaitGameSeconds(1.5f, 1f); // past their spawning shrink
+        for (int i = 0; i < goblins.Count; i++)
+        {
+            goblins[i].transform.position = Arena.OnGround(pairAt + Vector3.right * (i - 1.5f) * 1.2f);
+            goblins[i].Body.Pose(goblins[i], EnemyState.Engage, 0f, 0f, goblins[i].transform.position + Vector3.back);
+        }
+        foreach (var e in Arena.Enemies) // the wolves out of the frame
+            if (e && e.Spec.Species == Species.Wolf && Flat(e.transform.position, pairAt) < 8f) e.transform.position += Vector3.forward * 30f;
+        foreach (var field in Object.FindObjectsByType<GreeneryField>(FindObjectsSortMode.None)) field.ClearGroundAround(pairAt + Vector3.back * 2f, 4.5f);
+        var row = new GameObject("QA fila");
+        row.transform.position = Arena.OnGround(pairAt) + Vector3.up * 0.8f;
+        Shoot("rangoe_goblins_elite", row, 5.5f, viewFrom: pairAt + Vector3.back * 5f);
+        Object.Destroy(row);
+
         yield return BootTemplateOuting("escolta_bosque", 929, withCompanion: false);
         var merchant = Arena.ForestSiteVisualsForTest.EscortMerchantTransform;
         Player.PlaceAt(WalkableAround(merchant.position, 30f, 200f, null), 0f);

@@ -195,6 +195,7 @@ public partial class AdventurerFigure
 
     static readonly Color[] Leathers = { new Color(0.36f, 0.22f, 0.12f), new Color(0.24f, 0.15f, 0.09f), new Color(0.46f, 0.3f, 0.17f), new Color(0.16f, 0.12f, 0.1f) };
     static readonly Color[] Steels = { new Color(0.66f, 0.68f, 0.72f), new Color(0.38f, 0.39f, 0.42f), new Color(0.2f, 0.2f, 0.22f) };
+    static readonly Color EliteRed = new Color(0.55f, 0.07f, 0.05f); // an elite goblin's pennant and crest
     static readonly Color Gold = new Color(0.86f, 0.68f, 0.3f), Bone = new Color(0.88f, 0.84f, 0.72f), Linen = new Color(0.88f, 0.83f, 0.7f),
         Wrap = new Color(0.92f, 0.89f, 0.82f), Mail = new Color(0.5f, 0.51f, 0.54f);
 
@@ -627,11 +628,12 @@ public partial class AdventurerFigure
         // A goblin of the arena: bare green skin, bare feet, a ragged loincloth front and back, a strip of hide across the chest and
         // wrapped forearms. Its gear reads its modifiers at a glance: 1 armoured (dented helm, pauldrons, a breastplate),
         // 2 agile (a red headband with long tails), 4 cowardly (a horn at the belt), 8 brutish (a fur mantle and a bone necklace),
-        // 16 chief (horned helm, cape, plates and gold).
+        // 16 chief (horned helm, cape, plates and gold), 32 elite: a pack leader's red pennant on a pole at its back and, over
+        // an armoured elite's helm, a red crest (author, 2026-12-02: elites read at a glance by their gear and eyes).
         void Goblin()
         {
             int g = L.Gear;
-            bool armoured = (g & 1) != 0, agile = (g & 2) != 0, coward = (g & 4) != 0, brute = (g & 8) != 0, chief = (g & 16) != 0;
+            bool armoured = (g & 1) != 0, agile = (g & 2) != 0, coward = (g & 4) != 0, brute = (g & 8) != 0, chief = (g & 16) != 0, elite = (g & 32) != 0;
             var rag = Cloth(Pick(new Color(0.42f, 0.33f, 0.22f), new Color(0.33f, 0.3f, 0.24f), new Color(0.5f, 0.38f, 0.26f), new Color(0.36f, 0.26f, 0.2f)));
             var hide = Leather(Pick(Leathers));
             Body(skin, brute || chief ? 1.12f : 1);
@@ -664,6 +666,8 @@ public partial class AdventurerFigure
                 Head.Box(plate, new Vector3(0, 1.727f, 0.112f), new Vector3(0.2f, 0.022f, 0.02f));
                 hairCovered = true;
                 Top = 1.85f;
+                if (elite && !chief) // a ridge of red horsehair from brow to nape
+                    Head.Beam(Cloth(EliteRed), new Vector3(0, 1.865f, 0.08f), new Vector3(0, 1.85f, -0.12f), 0.03f, 0.06f);
                 if (chief)
                 {
                     var horn = Furniture.Plain(Bone, 0, 0.5f);
@@ -680,9 +684,20 @@ public partial class AdventurerFigure
             if (agile)
             {
                 var red = Cloth(new Color(0.78f, 0.1f, 0.08f));
-                Band(red, 1.745f, 0.03f, 0.012f);
+                // On a bald or mohawked skull the band hugs the head; at hair width it floated round the crown like a halo.
+                bool skull = L.HairStyle == 5 || L.HairStyle == 6;
+                Band(red, skull ? 1.735f : 1.745f, 0.03f, skull ? -0.006f : 0.012f);
                 for (int s = -1; s <= 1 && !Vroid; s += 2) // the tails go with the band
                     Head.Beam(red,new Vector3(s * 0.015f, 1.745f, -0.13f), new Vector3(s * 0.07f, 1.56f, -0.22f), 0.035f, 0.006f);
+            }
+            if (elite)
+            {
+                // The leader's pennant: a pole strapped to the back, a swallow-tailed red flag at the top.
+                float z = -BackZ - 0.03f, x = 0.08f * W;
+                Torso.Rod(Furniture.Tinted(new Color(0.36f, 0.25f, 0.16f), Furniture.Grain, 0.5f, 0.2f), new Vector3(x, 1.0f, z), new Vector3(x, 2.2f, z - 0.03f), 0.014f);
+                Torso.Ball(Leather(Leathers[3]), new Vector3(x, 1.3f, z + 0.01f), new Vector3(0.05f, 0.04f, 0.04f));
+                Torso.Shape(Cloth(EliteRed), Torso.Temp(Extrude(new[] { V(0, 0), V(0.32f, -0.02f), V(0.22f, -0.11f), V(0.3f, -0.2f), V(0, -0.22f) }, 0.004f)),
+                    new Vector3(x + 0.014f, 2.17f, z - 0.03f), Vector3.zero);
             }
             if (coward)
             {
