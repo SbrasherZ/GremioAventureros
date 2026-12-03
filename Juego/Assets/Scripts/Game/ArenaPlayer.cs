@@ -1541,7 +1541,7 @@ public sealed partial class ArenaPlayer : MonoBehaviour
         int provoked = 0;
         foreach (var e in arena.Enemies)
         {
-            if (!e || !e.Alive || e.Ally || e.Dormant) continue;
+            if (!e || !e.Alive || e.Ally || e.Dormant || (e.Spec.IsPrey && !e.IsHostilePrey)) continue;
             var d = e.transform.position - transform.position;
             d.y = 0;
             if (!SkillRules.Reaches(r, 0, d.magnitude - e.Radius, 0, rangeFactor)) continue;
@@ -2002,7 +2002,7 @@ public sealed partial class ArenaPlayer : MonoBehaviour
         if (Passives.CounterstepKi(0f) <= 0f || !arena) return;
         foreach (var e in arena.Enemies)
         {
-            if (!e || !e.Alive || e.Ally || e.Dueling || e.Foe != null) continue;
+            if (!e || !e.Alive || e.Ally || e.Dueling || (e.Spec.IsPrey && !e.IsHostilePrey) || e.Foe != null) continue;
             if (e.State != EnemyState.Windup || e.Attack == null || e.Attack.Damage <= 0f) continue;
             var d = transform.position - e.transform.position;
             d.y = 0;

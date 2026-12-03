@@ -99,8 +99,8 @@ namespace AdventurersGuild.Core
         public static ScarSource SourceFor(EnemySpec attacker, EnemyAttack attack = null)
         {
             if (attacker == null) return ScarSource.Blunt;
-            if (attacker.Species == Species.Wolf) return ScarSource.Beast;
-            if (attacker.Species == Species.Slime || attacker.Species == Species.HobgoblinChief) return ScarSource.Blunt;
+            if (attacker.Species == Species.Wolf || attacker.Species == Species.Boar) return ScarSource.Beast;
+            if (attacker.Species == Species.Slime || attacker.Species == Species.HobgoblinChief || attacker.IsPrey) return ScarSource.Blunt;
             if (attack != null && attack.Body) return ScarSource.Blunt;
             if (attacker.Duelist != null)
             {

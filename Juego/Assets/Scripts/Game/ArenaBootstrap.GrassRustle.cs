@@ -47,7 +47,7 @@ public sealed partial class ArenaBootstrap
                 }
                 continue;
             }
-            if (has || ForestMap.At(pk.Position.X, pk.Position.Z) != ForestGround.TallGrass
+            if (has || pk.Carcass || ForestMap.At(pk.Position.X, pk.Position.Z) != ForestGround.TallGrass
                 || ForestVisuals.Hash01(i * 7 + 3, ForestMap.Seed) >= GrassRustleTuning.LootShare) continue;
             var (wx, wz) = Cave.CellToWorld(pk.Position.X, pk.Position.Z);
             pickupRustles[i] = GrassRustle.Create(forestRoot.transform, OnGround(wx, wz), ForestMap.Seed * 37 + i);
@@ -56,7 +56,7 @@ public sealed partial class ArenaBootstrap
 
     bool HiddenInTallGrass(ArenaEnemy e)
     {
-        if (!e || !e.Alive || e.Ally || !e.Dormant) return false;
+        if (!e || !e.Alive || e.Ally || !e.Dormant || (e.Spec.IsPrey && !e.IsHostilePrey)) return false;
         var (x, z) = Cave.WorldToCell(e.transform.position.x, e.transform.position.z);
         return ForestMap.At(x, z) == ForestGround.TallGrass;
     }

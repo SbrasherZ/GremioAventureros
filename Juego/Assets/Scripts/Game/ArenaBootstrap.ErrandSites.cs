@@ -592,7 +592,7 @@ public sealed partial class ArenaBootstrap
         for (int i = 0; i < Enemies.Count; i++)
         {
             var e = Enemies[i];
-            if (e && e.Alive && !e.Ally && FlatDistance(e.transform.position, merchantPos) <= ErrandSiteTuning.EscortEnemyPauseRadius)
+            if (e && e.Alive && !e.Ally && (!e.Spec.IsPrey || e.IsHostilePrey) && FlatDistance(e.transform.position, merchantPos) <= ErrandSiteTuning.EscortEnemyPauseRadius)
                 return true;
         }
         return false;
@@ -686,7 +686,7 @@ public sealed partial class ArenaBootstrap
         for (int i = 0; i < Enemies.Count; i++)
         {
             var e = Enemies[i];
-            if (e && e.Alive && !e.Ally && FlatDistance(e.transform.position, merch.position) <= ErrandSiteTuning.EscortHitRadius)
+            if (e && e.Alive && !e.Ally && (!e.Spec.IsPrey || e.IsHostilePrey) && FlatDistance(e.transform.position, merch.position) <= ErrandSiteTuning.EscortHitRadius)
                 closeEnemies++;
         }
         if (closeEnemies > 0)
@@ -1012,12 +1012,13 @@ public sealed partial class ArenaBootstrap
         if (gathered == null || gathered.Count == 0) return gathered;
 
         // Exclude GoalIndex == -1 repair materials left on site and repair units already spent on fences.
+        // Keep carcass pickups from skinned wildlife so hide and wool are credited on return.
         var noGoalPickups = new Dictionary<string, int>(StringComparer.Ordinal);
         var pickups = ForestRun.Pickups;
         for (int i = 0; i < pickups.Count; i++)
         {
             var pk = pickups[i];
-            if (!pk.Taken || pk.GoalIndex != ErrandRunTuning.NoGoalIndex || string.IsNullOrEmpty(pk.ItemId))
+            if (!pk.Taken || pk.GoalIndex != ErrandRunTuning.NoGoalIndex || pk.Carcass || string.IsNullOrEmpty(pk.ItemId))
                 continue;
             noGoalPickups[pk.ItemId] = (noGoalPickups.TryGetValue(pk.ItemId, out int had) ? had : 0) + pk.Units;
         }
@@ -1056,6 +1057,8 @@ public sealed partial class ArenaBootstrap
     public bool CompleteForestSiteForTest(int siteIndex) => CompleteForestSite(siteIndex);
 
     public bool AccuseSuspectForTest(string suspectId) => SubmitInvestigateAccusation(suspectId);
+
+    public Dictionary<string, int> DeliverableGatheredForReturnForTest() => DeliverableGatheredForReturn();
 
     public GameObject ForestSiteObjectForTest(int siteIndex) => forestSiteVisuals?.SiteObjectForTest(siteIndex);
 

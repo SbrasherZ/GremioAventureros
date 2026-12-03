@@ -42,8 +42,8 @@ namespace AdventurersGuild.Core
         public const float SustainedGuardSeconds = 1;    // a held guard is seen as one more "guard" every this many seconds
 
         // Pericia (§2.2): the species' range, the boss template, the pack.
-        public static readonly int[] SpeciesPericiaMin = { 1, 5, 12, 35 }; // Species order; the chief rolls as a hobgoblin
-        public static readonly int[] SpeciesPericiaMax = { 3, 10, 15, 45 };
+        public static readonly int[] SpeciesPericiaMin = { 1, 5, 12, 35, 1, 6, 1, 1 }; // Species order; the chief rolls as a hobgoblin
+        public static readonly int[] SpeciesPericiaMax = { 3, 10, 15, 45, 3, 10, 2, 2 };
         public const int BossPericiaBonus = 20;
         public const int PackPericiaPerMate = 2, PackPericiaMax = 6, AlonePericiaMalus = 3;
         public const float PackRadius = 8;               // packmates within this many metres count

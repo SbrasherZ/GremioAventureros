@@ -23,6 +23,10 @@ public abstract class EnemyBody : MonoBehaviour
         {
             Species.Slime => go.AddComponent<SlimeBody>(),
             Species.Wolf => go.AddComponent<WolfBody>(),
+            Species.Deer => go.AddComponent<DeerBody>(),
+            Species.Boar => go.AddComponent<BoarBody>(),
+            Species.Rabbit => go.AddComponent<RabbitBody>(),
+            Species.WildSheep => go.AddComponent<WildSheepBody>(),
             _ => go.AddComponent<GoblinBody>(),
         };
         b.Spec = spec;
@@ -912,4 +916,494 @@ public sealed class GoblinBody : EnemyBody
 
     static float Three1(float rest, float raised, float struck, float p) =>
         p <= 1 ? Mathf.Lerp(rest, raised, p) : p <= 2 ? Mathf.Lerp(raised, struck, p - 1) : Mathf.Lerp(struck, rest, p - 2);
+}
+
+// Shared quadruped rig and animation hooks for forest and meadow wildlife (walk, run/hop, grazing head-down, attack, and death).
+public abstract class QuadrupedPreyBody : EnemyBody
+{
+    protected Transform root, torso, head, tail;
+    protected readonly Transform[] legs = new Transform[4]; // front right, front left, hind right, hind left
+    protected float size, phase, torsoBaseY, grazeBlend;
+    Vector3 lastPos;
+
+    protected virtual bool Hops => false;
+    protected virtual float StrideLength => 0.7f;
+    protected virtual float MaxSwingDeg => 36f;
+    protected virtual float HopLiftHeight => 0.14f;
+    protected virtual float DeathCrouch => 0.25f;
+    protected virtual float GrazeHeadPitch => 38f;
+    protected virtual float TailBasePitch => -12f;
+
+    protected void InitRig(string rootName, float torsoY)
+    {
+        Init();
+        size = Spec.Size;
+        var data = Spec.Data;
+        Radius = data.Radius * size;
+        Height = data.Height * size;
+        torsoBaseY = torsoY;
+
+        root = Node(rootName, transform, Vector3.zero);
+        root.localScale = Vector3.one * size;
+        torso = Node("Tronco", root, new Vector3(0, torsoBaseY, 0));
+        lastPos = transform.position;
+    }
+
+    protected static Vector3[] ArcPoints(Vector3 start, Vector3 mid, Vector3 end, int steps = 5)
+    {
+        var pts = new Vector3[steps + 1];
+        for (int i = 0; i <= steps; i++)
+        {
+            float t = i / (float)steps;
+            float u = 1f - t;
+            pts[i] = u * u * start + 2f * u * t * mid + t * t * end;
+        }
+        return pts;
+    }
+
+    public override void Pose(ArenaEnemy e, EnemyState s, float t, float dt, Vector3 face)
+    {
+        Face(face, dt, s == EnemyState.Windup ? 260f : 540f);
+        var step = transform.position - lastPos;
+        lastPos = transform.position;
+        step.y = 0f;
+        float speed = dt > 0f ? step.magnitude / dt : 0f;
+        float moveWeight = Mathf.Clamp01(speed / 2f);
+        phase += step.magnitude / Mathf.Max(0.2f, StrideLength * size) * Mathf.PI;
+
+        float lift = 0f, pitch = 0f, roll = 0f, headPitch = 0f, crouch = 0f;
+        float front, hind;
+        if (Hops)
+        {
+            float hop = Mathf.Abs(Mathf.Sin(phase)) * moveWeight;
+            lift = hop * HopLiftHeight * size;
+            pitch = -Mathf.Cos(phase) * 14f * moveWeight;
+            float kick = Mathf.Sin(phase) * 44f * moveWeight;
+            front = kick;
+            hind = -kick * 1.15f;
+        }
+        else
+        {
+            float swing = Mathf.Sin(phase) * moveWeight * MaxSwingDeg;
+            lift = Mathf.Abs(Mathf.Sin(phase)) * 0.03f * moveWeight;
+            front = swing;
+            hind = -swing;
+        }
+
+        float time = Time.time;
+        float tailWag = Mathf.Sin(time * 6.5f) * 14f * (1f - moveWeight);
+        bool grazing = e != null && e.IsGrazingHeadDown && s == EnemyState.Engage;
+        float blendStep = dt > 0f ? Mathf.Clamp01(dt * 4.5f) : 1f;
+        grazeBlend = Mathf.MoveTowards(grazeBlend, grazing ? 1f : 0f, blendStep);
+        headPitch += GrazeHeadPitch * grazeBlend;
+        pitch += 7f * grazeBlend;
+
+        switch (s)
+        {
+            case EnemyState.Windup:
+                crouch = 0.08f * Ease(t);
+                pitch = 10f * Ease(t);
+                headPitch = 20f * Ease(t);
+                front = -18f * Ease(t);
+                hind = 22f * Ease(t);
+                tailWag = 0f;
+                break;
+            case EnemyState.Strike:
+                headPitch = -22f * Mathf.Sin(Mathf.PI * t);
+                pitch = -10f * Mathf.Sin(Mathf.PI * t);
+                front = -42f;
+                hind = 36f;
+                break;
+            case EnemyState.Flinch:
+                headPitch = -18f * Mathf.Sin(Mathf.PI * t);
+                break;
+            case EnemyState.Stagger:
+                roll = 12f * Mathf.Sin(t * 25f) * (1f - t);
+                headPitch = 14f;
+                crouch = 0.05f;
+                break;
+            case EnemyState.Airborne:
+                roll = 48f * t;
+                front = -38f;
+                hind = 38f;
+                break;
+            case EnemyState.Down:
+                roll = 90f * Downed(s, t);
+                crouch = DeathCrouch * Downed(s, t);
+                front = hind = 26f * Downed(s, t);
+                break;
+            case EnemyState.Dead:
+                roll = 90f * Ease(t * 3f);
+                crouch = DeathCrouch * Ease(t * 3f);
+                front = hind = 26f;
+                break;
+        }
+
+        float tired = Tired(e, s);
+        headPitch += 18f * tired;
+        crouch += 0.04f * tired;
+
+        torso.localPosition = new Vector3(0f, torsoBaseY + lift / size - crouch, 0f);
+        var lean = RecoilLean(dt, face);
+        torso.localRotation = Quaternion.Euler(pitch + lean.x + Mathf.Sin(phase * 2f) * 1.8f, 0f, roll + lean.y);
+        if (head) head.localRotation = Quaternion.Euler(headPitch + Mathf.Sin(phase * 2f) * 2.5f, 0f, 0f);
+        if (tail) tail.localRotation = Quaternion.Euler(TailBasePitch + Mathf.Sin(phase) * 7f + 22f * tired, tailWag, 0f);
+
+        bool fast = s == EnemyState.Engage || s == EnemyState.Flee;
+        if (Hops)
+        {
+            legs[0].localRotation = Quaternion.Euler(-front, 0f, 0f);
+            legs[1].localRotation = Quaternion.Euler(-front, 0f, 0f);
+            legs[2].localRotation = Quaternion.Euler(hind, 0f, 0f);
+            legs[3].localRotation = Quaternion.Euler(hind, 0f, 0f);
+        }
+        else
+        {
+            legs[0].localRotation = Quaternion.Euler(-front, 0f, 0f);
+            legs[1].localRotation = Quaternion.Euler(fast ? front : -front, 0f, 0f);
+            legs[2].localRotation = Quaternion.Euler(fast ? -hind : hind, 0f, 0f);
+            legs[3].localRotation = Quaternion.Euler(hind, 0f, 0f);
+        }
+
+        float legScaleY = crouch > 0f ? Mathf.Max(0.55f, 1f - crouch / Mathf.Max(0.2f, torsoBaseY)) : 1f;
+        for (int i = 0; i < 4; i++)
+            legs[i].localScale = new Vector3(1f, legScaleY, 1f);
+    }
+}
+
+// Slender wild deer: long legs, warm brown coat with pale belly and rump, small tail, ears, and branched antlers on roughly half.
+public sealed class DeerBody : QuadrupedPreyBody
+{
+    static readonly Color[] Coats =
+    {
+        new Color(0.58f, 0.37f, 0.20f),
+        new Color(0.52f, 0.33f, 0.18f),
+        new Color(0.64f, 0.43f, 0.24f),
+    };
+
+    protected override float StrideLength => 0.85f;
+    protected override float DeathCrouch => 0.48f;
+    protected override float GrazeHeadPitch => 48f;
+
+    protected override void Build()
+    {
+        InitRig("Ciervo", 0.86f);
+        var rng = new System.Random(Spec.Seed);
+        var coatColor = Coats[rng.Next(Coats.Length)];
+        var coat = Furniture.Tinted(coatColor, Furniture.Weave, 0.25f, 0.05f);
+        var pale = Furniture.Tinted(new Color(0.90f, 0.85f, 0.74f), Furniture.Weave, 0.25f, 0.05f);
+        var hoof = Furniture.Plain(new Color(0.14f, 0.12f, 0.11f), 0f, 0.35f);
+        var eye = Furniture.Plain(new Color(0.08f, 0.06f, 0.05f), 0f, 0.85f);
+        bool stag = rng.Next(2) == 0;
+
+        var tk = new FurnitureKit(Spec.Seed, null);
+        tk.Ball(coat, new Vector3(0f, 0f, -0.02f), new Vector3(0.32f, 0.34f, 0.96f));
+        tk.Ball(coat, new Vector3(0f, 0.03f, 0.28f), new Vector3(0.33f, 0.38f, 0.46f));
+        tk.Ball(coat, new Vector3(0f, 0.02f, -0.34f), new Vector3(0.30f, 0.34f, 0.38f));
+        tk.Ball(pale, new Vector3(0f, -0.09f, 0.06f), new Vector3(0.22f, 0.18f, 0.68f)); // pale belly
+        tk.Ball(pale, new Vector3(0f, 0.03f, -0.45f), new Vector3(0.24f, 0.24f, 0.20f)); // pale rump
+        tk.Rod(coat, new Vector3(0f, 0.08f, 0.40f), new Vector3(0f, 0.34f, 0.56f), 0.105f); // long slender neck
+        tk.Ball(pale, new Vector3(0f, 0.14f, 0.47f), new Vector3(0.13f, 0.18f, 0.13f));
+        Part(tk, "Tronco", torso);
+
+        head = Node("Cabeza", torso, new Vector3(0f, 0.36f, 0.57f));
+        var hk = new FurnitureKit(Spec.Seed + 1, null);
+        hk.Ball(coat, new Vector3(0f, 0.03f, 0.05f), new Vector3(0.16f, 0.16f, 0.23f));
+        hk.Ball(coat, new Vector3(0f, -0.01f, 0.18f), new Vector3(0.10f, 0.09f, 0.20f)); // slender muzzle
+        hk.Ball(pale, new Vector3(0f, -0.04f, 0.19f), new Vector3(0.08f, 0.05f, 0.14f));
+        hk.Ball(hoof, new Vector3(0f, 0.005f, 0.28f), new Vector3(0.042f, 0.035f, 0.035f)); // dark nose
+        for (int s = -1; s <= 1; s += 2)
+        {
+            hk.Ball(eye, new Vector3(s * 0.068f, 0.045f, 0.09f), new Vector3(0.028f, 0.028f, 0.028f));
+            // Alert leaf-shaped ears angled out and back
+            hk.Box(coat, new Vector3(s * 0.09f, 0.11f, -0.02f), new Vector3(0.045f, 0.12f, 0.03f), new Vector3(-22f, s * 18f, -s * 34f));
+            hk.Box(pale, new Vector3(s * 0.088f, 0.11f, -0.01f), new Vector3(0.025f, 0.08f, 0.015f), new Vector3(-22f, s * 18f, -s * 34f));
+        }
+        if (stag)
+        {
+            var antler = Furniture.Plain(new Color(0.76f, 0.68f, 0.54f), 0f, 0.25f);
+            for (int s = -1; s <= 1; s += 2)
+            {
+                var basePt = new Vector3(s * 0.04f, 0.10f, 0.01f);
+                var fork1 = basePt + new Vector3(s * 0.10f, 0.16f, -0.04f);
+                var tip = fork1 + new Vector3(s * 0.08f, 0.18f, 0.06f);
+                hk.Rod(antler, basePt, fork1, 0.014f);
+                hk.Rod(antler, fork1, tip, 0.011f);
+                hk.Rod(antler, fork1 + new Vector3(0f, -0.03f, 0f), fork1 + new Vector3(s * 0.03f, 0.10f, 0.11f), 0.009f);
+                hk.Rod(antler, tip - new Vector3(s * 0.02f, 0.05f, 0.02f), tip + new Vector3(s * 0.09f, 0.11f, -0.04f), 0.008f);
+            }
+        }
+        Part(hk, "Cabeza", head);
+        WeaponPoint = Node("Hocico", head, new Vector3(0f, 0f, 0.28f));
+
+        tail = Node("Cola", torso, new Vector3(0f, 0.08f, -0.49f));
+        var tlk = new FurnitureKit(0, null);
+        tlk.Ball(coat, new Vector3(0f, 0.01f, -0.05f), new Vector3(0.055f, 0.07f, 0.12f));
+        tlk.Ball(pale, new Vector3(0f, -0.01f, -0.05f), new Vector3(0.045f, 0.055f, 0.10f));
+        Part(tlk, "Cola", tail);
+
+        for (int i = 0; i < 4; i++)
+        {
+            bool front = i < 2;
+            float s = i % 2 == 0 ? 1f : -1f;
+            legs[i] = Node("Pata", torso, new Vector3(s * 0.105f, -0.08f, front ? 0.30f : -0.32f));
+            var lk = new FurnitureKit(0, null);
+            var knee = front ? new Vector3(0f, -0.36f, 0.02f) : new Vector3(0f, -0.34f, -0.06f);
+            lk.Ball(coat, new Vector3(0f, -0.06f, 0f), new Vector3(0.11f, 0.18f, 0.13f));
+            lk.Rod(coat, Vector3.zero, knee, 0.036f);
+            lk.Rod(coat, knee, new Vector3(0f, -0.74f, 0f), 0.024f);
+            lk.Ball(hoof, new Vector3(0f, -0.76f, 0.015f), new Vector3(0.045f, 0.04f, 0.065f));
+            Part(lk, "Pata", legs[i]);
+        }
+    }
+}
+
+// Stocky bristled wild boar: dark grey-brown coat, dorsal bristle ridge, big head with flat disc snout, curved tusks, and short legs.
+public sealed class BoarBody : QuadrupedPreyBody
+{
+    static readonly Color[] Coats =
+    {
+        new Color(0.26f, 0.21f, 0.18f),
+        new Color(0.22f, 0.20f, 0.20f),
+        new Color(0.31f, 0.24f, 0.19f),
+    };
+
+    protected override float StrideLength => 0.56f;
+    protected override float DeathCrouch => 0.22f;
+    protected override float GrazeHeadPitch => 28f;
+
+    protected override void Build()
+    {
+        InitRig("Jabali", 0.46f);
+        var rng = new System.Random(Spec.Seed);
+        var coatColor = Coats[rng.Next(Coats.Length)];
+        var coat = Furniture.Tinted(coatColor, Furniture.Weave, 0.35f, 0.04f);
+        var bristle = Furniture.Plain(coatColor * 0.55f, 0f, 0.18f);
+        var noseMat = Furniture.Plain(new Color(0.46f, 0.33f, 0.31f), 0f, 0.45f);
+        var tuskMat = Furniture.Plain(new Color(0.93f, 0.89f, 0.78f), 0f, 0.55f);
+        var hoof = Furniture.Plain(new Color(0.12f, 0.11f, 0.10f), 0f, 0.35f);
+        var eye = Furniture.Plain(new Color(0.10f, 0.06f, 0.04f), 0f, 0.8f);
+
+        var tk = new FurnitureKit(Spec.Seed, null);
+        tk.Ball(coat, new Vector3(0f, 0f, 0f), new Vector3(0.48f, 0.46f, 0.82f)); // stocky barrel
+        tk.Ball(coat, new Vector3(0f, 0.04f, 0.22f), new Vector3(0.50f, 0.50f, 0.46f)); // heavy shoulders
+        tk.Ball(coat, new Vector3(0f, 0f, -0.26f), new Vector3(0.42f, 0.40f, 0.34f));
+        // Ridge of coarse bristles running from neck to rump
+        for (int i = 0; i < 6; i++)
+        {
+            float z = 0.32f - i * 0.12f;
+            float h = 0.11f - i * 0.008f;
+            tk.Box(bristle, new Vector3(0f, 0.23f - i * 0.008f, z), new Vector3(0.055f, h, 0.09f), new Vector3(-18f, 0f, 0f));
+        }
+        Part(tk, "Tronco", torso);
+
+        head = Node("Cabeza", torso, new Vector3(0f, 0.03f, 0.42f));
+        var hk = new FurnitureKit(Spec.Seed + 1, null);
+        hk.Ball(coat, new Vector3(0f, 0.02f, 0.08f), new Vector3(0.32f, 0.30f, 0.34f)); // big wedge head
+        hk.Rod(coat, new Vector3(0f, -0.02f, 0.14f), new Vector3(0f, -0.04f, 0.34f), 0.11f); // thick snout
+        hk.Ball(noseMat, new Vector3(0f, -0.04f, 0.355f), new Vector3(0.13f, 0.11f, 0.035f)); // flat disc nose
+        for (int s = -1; s <= 1; s += 2)
+        {
+            hk.Ball(eye, new Vector3(s * 0.115f, 0.06f, 0.15f), new Vector3(0.032f, 0.028f, 0.025f));
+            hk.Box(bristle, new Vector3(s * 0.11f, 0.15f, 0.01f), new Vector3(0.07f, 0.10f, 0.035f), new Vector3(14f, s * 15f, -s * 24f));
+            // Two curved upward tusks flanking the snout
+            var tStart = new Vector3(s * 0.065f, -0.07f, 0.25f);
+            var tMid = new Vector3(s * 0.13f, -0.04f, 0.32f);
+            var tTip = new Vector3(s * 0.125f, 0.07f, 0.29f);
+            hk.Shape(tuskMat, hk.Temp(Tube(new List<Vector3>(ArcPoints(tStart, tMid, tTip, 5)),
+                new[] { 0.020f, 0.019f, 0.017f, 0.013f, 0.008f, 0.002f }, 6)), Vector3.zero);
+        }
+        Part(hk, "Cabeza", head);
+        WeaponPoint = Node("Colmillos", head, new Vector3(0f, -0.04f, 0.36f));
+
+        tail = Node("Cola", torso, new Vector3(0f, 0.06f, -0.41f));
+        var tlk = new FurnitureKit(0, null);
+        tlk.Shape(coat, tlk.Temp(Tube(new List<Vector3>
+        {
+            Vector3.zero,
+            new Vector3(0.01f, -0.05f, -0.08f),
+            new Vector3(-0.01f, -0.14f, -0.11f),
+        }, new[] { 0.02f, 0.016f, 0.01f }, 6)), Vector3.zero);
+        tlk.Ball(bristle, new Vector3(-0.01f, -0.15f, -0.11f), new Vector3(0.035f, 0.045f, 0.035f));
+        Part(tlk, "Cola", tail);
+
+        for (int i = 0; i < 4; i++)
+        {
+            bool front = i < 2;
+            float s = i % 2 == 0 ? 1f : -1f;
+            legs[i] = Node("Pata", torso, new Vector3(s * 0.14f, -0.10f, front ? 0.22f : -0.24f));
+            var lk = new FurnitureKit(0, null);
+            lk.Ball(coat, new Vector3(0f, -0.04f, 0f), new Vector3(0.13f, 0.14f, 0.14f));
+            lk.Rod(coat, Vector3.zero, new Vector3(0f, -0.32f, 0f), 0.045f);
+            lk.Ball(hoof, new Vector3(0f, -0.34f, 0.015f), new Vector3(0.07f, 0.05f, 0.085f));
+            Part(lk, "Pata", legs[i]);
+        }
+    }
+}
+
+// Small round rabbit: grey-brown or sandy fur, long upright ears, white tail puff, strong hind legs, hops when moving.
+public sealed class RabbitBody : QuadrupedPreyBody
+{
+    static readonly Color[] Coats =
+    {
+        new Color(0.47f, 0.42f, 0.36f),
+        new Color(0.73f, 0.61f, 0.45f),
+        new Color(0.56f, 0.48f, 0.39f),
+    };
+
+    protected override bool Hops => true;
+    protected override float StrideLength => 0.42f;
+    protected override float HopLiftHeight => 0.16f;
+    protected override float DeathCrouch => 0.08f;
+    protected override float GrazeHeadPitch => 26f;
+    protected override float TailBasePitch => 10f;
+
+    protected override void Build()
+    {
+        InitRig("Conejo", 0.15f);
+        var rng = new System.Random(Spec.Seed);
+        var coatColor = Coats[rng.Next(Coats.Length)];
+        var coat = Furniture.Tinted(coatColor, Furniture.Weave, 0.25f, 0.05f);
+        var belly = Furniture.Tinted(Color.Lerp(coatColor, Color.white, 0.55f), Furniture.Weave, 0.2f, 0.04f);
+        var puff = Furniture.Tinted(new Color(0.95f, 0.94f, 0.90f), Furniture.Burlap, 0.3f, 0.04f);
+        var nose = Furniture.Plain(new Color(0.82f, 0.54f, 0.54f), 0f, 0.5f);
+        var eye = Furniture.Plain(new Color(0.06f, 0.05f, 0.05f), 0f, 0.85f);
+
+        var tk = new FurnitureKit(Spec.Seed, null);
+        tk.Ball(coat, new Vector3(0f, 0.01f, -0.02f), new Vector3(0.22f, 0.20f, 0.30f)); // plump rounded body
+        tk.Ball(coat, new Vector3(0f, 0.03f, -0.06f), new Vector3(0.24f, 0.22f, 0.22f)); // rounded hindquarters
+        tk.Ball(belly, new Vector3(0f, -0.04f, 0.01f), new Vector3(0.15f, 0.10f, 0.20f));
+        Part(tk, "Tronco", torso);
+
+        head = Node("Cabeza", torso, new Vector3(0f, 0.08f, 0.13f));
+        var hk = new FurnitureKit(Spec.Seed + 1, null);
+        hk.Ball(coat, new Vector3(0f, 0.02f, 0.02f), new Vector3(0.14f, 0.13f, 0.16f));
+        hk.Ball(nose, new Vector3(0f, 0.01f, 0.10f), new Vector3(0.032f, 0.024f, 0.025f));
+        for (int s = -1; s <= 1; s += 2)
+        {
+            hk.Ball(eye, new Vector3(s * 0.052f, 0.042f, 0.05f), new Vector3(0.026f, 0.026f, 0.022f));
+            // Long upright ears with slight backward tilt
+            hk.Box(coat, new Vector3(s * 0.036f, 0.145f, -0.02f), new Vector3(0.034f, 0.165f, 0.022f), new Vector3(-12f, s * 10f, -s * 8f));
+            hk.Box(nose, new Vector3(s * 0.036f, 0.140f, -0.012f), new Vector3(0.018f, 0.125f, 0.010f), new Vector3(-12f, s * 10f, -s * 8f));
+        }
+        Part(hk, "Cabeza", head);
+        WeaponPoint = Node("Hocico", head, new Vector3(0f, 0.01f, 0.11f));
+
+        tail = Node("Cola", torso, new Vector3(0f, 0.03f, -0.17f));
+        var tlk = new FurnitureKit(0, null);
+        tlk.Ball(puff, new Vector3(0f, 0.01f, -0.025f), new Vector3(0.085f, 0.085f, 0.085f));
+        Part(tlk, "Cola", tail);
+
+        for (int i = 0; i < 4; i++)
+        {
+            bool front = i < 2;
+            float s = i % 2 == 0 ? 1f : -1f;
+            legs[i] = Node("Pata", torso, new Vector3(s * (front ? 0.065f : 0.085f), -0.02f, front ? 0.09f : -0.08f));
+            var lk = new FurnitureKit(0, null);
+            if (front)
+            {
+                lk.Rod(coat, Vector3.zero, new Vector3(0f, -0.11f, 0.01f), 0.022f);
+                lk.Ball(coat, new Vector3(0f, -0.115f, 0.02f), new Vector3(0.038f, 0.025f, 0.048f));
+            }
+            else
+            {
+                // Stronger muscular hind haunch + longer foot
+                lk.Ball(coat, new Vector3(0f, -0.02f, -0.01f), new Vector3(0.085f, 0.11f, 0.12f));
+                lk.Rod(coat, new Vector3(0f, -0.05f, -0.02f), new Vector3(0f, -0.115f, 0.04f), 0.028f);
+                lk.Ball(coat, new Vector3(0f, -0.118f, 0.045f), new Vector3(0.048f, 0.03f, 0.105f));
+            }
+            Part(lk, "Pata", legs[i]);
+        }
+    }
+}
+
+// Wild sheep: HerdSheep wool look and scale in darker wilder cream or brown, dark face and legs, curled horns on about half.
+public sealed class WildSheepBody : QuadrupedPreyBody
+{
+    static readonly Vector2[] WoolProfile =
+    {
+        new Vector2(0.00f, -0.50f),
+        new Vector2(0.32f, -0.44f),
+        new Vector2(0.47f, -0.24f),
+        new Vector2(0.50f,  0.00f),
+        new Vector2(0.47f,  0.24f),
+        new Vector2(0.32f,  0.44f),
+        new Vector2(0.00f,  0.50f),
+    };
+
+    static readonly Color[] WoolTones =
+    {
+        new Color(0.63f, 0.56f, 0.47f), // dark cream
+        new Color(0.48f, 0.40f, 0.32f), // warm brown
+        new Color(0.37f, 0.32f, 0.28f), // deep mountain brown
+    };
+
+    protected override float StrideLength => 0.56f;
+    protected override float MaxSwingDeg => 28f;
+    protected override float DeathCrouch => 0.24f;
+    protected override float GrazeHeadPitch => 42f;
+
+    protected override void Build()
+    {
+        InitRig("OvejaMontes", HerdTuning.WoolCenterY);
+        var rng = new System.Random(Spec.Seed);
+        var woolColor = WoolTones[rng.Next(WoolTones.Length)];
+        var wool = Furniture.Tinted(woolColor, Furniture.Burlap, 0.45f, 0.04f);
+        var darkFace = Furniture.Tinted(new Color(0.19f, 0.17f, 0.16f), Furniture.Weave, 0.35f, 0.08f);
+        var earMat = Furniture.Tinted(new Color(0.14f, 0.13f, 0.13f), Furniture.Weave, 0.35f, 0.08f);
+        var hornMat = Furniture.Plain(new Color(0.58f, 0.50f, 0.38f), 0f, 0.32f);
+        bool horned = rng.Next(2) == 0;
+
+        var tk = new FurnitureKit(Spec.Seed, FurnitureStyle.FromSeed(Spec.Seed));
+        var woolMesh = tk.Temp(Lathe(WoolProfile, 12));
+        tk.Add(wool, woolMesh, Vector3.zero, Quaternion.Euler(90f, 0f, 0f),
+            new Vector3(HerdTuning.WoolScaleXZ * 1.45f, HerdTuning.WoolLengthZ, HerdTuning.WoolHeightY * 1.25f));
+        tk.Add(wool, woolMesh, new Vector3(0f, 0.05f, 0.10f), Quaternion.Euler(78f, 0f, 0f),
+            new Vector3(HerdTuning.WoolScaleXZ * 1.25f, HerdTuning.WoolLengthZ * 0.65f, HerdTuning.WoolHeightY * 1.15f));
+        Part(tk, "Tronco", torso);
+
+        head = Node("Cabeza", torso, new Vector3(0f, 0.08f, 0.36f));
+        var hk = new FurnitureKit(Spec.Seed + 1, FurnitureStyle.FromSeed(Spec.Seed));
+        var headMesh = hk.Temp(Lathe(WoolProfile, 12));
+        hk.Ball(wool, new Vector3(0f, 0.11f, -0.02f), new Vector3(0.16f, 0.12f, 0.16f)); // wool crown
+        hk.Add(darkFace, headMesh, new Vector3(0f, 0f, 0.03f), Quaternion.Euler(65f, 0f, 0f),
+            new Vector3(0.20f, 0.28f, 0.20f));
+        hk.Add(darkFace, headMesh, new Vector3(0f, -0.06f, 0.13f), Quaternion.Euler(75f, 0f, 0f),
+            new Vector3(0.13f, 0.16f, 0.13f));
+        hk.Box(earMat, new Vector3(-0.12f, 0.03f, -0.02f), new Vector3(0.11f, 0.045f, 0.07f), new Vector3(0f, 15f, -24f));
+        hk.Box(earMat, new Vector3(0.12f, 0.03f, -0.02f), new Vector3(0.11f, 0.045f, 0.07f), new Vector3(0f, -15f, 24f));
+        if (horned)
+        {
+            for (int s = -1; s <= 1; s += 2)
+            {
+                var hornPts = new List<Vector3>
+                {
+                    new Vector3(s * 0.07f, 0.12f, 0.00f),
+                    new Vector3(s * 0.13f, 0.15f, -0.07f),
+                    new Vector3(s * 0.165f, 0.06f, -0.10f),
+                    new Vector3(s * 0.175f, -0.03f, -0.04f),
+                    new Vector3(s * 0.17f, 0.00f, 0.02f), // a tight thick curl beside the face, never through it
+                };
+                hk.Shape(hornMat, hk.Temp(Tube(hornPts, new[] { 0.048f, 0.044f, 0.037f, 0.028f, 0.016f }, 7)), Vector3.zero);
+            }
+        }
+        Part(hk, "Cabeza", head);
+        WeaponPoint = Node("Hocico", head, new Vector3(0f, -0.05f, 0.20f));
+
+        tail = Node("Cola", torso, new Vector3(0f, 0.02f, -0.30f));
+        var tlk = new FurnitureKit(0, null);
+        tlk.Ball(wool, new Vector3(0f, 0f, -0.02f), new Vector3(0.14f, 0.14f, 0.14f));
+        Part(tlk, "Cola", tail);
+
+        float legAttachOffset = HerdTuning.LegLength - HerdTuning.WoolCenterY;
+        for (int i = 0; i < 4; i++)
+        {
+            bool front = i < 2;
+            float s = i % 2 == 0 ? 1f : -1f;
+            legs[i] = Node("Pata", torso, new Vector3(s * 0.11f, legAttachOffset, front ? 0.18f : -0.18f));
+            var lk = new FurnitureKit(Spec.Seed + i + 17, FurnitureStyle.FromSeed(Spec.Seed));
+            lk.Rod(earMat, Vector3.zero, new Vector3(0f, -HerdTuning.LegLength, 0f), HerdTuning.LegRadius);
+            Part(lk, "Pata", legs[i]);
+        }
+    }
 }

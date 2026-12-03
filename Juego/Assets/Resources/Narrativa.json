@@ -97,6 +97,8 @@
     { "Id": "gel_slime", "Unit": "frasco de gel de slime", "Units": "frascos de gel de slime", "Price": 9, "Rarity": 0 },
     { "Id": "oreja_goblin", "Unit": "oreja de goblin", "Units": "orejas de goblin", "Price": 11, "Rarity": 0 },
     { "Id": "piel_lobo", "Unit": "piel de lobo", "Units": "pieles de lobo", "Price": 18, "Rarity": 1 },
+    { "Id": "cuero", "Unit": "cuero", "Units": "cueros", "Price": 12, "Rarity": 0 },
+    { "Id": "lana", "Unit": "vellón de lana", "Units": "vellones de lana", "Price": 7, "Rarity": 0 },
     { "Id": "colmillo_curvo", "Unit": "colmillo curvo", "Units": "colmillos curvos", "Price": 15, "Rarity": 1 },
     { "Id": "esporas", "Unit": "saquito de esporas pardas", "Units": "saquitos de esporas pardas", "Price": 10, "Rarity": 0 },
     { "Id": "mineral_cobre", "Unit": "trozo de mineral de cobre", "Units": "trozos de mineral de cobre", "Price": 10, "Rarity": 0 },

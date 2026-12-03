@@ -204,6 +204,10 @@ namespace AdventurersGuild.Core
                     GoblinWeapon.Focus => ("chamán", "chamanes"),
                     _ => ("goblin", "goblins"),
                 },
+                Species.Deer => ("ciervo", "ciervos"),
+                Species.Boar => ("jabalí", "jabalíes"),
+                Species.Rabbit => ("conejo", "conejos"),
+                Species.WildSheep => ("oveja montés", "ovejas monteses"),
                 _ => ("enemigo", "enemigos"),
             };
             if (e.Species == Species.Wolf && e.Elite != EliteKind.None) // a dire wolf

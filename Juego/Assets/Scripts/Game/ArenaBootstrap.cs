@@ -112,7 +112,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
             for (int i = 0; i < Enemies.Count; i++)
             {
                 var e = Enemies[i];
-                if (!e || !e.Alive || e.Ally || e.Dueling) continue;
+                if (!e || !e.Alive || e.Ally || e.Dueling || (e.Spec.IsPrey && !e.IsHostilePrey)) continue;
                 var p = e.PerceptionOfPlayer;
                 if (p == Awareness.Alert) return Awareness.Alert;
                 if (p == Awareness.Suspicious) highest = Awareness.Suspicious;
@@ -125,7 +125,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         get
         {
             foreach (var e in Enemies)
-                if (e && e.Alive && !e.Ally && !e.Dueling && !e.Dormant) return false;
+                if (e && e.Alive && !e.Ally && !e.Dueling && (!e.Spec.IsPrey || e.IsHostilePrey) && !e.Dormant) return false;
             return true;
         }
     }
@@ -272,7 +272,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         else
         {
             if (restartAt > 0 && Time.unscaledTime >= restartAt) { restartAt = -1; StartWave(Wave, WaveSeed); }
-            if (!WaveCleared && restartAt < 0 && Enemies.Exists(e => !e.Ally) && !Enemies.Exists(e => !e.Ally && e.Alive))
+            if (!WaveCleared && restartAt < 0 && Enemies.Exists(e => !e.Ally && (!e.Spec.IsPrey || e.IsHostilePrey)) && !Enemies.Exists(e => !e.Ally && (!e.Spec.IsPrey || e.IsHostilePrey) && e.Alive))
             {
                 WaveCleared = true;
                 Banner($"¡Oleada superada!  +{WaveXp} de experiencia", 4);
@@ -755,7 +755,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
     {
         if (roomCleared || CurrentRoom == null) return;
         if (CurrentRoom.Kind is not (DungeonRoomKind.Combat or DungeonRoomKind.Boss)) return;
-        if (Enemies.Exists(e => e && !e.Ally && e.Alive)) return;
+        if (Enemies.Exists(e => e && !e.Ally && (!e.Spec.IsPrey || e.IsHostilePrey) && e.Alive)) return;
         roomCleared = true;
         WaveCleared = true;
         OutingGateOpen = true;
@@ -871,17 +871,17 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         {
             int cid = CurrentCaveChamberId();
             if (cid < 0) return;
-            for (int pass = 0; pass < 16 && Enemies.Exists(e => e && !e.Ally && e.Alive && e.ChamberId == cid); pass++)
+            for (int pass = 0; pass < 16 && Enemies.Exists(e => e && !e.Ally && (!e.Spec.IsPrey || e.IsHostilePrey) && e.Alive && e.ChamberId == cid); pass++)
             {
                 foreach (var e in Enemies.ToArray())
-                    if (e && !e.Ally && e.Alive && e.ChamberId == cid) e.KillForTest();
+                    if (e && !e.Ally && (!e.Spec.IsPrey || e.IsHostilePrey) && e.Alive && e.ChamberId == cid) e.KillForTest();
             }
             return;
         }
-        for (int pass = 0; pass < 16 && Enemies.Exists(e => e && !e.Ally && e.Alive); pass++)
+        for (int pass = 0; pass < 16 && Enemies.Exists(e => e && !e.Ally && (!e.Spec.IsPrey || e.IsHostilePrey) && e.Alive); pass++)
         {
             foreach (var e in Enemies.ToArray())
-                if (e && !e.Ally && e.Alive) e.KillForTest();
+                if (e && !e.Ally && (!e.Spec.IsPrey || e.IsHostilePrey) && e.Alive) e.KillForTest();
         }
         CheckOutingRoomCleared();
     }
@@ -1012,7 +1012,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
 
     public ArenaEnemy Spawn(EnemySpec spec, Vector3 at, bool ally = false, float? yaw = null)
     {
-        if (!ally && ActiveOuting?.Mission is { BloodMoon: true }) spec.Empower = Mathf.Max(spec.Empower, CalendarRules.BloodMoonEnemyFactor); // keeps a stronger errand beast
+        if (!ally && !spec.IsPrey && ActiveOuting?.Mission is { BloodMoon: true }) spec.Empower = Mathf.Max(spec.Empower, CalendarRules.BloodMoonEnemyFactor); // keeps a stronger errand beast
         var d = Player.transform.position - at;
         float facingYaw = yaw ?? (ally ? Player.Yaw : Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg);
         var e = ArenaEnemy.Spawn(this, spec, Clamp(at, 0.6f), facingYaw, ally);

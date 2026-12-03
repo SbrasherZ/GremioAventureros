@@ -238,7 +238,7 @@ namespace AdventurersGuild.Core
         }
     }
 
-    public sealed class ErrandPickup { public (int X, int Z) Position; public string ItemId; public int Units; public bool Taken; public int GoalIndex; }
+    public sealed class ErrandPickup { public (int X, int Z) Position; public string ItemId; public int Units; public bool Taken; public int GoalIndex; public bool Carcass; }
 
     // Lost: runtime only (never saved); a herd sheep killed by wolves, which can no longer be penned.
     public sealed class ErrandSite { public (int X, int Z) Position; public ErrandGoalKind Kind; public int GoalIndex; public int Order; public bool Done; public bool Lost; }
@@ -446,6 +446,22 @@ namespace AdventurersGuild.Core
                         break;
                 }
             }
+        }
+
+        public int AddPickup(string itemId, int units, (int X, int Z) cell)
+        {
+            if (string.IsNullOrEmpty(itemId)) throw new ArgumentException("Item id must not be empty.", nameof(itemId));
+            if (units <= 0) throw new ArgumentOutOfRangeException(nameof(units), "Units must be positive.");
+            int index = pickups.Count;
+            pickups.Add(new ErrandPickup
+            {
+                Position = cell,
+                ItemId = itemId,
+                Units = units,
+                GoalIndex = ErrandRunTuning.NoGoalIndex,
+                Carcass = true,
+            });
+            return index;
         }
 
         public bool Take(int pickupIndex)
@@ -1279,9 +1295,9 @@ namespace AdventurersGuild.Core
             for (int i = 0; i < keyed.Count; i++) spots[i] = keyed[i].Spot;
         }
 
-        static int DistSq(int ax, int az, int bx, int bz) => (ax - bx) * (ax - bx) + (az - bz) * (az - bz);
+        internal static int DistSq(int ax, int az, int bx, int bz) => (ax - bx) * (ax - bx) + (az - bz) * (az - bz);
 
-        static void Shuffle<T>(List<T> list, Random rng)
+        internal static void Shuffle<T>(List<T> list, Random rng)
         {
             for (int i = list.Count - 1; i > 0; i--) { int j = rng.Next(i + 1); (list[i], list[j]) = (list[j], list[i]); }
         }

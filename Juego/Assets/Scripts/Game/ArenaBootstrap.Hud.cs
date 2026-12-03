@@ -191,7 +191,7 @@ public sealed partial class ArenaBootstrap
         // The room or wave, the haul, the experience, the deaths.
         int alive = 0;
         foreach (var e in Enemies)
-            if (e && e.Alive && !e.Ally)
+            if (e && e.Alive && !e.Ally && (!e.Spec.IsPrey || e.IsHostilePrey))
                 alive++;
 
         float topRightBottom = 0f;
@@ -803,7 +803,7 @@ public sealed partial class ArenaBootstrap
         foreach (var e in Enemies)
         {
             if (!e || !e.Alive) continue;
-            if (e.Spec.IsBoss) { if (!e.Dormant) boss = e; continue; }
+            if (e.Spec.IsBoss && !e.Spec.IsPrey) { if (!e.Dormant) boss = e; continue; }
             var p = Player.View.WorldToScreenPoint(e.transform.position + Vector3.up * (e.Height + 0.25f));
             if (p.z <= 0 || p.z > 30) continue;
             // A hostile behind rock or unlit in the dark cave shows no name or bar: it would give its position away.
@@ -914,7 +914,7 @@ public sealed partial class ArenaBootstrap
         float best = float.MaxValue;
         foreach (var e in Enemies)
         {
-            if (!e || !e.Alive || e.Ally || e.Mind == null) continue;
+            if (!e || !e.Alive || e.Ally || (e.Spec.IsPrey && !e.IsHostilePrey) || e.Mind == null) continue;
             float d = (e.transform.position - Player.transform.position).sqrMagnitude;
             if (d < best) { best = d; nearest = e; }
         }

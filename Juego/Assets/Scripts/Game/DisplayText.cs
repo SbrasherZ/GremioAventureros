@@ -201,7 +201,7 @@ public static class DisplayText
 
     // ---------- Combat arena ----------
 
-    static readonly string[] SpeciesNames = { "Slime", "Goblin", "Lobo", "Caudillo hobgoblin" }; // Species order, all masculine
+    static readonly string[] SpeciesNames = { "Slime", "Goblin", "Lobo", "Caudillo hobgoblin", "Ciervo", "Jabalí", "Conejo", "Oveja montés" }; // Species order
     static readonly string[] TraitAdjectives = { "", "ágil", "acorazado", "cobarde", "bruto" };    // EnemyTrait order
     static readonly string[] ElementNames = { "", "de fuego", "de hielo", "de rayo", "venenoso", "de luz", "de oscuridad" };  // Element order
     static readonly string[] CarriedNames = { "", "con garrote", "con lanza", "con dagas", "con arco", "" }; // GoblinWeapon order
@@ -210,6 +210,8 @@ public static class DisplayText
     {
         "atacar y retirarse; leer un aviso largo", "la posición importa: que no te rodeen; guardia y parry",
         "esquivar a tiempo; la amenaza viene de los costados", "romper la guardia con pesados o por la espalda; leer el golpe rojo",
+        "acercarse en silencio y atacar antes de que huya", "si se hiere, embiste con sus colmillos",
+        "presa rápida y pequeña; acechar entre la hierba alta", "anda en rebaño por la pradera y huye si se asusta",
     };
 
     // e.g. "Goblin ágil de fuego", "Slime chico venenoso", "Caudillo hobgoblin", "Goblin de fuego acorazado de élite",

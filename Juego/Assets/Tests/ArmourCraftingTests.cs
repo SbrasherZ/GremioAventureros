@@ -16,7 +16,8 @@ namespace AdventurersGuild.Core.Tests
             PlayerLook = new CharacterLook { Name = "Bruno", Alias = "Mano Firme" },
         };
 
-        static ArmourRecipe Recipe(MainJob job, Rarity rarity = Rarity.Common) => Guild.ArmourRecipes.Single(r => r.Job == job && r.Rarity == rarity);
+        // The first recipe of that job and rarity: the wolf pelt and flax ones, listed before the hide and wool ones.
+        static ArmourRecipe Recipe(MainJob job, Rarity rarity = Rarity.Common) => Guild.ArmourRecipes.First(r => r.Job == job && r.Rarity == rarity);
 
         static Adventurer Add(Guild g, string name, AdventurerClass c = AdventurerClass.Knight, int copper = 100000)
         {

@@ -57,9 +57,11 @@ namespace AdventurersGuild.Core
             new ArmourRecipe(MainJob.Blacksmith, Rarity.Uncommon, Irons, ("lingote_viejo", new[] { 4, 7, 3, 4, 2 }),
                 ("colmillo_ogro", new[] { 1, 2, 1, 1, 1 }), ("carbon", new[] { 3, 4, 1, 3, 1 })),
             new ArmourRecipe(MainJob.Tanner, Rarity.Common, Leathers, ("piel_lobo", new[] { 2, 3, 1, 2, 1 })),
+            new ArmourRecipe(MainJob.Tanner, Rarity.Common, Leathers, ("cuero", new[] { 3, 5, 2, 3, 2 })),
             new ArmourRecipe(MainJob.Tanner, Rarity.Uncommon, Leathers, ("escama_pantano", new[] { 5, 9, 4, 5, 2 }), ("piel_lobo", new[] { 2, 3, 1, 2, 2 })),
             new ArmourRecipe(MainJob.Tanner, Rarity.Rare, Leathers, ("escama_guiverno", new[] { 10, 18, 8, 10, 5 }), ("piel_lobo", new[] { 3, 2, 1, 3, 2 })),
             new ArmourRecipe(MainJob.Tailor, Rarity.Common, Cloths, (FlaxId, new[] { 4, 7, 3, 4, 2 })),
+            new ArmourRecipe(MainJob.Tailor, Rarity.Common, Cloths, ("lana", new[] { 4, 7, 3, 4, 2 })),
             new ArmourRecipe(MainJob.Tailor, Rarity.Rare, Cloths, ("seda_arana", new[] { 16, 30, 12, 16, 8 }), ("flor_lunar", new[] { 2, 7, 3, 2, 2 })),
         });
 

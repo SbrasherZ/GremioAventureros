@@ -1320,14 +1320,14 @@ public sealed partial class ArenaBootstrap
 
     public void CallOthers(ArenaEnemy caller, Vector3 intruderPos)
     {
-        if (caller == null || caller.Ally) return;
+        if (caller == null || caller.Ally || caller.Spec.IsPrey) return;
         var profile = SenseCatalog.Of(caller.Spec.Species);
         if (profile.CallsOthers == AlarmCall.None || profile.CallRange <= 0f) return;
 
         for (int i = 0; i < Enemies.Count; i++)
         {
             var other = Enemies[i];
-            if (!other || other == caller || !other.Alive || other.Ally || !other.Dormant) continue;
+            if (!other || other == caller || !other.Alive || other.Ally || other.Spec.IsPrey || !other.Dormant) continue;
             bool clearLine = HasClearSight(caller.transform.position, other.transform.position);
             float maxRange = profile.CallRange * (clearLine ? 1f : SenseTuning.RockDampening);
             float dist = FlatDistance(caller.transform.position, other.transform.position);
@@ -1343,7 +1343,7 @@ public sealed partial class ArenaBootstrap
         for (int i = 0; i < Enemies.Count; i++)
         {
             var e = Enemies[i];
-            if (e && e.Alive && !e.Ally && e.ChamberId == chamberId && e.Dormant)
+            if (e && e.Alive && !e.Ally && !e.Spec.IsPrey && e.ChamberId == chamberId && e.Dormant)
                 e.Wake(propagate: false);
         }
     }

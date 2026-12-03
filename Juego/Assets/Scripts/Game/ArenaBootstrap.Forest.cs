@@ -50,6 +50,7 @@ public sealed partial class ArenaBootstrap
     ForestTreeVisuals forestTreeVisuals;
     GameObject[] forestPickupVisuals = Array.Empty<GameObject>();
     readonly Dictionary<ArenaEnemy, ErrandSpot> forestEnemySpots = new Dictionary<ArenaEnemy, ErrandSpot>();
+    readonly List<ArenaEnemy> forestWildlife = new List<ArenaEnemy>();
     readonly HashSet<ArenaEnemy> forestNoiseWolves = new HashSet<ArenaEnemy>();
     readonly Dictionary<ArenaEnemy, Vector3> forestNoiseWolfTargets = new Dictionary<ArenaEnemy, Vector3>();
     readonly FellingStreak forestFellStreak = new FellingStreak();
@@ -180,6 +181,7 @@ public sealed partial class ArenaBootstrap
         forestTreeVisuals = null;
         forestPickupVisuals = Array.Empty<GameObject>();
         forestEnemySpots.Clear();
+        forestWildlife.Clear();
         forestNoiseWolves.Clear();
         forestNoiseWolfTargets.Clear();
         forestFellStreak.Reset();
@@ -257,6 +259,7 @@ public sealed partial class ArenaBootstrap
 
         if (errand.Night) SetupCaveTorches(outing.Seed);
         SpawnForestEnemies(errand, outing.Seed);
+        SpawnForestWildlife(outing.Seed, entCell);
         DetectForestMausoleumEntrance();
         InitErrandSites();
 
@@ -504,6 +507,26 @@ public sealed partial class ArenaBootstrap
             enemy.SetDormant(chamberId);
             forestEnemySpots[enemy] = errandSpot;
             ForestSpawnedEnemyCount++;
+        }
+    }
+
+    void SpawnForestWildlife(int seed, (int X, int Z) entCell)
+    {
+        if (ForestMap == null || Cave == null) return;
+        var campSpots = ForestMap.SpotsOf(ForestSpotKind.Camp);
+        var campCell = campSpots.Count > 0 ? (campSpots[0].X, campSpots[0].Z) : entCell;
+        var wildRng = new System.Random(unchecked(seed * 733 + 91));
+        var placements = Wildlife.Place(ForestMap, entCell.X, entCell.Z, campCell.X, campCell.Z, wildRng);
+        for (int i = 0; i < placements.Count; i++)
+        {
+            var (species, cx, cz) = placements[i];
+            var (wx, wz) = Cave.CellToWorld(cx, cz);
+            var pos = Clamp(OnGround(wx, wz), 0.6f);
+            float yaw = (float)(wildRng.NextDouble() * 360.0);
+            var spec = new EnemySpec { Species = species, Seed = wildRng.Next(1, int.MaxValue) };
+            var animal = Spawn(spec, pos, yaw: yaw);
+            animal.SetDormant(Cave.ChamberAt(cx, cz));
+            forestWildlife.Add(animal);
         }
     }
 
@@ -998,7 +1021,8 @@ public sealed partial class ArenaBootstrap
         string desc = FormatItemCount(pk.ItemId, pk.Units);
         var (wx, wz) = Cave.CellToWorld(pk.Position.X, pk.Position.Z);
         Floating(OnGround(wx, wz, 0.8f), $"+{desc}", ForestGameTuning.PickupBarColor);
-        Note($"{(IsGatherItem(pk.ItemId) ? "Juntado" : "Recogido")}: {desc}");
+        string pastVerb = pk.Carcass ? "Despellejado" : IsGatherItem(pk.ItemId) ? "Juntado" : "Recogido";
+        Note($"{pastVerb}: {desc}");
         CancelForestPickup(requireRelease: true);
         return true;
     }
@@ -1008,6 +1032,17 @@ public sealed partial class ArenaBootstrap
         if (!InForestOuting || ForestRun == null || e == null) return;
         forestNoiseWolves.Remove(e);
         forestNoiseWolfTargets.Remove(e);
+        forestWildlife.Remove(e);
+        if (e.Spec != null && e.Spec.IsPrey)
+        {
+            var (itemId, units) = Wildlife.Yield(e.Spec.Species);
+            var cell = Cave != null ? Cave.WorldToCell(e.transform.position.x, e.transform.position.z) : (0, 0);
+            int pickupIdx = ForestRun.AddPickup(itemId, units, cell);
+            if (pickupIdx >= forestPickupVisuals.Length)
+                Array.Resize(ref forestPickupVisuals, pickupIdx + 1);
+            forestPickupVisuals[pickupIdx] = e.gameObject;
+            return;
+        }
         if (forestEnemySpots.Remove(e, out var spot))
             ForestRun.EnemyDown(spot);
     }
@@ -1123,7 +1158,11 @@ public sealed partial class ArenaBootstrap
         if (nearPickup >= 0)
         {
             var pk = ForestRun.Pickups[nearPickup];
-            string prompt = IsGatherItem(pk.ItemId) ? "Mantén E para juntar" : "Mantén E para recoger";
+            string prompt = pk.Carcass
+                ? "Mantén E para despellejar"
+                : IsGatherItem(pk.ItemId)
+                    ? "Mantén E para juntar"
+                    : "Mantén E para recoger";
             DrawInteractPrompt(w, h, s, prompt);
         }
         else if (nearSite >= 0)
@@ -1171,7 +1210,7 @@ public sealed partial class ArenaBootstrap
         float labelY = h * 0.5f + Mathf.Round(CastBarOffsetY * s);
         float barY = labelY + labelH + Mathf.Round(CastLabelGap * s);
 
-        string verb = IsGatherItem(pk.ItemId) ? "Juntando…" : "Recogiendo…";
+        string verb = pk.Carcass ? "Despellejando…" : IsGatherItem(pk.ItemId) ? "Juntando…" : "Recogiendo…";
         string title = $"{verb} {ItemShortName(pk.ItemId)}";
         var labelRect = new Rect(w * 0.5f - labelW * 0.5f, labelY, labelW, labelH);
         Color prev = GUI.color;
@@ -1428,12 +1467,14 @@ public sealed partial class ArenaBootstrap
             if (!ForestRun.Pickups[i].Taken) CompleteForestPickup(i);
     }
 
+    public IReadOnlyList<ArenaEnemy> ForestWildlifeForTest => forestWildlife;
+
     public void KillAllForestEnemiesForTest()
     {
         if (!InForestOuting) return;
-        for (int pass = 0; pass < 16 && Enemies.Exists(e => e && !e.Ally && e.Alive); pass++)
+        for (int pass = 0; pass < 16 && Enemies.Exists(e => e && !e.Ally && !e.Spec.IsPrey && e.Alive); pass++)
             foreach (var e in Enemies.ToArray())
-                if (e && !e.Ally && e.Alive) e.KillForTest();
+                if (e && !e.Ally && !e.Spec.IsPrey && e.Alive) e.KillForTest();
     }
 
     public ErrandOutcome ReturnFromForestForTest()

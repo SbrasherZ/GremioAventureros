@@ -114,12 +114,18 @@ public sealed class ArenaEnemy : MonoBehaviour
     public System.Random Rng { get => rng; set => rng = value; } // test hook for seeded passive rolls
     PassiveCombat passives;
     SkillUse skillUse;
+    public bool IsHostilePrey => Spec != null && Spec.IsPrey && (preyFighting || (Spec.FightsWhenHurt && Health < MaxHealth));
+    public bool IsGrazingHeadDown { get; private set; }
+
     readonly Alertness alertness = new Alertness();
     float homeYaw, scanTime, lastCombatNoiseAt = float.NegativeInfinity, horizontalSpeed;
     Vector3 investigatePos, lastSeenPlayerPos;
     bool returningHome, perceivedPlayerThisFrame, lastStimulusFromPlayer;
     bool lostPlayer, stealthLossNotified;
     float lostSearchYaw, lostScanTime;
+    bool preyFighting, hasGrazeTarget;
+    Vector3 grazeTarget, fleeThreatPos;
+    float grazeTimer, grazeMoveTime;
     ArenaEnemy healTarget;
     bool healTargetIsPlayer;
     Vector3 healGroundPoint;
@@ -212,7 +218,7 @@ public sealed class ArenaEnemy : MonoBehaviour
         if (State == EnemyState.Dead)
         {
             Pose(dt);
-            if (!Ally && StateTime > CorpseTime) Destroy(gameObject);
+            if (!Ally && !(Spec != null && Spec.IsPrey && arena.InForestOuting) && StateTime > CorpseTime) Destroy(gameObject);
             return;
         }
 
@@ -301,6 +307,11 @@ public sealed class ArenaEnemy : MonoBehaviour
                     ReleaseToken();
                     UpdateDormantBehaviour(dt);
                 }
+                else if (Spec.IsPrey && !IsHostilePrey)
+                {
+                    ReleaseToken();
+                    StartPreyFlee(PreyThreatPos(player, fleeThreatPos));
+                }
                 else
                 {
                     Engage(player, toPlayer, distance, dt);
@@ -327,6 +338,21 @@ public sealed class ArenaEnemy : MonoBehaviour
                 break;
             case EnemyState.Flee:
             {
+                if (Spec.IsPrey && !IsHostilePrey)
+                {
+                    var threatPos = PreyThreatPos(player, fleeThreatPos);
+                    if (StateTime >= stateLength || FlatDistance(pos, threatPos) >= WildlifeGameTuning.WildSafeDistance)
+                    {
+                        int cid = arena.Cave != null ? arena.Cave.ChamberAt(arena.Cave.WorldToCell(pos.x, pos.z).X, arena.Cave.WorldToCell(pos.x, pos.z).Z) : ChamberId;
+                        Enter(EnemyState.Engage, 0f);
+                        SetDormant(cid);
+                        break;
+                    }
+                    var fleeDir = ComputePreyFleeDir(pos, threatPos);
+                    Move(fleeDir, Spec.MoveSpeed * Buffs.SpeedFactor * Statuses.SpeedFactor * arena.WaterFactorAt(pos), dt);
+                    Turn(fleeDir, WildlifeGameTuning.WildFleeTurnSpeed, dt);
+                    break;
+                }
                 var away = -toPlayer.normalized;
                 if (!arena.Inside(pos + away * 2, Radius))
                 {
@@ -605,6 +631,11 @@ public sealed class ArenaEnemy : MonoBehaviour
         AlertedByPlayer = false;
         lastStimulusFromPlayer = false;
         perceivedPlayerThisFrame = false;
+        hasGrazeTarget = false;
+        grazeMoveTime = 0f;
+        bool isPrey = Spec != null && Spec.IsPrey;
+        IsGrazingHeadDown = isPrey;
+        grazeTimer = isPrey ? 0.5f + (float)rng.NextDouble() * (WildlifeGameTuning.WildGrazePauseMax - 0.5f) : 0f;
         alertness.Reset();
     }
 
@@ -616,17 +647,25 @@ public sealed class ArenaEnemy : MonoBehaviour
         lostPlayer = false;
         stealthLossNotified = false;
         lostScanTime = 0f;
+        IsGrazingHeadDown = false;
+        hasGrazeTarget = false;
         Vector3 at = intruderPos ?? (arena.Player ? arena.Player.transform.position : transform.position + Facing);
         lastSeenPlayerPos = arena.OnGround(at);
         alertness.OnHurt();
         cooldownUntil = Time.time + 0.3f + (float)rng.NextDouble() * 0.6f;
+        if (Spec.IsPrey)
+        {
+            if (!IsHostilePrey)
+                StartPreyFlee(intruderPos ?? (arena.Player ? arena.Player.transform.position : transform.position - Facing));
+            return;
+        }
         if (propagate)
             arena.CallOthers(this, at);
     }
 
     public void ReceiveAlarm(Vector3 intruderPos, bool immediateAlert, bool fromPlayer = false)
     {
-        if (!Alive || Ally || !Dormant) return;
+        if (!Alive || Ally || !Dormant || (Spec.IsPrey && !preyFighting)) return;
         if (immediateAlert)
         {
             AlertedByPlayer = AlertedByPlayer || fromPlayer;
@@ -656,7 +695,7 @@ public sealed class ArenaEnemy : MonoBehaviour
     {
         get
         {
-            if (!Alive || Ally || Dueling || IgnorePlayer) return Awareness.Calm;
+            if (!Alive || Ally || Dueling || IgnorePlayer || (Spec.IsPrey && !IsHostilePrey)) return Awareness.Calm;
             if (Dormant)
             {
                 if (CurrentAwareness == Awareness.Suspicious && (perceivedPlayerThisFrame || lastStimulusFromPlayer))
@@ -745,12 +784,28 @@ public sealed class ArenaEnemy : MonoBehaviour
             return;
         }
         lastStimulusFromPlayer = false;
-        if (prev == Awareness.Suspicious || FlatDistance(transform.position, HomePosition) > CaveTuningGame.HomeArrivalRadius)
+        if (!Spec.IsPrey && (prev == Awareness.Suspicious || FlatDistance(transform.position, HomePosition) > CaveTuningGame.HomeArrivalRadius))
             returningHome = true;
     }
 
     void UpdateDormantBehaviour(float dt)
     {
+        if (Spec.IsPrey)
+        {
+            if (CurrentAwareness == Awareness.Suspicious)
+            {
+                IsGrazingHeadDown = false;
+                hasGrazeTarget = false;
+                var look = investigatePos - transform.position;
+                look.y = 0f;
+                Turn(look, CaveTuningGame.DormantInvestigateTurnSpeed, dt);
+            }
+            else
+            {
+                UpdatePreyGraze(dt);
+            }
+            return;
+        }
         if (CurrentAwareness == Awareness.Suspicious)
         {
             var toTarget = investigatePos - transform.position;
@@ -794,6 +849,185 @@ public sealed class ArenaEnemy : MonoBehaviour
         {
             yaw = Mathf.MoveTowardsAngle(yaw, homeYaw, 120f * dt);
         }
+    }
+
+    void StartPreyFlee(Vector3 threatPos)
+    {
+        IsGrazingHeadDown = false;
+        hasGrazeTarget = false;
+        fleeThreatPos = arena.OnGround(threatPos);
+        Enter(EnemyState.Flee, WildlifeGameTuning.WildFleeSeconds);
+    }
+
+    Vector3 PreyThreatPos(ArenaPlayer player, Vector3 fallback)
+    {
+        Vector3 best = fallback;
+        float bestDist = float.PositiveInfinity;
+        if (player && player.Alive)
+        {
+            best = player.transform.position;
+            bestDist = FlatDistance(transform.position, best);
+        }
+        for (int i = 0; i < arena.Enemies.Count; i++)
+        {
+            var e = arena.Enemies[i];
+            if (!e || !e.Alive || !e.Ally) continue;
+            float d = FlatDistance(transform.position, e.transform.position);
+            if (d < bestDist)
+            {
+                bestDist = d;
+                best = e.transform.position;
+            }
+        }
+        return best;
+    }
+
+    void UpdatePreyGraze(float dt)
+    {
+        var pos = transform.position;
+        if (hasGrazeTarget)
+        {
+            IsGrazingHeadDown = false;
+            var toTarget = grazeTarget - pos;
+            toTarget.y = 0f;
+            float dist = toTarget.magnitude;
+            grazeMoveTime += dt;
+            if (dist <= WildlifeGameTuning.WildGrazeArriveRadius
+                || grazeMoveTime >= WildlifeGameTuning.WildGrazeMoveTimeout
+                || !arena.Inside(pos + toTarget.normalized * 0.5f, Radius))
+            {
+                hasGrazeTarget = false;
+                grazeTimer = WildlifeGameTuning.WildGrazePauseMin
+                    + (float)rng.NextDouble() * (WildlifeGameTuning.WildGrazePauseMax - WildlifeGameTuning.WildGrazePauseMin);
+                IsGrazingHeadDown = true;
+                return;
+            }
+            bool clearLine = arena.HasClearLine(pos, grazeTarget);
+            var moveDir = FlowOrDirectPointDir(toTarget, dist, grazeTarget, clearLine);
+            Turn(clearLine ? toTarget : moveDir, WildlifeGameTuning.WildGrazeTurnSpeed, dt);
+            Move(moveDir, Spec.MoveSpeed * WildlifeGameTuning.WildGrazeSpeedFactor * arena.WaterFactorAt(pos), dt);
+            return;
+        }
+
+        IsGrazingHeadDown = true;
+        grazeTimer -= dt;
+        if (grazeTimer > 0f) return;
+
+        for (int attempt = 0; attempt < 5; attempt++)
+        {
+            float angle = (float)rng.NextDouble() * Mathf.PI * 2f;
+            float dist = 0.8f + (float)rng.NextDouble() * Mathf.Max(0.4f, WildlifeGameTuning.WildGrazeRadius - 0.8f);
+            var cand = HomePosition + new Vector3(Mathf.Cos(angle) * dist, 0f, Mathf.Sin(angle) * dist);
+            if (arena.Inside(cand, Radius) && arena.HasClearLine(pos, cand))
+            {
+                grazeTarget = arena.OnGround(cand);
+                hasGrazeTarget = true;
+                grazeMoveTime = 0f;
+                IsGrazingHeadDown = false;
+                return;
+            }
+        }
+        grazeTimer = 0.8f;
+    }
+
+    Vector3 ComputePreyFleeDir(Vector3 pos, Vector3 threatPos)
+    {
+        var away = pos - threatPos;
+        away.y = 0f;
+        away = away.sqrMagnitude > 1e-4f ? away.normalized : Facing;
+
+        Vector3? goal = null;
+        if (Spec.Species == Species.Rabbit && arena.ForestMap != null && arena.Cave != null)
+            goal = BestRabbitGrassGoal(pos, threatPos, away);
+
+        if (goal == null && arena.HasClearLine(pos, pos + away * WildlifeGameTuning.WildClearLookDistance)
+            && arena.Inside(pos + away * WildlifeGameTuning.WildFleeStepAhead, Radius))
+        {
+            return away;
+        }
+
+        if (goal != null)
+        {
+            var toGoal = goal.Value - pos;
+            toGoal.y = 0f;
+            float goalDist = toGoal.magnitude;
+            if (goalDist > 0.25f)
+            {
+                bool clear = arena.HasClearLine(pos, goal.Value);
+                if (clear && arena.Inside(pos + toGoal.normalized * WildlifeGameTuning.WildFleeStepAhead, Radius))
+                    return toGoal.normalized;
+                var flowed = FlowOrDirectPointDir(toGoal, goalDist, goal.Value, clear);
+                if (arena.Inside(pos + flowed * WildlifeGameTuning.WildFleeStepAhead, Radius))
+                    return flowed;
+            }
+        }
+
+        if (arena.Cave != null)
+        {
+            var pointGoal = arena.OnGround(pos + away * WildlifeGameTuning.WildFleePointDistance);
+            var flow = arena.FlowTowardPoint(this, pointGoal);
+            if (flow != null)
+            {
+                var (cx, cz) = arena.Cave.WorldToCell(pos.x, pos.z);
+                var next = flow.Next(cx, cz);
+                if (next != (cx, cz))
+                {
+                    var (wx, wz) = arena.Cave.CellToWorld(next.X, next.Z);
+                    var dir = new Vector3(wx - pos.x, 0f, wz - pos.z);
+                    if (dir.sqrMagnitude > 1e-4f) return dir.normalized;
+                }
+            }
+        }
+
+        for (int step = 0; step <= 4; step++)
+        {
+            float deg = step * WildlifeGameTuning.WildClearSteerStepDeg;
+            for (int side = 0; side < (step == 0 ? 1 : 2); side++)
+            {
+                float signed = (side == 0 ? 1f : -1f) * strafe * deg;
+                var dir = Quaternion.Euler(0f, signed, 0f) * away;
+                if (arena.Inside(pos + dir * WildlifeGameTuning.WildFleeStepAhead, Radius))
+                    return dir;
+            }
+        }
+        return away;
+    }
+
+    Vector3? BestRabbitGrassGoal(Vector3 pos, Vector3 threatPos, Vector3 away)
+    {
+        var map = arena.ForestMap;
+        var nav = arena.Cave;
+        float searchR = WildlifeGameTuning.WildRabbitGrassSearchRadius;
+        var (pcx, pcz) = nav.WorldToCell(pos.x, pos.z);
+        int cellR = Mathf.CeilToInt(searchR / nav.CellSize);
+        int minX = Mathf.Max(0, pcx - cellR), maxX = Mathf.Min(nav.Width - 1, pcx + cellR);
+        int minZ = Mathf.Max(0, pcz - cellR), maxZ = Mathf.Min(nav.Height - 1, pcz + cellR);
+
+        Vector3? bestPos = null;
+        float bestScore = float.NegativeInfinity;
+        float curThreatDist = FlatDistance(pos, threatPos);
+        for (int z = minZ; z <= maxZ; z++)
+        {
+            for (int x = minX; x <= maxX; x++)
+            {
+                if (map.At(x, z) != ForestGround.TallGrass || !nav.Walkable(x, z)) continue;
+                var (wx, wz) = nav.CellToWorld(x, z);
+                var cand = new Vector3(wx, pos.y, wz);
+                float moveDist = FlatDistance(pos, cand);
+                if (moveDist < 1.2f || moveDist > searchR) continue;
+                float threatDist = FlatDistance(cand, threatPos);
+                if (threatDist < curThreatDist - 0.5f) continue;
+                float align = Vector3.Dot((cand - pos).normalized, away);
+                if (align < -0.1f) continue;
+                float score = threatDist + align * WildlifeGameTuning.WildRabbitGrassScoreBonus - moveDist * 0.35f;
+                if (score > bestScore)
+                {
+                    bestScore = score;
+                    bestPos = cand;
+                }
+            }
+        }
+        return bestPos;
     }
 
     Vector3 FlowOrDirectPointDir(Vector3 toTarget, float distance, Vector3 worldPos, bool clearLine)
@@ -863,7 +1097,7 @@ public sealed class ArenaEnemy : MonoBehaviour
             float bestDist = float.MaxValue;
             foreach (var e in arena.Enemies)
             {
-                if (!e || !e.Alive || e.Ally || e.Dueling || e.Dormant) continue;
+                if (!e || !e.Alive || e.Ally || e.Dueling || e.Dormant || (e.Spec.IsPrey && !e.IsHostilePrey)) continue;
                 float d = FlatDistance(transform.position, e.transform.position);
                 if (d < bestDist) { bestDist = d; best = e; }
             }
@@ -1240,7 +1474,7 @@ public sealed class ArenaEnemy : MonoBehaviour
         for (int i = 0; i < arena.Enemies.Count; i++)
         {
             var e = arena.Enemies[i];
-            if (!e || !e.Alive || e.Ally || e.Dueling || e.Dormant) continue;
+            if (!e || !e.Alive || e.Ally || e.Dueling || e.Dormant || (e.Spec.IsPrey && !e.IsHostilePrey)) continue;
             float dist = Mathf.Max(0f, FlatDistance(transform.position, e.transform.position) - e.Radius);
             bool clear = arena.HasClearLine(transform.position, e.transform.position);
             bool targetingOtherAlly = e.Foe != null
@@ -1398,7 +1632,7 @@ public sealed class ArenaEnemy : MonoBehaviour
         for (int i = 0; i < arena.Enemies.Count; i++)
         {
             var e = arena.Enemies[i];
-            if (!e || !e.Alive || e.Ally || e.Dueling || e.Dormant) continue;
+            if (!e || !e.Alive || e.Ally || e.Dueling || e.Dormant || (e.Spec.IsPrey && !e.IsHostilePrey)) continue;
             float d = FlatDistance(transform.position, e.transform.position);
             if (d < closestDist) { closestDist = d; closestEnemy = e; }
             if (d < clearDist && arena.HasClearSight(transform.position, e.transform.position))
@@ -2252,7 +2486,7 @@ public sealed class ArenaEnemy : MonoBehaviour
         if (!Ally || Dueling) return;
         foreach (var e in arena.Enemies)
         {
-            if (!e || !e.Alive || e.Ally || e.Dormant) continue;
+            if (!e || !e.Alive || e.Ally || e.Dormant || (e.Spec.IsPrey && !e.IsHostilePrey)) continue;
             if (FlatDistance(transform.position, e.transform.position) - e.Radius <= Attack.Radius
                 && arena.HasClearSight(transform.position, e.transform.position)) // a wall stops the challenge
                 e.Provoke(this, Attack.Provoke, passives?.CommandSeconds ?? 0f);
@@ -2330,7 +2564,7 @@ public sealed class ArenaEnemy : MonoBehaviour
             float push = Attack.Knockback ? CombatRules.EnemyPush(Spec, Attack) : 0f;
             foreach (var e in arena.Enemies.ToArray())
             {
-                if (!e || !e.Alive || e.Ally || e.Dueling || e.Dormant) continue;
+                if (!e || !e.Alive || e.Ally || e.Dueling || e.Dormant || (e.Spec.IsPrey && !e.IsHostilePrey)) continue;
                 if (!AttackReaches(e.transform.position, e.Radius)) continue;
                 if (e.TakeBlow(BlowOf(Attack, damage, CritMultiplier, Spec.ElementOf(Attack)), transform.position, false, push: push, by: this, stun: Attack.Stun, forcedPush: Attack.ForcedPush, slow: Attack.Slow))
                 {
@@ -2549,6 +2783,11 @@ public sealed class ArenaEnemy : MonoBehaviour
         else arena.Fx.Impact(hitPoint, -toAttacker.normalized + Vector3.up * 0.3f, b.Heavy, Spec.Species == Species.Slime, b.Element != Element.None ? b.Element : Spec.Element);
 
         if (Health <= 0) { Die(); return true; }
+        if (Spec.IsPrey && Spec.FightsWhenHurt)
+        {
+            preyFighting = true;
+            if (by == null) AlertedByPlayer = true;
+        }
         WakeAfterHit(from, by);
         if (pierce) Statuses.Apply(Status.Bleed, CombatTuning.LightBleedShare, Buffs);
         body.Recoil(-toAttacker, (b.Heavy ? RecoilHeavy : RecoilLight) * (wound.Deflected ? RecoilDeflected : 1));
@@ -2611,6 +2850,10 @@ public sealed class ArenaEnemy : MonoBehaviour
                 Interrupt();
                 Enter(EnemyState.Flinch, CombatTuning.FlinchTime);
             }
+            else if (IsHostilePrey && State == EnemyState.Flee)
+            {
+                Enter(EnemyState.Engage, 0f);
+            }
         }
         if (stun > 0 && (push <= 0 || moved)) Stunned(stun);
         if (slow > 0 && Alive) Slowed(slow);
@@ -2657,8 +2900,14 @@ public sealed class ArenaEnemy : MonoBehaviour
         Flash(true);
         arena.Fx.Impact(Center - away * Radius * 0.8f, away + Vector3.up * 0.3f, false, Spec.Species == Species.Slime, Spec.Element);
         if (Health <= 0) { Die(); return true; }
+        if (Spec.IsPrey && Spec.FightsWhenHurt)
+        {
+            preyFighting = true;
+            AlertedByPlayer = true;
+        }
         WakeAfterHit(from, by: null);
         if (!Downed) Play(k, away);
+        if (IsHostilePrey && State == EnemyState.Flee) Enter(EnemyState.Engage, 0f);
         return true;
     }
 
@@ -2738,7 +2987,9 @@ public sealed class ArenaEnemy : MonoBehaviour
         arena.Floating(this, $"-{damage:0.#} {what}", new Color(1f, 0.6f, 0.2f));
         arena.Note($"{Name}: {what} −{damage:0.#} · {Mathf.Max(0, Health):0}/{MaxHealth:0}");
         if (Health <= 0) { Die(); return; }
+        if (Spec.IsPrey && Spec.FightsWhenHurt) preyFighting = true;
         if (Dormant) Wake(propagate: true, intruderPos: arena.Player ? arena.Player.transform.position : transform.position);
+        if (IsHostilePrey && State == EnemyState.Flee) Enter(EnemyState.Engage, 0f);
     }
 
     // Tests and screenshots: start combo i now, token or not (a Passive enemy still carries it through).
@@ -2792,7 +3043,7 @@ public sealed class ArenaEnemy : MonoBehaviour
     // Forces this hostile enemy to target by (the player or a living companion) for seconds (+ bonusSeconds from Voz de Mando); bosses take a shorter duration and resist while immune.
     public bool Provoke(object by, float seconds, float bonusSeconds = 0f)
     {
-        if (!Alive || Ally || Dormant || State == EnemyState.Spawning || Dueling || seconds <= 0 || by is not (ArenaPlayer or ArenaEnemy)) return false;
+        if (!Alive || Ally || Dormant || State == EnemyState.Spawning || Dueling || (Spec.IsPrey && !IsHostilePrey) || seconds <= 0 || by is not (ArenaPlayer or ArenaEnemy)) return false;
         if (by is ArenaPlayer p && !SkillRules.ProvokeHolds(true, p.StealthLeft, FlatDistance(transform.position, p.transform.position)))
             return false;
         double now = Time.timeAsDouble;
