@@ -649,6 +649,13 @@ public class GuildSimulationTests : GuildSceneFixture
         Assert.AreEqual(1, guild.BuiltCount(Building.Table), "the click did not build a Table");
         Assert.AreEqual(500 - Guild.Cost(Building.Table), guild.Copper);
         Assert.AreEqual(12, guild.Capacity); // start population is 10 now: 10 + 2 per table
+        // Since 2026-12-03 a table only makes room: they come one every HoursPerSummon game hours. Make both due now.
+        Assert.AreEqual(10, guild.Adventurers.Count, "a table alone summons no one at once");
+        guild.LastNpcArrivalHours = guild.ElapsedHours - Guild.HoursPerSummon;
+        yield return null;
+        Assert.AreEqual(11, guild.Adventurers.Count, "one arrives once the wait is over");
+        guild.LastNpcArrivalHours = guild.ElapsedHours - Guild.HoursPerSummon;
+        yield return null;
         Assert.AreEqual(12, guild.Adventurers.Count);
         Assert.IsNotNull(GameObject.Find(DisplayText.Of(Building.Table)), "no Table piece in the scene");
 

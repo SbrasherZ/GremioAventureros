@@ -178,7 +178,7 @@ namespace AdventurersGuild.Core.Tests
             g.Adventurers.Add(ana);
 
             var data = SaveFormat.Read(SaveFormat.Write(SaveFormat.Capture(g)));
-            Assert.AreEqual(72, SaveFormat.Version); // 72: adventurer happiness
+            Assert.AreEqual(74, SaveFormat.Version); // 74: streamer games and paced NPC arrivals
             Assert.AreEqual(SaveFormat.Version, data.Version);
             var loaded = SaveFormat.Restore(data);
 

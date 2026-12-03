@@ -82,21 +82,22 @@ public partial class GuildBootstrap
         pendingBossLook = null;
         bool hardcore = draftHardcore;
         draftHardcore = false;
+        bool streamer = NewGameAsStreamer;
         var crest = draftCrest;
         draftCrest = null;
         showCrestEditor = false;
-        StartNewWorld(look, adventurer: false, kingdom: chosenKingdom, guildName: finalGuildName, hardcore: hardcore, crest: crest);
+        StartNewWorld(look, adventurer: false, kingdom: chosenKingdom, guildName: finalGuildName, hardcore: hardcore, crest: crest, streamer: streamer);
     }
 
-    void StartNewWorld(CharacterLook finalLook, bool adventurer, KingdomId kingdom, string guildName, bool hardcore = false, Crest crest = null)
+    void StartNewWorld(CharacterLook finalLook, bool adventurer, KingdomId kingdom, string guildName, bool hardcore = false, Crest crest = null, bool streamer = false)
     {
         // Always start a fresh guild on day 1 morning when confirming a new character, never keeping the boot guild.
         NewGame(holdArrivals: !adventurer, kingdom: kingdom, guildName: guildName, startBossTutorial: !adventurer && !SkipTutorialForTest, // an adventurer joins a guild that already has people
-            hardcore: hardcore, crest: crest);
+            hardcore: hardcore, crest: crest, streamer: streamer);
         PlaceAtSummoningCircle(); // where the reincarnated arrive
         if (adventurer) BecomeAdventurer(finalLook); // before the body: the avatar stands where the player will
         guild.AwaitClassChoice(); // no class and empty hands until the vocation crystal
-        NewGameAsAdventurer = false; // the menu button chooses it again each time; a new game from the pause menu is the Boss's
+        NewGameAsAdventurer = NewGameAsStreamer = false; // the menu button chooses it again each time; a new game from the pause menu is the Boss's
 
         guild.PlayerLook = finalLook;
         SpawnPlayerBody();

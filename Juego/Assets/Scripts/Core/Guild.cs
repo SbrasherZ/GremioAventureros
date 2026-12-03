@@ -21,6 +21,10 @@ namespace AdventurersGuild.Core
 
         public KingdomId Kingdom = KingdomId.None;
         public bool Hardcore; // chosen when the guild is founded, never changed afterwards; death is for good only against monsters
+        // Streamer game (chosen at the founding): no NPCs at the start and none arrive on their own; viewers fill the guild up to
+        // StreamerMaxPopulation and the Boss invokes NPCs at the summoning circle, up to PlaceLimit of them.
+        public bool StreamerMode;
+        public double LastNpcArrivalHours; // ElapsedHours of the last NPC that arrived: the next one comes HoursPerSummon later
         public string Name = DefaultGuildName;
         public Crest Crest;         // null until the hall stands: then Crest.FromSeed of it
         public bool HallDoorClosed; // the Boss shut the guild building's entrance
@@ -198,11 +202,32 @@ namespace AdventurersGuild.Core
             return true;
         }
 
-        public const int StartPopulation = 10, MaxPopulation = 100, HoursPerSummon = 3, PlacesPerTable = 2; // HoursPerSummon 4 before task 64 made missions last hours
+        // Author, 2026-12-03: one arrival every 5 minutes (5 game hours of the 24-minute day; it was 3, with no cap but 100) up to
+        // the places the tables and the guild's rank give; a streamer game holds up to 50, viewers first.
+        public const int StartPopulation = 10, MaxPopulation = 100, HoursPerSummon = 5, PlacesPerTable = 2, PlacesPerGuildRank = 5, StreamerMaxPopulation = 50;
 
         // What each building contributes and how population grows over game hours.
         public double ElapsedHours => Day <= 0 ? 0 : (Day - 1) * 24 + DayTime / HourSeconds;
-        public int Capacity => Math.Min(MaxPopulation, StartPopulation + PlacesPerTable * BuiltCount(Building.Table) + (int)(ElapsedHours / HoursPerSummon));
+        public int PlaceLimit => Math.Min(MaxPopulation, StartPopulation + PlacesPerTable * BuiltCount(Building.Table) + PlacesPerGuildRank * (int)Rank);
+        public int Capacity => StreamerMode ? StreamerMaxPopulation : PlaceLimit;
+
+        public int NpcCount
+        {
+            get
+            {
+                int n = 0;
+                foreach (var a in Adventurers)
+                    if (a != null && a.ViewerId == null && a != PlayerAdventurer) n++;
+                return n;
+            }
+        }
+
+        // A normal game: the first StartPopulation at once, then one every HoursPerSummon while there is room.
+        public bool NpcArrivalDue => !StreamerMode && Adventurers.Count < Capacity
+            && (Adventurers.Count < StartPopulation || ElapsedHours - LastNpcArrivalHours >= HoursPerSummon);
+
+        // A streamer game: how many NPCs the Boss can still invoke at the circle (free for now).
+        public int NpcPlacesLeft => StreamerMode ? Math.Max(0, Math.Min(PlaceLimit - NpcCount, Capacity - Adventurers.Count)) : 0;
         public double RewardMultiplier => 1 + 0.2 * BuiltCount(Building.MissionBoard);
         public double Precision => Math.Min(1, 0.5 + 0.15 * BuiltCount(Building.AppraisalCrystal));
         public double Commission => Math.Min(0.4, 0.2 + 0.05 * BuiltCount(Building.Tavern));

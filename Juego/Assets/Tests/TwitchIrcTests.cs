@@ -21,6 +21,18 @@ namespace AdventurersGuild.Core.Tests
         }
 
         [Test]
+        public void RoomStateConfirmsOnlyItsOwnChannel()
+        {
+            const string real = "@emote-only=0;followers-only=10;r9k=0;room-id=83232866;slow=0;subs-only=0 :tmi.twitch.tv ROOMSTATE #ibai";
+            Assert.IsTrue(TwitchIrc.IsRoomState(real, "ibai"));
+            Assert.IsTrue(TwitchIrc.IsRoomState(":tmi.twitch.tv ROOMSTATE #ibai\r\n", "IBAI"));
+            Assert.IsFalse(TwitchIrc.IsRoomState(real, "ibai2"));
+            Assert.IsFalse(TwitchIrc.IsRoomState(":justinfan1!justinfan1@justinfan1.tmi.twitch.tv JOIN #ibai", "ibai"));
+            Assert.IsFalse(TwitchIrc.IsRoomState("@room-id=1 :ana!ana@ana.tmi.twitch.tv PRIVMSG #ibai :ROOMSTATE #ibai", "ibai"));
+            Assert.IsFalse(TwitchIrc.IsRoomState("", "ibai"));
+        }
+
+        [Test]
         public void TryParsePrivmsgUnescapesDisplayNameTags()
         {
             string line = @"@display-name=Ana\sGamer\:1\\2\r\n;user-id=99 :ana!ana@ana.tmi.twitch.tv PRIVMSG #canal :!grupo";

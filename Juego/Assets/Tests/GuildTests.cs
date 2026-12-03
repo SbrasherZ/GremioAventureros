@@ -747,26 +747,49 @@ namespace AdventurersGuild.Core.Tests
         }
 
         [Test]
-        public void CapacityGrowsBySummoningEveryFewGameHoursUpToMaxPopulation()
+        public void NpcsArriveOneEveryFewGameHoursUpToThePlacesOfTablesAndRank()
         {
-            var g = new Guild();
+            var g = new Guild { Copper = 100000 };
             Assert.AreEqual(Guild.StartPopulation, g.Capacity);
-            Assert.AreEqual(0, g.ElapsedHours, 1e-9);
+            Assert.IsTrue(g.NpcArrivalDue, "an empty guild gets its first ones at once");
+            for (int i = 0; i < Guild.StartPopulation; i++) g.Adventurers.Add(new Adventurer("A" + i));
+            Assert.IsFalse(g.NpcArrivalDue, "no room: time alone brings no one (author, 2026-12-03)");
 
+            g.Build(Building.Table);
+            Assert.AreEqual(Guild.StartPopulation + Guild.PlacesPerTable, g.Capacity);
             g.Day = 1;
+            g.LastNpcArrivalHours = 0;
             g.DayTime = (Guild.HoursPerSummon - 0.1) * Guild.HourSeconds;
-            Assert.AreEqual(Guild.StartPopulation, g.Capacity);
-
+            Assert.IsFalse(g.NpcArrivalDue, "room, but the last one came less than HoursPerSummon ago");
             g.DayTime = Guild.HoursPerSummon * Guild.HourSeconds;
-            Assert.AreEqual(Guild.StartPopulation + 1, g.Capacity);
+            Assert.IsTrue(g.NpcArrivalDue);
 
-            g.Day = 2;
-            g.DayTime = 0;
-            Assert.AreEqual(24, g.ElapsedHours, 1e-9);
-            Assert.AreEqual(Guild.StartPopulation + 24 / Guild.HoursPerSummon, g.Capacity);
-
-            g.Day = 30;
+            g.Rank = Rank.C;
+            Assert.AreEqual(Guild.StartPopulation + Guild.PlacesPerTable + 3 * Guild.PlacesPerGuildRank, g.Capacity);
+            for (int i = 0; i < 60; i++) g.Build(Building.Table);
+            g.Rank = Rank.S;
             Assert.AreEqual(Guild.MaxPopulation, g.Capacity);
+        }
+
+        [Test]
+        public void StreamerGuildTakesViewersUpToFiftyAndNpcsOnlyByHandUpToThePlaces()
+        {
+            var g = new Guild { StreamerMode = true, Copper = 100000 };
+            Assert.AreEqual(Guild.StreamerMaxPopulation, g.Capacity);
+            Assert.IsFalse(g.NpcArrivalDue, "no NPC arrives on its own");
+            Assert.AreEqual(Guild.StartPopulation, g.NpcPlacesLeft);
+
+            for (int i = 0; i < 8; i++) g.Adventurers.Add(new Adventurer("V" + i) { ViewerId = "v" + i });
+            for (int i = 0; i < 7; i++) g.Adventurers.Add(new Adventurer("N" + i));
+            Assert.AreEqual(7, g.NpcCount);
+            Assert.AreEqual(Guild.StartPopulation - 7, g.NpcPlacesLeft, "viewers do not use up NPC places");
+
+            g.Build(Building.Table);
+            Assert.AreEqual(Guild.StartPopulation + Guild.PlacesPerTable - 7, g.NpcPlacesLeft);
+
+            for (int i = 8; i < Guild.StreamerMaxPopulation - 7; i++) g.Adventurers.Add(new Adventurer("V" + i) { ViewerId = "v" + i });
+            Assert.AreEqual(Guild.StreamerMaxPopulation, g.Adventurers.Count);
+            Assert.AreEqual(0, g.NpcPlacesLeft, "a full guild takes no one more");
         }
 
         [Test]

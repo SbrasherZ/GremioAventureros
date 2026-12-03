@@ -23,6 +23,7 @@ public partial class GuildBootstrap
     public const float PlayerSquareWaitSeconds = 120f;  // an NPC led group with the player waits this long on the square for him before it disbands
 
     public static bool NewGameAsAdventurer; // the start menu's switch; the next character created starts a game as an adventurer
+    public static bool NewGameAsStreamer;   // the start menu's streamer button: the next Boss founds a guild without NPCs
 
     AdventurerNpc playerAvatar;
     Mission inviteMission; // the Boss's pick when inviting by E without opening the outing panel (O)

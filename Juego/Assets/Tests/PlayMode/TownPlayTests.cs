@@ -132,7 +132,7 @@ public class TownPlayTests : GuildSceneFixture
         yield return Say("Ana", "!invocar guerrero");
         var ana = Npcs().Single(n => n.Data.ViewerId == "ana");
 
-        yield return Say("Ana", "!estilo");
+        yield return Say("Ana", "!fachada");
         StringAssert.Contains("primero compra una parcela con !parcela", LastReplyTo("Ana"));
 
         ana.Data.Copper = 60000;
@@ -146,9 +146,9 @@ public class TownPlayTests : GuildSceneFixture
 
         int seedAfterBuild = home.Seed;
         var houseBeforeStyle = Game.Houses[home].house;
-        yield return Say("Ana", "!estilo");
+        yield return Say("Ana", "!fachada");
         StringAssert.Contains($"cambiaste el estilo de tu casa en la parcela {home.Plot + 1}", LastReplyTo("Ana"));
-        Assert.AreNotEqual(seedAfterBuild, home.Seed, "!estilo must give the home a new seed");
+        Assert.AreNotEqual(seedAfterBuild, home.Seed, "!fachada must give the home a new seed");
         var houseAfterStyle = Game.Houses[home].house;
         Assert.IsNotNull(houseAfterStyle);
         Assert.AreNotSame(houseBeforeStyle, houseAfterStyle, "RefreshTown must rebuild the house when its seed changes");

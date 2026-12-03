@@ -221,10 +221,11 @@ public class LongGameTests : GuildSceneFixture
                 Problem("simulation did not reach day 3 for the mid-game save");
             if (errorLogs.Count > 0)
                 Problem($"{errorLogs.Count} error/exception(s) logged: {string.Join(" | ", errorLogs.Take(3))}");
-            if (guild.Adventurers.Count != guild.Capacity)
-                Problem($"population {guild.Adventurers.Count} != capacity {guild.Capacity}");
-            if (guild.Adventurers.Count <= Guild.StartPopulation)
-                Problem($"population {guild.Adventurers.Count} did not grow above {Guild.StartPopulation}");
+            // Since 2026-12-03 only tables and the guild's rank make room, so a guild that builds none stays at StartPopulation.
+            if (guild.Adventurers.Count > guild.Capacity)
+                Problem($"population {guild.Adventurers.Count} > capacity {guild.Capacity}");
+            if (guild.Adventurers.Count < Math.Min(guild.Capacity, Guild.StartPopulation))
+                Problem($"population {guild.Adventurers.Count} below the starting {Guild.StartPopulation}");
             if (!sawBreadPurchase)
                 Problem("no log line with 'compró ... pan(es) a' (food purchase)");
             // Author, 2026-11-19: missions last hours or days (task 64) and the town grows slowly on purpose; plots and houses by

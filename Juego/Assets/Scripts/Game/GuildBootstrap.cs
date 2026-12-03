@@ -436,24 +436,32 @@ public partial class GuildBootstrap : MonoBehaviour
     {
         if (ArrivalsOnHold) return;
         SummonPending(); // viewers waiting in the queue get the new places first
-        var used = new HashSet<string>(guild.Adventurers.Select(a => a.Name), System.StringComparer.OrdinalIgnoreCase);
-        while (guild.Adventurers.Count < guild.Capacity)
+        while (guild.NpcArrivalDue)
         {
-            string starter = System.Array.Find(Names, n => !used.Contains(n));
-            Gender gender = starter != null
-                ? (NameGen.StartingGender(starter) ?? NameGen.GuessGender(starter))
-                : (rng.Next(2) == 0 ? Gender.Male : Gender.Female);
-            string name = starter ?? NameGen.Make(rng, gender, used);
-            used.Add(name);
-            var adventurer = new Adventurer(name) { Gender = gender, Class = DuelRules.SkilledClasses[rng.Next(DuelRules.SkilledClasses.Length)], Traits = guild.RollTraits(rng.Next()) };
-            Arrive(adventurer);
-            guild.Adventurers.Add(adventurer);
-            guild.EnsureNames();
-            Say(Spawn(adventurer, onCircle: true), "arrival", 0.5);
-            Log($"{adventurer.ShownName} fue invocado desde otro mundo{TraitList(adventurer, " ({0})")}", LogTab.Town, adventurer);
+            bool paced = guild.Adventurers.Count >= Guild.StartPopulation;
+            SummonNpc();
+            guild.LastNpcArrivalHours = guild.ElapsedHours;
+            if (paced) break; // past the first ones, one at a time: the next comes HoursPerSummon later
         }
         EnsureNpcCooksAndLog();
         lastCapacity = guild.Capacity;
+    }
+
+    void SummonNpc()
+    {
+        var used = new HashSet<string>(guild.Adventurers.Select(a => a.Name), System.StringComparer.OrdinalIgnoreCase);
+        string starter = System.Array.Find(Names, n => !used.Contains(n));
+        Gender gender = starter != null
+            ? (NameGen.StartingGender(starter) ?? NameGen.GuessGender(starter))
+            : (rng.Next(2) == 0 ? Gender.Male : Gender.Female);
+        string name = starter ?? NameGen.Make(rng, gender, used);
+        used.Add(name);
+        var adventurer = new Adventurer(name) { Gender = gender, Class = DuelRules.SkilledClasses[rng.Next(DuelRules.SkilledClasses.Length)], Traits = guild.RollTraits(rng.Next()) };
+        Arrive(adventurer);
+        guild.Adventurers.Add(adventurer);
+        guild.EnsureNames();
+        Say(Spawn(adventurer, onCircle: true), "arrival", 0.5);
+        Log($"{adventurer.ShownName} fue invocado desde otro mundo{TraitList(adventurer, " ({0})")}", LogTab.Town, adventurer);
     }
 
     void EnsureNpcCooksAndLog()
@@ -540,7 +548,7 @@ public partial class GuildBootstrap : MonoBehaviour
     // Starts over in place: the scene stays; the guild, its NPCs and its buildings go, and the hall is built anew in another style.
     // holdArrivals: a new Boss is alone until the tutorial lets the others in (ArrivalsOnHold).
     void NewGame(bool holdArrivals = false, KingdomId kingdom = KingdomId.None, string guildName = null, bool startBossTutorial = false,
-        bool hardcore = false, Crest crest = null)
+        bool hardcore = false, Crest crest = null, bool streamer = false)
     {
         AdventurerNpc.ClearGatherings();
         foreach (var npc in FindObjectsByType<AdventurerNpc>())
@@ -565,6 +573,7 @@ public partial class GuildBootstrap : MonoBehaviour
             Kingdom = kingdom,
             Name = Guild.NormalizeName(guildName),
             Hardcore = hardcore,
+            StreamerMode = streamer,
             Crest = crest,
         };
         guild.NeedsEvent += OnNeedsEvent;
@@ -774,7 +783,8 @@ public partial class GuildBootstrap : MonoBehaviour
             return;
         }
 
-        if (!buildCursorFreed)
+        SyncSheetCursor();
+        if (!buildCursorFreed && !sheetCursorFreed)
         {
             Vector2 turn = mouse.delta.ReadValue() * (Sensitivity * GameSettings.MouseSensitivity);
             pitch = Mathf.Clamp(pitch - turn.y, -HeadLookTuning.LookUpMax, HeadLookTuning.LookDownMax);
@@ -795,6 +805,7 @@ public partial class GuildBootstrap : MonoBehaviour
         UpdateHallDoor(keyboard);
         UpdateHouseDoors(keyboard);
         UpdateWell(keyboard);
+        UpdateSummoningCircle(keyboard);
         UpdateCampfire(keyboard);
         prevPlayerPos = player.transform.position;
 
@@ -849,6 +860,23 @@ public partial class GuildBootstrap : MonoBehaviour
         return best;
     }
 
+    // An open adventurer card frees the mouse for its buttons and holds the camera still; walking still works (and walking
+    // away closes it). Re-checked every frame because a menu opened over the card locks the cursor again when it closes.
+    bool sheetCursorFreed;
+
+    void SyncSheetCursor()
+    {
+        bool want = inspectedNpc != null;
+        if (want && Cursor.lockState != CursorLockMode.None)
+        {
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
+        }
+        else if (!want && sheetCursorFreed && !buildCursorFreed)
+            Cursor.lockState = chatOpen ? CursorLockMode.None : CursorLockMode.Locked;
+        sheetCursorFreed = want;
+    }
+
     void CloseStaleNpcSheet()
     {
         if (inspectedNpc == null) { inspectedNpc = null; return; }
@@ -862,7 +890,7 @@ public partial class GuildBootstrap : MonoBehaviour
     void UpdateNpcSheet(Keyboard keyboard)
     {
         if (!keyboard.eKey.wasPressedThisFrame) return;
-        if (NearGate() || (AtCounter && HasCounterRequest) || AtBossChair || AtStorage || AtShopCounter || AtMissionBoard || AtWell || AtCampfire || NearbyShop() != null || NearbyOpenHouseDoor(out _) != null) return;
+        if (NearGate() || (AtCounter && HasCounterRequest) || AtBossChair || AtStorage || AtShopCounter || AtMissionBoard || AtWell || AtSummoningCircle || AtCampfire || NearbyShop() != null || NearbyOpenHouseDoor(out _) != null) return;
         if (inspectedNpc != null)
         {
             inspectedNpc = null;
@@ -1520,7 +1548,9 @@ public partial class GuildBootstrap : MonoBehaviour
                 npc.RestBoost = (float)guild.RejectedRestFactor(npc.Data);
                 spoke |= !spoke && Say(npc, "rejected");
             }
-            TellViewer(npc.Data, $"el grupo se disolvió: {reason}");
+            TellViewer(npc.Data, rejected && members.Count == 1 && refusedMission != null
+                ? $"el Jefe dijo que no a «{refusedMission.Name}»: busca grupo con !grupo"
+                : $"el grupo se disolvió: {reason}");
         }
         var refusedParty = refused ? members.FindAll(n => n && n.Data != null).ConvertAll(n => n.Data) : null;
         if (refused && refusedParty.Count > 0 && refusedMission != null) guild.PartyRefused(refusedParty, refusedMission, byBoss: rejected);
@@ -2066,7 +2096,7 @@ public partial class GuildBootstrap : MonoBehaviour
             guild.Bury(a, $"{a.ShownName} murió en «{m.Name}»");
             if (home != null)
                 Log($"La parcela {home.Plot + 1}{DistrictSuffix(home.Plot)} de {a.ShownName} vuelve al gremio y queda en venta por {Currency.Format(ResalePriceFor(home))}", LogTab.Town, a);
-            TellViewer(a, $"murió en «{m.Name}»" + (story != null ? $". {story}" : "") + "; puedes volver a invocar con !invocar");
+            TellViewer(a, $"murió en «{m.Name}»" + (story != null ? $". {story}" : "") + "; puedes volver a entrar con !unirse");
             EnqueueViewerDeathNotice(a, m);
             CleanupAndDestroyNpc(deadNpc);
         }
@@ -2263,6 +2293,34 @@ public partial class GuildBootstrap : MonoBehaviour
         }
     }
 
+    // A streamer game: the Boss invokes NPCs by hand at the circle, when the viewers are few. Free for now (author, 2026-12-03).
+    const float SummoningCircleReach = 2.2f;
+
+    bool AtSummoningCircle
+    {
+        get
+        {
+            if (!player || guild == null || !guild.StreamerMode || !BossRole || building) return false;
+            Vector3 d = player.transform.position - Circle;
+            return d.x * d.x + d.z * d.z <= SummoningCircleReach * SummoningCircleReach;
+        }
+    }
+
+    void UpdateSummoningCircle(Keyboard keyboard)
+    {
+        if (!keyboard.eKey.wasPressedThisFrame || !AtSummoningCircle || AtClassCrystal) return;
+        if (ArrivalsOnHold) { ShowFloatingNote("Todavía no: termina primero la guía del consejero."); return; }
+        if (guild.NpcPlacesLeft <= 0) { ShowFloatingNote(NoNpcPlaceNote()); return; }
+        SummonNpc();
+        EnsureNpcCooksAndLog();
+        RefreshTown();
+        Save();
+    }
+
+    string NoNpcPlaceNote() => guild.Adventurers.Count >= guild.Capacity
+        ? $"El gremio está lleno ({guild.Capacity})."
+        : "No hay lugar para más reencarnados: compra mesas o sube de rango el gremio.";
+
     void UpdateWell(Keyboard keyboard)
     {
         if (building || !keyboard.eKey.wasPressedThisFrame || !AtWell) return;
@@ -2447,7 +2505,7 @@ public partial class GuildBootstrap : MonoBehaviour
     }
 
     // Hall chatter: a short line over an adventurer's head, now and then (one at a time, at least ChatterGap apart).
-    const float ChatterGap = 6f, BubbleTime = 4f, BubbleWidth = 220f, BalloonBubbleWidth = 280f, BubbleScreenMargin = 8f;
+    const float ChatterGap = 6f, BubbleTime = 4f, BubbleWidth = 220f, BalloonBubbleWidth = 420f, BubbleScreenMargin = 8f;
     const float BalloonTintSaturation = 0.45f, BalloonTintValue = 1f;
     const int BalloonHueBuckets = 360;
     float nextChatter;
@@ -2667,9 +2725,9 @@ public partial class GuildBootstrap : MonoBehaviour
     const int NpcSheetPackPreviewLimit = 6; // haul rows on the card in the world; the Boss office lists them all
     const float ActionPromptBaseWidth = 300f, ActionPromptMinRoom = 220f;
     const float ToastWidth = 400, ToastAreaHeight = 120, PauseHintWidth = 110, PauseHintHeight = 20;
-    const int LogFontSize = 15, ToastFontSize = 12, PauseHintFontSize = 11, BubbleBaseFontSize = 14, BannerBaseFontSize = 20, NoteHintBaseFontSize = 11;
+    const int LogFontSize = 15, ToastFontSize = 12, PauseHintFontSize = 11, BubbleBaseFontSize = 14, ViewerBubbleFontSize = 22, BannerBaseFontSize = 20, NoteHintBaseFontSize = 11;
     static Texture2D hudBoxTex, noteBoxTex, noteButtonTex, noteButtonHoverTex;
-    GUIStyle wrap, bubble, bannerStyle, logStyle, logActorStyle, hudBoxStyle, hudLineStyle, toastStyle, pauseHintStyle, hintStyle;
+    GUIStyle wrap, bubble, viewerBubble, bannerStyle, logStyle, logActorStyle, hudBoxStyle, hudLineStyle, toastStyle, pauseHintStyle, hintStyle;
     GUIStyle noteBoxStyle, noteTitleStyle, noteHeadingStyle, noteTextStyle, noteButtonStyle, noteHintStyle;
     int hudStylesVersion = -1, noteStylesVersion = -1;
 
@@ -2686,6 +2744,8 @@ public partial class GuildBootstrap : MonoBehaviour
         wrap = new GUIStyle(GUI.skin.label) { wordWrap = true, fontSize = UiTheme.BodyFontSize };
         bubble = new GUIStyle(GUI.skin.box) { wordWrap = true, alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(BubbleBaseFontSize * s), padding = new RectOffset(bubblePadH, bubblePadH, bubblePadV, bubblePadV) };
         bannerStyle = new GUIStyle(GUI.skin.box) { wordWrap = true, alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(BannerBaseFontSize * s), fontStyle = FontStyle.Bold, padding = new RectOffset(padH, padH, padV, padV) };
+        // Viewer balloons read from a stream at 1080p: bigger and bold (the author found 14 too small, 2026-12-03).
+        viewerBubble = new GUIStyle(bubble) { fontSize = Mathf.RoundToInt(ViewerBubbleFontSize * s), fontStyle = FontStyle.Bold, padding = new RectOffset(bubblePadH * 2, bubblePadH * 2, bubblePadV * 2, bubblePadV * 2) };
         logStyle = new GUIStyle(GUI.skin.label) { wordWrap = true, fontSize = Mathf.RoundToInt(LogFontSize * s) };
         logActorStyle = new GUIStyle(GUI.skin.label) { fontSize = UiTheme.BodyFontSize, fontStyle = FontStyle.Bold };
         logActorStyle.normal.textColor = new Color(1f, 0.86f, 0.35f);
@@ -2770,6 +2830,7 @@ public partial class GuildBootstrap : MonoBehaviour
         DrawBottomHint();
         DrawChatPanel();
         DrawTwitchReplyFeed();
+        DrawCommandGuide();
         DrawReturnSummary();
         DrawDestinationMap();
         DrawPartyNote();
@@ -3349,6 +3410,13 @@ public partial class GuildBootstrap : MonoBehaviour
                 rows.Add((null, "Cerrar con llave"));
                 return true;
         }
+        if (AtSummoningCircle && !AtClassCrystal)
+        {
+            title = "Círculo de invocación";
+            int left = guild.NpcPlacesLeft;
+            rows.Add(left > 0 ? ("E", $"Invocar reencarnado (quedan {left})") : (null, NoNpcPlaceNote()));
+            return true;
+        }
         if (AtWell)
         {
             title = "Pozo de la plaza";
@@ -3675,17 +3743,18 @@ public partial class GuildBootstrap : MonoBehaviour
         float s = UiTheme.Scale;
         float maxW = Mathf.Max(80f, Screen.width - BubbleScreenMargin * 2f);
         Color prevColor = GUI.color;
-        foreach (var (npc, text, _, tint, width, _) in bubbles)
+        foreach (var (npc, text, _, tint, width, viewerBalloon) in bubbles)
         {
             if (!npc.Visible) continue;
+            var style = viewerBalloon ? viewerBubble : bubble;
             Vector3 p = view.WorldToScreenPoint(npc.BubbleAnchor); // just over the name tag
             if (p.z <= 0 || p.z > 25) continue;
             GUI.color = tint == Color.white ? prevColor : tint;
             float scaledW = Mathf.Min(Mathf.Round(width * s), maxW);
-            float height = bubble.CalcHeight(new GUIContent(text), scaledW);
+            float height = style.CalcHeight(new GUIContent(text), scaledW);
             float bx = Mathf.Clamp(p.x - scaledW * 0.5f, BubbleScreenMargin, Mathf.Max(BubbleScreenMargin, Screen.width - scaledW - BubbleScreenMargin));
             float by = Mathf.Clamp(Screen.height - p.y - height, BubbleScreenMargin, Mathf.Max(BubbleScreenMargin, Screen.height - height - BubbleScreenMargin));
-            GUI.Label(new Rect(bx, by, scaledW, height), text, bubble);
+            GUI.Label(new Rect(bx, by, scaledW, height), text, style);
         }
         GUI.color = prevColor;
         float scaledDoorW = Mathf.Min(Mathf.Round(BubbleWidth * s), maxW);

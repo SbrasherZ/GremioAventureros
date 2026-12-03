@@ -17,7 +17,10 @@ namespace AdventurersGuild.Core
     /// </summary>
     public static class KickProtocol
     {
-        public const string WebSocketUrl = "wss://ws-us2.pusher.com/app/32cbd69e4b950bf97679?protocol=7&client=js&version=8.4.0&flash=false";
+        // Kick retired the old key (32cbd69e...) in October 2026; this one subscribed to a chatroom from the author's PC on 2026-12-03.
+        // shortcut: hard-coded key and Kick rotates it; if it stops connecting, ask web.kick.com/api/v1/realtime/connection for the
+        // current one, or move to Centrifugo.
+        public const string WebSocketUrl = "wss://ws-us2.pusher.com/app/34bf7a0ff419a2a775b9?protocol=7&client=js&version=8.4.0&flash=false";
         public const string ChannelApiUrl = "https://kick.com/api/v2/channels/";
         public const string ChatEvent = "App\\Events\\ChatMessageEvent";
         public const string PongFrame = "{\"event\":\"pusher:pong\",\"data\":{}}";

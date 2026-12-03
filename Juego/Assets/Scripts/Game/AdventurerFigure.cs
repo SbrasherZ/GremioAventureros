@@ -261,11 +261,14 @@ public partial class AdventurerFigure : MonoBehaviour
     public void SetInParty(bool value) => inParty = value;
     const int FaceSeedSalt = 0x5EED; // the face roll must not follow the stance roll
 
+    // The look an adventurer keeps: rolled again by its viewer's !estilo, else from their user id (a viewer) or their name.
+    static int LookSeedOf(Adventurer a) => a.LookSeed != 0 ? a.LookSeed : SaveFormat.StableHash(a.ViewerId ?? a.Name);
+
     // An adventurer, looking the same every time from their user id (a viewer) or their name.
     public static AdventurerFigure Create(Transform root, Adventurer a)
     {
         var f = root.gameObject.AddComponent<AdventurerFigure>();
-        int seed = SaveFormat.StableHash(a.ViewerId ?? a.Name);
+        int seed = LookSeedOf(a);
         f.DressAs(a, seed);
         var shownClass = a.ClassPending ? AdventurerClass.Warrior : a.Class; // no class yet: nothing gives it away
         f.Build((Attire)(int)shownClass, seed, gender: a.Gender);
@@ -423,7 +426,7 @@ public partial class AdventurerFigure : MonoBehaviour
         var f = root.gameObject.AddComponent<AdventurerFigure>();
         f.combatCarry = true;
         f.sheathed = false; // duelists and companions fight with the weapon out
-        if (who != null) f.DressAs(who, seed = SaveFormat.StableHash(who.ViewerId ?? who.Name));
+        if (who != null) f.DressAs(who, seed = LookSeedOf(who));
         f.Build(attire, seed, gender: who?.Gender);
         f.Rig();
         f.Equip(main, off);

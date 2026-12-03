@@ -395,7 +395,7 @@ public partial class GuildBootstrap
 
     public void OpenCreator(bool fromPause)
     {
-        if (fromPause) NewGameAsAdventurer = false;
+        if (fromPause) NewGameAsAdventurer = NewGameAsStreamer = false;
         showKingdomMenu = false;
         pendingBossLook = null;
         draftHardcore = false; // an abandoned creation must not leave the next guild in hardcore
@@ -560,7 +560,7 @@ public partial class GuildBootstrap
 
     void ReturnFromCreator()
     {
-        NewGameAsAdventurer = false;
+        NewGameAsAdventurer = NewGameAsStreamer = false;
         showCreator = false;
         DestroyCreatorStage();
         if (creatorFromPause)

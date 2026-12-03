@@ -4,7 +4,7 @@ using System.Text;
 
 namespace AdventurersGuild.Core
 {
-    public enum ChatCommand { None, Summon, Mission, Party, Plot, Style, Balloon, Request, Remove, Rename, Balloons }
+    public enum ChatCommand { None, Summon, Mission, Party, Plot, Style, Balloon, Request, Remove, Rename, Balloons, Look, Purse }
 
     // Viewer commands from the stream chat. The words are what Spanish-speaking viewers type (input, not display text),
     // compared without case or accents: "!Misión" and "!mision" are the same command.
@@ -14,11 +14,13 @@ namespace AdventurersGuild.Core
 
         static readonly (string word, ChatCommand command)[] Words =
         {
-            ("invocar", ChatCommand.Summon), ("invoca", ChatCommand.Summon),
+            ("unirse", ChatCommand.Summon), ("invocar", ChatCommand.Summon), ("invoca", ChatCommand.Summon),
             ("mision", ChatCommand.Mission), ("encargo", ChatCommand.Mission),
             ("grupo", ChatCommand.Party), ("mazmorra", ChatCommand.Party),
             ("parcela", ChatCommand.Plot), ("casa", ChatCommand.Plot),
-            ("estilo", ChatCommand.Style), ("fachada", ChatCommand.Style),
+            ("fachada", ChatCommand.Style),
+            ("estilo", ChatCommand.Look), ("apariencia", ChatCommand.Look),
+            ("bolsa", ChatCommand.Purse), ("dinero", ChatCommand.Purse),
             ("globo", ChatCommand.Balloon), ("dime", ChatCommand.Balloon), ("habla", ChatCommand.Balloon),
             ("pedido", ChatCommand.Request), ("solicitud", ChatCommand.Request), ("pedir", ChatCommand.Request),
             ("quitar", ChatCommand.Remove),

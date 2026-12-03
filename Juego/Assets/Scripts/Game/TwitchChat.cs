@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Net.Security;
 using System.Net.Sockets;
@@ -22,6 +23,8 @@ public sealed class TwitchChat : IChatLink
     public const int MaxQueuedMessages = 500;
     public const int MaxRecentReplies = 20;
     public const string AnonymousPass = "SCHMOOPIIE";
+    public const int JoinTimeoutSeconds = 10; // no ROOMSTATE by then: the channel does not exist (Twitch never says so)
+    public const string ChannelNotFound = "canal no encontrado, revisa el nombre";
 
     const int AnonymousNickMin = 10000;
     const int AnonymousNickMaxExclusive = 100000;
@@ -34,8 +37,17 @@ public sealed class TwitchChat : IChatLink
 
     public string Platform => "Twitch";
     public string Channel { get; }
-    public TwitchStatus Status => status;
-    public string LastError => lastError;
+    public TwitchStatus Status => JoinTimedOut ? TwitchStatus.Error : status;
+    public string LastError => JoinTimedOut ? ChannelNotFound : lastError;
+
+    bool JoinTimedOut
+    {
+        get
+        {
+            long sent = Interlocked.Read(ref joinSentAt);
+            return sent != 0 && Stopwatch.GetTimestamp() - sent > JoinTimeoutSeconds * Stopwatch.Frequency;
+        }
+    }
 
     // Main-thread only: recent guild answers shown in the bottom-left overlay (anonymous connections cannot post to Twitch).
     public readonly List<(string text, float time)> RecentReplies = new List<(string text, float time)>();
@@ -57,6 +69,7 @@ public sealed class TwitchChat : IChatLink
     volatile TwitchStatus status = TwitchStatus.Connecting;
     volatile string lastError;
     int disposedFlag;
+    long joinSentAt; // Stopwatch timestamp of a JOIN Twitch has not confirmed yet; 0 otherwise
 
     bool IsDisposed => Volatile.Read(ref disposedFlag) != 0;
 
@@ -160,7 +173,7 @@ public sealed class TwitchChat : IChatLink
 
                     backoffIndex = 0;
                     lastError = null;
-                    status = TwitchStatus.Connected;
+                    Interlocked.Exchange(ref joinSentAt, Stopwatch.GetTimestamp()); // Connected only once Twitch confirms
 
                     while (!IsDisposed)
                     {
@@ -176,6 +189,13 @@ public sealed class TwitchChat : IChatLink
 
                         if (TwitchIrc.IsReconnect(line))
                             break;
+
+                        if (TwitchIrc.IsRoomState(line, Channel))
+                        {
+                            Interlocked.Exchange(ref joinSentAt, 0);
+                            status = TwitchStatus.Connected;
+                            continue;
+                        }
 
                         if (TwitchIrc.TryParsePrivmsg(line, out string userId, out string userName, out string text, out bool isMod, out bool isSub))
                         {
@@ -197,6 +217,7 @@ public sealed class TwitchChat : IChatLink
             }
             finally
             {
+                Interlocked.Exchange(ref joinSentAt, 0);
                 lock (clientLock)
                 {
                     if (activeClient == client) activeClient = null;

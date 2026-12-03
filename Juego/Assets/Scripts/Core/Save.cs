@@ -94,6 +94,8 @@ namespace AdventurersGuild.Core
         public KingdomId Kingdom;         // version 51: chosen kingdom (KingdomId.None when missing)
         public string GuildName;          // version 51: guild name (Guild.DefaultGuildName when missing)
         public bool Hardcore;             // version 55: chosen at the founding (false when missing)
+        public bool StreamerMode;         // version 74: chosen at the founding (false when missing)
+        public double LastNpcArrivalHours; // version 74: missing: 0, so a guild with room gets its next NPC at once
         public Crest Crest;               // version 65: the guild's arms (from HallSeed when missing)
         public bool HallDoorClosed;       // version 65: false when missing
         public TutorialStep TutorialStep; // version 52: Boss tutorial step (Done for saves < 52)
@@ -264,6 +266,7 @@ namespace AdventurersGuild.Core
         public WeaponData OffHand; // null (and missing before version 4): empty
         public string ViewerId; // null (and missing in older saves): one of the guild's own NPCs
         public string ChatName; // missing before version 58: null (not renamed)
+        public int LookSeed;    // missing before version 73: 0 (the look from the user id or name)
         public List<string> Traits; // trait ids; missing before version 6: given from the user id or name (Guild.EnsureTraits)
         public int? Tent;           // their pitch in the camp; missing before version 7: given one on loading
         public List<StockData> Pack; // resources they carry; missing before version 8: none
@@ -507,7 +510,10 @@ namespace AdventurersGuild.Core
         // 71: the rival guild (SaveData.Rival) and board stakes (MissionData.Stake); older saves meet their rival at the next dawn,
         //     starting from our reputation, and have no stakes.
         // 72: adventurer happiness (AdventurerData.Happiness); older saves: StartHappiness minus 15 per grudge (OldSaveHappiness).
-        public const int Version = 72;
+        // 73: a viewer's rolled look (AdventurerData.LookSeed, !estilo); older saves: 0, the look they always had.
+        // 74: streamer games (SaveData.StreamerMode) and paced NPC arrivals (SaveData.LastNpcArrivalHours); older saves: a normal
+        //     game whose next NPC comes at once if there is room. Guilds above the new place limit keep everyone; no one new comes.
+        public const int Version = 74;
         const int OldDisplayCaseMaxLevel = 3;
         // A save from before happiness: each grudge already cost what a snub costs now. Never below 1, so nobody leaves on load.
         public static int OldSaveHappiness(int grudges) => Math.Max(1, Guild.StartHappiness + Guild.SnubHappiness * Math.Max(0, grudges));
@@ -930,7 +936,7 @@ namespace AdventurersGuild.Core
                     Name = a.Name, Surname = a.Surname, Alias = a.Alias, Met = a.Met, RealNameKnown = a.RealNameKnown, Gender = a.Gender, Class = a.Class, Rank = a.Rank, Level = a.Level, Experience = a.Experience,
                     JobExperience = (int[])a.jobExperience.Clone(), MainJobs = (int[])a.mainJobLevels.Clone(), MainJobExperience = (int[])a.mainJobExperience.Clone(), ClassPending = a.ClassPending, InjuredUntilDay = a.InjuredUntilDay,
                     AscensionCooldown = a.AscensionCooldown, Grudges = a.Grudges, Happiness = a.Happiness, BossRelation = a.BossRelation, Copper = a.Copper, Gear = a.Gear,
-                    Weapon = Of(a.MainHand), OffHand = Of(a.OffHand), ViewerId = a.ViewerId, ChatName = a.ChatName, SkillPicks = a.SkillPicks == null ? null : new List<string>(a.SkillPicks),
+                    Weapon = Of(a.MainHand), OffHand = Of(a.OffHand), ViewerId = a.ViewerId, ChatName = a.ChatName, LookSeed = a.LookSeed, SkillPicks = a.SkillPicks == null ? null : new List<string>(a.SkillPicks),
                     Armour = a.Armour.Select(Of).ToList(),
                     Traits = a.Traits == null ? null : new List<string>(a.Traits), Tent = a.Tent, Pack = Of(a.Pack),
                     Hunger = a.Hunger, Thirst = a.Thirst, Bread = a.Bread, Water = a.Water, EmptyCanteens = a.EmptyCanteens, Wheat = a.Wheat, Social = a.Social,
@@ -981,7 +987,7 @@ namespace AdventurersGuild.Core
                 PlayerMainJobExperience = (int[])g.playerMainJobExperience.Clone(),
                 PlayerSkillPicks = new List<string>(g.PlayerSkillPicks), PlayerPassives = g.PlayerPassives.Ranks(),
                 ClassPending = g.ClassPending, BossClass = g.BossClass,
-                Kingdom = g.Kingdom, GuildName = g.Name, Hardcore = g.Hardcore, Crest = g.Crest?.Clone(), HallDoorClosed = g.HallDoorClosed,
+                Kingdom = g.Kingdom, GuildName = g.Name, Hardcore = g.Hardcore, StreamerMode = g.StreamerMode, LastNpcArrivalHours = g.LastNpcArrivalHours, Crest = g.Crest?.Clone(), HallDoorClosed = g.HallDoorClosed,
                 TutorialStep = g.Tutorial.Step,
                 TutorialGoldGranted = g.Tutorial.GoldGranted,
                 TutorialBuildOpened = g.Tutorial.BuildModeOpened,
@@ -1126,7 +1132,7 @@ namespace AdventurersGuild.Core
                     AscensionCooldown = Math.Max(0, a.AscensionCooldown), Grudges = Math.Max(0, a.Grudges), Happiness = Math.Clamp(a.Happiness, 0, Guild.MaxHappiness),
                     BossRelation = Math.Clamp(a.BossRelation, -Guild.MaxBossRelation, Guild.MaxBossRelation), Copper = a.Copper, Gear = a.Gear,
                     MainHand = Of(a.Weapon), OffHand = Of(a.OffHand), ViewerId = a.ViewerId,
-                    ChatName = string.IsNullOrEmpty(a.ChatName) ? null : a.ChatName,
+                    ChatName = string.IsNullOrEmpty(a.ChatName) ? null : a.ChatName, LookSeed = a.LookSeed,
                     SkillPicks = a.SkillPicks == null ? null : SkillChoice.Clean(a.Class, a.SkillPicks),
                     Traits = a.Traits?.FindAll(id => !string.IsNullOrEmpty(id)), Tent = a.Tent >= 0 ? a.Tent : null,
                     Hunger = double.IsNaN(a.Hunger) ? NeedsTuning.Full : Math.Clamp(a.Hunger, 0, NeedsTuning.Full),
@@ -1346,6 +1352,8 @@ namespace AdventurersGuild.Core
             g.Kingdom = Enum.IsDefined(typeof(KingdomId), d.Kingdom) ? d.Kingdom : KingdomId.None;
             g.Name = Guild.NormalizeName(d.GuildName);
             g.Hardcore = d.Hardcore;
+            g.StreamerMode = d.StreamerMode;
+            g.LastNpcArrivalHours = double.IsNaN(d.LastNpcArrivalHours) || double.IsInfinity(d.LastNpcArrivalHours) ? 0 : d.LastNpcArrivalHours;
             g.Crest = d.Crest?.Clone().Normalize();
             g.HallDoorClosed = d.HallDoorClosed;
             g.DungeonsCompleted = Math.Max(0, d.DungeonsCompleted);

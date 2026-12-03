@@ -6,7 +6,8 @@ using Order = AdventurerNpc.Order;
 using State = AdventurerNpc.State;
 
 // Viewers play from the stream chat: each one summons a single adventurer carrying their name and commands it with
-// !invocar [clase], !mision and !grupo, and buy a plot, build on it and restyle it with !parcela and !estilo. Their adventurers are not autonomous:
+// !unirse (or !invocar) [clase], !mision and !grupo, buy a plot and build on it with !parcela, restyle the house with !fachada and
+// roll a new look with !estilo. Their adventurers are not autonomous:
 // they wait idle in the hall for the next command, at any hour (they never go home on their own; their rest is not shown).
 // No command to buy at the display cases: supplies do nothing for a viewer until crafting and needs exist.
 public partial class GuildBootstrap
@@ -15,12 +16,31 @@ public partial class GuildBootstrap
     public static IChatSource ChatSource;
     const float CommandCooldown = 3f; // seconds between one viewer's commands; faster ones are ignored silently
     const float BalloonSeconds = 8f;
-    const float ReplySeconds = 15f;
-    const int MaxVisibleReplies = 4;
+    const float LookCooldown = 10f; // seconds between one viewer's !estilo: each one rebuilds the whole figure
+    // The viewers' panel keeps the latest answers until newer ones push them out (the author: 15 s and 4 lines got lost).
+    const int MaxVisibleReplies = 8;
     const float TwitchFeedMargin = 10f;
-    const float TwitchFeedWidth = 420f;
-    const float TwitchFeedHeight = 160f;
-    const float TwitchFeedMaxHeightShare = 0.35f;
+    const float TwitchFeedWidth = 460f;
+    const float TwitchFeedHeight = 320f;
+    const float TwitchFeedMaxHeightShare = 0.45f;
+    const float GuideBaseWidth = 680f, GuideBodyFontSize = 20f, GuideTitleFontSize = 28f;
+    const string FeedTitle = "CHAT DE VIEWERS";
+    const string FeedEmpty = "Escribe !unirse [clase] para entrar al gremio";
+    // The F4 card the streamer shows on stream: the three steps of a viewer's first mission, then the extras.
+    // Moderator commands (!quitar, !renombrar, !globos) and !pedido are left out on purpose.
+    const string GuideTitle = "CÓMO JUGAR DESDE EL CHAT";
+    const string GuideText =
+        "<b>1. Entra al gremio:</b>  !unirse guerrero\n" +
+        "     Clases: guerrero, caballero, luchador, ladrón, tirador, hechicero, brujo, sanador\n" +
+        "<b>2. Pide una misión:</b>  !mision  —  si el Jefe dice que sí, sales de aventura\n" +
+        "<b>3. ¿Te dijo que no?</b>  Arma grupo con !grupo y vuelve a pedir\n\n" +
+        "<b>Extras</b>\n" +
+        "!globo hola  —  tu aventurero lo dice en un globo\n" +
+        "!estilo  —  aspecto nuevo al azar (hombre y mujer, uno y uno)\n" +
+        "!bolsa  —  cuánta plata tienes\n" +
+        "!parcela  —  comprar terreno     !fachada  —  cambiar tu casa";
+    bool showCommandGuide;
+    GUIStyle twitchFeedTitleStyle, guideTitleStyle, guideTextStyle;
     const float TwitchFeedToastOffset = 135f;
     const float TwitchFeedBgAlpha = 0.45f;
     const float TwitchFeedTextAlpha = 0.88f;
@@ -40,6 +60,7 @@ public partial class GuildBootstrap
     const string GuildFull = "el gremio está lleno de aventureros del chat: el Jefe necesita construir más mesas";
     readonly Dictionary<string, float> lastCommand = new Dictionary<string, float>();
     readonly Dictionary<string, float> lastBalloon = new Dictionary<string, float>();
+    readonly Dictionary<string, float> lastLook = new Dictionary<string, float>();
     readonly HashSet<string> bannedViewerIds = new HashSet<string>(System.StringComparer.OrdinalIgnoreCase);
     readonly List<(string userId, string name, AdventurerClass type, string note)> pendingSummons = new List<(string, string, AdventurerClass, string)>();
     readonly List<string> twitchVisibleReplies = new List<string>(MaxVisibleReplies);
@@ -114,6 +135,8 @@ public partial class GuildBootstrap
 
     void UpdateChat()
     {
+        var keys = Keyboard.current;
+        if (keys != null && keys.f4Key.wasPressedThisFrame) showCommandGuide = !showCommandGuide;
         if (ChatSource == null) return;
         while (ChatSource.TryRead(out var message)) OnChat(message.userId, message.userName, message.text);
         SummonPending();
@@ -141,11 +164,13 @@ public partial class GuildBootstrap
         var npc = System.Array.Find(FindObjectsByType<AdventurerNpc>(), n => n && !n.PlayerAvatar && n.Data.ViewerId == userId);
         if (command == ChatCommand.Summon) Summon(userId, name, argument, npc);
         else if (npc == null)
-            Reply(name, pendingSummons.Exists(p => p.userId == userId) ? "sigues en la cola de invocación" : "primero invoca a tu aventurero con !invocar [clase]");
+            Reply(name, pendingSummons.Exists(p => p.userId == userId) ? "sigues en la cola de invocación" : "primero entra al gremio con !unirse [clase]");
         else if (command == ChatCommand.Balloon) Balloon(userId, name, argument, npc);
         else if (command == ChatCommand.Plot) Reply(name, PlotCommand(npc.Data)); // paperwork at any time: nobody has to walk
         else if (command == ChatCommand.Style) Reply(name, StyleCommand(npc.Data));
-        else if (npc.Current is not (State.Idle or State.Home or State.ToHome or State.AskingPlot)) Reply(name, $"{npc.Data.ShownName} {Doing(npc)}: espera a que termine");
+        else if (command == ChatCommand.Purse) Reply(name, PurseCommand(npc.Data));
+        else if (npc.Current is not (State.Idle or State.Home or State.ToHome or State.AskingPlot or State.Gathering)) Reply(name, $"{npc.Data.ShownName} {Doing(npc)}: espera a que termine");
+        else if (command == ChatCommand.Look) Look(userId, name, npc);
         else if (command == ChatCommand.Request) Request(name, argument, npc);
         else
         {
@@ -326,6 +351,24 @@ public partial class GuildBootstrap
         if (clean != null) Log($"{npc.Data.ShownName} pide una mazmorra: «{clean}»", actor: npc.Data);
     }
 
+    // A new random look (body, face, hair, stance) until the viewer likes one; class, gender and everything else stay.
+    void Look(string userId, string name, AdventurerNpc npc)
+    {
+        if (lastLook.TryGetValue(userId, out float last) && Time.time - last < LookCooldown)
+        {
+            Reply(name, $"espera {Mathf.Max(1, Mathf.CeilToInt(LookCooldown - (Time.time - last)))} s para cambiar otra vez");
+            return;
+        }
+        lastLook[userId] = Time.time;
+        int seed;
+        do seed = rng.Next(); while (seed == 0 || seed == npc.Data.LookSeed);
+        npc.Data.LookSeed = seed;
+        npc.Data.Gender = npc.Data.Gender == Gender.Male ? Gender.Female : Gender.Male; // the author: one and one, so both are seen
+        npc.Restyle();
+        Save();
+        Reply(name, $"{npc.Data.ShownName} cambió de aspecto; usa !estilo otra vez si no te gusta");
+    }
+
     void Balloon(string userId, string name, string argument, AdventurerNpc npc)
     {
         if (!GameSettings.ViewerBalloons)
@@ -398,7 +441,7 @@ public partial class GuildBootstrap
             Say(Spawn(adventurer, onCircle: true), "arrival");
             Log($"{name} fue invocado desde el chat{TraitList(adventurer, " ({0})")}", actor: adventurer);
             string next = adventurer.ClassPending ? "Vas al Cristal de vocación a verificar tu clase; después usa" : "Usa";
-            Reply(name, $"llegaste al gremio: {DisplayText.Of(type)} de rango F, nivel 1{TraitList(adventurer, " ({0})")}. {next} !mision o !grupo{note}");
+            Reply(name, $"llegaste al gremio: {DisplayText.Of(type)} de rango F, nivel 1{TraitList(adventurer, " ({0})")}. {next} !mision o !grupo; !estilo cambia tu aspecto y !bolsa muestra tu dinero{note}");
             Save();
         }
     }
@@ -658,7 +701,7 @@ public partial class GuildBootstrap
 
         GUILayout.BeginArea(area, UiTheme.Window);
         GUILayout.Label("CHAT SIMULADO (F2: cerrar)", UiTheme.WindowTitle);
-        GUILayout.Label("Escribe «usuario: !comando», p. ej. «pepe: !invocar guerrero» (jefe/mod = moderador, sub = suscriptor).\nComandos: !invocar, !mision, !grupo, !pedido, !parcela, !estilo, !globo, !quitar, !renombrar, !globos", UiTheme.WindowSmall);
+        GUILayout.Label("Escribe «usuario: !comando», p. ej. «pepe: !unirse guerrero» (jefe/mod = moderador, sub = suscriptor).\nComandos: !unirse, !mision, !grupo, !pedido, !bolsa, !parcela, !fachada, !estilo, !globo, !quitar, !renombrar, !globos", UiTheme.WindowSmall);
         chatScroll = GUILayout.BeginScrollView(chatScroll, GUILayout.ExpandHeight(true));
         for (int i = Mathf.Max(0, chat.Lines.Count - 20); i < chat.Lines.Count; i++)
             GUILayout.Label(chat.Lines[i], UiTheme.WindowSmall);
@@ -684,7 +727,7 @@ public partial class GuildBootstrap
         twitchFeedStyleVersion = UiTheme.Version;
         twitchFeedStyle = new GUIStyle(GUI.skin.label)
         {
-            fontSize = UiTheme.SmallFontSize,
+            fontSize = UiTheme.BodyFontSize, // read on stream: the small size was too small
             wordWrap = true,
             richText = false,
             padding = new RectOffset(6, 6, 2, 2),
@@ -696,23 +739,17 @@ public partial class GuildBootstrap
         twitchFeedStyle.hover.textColor = textColor;
         twitchFeedStyle.active.textColor = textColor;
         twitchFeedStyle.focused.textColor = textColor;
+        twitchFeedTitleStyle = new GUIStyle(twitchFeedStyle) { fontStyle = FontStyle.Bold };
+        float s = UiTheme.Scale;
+        guideTitleStyle = new GUIStyle(UiTheme.WindowTitle) { fontSize = Mathf.RoundToInt(GuideTitleFontSize * s), alignment = TextAnchor.MiddleCenter };
+        guideTextStyle = new GUIStyle(UiTheme.WindowText) { fontSize = Mathf.RoundToInt(GuideBodyFontSize * s), wordWrap = true, richText = true };
     }
 
     void DrawTwitchReplyFeed()
     {
-        if (showPause || !(ChatSource is IChatLink link)) return;
+        // Only with a channel connected: offline the F2 test chat is the only one.
+        if (showPause || !(ChatSource is IChatLink link) || link.Status != TwitchStatus.Connected) return;
         var replies = link.RecentReplies;
-        if (replies.Count == 0) return;
-
-        float now = Time.unscaledTime;
-        int start = Mathf.Max(0, replies.Count - MaxVisibleReplies);
-        twitchVisibleReplies.Clear();
-        for (int i = start; i < replies.Count; i++)
-        {
-            if (now - replies[i].time < ReplySeconds)
-                twitchVisibleReplies.Add(replies[i].text);
-        }
-        if (twitchVisibleReplies.Count == 0) return;
 
         EnsureTwitchFeedStyle();
         float s = UiTheme.Scale;
@@ -720,10 +757,44 @@ public partial class GuildBootstrap
         float height = Mathf.Min(Mathf.Round(TwitchFeedHeight * s), Screen.height * TwitchFeedMaxHeightShare);
         float bottomOffset = TwitchFeedMargin + (logToasts.Count > 0 ? Mathf.Min(Mathf.Round(TwitchFeedToastOffset * s), Screen.height * 0.35f) : 0f);
         float y = Mathf.Max(TwitchFeedMargin, Screen.height - height - bottomOffset);
+
+        // Newest first, as many as fit: a long answer never pushes the title off the panel.
+        float room = height - twitchFeedTitleStyle.CalcHeight(new GUIContent(FeedTitle), width) - twitchFeedTitleStyle.margin.vertical;
+        twitchVisibleReplies.Clear();
+        for (int i = replies.Count - 1; i >= 0 && twitchVisibleReplies.Count < MaxVisibleReplies; i--)
+        {
+            float h = twitchFeedStyle.CalcHeight(new GUIContent(replies[i].text), width) + twitchFeedStyle.margin.vertical;
+            if (h > room) break;
+            room -= h;
+            twitchVisibleReplies.Insert(0, replies[i].text);
+        }
+        if (replies.Count == 0) twitchVisibleReplies.Add(FeedEmpty);
+
         GUILayout.BeginArea(new Rect(TwitchFeedMargin, y, width, height));
         GUILayout.FlexibleSpace();
+        GUILayout.Label(FeedTitle, twitchFeedTitleStyle);
         foreach (string line in twitchVisibleReplies)
             GUILayout.Label(line, twitchFeedStyle);
+        GUILayout.EndArea();
+    }
+
+    // F4: a big card with the chat commands, for the streamer to leave on screen while viewers join.
+    void DrawCommandGuide()
+    {
+        if (!showCommandGuide || showPause) return;
+        EnsureTwitchFeedStyle();
+        float s = UiTheme.Scale;
+        float width = Mathf.Min(Mathf.Round(GuideBaseWidth * s), Screen.width - 40f);
+        GUILayout.BeginArea(new Rect((Screen.width - width) * 0.5f, 20f, width, Screen.height - 40f));
+        GUILayout.FlexibleSpace();
+        GUILayout.BeginVertical(UiTheme.Window);
+        GUILayout.Label(GuideTitle, guideTitleStyle);
+        GUILayout.Space(Mathf.Round(8f * s));
+        GUILayout.Label(GuideText, guideTextStyle);
+        GUILayout.Space(Mathf.Round(6f * s));
+        GUILayout.Label("F4: cerrar", UiTheme.WindowSmall);
+        GUILayout.EndVertical();
+        GUILayout.FlexibleSpace();
         GUILayout.EndArea();
     }
 }

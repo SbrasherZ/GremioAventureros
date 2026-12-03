@@ -1480,21 +1480,7 @@ public partial class GuildBootstrap
         var h = guild.HomeOf(a);
         if (h == null)
         {
-            if (!HasTerritory() || territory.Plots.Count == 0)
-                return "no quedan parcelas libres: el poblado crece cuando llegan más habitantes";
-
-            Territory.Plot cheapest = null;
-            int cheapestPrice = int.MaxValue;
-            foreach (var p in territory.Plots)
-            {
-                if (guild.PlotTaken(p.PlanId) || guild.IsBusiness(p.PlanId)) continue;
-                int cp = guild.PriceFor(p.PriceFactor);
-                if (cheapest == null || cp < cheapestPrice || (cp == cheapestPrice && p.PlanId < cheapest.PlanId))
-                {
-                    cheapest = p;
-                    cheapestPrice = cp;
-                }
-            }
+            var cheapest = CheapestFreePlot(out int cheapestPrice);
             if (cheapest == null) return "no quedan parcelas libres: el poblado crece cuando llegan más habitantes";
 
             if (!(guild.PickPlotFor(a, OpenPlotChoices(), comfortably: false, includeResale: false) is int plotId))
@@ -1534,6 +1520,34 @@ public partial class GuildBootstrap
         return upgradeCost > 0
             ? $"pagaste {Currency.Format(upgradeCost)} y {Currency.Format(fee)} a los obreros para mejorar tu casa a {StageName(next)}: estará lista en un día"
             : $"pagaste {Currency.Format(fee)} a los obreros por {StageName(next)} en la parcela {h.Plot + 1}{DistrictSuffix(h.Plot)}: estará lista en 8 horas";
+    }
+
+    Territory.Plot CheapestFreePlot(out int price)
+    {
+        Territory.Plot cheapest = null;
+        price = int.MaxValue;
+        if (!HasTerritory()) return null;
+        foreach (var p in territory.Plots)
+        {
+            if (guild.PlotTaken(p.PlanId) || guild.IsBusiness(p.PlanId)) continue;
+            int cp = guild.PriceFor(p.PriceFactor);
+            if (cheapest == null || cp < price || (cp == price && p.PlanId < cheapest.PlanId))
+            {
+                cheapest = p;
+                price = cp;
+            }
+        }
+        return cheapest;
+    }
+
+    // !bolsa: the viewer's money and what it is for (a plot, or the next stage of the house).
+    string PurseCommand(Adventurer a)
+    {
+        string text = $"{a.ShownName} tiene {Currency.Format(a.Copper)}";
+        if (guild.HomeOf(a) != null) return $"{text}; {HomeStatus(a)}";
+        var cheapest = CheapestFreePlot(out int price);
+        return cheapest == null ? $"{text}; no quedan parcelas libres"
+            : $"{text}; la parcela más barata cuesta {Currency.Format(price)} ({DisplayText.Of(cheapest.District)}), cómprala con !parcela";
     }
 
     int NextHomeSeed(int current)

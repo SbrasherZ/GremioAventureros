@@ -70,6 +70,10 @@ namespace AdventurersGuild.Core.Tests
                     StringAssert.StartsWith(expectedNickPrefix, nickLine);
                     Assert.AreEqual(expectedNickPrefix.Length + 5, nickLine.Length, "expected 5-digit anonymous suffix");
 
+                    // Connected only once Twitch confirms the channel with a ROOMSTATE; a JOIN alone proves nothing.
+                    Thread.Sleep(PollSleepMs * 10);
+                    Assert.AreEqual(TwitchStatus.Connecting, chat.Status, "status must wait for the ROOMSTATE");
+                    writer.WriteLine("@emote-only=0;followers-only=-1;r9k=0;room-id=1;slow=0;subs-only=0 :tmi.twitch.tv ROOMSTATE #canal");
                     Assert.IsTrue(WaitUntil(() => chat.Status == TwitchStatus.Connected, TimeoutMs), "status did not reach Connected");
 
                     // Server PING must get a matching PONG.

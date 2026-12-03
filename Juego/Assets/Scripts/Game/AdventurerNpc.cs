@@ -53,6 +53,7 @@ public class AdventurerNpc : MonoBehaviour
     public const float EscortDistance = 2.5f;
     public const float EscortCatchUpDistance = 8f;
     public const float GatherChance = 0.15f;
+    const float ViewerSquareChance = 0.3f; // a viewer's adventurer, each time its hall rest ends
     public const float TrainChance = 0.15f;
     public const float FairTendChance = 0.5f;
     public const float PrayChance = 0.1f;
@@ -250,6 +251,9 @@ public class AdventurerNpc : MonoBehaviour
             Data.Armour.CopyTo(dressed, 0);
         }
     }
+
+    // A viewer's !estilo: the figure again, from the adventurer's new look seed.
+    public void Restyle() => RebuildFigure();
 
     void RebuildFigure()
     {
@@ -1056,7 +1060,13 @@ public class AdventurerNpc : MonoBehaviour
                 if (Data.Hunger < NeedsTuning.EatBelow && Data.Bread <= 0)
                     guild?.TryBuyBreadForNpc(Data);
                 if (TryStartCookTrip()) return;
-                if (IsViewer) { ResetIdleWait(); return; } // waits in the hall for its viewer's next command, looking for food and water now and then
+                if (IsViewer)
+                {
+                    // Waits for its viewer's next command in the hall or chatting on the square, where the stream sees it; never further.
+                    if (CanGatherNow() && Random.value < ViewerSquareChance && TryStartGathering(squareOnly: true)) return;
+                    ResetIdleWait();
+                    return;
+                }
                 bool canOutingIdle = !justStrolled && !justGathered && guild != null && !IsViewer
                     && !guild.IsPreparedForOuting(Data) && !guild.GoesToBed(this);
                 float fairChance = FairTendChanceOverride ?? FairTendChance;
@@ -1677,7 +1687,7 @@ public class AdventurerNpc : MonoBehaviour
         return true;
     }
 
-    bool TryStartGathering()
+    bool TryStartGathering(bool squareOnly = false)
     {
         var g = guild?.Guild;
         if (g == null) return false;
@@ -1692,6 +1702,7 @@ public class AdventurerNpc : MonoBehaviour
             if (group.Venue == GatherVenue.Training || HasFixedSpot(group.Venue)) continue;
             nonTrainingGroups++;
             if (group.Venue == GatherVenue.Park) anyParkGroup = true;
+            if (squareOnly && group.Venue == GatherVenue.Park) continue;
             if (group.Members.Count >= GatherMaxSize) continue;
             bool hasRival = false, hasPartner = false, hasFriend = false;
             foreach (var member in group.Members)
@@ -1716,7 +1727,7 @@ public class AdventurerNpc : MonoBehaviour
             int maxGroups = GatherMaxGroups + Guild.ParkGatherGroups * g.FinishedSiteCount(GuildSiteKind.Park);
             if (nonTrainingGroups >= maxGroups) return false;
             var parkCenters = guild != null ? guild.FinishedParkCenters() : null;
-            bool hasParks = parkCenters != null && parkCenters.Count > 0;
+            bool hasParks = !squareOnly && parkCenters != null && parkCenters.Count > 0;
             bool tryParkFirst = hasParks && (Random.value < GatherParkChance || (nonTrainingGroups > 0 && !anyParkGroup));
             Vector3 center;
             bool inPark = false;

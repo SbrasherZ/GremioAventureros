@@ -162,6 +162,38 @@ namespace AdventurersGuild.Core
         }
 
         /// <summary>
+        /// Matches the ROOMSTATE Twitch sends right after a JOIN to an existing channel (needs the twitch.tv/commands
+        /// capability). A channel that does not exist gets no answer at all, so this is the only sign the JOIN worked.
+        /// </summary>
+        public static bool IsRoomState(string line, string channel)
+        {
+            if (string.IsNullOrEmpty(line) || string.IsNullOrEmpty(channel)) return false;
+            string raw = line.TrimEnd('\r', '\n');
+            if (raw.Length == 0 || raw.Length > MaxLineLength) return false;
+
+            int pos = 0;
+            if (raw[pos] == '@' || raw[pos] == ':')
+            {
+                int space = raw.IndexOf(' ', pos + 1);
+                if (space < 0) return false;
+                pos = SkipSpaces(raw, space + 1);
+                if (pos < raw.Length && raw[pos] == ':')
+                {
+                    space = raw.IndexOf(' ', pos + 1);
+                    if (space < 0) return false;
+                    pos = SkipSpaces(raw, space + 1);
+                }
+            }
+            int end = raw.IndexOf(' ', pos);
+            if (end < 0 || !EqualsSlice(raw, pos, end - pos, "ROOMSTATE")) return false;
+            pos = SkipSpaces(raw, end + 1);
+            if (pos >= raw.Length || raw[pos] != '#') return false;
+            end = raw.IndexOf(' ', pos);
+            string target = raw.Substring(pos + 1, (end < 0 ? raw.Length : end) - pos - 1);
+            return string.Equals(target, channel, StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// <summary>
         /// Normalizes a Twitch channel input: trims, strips a twitch.tv URL prefix and a leading '#',
         /// lower-cases, and validates 3-25 ASCII letters, digits or underscores. Returns null if invalid.
         /// </summary>

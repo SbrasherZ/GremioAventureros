@@ -30,7 +30,7 @@ public partial class GuildBootstrap
     static void ResetMainMenuState()
     {
         MainMenuShown = false;
-        NewGameAsAdventurer = false;
+        NewGameAsAdventurer = NewGameAsStreamer = false;
         SkipTutorialForTest = false;
     }
 
@@ -152,7 +152,7 @@ public partial class GuildBootstrap
         if (!showMainMenu) return false;
         if (keyboard.escapeKey.wasPressedThisFrame && pausePage != PausePage.Main)
         {
-            if (pausePage == PausePage.ConfirmNewGame) NewGameAsAdventurer = false;
+            if (pausePage == PausePage.ConfirmNewGame) NewGameAsAdventurer = NewGameAsStreamer = false;
             pausePage = PausePage.Main;
         }
         return true;
@@ -213,6 +213,10 @@ public partial class GuildBootstrap
             StartNewGameFromMenu(adventurer: false);
 
         GUILayout.Space(gap);
+        if (GUILayout.Button("Nueva partida (Streamer)", UiTheme.Button, GUILayout.Height(btnH)))
+            StartNewGameFromMenu(adventurer: false, streamer: true);
+
+        GUILayout.Space(gap);
         if (GUILayout.Button("Nueva partida (Aventurero)", UiTheme.Button, GUILayout.Height(btnH)))
             StartNewGameFromMenu(adventurer: true);
 
@@ -250,9 +254,10 @@ public partial class GuildBootstrap
     }
 
     // The chosen role is read when the character is confirmed (BecomeAdventurer); the creator opens right away, after the overwrite warning if there is a save.
-    void StartNewGameFromMenu(bool adventurer)
+    void StartNewGameFromMenu(bool adventurer, bool streamer = false)
     {
         NewGameAsAdventurer = adventurer;
+        NewGameAsStreamer = streamer;
         if (loadedFromSave) pausePage = PausePage.ConfirmNewGame;
         else OpenCreator(fromPause: false);
     }
@@ -301,7 +306,7 @@ public partial class GuildBootstrap
         GUILayout.Space(gap);
         if (UiTheme.FitButton("No", UiTheme.Button, btnH))
         {
-            NewGameAsAdventurer = false;
+            NewGameAsAdventurer = NewGameAsStreamer = false;
             pausePage = PausePage.Main;
         }
         GUILayout.EndHorizontal();

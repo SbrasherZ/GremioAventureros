@@ -169,7 +169,7 @@ public partial class GuildBootstrap
         if (grantedGold)
         {
             Log($"La Corona entregó {Currency.Format(Guild.StartingCopper)} como capital inicial del gremio", LogTab.Town);
-            ShowFloatingNote($"Tutorial saltado. Recibiste {Currency.Format(Guild.StartingCopper)} y los aventureros ya empiezan a llegar.");
+            ShowFloatingNote($"Tutorial saltado. Recibiste {Currency.Format(Guild.StartingCopper)} y " + (guild.StreamerMode ? "tus viewers ya pueden entrar con !unirse." : "los aventureros ya empiezan a llegar."));
         }
         SummonUpToCapacity();
         if (TutorialOverlaysClear)
@@ -459,6 +459,16 @@ public partial class GuildBootstrap
                 {
                     $"Ya conocés tu oficina y cómo amueblar el salón. Solo te falta el fondo inicial para poner en marcha «{guildName}».",
                     $"La Corona me encargó entregarte 5 de plata ({Currency.Format(Guild.StartingCopper)}) para la caja del gremio. Administralos bien: sirven para mejoras, recepcionistas y lo que les compres a los aventureros. Tus cosas las pagás con tu propia plata, que ves en el inventario (Tab).",
+                };
+
+            case TutorialStep.NpcTutorial when guild != null && guild.StreamerMode: // author, 2026-12-03: the streamer's own step 6
+                return new[]
+                {
+                    "¡Escuchá! El círculo se activó, pero este gremio no se llena con desconocidos: se llena con la gente de tu mundo que te está mirando.",
+                    "Conectá tu canal en Pausa → Opciones → Twitch o Kick. Ellos entran escribiendo !unirse y una clase, por ejemplo «!unirse guerrero».",
+                    "Apretá F4 para mostrarles los comandos. Lo que el gremio les responde sale en el panel de abajo a la izquierda.",
+                    "¿Pocos viewers? Vení al círculo de invocación y apretá E para traer un reencarnado. Las mesas y el rango del gremio dan más lugar.",
+                    "Para las mazmorras arman grupo frente al mostrador y esperan tu permiso: acercate al mostrador y apretá E para aprobar o rechazar. ¡Éxitos con tu gremio, Jefe!",
                 };
 
             case TutorialStep.NpcTutorial:

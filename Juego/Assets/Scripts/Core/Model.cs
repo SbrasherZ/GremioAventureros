@@ -56,6 +56,7 @@ namespace AdventurersGuild.Core
         public string ViewerId; // the stream viewer who summoned and commands it (chat user id); null for the guild's own NPCs
         public List<string> SkillPicks; // skills an old save had already given (SkillChoice.AutoPicks); null: none
         public string ChatName; // original chat name when renamed by moderation; null unless renamed
+        public int LookSeed; // the look its viewer rolled with !estilo; 0: from ViewerId or Name
         public List<string> Traits; // personality trait ids from the narrative data (Guild.TraitsOf); null until given one
         public int? Tent; // presentation only: their pitch in the camp (the Game layer gives it); here so it saves with them
         // Resources they brought back and the guild did not buy (resource id -> units); the merchant takes them at dawn.

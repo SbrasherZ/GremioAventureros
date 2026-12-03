@@ -781,7 +781,7 @@ public partial class GuildBootstrap
             SetViewerBalloons);
 
         GUILayout.Space(rowGap);
-        DrawOptionsToggleRow("Quién puede invocar (!invocar)", !GameSettings.SummonSubscribersOnly, "Todos", "Suscriptores", accentHex, optH,
+        DrawOptionsToggleRow("Quién puede unirse (!unirse)", !GameSettings.SummonSubscribersOnly, "Todos", "Suscriptores", accentHex, optH,
             everyone => GameSettings.SummonSubscribersOnly = !everyone);
         UiTheme.Note("Los moderadores y el streamer siempre pueden invocar", UiTheme.WindowText);
 
@@ -828,7 +828,7 @@ public partial class GuildBootstrap
         if (!(ChatSource is IChatLink link)) return "Desconectado";
         return link.Status switch
         {
-            TwitchStatus.Connected => $"Conectado a {link.Platform}: {link.Channel}",
+            TwitchStatus.Connected => $"Conectado a {link.Platform}: {link.Channel} (F4: comandos para mostrar)",
             TwitchStatus.Connecting => "Conectando...",
             TwitchStatus.Error => string.IsNullOrEmpty(link.LastError) ? "Error" : $"Error: {link.LastError}",
             _ => "Desconectado",

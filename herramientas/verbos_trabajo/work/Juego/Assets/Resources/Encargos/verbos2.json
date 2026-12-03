@@ -1,0 +1,320 @@
+{
+  "Errands": [
+    {
+      "Id": "defensa_molino",
+      "Type": "hunt",
+      "Ranks": "F",
+      "Night": true,
+      "Signers": [
+        "molinero_tomas"
+      ],
+      "Needs": [
+        "mill"
+      ],
+      "Distances": [
+        "near",
+        "medium"
+      ],
+      "Pay": 1.3,
+      "Enemies": [
+        {
+          "Species": "goblin",
+          "At": "patrol",
+          "Min": 2,
+          "Max": 3
+        }
+      ],
+      "Goals": [
+        {
+          "Do": "defend",
+          "Min": 2,
+          "Max": 3
+        }
+      ],
+      "Titles": [
+        "Defensa del {@mill} al caer la tarde",
+        "Goblins contra el portón de {@zone}",
+        "Cuidar el {@mill} hasta el alba"
+      ],
+      "Bodies": [
+        "Los goblins esperan a que baje la luz para quemar el {@mill}. Acérquense al portón, preparen la defensa y rechacen las oleadas antes de que lo echen abajo.",
+        "No puedo dejar que destrocen la molienda de {@zone}. Colóquense en el portón y aguanten cada ataque que salga del pasto alto.",
+        "Si el portón del {@mill} cae, perdemos el grano de la temporada. En cuanto estén listos, inicien la defensa y no dejen que golpeen la madera."
+      ]
+    },
+    {
+      "Id": "defensa_aprisco",
+      "Type": "hunt",
+      "Ranks": "F",
+      "Night": false,
+      "Signers": [
+        "familia_ortiz"
+      ],
+      "Needs": [
+        "farm",
+        "clearing"
+      ],
+      "Distances": [
+        "near",
+        "medium"
+      ],
+      "Pay": 1.2,
+      "Enemies": [
+        {
+          "Species": "wolf",
+          "At": "patrol",
+          "Min": 2,
+          "Max": 4
+        }
+      ],
+      "Goals": [
+        {
+          "Do": "defend",
+          "Min": 2,
+          "Max": 4
+        }
+      ],
+      "Titles": [
+        "Lobos contra el aprisco de {@zone}",
+        "Defender las {@farm}",
+        "Cuidar el portón del rebaño"
+      ],
+      "Bodies": [
+        "Una manada grande ronda las {@farm} buscando abrir el aprisco. Vayan al portón de madera, inicien la defensa cuando estén listos y rechacen a los lobos.",
+        "El portón del corral en {@zone} no aguanta otra embestida. Quédenle cerca y espanten cada oleada antes de que rompan las tablas.",
+        "Las ovejas están encerradas en el {@clearing}, pero los lobos ya tantean la entrada. Defiendan el portón hasta que se cansen y se retiren."
+      ]
+    },
+    {
+      "Id": "escolta_granjas",
+      "Type": "recover",
+      "Ranks": "F",
+      "Night": false,
+      "Signers": [
+        "mercader_bren"
+      ],
+      "Needs": [
+        "path",
+        "farm"
+      ],
+      "Distances": [
+        "medium",
+        "far"
+      ],
+      "Pay": 1.3,
+      "Enemies": [
+        {
+          "Species": "bandit",
+          "At": "patrol",
+          "Min": 2,
+          "Max": 3
+        }
+      ],
+      "Goals": [
+        {
+          "Do": "escort",
+          "Min": 1,
+          "Max": 1
+        }
+      ],
+      "Titles": [
+        "Escolta hasta las {@farm}",
+        "Carreta por el {@path}",
+        "Llevar al mercader a {@zone}"
+      ],
+      "Bodies": [
+        "Tengo que llevar la carreta de mano hasta las {@farm} del otro lado de {@zone}, pero no doy dos pasos solo. No se alejen mucho que camino con ustedes.",
+        "El {@path} está bravo y mi carro pesa lo suyo. Si me cubren hasta el destino y despejan cualquier emboscada, la paga es suya.",
+        "Necesito llegar con la carga entera a las granjas lejanas de {@zone}. Cuando vean peligro deténganme, que si me alcanzan no llego."
+      ]
+    },
+    {
+      "Id": "escolta_herbolaria",
+      "Type": "gather",
+      "Ranks": "F",
+      "Night": false,
+      "Signers": [
+        "herbolaria_marta"
+      ],
+      "Needs": [
+        "river",
+        "herbs"
+      ],
+      "Distances": [
+        "near",
+        "medium"
+      ],
+      "Pay": 1.2,
+      "Enemies": [
+        {
+          "Species": "wolf",
+          "At": "patrol",
+          "Min": 2,
+          "Max": 3
+        }
+      ],
+      "Goals": [
+        {
+          "Do": "escort",
+          "Min": 1,
+          "Max": 1
+        }
+      ],
+      "Titles": [
+        "Escolta hasta el {@river}",
+        "Acompañar a la herbolaria por {@zone}",
+        "La carreta de frascos al río"
+      ],
+      "Bodies": [
+        "Voy cargando el carro de hierbas y frascos hasta la ribera del {@river}. Acompáñenme de cerca por {@zone} y espanten si aparece algo.",
+        "Solo necesito escolta hasta el otro extremo de {@zone}, cerca del {@river}. Camino con ustedes mientras no queden muy lejos ni haya fieras cerca.",
+        "Andan animales inquietos junto al {@river}. Lleven el paso conmigo hasta el punto de entrega y vuelvan con la paga completa."
+      ]
+    },
+    {
+      "Id": "investigar_ovejas",
+      "Type": "gather",
+      "Ranks": "F",
+      "Night": false,
+      "Signers": [
+        "familia_ortiz",
+        "guardia_pueblo"
+      ],
+      "Needs": [
+        "farm",
+        "clearing"
+      ],
+      "Distances": [
+        "near",
+        "medium"
+      ],
+      "Pay": 1.25,
+      "Enemies": [
+        {
+          "Species": "bandit",
+          "At": "camp",
+          "Min": 1,
+          "Max": 2
+        }
+      ],
+      "Goals": [
+        {
+          "Do": "investigate",
+          "Min": 3,
+          "Max": 4
+        }
+      ],
+      "Suspects": [
+        {
+          "Id": "lobos",
+          "Name": "Los lobos",
+          "Clues": [
+            "Mechones de lana enganchados bien abajo entre espinos y garras hondas en el barro.",
+            "Rastros de cuatro patas arrastrando algo pesado directo hacia el monte.",
+            "Huesos mordidos hasta el tuétano y ningún hierro ni nudo de soga cerca.",
+            "Pelambre gris enganchada en las astillas de la cerca vieja del claro."
+          ]
+        },
+        {
+          "Id": "bandidos",
+          "Name": "Los bandidos",
+          "Clues": [
+            "Pisadas de botas con tachas de hierro saliendo juntas rumbo al monte.",
+            "Un retazo de capa sucia y una hebilla rota junto al portillo abierto.",
+            "Cuerda cortada a cuchillo y una hacha mellada tirada entre los yuyos.",
+            "Restos de fogón frío y huesos asados con filo de navaja en el claro."
+          ]
+        },
+        {
+          "Id": "hijo_molinero",
+          "Name": "El hijo del molinero",
+          "Clues": [
+            "Huellas de alpargatas chicas manchadas de harina fresca junto al corral.",
+            "Un trozo de arpillera con el sello del molino enganchado en una estaca.",
+            "La tranquera abierta sin forzar el pasador y granos de trigo caídos por el sendero.",
+            "Una herramienta de carpintero con marcas de harina abandonada a las corridas."
+          ]
+        }
+      ],
+      "Titles": [
+        "¿Quién roba las ovejas de {@zone}?",
+        "Robo nocturno en las {@farm}",
+        "Pistas del rebaño perdido"
+      ],
+      "Bodies": [
+        "Cada semana falta una oveja en las {@farm} y todos señalan a alguien distinto. Revisen las pistas por {@zone} y dígannos quién fue.",
+        "Antes de culpar a nadie en {@zone}, necesitamos pruebas claras. Examinen lo que quedó tirado y señalen al responsable.",
+        "El ganado desaparece sin ruido en las {@farm}. Junten todas las pistas del {@clearing} y resuelvan de una vez quién se las lleva."
+      ]
+    },
+    {
+      "Id": "investigar_pozo",
+      "Type": "recover",
+      "Ranks": "F",
+      "Night": false,
+      "Signers": [
+        "guardia_pueblo",
+        "herbolaria_marta"
+      ],
+      "Needs": [
+        "path",
+        "clearing"
+      ],
+      "Distances": [
+        "near",
+        "medium"
+      ],
+      "Pay": 1.25,
+      "Enemies": [],
+      "Goals": [
+        {
+          "Do": "investigate",
+          "Min": 3,
+          "Max": 4
+        }
+      ],
+      "Suspects": [
+        {
+          "Id": "goblins",
+          "Name": "Goblins del claro",
+          "Clues": [
+            "Pisadas cortas de pies descalzos con dedos torcidos alrededor de los matorrales.",
+            "Frascos de barro mal tapados con restos de hongos podridos y grasa rancia.",
+            "Trozos de cuero mal cosido con hedor a pantano junto al camino.",
+            "Muescas de cuchilla tosca y huesos de rata atados con hilo crudo."
+          ]
+        },
+        {
+          "Id": "curandero",
+          "Name": "El curandero forastero",
+          "Clues": [
+            "Polvo verdoso de hierba amarga molida en mortero fino, difícil de hallar en la zona.",
+            "Un retazo de lienzo teñido con tintura de botica escondido entre ramas secas.",
+            "Huellas de bota limpia que rodearon el claro sin pisar el lodo hondo.",
+            "Un frasco de vidrio partido que todavía huele a belladona hervida."
+          ]
+        },
+        {
+          "Id": "capataz",
+          "Name": "El capataz despedido",
+          "Clues": [
+            "Botas pesadas de cuero gastado con el tacón izquierdo partido al medio.",
+            "Un hacha de obra mellada tirada lejos del camino principal para no ser vista.",
+            "Un paño engrasado de los que se usan para limpiar carretas en las granjas.",
+            "Anotaciones tachadas con carbón sobre los turnos de guardia en el sendero."
+          ]
+        }
+      ],
+      "Titles": [
+        "¿Quién envenenó el pozo de {@zone}?",
+        "Agua turbia junto al {@path}",
+        "Indicios de sabotaje en {@zone}"
+      ],
+      "Bodies": [
+        "El agua del pozo amargó de golpe y nadie se atreve a beber en {@zone}. Busquen las pistas sueltas por el monte y señalen al culpable.",
+        "Alguien echó algo al pozo cerca del {@path}. Examinen cada rastro antes de acusar y averigüen quién lo hizo.",
+        "La gente teme otro ataque en el {@clearing}. Recorran la zona, junten todas las pistas y díganle a la guardia quién estuvo detrás."
+      ]
+    }
+  ]
+}
