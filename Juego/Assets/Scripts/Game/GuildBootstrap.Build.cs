@@ -648,6 +648,8 @@ public partial class GuildBootstrap
 
         Place(selected, ghost.transform.position, ghost.transform.rotation, ghostSeed);
         Log($"Construido: {NameOf(selected)}");
+        if (entry.building == null && Furniture.IsOutdoor(entry.model))
+            guild.News.Add(guild.Day, NewsKind.NewPiece, ("X", NameOf(selected)));
         ghostSeed = rng.Next(); // the next one is another variant
         Select(selected);
         if (entry.building != null) SummonUpToCapacity();

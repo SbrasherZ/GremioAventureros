@@ -29,6 +29,7 @@ public partial class GuildBootstrap
         foreach (var n in guild.RivalInbox)
         {
             string text = RivalNewsText(n, rival);
+            guild.News.Hear(n, rival.Name, guild.Day);
             Log(text, LogTab.Adventures);
             if (n.Kind == RivalNewsKind.RivalRose) continue; // news of the road, not a letter
             bool fromBoss = n.Kind == RivalNewsKind.DuelChallenge || n.Kind == RivalNewsKind.RaceChallenge;

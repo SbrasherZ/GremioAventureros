@@ -157,6 +157,7 @@ namespace AdventurersGuild.Core
             if (Day > 1 && !AdventurerMode) BossCopper += dawn.BossSalary = BossSalary;
             if (rng != null) UpdateRival(name, keep);
             ExpireContracts(dawn, keep);
+            News.Dawn(Day, dawn.Expired, Commission);
             PostContracts(dawn, rng, name, gatherName, posted);
             UpdateCrownOrder(dawn, new Random(SaveFormat.StableHash($"{Seed}/order/{Day}"))); // own stream, like the weather: never shifts the shared rolls
             WeatherToday = WeatherRules.Roll(Season, WeatherRng());
@@ -174,6 +175,7 @@ namespace AdventurersGuild.Core
         public const int NightJobs = 1, NightDungeons = 2;
         public const double NightDifficulty = 1.25, NightReward = 1.5;
         public const int ContractDays = 2;               // a contract stays the day it is posted and the next one
+        public readonly GuildNews News = new GuildNews(); // hall talk (Rumours.cs); not saved
         public const int ExpiredContractReputation = -1; // per contract that expires unfinished
         public const int TornContractReputation = ExpiredContractReputation; // per contract torn off the board
         // Absolute rank weights on the public board (F..S); rank S never appears on the public board (it goes to the Boss's office board, not built yet).

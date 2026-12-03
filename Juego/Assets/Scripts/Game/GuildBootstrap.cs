@@ -710,6 +710,7 @@ public partial class GuildBootstrap : MonoBehaviour
         UpdateTradeRequest();
         SyncCounterQueuePositions();
         UpdateChat();
+        TickRumours();
         AdvanceViewerNotice();
         UpdateLight();
         RefreshBoards();
@@ -2389,6 +2390,7 @@ public partial class GuildBootstrap : MonoBehaviour
     {
         var m = r.Mission;
         bool success = r.Outcome.Result == MissionResult.Success;
+        guild.News.Hear(r, guild.Day);
         if (m.Personal)
         {
             string personalStory = success ? null

@@ -353,11 +353,12 @@ namespace AdventurersGuild.Core
 
         // A short line an adventurer says in the hall: one of their traits' lines for the moment, or anyone's.
         // Moments: "board", "good", "bad", "rejected", "arrival", "ascension". Null if nothing fits.
-        public string Chatter(IList<string> traits, string moment, Random rng, IReadOnlyDictionary<string, string> slots = null)
+        // exclude: filled lines already said (a rumour round), never picked again.
+        public string Chatter(IList<string> traits, string moment, Random rng, IReadOnlyDictionary<string, string> slots = null, ICollection<string> exclude = null)
         {
             slots ??= new Dictionary<string, string>();
             var lines = data.Chatter.FindAll(c => c.Moment == moment && (c.Trait == null || (traits != null && traits.Contains(c.Trait)))
-                && Fill(c.Text, slots) != null);
+                && Fill(c.Text, slots) is string filled && (exclude == null || !exclude.Contains(filled)));
             var own = lines.FindAll(c => c.Trait != null);
             var pool = own.Count > 0 && (own.Count == lines.Count || rng.NextDouble() < 0.75) ? own : lines;
             return pool.Count == 0 ? null : Fill(pool[rng.Next(pool.Count)].Text, slots);
