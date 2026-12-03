@@ -18,7 +18,7 @@ public partial class GuildBootstrap
 
     readonly Queue<MessengerLetter> messengerLetters = new Queue<MessengerLetter>();
     MessengerLetter? currentLetter;
-    float currentLetterUntil;
+    float currentLetterLeft;
     bool showKingdomSheet;
 
     // Drained every frame: news come at dawn and when a party settles a race.
@@ -89,7 +89,7 @@ public partial class GuildBootstrap
 
     static string RivalDeedText(RivalDeed d)
     {
-        string date = $"{CalendarRules.DayOfMonth(d.Day)} de {DisplayText.Of(CalendarRules.SeasonOf(d.Day))}";
+        string date = DisplayText.Date(d.Day);
         return d.Kind switch
         {
             RivalDeedKind.Dungeon => $"{date}: limpiaron {Mid(d.Name)} (rango {d.Rank})",
@@ -104,15 +104,23 @@ public partial class GuildBootstrap
         name != null && (name.StartsWith("La ") || name.StartsWith("El ") || name.StartsWith("Las ") || name.StartsWith("Los "))
             ? char.ToLowerInvariant(name[0]) + name.Substring(1) : name;
 
+    // Any window or note in the middle of the screen hides the letter, which waits (its seconds only run while it shows),
+    // so it never lies on top of another paper (author, 2026-12-03).
+    bool MessengerLetterHidden =>
+        showPause || showMainMenu || showCreator || showKingdomMenu || showInventoryMenu || ReturnSummaryOpen || MapOpen
+        || counterMode || showPartyNote || showPlotNote || showTradeNote || showBossMenu || showStorageMenu || showShowcaseMenu
+        || openShop != null || showContractsMenu || showClassMenu || TutorialDialogueShown;
+
     void DrawMessengerLetter()
     {
-        if (currentLetter == null || Time.unscaledTime >= currentLetterUntil)
+        if (currentLetter == null || currentLetterLeft <= 0f)
         {
             currentLetter = messengerLetters.Count > 0 ? messengerLetters.Dequeue() : (MessengerLetter?)null;
-            currentLetterUntil = Time.unscaledTime + MessengerLetterSeconds;
+            currentLetterLeft = MessengerLetterSeconds;
         }
         if (!(currentLetter is MessengerLetter letter)) return;
-        if (showPause || showMainMenu || showCreator || showKingdomMenu || showInventoryMenu || ReturnSummaryOpen || MapOpen) return;
+        if (MessengerLetterHidden) return;
+        if (Event.current.type == EventType.Repaint) currentLetterLeft -= Time.unscaledDeltaTime;
         EnsureContractsStyles();
         float s = UiTheme.Scale;
         float w = Mathf.Min(Mathf.Round(MessengerLetterWidth * s), Screen.width - 24f);
@@ -132,23 +140,200 @@ public partial class GuildBootstrap
         GUILayout.EndArea();
     }
 
-    // Inside the contracts window, in place of the list.
-    void DrawKingdomSheet(float s)
+    // ---------- The kingdom sheet: a paper pinned on the board's wood (author, 2026-12-03: "es como un papel pegado") ----------
+
+    const float SheetBoardInset = 22f;      // wood left around the paper
+    const float SheetPaperPadding = 26f;    // paper margin around the writing
+    const float SheetBottomMargin = 1.3f;   // paper under the buttons, in paddings
+    const float SheetShadowOffset = 6f;     // the paper's drop shadow on the wood
+    const float SheetShadowAlpha = 0.45f;
+    const float SheetPinSide = 26f;
+    const float SheetPinInset = 30f;        // pin centre from the paper's top corners
+    const float SheetRuleAlpha = 0.35f;     // ink rules under the title and between the columns
+    const float SheetEdgeRag = 5f;          // how ragged the paper edge is, in pixels
+    const float SheetEdgeBurn = 22f;        // the aged band along the edge, in pixels
+    const int SheetWoodPixels = 256;
+    const int SheetPinPixels = 48;
+
+    static Texture2D sheetWoodTex, sheetPinTex, sheetPaperTex;
+    static GUIStyle sheetPaperStyle;
+
+    // Draws the wood and the paper over the whole window and returns the rect to write in.
+    Rect DrawPinnedSheetBack(Rect window, float s)
+    {
+        float inset = Mathf.Round(SheetBoardInset * s);
+        var paper = new Rect(window.x + inset, window.y + inset, window.width - 2f * inset, window.height - 2f * inset);
+        if (Event.current.type == EventType.Repaint)
+        {
+            var wood = SheetWood();
+            GUI.DrawTextureWithTexCoords(window, wood, new Rect(0f, 0f, window.width / wood.width, window.height / wood.height));
+            DrawFrame(window, Mathf.Max(2f, Mathf.Round(3f * s)), new Color(0.16f, 0.10f, 0.05f, 1f));
+            var tex = SheetPaper(Mathf.RoundToInt(paper.width), Mathf.RoundToInt(paper.height));
+            float sh = Mathf.Round(SheetShadowOffset * s);
+            var keep = GUI.color;
+            GUI.color = new Color(0f, 0f, 0f, SheetShadowAlpha);
+            GUI.DrawTexture(new Rect(paper.x + sh, paper.y + sh, paper.width, paper.height), tex);
+            GUI.color = keep;
+            GUI.DrawTexture(paper, tex);
+            float pin = Mathf.Round(SheetPinSide * s), pinIn = Mathf.Round(SheetPinInset * s);
+            DrawPin(new Vector2(paper.x + pinIn, paper.y + pinIn * 0.6f), pin);
+            DrawPin(new Vector2(paper.xMax - pinIn, paper.y + pinIn * 0.6f), pin);
+        }
+        float pad = Mathf.Round(SheetPaperPadding * s);
+        // The buttons sit at the bottom of the writing: a full margin under them keeps them off the ragged, burnt edge.
+        return new Rect(paper.x + pad, paper.y + pad * 0.7f, paper.width - 2f * pad, paper.height - pad * 0.7f - pad * SheetBottomMargin);
+    }
+
+    static GUIStyle SheetPaperStyle => sheetPaperStyle ??= new GUIStyle();
+
+    static void DrawPin(Vector2 centre, float side)
+    {
+        var tex = SheetPin();
+        var keep = GUI.color;
+        GUI.color = new Color(0f, 0f, 0f, 0.4f);
+        GUI.DrawTexture(new Rect(centre.x - side * 0.5f + side * 0.15f, centre.y - side * 0.5f + side * 0.2f, side, side), tex);
+        GUI.color = keep;
+        GUI.DrawTexture(new Rect(centre.x - side * 0.5f, centre.y - side * 0.5f, side, side), tex);
+    }
+
+    static void DrawFrame(Rect r, float t, Color c)
+    {
+        var keep = GUI.color;
+        GUI.color = c;
+        var white = Texture2D.whiteTexture;
+        GUI.DrawTexture(new Rect(r.x, r.y, r.width, t), white);
+        GUI.DrawTexture(new Rect(r.x, r.yMax - t, r.width, t), white);
+        GUI.DrawTexture(new Rect(r.x, r.y, t, r.height), white);
+        GUI.DrawTexture(new Rect(r.xMax - t, r.y, t, r.height), white);
+        GUI.color = keep;
+    }
+
+    // A thin ink line taking layout room: horizontal under a heading, vertical between the columns.
+    static void SheetRule(bool vertical, float s, float room)
+    {
+        Rect r = vertical
+            ? GUILayoutUtility.GetRect(room, 1f, GUILayout.Width(room), GUILayout.ExpandHeight(true))
+            : GUILayoutUtility.GetRect(1f, room, GUILayout.ExpandWidth(true), GUILayout.Height(room));
+        if (Event.current.type != EventType.Repaint) return;
+        var keep = GUI.color;
+        var ink = UiTheme.NoteTextColor;
+        GUI.color = new Color(ink.r, ink.g, ink.b, SheetRuleAlpha);
+        float t = Mathf.Max(1f, Mathf.Round(s));
+        GUI.DrawTexture(vertical ? new Rect(r.center.x - t * 0.5f, r.y, t, r.height) : new Rect(r.x, r.center.y - t * 0.5f, r.width, t), Texture2D.whiteTexture);
+        GUI.color = keep;
+    }
+
+    // Planks of dark oak, tiled.
+    static Texture2D SheetWood()
+    {
+        if (sheetWoodTex) return sheetWoodTex;
+        int n = SheetWoodPixels, plank = n / 4;
+        var px = new Color[n * n];
+        var baseA = new Color(0.36f, 0.23f, 0.13f);
+        var baseB = new Color(0.30f, 0.19f, 0.10f);
+        for (int y = 0; y < n; y++)
+        {
+            int row = y / plank;
+            Color plankColour = (row % 2 == 0) ? baseA : baseB;
+            bool seam = y % plank < 2;
+            for (int x = 0; x < n; x++)
+            {
+                float grain = Mathf.PerlinNoise(x * 0.012f + row * 17f, y * 0.35f + row * 5f);
+                float fine = Mathf.PerlinNoise(x * 0.09f + row * 3f, y * 0.9f);
+                Color c = plankColour * (0.82f + 0.28f * grain + 0.06f * fine);
+                if (seam) c *= 0.45f;
+                c.a = 1f;
+                px[y * n + x] = c;
+            }
+        }
+        sheetWoodTex = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Bilinear };
+        sheetWoodTex.SetPixels(px);
+        sheetWoodTex.Apply();
+        return sheetWoodTex;
+    }
+
+    // A round brass-and-red pin with a highlight.
+    static Texture2D SheetPin()
+    {
+        if (sheetPinTex) return sheetPinTex;
+        int n = SheetPinPixels;
+        var px = new Color[n * n];
+        float r = n * 0.5f - 1f;
+        var head = new Color(0.62f, 0.12f, 0.09f);
+        for (int y = 0; y < n; y++)
+            for (int x = 0; x < n; x++)
+            {
+                float dx = x + 0.5f - n * 0.5f, dy = y + 0.5f - n * 0.5f, d = Mathf.Sqrt(dx * dx + dy * dy);
+                float a = Mathf.Clamp01(r - d + 0.5f);
+                // light from the top left (texture y runs upwards)
+                float lx = dx / r + 0.35f, ly = dy / r - 0.35f;
+                float shine = Mathf.Clamp01(1f - Mathf.Sqrt(lx * lx + ly * ly) * 2.2f);
+                float shade = 0.65f + 0.35f * Mathf.Clamp01(1f - d / r);
+                Color c = Color.Lerp(head * shade, Color.white, shine * 0.85f);
+                if (d > r - 2.5f) c *= 0.6f; // rim
+                c.a = a;
+                px[y * n + x] = c;
+            }
+        sheetPinTex = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+        sheetPinTex.SetPixels(px);
+        sheetPinTex.Apply();
+        return sheetPinTex;
+    }
+
+    // Aged paper at its exact pixel size, so the ragged edge is not stretched: the note colour, a darker burnt band along
+    // the edge, a few faint stains and fibres. Remade only when the size or the theme changes.
+    static int sheetPaperW, sheetPaperH, sheetPaperVersion = -1;
+    static Texture2D SheetPaper(int w, int h)
+    {
+        w = Mathf.Max(8, w); h = Mathf.Max(8, h);
+        if (sheetPaperTex && sheetPaperW == w && sheetPaperH == h && sheetPaperVersion == UiTheme.Version) return sheetPaperTex;
+        if (sheetPaperTex) Object.Destroy(sheetPaperTex);
+        sheetPaperW = w; sheetPaperH = h; sheetPaperVersion = UiTheme.Version;
+        Color paper = UiTheme.NoteBgColor;
+        Color burnt = Color.Lerp(paper, new Color(0.45f, 0.30f, 0.14f), 0.55f);
+        var px = new Color[w * h];
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+            {
+                float d = Mathf.Min(Mathf.Min(x, w - 1 - x), Mathf.Min(y, h - 1 - y));
+                float rag = 1.5f + SheetEdgeRag * Mathf.PerlinNoise(x * 0.06f + 3.1f, y * 0.06f + 7.7f);
+                float a = Mathf.Clamp01(d - rag + 1f);
+                float age = Mathf.Pow(Mathf.Clamp01((d - rag) / SheetEdgeBurn), 0.55f);
+                Color c = Color.Lerp(burnt, paper, age);
+                float stain = Mathf.PerlinNoise(x * 0.007f + 40f, y * 0.007f + 13f);
+                c *= 1f - 0.07f * Mathf.Clamp01((stain - 0.45f) * 3f);
+                c *= 0.985f + 0.03f * Mathf.PerlinNoise(x * 0.35f, y * 0.04f); // fibres along the sheet
+                c.a = a;
+                px[y * w + x] = c;
+            }
+        sheetPaperTex = new Texture2D(w, h, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Point };
+        sheetPaperTex.SetPixels(px);
+        sheetPaperTex.Apply();
+        return sheetPaperTex;
+    }
+
+    // The writing on the paper, in place of the list.
+    void DrawKingdomSheet(float s, float width)
     {
         var rival = guild.Rival;
+        SheetRule(false, s, Mathf.Round(8f * s));
+        GUILayout.Space(Mathf.Round(4f * s));
+        float gap = Mathf.Round(28f * s);
+        float colW = Mathf.Floor((width - gap) * 0.5f);
         GUILayout.BeginHorizontal();
         DrawSheetColumn(guild.Crest, string.IsNullOrEmpty(guild.Name) ? "Nuestro gremio" : guild.Name, null,
-            guild.Rank, guild.Reputation, OurDeeds(), s);
-        GUILayout.Space(Mathf.Round(16f * s));
+            guild.Rank, guild.Reputation, OurDeeds(), s, colW);
+        SheetRule(true, s, gap);
         if (rival != null)
         {
             var deeds = new List<string>();
             for (int i = rival.Deeds.Count - 1; i >= 0 && deeds.Count < SheetDeedsShown; i--) deeds.Add(RivalDeedText(rival.Deeds[i]));
-            DrawSheetColumn(rival.Crest, rival.Name, $"Jefe: {rival.BossName}, {TemperName(rival)}", rival.Rank, rival.Reputation, deeds, s);
+            DrawSheetColumn(rival.Crest, rival.Name, $"Jefe: {rival.BossName}, {TemperName(rival)}", rival.Rank, rival.Reputation, deeds, s, colW);
         }
-        else DrawSheetColumn(null, "Gremio rival", "Todavía no se sabe de ellos.", Rank.F, 0, new List<string>(), s);
+        else DrawSheetColumn(null, "Gremio rival", "Todavía no se sabe de ellos.", Rank.F, 0, new List<string>(), s, colW);
         GUILayout.EndHorizontal();
         GUILayout.FlexibleSpace();
+        SheetRule(false, s, Mathf.Round(10f * s));
         GUILayout.Label("En juego con el rival", contractsPosterTitleStyle);
         int stakes = 0;
         foreach (var m in guild.Board)
@@ -166,7 +351,8 @@ public partial class GuildBootstrap
         if (rival != null && rival.DuelDay > 0)
         {
             stakes++;
-            GUILayout.Label($"· Duelo en el campo de entrenamiento contra {rival.TheirChampion}, al alba del día {rival.DuelDay}", contractsRowStyle);
+            string when = rival.DuelDay == guild.Day + 1 ? "mañana al alba" : $"al alba del {DisplayText.Date(rival.DuelDay)}";
+            GUILayout.Label($"· Duelo en el campo de entrenamiento contra {rival.TheirChampion}, {when}", contractsRowStyle);
         }
         if (stakes == 0) GUILayout.Label("Nada por ahora.", contractsHintStyle);
     }
@@ -178,20 +364,21 @@ public partial class GuildBootstrap
         return deeds;
     }
 
-    void DrawSheetColumn(Crest crest, string name, string boss, Rank rank, int reputation, List<string> deeds, float s)
+    void DrawSheetColumn(Crest crest, string name, string boss, Rank rank, int reputation, List<string> deeds, float s, float width)
     {
-        GUILayout.BeginVertical(GUILayout.Width(Mathf.Round(ContractsMenuWidth * 0.46f * s)));
+        GUILayout.BeginVertical(GUILayout.Width(width));
         GUILayout.BeginHorizontal();
         float side = Mathf.Round(SheetCrestSide * s);
         if (crest != null) GUILayout.Label(CrestArt.Shield(crest, SheetCrestPixels), GUILayout.Width(side), GUILayout.Height(side));
+        GUILayout.Space(Mathf.Round(6f * s));
         GUILayout.BeginVertical();
         GUILayout.Label(name, contractsPosterTitleStyle);
         if (boss != null) GUILayout.Label(boss, contractsHintStyle);
-        string next = rank == Rank.S ? "" : $" (rango {rank + 1} a {Guild.RankThresholds[(int)rank + 1]})";
-        GUILayout.Label($"Rango {rank} · {reputation} de reputación{next}", contractsRowStyle);
+        GUILayout.Label($"Rango {rank} · {reputation} de reputación", contractsRowStyle);
+        if (rank != Rank.S) GUILayout.Label($"Rango {rank + 1} a los {Guild.RankThresholds[(int)rank + 1]}", contractsHintStyle);
         GUILayout.EndVertical();
         GUILayout.EndHorizontal();
-        GUILayout.Space(Mathf.Round(6f * s));
+        GUILayout.Space(Mathf.Round(8f * s));
         GUILayout.Label("Últimas hazañas", contractsPosterTitleStyle);
         if (deeds.Count == 0) GUILayout.Label("Ninguna todavía.", contractsHintStyle);
         foreach (var d in deeds) GUILayout.Label("· " + d, contractsRowStyle);

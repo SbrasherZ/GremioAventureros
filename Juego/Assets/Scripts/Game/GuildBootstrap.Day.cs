@@ -144,7 +144,7 @@ public partial class GuildBootstrap
     }
 
     string CalendarLine() =>
-        $"Día {guild.DayOfMonth} de {DisplayText.Of(guild.Season)}, año {guild.Year} · {DisplayText.Weekday(guild.Weekday)} · {Clock(guild.Hour)} ({PhaseNames[(int)guild.Phase]}) · {DisplayText.Of(guild.Weather)}"
+        $"{DisplayText.DateIn(guild.DayOfMonth, guild.Season)}, año {guild.Year} · {DisplayText.Weekday(guild.Weekday)} · {Clock(guild.Hour)} ({PhaseNames[(int)guild.Phase]}) · {DisplayText.Of(guild.Weather)}"
         + (guild.IsBloodMoon ? " <color=#ff4d4d>· Luna de Sangre</color>" : "");
 
     static string Clock(double hour) => $"{(int)hour:00}:{(int)(hour * 60) % 60:00}"; // "14:05"

@@ -139,6 +139,10 @@ public static class DisplayText
         _ => "",
     };
     public static string Of(Season s) => SeasonNames[(int)s];
+    static readonly string[] SeasonArticles = { "de la", "del", "del", "del" }; // "de la Primavera", "del Verano"... Season order
+    // A calendar date as the author wants it read: "Día 2 del Verano".
+    public static string Date(int day) => DateIn(CalendarRules.DayOfMonth(day), CalendarRules.SeasonOf(day));
+    public static string DateIn(int dayOfMonth, Season s) => $"Día {dayOfMonth} {SeasonArticles[(int)s]} {SeasonNames[(int)s]}";
     public static string Of(ContractKind k) => ContractKindNames[(int)k];
     public static string Of(ErrandDistance d) => ErrandDistanceNames[(int)d];
     public static string Of(Weather w) => WeatherNames[(int)w];

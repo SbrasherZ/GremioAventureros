@@ -198,11 +198,12 @@ public partial class GuildBootstrap
         if (Event.current.type == EventType.Repaint)
             pendingHoverBoardMission = null;
 
-        GUILayout.BeginArea(area, UiTheme.NoteBox);
+        if (showKingdomSheet) area = DrawPinnedSheetBack(area, s);
+        GUILayout.BeginArea(area, showKingdomSheet ? SheetPaperStyle : UiTheme.NoteBox);
         GUILayout.Label(showKingdomSheet ? "Hoja del reino" : "Tablón de contratos", UiTheme.NoteTitle);
         GUILayout.Space(Mathf.Round(2f * s));
         Mission toTear = null;
-        if (showKingdomSheet) DrawKingdomSheet(s);
+        if (showKingdomSheet) DrawKingdomSheet(s, area.width);
         else
         {
         string openWord = rows.Count == 1 ? "abierto" : "abiertos";
@@ -243,6 +244,7 @@ public partial class GuildBootstrap
 
         GUILayout.Space(Mathf.Round(4f * s));
         int tearCost = Mathf.Abs(Guild.TornContractReputation);
+        if (!showKingdomSheet)
         GUILayout.Label(AdventurerMode ? "Tomar una mazmorra o encargo de bosque: después armá tu grupo y hacé la fila del mostrador"
             : $"Tomar: salís solo o con compañía · Romper un papel cuesta {tearCost} de reputación", contractsHintStyle);
         GUILayout.Space(Mathf.Round(6f * s));

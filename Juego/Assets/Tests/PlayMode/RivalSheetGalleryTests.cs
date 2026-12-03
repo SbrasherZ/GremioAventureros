@@ -51,9 +51,31 @@ public class RivalSheetGalleryTests : GuildSceneFixture
         yield return Shot("tablon_con_contrato_especial");
         typeof(GuildBootstrap).GetMethod("CloseContractsMenu", Any).Invoke(Game, null);
 
+        // The 3D board up close: the papers' ink has to read in the hall's light, and the Crown's paper says so.
+        typeof(GuildBootstrap).GetMethod("RefreshBoards", Any).Invoke(Game, null);
+        var board = GuildHall.HallBoard;
+        var bounds = new Bounds(board.transform.position, Vector3.zero);
+        foreach (var r in board.GetComponentsInChildren<Renderer>()) bounds.Encapsulate(r.bounds);
+        Vector3 toReader = -board.GetComponentInChildren<NoticeSlot>().transform.forward; // the ink sits on the slot's -z side
+        toReader.y = 0f;
+        var eye = GameObject.Find("Jefe").GetComponentInChildren<Camera>();
+        var cam = new GameObject("QA board camera").AddComponent<Camera>();
+        cam.CopyFrom(eye);
+        cam.depth = eye.depth + 10f;
+        cam.fieldOfView = 50f;
+        Vector3 from = bounds.center + toReader.normalized * 2.3f;
+        cam.transform.SetPositionAndRotation(from, Quaternion.LookRotation(bounds.center - from));
+        yield return Shot("tablon_3d");
+        // The Crown's paper is the first row (stakes sort first), so the first slot: close up, to read "De la Corona".
+        var crown = board.GetComponentInChildren<NoticeSlot>().transform.position;
+        from = crown + toReader.normalized * 0.8f;
+        cam.transform.SetPositionAndRotation(from, Quaternion.LookRotation(crown - from));
+        yield return Shot("tablon_corona");
+        Object.Destroy(cam.gameObject);
+
         // The letters the days left queued: the latest one, the Crown's special contract, at once.
         var queue = (System.Collections.IEnumerable)Field("messengerLetters").GetValue(Game);
-        Field("currentLetterUntil").SetValue(Game, 0f);
+        Field("currentLetterLeft").SetValue(Game, 0f);
         int queued = queue.Cast<object>().Count();
         for (int i = 0; i < queued - 1; i++) typeof(GuildBootstrap).GetField("messengerLetters", Any).FieldType.GetMethod("Dequeue").Invoke(queue, null);
         yield return Shot("mensajero");

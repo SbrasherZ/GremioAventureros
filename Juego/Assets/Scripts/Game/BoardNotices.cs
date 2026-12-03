@@ -14,9 +14,13 @@ public sealed class NoticeSlot : MonoBehaviour
 // Attaches real contract text onto the NoticeSlot markers of a built MissionBoard.
 public static class BoardNotices
 {
-    const int TextFontSize = 48;
-    const float TextCharacterSize = 0.0040f;
-    const float MinTextCharacterSize = 0.0020f;
+    // Glyphs rasterised at 64 px (48 before) and drawn bold in near-black ink, on a paper that glows a little, so the notices
+    // read in the dim hall (author, 2026-12-03: "no se ven mucho, por el color de las letras"). Same letter size as before.
+    const int TextFontSize = 64;
+    const float TextCharacterSize = 0.0030f;
+    const float MinTextCharacterSize = 0.0015f;
+    const float CoverGlow = 0.35f;            // share of the paper colour it emits, so the hall's light does not grey it
+    const string CrownLabel = "<color=#8a1c12>De la Corona</color>";
     const float TextHorizontalFill = 0.88f;
     const float TextLineSpacing = 1.05f;
     const float TextTopMargin = 0.036f;
@@ -34,7 +38,7 @@ public static class BoardNotices
     const string CombinedTagLabel = "Noche · Sangre";
 
     static readonly Color CoverColor = new Color(0.98f, 0.94f, 0.82f);
-    static readonly Color InkColor = new Color(0.16f, 0.12f, 0.09f, 1f);
+    static readonly Color InkColor = new Color(0.06f, 0.04f, 0.03f, 1f);
 
     static Font cachedFont;
     static Material coverMaterial;
@@ -65,7 +69,11 @@ public static class BoardNotices
     static Material GetCoverMaterial()
     {
         if (!coverMaterial)
-            coverMaterial = Furniture.Tinted(CoverColor, Furniture.Plaster, 0.5f, 0.05f).Material;
+        {
+            coverMaterial = new Material(Furniture.Tinted(CoverColor, Furniture.Plaster, 0.5f, 0.05f).Material);
+            coverMaterial.EnableKeyword("_EMISSION");
+            coverMaterial.SetColor("_EmissionColor", CoverColor * CoverGlow);
+        }
         return coverMaterial;
     }
 
@@ -95,11 +103,13 @@ public static class BoardNotices
         tm.anchor = TextAnchor.UpperCenter;
         tm.alignment = TextAlignment.Center;
         tm.color = InkColor;
+        tm.fontStyle = FontStyle.Bold;
+        tm.richText = true;
         tm.text = FormatNotice(row, slot.Height);
         FitTextWidth(tm, font, slot.Width);
 
         var textRenderer = textGo.GetComponent<MeshRenderer>();
-        if (font != null) textRenderer.sharedMaterial = font.material;
+        if (font != null) textRenderer.sharedMaterial = Furniture.PaintedLabelMaterial(font); // tests depth: no ink through walls or papers
         textRenderer.shadowCastingMode = ShadowCastingMode.Off;
         textRenderer.receiveShadows = false;
     }
@@ -111,9 +121,12 @@ public static class BoardNotices
         font.RequestCharactersInTexture(tm.text, TextFontSize, tm.fontStyle);
         float maxLinePixels = 0f;
         float linePixels = 0f;
+        bool inTag = false;
         for (int i = 0; i < tm.text.Length; i++)
         {
             char c = tm.text[i];
+            if (c == '<') inTag = true;
+            if (inTag) { if (c == '>') inTag = false; continue; } // rich-text tags take no room
             if (c == '\n')
             {
                 if (linePixels > maxLinePixels) maxLinePixels = linePixels;
@@ -139,6 +152,7 @@ public static class BoardNotices
         {
             $"{row.Rank} {DisplayText.Of(row.Kind)}"
         };
+        if (row.Stake == RivalStake.CrownSpecial && lines.Count < maxLines) lines.Add(CrownLabel); // the rival takes it tomorrow
 
         var wrappedName = WrapName(row.Name, MaxNameCharsPerLine, MaxNameLines);
         for (int i = 0; i < wrappedName.Count && lines.Count < maxLines; i++)
