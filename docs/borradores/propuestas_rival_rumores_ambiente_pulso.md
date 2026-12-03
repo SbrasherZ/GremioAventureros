@@ -53,7 +53,7 @@ Salen de la respuesta del autor a `ideas_juegos_parecidos.md` (fila de `DECISION
 
 ## 4. Barra de fallos: el Pulso
 
-**Nombre.** El autor dijo «Rey Demonio», pero en `MUNDO.md` el villano de cada temporada es **el Heraldo Oscuro**, avatar de la Sima, y lo que sube cuando despierta ya se llama **el Pulso**. El Rey Demonio es el rey de Ascuria, un reino más. Propuesta: **cada encargo o mazmorra fallados sube el Pulso**. ¿Queda así, o el autor prefiere que sea el Rey Demonio?
+**Nombre.** El autor dijo «Rey Demonio», pero en `MUNDO.md` el villano de cada temporada es **el Heraldo Oscuro**, avatar de la Sima, y lo que sube cuando despierta ya se llama **el Pulso**. El Rey Demonio es el rey de Ascuria, un reino más. Propuesta: **cada encargo o mazmorra fallados sube el Pulso**. **Respondido (autor, 2026-12-02): Pulso del Heraldo.** El Rey Demonio es un rey más, poderoso y neutral malo.
 
 **Qué hace.**
 - Encargo fallado o expirado +1. Mazmorra fallada (el grupo vuelve sin el núcleo) +3. Grupo entero caído +5.

@@ -157,7 +157,7 @@ El miasma toma la forma del lugar: minas en Marhold, raíces huecas en Selvarda,
 
 **El Heraldo Oscuro** es su avatar. Cada tanto la Sima elige uno (de cualquier raza y familia, con nombre pomposo, pericia 100 y el ego frágil: "Tiemblen, mortales. También los de la costa"). Es **el jefe de cada temporada**: despierta, el **Pulso** sube, los reinos se pelean por las Lindes y todo termina en el **Asedio al Corazón**. Si cae, la Cicatriz retrocede y queda tierra limpia; si no, avanza.
 
-**El Rey Demonio** no es la Sima ni su avatar: es **el rey de un reino**, el reino demoníaco, y de los más poderosos del mundo. Puede ser **el segundo jefe a derrotar** si el lore lo lleva a actuar mal, y lo hará. Es un reino más: sus gremios solo cambian de bioma (oscuro). La **raza demonio** (humanoide rojo con cuernos y a veces cola) se invoca en todos los reinos.
+**El Rey Demonio** no es la Sima ni su avatar: es **el rey de un reino**, el reino demoníaco, y de los más poderosos del mundo. Puede ser **el segundo jefe a derrotar** si el lore lo lleva a actuar mal, y lo hará. Su alineación es **neutral malo** (autor, 2026-12-02): poderoso, pero no es el peligro de fondo; ese es el Heraldo. Es un reino más: sus gremios solo cambian de bioma (oscuro). La **raza demonio** (humanoide rojo con cuernos y a veces cola) se invoca en todos los reinos.
 
 **Por qué hacen falta Héroes.** El miasma se pega a las almas de este mundo: un nativo puede pelear, pero cerca de un núcleo grande enferma, y por eso casi nunca pasa de rango B. Al invocado no se le pega, porque su alma está anclada a otro mundo, y cuanto más sube de nivel, más firme es el ancla. Solo con el ancla completa (nivel 100) se entra al **Corazón** y se enfrenta al Heraldo sin ser absorbido.
 
