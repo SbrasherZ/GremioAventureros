@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using AdventurersGuild.Core;
 using NUnit.Framework;
 using UnityEngine;
@@ -474,6 +475,69 @@ public class ErrandVerbsOutingTests
         while (Time.time < until && !Arena.ForestRun.Sites[site].Lost
                && Vector3.Distance(wolf.transform.position, sheep.transform.position) > start * 0.5f) yield return null;
         Assert.Less(Vector3.Distance(wolf.transform.position, sheep.transform.position), start * 0.5f + 0.01f, "a sleeping wolf walks to the sheep once the player is near");
+    }
+
+    [UnityTest]
+    public IEnumerator RankEHerdOuting_SleepingWolfInTallGrassShakesTheGrass()
+    {
+        yield return BootTemplateOuting("rebano_acosado", 818, withCompanion: false);
+        Player.transform.position += Vector3.right * 40f;
+        ArenaEnemy wolf = null;
+        foreach (var e in Arena.Enemies)
+            if (e && e.Alive && !e.Ally && e.Dormant && e.Spec.Species == Species.Wolf && (wolf == null || wolf.Spec.Elite != EliteKind.None)) wolf = e;
+        Assert.IsNotNull(wolf, "rank E herd must spawn a sleeping wolf pack");
+
+        // Into the tall grass cell nearest to it, far from the player.
+        var map = Arena.ForestMap;
+        Vector3? grass = null;
+        float best = float.MaxValue;
+        for (int z = 0; z < Arena.Cave.Height; z++)
+            for (int x = 0; x < Arena.Cave.Width; x++)
+            {
+                if (!Arena.Cave.Walkable(x, z) || !DeepInTallGrass(map, x, z)) continue;
+                var (wx, wz) = Arena.Cave.CellToWorld(x, z);
+                var p = new Vector3(wx, 0f, wz);
+                float d = Flat(p, wolf.transform.position);
+                if (d < best && Flat(p, Player.transform.position) > 25f) { best = d; grass = p; }
+            }
+        Assert.IsTrue(grass.HasValue, "a meadow map has tall grass");
+        wolf.transform.position = Arena.OnGround(grass.Value);
+        yield return null;
+        yield return null;
+        var rustle = Object.FindObjectsByType<GrassRustle>(FindObjectsSortMode.None)
+            .FirstOrDefault(r => Flat(r.transform.position, wolf.transform.position) < 0.1f);
+        Assert.IsNotNull(rustle, "a sleeping wolf in tall grass gets a shaking clump over it");
+        Assert.IsTrue(wolf.Dormant, "the wolf sleeps on, far from the player");
+        wolf.enabled = false; // pinned for the pictures: moved by hand, it would get up and look around
+        var spot = new GameObject("QA mata"); // a fixed target: the shaking clump's bounds would move the camera
+        spot.transform.position = rustle.transform.position + Vector3.up * 0.6f;
+        Shoot("rangoe_hierba_quieta", spot, 8f);
+        float until = Time.time + GrassRustleTuning.MaxGapSeconds + 1f;
+        while (Time.time < until && !rustle.Shaking) yield return null;
+        Assert.IsTrue(rustle.Shaking, "the clump shakes within MaxGapSeconds");
+        for (int f = 0; f < 10; f++) // frames for a moving picture of the shake (the author's sheet)
+        {
+            Shoot($"rangoe_hierba_sacude_{f}", spot, 8f);
+            yield return WaitGameSeconds(GrassRustleTuning.ShakeSeconds / 10f, 1f);
+        }
+
+        Object.Destroy(spot);
+        wolf.enabled = true;
+        int before = Arena.EnemyGrassRustleCountForTest;
+        wolf.Wake(propagate: false);
+        yield return null;
+        yield return null; // Destroy lands at the end of the frame that calls it
+        Assert.IsTrue(rustle == null, "an awake wolf leaves no shaking clump behind");
+        Assert.AreEqual(before - 1, Arena.EnemyGrassRustleCountForTest);
+    }
+
+    // The cell and its eight neighbours are tall grass: the middle of a patch, not its edge.
+    static bool DeepInTallGrass(ForestMap map, int x, int z)
+    {
+        for (int dz = -1; dz <= 1; dz++)
+            for (int dx = -1; dx <= 1; dx++)
+                if (map.At(x + dx, z + dz) != ForestGround.TallGrass) return false;
+        return true;
     }
 
     // Gallery for the author: rank E twists (elite leader, dead sheep, ambush at the merchant), saved to Juego/Logs/rangoe_*.png.

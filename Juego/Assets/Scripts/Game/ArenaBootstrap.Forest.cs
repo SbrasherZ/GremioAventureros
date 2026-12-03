@@ -183,6 +183,7 @@ public sealed partial class ArenaBootstrap
         forestNoiseWolves.Clear();
         forestNoiseWolfTargets.Clear();
         forestFellStreak.Reset();
+        ClearForestGrassRustles();
         ForestMap = null;
         ForestRun = null;
         ForestOutcome = null;
@@ -521,6 +522,7 @@ public sealed partial class ArenaBootstrap
         UpdateForestEscort();
         UpdateForestHerdWolves();
         UpdateForestRankEVerbs();
+        UpdateForestGrassRustles();
 
         float distToEntrance = FlatDistance(Player.transform.position, forestEntranceWorld);
         if (distToEntrance > ErrandRunTuning.ReturnRadiusMetres)
