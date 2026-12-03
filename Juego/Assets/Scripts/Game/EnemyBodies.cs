@@ -303,6 +303,19 @@ public sealed class WolfBody : EnemyBody
     Vector3 last;
     static readonly Color[] Furs = { new Color(0.46f, 0.45f, 0.43f), new Color(0.43f, 0.33f, 0.23f), new Color(0.24f, 0.23f, 0.23f), new Color(0.66f, 0.64f, 0.6f) };
 
+    // An elite wolf is a dire wolf (lobo terrible, author 2026-12-02): bigger and heavier, a broad head, a thick mane, pale
+    // fur like the ones brought back, long fangs, old scars and amber eyes that glow, and (swift: the only elite a wolf can
+    // be, EnemyGenerator.Elite) torn red cloth tied at the chest.
+    const float DireBody = 1.06f;        // on top of EliteTuning.SizeFactor
+    const float DireHead = 1.15f;
+    const float DireLimb = 1.3f;         // leg thickness
+    const float DireFang = 1.6f;
+    const float DireEyeGlow = 2.2f;      // emission strength (a common wolf's eyes: 1.5); higher blooms to white
+    static readonly Color DireFur = new Color(0.80f, 0.78f, 0.73f);
+    static readonly Color DireEye = new Color(1f, 0.45f, 0.05f);
+    static readonly Color DireScar = new Color(0.33f, 0.24f, 0.22f);
+    static readonly Color DireRag = new Color(0.52f, 0.07f, 0.05f);
+
     protected override void Build()
     {
         Init();
@@ -310,23 +323,25 @@ public sealed class WolfBody : EnemyBody
         var r = new System.Random(Spec.Seed);
         var e = Spec.Element;
         var baseFur = Furs[r.Next(Furs.Length)];
+        bool dire = Spec.Elite != EliteKind.None;
         var furColor = e switch
         {
             Element.Fire => new Color(0.62f, 0.26f, 0.12f), Element.Ice => new Color(0.86f, 0.9f, 0.95f), Element.Lightning => new Color(0.58f, 0.55f, 0.42f),
-            Element.Nature => new Color(0.34f, 0.38f, 0.22f), _ => baseFur,
+            Element.Nature => new Color(0.34f, 0.38f, 0.22f), _ => dire ? DireFur : baseFur,
         };
         if (Spec.Has(EnemyTrait.Brutish)) furColor *= 0.75f;
         var fur = Furniture.Tinted(furColor, Furniture.Weave, 0.25f, 0.05f);
         var pale = Furniture.Tinted(Color.Lerp(furColor, new Color(0.9f, 0.86f, 0.78f), 0.5f), Furniture.Weave, 0.25f, 0.05f);
         var dark = Furniture.Plain(furColor * 0.45f, 0, 0.3f);
-        var eye = e == Element.None ? Furniture.Glow(new Color(1f, 0.7f, 0.2f), 1.5f) : Furniture.Glow(CombatFx.ElementColor(e), 3f);
+        var eye = e != Element.None ? Furniture.Glow(CombatFx.ElementColor(e), 3f)
+            : dire ? Furniture.Glow(DireEye, DireEyeGlow) : Furniture.Glow(new Color(1f, 0.7f, 0.2f), 1.5f);
         var mark = e == Element.None ? (Finish?)null : Furniture.Glow(CombatFx.ElementColor(e), 2f);
         float slim = Spec.Has(EnemyTrait.Agile) ? 0.82f : Spec.Has(EnemyTrait.Brutish) ? 1.12f : 1;
         Radius = 0.5f * size;
         Height = 0.85f * size;
 
         var root = Node("Lobo", transform, Vector3.zero);
-        root.localScale = Vector3.one * size;
+        root.localScale = Vector3.one * size * (dire ? DireBody : 1f);
         torso = Node("Tronco", root, new Vector3(0, 0.62f, 0));
         var k = new FurnitureKit(Spec.Seed, null);
         k.Ball(fur, new Vector3(0, 0, -0.02f), new Vector3(0.38f * slim, 0.4f, 1.0f));
@@ -335,6 +350,7 @@ public sealed class WolfBody : EnemyBody
         k.Ball(fur, new Vector3(0, 0.02f, -0.32f), new Vector3(0.36f * slim, 0.38f, 0.44f));
         k.Ball(pale, new Vector3(0, -0.09f, 0.12f), new Vector3(0.24f * slim, 0.2f, 0.7f));
         if (Spec.Has(EnemyTrait.Brutish)) k.Ball(dark, new Vector3(0, 0.12f, 0.3f), new Vector3(0.46f, 0.36f, 0.42f)); // a heavy mane
+        if (dire) DireTorso(k, furColor, slim);
         if (mark is Finish m)
             for (int i = 0; i < 3; i++) k.Box(m, new Vector3(0, 0.165f, 0.12f - i * 0.17f), new Vector3(0.22f * slim, 0.02f, 0.045f), new Vector3(0, 0, 0));
         if (e == Element.Ice)
@@ -349,7 +365,9 @@ public sealed class WolfBody : EnemyBody
         h.Ball(pale, new Vector3(0, -0.02f, 0.2f), new Vector3(0.13f, 0.1f, 0.25f));
         h.Ball(Furniture.Plain(new Color(0.05f, 0.05f, 0.05f), 0, 0.8f), new Vector3(0, 0.015f, 0.33f), new Vector3(0.05f, 0.04f, 0.04f));
         for (int s = -1; s <= 1; s += 2) h.Ball(eye, new Vector3(s * 0.065f, 0.075f, 0.14f), new Vector3(0.035f, 0.025f, 0.02f));
+        if (dire) DireHeadParts(h);
         Part(h, "Cabeza", head);
+        if (dire) head.localScale = Vector3.one * DireHead;
         for (int i = 0; i < 2; i++)
         {
             float s = i == 0 ? 1 : -1;
@@ -361,7 +379,8 @@ public sealed class WolfBody : EnemyBody
         jaw = Node("Mandibula", head, new Vector3(0, -0.04f, 0.1f));
         var j = new FurnitureKit(0, null);
         j.Box(pale, new Vector3(0, -0.02f, 0.11f), new Vector3(0.085f, 0.035f, 0.2f));
-        for (int s = -1; s <= 1; s += 2) j.Box(Furniture.Plain(new Color(0.95f, 0.93f, 0.85f)), new Vector3(s * 0.03f, 0.005f, 0.19f), new Vector3(0.012f, 0.03f, 0.012f));
+        float fang = dire ? DireFang : 1f;
+        for (int s = -1; s <= 1; s += 2) j.Box(Furniture.Plain(new Color(0.95f, 0.93f, 0.85f)), new Vector3(s * 0.03f, 0.005f * fang, 0.19f), new Vector3(0.012f, 0.03f, 0.012f) * fang);
         Part(j, "Mandibula", jaw);
         WeaponPoint = Node("Fauces", head, new Vector3(0, 0, 0.32f));
 
@@ -379,9 +398,10 @@ public sealed class WolfBody : EnemyBody
             var lk = new FurnitureKit(0, null);
             var knee = front ? new Vector3(0, -0.3f, 0.02f) : new Vector3(0, -0.28f, -0.07f);
             lk.Ball(fur, new Vector3(0, -0.06f, 0), new Vector3(0.15f, 0.22f, 0.17f)); // haunch or shoulder
-            lk.Rod(fur, Vector3.zero, knee, 0.07f);
-            lk.Rod(fur, knee, new Vector3(0, -0.54f, 0), 0.045f);
-            lk.Ball(dark, new Vector3(0, -0.55f, 0.03f), new Vector3(0.09f, 0.06f, 0.12f));
+            float limb = dire ? DireLimb : 1f;
+            lk.Rod(fur, Vector3.zero, knee, 0.07f * limb);
+            lk.Rod(fur, knee, new Vector3(0, -0.54f, 0), 0.045f * limb);
+            lk.Ball(dark, new Vector3(0, -0.55f, 0.03f), new Vector3(0.09f, 0.06f, 0.12f) * limb);
             Part(lk, "Pata", legs[i]);
         }
         if (Spec.Has(EnemyTrait.Cowardly))
@@ -390,6 +410,40 @@ public sealed class WolfBody : EnemyBody
             for (int i = 0; i < 2; i++) ears[i].localRotation = Quaternion.Euler(-70, 0, 0);
         }
         last = transform.position;
+    }
+
+    // The dire wolf's ruff, claw scars on the flank and, when swift, its red rags.
+    void DireTorso(FurnitureKit k, Color furColor, float slim)
+    {
+        var ruff = Furniture.Tinted(furColor * 0.88f, Furniture.Weave, 0.25f, 0.05f);
+        k.Ball(ruff, new Vector3(0, 0.12f, 0.4f), new Vector3(0.48f * slim, 0.42f, 0.42f));
+        k.Ball(ruff, new Vector3(0, -0.06f, 0.46f), new Vector3(0.3f * slim, 0.3f, 0.26f)); // chest fur
+        var scar = Furniture.Plain(DireScar, 0, 0.2f);
+        for (int i = 0; i < 3; i++) // three claw marks across the right flank
+            k.Box(scar, new Vector3(0.186f * slim, 0.02f + i * 0.045f, -0.08f + i * 0.02f), new Vector3(0.008f, 0.012f, 0.16f), new Vector3(-28, 0, 0));
+        if (Spec.Elite == EliteKind.Swift)
+        {
+            var rag = Furniture.Tinted(DireRag, Furniture.Weave, 0.4f, 0.05f);
+            // A cloth tied across the chest (its ends lost in the ruff) with torn ends hanging from the knot.
+            // The band follows the ruff's curve (points on its surface at this height) so it neither floats nor sinks.
+            float[] bx = { -0.15f, -0.08f, 0f, 0.08f, 0.15f }, bz = { 0.545f, 0.585f, 0.598f, 0.585f, 0.545f };
+            for (int i = 0; i + 1 < bx.Length; i++)
+                k.Beam(rag, new Vector3(bx[i] * slim, 0.03f, bz[i]), new Vector3(bx[i + 1] * slim, 0.03f, bz[i + 1]), 0.06f, 0.02f);
+            k.Ball(rag, new Vector3(0.02f, 0.02f, 0.605f), new Vector3(0.07f, 0.06f, 0.04f));
+            float[] lengths = { 0.18f, 0.26f, 0.14f };
+            for (int i = 0; i < 3; i++)
+            {
+                var top = new Vector3(0.02f + (i - 1) * 0.035f, 0f, 0.6f);
+                k.Beam(rag, top, top + new Vector3((i - 1) * 0.02f, -lengths[i], 0.03f), 0.04f, 0.008f);
+            }
+        }
+    }
+
+    // Upper fangs over the lip (a scar on the round muzzle stood out like a stick).
+    void DireHeadParts(FurnitureKit h)
+    {
+        var tooth = Furniture.Plain(new Color(0.95f, 0.93f, 0.85f));
+        for (int s = -1; s <= 1; s += 2) h.Box(tooth, new Vector3(s * 0.035f, -0.065f, 0.27f), new Vector3(0.014f, 0.05f, 0.014f));
     }
 
     public override void Pose(ArenaEnemy e, EnemyState s, float t, float dt, Vector3 face)

@@ -212,15 +212,17 @@ public static class DisplayText
         "esquivar a tiempo; la amenaza viene de los costados", "romper la guardia con pesados o por la espalda; leer el golpe rojo",
     };
 
-    // e.g. "Goblin ágil de fuego", "Slime chico venenoso", "Caudillo hobgoblin", "Goblin de fuego acorazado de élite".
+    // e.g. "Goblin ágil de fuego", "Slime chico venenoso", "Caudillo hobgoblin", "Goblin de fuego acorazado de élite",
+    // "Lobo terrible veloz" (an elite wolf is a dire wolf, its own beast: no "de élite").
     public static string EnemyName(EnemySpec e)
     {
-        string name = e.Species == Species.Goblin && e.Weapon == GoblinWeapon.Focus ? "Aprendiz de chamán goblin" : SpeciesNames[(int)e.Species];
+        bool dire = e.Species == Species.Wolf && e.Elite != EliteKind.None;
+        string name = e.Species == Species.Goblin && e.Weapon == GoblinWeapon.Focus ? "Aprendiz de chamán goblin" : dire ? "Lobo terrible" : SpeciesNames[(int)e.Species];
         if (e.Small) name += " chico";
         if (e.Elite == EliteKind.None && e.Trait != EnemyTrait.None) name += " " + TraitAdjectives[(int)e.Trait];
         if (e.Trait2 != EnemyTrait.None) name += " y " + TraitAdjectives[(int)e.Trait2];
         if (e.Element != Element.None) name += " " + ElementNames[(int)e.Element];
-        if (e.Elite != EliteKind.None) name += e.Elite == EliteKind.Armoured ? " acorazado de élite" : " veloz de élite";
+        if (e.Elite != EliteKind.None) name += (e.Elite == EliteKind.Armoured ? " acorazado" : " veloz") + (dire ? "" : " de élite");
         return name;
     }
 

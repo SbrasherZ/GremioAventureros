@@ -206,6 +206,8 @@ namespace AdventurersGuild.Core
                 },
                 _ => ("enemigo", "enemigos"),
             };
+            if (e.Species == Species.Wolf && e.Elite != EliteKind.None) // a dire wolf
+                return e.Elite == EliteKind.Armoured ? ("lobo terrible acorazado", "lobos terribles acorazados") : ("lobo terrible veloz", "lobos terribles veloces");
             if (e.Elite == EliteKind.Armoured) return (singular + " acorazado de élite", plural + " acorazados de élite");
             if (e.Elite == EliteKind.Swift) return (singular + " veloz de élite", plural + " veloces de élite");
             return (singular, plural);

@@ -433,7 +433,7 @@ namespace AdventurersGuild.Core.Tests
                 Assert.Greater(swiftWolf.MoveSpeed, swiftWolfBase.MoveSpeed);
                 Assert.Less(swiftWolf.CooldownFactor, swiftWolfBase.CooldownFactor);
                 Assert.AreEqual(swiftWolfBase.Xp * EliteTuning.XpFactor, swiftWolf.Xp);
-                Assert.IsTrue(DisplayText.EnemyName(swiftWolf).EndsWith("veloz de élite"), $"seed {seed}: {DisplayText.EnemyName(swiftWolf)}");
+                Assert.IsTrue(DisplayText.EnemyName(swiftWolf).StartsWith("Lobo terrible") && DisplayText.EnemyName(swiftWolf).EndsWith("veloz"), $"seed {seed}: {DisplayText.EnemyName(swiftWolf)}");
             }
 
             Assert.Throws<System.ArgumentException>(() => EnemyGenerator.Elite(Species.Wolf, EliteKind.Armoured, 1));

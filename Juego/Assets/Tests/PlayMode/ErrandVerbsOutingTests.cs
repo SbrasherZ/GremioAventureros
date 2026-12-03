@@ -490,9 +490,19 @@ public class ErrandVerbsOutingTests
             }
         Assert.IsNotNull(elite, "a rank E wolf pack of 3+ has an elite leader");
         yield return null;
-        Shoot("rangoe_elite", elite.gameObject, 4f);
-        Shoot("rangoe_elite_top", elite.gameObject, 6f, top: true);
-        if (wolf) Shoot("rangoe_lobo_comun", wolf.gameObject, 4f);
+        // The elite (a dire wolf) and a common wolf side by side, out of the tall grass, so the author can compare them.
+        Assert.IsNotNull(wolf, "the pack has common wolves too");
+        yield return WaitGameSeconds(1.5f, 1f); // past their spawning shrink
+        var pairAt = elite.transform.position;
+        elite.transform.position = Arena.OnGround(pairAt - Vector3.right * 0.9f);
+        wolf.transform.position = Arena.OnGround(pairAt + Vector3.right * 0.9f);
+        elite.Body.Pose(elite, EnemyState.Engage, 0f, 0f, elite.transform.position + Vector3.back);
+        wolf.Body.Pose(wolf, EnemyState.Engage, 0f, 0f, wolf.transform.position + Vector3.back);
+        var pair = new GameObject("QA pareja");
+        pair.transform.position = Arena.OnGround(pairAt) + Vector3.up * 0.5f;
+        ShootClear("rangoe_elite", pair, 4.5f);
+        Object.Destroy(pair);
+        Shoot("rangoe_elite_cerca", elite.gameObject, 2.2f);
 
         int site = SiteIndicesOfKind(Arena.ForestRun, ErrandGoalKind.Herd)[0];
         var sheep = Arena.ForestSheepForTest(site);
