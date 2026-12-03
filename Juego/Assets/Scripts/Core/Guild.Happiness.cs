@@ -36,6 +36,9 @@ namespace AdventurersGuild.Core
 
         public enum HappinessCause { Plain, Snub, Rejected, Hunger }
 
+        // The decorations' ambience (AmbienceRules), set by the Game layer from the placed pieces; not saved (the pieces are).
+        public int Ambience;
+
         // Applies one event to someone's happiness with their traits; returns the change actually made. The player's own
         // character has no happiness to move.
         public int AddHappiness(Adventurer a, int points, HappinessCause cause = HappinessCause.Plain)
@@ -95,7 +98,7 @@ namespace AdventurersGuild.Core
             return n;
         }
 
-        // At dawn: drift toward rest, then the day's lasting things (hunger, friends, rivals, anger at the Boss); whoever is
+        // At dawn: drift toward rest, then the day's lasting things (hunger, friends, rivals, anger at the Boss, ambience); whoever is
         // empty and not Loyal leaves through Depart, and a Loyal one at 0 says it stays.
         void UpdateHappiness(Dawn dawn)
         {
@@ -116,6 +119,8 @@ namespace AdventurersGuild.Core
                     if (rivals > 0) AddHappiness(a, RivalDayHappiness * rivals);
                 }
                 if (IsAngryAtBoss(a)) AddHappiness(a, AngryAtBossDayHappiness);
+                int decor = AmbienceRules.HappinessPerDay(Ambience);
+                if (decor > 0) AddHappiness(a, decor);
                 if (!emptied && a.Happiness > 0) continue;
                 if (HasTrait(a, LoyalTrait)) dawn?.StayedLoyal.Add(a);
                 else leavers.Add(a);

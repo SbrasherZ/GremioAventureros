@@ -457,6 +457,9 @@ public partial class GuildBootstrap
             guild.Rank < Rank.S ? $"{guild.Reputation}/{guild.NextRankReputation}" : guild.Reputation.ToString(),
             guild.Rank < Rank.S ? $"faltan {Math.Max(0, guild.NextRankReputation - guild.Reputation)} para {guild.Rank + 1}" : "rango máximo", body);
         UiTheme.Figure("Cupo", $"{guild.Adventurers.Count}/{guild.Capacity}", "aventureros", body);
+        int decor = AmbienceRules.HappinessPerDay(guild.Ambience), toNext = AmbienceRules.ToNextHappiness(guild.Ambience);
+        UiTheme.Figure("Ambiente", guild.Ambience.ToString(),
+            (decor > 0 ? $"+{decor} felicidad por día" : "sin efecto todavía") + (toNext > 0 ? $" · faltan {toNext} para +{decor + 1}" : " · máximo"), body);
         UiTheme.Figure("Contratos abiertos", guild.OpenContracts.ToString(),
             night == 0 ? null : $"{night} nocturnos" + (guild.IsNight ? "" : $" (desde las {Guild.PhaseHours[(int)DayPhase.Night]}:00)"), body);
         GUILayout.EndHorizontal();

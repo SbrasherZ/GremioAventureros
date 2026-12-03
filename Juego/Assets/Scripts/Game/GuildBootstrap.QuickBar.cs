@@ -91,7 +91,7 @@ public partial class GuildBootstrap
     {
         if (guild == null) return;
         if (Time.frameCount - quickTickFrame > 1) CancelQuickItem(); // a panel took the keys: the hand comes down, nothing is spent
-        if (showPause || counterMode || showPartyNote || showPlotNote || showTradeNote || showBossMenu || showStorageMenu || showShowcaseMenu || openShop != null
+        if (showPause || building || counterMode || showPartyNote || showPlotNote || showTradeNote || showBossMenu || showStorageMenu || showShowcaseMenu || openShop != null
             || showContractsMenu || showClassMenu || TutorialDialogueShown || MapOpen || ReturnSummaryOpen) return;
         quickBarHud.Draw(guild.PlayerGear.QuickBar, guild.PlayerGear.CountResource, narrative, quickUse, false, out _);
         quickBarHud.DrawCastBar(quickUse, narrative);

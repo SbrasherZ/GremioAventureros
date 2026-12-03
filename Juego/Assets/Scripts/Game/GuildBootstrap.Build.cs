@@ -20,10 +20,6 @@ public partial class GuildBootstrap
     const int PlantedTreeCost = 30;
     const int EntranceArchCost = 300;
     const float MarkerY = 0.05f; // clears square cobbles (0.03 m) and main road crown (0.036 m) as well as hall planks
-    const int MinCatalogWindow = 7;
-    const float TabButtonHeight = 28f;
-    const float CatalogRowHeightScale = 34f;
-    const float CatalogChromeReserve = 165f;
 
     enum BuildTab { Functional, Indoor, Outdoor }
     static readonly string[] BuildTabNames = { "Funcionales", "Adentro", "Afuera" };
@@ -149,6 +145,16 @@ public partial class GuildBootstrap
     }
 
     readonly List<(int entry, int seed, GameObject piece)> placed = new List<(int, int, GameObject)>();
+
+    // The decorations' ambience for the rules (AmbienceRules): every placed piece that is not a building, by its type name.
+    void RefreshAmbience()
+    {
+        if (guild == null) return;
+        var pieces = new List<string>();
+        foreach (var p in placed)
+            if (p.piece && Catalog[p.entry].building == null) pieces.Add(Catalog[p.entry].model.ToString());
+        guild.Ambience = AmbienceRules.Of(pieces);
+    }
     readonly List<Rect> hallTaken = new List<Rect>(); // floor the hall's own furniture covers
     GameObject hall;
     int hallSeed;
@@ -177,8 +183,6 @@ public partial class GuildBootstrap
     bool buildCursorFreed;
     CursorLockMode savedBuildCursorLock;
     bool savedBuildCursorVisible;
-    GUIStyle catalogRowStyle;
-    int catalogStylesVersion = -1;
 
     void BuildHall(int seed)
     {
@@ -216,6 +220,7 @@ public partial class GuildBootstrap
     void Place(int entry, Vector3 position, Quaternion rotation, int seed)
     {
         placed.Add((entry, seed, Make(entry, position, rotation, seed)));
+        RefreshAmbience();
         nextLampScan = 0f; // register any new light on the next frame so day/night scaling applies immediately
     }
 
@@ -378,9 +383,11 @@ public partial class GuildBootstrap
         {
             CancelBuildMove(restoreTransform: true);
             RestoreBuildCursor();
+            CloseBuildThumbStage();
             aimedPlacedIndex = -1;
         }
         building = active;
+        if (territory) territory.HideFacts = active;
         if (ghost) Destroy(ghost);
         if (marker) Destroy(marker);
         if (active) Select(selected);
@@ -601,6 +608,7 @@ public partial class GuildBootstrap
         piece.SetActive(false);
         Destroy(piece);
         placed.RemoveAt(index);
+        RefreshAmbience();
         nextLampScan = 0f;
         Log($"Quitado: {NameOf(entryIndex)} (devuelve {Currency.Format(refund)})");
         Save();
@@ -660,6 +668,7 @@ public partial class GuildBootstrap
     {
         bool altHeld = keyboard.leftAltKey.isPressed || keyboard.rightAltKey.isPressed;
         SyncBuildCursor(altHeld);
+        TickBuildThumbs();
 
         var ray = new Ray(cam.position, cam.forward);
         bool hasFloorHit = new Plane(Vector3.up, Vector3.zero).Raycast(ray, out float distance) && distance < BuildReach;
@@ -759,98 +768,10 @@ public partial class GuildBootstrap
         {
             string removeHint = Catalog[placed[aimedPlacedIndex].entry].building == Building.ShopCounter ? "" : "   Supr: quitar";
             string fAimed = Catalog[placed[aimedPlacedIndex].entry].model == FurnitureType.GuildStatue ? "F: otra clase" : "F: otra variante";
-            return $"M: mover   {fAimed}{removeHint}   Z/X: pestaña   Alt: cursor   B: salir";
+            return $"M: mover   {fAimed}{removeHint}   Alt: cursor   B: salir";
         }
         string fHint = LookedAtHome() != null ? "F: otro estilo de casa" : "F: otra variante";
-        return $"1-4 o rueda: elegir   Z/X: pestaña   Alt: cursor   {fHint}   R: girar   Clic: colocar   B: salir";
-    }
-
-    GUIStyle CatalogRowStyle()
-    {
-        if (catalogRowStyle != null && catalogStylesVersion == UiTheme.Version) return catalogRowStyle;
-        catalogStylesVersion = UiTheme.Version;
-        catalogRowStyle = new GUIStyle(UiTheme.WindowText)
-        {
-            padding = new RectOffset(4, 4, 2, 2),
-        };
-        catalogRowStyle.hover.background = UiTheme.Button.hover.background;
-        catalogRowStyle.hover.textColor = UiTheme.AccentColor;
-        return catalogRowStyle;
-    }
-
-    string CatalogRowText(int entry, bool isSelected)
-    {
-        string mark = isSelected ? ">" : "  ";
-        string keyNum = entry < 4 ? $"{entry + 1}. " : "";
-        int owned = OwnedCount(entry);
-        if (Catalog[entry].building is Building b)
-        {
-            string price = b == Building.ShopCounter ? "gratis" : Currency.Format(CostOf(entry));
-            return $"{mark} {keyNum}{NameOf(entry)} ({price}, tienes {owned}): {Catalog[entry].effect}";
-        }
-        return $"{mark} {NameOf(entry)} ({Currency.Format(CostOf(entry))}, tienes {owned}): decoración";
-    }
-
-    void DrawCatalog()
-    {
-        float s = UiTheme.Scale;
-        float panelW = Mathf.Min(460f * s, Screen.width * 0.42f);
-        float textW = panelW - UiTheme.Window.padding.horizontal;
-        float maxH = Mathf.Max(160f, Screen.height - Mathf.Round(78f * s) - Mathf.Round(150f * s));
-        float tabH = Mathf.Round(TabButtonHeight * s);
-
-        GUILayout.Label("[ Construcción ]", UiTheme.WindowTitle, GUILayout.Width(textW));
-
-        Color prevColor = GUI.contentColor;
-        GUILayout.BeginHorizontal(GUILayout.Width(textW));
-        for (int t = 0; t < BuildTabNames.Length; t++)
-        {
-            var tab = (BuildTab)t;
-            GUI.contentColor = tab == buildTab ? UiTheme.AccentColor : prevColor;
-            if (UiTheme.FitButton(BuildTabNames[t], UiTheme.Button, tabH) && movingPieceIndex < 0)
-                SetBuildTab(tab);
-        }
-        GUI.contentColor = prevColor;
-        GUILayout.EndHorizontal();
-
-        int[] entries = TabEntries[(int)buildTab];
-        int localSelected = Mathf.Max(0, System.Array.IndexOf(entries, selected));
-        int minVisible = Mathf.Min(MinCatalogWindow, entries.Length);
-        int visible = Mathf.Clamp(Mathf.FloorToInt((maxH - CatalogChromeReserve * s) / (CatalogRowHeightScale * s)), minVisible, entries.Length);
-        int start = visible < entries.Length ? Mathf.Clamp(localSelected - visible / 2, 0, entries.Length - visible) : 0;
-        int end = Mathf.Min(entries.Length, start + visible);
-
-        if (start > 0)
-            GUILayout.Label($"▲ {start} más arriba (rueda)", UiTheme.WindowSmall, GUILayout.Width(textW));
-        GUIStyle rowStyle = CatalogRowStyle();
-        for (int k = start; k < end; k++)
-        {
-            int entry = entries[k];
-            bool isSelected = entry == selected;
-            GUI.contentColor = isSelected ? UiTheme.AccentColor : prevColor;
-            if (GUILayout.Button(CatalogRowText(entry, isSelected), rowStyle, GUILayout.Width(textW)) && movingPieceIndex < 0)
-                Select(entry);
-        }
-        GUI.contentColor = prevColor;
-        if (end < entries.Length)
-            GUILayout.Label($"▼ {entries.Length - end} más abajo (rueda)", UiTheme.WindowSmall, GUILayout.Width(textW));
-
-        if (movingPieceIndex >= 0 && movingPieceIndex < placed.Count && placed[movingPieceIndex].piece)
-        {
-            GUI.contentColor = UiTheme.AccentColor;
-            GUILayout.Label($"Moviendo: {NameOf(placed[movingPieceIndex].entry)} — clic colocar · R girar · M/Esc cancelar", UiTheme.WindowSmall, GUILayout.Width(textW));
-            GUI.contentColor = prevColor;
-        }
-        else if (aimedPlacedIndex >= 0 && aimedPlacedIndex < placed.Count && placed[aimedPlacedIndex].piece)
-        {
-            int aimedEntry = placed[aimedPlacedIndex].entry;
-            string removeHint = Catalog[aimedEntry].building == Building.ShopCounter ? "no se quita" : "Supr quitar";
-            GUI.contentColor = UiTheme.AccentColor;
-            GUILayout.Label($"Bajo la mira: {NameOf(aimedEntry)} — M mover · F variante · {removeHint}", UiTheme.WindowSmall, GUILayout.Width(textW));
-            GUI.contentColor = prevColor;
-        }
-
-        GUILayout.Label("Z/X: pestaña · 1-4/rueda: elegir · Alt: cursor · B/Esc: salir", UiTheme.WindowSmall, GUILayout.Width(textW));
+        return $"Clic: colocar   R: girar   {fHint}   Rueda o 1-4: elegir   Alt: cursor   B: salir";
     }
 
     public int CatalogEntryOf(FurnitureType model) =>

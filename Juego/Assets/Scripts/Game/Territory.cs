@@ -1976,8 +1976,11 @@ public class Territory : MonoBehaviour
         return m;
     }
 
+    public bool HideFacts; // the build menu's strip takes the bottom of the screen
+
     void OnGUI()
     {
+        if (HideFacts) return;
         string[] facts = { $"Habitantes {Inhabitants}", $"Parcelas libres {free}/{Plots.Count}", $"Límite {BoundaryRadius:0} m" };
         RectOffset pad = UiTheme.Window.padding;
         float margin = Mathf.Round(10f * UiTheme.Scale);

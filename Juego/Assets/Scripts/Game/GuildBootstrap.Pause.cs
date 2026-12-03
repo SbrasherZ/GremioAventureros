@@ -212,6 +212,7 @@ public partial class GuildBootstrap
         DisposeTwitchChat();
         if (showInventoryMenu) CloseInventoryMenu();
         DestroyTutorialPortrait();
+        ClearBuildThumbs();
         RestoreBuildCursor();
         if (showPause) ClosePauseMenu();
         Paused = false;

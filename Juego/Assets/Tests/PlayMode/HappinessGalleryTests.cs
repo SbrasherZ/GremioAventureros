@@ -49,6 +49,41 @@ public class HappinessGalleryTests : GuildSceneFixture
         Time.timeScale = 1;
     }
 
+    // The decorations' ambience: the guild tab of the Boss chair and the outdoor tab of the build menu.
+    [UnityTest, Timeout(300000)]
+    public IEnumerator CaptureTheAmbience()
+    {
+        if (Application.isBatchMode) Assert.Ignore("IMGUI is not drawn in batch mode");
+        Directory.CreateDirectory(Folder);
+#if UNITY_EDITOR
+        UnityEditor.PlayModeWindow.SetCustomRenderingResolution(1920, 1080, "QA");
+#endif
+        for (int i = 0; i < 10; i++) yield return null;
+        PutBossAt(AtCounter);
+        Game.Guild.Ambience = 38; // the approved example: fountain, statue, 4 lamps, 2 planters and a hearth
+        Call("OpenBossMenu");
+        SetEnum("bossTab", 2); // Gremio
+        yield return Shot("ambiente_sillon_gremio");
+        Set("showBossMenu", false);
+
+        Call("SetBuildMode", true);
+        var catalog = (System.Array)typeof(GuildBootstrap).GetField("Catalog", BindingFlags.NonPublic | BindingFlags.Static).GetValue(null);
+        int fountain = -1;
+        for (int i = 0; i < catalog.Length && fountain < 0; i++)
+        {
+            var row = catalog.GetValue(i);
+            if (row.GetType().GetField("Item1").GetValue(row).ToString() == "Fountain") fountain = i;
+        }
+        Assert.GreaterOrEqual(fountain, 0);
+        Call("Select", fountain);
+        for (int i = 0; i < 60; i++) yield return null; // the card pictures are drawn one per frame
+        yield return Shot("ambiente_menu_afuera");
+        Call("SetBuildTab", 1); // Adentro
+        for (int i = 0; i < 10; i++) yield return null;
+        yield return Shot("menu_construccion_adentro");
+        Call("SetBuildMode", false);
+    }
+
     IEnumerator Shot(string name)
     {
         for (int i = 0; i < 3; i++) yield return null;
@@ -76,6 +111,9 @@ public class HappinessGalleryTests : GuildSceneFixture
     void Call(string method, params object[] args)
     {
         var m = typeof(GuildBootstrap).GetMethods(Any).First(x => x.Name == method && x.GetParameters().Length == args.Length);
+        var ps = m.GetParameters();
+        for (int i = 0; i < args.Length; i++)
+            if (ps[i].ParameterType.IsEnum && args[i] is int n) args[i] = System.Enum.ToObject(ps[i].ParameterType, n);
         m.Invoke(Game, args);
     }
 }

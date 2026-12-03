@@ -343,6 +343,7 @@ public partial class GuildBootstrap : MonoBehaviour
         }
         if (!hasShopCounter)
             EnsureShopCounterPlaced(taken);
+        RefreshAmbience();
         if (refunded > 0)
             Log(refunded == 1 ? "Se devolvió 1 pieza que no cabía en el nuevo edificio y se reembolsó su costo"
                 : $"Se devolvieron {refunded} piezas que no cabían en el nuevo edificio y se reembolsó su costo");
@@ -2715,7 +2716,7 @@ public partial class GuildBootstrap : MonoBehaviour
         DrawHudExperienceBar();
 
         float s = UiTheme.Scale;
-        if (building || showOuting || showReports || showWall || showTown)
+        if (showOuting || showReports || showWall || showTown)
         {
             float top = Mathf.Min(Mathf.Round(78f * s), Screen.height * 0.16f);
             float bottomReserve = Mathf.Min(Mathf.Round(150f * s), Screen.height * 0.22f);
@@ -2724,8 +2725,7 @@ public partial class GuildBootstrap : MonoBehaviour
             GUILayout.BeginArea(new Rect(10f, top, panelW, maxH));
             GUILayout.BeginVertical(UiTheme.Window, GUILayout.Width(panelW));
             leftPanelScroll = GUILayout.BeginScrollView(leftPanelScroll);
-            if (building) DrawCatalog();
-            else if (showOuting) DrawOuting();
+            if (showOuting) DrawOuting();
             else if (showReports) DrawReports();
             else if (showWall) DrawWall();
             else if (showTown) DrawTown();
@@ -3259,7 +3259,8 @@ public partial class GuildBootstrap : MonoBehaviour
         float s = UiTheme.Scale;
         float width = Mathf.Min(420f * s, Screen.width * 0.4f);
         float areaHeight = Mathf.Min(Mathf.Max(ToastAreaHeight, 220f * s), Screen.height * 0.45f);
-        GUILayout.BeginArea(new Rect(10f, Screen.height - areaHeight - 10f, width, areaHeight));
+        float bottom = building && buildStripTop > 0f ? buildStripTop : Screen.height; // above the build menu's strip
+        GUILayout.BeginArea(new Rect(10f, bottom - areaHeight - 10f, width, areaHeight));
         GUILayout.FlexibleSpace();
         GUILayout.BeginVertical(UiTheme.Window, GUILayout.Width(width));
         GUILayout.Label("[ Sistema ]", UiTheme.WindowTitle);
@@ -3384,18 +3385,7 @@ public partial class GuildBootstrap : MonoBehaviour
         float s = UiTheme.Scale;
         if (building)
         {
-            string hint = BuildBottomHintText();
-            float areaH = Mathf.Round(64f * s);
-            GUILayout.BeginArea(new Rect(0f, Screen.height - areaH - HintBottomMargin, Screen.width, areaH));
-            GUILayout.BeginVertical();
-            GUILayout.FlexibleSpace();
-            GUILayout.BeginHorizontal();
-            GUILayout.FlexibleSpace();
-            UiTheme.KeyHint(hint);
-            GUILayout.FlexibleSpace();
-            GUILayout.EndHorizontal();
-            GUILayout.EndVertical();
-            GUILayout.EndArea();
+            DrawBuildMenu();
             return;
         }
 

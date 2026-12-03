@@ -111,7 +111,7 @@ public partial class GuildBootstrap
     // Thin bottom experience bar visible while playing as the Boss; hides when a full-screen or modal menu is open.
     void DrawHudExperienceBar()
     {
-        if (guild == null || showPause || showInventoryMenu || showBossMenu || showStorageMenu || showShowcaseMenu
+        if (guild == null || building || showPause || showInventoryMenu || showBossMenu || showStorageMenu || showShowcaseMenu
             || openShop != null || showContractsMenu
             || showPartyNote || showPlotNote || showTradeNote || counterMode || ReturnSummaryOpen || MapOpen)
             return;
