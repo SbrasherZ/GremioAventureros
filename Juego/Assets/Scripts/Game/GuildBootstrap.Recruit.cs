@@ -15,6 +15,9 @@ public partial class GuildBootstrap
     const float RecruitRunMetresPerSecond = 7f; // the chase gets extra time for distance, at the NPC running speed
     const float RecruitMaxSeconds = 90f;    // recruiting never takes longer: the party goes with whoever joined (or disbands below the minimum)
     const float RecruitGiveUpSeconds = 60f; // with nobody left to ask for this long, the party goes as it is (or disbands)
+    // A walk to the square or the counter that never ends (someone stuck on the way) held every party queued behind it
+    // ("espera turno para reclutar") for good: past this the group goes on as if it had arrived.
+    const float PartyWalkMaxSeconds = 45f;
     const double GroupInviteChance = 0.4;       // chance to invite a free friend on an optional-party non-dungeon mission
     const double RankDJobSoloFailRisk = 0.25;   // solo failure risk at or above which a rank D job looks for company
     const int OptionalPartyTarget = 2;          // target party size when bringing company by choice on a non-dungeon mission
@@ -43,6 +46,7 @@ public partial class GuildBootstrap
     int partyQueueWindow = -1;
     int partySizeBeforeOneMore;
     bool partyRequiresFull;
+    float partyStageSince; // when the walk to the square or the counter began
     Vector3 partySquareCenter;
     float partySquareBaseAngle;
     float nextRecruitAskTime, recruitReplyAt, recruitChaseDeadline;
@@ -254,9 +258,12 @@ public partial class GuildBootstrap
             return;
         }
 
+        bool walkTimedOut = Time.time - partyStageSince > PartyWalkMaxSeconds;
         if (partyStage == PartyFormStage.WalkingToCounter)
         {
-            if (party[0].AtCounterSpot)
+            if (walkTimedOut && !party[0].AtCounterSpot && !PlayerInParty)
+                Debug.LogWarning($"Party walk to the counter timed out: {party[0].Data.ShownName} never reached its spot");
+            if (party[0].AtCounterSpot || (walkTimedOut && !PlayerInParty))
             {
                 partyStage = PartyFormStage.AtCounter;
                 CloseParty();
@@ -266,7 +273,10 @@ public partial class GuildBootstrap
 
         if (partyStage == PartyFormStage.WalkingToSquare)
         {
-            if (!party.TrueForAll(n => n.AtPartySquare)) { CheckPlayerSquareWait(); return; }
+            bool stuck = walkTimedOut && !PlayerInParty;
+            if (!stuck && !party.TrueForAll(n => n.AtPartySquare)) { CheckPlayerSquareWait(); return; }
+            if (stuck && !party.TrueForAll(n => n.AtPartySquare))
+                Debug.LogWarning($"Party walk to the square timed out: {string.Join(", ", party.FindAll(n => !n.AtPartySquare).ConvertAll(n => n.Data.ShownName))} never arrived");
             playerSquareWaitSince = -1f;
             if (party.Count >= partyMission.MinParty) SendPartyToCounter();
             else DisbandFormingParty(partyMission.IsAscension
@@ -520,6 +530,7 @@ public partial class GuildBootstrap
             ShowBubble(leader, RecruitGoAnywayLine);
         }
         partyStage = PartyFormStage.WalkingToSquare;
+        partyStageSince = Time.time;
         recruiter.WaitAtSquare(partySquareCenter, partySquareBaseAngle);
     }
 
@@ -558,6 +569,7 @@ public partial class GuildBootstrap
     void SendPartyToCounter()
     {
         partyStage = PartyFormStage.WalkingToCounter;
+        partyStageSince = Time.time;
         if (party.Count <= 1) AdventurerNpc.SetActivePartySquareCenter(null);
         partyQueueWindow = -1;
         SyncCounterQueuePositions();

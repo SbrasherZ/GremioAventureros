@@ -1,0 +1,172 @@
+using System.IO;
+using AdventurersGuild.Core;
+using UnityEngine;
+
+// Three save slots (author request 2026-12-03): «Guardar partida» and «Cargar partida» in the pause menu, «Cargar partida»
+// in the main menu, and a new game picks its slot. Each slot shows the guild's name, its rank and whether it is a
+// single-player or a streamer game, so the two are not mixed up. The game keeps saving itself to the slot in play.
+public partial class GuildBootstrap
+{
+    const int SaveSlotCount = 3;
+    const string SaveSlotPref = "RanuraPartida";
+    const float PauseSlotsHeight = 360f;
+    const float SaveSlotButtonHeight = 54f;
+
+    enum SlotAction { Save, Load, NewGame }
+
+    SlotAction slotAction;
+    int slotConfirm = -1;          // the filled slot waiting for «Sí, reemplazar»
+    int pendingNewGameSlot = -1;   // where the new game goes; NewGame moves to it
+    readonly string[] slotLines = new string[SaveSlotCount];
+    readonly bool[] slotFilled = new bool[SaveSlotCount];
+
+    static int CurrentSaveSlot => Mathf.Clamp(PlayerPrefs.GetInt(SaveSlotPref, 0), 0, SaveSlotCount - 1);
+
+    static string SaveSlotPath(int slot) => Path.Combine(Application.persistentDataPath, $"partida_{slot + 1}.json");
+
+    static ISaveRepository CurrentSlotRepository()
+    {
+        string old = Path.Combine(Application.persistentDataPath, "save.json"), first = SaveSlotPath(0);
+        if (File.Exists(old) && !File.Exists(first)) File.Move(old, first); // the one save from before the slots becomes slot 1
+        return new FileSaveRepository(SaveSlotPath(CurrentSaveSlot));
+    }
+
+    static void UseSaveSlot(int slot)
+    {
+        Repository = new FileSaveRepository(SaveSlotPath(slot));
+        PlayerPrefs.SetInt(SaveSlotPref, slot);
+        PlayerPrefs.Save();
+    }
+
+    bool GameInPlay => loadedFromSave || gamePlayed;
+
+    void RefreshSaveSlots()
+    {
+        for (int i = 0; i < SaveSlotCount; i++)
+        {
+            slotFilled[i] = false;
+            slotLines[i] = "Vacía";
+            string path = SaveSlotPath(i);
+            if (!File.Exists(path)) continue;
+            try
+            {
+                var d = SaveFormat.Read(File.ReadAllText(path));
+                string name = string.IsNullOrWhiteSpace(d.GuildName) ? Guild.DefaultGuildName : d.GuildName;
+                slotLines[i] = $"«{name}» · Rango {d.GuildRank} · {(d.StreamerMode ? "Modo Streamer" : "Un jugador")}";
+                slotFilled[i] = true;
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogWarning($"Could not read save slot {i + 1}: {e.Message}");
+                slotLines[i] = "Partida dañada";
+                slotFilled[i] = true;
+            }
+        }
+    }
+
+    bool AnySaveSlotFilled()
+    {
+        for (int i = 0; i < SaveSlotCount; i++)
+            if (File.Exists(SaveSlotPath(i))) return true;
+        return false;
+    }
+
+    void OpenSaveSlots(SlotAction action)
+    {
+        slotAction = action;
+        slotConfirm = -1;
+        RefreshSaveSlots();
+        pausePage = PausePage.Slots;
+    }
+
+    void DrawSaveSlots()
+    {
+        EnsurePauseStyles();
+        float s = UiTheme.Scale;
+        float btnH = Mathf.Round(PauseButtonHeight * s);
+        float gap = Mathf.Round(6f * s);
+        GUILayout.Label(slotAction switch
+        {
+            SlotAction.Save => "[ Guardar partida ]",
+            SlotAction.Load => "[ Cargar partida ]",
+            _ => "[ Nueva partida: elige la ranura ]",
+        }, UiTheme.WindowTitle);
+        GUILayout.Space(Mathf.Round(8f * s));
+
+        if (slotConfirm >= 0)
+        {
+            GUILayout.Label($"Ranura {slotConfirm + 1}: {slotLines[slotConfirm]}", pauseHeadingStyle);
+            GUILayout.Space(gap);
+            GUILayout.Label("¿Reemplazarla? Se pierde esa partida.", UiTheme.WindowText);
+            GUILayout.FlexibleSpace();
+            GUILayout.BeginHorizontal();
+            if (UiTheme.FitButton("Sí, reemplazar", UiTheme.Button, btnH)) { int slot = slotConfirm; slotConfirm = -1; ActOnSlot(slot); }
+            GUILayout.Space(gap);
+            if (UiTheme.FitButton("No", UiTheme.Button, btnH)) slotConfirm = -1;
+            GUILayout.EndHorizontal();
+            return;
+        }
+
+        float slotH = Mathf.Round(SaveSlotButtonHeight * s);
+        for (int i = 0; i < SaveSlotCount; i++)
+        {
+            bool inPlay = i == CurrentSaveSlot && GameInPlay;
+            bool usable = slotAction != SlotAction.Load || slotFilled[i];
+            string head = $"Ranura {i + 1}{(inPlay ? "  (en juego)" : "")}";
+            if (GUILayout.Button($"{head}\n{slotLines[i]}", usable ? UiTheme.Button : UiTheme.ButtonOff, GUILayout.Height(slotH)) && usable)
+            {
+                // Saving over the slot in play, or into an empty one, needs no question; anything else loses a game.
+                bool overwrites = slotFilled[i] && slotAction != SlotAction.Load && !(slotAction == SlotAction.Save && inPlay);
+                if (overwrites) slotConfirm = i;
+                else ActOnSlot(i);
+            }
+            GUILayout.Space(gap);
+        }
+        GUILayout.FlexibleSpace();
+        if (GUILayout.Button("Volver", UiTheme.Button, GUILayout.Height(btnH)))
+        {
+            if (slotAction == SlotAction.NewGame) NewGameAsAdventurer = NewGameAsStreamer = false;
+            pausePage = PausePage.Main;
+        }
+    }
+
+    void ActOnSlot(int slot)
+    {
+        switch (slotAction)
+        {
+            case SlotAction.Save:
+                UseSaveSlot(slot);
+                Save();
+                RefreshSaveSlots();
+                ShowFloatingNote($"Partida guardada en la ranura {slot + 1}");
+                break;
+            case SlotAction.Load:
+                LoadSaveSlot(slot);
+                break;
+            case SlotAction.NewGame:
+                pendingNewGameSlot = slot;
+                pausePage = PausePage.Main;
+                OpenCreator(fromPause: showPause);
+                break;
+        }
+    }
+
+    void LoadSaveSlot(int slot)
+    {
+        if (showMainMenu && slot == CurrentSaveSlot && loadedFromSave) { CloseMainMenuAndResume(); return; } // already the one loaded
+        if (GameInPlay) Save(); // the game left behind stays in its own slot
+        UseSaveSlot(slot);
+        Time.timeScale = 1f;
+        Paused = false;
+        SceneSwitch.Load(ArenaBootstrap.GuildScene, BootAll, "Gremio de Aventureros", "Cargando partida…");
+    }
+
+    // At the top of NewGame: the game being left is saved where it was, and the new one takes the chosen slot.
+    void MoveToNewGameSlot()
+    {
+        if (pendingNewGameSlot < 0) return;
+        if (pendingNewGameSlot != CurrentSaveSlot && GameInPlay) Save();
+        UseSaveSlot(pendingNewGameSlot);
+        pendingNewGameSlot = -1;
+    }
+}

@@ -195,6 +195,7 @@ public sealed partial class ArenaPlayer : MonoBehaviour
     bool resolved, buffered, held, parryReady;
     bool arrowSpent, overdraw; // a draw's arrow loosed (let the right button go to nock the next); the left held on a full draw
     bool inPlayerBlow, killedInBlow; // defers Desvanecer until after EndStealth on the killing blow
+    readonly ViewBob viewBob = new ViewBob();
     float pressTime, comboUntil = -1, blockStart, lastParryOpen = -10, shake, kick, assistLeft, staggerLength, lastMove, counterUntil = -1, bashReadyAt;
     int guardSeen; // "guard" moves already shown for the guard held now
     float yaw, pitch;
@@ -780,6 +781,7 @@ public sealed partial class ArenaPlayer : MonoBehaviour
         View.fieldOfView = Mathf.MoveTowards(View.fieldOfView, Current == Action.Charge && Loadout.Draws ? DrawFov : Fov, FovEase * dt);
         if (Blocking && Time.time - blockStart >= (guardSeen + 1) * EnemyAiTuning.SustainedGuardSeconds) { guardSeen++; Moved?.Invoke(PlayerMove.Guard); }
         Walk(move, dt);
+        viewBob.Tick(HorizontalSpeed, Current != Action.Airborne && Current != Action.Dodge && DownAmount <= 0f, dt);
         Apply();
         BlockWeight = Mathf.MoveTowards(BlockWeight, Blocking ? 1 : 0, dt / 0.09f);
     }
@@ -2412,7 +2414,7 @@ public sealed partial class ArenaPlayer : MonoBehaviour
         float down = DownAmount;
         float sneakDrop = Sneaking ? CaveTuningGame.SneakCameraDrop : 0f;
         float sitDrop = SitEyeDrop * SitWeight;
-        cam.localPosition = new Vector3(0, eyeHeight - 0.9f + lift - DownEyeDrop * down - sneakDrop - sitDrop, 0) + DodgeShift * 0.5f;
+        cam.localPosition = new Vector3(0, eyeHeight - 0.9f + lift - DownEyeDrop * down - sneakDrop - sitDrop, 0) + DodgeShift * 0.5f + viewBob.Offset;
         float roll = Current == Action.Dodge ? -Vector3.Dot(dodgeDir, Quaternion.Euler(0, yaw, 0) * Vector3.right) * 7 * Mathf.Sin(Progress * Mathf.PI) : DownRoll * down;
         var jitter = shake > 0 ? new Vector3(Random.Range(-1f, 1f), Random.Range(-1f, 1f), 0) * shake * 2.5f : Vector3.zero;
         cam.localRotation = Quaternion.Euler(pitch - kick + jitter.y - AirPitch * air - DownPitch * down, jitter.x, roll);

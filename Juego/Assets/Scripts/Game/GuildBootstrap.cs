@@ -251,7 +251,7 @@ public partial class GuildBootstrap : MonoBehaviour
         Cursor.lockState = CursorLockMode.Locked;
 
         // Loaded before summoning, so the capacity check counts the adventurers who came back.
-        Repository ??= new FileSaveRepository(Path.Combine(Application.persistentDataPath, "save.json"));
+        Repository ??= CurrentSlotRepository();
         ChatSource ??= CreateDefaultChatSource();
         narrative = LoadNarrative();
         LoadConversations();
@@ -550,6 +550,7 @@ public partial class GuildBootstrap : MonoBehaviour
     void NewGame(bool holdArrivals = false, KingdomId kingdom = KingdomId.None, string guildName = null, bool startBossTutorial = false,
         bool hardcore = false, Crest crest = null, bool streamer = false)
     {
+        MoveToNewGameSlot();
         AdventurerNpc.ClearGatherings();
         foreach (var npc in FindObjectsByType<AdventurerNpc>())
         {
@@ -801,6 +802,9 @@ public partial class GuildBootstrap : MonoBehaviour
         float speed = GaitRules.Speed(BossGait, GaitTuning.StandardSpeed, CombatRules.RunFactor(CombatTuning.PlayerBodyKg));
         if (playerFigure) playerFigure.Pace = BossGait;
         player.SimpleMove(player.transform.TransformDirection(new Vector3(x, 0, z).normalized) * speed);
+        var moved = player.velocity;
+        viewBob.Tick(new Vector2(moved.x, moved.z).magnitude, player.isGrounded, simDt);
+        cam.localPosition = EyeLocal + viewBob.Offset;
         UpdateGate(keyboard);
         UpdateHallDoor(keyboard);
         UpdateHouseDoors(keyboard);

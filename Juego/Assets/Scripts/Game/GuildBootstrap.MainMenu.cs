@@ -36,6 +36,7 @@ public partial class GuildBootstrap
 
     bool showMainMenu;
     bool loadedFromSave;
+    bool mainMenuHasSlots; // read when the menu opens: «Cargar partida» needs a filled slot
     bool gamePlayed;
     bool worldHiddenForMainMenu;
     CameraClearFlags savedGuildCamClearFlags;
@@ -121,6 +122,8 @@ public partial class GuildBootstrap
         if (Time.timeScale > 0f) savedTimeScale = Time.timeScale;
         Time.timeScale = 0f;
         confirmingNewGame = false;
+        pendingNewGameSlot = -1;
+        mainMenuHasSlots = AnySaveSlotFilled();
         HideWorldForMainMenu();
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
@@ -152,7 +155,7 @@ public partial class GuildBootstrap
         if (!showMainMenu) return false;
         if (keyboard.escapeKey.wasPressedThisFrame && pausePage != PausePage.Main)
         {
-            if (pausePage == PausePage.ConfirmNewGame) NewGameAsAdventurer = NewGameAsStreamer = false;
+            if (pausePage == PausePage.Slots && slotAction == SlotAction.NewGame) NewGameAsAdventurer = NewGameAsStreamer = false;
             pausePage = PausePage.Main;
         }
         return true;
@@ -165,7 +168,7 @@ public partial class GuildBootstrap
         float s = UiTheme.Scale;
         GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height), MainMenuBackdropTex());
 
-        if (pausePage == PausePage.Tutorial || pausePage == PausePage.Options || pausePage == PausePage.ConfirmNewGame)
+        if (pausePage == PausePage.Tutorial || pausePage == PausePage.Options || pausePage == PausePage.Slots)
         {
             DrawMainMenuSubPage(s);
             DrawMainMenuVersionLabel(s);
@@ -207,6 +210,10 @@ public partial class GuildBootstrap
         {
             GUILayout.Button("Continuar partida", UiTheme.ButtonOff, GUILayout.Height(btnH));
         }
+
+        GUILayout.Space(gap);
+        if (GUILayout.Button("Cargar partida", mainMenuHasSlots ? UiTheme.Button : UiTheme.ButtonOff, GUILayout.Height(btnH)) && mainMenuHasSlots)
+            OpenSaveSlots(SlotAction.Load);
 
         GUILayout.Space(gap);
         if (GUILayout.Button("Nueva partida (Jefe)", UiTheme.Button, GUILayout.Height(btnH)))
@@ -253,12 +260,12 @@ public partial class GuildBootstrap
         DrawMainMenuVersionLabel(s);
     }
 
-    // The chosen role is read when the character is confirmed (BecomeAdventurer); the creator opens right away, after the overwrite warning if there is a save.
+    // The chosen role is read when the character is confirmed (BecomeAdventurer); with a save anywhere the slot is picked first.
     void StartNewGameFromMenu(bool adventurer, bool streamer = false)
     {
         NewGameAsAdventurer = adventurer;
         NewGameAsStreamer = streamer;
-        if (loadedFromSave) pausePage = PausePage.ConfirmNewGame;
+        if (AnySaveSlotFilled()) OpenSaveSlots(SlotAction.NewGame);
         else OpenCreator(fromPause: false);
     }
 
@@ -269,7 +276,7 @@ public partial class GuildBootstrap
         {
             PausePage.Tutorial => PauseTutorialHeight * s,
             PausePage.Options => PauseOptionsHeight * s,
-            _ => PauseConfirmHeight * s,
+            _ => PauseSlotsHeight * s,
         };
         float desiredWidth = pausePage == PausePage.Options ? Mathf.Round(PauseOptionsWidth * s) : PauseWindowWidth;
         float width = Mathf.Min(desiredWidth, Screen.width - MainMenuSubPad);
@@ -282,34 +289,11 @@ public partial class GuildBootstrap
         {
             case PausePage.Tutorial: DrawPauseTutorial(); break;
             case PausePage.Options: DrawPauseOptions(); break;
-            case PausePage.ConfirmNewGame: DrawMainMenuConfirmNewGame(s); break;
+            case PausePage.Slots: DrawSaveSlots(); break;
         }
         GUILayout.EndVertical();
         UiTheme.Corners(GUILayoutUtility.GetLastRect());
         GUILayout.EndArea();
-    }
-
-    void DrawMainMenuConfirmNewGame(float s)
-    {
-        float btnH = Mathf.Round(PauseButtonHeight * s);
-        float gap = Mathf.Round(MainMenuButtonGap * s);
-        GUILayout.Label("Nueva partida", UiTheme.WindowTitle);
-        GUILayout.Space(gap);
-        GUILayout.Label("¿Empezar de cero? Se pierde la partida guardada.", UiTheme.WindowText);
-        GUILayout.FlexibleSpace();
-        GUILayout.BeginHorizontal();
-        if (UiTheme.FitButton("Sí, empezar", UiTheme.Button, btnH))
-        {
-            pausePage = PausePage.Main;
-            OpenCreator(fromPause: false);
-        }
-        GUILayout.Space(gap);
-        if (UiTheme.FitButton("No", UiTheme.Button, btnH))
-        {
-            NewGameAsAdventurer = NewGameAsStreamer = false;
-            pausePage = PausePage.Main;
-        }
-        GUILayout.EndHorizontal();
     }
 
     void DrawMainMenuVersionLabel(float s)

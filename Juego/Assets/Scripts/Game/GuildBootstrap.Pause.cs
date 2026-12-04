@@ -8,18 +8,17 @@ public partial class GuildBootstrap
 {
     const float PauseWindowWidth = 500f;
     const float PauseOptionsWidth = 580f;
-    const float PauseMainHeight = 345f;
+    const float PauseMainHeight = 421f; // two more buttons: Guardar and Cargar partida
     const float PauseControlsHeight = 540f;
     const float PauseTutorialHeight = 260f;
     const float PauseOptionsHeight = 640f;
-    const float PauseConfirmHeight = 185f;
     const float PauseButtonHeight = 34f;
     const float OptionsOptionButtonHeight = 30f;
     const float OptionsStepButtonWidth = 42f;
     const int PauseGuiDepth = -100; // above regular HUD (0) and below LoadingScreen (-1000)
     const int TwitchChannelFieldMaxLength = 80;
 
-    enum PausePage { Main, Controls, Tutorial, Options, ConfirmNewGame }
+    enum PausePage { Main, Controls, Tutorial, Options, Slots }
 
     static readonly (UiStyle Style, string Label)[] StyleOptions =
     {
@@ -308,7 +307,7 @@ public partial class GuildBootstrap
             PausePage.Controls => PauseControlsHeight,
             PausePage.Tutorial => PauseTutorialHeight,
             PausePage.Options => PauseOptionsHeight,
-            PausePage.ConfirmNewGame => PauseConfirmHeight,
+            PausePage.Slots => PauseSlotsHeight,
             _ => BossTutorialActive ? PauseMainHeight + PauseButtonHeight + 8f : PauseMainHeight,
         };
         float desiredWidth = pausePage == PausePage.Options ? PauseOptionsWidth : PauseWindowWidth;
@@ -323,7 +322,7 @@ public partial class GuildBootstrap
             case PausePage.Controls: DrawPauseControls(width); break;
             case PausePage.Tutorial: DrawPauseTutorial(); break;
             case PausePage.Options: DrawPauseOptions(); break;
-            case PausePage.ConfirmNewGame: DrawPauseConfirmNewGame(); break;
+            case PausePage.Slots: DrawSaveSlots(); break;
         }
         GUILayout.EndArea();
         UiTheme.Corners(area);
@@ -363,7 +362,11 @@ public partial class GuildBootstrap
             pausePage = PausePage.Options;
         }
         GUILayout.Space(gap);
-        if (GUILayout.Button("Partida nueva", UiTheme.Button, GUILayout.Height(btnH))) pausePage = PausePage.ConfirmNewGame;
+        if (GUILayout.Button("Guardar partida", UiTheme.Button, GUILayout.Height(btnH))) OpenSaveSlots(SlotAction.Save);
+        GUILayout.Space(gap);
+        if (GUILayout.Button("Cargar partida", UiTheme.Button, GUILayout.Height(btnH))) OpenSaveSlots(SlotAction.Load);
+        GUILayout.Space(gap);
+        if (GUILayout.Button("Partida nueva", UiTheme.Button, GUILayout.Height(btnH))) OpenSaveSlots(SlotAction.NewGame);
         GUILayout.Space(gap);
         if (GUILayout.Button("Salir", UiTheme.Button, GUILayout.Height(btnH))) QuitGame();
     }
@@ -833,24 +836,6 @@ public partial class GuildBootstrap
             TwitchStatus.Error => string.IsNullOrEmpty(link.LastError) ? "Error" : $"Error: {link.LastError}",
             _ => "Desconectado",
         };
-    }
-
-    void DrawPauseConfirmNewGame()
-    {
-        float s = UiTheme.Scale;
-        float btnH = Mathf.Round(PauseButtonHeight * s);
-
-        GUILayout.Label("[ Partida nueva ]", UiTheme.WindowTitle);
-        GUILayout.Space(Mathf.Round(10f * s));
-        GUILayout.Label("¿Empezar de cero? Se pierde la partida guardada.", UiTheme.WindowText);
-        GUILayout.FlexibleSpace();
-        GUILayout.BeginHorizontal();
-        if (GUILayout.Button("Sí, empezar", UiTheme.Button, GUILayout.Height(btnH)))
-        {
-            OpenCreator(fromPause: true);
-        }
-        if (GUILayout.Button("No", UiTheme.Button, GUILayout.Height(btnH))) pausePage = PausePage.Main;
-        GUILayout.EndHorizontal();
     }
 
     void QuitGame()

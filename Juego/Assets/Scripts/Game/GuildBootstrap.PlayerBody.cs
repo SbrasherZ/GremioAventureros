@@ -14,6 +14,7 @@ public partial class GuildBootstrap
     static readonly Vector3 DefaultEyeLocal = new Vector3(0, 0.7f, 0); // as Start places the camera, until the body gives the eye height
     const float PlayerFeetBelowOrigin = 1f; // the CharacterController is 2 m tall, centred on the Jefe's origin
     Vector3 EyeLocal = DefaultEyeLocal;
+    readonly ViewBob viewBob = new ViewBob(); // the step bob, added each frame after the walk
 
     AdventurerFigure playerFigure;
     FirstPersonBody playerBody; // the head camera: the body seen from its eyes (V: the camera behind it instead)
