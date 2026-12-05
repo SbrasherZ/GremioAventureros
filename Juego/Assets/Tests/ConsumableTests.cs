@@ -206,7 +206,7 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void TheBarIsSavedAndOlderSavesStartWithItEmpty()
         {
-            Assert.AreEqual(74, SaveFormat.Version); // 74: streamer games and paced NPC arrivals
+            Assert.AreEqual(75, SaveFormat.Version); // 75: the day of the last «Hablar»
             var g = new Guild();
             g.PlayerGear.AddResource(NeedsTuning.BreadId, 2);
             g.PlayerGear.QuickBar.Assign(1, NeedsTuning.BreadId);

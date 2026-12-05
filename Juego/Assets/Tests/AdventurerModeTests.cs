@@ -264,7 +264,7 @@ namespace AdventurersGuild.Core.Tests
             g.PlayerStorage.AddResource(Crafting.CopperOreId, 11);
             g.PlayerStorage.AddWeapon(WeaponGenerator.Generate(WeaponFamily.Axe, 33, null, Rarity.Rare));
             var restored = SaveFormat.Restore(SaveFormat.Read(SaveFormat.Write(SaveFormat.Capture(g))));
-            Assert.AreEqual(74, SaveFormat.Version); // 74: streamer games and paced NPC arrivals
+            Assert.AreEqual(75, SaveFormat.Version); // 75: the day of the last «Hablar»
             Assert.AreEqual(11, restored.PlayerStorage.Resources[Crafting.CopperOreId]);
             Assert.AreEqual(1, restored.PlayerStorage.Weapons.Count);
             Assert.AreEqual(WeaponFamily.Axe, restored.PlayerStorage.Weapons[0].Family);

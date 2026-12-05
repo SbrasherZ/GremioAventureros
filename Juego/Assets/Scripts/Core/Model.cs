@@ -33,6 +33,7 @@ namespace AdventurersGuild.Core
         public string Surname, Alias; // null: a viewer, or one from before aliases (Guild.EnsureNames)
         public bool Met;           // the player shook hands with them (Guild.ShakeHands)
         public bool RealNameKnown; // and they told their real name (Guild.LearnRealName)
+        public int TalkedDay = -1; // the day of the last «Hablar» with the player (PlayerTalk.CountTalk)
         public Gender Gender;
         public AdventurerClass Class;
         public bool ClassPending; // reincarnated and not yet verified at the vocation crystal (Guild.VerifyClass)

@@ -291,6 +291,7 @@ namespace AdventurersGuild.Core
         public List<string> SkillPicks;   // version 67: skills an older save had given (null when missing)
         public string Surname, Alias;     // version 68: given on loading when missing (Guild.EnsureNames)
         public bool Met, RealNameKnown;   // version 68: older saves have met those who already like the Boss enough
+        public int TalkedDay;             // version 75: the day of the last «Hablar» (-1, never, when missing)
     }
 
     public class AliasData { public string Name, Alias; }
@@ -513,7 +514,8 @@ namespace AdventurersGuild.Core
         // 73: a viewer's rolled look (AdventurerData.LookSeed, !estilo); older saves: 0, the look they always had.
         // 74: streamer games (SaveData.StreamerMode) and paced NPC arrivals (SaveData.LastNpcArrivalHours); older saves: a normal
         //     game whose next NPC comes at once if there is room. Guilds above the new place limit keep everyone; no one new comes.
-        public const int Version = 74;
+        // 75: the day of the last «Hablar» with the player (AdventurerData.TalkedDay); older saves: -1, so today's talk counts.
+        public const int Version = 75;
         const int OldDisplayCaseMaxLevel = 3;
         // A save from before happiness: each grudge already cost what a snub costs now. Never below 1, so nobody leaves on load.
         public static int OldSaveHappiness(int grudges) => Math.Max(1, Guild.StartHappiness + Guild.SnubHappiness * Math.Max(0, grudges));
@@ -561,6 +563,7 @@ namespace AdventurersGuild.Core
                 if (data.Version < 72) a.Happiness = OldSaveHappiness(a.Grudges);
                 if (data.Version < 49) a.GatheringExperience = 0;
                 if (data.Version < 50) a.ClassPending = false;
+                if (data.Version < 75) a.TalkedDay = -1;
                 if (data.Version < 68) a.Met = a.RealNameKnown = a.ViewerId == null && a.BossRelation >= Guild.RealNameBossRelation;
                 if (data.Version < 60) { a.Water = Math.Min(a.Water, ShowcaseTuning.CanteenCarry); a.EmptyCanteens = 0; }
                 if (!Enum.IsDefined(typeof(AdventurerClass), a.Class)) throw new SerializationException($"Unknown class {(int)a.Class}");
@@ -933,7 +936,7 @@ namespace AdventurersGuild.Core
                 Built = (int[])g.built.Clone(),
                 Adventurers = g.Adventurers.ConvertAll(a => new AdventurerData
                 {
-                    Name = a.Name, Surname = a.Surname, Alias = a.Alias, Met = a.Met, RealNameKnown = a.RealNameKnown, Gender = a.Gender, Class = a.Class, Rank = a.Rank, Level = a.Level, Experience = a.Experience,
+                    Name = a.Name, Surname = a.Surname, Alias = a.Alias, Met = a.Met, RealNameKnown = a.RealNameKnown, TalkedDay = a.TalkedDay, Gender = a.Gender, Class = a.Class, Rank = a.Rank, Level = a.Level, Experience = a.Experience,
                     JobExperience = (int[])a.jobExperience.Clone(), MainJobs = (int[])a.mainJobLevels.Clone(), MainJobExperience = (int[])a.mainJobExperience.Clone(), ClassPending = a.ClassPending, InjuredUntilDay = a.InjuredUntilDay,
                     AscensionCooldown = a.AscensionCooldown, Grudges = a.Grudges, Happiness = a.Happiness, BossRelation = a.BossRelation, Copper = a.Copper, Gear = a.Gear,
                     Weapon = Of(a.MainHand), OffHand = Of(a.OffHand), ViewerId = a.ViewerId, ChatName = a.ChatName, LookSeed = a.LookSeed, SkillPicks = a.SkillPicks == null ? null : new List<string>(a.SkillPicks),
@@ -1128,7 +1131,7 @@ namespace AdventurersGuild.Core
                     Gender = a.Gender, Class = a.Class, Level = Math.Clamp(a.Level, Adventurer.MinLevel(a.Rank), Adventurer.MaxLevel(a.Rank)),
                     Experience = a.Experience,
                     ClassPending = a.ClassPending,
-                    Surname = a.Surname, Alias = a.Alias, Met = a.Met, RealNameKnown = a.Met && a.RealNameKnown,
+                    Surname = a.Surname, Alias = a.Alias, Met = a.Met, RealNameKnown = a.Met && a.RealNameKnown, TalkedDay = a.TalkedDay,
                     AscensionCooldown = Math.Max(0, a.AscensionCooldown), Grudges = Math.Max(0, a.Grudges), Happiness = Math.Clamp(a.Happiness, 0, Guild.MaxHappiness),
                     BossRelation = Math.Clamp(a.BossRelation, -Guild.MaxBossRelation, Guild.MaxBossRelation), Copper = a.Copper, Gear = a.Gear,
                     MainHand = Of(a.Weapon), OffHand = Of(a.OffHand), ViewerId = a.ViewerId,

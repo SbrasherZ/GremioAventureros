@@ -831,6 +831,7 @@ public partial class GuildBootstrap : MonoBehaviour
         UpdateDisplayStand();
         PlayerViewKeys(keyboard);
         if (keyboard.rKey.wasPressedThisFrame && !building) TryInviteLookedAt();
+        if (keyboard.tKey.wasPressedThisFrame && !building) TryTalkLookedAt();
         if (keyboard.lKey.wasPressedThisFrame) { showReports = !showReports; showWall = showTown = false; }
         if (keyboard.mKey.wasPressedThisFrame && !building) { showWall = !showWall; showReports = showTown = false; }
         TownKeys(keyboard);
@@ -3098,9 +3099,10 @@ public partial class GuildBootstrap : MonoBehaviour
         GUILayout.Space(colGap);
         UiTheme.FitButton("Inventario", UiTheme.ButtonOff, actionBtnH);
         GUILayout.Space(colGap);
-        UiTheme.FitButton("Hablar", UiTheme.ButtonOff, actionBtnH);
+        bool canTalk = npc != null && !npc.PlayerAvatar;
+        if (UiTheme.FitButton("Hablar (T)", canTalk ? UiTheme.Button : UiTheme.ButtonOff, actionBtnH) && canTalk) TalkWith(npc);
         GUILayout.EndHorizontal();
-        UiTheme.Note("Llamar, Inventario y Hablar: bloqueados", body);
+        UiTheme.Note("Llamar e Inventario: bloqueados", body);
 
         bool canModerate = BossRole && Guild.IsChatViewer(a);
         bool doRemove = false;
@@ -3444,7 +3446,7 @@ public partial class GuildBootstrap : MonoBehaviour
             title = SeenName(target.Data);
             rows.Add(("E", CanShakeHands(target) ? "Ver estado y estrechar la mano" : "Ver estado"));
             rows.Add(("R", "Invitar al grupo"));
-            rows.Add((null, "Hablar"));
+            rows.Add(("T", "Hablar"));
             rows.Add((null, "Invitar a un trago"));
             return true;
         }

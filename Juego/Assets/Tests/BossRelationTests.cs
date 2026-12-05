@@ -225,7 +225,7 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void SaveRoundTripKeepsBossRelationAndVersion41LoadsZero()
         {
-            Assert.AreEqual(74, SaveFormat.Version); // 74: streamer games and paced NPC arrivals
+            Assert.AreEqual(75, SaveFormat.Version); // 75: the day of the last «Hablar»
 
             var g = new Guild();
             g.Adventurers.Add(new Adventurer("Ana") { BossRelation = -65 });

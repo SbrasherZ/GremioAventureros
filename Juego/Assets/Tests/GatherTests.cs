@@ -462,7 +462,7 @@ namespace AdventurersGuild.Core.Tests
 
             string json = SaveFormat.Write(SaveFormat.Capture(g));
             var read = SaveFormat.Read(json);
-            Assert.AreEqual(74, SaveFormat.Version); // 74: streamer games and paced NPC arrivals
+            Assert.AreEqual(75, SaveFormat.Version); // 75: the day of the last «Hablar»
             Assert.AreEqual(SaveFormat.Version, read.Version);
             var restored = SaveFormat.Restore(read);
 

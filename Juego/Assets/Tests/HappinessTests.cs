@@ -271,7 +271,7 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void SaveKeepsHappinessAndOlderSavesStartFromTheirGrudges()
         {
-            Assert.AreEqual(74, SaveFormat.Version); // 74: streamer games and paced NPC arrivals
+            Assert.AreEqual(75, SaveFormat.Version); // 75: the day of the last «Hablar»
             var g = new Guild();
             g.Adventurers.Add(With("Ana", 17));
             var restored = SaveFormat.Restore(SaveFormat.Read(SaveFormat.Write(SaveFormat.Capture(g))));
