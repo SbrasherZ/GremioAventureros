@@ -107,6 +107,13 @@ public partial class GuildBootstrap
         (TextureQuality.High, "Alta (2K)"),
     };
 
+    static readonly (VegetationQuality Quality, string Label)[] VegetationOptions =
+    {
+        (VegetationQuality.Low, "Baja"),
+        (VegetationQuality.Medium, "Media"),
+        (VegetationQuality.High, "Alta"),
+    };
+
     static readonly (ScreenAntialiasing Mode, string Label)[] ScreenAaOptions =
     {
         (ScreenAntialiasing.None, "No"),
@@ -538,6 +545,20 @@ public partial class GuildBootstrap
             value => GameSettings.VSync = value);
 
         GUILayout.Space(rowGap);
+        GUILayout.Label(GameSettings.VSync ? "Límite de FPS (solo con VSync desactivada)" : "Límite de FPS", UiTheme.WindowText);
+        GUILayout.Space(tightGap);
+        int currentFps = GameSettings.FpsLimit;
+        GUILayout.BeginHorizontal();
+        foreach (int fps in GameSettings.FpsLimits)
+        {
+            string text = fps == 0 ? "Sin límite" : fps.ToString(CultureInfo.InvariantCulture);
+            string label = fps == currentFps ? $"<color=#{accentHex}>{text}</color>" : text;
+            if (UiTheme.FitButton(label, UiTheme.Button, optH))
+                GameSettings.FpsLimit = fps;
+        }
+        GUILayout.EndHorizontal();
+
+        GUILayout.Space(rowGap);
         float fov = GameSettings.FieldOfView;
         GUILayout.Label($"Campo de visión (FOV): {Mathf.RoundToInt(fov)}°", UiTheme.WindowText);
         float nextFov = Mathf.Round(GUILayout.HorizontalSlider(fov, GameSettings.MinFov, GameSettings.MaxFov));
@@ -710,6 +731,21 @@ public partial class GuildBootstrap
         GUILayout.EndHorizontal();
 
         GUILayout.Space(rowGap);
+        GUILayout.Label("Vegetación (la cantidad cambia al volver a cargar la zona)", UiTheme.WindowText);
+        GUILayout.Space(tightGap);
+        VegetationQuality currentVegetation = GameSettings.Vegetation;
+        GUILayout.BeginHorizontal();
+        foreach (var option in VegetationOptions)
+        {
+            string label = option.Quality == currentVegetation
+                ? $"<color=#{accentHex}>{option.Label}</color>"
+                : option.Label;
+            if (UiTheme.FitButton(label, UiTheme.Button, optH))
+                GameSettings.Vegetation = option.Quality;
+        }
+        GUILayout.EndHorizontal();
+
+        GUILayout.Space(rowGap);
         GUILayout.Label("Distancia de personajes", UiTheme.WindowText);
         GUILayout.Space(tightGap);
         float currentFigDist = GameSettings.FigureDistance;
@@ -770,6 +806,23 @@ public partial class GuildBootstrap
                 GameSettings.BodyPhysics = option.Level;
         }
         GUILayout.EndHorizontal();
+
+        // camera effects: personal taste, not part of Bajo / Medio / Alto
+        GUILayout.Space(rowGap);
+        DrawOptionsToggleRow("Desenfoque de movimiento", GameSettings.MotionBlur, "Activado", "Desactivado", accentHex, optH,
+            value => GameSettings.MotionBlur = value);
+
+        GUILayout.Space(rowGap);
+        DrawOptionsToggleRow("Profundidad de campo en el mostrador", GameSettings.DepthOfField, "Activada", "Desactivada", accentHex, optH,
+            value => GameSettings.DepthOfField = value);
+
+        GUILayout.Space(rowGap);
+        DrawOptionsToggleRow("Grano de película", GameSettings.FilmGrain, "Activado", "Desactivado", accentHex, optH,
+            value => GameSettings.FilmGrain = value);
+
+        GUILayout.Space(rowGap);
+        DrawOptionsToggleRow("Aberración cromática", GameSettings.ChromaticAberration, "Activada", "Desactivada", accentHex, optH,
+            value => GameSettings.ChromaticAberration = value);
 
         // --- Audio & controls ---
         GUILayout.Space(sectionGap);

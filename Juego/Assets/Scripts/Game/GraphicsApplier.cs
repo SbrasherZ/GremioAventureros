@@ -22,6 +22,14 @@ public static class GraphicsApplier
     const float VignetteSmoothness = 0.25f;
     const float ColorGradingContrast = 6f;
     const float ColorGradingSaturation = 8f;
+    const float MotionBlurIntensity = 0.35f;
+    const float FilmGrainIntensity = 0.3f;
+    const float ChromaticAberrationIntensity = 0.2f;
+    // Counter conversations: sharp up to a little past the adventurer across the counter, blurred hall behind.
+    const float DofSharpBeyondMetres = 1.5f;
+    const float DofBlurRampMetres = 6f;
+    const float DofMaxRadius = 1f;
+    const float DofFocusEpsilon = 0.05f; // metres of focus change worth touching the volume for
 
     public static readonly int HairShineOffId = Shader.PropertyToID("_GremioHairShineOff");
     public static readonly int SkinQualityId = Shader.PropertyToID("_GremioSkinQuality");
@@ -39,6 +47,11 @@ public static class GraphicsApplier
     static Bloom runtimeBloom;
     static Vignette runtimeVignette;
     static ColorAdjustments runtimeColorAdjustments;
+    static MotionBlur runtimeMotionBlur;
+    static DepthOfField runtimeDepthOfField;
+    static FilmGrain runtimeFilmGrain;
+    static ChromaticAberration runtimeChromaticAberration;
+    static float conversationFocus; // metres to the one being talked to; 0 = no conversation
 
     static Camera guildCamera;
     static Camera outingCamera;
@@ -64,6 +77,10 @@ public static class GraphicsApplier
         runtimeBloom = null;
         runtimeVignette = null;
         runtimeColorAdjustments = null;
+        runtimeMotionBlur = null;
+        runtimeDepthOfField = null;
+        runtimeFilmGrain = null;
+        runtimeChromaticAberration = null;
         guildCamera = null;
         outingCamera = null;
     }
@@ -341,6 +358,10 @@ public static class GraphicsApplier
             runtimeBloom = runtimeVolumeProfile.Add<Bloom>(overrides: true);
             runtimeVignette = runtimeVolumeProfile.Add<Vignette>(overrides: true);
             runtimeColorAdjustments = runtimeVolumeProfile.Add<ColorAdjustments>(overrides: true);
+            runtimeMotionBlur = runtimeVolumeProfile.Add<MotionBlur>(overrides: true);
+            runtimeDepthOfField = runtimeVolumeProfile.Add<DepthOfField>(overrides: true);
+            runtimeFilmGrain = runtimeVolumeProfile.Add<FilmGrain>(overrides: true);
+            runtimeChromaticAberration = runtimeVolumeProfile.Add<ChromaticAberration>(overrides: true);
             RegisterCleanupHook();
         }
 
@@ -369,6 +390,56 @@ public static class GraphicsApplier
         runtimeColorAdjustments.saturation.value = extrasOn ? ColorGradingSaturation : 0f;
         runtimeColorAdjustments.postExposure.overrideState = true;
         runtimeColorAdjustments.postExposure.value = GameSettings.Brightness;
+
+        runtimeMotionBlur.active = true;
+        runtimeMotionBlur.mode.overrideState = true;
+        runtimeMotionBlur.mode.value = MotionBlurMode.CameraOnly;
+        runtimeMotionBlur.quality.overrideState = true;
+        runtimeMotionBlur.quality.value = MotionBlurQuality.Medium;
+        runtimeMotionBlur.intensity.overrideState = true;
+        runtimeMotionBlur.intensity.value = GameSettings.MotionBlur ? MotionBlurIntensity : 0f;
+
+        runtimeFilmGrain.active = true;
+        runtimeFilmGrain.type.overrideState = true;
+        runtimeFilmGrain.type.value = FilmGrainLookup.Medium1;
+        runtimeFilmGrain.intensity.overrideState = true;
+        runtimeFilmGrain.intensity.value = GameSettings.FilmGrain ? FilmGrainIntensity : 0f;
+
+        runtimeChromaticAberration.active = true;
+        runtimeChromaticAberration.intensity.overrideState = true;
+        runtimeChromaticAberration.intensity.value = GameSettings.ChromaticAberration ? ChromaticAberrationIntensity : 0f;
+
+        runtimeDepthOfField.active = true;
+        ApplyDepthOfField();
+    }
+
+    /// <summary>
+    /// Distance from the camera to whoever the player is talking to at the counter; 0 when nobody. Blurs the background
+    /// if «Profundidad de campo» is on.
+    /// </summary>
+    public static void SetConversationFocus(float metres)
+    {
+        if (Mathf.Abs(metres - conversationFocus) < DofFocusEpsilon) return;
+        conversationFocus = metres;
+        ApplyDepthOfField();
+    }
+
+    static void ApplyDepthOfField()
+    {
+        if (runtimeDepthOfField == null) return;
+        bool on = conversationFocus > 0f && GameSettings.DepthOfField;
+        runtimeDepthOfField.mode.overrideState = true;
+        runtimeDepthOfField.mode.value = on ? DepthOfFieldMode.Gaussian : DepthOfFieldMode.Off;
+        if (!on) return;
+        float start = conversationFocus + DofSharpBeyondMetres;
+        runtimeDepthOfField.gaussianStart.overrideState = true;
+        runtimeDepthOfField.gaussianStart.value = start;
+        runtimeDepthOfField.gaussianEnd.overrideState = true;
+        runtimeDepthOfField.gaussianEnd.value = start + DofBlurRampMetres;
+        runtimeDepthOfField.gaussianMaxRadius.overrideState = true;
+        runtimeDepthOfField.gaussianMaxRadius.value = DofMaxRadius;
+        runtimeDepthOfField.highQualitySampling.overrideState = true;
+        runtimeDepthOfField.highQualitySampling.value = true;
     }
 
     static void RefreshSceneDetails()
@@ -447,6 +518,10 @@ public static class GraphicsApplier
         runtimeBloom = null;
         runtimeVignette = null;
         runtimeColorAdjustments = null;
+        runtimeMotionBlur = null;
+        runtimeDepthOfField = null;
+        runtimeFilmGrain = null;
+        runtimeChromaticAberration = null;
         guildCamera = null;
         outingCamera = null;
         missingQualityLevelLogged = false;

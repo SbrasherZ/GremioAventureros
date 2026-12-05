@@ -33,6 +33,14 @@ public enum SkinQuality
     Detailed = 2, // High: soft edge, warm terminator, rim light, outline, pores, sheen and freckles up close
 }
 
+// Grass, ferns, bushes and trees: how many are scattered (on the next build of a zone) and how far they are drawn (live).
+public enum VegetationQuality
+{
+    Low = 0,
+    Medium = 1,
+    High = 2,
+}
+
 // The value is the mip levels dropped from every texture (QualitySettings.globalTextureMipmapLimit).
 public enum TextureQuality
 {
@@ -75,6 +83,7 @@ public readonly struct GraphicsPreset : IEquatable<GraphicsPreset>
     public readonly int Anisotropic;
     public readonly TextureQuality Textures;
     public readonly ScreenAntialiasing ScreenAa;
+    public readonly VegetationQuality Vegetation;
 
     public GraphicsPreset(
         SunShadowQuality sunShadow,
@@ -92,7 +101,8 @@ public readonly struct GraphicsPreset : IEquatable<GraphicsPreset>
         SkinQuality skin,
         int anisotropic,
         TextureQuality textures,
-        ScreenAntialiasing screenAa)
+        ScreenAntialiasing screenAa,
+        VegetationQuality vegetation)
     {
         SunShadow = sunShadow;
         ShadowDistance = shadowDistance;
@@ -110,6 +120,7 @@ public readonly struct GraphicsPreset : IEquatable<GraphicsPreset>
         Anisotropic = anisotropic;
         Textures = textures;
         ScreenAa = screenAa;
+        Vegetation = vegetation;
     }
 
     public bool Equals(GraphicsPreset other) =>
@@ -128,7 +139,8 @@ public readonly struct GraphicsPreset : IEquatable<GraphicsPreset>
         && Skin == other.Skin
         && Anisotropic == other.Anisotropic
         && Textures == other.Textures
-        && ScreenAa == other.ScreenAa;
+        && ScreenAa == other.ScreenAa
+        && Vegetation == other.Vegetation;
 
     public override bool Equals(object obj) => obj is GraphicsPreset other && Equals(other);
 
@@ -151,6 +163,7 @@ public readonly struct GraphicsPreset : IEquatable<GraphicsPreset>
         hash.Add(Anisotropic);
         hash.Add(Textures);
         hash.Add(ScreenAa);
+        hash.Add(Vegetation);
         return hash.ToHashCode();
     }
 
@@ -209,6 +222,12 @@ public static class GameSettings
     public const string ScreenAaKey = "gremio.graficos.suavizado_pantalla";
     public const string BrightnessKey = "gremio.pantalla.brillo";
     public const string RenderScaleKey = "gremio.pantalla.escala_render";
+    public const string VegetationKey = "gremio.graficos.vegetacion";
+    public const string FpsLimitKey = "gremio.pantalla.fps_max";
+    public const string MotionBlurKey = "gremio.graficos.desenfoque_movimiento";
+    public const string DepthOfFieldKey = "gremio.graficos.profundidad_campo";
+    public const string FilmGrainKey = "gremio.graficos.grano";
+    public const string ChromaticAberrationKey = "gremio.graficos.aberracion";
 
     public const string ScreenModeKey = "gremio.pantalla.modo";
     public const string ScreenWidthKey = "gremio.pantalla.ancho";
@@ -284,6 +303,16 @@ public static class GameSettings
     public const float MaxRenderScale = 1f;
     public const float RenderScaleStep = 0.05f;
 
+    // Frame-rate caps offered in Pantalla (0 = no cap); only used with VSync off, VSync already paces to the display.
+    public static readonly int[] FpsLimits = { 0, 30, 60, 120, 144 };
+    public const int DefaultFpsLimit = 0;
+
+    // Camera effects some players dislike: outside the presets and off until chosen.
+    public const bool DefaultMotionBlur = false;
+    public const bool DefaultDepthOfField = false;
+    public const bool DefaultFilmGrain = false;
+    public const bool DefaultChromaticAberration = false;
+
     // NPC full-figure draw distances (metres).
     public const float FigureDistanceLow = 40f;
     public const float FigureDistanceMedium = 80f;
@@ -328,7 +357,8 @@ public static class GameSettings
         skin: SkinQuality.Simple,
         anisotropic: Aniso4x,
         textures: TextureQuality.Medium,
-        screenAa: ScreenAntialiasing.Fxaa);
+        screenAa: ScreenAntialiasing.Fxaa,
+        vegetation: VegetationQuality.Low);
 
     public static readonly GraphicsPreset MediumPreset = new GraphicsPreset(
         sunShadow: SunShadowQuality.Medium,
@@ -346,7 +376,8 @@ public static class GameSettings
         skin: SkinQuality.Smooth,
         anisotropic: Aniso8x,
         textures: TextureQuality.High,
-        screenAa: ScreenAntialiasing.None);
+        screenAa: ScreenAntialiasing.None,
+        vegetation: VegetationQuality.Medium);
 
     public static readonly GraphicsPreset HighPreset = new GraphicsPreset(
         sunShadow: SunShadowQuality.High,
@@ -364,7 +395,8 @@ public static class GameSettings
         skin: SkinQuality.Detailed,
         anisotropic: Aniso16x,
         textures: TextureQuality.High,
-        screenAa: ScreenAntialiasing.None);
+        screenAa: ScreenAntialiasing.None,
+        vegetation: VegetationQuality.High);
 
     /// <summary>
     /// Raised after graphics or screen settings are applied outside batch mode.
@@ -859,6 +891,71 @@ public static class GameSettings
         }
     }
 
+    public static VegetationQuality Vegetation
+    {
+        get => (VegetationQuality)Mathf.Clamp(
+            PlayerPrefs.GetInt(VegetationKey, (int)ActiveFallbackPreset.Vegetation),
+            (int)VegetationQuality.Low,
+            (int)VegetationQuality.High);
+        set
+        {
+            VegetationQuality clamped = (VegetationQuality)Mathf.Clamp((int)value, (int)VegetationQuality.Low, (int)VegetationQuality.High);
+            if (PlayerPrefs.HasKey(VegetationKey) && Vegetation == clamped) return;
+            EnsureDetailKeysSeeded();
+            PlayerPrefs.SetInt(VegetationKey, (int)clamped);
+            CommitIndividualChange();
+        }
+    }
+
+    public static int FpsLimit
+    {
+        get
+        {
+            int stored = PlayerPrefs.GetInt(FpsLimitKey, DefaultFpsLimit);
+            return Array.IndexOf(FpsLimits, stored) >= 0 ? stored : DefaultFpsLimit;
+        }
+        set
+        {
+            int clean = Array.IndexOf(FpsLimits, value) >= 0 ? value : DefaultFpsLimit;
+            if (PlayerPrefs.HasKey(FpsLimitKey) && FpsLimit == clean) return;
+            PlayerPrefs.SetInt(FpsLimitKey, clean);
+            PlayerPrefs.Save();
+            ApplyScreen(userInitiated: true);
+        }
+    }
+
+    public static bool MotionBlur
+    {
+        get => PlayerPrefs.GetInt(MotionBlurKey, DefaultMotionBlur ? 1 : 0) != 0;
+        set => SetCameraEffect(MotionBlurKey, MotionBlur, value);
+    }
+
+    public static bool DepthOfField
+    {
+        get => PlayerPrefs.GetInt(DepthOfFieldKey, DefaultDepthOfField ? 1 : 0) != 0;
+        set => SetCameraEffect(DepthOfFieldKey, DepthOfField, value);
+    }
+
+    public static bool FilmGrain
+    {
+        get => PlayerPrefs.GetInt(FilmGrainKey, DefaultFilmGrain ? 1 : 0) != 0;
+        set => SetCameraEffect(FilmGrainKey, FilmGrain, value);
+    }
+
+    public static bool ChromaticAberration
+    {
+        get => PlayerPrefs.GetInt(ChromaticAberrationKey, DefaultChromaticAberration ? 1 : 0) != 0;
+        set => SetCameraEffect(ChromaticAberrationKey, ChromaticAberration, value);
+    }
+
+    static void SetCameraEffect(string key, bool current, bool value)
+    {
+        if (PlayerPrefs.HasKey(key) && current == value) return;
+        PlayerPrefs.SetInt(key, value ? 1 : 0);
+        PlayerPrefs.Save();
+        ApplyGraphics();
+    }
+
     public static float Brightness
     {
         get => Mathf.Clamp(PlayerPrefs.GetFloat(BrightnessKey, DefaultBrightness), MinBrightness, MaxBrightness);
@@ -1029,7 +1126,8 @@ public static class GameSettings
         Skin,
         Anisotropic,
         Textures,
-        ScreenAa);
+        ScreenAa,
+        Vegetation);
 
     /// <summary>
     /// Selects a built-in preset (Low, Medium or High), persists all its individual values and applies them live.
@@ -1078,6 +1176,7 @@ public static class GameSettings
     {
         if (GameSettings.UnderTest) return;
         QualitySettings.vSyncCount = VSync ? 1 : 0;
+        Application.targetFrameRate = FpsLimit > 0 ? FpsLimit : -1; // ignored while VSync is on
         // Cloth (armour skirts) only moves on physics steps: one step per displayed frame, or a leg crosses a stale skirt.
         // shortcut: matches the refresh rate, so with VSync off or a frame drop some frames still get 0 or 2 steps.
         float hz = (float)Screen.currentResolution.refreshRateRatio.value;
@@ -1117,6 +1216,7 @@ public static class GameSettings
         PlayerPrefs.SetInt(AnisotropicKey, preset.Anisotropic);
         PlayerPrefs.SetInt(TextureQualityKey, (int)preset.Textures);
         PlayerPrefs.SetInt(ScreenAaKey, (int)preset.ScreenAa);
+        PlayerPrefs.SetInt(VegetationKey, (int)preset.Vegetation);
     }
 
     static void CommitIndividualChange()

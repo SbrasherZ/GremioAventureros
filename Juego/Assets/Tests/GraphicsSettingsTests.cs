@@ -52,6 +52,7 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(GameSettings.Aniso4x, low.Anisotropic);
             Assert.AreEqual(TextureQuality.Medium, low.Textures);
             Assert.AreEqual(ScreenAntialiasing.Fxaa, low.ScreenAa);
+            Assert.AreEqual(VegetationQuality.Low, low.Vegetation);
 
             // Medium preset
             Assert.AreEqual(SunShadowQuality.Medium, medium.SunShadow);
@@ -69,6 +70,7 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(GameSettings.Aniso8x, medium.Anisotropic);
             Assert.AreEqual(TextureQuality.High, medium.Textures);
             Assert.AreEqual(ScreenAntialiasing.None, medium.ScreenAa);
+            Assert.AreEqual(VegetationQuality.Medium, medium.Vegetation);
 
             // High preset
             Assert.AreEqual(SunShadowQuality.High, high.SunShadow);
@@ -87,6 +89,7 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(GameSettings.Aniso16x, high.Anisotropic);
             Assert.AreEqual(TextureQuality.High, high.Textures);
             Assert.AreEqual(ScreenAntialiasing.None, high.ScreenAa);
+            Assert.AreEqual(VegetationQuality.High, high.Vegetation);
         }
 
         [Test]
@@ -112,7 +115,8 @@ namespace AdventurersGuild.Core.Tests
                 GameSettings.HighPreset.Skin,
                 GameSettings.HighPreset.Anisotropic,
                 GameSettings.HighPreset.Textures,
-                GameSettings.HighPreset.ScreenAa);
+                GameSettings.HighPreset.ScreenAa,
+                GameSettings.HighPreset.Vegetation);
 
             Assert.AreEqual(GraphicsLevel.Custom, GameSettings.MatchPreset(tweaked));
         }

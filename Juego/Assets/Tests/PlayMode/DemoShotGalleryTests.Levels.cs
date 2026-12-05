@@ -13,7 +13,7 @@ public partial class DemoShotGalleryTests
     {
         GameSettings.GraphicsLevelKey, GameSettings.SunShadowKey, GameSettings.SoftShadowsKey, GameSettings.PointLightShadowsKey,
         GameSettings.SsaoKey, GameSettings.BloomKey, GameSettings.VignetteColorKey, GameSettings.MsaaKey, GameSettings.ArmourClothKey,
-        GameSettings.HairShineKey, GameSettings.SkinKey, GameSettings.AnisotropicKey, GameSettings.TextureQualityKey, GameSettings.ScreenAaKey,
+        GameSettings.HairShineKey, GameSettings.SkinKey, GameSettings.AnisotropicKey, GameSettings.TextureQualityKey, GameSettings.ScreenAaKey, GameSettings.VegetationKey,
     };
     static readonly string[] PresetFloatKeys =
     {

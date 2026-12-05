@@ -144,17 +144,17 @@ public static class Greenery
         return byRole.TryGetValue(role, out var list) ? list : Array.Empty<int>();
     }
 
-    public static float DistanceScale => GameSettings.GraphicsLevel switch
+    public static float DistanceScale => GameSettings.Vegetation switch
     {
-        GraphicsLevel.Low => GreeneryTuning.DistanceScaleLow,
-        GraphicsLevel.Medium => GreeneryTuning.DistanceScaleMedium,
+        VegetationQuality.Low => GreeneryTuning.DistanceScaleLow,
+        VegetationQuality.Medium => GreeneryTuning.DistanceScaleMedium,
         _ => GreeneryTuning.DistanceScaleHigh,
     };
 
-    public static float DensityScale => GameSettings.GraphicsLevel switch
+    public static float DensityScale => GameSettings.Vegetation switch
     {
-        GraphicsLevel.Low => GreeneryTuning.DensityScaleLow,
-        GraphicsLevel.Medium => GreeneryTuning.DensityScaleMedium,
+        VegetationQuality.Low => GreeneryTuning.DensityScaleLow,
+        VegetationQuality.Medium => GreeneryTuning.DensityScaleMedium,
         _ => GreeneryTuning.DensityScaleHigh,
     };
 

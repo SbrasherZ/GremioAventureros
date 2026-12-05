@@ -240,8 +240,20 @@ public partial class GuildBootstrap
             Cursor.lockState = chatOpen ? CursorLockMode.None : CursorLockMode.Locked;
     }
 
+    // Eye to the head of the party leader being attended, once the camera has settled behind the counter; 0 otherwise.
+    float CounterFocusMetres()
+    {
+        if (!CounterModeActive || counterTransition != CounterTransition.None || !cam) return 0f;
+        var leader = PartyLeader;
+        if (!leader) return 0f;
+        return Vector3.Distance(cam.position, leader.transform.position + Vector3.up * CounterFocusHeadHeight);
+    }
+
+    const float CounterFocusHeadHeight = 1.45f; // metres above an adventurer's feet the eye rests on
+
     void TickCounterTransition()
     {
+        GraphicsApplier.SetConversationFocus(CounterFocusMetres());
         if (!counterMode) return;
         if (!player || showPause || Outing.Current != null)
         {
