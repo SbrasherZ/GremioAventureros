@@ -41,6 +41,7 @@ public static class GraphicsApplier
     static ColorAdjustments runtimeColorAdjustments;
 
     static Camera guildCamera;
+    static Camera outingCamera;
 
 #if UNITY_EDITOR
     static bool editorHookRegistered;
@@ -64,6 +65,7 @@ public static class GraphicsApplier
         runtimeVignette = null;
         runtimeColorAdjustments = null;
         guildCamera = null;
+        outingCamera = null;
     }
 
     /// <summary>
@@ -107,9 +109,33 @@ public static class GraphicsApplier
         guildCamera = cam;
         if (GameSettings.UnderTest || cam == null) return;
         ApplyCameraFov();
+        ApplyPlayerCamera(cam);
+    }
+
+    /// <summary>
+    /// The first-person camera of an outing (arena, forest, cave): same post-processing, brightness and anti-aliasing as the guild's.
+    /// </summary>
+    public static void SetOutingCamera(Camera cam)
+    {
+        outingCamera = cam;
+        if (GameSettings.UnderTest || cam == null) return;
+        ApplyPlayerCamera(cam);
+    }
+
+    static void ApplyPlayerCamera(Camera cam)
+    {
+        if (cam == null) return;
         var cameraData = cam.GetUniversalAdditionalCameraData();
-        if (cameraData != null)
-            cameraData.renderPostProcessing = true;
+        if (cameraData == null) return;
+        cameraData.renderPostProcessing = true;
+        cameraData.antialiasing = GameSettings.ScreenAa switch
+        {
+            ScreenAntialiasing.Fxaa => AntialiasingMode.FastApproximateAntialiasing,
+            ScreenAntialiasing.Smaa => AntialiasingMode.SubpixelMorphologicalAntiAliasing,
+            ScreenAntialiasing.Taa => AntialiasingMode.TemporalAntiAliasing,
+            _ => AntialiasingMode.None,
+        };
+        cameraData.antialiasingQuality = AntialiasingQuality.High;
     }
 
     public static void ClearGuildCamera(Camera cam)
@@ -144,8 +170,11 @@ public static class GraphicsApplier
             ApplySsaoFeature(runtimeUrpAsset);
         }
 
+        ApplyTextureSettings();
         ApplyPostProcessingVolume();
         ApplyCameraFov();
+        ApplyPlayerCamera(guildCamera);
+        ApplyPlayerCamera(outingCamera);
         // the shader reads 0 as on, so batch runs and scenes that never apply settings keep the High look
         Shader.SetGlobalFloat(HairShineOffId, GameSettings.HairShine ? 0f : 1f);
         // the shader reads the raw level minus one so an unset global (0) also falls back to the Detailed look
@@ -247,7 +276,22 @@ public static class GraphicsApplier
         asset.shadowDistance = anyShadows ? GameSettings.ShadowDistance : 0f;
         asset.shadowCascadeCount = GameSettings.SunShadowCascades;
         asset.additionalLightsShadowmapResolution = GameSettings.AdditionalLightShadowAtlasResolution;
-        asset.msaaSampleCount = GameSettings.MsaaSamples;
+        // STP upscaling below full scale; it is temporal, and URP runs neither TAA nor STP with MSAA on.
+        float scale = GameSettings.RenderScale;
+        bool stp = scale < 1f && SystemInfo.supportsComputeShaders;
+        asset.renderScale = scale;
+        asset.upscalingFilter = stp ? UpscalingFilterSelection.STP : UpscalingFilterSelection.Auto;
+        bool temporal = stp || GameSettings.ScreenAa == ScreenAntialiasing.Taa;
+        asset.msaaSampleCount = temporal ? GameSettings.MsaaOff : GameSettings.MsaaSamples;
+    }
+
+    static void ApplyTextureSettings()
+    {
+        int aniso = GameSettings.Anisotropic;
+        QualitySettings.anisotropicFiltering = aniso > 0 ? AnisotropicFiltering.ForceEnable : AnisotropicFiltering.Disable;
+        if (aniso > 0)
+            Texture.SetGlobalAnisotropicFilteringLimits(aniso, aniso);
+        QualitySettings.globalTextureMipmapLimit = (int)GameSettings.Textures;
     }
 
     static void ApplySsaoFeature(UniversalRenderPipelineAsset asset)
@@ -323,6 +367,8 @@ public static class GraphicsApplier
         runtimeColorAdjustments.contrast.value = extrasOn ? ColorGradingContrast : 0f;
         runtimeColorAdjustments.saturation.overrideState = true;
         runtimeColorAdjustments.saturation.value = extrasOn ? ColorGradingSaturation : 0f;
+        runtimeColorAdjustments.postExposure.overrideState = true;
+        runtimeColorAdjustments.postExposure.value = GameSettings.Brightness;
     }
 
     static void RefreshSceneDetails()
@@ -402,6 +448,7 @@ public static class GraphicsApplier
         runtimeVignette = null;
         runtimeColorAdjustments = null;
         guildCamera = null;
+        outingCamera = null;
         missingQualityLevelLogged = false;
     }
 #endif

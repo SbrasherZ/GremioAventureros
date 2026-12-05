@@ -1745,6 +1745,27 @@ Shader "Gremio/AnimeToon"
 
             return float2(max(dBottomOut, dTopOut), dOver);
         }
+
+        // Covered skin, alpha cutout, hidden stocking rings and lace holes: shared by the shadow, depth and normals passes.
+        void ClipCutouts(float2 uv0, float3 bindPos, float2 legRing)
+        {
+            clip(CoveredSkin(bindPos) ? -1.0 : 1.0);
+            if (_Cutoff > 0.001h)
+            {
+                half browAlpha = 1.0h;
+                float2 uv = _BrowWarp.w > 0.5 ? WarpBrowUV(uv0, browAlpha) : uv0;
+                half alpha = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, uv).a * browAlpha * _Tint.a;
+                clip(alpha - _Cutoff);
+            }
+            if (legRing.y > 0.5 && legRing.y < STOCKING_PART_PLATE - 0.5 && !StockingRingOn(bindPos.x))
+                clip(-1.0);
+            if (StockingSideAt(bindPos.x).color.a > 0.5h && legRing.y > 0.5 && legRing.y < 1.5 && StockingIsLace((int)round(StockingSideAt(bindPos.x).bandStyle)))
+            {
+                float2 legUV = StockingLegUV(bindPos, legRing.x);
+                half laceMask = StockingLaceMask(legUV, (int)round(StockingSideAt(bindPos.x).bandStyle));
+                clip(laceMask - STOCKING_LACE_CUTOFF);
+            }
+        }
         ENDHLSL
 
         Pass
@@ -1766,6 +1787,8 @@ Shader "Gremio/AnimeToon"
             #pragma multi_compile_instancing
             #pragma multi_compile _ _ADDITIONAL_LIGHTS_VERTEX _ADDITIONAL_LIGHTS
             #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
+            #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
+            #pragma multi_compile_fog
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
@@ -1878,8 +1901,8 @@ Shader "Gremio/AnimeToon"
                 return light.color * (light.distanceAttenuation * light.shadowAttenuation * b);
             }
 
-            // Torches, lamps and extra directional lights, toon-banded; before, only the main light reached the skin.
-            half3 SkinExtraLights(float3 positionWS, float3 normalWS, float4 positionCS, half softness)
+            // Torches, lamps and extra directional lights, toon-banded; with «Piel de los personajes» Simple none reach the figure.
+            half3 CharacterExtraLights(float3 positionWS, float3 normalWS, float4 positionCS, half softness)
             {
                 half3 sum = half3(0.0h, 0.0h, 0.0h);
             #if defined(_ADDITIONAL_LIGHTS)
@@ -2797,10 +2820,14 @@ Shader "Gremio/AnimeToon"
 
                 half3 toonLight = mainLight.color * lerp(shadeColor, half3(1.0h, 1.0h, 1.0h), band);
                 half3 ambient = SampleSH(normalWS);
+                // SSAO darkens the figure like the scene around it (armpits, under the hair, feet on the floor)
+                AmbientOcclusionFactor ao = GetScreenSpaceAmbientOcclusion(GetNormalizedScreenSpaceUV(input.positionCS));
+                toonLight *= ao.directAmbientOcclusion;
+                ambient *= ao.indirectAmbientOcclusion;
                 half3 color;
                 if (skin)
                 {
-                    half3 total = toonLight + ambient + SkinExtraLights(input.positionWS, normalWS, input.positionCS, softness);
+                    half3 total = toonLight + ambient + CharacterExtraLights(input.positionWS, normalWS, input.positionCS, softness);
                     // cap the light so pale skin keeps its colour instead of burning to white
                     total /= max(1.0h, max(total.r, max(total.g, total.b)));
                     color = albedo.rgb * total;
@@ -2819,7 +2846,9 @@ Shader "Gremio/AnimeToon"
                 }
                 else
                 {
-                    color = albedo.rgb * (toonLight + ambient);
+                    // hair, eyes and VRoid clothes take torchlight too, not only the skin
+                    half3 extra = skinLevel >= 1 ? CharacterExtraLights(input.positionWS, normalWS, input.positionCS, softness) : half3(0.0h, 0.0h, 0.0h);
+                    color = albedo.rgb * (toonLight + ambient + extra);
                 }
 
                 if (stockingDetail && stockingOpacity > 0.0h)
@@ -2895,6 +2924,7 @@ Shader "Gremio/AnimeToon"
                     float hoodZ = dot(input.bindPos, _HoodUp.xyz) + _HoodUp.w + _HoodShade.z * hoodX * hoodX;
                     color = lerp(color, HOOD_SHADE_COLOR, (half)(smoothstep(_HoodShade.x, _HoodShade.y, hoodZ) * _HoodShade.w));
                 }
+                color = MixFog(color, ComputeFogFactor(TransformWorldToHClip(input.positionWS).z));
                 return half4(color, albedo.a);
             }
             ENDHLSL
@@ -2914,6 +2944,7 @@ Shader "Gremio/AnimeToon"
             #pragma vertex OutlineVert
             #pragma fragment OutlineFrag
             #pragma multi_compile_instancing
+            #pragma multi_compile_fog
 
             struct Attributes
             {
@@ -2934,6 +2965,7 @@ Shader "Gremio/AnimeToon"
                 nointerpolation float paintZone : TEXCOORD2;
                 float3 bindPos : TEXCOORD3;
                 float isRing : TEXCOORD4;
+                float fogFactor : TEXCOORD5;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -2947,6 +2979,7 @@ Shader "Gremio/AnimeToon"
                 output.paintZone = input.paint.x;
                 output.bindPos = input.bindPos;
                 output.isRing = _SkinPart > 0.5h ? input.stretch.w : 0.0; // meshes without UV5 (hair) read w = 1
+                output.fogFactor = 0.0;
 
                 float3 posOS = ApplyStockingDisplace(input.positionOS.xyz, input.normalOS, input.paint, input.bindPos);
                 float3 positionWS = TransformObjectToWorld(posOS);
@@ -2965,6 +2998,7 @@ Shader "Gremio/AnimeToon"
                     fade = 0.0;
                 positionCS.xy += dir * (SKIN_OUTLINE_PX * fade * 2.0 / _ScreenParams.xy) * positionCS.w;
                 output.positionCS = positionCS;
+                output.fogFactor = ComputeFogFactor(positionCS.z);
                 return output;
             }
 
@@ -2984,7 +3018,7 @@ Shader "Gremio/AnimeToon"
                 half3 skinColor = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv).rgb * _Tint.rgb;
                 if (StockingSideAt(input.bindPos.x).color.a > 0.5h && (isRing || ((int)round(input.paintZone) == 3 && input.legPos < StockingSideAt(input.bindPos.x).top)))
                     skinColor = lerp(skinColor, StockingSideAt(input.bindPos.x).color.rgb, isRing ? 1.0h : StockingSideAt(input.bindPos.x).sheer);
-                return half4(skinColor * SKIN_OUTLINE_DARKEN, 1.0h);
+                return half4(MixFog(skinColor * SKIN_OUTLINE_DARKEN, input.fogFactor), 1.0h);
             }
             ENDHLSL
         }
@@ -3058,22 +3092,7 @@ Shader "Gremio/AnimeToon"
             half4 ShadowFrag(Varyings input) : SV_Target
             {
                 UNITY_SETUP_INSTANCE_ID(input);
-                clip(CoveredSkin(input.bindPos) ? -1.0 : 1.0);
-                if (_Cutoff > 0.001h)
-                {
-                    half browAlpha = 1.0h;
-                    float2 uv = _BrowWarp.w > 0.5 ? WarpBrowUV(input.uv, browAlpha) : input.uv;
-                    half alpha = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, uv).a * browAlpha * _Tint.a;
-                    clip(alpha - _Cutoff);
-                }
-                if (input.legRing.y > 0.5 && input.legRing.y < STOCKING_PART_PLATE - 0.5 && !StockingRingOn(input.bindPos.x))
-                    clip(-1.0);
-                if (StockingSideAt(input.bindPos.x).color.a > 0.5h && input.legRing.y > 0.5 && input.legRing.y < 1.5 && StockingIsLace((int)round(StockingSideAt(input.bindPos.x).bandStyle)))
-                {
-                    float2 legUV = StockingLegUV(input.bindPos, input.legRing.x);
-                    half laceMask = StockingLaceMask(legUV, (int)round(StockingSideAt(input.bindPos.x).bandStyle));
-                    clip(laceMask - STOCKING_LACE_CUTOFF);
-                }
+                ClipCutouts(input.uv, input.bindPos, input.legRing);
                 return 0;
             }
             ENDHLSL
@@ -3131,23 +3150,69 @@ Shader "Gremio/AnimeToon"
             half DepthFrag(Varyings input) : SV_Target
             {
                 UNITY_SETUP_INSTANCE_ID(input);
-                clip(CoveredSkin(input.bindPos) ? -1.0 : 1.0);
-                if (_Cutoff > 0.001h)
-                {
-                    half browAlpha = 1.0h;
-                    float2 uv = _BrowWarp.w > 0.5 ? WarpBrowUV(input.uv, browAlpha) : input.uv;
-                    half alpha = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, uv).a * browAlpha * _Tint.a;
-                    clip(alpha - _Cutoff);
-                }
-                if (input.legRing.y > 0.5 && input.legRing.y < STOCKING_PART_PLATE - 0.5 && !StockingRingOn(input.bindPos.x))
-                    clip(-1.0);
-                if (StockingSideAt(input.bindPos.x).color.a > 0.5h && input.legRing.y > 0.5 && input.legRing.y < 1.5 && StockingIsLace((int)round(StockingSideAt(input.bindPos.x).bandStyle)))
-                {
-                    float2 legUV = StockingLegUV(input.bindPos, input.legRing.x);
-                    half laceMask = StockingLaceMask(legUV, (int)round(StockingSideAt(input.bindPos.x).bandStyle));
-                    clip(laceMask - STOCKING_LACE_CUTOFF);
-                }
+                ClipCutouts(input.uv, input.bindPos, input.legRing);
                 return input.positionCS.z;
+            }
+            ENDHLSL
+        }
+
+        Pass
+        {
+            Name "DepthNormals"
+            Tags { "LightMode" = "DepthNormals" }
+
+            ZWrite On
+            Cull [_Cull]
+
+            HLSLPROGRAM
+            #pragma target 2.0
+            #pragma vertex DepthNormalsVert
+            #pragma fragment DepthNormalsFrag
+            #pragma multi_compile_instancing
+
+            struct Attributes
+            {
+                float4 positionOS : POSITION;
+                float3 normalOS : NORMAL;
+                float2 uv : TEXCOORD0;
+                float4 paint : TEXCOORD3;
+                float3 bindPos : TEXCOORD4;
+                float4 stretch : TEXCOORD5;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+            };
+
+            struct Varyings
+            {
+                float4 positionCS : SV_POSITION;
+                float2 uv : TEXCOORD0;
+                float3 bindPos : TEXCOORD1;
+                float2 legRing : TEXCOORD2;
+                float3 normalWS : TEXCOORD3;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+            };
+
+            Varyings DepthNormalsVert(Attributes input)
+            {
+                Varyings output;
+                UNITY_SETUP_INSTANCE_ID(input);
+                UNITY_TRANSFER_INSTANCE_ID(input, output);
+
+                float3 posOS = ApplyStockingDisplace(input.positionOS.xyz, input.normalOS, input.paint, input.bindPos);
+                output.positionCS = TransformObjectToHClip(posOS);
+                output.normalWS = TransformObjectToWorldNormal(input.normalOS);
+                output.uv = TRANSFORM_TEX(input.uv, _BaseMap);
+                output.bindPos = input.bindPos;
+                output.legRing = float2(input.paint.w, _SkinPart > 0.5h ? input.stretch.w : 0.0); // meshes without UV5 (hair) read w = 1
+                return output;
+            }
+
+            // Forward+ renderer: plain world normals, no octahedral packing (that is only for the deferred G-buffer).
+            half4 DepthNormalsFrag(Varyings input, bool isFront : SV_IsFrontFace) : SV_Target
+            {
+                UNITY_SETUP_INSTANCE_ID(input);
+                ClipCutouts(input.uv, input.bindPos, input.legRing);
+                float3 n = normalize(input.normalWS);
+                return half4(isFront ? n : -n, 0.0h); // hair cards and capes seen from behind
             }
             ENDHLSL
         }

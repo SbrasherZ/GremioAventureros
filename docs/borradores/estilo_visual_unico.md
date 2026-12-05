@@ -1,4 +1,4 @@
-# Un estilo visual único (2026-12-03, propuesta sin aprobar)
+# Un estilo visual único (2026-12-03; dirección C aprobada el 2026-12-05)
 
 Pedido del autor: «no tengo un estilo visual único»; buscar packs gratuitos en Itch.io que sirvan. Hojas: `docs/galeria/estilo/diagnostico.jpg` y `docs/galeria/estilo/direcciones.jpg` (las arma `herramientas/hoja_estilo.py`). **No se cambió nada del juego.**
 
@@ -71,7 +71,7 @@ Leído en el código, sin captura en Unity.
 | **Antorchas, hogar, faroles** | solo la piel en «Suave» y «Detallada»; **pelo, ojos y ropa VRoid no**, ni la piel en «Simple» | de noche o en la sala del gremio, el pelo y la ropa quedan sin el tono del fuego |
 | Ambiente bajo techo o bajo árboles | el mismo del cielo abierto (no hay sondas de luz) | igual para todo el escenario, choca menos |
 
-Arreglo propuesto (solo shader, sin modelos): niebla, pase de normales con SSAO y luces extra para todo el personaje. Es la primera prueba de C.
+Arreglado el 2026-12-05 (solo shader): niebla en cuerpo y contorno, pase de normales con SSAO y luces extra para todo el personaje (salvo con «Piel» en Simple). Detalle: el pelo semitransparente toma la oclusión de lo que tiene detrás.
 
 ## Para decidir
 1. ¿Qué dirección: A, B o C?

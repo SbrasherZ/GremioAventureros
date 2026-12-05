@@ -92,6 +92,29 @@ public partial class GuildBootstrap
         (GameSettings.Msaa4x, "4x"),
     };
 
+    static readonly (int Level, string Label)[] AnisoOptions =
+    {
+        (GameSettings.AnisoOff, "No"),
+        (GameSettings.Aniso4x, "4x"),
+        (GameSettings.Aniso8x, "8x"),
+        (GameSettings.Aniso16x, "16x"),
+    };
+
+    static readonly (TextureQuality Quality, string Label)[] TextureOptions =
+    {
+        (TextureQuality.Low, "Baja"),
+        (TextureQuality.Medium, "Media"),
+        (TextureQuality.High, "Alta (2K)"),
+    };
+
+    static readonly (ScreenAntialiasing Mode, string Label)[] ScreenAaOptions =
+    {
+        (ScreenAntialiasing.None, "No"),
+        (ScreenAntialiasing.Fxaa, "FXAA"),
+        (ScreenAntialiasing.Smaa, "SMAA"),
+        (ScreenAntialiasing.Taa, "TAA"),
+    };
+
     static readonly (float Metres, string Label)[] FigureDistanceOptions =
     {
         (GameSettings.FigureDistanceLow, "40 m"),
@@ -520,6 +543,20 @@ public partial class GuildBootstrap
         float nextFov = Mathf.Round(GUILayout.HorizontalSlider(fov, GameSettings.MinFov, GameSettings.MaxFov));
         if (!Mathf.Approximately(nextFov, fov)) GameSettings.FieldOfView = nextFov;
 
+        GUILayout.Space(rowGap);
+        float brightness = GameSettings.Brightness;
+        GUILayout.Label($"Brillo: {(brightness >= 0f ? "+" : "")}{brightness:0.0}", UiTheme.WindowText);
+        float nextBrightness = GUILayout.HorizontalSlider(brightness, GameSettings.MinBrightness, GameSettings.MaxBrightness);
+        if (Mathf.Abs(nextBrightness - brightness) >= GameSettings.BrightnessStep * 0.5f) GameSettings.Brightness = nextBrightness;
+
+        GUILayout.Space(rowGap);
+        float renderScale = GameSettings.RenderScale;
+        GUILayout.Label(renderScale < 1f
+            ? $"Resolución de renderizado: {Mathf.RoundToInt(renderScale * 100f)} % (reescalado STP)"
+            : "Resolución de renderizado: 100 %", UiTheme.WindowText);
+        float nextScale = GUILayout.HorizontalSlider(renderScale, GameSettings.MinRenderScale, GameSettings.MaxRenderScale);
+        if (Mathf.Abs(nextScale - renderScale) >= GameSettings.RenderScaleStep * 0.5f) GameSettings.RenderScale = nextScale;
+
         // --- Graphics preset ---
         GUILayout.Space(sectionGap);
         DrawOptionsSectionHeading("Gráficos", accentHex);
@@ -628,6 +665,51 @@ public partial class GuildBootstrap
         GUILayout.EndHorizontal();
 
         GUILayout.Space(rowGap);
+        GUILayout.Label("Suavizado de pantalla (TAA apaga el MSAA)", UiTheme.WindowText);
+        GUILayout.Space(tightGap);
+        ScreenAntialiasing currentAa = GameSettings.ScreenAa;
+        GUILayout.BeginHorizontal();
+        foreach (var option in ScreenAaOptions)
+        {
+            string label = option.Mode == currentAa
+                ? $"<color=#{accentHex}>{option.Label}</color>"
+                : option.Label;
+            if (UiTheme.FitButton(label, UiTheme.Button, optH))
+                GameSettings.ScreenAa = option.Mode;
+        }
+        GUILayout.EndHorizontal();
+
+        GUILayout.Space(rowGap);
+        GUILayout.Label("Filtrado anisotrópico", UiTheme.WindowText);
+        GUILayout.Space(tightGap);
+        int currentAniso = GameSettings.Anisotropic;
+        GUILayout.BeginHorizontal();
+        foreach (var option in AnisoOptions)
+        {
+            string label = option.Level == currentAniso
+                ? $"<color=#{accentHex}>{option.Label}</color>"
+                : option.Label;
+            if (UiTheme.FitButton(label, UiTheme.Button, optH))
+                GameSettings.Anisotropic = option.Level;
+        }
+        GUILayout.EndHorizontal();
+
+        GUILayout.Space(rowGap);
+        GUILayout.Label("Calidad de texturas", UiTheme.WindowText);
+        GUILayout.Space(tightGap);
+        TextureQuality currentTextures = GameSettings.Textures;
+        GUILayout.BeginHorizontal();
+        foreach (var option in TextureOptions)
+        {
+            string label = option.Quality == currentTextures
+                ? $"<color=#{accentHex}>{option.Label}</color>"
+                : option.Label;
+            if (UiTheme.FitButton(label, UiTheme.Button, optH))
+                GameSettings.Textures = option.Quality;
+        }
+        GUILayout.EndHorizontal();
+
+        GUILayout.Space(rowGap);
         GUILayout.Label("Distancia de personajes", UiTheme.WindowText);
         GUILayout.Space(tightGap);
         float currentFigDist = GameSettings.FigureDistance;
@@ -660,7 +742,7 @@ public partial class GuildBootstrap
             value => GameSettings.HairShine = value);
 
         GUILayout.Space(rowGap);
-        GUILayout.Label("Piel de los personajes", UiTheme.WindowText);
+        GUILayout.Label("Piel y luces de los personajes (Simple: sin antorchas)", UiTheme.WindowText);
         GUILayout.Space(tightGap);
         SkinQuality currentSkin = GameSettings.Skin;
         GUILayout.BeginHorizontal();

@@ -49,6 +49,9 @@ namespace AdventurersGuild.Core.Tests
             Assert.IsFalse(low.HairShine);
             Assert.AreEqual(SkinQuality.Simple, low.Skin);
             Assert.AreEqual(40f, low.FigureDistance);
+            Assert.AreEqual(GameSettings.Aniso4x, low.Anisotropic);
+            Assert.AreEqual(TextureQuality.Medium, low.Textures);
+            Assert.AreEqual(ScreenAntialiasing.Fxaa, low.ScreenAa);
 
             // Medium preset
             Assert.AreEqual(SunShadowQuality.Medium, medium.SunShadow);
@@ -63,6 +66,9 @@ namespace AdventurersGuild.Core.Tests
             Assert.IsTrue(medium.HairShine);
             Assert.AreEqual(SkinQuality.Smooth, medium.Skin);
             Assert.AreEqual(80f, medium.FigureDistance);
+            Assert.AreEqual(GameSettings.Aniso8x, medium.Anisotropic);
+            Assert.AreEqual(TextureQuality.High, medium.Textures);
+            Assert.AreEqual(ScreenAntialiasing.None, medium.ScreenAa);
 
             // High preset
             Assert.AreEqual(SunShadowQuality.High, high.SunShadow);
@@ -78,6 +84,9 @@ namespace AdventurersGuild.Core.Tests
             Assert.IsTrue(high.HairShine);
             Assert.AreEqual(SkinQuality.Detailed, high.Skin);
             Assert.AreEqual(120f, high.FigureDistance);
+            Assert.AreEqual(GameSettings.Aniso16x, high.Anisotropic);
+            Assert.AreEqual(TextureQuality.High, high.Textures);
+            Assert.AreEqual(ScreenAntialiasing.None, high.ScreenAa);
         }
 
         [Test]
@@ -100,7 +109,10 @@ namespace AdventurersGuild.Core.Tests
                 GameSettings.HighPreset.HairPhysicsDistance,
                 GameSettings.HighPreset.ArmourCloth,
                 GameSettings.HighPreset.HairShine,
-                GameSettings.HighPreset.Skin);
+                GameSettings.HighPreset.Skin,
+                GameSettings.HighPreset.Anisotropic,
+                GameSettings.HighPreset.Textures,
+                GameSettings.HighPreset.ScreenAa);
 
             Assert.AreEqual(GraphicsLevel.Custom, GameSettings.MatchPreset(tweaked));
         }

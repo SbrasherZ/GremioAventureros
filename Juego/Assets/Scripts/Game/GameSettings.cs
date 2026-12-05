@@ -33,6 +33,23 @@ public enum SkinQuality
     Detailed = 2, // High: soft edge, warm terminator, rim light, outline, pores, sheen and freckles up close
 }
 
+// The value is the mip levels dropped from every texture (QualitySettings.globalTextureMipmapLimit).
+public enum TextureQuality
+{
+    High = 0,   // 2K maps as made
+    Medium = 1, // half size
+    Low = 2,    // quarter size
+}
+
+// Post-process anti-aliasing on the player's camera; TAA turns MSAA off (URP cannot run both).
+public enum ScreenAntialiasing
+{
+    None = 0,
+    Fxaa = 1,
+    Smaa = 2,
+    Taa = 3,
+}
+
 public enum SsaoQuality
 {
     Off = 0,
@@ -55,6 +72,9 @@ public readonly struct GraphicsPreset : IEquatable<GraphicsPreset>
     public readonly bool ArmourCloth;
     public readonly bool HairShine;
     public readonly SkinQuality Skin;
+    public readonly int Anisotropic;
+    public readonly TextureQuality Textures;
+    public readonly ScreenAntialiasing ScreenAa;
 
     public GraphicsPreset(
         SunShadowQuality sunShadow,
@@ -69,7 +89,10 @@ public readonly struct GraphicsPreset : IEquatable<GraphicsPreset>
         float hairPhysicsDistance,
         bool armourCloth,
         bool hairShine,
-        SkinQuality skin)
+        SkinQuality skin,
+        int anisotropic,
+        TextureQuality textures,
+        ScreenAntialiasing screenAa)
     {
         SunShadow = sunShadow;
         ShadowDistance = shadowDistance;
@@ -84,6 +107,9 @@ public readonly struct GraphicsPreset : IEquatable<GraphicsPreset>
         ArmourCloth = armourCloth;
         HairShine = hairShine;
         Skin = skin;
+        Anisotropic = anisotropic;
+        Textures = textures;
+        ScreenAa = screenAa;
     }
 
     public bool Equals(GraphicsPreset other) =>
@@ -99,7 +125,10 @@ public readonly struct GraphicsPreset : IEquatable<GraphicsPreset>
         && Mathf.Approximately(HairPhysicsDistance, other.HairPhysicsDistance)
         && ArmourCloth == other.ArmourCloth
         && HairShine == other.HairShine
-        && Skin == other.Skin;
+        && Skin == other.Skin
+        && Anisotropic == other.Anisotropic
+        && Textures == other.Textures
+        && ScreenAa == other.ScreenAa;
 
     public override bool Equals(object obj) => obj is GraphicsPreset other && Equals(other);
 
@@ -119,6 +148,9 @@ public readonly struct GraphicsPreset : IEquatable<GraphicsPreset>
         hash.Add(ArmourCloth);
         hash.Add(HairShine);
         hash.Add(Skin);
+        hash.Add(Anisotropic);
+        hash.Add(Textures);
+        hash.Add(ScreenAa);
         return hash.ToHashCode();
     }
 
@@ -172,6 +204,11 @@ public static class GameSettings
     public const string HairShineKey = "gremio.graficos.brillo_pelo";
     public const string SkinKey = "gremio.graficos.piel";
     public const string BodyPhysicsKey = "gremio.graficos.fisica_cuerpo";
+    public const string AnisotropicKey = "gremio.graficos.anisotropico";
+    public const string TextureQualityKey = "gremio.graficos.texturas";
+    public const string ScreenAaKey = "gremio.graficos.suavizado_pantalla";
+    public const string BrightnessKey = "gremio.pantalla.brillo";
+    public const string RenderScaleKey = "gremio.pantalla.escala_render";
 
     public const string ScreenModeKey = "gremio.pantalla.modo";
     public const string ScreenWidthKey = "gremio.pantalla.ancho";
@@ -229,6 +266,24 @@ public static class GameSettings
     public const int Msaa2x = 2;
     public const int Msaa4x = 4;
 
+    // Anisotropic filtering levels (0 = off): ground textures stay sharp at grazing angles.
+    public const int AnisoOff = 0;
+    public const int Aniso4x = 4;
+    public const int Aniso8x = 8;
+    public const int Aniso16x = 16;
+
+    // Brightness as post-exposure in EV stops (independent of graphics presets).
+    public const float DefaultBrightness = 0f;
+    public const float MinBrightness = -1f;
+    public const float MaxBrightness = 1f;
+    public const float BrightnessStep = 0.1f;
+
+    // Render scale (independent of graphics presets); below 1 the image is upscaled with STP.
+    public const float DefaultRenderScale = 1f;
+    public const float MinRenderScale = 0.5f;
+    public const float MaxRenderScale = 1f;
+    public const float RenderScaleStep = 0.05f;
+
     // NPC full-figure draw distances (metres).
     public const float FigureDistanceLow = 40f;
     public const float FigureDistanceMedium = 80f;
@@ -270,7 +325,10 @@ public static class GameSettings
         hairPhysicsDistance: HairDistanceLow,
         armourCloth: false,
         hairShine: false,
-        skin: SkinQuality.Simple);
+        skin: SkinQuality.Simple,
+        anisotropic: Aniso4x,
+        textures: TextureQuality.Medium,
+        screenAa: ScreenAntialiasing.Fxaa);
 
     public static readonly GraphicsPreset MediumPreset = new GraphicsPreset(
         sunShadow: SunShadowQuality.Medium,
@@ -285,7 +343,10 @@ public static class GameSettings
         hairPhysicsDistance: HairDistanceMedium,
         armourCloth: true,
         hairShine: true,
-        skin: SkinQuality.Smooth);
+        skin: SkinQuality.Smooth,
+        anisotropic: Aniso8x,
+        textures: TextureQuality.High,
+        screenAa: ScreenAntialiasing.None);
 
     public static readonly GraphicsPreset HighPreset = new GraphicsPreset(
         sunShadow: SunShadowQuality.High,
@@ -300,7 +361,10 @@ public static class GameSettings
         hairPhysicsDistance: HairDistanceHigh,
         armourCloth: true,
         hairShine: true,
-        skin: SkinQuality.Detailed);
+        skin: SkinQuality.Detailed,
+        anisotropic: Aniso16x,
+        textures: TextureQuality.High,
+        screenAa: ScreenAntialiasing.None);
 
     /// <summary>
     /// Raised after graphics or screen settings are applied outside batch mode.
@@ -750,6 +814,77 @@ public static class GameSettings
         }
     }
 
+    public static int Anisotropic
+    {
+        get => SanitizeAniso(PlayerPrefs.GetInt(AnisotropicKey, ActiveFallbackPreset.Anisotropic));
+        set
+        {
+            int clamped = SanitizeAniso(value);
+            if (PlayerPrefs.HasKey(AnisotropicKey) && Anisotropic == clamped) return;
+            EnsureDetailKeysSeeded();
+            PlayerPrefs.SetInt(AnisotropicKey, clamped);
+            CommitIndividualChange();
+        }
+    }
+
+    public static TextureQuality Textures
+    {
+        get => (TextureQuality)Mathf.Clamp(
+            PlayerPrefs.GetInt(TextureQualityKey, (int)ActiveFallbackPreset.Textures),
+            (int)TextureQuality.High,
+            (int)TextureQuality.Low);
+        set
+        {
+            TextureQuality clamped = (TextureQuality)Mathf.Clamp((int)value, (int)TextureQuality.High, (int)TextureQuality.Low);
+            if (PlayerPrefs.HasKey(TextureQualityKey) && Textures == clamped) return;
+            EnsureDetailKeysSeeded();
+            PlayerPrefs.SetInt(TextureQualityKey, (int)clamped);
+            CommitIndividualChange();
+        }
+    }
+
+    public static ScreenAntialiasing ScreenAa
+    {
+        get => (ScreenAntialiasing)Mathf.Clamp(
+            PlayerPrefs.GetInt(ScreenAaKey, (int)ActiveFallbackPreset.ScreenAa),
+            (int)ScreenAntialiasing.None,
+            (int)ScreenAntialiasing.Taa);
+        set
+        {
+            ScreenAntialiasing clamped = (ScreenAntialiasing)Mathf.Clamp((int)value, (int)ScreenAntialiasing.None, (int)ScreenAntialiasing.Taa);
+            if (PlayerPrefs.HasKey(ScreenAaKey) && ScreenAa == clamped) return;
+            EnsureDetailKeysSeeded();
+            PlayerPrefs.SetInt(ScreenAaKey, (int)clamped);
+            CommitIndividualChange();
+        }
+    }
+
+    public static float Brightness
+    {
+        get => Mathf.Clamp(PlayerPrefs.GetFloat(BrightnessKey, DefaultBrightness), MinBrightness, MaxBrightness);
+        set
+        {
+            float clamped = Mathf.Clamp(Mathf.Round(value / BrightnessStep) * BrightnessStep, MinBrightness, MaxBrightness);
+            if (PlayerPrefs.HasKey(BrightnessKey) && Mathf.Approximately(Brightness, clamped)) return;
+            PlayerPrefs.SetFloat(BrightnessKey, clamped);
+            PlayerPrefs.Save();
+            ApplyGraphics();
+        }
+    }
+
+    public static float RenderScale
+    {
+        get => Mathf.Clamp(PlayerPrefs.GetFloat(RenderScaleKey, DefaultRenderScale), MinRenderScale, MaxRenderScale);
+        set
+        {
+            float clamped = Mathf.Clamp(Mathf.Round(value / RenderScaleStep) * RenderScaleStep, MinRenderScale, MaxRenderScale);
+            if (PlayerPrefs.HasKey(RenderScaleKey) && Mathf.Approximately(RenderScale, clamped)) return;
+            PlayerPrefs.SetFloat(RenderScaleKey, clamped);
+            PlayerPrefs.Save();
+            ApplyGraphics();
+        }
+    }
+
     public static BodyJiggle.Level BodyPhysics
     {
         get => (BodyJiggle.Level)Mathf.Clamp(
@@ -846,7 +981,8 @@ public static class GameSettings
     }
 
     // PlayMode tests, in batch mode or in the open editor, must not depend on the player's preferences or see the menu.
-    public static bool UnderTest => Application.isBatchMode || testRunner;
+    public static bool UnderTest => !PlayerGraphicsForTest && (Application.isBatchMode || testRunner);
+    public static bool PlayerGraphicsForTest; // a gallery shot that must go through the player's graphics path, batch mode included
     static bool testRunner;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -890,7 +1026,10 @@ public static class GameSettings
         HairPhysicsDistance,
         ArmourCloth,
         HairShine,
-        Skin);
+        Skin,
+        Anisotropic,
+        Textures,
+        ScreenAa);
 
     /// <summary>
     /// Selects a built-in preset (Low, Medium or High), persists all its individual values and applies them live.
@@ -975,6 +1114,9 @@ public static class GameSettings
         PlayerPrefs.SetInt(ArmourClothKey, preset.ArmourCloth ? 1 : 0);
         PlayerPrefs.SetInt(HairShineKey, preset.HairShine ? 1 : 0);
         PlayerPrefs.SetInt(SkinKey, (int)preset.Skin);
+        PlayerPrefs.SetInt(AnisotropicKey, preset.Anisotropic);
+        PlayerPrefs.SetInt(TextureQualityKey, (int)preset.Textures);
+        PlayerPrefs.SetInt(ScreenAaKey, (int)preset.ScreenAa);
     }
 
     static void CommitIndividualChange()
@@ -990,6 +1132,14 @@ public static class GameSettings
         if (samples >= Msaa4x) return Msaa4x;
         if (samples >= Msaa2x) return Msaa2x;
         return MsaaOff;
+    }
+
+    static int SanitizeAniso(int level)
+    {
+        if (level >= Aniso16x) return Aniso16x;
+        if (level >= Aniso8x) return Aniso8x;
+        if (level >= Aniso4x) return Aniso4x;
+        return AnisoOff;
     }
 
     static float SanitizeFigureDistance(float distance)

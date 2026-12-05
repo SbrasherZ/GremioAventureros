@@ -231,6 +231,7 @@ public sealed partial class ArenaPlayer : MonoBehaviour
         p.View = cam.GetComponent<Camera>();
         p.View.nearClipPlane = 0.03f;
         p.View.fieldOfView = Fov;
+        GraphicsApplier.SetOutingCamera(p.View);
         p.Rig = FirstPersonRig.Create(p.cam, p);
         p.SetStats(p.Stats);
         return p;

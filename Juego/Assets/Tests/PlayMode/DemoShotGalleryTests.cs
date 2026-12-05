@@ -15,7 +15,7 @@ using Random = UnityEngine.Random;
 // The scene, the light, the figures, their walk, name tags, plants and post-processing are the game's own: the test only
 // writes the save, sends the adventurers on their way and places the camera. It is an enabled main camera, so whatever the
 // game draws each frame for the player (GreeneryField) is in the picture.
-public class DemoShotGalleryTests : GuildSceneFixture
+public partial class DemoShotGalleryTests : GuildSceneFixture
 {
     const int Width = 1920, Height = 1080;
     const int AdventurerCount = 30, HomeCount = 26;
