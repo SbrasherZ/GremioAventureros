@@ -355,6 +355,8 @@ public partial class AdventurerFigure : MonoBehaviour
             if (slot == GearSlot.Legs && (robe || mageSkirt)) return System.Array.Empty<string>();
             var warrior = HeavyArmour.WarriorPieces(a.Armour[(int)slot], woman, a.Class);
             if (warrior.Length > 0) return warrior;
+            var witch = HeavyArmour.WitchPieces(a.Armour[(int)slot], woman, a.Class);
+            if (witch.Length > 0) return witch;
             var mage = HeavyArmour.MagePieces(a.Armour[(int)slot], woman, a.Class);
             if (mage.Length > 0) return mage;
             string single = HeavyArmour.CranePiece(a.Armour[(int)slot], woman, a.Class) ?? HeavyArmour.LeatherPiece(a.Armour[(int)slot], woman);

@@ -11,11 +11,11 @@ sealed class ArmourImport : AssetPostprocessor
 {
     const string ArmadurasRoot = "Assets/Resources/Armaduras/";
     const string TexturasRoot = "Assets/Resources/Armaduras/texturas/";
-    const string LeatherSets = "cuero_", BrawlerSets = "luchador_", KnightSets = "placas_", WarriorSets = "guerrero_", MageSets = "maga_comun_";
+    const string LeatherSets = "cuero_", BrawlerSets = "luchador_", KnightSets = "placas_", WarriorSets = "guerrero_", MageSets = "maga_comun_", WitchSets = "bruja_";
     const string TwoSidedShaderPath = "Assets/Resources/Armaduras/TelaDosCaras.shader";
     const string LitShaderName = "Universal Render Pipeline/Lit";
 
-    const uint ImporterVersion = 19; // bump when the settings below change so armour assets reimport
+    const uint ImporterVersion = 20; // bump when the settings below change so armour assets reimport
     const float FullMetallic = 1f; // multiplier over _MetallicGlossMap RGB (metallic channel)
     const float FullSmoothness = 1f; // multiplier over _MetallicGlossMap A (smoothness channel)
     const float MetallicAlphaChannel = 0f; // URP Lit smoothness source: 0 = Metallic Alpha, 1 = Albedo Alpha
@@ -142,6 +142,25 @@ sealed class ArmourImport : AssetPostprocessor
         new MaterialSpec("maga_comun_cuero",    3.0f, 1.9f, twoSided: true, mapsKey: "placas_cuero"),
         new MaterialSpec("maga_comun_laton",    2.0f, 1.4f, mapsKey: "placas_acero"),
         new MaterialSpec("maga_comun_cristal",  2.0f, 0.8f),
+        // the woman's Rare witch set (bruja_maga.py): pre-coloured maps (no Unity tint); longer prefix first
+        new MaterialSpec("bruja_cuero_borde",   3.0f, 2.6f),
+        new MaterialSpec("bruja_cuero2",        3.0f, 2.6f, twoSided: true),
+        new MaterialSpec("bruja_cuero",         3.0f, 2.6f),
+        new MaterialSpec("bruja_oro",           2.0f, 1.2f),
+        new MaterialSpec("bruja_terciopelo",    4.0f, 1.5f, twoSided: true),
+        new MaterialSpec("bruja_seda2",         5.0f, 2.4f, twoSided: true),
+        new MaterialSpec("bruja_seda",          5.0f, 2.4f, twoSided: true),
+        new MaterialSpec("bruja_forro",         5.0f, 2.4f, twoSided: true),
+        new MaterialSpec("bruja_cristal",       2.0f, 0.2f),
+        new MaterialSpec("bruja_corcho",        9.0f, 1.2f),
+        new MaterialSpec("bruja_ribete",        1.0f, 1.6f, twoSided: true),
+        new MaterialSpec("bruja_papel",         9.0f, 1.0f),
+        new MaterialSpec("bruja_frasco0",       2.0f, 0.2f),
+        new MaterialSpec("bruja_frasco1",       2.0f, 0.2f),
+        new MaterialSpec("bruja_frasco2",       2.0f, 0.2f),
+        new MaterialSpec("bruja_runas_mano",    1.0f, 1.6f),
+        new MaterialSpec("bruja_runas",         1.0f, 1.6f),
+        new MaterialSpec("bruja_cordon",        9.0f, 2.2f, twoSided: true),
         // wool twill (FABRICS["sarga"]): roughness-only denim scan, the tint comes from the skirt's colour
         new MaterialSpec("decor_borde_sarga", 2.5f, 1.4f, twoSided: true),
         new MaterialSpec("decor_sarga",       2.5f, 1.4f, twoSided: true),
@@ -265,7 +284,7 @@ sealed class ArmourImport : AssetPostprocessor
         }
         if ((spec.Key.StartsWith(LeatherSets, StringComparison.Ordinal) || spec.Key.StartsWith(BrawlerSets, StringComparison.Ordinal)
             || spec.Key.StartsWith(KnightSets, StringComparison.Ordinal) || spec.Key.StartsWith(WarriorSets, StringComparison.Ordinal)
-            || spec.Key.StartsWith(MageSets, StringComparison.Ordinal)) && spec.TwoSided) // sheets whose backs show: their backs' own normals
+            || spec.Key.StartsWith(MageSets, StringComparison.Ordinal) || spec.Key.StartsWith(WitchSets, StringComparison.Ordinal)) && spec.TwoSided) // sheets whose backs show: their backs' own normals
         {
             context.DependsOnSourceAsset(TwoSidedShaderPath);
             shader = AssetDatabase.LoadAssetAtPath<Shader>(TwoSidedShaderPath) ?? shader;

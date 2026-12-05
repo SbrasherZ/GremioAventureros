@@ -213,6 +213,10 @@ public sealed partial class HeavyArmour
             else if (IsWarriorBoots(piece)) covers.Add(CoverWarriorBoots);
             else if (IsMageTop(piece)) covers.AddRange(MageChestCovers(piece));
             else if (IsMageBoots(piece)) covers.Add(CoverMageBoots);
+            else if (IsWitchTop(piece)) covers.AddRange(WitchChestCovers(piece));
+            else if (IsWitchLegs(piece)) covers.Add(CoverWitchLegs);
+            else if (IsWitchGloves(piece)) covers.Add(CoverWitchGloves);
+            else if (IsWitchBoots(piece)) covers.Add(CoverWitchBoots);
             else covers.AddRange(CoverOf(piece));
         MergeCovers(covers);
         if (covers.Count == 0 || !TryBlenderFrame(out _, out var up, out var side)) return;

@@ -36,6 +36,7 @@ public partial class GuildBootstrap
         var hat = hideHelmet ? null : ClothHat(gear);
         var worn = CranePieces(gear, look.Female, cls);
         worn.AddRange(WarriorPieces(gear, look.Female, cls));
+        worn.AddRange(WitchPieces(gear, look.Female, cls));
         worn.AddRange(MagePieces(gear, look.Female, cls));
         if (hat != null) worn.Add(HeavyArmour.HatPiece);
         if (AdventurerFigure.SkirtUnderPlates(gear, look.Female) is string skirt) worn.Add(skirt);
@@ -74,6 +75,21 @@ public partial class GuildBootstrap
         var pieces = new List<string>();
         for (int slot = 0; gear != null && slot < gear.Armour.Length; slot++)
             pieces.AddRange(HeavyArmour.WarriorPieces(gear.Armour[slot], woman, cls));
+        return pieces;
+    }
+
+    // A woman's Rare witch cloth set on the Boss, slot by slot (HeavyArmour.WitchPieces).
+    // A Common mage tunic covers the legs too, so it hides any Legs extra just as AdventurerFigure.DressAs does.
+    static List<string> WitchPieces(BossGear gear, bool woman, AdventurerClass? cls)
+    {
+        var pieces = new List<string>();
+        if (gear == null) return pieces;
+        bool mageSkirt = AdventurerFigure.ModelOf(gear.Armour[(int)GearSlot.Chest], woman, cls) == AdventurerFigure.ArmourModel.MageCommon;
+        for (int slot = 0; slot < gear.Armour.Length; slot++)
+        {
+            if (mageSkirt && slot == (int)GearSlot.Legs) continue;
+            pieces.AddRange(HeavyArmour.WitchPieces(gear.Armour[slot], woman, cls));
+        }
         return pieces;
     }
 

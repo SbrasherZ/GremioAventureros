@@ -1,12 +1,16 @@
-"""The woman's Mage set "de la Bruja" (Raro, cloth), to go with the approved witch hat (sombrero_mago.py): a Blender sample, no FBX yet.
+"""The woman's Mage set "de la Bruja" (Raro, cloth), to go with the approved witch hat (sombrero_mago.py),
+with independent seed variants for chest (bruja_pecho_f) and legs (bruja_piernas_f).
 On cuero_ligero's, cuero_juegos's, guerrero_oso's and luchador_grulla's machinery (imported).
 
-    blender --background --factory-startup --python bruja_maga.py -- [nokeys] [denso] [medir] [nosheet] [foto=frente ...] [px=600]
-    ... -- solohoja [foto=...] | solomedir     (on the saved kit)
+    blender --background --factory-startup --python bruja_maga.py -- [seed=N] [nokeys] [denso] [medir] [nosheet] [foto=frente ...] [px=600] [semillas=0,26,...] [bustosem=b100]
+    blender --background --factory-startup --python bruja_maga.py -- seed=N nosheet export   (once per sheet seed; k=0 also exports gloves, boots and maps)
+    blender --background --factory-startup --python bruja_maga.py -- mapas                   (maps only)
+    ... -- solohoja [foto=...] [px=600] [semillas=0,26,...] [bustosem=b100] | solomedir     (on the saved kit)
     python bruja_maga.py laminas               (system Python with Pillow: the gallery sheets out of the tiles)
 
 Four objects, bruja_{pecho,guantes,piernas,botas}_f, and the hat as it is. What hangs (cape, skirt) carries `libre` for Unity Cloth.
 Out: salida/Armaduras/bruja_maga_f.blend, tiles in _tiles_bruja_maga/."""
+import itertools
 import math
 import os
 import sys
@@ -14,6 +18,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 GALLERY = os.path.join(HERE, "..", "..", "docs", "galeria", "personajes")
 TILES = os.path.join(HERE, "salida", "Armaduras", "_tiles_bruja_maga")
+SHEET_DIR = os.path.join(GALLERY, "maga_bruja")
 
 
 def sheets():
@@ -98,9 +103,132 @@ STRIP_U, STRIP_V = 0.24, 0.022                # m: one tile of the embroidered b
 GARTER = 0.742                                # m: height of the stockings' top
 BOOT = dict(z0=0.150, z1=0.478, cuff=0.428)
 
+# variant measures (bust heights via C.torso, metres otherwise)
+BUST_DY_MAX = 0.095                           # m: nipple forward travel from basis to Bust_Max
+PLUNGE = dict(bot=0.860, top=1.110, w=0.044, grow_w=0.012, tip_r=0.006, drop_max=0.012,
+              x_out=(0.125, 0.104), z_fade=(1.04, 1.32), closed_dip=1.05)
+CROP_BOT = 0.710                              # bust heights: cropped corset & bustier bottom (under bust)
+CROP_POINT = -0.025                           # bust heights: front center point dip when cropped / bustier
+CROP_BACK_LACED = 0.770                       # bust heights: open-back bottom height when cropped & laced
+CROP_BACK_LACE = (0.80, 0.97, 3)              # bust heights of back cord crossings when cropped & laced, crossings
+CROP_FRONT_LACE = (0.73, 0.84, 3)             # bust heights of front cord crossings when cropped, crossings
+BACK_BARE = dict(full=0.540, crop=0.760)      # bust heights: low bare-back corset top edge (full, crop/bustier)
+BUSTIER = dict(dip=0.945, cup=1.130, side=1.075, bot=CROP_BOT, point=CROP_POINT,
+               lace=(0.73, 0.88, 4), bow=0.905, bone_max=0.955,
+               cup_rx=0.044, cup_up=0.040, cup_lo=0.036, cup_cover=0.002)
+SLEEVE_OFF = dict(x=(0.205, 0.212, 0.224, 0.312, 0.323, 0.331), band_x=(0.168, 0.210),
+                  band_phi=(0.20 * math.pi, 0.85 * math.pi), band_half_w=0.013,
+                  band_ease=0.0045, band_thick=0.0015, band_rows=8, band_n=18)
+
+YOKE_TOP = 1.042                              # m: base yoke top (tucked under full corset)
+YOKE_IN, YOKE_OUT = -0.016, 0.042             # m over crotch: base inner-thigh & outer-hip leg edge
+RISE_DROP = 0.035                             # m: low-rise drop onto hip bones (skirt top, belt); at 6 cm the painted briefs showed above the belt
+PANTY_TOP = 0.964                             # m: top of the body's painted briefs at the front (measured on the s11 tile)
+PANTY_COVER = 0.006                           # m: the low yoke's top above it
+YOKE_LOW_OUT = 0.020                          # m over crotch: outer-hip leg edge in low rise (under dropped belt)
+SHORT_SKIRT_Z = (0.745, 0.710)                # m: mid-thigh underskirt hem (front, back)
+SHORT_PANEL_Z = (0.765, 0.750, 0.745, 0.760, 0.775)  # m: mid-thigh velvet panel hems (k=0..4)
+SHORT_POINT_DEP = 0.055                       # m: handkerchief point depth for short skirt
+OPEN_FRONT_TOP = 0.08                         # rad: front opening half-angle at belt for open_front
+OPEN_FRONT_OPEN = 0.82                        # rad: additional underskirt opening toward hem
+OPEN_FRONT_VELVET = 0.66                      # rad: additional velvet panel opening toward hem
+MINI_INNER_Z = 0.785                          # m: mini underskirt hem valley (points ~3 cm lower)
+MINI_OUTER_Z = 0.818                          # m: mini outer velvet hem valley (~6 cm below yoke leg edge)
+MINI_POINT_DEP = 0.032                        # m: handkerchief point depth for two-layer mini
+
 PAL = dict(leather=(0.085, 0.078, 0.090), leather2=(0.165, 0.095, 0.205), edge=(0.055, 0.050, 0.060), gold=(0.66, 0.50, 0.24), cord=(0.60, 0.45, 0.21),
            cloth=(0.130, 0.105, 0.265), silk=(0.390, 0.270, 0.560), silk2=(0.235, 0.165, 0.390), lining=(0.400, 0.120, 0.270), stock=(0.085, 0.075, 0.105),
            gem=(0.22, 0.62, 0.80), liquids=((0.25, 0.72, 0.88), (0.62, 0.22, 0.60), (0.30, 0.62, 0.28)))
+
+# ------------------------------------------------------------------ seed configuration & independent combos
+
+BASE_CHEST = dict(top="full", neck="sweetheart", sleeves="puff", back="laced", cape="on")
+BASE_LEGS = dict(skirt="knee", rise="waist", gear="full")
+BASE = dict(BASE_CHEST, **BASE_LEGS)
+F_BASE_CHEST = ("full", "sweetheart", "puff", "laced", "on")
+F_BASE_LEGS = ("knee", "waist", "full")
+
+TOPS = ("full", "crop", "bustier")
+NECKS = ("sweetheart", "plunge")
+SLEEVES = ("puff", "off_shoulder", "none")
+BACKS = ("laced", "bare")
+CAPES = ("on", "off")
+
+SKIRTS = ("knee", "short", "open_front", "mini")
+RISES = ("waist", "low")
+GEARS = ("full", "light")
+
+# 8 combined looks (0 first; 6 bare-belly; every chest & legs option shown at least twice)
+SHEET_SEEDS = (0, 26, 9, 11, 44, 13, 54, 3)
+
+_ORDER = {}
+
+
+def _combos_chest():
+    """All valid chest combinations (bustier has no silk top and forces off_shoulder or none sleeves)."""
+    out = []
+    for top in TOPS:
+        necks = ("sweetheart",) if top == "bustier" else NECKS
+        slvs = ("off_shoulder", "none") if top == "bustier" else SLEEVES
+        for neck, slv, back, cape_ in itertools.product(necks, slvs, BACKS, CAPES):
+            out.append((top, neck, slv, back, cape_))
+    return out
+
+
+def _combos_legs():
+    """All valid legs combinations."""
+    return list(itertools.product(SKIRTS, RISES, GEARS))
+
+
+def _order(combos, base):
+    key = combos.__name__
+    if key not in _ORDER:
+        allc = combos()
+        assert len(set(allc)) == len(allc) and allc[0] == base
+        n_rest = len(allc) - 1
+        step, off = (19, 7) if n_rest == 55 else (7, 4)
+        assert math.gcd(step, n_rest) == 1
+        o = [base] + [allc[1 + ((k * step + off) % n_rest)] for k in range(n_rest)]
+        assert len(o) == len(allc) and len(set(o)) == len(o)
+        _ORDER[key] = o
+    return _ORDER[key]
+
+
+def seeds(slot=None):
+    """How many variants each independent piece has (chest=56, legs=16)."""
+    if slot == "chest":
+        return len(_order(_combos_chest, F_BASE_CHEST))
+    if slot == "legs":
+        return len(_order(_combos_legs, F_BASE_LEGS))
+    return len(_order(_combos_chest, F_BASE_CHEST)), len(_order(_combos_legs, F_BASE_LEGS))
+
+
+def default_sheet_seeds():
+    """8 seeds for the variants sheet: seed 0 and 7 diverse seeds covering every option."""
+    return list(SHEET_SEEDS)
+
+
+def variant_chest(seed=0):
+    """Chest variant parameter dict for `seed` (seed 0 = approved base; seed % 56)."""
+    o = _order(_combos_chest, F_BASE_CHEST)
+    idx = seed % len(o)
+    top, neck, slv, back, cape_ = o[idx]
+    return dict(BASE_CHEST, top=top, neck=neck, sleeves=slv, back=back, cape=cape_, seed=idx)
+
+
+def variant_legs(seed=0):
+    """Legs variant parameter dict for `seed` (seed 0 = approved base; seed % 16)."""
+    o = _order(_combos_legs, F_BASE_LEGS)
+    idx = seed % len(o)
+    skirt, rise, gear = o[idx]
+    return dict(BASE_LEGS, skirt=skirt, rise=rise, gear=gear, seed=idx)
+
+
+def variant(seed=0):
+    """Combined chest + legs variant parameter dict for `seed`."""
+    c = variant_chest(seed)
+    l = variant_legs(seed)
+    return dict(c, **l, seed=seed, seed_chest=c["seed"], seed_legs=l["seed"])
 
 
 # ------------------------------------------------------------------ materials
@@ -290,10 +418,12 @@ def group_w(skin, **kw):
     return W
 
 
-def piece(slot, body, rig, skin, layers, decos, keys):
+def piece(slot, body, rig, skin, layers, decos, keys, cfg=None):
     cj.mats = mats
     ob = cj.piece("bruja_%s_f" % NAMES[slot], "grulla", body, rig, skin, layers, decos, keys)
     ob["rareza"], ob["juego"], ob["material"], ob["peso"] = RARITY, SETNAME, "Tela", "Ligera"
+    if cfg is not None and slot in ("chest", "legs"):
+        ob["semilla"], ob["variantes"] = cfg.get("seed", 0), seeds(slot)
     uv, own = np.full((len(ob.data.vertices), 3), -9.0), np.zeros(len(ob.data.vertices))
     off = sum(L.cl.n + len(L.bidx) for L in layers)
     for D in [D for D in decos if D.v]:
@@ -309,22 +439,15 @@ def piece(slot, body, rig, skin, layers, decos, keys):
 
 
 def embroider(ob):
-    """UVs of the embroidered cloth on the layers (the gloves' runes, the stockings' band): after malla_ligera projects every face again."""
+    """UVs of the embroidered cloth on the layers (the gloves' runes): after malla_ligera projects every face again."""
     me = ob.data
     layer = me.uv_layers.active.data
     x0, x1, w = RUNE_BOX
     for p in me.polygons:
-        if p.material_index not in (RUNE, HANDR, BORDER):
+        if p.material_index not in (RUNE, HANDR):
             continue
         q = np.array([me.vertices[v].co for v in p.vertices])
-        if p.material_index == BORDER:
-            if ob.name.split("_")[1] != "piernas" or q[:, 2].max() > GARTER + 0.004 or q[:, 2].min() < GARTER - 0.050:
-                continue
-            sx = np.sign(q[:, 0].mean())
-            a = np.arctan2(q[:, 1] - 0.030, q[:, 0] - sx * 0.072)
-            a = np.where(a < a.max() - math.pi, a + 2 * math.pi, a)
-            uv = np.stack([a / (2 * math.pi) * 2, (q[:, 2] - (GARTER - STRIP_V * 1.25)) / (STRIP_V * 1.25)], 1)
-        elif p.material_index == RUNE:
+        if p.material_index == RUNE:
             a = np.arctan2(q[:, 1] - 0.026, q[:, 2] - 1.3425) * np.sign(q[:, 0].mean())
             a = np.where(a < a.max() - math.pi, a + 2 * math.pi, a)
             uv = np.stack([a / (2 * math.pi) + 0.5, (np.abs(q[:, 0]) - x0) / (x1 - x0)], 1)
@@ -336,22 +459,147 @@ def embroider(ob):
 
 # ------------------------------------------------------------------ chest
 
-def cut_top(C):
+def bust_fraction(skin, P):
+    """Normalized bust projection [0..1] for body shape P relative to basis P0."""
+    if P is skin.P0:
+        return 0.0
+    if not hasattr(skin, "_nip_pair"):
+        torso = (skin.warm < 0.5) & (skin.wleg < 0.5)
+        nips = []
+        for sx in (1.0, -1.0):
+            m = torso & (sx * skin.P0[:, 0] > 0.03) & (sx * skin.P0[:, 0] < 0.12) & (skin.P0[:, 2] > 1.15) & (skin.P0[:, 2] < 1.32)
+            nips.append(int(np.flatnonzero(m)[np.argmin(skin.P0[m, 1])]))
+        skin._nip_pair = tuple(nips)
+    nl, nr = skin._nip_pair
+    dy = 0.5 * ((skin.P0[nl, 1] - P[nl, 1]) + (skin.P0[nr, 1] - P[nr, 1]))
+    return float(np.clip(dy / BUST_DY_MAX, 0.0, 1.0))
+
+
+def v_tip_zc(z0, z1, w_top, tip_r=PLUNGE["tip_r"]):
+    """Circle center height offset above z0 tangent to straight V sides."""
+    k = w_top / (z1 - z0)
+    return tip_r * math.sqrt(1.0 + k * k) / k, k
+
+
+def v_half_width(z, z0, z1, w_top, tip_r=PLUNGE["tip_r"]):
+    """Half-width of straight-sided V neckline with rounded bottom point of radius tip_r."""
+    zc, k = v_tip_zc(z0, z1, w_top, tip_r)
+    h_v = z - z0
+    hw_line = np.where(
+        h_v >= zc / (1.0 + k * k),
+        np.minimum(k * h_v, w_top * 1.15),
+        np.sqrt(np.maximum(0.0, tip_r ** 2 - (h_v - zc) ** 2)),
+    )
+    return np.where(h_v > zc - tip_r, hw_line, 0.0)
+
+
+def filter_edging(E, keep_fn):
+    """Keeps only boundary loops of a cj.edging Deco where keep_fn(loop_pts) is True."""
+    kept = []
+    for run in E.loops:
+        pts = np.array([(E.G0[E.tri[i]] * E.bary[i][:, None]).sum(0) for i in run])
+        if len(pts) and keep_fn(pts):
+            kept.append(run)
+    if not kept:
+        return None
+    E.loops = kept
+    ok = {int(i) for run in E.loops for i in run}
+    E.f = [f for f in E.f if E.v[f[0][0]][0] in ok]
+    used = sorted({k for f in E.f for k in f[0]})
+    mp = {k: i for i, k in enumerate(used)}
+    E.v = [E.v[k] for k in used]
+    E.f = [(tuple(mp[k] for k in q), m, tuple(mp[k] for k in ref), s) for q, m, ref, s in E.f]
+    return E
+
+
+class BodiceLayer(cj.Even):
+    """Silk top layer that keeps the plunge V open on the closed top's bust bridge across all bust keys."""
+
+    def __init__(self, *args, neck="sweetheart", hipf=0.0, z0_b=1.19, z1_b=1.28, closed_ref=None, **kwargs):
+        self.neck = neck
+        self.hipf = hipf
+        self.z0_b = z0_b
+        self.z1_b = z1_b
+        self.closed_ref = closed_ref
+        super().__init__(*args, **kwargs)
+
+    def shape(self, P, NP):
+        already = P is self.skin.P0 and self.base is not None
+        G, wall = super().shape(P, NP)
+        if already or self.closed_ref is None or self.neck != "plunge":
+            return G, wall
+        G_ref, _ = self.closed_ref.shape(P, NP)
+        G0 = G if self.base is None else self.base[0]
+        bust_u = bust_fraction(self.skin, P)
+        x0, y0, z0 = G0[:, 0], G0[:, 1], G0[:, 2]
+        z0_b, z1 = self.z0_b, self.z1_b
+        z0_t = z0_b - PLUNGE["drop_max"] * bust_u
+        w_top = PLUNGE["w"] + PLUNGE["grow_w"] * bust_u
+        x_out = lerp(PLUNGE["x_out"][0], PLUNGE["x_out"][1], sst(1.24, 1.32, z0))
+        hw0 = np.where(z0 > z0_b, v_half_width(z0, z0_b, z1, PLUNGE["w"], PLUNGE["tip_r"]), 0.0)
+        u = np.clip((np.abs(x0) - hw0) / np.maximum(x_out - hw0, 0.02), 0.0, 1.0)
+        z_above = np.where(z0 <= z1, lerp(z0_t, z1, (z0 - z0_b) / (z1 - z0_b)), z0)
+        z_below = z0 + (z0_t - z0_b) * sst(PLUNGE["z_fade"][0], z0_b, z0)
+        z_edge = np.where(z0 >= z0_b, z_above, z_below)
+        z_t = lerp(z_edge, G[:, 2], sst(0.0, 0.85, u))
+        x_edge = np.where(z_t > z0_t, v_half_width(z_t, z0_t, z1, w_top, PLUNGE["tip_r"]), 0.0)
+        x_out_b = np.maximum(x_out, x_edge + 0.022)
+        x_mon = lerp(x_edge, x_out_b, u)
+        ax_t = lerp(x_mon, np.maximum(x_mon, np.abs(G[:, 0])), sst(0.25, 0.75, u))
+        x_t = np.where(np.abs(x0) > 1e-6, np.sign(x0) * ax_t, 0.0)
+        w_front = (sst(0.02, -0.02, y0 + self.hipf)
+                   * sst(PLUNGE["z_fade"][0], z0_b - 0.02, z0)
+                   * (1.0 - sst(z1, PLUNGE["z_fade"][1], z0))
+                   * (1.0 - sst(0.85, 1.0, u)))
+        ix = np.where(w_front > 1e-3)[0]
+        if len(ix):
+            bvh_ref = BVHTree.FromPolygons([tuple(p) for p in G_ref], [tuple(t) for t in self.closed_ref.cl.T])
+            G_prev = G
+            G = G.copy()
+            for i in ix:
+                hit = bvh_ref.ray_cast(Vector((float(x_t[i]), -0.50, float(z_t[i]))), Vector((0.0, 1.0, 0.0)), 0.80)
+                if hit[0] is not None:
+                    tgt = np.array(hit[0])
+                else:
+                    loc, _, _, _ = bvh_ref.find_nearest(Vector((float(x_t[i]), float(G[i, 1]), float(z_t[i]))))
+                    tgt = np.array(loc)
+                G[i] += w_front[i] * (tgt - G[i])
+            Nc = bf.vnormals(G, self.cl.T)
+            wall = wall + (G[self.bidx] - G_prev[self.bidx])
+            self.last = (G, Nc)
+            if P is self.skin.P0:
+                self.base = (G, Nc, wall)
+        return G, wall
+
+
+def cut_top(C, cfg=None, dip_override=None):
+    neck = (cfg or BASE_CHEST)["neck"]
+    dip = TOP["dip"] if dip_override is None else dip_override
+    z0_p, z1_p = C.z(PLUNGE["bot"]), C.z(PLUNGE["top"])
+    zc_p, _ = v_tip_zc(z0_p, z1_p, PLUNGE["w"], PLUNGE["tip_r"])
+
     def d(P, w):
         a, h, bt = C.torso(P)
         nS, nH = C.M["nipS"], C.M["nipH"]
-        top = lerp(TOP["dip"], TOP["cup"], sst(0, nS * 0.85, a))
+        top = lerp(dip, TOP["cup"], sst(0, nS * 0.85, a))
         top = lerp(top, TOP["side"], sst(nS * 1.35, nS * 1.9, a))
         top = lerp(top, 0.70, bt)
-        return cl.no_limbs(np.minimum(top - h, h - TOP["bot"]) * nH, w)
+        dd = np.minimum(top - h, h - TOP["bot"]) * nH
+        if neck == "plunge" and dip_override is None:
+            hw_front = np.where(P[:, 2] - z0_p > zc_p - PLUNGE["tip_r"], v_half_width(P[:, 2], z0_p, z1_p, PLUNGE["w"], PLUNGE["tip_r"]), -0.05)
+            dd = np.minimum(dd, a - lerp(hw_front, -0.05, bt))
+        return cl.no_limbs(dd, w)
     return d
 
 
-def top_folds(C):
+def top_folds(C, cfg=None):
+    neck = (cfg or BASE_CHEST)["neck"]
+    dip = PLUNGE["bot"] if neck == "plunge" else TOP["dip"]
+
     def extra(G):
         a, h, bt = C.torso(G)
         nH = C.M["nipH"]
-        top = lerp(lerp(TOP["dip"], TOP["cup"], sst(0, C.M["nipS"] * 0.85, a)), TOP["side"], sst(C.M["nipS"] * 1.35, C.M["nipS"] * 1.9, a))
+        top = lerp(lerp(dip, TOP["cup"], sst(0, C.M["nipS"] * 0.85, a)), TOP["side"], sst(C.M["nipS"] * 1.35, C.M["nipS"] * 1.9, a))
         d = (top - h) * nH
         ang = np.arctan2(G[:, 0], -(G[:, 1] + C.M["hipf"]))
         o = 0.0022 * np.exp(-(d / 0.022) ** 2) * (0.5 + 0.5 * np.sin(46 * ang + 1.4 * np.sin(7 * ang)))     # gathered on its drawstring
@@ -362,28 +610,54 @@ def top_folds(C):
     return extra
 
 
-def cut_corset(C):
+def cut_corset(C, cfg=None):
     S = CORSET
+    cfg = cfg or BASE_CHEST
+    top_mode, back_mode = cfg["top"], cfg["back"]
+    is_bustier = top_mode == "bustier"
+    is_crop = top_mode in ("crop", "bustier")
+    dip = BUSTIER["dip"] if is_bustier else S["dip"]
+    cup = BUSTIER["cup"] if is_bustier else S["cup"]
+    side = BUSTIER["side"] if is_bustier else S["side"]
+    cup_k = 0.82 if is_bustier else 0.90
+    bot_h = CROP_BOT if is_crop else S["bot"]
+    pt_h = CROP_POINT if is_crop else S["point"]
+    if back_mode == "bare":
+        b_lo = b_hi = BACK_BARE["crop"] if is_crop else BACK_BARE["full"]
+    else:
+        b_lo = CROP_BACK_LACED if is_crop else S["back"]
+        b_hi = S["wing"]
 
     def d(P, w):
         a, h, bt = C.torso(P)
         nS, nH = C.M["nipS"], C.M["nipH"]
-        front = lerp(lerp(S["dip"], S["cup"], sst(0, nS * 0.9, a)), S["side"], sst(nS * 1.3, nS * 1.85, a))
-        back = lerp(S["back"], S["wing"], sst(S["u"][0], S["u"][1], a))
-        bot = S["bot"] + S["point"] * np.exp(-(a / 0.045) ** 2) * (1 - bt)
-        return cl.no_limbs(np.minimum(lerp(front, back, bt) - h, h - bot) * nH, w)
+        front = lerp(lerp(dip, cup, sst(0, nS * cup_k, a)), side, sst(nS * 1.3, nS * 1.85, a))
+        back = lerp(b_lo, b_hi, sst(S["u"][0], S["u"][1], a))
+        bot = bot_h + pt_h * np.exp(-(a / 0.045) ** 2) * (1 - bt)
+        dd = np.minimum(lerp(front, back, bt) - h, h - bot) * nH
+        if is_bustier:
+            dz = P[:, 2] - C.z(1.0)
+            ell = np.hypot((a - nS) / BUSTIER["cup_rx"], dz / np.where(dz > 0, BUSTIER["cup_up"], BUSTIER["cup_lo"]))
+            d_cup = np.where(bt < 0.5, (1.0 - ell) * BUSTIER["cup_rx"] + BUSTIER["cup_cover"], -0.05)
+            dd = np.maximum(dd, d_cup)
+        return cl.no_limbs(dd, w)
     return d
 
 
-def bones(L, C, angles):
+def bones(L, C, angles, cfg=None):
     """Whalebones in their channels: rounded strips up the corset."""
+    cfg = cfg or BASE_CHEST
+    is_crop = cfg["top"] in ("crop", "bustier")
+    is_bustier = cfg["top"] == "bustier"
+    bot_h = CROP_BOT if is_crop else CORSET["bot"]
     G, T = L.base[0], L.cl.T
     bvh = BVHTree.FromPolygons([tuple(p) for p in G], [tuple(t) for t in T])
     D = gr.Pad(L)
     c = np.array((0.0, -C.M["hipf"]))
     for t0 in angles:
+        z_hi = C.z(BUSTIER["bone_max"] if (is_bustier and abs(t0) < 1.0) else 1.04)
         rows = []
-        for z in np.linspace(C.z(CORSET["bot"]) - 0.020, C.z(1.04), 46):
+        for z in np.linspace(C.z(bot_h) - 0.020, z_hi, 46):
             row = []
             for dx in (-1.0, -0.55, 0.0, 0.55, 1.0):
                 t = t0 * (1 - 0.10 * math.exp(-((z - 1.08) / 0.06) ** 2)) + dx * BONE_W / 0.11
@@ -426,12 +700,16 @@ def taut(skin, a, b, n, h, sag=0.0):
     return P
 
 
-def back_lace(car, D, L, C, skin):
+def back_lace(car, D, L, C, skin, cfg=None):
     """The cord crossed over the bare back, between gold eyelets on the corset's wings."""
+    cfg = cfg or BASE_CHEST
+    if cfg["back"] == "bare":
+        return
+    lace = BACK_LACE if cfg["top"] == "full" else CROP_BACK_LACE
     G, N, T = L.base[0], L.base[1], L.cl.T
     c = np.array((0.0, -C.M["hipf"]))
     eye = {}
-    for u in np.linspace(*BACK_LACE):
+    for u in np.linspace(*lace):
         z = C.z(u)
         for s in (1, -1):       # the innermost leather at this height, 7 mm in from its edge
             best = None
@@ -446,7 +724,7 @@ def back_lace(car, D, L, C, skin):
             D.stud(run[1], 0.0046, 0.0022, GOLD, m=10)
             hit = D.bvh.ray_cast(Vector((c[0], c[1], z)), Vector((math.sin(t), -math.cos(t), 0)), 0.4)
             eye[u, s] = np.array(hit[0]) + np.array((math.sin(t), -math.cos(t), 0)) * 0.0030
-    us = list(np.linspace(*BACK_LACE))
+    us = list(np.linspace(*lace))
 
     def cord(a, b, h, r=0.0019):
         P = taut(skin, a, b, 17, h)
@@ -480,11 +758,15 @@ def arm_radius(skin, C, side, xs, phis):
     return A, R
 
 
-def sleeves(car, skin, C):
-    """Loose puffed sleeves (the left one flatter: the cape passes behind it): a frill and a gathered band under the shoulder, the puff (on the outer side: arms down its inside lies on the
-    ribs), a cuff and its frill over the elbow."""
+def sleeves(car, skin, C, cfg=None):
+    """Loose puffed sleeves (puff base, off_shoulder slid down with a back-of-arm band, or none)."""
+    cfg = cfg or BASE_CHEST
+    mode = cfg["sleeves"]
+    if mode == "none":
+        return
     S = SLEEVE
-    xa, xb, xc, xd, xe, xf = S["x"]
+    xa, xb, xc, xd, xe, xf = SLEEVE_OFF["x"] if mode == "off_shoulder" else S["x"]
+    puff_l = S["puff"][0] if cfg["cape"] == "on" else S["puff"][1]
     xs = np.concatenate([[xa], [xa + 0.4 * (xb - xa), xb, (xb + xc) / 2, xc], np.linspace(xc, xd, S["rows"])[1:], [(xd + xe) / 2, xe, xe + 0.5 * (xf - xe), xf]])
     phis = np.linspace(-math.pi, math.pi, S["n"], endpoint=False)
     for side in (1, -1):
@@ -494,7 +776,7 @@ def sleeves(car, skin, C):
             outer = 0.16 + 0.84 * (0.5 + 0.5 * math.cos(f)) ** 0.8
             for j, x in enumerate(xs):
                 u = np.clip((x - xc) / (xd - xc), 0, 1)
-                off = 0.0036 + S["puff"][0 if side > 0 else 1] * outer * math.sin(math.pi * u ** 1.15) ** 0.72
+                off = 0.0036 + (puff_l if side > 0 else S["puff"][1]) * outer * math.sin(math.pi * u ** 1.15) ** 0.72
                 ends = math.exp(-(u / 0.16) ** 2) + math.exp(-((1 - u) / 0.16) ** 2)
                 if 0 < u < 1:
                     off += 0.0060 * (0.35 + 0.65 * outer) * ends * math.sin(17 * f + 1.3 * math.sin(3 * f)) * min(1.0, 6 * u, 6 * (1 - u))
@@ -527,6 +809,47 @@ def sleeves(car, skin, C):
         i = int(np.argmin(np.abs(phis)))
         p, n = G[i, j], N[i, j]
         solid(car, at_frame(jewel(0.0062, 6), frame_at(n, (side, 0, 0)), p), W[i * nv + j], p)
+
+        if mode == "off_shoulder":
+            nb_p, nb_r = SLEEVE_OFF["band_n"], SLEEVE_OFF["band_rows"]
+            xs_b = np.linspace(SLEEVE_OFF["band_x"][0] - 0.02, SLEEVE_OFF["band_x"][1] + 0.02, 16)
+            phis_b = np.linspace(SLEEVE_OFF["band_phi"][0], SLEEVE_OFF["band_phi"][1], nb_p)
+            _, R_b = arm_radius(skin, C, side, xs_b, phis_b)
+            U, E = C.B["UpperArm"], C.B["LowerArm"]
+            G_b = np.zeros((nb_p, nb_r, 3))
+            A_b = np.zeros((nb_p, nb_r, 3))
+            for i_b, f_b in enumerate(phis_b):
+                u_f = i_b / (nb_p - 1)
+                xc_f = lerp(SLEEVE_OFF["band_x"][1], SLEEVE_OFF["band_x"][0], sst(0.0, 1.0, u_f))
+                for j_b, s_r in enumerate(np.linspace(-1.0, 1.0, nb_r)):
+                    x_b = xc_f + s_r * SLEEVE_OFF["band_half_w"]
+                    a_pt = lerp(U, E, (x_b - U[0]) / (E[0] - U[0]))
+                    a_pt[0] = side * x_b
+                    r_b = float(np.interp(x_b, xs_b, R_b[i_b])) + SLEEVE_OFF["band_ease"]
+                    A_b[i_b, j_b] = a_pt
+                    G_b[i_b, j_b] = a_pt + np.array((0.0, math.sin(f_b), math.cos(f_b))) * r_b
+            N_b = gu.grid_normals(G_b)
+            if ((G_b - A_b) * N_b).sum() < 0:
+                N_b = -N_b
+            V_b, F_b, _ = gu.shell(G_b, N_b, SLEEVE_OFF["band_thick"], SILK, closed=False)
+            o_b = nb_p * nb_r
+            F_b2 = []
+            for q, m in F_b:
+                inner_b = [k >= o_b for k in q]
+                js = [(k % o_b) % nb_r for k in q]
+                if any(inner_b) and not all(inner_b):
+                    m = CORD
+                elif not any(inner_b) and (max(js) == 1 or min(js) == nb_r - 2):
+                    m = CORD
+                F_b2.append((q, m))
+            F_b2 = gr_outward(F_b2, V_b, np.vstack([N_b.reshape(-1, 3), -N_b.reshape(-1, 3)]))
+            W_b = gr.nearest_w(skin, V_b, side)
+            for k, g in enumerate(skin.groups):
+                if "UpperArm" not in g and "Shoulder" not in g:
+                    W_b[:, k] = 0.0
+            W_b[W_b.sum(1) < 1e-4, skin.groups.index(("Left" if side > 0 else "Right") + "UpperArm")] = 1.0
+            W_b /= W_b.sum(1)[:, None]
+            car.put(V_b, F_b2, W_b)
 
 
 def gr_outward(F, V, N):
@@ -719,23 +1042,51 @@ def swag(a, b, sag, n=40):
     return [(lerp(a[0], b[0], x), lerp(a[1], b[1], x) - sag * 4 * x * (1 - x)) for x in u]
 
 
-def chest(C, body, rig, skin, keys):
+def chest(C, body, rig, skin, keys, cfg=None):
+    cfg = cfg or variant_chest(0)
+    top_mode, neck_mode = cfg["top"], cfg["neck"]
+    is_bustier = top_mode == "bustier"
+    is_crop = top_mode in ("crop", "bustier")
     NP = bf.vnormals(skin.P0, skin.T)
     ghost = gu.Ghost(skin)
-    top = cj.layer(skin, C, cut_top(C), 0.0024, NP, torso=True, split=False, trim=0, mats=(SILK, SILK), extra=top_folds(C))
-    top.wall_mat = SILK
+
+    layers = []
     sm_ = cl.seams_torso(C)
     princess = sm_[1]
-    cors = cj.layer(skin, C, cut_corset(C), cj.EASE_CORSET, NP, torso=True, split=False, trim=0, seams=sm_, mats=(LEA, EDGE), panel=lambda G: princess(G) > 0,
-                    extra=cl.over_fn(C.z(CORSET["bot"] + CORSET["point"])))
+    bot_h = CROP_BOT if is_crop else CORSET["bot"]
+    pt_h = CROP_POINT if is_crop else CORSET["point"]
+    cors = cj.layer(skin, C, cut_corset(C, cfg), cj.EASE_CORSET, NP, torso=True, split=False, trim=0, seams=sm_, mats=(LEA, EDGE),
+                    panel=lambda G: princess(G) > 0, extra=cl.over_fn(C.z(bot_h + pt_h)))
     cors.off = cors.off + cj.CORSET_LIFT
     cors.base = None
     cors.shape(skin.P0, NP)
-    decos = [cj.edging(cors, 0.0072, CORD, t=0.0034), cj.edging(top, 0.0052, CORD, t=0.0016)]
-    decos.append(bones(cors, C, [s * t for s in (1, -1) for t in (0.30, 0.78, 1.18, 1.95, 2.40)]))
+    layers.append(cors)
+
+    decos = [cj.edging(cors, 0.0072, CORD, t=0.0034)]
+    if not is_bustier:
+        if neck_mode == "plunge":
+            closed_ref = cj.layer(skin, C, cut_top(C, dict(cfg, neck="sweetheart"), dip_override=PLUNGE["closed_dip"]), 0.0024, NP,
+                                  torso=True, split=False, trim=0, mats=(SILK, SILK), extra=top_folds(C, dict(cfg, neck="sweetheart")))
+            top = BodiceLayer(skin, C.M, cut_top(C, cfg), 0.0024, torso=True, split=False, trim=0, mats=(SILK, SILK),
+                              extra=top_folds(C, cfg), fine=lambda G: (G[:, 2] > C.z(0.84)) & (np.abs(G[:, 0]) < 0.075),
+                              neck=neck_mode, hipf=C.M["hipf"], z0_b=C.z(PLUNGE["bot"]), z1_b=C.z(PLUNGE["top"]), closed_ref=closed_ref)
+            top.shape(skin.P0, NP)
+        else:
+            top = cj.layer(skin, C, cut_top(C, cfg), 0.0024, NP, torso=True, split=False, trim=0, mats=(SILK, SILK), extra=top_folds(C, cfg))
+        top.wall_mat = SILK
+        layers.append(top)
+        ed_top = cj.edging(top, 0.0052, CORD, t=0.0016)
+        if top_mode == "crop":
+            ed_top = filter_edging(ed_top, lambda pts: pts[:, 2].max() > C.z(0.84))
+        if ed_top is not None:
+            decos.append(ed_top)
+
+    decos.append(bones(cors, C, [s * t for s in (1, -1) for t in (0.30, 0.78, 1.18, 1.95, 2.40)], cfg))
     D = Deco(cors)
     # front: the cord crossed over the busk, an eyelet at each end
-    for k, u in enumerate(np.linspace(0.43, 0.83, 7)):
+    front_lace = BUSTIER["lace"] if is_bustier else (CROP_FRONT_LACE if is_crop else (0.43, 0.83, 7))
+    bow_u = BUSTIER["bow"] if is_bustier else 0.865
+    for k, u in enumerate(np.linspace(*front_lace)):
         c = Vector((0.0, -C.M["hipf"], C.z(u)))
         half = math.atan(0.0195 / D.bvh.ray_cast(c, Vector((0, -1, 0)), 0.3)[3])
         for tl in (-1, 1):
@@ -743,35 +1094,38 @@ def chest(C, body, rig, skin, keys):
                 D.strap(run, cls, 0.0042, CORD, t=0.0024 + 0.0014 * (tl > 0))
                 for i in (run[0], run[-1]):
                     D.stud(i, 0.0040, 0.0024, GOLD, (0, 0, 0.0016), m=10)
-    run = D.ring((0, -C.M["hipf"], C.z(0.865)), (0, 0, 1), -0.02, 0.02, 3)[0][0]
+    run = D.ring((0, -C.M["hipf"], C.z(bow_u)), (0, 0, 1), -0.02, 0.02, 3)[0][0]
     car = gr.Car(ghost, skin.warm < 0.6)
     car.clear = 0.0030
     car.rounds = 8
     p, n = (D.G0[D.tri[run[1]]] * D.bary[run[1]][:, None]).sum(0), unit((cors.base[1][D.tri[run[1]]] * D.bary[run[1]][:, None]).sum(0))
     gr.bow(car, p + n * 0.0040, n, 0.022, gr.nearest_w(skin, p[None, :])[0], CORD, (0.046, 0.040))
-    back_lace(car, D, cors, C, skin)
+    back_lace(car, D, cors, C, skin, cfg)
     decos.append(D)
     # the arms' things have their own carrier: its nodes may hold to the arms
     arm = gr.Car(ghost)
-    sleeves(arm, skin, C)
-    pa, pb, _ = cape(arm, skin, C, body, rig)
-    # a small cap on the right shoulder, chained to the cape in front and behind
-    cj.TRIM[0] = 0.005
-    Ls, Ds = cj.shoulder(C, skin, NP, dict(side=-1, r=0.034, drop=0.030, lens=(0.058, 0.032), zig=(6, 0.016, "pico"), ease=0.0060, step=0.0040, studs=3,
-                                           stud=lambda D_, run: cj.spikes(D_, run, GOLD, 0.0042, 0.0032)))
-    cj.TRIM[0] = 0.006
-    for L in Ls:
-        L.mat[L.mat == 1] = CORD
-    q = C.B["UpperArm"]
-    for (x0, z0), front in (((pa[0], pa[2]), True), ((pb[0], pb[2]), False)):
-        for sag, dz in ((0.022, 0.0), (0.042, -0.008)) if front else ((0.016, 0.0),):
-            P, N = on_skin(skin, swag((x0 - 0.012 * front, z0), (-q[0] + 0.004, q[2] + 0.018 + dz), sag), 0.0040, front)
-            links(arm, skin, P, N, 0.62)
-            if front and sag > 0.03:        # a small crystal at the bottom of the swag
-                m = len(P) // 2
-                part = join([stack([(0.0, ngon(0.0010, 6)), (0.008, ngon(0.0044, 6)), (0.013, ngon(0.0044, 6)), (0.019, ngon(0.0010, 6))], GEM, 1), stack([(0.016, ngon(0.0032, 8)), (0.021, ngon(0.0026, 8))], GOLD, 1)])
-                solid(arm, at_frame(shift(part, (0, -0.024, 0.0030)), frame_at(N[m]), P[m]), gr.nearest_w(skin, P[m][None])[0], P[m])
-    return piece("chest", body, rig, skin, [cors, top] + Ls + [ghost], decos + Ds + [car.bind(), arm.bind()], keys)
+    sleeves(arm, skin, C, cfg)
+    Ls, Ds = [], []
+    if cfg["cape"] == "on":
+        pa, pb, _ = cape(arm, skin, C, body, rig)
+        # a small cap on the right shoulder, chained to the cape in front and behind
+        cj.TRIM[0] = 0.005
+        Ls, Ds = cj.shoulder(C, skin, NP, dict(side=-1, r=0.034, drop=0.030, lens=(0.058, 0.032), zig=(6, 0.016, "pico"), ease=0.0060, step=0.0040, studs=3,
+                                               stud=lambda D_, run: cj.spikes(D_, run, GOLD, 0.0042, 0.0032)))
+        cj.TRIM[0] = 0.006
+        for L in Ls:
+            L.mat[L.mat == 1] = CORD
+        q = C.B["UpperArm"]
+        for (x0, z0), front in (((pa[0], pa[2]), True), ((pb[0], pb[2]), False)):
+            for sag, dz in ((0.022, 0.0), (0.042, -0.008)) if front else ((0.016, 0.0),):
+                P, N = on_skin(skin, swag((x0 - 0.012 * front, z0), (-q[0] + 0.004, q[2] + 0.018 + dz), sag), 0.0040, front)
+                links(arm, skin, P, N, 0.62)
+                if front and sag > 0.03:        # a small crystal at the bottom of the swag
+                    m = len(P) // 2
+                    part = join([stack([(0.0, ngon(0.0010, 6)), (0.008, ngon(0.0044, 6)), (0.013, ngon(0.0044, 6)), (0.019, ngon(0.0010, 6))], GEM, 1), stack([(0.016, ngon(0.0032, 8)), (0.021, ngon(0.0026, 8))], GOLD, 1)])
+                    solid(arm, at_frame(shift(part, (0, -0.024, 0.0030)), frame_at(N[m]), P[m]), gr.nearest_w(skin, P[m][None])[0], P[m])
+    tail_decos = decos + Ds + [car.bind()] + ([arm.bind()] if arm.V else [])
+    return piece("chest", body, rig, skin, layers + Ls + [ghost], tail_decos, keys, cfg=cfg)
 
 
 # ------------------------------------------------------------------ gloves
@@ -815,7 +1169,8 @@ def hang(C, skin, layer, hm, S):
     n[..., 2] = 0
     n /= np.linalg.norm(n, axis=2)[..., None]
     t = np.unwrap(np.arctan2(n[..., 0], -n[..., 1]), axis=1)
-    drop = SKIRT_TOP - V[..., 2]
+    top_ref = S.get("top_ref", S["top"])
+    drop = top_ref - V[..., 2]
     f, dep, ph = S["fold"]
     w = t + 0.10 * np.sin(2 * t + ph) + 0.05 * np.sin(5 * t + 2 * ph)       # (whole waves round the body: the panels nest)
     crest = (0.5 + 0.5 * np.sin(f * w + ph)) ** 1.6
@@ -854,7 +1209,8 @@ def hang(C, skin, layer, hm, S):
     inv = np.empty(o, int)
     inv[T] = np.arange(o)
     T_ = np.arctan2(V[..., 0], -(V[..., 1] - ax[1])).ravel()     # rows first, as the sheet's; the two thighs share the middle, in front and behind
-    ramp = sst(0.0, 0.11, C.B["UpperLeg"][2] - V[..., 2].ravel())
+    hip_joint = min(C.B["UpperLeg"][2], top_ref - 0.025)
+    ramp = sst(0.0, 0.11, hip_joint - V[..., 2].ravel())
     share = lerp(1.0, cj.FOLLOW[1], (1 - np.cos(T_)) / 2) * ramp
     left = sst(-0.50, 0.50, np.sin(T_))
     gi = [skin.groups.index(g) for g in ("Hips", "LeftUpperLeg", "RightUpperLeg")]
@@ -951,31 +1307,76 @@ def hip_frame(hm, t, z0, z1, out0, out1):
     return a, np.stack([x, y, np.cross(x, y)], 1)
 
 
-def legs(C, body, rig, skin, keys):
+def legs(C, body, rig, skin, keys, cfg=None):
+    cfg = variant_legs(0) if cfg is None else cfg
+    skirt, rise, gear = cfg["skirt"], cfg["rise"], cfg["gear"]
+    dz = RISE_DROP if rise == "low" else 0.0
+    belt_z = BELT["z"] - dz
+    skirt_top = SKIRT_TOP - dz
+    yoke_top = max(belt_z + BELT["w"] / 2 - 0.004, PANTY_TOP + PANTY_COVER) if dz else YOKE_TOP
+    yoke_out = YOKE_LOW_OUT if dz else YOKE_OUT
     NP, M = bf.vnormals(skin.P0, skin.T), C.M
     ghost = gu.Ghost(skin)
-    yoke = cj.layer(skin, C, cl.cut_shorts(C, dict(top=1.042 - M["crotch"], in_=-0.016, out=0.042)), 0.0026, NP, torso=True, split=False, trim=0, seams=(C.side,), mats=(CLOTH, EDGE),
-                    extra=lambda G: 0.0012 * np.exp(-((G[:, 2] - 0.945) / 0.02) ** 2))
+    yoke = cj.layer(skin, C, cl.cut_shorts(C, dict(top=yoke_top - M["crotch"], in_=YOKE_IN, out=yoke_out)), 0.0026, NP, torso=True, split=False, trim=0, seams=(C.side,), mats=(CLOTH, EDGE),
+                    extra=lambda G: 0.0012 * np.exp(-((G[:, 2] - (0.945 - dz)) / 0.02) ** 2))
     yoke.wall_mat = CLOTH
-    z_s = GARTER
-    stock = cj.layer(skin, C, lambda P, w: np.minimum(z_s - P[:, 2], (w("leg") - 0.5) * 0.06), 0.0022, NP, trim=STRIP_V * 1.25, mats=(STOCK, BORDER))
-    stock.wall_mat = STOCK
-    decos = [cj.edging(stock, 0.0042, CORD, t=0.0014), cj.edging(yoke, 0.0042, CORD, t=0.0012)]
-    hm = cj.hang_map(C, skin, SKIRT_TOP, 0.30, yoke)
+    # no stockings nor garters since 2026-12-03: they are civil clothes (author); garters() stays for the civil set
+    decos = [cj.edging(yoke, 0.0042, CORD, t=0.0012)]
+    hm = cj.hang_map(C, skin, skirt_top, 0.30, yoke)
     two = 2 * math.pi
     sheets = []
-    za = lambda t: lerp(0.600, 0.385, ((1 - math.cos(t)) / 2) ** 1.2)      # noqa: E731
-    a0, a1 = 0.84, two + 0.56
-    sheets.append(hang(C, skin, yoke, hm, dict(span=lambda v: (a0 + 0.26 * v ** 1.3, a1 - 0.16 * v), top=SKIRT_TOP, hem=points(a0 + 0.26, a1 - 0.16, za, 0.065, 9, 5), nu=82, nv=14,
-                                               ease=(0.0008, 0.0060), flare=0.16, fold=(13, 0.026, 0.8), mat=SILK2)))
-    for k, (b0, b1, z, dep, ease, open_) in enumerate((      # the velvet panels, the side and back ones under, the front one over
-            (1.10, 2.10, 0.600, 0.075, 0.0160, 0.07), (1.90, 2.95, 0.515, 0.090, 0.0220, 0.05), (3.05, 4.10, 0.500, 0.095, 0.0160, 0.05),
-            (3.95, 5.10, 0.590, 0.075, 0.0220, 0.05), (5.00, 6.80, 0.655, 0.085, 0.0280, 0.06))):
+    za_knee = lambda t: lerp(0.600, 0.385, ((1 - math.cos(t)) / 2) ** 1.2)      # noqa: E731
+    za_short = lambda t: lerp(SHORT_SKIRT_Z[0], SHORT_SKIRT_Z[1], (1 - math.cos(t)) / 2)      # noqa: E731
+    za_mini = lambda t: MINI_INNER_Z      # noqa: E731
+    if skirt == "open_front":
+        u0 = OPEN_FRONT_TOP
+        sheets.append(hang(C, skin, yoke, hm, dict(span=lambda v: (u0 + OPEN_FRONT_OPEN * v, two - u0 - OPEN_FRONT_OPEN * v),
+                                                   top=skirt_top, top_ref=skirt_top,
+                                                   hem=points(u0 + OPEN_FRONT_OPEN, two - u0 - OPEN_FRONT_OPEN, za_knee, 0.065, 9, 5),
+                                                   nu=76, nv=14, ease=(0.0008, 0.0060), flare=0.16, fold=(13, 0.026, 0.8), mat=SILK2)))
+    else:
+        a0, a1 = 0.84, two + 0.56
+        za, dep, nv_u, ease_u, flare_u, fold_u = {
+            "knee": (za_knee, 0.065, 14, (0.0008, 0.0060), 0.16, (13, 0.026, 0.8)),
+            "short": (za_short, SHORT_POINT_DEP, 11, (0.0008, 0.0045), 0.14, (13, 0.020, 0.8)),
+            "mini": (za_mini, MINI_POINT_DEP, 9, (0.0008, 0.0032), 0.11, (13, 0.015, 0.8)),
+        }[skirt]
+        sheets.append(hang(C, skin, yoke, hm, dict(span=lambda v: (a0 + 0.26 * v ** 1.3, a1 - 0.16 * v),
+                                                   top=skirt_top, top_ref=skirt_top,
+                                                   hem=points(a0 + 0.26, a1 - 0.16, za, dep, 9, 5),
+                                                   nu=82, nv=nv_u, ease=ease_u, flare=flare_u, fold=fold_u, mat=SILK2)))
+    base_panels = (      # the velvet panels, the side and back ones under, the front one over
+        (1.10, 2.10, 0.600, 0.075, 0.0160, 0.07),
+        (1.90, 2.95, 0.515, 0.090, 0.0220, 0.05),
+        (3.05, 4.10, 0.500, 0.095, 0.0160, 0.05),
+        (3.95, 5.10, 0.590, 0.075, 0.0220, 0.05),
+        (5.00, 6.80, 0.655, 0.085, 0.0280, 0.06),
+    )
+    e0 = (0.0028, 0.0050, 0.0028, 0.0050, 0.0072)
+    for k, (b0, b1, z_base, dep_base, ease_base, open_) in enumerate(base_panels):
+        if skirt == "open_front" and k == 4:
+            ov = OPEN_FRONT_VELVET
+            front_halves = (
+                (lambda v: (OPEN_FRONT_TOP + ov * v, 1.28 - open_ * v), OPEN_FRONT_TOP + ov, 1.28 - open_, 4),
+                (lambda v: (5.00 + open_ * v, two - OPEN_FRONT_TOP - ov * v), 5.00 + open_, two - OPEN_FRONT_TOP - ov, 5),
+            )
+            for idx, (sp, ha, hb, seed_p) in enumerate(front_halves):
+                sheets.append(hang(C, skin, yoke, hm, dict(span=sp, top=skirt_top + 0.0005 * (k + idx), top_ref=skirt_top,
+                                                           hem=points(ha, hb, lambda t, z=z_base: z, dep_base, 1, seed_p),
+                                                           nu=20, nv=12, inner=2, ease=(e0[k], ease_base), flare=0.18, fold=(13, 0.026, 0.8), mat=CLOTH)))
+            continue
+        z_p, dep_p, nv_p, ease_hi, flare_p, fold_p = {
+            "knee": (z_base, dep_base, 12, ease_base, 0.18, (13, 0.026, 0.8)),
+            "open_front": (z_base, dep_base, 12, ease_base, 0.18, (13, 0.026, 0.8)),
+            "short": (SHORT_PANEL_Z[k], SHORT_POINT_DEP, 10, ease_base * 0.75, 0.15, (13, 0.020, 0.8)),
+            "mini": (MINI_OUTER_Z, MINI_POINT_DEP * 0.75, 8, min(ease_base, 0.014), 0.12, (13, 0.014, 0.8)),
+        }[skirt]
         span = lambda v, b0=b0, b1=b1, o=open_: (b0 + o * v, b1 - o * v)      # noqa: E731
-        sheets.append(hang(C, skin, yoke, hm, dict(span=span, top=SKIRT_TOP + 0.0005 * k, hem=points(b0 + open_, b1 - open_, lambda t, z=z: z, dep, 2 if k in (1, 2, 4) else 1, k), nu=26, nv=12,
-                                                   inner=2, ease=((0.0028, 0.0050, 0.0028, 0.0050, 0.0072)[k], ease), flare=0.18, fold=(13, 0.026, 0.8), mat=CLOTH)))
+        sheets.append(hang(C, skin, yoke, hm, dict(span=span, top=skirt_top + 0.0005 * k, top_ref=skirt_top,
+                                                   hem=points(b0 + open_, b1 - open_, lambda t, z=z_p: z, dep_p, 2 if k in (1, 2, 4) else 1, k),
+                                                   nu=26, nv=nv_p, inner=2, ease=(e0[k], ease_hi), flare=flare_p, fold=fold_p, mat=CLOTH)))
     D = Deco(yoke)
-    c = np.array((0.0, -M["hipf"], BELT["z"]))
+    c = np.array((0.0, -M["hipf"], belt_z))
     runs = D.ring(c, (0, 0, 1), n=120)
     for run, closed in runs:
         D.strap(run, closed, BELT["w"], LEA, t=BELT["t"])
@@ -1009,7 +1410,7 @@ def legs(C, body, rig, skin, keys):
     # grimoire on her right hip, two loops and a chain
     (book, (bw, bh, bt)) = grimoire()
     t = -0.86
-    top_, B = hip_frame(hm, t, 0.930, 0.800, 0.0270, 0.0390)
+    top_, B = hip_frame(hm, t, 0.930 - dz, 0.800 - dz, 0.0270, 0.0390)
     pc = top_ - B[:, 1] * bh / 2 + B[:, 2] * bt / 2
     Wb = side_w(t)
     solid(car, at_frame(book, B, pc), Wb, pc)
@@ -1020,7 +1421,7 @@ def legs(C, body, rig, skin, keys):
         solid(car, at_frame(shift(loop, (s * 0.026 + (0.004 if s > 0 else -0.006), 0, 0)), B, pc), Wb, pc)
         a = pc + B[:, 0] * (s * 0.026 + (0.004 if s > 0 else -0.006)) + B[:, 1] * bh / 2
         d = np.array((math.sin(t), -math.cos(t), 0))
-        b = np.array((0, hm[0][1], BELT["z"] - 0.004)) + d * (radius(hm, t, SKIRT_TOP) + BELT["t"] + 0.0012) + B[:, 0] * s * 0.026
+        b = np.array((0, hm[0][1], belt_z - 0.004)) + d * (radius(hm, t, skirt_top) + BELT["t"] + 0.0012) + B[:, 0] * s * 0.026
         y = unit(b - a)
         fr = np.stack([unit(np.cross(y, d)), y, np.cross(unit(np.cross(y, d)), y)], 1)
         lg = np.linalg.norm(b - a) + 0.020
@@ -1031,37 +1432,36 @@ def legs(C, body, rig, skin, keys):
     pts, nn = [], []
     for u in np.linspace(0, 1, 50):
         tt = lerp(ta, tb, u)
-        z = lerp(0.952, 0.928, u) - 0.050 * 4 * u * (1 - u)
+        z = lerp(0.952, 0.928, u) - dz - 0.050 * 4 * u * (1 - u)
         d = np.array((math.sin(tt), -math.cos(tt), 0))
-        drop = SKIRT_TOP - z
+        drop = skirt_top - z
         pts.append(np.array((ax2[0], ax2[1], z)) + d * (radius(hm, tt, z) + 0.016 + 0.034 * sst(0.0, 0.07, drop) + 0.006 * u))
         nn.append(d)
     links(car, skin, pts, nn, 0.72, W=side_w(tb, 0.14), node=pts[25])
-    # flasks on her left hip, pouch behind on her right
-    for k, (tv, h, r) in enumerate(((1.00, 0.074, 0.0125), (1.18, 0.062, 0.0140), (1.36, 0.070, 0.0120))):
-        p, Bv = hip_frame(hm, tv, 0.948, 0.870, 0.0150 + r, 0.0270 + r)
-        solid(car, at_frame(vial(h, r, (L1, L2, L3)[k]), Bv, p), side_w(tv, 0.15), p)
-        d = np.array((math.sin(tv), -math.cos(tv), 0))
-        loop = shift(stack([(0.0, rrect(0.009, 0.052, 0.002, 3)), (0.0022, rrect(0.008, 0.051, 0.002, 3))], EDGE), (0, -0.012, 0.0))
-        q = np.array((ax2[0], ax2[1], BELT["z"])) + d * (radius(hm, tv, SKIRT_TOP) + BELT["t"] + 0.0010)
-        e = p - Bv[:, 1] * h * 0.33 + Bv[:, 2] * (r * 0.85)
-        y = unit(q - e)
-        x = unit(np.cross(y, d))
-        lg = np.linalg.norm(q - e) + 0.016
-        solid(car, at_frame(shift(stack([(0.0, rrect(0.0085, lg, 0.002, 3)), (0.0022, rrect(0.0075, lg - 0.001, 0.002, 3))], EDGE), (0, lg / 2, 0)), np.stack([x, y, np.cross(x, y)], 1), e), side_w(tv, 0.08), e)
-    tp = -2.05
-    p, Bp = hip_frame(hm, tp, 0.950, 0.870, 0.0090, 0.0300)
-    fake = Deco(yoke)       # cuero_juegos.pouch, laid in my frame
-    cj.pouch(fake, 0, 0.066, 0.074, 0.032, LEA2, LEA, GOLD)
-    part = (np.array(fake.v)[:, 1:], [(q, m) for q, m, _, _ in fake.f])
-    V = part[0]
-    F_ = []
-    for q, m, ref, _ in fake.f:
-        nn_ = np.cross(V[q[1]] - V[q[0]], V[q[2]] - V[q[0]])
-        F_.append((q if nn_ @ (V[list(q)].mean(0) - V[list(ref)].mean(0)) >= 0 else q[::-1], m))
-    solid(car, at_frame((V, F_), Bp, p), side_w(tp, 0.15), p)
-    garters(car, skin, C, yoke, stock)
-    return piece("legs", body, rig, skin, [yoke, stock, ghost], decos + [D] + sheets + [car.bind()], keys)
+    if gear == "full":
+        # flasks on her left hip, pouch behind on her right
+        for k, (tv, h, r) in enumerate(((1.00, 0.074, 0.0125), (1.18, 0.062, 0.0140), (1.36, 0.070, 0.0120))):
+            p, Bv = hip_frame(hm, tv, 0.948 - dz, 0.870 - dz, 0.0150 + r, 0.0270 + r)
+            solid(car, at_frame(vial(h, r, (L1, L2, L3)[k]), Bv, p), side_w(tv, 0.15), p)
+            d = np.array((math.sin(tv), -math.cos(tv), 0))
+            q = np.array((ax2[0], ax2[1], belt_z)) + d * (radius(hm, tv, skirt_top) + BELT["t"] + 0.0010)
+            e = p - Bv[:, 1] * h * 0.33 + Bv[:, 2] * (r * 0.85)
+            y = unit(q - e)
+            x = unit(np.cross(y, d))
+            lg = np.linalg.norm(q - e) + 0.016
+            solid(car, at_frame(shift(stack([(0.0, rrect(0.0085, lg, 0.002, 3)), (0.0022, rrect(0.0075, lg - 0.001, 0.002, 3))], EDGE), (0, lg / 2, 0)), np.stack([x, y, np.cross(x, y)], 1), e), side_w(tv, 0.08), e)
+        tp = -2.05
+        p, Bp = hip_frame(hm, tp, 0.950 - dz, 0.870 - dz, 0.0090, 0.0300)
+        fake = Deco(yoke)       # cuero_juegos.pouch, laid in my frame
+        cj.pouch(fake, 0, 0.066, 0.074, 0.032, LEA2, LEA, GOLD)
+        part = (np.array(fake.v)[:, 1:], [(q, m) for q, m, _, _ in fake.f])
+        V = part[0]
+        F_ = []
+        for q, m, ref, _ in fake.f:
+            nn_ = np.cross(V[q[1]] - V[q[0]], V[q[2]] - V[q[0]])
+            F_.append((q if nn_ @ (V[list(q)].mean(0) - V[list(ref)].mean(0)) >= 0 else q[::-1], m))
+        solid(car, at_frame((V, F_), Bp, p), side_w(tp, 0.15), p)
+    return piece("legs", body, rig, skin, [yoke, ghost], decos + [D] + sheets + [car.bind()], keys, cfg=cfg)
 
 
 def garters(car, skin, C, yoke, stock):
@@ -1148,7 +1548,8 @@ def sit_drape(ob, body, rig, skin):
     free = np.array([d.color[0] for d in ca.data])
     P = gu.posed(body, rig, gu.poses()["sentada"])
     M = gu.bone_mats(rig, [g.name for g in ob.vertex_groups])
-    V0 = np.array([v.co for v in me.vertices])
+    src = me.shape_keys.key_blocks[0].data if me.shape_keys else me.vertices
+    V0 = np.array([v.co for v in src])
     W = np.zeros((len(V0), len(ob.vertex_groups)))
     for v in me.vertices:
         for g in v.groups:
@@ -1185,9 +1586,107 @@ def sit_drape(ob, body, rig, skin):
     k.value = 0.0
 
 
+def finalize_piece(s, ob, rig, skin, body, dense=False, sit=True):
+    """Decimate layered surfaces (keeping custom geometry), drop loose bits, remap trim UVs, mark sharp and drape Seated key."""
+    if not dense:
+        own = np.zeros(len(ob.data.vertices))
+        ob.data.attributes["propio"].data.foreach_get("value", own)
+        ob.data.calc_loop_triangles()
+        mine = sum(own[t.vertices[0]] > 0 for t in ob.data.loop_triangles)
+        print("%s: capas %d, piezas sueltas %d" % (s, len(ob.data.loop_triangles) - mine, mine))
+        gr.LIGHT_CAP = 0.0010 if s == "legs" else 0.0018      # (at 3 mm the leather came out through its piping)
+        gr.lighten(ob, rig, mine + TRIS[s])
+    gr.drop_loose(ob)
+    embroider(ob)
+    ob.data.set_sharp_from_angle(angle=math.radians(42))      # metal, stones and edges of cloth
+    if sit and s == "legs":
+        sit_drape(ob, body, rig, skin)
+
+
 # ------------------------------------------------------------------ checks and shots
 
 BODY = gu.BODY
+VAR_BUST = None
+
+
+def variants_sheet(semillas_list=None, px=600, body=None, rig=None, obs=None, hat=None, wig=None):
+    """Render 8 combined seed looks (front and 3/4, hat on) into SHEET_DIR/bruja_semillas[_bust].png."""
+    import vestido_maga as vm
+    bkey = VAR_BUST or "b35"
+    suffix = ("_" + VAR_BUST) if VAR_BUST else ""
+    tiles_dir = os.path.join(ap.OUT, "_tiles_bruja_semillas" + suffix)
+    os.makedirs(tiles_dir, exist_ok=True)
+    os.makedirs(SHEET_DIR, exist_ok=True)
+    own_scene = body is None or rig is None or obs is None
+    if own_scene:
+        bpy.ops.wm.open_mainfile(filepath=KIT)
+        body, rig = bpy.data.objects["humano_f"], bpy.data.objects["humano_f_rig"]
+        obs = [bpy.data.objects["bruja_%s_f" % NAMES[s]] for s in SLOTS]
+    own_hat = hat is None or wig is None
+    if own_hat:
+        hat, wig = wear_hat(body, rig)
+    body.hide_render = False
+    vm.hide_bra(body)
+    pp.review_light()
+    sc = bpy.context.scene
+    sc.view_settings.exposure = -0.62
+    sc.render.resolution_percentage = round(px / 420 * 100)
+    H = 1.70
+    pg.reset_pose(rig)
+    cl.set_keys([body], {})
+    bpy.context.view_layer.update()
+    skin = bf.Skin(body)
+    C = cl.Ctx(skin, rig, "f")
+    k_names = [kb.name for kb in body.data.shape_keys.key_blocks[1:]]
+    keys = [k for k in BODY[bkey] if k in k_names] or False
+    by = {o.name.split("_")[1]: o for o in obs}
+    for n in ("pecho", "piernas"):
+        if n in by:
+            by[n].hide_render = True
+    for n in ("guantes", "botas"):
+        if n in by:
+            by[n].hide_render = False
+    gloves, boots = by.get("guantes"), by.get("botas")
+    s_list = list(semillas_list) if semillas_list is not None else default_sheet_seeds()
+    tiles = []
+    for sd in s_list:
+        cfg_c = variant_chest(sd)
+        cfg_l = variant_legs(sd)
+        pg.reset_pose(rig)
+        cl.set_keys([body], {})
+        ch = chest(C, body, rig, skin, keys, cfg_c)
+        finalize_piece("chest", ch, rig, skin, body, sit=False)
+        lg = legs(C, body, rig, skin, keys, cfg_l)
+        finalize_piece("legs", lg, rig, skin, body, sit=False)
+        objs = [o for o in (gloves, boots, ch, lg) if o is not None]
+        cl.set_keys([body] + objs, BODY[bkey])
+        gu.poses()["abajo"](rig, 1.0)
+        for o in wig.hair + [hat]:
+            o.hide_render = False
+        f_path = os.path.join(tiles_dir, "s%d_f.png" % sd)
+        q_path = os.path.join(tiles_dir, "s%d_34.png" % sd)
+        lbl_f = "s%d: %s %s %s %s %s" % (sd, cfg_c["top"], cfg_c["neck"], cfg_c["sleeves"], cfg_c["back"], cfg_c["cape"])
+        lbl_q = "%s | %s | %s (%d/%d)" % (cfg_l["skirt"], cfg_l["rise"], cfg_l["gear"], cfg_c["seed"], cfg_l["seed"])
+        ap.tile(rig, 0, lbl_f, f_path, 0.56 * H, 1.22 * H)
+        ap.tile(rig, 30, lbl_q, q_path, 0.56 * H, 1.22 * H)
+        tiles.append((f_path, lbl_f, q_path, lbl_q))
+        for o in (ch, lg):
+            me = o.data
+            bpy.data.objects.remove(o, do_unlink=True)
+            bpy.data.meshes.remove(me)
+        sys.stdout.flush()
+    for o in by.values():
+        o.hide_render = False
+    if own_hat:
+        wig.remove()
+        bpy.data.objects.remove(hat)
+    cl.set_keys([body] + obs, {})
+    pg.reset_pose(rig)
+    rows = [[t[0], t[2]] + ([tiles[k + 1][0], tiles[k + 1][2]] if k + 1 < len(tiles) else []) for k, t in list(enumerate(tiles))[::2]]
+    out_path = os.path.join(SHEET_DIR, "bruja_semillas%s.png" % suffix)
+    pg.stitch(rows, out_path)      # (Blender's Python has no PIL)
+    print("semillas ->", out_path)
+    return out_path
 
 
 def wear_hat(body, rig, style="media_melena"):
@@ -1218,7 +1717,7 @@ def append_kit(path, names, rig):
     return out
 
 
-def shots(body, rig, obs, which=None, px=600):
+def shots(body, rig, obs, which=None, px=600, semillas=None):
     os.makedirs(TILES, exist_ok=True)
     import vestido_maga as vm
     body.hide_render = False
@@ -1235,7 +1734,7 @@ def shots(body, rig, obs, which=None, px=600):
     def shot(name, pose, rz, pivot=0.56, ortho=1.22, keys="b35", only=None, hide=(), el=0.0, bare=False, extras=()):
         if which and name not in which and name.split("_")[0] + "_" not in which:
             return
-        k = BODY[keys] if obs[0].data.shape_keys else {}
+        k = BODY[keys] if obs and obs[0].data.shape_keys else {}
         cl.set_keys([body] + obs + list(extra), k)
         body.hide_render = bool(bare)
         for o in wig.hair + [hat]:
@@ -1248,7 +1747,7 @@ def shots(body, rig, obs, which=None, px=600):
             o.hide_render = o not in extras
         pg.reset_pose(rig)
         P[pose](rig, 1.0)
-        if by["piernas"].data.shape_keys and "Sentada" in by["piernas"].data.shape_keys.key_blocks:
+        if "piernas" in by and by["piernas"].data.shape_keys and "Sentada" in by["piernas"].data.shape_keys.key_blocks:
             by["piernas"].data.shape_keys.key_blocks["Sentada"].value = float(pose == "sentada")
         path = os.path.join(TILES, name + ".png")
         if el:
@@ -1282,6 +1781,8 @@ def shots(body, rig, obs, which=None, px=600):
         for n, rz in (("f", 20), ("e", 155)):
             shot("m_grulla_" + n, "abajo", rz, only=("pecho", "guantes"), extras=a)
             shot("m_civil_" + n, "abajo", rz, only=("guantes", "botas"), extras=b + c)
+    if not which or "semillas" in which:
+        variants_sheet(semillas, px, body=body, rig=rig, obs=obs, hat=hat, wig=wig)
     wig.remove()
     bpy.data.objects.remove(hat)
     for o in extra:
@@ -1329,10 +1830,125 @@ def measure(body, rig, skin, obs, C):
     pg.reset_pose(rig)
 
 
+GAME = os.environ.get("GAME_OUT") or os.path.normpath(os.path.join(HERE, "..", "..", "Juego", "Assets", "Resources", "Armaduras"))
+
+
+def plain(name):
+    """The FBX material name: the kit's own without Blender's .001."""
+    return name.split(".", 1)[0]
+
+
+def export_maps():
+    """The colour maps as Blender renders them (no tint in Unity yet: one palette), texturas/<material>_<base|ms|nor>.png (skips bruja_media)."""
+    import shutil
+    tex = os.path.join(GAME, "texturas")
+    os.makedirs(tex, exist_ok=True)
+    for m in mats():
+        if plain(m.name) == "bruja_media":
+            continue
+        for k, q in gr.maps_of(m).items():
+            shutil.copyfile(q, os.path.join(tex, "%s_%s.png" % (plain(m.name), k)))
+        print("MAPA %s: rep %s normal %s" % (plain(m.name),
+              [round(n.inputs["Scale"].default_value[0], 2) for n in m.node_tree.nodes if n.type == "MAPPING"],
+              [round(n.inputs["Strength"].default_value, 2) for n in m.node_tree.nodes if n.type == "NORMAL_MAP"]))
+
+
+def _build_all(seed=0, keys_arg=None, dense=False):
+    body, rig = pg.open_sex("f")
+    cj.game_keys(body)
+    skin = bf.Skin(body)
+    C = cl.Ctx(skin, rig, "f")
+    names = [k.name for k in body.data.shape_keys.key_blocks[1:]]
+    keys = keys_arg if keys_arg is not None else [n for n in names if n.startswith("Bust_") and not n.startswith(cj.NO_KEYS) or n in ("Weight_Heavy", "Weight_Thin", "Hips_Wide")]
+    cfg_c, cfg_l = variant_chest(seed), variant_legs(seed)
+    built = {
+        "chest": chest(C, body, rig, skin, keys, cfg_c),
+        "arms": arms(C, body, rig, skin, keys),
+        "legs": legs(C, body, rig, skin, keys, cfg_l),
+        "feet": feet(C, body, rig, skin, keys),
+    }
+    for s, ob in built.items():
+        finalize_piece(s, ob, rig, skin, body, dense=dense, sit=(s == "legs"))
+    return built
+
+
+def export(built=None, seed=0):
+    """Export bruja_pecho_s<k>_f.fbx and bruja_piernas_s<k>_f.fbx (k = index in SHEET_SEEDS), and at k == 0 also gloves, boots and maps."""
+    import shutil
+    import gotica_casco as gc
+    if isinstance(built, int):
+        seed, built = built, None
+    assert seed in SHEET_SEEDS, (seed, SHEET_SEEDS)
+    k = SHEET_SEEDS.index(seed)
+    slots = SLOTS if k == 0 else ("chest", "legs")
+    tmp = None
+    if built is None and k == 0 and os.path.exists(KIT):
+        src_blend = KIT
+    else:
+        if built is None:
+            _build_all(seed)
+        tmp = os.path.join(ap.OUT, "_tmp_export_bruja_s%d.blend" % k)
+        bpy.ops.wm.save_as_mainfile(filepath=tmp)
+        src_blend = tmp
+    try:
+        for s in slots:
+            bpy.ops.wm.open_mainfile(filepath=src_blend)
+            src_name = "bruja_%s_f" % NAMES[s]
+            name = "bruja_%s_s%d_f" % (NAMES[s], k) if s in ("chest", "legs") else src_name
+            ob = bpy.data.objects[src_name]
+            ob.name = name
+            rig = ob.find_armature()
+            for o in [o for o in bpy.data.objects if o.type == "MESH" and o != ob]:
+                bpy.data.objects.remove(o)
+            me = ob.data
+            me.name = name
+            used = {q.material_index for q in me.polygons}
+            for i in reversed(range(len(me.materials))):
+                if i not in used:
+                    me.materials.pop(index=i)
+            names = [plain(m.name) for m in me.materials]
+            assert len(set(names)) == len(names) and all(n.startswith("bruja_") for n in names), names
+            for m in bpy.data.materials:
+                m.name = "vieja_" + m.name
+            for i, n in enumerate(names):
+                me.materials[i] = bpy.data.materials.new(n)
+            if me.shape_keys:
+                me.vertices.foreach_set("co", [c for kb in me.shape_keys.reference_key.data for c in kb.co])
+                for kb in me.shape_keys.key_blocks:
+                    kb.value = 0.0
+            me.update()
+            me.calc_loop_triangles()
+            tris, nkeys = len(me.loop_triangles), (len(me.shape_keys.key_blocks) - 1 if me.shape_keys else 0)
+            print("EXPORTADO %s: %d triangulos, %d vertices, %d claves, %s" % (name, tris, len(me.vertices), nkeys, names))
+            fbx = os.path.join(ap.OUT, name + ".fbx")
+            gc.export(rig, [ob], fbx)
+            ap.verify(fbx, [name])
+            o2 = bpy.data.objects[name]
+            o2.data.calc_loop_triangles()
+            assert len(o2.data.loop_triangles) == tris, (name, len(o2.data.loop_triangles), tris)
+            assert (len(o2.data.shape_keys.key_blocks) - 1 if o2.data.shape_keys else 0) == nkeys, name
+            shutil.copyfile(fbx, os.path.join(GAME, name + ".fbx"))
+    finally:
+        if tmp and os.path.exists(tmp):
+            os.remove(tmp)
+    if k == 0:
+        pg.open_sex("f")
+        export_maps()
+
+
 def main(args):
+    global VAR_BUST
     which = [a[5:] for a in args if a.startswith("foto=")]
     px = next((int(a[3:]) for a in args if a.startswith("px=")), 600)
+    seed = next((int(a[5:]) for a in args if a.startswith("seed=")), 0)
+    semillas_arg = next((a[9:] for a in args if a.startswith("semillas=")), None)
+    semillas = [int(x) for x in semillas_arg.split(",") if x] if semillas_arg else None
+    VAR_BUST = next((a[9:] for a in args if a.startswith("bustosem=")), None)
     cl.RARITY = RARITY
+    if "mapas" in args:
+        pg.open_sex("f")
+        export_maps()
+        return
     if "solohoja" in args or "solomedir" in args:
         bpy.ops.wm.open_mainfile(filepath=KIT)
         body, rig = bpy.data.objects["humano_f"], bpy.data.objects["humano_f_rig"]
@@ -1342,7 +1958,7 @@ def main(args):
             gu.gaps(body, rig, skin, obs)
             measure(body, rig, skin, obs, cl.Ctx(skin, rig, "f"))
         else:
-            shots(body, rig, obs, which, px)
+            shots(body, rig, obs, which, px, semillas=semillas)
         return
     body, rig = pg.open_sex("f")
     cj.game_keys(body)
@@ -1350,37 +1966,24 @@ def main(args):
     C = cl.Ctx(skin, rig, "f")
     names = [k.name for k in body.data.shape_keys.key_blocks[1:]]
     keys = False if "nokeys" in args else [n for n in names if n.startswith("Bust_") and not n.startswith(cj.NO_KEYS) or n in ("Weight_Heavy", "Weight_Thin", "Hips_Wide")]
+    cfg_c, cfg_l = variant_chest(seed), variant_legs(seed)
+    print("SEMILLA %d (chest %d/%d %s | legs %d/%d %s)" % (
+        seed, cfg_c["seed"], seeds("chest"), cfg_c, cfg_l["seed"], seeds("legs"), cfg_l))
     print("claves:", keys)
     only = [a for a in args if a in SLOTS] or SLOTS
     built = {}
-    for s, fn in (("chest", chest), ("arms", arms), ("legs", legs), ("feet", feet)):
+    builders = {
+        "chest": lambda: chest(C, body, rig, skin, keys, cfg_c),
+        "arms": lambda: arms(C, body, rig, skin, keys),
+        "legs": lambda: legs(C, body, rig, skin, keys, cfg_l),
+        "feet": lambda: feet(C, body, rig, skin, keys),
+    }
+    for s in ("chest", "arms", "legs", "feet"):
         if s in only:
-            built[s] = fn(C, body, rig, skin, keys)
+            built[s] = builders[s]()
             sys.stdout.flush()
     for s, ob in built.items():
-        if "denso" not in args:
-            own = np.zeros(len(ob.data.vertices))
-            ob.data.attributes["propio"].data.foreach_get("value", own)
-            ob.data.calc_loop_triangles()
-            mine = sum(own[t.vertices[0]] > 0 for t in ob.data.loop_triangles)
-            print("%s: capas %d, piezas sueltas %d" % (s, len(ob.data.loop_triangles) - mine, mine))
-            gr.LIGHT_CAP = 0.0010 if s == "legs" else 0.0018      # (at 3 mm the leather came out through its piping)
-            gr.lighten(ob, rig, mine + TRIS[s])
-        gr.drop_loose(ob)
-        if s == "legs":     # the body's mesh is open down the front of the thigh: the stocking's two sides came 2 mm apart
-            bm = bmesh.new()
-            bm.from_mesh(ob.data)
-            vs = {v for e in bm.edges if len(e.link_faces) == 1 and e.link_faces[0].material_index in (STOCK, BORDER, CORD) for v in e.verts
-                  if 0.10 < v.co.z < GARTER - 0.003 and v.link_faces[0].material_index in (STOCK, BORDER) and abs(v.co.y) < 0.12}
-            n = len(bm.verts)
-            bmesh.ops.remove_doubles(bm, verts=list(vs), dist=0.0035)
-            print("media: %d vertices de borde, %d cosidos" % (len(vs), n - len(bm.verts)))
-            bm.to_mesh(ob.data)
-            bm.free()
-        embroider(ob)
-        ob.data.set_sharp_from_angle(angle=math.radians(42))      # metal, stones and edges of cloth
-    if "legs" in built:
-        sit_drape(built["legs"], body, rig, skin)
+        finalize_piece(s, ob, rig, skin, body, dense=("denso" in args), sit=(s == "legs"))
     obs = [built[s] for s in SLOTS if s in built]
     tot = 0
     for o in obs:
@@ -1389,13 +1992,15 @@ def main(args):
         print("FINAL %s: %d triangulos, %d vertices" % (o.name, len(o.data.loop_triangles), len(o.data.vertices)))
     print("JUEGO bruja: %d triangulos" % tot)
     sys.stdout.flush()
-    if len(only) == len(SLOTS):
+    if len(only) == len(SLOTS) and seed == 0:
         bpy.ops.wm.save_as_mainfile(filepath=KIT)
     if "medir" in args:
         gu.gaps(body, rig, skin, obs)
         measure(body, rig, skin, obs, C)
     if "nosheet" not in args:
-        shots(body, rig, obs, which, px)
+        shots(body, rig, obs, which, px, semillas=semillas)
+    if "export" in args and len(only) == len(SLOTS):
+        export(built, seed)
 
 
 if __name__ == "__main__":

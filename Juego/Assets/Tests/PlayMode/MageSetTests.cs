@@ -160,14 +160,21 @@ public class MageSetTests : GuildSceneFixture
     [UnityTest]
     public IEnumerator WomenWearEveryRarityMenKeepTunicaBrawlerKeepsCraneAndSeedPicksVariant()
     {
-        // Every rarity on a woman Sorcerer in Cloth wears maga_comun pieces and NOT tunica_maga.
+        // Common and Uncommon on a woman Sorcerer in Cloth wear maga_comun; Rare and up now wear the Witch set (bruja_)
+        // intentionally instead of maga_comun, and neither wears tunica_maga.
         foreach (Rarity r in Enum.GetValues(typeof(Rarity)))
         {
             var f = Dress(Wearer(r, seed: 0));
             var boss = Model(35, r, seed: 0);
             yield return null;
-            Assert.IsTrue(Any(f), $"figure in {r} cloth wears maga_comun");
-            Assert.IsTrue(Any(boss), $"boss in {r} cloth wears maga_comun");
+            bool expectMage = r < Rarity.Rare;
+            Assert.AreEqual(expectMage, Any(f), $"figure in {r} cloth {(expectMage ? "wears" : "leaves")} maga_comun");
+            Assert.AreEqual(expectMage, Any(boss), $"boss in {r} cloth {(expectMage ? "wears" : "leaves")} maga_comun");
+            if (!expectMage)
+            {
+                Assert.IsTrue(Worn(f).Any(HeavyArmour.IsWitch), $"figure in {r} cloth wears the Witch set");
+                Assert.IsTrue(Worn(boss).Any(HeavyArmour.IsWitch), $"boss in {r} cloth wears the Witch set");
+            }
             Assert.IsFalse(HasTunic(f), $"figure in {r} cloth does not wear tunica_maga");
             Assert.IsFalse(HasTunic(boss), $"boss in {r} cloth does not wear tunica_maga");
             AssertValidBounds(f, $"figure {r}");
@@ -353,7 +360,8 @@ public class MageSetTests : GuildSceneFixture
         Game.Guild.PlayerLook = Look(35);
         Game.Guild.BossClass = AdventurerClass.Sorcerer;
         Call("SpawnPlayerBody");
-        foreach (var slot in Slots) Game.Guild.PlayerGear.Armour[(int)slot] = GearItem.OfArmour(slot, Armour.Cloth, Rarity.Rare, 2);
+        // Common cloth wears maga_comun (Rare and up now wear the Witch set).
+        foreach (var slot in Slots) Game.Guild.PlayerGear.Armour[(int)slot] = GearItem.OfArmour(slot, Armour.Cloth, Rarity.Common, 2);
         Time.timeScale = 1f;
         Call("OpenInventoryMenu");
         Field("inventoryCivilTab").SetValue(Game, false);
@@ -473,7 +481,8 @@ public class MageSetTests : GuildSceneFixture
             ("hombros", new[] { ("shoulders", 100), ("arm_thickness", 100) }),
         })
         {
-            var f = Model(45, Rarity.Rare, 0, more);
+            // Common cloth wears maga_comun (Rare and up now wear the Witch set).
+            var f = Model(45, Rarity.Common, 0, more);
             yield return Run(f, 60);
             Body(f, label + "_34", -35);
             Body(f, label + "_espalda", 180);

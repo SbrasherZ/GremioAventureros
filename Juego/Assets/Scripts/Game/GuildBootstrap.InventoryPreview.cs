@@ -187,10 +187,12 @@ public partial class GuildBootstrap
             var civil = AdventurerFigure.CivilPieces(gear, look.Female, slot => !IsPlateEquipped(gear, slot)
                 && HeavyArmour.CranePiece(gear.Armour[(int)slot], look.Female, guild.PlayerClass) == null
                 && HeavyArmour.WarriorPieces(gear.Armour[(int)slot], look.Female, guild.PlayerClass).Length == 0
+                && HeavyArmour.WitchPieces(gear.Armour[(int)slot], look.Female, guild.PlayerClass).Length == 0
                 && HeavyArmour.MagePieces(gear.Armour[(int)slot], look.Female, guild.PlayerClass).Length == 0
                 && !((robe || mageSkirt) && (slot == GearSlot.Chest || (look.Female && slot == GearSlot.Legs))));
             civil = CranePieces(gear, look.Female, guild.PlayerClass)
                 .Concat(WarriorPieces(gear, look.Female, guild.PlayerClass))
+                .Concat(WitchPieces(gear, look.Female, guild.PlayerClass))
                 .Concat(MagePieces(gear, look.Female, guild.PlayerClass))
                 .Concat(civil).ToArray();
             if (robe) civil = civil.Append(HeavyArmour.RobePiece).ToArray();
@@ -231,10 +233,11 @@ public partial class GuildBootstrap
     {
         "casco" or HeavyArmour.KnightHelm => GearSlot.Head,
         "peto_placas" or "peto_media_copa" or "peto_corse" or "jubon_armar" or "camisa" or "hombreras" or HeavyArmour.KnightTop or HeavyArmour.WarriorTop or HeavyArmour.WarriorShoulder => GearSlot.Chest,
-        "coderas" or "brazales" or HeavyArmour.KnightGloves or HeavyArmour.WarriorBracers => GearSlot.Hands,
+        "coderas" or "brazales" or HeavyArmour.KnightGloves or HeavyArmour.WarriorBracers or HeavyArmour.WitchGloves => GearSlot.Hands,
         "pantalon" or "faldar" or "faldon" or "faja" or "rodilleras" or "falda_tela" or "falda_larga" or HeavyArmour.KnightLegs or HeavyArmour.WarriorLegs => GearSlot.Legs,
-        "grebas" or "medias" or HeavyArmour.KnightBoots or HeavyArmour.WarriorBoots or HeavyArmour.MageBoots => GearSlot.Feet,
-        _ when HeavyArmour.IsMageTop(piece) => GearSlot.Chest,
+        "grebas" or "medias" or HeavyArmour.KnightBoots or HeavyArmour.WarriorBoots or HeavyArmour.MageBoots or HeavyArmour.WitchBoots => GearSlot.Feet,
+        _ when HeavyArmour.IsMageTop(piece) || HeavyArmour.IsWitchTop(piece) => GearSlot.Chest,
+        _ when HeavyArmour.IsWitchLegs(piece) => GearSlot.Legs,
         _ => null,
     };
 

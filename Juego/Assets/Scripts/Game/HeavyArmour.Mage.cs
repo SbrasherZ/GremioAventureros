@@ -34,11 +34,11 @@ public sealed partial class HeavyArmour
     public static int MageVariantOf(int seed) => ((seed % MageVariantCount) + MageVariantCount) % MageVariantCount;
 
     // The meshes of a cloth piece on a woman wearing the Common mage set (names under Resources/Armaduras without _f),
-    // or empty when none applies. The woman brawler's Crane cloth set keeps priority where it applies.
-    // shortcut: every rarity wears this Common model until its own exists.
+    // or empty when none applies. The woman brawler's Crane cloth set keeps priority where it applies; Rare and up wear the Witch set.
+    // shortcut: Uncommon wears this Common model until its own exists.
     public static string[] MagePieces(GearItem piece, bool woman, AdventurerClass? cls)
     {
-        if (!woman || piece == null || piece.Kind != GearKind.Armour || piece.Weight != Armour.Cloth)
+        if (!woman || piece == null || piece.Kind != GearKind.Armour || piece.Weight != Armour.Cloth || piece.Rarity >= Rarity.Rare)
             return Array.Empty<string>();
         if (CranePiece(piece, woman, cls) != null) return Array.Empty<string>();
         return piece.Slot switch
