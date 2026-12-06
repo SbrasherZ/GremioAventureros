@@ -51,6 +51,7 @@ public sealed partial class ArenaBootstrap
     GameObject[] forestPickupVisuals = Array.Empty<GameObject>();
     readonly Dictionary<ArenaEnemy, ErrandSpot> forestEnemySpots = new Dictionary<ArenaEnemy, ErrandSpot>();
     readonly List<ArenaEnemy> forestWildlife = new List<ArenaEnemy>();
+    readonly List<ArenaEnemy> forestHunters = new List<ArenaEnemy>();
     readonly HashSet<ArenaEnemy> forestNoiseWolves = new HashSet<ArenaEnemy>();
     readonly Dictionary<ArenaEnemy, Vector3> forestNoiseWolfTargets = new Dictionary<ArenaEnemy, Vector3>();
     readonly FellingStreak forestFellStreak = new FellingStreak();
@@ -182,6 +183,7 @@ public sealed partial class ArenaBootstrap
         forestPickupVisuals = Array.Empty<GameObject>();
         forestEnemySpots.Clear();
         forestWildlife.Clear();
+        forestHunters.Clear();
         forestNoiseWolves.Clear();
         forestNoiseWolfTargets.Clear();
         forestFellStreak.Reset();
@@ -260,6 +262,7 @@ public sealed partial class ArenaBootstrap
         if (errand.Night) SetupCaveTorches(outing.Seed);
         SpawnForestEnemies(errand, outing.Seed);
         SpawnForestWildlife(outing.Seed, entCell);
+        SpawnForestHunters(outing.Seed, entCell);
         DetectForestMausoleumEntrance();
         InitErrandSites();
 
@@ -528,6 +531,95 @@ public sealed partial class ArenaBootstrap
             animal.SetDormant(Cave.ChamberAt(cx, cz));
             forestWildlife.Add(animal);
         }
+    }
+
+    void SpawnForestHunters(int seed, (int X, int Z) entCell)
+    {
+        if (ForestMap == null || Cave == null) return;
+
+        bool hasWolf = false;
+        foreach (var kv in forestEnemySpots)
+            if (kv.Key && kv.Key.Spec != null && kv.Key.Spec.Species == Species.Wolf) { hasWolf = true; break; }
+        if (!hasWolf && ActiveOuting?.Errand?.Enemies != null)
+            for (int i = 0; i < ActiveOuting.Errand.Enemies.Count; i++)
+            {
+                var g = ActiveOuting.Errand.Enemies[i];
+                if (g != null && g.Species == ErrandSpecies.Wolf && g.Count > 0) { hasWolf = true; break; }
+            }
+        if (!hasWolf) return;
+
+        var livingPrey = new List<ArenaEnemy>();
+        for (int i = 0; i < forestWildlife.Count; i++)
+        {
+            var a = forestWildlife[i];
+            if (a && a.Alive && a.Spec != null && a.Spec.IsPrey) livingPrey.Add(a);
+        }
+        if (livingPrey.Count == 0) return;
+
+        var hunterRng = new System.Random(unchecked(seed * 977 + 53));
+        Shuffle(livingPrey, hunterRng);
+
+        var fireCells = CollectForestFireCells();
+        int minEntSq = WildlifeTuning.MinEntranceDistance * WildlifeTuning.MinEntranceDistance;
+        int searchCells = Mathf.CeilToInt(WildlifeGameTuning.HunterSpawnMaxDistance / Mathf.Max(0.1f, Cave.CellSize)) + 1;
+
+        for (int h = 0; h < WildlifeGameTuning.HunterWolvesPerMap; h++)
+        {
+            (int X, int Z)? chosenCell = null;
+            for (int pIdx = 0; pIdx < livingPrey.Count && !chosenCell.HasValue; pIdx++)
+            {
+                var prey = livingPrey[(h + pIdx) % livingPrey.Count];
+                var preyCell = Cave.WorldToCell(prey.transform.position.x, prey.transform.position.z);
+                int x0 = Math.Max(0, preyCell.X - searchCells);
+                int x1 = Math.Min(Cave.Width - 1, preyCell.X + searchCells);
+                int z0 = Math.Max(0, preyCell.Z - searchCells);
+                int z1 = Math.Min(Cave.Height - 1, preyCell.Z + searchCells);
+
+                var candidates = new List<(int X, int Z)>();
+                for (int z = z0; z <= z1; z++)
+                {
+                    for (int x = x0; x <= x1; x++)
+                    {
+                        if (!IsValidHunterCell(ForestMap, x, z) || fireCells.Contains((x, z))) continue;
+                        if ((x - entCell.X) * (x - entCell.X) + (z - entCell.Z) * (z - entCell.Z) < minEntSq) continue;
+                        var (wx, wz) = Cave.CellToWorld(x, z);
+                        float dist = FlatDistance(new Vector3(wx, 0f, wz), prey.transform.position);
+                        if (dist >= WildlifeGameTuning.HunterSpawnMinDistance && dist <= WildlifeGameTuning.HunterSpawnMaxDistance)
+                            candidates.Add((x, z));
+                    }
+                }
+                if (candidates.Count > 0)
+                {
+                    Shuffle(candidates, hunterRng);
+                    chosenCell = candidates[0];
+                }
+            }
+            if (!chosenCell.HasValue) break;
+
+            var (cx, cz) = chosenCell.Value;
+            var (cwx, cwz) = Cave.CellToWorld(cx, cz);
+            var pos = Clamp(OnGround(cwx, cwz), 0.6f);
+            float yaw = (float)(hunterRng.NextDouble() * 360.0);
+            var spec = new EnemySpec { Species = Species.Wolf, Seed = hunterRng.Next(1, int.MaxValue) };
+            var wolf = Spawn(spec, pos, yaw: yaw);
+            wolf.SetDormant(Cave.ChamberAt(cx, cz));
+            wolf.Hunter = true;
+            forestHunters.Add(wolf);
+        }
+    }
+
+    static bool IsValidHunterCell(ForestMap map, int x, int z)
+    {
+        var nav = map?.Nav;
+        if (nav == null || !nav.InBounds(x, z) || nav.Cell(x, z) != CaveCell.Floor) return false;
+        if (map.Ground != null)
+        {
+            var g = map.At(x, z);
+            if (g == ForestGround.Shallow || g == ForestGround.Deep || g == ForestGround.Bridge
+                || g == ForestGround.Building || g == ForestGround.Fence)
+                return false;
+        }
+        return true;
     }
 
     int ResolveChamberIdForSpot(ForestSpot spot)
@@ -1033,6 +1125,7 @@ public sealed partial class ArenaBootstrap
         forestNoiseWolves.Remove(e);
         forestNoiseWolfTargets.Remove(e);
         forestWildlife.Remove(e);
+        forestHunters.Remove(e);
         if (e.Spec != null && e.Spec.IsPrey)
         {
             var (itemId, units) = Wildlife.Yield(e.Spec.Species);
@@ -1468,6 +1561,7 @@ public sealed partial class ArenaBootstrap
     }
 
     public IReadOnlyList<ArenaEnemy> ForestWildlifeForTest => forestWildlife;
+    public IReadOnlyList<ArenaEnemy> ForestHuntersForTest => forestHunters;
 
     public void KillAllForestEnemiesForTest()
     {

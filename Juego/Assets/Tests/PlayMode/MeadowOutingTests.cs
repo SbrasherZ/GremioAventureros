@@ -212,7 +212,7 @@ public class MeadowOutingTests
         yield return BootMeadowTestOuting(seed);
         Player.GodMode = true;
 
-        var hostiles = Arena.Enemies.Where(e => e && !e.Ally && e.Alive).ToList();
+        var hostiles = Arena.Enemies.Where(e => e && !e.Ally && !e.Spec.IsPrey && !e.Hunter && e.Alive).ToList();
         Assert.Greater(hostiles.Count, 0, "meadow test seed must spawn at least one hostile");
         var target = hostiles[0];
         target.Passive = true;
@@ -286,7 +286,7 @@ public class MeadowOutingTests
         Player.GodMode = true;
         Assert.IsFalse(Arena.ForestIsNight, "tall grass sight test must run in daylight");
 
-        var hostiles = Arena.Enemies.Where(e => e && !e.Ally && e.Alive).ToList();
+        var hostiles = Arena.Enemies.Where(e => e && !e.Ally && !e.Spec.IsPrey && !e.Hunter && e.Alive).ToList();
         Assert.Greater(hostiles.Count, 0, "meadow test seed must spawn at least one hostile");
         var observer = hostiles[0];
 

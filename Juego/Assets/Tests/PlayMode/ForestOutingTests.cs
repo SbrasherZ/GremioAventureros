@@ -139,7 +139,7 @@ public class ForestOutingTests
                 new Vector2(Arena.ForestEntranceWorld.x, Arena.ForestEntranceWorld.z)),
             2f, "player starts at the forest entrance");
 
-        var hostiles = Arena.Enemies.Where(e => e && !e.Ally && e.Alive).ToList();
+        var hostiles = Arena.Enemies.Where(e => e && !e.Ally && !e.Spec.IsPrey && !e.Hunter && e.Alive).ToList();
         Assert.AreEqual(expectedEnemies, Arena.ForestSpawnedEnemyCount, "spawned forest enemies match scaled count");
         Assert.AreEqual(expectedEnemies, hostiles.Count, "live hostiles match scaled count");
         foreach (var enemy in hostiles)

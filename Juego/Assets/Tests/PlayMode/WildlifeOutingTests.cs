@@ -205,11 +205,23 @@ public class WildlifeOutingTests
         int errandEnemiesInList = 0;
         foreach (var e in Arena.Enemies)
         {
-            if (e && !e.Ally && !e.Spec.IsPrey)
+            if (e && !e.Ally && !e.Spec.IsPrey && !e.Hunter)
                 errandEnemiesInList++;
         }
-        Assert.AreEqual(Arena.ForestSpawnedEnemyCount, errandEnemiesInList, "wildlife must not inflate the errand enemy count");
-        Assert.IsTrue(Arena.AllHostilesDormantForTest, "dormant hostiles and wildlife keep AllHostilesDormantForTest true");
+        Assert.AreEqual(Arena.ForestSpawnedEnemyCount, errandEnemiesInList, "wildlife and hunter wolves must not inflate the errand enemy count");
+        Assert.IsTrue(Arena.AllHostilesDormantForTest, "dormant hostiles, hunter wolves and wildlife keep AllHostilesDormantForTest true");
+        Assert.AreEqual(WildlifeGameTuning.HunterWolvesPerMap, Arena.ForestHuntersForTest.Count, "meadow outing with wolves and prey must spawn hunter wolves");
+        foreach (var hunter in Arena.ForestHuntersForTest)
+        {
+            Assert.IsNotNull(hunter);
+            Assert.IsTrue(hunter.Hunter);
+            Assert.AreEqual(Species.Wolf, hunter.Spec.Species);
+            Assert.AreEqual(EliteKind.None, hunter.Spec.Elite);
+            Assert.AreEqual(EnemyTrait.None, hunter.Spec.Trait);
+            Assert.IsTrue(hunter.Alive);
+            Assert.IsTrue(hunter.Dormant);
+            Assert.AreEqual(Awareness.Calm, hunter.PerceptionOfPlayer);
+        }
 
         foreach (var animal in wildlife)
         {
@@ -374,5 +386,169 @@ public class WildlifeOutingTests
         Shoot("caza_animales", lineup, 5.5f, viewFrom: spot + new Vector3(-0.4f, 0f, -5f));
         Shoot("caza_animales_cerca", lineup, 3.8f, viewFrom: spot + new Vector3(0.9f, 0f, -3.4f));
         Object.Destroy(lineup);
+    }
+
+    void ClearAllEnemiesAndWildlife(Vector3 awayFrom)
+    {
+        foreach (var e in Arena.Enemies)
+        {
+            if (!e) continue;
+            e.transform.position = awayFrom + Vector3.forward * 80f;
+            e.gameObject.SetActive(false);
+        }
+    }
+
+    Vector3 FarthestWalkableFrom(Vector3 from)
+    {
+        var cave = Arena.Cave;
+        Vector3 best = from;
+        float bestDist = -1f;
+        for (int z = 0; z < cave.Height; z++)
+            for (int x = 0; x < cave.Width; x++)
+            {
+                if (!cave.Walkable(x, z)) continue;
+                var (wx, wz) = cave.CellToWorld(x, z);
+                float d = Vector2.Distance(new Vector2(wx, wz), new Vector2(from.x, from.z));
+                if (d > bestDist) { bestDist = d; best = new Vector3(wx, 0f, wz); }
+            }
+        return Arena.OnGround(best);
+    }
+
+    void FindOpenPair(float distance, out Vector3 first, out Vector3 second)
+    {
+        var cave = Arena.Cave;
+        for (int z = 4; z < cave.Height - 4; z += 2)
+            for (int x = 4; x < cave.Width - 4; x += 2)
+            {
+                if (!cave.Walkable(x, z)) continue;
+                var (wx, wz) = cave.CellToWorld(x, z);
+                var a = Arena.OnGround(new Vector3(wx, 0f, wz));
+                if (!OpenGround(a, 1.5f)) continue;
+                for (int i = 0; i < 8; i++)
+                {
+                    float ang = i * Mathf.PI / 4f;
+                    var b = Arena.OnGround(a + new Vector3(Mathf.Cos(ang) * distance, 0f, Mathf.Sin(ang) * distance));
+                    if (OpenGround(b, 1.5f) && Arena.HasClearLine(a, b) && Arena.HasClearSight(a, b))
+                    {
+                        first = a;
+                        second = b;
+                        return;
+                    }
+                }
+            }
+        Assert.Fail($"no open pair {distance:0.0} m apart found");
+        first = Vector3.zero;
+        second = Vector3.zero;
+    }
+
+    [UnityTest]
+    public IEnumerator HunterWolf_KillsPreyAndLeavesCarcass()
+    {
+        yield return BootTemplateOuting("rebano_acosado", 818, withCompanion: false);
+        FindOpenPair(10f, out var wolfPos, out var sheepPos);
+        ClearAllEnemiesAndWildlife(wolfPos);
+        Player.PlaceAt(FarthestWalkableFrom(wolfPos), 0f);
+
+        int pickupsBefore = Arena.ForestRun.Pickups.Count;
+        int xpBefore = Arena.TotalXp;
+        int killsBefore = Arena.Kills;
+        int pendingXpBefore = ArenaBootstrap.PendingBossExperience;
+
+        var sheep = Arena.Spawn(new EnemySpec { Species = Species.WildSheep, Seed = 6101 }, sheepPos, yaw: 0f);
+        sheep.SetDormant(-1);
+        var wolf = Arena.Spawn(new EnemySpec { Species = Species.Wolf, Seed = 6102 }, wolfPos, yaw: 0f);
+        wolf.SetDormant(-1);
+        wolf.Hunter = true;
+
+        for (int i = 0; i < 30 && sheep.Alive; i++)
+            yield return WaitGameSeconds(0.5f, 2f, () => !sheep.Alive);
+
+        Assert.IsFalse(sheep.Alive, "hunter wolf must kill the wild sheep within 15 game seconds");
+        Assert.AreEqual(EnemyState.Dead, sheep.State);
+        Assert.AreEqual(pickupsBefore + 1, Arena.ForestRun.Pickups.Count, "wolf kill must leave one carcass pickup");
+        var pickup = Arena.ForestRun.Pickups[pickupsBefore];
+        Assert.IsTrue(pickup.Carcass);
+        Assert.AreEqual(WildlifeTuning.WoolId, pickup.ItemId);
+        Assert.IsTrue(wolf.Alive, "hunter wolf must stay alive");
+        Assert.IsTrue(wolf.Dormant, "hunter wolf must remain dormant and not go for the player");
+        Assert.AreEqual(Awareness.Calm, wolf.PerceptionOfPlayer, "hunter wolf must stay calm toward the player");
+        Assert.AreEqual(xpBefore, Arena.TotalXp, "wolf kill must give the player no experience");
+        Assert.AreEqual(killsBefore, Arena.Kills, "wolf kill must not increment player kills");
+        Assert.AreEqual(pendingXpBefore, ArenaBootstrap.PendingBossExperience, "wolf kill must not add pending boss experience");
+    }
+
+    [UnityTest]
+    public IEnumerator HunterWolf_PatrolsWhenNoPrey()
+    {
+        yield return BootTemplateOuting("rebano_acosado", 818, withCompanion: false);
+        var spot = FindOpenSpot(10f);
+        ClearAllEnemiesAndWildlife(spot);
+        Player.PlaceAt(FarthestWalkableFrom(spot), 0f);
+
+        var wolf = Arena.Spawn(new EnemySpec { Species = Species.Wolf, Seed = 6201 }, spot, yaw: 0f);
+        wolf.SetDormant(-1);
+        wolf.Hunter = true;
+        Vector3 startPos = wolf.transform.position;
+
+        yield return WaitGameSeconds(12f, 2f);
+
+        Assert.IsTrue(wolf.Alive);
+        Assert.IsTrue(wolf.Dormant, "patrolling hunter wolf must stay dormant");
+        Assert.GreaterOrEqual(Flat(wolf.transform.position, startPos), 4f, "hunter wolf must patrol at least 4 m in 12 s");
+    }
+
+    [UnityTest]
+    public IEnumerator PreyFleesFromHunterWolf()
+    {
+        yield return BootTemplateOuting("rebano_acosado", 818, withCompanion: false);
+        FindOpenPair(12f, out var deerPos, out var wolfPos);
+        ClearAllEnemiesAndWildlife(deerPos);
+        Player.PlaceAt(FarthestWalkableFrom(deerPos), 0f);
+
+        var deer = Arena.Spawn(new EnemySpec { Species = Species.Deer, Seed = 6301 }, deerPos, yaw: 0f);
+        deer.SetDormant(-1);
+        var wolf = Arena.Spawn(new EnemySpec { Species = Species.Wolf, Seed = 6302 }, wolfPos, yaw: 0f);
+        wolf.SetDormant(-1);
+        wolf.Hunter = true;
+
+        yield return WaitGameSeconds(1.5f, 1f);
+
+        Assert.AreEqual(EnemyState.Flee, deer.State, "deer 12 m from a hunter wolf must flee within 1.5 s");
+    }
+
+    [UnityTest]
+    public IEnumerator Gallery_WolfHunt()
+    {
+        yield return BootTemplateOuting("rebano_acosado", 828, withCompanion: false);
+        var spot = FindOpenSpot(6f);
+
+        // Move player and any nearby wolves/wildlife away so only the hunter wolf and deer occupy the clearing.
+        Player.transform.position = spot + Vector3.right * 60f;
+        foreach (var e in Arena.Enemies)
+            if (e && Flat(e.transform.position, spot) < 15f)
+                e.transform.position = spot + Vector3.forward * 40f;
+
+        foreach (var field in Object.FindObjectsByType<GreeneryField>(FindObjectsSortMode.None))
+            field.ClearGroundAround(spot, 9f);
+
+        var deerPos = Arena.OnGround(spot + Vector3.right * 1.5f);
+        var wolfPos = Arena.OnGround(spot - Vector3.right * 1.5f);
+        var deer = Arena.Spawn(new EnemySpec { Species = Species.Deer, Seed = 5106 }, deerPos, yaw: 90f);
+        deer.SetDormant(-1);
+        var wolf = Arena.Spawn(new EnemySpec { Species = Species.Wolf, Seed = 5108 }, wolfPos, yaw: 90f);
+        wolf.SetDormant(-1);
+        wolf.ForceHunterChaseForTest(deer);
+
+        yield return WaitGameSeconds(1.0f, 1f);
+        deer.enabled = false;
+        wolf.enabled = false;
+
+        var focus = new GameObject("QA caza_lobo");
+        focus.transform.position = (wolf.transform.position + deer.transform.position) * 0.5f + Vector3.up * 0.55f;
+        Shoot("caza_lobo", focus, 5.2f, viewFrom: focus.transform.position + new Vector3(0f, 0f, -5f));
+        Object.Destroy(focus);
+
+        string shotPath = Path.Combine(Application.dataPath, "..", "Logs", "caza_lobo.png");
+        Assert.IsTrue(File.Exists(shotPath) && new FileInfo(shotPath).Length > 0, "caza_lobo.png must be saved to Juego/Logs");
     }
 }

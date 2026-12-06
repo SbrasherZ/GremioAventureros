@@ -206,6 +206,7 @@ public static class DisplayText
     // ---------- Combat arena ----------
 
     static readonly string[] SpeciesNames = { "Slime", "Goblin", "Lobo", "Caudillo hobgoblin", "Ciervo", "Jabalí", "Conejo", "Oveja montés" }; // Species order
+    public static string Of(Species s) => SpeciesNames[(int)s];
     static readonly string[] TraitAdjectives = { "", "ágil", "acorazado", "cobarde", "bruto" };    // EnemyTrait order
     static readonly string[] ElementNames = { "", "de fuego", "de hielo", "de rayo", "venenoso", "de luz", "de oscuridad" };  // Element order
     static readonly string[] CarriedNames = { "", "con garrote", "con lanza", "con dagas", "con arco", "" }; // GoblinWeapon order

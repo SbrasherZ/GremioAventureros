@@ -52,6 +52,7 @@ public sealed class ArenaEnemy : MonoBehaviour
     public bool HasToken { get; private set; }
     public string Name { get; set; }
     public bool Ally { get; private set; } // companion on the player's side, set at spawn
+    public bool Hunter; // wild wolf patrolling forest/meadow outings and hunting prey
     public bool Dormant { get; private set; }
     public int ChamberId { get; set; } = -1;
     public Awareness CurrentAwareness => alertness.Awareness;
@@ -123,9 +124,15 @@ public sealed class ArenaEnemy : MonoBehaviour
     bool returningHome, perceivedPlayerThisFrame, lastStimulusFromPlayer;
     bool lostPlayer, stealthLossNotified;
     float lostSearchYaw, lostScanTime;
+    enum HunterMode { Patrol, Chase, Eat }
     bool preyFighting, hasGrazeTarget;
     Vector3 grazeTarget, fleeThreatPos;
-    float grazeTimer, grazeMoveTime;
+    float grazeTimer, grazeMoveTime, preyWolfScanTimer;
+    HunterMode hunterMode;
+    ArenaEnemy hunterTarget;
+    Vector3 hunterPatrolTarget, hunterCarcassPos;
+    bool hasHunterPatrolTarget;
+    float hunterPauseTimer, hunterPatrolMoveTime, hunterSightTimer, hunterChaseTimer, hunterEatTimer;
     ArenaEnemy healTarget;
     bool healTargetIsPlayer;
     Vector3 healGroundPoint;
@@ -636,6 +643,8 @@ public sealed class ArenaEnemy : MonoBehaviour
         bool isPrey = Spec != null && Spec.IsPrey;
         IsGrazingHeadDown = isPrey;
         grazeTimer = isPrey ? 0.5f + (float)rng.NextDouble() * (WildlifeGameTuning.WildGrazePauseMax - 0.5f) : 0f;
+        preyWolfScanTimer = 0f;
+        ResetHunterState();
         alertness.Reset();
     }
 
@@ -649,6 +658,7 @@ public sealed class ArenaEnemy : MonoBehaviour
         lostScanTime = 0f;
         IsGrazingHeadDown = false;
         hasGrazeTarget = false;
+        ResetHunterState();
         Vector3 at = intruderPos ?? (arena.Player ? arena.Player.transform.position : transform.position + Facing);
         lastSeenPlayerPos = arena.OnGround(at);
         alertness.OnHurt();
@@ -784,7 +794,7 @@ public sealed class ArenaEnemy : MonoBehaviour
             return;
         }
         lastStimulusFromPlayer = false;
-        if (!Spec.IsPrey && (prev == Awareness.Suspicious || FlatDistance(transform.position, HomePosition) > CaveTuningGame.HomeArrivalRadius))
+        if (!Spec.IsPrey && (prev == Awareness.Suspicious || (!Hunter && FlatDistance(transform.position, HomePosition) > CaveTuningGame.HomeArrivalRadius)))
             returningHome = true;
     }
 
@@ -808,6 +818,11 @@ public sealed class ArenaEnemy : MonoBehaviour
         }
         if (CurrentAwareness == Awareness.Suspicious)
         {
+            if (Hunter)
+            {
+                IsGrazingHeadDown = false;
+                ResetHunterState();
+            }
             var toTarget = investigatePos - transform.position;
             toTarget.y = 0;
             float dist = toTarget.magnitude;
@@ -830,12 +845,23 @@ public sealed class ArenaEnemy : MonoBehaviour
             }
             else
             {
+                if (Hunter)
+                {
+                    IsGrazingHeadDown = false;
+                    ResetHunterState();
+                }
                 bool clearLine = arena.HasClearLine(transform.position, HomePosition);
                 var moveDir = FlowOrDirectPointDir(toHome, dist, HomePosition, clearLine);
                 Turn(moveDir, CaveTuningGame.DormantInvestigateTurnSpeed, dt);
                 Move(moveDir, MoveSpeed * SenseTuning.SuspiciousSpeed, dt);
                 return;
             }
+        }
+
+        if (Hunter)
+        {
+            UpdateHunter(dt);
+            return;
         }
 
         var profile = SenseCatalog.Of(Spec.Species);
@@ -849,6 +875,210 @@ public sealed class ArenaEnemy : MonoBehaviour
         {
             yaw = Mathf.MoveTowardsAngle(yaw, homeYaw, 120f * dt);
         }
+    }
+
+    public void ForceHunterChaseForTest(ArenaEnemy prey)
+    {
+        Hunter = true;
+        if (!Dormant) SetDormant(-1);
+        ResetHunterState();
+        hunterMode = HunterMode.Chase;
+        hunterTarget = prey;
+        IsGrazingHeadDown = false;
+    }
+
+    void ResetHunterState()
+    {
+        hunterMode = HunterMode.Patrol;
+        hunterTarget = null;
+        hasHunterPatrolTarget = false;
+        hunterPauseTimer = 0f;
+        hunterPatrolMoveTime = 0f;
+        hunterSightTimer = 0f;
+        hunterChaseTimer = 0f;
+        hunterEatTimer = 0f;
+    }
+
+    void GiveUpHunterChase()
+    {
+        hunterMode = HunterMode.Patrol;
+        hunterTarget = null;
+        hasHunterPatrolTarget = false;
+        hunterPauseTimer = 0f;
+        IsGrazingHeadDown = false;
+    }
+
+    void UpdateHunter(float dt)
+    {
+        var pos = transform.position;
+        switch (hunterMode)
+        {
+            case HunterMode.Patrol:
+            {
+                IsGrazingHeadDown = false;
+                hunterSightTimer -= dt;
+                if (hunterSightTimer <= 0f)
+                {
+                    hunterSightTimer = WildlifeGameTuning.HunterSightInterval;
+                    var prey = NearestPreyInSight(pos);
+                    if (prey)
+                    {
+                        hunterMode = HunterMode.Chase;
+                        hunterTarget = prey;
+                        hunterChaseTimer = 0f;
+                        hasHunterPatrolTarget = false;
+                        return;
+                    }
+                }
+                UpdateHunterPatrol(pos, dt);
+                break;
+            }
+            case HunterMode.Chase:
+            {
+                IsGrazingHeadDown = false;
+                hunterChaseTimer += dt;
+                if (!hunterTarget || !hunterTarget.Alive || !hunterTarget.gameObject.activeInHierarchy
+                    || hunterChaseTimer >= WildlifeGameTuning.HunterChaseSeconds)
+                {
+                    GiveUpHunterChase();
+                    return;
+                }
+                var toPrey = hunterTarget.transform.position - pos;
+                toPrey.y = 0f;
+                float dist = toPrey.magnitude;
+                if (dist > WildlifeGameTuning.HunterLoseRange)
+                {
+                    GiveUpHunterChase();
+                    return;
+                }
+                if (dist <= Radius + hunterTarget.Radius + WildlifeGameTuning.HunterKillReach)
+                {
+                    hunterCarcassPos = hunterTarget.transform.position;
+                    hunterTarget.PredatorKill(this);
+                    hunterMode = HunterMode.Eat;
+                    hunterEatTimer = WildlifeGameTuning.HunterEatSecondsMin
+                        + (float)rng.NextDouble() * (WildlifeGameTuning.HunterEatSecondsMax - WildlifeGameTuning.HunterEatSecondsMin);
+                    IsGrazingHeadDown = true;
+                    return;
+                }
+                bool clearLine = arena.HasClearLine(pos, hunterTarget.transform.position);
+                var moveDir = FlowOrDirectPointDir(toPrey, dist, hunterTarget.transform.position, clearLine);
+                Turn(clearLine ? toPrey : moveDir, WildlifeGameTuning.HunterChaseTurnSpeed, dt);
+                Move(moveDir, MoveSpeed * WildlifeGameTuning.HunterChaseSpeedFactor, dt);
+                break;
+            }
+            case HunterMode.Eat:
+            {
+                Vector3 carcassPos = hunterTarget ? hunterTarget.transform.position : hunterCarcassPos;
+                var toCarcass = carcassPos - pos;
+                toCarcass.y = 0f;
+                float dist = toCarcass.magnitude;
+                Turn(toCarcass, WildlifeGameTuning.HunterPatrolTurnSpeed, dt);
+                if (dist > WildlifeGameTuning.HunterEatRange)
+                {
+                    IsGrazingHeadDown = false;
+                    bool clearLine = arena.HasClearLine(pos, carcassPos);
+                    var moveDir = FlowOrDirectPointDir(toCarcass, dist, carcassPos, clearLine);
+                    Move(moveDir, MoveSpeed * WildlifeGameTuning.HunterPatrolSpeedFactor, dt);
+                }
+                else
+                {
+                    IsGrazingHeadDown = true;
+                }
+                hunterEatTimer -= dt;
+                if (hunterEatTimer <= 0f)
+                {
+                    IsGrazingHeadDown = false;
+                    hunterTarget = null;
+                    HomePosition = transform.position;
+                    homeYaw = yaw;
+                    hunterMode = HunterMode.Patrol;
+                    hasHunterPatrolTarget = false;
+                    hunterPauseTimer = 0f;
+                }
+                break;
+            }
+        }
+    }
+
+    void UpdateHunterPatrol(Vector3 pos, float dt)
+    {
+        if (hasHunterPatrolTarget)
+        {
+            var toTarget = hunterPatrolTarget - pos;
+            toTarget.y = 0f;
+            float dist = toTarget.magnitude;
+            hunterPatrolMoveTime += dt;
+            if (dist <= WildlifeGameTuning.HunterPatrolArriveRadius
+                || hunterPatrolMoveTime >= WildlifeGameTuning.HunterPatrolMoveTimeout)
+            {
+                hasHunterPatrolTarget = false;
+                hunterPauseTimer = WildlifeGameTuning.HunterPauseMin
+                    + (float)rng.NextDouble() * (WildlifeGameTuning.HunterPauseMax - WildlifeGameTuning.HunterPauseMin);
+                return;
+            }
+            bool clearLine = arena.HasClearLine(pos, hunterPatrolTarget);
+            var moveDir = FlowOrDirectPointDir(toTarget, dist, hunterPatrolTarget, clearLine);
+            Turn(clearLine ? toTarget : moveDir, WildlifeGameTuning.HunterPatrolTurnSpeed, dt);
+            Move(moveDir, MoveSpeed * WildlifeGameTuning.HunterPatrolSpeedFactor, dt);
+            return;
+        }
+
+        hunterPauseTimer -= dt;
+        if (hunterPauseTimer > 0f) return;
+
+        for (int attempt = 0; attempt < 12; attempt++)
+        {
+            bool requireClear = attempt < 6;
+            float minDist = requireClear ? WildlifeGameTuning.HunterPatrolMinDistance : WildlifeGameTuning.HunterPatrolFallbackMinDistance;
+            float angle = (float)rng.NextDouble() * Mathf.PI * 2f;
+            float dist = minDist + (float)rng.NextDouble() * Mathf.Max(1f, WildlifeGameTuning.HunterPatrolRadius - minDist);
+            var cand = HomePosition + new Vector3(Mathf.Cos(angle) * dist, 0f, Mathf.Sin(angle) * dist);
+            if (!arena.Inside(cand, Radius)) continue;
+            if (requireClear && !arena.HasClearLine(pos, cand)) continue;
+            hunterPatrolTarget = arena.OnGround(cand);
+            hasHunterPatrolTarget = true;
+            hunterPatrolMoveTime = 0f;
+            return;
+        }
+        hunterPauseTimer = 0.5f;
+    }
+
+    ArenaEnemy NearestPreyInSight(Vector3 pos)
+    {
+        ArenaEnemy best = null;
+        float bestDist = float.PositiveInfinity;
+        for (int i = 0; i < arena.Enemies.Count; i++)
+        {
+            var e = arena.Enemies[i];
+            if (!e || e == this || !e.Alive || !e.gameObject.activeInHierarchy) continue;
+            if (e.Spec == null || !e.Spec.IsPrey || e.Spec.FightsWhenHurt) continue;
+            float d = FlatDistance(pos, e.transform.position);
+            if (d <= WildlifeGameTuning.HunterSightRange && d < bestDist && arena.HasClearSight(pos, e.transform.position))
+            {
+                bestDist = d;
+                best = e;
+            }
+        }
+        return best;
+    }
+
+    ArenaEnemy NearestHunterWolfInSight(Vector3 pos, float range)
+    {
+        ArenaEnemy best = null;
+        float bestDist = float.PositiveInfinity;
+        for (int i = 0; i < arena.Enemies.Count; i++)
+        {
+            var e = arena.Enemies[i];
+            if (!e || !e.Alive || !e.Hunter || !e.gameObject.activeInHierarchy) continue;
+            float d = FlatDistance(pos, e.transform.position);
+            if (d <= range && d < bestDist && arena.HasClearSight(pos, e.transform.position))
+            {
+                bestDist = d;
+                best = e;
+            }
+        }
+        return best;
     }
 
     void StartPreyFlee(Vector3 threatPos)
@@ -868,10 +1098,12 @@ public sealed class ArenaEnemy : MonoBehaviour
             best = player.transform.position;
             bestDist = FlatDistance(transform.position, best);
         }
+        bool fleesHunters = Spec != null && !Spec.FightsWhenHurt;
         for (int i = 0; i < arena.Enemies.Count; i++)
         {
             var e = arena.Enemies[i];
-            if (!e || !e.Alive || !e.Ally) continue;
+            if (!e || !e.Alive || !e.gameObject.activeInHierarchy) continue;
+            if (!e.Ally && !(fleesHunters && e.Hunter)) continue;
             float d = FlatDistance(transform.position, e.transform.position);
             if (d < bestDist)
             {
@@ -885,6 +1117,20 @@ public sealed class ArenaEnemy : MonoBehaviour
     void UpdatePreyGraze(float dt)
     {
         var pos = transform.position;
+        if (!Spec.FightsWhenHurt)
+        {
+            preyWolfScanTimer -= dt;
+            if (preyWolfScanTimer <= 0f)
+            {
+                preyWolfScanTimer = WildlifeGameTuning.PreyWolfScanInterval;
+                var threat = NearestHunterWolfInSight(pos, WildlifeGameTuning.PreyFleeFromWolfRange);
+                if (threat)
+                {
+                    StartPreyFlee(threat.transform.position);
+                    return;
+                }
+            }
+        }
         if (hasGrazeTarget)
         {
             IsGrazingHeadDown = false;
@@ -3109,7 +3355,13 @@ public sealed class ArenaEnemy : MonoBehaviour
         }
     }
 
-    void Die()
+    public void PredatorKill(ArenaEnemy predator)
+    {
+        if (!Alive || Spec == null || !Spec.IsPrey) return;
+        Die(predator);
+    }
+
+    void Die(ArenaEnemy predator = null)
     {
         Health = 0;
         Dormant = false;
@@ -3117,7 +3369,7 @@ public sealed class ArenaEnemy : MonoBehaviour
         ReleaseToken();
         if (allyRing) allyRing.gameObject.SetActive(false);
         Enter(EnemyState.Dead, CorpseTime);
-        arena.Killed(this);
+        arena.Killed(this, predator);
     }
 
     void Flash(bool on)

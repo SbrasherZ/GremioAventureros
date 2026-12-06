@@ -1020,7 +1020,9 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         return e;
     }
 
-    public void Killed(ArenaEnemy e)
+    public void Killed(ArenaEnemy e) => Killed(e, predator: null);
+
+    public void Killed(ArenaEnemy e, ArenaEnemy predator)
     {
         if (e.Dueling) { DuelOver(e); return; }
         if (e.Ally)
@@ -1028,6 +1030,12 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
             if (ActiveOuting != null && outingCompanions.TryGetValue(e, out var adv) && !outingFallen.Contains(adv))
                 outingFallen.Add(adv);
             Note($"{e.Name} cae");
+            return;
+        }
+        if (predator != null)
+        {
+            Note($"Un lobo cazó: {DisplayText.Of(e.Spec.Species).ToLowerInvariant()}");
+            OnForestEnemyKilled(e);
             return;
         }
         Kills++;

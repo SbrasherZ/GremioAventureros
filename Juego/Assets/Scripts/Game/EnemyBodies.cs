@@ -303,7 +303,7 @@ public sealed class WolfBody : EnemyBody
     Transform torso, head, jaw, tail;
     readonly Transform[] legs = new Transform[4]; // front right, front left, hind right, hind left
     readonly Transform[] ears = new Transform[2];
-    float size, phase;
+    float size, phase, eatBlend;
     Vector3 last;
     static readonly Color[] Furs = { new Color(0.46f, 0.45f, 0.43f), new Color(0.43f, 0.33f, 0.23f), new Color(0.24f, 0.23f, 0.23f), new Color(0.66f, 0.64f, 0.6f) };
 
@@ -522,6 +522,12 @@ public sealed class WolfBody : EnemyBody
         headPitch += 22 * tired;
         open += tired * (16 + 8 * Pant);
         crouch += 0.05f * tired;
+        // Eating a carcass (hunter wolves): head lowered onto the kill, same feel as grazing prey.
+        bool eating = e != null && e.IsGrazingHeadDown && s == EnemyState.Engage;
+        float blendStep = dt > 0f ? Mathf.Clamp01(dt * 4.5f) : 1f;
+        eatBlend = Mathf.MoveTowards(eatBlend, eating ? 1f : 0f, blendStep);
+        headPitch += WildlifeGameTuning.HunterEatHeadPitch * eatBlend;
+        pitch += WildlifeGameTuning.HunterEatTorsoPitch * eatBlend;
         torso.localPosition = new Vector3(0, 0.62f + lift / size - crouch, 0);
         var lean = RecoilLean(dt, face);
         torso.localRotation = Quaternion.Euler(pitch + lean.x + Mathf.Sin(phase * 2) * 2, 0, roll + lean.y);
