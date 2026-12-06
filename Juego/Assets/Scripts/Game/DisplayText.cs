@@ -966,4 +966,57 @@ public static class DisplayText
         }
         return list;
     }
+
+    static readonly System.Text.RegularExpressions.Regex TemplatePlaceholderRegex =
+        new System.Text.RegularExpressions.Regex(@"\{([^}]*)\}", System.Text.RegularExpressions.RegexOptions.Compiled);
+
+    /// <summary>
+    /// Returns a plain Spanish display name for an errand template id, expanding title placeholders.
+    /// </summary>
+    public static string TemplateName(string id) => TemplateName(id, null);
+
+    /// <summary>
+    /// Returns a plain Spanish display name for an errand template id using the supplied errand library.
+    /// </summary>
+    public static string TemplateName(string id, ErrandLibrary library)
+    {
+        if (string.IsNullOrWhiteSpace(id)) return "Encargo";
+        var lib = library ?? ArenaBootstrap.GetErrandLibrary();
+        var template = lib?.FindTemplate(id);
+        string raw = template != null && template.Titles != null && template.Titles.Count > 0
+            ? template.Titles[0]
+            : null;
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            string clean = id.Replace('_', ' ').Trim();
+            return clean.Length > 0 ? char.ToUpper(clean[0]) + clean.Substring(1) : "Encargo";
+        }
+
+        string replaced = TemplatePlaceholderRegex.Replace(raw, match =>
+        {
+            string key = match.Groups[1].Value;
+            if (key.Length > 0 && key[0] == '@')
+            {
+                string tag = key.Substring(1);
+                if (string.Equals(tag, "zone", System.StringComparison.OrdinalIgnoreCase))
+                    return "la comarca";
+                var place = lib.FindPlace(tag);
+                if (place == null || string.IsNullOrWhiteSpace(place.Name))
+                    return "el lugar";
+                string pName = place.Name
+                    .Replace(" de {root}", "")
+                    .Replace(" del {root}", "")
+                    .Replace("{root}", "la comarca")
+                    .Trim();
+                return pName.Length > 0 ? pName : "la comarca";
+            }
+            var obj = lib.FindObject(key);
+            if (obj == null) return key.Replace('_', ' ');
+            return !string.IsNullOrWhiteSpace(obj.Many) ? obj.Many : (!string.IsNullOrWhiteSpace(obj.One) ? obj.One : key);
+        });
+
+        while (replaced.Contains("  ")) replaced = replaced.Replace("  ", " ");
+        replaced = replaced.Trim();
+        return replaced.Length > 0 ? char.ToUpper(replaced[0]) + replaced.Substring(1) : id;
+    }
 }

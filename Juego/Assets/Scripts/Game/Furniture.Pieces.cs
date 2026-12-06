@@ -2391,4 +2391,74 @@ public static partial class Furniture
         k.Light(new Vector3(0, 1.32f, 0), color, 3.5f, 1.0f);
         return k.Build("Cristal de vocación");
     }
+
+    const string MailboxFlagName = "Bandera";
+    static readonly Color MailboxFlagColor = new Color(0.84f, 0.16f, 0.14f);
+    static readonly Vector3 MailboxFlagPivot = new Vector3(0.178f, 0.91f, -0.05f);
+    static readonly Quaternion MailboxFlagUpRot = Quaternion.identity;
+    static readonly Quaternion MailboxFlagDownRot = Quaternion.Euler(90f, 0f, 0f);
+
+    // Post-mounted wooden mailbox with a barrel lid and a red notification flag (UP when unread letters await).
+    static void Mailbox(FurnitureKit k, bool flagUp)
+    {
+        var s = k.S;
+        k.Box(s.DarkWood, new Vector3(0f, 0.04f, 0f), new Vector3(0.30f, 0.08f, 0.30f));
+        k.Box(s.Metal, new Vector3(0f, 0.095f, 0f), new Vector3(0.17f, 0.03f, 0.17f));
+        float knobX = ((float)k.R.NextDouble() - 0.5f) * 0.08f; // the knob sits off-centre by seed
+        k.Box(s.DarkWood, new Vector3(0f, 0.44f, 0f), new Vector3(0.11f, 0.72f, 0.11f));
+        k.Box(s.DarkWood, new Vector3(0f, 0.77f, 0f), new Vector3(0.34f, 0.06f, 0.42f));
+
+        k.Box(s.Wood, new Vector3(0f, 0.89f, 0f), new Vector3(0.32f, 0.20f, 0.44f));
+        k.Rod(s.Wood, new Vector3(0f, 0.99f, -0.225f), new Vector3(0f, 0.99f, 0.225f), 0.162f);
+        k.Rod(s.Metal, new Vector3(0f, 0.99f, -0.21f), new Vector3(0f, 0.99f, -0.185f), 0.167f);
+        k.Rod(s.Metal, new Vector3(0f, 0.99f, 0.185f), new Vector3(0f, 0.99f, 0.21f), 0.167f);
+
+        // Front door trim, brass mail slot and knob (front faces -z).
+        k.Box(s.DarkWood, new Vector3(0f, 0.89f, -0.224f), new Vector3(0.28f, 0.18f, 0.014f));
+        k.Box(s.Metal, new Vector3(0f, 0.95f, -0.233f), new Vector3(0.18f, 0.045f, 0.012f));
+        k.Box(s.Ink, new Vector3(0f, 0.95f, -0.238f), new Vector3(0.14f, 0.016f, 0.008f));
+        k.Ball(s.Metal, new Vector3(knobX, 0.84f, -0.238f), new Vector3(0.03f, 0.03f, 0.024f));
+        k.Rod(s.Metal, new Vector3(0.158f, MailboxFlagPivot.y, MailboxFlagPivot.z), new Vector3(0.19f, MailboxFlagPivot.y, MailboxFlagPivot.z), 0.015f);
+
+        k.AddColliderBox(new Vector3(0f, 0.58f, 0f), new Vector3(0.36f, 1.16f, 0.48f));
+
+        var redFlag = Furniture.Plain(MailboxFlagColor, metallic: 0.05f, smooth: 0.45f).Material;
+        k.OnBuilt(root =>
+        {
+            var flag = new GameObject(MailboxFlagName);
+            flag.transform.SetParent(root.transform, false);
+            flag.transform.localPosition = MailboxFlagPivot;
+            flag.transform.localRotation = flagUp ? MailboxFlagUpRot : MailboxFlagDownRot;
+
+            var arm = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            arm.name = "Asta";
+            Object.DestroyImmediate(arm.GetComponent<Collider>());
+            arm.transform.SetParent(flag.transform, false);
+            arm.transform.localPosition = new Vector3(0f, 0.16f, 0f);
+            arm.transform.localScale = new Vector3(0.018f, 0.34f, 0.022f);
+            arm.GetComponent<MeshRenderer>().sharedMaterial = redFlag;
+
+            var pennant = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            pennant.name = "Banderin";
+            Object.DestroyImmediate(pennant.GetComponent<Collider>());
+            pennant.transform.SetParent(flag.transform, false);
+            pennant.transform.localPosition = new Vector3(0f, 0.29f, -0.045f);
+            pennant.transform.localScale = new Vector3(0.016f, 0.085f, 0.11f);
+            pennant.GetComponent<MeshRenderer>().sharedMaterial = redFlag;
+        });
+    }
+
+    public static void SetMailboxFlag(GameObject mailbox, bool flagUp)
+    {
+        if (!mailbox) return;
+        var flag = mailbox.transform.Find(MailboxFlagName);
+        if (flag) flag.localRotation = flagUp ? MailboxFlagUpRot : MailboxFlagDownRot;
+    }
+
+    public static bool IsMailboxFlagUp(GameObject mailbox)
+    {
+        if (!mailbox) return false;
+        var flag = mailbox.transform.Find(MailboxFlagName);
+        return flag != null && Quaternion.Angle(flag.localRotation, MailboxFlagUpRot) < 20f;
+    }
 }

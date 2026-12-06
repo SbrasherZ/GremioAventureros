@@ -84,6 +84,8 @@ public static class GuildHall
     public static Vector3 EntranceOutside { get; private set; }
     public static Vector3 CrystalSpot { get; private set; }
     public static Vector3 BossChairSpot { get; private set; }
+    public static Vector3 MailboxSpot { get; private set; }
+    public static float MailboxYaw { get; private set; }
     public static Vector3 MissionBoardSpot { get; private set; }
     public static float MissionBoardYaw { get; private set; }
     public static float MissionBoardWidth { get; private set; }
@@ -563,6 +565,9 @@ public static class GuildHall
         // Display stand against a free exterior wall segment of Reception (south-west in the starting plan).
         ComputeDisplayPlacement(reception, entrance);
 
+        // Mailbox beside the main entrance inside Reception, clear of walkways, doors and the display pedestal.
+        ComputeMailboxPlacement(reception, entrance);
+
         // Summoning circle & class crystal in ClassRoom; keep >= CircleEdgeClearance free around the pylons and dais.
         var classRoom = CurrentPlan.Rooms.FirstOrDefault(r => r.Kind == RoomKind.ClassRoom);
         if (classRoom != null)
@@ -793,8 +798,27 @@ public static class GuildHall
         if (rightSpan < 2.0f) Display = new Vector3(receptionInner.xMin + 1.0f, 0f, receptionInner.yMin + 0.5f);
     }
 
+    static void ComputeMailboxPlacement(Room reception, Door entrance)
+    {
+        float z = receptionInner.yMin + 0.55f;
+        float rightSpan = reception.Rect.XMax - entrance.Edge.XMax;
+        if (rightSpan >= 2.2f)
+        {
+            float x = Mathf.Clamp(entrance.Edge.XMax + 1.6f, receptionInner.xMin + 0.6f, receptionInner.xMax - 0.6f);
+            MailboxSpot = new Vector3(x, 0f, z);
+            MailboxYaw = 180f;
+            return;
+        }
+        float leftSpan = entrance.Edge.XMin - reception.Rect.XMin;
+        float fallbackX = leftSpan >= 2.2f
+            ? Mathf.Clamp(entrance.Edge.XMin - 1.6f, receptionInner.xMin + 0.6f, receptionInner.xMax - 0.6f)
+            : receptionInner.xMax - 0.6f;
+        MailboxSpot = new Vector3(fallbackX, 0f, z);
+        MailboxYaw = 180f;
+    }
+
     // Builds the whole guild building from `plan` under one root ("Salon"); `taken` receives the floor its furniture covers.
-    public static GameObject Build(GuildPlan plan, int seed, List<Rect> taken, int openContracts = -1, Crest crest = null)
+    public static GameObject Build(GuildPlan plan, int seed, List<Rect> taken, int openContracts = -1, Crest crest = null, bool hasUnreadMail = false)
     {
         ApplyPlan(plan);
         var style = FurnitureStyle.FromSeed(seed, crest);
@@ -916,7 +940,7 @@ public static class GuildHall
 
         // 9. Starting furniture (free from the Crown).
         var entSeg = allWallSegments.FirstOrDefault(w => w.isEntrance);
-        PlaceStartingFurniture(root, seed, style, taken, entPos, openContracts, (entSeg.edge, entSeg.windows));
+        PlaceStartingFurniture(root, seed, style, taken, entPos, openContracts, hasUnreadMail, (entSeg.edge, entSeg.windows));
         return root;
     }
 
@@ -1524,7 +1548,7 @@ public static class GuildHall
         k.Light(c + Vector3.up * 1.2f, new Color(0.4f, 0.8f, 1f), 6.5f, 2f);
     }
 
-    static void PlaceStartingFurniture(GameObject root, int seed, FurnitureStyle style, List<Rect> taken, Vector3 entPos, int openContracts, (CellEdge edge, List<(float offset, bool small)> windows) entranceWall)
+    static void PlaceStartingFurniture(GameObject root, int seed, FurnitureStyle style, List<Rect> taken, Vector3 entPos, int openContracts, bool hasUnreadMail, (CellEdge edge, List<(float offset, bool small)> windows) entranceWall)
     {
         int n = 0;
         GameObject Put(FurnitureType type, float x, float z, float yaw, bool mounted = false, int notices = -1, float width = 0f)
@@ -1581,6 +1605,11 @@ public static class GuildHall
                 Put(FurnitureType.Torch, tx, entPos.z - WallWoodThick * 0.5f, 0f, true);
         }
         Put(FurnitureType.Barrel, receptionInner.xMin + 0.55f, receptionInner.yMin + 0.90f, 90f);
+        MailboxSeed = Hash(seed, n++);
+        var mailbox = CreateHallMailbox(style, hasUnreadMail);
+        mailbox.transform.SetParent(root.transform, true);
+        taken.Add(Furniture.Footprint(mailbox));
+        HallMailbox = mailbox;
 
         // ClassRoom
         var crystal = Furniture.CreateClassCrystal(Hash(seed, n++), style);
@@ -1653,6 +1682,8 @@ public static class GuildHall
 
     public static int MissionBoardSeed { get; private set; }
     public static GameObject HallBoard { get; private set; }
+    public static int MailboxSeed { get; private set; }
+    public static GameObject HallMailbox { get; private set; }
 
     static GameObject CreateHallBoard(FurnitureStyle style, int openContracts)
     {
@@ -1669,5 +1700,26 @@ public static class GuildHall
         if (HallBoard) Object.Destroy(HallBoard);
         HallBoard = CreateHallBoard(style, openContracts);
         HallBoard.transform.SetParent(hallRoot.transform, true);
+    }
+
+    static GameObject CreateHallMailbox(FurnitureStyle style, bool hasUnreadMail)
+    {
+        var mailbox = Furniture.Create(FurnitureType.Mailbox, MailboxSeed, style, notices: hasUnreadMail ? 1 : 0);
+        mailbox.name = "Buzón del gremio";
+        Furniture.AddCollider(mailbox);
+        mailbox.transform.SetPositionAndRotation(MailboxSpot, Quaternion.Euler(0f, MailboxYaw, 0f));
+        return mailbox;
+    }
+
+    public static void RefreshHallMailbox(GameObject hallRoot, FurnitureStyle style, bool hasUnreadMail)
+    {
+        if (!hallRoot) return;
+        if (HallMailbox)
+        {
+            Furniture.SetMailboxFlag(HallMailbox, hasUnreadMail);
+            return;
+        }
+        HallMailbox = CreateHallMailbox(style, hasUnreadMail);
+        HallMailbox.transform.SetParent(hallRoot.transform, true);
     }
 }

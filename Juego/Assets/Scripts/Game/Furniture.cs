@@ -8,7 +8,8 @@ public enum FurnitureType
 {
     Table, TableSet, Chair, Bench, Counter, MissionBoard, Bookcase, Barrel, Crate, Bar, WeaponRack, Crystal, Pedestal,
     Chandelier, Torch, Hearth, Banner, Rug, DisplayCase, Bed, BossChair, ManaLamp,
-    PlazaBench, FlowerPot, FlowerPots, Planter, StreetLamp, BannerLamp, Fountain, GuildStatue, PlantedTree, EntranceArch
+    PlazaBench, FlowerPot, FlowerPots, Planter, StreetLamp, BannerLamp, Fountain, GuildStatue, PlantedTree, EntranceArch,
+    Mailbox
 }
 
 // A surface: one shared material and the metres one repeat of its texture covers.
@@ -104,6 +105,7 @@ public static partial class Furniture
         "Farol de maná",
         "Banco de plaza", "Maceta con flores", "Macetas con flores", "Jardinera larga", "Farol común", "Farol con estandarte",
         "Fuente chica", "Estatua del gremio", "Árbol plantado", "Arco de entrada con escudo",
+        "Buzón",
     };
 
     // Pieces that do not take floor: they can sit under or over others and need no collider.
@@ -175,6 +177,7 @@ public static partial class Furniture
             case FurnitureType.GuildStatue: GuildStatue(k); break;
             case FurnitureType.PlantedTree: PlantedTree(k); break;
             case FurnitureType.EntranceArch: EntranceArch(k, width); break;
+            case FurnitureType.Mailbox: Mailbox(k, notices > 0); break;
         }
         return k.Build(Names[(int)type]);
     }

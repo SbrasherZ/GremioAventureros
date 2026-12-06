@@ -196,8 +196,9 @@ public partial class GuildBootstrap
         var townPlan = TownPlan.Generate(seed);
         activeTownPlan = townPlan;
         ApplyRoadAndGatePlan(townPlan);
-        hall = GuildHall.Build(GuildPlan.Starting(), seed, hallTaken, guild?.OpenContracts ?? -1, CrestArt.Guild);
+        hall = GuildHall.Build(GuildPlan.Starting(), seed, hallTaken, guild?.OpenContracts ?? -1, CrestArt.Guild, HasUnreadLetters());
         ResetHallDoor();
+        shownMailboxUnread = HasUnreadLetters();
         if (guild != null)
         {
             var rows = ContractList.Build(guild);
@@ -242,6 +243,29 @@ public partial class GuildBootstrap
     int shownNotices = -1;
     int shownNoticeHour = -1;
     string shownNoticeKey;
+    bool shownMailboxUnread;
+
+    int UnreadLetterCount()
+    {
+        if (guild == null || guild.Letters == null) return 0;
+        int n = 0;
+        for (int i = 0; i < guild.Letters.Count; i++)
+            if (guild.Letters[i].State == LetterState.Unread) n++;
+        return n;
+    }
+
+    bool HasUnreadLetters() => UnreadLetterCount() > 0;
+
+    void RefreshMailbox()
+    {
+        if (guild == null) return;
+        bool unread = HasUnreadLetters();
+        if (unread != shownMailboxUnread || (GuildHall.HallMailbox && Furniture.IsMailboxFlagUp(GuildHall.HallMailbox) != unread))
+        {
+            shownMailboxUnread = unread;
+            GuildHall.RefreshHallMailbox(hall, style, unread);
+        }
+    }
 
     static int NoticeHourStamp(Guild g) => g.Day * 24 + (int)(g.DayTime / Guild.HourSeconds);
 

@@ -24,12 +24,12 @@ public partial class GuildBootstrap
     const float BossSheetScrollPadding = 16f;
     const float BossPlotsScreenShare = 0.92f;
 
-    enum BossTab { Adventurers, Till, Guild, Town, Plots }
+    enum BossTab { Adventurers, Till, Guild, Town, Plots, Errands, Letters }
     static readonly int[] TillContributions = { 10, 100, 1000 }; // copper, from the Boss's purse
 
     enum BossAdventurerSort { Rank, Copper, Happiness }
 
-    static readonly string[] BossTabNames = { "Aventureros", "Caja", "Gremio", "Pueblo", "Parcelas" };
+    static readonly string[] BossTabNames = { "Aventureros", "Caja", "Gremio", "Pueblo", "Parcelas", "Encargos", "Cartas" };
 
     bool showBossMenu;
     BossTab bossTab = BossTab.Adventurers;
@@ -53,6 +53,24 @@ public partial class GuildBootstrap
         }
     }
 
+    const float MailboxReach = BossChairReach; // 2.2 m
+    const float MailboxCenterHeight = 0.9f;
+    const float MailboxLookMinDot = 0.25f;
+
+    bool AtMailbox
+    {
+        get
+        {
+            if (!player || AdventurerMode || GuildHall.MailboxSpot == Vector3.zero || !GuildHall.HallMailbox) return false;
+            Vector3 p = player.transform.position, m = GuildHall.MailboxSpot;
+            float dx = p.x - m.x, dz = p.z - m.z;
+            if (dx * dx + dz * dz > MailboxReach * MailboxReach) return false;
+            if (!cam) return true;
+            Vector3 toBox = m + Vector3.up * MailboxCenterHeight - cam.position;
+            return toBox.sqrMagnitude < 0.0001f || Vector3.Dot(cam.forward, toBox.normalized) >= MailboxLookMinDot;
+        }
+    }
+
     bool BossMenuOpen(Keyboard keyboard)
     {
         if (showBossMenu)
@@ -62,10 +80,10 @@ public partial class GuildBootstrap
             return true;
         }
 
-        if (!building && AtBossChair && keyboard.eKey.wasPressedThisFrame)
+        if (!building && keyboard.eKey.wasPressedThisFrame)
         {
-            OpenBossMenu();
-            return true;
+            if (AtBossChair) { OpenBossMenu(); return true; }
+            if (AtMailbox) { OpenBossMenu(BossTab.Letters); return true; }
         }
         return false;
     }
@@ -80,6 +98,12 @@ public partial class GuildBootstrap
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
         NotifyTutorialBossDeskOpened();
+    }
+
+    void OpenBossMenu(BossTab tab)
+    {
+        bossTab = tab;
+        OpenBossMenu();
     }
 
     void CloseBossMenu()
@@ -184,6 +208,8 @@ public partial class GuildBootstrap
             case BossTab.Guild: DrawBossGuildTab(); break;
             case BossTab.Town: DrawBossTownTab(); break;
             case BossTab.Plots: DrawBossPlotsTab(width, height); break;
+            case BossTab.Errands: DrawBossErrandsTab(width); break;
+            case BossTab.Letters: DrawBossLettersTab(width); break;
         }
 
         GUILayout.Space(Mathf.Round(6f * s));

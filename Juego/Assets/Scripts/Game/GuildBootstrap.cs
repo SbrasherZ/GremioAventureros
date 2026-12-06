@@ -596,6 +596,8 @@ public partial class GuildBootstrap : MonoBehaviour
         ClosePartyNote();
         CloseCounterModeImmediate();
         CloseBossMenu();
+        CloseCounterErrandsMenu();
+        ResetBossErrandsAndLettersUiState();
         CloseStorageMenu();
         CloseShowcaseMenu();
         CloseHoloImmediate();
@@ -728,6 +730,7 @@ public partial class GuildBootstrap : MonoBehaviour
         RefreshBoards();
         UpdateTown();
         TickHallDoor();
+        RefreshMailbox();
         var keyboard = Keyboard.current;
         var mouse = Mouse.current;
         if (keyboard == null || mouse == null) return;
@@ -757,6 +760,7 @@ public partial class GuildBootstrap : MonoBehaviour
                 prevPlayerPos = player.transform.position;
                 return;
             }
+            if (CounterErrandsMenuOpen(keyboard)) { CancelPlayerCooking(); SyncCounterCursor(); prevPlayerPos = player.transform.position; return; }
             if (ContractsMenuOpen(keyboard, mouse)) { CancelPlayerCooking(); SyncCounterCursor(); prevPlayerPos = player.transform.position; return; }
             if (CounterModeOpen(keyboard, mouse)) { CancelPlayerCooking(); prevPlayerPos = player.transform.position; return; }
             if (TutorialDialogueOpen(keyboard)) { CancelPlayerCooking(); prevPlayerPos = player.transform.position; return; }
@@ -895,7 +899,7 @@ public partial class GuildBootstrap : MonoBehaviour
     void UpdateNpcSheet(Keyboard keyboard)
     {
         if (!keyboard.eKey.wasPressedThisFrame) return;
-        if (NearGate() || (AtCounter && HasCounterRequest) || AtBossChair || AtStorage || AtShopCounter || AtMissionBoard || AtWell || AtSummoningCircle || AtCampfire || NearbyShop() != null || NearbyOpenHouseDoor(out _) != null) return;
+        if (NearGate() || (AtCounter && HasCounterRequest) || AtBossChair || AtMailbox || AtStorage || AtShopCounter || AtMissionBoard || AtWell || AtSummoningCircle || AtCampfire || NearbyShop() != null || NearbyOpenHouseDoor(out _) != null) return;
         if (inspectedNpc != null)
         {
             inspectedNpc = null;
@@ -2849,6 +2853,7 @@ public partial class GuildBootstrap : MonoBehaviour
         DrawFaceGestures();
         DrawShopMenu();
         DrawCounterBar();
+        DrawCounterErrandsMenu();
         DrawContractsMenu();
         DrawClassTutorial();
         DrawClassMenu();
@@ -3394,6 +3399,14 @@ public partial class GuildBootstrap : MonoBehaviour
             rows.Add((null, "Descansar"));
             return true;
         }
+        if (AtMailbox)
+        {
+            title = "Buzón del gremio";
+            int unread = UnreadLetterCount();
+            string unreadLabel = unread == 1 ? "1 carta nueva" : $"{unread} cartas nuevas";
+            rows.Add(("E", $"Revisar el buzón ({unreadLabel})"));
+            return true;
+        }
         if (AtMissionBoard)
         {
             title = "Tablón de contratos";
@@ -3455,7 +3468,7 @@ public partial class GuildBootstrap : MonoBehaviour
 
     void DrawBottomHint()
     {
-        if (counterMode || showPartyNote || showPlotNote || showTradeNote || showBossMenu || showStorageMenu || showShowcaseMenu || openShop != null || showContractsMenu || showClassMenu || TutorialDialogueShown || MapOpen || ReturnSummaryOpen) return;
+        if (counterMode || showPartyNote || showPlotNote || showTradeNote || showBossMenu || showCounterErrands || showStorageMenu || showShowcaseMenu || openShop != null || showContractsMenu || showClassMenu || TutorialDialogueShown || MapOpen || ReturnSummaryOpen) return;
         float s = UiTheme.Scale;
         if (building)
         {
