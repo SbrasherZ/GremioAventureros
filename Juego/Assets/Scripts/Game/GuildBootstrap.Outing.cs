@@ -918,7 +918,8 @@ public partial class GuildBootstrap
 
         var surplus = ErrandBoardTuning.ComputeSurplus(errand, ret.ErrandGathered, errandOutcome.Result, ret.GroupFell);
         bool bossAlone = settlementParty.Count == 0;
-        var outcome = guild.SettleErrand(settlementParty, mission, errandOutcome, fallen, surplus, rng);
+        int lootCopper = ret.GroupFell ? 0 : ret.ErrandLootCopper; // the group fell: what was found is lost, like the gathered items
+        var outcome = guild.SettleErrand(settlementParty, mission, errandOutcome, fallen, surplus, null, rng, lootCopper);
 
         int KillXp(int slot) => ret.CompanionExperience != null && slot < ret.CompanionExperience.Length
             ? Math.Max(0, ret.CompanionExperience[slot])
@@ -1031,6 +1032,12 @@ public partial class GuildBootstrap
         else
         {
             returnHaulLines.Add("Ninguno.");
+        }
+        if (lootCopper > 0 && (survivors.Count > 0 || bossAlone))
+        {
+            string to = bossAlone ? "a la caja del gremio" : "repartido en el grupo";
+            Log($"   Monedas encontradas: {Currency.Format(lootCopper)} ({to})");
+            returnHaulLines.Add($"Monedas encontradas: {Currency.Format(lootCopper)} ({to})");
         }
 
         BuryOutingDead(dead, mission);

@@ -975,7 +975,8 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
                 outcome,
                 gathered,
                 done,
-                forestGroupFell);
+                forestGroupFell,
+                abandoned ? 0 : ForestRun?.LootCopper ?? 0);
             if (!StayInArenaOnReturnForTest) ToGuild();
             return;
         }

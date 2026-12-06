@@ -1,0 +1,138 @@
+using System;
+using System.Collections.Generic;
+using AdventurersGuild.Core;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+// Base loot of the forest and meadow outings (ForestLoot): loose finds are picked up, crates and barrels broken,
+// chests opened, all with one press of E; the contents float up as a note and join what the party gathered.
+public sealed partial class ArenaBootstrap
+{
+    GameObject[] forestLootVisuals = Array.Empty<GameObject>();
+
+    void SpawnForestLoot()
+    {
+        forestLootVisuals = Array.Empty<GameObject>();
+        if (ForestRun == null || ForestMap == null || !forestRoot) return;
+        var loot = ForestRun.PlaceLoot(QuickStory);
+        forestLootVisuals = ForestLootVisuals.Build(ForestMap, loot, forestRoot.transform);
+    }
+
+    int NearestForestLoot()
+    {
+        if (ForestRun == null || Cave == null || !Player) return -1;
+        int best = -1;
+        float bestDist = ForestGameTuning.PickupInteractRange;
+        var p = Player.transform.position;
+        var loot = ForestRun.Loot;
+        for (int i = 0; i < loot.Count; i++)
+        {
+            if (loot[i].Opened) continue;
+            var (wx, wz) = Cave.CellToWorld(loot[i].X, loot[i].Z);
+            float d = FlatDistance(p, new Vector3(wx, 0f, wz));
+            if (d <= bestDist) { bestDist = d; best = i; }
+        }
+        return best;
+    }
+
+    // E near a loot node, when no errand pickup or site is closer: true when the press was used here.
+    bool UpdateForestLoot(Keyboard k)
+    {
+        int near = NearestForestLoot();
+        if (near < 0) return false;
+        if (k.eKey.wasPressedThisFrame && !pickupNeedsRelease && !fellNeedsRelease && !siteNeedsRelease
+            && Player.Current == ArenaPlayer.Action.Idle && Player.Cast == null)
+            OpenForestLoot(near);
+        return true;
+    }
+
+    string LootPrompt(int index)
+    {
+        var n = ForestRun.Loot[index];
+        return n.Kind switch
+        {
+            LootNodeKind.Crate => "E: romper la caja",
+            LootNodeKind.Barrel => "E: romper el barril",
+            LootNodeKind.Chest => "E: abrir el cofre",
+            _ => n.Contents.Count > 0 ? $"E: recoger {LootItemName(n.Contents[0].ItemId, n.Contents[0].Units)}" : "E: recoger las monedas",
+        };
+    }
+
+    string LootItemName(string id, int units)
+    {
+        var res = QuickStory.FindResource(id);
+        return res == null ? id : units == 1 ? res.Unit : res.Units;
+    }
+
+    // «+2 manzanas, +3 de cobre», or the empty word for a container with nothing inside.
+    public string FormatLootContents(LootNode n)
+    {
+        var parts = new List<string>(n.Contents.Count + 1);
+        foreach (var (id, units) in n.Contents) parts.Add($"+{units} {LootItemName(id, units)}");
+        if (n.Copper > 0) parts.Add($"+{n.Copper} de cobre");
+        if (parts.Count > 0) return string.Join(", ", parts);
+        return n.Kind == LootNodeKind.Barrel ? "Vacío" : "Vacía";
+    }
+
+    bool OpenForestLoot(int index)
+    {
+        if (ForestRun == null || Cave == null) return false;
+        var n = ForestRun.OpenLoot(index);
+        if (n == null) return false;
+        var visual = index < forestLootVisuals.Length ? forestLootVisuals[index] : null;
+        var (wx, wz) = Cave.CellToWorld(n.X, n.Z);
+        var at = OnGround(wx, wz);
+        switch (n.Kind)
+        {
+            case LootNodeKind.Crate:
+            case LootNodeKind.Barrel:
+                GameAudio.Play(Snd.WoodChop);
+                if (visual)
+                {
+                    var splinters = ForestLootVisuals.Splinters(unchecked(ForestMap.Seed * 59 + index), visual.transform.position,
+                        FurnitureStyle.FromSeed(ForestMap.Seed));
+                    splinters.transform.SetParent(visual.transform.parent, true);
+                    Destroy(visual);
+                    forestLootVisuals[index] = splinters;
+                }
+                break;
+            case LootNodeKind.Chest:
+                GameAudio.Play(Snd.Chest);
+                if (visual) ForestLootVisuals.OpenLid(visual);
+                break;
+            default:
+                GameAudio.Play(n.Contents.Count == 0 ? Snd.Coins : Snd.Pickup);
+                if (visual) Destroy(visual);
+                if (index < forestLootVisuals.Length) forestLootVisuals[index] = null;
+                break;
+        }
+        string text = FormatLootContents(n);
+        Floating(at + Vector3.up * 0.8f, text, ForestGameTuning.PickupBarColor);
+        string verb = n.Kind == LootNodeKind.Chest ? "Cofre" : n.Kind == LootNodeKind.Crate ? "Caja rota" : n.Kind == LootNodeKind.Barrel ? "Barril roto" : "Recogido";
+        Note($"{verb}: {text}");
+        return true;
+    }
+
+    // Items and copper found so far, for the result panel; empty when nothing was found.
+    string ForestLootSummary()
+    {
+        if (ForestRun == null) return "";
+        var totals = new SortedDictionary<string, int>(StringComparer.Ordinal);
+        foreach (var n in ForestRun.Loot)
+        {
+            if (!n.Opened) continue;
+            foreach (var (id, units) in n.Contents) totals[id] = (totals.TryGetValue(id, out int had) ? had : 0) + units;
+        }
+        var parts = new List<string>();
+        foreach (var pair in totals) parts.Add($"{pair.Value} {LootItemName(pair.Key, pair.Value)}");
+        if (ForestRun.LootCopper > 0) parts.Add($"{ForestRun.LootCopper} de cobre");
+        return parts.Count == 0 ? "" : "Botín: " + string.Join(", ", parts);
+    }
+
+    // ---------- Test helpers ----------
+
+    public bool OpenForestLootForTest(int index) => OpenForestLoot(index);
+    public GameObject ForestLootObjectForTest(int index) => index >= 0 && index < forestLootVisuals.Length ? forestLootVisuals[index] : null;
+    public string ForestLootPromptForTest(int index) => LootPrompt(index);
+    public string ForestLootSummaryForTest => ForestLootSummary();
+}

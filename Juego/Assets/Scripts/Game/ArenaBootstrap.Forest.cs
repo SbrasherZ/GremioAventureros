@@ -183,6 +183,7 @@ public sealed partial class ArenaBootstrap
         forestRoot = null;
         forestTreeVisuals = null;
         forestPickupVisuals = Array.Empty<GameObject>();
+        forestLootVisuals = Array.Empty<GameObject>();
         forestEnemySpots.Clear();
         forestEnemyCells.Clear();
         forestWildlife.Clear();
@@ -242,6 +243,7 @@ public sealed partial class ArenaBootstrap
         ForestZonePlace = ResolveZonePlaceName(lib, errandMap, errand.Zone);
 
         forestRoot = ForestVisuals.Build(ForestMap, errand, ForestRun, out forestPickupVisuals, out forestTreeVisuals);
+        SpawnForestLoot();
         SetupForestLighting(errand.Night);
 
         var entrances = ForestMap.SpotsOf(ForestSpotKind.Entrance);
@@ -814,6 +816,12 @@ public sealed partial class ArenaBootstrap
             return;
         }
 
+        if (UpdateForestLoot(k))
+        {
+            CancelForestFelling();
+            return;
+        }
+
         if (CanEnterForestCrypt())
         {
             CancelForestFelling();
@@ -1353,6 +1361,10 @@ public sealed partial class ArenaBootstrap
         {
             DrawInteractPrompt(w, h, s, SiteInteractPrompt(nearSite));
         }
+        else if (NearestForestLoot() is int nearLoot && nearLoot >= 0)
+        {
+            DrawInteractPrompt(w, h, s, LootPrompt(nearLoot));
+        }
         else if (CanEnterForestCrypt())
         {
             DrawInteractPrompt(w, h, s, "E: bajar a la cripta");
@@ -1471,8 +1483,10 @@ public sealed partial class ArenaBootstrap
             goalsH += Mathf.Ceil(UiTheme.WindowText.CalcHeight(new GUIContent(goalLines[i]), innerW)) + gap * 0.5f;
         float payH = Mathf.Ceil(UiTheme.WindowText.CalcHeight(new GUIContent(payLine), innerW));
         float footH = Mathf.Ceil(UiTheme.WindowSmall.CalcHeight(new GUIContent(footerLine), innerW));
+        string lootLine = ForestLootSummary();
+        float lootH = string.IsNullOrEmpty(lootLine) ? 0f : Mathf.Ceil(UiTheme.WindowText.CalcHeight(new GUIContent(lootLine), innerW)) + gap * 0.5f;
 
-        float panelH = pad * 2f + titleH + resH + goalsH + payH + footH + gap * 5f;
+        float panelH = pad * 2f + titleH + resH + goalsH + lootH + payH + footH + gap * 5f;
         var panelRect = new Rect(w * 0.5f - panelW * 0.5f, h * 0.5f - panelH * 0.5f, panelW, panelH);
 
         GUI.Box(panelRect, GUIContent.none, UiTheme.Window);
@@ -1500,6 +1514,11 @@ public sealed partial class ArenaBootstrap
             float lh = Mathf.Ceil(UiTheme.WindowText.CalcHeight(new GUIContent(goalLines[i]), innerW));
             GUI.Label(new Rect(panelRect.x + pad, y, innerW, lh), goalLines[i], UiTheme.WindowText);
             y += lh + gap * 0.5f;
+        }
+        if (lootH > 0f)
+        {
+            GUI.Label(new Rect(panelRect.x + pad, y, innerW, lootH), lootLine, UiTheme.WindowText);
+            y += lootH;
         }
         y += gap;
 

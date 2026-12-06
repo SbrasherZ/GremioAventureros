@@ -152,6 +152,7 @@ namespace AdventurersGuild.Core
         public readonly Dictionary<string, int> ErrandGathered;
         public readonly int[] ErrandDone;
         public readonly bool GroupFell;
+        public readonly int ErrandLootCopper; // copper found on the errand map (ForestLoot)
 
         public OutingReturn(
             Outing outing,
@@ -164,7 +165,8 @@ namespace AdventurersGuild.Core
             ErrandOutcome errandOutcome = null,
             IReadOnlyDictionary<string, int> errandGathered = null,
             int[] errandDone = null,
-            bool groupFell = false)
+            bool groupFell = false,
+            int errandLootCopper = 0)
         {
             Outing = outing;
             Won = won;
@@ -182,6 +184,7 @@ namespace AdventurersGuild.Core
                 : new Dictionary<string, int>(StringComparer.Ordinal);
             ErrandDone = errandDone != null ? (int[])errandDone.Clone() : Array.Empty<int>();
             GroupFell = groupFell;
+            ErrandLootCopper = Math.Max(0, errandLootCopper);
         }
     }
 

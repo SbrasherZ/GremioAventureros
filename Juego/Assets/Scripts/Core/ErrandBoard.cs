@@ -137,7 +137,7 @@ namespace AdventurersGuild.Core
         // Settles a played errand for a party of 1 to 3 (player included), or an empty one when the Boss went alone.
         // Pay scales with progress (full on Completed, 0 on Failed), split via OutingRules.SplitCopper with guild margin on top.
         // Surplus maps through ErrandBoardTuning.ItemToResource and is handed in via HandIn among survivors for real Story resources.
-        // No gear loss and no death roll.
+        // No gear loss and no death roll. lootCopper (copper found on the map) is split among the survivors on top.
         public Outcome SettleErrand(
             IReadOnlyList<Adventurer> party,
             Mission mission,
@@ -154,7 +154,8 @@ namespace AdventurersGuild.Core
             IReadOnlyList<Adventurer> fallen,
             IReadOnlyDictionary<string, int> surplus,
             IReadOnlyDictionary<string, int> gathered,
-            Random rng)
+            Random rng,
+            int lootCopper = 0)
         {
             if (party == null) throw new ArgumentNullException(nameof(party));
             bool tooFew = party.Count < ErrandBoardTuning.MinPartySize && !(party.Count == 0 && PlayerAdventurer == null);
@@ -217,6 +218,16 @@ namespace AdventurersGuild.Core
                 if (!IsInList(livingParty[i], fallen)) survivors.Add(livingParty[i]);
 
             bool bossAlone = party.Count == 0;
+            // Copper found on the outing (ForestLoot) is the finders', on top of the pay; the Boss alone puts it in the till.
+            if (lootCopper > 0)
+            {
+                if (survivors.Count > 0)
+                {
+                    var shares = OutingRules.SplitCopper(lootCopper, survivors.Count);
+                    for (int i = 0; i < survivors.Count; i++) survivors[i].Copper += shares[i];
+                }
+                else if (bossAlone) Copper += lootCopper;
+            }
             if ((survivors.Count > 0 || bossAlone) && mission.Custom && mission.DeliverToGuild)
                 DeliverCustomBringToStock(mission, errandOutcome.Result, outcomeProgress, gathered);
             if ((survivors.Count > 0 || bossAlone) && surplus != null && surplus.Count > 0)

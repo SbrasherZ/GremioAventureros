@@ -20,6 +20,8 @@ namespace AdventurersGuild.Core
         public const float BreadHealthShare = 0.05f;      // share of max health a loaf restores
         public const float BreadHealSeconds = 10f;        // seconds over which it restores it
         public const float CanteenUseSeconds = 2.5f;      // seconds to drink a canteen
+        public const float SnackUseSeconds = 2f;          // seconds to eat an apple or a raw vegetable found outdoors
+        public const double AppleHunger = 10, VegetableHunger = 8; // hunger points they restore (a loaf: NeedsTuning.BreadRestores)
         public const float CompanionDrinkBelow = 0.4f;    // health share under which a companion drinks one of its potions
     }
 
@@ -68,6 +70,10 @@ namespace AdventurersGuild.Core
                 ConsumableTuning.BreadHealthShare, ConsumableTuning.BreadHealSeconds, hunger: NeedsTuning.BreadRestores),
             new ConsumableDef(ShowcaseTuning.FullCanteenId, ConsumableKind.Water, ConsumableTuning.CanteenUseSeconds,
                 thirst: NeedsTuning.WaterRestores, leavesId: ShowcaseTuning.CanteenId),
+            new ConsumableDef(ForestLootTuning.AppleId, ConsumableKind.Food, ConsumableTuning.SnackUseSeconds, hunger: ConsumableTuning.AppleHunger),
+            new ConsumableDef(ForestLootTuning.CarrotId, ConsumableKind.Food, ConsumableTuning.SnackUseSeconds, hunger: ConsumableTuning.VegetableHunger),
+            new ConsumableDef(ForestLootTuning.CabbageId, ConsumableKind.Food, ConsumableTuning.SnackUseSeconds, hunger: ConsumableTuning.VegetableHunger),
+            new ConsumableDef(ForestLootTuning.PotatoId, ConsumableKind.Food, ConsumableTuning.SnackUseSeconds, hunger: ConsumableTuning.VegetableHunger),
         });
 
         public static ConsumableDef Find(string id)

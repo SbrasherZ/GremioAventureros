@@ -134,7 +134,8 @@ PAL = dict(
     silk=(0.94, 0.93, 0.90),                    # white silk for linings
     silver=_hex_srgb("#c4cad4"),                # cool polished slightly worn silver metal (not chrome, not gold)
     silver_trim=_hex_srgb("#bcc3ce"),           # woven silver thread cloth trim / embroidery
-    silver_dark=_hex_srgb("#8a919c"),           # shaded silver outline thread
+    silver_thread=_hex_srgb("#8f98a6"),         # silver embroidery on white linen (darker than the metal so it reads against the cloth)
+    silver_thread_dark=_hex_srgb("#656e7c"),    # its shaded outline
     glass=(0.86, 0.88, 0.92),                   # cool pale pearl glow inside silver censer
     book=(0.48, 0.18, 0.18),                    # crimson leather prayer book cover
     paper=(0.82, 0.76, 0.62),                   # cream parchment pages & scroll roll
@@ -379,16 +380,17 @@ ARMLET_THICK = 0.0026                           # m: radial thickness of silver 
 # Brown leather waist belt & carry accessories (pouch+scroll / silver censer / prayer book)
 BELT = dict(z=0.995, w=0.028, t=0.0038, ease=0.0024, buckle=(0.036, 0.032, 0.0045, 0.0040))
 BELT_HIP_SKIN_X = 0.135                         # m: |x| torso mask for belt skin BVH
-POUCH_T = -1.25                                 # rad: right hip (-X) medicine pouch, behind the slit
+POUCH_T = -1.10                                 # rad: right hip (-X) medicine pouch, behind the slit
 POUCH_TOP_Z = 0.960                             # m: top of medicine pouch just below belt
 POUCH_SIZE = (0.068, 0.078, 0.028)              # m (w, h, depth) of medicine pouch
+POUCH_BEND_R = 0.19                             # m: the pouch is bent round the hip with this radius so its whole back lies on the skirt
 POUCH_STRAP_W = 0.011                           # m: hanging leather belt loop width
 POUCH_SPRIG_LEN = 0.036                         # m: medicinal herb sprig sticking out of pouch
-SCROLL_T = 1.25                                 # rad: left hip (+X) scroll case, behind the slit
+SCROLL_T = 1.10                                 # rad: left hip (+X) scroll case, behind the slit
 SCROLL_TOP_Z = 0.964                            # m: top of scroll case below belt
 SCROLL_L = 0.165                                # m: cylindrical leather scroll case length
 SCROLL_R = 0.017                                # m: cylindrical leather scroll case radius
-SCROLL_TILT = 0.26                              # rad: diagonal lean of the scroll case in the tangent plane (top forward, foot back)
+SCROLL_TILT = 0.12                              # rad: diagonal lean of the scroll case in the tangent plane (top forward, foot back)
 SCROLL_STRAP_W = 0.011                          # m: hanging leather strap width
 SCROLL_STRAP_AT = 0.024                         # m below the case top where the straps loop round its silver band
 HANG_BOOK_T = -1.25                             # rad: right hip (-X) prayer book
@@ -406,12 +408,13 @@ CENSER_H, CENSER_R = 0.072, 0.018               # m: silver censer height and ra
 CENSER_RING_UP = 0.0115                         # m above the censer origin where its short chain hooks on
 
 # Waist cord: white-and-silver twisted cord knotted over the belt at the left front, two tails with a tassel each
-CORD_T = 0.64                                   # rad: knot angle on the belt (left front, just outside the stole)
+CORD_X = 0.084                                  # m: knot centre across the front (over the left stole, clear of the side slit)
 CORD_R = 0.0040                                 # m: cord radius (8 mm thick)
 CORD_SIDES = 6                                  # sides of the cord tube (half white, half silver: a spiral)
 CORD_STEP = 0.010                               # m: station spacing along a tail
 CORD_START_DROP = 0.006                         # m under the belt middle where the tails leave the knot
-CORD_TAILS = ((0.58, 0.800), (0.74, 0.760))     # (angle, z of the tassel head): the tassels end at mid-thigh
+CORD_TAILS = ((0.078, 0.800), (0.092, 0.762))   # (x across the front, z of the tassel head): the tassels end at mid-thigh, over the stole
+CORD_STOLE_LIFT = STOLE_SKIRT_GAP + STOLE_THICK + 0.001   # m: the cord lies over the stole's face, not over the bare skirt
 CORD_KNOT = (0.026, 0.020, 0.015)               # m (along the belt, across, out) of the knot
 CORD_KNOT_BANDS = (0.30, 0.62)                  # height fractions of the two silver bands round the knot
 CORD_KNOT_BAND_H = 0.0030                       # m: silver band height
@@ -448,6 +451,7 @@ SKIRT_THICK = 0.0028                            # m: skirt cloth thickness (>= 2
 SKIRT_HIP_FLAT = (1.28, 0.30, 0.30)            # rad: (|t| centre, flat half width, blend) where folds fade so pouch/scroll/book/censer lie flat on the skirt
 SKIRT_YOKE_EASE = 0.0030                        # m: yoke over the skin (not in the chest's hang map) that the skirt rides on
 SKIRT_CONTACT = 0.0010                          # m: what hangs at the hip rests this far over the skirt cloth
+SKIRT_PROBE_R = 0.60                            # m: the ray that finds the built skirt cloth starts this far from the hips' axis
 SKIRT_HEM_WAVES = 8                             # gentle hem waves around circumference
 SKIRT_HEM_WAVE_AMP = 0.0055                     # m: +-5.5 mm skirt hem wave amplitude
 HEM_BAND_H = 0.026                              # m: height of silver embroidered ribbon sewn at skirt hem
@@ -465,7 +469,7 @@ SLIT_RIM_OUT_SINK = -0.0004                     # m: outer edge tucked into skir
 SIT_CHEST = dict(lap_clear=0.010, stole_lift=0.004, knee_r=0.026, knee_hang_clear=0.022,
                  knee_max_fwd=0.028, seat_clear=0.012, hang_clear=0.010, book_clear=0.012,
                  smooth_rounds=6)
-SIT_SKIRT = dict(thigh_x=0.083, lap_clear=0.007, smooth_rounds=6)
+SIT_SKIRT = dict(thigh_x=0.083, lap_clear=0.007, smooth_rounds=6, top_band=0.012)
 
 # Boots (fixed brown leather knee boots with darker leather cuff & sole, silver knee band, no gold, no chrome)
 BOOT = dict(z0=0.150, z1=0.478, cuff=0.420, heel=-0.0220, back=0.050, arch=-0.0020)
@@ -754,6 +758,11 @@ def self_check():
     A = np.broadcast_to(np.eye(3), (5, 3, 3)).copy()
     b = np.arange(15.0).reshape(5, 3)
     assert np.allclose(np.linalg.solve(A, b[..., None])[..., 0], b)
+    # Brief dimensions: stole 6 to 7 cm wide ending at mid-thigh, cord 8 mm thick with its tassels ending at mid-thigh, hangings centred on a hip
+    assert 0.060 <= STOLE_W <= 0.070 and STOLE_BOT_Z < BELT["z"], STOLE_W
+    assert abs(2.0 * CORD_R - 0.008) < 1e-6 and all(0.70 < z < 0.85 for _, z in CORD_TAILS), CORD_TAILS
+    assert POUCH_T < 0.0 < SCROLL_T and HANG_BOOK_T < 0.0 < HANG_CENSER_T
+    assert SKIRT_PROBE_R > 0.5, SKIRT_PROBE_R
     print("SELF-CHECK OK: tablas, 8 SHEET_SEEDS y rombo analítico verificados.")
 
 
@@ -867,9 +876,8 @@ def mats(_set=None):
     for m in [m_linen, m_silk, m_silver_trim, glove_silk] + dyed + facings:
         adornos.wrinkle(m)
 
-    sil_lin = _srgb_to_lin(p["silver_trim"])
-    sil_hi_lin = _srgb_to_lin(p["silver"])
-    sil_dk_lin = _srgb_to_lin(p["silver_dark"])
+    thr_lin = _srgb_to_lin(p["silver_thread"])
+    thr_dk_lin = _srgb_to_lin(p["silver_thread_dark"])
 
     # 2K silver-embroidered hem ribbons: white linen finish with silver thread, one per colour slot
     hem_mats = []
@@ -879,15 +887,15 @@ def mats(_set=None):
         if not all(os.path.exists(x) for x in out.values()) or "bordar" in sys.argv:
             cv = gr.Cloth2K(gr.maps_of(m_linen), 4.8, wh_cv, hh_cv)
             for y_b in (0.004, hh_cv - 0.004, hh_cv - 0.008):
-                cv.leaf([(0.0, y_b), (wh_cv, y_b)], lambda t: 0.0010, sil_hi_lin, wrap=wh_cv)
+                cv.leaf([(0.0, y_b), (wh_cv, y_b)], lambda t: 0.0010, thr_lin, wrap=wh_cv)
             step = 0.030
             n_rep = int(round(wh_cv / step))
             ym = hh_cv * 0.45
             for i in range(n_rep):
                 x0 = (i + 0.5) * step
                 pts = [(x0 - 0.011, ym), (x0, ym + 0.006), (x0 + 0.011, ym), (x0, ym - 0.006), (x0 - 0.011, ym)]
-                cv.leaf(pts, lambda t: 0.0008, sil_lin, wrap=wh_cv)
-                cv.leaf([(x0, ym - 0.0022), (x0, ym + 0.0022)], lambda t: 0.0014, sil_hi_lin, wrap=wh_cv)
+                cv.leaf(pts, lambda t: 0.0008, thr_lin, wrap=wh_cv)
+                cv.leaf([(x0, ym - 0.0022), (x0, ym + 0.0022)], lambda t: 0.0014, thr_lin, wrap=wh_cv)
             cv.save(out)
         hem_mats.append(pp.pbr_mat(pre + "cenefa_" + cname,
                                    dict(maps=out, rep=1.0, nor=1.5, metal=0.0, emit=0.0, col=p["linen"]),
@@ -905,44 +913,44 @@ def mats(_set=None):
     def draw_stole(cv):
         ws, hs = STOLE_CANVAS
         for bx in (0.0022, ws - 0.0022):
-            cv.leaf([(bx, 0.0), (bx, hs)], lambda t: 0.0008, sil_hi_lin)
+            cv.leaf([(bx, 0.0), (bx, hs)], lambda t: 0.0008, thr_lin)
         for yb in (0.011, 0.016, 0.1075, 0.1125):
-            cv.leaf([(0.004, yb), (ws - 0.004, yb)], lambda t: 0.0007, sil_hi_lin)
-        draw_seven_lamps(cv, 0.5 * ws, STOLE_EMBLEM_CY, STOLE_EMBLEM_SIZE, sil_hi_lin, sil_dk_lin)
+            cv.leaf([(0.004, yb), (ws - 0.004, yb)], lambda t: 0.0007, thr_lin)
+        draw_seven_lamps(cv, 0.5 * ws, STOLE_EMBLEM_CY, STOLE_EMBLEM_SIZE, thr_lin, thr_dk_lin)
 
     def draw_border(cv):
         wb, hb = MOZZETTA_BORDER_CANVAS
         for yb in (0.0022, hb - 0.0022):
-            cv.leaf([(0.0, yb), (wb, yb)], lambda t: 0.00055, sil_hi_lin, wrap=wb)
+            cv.leaf([(0.0, yb), (wb, yb)], lambda t: 0.00055, thr_lin, wrap=wb)
         ym, per = 0.5 * hb, MOZZETTA_BORDER_PERIOD
         for i in range(int(round(wb / per))):
             x0 = (i + 0.5) * per
             cv.leaf([(x0 - 0.0105, ym - 0.0020), (x0 - 0.0035, ym + 0.0042), (x0 + 0.0010, ym + 0.0010)],
-                    lambda t: 0.0022 * math.sin(math.pi * min(1.0, 0.1 + 0.9 * t)), sil_lin, wrap=wb)
-            cv.leaf([(x0 - 0.0105, ym - 0.0020), (x0 + 0.0010, ym + 0.0010)], lambda t: 0.00035, sil_hi_lin, wrap=wb)
+                    lambda t: 0.0022 * math.sin(math.pi * min(1.0, 0.1 + 0.9 * t)), thr_lin, wrap=wb)
+            cv.leaf([(x0 - 0.0105, ym - 0.0020), (x0 + 0.0010, ym + 0.0010)], lambda t: 0.00035, thr_lin, wrap=wb)
             cv.leaf([(x0 + 0.0105, ym - 0.0020), (x0 + 0.0035, ym + 0.0042), (x0 - 0.0010, ym + 0.0010)],
-                    lambda t: 0.0022 * math.sin(math.pi * min(1.0, 0.1 + 0.9 * t)), sil_lin, wrap=wb)
-            draw_flame_2d(cv, x0, ym - 0.0030, 0.0125, 0.0, sil_hi_lin)
+                    lambda t: 0.0022 * math.sin(math.pi * min(1.0, 0.1 + 0.9 * t)), thr_lin, wrap=wb)
+            draw_flame_2d(cv, x0, ym - 0.0030, 0.0125, 0.0, thr_lin)
 
     def draw_badge(cv):
         cx = cy = 0.5 * MOZZETTA_BADGE_CANVAS
-        circle(cv, cx, cy, MOZZETTA_BADGE_R - 0.0028, 0.0009, sil_hi_lin)
-        circle(cv, cx, cy, MOZZETTA_BADGE_R - 0.0070, 0.0005, sil_dk_lin)
-        draw_seven_lamps(cv, cx, cy + 0.003, 0.074, sil_hi_lin, sil_dk_lin)
+        circle(cv, cx, cy, MOZZETTA_BADGE_R - 0.0028, 0.0009, thr_lin)
+        circle(cv, cx, cy, MOZZETTA_BADGE_R - 0.0070, 0.0005, thr_dk_lin)
+        draw_seven_lamps(cv, cx, cy + 0.003, 0.074, thr_lin, thr_dk_lin)
 
     def draw_band(cv):
         wd, hd = DRESS_BAND_CANVAS
         cx, per = 0.5 * wd, DRESS_BAND_PERIOD
         for bx in (0.0022, wd - 0.0022):
-            cv.leaf([(bx, 0.0), (bx, hd)], lambda t: 0.0007, sil_hi_lin)
-        cv.leaf([(cx, 0.0), (cx, hd)], lambda t: 0.00075, sil_hi_lin)
+            cv.leaf([(bx, 0.0), (bx, hd)], lambda t: 0.0007, thr_lin)
+        cv.leaf([(cx, 0.0), (cx, hd)], lambda t: 0.00075, thr_lin)
         for i in range(int(round(hd / per))):
             y0 = (i + 0.5) * per
             for sx in (-1.0, 1.0):
                 cv.leaf([(cx + sx * 0.0015, y0 - 0.006), (cx + sx * 0.0125, y0 + 0.0020), (cx + sx * 0.0200, y0 + 0.0100)],
-                        lambda t: 0.0044 * math.sin(math.pi * min(1.0, 0.08 + 0.92 * t)), sil_lin)
-                cv.leaf([(cx + sx * 0.0015, y0 - 0.006), (cx + sx * 0.0200, y0 + 0.0100)], lambda t: 0.00030, sil_hi_lin)
-            circle(cv, cx, y0 + 0.0125, 0.0022, 0.0008, sil_hi_lin)
+                        lambda t: 0.0044 * math.sin(math.pi * min(1.0, 0.08 + 0.92 * t)), thr_lin)
+                cv.leaf([(cx + sx * 0.0015, y0 - 0.006), (cx + sx * 0.0200, y0 + 0.0100)], lambda t: 0.00030, thr_lin)
+            circle(cv, cx, y0 + 0.0125, 0.0022, 0.0008, thr_lin)
 
     em_stole = embroidered("estola_emblema", STOLE_CANVAS, draw_stole)
     m_moz_border = embroidered("muceta_cenefa", MOZZETTA_BORDER_CANVAS, draw_border)
@@ -1419,6 +1427,7 @@ class BackDiamondBodiceLayer:
         self.base_skin = None
 
     def shape(self, P, NP):
+        self.shaped = P
         if P is self.skin.P0 and self.base is not None:
             if self.closed_ref.base is not None:
                 self.closed_ref.last = self.closed_ref.base[:2]
@@ -2671,8 +2680,31 @@ def skirt_extra(t, drop, edge_fade=1.0, crest=False):
             + SKIRT_FOLD_AMP * float(sst(0.025, 0.18, drop)) * edge_fade * fold * flat)
 
 
+SKIRT_SURFACE = {"bvh": None}                   # BVH of the built skirt cloth: the legs are built first so hangings rest on it, not on its estimate
+
+
+def set_skirt_surface(legs_ob):
+    """Remember the skirt cloth of the built legs piece (rest shape) for skirt_r."""
+    me = legs_ob.data
+    part = np.zeros(len(me.vertices), dtype=np.float32)
+    me.attributes["parte"].data.foreach_get("value", part)
+    is_skirt = np.round(part).astype(int) == PART_ID["skirt"]
+    V = np.array([v.co for v in me.vertices])
+    me.calc_loop_triangles()
+    tris = [tuple(t.vertices) for t in me.loop_triangles if is_skirt[list(t.vertices)].all()]
+    SKIRT_SURFACE["bvh"] = BVHTree.FromPolygons([tuple(p) for p in V], tris)
+
+
 def skirt_r(hm, t, z, crest=False):
-    """Radius of the skirt surface round the hips' axis at angle t (0 front, + her left) and height z, from the chest's hull map."""
+    """Radius of the skirt surface round the hips' axis at angle t (0 front, + her left) and height z: the built cloth when the legs
+    exist, else the estimate from the chest's hull map."""
+    bvh = SKIRT_SURFACE["bvh"]
+    if bvh is not None:
+        ax = hm[0]
+        d = np.array((math.sin(t), -math.cos(t)))
+        hit = bvh.ray_cast(Vector((ax[0] + SKIRT_PROBE_R * d[0], ax[1] + SKIRT_PROBE_R * d[1], z)), Vector((-d[0], -d[1], 0.0)), SKIRT_PROBE_R)
+        if hit[0] is not None:
+            return float(math.hypot(hit[0].x - ax[0], hit[0].y - ax[1]))
     return radius(hm, t, z) + SKIRT_YOKE_EASE + skirt_extra(t, max(0.0, SKIRT_TOP - z), crest=crest)
 
 
@@ -3110,12 +3142,13 @@ def _cone_frame(d_r, tilt):
 def _medicine_pouch_solid(w, h, d):
     """Rounded brown leather medicine pouch with dark flap, silver clasp, and green herb sprig."""
     parts = []
+    flat_back = lambda w_, d_, r_: rrect(w_, d_, r_) + np.array((0.0, 0.5 * (d - d_)))      # noqa: E731  every section keeps its back at z = 0
     secs = [
-        (0.006, rrect(w * 0.84, d * 0.78, 0.004)),
-        (0.0, rrect(w * 0.96, d * 0.94, 0.005)),
-        (-0.55 * h, rrect(w, d, 0.006)),
-        (-0.88 * h, rrect(w * 0.92, d * 0.88, 0.006)),
-        (-h, rrect(w * 0.58, d * 0.56, 0.004)),
+        (0.006, flat_back(w * 0.84, d * 0.78, 0.004)),
+        (0.0, flat_back(w * 0.96, d * 0.94, 0.005)),
+        (-0.55 * h, flat_back(w, d, 0.006)),
+        (-0.88 * h, flat_back(w * 0.92, d * 0.88, 0.006)),
+        (-h, flat_back(w * 0.58, d * 0.56, 0.004)),
     ]
     parts.append(shift(stack(secs, LEA, 1), (0.0, 0.0, 0.5 * d)))
     flap_secs = [
@@ -3141,7 +3174,9 @@ def _medicine_pouch_solid(w, h, d):
         R_t = np.array([[ct, -st, 0], [st, ct, 0], [0, 0, 1.0]])
         sp.append((lv @ R_t.T + np.array((lx, ly, 0.48 * d + 0.002 * k)), lf))
     parts += sp
-    return join(parts), pouch_end
+    V, F = join(parts)
+    V[:, 2] -= V[:, 0] ** 2 / (2.0 * POUCH_BEND_R)
+    return (V, F), pouch_end
 
 
 def _scroll_case_solid():
@@ -3251,7 +3286,15 @@ def _belt_attach(bvh_belt, ax2, t_ang):
     return (np.array(loc), unit(np.array(n_c))) if loc is not None else (np.array((ax2[0], ax2[1], BELT["z"])) + d * 0.14, d)
 
 
-def waist_cord(car_dec, car_hang, belt_idx, ts_b, hm, skin, Wh):
+def _skirt_t_at_x(hm, x, z, rounds=3):
+    """Angle on the skirt (0 front, + her left) where its surface at height z is x across."""
+    t = math.asin(min(x / 0.20, 0.99))
+    for _ in range(rounds):
+        t = math.asin(min(x / skirt_r(hm, t, z), 0.99))
+    return t
+
+
+def waist_cord(car_dec, car_hang, belt_idx, pts_b, hm, skin, Wh):
     """White-and-silver twisted cord knotted over the belt at the left front; two tails with a tassel each (the first with a silver
     bead) hang over the skirt to mid-thigh and lie on the thigh when she sits."""
     kd, kc, kh = CORD_KNOT
@@ -3261,16 +3304,17 @@ def waist_cord(car_dec, car_hang, belt_idx, ts_b, hm, skin, Wh):
     for h_b in CORD_KNOT_BANDS:
         f = float(np.interp(h_b, [p[0] for p in prof], [p[1] for p in prof])) * 1.05
         knot.append(stack([(kh * h_b, ring(f)), (kh * h_b + CORD_KNOT_BAND_H, ring(f))], SILVER_TRIM))
-    car_dec.add_curve_solid(belt_idx, int(np.argmin(np.abs(ts_b - CORD_T))), join(knot), BELT["t"] + 0.0004, Wh, "cord")
+    car_dec.add_curve_solid(belt_idx, int(np.argmin(np.where(pts_b[:, 1] < hm[0][1], np.abs(pts_b[:, 0] - CORD_X), np.inf))), join(knot), BELT["t"] + STOLE_BELT_GAP + STOLE_THICK + 0.0004, Wh, "cord")
 
     z_belt_top = BELT["z"] + 0.004
     z0 = BELT["z"] - CORD_START_DROP
     free_of = lambda V: sst(0.03, 0.22, z_belt_top - V[:, 2])               # noqa: E731
-    for n_tail, (t_end, z_end) in enumerate(CORD_TAILS):
+    for n_tail, (x_end, z_end) in enumerate(CORD_TAILS):
+        t_end = _skirt_t_at_x(hm, x_end, z_end)
         v_len = max(int(round((z0 - z_end) / CORD_STEP)), 4)
         v_s = np.linspace(0.0, 1.0, v_len + 1)
         zs_t = lerp(z0, z_end, v_s)
-        ts_t = lerp(CORD_T, t_end, v_s)
+        ts_t = np.array([_skirt_t_at_x(hm, x, z) for x, z in zip(lerp(CORD_X, x_end, v_s), zs_t)])
         rad = np.full(len(zs_t), CORD_R)
         bead = np.zeros(len(zs_t), bool)
         if n_tail == 0:
@@ -3283,7 +3327,7 @@ def waist_cord(car_dec, car_hang, belt_idx, ts_b, hm, skin, Wh):
         ts_t = np.concatenate([ts_t, np.full(3, t_end)])
         rad = np.concatenate([rad, CORD_TASSEL_HEAD_R * np.array((0.8, 1.0, 0.55))])
         bead = np.concatenate([bead, np.zeros(3, bool)])
-        P = np.array([_skirt_point(hm, t, z, CORD_R, crest=True) for t, z in zip(ts_t, zs_t)])
+        P = np.array([_skirt_point(hm, t, z, CORD_R + CORD_STOLE_LIFT, crest=True) for t, z in zip(ts_t, zs_t)])
         r_of = lambda v, rad=rad: float(np.interp(v, np.linspace(0.0, 1.0, len(rad)), rad))      # noqa: E731
         V, F, out = gr.tube(P, r_of, CORD_SIDES, cap=False)
         F_mat = []
@@ -3348,7 +3392,7 @@ def waist_belt_and_carry(car_dec, car_hang, hm, skin, C, bodice, cfg):
     carry_mode = cfg["carry"]
     if not hasattr(car_hang, "part_ranges"):
         car_hang.part_ranges = []
-    waist_cord(car_dec, car_hang, belt_idx, ts_b, hm, skin, Wh)
+    waist_cord(car_dec, car_hang, belt_idx, pts_b, hm, skin, Wh)
     if carry_mode == "pouch_scroll":
         # Medicine pouch at the right hip (-X): two belt-loop straps, its back lying on the skirt
         pw, ph, pd = POUCH_SIZE
@@ -4019,7 +4063,7 @@ def feet(C, body, rig, skin, keys):
 
 # ------------------------------------------------------------------ finalization, bust clearance & seated pose key
 
-def sit_drape(ob, body, rig, skin):
+def sit_drape(ob, body, rig, skin, hipf):
     """Key 'Sentada' on legs: skirt hangs smoothly on seated thighs, slit rims & hem band follow flush."""
     me = ob.data
     ca = me.color_attributes.get(at.FREE_ATTR)
@@ -4033,7 +4077,10 @@ def sit_drape(ob, body, rig, skin):
         for g in v.groups:
             W[v.index, g.group] = g.weight
     V = pose_v(V0, W, M)
+    hip_h = np.mean([np.array(rig.pose.bones[s + "UpperLeg"].head) for s in ("Left", "Right")], 0)
+    knee_h = np.mean([np.array(rig.pose.bones[s + "LowerLeg"].head) for s in ("Left", "Right")], 0)
     pg.reset_pose(rig)
+    V_pre = V.copy()
 
     part_arr = np.zeros(len(V0), dtype=int)
     if "parte" in me.attributes:
@@ -4047,11 +4094,26 @@ def sit_drape(ob, body, rig, skin):
     legs_ = skin.T[(skin.wleg[skin.T] > 0.5).all(1)]
     bvh = BVHTree.FromPolygons([tuple(p) for p in P], [tuple(t) for t in legs_])
     D = np.zeros(len(V))
-    on = is_skirt & (free > 0.02) & (V[:, 2] > P[legs_.ravel(), 2].max() - 0.30) & (V0[:, 1] < 0.03)
+    front = is_skirt & (V0[:, 1] < 0.03)
+    on = front & (free > 0.02) & (V[:, 2] > P[legs_.ravel(), 2].max() - 0.30)
 
     def lap(x, y):
         hit = bvh.ray_cast(Vector((x, y, 1.5)), Vector((0, 0, -1)))
         return hit[0].z if hit[0] is not None else -9.0
+
+    # The front centre columns hang from the hips (they do not follow either thigh): lay them along the thigh onto the lap
+    u_th = unit(knee_h - hip_h)
+    tops = np.flatnonzero(front & (V0[:, 2] > SKIRT_TOP - SIT_SKIRT["top_band"]))
+    ang0 = np.abs(np.arctan2(V0[:, 0], -(V0[:, 1] + hipf)))
+    w_c = 1.0 - sst(0.0, cj.CENTRE, ang0)
+    for i in np.flatnonzero(front & (w_c > 1e-3) & (V0[:, 2] <= SKIRT_TOP - SIT_SKIRT["top_band"])):
+        j = tops[int(np.argmin(np.abs(V0[tops, 0] - V0[i, 0]) + 0.5 * np.abs(V0[tops, 1] - V0[i, 1])))]
+        s = max(float(V0[j, 2] - V0[i, 2]), 0.0)
+        tgt = V_pre[j] + u_th * s
+        mid = lap(math.copysign(SIT_SKIRT["thigh_x"], tgt[0]), tgt[1])
+        if mid > 0.0:
+            tgt[2] = max(lap(tgt[0], tgt[1]), mid - 0.020) + SIT_SKIRT["lap_clear"]
+        V[i] = lerp(V[i], tgt, float(w_c[i]))
 
     for i in np.where(on)[0]:
         x, y, z = V[i]
@@ -4072,21 +4134,21 @@ def sit_drape(ob, body, rig, skin):
     V_new = V.copy()
     V_new[:, 2] += D
 
-    # Keep slit rims and embroidered hem band riding flush on the draped skirt
+    # Keep slit rims, hem band and front band riding flush on the draped skirt
     if is_rider.any() and is_skirt.any():
         me.calc_loop_triangles()
         sk_tris = np.array([t.vertices[:] for t in me.loop_triangles if is_skirt[t.vertices].all()], int)
         if len(sk_tris):
             bvh_sk0 = BVHTree.FromPolygons([tuple(p) for p in V0], [tuple(t) for t in sk_tris])
-            D_vec = V_new - V
+            D_vec = V_new - V_pre
             for vi in np.flatnonzero(is_rider):
                 loc, _, fi, _ = bvh_sk0.find_nearest(Vector(V0[vi]))
                 if loc is not None:
                     tr = sk_tris[fi]
                     bar = bf.bary_of(V0, tr, np.array(loc))
-                    V_new[vi] = V[vi] + (D_vec[tr] * bar[:, None]).sum(0)
+                    V_new[vi] = V_pre[vi] + (D_vec[tr] * bar[:, None]).sum(0)
 
-    D_tot = V_new - V
+    D_tot = V_new - V_pre
     if not me.shape_keys:
         ob.shape_key_add(name="Basis", from_mix=False)
     k = ob.shape_key_add(name="Sentada", from_mix=False)
@@ -4409,7 +4471,7 @@ def _enforce_mozzetta_clear(ob, rig, skin, body):
     pg.reset_pose(rig)
 
 
-def finalize_piece(s, ob, rig, skin, body, dense=False, sit=True, legs_ob=None):
+def finalize_piece(s, ob, rig, skin, body, dense=False, sit=True, legs_ob=None, hipf=0.0):
     """Decimate layered surfaces (keeping custom geometry), drop loose bits, restore own UVs, mark sharp and drape Seated key."""
     if s == "arms":
         drop_glove_layer(ob)
@@ -4431,7 +4493,7 @@ def finalize_piece(s, ob, rig, skin, body, dense=False, sit=True, legs_ob=None):
     gr.own_uv(ob)
     ob.data.set_sharp_from_angle(angle=math.radians(42))
     if sit and s == "legs":
-        sit_drape(ob, body, rig, skin)
+        sit_drape(ob, body, rig, skin, hipf)
     elif sit and s == "chest":
         sit_drape_chest(ob, body, rig, skin, legs_ob=legs_ob)
 
@@ -4619,9 +4681,10 @@ def variants_sheet(semillas_list=None, px=600, body=None, rig=None, obs=None, wi
         cfg_l = variant_legs(sd)
         pg.reset_pose(rig)
         cl.set_keys([body], {})
+        lg = legs(C, body, rig, skin, keys, cfg_l)
+        set_skirt_surface(lg)
         ch = chest(C, body, rig, skin, keys, cfg_c)
         finalize_piece("chest", ch, rig, skin, body, sit=False)
-        lg = legs(C, body, rig, skin, keys, cfg_l)
         finalize_piece("legs", lg, rig, skin, body, sit=False)
         objs = [o for o in (gloves, boots, ch, lg) if o is not None]
         cl.set_keys([body] + objs, BODY[bkey])
@@ -4999,7 +5062,7 @@ def measure(body, rig, skin, obs, C):
             if not len(idx):
                 continue
             dists = np.array([bvh_ref.find_nearest(Vector(p))[3] for p in V_o[idx]]) * 1000.0
-            print("  GAP %-22s %6.2f %6.2f  contact(p25) %6.2f" % (pn, float(dists.max()), float(np.median(dists)), float(np.percentile(dists, 25))))
+            print("  GAP %-22s %6.2f %6.2f  contact(p25) %6.2f  closest %5.2f" % (pn, float(dists.max()), float(np.median(dists)), float(np.percentile(dists, 25)), float(dists.min())))
         sys.stdout.flush()
 
     cl.set_keys([body] + obs, {})
@@ -5035,14 +5098,15 @@ def _build_all(seed=0, keys_arg=None, dense=False):
     names = [k.name for k in body.data.shape_keys.key_blocks[1:]]
     keys = keys_arg if keys_arg is not None else [n for n in names if n.startswith("Bust_") and not n.startswith(cj.NO_KEYS) or n in ("Weight_Heavy", "Weight_Thin", "Hips_Wide")]
     cfg_c, cfg_l = variant_chest(seed), variant_legs(seed)
-    built = {
+    built = {"legs": legs(C, body, rig, skin, keys, cfg_l)}
+    set_skirt_surface(built["legs"])
+    built.update({
         "chest": chest(C, body, rig, skin, keys, cfg_c),
         "arms": arms(C, body, rig, skin, keys),
-        "legs": legs(C, body, rig, skin, keys, cfg_l),
         "feet": feet(C, body, rig, skin, keys),
-    }
+    })
     for s in ("legs", "arms", "feet", "chest"):
-        finalize_piece(s, built[s], rig, skin, body, dense=dense, sit=(s in ("legs", "chest")), legs_ob=built.get("legs"))
+        finalize_piece(s, built[s], rig, skin, body, dense=dense, sit=(s in ("legs", "chest")), legs_ob=built.get("legs"), hipf=C.M["hipf"])
     return built
 
 
@@ -5156,15 +5220,33 @@ def main(args):
         "legs": lambda: legs(C, body, rig, skin, keys, cfg_l),
         "feet": lambda: feet(C, body, rig, skin, keys),
     }
-    for s in ("chest", "arms", "legs", "feet"):
-        if s in only:
+    for s in ("legs", "chest", "arms", "feet"):
+        if s in only or (s == "legs" and "chest" in only):
             built[s] = builders[s]()
+            if s == "legs":
+                set_skirt_surface(built[s])
             sys.stdout.flush()
     for s in ("legs", "arms", "feet", "chest"):
         if s in built:
-            finalize_piece(s, built[s], rig, skin, body, dense=("denso" in args), sit=(s in ("legs", "chest")), legs_ob=built.get("legs"))
+            finalize_piece(s, built[s], rig, skin, body, dense=("denso" in args), sit=(s in ("legs", "chest")), legs_ob=built.get("legs"), hipf=C.M["hipf"])
     obs = [built[s] for s in SLOTS if s in built]
     tot = 0
     for o in obs:
         o.data.calc_loop_triangles()
- 
+        tot += len(o.data.loop_triangles)
+        print("FINAL %s: %d triangulos, %d vertices" % (o.name, len(o.data.loop_triangles), len(o.data.vertices)))
+    print("JUEGO peregrino: %d triangulos" % tot)
+    sys.stdout.flush()
+    if len(only) == len(SLOTS) and seed == 0:
+        bpy.ops.wm.save_as_mainfile(filepath=KIT)
+    if "medir" in args:
+        gu.gaps(body, rig, skin, obs)
+        measure(body, rig, skin, obs, C)
+    if "nosheet" not in args:
+        shots(body, rig, obs, which, px, semillas=semillas)
+    if "export" in args and len(only) == len(SLOTS):
+        export(built, seed)
+
+
+if __name__ == "__main__":
+    main(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else [])

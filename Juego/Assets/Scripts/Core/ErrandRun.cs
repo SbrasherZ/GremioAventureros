@@ -296,6 +296,10 @@ namespace AdventurersGuild.Core
         readonly List<ErrandSite> sites = new List<ErrandSite>();
         readonly Dictionary<string, int> extraGathered = new Dictionary<string, int>(StringComparer.Ordinal);
         readonly Dictionary<string, int> spent = new Dictionary<string, int>(StringComparer.Ordinal);
+        // Base loot (ForestLoot): runtime only, never saved; it adds to GatheredUnits but never to goal progress.
+        readonly List<LootNode> loot = new List<LootNode>();
+        readonly Dictionary<string, int> lootGathered = new Dictionary<string, int>(StringComparer.Ordinal);
+        readonly int seed;
         readonly int[] done;
         readonly ErrandSuspect culpritSuspect;
         bool accused;
@@ -304,6 +308,9 @@ namespace AdventurersGuild.Core
         public ForestMap Map { get; }
         public IReadOnlyList<ErrandPickup> Pickups => pickups;
         public IReadOnlyList<ErrandSite> Sites => sites;
+        public IReadOnlyList<LootNode> Loot => loot;
+        // Copper found loose or in containers; settled on top of the errand pay.
+        public int LootCopper { get; private set; }
         public (int X, int Z)? PenCell { get; }
         public string Culprit => culpritSuspect?.Id;
         public bool HasAccused => accused;
@@ -371,6 +378,7 @@ namespace AdventurersGuild.Core
         {
             Errand = errand ?? throw new ArgumentNullException(nameof(errand));
             Map = map ?? throw new ArgumentNullException(nameof(map));
+            this.seed = seed;
             int goalCount = errand.Goals?.Count ?? 0;
             done = new int[goalCount];
             if (errand.Suspects != null && errand.Suspects.Count > 0)
@@ -724,6 +732,30 @@ namespace AdventurersGuild.Core
             return true;
         }
 
+        // Spreads the base loot over the map from the run's seed (once; later calls keep the first spread).
+        public IReadOnlyList<LootNode> PlaceLoot(NarrativeData story)
+        {
+            if (loot.Count == 0) loot.AddRange(ForestLoot.Place(Map, Errand.Rank, seed, story));
+            return loot;
+        }
+
+        // Takes, breaks or opens one loot node: its contents go to the gathered items and its copper to LootCopper.
+        // Returns the node the first time, null after that or for a bad index.
+        public LootNode OpenLoot(int index)
+        {
+            if (index < 0 || index >= loot.Count || loot[index].Opened) return null;
+            var node = loot[index];
+            node.Opened = true;
+            for (int i = 0; i < node.Contents.Count; i++)
+            {
+                var (id, units) = node.Contents[i];
+                if (string.IsNullOrEmpty(id) || units <= 0) continue;
+                lootGathered[id] = (lootGathered.TryGetValue(id, out int had) ? had : 0) + units;
+            }
+            LootCopper += Math.Max(0, node.Copper);
+            return node;
+        }
+
         public ErrandOutcome Evaluate(bool groupFell, bool expired) => ErrandRules.Evaluate(Errand, done, groupFell, expired);
 
         // Sums units gathered per item id across all taken pickups and extra gathered resources.
@@ -741,6 +773,8 @@ namespace AdventurersGuild.Core
                 if (string.IsNullOrEmpty(pair.Key) || pair.Value <= 0) continue;
                 totals[pair.Key] = (totals.TryGetValue(pair.Key, out int had) ? had : 0) + pair.Value;
             }
+            foreach (var pair in lootGathered)
+                totals[pair.Key] = (totals.TryGetValue(pair.Key, out int had) ? had : 0) + pair.Value;
             return totals;
         }
 
