@@ -169,9 +169,14 @@ public class WildlifeOutingTests
         var dir = top ? new Vector3(0.2f, 1.6f, -0.6f) : new Vector3(0.6f, 0.45f, -1f);
         if (viewFrom.HasValue) dir = new Vector3(viewFrom.Value.x - look.x, 0f, viewFrom.Value.z - look.z).normalized * 2.2f + Vector3.up * 0.9f;
         var from = look + dir.normalized * distance;
+        CaptureCameraToLog(name, from, look, 50f);
+    }
+
+    static void CaptureCameraToLog(string name, Vector3 from, Vector3 look, float fov)
+    {
         var cam = new GameObject("QA camera").AddComponent<Camera>();
         cam.enabled = false;
-        cam.fieldOfView = 50f;
+        cam.fieldOfView = fov;
         cam.farClipPlane = 600f;
         cam.transform.SetPositionAndRotation(from, Quaternion.LookRotation(look - from));
         foreach (var field in Object.FindObjectsByType<GreeneryField>(FindObjectsSortMode.None)) field.Draw(cam);
@@ -550,5 +555,201 @@ public class WildlifeOutingTests
 
         string shotPath = Path.Combine(Application.dataPath, "..", "Logs", "caza_lobo.png");
         Assert.IsTrue(File.Exists(shotPath) && new FileInfo(shotPath).Length > 0, "caza_lobo.png must be saved to Juego/Logs");
+    }
+
+    static int FindDenSeed(string templateId, int startSeed, bool requireCampNearDen)
+    {
+        var lib = ArenaBootstrap.GetErrandLibrary();
+        var tpl = lib.FindTemplate(templateId);
+        Assert.IsNotNull(tpl, $"Template {templateId} not found");
+        var rank = tpl.Ranks[0];
+
+        for (int seed = startSeed; seed < startSeed + 120; seed++)
+        {
+            var errand = lib.Generate(templateId, rank, seed, new List<ErrandZone>());
+            if (errand == null) continue;
+            var errandMap = lib.FindMap(errand.Zone?.MapId ?? errand.MapId);
+            int terrainSeed = errand.Zone != null ? errand.Zone.Seed : errand.Seed;
+            bool meadow = string.Equals(errand.Biome, "meadow", System.StringComparison.OrdinalIgnoreCase);
+            var map = meadow
+                ? MeadowGenerator.Generate(errandMap?.Provides, terrainSeed)
+                : ForestGenerator.Generate(errandMap?.Provides, terrainSeed);
+            var dens = map.SpotsOf(ForestSpotKind.Den);
+            if (dens.Count == 0) continue;
+
+            if (requireCampNearDen)
+            {
+                var camps = map.SpotsOf(ForestSpotKind.Camp);
+                if (camps.Count == 0) continue;
+                var (dx, dz) = map.Nav.CellToWorld(dens[0].X, dens[0].Z);
+                var (cx, cz) = map.Nav.CellToWorld(camps[0].X, camps[0].Z);
+                float maxSq = ForestGameTuning.WolfDenMaxCampDistance * ForestGameTuning.WolfDenMaxCampDistance;
+                if ((cx - dx) * (cx - dx) + (cz - dz) * (cz - dz) > maxSq) continue;
+            }
+            return seed;
+        }
+        Assert.Fail($"No seed with a suitable wolf den found for {templateId} from {startSeed}");
+        return -1;
+    }
+
+    bool TryFindOpenPairNear(Vector3 anchor, float minDist, float maxDist, float pairGap, out Vector3 first, out Vector3 second)
+    {
+        var cave = Arena.Cave;
+        for (int z = 4; z < cave.Height - 4; z += 2)
+            for (int x = 4; x < cave.Width - 4; x += 2)
+            {
+                if (!cave.Walkable(x, z)) continue;
+                var (wx, wz) = cave.CellToWorld(x, z);
+                var a = Arena.OnGround(new Vector3(wx, 0f, wz));
+                float dAnchor = Flat(a, anchor);
+                if (dAnchor < minDist || dAnchor > maxDist || !OpenGround(a, 1.5f)) continue;
+                for (int i = 0; i < 8; i++)
+                {
+                    float ang = i * Mathf.PI / 4f;
+                    var b = Arena.OnGround(a + new Vector3(Mathf.Cos(ang) * pairGap, 0f, Mathf.Sin(ang) * pairGap));
+                    if (OpenGround(b, 1.5f) && Arena.HasClearLine(a, b) && Arena.HasClearSight(a, b))
+                    {
+                        first = a;
+                        second = b;
+                        return true;
+                    }
+                }
+            }
+        first = Vector3.zero;
+        second = Vector3.zero;
+        return false;
+    }
+
+    [UnityTest]
+    public IEnumerator WolfDen_WolvesRestAtDen()
+    {
+        int seed = FindDenSeed("huellas_bestia", 818, requireCampNearDen: true);
+        yield return BootTemplateOuting("huellas_bestia", seed, withCompanion: false);
+        Assert.IsTrue(Arena.DenWorldPos.HasValue, "forest outing must report DenWorldPos when map has a Den spot");
+        Vector3 denPos = Arena.DenWorldPos.Value;
+
+        var nearDenCampWolves = new List<ArenaEnemy>();
+        foreach (var e in Arena.Enemies)
+        {
+            if (!e || !e.Alive || e.Ally || e.Hunter || e.Spec == null || e.Spec.Species != Species.Wolf) continue;
+            if (!Arena.TryGetEnemySpotWorldForTest(e, out var spotWorld)) continue;
+            if (Flat(spotWorld, denPos) <= ForestGameTuning.WolfDenMaxCampDistance)
+                nearDenCampWolves.Add(e);
+        }
+
+        Assert.Greater(nearDenCampWolves.Count, 0, "expected at least one wolf spawned for a spot within 45 m of the den");
+        foreach (var wolf in nearDenCampWolves)
+        {
+            float dist = Flat(wolf.transform.position, denPos);
+            Assert.LessOrEqual(dist, 12f, $"wolf belonging to near-den spot must spawn within 12 m of den apron (was {dist:0.1} m)");
+        }
+    }
+
+    [UnityTest]
+    public IEnumerator HunterWolf_ReturnsToDenAfterEating()
+    {
+        int seed = FindDenSeed("rebano_acosado", 818, requireCampNearDen: false);
+        yield return BootTemplateOuting("rebano_acosado", seed, withCompanion: false);
+        Assert.IsTrue(Arena.DenWorldPos.HasValue, "meadow outing must report DenWorldPos");
+        Vector3 denPos = Arena.DenWorldPos.Value;
+
+        if (!TryFindOpenPairNear(denPos, 15f, 35f, 10f, out var wolfPos, out var sheepPos))
+            FindOpenPair(10f, out wolfPos, out sheepPos);
+        ClearAllEnemiesAndWildlife(wolfPos);
+        Player.PlaceAt(FarthestWalkableFrom(denPos), 0f);
+
+        var sheep = Arena.Spawn(new EnemySpec { Species = Species.WildSheep, Seed = 6401 }, sheepPos, yaw: 0f);
+        sheep.SetDormant(-1);
+        var wolf = Arena.Spawn(new EnemySpec { Species = Species.Wolf, Seed = 6402 }, wolfPos, yaw: 0f);
+        wolf.SetDormant(-1);
+        wolf.Hunter = true;
+
+        for (int i = 0; i < 30 && sheep.Alive; i++)
+            yield return WaitGameSeconds(0.5f, 2f, () => !sheep.Alive);
+        Assert.IsFalse(sheep.Alive, "hunter wolf must kill the wild sheep");
+
+        for (int i = 0; i < 20 && !wolf.IsHunterEatingForTest; i++)
+            yield return WaitGameSeconds(0.25f, 2f, () => wolf.IsHunterEatingForTest);
+        wolf.ForceHunterEatDoneForTest();
+
+        for (int i = 0; i < 40 && !(wolf.Dormant && Flat(wolf.transform.position, denPos) <= 4f); i++)
+            yield return WaitGameSeconds(1f, 4f, () => wolf.Dormant && Flat(wolf.transform.position, denPos) <= 4f);
+
+        Assert.IsTrue(wolf.Alive, "hunter wolf must stay alive");
+        Assert.IsTrue(wolf.Dormant, "hunter wolf must remain dormant after returning home");
+        Assert.LessOrEqual(Flat(wolf.transform.position, denPos), 4f,
+            "hunter wolf must reach within 4 m of den apron within 40 game seconds");
+    }
+
+    [UnityTest]
+    public IEnumerator Gallery_WolfDen()
+    {
+        int seed = FindDenSeed("huellas_bestia", 818, requireCampNearDen: true);
+        yield return BootTemplateOuting("huellas_bestia", seed, withCompanion: false);
+        Assert.IsTrue(Arena.DenWorldPos.HasValue);
+        Vector3 denPos = Arena.DenWorldPos.Value;
+
+        var denSpot = Arena.ForestMap.SpotsOf(ForestSpotKind.Den)[0];
+        ForestProp outcrop = default;
+        bool foundOutcrop = false;
+        for (int i = 0; i < Arena.ForestMap.Props.Count; i++)
+        {
+            var p = Arena.ForestMap.Props[i];
+            if (p.Kind != ForestPropKind.CaveOutcrop) continue;
+            var door = SiteCatalog.DoorCell(p);
+            if (Mathf.Abs(door.X - denSpot.X) + Mathf.Abs(door.Z - denSpot.Z) <= 2)
+            {
+                outcrop = p;
+                foundOutcrop = true;
+                break;
+            }
+        }
+        Assert.IsTrue(foundOutcrop, "den map must include CaveOutcrop prop");
+
+        var forward = Quaternion.Euler(0f, outcrop.Turn, 0f) * Vector3.forward;
+        var right = Quaternion.Euler(0f, outcrop.Turn, 0f) * Vector3.right;
+        var (ocx, ocz) = Arena.Cave.CellToWorld(outcrop.X, outcrop.Z);
+        Vector3 outcropWorld = Arena.OnGround(new Vector3(ocx, 0f, ocz));
+
+        Player.transform.position = FarthestWalkableFrom(denPos);
+
+        // Reuse two wolves near the apron if spawned there, or place two by hand if fewer than two are nearby.
+        var denWolves = new List<ArenaEnemy>();
+        foreach (var e in Arena.Enemies)
+        {
+            if (e && e.Alive && !e.Ally && e.Spec != null && e.Spec.Species == Species.Wolf && Flat(e.transform.position, denPos) <= 12f)
+                denWolves.Add(e);
+        }
+        while (denWolves.Count < 2)
+        {
+            float sign = denWolves.Count == 0 ? -1f : 1f;
+            var spawnAt = Arena.Clamp(Arena.OnGround(denPos + right * (sign * 1.4f) + forward * 0.9f), 0.6f);
+            var w = Arena.Spawn(new EnemySpec { Species = Species.Wolf, Seed = 7101 + denWolves.Count }, spawnAt, yaw: 0f);
+            w.SetDormant(-1);
+            denWolves.Add(w);
+        }
+
+        Vector3[] restOffsets = { right * -1.45f + forward * 0.65f, right * 1.45f + forward * 1.05f };
+        for (int i = 0; i < 2; i++)
+        {
+            var pos = Arena.Clamp(Arena.OnGround(denPos + restOffsets[i]), 0.6f);
+            denWolves[i].transform.position = pos;
+        }
+
+        yield return WaitGameSeconds(1.2f, 1f);
+        for (int i = 0; i < 2; i++)
+        {
+            denWolves[i].enabled = false;
+            var faceTo = denWolves[i].transform.position + forward + (i == 0 ? right : -right) * 0.5f;
+            denWolves[i].Body.Pose(null, EnemyState.Engage, 0f, 0f, faceTo);
+        }
+
+        Vector3 camXZ = Arena.OnGround(denPos + forward * 6.8f + right * 1.8f);
+        Vector3 from = camXZ + Vector3.up * 1.65f;
+        Vector3 lookAt = Vector3.Lerp(denPos, outcropWorld, 0.45f) + Vector3.up * 0.85f;
+        CaptureCameraToLog("caza_cueva", from, lookAt, 55f);
+
+        string shotPath = Path.Combine(Application.dataPath, "..", "Logs", "caza_cueva.png");
+        Assert.IsTrue(File.Exists(shotPath) && new FileInfo(shotPath).Length > 0, "caza_cueva.png must be saved to Juego/Logs");
     }
 }

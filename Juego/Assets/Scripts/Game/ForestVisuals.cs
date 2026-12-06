@@ -28,6 +28,8 @@ public static class ForestGameTuning
     public const float EnemySpawnSpreadFallbackMin = 0.2f;
     public const float EnemyFallbackSearchRadius = 8f;
     public const float WolfGrassRestRadius = 18f; // metres from its errand spot a sleeping wolf looks for tall grass to lie in
+    public const float WolfDenRestRadius = 7f;
+    public const float WolfDenMaxCampDistance = 45f;
 
     // Outdoor day and night lighting
     public const float DaySunIntensity = 1.65f;
@@ -640,6 +642,7 @@ public static class ForestGameTuning
     // Beast den (cave outcrop, boulders, bones)
     public const float CaveOutcropInset = 0.08f;
     public const float CaveOutcropHeight = 3.80f;
+    public const float WolfDenHeightScale = 0.7f;
     public const float CaveMouthWidthRatio = 0.44f;
     public const float CaveMouthHeight = 2.25f;
     public const float CaveMouthDepthRatio = 0.42f;
@@ -1570,6 +1573,10 @@ public static class ForestVisuals
             return mb;
         }
 
+        var denSpots = map.SpotsOf(ForestSpotKind.Den);
+        bool hasDenSpot = denSpots.Count > 0;
+        var denSpot = hasDenSpot ? denSpots[0] : default;
+
         // Track which cells already have a prop so unmarked edge thickets get low undergrowth.
         var hasProp = new bool[w * h];
         for (int i = 0; i < map.Props.Count; i++)
@@ -1724,8 +1731,12 @@ public static class ForestVisuals
                     AddBoneTotem(nav, prop, map.Seed, pal, get);
                     break;
                 case ForestPropKind.CaveOutcrop:
-                    AddCaveOutcrop(nav, prop, map.Seed, pal, get);
+                {
+                    var door = SiteCatalog.DoorCell(prop);
+                    bool isWolfDen = hasDenSpot && Mathf.Abs(door.X - denSpot.X) + Mathf.Abs(door.Z - denSpot.Z) <= 2;
+                    AddCaveOutcrop(nav, prop, map.Seed, pal, get, isWolfDen);
                     break;
+                }
                 case ForestPropKind.Boulder:
                     AddBoulder(nav, prop, map.Seed, pal, get);
                     break;
@@ -4519,16 +4530,17 @@ public static class ForestVisuals
     }
 
     // Large rocky beast-den outcrop with a dark recessed cave mouth on the front (+Z) face.
-    static void AddCaveOutcrop(CaveMap nav, ForestProp prop, int mapSeed, Palette pal, Func<Material, MeshBuilder> bucket)
+    static void AddCaveOutcrop(CaveMap nav, ForestProp prop, int mapSeed, Palette pal, Func<Material, MeshBuilder> bucket, bool wolfDen = false)
     {
         GetPropFrame(nav, prop, ForestGameTuning.CaveOutcropInset,
             out Vector3 origin, out Vector3 right, out Vector3 forward, out _, out float w, out float d);
         float halfW = w * 0.5f, halfD = d * 0.5f;
         Vector3 ToWorld(float lx, float ly, float lz) => origin + right * lx + Vector3.up * ly + forward * lz;
 
-        float h = ForestGameTuning.CaveOutcropHeight;
+        float scale = wolfDen ? ForestGameTuning.WolfDenHeightScale : 1f;
+        float h = ForestGameTuning.CaveOutcropHeight * scale;
         float mouthW = w * ForestGameTuning.CaveMouthWidthRatio;
-        float mouthH = ForestGameTuning.CaveMouthHeight;
+        float mouthH = ForestGameTuning.CaveMouthHeight * scale;
         float mouthD = d * ForestGameTuning.CaveMouthDepthRatio;
         float sideW = (w - mouthW) * 0.5f;
 

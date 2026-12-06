@@ -42,6 +42,8 @@ public static class WildlifeGameTuning
     public const float HunterEatRange = 1.5f;
     public const float HunterEatSecondsMin = 12f;
     public const float HunterEatSecondsMax = 20f;
+    public const float HunterDenPauseMin = 6f;
+    public const float HunterDenPauseMax = 10f;
     public const float HunterEatHeadPitch = 34f;
     public const float HunterEatTorsoPitch = 6f;
     public const float PreyFleeFromWolfRange = 16f;

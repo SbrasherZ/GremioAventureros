@@ -15,7 +15,7 @@ namespace AdventurersGuild.Core
         LogCabin, DryingRack, Woodpile, WoodShed, CharcoalMound, LeanTo, WaysideShrine, WreckedWagon, Watchtower,
         ColdCampfire, FelledTrunk, TreeStump, ChoppingBlock, CharcoalSacks, FlowerBed, BrokenWheel, CargoCrate, CargoBarrel,
     }
-    public enum ForestSpotKind { Entrance, Camp, Patrol, Farm, Bridge, Clearing, Herb, Wood, Stone, Fish, Item }
+    public enum ForestSpotKind { Entrance, Camp, Patrol, Farm, Bridge, Clearing, Herb, Wood, Stone, Fish, Item, Den }
 
     public class ForestProp { public ForestPropKind Kind; public int X, Z; public float Scale, Turn; public int Width = 1, Depth = 1; public bool Charred; }
     public class ForestSpot { public ForestSpotKind Kind; public int X, Z; }
@@ -382,6 +382,19 @@ namespace AdventurersGuild.Core
             PruneUnreachableWoods(map, flow);
             PopulateForestProps(map, rng, propOccupied);
             KeepTreesOffBridges(map);
+
+            if (Validate(map, tags, flow, campX, campZ, fMinX, fMaxX, fMinZ, fMaxZ))
+            {
+                var denRng = new Random(unchecked(publicSeed * WolfDenTuning.SeedPrime + WolfDenTuning.DenSalt));
+                if (WolfDens.TryPlace(map, propOccupied, denRng, ForestTuning.Border, () =>
+                {
+                    var denFlow = new CaveFlow(nav, entX, entZ, total);
+                    return Validate(map, tags, denFlow, campX, campZ, fMinX, fMaxX, fMinZ, fMaxZ);
+                }))
+                {
+                    flow = new CaveFlow(nav, entX, entZ, total);
+                }
+            }
 
             valid = Validate(map, tags, flow, campX, campZ, fMinX, fMaxX, fMinZ, fMaxZ);
             return map;

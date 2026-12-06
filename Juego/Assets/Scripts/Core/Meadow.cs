@@ -533,6 +533,19 @@ namespace AdventurersGuild.Core
 
             PlaceAllResourceSpots(map, tags, flow, rng, propOccupied, campX, campZ);
 
+            if (Validate(map, tags, flow, campX, campZ, p1X, p1Z, p2X, p2Z, streamCells, ruinsBuildingCells, lairCells, clearingCells, hollowRimInner, hollowRimOuter))
+            {
+                var denRng = new Random(unchecked(publicSeed * WolfDenTuning.SeedPrime + WolfDenTuning.DenSalt));
+                if (WolfDens.TryPlace(map, propOccupied, denRng, MeadowTuning.Border, () =>
+                {
+                    var denFlow = new CaveFlow(nav, entX, entZ, total);
+                    return Validate(map, tags, denFlow, campX, campZ, p1X, p1Z, p2X, p2Z, streamCells, ruinsBuildingCells, lairCells, clearingCells, hollowRimInner, hollowRimOuter);
+                }))
+                {
+                    flow = new CaveFlow(nav, entX, entZ, total);
+                }
+            }
+
             valid = Validate(map, tags, flow, campX, campZ, p1X, p1Z, p2X, p2Z, streamCells, ruinsBuildingCells, lairCells, clearingCells, hollowRimInner, hollowRimOuter);
             return map;
         }

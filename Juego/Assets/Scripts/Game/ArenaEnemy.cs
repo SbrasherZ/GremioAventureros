@@ -124,8 +124,8 @@ public sealed class ArenaEnemy : MonoBehaviour
     bool returningHome, perceivedPlayerThisFrame, lastStimulusFromPlayer;
     bool lostPlayer, stealthLossNotified;
     float lostSearchYaw, lostScanTime;
-    enum HunterMode { Patrol, Chase, Eat }
-    bool preyFighting, hasGrazeTarget;
+    enum HunterMode { Patrol, Chase, Eat, Home }
+    bool preyFighting, hasGrazeTarget, hunterRestingAtDen;
     Vector3 grazeTarget, fleeThreatPos;
     float grazeTimer, grazeMoveTime, preyWolfScanTimer;
     HunterMode hunterMode;
@@ -887,9 +887,18 @@ public sealed class ArenaEnemy : MonoBehaviour
         IsGrazingHeadDown = false;
     }
 
+    public bool IsHunterEatingForTest => Hunter && Dormant && hunterMode == HunterMode.Eat;
+
+    public void ForceHunterEatDoneForTest()
+    {
+        if (Hunter && hunterMode == HunterMode.Eat)
+            hunterEatTimer = 0f;
+    }
+
     void ResetHunterState()
     {
         hunterMode = HunterMode.Patrol;
+        hunterRestingAtDen = false;
         hunterTarget = null;
         hasHunterPatrolTarget = false;
         hunterPauseTimer = 0f;
@@ -990,12 +999,54 @@ public sealed class ArenaEnemy : MonoBehaviour
                 {
                     IsGrazingHeadDown = false;
                     hunterTarget = null;
-                    HomePosition = transform.position;
-                    homeYaw = yaw;
-                    hunterMode = HunterMode.Patrol;
                     hasHunterPatrolTarget = false;
                     hunterPauseTimer = 0f;
+                    hunterRestingAtDen = false;
+                    if (arena && arena.DenWorldPos is Vector3 denPos)
+                    {
+                        HomePosition = denPos;
+                        homeYaw = yaw;
+                        hunterMode = HunterMode.Home;
+                    }
+                    else
+                    {
+                        HomePosition = transform.position;
+                        homeYaw = yaw;
+                        hunterMode = HunterMode.Patrol;
+                    }
                 }
+                break;
+            }
+            case HunterMode.Home:
+            {
+                IsGrazingHeadDown = false;
+                if (hunterRestingAtDen)
+                {
+                    hunterPauseTimer -= dt;
+                    if (hunterPauseTimer <= 0f)
+                    {
+                        hunterRestingAtDen = false;
+                        hunterMode = HunterMode.Patrol;
+                        hasHunterPatrolTarget = false;
+                        hunterPauseTimer = 0f;
+                    }
+                    break;
+                }
+                var toHome = HomePosition - pos;
+                toHome.y = 0f;
+                float dist = toHome.magnitude;
+                if (dist <= WildlifeGameTuning.HunterPatrolArriveRadius)
+                {
+                    transform.position = arena.OnGround(HomePosition);
+                    hunterRestingAtDen = true;
+                    hunterPauseTimer = WildlifeGameTuning.HunterDenPauseMin
+                        + (float)rng.NextDouble() * (WildlifeGameTuning.HunterDenPauseMax - WildlifeGameTuning.HunterDenPauseMin);
+                    break;
+                }
+                bool clearLine = arena.HasClearLine(pos, HomePosition);
+                var moveDir = FlowOrDirectPointDir(toHome, dist, HomePosition, clearLine);
+                Turn(clearLine ? toHome : moveDir, WildlifeGameTuning.HunterPatrolTurnSpeed, dt);
+                Move(moveDir, MoveSpeed * WildlifeGameTuning.HunterPatrolSpeedFactor, dt);
                 break;
             }
         }

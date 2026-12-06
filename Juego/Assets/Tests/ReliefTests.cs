@@ -621,10 +621,17 @@ namespace AdventurersGuild.Core.Tests
 
                     // Level ground under every lair building prop and walkable lair decor stays walkable.
                     float campH = nav.HeightAt(camp.X, camp.Z);
+                    var denSpots = map.SpotsOf(ForestSpotKind.Den);
                     foreach (var p in map.Props)
                     {
                         if (SiteCatalog.IsLairBuildingProp(p.Kind))
                         {
+                            if (denSpots.Count > 0 && p.Kind == ForestPropKind.CaveOutcrop)
+                            {
+                                var door = SiteCatalog.DoorCell(p);
+                                if (Math.Abs(door.X - denSpots[0].X) + Math.Abs(door.Z - denSpots[0].Z) <= 2)
+                                    continue;
+                            }
                             SiteCatalog.PropBounds(p, out int minX, out int maxX, out int minZ, out int maxZ);
                             for (int z = minZ; z <= maxZ; z++)
                                 for (int x = minX; x <= maxX; x++)

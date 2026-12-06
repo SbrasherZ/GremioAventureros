@@ -31,6 +31,7 @@ public sealed partial class ArenaBootstrap
     public bool ForestIsNight => ActiveOuting?.Errand?.Night ?? false;
     public string ForestZonePlace { get; private set; }
     public Vector3 ForestEntranceWorld => forestEntranceWorld;
+    public Vector3? DenWorldPos { get; private set; }
     public int ForestSpawnedEnemyCount { get; private set; }
     public GameObject ForestRootForTest => forestRoot;
     public bool IsTakingPickup => activePickupIndex >= 0;
@@ -50,6 +51,7 @@ public sealed partial class ArenaBootstrap
     ForestTreeVisuals forestTreeVisuals;
     GameObject[] forestPickupVisuals = Array.Empty<GameObject>();
     readonly Dictionary<ArenaEnemy, ErrandSpot> forestEnemySpots = new Dictionary<ArenaEnemy, ErrandSpot>();
+    readonly Dictionary<ArenaEnemy, (int X, int Z)> forestEnemyCells = new Dictionary<ArenaEnemy, (int X, int Z)>();
     readonly List<ArenaEnemy> forestWildlife = new List<ArenaEnemy>();
     readonly List<ArenaEnemy> forestHunters = new List<ArenaEnemy>();
     readonly HashSet<ArenaEnemy> forestNoiseWolves = new HashSet<ArenaEnemy>();
@@ -182,6 +184,7 @@ public sealed partial class ArenaBootstrap
         forestTreeVisuals = null;
         forestPickupVisuals = Array.Empty<GameObject>();
         forestEnemySpots.Clear();
+        forestEnemyCells.Clear();
         forestWildlife.Clear();
         forestHunters.Clear();
         forestNoiseWolves.Clear();
@@ -194,6 +197,7 @@ public sealed partial class ArenaBootstrap
         ForestZonePlace = null;
         ForestSpawnedEnemyCount = 0;
         forestEntranceWorld = Vector3.zero;
+        DenWorldPos = null;
         forestLeftEntrance = false;
         forestGroupFell = false;
         activePickupIndex = -1;
@@ -228,6 +232,12 @@ public sealed partial class ArenaBootstrap
             ? MeadowGenerator.Generate(errandMap?.Provides, terrainSeed)
             : ForestGenerator.Generate(errandMap?.Provides, terrainSeed);
         Cave = ForestMap.Nav;
+        var denSpots = ForestMap.SpotsOf(ForestSpotKind.Den);
+        if (denSpots.Count > 0)
+        {
+            var (dx, dz) = Cave.CellToWorld(denSpots[0].X, denSpots[0].Z);
+            DenWorldPos = OnGround(dx, dz);
+        }
         ForestRun = new ErrandRun(errand, ForestMap, outing.Seed);
         ForestZonePlace = ResolveZonePlaceName(lib, errandMap, errand.Zone);
 
@@ -379,6 +389,7 @@ public sealed partial class ArenaBootstrap
         var usedBySpot = new Dictionary<(int X, int Z), List<Vector3>>();
         var chamberBySpot = new Dictionary<(int X, int Z), int>();
         var fireCells = CollectForestFireCells();
+        var denUsed = new List<Vector3>();
 
         List<Vector3> CandidatesFor(ForestSpot spot, out int chamberId)
         {
@@ -460,6 +471,48 @@ public sealed partial class ArenaBootstrap
             if (wolfCandidatesBySpot.TryGetValue(key, out var cached)) return cached;
 
             var (sx, sz) = Cave.CellToWorld(spot.X, spot.Z);
+            var denCells = new List<Vector3>();
+            var denKeys = new HashSet<(int X, int Z)>();
+            if (DenWorldPos is Vector3 denWorld)
+            {
+                float maxCampSq = ForestGameTuning.WolfDenMaxCampDistance * ForestGameTuning.WolfDenMaxCampDistance;
+                float sdx = sx - denWorld.x, sdz = sz - denWorld.z;
+                if (sdx * sdx + sdz * sdz <= maxCampSq)
+                {
+                    var denCell = Cave.WorldToCell(denWorld.x, denWorld.z);
+                    float denRadius = ForestGameTuning.WolfDenRestRadius;
+                    float denRadiusSq = denRadius * denRadius;
+                    int rCells = Mathf.CeilToInt(denRadius / Mathf.Max(0.1f, Cave.CellSize));
+                    var rawCells = new List<(int X, int Z, float DistSq)>();
+                    for (int gz = Math.Max(0, denCell.Z - rCells); gz <= Math.Min(Cave.Height - 1, denCell.Z + rCells); gz++)
+                        for (int gx = Math.Max(0, denCell.X - rCells); gx <= Math.Min(Cave.Width - 1, denCell.X + rCells); gx++)
+                        {
+                            if (!Cave.Walkable(gx, gz) || fireCells.Contains((gx, gz))) continue;
+                            if (ForestMap.At(gx, gz) == ForestGround.Shallow) continue;
+                            var (wx, wz) = Cave.CellToWorld(gx, gz);
+                            float wdx = wx - denWorld.x, wdz = wz - denWorld.z;
+                            float dSq = wdx * wdx + wdz * wdz;
+                            if (dSq <= denRadiusSq) rawCells.Add((gx, gz, dSq));
+                        }
+                    Shuffle(rawCells, spotRng);
+                    var scored = new List<(Vector3 Pos, float DistSq, int Tie)>(rawCells.Count);
+                    for (int i = 0; i < rawCells.Count; i++)
+                    {
+                        var (gx, gz, dSq) = rawCells[i];
+                        denKeys.Add((gx, gz));
+                        var (wx, wz) = Cave.CellToWorld(gx, gz);
+                        scored.Add((OnGround(wx, wz), dSq, i));
+                    }
+                    scored.Sort((a, b) =>
+                    {
+                        int c = a.DistSq.CompareTo(b.DistSq);
+                        return c != 0 ? c : a.Tie.CompareTo(b.Tie);
+                    });
+                    for (int i = 0; i < scored.Count; i++)
+                        denCells.Add(scored[i].Pos);
+                }
+            }
+
             float radiusSq = ForestGameTuning.WolfGrassRestRadius * ForestGameTuning.WolfGrassRestRadius;
             var deep = new List<Vector3>();
             var edge = new List<Vector3>();
@@ -467,6 +520,7 @@ public sealed partial class ArenaBootstrap
             for (int i = 0; i < baseCandidates.Count; i++)
             {
                 var p = baseCandidates[i];
+                if (denKeys.Count > 0 && denKeys.Contains(Cave.WorldToCell(p.x, p.z))) continue;
                 float dx = p.x - sx, dz = p.z - sz;
                 if (dx * dx + dz * dz <= radiusSq && InTallGrass(p, deep: false))
                 {
@@ -479,7 +533,8 @@ public sealed partial class ArenaBootstrap
                 }
             }
 
-            var list = new List<Vector3>(baseCandidates.Count);
+            var list = new List<Vector3>(denCells.Count + deep.Count + edge.Count + rest.Count);
+            list.AddRange(denCells);
             list.AddRange(deep);
             list.AddRange(edge);
             list.AddRange(rest);
@@ -500,15 +555,25 @@ public sealed partial class ArenaBootstrap
             var candidates = CandidatesFor(target, out int chamberId);
             if (spec.Species == Species.Wolf) candidates = WolfCandidatesFor(target, candidates);
             var used = usedBySpot[(target.X, target.Z)];
+            var effectiveUsed = used;
+            if (spec.Species == Species.Wolf && denUsed.Count > 0)
+            {
+                effectiveUsed = new List<Vector3>(used.Count + denUsed.Count);
+                effectiveUsed.AddRange(used);
+                effectiveUsed.AddRange(denUsed);
+            }
             var (cx, cz) = Cave.CellToWorld(target.X, target.Z);
             var fallback = Clamp(OnGround(cx, cz), 0.6f);
-            var pos = PickForestEnemySpot(candidates, used) ?? fallback;
+            var pos = PickForestEnemySpot(candidates, effectiveUsed) ?? fallback;
             used.Add(pos);
+            if (DenWorldPos is Vector3 dw && FlatDistance(pos, dw) <= ForestGameTuning.WolfDenRestRadius)
+                denUsed.Add(pos);
 
             float yaw = (float)(spotRng.NextDouble() * 360.0);
             var enemy = Spawn(spec, pos, yaw: yaw);
             enemy.SetDormant(chamberId);
             forestEnemySpots[enemy] = errandSpot;
+            forestEnemyCells[enemy] = (target.X, target.Z);
             ForestSpawnedEnemyCount++;
         }
     }
@@ -1562,6 +1627,18 @@ public sealed partial class ArenaBootstrap
 
     public IReadOnlyList<ArenaEnemy> ForestWildlifeForTest => forestWildlife;
     public IReadOnlyList<ArenaEnemy> ForestHuntersForTest => forestHunters;
+
+    public bool TryGetEnemySpotWorldForTest(ArenaEnemy enemy, out Vector3 worldPos)
+    {
+        if (enemy != null && Cave != null && forestEnemyCells.TryGetValue(enemy, out var cell))
+        {
+            var (wx, wz) = Cave.CellToWorld(cell.X, cell.Z);
+            worldPos = OnGround(wx, wz);
+            return true;
+        }
+        worldPos = Vector3.zero;
+        return false;
+    }
 
     public void KillAllForestEnemiesForTest()
     {
