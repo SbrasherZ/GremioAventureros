@@ -449,6 +449,8 @@ namespace AdventurersGuild.Core
                 Pay(party, m, o);
                 if (m.IsAscension) foreach (var a in party) { a.Ascend(); AddHappiness(a, RankUpHappiness); }
                 o.Result = MissionResult.Success;
+                if (m.Custom && m.DeliverToGuild)
+                    DeliverCustomBringToStock(m, ErrandResult.Completed, ErrandBoardTuning.FullProgress, null);
             }
             else if (m.Errand != null && roll - o.Chance < ErrandBoardTuning.NpcPartialMargin)
             {
@@ -457,9 +459,12 @@ namespace AdventurersGuild.Core
                 int paid = (int)Math.Round(m.Reward * progress);
                 PayAmount(party, m, o, paid, progress);
                 o.Result = MissionResult.Partial;
+                if (m.Custom && m.DeliverToGuild)
+                    DeliverCustomBringToStock(m, ErrandResult.Partial, progress, null);
             }
             else
             {
+                if (m.Custom) RefundCustomEscrow(m);
                 foreach (var a in party)
                 {
                     if (m.IsAscension) a.AscensionCooldown = AscensionCooldownMissions;
@@ -775,12 +780,25 @@ namespace AdventurersGuild.Core
 
         void PayAmount(IReadOnlyList<Adventurer> party, Mission m, Outcome o, int paid, double xpScale, Func<Adventurer, bool> getsExperience = null)
         {
-            int contract = (int)Math.Round(paid * (1 + Commission));
-            // The debt withholding is at most half the guild's share: adventurers are paid in full and the till does not go down.
-            int collected = CollectFromCrown(contract, (contract - paid) / 2);
             int wages = party.Count > 0 ? paid : 0; // nobody left alive to pay: the guild keeps it all
-            Copper -= wages;
-            o.Profit = collected - wages;
+            if (m.Custom)
+            {
+                int escrow = Math.Max(0, m.Escrow);
+                int fromEscrow = Math.Min(escrow, wages);
+                int extra = wages - fromEscrow;
+                int refund = escrow - fromEscrow;
+                Copper += refund - extra;
+                m.Escrow = 0;
+                o.Profit = -wages;
+            }
+            else
+            {
+                int contract = (int)Math.Round(paid * (1 + Commission));
+                // The debt withholding is at most half the guild's share: adventurers are paid in full and the till does not go down.
+                int collected = CollectFromCrown(contract, (contract - paid) / 2);
+                Copper -= wages;
+                o.Profit = collected - wages;
+            }
             var shares = OutingRules.SplitCopper(paid, party.Count);
             for (int i = 0; i < party.Count; i++)
             {
@@ -795,6 +813,13 @@ namespace AdventurersGuild.Core
                 }
                 SpendAtTavern(party[i], share, o);
             }
+        }
+
+        internal void RefundCustomEscrow(Mission m)
+        {
+            if (m == null || !m.Custom || m.Escrow <= 0) return;
+            Copper += m.Escrow;
+            m.Escrow = 0;
         }
 
         // Only a mission above their rank can leave them beaten on the floor (and robbed, see Rob), and more so the higher it is.

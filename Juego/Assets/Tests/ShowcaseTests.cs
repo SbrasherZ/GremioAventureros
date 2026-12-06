@@ -52,7 +52,7 @@ namespace AdventurersGuild.Core.Tests
             // 1) Old save with 0 counters: no refund, count becomes 1, ignores legacy ShopkeeperHired.
             const string v56None = "{\"Version\":56,\"Copper\":250,\"Built\":[0,0,0,0,0,0],\"ShopkeeperHired\":true}";
             var dNone = SaveFormat.Read(v56None);
-            Assert.AreEqual(75, SaveFormat.Version); // 75: the day of the last «Hablar»
+            Assert.AreEqual(76, SaveFormat.Version); // 76: letters and Boss custom errands
             Assert.AreEqual(SaveFormat.Version, dNone.Version);
             var gNone = SaveFormat.Restore(dNone);
             Assert.AreEqual(250, gNone.Copper);
@@ -420,7 +420,7 @@ namespace AdventurersGuild.Core.Tests
 
             string json = SaveFormat.Write(SaveFormat.Capture(g));
             var read = SaveFormat.Read(json);
-            Assert.AreEqual(75, SaveFormat.Version); // 75: the day of the last «Hablar»
+            Assert.AreEqual(76, SaveFormat.Version); // 76: letters and Boss custom errands
             Assert.AreEqual(SaveFormat.Version, read.Version);
             var restored = SaveFormat.Restore(read);
 

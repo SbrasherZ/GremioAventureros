@@ -178,7 +178,7 @@ namespace AdventurersGuild.Core.Tests
             g.Adventurers.Add(ana);
 
             var data = SaveFormat.Read(SaveFormat.Write(SaveFormat.Capture(g)));
-            Assert.AreEqual(75, SaveFormat.Version); // 75: the day of the last «Hablar»
+            Assert.AreEqual(76, SaveFormat.Version); // 76: letters and Boss custom errands
             Assert.AreEqual(SaveFormat.Version, data.Version);
             var loaded = SaveFormat.Restore(data);
 

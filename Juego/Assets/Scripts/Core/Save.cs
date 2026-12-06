@@ -107,6 +107,11 @@ namespace AdventurersGuild.Core
         public List<ErrandZoneData> ErrandZones; // version 54: reusable errand zones; missing before version 54: none
         public RivalGuild Rival; // version 71: the rival guild; missing: met at the next dawn, level with our reputation
         public int DungeonsCompleted; // version 70: player-led dungeon outings completed; missing before version 70: 0
+        public List<LetterData> Letters; // version 76: inbox, notes and replies; missing before version 76: empty
+        public List<PendingLetterReplyData> PendingReplies; // version 76: next-day replies queued; missing before version 76: empty
+        public int NextLetterId;         // version 76: next assigned letter id; missing before version 76: 1
+        public int CustomErrandCounter;  // version 76: deterministic seed counter for custom errands; missing before version 76: 0
+        public int NextMissionId;        // version 76: next assigned custom mission id; missing before version 76: 1
         [IgnoreDataMember]
         public bool NeedsSaleListMigration;
     }
@@ -292,6 +297,7 @@ namespace AdventurersGuild.Core
         public string Surname, Alias;     // version 68: given on loading when missing (Guild.EnsureNames)
         public bool Met, RealNameKnown;   // version 68: older saves have met those who already like the Boss enough
         public int TalkedDay;             // version 75: the day of the last «Hablar» (-1, never, when missing)
+        public int LastNoteDay;           // version 76: the day of the last outgoing note (-1, never, when missing)
     }
 
     public class AliasData { public string Name, Alias; }
@@ -370,6 +376,37 @@ namespace AdventurersGuild.Core
         public RivalStake Stake; // version 71: special Crown contract or rival race; missing: None
         public bool Personal;  // personal trip (never on the board, unpaid); missing in older saves: false
         public ErrandData Errand; // generated errand; missing before version 54: null
+        public int MissionId;  // version 76: unique id for custom missions linked to letters; 0 when missing
+        public bool Custom;    // version 76: custom errand paid from Escrow; false before version 76
+        public int MinPartyOverride; // version 76: 0 = none, else overrides MinParty; 0 before version 76
+        public bool DeliverToGuild;  // version 76: Bring items delivered to Stock; false before version 76
+        public int LetterId;   // version 76: linked request letter id (0 = none)
+        public int Escrow;     // version 76: copper held for adventurers' wages
+    }
+
+    public class LetterData
+    {
+        public int Id;
+        public LetterKind Kind;
+        public LetterState State;
+        public string FromName, FromTitle, ToName;
+        public string Subject, Body;
+        public string ResourceId;
+        public int Count;
+        public int Offer;
+        public int ArrivalDay, DueDay;
+        public int MissionLink;
+        public int AdventurerIndex;
+        public string AdventurerName;
+    }
+
+    public class PendingLetterReplyData
+    {
+        public int DeliverDay;
+        public string FromName, FromTitle, ToName;
+        public string Subject, Body;
+        public int AdventurerIndex;
+        public string AdventurerName;
     }
 
     public class PlacementData
@@ -515,7 +552,10 @@ namespace AdventurersGuild.Core
         // 74: streamer games (SaveData.StreamerMode) and paced NPC arrivals (SaveData.LastNpcArrivalHours); older saves: a normal
         //     game whose next NPC comes at once if there is room. Guilds above the new place limit keep everyone; no one new comes.
         // 75: the day of the last «Hablar» with the player (AdventurerData.TalkedDay); older saves: -1, so today's talk counts.
-        public const int Version = 75;
+        // 76: custom board errands (MissionData.MissionId, Custom, MinPartyOverride, DeliverToGuild, LetterId, Escrow;
+        //     SaveData.CustomErrandCounter, NextMissionId) and letters (SaveData.Letters, PendingReplies, NextLetterId,
+        //     AdventurerData.LastNoteDay); older saves load empty letters, zero custom fields and -1 for LastNoteDay.
+        public const int Version = 76;
         const int OldDisplayCaseMaxLevel = 3;
         // A save from before happiness: each grudge already cost what a snub costs now. Never below 1, so nobody leaves on load.
         public static int OldSaveHappiness(int grudges) => Math.Max(1, Guild.StartHappiness + Guild.SnubHappiness * Math.Max(0, grudges));
@@ -873,8 +913,32 @@ namespace AdventurersGuild.Core
                     if (h != null) h.Armour = null;
             if (data.Version < 70)
                 data.DungeonsCompleted = 0;
+            if (data.Version < 76)
+            {
+                data.Letters = null;
+                data.PendingReplies = null;
+                data.NextLetterId = 1;
+                data.CustomErrandCounter = 0;
+                data.NextMissionId = 1;
+                foreach (var a in data.Adventurers ?? new List<AdventurerData>())
+                    if (a != null) a.LastNoteDay = -1;
+                foreach (var m in data.Board ?? new List<MissionData>())
+                    if (m != null) ClearCustomMissionFields(m);
+                foreach (var aw in data.Away ?? new List<AwayData>())
+                    if (aw?.Mission != null) ClearCustomMissionFields(aw.Mission);
+            }
             data.Version = Version;
             return data;
+        }
+
+        static void ClearCustomMissionFields(MissionData m)
+        {
+            m.MissionId = 0;
+            m.Custom = false;
+            m.MinPartyOverride = 0;
+            m.DeliverToGuild = false;
+            m.LetterId = 0;
+            m.Escrow = 0;
         }
 
         static bool InOldRoom(CellRect r, float x, float z) =>
@@ -936,7 +1000,7 @@ namespace AdventurersGuild.Core
                 Built = (int[])g.built.Clone(),
                 Adventurers = g.Adventurers.ConvertAll(a => new AdventurerData
                 {
-                    Name = a.Name, Surname = a.Surname, Alias = a.Alias, Met = a.Met, RealNameKnown = a.RealNameKnown, TalkedDay = a.TalkedDay, Gender = a.Gender, Class = a.Class, Rank = a.Rank, Level = a.Level, Experience = a.Experience,
+                    Name = a.Name, Surname = a.Surname, Alias = a.Alias, Met = a.Met, RealNameKnown = a.RealNameKnown, TalkedDay = a.TalkedDay, LastNoteDay = a.LastNoteDay, Gender = a.Gender, Class = a.Class, Rank = a.Rank, Level = a.Level, Experience = a.Experience,
                     JobExperience = (int[])a.jobExperience.Clone(), MainJobs = (int[])a.mainJobLevels.Clone(), MainJobExperience = (int[])a.mainJobExperience.Clone(), ClassPending = a.ClassPending, InjuredUntilDay = a.InjuredUntilDay,
                     AscensionCooldown = a.AscensionCooldown, Grudges = a.Grudges, Happiness = a.Happiness, BossRelation = a.BossRelation, Copper = a.Copper, Gear = a.Gear,
                     Weapon = Of(a.MainHand), OffHand = Of(a.OffHand), ViewerId = a.ViewerId, ChatName = a.ChatName, LookSeed = a.LookSeed, SkillPicks = a.SkillPicks == null ? null : new List<string>(a.SkillPicks),
@@ -996,6 +1060,11 @@ namespace AdventurersGuild.Core
                 TutorialBuildOpened = g.Tutorial.BuildModeOpened,
                 DungeonsCompleted = g.DungeonsCompleted,
                 Rival = g.Rival,
+                Letters = g.Letters.ConvertAll(Of),
+                PendingReplies = g.PendingReplies.ConvertAll(Of),
+                NextLetterId = g.NextLetterId,
+                CustomErrandCounter = g.CustomErrandCounter,
+                NextMissionId = g.NextMissionId,
                 PlayerStats = Enumerable.Range(0, StatBlock.Count).Select(i => g.PlayerStats[(Stat)i]).ToList(),
                 Homes = g.Homes.ConvertAll(h => new HomeData
                 {
@@ -1131,7 +1200,7 @@ namespace AdventurersGuild.Core
                     Gender = a.Gender, Class = a.Class, Level = Math.Clamp(a.Level, Adventurer.MinLevel(a.Rank), Adventurer.MaxLevel(a.Rank)),
                     Experience = a.Experience,
                     ClassPending = a.ClassPending,
-                    Surname = a.Surname, Alias = a.Alias, Met = a.Met, RealNameKnown = a.Met && a.RealNameKnown, TalkedDay = a.TalkedDay,
+                    Surname = a.Surname, Alias = a.Alias, Met = a.Met, RealNameKnown = a.Met && a.RealNameKnown, TalkedDay = a.TalkedDay, LastNoteDay = d.Version < 76 ? -1 : a.LastNoteDay,
                     AscensionCooldown = Math.Max(0, a.AscensionCooldown), Grudges = Math.Max(0, a.Grudges), Happiness = Math.Clamp(a.Happiness, 0, Guild.MaxHappiness),
                     BossRelation = Math.Clamp(a.BossRelation, -Guild.MaxBossRelation, Guild.MaxBossRelation), Copper = a.Copper, Gear = a.Gear,
                     MainHand = Of(a.Weapon), OffHand = Of(a.OffHand), ViewerId = a.ViewerId,
@@ -1191,15 +1260,24 @@ namespace AdventurersGuild.Core
                 g.ErrandZones.Add(zone);
                 zonesById[zone.Id] = zone;
             }
+            bool hasCustomData = d.Version >= 76;
+            int maxMissionId = 0;
             foreach (var m in d.Board ?? new List<MissionData>())
-                if (m != null) g.Board.Add(Of(m, zonesById));
+            {
+                if (m == null) continue;
+                var restored = Of(m, zonesById, hasCustomData);
+                g.Board.Add(restored);
+                if (restored.MissionId > maxMissionId) maxMissionId = restored.MissionId;
+            }
             var awayAssigned = new HashSet<Adventurer>();
             foreach (var aw in d.Away ?? new List<AwayData>())
             {
                 if (aw?.Mission == null || aw.Members == null) continue;
+                var restoredMission = Of(aw.Mission, zonesById, hasCustomData);
+                if (restoredMission.MissionId > maxMissionId) maxMissionId = restoredMission.MissionId;
                 var party = new AwayParty
                 {
-                    Mission = Of(aw.Mission, zonesById),
+                    Mission = restoredMission,
                     RemainingSeconds = double.IsNaN(aw.RemainingSeconds) || double.IsInfinity(aw.RemainingSeconds) ? 0 : Math.Max(0, aw.RemainingSeconds),
                 };
                 foreach (int idx in aw.Members)
@@ -1361,6 +1439,31 @@ namespace AdventurersGuild.Core
             g.HallDoorClosed = d.HallDoorClosed;
             g.DungeonsCompleted = Math.Max(0, d.DungeonsCompleted);
             g.Rival = d.Rival?.Normalize();
+            if (d.Version >= 76)
+            {
+                g.CustomErrandCounter = Math.Max(0, d.CustomErrandCounter);
+                int maxLetterId = 0;
+                foreach (var ld in d.Letters ?? new List<LetterData>())
+                {
+                    if (ld == null || ld.Id <= 0) continue;
+                    if (!Enum.IsDefined(typeof(LetterKind), ld.Kind) || !Enum.IsDefined(typeof(LetterState), ld.State)) continue;
+                    g.Letters.Add(Of(ld));
+                    if (ld.Id > maxLetterId) maxLetterId = ld.Id;
+                }
+                foreach (var pd in d.PendingReplies ?? new List<PendingLetterReplyData>())
+                {
+                    if (pd == null) continue;
+                    g.PendingReplies.Add(Of(pd));
+                }
+                g.NextLetterId = Math.Max(1, Math.Max(d.NextLetterId, maxLetterId + 1));
+                g.NextMissionId = Math.Max(1, Math.Max(d.NextMissionId, maxMissionId + 1));
+            }
+            else
+            {
+                g.CustomErrandCounter = 0;
+                g.NextLetterId = 1;
+                g.NextMissionId = 1;
+            }
             g.Tutorial.Restore(d.TutorialStep, d.TutorialGoldGranted, d.TutorialBuildOpened);
             if (d.BusinessPlots != null)
                 foreach (int id in d.BusinessPlots)
@@ -1565,7 +1668,7 @@ namespace AdventurersGuild.Core
                 case GearKind.Armour:
                     if (!Enum.IsDefined(typeof(GearSlot), d.Slot) || !Enum.IsDefined(typeof(Armour), d.Weight)) return null;
                     var rarity = (Rarity)Math.Clamp((int)d.Rarity, (int)Rarity.Common, (int)Rarity.Mythic);
-                    return GearItem.OfArmour(d.Slot, d.Weight, rarity, d.Seed, d.Maker);
+                    return GearItem.OfArmour(d.Slot, d.Weight, rarity, d.Seed, d.Maker, Math.Max(0, d.Style));
                 case GearKind.Garment:
                     if (!Enum.IsDefined(typeof(GearSlot), d.Slot)) return null;
                     if (d.Slot == GearSlot.Stockings) return GearItem.OfStockings(Math.Max(0, d.Style), d.Tint, d.Tint2, d.BandTint, d.BowTint);
@@ -1699,10 +1802,62 @@ namespace AdventurersGuild.Core
         }
 
         static MissionData Of(Mission m) =>
-            new MissionData { Name = m.Name, Rank = m.Rank, IsDungeon = m.IsDungeon, Reward = m.Reward, Difficulty = m.Difficulty, IsAscension = m.IsAscension, PostedDay = m.PostedDay, Night = m.Night, BloodMoon = m.BloodMoon, Gathers = m.Gathers, Personal = m.Personal, Stake = m.Stake, Errand = Of(m.Errand) };
+            new MissionData
+            {
+                Name = m.Name, Rank = m.Rank, IsDungeon = m.IsDungeon, Reward = m.Reward, Difficulty = m.Difficulty,
+                IsAscension = m.IsAscension, PostedDay = m.PostedDay, Night = m.Night, BloodMoon = m.BloodMoon,
+                Gathers = m.Gathers, Personal = m.Personal, Stake = m.Stake, Errand = Of(m.Errand),
+                MissionId = m.MissionId, Custom = m.Custom, MinPartyOverride = m.MinPartyOverride,
+                DeliverToGuild = m.DeliverToGuild, LetterId = m.LetterId, Escrow = m.Escrow,
+            };
 
-        static Mission Of(MissionData m, Dictionary<int, ErrandZone> zonesById = null) =>
+        static Mission Of(MissionData m, Dictionary<int, ErrandZone> zonesById = null, bool hasCustomData = true) =>
             new Mission(m.Name ?? "?", m.Rank, m.IsDungeon, m.Reward, m.Difficulty == 0 ? 1 : m.Difficulty)
-                { IsAscension = m.IsAscension, PostedDay = Math.Max(0, m.PostedDay), Night = m.Night, BloodMoon = m.BloodMoon, Gathers = m.Gathers, Personal = m.Personal, Stake = Enum.IsDefined(typeof(RivalStake), m.Stake) ? m.Stake : RivalStake.None, Errand = Of(m.Errand, zonesById) };
+            {
+                IsAscension = m.IsAscension, PostedDay = Math.Max(0, m.PostedDay), Night = m.Night, BloodMoon = m.BloodMoon,
+                Gathers = m.Gathers, Personal = m.Personal, Stake = Enum.IsDefined(typeof(RivalStake), m.Stake) ? m.Stake : RivalStake.None,
+                Errand = Of(m.Errand, zonesById),
+                MissionId = hasCustomData ? Math.Max(0, m.MissionId) : 0,
+                Custom = hasCustomData && m.Custom,
+                MinPartyOverride = hasCustomData ? Math.Max(0, m.MinPartyOverride) : 0,
+                DeliverToGuild = hasCustomData && m.DeliverToGuild,
+                LetterId = hasCustomData ? Math.Max(0, m.LetterId) : 0,
+                Escrow = hasCustomData ? Math.Max(0, m.Escrow) : 0,
+            };
+
+        static LetterData Of(Letter l) =>
+            new LetterData
+            {
+                Id = l.Id, Kind = l.Kind, State = l.State,
+                FromName = l.FromName, FromTitle = l.FromTitle, ToName = l.ToName,
+                Subject = l.Subject, Body = l.Body, ResourceId = l.ResourceId,
+                Count = l.Count, Offer = l.Offer, ArrivalDay = l.ArrivalDay, DueDay = l.DueDay,
+                MissionLink = l.MissionLink, AdventurerIndex = l.AdventurerIndex, AdventurerName = l.AdventurerName,
+            };
+
+        static Letter Of(LetterData d) =>
+            new Letter
+            {
+                Id = d.Id, Kind = d.Kind, State = d.State,
+                FromName = d.FromName, FromTitle = d.FromTitle, ToName = d.ToName,
+                Subject = d.Subject, Body = d.Body, ResourceId = d.ResourceId,
+                Count = Math.Max(0, d.Count), Offer = Math.Max(0, d.Offer),
+                ArrivalDay = Math.Max(0, d.ArrivalDay), DueDay = Math.Max(0, d.DueDay),
+                MissionLink = Math.Max(0, d.MissionLink), AdventurerIndex = d.AdventurerIndex, AdventurerName = d.AdventurerName,
+            };
+
+        static PendingLetterReplyData Of(PendingLetterReply p) =>
+            new PendingLetterReplyData
+            {
+                DeliverDay = p.DeliverDay, FromName = p.FromName, FromTitle = p.FromTitle, ToName = p.ToName,
+                Subject = p.Subject, Body = p.Body, AdventurerIndex = p.AdventurerIndex, AdventurerName = p.AdventurerName,
+            };
+
+        static PendingLetterReply Of(PendingLetterReplyData d) =>
+            new PendingLetterReply
+            {
+                DeliverDay = Math.Max(0, d.DeliverDay), FromName = d.FromName, FromTitle = d.FromTitle, ToName = d.ToName,
+                Subject = d.Subject, Body = d.Body, AdventurerIndex = d.AdventurerIndex, AdventurerName = d.AdventurerName,
+            };
     }
 }

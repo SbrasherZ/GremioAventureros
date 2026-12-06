@@ -112,3 +112,7 @@ Cintos por semilla y ribete hechos en Blender, sin commit. La pregunta 1 de «ma
 ## coord-alfa-6 (2026-12-01)
 1. ¿Hydrogen queda como creador de armas y armaduras? Imágenes: `docs/galeria/armas/hacha_hydrogen/`, `docs/galeria/personajes/luchador_rara_hydrogen/`. Recomiendo armas sí; armaduras sí con supervisión (el busto grande le cuesta).
 2. ¿El Guerrero pasa a armadura media? El hombre no tiene conjunto todavía. Recomiendo solo la mujer, o esperar al del hombre.
+
+## encargos-mejoras (2026-12-06)
+1. **Encargos propios y cartas** (`borradores/cartas_y_encargos_propios.md`): hechas las reglas (Core, 14 pruebas); faltan los menús (pestañas del Jefe, mostrador, mueble buzón). ¿Te sirven los números (paga 40–600 en F y 80–1200 en E, solicitudes 5–20 unidades, 1,8× el valor, 6 días de plazo, 85 % máximo para aventureros)? Recomendación: dejarlos y ajustar jugando.
+2. ¿La «calidad» de una solicitud (pieles de buena calidad) se mide por rareza del recurso? Hoy las cartas piden solo unidades. Recomendación: sí, más adelante, cuando haya cuero de varias calidades.

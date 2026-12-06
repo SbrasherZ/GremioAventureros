@@ -707,7 +707,7 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void KingdomAndGuildNameSurviveSaveRoundTripAndOldSavesMigrateToNoneAndDefaultName()
         {
-            Assert.AreEqual(75, SaveFormat.Version); // 75: the day of the last «Hablar»
+            Assert.AreEqual(76, SaveFormat.Version); // 76: letters and Boss custom errands
 
             foreach (var info in Kingdoms.Playable)
             {

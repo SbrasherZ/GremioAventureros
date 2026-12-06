@@ -265,7 +265,7 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void TheChoiceIsSavedAndOlderSavesWithARangedWeaponGetForty()
         {
-            Assert.AreEqual(75, SaveFormat.Version); // 75: the day of the last «Hablar»
+            Assert.AreEqual(76, SaveFormat.Version); // 76: letters and Boss custom errands
             var g = new Guild();
             g.PlayerGear.AddResource(WoodArrow, 12);
             g.PlayerGear.AddResource(IronArrow, 7);

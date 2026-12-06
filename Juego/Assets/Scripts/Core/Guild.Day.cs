@@ -161,8 +161,11 @@ namespace AdventurersGuild.Core
             if (Day > 1 && !AdventurerMode) BossCopper += dawn.BossSalary = BossSalary;
             if (rng != null) UpdateRival(name, keep);
             ExpireContracts(dawn, keep);
+            ExpireLetters();
+            DeliverPendingReplies();
             News.Dawn(Day, dawn.Expired, Commission);
             PostContracts(dawn, rng, name, gatherName, posted);
+            RollDailyLetters(new Random(SaveFormat.StableHash($"{Seed}/letters/{Day}"))); // own stream: never shifts the shared daily rolls
             UpdateCrownOrder(dawn, new Random(SaveFormat.StableHash($"{Seed}/order/{Day}"))); // own stream, like the weather: never shifts the shared rolls
             WeatherToday = WeatherRules.Roll(Season, WeatherRng());
             return dawn;

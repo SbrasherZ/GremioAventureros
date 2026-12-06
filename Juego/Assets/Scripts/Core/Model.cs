@@ -34,6 +34,7 @@ namespace AdventurersGuild.Core
         public bool Met;           // the player shook hands with them (Guild.ShakeHands)
         public bool RealNameKnown; // and they told their real name (Guild.LearnRealName)
         public int TalkedDay = -1; // the day of the last «Hablar» with the player (PlayerTalk.CountTalk)
+        public int LastNoteDay = -1; // the day of the last outgoing note sent to them (Guild.SendNote)
         public Gender Gender;
         public AdventurerClass Class;
         public bool ClassPending; // reincarnated and not yet verified at the vocation crystal (Guild.VerifyClass)
@@ -229,8 +230,16 @@ namespace AdventurersGuild.Core
         public bool Personal;      // true for a personal trip (e.g. forest gathering): never on the board, unpaid
         public RivalStake Stake;   // a special Crown contract or a race with the rival guild (Guild.Rival.cs); None otherwise
         public Errand Errand;      // generated errand for rank F non-dungeon board jobs when Guild.Errands is set; null otherwise
+        public int MissionId;      // unique id when created as a custom errand so letters can link across saves (0 = none)
+        public bool Custom;        // true for boss/receptionist custom errands paid out of Escrow instead of Crown pay
+        public int MinPartyOverride; // 0 = none; when > 0 overrides MinParty (clamped to ErrandBoardTuning.MaxPartySize)
+        public bool DeliverToGuild;  // true when Bring goal deliveries go into Guild.Stock instead of disappearing
+        public int LetterId;       // 0 = none; id of the request Letter this mission serves
+        public int Escrow;         // copper already deducted from guild Copper for adventurers' wages
 
-        public int MinParty => IsAscension ? 2
+        public int MinParty => MinPartyOverride > 0
+            ? Math.Clamp(MinPartyOverride, 1, ErrandBoardTuning.MaxPartySize)
+            : IsAscension ? 2
             : (!IsDungeon && Gathers == null && !Personal && Rank >= GroupJobMandatoryRank) ? 2 : 1;
 
         public Mission(string name, Rank rank, bool isDungeon, int reward, double difficulty = 1)

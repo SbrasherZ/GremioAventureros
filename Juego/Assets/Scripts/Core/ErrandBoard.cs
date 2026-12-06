@@ -9,6 +9,8 @@ namespace AdventurersGuild.Core
         public const string WoodGatherTemplateId = "acopio_madera";
         public const string StoneGatherTemplateId = "acopio_piedra";
         public const string HerbsResourceId = "hierbas";
+        public const string LinenResourceId = "lino";
+        public const string WoolResourceId = "lana";
         public const string ForestBiome = "forest";
         public const string MeadowBiome = "meadow";
 
@@ -50,6 +52,8 @@ namespace AdventurersGuild.Core
             ["hierbas"] = HerbsResourceId,
             ["mineral_cobre"] = Crafting.CopperOreId,
             ["mineral_hierro"] = Crafting.IronOreId,
+            ["atado_lino"] = LinenResourceId,
+            ["fardo_lana"] = WoolResourceId,
         };
 
         public static bool IsDailyGatherTemplate(string templateId) =>
@@ -140,6 +144,16 @@ namespace AdventurersGuild.Core
             ErrandOutcome errandOutcome,
             IReadOnlyList<Adventurer> fallen,
             IReadOnlyDictionary<string, int> surplus,
+            Random rng) =>
+            SettleErrand(party, mission, errandOutcome, fallen, surplus, null, rng);
+
+        public Outcome SettleErrand(
+            IReadOnlyList<Adventurer> party,
+            Mission mission,
+            ErrandOutcome errandOutcome,
+            IReadOnlyList<Adventurer> fallen,
+            IReadOnlyDictionary<string, int> surplus,
+            IReadOnlyDictionary<string, int> gathered,
             Random rng)
         {
             if (party == null) throw new ArgumentNullException(nameof(party));
@@ -164,22 +178,25 @@ namespace AdventurersGuild.Core
                 livingParty[i].Blessed = false;
             }
 
+            double outcomeProgress = ErrandBoardTuning.ZeroProgress;
             switch (errandOutcome.Result)
             {
                 case ErrandResult.Completed:
+                    outcomeProgress = ErrandBoardTuning.FullProgress;
                     o.Result = MissionResult.Success;
                     PayAmount(livingParty, mission, o, mission.Reward, ErrandBoardTuning.FullProgress);
                     break;
                 case ErrandResult.Partial:
                 {
-                    double progress = Math.Clamp(errandOutcome.Progress, ErrandBoardTuning.ZeroProgress, ErrandBoardTuning.FullProgress);
-                    int paid = (int)Math.Round(mission.Reward * progress);
+                    outcomeProgress = Math.Clamp(errandOutcome.Progress, ErrandBoardTuning.ZeroProgress, ErrandBoardTuning.FullProgress);
+                    int paid = (int)Math.Round(mission.Reward * outcomeProgress);
                     o.Result = MissionResult.Partial;
-                    PayAmount(livingParty, mission, o, paid, progress);
+                    PayAmount(livingParty, mission, o, paid, outcomeProgress);
                     break;
                 }
                 default:
                     o.Result = MissionResult.Failure;
+                    if (mission.Custom) RefundCustomEscrow(mission);
                     break;
             }
 
@@ -200,6 +217,8 @@ namespace AdventurersGuild.Core
                 if (!IsInList(livingParty[i], fallen)) survivors.Add(livingParty[i]);
 
             bool bossAlone = party.Count == 0;
+            if ((survivors.Count > 0 || bossAlone) && mission.Custom && mission.DeliverToGuild)
+                DeliverCustomBringToStock(mission, errandOutcome.Result, outcomeProgress, gathered);
             if ((survivors.Count > 0 || bossAlone) && surplus != null && surplus.Count > 0)
             {
                 var mapped = new SortedDictionary<string, int>(StringComparer.Ordinal);
@@ -231,6 +250,28 @@ namespace AdventurersGuild.Core
 
             RecordOutcome(livingParty, mission, o);
             return o;
+        }
+
+        internal void DeliverCustomBringToStock(Mission mission, ErrandResult result, double progress, IReadOnlyDictionary<string, int> gathered)
+        {
+            if (mission == null || !mission.Custom || !mission.DeliverToGuild || result == ErrandResult.Failed || mission.Errand?.Goals == null)
+                return;
+            for (int i = 0; i < mission.Errand.Goals.Count; i++)
+            {
+                var goal = mission.Errand.Goals[i];
+                if (goal == null || goal.Kind != ErrandGoalKind.Bring || string.IsNullOrEmpty(goal.ItemId) || goal.Count <= 0)
+                    continue;
+                int requested = result == ErrandResult.Completed
+                    ? goal.Count
+                    : (int)Math.Floor(goal.Count * Math.Clamp(progress, ErrandBoardTuning.ZeroProgress, ErrandBoardTuning.FullProgress));
+                int delivered = gathered != null
+                    ? Math.Min(Math.Max(0, gathered.TryGetValue(goal.ItemId, out int have) ? have : 0), requested)
+                    : requested;
+                if (delivered <= 0) continue;
+                string resourceId = ErrandBoardTuning.ResourceIdFor(goal.ItemId);
+                if (string.IsNullOrEmpty(resourceId) || Story?.FindResource(resourceId) == null) continue;
+                Add(Stock, resourceId, delivered);
+            }
         }
 
         static List<Adventurer> ExcludeFromList(IReadOnlyList<Adventurer> source, IReadOnlyList<Adventurer> excluded)
