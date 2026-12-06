@@ -596,7 +596,6 @@ public partial class GuildBootstrap : MonoBehaviour
         ClosePartyNote();
         CloseCounterModeImmediate();
         CloseBossMenu();
-        CloseCounterErrandsMenu();
         ResetBossErrandsAndLettersUiState();
         CloseStorageMenu();
         CloseShowcaseMenu();
@@ -760,7 +759,6 @@ public partial class GuildBootstrap : MonoBehaviour
                 prevPlayerPos = player.transform.position;
                 return;
             }
-            if (CounterErrandsMenuOpen(keyboard)) { CancelPlayerCooking(); SyncCounterCursor(); prevPlayerPos = player.transform.position; return; }
             if (ContractsMenuOpen(keyboard, mouse)) { CancelPlayerCooking(); SyncCounterCursor(); prevPlayerPos = player.transform.position; return; }
             if (CounterModeOpen(keyboard, mouse)) { CancelPlayerCooking(); prevPlayerPos = player.transform.position; return; }
             if (TutorialDialogueOpen(keyboard)) { CancelPlayerCooking(); prevPlayerPos = player.transform.position; return; }
@@ -2853,7 +2851,6 @@ public partial class GuildBootstrap : MonoBehaviour
         DrawFaceGestures();
         DrawShopMenu();
         DrawCounterBar();
-        DrawCounterErrandsMenu();
         DrawContractsMenu();
         DrawClassTutorial();
         DrawClassMenu();
@@ -3468,7 +3465,7 @@ public partial class GuildBootstrap : MonoBehaviour
 
     void DrawBottomHint()
     {
-        if (counterMode || showPartyNote || showPlotNote || showTradeNote || showBossMenu || showCounterErrands || showStorageMenu || showShowcaseMenu || openShop != null || showContractsMenu || showClassMenu || TutorialDialogueShown || MapOpen || ReturnSummaryOpen) return;
+        if (counterMode || showPartyNote || showPlotNote || showTradeNote || showBossMenu || showStorageMenu || showShowcaseMenu || openShop != null || showContractsMenu || showClassMenu || TutorialDialogueShown || MapOpen || ReturnSummaryOpen) return;
         float s = UiTheme.Scale;
         if (building)
         {

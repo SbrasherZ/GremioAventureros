@@ -4,7 +4,7 @@ using AdventurersGuild.Core;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
-// Boss custom errands creator (shared with the receptionist counter) and NPC/request letters inbox.
+// Boss custom errands creator (Boss chair only) and NPC/request letters inbox.
 public partial class GuildBootstrap
 {
     const int RewardStepSmall = 10;
@@ -25,9 +25,6 @@ public partial class GuildBootstrap
 
     static readonly Color ErrFeedbackColor = new Color(0.95f, 0.38f, 0.36f);
     static readonly Color OkFeedbackColor = new Color(0.55f, 0.92f, 0.55f);
-
-    bool showCounterErrands;
-    public bool CounterErrandsMenuShown => showCounterErrands;
 
     Rank customErrandRank = Rank.F;
     string customErrandTemplateId;
@@ -79,71 +76,12 @@ public partial class GuildBootstrap
         noteFeedbackIsError = false;
     }
 
-    void OpenCounterErrandsMenu()
-    {
-        if (AdventurerMode || guild == null || showCounterErrands) return;
-        showCounterErrands = true;
-        customErrandFeedback = null;
-        Cursor.lockState = CursorLockMode.None;
-        Cursor.visible = true;
-    }
-
-    void CloseCounterErrandsMenu()
-    {
-        if (!showCounterErrands) return;
-        showCounterErrands = false;
-        if (!CounterModeActive && !showBossMenu && !chatOpen)
-            Cursor.lockState = CursorLockMode.Locked;
-    }
-
-    bool CounterErrandsMenuOpen(Keyboard keyboard)
-    {
-        if (!showCounterErrands) return false;
-        if (AdventurerMode || !CounterModeActive)
-        {
-            CloseCounterErrandsMenu();
-            return false;
-        }
-        if (keyboard.eKey.wasPressedThisFrame || keyboard.escapeKey.wasPressedThisFrame)
-            CloseCounterErrandsMenu();
-        return true;
-    }
-
-    void DrawCounterErrandsMenu()
-    {
-        if (!showCounterErrands || AdventurerMode || guild == null) return;
-        EnsureBossMenuStyles();
-
-        float s = UiTheme.Scale;
-        float width = Mathf.Min(Mathf.Round(BossMenuWidth * s), Screen.width - 40f);
-        float height = Mathf.Min(Mathf.Round(BossMenuHeight * s), Screen.height - 40f);
-        float btnH = Mathf.Round(BossButtonHeight * s);
-        float closeW = Mathf.Round(BossCloseButtonWidth * s);
-        var area = new Rect((Screen.width - width) * 0.5f, (Screen.height - height) * 0.5f, width, height);
-
-        GUILayout.BeginArea(area, pauseBoxStyle);
-        GUILayout.Label($"[ {guild.Name} · Crear encargo ]", pauseTitleStyle);
-        GUILayout.Space(Mathf.Round(8f * s));
-
-        DrawCustomErrandCreator(width);
-
-        GUILayout.Space(Mathf.Round(6f * s));
-        GUILayout.BeginHorizontal();
-        DrawCloseKeyHint();
-        GUILayout.FlexibleSpace();
-        if (UiTheme.FitButton("Cerrar", UiTheme.Button, closeW, btnH))
-            CloseCounterErrandsMenu();
-        GUILayout.EndHorizontal();
-        GUILayout.EndArea();
-        UiTheme.Corners(area);
-    }
-
     void DrawBossErrandsTab(float menuWidth)
     {
         DrawCustomErrandCreator(menuWidth);
     }
 
-    // Shared custom-errand creator and open custom-errand manager used by both Boss menu and reception counter.
+    // Shared custom-errand creator and open custom-errand manager for the Boss menu.
     void DrawCustomErrandCreator(float menuWidth)
     {
         if (guild == null) return;

@@ -388,7 +388,7 @@ public partial class GuildBootstrap
 
     void DrawCounterBar()
     {
-        if (!CounterModeActive || showPause || showContractsMenu || showCounterErrands || showBossMenu || showOuting || showLog || chatOpen || ReturnSummaryOpen || MapOpen)
+        if (!CounterModeActive || showPause || showContractsMenu || showBossMenu || showOuting || showLog || chatOpen || ReturnSummaryOpen || MapOpen)
             return;
         EnsureCounterStyles();
 
@@ -401,7 +401,7 @@ public partial class GuildBootstrap
 
         bool approve = false, waitMore = false, reject = false;
         bool sell = false, another = false, cancel = false;
-        bool openContracts = false, openErrands = false, exitCounter = false;
+        bool openContracts = false, exitCounter = false;
 
         GUILayout.BeginArea(new Rect((Screen.width - width) * 0.5f, 0f, width, Screen.height - bottomMargin));
         GUILayout.BeginVertical();
@@ -480,9 +480,6 @@ public partial class GuildBootstrap
         if (UiTheme.FitButton("Contratos", UiTheme.NoteButton, actionBtnH))
             openContracts = true;
         GUILayout.Space(Mathf.Round(4f * s));
-        if (!AdventurerMode && UiTheme.FitButton("Crear encargo", UiTheme.NoteButton, actionBtnH))
-            openErrands = true;
-        GUILayout.Space(Mathf.Round(4f * s));
         if (UiTheme.FitButton("Salir (Esc / S)", UiTheme.NoteButton, actionBtnH))
             exitCounter = true;
         GUILayout.EndVertical();
@@ -498,7 +495,6 @@ public partial class GuildBootstrap
         else if (another && plotReq != null) AskAnotherPlot(plotReq);
         else if (cancel && plotReq != null) CancelPlotRequest(plotReq);
         else if (openContracts) OpenContractsMenu();
-        else if (openErrands) OpenCounterErrandsMenu();
         else if (exitCounter) BeginExitCounterMode();
     }
 
