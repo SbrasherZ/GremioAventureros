@@ -46,7 +46,12 @@ namespace AdventurersGuild.Core
             _ => throw new ArgumentOutOfRangeException(nameof(s), s, "Only huntable wild animals yield resources."),
         };
 
-        public static List<(Species species, int X, int Z)> Place(ForestMap map, int entranceX, int entranceZ, int campX, int campZ, Random rng)
+        public static List<(Species species, int X, int Z)> Place(ForestMap map, int entranceX, int entranceZ, int campX, int campZ, Random rng) =>
+            Place(map, entranceX, entranceZ, campX, campZ, rng, requiredItemId: null, minRequiredYield: 0);
+
+        public static List<(Species species, int X, int Z)> Place(
+            ForestMap map, int entranceX, int entranceZ, int campX, int campZ, Random rng,
+            string requiredItemId, int minRequiredYield)
         {
             if (rng == null) throw new ArgumentNullException(nameof(rng));
             var placed = new List<(Species species, int X, int Z)>();
@@ -95,34 +100,91 @@ namespace AdventurersGuild.Core
 
                 if (!anchor.HasValue) break;
 
-                var center = anchor.Value;
-                groupAnchors.Add(center);
+                PlaceSpeciesGroup(map, species, anchor.Value, desired, spreadR, spreadSq, entranceX, entranceZ, minEntSq, campX, campZ, minCampSq, groupAnchors, usedCells, placed, rng);
+            }
 
-                if (species == Species.Rabbit)
+            if (minRequiredYield > 0 && !string.IsNullOrEmpty(requiredItemId))
+            {
+                int currentYield = YieldSum(placed, requiredItemId);
+                while (currentYield < minRequiredYield)
                 {
-                    PlaceRabbitGroup(map, center, desired, spreadR, spreadSq, entranceX, entranceZ, minEntSq, campX, campZ, minCampSq, usedCells, placed, rng);
-                }
-                else
-                {
-                    usedCells.Add(center);
-                    placed.Add((species, center.X, center.Z));
+                    Species? species = ExtraSpeciesFor(requiredItemId, nav.Relief, rng);
+                    if (!species.HasValue) break;
 
-                    if (desired > 1)
-                    {
-                        var nearby = CollectNearby(map, center, spreadR, spreadSq, entranceX, entranceZ, minEntSq, campX, campZ, minCampSq, usedCells);
-                        ErrandRun.Shuffle(nearby, rng);
-                        int extras = Math.Min(desired - 1, nearby.Count);
-                        for (int i = 0; i < extras; i++)
-                        {
-                            var cell = nearby[i];
-                            usedCells.Add(cell);
-                            placed.Add((species, cell.X, cell.Z));
-                        }
-                    }
+                    var (minCount, maxCount) = GroupSizeRange(species.Value);
+                    int desired = rng.Next(minCount, maxCount + 1);
+                    var anchor = PickAnchor(validCells, usedCells, groupAnchors, groupSpacingSq);
+                    if (!anchor.HasValue) break;
+
+                    int before = placed.Count;
+                    PlaceSpeciesGroup(map, species.Value, anchor.Value, desired, spreadR, spreadSq, entranceX, entranceZ, minEntSq, campX, campZ, minCampSq, groupAnchors, usedCells, placed, rng);
+                    if (placed.Count == before) break;
+                    currentYield += Yield(species.Value).units * (placed.Count - before);
                 }
             }
 
             return placed;
+        }
+
+        static Species? ExtraSpeciesFor(string itemId, bool meadow, Random rng)
+        {
+            if (string.Equals(itemId, WildlifeTuning.WoolId, StringComparison.Ordinal))
+                return Species.WildSheep;
+            if (string.Equals(itemId, WildlifeTuning.HideId, StringComparison.Ordinal))
+                return meadow ? Species.Deer : (rng.Next(2) == 0 ? Species.Deer : Species.Boar);
+            return null;
+        }
+
+        static int YieldSum(List<(Species species, int X, int Z)> placed, string itemId)
+        {
+            int total = 0;
+            for (int i = 0; i < placed.Count; i++)
+            {
+                var (id, units) = Yield(placed[i].species);
+                if (string.Equals(id, itemId, StringComparison.Ordinal)) total += units;
+            }
+            return total;
+        }
+
+        static void PlaceSpeciesGroup(
+            ForestMap map,
+            Species species,
+            (int X, int Z) center,
+            int desired,
+            int spreadR,
+            int spreadSq,
+            int entranceX,
+            int entranceZ,
+            int minEntSq,
+            int campX,
+            int campZ,
+            int minCampSq,
+            List<(int X, int Z)> groupAnchors,
+            HashSet<(int X, int Z)> usedCells,
+            List<(Species species, int X, int Z)> placed,
+            Random rng)
+        {
+            groupAnchors.Add(center);
+
+            if (species == Species.Rabbit)
+            {
+                PlaceRabbitGroup(map, center, desired, spreadR, spreadSq, entranceX, entranceZ, minEntSq, campX, campZ, minCampSq, usedCells, placed, rng);
+                return;
+            }
+
+            usedCells.Add(center);
+            placed.Add((species, center.X, center.Z));
+
+            if (desired <= 1) return;
+            var nearby = CollectNearby(map, center, spreadR, spreadSq, entranceX, entranceZ, minEntSq, campX, campZ, minCampSq, usedCells);
+            ErrandRun.Shuffle(nearby, rng);
+            int extras = Math.Min(desired - 1, nearby.Count);
+            for (int i = 0; i < extras; i++)
+            {
+                var cell = nearby[i];
+                usedCells.Add(cell);
+                placed.Add((species, cell.X, cell.Z));
+            }
         }
 
         static void PlaceRabbitGroup(

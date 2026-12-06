@@ -458,7 +458,7 @@ namespace AdventurersGuild.Core
                 Position = cell,
                 ItemId = itemId,
                 Units = units,
-                GoalIndex = ErrandRunTuning.NoGoalIndex,
+                GoalIndex = FindGameGoalIndex(itemId),
                 Carcass = true,
             });
             return index;
@@ -751,6 +751,18 @@ namespace AdventurersGuild.Core
                 if (Errand.Goals[i] != null && Errand.Goals[i].Kind == kind)
                     return i;
             return -1;
+        }
+
+        int FindGameGoalIndex(string itemId)
+        {
+            if (Errand?.Goals == null || string.IsNullOrEmpty(itemId)) return ErrandRunTuning.NoGoalIndex;
+            for (int i = 0; i < Errand.Goals.Count; i++)
+            {
+                var g = Errand.Goals[i];
+                if (g != null && g.Kind == ErrandGoalKind.Game && Eq(g.ItemId, itemId))
+                    return i;
+            }
+            return ErrandRunTuning.NoGoalIndex;
         }
 
         int SiteOf(ErrandGoalKind kind, int order)

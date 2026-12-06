@@ -321,6 +321,37 @@ public class WildlifeOutingTests
     }
 
     [UnityTest]
+    public IEnumerator LanaParaSastra_SpawnsEnoughSheepSkinsProgressAndShowsHud()
+    {
+        yield return BootTemplateOuting("lana_para_sastra", 818, withCompanion: false);
+        Assert.IsTrue(Arena.InMeadowOuting);
+
+        var goal = Arena.ForestRun.Errand.Goals.Single(g => g.Kind == ErrandGoalKind.Game && g.ItemId == WildlifeTuning.WoolId);
+        int minRequiredYield = Mathf.CeilToInt(goal.Count * WildlifeGameTuning.GameGoalSlack);
+        int liveWoolYield = Arena.ForestWildlifeForTest
+            .Where(a => a && a.Alive && a.Spec.Species == Species.WildSheep)
+            .Sum(_ => Wildlife.Yield(Species.WildSheep).units);
+        Assert.GreaterOrEqual(liveWoolYield, minRequiredYield,
+            $"live WildSheep yield {liveWoolYield} must be >= ceil({goal.Count} * {WildlifeGameTuning.GameGoalSlack}) = {minRequiredYield}");
+
+        var sheep = Arena.ForestWildlifeForTest.FirstOrDefault(a => a && a.Alive && a.Spec.Species == Species.WildSheep);
+        Assert.IsNotNull(sheep, "lana_para_sastra outing must spawn live wild sheep");
+
+        int pickupsBefore = Arena.ForestRun.Pickups.Count;
+        int doneBefore = Arena.ForestRun.Done[0];
+
+        sheep.KillForTest();
+        yield return null;
+
+        Assert.AreEqual(pickupsBefore + 1, Arena.ForestRun.Pickups.Count, "killing wild sheep must add one carcass pickup");
+        Assert.IsTrue(Arena.TakeForestPickupForTest(pickupsBefore), "skinning sheep carcass pickup must succeed");
+
+        int doneAfter = Arena.ForestRun.Done[0];
+        Assert.Greater(doneAfter, doneBefore, "skinning sheep carcass must advance lana Game goal progress");
+        StringAssert.Contains("Cazar", Arena.ForestGoalsHudForTest);
+    }
+
+    [UnityTest]
     public IEnumerator HurtBoar_EngagesPlayerInsteadOfFleeing()
     {
         // Which outing maps roll a boar is down to the seed (Wildlife.Place, EditMode-tested): spawn one to test the fight.

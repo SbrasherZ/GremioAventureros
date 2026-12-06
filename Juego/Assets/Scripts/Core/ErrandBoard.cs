@@ -89,7 +89,7 @@ namespace AdventurersGuild.Core
                 for (int i = 0; i < errand.Goals.Count; i++)
                 {
                     var goal = errand.Goals[i];
-                    if (goal == null || goal.Kind != ErrandGoalKind.Bring || string.IsNullOrEmpty(goal.ItemId) || goal.Count <= 0)
+                    if (goal == null || (goal.Kind != ErrandGoalKind.Bring && goal.Kind != ErrandGoalKind.Game) || string.IsNullOrEmpty(goal.ItemId) || goal.Count <= 0)
                         continue;
                     if (!surplus.TryGetValue(goal.ItemId, out int have)) continue;
                     int left = have - goal.Count;

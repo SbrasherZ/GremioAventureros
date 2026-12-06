@@ -1,0 +1,238 @@
+{
+  "Errands": [
+    {
+      "Id": "cuero_para_curtidor",
+      "Type": "hunt",
+      "Ranks": "F",
+      "Night": false,
+      "Signers": [
+        "curtidor_bruno"
+      ],
+      "Needs": [
+        "clearing"
+      ],
+      "Distances": [
+        "near",
+        "medium"
+      ],
+      "Pay": 1.1,
+      "Enemies": [
+        {
+          "Species": "wolf",
+          "At": "patrol",
+          "Min": 1,
+          "Max": 2
+        }
+      ],
+      "Goals": [
+        {
+          "Do": "game",
+          "Item": "cuero",
+          "Min": 3,
+          "Max": 5
+        }
+      ],
+      "Titles": [
+        "Cueros frescos de {@zone}",
+        "Caza de piezas para el curtidor en {@zone}",
+        "Encargo del taller: {cuero}"
+      ],
+      "Bodies": [
+        "El taller se quedó sin pieles limpias para correas y botas. Salgan hacia {@zone}, abatan ciervos o jabalíes y despellejen cada pieza hasta reunir {cuero}; cuidado con los lobos que rondan.",
+        "Necesito {cuero} en buen estado antes de que termine la semana. En {@zone} hay caza suficiente, pero no pierdan el rastro ni se descuiden con los lobos de la zona.",
+        "La demanda de talabartería nos tiene con las mesas vacías. Traigan {cuero} de {@zone} tras cazar y despellejar las presas; todo lo que sobre se los pago aparte."
+      ]
+    },
+    {
+      "Id": "lana_para_sastra",
+      "Type": "gather",
+      "Ranks": "F",
+      "Night": false,
+      "Signers": [
+        "sastra_elda"
+      ],
+      "Needs": [
+        "meadow"
+      ],
+      "Distances": [
+        "near",
+        "medium"
+      ],
+      "Pay": 1.0,
+      "Enemies": [
+        {
+          "Species": "wolf",
+          "At": "patrol",
+          "Min": 1,
+          "Max": 1
+        }
+      ],
+      "Goals": [
+        {
+          "Do": "game",
+          "Item": "lana",
+          "Min": 3,
+          "Max": 5
+        }
+      ],
+      "Titles": [
+        "Lana de oveja brava en las {@meadow}",
+        "Vellones para la sastrería de {@zone}",
+        "Encargo de telas: {lana}"
+      ],
+      "Bodies": [
+        "Se acercan las noches frescas y el telar pide hebra nueva. En las {@meadow} andan ovejas salvajes; cacen y despellejen sus piezas hasta juntar {lana}, sin bajar la guardia frente al lobo que merodea.",
+        "Necesito {lana} de las ovejas que pastan en {@zone}. El vellón limpio vale oro en esta época, aunque conviene vigilar la linde por si asoma algún lobo hambriento.",
+        "Mis telares están parados por falta de fibra. Vayan a las {@meadow}, abatan las ovejas bravas que encuentren y traigan {lana} para terminar los encargos del pueblo."
+      ]
+    },
+    {
+      "Id": "pieles_del_noble",
+      "Type": "hunt",
+      "Ranks": "E",
+      "Night": false,
+      "Signers": [
+        "curtidor_bruno",
+        "mercader_bren"
+      ],
+      "Needs": [
+        "trees"
+      ],
+      "Distances": [
+        "medium",
+        "far"
+      ],
+      "Pay": 1.2,
+      "Enemies": [
+        {
+          "Species": "wolf",
+          "At": "patrol",
+          "Min": 2,
+          "Max": 3
+        },
+        {
+          "Species": "wolf",
+          "At": "camp",
+          "Min": 2,
+          "Max": 2
+        }
+      ],
+      "Goals": [
+        {
+          "Do": "game",
+          "Item": "cuero",
+          "Min": 5,
+          "Max": 7
+        }
+      ],
+      "Titles": [
+        "Pieles escogidas de {@trees}",
+        "Batida por cuero fino en {@zone}",
+        "Pedido urgente de la casa noble: {cuero}"
+      ],
+      "Bodies": [
+        "Un comprador de la capital encargó capas y arreos para su escolta y exige género de primera. Entren en {@trees}, cacen ciervos o jabalíes y despellejen hasta completar {cuero}; varias manadas de lobos defienden el coto.",
+        "El precio del cuero subió y piden {cuero} antes de que parta la caravana. Las espesuras de {@zone} guardan buena caza, pero tendrán que abrirse paso entre lobos que ya se adueñaron del claro.",
+        "Quieren pieles gruesas sin marcas de podredumbre. Búsquenlas en {@trees} abatiendo piezas mayores hasta reunir {cuero}, y no subestimen a los lobos que rondan y se guarecen en la zona."
+      ]
+    },
+    {
+      "Id": "cueva_de_lobos",
+      "Type": "hunt",
+      "Ranks": "E",
+      "Night": false,
+      "Signers": [
+        "guardia_pueblo",
+        "familia_ortiz"
+      ],
+      "Needs": [
+        "clearing"
+      ],
+      "Distances": [
+        "medium",
+        "far"
+      ],
+      "Pay": 1.2,
+      "Enemies": [
+        {
+          "Species": "wolf",
+          "At": "camp",
+          "Min": 3,
+          "Max": 4
+        },
+        {
+          "Species": "wolf",
+          "At": "patrol",
+          "Min": 1,
+          "Max": 2
+        }
+      ],
+      "Goals": [
+        {
+          "Do": "clear",
+          "Target": "camp"
+        }
+      ],
+      "Titles": [
+        "La lobera de {@zone}",
+        "Manada atrincherada en {@zone}",
+        "Vaciar la madriguera de lobos de {@zone}"
+      ],
+      "Bodies": [
+        "Los lobos de {@zone} dejaron de conformarse con las piezas sueltas y ya acechan cerca de los linderos. Busquen su madriguera en la zona y acaben con toda la manada antes de que sigan bajando.",
+        "Una manada crecida tomó abrigo en {@zone} y ataca cualquier ganado o patrulla que se acerca. Sigan los rastros hasta la guarida principal y límpienla por completo.",
+        "Ya van tres avisos esta semana en {@zone}. Los exploradores ubicaron el cubil donde descansa la manada principal: vayan preparados para desalojar la lobera de una vez."
+      ]
+    },
+    {
+      "Id": "lana_fina_encargo",
+      "Type": "gather",
+      "Ranks": "E",
+      "Night": false,
+      "Signers": [
+        "sastra_elda",
+        "mercader_bren"
+      ],
+      "Needs": [
+        "meadow"
+      ],
+      "Distances": [
+        "medium",
+        "far"
+      ],
+      "Pay": 1.15,
+      "Enemies": [
+        {
+          "Species": "wolf",
+          "At": "patrol",
+          "Min": 2,
+          "Max": 3
+        },
+        {
+          "Species": "bandit",
+          "At": "patrol",
+          "Min": 1,
+          "Max": 2
+        }
+      ],
+      "Goals": [
+        {
+          "Do": "game",
+          "Item": "lana",
+          "Min": 5,
+          "Max": 7
+        }
+      ],
+      "Titles": [
+        "Furtivos y ovejas bravas en las {@meadow}",
+        "Lana fina de {@zone} bajo disputa",
+        "Reserva de lana para el gremio: {lana}"
+      ],
+      "Bodies": [
+        "La lana fina de las {@meadow} se está pagando bien y unos furtivos ya rondan la zona para quedarse con los rebaños. Necesito {lana} cuanto antes: abatan y despellejen las ovejas bravas sin dejar que los lobos o los bandidos les ganen la mano.",
+        "Un lote entero de paños depende de conseguir {lana} de {@zone}. Entre manadas de lobos y cazadores furtivos el camino se puso áspero, así que vayan listos para disputar cada presa.",
+        "Las ovejas de las {@meadow} dan el mejor vellón de la comarca, pero los furtivos andan tras él tanto como los lobos. Reúnan {lana} despellejando las piezas y vuelvan enteros al gremio."
+      ]
+    }
+  ]
+}

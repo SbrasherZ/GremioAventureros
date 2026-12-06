@@ -7,7 +7,9 @@
     { "Id": "mercader_bren", "Name": "Bren Alcaraz, mercader ambulante" },
     { "Id": "guardia_pueblo", "Name": "Guardia del Pueblo" },
     { "Id": "pescador_lorenzo", "Name": "Lorenzo, pescador de la ribera" },
-    { "Id": "carpintero_gaston", "Name": "Gastón, carpintero del taller" }
+    { "Id": "carpintero_gaston", "Name": "Gastón, carpintero del taller" },
+    { "Id": "curtidor_bruno", "Name": "Bruno Ferro, curtidor del taller" },
+    { "Id": "sastra_elda", "Name": "Elda Marrón, sastra del pueblo" }
   ],
   "Objects": [
     { "Id": "hierbas", "One": "manojo de hierbas", "Many": "manojos de hierbas", "Rarity": 0, "Needs": ["herbs"] },
@@ -22,7 +24,9 @@
     { "Id": "caja_herramientas", "One": "caja de herramientas", "Many": "cajas de herramientas", "Rarity": 0, "Needs": [] },
     { "Id": "reliquia_familiar", "One": "reliquia familiar", "Many": "reliquias familiares", "Rarity": 0, "Needs": [] },
     { "Id": "barril_cerveza", "One": "barril de cerveza", "Many": "barriles de cerveza", "Rarity": 0, "Needs": [] },
-    { "Id": "paquete_cartas", "One": "paquete de cartas", "Many": "paquetes de cartas", "Rarity": 0, "Needs": [] }
+    { "Id": "paquete_cartas", "One": "paquete de cartas", "Many": "paquetes de cartas", "Rarity": 0, "Needs": [] },
+    { "Id": "cuero", "One": "cuero", "Many": "cueros", "Rarity": 0, "Needs": [] },
+    { "Id": "lana", "One": "vellón de lana", "Many": "vellones de lana", "Rarity": 0, "Needs": [] }
   ],
   "Maps": [
     { "Id": "bosque_granja", "Biome": "forest", "Provides": ["path", "farm", "stream", "bridge", "trees", "clearing"] },

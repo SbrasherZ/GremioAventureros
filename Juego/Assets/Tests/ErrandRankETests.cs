@@ -156,7 +156,7 @@ namespace AdventurersGuild.Core.Tests
         {
             var lib = RealLibrary();
             var templates = lib.Templates.Where(t => t.Allows(Rank.E)).ToList();
-            Assert.AreEqual(17, templates.Count, "one rank E template per older verb (rango_e) and two per rank E verb (rango_e2)");
+            Assert.AreEqual(20, templates.Count, "one rank E template per older verb (rango_e), two per rank E verb (rango_e2) and three hunt-for-pieces ones (caza)");
             CollectionAssert.AreEquivalent(Enum.GetValues(typeof(ErrandGoalKind)),
                 templates.SelectMany(t => t.Goals.Select(g => g.Kind)).Distinct());
 
@@ -184,6 +184,9 @@ namespace AdventurersGuild.Core.Tests
 
                     var run = new ErrandRun(errand, map, seed);
                     for (int i = 0; i < run.Pickups.Count; i++) Assert.IsTrue(run.Take(i), ctx);
+                    // Hunt-for-pieces goals place nothing: the party skins the animals, which adds carcass pickups.
+                    foreach (var goal in errand.Goals.Where(g => g.Kind == ErrandGoalKind.Game))
+                        Assert.IsTrue(run.Take(run.AddPickup(goal.ItemId, goal.Count, map.Nav.Entrance)), ctx);
                     foreach (var (_, spot) in specs) run.EnemyDown(spot);
                     while (run.WavesLeft > 0) Assert.IsTrue(run.WaveCleared(), ctx);
                     if (run.Sites.Any(s => s.Kind == ErrandGoalKind.Escort)) Assert.IsTrue(run.Arrived(), ctx);

@@ -639,11 +639,93 @@ namespace AdventurersGuild.Core.Tests
             Assert.Throws<ArgumentException>(() => ErrandRules.Evaluate(errand, new[] { 4, 2, 1 }, false, false));
         }
 
+        [Test]
+        public void CazaTemplatesLoadAndGenerateOnEveryCompatibleMapAcrossTwentySeeds()
+        {
+            var lib = RealLibrary();
+            Assert.IsNotNull(lib.FindSigner("curtidor_bruno"));
+            Assert.IsNotNull(lib.FindSigner("sastra_elda"));
+            Assert.IsNotNull(lib.FindObject("cuero"));
+            Assert.IsNotNull(lib.FindObject("lana"));
+
+            string[] cazaIds = { "cuero_para_curtidor", "lana_para_sastra", "pieles_del_noble", "cueva_de_lobos", "lana_fina_encargo" };
+            foreach (string id in cazaIds)
+            {
+                var t = lib.FindTemplate(id);
+                Assert.IsNotNull(t, $"Missing template '{id}' from caza.json");
+                var maps = lib.CompatibleMaps(id);
+                Assert.IsNotEmpty(maps, $"Template '{id}' has no compatible maps");
+
+                foreach (var map in maps)
+                {
+                    // Populate MaxZones entries for this single compatible map so Generate is guaranteed to pick it on every seed.
+                    var pinnedZones = new List<ErrandZone>(ErrandTuning.MaxZones);
+                    for (int z = 0; z < ErrandTuning.MaxZones; z++)
+                    {
+                        pinnedZones.Add(new ErrandZone
+                        {
+                            Id = z + 1,
+                            Root = lib.Roots[z % lib.Roots.Count],
+                            MapId = map.Id,
+                            Seed = z + 1,
+                            Distance = t.Distances[z % t.Distances.Count],
+                            Uses = 0
+                        });
+                    }
+
+                    foreach (var rank in t.Ranks)
+                    {
+                        for (int seed = 0; seed < 20; seed++)
+                        {
+                            var errand = lib.Generate(id, rank, seed, pinnedZones);
+                            Assert.AreEqual(map.Id, errand.MapId, $"{id} {map.Id} seed={seed}");
+                            AssertNoPlaceholdersLeft(errand, id);
+                            Assert.AreEqual(t.Goals.Count, errand.Goals.Count, $"{id} {map.Id} seed={seed}");
+
+                            for (int g = 0; g < t.Goals.Count; g++)
+                            {
+                                var def = t.Goals[g];
+                                var rolled = errand.Goals[g];
+                                Assert.AreEqual(def.Kind, rolled.Kind);
+                                if (def.Kind == ErrandGoalKind.Clear)
+                                {
+                                    int expected = errand.Enemies.Where(e => e.Spot == def.Target).Sum(e => e.Count);
+                                    Assert.AreEqual(def.Target, rolled.Spot);
+                                    Assert.AreEqual(expected, rolled.Count);
+                                }
+                                else
+                                {
+                                    Assert.AreEqual(def.Item, rolled.ItemId);
+                                    Assert.That(rolled.Count, Is.InRange(def.Min, def.Max));
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            string invalidGameJson = @"{
+              ""Signers"": [{ ""Id"": ""s1"", ""Name"": ""Signer"" }],
+              ""Objects"": [{ ""Id"": ""madera"", ""One"": ""tronco"", ""Many"": ""troncos"", ""Rarity"": 0, ""Needs"": [] }],
+              ""Maps"": [{ ""Id"": ""m1"", ""Biome"": ""forest"", ""Provides"": [""trees""] }],
+              ""Roots"": [""Valle""],
+              ""Places"": [],
+              ""Errands"": [{
+                ""Id"": ""bad_game"", ""Type"": ""hunt"", ""Ranks"": ""F"", ""Signers"": [""s1""],
+                ""Needs"": [""trees""], ""Distances"": [""near""], ""Pay"": 1.0,
+                ""Enemies"": [{ ""Species"": ""wolf"", ""At"": ""patrol"", ""Min"": 1, ""Max"": 1 }],
+                ""Goals"": [{ ""Do"": ""game"", ""Item"": ""madera"", ""Min"": 2, ""Max"": 3 }],
+                ""Titles"": [""T1"", ""T2"", ""T3""], ""Bodies"": [""B1"", ""B2"", ""B3""]
+              }]
+            }";
+            Assert.Throws<ArgumentException>(() => ErrandLibrary.Parse(new[] { invalidGameJson }));
+        }
+
         static HashSet<string> RequiredTagsFor(ErrandLibrary lib, ErrandTemplate t)
         {
             var required = new HashSet<string>(t.Needs, StringComparer.OrdinalIgnoreCase);
             foreach (var g in t.Goals)
-                if (g.Kind == ErrandGoalKind.Bring)
+                if (g.Kind == ErrandGoalKind.Bring || g.Kind == ErrandGoalKind.Repair || g.Kind == ErrandGoalKind.Game)
                     foreach (string tag in lib.FindObject(g.Item).Needs)
                         required.Add(tag);
             return required;

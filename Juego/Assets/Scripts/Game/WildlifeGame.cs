@@ -48,4 +48,5 @@ public static class WildlifeGameTuning
     public const float HunterEatTorsoPitch = 6f;
     public const float PreyFleeFromWolfRange = 16f;
     public const float PreyWolfScanInterval = 0.3f;
+    public const float GameGoalSlack = 1.5f;
 }

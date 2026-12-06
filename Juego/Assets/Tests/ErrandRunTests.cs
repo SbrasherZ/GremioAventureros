@@ -65,6 +65,7 @@ namespace AdventurersGuild.Core.Tests
                     Assert.IsNotNull(mapDef);
                     var forest = ForestGenerator.Generate(mapDef.Provides, errand.Zone.Seed);
                     var run = new ErrandRun(errand, forest, seed);
+                    int initialPickups = run.Pickups.Count;
                     checkedRuns++;
 
                     string ctx = $"{template.Id} seed={seed}";
@@ -156,6 +157,16 @@ namespace AdventurersGuild.Core.Tests
                         Assert.IsTrue(run.Accuse(run.Culprit), $"{ctx}: Accuse(Culprit) failed");
                     }
 
+                    for (int g = 0; g < errand.Goals.Count; g++)
+                    {
+                        var goal = errand.Goals[g];
+                        if (goal.Kind == ErrandGoalKind.Game)
+                        {
+                            int added = run.AddPickup(goal.ItemId, goal.Count, forest.Nav.Entrance);
+                            Assert.IsTrue(run.Take(added), $"{ctx}: Game pickup take failed");
+                        }
+                    }
+
                     var doneAll = run.Done;
                     for (int g = 0; g < errand.Goals.Count; g++)
                         Assert.AreEqual(errand.Goals[g].Count, doneAll[g], $"{ctx}: Goal {g} incomplete");
@@ -170,8 +181,8 @@ namespace AdventurersGuild.Core.Tests
                     if (seed == 0)
                     {
                         var repeat = new ErrandRun(errand, forest, seed);
-                        Assert.AreEqual(run.Pickups.Count, repeat.Pickups.Count, ctx);
-                        for (int i = 0; i < run.Pickups.Count; i++)
+                        Assert.AreEqual(initialPickups, repeat.Pickups.Count, ctx);
+                        for (int i = 0; i < initialPickups; i++)
                         {
                             Assert.AreEqual(run.Pickups[i].Position, repeat.Pickups[i].Position, ctx);
                             Assert.AreEqual(run.Pickups[i].ItemId, repeat.Pickups[i].ItemId, ctx);
@@ -471,6 +482,58 @@ namespace AdventurersGuild.Core.Tests
                     }
                 }
             }
+        }
+
+        [Test]
+        public void GameGoalTracksSkinnedPickupsCompletesAndKeepsSurplus()
+        {
+            var map = ForestGenerator.Generate(new[] { "path", "trees", "clearing" }, 7);
+            var errand = new Errand
+            {
+                TemplateId = "cuero_para_curtidor",
+                Type = ErrandType.Hunt,
+                Reward = 110,
+                Enemies = Array.Empty<ErrandEnemyGroup>(),
+                Goals = new[] { new ErrandGoal { Kind = ErrandGoalKind.Game, ItemId = WildlifeTuning.HideId, Count = 5 } },
+            };
+
+            var run = new ErrandRun(errand, map, 7);
+            Assert.IsEmpty(run.Pickups, "Game goal must not pre-place pickups");
+            Assert.IsEmpty(run.Sites, "Game goal must not pre-place sites");
+
+            int nonMatchingIdx = run.AddPickup(WildlifeTuning.WoolId, 2, map.Nav.Entrance);
+            Assert.AreEqual(ErrandRunTuning.NoGoalIndex, run.Pickups[nonMatchingIdx].GoalIndex);
+            Assert.IsTrue(run.Take(nonMatchingIdx));
+            Assert.AreEqual(0, run.Done[0], "Non-matching carcass must not advance Game goal");
+
+            int firstHide = run.AddPickup(WildlifeTuning.HideId, 3, map.Nav.Entrance);
+            Assert.AreEqual(0, run.Pickups[firstHide].GoalIndex);
+            Assert.IsTrue(run.Take(firstHide));
+            Assert.AreEqual(3, run.Done[0]);
+            Assert.AreEqual(ErrandResult.Partial, run.Evaluate(groupFell: false, expired: false).Result);
+
+            int secondHide = run.AddPickup(WildlifeTuning.HideId, 4, map.Nav.Entrance);
+            Assert.AreEqual(0, run.Pickups[secondHide].GoalIndex);
+            Assert.IsTrue(run.Take(secondHide));
+            Assert.AreEqual(5, run.Done[0], "Goal progress clamps at Count");
+
+            var outcome = run.Evaluate(groupFell: false, expired: false);
+            Assert.AreEqual(ErrandResult.Completed, outcome.Result);
+            Assert.AreEqual(1.0, outcome.Progress, 1e-9);
+            Assert.AreEqual(110, outcome.Pay);
+
+            var gathered = run.GatheredUnits();
+            Assert.AreEqual(7, gathered[WildlifeTuning.HideId]);
+            var surplus = ErrandBoardTuning.ComputeSurplus(errand, gathered, outcome.Result, groupFell: false);
+            Assert.AreEqual(2, surplus[WildlifeTuning.HideId], "Requested 5 units are delivered; 2 extra remain as surplus");
+            Assert.AreEqual(2, surplus[WildlifeTuning.WoolId], "Unrelated wool stays intact");
+
+            var exactSurplus = ErrandBoardTuning.ComputeSurplus(
+                errand,
+                new Dictionary<string, int> { [WildlifeTuning.HideId] = 5 },
+                ErrandResult.Completed,
+                groupFell: false);
+            Assert.IsFalse(exactSurplus.ContainsKey(WildlifeTuning.HideId), "Exact delivery leaves zero hide surplus");
         }
     }
 }

@@ -584,7 +584,25 @@ public sealed partial class ArenaBootstrap
         var campSpots = ForestMap.SpotsOf(ForestSpotKind.Camp);
         var campCell = campSpots.Count > 0 ? (campSpots[0].X, campSpots[0].Z) : entCell;
         var wildRng = new System.Random(unchecked(seed * 733 + 91));
-        var placements = Wildlife.Place(ForestMap, entCell.X, entCell.Z, campCell.X, campCell.Z, wildRng);
+        string gameItemId = null;
+        int minGameYield = 0;
+        var goals = ActiveOuting?.Errand?.Goals;
+        if (goals != null)
+        {
+            for (int i = 0; i < goals.Count; i++)
+            {
+                var g = goals[i];
+                if (g != null && g.Kind == ErrandGoalKind.Game && !string.IsNullOrEmpty(g.ItemId) && g.Count > 0)
+                {
+                    gameItemId = g.ItemId;
+                    minGameYield = Mathf.CeilToInt(g.Count * WildlifeGameTuning.GameGoalSlack);
+                    break;
+                }
+            }
+        }
+        var placements = gameItemId != null
+            ? Wildlife.Place(ForestMap, entCell.X, entCell.Z, campCell.X, campCell.Z, wildRng, gameItemId, minGameYield)
+            : Wildlife.Place(ForestMap, entCell.X, entCell.Z, campCell.X, campCell.Z, wildRng);
         for (int i = 0; i < placements.Count; i++)
         {
             var (species, cx, cz) = placements[i];
@@ -1429,7 +1447,7 @@ public sealed partial class ArenaBootstrap
 
         var goalLines = new List<string>(errand.Goals.Count);
         for (int i = 0; i < errand.Goals.Count; i++)
-            goalLines.Add($"{GoalLabelSpanish(errand.Goals[i])}: {done[i]}/{errand.Goals[i].Count}");
+            goalLines.Add(ErrandGoalProgressLine(errand.Goals[i], done[i]));
 
         bool isTest = ActiveOuting == null || ActiveOuting.IsTest;
         string resultLabel = ResultWordTitle(ForestOutcome.Result);
@@ -1522,6 +1540,13 @@ public sealed partial class ArenaBootstrap
 
     public static string ErrandGoalLabel(ErrandGoal goal) => GoalLabelSpanish(goal);
 
+    public static string ErrandGoalProgressLine(ErrandGoal goal, int doneCount)
+    {
+        string label = GoalLabelSpanish(goal);
+        string sep = goal?.Kind == ErrandGoalKind.Game ? " " : ": ";
+        return $"{label}{sep}{doneCount}/{goal?.Count ?? 0}";
+    }
+
     static string GoalLabelSpanish(ErrandGoal goal)
     {
         if (goal == null) return "";
@@ -1551,6 +1576,8 @@ public sealed partial class ArenaBootstrap
                 return "Pertrechos quemados";
             case ErrandGoalKind.Cargo:
                 return "Carga entregada";
+            case ErrandGoalKind.Game:
+                return $"Cazar y despellejar: {goal.ItemId}";
             default:
             {
                 var obj = GetErrandLibrary().FindObject(goal.ItemId);
@@ -1627,6 +1654,7 @@ public sealed partial class ArenaBootstrap
 
     public IReadOnlyList<ArenaEnemy> ForestWildlifeForTest => forestWildlife;
     public IReadOnlyList<ArenaEnemy> ForestHuntersForTest => forestHunters;
+    public string ForestGoalsHudForTest => FormatForestGoalsInline();
 
     public bool TryGetEnemySpotWorldForTest(ArenaEnemy enemy, out Vector3 worldPos)
     {

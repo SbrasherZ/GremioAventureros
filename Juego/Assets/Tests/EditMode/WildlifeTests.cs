@@ -250,5 +250,34 @@ namespace AdventurersGuild.Core.Tests
             foreach (var slot in ArmouryTuning.BuyOrder)
                 Assert.AreEqual(flaxRecipe.Inputs(slot).Single().units, woolRecipe.Inputs(slot).Single().units, slot.ToString());
         }
+
+        [Test]
+        public void PlaceWithRequiredYieldGuaranteesGameGoalSupplyWithoutChangingDefault()
+        {
+            var forest = ForestGenerator.Generate(ForestTags, 11);
+            var (fEntX, fEntZ) = forest.Nav.Entrance;
+            var (fCampX, fCampZ) = CampCell(forest);
+
+            CollectionAssert.AreEqual(
+                Wildlife.Place(forest, fEntX, fEntZ, fCampX, fCampZ, new Random(77)),
+                Wildlife.Place(forest, fEntX, fEntZ, fCampX, fCampZ, new Random(77), null, 0));
+
+            for (int seed = 0; seed < 10; seed++)
+            {
+                var hidePlaced = Wildlife.Place(forest, fEntX, fEntZ, fCampX, fCampZ, new Random(seed), WildlifeTuning.HideId, 12);
+                AssertValidPlacements(forest, hidePlaced, fEntX, fEntZ, fCampX, fCampZ, $"hide forest seed={seed}");
+                int hideSum = hidePlaced.Where(p => Wildlife.Yield(p.species).itemId == WildlifeTuning.HideId).Sum(p => Wildlife.Yield(p.species).units);
+                Assert.GreaterOrEqual(hideSum, 12, $"hide sum below target on forest seed={seed}");
+
+                var meadow = MeadowGenerator.Generate(MeadowTags, seed, out bool valid, out _);
+                Assert.IsTrue(valid);
+                var (mEntX, mEntZ) = meadow.Nav.Entrance;
+                var (mCampX, mCampZ) = CampCell(meadow);
+                var woolPlaced = Wildlife.Place(meadow, mEntX, mEntZ, mCampX, mCampZ, new Random(seed), WildlifeTuning.WoolId, 11);
+                AssertValidPlacements(meadow, woolPlaced, mEntX, mEntZ, mCampX, mCampZ, $"wool meadow seed={seed}");
+                int woolSum = woolPlaced.Where(p => Wildlife.Yield(p.species).itemId == WildlifeTuning.WoolId).Sum(p => Wildlife.Yield(p.species).units);
+                Assert.GreaterOrEqual(woolSum, 11, $"wool sum below target on meadow seed={seed}");
+            }
+        }
     }
 }
