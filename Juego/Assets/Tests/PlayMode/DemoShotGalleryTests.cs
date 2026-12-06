@@ -175,6 +175,122 @@ public partial class DemoShotGalleryTests : GuildSceneFixture
     [UnityTest, Timeout(600000)]
     public IEnumerator CaptureTheCounter()
     {
+        yield return StageTheCounter();
+        // Behind the counter, a step to the side of the queue and looking along it.
+        var stand = new Vector3(GuildHall.BossCounterSpotX - CounterSideStep, 1.1f, GuildHall.Counter.z + CounterBackStep);
+        PutBossAt(stand);
+        var eye = EyeCamera();
+        yield return new WaitForSeconds(0.5f);
+        var from = eye.transform.position;
+        PlaceCamera(from, new Vector3(GuildHall.BossCounterSpotX + 0.6f, from.y - 0.35f, GuildHall.WaitingSpot(2).z), eye.fieldOfView);
+        yield return new WaitForSeconds(1f);
+        Save("gremio_mostrador");
+        Assert.IsEmpty(problems, string.Join("\n", problems));
+    }
+
+    // ---------- Trailer clips (Logs/trailer/<clip>/f0001.png..., encoded by herramientas/blender/trailer_montaje.py) ----------
+
+    static readonly string TrailerFolder = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Logs", "trailer"));
+    const float TrailerSeconds = 6f;
+
+    [UnityTest, Timeout(900000)]
+    public IEnumerator RecordTrailerTown()
+    {
+        walkersOnly = true;
+        yield return BootTown();
+        FullDetailEverywhere();
+        // The town from afar, closing in down the avenue towards the guild.
+        PlaceCamera(TownFrom, TownAt, TownFov);
+        StageTheTown();
+        yield return SettleCloth();
+        yield return new WaitForSeconds(CrowdSeconds);
+        var townTo = new Vector3(2f, 4.5f, -58f);
+        yield return Record("1_pueblo", t => PlaceCamera(Vector3.Lerp(TownFrom, townTo, t), Vector3.Lerp(TownAt, new Vector3(0f, 2f, -10f), t), Mathf.Lerp(TownFov, 45f, t)));
+
+        // The square, sliding sideways past the crowd.
+        PlaceCamera(SquareFrom, SquareAt, SquareFov);
+        StageTheSquare();
+        yield return SettleCloth();
+        yield return new WaitForSeconds(CrowdSeconds);
+        var slide = new Vector3(5f, 0f, 1.5f);
+        yield return Record("2_plaza", t => PlaceCamera(SquareFrom - slide * 0.5f + slide * t, SquareAt + slide * 0.3f * t, SquareFov));
+        Assert.IsEmpty(problems, string.Join("\n", problems));
+    }
+
+    [UnityTest, Timeout(900000)]
+    public IEnumerator RecordTrailerCounter()
+    {
+        walkersOnly = true;
+        yield return StageTheCounter();
+        FullDetailEverywhere();
+        var stand = new Vector3(GuildHall.BossCounterSpotX - CounterSideStep, 1.1f, GuildHall.Counter.z + CounterBackStep);
+        PutBossAt(stand);
+        var eye = EyeCamera();
+        yield return new WaitForSeconds(0.5f);
+        var from = eye.transform.position;
+        // The Boss's eye turning slowly from the hall to the queue.
+        Vector3 hall = new Vector3(GuildHall.BossCounterSpotX - 4f, from.y - 0.2f, GuildHall.WaitingSpot(3).z);
+        Vector3 queue = new Vector3(GuildHall.BossCounterSpotX + 0.6f, from.y - 0.35f, GuildHall.WaitingSpot(2).z);
+        yield return Record("3_mostrador", t => PlaceCamera(from, Vector3.Lerp(hall, queue, t), eye.fieldOfView));
+        Assert.IsEmpty(problems, string.Join("\n", problems));
+    }
+
+    // The town from above, empty at first, houses and shops going up one by one (Territory.SyncTown, as when the guild sells plots).
+    [UnityTest, Timeout(900000)]
+    public IEnumerator RecordTrailerGrowth()
+    {
+        const float Seconds = 8f;
+        const int Every = 8; // frames between two new houses
+        yield return BootTown(0);
+        Game.Guild.DayTime = Guild.TimeAt(15);
+        HomeStage[] stages = { HomeStage.Cottage, HomeStage.House, HomeStage.Manor, HomeStage.House };
+        int added = 0, frame = 0;
+        Vector3 from0 = new Vector3(70f, 120f, -160f), from1 = new Vector3(-25f, 75f, -115f), at = new Vector3(0f, 0f, -15f);
+        PlaceCamera(from0, at, 50f);
+        yield return new WaitForSeconds(1f);
+        yield return Record("7_pueblo_crece", t =>
+        {
+            PlaceCamera(Vector3.Lerp(from0, from1, t), at, 50f);
+            if (frame++ % Every != Every - 1) return;
+            if (EmptyPlots.Contains(added)) added++;
+            if (added >= HomeCount) return;
+            var owner = Game.Guild.Adventurers[added % Game.Guild.Adventurers.Count];
+            bool shop = added % 4 == 3;
+            Game.Guild.Homes.Add(new Home { Owner = owner, Plot = added, Stage = stages[added % stages.Length], Seed = 3000 + 101 * added, IsShop = shop, Trade = (Trade)(added % 5) });
+            Territory.SyncTown(Game.Guild);
+            added++;
+        }, Seconds);
+        Assert.IsEmpty(problems, string.Join("\n", problems));
+    }
+
+    // Trailer clips: no far meshes. Crossing AdventurerNpc.DetailMetres (12 m) swaps a figure's pieces to their far meshes and
+    // stops or restarts its Cloth, which reads as a one-frame jerk on everyone walking near that distance as the camera moves.
+    static void FullDetailEverywhere()
+    {
+        GameSettings.FigureDetailForTest = false; // under test that means full detail at any distance
+        AdventurerNpc.RefreshAllDistances();
+    }
+
+    IEnumerator Record(string clip, System.Action<float> move, float seconds = TrailerSeconds)
+    {
+        string folder = Path.Combine(TrailerFolder, clip);
+        Directory.CreateDirectory(folder);
+        foreach (var old in Directory.GetFiles(folder, "f*.png")) File.Delete(old); // the folder itself may be open elsewhere
+        int frames = Mathf.RoundToInt(seconds * FramesPerSecond);
+        Time.captureFramerate = FramesPerSecond;
+        for (int i = 0; i < frames; i++)
+        {
+            move(Mathf.SmoothStep(0f, 1f, i / (frames - 1f)));
+            yield return null;
+            var image = Read();
+            File.WriteAllBytes(Path.Combine(folder, $"f{i + 1:0000}.png"), image.EncodeToPNG());
+            Object.Destroy(image);
+        }
+        Time.captureFramerate = 0;
+    }
+
+    IEnumerator StageTheCounter()
+    {
         yield return BootTown();
         Game.Guild.DayTime = Guild.TimeAt(CounterHour);
         PutBossAt(AtCounter);
@@ -202,16 +318,6 @@ public partial class DemoShotGalleryTests : GuildSceneFixture
         }
         yield return SettleCloth();
         yield return new WaitForSeconds(2f);
-        // Behind the counter, a step to the side of the queue and looking along it.
-        var stand = new Vector3(GuildHall.BossCounterSpotX - CounterSideStep, 1.1f, GuildHall.Counter.z + CounterBackStep);
-        PutBossAt(stand);
-        var eye = EyeCamera();
-        yield return new WaitForSeconds(0.5f);
-        var from = eye.transform.position;
-        PlaceCamera(from, new Vector3(GuildHall.BossCounterSpotX + 0.6f, from.y - 0.35f, GuildHall.WaitingSpot(2).z), eye.fieldOfView);
-        yield return new WaitForSeconds(1f);
-        Save("gremio_mostrador");
-        Assert.IsEmpty(problems, string.Join("\n", problems));
     }
 
     [TearDown]
@@ -220,6 +326,7 @@ public partial class DemoShotGalleryTests : GuildSceneFixture
         SetStatic(typeof(OutdoorSurfaces), "looked", false); // MeasureTheSquare denies the scans: look again
         SetStatic(typeof(Greenery), "loaded", false);
         Time.captureFramerate = 0;
+        walkersOnly = false;
         GameSettings.FigureDetailForTest = false;
 #if UNITY_EDITOR
         UnityEditor.ShaderUtil.allowAsyncCompilation = true;
@@ -238,7 +345,7 @@ public partial class DemoShotGalleryTests : GuildSceneFixture
         return Uniformed.TryGetValue(name, out var fixedRole) ? fixedRole : UniformRoles[i % UniformRoles.Length];
     }
 
-    IEnumerator BootTown()
+    IEnumerator BootTown(int homeCount = HomeCount)
     {
         problems.Clear();
         GameSettings.FigureDetailForTest = true; // as a player sees and pays for the figures
@@ -258,7 +365,7 @@ public partial class DemoShotGalleryTests : GuildSceneFixture
             OffHand = Knights.Contains(n) && i % KnightWeapons.Length == 0 ? new WeaponData { Family = WeaponFamily.Shield, BlueprintSeed = 400 + i, Rarity = (Rarity)(i % 3) } : null,
         }).ToList();
         HomeStage[] stages = { HomeStage.House, HomeStage.Cottage, HomeStage.Manor, HomeStage.Cottage, HomeStage.House };
-        save.Homes = Enumerable.Range(0, HomeCount).Where(i => !EmptyPlots.Contains(i))
+        save.Homes = Enumerable.Range(0, homeCount).Where(i => !EmptyPlots.Contains(i))
             .Select(i => new HomeData { Owner = i, Plot = i, Stage = stages[i % stages.Length], Seed = 3000 + 101 * i, Building = i == 0 }).ToList();
         Saves.Json = SaveFormat.Write(save);
         yield return BootScene();
@@ -324,8 +431,22 @@ public partial class DemoShotGalleryTests : GuildSceneFixture
         Face(npc, new Vector3(atX, 1f, atZ));
     }
 
+    // Trailer clips: walkers aim at most this far, so they walk (Gait.Npc trots past GaitTuning.FarMetres) and their armour
+    // cloth, which stretches into sheets at a trot, stays whole on camera.
+    static bool walkersOnly;
+    const float TrailerWalkMetres = 20f;
+
     static void Walk(string name, float x, float z, float toX, float toZ)
     {
+        // shortcut: a walking NPC's staff or spear flicks into a long brown sheet for a frame or two (game bug, see the
+        // side-session note bug_tela_al_trotar.md); in trailer clips those stand until it is fixed.
+        var weapon = Role(name, System.Array.IndexOf(Names, name)).weapon;
+        if (walkersOnly && (Knights.Contains(name) || weapon == WeaponFamily.Staff || weapon == WeaponFamily.Spear)) { Stand(name, x, z, toX, toZ); return; }
+        if (walkersOnly)
+        {
+            var leg = new Vector2(toX - x, toZ - z);
+            if (leg.magnitude > TrailerWalkMetres) { leg = leg.normalized * TrailerWalkMetres; toX = x + leg.x; toZ = z + leg.y; }
+        }
         var npc = Npc(name, x, z);
         typeof(AdventurerNpc).GetField("holdLeft", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(npc, 0f);
         Call(npc, "GoTo", AdventurerNpc.State.Returning, new Vector3(toX, 1f, toZ));

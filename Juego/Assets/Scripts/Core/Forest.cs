@@ -45,67 +45,211 @@ namespace AdventurersGuild.Core
 
     public static class ForestTuning
     {
-        public const int Width = 100, Height = 100, Border = 3, MaxAttempts = 16, RetrySeedStep = 7919;
+        public const int ForestMinSize = 120, ForestMaxSize = 180;
+        public const int DefaultWidth = 100, DefaultHeight = 100;
+        public const int Border = 3, MaxAttempts = 16, RetrySeedStep = 7919;
+        public const int SizeSeedPrime = 1103515245, SizeSeedSalt = 12345;
         public const float CellSize = 1f;
-        public const int EntranceRadius = 6, EntranceMinX = 45, EntranceMaxX = 55, EntranceMinZ = 11, EntranceMaxZ = 12;
-        public const int CampRadius = 9, CampMinX = 20, CampMaxX = 80, CampMinZ = 83, CampMaxZ = 85, CampRequiredMinZ = 75, MinCampDistance = 70;
-        public const int LairMinZ = 74, LairStreamMinZ = 76, PathLairClearance = 3, LairFlankLaneWidth = 2;
+
+        public const float SpotMaxScale = 2.25f, FishMaxScale = 2.0f, WoodsPatchMaxScale = 1.5f, BudgetMaxScale = 3.5f;
+
+        public const int EntranceRadius = 6, BaseEntranceMinX = 45, BaseEntranceMaxX = 55, EntranceMinZ = 11, EntranceMaxZ = 12;
+        public const int CampRadius = 9, BaseCampMinX = 20, BaseCampMaxX = 80, BaseCampMinZ = 83, BaseCampMaxZ = 85, BaseCampRequiredMinZ = 75, BaseMinCampDistance = 70;
+        public const int BaseLairMinZ = 74, BaseLairStreamMinZ = 76, PathLairClearance = 3, LairFlankLaneWidth = 2;
         public const int GladeLairPad = 4, WoodsLairPad = 2, CoverLairPad = 2, LoneTreeLairPad = 2, SideClearingLairPad = 3;
         public const int PatrolMinRadius = 5, PatrolMaxRadius = 7, PatrolTightMaxRadius = 6;
-        public const int PatrolLeftMinX = 20, PatrolLeftMaxX = 40, PatrolRightMinX = 60, PatrolRightMaxX = 80;
-        public const int Patrol1MinZ = 28, Patrol1MaxZ = 33, Patrol1RiverMaxZ = 29, Patrol2MinZ = 60, Patrol2MaxZ = 65, Patrol2RiverMaxZ = 62;
+        public const int BasePatrolLeftMinX = 20, BasePatrolLeftMaxX = 40, BasePatrolRightMinX = 60, BasePatrolRightMaxX = 80;
+        public const int BasePatrol1MinZ = 28, BasePatrol1MaxZ = 33, BasePatrol1RiverMaxZ = 29, BasePatrol2MinZ = 60, BasePatrol2MaxZ = 65, BasePatrol2RiverMaxZ = 62;
         public const int SideClearingRadius = 5, SideClearingPoiRadius = 7, SideClearingPoiPad = 2, SideClearingTrialCount = 6, SideClearingFallbackStep = 2;
         public const int SideClearingCoverPad = 1, SideClearingPathPad = 2, SideClearingSpotPad = 2;
-        public const int SideOffsetMin = 18, SideOffsetMax = 24, SideMinMargin = 14, SideMinZ = 27;
+        public const int SideOffsetMin = 18, SideOffsetMax = 24, BaseSideMinMargin = 14, BaseSideMinZ = 27;
         public const float ClearingNoiseA1 = 0.09f, ClearingNoiseA2 = 0.05f, ClearingNoiseA3 = 0.02f;
         public const float TrailRadius = 1.15f, PathRadius = 1.45f, CurveStep = 0.5f;
         public const float TrailWobbleMin = 3f, TrailWobbleMax = 10f, TrailWobbleRatio = 0.16f, TrailRippleRatio = 0.06f;
-        public const int MinCampPathDistance = 14, PathCampClearance = 17, PathStartStraight = 9;
-        public const int PathSideMargin = 14, PathSideOffset = 22, PathMidSplit = 50, PathBandNear = 34, PathBandFar = 66;
-        public const int PathCrossingMinX = 10, PathCrossingMaxX = 89, PathCrossingFlatPad = 2, PathCrossingBlendMargin = 5, PathCrossingCampPad = 2, PathCrossingCampCheckPad = 4;
-        public const int RiverMinZ = 35, RiverMaxZ = 65, RiverBaseMinZ = 45, RiverBaseMaxZ = 47, RiverSouthHalf = 2, RiverMinNorthHalf = 1, RiverMaxNorthHalf = 2;
+        public const int MinCampPathDistance = 14, PathCampClearance = 17, BasePathStartStraight = 9;
+        public const int BasePathSideMargin = 14, PathSideOffset = 22, BasePathBandNear = 34, BasePathBandFar = 66;
+        public const int BasePathCrossingMinX = 10, PathCrossingFlatPad = 2, PathCrossingBlendMargin = 5, PathCrossingCampPad = 2, PathCrossingCampCheckPad = 4;
+        public const int BaseRiverMinZ = 35, BaseRiverMaxZ = 65, BaseRiverBaseMinZ = 45, BaseRiverBaseMaxZ = 47, RiverSouthHalf = 2, RiverMinNorthHalf = 1, RiverMaxNorthHalf = 2;
         public const float RiverWaveAmp = 2.4f, RiverWaveFreq = 0.09f;
-        public const int StreamAloneMinZ = 46, StreamAloneMaxZ = 54, StreamWithRiverMinZ = 71, StreamWithRiverMaxZ = 72, StreamSouthHalf = 0, StreamNorthHalf = 1;
+        public const int BaseStreamAloneMinZ = 46, BaseStreamAloneMaxZ = 54, BaseStreamWithRiverMinZ = 71, BaseStreamWithRiverMaxZ = 72, StreamSouthHalf = 0, StreamNorthHalf = 1;
         public const float StreamWaveAmp = 2.2f, StreamTightWaveAmp = 0.6f, StreamWaveFreq = 0.10f;
-        public const int BridgeHalfWidth = 1, BridgeFlatHalf = 3, BridgeBlendSpan = 6, BridgeMinX = 18, BridgeMaxX = 82, FordHalfWidth = 1, FordMinSeparation = 16;
+        public const int BridgeHalfWidth = 1, BridgeFlatHalf = 3, BridgeBlendSpan = 6, BaseBridgeMinX = 18, BaseBridgeMaxX = 82, FordHalfWidth = 1, FordMinSeparation = 16;
         // Each bridge end: this many cells straight on, as wide as the deck, hold no site wall, fence or cliff; and no tree
         // that can be felled stands within BridgeTreeClearance cells (Chebyshev) of the deck, further than the felling reach.
         public const int BridgeApproachDepth = 3, BridgeTreeClearance = 3, SideClearingTrailPad = 1;
         public const float BankGrassRadius = 2.0f;
-        public const int BankGrassStep = 3, BankMinX = 10, BankMaxX = 90, BankAnchorSpan = 24;
+        public const int BankGrassStep = 3, BaseBankMinX = 10, BaseBankMaxX = 90, BankAnchorSpan = 24;
         public const double BankOuterChance = 0.72;
-        public const int FarmFieldWidth = 14, FarmFieldHeight = 10, FarmHouseWidth = 6, FarmHouseHeight = 5, FarmGapWidth = 3, FarmClearingOffset = 9, FarmBaseZ = 5, FarmMaxZ = 25, FarmEntranceGap = 8, FarmZJitterMax = 2, FarmHouseGap = 2, FencePostStep = 2;
+        public const int FarmFieldWidth = 14, FarmFieldHeight = 10, FarmHouseWidth = 6, FarmHouseHeight = 5, FarmGapWidth = 3, FarmClearingOffset = 9, BaseFarmBaseZ = 5, BaseFarmMaxZ = 25, FarmEntranceGap = 8, BaseFarmZJitterMax = 2, FarmHouseGap = 2, FencePostStep = 2;
         public const float HouseTurnWest = 90f, HouseTurnEast = 270f;
         public const float MinWalkableShare = 0.20f, MaxWalkableShare = 0.65f, TargetMinWalkableShare = 0.22f, TargetMaxWalkableShare = 0.28f;
         public const int GladeMinRadius = 3, GladeMaxRadius = 5, GladeWaterMargin = 2, GladeSideMargin = 11, GladeFarmPad = 4;
         public const int GladeOffset = 2, GladeSpacingPass0 = 9, GladeSpacingPass1 = 6, GladeSpacingPass2 = 4, GladeMaxPasses = 3;
-        public const int WoodsMinPatches = 3, WoodsMaxPatches = 5, WoodsPatchMinCells = 150, WoodsPatchMaxCells = 380, WoodsRoutePatchMinCells = 220;
-        public const int WoodsBorderMargin = 5, WoodsFarmPad = 2, WoodsCampPad = 3, WoodsCenterShift = 6;
-        public const int WoodsRouteMinZOffset = 6, WoodsRouteMaxZPad = 4, WoodsRouteCorridorPad = 18;
+        public const int BaseWoodsMinPatches = 3, BaseWoodsMaxPatches = 5, WoodsPatchMinCells = 150, BaseWoodsPatchMaxCells = 380, WoodsRoutePatchMinCells = 220;
+        public const int BaseWoodsBorderMargin = 5, WoodsFarmPad = 2, WoodsCampPad = 3, WoodsCenterShift = 6;
+        public const int WoodsRouteMinZOffset = 6, WoodsRouteMaxZPad = 4, BaseWoodsRouteCorridorPad = 18;
         public const int WoodsPatchSpacing = 18, WoodsPatchFallbackSpacing = 11, WoodsPatchGap = 2, WoodsPatchFallbackGap = 1;
         public const float WoodsNoiseA1 = 0.20f, WoodsNoiseA2 = 0.12f, WoodsScoreJitter = 0.45f, WoodsMouthBonus = 1.5f, WoodsMaxWalkableMargin = 0.04f;
         public const int WoodsMouthRadius = 2, WoodsLatticeMod = 5, WoodsLatticeSlope = 2;
         public const int WoodsTrunkMinWalkable8 = 6, WoodsTrunkMinWoods8 = 4, WoodsTrunkWideSpacingSq = 5, WoodsTrunkMinSpacingSq = 4;
         public const float WoodsTrunkTargetMin = 0.17f, WoodsTrunkTargetMax = 0.22f, MinWoodsTrunkShare = 0.12f, MaxWoodsTrunkShare = 0.28f;
         public const double WoodsTrunkJitterChance = 0.60;
-        public const int MinWoodsCells = 150;
-        public const int CoverWalkableBudget = 120, CoverMinWalkableMargin = 25;
+        public const int BaseMinWoodsCells = 150;
+        public const int BaseCoverWalkableBudget = 120, BaseCoverMinWalkableMargin = 25;
         public const float CoverCellsPerClumpMin = 50f, CoverCellsPerClumpMax = 70f;
         public const int CoverSpotClearance = 2, CoverCrossingClearance = 2, CoverCampClearance = 5, CoverClearingClearance = 3;
         public const int CoverClumpGap = 2, CoverFallbackGap = 1, MinCombatClearingThicket = 8, TargetCombatClearingThicket = 12, MinCombatClearingClumps = 4, CombatClearingClumpDivisor = 7;
         public const float LoneTreeCellsPerTrunkMin = 25f, LoneTreeCellsPerTrunkMax = 35f;
         public const int LoneTreeSpotClearance = 2, LoneTreeCrossingClearance = 2, LoneTreePreferredSpacingSq = 9, LoneTreeMinSpacingSq = 4, TrailTreeSpacingSq = 12;
-        public const int MinStandingTrunks = 20, StandingTrunkMinWalkable8 = 6;
+        public const int BaseMinStandingTrunks = 20, StandingTrunkMinWalkable8 = 6;
         public const double CoverSingleChance = 0.45, CoverMediumChance = 0.35;
         public const double CoverSingleTreeChance = 0.65, CoverSingleBushChance = 0.20;
         public const double CoverRockClumpChance = 0.20, CoverWoodClumpTreeChance = 0.70, CoverWoodClumpBushChance = 0.25, CoverRockClumpRockChance = 0.30, CoverRockClumpBushChance = 0.45;
         public const int MinResourceSpacing = 2, PreferredResourceSpacing = 3;
-        public const int MinHerbs = 20, TargetHerbs = 24, MinWood = 20, TargetWood = 24, MinStone = 20, TargetStone = 24;
+        public const int BaseMinHerbs = 20, BaseTargetHerbs = 24, BaseMinWood = 20, BaseTargetWood = 24, BaseMinStone = 20, BaseTargetStone = 24;
         public const float HerbWoodsShare = 0.70f;
-        public const int MinFish = 12, TargetFish = 16, MinItems = 8, TargetItems = 10, CampItemCount = 4, MinItemDistance = 30, CampItemRadiusPad = 5;
+        public const int BaseMinFish = 12, BaseTargetFish = 16, BaseMinItems = 8, BaseTargetItems = 10, CampItemCount = 4, BaseMinItemDistance = 30, CampItemRadiusPad = 5;
         public const int TreeGridStep = 2;
         public const double EdgeTreeChance = 0.62, EdgeBushChance = 0.14, EdgeRockChance = 0.05, PineChance = 0.42;
         public const float TreeMinScale = 0.85f, TreeMaxScale = 1.35f, BushMinScale = 0.70f, BushMaxScale = 1.15f, RockMinScale = 0.75f, RockMaxScale = 1.30f, FencePostMinScale = 0.90f, FencePostMaxScale = 1.10f, FullTurnDegrees = 360f;
+
+        [ThreadStatic] static int activeWidth;
+        [ThreadStatic] static int activeHeight;
+        [ThreadStatic] static int activeRefWidth;
+        [ThreadStatic] static int activeRefHeight;
+
+        public static int Width => activeWidth > 0 ? activeWidth : DefaultWidth;
+        public static int Height => activeHeight > 0 ? activeHeight : DefaultHeight;
+        static int RefWidth => activeRefWidth > 0 ? activeRefWidth : DefaultWidth;
+        static int RefHeight => activeRefHeight > 0 ? activeRefHeight : DefaultHeight;
+
+        internal static (int W, int H, int RW, int RH) EnterSize(int width, int height, int refWidth = DefaultWidth, int refHeight = DefaultHeight)
+        {
+            var prev = (activeWidth, activeHeight, activeRefWidth, activeRefHeight);
+            activeWidth = width;
+            activeHeight = height;
+            activeRefWidth = refWidth;
+            activeRefHeight = refHeight;
+            return prev;
+        }
+
+        internal static void ExitSize((int W, int H, int RW, int RH) prev)
+        {
+            activeWidth = prev.W;
+            activeHeight = prev.H;
+            activeRefWidth = prev.RW;
+            activeRefHeight = prev.RH;
+        }
+
+        static int ScaleX(int baseline, int width) => (int)Math.Round(baseline * (width / (double)DefaultWidth));
+        static int ScaleZ(int baseline, int height) => (int)Math.Round(baseline * (height / (double)DefaultHeight));
+        static int ScaleMinDim(int baseline, int width, int height, int refW, int refH) =>
+            (int)Math.Round(baseline * (Math.Min(width, height) / (double)Math.Min(refW, refH)));
+
+        internal static int ScaleAreaCount(int baseline, int width, int height, int refW, int refH, float maxScale)
+        {
+            double ratio = (width * (double)height) / (refW * (double)refH);
+            double scale = ratio <= 1.0 ? 1.0 : Math.Min(maxScale, Math.Sqrt(ratio));
+            return Math.Max(1, (int)Math.Round(baseline * scale));
+        }
+
+        internal static int ScaleFullAreaBudget(int baseline, int width, int height, int refW, int refH, float maxScale)
+        {
+            double ratio = (width * (double)height) / (refW * (double)refH);
+            double scale = ratio <= 1.0 ? 1.0 : Math.Min(maxScale, ratio);
+            return Math.Max(1, (int)Math.Round(baseline * scale));
+        }
+
+        internal static int ScaleLinearCount(int baseline, int dim, int refDim, float maxScale)
+        {
+            double ratio = dim / (double)refDim;
+            double scale = ratio <= 1.0 ? 1.0 : Math.Min(maxScale, ratio);
+            return Math.Max(1, (int)Math.Round(baseline * scale));
+        }
+
+        public static int EntranceMinX => ScaleX(BaseEntranceMinX, Width);
+        public static int EntranceMaxX => ScaleX(BaseEntranceMaxX, Width);
+        public static int CampMinX => CampMinXFor(Width);
+        public static int CampMaxX => CampMaxXFor(Width);
+        public static int CampMinZ => ScaleZ(BaseCampMinZ, Height);
+        public static int CampMaxZ => ScaleZ(BaseCampMaxZ, Height);
+        public static int CampRequiredMinZ => CampRequiredMinZFor(Height);
+        public static int MinCampDistance => MinCampDistanceFor(Height);
+        public static int LairMinZ => ScaleZ(BaseLairMinZ, Height);
+        public static int LairStreamMinZ => ScaleZ(BaseLairStreamMinZ, Height);
+        public static int PatrolLeftMinX => ScaleX(BasePatrolLeftMinX, Width);
+        public static int PatrolLeftMaxX => ScaleX(BasePatrolLeftMaxX, Width);
+        public static int PatrolRightMinX => ScaleX(BasePatrolRightMinX, Width);
+        public static int PatrolRightMaxX => ScaleX(BasePatrolRightMaxX, Width);
+        public static int Patrol1MinZ => ScaleZ(BasePatrol1MinZ, Height);
+        public static int Patrol1MaxZ => ScaleZ(BasePatrol1MaxZ, Height);
+        public static int Patrol1RiverMaxZ => ScaleZ(BasePatrol1RiverMaxZ, Height);
+        public static int Patrol2MinZ => ScaleZ(BasePatrol2MinZ, Height);
+        public static int Patrol2MaxZ => ScaleZ(BasePatrol2MaxZ, Height);
+        public static int Patrol2RiverMaxZ => ScaleZ(BasePatrol2RiverMaxZ, Height);
+        public static int SideMinMargin => ScaleX(BaseSideMinMargin, Width);
+        public static int SideMinZ => ScaleZ(BaseSideMinZ, Height);
+        public static int PathStartStraight => ScaleZ(BasePathStartStraight, Height);
+        public static int PathSideMargin => ScaleX(BasePathSideMargin, Width);
+        public static int PathMidSplit => Width / 2;
+        public static int PathBandNear => ScaleX(BasePathBandNear, Width);
+        public static int PathBandFar => ScaleX(BasePathBandFar, Width);
+        public static int PathCrossingMinX => ScaleX(BasePathCrossingMinX, Width);
+        public static int PathCrossingMaxX => Width - 1 - ScaleX(BasePathCrossingMinX, Width);
+        public static int RiverMinZ => ScaleZ(BaseRiverMinZ, Height);
+        public static int RiverMaxZ => ScaleZ(BaseRiverMaxZ, Height);
+        public static int RiverBaseMinZ => ScaleZ(BaseRiverBaseMinZ, Height);
+        public static int RiverBaseMaxZ => ScaleZ(BaseRiverBaseMaxZ, Height);
+        public static int StreamAloneMinZ => ScaleZ(BaseStreamAloneMinZ, Height);
+        public static int StreamAloneMaxZ => ScaleZ(BaseStreamAloneMaxZ, Height);
+        public static int StreamWithRiverMinZ => ScaleZ(BaseStreamWithRiverMinZ, Height);
+        public static int StreamWithRiverMaxZ => ScaleZ(BaseStreamWithRiverMaxZ, Height);
+        public static int BridgeMinX => ScaleX(BaseBridgeMinX, Width);
+        public static int BridgeMaxX => ScaleX(BaseBridgeMaxX, Width);
+        public static int BankMinX => ScaleX(BaseBankMinX, Width);
+        public static int BankMaxX => ScaleX(BaseBankMaxX, Width);
+        public static int FarmBaseZ => ScaleZ(BaseFarmBaseZ, Height);
+        public static int FarmMaxZ => ScaleZ(BaseFarmMaxZ, Height);
+        public static int FarmZJitterMax => ScaleZ(BaseFarmZJitterMax, Height);
+        public static int WoodsMinPatches => ScaleAreaCount(BaseWoodsMinPatches, Width, Height, RefWidth, RefHeight, SpotMaxScale);
+        public static int WoodsMaxPatches => ScaleAreaCount(BaseWoodsMaxPatches, Width, Height, RefWidth, RefHeight, SpotMaxScale);
+        public static int WoodsPatchMaxCells => ScaleAreaCount(BaseWoodsPatchMaxCells, Width, Height, RefWidth, RefHeight, WoodsPatchMaxScale);
+        public static int WoodsBorderMargin => ScaleMinDim(BaseWoodsBorderMargin, Width, Height, RefWidth, RefHeight);
+        public static int WoodsRouteCorridorPad => ScaleX(BaseWoodsRouteCorridorPad, Width);
+        public static int MinWoodsCells => MinWoodsCellsFor(Width, Height);
+        public static int CoverWalkableBudget => ScaleFullAreaBudget(BaseCoverWalkableBudget, Width, Height, RefWidth, RefHeight, BudgetMaxScale);
+        public static int CoverMinWalkableMargin => ScaleFullAreaBudget(BaseCoverMinWalkableMargin, Width, Height, RefWidth, RefHeight, BudgetMaxScale);
+        public static int MinStandingTrunks => MinStandingTrunksFor(Width, Height);
+
+        public static int MinHerbs => MinHerbsFor(Width, Height, RefWidth, RefHeight);
+        public static int TargetHerbs => TargetHerbsFor(Width, Height, RefWidth, RefHeight);
+        public static int MinWood => MinWoodFor(Width, Height, RefWidth, RefHeight);
+        public static int TargetWood => TargetWoodFor(Width, Height, RefWidth, RefHeight);
+        public static int MinStone => MinStoneFor(Width, Height, RefWidth, RefHeight);
+        public static int TargetStone => TargetStoneFor(Width, Height, RefWidth, RefHeight);
+        public static int MinFish => MinFishFor(Width, RefWidth);
+        public static int TargetFish => TargetFishFor(Width, RefWidth);
+        public static int MinItems => MinItemsFor(Width, Height, RefWidth, RefHeight);
+        public static int TargetItems => TargetItemsFor(Width, Height, RefWidth, RefHeight);
+        public static int MinItemDistance => MinItemDistanceFor(Width, Height, RefWidth, RefHeight);
+
+        public static int CampMinXFor(int width) => ScaleX(BaseCampMinX, width);
+        public static int CampMaxXFor(int width) => ScaleX(BaseCampMaxX, width);
+        public static int CampRequiredMinZFor(int height) => ScaleZ(BaseCampRequiredMinZ, height);
+        public static int MinCampDistanceFor(int height) => ScaleZ(BaseMinCampDistance, height);
+        public static int MinWoodsCellsFor(int width, int height) => ScaleAreaCount(BaseMinWoodsCells, width, height, DefaultWidth, DefaultHeight, SpotMaxScale);
+        public static int MinStandingTrunksFor(int width, int height) => ScaleAreaCount(BaseMinStandingTrunks, width, height, DefaultWidth, DefaultHeight, SpotMaxScale);
+        public static int MinHerbsFor(int width, int height, int refW = DefaultWidth, int refH = DefaultHeight) => ScaleAreaCount(BaseMinHerbs, width, height, refW, refH, SpotMaxScale);
+        public static int TargetHerbsFor(int width, int height, int refW = DefaultWidth, int refH = DefaultHeight) => ScaleAreaCount(BaseTargetHerbs, width, height, refW, refH, SpotMaxScale);
+        public static int MinWoodFor(int width, int height, int refW = DefaultWidth, int refH = DefaultHeight) => ScaleAreaCount(BaseMinWood, width, height, refW, refH, SpotMaxScale);
+        public static int TargetWoodFor(int width, int height, int refW = DefaultWidth, int refH = DefaultHeight) => ScaleAreaCount(BaseTargetWood, width, height, refW, refH, SpotMaxScale);
+        public static int MinStoneFor(int width, int height, int refW = DefaultWidth, int refH = DefaultHeight) => ScaleAreaCount(BaseMinStone, width, height, refW, refH, SpotMaxScale);
+        public static int TargetStoneFor(int width, int height, int refW = DefaultWidth, int refH = DefaultHeight) => ScaleAreaCount(BaseTargetStone, width, height, refW, refH, SpotMaxScale);
+        public static int MinFishFor(int width, int refW = DefaultWidth) => ScaleLinearCount(BaseMinFish, width, refW, FishMaxScale);
+        public static int TargetFishFor(int width, int refW = DefaultWidth) => ScaleLinearCount(BaseTargetFish, width, refW, FishMaxScale);
+        public static int MinItemsFor(int width, int height, int refW = DefaultWidth, int refH = DefaultHeight) => ScaleAreaCount(BaseMinItems, width, height, refW, refH, SpotMaxScale);
+        public static int TargetItemsFor(int width, int height, int refW = DefaultWidth, int refH = DefaultHeight) => ScaleAreaCount(BaseTargetItems, width, height, refW, refH, SpotMaxScale);
+        public static int MinItemDistanceFor(int width, int height, int refW = DefaultWidth, int refH = DefaultHeight) => ScaleMinDim(BaseMinItemDistance, width, height, refW, refH);
     }
 
     // Pure procedural forest generator producing a CaveMap for navigation alongside ground, prop and spot layers.
@@ -114,6 +258,32 @@ namespace AdventurersGuild.Core
         internal static readonly (int dx, int dz)[] Dir4 = { (1, 0), (-1, 0), (0, 1), (0, -1) };
         internal static readonly (int dx, int dz)[] Dir8 = { (1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1) };
         struct Tags { public bool Path, River, Stream, Bridge, Farm, Clearing, Trees, Herbs, Rocks, Fort; }
+        [ThreadStatic] static (int Width, int Height)? sizeOverride;
+
+        /// <summary>
+        /// Optional size override used by tests to force specific map dimensions. Reset in a finally block.
+        /// </summary>
+        public static (int Width, int Height)? SizeOverride
+        {
+            get => sizeOverride;
+            set => sizeOverride = value;
+        }
+
+        /// <summary>
+        /// Deterministically rolls independent even width and height inside
+        /// [ForestMinSize, ForestMaxSize] from the public seed alone.
+        /// </summary>
+        public static (int Width, int Height) SizeFor(int publicSeed)
+        {
+            int minHalf = ForestTuning.ForestMinSize / 2;
+            int maxHalf = ForestTuning.ForestMaxSize / 2;
+            int mixed = unchecked(publicSeed * ForestTuning.SizeSeedPrime ^ ForestTuning.SizeSeedSalt);
+            if (mixed == int.MinValue) mixed = 0;
+            var rng = new Random(mixed);
+            int w = rng.Next(minHalf, maxHalf + 1) * 2;
+            int h = rng.Next(minHalf, maxHalf + 1) * 2;
+            return (w, h);
+        }
 
         public static ForestMap Generate(IReadOnlyList<string> provides, int seed) =>
             Generate(provides, seed, null, null, null);
@@ -122,14 +292,23 @@ namespace AdventurersGuild.Core
             LairSiteKind? lairSiteOverride = null, ClearingSiteKind? clearingSiteOverride = null)
         {
             var tags = ParseTags(provides);
-            ForestMap last = null;
-            for (int attempt = 0; attempt < ForestTuning.MaxAttempts; attempt++)
+            var (w, h) = SizeOverride ?? SizeFor(seed);
+            var prev = ForestTuning.EnterSize(w, h);
+            try
             {
-                last = BuildOnce(tags, seed, unchecked(seed + attempt * ForestTuning.RetrySeedStep),
-                    farmSiteOverride, lairSiteOverride, clearingSiteOverride, out bool valid);
-                if (valid) return last;
+                ForestMap last = null;
+                for (int attempt = 0; attempt < ForestTuning.MaxAttempts; attempt++)
+                {
+                    last = BuildOnce(tags, seed, unchecked(seed + attempt * ForestTuning.RetrySeedStep),
+                        farmSiteOverride, lairSiteOverride, clearingSiteOverride, out bool valid);
+                    if (valid) return last;
+                }
+                return last;
             }
-            return last;
+            finally
+            {
+                ForestTuning.ExitSize(prev);
+            }
         }
 
         static Tags ParseTags(IReadOnlyList<string> provides)
@@ -1154,7 +1333,8 @@ namespace AdventurersGuild.Core
                 for (int x = 0; x < w; x++)
                 {
                     int idx = z * w + x;
-                    if (map.Ground[idx] == ForestGround.Woods && flow.DistanceAt(x, z) < 0)
+                    // Any walkable pocket the entrance cannot reach is sealed, not only woods: big maps leave glade pockets behind.
+                    if (map.Ground[idx] != ForestGround.Thicket && map.Nav.Walkable(x, z) && flow.DistanceAt(x, z) < 0)
                     {
                         map.Ground[idx] = ForestGround.Thicket;
                         map.Nav.Cells[idx] = CaveCell.Rock;

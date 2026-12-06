@@ -138,8 +138,16 @@ namespace AdventurersGuild.Core.Tests
             var nav = map.Nav;
             Assert.IsNotNull(nav, ctx);
             Assert.AreEqual(seed, map.Seed, ctx);
-            Assert.AreEqual(ForestTuning.Width, nav.Width, ctx);
-            Assert.AreEqual(ForestTuning.Height, nav.Height, ctx);
+            var (expectedW, expectedH) = ForestGenerator.SizeOverride ?? ForestGenerator.SizeFor(seed);
+            Assert.AreEqual(expectedW, nav.Width, ctx);
+            Assert.AreEqual(expectedH, nav.Height, ctx);
+            if (!ForestGenerator.SizeOverride.HasValue)
+            {
+                Assert.That(nav.Width, Is.InRange(ForestTuning.ForestMinSize, ForestTuning.ForestMaxSize), ctx);
+                Assert.That(nav.Height, Is.InRange(ForestTuning.ForestMinSize, ForestTuning.ForestMaxSize), ctx);
+                Assert.AreEqual(0, nav.Width % 2, ctx);
+                Assert.AreEqual(0, nav.Height % 2, ctx);
+            }
             Assert.AreEqual(ForestTuning.CellSize, nav.CellSize, 1e-5f, ctx);
             Assert.AreEqual((0, 1), nav.EntranceFacing, ctx);
 
@@ -232,13 +240,13 @@ namespace AdventurersGuild.Core.Tests
                         }
                     }
                 }
-            Assert.GreaterOrEqual(woodsCells, ForestTuning.MinWoodsCells,
-                $"{ctx}: Expected at least {ForestTuning.MinWoodsCells} Woods cells");
+            Assert.GreaterOrEqual(woodsCells, ForestTuning.MinWoodsCellsFor(w, h),
+                $"{ctx}: Expected at least {ForestTuning.MinWoodsCellsFor(w, h)} Woods cells");
             float woodsTrunkShare = woodsTrunks / (float)(woodsCells + woodsTrunks);
             Assert.That(woodsTrunkShare, Is.InRange(ForestTuning.MinWoodsTrunkShare, ForestTuning.MaxWoodsTrunkShare),
                 $"{ctx}: Woods trunk share {woodsTrunkShare:P1} outside bounds");
-            Assert.GreaterOrEqual(standingTrunks, ForestTuning.MinStandingTrunks,
-                $"{ctx}: Expected at least {ForestTuning.MinStandingTrunks} standing trunks in grass or woods");
+            Assert.GreaterOrEqual(standingTrunks, ForestTuning.MinStandingTrunksFor(w, h),
+                $"{ctx}: Expected at least {ForestTuning.MinStandingTrunksFor(w, h)} standing trunks in grass or woods");
 
             var resourceSpots = new List<ForestSpot>();
             foreach (var spot in map.Spots)
@@ -266,9 +274,9 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(2, patrols.Count, ctx);
 
             var camp = camps[0];
-            Assert.GreaterOrEqual(camp.Z, ForestTuning.CampRequiredMinZ, ctx);
-            Assert.That(camp.X, Is.InRange(ForestTuning.CampMinX, ForestTuning.CampMaxX), ctx);
-            Assert.GreaterOrEqual(dist[camp.Z * w + camp.X], ForestTuning.MinCampDistance, ctx);
+            Assert.GreaterOrEqual(camp.Z, ForestTuning.CampRequiredMinZFor(h), ctx);
+            Assert.That(camp.X, Is.InRange(ForestTuning.CampMinXFor(w), ForestTuning.CampMaxXFor(w)), ctx);
+            Assert.GreaterOrEqual(dist[camp.Z * w + camp.X], ForestTuning.MinCampDistanceFor(h), ctx);
 
             if (HasTag(provides, "path"))
             {
@@ -285,7 +293,7 @@ namespace AdventurersGuild.Core.Tests
             if (HasTag(provides, "herbs"))
             {
                 var herbs = map.SpotsOf(ForestSpotKind.Herb);
-                Assert.GreaterOrEqual(herbs.Count, ForestTuning.MinHerbs, ctx);
+                Assert.GreaterOrEqual(herbs.Count, ForestTuning.MinHerbsFor(w, h), ctx);
                 Assert.Greater(herbs.Count(s => map.At(s.X, s.Z) == ForestGround.Woods), 0,
                     $"{ctx}: Expected Herb spots to favour Woods");
             }
@@ -293,7 +301,7 @@ namespace AdventurersGuild.Core.Tests
             if (HasTag(provides, "trees"))
             {
                 var woods = map.SpotsOf(ForestSpotKind.Wood);
-                Assert.GreaterOrEqual(woods.Count, ForestTuning.MinWood, ctx);
+                Assert.GreaterOrEqual(woods.Count, ForestTuning.MinWoodFor(w, h), ctx);
                 foreach (var s in woods)
                     Assert.IsTrue(Dir4.Any(d => map.At(s.X + d.dx, s.Z + d.dz) == ForestGround.Thicket),
                         $"{ctx}: Wood spot ({s.X},{s.Z}) does not touch thicket");
@@ -302,7 +310,7 @@ namespace AdventurersGuild.Core.Tests
             if (HasTag(provides, "rocks"))
             {
                 var stones = map.SpotsOf(ForestSpotKind.Stone);
-                Assert.GreaterOrEqual(stones.Count, ForestTuning.MinStone, ctx);
+                Assert.GreaterOrEqual(stones.Count, ForestTuning.MinStoneFor(w, h), ctx);
                 var rockCells = new HashSet<(int, int)>(map.Props.Where(p => p.Kind == ForestPropKind.Rock).Select(p => (p.X, p.Z)));
                 foreach (var s in stones)
                     Assert.IsTrue(Dir4.Any(d => !nav.Walkable(s.X + d.dx, s.Z + d.dz) && rockCells.Contains((s.X + d.dx, s.Z + d.dz))),
@@ -313,7 +321,7 @@ namespace AdventurersGuild.Core.Tests
             {
                 Assert.IsTrue(hasDeep, $"{ctx}: Expected Deep water cells on river map");
                 var fish = map.SpotsOf(ForestSpotKind.Fish);
-                Assert.GreaterOrEqual(fish.Count, ForestTuning.MinFish, ctx);
+                Assert.GreaterOrEqual(fish.Count, ForestTuning.MinFishFor(w), ctx);
                 foreach (var s in fish)
                     Assert.IsTrue(Dir4.Any(d => map.At(s.X + d.dx, s.Z + d.dz) == ForestGround.Deep),
                         $"{ctx}: Fish spot ({s.X},{s.Z}) does not touch deep water");
@@ -360,13 +368,15 @@ namespace AdventurersGuild.Core.Tests
             }
 
             var items = map.SpotsOf(ForestSpotKind.Item);
-            Assert.GreaterOrEqual(items.Count, ForestTuning.MinItems, ctx);
+            int minItems = ForestTuning.MinItemsFor(w, h);
+            int minItemDist = ForestTuning.MinItemDistanceFor(w, h);
+            Assert.GreaterOrEqual(items.Count, minItems, ctx);
             foreach (var it in items)
-                Assert.GreaterOrEqual(dist[it.Z * w + it.X], ForestTuning.MinItemDistance,
-                    $"{ctx}: Item spot ({it.X},{it.Z}) closer than {ForestTuning.MinItemDistance} cells to entrance");
+                Assert.GreaterOrEqual(dist[it.Z * w + it.X], minItemDist,
+                    $"{ctx}: Item spot ({it.X},{it.Z}) closer than {minItemDist} cells to entrance");
         }
 
-        [Test]
+        [Test, Timeout(900000)] // maps are up to 3x bigger now, so each seed takes longer
         public void AllRealForestRecipesSatisfyInvariantsAcross200Seeds()
         {
             var lib = RealLibrary();
@@ -848,6 +858,202 @@ namespace AdventurersGuild.Core.Tests
             bool spotsDiffer = a.Spots.Count != c.Spots.Count
                 || a.Spots.Where((s, i) => s.Kind != c.Spots[i].Kind || s.X != c.Spots[i].X || s.Z != c.Spots[i].Z).Any();
             Assert.IsTrue(groundDiffers || spotsDiffer, "Different seeds should produce different forest maps");
+        }
+
+        [Test]
+        public void SizeForIsDeterministicInsideRangeAndRollsNonSquareSizesAcross1000Seeds()
+        {
+            const int seedCount = 1000;
+            bool forestDiff = false, meadowDiff = false;
+            var forestWidths = new HashSet<int>();
+            var forestHeights = new HashSet<int>();
+            var meadowWidths = new HashSet<int>();
+            var meadowHeights = new HashSet<int>();
+
+            for (int i = 0; i < seedCount; i++)
+            {
+                int seed = i - 10;
+                var fs1 = ForestGenerator.SizeFor(seed);
+                var fs2 = ForestGenerator.SizeFor(seed);
+                Assert.AreEqual(fs1, fs2, $"Forest SizeFor not deterministic at seed={seed}");
+                Assert.That(fs1.Width, Is.InRange(ForestTuning.ForestMinSize, ForestTuning.ForestMaxSize), $"Forest width seed={seed}");
+                Assert.That(fs1.Height, Is.InRange(ForestTuning.ForestMinSize, ForestTuning.ForestMaxSize), $"Forest height seed={seed}");
+                Assert.AreEqual(0, fs1.Width % 2, $"Forest width must be multiple of 2 at seed={seed}");
+                Assert.AreEqual(0, fs1.Height % 2, $"Forest height must be multiple of 2 at seed={seed}");
+                forestWidths.Add(fs1.Width);
+                forestHeights.Add(fs1.Height);
+                if (fs1.Width != fs1.Height) forestDiff = true;
+
+                var ms1 = MeadowGenerator.SizeFor(seed);
+                var ms2 = MeadowGenerator.SizeFor(seed);
+                Assert.AreEqual(ms1, ms2, $"Meadow SizeFor not deterministic at seed={seed}");
+                Assert.That(ms1.Width, Is.InRange(MeadowTuning.MeadowMinSize, MeadowTuning.MeadowMaxSize), $"Meadow width seed={seed}");
+                Assert.That(ms1.Height, Is.InRange(MeadowTuning.MeadowMinSize, MeadowTuning.MeadowMaxSize), $"Meadow height seed={seed}");
+                Assert.AreEqual(0, ms1.Width % 2, $"Meadow width must be multiple of 2 at seed={seed}");
+                Assert.AreEqual(0, ms1.Height % 2, $"Meadow height must be multiple of 2 at seed={seed}");
+                meadowWidths.Add(ms1.Width);
+                meadowHeights.Add(ms1.Height);
+                if (ms1.Width != ms1.Height) meadowDiff = true;
+            }
+
+            Assert.IsTrue(forestDiff, "Forest SizeFor must roll Width and Height independently (not always equal)");
+            Assert.IsTrue(meadowDiff, "Meadow SizeFor must roll Width and Height independently (not always equal)");
+            Assert.Greater(forestWidths.Count, 10);
+            Assert.Greater(forestHeights.Count, 10);
+            Assert.Greater(meadowWidths.Count, 10);
+            Assert.Greater(meadowHeights.Count, 10);
+        }
+
+        [Test]
+        public void AllLibraryMapsValidAndReachableAtSizeExtremesAcross20Seeds()
+        {
+            const int seedsPerExtreme = 20;
+            var lib = RealLibrary();
+
+            var forestMaps = lib.Maps.Where(m => string.Equals(m.Biome, "forest", StringComparison.OrdinalIgnoreCase)).ToList();
+            Assert.IsNotEmpty(forestMaps);
+            var forestExtremes = new[]
+            {
+                (ForestTuning.ForestMinSize, ForestTuning.ForestMinSize),
+                (ForestTuning.ForestMaxSize, ForestTuning.ForestMaxSize),
+            };
+
+            try
+            {
+                foreach (var size in forestExtremes)
+                {
+                    ForestGenerator.SizeOverride = size;
+                    foreach (var recipe in forestMaps)
+                        for (int seed = 0; seed < seedsPerExtreme; seed++)
+                        {
+                            var map = ForestGenerator.Generate(recipe.Provides, seed);
+                            string ctx = $"{recipe.Id} {size.Item1}x{size.Item2} seed={seed}";
+                            AssertForestInvariants(map, recipe.Provides, seed, $"{recipe.Id}_{size.Item1}x{size.Item2}");
+                            var dist = FloodFillNoCornerCutting(map.Nav);
+                            int w = map.Nav.Width, h = map.Nav.Height;
+                            for (int z = 0; z < h; z++)
+                                for (int x = 0; x < w; x++)
+                                    if (map.Nav.Walkable(x, z))
+                                        Assert.GreaterOrEqual(dist[z * w + x], 0, $"{ctx}: Walkable cell ({x},{z}) unreachable");
+                        }
+                }
+            }
+            finally
+            {
+                ForestGenerator.SizeOverride = null;
+            }
+
+            var meadowMaps = lib.Maps.Where(m => string.Equals(m.Biome, "meadow", StringComparison.OrdinalIgnoreCase)).ToList();
+            Assert.IsNotEmpty(meadowMaps);
+            var meadowExtremes = new[]
+            {
+                (MeadowTuning.MeadowMinSize, MeadowTuning.MeadowMinSize),
+                (MeadowTuning.MeadowMaxSize, MeadowTuning.MeadowMaxSize),
+            };
+
+            try
+            {
+                foreach (var size in meadowExtremes)
+                {
+                    MeadowGenerator.SizeOverride = size;
+                    foreach (var recipe in meadowMaps)
+                        for (int seed = 0; seed < seedsPerExtreme; seed++)
+                        {
+                            var map = MeadowGenerator.Generate(recipe.Provides, seed, out bool valid, out int attempts);
+                            string ctx = $"{recipe.Id} {size.Item1}x{size.Item2} seed={seed}";
+                            Assert.IsTrue(valid, $"{ctx}: Meadow failed validation after {attempts} attempts");
+                            Assert.AreEqual(size.Item1, map.Nav.Width, ctx);
+                            Assert.AreEqual(size.Item2, map.Nav.Height, ctx);
+                            var dist = FloodFillNoCornerCutting(map.Nav);
+                            int w = map.Nav.Width, h = map.Nav.Height;
+                            for (int z = 0; z < h; z++)
+                                for (int x = 0; x < w; x++)
+                                    if (map.Nav.Walkable(x, z))
+                                        Assert.GreaterOrEqual(dist[z * w + x], 0, $"{ctx}: Walkable cell ({x},{z}) unreachable");
+                            foreach (var s in map.Spots)
+                                Assert.GreaterOrEqual(dist[s.Z * w + s.X], 0, $"{ctx}: Spot {s.Kind} unreachable");
+                        }
+                }
+            }
+            finally
+            {
+                MeadowGenerator.SizeOverride = null;
+            }
+        }
+
+        [Test]
+        public void LargeMapHasMoreWalkableCellsAndMoreSpotsBelowCapThanSmallMap()
+        {
+            const int sampleSeeds = 5;
+            var forestTags = new[] { "river", "stream", "bridge", "path", "farm", "clearing", "trees", "herbs", "rocks" };
+            var meadowTags = new[] { "path", "stream", "farm", "ruins", "clearing", "herbs", "rocks" };
+
+            int CountWalkable(CaveMap nav)
+            {
+                int n = 0;
+                for (int i = 0; i < nav.Cells.Length; i++)
+                    if (nav.Cells[i] != CaveCell.Rock) n++;
+                return n;
+            }
+
+            int CountRes(ForestMap map) => map.Spots.Count(s => IsResourceSpot(s.Kind));
+
+            int forestCapSum = ForestTuning.TargetHerbsFor(ForestTuning.ForestMaxSize, ForestTuning.ForestMaxSize)
+                + ForestTuning.TargetWoodFor(ForestTuning.ForestMaxSize, ForestTuning.ForestMaxSize)
+                + ForestTuning.TargetStoneFor(ForestTuning.ForestMaxSize, ForestTuning.ForestMaxSize)
+                + ForestTuning.TargetFishFor(ForestTuning.ForestMaxSize)
+                + ForestTuning.TargetItemsFor(ForestTuning.ForestMaxSize, ForestTuning.ForestMaxSize);
+
+            try
+            {
+                for (int seed = 0; seed < sampleSeeds; seed++)
+                {
+                    ForestGenerator.SizeOverride = (ForestTuning.ForestMinSize, ForestTuning.ForestMinSize);
+                    var small = ForestGenerator.Generate(forestTags, seed);
+                    ForestGenerator.SizeOverride = (ForestTuning.ForestMaxSize, ForestTuning.ForestMaxSize);
+                    var large = ForestGenerator.Generate(forestTags, seed);
+
+                    Assert.Greater(CountWalkable(large.Nav), CountWalkable(small.Nav), $"Forest seed={seed}");
+                    int smallSpots = CountRes(small);
+                    int largeSpots = CountRes(large);
+                    Assert.Greater(largeSpots, smallSpots, $"Forest seed={seed}: expected more resource spots on large map");
+                    Assert.LessOrEqual(largeSpots, forestCapSum, $"Forest seed={seed}: spots exceeded target cap");
+                    Assert.Less(largeSpots / (float)smallSpots, 2.5f, $"Forest seed={seed}: spots must stay capped below 2.5x of small map");
+                }
+            }
+            finally
+            {
+                ForestGenerator.SizeOverride = null;
+            }
+
+            int meadowCapSum = ForestTuning.TargetHerbsFor(MeadowTuning.MeadowMaxSize, MeadowTuning.MeadowMaxSize, MeadowTuning.DefaultWidth, MeadowTuning.DefaultHeight)
+                + ForestTuning.TargetWoodFor(MeadowTuning.MeadowMaxSize, MeadowTuning.MeadowMaxSize, MeadowTuning.DefaultWidth, MeadowTuning.DefaultHeight)
+                + ForestTuning.TargetStoneFor(MeadowTuning.MeadowMaxSize, MeadowTuning.MeadowMaxSize, MeadowTuning.DefaultWidth, MeadowTuning.DefaultHeight)
+                + ForestTuning.TargetFishFor(MeadowTuning.MeadowMaxSize, MeadowTuning.DefaultWidth)
+                + ForestTuning.TargetItemsFor(MeadowTuning.MeadowMaxSize, MeadowTuning.MeadowMaxSize, MeadowTuning.DefaultWidth, MeadowTuning.DefaultHeight);
+
+            try
+            {
+                for (int seed = 0; seed < sampleSeeds; seed++)
+                {
+                    MeadowGenerator.SizeOverride = (MeadowTuning.MeadowMinSize, MeadowTuning.MeadowMinSize);
+                    var small = MeadowGenerator.Generate(meadowTags, seed, out bool vSmall, out _);
+                    MeadowGenerator.SizeOverride = (MeadowTuning.MeadowMaxSize, MeadowTuning.MeadowMaxSize);
+                    var large = MeadowGenerator.Generate(meadowTags, seed, out bool vLarge, out _);
+                    Assert.IsTrue(vSmall && vLarge, $"Meadow seed={seed}");
+
+                    Assert.Greater(CountWalkable(large.Nav), CountWalkable(small.Nav), $"Meadow seed={seed}");
+                    int smallSpots = CountRes(small);
+                    int largeSpots = CountRes(large);
+                    Assert.Greater(largeSpots, smallSpots, $"Meadow seed={seed}: expected more resource spots on large map");
+                    Assert.LessOrEqual(largeSpots, meadowCapSum, $"Meadow seed={seed}: spots exceeded target cap");
+                    Assert.Less(largeSpots / (float)smallSpots, 2.5f, $"Meadow seed={seed}: spots must stay capped below 2.5x of small map");
+                }
+            }
+            finally
+            {
+                MeadowGenerator.SizeOverride = null;
+            }
         }
     }
 }

@@ -326,10 +326,13 @@ public sealed partial class ArenaBootstrap
             RenderSettings.fogColor = ForestGameTuning.NightFogColor;
             RenderSettings.fogDensity = ForestGameTuning.NightFogDensity;
 
+            float span = ForestMap?.Nav != null ? Mathf.Max(ForestMap.Nav.Width, ForestMap.Nav.Height) * ForestMap.Nav.CellSize : 0f;
+            float minFar = span > 0f ? Mathf.Max(ForestGameTuning.MinOutingFarClipPlane, span * 2f) : ForestGameTuning.MinOutingFarClipPlane;
             if (Player && Player.View)
             {
                 Player.View.clearFlags = CameraClearFlags.SolidColor;
                 Player.View.backgroundColor = ForestGameTuning.NightSkyColor;
+                if (Player.View.farClipPlane < minFar) Player.View.farClipPlane = minFar;
             }
         }
         else
@@ -347,14 +350,19 @@ public sealed partial class ArenaBootstrap
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.Linear;
             bool relief = ForestMap?.Nav != null && ForestMap.Nav.Relief;
+            float span = ForestMap?.Nav != null ? Mathf.Max(ForestMap.Nav.Width, ForestMap.Nav.Height) * ForestMap.Nav.CellSize : 0f;
+            float fogRef = relief ? ForestGameTuning.MeadowFogRefSpan : ForestGameTuning.ForestFogRefSpan;
+            float fogScale = span > 0f ? Mathf.Max(1f, span / fogRef) : 1f;
             RenderSettings.fogColor = relief ? ForestGameTuning.MeadowDayFogColor : ForestGameTuning.ForestDayFogColor;
-            RenderSettings.fogStartDistance = relief ? ForestGameTuning.MeadowDayFogStart : ForestGameTuning.DayFogStart;
-            RenderSettings.fogEndDistance = relief ? ForestGameTuning.MeadowDayFogEnd : ForestGameTuning.DayFogEnd;
+            RenderSettings.fogStartDistance = (relief ? ForestGameTuning.MeadowDayFogStart : ForestGameTuning.DayFogStart) * fogScale;
+            RenderSettings.fogEndDistance = (relief ? ForestGameTuning.MeadowDayFogEnd : ForestGameTuning.DayFogEnd) * fogScale;
 
             if (Player && Player.View)
             {
                 Player.View.clearFlags = CameraClearFlags.SolidColor;
                 Player.View.backgroundColor = ForestGameTuning.DaySkyColor;
+                float minFar = span > 0f ? Mathf.Max(ForestGameTuning.MinOutingFarClipPlane, span * 2f) : ForestGameTuning.MinOutingFarClipPlane;
+                if (Player.View.farClipPlane < minFar) Player.View.farClipPlane = minFar;
             }
         }
 

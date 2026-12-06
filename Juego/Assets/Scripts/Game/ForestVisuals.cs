@@ -41,6 +41,9 @@ public static class ForestGameTuning
     public const float DayFogEnd = 155f;
     public const float MeadowDayFogStart = 75f;
     public const float MeadowDayFogEnd = 215f;
+    public const float ForestFogRefSpan = 100f;
+    public const float MeadowFogRefSpan = 140f;
+    public const float MinOutingFarClipPlane = 500f;
     public static readonly Color DaySunColor = new Color(1.00f, 0.95f, 0.85f);
     public static readonly Color DaySkyColor = new Color(0.58f, 0.74f, 0.92f);
     public static readonly Color DayFogColor = new Color(0.64f, 0.77f, 0.88f);

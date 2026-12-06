@@ -109,12 +109,14 @@ namespace AdventurersGuild.Core
             return new GearItem(GearKind.Weapon, weapon, default, default, weapon.Rarity, 0, 0);
         }
 
-        public static GearItem OfArmour(GearSlot slot, Armour weight, Rarity rarity, int seed, string maker = null)
+        // style: the shape of the piece where its slot has several (Head of the archer set: 0 headband, 1 cap, 2 hood, 3 circlet).
+        public static GearItem OfArmour(GearSlot slot, Armour weight, Rarity rarity, int seed, string maker = null, int style = 0)
         {
+            if (style < 0) throw new ArgumentOutOfRangeException(nameof(style));
             if (!Enum.IsDefined(typeof(GearSlot), slot) || (int)slot >= GearTuning.SlotCount) throw new ArgumentOutOfRangeException(nameof(slot));
             if (!Enum.IsDefined(typeof(Armour), weight)) throw new ArgumentOutOfRangeException(nameof(weight));
             if (!Enum.IsDefined(typeof(Rarity), rarity)) throw new ArgumentOutOfRangeException(nameof(rarity));
-            return new GearItem(GearKind.Armour, null, slot, weight, rarity, seed, 0, maker: maker);
+            return new GearItem(GearKind.Armour, null, slot, weight, rarity, seed, style, maker: maker);
         }
 
         // A stack of one resource; its rarity (colour) is the resource's own, set by the caller.

@@ -63,6 +63,13 @@ public static partial class WeaponModel
     static Material MetalSurface(Color tint, float gloss, bool moon = false) =>
         Textured(tint, moon ? "luna" : "metal", "Armas/texturas/metal_base", "Armas/texturas/metal_nor", "Armas/texturas/metal_ms", gloss, MetalTiling, MetalBump, moon ? MoonGlow : (Color?)null);
 
+    // Scanned metal and leather for code-built armour, enemies and fittings (FurnitureKit projects UVs in metres): the same maps as the
+    // weapons, matte enough not to read as plastic. Separate cache names, since Textured keys on tint and name only.
+    const float ArmourMetalGloss = 0.55f;
+    internal static Finish ArmourMetal(Color tint) =>
+        new Finish(Textured(tint, "metal armadura", "Armas/texturas/metal_base", "Armas/texturas/metal_nor", "Armas/texturas/metal_ms", ArmourMetalGloss, MetalTiling, MetalBump), 1);
+    internal static Finish ArmourLeather(Color tint) => new Finish(LeatherSurface(tint), 1);
+
     static Material TrimSurface(Color tint) =>
         Textured(tint, "adorno", "Armas/texturas/adorno_base", "Armas/texturas/metal_nor", "Armas/texturas/metal_ms", TrimGloss, MetalTiling, MetalBump);
 

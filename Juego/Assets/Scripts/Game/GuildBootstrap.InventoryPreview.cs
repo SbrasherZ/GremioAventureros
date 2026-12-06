@@ -6,7 +6,7 @@ using UnityEngine;
 // Manual verification once the inventory window exists:
 // 1. Open the inventory window (calls InventoryPreviewOpen) with a created Boss and confirm the figure renders upright inside the preview rect on a dark blue-grey backdrop.
 // 2. Drag horizontally inside the preview to spin the figure, scroll the mouse wheel to zoom between whole body and close-up, and click Frente / Espalda / Izq. / Der. to verify smooth shortest-path turns.
-// 3. In the combat tab, equip/unequip Plate pieces per slot and weapons in main/off hand (setting inventoryPreviewDirty = true), and toggle Casco to confirm helmet visibility updates immediately.
+// 3. In the combat tab, equip/unequip Plate pieces per slot and weapons in main/off hand (setting inventoryPreviewDirty = true), and toggle Cabeza to confirm head piece visibility updates immediately.
 // 4. Switch to the civil tab (inventoryCivilTab = true), equip civil garments (Chest, Legs, Feet, Hands) and verify the painted outfit updates with no weapons shown.
 // 5. Close the inventory window (calls InventoryPreviewClose) and verify no preview camera, lights, figure or RenderTexture remain active, and open with a null PlayerLook to check the Spanish fallback note.
 public partial class GuildBootstrap
@@ -188,16 +188,18 @@ public partial class GuildBootstrap
                 && HeavyArmour.CranePiece(gear.Armour[(int)slot], look.Female, guild.PlayerClass) == null
                 && HeavyArmour.WarriorPieces(gear.Armour[(int)slot], look.Female, guild.PlayerClass).Length == 0
                 && HeavyArmour.WitchPieces(gear.Armour[(int)slot], look.Female, guild.PlayerClass).Length == 0
+                && HeavyArmour.ArcherPieces(gear.Armour[(int)slot], look.Female, guild.PlayerClass).Length == 0
                 && HeavyArmour.MagePieces(gear.Armour[(int)slot], look.Female, guild.PlayerClass).Length == 0
                 && !((robe || mageSkirt) && (slot == GearSlot.Chest || (look.Female && slot == GearSlot.Legs))));
             civil = CranePieces(gear, look.Female, guild.PlayerClass)
                 .Concat(WarriorPieces(gear, look.Female, guild.PlayerClass))
                 .Concat(WitchPieces(gear, look.Female, guild.PlayerClass))
+                .Concat(ArcherPieces(gear, look.Female, guild.PlayerClass))
                 .Concat(MagePieces(gear, look.Female, guild.PlayerClass))
                 .Concat(civil).ToArray();
             if (robe) civil = civil.Append(HeavyArmour.RobePiece).ToArray();
             if (AdventurerFigure.SkirtUnderPlates(gear, look.Female) is string skirt) civil = civil.Append(skirt).ToArray();
-            var hat = inventoryHideHelmet ? null : ClothHat(gear);
+            var hat = inventoryHideHelmet ? null : ClothHat(gear, look.Female, guild.PlayerClass);
             HeavyArmour.CivilPieces = hat != null ? civil.Append(HeavyArmour.HatPiece).ToArray() : civil;
             try
             {
@@ -213,6 +215,7 @@ public partial class GuildBootstrap
             {
                 inventoryPreviewFigure.Armour.DyeCrane(gear.Armour, look.Female, guild.PlayerClass);
                 inventoryPreviewFigure.Armour.DyeMage(gear.Armour, look.Female, guild.PlayerClass);
+                inventoryPreviewFigure.Armour.DyeArcher(gear.Armour, look.Female, guild.PlayerClass);
             }
             inventoryPreviewFigure.ShowBossAccessories(gear);
             inventoryPreviewFigure.ShowBossHands(inventoryBuiltBareHands ? null : gear?.MainHand?.Weapon,
@@ -233,11 +236,12 @@ public partial class GuildBootstrap
     {
         "casco" or HeavyArmour.KnightHelm => GearSlot.Head,
         "peto_placas" or "peto_media_copa" or "peto_corse" or "jubon_armar" or "camisa" or "hombreras" or HeavyArmour.KnightTop or HeavyArmour.WarriorTop or HeavyArmour.WarriorShoulder => GearSlot.Chest,
-        "coderas" or "brazales" or HeavyArmour.KnightGloves or HeavyArmour.WarriorBracers or HeavyArmour.WitchGloves => GearSlot.Hands,
+        "coderas" or "brazales" or HeavyArmour.KnightGloves or HeavyArmour.WarriorBracers or HeavyArmour.WitchGloves or HeavyArmour.ArcherBracers or HeavyArmour.ArcherBracers + HeavyArmour.ArcherHumanTag or HeavyArmour.ArcherUncommonBracers => GearSlot.Hands,
         "pantalon" or "faldar" or "faldon" or "faja" or "rodilleras" or "falda_tela" or "falda_larga" or HeavyArmour.KnightLegs or HeavyArmour.WarriorLegs => GearSlot.Legs,
-        "grebas" or "medias" or HeavyArmour.KnightBoots or HeavyArmour.WarriorBoots or HeavyArmour.MageBoots or HeavyArmour.WitchBoots => GearSlot.Feet,
-        _ when HeavyArmour.IsMageTop(piece) || HeavyArmour.IsWitchTop(piece) => GearSlot.Chest,
-        _ when HeavyArmour.IsWitchLegs(piece) => GearSlot.Legs,
+        "grebas" or "medias" or HeavyArmour.KnightBoots or HeavyArmour.WarriorBoots or HeavyArmour.MageBoots or HeavyArmour.WitchBoots or HeavyArmour.ArcherBoots or HeavyArmour.ArcherBoots + HeavyArmour.ArcherHumanTag or HeavyArmour.ArcherUncommonBoots => GearSlot.Feet,
+        _ when HeavyArmour.IsMageTop(piece) || HeavyArmour.IsWitchTop(piece) || HeavyArmour.IsArcherTop(piece) => GearSlot.Chest,
+        _ when HeavyArmour.IsWitchLegs(piece) || HeavyArmour.IsArcherLegs(piece) => GearSlot.Legs,
+        _ when HeavyArmour.IsArcherHead(piece) => GearSlot.Head,
         _ => null,
     };
 
@@ -379,7 +383,7 @@ public partial class GuildBootstrap
             var r = new Rect(controlsRect.x + InventoryYawPresetLabels.Length * (btnW + btnGap), controlsRect.y, btnW, btnH);
             var prevColor = GUI.contentColor;
             GUI.contentColor = !inventoryHideHelmet ? UiTheme.AccentColor : Color.white;
-            if (GUI.Button(r, "Casco", InventoryPreviewButtonStyle()))
+            if (GUI.Button(r, "Cabeza", InventoryPreviewButtonStyle()))
             {
                 inventoryHideHelmet = !inventoryHideHelmet;
                 InventoryPreviewRebuild(PreviewCivil);

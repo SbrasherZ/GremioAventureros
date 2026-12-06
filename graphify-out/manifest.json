@@ -1,0 +1,650 @@
+{
+  "Juego/Assets/Scripts/Core/Chat.cs": {
+    "mtime": 1794916455.1269405,
+    "seen": 1794973673.8941832,
+    "ast_hash": "23a8167ce0f868df3be4efc23be17e7f",
+    "semantic_hash": "23a8167ce0f868df3be4efc23be17e7f"
+  },
+  "Juego/Assets/Scripts/Core/Combat.cs": {
+    "mtime": 1794971623.6138737,
+    "seen": 1794973673.8941832,
+    "ast_hash": "7bd8158bd58c8e32644ae80ee2668f16",
+    "semantic_hash": "7bd8158bd58c8e32644ae80ee2668f16"
+  },
+  "Juego/Assets/Scripts/Core/Duel.cs": {
+    "mtime": 1794949014.8536973,
+    "seen": 1794973673.8941832,
+    "ast_hash": "3c0265502c7c0a216f74d0804726c155",
+    "semantic_hash": "3c0265502c7c0a216f74d0804726c155"
+  },
+  "Juego/Assets/Scripts/Core/Enemies.cs": {
+    "mtime": 1794947573.346894,
+    "seen": 1794973673.8941832,
+    "ast_hash": "0454fb8b01206988c62cf39f09762ff3",
+    "semantic_hash": "0454fb8b01206988c62cf39f09762ff3"
+  },
+  "Juego/Assets/Scripts/Core/EnemyMind.cs": {
+    "mtime": 1794949108.2241583,
+    "seen": 1794973673.8941832,
+    "ast_hash": "f96827925dfb8b68f57557fe27b00693",
+    "semantic_hash": "f96827925dfb8b68f57557fe27b00693"
+  },
+  "Juego/Assets/Scripts/Core/Guild.Day.cs": {
+    "mtime": 1794922894.0258517,
+    "seen": 1794973673.8941832,
+    "ast_hash": "18aebdb97c0f71dc8277713e4eb82843",
+    "semantic_hash": "18aebdb97c0f71dc8277713e4eb82843"
+  },
+  "Juego/Assets/Scripts/Core/Guild.Story.cs": {
+    "mtime": 1794911481.1285257,
+    "seen": 1794973673.8941832,
+    "ast_hash": "918cac9fb78075414c71e539a5424c84",
+    "semantic_hash": "918cac9fb78075414c71e539a5424c84"
+  },
+  "Juego/Assets/Scripts/Core/Guild.Town.cs": {
+    "mtime": 1794922962.1417437,
+    "seen": 1794973673.8941832,
+    "ast_hash": "3c8825626b76e5c76767fc8eda5253e6",
+    "semantic_hash": "3c8825626b76e5c76767fc8eda5253e6"
+  },
+  "Juego/Assets/Scripts/Core/Guild.cs": {
+    "mtime": 1794922909.0448153,
+    "seen": 1794973673.8941832,
+    "ast_hash": "cbab1075d000b69dc4c890eac9925773",
+    "semantic_hash": "cbab1075d000b69dc4c890eac9925773"
+  },
+  "Juego/Assets/Scripts/Core/Model.cs": {
+    "mtime": 1794922900.9902377,
+    "seen": 1794973673.8941832,
+    "ast_hash": "fca61dc8196eb51807539212401e95c2",
+    "semantic_hash": "fca61dc8196eb51807539212401e95c2"
+  },
+  "Juego/Assets/Scripts/Core/Narrative.cs": {
+    "mtime": 1794923010.425722,
+    "seen": 1794973673.8941832,
+    "ast_hash": "e0647a9ee1c8f7455a6b60994949b354",
+    "semantic_hash": "e0647a9ee1c8f7455a6b60994949b354"
+  },
+  "Juego/Assets/Scripts/Core/Passives.cs": {
+    "mtime": 1794973501.877104,
+    "seen": 1794973673.8941832,
+    "ast_hash": "91adc688d4ca88503c9cb6cec3ce13fe",
+    "semantic_hash": "91adc688d4ca88503c9cb6cec3ce13fe"
+  },
+  "Juego/Assets/Scripts/Core/Save.cs": {
+    "mtime": 1794923346.7875295,
+    "seen": 1794973673.8941832,
+    "ast_hash": "3cbf8102f12ed9e2bdf4503dcc182584",
+    "semantic_hash": "3cbf8102f12ed9e2bdf4503dcc182584"
+  },
+  "Juego/Assets/Scripts/Core/Skills.cs": {
+    "mtime": 1794973476.0513923,
+    "seen": 1794973673.8941832,
+    "ast_hash": "81934cfaa28b4eb02ec9af355930c87d",
+    "semantic_hash": "81934cfaa28b4eb02ec9af355930c87d"
+  },
+  "Juego/Assets/Scripts/Core/Stats.cs": {
+    "mtime": 1794964247.401225,
+    "seen": 1794973673.8941832,
+    "ast_hash": "231da96c5f0c92a67796901f04ed61d3",
+    "semantic_hash": "231da96c5f0c92a67796901f04ed61d3"
+  },
+  "Juego/Assets/Scripts/Core/Weapon.cs": {
+    "mtime": 1794931687.2706704,
+    "seen": 1794973673.8941832,
+    "ast_hash": "c4252a97532db85b2922c839f7dbd7fb",
+    "semantic_hash": "c4252a97532db85b2922c839f7dbd7fb"
+  },
+  "Juego/Assets/Scripts/Game/AdventurerFigure.Limbs.cs": {
+    "mtime": 1794938477.0204587,
+    "seen": 1794973673.8941832,
+    "ast_hash": "e8bb5fc58beb5aae26606e2de3c7b740",
+    "semantic_hash": "e8bb5fc58beb5aae26606e2de3c7b740"
+  },
+  "Juego/Assets/Scripts/Game/AdventurerFigure.Outfits.cs": {
+    "mtime": 1794919553.24449,
+    "seen": 1794973673.8941832,
+    "ast_hash": "0545f7504149078b5c16788dbda8d127",
+    "semantic_hash": "0545f7504149078b5c16788dbda8d127"
+  },
+  "Juego/Assets/Scripts/Game/AdventurerFigure.cs": {
+    "mtime": 1794946700.2576573,
+    "seen": 1794973673.8941832,
+    "ast_hash": "db9b82747a4d42cb1099a429c278c048",
+    "semantic_hash": "db9b82747a4d42cb1099a429c278c048"
+  },
+  "Juego/Assets/Scripts/Game/AdventurerNpc.cs": {
+    "mtime": 1794923131.9040127,
+    "seen": 1794973673.8941832,
+    "ast_hash": "a0bd1d125c8229af31a7ee6b14131e4e",
+    "semantic_hash": "a0bd1d125c8229af31a7ee6b14131e4e"
+  },
+  "Juego/Assets/Scripts/Game/ArenaBootstrap.Build.cs": {
+    "mtime": 1794920563.5360246,
+    "seen": 1794973673.8941832,
+    "ast_hash": "ed38c63a3e346860d42f2cd253ce207e",
+    "semantic_hash": "ed38c63a3e346860d42f2cd253ce207e"
+  },
+  "Juego/Assets/Scripts/Game/ArenaBootstrap.Duel.cs": {
+    "mtime": 1794946894.0801885,
+    "seen": 1794973673.8941832,
+    "ast_hash": "996e2e5f9917a5fdb6fcabc8935902f4",
+    "semantic_hash": "996e2e5f9917a5fdb6fcabc8935902f4"
+  },
+  "Juego/Assets/Scripts/Game/ArenaBootstrap.Hud.cs": {
+    "mtime": 1794972637.4612446,
+    "seen": 1794973673.8941832,
+    "ast_hash": "30ec98abe4f343ff7c7e66ab9a1cd035",
+    "semantic_hash": "30ec98abe4f343ff7c7e66ab9a1cd035"
+  },
+  "Juego/Assets/Scripts/Game/ArenaBootstrap.Stats.cs": {
+    "mtime": 1794972623.3783314,
+    "seen": 1794973673.8941832,
+    "ast_hash": "01357a3b9215fbeea867e024f020235b",
+    "semantic_hash": "01357a3b9215fbeea867e024f020235b"
+  },
+  "Juego/Assets/Scripts/Game/ArenaBootstrap.cs": {
+    "mtime": 1794952969.7071438,
+    "seen": 1794973673.8941832,
+    "ast_hash": "16862cb9842d37837c06727a6e2064cc",
+    "semantic_hash": "16862cb9842d37837c06727a6e2064cc"
+  },
+  "Juego/Assets/Scripts/Game/ArenaEnemy.cs": {
+    "mtime": 1794958402.3470132,
+    "seen": 1794973673.8941832,
+    "ast_hash": "f099e4e715aff5f93211edd4f1938630",
+    "semantic_hash": "f099e4e715aff5f93211edd4f1938630"
+  },
+  "Juego/Assets/Scripts/Game/ArenaPlayer.cs": {
+    "mtime": 1794973543.023418,
+    "seen": 1794973673.8941832,
+    "ast_hash": "3617712699109824b561fefaff3a0ea4",
+    "semantic_hash": "3617712699109824b561fefaff3a0ea4"
+  },
+  "Juego/Assets/Scripts/Game/ChatSource.cs": {
+    "mtime": 1794903441.845844,
+    "seen": 1794973673.8941832,
+    "ast_hash": "50abbba25b28647fbd749013aca7ce31",
+    "semantic_hash": "50abbba25b28647fbd749013aca7ce31"
+  },
+  "Juego/Assets/Scripts/Game/CombatFx.cs": {
+    "mtime": 1794925881.6684198,
+    "seen": 1794973673.8941832,
+    "ast_hash": "dd08051efe251e157439224b9151515d",
+    "semantic_hash": "dd08051efe251e157439224b9151515d"
+  },
+  "Juego/Assets/Scripts/Game/DisplayText.cs": {
+    "mtime": 1794973557.7539012,
+    "seen": 1794973673.8941832,
+    "ast_hash": "6fbabdf0eed87ec662cc97a2a7e6cea2",
+    "semantic_hash": "6fbabdf0eed87ec662cc97a2a7e6cea2"
+  },
+  "Juego/Assets/Scripts/Game/EnemyBodies.cs": {
+    "mtime": 1794947618.1073895,
+    "seen": 1794973673.8941832,
+    "ast_hash": "704264c8d30db3decadac6cad3ccb331",
+    "semantic_hash": "704264c8d30db3decadac6cad3ccb331"
+  },
+  "Juego/Assets/Scripts/Game/FirstPersonRig.cs": {
+    "mtime": 1794944460.4357038,
+    "seen": 1794973673.8941832,
+    "ast_hash": "019da3d70fa4fa8fff00275cb91adc03",
+    "semantic_hash": "019da3d70fa4fa8fff00275cb91adc03"
+  },
+  "Juego/Assets/Scripts/Game/Furniture.Pieces.cs": {
+    "mtime": 1794923203.2449553,
+    "seen": 1794973673.8941832,
+    "ast_hash": "927df0681bfee22fac66e21434f2f145",
+    "semantic_hash": "927df0681bfee22fac66e21434f2f145"
+  },
+  "Juego/Assets/Scripts/Game/Furniture.Town.cs": {
+    "mtime": 1794918343.7000399,
+    "seen": 1794973673.8941832,
+    "ast_hash": "885da37634c4aeef2f814640a3639bd4",
+    "semantic_hash": "885da37634c4aeef2f814640a3639bd4"
+  },
+  "Juego/Assets/Scripts/Game/Furniture.cs": {
+    "mtime": 1794923212.5554016,
+    "seen": 1794973673.8941832,
+    "ast_hash": "972f7ea90fbd951b157ec53053d86813",
+    "semantic_hash": "972f7ea90fbd951b157ec53053d86813"
+  },
+  "Juego/Assets/Scripts/Game/GuildBootstrap.Build.cs": {
+    "mtime": 1794923235.203891,
+    "seen": 1794973673.8941832,
+    "ast_hash": "5dd2ba5c5462e22534c96f40da339077",
+    "semantic_hash": "5dd2ba5c5462e22534c96f40da339077"
+  },
+  "Juego/Assets/Scripts/Game/GuildBootstrap.Chat.cs": {
+    "mtime": 1794923138.2083702,
+    "seen": 1794973673.8941832,
+    "ast_hash": "e4cf0378130f6df0830fca1fdac25869",
+    "semantic_hash": "e4cf0378130f6df0830fca1fdac25869"
+  },
+  "Juego/Assets/Scripts/Game/GuildBootstrap.Day.cs": {
+    "mtime": 1794923115.8721342,
+    "seen": 1794973673.8941832,
+    "ast_hash": "f223d36af91532cee4ef76147ddd5d29",
+    "semantic_hash": "f223d36af91532cee4ef76147ddd5d29"
+  },
+  "Juego/Assets/Scripts/Game/GuildBootstrap.Town.cs": {
+    "mtime": 1794924227.9091403,
+    "seen": 1794973673.8941832,
+    "ast_hash": "6b42763a0cea9198bb33b5016d6d116f",
+    "semantic_hash": "6b42763a0cea9198bb33b5016d6d116f"
+  },
+  "Juego/Assets/Scripts/Game/GuildBootstrap.cs": {
+    "mtime": 1794923277.63588,
+    "seen": 1794973673.8941832,
+    "ast_hash": "6b8c4f40360e2a7f27372a74beb6a130",
+    "semantic_hash": "6b8c4f40360e2a7f27372a74beb6a130"
+  },
+  "Juego/Assets/Scripts/Game/GuildHall.cs": {
+    "mtime": 1794909564.7319446,
+    "seen": 1794973673.8941832,
+    "ast_hash": "9b634663be4c8903c646f6713b57174a",
+    "semantic_hash": "9b634663be4c8903c646f6713b57174a"
+  },
+  "Juego/Assets/Scripts/Game/NameTag.cs": {
+    "mtime": 1794913909.191791,
+    "seen": 1794973673.8941832,
+    "ast_hash": "6c3eac43be29dc7327610d66a62b3284",
+    "semantic_hash": "6c3eac43be29dc7327610d66a62b3284"
+  },
+  "Juego/Assets/Scripts/Game/OwnedMeshes.cs": {
+    "mtime": 1794908422.5637574,
+    "seen": 1794973673.8941832,
+    "ast_hash": "dcafe3f1f066ae93434b6d85fbf20129",
+    "semantic_hash": "dcafe3f1f066ae93434b6d85fbf20129"
+  },
+  "Juego/Assets/Scripts/Game/ProceduralMesh.cs": {
+    "mtime": 1794907855.125508,
+    "seen": 1794973673.8941832,
+    "ast_hash": "bbfa80216a00000dfac88fbb0804b9e1",
+    "semantic_hash": "bbfa80216a00000dfac88fbb0804b9e1"
+  },
+  "Juego/Assets/Scripts/Game/Projectile.cs": {
+    "mtime": 1794972626.727932,
+    "seen": 1794973673.8941832,
+    "ast_hash": "1e27a95759a96f45090a7d076aa8ace4",
+    "semantic_hash": "1e27a95759a96f45090a7d076aa8ace4"
+  },
+  "Juego/Assets/Scripts/Game/Territory.cs": {
+    "mtime": 1794920505.0655818,
+    "seen": 1794973673.8941832,
+    "ast_hash": "e1f49a79a9fdc0f127ca980a267baec6",
+    "semantic_hash": "e1f49a79a9fdc0f127ca980a267baec6"
+  },
+  "Juego/Assets/Scripts/Game/TwoBoneIk.cs": {
+    "mtime": 1794935195.766446,
+    "seen": 1794973673.8941832,
+    "ast_hash": "57a20de692d83b9d50a86ad84a948999",
+    "semantic_hash": "57a20de692d83b9d50a86ad84a948999"
+  },
+  "Juego/Assets/Scripts/Game/WeaponModel.Families.cs": {
+    "mtime": 1794926534.0839076,
+    "seen": 1794973673.8941832,
+    "ast_hash": "a6ca81609eafff75de3176b0f8b7156d",
+    "semantic_hash": "a6ca81609eafff75de3176b0f8b7156d"
+  },
+  "Juego/Assets/Scripts/Game/WeaponModel.cs": {
+    "mtime": 1794925800.0820103,
+    "seen": 1794973673.8941832,
+    "ast_hash": "598d9fb73c9b8e6564c1e03f0ca28067",
+    "semantic_hash": "598d9fb73c9b8e6564c1e03f0ca28067"
+  },
+  "Juego/Assets/Tests/ChatTests.cs": {
+    "mtime": 1794906602.8369818,
+    "seen": 1794973673.8941832,
+    "ast_hash": "7ffa3ba5011e92006d4728d86950a4d7",
+    "semantic_hash": "7ffa3ba5011e92006d4728d86950a4d7"
+  },
+  "Juego/Assets/Tests/CombatTests.cs": {
+    "mtime": 1794971626.7350132,
+    "seen": 1794973673.8941832,
+    "ast_hash": "203526ae01c7a517cdb3e7a7476aeab7",
+    "semantic_hash": "203526ae01c7a517cdb3e7a7476aeab7"
+  },
+  "Juego/Assets/Tests/DayTests.cs": {
+    "mtime": 1794923819.9500325,
+    "seen": 1794973673.8941832,
+    "ast_hash": "575ad0f507b9757f85099d5cf54a9bbd",
+    "semantic_hash": "575ad0f507b9757f85099d5cf54a9bbd"
+  },
+  "Juego/Assets/Tests/DuelTests.cs": {
+    "mtime": 1794947641.709081,
+    "seen": 1794973673.8941832,
+    "ast_hash": "d081f1a3fa47046a80fc4e8b2615fef8",
+    "semantic_hash": "d081f1a3fa47046a80fc4e8b2615fef8"
+  },
+  "Juego/Assets/Tests/EnemyMindTests.cs": {
+    "mtime": 1794939148.9998963,
+    "seen": 1794973673.8941832,
+    "ast_hash": "c706c97740b4a8cc7b5c4d22e26ea0ad",
+    "semantic_hash": "c706c97740b4a8cc7b5c4d22e26ea0ad"
+  },
+  "Juego/Assets/Tests/EnemyTests.cs": {
+    "mtime": 1794937975.0563488,
+    "seen": 1794973673.8941832,
+    "ast_hash": "b399f562555eefe55dca5d1d436711ab",
+    "semantic_hash": "b399f562555eefe55dca5d1d436711ab"
+  },
+  "Juego/Assets/Tests/FurnitureTests.cs": {
+    "mtime": 1794909582.1148171,
+    "seen": 1794973673.8941832,
+    "ast_hash": "27aa697a53b25e07a0d6eaee916e8ee9",
+    "semantic_hash": "27aa697a53b25e07a0d6eaee916e8ee9"
+  },
+  "Juego/Assets/Tests/GuildTests.cs": {
+    "mtime": 1794911298.1474917,
+    "seen": 1794973673.8941832,
+    "ast_hash": "0c0c31c61d6ad6bfa34803715bba5f67",
+    "semantic_hash": "0c0c31c61d6ad6bfa34803715bba5f67"
+  },
+  "Juego/Assets/Tests/PassiveTests.cs": {
+    "mtime": 1794973614.6882188,
+    "seen": 1794973673.8941832,
+    "ast_hash": "99ad43c68ab0aa98a4844904f6eaaf44",
+    "semantic_hash": "99ad43c68ab0aa98a4844904f6eaaf44"
+  },
+  "Juego/Assets/Tests/PlayMode/AdventurerGalleryTests.cs": {
+    "mtime": 1794926165.1723185,
+    "seen": 1794973673.8941832,
+    "ast_hash": "30cee0f7012ba611ffc816b5334c3c1b",
+    "semantic_hash": "30cee0f7012ba611ffc816b5334c3c1b"
+  },
+  "Juego/Assets/Tests/PlayMode/ArenaFixture.cs": {
+    "mtime": 1794944587.1909347,
+    "seen": 1794973673.8941832,
+    "ast_hash": "761fb9882f8e37fc09a05ebf3f39d019",
+    "semantic_hash": "761fb9882f8e37fc09a05ebf3f39d019"
+  },
+  "Juego/Assets/Tests/PlayMode/ArenaGalleryTests.cs": {
+    "mtime": 1794944612.136145,
+    "seen": 1794973673.8941832,
+    "ast_hash": "3a55d59fd1c1701b4bce9746f8e59a6c",
+    "semantic_hash": "3a55d59fd1c1701b4bce9746f8e59a6c"
+  },
+  "Juego/Assets/Tests/PlayMode/ArenaTests.cs": {
+    "mtime": 1794972690.3467765,
+    "seen": 1794973673.8941832,
+    "ast_hash": "55e180f7643139921449c7f3d6a08cd0",
+    "semantic_hash": "55e180f7643139921449c7f3d6a08cd0"
+  },
+  "Juego/Assets/Tests/PlayMode/GuildSceneFixture.cs": {
+    "mtime": 1794923578.8594544,
+    "seen": 1794973673.8941832,
+    "ast_hash": "c0ba8b192e82cffe7f9546818e2c9ec3",
+    "semantic_hash": "c0ba8b192e82cffe7f9546818e2c9ec3"
+  },
+  "Juego/Assets/Tests/PlayMode/GuildSimulationTests.cs": {
+    "mtime": 1794924628.4099088,
+    "seen": 1794973673.8941832,
+    "ast_hash": "48d7422125065b4f18ca73d21e1b1c35",
+    "semantic_hash": "48d7422125065b4f18ca73d21e1b1c35"
+  },
+  "Juego/Assets/Tests/PlayMode/SaveLoadTests.cs": {
+    "mtime": 1794924237.2607245,
+    "seen": 1794973673.8941832,
+    "ast_hash": "7f65aa5565bb8b31c3c211faadc54466",
+    "semantic_hash": "7f65aa5565bb8b31c3c211faadc54466"
+  },
+  "Juego/Assets/Tests/PlayMode/ScreenshotTests.cs": {
+    "mtime": 1794909564.7330441,
+    "seen": 1794973673.8941832,
+    "ast_hash": "5cf4c8a95c68fe4ead9a578d8969ff6d",
+    "semantic_hash": "5cf4c8a95c68fe4ead9a578d8969ff6d"
+  },
+  "Juego/Assets/Tests/PlayMode/TownGalleryTests.cs": {
+    "mtime": 1794923690.281839,
+    "seen": 1794973673.8941832,
+    "ast_hash": "14030ef2c471a755875b7a26105be09f",
+    "semantic_hash": "14030ef2c471a755875b7a26105be09f"
+  },
+  "Juego/Assets/Tests/PlayMode/TownPlayTests.cs": {
+    "mtime": 1794923643.627151,
+    "seen": 1794973673.8941832,
+    "ast_hash": "80d7d054a3fec6daaa5ae0a32c48b7da",
+    "semantic_hash": "80d7d054a3fec6daaa5ae0a32c48b7da"
+  },
+  "Juego/Assets/Tests/PlayMode/ViewerChatTests.cs": {
+    "mtime": 1794914894.897035,
+    "seen": 1794973673.8941832,
+    "ast_hash": "ca3f42f3c3f45ac86b5d3bafff8fa2b3",
+    "semantic_hash": "ca3f42f3c3f45ac86b5d3bafff8fa2b3"
+  },
+  "Juego/Assets/Tests/SaveTests.cs": {
+    "mtime": 1794926099.5928805,
+    "seen": 1794973673.8941832,
+    "ast_hash": "99f93d6b789875f4787ac74f234b6215",
+    "semantic_hash": "99f93d6b789875f4787ac74f234b6215"
+  },
+  "Juego/Assets/Tests/SkillTests.cs": {
+    "mtime": 1794972722.7855308,
+    "seen": 1794973673.8941832,
+    "ast_hash": "256b144b5b15bac75ad1e9ccc07efb4f",
+    "semantic_hash": "256b144b5b15bac75ad1e9ccc07efb4f"
+  },
+  "Juego/Assets/Tests/StatTests.cs": {
+    "mtime": 1794944305.8628585,
+    "seen": 1794973673.8941832,
+    "ast_hash": "70a12a3efa1fd2dd2da0e96f55a7707d",
+    "semantic_hash": "70a12a3efa1fd2dd2da0e96f55a7707d"
+  },
+  "Juego/Assets/Tests/StoryTests.cs": {
+    "mtime": 1794923461.366974,
+    "seen": 1794973673.8941832,
+    "ast_hash": "c9b9fc3bba26b8471ee61f50b84dd0d7",
+    "semantic_hash": "c9b9fc3bba26b8471ee61f50b84dd0d7"
+  },
+  "Juego/Assets/Tests/TownTests.cs": {
+    "mtime": 1794923448.6741133,
+    "seen": 1794973673.8941832,
+    "ast_hash": "17329588fdf34a838711af1f0253c273",
+    "semantic_hash": "17329588fdf34a838711af1f0253c273"
+  },
+  "Juego/Assets/Tests/TwoBoneIkTests.cs": {
+    "mtime": 1794935323.0830634,
+    "seen": 1794973673.8941832,
+    "ast_hash": "c2c6b378cd53b387795666362db00f67",
+    "semantic_hash": "c2c6b378cd53b387795666362db00f67"
+  },
+  "Juego/Assets/Tests/WeaponGeneratorTests.cs": {
+    "mtime": 1794931768.7047267,
+    "seen": 1794973673.8941832,
+    "ast_hash": "ce58bf52338fc4ec235a0aa58b5ad062",
+    "semantic_hash": "ce58bf52338fc4ec235a0aa58b5ad062"
+  },
+  "docs/DECISIONES.md": {
+    "mtime": 1794973151.4030516,
+    "seen": 1794973673.8941832,
+    "ast_hash": "bb09cbdd7b82654999b3e896c7e9b494",
+    "semantic_hash": "bb09cbdd7b82654999b3e896c7e9b494"
+  },
+  "docs/DISENO.md": {
+    "mtime": 1794953439.8050218,
+    "seen": 1794973673.8941832,
+    "ast_hash": "80dfd4f94f70af534411be46f79e42dd",
+    "semantic_hash": "80dfd4f94f70af534411be46f79e42dd"
+  },
+  "docs/ESTADO.md": {
+    "mtime": 1794973350.7178154,
+    "seen": 1794973673.8941832,
+    "ast_hash": "f53f73999497c2599b208d6d9b05d269",
+    "semantic_hash": "f53f73999497c2599b208d6d9b05d269"
+  },
+  "docs/HABILIDADES.md": {
+    "mtime": 1794969971.8162127,
+    "seen": 1794973673.8941832,
+    "ast_hash": "849682469423853ad525ed043e13b992",
+    "semantic_hash": "849682469423853ad525ed043e13b992"
+  },
+  "docs/HOJA_DE_RUTA.md": {
+    "mtime": 1794925129.6698756,
+    "seen": 1794973673.8941832,
+    "ast_hash": "1a79f2a4517724df545d2be4140ca034",
+    "semantic_hash": "1a79f2a4517724df545d2be4140ca034"
+  },
+  "docs/MUNDO.md": {
+    "mtime": 1794922133.6592557,
+    "seen": 1794973673.8941832,
+    "ast_hash": "9433434f42b8118a92f041074419d89e",
+    "semantic_hash": "9433434f42b8118a92f041074419d89e"
+  },
+  "docs/TRABAJO_NOCTURNO.md": {
+    "mtime": 1794927655.4363005,
+    "seen": 1794973673.8941832,
+    "ast_hash": "888d77742f1262d27669164cfe89b67c",
+    "semantic_hash": "888d77742f1262d27669164cfe89b67c"
+  },
+  "docs/borradores/armaduras_y_equipo.md": {
+    "mtime": 1794922238.0178936,
+    "seen": 1794973673.8941832,
+    "ast_hash": "30b622ccda95a260529765f67d0fd4e9",
+    "semantic_hash": "30b622ccda95a260529765f67d0fd4e9"
+  },
+  "docs/borradores/catalogo_enemigos.md": {
+    "mtime": 1794950719.1672728,
+    "seen": 1794973673.8941832,
+    "ast_hash": "f8b23db70834d7f43f773af432f90476",
+    "semantic_hash": "f8b23db70834d7f43f773af432f90476"
+  },
+  "docs/borradores/clases_ocultas.md": {
+    "mtime": 1794922238.0286303,
+    "seen": 1794973673.8941832,
+    "ast_hash": "4b3930428ff53c4745091d743118ea5b",
+    "semantic_hash": "4b3930428ff53c4745091d743118ea5b"
+  },
+  "docs/borradores/construcciones.md": {
+    "mtime": 1794922238.0374472,
+    "seen": 1794973673.8941832,
+    "ast_hash": "cb08c244bc071a50b63501c40432c9a8",
+    "semantic_hash": "cb08c244bc071a50b63501c40432c9a8"
+  },
+  "docs/borradores/creacion_personaje.md": {
+    "mtime": 1794951259.6899464,
+    "seen": 1794973673.8941832,
+    "ast_hash": "7ce644eb43f767fa8f51f731642163f3",
+    "semantic_hash": "7ce644eb43f767fa8f51f731642163f3"
+  },
+  "docs/borradores/economia.md": {
+    "mtime": 1794950882.0533435,
+    "seen": 1794973673.8941832,
+    "ast_hash": "6aea8de2d26851e891e2d6d27b66ba48",
+    "semantic_hash": "6aea8de2d26851e891e2d6d27b66ba48"
+  },
+  "docs/borradores/enemigos.md": {
+    "mtime": 1794940742.7939048,
+    "seen": 1794973673.8941832,
+    "ast_hash": "c427f7543644bf69206aca55f5596875",
+    "semantic_hash": "c427f7543644bf69206aca55f5596875"
+  },
+  "docs/borradores/estadisticas.md": {
+    "mtime": 1794941798.8264434,
+    "seen": 1794973673.8941832,
+    "ast_hash": "fb1cb30af6ee409d667d5bb4be68967f",
+    "semantic_hash": "fb1cb30af6ee409d667d5bb4be68967f"
+  },
+  "docs/borradores/estilos_de_arma.md": {
+    "mtime": 1794937167.840815,
+    "seen": 1794973673.8941832,
+    "ast_hash": "f5030ec9e1af2a70212b2c55f8eed0ef",
+    "semantic_hash": "f5030ec9e1af2a70212b2c55f8eed0ef"
+  },
+  "docs/borradores/ia_enemigos.md": {
+    "mtime": 1794949111.7014527,
+    "seen": 1794973673.8941832,
+    "ast_hash": "ca967ad3772c971690c9bf890b037631",
+    "semantic_hash": "ca967ad3772c971690c9bf890b037631"
+  },
+  "docs/borradores/interfaz.md": {
+    "mtime": 1794922238.0646815,
+    "seen": 1794973673.8941832,
+    "ast_hash": "52d27fd7c33e7389b87aaa0d4335ee4c",
+    "semantic_hash": "52d27fd7c33e7389b87aaa0d4335ee4c"
+  },
+  "docs/borradores/magia_lore.md": {
+    "mtime": 1794949788.0924177,
+    "seen": 1794973673.8941832,
+    "ast_hash": "b416ce1f5a15f4a167489d7a345b1089",
+    "semantic_hash": "b416ce1f5a15f4a167489d7a345b1089"
+  },
+  "docs/borradores/mazmorras_y_misiones.md": {
+    "mtime": 1794922238.0785527,
+    "seen": 1794973673.8941832,
+    "ast_hash": "dd1645a5f1724ebe785e5e8348465bbe",
+    "semantic_hash": "dd1645a5f1724ebe785e5e8348465bbe"
+  },
+  "docs/borradores/modelo_y_modos.md": {
+    "mtime": 1794951550.5592818,
+    "seen": 1794973673.8941832,
+    "ast_hash": "89cb256173b9e46d267f07398578f8b2",
+    "semantic_hash": "89cb256173b9e46d267f07398578f8b2"
+  },
+  "docs/borradores/mundo_y_lore.md": {
+    "mtime": 1794922238.0876384,
+    "seen": 1794973673.8941832,
+    "ast_hash": "bba15f5b242bc186e7e34fcd1b59a0f1",
+    "semantic_hash": "bba15f5b242bc186e7e34fcd1b59a0f1"
+  },
+  "docs/borradores/npc_companeros.md": {
+    "mtime": 1794948666.9962265,
+    "seen": 1794973673.8941832,
+    "ast_hash": "fc1ad8a19946f7912b2776cd73058efb",
+    "semantic_hash": "fc1ad8a19946f7912b2776cd73058efb"
+  },
+  "docs/borradores/oficios.md": {
+    "mtime": 1794922238.0959387,
+    "seen": 1794973673.8941832,
+    "ast_hash": "85fe003468736607fed41d4bf37da36d",
+    "semantic_hash": "85fe003468736607fed41d4bf37da36d"
+  },
+  "docs/borradores/pendientes_del_autor.md": {
+    "mtime": 1794940781.6323783,
+    "seen": 1794973673.8941832,
+    "ast_hash": "f02f4719a0552233b93f19abee9244d2",
+    "semantic_hash": "f02f4719a0552233b93f19abee9244d2"
+  },
+  "docs/borradores/rasgos_y_partes.md": {
+    "mtime": 1794922238.1045334,
+    "seen": 1794973673.8941832,
+    "ast_hash": "c3d050554de4a9a1fbdce013164fc48b",
+    "semantic_hash": "c3d050554de4a9a1fbdce013164fc48b"
+  },
+  "docs/borradores/rol_e_identidad.md": {
+    "mtime": 1794937306.9994273,
+    "seen": 1794973673.8941832,
+    "ast_hash": "5963333343f71f42e9528981e9daa959",
+    "semantic_hash": "5963333343f71f42e9528981e9daa959"
+  },
+  "docs/galeria/combate/indice.txt": {
+    "mtime": 1794921950.9423685,
+    "seen": 1794973673.8941832,
+    "ast_hash": "b9ffb40663bb99d88e86b50e3396156f",
+    "semantic_hash": "b9ffb40663bb99d88e86b50e3396156f"
+  },
+  "docs/galeria/partes_de_mision.txt": {
+    "mtime": 1794912265.3771057,
+    "seen": 1794973673.8941832,
+    "ast_hash": "6533444174e55137d5c020a156d04d7a",
+    "semantic_hash": "6533444174e55137d5c020a156d04d7a"
+  },
+  "docs/investigacion/clases.md": {
+    "mtime": 1794897367.8749366,
+    "seen": 1794973673.8941832,
+    "ast_hash": "87b39dc260089a521d0ef293b366cc86",
+    "semantic_hash": "87b39dc260089a521d0ef293b366cc86"
+  },
+  "docs/investigacion/red-y-servidores.md": {
+    "mtime": 1794886206.369084,
+    "seen": 1794973673.8941832,
+    "ast_hash": "a5e3a357912ded034331cd7bae33fcdc",
+    "semantic_hash": "a5e3a357912ded034331cd7bae33fcdc"
+  },
+  "docs/investigacion/venta-y-plataformas.md": {
+    "mtime": 1794886207.2653866,
+    "seen": 1794973673.8941832,
+    "ast_hash": "4530c53be0a8d765d1710421cf85a889",
+    "semantic_hash": "4530c53be0a8d765d1710421cf85a889"
+  }
+}

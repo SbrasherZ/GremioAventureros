@@ -31,17 +31,18 @@ namespace AdventurersGuild.Core
 
         public static int BasePrice(Armour weight, GearSlot slot) => CommonPrice[(int)weight, (int)slot];
 
-        public static float QualityOf(int seed)
+        static uint MixHash(uint h)
         {
-            unchecked
+            unchecked // mixed, so neighbouring seeds or hashes do not get neighbouring values
             {
-                uint h = (uint)seed; // mixed, so neighbouring seeds do not get neighbouring qualities
                 h = (h ^ (h >> 16)) * 0x45d9f3b;
                 h = (h ^ (h >> 16)) * 0x45d9f3b;
-                h ^= h >> 16;
-                return QualityMin + (QualityMax - QualityMin) * (h / (float)uint.MaxValue);
+                return h ^ (h >> 16);
             }
         }
+
+        public static float QualityOf(int seed) =>
+            QualityMin + (QualityMax - QualityMin) * (MixHash((uint)seed) / (float)uint.MaxValue);
 
         // What each class may wear (AdventurerClass order); a subclass will be able to change its own. The Boss wears anything.
         static readonly Armour[][] Wearable =
@@ -57,11 +58,23 @@ namespace AdventurersGuild.Core
         };
         public static bool CanWear(AdventurerClass c, Armour w) => Array.IndexOf(Wearable[(int)c], w) >= 0;
         static readonly Armour[] WarriorTastes = { Armour.Leather, Armour.Mail, Armour.Plate };
+        public const float MarksmanBowClothChance = 0.70f, MarksmanCrossbowClothChance = 0.30f;
 
-        // The heaviest an adventurer goes for by itself: a Warrior's own taste, by name; the rest, their class's.
-        // shortcut: no Marksman goes for cloth until the archer's set is made (its chest would be the mage's robe).
-        public static Armour WeightOf(Adventurer a) => a.Class == AdventurerClass.Warrior
-            ? WarriorTastes[(int)((uint)SaveFormat.StableHash(a.Name ?? "") % (uint)WarriorTastes.Length)] : WeightOf(a.Class);
+        static bool MarksmanWearsCloth(Adventurer a)
+        {
+            float chance = a.MainHand?.Family is WeaponFamily.Crossbow or WeaponFamily.RepeatingCrossbow
+                ? MarksmanCrossbowClothChance : MarksmanBowClothChance;
+            uint h = MixHash((uint)SaveFormat.StableHash(a.Name ?? ""));
+            return h / (double)uint.MaxValue < chance;
+        }
+
+        // The heaviest an adventurer goes for by itself: a Warrior's or Marksman's own taste, by name (and main-hand weapon); the rest, their class's.
+        public static Armour WeightOf(Adventurer a) => a.Class switch
+        {
+            AdventurerClass.Warrior => WarriorTastes[(int)((uint)SaveFormat.StableHash(a.Name ?? "") % (uint)WarriorTastes.Length)],
+            AdventurerClass.Marksman => MarksmanWearsCloth(a) ? Armour.Cloth : Armour.Leather,
+            _ => WeightOf(a.Class),
+        };
         // What it would put on: what its class may wear, up to the weight it goes for.
         public static bool Takes(Adventurer a, Armour w) => CanWear(a.Class, w) && w <= WeightOf(a);
         // The Crown's stock for it: the heaviest of what it takes that the Crown sells.

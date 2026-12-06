@@ -17,3 +17,5 @@
 # Scenes Unity leaves behind when running tests
 Juego/Assets/InitTestScene*.unity
 Juego/Assets/InitTestScene*.unity.meta
+Juego/Assets/_Recovery/
+Juego/Logs$name.log

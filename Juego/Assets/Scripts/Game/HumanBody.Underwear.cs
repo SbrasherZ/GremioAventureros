@@ -256,6 +256,7 @@ public sealed partial class HumanBody
 
     public void SetUnderwear(UnderwearLook look)
     {
+        if (Creature) return; // the goblin model has none of it (HumanBody.Creature)
         var src = look ?? UnderwearCatalog.DefaultFor(Female);
         Underwear = src;
 

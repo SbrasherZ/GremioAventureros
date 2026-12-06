@@ -190,12 +190,17 @@ public partial class AdventurerFigure
     }
 
     static Finish Cloth(Color c) => Furniture.Tinted(c, Furniture.Weave, 0.12f, 0.08f);
-    static Finish Leather(Color c) => Furniture.Plain(c, 0, 0.35f);
-    static Finish Metal(Color c) => Furniture.Plain(c, 0.85f, 0.6f);
+    const float GoblinSkinTile = 0.35f, GoblinSkinGloss = 0.12f; // metres per plaster repeat, smoothness
+    static Finish Leather(Color c) => WeaponModel.ArmourLeather(c);
+    static Finish Metal(Color c) => WeaponModel.ArmourMetal(c);
 
     static readonly Color[] Leathers = { new Color(0.36f, 0.22f, 0.12f), new Color(0.24f, 0.15f, 0.09f), new Color(0.46f, 0.3f, 0.17f), new Color(0.16f, 0.12f, 0.1f) };
     static readonly Color[] Steels = { new Color(0.66f, 0.68f, 0.72f), new Color(0.38f, 0.39f, 0.42f), new Color(0.2f, 0.2f, 0.22f) };
     static readonly Color EliteRed = new Color(0.55f, 0.07f, 0.05f); // an elite goblin's pennant and crest
+    const double GoblinCapChance = 0.4, GoblinTeethChance = 0.25;
+    static readonly Color[] GoblinCapColours = { new Color(0.62f, 0.1f, 0.07f), new Color(0.5f, 0.08f, 0.06f), new Color(0.36f, 0.25f, 0.15f), new Color(0.3f, 0.34f, 0.18f) };
+    const float GoblinHeadMin = 0.94f, GoblinHeadMax = 1.1f, GoblinBruteChest = 1.12f, GoblinAgileChest = 0.93f; // the goblin model's bone scales
+    static readonly Color GoblinAgileRed = new Color(0.62f, 0.1f, 0.07f), GoblinChiefRed = new Color(0.4f, 0.08f, 0.07f), GoblinFur = new Color(0.3f, 0.24f, 0.18f);
     static readonly Color Gold = new Color(0.86f, 0.68f, 0.3f), Bone = new Color(0.88f, 0.84f, 0.72f), Linen = new Color(0.88f, 0.83f, 0.7f),
         Wrap = new Color(0.92f, 0.89f, 0.82f), Mail = new Color(0.5f, 0.51f, 0.54f);
 
@@ -212,6 +217,7 @@ public partial class AdventurerFigure
         public Vector3 FrontPivot, BackPivot;
         public float LegSwing = 1, ChestFront, BackZ, BadgeZ, Top = 1.84f, ArmSpread = 6;
         public bool Vroid, Armoured;
+        public HumanBody.GoblinGear GoblinGear; // on the goblin model: what Goblin() chose for it to wear
         public bool Female; // the VRoid body's sex: which hairs suit it (VroidHairFor)
         public bool Bare; // 3D civil garments instead of the class outfit: no paint, no pieces (hair and beard stay)
         public bool PaintOnly; // the Boss: the worker's painted zones alone (his garments colour them), no belt and no apron
@@ -250,8 +256,8 @@ public partial class AdventurerFigure
                 Arm[i] = Kit(new Vector3(side * ShoulderX(W, L.ShoulderScale), ShoulderY, 0));
                 Hand[i] = Kit(new Vector3(side * ShoulderX(W, L.ShoulderScale), ShoulderY - ArmReach, 0));
             }
-            skin = Furniture.Plain(look.Skin, 0, 0.32f);
-            hair = Furniture.Plain(look.Hair, 0, 0.45f);
+            skin = Furniture.Tinted(look.Skin, Furniture.Plaster, GoblinSkinTile, GoblinSkinGloss); // mottled, matte: not a plastic toy
+            hair = Furniture.Tinted(look.Hair, Furniture.Grain, GoblinSkinTile, GoblinSkinGloss); // fibrous, matte
             eye = Furniture.Plain(new Color(0.07f, 0.05f, 0.05f), 0, 0.7f);
             lip = Furniture.Plain(look.Skin * new Color(0.75f, 0.5f, 0.48f), 0, 0.4f);
             ChestFront = BackZ = 0.178f * W * Depth;
@@ -269,7 +275,7 @@ public partial class AdventurerFigure
 
         public void Dress(Attire a)
         {
-            if (a == Attire.Goblin) GoblinFace();
+            if (a == Attire.Goblin) { if (!Vroid) GoblinFace(); } // the model has its own face
             else if (!Vroid) Face();
             if (!Bare)
             switch (a)
@@ -325,7 +331,7 @@ public partial class AdventurerFigure
         {
             var steel = Metal(Pick(Steels[0], Steels[0], Steels[1]));
             var dark = Metal(Steels[1]);
-            var mail = Furniture.Plain(Mail, 0.6f, 0.45f);
+            var mail = WeaponModel.ArmourMetal(Mail);
             if (!Armoured)
             {
                 var tabard = Cloth(L.Dye);
@@ -634,6 +640,30 @@ public partial class AdventurerFigure
         {
             int g = L.Gear;
             bool armoured = (g & 1) != 0, agile = (g & 2) != 0, coward = (g & 4) != 0, brute = (g & 8) != 0, chief = (g & 16) != 0, elite = (g & 32) != 0;
+            if (Vroid) GoblinModelGear(armoured, agile, brute, chief);
+            else GoblinShell(armoured, agile, brute, chief, elite);
+            if (elite)
+            {
+                // The leader's pennant: a pole strapped to the back, a swallow-tailed red flag at the top.
+                float z = -BackZ - 0.03f, x = 0.08f * W;
+                Torso.Rod(Furniture.Tinted(new Color(0.36f, 0.25f, 0.16f), Furniture.Grain, 0.5f, 0.2f), new Vector3(x, 1.0f, z), new Vector3(x, 2.2f, z - 0.03f), 0.014f);
+                Torso.Ball(Leather(Leathers[3]), new Vector3(x, 1.3f, z + 0.01f), new Vector3(0.05f, 0.04f, 0.04f));
+                Torso.Shape(Cloth(EliteRed), Torso.Temp(Extrude(new[] { V(0, 0), V(0.32f, -0.02f), V(0.22f, -0.11f), V(0.3f, -0.2f), V(0, -0.22f) }, 0.004f)),
+                    new Vector3(x + 0.014f, 2.17f, z - 0.03f), Vector3.zero);
+            }
+            if (coward)
+            {
+                // The horn it blows to call for help, hanging at the hip.
+                var bone = Furniture.Plain(Bone, 0, 0.45f);
+                Torso.Shape(bone, Torso.Temp(Lathe(new[] { V(0.035f, 0), V(0.028f, 0.06f), V(0.016f, 0.13f), V(0.008f, 0.19f) }, 8)),
+                    new Vector3(0.15f * W, 0.93f, 0.05f), new Vector3(0, 0, 110));
+                Torso.Ball(Leather(Leathers[1]), new Vector3(0.15f * W, 0.93f, 0.05f), new Vector3(0.075f, 0.075f, 0.075f));
+            }
+        }
+
+        // The code-built goblin's body, rags and gear (a figure with no model: AdventurerFigure.CreateGoblin before 2026-12-06).
+        void GoblinShell(bool armoured, bool agile, bool brute, bool chief, bool elite)
+        {
             var rag = Cloth(Pick(new Color(0.42f, 0.33f, 0.22f), new Color(0.33f, 0.3f, 0.24f), new Color(0.5f, 0.38f, 0.26f), new Color(0.36f, 0.26f, 0.2f)));
             var hide = Leather(Pick(Leathers));
             Body(skin, brute || chief ? 1.12f : 1);
@@ -670,7 +700,7 @@ public partial class AdventurerFigure
                     Head.Beam(Cloth(EliteRed), new Vector3(0, 1.865f, 0.08f), new Vector3(0, 1.85f, -0.12f), 0.03f, 0.06f);
                 if (chief)
                 {
-                    var horn = Furniture.Plain(Bone, 0, 0.5f);
+                    var horn = Furniture.Tinted(Bone, Furniture.Plaster, 0.28f, 0.3f);
                     for (int s = -1; s <= 1; s += 2)
                         Head.Shape(horn, Head.Temp(Lathe(new[] { V(0.028f, 0), V(0.022f, 0.07f), V(0.012f, 0.13f), V(0, 0.18f) }, 8)),
                             new Vector3(s * 0.1f, 1.79f, -0.01f), new Vector3(-15, 0, -s * 50));
@@ -690,23 +720,6 @@ public partial class AdventurerFigure
                 for (int s = -1; s <= 1 && !Vroid; s += 2) // the tails go with the band
                     Head.Beam(red,new Vector3(s * 0.015f, 1.745f, -0.13f), new Vector3(s * 0.07f, 1.56f, -0.22f), 0.035f, 0.006f);
             }
-            if (elite)
-            {
-                // The leader's pennant: a pole strapped to the back, a swallow-tailed red flag at the top.
-                float z = -BackZ - 0.03f, x = 0.08f * W;
-                Torso.Rod(Furniture.Tinted(new Color(0.36f, 0.25f, 0.16f), Furniture.Grain, 0.5f, 0.2f), new Vector3(x, 1.0f, z), new Vector3(x, 2.2f, z - 0.03f), 0.014f);
-                Torso.Ball(Leather(Leathers[3]), new Vector3(x, 1.3f, z + 0.01f), new Vector3(0.05f, 0.04f, 0.04f));
-                Torso.Shape(Cloth(EliteRed), Torso.Temp(Extrude(new[] { V(0, 0), V(0.32f, -0.02f), V(0.22f, -0.11f), V(0.3f, -0.2f), V(0, -0.22f) }, 0.004f)),
-                    new Vector3(x + 0.014f, 2.17f, z - 0.03f), Vector3.zero);
-            }
-            if (coward)
-            {
-                // The horn it blows to call for help, hanging at the hip.
-                var bone = Furniture.Plain(Bone, 0, 0.45f);
-                Torso.Shape(bone, Torso.Temp(Lathe(new[] { V(0.035f, 0), V(0.028f, 0.06f), V(0.016f, 0.13f), V(0.008f, 0.19f) }, 8)),
-                    new Vector3(0.15f * W, 0.93f, 0.05f), new Vector3(0, 0, 110));
-                Torso.Ball(Leather(Leathers[1]), new Vector3(0.15f * W, 0.93f, 0.05f), new Vector3(0.075f, 0.075f, 0.075f));
-            }
             if (brute)
             {
                 var fur = Furniture.Tinted(new Color(0.3f, 0.24f, 0.18f), Furniture.Weave, 0.15f, 0.02f);
@@ -716,6 +729,50 @@ public partial class AdventurerFigure
                     Torso.Shape(bone, Torso.Temp(Lathe(new[] { V(0.012f, 0), V(0, 0.05f) }, 6)),
                         new Vector3(i * 0.035f, 1.4f - 0.006f * i * i, ChestFront + 0.02f), new Vector3(180, 0, 0));
             }
+        }
+
+        // On the goblin model (HumanBody.Creature) its own belt, bracers and pauldrons show the modifiers in the game's leather
+        // and metal: plain, leather bracers; armoured, steel bracers and pauldrons; agile, red leather; brutish, fur-brown
+        // pauldrons; the chief, bright steel and a dark red belt. The elite's pennant and the coward's horn stay as pieces.
+        void GoblinModelGear(bool armoured, bool agile, bool brute, bool chief)
+        {
+            bool metal = armoured || chief;
+            var leather = agile ? GoblinAgileRed : Pick(Leathers);
+            var steel = chief ? Steels[0] : Pick(Steels[1], Steels[2]);
+            GoblinGear = new HumanBody.GoblinGear
+            {
+                Belt = chief ? GoblinChiefRed : agile ? GoblinAgileRed : Pick(Leathers[0], Leathers[2]),
+                Bracers = true, MetalBracers = metal, Bracer = metal ? steel : leather,
+                Shoulders = metal || brute, MetalShoulders = metal, Shoulder = metal ? steel : brute ? GoblinFur : leather,
+            };
+            // Its own face and build, so no two look like the downloaded model as it came (the author, 2026-12-06): ears long,
+            // drooping or cut, a long or flat nose, by seed; the brute heavy-jawed, broad and paunchy, the agile lean with long
+            // ears, the chief and the armoured with a hard brow.
+            ref var gg = ref GoblinGear;
+            float Roll(float lo, float hi) => lo + (hi - lo) * (float)R.NextDouble();
+            switch (R.Next(4))
+            {
+                case 0: gg.EarsLong = Roll(0.5f, 1f); break;
+                case 1: gg.EarsDroop = Roll(0.6f, 1f); break;
+                case 2: gg.EarsShort = Roll(0.5f, 1f); break;
+            }
+            switch (R.Next(3))
+            {
+                case 0: gg.NoseLong = Roll(0.5f, 1f); break;
+                case 1: gg.NoseFlat = Roll(0.5f, 1f); break;
+            }
+            gg.Jaw = brute ? Roll(0.8f, 1f) : chief ? Roll(0.5f, 0.8f) : Roll(0f, 0.5f);
+            gg.Brow = chief || armoured ? Roll(0.7f, 1f) : Roll(0f, 0.6f);
+            gg.Belly = brute ? Roll(0.6f, 1f) : agile ? 0f : Roll(0f, 0.5f);
+            gg.Head = Roll(GoblinHeadMin, GoblinHeadMax);
+            gg.Chest = brute || chief ? GoblinBruteChest : agile ? GoblinAgileChest : 1f;
+            if (agile && gg.EarsShort > 0) { gg.EarsShort = 0; gg.EarsLong = Roll(0.6f, 1f); }
+            // Clothes: the chief's horned pot, the armoured one's pot, the agile one's red cap; the rest a cap now and then, in
+            // red, brown or moss. Brutes and chiefs wear their trophies: a necklace of teeth.
+            gg.Hat = chief ? HumanBody.GoblinHat.HornedPot : armoured ? HumanBody.GoblinHat.Pot
+                : agile || R.NextDouble() < GoblinCapChance ? HumanBody.GoblinHat.Cap : HumanBody.GoblinHat.None;
+            gg.Cap = agile ? GoblinAgileRed : Pick(GoblinCapColours);
+            gg.Teeth = brute || chief || R.NextDouble() < GoblinTeethChance;
         }
 
         // Big skull and wide jaw, a long hooked nose, slanted yellow eyes (or glowing in its element), heavy brows, long ears

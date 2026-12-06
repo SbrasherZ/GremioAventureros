@@ -151,7 +151,7 @@ namespace AdventurersGuild.Core.Tests
             Assert.Throws<ArgumentException>(() => ErrandLibrary.Parse(new[] { InvestigateJson(5) }));
         }
 
-        [Test]
+        [Test, Timeout(900000)] // maps are up to 3x bigger now, so each seed takes longer
         public void RankETemplatesGenerateAndCompleteAcross100Seeds()
         {
             var lib = RealLibrary();

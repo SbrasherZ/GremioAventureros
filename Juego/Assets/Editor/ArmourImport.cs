@@ -11,14 +11,16 @@ sealed class ArmourImport : AssetPostprocessor
 {
     const string ArmadurasRoot = "Assets/Resources/Armaduras/";
     const string TexturasRoot = "Assets/Resources/Armaduras/texturas/";
-    const string LeatherSets = "cuero_", BrawlerSets = "luchador_", KnightSets = "placas_", WarriorSets = "guerrero_", MageSets = "maga_comun_", WitchSets = "bruja_";
+    const string LeatherSets = "cuero_", BrawlerSets = "luchador_", KnightSets = "placas_", WarriorSets = "guerrero_", MageSets = "maga_comun_", WitchSets = "bruja_", ArcherSets = "arquera_";
     const string TwoSidedShaderPath = "Assets/Resources/Armaduras/TelaDosCaras.shader";
     const string LitShaderName = "Universal Render Pipeline/Lit";
 
-    const uint ImporterVersion = 20; // bump when the settings below change so armour assets reimport
+    const uint ImporterVersion = 24; // bump when the settings below change so armour assets reimport
     const float FullMetallic = 1f; // multiplier over _MetallicGlossMap RGB (metallic channel)
     const float FullSmoothness = 1f; // multiplier over _MetallicGlossMap A (smoothness channel)
     const float MetallicAlphaChannel = 0f; // URP Lit smoothness source: 0 = Metallic Alpha, 1 = Albedo Alpha
+    const float SurfaceTypeTransparent = 1f; // URP _Surface: 0 = Opaque, 1 = Transparent
+    const float BlendModeAlpha = 0f; // URP _Blend: 0 = Alpha, 1 = Premultiply, 2 = Additive, 3 = Multiply
     const int PostprocessOrder = 100; // after Unity's built-in material description preprocessors
     const float CullBothSides = 0f; // URP Lit _Cull mode: 0 = Off (two-sided rendering for hanging cloth)
 
@@ -31,13 +33,15 @@ sealed class ArmourImport : AssetPostprocessor
         public readonly Color Glow; // emission (black: none)
         public readonly string BaseKey, MsKey, NorKey; // another row's map where it is the same one
         public readonly float AlphaClip; // alpha test cutoff (0: opaque)
+        public readonly bool Transparent; // URP Surface Type = Transparent (alpha blending)
 
-        public MaterialSpec(string key, float rep, float nor, bool twoSided = false, Color glow = default, string msKey = null, string norKey = null, string mapsKey = null, float alphaClip = 0f)
+        public MaterialSpec(string key, float rep, float nor, bool twoSided = false, Color glow = default, string msKey = null, string norKey = null, string mapsKey = null, float alphaClip = 0f, bool transparent = false)
         {
             BaseKey = mapsKey ?? key;
             MsKey = msKey ?? mapsKey ?? key;
             NorKey = norKey ?? mapsKey ?? key;
             AlphaClip = alphaClip;
+            Transparent = transparent;
             Glow = glow;
             Key = key;
             Rep = rep;
@@ -161,6 +165,26 @@ sealed class ArmourImport : AssetPostprocessor
         new MaterialSpec("bruja_runas_mano",    1.0f, 1.6f),
         new MaterialSpec("bruja_runas",         1.0f, 1.6f),
         new MaterialSpec("bruja_cordon",        9.0f, 2.2f, twoSided: true),
+        // the woman Marksman's Common archer set (arquera_comun.py): lino, lino2 and lana use shared grey maps tinted in HeavyArmour.ArcherMaterial;
+        // ribete, cordon, cuero, cuero2 and hoja use their own coloured maps; longer prefix first
+        new MaterialSpec("arquera_lino2",       4.5f, 2.2f, twoSided: true, mapsKey: "luchador_lino"),
+        new MaterialSpec("arquera_lino",        4.5f, 2.2f, twoSided: true, mapsKey: "luchador_lino"),
+        new MaterialSpec("arquera_lana",        2.5f, 2.2f, twoSided: true, mapsKey: "placas_tela"),
+        new MaterialSpec("arquera_ribete",      1.0f, 1.6f, twoSided: true),
+        new MaterialSpec("arquera_cordon",      6.5f, 1.8f, twoSided: true),
+        new MaterialSpec("arquera_cuero2",      3.0f, 2.0f),
+        new MaterialSpec("arquera_cuero",       3.0f, 2.0f),
+        new MaterialSpec("arquera_hoja",        2.0f, 1.6f),
+        new MaterialSpec("arquera_madera",      2.0f, 1.6f), // the circlet's beads (arquera_cabeza.py): own coloured 2K map
+        // the woman Marksman's Uncommon archer set (arquera_poco.py): grey 2K maps tinted in HeavyArmour.ArcherUncommonMaterial;
+        // gasa is semi-transparent (alpha channel baked in arquera_poco_gasa_base.png); longer prefix first
+        new MaterialSpec("arquera_poco_lino2",  6.5f, 1.5f, twoSided: true),
+        new MaterialSpec("arquera_poco_lino",   6.5f, 1.5f, twoSided: true),
+        new MaterialSpec("arquera_poco_short",  6.5f, 1.5f, twoSided: true),
+        new MaterialSpec("arquera_poco_capa2",  5.8f, 1.6f, twoSided: true),
+        new MaterialSpec("arquera_poco_capa",   5.8f, 1.6f, twoSided: true),
+        new MaterialSpec("arquera_poco_faja",   5.5f, 1.4f, twoSided: true),
+        new MaterialSpec("arquera_poco_gasa",   2.5f, 1.1f, twoSided: true, transparent: true),
         // wool twill (FABRICS["sarga"]): roughness-only denim scan, the tint comes from the skirt's colour
         new MaterialSpec("decor_borde_sarga", 2.5f, 1.4f, twoSided: true),
         new MaterialSpec("decor_sarga",       2.5f, 1.4f, twoSided: true),
@@ -284,7 +308,8 @@ sealed class ArmourImport : AssetPostprocessor
         }
         if ((spec.Key.StartsWith(LeatherSets, StringComparison.Ordinal) || spec.Key.StartsWith(BrawlerSets, StringComparison.Ordinal)
             || spec.Key.StartsWith(KnightSets, StringComparison.Ordinal) || spec.Key.StartsWith(WarriorSets, StringComparison.Ordinal)
-            || spec.Key.StartsWith(MageSets, StringComparison.Ordinal) || spec.Key.StartsWith(WitchSets, StringComparison.Ordinal)) && spec.TwoSided) // sheets whose backs show: their backs' own normals
+            || spec.Key.StartsWith(MageSets, StringComparison.Ordinal) || spec.Key.StartsWith(WitchSets, StringComparison.Ordinal)
+            || spec.Key.StartsWith(ArcherSets, StringComparison.Ordinal)) && spec.TwoSided) // sheets whose backs show: their backs' own normals
         {
             context.DependsOnSourceAsset(TwoSidedShaderPath);
             shader = AssetDatabase.LoadAssetAtPath<Shader>(TwoSidedShaderPath) ?? shader;
@@ -344,6 +369,21 @@ sealed class ArmourImport : AssetPostprocessor
             material.EnableKeyword("_ALPHATEST_ON");
             material.SetOverrideTag("RenderType", "TransparentCutout");
             material.renderQueue = (int)UnityEngine.Rendering.RenderQueue.AlphaTest;
+        }
+        else if (spec.Transparent)
+        {
+            material.SetFloat("_Surface", SurfaceTypeTransparent);
+            material.SetFloat("_Blend", BlendModeAlpha);
+            material.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            material.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            material.SetFloat("_ZWrite", 0f);
+            material.SetFloat("_AlphaClip", 0f);
+            material.DisableKeyword("_ALPHATEST_ON");
+            material.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            material.DisableKeyword("_ALPHAPREMULTIPLY_ON");
+            material.SetOverrideTag("RenderType", "Transparent");
+            material.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+            material.SetShaderPassEnabled("ShadowCaster", false);
         }
     }
 

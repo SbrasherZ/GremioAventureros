@@ -5,6 +5,7 @@ using System.Linq;
 using AdventurersGuild.Core;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.Rendering;
 using UnityEngine.TestTools;
 
@@ -252,6 +253,193 @@ public class ArenaGalleryTests : ArenaFixture
 
     // ---------- Helpers ----------
 
+    // Trailer clip: a mixed wave fought in first person, the player swinging at the nearest enemy, then seen from above.
+    // Frames in Logs/trailer/4_pelea/f0001.png..., encoded by herramientas/blender/trailer_montaje.py.
+    [UnityTest, Timeout(900000)]
+    public IEnumerator RecordTrailerFight()
+    {
+        const int Fps = 30, FirstPersonFrames = 150, AboveFrames = 90, SwingEvery = 14;
+        string folder = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Logs", "trailer", "4_pelea"));
+        if (Directory.Exists(folder)) Directory.Delete(folder, true);
+        Directory.CreateDirectory(folder);
+        problems.Clear();
+        Arena.StartWave(WaveKind.Mixed, 77);
+        Player.GodMode = true;
+        yield return Wait(2.5f);
+        Time.captureFramerate = Fps;
+        Vector3 aim = Player.View.transform.position + Player.View.transform.forward * 5f;
+        for (int i = 0; i < FirstPersonFrames + AboveFrames; i++)
+        {
+            var near = Arena.Enemies.Where(e => e && e.Alive).OrderBy(e => (e.transform.position - Player.transform.position).sqrMagnitude).FirstOrDefault();
+            if (near) aim = Vector3.Lerp(aim, near.Center, 0.15f);
+            Player.LookAt(aim);
+            if (near && (near.Center - Player.transform.position).magnitude > 2.2f) KeyDown(Key.W); else KeyUp(Key.W);
+            LeftButton(i % SwingEvery == 0);
+            yield return null;
+            string name = $"f{i + 1:0000}";
+            var view = Player.View.transform;
+            float t = Mathf.SmoothStep(0f, 1f, (i - FirstPersonFrames) / (AboveFrames - 1f));
+            bool first = i < FirstPersonFrames;
+            var orbit = Quaternion.Euler(0f, Mathf.Lerp(-40f, 20f, t), 0f) * new Vector3(-6f, 5f, -6f);
+            bool own = first;
+            Player.Rig.gameObject.SetActive(own);
+            var image = first ? Render(name, view.position, view.position + view.forward, 70, 1920, 1080, null)
+                : Render(name, Player.transform.position + orbit, Player.transform.position + Player.Forward * 1.5f, 55, 1920, 1080, null);
+            Player.Rig.gameObject.SetActive(true);
+            File.WriteAllBytes(Path.Combine(folder, name + ".png"), image.EncodeToPNG());
+            Object.Destroy(image);
+        }
+        KeyUp(Key.W);
+        LeftButton(false);
+        Time.captureFramerate = 0;
+        Assert.IsEmpty(problems, string.Join("\n", problems));
+    }
+
+    // Trailer clip: a guild party of four, skills on, against a goblin band, the camera circling the fight. The player stands
+    // out of it in a corner. Frames in Logs/trailer/8_arena_grupo, encoded by herramientas/blender/trailer_montaje.py.
+    [UnityTest, Timeout(900000)]
+    public IEnumerator RecordTrailerArenaParty()
+    {
+        const int Fps = 30, Frames = 300, PartyLevel = 15;
+        string folder = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Logs", "trailer", "8_arena_grupo"));
+        if (Directory.Exists(folder)) Directory.Delete(folder, true);
+        Directory.CreateDirectory(folder);
+        problems.Clear();
+        Player.GodMode = true;
+        GameSettings.FigureDetailForTest = true; // the full figures a player sees, not the test runner's cheap ones
+        AdventurerClass[] classes = { AdventurerClass.Warrior, AdventurerClass.Sorcerer, AdventurerClass.Marksman, AdventurerClass.Healer };
+        string[] names = { "Sakura", "Haruto", "Freya", "Rosalia" };
+        Arena.SpawnParty(classes.Select((c, i) => new Duelist
+        {
+            Class = c, Pericia = AllyTuning.DefaultPericia, Stats = StatRules.Suggested(c, PartyLevel), Skilled = true,
+            Who = new Adventurer(names[i], Rank.D) { Class = c, Level = PartyLevel, Gender = NameGen.StartingGender(names[i]) ?? NameGen.GuessGender(names[i]) },
+        }).ToArray(), names);
+        Arena.StartWave(WaveKind.GoblinPack, 5);
+        Player.Teleport(new Vector3(-10f, 0, -10f));
+        Player.Rig.gameObject.SetActive(false);
+        yield return Wait(2f);
+        Time.captureFramerate = Fps;
+        Vector3 centre = Vector3.zero;
+        for (int i = 0; i < Frames; i++)
+        {
+            yield return null;
+            var fighters = Arena.Enemies.Where(e => e && e.Alive && Vector3.Distance(e.transform.position, Player.transform.position) > 3f).ToList();
+            if (fighters.Count > 0)
+                centre = Vector3.Lerp(centre, fighters.Aggregate(Vector3.zero, (s, e) => s + e.transform.position) / fighters.Count, i == 0 ? 1f : 0.05f);
+            float yaw = Mathf.Lerp(-30f, 70f, i / (Frames - 1f));
+            var from = centre + Quaternion.Euler(0f, yaw, 0f) * new Vector3(0f, 3.2f, -8f);
+            var image = Render($"f{i + 1:0000}", from, centre + Vector3.up * 0.9f, 50, 1920, 1080, null);
+            File.WriteAllBytes(Path.Combine(folder, $"f{i + 1:0000}.png"), image.EncodeToPNG());
+            Object.Destroy(image);
+        }
+        Time.captureFramerate = 0;
+        GameSettings.FigureDetailForTest = false;
+        Player.Rig.gameObject.SetActive(true);
+        Debug.Log($"[QA] trailer party: skills used {string.Join(", ", Arena.Party.Where(p => p).Select(p => $"{p.Name} {p.SkillsUsed}"))}");
+        Assert.IsEmpty(problems, string.Join("\n", problems));
+    }
+
+    // The goblin model (HumanBody.Creature) for review by eye: its fists on each weapon, close (Logs/screenshots/combat/
+    // 11_goblin_manos.png); and (RecordGoblinFight) a band of them fighting an adventurer, walking in and striking, as frames
+    // for a video (Logs/screenshots/combat/goblin_pelea/f0001.png..., encoded by herramientas/blender/animacion_encode.py).
+    [UnityTest, Timeout(300000)]
+    public IEnumerator CaptureGoblinHands()
+    {
+        const int Fps = 30, HandTile = 360;
+        Directory.CreateDirectory(Folder);
+        GameSettings.FigureDetailForTest = true;
+        var set = StageSet();
+        var knight = new EnemySpec { Species = Species.Goblin, Weapon = DuelRules.Style(AdventurerClass.Knight), Seed = 3, Duelist = new Duelist { Class = AdventurerClass.Knight } };
+        var specs = new[] { Goblins[0], Goblins[1], Goblins[2], Goblins[3], EnemyGenerator.Chief(3), knight };
+        var hands = new Texture2D(HandTile * specs.Length, HandTile * 3, TextureFormat.RGBA32, false);
+        for (int i = 0; i < specs.Length; i++)
+        {
+            var go = new GameObject("Muestra");
+            go.transform.position = Stage;
+            var body = (GoblinBody)EnemyBody.Create(go.transform, specs[i]);
+            var face = Stage + Vector3.forward * 5;
+            for (int k = 0; k < 10; k++) { body.Pose(null, EnemyState.Engage, 0, 1f / Fps, face); yield return null; }
+            // Rows: the right fist from the front and outside, the right fist in profile, the left from the front and outside.
+            for (int row = 0; row < 3; row++)
+            {
+                int h = row == 2 ? 1 : 0;
+                var fist = body.Figure.Hand(h).position;
+                var outside = (h == 0 ? 1 : -1) * Vector3.right;
+                // Row 1 in profile from the goblin's right: its front is to the right of the picture.
+                var from = fist + (row == 1 ? Vector3.right * 1.1f + Vector3.up * 0.1f : Vector3.forward * 0.75f + outside * 0.55f + Vector3.up * 0.15f);
+                var image = Render($"mano_{i}_{row}", from, fist, 34, HandTile, HandTile, Background);
+                hands.SetPixels(i * HandTile, (2 - row) * HandTile, HandTile, HandTile, image.GetPixels());
+                Object.Destroy(image);
+            }
+            Object.Destroy(go);
+        }
+        hands.Apply();
+        File.WriteAllBytes(Path.Combine(Folder, "11_goblin_manos.png"), hands.EncodeToPNG());
+        Object.Destroy(hands);
+        foreach (var o in set) Object.Destroy(o);
+        GameSettings.FigureDetailForTest = false;
+    }
+
+    [UnityTest, Timeout(900000)]
+    public IEnumerator RecordGoblinFight()
+    {
+        const int Fps = 30, Frames = 360, KnightLevel = 12; // strong enough to last the clip
+        const int InsetW = 480, InsetH = 270;
+        problems.Clear();
+        GameSettings.FigureDetailForTest = true;
+        string folder = Path.Combine(Folder, "goblin_pelea");
+        if (Directory.Exists(folder)) Directory.Delete(folder, true);
+        Directory.CreateDirectory(folder);
+        Player.GodMode = true;
+        Arena.SpawnParty(new[] { new Duelist
+        {
+            Class = AdventurerClass.Knight, Pericia = AllyTuning.DefaultPericia, Stats = StatRules.Suggested(AdventurerClass.Knight, KnightLevel),
+            Who = new Adventurer("Haruto", Rank.E) { Class = AdventurerClass.Knight, Level = KnightLevel },
+        } }, new[] { "Haruto" });
+        Arena.StartWave(WaveKind.GoblinPack, 5);
+        Player.Teleport(new Vector3(-10f, 0, -10f));
+        Player.Rig.gameObject.SetActive(false);
+        yield return Wait(0.3f);
+        Time.captureFramerate = Fps;
+        Vector3 centre = Vector3.zero;
+        int i = 0;
+        // Rendered in a LateUpdate after the figures': right after Update (a coroutine's step) the held weapons and shields were
+        // still on the procedural arms, as ArenaEnemy posed them, and floated off the bones (WaitForEndOfFrame never runs in batch).
+        var shot = new GameObject("QA late shot").AddComponent<LateShot>();
+        shot.Act = () =>
+        {
+            if (i >= Frames) return;
+            var near = Arena.Enemies.Where(e => e && e.Alive && Vector3.Distance(e.transform.position, Player.transform.position) > 3f).ToList();
+            if (near.Count > 0)
+                centre = Vector3.Lerp(centre, near.Aggregate(Vector3.zero, (s, e) => s + e.transform.position) / near.Count, i == 0 ? 1f : 0.06f);
+            var from = centre + Quaternion.Euler(0f, Mathf.Lerp(-20f, 40f, i / (Frames - 1f)), 0f) * new Vector3(0f, 1.9f, -5.2f);
+            var image = Render($"f{i + 1:0000}", from, centre + Vector3.up * 0.6f, 50, 1280, 720, null);
+            // Insets on the top corners, each fighter close from its side: right, the knight (his mace and shield, also once
+            // down); left, a spear goblin (its thrust reads across the picture).
+            void Inset(ArenaEnemy who, int x)
+            {
+                if (!who) return;
+                var at = who.transform.position;
+                var side = who.transform.rotation * new Vector3(-3.2f, 1.6f, 0.4f);
+                var inset = Render($"i{i + 1:0000}", at + side, at + Vector3.up * 0.75f, 40, InsetW, InsetH, null);
+                image.SetPixels(x, 720 - InsetH, InsetW, InsetH, inset.GetPixels());
+                Object.Destroy(inset);
+            }
+            Inset(Arena.Party.FirstOrDefault(p => p), 1280 - InsetW);
+            Inset(Arena.Enemies.FirstOrDefault(e => e && e.Alive && e.Spec.Weapon == GoblinWeapon.Spear), 0);
+            image.Apply();
+            File.WriteAllBytes(Path.Combine(folder, $"f{i + 1:0000}.png"), image.EncodeToPNG());
+            Object.Destroy(image);
+            i++;
+        };
+        while (i < Frames) yield return null;
+        Object.Destroy(shot.gameObject);
+        Time.captureFramerate = 0;
+        GameSettings.FigureDetailForTest = false;
+        Player.Rig.gameObject.SetActive(true);
+        Assert.IsEmpty(problems, string.Join("\n", problems));
+    }
+
     // Third-person shots hide the first-person arms, which would float in the air.
     void Shot(string name, Vector3 from, Vector3 lookAt, float fov)
     {
@@ -312,4 +500,13 @@ public class ArenaGalleryTests : ArenaFixture
         Object.Destroy(cam.gameObject);
         return image;
     }
+}
+
+// Runs Act at the end of each frame's LateUpdates, once the figures have put their weapons back on the bones (their
+// LateUpdate, order -10) and the bow strings theirs (1000).
+[DefaultExecutionOrder(2000)]
+public class LateShot : MonoBehaviour
+{
+    public System.Action Act;
+    void LateUpdate() => Act?.Invoke();
 }

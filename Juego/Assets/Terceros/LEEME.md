@@ -214,3 +214,10 @@ Pedido del autor («mejora todos esos encargos con buenas texturas 2K», «no pu
 | 2026-11-30 | wicker_basket_02 | https://polyhaven.com/a/wicker_basket_02 | CC0 | Canasta de hierbas |
 | 2026-11-30 | wooden_axe_03 | https://polyhaven.com/a/wooden_axe_03 | CC0 | Hacha del tajo |
 | 2026-11-30 | hessian_230 (ya listado arriba, ahora también en el escenario) | https://polyhaven.com/a/hessian_230 | CC0 | Lona de carpas, carreta y sacos (`Edificios/hessian_230`) |
+
+## Goblin (2026-12-06)
+Elegido por el autor el 2026-11-30 (`docs/investigacion/criaturas_candidatas.md`, n.º 1). **CC-BY 4.0: hay que nombrar al autor en los créditos del juego.** Original en `herramientas/blender/descargas/goblin_bagatir/` (fuera de git).
+
+| Fecha | Recurso | Origen | Licencia | Dónde está | Para qué |
+|---|---|---|---|---|---|
+| 2026-12-06 | «Goblin» de C. Anastasiadis (@bagatir): FBX original con malla de 20 300 triángulos, esqueleto de 37 huesos, 10 animaciones (reposo, caminar, correr, ataques a una mano, a dos y con dos armas, agacharse, salto, muerte) y texturas pintadas a mano | https://sketchfab.com/3d-models/goblin-be36443ae66e487aaca4f84c014bff5a | CC-BY 4.0 (crédito: «Goblin» by C. Anastasiadis, licensed under CC BY 4.0) | `herramientas/blender/descargas/goblin_bagatir/` | Forma, esqueleto y tomas del goblin (`Resources/Personajes/goblin.fbx`, `Resources/Animaciones/goblin/`); de las texturas, los mapas normales y los valores en gris (`Resources/Personajes/goblin/`). **Modificado** (lo pide CC-BY): huesos renombrados, pose T, 8 claves de forma nuevas, tomas rehorneadas a 30 fps, color pintado reemplazado por tinte y veta escaneada (`herramientas/blender/goblin_unity.py`, `goblin_texturas.py`). El build copia este archivo como `CREDITOS.md` |

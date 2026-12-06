@@ -219,8 +219,8 @@ public sealed class SlimeBody : EnemyBody
 
     static void Plates(FurnitureKit k)
     {
-        var metal = Furniture.Plain(new Color(0.38f, 0.38f, 0.42f), 0.85f, 0.55f);
-        var rivet = Furniture.Plain(new Color(0.7f, 0.7f, 0.72f), 0.9f, 0.6f);
+        var metal = WeaponModel.ArmourMetal(new Color(0.38f, 0.38f, 0.42f));
+        var rivet = WeaponModel.ArmourMetal(new Color(0.7f, 0.7f, 0.72f));
         k.Box(metal, new Vector3(0, 0.5f, -0.06f), new Vector3(0.36f, 0.035f, 0.26f), new Vector3(-12, 0, 0));
         k.Box(metal, new Vector3(0, 0.38f, -0.3f), new Vector3(0.5f, 0.035f, 0.2f), new Vector3(-50, 0, 0));
         for (int s = -1; s <= 1; s += 2)
@@ -336,7 +336,7 @@ public sealed class WolfBody : EnemyBody
         if (Spec.Has(EnemyTrait.Brutish)) furColor *= 0.75f;
         var fur = Furniture.Tinted(furColor, Furniture.Weave, 0.25f, 0.05f);
         var pale = Furniture.Tinted(Color.Lerp(furColor, new Color(0.9f, 0.86f, 0.78f), 0.5f), Furniture.Weave, 0.25f, 0.05f);
-        var dark = Furniture.Plain(furColor * 0.45f, 0, 0.3f);
+        var dark = Furniture.Tinted(furColor * 0.45f, Furniture.Weave, 0.25f, 0.05f);
         var eye = e != Element.None ? Furniture.Glow(CombatFx.ElementColor(e), 3f)
             : dire ? Furniture.Glow(DireEye, DireEyeGlow) : Furniture.Glow(new Color(1f, 0.7f, 0.2f), 1.5f);
         var mark = e == Element.None ? (Finish?)null : Furniture.Glow(CombatFx.ElementColor(e), 2f);
@@ -723,6 +723,7 @@ public sealed class GoblinBody : EnemyBody
         }
         figure.ArmOverride[0] = right;
         figure.ArmOverride[1] = left;
+        figure.SteadyGrip = s is not (EnemyState.Windup or EnemyState.Strike or EnemyState.Recover);
         var recoil = RecoilLean(dt, face);
         figure.TorsoPitch = 10 + lean + recoil.x + tired * (14 + 3 * Pant);
         figure.TorsoRoll = recoil.y;
@@ -1127,7 +1128,7 @@ public sealed class DeerBody : QuadrupedPreyBody
         }
         if (stag)
         {
-            var antler = Furniture.Plain(new Color(0.76f, 0.68f, 0.54f), 0f, 0.25f);
+            var antler = Furniture.Tinted(new Color(0.76f, 0.68f, 0.54f), Furniture.Grain, 0.3f, 0.2f);
             for (int s = -1; s <= 1; s += 2)
             {
                 var basePt = new Vector3(s * 0.04f, 0.10f, 0.01f);
@@ -1357,7 +1358,7 @@ public sealed class WildSheepBody : QuadrupedPreyBody
         var wool = Furniture.Tinted(woolColor, Furniture.Burlap, 0.45f, 0.04f);
         var darkFace = Furniture.Tinted(new Color(0.19f, 0.17f, 0.16f), Furniture.Weave, 0.35f, 0.08f);
         var earMat = Furniture.Tinted(new Color(0.14f, 0.13f, 0.13f), Furniture.Weave, 0.35f, 0.08f);
-        var hornMat = Furniture.Plain(new Color(0.58f, 0.50f, 0.38f), 0f, 0.32f);
+        var hornMat = Furniture.Tinted(new Color(0.58f, 0.50f, 0.38f), Furniture.Grain, 0.3f, 0.2f);
         bool horned = rng.Next(2) == 0;
 
         var tk = new FurnitureKit(Spec.Seed, FurnitureStyle.FromSeed(Spec.Seed));

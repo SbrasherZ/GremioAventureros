@@ -38,7 +38,21 @@ public partial class GuildBootstrap
     void AdvanceDay(float seconds, Mission keep = null)
     {
         Mission keepMission = keep ?? (party.Count > 0 ? partyMission : BossMissionRequest?.Mission ?? FirstProcessingMissionRequest()?.Mission ?? PreparedOuting?.Mission);
+        int maxLetterIdBefore = 0;
+        if (guild.Letters != null)
+            for (int i = 0; i < guild.Letters.Count; i++)
+                if (guild.Letters[i].Id > maxLetterIdBefore) maxLetterIdBefore = guild.Letters[i].Id;
         var dawn = guild.Advance(seconds, rng, ContractName, keepMission, GatherName);
+        if (guild.Letters != null)
+        {
+            for (int i = 0; i < guild.Letters.Count; i++)
+            {
+                var letter = guild.Letters[i];
+                if (letter.Id > maxLetterIdBefore && letter.Kind == LetterKind.Request && letter.State == LetterState.Unread)
+                    ShowFloatingNote($"Llegó una carta de {letter.FromName}");
+            }
+            RefreshMailbox();
+        }
         TellRivalNews();
         if (dawn != null && dawn.Left.Count > 0) HandleDawnDepartures(dawn.Left);
         if (dawn != null) HandleLoyalStays(dawn.StayedLoyal);

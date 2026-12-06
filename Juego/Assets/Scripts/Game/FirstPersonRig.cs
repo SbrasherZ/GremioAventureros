@@ -806,8 +806,8 @@ public sealed partial class FirstPersonRig : MonoBehaviour
     {
         var k = new FurnitureKit(side, null);
         k.Rod(Furniture.Tinted(Sleeve, Furniture.Weave, 0.2f, 0.08f), new Vector3(0, 0, 0), new Vector3(0, 0, 0.72f), 0.046f);
-        k.Rod(Furniture.Plain(Bracer, 0, 0.35f), new Vector3(0, 0, 0.7f), new Vector3(0, 0, 0.9f), 0.04f);
-        k.Rod(Furniture.Plain(Glove, 0, 0.35f), new Vector3(0, 0, 0.88f), new Vector3(0, 0, 1f), 0.032f);
+        k.Rod(WeaponModel.ArmourLeather(Bracer), new Vector3(0, 0, 0.7f), new Vector3(0, 0, 0.9f), 0.04f);
+        k.Rod(WeaponModel.ArmourLeather(Glove), new Vector3(0, 0, 0.88f), new Vector3(0, 0, 1f), 0.032f);
         var go = k.Build(side == 0 ? "Antebrazo D" : "Antebrazo I");
         go.transform.SetParent(parent, false);
         NoShadows(go);
@@ -818,12 +818,12 @@ public sealed partial class FirstPersonRig : MonoBehaviour
     static GameObject Fist(Transform parent, int side)
     {
         var k = new FurnitureKit(side, null);
-        var glove = Furniture.Plain(Glove, 0, 0.35f);
+        var glove = WeaponModel.ArmourLeather(Glove);
         float s = side == 0 ? 1 : -1;
         k.Ball(glove, new Vector3(-0.018f * s, -0.005f, -0.035f), new Vector3(0.07f, 0.1f, 0.1f));   // back of the hand
         k.Ball(glove, new Vector3(0.012f * s, 0, 0.012f), new Vector3(0.06f, 0.095f, 0.055f));      // curled fingers round the grip
         k.Ball(glove, new Vector3(-0.02f * s, 0.04f, -0.005f), new Vector3(0.035f, 0.035f, 0.045f)); // thumb over the top
-        k.Rod(Furniture.Plain(Bracer, 0, 0.35f), new Vector3(0, -0.01f, -0.06f), new Vector3(0, -0.01f, -0.1f), 0.042f); // cuff
+        k.Rod(WeaponModel.ArmourLeather(Bracer), new Vector3(0, -0.01f, -0.06f), new Vector3(0, -0.01f, -0.1f), 0.042f); // cuff
         var go = k.Build(side == 0 ? "Mano D" : "Mano I");
         go.transform.SetParent(parent, false);
         NoShadows(go);

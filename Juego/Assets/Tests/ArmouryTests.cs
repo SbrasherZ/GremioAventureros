@@ -56,6 +56,32 @@ namespace AdventurersGuild.Core.Tests
         }
 
         [Test]
+        public void MarksmanWeightFollowsMainHandAndName()
+        {
+            const int Count = 200;
+            int bowCloth = 0, crossbowCloth = 0;
+            var bow = new Weapon { Type = WeaponType.ShortBow, Family = WeaponFamily.Bow, Damage = 10 };
+            var crossbow = new Weapon { Type = WeaponType.Crossbow, Family = WeaponFamily.Crossbow, Damage = 10 };
+            for (int i = 0; i < Count; i++)
+            {
+                string name = $"Lyra {i}";
+                var aBow = new Adventurer(name) { Class = AdventurerClass.Marksman, MainHand = bow };
+                Armour wBow = ArmouryTuning.WeightOf(aBow);
+                Assert.IsTrue(wBow is Armour.Cloth or Armour.Leather, "bow Marksman takes Cloth or Leather");
+                Assert.AreEqual(wBow, ArmouryTuning.WeightOf(new Adventurer(name) { Class = AdventurerClass.Marksman, MainHand = bow }), "same name always gives the same weight (bow)");
+                if (wBow == Armour.Cloth) bowCloth++;
+
+                var aCross = new Adventurer(name) { Class = AdventurerClass.Marksman, MainHand = crossbow };
+                Armour wCross = ArmouryTuning.WeightOf(aCross);
+                Assert.IsTrue(wCross is Armour.Cloth or Armour.Leather, "crossbow Marksman takes Cloth or Leather");
+                Assert.AreEqual(wCross, ArmouryTuning.WeightOf(new Adventurer(name) { Class = AdventurerClass.Marksman, MainHand = crossbow }), "same name always gives the same weight (crossbow)");
+                if (wCross == Armour.Cloth) crossbowCloth++;
+            }
+            Assert.That(bowCloth / (double)Count, Is.InRange(0.55, 0.85), $"bow Marksmen taking Cloth: {bowCloth}/{Count}");
+            Assert.That(crossbowCloth / (double)Count, Is.InRange(0.15, 0.45), $"crossbow Marksmen taking Cloth: {crossbowCloth}/{Count}");
+        }
+
+        [Test]
         public void QualityComesFromTheSeedAndABetterMetalAlwaysBeatsAWorseOne()
         {
             float min = float.MaxValue, max = 0;

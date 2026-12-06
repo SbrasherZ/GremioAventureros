@@ -73,6 +73,9 @@ Leído en el código, sin captura en Unity.
 
 Arreglado el 2026-12-05 (solo shader): niebla en cuerpo y contorno, pase de normales con SSAO y luces extra para todo el personaje (salvo con «Piel» en Simple). Detalle: el pelo semitransparente toma la oclusión de lo que tiene detrás.
 
+## Hecho el 2026-12-05
+Paso 0 en código (ver DECISIONES): metal y cuero escaneados en goblins, limo acorazado, guantes de primera persona y herrajes; piel y pelo de goblin mates; ajuste de color común. Hoja: `docs/galeria/estilo/criaturas_paso0_antes_despues.jpg` (el piso, el escudo y los brazos del «ahora» son de otras tandas). Queda: armas no ensambladas sin UV y las formas de las criaturas.
+
 ## Para decidir
 1. ¿Qué dirección: A, B o C?
 2. ¿Hacer ya el paso 0 (texturas en paredes, arena, escudo y quitar brillo de plástico)?

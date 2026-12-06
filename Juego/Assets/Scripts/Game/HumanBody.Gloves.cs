@@ -135,6 +135,7 @@ public sealed partial class HumanBody
     // A different glove on each arm (GloveLook.None leaves that arm bare; Sides is ignored).
     public void SetGloves(GloveLook left, GloveLook right)
     {
+        if (Creature) return; // the goblin model has none of it (HumanBody.Creature)
         bool On(GloveLook g) => g.Color.a > StockingOnAlphaThreshold;
         gloveLeft = On(left) ? left : GloveLook.None;
         gloveRight = On(right) ? right : GloveLook.None;

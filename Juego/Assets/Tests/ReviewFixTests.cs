@@ -12,6 +12,7 @@ namespace AdventurersGuild.Core.Tests
         [TestCase("Universal Render Pipeline/Lit", "_EMISSION _SURFACE_TYPE_TRANSPARENT")]
         [TestCase("Universal Render Pipeline/Lit", "_NORMALMAP")]
         [TestCase("Universal Render Pipeline/Lit", "_NORMALMAP _PARALLAXMAP")]
+        [TestCase("Universal Render Pipeline/Lit", "_DETAIL_MULX2 _NORMALMAP")] // the goblin model (HumanBody.Creature)
         [TestCase("Universal Render Pipeline/Lit", "_EMISSION _NORMALMAP _PARALLAXMAP")]
         [TestCase("Universal Render Pipeline/Particles/Unlit", "_SURFACE_TYPE_TRANSPARENT")]
         public void ARunTimeShaderVariantHasAMaterialThatKeepsItInTheBuild(string shader, string keywords)

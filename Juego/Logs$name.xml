@@ -1,0 +1,535 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="2" result="Failed(Child)" total="2" passed="0" failed="2" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-11-29 05:04:56Z" end-time="2026-11-29 05:06:15Z" duration="78,9194059">
+  <test-suite type="TestSuite" id="1371" name="Juego" fullname="Juego" runstate="Runnable" testcasecount="299" result="Failed" site="Child" start-time="2026-11-29 05:04:56Z" end-time="2026-11-29 05:06:15Z" duration="78.919406" total="2" passed="0" failed="2" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="PlayMode" />
+    </properties>
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="1367" name="AdventurersGuild.PlayModeTests.dll" fullname="E:/GremioAventureros/Juego/Library/ScriptAssemblies/AdventurersGuild.PlayModeTests.dll" runstate="Runnable" testcasecount="299" result="Failed" site="Child" start-time="2026-11-29 05:04:56Z" end-time="2026-11-29 05:06:15Z" duration="78.776804" total="2" passed="0" failed="2" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="2988" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+        <property name="EditorOnly" value="False" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestFixture" id="1141" name="FirstPersonBodyGalleryTests" fullname="FirstPersonBodyGalleryTests" classname="FirstPersonBodyGalleryTests" runstate="Runnable" testcasecount="6" result="Failed" site="Child" start-time="2026-11-29 05:04:56Z" end-time="2026-11-29 05:05:01Z" duration="4.702081" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-case id="1146" name="TheBowHandHoldsTheHandleAndTheStringClearsTheArm" fullname="FirstPersonBodyGalleryTests.TheBowHandHoldsTheHandleAndTheStringClearsTheArm" methodname="TheBowHandHoldsTheHandleAndTheStringClearsTheArm" classname="FirstPersonBodyGalleryTests" runstate="Runnable" seed="1589431636" result="Failed" start-time="2026-11-29 05:04:56Z" end-time="2026-11-29 05:05:01Z" duration="4.634178" asserts="0">
+          <properties>
+            <property name="_JOINTYPE" value="UnityCombinatorial" />
+            <property name="Timeout" value="600000" />
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+          <failure>
+            <message><![CDATA[  corto reposo: the hand is 10,9 mm inside the handle
+corto medio: the hand is 10,9 mm inside the handle
+corto medio: the string is 0,5 cm from the bow arm
+corto tensado: the hand is 10,9 mm inside the handle
+corto soltando: the hand is 10,9 mm inside the handle
+largo reposo: the hand is 10,9 mm inside the handle
+largo medio: the hand is 10,9 mm inside the handle
+largo tensado: the hand is 10,9 mm inside the handle
+largo soltando: the hand is 10,9 mm inside the handle
+recurvo reposo: the hand is 10,9 mm inside the handle
+recurvo medio: the hand is 10,9 mm inside the handle
+recurvo tensado: the hand is 10,9 mm inside the handle
+recurvo soltando: the hand is 10,9 mm inside the handle
+  Expected: <empty>
+  But was:  < "corto reposo: the hand is 10,9 mm inside the handle", "corto medio: the hand is 10,9 mm inside the handle", "corto medio: the string is 0,5 cm from the bow arm", "corto tensado: the hand is 10,9 mm inside the handle", "corto soltando: the hand is 10,9 mm inside the handle", "largo reposo: the hand is 10,9 mm inside the handle", "largo medio: the hand is 10,9 mm inside the handle", "largo tensado: the hand is 10,9 mm inside the handle", "largo soltando: the hand is 10,9 mm inside the handle", "recurvo reposo: the hand is 10,9 mm inside the handle"... >
+]]></message>
+            <stack-trace><![CDATA[at FirstPersonBodyGalleryTests+<TheBowHandHoldsTheHandleAndTheStringClearsTheArm>d__29.MoveNext () [0x00d26] in E:\GremioAventureros\Juego\Assets\Tests\PlayMode\FirstPersonBodyGalleryTests.cs:438
+at UnityEngine.TestTools.TestEnumerator+<Execute>d__7.MoveNext () [0x0003a] in .\Library\PackageCache\com.unity.test-framework@1405238725ab\UnityEngine.TestRunner\NUnitExtensions\Attributes\TestEnumerator.cs:44
+]]></stack-trace>
+          </failure>
+          <output><![CDATA[[TMP] settle CuerpoJefe Enfundada frame 10 t 1,103 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(1.1, 0.0, 0.6) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(348.9, 0.0, 356.7) RightUpperLeg(348.9, 360.0, 3.3) hipsPos (0.0005, 1.0487, 0.0106)
+[TMP] settle CuerpoJefe Enfundada frame 10 t 1,103 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(1.1, 0.0, 0.6) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(348.9, 0.0, 356.7) RightUpperLeg(348.9, 360.0, 3.3) hipsPos (0.0005, 1.0487, 0.0106)
+[TMP] settle CuerpoJefe Enfundada frame 15 t 1,190 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(1.2, 0.0, 0.6) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(348.9, 0.0, 356.7) RightUpperLeg(348.9, 360.0, 3.3) hipsPos (0.0005, 1.0487, 0.0106)
+[TMP] settle CuerpoJefe Enfundada frame 15 t 1,190 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(1.2, 0.0, 1.3) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(348.9, 0.0, 356.7) RightUpperLeg(348.9, 360.0, 3.3) hipsPos (0.0005, 1.0487, 0.0106)
+[QA] bow hand corto: width 0,0169 grip 0,152 radius 0,0180; deepest at (-0.002, -0.020, -0.007) (bow frame), in the hand's frame (-0.078, -0.017, -0.023); nearest bone LittleIntermediate 23 mm, bone 0,024 from the axis
+[QA] bow hand corto reposo: skin 10,9 mm in the handle, fingers at most 15,5 mm off it (MiddleIntermediate), string 1,5 cm from the bow arm, wrist short 0,000 m
+[QA] bow hand corto medio: skin 10,9 mm in the handle, fingers at most 15,5 mm off it (MiddleIntermediate), string 0,5 cm from the bow arm, wrist short 0,000 m
+[QA] bow hand corto tensado: skin 10,9 mm in the handle, fingers at most 15,5 mm off it (MiddleIntermediate), string 8,2 cm from the bow arm, wrist short 0,000 m
+[QA] bow hand corto soltando: skin 10,9 mm in the handle, fingers at most 15,5 mm off it (MiddleIntermediate), string 2,6 cm from the bow arm, wrist short 0,000 m
+[TMP] settle CuerpoJefe Enfundada frame 488 t 1,736 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(0.5, 0.0, 1.3) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(348.9, 0.0, 356.7) RightUpperLeg(348.9, 360.0, 3.3) hipsPos (0.0005, 1.0487, 0.0106)
+[TMP] settle CuerpoJefe Enfundada frame 488 t 1,736 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(0.5, 0.0, 1.3) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(348.9, 0.0, 356.7) RightUpperLeg(348.9, 360.0, 3.3) hipsPos (0.0005, 1.0487, 0.0106)
+[QA] bow hand largo: width 0,0192 grip 0,123 radius 0,0180; deepest at (-0.002, -0.020, -0.007) (bow frame), in the hand's frame (-0.078, -0.017, -0.023); nearest bone LittleIntermediate 23 mm, bone 0,024 from the axis
+[QA] bow hand largo reposo: skin 10,9 mm in the handle, fingers at most 15,5 mm off it (MiddleIntermediate), string 1,9 cm from the bow arm, wrist short 0,000 m
+[QA] bow hand largo medio: skin 10,9 mm in the handle, fingers at most 15,5 mm off it (MiddleIntermediate), string 1,5 cm from the bow arm, wrist short 0,000 m
+[QA] bow hand largo tensado: skin 10,9 mm in the handle, fingers at most 15,5 mm off it (MiddleIntermediate), string 8,4 cm from the bow arm, wrist short 0,000 m
+[QA] bow hand largo soltando: skin 10,9 mm in the handle, fingers at most 15,5 mm off it (MiddleIntermediate), string 3,7 cm from the bow arm, wrist short 0,000 m
+[TMP] settle CuerpoJefe Enfundada frame 1199 t 2,112 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(359.8, 0.0, 1.2) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(348.9, 0.0, 356.7) RightUpperLeg(348.9, 360.0, 3.3) hipsPos (0.0005, 1.0487, 0.0106)
+[TMP] settle CuerpoJefe Enfundada frame 1199 t 2,112 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(359.8, 0.0, 1.2) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(348.9, 0.0, 356.7) RightUpperLeg(348.9, 360.0, 3.3) hipsPos (0.0005, 1.0487, 0.0106)
+[QA] bow hand recurvo: width 0,0241 grip 0,104 radius 0,0180; deepest at (-0.002, -0.020, -0.007) (bow frame), in the hand's frame (-0.078, -0.017, -0.023); nearest bone LittleIntermediate 23 mm, bone 0,024 from the axis
+[QA] bow hand recurvo reposo: skin 10,9 mm in the handle, fingers at most 15,6 mm off it (MiddleIntermediate), string 3,3 cm from the bow arm, wrist short 0,000 m
+[QA] bow hand recurvo medio: skin 10,9 mm in the handle, fingers at most 15,5 mm off it (MiddleIntermediate), string 8,6 cm from the bow arm, wrist short 0,000 m
+[QA] bow hand recurvo tensado: skin 10,9 mm in the handle, fingers at most 15,5 mm off it (MiddleIntermediate), string 8,8 cm from the bow arm, wrist short 0,000 m
+[QA] bow hand recurvo soltando: skin 10,9 mm in the handle, fingers at most 15,5 mm off it (MiddleIntermediate), string 9,9 cm from the bow arm, wrist short 0,000 m
+]]></output>
+        </test-case>
+      </test-suite>
+      <test-suite type="TestFixture" id="1286" name="SheathGalleryTests" fullname="SheathGalleryTests" classname="SheathGalleryTests" runstate="Runnable" testcasecount="2" result="Failed" site="Child" start-time="2026-11-29 05:05:01Z" end-time="2026-11-29 05:06:15Z" duration="74.002963" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-case id="1287" name="CaptureSheathedWeaponsAndTheDraw" fullname="SheathGalleryTests.CaptureSheathedWeaponsAndTheDraw" methodname="CaptureSheathedWeaponsAndTheDraw" classname="SheathGalleryTests" runstate="Runnable" seed="107503962" result="Failed" start-time="2026-11-29 05:05:01Z" end-time="2026-11-29 05:06:15Z" duration="73.996281" asserts="0">
+          <properties>
+            <property name="_JOINTYPE" value="UnityCombinatorial" />
+            <property name="Timeout" value="1800000" />
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+          <failure>
+            <message><![CDATA[  arquera caminando: Carcaj floats 20 mm off the surface
+  Expected: <empty>
+  But was:  < "arquera caminando: Carcaj floats 20 mm off the surface" >
+]]></message>
+            <stack-trace><![CDATA[at SheathGalleryTests+<CaptureSheathedWeaponsAndTheDraw>d__24.MoveNext () [0x0137b] in E:\GremioAventureros\Juego\Assets\Tests\PlayMode\SheathGalleryTests.cs:294
+at UnityEngine.TestTools.TestEnumerator+<Execute>d__7.MoveNext () [0x0003a] in .\Library\PackageCache\com.unity.test-framework@1405238725ab\UnityEngine.TestRunner\NUnitExtensions\Attributes\TestEnumerator.cs:44
+]]></stack-trace>
+          </failure>
+          <output><![CDATA[[TMP] settle Aldric Enfundada frame 1885 t 2,882 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(359.2, 0.0, 0.1) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0005, 1.0487, 0.0106)
+[TMP] settle Mira Enfundada frame 1885 t 2,882 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(0.9, 0.0, 359.4) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[TMP] settle Sen Enfundada frame 1885 t 2,882 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(1.1, 0.0, 0.7) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0005, 1.0487, 0.0106)
+[TMP] settle Kaede Enfundada frame 1885 t 2,882 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(1.1, 0.0, 359.7) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[TMP] settle Lyra Enfundada frame 1885 t 2,882 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(359.4, 0.0, 1.3) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[TMP] settle Dorian Enfundada frame 1885 t 2,882 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(1.1, 0.0, 358.8) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0005, 1.0487, 0.0106)
+[TMP] settle Yuki Enfundada frame 1885 t 2,882 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(359.2, 0.0, 0.8) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[TMP] settle Bram Enfundada frame 1885 t 2,882 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(0.2, 0.0, 1.3) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0005, 1.0487, 0.0106)
+[TMP] settle Elise Enfundada frame 1890 t 2,960 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(358.9, 0.0, 358.7) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[Guild] Elise fue invocado desde otro mundo (Perezoso, Suertudo)
+[TMP] settle Ren Enfundada frame 1890 t 2,960 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(0.7, 0.0, 358.8) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0005, 1.0487, 0.0106)
+[Guild] Ren fue invocado desde otro mundo (Codicioso, Orgulloso)
+[Guild] Se juntan nubes negras: puede llover
+[TMP] settle Jefe Enfundada frame 1890 t 2,960 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(358.8, 0.0, 0.8) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[TMP] settle Jefe Enfundada frame 1890 t 2,960 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(358.8, 0.0, 0.8) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[QA] rests espada_escudo jefa: Escudo de mitril nearest 5,0 mm, ends 6 / 5 mm
+[QA] rests espada_escudo jefa: Espada de mitril nearest 5,0 mm, ends 16 / 5 mm
+[TMP] settle Jefe Enfundada frame 1905 t 3,087 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(358.9, 0.0, 0.8) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0005, 1.0487, 0.0106)
+[TMP] settle Jefe Enfundada frame 1905 t 3,087 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(358.9, 0.0, 0.8) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0005, 1.0487, 0.0106)
+[QA] rests espada_escudo jefe: Escudo de mitril nearest 5,0 mm, ends 5 / 5 mm
+[QA] rests espada_escudo jefe: Espada de mitril nearest 5,0 mm, ends 5 / 7 mm
+[TMP] settle Ana Enfundada frame 1920 t 3,120 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(1.0, 0.0, 359.0) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[TMP] settle Ana Enfundada frame 1920 t 3,120 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(1.0, 0.0, 359.0) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[QA] rests espada_escudo aventurera: Escudo de mitril nearest 5,0 mm, ends 5 / 5 mm
+[QA] rests espada_escudo aventurera: Espada de mitril nearest 5,0 mm, ends 12 / 5 mm
+[TMP] settle Bruno Enfundada frame 1922 t 3,120 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(358.9, 0.0, 359.2) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0005, 1.0487, 0.0106)
+[TMP] settle Bruno Enfundada frame 1922 t 3,120 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(358.9, 0.0, 359.2) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0005, 1.0487, 0.0106)
+[QA] rests espada_escudo aventurero: Escudo de mitril nearest 5,0 mm, ends 5 / 5 mm
+[QA] rests espada_escudo aventurero: Espada de mitril nearest 5,0 mm, ends 9 / 5 mm
+[TMP] settle Jefe Enfundada frame 1924 t 3,120 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(358.9, 0.0, 0.8) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[TMP] settle Jefe Enfundada frame 1924 t 3,120 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(358.9, 0.0, 0.8) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[QA] rests espada_escudo jefa busto 100: Escudo de mitril nearest 5,0 mm, ends 5 / 5 mm
+[QA] rests espada_escudo jefa busto 100: Espada de mitril nearest 5,7 mm, ends 38 / 6 mm
+[TMP] settle Bruno Enfundada frame 1926 t 3,120 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(358.9, 0.0, 359.2) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0005, 1.0487, 0.0106)
+[TMP] settle Bruno Enfundada frame 1926 t 3,120 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(358.9, 0.0, 359.2) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0005, 1.0487, 0.0106)
+[QA] rests espada_escudo hombre placas: Escudo de mitril nearest 5,0 mm, ends 8 / 5 mm
+[QA] rests espada_escudo hombre placas: Espada de mitril nearest 3,1 mm, ends 9 / 3 mm
+[TMP] settle Ana Enfundada frame 1928 t 3,120 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(1.0, 0.0, 359.0) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[TMP] settle Ana Enfundada frame 1928 t 3,120 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(1.0, 0.0, 359.0) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[QA] rests espada_escudo mujer placas: Escudo de mitril nearest 5,0 mm, ends 6 / 5 mm
+[QA] rests espada_escudo mujer placas: Espada de mitril nearest 5,0 mm, ends 12 / 5 mm
+[TMP] settle Hecha Enfundada frame 1930 t 3,120 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(358.9, 0.0, 0.8) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[TMP] settle Hecha Enfundada frame 1930 t 3,120 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(358.9, 0.0, 0.8) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[QA] rests espada_escudo busto 100 placas: Escudo de mitril nearest 5,0 mm, ends 6 / 5 mm
+[QA] rests espada_escudo busto 100 placas: Espada de mitril nearest 5,0 mm, ends 10 / 5 mm
+[TMP] settle Jefe Enfundada frame 1932 t 3,120 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(358.9, 0.0, 0.8) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[QA] rests katana jefa: Katana de mitril nearest 9,0 mm, ends 31 / 9 mm
+[TMP] settle Jefe Enfundada frame 1934 t 3,120 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(358.9, 0.0, 0.8) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0005, 1.0487, 0.0106)
+[QA] rests katana jefe: Katana de mitril nearest 5,0 mm, ends 52 / 5 mm
+[TMP] settle Ana Enfundada frame 1936 t 3,120 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(1.0, 0.0, 359.0) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[QA] rests katana aventurera: Katana de mitril nearest 5,0 mm, ends 5 / 78 mm
+[TMP] settle Bruno Enfundada frame 1951 t 3,221 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(358.8, 0.0, 359.2) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0005, 1.0487, 0.0106)
+[QA] rests katana aventurero: Katana de mitril nearest 2,6 mm, ends 46 / 3 mm
+[TMP] settle Jefe Enfundada frame 1966 t 3,261 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(359.0, 0.0, 0.7) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[QA] rests katana jefa busto 100: Katana de mitril nearest 5,0 mm, ends 36 / 5 mm
+[TMP] settle Bruno Enfundada frame 1968 t 3,261 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(358.8, 0.0, 359.1) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0005, 1.0487, 0.0106)
+[QA] rests katana hombre placas: Katana de mitril nearest 5,4 mm, ends 51 / 5 mm
+[TMP] settle Ana Enfundada frame 1970 t 3,261 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(1.1, 0.0, 358.9) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[QA] rests katana mujer placas: Katana de mitril nearest 8,1 mm, ends 8 / 74 mm
+[TMP] settle Hecha Enfundada frame 1972 t 3,261 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(359.0, 0.0, 0.7) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[QA] rests katana busto 100 placas: Katana de mitril nearest 9,9 mm, ends 45 / 10 mm
+[TMP] settle Jefe Enfundada frame 1974 t 3,261 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(359.0, 0.0, 0.7) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[QA] rests estoque jefa: Estoque de mitril nearest 5,0 mm, ends 5 / 7 mm
+[TMP] settle Jefe Enfundada frame 1976 t 3,261 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(359.0, 0.0, 0.7) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0005, 1.0487, 0.0106)
+[QA] rests estoque jefe: Estoque de mitril nearest 5,0 mm, ends 5 / 17 mm
+[TMP] settle Ana Enfundada frame 1978 t 3,261 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(1.1, 0.0, 358.9) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[QA] rests estoque aventurera: Estoque de mitril nearest 5,0 mm, ends 5 / 24 mm
+[TMP] settle Bruno Enfundada frame 1980 t 3,261 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(358.8, 0.0, 359.1) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0005, 1.0487, 0.0106)
+[QA] rests estoque aventurero: Estoque de mitril nearest 5,0 mm, ends 5 / 8 mm
+[TMP] settle Jefe Enfundada frame 1982 t 3,261 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(359.0, 0.0, 0.7) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[QA] rests estoque jefa busto 100: Estoque de mitril nearest 5,4 mm, ends 23 / 5 mm
+[TMP] settle Bruno Enfundada frame 1997 t 3,301 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(358.8, 0.0, 359.1) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0005, 1.0487, 0.0106)
+[QA] rests estoque hombre placas: Estoque de mitril nearest 5,0 mm, ends 5 / 12 mm
+[TMP] settle Ana Enfundada frame 2012 t 3,377 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(1.2, 0.0, 358.9) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[QA] rests estoque mujer placas: Estoque de mitril nearest 5,0 mm, ends 5 / 26 mm
+[TMP] settle Hecha Enfundada frame 2014 t 3,377 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(359.2, 0.0, 0.6) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[QA] rests estoque busto 100 placas: Estoque de mitril nearest 5,0 mm, ends 7 / 5 mm
+[TMP] settle Jefe Enfundada frame 2016 t 3,377 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(359.2, 0.0, 0.6) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[TMP] settle Jefe Enfundada frame 2016 t 3,377 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(359.2, 0.0, 0.6) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[QA] rests dos_dagas jefa: Daga de mitril nearest 5,0 mm, ends 10 / 5 mm
+[QA] rests dos_dagas jefa: Daga de mitril nearest 5,0 mm, ends 5 / 10 mm
+[TMP] settle Jefe Enfundada frame 2018 t 3,377 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(359.2, 0.0, 0.6) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0005, 1.0487, 0.0106)
+[TMP] settle Jefe Enfundada frame 2018 t 3,377 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(359.2, 0.0, 0.6) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0005, 1.0487, 0.0106)
+[QA] rests dos_dagas jefe: Daga de mitril nearest 5,0 mm, ends 5 / 7 mm
+[QA] rests dos_dagas jefe: Daga de mitril nearest 5,0 mm, ends 11 / 5 mm
+[TMP] settle Ana Enfundada frame 2033 t 3,416 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(1.2, 0.0, 358.9) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[TMP] settle Ana Enfundada frame 2033 t 3,416 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(1.2, 0.0, 358.9) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[QA] rests dos_dagas aventurera: Daga de mitril nearest 5,0 mm, ends 5 / 8 mm
+[QA] rests dos_dagas aventurera: Daga de mitril nearest 5,0 mm, ends 6 / 5 mm
+[TMP] settle Bruno Enfundada frame 2035 t 3,416 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(358.8, 0.0, 359.1) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0005, 1.0487, 0.0106)
+[TMP] settle Bruno Enfundada frame 2035 t 3,416 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(358.8, 0.0, 359.1) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0005, 1.0487, 0.0106)
+[QA] rests dos_dagas aventurero: Daga de mitril nearest 5,0 mm, ends 5 / 8 mm
+[QA] rests dos_dagas aventurero: Daga de mitril nearest 5,0 mm, ends 9 / 5 mm
+[TMP] settle Jefe Enfundada frame 2037 t 3,416 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(359.2, 0.0, 0.6) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[TMP] settle Jefe Enfundada frame 2037 t 3,416 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(359.2, 0.0, 0.6) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[QA] rests dos_dagas jefa busto 100: Daga de mitril nearest 5,0 mm, ends 10 / 5 mm
+[QA] rests dos_dagas jefa busto 100: Daga de mitril nearest 5,0 mm, ends 5 / 10 mm
+[TMP] settle Bruno Enfundada frame 2039 t 3,416 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(358.8, 0.0, 359.1) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0005, 1.0487, 0.0106)
+[TMP] settle Bruno Enfundada frame 2039 t 3,416 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(358.8, 0.0, 359.1) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0005, 1.0487, 0.0106)
+[QA] rests dos_dagas hombre placas: Daga de mitril nearest 5,0 mm, ends 5 / 7 mm
+[QA] rests dos_dagas hombre placas: Daga de mitril nearest 5,0 mm, ends 19 / 5 mm
+[TMP] settle Ana Enfundada frame 2041 t 3,416 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(1.2, 0.0, 358.9) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[TMP] settle Ana Enfundada frame 2041 t 3,416 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(1.2, 0.0, 358.9) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[QA] rests dos_dagas mujer placas: Daga de mitril nearest 5,0 mm, ends 5 / 10 mm
+[QA] rests dos_dagas mujer placas: Daga de mitril nearest 5,0 mm, ends 9 / 5 mm
+[TMP] settle Hecha Enfundada frame 2056 t 3,513 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(359.4, 0.0, 0.5) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[TMP] settle Hecha Enfundada frame 2056 t 3,513 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(359.4, 0.0, 0.5) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[QA] rests dos_dagas busto 100 placas: Daga de mitril nearest 5,0 mm, ends 9 / 5 mm
+[QA] rests dos_dagas busto 100 placas: Daga de mitril nearest 5,0 mm, ends 6 / 5 mm
+[TMP] settle Jefe Enfundada frame 2058 t 3,513 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(359.4, 0.0, 0.5) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[QA] rests daga jefa: Daga de mitril nearest 5,0 mm, ends 5 / 10 mm
+[TMP] settle Jefe Enfundada frame 2060 t 3,513 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(359.4, 0.0, 0.5) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0005, 1.0487, 0.0106)
+[QA] rests daga jefe: Daga de mitril nearest 5,0 mm, ends 5 / 6 mm
+[TMP] settle Ana Enfundada frame 2062 t 3,513 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(1.2, 0.0, 358.8) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[QA] rests daga aventurera: Daga de mitril nearest 5,0 mm, ends 5 / 6 mm
+[TMP] settle Bruno Enfundada frame 2064 t 3,513 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(358.9, 0.0, 359.0) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0005, 1.0487, 0.0106)
+[QA] rests daga aventurero: Daga de mitril nearest 5,0 mm, ends 6 / 5 mm
+[TMP] settle Jefe Enfundada frame 2079 t 3,552 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(359.4, 0.0, 0.5) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[QA] rests daga jefa busto 100: Daga de mitril nearest 5,0 mm, ends 5 / 10 mm
+[TMP] settle Bruno Enfundada frame 2081 t 3,552 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(358.9, 0.0, 359.0) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0005, 1.0487, 0.0106)
+[QA] rests daga hombre placas: Daga de mitril nearest 5,0 mm, ends 6 / 5 mm
+[TMP] settle Ana Enfundada frame 2083 t 3,552 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(1.2, 0.0, 358.8) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[QA] rests daga mujer placas: Daga de mitril nearest 5,0 mm, ends 5 / 10 mm
+[TMP] settle Hecha Enfundada frame 2085 t 3,552 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(359.4, 0.0, 0.5) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[QA] rests daga busto 100 placas: Daga de mitril nearest 5,0 mm, ends 5 / 7 mm
+[TMP] settle Jefe Enfundada frame 2100 t 3,655 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(359.6, 0.0, 0.4) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[QA] rests hacha jefa: Hacha de mitril nearest 5,0 mm, ends 5 / 5 mm
+[TMP] settle Jefe Enfundada frame 2115 t 3,710 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(359.7, 0.0, 0.3) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0005, 1.0487, 0.0106)
+[QA] rests hacha jefe: Hacha de mitril nearest 5,0 mm, ends 8 / 5 mm
+[TMP] settle Ana Enfundada frame 2117 t 3,710 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(1.1, 0.0, 358.8) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[QA] rests hacha aventurera: Hacha de mitril nearest 5,0 mm, ends 21 / 5 mm
+[TMP] settle Bruno Enfundada frame 2119 t 3,710 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(359.1, 0.0, 358.9) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0005, 1.0487, 0.0106)
+[QA] rests hacha aventurero: Hacha de mitril nearest 5,0 mm, ends 5 / 5 mm
+[TMP] settle Jefe Enfundada frame 2121 t 3,710 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(359.7, 0.0, 0.3) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[QA] rests hacha jefa busto 100: Hacha de mitril nearest 5,0 mm, ends 5 / 5 mm
+[TMP] settle Bruno Enfundada frame 2123 t 3,710 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(359.1, 0.0, 358.9) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0005, 1.0487, 0.0106)
+[QA] rests hacha hombre placas: Hacha de mitril nearest 5,0 mm, ends 5 / 5 mm
+[TMP] settle Ana Enfundada frame 2138 t 3,783 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(1.1, 0.0, 358.8) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[QA] rests hacha mujer placas: Hacha de mitril nearest 5,0 mm, ends 20 / 5 mm
+[TMP] settle Hecha Enfundada frame 2140 t 3,783 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(359.9, 0.0, 0.3) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[QA] rests hacha busto 100 placas: Hacha de mitril nearest 5,0 mm, ends 5 / 5 mm
+[TMP] settle Jefe Enfundada frame 2142 t 3,783 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(359.9, 0.0, 0.3) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[QA] rests maza jefa: Maza de mitril nearest 5,0 mm, ends 5 / 5 mm
+[TMP] settle Jefe Enfundada frame 2144 t 3,783 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(359.9, 0.0, 0.3) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0005, 1.0487, 0.0106)
+[QA] rests maza jefe: Maza de mitril nearest 5,0 mm, ends 5 / 26 mm
+[TMP] settle Ana Enfundada frame 2159 t 3,825 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(1.0, 0.0, 358.7) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[QA] rests maza aventurera: Maza de mitril nearest 5,2 mm, ends 8 / 5 mm
+[TMP] settle Bruno Enfundada frame 2174 t 3,915 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(359.4, 0.0, 358.8) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0005, 1.0487, 0.0106)
+[QA] rests maza aventurero: Maza de mitril nearest 5,0 mm, ends 5 / 5 mm
+[TMP] settle Jefe Enfundada frame 2176 t 3,915 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(0.2, 0.0, 0.2) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[QA] rests maza jefa busto 100: Maza de mitril nearest 5,0 mm, ends 5 / 5 mm
+[TMP] settle Bruno Enfundada frame 2178 t 3,915 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(359.4, 0.0, 358.8) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0005, 1.0487, 0.0106)
+[QA] rests maza hombre placas: Maza de mitril nearest 5,0 mm, ends 5 / 5 mm
+[TMP] settle Ana Enfundada frame 2180 t 3,915 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(0.9, 0.0, 358.7) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[QA] rests maza mujer placas: Maza de mitril nearest 5,0 mm, ends 9 / 5 mm
+[TMP] settle Hecha Enfundada frame 2182 t 3,915 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(0.2, 0.0, 0.2) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[QA] rests maza busto 100 placas: Maza de mitril nearest 5,0 mm, ends 5 / 5 mm
+[TMP] settle Jefe Enfundada frame 2184 t 3,915 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(0.2, 0.0, 0.2) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[TMP] settle Jefe Enfundada frame 2184 t 3,915 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(0.2, 0.0, 0.2) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[QA] rests varita_orbe jefa: Varita de mitril nearest 5,0 mm, ends 21 / 5 mm
+[TMP] check varita_orbe jefa Varita de mitril frame 2184 t 3,915 dt 0,0000 pose Hips(0.0, 0.0, 0.0) Spine(0.2, 0.0, 0.2) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[TMP]    humano_f/humano_f cloth False min 39,1 top 49,8 bottom 39,1
+[TMP]    tunica_trabajo_f/tunica_trabajo_f cloth False min -12,3 top 21,1 bottom -12,3
+[TMP]    pantalon_corto_f/pantalon_corto_f cloth False min 38,8 top 47,8 bottom 38,8
+[QA] rests varita_orbe jefa: Orbe de mitril nearest 5,0 mm, ends 5 / 10 mm
+[TMP] check varita_orbe jefa Orbe de mitril frame 2184 t 3,915 dt 0,0000 pose Hips(0.0, 0.0, 0.0) Spine(0.2, 0.0, 0.2) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[TMP]    humano_f/humano_f cloth False min 40,4 top 40,4 bottom 46,1
+[TMP]    tunica_trabajo_f/tunica_trabajo_f cloth False min 5,0 top 18,8 bottom 5,0
+[TMP]    pantalon_corto_f/pantalon_corto_f cloth False min 26,2 top 26,2 bottom 35,5
+[TMP] settle Jefe Enfundada frame 2186 t 3,915 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(0.2, 0.0, 0.2) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0005, 1.0487, 0.0106)
+[TMP] settle Jefe Enfundada frame 2186 t 3,915 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(0.2, 0.0, 0.2) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0005, 1.0487, 0.0106)
+[QA] rests varita_orbe jefe: Varita de mitril nearest 5,0 mm, ends 16 / 5 mm
+[QA] rests varita_orbe jefe: Orbe de mitril nearest 5,0 mm, ends 5 / 16 mm
+[TMP] settle Ana Enfundada frame 2188 t 3,915 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(0.9, 0.0, 358.7) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[TMP] settle Ana Enfundada frame 2188 t 3,915 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(0.9, 0.0, 358.7) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[QA] rests varita_orbe aventurera: Varita de mitril nearest 5,0 mm, ends 5 / 28 mm
+[QA] rests varita_orbe aventurera: Orbe de mitril nearest 5,0 mm, ends 5 / 10 mm
+[TMP] settle Bruno Enfundada frame 2190 t 3,915 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(359.4, 0.0, 358.8) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0005, 1.0487, 0.0106)
+[TMP] settle Bruno Enfundada frame 2190 t 3,915 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(359.4, 0.0, 358.8) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0005, 1.0487, 0.0106)
+[QA] rests varita_orbe aventurero: Varita de mitril nearest 5,0 mm, ends 5 / 5 mm
+[QA] rests varita_orbe aventurero: Orbe de mitril nearest 5,0 mm, ends 5 / 13 mm
+[TMP] settle Jefe Enfundada frame 2205 t 3,958 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(0.2, 0.0, 0.1) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[TMP] settle Jefe Enfundada frame 2205 t 3,958 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(0.2, 0.0, 0.1) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[QA] rests varita_orbe jefa busto 100: Varita de mitril nearest 5,0 mm, ends 32 / 5 mm
+[TMP] check varita_orbe jefa busto 100 Varita de mitril frame 2205 t 3,958 dt 0,0000 pose Hips(0.0, 0.0, 0.0) Spine(0.2, 0.0, 0.1) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[TMP]    humano_f/humano_f cloth False min 49,6 top 60,7 bottom 49,6
+[TMP]    tunica_trabajo_f/tunica_trabajo_f cloth False min -1,9 top 32,0 bottom -1,9
+[TMP]    pantalon_corto_f/pantalon_corto_f cloth False min 49,7 top 58,7 bottom 49,7
+[QA] rests varita_orbe jefa busto 100: Orbe de mitril nearest 5,0 mm, ends 5 / 10 mm
+[TMP] check varita_orbe jefa busto 100 Orbe de mitril frame 2205 t 3,958 dt 0,0000 pose Hips(0.0, 0.0, 0.0) Spine(0.2, 0.0, 0.1) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[TMP]    humano_f/humano_f cloth False min 40,4 top 40,4 bottom 46,1
+[TMP]    tunica_trabajo_f/tunica_trabajo_f cloth False min 5,0 top 18,8 bottom 5,0
+[TMP]    pantalon_corto_f/pantalon_corto_f cloth False min 26,2 top 26,2 bottom 35,5
+[TMP] settle Bruno Enfundada frame 2220 t 3,996 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(359.5, 0.0, 358.8) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0005, 1.0487, 0.0106)
+[TMP] settle Bruno Enfundada frame 2220 t 3,996 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(359.5, 0.0, 358.8) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0005, 1.0487, 0.0106)
+[QA] rests varita_orbe hombre placas: Varita de mitril nearest 5,0 mm, ends 5 / 6 mm
+[QA] rests varita_orbe hombre placas: Orbe de mitril nearest 5,0 mm, ends 5 / 22 mm
+[TMP] settle Ana Enfundada frame 2222 t 3,996 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(0.8, 0.0, 358.7) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[TMP] settle Ana Enfundada frame 2222 t 3,996 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(0.8, 0.0, 358.7) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[QA] rests varita_orbe mujer placas: Varita de mitril nearest 5,0 mm, ends 5 / 24 mm
+[QA] rests varita_orbe mujer placas: Orbe de mitril nearest 5,0 mm, ends 5 / 7 mm
+[TMP] settle Hecha Enfundada frame 2224 t 3,996 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(0.3, 0.0, 0.1) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[TMP] settle Hecha Enfundada frame 2224 t 3,996 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(0.3, 0.0, 0.1) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[QA] rests varita_orbe busto 100 placas: Varita de mitril nearest 5,0 mm, ends 6 / 5 mm
+[QA] rests varita_orbe busto 100 placas: Orbe de mitril nearest 5,0 mm, ends 5 / 9 mm
+[TMP] settle Jefe Enfundada frame 2226 t 3,996 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(0.3, 0.0, 0.1) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[TMP] settle Jefe Enfundada frame 2226 t 3,996 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(0.3, 0.0, 0.1) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[QA] rests grimorio_orbe jefa: Grimorio de mitril nearest 5,4 mm, ends 5 / 6 mm
+[QA] rests grimorio_orbe jefa: Orbe de mitril nearest 5,0 mm, ends 5 / 11 mm
+[TMP] settle Jefe Enfundada frame 2228 t 3,996 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(0.3, 0.0, 0.1) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0005, 1.0487, 0.0106)
+[TMP] settle Jefe Enfundada frame 2228 t 3,996 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(0.3, 0.0, 0.1) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0005, 1.0487, 0.0106)
+[QA] rests grimorio_orbe jefe: Grimorio de mitril nearest 5,0 mm, ends 7 / 5 mm
+[QA] rests grimorio_orbe jefe: Orbe de mitril nearest 5,0 mm, ends 5 / 19 mm
+[TMP] settle Ana Enfundada frame 2230 t 3,996 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(0.8, 0.0, 358.7) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[TMP] settle Ana Enfundada frame 2230 t 3,996 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(0.8, 0.0, 358.7) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[QA] rests grimorio_orbe aventurera: Grimorio de mitril nearest 5,0 mm, ends 9 / 5 mm
+[QA] rests grimorio_orbe aventurera: Orbe de mitril nearest 5,0 mm, ends 5 / 9 mm
+[TMP] settle Bruno Enfundada frame 2232 t 3,996 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(359.5, 0.0, 358.8) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0005, 1.0487, 0.0106)
+[TMP] settle Bruno Enfundada frame 2232 t 3,996 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(359.5, 0.0, 358.8) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0005, 1.0487, 0.0106)
+[QA] rests grimorio_orbe aventurero: Grimorio de mitril nearest 5,4 mm, ends 5 / 9 mm
+[QA] rests grimorio_orbe aventurero: Orbe de mitril nearest 5,0 mm, ends 5 / 13 mm
+[TMP] settle Jefe Enfundada frame 2234 t 3,996 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(0.3, 0.0, 0.1) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[TMP] settle Jefe Enfundada frame 2234 t 3,996 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(0.3, 0.0, 0.1) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[QA] rests grimorio_orbe jefa busto 100: Grimorio de mitril nearest 5,4 mm, ends 5 / 6 mm
+[QA] rests grimorio_orbe jefa busto 100: Orbe de mitril nearest 5,0 mm, ends 5 / 11 mm
+[TMP] settle Bruno Enfundada frame 2236 t 3,996 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(359.5, 0.0, 358.8) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0005, 1.0487, 0.0106)
+[TMP] settle Bruno Enfundada frame 2236 t 3,996 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(359.5, 0.0, 358.8) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0005, 1.0487, 0.0106)
+[QA] rests grimorio_orbe hombre placas: Grimorio de mitril nearest 5,0 mm, ends 7 / 5 mm
+[QA] rests grimorio_orbe hombre placas: Orbe de mitril nearest 5,0 mm, ends 5 / 22 mm
+[TMP] settle Ana Enfundada frame 2251 t 4,061 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(0.7, 0.0, 358.7) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[TMP] settle Ana Enfundada frame 2251 t 4,061 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(0.7, 0.0, 358.7) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[QA] rests grimorio_orbe mujer placas: Grimorio de mitril nearest 5,0 mm, ends 11 / 5 mm
+[QA] rests grimorio_orbe mujer placas: Orbe de mitril nearest 5,0 mm, ends 5 / 9 mm
+[TMP] settle Hecha Enfundada frame 2266 t 4,134 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(0.6, 0.0, 0.0) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[TMP] settle Hecha Enfundada frame 2266 t 4,134 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(0.6, 0.0, 0.0) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[QA] rests grimorio_orbe busto 100 placas: Grimorio de mitril nearest 5,0 mm, ends 13 / 5 mm
+[QA] rests grimorio_orbe busto 100 placas: Orbe de mitril nearest 5,0 mm, ends 5 / 10 mm
+[TMP] settle Jefe Enfundada frame 2268 t 4,134 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(0.6, 0.0, 0.0) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[QA] rests mandoble jefa: Espadón de mitril nearest 5,0 mm, ends 5 / 5 mm
+[TMP] settle Jefe Enfundada frame 2270 t 4,134 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(0.6, 0.0, 0.0) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0005, 1.0487, 0.0106)
+[QA] rests mandoble jefe: Espadón de mitril nearest 5,0 mm, ends 5 / 5 mm
+[TMP] settle Ana Enfundada frame 2285 t 4,171 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(0.5, 0.0, 358.7) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[QA] rests mandoble aventurera: Espadón de mitril nearest 5,0 mm, ends 5 / 9 mm
+[TMP] settle Bruno Enfundada frame 2287 t 4,171 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(359.9, 0.0, 358.8) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0005, 1.0487, 0.0106)
+[QA] rests mandoble aventurero: Espadón de mitril nearest 5,0 mm, ends 5 / 5 mm
+[TMP] settle Jefe Enfundada frame 2289 t 4,171 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(0.6, 0.0, 360.0) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[QA] rests mandoble jefa busto 100: Espadón de mitril nearest 5,0 mm, ends 5 / 5 mm
+[TMP] settle Bruno Enfundada frame 2291 t 4,171 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(359.9, 0.0, 358.8) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0005, 1.0487, 0.0106)
+[QA] rests mandoble hombre placas: Espadón de mitril nearest 5,0 mm, ends 5 / 5 mm
+[TMP] settle Ana Enfundada frame 2293 t 4,171 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(0.5, 0.0, 358.7) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[QA] rests mandoble mujer placas: Espadón de mitril nearest 5,0 mm, ends 5 / 34 mm
+[TMP] settle Hecha Enfundada frame 2295 t 4,171 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(0.6, 0.0, 360.0) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[QA] rests mandoble busto 100 placas: Espadón de mitril nearest 5,0 mm, ends 5 / 5 mm
+[TMP] settle Jefe Enfundada frame 2310 t 4,258 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(0.8, 0.0, 359.9) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[QA] rests lanza jefa: Alabarda de mitril nearest 5,0 mm, ends 5 / 5 mm
+[TMP] settle Jefe Enfundada frame 2325 t 4,295 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(0.8, 0.0, 359.9) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0005, 1.0487, 0.0106)
+[QA] rests lanza jefe: Alabarda de mitril nearest 5,0 mm, ends 5 / 6 mm
+[TMP] settle Ana Enfundada frame 2327 t 4,295 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(0.2, 0.0, 358.7) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[QA] rests lanza aventurera: Alabarda de mitril nearest 5,0 mm, ends 5 / 5 mm
+[TMP] settle Bruno Enfundada frame 2329 t 4,295 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(0.1, 0.0, 358.7) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0005, 1.0487, 0.0106)
+[QA] rests lanza aventurero: Alabarda de mitril nearest 5,0 mm, ends 5 / 5 mm
+[TMP] settle Jefe Enfundada frame 2344 t 4,334 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(0.9, 0.0, 359.9) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[QA] rests lanza jefa busto 100: Alabarda de mitril nearest 5,0 mm, ends 5 / 5 mm
+[TMP] settle Bruno Enfundada frame 2346 t 4,334 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(0.2, 0.0, 358.7) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0005, 1.0487, 0.0106)
+[QA] rests lanza hombre placas: Alabarda de mitril nearest 5,0 mm, ends 5 / 5 mm
+[TMP] settle Ana Enfundada frame 2348 t 4,334 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(0.2, 0.0, 358.7) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[QA] rests lanza mujer placas: Alabarda de mitril nearest 5,0 mm, ends 5 / 5 mm
+[TMP] settle Hecha Enfundada frame 2350 t 4,334 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(0.9, 0.0, 359.9) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[QA] rests lanza busto 100 placas: Alabarda de mitril nearest 5,0 mm, ends 5 / 5 mm
+[TMP] settle Jefe Enfundada frame 2352 t 4,334 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(0.9, 0.0, 359.9) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[QA] rests baston jefa: Bastón de mitril nearest 5,0 mm, ends 5 / 5 mm
+[TMP] settle Jefe Enfundada frame 2354 t 4,334 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(0.9, 0.0, 359.9) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0005, 1.0487, 0.0106)
+[QA] rests baston jefe: Bastón de mitril nearest 5,0 mm, ends 5 / 5 mm
+[TMP] settle Ana Enfundada frame 2356 t 4,334 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(0.2, 0.0, 358.7) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[QA] rests baston aventurera: Bastón de mitril nearest 5,0 mm, ends 5 / 5 mm
+[TMP] settle Bruno Enfundada frame 2371 t 4,419 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(0.4, 0.0, 358.7) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0005, 1.0487, 0.0106)
+[QA] rests baston aventurero: Bastón de mitril nearest 5,0 mm, ends 5 / 6 mm
+[TMP] settle Jefe Enfundada frame 2373 t 4,419 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(1.0, 0.0, 359.8) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[QA] rests baston jefa busto 100: Bastón de mitril nearest 5,0 mm, ends 5 / 5 mm
+[TMP] settle Bruno Enfundada frame 2375 t 4,419 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(0.4, 0.0, 358.7) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0005, 1.0487, 0.0106)
+[QA] rests baston hombre placas: Bastón de mitril nearest 5,0 mm, ends 5 / 5 mm
+[TMP] settle Ana Enfundada frame 2390 t 4,479 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(359.9, 0.0, 358.7) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[QA] rests baston mujer placas: Bastón de mitril nearest 5,0 mm, ends 13 / 5 mm
+[TMP] settle Hecha Enfundada frame 2392 t 4,479 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(1.1, 0.0, 359.7) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[QA] rests baston busto 100 placas: Bastón de mitril nearest 5,0 mm, ends 5 / 5 mm
+[TMP] settle Jefe Enfundada frame 2394 t 4,479 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(1.1, 0.0, 359.7) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[QA] rests arco jefa: Arco recurvo de mitril nearest 5,0 mm, ends 5 / 5 mm
+[TMP] settle Jefe Enfundada frame 2396 t 4,479 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(1.1, 0.0, 359.7) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0005, 1.0487, 0.0106)
+[QA] rests arco jefe: Arco recurvo de mitril nearest 5,0 mm, ends 11 / 5 mm
+[TMP] settle Ana Enfundada frame 2411 t 4,519 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(359.8, 0.0, 358.7) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[QA] rests arco aventurera: Arco recurvo de mitril nearest 5,0 mm, ends 5 / 5 mm
+[TMP] settle Bruno Enfundada frame 2413 t 4,519 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(0.6, 0.0, 358.7) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0005, 1.0487, 0.0106)
+[QA] rests arco aventurero: Arco recurvo de mitril nearest 5,0 mm, ends 5 / 5 mm
+[TMP] settle Jefe Enfundada frame 2415 t 4,519 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(1.1, 0.0, 359.7) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[QA] rests arco jefa busto 100: Arco recurvo de mitril nearest 5,0 mm, ends 5 / 5 mm
+[TMP] settle Bruno Enfundada frame 2430 t 4,558 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(0.6, 0.0, 358.7) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0005, 1.0487, 0.0106)
+[QA] rests arco hombre placas: Arco recurvo de mitril nearest 5,0 mm, ends 5 / 5 mm
+[TMP] settle Ana Enfundada frame 2432 t 4,558 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(359.7, 0.0, 358.7) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[QA] rests arco mujer placas: Arco recurvo de mitril nearest 5,0 mm, ends 10 / 5 mm
+[TMP] settle Hecha Enfundada frame 2434 t 4,558 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(1.1, 0.0, 359.7) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[QA] rests arco busto 100 placas: Arco recurvo de mitril nearest 5,0 mm, ends 5 / 5 mm
+[TMP] settle Jefe Enfundada frame 2436 t 4,558 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(1.1, 0.0, 359.7) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[QA] rests ballesta jefa: Ballesta de mitril nearest 5,0 mm, ends 44 / 5 mm
+[TMP] settle Jefe Enfundada frame 2438 t 4,558 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(1.1, 0.0, 359.7) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0005, 1.0487, 0.0106)
+[QA] rests ballesta jefe: Ballesta de mitril nearest 5,0 mm, ends 22 / 5 mm
+[TMP] settle Ana Enfundada frame 2440 t 4,558 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(359.7, 0.0, 358.7) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[QA] rests ballesta aventurera: Ballesta de mitril nearest 5,0 mm, ends 5 / 5 mm
+[TMP] settle Bruno Enfundada frame 2442 t 4,558 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(0.6, 0.0, 358.7) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0005, 1.0487, 0.0106)
+[QA] rests ballesta aventurero: Ballesta de mitril nearest 5,0 mm, ends 8 / 5 mm
+[TMP] settle Jefe Enfundada frame 2457 t 4,595 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(1.2, 0.0, 359.7) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[QA] rests ballesta jefa busto 100: Ballesta de mitril nearest 5,0 mm, ends 44 / 5 mm
+[TMP] settle Bruno Enfundada frame 2459 t 4,595 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(0.7, 0.0, 358.7) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0005, 1.0487, 0.0106)
+[QA] rests ballesta hombre placas: Ballesta de mitril nearest 5,0 mm, ends 13 / 5 mm
+[TMP] settle Ana Enfundada frame 2461 t 4,595 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(359.6, 0.0, 358.7) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[QA] rests ballesta mujer placas: Ballesta de mitril nearest 5,0 mm, ends 5 / 5 mm
+[TMP] settle Hecha Enfundada frame 2476 t 4,658 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(1.2, 0.0, 359.6) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[QA] rests ballesta busto 100 placas: Ballesta de mitril nearest 5,0 mm, ends 5 / 5 mm
+[TMP] settle Jefe Enfundada frame 2478 t 4,658 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(1.2, 0.0, 359.6) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[QA] rests ballesta_repeticion jefa: Ballesta de repetición de mitril nearest 5,0 mm, ends 20 / 5 mm
+[TMP] settle Jefe Enfundada frame 2480 t 4,658 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(1.2, 0.0, 359.6) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0005, 1.0487, 0.0106)
+[QA] rests ballesta_repeticion jefe: Ballesta de repetición de mitril nearest 4,7 mm, ends 5 / 5 mm
+[TMP] settle Ana Enfundada frame 2482 t 4,658 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(359.5, 0.0, 358.7) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[QA] rests ballesta_repeticion aventurera: Ballesta de repetición de mitril nearest 5,0 mm, ends 5 / 7 mm
+[TMP] settle Bruno Enfundada frame 2484 t 4,658 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(0.8, 0.0, 358.7) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0005, 1.0487, 0.0106)
+[QA] rests ballesta_repeticion aventurero: Ballesta de repetición de mitril nearest 5,0 mm, ends 27 / 5 mm
+[TMP] settle Jefe Enfundada frame 2486 t 4,658 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(1.2, 0.0, 359.6) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[QA] rests ballesta_repeticion jefa busto 100: Ballesta de repetición de mitril nearest 5,0 mm, ends 20 / 5 mm
+[TMP] settle Bruno Enfundada frame 2488 t 4,658 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(0.8, 0.0, 358.7) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0005, 1.0487, 0.0106)
+[QA] rests ballesta_repeticion hombre placas: Ballesta de repetición de mitril nearest 5,0 mm, ends 34 / 5 mm
+[TMP] settle Ana Enfundada frame 2503 t 4,719 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(359.4, 0.0, 358.7) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[QA] rests ballesta_repeticion mujer placas: Ballesta de repetición de mitril nearest 5,0 mm, ends 5 / 11 mm
+[TMP] settle Hecha Enfundada frame 2505 t 4,719 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(1.2, 0.0, 359.6) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[QA] rests ballesta_repeticion busto 100 placas: Ballesta de repetición de mitril nearest 5,0 mm, ends 31 / 5 mm
+[TMP] settle Jefe Enfundada frame 2520 t 4,809 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(1.2, 0.0, 359.5) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[QA] rests gran_hacha jefa: Gran hacha de mitril nearest 5,0 mm, ends 5 / 5 mm
+[TMP] settle Jefe Enfundada frame 2535 t 4,854 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(1.2, 0.0, 359.5) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0005, 1.0487, 0.0106)
+[QA] rests gran_hacha jefe: Gran hacha de mitril nearest 5,0 mm, ends 5 / 5 mm
+[TMP] settle Ana Enfundada frame 2550 t 4,897 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(359.1, 0.0, 358.8) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[QA] rests gran_hacha aventurera: Gran hacha de mitril nearest 5,0 mm, ends 5 / 5 mm
+[TMP] settle Bruno Enfundada frame 2552 t 4,897 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(1.1, 0.0, 358.7) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0005, 1.0487, 0.0106)
+[QA] rests gran_hacha aventurero: Gran hacha de mitril nearest 5,0 mm, ends 5 / 5 mm
+[TMP] settle Jefe Enfundada frame 2554 t 4,897 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(1.2, 0.0, 359.4) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[QA] rests gran_hacha jefa busto 100: Gran hacha de mitril nearest 5,0 mm, ends 5 / 5 mm
+[TMP] settle Bruno Enfundada frame 2556 t 4,897 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(1.1, 0.0, 358.7) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0005, 1.0487, 0.0106)
+[QA] rests gran_hacha hombre placas: Gran hacha de mitril nearest 5,0 mm, ends 5 / 5 mm
+[TMP] settle Ana Enfundada frame 2558 t 4,897 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(359.1, 0.0, 358.8) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[QA] rests gran_hacha mujer placas: Gran hacha de mitril nearest 5,0 mm, ends 5 / 5 mm
+[TMP] settle Hecha Enfundada frame 2560 t 4,897 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(1.2, 0.0, 359.4) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[QA] rests gran_hacha busto 100 placas: Gran hacha de mitril nearest 5,0 mm, ends 5 / 5 mm
+[TMP] settle Jefe Enfundada frame 2562 t 4,897 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(1.2, 0.0, 359.4) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[QA] rests cetro jefa: Cetro de mitril nearest 5,0 mm, ends 5 / 12 mm
+[TMP] settle Jefe Enfundada frame 2564 t 4,897 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(1.2, 0.0, 359.4) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0005, 1.0487, 0.0106)
+[QA] rests cetro jefe: Cetro de mitril nearest 5,0 mm, ends 5 / 5 mm
+[TMP] settle Ana Enfundada frame 2566 t 4,897 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(359.1, 0.0, 358.8) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[QA] rests cetro aventurera: Cetro de mitril nearest 5,0 mm, ends 5 / 8 mm
+[TMP] settle Bruno Enfundada frame 2581 t 4,997 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(1.2, 0.0, 358.7) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0005, 1.0487, 0.0106)
+[QA] rests cetro aventurero: Cetro de mitril nearest 5,6 mm, ends 7 / 6 mm
+[TMP] settle Jefe Enfundada frame 2596 t 5,034 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(1.1, 0.0, 359.3) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[QA] rests cetro jefa busto 100: Cetro de mitril nearest 5,0 mm, ends 5 / 12 mm
+[TMP] settle Bruno Enfundada frame 2598 t 5,034 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(1.2, 0.0, 358.7) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0005, 1.0487, 0.0106)
+[QA] rests cetro hombre placas: Cetro de mitril nearest 7,5 mm, ends 17 / 7 mm
+[TMP] settle Ana Enfundada frame 2600 t 5,034 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(359.0, 0.0, 358.8) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[QA] rests cetro mujer placas: Cetro de mitril nearest 5,0 mm, ends 5 / 7 mm
+[TMP] settle Hecha Enfundada frame 2602 t 5,034 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(1.1, 0.0, 359.3) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[QA] rests cetro busto 100 placas: Cetro de mitril nearest 5,6 mm, ends 54 / 6 mm
+[TMP] settle Jefe Enfundada frame 2604 t 5,034 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(1.1, 0.0, 359.3) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[QA] rests totem jefa: Tótem de mitril nearest 6,6 mm, ends 7 / 30 mm
+[TMP] settle Jefe Enfundada frame 2606 t 5,034 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(1.1, 0.0, 359.3) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0005, 1.0487, 0.0106)
+[QA] rests totem jefe: Tótem de mitril nearest 5,0 mm, ends 5 / 44 mm
+[TMP] settle Ana Enfundada frame 2608 t 5,034 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(359.0, 0.0, 358.8) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[QA] rests totem aventurera: Tótem de mitril nearest 5,0 mm, ends 5 / 6 mm
+[TMP] settle Bruno Enfundada frame 2610 t 5,034 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(1.2, 0.0, 358.7) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0005, 1.0487, 0.0106)
+[QA] rests totem aventurero: Tótem de mitril nearest 5,0 mm, ends 5 / 21 mm
+[TMP] settle Jefe Enfundada frame 2612 t 5,034 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(1.1, 0.0, 359.3) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[QA] rests totem jefa busto 100: Tótem de mitril nearest 6,6 mm, ends 7 / 30 mm
+[TMP] settle Bruno Enfundada frame 2627 t 5,086 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(1.2, 0.0, 358.7) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0005, 1.0487, 0.0106)
+[QA] rests totem hombre placas: Tótem de mitril nearest 5,0 mm, ends 5 / 25 mm
+[TMP] settle Ana Enfundada frame 2642 t 5,159 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(358.9, 0.0, 358.9) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[QA] rests totem mujer placas: Tótem de mitril nearest 5,0 mm, ends 5 / 7 mm
+[TMP] settle Hecha Enfundada frame 2644 t 5,159 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(0.9, 0.0, 359.3) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[QA] rests totem busto 100 placas: Tótem de mitril nearest 5,0 mm, ends 5 / 10 mm
+[QA] rests espada_escudo Escudo de mitril: nearest point up to 5,0 mm off, far end up to 8 mm, deepest 0,0 mm
+[QA] rests espada_escudo Espada de mitril: nearest point up to 5,7 mm off, far end up to 38 mm, deepest 0,0 mm
+[QA] rests katana Katana de mitril: nearest point up to 9,9 mm off, far end up to 78 mm, deepest 0,0 mm
+[QA] rests estoque Estoque de mitril: nearest point up to 5,4 mm off, far end up to 26 mm, deepest 0,0 mm
+[QA] rests dos_dagas Daga de mitril: nearest point up to 5,0 mm off, far end up to 19 mm, deepest 0,0 mm
+[QA] rests daga Daga de mitril: nearest point up to 5,0 mm off, far end up to 10 mm, deepest 0,0 mm
+[QA] rests hacha Hacha de mitril: nearest point up to 5,0 mm off, far end up to 21 mm, deepest 0,0 mm
+[QA] rests maza Maza de mitril: nearest point up to 5,2 mm off, far end up to 26 mm, deepest 0,0 mm
+[QA] rests varita_orbe Varita de mitril: nearest point up to 5,0 mm off, far end up to 32 mm, deepest 0,0 mm
+[QA] rests varita_orbe Orbe de mitril: nearest point up to 5,0 mm off, far end up to 22 mm, deepest 0,0 mm
+[QA] rests grimorio_orbe Grimorio de mitril: nearest point up to 5,4 mm off, far end up to 13 mm, deepest 0,0 mm
+[QA] rests grimorio_orbe Orbe de mitril: nearest point up to 5,0 mm off, far end up to 22 mm, deepest 0,0 mm
+[QA] rests mandoble Espadón de mitril: nearest point up to 5,0 mm off, far end up to 34 mm, deepest 0,0 mm
+[QA] rests lanza Alabarda de mitril: nearest point up to 5,0 mm off, far end up to 6 mm, deepest 0,0 mm
+[QA] rests baston Bastón de mitril: nearest point up to 5,0 mm off, far end up to 13 mm, deepest 0,0 mm
+[QA] rests arco Arco recurvo de mitril: nearest point up to 5,0 mm off, far end up to 11 mm, deepest 0,0 mm
+[QA] rests ballesta Ballesta de mitril: nearest point up to 5,0 mm off, far end up to 44 mm, deepest 0,0 mm
+[QA] rests ballesta_repeticion Ballesta de repetición de mitril: nearest point up to 5,0 mm off, far end up to 34 mm, deepest 0,0 mm
+[QA] rests gran_hacha Gran hacha de mitril: nearest point up to 5,0 mm off, far end up to 5 mm, deepest 0,0 mm
+[QA] rests cetro Cetro de mitril: nearest point up to 7,5 mm off, far end up to 54 mm, deepest 0,0 mm
+[QA] rests totem Tótem de mitril: nearest point up to 6,6 mm off, far end up to 44 mm, deepest 0,0 mm
+[TMP] settle Jefe Enfundada frame 2646 t 5,159 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(0.9, 0.0, 359.3) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[QA] espada: hand 0 to grip at the swap 3,3 cm
+[TMP] settle Jefe Enfundada frame 2654 t 5,159 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(0.9, 0.0, 359.3) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[TMP] settle Jefe Enfundada frame 2654 t 5,159 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(0.9, 0.0, 359.3) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[QA] dagas: hand 0 to grip at the swap 3,3 cm
+[QA] dagas: hand 1 to grip at the swap 3,3 cm
+[TMP] settle Jefe Enfundada frame 2662 t 5,159 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(0.9, 0.0, 359.3) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0005, 1.0487, 0.0106)
+[TMP] settle Jefe Enfundada frame 2664 t 5,159 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(0.9, 0.0, 359.3) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0005, 1.0487, 0.0106)
+[TMP] settle Arquero Carcaj frame 2666 t 5,159 final 1,3 mm pose Hips(0.0, 0.0, 0.0) Spine(0.7, 0.0, 358.7) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[TMP] settle Arquero Enfundada frame 2666 t 5,159 final 5,0 mm pose Hips(0.0, 0.0, 0.0) Spine(0.7, 0.0, 358.7) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(359.0, 0.0, 356.7) RightUpperLeg(359.0, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[QA] rests arquera en guardia: Carcaj nearest 1,3 mm, ends 13 / 1 mm
+[TMP] check arquera en guardia Carcaj frame 2666 t 5,159 dt 0,0000 pose Hips(0.0, 0.0, 0.0) Spine(0.7, 0.0, 358.7) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(348.9, 0.0, 356.7) RightUpperLeg(348.9, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[TMP]    humano_f/humano_f cloth False min -5,5 top 12,1 bottom -5,5
+[TMP]    pelo_flequillo_f/pelo_flequillo_f cloth False min 287,4 top 291,0 bottom 287,4
+[QA] rests arquera en reposo: Carcaj nearest 1,3 mm, ends 13 / 1 mm
+[TMP] check arquera en reposo Carcaj frame 2679 t 5,269 dt 0,0000 pose Hips(0.0, 0.0, 0.0) Spine(0.9, 0.0, 358.7) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(348.9, 0.0, 356.7) RightUpperLeg(348.9, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[TMP]    humano_f/humano_f cloth False min -5,5 top 12,2 bottom -5,5
+[TMP]    pelo_flequillo_f/pelo_flequillo_f cloth False min 241,1 top 287,5 bottom 241,1
+[QA] rests arquera en combate: Carcaj nearest 1,4 mm, ends 5 / 1 mm
+[TMP] check arquera en combate Carcaj frame 2720 t 5,488 dt 0,0000 pose Hips(0.0, 0.0, 0.0) Spine(1.1, 0.0, 358.7) Chest(0.0, 0.0, 0.0) UpperChest(0.0, 0.0, 0.0) LeftUpperLeg(348.9, 0.0, 356.7) RightUpperLeg(348.9, 360.0, 3.3) hipsPos (0.0003, 0.9794, 0.0062)
+[TMP]    humano_f/humano_f cloth False min -5,5 top 5,5 bottom -5,5
+[TMP]    pelo_flequillo_f/pelo_flequillo_f cloth False min 284,9 top 288,5 bottom 284,9
+[QA] rests arquera caminando: Carcaj nearest 19,8 mm, ends 20 / 31 mm
+[TMP] check arquera caminando Carcaj frame 2761 t 5,718 dt 0,0000 pose Hips(357.5, 0.1, 355.7) Spine(1.5, 359.6, 4.5) Chest(7.8, 359.6, 359.8) UpperChest(7.8, 359.1, 0.2) LeftUpperLeg(351.4, 0.3, 4.6) RightUpperLeg(336.5, 357.3, 6.5) hipsPos (-0.0015, 0.9626, 0.0146)
+[TMP]    humano_f/humano_f cloth False min -5,7 top -5,7 bottom 21,5
+[TMP]    pelo_flequillo_f/pelo_flequillo_f cloth False min 280,4 top 280,4 bottom Infinito
+<b><color=#2EA3FF>MCP-FOR-UNITY</color></b>: [TestRunnerNoThrottle] Restored Interaction Mode after test run.
+Saving results to: C:/Users/brand/AppData/LocalLow/DefaultCompany/Juego\TestResults.xml
+]]></output>
+        </test-case>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

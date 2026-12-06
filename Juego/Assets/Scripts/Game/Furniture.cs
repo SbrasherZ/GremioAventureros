@@ -82,7 +82,7 @@ public sealed class FurnitureStyle
         s.Trim = Textured(s.TrimColor, Furniture.Weave, 0.4f, 0.1f);
         s.Roof = Textured(Roofs[r.Next(Roofs.Length)], Furniture.Shingles, 2f, 0.15f);
         s.Painted = Textured(Color.Lerp(s.ClothColor, Color.white, 0.15f), Furniture.Grain, 1f, 0.3f);
-        s.Metal = new Finish(MaterialFor(metal.color, metal.metallic, Color.black, false, null, metal.smooth), 1);
+        s.Metal = WeaponModel.ArmourMetal(metal.color); // scanned iron for bands, studs, lamp posts
         s.Soot = Furniture.Plain(new Color(0.07f, 0.06f, 0.06f));
         s.Paper = Textured(new Color(0.98f, 0.93f, 0.80f), Furniture.Plaster, 0.5f, 0.05f);
         s.Ink = Furniture.Plain(new Color(0.18f, 0.14f, 0.12f));

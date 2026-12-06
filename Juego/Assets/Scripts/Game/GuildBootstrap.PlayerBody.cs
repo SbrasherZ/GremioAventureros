@@ -33,10 +33,11 @@ public partial class GuildBootstrap
             var slot = SlotForArmourPiece(piece);
             return slot.HasValue && IsPlateEquipped(gear, slot.Value);
         };
-        var hat = hideHelmet ? null : ClothHat(gear);
+        var hat = hideHelmet ? null : ClothHat(gear, look.Female, cls);
         var worn = CranePieces(gear, look.Female, cls);
         worn.AddRange(WarriorPieces(gear, look.Female, cls));
         worn.AddRange(WitchPieces(gear, look.Female, cls));
+        worn.AddRange(ArcherPieces(gear, look.Female, cls));
         worn.AddRange(MagePieces(gear, look.Female, cls));
         if (hat != null) worn.Add(HeavyArmour.HatPiece);
         if (AdventurerFigure.SkirtUnderPlates(gear, look.Female) is string skirt) worn.Add(skirt);
@@ -49,6 +50,7 @@ public partial class GuildBootstrap
             {
                 figure.Armour.DyeCrane(gear.Armour, look.Female, cls);
                 figure.Armour.DyeMage(gear.Armour, look.Female, cls);
+                figure.Armour.DyeArcher(gear.Armour, look.Female, cls);
             }
             figure.ShowBossAccessories(gear);
             return figure;
@@ -93,6 +95,21 @@ public partial class GuildBootstrap
         return pieces;
     }
 
+    // A woman Marksman's Common archer cloth set on the Boss, slot by slot (HeavyArmour.ArcherPieces).
+    // A Common mage tunic covers the legs too, so it hides any Legs extra just as AdventurerFigure.DressAs does.
+    static List<string> ArcherPieces(BossGear gear, bool woman, AdventurerClass? cls)
+    {
+        var pieces = new List<string>();
+        if (gear == null) return pieces;
+        bool mageSkirt = AdventurerFigure.ModelOf(gear.Armour[(int)GearSlot.Chest], woman, cls) == AdventurerFigure.ArmourModel.MageCommon;
+        for (int slot = 0; slot < gear.Armour.Length; slot++)
+        {
+            if (mageSkirt && slot == (int)GearSlot.Legs) continue;
+            pieces.AddRange(HeavyArmour.ArcherPieces(gear.Armour[slot], woman, cls));
+        }
+        return pieces;
+    }
+
     // A woman's Common mage cloth set on the Boss, slot by slot (HeavyArmour.MagePieces).
     static List<string> MagePieces(BossGear gear, bool woman, AdventurerClass? cls)
     {
@@ -102,8 +119,10 @@ public partial class GuildBootstrap
         return pieces;
     }
 
-    static GearItem ClothHat(BossGear gear) =>
-        gear?.Armour[(int)GearSlot.Head] is GearItem piece && AdventurerFigure.ModelOf(piece) == AdventurerFigure.ArmourModel.Hat ? piece : null;
+    // Not the archer's head piece: that one is her own (HeavyArmour.ArcherPieces).
+    static GearItem ClothHat(BossGear gear, bool woman, AdventurerClass? cls) =>
+        gear?.Armour[(int)GearSlot.Head] is GearItem piece && AdventurerFigure.ModelOf(piece) == AdventurerFigure.ArmourModel.Hat
+            && HeavyArmour.ArcherPieces(piece, woman, cls).Length == 0 ? piece : null;
 
     // Rebuilt whenever the look changes: on load and when a character is created. No look yet: no body, first person only.
     void SpawnPlayerBody()

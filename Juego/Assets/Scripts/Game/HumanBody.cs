@@ -404,7 +404,7 @@ public sealed partial class HumanBody : MonoBehaviour
         band == StockingBand.Lace || band == StockingBand.LaceWave ? StockingLaceBandHeight : band == StockingBand.Wide ? StockingWideBandHeight : StockingBandHeight;
 
     public bool Female { get; private set; }
-    public float Height => (Female ? FemaleBaseHeight : MaleBaseHeight) * heightScale;
+    public float Height => (Creature ? GoblinBaseHeight : Female ? FemaleBaseHeight : MaleBaseHeight) * heightScale;
     public int MissingBlendShapeCount => missingBlendShapes.Count;
     public SkinnedMeshRenderer SkinRenderer => skinnedRenderer;
     public SkinnedMeshRenderer StockingRingRenderer => stockingRings[0].Renderer != null ? stockingRings[0].Renderer : stockingRings[1].Renderer;
@@ -667,6 +667,7 @@ public sealed partial class HumanBody : MonoBehaviour
 
     public void Apply(CharacterLook look, Color skin, Color hair, Color eyes)
     {
+        if (Creature) return; // the goblin model has none of it (HumanBody.Creature)
         zoneScales = CreatorPresets.ZoneScales(look, Female);
         Bound = Female && look != null && look.Get(BindingLookId) == 1;
         if (Female)
@@ -796,6 +797,7 @@ public sealed partial class HumanBody : MonoBehaviour
 
     public void SetOutfit(PaintedOutfit o)
     {
+        if (Creature) return; // the goblin model has none of it (HumanBody.Creature)
         bool anyPiece = o.Shirt.a > 0f || o.Sleeve.a > 0f || o.Pants.a > 0f ||
                         o.Boots.a > 0f || o.Gloves.a > 0f || o.Cuffs.a > 0f;
         float paintOn = anyPiece ? 1f : 0f;
@@ -848,6 +850,7 @@ public sealed partial class HumanBody : MonoBehaviour
 
     void ApplyStocking(StockingLook left, StockingLook right, float stretchL, float stretchR, bool mirrorTights = true)
     {
+        if (Creature) return; // the goblin model has none of it (HumanBody.Creature)
         left.Sides = StockingSides.Both;
         right.Sides = StockingSides.Both;
         if (mirrorTights && StockingIsOn(left) && left.Tights) { right = left; stretchR = stretchL; }
@@ -1887,6 +1890,7 @@ public sealed partial class HumanBody : MonoBehaviour
 
     void LateUpdate()
     {
+        if (Creature) return; // the goblin model has none of it (HumanBody.Creature)
         UpdateFace();
         SyncBeardShapes();
         if (!stockingOn) return;
@@ -1902,6 +1906,7 @@ public sealed partial class HumanBody : MonoBehaviour
     // VRoid hair (pelo_<style>_<m|f>.fbx, 100% on Head), rebound to this body's bones by name; null or empty: none.
     public void SetHair(string style)
     {
+        if (Creature) return; // the goblin model has none of it (HumanBody.Creature)
         if (style == null) style = string.Empty;
         if (style == hairStyle) return;
         hairStyle = style;
@@ -1915,6 +1920,7 @@ public sealed partial class HumanBody : MonoBehaviour
     // VRoid head accessories (adornos/adorno_<id>_<m|f>.fbx), bound to the body and to the worn hair's spring bones of their own style, never tinted with the hair colour.
     public void SetAccessories(IReadOnlyList<string> ids)
     {
+        if (Creature) return; // the goblin model has none of it (HumanBody.Creature)
         pendingAccessories.Clear();
         if (ids != null && hairRenderer != null) // seated on the hair: over a bare scalp (no hair, or its model missing) they float
         {

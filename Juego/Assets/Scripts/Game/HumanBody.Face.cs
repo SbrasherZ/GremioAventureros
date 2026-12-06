@@ -18,6 +18,7 @@ public sealed partial class HumanBody
 
     public void SetFaceMood(int mood)
     {
+        if (Creature) return; // the goblin model has none of it (HumanBody.Creature)
         mood = FaceMoods.ValidMood(mood);
         if (mood == faceMood && faceKeys != null) return;
         faceMood = mood;
@@ -28,6 +29,7 @@ public sealed partial class HumanBody
 
     public void PlayFaceGesture(int gesture)
     {
+        if (Creature) return; // the goblin model has none of it (HumanBody.Creature)
         if (gesture < 0 || gesture >= FaceMoods.Gestures.Length) return;
         EnsureFaceKeys();
         faceGesture = gesture;

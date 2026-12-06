@@ -184,7 +184,8 @@ public sealed partial class HeavyArmour
     // along the strands; what still crosses the cloth is pulled in.
     // shortcut: a later SetHair shows the hair untucked (equip again), as TuckHair.
     // The tucked places are kept by hairstyle, hat and head shape (TuckKey): solving them takes 16-132 ms.
-    void TuckHairUnderHat(SkinnedMeshRenderer hat)
+    // band, tilt: another head piece's frame (the archer's cap); null: the mage hat's.
+    void TuckHairUnderHat(SkinnedMeshRenderer hat, Vector3? band = null, float tilt = HatTilt)
     {
         var clock = System.Diagnostics.Stopwatch.StartNew();
         var hair = body.HairRenderer;
@@ -197,8 +198,8 @@ public sealed partial class HeavyArmour
             Debug.LogWarning("HeavyArmour: no Head bind pose to tuck the hair under the hat.");
             return;
         }
-        Vector3 centre = BlenderHead + (body.Female ? HatBandFemale : HatBandMale);
-        var headToHat = Matrix4x4.Rotate(Quaternion.AngleAxis(HatTilt, Vector3.right)) * Matrix4x4.Translate(-centre) * toBlender * skinToHead.inverse;
+        Vector3 centre = BlenderHead + (band ?? (body.Female ? HatBandFemale : HatBandMale));
+        var headToHat = Matrix4x4.Rotate(Quaternion.AngleAxis(tilt,Vector3.right)) * Matrix4x4.Translate(-centre) * toBlender * skinToHead.inverse;
         var hairToHat = headToHat * hairToHead;
         string key = TuckKey(hair.sharedMesh, hat.sharedMesh, skin);
         if (!HatTucks.TryGetValue(key, out var tuck))

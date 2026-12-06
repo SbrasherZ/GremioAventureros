@@ -944,7 +944,7 @@ public partial class GuildBootstrap
                     ? Math.Clamp(ret.ErrandDone[i], 0, goal.Count)
                     : 0;
                 if (doneCount >= goal.Count) goalsCompleted++;
-                perGoalLines.Add($"{ArenaBootstrap.ErrandGoalLabel(goal)}: {doneCount}/{goal.Count}");
+                perGoalLines.Add(ArenaBootstrap.ErrandGoalProgressLine(goal, doneCount));
             }
             returnGoalLines.Add($"Objetivos cumplidos: {goalsCompleted}/{errand.Goals.Count}");
             returnGoalLines.AddRange(perGoalLines);

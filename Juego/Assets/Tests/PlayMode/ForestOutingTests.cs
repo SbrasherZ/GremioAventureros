@@ -303,6 +303,44 @@ public class ForestOutingTests
         Assert.IsTrue(File.Exists(overviewPath) && new FileInfo(overviewPath).Length > 0, "bosque_desde_arriba.png exists");
     }
 
+    // Trailer clip: entering a daytime forest errand, then rising over the trees. Frames in Logs/trailer/6_bosque,
+    // encoded by herramientas/blender/trailer_montaje.py.
+    [UnityTest, Timeout(900000)]
+    public IEnumerator RecordTrailerForest()
+    {
+        const int Fps = 30, Frames = 210;
+        int seed = FindDaySeed(_ => true);
+        ArenaBootstrap.ResetForestTestZonesForTest();
+        yield return BootForestTestOuting(seed);
+        Player.GodMode = true;
+        string folder = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Logs", "trailer", "6_bosque"));
+        if (Directory.Exists(folder)) Directory.Delete(folder, true);
+        Directory.CreateDirectory(folder);
+        // Walk in at eye height as the player does, the view and arms being the player's own.
+        var nav = Arena.Cave;
+        Vector3 start = Arena.ForestEntranceWorld, end = start;
+        for (float d = 0.5f; d <= 9f && IsWalkable(nav, start + Vector3.forward * d); d += 0.5f) end = start + Vector3.forward * d;
+        var bob = new ViewBob(); // the game's step bob, which the player's own walking would drive
+        Vector3 last = start;
+        Time.captureFramerate = Fps;
+        for (int i = 0; i < Frames; i++)
+        {
+            float t = Mathf.SmoothStep(0f, 1f, i / (Frames - 1f));
+            Vector3 foot = Vector3.Lerp(start, end, t);
+            bob.Tick(Vector3.Distance(foot, last) * Fps, true, 1f / Fps);
+            last = foot;
+            Player.PlaceAt(foot, 0f);
+            Player.LookAt(foot + Vector3.up * ArenaPlayer.EyeHeight + new Vector3(Mathf.Sin(t * 2.2f) * 4f, -0.6f, 14f));
+            yield return null;
+            var view = Player.View.transform;
+            var eye = view.position + view.parent.rotation * bob.Offset;
+            var image = Render(eye, eye + view.forward, 68f, 1920, 1080, 500f, ForestGameTuning.DaySkyColor);
+            File.WriteAllBytes(Path.Combine(folder, $"f{i + 1:0000}.png"), image.EncodeToPNG());
+            Object.Destroy(image);
+        }
+        Time.captureFramerate = 0;
+    }
+
     static void Capture(string name, Vector3 from, Vector3 lookAt, float fov, Color background)
     {
         var image = Render(from, lookAt, fov, 1600, 900, 500f, background);

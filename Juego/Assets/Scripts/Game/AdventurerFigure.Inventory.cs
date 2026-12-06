@@ -14,9 +14,10 @@ public partial class AdventurerFigure : MonoBehaviour
     // The one lookup of what an armour piece looks like, by weight and slot: the plate kit's pieces, the mage robe, the
     // mage's hat (HeavyArmour.Hat, on casters), a woman's Uncommon or Rare leather set (HeavyArmour.LeatherPiece), a woman brawler's
     // cloth set (HeavyArmour.CranePiece, only with her class), a woman warrior's mail set (HeavyArmour.WarriorPieces, only with her
-    // class), a woman's Rare+ witch cloth set (HeavyArmour.WitchPieces) or Common/Uncommon mage cloth set (HeavyArmour.MagePieces)
-    // or nothing yet (the rest of the leather, cloth and mail are only numbers: the clothes show). A new set adds its row here.
-    public enum ArmourModel { None, PlateKit, Robe, Hat, LeatherThorn, LeatherFalcon, Crane, Bear, Witch, MageCommon }
+    // class), a woman's Rare+ witch cloth set (HeavyArmour.WitchPieces), a woman Marksman's Common/Uncommon archer cloth set
+    // (HeavyArmour.ArcherPieces), or Common/Uncommon mage cloth set (HeavyArmour.MagePieces), or nothing yet (the rest of the
+    // leather, cloth and mail are only numbers: the clothes show). A new set adds its row here.
+    public enum ArmourModel { None, PlateKit, Robe, Hat, LeatherThorn, LeatherFalcon, Crane, Bear, Witch, Archer, MageCommon }
 
     public static ArmourModel ModelOf(GearItem piece, bool woman = false, AdventurerClass? cls = null) => piece == null || piece.Kind != GearKind.Armour ? ArmourModel.None : piece.Weight switch
     {
@@ -24,6 +25,7 @@ public partial class AdventurerFigure : MonoBehaviour
         AdventurersGuild.Core.Armour.Mail => HeavyArmour.WarriorPieces(piece, woman, cls).Length > 0 ? ArmourModel.Bear : ArmourModel.None,
         AdventurersGuild.Core.Armour.Cloth when HeavyArmour.CranePiece(piece, woman, cls) != null => ArmourModel.Crane,
         AdventurersGuild.Core.Armour.Cloth when HeavyArmour.WitchPieces(piece, woman, cls).Length > 0 => ArmourModel.Witch,
+        AdventurersGuild.Core.Armour.Cloth when HeavyArmour.ArcherPieces(piece, woman, cls).Length > 0 => ArmourModel.Archer,
         AdventurersGuild.Core.Armour.Cloth when HeavyArmour.MagePieces(piece, woman, cls).Length > 0 => ArmourModel.MageCommon,
         AdventurersGuild.Core.Armour.Cloth when piece.Slot == GearSlot.Chest => ArmourModel.Robe,
         AdventurersGuild.Core.Armour.Cloth when piece.Slot == GearSlot.Head => ArmourModel.Hat,

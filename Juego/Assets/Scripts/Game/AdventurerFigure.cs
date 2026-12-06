@@ -29,6 +29,7 @@ public partial class AdventurerFigure : MonoBehaviour
     const int EyeSeedSalt = 0x5EED;
     const float MaxSwing = 26, StepLength = 0.72f, RootHeight = 1;
     const float MinTilt = 32, ShieldTurn = 20; // degrees: blades carried low lean back at least this much; shields turn this far forward
+    const float GoblinBelowLook = 0.15f;       // m: the goblin model stands this much under its Look height (1.38-1.50; the old shell's legs were cut by 0.78)
     const float CombatGripAngle = 80;          // degrees a fighting goblin's mace or dagger points forward from back up the arm (90: square to it)
     const float FemaleKitArmSpread = 18;       // degrees from vertical: with less the hands go through the skirt or belly plate (book 12)
     // The heel pose every clip made on the women's kit has baked in (the grebas_f boots, tacon_f.json): what HeelContent measures.
@@ -357,6 +358,8 @@ public partial class AdventurerFigure : MonoBehaviour
             if (warrior.Length > 0) return warrior;
             var witch = HeavyArmour.WitchPieces(a.Armour[(int)slot], woman, a.Class);
             if (witch.Length > 0) return witch;
+            var archer = HeavyArmour.ArcherPieces(a.Armour[(int)slot], woman, a.Class);
+            if (archer.Length > 0) return archer;
             var mage = HeavyArmour.MagePieces(a.Armour[(int)slot], woman, a.Class);
             if (mage.Length > 0) return mage;
             string single = HeavyArmour.CranePiece(a.Armour[(int)slot], woman, a.Class) ?? HeavyArmour.LeatherPiece(a.Armour[(int)slot], woman);
@@ -404,7 +407,7 @@ public partial class AdventurerFigure : MonoBehaviour
     PaintedOutfit paint;      // as the tailor left it, for CreatePlayer to recolour
     static readonly Color PlayerShirt = new Color(0.2f, 0.3f, 0.55f); // the guild's blue
 
-    // A goblin of the arena: green-skinned (or tinted by its element), short-legged and big-headed, holding its real weapons ready.
+    // A goblin of the arena: the goblin model (HumanBody.Creature), green-skinned (or tinted by its element), holding its real weapons ready.
     // gear: 1 armoured, 2 agile, 4 cowardly, 8 brutish, 16 chief, 32 elite (what each adds is in Tailor.Goblin). eye: glowing eye colour, or yellow.
     public static AdventurerFigure CreateGoblin(Transform root, int seed, Color skin, int gear, Color? eye, Weapon main, Weapon off)
     {
@@ -412,8 +415,6 @@ public partial class AdventurerFigure : MonoBehaviour
         f.combatCarry = true;
         f.sheathed = false;
         f.Build(Attire.Goblin, seed, skin, gear, eye);
-        f.head.localScale = Vector3.one * 1.3f;
-        f.legLength = 0.78f;
         f.Rig();
         f.TorsoPitch = 10; // hunched
         f.Equip(main, off);
@@ -755,6 +756,8 @@ public partial class AdventurerFigure : MonoBehaviour
             BraceShield(i);
             PlaceShield(i);
         }
+        ThumbForward();
+        AimSpear();
         if (clips != null && clips.Falling) RestOnFloor();
         SheathReach();
         HangQuiver();
@@ -1021,6 +1024,63 @@ public partial class AdventurerFigure : MonoBehaviour
     const float TipClearance = 0.12f; // m the tip of a blade carried low stays above the floor (as Hold tilts it at rest)
     const float CarryTakeOver = 4f;   // the steady carry is whole by a quarter of the clip's blend-in, before the swing reaches the floor
 
+    // Standing and walking hang the hands palm back, and the fighting arms' poses turn the fist the same way, so a weapon
+    // gripped out of the thumb side (combatCarry) pointed across the body and into a leg (the author, 2026-12-06: a knight's
+    // mace and the goblins'). Out of a blow (SteadyGrip) the forearm turns until the weapon points ahead, half in the forearm
+    // and half at the wrist; the fist and what it holds turn with it.
+    const float CombatTwistMax = 120f; // degrees
+    const float SteadyGripRate = 6f;   // per second, easing in and out of a blow
+    public bool SteadyGrip = true;      // set by the body: false while it winds up, strikes or recovers
+    float steadyGrip = 1f;
+    readonly Transform[] combatHeld = new Transform[2]; // the weapon each hand holds in the fighting grip
+
+    void ThumbForward()
+    {
+        float target = combatCarry && SteadyGrip && !(clips != null && (clips.Acting || clips.Casting || clips.Falling)) ? 1f : 0f;
+        steadyGrip = Mathf.MoveTowards(steadyGrip, target, Time.deltaTime * SteadyGripRate);
+        if (steadyGrip <= 0f) return;
+        for (int i = 0; i < 2; i++)
+        {
+            var weapon = combatHeld[i];
+            if (!weapon || !lowerArmBones[i] || !handBones[i]) continue;
+            var pivot = lowerArmBones[i].position;
+            var axis = (handBones[i].position - pivot).normalized;
+            var blade = Vector3.ProjectOnPlane(weapon.up, axis); // the length of the weapon (WeaponModel's up)
+            var ahead = Vector3.ProjectOnPlane(model.forward, axis);
+            if (blade.sqrMagnitude < 1e-6f || ahead.sqrMagnitude < 1e-6f) continue;
+            float turn = Mathf.Clamp(Vector3.SignedAngle(blade, ahead, axis), -CombatTwistMax, CombatTwistMax) * steadyGrip;
+            var half = Quaternion.AngleAxis(turn * 0.5f, axis);
+            lowerArmBones[i].rotation = half * lowerArmBones[i].rotation;
+            handBones[i].rotation = half * handBones[i].rotation;
+            var whole = half * half;
+            hands[i].SetPositionAndRotation(pivot + whole * (hands[i].position - pivot), whole * hands[i].rotation);
+        }
+    }
+
+    // A spear levelled at the hip (Carry.Forward) keeps the fist's turn, and the takes' lunges (made for a blade) and the
+    // procedural thrust turn the fist so it pointed back or at the floor while the goblin lunged (the author, 2026-12-06).
+    // Through a blow (not SteadyGrip) the wrist turns it level and ahead, so the thrust runs along it.
+    const float SpearAimRate = 8f; // per second, easing in and out of a blow
+    float spearAim;
+    readonly Transform[] levelled = new Transform[2]; // the spear each hand holds levelled
+
+    void AimSpear()
+    {
+        float target = !SteadyGrip && !(clips != null && clips.Falling) ? 1f : 0f;
+        spearAim = Mathf.MoveTowards(spearAim, target, Time.deltaTime * SpearAimRate);
+        if (spearAim <= 0f) return;
+        var ahead = Vector3.ProjectOnPlane(model.forward, Vector3.up).normalized;
+        for (int i = 0; i < 2; i++)
+        {
+            var spear = levelled[i];
+            if (!spear || !handBones[i]) continue;
+            var turn = Quaternion.Slerp(Quaternion.identity, Quaternion.FromToRotation(spear.up, ahead), spearAim); // up: its length, tip first
+            var wristAt = handBones[i].position;
+            handBones[i].rotation = turn * handBones[i].rotation;
+            hands[i].SetPositionAndRotation(wristAt + turn * (hands[i].position - wristAt), turn * hands[i].rotation);
+        }
+    }
+
     void SteadyCarried(float w)
     {
         foreach (var c in carried)
@@ -1063,16 +1123,18 @@ public partial class AdventurerFigure : MonoBehaviour
         var thighRadius = new float[2];
         var shinRadius = new float[2];
 
-        if (attire != Attire.Goblin)
+        // Every figure has a skinned body: a VRoid person, or the arena's goblin model (HumanBody.Creature).
         {
-            bool female = gender.HasValue ? gender.Value == Gender.Female
+            bool goblin = attire == Attire.Goblin;
+            bool female = !goblin && (gender.HasValue ? gender.Value == Gender.Female
                 : attire == Attire.Receptionist ? true
                 : attire == Attire.Worker ? false
-                : (seed & 1) == 1;
+                : (seed & 1) == 1);
             model = Node("Modelo", transform, new Vector3(0, -RootHeight, 0));
-            human = HumanBody.Create(model, female);
-            human.Apply(customLook ?? HumanBody.RandomLook(seed, female), look.Skin, look.Hair,
-                customLook != null ? customEyes : HumanBody.RandomEyes(new System.Random(seed ^ EyeSeedSalt)));
+            human = goblin ? HumanBody.CreateGoblin(model, look.Height - GoblinBelowLook) : HumanBody.Create(model, female);
+            if (!goblin)
+                human.Apply(customLook ?? HumanBody.RandomLook(seed, female), look.Skin, look.Hair,
+                    customLook != null ? customEyes : HumanBody.RandomEyes(new System.Random(seed ^ EyeSeedSalt)));
             Height = human.Height;
             scale = Height / BaseHeight;
 
@@ -1229,6 +1291,7 @@ public partial class AdventurerFigure : MonoBehaviour
         bool armoured = human != null && (plate != null || (attire == Attire.Knight && !uniformed));
         var t = new Tailor(look) { Vroid = human != null, Female = human != null && human.Female, Armoured = armoured, Bare = (uniformed || plate != null) && !bossClothes, PaintOnly = bossClothes };
         t.Dress(attire);
+        if (attire == Attire.Goblin) human.DressGoblin(look.Skin, look.Eye, t.GoblinGear);
         if (human != null)
         {
             paint = t.Paint;
@@ -1265,6 +1328,7 @@ public partial class AdventurerFigure : MonoBehaviour
         {
             armour.DyeCrane(crane, true, craneClass ?? AdventurerClass.Brawler);
             armour.DyeMage(crane, true, craneClass ?? AdventurerClass.Brawler);
+            armour.DyeArcher(crane, true, craneClass ?? AdventurerClass.Brawler);
         }
         for (int i = 0; i < 2 && human != null; i++) // every human: the clips' heel pose may need taking off
         {
@@ -1679,6 +1743,8 @@ public partial class AdventurerFigure : MonoBehaviour
                     float tilt = Mathf.Clamp(Mathf.Acos(Mathf.Clamp01((handHeight - 0.12f) / reach)) * Mathf.Rad2Deg, MinTilt, 80);
                     want = Quaternion.AngleAxis(180 + tilt, Vector3.right) * Quaternion.AngleAxis(hand == 0 ? 90 : -90, Vector3.up);
                 }
+                combatHeld[hand] = combatCarry && carry is not (Carry.Upright or Carry.Forward or Carry.Book or Carry.Palm) ? t : null;
+                levelled[hand] = carry == Carry.Forward ? t : null;
                 at = new Vector3(0, -0.01f, 0.012f);
                 var handTurn = ArmRest(hand);
                 if (human != null && carry != Carry.Palm)

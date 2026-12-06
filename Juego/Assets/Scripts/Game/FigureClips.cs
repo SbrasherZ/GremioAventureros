@@ -105,8 +105,6 @@ public sealed class FigureClips
     public static readonly string[] MaleStances = IdleStances.Male;
     public static readonly string[] FemaleStances = IdleStances.Female;
 
-    const string MaleModelPath = "Personajes/humano_m";
-    const string FemaleModelPath = "Personajes/humano_f";
     const string AnimPathPrefix = "Animaciones/AN_humano_";
     const string AnimFolder = "Animaciones/";
     const float InterruptInMinWeight = 0.15f;
@@ -220,7 +218,7 @@ public sealed class FigureClips
 
         animator = human.GetComponent<Animator>();
         if (animator == null) animator = human.gameObject.AddComponent<Animator>();
-        if (animator.avatar == null) animator.avatar = LoadAvatar(human.Female);
+        if (animator.avatar == null) animator.avatar = LoadAvatar(human.ModelPath);
         animator.applyRootMotion = false;
         animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
 
@@ -1214,9 +1212,8 @@ public sealed class FigureClips
         return loaded;
     }
 
-    static Avatar LoadAvatar(bool female)
+    static Avatar LoadAvatar(string path)
     {
-        string path = female ? FemaleModelPath : MaleModelPath;
         var avatar = Resources.Load<Avatar>(path);
         if (avatar != null) return avatar;
         var avatars = Resources.LoadAll<Avatar>(path);

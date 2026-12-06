@@ -227,8 +227,11 @@ public partial class AdventurerFigure
         Vector3 thumbWay = across.sqrMagnitude > 1e-8f ? (palm + across.normalized).normalized : palm;
         Vector3 along = (BindAt(skin, side + "IndexIntermediate") - BindAt(skin, side + "IndexProximal")).normalized;
         if (across.sqrMagnitude < 1e-8f || along.sqrMagnitude < 0.5f) thumbAim = null;
-        var knuckles = Vector3.zero; // the middle of the four, at bind
-        for (int f = 1; f < FingerNames.Length; f++) knuckles += BindAt(skin, side + FingerNames[f] + "Proximal") * 0.25f;
+        var knuckles = Vector3.zero; // the middle of the fingers, at bind (four on a person, three on the goblin)
+        int knuckleCount = 0;
+        for (int f = 1; f < FingerNames.Length; f++)
+            if (human.Bone(side + FingerNames[f] + "Proximal") != null) { knuckles += BindAt(skin, side + FingerNames[f] + "Proximal"); knuckleCount++; }
+        if (knuckleCount > 0) knuckles /= knuckleCount;
         float toMetres = skin.transform.lossyScale.x;
         foreach (var finger in FingerNames)
         {
@@ -237,28 +240,33 @@ public partial class AdventurerFigure
             var joint = new Transform[3];
             var at = new Vector3[3];
             var rot = new Quaternion[3];
-            bool bound = true;
+            int count = 0; // joints bound, from the knuckle: three on a person, two on the goblin (HumanBody.Creature)
             var turned = Quaternion.identity; // the thumb's turn so far, in the mesh's space
             for (int j = 0; j < 3; j++)
             {
                 joint[j] = human.Bone(side + finger + FingerJoints[j]);
                 int b = joint[j] != null ? System.Array.IndexOf(bones, joint[j]) : -1;
-                if (b < 0 || b >= binds.Length) { bound = false; continue; }
+                if (b < 0 || b >= binds.Length || count < j) continue;
                 var toMesh = binds[b].inverse;
                 at[j] = toMesh.MultiplyPoint3x4(Vector3.zero);
                 rot[j] = toMesh.rotation;
+                count++;
             }
+            bool bound = count >= 2;
             if (stout && on && bound && finger != "Thumb")
                 curl = StoutCurl(grip.Value.Radius, new Vector2(Vector3.Dot(at[0] - knuckles, along), Vector3.Dot(at[0] - knuckles, palm)) * toMetres,
-                    (at[1] - at[0]).magnitude * toMetres, (at[2] - at[1]).magnitude * toMetres);
+                    (at[1] - at[0]).magnitude * toMetres, count > 2 ? (at[2] - at[1]).magnitude * toMetres : (at[1] - at[0]).magnitude * toMetres * PhalanxLength[1] / PhalanxLength[0]);
+            // A two-bone finger: its last bone spans two phalanges, a chord over both arcs, so it turns by the second joint's curl
+            // and half the third's (each curl is half the arc before and after the joint, GripCurl).
+            if (count == 2 && finger != "Thumb") curl = new[] { curl[0], curl[1] + curl[2] * 0.5f, 0f };
             for (int j = 0; j < 3; j++)
             {
                 var bone = joint[j];
                 if (bone == null) continue;
                 if (!fingerRest.TryGetValue(bone, out var rest)) fingerRest[bone] = rest = bone.localRotation;
                 bone.localRotation = rest;
-                if (!on || !bound) continue;
-                var dir = (j < 2 ? at[j + 1] - at[j] : at[j] - at[j - 1]).normalized;
+                if (!on || !bound || j >= count) continue;
+                var dir = (j < count - 1 ? at[j + 1] - at[j] : at[j] - at[j - 1]).normalized;
                 var bent = Quaternion.FromToRotation(dir, Vector3.RotateTowards(dir, toward, curl[j] * Mathf.Deg2Rad, 0f));
                 if (finger == "Thumb" && thumbAim != null)
                 {
@@ -350,15 +358,23 @@ public partial class AdventurerFigure
     {
         string side = i == 0 ? "Right" : "Left";
         var hb = handBones[i];
-        var at = new Vector3[FingerJoints.Length]; // each joint, the mean of the four fingers
+        var at = new Vector3[FingerJoints.Length]; // each joint, the mean of the fingers
         int n = 0;
-        for (int j = 0; j < FingerJoints.Length; j++)
-            for (int f = 1; f < FingerNames.Length; f++)
-            {
-                var b = human.Bone(side + FingerNames[f] + FingerJoints[j]);
-                if (b != null) { at[j] += b.position * 0.25f; n++; }
-            }
-        if (hb == null || n < 12) return new Vector3(0, -0.01f, 0.012f);
+        for (int f = 1; f < FingerNames.Length; f++)
+        {
+            Transform knuckle = human.Bone(side + FingerNames[f] + "Proximal"), middle = human.Bone(side + FingerNames[f] + "Intermediate");
+            if (knuckle == null || middle == null) continue;
+            var last = human.Bone(side + FingerNames[f] + "Distal");
+            // The goblin's fingers have two bones: the third point is the end of the second, along its own axis as the
+            // first runs along its parent's (both bones of the chain share their axis convention).
+            at[0] += knuckle.position;
+            at[1] += middle.position;
+            at[2] += last != null ? last.position
+                : middle.position + middle.TransformDirection(middle.localPosition.normalized) * Vector3.Distance(knuckle.position, middle.position);
+            n++;
+        }
+        if (hb == null || n < 2) return new Vector3(0, -0.01f, 0.012f);
+        for (int j = 0; j < at.Length; j++) at[j] /= n;
         // A fist: the middle of the circle through the three joints, where the fingers leave room for the grip (GripCurl).
         var hole = from > 0 ? (at[1] + at[2]) * 0.5f : Circumcentre(at[0], at[1], at[2]);
         // A stout handle lies against the palm: out of it from the knuckles' line, the side the fingers close to.
@@ -369,7 +385,8 @@ public partial class AdventurerFigure
             hole = at[0] + outOfPalm * (PalmPad + heldRadius[i]);
         }
         var rel = Quaternion.Inverse(hb.rotation) * (hole - hb.position);
-        return (restRel[side + "Hand"] * rel - Vector3.down * PalmOffset) / scale;
+        // In metres here; hands[i]'s units also carry the scale outside the figure (a goblin's size, GoblinBody), not only its own.
+        return (restRel[side + "Hand"] * rel - Vector3.down * PalmOffset) / hands[i].lossyScale.x;
     }
 
     static Vector3 Circumcentre(Vector3 a, Vector3 b, Vector3 c)
@@ -410,7 +427,7 @@ public partial class AdventurerFigure
             {
                 var bone = bones[weights[k].boneIndex0]; // the bone that weighs most
                 if (bone == null || !bone.name.StartsWith(side)) continue;
-                var p = tr.position + tr.rotation * v[k];
+                var p = tr.TransformPoint(v[k]); // with its scale: the goblin's skin is scaled 1.4 (it lay inside the board)
                 bool keep = bone.name.EndsWith("LowerArm") || bone.name.EndsWith("Hand")
                     || (bone.name.EndsWith("UpperArm") && Vector3.Distance(p, elbow) < ShieldElbowReach);
                 bool hand = bone.name.EndsWith("Hand");

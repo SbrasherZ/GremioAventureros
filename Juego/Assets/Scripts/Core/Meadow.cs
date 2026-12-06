@@ -8,8 +8,12 @@ namespace AdventurersGuild.Core
     /// </summary>
     public static class MeadowTuning
     {
-        public const int Width = 140, Height = 140, Border = 3, MaxAttempts = 16, RetrySeedStep = 7919;
+        public const int MeadowMinSize = 160, MeadowMaxSize = 240;
+        public const int DefaultWidth = 140, DefaultHeight = 140;
+        public const int Border = 3, MaxAttempts = 16, RetrySeedStep = 7919;
+        public const int SizeSeedPrime = 1103515245, SizeSeedSalt = 54321;
         public const float CellSize = 1f;
+        public const float CliffMaxScale = 2.0f, GrassAttemptMaxScale = 3.0f;
 
         // Openness and elevation guarantees
         public const float MinWalkableShare = 0.75f;
@@ -20,9 +24,9 @@ namespace AdventurersGuild.Core
         public const float WaterLevelEpsilon = 1e-4f;
 
         // Entrance, camp hollow, and patrols
-        public const int EntranceMinX = 58, EntranceMaxX = 82, EntranceMinZ = 9, EntranceMaxZ = 12, EntranceRadius = 6;
-        public const int CampMinX = 28, CampMaxX = 112, CampMinZ = 120, CampMaxZ = 125, CampRadius = 9, MinCampDistance = 100;
-        public const int CampCandidates = 24, CampHollowRadius = 15, CampStreamClearance = 20;
+        public const int BaseEntranceMinX = 58, BaseEntranceMaxX = 82, EntranceMinZ = 9, EntranceMaxZ = 12, EntranceRadius = 6;
+        public const int BaseCampMinX = 28, BaseCampMaxX = 112, BaseCampMinZ = 120, BaseCampMaxZ = 125, CampRadius = 9, BaseMinCampDistance = 100;
+        public const int BaseCampCandidates = 24, CampHollowRadius = 15, CampStreamClearance = 20;
         public const float CampHollowDepth = 2.2f, CampHollowMaxDepth = 4.0f, CampHollowTargetRimRise = 2.1f;
         public const float CampStreamPenalty = 4.0f;
         public const int CampHollowRingInner = 11, CampHollowRingOuter = 18;
@@ -32,18 +36,18 @@ namespace AdventurersGuild.Core
         public const int CampHollowLairRadiusPad = 4, CampHollowLairRimInset = 3;
         public const float LairFlattenCenterBias = 0.25f, CampApproachOuterDist = 18.5f;
 
-        public const int PatrolLeftMinX = 20, PatrolLeftMaxX = 58, PatrolRightMinX = 82, PatrolRightMaxX = 120;
-        public const int PatrolSouthMinZ = 22, PatrolSouthMaxZ = 66, PatrolNorthMinZ = 74, PatrolNorthMaxZ = 108;
+        public const int BasePatrolLeftMinX = 20, BasePatrolLeftMaxX = 58, BasePatrolRightMinX = 82, BasePatrolRightMaxX = 120;
+        public const int BasePatrolSouthMinZ = 22, BasePatrolSouthMaxZ = 66, BasePatrolNorthMinZ = 74, BasePatrolNorthMaxZ = 108;
         public const int PatrolEntranceClearance = 16, PatrolCampClearance = 18, PatrolStreamClearance = 10, PatrolFarmPad = 7;
-        public const int PatrolRadius = 7, PatrolCandidates = 28, PatrolFallbackStep = 4;
+        public const int PatrolRadius = 7, BasePatrolCandidates = 28, PatrolFallbackStep = 4;
         public const float PatrolVantageMinElevation = 1.5f;
         public const int PatrolVantageMinDist = 8, PatrolVantageMaxDist = 34, PatrolVantageStep = 3;
         public const int PatrolVantageProbeDist = 18, PatrolVantageProbeDirs = 8;
         public const float PatrolVantageWeight = 1.5f;
 
         // Smooth variable stream valley and ford
-        public const float StreamBaseMinZ = 52f, StreamBaseMaxZ = 82f, StreamMinZ = 38f, StreamMaxZ = 94f;
-        public const float StreamMaxTilt = 36f;
+        public const float BaseStreamBaseMinZ = 52f, BaseStreamBaseMaxZ = 82f, BaseStreamMinZ = 38f, BaseStreamMaxZ = 94f;
+        public const float BaseStreamMaxTilt = 36f;
         public const float StreamWaveAmpMin = 5.5f, StreamWaveAmpMax = 9.0f;
         public const float StreamWaveFreq = 0.044f, StreamWaveMainRatio = 0.72f, StreamWaveSecondRatio = 0.28f, StreamWaveSecondFreqMul = 1.85f;
         public const float StreamWaterHalfWidth = 1.45f;
@@ -52,42 +56,42 @@ namespace AdventurersGuild.Core
         public const float StreamValleyDepthMin = 1.9f, StreamValleyDepthMax = 3.3f;
         public const float StreamValleyWidthFreq = 0.028f, StreamValleyDepthFreq = 0.034f;
         public const int StreamDistCacheRadius = 22, StreamBlendRadius = 6;
-        public const int FordHalfWidth = 2, FordMinX = 24, FordMaxX = 116, FordNoPathEdgeInset = 12;
+        public const int FordHalfWidth = 2, BaseFordMinX = 24, BaseFordMaxX = 116, FordNoPathEdgeInset = 12;
         public const int FordApproachDepth = 4, FordFlatHalf = 3, FordBlendSpan = 8;
 
         // Dirt road
         public const float PathRadius = 1.5f;
-        public const int PathStartStraight = 8, PathMidSplit = 70, PathSideMargin = 16, PathSideOffset = 26;
-        public const int PathBandNear = 48, PathBandFar = 92;
-        public const int PathAmpMin = 7, PathAmpMax = 16;
+        public const int BasePathStartStraight = 8, BasePathSideMargin = 16, PathSideOffset = 26;
+        public const int BasePathBandNear = 48, BasePathBandFar = 92;
+        public const int BasePathAmpMin = 7, BasePathAmpMax = 16;
         public const float PathWaveCycles = 1.5f, PathDoubleCrossDamp = 0.72f;
         public const int PathMaxBuildRetries = 6, PathDistCacheRadius = 12;
         public const int PathCampClearance = 22, MinCampPathDistance = 16, PathFarmClearance = 5;
-        public const int PathCrossingFlatPad = 3, PathCrossingBlendMargin = 7, PathCrossingMinX = 16, PathCrossingMaxX = 123, PathBorderPad = 4;
+        public const int PathCrossingFlatPad = 3, PathCrossingBlendMargin = 7, BasePathCrossingMinX = 16, PathBorderPad = 4;
         public const int PathBlendRadius = 4, PathSmoothWindow = 7;
 
         // Farm on flat ground (same building/field dimensions as Forest for future mill/farm reuse)
         public const int FarmFieldWidth = 14, FarmFieldHeight = 10, FarmHouseWidth = 6, FarmHouseHeight = 5, FarmGapWidth = 3, FarmHouseGap = 2;
-        public const int FarmMinZ = 12, FarmMaxZ = 52, FarmDepthStep = 2, FarmXStep = 2;
+        public const int BaseFarmMinZ = 12, BaseFarmMaxZ = 52, FarmDepthStep = 2, FarmXStep = 2;
         public const int FarmEntranceSideOffset = 4, FarmEntranceClearance = 8;
         public const int FarmStreamClearance = 11, FarmStreamPad = 4;
         public const float FarmRoadClearance = 7.0f, FarmMaxWaterStepSlope = 0.34f, FarmMinWaterStepHeadroom = 1.0f;
         public const int FarmHouseZOffset = 2, FarmBlendRadius = 5, FarmBorderMargin = 5, FencePostStep = 2;
 
         // Hilltop ruins
-        public const int RuinsBorderMargin = 16, RuinsMinZ = 24, RuinsMaxZ = 110, RuinsSampleStep = 2;
+        public const int BaseRuinsBorderMargin = 16, BaseRuinsMinZ = 24, BaseRuinsMaxZ = 110, RuinsSampleStep = 2;
         public const int RuinsEntranceClearance = 20, RuinsCampClearance = 22, RuinsPatrolClearance = 14, RuinsClearingClearance = 14;
         public const int RuinsFarmPad = 10, RuinsStreamClearance = 15, RuinsPathClearance = 9, RuinsRelaxClearanceDelta = 4;
         public const int RuinsHillRadius = 12, RuinsPadRadius = 6, RuinsBlendRadius = 4, RuinsMinBuildingCells = 8;
         public const float RuinsHillBoost = 1.8f, RuinsMinRelativeHeight = 0.5f, RuinsTargetRelativeHeight = 0.62f, RuinsMaxExtraBoost = 3.5f;
 
         // Side clearing
-        public const int ClearingRadius = 7, ClearingBorderMargin = 16, ClearingMinZ = 24, ClearingMaxZ = 110, ClearingAttempts = 64, ClearingFallbackStep = 4;
+        public const int ClearingRadius = 7, BaseClearingBorderMargin = 16, BaseClearingMinZ = 24, BaseClearingMaxZ = 110, BaseClearingAttempts = 64, ClearingFallbackStep = 4;
         public const int ClearingLandmarkClearance = 18, ClearingStreamClearance = 12, ClearingFarmPad = 12, ClearingRuinsClearance = 18, ClearingPathClearance = 11;
         public const int ClearingBlendRadius = 4, ClearingRelaxDelta = 3, PropClearingPad = 2, ClearingPoiBorderPad = 2, TallGrassClearingRectPad = 1;
 
         // Cliff bands (bluffs)
-        public const int MinCliffBands = 2, MaxCliffBands = 4, MinCliffBandCells = 10;
+        public const int BaseMinCliffBands = 2, BaseMaxCliffBands = 4, MinCliffBandCells = 10;
         public const int CliffBorderMargin = 11, CliffMinHalfLen = 7, CliffMaxHalfLen = 11, CliffFallbackHalfLen = 6, CliffMinFallbackHalfLen = 5;
         public const float CliffThicknessHalf = 1.05f, CliffArcStep = 0.5f, CliffMaxCurvature = 2.4f;
         public const int CliffSeparation = 7, CliffGradientSpan = 4, CliffSampleStep = 4, CliffTopShuffleMin = 24;
@@ -107,11 +111,11 @@ namespace AdventurersGuild.Core
         public const int TallGrassPatchSpacing = 12, TallGrassFallbackSpacing = 7, TallGrassThirdSpacing = 4;
         public const int TallGrassEntranceClearance = 6, TallGrassCampCoreClearance = 6, TallGrassClearingClearance = 8, TallGrassFarmPad = 2, TallGrassRuinsPad = 6;
         public const float TallGrassNoiseA1 = 0.16f, TallGrassNoiseA2 = 0.10f;
-        public const int TallGrassMaxPatchAttempts = 260;
+        public const int BaseTallGrassMaxPatchAttempts = 260;
 
         // Sparse lone trees, rock clusters, and border props (no pines in meadow)
-        public const int LoneTreeTargetMin = 24, LoneTreeTargetMax = 32, LoneTreeSpacing = 10, LoneTreeFallbackSpacing = 7;
-        public const int RockClusterTargetMin = 9, RockClusterTargetMax = 14, RockClusterMinCells = 2, RockClusterMaxCells = 4;
+        public const int BaseLoneTreeTargetMin = 24, BaseLoneTreeTargetMax = 32, LoneTreeSpacing = 10, LoneTreeFallbackSpacing = 7;
+        public const int BaseRockClusterTargetMin = 9, BaseRockClusterTargetMax = 14, RockClusterMinCells = 2, RockClusterMaxCells = 4;
         public const int RockClusterSpacing = 14, RockClusterFallbackSpacing = 9;
         public const int PropLandmarkClearance = 6, PropStreamClearance = 3, PropPathClearance = 3, PropCliffClearance = 3, PropFarmPad = 3, PropRuinsPad = 7, PropMutualClearance = 3;
         public const float PropExtremeHeightMargin = 0.25f;
@@ -121,6 +125,88 @@ namespace AdventurersGuild.Core
         // Resource spot preferences
         public const float HerbTallGrassShare = 0.60f;
         public const int SpotKindCount = 12;
+
+        [ThreadStatic] static int activeWidth;
+        [ThreadStatic] static int activeHeight;
+
+        public static int Width => activeWidth > 0 ? activeWidth : DefaultWidth;
+        public static int Height => activeHeight > 0 ? activeHeight : DefaultHeight;
+
+        internal static (int W, int H) EnterSize(int width, int height)
+        {
+            var prev = (activeWidth, activeHeight);
+            activeWidth = width;
+            activeHeight = height;
+            return prev;
+        }
+
+        internal static void ExitSize((int W, int H) prev)
+        {
+            activeWidth = prev.W;
+            activeHeight = prev.H;
+        }
+
+        static int ScaleX(int baseline, int width) => (int)Math.Round(baseline * (width / (double)DefaultWidth));
+        static int ScaleZ(int baseline, int height) => (int)Math.Round(baseline * (height / (double)DefaultHeight));
+        static float ScaleZF(float baseline, int height) => baseline * (height / (float)DefaultHeight);
+
+        public static int EntranceMinX => ScaleX(BaseEntranceMinX, Width);
+        public static int EntranceMaxX => ScaleX(BaseEntranceMaxX, Width);
+        public static int CampMinX => ScaleX(BaseCampMinX, Width);
+        public static int CampMaxX => ScaleX(BaseCampMaxX, Width);
+        public static int CampMinZ => ScaleZ(BaseCampMinZ, Height);
+        public static int CampMaxZ => ScaleZ(BaseCampMaxZ, Height);
+        public static int MinCampDistance => MinCampDistanceFor(Height);
+        public static int CampCandidates => ForestTuning.ScaleAreaCount(BaseCampCandidates, Width, Height, DefaultWidth, DefaultHeight, CliffMaxScale);
+        public static int PatrolLeftMinX => ScaleX(BasePatrolLeftMinX, Width);
+        public static int PatrolLeftMaxX => ScaleX(BasePatrolLeftMaxX, Width);
+        public static int PatrolRightMinX => ScaleX(BasePatrolRightMinX, Width);
+        public static int PatrolRightMaxX => ScaleX(BasePatrolRightMaxX, Width);
+        public static int PatrolSouthMinZ => ScaleZ(BasePatrolSouthMinZ, Height);
+        public static int PatrolSouthMaxZ => ScaleZ(BasePatrolSouthMaxZ, Height);
+        public static int PatrolNorthMinZ => ScaleZ(BasePatrolNorthMinZ, Height);
+        public static int PatrolNorthMaxZ => ScaleZ(BasePatrolNorthMaxZ, Height);
+        public static int PatrolCandidates => ForestTuning.ScaleAreaCount(BasePatrolCandidates, Width, Height, DefaultWidth, DefaultHeight, CliffMaxScale);
+
+        public static float StreamBaseMinZ => ScaleZF(BaseStreamBaseMinZ, Height);
+        public static float StreamBaseMaxZ => ScaleZF(BaseStreamBaseMaxZ, Height);
+        public static float StreamMinZ => ScaleZF(BaseStreamMinZ, Height);
+        public static float StreamMaxZ => ScaleZF(BaseStreamMaxZ, Height);
+        public static float StreamMaxTilt => ScaleZF(BaseStreamMaxTilt, Height);
+        public static int FordMinX => ScaleX(BaseFordMinX, Width);
+        public static int FordMaxX => ScaleX(BaseFordMaxX, Width);
+
+        public static int PathStartStraight => ScaleZ(BasePathStartStraight, Height);
+        public static int PathMidSplit => Width / 2;
+        public static int PathSideMargin => ScaleX(BasePathSideMargin, Width);
+        public static int PathBandNear => ScaleX(BasePathBandNear, Width);
+        public static int PathBandFar => ScaleX(BasePathBandFar, Width);
+        public static int PathAmpMin => ScaleX(BasePathAmpMin, Width);
+        public static int PathAmpMax => ScaleX(BasePathAmpMax, Width);
+        public static int PathCrossingMinX => ScaleX(BasePathCrossingMinX, Width);
+        public static int PathCrossingMaxX => Width - 1 - ScaleX(BasePathCrossingMinX, Width);
+
+        public static int FarmMinZ => ScaleZ(BaseFarmMinZ, Height);
+        public static int FarmMaxZ => ScaleZ(BaseFarmMaxZ, Height);
+        public static int RuinsBorderMargin => ScaleX(BaseRuinsBorderMargin, Width);
+        public static int RuinsMinZ => ScaleZ(BaseRuinsMinZ, Height);
+        public static int RuinsMaxZ => ScaleZ(BaseRuinsMaxZ, Height);
+        public static int ClearingBorderMargin => ScaleX(BaseClearingBorderMargin, Width);
+        public static int ClearingMinZ => ScaleZ(BaseClearingMinZ, Height);
+        public static int ClearingMaxZ => ScaleZ(BaseClearingMaxZ, Height);
+        public static int ClearingAttempts => ForestTuning.ScaleAreaCount(BaseClearingAttempts, Width, Height, DefaultWidth, DefaultHeight, CliffMaxScale);
+
+        public static int MinCliffBands => MinCliffBandsFor(Width, Height);
+        public static int MaxCliffBands => MaxCliffBandsFor(Width, Height);
+        public static int TallGrassMaxPatchAttempts => ForestTuning.ScaleFullAreaBudget(BaseTallGrassMaxPatchAttempts, Width, Height, DefaultWidth, DefaultHeight, GrassAttemptMaxScale);
+        public static int LoneTreeTargetMin => ForestTuning.ScaleAreaCount(BaseLoneTreeTargetMin, Width, Height, DefaultWidth, DefaultHeight, ForestTuning.SpotMaxScale);
+        public static int LoneTreeTargetMax => ForestTuning.ScaleAreaCount(BaseLoneTreeTargetMax, Width, Height, DefaultWidth, DefaultHeight, ForestTuning.SpotMaxScale);
+        public static int RockClusterTargetMin => ForestTuning.ScaleAreaCount(BaseRockClusterTargetMin, Width, Height, DefaultWidth, DefaultHeight, ForestTuning.SpotMaxScale);
+        public static int RockClusterTargetMax => ForestTuning.ScaleAreaCount(BaseRockClusterTargetMax, Width, Height, DefaultWidth, DefaultHeight, ForestTuning.SpotMaxScale);
+
+        public static int MinCampDistanceFor(int height) => ScaleZ(BaseMinCampDistance, height);
+        public static int MinCliffBandsFor(int width, int height) => ForestTuning.ScaleAreaCount(BaseMinCliffBands, width, height, DefaultWidth, DefaultHeight, CliffMaxScale);
+        public static int MaxCliffBandsFor(int width, int height) => ForestTuning.ScaleAreaCount(BaseMaxCliffBands, width, height, DefaultWidth, DefaultHeight, CliffMaxScale);
     }
 
     /// <summary>
@@ -130,6 +216,32 @@ namespace AdventurersGuild.Core
     public static class MeadowGenerator
     {
         struct Tags { public bool Path, Stream, Farm, Ruins, Clearing, Herbs, Rocks, Fort, Mill, Wagon; }
+        [ThreadStatic] static (int Width, int Height)? sizeOverride;
+
+        /// <summary>
+        /// Optional size override used by tests to force specific map dimensions. Reset in a finally block.
+        /// </summary>
+        public static (int Width, int Height)? SizeOverride
+        {
+            get => sizeOverride;
+            set => sizeOverride = value;
+        }
+
+        /// <summary>
+        /// Deterministically rolls independent even width and height inside
+        /// [MeadowMinSize, MeadowMaxSize] from the public seed alone.
+        /// </summary>
+        public static (int Width, int Height) SizeFor(int publicSeed)
+        {
+            int minHalf = MeadowTuning.MeadowMinSize / 2;
+            int maxHalf = MeadowTuning.MeadowMaxSize / 2;
+            int mixed = unchecked(publicSeed * MeadowTuning.SizeSeedPrime ^ MeadowTuning.SizeSeedSalt);
+            if (mixed == int.MinValue) mixed = 0;
+            var rng = new Random(mixed);
+            int w = rng.Next(minHalf, maxHalf + 1) * 2;
+            int h = rng.Next(minHalf, maxHalf + 1) * 2;
+            return (w, h);
+        }
 
         static readonly float[] CampApproachAngles =
         {
@@ -163,17 +275,28 @@ namespace AdventurersGuild.Core
             ClearingSiteKind? clearingSiteOverride = null)
         {
             var tags = ParseTags(provides);
-            ForestMap last = null;
-            valid = false;
-            attempts = 0;
-            for (int attempt = 0; attempt < MeadowTuning.MaxAttempts; attempt++)
+            var (w, h) = SizeOverride ?? SizeFor(seed);
+            var prevMeadow = MeadowTuning.EnterSize(w, h);
+            var prevForest = ForestTuning.EnterSize(w, h, MeadowTuning.DefaultWidth, MeadowTuning.DefaultHeight);
+            try
             {
-                attempts = attempt + 1;
-                last = BuildOnce(tags, seed, unchecked(seed + attempt * MeadowTuning.RetrySeedStep),
-                    farmSiteOverride, ruinsSiteOverride, lairSiteOverride, clearingSiteOverride, out valid);
-                if (valid) return last;
+                ForestMap last = null;
+                valid = false;
+                attempts = 0;
+                for (int attempt = 0; attempt < MeadowTuning.MaxAttempts; attempt++)
+                {
+                    attempts = attempt + 1;
+                    last = BuildOnce(tags, seed, unchecked(seed + attempt * MeadowTuning.RetrySeedStep),
+                        farmSiteOverride, ruinsSiteOverride, lairSiteOverride, clearingSiteOverride, out valid);
+                    if (valid) return last;
+                }
+                return last;
             }
-            return last;
+            finally
+            {
+                ForestTuning.ExitSize(prevForest);
+                MeadowTuning.ExitSize(prevMeadow);
+            }
         }
 
         static Tags ParseTags(IReadOnlyList<string> provides)

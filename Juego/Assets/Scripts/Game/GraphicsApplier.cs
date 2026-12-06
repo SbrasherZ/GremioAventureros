@@ -23,6 +23,12 @@ public static class GraphicsApplier
     const float ColorGradingContrast = 6f;
     const float ColorGradingSaturation = 8f;
     const float MotionBlurIntensity = 0.35f;
+    // House look («realista estilizado», 2026-12-05): one grade on every scene and graphics level, so scanned ground, toon
+    // figures and code-built props sit under the same warm light. Shadows lean cool, highlights warm.
+    const float HouseTemperature = 6f;
+    static readonly Color HouseShadowTone = new Color(0.46f, 0.50f, 0.58f);
+    static readonly Color HouseHighlightTone = new Color(0.60f, 0.54f, 0.44f);
+    const float HouseSplitBalance = 10f;
     const float FilmGrainIntensity = 0.3f;
     const float ChromaticAberrationIntensity = 0.2f;
     // Counter conversations: sharp up to a little past the adventurer across the counter, blurred hall behind.
@@ -48,6 +54,9 @@ public static class GraphicsApplier
     static Vignette runtimeVignette;
     static ColorAdjustments runtimeColorAdjustments;
     static MotionBlur runtimeMotionBlur;
+    static Tonemapping runtimeTonemapping;
+    static WhiteBalance runtimeWhiteBalance;
+    static SplitToning runtimeSplitToning;
     static DepthOfField runtimeDepthOfField;
     static FilmGrain runtimeFilmGrain;
     static ChromaticAberration runtimeChromaticAberration;
@@ -78,6 +87,9 @@ public static class GraphicsApplier
         runtimeVignette = null;
         runtimeColorAdjustments = null;
         runtimeMotionBlur = null;
+        runtimeTonemapping = null;
+        runtimeWhiteBalance = null;
+        runtimeSplitToning = null;
         runtimeDepthOfField = null;
         runtimeFilmGrain = null;
         runtimeChromaticAberration = null;
@@ -359,6 +371,9 @@ public static class GraphicsApplier
             runtimeVignette = runtimeVolumeProfile.Add<Vignette>(overrides: true);
             runtimeColorAdjustments = runtimeVolumeProfile.Add<ColorAdjustments>(overrides: true);
             runtimeMotionBlur = runtimeVolumeProfile.Add<MotionBlur>(overrides: true);
+            runtimeTonemapping = runtimeVolumeProfile.Add<Tonemapping>(overrides: true);
+            runtimeWhiteBalance = runtimeVolumeProfile.Add<WhiteBalance>(overrides: true);
+            runtimeSplitToning = runtimeVolumeProfile.Add<SplitToning>(overrides: true);
             runtimeDepthOfField = runtimeVolumeProfile.Add<DepthOfField>(overrides: true);
             runtimeFilmGrain = runtimeVolumeProfile.Add<FilmGrain>(overrides: true);
             runtimeChromaticAberration = runtimeVolumeProfile.Add<ChromaticAberration>(overrides: true);
@@ -390,6 +405,20 @@ public static class GraphicsApplier
         runtimeColorAdjustments.saturation.value = extrasOn ? ColorGradingSaturation : 0f;
         runtimeColorAdjustments.postExposure.overrideState = true;
         runtimeColorAdjustments.postExposure.value = GameSettings.Brightness;
+
+        runtimeTonemapping.active = true;
+        runtimeTonemapping.mode.overrideState = true;
+        runtimeTonemapping.mode.value = TonemappingMode.Neutral;
+        runtimeWhiteBalance.active = true;
+        runtimeWhiteBalance.temperature.overrideState = true;
+        runtimeWhiteBalance.temperature.value = HouseTemperature;
+        runtimeSplitToning.active = true;
+        runtimeSplitToning.shadows.overrideState = true;
+        runtimeSplitToning.shadows.value = HouseShadowTone;
+        runtimeSplitToning.highlights.overrideState = true;
+        runtimeSplitToning.highlights.value = HouseHighlightTone;
+        runtimeSplitToning.balance.overrideState = true;
+        runtimeSplitToning.balance.value = HouseSplitBalance;
 
         runtimeMotionBlur.active = true;
         runtimeMotionBlur.mode.overrideState = true;
@@ -519,6 +548,9 @@ public static class GraphicsApplier
         runtimeVignette = null;
         runtimeColorAdjustments = null;
         runtimeMotionBlur = null;
+        runtimeTonemapping = null;
+        runtimeWhiteBalance = null;
+        runtimeSplitToning = null;
         runtimeDepthOfField = null;
         runtimeFilmGrain = null;
         runtimeChromaticAberration = null;

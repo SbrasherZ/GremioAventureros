@@ -43,7 +43,7 @@ namespace AdventurersGuild.Core.Tests
             Assert.Greater(checkedRuns, 0);
         }
 
-        [Test]
+        [Test, Timeout(900000)] // maps are up to 3x bigger now, so each seed takes longer
         public void ForestTemplatesCompleteAllGoalsAcross100Seeds()
         {
             var lib = RealLibrary();

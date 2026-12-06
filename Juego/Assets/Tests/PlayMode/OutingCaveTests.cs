@@ -1445,6 +1445,53 @@ public class OutingCaveTests
 
     static readonly string CaveScreenshotFolder = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Logs", "screenshots", "cueva"));
 
+    // Trailer clip: walking with the torch down the spine passage into the giant cavern. Frames in Logs/trailer/5_cueva,
+    // encoded by herramientas/blender/trailer_montaje.py.
+    [UnityTest, Timeout(900000)]
+    public IEnumerator RecordTrailerCave()
+    {
+        const int Fps = 30, Frames = 210;
+        int seed = FindSeedWith(p => CaveGenerator.Generate(p, p.Seed).Chambers.Exists(c => c.Giant));
+        yield return BootWithOuting(SampleOuting(seed));
+        yield return WaitUntilUnscaled(() => Arena.Cave != null && Arena.CaveRootForTest != null, 5f, "cave is built");
+        Player.GodMode = true;
+        var cave = Arena.Cave;
+        var giant = cave.Chambers.First(c => c.Giant);
+        var line = cave.Passages.First(p => p.OnSpine && p.To == giant.Id).CentreLine;
+        var path = line.Select(c => { var (x, z) = cave.CellToWorld(c.X, c.Z); return new Vector3(x, 0f, z); }).ToList();
+        var (gx, gz) = cave.CellToWorld(giant.X, giant.Z);
+        path.Add(Vector3.Lerp(path[path.Count - 1], new Vector3(gx, 0f, gz), 0.6f));
+        Vector3 At(float t)
+        {
+            float f = Mathf.Clamp01(t) * (path.Count - 1);
+            int i = Mathf.Min((int)f, path.Count - 2);
+            return Vector3.Lerp(path[i], path[i + 1], f - i);
+        }
+        string folder = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Logs", "trailer", "5_cueva"));
+        if (Directory.Exists(folder)) Directory.Delete(folder, true);
+        Directory.CreateDirectory(folder);
+        Time.captureFramerate = Fps;
+        Vector3 look = At(0.08f), last = At(0f);
+        var bob = new ViewBob(); // the game's step bob, which the player's own walking would drive
+        for (int i = 0; i < Frames; i++)
+        {
+            float t = Mathf.Lerp(0f, 0.8f, i / (Frames - 1f)); // stops at the cavern's mouth, before the dark
+            Vector3 foot = At(t);
+            bob.Tick(Vector3.Distance(foot, last) * Fps, true, 1f / Fps);
+            last = foot;
+            look = Vector3.Lerp(look, At(t + 0.12f), 0.08f);
+            Player.PlaceAt(foot, YawToward(foot, look)); // the torch walks with the eye
+            Player.LookAt(look + Vector3.up * 1.4f);
+            yield return null;
+            var view = Player.View.transform; // the player's own eye, so the arms sit where they do in play
+            var eye = view.position + view.parent.rotation * bob.Offset;
+            var image = Render("cave", eye, eye + view.forward, 65f, 1920, 1080, 1000f, null);
+            File.WriteAllBytes(Path.Combine(folder, $"f{i + 1:0000}.png"), image.EncodeToPNG());
+            Object.Destroy(image);
+        }
+        Time.captureFramerate = 0;
+    }
+
     void Capture(string name, Vector3 from, Vector3 lookAt, float fov = 60f)
     {
         var image = Render(name, from, lookAt, fov, 1600, 900, 1000f, null);

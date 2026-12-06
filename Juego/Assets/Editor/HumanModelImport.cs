@@ -16,7 +16,7 @@ sealed class HumanModelImport : AssetPostprocessor
         path.Replace('\\', '/').StartsWith(PersonajesRoot, StringComparison.OrdinalIgnoreCase) &&
         path.EndsWith(".fbx", StringComparison.OrdinalIgnoreCase);
 
-    public override uint GetVersion() => 6; // bump when the settings below change, so the models reimport
+    public override uint GetVersion() => 7; // bump when the settings below change, so the models reimport
 
     /// <summary>
     /// Drops the saved bone mapping and T-pose so the importer rebuilds them from the FBX as it is now. The meta keeps
@@ -40,7 +40,8 @@ sealed class HumanModelImport : AssetPostprocessor
         importer.bakeAxisConversion = true; // Blender's Z-up skeleton arrived lying on its back without it
         importer.animationType = ModelImporterAnimationType.Human;
         importer.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
-        if (System.IO.Path.GetFileName(assetPath).StartsWith("humano_", StringComparison.OrdinalIgnoreCase))
+        string file = System.IO.Path.GetFileName(assetPath);
+        if (file.StartsWith("humano_", StringComparison.OrdinalIgnoreCase) || file.Equals("goblin.fbx", StringComparison.OrdinalIgnoreCase))
             ClearAvatarMapping(importer); // the bodies only: the accessories have no human bones to map
         importer.importBlendShapes = true;
         importer.isReadable = true; // HumanBody copies the mesh at runtime to add the painted-clothes zones (UV3)
@@ -70,6 +71,16 @@ sealed class HumanModelImport : AssetPostprocessor
             importer.animationType = ModelImporterAnimationType.Generic;
             importer.avatarSetup = ModelImporterAvatarSetup.NoAvatar;
         }
+    }
+
+    // The goblin model's maps (Personajes/goblin/, goblin_texturas.py): *_nor are normal maps, the rest colour.
+    void OnPreprocessTexture()
+    {
+        string path = assetPath.Replace('\\', '/');
+        if (!path.StartsWith(PersonajesRoot + "goblin/", StringComparison.OrdinalIgnoreCase)) return;
+        var importer = (TextureImporter)assetImporter;
+        if (System.IO.Path.GetFileNameWithoutExtension(path).EndsWith("_nor", StringComparison.OrdinalIgnoreCase))
+            importer.textureType = TextureImporterType.NormalMap;
     }
 
     void OnPostprocessModel(GameObject model)

@@ -116,3 +116,7 @@ Cintos por semilla y ribete hechos en Blender, sin commit. La pregunta 1 de «ma
 ## encargos-mejoras (2026-12-06)
 1. **Encargos propios y cartas** (`borradores/cartas_y_encargos_propios.md`): hechas las reglas (Core, 14 pruebas); faltan los menús (pestañas del Jefe, mostrador, mueble buzón). ¿Te sirven los números (paga 40–600 en F y 80–1200 en E, solicitudes 5–20 unidades, 1,8× el valor, 6 días de plazo, 85 % máximo para aventureros)? Recomendación: dejarlos y ajustar jugando.
 2. ¿La «calidad» de una solicitud (pieles de buena calidad) se mide por rareza del recurso? Hoy las cartas piden solo unidades. Recomendación: sí, más adelante, cuando haya cuero de varias calidades.
+
+## arquera-humana (2026-12-06)
+1. **Arquera con ropa humana, Común**: ¿quedan las 4 semillas humanas (sin hojas, bordes rectos, lazada en la V, tintes de pueblo)? Imágenes: `docs/galeria/personajes/arquera_comun/arquera_humana_semillas.png`, `_b100.png` y `unity_humanas.jpg`. Ya están en Unity, sin commit (`ArcherSetTests` 5/5). Recomiendo sí y commit.
+2. **Poco común y hombre**: ¿sirven los bocetos humanos (`docs/galeria/personajes/bocetos/arquera_humana.png`: «Montera», «Cazadora del pueblo», arquero Común y Poco común)? Recomiendo modelarlos junto con los élficos de ese rango.

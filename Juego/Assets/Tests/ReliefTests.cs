@@ -102,8 +102,16 @@ namespace AdventurersGuild.Core.Tests
                 Assert.IsNotNull(nav, ctx);
                 Assert.IsTrue(nav.Relief, $"{ctx}: Meadow must set Relief=true");
                 Assert.AreEqual(seed, map.Seed, ctx);
-                Assert.AreEqual(MeadowTuning.Width, nav.Width, ctx);
-                Assert.AreEqual(MeadowTuning.Height, nav.Height, ctx);
+                var (expectedW, expectedH) = MeadowGenerator.SizeOverride ?? MeadowGenerator.SizeFor(seed);
+                Assert.AreEqual(expectedW, nav.Width, ctx);
+                Assert.AreEqual(expectedH, nav.Height, ctx);
+                if (!MeadowGenerator.SizeOverride.HasValue)
+                {
+                    Assert.That(nav.Width, Is.InRange(MeadowTuning.MeadowMinSize, MeadowTuning.MeadowMaxSize), ctx);
+                    Assert.That(nav.Height, Is.InRange(MeadowTuning.MeadowMinSize, MeadowTuning.MeadowMaxSize), ctx);
+                    Assert.AreEqual(0, nav.Width % 2, ctx);
+                    Assert.AreEqual(0, nav.Height % 2, ctx);
+                }
                 Assert.AreEqual(MeadowTuning.CellSize, nav.CellSize, 1e-5f, ctx);
 
                 int w = nav.Width, h = nav.Height, total = w * h;
@@ -176,10 +184,12 @@ namespace AdventurersGuild.Core.Tests
                 Assert.LessOrEqual(maxWaterH - minWaterH, MeadowTuning.WaterLevelEpsilon,
                     $"{ctx}: Water must be level, got span {maxWaterH - minWaterH:0.0000}m");
 
-                // Cliff bands: 2 to 4, nothing sealed off.
+                // Cliff bands: scaled with area, nothing sealed off.
+                int minCliffs = MeadowTuning.MinCliffBandsFor(w, h);
+                int maxCliffs = MeadowTuning.MaxCliffBandsFor(w, h);
                 int cliffBands = MeadowGenerator.CountCliffBands(map);
-                Assert.That(cliffBands, Is.InRange(MeadowTuning.MinCliffBands, MeadowTuning.MaxCliffBands),
-                    $"{ctx}: Expected 2..4 cliff bands, got {cliffBands}");
+                Assert.That(cliffBands, Is.InRange(minCliffs, maxCliffs),
+                    $"{ctx}: Expected {minCliffs}..{maxCliffs} cliff bands, got {cliffBands}");
 
                 // Tall grass share: 12% to 20% of walkable cells.
                 float tgShare = tallGrass / (float)walkable;
@@ -219,16 +229,16 @@ namespace AdventurersGuild.Core.Tests
                 Assert.AreEqual(1, entrances.Count, ctx);
                 Assert.AreEqual(1, camps.Count, ctx);
                 Assert.AreEqual(2, patrols.Count, ctx);
-                Assert.GreaterOrEqual(dist[camps[0].Z * w + camps[0].X], MeadowTuning.MinCampDistance,
-                    $"{ctx}: Camp walking distance below {MeadowTuning.MinCampDistance}");
+                Assert.GreaterOrEqual(dist[camps[0].Z * w + camps[0].X], MeadowTuning.MinCampDistanceFor(h),
+                    $"{ctx}: Camp walking distance below {MeadowTuning.MinCampDistanceFor(h)}");
 
                 Assert.GreaterOrEqual(map.SpotsOf(ForestSpotKind.Farm).Count, 1, ctx);
                 Assert.GreaterOrEqual(map.SpotsOf(ForestSpotKind.Clearing).Count, 1, ctx);
-                Assert.GreaterOrEqual(map.SpotsOf(ForestSpotKind.Herb).Count, ForestTuning.MinHerbs, ctx);
-                Assert.GreaterOrEqual(map.SpotsOf(ForestSpotKind.Stone).Count, ForestTuning.MinStone, ctx);
-                Assert.GreaterOrEqual(map.SpotsOf(ForestSpotKind.Wood).Count, ForestTuning.MinWood, ctx);
-                Assert.GreaterOrEqual(map.SpotsOf(ForestSpotKind.Fish).Count, ForestTuning.MinFish, ctx);
-                Assert.GreaterOrEqual(map.SpotsOf(ForestSpotKind.Item).Count, ForestTuning.MinItems, ctx);
+                Assert.GreaterOrEqual(map.SpotsOf(ForestSpotKind.Herb).Count, ForestTuning.MinHerbsFor(w, h, MeadowTuning.DefaultWidth, MeadowTuning.DefaultHeight), ctx);
+                Assert.GreaterOrEqual(map.SpotsOf(ForestSpotKind.Stone).Count, ForestTuning.MinStoneFor(w, h, MeadowTuning.DefaultWidth, MeadowTuning.DefaultHeight), ctx);
+                Assert.GreaterOrEqual(map.SpotsOf(ForestSpotKind.Wood).Count, ForestTuning.MinWoodFor(w, h, MeadowTuning.DefaultWidth, MeadowTuning.DefaultHeight), ctx);
+                Assert.GreaterOrEqual(map.SpotsOf(ForestSpotKind.Fish).Count, ForestTuning.MinFishFor(w, MeadowTuning.DefaultWidth), ctx);
+                Assert.GreaterOrEqual(map.SpotsOf(ForestSpotKind.Item).Count, ForestTuning.MinItemsFor(w, h, MeadowTuning.DefaultWidth, MeadowTuning.DefaultHeight), ctx);
 
                 // Hidden tall grass approach within 20 cells of camp.
                 var campW = nav.CellToWorld(camps[0].X, camps[0].Z);
@@ -310,8 +320,10 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(0, minimal.SpotsOf(ForestSpotKind.Fish).Count);
             Assert.AreEqual(0, minimal.SpotsOf(ForestSpotKind.Farm).Count);
             Assert.AreEqual(0, minimal.SpotsOf(ForestSpotKind.Clearing).Count);
-            Assert.GreaterOrEqual(minimal.SpotsOf(ForestSpotKind.Wood).Count, ForestTuning.MinWood);
-            Assert.GreaterOrEqual(minimal.SpotsOf(ForestSpotKind.Item).Count, ForestTuning.MinItems);
+            Assert.GreaterOrEqual(minimal.SpotsOf(ForestSpotKind.Wood).Count,
+                ForestTuning.MinWoodFor(minimal.Nav.Width, minimal.Nav.Height, MeadowTuning.DefaultWidth, MeadowTuning.DefaultHeight));
+            Assert.GreaterOrEqual(minimal.SpotsOf(ForestSpotKind.Item).Count,
+                ForestTuning.MinItemsFor(minimal.Nav.Width, minimal.Nav.Height, MeadowTuning.DefaultWidth, MeadowTuning.DefaultHeight));
         }
 
         [Test]
@@ -445,12 +457,12 @@ namespace AdventurersGuild.Core.Tests
             int minFarmZ = int.MaxValue, maxFarmZ = int.MinValue;
             int tiltedStreams = 0;
             int westX = MeadowTuning.Border;
-            int eastX = MeadowTuning.Width - MeadowTuning.Border - 1;
 
             for (int seed = 0; seed < MeadowTestSeedCount; seed++)
             {
                 var map = MeadowGenerator.Generate(FullMeadowTags, seed, out bool valid, out int attempts);
                 string ctx = $"meadow seed={seed}";
+                int eastX = map.Nav.Width - MeadowTuning.Border - 1;
 
                 Assert.IsTrue(valid, $"{ctx}: Meadow exhausted retries ({attempts} attempts) without passing validation");
                 Assert.That(attempts, Is.InRange(1, MeadowTuning.MaxAttempts), ctx);

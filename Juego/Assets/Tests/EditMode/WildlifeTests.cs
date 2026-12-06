@@ -27,7 +27,7 @@ namespace AdventurersGuild.Core.Tests
         {
             var camps = map.SpotsOf(ForestSpotKind.Camp);
             if (camps.Count > 0) return (camps[0].X, camps[0].Z);
-            return (ForestTuning.Width / 2, ForestTuning.CampMinZ);
+            return (map.Nav.Width / 2, ForestTuning.CampRequiredMinZFor(map.Nav.Height));
         }
 
         static void AssertValidPlacements(ForestMap map, List<(Species species, int X, int Z)> animals, int entX, int entZ, int campX, int campZ, string ctx)
