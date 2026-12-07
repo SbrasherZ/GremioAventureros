@@ -454,6 +454,7 @@ public static class ForestGameTuning
     public static readonly Color TentClothColorB = new Color(0.52f, 0.48f, 0.34f);
     public static readonly Color HideClothColor = new Color(0.46f, 0.34f, 0.22f);
     public static readonly Color BoneColor = new Color(0.84f, 0.80f, 0.70f);
+    public static readonly Color DenBeddingColor = new Color(0.82f, 0.72f, 0.36f); // trodden dry grass: light, or it reads as a stain in the dark
     public static readonly Color CaveDarkColor = new Color(0.012f, 0.012f, 0.015f);
     public static readonly Color EmberColor = new Color(0.88f, 0.30f, 0.06f);
     public static readonly Color EmberEmissionColor = new Color(0.95f, 0.32f, 0.05f);
@@ -659,6 +660,10 @@ public static class ForestGameTuning
     public const int WolfDenRootCount = 7;
     public const float WolfDenRootMaxDrop = 0.45f;     // longest root over the mouth
     public const float WolfDenRootLowestTip = 1.85f;   // root tips stay above head height
+    public const int WolfDenInnerRoots = 3;            // roots through the hollow's ceiling
+    public const int WolfDenStrawStrands = 60;         // dry grass stalks over and round the sleeping nest
+    public const int WolfDenGnawedBones = 5;           // bones by the hollow's walls
+    public const int WolfDenWallPebbles = 9;           // stones along the foot of the walls
     public const float CaveMouthWidthRatio = 0.44f;
     public const float CaveMouthHeight = 2.25f;
     public const float CaveMouthDepthRatio = 0.42f;
@@ -1111,7 +1116,7 @@ public static class ForestVisuals
         public Material[] TreeLeaves, PineLeaves, Bushes;
         public Material Planks, DarkWood, Plaster, Stone, Roof, Window;
         public Material CharredStone, CharredWood, CharredPlaster, CharredStoneBase, WellWater;
-        public Material TentClothA, TentClothB, Hide, Bone, CaveDark, Ember, Flame, GraveEarth;
+        public Material TentClothA, TentClothB, Hide, Bone, DenBedding, CaveDark, Ember, Flame, GraveEarth;
         public Material CutWood, SackCloth, Iron, FlowerYellow, FlowerRed, Ash;
         public Material Water;
     }
@@ -1201,6 +1206,7 @@ public static class ForestVisuals
             TentClothB = MaterialFor(ForestGameTuning.TentClothColorB, 0f, Color.black, false, Furniture.Burlap, 0.08f),
             Hide = MaterialFor(ForestGameTuning.HideClothColor, 0f, Color.black, false, Furniture.Burlap, 0.12f),
             Bone = Scan(ForestGameTuning.BoneColor, Furniture.Plaster, 0.28f),
+            DenBedding = Scan(ForestGameTuning.DenBeddingColor, Furniture.Grass, 0.06f),
             CaveDark = MaterialFor(ForestGameTuning.CaveDarkColor, 0f, Color.black, false, null, 0f), // a void: no rock grain, or it reads as a wall
             Ember = MaterialFor(ForestGameTuning.EmberColor, 0f, ForestGameTuning.EmberEmissionColor, false, null, 0.10f),
             Flame = MaterialFor(ForestGameTuning.FlameColor, 0f, ForestGameTuning.FlameEmissionColor, false, null, 0.10f),
@@ -4764,19 +4770,16 @@ public static class ForestVisuals
 
         // Thin dark roots hanging over the mouth from the mound above, each a few kinked segments; tips stay over head height.
         var rootMb = bucket(pal.DarkWood);
-        for (int r = 0; r < ForestGameTuning.WolfDenRootCount; r++)
+        void HangRoot(int r, float x, float z, float drop)
         {
-            float f = (r + 0.5f) / ForestGameTuning.WolfDenRootCount;
-            float x = Mathf.Lerp(-holeW * 0.8f, holeW * 0.8f, f) + (Hash01(r * 13, mapSeed) - 0.5f) * 0.35f;
-            float drop = Mathf.Lerp(0.15f, ForestGameTuning.WolfDenRootMaxDrop, Hash01(r * 29, mapSeed));
-            // Hang from the mouth arch as drawn, bulge included, so no gap of sky shows between root and rock.
+            // Hang from the arch as drawn, bulge included, so no gap shows between root and rock.
             float ra = Mathf.Acos(Mathf.Clamp(x / holeW, -1f, 1f));
-            float rootBulge = 1f + ForestGameTuning.WolfDenBurrowLumps * (Lumps(ra + 1.1f, mouthZ) + 1f) * 0.5f;
+            float rootBulge = 1f + ForestGameTuning.WolfDenBurrowLumps * (Lumps(ra + 1.1f, z) + 1f) * 0.5f;
             float archY = (Arc(ra, holeW, holeH, ForestGameTuning.WolfDenBurrowSquareness).y + foot) * rootBulge - foot;
             drop = Mathf.Min(drop, archY - ForestGameTuning.WolfDenRootLowestTip);
-            if (drop < 0.05f) continue;
+            if (drop < 0.05f) return;
             const float rootRise = 0.4f; // the root comes out of the rock this far over the arch's edge
-            var p = At(x, archY + rootRise, mouthZ - 0.1f);
+            var p = At(x, archY + rootRise, z - 0.1f);
             const int segs = 4;
             for (int k = 0; k < segs; k++)
             {
@@ -4786,6 +4789,71 @@ public static class ForestVisuals
                 AddBeam(rootMb, p, q, t, t, 0.8f);
                 p = q;
             }
+        }
+        for (int r = 0; r < ForestGameTuning.WolfDenRootCount; r++)
+        {
+            float f = (r + 0.5f) / ForestGameTuning.WolfDenRootCount;
+            float x = Mathf.Lerp(-holeW * 0.8f, holeW * 0.8f, f) + (Hash01(r * 13, mapSeed) - 0.5f) * 0.35f;
+            HangRoot(r, x, mouthZ, Mathf.Lerp(0.15f, ForestGameTuning.WolfDenRootMaxDrop, Hash01(r * 29, mapSeed)));
+        }
+
+        // Inside the hollow, where the pack sleeps: a nest of trodden dry grass, gnawed bones and a skull by the
+        // walls, stones along the wall feet and roots through the ceiling. Flat or against the walls, so nothing trips
+        // the player, and the bones keep off the back row where the leftovers lie.
+        float floorBackZ = halfD - WolfDenTuning.HollowDepth * cell, nestZ = floorBackZ + cell * 1.75f;
+        Vector3 Floor(float lx, float lz, float lift)
+        {
+            var w = At(lx, 0f, lz);
+            return new Vector3(w.x, Relief.GroundHeight(nav, w.x, w.z) + lift, w.z);
+        }
+        for (int r = 0; r < ForestGameTuning.WolfDenInnerRoots; r++)
+        {
+            float x = (Hash01(r * 41 + 3, mapSeed) - 0.5f) * holeW;
+            float z = floorBackZ + cell * (0.7f + 1.6f * (r + Hash01(r * 43, mapSeed)) / ForestGameTuning.WolfDenInnerRoots);
+            HangRoot(ForestGameTuning.WolfDenRootCount + r, x, z, ForestGameTuning.WolfDenRootMaxDrop);
+        }
+
+        var bedMb = bucket(pal.DenBedding);
+        AddFacetedBlob(bedMb, Floor(0f, nestZ, 0f), 0.7f, 0.08f, 9, 2, seed); // the trodden middle
+        for (int k = 0; k < 22; k++) // a raised rim of pushed-up grass round it, overlapping into one ring: a nest, not a stain
+        {
+            float a = k * Mathf.PI / 11f + (Hash01(k * 31 + 11, mapSeed) - 0.5f) * 0.2f;
+            AddFacetedBlob(bedMb, Floor(Mathf.Cos(a) * 0.74f, nestZ + Mathf.Sin(a) * 0.54f, 0f),
+                0.15f + Hash01(k * 33 + 12, mapSeed) * 0.05f, 0.18f + Hash01(k * 35 + 13, mapSeed) * 0.06f, 9, 2, a);
+        }
+        for (int k = 0; k < ForestGameTuning.WolfDenStrawStrands; k++)
+        {
+            float a = Hash01(k * 37 + 1, mapSeed) * Mathf.PI * 2f, rr = Hash01(k * 53 + 2, mapSeed) * 1.05f;
+            float sx = Mathf.Clamp(Mathf.Cos(a) * rr, -holeW + 0.2f, holeW - 0.2f), sz = nestZ + Mathf.Sin(a) * rr * 0.8f;
+            float ta = a + (Hash01(k * 61 + 3, mapSeed) - 0.5f) * 2f;
+            float dx = Mathf.Cos(ta) * 0.2f, dz = Mathf.Sin(ta) * 0.2f;
+            float lift = rr < 0.6f ? 0.05f : rr < 0.9f ? 0.13f : 0.015f; // on the mat, over the rim, or loose on the floor
+            AddBeam(bedMb, Floor(sx - dx, sz - dz, lift), Floor(sx + dx, sz + dz, lift), 0.022f, 0.01f, 0.8f);
+        }
+        var boneMb = bucket(pal.Bone);
+        for (int k = 0; k < ForestGameTuning.WolfDenGnawedBones; k++)
+        {
+            float s = (k & 1) == 0 ? -1f : 1f;
+            float x = s * (holeW - 0.35f - Hash01(k * 83 + 5, mapSeed) * 0.25f);
+            float z = floorBackZ + cell * (1.05f + Hash01(k * 89 + 6, mapSeed) * 1.7f);
+            float ang = (Hash01(k * 97 + 7, mapSeed) - 0.5f) * 1.4f; // roughly along the wall
+            float len = Mathf.Lerp(ForestGameTuning.BoneMinLen, ForestGameTuning.BoneMaxLen, Hash01(k * 101 + 8, mapSeed));
+            float dx = Mathf.Sin(ang) * len * 0.5f, dz = Mathf.Cos(ang) * len * 0.5f;
+            var p0 = Floor(x - dx, z - dz, 0.04f); var p1 = Floor(x + dx, z + dz, 0.04f);
+            AddBeam(boneMb, p0, p1, ForestGameTuning.BoneThick, ForestGameTuning.BoneThick, 0.8f);
+            AddFacetedBlob(boneMb, p0, ForestGameTuning.BoneThick * 1.2f, ForestGameTuning.BoneThick * 1.2f, 5, 2, ang);
+            AddFacetedBlob(boneMb, p1, ForestGameTuning.BoneThick * 1.2f, ForestGameTuning.BoneThick * 1.2f, 5, 2, ang);
+        }
+        float skullSide = Hash01(7, mapSeed) < 0.5f ? -1f : 1f;
+        AddFacetedBlob(boneMb, Floor(skullSide * (holeW - 0.45f), floorBackZ + cell * 1.5f, 0.08f), 0.12f, 0.14f, 6, 2, seed);
+        AddFacetedBlob(boneMb, Floor(skullSide * (holeW - 0.38f), floorBackZ + cell * 1.5f + 0.13f, 0.05f), 0.07f, 0.07f, 5, 2, seed); // snout
+
+        for (int k = 0; k < ForestGameTuning.WolfDenWallPebbles; k++)
+        {
+            float s = (k & 1) == 0 ? -1f : 1f;
+            float z = floorBackZ + cell * (0.15f + 2.7f * Hash01(k * 107 + 9, mapSeed));
+            float r = 0.07f + Hash01(k * 109 + 10, mapSeed) * 0.11f;
+            AddFacetedBlob(rockA, Floor(s * (holeW + 0.02f), z, r * 0.3f), r, r * 1.3f, 6, 2, seed + k); // half into the wall
         }
     }
 
