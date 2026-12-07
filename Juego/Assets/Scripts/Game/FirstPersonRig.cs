@@ -90,20 +90,6 @@ public sealed partial class FirstPersonRig : MonoBehaviour
 
     // One-handed swords, sabres and katanas keep Light. A weapon pointing forward shows its flat with PointEdge.
     static readonly Vector3 PointEdge = V(-0.3f, -1, 0);
-    // Dagger, reversed grip (the blade comes out under the fist): a stab down from the shoulder, a cross cut back from the
-    // left, a straight jab with the point.
-    static readonly Swing[] DaggerCombo =
-    {
-        new Swing(P(0.28f, 0.04f, 0.34f, V(0.15f, -0.45f, 0.88f), V(0, 0.6f, 0.5f)),
-                  P(0.06f, -0.12f, 0.62f, V(-0.1f, -0.85f, 0.5f), V(0, 0.4f, 0.9f)),
-                  P(0f, -0.3f, 0.5f, V(-0.2f, -0.95f, 0.15f), V(0, 0.2f, 1))),
-        new Swing(P(-0.08f, -0.02f, 0.4f, V(-0.75f, -0.3f, 0.55f), V(0.3f, 0.6f, 0.7f)),
-                  P(0.1f, -0.1f, 0.62f, V(0.5f, -0.4f, 0.75f), V(0.6f, 0.5f, -0.4f)),
-                  P(0.3f, -0.2f, 0.45f, V(0.9f, -0.3f, 0.2f), V(0.2f, 0.9f, 0.2f))),
-        new Swing(P(0.24f, -0.2f, 0.3f, V(0, 0.1f, 1), PointEdge),
-                  P(0.08f, -0.1f, 0.72f, V(-0.05f, 0.05f, 1), PointEdge),
-                  P(0.1f, -0.14f, 0.62f, V(0, 0.1f, 1), PointEdge)),
-    };
     // Spear and rapier: a level thrust from the hip, one down from the shoulder, a long rising lunge.
     static readonly Swing[] ThrustCombo =
     {
@@ -117,6 +103,12 @@ public sealed partial class FirstPersonRig : MonoBehaviour
                   P(0.04f, -0.16f, 0.8f, V(-0.05f, 0.12f, 1), PointEdge),
                   P(0.06f, -0.18f, 0.7f, V(-0.03f, 0.15f, 1), PointEdge)),
     };
+    // Dagger, held as every one-handed blade (hammer grip, the blade out over the thumb): a stab down from the shoulder, a
+    // backhand cut, a straight jab. The reversed grip it had turned the whole fist thumb-down, a wrist no one has, and the dagger
+    // flipped in the hand between the rest and every blow (FALLOS 2026-12-07 #10). After ThrustCombo: built from it.
+    static readonly Swing[] DaggerCombo = { ThrustCombo[1], Light[1], ThrustCombo[0] };
+    // Its guard: low and forward with the point up at the foe, not a sword's blade across the face.
+    static readonly Pose BlockDagger = P(0.16f, -0.2f, 0.48f, V(-0.25f, 0.6f, 0.76f), V(-0.2f, -0.8f, 0.5f));
     // Mace, axe and hammer: chops, from over the right shoulder, from over the left, and straight down the middle.
     static readonly Swing[] ChopCombo =
     {
@@ -614,9 +606,10 @@ public sealed partial class FirstPersonRig : MonoBehaviour
             }
             else
             {
-                var guard = BlockWeapon.Shifted(new Vector3(0, 0.03f, 0.1f) * flick);
+                bool dagger = l.MainProfile.Family == WeaponFamily.Dagger;
+                var guard = (dagger ? BlockDagger : BlockWeapon).Shifted(new Vector3(0, 0.03f, 0.1f) * flick);
                 main = Pose.Lerp(main, guard, w);
-                if (l.IsDual) off = Pose.Lerp(off, P(-0.2f, -0.2f, 0.42f, V(1, 0.45f, 0.15f), V(0, 0.7f, 0.7f)), w);
+                if (l.IsDual) off = Pose.Lerp(off, dagger ? BlockDagger.Mirrored : P(-0.2f, -0.2f, 0.42f, V(1, 0.45f, 0.15f), V(0, 0.7f, 0.7f)), w);
             }
         }
         if (SharedGrip)

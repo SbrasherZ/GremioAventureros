@@ -1701,15 +1701,26 @@ public static partial class Furniture
         shrubKind = shrubKinds.Length > 0 ? shrubKinds[k.Int(0, shrubKinds.Length - 1)] : -1;
     }
 
-    static void SpawnNonCollidingPlant(Transform parent, int kindIndex, Vector3 at, float yaw, float wantedHeight)
+    // maxWidth > 0: the clump is narrowed (not shortened) to fit it. The meadow flowers are 4-5 times wider than tall: scaled by
+    // height alone a pot's flowers spread 1.7-2.2 m, leaves hanging in the air beside the pot (FALLOS 2026-12-07 #13).
+    static void SpawnNonCollidingPlant(Transform parent, int kindIndex, Vector3 at, float yaw, float wantedHeight, float maxWidth = 0f)
     {
         if (kindIndex < 0 || kindIndex >= Greenery.Kinds.Count) return;
         float kindH = Mathf.Max(0.05f, Greenery.Kinds[kindIndex].Height);
         float scale = wantedHeight / kindH;
-        int before = parent.childCount;
-        Greenery.SpawnPlant(parent, kindIndex, at, yaw, scale);
-        for (int i = before; i < parent.childCount; i++)
-            parent.GetChild(i).gameObject.AddComponent<NonCollidingPlant>();
+        var holder = new GameObject("Planta", typeof(NonCollidingPlant)).transform;
+        holder.SetParent(parent, false);
+        holder.localPosition = at;
+        Greenery.SpawnPlant(holder, kindIndex, Vector3.zero, yaw, scale);
+        var b = new Bounds();
+        bool any = false;
+        foreach (var r in holder.GetComponentsInChildren<Renderer>())
+        {
+            r.gameObject.AddComponent<NonCollidingPlant>();
+            if (any) b.Encapsulate(r.bounds); else { b = r.bounds; any = true; }
+        }
+        float width = any ? Mathf.Max(b.size.x, b.size.z) / Mathf.Max(1e-4f, holder.lossyScale.x) : 0f;
+        if (maxWidth > 0f && width > maxWidth) holder.localScale = new Vector3(maxWidth / width, 1f, maxWidth / width);
     }
 
     static void ProceduralBloomFallback(FurnitureKit k, Vector3 at, float height, Color petalColor)
@@ -1765,9 +1776,9 @@ public static partial class Furniture
             float gz = Mathf.Sin(yaw * Mathf.Deg2Rad) * innerR * 0.35f;
             k.OnBuilt(root =>
             {
-                SpawnNonCollidingPlant(root.transform, flowerKind, worldSoil, yaw, flowerH);
+                SpawnNonCollidingPlant(root.transform, flowerKind, worldSoil, yaw, flowerH, topR * PotPlantSpread);
                 if (grassKind >= 0)
-                    SpawnNonCollidingPlant(root.transform, grassKind, worldSoil + new Vector3(gx, -0.005f, gz), yaw + 75f, grassH);
+                    SpawnNonCollidingPlant(root.transform, grassKind, worldSoil + new Vector3(gx, -0.005f, gz), yaw + 75f, grassH, topR * PotGrassSpread);
             });
         }
         else
@@ -1776,6 +1787,8 @@ public static partial class Furniture
         }
     }
 
+    const float PotPlantSpread = 3.2f;  // widest flower clump over a pot, in rim radii (the rim spans 2.2): it may lean out a little
+    const float PotGrassSpread = 2.4f;  // the grass tuft beside it
     const float SinglePotHeightMin = 0.40f, SinglePotHeightMax = 0.52f;
     const float SinglePotBaseRadiusMin = 0.16f, SinglePotBaseRadiusMax = 0.21f;
 

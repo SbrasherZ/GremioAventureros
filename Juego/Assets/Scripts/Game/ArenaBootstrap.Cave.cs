@@ -72,6 +72,7 @@ public sealed partial class ArenaBootstrap
     readonly List<GameObject> secretDoorVisuals = new List<GameObject>();
     readonly List<(ArenaEnemy ally, Light light, float phase)> companionTorches = new List<(ArenaEnemy, Light, float)>();
     readonly List<DripEmitter> dripEmitters = new List<DripEmitter>();
+    const float CaveBridgeTop = 0.05f; // m: a narrow bridge's top, over the dry floor's y = 0
     readonly Dictionary<(int cx0, int cz0), GameObject> caveChunks = new Dictionary<(int, int), GameObject>();
     readonly Dictionary<ArenaEnemy, FlowEntry> targetFlows = new Dictionary<ArenaEnemy, FlowEntry>();
     readonly Dictionary<ArenaEnemy, FlowEntry> investigateFlows = new Dictionary<ArenaEnemy, FlowEntry>();
@@ -187,9 +188,9 @@ public sealed partial class ArenaBootstrap
         playerTorchRoot = new GameObject("AntorchaJugador");
         playerTorchRoot.transform.SetParent(Player.transform, false);
         playerTorchRoot.transform.localPosition = new Vector3(
-            CaveTuningGame.TorchHandOffsetX,
-            CaveTuningGame.TorchHandHeight - 0.9f, // Player.transform sits at CharacterController centre (y = 0.9m)
-            CaveTuningGame.TorchHandOffsetZ);
+            CaveTuningGame.PlayerTorchOffsetX,
+            CaveTuningGame.PlayerTorchHeight - 0.9f, // Player.transform sits at CharacterController centre (y = 0.9m)
+            CaveTuningGame.PlayerTorchOffsetZ);
         playerTorchLight = playerTorchRoot.AddComponent<Light>();
         playerTorchLight.type = LightType.Point;
         playerTorchLight.color = CaveTuningGame.TorchColor;
@@ -553,7 +554,6 @@ public sealed partial class ArenaBootstrap
         var boneFinish = Furniture.Plain(new Color(0.84f, 0.80f, 0.70f), 0f, 0.35f);
         var wetDiscFinish = Furniture.Plain(new Color(0.11f, 0.24f, 0.35f), 0f, 0.94f);
         var rippleFinish = Furniture.Plain(new Color(0.24f, 0.42f, 0.56f), 0f, 0.90f);
-        var bridgeFinish = Furniture.Plain(new Color(0.32f, 0.27f, 0.22f), 0f, 0.22f);
         var trapMarkFinish = new Finish(caveCeilMat, CaveTuningGame.RockTextureMetres);
         var puzzleMarkFinish = Furniture.Plain(new Color(0.24f, 0.34f, 0.44f), 0f, 0.30f);
         var secretHintFinish = new Finish(caveFloorMats[(int)CaveFloorSlot.Rubble], CaveTuningGame.FloorTextureMetres);
@@ -763,7 +763,10 @@ public sealed partial class ArenaBootstrap
                         var (cx, cz) = cells[c];
                         var (wx, wz) = map.CellToWorld(cx, cz);
                         float lx = wx - fx, lz = wz - fz;
-                        kit.Box(bridgeFinish, new Vector3(lx, 0.025f, lz), new Vector3(0.90f, 0.05f, 0.90f));
+                        // A causeway of wet rock up from the pool's bed: the old flat brown slab sat 13 cm over the water,
+                        // a plank in the air (FALLOS 2026-12-07 #12).
+                        float bridgeH = CaveBridgeTop + CaveTuningGame.WaterBedDepth;
+                        kit.Box(wetRockFinish, new Vector3(lx, CaveBridgeTop - bridgeH / 2, lz), new Vector3(0.90f, bridgeH, 0.90f));
                         if (map.Cell(cx + 1, cz) == CaveCell.Water) kit.Box(darkRockFinish, new Vector3(lx + 0.42f, 0.06f, lz), new Vector3(0.08f, 0.08f, 0.92f));
                         if (map.Cell(cx - 1, cz) == CaveCell.Water) kit.Box(darkRockFinish, new Vector3(lx - 0.42f, 0.06f, lz), new Vector3(0.08f, 0.08f, 0.92f));
                         if (map.Cell(cx, cz + 1) == CaveCell.Water) kit.Box(darkRockFinish, new Vector3(lx, 0.06f, lz + 0.42f), new Vector3(0.92f, 0.08f, 0.08f));

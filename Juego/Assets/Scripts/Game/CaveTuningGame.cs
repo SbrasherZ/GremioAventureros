@@ -29,8 +29,10 @@ public static class CaveTuningGame
     public const float CompanionTorchRange = 7f;      // metres of each companion's dimmer torch light
     public const float CompanionTorchIntensity = 2.2f;// base point-light intensity of a companion's torch
     public const float TorchHandHeight = 1.22f;       // metres above floor where a carried torch light sits
-    public const float TorchHandOffsetX = -0.28f;     // local lateral offset from body centre to off-hand
-    public const float TorchHandOffsetZ = 0.36f;      // local forward offset from body centre
+    // The player's own torch light rides over the head, a little back: at the hand it sat 10-20 cm from the first-person fists and burnt them yellow (FALLOS 2026-12-07 #10).
+    public const float PlayerTorchHeight = 1.95f;     // metres above floor
+    public const float PlayerTorchOffsetX = -0.15f;   // local lateral offset (off-hand side)
+    public const float PlayerTorchOffsetZ = -0.15f;   // local forward offset: behind the eyes
     public const float TorchFlickerAmplitude = 0.10f; // relative intensity swing for the seeded torch flicker
     public const float TorchFlickerSpeed = 7.5f;      // radians per second base flicker frequency
 

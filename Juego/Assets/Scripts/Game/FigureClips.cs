@@ -424,7 +424,8 @@ public sealed class FigureClips
             Pace = pace;
             // Slower than the trot take follows: part of the walk comes in and shortens the stride (a fight's 3 m/s slid).
             walkInTrot = captured && pace == Gait.Trot ? 1f - Mathf.InverseLerp(GaitTuning.WalkReadsUpTo, trotClipSpeed * (1f - PaceRateSpread), speed) : 0f;
-            WalkRate = Rate(speed, walkClipSpeed, true);
+            // The captured walk is baked at a walk: sped past +25 % (1.4 m/s on a 0.95 m/s take) it read as a march.
+            WalkRate = Rate(speed, walkClipSpeed, !captured);
             TrotRate = Rate(speed, trotClipSpeed, trotStandIn);
             RunRate = captured ? Mathf.Clamp(speed / runClipSpeed, 1f - PaceRateSpread, MaxRunRate) : Rate(speed, runClipSpeed, runClipSpeed < RunTakeMinSpeed);
         }

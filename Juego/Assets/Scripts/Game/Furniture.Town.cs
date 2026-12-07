@@ -1348,8 +1348,21 @@ public static partial class Furniture
         new Color(0.92f, 0.90f, 0.84f), new Color(0.32f, 0.20f, 0.42f),
     };
 
-    // An adventurer's tent: a ridge tent, a bell tent, a pyramid or a wedge with an awning, dyed in the owner's colours (from
-    // their seed), with poles, guy ropes and pegs, a bedroll or a pack, sometimes a campfire or a lantern, and the name sign.
+    // The tents modelled in Blender (herramientas/blender/carpas.py, FALLOS 2026-12-07 #20): four shapes, three cuts of each,
+    // door towards -z. Their materials are rebuilt by name: canvas and trim in the owner's colours, wood and rope.
+    public const string TentModelPrefix = "Modelos/Carpas/carpa_";
+    static readonly string[] TentModelShapes = { "conica", "campana", "piramide", "pared" }; // by the shape index below
+    const int TentModelCuts = 3;
+    static readonly float[] TentDoorReach = { 1.7f, 1.8f, 1.45f, 1.3f }; // m from the centre to the canvas at the door (widest cut)
+    const float TentExtrasGap = 0.5f;      // m from that canvas to the bedroll, fire and sign
+    const float TentOldExtrasZ = -1.25f;   // where the code-built tents kept them
+    const float TentWidthSpread = 0.06f;   // ± per owner
+    const float TentHeightSpread = 0.06f;  // ± per owner
+    const float TentPennantBelowTop = 0.24f;
+
+    // An adventurer's tent: a tipi, a bell tent, a pyramid or a wall tent with a porch, dyed in the owner's colours (from
+    // their seed), a bedroll or a pack, sometimes a campfire or a lantern, and the name sign. Without the Blender models the
+    // older code-built shapes stand in.
     public static GameObject Tent(int seed, FurnitureStyle style, string owner)
     {
         var k = new FurnitureKit(seed, style);
@@ -1360,7 +1373,34 @@ public static partial class Furniture
         var s = style;
         float top;
         int shape = (seed & int.MaxValue) % 4; // from the seed itself: the four shapes come up evenly among owners
-        switch (shape)
+        var model = Resources.Load<GameObject>($"{TentModelPrefix}{TentModelShapes[shape]}_s{(seed & int.MaxValue) / 4 % TentModelCuts}");
+        GameObject modelled = null;
+        float extrasShift = 0f;
+        if (model)
+        {
+            float across = 1 + k.Range(-TentWidthSpread, TentWidthSpread);
+            modelled = Object.Instantiate(model);
+            modelled.name = "Modelo";
+            modelled.transform.localRotation = Quaternion.Euler(0, 180, 0); // the export brings Blender's -Y door in at +z
+            modelled.transform.localScale = Vector3.Scale(modelled.transform.localScale, new Vector3(across, 1 + k.Range(-TentHeightSpread, TentHeightSpread), across));
+            var canvasMat = Tinted(Canvas[k.Int(0, Canvas.Length - 1)], Burlap, 0.6f, 0.05f).Material;
+            var trimMat = Tinted(Stripes[k.Int(0, Stripes.Length - 1)], Burlap, 0.6f, 0.05f).Material;
+            top = 0f;
+            foreach (var r in modelled.GetComponentsInChildren<MeshRenderer>())
+            {
+                var mats = r.sharedMaterials;
+                for (int i = 0; i < mats.Length; i++)
+                {
+                    string n = mats[i] ? mats[i].name : "";
+                    mats[i] = n.StartsWith("lona_ribete") ? trimMat : n.StartsWith("lona") ? canvasMat
+                        : n.StartsWith("madera") ? s.Wood.Material : rope.Material;
+                }
+                r.sharedMaterials = mats;
+                top = Mathf.Max(top, r.bounds.max.y);
+            }
+            extrasShift = -(TentDoorReach[shape] * across + TentExtrasGap) - TentOldExtrasZ;
+        }
+        else switch (shape)
         {
             case 0: // ridge tent, the ridge running front to back
             {
@@ -1458,31 +1498,35 @@ public static partial class Furniture
                 break;
             }
         }
-        // A pennant on top, a bedroll or a pack, and now and then a campfire or a lantern.
-        if (shape != 3)
+        // A pennant on a centre pole, a bedroll or a pack, and now and then a campfire or a lantern, in front of the door.
+        if (modelled ? shape == 1 || shape == 2 : shape != 3)
         {
             var pennant = new[] { new Vector2(0, 0), new Vector2(0, 0.22f), new Vector2(0.42f, 0.11f) };
-            k.Shape(stripe, k.Temp(Extrude(pennant, 0.008f)), new Vector3(0.02f, top - 0.24f, 0), new Vector3(0, k.Range(-60f, 60f), 0));
+            k.Shape(stripe, k.Temp(Extrude(pennant, 0.008f)), new Vector3(0.02f, top - TentPennantBelowTop, 0), new Vector3(0, k.Range(-60f, 60f), 0));
         }
+        var ahead = new Vector3(0, 0, extrasShift);
         var roll = Tinted(Color.Lerp(Linen, Canvas[k.Int(0, Canvas.Length - 1)], 0.4f), Weave, 0.3f, 0.05f);
-        if (k.Chance(0.5f)) k.Rod(roll, new Vector3(-0.9f, 0.12f, -1.2f), new Vector3(-0.35f, 0.12f, -1.3f), 0.12f);
+        if (k.Chance(0.5f)) k.Rod(roll, ahead + new Vector3(-0.9f, 0.12f, -1.2f), ahead + new Vector3(-0.35f, 0.12f, -1.3f), 0.12f);
         else
         {
-            k.Ball(Tinted(Leather, Grain, 0.3f, 0.2f), new Vector3(-0.85f, 0.25f, -1.15f), new Vector3(0.38f, 0.5f, 0.3f));
-            k.Box(s.Metal, new Vector3(-0.85f, 0.32f, -1.31f), new Vector3(0.2f, 0.04f, 0.02f));
+            k.Ball(Tinted(Leather, Grain, 0.3f, 0.2f), ahead + new Vector3(-0.85f, 0.25f, -1.15f), new Vector3(0.38f, 0.5f, 0.3f));
+            k.Box(s.Metal, ahead + new Vector3(-0.85f, 0.32f, -1.31f), new Vector3(0.2f, 0.04f, 0.02f));
         }
-        if (k.Chance(0.3f)) CampfireAt(k, new Vector3(0.75f, 0, -1.15f));
+        if (k.Chance(0.3f)) CampfireAt(k, ahead + new Vector3(0.75f, 0, -1.15f));
         else if (k.Chance(0.4f))
         {
-            var at = new Vector3(0.8f, 0, -1.25f);
+            var at = ahead + new Vector3(0.8f, 0, -1.25f);
             k.Rod(s.Wood, at, at + Up * 1.1f, 0.025f);
             k.Box(s.Metal, at + new Vector3(0, 1.0f, -0.08f), new Vector3(0.12f, 0.03f, 0.12f));
             k.Box(Glow(WarmLight, 1.4f), at + new Vector3(0, 0.91f, -0.08f), new Vector3(0.09f, 0.14f, 0.09f));
         }
-        var signAt = new Vector3(-1.15f, 0, -1.35f);
+        var signAt = ahead + new Vector3(modelled ? -0.95f : -1.15f, 0, -1.35f);
         SignPost(k, signAt, 0.55f);
         var go = k.Build("Carpa");
+        if (modelled) modelled.transform.SetParent(go.transform, false);
+        // the name on both faces of the board: read coming to the door and walking past from the other side
         Label(go.transform, owner, signAt + new Vector3(0, 0.55f, -0.045f), 0, 0.62f, 0.12f);
+        Label(go.transform, owner, signAt + new Vector3(0, 0.55f, 0.005f), 180, 0.62f, 0.12f);
         return go;
     }
 
