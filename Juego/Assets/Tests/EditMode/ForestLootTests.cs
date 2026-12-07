@@ -196,7 +196,9 @@ namespace AdventurersGuild.Core.Tests
             Assert.IsEmpty(run.Loot, "no loot until PlaceLoot");
             var placed = run.PlaceLoot(story);
             Assert.IsNotEmpty(placed);
-            Assert.AreEqual(Describe(placed.ToList()), Describe(ForestLoot.Place(map, Rank.F, 31, story)), "the run spreads its loot from its own seed");
+            var expected = ForestLoot.Place(map, Rank.F, 31, story);
+            expected.AddRange(WolfDens.StashLoot(map));
+            Assert.AreEqual(Describe(placed.ToList()), Describe(expected), "the run spreads its loot from its own seed, plus the wolf den's leftovers");
 
             int item = placed.ToList().FindIndex(n => n.Contents.Count > 0);
             int coins = placed.ToList().FindIndex(n => n.Copper > 0);

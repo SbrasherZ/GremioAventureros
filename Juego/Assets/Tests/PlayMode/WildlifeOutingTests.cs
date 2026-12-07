@@ -6,6 +6,7 @@ using AdventurersGuild.Core;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.Rendering;
 using UnityEngine.TestTools;
 using Object = UnityEngine.Object;
@@ -782,5 +783,52 @@ public class WildlifeOutingTests
 
         string shotPath = Path.Combine(Application.dataPath, "..", "Logs", "caza_cueva.png");
         Assert.IsTrue(File.Exists(shotPath) && new FileInfo(shotPath).Length > 0, "caza_cueva.png must be saved to Juego/Logs");
+    }
+
+    [UnityTest]
+    public IEnumerator WolfDen_PlayerWalksIntoTheHollowWherePackSleepsAndFindsLeftovers()
+    {
+        int seed = 818;
+        for (int tries = 0; ; tries++, seed += 7)
+        {
+            yield return BootTemplateOuting("rebano_acosado", seed, withCompanion: false);
+            if (WolfDens.TryGetDen(Arena.ForestMap, out _, out _, out _)) break;
+            Assert.Less(tries, 8, "no wolf den in eight meadow seeds");
+        }
+        Assert.IsTrue(WolfDens.TryGetDen(Arena.ForestMap, out var outcrop, out _, out var hollow));
+        var cave = Arena.Cave;
+        foreach (var e in Arena.Enemies) if (e) e.Passive = true;
+
+        var den = Arena.ForestMap.SpotsOf(ForestSpotKind.Den)[0];
+        int sleepers = Arena.Enemies.Count(e => e && e.Spec.Species == Species.Wolf
+            && cave.WorldToCell(e.transform.position.x, e.transform.position.z) is var c
+            && c.X >= hollow.X0 - 1 && c.X <= hollow.X1 + 1 && c.Z >= hollow.Z0 - 1 && c.Z <= hollow.Z1 + 1);
+        TestContext.WriteLine($"seed {seed}: den at {den.X},{den.Z}, wolves in or at the hollow: {sleepers}");
+
+        var placed = Arena.ForestRun.Loot;
+        var stash = WolfDens.StashLoot(Arena.ForestMap);
+        foreach (var n in stash)
+            Assert.IsTrue(placed.Any(p => p.X == n.X && p.Z == n.Z && p.Copper == n.Copper), $"den leftover at {n.X},{n.Z} is on the map");
+
+        // Gallery shots: from outside, then walk in through the mouth.
+        var outward = Quaternion.Euler(0f, outcrop.Turn, 0f) * Vector3.forward;
+        var (mx, mz) = cave.CellToWorld((hollow.X0 + hollow.X1) / 2, (hollow.Z0 + hollow.Z1) / 2);
+        var mid = Arena.OnGround(new Vector3(mx, 0f, mz));
+        var right = Vector3.Cross(Vector3.up, outward);
+        CaptureCameraToLog("guarida_lobos_fuera", mid + outward * 7.5f + right * 2.5f + Vector3.up * 2.2f, mid + Vector3.up * 1f, 55f);
+        foreach (var e in Arena.Enemies) if (e && e.Spec.Species == Species.Wolf) e.gameObject.SetActive(false); // an empty hollow to walk into
+
+        Player.PlaceAt(mid + outward * 4.5f, outcrop.Turn + 180f);
+        yield return null;
+        InputSystem.QueueStateEvent(Keys, new KeyboardState(Key.W));
+        yield return WaitGameSeconds(2.2f, 1f);
+        InputSystem.QueueStateEvent(Keys, new KeyboardState());
+        yield return null;
+        var at = cave.WorldToCell(Player.transform.position.x, Player.transform.position.z);
+        Assert.That(at.X, Is.InRange(hollow.X0, hollow.X1), "the player walks into the hollow");
+        Assert.That(at.Z, Is.InRange(hollow.Z0, hollow.Z1), "the player walks into the hollow");
+        var eye = Arena.OnGround(Player.transform.position, ArenaPlayer.EyeHeight); // the test camera rides over the shoulder
+        CaptureCameraToLog("guarida_lobos_dentro", eye + outward * 0.8f, eye - outward * 3f - Vector3.up * 0.8f, 75f);
+        CaptureCameraToLog("guarida_lobos_salida", eye, eye + outward * 3f - Vector3.up * 0.3f, 70f);
     }
 }

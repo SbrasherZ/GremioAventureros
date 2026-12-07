@@ -151,15 +151,40 @@ namespace AdventurersGuild.Core.Tests
                 $"{ctx}: Den spot must be >= {WolfDenTuning.MinEntranceDistance} cells from entrance");
 
             var outcrop = FindDenOutcrop(map, den);
-            SiteCatalog.PropBounds(outcrop, out int fMinX, out int fMaxX, out int fMinZ, out int fMaxZ);
+            Assert.IsTrue(WolfDens.TryGetDen(map, out var found, out _, out var hollow), $"{ctx}: TryGetDen must find the den");
+            Assert.AreSame(outcrop, found, ctx);
+            Assert.AreEqual(WolfDenTuning.Width - 2, Math.Min(hollow.X1 - hollow.X0, hollow.Z1 - hollow.Z0) + 1, $"{ctx}: hollow width");
+            Assert.AreEqual(WolfDenTuning.Depth - 1, Math.Max(hollow.X1 - hollow.X0, hollow.Z1 - hollow.Z0) + 1, $"{ctx}: hollow depth");
+            Assert.That(den.X, Is.InRange(hollow.X0, hollow.X1), $"{ctx}: the pack sleeps inside the hollow");
+            Assert.That(den.Z, Is.InRange(hollow.Z0, hollow.Z1), $"{ctx}: the pack sleeps inside the hollow");
+            GetShellBounds(map, outcrop, out int fMinX, out int fMaxX, out int fMinZ, out int fMaxZ);
+            Assert.AreEqual(WolfDenTuning.Width * WolfDenTuning.Depth, (fMaxX - fMinX + 1) * (fMaxZ - fMinZ + 1), $"{ctx}: shell size");
             for (int z = fMinZ; z <= fMaxZ; z++)
                 for (int x = fMinX; x <= fMaxX; x++)
                 {
-                    Assert.IsFalse(nav.Walkable(x, z), $"{ctx}: Footprint ({x},{z}) must not be walkable");
-                    Assert.AreEqual(ForestGround.Building, map.At(x, z), $"{ctx}: Footprint ({x},{z}) must be Building");
+                    bool inHollow = x >= hollow.X0 && x <= hollow.X1 && z >= hollow.Z0 && z <= hollow.Z1;
+                    if (inHollow)
+                    {
+                        Assert.IsTrue(nav.Walkable(x, z), $"{ctx}: Hollow ({x},{z}) must be walkable");
+                        Assert.GreaterOrEqual(dist[z * w + x], 0, $"{ctx}: Hollow ({x},{z}) must be reachable");
+                        Assert.AreEqual(ForestGround.Trail, map.At(x, z), $"{ctx}: Hollow ({x},{z}) must be dirt");
+                        continue;
+                    }
+                    Assert.IsFalse(nav.Walkable(x, z), $"{ctx}: Wall ({x},{z}) must not be walkable");
+                    Assert.AreEqual(ForestGround.Building, map.At(x, z), $"{ctx}: Wall ({x},{z}) must be Building");
                 }
 
-            GetApronBounds(outcrop, out int aMinX, out int aMaxX, out int aMinZ, out int aMaxZ);
+            var stash = WolfDens.StashLoot(map);
+            Assert.That(stash.Count, Is.InRange(2, 3), $"{ctx}: prey remains, coins and maybe a trinket");
+            foreach (var n in stash)
+            {
+                Assert.That(n.X, Is.InRange(hollow.X0, hollow.X1), $"{ctx}: stash inside the hollow");
+                Assert.That(n.Z, Is.InRange(hollow.Z0, hollow.Z1), $"{ctx}: stash inside the hollow");
+                Assert.IsFalse(n.X == den.X && n.Z == den.Z, $"{ctx}: stash off the sleeping spot");
+                Assert.IsTrue(n.Copper > 0 || n.Contents.Count == 1, $"{ctx}: each stash node holds something");
+            }
+
+            GetApronBounds(map, outcrop, out int aMinX, out int aMaxX, out int aMinZ, out int aMaxZ);
             for (int z = aMinZ; z <= aMaxZ; z++)
                 for (int x = aMinX; x <= aMaxX; x++)
                 {
@@ -199,14 +224,23 @@ namespace AdventurersGuild.Core.Tests
             return default;
         }
 
+        // The whole den shell: the back-wall outcrop, the side walls and the hollow between them.
+        static void GetShellBounds(ForestMap map, ForestProp outcrop, out int minX, out int maxX, out int minZ, out int maxZ)
+        {
+            SiteCatalog.PropBounds(outcrop, out minX, out maxX, out minZ, out maxZ);
+            Assert.IsTrue(WolfDens.TryGetDen(map, out _, out _, out var hollow));
+            minX = Math.Min(minX, hollow.X0); maxX = Math.Max(maxX, hollow.X1);
+            minZ = Math.Min(minZ, hollow.Z0); maxZ = Math.Max(maxZ, hollow.Z1);
+        }
+
         static bool TryGetDenBox(ForestMap map, out int minX, out int maxX, out int minZ, out int maxZ)
         {
             minX = maxX = minZ = maxZ = 0;
             var dens = map.SpotsOf(ForestSpotKind.Den);
             if (dens.Count == 0) return false;
             var outcrop = FindDenOutcrop(map, dens[0]);
-            SiteCatalog.PropBounds(outcrop, out int fMinX, out int fMaxX, out int fMinZ, out int fMaxZ);
-            GetApronBounds(outcrop, out int aMinX, out int aMaxX, out int aMinZ, out int aMaxZ);
+            GetShellBounds(map, outcrop, out int fMinX, out int fMaxX, out int fMinZ, out int fMaxZ);
+            GetApronBounds(map, outcrop, out int aMinX, out int aMaxX, out int aMinZ, out int aMaxZ);
             minX = Math.Min(fMinX, aMinX);
             maxX = Math.Max(fMaxX, aMaxX);
             minZ = Math.Min(fMinZ, aMinZ);
@@ -214,9 +248,9 @@ namespace AdventurersGuild.Core.Tests
             return true;
         }
 
-        static void GetApronBounds(ForestProp outcrop, out int minX, out int maxX, out int minZ, out int maxZ)
+        static void GetApronBounds(ForestMap map, ForestProp outcrop, out int minX, out int maxX, out int minZ, out int maxZ)
         {
-            SiteCatalog.PropBounds(outcrop, out int fMinX, out int fMaxX, out int fMinZ, out int fMaxZ);
+            GetShellBounds(map, outcrop, out int fMinX, out int fMaxX, out int fMinZ, out int fMaxZ);
             switch (SiteCatalog.TurnToFacing(outcrop.Turn))
             {
                 case SiteFacing.North:

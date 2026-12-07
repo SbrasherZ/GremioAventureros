@@ -640,7 +640,10 @@ public static class ForestGameTuning
     // Beast den (cave outcrop, boulders, bones)
     public const float CaveOutcropInset = 0.08f;
     public const float CaveOutcropHeight = 3.80f;
-    public const float WolfDenHeightScale = 0.7f;
+    public const float WolfDenRoofHeight = 2.2f;      // underside of the den roof, above the player's head
+    public const float WolfDenRoofThickness = 0.55f;
+    public const float WolfDenBrowOverhang = 0.35f;   // the roof sticks out this far over the mouth
+    public const float WolfDenFootSink = 0.4f;
     public const float CaveMouthWidthRatio = 0.44f;
     public const float CaveMouthHeight = 2.25f;
     public const float CaveMouthDepthRatio = 0.42f;
@@ -1555,9 +1558,15 @@ public static class ForestVisuals
             return mb;
         }
 
-        var denSpots = map.SpotsOf(ForestSpotKind.Den);
-        bool hasDenSpot = denSpots.Count > 0;
-        var denSpot = hasDenSpot ? denSpots[0] : default;
+        // The wolf den is one rock shell drawn from its back-wall outcrop; its side-wall boulders draw nothing of their own.
+        bool hasWolfDen = WolfDens.TryGetDen(map, out var denOutcrop, out _, out var denHollow);
+        int shellMinX = 0, shellMaxX = -1, shellMinZ = 0, shellMaxZ = -1;
+        if (hasWolfDen)
+        {
+            SiteCatalog.PropBounds(denOutcrop, out shellMinX, out shellMaxX, out shellMinZ, out shellMaxZ);
+            shellMinX = Mathf.Min(shellMinX, denHollow.X0); shellMaxX = Mathf.Max(shellMaxX, denHollow.X1);
+            shellMinZ = Mathf.Min(shellMinZ, denHollow.Z0); shellMaxZ = Mathf.Max(shellMaxZ, denHollow.Z1);
+        }
 
         // Track which cells already have a prop so unmarked edge thickets get low undergrowth.
         var hasProp = new bool[w * h];
@@ -1701,15 +1710,18 @@ public static class ForestVisuals
                     AddBoneTotem(nav, prop, map.Seed, pal, get);
                     break;
                 case ForestPropKind.CaveOutcrop:
+                    if (hasWolfDen && prop == denOutcrop)
+                        AddWolfDen(nav, shellMinX, shellMaxX, shellMinZ, shellMaxZ, prop.Turn, map.Seed, pal, get);
+                    else
+                        AddCaveOutcrop(nav, prop, map.Seed, pal, get);
+                    break;
+                case ForestPropKind.Boulder:
                 {
-                    var door = SiteCatalog.DoorCell(prop);
-                    bool isWolfDen = hasDenSpot && Mathf.Abs(door.X - denSpot.X) + Mathf.Abs(door.Z - denSpot.Z) <= 2;
-                    AddCaveOutcrop(nav, prop, map.Seed, pal, get, isWolfDen);
+                    SiteCatalog.PropBounds(prop, out int bx0, out int bx1, out int bz0, out int bz1);
+                    bool denWall = hasWolfDen && bx0 >= shellMinX && bx1 <= shellMaxX && bz0 >= shellMinZ && bz1 <= shellMaxZ;
+                    if (!denWall) AddBoulder(nav, prop, map.Seed, pal, get);
                     break;
                 }
-                case ForestPropKind.Boulder:
-                    AddBoulder(nav, prop, map.Seed, pal, get);
-                    break;
                 case ForestPropKind.Bones:
                     AddBones(nav, prop, map.Seed, pal, get);
                     break;
@@ -4496,17 +4508,16 @@ public static class ForestVisuals
     }
 
     // Large rocky beast-den outcrop with a dark recessed cave mouth on the front (+Z) face.
-    static void AddCaveOutcrop(CaveMap nav, ForestProp prop, int mapSeed, Palette pal, Func<Material, MeshBuilder> bucket, bool wolfDen = false)
+    static void AddCaveOutcrop(CaveMap nav, ForestProp prop, int mapSeed, Palette pal, Func<Material, MeshBuilder> bucket)
     {
         GetPropFrame(nav, prop, ForestGameTuning.CaveOutcropInset,
             out Vector3 origin, out Vector3 right, out Vector3 forward, out _, out float w, out float d);
         float halfW = w * 0.5f, halfD = d * 0.5f;
         Vector3 ToWorld(float lx, float ly, float lz) => origin + right * lx + Vector3.up * ly + forward * lz;
 
-        float scale = wolfDen ? ForestGameTuning.WolfDenHeightScale : 1f;
-        float h = ForestGameTuning.CaveOutcropHeight * scale;
+        float h = ForestGameTuning.CaveOutcropHeight;
         float mouthW = w * ForestGameTuning.CaveMouthWidthRatio;
-        float mouthH = ForestGameTuning.CaveMouthHeight * scale;
+        float mouthH = ForestGameTuning.CaveMouthHeight;
         float mouthD = d * ForestGameTuning.CaveMouthDepthRatio;
         float sideW = (w - mouthW) * 0.5f;
 
@@ -4539,6 +4550,67 @@ public static class ForestVisuals
             mouthW * 0.72f, browH * 0.85f, 6, 2, 0.7f);
         AddBox(darkMb, ToWorld(0f, mouthH * 0.5f, halfD - mouthD * 0.72f), right, forward, Vector3.up,
             mouthW + 0.08f, mouthH + 0.04f, mouthD * 0.65f, 0.5f);
+    }
+
+    // Wolf den: a low rock shell over a walk-in hollow open at the front, the pack's bed. Cells in [min, max] cover the
+    // back wall, both side walls and the hollow; the hollow's floor is the dirt ground already drawn under it.
+    static void AddWolfDen(CaveMap nav, int minX, int maxX, int minZ, int maxZ, float turn, int mapSeed, Palette pal, Func<Material, MeshBuilder> bucket)
+    {
+        var (wMinX, wMinZ) = nav.CellToWorld(minX, minZ);
+        var (wMaxX, wMaxZ) = nav.CellToWorld(maxX, maxZ);
+        float cx = (wMinX + wMaxX) * 0.5f, cz = (wMinZ + wMaxZ) * 0.5f;
+        // Meadows slope: the roof keeps its headroom over the highest floor cell, the walls reach down to the lowest.
+        float low = float.MaxValue, high = float.MinValue;
+        for (int z = minZ; z <= maxZ; z++)
+            for (int x = minX; x <= maxX; x++)
+            {
+                var (wx, wz) = nav.CellToWorld(x, z);
+                float g = Relief.GroundHeight(nav, wx, wz);
+                low = Mathf.Min(low, g); high = Mathf.Max(high, g);
+            }
+        var origin = new Vector3(cx, high, cz);
+        var rot = Quaternion.Euler(0f, turn, 0f);
+        Vector3 right = rot * Vector3.right, forward = rot * Vector3.forward; // forward = out of the mouth
+        float w = WolfDenTuning.Width * nav.CellSize, d = WolfDenTuning.Depth * nav.CellSize;
+        float halfW = w * 0.5f, halfD = d * 0.5f, cell = nav.CellSize;
+        Vector3 At(float lx, float ly, float lz) => origin + right * lx + Vector3.up * ly + forward * lz;
+
+        float roof = ForestGameTuning.WolfDenRoofHeight, slab = ForestGameTuning.WolfDenRoofThickness;
+        float foot = high - low + ForestGameTuning.WolfDenFootSink; // walls start below the lowest ground so no gap shows
+        var rockA = bucket(pal.RockA);
+        var rockB = bucket(pal.RockB);
+
+        // Back wall, side walls and the roof slab; each wall is exactly one cell thick so the hollow stays clear.
+        float wallTop = roof + slab;
+        AddBox(rockB, At(0f, (wallTop - foot) * 0.5f, -halfD + cell * 0.5f), right, forward, Vector3.up, w, wallTop + foot, cell, 0.45f);
+        foreach (float side in new[] { -1f, 1f })
+            AddBox(side < 0f ? rockA : rockB, At(side * (halfW - cell * 0.5f), (roof - foot) * 0.5f, cell * 0.5f),
+                right, forward, Vector3.up, cell, roof + foot, d - cell, 0.45f);
+        AddBox(rockA, At(0f, roof + slab * 0.5f, ForestGameTuning.WolfDenBrowOverhang * 0.5f), right, forward, Vector3.up,
+            w, slab, d + ForestGameTuning.WolfDenBrowOverhang, 0.45f);
+
+        // Squat faceted crags (wider than tall, so they read as rock, not crystal) break up the shell's straight edges:
+        // a hump on the roof, lumps along the outer walls and behind, and a ragged rim round the mouth. Every crag keeps
+        // clear of the hollow: side ones stay outside x = innerX, the brow's lowest point stays above the roof's underside.
+        float innerX = halfW - cell, yawSeed = Hash01(minX * 31 + minZ * 17, mapSeed) * Mathf.PI * 2f;
+        void Crag(MeshBuilder mb, float lx, float ly, float lz, float radius, float height, int k) =>
+            AddFacetedBlob(mb, At(lx, ly, lz), radius, height, 7, 3, yawSeed + k * 1.7f);
+        Crag(rockA, -0.6f, wallTop + 0.2f, -0.5f, 1.7f, 1.1f, 0);
+        Crag(rockB, 0.9f, wallTop + 0.1f, 0.6f, 1.2f, 0.8f, 1);
+        Crag(rockB, 0f, wallTop * 0.6f, -halfD - 0.6f, 1.3f, 1.6f, 2);
+        foreach (float s in new[] { -1f, 1f })
+        {
+            int k = s < 0f ? 3 : 7;
+            Crag(rockA, s * (halfW + 0.25f), roof * 0.3f, -0.9f, 0.9f, 1.4f, k);
+            Crag(rockB, s * (halfW + 0.15f), roof * 0.65f, 0.5f, 0.8f, 1.2f, k + 1);
+            Crag(rockA, s * (halfW + 0.3f), roof * 0.2f, 1.4f, 0.75f, 0.9f, k + 2);
+            // Mouth rim: the radius never passes innerX, so the jamb lumps sit on the wall's front edge only.
+            float jx = s * (innerX + 0.55f);
+            Crag(rockB, jx, roof * 0.25f, halfD - 0.1f, 0.5f, 0.8f, k + 3);
+            Crag(rockA, jx, roof * 0.7f, halfD - 0.05f, 0.48f, 0.7f, k + 4);
+        }
+        for (int b = -1; b <= 1; b++) // ragged brow along the roof's front edge
+            Crag(b == 0 ? rockB : rockA, b * 1.5f, roof + 0.32f, halfD + ForestGameTuning.WolfDenBrowOverhang - 0.1f, 0.75f, 0.6f, 12 + b);
     }
 
     // Craggy multi-cell or single-cell blocking boulder mass for beast dens.

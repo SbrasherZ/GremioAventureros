@@ -735,7 +735,11 @@ namespace AdventurersGuild.Core
         // Spreads the base loot over the map from the run's seed (once; later calls keep the first spread).
         public IReadOnlyList<LootNode> PlaceLoot(NarrativeData story)
         {
-            if (loot.Count == 0) loot.AddRange(ForestLoot.Place(Map, Errand.Rank, seed, story));
+            if (loot.Count == 0)
+            {
+                loot.AddRange(ForestLoot.Place(Map, Errand.Rank, seed, story));
+                loot.AddRange(WolfDens.StashLoot(Map)); // leftovers at the back of the wolf den, if the map has one
+            }
             return loot;
         }
 

@@ -633,18 +633,22 @@ namespace AdventurersGuild.Core.Tests
 
                     // Level ground under every lair building prop and walkable lair decor stays walkable.
                     float campH = nav.HeightAt(camp.X, camp.Z);
-                    var denSpots = map.SpotsOf(ForestSpotKind.Den);
+                    // The wolf den's shell (back outcrop and side boulders) follows the meadow, unlike the lair.
+                    bool hasDen = WolfDens.TryGetDen(map, out var denOutcrop, out _, out var denHollow);
+                    int sx0 = 0, sx1 = -1, sz0 = 0, sz1 = -1;
+                    if (hasDen)
+                    {
+                        SiteCatalog.PropBounds(denOutcrop, out sx0, out sx1, out sz0, out sz1);
+                        sx0 = Math.Min(sx0, denHollow.X0); sx1 = Math.Max(sx1, denHollow.X1);
+                        sz0 = Math.Min(sz0, denHollow.Z0); sz1 = Math.Max(sz1, denHollow.Z1);
+                    }
                     foreach (var p in map.Props)
                     {
                         if (SiteCatalog.IsLairBuildingProp(p.Kind))
                         {
-                            if (denSpots.Count > 0 && p.Kind == ForestPropKind.CaveOutcrop)
-                            {
-                                var door = SiteCatalog.DoorCell(p);
-                                if (Math.Abs(door.X - denSpots[0].X) + Math.Abs(door.Z - denSpots[0].Z) <= 2)
-                                    continue;
-                            }
                             SiteCatalog.PropBounds(p, out int minX, out int maxX, out int minZ, out int maxZ);
+                            if (hasDen && minX >= sx0 && maxX <= sx1 && minZ >= sz0 && maxZ <= sz1)
+                                continue;
                             for (int z = minZ; z <= maxZ; z++)
                                 for (int x = minX; x <= maxX; x++)
                                     Assert.AreEqual(campH, nav.HeightAt(x, z), MeadowTuning.WaterLevelEpsilon,

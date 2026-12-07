@@ -5,8 +5,10 @@ namespace AdventurersGuild.Core
 {
     public static class WolfDenTuning
     {
+        // The den is a rock shell Width x Depth cells: a back wall one cell deep, side walls one cell wide, and a walk-in
+        // hollow (Width - 2) x (Depth - 1) where the pack sleeps and a few leftovers lie at the back.
         public const int Width = 5;
-        public const int Depth = 3;
+        public const int Depth = 4;
         public const int ApronWidth = 5;
         public const int ApronDepth = 2;
         public const int MinEntranceDistance = 35;
@@ -18,6 +20,10 @@ namespace AdventurersGuild.Core
         public const int MinBones = 2;
         public const int MaxBones = 4;
         public const int MinWalkableApronFallback = 6;
+        public const int StashCopperMin = 3, StashCopperMax = 12; // a dead traveller's purse
+        public const double StashTrinketChance = 0.5;
+        public static readonly string[] StashPreyIds = { "asta", "pluma" }; // what is left of the pack's prey
+        public static readonly string[] StashTrinketIds = { "anillo_laton", "pulsera_cobre" };
         public const int SeedPrime = 7919;
         public const int DenSalt = 0x574F4C46;
     }
@@ -239,7 +245,7 @@ namespace AdventurersGuild.Core
                         // Apron validation.
                         bool apronOk = true;
                         int walkableCleanCount = 0;
-                        bool doorOk = false, denOk = false;
+                        bool doorOk = false;
 
                         for (int z = az0; z < az0 + ad && apronOk; z++)
                         {
@@ -259,7 +265,6 @@ namespace AdventurersGuild.Core
                                 {
                                     walkableCleanCount++;
                                     if (x == doorX && z == doorZ) doorOk = true;
-                                    if (x == denX && z == denZ) denOk = true;
                                 }
                                 else if (isMeadow || g != ForestGround.Thicket)
                                 {
@@ -268,7 +273,7 @@ namespace AdventurersGuild.Core
                                 }
                             }
                         }
-                        if (!apronOk || !doorOk || !denOk) continue;
+                        if (!apronOk || !doorOk) continue;
 
                         int totalApron = aw * ad;
                         bool strict = walkableCleanCount == totalApron;
@@ -302,24 +307,120 @@ namespace AdventurersGuild.Core
                 case SiteFacing.North:
                     ax0 = fx0; az0 = fz0 + fd;
                     doorX = fCx; doorZ = fz0 + fd;
-                    denX = fCx; denZ = az0 + ad - 1;
                     break;
                 case SiteFacing.South:
                     ax0 = fx0; az0 = fz0 - ad;
                     doorX = fCx; doorZ = fz0 - 1;
-                    denX = fCx; denZ = az0;
                     break;
                 case SiteFacing.East:
                     ax0 = fx0 + fw; az0 = fz0;
                     doorX = fx0 + fw; doorZ = fCz;
-                    denX = ax0 + aw - 1; denZ = fCz;
                     break;
                 default: // West
                     ax0 = fx0 - aw; az0 = fz0;
                     doorX = fx0 - 1; doorZ = fCz;
-                    denX = ax0; denZ = fCz;
                     break;
             }
+            // The pack sleeps in the middle of the hollow.
+            var (hx0, hx1, hz0, hz1) = HollowRect(facing, fx0, fz0, fw, fd);
+            denX = (hx0 + hx1) / 2;
+            denZ = (hz0 + hz1) / 2;
+        }
+
+        // Cells of the walk-in hollow inside a den shell (inclusive), open towards the facing.
+        static (int X0, int X1, int Z0, int Z1) HollowRect(SiteFacing facing, int fx0, int fz0, int fw, int fd)
+        {
+            int fx1 = fx0 + fw - 1, fz1 = fz0 + fd - 1;
+            switch (facing)
+            {
+                case SiteFacing.North: return (fx0 + 1, fx1 - 1, fz0 + 1, fz1);
+                case SiteFacing.South: return (fx0 + 1, fx1 - 1, fz0, fz1 - 1);
+                case SiteFacing.East: return (fx0 + 1, fx1, fz0 + 1, fz1 - 1);
+                default: return (fx0, fx1 - 1, fz0 + 1, fz1 - 1);
+            }
+        }
+
+        // The back wall (the cave outcrop prop) and the two side walls (boulders) around the hollow, as inclusive rects.
+        static (int X0, int X1, int Z0, int Z1)[] WallRects(SiteFacing facing, int fx0, int fz0, int fw, int fd)
+        {
+            int fx1 = fx0 + fw - 1, fz1 = fz0 + fd - 1;
+            switch (facing)
+            {
+                case SiteFacing.North: return new[] { (fx0, fx1, fz0, fz0), (fx0, fx0, fz0 + 1, fz1), (fx1, fx1, fz0 + 1, fz1) };
+                case SiteFacing.South: return new[] { (fx0, fx1, fz1, fz1), (fx0, fx0, fz0, fz1 - 1), (fx1, fx1, fz0, fz1 - 1) };
+                case SiteFacing.East: return new[] { (fx0, fx0, fz0, fz1), (fx0 + 1, fx1, fz0, fz0), (fx0 + 1, fx1, fz1, fz1) };
+                default: return new[] { (fx1, fx1, fz0, fz1), (fx0, fx1 - 1, fz0, fz0), (fx0, fx1 - 1, fz1, fz1) };
+            }
+        }
+
+        static ForestProp RectProp(ForestPropKind kind, (int X0, int X1, int Z0, int Z1) r, float turn) => new ForestProp
+        {
+            Kind = kind,
+            X = r.X0 + (r.X1 - r.X0) / 2,
+            Z = r.Z0 + (r.Z1 - r.Z0) / 2,
+            Width = r.X1 - r.X0 + 1,
+            Depth = r.Z1 - r.Z0 + 1,
+            Scale = 1f,
+            Turn = turn,
+        };
+
+        /// <summary>
+        /// The wolf den on a map, if it has one: its back-wall outcrop (whose door cell is the back of the hollow), the
+        /// facing it opens towards, and the hollow's cells (inclusive).
+        /// </summary>
+        public static bool TryGetDen(ForestMap map, out ForestProp outcrop, out SiteFacing facing, out (int X0, int X1, int Z0, int Z1) hollow)
+        {
+            outcrop = null; facing = SiteFacing.North; hollow = default;
+            if (map == null) return false;
+            var dens = map.SpotsOf(ForestSpotKind.Den);
+            if (dens.Count == 0) return false;
+            for (int i = 0; i < map.Props.Count; i++)
+            {
+                var p = map.Props[i];
+                if (p.Kind != ForestPropKind.CaveOutcrop) continue;
+                var door = SiteCatalog.DoorCell(p);
+                if (Math.Abs(door.X - dens[0].X) + Math.Abs(door.Z - dens[0].Z) > 2) continue;
+                outcrop = p;
+                facing = SiteCatalog.TurnToFacing(p.Turn);
+                SiteCatalog.PropBounds(p, out int minX, out int maxX, out int minZ, out int maxZ);
+                int hd = WolfDenTuning.Depth - 1;
+                switch (facing)
+                {
+                    case SiteFacing.North: hollow = (minX + 1, maxX - 1, maxZ + 1, maxZ + hd); break;
+                    case SiteFacing.South: hollow = (minX + 1, maxX - 1, minZ - hd, minZ - 1); break;
+                    case SiteFacing.East: hollow = (maxX + 1, maxX + hd, minZ + 1, maxZ - 1); break;
+                    default: hollow = (minX - hd, minX - 1, minZ + 1, maxZ - 1); break;
+                }
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// The leftovers at the back of the den hollow: prey remains, a dead traveller's coins and maybe a trinket.
+        /// Rolled from the map seed alone, so the rest of the map's loot does not shift. Empty when the map has no den.
+        /// </summary>
+        public static List<LootNode> StashLoot(ForestMap map)
+        {
+            var nodes = new List<LootNode>();
+            if (!TryGetDen(map, out var outcrop, out var facing, out _)) return nodes;
+            var back = SiteCatalog.DoorCell(outcrop); // middle of the hollow's back row
+            var rng = new Random(unchecked(map.Seed * WolfDenTuning.SeedPrime + WolfDenTuning.DenSalt + 1));
+            bool alongX = facing == SiteFacing.North || facing == SiteFacing.South;
+            (int X, int Z) Side(int k) => alongX ? (back.X + k, back.Z) : (back.X, back.Z + k);
+
+            var prey = new LootNode { Kind = LootNodeKind.Ground, X = Side(-1).X, Z = Side(-1).Z };
+            prey.Contents.Add((WolfDenTuning.StashPreyIds[rng.Next(WolfDenTuning.StashPreyIds.Length)], 1));
+            nodes.Add(prey);
+            nodes.Add(new LootNode { Kind = LootNodeKind.Ground, X = back.X, Z = back.Z,
+                Copper = rng.Next(WolfDenTuning.StashCopperMin, WolfDenTuning.StashCopperMax + 1) });
+            if (rng.NextDouble() < WolfDenTuning.StashTrinketChance)
+            {
+                var trinket = new LootNode { Kind = LootNodeKind.Ground, X = Side(1).X, Z = Side(1).Z };
+                trinket.Contents.Add((WolfDenTuning.StashTrinketIds[rng.Next(WolfDenTuning.StashTrinketIds.Length)], 1));
+                nodes.Add(trinket);
+            }
+            return nodes;
         }
 
         static int CountThicketBehind(ForestGround[] ground, int w, int h, SiteFacing facing, int fx0, int fz0, int fw, int fd)
@@ -373,14 +474,21 @@ namespace AdventurersGuild.Core
                     map.Props.RemoveAt(i);
             }
 
-            // Stamp footprint as Building (same ground value used by BeastDen outcrop).
+            // Stamp the shell walls as Building (same ground value used by BeastDen outcrop) and the hollow as dirt.
+            var hollow = HollowRect(c.Facing, c.Fx0, c.Fz0, c.Fw, c.Fd);
             for (int z = c.Fz0; z < c.Fz0 + c.Fd; z++)
                 for (int x = c.Fx0; x < c.Fx0 + c.Fw; x++)
                 {
                     int idx = z * w + x;
+                    propOccupied[idx] = true;
+                    if (x >= hollow.X0 && x <= hollow.X1 && z >= hollow.Z0 && z <= hollow.Z1)
+                    {
+                        if (!nav.Walkable(x, z)) addedWalkable++;
+                        ground[idx] = ForestGround.Trail;
+                        continue;
+                    }
                     if (nav.Walkable(x, z)) removedWalkable++;
                     ground[idx] = ForestGround.Building;
-                    propOccupied[idx] = true;
                 }
 
             // Stamp dirt apron as Trail and gather candidates for scattered bones.
@@ -394,17 +502,12 @@ namespace AdventurersGuild.Core
                     apronCells.Add((x, z));
                 }
 
-            // Cave outcrop prop matching PropBounds convention.
-            map.Props.Add(new ForestProp
-            {
-                Kind = ForestPropKind.CaveOutcrop,
-                X = c.Fx0 + (c.Fw - 1) / 2,
-                Z = c.Fz0 + (c.Fd - 1) / 2,
-                Width = c.Fw,
-                Depth = c.Fd,
-                Scale = 1f,
-                Turn = SiteCatalog.FacingToTurn(c.Facing),
-            });
+            // Back wall as the cave outcrop (its door is the back of the hollow), side walls as boulders.
+            var walls = WallRects(c.Facing, c.Fx0, c.Fz0, c.Fw, c.Fd);
+            float turn = SiteCatalog.FacingToTurn(c.Facing);
+            map.Props.Add(RectProp(ForestPropKind.CaveOutcrop, walls[0], turn));
+            map.Props.Add(RectProp(ForestPropKind.Boulder, walls[1], turn));
+            map.Props.Add(RectProp(ForestPropKind.Boulder, walls[2], turn));
 
             // 2..4 walkable bones props scattered across the apron.
             Shuffle(apronCells, denRng);
