@@ -1964,7 +1964,7 @@ public class Territory : MonoBehaviour
     {
         var temp = GameObject.CreatePrimitive(type);
         var mesh = temp.GetComponent<MeshFilter>().sharedMesh;
-        material = temp.GetComponent<Renderer>().sharedMaterial;
+        material = ProceduralMesh.LitBase; // the primitive's own material is the error shader in a player build
         DestroyImmediate(temp); // Destroy would wait until the end of the frame and its collider at the origin could push the Boss
         return mesh;
     }

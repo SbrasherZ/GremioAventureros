@@ -10,6 +10,9 @@ public static class ProceduralMesh
     static Material lit;
     static readonly Dictionary<(Color, float, Color, bool, Texture, float), Material> Materials = new Dictionary<(Color, float, Color, bool, Texture, float), Material>();
 
+    // URP Lit with no keywords: the base every code-built material copies.
+    internal static Material LitBase { get { Init(); return lit; } }
+
     internal static void Init()
     {
         if (lit && cube && sphere && cylinder) return;
@@ -24,6 +27,11 @@ public static class ProceduralMesh
         cube = Take(PrimitiveType.Cube);
         sphere = Take(PrimitiveType.Sphere);
         cylinder = Take(PrimitiveType.Cylinder);
+        // A player build has no URP default material (only the editor does): primitives then carry the built-in Standard
+        // material, whose shader is not in the build, and everything made from it renders magenta. Start from a real URP Lit asset,
+        // after every Take (each one overwrites lit with the primitive's material).
+        var keep = Resources.Load<Material>("VariantesShader/lit_plano");
+        if (keep) lit = keep;
     }
 
     internal static void PruneDead()
