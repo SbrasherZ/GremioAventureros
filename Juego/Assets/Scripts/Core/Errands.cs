@@ -382,7 +382,9 @@ namespace AdventurersGuild.Core
                     if (kind == ErrandGoalKind.Raid && !enemies.Any(e => e.At == ErrandSpot.Camp && (e.Species == ErrandSpecies.Bandit || e.Species == ErrandSpecies.Goblin)))
                         throw new ArgumentException($"Errand '{id}' has a Raid goal with no Bandit or Goblin group at Camp.");
                     if (kind == ErrandGoalKind.Track) hasTrack = true;
-                    var def = new ErrandGoalDef { Kind = kind, Min = g.Min, Max = g.Max };
+                    if (g.Item != null && !(kind == ErrandGoalKind.Beast && g.Item == ErrandRunTuning.BearBeastId))
+                        throw new ArgumentException($"Errand '{id}' has a {kind} goal with an unknown item '{g.Item}'.");
+                    var def = new ErrandGoalDef { Kind = kind, Item = g.Item, Min = g.Min, Max = g.Max };
                     if (kind == ErrandGoalKind.Investigate) investigateGoal = def;
                     goals.Add(def);
                 }
@@ -576,7 +578,8 @@ namespace AdventurersGuild.Core
                 {
                     int count = rng.Next(g.Min, g.Max + 1);
                     if (g.Kind == ErrandGoalKind.Bring || g.Kind == ErrandGoalKind.Game) bringCounts[g.Item] = count;
-                    string itemId = g.Kind == ErrandGoalKind.Bring || g.Kind == ErrandGoalKind.Repair || g.Kind == ErrandGoalKind.Game ? g.Item : null;
+                    string itemId = g.Kind == ErrandGoalKind.Bring || g.Kind == ErrandGoalKind.Repair || g.Kind == ErrandGoalKind.Game
+                        || g.Kind == ErrandGoalKind.Beast ? g.Item : null; // a Beast's item: which beast (ErrandRunTuning.BearBeastId)
                     goals.Add(new ErrandGoal { Kind = g.Kind, ItemId = itemId, Count = count });
                 }
             }

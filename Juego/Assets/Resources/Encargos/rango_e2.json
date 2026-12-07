@@ -173,6 +173,43 @@
       ]
     },
     {
+      "Id": "oso_de_la_cueva",
+      "Type": "hunt",
+      "Ranks": "E",
+      "Night": false,
+      "Signers": [
+        "guardia_pueblo",
+        "carpintero_gaston"
+      ],
+      "Needs": [
+        "trees"
+      ],
+      "Distances": [
+        "medium",
+        "far"
+      ],
+      "Pay": 1.6,
+      "Enemies": [],
+      "Goals": [
+        {
+          "Do": "beast",
+          "Item": "oso",
+          "Min": 1,
+          "Max": 1
+        }
+      ],
+      "Titles": [
+        "El oso de la cueva",
+        "Un oso en el {@trees}",
+        "La cueva del oso de {@zone}"
+      ],
+      "Bodies": [
+        "Un oso enorme duerme en una cueva del {@trees} y baja a los corrales cuando oscurece. Si lo hieren se va a otra guarida: sigan la sangre y termínenlo.",
+        "El oso de {@zone} ya rompió dos colmenas y la puerta de un granero. Cuando se pare en dos patas, apártense: ese golpe tumba a cualquiera. Si huye, no lo dejen reponerse.",
+        "Encontramos la cueva del oso en {@zone}, con huesos en la entrada. Duerme adentro: entren con cuidado y no vuelvan hasta que caiga."
+      ]
+    },
+    {
       "Id": "contrabandistas_cuerno",
       "Type": "hunt",
       "Ranks": "E",

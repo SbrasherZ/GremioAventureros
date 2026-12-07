@@ -241,6 +241,7 @@ public sealed partial class ArenaBootstrap
             DenWorldPos = OnGround(dx, dz);
         }
         ForestRun = new ErrandRun(errand, ForestMap, outing.Seed);
+        if (ForestRun.BeastInDen) DenWorldPos = null; // the bear sleeps in the den: no wolf pack beds down there
         ForestZonePlace = ResolveZonePlaceName(lib, errandMap, errand.Zone);
 
         forestRoot = ForestVisuals.Build(ForestMap, errand, ForestRun, out forestPickupVisuals, out forestTreeVisuals);
@@ -1249,6 +1250,14 @@ public sealed partial class ArenaBootstrap
                 Array.Resize(ref forestPickupVisuals, pickupIdx + 1);
             forestPickupVisuals[pickupIdx] = e.gameObject;
             return;
+        }
+        if (e.Spec != null && e.Spec.Species == Species.Bear && Cave != null)
+        {
+            // The felled bear stays where it fell, to be skinned: its hide, claws and meat in one go.
+            var at = Cave.WorldToCell(e.transform.position.x, e.transform.position.z);
+            int lootIdx = ForestRun.AddLoot(ErrandRunRules.BearCarcass((at.X, at.Z)));
+            if (lootIdx >= forestLootVisuals.Length) Array.Resize(ref forestLootVisuals, lootIdx + 1);
+            forestLootVisuals[lootIdx] = e.gameObject;
         }
         if (forestEnemySpots.Remove(e, out var spot))
             ForestRun.EnemyDown(spot);

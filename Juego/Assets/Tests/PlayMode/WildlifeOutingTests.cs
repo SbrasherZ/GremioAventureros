@@ -832,4 +832,67 @@ public class WildlifeOutingTests
         CaptureCameraToLog("guarida_lobos_dentro", mid + outward * 2.6f + Vector3.up * 1.5f, mid - outward * 1.5f + Vector3.up * 0.3f, 70f); // from the mouth, looking in
         CaptureCameraToLog("guarida_lobos_salida", eye, eye + outward * 3f - Vector3.up * 0.3f, 70f);
     }
+
+    // The bear errand on a forest with a den: the bear sleeps in the hollow (no wolf pack beds down there), rears up for
+    // its heavy slam, and once felled leaves its carcass to skin for hide, claws and meat.
+    [UnityTest]
+    public IEnumerator BearDen_BearSleepsInTheDenRearsUpAndLeavesItsCarcass()
+    {
+        int seed = 901;
+        for (int tries = 0; ; tries++, seed += 7)
+        {
+            yield return BootTemplateOuting("oso_de_la_cueva", seed, withCompanion: false);
+            if (Arena.ForestRun.BeastInDen) break;
+            Assert.Less(tries, 8, "no den in eight forest seeds");
+        }
+        Assert.IsTrue(WolfDens.TryGetDen(Arena.ForestMap, out var outcrop, out _, out var hollow));
+        var cave = Arena.Cave;
+        var bear = Arena.BeastForTest;
+        Assert.IsNotNull(bear, "the bear spawns");
+        Assert.AreEqual(Species.Bear, bear.Spec.Species);
+        Assert.IsTrue(bear.Dormant, "it sleeps in its den");
+        var cell = cave.WorldToCell(bear.transform.position.x, bear.transform.position.z);
+        Assert.That(cell.X, Is.InRange(hollow.X0, hollow.X1), "asleep inside the hollow");
+        Assert.That(cell.Z, Is.InRange(hollow.Z0, hollow.Z1), "asleep inside the hollow");
+        Assert.IsNull(Arena.DenWorldPos, "no wolf pack beds down in the bear's den");
+        foreach (var e in Arena.Enemies) if (e && e != bear) e.gameObject.SetActive(false); // the bear alone in the shots
+
+        var outward = Quaternion.Euler(0f, outcrop.Turn, 0f) * Vector3.forward;
+        var (mx, mz) = cave.CellToWorld((hollow.X0 + hollow.X1) / 2, (hollow.Z0 + hollow.Z1) / 2);
+        var mid = Arena.OnGround(new Vector3(mx, 0f, mz));
+        Player.PlaceAt(mid + outward * 14f, outcrop.Turn + 180f);
+        yield return WaitGameSeconds(1.5f, 1f); // it settles down to lie
+        CaptureCameraToLog("oso_cueva_dormido", mid + outward * 3.4f + Vector3.up * 1.7f, mid + Vector3.up * 0.4f, 65f);
+
+        // Awake and fighting: catch it up on its hind legs, winding up the slam.
+        Player.PlaceAt(mid + outward * 5f, outcrop.Turn + 180f);
+        bear.Wake(propagate: false);
+        bool reared = false;
+        float until = Time.time + 45f;
+        while (Time.time < until)
+        {
+            if (bear.State == EnemyState.Windup && bear.Attack != null && bear.Attack.Id == "rear_slam" && bear.StateTime > bear.Attack.Windup * 0.8f)
+            {
+                reared = true;
+                break;
+            }
+            yield return null;
+        }
+        Assert.IsTrue(reared, "it rears up for its heavy slam");
+        var fwd = bear.transform.forward;
+        var side = Vector3.Cross(Vector3.up, fwd);
+        CaptureCameraToLog("oso_de_pie", bear.transform.position + side * 4.5f + fwd * 1.5f + Vector3.up * 1.4f, bear.transform.position + Vector3.up * 1.1f, 60f);
+
+        // Felled: the body stays and is skinned in one go.
+        int lootBefore = Arena.ForestRun.Loot.Count;
+        bear.KillForTest();
+        yield return WaitGameSeconds(1.5f, 1f);
+        Assert.IsTrue(bear, "the carcass stays where it fell");
+        Assert.AreEqual(lootBefore + 1, Arena.ForestRun.Loot.Count, "the carcass is a loot node");
+        var carcass = Arena.ForestRun.Loot[lootBefore];
+        CollectionAssert.AreEquivalent(new[] { ErrandRunTuning.BearHideId, ErrandRunTuning.BearClawId, ErrandRunTuning.BearMeatId },
+            carcass.Contents.Select(c => c.ItemId));
+        Assert.IsTrue(Arena.ForestRun.BeastDown, "the beast goal is done");
+        CaptureCameraToLog("oso_abatido", bear.transform.position + side * 3.5f + fwd * 2f + Vector3.up * 2f, bear.transform.position + Vector3.up * 0.3f, 60f);
+    }
 }

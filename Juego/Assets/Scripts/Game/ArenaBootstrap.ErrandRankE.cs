@@ -64,7 +64,7 @@ public sealed partial class ArenaBootstrap
         {
             var at = SiteGroundWorld(lair);
             beast = Spawn(ErrandEncounters.BeastSpec(ForestRun.Errand, RankESeed), at, yaw: 0f);
-            if (beast.Body) beast.Body.transform.localScale *= ErrandSiteTuning.BeastScale;
+            if (beast.Body && beast.Spec.Species != Species.Bear) beast.Body.transform.localScale *= ErrandSiteTuning.BeastScale; // a bear is big already
             var cell = Cave.WorldToCell(at.x, at.z);
             beast.SetDormant(Cave.ChamberAt(cell.X, cell.Z));
             ForestSpawnedEnemyCount++;

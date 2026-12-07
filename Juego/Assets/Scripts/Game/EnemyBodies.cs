@@ -27,6 +27,7 @@ public abstract class EnemyBody : MonoBehaviour
             Species.Boar => go.AddComponent<BoarBody>(),
             Species.Rabbit => go.AddComponent<RabbitBody>(),
             Species.WildSheep => go.AddComponent<WildSheepBody>(),
+            Species.Bear => go.AddComponent<BearBody>(),
             _ => go.AddComponent<GoblinBody>(),
         };
         b.Spec = spec;
@@ -544,6 +545,197 @@ public sealed class WolfBody : EnemyBody
             for (int i = 0; i < 4; i++) legs[i].localScale = new Vector3(1, Mathf.Max(0.6f, 1 - crouch / 0.57f), 1);
         else
             for (int i = 0; i < 4; i++) legs[i].localScale = Vector3.one;
+    }
+}
+
+// A bear (author, 2026-12-07): a heavy brown quadruped, broad and low, with a shoulder hump, a round head with round ears
+// and no tail to speak of. The chest hangs from a pivot over the hind hips, so it can rear up on its hind legs: that is
+// the wind-up of its heavy slam, the warning to dodge. Asleep (dormant, in its den) it lies down with its head on its paws.
+public sealed class BearBody : EnemyBody
+{
+    Transform root, hips, head, jaw;
+    readonly Transform[] front = new Transform[2], hind = new Transform[2]; // right, left
+    float size, phase, sleep;
+    Vector3 last;
+    static readonly Color[] Furs = { new Color(0.36f, 0.24f, 0.14f), new Color(0.25f, 0.17f, 0.11f), new Color(0.47f, 0.31f, 0.17f), new Color(0.13f, 0.11f, 0.10f) };
+    static readonly Color MuzzleTan = new Color(0.62f, 0.49f, 0.33f);
+    const float HipsY = 0.78f, HindY = 0.7f;  // the chest's pivot and the hind legs' tops, over the floor
+    const float RearPitch = -55;              // degrees the chest tips up when it rears
+    const float LieDrop = 0.42f;              // how far the body sinks lying down
+    const float RearPaws = 70;                // degrees the front legs swing up and forward when it rears
+    const float SideLift = 0.36f;             // half the barrel's width: its centre's height when it lies on its side
+
+    protected override void Build()
+    {
+        Init();
+        size = Spec.Size;
+        var r = new System.Random(Spec.Seed);
+        var furColor = Tinted(Furs[r.Next(Furs.Length)], Spec.Element, 0.35f);
+        var fur = Furniture.Tinted(furColor, Furniture.Weave, 0.25f, 0.05f);
+        var dark = Furniture.Tinted(furColor * 0.6f, Furniture.Weave, 0.25f, 0.05f);
+        var muzzle = Furniture.Tinted(Color.Lerp(furColor, MuzzleTan, 0.6f), Furniture.Weave, 0.25f, 0.05f);
+        var black = Furniture.Plain(new Color(0.04f, 0.035f, 0.03f), 0, 0.8f);
+        var claw = Furniture.Plain(new Color(0.18f, 0.16f, 0.13f), 0, 0.5f);
+        Radius = 0.8f * size;
+        Height = 1.3f * size;
+
+        root = Node("Oso", transform, Vector3.zero);
+        root.localScale = Vector3.one * size;
+        hips = Node("Cadera", root, new Vector3(0, HipsY, -0.5f));
+        var k = new FurnitureKit(Spec.Seed, null);
+        k.Ball(fur, new Vector3(0, 0, 0.1f), new Vector3(0.62f, 0.66f, 0.8f));      // rump
+        k.Ball(fur, new Vector3(0, 0.05f, 0.55f), new Vector3(0.7f, 0.72f, 0.85f)); // barrel
+        k.Ball(fur, new Vector3(0, 0.03f, 0.3f), new Vector3(0.68f, 0.7f, 0.6f));   // fills the waist between rump and barrel
+        k.Ball(fur, new Vector3(0, 0.1f, 0.78f), new Vector3(0.66f, 0.7f, 0.5f));   // and between barrel and hump
+        k.Ball(fur, new Vector3(0, 0.18f, 0.88f), new Vector3(0.62f, 0.66f, 0.6f)); // shoulder hump
+        k.Ball(fur, new Vector3(0, -0.1f, 0.98f), new Vector3(0.5f, 0.5f, 0.45f));  // chest
+        k.Ball(fur, new Vector3(0, 0.08f, 1.18f), new Vector3(0.36f, 0.38f, 0.36f)); // neck
+        k.Ball(dark, new Vector3(0, 0.06f, -0.3f), new Vector3(0.1f, 0.1f, 0.08f));  // the stub of a tail
+        Part(k, "Tronco", hips);
+
+        head = Node("Cabeza", hips, new Vector3(0, 0.06f, 1.34f));
+        var h = new FurnitureKit(Spec.Seed + 1, null);
+        h.Ball(fur, new Vector3(0, 0.02f, 0), new Vector3(0.36f, 0.32f, 0.34f));
+        h.Ball(muzzle, new Vector3(0, -0.04f, 0.19f), new Vector3(0.18f, 0.15f, 0.22f));
+        h.Ball(black, new Vector3(0, -0.01f, 0.3f), new Vector3(0.075f, 0.055f, 0.045f));
+        for (int s = -1; s <= 1; s += 2)
+        {
+            h.Ball(black, new Vector3(s * 0.085f, 0.07f, 0.13f), new Vector3(0.03f, 0.03f, 0.02f));
+            h.Ball(fur, new Vector3(s * 0.13f, 0.15f, -0.02f), new Vector3(0.09f, 0.09f, 0.045f)); // round ears
+            h.Ball(dark, new Vector3(s * 0.13f, 0.15f, 0.0f), new Vector3(0.05f, 0.05f, 0.02f));
+        }
+        Part(h, "Cabeza", head);
+        jaw = Node("Mandibula", head, new Vector3(0, -0.08f, 0.1f));
+        var j = new FurnitureKit(0, null);
+        j.Ball(muzzle, new Vector3(0, -0.01f, 0.09f), new Vector3(0.13f, 0.06f, 0.19f));
+        for (int s = -1; s <= 1; s += 2) j.Box(Furniture.Plain(new Color(0.95f, 0.93f, 0.85f)), new Vector3(s * 0.04f, 0.012f, 0.16f), new Vector3(0.014f, 0.035f, 0.014f));
+        Part(j, "Mandibula", jaw);
+        WeaponPoint = Node("Garras", head, new Vector3(0, -0.2f, 0.25f));
+
+        for (int i = 0; i < 2; i++)
+        {
+            float s = i == 0 ? 1 : -1;
+            front[i] = Node("Pata delantera", hips, new Vector3(s * 0.21f, -0.12f, 0.95f));
+            Leg(front[i], fur, dark, claw, 0.66f, 0.12f, 0.02f, new Vector3(0.24f, 0.32f, 0.28f));
+            hind[i] = Node("Pata trasera", root, new Vector3(s * 0.21f, HindY, -0.45f));
+            Leg(hind[i], fur, dark, claw, HindY, 0.13f, -0.06f, new Vector3(0.3f, 0.4f, 0.36f));
+        }
+        last = transform.position;
+    }
+
+    // A thick leg from its top down to a broad paw with claws; knee: how far the joint sits forward (+) or back (-).
+    static void Leg(Transform at, Finish fur, Finish dark, Finish claw, float length, float thick, float knee, Vector3 top)
+    {
+        var lk = new FurnitureKit(0, null);
+        var mid = new Vector3(0, -length * 0.5f, knee);
+        lk.Ball(fur, new Vector3(0, -0.06f, 0), top);
+        lk.Rod(fur, Vector3.zero, mid, thick);
+        lk.Rod(fur, mid, new Vector3(0, -length + 0.04f, 0), thick * 0.85f);
+        lk.Ball(dark, new Vector3(0, -length + 0.04f, 0.05f), new Vector3(0.17f, 0.08f, 0.21f));
+        for (int c = -1; c <= 1; c++)
+            lk.Box(claw, new Vector3(c * 0.045f, -length + 0.03f, 0.16f), new Vector3(0.014f, 0.018f, 0.06f));
+        Part(lk, "Pata", at);
+    }
+
+    public override void Pose(ArenaEnemy e, EnemyState s, float t, float dt, Vector3 face)
+    {
+        bool asleep = e != null && e.Dormant && s != EnemyState.Dead;
+        if (!asleep) Face(face, dt, s == EnemyState.Windup ? 160 : 360);
+        var step = transform.position - last;
+        last = transform.position;
+        step.y = 0;
+        float speed = dt > 0 ? step.magnitude / dt : 0;
+        phase += step.magnitude / (1.1f * size) * Mathf.PI;
+        float swing = Mathf.Sin(phase) * Mathf.Clamp01(speed / 2) * 28;
+        float pitch = 0, roll = 0, headPitch = 0, open = 0, crouch = 0, fore = swing, back = -swing;
+        string id = e != null && e.Attack != null ? e.Attack.Id : null;
+        bool slam = id == "rear_slam";
+        switch (s)
+        {
+            case EnemyState.Windup:
+                if (slam) // up on its hind legs, paws raised: the warning
+                {
+                    pitch = RearPitch * Ease(t);
+                    headPitch = -RearPitch * 0.6f * Ease(t);
+                    fore = RearPaws * Ease(t); // the front paws come up and forward, claws out
+                    back = 0;
+                }
+                else
+                {
+                    crouch = 0.06f * Ease(t);
+                    pitch = 6 * Ease(t);
+                    fore = -20 * Ease(t);
+                }
+                open = 18 * t;
+                break;
+            case EnemyState.Strike:
+                if (slam) // drops its whole weight onto the spot ahead
+                {
+                    pitch = Mathf.Lerp(RearPitch, 8, Ease(t * 3));
+                    fore = Mathf.Lerp(RearPaws, 25, Ease(t * 3));
+                    back = 0;
+                }
+                else
+                {
+                    fore = id == "swipe" ? -55 : -10; // the paw swings across, or the jaws lunge
+                    headPitch = id == "maul" ? -12 : 0;
+                }
+                open = 38;
+                break;
+            case EnemyState.Recover:
+                if (slam) pitch = 8 * (1 - t);
+                open = 38 * (1 - t);
+                break;
+            case EnemyState.Flinch:
+                headPitch = -18 * Mathf.Sin(Mathf.PI * t);
+                break;
+            case EnemyState.Stagger:
+                roll = 8 * Mathf.Sin(t * 22) * (1 - t);
+                headPitch = 12;
+                crouch = 0.05f;
+                break;
+            case EnemyState.Airborne:
+                roll = 35 * t;
+                break;
+            case EnemyState.Down:
+                roll = 80 * Downed(s, t);
+                break;
+            case EnemyState.Dead:
+                roll = 85 * Ease(t * 3);
+                break;
+        }
+        float tired = Tired(e, s);
+        headPitch += 18 * tired;
+        open += tired * (14 + 6 * Pant);
+        crouch += 0.04f * tired;
+
+        // Lying asleep: the body sinks, the legs fold under it and the head rests low, breathing slowly.
+        sleep = Mathf.MoveTowards(sleep, asleep ? 1f : 0f, dt > 0 ? dt * 1.5f : 1f);
+        crouch += LieDrop * sleep;
+        headPitch += 22 * sleep;
+        float breathe = sleep * Mathf.Sin(Time.time * 1.6f) * 0.012f;
+
+        var lean = RecoilLean(dt, face);
+        hips.localPosition = new Vector3(0, HipsY - crouch + breathe, -0.5f);
+        hips.localRotation = Quaternion.Euler(pitch + lean.x + Mathf.Sin(phase * 2) * 1.5f, 0, lean.y);
+        // A fall rolls the whole bear, hind legs too, onto its side, resting on the barrel's flank.
+        root.localRotation = Quaternion.Euler(0, 0, roll);
+        root.localPosition = new Vector3(0, size * Mathf.Max(0, SideLift - HipsY * Mathf.Cos(roll * Mathf.Deg2Rad)), 0);
+        head.localRotation = Quaternion.Euler(headPitch + Mathf.Sin(phase * 2) * 2, 0, 0);
+        jaw.localRotation = Quaternion.Euler(open, 0, 0);
+        bool gallop = s == EnemyState.Engage || s == EnemyState.Flee;
+        front[0].localRotation = Quaternion.Euler(-fore, 0, 0);
+        front[1].localRotation = Quaternion.Euler(slam || !gallop ? -fore : fore, 0, 0);
+        hind[0].localRotation = Quaternion.Euler(gallop ? -back : back, 0, 0);
+        hind[1].localRotation = Quaternion.Euler(back, 0, 0);
+        // Sinking folds the legs so the paws stay on the floor; reared up, the front paws leave it.
+        float fold = Mathf.Max(0.35f, 1 - crouch / 0.66f);
+        for (int i = 0; i < 2; i++)
+        {
+            front[i].localScale = new Vector3(1, pitch < -1 ? 1 : fold, 1);
+            hind[i].localPosition = new Vector3(hind[i].localPosition.x, HindY - crouch * 0.5f, -0.45f);
+            hind[i].localScale = new Vector3(1, Mathf.Max(0.35f, 1 - crouch * 0.5f / HindY), 1);
+        }
     }
 }
 

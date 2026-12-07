@@ -225,7 +225,7 @@ public sealed class ArenaEnemy : MonoBehaviour
         if (State == EnemyState.Dead)
         {
             Pose(dt);
-            if (!Ally && !(Spec != null && Spec.IsPrey && arena.InForestOuting) && StateTime > CorpseTime) Destroy(gameObject);
+            if (!Ally && !(Spec != null && Spec.LeavesCarcass && arena.InForestOuting) && StateTime > CorpseTime) Destroy(gameObject);
             return;
         }
 

@@ -25,6 +25,10 @@ namespace AdventurersGuild.Core
         public const int BeastLairs = 3, BeastLairMinSpacing = 15;
         public const double BeastFleeFraction = 0.5, BeastSecondFleeFraction = 0.25;
         public const float BeastEmpower = 1.5f;
+        // A Beast goal whose ItemId is this hunts a bear (its first lair the map's den, if any); with none, the dire wolf.
+        public const string BearBeastId = "oso";
+        public const string BearHideId = "piel_oso", BearClawId = "garra_oso", BearMeatId = "carne_oso";
+        public const int BearHideUnits = 1, BearClawUnits = 2, BearMeatUnits = 3;
         public const int RaidSiteRadius = 10, RaidSiteMinCampDistance = 3, RaidPileMinSpacing = 3, RaidFireClearance = 2;
         public const int RaidPileOrder = 0, RaidHornOrder = 1;
         public const int CargoMaxHits = 3;
@@ -46,6 +50,25 @@ namespace AdventurersGuild.Core
         // Who answers a raided camp's horn: the species of the first Bandit or Goblin group at Camp.
         public static ErrandSpecies? RaidCampSpecies(Errand errand) =>
             FirstGroup(errand, g => g.Spot == ErrandSpot.Camp && (g.Species == ErrandSpecies.Bandit || g.Species == ErrandSpecies.Goblin))?.Species;
+
+        // The marked beast of this errand is a bear (the Beast goal says so), not the dire wolf.
+        public static bool BeastIsBear(Errand errand)
+        {
+            if (errand?.Goals == null) return false;
+            foreach (var g in errand.Goals)
+                if (g != null && g.Kind == ErrandGoalKind.Beast && g.ItemId == ErrandRunTuning.BearBeastId) return true;
+            return false;
+        }
+
+        // What a felled bear gives when it is skinned and butchered.
+        public static LootNode BearCarcass((int X, int Z) cell)
+        {
+            var node = new LootNode { Kind = LootNodeKind.Ground, X = cell.X, Z = cell.Z };
+            node.Contents.Add((ErrandRunTuning.BearHideId, ErrandRunTuning.BearHideUnits));
+            node.Contents.Add((ErrandRunTuning.BearClawId, ErrandRunTuning.BearClawUnits));
+            node.Contents.Add((ErrandRunTuning.BearMeatId, ErrandRunTuning.BearMeatUnits));
+            return node;
+        }
 
         // The marked beast breaks off below half health, and again below a quarter.
         public static bool BeastFleesAt(int fleesSoFar, double healthFraction) =>
@@ -194,10 +217,12 @@ namespace AdventurersGuild.Core
             return EnemyGenerator.Elite(Species.Goblin, EliteKind.Armoured, rng.Next(1, int.MaxValue));
         }
 
-        // The marked beast: a Swift elite wolf made tougher by Empower.
+        // The marked beast: a Swift elite wolf made tougher by Empower, or a bear (already as tough: no Empower).
         public static EnemySpec BeastSpec(Errand errand, int seed)
         {
-            var spec = EnemyGenerator.Elite(Species.Wolf, EliteKind.Swift, new Random(unchecked(seed ^ ErrandRunTuning.BeastSeedSalt)).Next(1, int.MaxValue));
+            int specSeed = new Random(unchecked(seed ^ ErrandRunTuning.BeastSeedSalt)).Next(1, int.MaxValue);
+            if (ErrandRunRules.BeastIsBear(errand)) return new EnemySpec { Species = Species.Bear, Seed = specSeed };
+            var spec = EnemyGenerator.Elite(Species.Wolf, EliteKind.Swift, specSeed);
             spec.Empower = ErrandRunTuning.BeastEmpower;
             return spec;
         }
@@ -353,6 +378,8 @@ namespace AdventurersGuild.Core
 
         // Marked beast: the lair it holds now (lowest Order not done), -1 once killed.
         public bool BeastDown { get; private set; }
+        // A bear's first lair is the map's den: no wolf pack sleeps there then.
+        public bool BeastInDen { get; private set; }
         public int BeastLair
         {
             get
@@ -443,9 +470,21 @@ namespace AdventurersGuild.Core
                             ErrandRunTuning.NestMinSpacing, ErrandRunTuning.NestMinEntranceDistance, ordered: false);
                         break;
                     case ErrandGoalKind.Beast:
-                        AddSpacedSites(g, ErrandRunTuning.BeastLairs, ErrandGoalKind.Beast, map, rng, usedCells, BeastLairTiers,
-                            ErrandRunTuning.BeastLairMinSpacing, 0, ordered: true);
+                    {
+                        int first = 0;
+                        var dens = map.SpotsOf(ForestSpotKind.Den);
+                        if (ErrandRunRules.BeastIsBear(errand) && dens.Count > 0)
+                        {
+                            var den = (dens[0].X, dens[0].Z);
+                            usedCells.Add(den);
+                            sites.Add(new ErrandSite { Position = den, Kind = ErrandGoalKind.Beast, GoalIndex = g, Order = 0 });
+                            BeastInDen = true;
+                            first = 1;
+                        }
+                        AddSpacedSites(g, ErrandRunTuning.BeastLairs - first, ErrandGoalKind.Beast, map, rng, usedCells, BeastLairTiers,
+                            ErrandRunTuning.BeastLairMinSpacing, 0, ordered: true, orderBase: first);
                         break;
+                    }
                     case ErrandGoalKind.Raid:
                         PlaceRaidSites(g, goal.Count, map, rng, usedCells, camp);
                         break;
@@ -741,6 +780,14 @@ namespace AdventurersGuild.Core
                 loot.AddRange(WolfDens.StashLoot(Map)); // leftovers at the back of the wolf den, if the map has one
             }
             return loot;
+        }
+
+        // A node that turns up during the run (a felled bear's carcass); returns its index, for OpenLoot.
+        public int AddLoot(LootNode node)
+        {
+            if (node == null) throw new ArgumentNullException(nameof(node));
+            loot.Add(node);
+            return loot.Count - 1;
         }
 
         // Takes, breaks or opens one loot node: its contents go to the gathered items and its copper to LootCopper.
@@ -1084,7 +1131,7 @@ namespace AdventurersGuild.Core
         // Nests and beast lairs: tier spots first (then the fallback tiers), at least minSpacing apart when the map allows,
         // those at least minEntranceDistance from the entrance first. ordered: Order 0..count-1, else all Order 0.
         void AddSpacedSites(int goalIndex, int count, ErrandGoalKind kind, ForestMap map, Random rng, HashSet<(int X, int Z)> usedCells,
-            ForestSpotKind[] tiers, int minSpacing, int minEntranceDistance, bool ordered)
+            ForestSpotKind[] tiers, int minSpacing, int minEntranceDistance, bool ordered, int orderBase = 0)
         {
             var seen = new HashSet<(int X, int Z)>();
             var pool = CollectUnused(map, tiers, usedCells, seen);
@@ -1117,7 +1164,7 @@ namespace AdventurersGuild.Core
             for (int i = 0; i < chosen.Count; i++)
             {
                 usedCells.Add((chosen[i].X, chosen[i].Z));
-                sites.Add(new ErrandSite { Position = (chosen[i].X, chosen[i].Z), Kind = kind, GoalIndex = goalIndex, Order = ordered ? i : 0 });
+                sites.Add(new ErrandSite { Position = (chosen[i].X, chosen[i].Z), Kind = kind, GoalIndex = goalIndex, Order = ordered ? orderBase + i : 0 });
             }
         }
 

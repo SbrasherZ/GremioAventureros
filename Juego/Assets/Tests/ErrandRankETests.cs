@@ -156,7 +156,7 @@ namespace AdventurersGuild.Core.Tests
         {
             var lib = RealLibrary();
             var templates = lib.Templates.Where(t => t.Allows(Rank.E)).ToList();
-            Assert.AreEqual(20, templates.Count, "one rank E template per older verb (rango_e), two per rank E verb (rango_e2) and three hunt-for-pieces ones (caza)");
+            Assert.AreEqual(21, templates.Count, "one rank E template per older verb (rango_e), two per rank E verb (rango_e2) plus the bear's beast hunt, and three hunt-for-pieces ones (caza)");
             CollectionAssert.AreEquivalent(Enum.GetValues(typeof(ErrandGoalKind)),
                 templates.SelectMany(t => t.Goals.Select(g => g.Kind)).Distinct());
 

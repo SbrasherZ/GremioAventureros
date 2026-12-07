@@ -208,6 +208,7 @@ namespace AdventurersGuild.Core
                 Species.Boar => ("jabalí", "jabalíes"),
                 Species.Rabbit => ("conejo", "conejos"),
                 Species.WildSheep => ("oveja montés", "ovejas monteses"),
+                Species.Bear => ("oso", "osos"),
                 _ => ("enemigo", "enemigos"),
             };
             if (e.Species == Species.Wolf && e.Elite != EliteKind.None) // a dire wolf

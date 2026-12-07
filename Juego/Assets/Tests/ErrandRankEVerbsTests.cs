@@ -206,6 +206,56 @@ namespace AdventurersGuild.Core.Tests
         }
 
         [Test]
+        public void BearBeastSleepsInTheDenFleesAndLeavesItsCarcass()
+        {
+            var lib = RealLibrary();
+            var bearErrand = lib.Generate("oso_de_la_cueva", Rank.E, 3);
+            Assert.IsTrue(ErrandRunRules.BeastIsBear(bearErrand));
+            Assert.IsFalse(ErrandRunRules.BeastIsBear(lib.Generate("lobo_cebado", Rank.E, 3)), "the wolf errands keep their dire wolf");
+
+            var spec = ErrandEncounters.BeastSpec(bearErrand, 5);
+            Assert.AreEqual(Species.Bear, spec.Species);
+            Assert.AreEqual(EliteKind.None, spec.Elite);
+            Assert.AreEqual(1f, spec.Empower, "a bear is tough already: no Empower");
+            Assert.AreEqual(spec.Seed, ErrandEncounters.BeastSpec(bearErrand, 5).Seed, "deterministic");
+            var data = EnemyCatalog.Of(Species.Bear);
+            Assert.AreEqual(EnemyCatalog.Of(Species.Wolf).Health * 3, data.Health, 1e-3, "three wolves' health");
+            Assert.IsTrue(data.Combos.Any(c => c.Any(a => a.Heavy && a.Id == "rear_slam")), "the rearing slam is its heavy");
+            Assert.IsFalse(spec.CanDodge);
+            Assert.IsTrue(spec.LeavesCarcass);
+
+            int inDen = 0;
+            for (int seed = 0; seed < 20; seed++)
+            {
+                string ctx = $"seed={seed}";
+                var (run, map, errand) = Play(lib, "oso_de_la_cueva", seed);
+                var lairs = SitesOf(run, ErrandGoalKind.Beast).OrderBy(i => run.Sites[i].Order).ToArray();
+                Assert.AreEqual(ErrandRunTuning.BeastLairs, lairs.Length, ctx);
+                CollectionAssert.AreEqual(new[] { 0, 1, 2 }, lairs.Select(i => run.Sites[i].Order), ctx);
+                Assert.AreEqual(lairs.Select(i => run.Sites[i].Position).Distinct().Count(), lairs.Length, $"{ctx}: three different lairs");
+                var dens = map.SpotsOf(ForestSpotKind.Den);
+                Assert.AreEqual(dens.Count > 0, run.BeastInDen, ctx);
+                if (dens.Count == 0) continue;
+                inDen++;
+                Assert.AreEqual((dens[0].X, dens[0].Z), run.Sites[lairs[0]].Position, $"{ctx}: it starts asleep in the den");
+                Assert.AreEqual(lairs[0], run.BeastLair, ctx);
+                Assert.AreEqual(lairs[1], run.BeastFled(), $"{ctx}: wounded, it leaves the den for the next lair");
+            }
+            Assert.Greater(inDen, 0, "some maps have a den for it");
+
+            var (felled, _, _) = Play(lib, "oso_de_la_cueva", 1);
+            int idx = felled.AddLoot(ErrandRunRules.BearCarcass((10, 12)));
+            var carcass = felled.OpenLoot(idx);
+            Assert.IsNotNull(carcass);
+            CollectionAssert.AreEquivalent(new[] { ErrandRunTuning.BearHideId, ErrandRunTuning.BearClawId, ErrandRunTuning.BearMeatId },
+                carcass.Contents.Select(c => c.ItemId));
+            Assert.IsNull(felled.OpenLoot(idx), "skinned once");
+
+            Assert.Throws<ArgumentException>(() => ErrandLibrary.Parse(new[] { Json("", "{ 'Do': 'beast', 'Item': 'dragon', 'Min': 1, 'Max': 1 }") }),
+                "a beast goal names only a known beast");
+        }
+
+        [Test]
         public void CargoLiftsDropsBreaksRunsLateAndDelivers()
         {
             var lib = RealLibrary();
@@ -268,7 +318,8 @@ namespace AdventurersGuild.Core.Tests
             foreach (var kind in new[] { ErrandGoalKind.Nest, ErrandGoalKind.Beast, ErrandGoalKind.Raid, ErrandGoalKind.Cargo })
             {
                 var templates = lib.Templates.Where(t => t.Goals.Any(g => g.Kind == kind)).ToList();
-                Assert.AreEqual(2, templates.Count, $"{kind}: two templates");
+                int expected = kind == ErrandGoalKind.Beast ? 3 : 2; // the beast: two dire wolves and the bear in its den
+                Assert.AreEqual(expected, templates.Count, $"{kind}: {expected} templates");
                 Assert.IsTrue(templates.All(t => t.Allows(Rank.E) && !t.Allows(Rank.F)), $"{kind}: rank E only");
             }
             foreach (var t in lib.Templates.Where(t => t.Goals.Any(g => g.Kind == ErrandGoalKind.Raid)))

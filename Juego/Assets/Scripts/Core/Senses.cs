@@ -77,7 +77,7 @@ namespace AdventurersGuild.Core
     /// </summary>
     public static class SenseCatalog
     {
-        static readonly SenseProfile[] Table = // Species order: Slime, Goblin, Wolf, HobgoblinChief, Deer, Boar, Rabbit, WildSheep
+        static readonly SenseProfile[] Table = // Species order: Slime, Goblin, Wolf, HobgoblinChief, Deer, Boar, Rabbit, WildSheep, Bear
         {
             new SenseProfile(Species.Slime, 5f, 180f, 0f, 0f, 0.6f, 0f, AlarmCall.None, 0f),
             new SenseProfile(Species.Goblin, 24f, 55f, 70f, 5f, 1.0f, 0.2f, AlarmCall.Shout, 18f),
@@ -87,6 +87,7 @@ namespace AdventurersGuild.Core
             new SenseProfile(Species.Boar, 14f, 50f, 45f, 4.5f, 1.1f, 1.5f, AlarmCall.None, 0f),
             new SenseProfile(Species.Rabbit, 10f, 85f, 90f, 3.0f, 1.8f, 0.6f, AlarmCall.None, 0f),
             new SenseProfile(Species.WildSheep, 16f, 70f, 60f, 4.5f, 1.0f, 0.5f, AlarmCall.None, 0f),
+            new SenseProfile(Species.Bear, 14f, 50f, 40f, 5f, 1.3f, 1.8f, AlarmCall.None, 0f),
         };
 
         public static SenseProfile Of(Species s) => Table[(int)s];

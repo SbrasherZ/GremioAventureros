@@ -205,7 +205,7 @@ public static class DisplayText
 
     // ---------- Combat arena ----------
 
-    static readonly string[] SpeciesNames = { "Slime", "Goblin", "Lobo", "Caudillo hobgoblin", "Ciervo", "Jabalí", "Conejo", "Oveja montés" }; // Species order
+    static readonly string[] SpeciesNames = { "Slime", "Goblin", "Lobo", "Caudillo hobgoblin", "Ciervo", "Jabalí", "Conejo", "Oveja montés", "Oso" }; // Species order
     public static string Of(Species s) => SpeciesNames[(int)s];
     static readonly string[] TraitAdjectives = { "", "ágil", "acorazado", "cobarde", "bruto" };    // EnemyTrait order
     static readonly string[] ElementNames = { "", "de fuego", "de hielo", "de rayo", "venenoso", "de luz", "de oscuridad" };  // Element order
@@ -217,6 +217,7 @@ public static class DisplayText
         "esquivar a tiempo; la amenaza viene de los costados", "romper la guardia con pesados o por la espalda; leer el golpe rojo",
         "acercarse en silencio y atacar antes de que huya", "si se hiere, embiste con sus colmillos",
         "presa rápida y pequeña; acechar entre la hierba alta", "anda en rebaño por la pradera y huye si se asusta",
+        "un gigante solitario: cuando se para en dos patas, esquivá el golpe",
     };
 
     // e.g. "Goblin ágil de fuego", "Slime chico venenoso", "Caudillo hobgoblin", "Goblin de fuego acorazado de élite",
