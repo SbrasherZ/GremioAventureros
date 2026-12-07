@@ -5,15 +5,21 @@ namespace AdventurersGuild.Core
 {
     public static class WolfDenTuning
     {
-        // The den is a rocky hillside Width x Depth cells with a walk-in hollow HollowWidth x HollowDepth cut into the
+        // The den is a rock ridge Width x Depth cells with a walk-in hollow HollowWidth x HollowDepth cut into the
         // middle of its face, where the pack sleeps and a few leftovers lie at the back. The rest is rock: a back block
-        // across the whole width and a wing on each side of the hollow.
-        public const int Width = 11;
+        // across the whole width and a wing on each side of the hollow. On meadows the ground behind the ridge rises
+        // into a hill (RidgeRise at the middle), so the den sits at the foot of a bluff you can climb round the ends.
+        public const int Width = 31;
         public const int Depth = 6;
         public const int HollowWidth = 3;
         public const int HollowDepth = 3;
         public const int WingWidth = (Width - HollowWidth) / 2;
         public const int BackDepth = Depth - HollowDepth;
+        public const int ScatterClearPad = 2;   // trees, bushes and loose rocks this close round the footprint are cleared
+        public const int ThicketHalfWidth = 3;  // forest: footprint cells this close to the mouth must be thicket
+        public const float RidgeRise = 3.5f;  // metres the meadow rises behind the middle of the ridge; the ridge's rock height too
+        public const int RisePlateau = 2;     // cells of full height behind the ridge before the hill falls away
+        public const int RiseFade = 11;       // cells the hill takes to fall away, behind and towards the ends: 3.5 m over 11 cells keeps steps under 0.5 m
         public const int ApronWidth = 5;
         public const int ApronDepth = 2;
         public const int MinEntranceDistance = 35;
@@ -131,8 +137,16 @@ namespace AdventurersGuild.Core
             || g == ForestGround.Bridge || g == ForestGround.Field || g == ForestGround.Fence
             || g == ForestGround.Building || g == ForestGround.Cliff;
 
-        static bool IsRemovableVegetation(ForestPropKind kind) =>
-            kind == ForestPropKind.Tree || kind == ForestPropKind.Pine || kind == ForestPropKind.Bush;
+        // Loose scatter the ridge may bury: trees, bushes and lone rocks. A rock beside a spot stays: a stone spot is
+        // gathered from the rock next to it.
+        static bool IsRemovableScatter(ForestMap map, ForestProp p)
+        {
+            if (p.Kind == ForestPropKind.Tree || p.Kind == ForestPropKind.Pine || p.Kind == ForestPropKind.Bush) return true;
+            if (p.Kind != ForestPropKind.Rock) return false;
+            for (int i = 0; i < map.Spots.Count; i++)
+                if (Math.Abs(map.Spots[i].X - p.X) <= 1 && Math.Abs(map.Spots[i].Z - p.Z) <= 1) return false;
+            return true;
+        }
 
         static bool IsProtectedSiteProp(ForestPropKind kind) =>
             SiteCatalog.IsBuildingProp(kind) || SiteCatalog.IsWalkableLairProp(kind)
@@ -170,12 +184,12 @@ namespace AdventurersGuild.Core
                 var p = map.Props[i];
                 SiteCatalog.PropBounds(p, out int minX, out int maxX, out int minZ, out int maxZ);
                 bool siteProp = IsProtectedSiteProp(p.Kind);
-                bool removableVeg = IsRemovableVegetation(p.Kind);
+                bool removable = IsRemovableScatter(map, p);
 
                 for (int z = Math.Max(0, minZ); z <= Math.Min(h - 1, maxZ); z++)
                     for (int x = Math.Max(0, minX); x <= Math.Min(w - 1, maxX); x++)
                     {
-                        if (!removableVeg) hasHardProp[z * w + x] = true;
+                        if (!removable) hasHardProp[z * w + x] = true;
                         if (siteProp) MarkChebyshevDisk(nearBlocked, w, h, x, z, clearance);
                     }
             }
@@ -239,9 +253,12 @@ namespace AdventurersGuild.Core
                                 {
                                     if (g != ForestGround.Grass) { footprintOk = false; break; }
                                 }
-                                else
+                                else if (g != ForestGround.Thicket)
                                 {
-                                    if (g != ForestGround.Thicket) { footprintOk = false; break; }
+                                    // The ridge's ends may run over open forest floor; round the mouth it stays in thicket.
+                                    int along = eastWest ? z - (fz0 + (fd - 1) / 2) : x - (fx0 + (fw - 1) / 2);
+                                    if (Math.Abs(along) <= WolfDenTuning.ThicketHalfWidth || IsClearanceBlockedGround(g))
+                                    { footprintOk = false; break; }
                                 }
                             }
                         }
@@ -284,6 +301,8 @@ namespace AdventurersGuild.Core
                         bool strict = walkableCleanCount == totalApron;
                         if (!strict && (isMeadow || walkableCleanCount < WolfDenTuning.MinWalkableApronFallback))
                             continue;
+
+                        if (isMeadow && !RiseZoneClear(nav, ground, nearBlocked, facing, fx0, fz0, fw, fd, border)) continue;
 
                         int behind = isMeadow ? 0 : CountThicketBehind(ground, w, h, facing, fx0, fz0, fw, fd);
                         var cand = new Candidate
@@ -330,6 +349,66 @@ namespace AdventurersGuild.Core
             var (hx0, hx1, hz0, hz1) = HollowRect(facing, fx0, fz0, fw, fd);
             denX = (hx0 + hx1) / 2;
             denZ = (hz0 + hz1) / 2;
+        }
+
+        /// <summary>
+        /// Height of the ridge (and of the hill behind it on meadows) along its length, as a fraction of RidgeRise:
+        /// 1 along the middle, falling smoothly over RiseFade cells to 0 at the ends. <paramref name="along"/> is in cells
+        /// from the middle.
+        /// </summary>
+        public static float RidgeProfile(float along)
+        {
+            float flat = WolfDenTuning.Width * 0.5f - WolfDenTuning.RiseFade;
+            float t = Math.Max(0f, Math.Abs(along) - flat) / WolfDenTuning.RiseFade;
+            return 1f - Relief.Smoothstep(Math.Min(1f, t));
+        }
+
+        // How much of the hill's rise a cell gets across the ridge: none in front of the back block, ramping up inside it
+        // (rock, never walked), full for RisePlateau cells behind it, then falling away over RiseFade cells.
+        // `behind` counts cells back from the back block's front edge (1 = its front row).
+        static float RiseAcross(int behind)
+        {
+            int back = WolfDenTuning.BackDepth;
+            if (behind <= 0) return 0f;
+            if (behind <= back) return behind / (float)back;
+            int past = behind - back - WolfDenTuning.RisePlateau;
+            if (past <= 0) return 1f;
+            return 1f - Relief.Smoothstep(Math.Min(1f, past / (float)WolfDenTuning.RiseFade));
+        }
+
+        // The cells behind the footprint that the meadow hill lifts (local v < 0); all must be plain, unclaimed ground.
+        static bool RiseZoneClear(CaveMap nav, ForestGround[] ground, bool[] nearBlocked, SiteFacing facing, int fx0, int fz0, int fw, int fd, int border)
+        {
+            int depth = WolfDenTuning.RisePlateau + WolfDenTuning.RiseFade;
+            int w = nav.Width;
+            for (int v = -depth; v < 0; v++)
+                for (int u = 0; u < WolfDenTuning.Width; u++)
+                {
+                    var (x, _, z, _) = LocalRect(facing, fx0, fz0, fw, fd, u, u, v, v);
+                    if (x <= border || z <= border || x >= nav.Width - border - 1 || z >= nav.Height - border - 1) return false;
+                    int idx = z * w + x;
+                    if (nearBlocked[idx] || IsClearanceBlockedGround(ground[idx])) return false;
+                }
+            return true;
+        }
+
+        // Lifts the meadow behind the ridge into a hill and smooths only the lifted cells back within walk steps.
+        static void RaiseHillBehind(CaveMap nav, Candidate c)
+        {
+            int w = nav.Width, total = w * nav.Height;
+            var locked = new bool[total];
+            for (int i = 0; i < total; i++) locked[i] = true;
+            int depth = WolfDenTuning.RisePlateau + WolfDenTuning.RiseFade;
+            float mid = (WolfDenTuning.Width - 1) * 0.5f;
+            for (int v = -depth; v < WolfDenTuning.BackDepth; v++)
+                for (int u = 0; u < WolfDenTuning.Width; u++)
+                {
+                    var (x, _, z, _) = LocalRect(c.Facing, c.Fx0, c.Fz0, c.Fw, c.Fd, u, u, v, v);
+                    int idx = z * w + x;
+                    nav.Heights[idx] += WolfDenTuning.RidgeRise * RidgeProfile(u - mid) * RiseAcross(WolfDenTuning.BackDepth - v);
+                    if (v < 0) locked[idx] = false;
+                }
+            Relief.EnforceWalkStepLimits(nav, locked);
         }
 
         // A rect in the den's own frame (u across the width from 0, v from the back row 0 to the face row Depth - 1) as
@@ -470,6 +549,7 @@ namespace AdventurersGuild.Core
             int maxZ = Math.Max(c.Fz0 + c.Fd - 1, c.Az0 + c.Ad - 1);
 
             var backup = CaptureBox(map, propOccupied, minX, maxX, minZ, maxZ);
+            float[] heightsBackup = nav.Relief && nav.Heights != null ? (float[])nav.Heights.Clone() : null;
 
             int removedWalkable = 0, addedWalkable = 0;
 
@@ -477,8 +557,9 @@ namespace AdventurersGuild.Core
             for (int i = map.Props.Count - 1; i >= 0; i--)
             {
                 var p = map.Props[i];
-                if (!IsRemovableVegetation(p.Kind)) continue;
-                bool inFootprint = p.X >= c.Fx0 && p.X < c.Fx0 + c.Fw && p.Z >= c.Fz0 && p.Z < c.Fz0 + c.Fd;
+                if (!IsRemovableScatter(map, p)) continue;
+                int pad = WolfDenTuning.ScatterClearPad; // the rock overhangs its cells a little: no tree grows out of it
+                bool inFootprint = p.X >= c.Fx0 - pad && p.X < c.Fx0 + c.Fw + pad && p.Z >= c.Fz0 - pad && p.Z < c.Fz0 + c.Fd + pad;
                 bool inCarvedApron = c.Tier2Carve && p.X >= c.Ax0 && p.X < c.Ax0 + c.Aw && p.Z >= c.Az0 && p.Z < c.Az0 + c.Ad;
                 if (inFootprint || inCarvedApron)
                     map.Props.RemoveAt(i);
@@ -545,8 +626,10 @@ namespace AdventurersGuild.Core
             map.Spots.Add(new ForestSpot { Kind = ForestSpotKind.Den, X = c.DenX, Z = c.DenZ });
 
             ForestGenerator.EnforceBorderAndSync(ground, nav, border);
+            if (heightsBackup != null) RaiseHillBehind(nav, c);
 
-            bool ok = nav.Walkable(c.DenX, c.DenZ)
+            bool ok = (heightsBackup == null || Relief.CheckWalkStepLimits(nav))
+                && nav.Walkable(c.DenX, c.DenZ)
                 && nav.Walkable(c.DoorX, c.DoorZ)
                 && SiteCatalog.BuildingPropsMatchGrid(map);
 
@@ -566,6 +649,7 @@ namespace AdventurersGuild.Core
             if (ok) return true;
 
             RestoreBox(map, propOccupied, backup);
+            if (heightsBackup != null) Array.Copy(heightsBackup, nav.Heights, heightsBackup.Length);
             return false;
         }
 
