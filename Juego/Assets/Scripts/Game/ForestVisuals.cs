@@ -640,10 +640,22 @@ public static class ForestGameTuning
     // Beast den (cave outcrop, boulders, bones)
     public const float CaveOutcropInset = 0.08f;
     public const float CaveOutcropHeight = 3.80f;
-    public const float WolfDenRoofHeight = 2.2f;      // underside of the den roof, above the player's head
-    public const float WolfDenRoofThickness = 0.55f;
-    public const float WolfDenBrowOverhang = 0.35f;   // the roof sticks out this far over the mouth
+    // Wolf den mound and burrow (metres; the burrow's floor is the hollow's 3 x 3 cells).
+    public const float WolfDenBurrowHeight = 2.3f;     // crown of the burrow over the highest floor cell
+    public const float WolfDenBurrowSideRoom = 0.1f;   // the burrow wall stands this far past the hollow's side cells
+    public const float WolfDenBurrowSquareness = 3.5f; // superellipse power: rounded, yet 2 m of headroom where the player can stand
+    public const float WolfDenBurrowLumps = 0.1f;      // walls bulge up to 10 % outwards, never in
+    public const float WolfDenMoundHalfWidth = 3.4f;
+    public const float WolfDenMoundHeight = 3.1f;
+    public const float WolfDenMoundRoundness = 2.6f;
+    public const float WolfDenMoundLumps = 0.12f;
+    public const float WolfDenMoundCrestZ = -0.2f;      // from the shell's centre, towards the mouth
+    public const float WolfDenMoundTail = 1.2f;         // how far past the back wall the mound slopes into the ground
+    public const float WolfDenMouthReach = 0.3f;        // the face stands this far out over the apron
     public const float WolfDenFootSink = 0.4f;
+    public const int WolfDenRootCount = 7;
+    public const float WolfDenRootMaxDrop = 0.45f;     // longest root over the mouth
+    public const float WolfDenRootLowestTip = 1.85f;   // root tips stay above head height
     public const float CaveMouthWidthRatio = 0.44f;
     public const float CaveMouthHeight = 2.25f;
     public const float CaveMouthDepthRatio = 0.42f;
@@ -4552,14 +4564,16 @@ public static class ForestVisuals
             mouthW + 0.08f, mouthH + 0.04f, mouthD * 0.65f, 0.5f);
     }
 
-    // Wolf den: a low rock shell over a walk-in hollow open at the front, the pack's bed. Cells in [min, max] cover the
-    // back wall, both side walls and the hollow; the hollow's floor is the dirt ground already drawn under it.
+    // Wolf den, after real ones (rock crevices and banks under roots, hidden, bones at the mouth): a mound of rock and
+    // earth with a ragged arch for a mouth, an earthen burrow inside where the pack sleeps, half-buried boulders and roots
+    // hanging over the entrance. Cells in [min, max] are the shell (back and side walls) plus the walk-in hollow, which
+    // the burrow never narrows: its walls bulge only outwards from the hollow's edge.
     static void AddWolfDen(CaveMap nav, int minX, int maxX, int minZ, int maxZ, float turn, int mapSeed, Palette pal, Func<Material, MeshBuilder> bucket)
     {
         var (wMinX, wMinZ) = nav.CellToWorld(minX, minZ);
         var (wMaxX, wMaxZ) = nav.CellToWorld(maxX, maxZ);
         float cx = (wMinX + wMaxX) * 0.5f, cz = (wMinZ + wMaxZ) * 0.5f;
-        // Meadows slope: the roof keeps its headroom over the highest floor cell, the walls reach down to the lowest.
+        // Meadows slope: the burrow keeps its headroom over the highest floor cell, its walls reach under the lowest.
         float low = float.MaxValue, high = float.MinValue;
         for (int z = minZ; z <= maxZ; z++)
             for (int x = minX; x <= maxX; x++)
@@ -4571,46 +4585,160 @@ public static class ForestVisuals
         var origin = new Vector3(cx, high, cz);
         var rot = Quaternion.Euler(0f, turn, 0f);
         Vector3 right = rot * Vector3.right, forward = rot * Vector3.forward; // forward = out of the mouth
-        float w = WolfDenTuning.Width * nav.CellSize, d = WolfDenTuning.Depth * nav.CellSize;
-        float halfW = w * 0.5f, halfD = d * 0.5f, cell = nav.CellSize;
+        float halfW = WolfDenTuning.Width * nav.CellSize * 0.5f, halfD = WolfDenTuning.Depth * nav.CellSize * 0.5f, cell = nav.CellSize;
         Vector3 At(float lx, float ly, float lz) => origin + right * lx + Vector3.up * ly + forward * lz;
+        Vector3 Dir(Vector3 local) => right * local.x + Vector3.up * local.y + forward * local.z;
 
-        float roof = ForestGameTuning.WolfDenRoofHeight, slab = ForestGameTuning.WolfDenRoofThickness;
-        float foot = high - low + ForestGameTuning.WolfDenFootSink; // walls start below the lowest ground so no gap shows
+        float foot = high - low + ForestGameTuning.WolfDenFootSink; // buried below the lowest ground so no gap shows
+        float seed = Hash01(minX * 31 + minZ * 17, mapSeed) * 100f;
+        // Smooth lumps over the surface: a few long sine waves with seeded phases, in [-1, 1].
+        float Lumps(float a, float z) =>
+            0.5f * Mathf.Sin(3f * a + seed + 1.3f * z) + 0.3f * Mathf.Sin(7f * a + seed * 1.7f - 2.1f * z)
+            + 0.2f * Mathf.Sin(11f * a + seed * 2.3f + 3.7f * z);
+        // Superellipse arc from right ground (a = 0) over the top to left ground (a = pi); higher n, straighter walls.
+        Vector2 Arc(float a, float halfWidth, float height, float n)
+        {
+            float c = Mathf.Cos(a), s = Mathf.Sin(a);
+            float x = Mathf.Sign(c) * Mathf.Pow(Mathf.Abs(c), 2f / n) * halfWidth;
+            float y = Mathf.Pow(Mathf.Abs(s), 2f / n);
+            return new Vector2(x, (height + foot) * y - foot);
+        }
+
+        const int across = 22, along = 14;
+        float mouthZ = halfD + ForestGameTuning.WolfDenMouthReach, backZ = -halfD - ForestGameTuning.WolfDenMoundTail;
+        float holeBackZ = -halfD + cell - 0.05f, moundMidZ = ForestGameTuning.WolfDenMoundCrestZ;
+        float moundW = ForestGameTuning.WolfDenMoundHalfWidth, moundH = ForestGameTuning.WolfDenMoundHeight;
+        float holeW = halfW - cell + ForestGameTuning.WolfDenBurrowSideRoom, holeH = ForestGameTuning.WolfDenBurrowHeight;
+
+        // A grid of points (slices along the den, arcs across), drawn with smooth normals that face `outward`.
+        void Skin(MeshBuilder mb, Vector3[,] pts, bool outward, float uvTile)
+        {
+            int ni = pts.GetLength(0), nj = pts.GetLength(1);
+            var idx = new int[ni, nj];
+            for (int i = 0; i < ni; i++)
+                for (int j = 0; j < nj; j++)
+                {
+                    var dz = pts[Mathf.Min(i + 1, ni - 1), j] - pts[Mathf.Max(i - 1, 0), j];
+                    var da = pts[i, Mathf.Min(j + 1, nj - 1)] - pts[i, Mathf.Max(j - 1, 0)];
+                    var n = Vector3.Cross(dz, da);
+                    if (n.sqrMagnitude < 1e-8f) n = Vector3.up;
+                    var p = pts[i, j];
+                    var axis = new Vector3(0f, Mathf.Min(p.y, 0.6f), p.z);
+                    if ((Vector3.Dot(n, p - axis) > 0f) != outward) n = -n;
+                    idx[i, j] = mb.Add(At(p.x, p.y, p.z), new Vector2(j * 0.45f, p.z) * uvTile, Dir(n.normalized));
+                }
+            for (int i = 0; i + 1 < ni; i++)
+                for (int j = 0; j + 1 < nj; j++)
+                {
+                    int a = idx[i, j], b = idx[i + 1, j], c = idx[i + 1, j + 1], d = idx[i, j + 1];
+                    var faceN = Vector3.Cross(pts[i + 1, j] - pts[i, j], pts[i, j + 1] - pts[i, j]);
+                    var p = pts[i, j];
+                    bool facesOut = Vector3.Dot(faceN, p - new Vector3(0f, Mathf.Min(p.y, 0.6f), p.z)) > 0f;
+                    if (facesOut == outward) { mb.Tri(a, b, c); mb.Tri(a, c, d); }
+                    else { mb.Tri(a, c, b); mb.Tri(a, d, c); }
+                }
+        }
+
+        // Outer mound: swells from the buried tail at the back to its crest, then stays tall to a steep face at the mouth.
+        var outer = new Vector3[along, across];
+        for (int i = 0; i < along; i++)
+        {
+            float z = Mathf.Lerp(backZ, mouthZ, i / (along - 1f));
+            float hw, h;
+            if (z < moundMidZ)
+            {
+                float t = Mathf.Clamp01((moundMidZ - z) / (moundMidZ - backZ));
+                float k = Mathf.Sqrt(Mathf.Max(0f, 1f - t * t)); // closes to a point at the tail
+                hw = moundW * k; h = moundH * k;
+            }
+            else
+            {
+                float t = (z - moundMidZ) / (mouthZ - moundMidZ);
+                hw = Mathf.Lerp(moundW, moundW * 0.85f, t); h = Mathf.Lerp(moundH, moundH * 0.93f, t);
+            }
+            for (int j = 0; j < across; j++)
+            {
+                float a = Mathf.PI * j / (across - 1f);
+                var q = Arc(a, hw, h, ForestGameTuning.WolfDenMoundRoundness);
+                float bump = 1f + ForestGameTuning.WolfDenMoundLumps * Mathf.Max(-0.35f, Lumps(a, z));
+                outer[i, j] = new Vector3(q.x * bump, (q.y + foot) * bump - foot, z);
+            }
+        }
+        Skin(bucket(pal.RockB), outer, true, 0.5f);
+
+        // Burrow: an arch from just behind the hollow's back to the mouth, walls bulging only outwards.
+        const int burrowSlices = 8;
+        var inner = new Vector3[burrowSlices, across];
+        for (int i = 0; i < burrowSlices; i++)
+        {
+            float z = Mathf.Lerp(holeBackZ, mouthZ, i / (burrowSlices - 1f));
+            for (int j = 0; j < across; j++)
+            {
+                float a = Mathf.PI * j / (across - 1f);
+                var q = Arc(a, holeW, holeH, ForestGameTuning.WolfDenBurrowSquareness);
+                float bulge = 1f + ForestGameTuning.WolfDenBurrowLumps * (Lumps(a + 1.1f, z) + 1f) * 0.5f;
+                inner[i, j] = new Vector3(q.x * bulge, (q.y + foot) * bulge - foot, z);
+            }
+        }
+        var earth = bucket(pal.GraveEarth);
+        Skin(earth, inner, false, 0.6f);
+
+        // Back of the burrow: a shallow dished wall closing the arch, facing into the hollow.
+        int centre = earth.Add(At(0f, holeH * 0.35f, holeBackZ - 0.35f), new Vector2(0.5f, 0.5f), forward);
+        var backRing = new int[across];
+        for (int j = 0; j < across; j++)
+            backRing[j] = earth.Add(At(inner[0, j].x, inner[0, j].y, inner[0, j].z), new Vector2(j * 0.3f, 0f), forward);
+        for (int j = 0; j + 1 < across; j++) earth.Tri(centre, backRing[j], backRing[j + 1]);
+        earth.Tri(centre, backRing[across - 1], backRing[0]); // the strip along the floor
+
+        // Face round the mouth: joins the mound's front slice to the burrow's mouth arch.
+        var faceMb = bucket(pal.RockA);
+        var oRing = new int[across];
+        var iRing = new int[across];
+        for (int j = 0; j < across; j++)
+        {
+            var o = outer[along - 1, j]; var n = inner[burrowSlices - 1, j];
+            oRing[j] = faceMb.Add(At(o.x, o.y, o.z), new Vector2(o.x, o.y) * 0.5f, forward);
+            iRing[j] = faceMb.Add(At(n.x, n.y, n.z), new Vector2(n.x, n.y) * 0.5f, forward);
+        }
+        for (int j = 0; j + 1 < across; j++)
+        {
+            faceMb.Tri(oRing[j], iRing[j + 1], iRing[j]);
+            faceMb.Tri(oRing[j], oRing[j + 1], iRing[j + 1]);
+        }
+
+        // Half-buried boulders on the mound and flanking the mouth (never inside: the flank ones start past the hollow).
         var rockA = bucket(pal.RockA);
-        var rockB = bucket(pal.RockB);
-
-        // Back wall, side walls and the roof slab; each wall is exactly one cell thick so the hollow stays clear.
-        float wallTop = roof + slab;
-        AddBox(rockB, At(0f, (wallTop - foot) * 0.5f, -halfD + cell * 0.5f), right, forward, Vector3.up, w, wallTop + foot, cell, 0.45f);
-        foreach (float side in new[] { -1f, 1f })
-            AddBox(side < 0f ? rockA : rockB, At(side * (halfW - cell * 0.5f), (roof - foot) * 0.5f, cell * 0.5f),
-                right, forward, Vector3.up, cell, roof + foot, d - cell, 0.45f);
-        AddBox(rockA, At(0f, roof + slab * 0.5f, ForestGameTuning.WolfDenBrowOverhang * 0.5f), right, forward, Vector3.up,
-            w, slab, d + ForestGameTuning.WolfDenBrowOverhang, 0.45f);
-
-        // Squat faceted crags (wider than tall, so they read as rock, not crystal) break up the shell's straight edges:
-        // a hump on the roof, lumps along the outer walls and behind, and a ragged rim round the mouth. Every crag keeps
-        // clear of the hollow: side ones stay outside x = innerX, the brow's lowest point stays above the roof's underside.
-        float innerX = halfW - cell, yawSeed = Hash01(minX * 31 + minZ * 17, mapSeed) * Mathf.PI * 2f;
-        void Crag(MeshBuilder mb, float lx, float ly, float lz, float radius, float height, int k) =>
-            AddFacetedBlob(mb, At(lx, ly, lz), radius, height, 7, 3, yawSeed + k * 1.7f);
-        Crag(rockA, -0.6f, wallTop + 0.2f, -0.5f, 1.7f, 1.1f, 0);
-        Crag(rockB, 0.9f, wallTop + 0.1f, 0.6f, 1.2f, 0.8f, 1);
-        Crag(rockB, 0f, wallTop * 0.6f, -halfD - 0.6f, 1.3f, 1.6f, 2);
+        float yaw0 = seed;
+        AddFacetedBlob(rockA, At(-0.8f, moundH - 0.05f, moundMidZ - 0.2f), 1.3f, 0.7f, 7, 3, yaw0);
+        AddFacetedBlob(rockA, At(1.4f, moundH * 0.7f, -2.3f), 1.0f, 0.9f, 7, 3, yaw0 + 1.1f);
         foreach (float s in new[] { -1f, 1f })
         {
-            int k = s < 0f ? 3 : 7;
-            Crag(rockA, s * (halfW + 0.25f), roof * 0.3f, -0.9f, 0.9f, 1.4f, k);
-            Crag(rockB, s * (halfW + 0.15f), roof * 0.65f, 0.5f, 0.8f, 1.2f, k + 1);
-            Crag(rockA, s * (halfW + 0.3f), roof * 0.2f, 1.4f, 0.75f, 0.9f, k + 2);
-            // Mouth rim: the radius never passes innerX, so the jamb lumps sit on the wall's front edge only.
-            float jx = s * (innerX + 0.55f);
-            Crag(rockB, jx, roof * 0.25f, halfD - 0.1f, 0.5f, 0.8f, k + 3);
-            Crag(rockA, jx, roof * 0.7f, halfD - 0.05f, 0.48f, 0.7f, k + 4);
+            AddFacetedBlob(rockA, At(s * (holeW + 0.85f), 0.1f, mouthZ - 0.25f), 0.75f, 1.1f, 7, 3, yaw0 + s); // half buried
+            AddFacetedBlob(rockA, At(s * (moundW - 0.2f), 0f, -0.6f), 0.9f, 0.8f, 7, 3, yaw0 + 2f * s);
         }
-        for (int b = -1; b <= 1; b++) // ragged brow along the roof's front edge
-            Crag(b == 0 ? rockB : rockA, b * 1.5f, roof + 0.32f, halfD + ForestGameTuning.WolfDenBrowOverhang - 0.1f, 0.75f, 0.6f, 12 + b);
+
+        // Thin dark roots hanging over the mouth from the mound above, each a few kinked segments; tips stay over head height.
+        var rootMb = bucket(pal.DarkWood);
+        for (int r = 0; r < ForestGameTuning.WolfDenRootCount; r++)
+        {
+            float f = (r + 0.5f) / ForestGameTuning.WolfDenRootCount;
+            float x = Mathf.Lerp(-holeW * 0.8f, holeW * 0.8f, f) + (Hash01(r * 13, mapSeed) - 0.5f) * 0.35f;
+            float drop = Mathf.Lerp(0.15f, ForestGameTuning.WolfDenRootMaxDrop, Hash01(r * 29, mapSeed));
+            float archY = Arc(Mathf.Acos(Mathf.Clamp(x / holeW, -1f, 1f)), holeW, holeH, ForestGameTuning.WolfDenBurrowSquareness).y;
+            drop = Mathf.Min(drop, archY - ForestGameTuning.WolfDenRootLowestTip);
+            if (drop < 0.05f) continue;
+            var p = At(x, archY + 0.1f, mouthZ + 0.03f);
+            const int segs = 4;
+            for (int k = 0; k < segs; k++)
+            {
+                float jx = (Hash01(r * 7 + k * 3, mapSeed) - 0.5f) * 0.12f, jz = Hash01(r * 5 + k * 11, mapSeed) * 0.05f;
+                var q = p + right * jx + forward * jz + Vector3.down * ((drop + 0.1f) / segs);
+                float t = Mathf.Lerp(0.035f, 0.012f, k / (segs - 1f));
+                AddBeam(rootMb, p, q, t, t, 0.8f);
+                p = q;
+            }
+        }
     }
 
     // Craggy multi-cell or single-cell blocking boulder mass for beast dens.

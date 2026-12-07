@@ -828,7 +828,7 @@ public class WildlifeOutingTests
         Assert.That(at.X, Is.InRange(hollow.X0, hollow.X1), "the player walks into the hollow");
         Assert.That(at.Z, Is.InRange(hollow.Z0, hollow.Z1), "the player walks into the hollow");
         var eye = Arena.OnGround(Player.transform.position, ArenaPlayer.EyeHeight); // the test camera rides over the shoulder
-        CaptureCameraToLog("guarida_lobos_dentro", eye + outward * 0.8f, eye - outward * 3f - Vector3.up * 0.8f, 75f);
+        CaptureCameraToLog("guarida_lobos_dentro", mid + outward * 2.6f + Vector3.up * 1.5f, mid - outward * 1.5f + Vector3.up * 0.3f, 70f); // from the mouth, looking in
         CaptureCameraToLog("guarida_lobos_salida", eye, eye + outward * 3f - Vector3.up * 0.3f, 70f);
     }
 }
