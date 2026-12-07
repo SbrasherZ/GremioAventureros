@@ -1,18 +1,24 @@
-// Streams and rivers of the outdoor errand zones (Game/ForestVisuals.cs): two layers of ripples scrolling over each
-// other in world metres, the sky and the sun reflected on them, and a see-through body that turns opaque at grazing
-// angles. The depth tint comes from the zone's rules: shallow and deep water are two materials with their own colours,
-// over a river bed the ground mesh already sinks. No depth texture and no keywords of its own.
+// Streams and rivers of the outdoor errand zones (Game/ForestVisuals.cs, Game/RiverWater.cs). The mesh carries the
+// river: uv0 is the current in metres per second, colour red the water's depth share, green the foam of a bank and blue
+// the white water over a shallow bed. Two flow-mapped layers of ripples ride the current (each stretches for a cycle
+// and fades into the other, so nothing smears), foam streaks drift with it, the colour goes from clear over the stones
+// to dark green over the channel, and the sky and sun reflect on top. No depth texture and no keywords of its own.
 Shader "Gremio/Agua"
 {
     Properties
     {
-        _BaseColor ("Water colour (alpha: how solid looking straight down)", Color) = (0.2, 0.5, 0.6, 0.6)
+        _BaseColor ("Shallow water colour (alpha: how solid looking straight down)", Color) = (0.32, 0.47, 0.40, 0.32)
+        _DeepColor ("Deep water colour (alpha: how solid)", Color) = (0.05, 0.15, 0.17, 0.94)
         _HorizonColor ("Colour at grazing angles", Color) = (0.5, 0.65, 0.75, 1)
         _BumpMap ("Ripples", 2D) = "bump" {}
-        _BumpScale ("Ripple strength", Float) = 0.5
-        _Tiling ("Ripple repeats per metre", Float) = 0.35
-        _Flow ("Flow metres per second (xy), second layer (zw)", Vector) = (0.25, 0.05, -0.12, 0.09)
-        _Smoothness ("Smoothness", Range(0, 1)) = 0.92
+        _BumpScale ("Ripple strength", Float) = 0.8
+        _Tiling ("Ripple repeats per metre", Float) = 0.45
+        _Flow ("Drift of still water, metres per second (xy), second layer (zw)", Vector) = (0.05, 0.02, -0.03, 0.04)
+        _FlowCycle ("Seconds one flow-mapped stretch lasts", Float) = 1.6
+        _FoamTex ("Foam", 2D) = "black" {}
+        _FoamTiling ("Foam repeats per metre", Float) = 0.9
+        _FoamColor ("Foam colour (alpha: how solid)", Color) = (0.86, 0.9, 0.9, 0.9)
+        _Smoothness ("Smoothness", Range(0, 1)) = 0.93
         _Fresnel ("Fresnel power", Float) = 4
     }
 
@@ -48,13 +54,19 @@ Shader "Gremio/Agua"
 
             TEXTURE2D(_BumpMap);
             SAMPLER(sampler_BumpMap);
+            TEXTURE2D(_FoamTex);
+            SAMPLER(sampler_FoamTex);
 
             CBUFFER_START(UnityPerMaterial)
                 half4 _BaseColor;
+                half4 _DeepColor;
                 half4 _HorizonColor;
+                half4 _FoamColor;
                 float4 _Flow;
                 half _BumpScale;
                 float _Tiling;
+                float _FlowCycle;
+                float _FoamTiling;
                 half _Smoothness;
                 half _Fresnel;
             CBUFFER_END
@@ -62,6 +74,8 @@ Shader "Gremio/Agua"
             struct Attributes
             {
                 float4 positionOS : POSITION;
+                float2 flow : TEXCOORD0;
+                half4 color : COLOR;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -69,7 +83,9 @@ Shader "Gremio/Agua"
             {
                 float4 positionCS : SV_POSITION;
                 float3 positionWS : TEXCOORD0;
-                half fogFactor : TEXCOORD1;
+                float2 flow : TEXCOORD1;
+                half4 data : TEXCOORD2;
+                half fogFactor : TEXCOORD3;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -81,18 +97,52 @@ Shader "Gremio/Agua"
                 VertexPositionInputs posInputs = GetVertexPositionInputs(input.positionOS.xyz);
                 output.positionCS = posInputs.positionCS;
                 output.positionWS = posInputs.positionWS;
+                output.flow = input.flow;
+                output.data = input.color;
                 output.fogFactor = (half)ComputeFogFactor(posInputs.positionCS.z);
                 return output;
+            }
+
+            // Two copies of a texture pushed along the current, each restarting every cycle half a cycle apart; the
+            // weights hide each restart under the other copy.
+            half3 FlowNormal(float2 xz, float2 flow, float tiling, float2 jitter)
+            {
+                float t = _Time.y / max(_FlowCycle, 0.05);
+                float p0 = frac(t), p1 = frac(t + 0.5);
+                half w0 = 1.0h - abs(1.0h - 2.0h * (half)p0);
+                float2 uv = xz * tiling;
+                float2 shift = flow * _FlowCycle * tiling;
+                half3 a = UnpackNormalScale(SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, uv - shift * p0 + jitter), _BumpScale);
+                half3 b = UnpackNormalScale(SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, uv - shift * p1 + jitter + float2(0.5, 0.5)), _BumpScale);
+                return a * w0 + b * (1.0h - w0);
+            }
+
+            half FlowFoam(float2 xz, float2 flow)
+            {
+                float t = _Time.y / max(_FlowCycle * 2.0, 0.05);
+                float p0 = frac(t), p1 = frac(t + 0.5);
+                half w0 = 1.0h - abs(1.0h - 2.0h * (half)p0);
+                float2 uv = xz * _FoamTiling;
+                float2 shift = flow * _FlowCycle * 2.0 * _FoamTiling;
+                half a = SAMPLE_TEXTURE2D(_FoamTex, sampler_FoamTex, uv - shift * p0).r;
+                half b = SAMPLE_TEXTURE2D(_FoamTex, sampler_FoamTex, uv - shift * p1 + float2(0.37, 0.61)).r;
+                return a * w0 + b * (1.0h - w0);
             }
 
             half4 ForwardFrag(Varyings input) : SV_Target
             {
                 UNITY_SETUP_INSTANCE_ID(input);
-                float2 xz = input.positionWS.xz * _Tiling;
-                float2 scroll = _Time.y * _Tiling;
-                half3 a = UnpackNormalScale(SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, xz + _Flow.xy * scroll), _BumpScale);
-                half3 b = UnpackNormalScale(SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, xz * 1.7 + float2(0.37, 0.11) + _Flow.zw * scroll * 1.7), _BumpScale);
-                float3 normalWS = normalize(float3(a.x + b.x, 2.0, a.y + b.y)); // the surface is level: tangent +X, bitangent +Z
+                float2 xz = input.positionWS.xz;
+                float2 flow = input.flow;
+                half speed = (half)length(flow);
+                half depth = input.data.r;
+
+                // Ripples: two flowing scales plus a slow drift so still water is never a mirror.
+                half3 n1 = FlowNormal(xz, flow, _Tiling, float2(0.0, 0.0));
+                half3 n2 = FlowNormal(xz, flow * 1.15, _Tiling * 2.3, float2(0.21, 0.73));
+                half3 n3 = UnpackNormalScale(SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, xz * _Tiling * 0.6 + _Flow.xy * _Time.y), _BumpScale * 0.6h);
+                half rough = 0.5h + saturate(speed * 0.6h) + input.data.b;   // faster and shallower: choppier
+                float3 normalWS = normalize(float3((n1.x + n2.x * 0.6h) * rough + n3.x, 2.0, (n1.y + n2.y * 0.6h) * rough + n3.y));
 
                 InputData inputData = (InputData)0;
                 inputData.positionWS = input.positionWS;
@@ -106,12 +156,20 @@ Shader "Gremio/Agua"
                 inputData.shadowMask = half4(1.0h, 1.0h, 1.0h, 1.0h);
 
                 half fresnel = pow(1.0h - saturate(dot(normalWS, inputData.viewDirectionWS)), _Fresnel);
+                half deep = smoothstep(0.0h, 1.0h, depth);
+                half4 body = lerp(_BaseColor, _DeepColor, deep);
+
+                // Foam: the mask (bank + white water) decides how much of the foam picture survives.
+                half mask = saturate(input.data.g * 0.85h + input.data.b);
+                half foamPic = FlowFoam(xz, flow);
+                half foam = smoothstep(1.0h - mask, 1.0h - mask + 0.18h, foamPic) * mask;
+                foam *= saturate(0.35h + speed * 1.5h);                       // still water gathers little foam
 
                 SurfaceData surface = (SurfaceData)0;
-                surface.albedo = lerp(_BaseColor.rgb, _HorizonColor.rgb, fresnel);
-                surface.smoothness = _Smoothness;
+                surface.albedo = lerp(lerp(body.rgb, _HorizonColor.rgb, fresnel * 0.8h), _FoamColor.rgb, foam);
+                surface.smoothness = lerp(_Smoothness, 0.35h, foam);
                 surface.occlusion = 1.0h;
-                surface.alpha = saturate(lerp(_BaseColor.a, 1.0h, fresnel));
+                surface.alpha = saturate(max(lerp(body.a, 1.0h, fresnel), foam * _FoamColor.a));
 
                 half4 color = UniversalFragmentPBR(inputData, surface);
                 color.rgb = MixFog(color.rgb, inputData.fogCoord);

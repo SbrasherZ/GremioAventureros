@@ -1141,7 +1141,13 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
     public void ReleaseToken(ArenaEnemy e) => tokens.Remove(e);
     public int TokensTaken => tokens.Count;
 
-    public float GroundY(float x, float z) => Cave != null && Cave.Relief ? Relief.GroundHeight(Cave, x, z) : 0f;
+    public float GroundY(float x, float z)
+    {
+        float y = Cave != null && Cave.Relief ? Relief.GroundHeight(Cave, x, z) : 0f;
+        // Walkers wade on the carved bed of a ford or a brook (RiverWater), not on the water's surface.
+        if (ForestMap != null && ReferenceEquals(Cave, ForestMap.Nav)) y -= RiverWater.WadeDrop(ForestMap, x, z);
+        return y;
+    }
     public float GroundY(Vector3 p) => GroundY(p.x, p.z);
     public Vector3 OnGround(Vector3 p, float yOffset = 0f) => new Vector3(p.x, GroundY(p.x, p.z) + yOffset, p.z);
     public Vector3 OnGround(float x, float z, float yOffset = 0f) => new Vector3(x, GroundY(x, z) + yOffset, z);

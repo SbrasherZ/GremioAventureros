@@ -141,6 +141,8 @@
     { "Id": "libro_cocinero", "Unit": "Libro de Cocinero Principiante", "Units": "libros de Cocinero Principiante", "Price": 100, "Rarity": 0, "Crafted": true, "Goods": "libro" },
     { "Id": "cantimplora", "Unit": "cantimplora vacía", "Units": "cantimploras vacías", "Price": 20, "Rarity": 0, "Crafted": true, "Goods": "utensilio" },
     { "Id": "hacha_lenador", "Unit": "hacha de leñador", "Units": "hachas de leñador", "Price": 30, "Rarity": 0, "Crafted": true, "Goods": "utensilio" },
+    { "Id": "cana_pescar", "Unit": "caña de pescar", "Units": "cañas de pescar", "Price": 25, "Rarity": 0, "Crafted": true, "Goods": "utensilio" },
+    { "Id": "lombrices", "Unit": "lombriz", "Units": "lombrices", "Price": 1, "Rarity": 0, "Crafted": true, "Goods": "utensilio" },
     { "Id": "flecha_madera", "Unit": "flecha de madera", "Units": "flechas de madera", "Price": 4, "Rarity": 0, "Crafted": true, "Goods": "utensilio" },
     { "Id": "flecha_hierro", "Unit": "flecha de hierro", "Units": "flechas de hierro", "Price": 12, "Rarity": 0, "Crafted": true, "Goods": "utensilio" },
     { "Id": "flecha_acero", "Unit": "flecha de acero", "Units": "flechas de acero", "Price": 24, "Rarity": 1, "Crafted": true, "Goods": "utensilio" },

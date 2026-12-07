@@ -122,7 +122,12 @@ namespace AdventurersGuild.Core.Tests
             Assert.IsTrue(resItems.Exists(r => r.Id == "trigo"));
             Assert.IsFalse(resItems.Exists(r => r.Crafted || Guild.IsGoods(r)));
             CollectionAssert.AreEquivalent(new[] { ShowcaseTuning.CookBookId, ShowcaseTuning.SmithBookId, ShowcaseTuning.TannerBookId, ShowcaseTuning.TailorBookId }, bookItems.Select(r => r.Id).ToArray());
-            CollectionAssert.AreEqual(new[] { ShowcaseTuning.CanteenId, ShowcaseTuning.AxeId }, utensilItems.Select(r => r.Id).Where(id => !Ammo.IsAmmo(id)).ToArray());
+            CollectionAssert.AreEqual(new[] { ShowcaseTuning.CanteenId, ShowcaseTuning.AxeId, ShowcaseTuning.RodId, ShowcaseTuning.BaitId }, utensilItems.Select(r => r.Id).Where(id => !Ammo.IsAmmo(id)).ToArray());
+            var rod = g.Story.FindResource(ShowcaseTuning.RodId);
+            var bait = g.Story.FindResource(ShowcaseTuning.BaitId);
+            Assert.AreEqual((Rarity.Common, Rarity.Common), (rod.Rarity, bait.Rarity), "fishing gear is tagged with its rarity");
+            Assert.AreEqual((ShowcaseTuning.RodCrownCost, ShowcaseTuning.BaitCrownCost), (g.ShowcaseCrownCost(rod), g.ShowcaseCrownCost(bait)));
+            Assert.AreEqual((ShowcaseTuning.RodPrice, ShowcaseTuning.BaitPrice), (g.ShowcasePrice(rod), g.ShowcasePrice(bait)));
             Assert.IsFalse(g.IsSoldInShowcase(potion));
 
             int expectedWheatCrown = Math.Max(1, g.PriceToday(wheat) * (100 + ShowcaseTuning.ResourceCrownMarkup) / 100);

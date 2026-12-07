@@ -29,6 +29,8 @@ namespace AdventurersGuild.Core
         public const int CanteenCarry = 3;
         public const int AxeCrownCost = 30;
         public const int AxePrice = 60;
+        public const int RodCrownCost = 25, RodPrice = 50;   // fishing rod (cana_pescar)
+        public const int BaitCrownCost = 1, BaitPrice = 2;   // worms (lombrices), each
         public const int ResourceCrownMarkup = 25;
         public const int ResourcePriceFactor = 2;
         public const int CookWishPercent = 25, CraftWishPercent = 15; // of the NPCs: the cook's book; each of the smith's, tanner's and tailor's
@@ -37,6 +39,7 @@ namespace AdventurersGuild.Core
         public const string CanteenId = "cantimplora"; // empty
         public const string FullCanteenId = "cantimplora_llena"; // Goods "agua": never sold, listed or looted
         public const string AxeId = "hacha_lenador"; // woodcutter's axe: felling a tree needs one in the backpack
+        public const string RodId = "cana_pescar", BaitId = "lombrices"; // fishing on an outing needs both in the backpack
         public const string GoodsBook = "libro";
         public const string GoodsUtensil = "utensilio";
     }
@@ -130,7 +133,13 @@ namespace AdventurersGuild.Core
             if (r == null) return 0;
             if (IsBook(r)) return ShowcaseTuning.BookCrownCost;
             if (Ammo.IsAmmo(r.Id)) return Math.Max(1, r.Price / AmmoTuning.CrownCostDivisor);
-            if (IsUtensil(r)) return r.Id == ShowcaseTuning.AxeId ? ShowcaseTuning.AxeCrownCost : ShowcaseTuning.CanteenCrownCost;
+            if (IsUtensil(r)) return r.Id switch
+            {
+                ShowcaseTuning.AxeId => ShowcaseTuning.AxeCrownCost,
+                ShowcaseTuning.RodId => ShowcaseTuning.RodCrownCost,
+                ShowcaseTuning.BaitId => ShowcaseTuning.BaitCrownCost,
+                _ => ShowcaseTuning.CanteenCrownCost,
+            };
             return Math.Max(1, PriceToday(r) * (100 + ShowcaseTuning.ResourceCrownMarkup) / 100);
         }
 
@@ -140,7 +149,13 @@ namespace AdventurersGuild.Core
             if (crownCost <= 0) return 0;
             if (Ammo.IsAmmo(r.Id)) return Math.Max(crownCost, r.Price); // the approved unit price, the same in every kingdom
             int basePrice = IsBook(r) ? ShowcaseTuning.BookPrice
-                : IsUtensil(r) ? (r.Id == ShowcaseTuning.AxeId ? ShowcaseTuning.AxePrice : ShowcaseTuning.CanteenPrice)
+                : IsUtensil(r) ? r.Id switch
+                {
+                    ShowcaseTuning.AxeId => ShowcaseTuning.AxePrice,
+                    ShowcaseTuning.RodId => ShowcaseTuning.RodPrice,
+                    ShowcaseTuning.BaitId => ShowcaseTuning.BaitPrice,
+                    _ => ShowcaseTuning.CanteenPrice,
+                }
                 : crownCost * ShowcaseTuning.ResourcePriceFactor;
             return Math.Max(crownCost, Kingdoms.ApplySalePrice(Kingdom, basePrice));
         }

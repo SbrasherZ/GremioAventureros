@@ -78,13 +78,8 @@ public static class ForestGameTuning
     public const int GroundTexelsPerCell = 4;
     public const float GroundMarginMetres = 64f;
     public const float GroundSmoothness = 0.08f;
-    public const float ShallowBedDepth = 0.20f;
-    public const float DeepBedDepth = 0.48f;
-    public const float BridgeBedDepth = 0.32f;
-    public const float BankEdgeDrop = 0.02f;
-    public const float ShallowWaterY = -0.07f;
-    public const float DeepWaterY = -0.09f;
-    public const float WaterShoreOverlap = 0.14f;
+    // River bed, water level and current: RiverWater.
+    public const float WaterShoreOverlap = 0.5f;
     public const float WaterSmoothness = 0.90f;
     public const float NoiseFreqCoarse = 0.09f;
     public const float NoiseFreqFine = 0.28f;
@@ -128,8 +123,9 @@ public static class ForestGameTuning
     public static readonly Color ShallowBedColor = new Color(0.44f, 0.41f, 0.31f);
     public static readonly Color DeepBedColor = new Color(0.18f, 0.21f, 0.18f);
     public static readonly Color BuildingGroundColor = new Color(0.44f, 0.38f, 0.30f);
-    public static readonly Color ShallowWaterColor = new Color(0.24f, 0.56f, 0.64f, 0.72f);
-    public static readonly Color DeepWaterColor = new Color(0.10f, 0.28f, 0.44f, 0.88f);
+    // Water over a shallow bed (clear: the stones show) and over the deep channel (dark green, almost solid).
+    public static readonly Color ShallowWaterColor = new Color(0.32f, 0.47f, 0.40f, 0.32f);
+    public static readonly Color DeepWaterColor = new Color(0.05f, 0.15f, 0.17f, 0.94f);
 
     // Bridge, fence and farm house
     public const float BridgeDeckY = 0.06f;
@@ -442,12 +438,11 @@ public static class ForestGameTuning
     public static readonly Color RockColorB = new Color(0.38f, 0.37f, 0.35f);
 
     // Pickup markers
-    public const float FishRippleShiftTowardWater = 0.58f;
     public static readonly Color HerbStemColor = new Color(0.22f, 0.62f, 0.24f);
+    public static readonly Color ReedColor = new Color(0.32f, 0.45f, 0.2f);
+    public static readonly Color CattailColor = new Color(0.32f, 0.2f, 0.11f);
     public static readonly Color HerbFlowerColor = new Color(0.94f, 0.84f, 0.30f);
     public static readonly Color CutWoodEndColor = new Color(0.76f, 0.60f, 0.38f);
-    public static readonly Color RippleColor = new Color(0.75f, 0.90f, 0.98f);
-    public static readonly Color SilverFishColor = new Color(0.74f, 0.82f, 0.88f);
     public static readonly Color GoldenCarpColor = new Color(0.98f, 0.78f, 0.18f);
     public static readonly Color SackClothColor = new Color(0.74f, 0.62f, 0.42f);
     public static readonly Color BundleClothColor = new Color(0.56f, 0.36f, 0.24f);
@@ -1100,7 +1095,7 @@ public static class ForestVisuals
         public Material CharredStone, CharredWood, CharredPlaster, CharredStoneBase, WellWater;
         public Material TentClothA, TentClothB, Hide, Bone, CaveDark, Ember, Flame, GraveEarth;
         public Material CutWood, SackCloth, Iron, FlowerYellow, FlowerRed, Ash;
-        public Material ShallowWater, DeepWater;
+        public Material Water;
     }
 
     public static GameObject Build(ForestMap map, Errand errand, ErrandRun run, out GameObject[] pickupVisuals) =>
@@ -1129,13 +1124,13 @@ public static class ForestVisuals
         Material Mat(Color c, float smooth = 0.12f) => MaterialFor(c, 0f, Color.black, false, null, smooth);
         // A surface with a scanned 2K set under the drawn texture's name (PbrSets), tinted: no flat colour is left outdoors.
         Material Scan(Color c, Texture2D texture, float smooth = 0.12f) => MaterialFor(c, 0f, Color.black, false, texture, smooth);
-        Material WaterMat(Color c)
+        Material WaterMat()
         {
-            // Rippling, reflecting water when its shader is in Resources; the flat see-through one otherwise.
-            var m = OutdoorSurfaces.Water(c, night);
+            // Flowing, reflecting water when its shader is in Resources; the flat see-through one otherwise.
+            var m = OutdoorSurfaces.Water(ForestGameTuning.ShallowWaterColor, ForestGameTuning.DeepWaterColor, night);
             if (!m)
             {
-                m = new Material(CombatFx.Transparent(c, Color.black)) { name = "AguaBosque" };
+                m = new Material(CombatFx.Transparent(ForestGameTuning.DeepWaterColor, Color.black)) { name = "AguaBosque" };
                 m.SetFloat("_Smoothness", ForestGameTuning.WaterSmoothness);
             }
             owned.Assets.Add(m);
@@ -1198,8 +1193,7 @@ public static class ForestVisuals
             FlowerYellow = Scan(ForestGameTuning.HerbFlowerColor, Furniture.Burlap, 0.25f),
             FlowerRed = Scan(ForestGameTuning.WaxSealColor, Furniture.Burlap, 0.25f),
             Ash = Scan(ForestGameTuning.CharredAshColorA, Furniture.Dirt, 0.05f),
-            ShallowWater = WaterMat(ForestGameTuning.ShallowWaterColor),
-            DeepWater = WaterMat(ForestGameTuning.DeepWaterColor),
+            Water = WaterMat(),
         };
     }
 
@@ -1249,7 +1243,8 @@ public static class ForestVisuals
                 float wx = CornerWorldX(nav, gx);
                 float u = (lx * tpc + 0.5f) / tw;
                 float y = GroundCornerHeight(map, gx, gz);
-                mb.Add(new Vector3(wx, y, wz), new Vector2(u, v));
+                var bank = RiverWater.CornerOffset(map, gx, gz); // bank corners wobble off the grid
+                mb.Add(new Vector3(wx + bank.x, y, wz + bank.y), new Vector2(u, v));
             }
         }
         for (int lz = 0; lz < ch; lz++)
@@ -1386,23 +1381,7 @@ public static class ForestVisuals
     static float GroundCornerHeight(ForestMap map, int gx, int gz)
     {
         float baseY = map.Nav.Relief ? Relief.GroundHeight(map.Nav, CornerWorldX(map.Nav, gx), CornerWorldZ(map.Nav, gz)) : 0f;
-        int deep = 0, shallow = 0, bridge = 0, land = 0;
-        for (int dz = -1; dz <= 0; dz++)
-            for (int dx = -1; dx <= 0; dx++)
-            {
-                var g = map.At(gx + dx, gz + dz);
-                if (g == ForestGround.Deep) deep++;
-                else if (g == ForestGround.Shallow) shallow++;
-                else if (g == ForestGround.Bridge) bridge++;
-                else land++;
-            }
-        if (land > 0)
-            return baseY + ((deep > 0 || shallow > 0) ? -ForestGameTuning.BankEdgeDrop : 0f);
-        if (bridge > 0) return baseY - ForestGameTuning.BridgeBedDepth;
-        if (deep == 4) return baseY - ForestGameTuning.DeepBedDepth;
-        if (deep > 0) return baseY - Mathf.Lerp(ForestGameTuning.ShallowBedDepth, ForestGameTuning.DeepBedDepth, deep / 4f);
-        if (shallow > 0) return baseY - ForestGameTuning.ShallowBedDepth;
-        return baseY;
+        return baseY - RiverWater.CornerDrop(map, gx, gz); // the carved river bed (0 on land)
     }
 
     static Color SampleGroundColor(ForestMap map, List<CharredFootprint> charredFootprints, float fx, float fz, float ox, float oz)
@@ -1558,7 +1537,7 @@ public static class ForestVisuals
         var greenery = Greenery.Ready ? Greenery.Dress(map, root, night) : null;
 
         var chunkBuckets = new Dictionary<Material, MeshBuilder>[chunksX * chunksZ];
-        var chunkWater = new (MeshBuilder shallow, MeshBuilder deep)[chunksX * chunksZ];
+        var chunkWater = new MeshBuilder[chunksX * chunksZ];
         var chunkTallGrass = new (MeshBuilder a, MeshBuilder b)[chunksX * chunksZ];
         var treeVisuals = new ForestTreeVisuals(map, pal, owned, root, chunksX, chunksZ, cs, greenery);
         // Scanned props (crates, barrels, fire pits, buckets, axes) are spawned under this node, not merged into chunk meshes.
@@ -1595,20 +1574,8 @@ public static class ForestVisuals
                 var g = map.At(x, z);
                 int cIdx = (z / cs) * chunksX + (x / cs);
 
-                if (g == ForestGround.Shallow || g == ForestGround.Deep || g == ForestGround.Bridge)
-                {
-                    bool isDeep = g == ForestGround.Deep || (g == ForestGround.Bridge && TouchesGround(map, x, z, ForestGround.Deep));
-                    if (isDeep)
-                    {
-                        chunkWater[cIdx].deep ??= new MeshBuilder();
-                        AddWaterQuad(map, x, z, ForestGameTuning.DeepWaterY, chunkWater[cIdx].deep);
-                    }
-                    else
-                    {
-                        chunkWater[cIdx].shallow ??= new MeshBuilder();
-                        AddWaterQuad(map, x, z, ForestGameTuning.ShallowWaterY, chunkWater[cIdx].shallow);
-                    }
-                }
+                if (RiverWater.IsWater(g))
+                    AddWaterQuad(map, x, z, chunkWater[cIdx] ??= new MeshBuilder());
 
                 if (g == ForestGround.Bridge)
                     AddBridgeCell(map, x, z, pal, m => Bucket(x, z, m));
@@ -1843,24 +1810,18 @@ public static class ForestVisuals
             {
                 int idx = cz * chunksX + cx;
                 var dict = chunkBuckets[idx];
-                var (shallowMb, deepMb) = chunkWater[idx];
+                var waterMb = chunkWater[idx];
                 var (grassMbA, grassMbB) = chunkTallGrass[idx];
-                if (dict == null && shallowMb == null && deepMb == null && grassMbA == null && grassMbB == null) continue;
+                if (dict == null && waterMb == null && grassMbA == null && grassMbB == null) continue;
 
                 var chunkGo = new GameObject($"Bloque_{cx}_{cz}");
                 chunkGo.transform.SetParent(chunksRoot.transform, false);
 
-                if (shallowMb != null && shallowMb.VertexCount > 0)
+                if (waterMb != null && waterMb.VertexCount > 0)
                 {
-                    var mesh = shallowMb.Build($"AguaBaja_{cx}_{cz}", flat: false);
+                    var mesh = waterMb.Build($"Agua_{cx}_{cz}", flat: false);
                     owned.Assets.Add(mesh);
-                    AttachMesh($"AguaBaja_{cx}_{cz}", mesh, pal.ShallowWater, ShadowCastingMode.Off, chunkGo.transform);
-                }
-                if (deepMb != null && deepMb.VertexCount > 0)
-                {
-                    var mesh = deepMb.Build($"AguaHonda_{cx}_{cz}", flat: false);
-                    owned.Assets.Add(mesh);
-                    AttachMesh($"AguaHonda_{cx}_{cz}", mesh, pal.DeepWater, ShadowCastingMode.Off, chunkGo.transform);
+                    AttachMesh($"Agua_{cx}_{cz}", mesh, pal.Water, ShadowCastingMode.Off, chunkGo.transform);
                 }
                 if (grassMbA != null && grassMbA.VertexCount > 0)
                 {
@@ -1891,28 +1852,30 @@ public static class ForestVisuals
         return treeVisuals;
     }
 
-    static void AddWaterQuad(ForestMap map, int x, int z, float y, MeshBuilder mb)
+    // One cell of the water sheet, split in four so the current, depth and foam (RiverWater) vary inside it; it runs a
+    // little onto the bank, where the ground hides it, so the waterline is where the sheet meets the carved bank.
+    static void AddWaterQuad(ForestMap map, int x, int z, MeshBuilder mb)
     {
         var nav = map.Nav;
         float half = nav.CellSize * 0.5f;
         var (wx, wz) = nav.CellToWorld(x, z);
-        float wy = y + (nav.Relief ? Relief.GroundHeight(nav, wx, wz) : 0f);
         float pad = ForestGameTuning.WaterShoreOverlap;
-        bool IsWater(int gx, int gz)
-        {
-            var g = map.At(gx, gz);
-            return g == ForestGround.Shallow || g == ForestGround.Deep || g == ForestGround.Bridge;
-        }
-        float x0 = wx - half - (IsWater(x - 1, z) ? 0f : pad);
-        float x1 = wx + half + (IsWater(x + 1, z) ? 0f : pad);
-        float z0 = wz - half - (IsWater(x, z - 1) ? 0f : pad);
-        float z1 = wz + half + (IsWater(x, z + 1) ? 0f : pad);
-
-        int i0 = mb.Add(new Vector3(x0, wy, z0), new Vector2(x0 * 0.25f, z0 * 0.25f), Vector3.up);
-        int i1 = mb.Add(new Vector3(x0, wy, z1), new Vector2(x0 * 0.25f, z1 * 0.25f), Vector3.up);
-        int i2 = mb.Add(new Vector3(x1, wy, z1), new Vector2(x1 * 0.25f, z1 * 0.25f), Vector3.up);
-        int i3 = mb.Add(new Vector3(x1, wy, z0), new Vector2(x1 * 0.25f, z0 * 0.25f), Vector3.up);
-        mb.Quad(i0, i1, i2, i3);
+        float x0 = wx - half - (RiverWater.IsWater(map.At(x - 1, z)) ? 0f : pad);
+        float x1 = wx + half + (RiverWater.IsWater(map.At(x + 1, z)) ? 0f : pad);
+        float z0 = wz - half - (RiverWater.IsWater(map.At(x, z - 1)) ? 0f : pad);
+        float z1 = wz + half + (RiverWater.IsWater(map.At(x, z + 1)) ? 0f : pad);
+        const int N = 2;
+        var idx = new int[(N + 1) * (N + 1)];
+        for (int j = 0; j <= N; j++)
+            for (int i = 0; i <= N; i++)
+            {
+                float px = Mathf.Lerp(x0, x1, i / (float)N), pz = Mathf.Lerp(z0, z1, j / (float)N);
+                RiverWater.AddVertexData(map, px, pz, out var flow, out var data);
+                idx[j * (N + 1) + i] = mb.Add(new Vector3(px, RiverWater.SurfaceY(map, px, pz), pz), flow, Vector3.up, data);
+            }
+        for (int j = 0; j < N; j++)
+            for (int i = 0; i < N; i++)
+                mb.Quad(idx[j * (N + 1) + i], idx[(j + 1) * (N + 1) + i], idx[(j + 1) * (N + 1) + i + 1], idx[j * (N + 1) + i + 1]);
     }
 
     static void AddBridgeCell(ForestMap map, int x, int z, Palette pal, Func<Material, MeshBuilder> bucket)
@@ -6024,14 +5987,10 @@ public static class ForestVisuals
             case "pez_rio":
             case "carpa_dorada":
             {
-                bool golden = id == "carpa_dorada";
-                var ripple = Furniture.Glow(ForestGameTuning.RippleColor, 0.45f);
-                var fishFinish = golden
-                    ? Furniture.Glow(ForestGameTuning.GoldenCarpColor, 1.3f)
-                    : new Finish(ScannedProps.Metal(ForestGameTuning.SilverFishColor, 0.3f, 0.7f), 1f);
-                var reed = Furniture.Tinted(ForestGameTuning.HerbStemColor, Furniture.Straw, 0.3f, 0.2f);
-
-                // Shift the ripple onto the adjacent Deep water edge while leaving a small reed marker at the bank.
+                // The fish itself swims under the water (ArenaBootstrap.Fishing); the bank keeps a clump of reeds, a hint
+                // of where to cast.
+                var reed = Furniture.Tinted(ForestGameTuning.ReedColor, Furniture.Straw, 0.3f, 0.2f);
+                var cattail = Furniture.Tinted(ForestGameTuning.CattailColor, Furniture.Burlap, 0.2f, 0.1f);
                 Vector3 waterDir = Vector3.forward;
                 for (int d = 0; d < Dir4.Length; d++)
                     if (map.At(pickup.Position.X + Dir4[d].dx, pickup.Position.Z + Dir4[d].dz) == ForestGround.Deep)
@@ -6039,12 +5998,15 @@ public static class ForestVisuals
                         waterDir = new Vector3(Dir4[d].dx, 0f, Dir4[d].dz);
                         break;
                     }
-                Vector3 rippleOff = waterDir * ForestGameTuning.FishRippleShiftTowardWater;
-                float ry = ForestGameTuning.DeepWaterY + 0.03f;
-                k.Shape(ripple, k.Temp(Ring(0.36f, 0.022f, 16)), new Vector3(rippleOff.x, ry, rippleOff.z), new Vector3(90f, 0f, 0f));
-                k.Shape(ripple, k.Temp(Ring(0.20f, 0.018f, 14)), new Vector3(rippleOff.x, ry + 0.01f, rippleOff.z), new Vector3(90f, 0f, 0f));
-                k.Ball(fishFinish, new Vector3(rippleOff.x, ry + 0.14f, rippleOff.z), new Vector3(0.12f, 0.14f, 0.34f));
-                k.Rod(reed, new Vector3(-waterDir.x * 0.18f, 0f, -waterDir.z * 0.18f), new Vector3(-waterDir.x * 0.10f, 0.72f, -waterDir.z * 0.10f), 0.025f);
+                var side = new Vector3(waterDir.z, 0f, -waterDir.x);
+                for (int r = 0; r < 9; r++)
+                {
+                    var foot = waterDir * (0.3f + k.Range(0f, 0.25f)) + side * k.Range(-0.45f, 0.45f);
+                    var lean = waterDir * k.Range(0.05f, 0.22f) + side * k.Range(-0.12f, 0.12f);
+                    var top = foot + lean + Vector3.up * k.Range(0.7f, 1.15f);
+                    k.Rod(reed, foot, top, 0.007f);
+                    if (r % 3 == 0) k.Rod(cattail, Vector3.Lerp(foot, top, 0.72f), Vector3.Lerp(foot, top, 0.88f), 0.022f); // bulrush head
+                }
                 break;
             }
             case "saco_grano":

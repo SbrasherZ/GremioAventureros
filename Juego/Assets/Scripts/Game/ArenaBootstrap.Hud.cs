@@ -183,6 +183,7 @@ public sealed partial class ArenaBootstrap
         DrawCastBar(w, h, s);
         DrawMineBar(w, h, s);
         DrawPickupBar(w, h, s);
+        DrawFishingHud(w, h, s);
 
         DrawPlayerFrame(h, s);
         SkillSlots(w, h);

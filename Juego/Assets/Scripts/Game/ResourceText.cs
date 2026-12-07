@@ -56,6 +56,10 @@ public static class ResourceText
                 lines.Add("Para llevar agua; se llena en el pozo de la plaza.");
             else if (resourceId == ShowcaseTuning.AxeId)
                 lines.Add("Para talar árboles en los encargos; hay que llevarla en la mochila.");
+            else if (resourceId == ShowcaseTuning.RodId)
+                lines.Add("Para pescar en los ríos de los encargos; hay que llevarla en la mochila, con carnada.");
+            else if (resourceId == ShowcaseTuning.BaitId)
+                lines.Add("Carnada para la caña: se va una con cada pez que pica. También se cavan en la tierra húmeda de las orillas.");
             else if (Ammo.KindOf(resourceId) is AmmoKind ammo)
             {
                 lines.Add(ammo == AmmoKind.Arrow ? "Munición de arco." : "Munición de ballesta.");

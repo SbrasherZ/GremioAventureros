@@ -192,6 +192,7 @@ public sealed partial class ArenaBootstrap
         forestNoiseWolfTargets.Clear();
         forestFellStreak.Reset();
         ClearForestGrassRustles();
+        ClearForestFishing();
         ForestMap = null;
         ForestRun = null;
         ForestOutcome = null;
@@ -243,6 +244,7 @@ public sealed partial class ArenaBootstrap
         ForestZonePlace = ResolveZonePlaceName(lib, errandMap, errand.Zone);
 
         forestRoot = ForestVisuals.Build(ForestMap, errand, ForestRun, out forestPickupVisuals, out forestTreeVisuals);
+        SetUpForestFishing();
         SpawnForestLoot();
         SetupForestLighting(errand.Night);
 
@@ -787,6 +789,7 @@ public sealed partial class ArenaBootstrap
         if (k == null || !Player.InputEnabled || outingState != OutingState.RoomActive || investigateAccuseOpen)
         {
             CancelForestPickup();
+            if (IsFishing) EndFishing(null);
             if (k == null || !k.eKey.isPressed) { pickupNeedsRelease = false; fellNeedsRelease = false; siteNeedsRelease = false; }
             return;
         }
@@ -798,6 +801,12 @@ public sealed partial class ArenaBootstrap
             // Arms full: E only sets the crate down.
             CancelForestFelling();
             if (k.eKey.wasPressedThisFrame && !siteNeedsRelease) SetCargoDown();
+            return;
+        }
+
+        if (UpdateFishing(k))
+        {
+            CancelForestFelling();
             return;
         }
 
@@ -838,6 +847,12 @@ public sealed partial class ArenaBootstrap
             return;
         }
 
+        if (!pickupNeedsRelease && !fellNeedsRelease && !siteNeedsRelease && !IsFelling && TryStartFishingOrDigging(k))
+        {
+            CancelForestFelling();
+            return;
+        }
+
         UpdateForestFelling(k);
     }
 
@@ -858,7 +873,7 @@ public sealed partial class ArenaBootstrap
         for (int i = 0; i < pickups.Count; i++)
         {
             var pk = pickups[i];
-            if (pk.Taken) continue;
+            if (pk.Taken || IsFishItem(pk.ItemId)) continue; // fish are caught with a rod (ArenaBootstrap.Fishing)
             var (wx, wz) = Cave.CellToWorld(pk.Position.X, pk.Position.Z);
             float d = FlatDistance(p, new Vector3(wx, 0f, wz));
             if (d <= bestDist) { bestDist = d; best = i; }
@@ -1338,7 +1353,7 @@ public sealed partial class ArenaBootstrap
             return;
         }
 
-        if (outingState != OutingState.RoomActive || ForestOutcome != null || IsTakingPickup || IsInteractingWithSite || IsFelling) return;
+        if (outingState != OutingState.RoomActive || ForestOutcome != null || IsTakingPickup || IsInteractingWithSite || IsFelling || IsFishing || activeWormSpot >= 0) return;
 
         if (CarryingCargo)
         {
@@ -1373,6 +1388,10 @@ public sealed partial class ArenaBootstrap
         {
             var preview = ForestRun.Evaluate(groupFell: false, expired: false);
             DrawInteractPrompt(w, h, s, $"E: volver al gremio (así: {ResultWordLower(preview.Result)})");
+        }
+        else if ((WormPrompt() ?? FishingPrompt()) is string fishPrompt)
+        {
+            DrawInteractPrompt(w, h, s, fishPrompt);
         }
         else if (NearestFellableTree() >= 0)
         {

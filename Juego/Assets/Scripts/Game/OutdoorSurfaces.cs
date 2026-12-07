@@ -30,18 +30,22 @@ public static class OutdoorSurfaces
     public const float CanopyRadiusCells = 2.6f;
     public const float CanopyShadePerTree = 0.55f;
 
-    // Water.
-    public const int RippleSize = 256;
-    public const float RippleStrength = 0.55f, RippleTiling = 0.35f, RippleSlope = 9f;
-    public const float WaterSmoothness = 0.92f, WaterFresnel = 4f;
-    public static readonly Vector4 WaterFlow = new Vector4(0.25f, 0.05f, -0.12f, 0.09f); // metres per second, two layers
-    public static readonly Color WaterHorizon = new Color(0.62f, 0.74f, 0.82f, 1f);
+    // Water. The current itself comes per vertex from RiverWater; WaterFlow is only the drift of still water.
+    public const int RippleSize = 256, RippleWaves = 28, RippleSeed = 7121;
+    public const float RippleStrength = 0.45f, RippleTiling = 0.45f, RippleSlope = 7f;
+    public const int FoamSize = 256, FoamSeed = 3307;
+    public const float FoamTiling = 0.9f;
+    public const float FlowCycleSeconds = 1.6f; // one stretch of the flow-mapped ripples before it fades into the other
+    public const float WaterSmoothness = 0.93f, WaterFresnel = 4f;
+    public static readonly Color FoamColor = new Color(0.86f, 0.9f, 0.9f, 0.9f);
+    public static readonly Vector4 WaterFlow = new Vector4(0.05f, 0.02f, -0.03f, 0.04f); // metres per second, two layers
+    public static readonly Color WaterHorizon = new Color(0.36f, 0.46f, 0.42f, 1f); // the banks' trees, not open sky
     public static readonly Color NightWaterHorizon = new Color(0.10f, 0.14f, 0.22f, 1f);
 
     static Shader groundShader, waterShader;
     static Material groundTemplate, waterTemplate;
     static readonly Dictionary<string, Texture2D[]> sets = new Dictionary<string, Texture2D[]>(); // id -> base, normal
-    static Texture2D ripples;
+    static Texture2D ripples, foam;
     static bool looked;
 
     static ForestMap preparedMap;
@@ -56,7 +60,7 @@ public static class OutdoorSurfaces
         groundShader = waterShader = null;
         groundTemplate = waterTemplate = null;
         sets.Clear();
-        ripples = null;
+        ripples = foam = null;
         Forget();
     }
 
@@ -267,14 +271,20 @@ public static class OutdoorSurfaces
 
     static bool IsWater(ForestGround g) => g == ForestGround.Shallow || g == ForestGround.Deep;
 
-    // Rippling, reflecting water of this colour (its alpha is how solid it looks from above); null without the shader.
-    public static Material Water(Color colour, bool night)
+    // Flowing, reflecting water: shallow colour over a shallow bed, deep colour over the channel (alphas: how solid
+    // each looks from above); the mesh carries the current, depth and foam (RiverWater). Null without the shader.
+    public static Material Water(Color shallow, Color deep, bool night)
     {
         Look();
         if (!waterShader) return null;
         var m = waterTemplate ? new Material(waterTemplate) : new Material(waterShader);
         m.name = "AguaBosque";
-        m.SetColor("_BaseColor", colour);
+        m.SetColor("_BaseColor", shallow);
+        m.SetColor("_DeepColor", deep);
+        m.SetTexture("_FoamTex", Foam());
+        m.SetFloat("_FoamTiling", FoamTiling);
+        m.SetColor("_FoamColor", night ? FoamColor * 0.35f : FoamColor);
+        m.SetFloat("_FlowCycle", FlowCycleSeconds);
         m.SetColor("_HorizonColor", night ? NightWaterHorizon : WaterHorizon);
         m.SetTexture("_BumpMap", Ripples());
         m.SetFloat("_BumpScale", RippleStrength);
@@ -285,27 +295,30 @@ public static class OutdoorSurfaces
         return m;
     }
 
-    // A small tiling normal map of crossing waves, drawn once: whole waves across the picture, so it repeats cleanly.
-    static readonly (int kx, int ky, float phase)[] Waves =
-    {
-        (3, 1, 0.0f), (-2, 4, 1.3f), (5, -3, 2.1f), (1, 6, 4.0f), (7, 2, 0.7f), (-4, -5, 3.3f), (9, -1, 5.1f), (2, 9, 2.6f),
-    };
-
+    // A small tiling normal map of many crossing waves in random directions, drawn once: whole waves across the picture,
+    // so it repeats cleanly; the long waves are the tall ones, so it reads as a wind-ruffled surface, not a pattern.
     static Texture2D Ripples()
     {
         if (ripples) return ripples;
         int n = RippleSize;
+        var rng = new System.Random(RippleSeed);
+        var waves = new (int kx, int ky, float amp, float phase)[RippleWaves];
+        for (int i = 0; i < waves.Length; i++)
+        {
+            int kx, ky;
+            do { kx = rng.Next(-14, 15); ky = rng.Next(-14, 15); } while (kx * kx + ky * ky < 4);
+            float k = Mathf.Sqrt(kx * kx + ky * ky);
+            waves[i] = (kx, ky, Mathf.Pow(k, -1.7f), (float)rng.NextDouble() * Mathf.PI * 2f);
+        }
         var pixels = new Color32[n * n];
         const float tau = Mathf.PI * 2f;
         for (int y = 0; y < n; y++)
             for (int x = 0; x < n; x++)
             {
                 float dx = 0f, dy = 0f;
-                for (int i = 0; i < Waves.Length; i++)
+                foreach (var wave in waves)
                 {
-                    var wave = Waves[i];
-                    float amplitude = 1f / (wave.kx * wave.kx + wave.ky * wave.ky); // long waves are the tall ones
-                    float c = Mathf.Cos(tau * (wave.kx * x + wave.ky * y) / n + wave.phase) * amplitude;
+                    float c = Mathf.Cos(tau * (wave.kx * x + wave.ky * y) / n + wave.phase) * wave.amp;
                     dx += c * wave.kx;
                     dy += c * wave.ky;
                 }
@@ -322,5 +335,68 @@ public static class OutdoorSurfaces
         ripples.SetPixels32(pixels);
         ripples.Apply();
         return ripples;
+    }
+
+    // Tiling foam: bubbly cells over soft clouds (periodic value noise), white where it is high. The shader keeps only
+    // the tops of it where the foam mask is weak, so a bank shows thin streaks and a ford a broken white sheet.
+    static Texture2D Foam()
+    {
+        if (foam) return foam;
+        int n = FoamSize;
+        var rng = new System.Random(FoamSeed);
+        float Lattice(float[] grid, int period, float u, float v)
+        {
+            float gx = u * period, gy = v * period;
+            int x0 = Mathf.FloorToInt(gx), y0 = Mathf.FloorToInt(gy);
+            float tx = gx - x0, ty = gy - y0;
+            tx = tx * tx * (3f - 2f * tx); ty = ty * ty * (3f - 2f * ty);
+            int X(int i) => ((i % period) + period) % period;
+            float a = grid[X(y0) * period + X(x0)], b = grid[X(y0) * period + X(x0 + 1)];
+            float c = grid[X(y0 + 1) * period + X(x0)], d = grid[X(y0 + 1) * period + X(x0 + 1)];
+            return Mathf.Lerp(Mathf.Lerp(a, b, tx), Mathf.Lerp(c, d, tx), ty);
+        }
+        int[] periods = { 6, 12, 24, 48 };
+        float[] weights = { 0.45f, 0.3f, 0.17f, 0.08f };
+        var grids = new float[periods.Length][];
+        for (int o = 0; o < periods.Length; o++)
+        {
+            grids[o] = new float[periods[o] * periods[o]];
+            for (int i = 0; i < grids[o].Length; i++) grids[o][i] = (float)rng.NextDouble();
+        }
+        // Bubbles: distance to the nearest of a few jittered points per cell of a periodic grid.
+        const int bubbleCells = 20;
+        var pts = new Vector2[bubbleCells * bubbleCells];
+        for (int i = 0; i < pts.Length; i++) pts[i] = new Vector2((float)rng.NextDouble(), (float)rng.NextDouble());
+        var pixels = new Color32[n * n];
+        for (int y = 0; y < n; y++)
+            for (int x = 0; x < n; x++)
+            {
+                float u = (float)x / n, v = (float)y / n, cloud = 0f;
+                for (int o = 0; o < periods.Length; o++) cloud += Lattice(grids[o], periods[o], u, v) * weights[o];
+                float cx = u * bubbleCells, cy = v * bubbleCells, best = 9f;
+                int ix = Mathf.FloorToInt(cx), iy = Mathf.FloorToInt(cy);
+                for (int dy = -1; dy <= 1; dy++)
+                    for (int dx = -1; dx <= 1; dx++)
+                    {
+                        int px = ix + dx, py = iy + dy;
+                        var p = pts[(((py % bubbleCells) + bubbleCells) % bubbleCells) * bubbleCells + ((px % bubbleCells) + bubbleCells) % bubbleCells];
+                        float ddx = px + p.x - cx, ddy = py + p.y - cy, d = ddx * ddx + ddy * ddy;
+                        if (d < best) best = d;
+                    }
+                float bubble = 1f - Mathf.Clamp01(Mathf.Sqrt(best) * 1.4f); // high on the cells' middles
+                float value = Mathf.Clamp01(cloud * 0.75f + bubble * 0.45f - 0.1f);
+                byte b8 = (byte)Mathf.RoundToInt(value * 255f);
+                pixels[y * n + x] = new Color32(b8, b8, b8, 255);
+            }
+        foam = new Texture2D(n, n, TextureFormat.RGBA32, true, true)
+        {
+            name = "EspumaAgua",
+            wrapMode = TextureWrapMode.Repeat,
+            filterMode = FilterMode.Trilinear,
+            anisoLevel = 4,
+        };
+        foam.SetPixels32(pixels);
+        foam.Apply();
+        return foam;
     }
 }
