@@ -233,6 +233,24 @@ public static class RiverWater
         return Mathf.Lerp(a0, a1, tz);
     }
 
+    // Metres from a world point to the nearest water cell, searched out to max (max when there is none that close).
+    // shortcut: a square scan of up to (2·max)² cells, fine at a few calls a second; cache a distance field if it gets hot.
+    public static float NearestWaterMetres(ForestMap map, float wx, float wz, float max)
+    {
+        if (map?.Nav == null) return max;
+        var (cx, cz) = map.Nav.WorldToCell(wx, wz);
+        int r = Mathf.CeilToInt(max);
+        float best = max * max;
+        for (int dz = -r; dz <= r; dz++)
+            for (int dx = -r; dx <= r; dx++)
+            {
+                float d2 = dx * dx + dz * dz;
+                if (d2 >= best || !IsWater(map.At(cx + dx, cz + dz))) continue;
+                best = d2;
+            }
+        return Mathf.Sqrt(best);
+    }
+
     // How far a walker sinks at a world point: only in shallow water (a ford, a brook), on the same bed the mesh shows.
     // Deep water is not walkable and a bridge's deck stays where it is.
     public static float WadeDrop(ForestMap map, float wx, float wz)

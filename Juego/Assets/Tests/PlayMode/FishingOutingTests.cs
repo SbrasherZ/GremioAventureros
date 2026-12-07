@@ -121,7 +121,7 @@ public class FishingOutingTests
         Assert.AreEqual(0, Arena.FishSwimmerCountForTest, "the caught carp left the water");
     }
 
-    IEnumerator BootTemplateOuting(string templateId, int seed)
+    IEnumerator BootTemplateOuting(string templateId, int seed, bool night = false)
     {
         var previous = Arena;
         var lib = ArenaBootstrap.GetErrandLibrary();
@@ -129,6 +129,7 @@ public class FishingOutingTests
         var rank = lib.FindTemplate(templateId).Ranks[0];
         var errand = lib.Generate(templateId, rank, seed, zones);
         Assert.IsNotNull(errand, $"template {templateId} must generate a rank {rank} errand");
+        if (night) errand.Night = true;
         var mission = new Mission(errand.Title, errand.Rank, false, errand.Reward, 1.0) { Night = errand.Night };
         var outing = new Outing(mission, new Adventurer[0], seed) { Errand = errand, IsTest = true };
         Outing.Current = outing;
@@ -180,6 +181,12 @@ public class FishingOutingTests
         Assert.Greater(fordDrop, 0.15f, "a walker wades into a ford");
         Assert.Less(fordDrop, 0.5f, "a ford stays shallow enough to cross");
         Assert.Less(highestRiver, -0.2f, "a river runs a hand below its banks");
+        // The river is heard by its distance to the nearest water (GameAudio): zero on the water, the cap far from it.
+        var fish = Arena.ForestRun.Pickups[0].Position;
+        var (fx, fz) = nav.CellToWorld(fish.X, fish.Z);
+        Assert.Less(RiverWater.NearestWaterMetres(map, fx, fz, 20f), 2.5f, "a fish spot is by the water");
+        var entrance = Arena.Player.transform.position;
+        Assert.Greater(RiverWater.NearestWaterMetres(map, entrance.x + 500f, entrance.z, 20f), 19.9f, "off the map there is no water");
     }
 
     // Pictures of the river for the author: a bank, the ford and the river from above.
@@ -282,6 +289,46 @@ public class FishingOutingTests
         Shoot("pesca_pica", eye.position, eye.position + eye.forward * 3f + Vector3.down * 1.3f);
         var worms = Object.FindAnyObjectByType<ArenaBootstrap>().ForestRootForTest.transform.Find("TierraHumeda");
         if (worms) Shoot("pesca_tierra_humeda", worms.position + new Vector3(1.2f, 1.3f, -1.2f), worms.position);
+        Assert.AreNotEqual("None", Arena.FishingStateForTest, "still fishing for the pictures");
+    }
+
+    // Slime puddle nests (charcos_limos) next to the new water: pictures to check they still read as slime, not river.
+    [UnityTest]
+    public IEnumerator Gallery_SlimePuddles()
+    {
+        yield return BootTemplateOuting("charcos_limos", 2);
+        yield return new WaitForSeconds(1f);
+        var run = Arena.ForestRun;
+        int shots = 0;
+        for (int i = 0; i < run.Sites.Count && shots < 2; i++)
+        {
+            if (run.Sites[i].Kind != ErrandGoalKind.Nest) continue;
+            var (wx, wz) = Arena.Cave.CellToWorld(run.Sites[i].Position.X, run.Sites[i].Position.Z);
+            var at = Arena.OnGround(new Vector3(wx, 0f, wz));
+            Shoot($"pesca_charco_limo_{++shots}", at + new Vector3(-3.5f, 2.2f, -3.5f), at);
+        }
+        Assert.Greater(shots, 0, "slime puddles to photograph");
+    }
+
+    // The same at night: the water must still read as water, the float must still be seen.
+    [UnityTest]
+    public IEnumerator Gallery_FishingNight()
+    {
+        yield return BootTemplateOuting("peces_rio", 3, night: true);
+        Assert.IsTrue(Arena.ForestIsNight, "a night outing");
+        yield return new WaitForSeconds(1f);
+        StandAtFish();
+        yield return null;
+        var eye = Arena.Player.View.transform;
+        KeyDown(Key.E);
+        yield return null;
+        yield return null;
+        KeyUp(Key.E);
+        float until = Time.time + 30f;
+        while (Arena.FishingStateForTest != "Waiting" && Time.time < until) yield return null;
+        yield return new WaitForSeconds(0.5f);
+        Shoot("pesca_noche_espera", eye.position, eye.position + eye.forward * 3f + Vector3.down * 1.3f);
+        Shoot("pesca_noche_rio", eye.position + Vector3.up * 0.3f, eye.position + eye.forward * 8f + Vector3.down * 1f);
         Assert.AreNotEqual("None", Arena.FishingStateForTest, "still fishing for the pictures");
     }
 

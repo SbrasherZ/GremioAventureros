@@ -47,6 +47,9 @@ comun.PALETTE.update({
     "velo": ((0.45, 0.72, 0.92), 0.40, 0.0, 0.85),
     "garra": ((0.30, 0.29, 0.22), 0.55, 0.0, 1.0),
     "piel_necro": ((0.42, 0.50, 0.44), 0.80, 0.0, 1.0),
+    "tierra_humeda": ((0.25, 0.18, 0.12), 0.95, 0.0, 1.0),
+    "lombriz": ((0.80, 0.47, 0.47), 0.45, 0.0, 1.0),
+    "hilo_verde": ((0.20, 0.38, 0.22), 0.80, 0.0, 1.0),
 })
 
 ROUND_FLASK = [(0, 0), (0.028, 0.002), (0.052, 0.022), (0.06, 0.05), (0.057, 0.075),
@@ -481,6 +484,75 @@ def garra_necrofago():
     return m.finish(40)
 
 
+# ---------------------------------------------------------------- fishing (2026-12-07)
+
+ROD_LENGTH = 1.6  # metres; the game holds it by the grip (FishingTuning.RodLength)
+
+
+def cana_pescar():
+    """Fishing rod standing on its butt: wooden knob, cork grip with a reel below, a tapering wooden pole wrapped in
+    green thread at the line guides, iron guide rings and tip ring. Built along +Z, butt at the origin."""
+    m = Model("cana_pescar")
+    L = ROD_LENGTH
+    m.add(lathe(m, [(0, 0), (0.016, 0.002), (0.02, 0.012), (0.019, 0.03), (0.017, 0.036), (0.017, 0.04)],
+                16, "madera_oscura", cap_top=False))
+    grip = [(0.017, 0.04), (0.019, 0.07), (0.0195, 0.13), (0.018, 0.2), (0.0165, 0.29), (0.015, 0.3)]
+    m.add(lathe(m, grip, 16, "corcho", cap_bottom=False, cap_top=False))
+    for z in (0.1, 0.16, 0.22):  # darker cork rings
+        m.add(lathe(m, [(0.0198, z - 0.003), (0.0198, z + 0.003)], 16, "madera_oscura", cap_bottom=False, cap_top=False))
+    m.add(lathe(m, [(0.016, 0.3), (0.016, 0.34), (0.013, 0.35)], 16, "hierro_oscuro", cap_bottom=False, cap_top=False))
+    # The pole: one tapering lathe from the ferrule to the tip.
+    steps = 14
+    pole = [(0.0115 + (0.0028 - 0.0115) * (k / steps) ** 0.8, 0.35 + (L - 0.35) * k / steps) for k in range(steps + 1)]
+    m.add(lathe(m, pole + [(0, L)], 10, "madera_media", cap_bottom=True, cap_top=False))
+    # Reel under the grip: a spool on a short foot, a crank on its side.
+    reel_z, reel_y = 0.255, -0.05
+    m.add(box(m, (0.012, 0.03, 0.05), center=(0, -0.03, reel_z), mat="hierro_oscuro", bevel=0.002))
+    spool = lathe(m, [(0, -0.012), (0.03, -0.012), (0.03, -0.008), (0.016, -0.006), (0.016, 0.006),
+                      (0.03, 0.008), (0.03, 0.012), (0, 0.012)], 18, "hierro")
+    m.add(spool, matrix=move(0, reel_y, reel_z) @ rot("Y", 90))
+    m.add(lathe(m, [(0.0165, -0.006), (0.0165, 0.006)], 18, "cuerda", cap_bottom=False, cap_top=False),
+          matrix=move(0, reel_y, reel_z) @ rot("Y", 90))  # line wound on the spool
+    m.add(box(m, (0.004, 0.006, 0.036), center=(0.015, reel_y, reel_z - 0.012), mat="hierro_oscuro"))
+    m.add(lathe(m, [(0.006, -0.007), (0.0065, 0.0), (0.005, 0.009), (0, 0.009)], 8, "madera_oscura"),
+          matrix=move(0.015, reel_y, reel_z - 0.03) @ rot("Y", 90))
+    # Line guides: thread wraps and an iron ring under the pole, closer together towards the tip.
+    for t in (0.18, 0.4, 0.6, 0.76, 0.88, 0.96):
+        z = 0.35 + (L - 0.35) * t
+        r = 0.0115 + (0.0028 - 0.0115) * t ** 0.8
+        m.add(lathe(m, [(r + 0.0012, z - 0.012), (r + 0.0012, z + 0.012)], 10, "hilo_verde", cap_bottom=False, cap_top=False))
+        ring = 0.006 + 0.004 * (1 - t)
+        m.add(torus(m, ring, 0.0011, center=(0, 0, 0), segs=10, sides=4, mat="hierro"),
+              matrix=move(0, -(r + ring + 0.002), z) @ rot("Y", 90))
+    m.add(torus(m, 0.0035, 0.001, center=(0, 0, 0), segs=10, sides=4, mat="hierro"), matrix=move(0, 0, L + 0.002) @ rot("Y", 90))
+    return m.finish(40)
+
+
+def lombrices():
+    """A small wooden tin of wet earth with three worms curling over the rim."""
+    m = Model("lombrices")
+    m.add(lathe(m, [(0, 0), (0.055, 0), (0.058, 0.004), (0.058, 0.05), (0.052, 0.05), (0.052, 0.006), (0, 0.006)],
+                20, "madera_media"))
+    m.add(lathe(m, [(0.0595, 0.01), (0.0595, 0.018)], 20, "hierro_oscuro", cap_bottom=False, cap_top=False))  # iron band
+    earth = lathe(m, [(0.052, 0.035), (0.04, 0.043), (0.02, 0.047), (0, 0.048)], 20, "tierra_humeda", cap_bottom=False)
+    displace(earth, 0.004, 40, 17)
+    m.add(earth)
+    r = random.Random(5)
+    for k in range(3):
+        a = 2 * math.pi * k / 3 + r.uniform(-0.3, 0.3)
+        pts, rad = [], []
+        for i in range(9):  # from inside the earth, over the rim, curling down the side
+            t = i / 8
+            rr = 0.02 + 0.05 * t
+            z = 0.046 + 0.012 * math.sin(math.pi * min(1, t * 1.4)) - (0.03 * max(0, t - 0.7) / 0.3)
+            ang = a + 0.6 * t
+            pts.append((rr * math.cos(ang), rr * math.sin(ang), z))
+            rad.append(0.0045 * (1 - 0.35 * abs(t - 0.45)))
+        m.add(sweep(m, pts, rad, 6, "lombriz"))
+    return m.finish(40)
+
+
+
 MODELS = {
     "trigo": trigo,
     "lingote_cobre": lingote_cobre,
@@ -509,4 +581,6 @@ MODELS = {
     "esencia_sombra": frasco_sombra,
     "pocion_mana": pocion_mana,
     "pocion_vigor": pocion_vigor,
+    "cana_pescar": cana_pescar,
+    "lombrices": lombrices,
 }

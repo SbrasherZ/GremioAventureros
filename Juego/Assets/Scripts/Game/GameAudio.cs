@@ -9,7 +9,8 @@ public static class Snd
 {
     public const string MusicGuild = "music_guild", MusicTown = "music_town", MusicNight = "music_night", MusicCave = "music_cave",
         MusicForest = "music_forest", MusicCrypt = "music_crypt", MusicCombat = "music_combat", MusicBoss = "music_boss";
-    public const string AmbTavern = "amb_tavern", AmbFire = "amb_fire", AmbWind = "amb_wind", AmbBirds = "amb_birds", AmbCave = "amb_cave";
+    public const string AmbTavern = "amb_tavern", AmbFire = "amb_fire", AmbWind = "amb_wind", AmbBirds = "amb_birds", AmbCave = "amb_cave",
+        AmbRiver = "amb_river";
     public const string Swing = "swing", SwingSword = "swing_sword", SwingBlade = "swing_blade", SwingDagger = "swing_dagger",
         SwingAxe = "swing_axe", SwingSpear = "swing_spear", SwingHeavy = "swing_heavy";
     public const string HitFlesh = "hit_flesh", HitArmour = "hit_armour", HitSlime = "hit_slime", Block = "block", Parry = "parry",
@@ -23,19 +24,20 @@ public static class Snd
     public const string UiClick = "ui_click", UiOpen = "ui_open", UiClose = "ui_close", UiError = "ui_error", Coins = "coins",
         LevelUp = "level_up", QuestAccept = "quest_accept", QuestComplete = "quest_complete", GroupReturn = "group_return";
     public const string DoorOpen = "door_open", DoorClose = "door_close", Chest = "chest", Pickup = "pickup", Mining = "mining",
-        WoodChop = "wood_chop", Drink = "drink", Eat = "eat";
+        WoodChop = "wood_chop", Drink = "drink", Eat = "eat",
+        Splash = "splash", Reel = "reel"; // both synthesized by herramientas/sonido_agua.py
 
     public static readonly (string folder, string[] keys)[] Folders =
     {
         ("musica", new[] { MusicGuild, MusicTown, MusicNight, MusicCave, MusicForest, MusicCrypt, MusicCombat, MusicBoss }),
-        ("ambiente", new[] { AmbTavern, AmbFire, AmbWind, AmbBirds, AmbCave }),
+        ("ambiente", new[] { AmbTavern, AmbFire, AmbWind, AmbBirds, AmbCave, AmbRiver }),
         ("combate", new[] { Swing, SwingSword, SwingBlade, SwingDagger, SwingAxe, SwingSpear, SwingHeavy, HitFlesh, HitArmour, HitSlime,
             Block, Parry, Hurt, Shout, BowDraw, BowRelease, CrossbowRelease, ArrowHit }),
         ("magia", new[] { CastFire, ImpactFire, CastIce, ImpactIce, CastLightning, ImpactLightning, CastDark, ImpactDark,
             CastLight, ImpactLight, CastMana, ImpactMana, Heal, Buff }),
         ("pasos", new[] { StepWood, StepStone, StepDirt, StepGrass }),
         ("ui", new[] { UiClick, UiOpen, UiClose, UiError, Coins, LevelUp, QuestAccept, QuestComplete, GroupReturn }),
-        ("mundo", new[] { DoorOpen, DoorClose, Chest, Pickup, Mining, WoodChop, Drink, Eat }),
+        ("mundo", new[] { DoorOpen, DoorClose, Chest, Pickup, Mining, WoodChop, Drink, Eat, Splash, Reel }),
     };
 
     public static string PathOf(string folder, string key, int n) => $"Sonido/{folder}/{key}_{n}";
@@ -77,6 +79,8 @@ public sealed class GameAudio : MonoBehaviour
     const float SynthPitchShare = 0.3f;   // how much of a synthesized call's pitch a recorded clip follows
     const float PitchDrift = 0.04f;       // random pitch either way on every one-shot
     const float MusicFadeSeconds = 2.5f, AmbienceFadeSeconds = 1.5f;
+    // The river is heard by the water: full within RiverNearMetres, gone past RiverFarMetres.
+    const float RiverNearMetres = 3f, RiverFarMetres = 22f, RiverGain = 1.3f;
     const float CombatHoldSeconds = 6f;   // combat music stays this long after the last enemy stops chasing
     const float SpellImpactWindow = 4f;   // an area burst this soon after a cast sounds of that cast's element
     const float WalkStride = 1.5f, RunStride = 2.1f, StepMinSpeed = 0.8f; // metres per step, metres per second
@@ -268,7 +272,8 @@ public sealed class GameAudio : MonoBehaviour
         }
     }
 
-    Bed music, ambienceA, ambienceB;
+    Bed music, ambienceA, ambienceB, riverBed;
+    float riverLevel, riverHeard;
     GuildBootstrap guild;
     ArenaBootstrap arena;
     ArenaPlayer arenaPlayer;
@@ -298,11 +303,13 @@ public sealed class GameAudio : MonoBehaviour
         music = new Bed(gameObject);
         ambienceA = new Bed(gameObject);
         ambienceB = new Bed(gameObject);
+        riverBed = new Bed(gameObject);
     }
 
     void Update()
     {
         float dt = Time.unscaledDeltaTime;
+        riverHeard = Mathf.MoveTowards(riverHeard, riverLevel, dt * 0.5f); // walking to the bank swells it, not steps
         if (Time.unscaledTime >= nextLookAt)
         {
             nextLookAt = Time.unscaledTime + 0.5f;
@@ -312,6 +319,7 @@ public sealed class GameAudio : MonoBehaviour
         music.Tick(dt, MusicVolume * MusicGain, MusicFadeSeconds);
         ambienceA.Tick(dt, AmbienceVolume * AmbienceGain, AmbienceFadeSeconds);
         ambienceB.Tick(dt, AmbienceVolume * AmbienceGain, AmbienceFadeSeconds);
+        riverBed.Tick(dt, AmbienceVolume * AmbienceGain * RiverGain * riverHeard, AmbienceFadeSeconds);
         Footsteps();
         Interface();
     }
@@ -382,6 +390,16 @@ public sealed class GameAudio : MonoBehaviour
         music.Set(track);
         ambienceA.Set(a);
         ambienceB.Set(b);
+        ChooseRiver();
+    }
+
+    void ChooseRiver()
+    {
+        var map = arena && arena.InForestOuting ? arena.ForestMap : null;
+        var p = arena && arena.Player ? arena.Player.transform.position : Vector3.zero;
+        float d = map != null ? RiverWater.NearestWaterMetres(map, p.x, p.z, RiverFarMetres) : RiverFarMetres;
+        riverLevel = 1f - Mathf.InverseLerp(RiverNearMetres, RiverFarMetres, d);
+        riverBed.Set(riverLevel > 0f ? Snd.AmbRiver : null);
     }
 
     // ---------- The player's weapon ----------

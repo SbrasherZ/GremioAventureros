@@ -39,7 +39,9 @@ ID_TO_MODEL = {
     "acero_maldito": None, "cuerno_demonio": None, "ala_murcielago": None,
     "chispa_fatua": None, "flor_lunar": None, "velo_espectral": None,
     "garra_necrofago": None, "esencia_sombra": None, "pocion_mana": None, "pocion_vigor": None,
+    "cana_pescar": None, "lombrices": None,
 }
+ICON_TILT = {"cana_pescar": (math.radians(62), 0.0, math.radians(-52))}
 EMISSIVE = {"chispa": 2.0, "violeta_brillo": 2.5, "brasa": 2.5, "rubi": 1.2, "luna_petalo": 0.25, "velo": 0.35}
 
 
@@ -149,6 +151,9 @@ def main():
                 shutil.copy(existing[model], os.path.join(models, model + ".fbx"))
         else:
             comun.export_fbx(obj, os.path.join(models, model + ".fbx"))
+        if item_id in ICON_TILT:  # a long thin thing reads better lying across the icon (the FBX stays upright)
+            obj.rotation_euler = ICON_TILT[item_id]
+            bpy.context.view_layer.update()
         make_emissive(obj)
         frame(cam, obj)
         bpy.context.scene.render.filepath = os.path.join(icons, item_id + ".png")

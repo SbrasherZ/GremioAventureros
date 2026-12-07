@@ -39,11 +39,13 @@ public static class FishingTuning
     // Worms: wet earth on the banks.
     public const int WormSpots = 3, WormsMin = 2, WormsMax = 4;
     public const float WormSpotSpacing = 10f, WormSpotFishRange = 25f, WormDigSeconds = 1.5f, WormDigRange = 2f;
+    public const float ReelClickSeconds = 0.6f; // one ratchet take while E is held (each take lasts 0.7 s)
     public static readonly Color WetEarth = new Color(0.34f, 0.27f, 0.2f);
     public static readonly Color WormPink = new Color(0.72f, 0.42f, 0.42f);
     // The rod in hand (first person, metres from the eye) and its float.
     public static readonly Vector3 RodHold = new Vector3(0.3f, -0.38f, 0.35f);
     public const float RodLength = 1.6f;
+    public const string RodModelPath = "Modelos/cana_pescar";
     public static readonly Color RodWood = new Color(0.45f, 0.3f, 0.16f), RodCork = new Color(0.66f, 0.5f, 0.32f);
     public static readonly Color FloatRed = new Color(0.8f, 0.12f, 0.08f), LineColour = new Color(0.85f, 0.85f, 0.8f);
 }
@@ -334,7 +336,7 @@ public sealed partial class ArenaBootstrap
                     fishState = FishState.Waiting;
                     fishTimer = 0f;
                     fishTarget = -1;
-                    GameAudio.Play(Snd.HitSlime);
+                    GameAudio.PlayAt(Snd.Splash, fishFloatAt, 0.6f);
                     SpawnRing(fishFloatAt, 0.35f);
                 }
                 break;
@@ -425,17 +427,18 @@ public sealed partial class ArenaBootstrap
             fishNibblesLeft--;
             fishNextNibble = fishTimer + FishingTuning.NibbleGapSeconds * Random.Range(0.7f, 1.3f);
             floatDip = FishingTuning.NibbleDip;
+            GameAudio.PlayAt(Snd.Splash, fishFloatAt, 0.25f, 1.4f);
             SpawnRing(fishFloatAt, 0.15f);
             return;
         }
         fishState = FishState.Biting;
         fishTimer = 0f;
         floatDip = FishingTuning.BiteDip;
-        GameAudio.Play(Snd.HitSlime);
+        GameAudio.PlayAt(Snd.Splash, fishFloatAt, 1f, 0.85f);
         SpawnRing(fishFloatAt, 0.5f);
     }
 
-    float floatDip;
+    float floatDip, nextReelClick;
 
     void StartFight()
     {
@@ -463,6 +466,11 @@ public sealed partial class ArenaBootstrap
                 : Random.Range(FishingTuning.RestMinSeconds, FishingTuning.RestMaxSeconds) * (golden ? FishingTuning.GoldenRestScale : 1f);
         }
         bool reeling = k.eKey.isPressed;
+        if (reeling && Time.time >= nextReelClick)
+        {
+            GameAudio.PlayAt(Snd.Reel, RodTip(), 0.45f);
+            nextReelClick = Time.time + FishingTuning.ReelClickSeconds;
+        }
         float pullScale = golden ? FishingTuning.GoldenPullScale : 1f;
         if (reeling)
         {
@@ -496,6 +504,7 @@ public sealed partial class ArenaBootstrap
         if (fishSwimmers.TryGetValue(index, out var s) && s) Destroy(s.gameObject);
         fishSwimmers.Remove(index);
         fishState = FishState.None;
+        GameAudio.PlayAt(Snd.Splash, fishFloatAt, 0.9f, 1.1f);
         CompleteForestPickup(index);
         EndFishing(null);
         fishNeedsRelease = true;
@@ -542,31 +551,10 @@ public sealed partial class ArenaBootstrap
         fishRod.transform.SetParent(Player.View.transform, false);
         fishRod.transform.localPosition = FishingTuning.RodHold;
         fishRod.transform.localRotation = Quaternion.Euler(RodPitch, -8f, 0f);
-        var wood = MaterialFor(FishingTuning.RodWood, 0f, Color.black, false, Furniture.Grain, 0.35f);
-        var cork = MaterialFor(FishingTuning.RodCork, 0f, Color.black, false, null, 0.2f);
-        var iron = MaterialFor(new Color(0.3f, 0.3f, 0.32f), 1f, Color.black, false, null, 0.6f);
-        float len = FishingTuning.RodLength;
-        // Grip, then the tapering pole in three pieces, a small reel under the grip.
-        var grip = Part(fishRod.transform, cylinder, cork, "Mango");
-        grip.localPosition = new Vector3(0f, 0f, 0.1f);
-        grip.localRotation = Quaternion.Euler(90f, 0f, 0f);
-        grip.localScale = new Vector3(0.03f, 0.12f, 0.03f);
-        float[] radii = { 0.018f, 0.012f, 0.007f };
-        float seg = (len - 0.24f) / radii.Length;
-        for (int i = 0; i < radii.Length; i++)
-        {
-            var pole = Part(fishRod.transform, cylinder, wood, "Vara");
-            pole.localPosition = new Vector3(0f, 0f, 0.22f + seg * (i + 0.5f));
-            pole.localRotation = Quaternion.Euler(90f, 0f, 0f);
-            pole.localScale = new Vector3(radii[i] * 2f, seg * 0.5f, radii[i] * 2f);
-        }
-        var reel = Part(fishRod.transform, cylinder, iron, "Carrete");
-        reel.localPosition = new Vector3(0f, -0.04f, 0.16f);
-        reel.localRotation = Quaternion.Euler(0f, 0f, 90f);
-        reel.localScale = new Vector3(0.05f, 0.012f, 0.05f);
+        if (!BuildRodFromModel()) BuildRodByCode();
         var tip = new GameObject("Punta").transform;
         tip.SetParent(fishRod.transform, false);
-        tip.localPosition = new Vector3(0f, 0f, len);
+        tip.localPosition = new Vector3(0f, 0f, FishingTuning.RodLength);
 
         fishFloat = new GameObject("Corcho");
         fishFloat.transform.SetParent(forestRoot ? forestRoot.transform : null, false);
@@ -589,6 +577,66 @@ public sealed partial class ArenaBootstrap
     }
 
     const float RodPitch = -18f; // tip raised over the water
+
+    // The rod modelled in Blender (herramientas/blender/recursos_extra.py, cana_pescar): it stands on its butt along +Y,
+    // the held rod points along +Z from the grip. Its materials are rebuilt with MaterialFor (no imported shader in builds).
+    bool BuildRodFromModel()
+    {
+        var model = Resources.Load<GameObject>(FishingTuning.RodModelPath);
+        if (!model) return false;
+        var go = Instantiate(model);
+        float height = 0f;
+        foreach (var r in go.GetComponentsInChildren<Renderer>()) height = Mathf.Max(height, r.bounds.max.y - go.transform.position.y);
+        if (height <= 0.01f) { Destroy(go); return false; }
+        go.name = "Modelo";
+        go.transform.SetParent(fishRod.transform, false);
+        go.transform.localPosition = Vector3.zero;
+        go.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+        go.transform.localScale *= FishingTuning.RodLength / height;
+        foreach (var r in go.GetComponentsInChildren<MeshRenderer>())
+        {
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            var mats = r.sharedMaterials;
+            for (int i = 0; i < mats.Length; i++)
+            {
+                var m = mats[i];
+                if (!m) continue;
+                Color c = m.HasProperty("_BaseColor") ? m.GetColor("_BaseColor") : m.color;
+                float metal = m.HasProperty("_Metallic") ? m.GetFloat("_Metallic") : 0f;
+                float smooth = m.HasProperty("_Smoothness") ? m.GetFloat("_Smoothness") : 0.3f;
+                mats[i] = MaterialFor(new Color(c.r, c.g, c.b), metal, Color.black, false, m.name.StartsWith("madera") ? Furniture.Grain : null, smooth);
+            }
+            r.sharedMaterials = mats;
+        }
+        return true;
+    }
+
+    // Fallback while the model is missing: the same rod from primitives.
+    void BuildRodByCode()
+    {
+        var wood = MaterialFor(FishingTuning.RodWood, 0f, Color.black, false, Furniture.Grain, 0.35f);
+        var cork = MaterialFor(FishingTuning.RodCork, 0f, Color.black, false, null, 0.2f);
+        var iron = MaterialFor(new Color(0.3f, 0.3f, 0.32f), 1f, Color.black, false, null, 0.6f);
+        float len = FishingTuning.RodLength;
+        // Grip, then the tapering pole in three pieces, a small reel under the grip.
+        var grip = Part(fishRod.transform, cylinder, cork, "Mango");
+        grip.localPosition = new Vector3(0f, 0f, 0.1f);
+        grip.localRotation = Quaternion.Euler(90f, 0f, 0f);
+        grip.localScale = new Vector3(0.03f, 0.12f, 0.03f);
+        float[] radii = { 0.018f, 0.012f, 0.007f };
+        float seg = (len - 0.24f) / radii.Length;
+        for (int i = 0; i < radii.Length; i++)
+        {
+            var pole = Part(fishRod.transform, cylinder, wood, "Vara");
+            pole.localPosition = new Vector3(0f, 0f, 0.22f + seg * (i + 0.5f));
+            pole.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            pole.localScale = new Vector3(radii[i] * 2f, seg * 0.5f, radii[i] * 2f);
+        }
+        var reel = Part(fishRod.transform, cylinder, iron, "Carrete");
+        reel.localPosition = new Vector3(0f, -0.04f, 0.16f);
+        reel.localRotation = Quaternion.Euler(0f, 0f, 90f);
+        reel.localScale = new Vector3(0.05f, 0.012f, 0.05f);
+    }
 
     Vector3 RodTip()
     {
