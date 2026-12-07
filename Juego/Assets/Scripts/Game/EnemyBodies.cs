@@ -578,7 +578,7 @@ public sealed class GoblinBody : EnemyBody
         var (main, off) = Weapons(Spec, r.Next());
         var holder = Node("Figura", transform, new Vector3(0, scale, 0));
         holder.localScale = Vector3.one * scale;
-        figure = Spec.Duelist != null ? AdventurerFigure.CreateFighter(holder, (Attire)(int)Spec.Duelist.Class, r.Next(), main, off, Spec.Duelist.Who)
+        figure = Spec.Duelist != null ? AdventurerFigure.CreateFighter(holder, (Attire)(int)Spec.Duelist.Class, r.Next(), main, off, Spec.Duelist.Who, Spec.Bandit)
             : AdventurerFigure.CreateGoblin(holder, r.Next(), skin, gear, eye, main, off);
         figure.FaceWhileWalking = true;
         Radius = 0.38f * scale;

@@ -130,6 +130,7 @@ namespace AdventurersGuild.Core
         public int Seed;
         public bool Small; // a slime split from a big one
         public Duelist Duelist; // an adventurer in the arena's duel: a goblin's moves with its own stats and Pericia
+        public bool Bandit; // a highway robber (errands): fights as its Duelist, named and dressed as a bandit, not as its class
         public SkillRecipe[] Skills; // the shaman's known spells (null for everything else)
         public PassiveId[] Passives; // the shaman's passives (null for everything else)
         public int? Pericia; // optional override (1..100, e.g. set by DungeonDirector on the boss); null keeps EnemyPericia.Roll's default roll

@@ -223,6 +223,7 @@ public static class DisplayText
     // "Lobo terrible veloz" (an elite wolf is a dire wolf, its own beast: no "de élite").
     public static string EnemyName(EnemySpec e)
     {
+        if (e.Bandit) return "Bandido"; // a person built on the goblin's moves: never named after them
         bool dire = e.Species == Species.Wolf && e.Elite != EliteKind.None;
         string name = e.Species == Species.Goblin && e.Weapon == GoblinWeapon.Focus ? "Aprendiz de chamán goblin" : dire ? "Lobo terrible" : SpeciesNames[(int)e.Species];
         if (e.Small) name += " chico";

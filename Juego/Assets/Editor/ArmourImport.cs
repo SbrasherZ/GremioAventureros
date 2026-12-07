@@ -11,7 +11,7 @@ sealed class ArmourImport : AssetPostprocessor
 {
     const string ArmadurasRoot = "Assets/Resources/Armaduras/";
     const string TexturasRoot = "Assets/Resources/Armaduras/texturas/";
-    const string LeatherSets = "cuero_", BrawlerSets = "luchador_", KnightSets = "placas_", WarriorSets = "guerrero_", MageSets = "maga_comun_", WitchSets = "bruja_", ArcherSets = "arquera_";
+    const string LeatherSets = "cuero_", BrawlerSets = "luchador_", KnightSets = "placas_", WarriorSets = "guerrero_", MageSets = "maga_comun_", WitchSets = "bruja_", ArcherSets = "arquera_", BanditSets = "bandido_";
     const string TwoSidedShaderPath = "Assets/Resources/Armaduras/TelaDosCaras.shader";
     const string LitShaderName = "Universal Render Pipeline/Lit";
 
@@ -196,6 +196,12 @@ sealed class ArmourImport : AssetPostprocessor
         new MaterialSpec("uniforme_pantalon",     2.5f, 1.0f),
         new MaterialSpec("uniforme_zapatos_suela",  4f, 1.0f),
         new MaterialSpec("uniforme_zapatos",        4f, 1.0f),
+        // errand bandits (bandido.py): linen near white, dyed by seed (BanditClothes); the hood and its cape show both sides
+        new MaterialSpec("bandido_capucha_ribete", 9f, 1.1f, twoSided: true),
+        new MaterialSpec("bandido_capucha_forro",  9f, 1.1f, twoSided: true),
+        new MaterialSpec("bandido_capucha",        9f, 1.1f, twoSided: true),
+        new MaterialSpec("bandido_panuelo",        9f, 1.1f, twoSided: true),
+        new MaterialSpec("bandido_mascara",        9f, 1.1f, twoSided: true),
         // work tunic (ropa_tunica_trabajo.py): VRoid's painted map in grey with a linen weave on its own UVs, dyed
         new MaterialSpec("ropa_tunica_trabajo",     1f, 1.2f, twoSided: true),
         // swimsuits (banador_f.py): fine knit, colour baked into each base map; one layer of cloth
@@ -309,7 +315,7 @@ sealed class ArmourImport : AssetPostprocessor
         if ((spec.Key.StartsWith(LeatherSets, StringComparison.Ordinal) || spec.Key.StartsWith(BrawlerSets, StringComparison.Ordinal)
             || spec.Key.StartsWith(KnightSets, StringComparison.Ordinal) || spec.Key.StartsWith(WarriorSets, StringComparison.Ordinal)
             || spec.Key.StartsWith(MageSets, StringComparison.Ordinal) || spec.Key.StartsWith(WitchSets, StringComparison.Ordinal)
-            || spec.Key.StartsWith(ArcherSets, StringComparison.Ordinal)) && spec.TwoSided) // sheets whose backs show: their backs' own normals
+            || spec.Key.StartsWith(ArcherSets, StringComparison.Ordinal) || spec.Key.StartsWith(BanditSets, StringComparison.Ordinal)) && spec.TwoSided) // sheets whose backs show: their backs' own normals
         {
             context.DependsOnSourceAsset(TwoSidedShaderPath);
             shader = AssetDatabase.LoadAssetAtPath<Shader>(TwoSidedShaderPath) ?? shader;

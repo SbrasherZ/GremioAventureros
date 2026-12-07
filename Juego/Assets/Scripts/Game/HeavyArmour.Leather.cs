@@ -17,7 +17,7 @@ public sealed partial class HeavyArmour
 
     static bool IsLeatherTop(string piece) => piece.StartsWith(LeatherTop, StringComparison.Ordinal);
     static bool IsLeatherLegs(string piece) => piece.StartsWith(LeatherLegs, StringComparison.Ordinal); // tail or skirt on Cloth
-    public static bool IsHood(string piece) => piece.StartsWith(LeatherHood, StringComparison.Ordinal);
+    public static bool IsHood(string piece) => piece.StartsWith(LeatherHood, StringComparison.Ordinal) || piece == BanditClothes.Hood; // the bandit's: the same capucha_ligera hood in cloth
 
     // The model of a leather armour piece (the name under Resources/Armaduras without its sex), or null when it has none.
     public static string LeatherPiece(GearItem piece, bool woman)

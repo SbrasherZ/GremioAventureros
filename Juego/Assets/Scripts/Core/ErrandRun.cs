@@ -231,7 +231,7 @@ namespace AdventurersGuild.Core
                         Class = cls, Pericia = ErrandRunRules.ByRank(ErrandRunTuning.BanditPericias, rank),
                         Stats = StatRules.Suggested(cls, ErrandRunRules.ByRank(ErrandRunTuning.BanditLevels, rank)), Skilled = false
                     };
-                    return new EnemySpec { Species = Species.Goblin, Weapon = DuelRules.Style(duelist), Duelist = duelist, Seed = specSeed };
+                    return new EnemySpec { Species = Species.Goblin, Weapon = DuelRules.Style(duelist), Duelist = duelist, Bandit = true, Seed = specSeed };
                 default:
                     throw new ArgumentOutOfRangeException(nameof(species), species, "Unsupported errand species.");
             }

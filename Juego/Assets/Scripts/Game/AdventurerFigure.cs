@@ -424,13 +424,24 @@ public partial class AdventurerFigure : MonoBehaviour
 
     // An adventurer fighting in the arena's duel: dressed by class, rigged and holding its weapons ready, as a goblin is.
     // who: the guild's adventurer it is, with its own body, uniform and worn armour.
-    public static AdventurerFigure CreateFighter(Transform root, Attire attire, int seed, Weapon main, Weapon off, Adventurer who = null)
+    // bandit: a highway robber (errands), dressed in BanditClothes instead of the class's kit; its sex comes from the seed.
+    public static AdventurerFigure CreateFighter(Transform root, Attire attire, int seed, Weapon main, Weapon off, Adventurer who = null, bool bandit = false)
     {
         var f = root.gameObject.AddComponent<AdventurerFigure>();
         f.combatCarry = true;
         f.sheathed = false; // duelists and companions fight with the weapon out
         if (who != null) f.DressAs(who, seed = LookSeedOf(who));
-        f.Build(attire, seed, gender: who?.Gender);
+        Gender? gender = who?.Gender;
+        (string Material, Color Dye)[] dyes = null;
+        if (bandit && who == null)
+        {
+            gender = BanditClothes.SexOf(seed);
+            (f.civil, dyes) = BanditClothes.For(seed, gender == Gender.Female);
+            f.hooded = System.Array.IndexOf(f.civil, BanditClothes.Hood) >= 0; // no hair ribbon or clip under the hood
+        }
+        f.Build(attire, seed, gender: gender);
+        if (dyes != null && f.armour != null)
+            foreach (var (material, dye) in dyes) f.armour.Dye(material, dye);
         f.Rig();
         f.Equip(main, off);
         f.Tick(0, null, false);

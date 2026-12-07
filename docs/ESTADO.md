@@ -6,6 +6,9 @@ Actualizado: 2026-11-19. Es el punto de partida para retomar en una conversació
 
 > **Lo que sigue (pedido del autor, 2026-11-19 a la tarde): interfaz jugable**, plan y orden en [borradores/interfaz_jugable.md](borradores/interfaz_jugable.md). Hechos a mano, sin probar en suite: botón dorado clickeable y «Partir» en el mapa del portón (`GuildBootstrap.Gate.cs`); cartel de casa por encima del cerco; figura completa hasta 80 m y silueta hasta 160 m (`AdventurerNpc.cs`, pruebas `PopulationTests` y `NightGalleryTests` ajustadas).
 
+## Traje de bandido de los encargos F (2026-12-07, sesión lateral, FALLOS #22). Hecho y probado en el editor, SIN commit, falta el sí del autor
+Dos estilos por semilla, mujer y hombre: A ropa vieja con pañuelo (a veces capucha), B capucha y máscara. `herramientas/blender/bandido.py` (hojas en `docs/galeria/personajes/bandido/`), FBX `bandido_panuelo|mascara|capucha_f|_m`, Unity `BanditClothes` + `CreateFighter(..., bandit)` + `ArmourImport` (materiales `bandido_*`). Sin probar jugando el encargo ni en poses de combate. Pendiente: bandidos más fuertes (jefes, magos, placas o cuero reforzado).
+
 ## Río cavado, agua nueva y pesca (2026-12-07, sesión de encargos F y E). Código hecho, SIN probar a mano
 - Hecho: cauce cavado (`Game/RiverWater.cs`), shader de agua que fluye (`Resources/Terceros/Entorno/Agua.shader`, `OutdoorSurfaces.Water`), los que caminan vadean el fondo (`ArenaBootstrap.GroundY`), minijuego de pesca (`Game/ArenaBootstrap.Fishing.cs`), caña y lombrices en la tienda (`Core/Showcase.cs`, `Narrativa.json`). Detalle y números en DECISIONES (2026-12-07). Galería: `docs/galeria/pesca/`.
 - Probado (PlayMode por MCP): `FishingOutingTests` (cauce y vado, pescar la carpa dorada con teclas, galerías de río, pesca y arroyo de pradera), `ForestOutingTests` 4/4, `MeadowOutingTests` 3/3; EditMode `ShowcaseTests` 17/17 (expectativa cambiada a propósito: los utensilios ahora son cantimplora, hacha, caña y lombrices).
