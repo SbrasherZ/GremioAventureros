@@ -5,10 +5,15 @@ namespace AdventurersGuild.Core
 {
     public static class WolfDenTuning
     {
-        // The den is a rock shell Width x Depth cells: a back wall one cell deep, side walls one cell wide, and a walk-in
-        // hollow (Width - 2) x (Depth - 1) where the pack sleeps and a few leftovers lie at the back.
-        public const int Width = 5;
-        public const int Depth = 4;
+        // The den is a rocky hillside Width x Depth cells with a walk-in hollow HollowWidth x HollowDepth cut into the
+        // middle of its face, where the pack sleeps and a few leftovers lie at the back. The rest is rock: a back block
+        // across the whole width and a wing on each side of the hollow.
+        public const int Width = 11;
+        public const int Depth = 6;
+        public const int HollowWidth = 3;
+        public const int HollowDepth = 3;
+        public const int WingWidth = (Width - HollowWidth) / 2;
+        public const int BackDepth = Depth - HollowDepth;
         public const int ApronWidth = 5;
         public const int ApronDepth = 2;
         public const int MinEntranceDistance = 35;
@@ -305,19 +310,19 @@ namespace AdventurersGuild.Core
             switch (facing)
             {
                 case SiteFacing.North:
-                    ax0 = fx0; az0 = fz0 + fd;
+                    ax0 = fCx - (aw - 1) / 2; az0 = fz0 + fd;
                     doorX = fCx; doorZ = fz0 + fd;
                     break;
                 case SiteFacing.South:
-                    ax0 = fx0; az0 = fz0 - ad;
+                    ax0 = fCx - (aw - 1) / 2; az0 = fz0 - ad;
                     doorX = fCx; doorZ = fz0 - 1;
                     break;
                 case SiteFacing.East:
-                    ax0 = fx0 + fw; az0 = fz0;
+                    ax0 = fx0 + fw; az0 = fCz - (ad - 1) / 2;
                     doorX = fx0 + fw; doorZ = fCz;
                     break;
                 default: // West
-                    ax0 = fx0 - aw; az0 = fz0;
+                    ax0 = fx0 - aw; az0 = fCz - (ad - 1) / 2;
                     doorX = fx0 - 1; doorZ = fCz;
                     break;
             }
@@ -327,30 +332,35 @@ namespace AdventurersGuild.Core
             denZ = (hz0 + hz1) / 2;
         }
 
-        // Cells of the walk-in hollow inside a den shell (inclusive), open towards the facing.
-        static (int X0, int X1, int Z0, int Z1) HollowRect(SiteFacing facing, int fx0, int fz0, int fw, int fd)
+        // A rect in the den's own frame (u across the width from 0, v from the back row 0 to the face row Depth - 1) as
+        // world cells (inclusive), for a footprint fx0, fz0, fw, fd opening towards `facing`.
+        static (int X0, int X1, int Z0, int Z1) LocalRect(SiteFacing facing, int fx0, int fz0, int fw, int fd, int u0, int u1, int v0, int v1)
         {
             int fx1 = fx0 + fw - 1, fz1 = fz0 + fd - 1;
             switch (facing)
             {
-                case SiteFacing.North: return (fx0 + 1, fx1 - 1, fz0 + 1, fz1);
-                case SiteFacing.South: return (fx0 + 1, fx1 - 1, fz0, fz1 - 1);
-                case SiteFacing.East: return (fx0 + 1, fx1, fz0 + 1, fz1 - 1);
-                default: return (fx0, fx1 - 1, fz0 + 1, fz1 - 1);
+                case SiteFacing.North: return (fx0 + u0, fx0 + u1, fz0 + v0, fz0 + v1);
+                case SiteFacing.South: return (fx0 + u0, fx0 + u1, fz1 - v1, fz1 - v0);
+                case SiteFacing.East: return (fx0 + v0, fx0 + v1, fz0 + u0, fz0 + u1);
+                default: return (fx1 - v1, fx1 - v0, fz0 + u0, fz0 + u1);
             }
         }
 
-        // The back wall (the cave outcrop prop) and the two side walls (boulders) around the hollow, as inclusive rects.
+        // Cells of the walk-in hollow (inclusive): the middle of the face, open towards the facing.
+        static (int X0, int X1, int Z0, int Z1) HollowRect(SiteFacing facing, int fx0, int fz0, int fw, int fd) =>
+            LocalRect(facing, fx0, fz0, fw, fd, WolfDenTuning.WingWidth, WolfDenTuning.WingWidth + WolfDenTuning.HollowWidth - 1,
+                WolfDenTuning.BackDepth, WolfDenTuning.Depth - 1);
+
+        // The back block (the cave outcrop prop) and the two wings (boulders) around the hollow, as inclusive rects.
         static (int X0, int X1, int Z0, int Z1)[] WallRects(SiteFacing facing, int fx0, int fz0, int fw, int fd)
         {
-            int fx1 = fx0 + fw - 1, fz1 = fz0 + fd - 1;
-            switch (facing)
+            int w = WolfDenTuning.Width, d = WolfDenTuning.Depth, wing = WolfDenTuning.WingWidth, back = WolfDenTuning.BackDepth;
+            return new[]
             {
-                case SiteFacing.North: return new[] { (fx0, fx1, fz0, fz0), (fx0, fx0, fz0 + 1, fz1), (fx1, fx1, fz0 + 1, fz1) };
-                case SiteFacing.South: return new[] { (fx0, fx1, fz1, fz1), (fx0, fx0, fz0, fz1 - 1), (fx1, fx1, fz0, fz1 - 1) };
-                case SiteFacing.East: return new[] { (fx0, fx0, fz0, fz1), (fx0 + 1, fx1, fz0, fz0), (fx0 + 1, fx1, fz1, fz1) };
-                default: return new[] { (fx1, fx1, fz0, fz1), (fx0, fx1 - 1, fz0, fz0), (fx0, fx1 - 1, fz1, fz1) };
-            }
+                LocalRect(facing, fx0, fz0, fw, fd, 0, w - 1, 0, back - 1),
+                LocalRect(facing, fx0, fz0, fw, fd, 0, wing - 1, back, d - 1),
+                LocalRect(facing, fx0, fz0, fw, fd, w - wing, w - 1, back, d - 1),
+            };
         }
 
         static ForestProp RectProp(ForestPropKind kind, (int X0, int X1, int Z0, int Z1) r, float turn) => new ForestProp
@@ -383,13 +393,13 @@ namespace AdventurersGuild.Core
                 outcrop = p;
                 facing = SiteCatalog.TurnToFacing(p.Turn);
                 SiteCatalog.PropBounds(p, out int minX, out int maxX, out int minZ, out int maxZ);
-                int hd = WolfDenTuning.Depth - 1;
+                int hd = WolfDenTuning.HollowDepth, a0 = WolfDenTuning.WingWidth, a1 = a0 + WolfDenTuning.HollowWidth - 1;
                 switch (facing)
                 {
-                    case SiteFacing.North: hollow = (minX + 1, maxX - 1, maxZ + 1, maxZ + hd); break;
-                    case SiteFacing.South: hollow = (minX + 1, maxX - 1, minZ - hd, minZ - 1); break;
-                    case SiteFacing.East: hollow = (maxX + 1, maxX + hd, minZ + 1, maxZ - 1); break;
-                    default: hollow = (minX - hd, minX - 1, minZ + 1, maxZ - 1); break;
+                    case SiteFacing.North: hollow = (minX + a0, minX + a1, maxZ + 1, maxZ + hd); break;
+                    case SiteFacing.South: hollow = (minX + a0, minX + a1, minZ - hd, minZ - 1); break;
+                    case SiteFacing.East: hollow = (maxX + 1, maxX + hd, minZ + a0, minZ + a1); break;
+                    default: hollow = (minX - hd, minX - 1, minZ + a0, minZ + a1); break;
                 }
                 return true;
             }

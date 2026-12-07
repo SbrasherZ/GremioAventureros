@@ -153,8 +153,7 @@ namespace AdventurersGuild.Core.Tests
             var outcrop = FindDenOutcrop(map, den);
             Assert.IsTrue(WolfDens.TryGetDen(map, out var found, out _, out var hollow), $"{ctx}: TryGetDen must find the den");
             Assert.AreSame(outcrop, found, ctx);
-            Assert.AreEqual(WolfDenTuning.Width - 2, Math.Min(hollow.X1 - hollow.X0, hollow.Z1 - hollow.Z0) + 1, $"{ctx}: hollow width");
-            Assert.AreEqual(WolfDenTuning.Depth - 1, Math.Max(hollow.X1 - hollow.X0, hollow.Z1 - hollow.Z0) + 1, $"{ctx}: hollow depth");
+            Assert.AreEqual(WolfDenTuning.HollowWidth * WolfDenTuning.HollowDepth, (hollow.X1 - hollow.X0 + 1) * (hollow.Z1 - hollow.Z0 + 1), $"{ctx}: hollow size");
             Assert.That(den.X, Is.InRange(hollow.X0, hollow.X1), $"{ctx}: the pack sleeps inside the hollow");
             Assert.That(den.Z, Is.InRange(hollow.Z0, hollow.Z1), $"{ctx}: the pack sleeps inside the hollow");
             GetShellBounds(map, outcrop, out int fMinX, out int fMaxX, out int fMinZ, out int fMaxZ);
@@ -251,16 +250,17 @@ namespace AdventurersGuild.Core.Tests
         static void GetApronBounds(ForestMap map, ForestProp outcrop, out int minX, out int maxX, out int minZ, out int maxZ)
         {
             GetShellBounds(map, outcrop, out int fMinX, out int fMaxX, out int fMinZ, out int fMaxZ);
+            int half = (WolfDenTuning.ApronWidth - 1) / 2, cx = (fMinX + fMaxX) / 2, cz = (fMinZ + fMaxZ) / 2;
             switch (SiteCatalog.TurnToFacing(outcrop.Turn))
             {
                 case SiteFacing.North:
-                    minX = fMinX; maxX = fMaxX; minZ = fMaxZ + 1; maxZ = fMaxZ + WolfDenTuning.ApronDepth; break;
+                    minX = cx - half; maxX = cx + half; minZ = fMaxZ + 1; maxZ = fMaxZ + WolfDenTuning.ApronDepth; break;
                 case SiteFacing.South:
-                    minX = fMinX; maxX = fMaxX; minZ = fMinZ - WolfDenTuning.ApronDepth; maxZ = fMinZ - 1; break;
+                    minX = cx - half; maxX = cx + half; minZ = fMinZ - WolfDenTuning.ApronDepth; maxZ = fMinZ - 1; break;
                 case SiteFacing.East:
-                    minX = fMaxX + 1; maxX = fMaxX + WolfDenTuning.ApronDepth; minZ = fMinZ; maxZ = fMaxZ; break;
+                    minX = fMaxX + 1; maxX = fMaxX + WolfDenTuning.ApronDepth; minZ = cz - half; maxZ = cz + half; break;
                 default:
-                    minX = fMinX - WolfDenTuning.ApronDepth; maxX = fMinX - 1; minZ = fMinZ; maxZ = fMaxZ; break;
+                    minX = fMinX - WolfDenTuning.ApronDepth; maxX = fMinX - 1; minZ = cz - half; maxZ = cz + half; break;
             }
         }
 

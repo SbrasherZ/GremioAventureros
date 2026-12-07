@@ -815,7 +815,7 @@ public class WildlifeOutingTests
         var (mx, mz) = cave.CellToWorld((hollow.X0 + hollow.X1) / 2, (hollow.Z0 + hollow.Z1) / 2);
         var mid = Arena.OnGround(new Vector3(mx, 0f, mz));
         var right = Vector3.Cross(Vector3.up, outward);
-        CaptureCameraToLog("guarida_lobos_fuera", mid + outward * 7.5f + right * 2.5f + Vector3.up * 2.2f, mid + Vector3.up * 1f, 55f);
+        CaptureCameraToLog("guarida_lobos_fuera", mid + outward * 13f + right * 6f + Vector3.up * 3f, mid + Vector3.up * 1.6f, 55f);
         foreach (var e in Arena.Enemies) if (e && e.Spec.Species == Species.Wolf) e.gameObject.SetActive(false); // an empty hollow to walk into
 
         Player.PlaceAt(mid + outward * 4.5f, outcrop.Turn + 180f);
