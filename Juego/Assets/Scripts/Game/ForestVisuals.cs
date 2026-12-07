@@ -454,7 +454,7 @@ public static class ForestGameTuning
     public static readonly Color TentClothColorB = new Color(0.52f, 0.48f, 0.34f);
     public static readonly Color HideClothColor = new Color(0.46f, 0.34f, 0.22f);
     public static readonly Color BoneColor = new Color(0.84f, 0.80f, 0.70f);
-    public static readonly Color CaveDarkColor = new Color(0.05f, 0.05f, 0.06f);
+    public static readonly Color CaveDarkColor = new Color(0.012f, 0.012f, 0.015f);
     public static readonly Color EmberColor = new Color(0.88f, 0.30f, 0.06f);
     public static readonly Color EmberEmissionColor = new Color(0.95f, 0.32f, 0.05f);
     public static readonly Color FlameColor = new Color(1.00f, 0.68f, 0.14f);
@@ -1183,7 +1183,7 @@ public static class ForestVisuals
             TentClothB = MaterialFor(ForestGameTuning.TentClothColorB, 0f, Color.black, false, Furniture.Burlap, 0.08f),
             Hide = MaterialFor(ForestGameTuning.HideClothColor, 0f, Color.black, false, Furniture.Burlap, 0.12f),
             Bone = Scan(ForestGameTuning.BoneColor, Furniture.Plaster, 0.28f),
-            CaveDark = Scan(ForestGameTuning.CaveDarkColor, Furniture.Rock, 0.02f),
+            CaveDark = MaterialFor(ForestGameTuning.CaveDarkColor, 0f, Color.black, false, null, 0f), // a void: no rock grain, or it reads as a wall
             Ember = MaterialFor(ForestGameTuning.EmberColor, 0f, ForestGameTuning.EmberEmissionColor, false, null, 0.10f),
             Flame = MaterialFor(ForestGameTuning.FlameColor, 0f, ForestGameTuning.FlameEmissionColor, false, null, 0.10f),
             GraveEarth = Scan(ForestGameTuning.GraveEarthColor, Furniture.Dirt, 0.06f),

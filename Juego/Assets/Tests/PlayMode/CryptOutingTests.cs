@@ -6,6 +6,7 @@ using AdventurersGuild.Core;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.TestTools;
 using Object = UnityEngine.Object;
 using Random = UnityEngine.Random;
@@ -349,5 +350,24 @@ public class CryptOutingTests
         }
 
         Assert.IsTrue(Arena.ExitCryptForTest(), "second ascent succeeds");
+    }
+
+    // The doorway is a dark opening: walking into it goes down, with no need to find the E key.
+    [UnityTest]
+    public IEnumerator WalkingIntoTheMausoleumDoorwayDescends()
+    {
+        yield return BootForestTestOuting(FindOldCryptForestSeed(requireSecretCrypt: false));
+        Assert.IsTrue(Arena.HasForestCryptEntrance, "mausoleum crypt entrance detected");
+        foreach (var e in Arena.Enemies) if (e) e.Passive = true;
+        Player.GodMode = true;
+        var mausoleum = Arena.ForestMap.Props.First(p => p.Kind == ForestPropKind.Mausoleum);
+        var outward = Quaternion.Euler(0f, mausoleum.Turn, 0f) * Vector3.forward;
+        Player.PlaceAt(Arena.ForestMausoleumDoorWorld + outward * 1.6f, mausoleum.Turn + 180f); // between altar and door
+        yield return null;
+        InputSystem.QueueStateEvent(Keys, new KeyboardState(Key.W));
+        float until = Time.time + 5f;
+        while (!Arena.InCrypt && Time.time < until) yield return null;
+        InputSystem.QueueStateEvent(Keys, new KeyboardState());
+        Assert.IsTrue(Arena.InCrypt, "walking into the doorway descends into the crypt");
     }
 }

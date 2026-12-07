@@ -16,6 +16,8 @@ public static class CryptGameTuning
     public const int TestCryptSeedStep = 7919;
     public const float StartBannerSeconds = 4f;
     public const float MausoleumInteractRange = 2.6f;
+    public const float MausoleumWalkInRange = 0.75f; // standing on the door cell, pressed against the doorway
+    public const float MausoleumWalkInAngle = 50f;   // degrees off facing straight in
     public const float StairsInteractRange = 2.6f;
     public const float CryptFadeOutSeconds = 0.25f;
     public const float CryptFadeInSeconds = 0.25f;

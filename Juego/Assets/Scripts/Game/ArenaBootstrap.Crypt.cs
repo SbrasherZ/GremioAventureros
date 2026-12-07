@@ -204,6 +204,11 @@ public sealed partial class ArenaBootstrap
         return FlatDistance(Player.transform.position, forestMausoleumDoorWorld) <= CryptGameTuning.MausoleumInteractRange;
     }
 
+    // The doorway reads as an opening, so walking into it goes down as E does.
+    bool WalkingIntoCryptDoor() =>
+        FlatDistance(Player.transform.position, forestMausoleumDoorWorld) <= CryptGameTuning.MausoleumWalkInRange
+        && Mathf.Abs(Mathf.DeltaAngle(Player.Yaw, forestMausoleumOutwardYaw + 180f)) <= CryptGameTuning.MausoleumWalkInAngle;
+
     bool CanAscendCryptStairs()
     {
         if (!InCrypt || IsCryptFadeBlocking) return false;

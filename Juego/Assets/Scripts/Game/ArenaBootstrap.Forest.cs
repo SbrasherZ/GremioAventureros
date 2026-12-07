@@ -834,7 +834,7 @@ public sealed partial class ArenaBootstrap
         if (CanEnterForestCrypt())
         {
             CancelForestFelling();
-            if (!pickupNeedsRelease && !fellNeedsRelease && !siteNeedsRelease && k.eKey.wasPressedThisFrame)
+            if (!pickupNeedsRelease && !fellNeedsRelease && !siteNeedsRelease && (k.eKey.wasPressedThisFrame || WalkingIntoCryptDoor()))
                 BeginEnterCryptFromForest();
             return;
         }

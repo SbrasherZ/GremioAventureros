@@ -1,4 +1,5 @@
-"""Synthesises the water sounds no downloaded pack has: a river loop, small splashes and a fishing reel's ratchet.
+"""Synthesises the water sounds no downloaded pack has: small splashes and a fishing reel's ratchet.
+The river loop is a recording now (sonido_armar.py, amb_river); river() stays as a fallback.
 
 Procedural (filtered noise plus resonant bubbles), so no licence to track. Writes Ogg Vorbis into Resources/Sonido/
 with the same names GameAudio expects (<key>_<n>.ogg). Run from the repository root:
@@ -128,7 +129,6 @@ def write(folder, key, i, x):
 
 
 if __name__ == "__main__":
-    write("ambiente", "amb_river", 1, river())
     for i, size in enumerate((0.2, 0.5, 0.9), 1):
         write("mundo", "splash", i, splash(size))
     write("mundo", "reel", 1, reel(0.7, 22))

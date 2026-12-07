@@ -1,10 +1,10 @@
-"""Builds the game's sound set from the downloaded CC0 packs.
+"""Builds the game's sound set from the downloaded packs (CC0, plus CC-BY ones credited in Terceros/LEEME.md).
 
 Reads herramientas/blender/descargas/sonido/<pack>/ (originals, outside git; see Juego/Assets/Terceros/LEEME.md) and writes
 Ogg Vorbis files named <key>_<n>.ogg under Resources/Sonido/. Effects go mono, trimmed and peak-normalised; music and
 ambience stay stereo and are levelled by RMS. Run from the repository root:
 
-    uv run --no-project --with soundfile --with numpy --with scipy python -I herramientas/sonido_armar.py [out_dir]
+    uv run --no-project --with soundfile --with numpy --with scipy python -I herramientas/sonido_armar.py [out_dir [key ...]]
 
 out_dir defaults to the staging copy (herramientas/blender/descargas/sonido_staging/Juego/Assets/Resources/Sonido).
 """
@@ -52,6 +52,7 @@ M = {
     "amb_wind":   ("ambiente", "loop", ["bashar3a_wind/wind background noise 2.wav"], {}),
     "amb_birds":  ("ambiente", "loop", ["isaiah658_birds/birds-isaiah658_0.ogg"], {}),
     "amb_cave":   ("ambiente", "loop", ["qubodup_dripping/atmosbasement.mp3_.flac"], {}),
+    "amb_river":  ("ambiente", "loop", ["kurt_stream/stream-waterfall/stream1.ogg"], {}),  # CC-BY 3.0, credited
     # ---- combat: swings ----
     "swing":        ("combate", "sfx", ["artisticdude_swishes/**/swish-%d.wav" % i for i in (3, 4, 7, 8, 9)], {}),
     "swing_sword":  ("combate", "sfx", ["starninjas_swords/**/sword.%d.ogg" % i for i in (3, 4, 6, 7)], {}),
@@ -204,7 +205,10 @@ def write(path, x):
 
 def build():
     total, missing = 0, []
+    only = sys.argv[2:]  # optional keys: rebuild just these
     for key, (folder, kind, globs, opt) in M.items():
+        if only and key not in only:
+            continue
         files = []
         for g in globs:
             hit = sorted(glob.glob(os.path.join(SRC, g), recursive=True))
