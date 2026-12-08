@@ -62,14 +62,14 @@ namespace AdventurersGuild.Core
         public const int BasePatrol1MinZ = 28, BasePatrol1MaxZ = 33, BasePatrol1RiverMaxZ = 29, BasePatrol2MinZ = 60, BasePatrol2MaxZ = 65, BasePatrol2RiverMaxZ = 62;
         public const int SideClearingRadius = 5, SideClearingPoiRadius = 7, SideClearingPoiPad = 2, SideClearingTrialCount = 6, SideClearingFallbackStep = 2;
         public const int SideClearingCoverPad = 1, SideClearingPathPad = 2, SideClearingSpotPad = 2;
-        public const int SideOffsetMin = 18, SideOffsetMax = 24, BaseSideMinMargin = 14, BaseSideMinZ = 27;
+        public const int SideOffsetMin = 18, SideOffsetMax = 24;
         public const float ClearingNoiseA1 = 0.09f, ClearingNoiseA2 = 0.05f, ClearingNoiseA3 = 0.02f;
         public const float TrailRadius = 1.15f, PathRadius = 1.45f, CurveStep = 0.5f;
         public const float TrailWobbleMin = 3f, TrailWobbleMax = 10f, TrailWobbleRatio = 0.16f, TrailRippleRatio = 0.06f;
         public const int MinCampPathDistance = 14, PathCampClearance = 17, BasePathStartStraight = 9;
         public const int BasePathSideMargin = 14, PathSideOffset = 22, BasePathBandNear = 34, BasePathBandFar = 66;
         public const int BasePathCrossingMinX = 10, PathCrossingFlatPad = 2, PathCrossingBlendMargin = 5, PathCrossingCampPad = 2, PathCrossingCampCheckPad = 4;
-        public const int BaseRiverMinZ = 35, BaseRiverMaxZ = 65, BaseRiverBaseMinZ = 45, BaseRiverBaseMaxZ = 47, RiverSouthHalf = 2, RiverMinNorthHalf = 1, RiverMaxNorthHalf = 2;
+        public const int BaseRiverBaseMinZ = 45, BaseRiverBaseMaxZ = 47, RiverSouthHalf = 2, RiverMinNorthHalf = 1, RiverMaxNorthHalf = 2;
         public const float RiverWaveAmp = 2.4f, RiverWaveFreq = 0.09f;
         public const int BaseStreamAloneMinZ = 46, BaseStreamAloneMaxZ = 54, BaseStreamWithRiverMinZ = 71, BaseStreamWithRiverMaxZ = 72, StreamSouthHalf = 0, StreamNorthHalf = 1;
         public const float StreamWaveAmp = 2.2f, StreamTightWaveAmp = 0.6f, StreamWaveFreq = 0.10f;
@@ -81,7 +81,6 @@ namespace AdventurersGuild.Core
         public const int BankGrassStep = 3, BaseBankMinX = 10, BaseBankMaxX = 90, BankAnchorSpan = 24;
         public const double BankOuterChance = 0.72;
         public const int FarmFieldWidth = 14, FarmFieldHeight = 10, FarmHouseWidth = 6, FarmHouseHeight = 5, FarmGapWidth = 3, FarmClearingOffset = 9, BaseFarmBaseZ = 5, BaseFarmMaxZ = 25, FarmEntranceGap = 8, BaseFarmZJitterMax = 2, FarmHouseGap = 2, FencePostStep = 2;
-        public const float HouseTurnWest = 90f, HouseTurnEast = 270f;
         public const float MinWalkableShare = 0.20f, MaxWalkableShare = 0.65f, TargetMinWalkableShare = 0.22f, TargetMaxWalkableShare = 0.28f;
         public const int GladeMinRadius = 3, GladeMaxRadius = 5, GladeWaterMargin = 2, GladeSideMargin = 11, GladeFarmPad = 4;
         public const int GladeOffset = 2, GladeSpacingPass0 = 9, GladeSpacingPass1 = 6, GladeSpacingPass2 = 4, GladeMaxPasses = 3;
@@ -187,8 +186,6 @@ namespace AdventurersGuild.Core
         public static int Patrol2MinZ => ScaleZ(BasePatrol2MinZ, Height);
         public static int Patrol2MaxZ => ScaleZ(BasePatrol2MaxZ, Height);
         public static int Patrol2RiverMaxZ => ScaleZ(BasePatrol2RiverMaxZ, Height);
-        public static int SideMinMargin => ScaleX(BaseSideMinMargin, Width);
-        public static int SideMinZ => ScaleZ(BaseSideMinZ, Height);
         public static int PathStartStraight => ScaleZ(BasePathStartStraight, Height);
         public static int PathSideMargin => ScaleX(BasePathSideMargin, Width);
         public static int PathMidSplit => Width / 2;
@@ -196,8 +193,6 @@ namespace AdventurersGuild.Core
         public static int PathBandFar => ScaleX(BasePathBandFar, Width);
         public static int PathCrossingMinX => ScaleX(BasePathCrossingMinX, Width);
         public static int PathCrossingMaxX => Width - 1 - ScaleX(BasePathCrossingMinX, Width);
-        public static int RiverMinZ => ScaleZ(BaseRiverMinZ, Height);
-        public static int RiverMaxZ => ScaleZ(BaseRiverMaxZ, Height);
         public static int RiverBaseMinZ => ScaleZ(BaseRiverBaseMinZ, Height);
         public static int RiverBaseMaxZ => ScaleZ(BaseRiverBaseMaxZ, Height);
         public static int StreamAloneMinZ => ScaleZ(BaseStreamAloneMinZ, Height);
@@ -289,7 +284,16 @@ namespace AdventurersGuild.Core
             Generate(provides, seed, null, null, null);
 
         public static ForestMap Generate(IReadOnlyList<string> provides, int seed, FarmSiteKind? farmSiteOverride,
-            LairSiteKind? lairSiteOverride = null, ClearingSiteKind? clearingSiteOverride = null)
+            LairSiteKind? lairSiteOverride = null, ClearingSiteKind? clearingSiteOverride = null) =>
+            Generate(provides, seed, out _, out _, farmSiteOverride, lairSiteOverride, clearingSiteOverride);
+
+        /// <summary>
+        /// Generates a forest map and reports whether validation passed and how many attempts were used;
+        /// when no attempt validates, the last attempt is returned with valid = false.
+        /// </summary>
+        public static ForestMap Generate(IReadOnlyList<string> provides, int seed, out bool valid, out int attempts,
+            FarmSiteKind? farmSiteOverride = null, LairSiteKind? lairSiteOverride = null,
+            ClearingSiteKind? clearingSiteOverride = null)
         {
             var tags = ParseTags(provides);
             var (w, h) = SizeOverride ?? SizeFor(seed);
@@ -297,10 +301,13 @@ namespace AdventurersGuild.Core
             try
             {
                 ForestMap last = null;
+                valid = false;
+                attempts = 0;
                 for (int attempt = 0; attempt < ForestTuning.MaxAttempts; attempt++)
                 {
+                    attempts = attempt + 1;
                     last = BuildOnce(tags, seed, unchecked(seed + attempt * ForestTuning.RetrySeedStep),
-                        farmSiteOverride, lairSiteOverride, clearingSiteOverride, out bool valid);
+                        farmSiteOverride, lairSiteOverride, clearingSiteOverride, out valid);
                     if (valid) return last;
                 }
                 return last;

@@ -298,7 +298,7 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void SaveRoundTripReturnsReservedMissionToBoardWithoutVersionBump()
         {
-            Assert.AreEqual(76, SaveFormat.Version); // 76: letters and Boss custom errands
+            Assert.AreEqual(77, SaveFormat.Version); // 77: the blessing and the counters since dawn
             var g = new Guild { Day = 2, DayTime = Guild.HourSeconds * 4 };
             var onBoard = g.Job(Rank.F, "En tablón");
             onBoard.PostedDay = 2;

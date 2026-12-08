@@ -160,6 +160,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         PruneCaveStaticCaches();
         ProceduralMesh.PruneDead();
         CombatFx.PruneDead();
+        FurnitureStyle.ForgetAllBut(YardSeed);
         if (Camera.main) Destroy(Camera.main.gameObject);
         bool forestOuting = IsForestOuting(Outing.Current);
         bool cryptOuting = HasPendingCryptTest;
@@ -241,7 +242,8 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
                             OpenChest();
                         else if (CurrentRoom.Kind == DungeonRoomKind.Core)
                         {
-                            if (k.eKey.isPressed && PlayerNearProp())
+                            // Like mining: a blow, a stagger, an attack or a cast breaks the hold.
+                            if (k.eKey.isPressed && PlayerNearProp() && Player.Current == ArenaPlayer.Action.Idle && Player.Cast == null)
                             {
                                 coreHoldTime += Time.deltaTime;
                                 if (coreHoldTime >= OutingTuning.CoreTakeSeconds) TakeCore();

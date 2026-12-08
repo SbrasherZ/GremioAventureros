@@ -154,7 +154,7 @@ public partial class GuildBootstrap
     void LoadSaveSlot(int slot)
     {
         if (showMainMenu && slot == CurrentSaveSlot && loadedFromSave) { CloseMainMenuAndResume(); return; } // already the one loaded
-        if (GameInPlay) Save(); // the game left behind stays in its own slot
+        if (GameInPlay && slot != CurrentSaveSlot) Save(); // the game left behind stays in its own slot; reloading the one in play rolls back to its last save
         UseSaveSlot(slot);
         Time.timeScale = 1f;
         Paused = false;

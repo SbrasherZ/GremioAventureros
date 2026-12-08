@@ -34,15 +34,32 @@ namespace AdventurersGuild.Core
         public static IReadOnlyList<(string Id, int Target)> Maturity(bool female) =>
             female ? FemaleMaturityTargets : MaleMaturityTargets;
 
-        // Moving the maturity bar shifts each preset bar by the preset's pull times the step, so hand edits made before survive.
-        public static void MoveMaturity(CharacterLook look, int to, bool female)
+        // Each preset bar's value at maturity 0 and the value last written, kept by a creator while the age bar is dragged.
+        // A bar that no longer holds the written value was edited by hand, so its base is taken again from it.
+        public sealed class MaturityMemory
+        {
+            internal readonly Dictionary<string, (int Base, int Written)> Bars =
+                new Dictionary<string, (int Base, int Written)>(StringComparer.Ordinal);
+        }
+
+        // Moving the maturity bar sets each preset bar to its base plus the preset's pull times the maturity, so hand
+        // edits survive; with a memory, one-unit drags add up exactly and a clamped bar returns to its base.
+        public static void MoveMaturity(CharacterLook look, int to, bool female, MaturityMemory memory = null)
         {
             to = Math.Clamp(to, 0, MaturityMax);
             int from = Math.Clamp(look.Get(MaturityId, 0), 0, MaturityMax);
             foreach (var (id, target) in Maturity(female))
             {
-                float shift = (target - BarBase) * (to - from) / (float)MaturityMax;
-                look.Set(id, Math.Clamp((int)Math.Round(look.Get(id, BarBase) + shift), BarMin, BarMax));
+                int pull = target - BarBase;
+                int current = look.Get(id, BarBase);
+                int baseValue;
+                if (memory != null && memory.Bars.TryGetValue(id, out var kept) && kept.Written == current)
+                    baseValue = kept.Base;
+                else
+                    baseValue = (int)Math.Round(current - pull * from / (float)MaturityMax);
+                int value = Math.Clamp((int)Math.Round(baseValue + pull * to / (float)MaturityMax), BarMin, BarMax);
+                look.Set(id, value);
+                if (memory != null) memory.Bars[id] = (baseValue, value);
             }
             look.Set(MaturityId, to);
         }

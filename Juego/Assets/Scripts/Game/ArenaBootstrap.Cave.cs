@@ -482,20 +482,18 @@ public sealed partial class ArenaBootstrap
         LastCaveBuildSeconds = (float)sw.Elapsed.TotalSeconds;
     }
 
+    // Called every frame (whatever else touched the lighting is put back), so each setting is written only when it differs.
     static void ApplyCaveLighting()
     {
-        RenderSettings.ambientMode = AmbientMode.Flat;
-        if (CaveFullyLitForTest)
-        {
-            RenderSettings.fog = false;
-            RenderSettings.ambientLight = CaveTuningGame.TemporaryAmbientColor;
-            return;
-        }
-        RenderSettings.fog = true;
-        RenderSettings.fogMode = FogMode.ExponentialSquared;
-        RenderSettings.fogColor = CaveTuningGame.CaveFogColor;
-        RenderSettings.fogDensity = CaveTuningGame.CaveFogDensity;
-        RenderSettings.ambientLight = CaveTuningGame.CaveDarkAmbient;
+        if (RenderSettings.ambientMode != AmbientMode.Flat) RenderSettings.ambientMode = AmbientMode.Flat;
+        bool lit = CaveFullyLitForTest;
+        if (RenderSettings.fog == lit) RenderSettings.fog = !lit;
+        var ambient = lit ? CaveTuningGame.TemporaryAmbientColor : CaveTuningGame.CaveDarkAmbient;
+        if (RenderSettings.ambientLight != ambient) RenderSettings.ambientLight = ambient;
+        if (lit) return;
+        if (RenderSettings.fogMode != FogMode.ExponentialSquared) RenderSettings.fogMode = FogMode.ExponentialSquared;
+        if (RenderSettings.fogColor != CaveTuningGame.CaveFogColor) RenderSettings.fogColor = CaveTuningGame.CaveFogColor;
+        if (RenderSettings.fogDensity != CaveTuningGame.CaveFogDensity) RenderSettings.fogDensity = CaveTuningGame.CaveFogDensity;
     }
 
     static readonly string[] BiomeMeshPrefixes = { "Suelo", "Hongos", "Cristal", "Musgo", "Escombros", "SueloParche" };
@@ -1490,7 +1488,8 @@ public sealed partial class ArenaBootstrap
                     OpenCaveChest(near);
                 else if (near.Room.Kind == DungeonRoomKind.Core)
                 {
-                    if (k.eKey.isPressed)
+                    // Like mining: a blow, a stagger, an attack or a cast breaks the hold.
+                    if (k.eKey.isPressed && Player.Current == ArenaPlayer.Action.Idle && Player.Cast == null)
                     {
                         coreHoldTime += Time.deltaTime;
                         if (coreHoldTime >= OutingTuning.CoreTakeSeconds) TakeCaveCore(near);

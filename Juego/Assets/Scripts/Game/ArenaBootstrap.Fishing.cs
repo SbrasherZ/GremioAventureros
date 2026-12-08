@@ -173,7 +173,7 @@ public sealed partial class ArenaBootstrap
         var root = new GameObject("TierraHumeda");
         root.transform.SetParent(forestRoot.transform, false);
         root.transform.position = at;
-        foreach (var field in FindObjectsByType<GreeneryField>(FindObjectsSortMode.None)) field.ClearGroundAround(at, 0.9f);
+        foreach (var field in FindObjectsByType<GreeneryField>()) field.ClearGroundAround(at, 0.9f);
         Init();
         var earth = MaterialFor(FishingTuning.WetEarth, 0f, Color.black, false, Furniture.Dirt, 0.18f);
         var worm = MaterialFor(FishingTuning.WormPink, 0f, Color.black, false, null, 0.6f);

@@ -372,7 +372,6 @@ namespace AdventurersGuild.Core
         public const int HeightPerSpineChamber = 30;
         public const int MaxMapSide = 600;
         public const int RockMargin = 3;
-        public const int WidenStep = 16;
         public const int MouthHalfWidth = 1; // 3 cells wide at the south mouth
 
         // Layout archetype weights
@@ -386,24 +385,14 @@ namespace AdventurersGuild.Core
         // Layout geometry
         public const float SerpentSwingAngleRadians = 1.00f;   // ~57 degrees from north
         public const float SerpentSwingJitterRadians = 0.25f;
-        public const int SerpentMinEdgeGap = 10;
-        public const int SerpentMaxEdgeGap = 17;
-        public const int BranchingMinEdgeGap = 4;
-        public const int BranchingMaxEdgeGap = 8;
         public const float BranchingMaxTurnRadians = 0.95f;
         public const float BranchingMaxHeadingRadians = 1.40f;
         public const double BranchingGalleryChance = 0.85;
         public const int BranchingMinGalleryLength = 1;
         public const int BranchingMaxGalleryLength = 3;
-        public const int RingClosingMinGap = 12;
         public const float RingMinRadius = 20f;
         public const float RingInsideBossMinRadius = 38f;
-        public const float SpiralStepAngleRadians = 1.12f;     // ~64 degrees per step
-        public const float SpiralAngleJitterRadians = 0.12f;
-        public const float SpiralLapClearance = 10f;
         public const float CavernRadiusFactor = 1.6f;
-        public const int CavernMinSpineEdgeGap = 4;
-        public const int CavernMaxSpineEdgeGap = 7;
         public const int CavernMinChamberClearance = 3;
         public const int CavernTubeHalfWidth = 2;
 
@@ -447,8 +436,6 @@ namespace AdventurersGuild.Core
         public const float MaxStepTurnRadians = 0.7853982f;        // 45 degrees
         public const float MaxHeadingFromNorthRadians = 1.0471976f; // 60 degrees
         public const float BossToCoreMaxAngleRadians = 0.5235988f;  // 30 degrees
-        public const int MinSpineEdgeGap = 7;
-        public const int MaxSpineEdgeGap = 13;
         public const int MinChamberClearance = 4;
         public const int CoreExtraClearance = 8;
         public const int SideMinOffset = 6;
@@ -504,7 +491,6 @@ namespace AdventurersGuild.Core
         public const double PassageTubeWeight = 40.0;
         public const double PassageCanyonWeight = 35.0;
         public const double PassageSqueezeWeight = 10.0;
-        public const double PassageStreamWeight = 15.0;
         public const double TightTubeWeight = 15.0;
         public const double TightCanyonWeight = 45.0;
         public const double TightSqueezeWeight = 25.0;
@@ -512,7 +498,6 @@ namespace AdventurersGuild.Core
         public const double WideCanyonWeight = 35.0;
         public const double WideSqueezeWeight = 2.0;
         public const int SqueezeMaxLength = 5;
-        public const int CanyonWidth = 2;
         public const double StreamContinueChance = 0.35;
         public const double WidePassageChance = 0.15;
         public const int WidePassageMinHalfWidth = 3;
@@ -5928,6 +5913,7 @@ namespace AdventurersGuild.Core
             int h = map.Height;
             int rCeil = (int)Math.Ceiling(EffectiveFootprintRadius(core.Radius, core.Kind)) + CaveTuning.CoreSealExtraPadding;
             var toSeal = new List<(int X, int Z)>();
+            var nearPassage = DilateCellSet(bossCorePassageCells, w, h, CaveTuning.BossCorePassageSealRadius);
 
             for (int z = 0; z < h; z++)
             {
@@ -5939,7 +5925,7 @@ namespace AdventurersGuild.Core
                     if (cid == coreId || cid == bossId) continue;
 
                     bool nearCore = Math.Abs(x - core.X) <= rCeil && Math.Abs(z - core.Z) <= rCeil;
-                    if (!nearCore && !IsNearCellSet(x, z, bossCorePassageCells, w, CaveTuning.BossCorePassageSealRadius))
+                    if (!nearCore && !nearPassage[idx])
                         continue;
 
                     toSeal.Add((x, z));
@@ -5976,16 +5962,21 @@ namespace AdventurersGuild.Core
             return toSeal.Count;
         }
 
-        static bool IsNearCellSet(int x, int z, HashSet<int> cellSet, int width, int radius)
+        // Grid cells within a Chebyshev radius of any cell in the set (square dilation, clamped to the grid).
+        static bool[] DilateCellSet(HashSet<int> cellSet, int width, int height, int radius)
         {
+            var mask = new bool[width * height];
             foreach (int key in cellSet)
             {
                 int cx = key % width;
                 int cz = key / width;
-                if (Math.Abs(x - cx) <= radius && Math.Abs(z - cz) <= radius)
-                    return true;
+                int x0 = Math.Max(0, cx - radius), x1 = Math.Min(width - 1, cx + radius);
+                int z0 = Math.Max(0, cz - radius), z1 = Math.Min(height - 1, cz + radius);
+                for (int z = z0; z <= z1; z++)
+                    for (int x = x0; x <= x1; x++)
+                        mask[z * width + x] = true;
             }
-            return false;
+            return mask;
         }
 
         static bool TouchesCoreOrBossCorePassage(CaveMap map, int x, int z, int coreId, HashSet<int> bossCorePassageCells)

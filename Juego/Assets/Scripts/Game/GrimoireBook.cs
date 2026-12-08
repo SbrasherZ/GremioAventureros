@@ -19,7 +19,8 @@ public sealed class GrimoireBook : MonoBehaviour
 
     Transform pivot, rightPages, leftPages, flip;
     Renderer flipRenderer;
-    Material runeMaterial;
+    Material runeMaterial;              // own copy per book: its flash tints it
+    static Texture2D runeTexture;       // the same runes for every book, drawn once
     float openness, target, flipLeft, flipLength, flash;
     Color flashColor = RuneGlow;
 
@@ -46,7 +47,8 @@ public sealed class GrimoireBook : MonoBehaviour
         var leather = Furniture.Plain(Leather, 0f, 0.35f).Material;
         var paper = Furniture.Plain(Paper, 0f, 0.2f).Material;
         runeMaterial = new Material(paper);
-        var tex = RuneTexture();
+        if (runeTexture == null) runeTexture = RuneTexture();
+        var tex = runeTexture;
         runeMaterial.mainTexture = tex;
         if (runeMaterial.HasProperty("_BaseMap")) runeMaterial.SetTexture("_BaseMap", tex);
         Box("Tapa", transform, leather, new Vector3(0, -StackHeight - CoverThickness * 0.5f, 0), new Vector3(PageHalf * 2 + 0.02f, CoverThickness, PageDepth + 0.02f));
@@ -113,6 +115,11 @@ public sealed class GrimoireBook : MonoBehaviour
         tex.SetPixels(px);
         tex.Apply();
         return tex;
+    }
+
+    void OnDestroy()
+    {
+        if (runeMaterial != null) Destroy(runeMaterial);
     }
 
     public void SetOpen(bool on)

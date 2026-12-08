@@ -71,6 +71,20 @@ public static class GraphicsApplier
 
     public static Camera GuildCamera => guildCamera;
 
+    // The camera the player sees through. No camera is tagged MainCamera in the guild or on outings, so Camera.main is null
+    // there; the outing camera counts only while it is alive and enabled, so a stale one left by an outing is skipped.
+    // Under test the tests' own camera (Camera.main), as before.
+    public static Camera ActiveCamera
+    {
+        get
+        {
+            if (GameSettings.UnderTest) return Camera.main;
+            if (outingCamera && outingCamera.isActiveAndEnabled) return outingCamera;
+            if (guildCamera) return guildCamera;
+            return Camera.main;
+        }
+    }
+
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void ResetStatics()
     {
@@ -95,6 +109,7 @@ public static class GraphicsApplier
         runtimeChromaticAberration = null;
         guildCamera = null;
         outingCamera = null;
+        conversationFocus = 0f;
     }
 
     /// <summary>

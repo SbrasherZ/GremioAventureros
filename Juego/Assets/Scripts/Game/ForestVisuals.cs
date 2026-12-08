@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using AdventurersGuild.Core;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -1284,7 +1285,9 @@ public static class ForestVisuals
         // With the scanned ground in Resources this colour map is only the tint of the surfaces it mixes.
         bool scanned = OutdoorSurfaces.GroundReady(nav.Relief);
         var pixels = new Color32[tw * th];
-        for (int pz = 0; pz < th; pz++)
+        if (scanned) OutdoorSurfaces.Prepare(map); // its shade table built here: the rows below only read it
+        // Rows on worker threads (pure maths and reads, as in TownGround): 60-200 ms on the main thread at every forest entry.
+        Parallel.For(0, th, pz =>
         {
             float fz = cz0 + pz / (float)tpc;
             for (int px = 0; px < tw; px++)
@@ -1293,7 +1296,7 @@ public static class ForestVisuals
                 var colour = SampleGroundColor(map, charredFootprints, fx, fz, ox, oz);
                 pixels[pz * tw + px] = scanned ? OutdoorSurfaces.Shaded(map, colour, fx, fz) : colour;
             }
-        }
+        });
         var tex = new Texture2D(tw, th, TextureFormat.RGBA32, true)
         {
             name = $"SueloTex_{cx0}_{cz0}",

@@ -85,7 +85,7 @@ namespace AdventurersGuild.Core.Tests
                     Object.DestroyImmediate(again);
                     Object.DestroyImmediate(model);
                 }
-            foreach (var fitting in Object.FindObjectsByType<Transform>(FindObjectsSortMode.None))
+            foreach (var fitting in Object.FindObjectsByType<Transform>())
                 if (fitting && fitting.name == "Funda") Object.DestroyImmediate(fitting.gameObject);
         }
 

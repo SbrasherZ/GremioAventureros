@@ -298,7 +298,8 @@ public partial class GuildBootstrap
         UiTheme.FitLabel(Currency.Format(row.Reward), contractsRowStyle, rewardW, tearH);
         UiTheme.FitLabel(timing, contractsRowStyle, timingW, tearH);
         bool prevEnabled = GUI.enabled;
-        bool canTake = mission != null && (AdventurerMode ? PlayerCannotTake(mission) == null : AvailableOutingMissions().Contains(mission));
+        string cannotTake = mission != null && AdventurerMode ? PlayerCannotTake(mission) : null;
+        bool canTake = mission != null && (AdventurerMode ? cannotTake == null : AvailableOutingMissions().Contains(mission));
         GUI.enabled = canTake;
         if (UiTheme.FitButton("Tomar", UiTheme.NoteButton, tearW, tearH) && canTake)
             contractTaken = mission;
@@ -319,6 +320,13 @@ public partial class GuildBootstrap
                 pendingHoverBoardMission = mission;
             else if (Event.current.type == EventType.MouseDown && Event.current.button == 0 && rowRect.Contains(Event.current.mousePosition))
                 selectedBoardMission = mission;
+        }
+        if (cannotTake != null) // the adventurer sees why «Tomar» is off, under the button
+        {
+            GUILayout.BeginHorizontal();
+            GUILayout.FlexibleSpace();
+            GUILayout.Label(cannotTake, contractsHintStyle);
+            GUILayout.EndHorizontal();
         }
         return tear;
     }

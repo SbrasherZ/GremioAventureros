@@ -158,6 +158,7 @@ namespace AdventurersGuild.Core
             look.Set(RotLookIds[slot], Math.Clamp(mark.Rot, RotMin, RotMax));
             look.Set(ColorLookIds[slot], mark.Color);
             look.Set(MirrorLookIds[slot], mark.Mirror);
+            look.Values?.Remove(DayLookIds[slot]); // a stamp left by an earlier bruise in this slot would fade the new one early
             return true;
         }
 

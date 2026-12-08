@@ -16,7 +16,6 @@ namespace AdventurersGuild.Core
         public const int ArrivalBread = 2; // loaves a newcomer brings
         public const int BuyBelow = 2; // restock bread when carrying fewer than this
         public const double StarvingPower = 0.8;
-        public const Rarity BreadRarity = Rarity.Common, WaterRarity = Rarity.Common;
         public const double SocialPerHour = 5;
         public const double ChatBelow = 60, ChatRestores = 50;
         public const double ChatMinSeconds = 10, ChatMaxSeconds = 15;
@@ -194,6 +193,7 @@ namespace AdventurersGuild.Core
 
             void Buy(Adventurer seller, int available, int price, Action<int> take)
             {
+                if (price <= 0) return; // a free or broken price would divide by zero
                 int count = Math.Min(NeedsTuning.CarryBread - buyer.Bread, Math.Min(available, Math.Max(0, buyer.Copper) / price));
                 if (count <= 0) return;
                 int cost = count * price;

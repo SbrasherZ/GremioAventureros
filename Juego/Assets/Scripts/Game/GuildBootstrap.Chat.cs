@@ -133,12 +133,16 @@ public partial class GuildBootstrap
         ChatSource = new SimulatedChat();
     }
 
+    const int ChatMessagesPerFrame = 20; // the rest stay queued (TwitchChat.MaxQueuedMessages) for the next frames
+
     void UpdateChat()
     {
         var keys = Keyboard.current;
         if (keys != null && keys.f4Key.wasPressedThisFrame) showCommandGuide = !showCommandGuide;
         if (ChatSource == null) return;
-        while (ChatSource.TryRead(out var message)) OnChat(message.userId, message.userName, message.text);
+        // A chat burst (raid, spam) is spread over frames: each command can save the game.
+        for (int n = 0; n < ChatMessagesPerFrame && ChatSource.TryRead(out var message); n++)
+            OnChat(message.userId, message.userName, message.text);
         SummonPending();
     }
 
@@ -677,12 +681,14 @@ public partial class GuildBootstrap
 
     bool ChatPanelOpen(Keyboard keyboard)
     {
-        if (keyboard.f2Key.wasPressedThisFrame && ChatSource is SimulatedChat)
+        bool toggle = keyboard.f2Key.wasPressedThisFrame && ChatSource is SimulatedChat && (chatOpen || (!OtherGuildMenuOpen && !showFaceGestures));
+        if (toggle || (chatOpen && keyboard.escapeKey.wasPressedThisFrame))
         {
             chatOpen = !chatOpen;
             focusChat = chatOpen;
             confirmingNewGame = false;
-            Cursor.lockState = chatOpen ? CursorLockMode.None : CursorLockMode.Locked;
+            Cursor.lockState = chatOpen || OtherGuildMenuOpen || showFaceGestures ? CursorLockMode.None : CursorLockMode.Locked;
+            if (!chatOpen) return true; // the Esc that closed the chat does not also open the pause menu
         }
         return chatOpen;
     }

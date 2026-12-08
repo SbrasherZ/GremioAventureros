@@ -222,6 +222,8 @@ public sealed partial class HumanBody : MonoBehaviour
     {
         public SkinnedMeshRenderer Renderer;
         public int[] ShapeMap;
+        public float[] Sent;    // the weights last copied to Renderer (SyncStockingRingBlendShapes), for SentMap's ring
+        public int[] SentMap;
         public int TopMm = int.MinValue;
         public StockingBand Band;
         public int Parts; // RingPartsOf
@@ -291,7 +293,6 @@ public sealed partial class HumanBody : MonoBehaviour
     public const float LacingPitch = 0.028f; // one cord crossing every 2.8 cm (m)
     static readonly Color DefaultStrapColor = new Color(0.36f, 0.22f, 0.12f, 1f); // brown leather
     static readonly Color DefaultGoldColor = new Color(0.95f, 0.76f, 0.30f, 1f);
-    static readonly Color DefaultSteelColor = new Color(0.70f, 0.72f, 0.76f, 1f);
     const float StockingNoWelt = 10f; // welt start past any leg position: no reinforced knit
     const float TightsLegTop = 10f; // tights paint the whole leg zone
     const float ShaderPatternFishnet = 3f; // AnimeToon _StockingPattern value for both fishnets
@@ -338,6 +339,10 @@ public sealed partial class HumanBody : MonoBehaviour
     }
 
     static readonly Dictionary<bool, Material[]> SharedBaseMaterials = new Dictionary<bool, Material[]>();
+    // Loaded once per folder / path: every NPC's hair and accessories asked Resources (and parsed the spring JSON) again.
+    static readonly Dictionary<string, Texture2D[]> SharedFolderTextures = new Dictionary<string, Texture2D[]>();
+    static readonly Dictionary<string, HairSpringConfig> SharedSpringConfigs = new Dictionary<string, HairSpringConfig>();
+    static Shader sharedToonShader;
     static readonly Dictionary<bool, Mesh> SharedPaintedMeshes = new Dictionary<bool, Mesh>();
     static readonly Dictionary<bool, LegMetrics> SharedLegMetrics = new Dictionary<bool, LegMetrics>();
     static readonly Dictionary<(bool female, int topMm, StockingBand band, int parts, int side), Mesh> SharedStockingRingMeshes =
@@ -375,6 +380,10 @@ public sealed partial class HumanBody : MonoBehaviour
     readonly List<Transform> accessoryBoneRoots = new List<Transform>();
     readonly List<string> accessories = new List<string>();
     readonly List<string> pendingAccessories = new List<string>();
+    readonly List<string> requestedAccessories = new List<string>(); // as asked: a hair they do not fit hides them, the next brings them back
+    HairToneLook requestedHairTone; // Apply runs before SetHair in game: the new hair takes it when it comes
+    // What the hair spring was last fitted to by Apply (zone lengths, lean, bust, height) and its change count then.
+    (SkinnedMeshRenderer hair, float bangs, float sides, float back, float locks, float sideLean, float bangsLean, float bust, float height, int changes) lastHairFit;
     System.Collections.ObjectModel.ReadOnlyCollection<string> readonlyAccessories;
     string hairStyle = string.Empty;
     Color hairTint = Color.white;
@@ -392,6 +401,9 @@ public sealed partial class HumanBody : MonoBehaviour
     bool stockingOn;
     float stockingTopLegPos;
     float lastStockingDent = -1f;
+    bool driveSent;                       // UpdateStockingDrive's last values, so a still pose sets nothing
+    Vector4 lastDriveL, lastDriveR;
+    int driveSentMaterials;
     int thighsThickIndex = -1;
     int weightHeavyIndex = -1;
     readonly StockingRingSlot[] stockingRings = { new StockingRingSlot(), new StockingRingSlot() }; // [0] both legs or the left, [1] the right
@@ -428,6 +440,29 @@ public sealed partial class HumanBody : MonoBehaviour
 
     public Transform Bone(string boneName) => bones.TryGetValue(boneName, out var bone) ? bone : null;
 
+    // NPC bodies (a guild adventurer or an arena enemy) are skinned only when seen: a cube around the bind-pose box, grown
+    // by this much, covers raised arms, loose hair and a fall. The player's own bodies and previews keep skinning off screen.
+    const float NpcCullMargin = 0.6f;          // m
+    const float NpcCullMinHalfSize = 2f;       // m: in case the imported box is empty or the root bone sits at the feet
+    bool cullOffscreen;
+
+    static bool IsNpcBody(Transform t) =>
+        t.GetComponentInParent<AdventurerNpc>(true) != null || t.GetComponentInParent<EnemyBody>(true) != null;
+
+    // Also for what is skinned to this body (armour pieces): an NPC's skip skinning off screen with it.
+    internal void SetOffscreenSkinning(SkinnedMeshRenderer smr)
+    {
+        if (!cullOffscreen) { smr.updateWhenOffscreen = true; return; }
+        // localBounds lives in the root bone's space (its units included), so the margins are turned into that space.
+        var root = smr.rootBone != null ? smr.rootBone : smr.transform;
+        float unit = Mathf.Max(1e-4f, Mathf.Abs(root.lossyScale.y));
+        var b = smr.localBounds;
+        float half = Mathf.Max(Mathf.Max(b.extents.x, b.extents.y), b.extents.z) + NpcCullMargin / unit;
+        half = Mathf.Max(half, NpcCullMinHalfSize / unit);
+        smr.updateWhenOffscreen = false;
+        smr.localBounds = new Bounds(b.center, Vector3.one * (half * 2f));
+    }
+
     public static HumanBody Create(Transform parent, bool female)
     {
         string path = female ? FemaleModelPath : MaleModelPath;
@@ -452,8 +487,9 @@ public sealed partial class HumanBody : MonoBehaviour
         skinnedRenderer = GetComponentInChildren<SkinnedMeshRenderer>();
         if (skinnedRenderer == null)
             throw new InvalidOperationException($"No SkinnedMeshRenderer found on '{name}'.");
-        skinnedRenderer.updateWhenOffscreen = true;
         skinnedRenderer.sharedMesh = GetOrCreatePaintedMesh(female, skinnedRenderer);
+        cullOffscreen = IsNpcBody(transform);
+        SetOffscreenSkinning(skinnedRenderer);
 
         CacheBlendShapes();
         CacheBones();
@@ -732,7 +768,8 @@ public sealed partial class HumanBody : MonoBehaviour
             hairMaterials[i].SetColor(TintId, hairTint);
             hairMaterials[i].SetFloat(ShineStrengthId, hairShine);
         }
-        ApplyHairTone(HairToneLook.From(look));
+        requestedHairTone = HairToneLook.From(look);
+        ApplyHairTone(requestedHairTone);
         // A free colour in «eye_color_right» gives the right eye its own colour (AnimeToon picks it by the side of the eye).
         int rightEye = look != null ? look.Get(EyeRightLookId) : 0;
         Color tintRight = Color.clear;
@@ -760,8 +797,17 @@ public sealed partial class HumanBody : MonoBehaviour
         faceDirty = true; // BlinkScale may have changed with the eyelid bar
         hairSideLean = (GetSlider(look, "hair_side_lean") - 50f) / 50f;
         hairBangsLean = (GetSlider(look, "hair_bangs_lean") - 50f) / 50f;
-        ApplyHairZoneScales(hairRenderer);
-        SyncHairBust(hairRenderer);
+        // The creator calls Apply every frame: refit the hair only when something it rests on changed (or another piece re-rested it).
+        var spring = hairRenderer != null ? hairRenderer.GetComponent<HairSpring>() : null;
+        var fit = (hairRenderer, hairBangsScale, hairSidesScale, hairBackScale, hairLocksScale, hairSideLean, hairBangsLean,
+            Jiggle != null ? Jiggle.Size : 0f, heightScale, spring != null ? spring.Changes : 0);
+        if (!fit.Equals(lastHairFit))
+        {
+            ApplyHairZoneScales(hairRenderer);
+            SyncHairBust(hairRenderer);
+            fit.Item10 = spring != null ? spring.Changes : 0;
+            lastHairFit = fit;
+        }
         ShowBinding();
         UpdateStockingDent();
         SyncStockingRingBlendShapes();
@@ -860,6 +906,7 @@ public sealed partial class HumanBody : MonoBehaviour
         stockingRight = onR ? right : StockingLook.None;
         stockingOn = onL || onR;
         lastStockingDent = -1f;
+        driveSent = false;
         if (!stockingOn)
         {
             stockingTopLegPos = 0f;
@@ -1014,13 +1061,6 @@ public sealed partial class HumanBody : MonoBehaviour
         slot.Side = -1;
     }
 
-    IEnumerable<StockingRingSlot> AllRingSlots()
-    {
-        foreach (var slot in stockingRings) yield return slot;
-        yield return legPlates;
-        foreach (var slot in gloveParts) yield return slot;
-    }
-
     // Leg armour (the armour trousers slot): shin, knee and thigh plates of metal colour, on bare legs or over any stocking.
     public void SetLegPlates(bool on, Color metal)
     {
@@ -1091,6 +1131,7 @@ public sealed partial class HumanBody : MonoBehaviour
         ringSmr.shadowCastingMode = ShadowCastingMode.On;
         ringSmr.receiveShadows = true;
         ringSmr.updateWhenOffscreen = skinnedRenderer.updateWhenOffscreen;
+        ringSmr.localBounds = skinnedRenderer.localBounds; // same root bone: the body's box covers the legs' rings
 
         int ringShapeCount = ringMesh.blendShapeCount;
         var map = new int[ringShapeCount];
@@ -1104,18 +1145,32 @@ public sealed partial class HumanBody : MonoBehaviour
         slot.ShapeMap = map;
     }
 
+    // Runs every frame for stocking wearers: arrays walked directly (no iterator) and a weight set only when it changed.
     void SyncStockingRingBlendShapes()
     {
         if (skinnedRenderer == null) return;
-        foreach (var slot in AllRingSlots())
+        for (int s = 0; s < stockingRings.Length; s++) SyncRingBlendShapes(stockingRings[s]);
+        SyncRingBlendShapes(legPlates);
+        for (int s = 0; s < gloveParts.Length; s++) SyncRingBlendShapes(gloveParts[s]);
+    }
+
+    void SyncRingBlendShapes(StockingRingSlot slot)
+    {
+        if (slot.Renderer == null || slot.ShapeMap == null) return;
+        if (slot.SentMap != slot.ShapeMap) // a new ring (each gets its own map): every weight is sent once
         {
-            if (slot.Renderer == null || slot.ShapeMap == null) continue;
-            for (int i = 0; i < slot.ShapeMap.Length; i++)
-            {
-                int bodyIdx = slot.ShapeMap[i];
-                if (bodyIdx >= 0)
-                    slot.Renderer.SetBlendShapeWeight(i, skinnedRenderer.GetBlendShapeWeight(bodyIdx));
-            }
+            slot.Sent = new float[slot.ShapeMap.Length];
+            System.Array.Fill(slot.Sent, float.NaN);
+            slot.SentMap = slot.ShapeMap;
+        }
+        for (int i = 0; i < slot.ShapeMap.Length; i++)
+        {
+            int bodyIdx = slot.ShapeMap[i];
+            if (bodyIdx < 0) continue;
+            float weight = skinnedRenderer.GetBlendShapeWeight(bodyIdx);
+            if (weight.Equals(slot.Sent[i])) continue;
+            slot.Renderer.SetBlendShapeWeight(i, weight);
+            slot.Sent[i] = weight;
         }
     }
 
@@ -1879,6 +1934,10 @@ public sealed partial class HumanBody : MonoBehaviour
         }
         Vector4 driveL = DriveFor(0);
         Vector4 driveR = DriveFor(1);
+        // Sent only when changed (exactly); ApplyStocking and a new skin material send it again.
+        if (driveSent && driveL.Equals(lastDriveL) && driveR.Equals(lastDriveR) && skinMaterials.Count == driveSentMaterials) return;
+        driveSent = true;
+        (lastDriveL, lastDriveR, driveSentMaterials) = (driveL, driveR, skinMaterials.Count);
         for (int i = 0; i < skinMaterials.Count; i++)
         {
             var mat = skinMaterials[i];
@@ -1914,19 +1973,25 @@ public sealed partial class HumanBody : MonoBehaviour
         hairRenderer = null;
         DestroyExtraBoneRoots(hairBoneRoots);
         if (style.Length > 0) hairRenderer = CreateHair(style);
-        SetAccessories(accessories);
+        if (hairRenderer != null) ApplyHairTone(requestedHairTone); // two-tone hair asked for before this hair existed
+        SetAccessories(requestedAccessories);
     }
 
     // VRoid head accessories (adornos/adorno_<id>_<m|f>.fbx), bound to the body and to the worn hair's spring bones of their own style, never tinted with the hair colour.
     public void SetAccessories(IReadOnlyList<string> ids)
     {
         if (Creature) return; // the goblin model has none of it (HumanBody.Creature)
-        pendingAccessories.Clear();
-        if (ids != null && hairRenderer != null) // seated on the hair: over a bare scalp (no hair, or its model missing) they float
+        if (!ReferenceEquals(ids, requestedAccessories))
         {
-            for (int i = 0; i < ids.Count; i++)
+            requestedAccessories.Clear();
+            if (ids != null) requestedAccessories.AddRange(ids);
+        }
+        pendingAccessories.Clear();
+        if (hairRenderer != null) // seated on the hair: over a bare scalp (no hair, or its model missing) they float
+        {
+            for (int i = 0; i < requestedAccessories.Count; i++)
             {
-                string id = ids[i];
+                string id = requestedAccessories[i];
                 if (string.IsNullOrEmpty(id) || HeadAccessories.Find(id) == null) continue;
                 if (pendingAccessories.Contains(id) || !HeadAccessories.Fits(id, hairStyle)) continue;
                 pendingAccessories.Add(id);
@@ -2082,8 +2147,8 @@ public sealed partial class HumanBody : MonoBehaviour
 
     void AssignCutoutToonMaterials(SkinnedMeshRenderer smr, string textureFolder, Color tint, List<Material> tintList)
     {
-        var shader = Resources.Load<Shader>(ShaderResourcePath) ?? Shader.Find(ShaderName);
-        var textures = Resources.LoadAll<Texture2D>(textureFolder);
+        var shader = ToonShader();
+        var textures = FolderTextures(textureFolder);
         var mats = smr.sharedMaterials;
         for (int i = 0; i < mats.Length; i++)
         {
@@ -2104,7 +2169,20 @@ public sealed partial class HumanBody : MonoBehaviour
             mats[i] = mat;
         }
         smr.sharedMaterials = mats;
-        smr.updateWhenOffscreen = true;
+        SetOffscreenSkinning(smr);
+    }
+
+    static Shader ToonShader()
+    {
+        if (sharedToonShader == null) sharedToonShader = Resources.Load<Shader>(ShaderResourcePath) ?? Shader.Find(ShaderName);
+        return sharedToonShader;
+    }
+
+    static Texture2D[] FolderTextures(string folder)
+    {
+        if (!SharedFolderTextures.TryGetValue(folder, out var textures) || Array.Exists(textures, t => t == null)) // destroyed with a previous play session
+            SharedFolderTextures[folder] = textures = Resources.LoadAll<Texture2D>(folder);
+        return textures;
     }
 
     void DestroyAttachment(SkinnedMeshRenderer smr, List<Material> tintList)
@@ -2124,7 +2202,9 @@ public sealed partial class HumanBody : MonoBehaviour
     {
         for (int i = 0; i < boneRoots.Count; i++)
         {
-            if (boneRoots[i] != null) DestroyHairInstance(boneRoots[i].gameObject);
+            if (boneRoots[i] == null) continue;
+            boneRoots[i].SetParent(null, false); // Destroy waits for the frame's end: a new hair's FindHairRoot must not bind it
+            DestroyHairInstance(boneRoots[i].gameObject);
         }
         boneRoots.Clear();
     }
@@ -2163,10 +2243,12 @@ public sealed partial class HumanBody : MonoBehaviour
     {
         if (hairBoneRoots.Count == 0) return;
         string springPath = string.Format(HairSpringPathFormat, style, Female ? "f" : "m");
-        var jsonAsset = Resources.Load<TextAsset>(springPath);
-        if (jsonAsset == null || string.IsNullOrEmpty(jsonAsset.text)) return;
-
-        var config = JsonUtility.FromJson<HairSpringConfig>(jsonAsset.text);
+        if (!SharedSpringConfigs.TryGetValue(springPath, out var config)) // HairSpring copies the groups: one parse serves every body
+        {
+            var jsonAsset = Resources.Load<TextAsset>(springPath);
+            config = jsonAsset == null || string.IsNullOrEmpty(jsonAsset.text) ? null : JsonUtility.FromJson<HairSpringConfig>(jsonAsset.text);
+            SharedSpringConfigs[springPath] = config;
+        }
         if (config == null || config.groups == null || config.groups.Length == 0) return;
 
         var head = Bone("Head");

@@ -165,9 +165,13 @@ public sealed class HairSpring : MonoBehaviour
         root != null && rootZones != null && rootZones.TryGetValue(root, out var zone) ? zone : HairZone.Sides;
 
     // sideLean and bangsLean run -1..1: + makes the character's right side longer and the left shorter (sides and locks, or bangs).
+    // Bumped by every call that reshapes or re-rests the hair, so a caller can tell whether its last setup still stands.
+    public int Changes { get; private set; }
+
     public void SetZoneScales(float bangs, float sides, float back, float locks, float sideLean = 0f, float bangsLean = 0f)
     {
         if (chainRoots == null || joints == null) return;
+        Changes++;
 
         var rootScales = new float[chainRoots.Length];
         for (int i = 0; i < chainRoots.Length; i++)
@@ -207,6 +211,7 @@ public sealed class HairSpring : MonoBehaviour
     public void PinJoints(System.Predicate<Vector3> inside)
     {
         if (joints == null) return;
+        Changes++;
         ResetPose();
         pinned = new bool[joints.Length];
         PinnedCount = 0;
@@ -221,6 +226,7 @@ public sealed class HairSpring : MonoBehaviour
     public void SetExtraColliders(IReadOnlyList<(Transform bone, Vector3 centre, float radius)> extra)
     {
         if (colliders == null) return;
+        Changes++;
         var list = new List<SphereColliderData>();
         foreach (var (bone, centre, radius) in extra)
             if (bone != null) list.Add(new SphereColliderData { bone = bone, localOffset = bone.InverseTransformPoint(centre), radius = radius, exact = true });
@@ -234,6 +240,7 @@ public sealed class HairSpring : MonoBehaviour
     public void SetBustColliders(IReadOnlyList<(Transform bone, Vector3 local, float radius)> bust)
     {
         if (colliders == null) return;
+        Changes++;
         var list = new List<SphereColliderData>();
         foreach (var (bone, local, radius) in bust)
             if (bone != null) list.Add(new SphereColliderData { bone = bone, localOffset = local, radius = radius, exact = true });
@@ -255,6 +262,7 @@ public sealed class HairSpring : MonoBehaviour
     public void Unsettle()
     {
         if (joints == null) return;
+        Changes++;
         for (int i = 0; i < joints.Length; i++)
             if (pinned == null || !pinned[i]) joints[i].initialLocalRotation = joints[i].bindLocalRotation;
         ResetPose();
@@ -266,6 +274,7 @@ public sealed class HairSpring : MonoBehaviour
     public void Settle(int steps, float dt)
     {
         if (!initialized) return;
+        Changes++;
         ResetPose();
         for (int s = 0; s < steps; s++) Simulate(dt);
         for (int i = 0; i < joints.Length; i++)
@@ -388,8 +397,7 @@ public sealed class HairSpring : MonoBehaviour
             return;
         }
 
-        var cam = Camera.main;
-        if (cam == null && !GameSettings.UnderTest) cam = GraphicsApplier.GuildCamera;
+        var cam = GraphicsApplier.ActiveCamera;
         if (cam != null)
         {
             Vector3 headPos = trackedHead != null ? trackedHead.position : transform.position;

@@ -372,7 +372,8 @@ namespace AdventurersGuild.Core
         public float RunLossFactor => 1 - V(PassiveId.PackMule);
 
         // Adrenalina: × move speed, growing with the life missing.
-        public float SpeedFactor(float health, float maxHealth) => 1 + V(PassiveId.Adrenaline) * Math.Clamp(1 - health / maxHealth, 0, 1);
+        public float SpeedFactor(float health, float maxHealth) =>
+            maxHealth > 0f ? 1 + V(PassiveId.Adrenaline) * Math.Clamp(1 - health / maxHealth, 0, 1) : 1;
 
         // Concentración: × damage on every blow while at least ConcentrationDelay seconds have passed since the last hit taken.
         public void TookHit(double now) => lastHit = now;

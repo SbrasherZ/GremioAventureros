@@ -197,6 +197,7 @@ namespace AdventurersGuild.Core
             var places = Story?.PlacesFor(new Mission("", tier, true, 0));
             if (places == null || places.Count == 0) return name(tier, true, false);
             string place = places[rng.Next(places.Count)].Name;
+            if (string.IsNullOrEmpty(place)) return name(tier, true, false);
             return char.ToUpperInvariant(place[0]) + place.Substring(1);
         }
 

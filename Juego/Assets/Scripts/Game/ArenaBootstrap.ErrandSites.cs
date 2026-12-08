@@ -31,7 +31,6 @@ public sealed partial class ArenaBootstrap
     public int DefendSpawnedWaveCount => defendSpawnedWaves;
     public float EscortHealth => escortHealth;
     public float EscortMaxHealth => ErrandRunRules.HasRankTwists(ForestRun?.Errand) ? ErrandSiteTuning.EscortHealthRankE : ErrandSiteTuning.EscortHealth;
-    public bool IsEscortLost => escortLost;
     public bool IsEscortArrived => escortArrived;
     public bool IsInvestigateAccuseOpen => investigateAccuseOpen;
     public IReadOnlyList<string> InvestigateClueLog => investigateClueLog;
@@ -437,6 +436,7 @@ public sealed partial class ArenaBootstrap
         if (patrolSpecs.Count == 0)
         {
             defendSpawnedWaves++;
+            ForestRun.WaveCleared(); // an empty wave counts as beaten, or the defence could never finish
             defendNextWaveAt = Time.time + ErrandSiteTuning.DefendWaveGapSeconds;
             return;
         }

@@ -841,7 +841,7 @@ public partial class AdventurerFigure
             bulk = thick;
             ChestFront = BackZ = TorsoR[4] * W * thick * TorsoScale(TorsoY[4]) * Depth;
             float r = TorsoRadius(BadgeY), x = BadgeX * W;
-            BadgeZ = Depth * Mathf.Sqrt(r * r - x * x); // the chest's surface where the rank plate goes
+            BadgeZ = Depth * Mathf.Sqrt(Mathf.Max(0f, r * r - x * x)); // the chest's surface where the rank plate goes
             if (Vroid)
             {
                 Paint.Shirt = ColorOf(shirt);

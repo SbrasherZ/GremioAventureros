@@ -224,6 +224,7 @@ public partial class GuildBootstrap
     float savedTimeScale = 1f;
     Vector2 controlsScroll;
     Vector2 optionsScroll;
+    Vector2 pauseMainScroll; // big text or a 720p screen would clip the last buttons of the fixed-height main page
     string twitchChannelInput;
     bool twitchChannelInputLoaded;
     bool chatPlatformKick; // options selector: Kick (true) or Twitch (false)
@@ -366,6 +367,7 @@ public partial class GuildBootstrap
 
         GUILayout.Label("[ Pausa ]", UiTheme.WindowTitle);
         GUILayout.Space(Mathf.Round(10f * s));
+        pauseMainScroll = GUILayout.BeginScrollView(pauseMainScroll, GUILayout.ExpandHeight(true));
         if (GUILayout.Button("Continuar", UiTheme.Button, GUILayout.Height(btnH))) ClosePauseMenu();
         GUILayout.Space(gap);
         if (GUILayout.Button("Controles", UiTheme.Button, GUILayout.Height(btnH)))
@@ -399,6 +401,7 @@ public partial class GuildBootstrap
         if (GUILayout.Button("Partida nueva", UiTheme.Button, GUILayout.Height(btnH))) OpenSaveSlots(SlotAction.NewGame);
         GUILayout.Space(gap);
         if (GUILayout.Button("Salir", UiTheme.Button, GUILayout.Height(btnH))) QuitGame();
+        GUILayout.EndScrollView();
     }
 
     void DrawPauseControls(float windowWidth)
@@ -890,7 +893,7 @@ public partial class GuildBootstrap
         GUILayout.Space(tightGap);
         twitchChannelInput = GUILayout.TextField(twitchChannelInput ?? "", TwitchChannelFieldMaxLength, UiTheme.Window, GUILayout.Height(btnH));
         if (chatPlatformKick)
-            GUILayout.Label("Canal de Kick, o el id numerico del chat si la busqueda falla", UiTheme.WindowSmall);
+            GUILayout.Label("Canal de Kick, o el id numérico del chat si la búsqueda falla", UiTheme.WindowSmall);
 
         GUILayout.Space(tightGap);
         string normalizedChannel = chatPlatformKick ? KickProtocol.NormalizeChannel(twitchChannelInput) : TwitchIrc.NormalizeChannel(twitchChannelInput);

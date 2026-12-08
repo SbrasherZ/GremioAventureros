@@ -168,8 +168,11 @@ public static class CrestArt
         if (!asset || !t.LoadImage(asset.bytes))
         {
             Debug.LogWarning("Escudo: faltan las figuras (Resources/Escudo/figuras)");
-            figuresWidth = figuresHeight = Cell;
-            figures = new byte[Cell * Cell];
+            // Laid out like the real atlas (FigureDistance indexes by column and row); 0 reads as outside every figure.
+            int rows = (System.Enum.GetValues(typeof(CrestFigure)).Length + Columns - 1) / Columns;
+            figuresWidth = Columns * Cell;
+            figuresHeight = rows * Cell;
+            figures = new byte[figuresWidth * figuresHeight];
         }
         else
         {
@@ -332,6 +335,9 @@ public static class CrestArt
     sealed class World { public Material Material; public Texture2D Base, StoneBase, Normal, Mask; }
     static readonly Dictionary<string, World> Worlds = new Dictionary<string, World>();
     static readonly Dictionary<(string key, Color32 tint), Material> StoneMaterials = new Dictionary<(string, Color32), Material>();
+    static readonly List<string> WorldsByUse = new List<string>(); // least recently asked for first
+    // Crests kept drawn (four 2048x1024 textures each); the crest editor draws one per change. Ones still on a renderer stay.
+    const int MaxWorlds = 6;
 
     // The one material of a crest. Its textures die with the play session (domain reload is off): redrawn when they did.
     public static Material MaterialOf(Crest crest) => WorldOf(crest).Material;
@@ -342,6 +348,7 @@ public static class CrestArt
         var w = WorldOf(crest);
         var key = (crest.Key(), (Color32)stoneColor);
         if (StoneMaterials.TryGetValue(key, out var mat) && mat && mat.GetTexture("_BaseMap") == w.StoneBase) return mat;
+        Release(mat);
         mat = new Material(ProceduralMesh.MaterialFor(stoneColor, 0, Color.black, false, null, StonePlaqueSmoothness))
         {
             name = "Escudo piedra",
@@ -360,8 +367,49 @@ public static class CrestArt
     static World WorldOf(Crest crest)
     {
         string key = crest.Key();
+        WorldsByUse.Remove(key);
+        WorldsByUse.Add(key);
         if (Worlds.TryGetValue(key, out var w) && w.Material && w.Base && w.StoneBase && w.Normal && w.Mask) return w;
+        if (w != null) Release(w);
+        if (Worlds.Count >= MaxWorlds) EvictUnused(key);
         return Worlds[key] = Draw(crest);
+    }
+
+    // Drops the least recently used crests no renderer shows (inactive ones count), with their stone materials.
+    static void EvictUnused(string keep)
+    {
+        var shown = new HashSet<Material>();
+        foreach (var r in Object.FindObjectsByType<Renderer>(FindObjectsInactive.Include))
+            foreach (var m in r.sharedMaterials)
+                if (m) shown.Add(m);
+        var stoneKeys = new List<(string, Color32)>(StoneMaterials.Keys);
+        for (int i = 0; i < WorldsByUse.Count && Worlds.Count >= MaxWorlds; i++)
+        {
+            string key = WorldsByUse[i];
+            if (key == keep || !Worlds.TryGetValue(key, out var w)) continue;
+            var stones = stoneKeys.FindAll(k => k.Item1 == key);
+            if (shown.Contains(w.Material) || stones.Exists(k => shown.Contains(StoneMaterials[k]))) continue;
+            foreach (var k in stones) { Release(StoneMaterials[k]); StoneMaterials.Remove(k); }
+            Release(w);
+            Worlds.Remove(key);
+            WorldsByUse.RemoveAt(i--);
+        }
+    }
+
+    static void Release(World w)
+    {
+        Release(w.Material);
+        Release(w.Base);
+        Release(w.StoneBase);
+        Release(w.Normal);
+        Release(w.Mask);
+    }
+
+    static void Release(Object o)
+    {
+        if (!o) return;
+        if (Application.isPlaying) Object.Destroy(o);
+        else Object.DestroyImmediate(o);
     }
 
     // Where a point of the shield, or of the cloth, is in the atlas.

@@ -81,6 +81,7 @@ public partial class AdventurerFigure
         foreach (var go in sheaths) if (go) { go.SetActive(false); Destroy(go); }
         sheaths.Clear();
         mounts[0] = mounts[1] = null;
+        firstStowed = null;
     }
 
 
@@ -244,21 +245,21 @@ public partial class AdventurerFigure
             // Rest it on the real surface (skin, cloth or plate), once per weapon and outfit: the pose it is measured in is the
             // one the figure stands in when it is first equipped.
             // shortcut: a first equip in the middle of a bent pose fits that pose; measure at rest if that ever shows.
-            if (settled[slot].weapon == w && settled[slot].other == other)
+            probe.transform.SetParent(mount, false);
+            if (settled[slot].weapon == w && settled[slot].other == other && settled[slot].plated == plated)
             {
                 mount.localPosition = settled[slot].position;
                 mount.localRotation = settled[slot].rotation;
             }
             else
             {
-                probe.transform.SetParent(mount, false);
                 Settle(mount, spot == SheathSpot.Back ? 1f : -1f, spot is SheathSpot.Back or SheathSpot.HipRing, Under(slot));
-                settled[slot] = (w, other, mount.localPosition, mount.localRotation);
-                if (slot == 0)
-                {
-                    firstStowed = SheathFit.SampleMeshes(mount);
-                    for (int k = 0; k < firstStowed.Count; k++) firstStowed[k] = mount.TransformPoint(firstStowed[k]);
-                }
+                settled[slot] = (w, other, plated, mount.localPosition, mount.localRotation);
+            }
+            if (slot == 0)
+            {
+                firstStowed = SheathFit.SampleMeshes(mount);
+                for (int k = 0; k < firstStowed.Count; k++) firstStowed[k] = mount.TransformPoint(firstStowed[k]);
             }
             // The keepers of what is slung as it is (bow, crossbow, shield) hold nothing with the weapon in the hand: two
             // loose blocks behind the back. A scabbard stays.
@@ -269,7 +270,7 @@ public partial class AdventurerFigure
         }
     }
 
-    readonly (Weapon weapon, Weapon other, Vector3 position, Quaternion rotation)[] settled = new (Weapon, Weapon, Vector3, Quaternion)[2];
+    readonly (Weapon weapon, Weapon other, bool plated, Vector3 position, Quaternion rotation)[] settled = new (Weapon, Weapon, bool, Vector3, Quaternion)[2];
     List<Vector3> firstStowed; // world points of the main hand's stowed weapon: the off hand's rests on it too
     public const string QuiverName = "Carcaj";
     bool quiverRested;

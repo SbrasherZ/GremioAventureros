@@ -56,6 +56,12 @@ public sealed class CasterOrb : MonoBehaviour
         return go.transform;
     }
 
+    void OnDestroy()
+    {
+        if (shellMaterial != null) Destroy(shellMaterial);
+        if (coreMaterial != null) Destroy(coreMaterial);
+    }
+
     void Paint(Color c, float glow)
     {
         SetColor(shellMaterial, Color.Lerp(c, Color.white, 0.35f), c * glow * 0.6f);

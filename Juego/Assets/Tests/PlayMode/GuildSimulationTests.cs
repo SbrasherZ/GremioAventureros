@@ -455,6 +455,8 @@ public class GuildSimulationTests : GuildSceneFixture
         if (Game.InCounterMode) Game.CloseCounterModeImmediate(); // hall keys such as J do not work while the Boss stands behind the counter
         if (!guild.ReceptionistHired) yield return Press(Key.J); // she left at a dawn the till could not pay: hire her back first
         yield return Press(Key.J);
+        if (!guild.ReceptionistHired) Problem("one J dismissed the receptionist without asking again");
+        yield return Press(Key.J); // the second J confirms
         static bool AtTheCounter() => GameObject.Find("Recepcionista").GetComponent<AdventurerFigure>().Visible;
         if (guild.ReceptionistHired || AtTheCounter()) Problem("J did not dismiss the receptionist");
         yield return Press(Key.H); // prudente -> confiada

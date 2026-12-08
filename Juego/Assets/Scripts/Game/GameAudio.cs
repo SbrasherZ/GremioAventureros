@@ -93,9 +93,18 @@ public sealed class GameAudio : MonoBehaviour
     static string nextKey;
     static int nextFrame = -1;
 
-    public static float MusicVolume { get => PlayerPrefs.GetFloat(MusicVolumeKey, DefaultMusicVolume); set => PlayerPrefs.SetFloat(MusicVolumeKey, Mathf.Clamp01(value)); }
-    public static float SfxVolume { get => PlayerPrefs.GetFloat(SfxVolumeKey, DefaultSfxVolume); set => PlayerPrefs.SetFloat(SfxVolumeKey, Mathf.Clamp01(value)); }
-    public static float AmbienceVolume { get => PlayerPrefs.GetFloat(AmbienceVolumeKey, DefaultAmbienceVolume); set => PlayerPrefs.SetFloat(AmbienceVolumeKey, Mathf.Clamp01(value)); }
+    public static float MusicVolume { get => PlayerPrefs.GetFloat(MusicVolumeKey, DefaultMusicVolume); set => SetVolume(MusicVolumeKey, DefaultMusicVolume, value); }
+    public static float SfxVolume { get => PlayerPrefs.GetFloat(SfxVolumeKey, DefaultSfxVolume); set => SetVolume(SfxVolumeKey, DefaultSfxVolume, value); }
+    public static float AmbienceVolume { get => PlayerPrefs.GetFloat(AmbienceVolumeKey, DefaultAmbienceVolume); set => SetVolume(AmbienceVolumeKey, DefaultAmbienceVolume, value); }
+
+    // The sliders set these on every GUI event: written and saved only when the value moved (as GameSettings.Volume).
+    static void SetVolume(string key, float fallback, float value)
+    {
+        value = Mathf.Clamp01(value);
+        if (PlayerPrefs.HasKey(key) && Mathf.Approximately(PlayerPrefs.GetFloat(key, fallback), value)) return;
+        PlayerPrefs.SetFloat(key, value);
+        PlayerPrefs.Save();
+    }
 
     // Statics outlive a Play session when the editor skips the domain reload.
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -283,6 +292,7 @@ public sealed class GameAudio : MonoBehaviour
     bool cursorFree = true;
     int lastHot;
     float sceneFoundAt;
+    UnityEngine.SceneManagement.Scene searchedScene;
     readonly Dictionary<string, float> lastNoticeAt = new Dictionary<string, float>();
 
     void Awake()
@@ -327,12 +337,16 @@ public sealed class GameAudio : MonoBehaviour
     void FindScene()
     {
         if (!guild && !arena) walker = null;
-        if (!arena)
+        // Once a scene's bootstrap is found the other one is not looked for again until the scene changes.
+        var scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
+        bool search = (!guild && !arena) || scene != searchedScene;
+        searchedScene = scene;
+        if (search && !arena)
         {
             arena = FindAnyObjectByType<ArenaBootstrap>();
             if (arena) { sceneFoundAt = Time.unscaledTime; lastFightAt = float.NegativeInfinity; }
         }
-        if (!guild)
+        if (search && !guild)
         {
             guild = FindAnyObjectByType<GuildBootstrap>();
             if (guild) { sceneFoundAt = Time.unscaledTime; guild.Logged += OnGuildLog; }

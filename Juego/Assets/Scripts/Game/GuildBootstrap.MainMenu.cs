@@ -32,6 +32,11 @@ public partial class GuildBootstrap
         MainMenuShown = false;
         NewGameAsAdventurer = NewGameAsStreamer = false;
         SkipTutorialForTest = false;
+        // Domain reload is off: a test's memory save, seed, chat or roll overrides must not leak into the next Play session.
+        Repository = null;
+        Seed = null;
+        ChatSource = null;
+        ResistCompanyOverride = ObeyDemandOverride = null;
     }
 
     bool showMainMenu;

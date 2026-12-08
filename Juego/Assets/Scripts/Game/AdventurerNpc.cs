@@ -67,6 +67,7 @@ public class AdventurerNpc : MonoBehaviour
     public const float FairStayMin = 60f, FairStayMax = 120f;
     public const float PrayStayMin = 30f, PrayStayMax = 60f;
     public const float GatherParkChance = 0.5f, GatherParkRadius = 3f;
+    public const float GatherWalkTimeout = 60f; // s from the hall door to its spot in the gathering: a spot taken or out of reach ends it
     public const int GatherParkTries = 12;
     public const float WellStandEast = 1.5f, WellStandJitter = 0.6f; // where it stands to fill: east of the well, shifted in z
     public const float CampfireStandRadius = 1.35f; // where a cook stands around a campfire while baking
@@ -100,6 +101,7 @@ public class AdventurerNpc : MonoBehaviour
     const float ChatMeetDistance = 1.2f, ChatSideDistance = 0.9f, ChatCheckInterval = 1f;
     const float ChatWeightNormal = 1f, ChatWeightFriend = 2f, ChatWeightRival = 0.5f;
     const float CoupleChatCooldown = 45f;
+    const float ChatWalkTimeout = 15f;   // s the pair may take to stand at their spots (shoved or blocked): then the chat is off
     const float GreetDistance = 3f, GreetCooldown = 60f, GreetCheckInterval = 0.5f;
     const float WalkTogetherChance = 0.5f, WalkTogetherOffset = 0.8f;
     const float RecruitEntranceHalfWidth = 1.2f;
@@ -181,6 +183,7 @@ public class AdventurerNpc : MonoBehaviour
     bool chatLeader;
     ChatTone chatTone;
     float chatTimeLeft, chatLineTimer, nextChatCheck, nextCoupleChat, nextGreetTime, nextGreetCheck;
+    float chatWalkTime, gatherWalkTime; // s spent getting to the chat spot / the gathering spot
     int chatTurn;
     Conversation chatConv;
     Dictionary<string, string> chatConvData;
@@ -878,7 +881,7 @@ public class AdventurerNpc : MonoBehaviour
         nextFarCheck = Time.unscaledTime + FarCheckInterval;
         if (!viewCam || !viewCam.isActiveAndEnabled)
         {
-            viewCam = GraphicsApplier.GuildCamera ? GraphicsApplier.GuildCamera : Camera.main; // never the tutorial portrait's camera
+            viewCam = GraphicsApplier.GuildCamera ? GraphicsApplier.GuildCamera : GraphicsApplier.ActiveCamera; // never the tutorial portrait's camera
             if (!viewCam) viewCam = FindAnyObjectByType<Camera>();
         }
         if (!viewCam)
@@ -1768,6 +1771,7 @@ public class AdventurerNpc : MonoBehaviour
         gatherStayLeft = Random.Range(stayMin, stayMax);
         gatherWalkingOut = true;
         gatherArrived = false;
+        gatherWalkTime = 0f;
         gatherRoute.Clear();
         foreach (var p in GuildHall.Route(transform.position, GuildHall.EntranceOutside))
             gatherRoute.Enqueue(p);
@@ -1817,7 +1821,12 @@ public class AdventurerNpc : MonoBehaviour
 
         target = GatherSlotFor(gatherGroup, this);
         if (StepTo(target, PaceSpeed(FlatDistance(transform.position, target)))) gatherArrived = true; // trots there while far
-        if (!gatherArrived) return;
+        if (!gatherArrived)
+        {
+            gatherWalkTime += Time.deltaTime;
+            if (gatherWalkTime > GatherWalkTimeout) FinishGathering();
+            return;
+        }
         if (gatherGroup.Venue == GatherVenue.Well)
         {
             guild.FillCanteensAtWell(Data);
@@ -2201,6 +2210,7 @@ public class AdventurerNpc : MonoBehaviour
         chatTimeLeft = duration;
         chatLineTimer = 0f;
         chatTurn = 0;
+        chatWalkTime = 0f;
     }
 
     void StepChatting()
@@ -2215,8 +2225,14 @@ public class AdventurerNpc : MonoBehaviour
             GoHome();
             return;
         }
-        if (!StepTo(target, Speed)) return;
-        if (!chatLeader || !chatPartner.At(chatPartner.target)) return;
+        bool placed = StepTo(target, Speed) && chatPartner.At(chatPartner.target);
+        if (!placed)
+        {
+            // The leader times it: a partner that never reaches its spot would hold both of them here for good.
+            if (chatLeader && (chatWalkTime += Time.deltaTime) > ChatWalkTimeout) CancelChat();
+            return;
+        }
+        if (!chatLeader) return;
 
         chatTimeLeft -= Time.deltaTime;
         chatLineTimer -= Time.deltaTime;

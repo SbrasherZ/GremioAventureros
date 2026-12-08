@@ -16,7 +16,6 @@ public static class CaveTuningGame
     public const float WaterShoreSlopeWidth = 0.55f;  // metres inward from shore over which the bed slopes to WaterBedDepth
     public const float MaxWallClearanceShare = 0.45f; // fraction of CellSize max wall clearance so wide bodies traverse 1-cell squeezes
     public const float MinEnemySpawnSpread = 2f;      // minimum metres between hostiles spawned in the same chamber
-    public const float DormantTurnSpeed = 18f;        // legacy constant (calm scanning now uses SenseProfile.ScanArc/ScanPeriod)
     public const float SneakCameraDrop = 0.35f;       // metres camera lowers while sneaking
     public const float HomeArrivalRadius = 0.35f;     // metres from HomePosition at which a returning hostile resumes scanning
     public const float InvestigateStopRadius = 0.6f;  // metres from a stimulus source where a suspicious hostile stops
@@ -82,8 +81,6 @@ public static class CaveTuningGame
     public static readonly Color CopperOreColor = new Color(0.76f, 0.42f, 0.22f);
     public static readonly Color IronOreColor = new Color(0.54f, 0.60f, 0.68f);
     public static readonly Color CoalOreColor = new Color(0.14f, 0.14f, 0.16f);
-    public const float OreGlintStrength = 0.22f;
-    public const float CoalGlintStrength = 0.08f;
 
     // Ore veins and mining
     public static readonly Color VeinOutcropRockColor = new Color(0.36f, 0.35f, 0.34f); // medium rock grey for vein outcrops

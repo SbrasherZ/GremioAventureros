@@ -141,7 +141,7 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void SaveRoundTripKeepsTutorialProgressAndPreV52LoadsAsDone()
         {
-            Assert.AreEqual(76, SaveFormat.Version); // 76: letters and Boss custom errands
+            Assert.AreEqual(77, SaveFormat.Version); // 77: the blessing and the counters since dawn
 
             // Save mid-tutorial during BuildMode after opening build mode (with 0 copper, gold not granted yet).
             var g = new Guild();

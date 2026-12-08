@@ -34,16 +34,26 @@ public static partial class WeaponModel
     sealed class PartList { public List<Part> pieces; }
 
     static Dictionary<string, Part> parts;
+    static bool partsIncomplete; // the list or a mesh was missing at load: not parsed again on every call
+    const string ProbePart = "kashira"; // a part whose mesh, once loaded, shows the meshes are still in memory
     static readonly Dictionary<string, List<Part>> partsOf = new Dictionary<string, List<Part>>(); // by file
 
     internal static IEnumerable<Part> AllParts() { LoadParts(); return parts.Values; }
 
     static void LoadParts()
     {
-        if (parts != null && parts["kashira"].Mesh) return;
+        if (parts != null && (partsIncomplete || (parts.TryGetValue(ProbePart, out var probe) && probe.Mesh))) return;
         parts = new Dictionary<string, Part>();
         partsOf.Clear();
-        foreach (var p in JsonUtility.FromJson<PartList>(Resources.Load<TextAsset>(PartsFolder + "piezas").text).pieces)
+        var listAsset = Resources.Load<TextAsset>(PartsFolder + "piezas");
+        var pieces = listAsset ? JsonUtility.FromJson<PartList>(listAsset.text)?.pieces : null;
+        if (pieces == null)
+        {
+            partsIncomplete = true;
+            Debug.LogWarning($"WeaponModel: Resources/{PartsFolder}piezas is missing; swords, daggers and shields are left without a model.");
+            return;
+        }
+        foreach (var p in pieces)
         {
             parts[p.name] = p;
             if (!partsOf.TryGetValue(p.file, out var list)) partsOf[p.file] = list = new List<Part>();
@@ -52,6 +62,8 @@ public static partial class WeaponModel
         foreach (string file in partsOf.Keys)
             foreach (var mesh in Resources.LoadAll<Mesh>(PartsFolder + file))
                 if (parts.TryGetValue(mesh.name, out var p)) p.Mesh = mesh;
+        partsIncomplete = !(parts.TryGetValue(ProbePart, out var loaded) && loaded.Mesh);
+        if (partsIncomplete) Debug.LogWarning($"WeaponModel: weapon part meshes are missing under Resources/{PartsFolder}; pieces without a mesh are left out.");
     }
 
     // ---------- What a weapon is made of ----------
@@ -231,15 +243,18 @@ public static partial class WeaponModel
         // gem: the palette cell of the part's stones.
         public void Put(Part p, int gem, Bend bend, Func<Slot, Slot> slotOf = null)
         {
+            if (!p.Mesh) return; // its mesh did not load: the weapon goes without this piece
             int first = V.Count;
             var v = p.Mesh.vertices;
             var n = p.Mesh.normals;
             var t = p.Mesh.tangents;
             var u = p.Mesh.uv;
+            bool hasN = n.Length == v.Length, hasT = t.Length == v.Length, hasU = u.Length == v.Length;
             for (int i = 0; i < v.Length; i++)
             {
-                bend(ref v[i], ref n[i]);
-                Add(v[i], Unit(n[i]), t[i], u[i]);
+                var normal = hasN ? n[i] : Vector3.up;
+                bend(ref v[i], ref normal);
+                Add(v[i], Unit(normal), hasT ? t[i] : new Vector4(1, 0, 0, 1), hasU ? u[i] : Vector2.zero);
             }
             for (int s = 0; s < p.slots.Length; s++)
             {
@@ -718,6 +733,8 @@ public static partial class WeaponModel
     // The assembled weapon under the root: visible renderer (no shadows), a single-submesh shadow proxy, and shield straps.
     static void Assemble(GameObject root, Weapon w)
     {
+        LoadParts();
+        if (parts.Count == 0) return; // no parts list: an empty model rather than an exception (LoadParts warned)
         var a = Find(w);
         a.Uses++;
         root.AddComponent<WeaponMeshLease>().Assembled = a;

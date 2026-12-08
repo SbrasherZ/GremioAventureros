@@ -246,7 +246,7 @@ namespace AdventurersGuild.Core
                     {
                         int price = a == PlayerAdventurer ? Kingdoms.ApplySalePrice(Kingdom, BuyPrice(r)) : BuyPrice(r);
                         int fit = Math.Max(0, StockCapacity - StockUnits);
-                        buy = price > 0 ? Math.Min(Math.Min(n, fit), Copper / price) : 0;
+                        buy = price > 0 ? Math.Min(Math.Min(n, fit), Math.Max(0, Copper) / price) : 0;
                         h.Full |= fit < n;
                         h.NoMoney |= buy < Math.Min(n, fit);
                         if (buy > 0)
@@ -1135,6 +1135,10 @@ namespace AdventurersGuild.Core
                 dawn?.Built.Add(h);
                 BuiltPending.Add(h);
             }
+            bool siteWorks = false; // runs every Advance: skip the sort while no site is being built or upgraded
+            foreach (var site in Sites.Values)
+                if (site.Building || site.Upgrading) { siteWorks = true; break; }
+            if (!siteWorks) return;
             foreach (var site in Sites.Values.OrderBy(s => s.SiteId))
             {
                 if (site.Building)
@@ -1263,9 +1267,15 @@ namespace AdventurersGuild.Core
         public readonly Dictionary<int, GuildSiteState> Sites = new Dictionary<int, GuildSiteState>();
         public Dictionary<int, GuildSiteState> GuildSites => Sites;
         public int SiteCount { get; private set; }
-        // shortcut: training count and fair renters are not saved, save them if players notice
         readonly Dictionary<Adventurer, (int day, int count)> trainingsToday = new Dictionary<Adventurer, (int, int)>();
         readonly HashSet<Adventurer> fairRentersToday = new HashSet<Adventurer>();
+
+        // Loading a save made today: their trainings so far and whether they rent a fair stall.
+        internal void RestoreToday(Adventurer a, int trainings, bool rentsStall)
+        {
+            if (trainings > 0) trainingsToday[a] = (Day, trainings);
+            if (rentsStall) fairRentersToday.Add(a);
+        }
 
         public bool RentsStallToday(Adventurer a) => a != null && fairRentersToday.Contains(a);
 
@@ -1516,13 +1526,31 @@ namespace AdventurersGuild.Core
         public bool Depart(Adventurer a)
         {
             if (a == null || !Adventurers.Remove(a)) return false;
-            Forget(a);
+            Unlist(a);
             ReleaseHome(a);
+            return true;
+        }
+
+        // Shared by Depart and Bury: relationships, today's counters, and any party left empty (a custom errand's escrow comes
+        // back and its letter can be posted again).
+        void Unlist(Adventurer a)
+        {
+            Forget(a);
             trainingsToday.Remove(a);
             fairRentersToday.Remove(a);
             foreach (var p in Away) p.Members.Remove(a);
+            foreach (var p in Away)
+            {
+                if (p.Members.Count > 0 || p.Mission == null || !p.Mission.Custom) continue;
+                RefundCustomEscrow(p.Mission);
+                var letter = FindLetter(p.Mission.LetterId);
+                if (letter != null && letter.State == LetterState.Posted && letter.MissionLink == p.Mission.MissionId)
+                {
+                    letter.State = LetterState.Accepted;
+                    letter.MissionLink = 0;
+                }
+            }
             Away.RemoveAll(p => p.Members.Count == 0);
-            return true;
         }
 
         // Someone died: remove from the guild and its relationships, record a deed, and put any home up for resale.
@@ -1539,7 +1567,7 @@ namespace AdventurersGuild.Core
                 }
             }
             Adventurers.Remove(a);
-            Forget(a);
+            Unlist(a);
             Record(DeedKind.Death, a.Rank, string.IsNullOrEmpty(deed) ? $"{a.ShownName} ({a.Rank})" : deed);
             var home = HomeOf(a);
             if (home != null)

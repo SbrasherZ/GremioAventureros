@@ -76,7 +76,7 @@ namespace AdventurersGuild.Core
         public const int FarmEntranceSideOffset = 4, FarmEntranceClearance = 8;
         public const int FarmStreamClearance = 11, FarmStreamPad = 4;
         public const float FarmRoadClearance = 7.0f, FarmMaxWaterStepSlope = 0.34f, FarmMinWaterStepHeadroom = 1.0f;
-        public const int FarmHouseZOffset = 2, FarmBlendRadius = 5, FarmBorderMargin = 5, FencePostStep = 2;
+        public const int FarmBlendRadius = 5, FarmBorderMargin = 5, FencePostStep = 2;
 
         // Hilltop ruins
         public const int BaseRuinsBorderMargin = 16, BaseRuinsMinZ = 24, BaseRuinsMaxZ = 110, RuinsSampleStep = 2;
@@ -2125,8 +2125,6 @@ namespace AdventurersGuild.Core
             for (int z = 0; z < h; z++)
             {
                 int row = z * w;
-                bool hasNextZ = z + 1 < h;
-                int nextRow = row + w;
                 int cdz = z - campZ;
                 int cdzSq = cdz * cdz;
 
@@ -2144,21 +2142,7 @@ namespace AdventurersGuild.Core
                         if (ha < minH) minH = ha;
                         if (ha > maxH) maxH = ha;
 
-                        if (x + 1 < w && cells[idx + 1] != CaveCell.Rock
-                            && Math.Abs(ha - heights[idx + 1]) > ReliefTuning.MaxWalkStep)
-                            return false;
-                        if (hasNextZ)
-                        {
-                            if (cells[nextRow + x] != CaveCell.Rock
-                                && Math.Abs(ha - heights[nextRow + x]) > ReliefTuning.MaxWalkStep)
-                                return false;
-                            if (x + 1 < w && cells[nextRow + x + 1] != CaveCell.Rock
-                                && Math.Abs(ha - heights[nextRow + x + 1]) > ReliefTuning.MaxDiagStep)
-                                return false;
-                            if (x > 0 && cells[nextRow + x - 1] != CaveCell.Rock
-                                && Math.Abs(ha - heights[nextRow + x - 1]) > ReliefTuning.MaxDiagStep)
-                                return false;
-                        }
+                        if (!Relief.CellStepsOk(cells, heights, w, h, x, z)) return false;
 
                         if (tags.Path && g == ForestGround.Path)
                         {

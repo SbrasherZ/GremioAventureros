@@ -36,6 +36,8 @@ public partial class GuildBootstrap
     const int CreatorSwatchRowLimit = 6;
     const int CreatorMarkRandomChance = 4; // 1 in 4 chance per mark slot when randomising
 
+    readonly CreatorPresets.MaturityMemory creatorMaturityMemory = new CreatorPresets.MaturityMemory();
+
     enum CreatorBranch { Body, Face }
     enum CreatorControlKind { Slider, Choice, Color }
     enum CreatorSexFilter { Any, FemaleOnly, MaleOnly }
@@ -561,6 +563,7 @@ public partial class GuildBootstrap
     void ReturnFromCreator()
     {
         NewGameAsAdventurer = NewGameAsStreamer = false;
+        pendingNewGameSlot = -1; // the new game was called off: no slot is waiting for it
         showCreator = false;
         DestroyCreatorStage();
         if (creatorFromPause)
@@ -649,7 +652,10 @@ public partial class GuildBootstrap
     void HandleCreatorInput(Keyboard keyboard)
     {
         if (keyboard.escapeKey.wasPressedThisFrame)
-            ReturnFromCreator();
+        {
+            if (GUIUtility.keyboardControl != 0) GUIUtility.keyboardControl = 0; // the first Esc only leaves the name field, so the draft is not thrown away
+            else ReturnFromCreator();
+        }
         else
         {
             CreatorToolKeys(keyboard);
@@ -782,7 +788,7 @@ public partial class GuildBootstrap
         GUILayout.Label(maturity.ToString(), UiTheme.WindowSmall);
         GUILayout.EndHorizontal();
         int next = Mathf.Clamp(Mathf.RoundToInt(GUILayout.HorizontalSlider(maturity, 0, CreatorPresets.MaturityMax)), 0, CreatorPresets.MaturityMax);
-        if (next != maturity) CreatorPresets.MoveMaturity(draftLook, next, draftLook.Female);
+        if (next != maturity) CreatorPresets.MoveMaturity(draftLook, next, draftLook.Female, creatorMaturityMemory);
 
         GUILayout.Space(gap * 0.5f);
         GUILayout.Label("Tipo de ojos", UiTheme.WindowText);

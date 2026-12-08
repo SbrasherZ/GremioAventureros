@@ -186,7 +186,8 @@ public static class ProceduralMesh
     }
 
     // Surface of revolution around y from a profile of (radius, height) points, bottom to top; ends with radius > 0 are capped.
-    internal static Mesh Lathe(IList<Vector2> profile, int sides = 12, bool flat = false)
+    // capEnds false: an open sleeve or ring (a loop or ring something passes through), no discs over its ends.
+    internal static Mesh Lathe(IList<Vector2> profile, int sides = 12, bool flat = false, bool capEnds = true)
     {
         var m = new MeshBuilder();
         int first = 0;
@@ -200,8 +201,11 @@ public static class ProceduralMesh
         for (int i = 0; i + 1 < profile.Count; i++)
             for (int s = 0; s < sides; s++)
                 m.Quad(At(i, s), At(i + 1, s), At(i + 1, s + 1), At(i, s + 1));
-        Cap(m, profile[0], sides, false);
-        Cap(m, profile[profile.Count - 1], sides, true);
+        if (capEnds)
+        {
+            Cap(m, profile[0], sides, false);
+            Cap(m, profile[profile.Count - 1], sides, true);
+        }
         return m.Build("Torneado", flat);
     }
 

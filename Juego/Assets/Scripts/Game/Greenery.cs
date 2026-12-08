@@ -22,6 +22,9 @@ public static class GreeneryTuning
     public const float ChunkMetres = 20f;
     public const int MaxBatch = 1023;          // instances per draw call
     public const float ShadowKeepMetres = 30f; // chunks this near are drawn even off screen: their shadows fall into view
+    // The collected batches are drawn again while the camera stays within these of where they were collected (and nothing changed).
+    public const float ReuseMoveMetres = 0.25f;
+    public const float ReuseTurnDegrees = 1f;
 
     // Metres at the High graphics level: full mesh up to Lod0, light mesh up to Lod1, then the crossed billboard (the
     // classes without one keep the light mesh) up to Cull. Multiplied by DistanceScale.
@@ -625,6 +628,12 @@ public sealed class GreeneryField : MonoBehaviour
     bool anyBounds;
     float appliedScale = -1f;
     Camera view;
+    int version;                 // bumped by every change to the instances
+    int builtVersion = -1;       // what the batches were collected from
+    Camera builtCamera;
+    Vector3 builtEye;
+    Quaternion builtTurn;
+    float builtScale, builtTreeCull, builtFov, builtAspect;
 
     public void Add(int kind, Vector3 position, float yawDegrees, float scale, float heightScale, int id = -1)
     {
@@ -657,6 +666,7 @@ public sealed class GreeneryField : MonoBehaviour
         if (chunk.Any) chunk.Bounds.Encapsulate(box); else { chunk.Bounds = box; chunk.Any = true; }
         if (anyBounds) worldBounds.Encapsulate(box); else { worldBounds = box; anyBounds = true; }
         InstanceCount++;
+        version++;
     }
 
     // Takes out the instance added with this id (a felled tree). False when there is none.
@@ -672,6 +682,7 @@ public sealed class GreeneryField : MonoBehaviour
         at.group.Matrices.RemoveAt(last);
         at.group.Ids.RemoveAt(last);
         InstanceCount--;
+        version++;
         return true;
     }
 
@@ -709,6 +720,7 @@ public sealed class GreeneryField : MonoBehaviour
             }
         }
         InstanceCount -= removed;
+        if (removed > 0) version++;
         return removed;
     }
 
@@ -746,7 +758,8 @@ public sealed class GreeneryField : MonoBehaviour
 
     static Camera FindView()
     {
-        if (Camera.main) return Camera.main;
+        var active = GraphicsApplier.ActiveCamera;
+        if (active) return active;
         var all = Camera.allCameras;
         for (int i = 0; i < all.Length; i++)
             if (all[i] && !all[i].targetTexture) return all[i];
@@ -782,10 +795,34 @@ public sealed class GreeneryField : MonoBehaviour
         {
             batches = new Batch[kinds.Count * 3];
             for (int i = 0; i < batches.Length; i++) batches[i] = new Batch();
+            builtVersion = -1;
         }
-        for (int i = 0; i < batches.Length; i++) batches[i].Count = 0;
+        var camTransform = camera.transform;
+        Vector3 eye = camTransform.position;
+        Quaternion turn = camTransform.rotation;
+        bool reuse = builtVersion == version && builtCamera == camera && builtScale == scale && builtTreeCull == TreeCullMetres
+            && builtFov == camera.fieldOfView && builtAspect == camera.aspect
+            && (eye - builtEye).sqrMagnitude < GreeneryTuning.ReuseMoveMetres * GreeneryTuning.ReuseMoveMetres
+            && Quaternion.Angle(turn, builtTurn) < GreeneryTuning.ReuseTurnDegrees;
+        if (!reuse)
+        {
+            CollectBatches(camera, eye, scale);
+            builtVersion = version;
+            builtCamera = camera;
+            builtEye = eye;
+            builtTurn = turn;
+            builtScale = scale;
+            builtTreeCull = TreeCullMetres;
+            builtFov = camera.fieldOfView;
+            builtAspect = camera.aspect;
+        }
+        SendBatches();
+    }
 
-        Vector3 eye = camera.transform.position;
+    void CollectBatches(Camera camera, Vector3 eye, float scale)
+    {
+        var kinds = Greenery.Kinds;
+        for (int i = 0; i < batches.Length; i++) batches[i].Count = 0;
         GeometryUtility.CalculateFrustumPlanes(camera, planes);
         float keep = GreeneryTuning.ShadowKeepMetres;
         for (int c = 0; c < chunkList.Count; c++)
@@ -822,7 +859,11 @@ public sealed class GreeneryField : MonoBehaviour
                 }
             }
         }
+    }
 
+    void SendBatches()
+    {
+        var kinds = Greenery.Kinds;
         for (int kind = 0; kind < kinds.Count; kind++)
         {
             var k = kinds[kind];

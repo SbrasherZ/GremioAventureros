@@ -111,7 +111,7 @@ namespace AdventurersGuild.Core
                 foreach (var pair in h.ShopForSale)
                     if (pair.Value > 0 && Story?.FindResource(pair.Key) is Resource r)
                         saleValue += (long)pair.Value * ShopSellPrice(r);
-                int due = ShopRent + (int)Math.Round(saleValue * ShopRentShare);
+                int due = ShopRent + (int)Math.Round(saleValue * ShopRentShare, MidpointRounding.AwayFromZero);
                 int pay = Math.Min(Math.Max(0, h.Owner.Copper), due);
                 if (pay <= 0) continue;
                 h.Owner.Copper -= pay;

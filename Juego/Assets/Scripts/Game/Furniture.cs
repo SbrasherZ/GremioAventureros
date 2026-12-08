@@ -46,6 +46,15 @@ public sealed class FurnitureStyle
 
     static readonly Dictionary<(int seed, string crest), FurnitureStyle> Cache = new Dictionary<(int, string), FurnitureStyle>();
 
+    // A new scene: every map and enemy seed would stay cached forever; only the styles of keepSeed (the yard's) are kept.
+    internal static void ForgetAllBut(int keepSeed)
+    {
+        var keep = new List<KeyValuePair<(int, string), FurnitureStyle>>();
+        foreach (var kv in Cache) if (kv.Key.seed == keepSeed) keep.Add(kv);
+        Cache.Clear();
+        foreach (var kv in keep) Cache.Add(kv.Key, kv.Value);
+    }
+
     public static FurnitureStyle FromSeed(int seed, AdventurersGuild.Core.Crest crest = null)
     {
         var key = (seed, crest?.Key());
@@ -220,7 +229,7 @@ public static partial class Furniture
         bool any = false;
         foreach (var r in renderers)
         {
-            if (r.GetComponent<NonCollidingPlant>() != null) continue;
+            if (r.GetComponentInParent<NonCollidingPlant>() != null) continue; // as AddCollider: a planted tree's crown is under the marker
             if (!any) { b = r.bounds; any = true; }
             else b.Encapsulate(r.bounds);
         }

@@ -181,13 +181,13 @@ public static partial class WeaponModel
     }
 
     static void SheathLoop(Kit k, float y, float radius, Color color, float metallic, float x = 0f) =>
-        k.Mesh("Presilla", Lathe(new[] { new Vector2(radius, -LoopHalf), new Vector2(radius + 0.002f, 0), new Vector2(radius, LoopHalf) }, 10), new Vector3(x, y, 0), color, metallic, twoSided: true);
+        k.Mesh("Presilla", Lathe(new[] { new Vector2(radius, -LoopHalf), new Vector2(radius + 0.002f, 0), new Vector2(radius, LoopHalf) }, 10, capEnds: false), new Vector3(x, y, 0), color, metallic, twoSided: true);
 
     // An iron ring on a leather tab: the haft goes through, the head rests on it.
     static void SheathRing(Kit k, float y, float haftRadius)
     {
         float r = haftRadius * 1.5f + LoopWall;
-        k.Mesh("Aro", Lathe(new[] { new Vector2(r, -0.004f), new Vector2(r + 0.005f, 0), new Vector2(r, 0.004f), new Vector2(r - 0.004f, 0), new Vector2(r, -0.004f) }, 14), new Vector3(0, y, 0), k.Trim, 0.85f);
+        k.Mesh("Aro", Lathe(new[] { new Vector2(r, -0.004f), new Vector2(r + 0.005f, 0), new Vector2(r, 0.004f), new Vector2(r - 0.004f, 0), new Vector2(r, -0.004f) }, 14, capEnds: false), new Vector3(0, y, 0), k.Trim, 0.85f);
         k.Box("Lengüeta", new Vector3(0, y + 0.03f, -r), new Vector3(0.03f, 0.07f, 0.005f), SheathLeather, 0f);
     }
 }

@@ -224,7 +224,7 @@ namespace AdventurersGuild.Core.Tests
 
             string json = SaveFormat.Write(SaveFormat.Capture(g));
             var data = SaveFormat.Read(json);
-            Assert.AreEqual(76, SaveFormat.Version); // 76: letters and Boss custom errands
+            Assert.AreEqual(77, SaveFormat.Version); // 77: the blessing and the counters since dawn
             Assert.AreEqual(SaveFormat.Version, data.Version);
 
             var loaded = SaveFormat.Restore(data);

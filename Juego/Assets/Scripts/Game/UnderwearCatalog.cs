@@ -224,7 +224,6 @@ public static class UnderwearCatalog
     static readonly Color LinenWhite = new Color(0.92f, 0.90f, 0.85f, 1f);
     static readonly Color UndyedLinen = new Color(0.84f, 0.79f, 0.69f, 1f);
     static readonly Color SoftGrey = new Color(0.56f, 0.57f, 0.61f, 1f);
-    static readonly Color Charcoal = new Color(0.22f, 0.23f, 0.26f, 1f);
     static readonly Color PastelPink = new Color(0.97f, 0.72f, 0.82f, 1f);
     static readonly Color HotPink = new Color(0.92f, 0.18f, 0.52f, 1f);
     static readonly Color SkyBlue = new Color(0.52f, 0.78f, 0.95f, 1f);

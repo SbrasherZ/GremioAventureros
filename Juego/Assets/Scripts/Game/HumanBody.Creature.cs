@@ -60,7 +60,8 @@ public sealed partial class HumanBody
         body.heightScale = height / GoblinBaseHeight;
         instance.transform.localScale = Vector3.one * body.heightScale;
         body.skinnedRenderer = body.Part("Goblin");
-        foreach (var r in instance.GetComponentsInChildren<SkinnedMeshRenderer>(true)) r.updateWhenOffscreen = true;
+        body.cullOffscreen = IsNpcBody(instance.transform);
+        foreach (var r in instance.GetComponentsInChildren<SkinnedMeshRenderer>(true)) body.SetOffscreenSkinning(r);
         body.CacheBones();
         body.legAngles = LegAngles.Create(body);
         body.neutralFootHeight = body.GetLowestFootWorldY() - instance.transform.position.y;

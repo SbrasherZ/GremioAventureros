@@ -8,7 +8,6 @@ namespace AdventurersGuild.Core
         public const int PartySize = 2;
         public const int PericiaBase = 60;
         public const int PericiaPerRank = 5;
-        public const float WaveBreakSeconds = 4f;
         public const float ReturnDelaySeconds = 3f;
         public const float ReviveHealthShare = 0.2f;     // share of max health an unconscious companion wakes up with
         public const float CampfireWakeSeconds = 30f;    // seconds beside a campfire (within InteractRange) before they wake up

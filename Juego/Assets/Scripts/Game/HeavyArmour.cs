@@ -364,7 +364,7 @@ public sealed partial class HeavyArmour : MonoBehaviour
                 rt.localRotation = relRot;
                 rt.localScale = relScale;
 
-                smr.updateWhenOffscreen = true;
+                body.SetOffscreenSkinning(smr);
                 if (piece == UniformSkirtPiece) ApplyClothTint(smr, UniformNavy, UniformTrim);
                 else if (!civilPiece) ApplyClothTint(smr, mainTint, trimTint, female && isClothPiece && paletteIndex == BoneWhite);
                 renderers.Add(smr);
@@ -861,19 +861,7 @@ public sealed partial class HeavyArmour : MonoBehaviour
         }
     }
 
-    static bool TryBind(SkinnedMeshRenderer smr, string bone, out Matrix4x4 bind)
-    {
-        var bones = smr.bones;
-        var binds = smr.sharedMesh.bindposes;
-        for (int i = 0; i < bones.Length && i < binds.Length; i++)
-            if (bones[i] != null && bones[i].name == bone)
-            {
-                bind = binds[i];
-                return true;
-            }
-        bind = Matrix4x4.identity;
-        return false;
-    }
+    static bool TryBind(SkinnedMeshRenderer smr, string bone, out Matrix4x4 bind) => LegAngles.TryBind(smr, bone, out bind); // one copy of the lookup
 
     void RebindBones(SkinnedMeshRenderer smr, string piece)
     {
@@ -944,6 +932,7 @@ public sealed partial class HeavyArmour : MonoBehaviour
             for (int i = 0; i < mats.Length; i++)
             {
                 if (mats[i] == null || !mats[i].name.StartsWith(material, StringComparison.OrdinalIgnoreCase)) continue;
+                if (ownedMaterials.Contains(mats[i])) { mats[i].SetColor(BaseColorId, colour); continue; } // dyed again: our copy, no new one
                 var copy = new Material(mats[i]) { name = mats[i].name };
                 copy.SetColor(BaseColorId, colour);
                 ownedMaterials.Add(copy);
@@ -969,10 +958,11 @@ public sealed partial class HeavyArmour : MonoBehaviour
             body.SetStocking(StockingLook.None);
             if (civilTop) body.SetNippleShow(null);
             body.SetUnderStrapsHidden(false);
+            body.SetUnderTopHidden(false);
             if (body.Jiggle != null)
             {
                 body.Jiggle.SetZoneEnabled(JiggleZone.Bust, !body.Bound);
-                body.Jiggle.SetZoneHeld(JiggleZone.Bust, false);
+                body.Jiggle.SetZoneHeld(JiggleZone.Bust, body.UnderwearBustSupport >= HumanBody.UnderwearHeldSupport); // the underwear's hold again (SetUnderwear)
             }
         }
     }
@@ -1156,7 +1146,7 @@ public sealed partial class HeavyArmour : MonoBehaviour
         cloth.worldAccelerationScale = skirt ? SkirtWorldAccelerationScale : WorldAccelerationScale;
         if (skirt)
         {
-            cloth.useContinuousCollision = 1f; // a float in Unity's API: 1 turns it on
+            cloth.enableContinuousCollision = true;
             cloth.clothSolverFrequency = solverFrequency;
         }
         cloth.externalAcceleration = WindAcceleration;
@@ -1255,7 +1245,7 @@ public sealed partial class HeavyArmour : MonoBehaviour
         part.sharedMaterials = smr.sharedMaterials;
         part.shadowCastingMode = smr.shadowCastingMode;
         part.receiveShadows = smr.receiveShadows;
-        part.updateWhenOffscreen = true;
+        body.SetOffscreenSkinning(part);
         return part;
     }
 
@@ -1532,7 +1522,7 @@ public sealed partial class HeavyArmour : MonoBehaviour
         {
             var mesh = far ? farMesh : near;
             if (smr == null || smr.sharedMesh == mesh) continue;
-            var weights = new float[mesh.blendShapeCount]; // both have the same shapes in the same order
+            var weights = new float[Mathf.Min(mesh.blendShapeCount, smr.sharedMesh != null ? smr.sharedMesh.blendShapeCount : 0)]; // both have the same shapes in the same order
             for (int i = 0; i < weights.Length; i++) weights[i] = smr.GetBlendShapeWeight(i);
             smr.sharedMesh = mesh;
             for (int i = 0; i < weights.Length; i++) smr.SetBlendShapeWeight(i, weights[i]);

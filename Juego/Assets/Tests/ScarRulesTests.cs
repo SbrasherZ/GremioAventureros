@@ -190,6 +190,20 @@ namespace AdventurersGuild.Core.Tests
         }
 
         [Test]
+        public void NewMarkInAReusedSlotDropsTheOldBruiseStamp()
+        {
+            var look = new CharacterLook();
+            look.Set("mark1_shape", ScarRules.ShapeBruise);
+            ScarRules.StampBruises(look, 1);
+            look.Set("mark1_shape", ScarRules.ShapeNone); // removed by hand in the creator: the stamp stays behind
+            Assert.IsTrue(ScarRules.Apply(look, new ScarMark(ScarRules.ShapeBruise, 0, ScarRules.SizeMin, 0, 0, 0)));
+            Assert.AreEqual(0, look.Get("mark1_day"));
+            ScarRules.StampBruises(look, 30);
+            Assert.IsFalse(ScarRules.FadeBruises(look, 30), "the new bruise counts from its own day");
+            Assert.AreEqual(ScarRules.ShapeBruise, look.Get("mark1_shape"));
+        }
+
+        [Test]
         public void HeightBarSpansTheRaceRange()
         {
             Assert.AreEqual(1.50f, RaceHeights.Metres(Race.Human, 1.80f, 0), 1e-4f);

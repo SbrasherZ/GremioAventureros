@@ -32,7 +32,6 @@ public sealed class QuickBarHud
     GUIStyle label;
     int labelFont = -1;
 
-    public bool Dragging => dragId != null;
 
     // A backpack cell was pressed: its item follows the cursor until the button is let go.
     public void BeginDrag(string itemId)

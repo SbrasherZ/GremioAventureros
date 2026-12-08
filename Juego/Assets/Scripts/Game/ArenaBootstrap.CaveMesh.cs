@@ -998,9 +998,6 @@ public sealed partial class ArenaBootstrap
         return Mathf.Max(CaveTuningGame.WallTopMinHeight, apexH * CaveTuningGame.WallTopShare);
     }
 
-    static float CeilingHeightAt(CaveMap map, float wx, float wz) =>
-        LocalApexHeight(map, wx, wz, out _);
-
     static float SampleRockDisplacement3D(int seed, Vector3 p)
     {
         float nLarge = (CaveNoise3D(seed + 311, p.x / CaveTuningGame.NoiseLargeMetres, p.y / CaveTuningGame.NoiseLargeMetres, p.z / CaveTuningGame.NoiseLargeMetres) * 2f - 1f) * CaveTuningGame.NoiseLargeAmplitude;
@@ -2199,7 +2196,9 @@ public sealed partial class ArenaBootstrap
                         : new Vector2(w.x / tileMetres, w.y / tileMetres);
             }
             mesh.SetUVs(0, uvs);
-            if (mesh.triangles.Length > 0) mesh.RecalculateTangents();
+            bool hasIndices = false; // GetIndexCount reads the count; mesh.triangles copied every index of every submesh
+            for (int sm = 0; sm < mesh.subMeshCount && !hasIndices; sm++) hasIndices = mesh.GetIndexCount(sm) > 0;
+            if (hasIndices) mesh.RecalculateTangents();
         }
     }
 

@@ -11,7 +11,6 @@ namespace AdventurersGuild.Core
         public const float MaxWalkStep = 0.5f;
         public const float MaxDiagStep = 0.7f;
         public const float StepEpsilon = 1e-4f;
-        public const int MaxRelaxIterations = 256;
         public const int MaxStepSweepPasses = 64;
         public const float UnboundedHeight = 1e6f;
         public const float UnboundedCheckThreshold = 5e5f;
@@ -255,29 +254,6 @@ namespace AdventurersGuild.Core
         }
 
         /// <summary>
-        /// Flattens the given cells to their average height with a smooth surround blend; returns that level.
-        /// </summary>
-        public static float FlattenCellsToAverage(CaveMap map, IReadOnlyList<(int X, int Z)> cells, int blendRadius, bool[] locked = null)
-        {
-            if (map == null) throw new ArgumentNullException(nameof(map));
-            if (cells == null || cells.Count == 0 || map.Heights == null) return 0f;
-
-            double sum = 0;
-            int count = 0;
-            for (int i = 0; i < cells.Count; i++)
-            {
-                int x = cells[i].X, z = cells[i].Z;
-                if (!map.InBounds(x, z)) continue;
-                sum += map.Heights[z * map.Width + x];
-                count++;
-            }
-            if (count == 0) return 0f;
-            float avg = (float)(sum / count);
-            FlattenCells(map, cells, avg, blendRadius, locked);
-            return avg;
-        }
-
-        /// <summary>
         /// Flattens water cells to one constant level (lowest cell height so water sits in the valley and never runs uphill)
         /// with a smooth blend into the banks, locking the water cells if a lock array is supplied.
         /// </summary>
@@ -512,31 +488,31 @@ namespace AdventurersGuild.Core
             for (int z = 0; z < h; z++)
             {
                 int row = z * w;
-                bool hasNextZ = z + 1 < h;
-                int nextRow = row + w;
                 for (int x = 0; x < w; x++)
-                {
-                    int idx = row + x;
-                    if (cells[idx] == CaveCell.Rock) continue;
-                    float ha = heights[idx];
-
-                    if (x + 1 < w && cells[idx + 1] != CaveCell.Rock
-                        && Math.Abs(ha - heights[idx + 1]) > ReliefTuning.MaxWalkStep)
+                    if (cells[row + x] != CaveCell.Rock && !CellStepsOk(cells, heights, w, h, x, z))
                         return false;
-                    if (hasNextZ)
-                    {
-                        if (cells[nextRow + x] != CaveCell.Rock
-                            && Math.Abs(ha - heights[nextRow + x]) > ReliefTuning.MaxWalkStep)
-                            return false;
-                        if (x + 1 < w && cells[nextRow + x + 1] != CaveCell.Rock
-                            && Math.Abs(ha - heights[nextRow + x + 1]) > ReliefTuning.MaxDiagStep)
-                            return false;
-                        if (x > 0 && cells[nextRow + x - 1] != CaveCell.Rock
-                            && Math.Abs(ha - heights[nextRow + x - 1]) > ReliefTuning.MaxDiagStep)
-                            return false;
-                    }
-                }
             }
+            return true;
+        }
+
+        /// <summary>
+        /// For walkable cell (x, z): true when it keeps MaxWalkStep with its +x and +z neighbours and MaxDiagStep with both
+        /// +z diagonals (a scan over every cell checks each 8-neighbour pair once). Shared by CheckWalkStepLimits and the meadow validation.
+        /// </summary>
+        public static bool CellStepsOk(CaveCell[] cells, float[] heights, int w, int h, int x, int z)
+        {
+            int idx = z * w + x;
+            float ha = heights[idx];
+            if (x + 1 < w && cells[idx + 1] != CaveCell.Rock && Math.Abs(ha - heights[idx + 1]) > ReliefTuning.MaxWalkStep)
+                return false;
+            if (z + 1 >= h) return true;
+            int next = idx + w;
+            if (cells[next] != CaveCell.Rock && Math.Abs(ha - heights[next]) > ReliefTuning.MaxWalkStep)
+                return false;
+            if (x + 1 < w && cells[next + 1] != CaveCell.Rock && Math.Abs(ha - heights[next + 1]) > ReliefTuning.MaxDiagStep)
+                return false;
+            if (x > 0 && cells[next - 1] != CaveCell.Rock && Math.Abs(ha - heights[next - 1]) > ReliefTuning.MaxDiagStep)
+                return false;
             return true;
         }
 

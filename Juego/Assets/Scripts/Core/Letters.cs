@@ -311,6 +311,12 @@ namespace AdventurersGuild.Core
             int have = Stock.TryGetValue(letter.ResourceId, out int stock) ? stock : 0;
             if (have < letter.Count)
                 return $"No alcanza el almacén: tienes {have} y se requieren {letter.Count}.";
+            if (letter.State == LetterState.Posted)
+            {
+                var linked = FindCustomMissionById(letter.MissionLink);
+                if (linked != null && (Reserved.Contains(linked) || IsMissionTakenByAway(linked)))
+                    return "El encargo publicado ya está en marcha; espera a que vuelva el grupo.";
+            }
             return null;
         }
 
@@ -320,6 +326,13 @@ namespace AdventurersGuild.Core
                 return false;
 
             var letter = FindLetter(id);
+            // The posted errand is no longer needed: off the board, its escrow back, so the delivery is not paid twice.
+            if (letter.State == LetterState.Posted)
+            {
+                var linked = FindCustomMissionById(letter.MissionLink);
+                if (linked != null && !CancelCustomErrand(linked))
+                    return false;
+            }
             TakeStock(letter.ResourceId, letter.Count);
             Copper += letter.Offer;
             letter.State = LetterState.Filled;
@@ -431,7 +444,7 @@ namespace AdventurersGuild.Core
                 {
                     var mission = FindCustomMissionById(l.MissionLink);
                     if (mission != null)
-                        CancelCustomErrand(mission);
+                        CancelCustomErrand(mission); // an away party keeps its escrow until it settles
                 }
                 l.State = LetterState.Expired;
             }

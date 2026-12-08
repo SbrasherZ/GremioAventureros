@@ -147,7 +147,6 @@ namespace AdventurersGuild.Core
         public const float VitalSipDrain = 50f;         // Sorbo Vital: % of landed damage returned as healing
         public const float PenumbraPoolRange = 20f;     // Charco de Penumbra: ground target range in metres
         public const float PenumbraPoolRadius = 4f;     // Charco de Penumbra: ground pool radius in metres
-        public const float PenumbraPoolDuration = 6f;   // Charco de Penumbra: persistence in seconds
         public const int PenumbraPoolHits = 6;          // Charco de Penumbra: pulses over persistence (1 per second)
         public const float PenumbraPoolInterval = 1f;   // Charco de Penumbra: seconds between pulses
         public const float PenumbraPoolPulseDamage = 6.75f; // Charco de Penumbra: % of full spell power per pulse (6 × 6.75 = 40.5 %, ~40 % over 6 s)
@@ -389,14 +388,6 @@ namespace AdventurersGuild.Core
         // Damage multiplier for a BackBonus hit: scales potency from damagePercent to damagePercent + bonusPercent when behind.
         public static float BackFactor(float damagePercent, float bonusPercent, bool behind) =>
             behind && damagePercent > 0 && bonusPercent > 0 ? (damagePercent + bonusPercent) / damagePercent : 1f;
-
-        // Damage multiplier for a recipe hit's BackBonus (1 when the recipe has no BackBonus or neither behind nor hidden).
-        public static float RecipeBackFactor(SkillRecipe r, bool behind, bool hidden = false)
-        {
-            if (r == null) return 1f;
-            float bonus = r.Sum(SkillEffectKind.BackBonus);
-            return bonus > 0f ? BackFactor(r.Sum(SkillEffectKind.Damage), bonus, behind || hidden) : 1f;
-        }
 
         // Whether stealth still hides the caster from an enemy at distance metres.
         public static bool StealthHolds(float remaining, float distance) =>

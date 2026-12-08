@@ -8,7 +8,6 @@ using static ProceduralMesh;
 public static class GuildSiteModels
 {
     public const float MaxFootprintSize = 10.5f;
-    public const float MaxFootprintHalf = MaxFootprintSize * 0.5f;
 
     // Park constants
     public const float ParkFloorSize = 10.0f;
@@ -30,7 +29,6 @@ public static class GuildSiteModels
     public const float ParkTreeTopCrownH = 1.05f;
     public const float ParkTreeSideCrownW = 1.02f;
     public const float ParkTreeSideCrownH = 0.92f;
-    public const int ParkBenchCount = 2;
     public const float ParkBenchOffsetX = 2.35f;
     public const float ParkBenchLength = 1.56f;
     public const float ParkBenchDepth = 0.40f;

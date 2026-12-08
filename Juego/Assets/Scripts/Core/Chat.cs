@@ -11,6 +11,7 @@ namespace AdventurersGuild.Core
     public static class ChatCommands
     {
         public const int MaxNameLength = 25; // Twitch's own limit for user names
+        const string ReservedNameSuffix = "_";
 
         static readonly (string word, ChatCommand command)[] Words =
         {
@@ -94,15 +95,32 @@ namespace AdventurersGuild.Core
         internal static string Fold(string s)
         {
             var folded = new StringBuilder();
-            foreach (char c in s.Normalize(NormalizationForm.FormD))
+            foreach (char c in DropLoneSurrogates(s).Normalize(NormalizationForm.FormD))
                 if (CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark) folded.Append(char.ToLowerInvariant(c));
             return folded.ToString();
+        }
+
+        // A malformed chat message can carry half of a surrogate pair; string.Normalize throws on it.
+        static bool IsLoneSurrogate(string s, int i) =>
+            char.IsHighSurrogate(s[i]) ? i + 1 >= s.Length || !char.IsLowSurrogate(s[i + 1])
+            : char.IsLowSurrogate(s[i]) && (i == 0 || !char.IsHighSurrogate(s[i - 1]));
+
+        static string DropLoneSurrogates(string s)
+        {
+            StringBuilder clean = null;
+            for (int i = 0; i < s.Length; i++)
+            {
+                if (IsLoneSurrogate(s, i)) { clean ??= new StringBuilder(s, 0, i, s.Length); continue; }
+                clean?.Append(s[i]);
+            }
+            return clean?.ToString() ?? s;
         }
 
         internal static string StripAndCollapse(string raw)
         {
             var clean = new StringBuilder();
-            foreach (char c in raw ?? "")
+            raw = DropLoneSurrogates(raw ?? "");
+            foreach (char c in raw)
             {
                 if (char.IsControl(c) || c == '<' || c == '>' || CharUnicodeInfo.GetUnicodeCategory(c) == UnicodeCategory.Format) continue;
                 if (char.IsWhiteSpace(c)) { if (clean.Length > 0 && clean[clean.Length - 1] != ' ') clean.Append(' '); continue; }
@@ -123,6 +141,8 @@ namespace AdventurersGuild.Core
         {
             string text = TruncateSurrogateSafe(StripAndCollapse(name), MaxNameLength);
             // PROFANITY FILTER HOOK: a blocklist check on the sanitized name goes here (none for now).
+            // Memories name the Boss with a reserved id; a viewer called that would read as the Boss.
+            if (string.Equals(text, Memory.BossId, StringComparison.OrdinalIgnoreCase)) text += ReservedNameSuffix;
             return text;
         }
     }

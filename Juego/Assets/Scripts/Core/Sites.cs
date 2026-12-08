@@ -351,7 +351,6 @@ namespace AdventurersGuild.Core
 
         // Clearing points of interest (11x11 square plan with walkable outer ring at 0 and 10)
         public const int ClearingBoxSize = 11;
-        public const int ClearingBoxHalf = 5;
         public const int ClearingMinRadius = 7;
         public const int ClearingQuarterTurns = 4;
 

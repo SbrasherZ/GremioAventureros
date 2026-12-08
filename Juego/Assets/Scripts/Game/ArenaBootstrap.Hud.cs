@@ -24,6 +24,8 @@ public sealed partial class ArenaBootstrap
     const string CastBarId = "player.cast";
     const string MineBarId = "player.mine";
 
+    static readonly Status[] AllStatuses = (Status[])System.Enum.GetValues(typeof(Status)); // the tags loop these every OnGUI event
+    static readonly Buff[] AllBuffs = (Buff[])System.Enum.GetValues(typeof(Buff));
     static readonly Color HealthGreen = new Color(0.18f, 0.75f, 0.44f);
     static readonly Color HealthYellow = new Color(0.90f, 0.71f, 0.13f);
     static readonly Color HealthRed = new Color(0.84f, 0.23f, 0.23f);
@@ -580,7 +582,7 @@ public sealed partial class ArenaBootstrap
         float tagX = marginX;
         float tagY = Mathf.Max(nvRect.yMax, afterBarsY) + Mathf.Round(4f * s);
         float tagGap = Mathf.Round(4f * s);
-        foreach (Status st in System.Enum.GetValues(typeof(Status)))
+        foreach (Status st in AllStatuses)
         {
             if (!Player.Statuses.Has(st)) continue;
             string stacks = st == Status.Poison && Player.Statuses.Stacks(st) > 1 ? $" ×{Player.Statuses.Stacks(st)}" : "";
@@ -588,7 +590,7 @@ public sealed partial class ArenaBootstrap
             Color border = StatusBorderColor(st);
             tagX += DrawStatusTag(new Vector2(tagX, tagY), label, border, s) + tagGap;
         }
-        foreach (Buff bf in System.Enum.GetValues(typeof(Buff)))
+        foreach (Buff bf in AllBuffs)
         {
             if (!Player.Buffs.Has(bf)) continue;
             string label = $"{DisplayText.Of(bf)} {Player.Buffs.Remaining(bf):0.0}s";
@@ -681,7 +683,7 @@ public sealed partial class ArenaBootstrap
         if (count == 0) return;
 
         var k = Keyboard.current;
-        if (k != null && !k.altKey.isPressed)
+        if (k != null && !k.altKey.isPressed && Player.InputEnabled) // keys a menu holds cast nothing: no glow
         {
             for (int i = 0; i < count; i++)
             {
@@ -723,8 +725,9 @@ public sealed partial class ArenaBootstrap
             bool mana = recipe.Resource == SkillResource.Mana;
             bool ki = recipe.Resource == SkillResource.Ki;
             bool canPayLife = SkillRules.CanPayLife(recipe, Player.Health, Player.MaxHealth);
-            bool affordable = canPayLife && (ki ? Player.Ki.Current >= recipe.Cost
-                : (mana ? Player.Mana.Current : Player.SkillVigor.Current) >= recipe.Cost);
+            float cost = recipe.Cost * Player.SkillCostFactorFor(recipe); // what UseSkill will charge
+            bool affordable = canPayLife && (ki ? Player.Ki.Current >= cost
+                : (mana ? Player.Mana.Current : Player.SkillVigor.Current) >= cost);
             bool ready = unlocked && left <= 0f && affordable;
 
             float cx = startCx + i * step;
@@ -741,9 +744,10 @@ public sealed partial class ArenaBootstrap
             bgCol.a = Mathf.Clamp01(bgCol.a * (ready ? 1f : 0.85f));
             DrawThemedFrame(sq, bgCol, borderCol, 2);
 
-            if (unlocked && left > 0f && recipe.Cooldown > 0f)
+            float cooldown = Player.SkillCooldownFor(recipe);
+            if (unlocked && left > 0f && cooldown > 0f)
             {
-                float cdFrac = Mathf.Clamp01(left / recipe.Cooldown);
+                float cdFrac = Mathf.Clamp01(left / cooldown);
                 float inner = side - 4f;
                 GUI.color = new Color(0f, 0f, 0f, 0.68f);
                 GUI.DrawTexture(new Rect(sq.x + 2f, sq.y + 2f, inner, inner * cdFrac), Texture2D.whiteTexture);
@@ -763,9 +767,9 @@ public sealed partial class ArenaBootstrap
 
             // Cost in top-right corner of the diamond (or centred above when it also spends life).
             bool hasLifeCost = recipe.LifeShare > 0f;
-            string costText = bar.Unchosen(i) ? "" : hasLifeCost ? $"{recipe.Cost:0} · {recipe.LifeShare * 100f:0} % vida"
-                : ki ? $"{recipe.Cost:0} ki"
-                : $"{recipe.Cost:0}";
+            string costText = bar.Unchosen(i) ? "" : hasLifeCost ? $"{cost:0} · {recipe.LifeShare * 100f:0} % vida"
+                : ki ? $"{cost:0} ki"
+                : $"{cost:0}";
             Color costCol = hasLifeCost ? new Color(1f, 0.55f, 0.55f, dim)
                 : ki ? new Color(KiBarColor.r, KiBarColor.g, KiBarColor.b, dim)
                 : mana ? new Color(0.55f, 0.78f, 1f, dim)
@@ -830,7 +834,7 @@ public sealed partial class ArenaBootstrap
                 float eTagX = sx - bw * 0.5f;
                 float eTagY = sy + bh * 0.5f + Mathf.Round(2f * s);
                 float eGap = Mathf.Round(3f * s);
-                foreach (Status st in System.Enum.GetValues(typeof(Status)))
+                foreach (Status st in AllStatuses)
                 {
                     if (!e.Statuses.Has(st)) continue;
                     string stacks = st == Status.Poison && e.Statuses.Stacks(st) > 1 ? $" ×{e.Statuses.Stacks(st)}" : "";
@@ -879,7 +883,7 @@ public sealed partial class ArenaBootstrap
             float bTagX = barRect.x;
             float bTagY = barRect.yMax + Mathf.Round(4f * s);
             float bGap = Mathf.Round(4f * s);
-            foreach (Status st in System.Enum.GetValues(typeof(Status)))
+            foreach (Status st in AllStatuses)
             {
                 if (!boss.Statuses.Has(st)) continue;
                 string stacks = st == Status.Poison && boss.Statuses.Stacks(st) > 1 ? $" ×{boss.Statuses.Stacks(st)}" : "";
@@ -887,7 +891,7 @@ public sealed partial class ArenaBootstrap
                 Color border = StatusBorderColor(st);
                 bTagX += DrawStatusTag(new Vector2(bTagX, bTagY), label, border, s) + bGap;
             }
-            foreach (Buff bf in System.Enum.GetValues(typeof(Buff)))
+            foreach (Buff bf in AllBuffs)
             {
                 if (!boss.Buffs.Has(bf)) continue;
                 string label = $"{DisplayText.Of(bf)} {boss.Buffs.Remaining(bf):0.0}s";

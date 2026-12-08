@@ -604,6 +604,8 @@ namespace AdventurersGuild.Core
                 if (built != null) last = built;
                 if (valid) return built;
             }
+            if (last == null)
+                throw new InvalidOperationException($"Crypt generation failed on every attempt (seed {seed}, rarity {rarity}).");
             return last;
         }
 

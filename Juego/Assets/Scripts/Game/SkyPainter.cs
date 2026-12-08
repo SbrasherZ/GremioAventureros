@@ -126,7 +126,7 @@ public class SkyPainter
 
     void ConfigureMainCamera()
     {
-        var cam = Camera.main;
+        var cam = GraphicsApplier.ActiveCamera;
         if (cam != null && cam != configuredCamera)
         {
             cam.clearFlags = CameraClearFlags.Skybox;
@@ -247,7 +247,7 @@ public class SkyPainter
         material.SetFloat(CloudScaleId, CloudDomeScale);
 
         EnsureProbe();
-        var cam = Camera.main;
+        var cam = GraphicsApplier.ActiveCamera;
         probe.transform.position = cam != null ? cam.transform.position : Vector3.zero;
         float now = Time.unscaledTime;
         if (!probeRendered || now - lastProbeRenderTime >= SkyProbeInterval)

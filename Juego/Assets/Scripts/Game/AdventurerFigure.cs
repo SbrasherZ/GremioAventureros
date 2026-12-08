@@ -68,7 +68,8 @@ public partial class AdventurerFigure : MonoBehaviour
     MeshRenderer badge;
     Rank? badgeRank;
     NameTag nameTag;
-    string tagName;
+    string tagWorld, tagReal;
+    bool tagKnown;
     Color outfitColor;
     bool tagViewer, inParty, tagInParty, shown = true, simpleLod, distant, unscaledTime;
     float scale = 1, legSwing = 1, yaw, yawSpeed, targetYaw, phase, walk, idleSeed, gestureClock, gesturePeriod, gesture = -1, lookYaw;
@@ -451,8 +452,8 @@ public partial class AdventurerFigure : MonoBehaviour
     // Follows the adventurer: rank badge, name tag and the weapons in hand, rebuilt only when they change (loot, defeat, party, rename).
     public void Sync(Adventurer a)
     {
-        string shownTag = a.RealNameKnown ? $"{a.WorldName}/{a.RealName}" : a.WorldName ?? "";
-        bool rebuildTag = badgeRank != a.Rank || tagInParty != inParty || tagName != shownTag;
+        // Compared by parts: building "World/Real" here ran every frame for every adventurer.
+        bool rebuildTag = badgeRank != a.Rank || tagInParty != inParty || tagWorld != a.WorldName || tagKnown != a.RealNameKnown || (a.RealNameKnown && tagReal != a.RealName);
         if (badgeRank != a.Rank)
         {
             badgeRank = a.Rank;
@@ -460,7 +461,9 @@ public partial class AdventurerFigure : MonoBehaviour
         }
         if (rebuildTag)
         {
-            tagName = shownTag;
+            tagWorld = a.WorldName;
+            tagReal = a.RealName;
+            tagKnown = a.RealNameKnown;
             tagInParty = inParty;
             if (nameTag) Destroy(nameTag.gameObject);
             nameTag = null;
@@ -698,6 +701,11 @@ public partial class AdventurerFigure : MonoBehaviour
         bone.rotation = w > 0f ? Quaternion.Slerp(procedural, bone.rotation, w) : procedural;
     }
 
+    // Bone names by side (0 right, 1 left): the per-frame sync and the fall's follow build no strings.
+    static readonly string[] UpperArmOf = { "RightUpperArm", "LeftUpperArm" }, LowerArmOf = { "RightLowerArm", "LeftLowerArm" },
+        HandOf = { "RightHand", "LeftHand" }, UpperLegOf = { "RightUpperLeg", "LeftUpperLeg" }, LowerLegOf = { "RightLowerLeg", "LeftLowerLeg" },
+        FootOf = { "RightFoot", "LeftFoot" };
+
     void SyncBones()
     {
         Unfollow();
@@ -725,19 +733,18 @@ public partial class AdventurerFigure : MonoBehaviour
         BlendBone(headBone, head.rotation * restRel["Head"], UpperWeight(w, guarding));
         for (int i = 0; i < 2; i++)
         {
-            string side = i == 0 ? "Right" : "Left";
             float armW = UpperWeight(w, guard[i]);
-            BlendBone(upperArmBones[i], arms[i].rotation * restRel[side + "UpperArm"], armW);
+            BlendBone(upperArmBones[i], arms[i].rotation * restRel[UpperArmOf[i]], armW);
             var lowerArmProxy = Rigged ? forearms[i] : arms[i];
             if (!Rigged) hands[i].localRotation = wrist[i]; // the fist turned to its grip (GripTurn)
-            BlendBone(lowerArmBones[i], lowerArmProxy.rotation * Quaternion.Euler(-elbowBend[i], 0, 0) * restRel[side + "LowerArm"], armW);
-            BlendBone(handBones[i], hands[i].rotation * restRel[side + "Hand"], armW);
+            BlendBone(lowerArmBones[i], lowerArmProxy.rotation * Quaternion.Euler(-elbowBend[i], 0, 0) * restRel[LowerArmOf[i]], armW);
+            BlendBone(handBones[i], hands[i].rotation * restRel[HandOf[i]], armW);
 
-            BlendBone(upperLegBones[i], legs[i].rotation * restRel[side + "UpperLeg"], w);
+            BlendBone(upperLegBones[i], legs[i].rotation * restRel[UpperLegOf[i]], w);
             var lowerLegProxy = Rigged ? knees[i] : legs[i];
-            BlendBone(lowerLegBones[i], lowerLegProxy.rotation * restRel[side + "LowerLeg"], w);
+            BlendBone(lowerLegBones[i], lowerLegProxy.rotation * restRel[LowerLegOf[i]], w);
             var footProxy = Rigged ? feet[i] : (Rigged ? knees[i] : legs[i]);
-            BlendBone(footBones[i], footProxy.rotation * restRel[side + "Foot"], w);
+            BlendBone(footBones[i], footProxy.rotation * restRel[FootOf[i]], w);
             if (Mathf.Abs(heelDeg) > HeelEpsilon && footBones[i] && toeBones[i])
             {
                 // About the body's left-right axis: + tips the forward-pointing toes down; the toes bend back up to the floor.
@@ -757,10 +764,9 @@ public partial class AdventurerFigure : MonoBehaviour
         else if (w > 0f) FollowLegs(w);
         for (int i = 0; i < 2; i++)
         {
-            string side = i == 0 ? "Right" : "Left";
             if (handBones[i])
             {
-                if (w > 0f) hands[i].rotation = handBones[i].rotation * Quaternion.Inverse(restRel[side + "Hand"]);
+                if (w > 0f) hands[i].rotation = handBones[i].rotation * Quaternion.Inverse(restRel[HandOf[i]]);
                 else if (!Rigged) hands[i].localRotation = wrist[i];
                 hands[i].position = handBones[i].position + hands[i].rotation * Vector3.down * PalmOffset;
             }
@@ -795,9 +801,8 @@ public partial class AdventurerFigure : MonoBehaviour
         Follow(hips, "Hips", hipsBone, w); // parents before their children
         for (int i = 0; i < 2; i++)
         {
-            string side = i == 0 ? "Right" : "Left";
-            Follow(arms[i], side + "UpperArm", upperArmBones[i], w);
-            Follow(forearms[i], side + "LowerArm", lowerArmBones[i], w);
+            Follow(arms[i], UpperArmOf[i], upperArmBones[i], w);
+            Follow(forearms[i], LowerArmOf[i], lowerArmBones[i], w);
         }
         FollowLegs(w);
     }
@@ -807,15 +812,14 @@ public partial class AdventurerFigure : MonoBehaviour
     {
         for (int i = 0; i < 2; i++)
         {
-            string side = i == 0 ? "Right" : "Left";
             if (!Rigged)
             {
-                Follow(legs[i], side + "LowerLeg", lowerLegBones[i], w, kneeFromPivot[i]);
+                Follow(legs[i], LowerLegOf[i], lowerLegBones[i], w, kneeFromPivot[i]);
                 continue;
             }
-            Follow(legs[i], side + "UpperLeg", upperLegBones[i], w);
-            Follow(knees[i], side + "LowerLeg", lowerLegBones[i], w, kneeFromPivot[i]);
-            Follow(feet[i], side + "Foot", footBones[i], w);
+            Follow(legs[i], UpperLegOf[i], upperLegBones[i], w);
+            Follow(knees[i], LowerLegOf[i], lowerLegBones[i], w, kneeFromPivot[i]);
+            Follow(feet[i], FootOf[i], footBones[i], w);
         }
     }
 
@@ -845,6 +849,18 @@ public partial class AdventurerFigure : MonoBehaviour
     // is under the floor. Put back with the pivots (Unfollow).
     const float WeaponClearance = 0.01f; // m above the floor
     const int RestPasses = 2;            // lifting the lowest point can leave another one under
+    // Each held weapon's readable meshes and their vertices, read once (cleared by Equip): a fall reads them every frame.
+    readonly Dictionary<GameObject, (Transform part, Vector3[] verts)[]> heldVertices = new Dictionary<GameObject, (Transform, Vector3[])[]>();
+
+    (Transform part, Vector3[] verts)[] HeldVertices(GameObject go)
+    {
+        if (heldVertices.TryGetValue(go, out var cached)) return cached;
+        var parts = new List<(Transform, Vector3[])>();
+        foreach (var filter in go.GetComponentsInChildren<MeshFilter>())
+            if (filter.sharedMesh && filter.sharedMesh.isReadable) parts.Add((filter.transform, filter.sharedMesh.vertices));
+        return heldVertices[go] = parts.ToArray();
+    }
+
     void RestOnFloor()
     {
         float floor = FloorY + WeaponClearance;
@@ -859,11 +875,11 @@ public partial class AdventurerFigure : MonoBehaviour
             for (int pass = 0; pass < RestPasses; pass++)
             {
                 var lowest = new Vector3(0f, floor, 0f);
-                foreach (var filter in go.GetComponentsInChildren<MeshFilter>())
+                foreach (var (part, verts) in HeldVertices(go))
                 {
-                    if (!filter.sharedMesh || !filter.sharedMesh.isReadable) continue;
-                    var toWorld = filter.transform.localToWorldMatrix;
-                    foreach (var v in filter.sharedMesh.vertices)
+                    if (!part) continue;
+                    var toWorld = part.localToWorldMatrix;
+                    foreach (var v in verts)
                     {
                         var p = toWorld.MultiplyPoint3x4(v);
                         if (p.y < lowest.y) lowest = p;
@@ -1585,11 +1601,12 @@ public partial class AdventurerFigure : MonoBehaviour
     {
         foreach (var go in held) if (go) { go.SetActive(false); Destroy(go); } // gone this frame: a re-equip mid-gesture shows no double
         held.Clear();
+        heldVertices.Clear();
         bowString = null;
         drawingBow = aimingBow = false;
         carried.Clear();
         ClearMounts();
-        for (int i = 0; i < 2; i++) { heldShield[i] = null; CurlFist(i, false); wrist[i] = Quaternion.identity; elbowBend[i] = 0f; }
+        for (int i = 0; i < 2; i++) { heldShield[i] = null; CurlFist(i, false); wrist[i] = Quaternion.identity; elbowBend[i] = 0f; reachAt[i] = null; } // a bow swapped mid-aim leaves no reach
         heldMain = main;
         heldOff = off;
         for (int i = 0; i < 2; i++)

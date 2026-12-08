@@ -21,7 +21,6 @@ public static class GloveCatalog
 
     static readonly Color Black = new Color(0.075f, 0.075f, 0.085f, 1f);
     static readonly Color White = new Color(0.92f, 0.92f, 0.94f, 1f);
-    static readonly Color Grey = new Color(0.78f, 0.78f, 0.80f, 1f);
     static readonly Color Navy = new Color(0.14f, 0.20f, 0.45f, 1f);
     static readonly Color Gold = new Color(0.95f, 0.75f, 0.30f, 1f);
     static readonly Color Silver = new Color(0.80f, 0.82f, 0.86f, 1f);

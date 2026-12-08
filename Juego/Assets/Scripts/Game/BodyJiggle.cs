@@ -89,6 +89,7 @@ public sealed class BodyJiggle : MonoBehaviour
     public bool ArmsYield = true;
     Renderer skin;
     float size = 0.5f;
+    bool fitted; // FitSamples ran for this size since Init
     bool needsReset = true;
     bool atRest = true;
 
@@ -106,6 +107,7 @@ public sealed class BodyJiggle : MonoBehaviour
             float radius = Mathf.Lerp(SmallSampleRadius, LargeSampleRadius, size);
             parts.Add(new Part { bone = bone, zone = zone, restLocal = bone.localRotation, restLocalPosition = bone.localPosition, tipLocal = tipLocal, sampleLocal = tipLocal * SampleAlong, sampleRadius = radius, coverRadius = radius });
         }
+        fitted = false;
         needsReset = true;
     }
 
@@ -123,7 +125,10 @@ public sealed class BodyJiggle : MonoBehaviour
 
     public void SetSize(float size01)
     {
-        size = Mathf.Clamp01(size01);
+        float s = Mathf.Clamp01(size01);
+        if (fitted && s == size) return; // the creator calls Apply every frame; FitSamples bakes the skin
+        size = s;
+        fitted = true;
         FitSamples();
     }
 
@@ -194,9 +199,7 @@ public sealed class BodyJiggle : MonoBehaviour
     // Off under a rigid plate over that zone (HeavyArmour); a piece with cloth or leather there leaves it on.
     public void SetZoneEnabled(JiggleZone zone, bool on)
     {
-        if (on) suppressed.Remove(zone);
-        else suppressed.Add(zone);
-        needsReset = true;
+        if (on ? suppressed.Remove(zone) : suppressed.Add(zone)) needsReset = true; // only a real change restarts the swing
     }
 
     public bool ZoneEnabled(JiggleZone zone) => !suppressed.Contains(zone);
@@ -205,9 +208,7 @@ public sealed class BodyJiggle : MonoBehaviour
     // while still letting arm colliders lift the zone.
     public void SetZoneHeld(JiggleZone zone, bool on)
     {
-        if (on) held.Add(zone);
-        else held.Remove(zone);
-        needsReset = true;
+        if (on ? held.Add(zone) : held.Remove(zone)) needsReset = true;
     }
 
     public bool ZoneHeld(JiggleZone zone) => held.Contains(zone);
@@ -325,7 +326,7 @@ public sealed class BodyJiggle : MonoBehaviour
         RestoreArms(); // before the lift reads them
         if (skin != null && !skin.isVisible) { Rest(); return; }
         float maxDist = GameSettings.EffectiveHairPhysicsDistance;
-        var cam = Camera.main;
+        var cam = GraphicsApplier.ActiveCamera;
         if (maxDist <= 0f || (cam != null && (cam.transform.position - transform.position).sqrMagnitude > maxDist * maxDist))
             Rest();
         else

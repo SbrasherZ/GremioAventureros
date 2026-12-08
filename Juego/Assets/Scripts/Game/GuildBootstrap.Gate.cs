@@ -244,9 +244,11 @@ public partial class GuildBootstrap
             if (entry.Id != id || !entry.Available) continue;
             if (entry.Id == DungeonDestinationId)
             {
+                var prepared = PreparedOuting;
                 MapOpen = false;
                 Cursor.lockState = chatOpen ? CursorLockMode.None : CursorLockMode.Locked;
                 StartPreparedOuting();
+                if (Outing.Current != prepared) { MapOpen = true; CloseMap(); } // refused (its note is shown): back inside the gate, as Esc does
             }
             return;
         }

@@ -49,6 +49,11 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(new string('x', 24), ChatCommands.SanitizeName(new string('x', 24) + "\U0001F600"), "never splits a surrogate pair");
             Assert.AreEqual("", ChatCommands.SanitizeName("\n<>‮ "));
             Assert.AreEqual("", ChatCommands.SanitizeName(null));
+            Assert.AreEqual("Boss_", ChatCommands.SanitizeName(" Boss "), "the Boss's memory id is not a viewer name");
+            Assert.AreEqual("bossa", ChatCommands.SanitizeName("bossa"));
+            Assert.AreEqual("ab", ChatCommands.SanitizeName("a\uD800b\uDC00"), "lone surrogate halves are dropped");
+            Assert.AreEqual("\U0001F600", ChatCommands.SanitizeName("\U0001F600"), "a whole pair stays");
+            Assert.AreEqual("ana", ChatCommands.NormalizeTargetName("@An\uDC00a"), "a malformed message cannot throw in Normalize");
         }
 
         [Test]

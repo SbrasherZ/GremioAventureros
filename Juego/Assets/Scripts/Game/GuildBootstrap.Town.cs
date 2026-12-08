@@ -1133,7 +1133,7 @@ public partial class GuildBootstrap
     void TickWorkers()
     {
         if (workers.Count == 0) return;
-        var view = cam ? cam : Camera.main ? Camera.main.transform : null;
+        var view = cam ? cam : GraphicsApplier.ActiveCamera is Camera active && active ? active.transform : null;
         Vector3 camPos = view ? view.position : Vector3.zero;
         float reachSqr = WorkerAnimReach * WorkerAnimReach;
         float dt = Time.deltaTime;

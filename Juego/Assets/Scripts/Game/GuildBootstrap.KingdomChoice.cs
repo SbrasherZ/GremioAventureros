@@ -110,7 +110,8 @@ public partial class GuildBootstrap
     void HandleKingdomMenuInput(Keyboard keyboard)
     {
         if (!keyboard.escapeKey.wasPressedThisFrame) return;
-        if (showCrestEditor) CloseCrestEditor(false);
+        if (GUIUtility.keyboardControl != 0) GUIUtility.keyboardControl = 0; // the first Esc only leaves the text field, so the typed name stays
+        else if (showCrestEditor) CloseCrestEditor(false);
         else ReturnFromKingdomMenuToCreator();
     }
 

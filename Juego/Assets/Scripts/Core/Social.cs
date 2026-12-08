@@ -147,8 +147,8 @@ namespace AdventurersGuild.Core
             foreach (var pair in affinity)
                 if (pair.Key.Item1 == a && (above ? pair.Value >= threshold : pair.Value <= threshold))
                     list.Add((pair.Key.Item2, pair.Value));
-            list.Sort((x, y) => above ? y.aff.CompareTo(x.aff) : x.aff.CompareTo(y.aff));
-            return list.Select(x => x.other);
+            // Stable sort (ties keep their order), so every runtime lists them the same way.
+            return (above ? list.OrderByDescending(x => x.aff) : list.OrderBy(x => x.aff)).Select(x => x.other);
         }
     }
 }

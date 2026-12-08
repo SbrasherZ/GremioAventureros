@@ -77,7 +77,8 @@ public sealed class RainFx : MonoBehaviour
         if (initialized) return;
         initialized = true;
 
-        GameSettings.Apply();
+        // Rain only needs the master volume (its sources play unscaled); the full Apply would redo resolution and quality.
+        if (!GameSettings.UnderTest) AudioListener.volume = GameSettings.Volume;
         BuildParticles();
         BuildAudio();
     }
@@ -241,7 +242,7 @@ public sealed class RainFx : MonoBehaviour
 
     void FollowCamera()
     {
-        var cam = Camera.main;
+        var cam = GraphicsApplier.ActiveCamera;
         if (cam && emitterTransform)
             emitterTransform.position = cam.transform.position + Vector3.up * HeightAboveCamera;
     }

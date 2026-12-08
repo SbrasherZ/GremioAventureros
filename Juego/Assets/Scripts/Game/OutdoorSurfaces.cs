@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using AdventurersGuild.Core;
 using UnityEngine;
 
@@ -169,12 +170,13 @@ public static class OutdoorSurfaces
         Prepare(map);
         int tw = cw * texelsPerCell + 1, th = ch * texelsPerCell + 1;
         var pixels = new Color32[tw * th];
-        for (int pz = 0; pz < th; pz++)
+        var weights = cellWeights;
+        Parallel.For(0, th, pz => // rows on worker threads: Bilinear only reads
         {
             float fz = cz0 + pz / (float)texelsPerCell;
             for (int px = 0; px < tw; px++)
-                pixels[pz * tw + px] = Bilinear(map.Nav, cellWeights, cx0 + px / (float)texelsPerCell, fz);
-        }
+                pixels[pz * tw + px] = Bilinear(map.Nav, weights, cx0 + px / (float)texelsPerCell, fz);
+        });
         var tex = new Texture2D(tw, th, TextureFormat.RGBA32, true, true)
         {
             name = $"SueloCapas_{cx0}_{cz0}",
@@ -212,7 +214,7 @@ public static class OutdoorSurfaces
         return Color.Lerp(Color.Lerp(At(x0, z0), At(x0 + 1, z0), tx), Color.Lerp(At(x0, z0 + 1), At(x0 + 1, z0 + 1), tx), tz);
     }
 
-    static void Prepare(ForestMap map)
+    internal static void Prepare(ForestMap map)
     {
         if (preparedMap == map && cellWeights != null) return;
         preparedMap = map;

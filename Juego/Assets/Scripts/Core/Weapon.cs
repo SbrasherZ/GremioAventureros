@@ -160,7 +160,7 @@ namespace AdventurersGuild.Core
         public WeaponFamily Family;
         public int BlueprintSeed, ValueSeed;
         public Rarity Rarity;
-        public int Material; // equals (int)Rarity (0..WeaponGenerator.MaterialCount-1: iron, steel, mithril, orichalcum, lunar, adamantite; docs/borradores/estadisticas_y_danio.md section 3.7)
+        public int Material; // equals (int)Rarity (0..5: iron, steel, mithril, orichalcum, lunar, adamantite; docs/borradores/estadisticas_y_danio.md section 3.7)
 
         // Name parts as data; the presentation layer assembles the display name.
         public WeaponType Type;
@@ -237,7 +237,7 @@ namespace AdventurersGuild.Core
     // Every family shares the rarity roll, metal, effects, skills, name, damage range and value; only the shape rolls are its own.
     public static class WeaponGenerator
     {
-        public const int MaterialCount = 6, EffectCount = 8, PassiveCount = 4, ActiveCount = 4;
+        public const int EffectCount = 8, PassiveCount = 4, ActiveCount = 4;
         // Fixed combat damage range per metal/rarity (iron, steel, mithril, orichalcum, lunar, adamantite; section 3.7).
         public static readonly int[] DamageMin = { 6, 12, 19, 28, 38, 49 };
         public static readonly int[] DamageMax = { 14, 23, 32, 42, 51, 60 };

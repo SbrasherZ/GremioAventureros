@@ -483,7 +483,7 @@ namespace AdventurersGuild.Core
             : CombatTuning.ReferenceDamage * (float)Math.Pow(weaponDamage / CombatTuning.ReferenceDamage, CombatTuning.PowerCurve);
 
         // speedFactor: the attacker's own (StatRules.AttackSpeedFactor); the total stays within MaxAttackSpeed.
-        public static float AttackSpeed(Loadout l, float speedFactor = 1) => Math.Min(CombatTuning.MaxAttackSpeed, l.Speed * speedFactor);
+        public static float AttackSpeed(Loadout l, float speedFactor = 1) => Math.Clamp(l.Speed * speedFactor, CombatTuning.MinAttackSpeed, CombatTuning.MaxAttackSpeed);
         public static float SwingTime(Loadout l, float speedFactor = 1) => CombatTuning.LightSwingTime / AttackSpeed(l, speedFactor) * ShotTimeFactor(l);
         public static float HeavyTime(Loadout l, float speedFactor = 1) => CombatTuning.HeavySwingTime / AttackSpeed(l, speedFactor) * ShotTimeFactor(l);
 
@@ -1084,6 +1084,7 @@ namespace AdventurersGuild.Core
                 Status.Curse => CombatTuning.CurseTime,
                 _ => CombatTuning.ShockTime,
             };
+            if (factor * baseTime <= 0f) return; // fully resisted (or Bless on it): no time, so no stack either
             // A shorter one (a pierce's light bleed: CombatTuning.LightBleedShare) never cuts a longer one short.
             left[i] = Math.Max(left[i], factor * baseTime);
             stacks[i] = s == Status.Poison ? Math.Min(CombatTuning.PoisonMaxStacks, stacks[i] + 1) : 1;

@@ -47,6 +47,10 @@ public static class UiTheme
     static readonly GUIContent fitContent = new();
     static readonly GUIContent fitProbeContent = new("Ag");
     static readonly GUIContent fitWordContent = new();
+    // PrepareFitStyle's answers (several CalcSize each), per label and rect: the same buttons ask again on every repaint.
+    const int FitCacheMax = 2048;
+    static readonly Dictionary<(string text, GUIStyle source, float w, float h, float scale, Font font, int size,
+        (int l, int r, int t, int b) pad, FontStyle fontStyle, bool rich), (int size, bool wrap, RectOffset pad)> fitResults = new();
     static Texture2D whiteTex;
     static Font fallbackFont;
     static int fitStyleCacheVersion = -1;
@@ -91,7 +95,6 @@ public static class UiTheme
     public static Color TextColor { get { Ensure(); return currentPalette.WinText; } }
     public static Color WarningColor { get { Ensure(); return currentPalette.WinWarning; } }
     public static Color NoteBgColor { get { Ensure(); return currentPalette.NoteBg; } }
-    public static Color NoteBorderColor { get { Ensure(); return currentPalette.NoteBorder; } }
     public static Color NoteTextColor { get { Ensure(); return currentPalette.NoteText; } }
 
     public static GUIStyle Window { get { Ensure(); return window; } }
@@ -315,56 +318,6 @@ public static class UiTheme
     }
 
     /// <summary>
-    /// Draws a hint line (parts split by three spaces; each part split at the first ": ")
-    /// as a horizontal row of KeyCap + WindowText labels inside one Window box.
-    /// </summary>
-    public static void KeyHint(string hint)
-    {
-        if (string.IsNullOrEmpty(hint)) return;
-        Ensure();
-
-        float s = Scale;
-        float minKeyW = Mathf.Round(22f * s);
-        float keyGap = Mathf.Round(4f * s);
-        float partGap = Mathf.Round(12f * s);
-
-        string[] parts = hint.Split(new[] { "   " }, StringSplitOptions.RemoveEmptyEntries);
-        GUILayout.BeginHorizontal(window, GUILayout.ExpandWidth(false));
-        for (int i = 0; i < parts.Length; i++)
-        {
-            if (i > 0) GUILayout.Space(partGap);
-            string part = parts[i].Trim();
-            int colon = part.IndexOf(": ", StringComparison.Ordinal);
-            if (colon > 0)
-            {
-                string key = part.Substring(0, colon);
-                string label = part.Substring(colon + 2);
-
-                var keyContent = new GUIContent(key);
-                Vector2 keySize = keyCap.CalcSize(keyContent);
-                float keyW = Mathf.Max(minKeyW, Mathf.Ceil(keySize.x) + 2f);
-                float keyH = Mathf.Ceil(keySize.y);
-
-                var labelContent = new GUIContent(label);
-                Vector2 labelSize = windowText.CalcSize(labelContent);
-                float labelW = Mathf.Ceil(labelSize.x) + 2f;
-                float rowH = Mathf.Max(keyH, Mathf.Ceil(labelSize.y));
-
-                GUILayout.Label(keyContent, keyCap, GUILayout.Width(keyW), GUILayout.MinWidth(minKeyW), GUILayout.Height(rowH));
-                GUILayout.Space(keyGap);
-                GUILayout.Label(labelContent, windowText, GUILayout.Width(labelW), GUILayout.Height(rowH));
-            }
-            else
-            {
-                var content = new GUIContent(part);
-                Vector2 size = windowText.CalcSize(content);
-                GUILayout.Label(content, windowText, GUILayout.Width(Mathf.Ceil(size.x) + 2f), GUILayout.Height(Mathf.Ceil(size.y)));
-            }
-        }
-        GUILayout.EndHorizontal();
-    }
-
-    /// <summary>
     /// Computes the largest font size (down to <see cref="MinScaledFitFontSize"/>) that fits <paramref name="text"/>
     /// inside (<paramref name="width"/>, <paramref name="height"/>), using a single line first and falling back to
     /// at most <see cref="FitButtonMaxLines"/> wrapped lines.
@@ -405,6 +358,24 @@ public static class UiTheme
             return scratch;
         }
 
+        var key = (text, source, width, height, Scale, scratch.font, baseSize, (basePad.left, basePad.right, basePad.top, basePad.bottom),
+            source.fontStyle, source.richText);
+        if (!fitResults.TryGetValue(key, out var fit))
+        {
+            FitToRect(scratch, text, baseSize, minSize, basePad, width, height);
+            if (fitResults.Count >= FitCacheMax) fitResults.Clear();
+            var pad = scratch.padding; // a view on the style's own padding: keep a copy
+            fitResults[key] = fit = (scratch.fontSize, scratch.wordWrap, new RectOffset(pad.left, pad.right, pad.top, pad.bottom));
+        }
+        scratch.fontSize = fit.size;
+        scratch.wordWrap = fit.wrap;
+        scratch.padding = fit.pad;
+        return scratch;
+    }
+
+    // Steps 1-4 of PrepareFitStyle: leaves in scratch the font size, wrap and padding that fit.
+    static void FitToRect(GUIStyle scratch, string text, int baseSize, int minSize, RectOffset basePad, float width, float height)
+    {
         fitContent.text = text;
 
         // 1. Keep base size and original padding whenever the label already fits on one line.
@@ -413,7 +384,7 @@ public static class UiTheme
         scratch.padding = basePad;
         Vector2 baseMeasure = scratch.CalcSize(fitContent);
         if (baseMeasure.x <= width - FitMeasureEpsilon && baseMeasure.y <= height - FitMeasureEpsilon)
-            return scratch;
+            return;
 
         // Compact padding only when the rect is tight relative to the base style's padding.
         int compactH = Mathf.RoundToInt(FitCompactPadH * Scale);
@@ -436,7 +407,7 @@ public static class UiTheme
             scratch.fontSize = fs;
             Vector2 sz = scratch.CalcSize(fitContent);
             if (sz.x <= width - FitMeasureEpsilon && sz.y <= height - FitMeasureEpsilon)
-                return scratch;
+                return;
         }
 
         // 3. Wrap across at most FitButtonMaxLines lines, choosing the largest font that fits width and height.
@@ -451,13 +422,12 @@ public static class UiTheme
             scratch.wordWrap = true;
             float wrappedH = scratch.CalcHeight(fitContent, width);
             if (wrappedH <= height + FitMeasureEpsilon && wrappedH <= maxTwoLinesH && maxWordW <= width - FitMeasureEpsilon)
-                return scratch;
+                return;
         }
 
         // 4. Floor at minSize with word wrap enabled.
         scratch.fontSize = minSize;
         scratch.wordWrap = true;
-        return scratch;
     }
 
     /// <summary>

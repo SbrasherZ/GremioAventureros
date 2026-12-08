@@ -11,10 +11,10 @@ public sealed partial class HumanBody
     bool faceDirty = true;
     string[] faceKeys;     // every Fcl key any face uses, in a fixed order
     int[] faceKeyIndex;    // blend shape index on this body, -1 when the model lacks it
+    bool[] faceKeyIsEye;   // an eye key (scaled by BlinkScale), worked out once with the keys
     float[] faceMoodWeights, faceGestureWeights;
 
     public int FaceMood => faceMood;
-    public bool FaceGesturePlaying => faceGesture >= 0;
 
     public void SetFaceMood(int mood)
     {
@@ -56,7 +56,7 @@ public sealed partial class HumanBody
             if (idx < 0) continue;
             float w = Mathf.Lerp(faceMoodWeights[i], faceGesture >= 0 ? faceGestureWeights[i] : 0f, env);
             // a heavy lid already closes part of the eye: the eye keys close only what is left (as the blink would)
-            if (faceKeys[i].StartsWith("Fcl_EYE_") || faceKeys[i] == "Blink") w *= BlinkScale;
+            if (faceKeyIsEye[i]) w *= BlinkScale;
             skinnedRenderer.SetBlendShapeWeight(idx, w);
         }
     }
@@ -71,6 +71,8 @@ public sealed partial class HumanBody
         faceKeyIndex = new int[faceKeys.Length];
         var mesh = skinnedRenderer != null ? skinnedRenderer.sharedMesh : null;
         for (int i = 0; i < faceKeys.Length; i++) faceKeyIndex[i] = mesh != null ? mesh.GetBlendShapeIndex(faceKeys[i]) : -1;
+        faceKeyIsEye = new bool[faceKeys.Length];
+        for (int i = 0; i < faceKeys.Length; i++) faceKeyIsEye[i] = faceKeys[i].StartsWith("Fcl_EYE_") || faceKeys[i] == "Blink";
         faceMoodWeights = new float[faceKeys.Length];
         faceGestureWeights = new float[faceKeys.Length];
         Fill(faceMoodWeights, FaceMoods.Moods[faceMood]);

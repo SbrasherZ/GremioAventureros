@@ -514,8 +514,22 @@ public partial class GuildBootstrap
             ForgetReview(); // a request she is holding is looked at again under the new policy
             Save();
         }
-        if (keyboard.jKey.wasPressedThisFrame) ToggleReceptionist();
+        if (keyboard.jKey.wasPressedThisFrame)
+        {
+            // Hiring is one press; dismissing asks for a second J within DismissConfirmSeconds.
+            if (guild.ReceptionistHired && Time.unscaledTime >= dismissConfirmUntil)
+            {
+                dismissConfirmUntil = Time.unscaledTime + DismissConfirmSeconds;
+                ShowFloatingNote("J otra vez para despedir a la recepcionista");
+                return;
+            }
+            dismissConfirmUntil = 0f;
+            ToggleReceptionist();
+        }
     }
+
+    const float DismissConfirmSeconds = 3f;
+    float dismissConfirmUntil; // unscaled time until which a J dismisses the receptionist
 
     void ToggleReceptionist()
     {
@@ -748,7 +762,7 @@ public partial class GuildBootstrap
             return;
         }
 
-        var viewCam = cam ? cam : Camera.main ? Camera.main.transform : null;
+        var viewCam = cam ? cam : GraphicsApplier.ActiveCamera is Camera active && active ? active.transform : null;
         Vector3 camPos = viewCam ? viewCam.position : Vector3.zero;
         float maxRange = Mathf.Max(GameSettings.ShadowDistance, PointLightShadowMinRange);
         float maxRangeSq = maxRange * maxRange;
@@ -824,7 +838,7 @@ public partial class GuildBootstrap
 
         skyPainter.Paint(sunDir, f, guild.Season, daySeed, cover, rain, darkClouds, bloodMoon, moonPhase);
 
-        var viewCam = cam ? cam : Camera.main ? Camera.main.transform : null;
+        var viewCam = cam ? cam : GraphicsApplier.ActiveCamera is Camera active && active ? active.transform : null;
         bool sheltered = viewCam && GuildHall.IsInBuilding(viewCam.position);
         rainFx.Set(rain, weather == Weather.Storm, sheltered);
         float flash = rainFx.FlashIntensity;

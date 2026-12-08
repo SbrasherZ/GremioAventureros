@@ -8,7 +8,7 @@ namespace AdventurersGuild.Core
     /// </summary>
     public static class TwitchIrc
     {
-        public const int MaxLineLength = 2048;
+        public const int MaxLineLength = 8192; // IRCv3 tags can make a legal line far longer than 512
         public const string AnonymousNickPrefix = "justinfan";
         public const int MinChannelLength = 3;
         public const int MaxChannelLength = 25;

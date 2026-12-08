@@ -57,7 +57,7 @@ public sealed partial class ArenaPlayer
     void FinishConsumable(ConsumableDef def)
     {
         var gear = ArenaBootstrap.BossGear;
-        if (gear == null || !ConsumableRules.Spend(def, gear)) return; // the pack changed meanwhile: nothing to apply
+        if (gear == null || !ConsumableRules.Spend(def, gear)) { ConsumableEnded?.Invoke(def, false); return; } // the pack changed meanwhile: nothing to apply
         ArenaBootstrap.PendingConsumed.Add(def.Id); // the guild boots from its save: it takes the unit out again there
         float health = ConsumableRules.HealthTotal(def, MaxHealth);
         if (health > 0f)

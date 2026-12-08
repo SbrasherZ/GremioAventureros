@@ -223,17 +223,23 @@ public partial class GuildBootstrap
         UiTheme.Corners(area);
     }
 
-    void DrawBossAdventurersTab(float menuWidth)
+    // The roster tab's rows, built once per frame: OnGUI runs several events a frame and the search, sort and text are not cheap.
+    readonly List<Adventurer> bossRosterRows = new List<Adventurer>();
+    readonly List<string> bossRosterLines = new List<string>();
+    readonly Dictionary<Adventurer, AdventurerNpc> bossRosterNpcs = new Dictionary<Adventurer, AdventurerNpc>();
+    int bossRosterFrame = -1;
+
+    void RebuildBossRoster()
     {
-        float s = UiTheme.Scale;
-        float sortW = Mathf.Round(BossSortButtonWidth * s);
-        float btnH = Mathf.Round(BossButtonHeight * s);
-        var npcs = FindObjectsByType<AdventurerNpc>();
-        var npcByData = new Dictionary<Adventurer, AdventurerNpc>(npcs.Length);
-        foreach (var n in npcs)
+        bossRosterFrame = Time.frameCount;
+        var npcByData = bossRosterNpcs;
+        npcByData.Clear();
+        foreach (var n in FindObjectsByType<AdventurerNpc>())
             if (n && n.Data != null) npcByData[n.Data] = n;
 
-        var list = new List<Adventurer>(guild.Adventurers);
+        var list = bossRosterRows;
+        list.Clear();
+        list.AddRange(guild.Adventurers);
         list.Sort((a, b) =>
         {
             int cmp = bossAdventurerSort == BossAdventurerSort.Copper ? b.Copper.CompareTo(a.Copper)
@@ -246,6 +252,24 @@ public partial class GuildBootstrap
             if (cmp != 0) return cmp;
             return string.Compare(a.ShownName, b.ShownName, StringComparison.CurrentCulture);
         });
+        bossRosterLines.Clear();
+        foreach (var a in list)
+        {
+            npcByData.TryGetValue(a, out var npc);
+            string marker = AdventurerLocationMarker(npc);
+            string mood = a == guild.PlayerAdventurer ? "" : $" · felicidad {a.Happiness}"; // discontent: the row turns red
+            bossRosterLines.Add($"{SpanishText.Polish(a.ShownName)} · {DisplayText.ClassOf(a)} · {a.Rank}·nv {a.Level}{mood} · {marker}");
+        }
+    }
+
+    void DrawBossAdventurersTab(float menuWidth)
+    {
+        float s = UiTheme.Scale;
+        float sortW = Mathf.Round(BossSortButtonWidth * s);
+        float btnH = Mathf.Round(BossButtonHeight * s);
+        if (bossRosterFrame != Time.frameCount) RebuildBossRoster();
+        var npcByData = bossRosterNpcs;
+        var list = bossRosterRows;
 
         if (selectedBossAdventurer != null && !guild.Adventurers.Contains(selectedBossAdventurer))
             selectedBossAdventurer = null;
@@ -276,12 +300,10 @@ public partial class GuildBootstrap
         }
         else
         {
-            foreach (var a in list)
+            for (int row = 0; row < list.Count; row++)
             {
-                npcByData.TryGetValue(a, out var npc);
-                string marker = AdventurerLocationMarker(npc);
-                string mood = a == guild.PlayerAdventurer ? "" : $" · felicidad {a.Happiness}"; // discontent: the row turns red
-                string line = $"{SpanishText.Polish(a.ShownName)} · {DisplayText.ClassOf(a)} · {a.Rank}·nv {a.Level}{mood} · {marker}";
+                var a = list[row];
+                string line = bossRosterLines[row];
                 GUI.contentColor = a == selectedBossAdventurer ? UiTheme.AccentColor
                     : a != guild.PlayerAdventurer && Guild.IsDiscontent(a) ? UiTheme.ToneColor(UiTheme.Tone.Risk, bossListItemStyle) : Color.white;
                 if (UiTheme.FitButton(line, bossListItemStyle, Mathf.Ceil(bossListItemStyle.CalcSize(new GUIContent(line)).y)))
@@ -394,9 +416,11 @@ public partial class GuildBootstrap
         GUILayout.BeginHorizontal();
         if (guild.SaleValue > 0 && UiTheme.FitButton("Vender recursos a la Corona", UiTheme.Button, btnH))
             SellResourcesToCrown();
-        if (UiTheme.FitButton("Pedir préstamo", UiTheme.Button, btnH))
+        if (guild.Debt <= 0 && UiTheme.FitButton("Pedir préstamo", UiTheme.Button, btnH)) // Guild.TakeLoan refuses while in debt
             RequestLoanFromCrown();
         GUILayout.EndHorizontal();
+        if (guild.Debt > 0)
+            UiTheme.Note("La Corona no presta otra vez hasta saldar la deuda.", body);
         if (guild.StockUnits > 0 && guild.SaleValue <= 0)
             UiTheme.Note("El stock actual está a la venta en el Mostrador.", body);
 

@@ -212,7 +212,7 @@ namespace AdventurersGuild.Core
         bool TryRecycleWeapon(Adventurer seller, Weapon w)
         {
             if (seller == null || w == null || (w.Rarity != Rarity.Common && w.Rarity != Rarity.Uncommon)) return false;
-            int pay = (int)Math.Round(w.Value * RecycleShare);
+            int pay = (int)Math.Round(w.Value * RecycleShare, MidpointRounding.AwayFromZero);
             bool TryTakeScrap(Home smith)
             {
                 if (smith == null || !smith.IsShop || smith.Trade != Trade.Smith || smith.Owner == null) return false;

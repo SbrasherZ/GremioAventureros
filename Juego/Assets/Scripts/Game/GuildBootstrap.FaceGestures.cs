@@ -20,7 +20,7 @@ public partial class GuildBootstrap
                 if (keyboard[Key.Digit1 + i].wasPressedThisFrame) { PlayBossFaceGesture(i); return true; }
             return true;
         }
-        if (guild?.PlayerLook != null && !building && !counterMode && keyboard.yKey.wasPressedThisFrame)
+        if (guild?.PlayerLook != null && !building && !counterMode && !OtherGuildMenuOpen && keyboard.yKey.wasPressedThisFrame)
         {
             showFaceGestures = true;
             Cursor.lockState = CursorLockMode.None;
@@ -33,8 +33,15 @@ public partial class GuildBootstrap
     void CloseFaceGestures()
     {
         showFaceGestures = false;
-        Cursor.lockState = chatOpen ? CursorLockMode.None : CursorLockMode.Locked;
+        Cursor.lockState = chatOpen || OtherGuildMenuOpen ? CursorLockMode.None : CursorLockMode.Locked;
     }
+
+    // A window, note or panel that frees the cursor (the gestures and the simulated chat aside): Y and F2 do not open over
+    // one, and closing them locks the cursor again only when none is left open.
+    bool OtherGuildMenuOpen =>
+        showPause || showInventoryMenu || ReturnSummaryOpen || MapOpen || counterMode || showPartyNote || showPlotNote || showTradeNote
+        || showBossMenu || showStorageMenu || showShowcaseMenu || openShop != null || showContractsMenu || showClassMenu
+        || showOuting || showLog || renamingAdventurer != null || TutorialDialogueShown;
 
     // Internal (tests).
     internal void PlayBossFaceGesture(int gesture)

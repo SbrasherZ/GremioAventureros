@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace AdventurersGuild.Core
 {
@@ -422,8 +423,9 @@ namespace AdventurersGuild.Core
         }
 
         static string Fill(string line, string suffix, string listener, string mission) =>
-            line.Replace("{o}", suffix ?? "o")
-                .Replace("{nombre}", listener ?? "")
-                .Replace("{mision}", mission ?? "una misión");
+            Conversations.FillSlots(line, new Dictionary<string, string>(StringComparer.Ordinal)
+            {
+                ["o"] = suffix ?? "o", ["nombre"] = listener ?? "", ["mision"] = mission ?? "una misión",
+            });
     }
 }

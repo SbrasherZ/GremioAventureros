@@ -35,8 +35,6 @@ public struct HoloPassiveData
     public int MaxRank;
     public int NextCost;
     public bool CanRaise;
-    public string DescribeNow;
-    public string DescribeNext;
 }
 
 public sealed class HoloPanelData

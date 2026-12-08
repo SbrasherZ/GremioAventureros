@@ -247,6 +247,11 @@ public class Territory : MonoBehaviour
         if (dressing != null) StopCoroutine(dressing);
         dressing = null;
         dressed = false;
+        // the old seed's plants go with it; this seed's build asks for its own paint and land again
+        if (plotGreenery) Destroy(plotGreenery.gameObject);
+        if (landGreenery) Destroy(landGreenery.gameObject);
+        plotGreenery = landGreenery = null;
+        needPaint = needLand = false;
         ground?.Destroy();
         ground = PaintsGround ? new TownGround(TownMapFromTerrainUv) : null;
 
@@ -462,8 +467,6 @@ public class Territory : MonoBehaviour
     // ---------- Terrain ----------
 
     float Noise(float x, float z, float scale) => Mathf.PerlinNoise(x * scale + ox, z * scale + oz);
-
-    public float TerrainHeightAt(float x, float z) => Height(x, z);
 
     float Height(float x, float z)
     {
@@ -1765,7 +1768,7 @@ public class Territory : MonoBehaviour
     void UpdateSaleSignTexts()
     {
         if (saleSigns.Count == 0) return;
-        var cam = GraphicsApplier.GuildCamera ? GraphicsApplier.GuildCamera : Camera.main;
+        var cam = GraphicsApplier.ActiveCamera;
         if (!cam) cam = FindAnyObjectByType<Camera>();
         if (!cam) return;
 
@@ -1953,10 +1956,16 @@ public class Territory : MonoBehaviour
         saleSigns.Clear();
     }
 
+    // Every mesh in these objects was built by code for that object alone (never a shared primitive), so it goes with it.
     static void ClearObjectList(List<GameObject> list)
     {
         for (int i = 0; i < list.Count; i++)
-            if (list[i]) Destroy(list[i]);
+        {
+            if (!list[i]) continue;
+            foreach (var mf in list[i].GetComponentsInChildren<MeshFilter>(true))
+                if (mf.sharedMesh) Destroy(mf.sharedMesh);
+            Destroy(list[i]);
+        }
         list.Clear();
     }
 
@@ -1978,10 +1987,21 @@ public class Territory : MonoBehaviour
 
     public bool HideFacts; // the build menu's strip takes the bottom of the screen
 
+    // The facts' text, made again only when one of them changes (OnGUI runs several times a frame).
+    GUIContent factsLine, factsStacked;
+    (int, int, int, float) factsKey;
+
     void OnGUI()
     {
-        if (HideFacts) return;
-        string[] facts = { $"Habitantes {Inhabitants}", $"Parcelas libres {free}/{Plots.Count}", $"Límite {BoundaryRadius:0} m" };
+        if (HideFacts || Event.current.type != EventType.Repaint) return; // draws only: no input
+        var key = (Inhabitants, free, Plots.Count, BoundaryRadius);
+        if (factsLine == null || !key.Equals(factsKey))
+        {
+            factsKey = key;
+            string[] facts = { $"Habitantes {Inhabitants}", $"Parcelas libres {free}/{Plots.Count}", $"Límite {BoundaryRadius:0} m" };
+            factsLine = new GUIContent(string.Join("   ", facts));
+            factsStacked = new GUIContent(string.Join("\n", facts));
+        }
         RectOffset pad = UiTheme.Window.padding;
         float margin = Mathf.Round(10f * UiTheme.Scale);
         Rect Box(GUIContent c)
@@ -1990,12 +2010,12 @@ public class Territory : MonoBehaviour
             float w = Mathf.Ceil(textSize.x) + pad.horizontal + 4f, h = Mathf.Ceil(textSize.y) + pad.vertical;
             return new Rect(Screen.width - w - margin, Screen.height - h - margin, w, h);
         }
-        var content = new GUIContent(string.Join("   ", facts));
+        var content = factsLine;
         Rect boxRect = Box(content);
         // On a narrow screen the one line runs under the item bar (keys 6-9): stacked, it fits beside it.
         if (boxRect.Overlaps(QuickBarHud.Bounds(false)))
         {
-            content = new GUIContent(string.Join("\n", facts));
+            content = factsStacked;
             boxRect = Box(content);
         }
         GUI.Box(boxRect, GUIContent.none, UiTheme.Window);

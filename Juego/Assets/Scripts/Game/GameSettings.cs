@@ -550,7 +550,8 @@ public static class GameSettings
             if (PlayerPrefs.HasKey(VolumeKey) && Mathf.Approximately(Volume, clamped)) return;
             PlayerPrefs.SetFloat(VolumeKey, clamped);
             PlayerPrefs.Save();
-            Apply();
+            // Only the listener: the full Apply() resets the window and rescans the lights on every slider tick.
+            if (!UnderTest) AudioListener.volume = clamped;
         }
     }
 

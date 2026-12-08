@@ -20,6 +20,7 @@ public sealed class LoadingScreen : MonoBehaviour
     bool booted;
     int framesAfterBoot;
     float bootTime;
+    float showTime;
     bool fadingOut;
     float fadeElapsed;
     float alpha = 1f;
@@ -42,6 +43,7 @@ public sealed class LoadingScreen : MonoBehaviour
         var screen = go.AddComponent<LoadingScreen>();
         screen.title = title ?? string.Empty;
         screen.line = line ?? string.Empty;
+        screen.showTime = Time.unscaledTime;
         active = screen;
         return screen;
     }
@@ -72,12 +74,19 @@ public sealed class LoadingScreen : MonoBehaviour
         float animDt = Mathf.Min(dt, 0.1f);
         progress = Mathf.Lerp(progress, MaxWaitProgress, 1f - Mathf.Exp(-ProgressRate * animDt));
 
-        if (!booted) return;
-
-        framesAfterBoot++;
-        float elapsed = Time.unscaledTime - bootTime;
-        bool minMet = framesAfterBoot >= LoadingMinFrames && elapsed >= LoadingMinSeconds;
-        bool ready = elapsed >= LoadingMaxSeconds || (minMet && !IsShaderCompiling());
+        bool ready;
+        if (!booted)
+        {
+            // The scene never came up (load failed before its boot ran): never leave the player behind a black screen.
+            ready = Time.unscaledTime - showTime >= LoadingMaxSeconds;
+        }
+        else
+        {
+            framesAfterBoot++;
+            float elapsed = Time.unscaledTime - bootTime;
+            bool minMet = framesAfterBoot >= LoadingMinFrames && elapsed >= LoadingMinSeconds;
+            ready = elapsed >= LoadingMaxSeconds || (minMet && !IsShaderCompiling());
+        }
         if (!ready) return;
 
         fadingOut = true;

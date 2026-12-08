@@ -19,12 +19,6 @@ public partial class GuildBootstrap
         float s = UiTheme.Scale;
         float btnH = Mathf.Round(BossButtonHeight * s);
         float gap = Mathf.Round(4f * s);
-        int level = guild.PlayerMainJobLevel(craftJob);
-        var recipes = Guild.ArmourRecipes.Where(r => r.Job == craftJob).ToList();
-        var recipe = recipes[craftMaterial = Mathf.Clamp(craftMaterial, 0, recipes.Count - 1)];
-        var weight = recipe.Weights[craftWeight = Mathf.Clamp(craftWeight, 0, recipe.Weights.Count - 1)];
-        bool guildStock = craftWithGuildStock && BossRole;
-
         GUILayout.BeginHorizontal();
         foreach (var job in ArmourJobs)
         {
@@ -35,6 +29,17 @@ public partial class GuildBootstrap
         }
         GUILayout.EndHorizontal();
         GUILayout.Space(gap);
+
+        int level = guild.PlayerMainJobLevel(craftJob);
+        var recipes = Guild.ArmourRecipes.Where(r => r.Job == craftJob && r.Weights.Count > 0).ToList();
+        if (recipes.Count == 0)
+        {
+            UiTheme.Note($"{DisplayText.Of(craftJob)}: todavía no hay recetas de armadura.", pauseBodyStyle);
+            return;
+        }
+        var recipe = recipes[craftMaterial = Mathf.Clamp(craftMaterial, 0, recipes.Count - 1)];
+        var weight = recipe.Weights[craftWeight = Mathf.Clamp(craftWeight, 0, recipe.Weights.Count - 1)];
+        bool guildStock = craftWithGuildStock && BossRole;
 
         GUILayout.BeginHorizontal();
         for (int i = 0; i < recipes.Count; i++)

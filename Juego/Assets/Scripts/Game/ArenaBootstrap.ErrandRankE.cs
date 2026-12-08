@@ -6,6 +6,7 @@ using UnityEngine;
 // alarm horn and the cargo crate carried against the clock. Rules and progress live in Core (ErrandRun); this drives the scene.
 public sealed partial class ArenaBootstrap
 {
+    const int NestSpawnSearchCells = 6; // how far a brood spawn looks for a walkable cell, as the raid horn's reinforcements
     const string BeastFleeLine = "¡La bestia huye herida! Seguí el rastro de sangre.";
     const string HornBlownLine = "¡Sonó el cuerno!";
     const string CargoBrokenLine = "¡Se rompió la carga!";
@@ -110,6 +111,10 @@ public sealed partial class ArenaBootstrap
             var toPlayer = Player.transform.position - nest;
             toPlayer.y = 0f;
             var at = nest + (toPlayer.sqrMagnitude > 0.01f ? toPlayer.normalized : Vector3.forward) * ErrandSiteTuning.NestSpawnOffset;
+            // the offset can land in a tree or rock: the nearest walkable cell, as the raid horn's reinforcements do
+            var atCell = Cave.WorldToCell(at.x, at.z);
+            var near = Cave.NearestWalkable(atCell.X, atCell.Z, NestSpawnSearchCells);
+            if (near.HasValue) (at.x, at.z) = Cave.CellToWorld(near.Value.X, near.Value.Z);
             // Spawned awake: it hunts the party at once, like a defend wave reaching the gate.
             var e = Spawn(ErrandEncounters.Spawned(species, ForestRun.Errand.Rank, seed), OnGround(at.x, at.z));
             brood.Add(e);

@@ -507,6 +507,7 @@ public partial class GuildBootstrap : MonoBehaviour
     public void Save()
     {
         if (guild == null) return; // quit before Start: nothing loaded, nothing to overwrite
+        if (showMainMenu && !GameInPlay) return; // quitting from the first main menu: no blank guild in slot 1
         var inFlight = new List<AwayParty>();
         var byMission = new Dictionary<Mission, AwayParty>();
         Mission outingMission = Outing.Current?.Mission;
@@ -3533,13 +3534,14 @@ public partial class GuildBootstrap : MonoBehaviour
 
     bool LogPanelOpen(Keyboard keyboard)
     {
-        if (keyboard.f3Key.wasPressedThisFrame)
+        bool toggleable = showLog || (!OtherGuildMenuOpen && !showFaceGestures); // never opened over another menu
+        if (keyboard.f3Key.wasPressedThisFrame && toggleable)
         {
             if (showLog) CloseLogPanel();
             else OpenLogPanel();
             return true;
         }
-        if (keyboard.gKey.wasPressedThisFrame)
+        if (keyboard.gKey.wasPressedThisFrame && toggleable)
         {
             if (showLog && devTab == DevTab.Log) CloseLogPanel();
             else OpenLogPanel(DevTab.Log);
@@ -3590,7 +3592,7 @@ public partial class GuildBootstrap : MonoBehaviour
     void CloseLogPanel()
     {
         showLog = false;
-        Cursor.lockState = chatOpen ? CursorLockMode.None : CursorLockMode.Locked;
+        Cursor.lockState = chatOpen || OtherGuildMenuOpen || showFaceGestures ? CursorLockMode.None : CursorLockMode.Locked;
     }
 
     const float DevTabButtonHeight = 28f;

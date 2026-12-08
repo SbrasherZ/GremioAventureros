@@ -63,7 +63,7 @@ namespace AdventurersGuild.Core
         public int? Tent; // presentation only: their pitch in the camp (the Game layer gives it); here so it saves with them
         // Resources they brought back and the guild did not buy (resource id -> units); the merchant takes them at dawn.
         public readonly Dictionary<string, int> Pack = new Dictionary<string, int>();
-        // shortcut: units bought at the guild's display cases since dawn; not saved, so a reload mid-day resets the daily limit.
+        // Units bought at the guild's display cases since dawn (the daily limit).
         public int SuppliesToday;
         // Survival needs: 100 = sated, 0 = starving; food pack kept separate from Pack so the dawn merchant never takes it.
         public double Hunger = NeedsTuning.Full, Thirst = NeedsTuning.Full, Social = NeedsTuning.Full;
@@ -71,7 +71,7 @@ namespace AdventurersGuild.Core
         public int Bread, Water, EmptyCanteens, Wheat;
         public int Potions, Antidotes; // crafted consumables carried apart from the pack
         public bool BigPack;
-        // shortcut: blessing is not saved, save it if players notice.
+        // The temple's blessing, kept until their next mission.
         public bool Blessed;
         public MemoryBook Memories = new MemoryBook();
 

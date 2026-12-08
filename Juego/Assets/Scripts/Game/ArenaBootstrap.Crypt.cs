@@ -142,7 +142,8 @@ public sealed partial class ArenaBootstrap
         for (int i = 0; i < Party.Length && i < members.Length; i++)
             outingCompanions[Party[i]] = members[i];
 
-        var map = CryptGenerator.Generate(req.Rarity, req.Seed, narrative);
+        var map = CryptGenerator.Generate(req.Rarity, req.Seed, out bool cryptValid, out _, narrative);
+        if (!cryptValid) Debug.LogWarning($"Crypt seed {req.Seed} did not validate; using the last attempt.");
         hasSuspendedForest = false;
         EnterCryptInstance(map, req.Seed);
     }
@@ -322,7 +323,8 @@ public sealed partial class ArenaBootstrap
         {
             Rarity rarity = CryptTuning.RollRarityFromSeed(zoneSeed);
             int cryptSeed = CryptTuning.DeriveCryptSeed(zoneSeed);
-            cachedForestCryptMap = CryptGenerator.Generate(rarity, cryptSeed, narrative);
+            cachedForestCryptMap = CryptGenerator.Generate(rarity, cryptSeed, out bool cryptValid, out _, narrative);
+            if (!cryptValid) Debug.LogWarning($"Crypt seed {cryptSeed} did not validate; using the last attempt.");
             cachedForestCryptZoneSeed = zoneSeed;
             hasCachedForestCrypt = true;
 

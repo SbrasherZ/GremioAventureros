@@ -51,6 +51,7 @@ namespace AdventurersGuild.Core
         public List<DangerData> DungeonDanger;
         // Version 19: weather plan for the current day; missing in older saves means null (rolled on first Advance).
         public WeatherData WeatherToday;
+        public DayCountersData Today; // version 77: counters since dawn; null when missing (all 0)
         // Weapon buying policy: missing in older saves means defaults.
         public int? WeaponBuyShare, WeaponBuyMinRarity;
         public bool? BuyTopWeapons;
@@ -298,6 +299,18 @@ namespace AdventurersGuild.Core
         public bool Met, RealNameKnown;   // version 68: older saves have met those who already like the Boss enough
         public int TalkedDay;             // version 75: the day of the last «Hablar» (-1, never, when missing)
         public int LastNoteDay;           // version 76: the day of the last outgoing note (-1, never, when missing)
+        public bool Blessed;              // version 77: the temple's blessing; false when missing
+        // Version 77, since dawn (loaded only when SaveData.Today is the save's day): display-case units bought, trainings, a fair stall.
+        public int SuppliesToday, TrainingsToday;
+        public bool RentsStallToday;
+    }
+
+    // Version 77: the guild's counters since dawn (Guild.*Today); loaded only when Day is the save's day.
+    public class DayCountersData
+    {
+        public int Day;
+        public int ResourceIncome, TownIncome, ShopIncome, PaidForResources, ResourcesToMerchant, ResourceMerchantPaid;
+        public int FairSold, FairPaid, FairRent, WeaponsToMerchant, WeaponMerchantPaid, WeaponsSold, WeaponSales, SaleTax;
     }
 
     public class AliasData { public string Name, Alias; }
@@ -359,6 +372,13 @@ namespace AdventurersGuild.Core
         public int ZoneId; // 0 when no zone is attached
         public List<ErrandEnemyGroupData> Enemies;
         public List<ErrandGoalData> Goals;
+        public List<ErrandSuspectData> Suspects; // Investigate suspects; missing in older saves: none (such an errand cannot be solved)
+    }
+
+    public class ErrandSuspectData
+    {
+        public string Id, Name;
+        public List<string> Clues;
     }
 
     public class MissionData
@@ -451,7 +471,10 @@ namespace AdventurersGuild.Core
 
         public void SetAside()
         {
-            if (File.Exists(Path)) File.Move(Path, $"{Path}.bad-{DateTime.Now:yyyyMMdd-HHmmss}");
+            if (!File.Exists(Path)) return;
+            string stem = $"{Path}.bad-{DateTime.Now:yyyyMMdd-HHmmss}", aside = stem;
+            for (int n = 2; File.Exists(aside); n++) aside = $"{stem}-{n}"; // two bad saves in one second must not crash the start
+            File.Move(Path, aside);
         }
     }
 
@@ -555,7 +578,10 @@ namespace AdventurersGuild.Core
         // 76: custom board errands (MissionData.MissionId, Custom, MinPartyOverride, DeliverToGuild, LetterId, Escrow;
         //     SaveData.CustomErrandCounter, NextMissionId) and letters (SaveData.Letters, PendingReplies, NextLetterId,
         //     AdventurerData.LastNoteDay); older saves load empty letters, zero custom fields and -1 for LastNoteDay.
-        public const int Version = 76;
+        // 77: the temple blessing and the counters since dawn (AdventurerData.Blessed, SuppliesToday, TrainingsToday,
+        //     RentsStallToday; SaveData.Today), so a reload no longer gives the blessing back nor resets the daily limits; older
+        //     saves: nobody blessed, every counter 0.
+        public const int Version = 77;
         const int OldDisplayCaseMaxLevel = 3;
         // A save from before happiness: each grudge already cost what a snub costs now. Never below 1, so nobody leaves on load.
         public static int OldSaveHappiness(int grudges) => Math.Max(1, Guild.StartHappiness + Guild.SnubHappiness * Math.Max(0, grudges));
@@ -927,8 +953,34 @@ namespace AdventurersGuild.Core
                 foreach (var aw in data.Away ?? new List<AwayData>())
                     if (aw?.Mission != null) ClearCustomMissionFields(aw.Mission);
             }
+            if (data.Version < 77)
+            {
+                data.Today = null;
+                foreach (var a in data.Adventurers ?? new List<AdventurerData>())
+                    if (a != null) { a.Blessed = false; a.SuppliesToday = 0; a.TrainingsToday = 0; a.RentsStallToday = false; }
+            }
             data.Version = Version;
             return data;
+        }
+
+        // Counters since dawn come back only from a save made that same day; another day's (a hand-edited save) are dropped.
+        static void RestoreToday(SaveData d, Guild g)
+        {
+            var t = d.Today;
+            if (t == null || t.Day != g.Day) return;
+            g.ResourceIncomeToday = t.ResourceIncome; g.TownIncomeToday = t.TownIncome; g.ShopIncomeToday = t.ShopIncome;
+            g.PaidForResourcesToday = t.PaidForResources; g.ResourcesToMerchantToday = t.ResourcesToMerchant;
+            g.ResourceMerchantPaidToday = t.ResourceMerchantPaid; g.FairSoldToday = t.FairSold; g.FairPaidToday = t.FairPaid;
+            g.FairRentToday = t.FairRent; g.WeaponsToMerchantToday = t.WeaponsToMerchant; g.WeaponMerchantPaidToday = t.WeaponMerchantPaid;
+            g.WeaponsSoldToday = t.WeaponsSold; g.WeaponSalesToday = t.WeaponSales; g.SaleTaxToday = t.SaleTax;
+            var saved = d.Adventurers ?? new List<AdventurerData>();
+            for (int i = 0; i < saved.Count && i < g.Adventurers.Count; i++)
+            {
+                var a = saved[i];
+                if (a == null) continue;
+                g.Adventurers[i].SuppliesToday = Math.Max(0, a.SuppliesToday);
+                g.RestoreToday(g.Adventurers[i], Math.Max(0, a.TrainingsToday), a.RentsStallToday);
+            }
         }
 
         static void ClearCustomMissionFields(MissionData m)
@@ -1007,7 +1059,8 @@ namespace AdventurersGuild.Core
                     Armour = a.Armour.Select(Of).ToList(),
                     Traits = a.Traits == null ? null : new List<string>(a.Traits), Tent = a.Tent, Pack = Of(a.Pack),
                     Hunger = a.Hunger, Thirst = a.Thirst, Bread = a.Bread, Water = a.Water, EmptyCanteens = a.EmptyCanteens, Wheat = a.Wheat, Social = a.Social,
-                    Potions = a.Potions, Antidotes = a.Antidotes, BigPack = a.BigPack,
+                    Potions = a.Potions, Antidotes = a.Antidotes, BigPack = a.BigPack, Blessed = a.Blessed,
+                    SuppliesToday = a.SuppliesToday, TrainingsToday = g.TrainingsToday(a), RentsStallToday = g.RentsStallToday(a),
                     Memories = a.Memories?.Entries.ConvertAll(m => new MemoryData
                     {
                         Kind = m.Kind, Other = m.Other, Place = m.Place, Day = m.Day, Feeling = m.Feeling,
@@ -1099,6 +1152,15 @@ namespace AdventurersGuild.Core
                     UpgradeStartDay = s.UpgradeStartDay,
                 }).ToList(),
                 DungeonDanger = g.DungeonDanger.OrderBy(p => p.Key).Select(p => new DangerData { Rank = p.Key, Multiplier = p.Value }).ToList(),
+                Today = new DayCountersData
+                {
+                    Day = g.Day,
+                    ResourceIncome = g.ResourceIncomeToday, TownIncome = g.TownIncomeToday, ShopIncome = g.ShopIncomeToday,
+                    PaidForResources = g.PaidForResourcesToday, ResourcesToMerchant = g.ResourcesToMerchantToday,
+                    ResourceMerchantPaid = g.ResourceMerchantPaidToday, FairSold = g.FairSoldToday, FairPaid = g.FairPaidToday,
+                    FairRent = g.FairRentToday, WeaponsToMerchant = g.WeaponsToMerchantToday, WeaponMerchantPaid = g.WeaponMerchantPaidToday,
+                    WeaponsSold = g.WeaponsSoldToday, WeaponSales = g.WeaponSalesToday, SaleTax = g.SaleTaxToday,
+                },
                 WeatherToday = g.WeatherToday == null ? null : new WeatherData
                 {
                     Cover = g.WeatherToday.Cover, Front = g.WeatherToday.Front,
@@ -1217,6 +1279,7 @@ namespace AdventurersGuild.Core
                     Potions = Math.Max(0, a.Potions),
                     Antidotes = Math.Max(0, a.Antidotes),
                     BigPack = a.BigPack,
+                    Blessed = a.Blessed,
                     InjuredUntilDay = Math.Max(0, a.InjuredUntilDay),
                 };
                 RestoreArmour(a.Armour, adventurer.Armour);
@@ -1290,6 +1353,7 @@ namespace AdventurersGuild.Core
             }
             // A clock the save cannot back (only a hand-edited one) is pulled into the day; an unknown policy is the cautious one.
             g.Day = Math.Max(0, d.Day);
+            RestoreToday(d, g);
             g.DayTime = double.IsNaN(d.DayTime) ? 0 : Math.Clamp(d.DayTime, 0, Guild.DaySeconds * 0.99);
             g.Policy = Enum.IsDefined(typeof(ReceptionPolicy), d.Policy) ? d.Policy : ReceptionPolicy.Cautious;
             foreach (var s in d.Storage ?? new List<WeaponData>()) g.Storage.Add(Of(s));
@@ -1733,6 +1797,8 @@ namespace AdventurersGuild.Core
                     var g = e.Goals[i];
                     if (g != null) goals.Add(new ErrandGoalData { Kind = g.Kind, Spot = g.Spot, ItemId = g.ItemId, Count = g.Count });
                 }
+            var suspects = e.Suspects?.Where(x => x != null)
+                .Select(x => new ErrandSuspectData { Id = x.Id, Name = x.Name, Clues = x.Clues?.ToList() ?? new List<string>() }).ToList();
             return new ErrandData
             {
                 TemplateId = e.TemplateId,
@@ -1752,6 +1818,7 @@ namespace AdventurersGuild.Core
                 ZoneId = e.Zone?.Id ?? 0,
                 Enemies = enemies,
                 Goals = goals,
+                Suspects = suspects,
             };
         }
 
@@ -1798,6 +1865,8 @@ namespace AdventurersGuild.Core
                 Zone = zone,
                 Enemies = enemies,
                 Goals = goals,
+                Suspects = (ed.Suspects ?? new List<ErrandSuspectData>()).Where(x => x != null)
+                    .Select(x => new ErrandSuspect { Id = x.Id, Name = x.Name, Clues = x.Clues?.ToList() ?? new List<string>() }).ToList(),
             };
         }
 

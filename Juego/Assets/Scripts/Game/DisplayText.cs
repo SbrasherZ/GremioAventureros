@@ -147,7 +147,6 @@ public static class DisplayText
     public static string Of(ErrandDistance d) => ErrandDistanceNames[(int)d];
     public static string Of(Weather w) => WeatherNames[(int)w];
     public static string Weekday(int weekday) => WeekdayNames[(weekday % WeekdayNames.Length + WeekdayNames.Length) % WeekdayNames.Length];
-    public static string ClassList => string.Join(", ", ClassNames);
     public static string Difficulty(int estimate) => DifficultyNames[estimate];
     public static string Effect(int type) => EffectNames[type];
     public static string Passive(int index) => PassiveNames[index];

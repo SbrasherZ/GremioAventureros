@@ -102,7 +102,7 @@ namespace AdventurersGuild.Core
             if (groupFell || expired) return new ErrandOutcome { Result = ErrandResult.Failed, Progress = progress, Pay = 0 };
             if (allComplete) return new ErrandOutcome { Result = ErrandResult.Completed, Progress = 1.0, Pay = errand.Reward };
             if (progress + ErrandTuning.ProgressEpsilon >= ErrandTuning.PartialThreshold)
-                return new ErrandOutcome { Result = ErrandResult.Partial, Progress = progress, Pay = (int)Math.Round(errand.Reward * progress) };
+                return new ErrandOutcome { Result = ErrandResult.Partial, Progress = progress, Pay = (int)Math.Round(errand.Reward * progress, MidpointRounding.AwayFromZero) };
             return new ErrandOutcome { Result = ErrandResult.Failed, Progress = progress, Pay = 0 };
         }
     }

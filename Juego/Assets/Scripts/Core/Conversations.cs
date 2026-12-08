@@ -18,7 +18,7 @@ namespace AdventurersGuild.Core
         public int afinidadMin = -100, afinidadMax = 100;
         public string[] lineas;
 
-        public ChatTone Tone => Enum.TryParse(tono, out ChatTone t) ? t : ChatTone.Neutral;
+        public ChatTone Tone => Enum.TryParse(tono, out ChatTone t) && Enum.IsDefined(typeof(ChatTone), t) ? t : ChatTone.Neutral;
         public bool NeedsData => !string.IsNullOrEmpty(necesita) || !string.IsNullOrEmpty(recuerdo);
         public bool Fits(ChatTone tone, int affinity, string classA, string classB) =>
             Tone == tone && affinity >= afinidadMin && affinity <= afinidadMax
@@ -119,10 +119,31 @@ namespace AdventurersGuild.Core
         public static string Turn(Conversation c, int turn, string speakerSuffix, string listener, string speakerClass = null, string listenerClass = null,
             IDictionary<string, string> data = null)
         {
-            string line = c.lineas[turn].Replace("{o}", speakerSuffix ?? "o").Replace("{nombre}", listener ?? "")
-                .Replace("{clase}", speakerClass ?? "aventurero").Replace("{claseOtro}", listenerClass ?? "aventurero");
-            if (data != null) foreach (var kv in data) line = line.Replace("{" + kv.Key + "}", kv.Value ?? "");
-            return SpanishText.Polish(line);
+            var slots = new Dictionary<string, string>(StringComparer.Ordinal)
+            {
+                ["o"] = speakerSuffix ?? "o", ["nombre"] = listener ?? "",
+                ["clase"] = speakerClass ?? "aventurero", ["claseOtro"] = listenerClass ?? "aventurero",
+            };
+            if (data != null) foreach (var kv in data) if (!slots.ContainsKey(kv.Key)) slots[kv.Key] = kv.Value ?? "";
+            return SpanishText.Polish(FillSlots(c.lineas[turn], slots));
+        }
+
+        // Replaces each {slot} in one pass, so a value that itself looks like a slot (a viewer named "{meta}") stays as written.
+        // Unknown slots are left as they are.
+        internal static string FillSlots(string line, IDictionary<string, string> slots)
+        {
+            var sb = new StringBuilder(line.Length);
+            int i = 0;
+            while (i < line.Length)
+            {
+                int open = line.IndexOf('{', i);
+                int close = open < 0 ? -1 : line.IndexOf('}', open + 1);
+                if (close < 0) { sb.Append(line, i, line.Length - i); break; }
+                sb.Append(line, i, open - i);
+                if (slots.TryGetValue(line.Substring(open + 1, close - open - 1), out string value)) { sb.Append(value); i = close + 1; }
+                else { sb.Append('{'); i = open + 1; }
+            }
+            return sb.ToString();
         }
     }
 }

@@ -1,0 +1,86 @@
+using System.Reflection;
+using NUnit.Framework;
+
+namespace AdventurersGuild.Core.Tests
+{
+    // A request letter answered by a custom errand: the escrow is never lost nor paid twice.
+    public class LetterErrandCleanupTests
+    {
+        const int Escrow = 40, Offer = 30, Units = 5;
+
+        static (Guild g, Letter letter, Mission m) Posted()
+        {
+            var g = new Guild { Day = 3 };
+            var m = new Mission("Leña", Rank.F, false, Escrow) { Custom = true, MissionId = 9, LetterId = 4, Escrow = Escrow };
+            var letter = new Letter
+            {
+                Id = 4, Kind = LetterKind.Request, State = LetterState.Posted, ResourceId = Guild.WoodId, Count = Units,
+                Offer = Offer, DueDay = 5, MissionLink = m.MissionId,
+            };
+            g.Letters.Add(letter);
+            g.Stock[Guild.WoodId] = Units;
+            return (g, letter, m);
+        }
+
+        static AwayParty SendAway(Guild g, Mission m, Adventurer a)
+        {
+            g.Adventurers.Add(a);
+            var p = new AwayParty { Mission = m, RemainingSeconds = 60 };
+            p.Members.Add(a);
+            g.Away.Add(p);
+            return p;
+        }
+
+        [Test]
+        public void FulfillingAPostedLetterTakesItsErrandOffTheBoardAndRefundsTheEscrow()
+        {
+            var (g, letter, m) = Posted();
+            g.Board.Add(m);
+            Assert.IsTrue(g.FulfillLetter(letter.Id));
+            Assert.IsFalse(g.Board.Contains(m));
+            Assert.AreEqual(Escrow + Offer, g.Copper);
+            Assert.AreEqual(LetterState.Filled, letter.State);
+        }
+
+        [Test]
+        public void FulfillingIsRefusedWhileThePostedErrandIsAway()
+        {
+            var (g, letter, m) = Posted();
+            SendAway(g, m, new Adventurer("Ana", Rank.F));
+            Assert.IsNotNull(g.FulfillLetterBlocker(letter.Id));
+            Assert.IsFalse(g.FulfillLetter(letter.Id));
+            Assert.AreEqual(Units, g.Stock[Guild.WoodId]);
+            Assert.AreEqual(LetterState.Posted, letter.State);
+        }
+
+        [Test]
+        public void AnOverdueLetterExpiresEvenWhileItsErrandIsAway()
+        {
+            // DECISIONES 2026-12-07 («Pasada de limpieza», rule 2): it expires on time; the away party keeps its escrow.
+            var (g, letter, m) = Posted();
+            var party = SendAway(g, m, new Adventurer("Ana", Rank.F));
+            g.Day = letter.DueDay + 1;
+            var expire = typeof(Guild).GetMethod("ExpireLetters", BindingFlags.Instance | BindingFlags.NonPublic);
+            expire.Invoke(g, null);
+            Assert.AreEqual(LetterState.Expired, letter.State);
+            Assert.Contains(party, g.Away, "the party is still out");
+        }
+
+        [Test]
+        public void TheLastMemberLeavingOrDyingRefundsTheEscrowAndFreesTheLetter()
+        {
+            foreach (bool dies in new[] { false, true })
+            {
+                var (g, letter, m) = Posted();
+                var a = new Adventurer("Ana", Rank.F);
+                SendAway(g, m, a);
+                if (dies) g.Bury(a);
+                else Assert.IsTrue(g.Depart(a));
+                Assert.IsEmpty(g.Away, dies ? "Bury" : "Depart");
+                Assert.AreEqual(Escrow, g.Copper);
+                Assert.AreEqual(LetterState.Accepted, letter.State);
+                Assert.AreEqual(0, letter.MissionLink);
+            }
+        }
+    }
+}

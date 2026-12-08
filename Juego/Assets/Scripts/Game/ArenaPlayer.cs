@@ -634,7 +634,7 @@ public sealed partial class ArenaPlayer : MonoBehaviour
         DrawProgress = 0;
         overdraw = false;
         if (a != Action.Idle) ClearRiposte();
-        if (a == Action.Dead) StealthLeft = 0;
+        if (a == Action.Dead) { StealthLeft = 0; pulses.Clear(); } // a skill's pulses end with the caster
         if (a is Action.Dead or Action.Airborne or Action.Down) EndRestImmediate();
         else if (a != Action.Idle && Resting) ForceFastStandUp();
         if (a != Action.Charge) { ChargeLevel = 0; ChargeProgress = 0; }
@@ -699,11 +699,13 @@ public sealed partial class ArenaPlayer : MonoBehaviour
 
         // Statuses: burns and poison hurt; a shock stuns for an instant.
         float dot = Statuses.Tick(dt, HorizontalSpeed > 0.5f || Attacking);
-        if (dot > 0) Damage(dot * Sheet.DamageTakenFactor(), null);
+        if (dot > 0 && Alive) Damage(dot * Sheet.DamageTakenFactor(), null);
         if (Current == Action.Dead) { Settle(dt); return; }
 
         ActionTime += dt;
         if (Statuses.Stunned && ((Cast != null && Cast.Landed == 0) || Current == Action.Charge)) Reset(Action.Idle);
+        // A menu took the keys mid-charge: dropped, or it would fire at full charge the moment the keys come back.
+        if (!InputEnabled && Current == Action.Charge) Reset(Action.Idle);
         bool stunned = Statuses.Stunned || Current is Action.Stagger or Action.Airborne or Action.Down;
         if ((Current is Action.Stagger or Action.Down) && ActionTime >= staggerLength) Reset(Action.Idle);
         if (stunned && Resting) ForceFastStandUp();
@@ -1290,6 +1292,12 @@ public sealed partial class ArenaPlayer : MonoBehaviour
 
     // ---------- Skills (recipes: Core/Skills.cs) ----------
 
+    // What a skill's cost and cooldown are multiplied by (weapon, passives, sheet): UseSkill pays with these and the HUD shows them.
+    public float SkillCostFactorFor(SkillRecipe r) => CombatRules.SkillCostFactor(Loadout, r, Passives.SkillCostFactor(r)) * Sheet.Factor(HiddenStat.SkillCost);
+    public float SkillCooldownFactorFor(SkillRecipe r) => Passives.SkillCooldownFactor(r) * Sheet.Factor(HiddenStat.SkillCooldown);
+    // The full cooldown SkillBar.Use starts with those factors.
+    public float SkillCooldownFor(SkillRecipe r) => Mathf.Max(0f, r.Cooldown * Mathf.Max(0f, SkillCooldownFactorFor(r)) - Mathf.Max(0f, Passives.SkillCooldownReduction(r)));
+
     // Slot i of the bar: Core checks cooldown and resource and pays; a recipe with a motion then plays it as a basic swing or a
     // heavy, landing its hits on time (SkillCast); one without (a buff) resolves at once.
     public void UseSkill(int slot)
@@ -1324,8 +1332,8 @@ public sealed partial class ArenaPlayer : MonoBehaviour
         ArenaEnemy target = r.Has(SkillEffectKind.Homing) ? MarkFor(r) : null;
         if (r.Sum(SkillEffectKind.Homing) > 0 && !target) { Note?.Invoke($"{name}: sin objetivo a la vista"); return; }
         double now = Time.timeAsDouble;
-        float costFactor = CombatRules.SkillCostFactor(Loadout, r, Passives.SkillCostFactor(r)) * Sheet.Factor(HiddenStat.SkillCost);
-        float cooldownFactor = Passives.SkillCooldownFactor(r) * Sheet.Factor(HiddenStat.SkillCooldown);
+        float costFactor = SkillCostFactorFor(r);
+        float cooldownFactor = SkillCooldownFactorFor(r);
         float cost = r.Cost * costFactor;
         float hp = Health;
         kiAtCast = Ki.Current; // Puño Cargado reads the ki held when the cast starts, before the skill pays its own ki
@@ -2258,7 +2266,7 @@ public sealed partial class ArenaPlayer : MonoBehaviour
         shake = Mathf.Max(shake, Mathf.Clamp(amount / 25f, 0.15f, 0.6f));
         if (from) { Rig.Jolt(0.04f); arena.Fx.Hurt(); arena.DropDragged(); arena.OnPlayerStruck(); } // a blow breaks the grip; poison and burns do not
         arena.Hurt(amount);
-        float heal = Passives.SecondWind(Health, MaxHealth, Time.timeAsDouble);
+        float heal = Alive ? Passives.SecondWind(Health, MaxHealth, Time.timeAsDouble) : 0; // never lifts the dead
         if (heal > 0)
         {
             Health = Mathf.Min(MaxHealth, Health + heal);

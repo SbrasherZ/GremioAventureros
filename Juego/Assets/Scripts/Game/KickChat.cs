@@ -139,10 +139,14 @@ public sealed class KickChat : IChatLink
         var buffer = new byte[ReceiveBufferBytes];
         var frame = new StringBuilder();
         var utf8 = new UTF8Encoding(false);
+        // One decoder per message: a multi-byte character split across two receives must not turn into U+FFFD.
+        var decoder = utf8.GetDecoder();
+        var chars = new char[utf8.GetMaxCharCount(ReceiveBufferBytes)];
 
         while (!IsDisposed && ws.State == WebSocketState.Open)
         {
             frame.Clear();
+            decoder.Reset();
             bool overflow = false;
             WebSocketReceiveResult result;
             do
@@ -154,7 +158,8 @@ public sealed class KickChat : IChatLink
                     result = ws.ReceiveAsync(new ArraySegment<byte>(buffer), idle.Token).GetAwaiter().GetResult();
                 }
                 if (result.MessageType == WebSocketMessageType.Close) return;
-                if (frame.Length < KickProtocol.MaxFrameLength) frame.Append(utf8.GetString(buffer, 0, result.Count));
+                if (frame.Length < KickProtocol.MaxFrameLength)
+                    frame.Append(chars, 0, decoder.GetChars(buffer, 0, result.Count, chars, 0, result.EndOfMessage));
                 else overflow = true;
             } while (!result.EndOfMessage);
             if (overflow) continue;

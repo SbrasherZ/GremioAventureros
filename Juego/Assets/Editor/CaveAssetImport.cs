@@ -25,7 +25,7 @@ sealed class CaveAssetImport : AssetPostprocessor
         importer.maxTextureSize = MaxCaveTextureSize;
 
         string name = Path.GetFileNameWithoutExtension(assetPath).ToLowerInvariant();
-        if (name.Contains("_nor_gl_"))
+        if (name.Contains("_nor_gl_") || name.EndsWith("_nor_gl", StringComparison.Ordinal))
         {
             importer.textureType = TextureImporterType.NormalMap;
         }

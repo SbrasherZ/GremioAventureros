@@ -244,7 +244,6 @@ namespace AdventurersGuild.Core
         public const double PreparednessGearWeight = 0.5;
 
         // Director mood weights by rank (Kind, Fair, Harsh, Ruthless) and preparedness scaling
-        public const int MoodCount = 4;
         public const double PreparedMoodBonus = 1.0;
         public const double PreparedKindPenalty = 0.5;
         public static readonly double[,] MoodWeightsByRank =
@@ -737,7 +736,7 @@ namespace AdventurersGuild.Core
             else if ((roll -= goblinW) < 0) pick = CandidateKind.Goblin;
             else if ((roll -= daggersW) < 0) pick = CandidateKind.GoblinDaggers;
             else if ((roll -= wolfW) < 0) pick = CandidateKind.Wolf;
-            else pick = CandidateKind.Shaman;
+            else pick = shamanW > 0 ? CandidateKind.Shaman : CandidateKind.Goblin; // float residue must not spawn a forbidden shaman
 
             switch (pick)
             {

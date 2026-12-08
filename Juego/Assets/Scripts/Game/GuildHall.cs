@@ -474,6 +474,7 @@ public static class GuildHall
     {
         bestPos = near;
         bestRot = piece.transform.rotation;
+        var startPos = piece.transform.position; // each try moves the piece: no spot, it goes back
         float baseYaw = Mathf.Round(piece.transform.eulerAngles.y / 90f) * 90f;
         float[] yaws = { baseYaw, baseYaw + 90f, baseYaw + 180f, baseYaw + 270f };
 
@@ -513,6 +514,7 @@ public static class GuildHall
                 }
             }
         }
+        piece.transform.SetPositionAndRotation(startPos, bestRot);
         return false;
     }
 

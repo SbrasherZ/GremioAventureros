@@ -140,6 +140,11 @@ namespace AdventurersGuild.Tests
             Assert.IsTrue(sawHungry);
             var data = new Dictionary<string, string> { ["lugar"] = "la Cueva" };
             Assert.AreEqual("Fui a la Cueva", Conversations.Turn(new Conversation { lineas = new[] { "Fui a {lugar}", "x" } }, 0, "o", "Ana", null, null, data));
+            var meta = new Dictionary<string, string> { ["meta"] = "la cima" };
+            Assert.AreEqual("Hola {meta}, vamos a la cima", Conversations.Turn(new Conversation { lineas = new[] { "Hola {nombre}, vamos a {meta}", "x" } }, 0, "o", "{meta}", null, null, meta),
+                "a viewer name that looks like a slot is not filled in");
+            Assert.AreEqual(ChatTone.Neutral, new Conversation { tono = "7" }.Tone, "a number is not a tone");
+            Assert.AreEqual(ChatTone.Negative, new Conversation { tono = "Negative" }.Tone);
             Conversations.Clear();
         }
 

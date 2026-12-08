@@ -92,7 +92,8 @@ public partial class GuildBootstrap
 
     bool OutingPanelOpen(Keyboard keyboard)
     {
-        if (keyboard.oKey.wasPressedThisFrame && BossRole)
+        // Not over another menu (the log aside, which it replaces): closing it would lock the cursor inside that one.
+        if (keyboard.oKey.wasPressedThisFrame && BossRole && (showOuting || showLog || (!OtherGuildMenuOpen && !showFaceGestures)))
         {
             if (showOuting) CloseOutingPanel();
             else OpenOutingPanel();
@@ -140,7 +141,7 @@ public partial class GuildBootstrap
     {
         showOuting = false;
         hoveredOutingErrand = pendingHoverOutingErrand = null;
-        Cursor.lockState = chatOpen ? CursorLockMode.None : CursorLockMode.Locked;
+        Cursor.lockState = chatOpen || OtherGuildMenuOpen || showFaceGestures ? CursorLockMode.None : CursorLockMode.Locked;
     }
 
     List<Mission> AvailableOutingDungeons()
