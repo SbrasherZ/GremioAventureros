@@ -41,7 +41,6 @@ public class InterfaceGalleryTests : GuildSceneFixture
                 yield return Shot(p + $"07_F3_dev_{tab}"); Shut();
             }
             Set("chatOpen", true); yield return Shot(p + "08_F2_chat"); Shut();
-            Set("confirmingNewGame", true); yield return Shot(p + "09_N_partida_nueva"); Shut();
             foreach (var page in new[] { 0, 1, 2, 3, 4 })
             {
                 Call("OpenPauseMenu"); SetEnum("pausePage", page);
@@ -112,7 +111,7 @@ public class InterfaceGalleryTests : GuildSceneFixture
 
     void Shut()
     {
-        foreach (var f in new[] { "showReports", "showWall", "showTown", "showLog", "showOuting", "showBossMenu", "showStorageMenu", "showShowcaseMenu", "chatOpen", "confirmingNewGame" })
+        foreach (var f in new[] { "showReports", "showWall", "showTown", "showLog", "showOuting", "showBossMenu", "showStorageMenu", "showShowcaseMenu", "chatOpen" })
             Set(f, false);
         Set("inspectedNpc", null);
         Set("openShop", null);

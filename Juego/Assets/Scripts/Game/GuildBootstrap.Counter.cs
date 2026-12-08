@@ -202,7 +202,6 @@ public partial class GuildBootstrap
 
         showReports = showWall = showTown = showLog = false;
         inspectedNpc = null;
-        confirmingNewGame = false;
         SyncBossClaim();
         SyncCounterQueuePositions();
         Cursor.lockState = CursorLockMode.None;

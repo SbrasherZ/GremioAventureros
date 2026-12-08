@@ -3,6 +3,8 @@
 Resultado de revisar todo el código (Core, Game, Editor, pruebas) con 14 revisiones y 6 tandas de arreglos. Lo hecho está en `ESTADO.md` y `DECISIONES.md`. Acá queda lo que necesita una decisión del autor o no se pudo tocar.
 
 ## Decisiones del autor (no son fallos seguros)
+**Decididas el 2026-12-08 y construidas el mismo día** (sesión «reglas de limpieza»; detalles y lo que puso la sesión en la fila «construidos» de DECISIONES): 1 compañeros por foco y defensa a ~15 m; 2 enemigos pierden interés y vuelven alertas; 3 sin atajos K ni N-N; 4 tope 20 en la beta; 5 quitar adorno lo guarda en el inventario; 6 encargo fallido vuelve la carta a «Aceptada»; 7 todo ,5 hacia arriba; 8 desempate fijo en mapas ya; 9 NPC esquivan con la forma real; 10 barras una vez por cuadro.
+
 1. **Compañeros**: atacan al enemigo despierto más cercano en todo el mapa, sin radio ni línea de vista (`ArenaEnemy.cs` ~1395). Pueden irse lejos y traer una manada. ¿Radio máximo alrededor del jugador?
 2. **Enemigos despiertos nunca se rinden**: siguen al jugador por todo el mapa y no vuelven a dormir (`ArenaEnemy.cs` ~1445-1521). ¿Que pierdan interés tras N segundos sin verlo?
 3. **Teclas sin confirmación**: K abandona la salida al instante; N-N empieza partida nueva (con cartel de confirmación).

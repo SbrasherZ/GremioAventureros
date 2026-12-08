@@ -31,6 +31,21 @@ namespace AdventurersGuild.Core.Tests
             return p;
         }
 
+        // Author, 2026-12-08: a personal errand that fails refunds its escrow and its letter goes back to Accepted.
+        [Test]
+        public void AFailedErrandRefundsTheEscrowAndTheLetterGoesBackToAccepted()
+        {
+            var (g, letter, m) = Posted();
+            var a = new Adventurer("Noe", Rank.F);
+            SendAway(g, m, a);
+            var o = g.SettleErrand(new[] { a }, m, new ErrandOutcome { Result = ErrandResult.Failed }, null, null, new System.Random(5));
+            Assert.AreEqual(MissionResult.Failure, o.Result);
+            Assert.AreEqual(Escrow, g.Copper);
+            Assert.AreEqual(0, m.Escrow);
+            Assert.AreEqual(LetterState.Accepted, letter.State);
+            Assert.AreEqual(0, letter.MissionLink);
+        }
+
         [Test]
         public void FulfillingAPostedLetterTakesItsErrandOffTheBoardAndRefundsTheEscrow()
         {

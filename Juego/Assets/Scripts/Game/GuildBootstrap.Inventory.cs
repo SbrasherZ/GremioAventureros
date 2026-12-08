@@ -204,7 +204,6 @@ public partial class GuildBootstrap
         inventoryLastClickIndex = -1;
         showReports = showWall = showTown = showLog = false;
         inspectedNpc = null;
-        confirmingNewGame = false;
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
         InventoryPreviewOpen();

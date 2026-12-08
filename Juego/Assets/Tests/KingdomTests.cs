@@ -707,7 +707,7 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void KingdomAndGuildNameSurviveSaveRoundTripAndOldSavesMigrateToNoneAndDefaultName()
         {
-            Assert.AreEqual(77, SaveFormat.Version); // 77: the blessing and the counters since dawn
+            Assert.AreEqual(80, SaveFormat.Version); // 80: decorative pieces taken down are kept to place again
 
             foreach (var info in Kingdoms.Playable)
             {

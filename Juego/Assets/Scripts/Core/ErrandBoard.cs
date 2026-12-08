@@ -190,14 +190,14 @@ namespace AdventurersGuild.Core
                 case ErrandResult.Partial:
                 {
                     outcomeProgress = Math.Clamp(errandOutcome.Progress, ErrandBoardTuning.ZeroProgress, ErrandBoardTuning.FullProgress);
-                    int paid = (int)Math.Round(mission.Reward * outcomeProgress);
+                    int paid = (int)Math.Round(mission.Reward * outcomeProgress, MidpointRounding.AwayFromZero);
                     o.Result = MissionResult.Partial;
                     PayAmount(livingParty, mission, o, paid, outcomeProgress);
                     break;
                 }
                 default:
                     o.Result = MissionResult.Failure;
-                    if (mission.Custom) RefundCustomEscrow(mission);
+                    FailCustomErrand(mission);
                     break;
             }
 

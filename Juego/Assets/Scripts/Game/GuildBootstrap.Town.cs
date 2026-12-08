@@ -655,7 +655,6 @@ public partial class GuildBootstrap
         showTradeNote = true;
         showReports = showWall = showTown = showLog = false;
         inspectedNpc = null;
-        confirmingNewGame = false;
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
     }
@@ -684,7 +683,6 @@ public partial class GuildBootstrap
         if (ActivePlotRequest == null) return;
         showPlotNote = true;
         showReports = showWall = showTown = false;
-        confirmingNewGame = false;
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
     }

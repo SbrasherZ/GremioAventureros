@@ -271,7 +271,7 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void SaveKeepsHappinessAndOlderSavesStartFromTheirGrudges()
         {
-            Assert.AreEqual(77, SaveFormat.Version); // 77: the blessing and the counters since dawn
+            Assert.AreEqual(80, SaveFormat.Version); // 80: decorative pieces taken down are kept to place again
             var g = new Guild();
             g.Adventurers.Add(With("Ana", 17));
             var restored = SaveFormat.Restore(SaveFormat.Read(SaveFormat.Write(SaveFormat.Capture(g))));

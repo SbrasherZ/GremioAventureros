@@ -226,7 +226,7 @@ namespace AdventurersGuild.Core
             if (w == null) return 0;
             int r = Math.Clamp((int)w.Rarity, 0, Power.Length - 1);
             double quality = Math.Clamp(w.EstimatedValue / RawMedian[r], QualityMin, QualityMax);
-            return Math.Max(1, (int)Math.Round(RarityMedian(w.Rarity) * quality));
+            return Math.Max(1, (int)Math.Round(RarityMedian(w.Rarity) * quality, MidpointRounding.AwayFromZero));
         }
     }
 

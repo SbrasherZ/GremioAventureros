@@ -96,7 +96,7 @@ namespace AdventurersGuild.Core.Tests
             string json = SaveFormat.Write(SaveFormat.Capture(g));
             var restored = SaveFormat.Restore(SaveFormat.Read(json));
 
-            Assert.AreEqual(77, SaveFormat.Version); // 77: the blessing and the counters since dawn
+            Assert.AreEqual(80, SaveFormat.Version); // 80: decorative pieces taken down are kept to place again
             Assert.AreEqual(2, restored.Adventurers[0].Grudges);
             Assert.AreEqual(0, restored.Adventurers[1].Grudges);
 

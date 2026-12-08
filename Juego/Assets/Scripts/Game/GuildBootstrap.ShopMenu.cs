@@ -70,7 +70,6 @@ public partial class GuildBootstrap
         shopMenuScroll = Vector2.zero;
         showReports = showWall = showTown = showLog = false;
         inspectedNpc = null;
-        confirmingNewGame = false;
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
     }

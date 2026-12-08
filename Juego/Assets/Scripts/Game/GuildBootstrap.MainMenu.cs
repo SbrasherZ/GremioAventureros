@@ -126,7 +126,6 @@ public partial class GuildBootstrap
         Paused = true;
         if (Time.timeScale > 0f) savedTimeScale = Time.timeScale;
         Time.timeScale = 0f;
-        confirmingNewGame = false;
         pendingNewGameSlot = -1;
         mainMenuHasSlots = AnySaveSlotFilled();
         HideWorldForMainMenu();

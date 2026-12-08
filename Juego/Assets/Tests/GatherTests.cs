@@ -462,7 +462,7 @@ namespace AdventurersGuild.Core.Tests
 
             string json = SaveFormat.Write(SaveFormat.Capture(g));
             var read = SaveFormat.Read(json);
-            Assert.AreEqual(77, SaveFormat.Version); // 77: the blessing and the counters since dawn
+            Assert.AreEqual(80, SaveFormat.Version); // 80: decorative pieces taken down are kept to place again
             Assert.AreEqual(SaveFormat.Version, read.Version);
             var restored = SaveFormat.Restore(read);
 

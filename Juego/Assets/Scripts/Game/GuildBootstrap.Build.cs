@@ -145,6 +145,11 @@ public partial class GuildBootstrap
     }
 
     readonly List<(int entry, int seed, GameObject piece)> placed = new List<(int, int, GameObject)>();
+    // Decorative pieces taken down: kept with their seed and placed again for free from the build menu (decision 2026-12-08).
+    readonly List<(int entry, int seed)> storedPieces = new List<(int, int)>();
+    int StoredIndex(int entry) => Catalog[entry].building == null ? storedPieces.FindIndex(p => p.entry == entry) : -1;
+    int StoredCount(int entry) => Catalog[entry].building == null ? storedPieces.FindAll(p => p.entry == entry).Count : 0;
+    public int StoredPieceCount => storedPieces.Count;
 
     // The decorations' ambience for the rules (AmbienceRules): every placed piece that is not a building, by its type name.
     void RefreshAmbience()
@@ -423,6 +428,8 @@ public partial class GuildBootstrap
         selected = entry;
         buildTab = TabOf(entry);
         tabSelected[(int)buildTab] = entry;
+        int stored = StoredIndex(entry);
+        if (stored >= 0) ghostSeed = storedPieces[stored].seed; // the kept piece is the one that goes down
         if (movingPieceIndex < 0) CreateGhost(entry, ghostSeed);
     }
 
@@ -610,9 +617,9 @@ public partial class GuildBootstrap
     void RemovePlacedPiece(int index)
     {
         if (index < 0 || index >= placed.Count || !placed[index].piece) return;
-        var (entryIndex, _, piece) = placed[index];
+        var (entryIndex, seed, piece) = placed[index];
         var entry = Catalog[entryIndex];
-        int refund;
+        int refund = 0;
         if (entry.building is Building b)
         {
             if (b == Building.ShopCounter || b == Building.DisplayCase)
@@ -624,17 +631,14 @@ public partial class GuildBootstrap
             if (refund < 0) return;
             if (b == Building.Table) lastCapacity = Mathf.Min(lastCapacity, guild.Capacity);
         }
-        else
-        {
-            refund = CostOf(entryIndex) / Guild.RemoveRefundDivisor;
-            guild.Copper += refund;
-        }
+        else storedPieces.Add((entryIndex, seed)); // kept, not refunded: no copper from selling back what materials paid for
         piece.SetActive(false);
         Destroy(piece);
         placed.RemoveAt(index);
         RefreshAmbience();
         nextLampScan = 0f;
-        Log($"Quitado: {NameOf(entryIndex)} (devuelve {Currency.Format(refund)})");
+        Log(entry.building != null ? $"Quitado: {NameOf(entryIndex)} (devuelve {Currency.Format(refund)})"
+            : $"Guardado: {NameOf(entryIndex)} (se vuelve a colocar gratis desde construcción)");
         Save();
     }
 
@@ -675,12 +679,21 @@ public partial class GuildBootstrap
             Save();
             return;
         }
-        bool paid = entry.building is Building b ? guild.Build(b) : guild.Spend(CostOf(selected));
-        if (!paid) { Log($"Falta dinero para {NameOf(selected)} ({Currency.Format(CostOf(selected))})"); return; }
+        int stored = StoredIndex(selected);
+        if (stored >= 0)
+        {
+            ghostSeed = storedPieces[stored].seed;
+            storedPieces.RemoveAt(stored);
+        }
+        else
+        {
+            bool paid = entry.building is Building b ? guild.Build(b) : guild.Spend(CostOf(selected));
+            if (!paid) { Log($"Falta dinero para {NameOf(selected)} ({Currency.Format(CostOf(selected))})"); return; }
+        }
 
         Place(selected, ghost.transform.position, ghost.transform.rotation, ghostSeed);
-        Log($"Construido: {NameOf(selected)}");
-        if (entry.building == null && Furniture.IsOutdoor(entry.model))
+        Log(stored >= 0 ? $"Colocado: {NameOf(selected)} (guardado)" : $"Construido: {NameOf(selected)}");
+        if (stored < 0 && entry.building == null && Furniture.IsOutdoor(entry.model))
             guild.News.Add(guild.Day, NewsKind.NewPiece, ("X", NameOf(selected)));
         ghostSeed = rng.Next(); // the next one is another variant
         Select(selected);

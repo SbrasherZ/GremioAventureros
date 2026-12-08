@@ -582,6 +582,7 @@ sealed class PieceColliders : MonoBehaviour
             cap.radius = radius;
             cap.height = height;
             cap.direction = 1;
+            CrowdMember.AddFurnitureShape(cap);
         }
     }
 }

@@ -170,7 +170,7 @@ namespace AdventurersGuild.Core
         public static int ArmourValue(GearItem piece) => piece == null || piece.Kind != GearKind.Armour ? 0
             : Math.Max(1, (int)Math.Round(ArmouryTuning.BasePrice(piece.Weight, piece.Slot)
                 * WeaponValue.Power[(int)piece.Rarity] * WeaponValue.DropRarity[(int)piece.Rarity]
-                * Math.Pow(piece.Quality / ArmouryTuning.QualityMin, ArmouryTuning.PriceExponent)));
+                * Math.Pow(piece.Quality / ArmouryTuning.QualityMin, ArmouryTuning.PriceExponent), MidpointRounding.AwayFromZero));
 
         // ---------- The shop's Common pieces (endless, ordered from the Crown) ----------
 
@@ -203,9 +203,9 @@ namespace AdventurersGuild.Core
 
         // ---------- The storeroom's pieces (bought from adventurers) ----------
 
-        public int SuggestedArmourPrice(GearItem piece) => Math.Max(1, (int)Math.Round(ArmourValue(piece) * SuggestedMarkup * PriceIndex));
+        public int SuggestedArmourPrice(GearItem piece) => Math.Max(1, (int)Math.Round(ArmourValue(piece) * SuggestedMarkup * PriceIndex, MidpointRounding.AwayFromZero));
 
-        public static int MerchantArmourPay(GearItem piece) => (int)Math.Round(ArmourValue(piece) * MerchantWeaponShare);
+        public static int MerchantArmourPay(GearItem piece) => (int)Math.Round(ArmourValue(piece) * MerchantWeaponShare, MidpointRounding.AwayFromZero);
 
         public bool PutArmourOnSale(GearItem piece, int price)
         {
@@ -258,7 +258,7 @@ namespace AdventurersGuild.Core
         // shortcut: no shop deposit, home spare, smith recycling or appraisal, when homes and shops keep armour.
         void StashArmour(Adventurer a, GearItem piece)
         {
-            int offer = (int)Math.Round(ArmourValue(piece) * WeaponBuyShare / 100.0);
+            int offer = (int)Math.Round(ArmourValue(piece) * WeaponBuyShare / 100.0, MidpointRounding.AwayFromZero);
             if (piece.Rarity >= WeaponBuyMinRarity && (BuyTopWeapons || piece.Rarity < Rarity.Legendary)
                 && ArmourStorage.Count < WeaponStorageCapacity && WeaponBuyShare >= WeaponAsk(a) && Copper >= offer)
             {

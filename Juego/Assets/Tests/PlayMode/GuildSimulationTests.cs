@@ -628,8 +628,16 @@ public class GuildSimulationTests : GuildSceneFixture
 
         Assert.IsFalse(reloadedChair, "Delete should remove the aimed chair");
         Assert.AreEqual(initialPlaced, Game.PlacedCount);
-        Assert.AreEqual(startCopper - 10 + 10 / Guild.RemoveRefundDivisor, Game.Guild.Copper, "removing should refund half the decoration cost");
-        Assert.IsTrue(Log.Any(l => l.StartsWith("Quitado:") && l.Contains("devuelve")));
+        // Decision 2026-12-08: a decoration taken down is kept, not refunded, and goes back down for free.
+        Assert.AreEqual(startCopper - 10, Game.Guild.Copper, "removing a decoration gives no copper back");
+        Assert.AreEqual(1, Game.StoredPieceCount, "the chair is kept");
+        Assert.IsTrue(Log.Any(l => l.StartsWith("Guardado:")));
+        yield return Press(Key.X); // Adentro tab -> Chair again: the kept one
+        yield return Click();
+        Assert.AreEqual(initialPlaced + 1, Game.PlacedCount, "the kept chair goes back down");
+        Assert.AreEqual(0, Game.StoredPieceCount);
+        Assert.AreEqual(startCopper - 10, Game.Guild.Copper, "placing a kept piece is free");
+        Assert.IsTrue(Log.Any(l => l.StartsWith("Colocado:")));
         yield return Press(Key.B);
     }
 

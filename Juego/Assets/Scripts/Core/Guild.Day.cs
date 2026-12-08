@@ -99,7 +99,7 @@ namespace AdventurersGuild.Core
         {
             if (m == null || !m.IsDungeon || m.BloodMoon) return;
             m.BloodMoon = true;
-            m.Reward = (int)Math.Round(m.Reward * CalendarRules.BloodMoonReward);
+            m.Reward = (int)Math.Round(m.Reward * CalendarRules.BloodMoonReward, MidpointRounding.AwayFromZero);
         }
 
         public readonly List<Mission> LastPosted = new List<Mission>(); // contracts posted by the latest Advance call (dawn and/or phase waves)

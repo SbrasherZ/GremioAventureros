@@ -214,7 +214,6 @@ public partial class GuildBootstrap
         MapOpen = true;
         showOuting = showReports = showWall = showTown = showLog = false;
         if (building) SetBuildMode(false);
-        confirmingNewGame = false;
         Cursor.lockState = CursorLockMode.None;
     }
 

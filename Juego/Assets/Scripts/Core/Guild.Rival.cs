@@ -170,7 +170,7 @@ namespace AdventurersGuild.Core
             if (!Board.Exists(m => m.Stake == RivalStake.CrownSpecial) && rng.NextDouble() < SpecialContractChance)
             {
                 var m = PostStake(RivalStake.CrownSpecial, rng, name);
-                m.Reward = (int)Math.Round(m.Reward * SpecialContractReward);
+                m.Reward = (int)Math.Round(m.Reward * SpecialContractReward, MidpointRounding.AwayFromZero);
                 RivalInbox.Add(new RivalNews { Kind = RivalNewsKind.CrownSpecialOffered, Mission = m.Name, Rank = m.Rank });
             }
 

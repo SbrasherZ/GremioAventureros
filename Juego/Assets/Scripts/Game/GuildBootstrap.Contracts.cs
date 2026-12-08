@@ -136,7 +136,6 @@ public partial class GuildBootstrap
         selectedBoardMission = hoveredBoardMission = pendingHoverBoardMission = null;
         showReports = showWall = showTown = showLog = false;
         inspectedNpc = null;
-        confirmingNewGame = false;
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
     }

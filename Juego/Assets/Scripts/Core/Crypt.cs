@@ -1394,7 +1394,7 @@ namespace AdventurersGuild.Core
                 if (vx * dx + vz * dz >= 0) w *= CryptTuning.PreferOutwardBonus;
                 candidates.Add((d, w * (CryptTuning.DirectionJitterBase + rng.NextDouble())));
             }
-            candidates.Sort((a, b) => b.weight.CompareTo(a.weight));
+            candidates.Sort((a, b) => b.weight != a.weight ? b.weight.CompareTo(a.weight) : a.dir.CompareTo(b.dir)); // fixed tie-break
 
             return new[] { candidates[0].dir, candidates[1].dir, candidates[2].dir, opposite };
         }
@@ -1523,7 +1523,7 @@ namespace AdventurersGuild.Core
                 }
             }
 
-            pairs.Sort((p1, p2) => p1.score.CompareTo(p2.score));
+            pairs.Sort((p1, p2) => p1.score != p2.score ? p1.score.CompareTo(p2.score) : p1.a != p2.a ? p1.a.CompareTo(p2.a) : p1.b.CompareTo(p2.b)); // fixed tie-break
 
             for (int p = 0; p < pairs.Count; p++)
             {

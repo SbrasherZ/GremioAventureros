@@ -206,7 +206,7 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void TheBarIsSavedAndOlderSavesStartWithItEmpty()
         {
-            Assert.AreEqual(77, SaveFormat.Version); // 77: the blessing and the counters since dawn
+            Assert.AreEqual(80, SaveFormat.Version); // 80: decorative pieces taken down are kept to place again
             var g = new Guild();
             g.PlayerGear.AddResource(NeedsTuning.BreadId, 2);
             g.PlayerGear.QuickBar.Assign(1, NeedsTuning.BreadId);

@@ -12,6 +12,12 @@ def build(proj):
         for f in glob.glob(os.path.join(J,'Assets','Tests','*.cs')):
             rel=os.path.relpath(f,J)
             if rel.lower() not in have: src.append(rel); print('  extra',rel)
+    extra_dir={'AdventurersGuild.Core':'Core','AdventurersGuild.Game':'Game'}.get(proj)
+    if extra_dir:  # new scripts Unity has not listed yet
+        have={x.replace('/',os.sep).lower() for x in src}
+        for f in glob.glob(os.path.join(J,'Assets','Scripts',extra_dir,'**','*.cs'),recursive=True):
+            rel=os.path.relpath(f,J)
+            if rel.lower() not in have: src.append(rel); print('  extra',rel)
     src=[x for x in src if os.path.exists(os.path.join(J,x))]  # deleted files linger in a stale csproj
     refs=re.findall(r'<HintPath>([^<]+)</HintPath>',x)
     prefs=re.findall(r'<ProjectReference Include="([^"]+)\.csproj"',x)

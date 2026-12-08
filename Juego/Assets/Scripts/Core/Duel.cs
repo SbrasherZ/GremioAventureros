@@ -39,6 +39,32 @@ namespace AdventurersGuild.Core
         public const float FollowDistance = 4f;
         public const int DefaultLevel = 30;
         public const int DefaultPericia = 80;
+        public const float EngageRadius = 15f;        // a companion goes for awake hostiles this close to the player (decision 2026-12-08)
+        public const float PlayerFocusSeconds = 4f;   // the player's last blow marks that enemy as the party's focus this long
+    }
+
+    // Which hostile a companion goes for, best first (decision 2026-12-08). Lower tier wins; nearest breaks ties; None: stay
+    // with the player. A tank (the Knight) first takes what attacks someone else, to provoke it.
+    public static class AllyTargetRules
+    {
+        public const int None = int.MaxValue;
+
+        public static int Tier(bool tank, bool attacksMe, bool attacksMate, bool attacksPlayer, bool playerFocus, bool nearPlayer)
+        {
+            if (tank)
+            {
+                if (attacksMate || attacksPlayer) return 0;
+                if (attacksMe) return 1;
+            }
+            else
+            {
+                if (attacksMe) return 0;
+                if (attacksMate) return 1;
+            }
+            if (playerFocus) return 2;
+            if (nearPlayer) return 3;
+            return None;
+        }
     }
 
     public sealed class Duelist

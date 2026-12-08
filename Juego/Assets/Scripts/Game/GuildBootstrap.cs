@@ -20,7 +20,6 @@ public partial class GuildBootstrap : MonoBehaviour
     int lastCapacity;
     // Where the game is saved; null means the player's file. The PlayMode tests put their own before booting.
     public static ISaveRepository Repository;
-    bool confirmingNewGame;
     bool skipNextSimFrame;
     // The guild's random source. Null (players): unseeded, as always. The PlayMode tests set a seed before booting so runs repeat.
     public static int? Seed;
@@ -284,6 +283,12 @@ public partial class GuildBootstrap : MonoBehaviour
         var taken = new List<Rect>(hallTaken);
         int refunded = 0;
         bool hasShopCounter = false, hasEntranceArch = false;
+        storedPieces.Clear();
+        foreach (var p in save?.StoredPieces ?? new List<PlacementData>())
+        {
+            int kept = p?.Piece == null ? -1 : System.Array.FindIndex(Catalog, c => c.building == null && c.model.ToString() == p.Piece);
+            if (kept >= 0) storedPieces.Add((kept, p.Seed));
+        }
         foreach (var p in save?.Placements ?? new List<PlacementData>())
         {
             if (p.Piece == null && p.Type == Building.DisplayCase) continue; // retired in v59: dropped without further refund
@@ -529,6 +534,7 @@ public partial class GuildBootstrap : MonoBehaviour
         }
         var data = SaveFormat.Capture(guild, inFlight, outingMission != null ? new[] { outingMission } : null);
         data.HallSeed = hallSeed;
+        data.StoredPieces = storedPieces.ConvertAll(p => new PlacementData { Piece = Catalog[p.entry].model.ToString(), Seed = p.seed });
         data.Placements = placed.ConvertAll(p =>
         {
             var c = Catalog[p.entry];
@@ -563,6 +569,7 @@ public partial class GuildBootstrap : MonoBehaviour
         aimedPlacedIndex = -1;
         foreach (var p in placed) Destroy(p.piece);
         placed.Clear();
+        storedPieces.Clear();
         ClearTown();
         guild = new Guild
         {
@@ -823,14 +830,6 @@ public partial class GuildBootstrap : MonoBehaviour
             return;
         }
 
-        // N twice starts over; any other key in between cancels.
-        if (keyboard.nKey.wasPressedThisFrame)
-        {
-            if (confirmingNewGame) NewGame();
-            confirmingNewGame = !confirmingNewGame;
-        }
-        else if (confirmingNewGame && keyboard.anyKey.wasPressedThisFrame) confirmingNewGame = false;
-
         UpdateDisplayStand();
         PlayerViewKeys(keyboard);
         if (keyboard.rKey.wasPressedThisFrame && !building) TryInviteLookedAt();
@@ -921,7 +920,6 @@ public partial class GuildBootstrap : MonoBehaviour
         renameError = null;
         focusRename = true;
         confirmRemoveAdventurer = null;
-        confirmingNewGame = false;
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
     }
@@ -966,7 +964,6 @@ public partial class GuildBootstrap : MonoBehaviour
         }
         if (keyboard.xKey.wasPressedThisFrame)
         {
-            confirmingNewGame = false;
             if (confirmRemoveAdventurer == inspectedNpc.Data)
             {
                 var toRemove = inspectedNpc.Data;
@@ -1397,7 +1394,6 @@ public partial class GuildBootstrap : MonoBehaviour
         showPartyNote = true;
         SyncBossClaim();
         showReports = showWall = showTown = false;
-        confirmingNewGame = false;
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
     }
@@ -2725,7 +2721,6 @@ public partial class GuildBootstrap : MonoBehaviour
     const float LogPanelWidth = 620, LogTextWidth = 580, LogScrollGutter = 24, LogAllButtonWidth = 70;
     const float DevPanelMaxHeightRatio = 0.7f;
     const float TopHudMargin = 8, TopHudAreaHeight = 140, HintBottomMargin = 14;
-    const float ConfirmBoxWidth = 420, ConfirmBoxHeight = 72;
     const float BannerBaseWidth = 520f, BannerMinHeight = 80f, BannerTopMargin = 40f;
     const float FloatingNoteBaseWidth = 480f, FloatingNoteMinHeight = 56f;
     const float NpcSheetBaseWidth = 400f, NpcSheetLabelWidth = 88f, RenameInputHeight = 30f;
@@ -2808,15 +2803,6 @@ public partial class GuildBootstrap : MonoBehaviour
             DrawDevPanel();
         }
 
-        if (confirmingNewGame)
-        {
-            const string confirmText = "¿Empezar una partida nueva? Se pierde la actual.\nN: confirmar   cualquier otra tecla: cancelar";
-            float cw = Mathf.Min(Mathf.Round(ConfirmBoxWidth * s), Screen.width - 24f);
-            float ch = Mathf.Min(Mathf.Max(Mathf.Round(ConfirmBoxHeight * s), hudBoxStyle.CalcHeight(new GUIContent(confirmText), cw) + hudBoxStyle.padding.vertical), Screen.height - 24f);
-            GUI.contentColor = Color.yellow;
-            GUI.Label(new Rect((Screen.width - cw) * 0.5f, (Screen.height - ch) * 0.5f, cw, ch), confirmText, hudBoxStyle);
-            GUI.contentColor = Color.white;
-        }
 
         if (banner != null && Time.unscaledTime < bannerUntil)
         {
@@ -3583,7 +3569,6 @@ public partial class GuildBootstrap : MonoBehaviour
         showLog = true;
         showReports = showWall = showTown = false;
         if (building) SetBuildMode(false);
-        confirmingNewGame = false;
         logScroll = Vector2.zero;
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;

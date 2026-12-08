@@ -65,8 +65,8 @@ public sealed class ArenaEnemy : MonoBehaviour
     public ArenaEnemy Foe;
     public bool Dueling;
     bool IgnorePlayer => !Ally && !Dueling && arena.Spectate && arena.ActiveOuting != null;
-    bool FoeAlive => Foe ? Foe.Alive : !(Dueling || Ally || IgnorePlayer || lostPlayer) && arena.Player && arena.Player.Alive;
-    Vector3 FoePosition => Foe ? Foe.transform.position : (Dueling || Ally || IgnorePlayer) ? transform.position + Facing : lostPlayer ? lastSeenPlayerPos : arena.Player.transform.position;
+    bool FoeAlive => Foe ? Foe.Alive : !(Dueling || Ally || IgnorePlayer || lostPlayer || givenUp) && arena.Player && arena.Player.Alive;
+    Vector3 FoePosition => Foe ? Foe.transform.position : (Dueling || Ally || IgnorePlayer) ? transform.position + Facing : lostPlayer || givenUp ? lastSeenPlayerPos : arena.Player.transform.position;
     float FoeRadius => Foe ? Foe.Radius : ArenaPlayer.Radius;
     bool NeedsToken => !Ally && (Dueling || Foe == null);
     public EnemyBody Body => body;
@@ -123,6 +123,10 @@ public sealed class ArenaEnemy : MonoBehaviour
     Vector3 investigatePos, lastSeenPlayerPos;
     bool returningHome, perceivedPlayerThisFrame, lastStimulusFromPlayer;
     bool lostPlayer, stealthLossNotified;
+    // Gave up the chase (PursuitRules): searches its last sight of the player, then walks home and waits there awake.
+    bool givenUp;
+    float lastSawPlayerAt, searchUntil, nextSightCheckAt, holdOnUntil;
+    Vector3 lastSightPos;
     float lostSearchYaw, lostScanTime;
     enum HunterMode { Patrol, Chase, Eat, Home }
     bool preyFighting, hasGrazeTarget, hunterRestingAtDen;
@@ -463,6 +467,7 @@ public sealed class ArenaEnemy : MonoBehaviour
         lostPlayer = false;
         stealthLossNotified = false;
         lostScanTime = 0f;
+        ResetPursuit();
         stunImmuneUntil = double.NegativeInfinity;
         provokedBy = null;
         provokeUntil = double.NegativeInfinity;
@@ -494,6 +499,7 @@ public sealed class ArenaEnemy : MonoBehaviour
         lostPlayer = false;
         stealthLossNotified = false;
         lostScanTime = 0f;
+        ResetPursuit();
         stunImmuneUntil = double.NegativeInfinity;
         provokedBy = null;
         provokeUntil = double.NegativeInfinity;
@@ -656,11 +662,12 @@ public sealed class ArenaEnemy : MonoBehaviour
         lostPlayer = false;
         stealthLossNotified = false;
         lostScanTime = 0f;
+        ResetPursuit();
         IsGrazingHeadDown = false;
         hasGrazeTarget = false;
         ResetHunterState();
         Vector3 at = intruderPos ?? (arena.Player ? arena.Player.transform.position : transform.position + Facing);
-        lastSeenPlayerPos = arena.OnGround(at);
+        lastSeenPlayerPos = lastSightPos = arena.OnGround(at);
         alertness.OnHurt();
         cooldownUntil = Time.time + 0.3f + (float)rng.NextDouble() * 0.6f;
         if (Spec.IsPrey)
@@ -712,7 +719,7 @@ public sealed class ArenaEnemy : MonoBehaviour
                     return Awareness.Suspicious;
                 return Awareness.Calm;
             }
-            if (lostPlayer) return Awareness.Suspicious;
+            if (lostPlayer || givenUp) return Awareness.Suspicious;
             if (arena.Player && arena.Player.HiddenFrom(FlatDistance(transform.position, arena.Player.transform.position)))
                 return Awareness.Calm;
             if (!AlertedByPlayer)
@@ -1380,27 +1387,107 @@ public sealed class ArenaEnemy : MonoBehaviour
         }
     }
 
-    // Outside V/B duels, companions track the nearest living hostile and hostiles track the nearest of the player and living companions.
+    void ResetPursuit()
+    {
+        givenUp = false;
+        lastSawPlayerAt = Time.time;
+        nextSightCheckAt = 0f;
+        holdOnUntil = 0f;
+        lastSightPos = lastSeenPlayerPos;
+    }
+
+    // True while it has given up the chase. It holds on while it sees the player or fights a companion.
+    bool UpdatePursuit(bool playerAlive, bool playerHidden)
+    {
+        var pos = transform.position;
+        if (givenUp)
+        {
+            if (!playerAlive || playerHidden || !WithinWakeSight(arena.Player.transform.position)) return true;
+            givenUp = false; // seen again: back to the fight
+            lostPlayer = false;
+            retargetAt = 0;
+            lastSawPlayerAt = Time.time;
+            return false;
+        }
+        if ((Foe && Foe.Alive) || Time.time < holdOnUntil) lastSawPlayerAt = Time.time;
+        else if (playerAlive && !playerHidden && Time.time >= nextSightCheckAt)
+        {
+            nextSightCheckAt = Time.time + PursuitTuning.SightCheckSeconds;
+            var p = arena.Player.transform.position;
+            if (arena.CanSpot(pos, p)) { lastSawPlayerAt = Time.time; lastSightPos = arena.OnGround(p); }
+        }
+        float unseen = Time.time - lastSawPlayerAt, fromHome = FlatDistance(pos, HomePosition);
+        if (Time.time < holdOnUntil) return false;
+        if (!PursuitRules.GivesUp(unseen, fromHome, false) || !PursuitRules.GivesUp(unseen, fromHome, InPack())) return false;
+        givenUp = true;
+        lostPlayer = false;
+        ReleaseToken();
+        retargetAt = 0;
+        searchUntil = fromHome > PursuitTuning.LeashDistance ? 0f : Time.time + PursuitTuning.SearchSeconds; // too far: straight home
+        lostSearchYaw = yaw;
+        lostScanTime = 0f;
+        arena.Floating(this, "? se rinde", LostFloatingColor);
+        return true;
+    }
+
+    // A mate of its kind close by, awake and hostile: a pack holds on longer.
+    bool InPack()
+    {
+        foreach (var e in arena.Enemies)
+            if (e && e != this && e.Alive && !e.Ally && !e.Dormant && e.Spec.Species == Spec.Species
+                && FlatDistance(transform.position, e.transform.position) <= PursuitTuning.PackRadius)
+                return true;
+        return false;
+    }
+
+    // The hostile the player struck last, for a few seconds: the companions' focus (decision 2026-12-08).
+    static ArenaEnemy playerFocus;
+    static float playerFocusAt;
+    ArenaEnemy allySeenFocus;
+    static ArenaEnemy PlayerFocus => playerFocus && playerFocus.Alive && Time.time - playerFocusAt <= AllyTuning.PlayerFocusSeconds ? playerFocus : null;
+
+    // Whom this hostile goes for, as a companion sees it: AllyTargetRules ranks it.
+    int AllyTierOf(ArenaEnemy e, ArenaEnemy focus)
+    {
+        var player = arena.Player;
+        bool playerUp = player && player.Alive;
+        bool nearPlayer = playerUp && FlatDistance(player.transform.position, e.transform.position) <= AllyTuning.EngageRadius;
+        bool attacksMe = e.Foe == this;
+        bool attacksMate = e.Foe != null && e.Foe != this && e.Foe.Ally && e.Foe.Alive;
+        bool attacksPlayer = e.Foe == null && nearPlayer && !e.IgnorePlayer && !e.lostPlayer && !e.givenUp && !e.Passive;
+        return AllyTargetRules.Tier(IsCompanionKnight, attacksMe, attacksMate, attacksPlayer, e == focus, nearPlayer);
+    }
+
+    // Companions: AllyTargetRules (defend themselves and each other, the player's target, else what is near the player).
+    // Hostiles track the nearest of the player and living companions, and give up a long chase (PursuitRules).
     void UpdateTarget()
     {
-        if (Dormant) { Foe = null; lostPlayer = false; return; }
+        if (Dormant) { Foe = null; lostPlayer = false; givenUp = false; return; }
         if (Dueling || State is EnemyState.Windup or EnemyState.Strike) return;
         if (Ally)
         {
-            bool needPick = !Foe || !Foe.Alive || Foe.Dormant;
+            var focus = PlayerFocus;
+            bool needPick = !Foe || !Foe.Alive || Foe.Dormant || focus != allySeenFocus; // the player's new target: at once
             if (!needPick && Time.time < retargetAt) return;
             retargetAt = Time.time + AllyTuning.RetargetSeconds;
+            allySeenFocus = focus;
             ArenaEnemy best = null;
+            int bestTier = AllyTargetRules.None, foeTier = AllyTargetRules.None;
             float bestDist = float.MaxValue;
             foreach (var e in arena.Enemies)
             {
                 if (!e || !e.Alive || e.Ally || e.Dueling || e.Dormant || (e.Spec.IsPrey && !e.IsHostilePrey)) continue;
+                int tier = AllyTierOf(e, focus);
+                if (e == Foe) foeTier = tier;
+                if (tier == AllyTargetRules.None) continue;
                 float d = FlatDistance(transform.position, e.transform.position);
-                if (d < bestDist) { bestDist = d; best = e; }
+                if (tier < bestTier || (tier == bestTier && d < bestDist)) { bestTier = tier; bestDist = d; best = e; }
             }
-            if (needPick) { Foe = best; return; }
-            if (best && best != Foe && bestDist < FlatDistance(transform.position, Foe.transform.position) - AllyTuning.RetargetMargin)
-                Foe = best;
+            // Keep the current foe unless something ranks higher, or the same and clearly nearer.
+            if (Foe && Foe.Alive && !Foe.Dormant && foeTier != AllyTargetRules.None
+                && (bestTier > foeTier || (bestTier == foeTier && bestDist >= FlatDistance(transform.position, Foe.transform.position) - AllyTuning.RetargetMargin)))
+                return;
+            Foe = best;
             return;
         }
         bool playerAlive = !IgnorePlayer && arena.Player && arena.Player.Alive;
@@ -1439,6 +1526,12 @@ public sealed class ArenaEnemy : MonoBehaviour
                 provokeUntil = double.NegativeInfinity;
                 retargetAt = 0;
             }
+        }
+        if (!IgnorePlayer && !(Spec.IsPrey && !IsHostilePrey) && UpdatePursuit(playerAlive, playerHidden))
+        {
+            Foe = null;
+            targetPicked = false;
+            return;
         }
         ArenaEnemy nearestAlly = null;
         float nearestAllyDist = float.MaxValue;
@@ -1607,17 +1700,18 @@ public sealed class ArenaEnemy : MonoBehaviour
             if (followDist > (player.Resting ? RestGatherRadius : AllyTuning.FollowDistance)) Move(followDir, followSpeed, dt);
             return;
         }
-        if (!Ally && !Dueling && lostPlayer)
+        if (!Ally && !Dueling && (lostPlayer || givenUp))
         {
             ReleaseToken();
             if (Passive || Statuses.Stunned) return;
-            var toLast = lastSeenPlayerPos - transform.position;
+            var goal = !givenUp ? lastSeenPlayerPos : Time.time < searchUntil ? lastSightPos : HomePosition;
+            var toLast = goal - transform.position;
             toLast.y = 0;
             float dist = toLast.magnitude;
             if (dist > CaveTuningGame.InvestigateStopRadius)
             {
-                bool clear = arena.HasClearLine(transform.position, lastSeenPlayerPos);
-                var moveDir = FlowOrDirectPointDir(toLast, dist, lastSeenPlayerPos, clear);
+                bool clear = arena.HasClearLine(transform.position, goal);
+                var moveDir = FlowOrDirectPointDir(toLast, dist, goal, clear);
                 Turn(clear && dist > 0.05f ? toLast : moveDir, CaveTuningGame.DormantInvestigateTurnSpeed, dt);
                 Move(moveDir, MoveSpeed * SenseTuning.SuspiciousSpeed, dt);
                 lostSearchYaw = yaw;
@@ -1776,7 +1870,7 @@ public sealed class ArenaEnemy : MonoBehaviour
             bool clear = arena.HasClearLine(transform.position, e.transform.position);
             bool targetingOtherAlly = e.Foe != null
                 ? (e.Foe != this && e.Foe.Ally && e.Foe.Alive)
-                : (playerTargetable && !e.IgnorePlayer && !e.lostPlayer);
+                : (playerTargetable && !e.IgnorePlayer && !e.lostPlayer && !e.givenUp);
             bool provokedByMe = e.IsProvokedBy(this);
             bool attacking = e.State is EnemyState.Windup or EnemyState.Strike && e.Attack != null;
             float incomingDamage = attacking ? e.Attack.Damage * e.Spec.DamageFactor : 0f;
@@ -2285,7 +2379,7 @@ public sealed class ArenaEnemy : MonoBehaviour
     // The arena tells every enemy what the player visibly did; Core decides the answer, this carries it out after its reaction delay.
     public void See(PlayerMove move)
     {
-        if (!Dueling && !Ally && !Foe && !IgnorePlayer && !lostPlayer
+        if (!Dueling && !Ally && !Foe && !IgnorePlayer && !lostPlayer && !givenUp
             && !(arena.Player && arena.Player.HiddenFrom(FlatDistance(transform.position, arena.Player.transform.position))))
             See(move, arena.Player.transform.position, arena.Player.Forward); // duelists, companions and companion-focused hostiles watch their own foe
     }
@@ -3004,6 +3098,8 @@ public sealed class ArenaEnemy : MonoBehaviour
         if (!Alive || State == EnemyState.Spawning) return false;
         if (Dueling && (by == null || by != Foe)) return false; // a duelist is touched only by its foe: the player watches
         if (Ally && (by == null || by.Ally)) return false;       // companions cannot be hurt by the player or each other
+        if (by == null && !Dueling) { playerFocus = this; playerFocusAt = Time.time; } // the companions' focus
+        if (!Dueling) { givenUp = false; holdOnUntil = Time.time + PursuitTuning.FightBackSeconds; } // a blow: it fights back
         if (State == EnemyState.Dodge || (State == EnemyState.Windup && Attack?.Recipe is { InvulnerableDash: true })) { arena.Floating(this, "esquiva", Color.white); return false; }
         var toAttacker = from - transform.position;
         toAttacker.y = 0;
@@ -3050,7 +3146,7 @@ public sealed class ArenaEnemy : MonoBehaviour
         if (by == null)
         {
             var player = arena.Player;
-            if (!b.Crit && player.Passives.RollVitalPoint(StatRules.CritChance(player.Stats), Foe != null || lostPlayer, player.Rng))
+            if (!b.Crit && player.Passives.RollVitalPoint(StatRules.CritChance(player.Stats), Foe != null || lostPlayer || givenUp, player.Rng))
             {
                 arena.Note("¡crítico!");
                 b = b.ForceCrit();

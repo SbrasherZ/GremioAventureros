@@ -21,6 +21,7 @@ namespace AdventurersGuild.Core
         public List<MissionData> Board;
         public List<WeaponData> Storage;
         public List<PlacementData> Placements; // presentation only: mapped by the Game layer, ignored by the rules
+        public List<PlacementData> StoredPieces; // version 80: decorative pieces taken down (Piece and Seed), placed again for free; older saves: none
         public int HallSeed; // look of the hall and its furniture (presentation only); missing in older saves: 0
         public int Reputation;            // with the Crown; missing before version 6: 0
         public Rank GuildRank;            // the guild's own rank; missing before version 6: F
@@ -581,7 +582,9 @@ namespace AdventurersGuild.Core
         // 77: the temple blessing and the counters since dawn (AdventurerData.Blessed, SuppliesToday, TrainingsToday,
         //     RentsStallToday; SaveData.Today), so a reload no longer gives the blessing back nor resets the daily limits; older
         //     saves: nobody blessed, every counter 0.
-        public const int Version = 77;
+        // 80: a decorative piece taken down is kept (SaveData.StoredPieces) to be placed again for free, instead of refunding
+        //     copper (decision 2026-12-08); older saves: nothing kept.
+        public const int Version = 80;
         const int OldDisplayCaseMaxLevel = 3;
         // A save from before happiness: each grudge already cost what a snub costs now. Never below 1, so nobody leaves on load.
         public static int OldSaveHappiness(int grudges) => Math.Max(1, Guild.StartHappiness + Guild.SnubHappiness * Math.Max(0, grudges));

@@ -413,3 +413,12 @@ Detalle en `borradores/regreso_comision_felicidad.md`. Al volver cobran solos y 
 ## Enfundar
 
 **Enfundar y desenfundar.** El arma equipada cuelga del cuerpo en una funda hecha según su largo y ancho, y se saca con un gesto de 1 s. En el prototipo: el arma se apoya en la superficie real del cuerpo, la ropa o la placa (a 5 mm, medido); dagas horizontales y opuestas en la cintura por detrás; ballesta con la pala arriba; presillas en arco, ballesta y escudo. Construido el 2026-11-28 (`Core/Sheath.cs`, `AdventurerFigure.Sheath.cs`, `WeaponModel.Sheaths.cs`); afuera el primer clic desenfunda, **U** enfunda o desenfunda, en el gremio el Jefe y los NPC la llevan enfundada. Falta el karma (hoy nadie ataca en la ciudad) y una correa que cruce el pecho. Hoja: `docs/galeria/armas/enfundado.jpg`.
+
+## Reglas decididas tras la pasada de limpieza (2026-12-08)
+En el prototipo (construido el 2026-12-08, sesión «reglas de limpieza»): compañeros por `AllyTargetRules` (`Core/Duel.cs`, radio `AllyTuning.EngageRadius` 15 m, foco del jugador 4 s); enemigos por `PursuitRules` (`Core/Pursuit.cs`: 20 s, 40 m, manada ×1,5 si hay otro de su especie a 12 m, busca 6 s y vuelve, 5 s de pelea tras cada golpe); Esc en una salida abre una pausa con «Abandonar salida»; adornos guardados en el guardado 80; NPC esquivan la forma real de los muebles; barras una vez por cuadro.
+- **Compañeros**: se defienden de quien los ataca a ellos o a otro compañero; apoyan al enemigo que golpea el jugador al instante; si no, el despierto más cercano a ~15 m del jugador. El tanque provoca lo que ataca a otros; magos y tiradores pelean desde su distancia y prefieren área.
+- **Enemigos**: sin verte ~20 s o lejos de su guarida (~40 m) buscan y vuelven a su lugar alertas; las manadas aguantan más.
+- **Teclas**: sin atajos para abandonar la salida (K) ni para partida nueva (N-N).
+- **Adornos**: quitarlo lo guarda como objeto con su semilla para volver a colocarlo; sin devolución de cobre. A futuro, carpintería de muebles (`borradores/carpinteria_muebles.md`).
+- **Dinero**: todo ,5 redondea hacia arriba.
+- **Mapas**: misma semilla, mismo mapa en cualquier máquina (desempate fijo).

@@ -279,7 +279,8 @@ public partial class GuildBootstrap
         var bottom = new Rect(card.x + inset + 2f, card.yMax - bottomH - inset + Mathf.Round(2f * s), card.width - 2f * inset - 2f, bottomH);
         bool counter = Catalog[entry].building == Building.ShopCounter;
         GUI.contentColor = BuildPriceColor;
-        GUI.Label(bottom, counter ? "gratis" : Currency.Format(CostOf(entry)), buildCardSmall);
+        int keptCount = StoredCount(entry);
+        GUI.Label(bottom, counter ? "gratis" : keptCount > 0 ? $"guardado ×{keptCount}" : Currency.Format(CostOf(entry)), buildCardSmall);
         int points = Catalog[entry].building == null ? AmbienceRules.PointsOf(Catalog[entry].model.ToString()) : 0;
         string badge = points > 0 ? $"+{points}" : $"×{OwnedCount(entry)}";
         var badgeSize = buildCardSmall.CalcSize(new GUIContent(badge));
@@ -330,7 +331,8 @@ public partial class GuildBootstrap
 
         var rows = new List<(string key, string value)>();
         bool counter = Catalog[entry].building == Building.ShopCounter;
-        rows.Add(("Precio", counter ? "gratis" : Currency.Format(CostOf(entry))));
+        int kept = StoredCount(entry);
+        rows.Add(("Precio", counter ? "gratis" : kept > 0 ? $"gratis: tienes {kept} guardado{(kept > 1 ? "s" : "")}" : Currency.Format(CostOf(entry))));
         int owned = OwnedCount(entry);
         if (Catalog[entry].building != null)
         {

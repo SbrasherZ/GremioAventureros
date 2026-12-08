@@ -1502,7 +1502,7 @@ public sealed partial class ArenaBootstrap
         string payLine = isTest
             ? $"Paga: {Currency.Format(ForestOutcome.Pay)} (de prueba, no se cobra)"
             : $"Paga: {Currency.Format(ForestOutcome.Pay)}";
-        string footerLine = isTest ? "J: bosque · M: pradera · K: volver" : "Enter / K: volver al gremio";
+        string footerLine = isTest ? "J: bosque · M: pradera · Esc: volver" : "Enter: volver al gremio";
 
         float titleH = Mathf.Ceil(UiTheme.WindowTitle.CalcHeight(new GUIContent(errand.Title), innerW));
         float resH = Mathf.Ceil(big.CalcHeight(new GUIContent(resultLabel), innerW));

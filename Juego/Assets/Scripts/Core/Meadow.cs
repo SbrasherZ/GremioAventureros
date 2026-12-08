@@ -1536,7 +1536,11 @@ namespace AdventurersGuild.Core
                     cands.Add((x, z, mag, nx, nz));
                 }
 
-            cands.Sort((a, b) => b.Grad.CompareTo(a.Grad));
+            cands.Sort((a, b) => // fixed tie-break: List.Sort is unstable and differs between runtimes
+            {
+                int c = b.Grad.CompareTo(a.Grad);
+                return c != 0 ? c : a.X != b.X ? a.X.CompareTo(b.X) : a.Z.CompareTo(b.Z);
+            });
             int topSlice = Math.Min(cands.Count, Math.Max(MeadowTuning.CliffTopShuffleMin, cands.Count / 2));
             for (int i = topSlice - 1; i > 0; i--)
             {

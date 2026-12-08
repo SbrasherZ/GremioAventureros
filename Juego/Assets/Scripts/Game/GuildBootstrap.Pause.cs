@@ -293,7 +293,6 @@ public partial class GuildBootstrap
         Paused = true;
         savedTimeScale = Time.timeScale;
         Time.timeScale = 0f;
-        confirmingNewGame = false;
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
     }

@@ -686,7 +686,6 @@ public partial class GuildBootstrap
         {
             chatOpen = !chatOpen;
             focusChat = chatOpen;
-            confirmingNewGame = false;
             Cursor.lockState = chatOpen || OtherGuildMenuOpen || showFaceGestures ? CursorLockMode.None : CursorLockMode.Locked;
             if (!chatOpen) return true; // the Esc that closed the chat does not also open the pause menu
         }

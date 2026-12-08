@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace AdventurersGuild.Core
 {
@@ -102,8 +103,9 @@ namespace AdventurersGuild.Core
             int sampleCount = Math.Min(pool.Count, WolfDenTuning.Attempts);
             var candidates = pool.GetRange(0, sampleCount);
 
-            // Stable sort so preferred spots (more thicket behind) stay ahead while random tie order is kept.
-            candidates.Sort((a, b) => b.ThicketBehind.CompareTo(a.ThicketBehind));
+            // Stable sort (List.Sort is not, and differs between runtimes) so preferred spots (more thicket behind)
+            // stay ahead while the shuffled tie order is kept.
+            candidates = candidates.OrderByDescending(c => c.ThicketBehind).ToList();
 
             for (int i = 0; i < candidates.Count; i++)
             {

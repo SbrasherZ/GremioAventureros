@@ -7,8 +7,10 @@ using UnityEngine.InputSystem;
 // each enemy with its name and modifiers in Spanish, the boss's bar, the controls on the right, and with Tab the numbers.
 public sealed partial class ArenaBootstrap
 {
-    const float MinDrainSpeed = 0.15f;
-    const float DrainGapFactor = 2.5f;
+    // Bars drain once per frame, on Repaint (decision 2026-12-08). Before, every OnGUI event (Layout and Repaint at
+    // least) moved them, so these are twice the old 0.15 and 2.5: the same visible speed.
+    const float MinDrainSpeed = 0.3f;
+    const float DrainGapFactor = 5f;
     const float HealthGreenAbove = 0.50f;
     const float HealthYellowAbove = 0.20f;
     const float FloaterLifetime = 1.1f;
@@ -294,6 +296,7 @@ public sealed partial class ArenaBootstrap
 
         DrawControlsAndHints(w, h, s, topRightBottom);
         if (BuildPanelOpen) BuildPanel(w, h);
+        DrawOutingPause(w, h, s);
         if (InForestOuting && ForestOutcome != null) DrawForestResultPanel(w, h, s);
 
         // The log: only when ShowNumbers is on.
@@ -366,13 +369,13 @@ public sealed partial class ArenaBootstrap
         {
             var caveContent = new GUIContent(InCrypt
                 ? (InStandaloneCrypt
-                    ? "T: antorcha · E: subir / secreto · Ctrl: sigilo · L: otra cripta · H: controles · K: volver"
-                    : "T: antorcha · E: subir / secreto · Ctrl: sigilo · H: controles · K: volver")
+                    ? "T: antorcha · E: subir / secreto · Ctrl: sigilo · L: otra cripta · H: controles · Esc: pausa"
+                    : "T: antorcha · E: subir / secreto · Ctrl: sigilo · H: controles · Esc: pausa")
                 : InForestOuting
                     ? (ForestIsNight
-                        ? "T: antorcha · E: recoger / cripta / volver · Ctrl: sigilo · J: bosque · M: pradera · H: controles · K: volver"
-                        : "E: recoger / cripta / volver · Ctrl: sigilo · J: bosque · M: pradera · H: controles · K: volver")
-                    : "T: antorcha · E: interactuar · Ctrl: sigilo · H: controles · K: abandonar");
+                        ? "T: antorcha · E: recoger / cripta / volver · Ctrl: sigilo · J: bosque · M: pradera · H: controles · Esc: pausa"
+                        : "E: recoger / cripta / volver · Ctrl: sigilo · J: bosque · M: pradera · H: controles · Esc: pausa")
+                    : "T: antorcha · E: interactuar · Ctrl: sigilo · H: controles · Esc: pausa");
             Vector2 cSize = UiTheme.WindowSmall.CalcSize(caveContent);
             float padH = Mathf.Round(8f * s), padV = Mathf.Round(3f * s);
             float cw = Mathf.Ceil(cSize.x) + padH * 2f, ch = Mathf.Ceil(cSize.y) + padV * 2f;
@@ -390,11 +393,11 @@ public sealed partial class ArenaBootstrap
             string panelC = PracticeArena ? "\nC: personaje (nivel y estadísticas)" : "";
             string body2 = (SkillsAvailable ? $"1-5: habilidades de {DisplayText.Of(preset ?? AdventurerClass.Warrior)}\n" : "") + (PracticeArena ? "Alt + 1-8: armas (repetir: otra versión)\n1 espada y escudo · 2 dos armas · 3 a dos manos · 4 arco\n5 bastón · 6 ballesta de repetición · 7 varita y orbe\n8 grimorio y orbe\n" : "")
                 + (InCrypt
-                    ? "E: subir por la escalera / abrir pasaje secreto\nT: antorcha" + (InStandaloneCrypt ? " · L: otra cripta (siguiente rareza)" : "") + "\nH: controles · Tab: números" + panelC + "\nEsc: soltar el ratón · K: volver al gremio"
+                    ? "E: subir por la escalera / abrir pasaje secreto\nT: antorcha" + (InStandaloneCrypt ? " · L: otra cripta (siguiente rareza)" : "") + "\nH: controles · Tab: números" + panelC + "\nEsc: pausa (volver al gremio)"
                     : InForestOuting
-                        ? "E: juntar / recoger · bajar en el mausoleo · volver al gremio\nJ: encargo de bosque · M: encargo de pradera (prueba)" + (ForestIsNight ? " · T: antorcha" : "") + "\nH: controles · Tab: números" + panelC + "\nEsc: soltar el ratón · K: volver al gremio"
+                        ? "E: juntar / recoger · bajar en el mausoleo · volver al gremio\nJ: encargo de bosque · M: encargo de pradera (prueba)" + (ForestIsNight ? " · T: antorcha" : "") + "\nH: controles · Tab: números" + panelC + "\nEsc: pausa (volver al gremio)"
                         : ActiveOuting != null
-                            ? "E: hoguera / cofre / núcleo / pasaje / minar veta\nT: antorcha · H: controles\nTab: números" + panelC + "\nEsc: soltar el ratón · K: abandonar salida (vuelve al tablón)"
+                            ? "E: hoguera / cofre / núcleo / pasaje / minar veta\nT: antorcha · H: controles\nTab: números" + panelC + "\nEsc: pausa (abandonar salida: vuelve al tablón)"
                             : "F1 un slime · F2 tres slimes · F3 goblins\nF4 lobos · F5 mixta · G mixta nueva · F6 jefe · F7 chamán\nR: reiniciar oleada · Tab: números · H: controles\nV: duelo de aventureros (repetir: otro)\nB: Duelo con habilidades (repetir: otro)\nP: aliados · J: encargo de bosque · M: pradera (prueba) · L: cripta (prueba)\nC: personaje (nivel y estadísticas)\nEsc: soltar el ratón · K: volver al gremio");
 
             float titleH = UiTheme.WindowTitle.CalcHeight(new GUIContent("[ Controles ]"), innerW);
@@ -803,6 +806,7 @@ public sealed partial class ArenaBootstrap
 
     void EnemyBars()
     {
+        if (Event.current.type != EventType.Repaint) return; // labels and bars only: nothing to lay out or click
         float s = UiTheme.Scale;
         ArenaEnemy boss = null;
         foreach (var e in Enemies)
@@ -1005,7 +1009,7 @@ public sealed partial class ArenaBootstrap
         {
             shown = target;
         }
-        else
+        else if (Event.current.type == EventType.Repaint)
         {
             float speed = Mathf.Max(MinDrainSpeed, Mathf.Abs(target - shown) * DrainGapFactor);
             shown = Mathf.MoveTowards(shown, target, speed * Time.unscaledDeltaTime);

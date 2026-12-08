@@ -114,7 +114,6 @@ public partial class GuildBootstrap
         showOuting = true;
         showReports = showWall = showTown = showLog = false;
         if (building) SetBuildMode(false);
-        confirmingNewGame = false;
         outingCursor = 0;
         hoveredOutingErrand = pendingHoverOutingErrand = null;
         outingPicked.Clear();

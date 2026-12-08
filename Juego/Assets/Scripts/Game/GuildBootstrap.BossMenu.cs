@@ -94,7 +94,6 @@ public partial class GuildBootstrap
         showBossMenu = true;
         showReports = showWall = showTown = showLog = false;
         inspectedNpc = null;
-        confirmingNewGame = false;
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
         NotifyTutorialBossDeskOpened();

@@ -278,7 +278,15 @@ public class ErrandBoardFlowTests : GuildSceneFixture
         yield return Press(Key.Enter);
         yield return WaitForArenaForest();
 
-        arena.AbandonOutingForTest();
+        // Decision 2026-12-08: K no longer leaves; Esc opens a pause (time stopped) where the outing is abandoned.
+        yield return Press(Key.K);
+        Assert.IsFalse(arena.OutingEnded, "K must not leave the outing");
+        float scaleBefore = Time.timeScale;
+        yield return Press(Key.Escape);
+        Assert.IsTrue(arena.OutingPauseOpen, "Esc opens the outing pause");
+        Assert.AreEqual(0f, Time.timeScale, "the pause stops time");
+        arena.AbandonFromPauseForTest();
+        Assert.AreEqual(scaleBefore, Time.timeScale, "leaving the pause gives time back");
         yield return WaitForGuildReload(previousGuild);
 
         Assert.IsTrue(Game.ReturnSummaryOpen);

@@ -79,12 +79,13 @@ public class SaveLoadTests : GuildSceneFixture
         Game.Save();
         Assert.AreEqual(placements, Placements(Saves.Json), "pieces, seeds and the hall's seed did not come back the same");
 
-        // N then another key cancels; N twice starts over.
+        // N is no shortcut any more (author, 2026-12-08): a new game starts only from the menus.
         yield return Press(Key.N);
-        yield return Press(Key.X);
         yield return Press(Key.N);
-        Assert.AreEqual(1, Game.Guild.BuiltCount(Building.Table), "a single N must not start over");
-        yield return Press(Key.N);
+        Assert.AreEqual(1, Game.Guild.BuiltCount(Building.Table), "N twice must not start over");
+        typeof(GuildBootstrap).GetMethod("NewGame", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+            .Invoke(Game, new object[] { false, KingdomId.None, null, false, false, null, false });
+        yield return null;
         Assert.AreEqual(0, Game.Guild.BuiltCount(Building.Table));
         Assert.AreEqual(500, Game.Guild.Copper);
         Assert.IsEmpty(Game.Guild.Storage);

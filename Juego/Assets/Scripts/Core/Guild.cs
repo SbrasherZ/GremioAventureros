@@ -341,7 +341,7 @@ namespace AdventurersGuild.Core
             return Math.Clamp(value + error, 0, 1);
         }
 
-        public int GuildShare(Mission m) => m == null || m.Personal ? 0 : (int)Math.Round(m.Reward * (1 + Commission)) - m.Reward;
+        public int GuildShare(Mission m) => m == null || m.Personal ? 0 : (int)Math.Round(m.Reward * (1 + Commission), MidpointRounding.AwayFromZero) - m.Reward;
 
         // Share of a dungeon's simulated experience awarded by non-dungeon missions: jobs match their 100/400 pay ratio.
         public const double JobShare = 0.25;
@@ -456,7 +456,7 @@ namespace AdventurersGuild.Core
             {
                 double progress = ErrandBoardTuning.NpcPartialMin
                     + rng.NextDouble() * (ErrandBoardTuning.NpcPartialMax - ErrandBoardTuning.NpcPartialMin);
-                int paid = (int)Math.Round(m.Reward * progress);
+                int paid = (int)Math.Round(m.Reward * progress, MidpointRounding.AwayFromZero);
                 PayAmount(party, m, o, paid, progress);
                 o.Result = MissionResult.Partial;
                 if (m.Custom && m.DeliverToGuild)
@@ -464,7 +464,7 @@ namespace AdventurersGuild.Core
             }
             else
             {
-                if (m.Custom) RefundCustomEscrow(m);
+                FailCustomErrand(m);
                 foreach (var a in party)
                 {
                     if (m.IsAscension) a.AscensionCooldown = AscensionCooldownMissions;
@@ -793,7 +793,7 @@ namespace AdventurersGuild.Core
             }
             else
             {
-                int contract = (int)Math.Round(paid * (1 + Commission));
+                int contract = (int)Math.Round(paid * (1 + Commission), MidpointRounding.AwayFromZero);
                 // The debt withholding is at most half the guild's share: adventurers are paid in full and the till does not go down.
                 int collected = CollectFromCrown(contract, (contract - paid) / 2);
                 Copper -= wages;
@@ -820,6 +820,18 @@ namespace AdventurersGuild.Core
             if (m == null || !m.Custom || m.Escrow <= 0) return;
             Copper += m.Escrow;
             m.Escrow = 0;
+        }
+
+        // A personal errand that failed or lost its whole party: the escrow comes back and its letter can be posted again
+        // (author, 2026-12-08).
+        internal void FailCustomErrand(Mission m)
+        {
+            if (m == null || !m.Custom) return;
+            RefundCustomEscrow(m);
+            var letter = FindLetter(m.LetterId);
+            if (letter == null || letter.State != LetterState.Posted || letter.MissionLink != m.MissionId) return;
+            letter.State = LetterState.Accepted;
+            letter.MissionLink = 0;
         }
 
         // Only a mission above their rank can leave them beaten on the floor (and robbed, see Rob), and more so the higher it is.
@@ -920,7 +932,7 @@ namespace AdventurersGuild.Core
             var shop = ShopOf(a);
             var home = HomeOf(a);
             bool isPlayer = a == PlayerAdventurer;
-            int offer = (int)Math.Round(w.Value * WeaponBuyShare / 100.0);
+            int offer = (int)Math.Round(w.Value * WeaponBuyShare / 100.0, MidpointRounding.AwayFromZero);
             if (isPlayer) offer = Kingdoms.ApplySalePrice(Kingdom, offer);
             if (shop != null && shop.Weapons.Count < ShopDepositWeapons)
             {
@@ -941,7 +953,7 @@ namespace AdventurersGuild.Core
                 home.Weapons.Add(w);
             else if (!TryRecycleWeapon(a, w))
             {
-                int merchantPay = (int)Math.Round(w.Value * MerchantWeaponShare);
+                int merchantPay = (int)Math.Round(w.Value * MerchantWeaponShare, MidpointRounding.AwayFromZero);
                 if (isPlayer) merchantPay = Kingdoms.ApplySalePrice(Kingdom, merchantPay);
                 a.Copper += merchantPay;
                 WeaponsToMerchantToday++;
@@ -980,11 +992,11 @@ namespace AdventurersGuild.Core
                 if (a.MainHand != null && a.MainHand != w && a.MainHand.Rarity == w.Rarity) others++;
                 if (a.OffHand != null && a.OffHand != w && a.OffHand.Rarity == w.Rarity) others++;
             }
-            return Math.Max(1, (int)Math.Round(w.Value * (1 + ScarcityBonus / (1 + others)) * PriceIndex));
+            return Math.Max(1, (int)Math.Round(w.Value * (1 + ScarcityBonus / (1 + others)) * PriceIndex, MidpointRounding.AwayFromZero));
         }
 
         public int AppraisalCostOf(Weapon w) =>
-            w == null ? AppraisalCost : Math.Max(AppraisalCost, (int)Math.Round(AppraisalShare * MarketValue(w)));
+            w == null ? AppraisalCost : Math.Max(AppraisalCost, (int)Math.Round(AppraisalShare * MarketValue(w), MidpointRounding.AwayFromZero));
 
         void RollAppraisal(Weapon s, Random rng)
         {
@@ -1035,7 +1047,7 @@ namespace AdventurersGuild.Core
         {
             if (!CrownBuys(s)) return 0;
             double share = s.AppraisedValue != null ? CrownAppraisedShare : CrownUnappraisedShare;
-            int basePay = (int)Math.Round(s.Value * PriceIndex * share);
+            int basePay = (int)Math.Round(s.Value * PriceIndex * share, MidpointRounding.AwayFromZero);
             return Kingdoms.ApplySalePrice(Kingdom, basePay);
         }
 
@@ -1099,7 +1111,7 @@ namespace AdventurersGuild.Core
             double raw = w.AppraisedValue != null
                 ? w.AppraisedValue.Value * SuggestedMarkup
                 : WeaponValue.RarityMedian(w.Rarity) * PriceIndex;
-            return Math.Max(1, (int)Math.Round(raw));
+            return Math.Max(1, (int)Math.Round(raw, MidpointRounding.AwayFromZero));
         }
 
         public double BelievedValue(Weapon w)

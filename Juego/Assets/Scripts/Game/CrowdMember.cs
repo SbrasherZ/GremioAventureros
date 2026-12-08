@@ -52,9 +52,24 @@ public sealed class CrowdMember : MonoBehaviour
         return true;
     }
 
-    // Walls and furniture are boxes; floors lie under the knees, arches over the heads, and characters are not objects.
+    // Walls are boxes; furniture is boxes or its own shape (mesh or capsule, registered in FurnitureShapes, so terrain and
+    // armour meshes never count); floors lie under the knees, arches over the heads, and characters are not objects.
     static bool IsObstacle(Collider c) =>
-        c is BoxCollider && c.bounds.max.y > 0.12f && c.bounds.min.y < 1.85f && !Passable.Contains(c);
+        (c is BoxCollider || FurnitureShapes.Contains(c)) && c.bounds.max.y > 0.12f && c.bounds.min.y < 1.85f && !Passable.Contains(c);
+
+    static readonly HashSet<Collider> FurnitureShapes = new HashSet<Collider>();
+    static int pruneShapesAt = 256;
+
+    // Furniture.AddCollider hands over every mesh or capsule collider it makes (decision 2026-12-08: walk around the real shape).
+    public static void AddFurnitureShape(Collider c)
+    {
+        if (FurnitureShapes.Count >= pruneShapesAt)
+        {
+            FurnitureShapes.RemoveWhere(x => !x); // pieces destroyed by a rebuild or a new scene
+            pruneShapesAt = Mathf.Max(256, FurnitureShapes.Count * 2);
+        }
+        FurnitureShapes.Add(c);
+    }
 
     // Where a straight step from one point towards another can end without entering a wall or object: all the way, along one
     // axis, or nowhere. Someone already inside one is let out.

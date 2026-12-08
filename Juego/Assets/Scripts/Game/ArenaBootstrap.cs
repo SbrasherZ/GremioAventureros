@@ -199,6 +199,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
 
     void Update()
     {
+        if (outingPauseOpen) { Keys(Keyboard.current); return; } // the pause freezes the outing, unscaled timers included
         UpdateYardRain();
         tokens.RemoveAll(e => !e || !e.Alive || e.Ally || (!e.Dueling && e.Foe != null));
         Enemies.RemoveAll(e => !e);
@@ -291,6 +292,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
     void Keys(Keyboard k)
     {
         if (k == null) return;
+        if (OutingPauseKeys(k)) return;
         bool inOuting = ActiveOuting != null;
         if (!inOuting)
         {
@@ -343,11 +345,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
             FinishOutingAndReturn();
             return;
         }
-        if (k.kKey.wasPressedThisFrame)
-        {
-            if (inOuting) AbandonOuting();
-            else ToGuild();
-        }
+        if (!inOuting && k.kKey.wasPressedThisFrame) ToGuild(); // in an outing, leaving goes through the Esc pause
     }
 
     // Back to the guild: the guild boots again from its save, as when the game opens.

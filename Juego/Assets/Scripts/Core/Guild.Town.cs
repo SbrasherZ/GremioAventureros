@@ -128,7 +128,7 @@ namespace AdventurersGuild.Core
         public int PriceOn(Resource r, int day)
         {
             double wave = SaveFormat.StableHash($"{Seed}/{day}/{r.Id}") % 2001 / 1000.0 - 1;
-            return Math.Max(1, (int)Math.Round(r.Price * (1 + PriceSwing * wave) * PriceIndexOn(day) * EventMultiplierOn(r.Id, day)));
+            return Math.Max(1, (int)Math.Round(r.Price * (1 + PriceSwing * wave) * PriceIndexOn(day) * EventMultiplierOn(r.Id, day), MidpointRounding.AwayFromZero));
         }
 
         public int PriceToday(Resource r) => PriceOn(r, Day);
@@ -1541,14 +1541,7 @@ namespace AdventurersGuild.Core
             foreach (var p in Away) p.Members.Remove(a);
             foreach (var p in Away)
             {
-                if (p.Members.Count > 0 || p.Mission == null || !p.Mission.Custom) continue;
-                RefundCustomEscrow(p.Mission);
-                var letter = FindLetter(p.Mission.LetterId);
-                if (letter != null && letter.State == LetterState.Posted && letter.MissionLink == p.Mission.MissionId)
-                {
-                    letter.State = LetterState.Accepted;
-                    letter.MissionLink = 0;
-                }
+                if (p.Members.Count == 0) FailCustomErrand(p.Mission);
             }
             Away.RemoveAll(p => p.Members.Count == 0);
         }

@@ -6718,7 +6718,7 @@ namespace AdventurersGuild.Core
             {
                 int da = (a.X - map.Entrance.X) * (a.X - map.Entrance.X) + (a.Z - map.Entrance.Z) * (a.Z - map.Entrance.Z);
                 int db = (b.X - map.Entrance.X) * (b.X - map.Entrance.X) + (b.Z - map.Entrance.Z) * (b.Z - map.Entrance.Z);
-                return db.CompareTo(da);
+                return db != da ? db.CompareTo(da) : a.Id.CompareTo(b.Id); // fixed tie-break: List.Sort is unstable
             });
             int crystalChambers = Math.Min(sortedByDist.Count, rng.Next(1, CaveTuning.CrystalMaxChambers + 1));
             int topPool = Math.Min(sortedByDist.Count, Math.Max(crystalChambers, sortedByDist.Count / 3 + 1));
