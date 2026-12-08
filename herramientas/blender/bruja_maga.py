@@ -89,10 +89,13 @@ LEA, EDGE, GOLD, LEA2, CLOTH, SILK, GEM, LINING, CORK, BORDER, STOCK, PAPER, L1,
 TRIS = dict(chest=10400, arms=7600, legs=9400, feet=4600)      # of the layers; the grids come light already
 
 BONE_W, BONE_T = 0.0040, 0.0016               # m: half width and height of a whalebone's channel
-TOP = dict(dip=0.935, cup=1.110, side=1.075, bot=0.80)         # bust heights of the silk top
+TOP = dict(dip=0.935, cup=1.110, side=1.075, bot=0.72)         # bust heights of the silk top (bot 0.80 left the breast's underside bare once the corset became a shelf)
 CORSET = dict(dip=0.87, cup=0.955, side=1.03, back=0.56, wing=1.015, bot=0.405, point=-0.045, u=(0.048, 0.098))
 BACK_LACE = (0.60, 0.97, 5)                   # bust heights of the cord's crossings over the open back, crossings
-SLEEVE = dict(x=(0.190, 0.196, 0.207, 0.295, 0.306, 0.314), puff=(0.018, 0.030), n=32, rows=14)
+# puff (cape, no cape) 18/30 mm read as a balloon in Unity (author 2026-12-08); skew > 1 drops the fullness toward the elbow,
+# gather = (fold count, amplitude) of the long folds down the middle (>= 5 columns per fold: 17 on 32 columns aliased into a
+# saw that let the arm show), floor = least gap over the skin
+SLEEVE = dict(x=(0.190, 0.196, 0.207, 0.295, 0.306, 0.314), puff=(0.012, 0.016), skew=1.4, gather=(9, 0.0035), floor=0.0040, n=48, rows=14)
 CAPE = dict(c=(0.030, 0.036), t=(0.40, math.pi + 0.10), sweep=(1.58, 0.0), r0=0.082, nu=45, nv=22, ease=0.0140, hem=(1.165, 0.985, 0.905), t_thick=0.0014)
 GLOVE = dict(s0=-0.150, zig=(6, 0.022, "pico"), ease=0.0026)
 RUNE_BOX = (0.318, 0.566, 0.26)               # m: x from, to; circumference of the glove's canvas
@@ -106,7 +109,11 @@ BOOT = dict(z0=0.150, z1=0.478, cuff=0.428)
 # variant measures (bust heights via C.torso, metres otherwise)
 BUST_DY_MAX = 0.095                           # m: nipple forward travel from basis to Bust_Max
 PLUNGE = dict(bot=0.860, top=1.110, w=0.044, grow_w=0.012, tip_r=0.006, drop_max=0.012,
-              x_out=(0.125, 0.104), z_fade=(1.04, 1.32), closed_dip=1.05)
+              x_out=(0.125, 0.104), z_fade=(1.04, 1.32), closed_dip=1.05, side_u=(0.4, 0.7), face=(0.35, 0.65), face_smooth=12, face_rounds=4, face_cap=0.006)
+# side_u, face: away from the V (u) the pull only takes silk facing forward (-normal y): on the breast's side its ray from the
+# front landed on the breast's front and dragged the side silk there, baring the side and bunching its piping (bust 70-100);
+# face_smooth: rounds of averaging that weight over neighbours; face_rounds, face_cap: rounds and m most a triangle's middle
+# is pushed out of the skin in one round
 CROP_BOT = 0.710                              # bust heights: cropped corset & bustier bottom (under bust)
 CROP_POINT = -0.025                           # bust heights: front center point dip when cropped / bustier
 CROP_BACK_LACED = 0.770                       # bust heights: open-back bottom height when cropped & laced
@@ -116,6 +123,16 @@ BACK_BARE = dict(full=0.540, crop=0.760)      # bust heights: low bare-back cors
 BUSTIER = dict(dip=0.945, cup=1.130, side=1.075, bot=CROP_BOT, point=CROP_POINT,
                lace=(0.73, 0.88, 4), bow=0.905, bone_max=0.955,
                cup_rx=0.044, cup_up=0.040, cup_lo=0.036, cup_cover=0.002)
+# corset as a shelf (author 2026-12-08: «el corsé aprieta el abdomen, no tiene sentido que se funda con el redondel del pecho»):
+# on bigger bust keys its front top comes down under the breast instead of wrapping its underside. margin: m below the breast's
+# lowest point; min_h: m of band kept (a crop corset slides down the belly); moved: m a skin vertex must move to count as breast;
+# full: bust fraction at which the top reaches the shelf; the silk top (cover) is never left open below
+CORSET_SHELF = dict(margin=0.006, min_h=0.065, moved=0.010, full=0.75, overlap=0.008, clear=0.003, lean=(0.55, 1.0), bin=0.05, ramp=0.28, back=(1.9, 2.3))
+# overlap: m over the silk's bottom edge, kept; clear: m the leather stays outside the silk (the silk follows the breast's underside
+# along its normal, the leather along the torso's radius, so under the breast the silk poked through it at bust 35); side: the shelf
+# bin: rad, the shelf's columns round the torso's axis; ramp: m/rad, how fast the top climbs back to the cut's own line past the
+# breast's last column (a fade by |x| left the leather on the breast's side at bust 100 and its piping through the silk);
+# back: rad, where the shelf hands over to the cut's own shape; lean: the corset's height fractions over which its top leans out to the silk's hem
 SLEEVE_OFF = dict(x=(0.205, 0.212, 0.224, 0.312, 0.323, 0.331), band_x=(0.168, 0.210),
                   band_phi=(0.20 * math.pi, 0.85 * math.pi), band_half_w=0.013,
                   band_ease=0.0045, band_thick=0.0015, band_rows=8, band_n=18)
@@ -551,6 +568,10 @@ class BodiceLayer(cj.Even):
                    * sst(PLUNGE["z_fade"][0], z0_b - 0.02, z0)
                    * (1.0 - sst(z1, PLUNGE["z_fade"][1], z0))
                    * (1.0 - sst(0.85, 1.0, u)))
+        facing = sst(PLUNGE["face"][0], PLUNGE["face"][1], -bf.vnormals(G, self.cl.T)[:, 1])
+        for _ in range(PLUNGE["face_smooth"]):      # (vertex by vertex, neighbours pulled apart and the skin came through between them)
+            facing = np.bincount(self.cl.ei, facing[self.cl.ej], len(facing)) / self.cl.deg
+        w_front = w_front * (1.0 - sst(PLUNGE["side_u"][0], PLUNGE["side_u"][1], u) * (1.0 - facing))
         ix = np.where(w_front > 1e-3)[0]
         if len(ix):
             bvh_ref = BVHTree.FromPolygons([tuple(p) for p in G_ref], [tuple(t) for t in self.closed_ref.cl.T])
@@ -564,11 +585,132 @@ class BodiceLayer(cj.Even):
                     loc, _, _, _ = bvh_ref.find_nearest(Vector((float(x_t[i]), float(G[i, 1]), float(z_t[i]))))
                     tgt = np.array(loc)
                 G[i] += w_front[i] * (tgt - G[i])
+            if P is not self.skin.P0:       # the V's pull let skin specks through the lower breast (hidden while the corset wrapped it)
+                bvh_k = BVHTree.FromPolygons([tuple(q) for q in P], [tuple(t) for t in self.skin.T])
+                for i in ix:
+                    loc, n, fi, _ = bvh_k.find_nearest(Vector(G[i]))
+                    if loc is None:
+                        continue
+                    if n.dot(Vector(NP[list(self.skin.T[fi])].sum(0))) < 0:      # face winding is not trusted: the skin normals are
+                        n = -n
+                    if (Vector(G[i]) - loc).dot(n) < self.ease:
+                        G[i] = np.array(loc + n * self.ease)
+                T, lim = self.cl.T, 0.7 * self.ease
+                for _ in range(PLUNGE["face_rounds"]):      # and the middle of the triangles: between clear corners the skin came through
+                    push, cnt = np.zeros_like(G), np.zeros(len(G))  # the lower breast in patches once the side silk stayed put
+                    for f, c in enumerate(G[T].mean(1)):
+                        loc, n, fi, _ = bvh_k.find_nearest(Vector(c))
+                        if loc is None:
+                            continue
+                        if n.dot(Vector(NP[list(self.skin.T[fi])].sum(0))) < 0:
+                            n = -n
+                        d = (Vector(c) - loc).dot(n)
+                        if d < lim:
+                            push[T[f]] += np.array(n) * min(lim - d, PLUNGE["face_cap"])
+                            cnt[T[f]] += 1
+                    m = cnt > 0
+                    if not m.any():
+                        break
+                    G[m] += push[m] / cnt[m][:, None]
             Nc = bf.vnormals(G, self.cl.T)
             wall = wall + (G[self.bidx] - G_prev[self.bidx])
             self.last = (G, Nc)
             if P is self.skin.P0:
                 self.base = (G, Nc, wall)
+        return G, wall
+
+
+class CorsetLayer(cj.Even):
+    """The corset's leather: on every bust key its front is a band from its bottom up to just under the breast (CORSET_SHELF),
+    laid on that key's ribs; the cut's own outline on the basis and at the sides."""
+
+    def __init__(self, *args, C=None, cfg=None, **kwargs):
+        self.C, self.cfg, self.cover = C, cfg, None
+        super().__init__(*args, **kwargs)
+
+    def shape(self, P, NP):
+        already = P is self.skin.P0 and self.base is not None
+        G, wall = super().shape(P, NP)
+        if P is self.skin.P0 or already or self.base is None:
+            return G, wall
+        C, S, skin = self.C, CORSET_SHELF, self.skin
+        is_crop = self.cfg["top"] in ("crop", "bustier")
+        nS, nH = C.M["nipS"], C.M["nipH"]
+        G0 = self.base[0]
+        a, h, bt = C.torso(G0)
+        ax_y = -C.M["hipf"]
+        phi = lambda Q: np.arctan2(np.abs(Q[:, 0]), ax_y - Q[:, 1])       # noqa: E731  (0 front, pi back, round the torso's axis)
+        f0 = phi(G0)
+        w = 1 - sst(S["back"][0], S["back"][1], f0)
+        ix = np.where(w > 1e-3)[0]
+        blend = sst(0.0, S["full"], bust_fraction(skin, P))
+        if not len(ix) or blend <= 0:
+            return G, wall
+        # the breast's lowest point per column round the axis: the lowest skin vertex this key moves
+        P0 = skin.P0
+        moved = (np.linalg.norm(P - P0, axis=1) > S["moved"]) & (skin.warm < 0.3)
+        fp = phi(P0)
+        pgrid = np.arange(0.0, math.pi + 1e-6, S["bin"])
+        low = np.array([P[moved & (np.abs(fp - g) < 0.6 * S["bin"]), 2].min(initial=9.0) for g in pgrid])
+        low = np.where(low > 8.0, 9.0, low - S["margin"])
+        low[1:-1] = np.minimum(low[1:-1], 0.5 * (low[:-2] + low[2:]))       # (a column the bins missed)
+        for _ in range(len(pgrid)):     # past the breast the top climbs back at a set slope, behind it, not onto it
+            low = np.minimum(low, np.minimum(np.r_[9.0, low[:-1]], np.r_[low[1:], 9.0]) + S["ramp"] * S["bin"])
+        grid = np.arange(0.0, 0.20, 0.01)
+        S_ = CORSET
+        top_b = C.z(lerp(lerp(S_["dip"], S_["cup"], sst(0, nS * 0.90, a)), S_["side"], sst(nS * 1.3, nS * 1.85, a)))
+        bot_b = C.z((CROP_BOT if is_crop else S_["bot"]) + (CROP_POINT if is_crop else S_["point"]) * np.exp(-(a / 0.045) ** 2) * (1 - bt))
+        top_n = lerp(top_b, np.minimum(top_b, np.interp(f0, pgrid, low)), blend)
+        bvh_s = None
+        if self.cover is not None:      # the silk's bottom edge on this key: the leather stays over it
+            L = self.cover
+            keep = cj.bf.EASE, cj.bf.FACE_EASE     # Even.shape leaves its ease in these globals: the silk's 2.4 mm left skin specks
+            Gs, _ = L.shape(P, NP)
+            cj.bf.EASE, cj.bf.FACE_EASE = keep
+            hs = C.torso(L.base[0])[1]
+            e = L.bidx[(hs[L.bidx] < TOP["bot"] + 0.05) & (L.base[0][L.bidx, 1] < 0)]
+            ae = np.abs(L.base[0][e, 0])        # binned by the basis x like the corset's own a (the bust spreads the keyed silk sideways)
+            edge = np.array([Gs[e[np.abs(ae - g) < 0.01], 2].min(initial=-9.0) for g in grid])
+            re = np.linalg.norm(Gs[e, :2] - np.array((0.0, -C.M["hipf"])), axis=1)
+            fe = phi(L.base[0][e])        # (by angle: binned by |x| the front's radius pushed the sides out)
+            redge = np.array([re[np.abs(fe - g) < 0.6 * S["bin"]].max(initial=0.0) for g in pgrid])
+            top_n = np.maximum(top_n, np.interp(a, grid, edge) + S["overlap"])
+            bvh_s = BVHTree.FromPolygons([tuple(q) for q in Gs], [tuple(t) for t in L.cl.T])
+        bot_n = np.minimum(bot_b, top_n - S["min_h"])
+        u = np.clip((G0[:, 2] - bot_b) / np.maximum(top_b - bot_b, 1e-4), 0.0, 1.0)
+        z_t = G0[:, 2] + w * (bot_n + u * (top_n - bot_n) - G0[:, 2])
+        # laid on this key's skin at the basis' distance from it, along the line from the torso's axis
+        bvh0 = getattr(self, "_bvh0", None)
+        if bvh0 is None:
+            bvh0 = self._bvh0 = BVHTree.FromPolygons([tuple(q) for q in P0], [tuple(t) for t in skin.T])
+        bvh = BVHTree.FromPolygons([tuple(q) for q in P], [tuple(t) for t in skin.T])
+        ax = np.array((0.0, -C.M["hipf"]))
+        G_prev, G = G, G.copy()
+        for i in ix:
+            d = G0[i, :2] - ax
+            d = Vector((d[0], d[1], 0.0)).normalized()
+            hit0 = bvh0.ray_cast(Vector((ax[0], ax[1], G0[i, 2])), d, 0.5)
+            hit = bvh.ray_cast(Vector((ax[0], ax[1], z_t[i])), d, 0.5)
+            if hit0[0] is None or hit[0] is None:
+                continue
+            off = (Vector(G0[i]) - hit0[0]).length
+            n = hit[1] if hit[1].dot(d) > 0 else -hit[1]
+            tgt = np.array(hit[0] + n * off)
+            if bvh_s is not None:       # outside the silk at that height
+                o = Vector((ax[0], ax[1], float(tgt[2])))
+                hs_ = bvh_s.ray_cast(o, d, 0.5)
+                r_s = (hs_[0] - o).length + S["clear"] if hs_[0] is not None else 0.0
+                r_c = (Vector(tgt) - o).length
+                if r_s > r_c:
+                    tgt = tgt + np.array(d) * (r_s - r_c)
+                    r_c = r_s
+                r_h = float(np.interp(f0[i], pgrid, redge)) + S["clear"]       # its top leans out to the silk's hem: the breast sits on
+                if r_h > r_c:                                                # it (a strip of skin showed under the breast between them)
+                    tgt = tgt + np.array(d) * (r_h - r_c) * sst(S["lean"][0], S["lean"][1], u[i])
+            G[i] = G_prev[i] + w[i] * (tgt - G_prev[i])
+        assert np.isfinite(G).all()
+        wall = wall + (G[self.bidx] - G_prev[self.bidx])
+        self.last = (G, bf.vnormals(G, self.cl.T))
         return G, wall
 
 
@@ -776,11 +918,13 @@ def sleeves(car, skin, C, cfg=None):
             outer = 0.16 + 0.84 * (0.5 + 0.5 * math.cos(f)) ** 0.8
             for j, x in enumerate(xs):
                 u = np.clip((x - xc) / (xd - xc), 0, 1)
-                off = 0.0036 + (puff_l if side > 0 else S["puff"][1]) * outer * math.sin(math.pi * u ** 1.15) ** 0.72
+                off = 0.0036 + (puff_l if side > 0 else S["puff"][1]) * outer * math.sin(math.pi * u ** S["skew"]) ** 0.72
                 ends = math.exp(-(u / 0.16) ** 2) + math.exp(-((1 - u) / 0.16) ** 2)
                 if 0 < u < 1:
                     off += 0.0060 * (0.35 + 0.65 * outer) * ends * math.sin(17 * f + 1.3 * math.sin(3 * f)) * min(1.0, 6 * u, 6 * (1 - u))
                     off += 0.0052 * outer * math.sin(math.pi * u) * math.sin(6 * f + 3.2 * u + 1.2 * math.sin(2 * f + side))
+                    off += S["gather"][1] * (0.4 + 0.6 * outer) * math.sin(math.pi * u) ** 0.5 * math.sin(S["gather"][0] * f + 0.7 * math.sin(2 * f))
+                    off = max(off, S["floor"])
                 fr = np.clip((xb - x) / (xb - xa), 0, 1) + np.clip((x - xe) / (xf - xe), 0, 1)       # the frills
                 off += fr * (0.0050 + 0.0036 * math.sin(13 * f + 0.8 * math.sin(4 * f)))
                 if xb - 1e-6 <= x <= xc + 1e-6 or xd - 1e-6 <= x <= xe + 1e-6:
@@ -1055,8 +1199,12 @@ def chest(C, body, rig, skin, keys, cfg=None):
     princess = sm_[1]
     bot_h = CROP_BOT if is_crop else CORSET["bot"]
     pt_h = CROP_POINT if is_crop else CORSET["point"]
-    cors = cj.layer(skin, C, cut_corset(C, cfg), cj.EASE_CORSET, NP, torso=True, split=False, trim=0, seams=sm_, mats=(LEA, EDGE),
-                    panel=lambda G: princess(G) > 0, extra=cl.over_fn(C.z(bot_h + pt_h)))
+    if is_bustier:      # its cups hold the bust: it keeps following it
+        cors = cj.layer(skin, C, cut_corset(C, cfg), cj.EASE_CORSET, NP, torso=True, split=False, trim=0, seams=sm_, mats=(LEA, EDGE),
+                        panel=lambda G: princess(G) > 0, extra=cl.over_fn(C.z(bot_h + pt_h)))
+    else:
+        cors = CorsetLayer(skin, C.M, cut_corset(C, cfg), cj.EASE_CORSET, torso=True, split=False, trim=0, seams=sm_, mats=(LEA, EDGE),
+                           panel=lambda G: princess(G) > 0, extra=cl.over_fn(C.z(bot_h + pt_h)), C=C, cfg=cfg)
     cors.off = cors.off + cj.CORSET_LIFT
     cors.base = None
     cors.shape(skin.P0, NP)
@@ -1075,6 +1223,7 @@ def chest(C, body, rig, skin, keys, cfg=None):
             top = cj.layer(skin, C, cut_top(C, cfg), 0.0024, NP, torso=True, split=False, trim=0, mats=(SILK, SILK), extra=top_folds(C, cfg))
         top.wall_mat = SILK
         layers.append(top)
+        cors.cover = top
         ed_top = cj.edging(top, 0.0052, CORD, t=0.0016)
         if top_mode == "crop":
             ed_top = filter_edging(ed_top, lambda pts: pts[:, 2].max() > C.z(0.84))
