@@ -121,6 +121,24 @@ TUNIC_VINE_OFF = 0.0014                       # vine trim band proud height abov
 TUNIC_VINE_NU = 81                            # columns along embroidered vine band
 TUNIC_VINE_NV = 5                             # rows across embroidered vine band
 
+# Tunic looks, two cuts (author 2026-12-08: «si es separada, que se vea el ombligo o algo de piel; si es junta, vestido»):
+# cfg["cut"] "short" = a top over a separate skirt, cut above the navel; "dress" = one piece with its own skirt (arquera_vestido);
+# "long" (no cut key) = the 2026-12-06 tunic over the skirt, kept for the old sheets.
+CUT = ["short"]                               # the cut variant_chest gives tunic looks (main: `vestido` builds the dress)
+NAVEL_Z = 1.045                               # measured on humano_f (deepest front point between 0.98 and 1.12)
+SHORT_VALLEY_Z = NAVEL_Z + 0.040              # short elven tunic: valleys between the leaf points ...
+SHORT_POINT_D = 0.032                         # ... and tips 8 mm above the navel: belly and navel bare over the skirt
+SHORT_HUMAN_HEM_Z = NAVEL_Z + 0.020           # short human tunic: straight hem 2 cm above the navel
+DRESS_HEM_Z = 0.945                           # dress bodice ends here, hidden under the skirt's top (SKIRT_TOP 0.962)
+DRESS_TUCK_EASE = 0.0060                      # under the skirt's top the bodice goes in to this (inside the panels; the loincloth's bare sides: its hem)
+DRESS_YOKE_RAMP = (0.020, 0.002)              # m over SKIRT_TOP: the bodice eases out to the built skirt's top edge, flush (dress_yoke_flush)
+DRESS_SEAM_BAND = 0.016                       # m each side of SKIRT_TOP: cloth normals lean horizontal, no light line at the join
+DRESS_SEAM_MIN_XY = 0.35                      # ... except corners facing mostly up or down (hems, rims), left as they are
+DRESS_TRIM_W = 0.0055                        # vertical cream trims on the bodice: the skirt panels' bound sides (hang 5.5 mm) ...
+DRESS_TRIM_T = 0.0014                         # ... proud this much, from the skirt top ...
+DRESS_TRIM_TOP_H = 0.80                       # ... up to under the bust (normalized bust height; the crop hem's 0.775)
+DRESS_TRIM_NZ = 36                            # rows along each trim
+
 CROP_POINTS = 10                              # leaf points along crop underbust hem
 CROP_BOT_H = 0.775                            # normalized bust height of crop valleys under bust
 CROP_POINT_H = 0.115                          # normalized bust height drop for crop leaf tips
@@ -157,6 +175,9 @@ CAPE_OPEN_TOP = 0.16                          # closed throat V gap (rad)
 CAPE_OPEN_BOT = 0.36                          # open front hem spread (rad)
 CAPE_OPEN_V = (0.44, 0.68)                    # wider front V capelet opening when worn with V neck
 CAPE_PIPE_W = 0.010                           # width of cream cord edging along capelet lower hem
+CAPE_LOW_SKIN_Z = 1.24                        # arms-down skin below this is left out of the capelet's rays (the man lifts it by his neck)
+CAPE_RAY_Z = (1.445, 1.12)                    # capelet ray rows, top to bottom
+CAPE_AX_Z = 1.25                              # height of the capelet's outward axis
 
 HOOD_NU = 31                                  # lateral columns of fallen hood
 HOOD_NV = 18                                  # roll-down rows of fallen hood
@@ -383,7 +404,7 @@ def variant_chest(seed=0):
     s, style = _split(seed)
     idx = s % len(o)
     top, neck, slv, cap = o[idx]
-    return dict(BASE_CHEST, top=top, neck=neck, sleeves=slv, capelet=cap, pal=palette_for(seed), seed=idx, style=style)
+    return dict(BASE_CHEST, top=top, neck=neck, sleeves=slv, capelet=cap, pal=palette_for(seed), seed=idx, style=style, cut=CUT[0])
 
 
 def variant_legs(seed=0):
@@ -914,14 +935,20 @@ def cut_bodice(C, cfg=None):
         a, h, bt = C.torso(P)
         ang = np.arctan2(P[:, 0], -(P[:, 1] + C.M["hipf"]))
 
-        # Lower edge: hip leaf-point tunic OR underbust leaf-point crop
-        if top == "tunic" and human():
-            d_bot = P[:, 2] - HUMAN_TUNIC_HEM_Z
+        # Lower edge: hip leaf-point tunic (short: above the navel; dress: straight, under the skirt) OR underbust leaf-point crop
+        cut = cfg.get("cut", "long")
+        if top == "tunic" and cut == "dress":
+            d_bot = P[:, 2] - DRESS_HEM_Z
+        elif top == "tunic" and human():
+            d_bot = P[:, 2] - (SHORT_HUMAN_HEM_Z if cut == "short" else HUMAN_TUNIC_HEM_Z)
         elif top == "crop" and human():
             d_bot = (h - HUMAN_CROP_BOT_H) * C.M["nipH"]
         elif top == "tunic":
             u_hem = ang * TUNIC_POINTS / (2.0 * math.pi) + 0.5
-            hem_z = TUNIC_VALLEY_Z - TUNIC_POINT_D * cj.tooth(u_hem, "pico")
+            if cut == "short":
+                hem_z = SHORT_VALLEY_Z - SHORT_POINT_D * cj.tooth(u_hem, "pico")
+            else:
+                hem_z = TUNIC_VALLEY_Z - TUNIC_POINT_D * cj.tooth(u_hem, "pico")
             d_bot = P[:, 2] - hem_z
         else:
             u_hem = ang * CROP_POINTS / (2.0 * math.pi) + 0.5
@@ -985,7 +1012,14 @@ def bodice_folds(C, cfg=None):
         if neck == "collar":
             zc = C.B["Neck"][2] + 0.004
             o += 0.0014 * np.exp(-((z - zc) / 0.011) ** 2) * (0.4 + 0.6 * np.sin(5.0 * ang) ** 2)
-        if top == "tunic":
+        cut = cfg.get("cut", "long")
+        if top == "tunic" and cut == "dress":
+            # One piece with the skirt: in under the skirt's top (dress_yoke_flush then eases it out to that edge)
+            o += (DRESS_TUCK_EASE - BODICE_EASE) * sst(SKIRT_TOP + 0.001, SKIRT_TOP - 0.004, z)
+        elif top == "tunic" and cut == "short":
+            hem = SHORT_HUMAN_HEM_Z if human() else SHORT_VALLEY_Z - 0.5 * SHORT_POINT_D
+            o += 0.0008 * np.exp(-((z - hem) / 0.018) ** 2) * (0.5 + 0.5 * np.sin(10.0 * ang))
+        elif top == "tunic":
             # Tuck cleanly inside hip belt zone, flare out smoothly below belt to clear skirt leaf panels
             # full tuck over the whole belt band (BELT_Z +- BELT_W/2 = 0.940..0.970) plus 4 mm each side
             pinch_w = sst(0.990, 0.974, z) * (1.0 - sst(0.936, 0.926, z))
@@ -1001,7 +1035,7 @@ def bodice_folds(C, cfg=None):
     return extra
 
 
-def tunic_vine_band(bodice, C):
+def tunic_vine_band(bodice, C, cut="long"):
     """Embroidered cream vine band (RIBETE) mapped cleanly via Pad right above tunic's leaf-point hem;
     human style: a plain darker linen guard band (LINEN2, own UVs) right above the straight hem."""
     pad = gr.Pad(bodice)
@@ -1010,7 +1044,12 @@ def tunic_vine_band(bodice, C):
     ax = np.array((0.0, -C.M["hipf"]))
     nu, nv = TUNIC_VINE_NU, TUNIC_VINE_NV
     ts = np.linspace(-math.pi, math.pi, nu)
-    band_z = (HUMAN_TUNIC_HEM_Z + HUMAN_BAND[0], HUMAN_TUNIC_HEM_Z + HUMAN_BAND[1]) if human() else TUNIC_VINE_Z
+    if cut == "short":
+        hem = SHORT_HUMAN_HEM_Z if human() else SHORT_VALLEY_Z
+        lift = TUNIC_VINE_Z[0] - TUNIC_VALLEY_Z, TUNIC_VINE_Z[1] - TUNIC_VALLEY_Z
+        band_z = (hem + HUMAN_BAND[0], hem + HUMAN_BAND[1]) if human() else (hem + lift[0], hem + lift[1])
+    else:
+        band_z = (HUMAN_TUNIC_HEM_Z + HUMAN_BAND[0], HUMAN_TUNIC_HEM_Z + HUMAN_BAND[1]) if human() else TUNIC_VINE_Z
     zs = np.linspace(band_z[1], band_z[0], nv)
     P = np.zeros((nu, nv, 3))
     for i, t in enumerate(ts):
@@ -1037,6 +1076,51 @@ def tunic_vine_band(bodice, C):
         pad.grid(P, off, LINEN2, uv=None, even=4)
     else:
         pad.grid(P, off, RIBETE, uv=uv, even=4)
+    return pad.bind()
+
+
+def dress_trim_angles(skirt_kind):
+    """Where the skirt's outer panels have their bound (cream) sides at the top: (angle, side) with side +1 the trim lying at
+    larger angles from the edge, -1 at smaller (build_skirt's spans; the leaf/mini over panels, the loincloth's two)."""
+    two = 2.0 * math.pi
+    if skirt_kind in ("leaf", "mini"):
+        spans = ((0.25, 1.90), (2.38, 3.90), (4.38, two - 0.25))
+    elif skirt_kind == "loincloth":
+        hf = SKIRT_LOIN_HALF
+        spans = ((-hf, hf), (math.pi - hf - 0.04, math.pi + hf + 0.04))
+    else:
+        spans = ((-SKIRT_SLIT_HALF_F, SKIRT_SLIT_HALF_F), (math.pi - SKIRT_SLIT_HALF_B, math.pi + SKIRT_SLIT_HALF_B))
+    return [(a, 1.0) for a, _ in spans] + [(b, -1.0) for _, b in spans]
+
+
+def dress_trims(bodice, C, skirt_kind):
+    """The dress's cream trims: each outer skirt panel's bound side goes on up the bodice from the skirt top to under the bust,
+    so skirt and bodice read as one cloth with long panels (author 2026-12-08)."""
+    pad = gr.Pad(bodice)
+    G0 = bodice.base[0]
+    bvh = BVHTree.FromPolygons([tuple(p) for p in G0], [tuple(t) for t in bodice.cl.T])
+    ax = np.array((0.0, -C.M["hipf"]))
+    zs = np.linspace(SKIRT_TOP - 0.004, C.z(DRESS_TRIM_TOP_H), DRESS_TRIM_NZ)
+    nw = 4
+
+    def hit(t, z):
+        d = Vector((math.sin(t), -math.cos(t), 0.0))
+        h = bvh.ray_cast(Vector((ax[0], ax[1], float(z))) + d * 0.45, -d, 0.45)
+        if h[0] is not None:
+            return np.array(h[0])
+        loc, _, _, _ = bvh.find_nearest(Vector((ax[0] + math.sin(t) * 0.16, ax[1] - math.cos(t) * 0.16, float(z))))
+        return np.array(loc)
+
+    for t0, side in dress_trim_angles(skirt_kind):
+        P = np.zeros((DRESS_TRIM_NZ, nw, 3))
+        for i, z in enumerate(zs):
+            r = max(0.06, float(np.hypot(*(hit(t0, z)[:2] - ax))))
+            for j in range(nw):
+                P[i, j] = hit(t0 + side * DRESS_TRIM_W * j / (nw - 1) / r, z)
+        off = np.full((DRESS_TRIM_NZ, nw), DRESS_TRIM_T)
+        off[:, 0] = off[:, -1] = 0.0002
+        off[-1, :] = 0.0002
+        pad.grid(P, off, CORD, uv=None, even=4)
     return pad.bind()
 
 
@@ -1274,7 +1358,7 @@ def cap_free_and_hood(car, skin, C, body, rig, bodice, slv_V, slv_W, cfg):
 
     bod_W = bf.mix(bodice.cl.S, skin.Wb, bodice.cl.n)
     bod_P = pose_v(bodice.base[0], bod_W, M)
-    low_skin = (skin.warm > 0.5) & (P_down[:, 2] < 1.24)
+    low_skin = (skin.warm > 0.5) & (P_down[:, 2] < CAPE_LOW_SKIN_Z)
     skin_polys = [tuple(t) for t in skin.T if not low_skin[t].any()]
     o1 = len(P_down)
     all_pts = [tuple(p) for p in np.vstack([P_down, bod_P])]
@@ -1286,7 +1370,7 @@ def cap_free_and_hood(car, skin, C, body, rig, bodice, slv_V, slv_W, cfg):
     bvh = BVHTree.FromPolygons(all_pts, all_polys)
 
     c = np.array(CAPE_AXIS)
-    zs = np.arange(1.445, 1.12, -0.004)
+    zs = np.arange(CAPE_RAY_Z[0], CAPE_RAY_Z[1], -0.004)
     nu = CAPE_POINTS * CAPE_SUB * 2 + 1
     is_v = cfg["neck"] == "v"
     open_top, open_bot = CAPE_OPEN_V if is_v else (CAPE_OPEN_TOP, CAPE_OPEN_BOT)
@@ -1345,7 +1429,7 @@ def cap_free_and_hood(car, skin, C, body, rig, bodice, slv_V, slv_W, cfg):
             r_ += flare + fold
             G[j, k] = (c[0] + r_ * math.sin(t), c[1] - r_ * math.cos(t), z_)
 
-    ax = np.array((c[0], c[1], 1.25))
+    ax = np.array((c[0], c[1], CAPE_AX_Z))
     N = gu.grid_normals(G)
     if ((G - ax) * N).sum() < 0:
         N = -N
@@ -1448,8 +1532,10 @@ def chest(C, body, rig, skin, keys, cfg=None):
     ghost = gu.Ghost(skin)
 
     top, neck = cfg["top"], cfg["neck"]
+    cut = cfg.get("cut", "long") if top == "tunic" else None
+    low = {"long": (0.0, 0.94), "short": (SHORT_VALLEY_Z - 0.06, SHORT_VALLEY_Z + 0.04), "dress": (0.0, 1.0)}.get(cut, (1.10, 1.22))
     fine_fn = lambda G: ((G[:, 2] > 1.18) if neck != "collar" else np.zeros(len(G), bool)) | (
-        (G[:, 2] < 0.94) if top == "tunic" else ((G[:, 2] > 1.10) & (G[:, 2] < 1.22))
+        (G[:, 2] > low[0]) & (G[:, 2] < low[1])
     )
     if neck == "collar":
         bodice = cj.layer(skin, C, cut_bodice(C, cfg), BODICE_EASE, NP, torso=True, split=False, trim=0,
@@ -1468,8 +1554,10 @@ def chest(C, body, rig, skin, keys, cfg=None):
     bodice.wall_mat = LINEN
 
     decos = []
-    if top == "tunic":
-        decos.append(tunic_vine_band(bodice, C))
+    if cut == "dress":
+        decos.append(dress_trims(bodice, C, cfg["skirt"]))
+    elif top == "tunic":
+        decos.append(tunic_vine_band(bodice, C, cut))
 
     # Cream piping along cut necklines (v, one_shoulder, halter) and crop leaf hem
     if neck != "collar" or top == "crop" or cfg["sleeves"] == "none":
@@ -1512,10 +1600,10 @@ def chest(C, body, rig, skin, keys, cfg=None):
         decos.append(lace_car.bind())
 
     ob = piece("chest", body, rig, skin, [bodice, ghost], decos, keys, cfg=cfg)
-    if top == "tunic":
+    if cut in ("long", "dress"):
         rigid_hips(ob)
     # Mark tunic extension below hip belt (z < 0.945) as libre for cloth simulation & Sentada sit_drape
-    if top == "tunic" and at.FREE_ATTR in ob.data.color_attributes:
+    if cut == "long" and at.FREE_ATTR in ob.data.color_attributes:
         me = ob.data
         ca = me.color_attributes[at.FREE_ATTR]
         V0 = np.array([v.co for v in me.vertices])
@@ -1900,10 +1988,10 @@ def legs(C, body, rig, skin, keys, cfg=None):
         Wb = side_w(POUCH_T)
         solid(car, at_frame((part_v, part_f), Bp, pc), Wb, pc)
         ax2 = hm[0]
-        for dx in (-pw * 0.28, pw * 0.28):
+        for dx in ((-pw * 0.28, pw * 0.28) if belt else ()):   # no belt: sewn to the skirt (keeper straps went up into nothing)
             t_s = POUCH_T + dx / max(hang_radius(hm, POUCH_T, BELT_Z), 0.12)
             d_s = np.array((math.sin(t_s), -math.cos(t_s), 0.0))
-            b_pt = np.array((ax2[0], ax2[1], BELT_Z - 0.004)) + d_s * (hang_radius(hm, t_s, SKIRT_TOP) + (BELT_T if belt else 0.0) + 0.0012)  # no belt: stitched to the waistband
+            b_pt = np.array((ax2[0], ax2[1], BELT_Z - 0.004)) + d_s * (hang_radius(hm, t_s, SKIRT_TOP) + BELT_T + 0.0012)
             a_pt = pc + Bp[:, 0] * dx + Bp[:, 1] * (ph * 0.45)
             y_b = unit(b_pt - a_pt)
             x_b = unit(np.cross(y_b, d_s))
@@ -2226,7 +2314,7 @@ def finalize_piece(slot, ob, rig, skin, C, body, cfg=None, dense=False, sit=True
         gr.LIGHT_CAP = keep_cap
     if sit and slot == "legs":
         sit_drape(ob, body, rig, skin, C=C, cfg=cfg, is_chest=False)
-    elif sit and slot == "chest" and (cfg or BASE_CHEST).get("top") == "tunic":
+    elif sit and slot == "chest" and (cfg or BASE_CHEST).get("top") == "tunic" and (cfg or BASE_CHEST).get("cut", "long") == "long":
         sit_drape(ob, body, rig, skin, C=C, cfg=cfg, is_chest=True)
 
 
@@ -2374,7 +2462,7 @@ def shots(body, rig, obs, which=None, px=600, semillas=None):
             o.hide_render = (only is not None and n not in only) or n in hide
         pg.reset_pose(rig)
         P[pose](rig, 1.0)
-        for slot_k in ("piernas", "pecho"):
+        for slot_k in ("piernas", "pecho", "vestido"):
             if slot_k in by and by[slot_k].data.shape_keys and "Sentada" in by[slot_k].data.shape_keys.key_blocks:
                 by[slot_k].data.shape_keys.key_blocks["Sentada"].value = float(pose == "sentada")
         path = os.path.join(TILES, name + ".png")
@@ -2411,7 +2499,7 @@ def shots(body, rig, obs, which=None, px=600, semillas=None):
     shot("cuerpo_delgada", "abajo", 30, keys="delgada")
 
     for n in by:
-        pv, oz = dict(pecho=(0.70, 0.52), brazales=(0.56, 0.40), piernas=(0.40, 0.62), botas=(0.16, 0.38))[n]
+        pv, oz = dict(pecho=(0.70, 0.52), brazales=(0.56, 0.40), piernas=(0.40, 0.62), botas=(0.16, 0.38), vestido=(0.55, 0.85))[n]
         for tag, rz in (("f", 20), ("e", 160)):
             shot("r_%s_%s" % (n, tag), "abajo", rz + 50 * (n == "brazales"), pv, oz, only=(n,), bare=True)
 
@@ -2520,6 +2608,46 @@ def export_maps():
         ))
 
 
+def _export_one(src_blend, src_name, name):
+    """Opens src_blend, keeps object src_name alone as `name` with plain material names, writes its FBX and copies it to GAME."""
+    import gotica_casco as gc
+    bpy.ops.wm.open_mainfile(filepath=src_blend)
+    ob = bpy.data.objects[src_name]
+    ob.name = name
+    rig = ob.find_armature()
+    for o in [o for o in bpy.data.objects if o.type == "MESH" and o != ob]:
+        bpy.data.objects.remove(o)
+    me = ob.data
+    me.name = name
+    used = {q.material_index for q in me.polygons}
+    for i in reversed(range(len(me.materials))):
+        if i not in used:
+            me.materials.pop(index=i)
+    names = [_plain_mat_name(m.name) for m in me.materials]
+    assert len(set(names)) == len(names) and all(n.startswith("arquera_") for n in names), names
+    for m in bpy.data.materials:
+        m.name = "vieja_" + m.name
+    for i, n in enumerate(names):
+        me.materials[i] = bpy.data.materials.new(n)
+    if me.shape_keys:
+        me.vertices.foreach_set("co", [c for kb in me.shape_keys.reference_key.data for c in kb.co])
+        for kb in me.shape_keys.key_blocks:
+            kb.value = 0.0
+    me.update()
+    me.calc_loop_triangles()
+    tris = len(me.loop_triangles)
+    nkeys = len(me.shape_keys.key_blocks) - 1 if me.shape_keys else 0
+    print("EXPORTADO %s: %d triangulos, %d vertices, %d claves, %s" % (name, tris, len(me.vertices), nkeys, names))
+    fbx = os.path.join(ap.OUT, name + ".fbx")
+    gc.export(rig, [ob], fbx)
+    ap.verify(fbx, [name])
+    o2 = bpy.data.objects[name]
+    o2.data.calc_loop_triangles()
+    assert len(o2.data.loop_triangles) == tris, (name, len(o2.data.loop_triangles), tris)
+    assert (len(o2.data.shape_keys.key_blocks) - 1 if o2.data.shape_keys else 0) == nkeys, name
+    shutil.copyfile(fbx, os.path.join(GAME, name + ".fbx"))
+
+
 def export(built=None, seed=0):
     """Exports arquera_pecho_s<k>_f.fbx and arquera_piernas_s<k>_f.fbx (k = SHEET_SEEDS.index(seed)),
     and only at k == 0 also arquera_brazales_f.fbx, arquera_botas_f.fbx, and 2K texture maps."""
@@ -2546,44 +2674,10 @@ def export(built=None, seed=0):
 
     try:
         for s in slots:
-            bpy.ops.wm.open_mainfile(filepath=src_blend)
             src_name = "arquera_%s_f" % NAMES[s]
             name = ("arquera_%s_s%d_f" % (NAMES[s], k) if s in ("chest", "legs")
                     else "arquera_%s_h_f" % NAMES[s] if is_h else src_name)
-            ob = bpy.data.objects[src_name]
-            ob.name = name
-            rig = ob.find_armature()
-            for o in [o for o in bpy.data.objects if o.type == "MESH" and o != ob]:
-                bpy.data.objects.remove(o)
-            me = ob.data
-            me.name = name
-            used = {q.material_index for q in me.polygons}
-            for i in reversed(range(len(me.materials))):
-                if i not in used:
-                    me.materials.pop(index=i)
-            names = [_plain_mat_name(m.name) for m in me.materials]
-            assert len(set(names)) == len(names) and all(n.startswith("arquera_") for n in names), names
-            for m in bpy.data.materials:
-                m.name = "vieja_" + m.name
-            for i, n in enumerate(names):
-                me.materials[i] = bpy.data.materials.new(n)
-            if me.shape_keys:
-                me.vertices.foreach_set("co", [c for kb in me.shape_keys.reference_key.data for c in kb.co])
-                for kb in me.shape_keys.key_blocks:
-                    kb.value = 0.0
-            me.update()
-            me.calc_loop_triangles()
-            tris = len(me.loop_triangles)
-            nkeys = len(me.shape_keys.key_blocks) - 1 if me.shape_keys else 0
-            print("EXPORTADO %s: %d triangulos, %d vertices, %d claves, %s" % (name, tris, len(me.vertices), nkeys, names))
-            fbx = os.path.join(ap.OUT, name + ".fbx")
-            gc.export(rig, [ob], fbx)
-            ap.verify(fbx, [name])
-            o2 = bpy.data.objects[name]
-            o2.data.calc_loop_triangles()
-            assert len(o2.data.loop_triangles) == tris, (name, len(o2.data.loop_triangles), tris)
-            assert (len(o2.data.shape_keys.key_blocks) - 1 if o2.data.shape_keys else 0) == nkeys, name
-            shutil.copyfile(fbx, os.path.join(GAME, name + ".fbx"))
+            _export_one(src_blend, src_name, name)
     finally:
         if tmp and os.path.exists(tmp):
             os.remove(tmp)
@@ -2591,6 +2685,180 @@ def export(built=None, seed=0):
     if k == 0:
         pg.open_sex("f")
         export_maps()
+
+
+# ------------------------------------------------------------------ dress (one piece: short-less tunic + its own skirt)
+
+DRESS_SEEDS = (0, 58, 70, 16, 100, 170)       # the tunic looks s0, s2, s4, s7 (elven) and s8, s9 (human): Unity ArcherDressLooks
+
+
+def _look_of(seed):
+    return len(SHEET_SEEDS) + HUMAN_SHEET_SEEDS.index(seed) if seed in HUMAN_SHEET_SEEDS else SHEET_SEEDS.index(seed)
+
+
+def merge_slots_by_name(ob):
+    """After a join: one material slot per plain name (arquera_lino and arquera_lino.001 are the same cloth)."""
+    me = ob.data
+    first, remap = {}, {}
+    for i, m in enumerate(me.materials):
+        n = _plain_mat_name(m.name) if m else ""
+        remap[i] = first.setdefault(n, i)
+    idx = np.zeros(len(me.polygons), int)
+    me.polygons.foreach_get("material_index", idx)
+    idx = np.array([remap[int(i)] for i in idx])
+    me.polygons.foreach_set("material_index", idx)
+    me.update()
+    drop_unused_materials(ob)
+
+
+def build_dress(seed):
+    """arquera_vestido_f: the tunic look of `seed` cut as a dress (cfg cut "dress") joined with that seed's legs (shorts, skirt,
+    pouch) into one object; both are finalized first (Sentada on the skirt), so the join keeps their keys by name."""
+    body, rig = pg.open_sex("f")
+    cj.game_keys(body)
+    skin = bf.Skin(body)
+    C = cl.Ctx(skin, rig, "f")
+    names = [k.name for k in body.data.shape_keys.key_blocks[1:]]
+    keys = [n for n in names
+            if (n.startswith("Bust_") and not n.startswith(cj.NO_KEYS)) or n in ("Weight_Heavy", "Weight_Thin", "Hips_Wide")]
+    cfg_l = variant_legs(seed)
+    cfg_c = dict(variant_chest(seed), cut="dress", skirt=cfg_l["skirt"])
+    assert cfg_c["top"] == "tunic", (seed, cfg_c)
+    top = chest(C, body, rig, skin, keys, cfg_c)
+    finalize_piece("chest", top, rig, skin, C, body, cfg=cfg_c, sit=True)
+    low = legs(C, body, rig, skin, keys, cfg_l)
+    finalize_piece("legs", low, rig, skin, C, body, cfg=cfg_l, sit=True)
+    dress_yoke_flush(C, top, low)
+    for o in bpy.context.view_layer.objects:
+        o.select_set(False)
+    top.select_set(True)
+    low.select_set(True)
+    bpy.context.view_layer.objects.active = top
+    with bpy.context.temp_override(active_object=top, selected_editable_objects=[top, low], selected_objects=[top, low]):
+        assert bpy.ops.object.join() == {"FINISHED"}
+    ob = bpy.context.view_layer.objects.active
+    ob.name = ob.data.name = "arquera_vestido_f"
+    merge_slots_by_name(ob)
+    dress_seam_normals(ob)
+    ob["semilla"] = cfg_c["seed"]
+    ob.data.calc_loop_triangles()
+    print("VESTIDO semilla %d: %d triangulos, claves %s" % (seed, len(ob.data.loop_triangles),
+          [k.name for k in ob.data.shape_keys.key_blocks] if ob.data.shape_keys else []))
+    return body, rig, skin, C, ob
+
+
+def dress_yoke_flush(C, top, low):
+    """Eases the bodice (and its trims) out over DRESS_YOKE_RAMP to the built skirt's top edge, so they meet flush: the hang map
+    stands off the waist's hollows, so the skirt's real radius is measured. Every shape key moves by the basis's offset."""
+    ax = np.array((0.0, -C.M["hipf"]))
+    ts = np.linspace(-math.pi, math.pi, 360, endpoint=False)
+    reach = 0.5
+
+    def radii(ob, z):
+        mw = ob.matrix_world
+        bvh = BVHTree.FromPolygons([mw @ v.co for v in ob.data.vertices], [tuple(p.vertices) for p in ob.data.polygons])
+        out = np.full(len(ts), np.nan)
+        for j, t in enumerate(ts):
+            d = Vector((math.sin(t), -math.cos(t), 0.0))
+            hit = bvh.ray_cast(Vector((ax[0], ax[1], z)) + d * reach, -d, reach)
+            if hit[0] is not None:
+                out[j] = reach - hit[3]
+        return out
+
+    r_skirt = radii(low, SKIRT_TOP - 0.0015)
+    zs = SKIRT_TOP + np.arange(-0.0005, DRESS_YOKE_RAMP[0] + 0.0015, 0.001)
+    D = np.array([np.nan_to_num(sst(SKIRT_TOP + DRESS_YOKE_RAMP[0], SKIRT_TOP + DRESS_YOKE_RAMP[1], z)
+                                * np.maximum(r_skirt + 0.0002 - radii(top, z), 0.0)) for z in zs])
+    me = top.data
+    mw = np.array(top.matrix_world)
+    P = np.array([v.co for v in me.vertices]) @ mw[:3, :3].T + mw[:3, 3]
+    t = np.arctan2(P[:, 0] - ax[0], -(P[:, 1] - ax[1]))
+    inside = (P[:, 2] >= zs[0]) & (P[:, 2] <= zs[-1])
+    fz = np.clip((P[:, 2] - zs[0]) / 0.001, 0, len(zs) - 1.001)
+    ft = (t + math.pi) / (2.0 * math.pi) * len(ts)
+    i0, j0 = fz.astype(int), np.floor(ft).astype(int) % len(ts)
+    j1, a, b = (j0 + 1) % len(ts), fz - fz.astype(int), ft - np.floor(ft)
+    off = ((1 - a) * ((1 - b) * D[i0, j0] + b * D[i0, j1]) + a * ((1 - b) * D[i0 + 1, j0] + b * D[i0 + 1, j1])) * inside
+    dv = np.stack([np.sin(t) * off, -np.cos(t) * off, np.zeros(len(t))], 1) @ np.linalg.inv(mw[:3, :3]).T
+    blocks = me.shape_keys.key_blocks if me.shape_keys else []
+    for kb in blocks:
+        co = np.zeros(len(me.vertices) * 3)
+        kb.data.foreach_get("co", co)
+        kb.data.foreach_set("co", (co.reshape(-1, 3) + dv).ravel())
+    co = np.zeros(len(me.vertices) * 3)
+    me.vertices.foreach_get("co", co)
+    me.vertices.foreach_set("co", (co.reshape(-1, 3) + dv).ravel())
+    me.update()
+    print("cinturilla: %d vertices, hasta %.1f mm hacia afuera" % (int((off > 0).sum()), 1000 * off.max()))
+
+
+def dress_seam_normals(ob):
+    """The bodice tucks in and the skirt flares out at SKIRT_TOP, so the light drew a line there (author, 2026-12-08): within
+    DRESS_SEAM_BAND of it every cloth corner's normal leans to the horizontal (its own xy kept), shading one smooth band."""
+    me = ob.data
+    cloth = {i for i, m in enumerate(me.materials) if m and _plain_mat_name(m.name) in {PLAIN[k] for k in (LINEN, LINEN2, WOOL, RIBETE, CORD)}}
+    N = np.array([c.vector for c in me.corner_normals])
+    lv = np.zeros(len(me.loops), int)
+    me.loops.foreach_get("vertex_index", lv)
+    pm = np.zeros(len(me.polygons), int)
+    me.polygons.foreach_get("material_index", pm)
+    ls = np.zeros(len(me.polygons), int)
+    me.polygons.foreach_get("loop_start", ls)
+    lt = np.zeros(len(me.polygons), int)
+    me.polygons.foreach_get("loop_total", lt)
+    on = np.repeat(np.isin(pm, list(cloth)), lt)
+    z = (np.array([v.co for v in me.vertices]) @ np.array(ob.matrix_world)[:3, :3].T + np.array(ob.matrix_world)[:3, 3])[lv, 2]
+    xy = N.copy()
+    xy[:, 2] = 0.0
+    lxy = np.linalg.norm(xy, axis=1)
+    w = sst(DRESS_SEAM_BAND, 0.0, np.abs(z - SKIRT_TOP)) * on * (lxy > DRESS_SEAM_MIN_XY)
+    M = (1.0 - w)[:, None] * N + w[:, None] * xy / np.maximum(lxy, 1e-9)[:, None]
+    M /= np.linalg.norm(M, axis=1)[:, None]
+    me.normals_split_custom_set([tuple(x) for x in M])
+    print("costura: %d esquinas de tela con la luz pareja" % int((w > 0).sum()))
+
+
+def dress_sheet(body, rig, ob, seed):
+    """QA sheet of one dress: front, three-quarter, back, profile, walking, sitting, running, bust 100 (and its close-up)."""
+    tiles = ("frente", "34", "espalda", "perfil", "p_paso", "p_sentada", "p_correr", "busto_b100_full", "c_tunic")
+    for t in tiles:
+        p = os.path.join(TILES, t + ".png")
+        if os.path.exists(p):
+            os.remove(p)
+    shots(body, rig, [ob], which=[t for t in tiles if t != "p_paso"], px=600)
+    walk = _walk_tile(body, rig, ob)
+    paths = [os.path.join(TILES, t + ".png") for t in tiles]
+    paths[4] = walk
+    out = os.path.join(SHEET_DIR, "vestido_s%d.png" % _look_of(seed))
+    pg.stitch([paths[0:3], paths[3:6], paths[6:9]], out)
+    print("hoja vestido ->", out)
+
+
+def _walk_tile(body, rig, ob):
+    """Walking tile (the base shots have none)."""
+    import vestido_maga as vm
+    vm.hide_bra(body)
+    pp.review_light()
+    wig = _wear_hair(body, rig)
+    cl.set_keys([body, ob], BODY["b35"])
+    pg.reset_pose(rig)
+    gu.poses()["paso"](rig, 1.0)
+    path = os.path.join(TILES, "p_paso.png")
+    ap.tile(rig, 60, "caminando", path, 0.56 * 1.70, 1.22 * 1.70)
+    wig.remove()
+    pg.reset_pose(rig)
+    return path
+
+
+def export_dress(seed, ob):
+    """arquera_vestido_s<k>_f.fbx (k = the look) into salida/Armaduras and the game."""
+    k = _look_of(seed)
+    tmp = os.path.join(ap.OUT, "_tmp_export_vestido_s%d.blend" % k)
+    bpy.ops.wm.save_as_mainfile(filepath=tmp)
+    try:
+        _export_one(tmp, ob.name, "arquera_vestido_s%d_f" % k)
+    finally:
+        os.remove(tmp)
 
 
 # ------------------------------------------------------------------ driver
@@ -2630,6 +2898,16 @@ def main(args):
     if "mapas" in args:
         pg.open_sex("f")
         export_maps()
+        return
+
+    if "vestido" in args:
+        body, rig, skin, C, ob = build_dress(seed)
+        if "medir" in args:
+            gu.gaps(body, rig, skin, [ob])
+        if "nosheet" not in args:
+            dress_sheet(body, rig, ob, seed)
+        if "export" in args:
+            export_dress(seed, ob)
         return
 
     if "solohoja" in args or "solomedir" in args:

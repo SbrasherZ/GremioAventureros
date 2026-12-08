@@ -582,6 +582,9 @@ namespace AdventurersGuild.Core
         // 77: the temple blessing and the counters since dawn (AdventurerData.Blessed, SuppliesToday, TrainingsToday,
         //     RentsStallToday; SaveData.Today), so a reload no longer gives the blessing back nor resets the daily limits; older
         //     saves: nobody blessed, every counter 0.
+        // 79: the archer's dress (GearItem Style GearTuning.DressStyle on a cloth Chest, which also takes the Legs armour slot). A woman
+        //     Marksman wearing a Common cloth Chest of one of the archer's tunic looks (OldArcherTunicLooks) gets it as a dress; her
+        //     Legs armour piece goes to the player's backpack (else the armour store) or, for an adventurer, to the merchant.
         // 80: a decorative piece taken down is kept (SaveData.StoredPieces) to be placed again for free, instead of refunding
         //     copper (decision 2026-12-08); older saves: nothing kept.
         public const int Version = 80;
@@ -635,6 +638,7 @@ namespace AdventurersGuild.Core
                 if (data.Version < 75) a.TalkedDay = -1;
                 if (data.Version < 68) a.Met = a.RealNameKnown = a.ViewerId == null && a.BossRelation >= Guild.RealNameBossRelation;
                 if (data.Version < 60) { a.Water = Math.Min(a.Water, ShowcaseTuning.CanteenCarry); a.EmptyCanteens = 0; }
+                if (data.Version < 79) OldTunicToDress(a.Armour, a.Class, a.Gender == Gender.Female);
                 if (!Enum.IsDefined(typeof(AdventurerClass), a.Class)) throw new SerializationException($"Unknown class {(int)a.Class}");
                 if (!Enum.IsDefined(typeof(Gender), a.Gender)) throw new SerializationException($"Unknown gender {(int)a.Gender}");
             }
@@ -962,6 +966,7 @@ namespace AdventurersGuild.Core
                 foreach (var a in data.Adventurers ?? new List<AdventurerData>())
                     if (a != null) { a.Blessed = false; a.SuppliesToday = 0; a.TrainingsToday = 0; a.RentsStallToday = false; }
             }
+            if (data.Version < 79) OldTunicToDress(data.PlayerGear?.Armour, data.BossClass, data.PlayerFemale);
             data.Version = Version;
             return data;
         }
@@ -1286,6 +1291,8 @@ namespace AdventurersGuild.Core
                     InjuredUntilDay = Math.Max(0, a.InjuredUntilDay),
                 };
                 RestoreArmour(a.Armour, adventurer.Armour);
+                if (TakeLegsOffADress(adventurer.Armour) is GearItem oldLegs)
+                    adventurer.Copper += Guild.MerchantArmourPay(oldLegs);
                 RestoreJobExperience(a.JobExperience, adventurer.jobExperience);
                 RestoreMainJobs(a.MainJobs, a.MainJobExperience, adventurer.mainJobLevels, adventurer.mainJobExperience);
                 Units(a.Pack, adventurer.Pack);
@@ -1446,6 +1453,8 @@ namespace AdventurersGuild.Core
                     else g.PlayerGear.TryAddToBackpack(off);
                 }
                 RestoreArmour(d.PlayerGear.Armour, g.PlayerGear.Armour);
+                if (TakeLegsOffADress(g.PlayerGear.Armour) is GearItem playerLegs && !g.PlayerGear.TryAddToBackpack(playerLegs))
+                    g.ArmourStorage.Add(playerLegs);
                 if (d.PlayerGear.Civil != null)
                 {
                     int n = Math.Min(d.PlayerGear.Civil.Count, GearTuning.CivilSlotCount);
@@ -1696,6 +1705,29 @@ namespace AdventurersGuild.Core
             var s = WeaponGenerator.Generate(d.Family, d.BlueprintSeed, d.ValueSeed, d.Rarity);
             s.AppraisedValue = d.AppraisedValue;
             return s;
+        }
+
+        // The archer's tunic looks (seed % 12, HeavyArmour.ArcherVariantOf) that version 79 turns into dresses: elven 0, 2, 4, 7; human 8, 9.
+        static readonly int[] OldArcherTunicLooks = { 0, 2, 4, 7, 8, 9 };
+        const int OldArcherLooks = 12;
+
+        // Before 79: a woman Marksman's worn Common cloth tunic becomes a dress (see 79 above); Restore then takes her Legs piece off.
+        static void OldTunicToDress(List<GearItemData> worn, AdventurerClass cls, bool female)
+        {
+            var chest = worn != null && worn.Count > (int)GearSlot.Chest ? worn[(int)GearSlot.Chest] : null;
+            if (female && cls == AdventurerClass.Marksman && chest != null && chest.Kind == GearKind.Armour && chest.Slot == GearSlot.Chest
+                && chest.Weight == Armour.Cloth && chest.Rarity == Rarity.Common && chest.Style == 0
+                && Array.IndexOf(OldArcherTunicLooks, ((chest.Seed % OldArcherLooks) + OldArcherLooks) % OldArcherLooks) >= 0)
+                chest.Style = GearTuning.DressStyle;
+        }
+
+        // A dress takes the Legs piece off (a migrated save, or a hand-edited one); returned so the caller puts it somewhere, or null.
+        static GearItem TakeLegsOffADress(GearItem[] worn)
+        {
+            if (!(worn[(int)GearSlot.Chest] is { IsDress: true })) return null;
+            var legs = worn[(int)GearSlot.Legs];
+            worn[(int)GearSlot.Legs] = null;
+            return legs;
         }
 
         // Each piece in its own slot; anything else (only a hand-edited save) is dropped.

@@ -37,8 +37,13 @@ namespace AdventurersGuild.Core
 
         public bool Uses(string resourceId) => materials.Any(m => m.id == resourceId);
 
-        public List<(string resourceId, int units)> Inputs(GearSlot slot) =>
-            materials.Where(m => m.units[(int)slot] > 0).Select(m => (m.id, m.units[(int)slot])).ToList();
+        // style GearTuning.DressStyle on a Chest: a dress, made of the Chest's and the Legs' materials together.
+        public List<(string resourceId, int units)> Inputs(GearSlot slot, int style = 0)
+        {
+            bool dress = slot == GearSlot.Chest && style == GearTuning.DressStyle;
+            int Units(int[] u) => u[(int)slot] + (dress ? u[(int)GearSlot.Legs] : 0);
+            return materials.Where(m => Units(m.units) > 0).Select(m => (m.id, Units(m.units))).ToList();
+        }
 
         public int Experience => ArmourCraftTuning.ExperiencePerPiece * ((int)Rarity + 1);
     }
@@ -83,7 +88,7 @@ namespace AdventurersGuild.Core
         }
 
         // A piece's quality is its seed's, so the roll looks for a seed within the maker's range (one in three is).
-        static GearItem MakeArmour(ArmourRecipe recipe, Armour weight, GearSlot slot, int jobLevel, string maker, Random rng)
+        static GearItem MakeArmour(ArmourRecipe recipe, Armour weight, GearSlot slot, int jobLevel, string maker, Random rng, int style = 0)
         {
             var (min, max) = ArmourQualityRange(jobLevel);
             int seed;
@@ -94,7 +99,7 @@ namespace AdventurersGuild.Core
                 quality = ArmouryTuning.QualityOf(seed);
             }
             while (quality < min || quality > max);
-            return GearItem.OfArmour(slot, weight, recipe.Rarity, seed, maker);
+            return GearItem.OfArmour(slot, weight, recipe.Rarity, seed, maker, style);
         }
 
         // ---------- The player ----------
@@ -104,25 +109,27 @@ namespace AdventurersGuild.Core
             !guildStock ? PlayerGear.CountResource(resourceId) : Stock.TryGetValue(resourceId, out int n) ? n : 0;
 
         // Why the player cannot make the piece now (on screen), or null.
-        public string ArmourCraftBlocker(ArmourRecipe recipe, Armour weight, GearSlot slot, bool guildStock)
+        // style: GearTuning.DressStyle makes a cloth Chest a dress.
+        public string ArmourCraftBlocker(ArmourRecipe recipe, Armour weight, GearSlot slot, bool guildStock, int style = 0)
         {
-            if (recipe == null || !recipe.Weights.Contains(weight) || Array.IndexOf(ArmouryTuning.BuyOrder, slot) < 0 || (guildStock && AdventurerMode))
+            if (recipe == null || !recipe.Weights.Contains(weight) || Array.IndexOf(ArmouryTuning.BuyOrder, slot) < 0 || (guildStock && AdventurerMode)
+                || (style != 0 && !(style == GearTuning.DressStyle && slot == GearSlot.Chest && weight == Armour.Cloth)))
                 return "No se puede fabricar";
             if (PlayerMainJobLevel(recipe.Job) <= 0) return "Falta el oficio";
-            var inputs = recipe.Inputs(slot);
+            var inputs = recipe.Inputs(slot, style);
             if (inputs.Any(i => MaterialAtHand(i.resourceId, guildStock) < i.units)) return "Faltan materiales";
             if (guildStock) return ArmourStorage.Count < WeaponStorageCapacity ? null : "Almacén de armaduras lleno";
             return PlayerGear.FreeCells + inputs.Sum(i => PlayerGear.CountCellsFreedByRemoving(i.resourceId, i.units)) > 0 ? null : "Mochila llena";
         }
 
         // The piece goes where its materials came from: the guild's armour store or the player's backpack. Null: not made.
-        public GearItem CraftArmour(ArmourRecipe recipe, Armour weight, GearSlot slot, bool guildStock, Random rng)
+        public GearItem CraftArmour(ArmourRecipe recipe, Armour weight, GearSlot slot, bool guildStock, Random rng, int style = 0)
         {
-            if (rng == null || ArmourCraftBlocker(recipe, weight, slot, guildStock) != null) return null;
-            foreach (var (id, units) in recipe.Inputs(slot))
+            if (rng == null || ArmourCraftBlocker(recipe, weight, slot, guildStock, style) != null) return null;
+            foreach (var (id, units) in recipe.Inputs(slot, style))
                 if (guildStock) Take(Stock, id, units);
                 else PlayerGear.RemoveResourceUnits(id, units);
-            var piece = MakeArmour(recipe, weight, slot, PlayerMainJobLevel(recipe.Job), PlayerMakerName, rng);
+            var piece = MakeArmour(recipe, weight, slot, PlayerMainJobLevel(recipe.Job), PlayerMakerName, rng, style);
             if (guildStock) ArmourStorage.Add(piece);
             else PlayerGear.TryAddToBackpack(piece);
             GainPlayerMainJobExperience(recipe.Job, recipe.Experience);
@@ -164,9 +171,11 @@ namespace AdventurersGuild.Core
                 for (int i = 0; i < ArmouryTuning.BuyOrder.Length; i++)
                 {
                     var slot = ArmouryTuning.BuyOrder[(first + i) % ArmouryTuning.BuyOrder.Length];
-                    if (!(SuppliesFor(shop, recipe.Inputs(slot)) is ShopSupplies supplies)) continue;
+                    var weight = weights[rng.Next(weights.Count)];
+                    int style = GearTuning.RollStyle(slot, weight, rng);
+                    if (!(SuppliesFor(shop, recipe.Inputs(slot, style)) is ShopSupplies supplies)) continue;
                     TakeSupplies(shop, supplies);
-                    var piece = MakeArmour(recipe, weights[rng.Next(weights.Count)], slot, level, shop.Owner.ShownName, rng);
+                    var piece = MakeArmour(recipe, weight, slot, level, shop.Owner.ShownName, rng, style);
                     shop.Owner.GainMainJobExperience(job, recipe.Experience);
                     return piece;
                 }

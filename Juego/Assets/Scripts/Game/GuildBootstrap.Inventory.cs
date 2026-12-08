@@ -1031,6 +1031,11 @@ public partial class GuildBootstrap
         {
             var slot = InventoryGearSlots[i];
             var slotRect = new Rect(rect.x, equipY + i * (slotSize + slotGap), slotSize, slotSize);
+            if (!inventoryCivilTab && slot == GearSlot.Legs && gear.Armour[(int)GearSlot.Chest] is { IsDress: true })
+            {
+                DrawDisabledAccessorySlot(slotRect, GearText.SlotName(slot), mousePos, ref hoveredTextTip, "Piernas: las cubre el vestido (ponerte un pantalón de armadura te lo saca)");
+                continue;
+            }
             if (DrawEquippedSlotButton(slotRect, GearText.SlotName(slot), items[(int)slot], clickKind, (int)slot, mousePos, ref hoveredItem, ref hoveredTextTip))
                 TryUnequipSlot(slot, inventoryCivilTab);
         }
@@ -1242,7 +1247,7 @@ public partial class GuildBootstrap
         GUI.contentColor = prev;
     }
 
-    void DrawDisabledAccessorySlot(Rect rect, string slotName, Vector2 mousePos, ref string hoveredTextTip)
+    void DrawDisabledAccessorySlot(Rect rect, string slotName, Vector2 mousePos, ref string hoveredTextTip, string tip = null)
     {
         // Match the exact square tile geometry of the left column without double-dimming via GUI.enabled = false.
         float s = UiTheme.Scale;
@@ -1264,7 +1269,7 @@ public partial class GuildBootstrap
         GUI.contentColor = prev;
 
         if (rect.Contains(mousePos))
-            hoveredTextTip = $"{slotName}: sin objetos aún";
+            hoveredTextTip = tip ?? $"{slotName}: sin objetos aún";
     }
 
     void DrawInventoryComingSoonPage(Rect rect, string description)

@@ -30,6 +30,9 @@ namespace AdventurersGuild.Core
         public static readonly GearSlot[] BuyOrder = { GearSlot.Chest, GearSlot.Head, GearSlot.Legs, GearSlot.Hands, GearSlot.Feet };
 
         public static int BasePrice(Armour weight, GearSlot slot) => CommonPrice[(int)weight, (int)slot];
+        // A dress is priced as the Chest and Legs pieces it stands for.
+        public static int BasePrice(GearItem piece) => piece.IsDress
+            ? BasePrice(piece.Weight, GearSlot.Chest) + BasePrice(piece.Weight, GearSlot.Legs) : BasePrice(piece.Weight, piece.Slot);
 
         static uint MixHash(uint h)
         {
@@ -126,9 +129,10 @@ namespace AdventurersGuild.Core
                 foreach (var piece in pieces)
                 {
                     if (piece == null) continue;
-                    count[(int)piece.Weight]++;
-                    tierSum += piece.Tier;
-                    worn++;
+                    int n = piece.IsDress ? 2 : 1; // a dress stands for the Chest and Legs pieces
+                    count[(int)piece.Weight] += n;
+                    tierSum += piece.Tier * n;
+                    worn += n;
                 }
             if (worn == 0) return (null, 0);
             int best = 0;
@@ -139,9 +143,18 @@ namespace AdventurersGuild.Core
 
         public static float TotalDefence(GearItem piece) => piece == null ? 0f : piece.PhysicalDefence + piece.MagicalDefence;
 
-        // A tie is not better: what is worn stays.
-        public static bool IsBetter(GearItem piece, GearItem worn) =>
-            piece != null && piece.Kind == GearKind.Armour && (worn == null || TotalDefence(piece) > TotalDefence(worn));
+        // A tie is not better: what is worn stays. alsoWorn: what else the piece would take off (a dress: the Legs piece).
+        public static bool IsBetter(GearItem piece, GearItem worn, GearItem alsoWorn = null) =>
+            piece != null && piece.Kind == GearKind.Armour
+            && ((worn == null && alsoWorn == null) || TotalDefence(piece) > TotalDefence(worn) + TotalDefence(alsoWorn));
+
+        // What putting the piece on would take off besides its own slot's (a dress: the Legs piece), and whether a worn dress
+        // keeps it off (Legs armour under a dress is never put on by an adventurer).
+        public static GearItem AlsoReplaced(IReadOnlyList<GearItem> worn, GearItem piece) =>
+            piece != null && piece.IsDress ? worn[(int)GearSlot.Legs] : null;
+
+        public static bool BlockedByDress(IReadOnlyList<GearItem> worn, GearSlot slot) =>
+            slot == GearSlot.Legs && worn[(int)GearSlot.Chest] is { IsDress: true };
     }
 
     public class ArmourOffer
@@ -168,7 +181,7 @@ namespace AdventurersGuild.Core
         // What a piece is worth: its base price, as far from Common as a weapon of its rarity is, and how much better than the
         // Crown's its quality is. Everything that sells, buys or pays for armour starts from it.
         public static int ArmourValue(GearItem piece) => piece == null || piece.Kind != GearKind.Armour ? 0
-            : Math.Max(1, (int)Math.Round(ArmouryTuning.BasePrice(piece.Weight, piece.Slot)
+            : Math.Max(1, (int)Math.Round(ArmouryTuning.BasePrice(piece)
                 * WeaponValue.Power[(int)piece.Rarity] * WeaponValue.DropRarity[(int)piece.Rarity]
                 * Math.Pow(piece.Quality / ArmouryTuning.QualityMin, ArmouryTuning.PriceExponent), MidpointRounding.AwayFromZero));
 
@@ -273,8 +286,14 @@ namespace AdventurersGuild.Core
         void WearOrStash(Adventurer a, GearItem piece)
         {
             var worn = a.Armour[(int)piece.Slot];
-            bool wear = WornArmour.IsBetter(piece, worn);
-            if (wear) a.Armour[(int)piece.Slot] = piece;
+            var also = WornArmour.AlsoReplaced(a.Armour, piece);
+            bool wear = !WornArmour.BlockedByDress(a.Armour, piece.Slot) && WornArmour.IsBetter(piece, worn, also);
+            if (wear)
+            {
+                a.Armour[(int)piece.Slot] = piece;
+                if (piece.IsDress) a.Armour[(int)GearSlot.Legs] = null;
+                if (also != null) StashArmour(a, also);
+            }
             var left = wear ? worn : piece;
             if (left != null) StashArmour(a, left);
         }
@@ -290,12 +309,14 @@ namespace AdventurersGuild.Core
             var crown = ArmouryTuning.CrownWeightOf(a);
             foreach (var slot in ArmouryTuning.BuyOrder)
             {
+                if (WornArmour.BlockedByDress(a.Armour, slot)) continue;
                 var worn = a.Armour[(int)slot];
                 TradeOffer best = null;
                 bool saving = false;
                 void Consider(GearItem piece, int price, int crownCost, ArmourOffer listed, Home shop = null)
                 {
-                    if (price <= 0 || WornArmour.TotalDefence(piece) <= WornArmour.TotalDefence(worn) * ArmouryTuning.UpgradeGain) return;
+                    float before = WornArmour.TotalDefence(worn) + WornArmour.TotalDefence(WornArmour.AlsoReplaced(a.Armour, piece));
+                    if (price <= 0 || WornArmour.TotalDefence(piece) <= before * ArmouryTuning.UpgradeGain) return;
                     if (!CanComfortablyPay(a, price)) { saving |= worn == null; return; }
                     float gain = WornArmour.TotalDefence(piece), had = WornArmour.TotalDefence(best?.Armour);
                     if (best != null && (gain < had || (gain == had && price >= best.Price))) return;
@@ -363,7 +384,9 @@ namespace AdventurersGuild.Core
             var rarity = Rarity.Common;
             for (int i = 0; i < baseRolls + extraRolls; i++)
                 rarity = (Rarity)Math.Max((int)rarity, (int)WeaponGenerator.RollRarity(m.Rank, rng));
-            var piece = GearItem.OfArmour((GearSlot)rng.Next(GearTuning.SlotCount), ArmouryTuning.WeightOf(a), rarity, rng.Next(ArmouryTuning.CrownSeed + 1, int.MaxValue)); // never the Crown's own
+            var slot = (GearSlot)rng.Next(GearTuning.SlotCount);
+            var weight = ArmouryTuning.WeightOf(a);
+            var piece = GearItem.OfArmour(slot, weight, rarity, rng.Next(ArmouryTuning.CrownSeed + 1, int.MaxValue), style: GearTuning.RollStyle(slot, weight, rng)); // never the Crown's own
             WearOrStash(a, piece);
             return piece;
         }

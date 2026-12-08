@@ -348,26 +348,27 @@ public partial class AdventurerFigure : MonoBehaviour
     void DressAs(Adventurer a, int seed)
     {
         bool woman = a.Gender == Gender.Female;
-        bool Plate(GearSlot slot) => ModelOf(a.Armour[(int)slot]) == ArmourModel.PlateKit;
-        bool robe = ModelOf(a.Armour[(int)GearSlot.Chest], woman, a.Class) == ArmourModel.Robe; // it covers the top and a woman's skirt
-        bool mageSkirt = ModelOf(a.Armour[(int)GearSlot.Chest], woman, a.Class) == ArmourModel.MageCommon; // the woman's mage tunic covers her skirt too
+        var worn = HeavyArmour.ShownArmour(a.Armour, woman, a.Class); // a dress's legs where it has no one-piece model
+        bool Plate(GearSlot slot) => ModelOf(worn[(int)slot]) == ArmourModel.PlateKit;
+        bool robe = ModelOf(worn[(int)GearSlot.Chest], woman, a.Class) == ArmourModel.Robe; // it covers the top and a woman's skirt
+        bool mageSkirt = ModelOf(worn[(int)GearSlot.Chest], woman, a.Class) == ArmourModel.MageCommon; // the woman's mage tunic covers her skirt too
         // A woman's class or leather set, piece by piece; its skirt or tail under the robe's or mage tunic's would be Cloth under Cloth.
         string[] Extra(GearSlot slot)
         {
             if (slot == GearSlot.Legs && (robe || mageSkirt)) return System.Array.Empty<string>();
-            var warrior = HeavyArmour.WarriorPieces(a.Armour[(int)slot], woman, a.Class);
+            var warrior = HeavyArmour.WarriorPieces(worn[(int)slot], woman, a.Class);
             if (warrior.Length > 0) return warrior;
-            var witch = HeavyArmour.WitchPieces(a.Armour[(int)slot], woman, a.Class);
+            var witch = HeavyArmour.WitchPieces(worn[(int)slot], woman, a.Class);
             if (witch.Length > 0) return witch;
-            var archer = HeavyArmour.ArcherPieces(a.Armour[(int)slot], woman, a.Class);
+            var archer = HeavyArmour.ArcherPieces(worn[(int)slot], woman, a.Class);
             if (archer.Length > 0) return archer;
-            var mage = HeavyArmour.MagePieces(a.Armour[(int)slot], woman, a.Class);
+            var mage = HeavyArmour.MagePieces(worn[(int)slot], woman, a.Class);
             if (mage.Length > 0) return mage;
-            string single = HeavyArmour.CranePiece(a.Armour[(int)slot], woman, a.Class) ?? HeavyArmour.LeatherPiece(a.Armour[(int)slot], woman);
+            string single = HeavyArmour.CranePiece(worn[(int)slot], woman, a.Class) ?? HeavyArmour.LeatherPiece(worn[(int)slot], woman);
             return single != null ? new[] { single } : System.Array.Empty<string>();
         }
-        bool Covered(GearSlot slot) => Plate(slot) || Extra(slot).Length > 0;
-        if (woman) { crane = a.Armour; craneClass = a.Class; }
+        bool Covered(GearSlot slot) => Plate(slot) || Extra(slot).Length > 0 || (slot == GearSlot.Legs && worn[(int)GearSlot.Chest] is { IsDress: true }); // a dress has its own skirt
+        if (woman) { crane = worn; craneClass = a.Class; }
         var uniform = SchoolUniform(woman, new System.Random(seed ^ TuckSeedSalt).Next(2) == 0 && !Covered(GearSlot.Legs) && !robe && !mageSkirt);
         var shown = new System.Collections.Generic.List<string>();
         foreach (var slot in new[] { GearSlot.Chest, GearSlot.Legs, GearSlot.Feet, GearSlot.Hands, GearSlot.Head }) // first: the uniform's waist goes in under the corset
@@ -378,7 +379,7 @@ public partial class AdventurerFigure : MonoBehaviour
         if (robe) shown.Add(HeavyArmour.RobePiece);
         wornRobe = robe;
         // Brawlers and healers wear cloth too, but not the pointed hat (author, 2026-11-29).
-        hat = ModelOf(a.Armour[(int)GearSlot.Head]) == ArmourModel.Hat && a.Class is (AdventurerClass.Sorcerer or AdventurerClass.Warlock) ? a.Armour[(int)GearSlot.Head] : null;
+        hat = ModelOf(worn[(int)GearSlot.Head]) == ArmourModel.Hat && a.Class is (AdventurerClass.Sorcerer or AdventurerClass.Warlock) ? worn[(int)GearSlot.Head] : null;
         if (hat != null) shown.Add(HeavyArmour.HatPiece);
         civil = shown.ToArray();
         hooded = Extra(GearSlot.Head).Length > 0;

@@ -27,6 +27,8 @@ public partial class GuildBootstrap
         var skin = PaletteAt(SkinPalette, look.Get("skin_color"));
         var hair = PaletteAt(HairPalette, look.Get("hair_color"));
         var eyes = PaletteAt(EyePalette, look.Get("eye_color"));
+        var held = gear; // its weapons for the sheaths
+        gear = ShownGear(gear, look.Female, cls);
         HeavyArmour.PieceFilter = piece =>
         {
             if (hideHelmet && HeavyArmour.IsHelmetPiece(piece)) return false;
@@ -53,7 +55,7 @@ public partial class GuildBootstrap
                 figure.Armour.DyeArcher(gear.Armour, look.Female, cls);
                 figure.Armour.DyePrints(gear.Armour, look.Female, cls);
             }
-            figure.ShowBossAccessories(gear);
+            figure.ShowBossAccessories(held);
             return figure;
         }
         finally
@@ -118,6 +120,17 @@ public partial class GuildBootstrap
         for (int slot = 0; gear != null && slot < gear.Armour.Length; slot++)
             pieces.AddRange(HeavyArmour.MagePieces(gear.Armour[slot], woman, cls));
         return pieces;
+    }
+
+    // The gear as it is drawn: an empty Legs slot under a dress with no one-piece model shows the dress's legs (HeavyArmour.DressLegs).
+    internal static BossGear ShownGear(BossGear gear, bool woman, AdventurerClass? cls)
+    {
+        var shown = HeavyArmour.ShownArmour(gear?.Armour, woman, cls);
+        if (gear == null || shown == gear.Armour) return gear;
+        var copy = new BossGear { StockingSides = gear.StockingSides, GloveSides = gear.GloveSides, TopTuckedIn = gear.TopTuckedIn };
+        System.Array.Copy(shown, copy.Armour, copy.Armour.Length);
+        System.Array.Copy(gear.Civil, copy.Civil, copy.Civil.Length);
+        return copy;
     }
 
     // Not the archer's head piece: that one is her own (HeavyArmour.ArcherPieces).

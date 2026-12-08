@@ -70,19 +70,22 @@ public partial class GuildBootstrap
                 + (guildStock ? "La pieza queda en el almacén de armaduras." : "La pieza va a tu mochila."), pauseBodyStyle);
 
         craftScroll = GUILayout.BeginScrollView(craftScroll, GUILayout.ExpandWidth(true), GUILayout.ExpandHeight(true));
-        foreach (var slot in ArmouryTuning.BuyOrder)
+        // A tailor also sews the dress: a Chest in one with its skirt, of the Chest's and the Legs' cloth.
+        var rows = ArmouryTuning.BuyOrder.Select(sl => (slot: sl, style: 0)).ToList();
+        if (weight == Armour.Cloth) rows.Insert(1, (GearSlot.Chest, GearTuning.DressStyle));
+        foreach (var (slot, style) in rows)
         {
-            var sample = GearItem.OfArmour(slot, weight, recipe.Rarity, ArmouryTuning.CrownSeed);
+            var sample = GearItem.OfArmour(slot, weight, recipe.Rarity, ArmouryTuning.CrownSeed, style: style);
             float worst = min / sample.Quality, best = max / sample.Quality;
-            string blocker = guild.ArmourCraftBlocker(recipe, weight, slot, guildStock);
-            var needs = recipe.Inputs(slot);
+            string blocker = guild.ArmourCraftBlocker(recipe, weight, slot, guildStock, style);
+            var needs = recipe.Inputs(slot, style);
             bool lacks = needs.Any(n => guild.MaterialAtHand(n.resourceId, guildStock) < n.units);
 
             GUILayout.Space(gap);
             GUILayout.BeginHorizontal();
             GUILayout.BeginVertical(GUILayout.ExpandWidth(true));
             GUI.contentColor = GearText.RarityColor(sample);
-            GUILayout.Label($"{GearText.SlotName(slot)} · {GearText.Name(sample)}", pauseHeadingStyle);
+            GUILayout.Label($"{GearText.SlotName(slot)}{(sample.IsDress ? " y piernas" : "")} · {GearText.Name(sample)}", pauseHeadingStyle);
             GUI.contentColor = Color.white;
             UiTheme.Note(string.Join(" · ", needs.Select(n => NeedText(n.resourceId, n.units, guildStock))), pauseBodyStyle, lacks ? UiTheme.Tone.Risk : UiTheme.Tone.Dim);
             GUILayout.EndVertical();
@@ -94,7 +97,7 @@ public partial class GuildBootstrap
             bool prevEnabled = GUI.enabled;
             GUI.enabled = blocker == null;
             if (UiTheme.FitButton("Fabricar", blocker == null ? UiTheme.Button : UiTheme.ButtonOff, Mathf.Round(CraftButtonWidth * s), btnH)
-                && guild.CraftArmour(recipe, weight, slot, guildStock, rng) is GearItem made)
+                && guild.CraftArmour(recipe, weight, slot, guildStock, rng, style) is GearItem made)
             {
                 craftResult = made;
                 Log($"Fabricaste {GearText.ArmourPhrase(made)} de calidad {Percent(made.Quality)}", LogTab.Sales);

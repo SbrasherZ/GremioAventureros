@@ -35,7 +35,8 @@ public static class GearText
     // Gender and number of the names above, by the same indices: m, f, and in capitals when plural.
     static readonly string[] ArmourNameForms = { "mmmm", "fmfm", "MMMF", "mFFF", "FFFM" };
 
-    static char Form(GearItem piece) => ArmourNameForms[(int)piece.Slot][(int)piece.Weight];
+    const string DressName = "Vestido"; // GearItem.IsDress: a cloth Chest in one with its skirt
+    static char Form(GearItem piece) => piece.IsDress ? 'm' : ArmourNameForms[(int)piece.Slot][(int)piece.Weight];
     static string Pronoun(char form) => form switch { 'f' => "la", 'M' => "los", 'F' => "las", _ => "lo" };
     public static string ArmourPronoun(GearItem piece) => Pronoun(Form(piece));
 
@@ -89,7 +90,7 @@ public static class GearText
             {
                 int slot = Mathf.Clamp((int)item.Slot, 0, ArmourBaseNames.GetLength(0) - 1);
                 int weight = Mathf.Clamp((int)item.Weight, 0, ArmourBaseNames.GetLength(1) - 1);
-                string baseName = ArmourBaseNames[slot, weight];
+                string baseName = item.IsDress ? DressName : ArmourBaseNames[slot, weight];
                 if (item.Weight >= Armour.Mail)
                     return $"{baseName} de {DisplayText.MetalOf(item.Rarity).ToLowerInvariant()}";
                 return $"{baseName} ({DisplayText.Of(item.Rarity)})";
@@ -155,7 +156,7 @@ public static class GearText
                 if (item.Weapon == null) return "";
                 return $"{DisplayText.Of(item.Weapon.Family)} · {HandednessName(item.Weapon.Hands)}";
             case GearKind.Armour:
-                return $"Armadura {WeightName(item.Weight)} · {SlotName(item.Slot)}";
+                return $"Armadura {WeightName(item.Weight)} · {SlotName(item.Slot)}" + (item.IsDress ? $" y {SlotName(GearSlot.Legs).ToLowerInvariant()}" : "");
             case GearKind.Garment:
                 return $"Ropa civil · {SlotName(item.Slot)}";
             case GearKind.Resource:

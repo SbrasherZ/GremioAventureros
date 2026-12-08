@@ -26,6 +26,17 @@ namespace AdventurersGuild.Core
         public const float LegsShare = 0.20f;
         public const float FeetShare = 0.10f;
 
+        // A dress (author, 2026-12-08): a cloth Chest piece sewn in one with its skirt. It takes the Legs armour slot too (civil
+        // legs stay free) and counts as Chest + Legs of its weight and rarity, plus this bonus share (none for now).
+        public const int DressStyle = 1;
+        public const float DressBonusShare = 0f;
+        public const float DressShare = ChestShare + LegsShare + DressBonusShare;
+        public const double DressChance = 0.5; // cloth Chest pieces found or made by NPCs that come as a dress (6 of the archer's 12 looks)
+
+        // The style a found or NPC-made piece takes: a cloth Chest is a dress by DressChance, everything else the plain one.
+        public static int RollStyle(GearSlot slot, Armour weight, Random rng) =>
+            slot == GearSlot.Chest && weight == Armour.Cloth && rng.NextDouble() < DressChance ? DressStyle : 0;
+
         public static float SlotShare(GearSlot slot) => slot switch
         {
             GearSlot.Head => HeadShare,
@@ -68,14 +79,20 @@ namespace AdventurersGuild.Core
         public string Maker { get; } // armour made by somebody: the name people call them by; null when found or the Crown's
         public float Quality { get; } // armour: its own, from its seed (ArmouryTuning.QualityOf)
 
-        public float Kg => Kind == GearKind.Armour ? CombatTuning.ArmourWeight[(int)Weight] * GearTuning.SlotShare(Slot) : 0f;
+        // A cloth Chest piece in one with its skirt: it also takes the Legs armour slot (GearTuning.DressStyle).
+        public bool IsDress => Kind == GearKind.Armour && Slot == GearSlot.Chest && Weight == Armour.Cloth && Style == GearTuning.DressStyle;
+
+        // Its part of a whole set of its own material: its slot's, a dress's Chest + Legs.
+        public float Share => IsDress ? GearTuning.DressShare : GearTuning.SlotShare(Slot);
+
+        public float Kg => Kind == GearKind.Armour ? CombatTuning.ArmourWeight[(int)Weight] * Share : 0f;
 
         public float PhysicalDefence => Kind == GearKind.Armour
-            ? DefenceRules.Defence(Weight, Tier, false, Quality) * GearTuning.SlotShare(Slot)
+            ? DefenceRules.Defence(Weight, Tier, false, Quality) * Share
             : 0f;
 
         public float MagicalDefence => Kind == GearKind.Armour
-            ? DefenceRules.Defence(Weight, Tier, true, Quality) * GearTuning.SlotShare(Slot)
+            ? DefenceRules.Defence(Weight, Tier, true, Quality) * Share
             : 0f;
 
         GearItem(GearKind kind, Weapon weapon, GearSlot slot, Armour weight, Rarity rarity, int seed, int style, string resourceId = null, int count = 1,
@@ -405,9 +422,16 @@ namespace AdventurersGuild.Core
                 {
                     int slot = (int)item.Slot;
                     var prev = Armour[slot];
+                    // A dress takes the Legs piece off, and Legs armour the dress, as a two-handed weapon both hands.
+                    int other = item.IsDress ? (int)GearSlot.Legs
+                        : item.Slot == GearSlot.Legs && Armour[(int)GearSlot.Chest] is { IsDress: true } ? (int)GearSlot.Chest : -1;
+                    var prev2 = other >= 0 ? Armour[other] : null;
+                    if (prev != null && prev2 != null && FreeCells < 1) return false;
                     Backpack[backpackIndex] = null;
                     Armour[slot] = item;
+                    if (other >= 0) Armour[other] = null;
                     if (prev != null) TryAddToBackpack(prev);
+                    if (prev2 != null) TryAddToBackpack(prev2);
                     return true;
                 }
                 case GearKind.Garment:
