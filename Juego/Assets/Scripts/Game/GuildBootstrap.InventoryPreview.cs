@@ -216,6 +216,7 @@ public partial class GuildBootstrap
                 inventoryPreviewFigure.Armour.DyeCrane(gear.Armour, look.Female, guild.PlayerClass);
                 inventoryPreviewFigure.Armour.DyeMage(gear.Armour, look.Female, guild.PlayerClass);
                 inventoryPreviewFigure.Armour.DyeArcher(gear.Armour, look.Female, guild.PlayerClass);
+                inventoryPreviewFigure.Armour.DyePrints(gear.Armour, look.Female, guild.PlayerClass);
             }
             inventoryPreviewFigure.ShowBossAccessories(gear);
             inventoryPreviewFigure.ShowBossHands(inventoryBuiltBareHands ? null : gear?.MainHand?.Weapon,

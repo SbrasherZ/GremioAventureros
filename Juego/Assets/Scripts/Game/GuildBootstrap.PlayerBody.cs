@@ -51,6 +51,7 @@ public partial class GuildBootstrap
                 figure.Armour.DyeCrane(gear.Armour, look.Female, cls);
                 figure.Armour.DyeMage(gear.Armour, look.Female, cls);
                 figure.Armour.DyeArcher(gear.Armour, look.Female, cls);
+                figure.Armour.DyePrints(gear.Armour, look.Female, cls);
             }
             figure.ShowBossAccessories(gear);
             return figure;

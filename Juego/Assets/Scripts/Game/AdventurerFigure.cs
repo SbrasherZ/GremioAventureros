@@ -1356,6 +1356,7 @@ public partial class AdventurerFigure : MonoBehaviour
             armour.DyeCrane(crane, true, craneClass ?? AdventurerClass.Brawler);
             armour.DyeMage(crane, true, craneClass ?? AdventurerClass.Brawler);
             armour.DyeArcher(crane, true, craneClass ?? AdventurerClass.Brawler);
+            armour.DyePrints(crane, true, craneClass ?? AdventurerClass.Brawler);
         }
         for (int i = 0; i < 2 && human != null; i++) // every human: the clips' heel pose may need taking off
         {

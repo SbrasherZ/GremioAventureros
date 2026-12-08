@@ -433,6 +433,79 @@ public class WitchSetTests : GuildSceneFixture
         yield return null;
     }
 
+    // The Rare velvet carries its seed's thread print (ArmourPrints), on a UV laid out at import upright and in metres
+    // (ArmourPrintUv), with no re-export. Pictures of three seeds as estampado_s<seed>_*.
+    [UnityTest, Timeout(900000)]
+    public IEnumerator TheVelvetCarriesTheSeedsPrintUprightAndInMetres()
+    {
+        yield return Open();
+        var set = StageSet();
+        foreach (int seed in new[] { 0, 32, 112 }) // one cut (variant 0): rombos gold, enredadera ivory, estrellas crimson
+        {
+            var f = Model(35, Rarity.Rare, seed);
+            yield return Run(f, 60);
+            var legs = f.Armour.Renderers.First(r => HeavyArmour.IsWitchLegs(r.name));
+            var block = new MaterialPropertyBlock();
+            legs.GetPropertyBlock(block);
+            uint rgb = ArmourPrints.Thread(seed);
+            Assert.AreEqual(((rgb >> 16) & 255) / 255f, block.GetColor("_PrintColor").r, 0.01f, $"seed {seed}: thread colour");
+            Assert.AreEqual(1f, block.GetColor("_PrintColor").a, 0.01f);
+            StringAssert.Contains(ArmourPrints.Motifs[ArmourPrints.Motif(seed)], block.GetTexture("_PrintMask").name);
+            Assert.AreNotEqual(TextureFormat.Alpha8, ((Texture2D)block.GetTexture("_PrintMask")).format, "the shader reads the mask's red");
+
+            var mats = legs.sharedMaterials;
+            int s = Array.FindIndex(mats, m => m != null && m.name.StartsWith("bruja_terciopelo", StringComparison.Ordinal));
+            Assert.GreaterOrEqual(s, 0);
+            Assert.AreEqual("Gremio/ClothPrint", mats[s].shader.name);
+            if (seed == 0)
+            {
+                var (upright, metric) = PrintLayout(legs, s);
+                notes.Add($"velvet print UV: upright share {upright:0.00}, metric share {metric:0.00}");
+                Assert.Greater(upright, UprightShareMin, "down the cloth is -v on most of its area");
+                Assert.Greater(metric, MetricShareMin, "1 UV = 1 m on most of its area");
+            }
+            Body(f, $"estampado_s{seed}_frente", 0);
+            Body(f, $"estampado_s{seed}_espalda", 165);
+            Close(f, $"estampado_s{seed}_falda", -15, 0.75f, 0.75f);
+            Object.Destroy(f.transform.root.gameObject);
+            yield return null;
+        }
+        foreach (var o in set) Object.Destroy(o);
+        Time.captureDeltaTime = 0;
+        File.WriteAllLines(Report, notes);
+        Debug.Log(string.Join("\n", notes));
+    }
+
+    const float UprightShareMin = 0.9f, MetricShareMin = 0.9f; // of the cloth's area (measured 0.99 and 1.00, 2026-12-08)
+    const float UprightCone = 40f;  // degrees off -v (islands may turn 25 to meet a neighbour, folds add the rest)
+    const float MetricTolerance = 0.2f;
+
+    // Area shares of submesh s, at bind, whose height falls along -v within UprightCone, and whose UV scale is 1 m within MetricTolerance.
+    static (float upright, float metric) PrintLayout(SkinnedMeshRenderer r, int s)
+    {
+        var mesh = r.sharedMesh;
+        var tris = mesh.GetTriangles(s);
+        var uv = new List<Vector2>();
+        mesh.GetUVs(0, uv);
+        var p = mesh.vertices;
+        Vector3 up = r.transform.root.up;
+        float upright = 0f, metric = 0f, total = 0f;
+        for (int t = 0; t < tris.Length; t += 3)
+        {
+            Vector3 p0 = r.transform.TransformPoint(p[tris[t]]), p1 = r.transform.TransformPoint(p[tris[t + 1]]), p2 = r.transform.TransformPoint(p[tris[t + 2]]);
+            Vector2 e1 = uv[tris[t + 1]] - uv[tris[t]], e2 = uv[tris[t + 2]] - uv[tris[t]];
+            float det = e1.x * e2.y - e1.y * e2.x;
+            float a3 = Vector3.Cross(p1 - p0, p2 - p0).magnitude * 0.5f;
+            if (Mathf.Abs(det) < 1e-12f || a3 < 1e-10f) continue;
+            float h1 = Vector3.Dot(p1 - p0, up), h2 = Vector3.Dot(p2 - p0, up);
+            var g = new Vector2((h1 * e2.y - h2 * e1.y) / det, (h2 * e1.x - h1 * e2.x) / det);
+            total += a3;
+            if (g.y > 0f && Vector2.Angle(g, Vector2.up) < UprightCone) upright += a3;
+            if (Mathf.Abs(Mathf.Sqrt(a3 / (Mathf.Abs(det) * 0.5f)) - 1f) < MetricTolerance) metric += a3;
+        }
+        return (upright / total, metric / total);
+    }
+
     [UnityTest, Timeout(1800000)]
     public IEnumerator CaptureTheSet()
     {

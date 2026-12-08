@@ -13,9 +13,10 @@ sealed class ArmourImport : AssetPostprocessor
     const string TexturasRoot = "Assets/Resources/Armaduras/texturas/";
     const string LeatherSets = "cuero_", BrawlerSets = "luchador_", KnightSets = "placas_", WarriorSets = "guerrero_", MageSets = "maga_comun_", WitchSets = "bruja_", ArcherSets = "arquera_", BanditSets = "bandido_";
     const string TwoSidedShaderPath = "Assets/Resources/Armaduras/TelaDosCaras.shader";
+    const string PrintShaderPath = "Assets/Resources/Armaduras/TelaEstampada.shader"; // two-sided cloth with a thread print
     const string LitShaderName = "Universal Render Pipeline/Lit";
 
-    const uint ImporterVersion = 24; // bump when the settings below change so armour assets reimport
+    const uint ImporterVersion = 26; // bump when the settings below change so armour assets reimport
     const float FullMetallic = 1f; // multiplier over _MetallicGlossMap RGB (metallic channel)
     const float FullSmoothness = 1f; // multiplier over _MetallicGlossMap A (smoothness channel)
     const float MetallicAlphaChannel = 0f; // URP Lit smoothness source: 0 = Metallic Alpha, 1 = Albedo Alpha
@@ -34,9 +35,11 @@ sealed class ArmourImport : AssetPostprocessor
         public readonly string BaseKey, MsKey, NorKey; // another row's map where it is the same one
         public readonly float AlphaClip; // alpha test cutoff (0: opaque)
         public readonly bool Transparent; // URP Surface Type = Transparent (alpha blending)
+        public readonly bool Print; // takes the Rare-and-up thread print (TelaEstampada.shader; UV0 laid out by ArmourPrintUv)
 
-        public MaterialSpec(string key, float rep, float nor, bool twoSided = false, Color glow = default, string msKey = null, string norKey = null, string mapsKey = null, float alphaClip = 0f, bool transparent = false)
+        public MaterialSpec(string key, float rep, float nor, bool twoSided = false, Color glow = default, string msKey = null, string norKey = null, string mapsKey = null, float alphaClip = 0f, bool transparent = false, bool print = false)
         {
+            Print = print;
             BaseKey = mapsKey ?? key;
             MsKey = msKey ?? mapsKey ?? key;
             NorKey = norKey ?? mapsKey ?? key;
@@ -151,8 +154,8 @@ sealed class ArmourImport : AssetPostprocessor
         new MaterialSpec("bruja_cuero2",        3.0f, 2.6f, twoSided: true),
         new MaterialSpec("bruja_cuero",         3.0f, 2.6f),
         new MaterialSpec("bruja_oro",           2.0f, 1.2f),
-        new MaterialSpec("bruja_terciopelo",    4.0f, 1.5f, twoSided: true),
-        new MaterialSpec("bruja_seda2",         5.0f, 2.4f, twoSided: true),
+        new MaterialSpec("bruja_terciopelo",    4.0f, 1.5f, twoSided: true, print: true),
+        new MaterialSpec("bruja_seda2",         5.0f, 2.4f, twoSided: true, print: true),
         new MaterialSpec("bruja_seda",          5.0f, 2.4f, twoSided: true),
         new MaterialSpec("bruja_forro",         5.0f, 2.4f, twoSided: true),
         new MaterialSpec("bruja_cristal",       2.0f, 0.2f),
@@ -249,9 +252,18 @@ sealed class ArmourImport : AssetPostprocessor
     // toon light draws a ragged disc round each nipple, HumanModelImport.FixBustNormals).
     void OnPostprocessModel(GameObject model)
     {
-        if (!IsArmourModel(assetPath) || !System.IO.Path.GetFileName(assetPath).StartsWith("banador_", StringComparison.OrdinalIgnoreCase)) return;
+        if (!IsArmourModel(assetPath)) return;
+        bool swimsuit = System.IO.Path.GetFileName(assetPath).StartsWith("banador_", StringComparison.OrdinalIgnoreCase);
         foreach (var smr in model.GetComponentsInChildren<SkinnedMeshRenderer>(true))
-            if (smr.sharedMesh != null) HumanModelImport.FixBustNormals(smr.sharedMesh);
+        {
+            if (smr.sharedMesh == null) continue;
+            if (swimsuit) HumanModelImport.FixBustNormals(smr.sharedMesh);
+            var mats = smr.sharedMaterials;
+            var printed = new bool[mats.Length];
+            bool any = false;
+            for (int i = 0; i < mats.Length; i++) any |= printed[i] = mats[i] != null && TryMatchSpec(mats[i].name, out var spec) && spec.Print;
+            if (any) ArmourPrintUv.Layout(smr.sharedMesh, printed, model.transform.worldToLocalMatrix * smr.transform.localToWorldMatrix);
+        }
     }
 
     void OnPreprocessModel()
@@ -283,6 +295,15 @@ sealed class ArmourImport : AssetPostprocessor
         else if (stem.EndsWith("_ms", StringComparison.OrdinalIgnoreCase))
         {
             importer.textureType = TextureImporterType.Default;
+            importer.sRGBTexture = false;
+        }
+        else if (stem.EndsWith("_mask", StringComparison.OrdinalIgnoreCase)) // print motif (herramientas/estampados.py): data, one channel
+        {
+            importer.textureType = TextureImporterType.SingleChannel;
+            var settings = new TextureImporterSettings();
+            importer.ReadTextureSettings(settings);
+            settings.singleChannelComponent = TextureImporterSingleChannelComponent.Red; // the shader reads .r (Alpha8 read 0)
+            importer.SetTextureSettings(settings);
             importer.sRGBTexture = false;
         }
         else if (stem.EndsWith("_base", StringComparison.OrdinalIgnoreCase))
@@ -317,8 +338,9 @@ sealed class ArmourImport : AssetPostprocessor
             || spec.Key.StartsWith(MageSets, StringComparison.Ordinal) || spec.Key.StartsWith(WitchSets, StringComparison.Ordinal)
             || spec.Key.StartsWith(ArcherSets, StringComparison.Ordinal) || spec.Key.StartsWith(BanditSets, StringComparison.Ordinal)) && spec.TwoSided) // sheets whose backs show: their backs' own normals
         {
-            context.DependsOnSourceAsset(TwoSidedShaderPath);
-            shader = AssetDatabase.LoadAssetAtPath<Shader>(TwoSidedShaderPath) ?? shader;
+            string path = spec.Print ? PrintShaderPath : TwoSidedShaderPath;
+            context.DependsOnSourceAsset(path);
+            shader = AssetDatabase.LoadAssetAtPath<Shader>(path) ?? shader;
         }
         material.shader = shader;
 
