@@ -231,12 +231,41 @@ public class ArcherSetTests : GuildSceneFixture
         Object.Destroy(sorcerer.gameObject);
         yield return null;
 
-        // A man Marksman in Common Cloth still wears tunica_maga and never arquera.
-        var man = Dress(Wearer(Rarity.Common, seed: 0, AdventurerClass.Marksman, Gender.Male, Armour.Cloth));
+        // A man Marksman in Common Cloth wears his own arquera pieces (_m), elven at seed 0 and human at seed 8, no tunica_maga.
+        foreach (var (seed, h) in new[] { (0, ""), (8, HeavyArmour.ArcherHumanTag) })
+        {
+            var man = Dress(Wearer(Rarity.Common, seed, AdventurerClass.Marksman, Gender.Male, Armour.Cloth));
+            yield return null;
+            var manWorn = Worn(man);
+            foreach (var piece in new[] { $"arquera_pecho_s{seed}_m", $"arquera_piernas_s{seed}_m", $"arquera_brazales{h}_m", $"arquera_botas{h}_m" })
+                CollectionAssert.Contains(manWorn, piece, $"man seed {seed} wears {piece}");
+            Assert.IsFalse(HasTunic(man), $"man seed {seed} no longer wears tunica_maga");
+            AssertBootsStandOnFloor(man, $"man seed {seed}");
+            // His body keys the workshop pieces lack push their proxies (HeavyArmour.MaleKeyProxies): the belly cannot come through the tunic.
+            var skin = man.Human.SkinRenderer;
+            float belly = skin.GetBlendShapeWeight(skin.sharedMesh.GetBlendShapeIndex("Belly_Big"));
+            var chest = man.Armour.Renderers.First(r => r != null && r.name == $"arquera_pecho_s{seed}_m");
+            float heavy = chest.GetBlendShapeWeight(chest.sharedMesh.GetBlendShapeIndex("Weight_Heavy"));
+            Assert.GreaterOrEqual(heavy, Mathf.Min(100f, belly * 0.78f) - 0.5f, $"man seed {seed}: Belly_Big {belly:0} pushes the tunic's Weight_Heavy");
+            // arms and shoulders copied from the skin, not pushed into his doubled-deltoid Muscle_High (it ballooned the shoulder tips)
+            foreach (string key in new[] { "Arms_Thick", "Shoulders_Wide" })
+            {
+                int k = chest.sharedMesh.GetBlendShapeIndex(key);
+                Assert.GreaterOrEqual(k, 0, $"man seed {seed}: the tunic gets the skin's {key}");
+                Assert.AreEqual(skin.GetBlendShapeWeight(skin.sharedMesh.GetBlendShapeIndex(key)), chest.GetBlendShapeWeight(k), 0.01f, key);
+            }
+            Assert.AreEqual(skin.GetBlendShapeWeight(skin.sharedMesh.GetBlendShapeIndex("Muscle_High")),
+                chest.GetBlendShapeWeight(chest.sharedMesh.GetBlendShapeIndex("Muscle_High")), 0.01f, "Muscle_High is the body's own");
+            Object.Destroy(man.gameObject);
+            yield return null;
+        }
+
+        // A man Marksman in Uncommon Cloth has no male set yet: he keeps tunica_maga.
+        var manUncommon = Dress(Wearer(Rarity.Uncommon, seed: 0, AdventurerClass.Marksman, Gender.Male, Armour.Cloth));
         yield return null;
-        Assert.IsFalse(Any(man), "man does not wear arquera");
-        Assert.IsTrue(HasTunic(man), "man still wears tunica_maga");
-        Object.Destroy(man.gameObject);
+        Assert.IsFalse(Any(manUncommon), "man in Uncommon does not wear arquera");
+        Assert.IsTrue(HasTunic(manUncommon), "man in Uncommon still wears tunica_maga");
+        Object.Destroy(manUncommon.gameObject);
         yield return null;
 
         // A woman Brawler keeps her Crane cloth set priority over arquera and maga_comun.
@@ -506,6 +535,163 @@ public class ArcherSetTests : GuildSceneFixture
         Save(image, "inventario");
     }
 
+    static Adventurer DressWearer(int seed, AdventurerClass cls = AdventurerClass.Marksman, Gender gender = Gender.Female)
+    {
+        var a = Wearer(Rarity.Common, seed, cls, gender, Armour.Cloth, GearSlot.Hands, GearSlot.Feet);
+        a.Armour[(int)GearSlot.Chest] = GearItem.OfArmour(GearSlot.Chest, Armour.Cloth, Rarity.Common, seed, style: GearTuning.DressStyle);
+        return a;
+    }
+
+    static AdventurerFigure DressBoss(int chest, int seed)
+    {
+        var go = new GameObject("Jefa");
+        go.transform.position = Stage + Vector3.up;
+        var gear = BossGear.Starter();
+        foreach (var slot in new[] { GearSlot.Hands, GearSlot.Feet }) gear.Armour[(int)slot] = GearItem.OfArmour(slot, Armour.Cloth, Rarity.Common, seed);
+        gear.Armour[(int)GearSlot.Chest] = GearItem.OfArmour(GearSlot.Chest, Armour.Cloth, Rarity.Common, seed, style: GearTuning.DressStyle);
+        return (AdventurerFigure)BuildBoss.Invoke(null, new object[] { go.transform, Look(chest), gear, false, (AdventurerClass?)AdventurerClass.Marksman });
+    }
+
+    [UnityTest]
+    public IEnumerator ADressShowsInOnePieceAndOthersSeeItsChestAndLegs()
+    {
+        // The woman Marksman: one arquera_vestido model, no separate top or legs, no uniform underneath.
+        foreach (int seed in HeavyArmour.ArcherDressLooks)
+        {
+            var f = Dress(DressWearer(seed));
+            yield return null;
+            var worn = Worn(f);
+            CollectionAssert.Contains(worn, $"{HeavyArmour.ArcherDressPrefix}{seed}_f", $"seed {seed}");
+            Assert.IsFalse(worn.Any(HeavyArmour.IsArcherLegs), $"seed {seed}: no separate legs");
+            Assert.IsFalse(worn.Any(n => n.StartsWith(HeavyArmour.ArcherTopPrefix, StringComparison.Ordinal)), $"seed {seed}: no separate top");
+            Assert.IsFalse(worn.Any(n => n.StartsWith("uniforme", StringComparison.Ordinal)), $"seed {seed}: the skirt covers the uniform");
+            AssertValidBounds(f, $"dress {seed}");
+            Object.Destroy(f.gameObject);
+            yield return null;
+        }
+        // A tunic seed keeps its look; a crop-top seed takes the tunic in its place, elven to elven and human to human.
+        CollectionAssert.AreEqual(new[] { 0, 0, 2, 2, 4, 4, 7, 7, 8, 9, 8, 9 }, Enumerable.Range(0, 12).Select(HeavyArmour.ArcherDressLookOf).ToArray());
+
+        // A man Marksman sees the dress as his top and legs of that look.
+        var man = Dress(DressWearer(2, gender: Gender.Male));
+        yield return null;
+        CollectionAssert.Contains(Worn(man), HeavyArmour.ArcherTopPrefix + "2_m");
+        CollectionAssert.Contains(Worn(man), HeavyArmour.ArcherLegsPrefix + "2_m");
+        Object.Destroy(man.gameObject);
+        yield return null;
+
+        // Any other wearer sees a chest and legs: the empty Legs slot is drawn as the dress's twin.
+        var sorcerer = DressWearer(0, AdventurerClass.Sorcerer);
+        Assert.IsNotNull(HeavyArmour.ShownArmour(sorcerer.Armour, true, AdventurerClass.Sorcerer)[(int)GearSlot.Legs], "a Sorcerer's dress shows legs");
+        Assert.IsNull(HeavyArmour.ShownArmour(DressWearer(0).Armour, true, AdventurerClass.Marksman)[(int)GearSlot.Legs], "the archer's dress has its own skirt");
+        var mage = Dress(sorcerer);
+        yield return null;
+        Assert.IsTrue(AnyMage(mage), "the Sorcerer keeps maga_comun");
+        AssertValidBounds(mage, "Sorcerer in a dress");
+        Object.Destroy(mage.gameObject);
+        yield return null;
+
+        // The boss in the arena wears it too.
+        var boss = DressBoss(35, 4);
+        yield return null;
+        CollectionAssert.Contains(Worn(boss), HeavyArmour.ArcherDressPrefix + "4_f");
+        Assert.IsFalse(Worn(boss).Any(HeavyArmour.IsArcherLegs), "boss: no separate legs");
+        Object.Destroy(boss.transform.root.gameObject);
+        yield return null;
+    }
+
+    // Before (tunic over a separate skirt, now cut short) and after (the dress), side by side by look.
+    [UnityTest, Timeout(1200000)]
+    public IEnumerator CaptureTheDresses()
+    {
+        yield return Open();
+        var set = StageSet();
+        foreach (int seed in HeavyArmour.ArcherDressLooks)
+        {
+            var before = Model(35, Rarity.Common, seed);
+            yield return Run(before, 30);
+            Body(before, $"vestido_s{seed}_antes", -35);
+            Object.Destroy(before.transform.root.gameObject);
+            var f = Dress(DressWearer(seed));
+            yield return Run(f, 30);
+            Body(f, $"vestido_s{seed}_34", -35);
+            Body(f, $"vestido_s{seed}_espalda", 160);
+            if (seed == 0)
+            {
+                Body(f, "vestido_s0_perfil", -90);
+                yield return Run(f, 90, 1.4f);
+                Body(f, "vestido_s0_caminando", -60);
+                f.transform.position = Stage + Vector3.up;
+                f.Sit();
+                yield return Run(f, 180);
+                var seat = f.Human.Bone("Hips").position;
+                Shot("vestido_s0_sentada", new Vector3(seat.x, Stage.y - 0.35f, seat.z), -40, 0.84f, 1.95f, W, H);
+            }
+            Object.Destroy(f.gameObject);
+            yield return null;
+        }
+        // The same adventurer in the separate set (short tunic and skirt), and the body keys her figure draws with.
+        var apart = Dress(Wearer(Rarity.Common, 0));
+        yield return Run(apart, 30);
+        Body(apart, "vestido_s0_antes_aventurera", -35);
+        var skin = apart.Human.SkinRenderer;
+        Debug.Log("ARQUERA cuerpo: " + string.Join(", ", Enumerable.Range(0, skin.sharedMesh.blendShapeCount)
+            .Where(i => skin.GetBlendShapeWeight(i) > 0.5f).Select(i => $"{skin.sharedMesh.GetBlendShapeName(i)} {skin.GetBlendShapeWeight(i):0}")));
+        Object.Destroy(apart.gameObject);
+        var bust = DressBoss(100, 0);
+        yield return Run(bust, 30);
+        Body(bust, "vestido_s0_busto100", -35);
+        Close(bust, "vestido_s0_busto100_frente", 0, 1.22f, 0.62f);
+        Object.Destroy(bust.transform.root.gameObject);
+        foreach (var o in set) Object.Destroy(o);
+        Time.captureDeltaTime = 0;
+    }
+
+    // Sylva's body keys the women's workshop pieces lack (belly, arms...) push Weight_Heavy (HeavyArmour.FemaleKeyProxies).
+    // "antes" puts back the plain by-name sync the figure had before, "despues" the real one.
+    [UnityTest, Timeout(600000)]
+    public IEnumerator CaptureWomanProxies()
+    {
+        yield return Open();
+        var set = StageSet();
+        var outfits = new (string name, Adventurer wearer)[]
+        {
+            ("arquera", Wearer(Rarity.Common, 0)), ("vestido", DressWearer(0)),
+            ("maga", Wearer(Rarity.Common, 0, AdventurerClass.Sorcerer)), ("bruja", Wearer(Rarity.Rare, 0, AdventurerClass.Sorcerer)),
+        };
+        foreach (var (name, wearer) in outfits)
+        {
+            var f = Dress(wearer);
+            yield return Run(f, 30);
+            var skin = f.Human.SkinRenderer;
+            float Key(string k) { int i = skin.sharedMesh.GetBlendShapeIndex(k); return i < 0 ? 0f : skin.GetBlendShapeWeight(i); }
+            foreach (var smr in f.Armour.Renderers)
+                if (smr != null)
+                    for (int i = 0; i < smr.sharedMesh.blendShapeCount; i++)
+                        smr.SetBlendShapeWeight(i, Key(smr.sharedMesh.GetBlendShapeName(i)));
+            yield return null; // the skinned meshes take the new weights on the next frame
+            Body(f, $"proxies_{name}_antes", -35);
+            Close(f, $"proxies_{name}_antes_frente", 0, 1.15f, 0.8f);
+            f.Armour.SyncShapes();
+            yield return null;
+            Body(f, $"proxies_{name}_despues", -35);
+            Close(f, $"proxies_{name}_despues_frente", 0, 1.15f, 0.8f);
+            Debug.Log($"PROXIES {name}: " + string.Join(", ", f.Armour.Renderers.Where(r => r != null && r.sharedMesh.GetBlendShapeIndex("Weight_Heavy") >= 0)
+                .Select(r => $"{r.name} WH {r.GetBlendShapeWeight(r.sharedMesh.GetBlendShapeIndex("Weight_Heavy")):0}")) + " | body " + string.Join(", ",
+                Enumerable.Range(0, skin.sharedMesh.blendShapeCount).Where(i => skin.GetBlendShapeWeight(i) > 0.5f && skin.sharedMesh.GetBlendShapeName(i).Contains("_"))
+                .Select(i => $"{skin.sharedMesh.GetBlendShapeName(i)} {skin.GetBlendShapeWeight(i):0}")));
+            float need = Mathf.Min(100f, Key("Weight_Heavy") + Mathf.Max(Key("Belly_Big") * 0.64f, Key("Arms_Thick") * 1.47f));
+            var top = f.Armour.Renderers.First(r => r != null && (HeavyArmour.IsArcherTop(r.name) || HeavyArmour.IsMageTop(r.name) || HeavyArmour.IsWitchTop(r.name)));
+            Assert.Less(top.sharedMesh.GetBlendShapeIndex("Belly_Big"), 0, $"{name}: {top.name} is a workshop piece without Belly_Big");
+            float heavy = top.GetBlendShapeWeight(top.sharedMesh.GetBlendShapeIndex("Weight_Heavy"));
+            Assert.GreaterOrEqual(heavy, need - 0.5f, $"{name}: belly {Key("Belly_Big"):0} and arms {Key("Arms_Thick"):0} push {top.name}'s Weight_Heavy");
+            Object.Destroy(f.gameObject);
+            yield return null;
+        }
+        foreach (var o in set) Object.Destroy(o);
+        Time.captureDeltaTime = 0;
+    }
+
     // ---------- Pictures (by eye) and times ----------
 
     readonly List<string> notes = new List<string>();
@@ -603,6 +789,42 @@ public class ArcherSetTests : GuildSceneFixture
     }
 
     const float HeadShotHeight = 1.52f, HeadShotSpan = 0.5f; // m: where and how wide the head close-ups look
+
+    [UnityTest, Timeout(1200000)]
+    public IEnumerator CaptureTheMan()
+    {
+        yield return Open();
+        var set = StageSet();
+        foreach (int seed in new[] { 0, 8 })
+        {
+            string tag = seed == 0 ? "elfico" : "humano";
+            var f = Dress(Wearer(Rarity.Common, seed, AdventurerClass.Marksman, Gender.Male, Armour.Cloth));
+            yield return Run(f, 60);
+            Body(f, $"hombre_{tag}_34", -35);
+            Body(f, $"hombre_{tag}_frente", 0);
+            Body(f, $"hombre_{tag}_perfil", -90);
+            Body(f, $"hombre_{tag}_espalda", 180);
+            yield return Run(f, 90, 1.4f);
+            Body(f, $"hombre_{tag}_caminando", -60);
+            f.transform.position = Stage + Vector3.up;
+            f.Sit();
+            yield return Run(f, 180);
+            var seat = f.Human.Bone("Hips").position;
+            Shot($"hombre_{tag}_sentado", new Vector3(seat.x, Stage.y - 0.35f, seat.z), -40, 0.84f, 1.95f, W, H);
+            Object.Destroy(f.gameObject);
+            yield return null;
+        }
+        for (int seed = 0; seed < HeavyArmour.ArcherVariantCount; seed++)
+        {
+            var v = Dress(Wearer(Rarity.Common, seed, AdventurerClass.Marksman, Gender.Male, Armour.Cloth));
+            yield return Run(v, 30);
+            Body(v, $"hombre_semilla_{seed}", -35);
+            Object.Destroy(v.gameObject);
+            yield return null;
+        }
+        foreach (var o in set) Object.Destroy(o);
+        Time.captureDeltaTime = 0;
+    }
 
     [UnityTest, Timeout(1800000)]
     public IEnumerator CaptureBodiesAndMixes()

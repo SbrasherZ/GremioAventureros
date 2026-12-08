@@ -233,6 +233,8 @@ public sealed partial class HeavyArmour : MonoBehaviour
         [WitchBoots + FemaleSuffix] = (0f, WitchSole),
         [ArcherBoots + FemaleSuffix] = (0f, ArcherSole),
         [ArcherBoots + ArcherHumanTag + FemaleSuffix] = (0f, ArcherSole),
+        [ArcherBoots + MaleSuffix] = (0f, ArcherSole),
+        [ArcherBoots + ArcherHumanTag + MaleSuffix] = (0f, ArcherSole),
         [ArcherUncommonBoots + FemaleSuffix] = (0f, ArcherUncommonSole),
     };
 
@@ -261,7 +263,7 @@ public sealed partial class HeavyArmour : MonoBehaviour
         return armour;
     }
 
-    static bool HasTop(string[] civil) => Array.Exists(civil, p => p == RobePiece || IsLeatherTop(p) || IsCraneTop(p) || IsWarriorTop(p) || IsMageTop(p) || IsWitchTop(p) || IsArcherTop(p)
+    static bool HasTop(string[] civil) => Array.Exists(civil, p => IsRobe(p) || IsDress(p) || IsLeatherTop(p) || IsCraneTop(p) || IsWarriorTop(p) || IsMageTop(p) || IsWitchTop(p) || IsArcherTop(p)
         || p.StartsWith(GarmentStyles.Piece(GearSlot.Chest, GarmentStyles.UniformTop, true), StringComparison.Ordinal)
         || p == GarmentStyles.Piece(GearSlot.Chest, GearTuning.BossShirtStyle, true));
 
@@ -302,7 +304,7 @@ public sealed partial class HeavyArmour : MonoBehaviour
         string under = female ? body.Underwear?.Piece : null; // 3D underwear over its painted fallback (banador_f.py)
         // Not under the arming bodice: a swimsuit's neck and straps showed at its neck and armholes; the painted bottom is enough there.
         if (!string.IsNullOrEmpty(under) && Array.IndexOf(pieces, under) < 0 && Array.IndexOf(pieces, ArmingBodice) < 0
-            && !Array.Exists(civil, p => IsLeatherTop(p) || IsLeatherLegs(p) || IsCraneTop(p) || IsCraneLegs(p) || IsWarriorTop(p) || IsWarriorLegs(p) || IsMageTop(p) || IsWitchTop(p) || IsWitchLegs(p) || IsArcherTop(p) || IsArcherLegs(p))
+            && !Array.Exists(civil, p => IsLeatherTop(p) || IsLeatherLegs(p) || IsCraneTop(p) || IsCraneLegs(p) || IsWarriorTop(p) || IsWarriorLegs(p) || IsMageTop(p) || IsDress(p) || IsWitchTop(p) || IsWitchLegs(p) || IsArcherTop(p) || IsArcherLegs(p))
             && !Array.Exists(knightWorn, p => p == KnightTop || p == KnightLegs)) pieces = Concat(pieces, new[] { under });
         var clothPieces = female ? FemaleClothPieces : MaleClothPieces;
         // Women: the skirt's leg and arm capsules are measured on the worn pieces once they are all on (below).
@@ -337,16 +339,21 @@ public sealed partial class HeavyArmour : MonoBehaviour
 
             // A leather corset is boned: the bust neither bounces nor rises on the forearms in it (the skin under it came through).
             if (Array.IndexOf(RigidBustPieces, piece) >= 0) rigidBust = true;
-            if (Array.IndexOf(HeldBustPieces, piece) >= 0) heldBust = true;
+            // The tunic and the dress take the skin's weights under the cloth: their bridge between the breasts has the
+            // sternum's, so a free bounce went through the cloth (FALLOS #16). Held, as under the half cup.
+            // shortcut: holds the bust instead of weighting the bridge to the bust bones in tela_base; fix there if he wants bounce.
+            if (Array.IndexOf(HeldBustPieces, piece) >= 0 || IsRobe(piece) || IsDress(piece)) heldBust = true;
             var instance = Instantiate(prefab, body.transform);
             instance.name = piece + suffix;
             if (HeelBoots.TryGetValue(instance.name, out var heel)) Heel = heel;
+            else if (IsLeatherCommonBoots(instance.name)) Heel = (0f, LeatherCommonSole);
             instance.transform.localPosition = Vector3.zero;
             instance.transform.localRotation = Quaternion.identity;
             instance.transform.localScale = Vector3.one;
 
-            bool leatherLegs = IsLeatherLegs(piece);
-            bool isClothPiece = Array.IndexOf(clothPieces, piece) >= 0 || leatherLegs;
+            // the Common legs (shorts, breeches) hang nothing: Cloth on them crashed Unity ("Unable to extract collision mesh", 2026-12-07)
+            bool leatherLegs = IsLeatherLegs(piece) && !IsLeatherCommon(piece);
+            bool isClothPiece = Array.IndexOf(clothPieces, piece) >= 0 || IsRobe(piece) || IsDress(piece) || leatherLegs;
             var farOfPiece = isClothPiece ? Array.Empty<Mesh>() : Resources.LoadAll<Mesh>(path); // Cloth is bound to its mesh: no swap
             var pieceRenderers = instance.GetComponentsInChildren<SkinnedMeshRenderer>(true);
             for (int rIdx = 0; rIdx < pieceRenderers.Length; rIdx++)
@@ -394,7 +401,8 @@ public sealed partial class HeavyArmour : MonoBehaviour
                 {
                     bool uncommon = IsArcherUncommon(piece);
                     var mats = smr.sharedMaterials;
-                    for (int m = 0; m < mats.Length; m++) mats[m] = uncommon ? ArcherUncommonMaterial(mats[m], seed) : ArcherMaterial(mats[m], seed);
+                    int pal = ArcherPaletteIndexOf(piece, seed);
+                    for (int m = 0; m < mats.Length; m++) mats[m] = uncommon ? ArcherUncommonMaterial(mats[m], seed) : ArcherMaterial(mats[m], seed, pal);
                     smr.sharedMaterials = mats;
                 }
                 if (!civilPiece && Array.IndexOf(HairSettlePieces, piece) >= 0) torso = smr;
@@ -446,7 +454,7 @@ public sealed partial class HeavyArmour : MonoBehaviour
                             PressUnder(fitted, torso, toAxis: true);
                         }
                     }
-                    if (piece == RobePiece)
+                    if (IsRobe(piece) || IsDress(piece))
                     {
                         var fitted = SplitFitted(smr, RobeBeltMaterials);
                         renderers.Add(fitted);
@@ -458,7 +466,7 @@ public sealed partial class HeavyArmour : MonoBehaviour
                             TuckUnder(trousers, smr); // the seat, under the skirt that hangs from the belt
                         }
                     }
-                    bool robe = piece == RobePiece;
+                    bool robe = IsRobe(piece) || IsDress(piece); // the dress hangs as the tunic does
                     bool slit = robe || leatherLegs; // open panels hang from the hips and the legs push them
                     bool faldon = !female && piece == "faldon";
                     var cloth = SetupCloth(smr, capsules, female || robe || faldon, uniformSkirt ? topHem + UniformSkirtPinOverHem : float.PositiveInfinity,
@@ -560,7 +568,7 @@ public sealed partial class HeavyArmour : MonoBehaviour
             body.SetNippleShow(0f);
         }
         body.SetUnderStrapsHidden(workTunic); // its wide neck would show the painted shoulder straps
-        bool leatherTop = Array.Exists(civil, p => IsLeatherTop(p) || IsCraneTop(p) || IsWarriorTop(p) || IsMageTop(p) || IsWitchTop(p) || IsArcherTop(p));
+        bool leatherTop = Array.Exists(civil, p => IsLeatherTop(p) || IsDress(p) || IsCraneTop(p) || IsWarriorTop(p) || IsMageTop(p) || IsWitchTop(p) || IsArcherTop(p));
         if (leatherTop)
         {
             civilTop = true; // leather over a shirt, or the brawler's quilted jacket, shows nothing
@@ -1467,6 +1475,102 @@ public sealed partial class HeavyArmour : MonoBehaviour
         return capsule;
     }
 
+    // A man's piece from the Blender workshop carries only Weight_Heavy and Muscle_High (and Sentada): each body key it lacks
+    // pushes the proxy key that covers it. Factors = the proxy's push per unit of the key's, p10 over the key's moving vertices
+    // (measured on humano_m 2026-12-08: belly 1.28, arms 0.70, thighs 0.87, hips 1.09, glutes 1.38, waist 1.17, shoulders ~0.5).
+    static readonly (string key, string proxy, float factor)[] MaleKeyProxies =
+    {
+        ("Belly_Big", "Weight_Heavy", 0.78f), ("Thighs_Thick", "Weight_Heavy", 1.15f), ("Hips_Wide", "Weight_Heavy", 0.92f),
+        ("Glutes_Big", "Weight_Heavy", 0.72f), ("Waist_Wide", "Weight_Heavy", 0.85f),
+    };
+
+    // Arms and shoulders are copied from the skin instead: his Muscle_High is a doubled deltoid, so pushing it for Arms_Thick
+    // ballooned the sleeves' and capelet's shoulder tips (author 2026-12-08). Torso and leg keys keep the proxies: a skirt
+    // between the legs would tear at the centre if it followed the nearest thigh.
+    static readonly string[] MaleCopiedKeys = { "Arms_Thick", "Shoulders_Wide" };
+    const int CopyNearest = 6;            // skin vertices whose deltas a piece vertex averages (inverse distance)
+    const float CopyCell = 0.03f;         // m: grid cell of the skin search
+    static readonly Dictionary<(Mesh, string, int), Mesh> copiedKeyMeshes = new();
+
+    // The piece's mesh plus a key for each of `keys` it lacks: each vertex moves as the skin vertices nearest it in the bind pose.
+    // Only workshop pieces (they carry Muscle_High) without Cloth; one copy per piece and body model, shared by every adventurer.
+    static Mesh WithCopiedKeys(Mesh mesh, SkinnedMeshRenderer smr, SkinnedMeshRenderer skin, string[] keys)
+    {
+        var skinMesh = skin.sharedMesh;
+        if (mesh.GetBlendShapeIndex("Muscle_High") < 0 || smr.GetComponent<Cloth>() != null) return mesh;
+        var missing = keys.Where(k => mesh.GetBlendShapeIndex(k) < 0 && skinMesh.GetBlendShapeIndex(k) >= 0).ToArray();
+        if (missing.Length == 0) return mesh;
+        var cacheKey = (mesh, skinMesh.name, skinMesh.vertexCount);
+        if (copiedKeyMeshes.TryGetValue(cacheKey, out var done)) return done;
+
+        // piece mesh space -> skin mesh space through a bone both share (the identity when both came from the same rig)
+        Matrix4x4 toSkin = Matrix4x4.identity;
+        int b = Array.FindIndex(smr.bones, t => t != null && Array.IndexOf(skin.bones, t) >= 0);
+        if (b >= 0) toSkin = skinMesh.bindposes[Array.IndexOf(skin.bones, smr.bones[b])].inverse * mesh.bindposes[b];
+        var fromSkin = toSkin.inverse;
+
+        var sv = skinMesh.vertices;
+        var grid = new Dictionary<Vector3Int, List<int>>();
+        for (int i = 0; i < sv.Length; i++)
+        {
+            var c = Vector3Int.FloorToInt(sv[i] / CopyCell);
+            if (!grid.TryGetValue(c, out var l)) grid[c] = l = new List<int>();
+            l.Add(i);
+        }
+        var pv = mesh.vertices;
+        var near = new (int idx, float w)[pv.Length][];
+        var found = new List<(float d, int i)>();
+        for (int v = 0; v < pv.Length; v++)
+        {
+            var p = toSkin.MultiplyPoint3x4(pv[v]);
+            var c = Vector3Int.FloorToInt(p / CopyCell);
+            found.Clear();
+            for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) for (int z = -1; z <= 1; z++)
+                if (grid.TryGetValue(c + new Vector3Int(x, y, z), out var l))
+                    foreach (int i in l) found.Add(((sv[i] - p).sqrMagnitude, i));
+            found.Sort((a, o) => a.d.CompareTo(o.d));
+            int n = Mathf.Min(CopyNearest, found.Count);
+            near[v] = new (int, float)[n];
+            for (int k = 0; k < n; k++) near[v][k] = (found[k].i, 1f / (Mathf.Sqrt(found[k].d) + 1e-4f));
+        }
+
+        var copy = UnityEngine.Object.Instantiate(mesh);
+        copy.name = mesh.name;
+        var sd = new Vector3[sv.Length];
+        var dummy = new Vector3[sv.Length];
+        foreach (string key in missing)
+        {
+            int s = skinMesh.GetBlendShapeIndex(key);
+            skinMesh.GetBlendShapeFrameVertices(s, skinMesh.GetBlendShapeFrameCount(s) - 1, sd, dummy, dummy);
+            var delta = new Vector3[pv.Length];
+            for (int v = 0; v < pv.Length; v++)
+            {
+                Vector3 sum = Vector3.zero;
+                float wsum = 0f;
+                foreach (var (i, w) in near[v]) { sum += w * sd[i]; wsum += w; }
+                if (wsum > 0f) delta[v] = fromSkin.MultiplyVector(sum / wsum);
+            }
+            copy.AddBlendShapeFrame(key, 100f, delta, null, null);
+        }
+        foreach (var gone in copiedKeyMeshes.Where(e => e.Key.Item1 == null).ToList()) // a per-figure source (a tucked copy) died with its figure
+        {
+            UnityEngine.Object.Destroy(gone.Value);
+            copiedKeyMeshes.Remove(gone.Key);
+        }
+        copiedKeyMeshes[cacheKey] = copy;
+        return copy;
+    }
+
+    // A woman's workshop piece carries Weight_Heavy, Weight_Thin, Hips_Wide and the Bust chain, no Muscle_High: arms and
+    // shoulders push Weight_Heavy too. Measured the same way on humano_f 2026-12-08 (Weight_Heavy per unit, p10: belly 1.56,
+    // thighs 1.52, glutes 1.38, waist 1.59, arms 0.68; shoulders' p10 is 0.12, so the median 0.54 as for the man).
+    // Waist_Narrow pulls the skin in and needs none.
+    static readonly (string key, string proxy, float factor)[] FemaleKeyProxies =
+    {
+        ("Belly_Big", "Weight_Heavy", 0.64f), ("Thighs_Thick", "Weight_Heavy", 0.66f), ("Glutes_Big", "Weight_Heavy", 0.73f),
+        ("Waist_Wide", "Weight_Heavy", 0.63f), ("Arms_Thick", "Weight_Heavy", 1.47f), ("Shoulders_Wide", "Weight_Heavy", 1.85f),
+    };
+
     public void SyncShapes()
     {
         if (body == null) return;
@@ -1483,6 +1587,7 @@ public sealed partial class HeavyArmour : MonoBehaviour
         {
             var smr = renderers[rIdx];
             if (smr == null || smr.sharedMesh == null) continue;
+            if (!body.Female) KeyFromSkin(smr, src);
             var mesh = smr.sharedMesh;
             int count = mesh.blendShapeCount;
             for (int i = 0; i < count; i++)
@@ -1491,8 +1596,35 @@ public sealed partial class HeavyArmour : MonoBehaviour
                 if (weights.TryGetValue(shapeName, out float w))
                     smr.SetBlendShapeWeight(i, w);
             }
+            ProxyMissingKeys(smr, mesh, weights, body.Female ? FemaleKeyProxies : MaleKeyProxies);
         }
         body.UpdateStockingDent();
+    }
+
+    // His piece takes the copied keys, near and far mesh alike (SetFar swaps them back otherwise).
+    void KeyFromSkin(SkinnedMeshRenderer smr, SkinnedMeshRenderer skin)
+    {
+        var keyed = WithCopiedKeys(smr.sharedMesh, smr, skin, MaleCopiedKeys);
+        if (keyed == smr.sharedMesh) return;
+        int i = farMeshes.FindIndex(e => e.smr == smr);
+        if (i >= 0) farMeshes[i] = (smr, WithCopiedKeys(farMeshes[i].near, smr, skin, MaleCopiedKeys), WithCopiedKeys(farMeshes[i].far, smr, skin, MaleCopiedKeys));
+        smr.sharedMesh = keyed;
+    }
+
+    // The proxy key grows by the largest lacking key it covers (they swell different places: a sum would balloon the cloth).
+    static void ProxyMissingKeys(SkinnedMeshRenderer smr, Mesh mesh, Dictionary<string, float> weights,
+        (string key, string proxy, float factor)[] proxies)
+    {
+        foreach (string proxy in new[] { "Weight_Heavy", "Muscle_High" })
+        {
+            int p = mesh.GetBlendShapeIndex(proxy);
+            if (p < 0) continue;
+            float extra = 0f;
+            foreach (var (key, to, factor) in proxies)
+                if (to == proxy && mesh.GetBlendShapeIndex(key) < 0 && weights.TryGetValue(key, out float w) && w > 0f)
+                    extra = Mathf.Max(extra, w * factor);
+            if (extra > 0f) smr.SetBlendShapeWeight(p, Mathf.Min(100f, (weights.TryGetValue(proxy, out float own) ? own : 0f) + extra));
+        }
     }
 
     public void SetVisible(bool on)
