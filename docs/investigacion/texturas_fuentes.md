@@ -19,3 +19,5 @@ Pedido del autor: «investiga por internet más texturas 2K además de las gratu
 
 ## Recomendación
 Sumar **ambientCG** como segunda fuente fija, con el mismo script de descarga de 2K que Poly Haven (color, rugosidad y normal), sobre todo para telas y cueros, donde Poly Haven tiene poco. TextureCan y 3DTextures.me, a mano y solo para huecos puntuales. Cada descarga se anota en `Terceros/LEEME.md`.
+
+**Aprobada 2026-12-07** («Sí, sumala»): script `herramientas/descargar_ambientcg.py` (`--lista Fabric` para ver ids y etiquetas; `Fabric036 ...` para bajar en 2K).
