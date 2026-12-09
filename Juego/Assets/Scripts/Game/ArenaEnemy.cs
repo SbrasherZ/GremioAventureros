@@ -17,6 +17,9 @@ public sealed class ArenaEnemy : MonoBehaviour
     const float DodgeDistance = 1.7f;   // a sidestep or a step back
     const float MinDashClipTravel = 0.3f; // m: a skill dash shorter than this (already at the foe) plays no dash clip
     const float ChargeParryHold = 1.6f; // a parry readied against a charge waits this long at most for the release
+    // The hit flash: a lit pale coat, so the body keeps its shading. A glow past 1 (it was 2.2) bloomed it into a flat white
+    // cutout that, a wolf lunging head-on, read as a white figure in T-pose (playtest 2026-12-09).
+    const float HitFlashGlow = 0.35f, HitFlashSeconds = 0.07f;
     const float ChargeOvershoot = 1;    // metres the chief's shield charge runs past where the player stood
     // How far the body leans back from a blow, in degrees at the peak (visual only; EnemyBody.Recoil).
     const float RecoilLight = 8, RecoilHeavy = 16, RecoilDeflected = 0.5f, RecoilParried = 14;
@@ -190,7 +193,7 @@ public sealed class ArenaEnemy : MonoBehaviour
         e.renderers = e.body.GetComponentsInChildren<MeshRenderer>();
         e.originals = new Material[e.renderers.Length];
         for (int i = 0; i < e.renderers.Length; i++) e.originals[i] = e.renderers[i].sharedMaterial;
-        e.flashMaterial = ProceduralMesh.MaterialFor(Color.white, 0, new Color(2.2f, 2.2f, 2.2f), false);
+        e.flashMaterial = ProceduralMesh.MaterialFor(Color.white, 0, new Color(HitFlashGlow, HitFlashGlow, HitFlashGlow), false);
         e.Mind = new EnemyMind(spec, e.rng);
         e.HomePosition = go.transform.position;
         e.homeYaw = yaw;
@@ -3519,7 +3522,7 @@ public sealed class ArenaEnemy : MonoBehaviour
     {
         for (int i = 0; i < renderers.Length; i++)
             if (renderers[i]) renderers[i].sharedMaterial = on ? flashMaterial : originals[i];
-        flashUntil = on ? Time.time + 0.07f : 0;
+        flashUntil = on ? Time.time + HitFlashSeconds : 0;
     }
 
     void OnDestroy()

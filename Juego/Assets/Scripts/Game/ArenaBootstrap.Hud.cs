@@ -14,6 +14,9 @@ public sealed partial class ArenaBootstrap
     const float HealthGreenAbove = 0.50f;
     const float HealthYellowAbove = 0.20f;
     const float FloaterLifetime = 1.1f;
+    const float FloaterOutlinePx = 1.5f;
+    const float TopRightHudLeftShare = 0.55f; // the objectives and key hint lines reach about this far left
+    Rect topRightHudRect;
     const float FloaterPopSeconds = 0.15f;
     const float FloaterStartScale = 1.4f;
     const float BarShear = -0.25f;
@@ -75,7 +78,7 @@ public sealed partial class ArenaBootstrap
         CancelCaveMining(requireRelease: true, reason: "Minado interrumpido");
         hurtUntil = Time.unscaledTime + 0.35f;
         hurtStrength = Mathf.Clamp(amount / 20f, 0.25f, 0.6f);
-        if (ShowNumbers) floaters.Add((Player.transform.position + Player.Forward * 1.2f + Vector3.up * 0.4f, $"-{amount:0.#}", new Color(1f, 0.35f, 0.3f), Time.unscaledTime));
+        floaters.Add((Player.transform.position + Player.Forward * 1.2f + Vector3.up * 0.4f, $"-{amount:0.#}", new Color(1f, 0.35f, 0.3f), Time.unscaledTime));
     }
 
     public void Healed(ArenaEnemy target, float amount)
@@ -91,17 +94,18 @@ public sealed partial class ArenaBootstrap
 
     public void Floating(Vector3 at, string text, Color c) => floaters.Add((at, text, c, Time.unscaledTime));
 
-    // A blow of the player landed: floating number and a line in the log when the numbers are shown; "desviado" always.
+    // A blow of the player landed: floating number always, a line in the log when the numbers are shown, "desviado" when deflected.
     public void Struck(ArenaEnemy e, Blow b, Wound w, bool behind)
     {
         string hand = b.Hand == 1 ? "mano izq." : b.Hand == 2 ? "dos armas" : "mano der.";
+        // damage numbers always pop (DECISIONES 2026-11-20); O only adds the log line
+        floaters.Add((e.Center + Vector3.up * (e.Height * 0.5f), $"{w.Damage:0.#}", w.Deflected ? new Color(0.7f, 0.7f, 0.75f) : b.Heavy ? new Color(1f, 0.6f, 0.2f) : Color.white, Time.unscaledTime));
         if (ShowNumbers)
         {
-            floaters.Add((e.Center + Vector3.up * (e.Height * 0.5f), $"{w.Damage:0.#}", w.Deflected ? new Color(0.7f, 0.7f, 0.75f) : b.Heavy ? new Color(1f, 0.6f, 0.2f) : Color.white, Time.unscaledTime));
             Note($"{(b.Heavy ? "Pesado" : "Golpe")} ({hand}, {KindName(b.Kind)}) {b.Damage:0.#} → {w.Damage:0.#}" + (behind ? " · por la espalda" : "")
                 + (w.Deflected ? " · desviado" : "") + (w.GuardBroken ? " · rompe la guardia" : "") + $" · {e.Name} {e.Health:0}/{e.MaxHealth:0}");
         }
-        else if (w.Deflected) Floating(e, "desviado", new Color(0.75f, 0.75f, 0.8f));
+        if (w.Deflected) Floating(e, "desviado", new Color(0.75f, 0.75f, 0.8f));
     }
 
     static string KindName(DamageKind k) => k switch { DamageKind.Slash => "corte", DamageKind.Pierce => "perforación", DamageKind.Blunt => "contundente", _ => "mágico" };
@@ -384,6 +388,8 @@ public sealed partial class ArenaBootstrap
             GUI.Label(new Rect(cr.x + padH, cr.y + padV, cr.width - padH * 2f, cr.height - padV * 2f), caveContent, UiTheme.WindowSmall);
             topY = cr.yMax + Mathf.Round(6f * s);
         }
+        // Remembered for next frame's enemy tags: they draw before this HUD and would peek out from under it.
+        topRightHudRect = new Rect(w * TopRightHudLeftShare, 0f, w * (1f - TopRightHudLeftShare), topY);
 
         if (ControlsHelpOpen)
         {
@@ -451,8 +457,10 @@ public sealed partial class ArenaBootstrap
             float fw = Mathf.Max(Mathf.Round(180f * s), Mathf.Ceil(floating.CalcSize(new GUIContent(text)).x) + Mathf.Round(16f * s));
             float fh = Mathf.Round(36f * s);
             float sx = p.x - fw * 0.5f, sy = h - p.y - fh * 0.5f;
-            GUI.color = new Color(0f, 0f, 0f, 0.85f * alpha);
-            GUI.Label(new Rect(sx + 1f, sy + 1f, fw, fh), text, floating);
+            GUI.color = new Color(0f, 0f, 0f, 0.9f * alpha);
+            for (int dx = -1; dx <= 1; dx += 2) // outline on all four diagonals so it reads on any ground
+                for (int dy = -1; dy <= 1; dy += 2)
+                    GUI.Label(new Rect(sx + dx * FloaterOutlinePx, sy + dy * FloaterOutlinePx, fw, fh), text, floating);
             GUI.color = new Color(color.r, color.g, color.b, color.a * alpha);
             GUI.Label(new Rect(sx, sy, fw, fh), text, floating);
         }
@@ -819,6 +827,8 @@ public sealed partial class ArenaBootstrap
             if (!ShouldShowEnemyBar(e)) continue;
             float sx = p.x, sy = Screen.height - p.y;
             float bw = Mathf.Round(86f * s), bh = Mathf.Round(7f * s);
+            // Name and bar under the top-right HUD would peek out from beneath it: hidden while they overlap.
+            if (topRightHudRect.Overlaps(new Rect(sx - Mathf.Round(120f * s), sy - Mathf.Round(40f * s), Mathf.Round(240f * s), Mathf.Round(50f * s)))) continue;
             string barLabel = ShowNumbers ? $"{e.Health:0}/{e.MaxHealth:0}" : null;
             DrawFancyBar(new Rect(sx - bw * 0.5f, sy - bh * 0.5f, bw, bh), $"enemy.{e.GetHashCode()}", e.Health / e.MaxHealth, HealthRed, barLabel, ticks: false);
             DrawBarrierStrip(new Rect(sx - bw * 0.5f, sy - bh * 0.5f, bw, bh), e.Barrier, s);
@@ -1279,6 +1289,8 @@ public sealed partial class ArenaBootstrap
 
     void OnDestroy()
     {
+        MainThreadWatchdog.Mark("old arena torn down");
+        if (!SceneSwitch.Loading) MainThreadWatchdog.Disarm(); // a test teardown or leaving play: nothing beats any more
         if (eyeHalfTex) Destroy(eyeHalfTex);
         if (eyeOpenTex) Destroy(eyeOpenTex);
         if (medallionTex) Destroy(medallionTex);

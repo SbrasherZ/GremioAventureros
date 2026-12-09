@@ -27,6 +27,10 @@ public sealed partial class CombatFx
     const float ChestHeight = 1.15f;          // metres above the floor where a swing's effect is drawn
     const float ArcThickness = 0.28f;         // a crescent's widest part, as a share of its radius
     const float SlashSeconds = 0.22f, WhirlSeconds = 0.4f, WhirlSpin = 720f; // a crescent's life; a whirl's life and degrees per second
+    const float SlashAlpha = 0.85f, SlashGlow = 3f; // a skill's crescent
+    // A basic swing's crescent (SwingArc, player only): it wraps round the first-person eye, so at the skills' 0.85 / 3 it
+    // bloomed into an opaque white blade over half the screen (playtest 2026-12-09); fainter, it still reads as steel.
+    const float SwingAlpha = 0.45f, SwingGlow = 0.8f;
     const float ImpactFlashSeconds = 0.16f, LaunchFlashSeconds = 0.12f;
     const float BeamSeconds = 0.6f, BeamRise = 0.15f; // a beam's life and the share of it spent widening
     const float ShoutRadius = 5f, ShoutSeconds = 0.5f; // war_cry's ring
@@ -217,8 +221,9 @@ public sealed partial class CombatFx
     // ---------- Shapes ----------
 
     // A crescent in front of centre, opening along forward. roll: 0 lies flat, 90 stands upright (an overhead cut).
-    void Slash(Vector3 centre, Vector3 forward, float radius, int halfAngle, float roll, Color tint, float life = SlashSeconds, float spin = 0, float delay = 0) =>
-        Wisp(Arc(halfAngle), tint, 0.85f, 3f, centre, Quaternion.LookRotation(forward) * Quaternion.Euler(0, 0, roll),
+    void Slash(Vector3 centre, Vector3 forward, float radius, int halfAngle, float roll, Color tint, float life = SlashSeconds, float spin = 0, float delay = 0,
+        float alpha = SlashAlpha, float glow = SlashGlow) =>
+        Wisp(Arc(halfAngle), tint, alpha, glow, centre, Quaternion.LookRotation(forward) * Quaternion.Euler(0, 0, roll),
             Vector3.one * radius * 0.55f, Vector3.one * radius, life, spin: spin, delay: delay);
 
     // A ring lying on the floor, from one radius to another.
@@ -498,13 +503,13 @@ public sealed partial class CombatFx
                     0.06f, heavy ? 0.6f : 0.35f, KiTint, 0.6f, 3f, life * 0.6f, delay: delay);
                 break;
             case WeaponFamily.Dagger:
-                Slash(chest, forward, reach, 35, step % 2 == 0 ? -40 : 40, SteelTint, life * 0.7f, delay: delay);
+                Slash(chest, forward, reach, 35, step % 2 == 0 ? -40 : 40, SteelTint, life * 0.7f, delay: delay, alpha: SwingAlpha, glow: SwingGlow);
                 break;
             default:
             {
                 bool chop = family is WeaponFamily.Mace or WeaponFamily.Axe;
                 float roll = heavy || chop ? (step % 3 == 1 ? 60 : 90) : step % 3 == 0 ? -25 : step % 3 == 1 ? 155 : 90;
-                Slash(chest + Vector3.up * (roll == 90 ? 0.3f : 0), forward, reach, twoHanded ? 75 : 55, roll, SteelTint, life, delay: delay);
+                Slash(chest + Vector3.up * (roll == 90 ? 0.3f : 0), forward, reach, twoHanded ? 75 : 55, roll, SteelTint, life, delay: delay, alpha: SwingAlpha, glow: SwingGlow);
                 break;
             }
         }

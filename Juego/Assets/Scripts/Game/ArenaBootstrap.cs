@@ -163,6 +163,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
 
     void Start()
     {
+        MainThreadWatchdog.Mark("arena Start");
         PruneCaveStaticCaches();
         ProceduralMesh.PruneDead();
         CombatFx.PruneDead();
@@ -205,6 +206,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
 
     void Update()
     {
+        MainThreadWatchdog.Beat();
         if (outingPauseOpen) { Keys(Keyboard.current); return; } // the pause freezes the outing, unscaled timers included
         UpdateYardRain();
         tokens.RemoveAll(e => !e || !e.Alive || e.Ally || (!e.Dueling && e.Foe != null));
@@ -361,7 +363,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         Time.timeScale = 1;
         FindAnyObjectByType<ArenaPlayer>()?.RecoverAmmo(); // what was shot in a fight still on: half comes back before the pack is handed over
         ReturningBoss = BossGuild;
-        SceneSwitch.Load(GuildScene, GuildBootstrap.BootAll, "Gremio de Aventureros", "Volviendo al gremio…");
+        SceneSwitch.Load(GuildScene, GuildBootstrap.BootAll, "GuildMaster Respawn", "Volviendo al gremio…");
     }
 
     // ---------- Loadouts ----------
@@ -1245,6 +1247,8 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
 // Loads a scene and boots its game once it is there: [RuntimeInitializeOnLoadMethod] runs only for the first scene of a session.
 public static class SceneSwitch
 {
+    public static bool Loading { get; private set; }
+
     public static void Load(string scene, Action boot, string title = null, string line = null)
     {
         LoadingScreen screen = title != null ? LoadingScreen.Show(title, line) : null;
@@ -1252,6 +1256,8 @@ public static class SceneSwitch
         {
             if (s.name != scene) return;
             SceneManager.sceneLoaded -= Loaded;
+            Loading = false;
+            MainThreadWatchdog.Mark($"scene {scene} loaded, booting");
             try
             {
                 boot();
@@ -1259,9 +1265,57 @@ public static class SceneSwitch
             finally
             {
                 if (screen) screen.MarkBooted();
+                if (scene != ArenaBootstrap.SceneName) MainThreadWatchdog.Disarm(); // only the arena beats every frame
             }
         }
         SceneManager.sceneLoaded += Loaded;
+        Loading = true;
+        MainThreadWatchdog.Arm($"scene {scene} requested (old scene still up)");
         SceneManager.LoadScene(scene);
+    }
+}
+
+// FALLOS 25: Unity hung with an idle CPU around loading outing maps (after the 1st, before the 3rd, after the 6th). A
+// background thread logs when the arena's main thread has been silent for long, with the last step it passed. No line at
+// all during a hang means the whole runtime froze (GC, driver), not a loop of ours. Batch runs and built players only:
+// a paused editor would trip it.
+public static class MainThreadWatchdog
+{
+    public const float StallWarnSeconds = 30f; // a forest map boots in under 5 s
+    const int CheckEveryMs = 5000;
+
+    static readonly System.Diagnostics.Stopwatch clock = System.Diagnostics.Stopwatch.StartNew();
+    static long lastBeatMs;
+    static volatile string step = "";
+    static volatile bool armed;
+    static System.Threading.Thread thread;
+
+    // Main thread only (reads Application).
+    public static void Arm(string where)
+    {
+        if (Application.isEditor && !Application.isBatchMode) return;
+        Mark(where);
+        armed = true;
+        if (thread != null) return;
+        thread = new System.Threading.Thread(Watch) { IsBackground = true, Name = "MainThreadWatchdog" };
+        thread.Start();
+    }
+
+    public static void Disarm() => armed = false;
+    public static void Mark(string where) { step = where; Beat(); }
+    public static void Beat() => System.Threading.Interlocked.Exchange(ref lastBeatMs, clock.ElapsedMilliseconds);
+
+    static void Watch()
+    {
+        long warnedFor = -1;
+        while (true)
+        {
+            System.Threading.Thread.Sleep(CheckEveryMs);
+            long beat = System.Threading.Interlocked.Read(ref lastBeatMs);
+            float silent = (clock.ElapsedMilliseconds - beat) / 1000f;
+            if (!armed || silent < StallWarnSeconds || beat == warnedFor) continue;
+            warnedFor = beat; // once per stall
+            Debug.LogWarning($"[watchdog] main thread silent for {silent:0} s; last step: {step}");
+        }
     }
 }

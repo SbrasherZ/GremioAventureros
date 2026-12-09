@@ -10,7 +10,7 @@ public partial class GuildBootstrap
     const float MainMenuLeftMargin = 72f;
     const float MainMenuTopMargin = 80f;
     const float MainMenuColumnWidth = 340f;
-    const float MainMenuColumnHeight = 420f;
+    const float MainMenuColumnHeight = 470f; // eight rows of buttons and the window padding: 420 cut the «Servidores» row
     const float MainMenuButtonHeight = 44f;
     const float MainMenuButtonGap = 6f;
     const float MainMenuSubTopGap = 28f;
@@ -184,15 +184,18 @@ public partial class GuildBootstrap
         string accentHex = ColorUtility.ToHtmlStringRGB(UiTheme.AccentColor);
         int titlePx = Mathf.RoundToInt(MainMenuTitleSize * s);
 
-        var titleContent = new GUIContent($"<size={titlePx}><b><color=#{accentHex}>Gremio de Aventureros</color></b></size>");
+        var titleContent = new GUIContent($"<size={titlePx}><b><color=#{accentHex}>GuildMaster Respawn</color></b></size>");
         float titleW = Mathf.Min(Screen.width - left - MainMenuEdgeMargin, Mathf.Ceil(UiTheme.WindowTitle.CalcSize(titleContent).x) + 12f);
         float titleH = Mathf.Ceil(UiTheme.WindowTitle.CalcHeight(titleContent, titleW)) + 4f;
         GUI.Label(new Rect(left, top, titleW, titleH), titleContent, UiTheme.WindowTitle);
 
         float subY = top + titleH + Mathf.Round(MainMenuSubtitleGap * s);
-        var subContent = new GUIContent("Simulador de gremio isekai");
-        float subH = Mathf.Ceil(UiTheme.WindowSmall.CalcSize(subContent).y) + 2f;
-        GUI.Label(new Rect(left, subY, titleW, subH), subContent, UiTheme.WindowSmall);
+        // the long light-novel-style subtitle under the big title (author, 2026-12-09)
+        var subContent = new GUIContent("Morí y reencarné en otro mundo como el líder de un gremio de aventureros");
+        var subSize = UiTheme.WindowSmall.CalcSize(subContent);
+        float subW = Mathf.Min(Screen.width - left - MainMenuEdgeMargin, Mathf.Ceil(subSize.x) + 4f);
+        float subH = Mathf.Ceil(UiTheme.WindowSmall.CalcHeight(subContent, subW)) + 2f;
+        GUI.Label(new Rect(left, subY, subW, subH), subContent, UiTheme.WindowSmall);
 
         float colW = Mathf.Min(Mathf.Round(MainMenuColumnWidth * s), Screen.width - left - MainMenuEdgeMargin);
         float colH = Mathf.Min(Mathf.Round(MainMenuColumnHeight * s), Screen.height - subY - subH - MainMenuSubPad);
