@@ -39,7 +39,9 @@ public class ErrandBoardFlowTests : GuildSceneFixture
             var candidate = guild.Job(Rank.F, "Encargo de prueba", night: false, rng: new System.Random(seed));
             if (ErrandBoardTuning.IsPlayableErrand(candidate) && !candidate.Night
                 && candidate.Errand.Hours >= 1 && candidate.Errand.Hours <= 6
-                && candidate.Errand.Goals != null && candidate.Errand.Goals.Count > 0)
+                && candidate.Errand.Goals != null && candidate.Errand.Goals.Count > 0
+                // Only goals that TakeAllForestPickupsForTest + KillAllForestEnemiesForTest can finish (no repair/herd/free sites).
+                && candidate.Errand.Goals.All(g => g.Kind is ErrandGoalKind.Clear or ErrandGoalKind.Bring))
             {
                 candidate.PostedDay = guild.Day;
                 guild.Board.Add(candidate);
@@ -193,8 +195,9 @@ public class ErrandBoardFlowTests : GuildSceneFixture
 
         var returnedCompanion = Game.Guild.Adventurers.Find(a => a.Name == companionName);
         Assert.IsNotNull(returnedCompanion);
-        Assert.AreEqual(companionCopperBefore + expectedReward, returnedCompanion.Copper,
-            "sole companion receives the full errand pay");
+        // Decision 2026-12-07: the Boss in person takes one wage share like a member (companion first, Boss last).
+        Assert.AreEqual(companionCopperBefore + OutingRules.SplitCopper(expectedReward, 2)[0], returnedCompanion.Copper,
+            "companion and Boss split the errand pay");
         Assert.Greater(Game.Guild.Copper, guildCopperBefore, "guild collects commission from completed errand");
         Assert.IsFalse(
             Game.Guild.Board.Any(m => m.Errand != null && m.Errand.Seed == expectedSeed && m.Errand.TemplateId == expectedTemplateId),

@@ -147,7 +147,7 @@ public sealed partial class ArenaBootstrap
                 break;
         }
         string text = FormatLootContents(n);
-        Floating(at + Vector3.up * 0.8f, text, ForestGameTuning.PickupBarColor);
+        Floating(at + Vector3.up * 0.8f, text, ForestGameTuning.PickupFloaterColor);
         string verb = n.Kind == LootNodeKind.Chest ? "Cofre" : n.Kind == LootNodeKind.Crate ? "Caja rota" : n.Kind == LootNodeKind.Barrel ? "Barril roto" : "Recogido";
         Note($"{verb}: {text}");
         return true;

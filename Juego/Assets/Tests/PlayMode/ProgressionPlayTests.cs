@@ -24,7 +24,7 @@ public class ProgressionPlayTests : GuildSceneFixture
         var guild = Game.Guild;
         Call("CollectBossExperience", BossXp.ToNextLevel(2), true);
         Assert.AreEqual((3, 1), (guild.PlayerStats.Level, guild.PendingSkillChoices));
-        Assert.IsTrue(Log.Any(l => l.Contains("Tenés una habilidad nueva para elegir")), string.Join("\n", Log));
+        Assert.IsTrue(Log.Any(l => l.Contains("Tienes una habilidad nueva para elegir")), string.Join("\n", Log));
         Assert.IsTrue(Log.Any(l => l.Contains("1 de pasiva")));
         Assert.IsTrue((bool)typeof(GuildBootstrap).GetMethod("ChoosePlayerSkill", Any).Invoke(Game, new object[] { "arcane_orb" }));
         var saved = SaveFormat.Restore(SaveFormat.Read(Saves.Json));

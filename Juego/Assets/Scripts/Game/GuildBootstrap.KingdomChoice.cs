@@ -143,7 +143,7 @@ public partial class GuildBootstrap
         float crestSide = KingdomCrestSize * s, headX = r.x + crestSide + 14f * s, headW = r.xMax - headX;
         if (draftCrest != null && Event.current.type == EventType.Repaint)
             GUI.DrawTexture(new Rect(r.x, r.y, crestSide, crestSide), CrestArt.Shield(draftCrest, KingdomCrestPixels), ScaleMode.ScaleToFit);
-        UiTheme.FitLabel(new Rect(headX, r.y, headW, 28f * s), "[ Fundación del gremio ] Elegí nombre, escudo y reino", UiTheme.WindowTitle);
+        UiTheme.FitLabel(new Rect(headX, r.y, headW, 28f * s), "[ Fundación del gremio ] Elige nombre, escudo y reino", UiTheme.WindowTitle);
         UiTheme.FitLabel(new Rect(headX, r.y + 30f * s, headW, 22f * s),
             "Tu gremio nacerá en el reino que elijas y seguirá sus leyes, impuestos y ventajas.", classSmallStyle);
 
@@ -236,7 +236,7 @@ public partial class GuildBootstrap
             string modeText = draftHardcore
                 ? "Hardcore: quien caiga en combate puede morir para siempre."
                 : "Normal: nadie muere para siempre.";
-            string hintText = hasGuildName ? $"{modeText} El modo no se puede cambiar." : "Escribí un nombre para el gremio";
+            string hintText = hasGuildName ? $"{modeText} El modo no se puede cambiar." : "Escribe un nombre para el gremio";
             UiTheme.FitLabel(new Rect(hintX, footerY, hintW, footerH), hintText, classSmallStyle);
         }
 

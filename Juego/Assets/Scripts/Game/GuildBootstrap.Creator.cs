@@ -979,7 +979,7 @@ public partial class GuildBootstrap
 
     void DrawCreatorPreviewNotice(float s, float margin, float bottomH)
     {
-        var content = new GUIContent("Arrastrá para girar · rueda para acercar · Ctrl+Z deshace");
+        var content = new GUIContent("Arrastra para girar · rueda para acercar · Ctrl+Z deshace");
         Vector2 size = UiTheme.WindowSmall.CalcSize(content);
         float w = Mathf.Max(Mathf.Ceil(size.x) + UiTheme.Window.padding.horizontal + 8f, Mathf.Round(CreatorPreviewNoticeWidth * s));
         float h = Mathf.Max(Mathf.Ceil(size.y) + UiTheme.Window.padding.vertical + 2f, Mathf.Round(CreatorPreviewNoticeHeight * s));

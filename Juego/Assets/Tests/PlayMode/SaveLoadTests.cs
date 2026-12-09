@@ -19,8 +19,11 @@ public class SaveLoadTests : GuildSceneFixture
         yield return Press(Key.B);
         yield return Click();
         PutBossAt(new Vector3(3.8f, 1.1f, -3.1f));
-        yield return Look(new Vector2(-900, 0));
-        for (int i = 0; i < 6; i++) yield return Scroll(-120);
+        // To the right (+x): on the left the guild mailbox (2026-12-06) stands at x 2.4-2.8 and blocks the barrel.
+        yield return Look(new Vector2(900, 0));
+        // The wheel only steps inside the current tab (build menu tabs, 2026-12-02): X opens "Adentro" on the Chair, two notches reach the Barrel.
+        yield return Press(Key.X);
+        for (int i = 0; i < 2; i++) yield return Scroll(-120);
         yield return Click();
         yield return Press(Key.B);
         Assert.AreEqual(1, Game.Guild.BuiltCount(Building.Table), "the click did not build a Table");
@@ -42,6 +45,9 @@ public class SaveLoadTests : GuildSceneFixture
         var awayBefore = Npcs().Where(n => n.Mission != null)
             .ToDictionary(n => n.Data.Name, n => (mission: n.Mission.Name, wait: n.RemainingMissionSeconds));
         int expectedBoard = guild.Board.Count + guild.Reserved.Count;
+        // Paced arrivals (2026-12-03): past the first 10, one every Guild.HoursPerSummon, so the Table's 2 places may still be empty.
+        int peopleBefore = guild.Adventurers.Count;
+        Assert.GreaterOrEqual(peopleBefore, Guild.StartPopulation);
         string before = Snapshot(guild);
         Game.Save();
         var placements = Placements(Saves.Json);
@@ -54,8 +60,8 @@ public class SaveLoadTests : GuildSceneFixture
         Assert.AreEqual(before, Snapshot(Game.Guild));
         Assert.AreEqual(expectedBoard, Game.Guild.Board.Count, "missions in flight must stay off the board; reserved papers return on load");
         var npcs = Npcs();
-        Assert.AreEqual(12, npcs.Length, "duplicate or missing adventurers"); // start population is 10 now: 10 + 2 per table
-        Assert.AreEqual(12, npcs.Select(n => n.Data.Name).Distinct().Count());
+        Assert.AreEqual(peopleBefore, npcs.Length, "duplicate or missing adventurers");
+        Assert.AreEqual(peopleBefore, npcs.Select(n => n.Data.Name).Distinct().Count());
         // Away adventurers start OnMission (hidden, !InTown) with their remaining wait; others start idle (or ToHome at bedtime).
         foreach (var n in npcs)
         {

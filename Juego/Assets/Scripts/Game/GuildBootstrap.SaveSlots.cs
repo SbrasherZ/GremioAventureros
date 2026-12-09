@@ -158,7 +158,7 @@ public partial class GuildBootstrap
         UseSaveSlot(slot);
         Time.timeScale = 1f;
         Paused = false;
-        SceneSwitch.Load(ArenaBootstrap.GuildScene, BootAll, "Gremio de Aventureros", "Cargando partida…");
+        SceneSwitch.Load(ArenaBootstrap.GuildScene, BootAll, "GuildMaster Respawn", "Cargando partida…");
     }
 
     // At the top of NewGame: the game being left is saved where it was, and the new one takes the chosen slot.

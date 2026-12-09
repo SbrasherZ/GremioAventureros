@@ -463,14 +463,14 @@ public partial class GuildBootstrap
         for (int i = 0; i < outingPicked.Count; i++)
             outingPicked[i].StartEscort(i);
         CloseOutingPanel();
-        Log($"Misión lista: {outingMission.Name} · salí por el portón");
+        Log($"Misión lista: {outingMission.Name} · sal por el portón");
     }
 
     void StartPreparedOuting()
     {
         var outing = PreparedOuting;
         if (outing == null) return;
-        if (guild.ClassPending) { ShowFloatingNote("Primero verificá tu clase en el Cristal de vocación"); return; }
+        if (guild.ClassPending) { ShowFloatingNote("Primero verifica tu clase en el Cristal de vocación"); return; }
         CloseCounterModeImmediate();
         var mission = outing.Mission;
         var partyMembers = outing.Party ?? Array.Empty<Adventurer>();
@@ -480,7 +480,7 @@ public partial class GuildBootstrap
             PreparedOuting = null;
             ReturnMissionToBoard(mission);
             ShowFloatingNote(AdventurerMode
-                ? "La misión preparada ya no está disponible; tomá otra del tablón"
+                ? "La misión preparada ya no está disponible; toma otra del tablón"
                 : "La misión preparada ya no está disponible; elegí otra (tecla O)");
             return;
         }
@@ -496,7 +496,7 @@ public partial class GuildBootstrap
                 PreparedOuting = null;
                 ReturnMissionToBoard(mission);
                 ShowFloatingNote(AdventurerMode
-                    ? "Los aventureros elegidos ya no están listos; armá otro grupo desde el tablón"
+                    ? "Los aventureros elegidos ya no están listos; arma otro grupo desde el tablón"
                     : "Los aventureros elegidos ya no están listos; elegí otra vez (tecla O)");
                 return;
             }
@@ -548,7 +548,7 @@ public partial class GuildBootstrap
         int levels = guild.GainPlayerExperience(amount);
         string label = AdventurerMode ? $"Experiencia de {guild.PlayerAdventurer.ShownName}" : "Experiencia del Jefe";
         Log($"{label}: +{amount}" + (levels > 0 ? $" · ¡sube a nivel {guild.PlayerStats.Level}! ({levels * StatTuning.PointsPerLevel} puntos por repartir en Atributos y {levels} de pasiva en Habilidades)" : ""));
-        if (levels > 0 && guild.PendingSkillChoices > 0) ShowFloatingNote("Tenés una habilidad nueva para elegir: Tab, pestaña Habilidades");
+        if (levels > 0 && guild.PendingSkillChoices > 0) ShowFloatingNote("Tienes una habilidad nueva para elegir: Tab, pestaña Habilidades");
         if (save) Save();
     }
 
@@ -1040,7 +1040,7 @@ public partial class GuildBootstrap
             returnHaulLines.Add($"Mochila llena, {to}: {joined}");
         }
         if (carried.ResourcesToBackpack.Count == 0 && carried.ResourcesToStorage.Count == 0)
-            returnHaulLines.Add(ret.GroupFell ? "Ninguno (el grupo cayó y se perdió lo recogido)." : "Ninguno.");
+            returnHaulLines.Add(ret.GroupFell ? "No trajiste nada: el grupo cayó y se perdió lo recogido." : "No trajiste nada.");
         if (lootCopper > 0 && (survivors.Count > 0 || bossAlone))
         {
             string to = bossAlone ? "a tu bolsa" : "repartido en el grupo";
@@ -1079,6 +1079,7 @@ public partial class GuildBootstrap
 
     void OpenReturnSummary()
     {
+        if (returnCompanionLines.Count == 0) returnCompanionLines.Add("Fuiste solo.");
         var parts = new List<string> { returnTitle };
         parts.AddRange(returnGoalLines);
         parts.AddRange(returnCompanionLines);
@@ -1090,6 +1091,7 @@ public partial class GuildBootstrap
         }
         ReturnSummaryText = string.Join("\n", parts);
         ReturnSummaryOpen = true;
+        returnSummaryOpenedAt = Time.unscaledTime;
         Cursor.lockState = CursorLockMode.None;
     }
 
@@ -1116,6 +1118,7 @@ public partial class GuildBootstrap
     bool ReturnSummaryPanelOpen(Keyboard keyboard)
     {
         if (!ReturnSummaryOpen) return false;
+        if (Time.unscaledTime - returnSummaryOpenedAt < ReturnSummaryCloseGraceSeconds) return true; // a key held over from the trip must not close it
         if (keyboard.enterKey.wasPressedThisFrame || keyboard.numpadEnterKey.wasPressedThisFrame || keyboard.eKey.wasPressedThisFrame)
         {
             CloseReturnSummary();
@@ -1124,6 +1127,8 @@ public partial class GuildBootstrap
         return true;
     }
 
+    const float ReturnSummaryCloseGraceSeconds = 0.4f;
+    float returnSummaryOpenedAt = float.NegativeInfinity;
     const float ReturnSummaryBaseWidth = 560f, ReturnSummaryBaseHeight = 520f, ReturnSummaryButtonHeight = 34f;
     const float SummaryTitleBaseFont = 19f, SummarySectionBaseFont = 14f, CrownTitleBaseFont = 15f;
     GUIStyle summaryTitleStyle, summarySectionStyle, crownBlockStyle, crownTitleStyle;

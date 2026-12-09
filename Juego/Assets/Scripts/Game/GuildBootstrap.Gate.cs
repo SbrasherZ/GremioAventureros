@@ -199,7 +199,7 @@ public partial class GuildBootstrap
         string dungeonTitle = hasOuting ? PreparedOuting.Mission.Name : "Mazmorra";
         string dungeonDesc = hasOuting
             ? $"Rango {PreparedOuting.Mission.Rank} · {FormatPartyNames(PreparedOuting.Party)}"
-            : AdventurerMode ? "Tomá una mazmorra del tablón y armá tu grupo"
+            : AdventurerMode ? "Toma una mazmorra del tablón y arma tu grupo"
             : "Tu grupo no eligió misión (tecla O)";
         return new List<DestinationEntry>
         {
@@ -452,6 +452,10 @@ public partial class GuildBootstrap
             GUI.enabled = prevEnabled;
             GUILayout.Space(6f);
         }
+        GUILayout.Space(Mathf.Round(8f * s));
+        GUILayout.Label(dungeon.Available
+            ? "Por ahora esta es la única salida abierta; los demás destinos se irán abriendo."
+            : "No hay ninguna salida abierta: toma un encargo en el mostrador para poder partir.", mapMutedStyle);
         GUILayout.EndScrollView();
 
         GUILayout.Space(Mathf.Round(6f * s));

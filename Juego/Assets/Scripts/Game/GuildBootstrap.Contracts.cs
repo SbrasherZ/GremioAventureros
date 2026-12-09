@@ -50,7 +50,7 @@ public partial class GuildBootstrap
             outingMission = mission;
             outingPicked.Clear();
             ConfirmOuting();
-            ShowFloatingNote($"Tomaste «{mission.Name}»: salí por el portón, o antes sumá hasta {OutingTuning.PartySize} hablando con ellos");
+            ShowFloatingNote($"Tomaste «{mission.Name}»: sal por el portón, o antes suma hasta {OutingTuning.PartySize} hablando con ellos");
             return true;
         }
         OpenOutingPanel();
@@ -244,8 +244,8 @@ public partial class GuildBootstrap
         GUILayout.Space(Mathf.Round(4f * s));
         int tearCost = Mathf.Abs(Guild.TornContractReputation);
         if (!showKingdomSheet)
-        GUILayout.Label(AdventurerMode ? "Tomar una mazmorra o encargo de bosque: después armá tu grupo y hacé la fila del mostrador"
-            : $"Tomar: salís solo o con compañía · Romper un papel cuesta {tearCost} de reputación", contractsHintStyle);
+        GUILayout.Label(AdventurerMode ? "Tomar una mazmorra o encargo de bosque: después arma tu grupo y haz la fila del mostrador"
+            : $"Tomar: sales solo o con compañía · Romper un papel cuesta {tearCost} de reputación", contractsHintStyle);
         GUILayout.Space(Mathf.Round(6f * s));
         GUILayout.BeginHorizontal();
         DrawNoteCloseKeyHint();

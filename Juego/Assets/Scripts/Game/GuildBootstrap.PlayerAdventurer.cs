@@ -98,9 +98,9 @@ public partial class GuildBootstrap
 
     static string NoBossLine(NoBossVerdict v, Mission m, int required) => v.Reason switch
     {
-        ReceptionReason.PartyTooSmall => $"Para «{m.Name}» hacen falta {System.Math.Max(m.MinParty, required)}. Andá a buscar compañeros.",
-        ReceptionReason.BelowRank => $"{v.Below?.ShownName ?? "Alguien"} no tiene el rango para «{m.Name}». Andá con alguien más.",
-        _ => "Eso se ve demasiado peligroso para ustedes. Andá con alguien más o elegí otro contrato.",
+        ReceptionReason.PartyTooSmall => $"Para «{m.Name}» hacen falta {System.Math.Max(m.MinParty, required)}. Ve a buscar compañeros.",
+        ReceptionReason.BelowRank => $"{v.Below?.ShownName ?? "Alguien"} no tiene el rango para «{m.Name}». Ve con alguien más.",
+        _ => "Eso se ve demasiado peligroso para ustedes. Ve con alguien más o elegí otro contrato.",
     };
 
     // The request finished processing and nobody is at the counter: she approves it under her policy or turns it down and says why.
@@ -139,19 +139,19 @@ public partial class GuildBootstrap
         if (m == null) return "Ese contrato ya no está";
         bool playableErrand = ErrandBoardTuning.IsPlayableErrand(m);
         if ((!m.IsDungeon || m.IsAscension) && !playableErrand)
-            return "Solo podés tomar mazmorras o encargos de bosque de rango F";
+            return "Solo puedes tomar mazmorras o encargos de bosque de rango F";
         if (party.Count > 0)
         {
             if (party[0] == me) return "Ya estás armando un grupo";
-            return party.Contains(me) ? $"Ya estás en el grupo de {party[0].Data.ShownName}" : "Se está armando otro grupo: esperá a que cierre";
+            return party.Contains(me) ? $"Ya estás en el grupo de {party[0].Data.ShownName}" : "Se está armando otro grupo: espera a que cierre";
         }
         if (counterRequests.Exists(r => r.Party.Contains(me)))
         {
             var other = counterRequests.Find(r => r.Party.Contains(me)).Party[0];
             return other == me ? "Tu pedido ya está en el mostrador" : $"Ya estás en el grupo de {other.Data.ShownName}";
         }
-        if (PreparedOuting != null || Outing.Current != null) return "Ya tenés una salida preparada";
-        if (me.Data.ClassPending) return "Primero verificá tu clase en el Cristal de vocación";
+        if (PreparedOuting != null || Outing.Current != null) return "Ya tienes una salida preparada";
+        if (me.Data.ClassPending) return "Primero verifica tu clase en el Cristal de vocación";
         if (!guild.CanAccept(me.Data, m)) return "Tu rango no alcanza para ese contrato";
         if (!guild.Available(m) || !IsMissionTimeOpen(m)) return "Ese contrato no está disponible ahora";
         return null;
@@ -167,8 +167,8 @@ public partial class GuildBootstrap
         JoinParty(me, m, PlayerPartySize);
         partyRequiresFull = true;
         ShowFloatingNote(playableErrand
-            ? $"Tomaste «{m.Name}». Podés salir solo o invitar hasta {PlayerPartySize - 1} aventureros con R; después andá a la plaza"
-            : $"Tomaste «{m.Name}». Invitá a {PlayerPartySize - 1} aventureros con R (mirándolos), después andá a la plaza");
+            ? $"Tomaste «{m.Name}». Puedes salir solo o invitar hasta {PlayerPartySize - 1} aventureros con R; después ve a la plaza"
+            : $"Tomaste «{m.Name}». Invita a {PlayerPartySize - 1} aventureros con R (mirándolos), después ve a la plaza");
     }
 
     // The stage the player is in, as a hint for the HUD; null when there is nothing to do.
@@ -176,7 +176,7 @@ public partial class GuildBootstrap
     {
         var me = playerAvatar;
         if (!me) return null;
-        if (PreparedOuting != null && PreparedOuting.Party != null) return $"Misión lista: {PreparedOuting.Mission.Name} · salí por el portón";
+        if (PreparedOuting != null && PreparedOuting.Party != null) return $"Misión lista: {PreparedOuting.Mission.Name} · sal por el portón";
         if (party.Count > 0 && party[0] == me)
         {
             float to = (partySquareCenter - PlayerPosition).magnitude;
@@ -184,10 +184,10 @@ public partial class GuildBootstrap
             return partyStage switch
             {
                 PartyFormStage.Recruiting => isErrand
-                    ? $"Tu grupo ({party.Count}/{partyTarget}) para «{partyMission.Name}»: invitá con R o andá a la plaza ({to:0} m)"
-                    : $"Tu grupo ({party.Count}/{partyTarget}) para «{partyMission.Name}»: invitá con R a quien mires",
-                PartyFormStage.WalkingToSquare => $"Reuní al grupo en la plaza ({to:0} m)",
-                PartyFormStage.WalkingToCounter or PartyFormStage.AtCounter => "Hacé la fila del mostrador",
+                    ? $"Tu grupo ({party.Count}/{partyTarget}) para «{partyMission.Name}»: invita con R o ve a la plaza ({to:0} m)"
+                    : $"Tu grupo ({party.Count}/{partyTarget}) para «{partyMission.Name}»: invita con R a quien mires",
+                PartyFormStage.WalkingToSquare => $"Reúne al grupo en la plaza ({to:0} m)",
+                PartyFormStage.WalkingToCounter or PartyFormStage.AtCounter => "Haz la fila del mostrador",
                 _ => null,
             };
         }
@@ -208,7 +208,7 @@ public partial class GuildBootstrap
         if (req != null)
             return req.State == CounterRequestState.Processing ? "La recepcionista está viendo tu pedido…"
                 : me.AtCounterSpot ? $"En la fila del mostrador · te vas en {PatienceLeft(req):0} s"
-                : $"Volvé a tu puesto de la fila ({Vector3.Distance(PlayerPosition, me.CounterDestination):0} m)";
+                : $"Vuelve a tu puesto de la fila ({Vector3.Distance(PlayerPosition, me.CounterDestination):0} m)";
         return null;
     }
 
@@ -221,7 +221,7 @@ public partial class GuildBootstrap
         InviteRefusal.Friction => RecruitFrictionLine,
         InviteRefusal.Disliked => "Contigo no voy, Jefe.",
         InviteRefusal.Hungry => "Tengo hambre: primero como algo.",
-        InviteRefusal.Redundant => "Ya hay otros de lo mío en el grupo, llevá a alguien distinto.",
+        InviteRefusal.Redundant => "Ya hay otros de lo mío en el grupo, lleva a alguien distinto.",
         InviteRefusal.Full => "El grupo ya está completo, ¿no?",
         _ => RecruitAcceptLine,
     };
@@ -255,7 +255,7 @@ public partial class GuildBootstrap
         }
         if (!me || party.Count == 0 || party[0] != me)
         {
-            ShowFloatingNote("Primero tomá un contrato del tablón para armar tu grupo");
+            ShowFloatingNote("Primero toma un contrato del tablón para armar tu grupo");
             return;
         }
         if (partyStage != PartyFormStage.Recruiting) { ShowFloatingNote("Tu grupo ya salió a la plaza"); return; }
@@ -299,7 +299,7 @@ public partial class GuildBootstrap
             outingMission = mission;
         outingPicked.RemoveAll(n => !n || n.Current is not (State.Idle or State.Chatting) || !OutingRules.CanJoin(n.Data, mission, guild));
         if (outingPicked.Contains(npc)) return;
-        if (outingPicked.Count >= OutingTuning.PartySize) { ShowFloatingNote("Tu grupo ya está completo: salí por el portón"); return; }
+        if (outingPicked.Count >= OutingTuning.PartySize) { ShowFloatingNote("Tu grupo ya está completo: sal por el portón"); return; }
         var block = OutingRules.BlockReason(npc.Data, mission, guild);
         if (block == OutingBlock.Viewer || block == OutingBlock.UnskilledClass)
         {
@@ -335,7 +335,7 @@ public partial class GuildBootstrap
         var members = PreparedOuting.Party ?? System.Array.Empty<Adventurer>();
         if (!ErrandBoardTuning.IsPlayableErrand(mission) || members.Length >= OutingTuning.PartySize)
         {
-            ShowFloatingNote("Ya tenés una salida preparada: salí por el portón o cancelala con O");
+            ShowFloatingNote("Ya tienes una salida preparada: sal por el portón o cancélala con O");
             return;
         }
         if (IsPreparedForOuting(npc.Data)) return;
@@ -414,7 +414,7 @@ public partial class GuildBootstrap
         playerInviteCount++;
         chasingRecruit = null;
         leader.ApproachForRecruit(null);
-        ShowBubble(leader, $"Me falta gente para «{partyMission.Name}». ¿Venís?", InviteBubbleSeconds);
+        ShowBubble(leader, $"Me falta gente para «{partyMission.Name}». ¿Vienes?", InviteBubbleSeconds);
         Log($"{leader.Data.ShownName} invita a {playerAvatar.Data.ShownName} a «{partyMission.Name}»", actor: leader.Data);
     }
 
@@ -450,7 +450,7 @@ public partial class GuildBootstrap
         partySince = Time.time;
         JoinParty(me, partyMission);
         Log($"{me.Data.ShownName} se suma al grupo de {leader.Data.ShownName} para «{partyMission.Name}»", actor: me.Data);
-        ShowFloatingNote($"Te sumaste al grupo de {leader.Data.ShownName}. Seguí con lo tuyo: {leader.Data.ShownName} pide el permiso");
+        ShowFloatingNote($"Te sumaste al grupo de {leader.Data.ShownName}. Sigue con lo tuyo: {leader.Data.ShownName} pide el permiso");
     }
 
     // F and X answer the box; it is only reached when no menu or panel took the frame, and never in build mode.
@@ -512,6 +512,6 @@ public partial class GuildBootstrap
         string groupSuffix = companions.Count == 0
             ? ""
             : $" con {FormatPartyNames(companionData)}";
-        ShowFloatingNote($"Aprobado: «{mission.Name}» · salí por el portón{groupSuffix}");
+        ShowFloatingNote($"Aprobado: «{mission.Name}» · sal por el portón{groupSuffix}");
     }
 }

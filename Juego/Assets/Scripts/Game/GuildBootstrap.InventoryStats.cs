@@ -60,7 +60,7 @@ public partial class GuildBootstrap
         int need = atCap ? 0 : BossXp.ToNextLevel(stats.Level);
         float share = atCap ? 1f : (need > 0 ? Mathf.Clamp01((float)guild.PlayerExperience / need) : 1f);
         string label = atCap
-            ? $"Nivel {stats.Level} · " + (byRank ? $"ascendé a rango {me.Rank + 1} para seguir" : "máximo por ahora")
+            ? $"Nivel {stats.Level} · " + (byRank ? $"asciende a rango {me.Rank + 1} para seguir" : "máximo por ahora")
             : $"Nivel {stats.Level} · {guild.PlayerExperience} / {need} exp";
 
         DrawSolidRect(rect, XpBarTrackColor);

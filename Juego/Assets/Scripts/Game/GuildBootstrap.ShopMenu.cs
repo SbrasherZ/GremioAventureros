@@ -105,10 +105,10 @@ public partial class GuildBootstrap
         GUILayout.Label($"Tus monedas: {Currency.Format(guild.PlayerCopper)} · huecos libres en mochila: {guild.PlayerGear.FreeCells}/{BossGear.BackpackSize}", pauseHeadingStyle);
         if (!AdventurerMode)
         {
-            UiTheme.Note("Los productos van a tu mochila y los pagás vos; los recursos van al almacén y los paga la caja.", pauseBodyStyle);
+            UiTheme.Note("Los productos van a tu mochila y los pagas tú; los recursos van al almacén y los paga la caja.", pauseBodyStyle);
             GUILayout.Label($"Caja del gremio: {Currency.Format(guild.Copper)} · almacén del gremio: {guild.StockUnits}/{Guild.StockCapacity}", pauseHeadingStyle);
             if (guild.StockUnits >= Guild.StockCapacity)
-                GUILayout.Label("El almacén del gremio está lleno: vendé a la Corona (C en el mostrador) para poder comprar.", pauseBodyStyle);
+                GUILayout.Label("El almacén del gremio está lleno: vende a la Corona (C en el mostrador) para poder comprar.", pauseBodyStyle);
         }
         GUILayout.Space(Mathf.Round(8f * s));
 

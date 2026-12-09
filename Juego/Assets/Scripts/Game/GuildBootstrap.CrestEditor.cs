@@ -414,7 +414,7 @@ public partial class GuildBootstrap
         if (UiTheme.FitButton(new Rect(body.xMax - fetchW, y, fetchW, rowH), "Usar archivo", canUse ? UiTheme.Button : UiTheme.ButtonOff) && canUse)
             TakePicture(CrestImages.FromPath(crestImagePath));
         y += rowH + 4f * s;
-        UiTheme.FitLabel(new Rect(body.x, y, body.width, 22f * s), "Pegá la ruta del archivo, o copialo en la carpeta de escudos y elegilo acá.", classSmallStyle);
+        UiTheme.FitLabel(new Rect(body.x, y, body.width, 22f * s), "Pega la ruta del archivo, o cópialo en la carpeta de escudos y elígelo acá.", classSmallStyle);
         y += 28f * s;
         if (UiTheme.FitButton(new Rect(body.x, y, 190f * s, rowH), "Abrir la carpeta", UiTheme.Button)) OpenCrestFolder();
         if (UiTheme.FitButton(new Rect(body.x + 190f * s + gap, y, 150f * s, rowH), "Actualizar", UiTheme.Button)) crestDropped = CrestImages.Dropped();

@@ -22,6 +22,7 @@ public static class ForestGameTuning
     public const float FellInteractRange = 2.5f;
     public const float FellCancelMoveDistance = 0.35f;
     public const float FellFacingMinDot = 0.5f; // a tree is offered only within 60 degrees of where the player looks
+    public const float FellMaxLookDownY = -0.5f; // camera forward.y below this (about 30 degrees down) offers no tree
     public const float AxeSwingIntervalSeconds = 0.75f;
     public const float WolfSearchArriveRadius = 2.5f;
     public const float StartBannerSeconds = 4f;
@@ -66,6 +67,7 @@ public static class ForestGameTuning
 
     // HUD and result panel
     public static readonly Color PickupBarColor = new Color(0.32f, 0.72f, 0.38f);
+    public static readonly Color PickupFloaterColor = new Color(1f, 0.9f, 0.45f); // warm gold: the bar's green vanished on grass and pale ground
     public static readonly Color FellBarColor = new Color(0.74f, 0.52f, 0.26f);
     public static readonly Color ResultCompletedColor = new Color(0.28f, 0.84f, 0.46f);
     public static readonly Color ResultPartialColor = new Color(0.94f, 0.76f, 0.22f);
@@ -582,6 +584,7 @@ public static class ForestGameTuning
     public const float TentPoleSize = 0.12f;
     public const float TentDoorWidthRatio = 0.38f;
     public const float TentDoorHeightRatio = 0.72f;
+    public const float TentDoorEdgeMargin = 0.08f, TentDoorDepth = 0.03f; // metres under the gable slope; thin plate hugging the gable
 
     public const float LookoutInset = 0.20f;
     public const float LookoutDeckY = 2.55f;
@@ -4215,8 +4218,10 @@ public static class ForestVisuals
         AddGableTriangle(clothMb, ToWorld(-halfW, eaveH, halfD), ToWorld(halfW, eaveH, halfD),
             ToWorld(0f, ridgeH, halfD), forward, true, w, rise);
         float doorW = w * ForestGameTuning.TentDoorWidthRatio;
-        float doorH = ridgeH * ForestGameTuning.TentDoorHeightRatio;
-        AddBox(darkMb, ToWorld(0f, doorH * 0.5f, halfD + 0.02f), right, forward, Vector3.up, doorW, doorH, 0.08f, 0.5f);
+        // The opening must stay under the gable's slope at its edges, or its corners stick out of the canvas as a black plate.
+        float edgeRoof = eaveH + rise * (1f - doorW / w) - ForestGameTuning.TentDoorEdgeMargin;
+        float doorH = Mathf.Min(ridgeH * ForestGameTuning.TentDoorHeightRatio, edgeRoof);
+        AddBox(darkMb, ToWorld(0f, doorH * 0.5f, halfD + ForestGameTuning.TentDoorDepth * 0.5f), right, forward, Vector3.up, doorW, doorH, ForestGameTuning.TentDoorDepth, 0.5f);
 
         // Ridge pole and front/rear upright timber poles.
         float ps = ForestGameTuning.TentPoleSize;

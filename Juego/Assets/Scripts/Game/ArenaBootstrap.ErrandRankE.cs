@@ -7,7 +7,7 @@ using UnityEngine;
 public sealed partial class ArenaBootstrap
 {
     const int NestSpawnSearchCells = 6; // how far a brood spawn looks for a walkable cell, as the raid horn's reinforcements
-    const string BeastFleeLine = "¡La bestia huye herida! Seguí el rastro de sangre.";
+    const string BeastFleeLine = "¡La bestia huye herida! Sigue el rastro de sangre.";
     const string HornBlownLine = "¡Sonó el cuerno!";
     const string CargoBrokenLine = "¡Se rompió la carga!";
     const string CargoLateLine = "¡Se acabó el tiempo! La carga ya no sirve";
@@ -311,7 +311,7 @@ public sealed partial class ArenaBootstrap
         if (ForestRun == null || !ForestRun.DropCargo()) return;
         SetCargoDownVisual();
         siteNeedsRelease = true;
-        Note("Dejás la carga en el suelo");
+        Note("Dejas la carga en el suelo");
     }
 
     void SetCargoDownVisual()
@@ -352,7 +352,7 @@ public sealed partial class ArenaBootstrap
             case ErrandGoalKind.Cargo:
                 bool first = !ForestRun.CargoLifted;
                 if (!ForestRun.LiftCargo()) return false;
-                Note(first ? $"Levantaste la carga: tenés {FormatCargoClock(ForestRun.CargoSecondsLeft)} para llevarla" : "Levantaste la carga");
+                Note(first ? $"Levantaste la carga: tienes {FormatCargoClock(ForestRun.CargoSecondsLeft)} para llevarla" : "Levantaste la carga");
                 return true;
         }
         return false;

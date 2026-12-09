@@ -208,8 +208,8 @@ public partial class GuildBootstrap
 
     static readonly (string Title, string Body)[] TutorialPages =
     {
-        ("La recepción", "Los aventureros toman solos los encargos de uno. Para una mazmorra arman un grupo junto al mostrador y te piden permiso: acercate al mostrador y apretá E para leer la nota y aprobar o rechazar."),
-        ("El portón", "Al final de la calle está el portón del pueblo. Acercate y apretá E para abrirlo; con O salís en persona a una mazmorra con dos aventureros."),
+        ("La recepción", "Los aventureros toman solos los encargos de uno. Para una mazmorra arman un grupo junto al mostrador y te piden permiso: acércate al mostrador y aprieta E para leer la nota y aprobar o rechazar."),
+        ("El portón", "Al final de la calle está el portón del pueblo. Acércate y aprieta E para abrirlo; con O sales en persona a una mazmorra con dos aventureros."),
         ("El pueblo", "Los aventureros cobran, comen, compran parcelas y levantan casas y tiendas. Con I ves el poblado; el uso y el precio de las parcelas se fijan en tu oficina."),
     };
 
@@ -604,7 +604,7 @@ public partial class GuildBootstrap
         UiTheme.FitButton(customLabel, isCustom ? UiTheme.Button : UiTheme.ButtonOff, optH);
         GUI.enabled = true;
         GUILayout.EndHorizontal();
-        UiTheme.Note("«Personalizado» no se elige: se marca solo cuando cambiás un detalle de abajo", UiTheme.WindowText);
+        UiTheme.Note("«Personalizado» no se elige: se marca solo cuando cambias un detalle de abajo", UiTheme.WindowText);
 
         // --- Individual details ---
         GUILayout.Space(sectionGap);
@@ -910,7 +910,7 @@ public partial class GuildBootstrap
         GUI.enabled = true;
         GUILayout.EndHorizontal();
         if (!canConnect)
-            UiTheme.Note("No se puede conectar: escribí primero el canal", UiTheme.WindowText);
+            UiTheme.Note("No se puede conectar: escribe primero el canal", UiTheme.WindowText);
         if (!canDisconnect)
             UiTheme.Note("No se puede desconectar: no hay ningún chat conectado", UiTheme.WindowText);
 

@@ -699,9 +699,21 @@ public class ErrandVerbsOutingTests
     {
         Time.timeScale = timeScale;
         float end = Time.time + seconds;
-        while (Time.time < end && (until == null || !until())) yield return null;
+        float wallEnd = Time.unscaledTime + seconds / timeScale + WaitWallSlackSeconds; // a stopped game clock must not hang the run
+        while (Time.time < end && (until == null || !until()))
+        {
+            if (Time.unscaledTime > wallEnd)
+            {
+                Debug.LogWarning($"[wait] game clock stalled (timeScale {Time.timeScale}, {end - Time.time:0.0} s left); giving up");
+                break;
+            }
+            yield return null;
+        }
         Time.timeScale = 1f;
     }
+
+    // Slow batch frames are capped at maximumDeltaTime, so game time can lag the wall clock; this covers that, not a hang.
+    const float WaitWallSlackSeconds = 90f;
 
     [UnityTest]
     public IEnumerator NestOuting_BreedsWhilePlayerIsNearAndBurningStopsIt()

@@ -641,15 +641,17 @@ public partial class GuildBootstrap
         };
     }
 
+    // A full-screen or modal panel is open: the corner HUDs (inhabitants, viewers' feed, notices) stay hidden.
+    bool HudCoveredByPanel => showPause || showMainMenu || showCreator || showKingdomMenu
+        || showBossMenu || showStorageMenu || showInventoryMenu
+        || openShop != null || showContractsMenu
+        || showClassMenu || ReturnSummaryOpen || MapOpen || CounterModeActive;
+
     void DrawViewerNotice()
     {
         AdvanceViewerNotice();
         if (!(currentNotice is ViewerNotice notice)) return;
-        if (showPause || showMainMenu || showCreator || showKingdomMenu
-            || showBossMenu || showStorageMenu || showInventoryMenu
-            || openShop != null || showContractsMenu
-            || showClassMenu || ReturnSummaryOpen || MapOpen)
-            return;
+        if (HudCoveredByPanel) return;
 
         EnsureViewerNoticeStyle();
         float s = UiTheme.Scale;
@@ -753,7 +755,7 @@ public partial class GuildBootstrap
     void DrawTwitchReplyFeed()
     {
         // Only with a channel connected: offline the F2 test chat is the only one.
-        if (showPause || !(ChatSource is IChatLink link) || link.Status != TwitchStatus.Connected) return;
+        if (HudCoveredByPanel || !(ChatSource is IChatLink link) || link.Status != TwitchStatus.Connected) return;
         var replies = link.RecentReplies;
 
         EnsureTwitchFeedStyle();

@@ -10,12 +10,12 @@ public sealed partial class ArenaBootstrap
     const string SiteBarId = "player.site";
     const string DefendHpBarId = "forest.defend.hp";
     const string EscortHpBarId = "forest.escort.hp";
-    const string NeedRepairMaterialLine = "Necesitás un tronco de madera para reparar esta cerca";
-    const string AlertFreeLine = "En alerta: no podés liberar";
-    const string AlertRepairLine = "En alerta: no podés reparar";
-    const string AlertTrackLine = "En alerta: no podés examinar";
-    const string AlertDefendLine = "En alerta: no podés iniciar la defensa";
-    const string AlertInvestigateLine = "En alerta: no podés investigar";
+    const string NeedRepairMaterialLine = "Necesitas un tronco de madera para reparar esta cerca";
+    const string AlertFreeLine = "En alerta: no puedes liberar";
+    const string AlertRepairLine = "En alerta: no puedes reparar";
+    const string AlertTrackLine = "En alerta: no puedes examinar";
+    const string AlertDefendLine = "En alerta: no puedes iniciar la defensa";
+    const string AlertInvestigateLine = "En alerta: no puedes investigar";
     const string SheepLostLine = "¡Los lobos mataron una oveja!";
 
     public static void LoadOutingForTest(string title) => SceneSwitch.Load(SceneName, Boot, title, "Preparando el encargo…");
@@ -812,7 +812,7 @@ public sealed partial class ArenaBootstrap
         float innerW = panelW - pad * 2f;
 
         float titleH = Mathf.Ceil(UiTheme.WindowTitle.CalcHeight(new GUIContent("¿Quién fue?"), innerW));
-        float subH = Mathf.Ceil(UiTheme.WindowText.CalcHeight(new GUIContent("Elegí al culpable según las pistas:"), innerW));
+        float subH = Mathf.Ceil(UiTheme.WindowText.CalcHeight(new GUIContent("Elige al culpable según las pistas:"), innerW));
         float clueLinesH = 0f;
         for (int i = 0; i < investigateClueLog.Count; i++)
             clueLinesH += Mathf.Ceil(UiTheme.WindowSmall.CalcHeight(new GUIContent($"• {investigateClueLog[i]}"), innerW)) + 3f;
@@ -830,7 +830,7 @@ public sealed partial class ArenaBootstrap
         GUI.Label(new Rect(panelRect.x + pad, y, innerW, titleH), "¿Quién fue?", UiTheme.WindowTitle);
         y += titleH + gap * 0.5f;
 
-        GUI.Label(new Rect(panelRect.x + pad, y, innerW, subH), "Elegí al culpable según las pistas:", UiTheme.WindowText);
+        GUI.Label(new Rect(panelRect.x + pad, y, innerW, subH), "Elige al culpable según las pistas:", UiTheme.WindowText);
         y += subH + gap * 0.5f;
 
         GUI.color = new Color(UiTheme.TextColor.r, UiTheme.TextColor.g, UiTheme.TextColor.b, 0.88f);
@@ -915,13 +915,13 @@ public sealed partial class ArenaBootstrap
             return AlertLineForSite(site.Kind);
         return site.Kind switch
         {
-            ErrandGoalKind.Nest => "Mantené E para quemar el nido",
-            ErrandGoalKind.Raid => site.Order == ErrandRunTuning.RaidHornOrder ? "Mantené E para romper el cuerno" : "Mantené E para quemar los pertrechos",
-            ErrandGoalKind.Cargo => "Mantené E para levantar la carga",
+            ErrandGoalKind.Nest => "Mantén E para quemar el nido",
+            ErrandGoalKind.Raid => site.Order == ErrandRunTuning.RaidHornOrder ? "Mantén E para romper el cuerno" : "Mantén E para quemar los pertrechos",
+            ErrandGoalKind.Cargo => "Mantén E para levantar la carga",
             ErrandGoalKind.Free => "Mantén E para liberar",
             ErrandGoalKind.Repair => "Mantén E para reparar",
             ErrandGoalKind.Track => "Mantén E para examinar",
-            ErrandGoalKind.Defend => "Mantené E para empezar la defensa",
+            ErrandGoalKind.Defend => "Mantén E para empezar la defensa",
             ErrandGoalKind.Investigate => "Mantén E para examinar",
             _ => "",
         };

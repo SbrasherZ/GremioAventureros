@@ -1347,7 +1347,7 @@ public partial class GuildBootstrap
         {
             float felt = StatRules.FeltKg(guild.PlayerStats, carried.Weight);
             hoveredTextTip = $"Armadura {carried.ArmourKg:0.0} kg y armas {carried.Weight - carried.ArmourKg:0.0} kg"
-                + (felt < carried.Weight - 0.05f ? $"; con tu Fuerza lo sentís como {felt:0.0} kg" : "")
+                + (felt < carried.Weight - 0.05f ? $"; con tu Fuerza lo sientes como {felt:0.0} kg" : "")
                 + $"\nPaso rápido: {CombatRules.DodgeVigor(carried, felt):0.0} de resistencia, {CombatRules.DodgeDistance(carried, 0, felt):0.0} m"
                 + $"\nCorrer: {CombatRules.SprintVigor(felt):0.0} de resistencia por segundo, {CombatRules.GearSpeed(felt) * CombatRules.RunFactor(CombatTuning.PlayerBodyKg + felt) / CombatTuning.RunFactorAtBody * 100f:0} % de la velocidad sin equipo"
                 + $"\nPeso total contra los empujes: {CombatRules.PlayerKg(carried, CombatRules.BodyKg(guild.PlayerLook)):0} kg";
@@ -2365,7 +2365,7 @@ public partial class GuildBootstrap
         }
         if (guild.PlayerMainJobLevel(maybeJob.Value) > 0)
         {
-            ShowInventoryError($"Ya sabés {DisplayText.Of(maybeJob.Value)}");
+            ShowInventoryError($"Ya sabes {DisplayText.Of(maybeJob.Value)}");
             return;
         }
         if (guild.ReadJobBook(item.ResourceId, out var learned))

@@ -170,8 +170,8 @@ public partial class GuildBootstrap
         GUI.Box(box, GUIContent.none, UiTheme.Window);
         UiTheme.Corners(box);
         float x = box.x + pad, inner = w - pad * 2f;
-        UiTheme.FitLabel(new Rect(x, box.y + 6f * s, inner, 24f * s), "[ Tutorial ] Acabás de reencarnar y todavía no tenés clase.", classAccentStyle);
-        UiTheme.FitLabel(new Rect(x, box.y + 32f * s, inner, h - 38f * s), "Andá al Cristal de vocación, el que brilla junto al círculo, y apretá E para verificarla.", classTextStyle);
+        UiTheme.FitLabel(new Rect(x, box.y + 6f * s, inner, 24f * s), "[ Tutorial ] Acabas de reencarnar y todavía no tienes clase.", classAccentStyle);
+        UiTheme.FitLabel(new Rect(x, box.y + 32f * s, inner, h - 38f * s), "Ve al Cristal de vocación, el que brilla junto al círculo, y aprieta E para verificarla.", classTextStyle);
 
         var view = cam ? cam.GetComponent<Camera>() : null;
         if (!view || AtClassCrystal) return;
@@ -211,7 +211,7 @@ public partial class GuildBootstrap
     void DrawClassList(Rect r, float s)
     {
         float gap = 8f * s;
-        UiTheme.FitLabel(new Rect(r.x, r.y, r.width, 28f * s), "[ Cristal de vocación ] Elegí tu clase", UiTheme.WindowTitle);
+        UiTheme.FitLabel(new Rect(r.x, r.y, r.width, 28f * s), "[ Cristal de vocación ] Elige tu clase", UiTheme.WindowTitle);
         UiTheme.FitLabel(new Rect(r.x, r.y + 30f * s, r.width, 22f * s),
             "Es para toda la vida: más adelante solo vas a elegir una vía dentro de ella.", classSmallStyle);
         float top = r.y + 60f * s;
@@ -243,7 +243,7 @@ public partial class GuildBootstrap
         UiTheme.FitLabel(new Rect(x + gap, y + 26f * s, w - gap * 2f, 26f * s), $"1.º {StatList(first)}        2.º {StatList(second)}", classAccentStyle);
         y += advice.height + gap;
 
-        UiTheme.FitLabel(new Rect(x, y, w, 22f * s), "Habilidades: la 1.ª ya es tuya; en los niveles 3, 6 y 10 elegís una de las del medio; la Definitiva llega al 15", classSmallStyle);
+        UiTheme.FitLabel(new Rect(x, y, w, 22f * s), "Habilidades: la 1.ª ya es tuya; en los niveles 3, 6 y 10 eliges una de las del medio; la Definitiva llega al 15", classSmallStyle);
         y += 24f * s;
         float footer = 96f * s;
         var skills = DuelRules.Skills(classPick);
@@ -288,7 +288,7 @@ public partial class GuildBootstrap
         GUI.Label(new Rect(r.x, r.y + 30f * s, r.width, 48f * s), DisplayText.ClassAbout(guild.PlayerClass), classTextStyle); // two lines at full size
         var (first, second) = ClassGuide.Advice[(int)guild.PlayerClass];
         UiTheme.FitLabel(new Rect(r.x, r.y + 80f * s, r.width, 24f * s),
-            $"Recomendado: 1.º {StatList(first)} · 2.º {StatList(second)}. Es solo un consejo: repartí como quieras.", classTextStyle);
+            $"Recomendado: 1.º {StatList(first)} · 2.º {StatList(second)}. Es solo un consejo: reparte como quieras.", classTextStyle);
         UiTheme.FitLabel(new Rect(r.x, r.y + 108f * s, r.width, 26f * s), $"Quedan {stats.Unspent} puntos · máximo por estadística {stats.Cap}", classAccentStyle);
         float y = r.y + 140f * s, footer = 90f * s;
         float rowH = (r.yMax - footer - y) / StatBlock.Count;

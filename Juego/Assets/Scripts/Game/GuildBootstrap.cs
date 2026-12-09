@@ -701,6 +701,7 @@ public partial class GuildBootstrap : MonoBehaviour
     void Update()
     {
         if (inventoryHost) return; // the arena drives it (Tab, Esc)
+        if (territory) territory.HideFacts = building || HudCoveredByPanel;
         if (showMainMenu || showCreator || showKingdomMenu)
         {
             CloseHoloImmediate();
@@ -2403,8 +2404,8 @@ public partial class GuildBootstrap : MonoBehaviour
         if (building || !keyboard.eKey.wasPressedThisFrame || !AtWell) return;
         int filled = guild.FillCanteens(guild.PlayerAdventurer); // null: the Boss
         ShowFloatingNote(filled > 0 ? $"Llenaste {filled} {(filled == 1 ? "cantimplora" : "cantimploras")}"
-            : guild.PlayerCanteens() > 0 ? "No tenés cantimploras vacías."
-            : "No tenés cantimploras: se compran en el Mostrador de Tienda.");
+            : guild.PlayerCanteens() > 0 ? "No tienes cantimploras vacías."
+            : "No tienes cantimploras: se compran en el Mostrador de Tienda.");
     }
 
     // ---------- Bread trade and campfires ----------
@@ -2472,8 +2473,8 @@ public partial class GuildBootstrap : MonoBehaviour
 
     // Why the player cannot bake a loaf right now; null when they can.
     string CookBlocker() =>
-        guild.PlayerMainJobLevel(MainJob.Cook) <= 0 ? "Necesitás el Libro de Cocinero Principiante."
-        : guild.PlayerGear.CountResource(NeedsTuning.WheatId) < NeedsTuning.WheatPerBread ? $"Necesitás {NeedsTuning.WheatPerBread} fardos de trigo."
+        guild.PlayerMainJobLevel(MainJob.Cook) <= 0 ? "Necesitas el Libro de Cocinero Principiante."
+        : guild.PlayerGear.CountResource(NeedsTuning.WheatId) < NeedsTuning.WheatPerBread ? $"Necesitas {NeedsTuning.WheatPerBread} fardos de trigo."
         : guild.CanCook(guild.PlayerAdventurer) ? null : "Sin espacio en la mochila.";
 
     void CancelPlayerCooking()
@@ -2705,7 +2706,7 @@ public partial class GuildBootstrap : MonoBehaviour
         ApplyChatAndLogMilestone(a.Data, b.Data, tone, out string moment);
         if (moment == Guild.Couple)
         {
-            ShowBubble(a, "¿Querés salir a pasear conmigo?");
+            ShowBubble(a, "¿Quieres salir a pasear conmigo?");
             ShowBubble(b, "¡Sí!");
         }
     }
@@ -3156,7 +3157,7 @@ public partial class GuildBootstrap : MonoBehaviour
                 }
                 GUI.enabled = prevEnabled;
                 if (!canBuy)
-                    UiTheme.Note(guild.PlayerAdventurer.Copper < NeedsTuning.BreadPrice ? "No se puede comprar: no tenés cobre" : "No se puede comprar: no tenés espacio", body);
+                    UiTheme.Note(guild.PlayerAdventurer.Copper < NeedsTuning.BreadPrice ? "No se puede comprar: no tienes cobre" : "No se puede comprar: no tienes espacio", body);
                 GUILayout.Space(Mathf.Round(4f * s));
             }
         }
@@ -3359,7 +3360,7 @@ public partial class GuildBootstrap : MonoBehaviour
         else if (PreparedOuting != null)
         {
             GUI.contentColor = UiTheme.WarningColor;
-            DrawCenteredHudLine($"Misión lista: {PreparedOuting.Mission.Name} · salí por el portón", maxLineW);
+            DrawCenteredHudLine($"Misión lista: {PreparedOuting.Mission.Name} · sal por el portón", maxLineW);
             GUI.contentColor = Color.white;
         }
         GUILayout.EndVertical();
@@ -3476,7 +3477,7 @@ public partial class GuildBootstrap : MonoBehaviour
                 rows.Add((null, "Preguntar precios"));
                 return true;
             case TownInteractableKind.HouseDoor:
-                title = doorHome.Owner == null ? "Casa vacía" : doorHome.Owner.WorldName is string resident ? $"Casa de {resident}" : "Casa de alguien que no conocés";
+                title = doorHome.Owner == null ? "Casa vacía" : doorHome.Owner.WorldName is string resident ? $"Casa de {resident}" : "Casa de alguien que no conoces";
                 rows.Add(("E", houseDoors[doorHome].TargetOpen ? "Cerrar la puerta"
                     : permittedHouses.Contains(doorHome) ? "Abrir la puerta"
                     : "Tocar la puerta"));

@@ -628,7 +628,7 @@ public partial class GuildBootstrap
 
         if (weapons.Count == 0)
         {
-            GUILayout.Label("No tenés armas para tasar", pauseBodyStyle);
+            GUILayout.Label("No tienes armas para tasar", pauseBodyStyle);
             GUILayout.FlexibleSpace();
             return;
         }

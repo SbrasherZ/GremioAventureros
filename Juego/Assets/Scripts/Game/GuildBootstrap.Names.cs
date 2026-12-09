@@ -17,13 +17,13 @@ public partial class GuildBootstrap
 
     static readonly string[] MetLines =
     {
-        "Un gusto. Acá me dicen {0}.", "{0}, para servir al gremio.", "Buen apretón. Soy {0}.", "Me conocen como {0}. Ahora vos también.", "{0}. Y si te dijeron otra cosa de mí, es mentira.",
+        "Un gusto. Acá me dicen {0}.", "{0}, para servir al gremio.", "Buen apretón. Soy {0}.", "Me conocen como {0}. Ahora tú también.", "{0}. Y si te dijeron otra cosa de mí, es mentira.",
     };
     static readonly string[] RealNameLines =
     {
         "Entre nosotros: me llamo {0}.", "Te ganaste saberlo. Mi nombre es {0}.", "Antes de ser {1} me llamaban {0}. Que quede acá.",
     };
-    static readonly string[] RefusedHandLines = { "No tengo nada que estrecharte.", "Guardate la mano.", "Con vos, ni el saludo." };
+    static readonly string[] RefusedHandLines = { "No tengo nada que estrecharte.", "Guárdate la mano.", "Contigo, ni el saludo." };
 
     Coroutine handshake;
 

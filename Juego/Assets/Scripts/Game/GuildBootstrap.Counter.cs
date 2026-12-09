@@ -615,7 +615,7 @@ public partial class GuildBootstrap
         // The wait button is always there; when it cannot be used, or will not act at once, the note says why.
         string waitWhy = mission.IsAscension ? "Un ascenso sale con quienes se anotaron: no puede sumar a nadie"
             : req.Party.Count >= Mission.MaxParty ? $"El grupo ya está completo ({Mission.MaxParty}): no puede sumar a nadie"
-            : party.Count > 0 ? "Otro grupo está reclutando: si le pedís uno más, este espera su turno y después lo busca"
+            : party.Count > 0 ? "Otro grupo está reclutando: si le pides uno más, este espera su turno y después lo busca"
             : null;
         GUILayout.Space(gap * 2f);
 
@@ -720,7 +720,7 @@ public partial class GuildBootstrap
             UiTheme.Cell(Capital(r.Units), noteTextStyle, bold: true);
             UiTheme.Cell($"{Currency.Format(each)} c/u", noteTextStyle, UiTheme.Tone.Money, Mathf.Round(TradeEachWidth * s), TextAnchor.UpperRight);
             UiTheme.Cell($"Corona hoy {Currency.Format(guild.PriceToday(r))}", noteTextStyle, UiTheme.Tone.Dim, Mathf.Round(TradeCrownWidth * s), TextAnchor.UpperRight);
-            UiTheme.Cell(offer.Selling ? $"tenés {stored}" : $"almacén {stored}", noteTextStyle, UiTheme.Tone.Dim, Mathf.Round(TradeStoredWidth * s), TextAnchor.UpperRight);
+            UiTheme.Cell(offer.Selling ? $"tienes {stored}" : $"almacén {stored}", noteTextStyle, UiTheme.Tone.Dim, Mathf.Round(TradeStoredWidth * s), TextAnchor.UpperRight);
             GUILayout.EndHorizontal();
             if (!offer.Selling)
             {

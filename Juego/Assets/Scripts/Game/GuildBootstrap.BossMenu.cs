@@ -319,7 +319,7 @@ public partial class GuildBootstrap
         }
         else
         {
-            GUILayout.Label("Elegí un aventurero de la lista.", pauseBodyStyle);
+            GUILayout.Label("Elige un aventurero de la lista.", pauseBodyStyle);
         }
         GUILayout.EndScrollView();
 
@@ -378,7 +378,7 @@ public partial class GuildBootstrap
         }
         GUILayout.FlexibleSpace();
         GUILayout.EndHorizontal();
-        UiTheme.Note("Lo que aportás a la caja no se puede sacar.", body);
+        UiTheme.Note("Lo que aportas a la caja no se puede sacar.", body);
 
         UiTheme.Block("La Corona", body, accent);
         if (guild.ActiveCrownOrder is PriceEvent order)

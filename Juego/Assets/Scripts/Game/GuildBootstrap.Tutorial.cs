@@ -435,47 +435,47 @@ public partial class GuildBootstrap
             case TutorialStep.Welcome:
                 return new[]
                 {
-                    $"Te doy la bienvenida a Ervalia. Soy {profile.Name}, {profile.RoleTitle.ToLowerInvariant()} {realmPhrase}. Acabás de cruzar el círculo de invocación desde otro mundo.",
+                    $"Te doy la bienvenida a Ervalia. Soy {profile.Name}, {profile.RoleTitle.ToLowerInvariant()} {realmPhrase}. Acabas de cruzar el círculo de invocación desde otro mundo.",
                     $"Alrededor de la Cicatriz, el miasma de la Sima no deja de abrir mazmorras. La Corona te otorgó una Carta de gremio para levantar «{guildName}» y organizar a los aventureros que lleguen acá.",
-                    "Antes de empezar necesitás saber qué talento trajo tu alma. Acercate al Cristal de vocación que brilla frente al círculo y apretá E para verificar tu clase.",
+                    "Antes de empezar necesitas saber qué talento trajo tu alma. Acércate al Cristal de vocación que brilla frente al círculo y aprieta E para verificar tu clase.",
                 };
 
             case TutorialStep.BossDesk:
                 return new[]
                 {
-                    "Perfecto: ya tenés tu clase y tu primera arma guardada en el inventario (Tab). Ahora te muestro dónde se gobierna el gremio.",
-                    "En tu oficina están el escritorio y el Sillón del Jefe: desde ahí revisás a tus aventureros, la caja, los impuestos del reino y las parcelas del pueblo. Sentate en el sillón con E y, sentado, apretá E otra vez para abrir la Oficina del Jefe.",
+                    "Perfecto: ya tienes tu clase y tu primera arma guardada en el inventario (Tab). Ahora te muestro dónde se gobierna el gremio.",
+                    "En tu oficina están el escritorio y el Sillón del Jefe: desde ahí revisas a tus aventureros, la caja, los impuestos del reino y las parcelas del pueblo. Siéntate en el sillón con E y, sentado, aprieta E otra vez para abrir la Oficina del Jefe.",
                 };
 
             case TutorialStep.BuildMode:
                 return new[]
                 {
-                    "Esa es tu oficina. También podés equipar y ampliar el salón: más mesas traen más aventureros, los tablones suben recompensas y en el mostrador vendés lo que junta el gremio.",
-                    "Probá el modo construcción ahora: apretá B para abrirlo, recorré las piezas con la rueda o 1–4 y volvé a apretar B para salir. Todavía no hace falta gastar nada.",
+                    "Esa es tu oficina. También puedes equipar y ampliar el salón: más mesas traen más aventureros, los tablones suben recompensas y en el mostrador vendes lo que junta el gremio.",
+                    "Prueba el modo construcción ahora: aprieta B para abrirlo, recorre las piezas con la rueda o 1–4 y vuelve a apretar B para salir. Todavía no hace falta gastar nada.",
                 };
 
             case TutorialStep.StartingGold:
                 return new[]
                 {
-                    $"Ya conocés tu oficina y cómo amueblar el salón. Solo te falta el fondo inicial para poner en marcha «{guildName}».",
-                    $"La Corona me encargó entregarte 5 de plata ({Currency.Format(Guild.StartingCopper)}) para la caja del gremio. Administralos bien: sirven para mejoras, recepcionistas y lo que les compres a los aventureros. Tus cosas las pagás con tu propia plata, que ves en el inventario (Tab).",
+                    $"Ya conoces tu oficina y cómo amueblar el salón. Solo te falta el fondo inicial para poner en marcha «{guildName}».",
+                    $"La Corona me encargó entregarte 5 de plata ({Currency.Format(Guild.StartingCopper)}) para la caja del gremio. Administralos bien: sirven para mejoras, recepcionistas y lo que les compres a los aventureros. Tus cosas las pagas con tu propia plata, que ves en el inventario (Tab).",
                 };
 
             case TutorialStep.NpcTutorial when guild != null && guild.StreamerMode: // author, 2026-12-03: the streamer's own step 6
                 return new[]
                 {
-                    "¡Escuchá! El círculo se activó, pero este gremio no se llena con desconocidos: se llena con la gente de tu mundo que te está mirando.",
-                    "Conectá tu canal en Pausa → Opciones → Twitch o Kick. Ellos entran escribiendo !unirse y una clase, por ejemplo «!unirse guerrero».",
-                    "Apretá F4 para mostrarles los comandos. Lo que el gremio les responde sale en el panel de abajo a la izquierda.",
-                    "¿Pocos viewers? Vení al círculo de invocación y apretá E para traer un reencarnado. Las mesas y el rango del gremio dan más lugar.",
-                    "Para las mazmorras arman grupo frente al mostrador y esperan tu permiso: acercate al mostrador y apretá E para aprobar o rechazar. ¡Éxitos con tu gremio, Jefe!",
+                    "¡Escucha! El círculo se activó, pero este gremio no se llena con desconocidos: se llena con la gente de tu mundo que te está mirando.",
+                    "Conecta tu canal en Pausa → Opciones → Twitch o Kick. Ellos entran escribiendo !unirse y una clase, por ejemplo «!unirse guerrero».",
+                    "Aprieta F4 para mostrarles los comandos. Lo que el gremio les responde sale en el panel de abajo a la izquierda.",
+                    "¿Pocos viewers? Ven al círculo de invocación y aprieta E para traer un reencarnado. Las mesas y el rango del gremio dan más lugar.",
+                    "Para las mazmorras arman grupo frente al mostrador y esperan tu permiso: acércate al mostrador y aprieta E para aprobar o rechazar. ¡Éxitos con tu gremio, Jefe!",
                 };
 
             case TutorialStep.NpcTutorial:
                 return new[]
                 {
-                    "¡Escuchá! El círculo se activó y ya están llegando los primeros aventureros. Cada uno verificará su clase en el cristal y después pasará por el tablón de contratos.",
-                    "Los encargos simples los toman solos, pero para las mazmorras arman grupo frente al mostrador y esperan tu permiso: acercate al mostrador y apretá E para aprobar o rechazar. ¡Éxitos con tu gremio, Jefe!",
+                    "¡Escucha! El círculo se activó y ya están llegando los primeros aventureros. Cada uno verificará su clase en el cristal y después pasará por el tablón de contratos.",
+                    "Los encargos simples los toman solos, pero para las mazmorras arman grupo frente al mostrador y esperan tu permiso: acércate al mostrador y aprieta E para aprobar o rechazar. ¡Éxitos con tu gremio, Jefe!",
                 };
 
             default:
@@ -645,16 +645,16 @@ public partial class GuildBootstrap
         switch (guild.Tutorial.Step)
         {
             case TutorialStep.ClassCrystal:
-                title = $"[ Tutorial · Paso 2/{TutorialTotalSteps} ] Verificá tu clase";
-                body = "Acercate al Cristal de vocación que brilla frente al círculo y apretá E para elegir tu clase. (Esc → Saltar tutorial)";
+                title = $"[ Tutorial · Paso 2/{TutorialTotalSteps} ] Verifica tu clase";
+                body = "Acércate al Cristal de vocación que brilla frente al círculo y aprieta E para elegir tu clase. (Esc → Saltar tutorial)";
                 markerWorld = GuildHall.CrystalSpot + Vector3.up * CrystalMarkerHeight;
                 markerLabel = $"▼ Cristal de vocación · {CrystalDistance:0} m";
                 hideMarker = AtClassCrystal;
                 break;
 
             case TutorialStep.BossDesk:
-                title = $"[ Tutorial · Paso 3/{TutorialTotalSteps} ] Abrí la Oficina del Jefe";
-                body = "Andá a tu oficina, sentate en el Sillón del Jefe (E) y apretá E otra vez. (Esc → Saltar tutorial)";
+                title = $"[ Tutorial · Paso 3/{TutorialTotalSteps} ] Abre la Oficina del Jefe";
+                body = "Ve a tu oficina, siéntate en el Sillón del Jefe (E) y aprieta E otra vez. (Esc → Saltar tutorial)";
                 if (GuildHall.BossChairSpot != Vector3.zero)
                 {
                     Vector3 d = GuildHall.BossChairSpot - player.transform.position;
@@ -666,10 +666,10 @@ public partial class GuildBootstrap
                 break;
 
             case TutorialStep.BuildMode:
-                title = $"[ Tutorial · Paso 4/{TutorialTotalSteps} ] Probá el modo construcción";
+                title = $"[ Tutorial · Paso 4/{TutorialTotalSteps} ] Prueba el modo construcción";
                 body = guild.Tutorial.BuildModeOpened
-                    ? "Bien. Mirá el catálogo con la rueda o 1–4 y volvé a apretar B para cerrar el modo construcción."
-                    : "Apretá B para abrir el modo construcción (no necesitás gastar nada todavía). (Esc → Saltar tutorial)";
+                    ? "Bien. Mira el catálogo con la rueda o 1–4 y vuelve a apretar B para cerrar el modo construcción."
+                    : "Aprieta B para abrir el modo construcción (no necesitas gastar nada todavía). (Esc → Saltar tutorial)";
                 break;
 
             default:
@@ -722,8 +722,8 @@ public partial class GuildBootstrap
         var inner = new Rect(window.x + pad, window.y + pad, w - pad * 2f, h - pad * 2f);
         UiTheme.FitLabel(new Rect(inner.x, inner.y, inner.width, 28f * s), "[ Saltar tutorial ]", UiTheme.WindowTitle);
         string msg = guild != null && !guild.Tutorial.GoldGranted
-            ? $"¿Seguro que querés saltar el tutorial? Vas a recibir las 5 de plata iniciales ({Currency.Format(Guild.StartingCopper)}) y los aventureros empezarán a llegar al gremio."
-            : "¿Seguro que querés saltar el resto del tutorial? Los aventureros empezarán a llegar al gremio de inmediato.";
+            ? $"¿Seguro que quieres saltar el tutorial? Vas a recibir las 5 de plata iniciales ({Currency.Format(Guild.StartingCopper)}) y los aventureros empezarán a llegar al gremio."
+            : "¿Seguro que quieres saltar el resto del tutorial? Los aventureros empezarán a llegar al gremio de inmediato.";
         GUI.Label(new Rect(inner.x, inner.y + 38f * s, inner.width, inner.height - btnH - 46f * s), msg, tutorialBodyStyle);
 
         float gap = Mathf.Round(10f * s);

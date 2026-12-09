@@ -23,7 +23,7 @@ public static class CrestImages
     public const int MaxListed = 30;
 
     const string TwitchAvatarUrl = "https://decapi.me/twitch/avatar/"; // answers the photo's address as plain text, no key needed
-    const string NoNetwork = "No se pudo bajar la foto. Probá de nuevo o usá una imagen propia.";
+    const string NoNetwork = "No se pudo bajar la foto. Prueba de nuevo o usa una imagen propia.";
     static readonly string[] KickHosts = { "files.kick.com" };
     static readonly string[] TwitchHosts = { "static-cdn.jtvnw.net" };
     static readonly string[] AllHosts = { "kick.com", "decapi.me", "files.kick.com", "static-cdn.jtvnw.net" };
@@ -125,8 +125,8 @@ public static class CrestImages
 
     static async Task<byte[]> FetchPhoto(bool kick, string name)
     {
-        if (string.IsNullOrEmpty(name)) throw new Failure("Escribí el nombre del canal.");
-        if (kick && KickProtocol.IsChatroomId(name, out _)) throw new Failure("Con el número de chat no se puede buscar la foto: escribí el nombre del canal de Kick.");
+        if (string.IsNullOrEmpty(name)) throw new Failure("Escribe el nombre del canal.");
+        if (kick && KickProtocol.IsChatroomId(name, out _)) throw new Failure("Con el número de chat no se puede buscar la foto: escribe el nombre del canal de Kick.");
         using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(TimeoutSeconds));
         string photo;
         if (kick)

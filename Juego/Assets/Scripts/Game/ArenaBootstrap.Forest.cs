@@ -228,6 +228,7 @@ public sealed partial class ArenaBootstrap
         var lib = GetErrandLibrary();
         ErrandRunRules.ScaleToParty(errand, 1 + Party.Length);
 
+        MainThreadWatchdog.Mark("forest: map generation");
         var errandMap = lib.FindMap(errand.Zone?.MapId ?? errand.MapId);
         int terrainSeed = errand.Zone != null ? errand.Zone.Seed : errand.Seed;
         ForestMap = IsMeadowBiome(errand.Biome)
@@ -244,7 +245,9 @@ public sealed partial class ArenaBootstrap
         if (ForestRun.BeastInDen) DenWorldPos = null; // the bear sleeps in the den: no wolf pack beds down there
         ForestZonePlace = ResolveZonePlaceName(lib, errandMap, errand.Zone);
 
+        MainThreadWatchdog.Mark("forest: visuals");
         forestRoot = ForestVisuals.Build(ForestMap, errand, ForestRun, out forestPickupVisuals, out forestTreeVisuals);
+        MainThreadWatchdog.Mark("forest: fishing, loot, light");
         SetUpForestFishing();
         SpawnForestLoot();
         SetupForestLighting(errand.Night);
@@ -274,6 +277,7 @@ public sealed partial class ArenaBootstrap
             else c.gameObject.SetActive(false);
         }
 
+        MainThreadWatchdog.Mark("forest: enemies, wildlife, sites");
         if (errand.Night) SetupCaveTorches(outing.Seed);
         SpawnForestEnemies(errand, outing.Seed);
         SpawnForestWildlife(outing.Seed, entCell);
@@ -281,6 +285,7 @@ public sealed partial class ArenaBootstrap
         DetectForestMausoleumEntrance();
         InitErrandSites();
 
+        MainThreadWatchdog.Mark("forest: built, first frames");
         OutingGateOpen = false;
         outingState = OutingState.RoomActive;
         Banner($"{errand.Title}\n— {errand.SignerName}", ForestGameTuning.StartBannerSeconds);
@@ -950,7 +955,7 @@ public sealed partial class ArenaBootstrap
     bool InForestCombatAlert =>
         (Player && !RestRules.CanCraftOrGather(Player.InAlert)) || HighestPlayerPerception == Awareness.Alert;
 
-    const string NeedAxeLine = "Necesitás un hacha de leñador";
+    const string NeedAxeLine = "Necesitas un hacha de leñador";
 
     // The nearest standing tree in reach that the player faces. Facing matters: beside a fresh stump, a tree behind or to
     // the side used to offer itself, and it looked as if the stump could be felled again.
@@ -962,6 +967,9 @@ public sealed partial class ArenaBootstrap
         float bestDist = range;
         var p = Player.transform.position;
         var forward = Player.Forward;
+        var cam = GraphicsApplier.ActiveCamera;
+        // Looking down at the ground is not aiming at a trunk.
+        if (cam && cam.transform.forward.y < ForestGameTuning.FellMaxLookDownY) return -1;
         var props = ForestMap.Props;
         for (int i = 0; i < props.Count; i++)
         {
@@ -1227,7 +1235,7 @@ public sealed partial class ArenaBootstrap
 
         string desc = FormatItemCount(pk.ItemId, pk.Units);
         var (wx, wz) = Cave.CellToWorld(pk.Position.X, pk.Position.Z);
-        Floating(OnGround(wx, wz, 0.8f), $"+{desc}", ForestGameTuning.PickupBarColor);
+        Floating(OnGround(wx, wz, 0.8f), $"+{desc}", ForestGameTuning.PickupFloaterColor);
         string pastVerb = pk.Carcass ? "Despellejado" : IsGatherItem(pk.ItemId) ? "Juntado" : "Recogido";
         Note($"{pastVerb}: {desc}");
         CancelForestPickup(requireRelease: true);

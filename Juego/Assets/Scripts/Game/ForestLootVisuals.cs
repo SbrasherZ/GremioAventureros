@@ -10,7 +10,10 @@ public static class LootVisualTuning
     public const float GlintHeight = 0.32f, GlintSize = 0.05f, GlintPulseSpeed = 2.4f, GlintMinScale = 0.45f;
     public const float CrateLength = 0.62f, BarrelHeight = 0.72f;
     public const float ChestWidth = 0.72f, ChestDepth = 0.46f, ChestHeight = 0.36f, ChestLidHeight = 0.14f, ChestLidOpenDeg = -105f;
+    public const float CoinRadius = 0.05f, CoinThickness = 0.012f, CoinSpread = 0.09f, CoinGlintSize = 0.1f, GlintBobHeight = 0.04f;
+    public const int CoinCount = 5;
     public const int Splinters = 7;
+    public static readonly Color CoinGold = new Color(1f, 0.78f, 0.12f);
     public const float SplinterSpread = 0.45f;
 
     public static readonly Color AppleRed = new Color(0.72f, 0.10f, 0.08f), LeafGreen = new Color(0.22f, 0.45f, 0.14f);
@@ -33,6 +36,9 @@ public sealed class LootGlint : MonoBehaviour
     {
         float s = Mathf.Lerp(LootVisualTuning.GlintMinScale, 1f, 0.5f + 0.5f * Mathf.Sin(Time.time * LootVisualTuning.GlintPulseSpeed + phase));
         transform.localScale = Vector3.one * s;
+        var p = transform.localPosition;
+        p.y = LootVisualTuning.GlintHeight + LootVisualTuning.GlintBobHeight * Mathf.Sin(Time.time * LootVisualTuning.GlintPulseSpeed + phase);
+        transform.localPosition = p;
     }
 }
 
@@ -104,7 +110,8 @@ public static class ForestLootVisuals
         var go = k.Build(id != null ? $"Botin_{id}" : "Botin_monedas");
 
         var glint = new FurnitureKit(seed + 1, style);
-        glint.Ball(Furniture.Glow(LootVisualTuning.Glint, 1.6f), Vector3.zero, Vector3.one * LootVisualTuning.GlintSize);
+        glint.Ball(Furniture.Glow(id == null ? LootVisualTuning.CoinGold : LootVisualTuning.Glint, 1.6f), Vector3.zero,
+            Vector3.one * (id == null ? LootVisualTuning.CoinGlintSize : LootVisualTuning.GlintSize));
         var g = glint.Build("Destello");
         g.transform.SetParent(go.transform, false);
         g.transform.localPosition = Vector3.up * LootVisualTuning.GlintHeight;
@@ -197,10 +204,13 @@ public static class ForestLootVisuals
             }
             default: // loose coins
             {
-                var gold = MetalOf(LootVisualTuning.Gold);
-                var coin = k.Temp(Lathe(new[] { new Vector2(0f, 0f), new Vector2(0.018f, 0f), new Vector2(0.018f, 0.004f), new Vector2(0f, 0.004f) }, 12, flat: true));
-                for (int i = 0; i < 3; i++)
-                    k.Shape(gold, coin, new Vector3(k.Range(-0.04f, 0.04f), i * 0.0045f, k.Range(-0.04f, 0.04f)), new Vector3(k.Range(-6f, 6f), 0f, k.Range(-6f, 6f)));
+                // Plain bright gold, not a metal: metal in the grass reflects nothing and reads dark.
+                var gold = Skin(LootVisualTuning.CoinGold, Furniture.Plaster, 0.6f);
+                float r = LootVisualTuning.CoinRadius, t = LootVisualTuning.CoinThickness;
+                var coin = k.Temp(Lathe(new[] { new Vector2(0f, 0f), new Vector2(r, 0f), new Vector2(r, t), new Vector2(0f, t) }, 12, flat: true));
+                for (int i = 0; i < LootVisualTuning.CoinCount; i++)
+                    k.Shape(gold, coin, new Vector3(k.Range(-LootVisualTuning.CoinSpread, LootVisualTuning.CoinSpread), i * t * 1.2f, k.Range(-LootVisualTuning.CoinSpread, LootVisualTuning.CoinSpread)),
+                        new Vector3(k.Range(-6f, 6f), 0f, k.Range(-6f, 6f)));
                 break;
             }
         }

@@ -21,7 +21,7 @@ public partial class GuildBootstrap
         if (guild.ClassPending)
         {
             GUI.Box(rect, GUIContent.none, UiTheme.Window);
-            GUI.Label(rect, "Primero verificá tu clase en el Cristal de vocación", inventoryCenteredHeadingStyle);
+            GUI.Label(rect, "Primero verifica tu clase en el Cristal de vocación", inventoryCenteredHeadingStyle);
             return;
         }
         float gap = Mathf.Round(InventoryColGap * s);
@@ -167,6 +167,6 @@ public partial class GuildBootstrap
         DrawSolidRect(r, XpBarTrackColor);
         DrawRectOutline(r, UiTheme.AccentColor, XpBarBorderWidth);
         EnsureXpBarStyles();
-        GUI.Label(r, pending == 1 ? "Tenés una habilidad para elegir · Tab, Habilidades" : $"Tenés {pending} habilidades para elegir · Tab, Habilidades", xpBarLabelStyle);
+        GUI.Label(r, pending == 1 ? "Tienes una habilidad para elegir · Tab, Habilidades" : $"Tienes {pending} habilidades para elegir · Tab, Habilidades", xpBarLabelStyle);
     }
 }
