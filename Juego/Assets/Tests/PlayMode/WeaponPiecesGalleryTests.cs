@@ -295,6 +295,64 @@ public class WeaponPiecesGalleryTests : GuildSceneFixture
         yield return null;
     }
 
+    // Every weapon type the generator makes (Skull is retired), three seeds each at Common, Rare and Epic: each must build a
+    // visible, finite mesh; one tile per type in docs/galeria/armas/unity/tipos.jpg.
+    [UnityTest, Timeout(600000)]
+    public IEnumerator CaptureEveryType()
+    {
+        problems.Clear();
+        Directory.CreateDirectory(Folder);
+        Time.timeScale = 0;
+        Game.Guild.DayTime = Guild.TimeAt(11);
+        yield return null;
+        var key = Sun(0.9f, Quaternion.Euler(38, -40, 0));
+        var rarities = new[] { Rarity.Common, Rarity.Rare, Rarity.Epic };
+        var found = new Dictionary<(WeaponType, Rarity), Weapon>();
+        foreach (WeaponFamily family in Enum.GetValues(typeof(WeaponFamily)))
+            foreach (var r in rarities)
+                for (int seed = 1; seed < 4000; seed++)
+                {
+                    var w = WeaponGenerator.Generate(family, seed * 7919 + (int)r, null, r);
+                    found.TryAdd((w.Type, r), w);
+                }
+
+        var tiles = new List<Texture2D>();
+        foreach (WeaponType type in Enum.GetValues(typeof(WeaponType)))
+        {
+            if (type == WeaponType.Skull) continue;
+            var models = new List<GameObject>();
+            float x = 0, top = 0;
+            foreach (var r in rarities)
+            {
+                if (!found.TryGetValue((type, r), out var w)) { problems.Add($"{type} {r}: never generated"); continue; }
+                var model = WeaponModel.Create(w);
+                var mesh = model.GetComponentsInChildren<MeshFilter>().Sum(f => f.sharedMesh ? f.sharedMesh.vertexCount : 0)
+                         + model.GetComponentsInChildren<SkinnedMeshRenderer>().Sum(s => s.sharedMesh ? s.sharedMesh.vertexCount : 0);
+                if (mesh == 0) problems.Add($"{type} {r}: no mesh");
+                var b = BoundsOf(model);
+                if (float.IsNaN(b.size.x + b.size.y + b.size.z) || b.size.magnitude < 0.05f) problems.Add($"{type} {r}: bad bounds {b.size}");
+                float width = Mathf.Max(b.size.x, b.size.z);
+                model.transform.position = Stage + new Vector3(x + width / 2 - b.center.x, -b.min.y, 0);
+                x += width + 0.15f;
+                top = Mathf.Max(top, b.size.y);
+                models.Add(model);
+            }
+            if (models.Count == 0) continue;
+            foreach (var m in models) m.transform.position -= new Vector3(x / 2, 0, 0);
+            float span = Mathf.Max(top, x) * 1.15f;
+            models.Add(Label(type.ToString(), Color.white, Stage + new Vector3(-span / 2 * 0.95f, top + span * 0.07f, 0f), span * 0.06f));
+            yield return null;
+            var centre = Stage + new Vector3(0, top / 2 + 0.03f * span, 0);
+            tiles.Add(Shot($"type {type}", centre + new Vector3(0, 0, -span / 2 / Mathf.Tan(15 * Mathf.Deg2Rad)), centre, 30, 400, 400));
+            foreach (var m in models) Object.Destroy(m);
+            yield return null;
+        }
+        Save(tiles, 6, "tipos.jpg");
+        Object.Destroy(key.gameObject);
+        Time.timeScale = 1;
+        Assert.IsEmpty(problems, string.Join("\n", problems));
+    }
+
     static readonly string[] Names = { "Común (hierro)", "Poco común (acero)", "Raro (mitril)", "Épico (oricalco)", "Legendario (lunar)", "Mítico (adamantita)" };
 
     static GameObject Label(string text, Color colour, Vector3 at, float size)
