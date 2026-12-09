@@ -21,6 +21,7 @@ public static class ForestGameTuning
     public const float PickupCancelMoveDistance = 0.35f;
     public const float FellInteractRange = 2.5f;
     public const float FellCancelMoveDistance = 0.35f;
+    public const float FellAimMinDot = 0.93f; // the camera must point within about 21 degrees (flat) of the trunk
     public const float FellFacingMinDot = 0.5f; // a tree is offered only within 60 degrees of where the player looks
     public const float FellMaxLookDownY = -0.5f; // camera forward.y below this (about 30 degrees down) offers no tree
     public const float AxeSwingIntervalSeconds = 0.75f;

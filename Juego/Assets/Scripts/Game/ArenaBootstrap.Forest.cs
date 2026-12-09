@@ -968,8 +968,15 @@ public sealed partial class ArenaBootstrap
         var p = Player.transform.position;
         var forward = Player.Forward;
         var cam = GraphicsApplier.ActiveCamera;
-        // Looking down at the ground is not aiming at a trunk.
-        if (cam && cam.transform.forward.y < ForestGameTuning.FellMaxLookDownY) return -1;
+        float minDot = ForestGameTuning.FellFacingMinDot;
+        if (cam)
+        {
+            var cf = cam.transform.forward;
+            // Looking down at the ground is not aiming at a trunk.
+            if (cf.y < ForestGameTuning.FellMaxLookDownY) return -1;
+            var flat = new Vector3(cf.x, 0f, cf.z);
+            if (flat.sqrMagnitude > 1e-4f) { forward = flat.normalized; minDot = ForestGameTuning.FellAimMinDot; } // narrow cone around where the camera points
+        }
         var props = ForestMap.Props;
         for (int i = 0; i < props.Count; i++)
         {
@@ -979,7 +986,7 @@ public sealed partial class ArenaBootstrap
             if (Mathf.Abs(wx - p.x) > range || Mathf.Abs(wz - p.z) > range) continue;
             float d = FlatDistance(p, new Vector3(wx, 0f, wz));
             if (d > bestDist) continue;
-            if (d > 1e-3f && ((wx - p.x) * forward.x + (wz - p.z) * forward.z) / d < ForestGameTuning.FellFacingMinDot) continue;
+            if (d > 1e-3f && ((wx - p.x) * forward.x + (wz - p.z) * forward.z) / d < minDot) continue;
             if (!HasReachableAdjacentCell(p, prop.X, prop.Z)) continue;
             bestDist = d;
             best = i;

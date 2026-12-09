@@ -3425,8 +3425,8 @@ public partial class GuildBootstrap : MonoBehaviour
         {
             title = "Portón del pueblo";
             rows.Add(("E", GateOpen ? "Cerrar portón" : "Abrir portón"));
-            rows.Add((null, "Hablar con la guardia"));
-            return true;
+            return true; // no locked "talk to the guard" row: it read as a contradiction under the open/close action
+
         }
         if (BossRole && AtCounterFacing)
         {

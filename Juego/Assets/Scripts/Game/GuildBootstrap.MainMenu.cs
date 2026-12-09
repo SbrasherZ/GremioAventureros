@@ -10,7 +10,8 @@ public partial class GuildBootstrap
     const float MainMenuLeftMargin = 72f;
     const float MainMenuTopMargin = 80f;
     const float MainMenuColumnWidth = 340f;
-    const float MainMenuColumnHeight = 470f; // eight rows of buttons and the window padding: 420 cut the «Servidores» row
+    const int MainMenuRowCount = 9; // buttons in the column: keep in step with DrawMainMenu; the box height derives from it
+    const float MainMenuColumnSlack = 8f;
     const float MainMenuButtonHeight = 44f;
     const float MainMenuButtonGap = 6f;
     const float MainMenuSubTopGap = 28f;
@@ -198,12 +199,12 @@ public partial class GuildBootstrap
         GUI.Label(new Rect(left, subY, subW, subH), subContent, UiTheme.WindowSmall);
 
         float colW = Mathf.Min(Mathf.Round(MainMenuColumnWidth * s), Screen.width - left - MainMenuEdgeMargin);
-        float colH = Mathf.Min(Mathf.Round(MainMenuColumnHeight * s), Screen.height - subY - subH - MainMenuSubPad);
-        float colY = Mathf.Max(subY + subH + Mathf.Round(MainMenuSubTopGap * s), (Screen.height - colH) * 0.5f + Mathf.Round(24f * s));
-        var colArea = new Rect(left, colY, colW, colH);
-
         float btnH = Mathf.Round(MainMenuButtonHeight * s);
         float gap = Mathf.Round(MainMenuButtonGap * s);
+        float wantH = MainMenuRowCount * btnH + (MainMenuRowCount - 1) * gap + UiTheme.Window.padding.vertical + Mathf.Round(MainMenuColumnSlack * s);
+        float colH = Mathf.Min(wantH, Screen.height - subY - subH - MainMenuSubPad);
+        float colY = Mathf.Max(subY + subH + Mathf.Round(MainMenuSubTopGap * s), (Screen.height - colH) * 0.5f + Mathf.Round(24f * s));
+        var colArea = new Rect(left, colY, colW, colH);
 
         GUILayout.BeginArea(colArea);
         GUILayout.BeginVertical(UiTheme.Window, GUILayout.Width(colW));
