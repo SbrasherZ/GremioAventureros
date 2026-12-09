@@ -6,7 +6,7 @@ on bruja_maga's and cuero_juegos's machinery:
   four necklines (`neck`: `collar` stand collar with green-patinated brass leaf clasp | `v` deep V
   bridged cleanly across bust 0..100 with cream piping | `one_shoulder` right shoulder covered &
   left shoulder bare | `halter` neck band with bare shoulders & upper back), three sleeve options
-  (`sleeves`: `wraps` close dark linen sleeves with crossed cream cord | `detached` mid-upper-arm
+  (`sleeves`: `wraps` close sleeves of the tunic's own linen with crossed cream cord | `detached` mid-upper-arm
   with cream top band & crossed cord | `none`), and a short leaf-pointed wool capelet with fallen
   hood behind the shoulders and leaf clasp at the throat (`capelet`: `on` | `off`, forced `off` on
   `one_shoulder` and `halter`).
@@ -22,7 +22,7 @@ on bruja_maga's and cuero_juegos's machinery:
   points and two buckled leather straps.
 
 Human style (seeds >= HUMAN_SEED0 = 100, author 2026-12-06): the same cuts and cloth without the elven marks (straight
-hems, darker linen guard band, round toggles, plain buckle, cross-laced V, sleeves of the shirt's own linen without cords,
+hems, darker linen guard band, round toggles, plain buckle, cross-laced V, sleeves without the crossed cords,
 plain bracers, straight boot cuff, village dyes);
 exported as arquera_pecho/piernas_s8..s11_f plus arquera_brazales_h_f and arquera_botas_h_f.
     blender ... arquera_comun.py -- seed=100 nokeys feet foto=semillas semillas=100,170,125,123 [bustosem=b100]   (arquera_humana_semillas*.png)
@@ -200,7 +200,7 @@ LEAF_CLASP_W = 0.013                          # leaf clasp half-width
 BRACER_S0 = 0.24                              # Elbow->Hand start (~1/4 below elbow, over sleeve end)
 BRACER_S1 = 0.88                              # stops 3 cm before wrist (hand & fingers stay bare)
 BRACER_ZIG = 0.014                            # scalloped top cuff teeth depth
-BRACER_EASE = 0.0046                          # clears dark sleeve (0.0020) cleanly
+BRACER_EASE = 0.0046                          # clears the sleeve (0.0020) cleanly
 BRACER_CUFF_W = 0.0070                        # top/bottom leather border piping width
 BRACER_CUFF_T = 0.0018                        # cuff piping proud thickness
 BRACER_LACE_PHI = -1.70                       # front-inner seam angle for crossed lacing
@@ -980,8 +980,8 @@ def cut_bodice(C, cfg=None):
             top_z = np.maximum(z_diag + breast_shield, ONE_SH_LEFT_CUT - 0.014 * u_os)
             dd = np.minimum(top_z - P[:, 2], d_bot)
             # Trim bare left shoulder cap cleanly while keeping right shoulder armhole full
-            # human sleeved: covered shoulder tip like the sleeved V, so the arms-down sleeve cap shows no skin lens
-            cut_r = V_ARM_CUT if (cfg.get("style") == "humana" and cfg["sleeves"] not in ("none", "detached")) else 0.48
+            # sleeved: covered shoulder tip like the sleeved V, so the arms-down sleeve cap shows no skin lens
+            cut_r = V_ARM_CUT if cfg["sleeves"] not in ("none", "detached") else 0.48
             arm_lim = lerp((cut_r - w("arm")) * 0.05, (0.16 - w("arm")) * 0.05, sst(-0.01, 0.03, P[:, 0]))
             dd = np.minimum(dd, arm_lim)
             return np.minimum(dd, (0.45 - w("Neck")) * 0.06)
@@ -1227,12 +1227,14 @@ def sleeve_weights(skin, C, V, side):
 
 
 def sleeves(car, skin, C, cfg=None):
-    """Close dark linen sleeves (LINEN2) with crossed cream cord (CORD) & top band on detached/bare sides.
-    Human style: the shirt's own linen, no cords, so it reads as one long-sleeved archer's shirt and not as a
-    second shirt worn under it (author 2026-12-06: an under-shirt is the civil clothes' job)."""
+    """Close linen sleeves (LINEN) with crossed cream cord (CORD) & top band on detached/bare sides.
+    The sleeves are the shirt's own linen, so they read as one long-sleeved archer's shirt and not as a second shirt
+    worn under it (author 2026-12-06 human, 2026-12-08 elven: an under-shirt is the civil clothes' job); only the
+    elven style keeps the crossed cords."""
     cfg = cfg or BASE_CHEST
     mode, neck = cfg["sleeves"], cfg["neck"]
-    cloth = LINEN if cfg.get("style") == "humana" else LINEN2
+    cloth = LINEN
+    cords = cfg.get("style") != "humana"
     if mode == "none":
         return np.zeros((0, 3)), [], np.zeros((0, len(skin.groups)))
 
@@ -1243,7 +1245,7 @@ def sleeves(car, skin, C, cfg=None):
 
     for side in (1, -1):
         bare_side = (mode == "detached") or (neck == "halter") or (neck == "one_shoulder" and side > 0)
-        tuck = neck == "v" or (neck == "one_shoulder" and cloth == LINEN)  # sleeve tucked under the covered armhole
+        tuck = neck in ("v", "one_shoulder")  # sleeve tucked under the covered armhole
         xa = lerp(U[0], E[0], SLEEVE_DETACHED_T) if bare_side else U[0] + (SLEEVE_START_X_V if tuck else SLEEVE_START_X)
         xs = (
             np.concatenate([[xa, xa + 0.5 * SLEEVE_BAND_LEN, xa + SLEEVE_BAND_LEN],
@@ -1294,7 +1296,7 @@ def sleeves(car, skin, C, cfg=None):
         # Crossed cream cords wrapping tightly from sleeve upper arm down above bracer edge
         xc_a = xa + (SLEEVE_BAND_LEN + 0.012 if bare_side else 0.036)
         xc_b = E[0] + SLEEVE_CORD_END_S * (H[0] - E[0])
-        if xc_b > xc_a + 0.03 and cloth == LINEN2:
+        if xc_b > xc_a + 0.03 and cords:
             xs_c = np.linspace(xc_a, xc_b, SLEEVE_CORD_STEPS)
             Ac, Rc = arm_profile(skin, C, side, xs_c, phis)
             us = np.linspace(0.0, 1.0, SLEEVE_CORD_STEPS)
@@ -1564,8 +1566,7 @@ def chest(C, body, rig, skin, keys, cfg=None):
         def keep_pipe(pts):
             # A shoulder armhole loop a sleeve starts in: no cream ring there (it showed as a loose patch with skin
             # between it and the sleeve cap once the arms came down)
-            # (V and human one-shoulder; the elven one-shoulder seeds were approved with their ring)
-            sleeved = (neck == "v" or (neck == "one_shoulder" and cfg.get("style") == "humana"))                 and cfg["sleeves"] not in ("none", "detached")
+            sleeved = neck in ("v", "one_shoulder") and cfg["sleeves"] not in ("none", "detached")
             if sleeved and np.ptp(np.sign(pts[:, 0])) == 0 and np.abs(pts[:, 0]).min() > ARMHOLE_PIPE_X:
                 return False
             if top == "crop" and pts[:, 2].max() < 1.215:
