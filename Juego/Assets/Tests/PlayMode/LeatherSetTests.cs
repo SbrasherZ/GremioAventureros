@@ -92,14 +92,14 @@ public class LeatherSetTests : GuildSceneFixture
 
         var common = Dress(Wearer(Rarity.Common));
         yield return null;
-        Assert.IsFalse(Worn(common).Any(n => n.StartsWith("cuero_")), "Common leather has no model yet");
+        Assert.IsTrue(Worn(common).Any(n => n.Contains("_comun_s")), "Common leather wears the Sendero set since 2026-12-09 (3e51985c)");
         Object.Destroy(common.gameObject);
 
         var man = Wearer(Rarity.Uncommon);
         man.Gender = Gender.Male;
         var him = Dress(man);
         yield return null;
-        Assert.IsFalse(Worn(him).Any(n => n.StartsWith("cuero_")), "nor a man's");
+        Assert.IsTrue(Worn(him).Any(n => n.StartsWith("cuero_pecho_halcon_s")), "a man wears his own falcon since 2026-12-09 (LeatherManSetTests)");
         Object.Destroy(him.gameObject);
         yield return null;
     }

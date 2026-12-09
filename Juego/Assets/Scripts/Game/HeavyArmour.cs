@@ -227,6 +227,7 @@ public sealed partial class HeavyArmour : MonoBehaviour
         ["cuero_botas_zarza_f"] = (0f, LeatherSole),
         ["cuero_botas_halcon_f"] = (0f, LeatherSole),
         [CraneSandals + CraneSet + FemaleSuffix] = (0f, CraneSole),
+        [CraneSandals + CraneSet + MaleSuffix] = (0f, CraneSole), // luchador_comun_m.py builds his with her sandals' soles
         [KnightBoots + FemaleSuffix] = (0f, KnightSole),
         [WarriorBoots + FemaleSuffix] = (0f, WarriorSole),
         [MageBoots + FemaleSuffix] = (0f, MageSole),
@@ -352,12 +353,14 @@ public sealed partial class HeavyArmour : MonoBehaviour
             instance.name = piece + suffix;
             if (HeelBoots.TryGetValue(instance.name, out var heel)) Heel = heel;
             else if (IsLeatherCommonBoots(instance.name)) Heel = (0f, LeatherCommonSole);
+            else if (IsLeatherMan(instance.name) && instance.name.StartsWith(LeatherBoots, StringComparison.Ordinal)) Heel = (0f, LeatherSole); // his falcon boots: cuero_ligero's boots, as hers
             instance.transform.localPosition = Vector3.zero;
             instance.transform.localRotation = Quaternion.identity;
             instance.transform.localScale = Vector3.one;
 
             // the Common legs (shorts, breeches) hang nothing: Cloth on them crashed Unity ("Unable to extract collision mesh", 2026-12-07)
-            bool leatherLegs = IsLeatherLegs(piece) && !IsLeatherCommon(piece);
+            // his falcon legs hang only the feather tail (libre > 0 on seeds with it); the thigh pad and the hip flaps stay skinned
+            bool leatherLegs = IsLeatherLegs(piece) && !IsLeatherCommon(piece) && (female || HasFreeCloth(prefab));
             bool archerCloth = female && IsArcherClothPiece(piece) && HasFreeCloth(prefab); // the woman archer's capes, skirts and tails (libre > 0) hang on a Cloth
             bool isClothPiece = Array.IndexOf(clothPieces, piece) >= 0 || IsRobe(piece) || IsDress(piece) || leatherLegs || archerCloth;
             var farOfPiece = isClothPiece ? Array.Empty<Mesh>() : Resources.LoadAll<Mesh>(path); // Cloth is bound to its mesh: no swap
@@ -486,8 +489,8 @@ public sealed partial class HeavyArmour : MonoBehaviour
                     bool robe = IsRobe(piece) || IsDress(piece); // the dress hangs as the tunic does
                     bool slit = robe || leatherLegs; // open panels hang from the hips and the legs push them
                     bool faldon = !female && piece == "faldon";
-                    var cloth = SetupCloth(smr, capsules, female || robe || faldon, uniformSkirt ? topHem + UniformSkirtPinOverHem : float.PositiveInfinity,
-                        archerCloth ? ArcherClothReach : faldon ? FaldonReach : piece == KnightSkirtPiece ? KnightSkirtReach : leatherLegs && piece.EndsWith("halcon", StringComparison.Ordinal) ? LeatherSkirtReach : slit ? RobeMaxDistance : SkirtMaxDistance, archerCloth ? ArcherClothReachPower : slit ? RobeReachPower : piece != KnightSkirtPiece ? 1f : Array.IndexOf(knightWorn, KnightLegs) >= 0 ? KnightSkirtPlatesPower : KnightSkirtReachPower, slit ? RobeSolverFrequency : SkirtSolverFrequency);
+                    var cloth = SetupCloth(smr, capsules, female || robe || faldon || leatherLegs, uniformSkirt ? topHem + UniformSkirtPinOverHem : float.PositiveInfinity,
+                        archerCloth ? ArcherClothReach : faldon ? FaldonReach : piece == KnightSkirtPiece ? KnightSkirtReach : leatherLegs && piece.Contains("halcon") ? LeatherSkirtReach : slit ? RobeMaxDistance : SkirtMaxDistance, archerCloth ? ArcherClothReachPower : slit ? RobeReachPower : piece != KnightSkirtPiece ? 1f : Array.IndexOf(knightWorn, KnightLegs) >= 0 ? KnightSkirtPlatesPower : KnightSkirtReachPower, slit ? RobeSolverFrequency : SkirtSolverFrequency);
                     if (robe)
                     {
                         robeWorn = true;

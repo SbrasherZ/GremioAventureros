@@ -85,9 +85,9 @@ public class BrawlerSetTests : GuildSceneFixture
     }
 
     [UnityTest]
-    public IEnumerator OnlyAWomanBrawlerWearsIt()
+    public IEnumerator OnlyABrawlerWearsIt() // the man brawler has his own Grulla since 2026-12-09 (BrawlerManSetTests)
     {
-        foreach (var (cls, gender) in new[] { (AdventurerClass.Brawler, Gender.Male), (AdventurerClass.Healer, Gender.Female), (AdventurerClass.Sorcerer, Gender.Female) })
+        foreach (var (cls, gender) in new[] { (AdventurerClass.Sorcerer, Gender.Male), (AdventurerClass.Healer, Gender.Female), (AdventurerClass.Sorcerer, Gender.Female) })
         {
             var f = Dress(Wearer(cls: cls, gender: gender));
             yield return null;

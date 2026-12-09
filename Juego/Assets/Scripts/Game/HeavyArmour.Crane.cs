@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using AdventurersGuild.Core;
 using UnityEngine;
 
-// The woman brawler's cloth set "de la Grulla" (herramientas/blender/luchador_grulla.py), worn piece by piece over the civil clothes
+// The brawler's cloth set "de la Grulla" (herramientas/blender/luchador_grulla.py; his, luchador_comun_m.py), worn piece by piece over the civil clothes
 // as the leather sets are; what hangs is its own mesh of the piece's file (CraneCloth), on Cloth. Dyed by seed and rarity.
 public sealed partial class HeavyArmour
 {
@@ -18,11 +18,13 @@ public sealed partial class HeavyArmour
     static bool IsCraneLegs(string piece) => piece.StartsWith(CraneLegs, StringComparison.Ordinal);
     static bool IsCraneCloth(string renderer) => renderer.StartsWith("luchador_", StringComparison.Ordinal) && renderer.Contains(CraneHanging);
 
-    // The model of a cloth piece on a woman brawler (the name under Resources/Armaduras without its sex), or null when it has none.
+    // The model of a cloth piece on a brawler (the name under Resources/Armaduras without its sex), or null when it has none. His
+    // jacket and trousers come in eight cuts by the item's seed (luchador_comun_m.py LOOKS: luchador_{pecho,piernas}_grulla_s<k>_m),
+    // his wraps and sandals in one; the palette is the seed's (CranePaletteOf), as hers.
     // shortcut: every rarity wears the Common model, in the same cloth, until its own is made.
     public static string CranePiece(GearItem piece, bool woman, AdventurerClass? cls)
     {
-        if (!woman || cls != AdventurerClass.Brawler || piece == null || piece.Kind != GearKind.Armour || piece.Weight != Armour.Cloth) return null;
+        if (cls != AdventurerClass.Brawler || piece == null || piece.Kind != GearKind.Armour || piece.Weight != Armour.Cloth) return null;
         string slot = piece.Slot switch
         {
             GearSlot.Chest => CraneTop,
@@ -31,8 +33,14 @@ public sealed partial class HeavyArmour
             GearSlot.Feet => CraneSandals,
             _ => null,
         };
-        return slot == null ? null : slot + CraneSet;
+        if (slot == null) return null;
+        return woman || slot == CraneWraps || slot == CraneSandals ? slot + CraneSet : slot + CraneSet + CraneVariantTag + CraneManVariantOf(piece.Seed);
     }
+
+    const string CraneVariantTag = "_s";
+    public const int CraneManVariantCount = 8;
+    public static int CraneManVariantOf(int seed) => ((seed % CraneManVariantCount) + CraneManVariantCount) % CraneManVariantCount;
+    static bool IsCraneMan(string piece) => piece.Contains(CraneSet + CraneVariantTag);
 
     // ---------- Colours ----------
 
@@ -113,7 +121,7 @@ public sealed partial class HeavyArmour
         {
             string piece = CranePiece(item, woman, cls);
             if (piece == null) continue;
-            string slot = piece.Substring(0, piece.Length - CraneSet.Length);
+            string slot = piece.Substring(0, piece.IndexOf(CraneSet, StringComparison.Ordinal));
             int palette = CranePaletteOf(item.Seed), richness = CraneClothOf(Rarity.Common);
             foreach (var smr in renderers)
             {

@@ -24,7 +24,7 @@ public sealed partial class HeavyArmour
     {
         if (piece == null || piece.Kind != GearKind.Armour || piece.Weight != Armour.Leather) return null;
         if (piece.Rarity == Rarity.Common) return LeatherCommonPiece(piece, woman);
-        if (!woman) return null;
+        if (!woman) return LeatherManPiece(piece);
         // shortcut: Epic and up wear the Rare set until their own models are in.
         string set = piece.Rarity >= Rarity.Rare ? "zarza" : "halcon";
         string slot = piece.Slot switch
@@ -37,6 +37,26 @@ public sealed partial class HeavyArmour
             _ => null,
         };
         return slot == null ? null : slot + set;
+    }
+
+    // His Uncommon set "del Halcon de Alba" (cuero_halcon_m.py): every piece in eight cuts by the item's seed, exported as
+    // cuero_<slot>_halcon_s<k>_m. No hood.
+    // shortcut: Rare and up wear it too until his own Rare set is made (hers go to the Zarza).
+    public const int LeatherManVariantCount = 8;
+    const string LeatherManFalcon = "halcon_s";
+    static bool IsLeatherMan(string piece) => piece.StartsWith("cuero_", StringComparison.Ordinal) && piece.Contains(LeatherManFalcon);
+
+    static string LeatherManPiece(GearItem piece)
+    {
+        string slot = piece.Slot switch
+        {
+            GearSlot.Chest => LeatherTop,
+            GearSlot.Hands => LeatherGloves,
+            GearSlot.Legs => LeatherLegs,
+            GearSlot.Feet => LeatherBoots,
+            _ => null,
+        };
+        return slot == null ? null : slot + LeatherManFalcon + ((piece.Seed % LeatherManVariantCount) + LeatherManVariantCount) % LeatherManVariantCount;
     }
 
     // The Common set "del Sendero" (cuero_ligero.py): hers by the item's seed, exported as cuero_<slot>_comun_s<k>
@@ -227,7 +247,8 @@ public sealed partial class HeavyArmour
     {
         var covers = new List<Vector4>();
         foreach (var piece in civil)
-            if (IsCraneTop(piece)) covers.AddRange(new[] { CoverJacket, CoverJacketSides });
+            if (IsCraneMan(piece) || IsLeatherMan(piece)) continue; // shortcut: his Grulla and Halcon have no covers (her heights do not fit him); add them if skin shows through
+            else if (IsCraneTop(piece)) covers.AddRange(new[] { CoverJacket, CoverJacketSides });
             else if (IsCraneLegs(piece)) covers.Add(CoverTrousers);
             else if (IsLeatherCommon(piece)) continue; // the Common set's cuts bare skin on purpose (crop tops, shorts): nothing hidden
             else if (IsLeatherTop(piece)) covers.AddRange(new[] { CoverWaist, CoverChest });
