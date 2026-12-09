@@ -2257,5 +2257,52 @@ namespace AdventurersGuild.Core.Tests
                 }
             }
         }
+
+        // ---- Effect tests for the general passives and Golpe Seco, through the Core rules the arena calls. ----
+
+        [Test]
+        public void ColdBloodShortensTheStatusesPutOnTheHolderAtRankFive()
+        {
+            var plain = new StatusSet();
+            plain.Apply(Status.Burn);
+            var cold = new StatusSet();
+            cold.Apply(Status.Burn, With((PassiveId.ColdBlood, 5)).StatusFactor);
+            Assert.AreEqual(plain.Remaining(Status.Burn) * 0.75f, cold.Remaining(Status.Burn), 1e-4f);
+        }
+
+        [Test]
+        public void SecondStepMakesTheQuickStepCostLessVigor()
+        {
+            var fists = new Loadout(Weapon.Fists());
+            float baseCost = CombatRules.DodgeVigor(fists, 0f);
+            float paid = baseCost * With((PassiveId.SecondStep, 5)).DodgeVigorFactor;
+            Assert.AreEqual(baseCost * 0.8f, paid, 1e-4f);
+        }
+
+        [Test]
+        public void BreatherRegeneratesVigorFasterOnlyAfterThreeQuietSeconds()
+        {
+            var r = With((PassiveId.Breather, 5));
+            r.Fought(0);
+            float Regained(double now)
+            {
+                var v = new Vigor(100);
+                v.Spend(50, -10);
+                v.Tick(0.1f, now, false, r.RegenFactor(now));
+                return v.Current - 50;
+            }
+            Assert.AreEqual(Regained(1) * 1.5f, Regained(3), 1e-3f, "from the third second on it regenerates 50 % faster");
+        }
+
+        [Test]
+        public void DryBlowAddsItsSecondsToEverySkillStun()
+        {
+            var slam = System.Array.Find(SkillCatalog.Knight, r => r.Id == "shield_slam");
+            var build = new PassiveBuild(); build.SetClass(AdventurerClass.Knight);
+            for (int i = 0; i < 5; i++) Assert.IsTrue(build.Raise(PassiveId.DryBlow));
+            var dry = new PassiveCombat(build);
+            Assert.AreEqual(slam.Sum(SkillEffectKind.Stun) + 0.5f, slam.Sum(SkillEffectKind.Stun) + dry.StunBonus, 1e-5f);
+            Assert.AreEqual(0f, With().StunBonus, 1e-5f);
+        }
     }
 }

@@ -2166,5 +2166,517 @@ namespace AdventurersGuild.Core.Tests
                 UnityEngine.Object.DestroyImmediate(go);
             }
         }
+
+        // ---- Per-skill effect tests: every catalogue skill pays its cost, starts its cooldown and does what its recipe says. ----
+
+        static SkillRecipe Pick(SkillRecipe[] set, string id) => System.Array.Find(set, r => r.Id == id);
+
+        static void PaysAndCools(SkillRecipe[] set, string id)
+        {
+            int slot = System.Array.FindIndex(set, r => r.Id == id);
+            var r = set[slot];
+            var bar = new SkillBar(set);
+            var vigor = new Vigor(200); var mana = new Vigor(200); var ki = new Ki(); ki.Gain(100f);
+            float k0 = ki.Current, hp = 100f;
+            Assert.AreEqual(SkillRefusal.Locked, bar.Use(slot, vigor, 0, ref hp, 100f, mana, level: r.Level - 1, ki: ki), id);
+            Assert.AreEqual(SkillRefusal.None, bar.Use(slot, vigor, 0, ref hp, 100f, mana, level: r.Level, ki: ki), id);
+            Assert.AreEqual(r.Resource == SkillResource.Vigor ? 200 - r.Cost : 200, vigor.Current, 1e-3f, id + " vigor");
+            Assert.AreEqual(r.Resource == SkillResource.Mana ? 200 - r.Cost : 200, mana.Current, 1e-3f, id + " mana");
+            Assert.AreEqual(r.Resource == SkillResource.Ki ? k0 - r.Cost : k0, ki.Current, 1e-3f, id + " ki");
+            Assert.AreEqual(100f - SkillRules.LifeCost(r, 100f), hp, 1e-3f, id + " life");
+            Assert.AreEqual(r.Cooldown, bar.CooldownLeft(slot, 0), 1e-3f, id + " cooldown");
+            Assert.AreEqual(SkillRefusal.Cooldown, bar.Use(slot, vigor, r.Cooldown - 0.5, ref hp, 100f, mana, level: r.Level, ki: ki), id);
+        }
+
+        // One hit of the recipe on this loadout: BasePower x the recipe's %, heavy as its motion says.
+        static Blow AssertBlow(Loadout l, SkillRecipe r)
+        {
+            var blow = SkillRules.Blow(l, r);
+            Assert.AreEqual(SkillRules.BasePower(l) * r.Sum(SkillEffectKind.Damage) / 100f, blow.Damage, 1e-3f, r.Id);
+            Assert.AreEqual(SkillRules.IsHeavy(r), blow.Heavy, r.Id);
+            return blow;
+        }
+
+        static void AppliesGrants(SkillRecipe r, BuffSet buffs)
+        {
+            foreach (var e in r.Effects)
+                if (e.Kind == SkillEffectKind.Grant) buffs.Apply(e.Buff, e.Value > 0 ? e.Value : (float?)null);
+        }
+
+        [Test]
+        public void WideSlashHitsTheConeForNinetyPercent()
+        {
+            var r = Pick(SkillCatalog.Warrior, "wide_slash");
+            PaysAndCools(SkillCatalog.Warrior, r.Id);
+            AssertBlow(Plain(WeaponFamily.Sword), r);
+            Assert.IsTrue(SkillRules.Reaches(r, 1.5f, 2.9f, 59));
+            Assert.IsFalse(SkillRules.Reaches(r, 1.5f, 2.9f, 61));
+        }
+
+        [Test]
+        public void ShoulderChargeDashesSixMetresThenHitsAndPushes()
+        {
+            var r = Pick(SkillCatalog.Warrior, "shoulder_charge");
+            PaysAndCools(SkillCatalog.Warrior, r.Id);
+            AssertBlow(Plain(WeaponFamily.Sword), r);
+            Assert.IsTrue(SkillRules.IsDisplacement(r));
+            Assert.AreEqual(6f, r.Sum(SkillEffectKind.SelfDash), 1e-4f);
+            Assert.AreEqual(CombatRules.Push(10, 0, SkillTuning.ShoulderPower), CombatRules.Push(10, 0, r.Sum(SkillEffectKind.Push)), 1e-4f);
+        }
+
+        [Test]
+        public void WarCryGrantsMightAndHasteForEightSeconds()
+        {
+            var r = Pick(SkillCatalog.Warrior, "war_cry");
+            PaysAndCools(SkillCatalog.Warrior, r.Id);
+            var buffs = new BuffSet();
+            AppliesGrants(r, buffs);
+            Assert.AreEqual(SkillTuning.MightDamage, buffs.DamageFactor, 1e-4f);
+            Assert.AreEqual(SkillTuning.HasteSpeed, buffs.SpeedFactor, 1e-4f);
+            Assert.AreEqual(SkillTuning.BuffTime, buffs.Remaining(Buff.Might), 1e-4f);
+            buffs.Tick(SkillTuning.BuffTime);
+            Assert.AreEqual(1f, buffs.DamageFactor, 1e-4f);
+        }
+
+        [Test]
+        public void BreakerIsAHeavyBlowOfTwoHundredSixtyPercentAndAnvilArmRaisesIt()
+        {
+            var r = Pick(SkillCatalog.Warrior, "breaker");
+            PaysAndCools(SkillCatalog.Warrior, r.Id);
+            var sword = Plain(WeaponFamily.Sword);
+            Assert.IsTrue(AssertBlow(sword, r).Heavy);
+            var build = new PassiveBuild(); build.Raise(PassiveId.AnvilArm);
+            var stats = new StatBlock();
+            float plain = SkillRules.ExpectedBlow(sword, r, stats).Damage;
+            float anvil = SkillRules.ExpectedBlow(sword, r, stats, new PassiveCombat(build)).Damage;
+            Assert.AreEqual(1.05f, anvil / plain, 1e-3f);
+        }
+
+        [Test]
+        public void SteelWhirlHitsEveryoneAroundTwiceForSeventyPercent()
+        {
+            var r = Pick(SkillCatalog.Warrior, "steel_whirl");
+            PaysAndCools(SkillCatalog.Warrior, r.Id);
+            AssertBlow(Plain(WeaponFamily.Sword), r);
+            Assert.AreEqual(2, SkillRules.CastHits(r));
+            Assert.IsTrue(SkillRules.Reaches(r, 1.5f, 2.9f, 180));
+            Assert.IsFalse(SkillRules.Reaches(r, 1.5f, 3.1f, 0));
+        }
+
+        [Test]
+        public void ChallengeProvokesFiveSecondsOnCommonAndThreeOnABossWithCommandVoiceAdding()
+        {
+            var r = Pick(SkillCatalog.Knight, "challenge");
+            PaysAndCools(SkillCatalog.Knight, r.Id);
+            Assert.AreEqual(5f, SkillRules.ProvokeSeconds(false, 0, 0), 1e-4f);
+            Assert.AreEqual(3f, SkillRules.ProvokeSeconds(true, 10, 0), 1e-4f);
+            Assert.AreEqual(0f, SkillRules.ProvokeSeconds(true, 10, 18), 1e-4f, "a boss resists while immune");
+            Assert.AreEqual(8f, SkillRules.ProvokeSeconds(false, 0, 0, 3f), 1e-4f);
+            Assert.IsTrue(SkillRules.Reaches(r, 1.5f, 7.9f, 180));
+            Assert.IsFalse(SkillRules.Reaches(r, 1.5f, 8.1f, 0));
+        }
+
+        [Test]
+        public void IronStanceGrantsGuardThatCutsDamageTakenByTwentyPercent()
+        {
+            var r = Pick(SkillCatalog.Knight, "iron_stance");
+            PaysAndCools(SkillCatalog.Knight, r.Id);
+            var buffs = new BuffSet();
+            AppliesGrants(r, buffs);
+            Assert.IsTrue(buffs.Has(Buff.Guard));
+            Assert.AreEqual(0.8f, buffs.DamageTakenFactor, 1e-4f);
+        }
+
+        [Test]
+        public void ShieldSlamDashesEightMetresHitsPushesAndStuns()
+        {
+            var r = Pick(SkillCatalog.Knight, "shield_slam");
+            PaysAndCools(SkillCatalog.Knight, r.Id);
+            AssertBlow(Plain(WeaponFamily.Sword), r);
+            Assert.AreEqual(8f, r.Sum(SkillEffectKind.SelfDash), 1e-4f);
+            Assert.AreEqual(CombatRules.Push(10, 0, SkillTuning.ShieldSlamPower), CombatRules.Push(10, 0, r.Sum(SkillEffectKind.Push)), 1e-4f);
+            Assert.AreEqual(0.6f, r.Sum(SkillEffectKind.Stun), 1e-4f);
+        }
+
+        [Test]
+        public void IronStompHitsAllWithinThreeMetresAndStunsAndPushes()
+        {
+            var r = Pick(SkillCatalog.Knight, "iron_stomp");
+            PaysAndCools(SkillCatalog.Knight, r.Id);
+            AssertBlow(Plain(WeaponFamily.Sword), r);
+            Assert.IsTrue(SkillRules.Reaches(r, 1.5f, 2.9f, 180), "all around");
+            Assert.IsFalse(SkillRules.Reaches(r, 1.5f, 3.1f, 0));
+            Assert.AreEqual(0.6f, r.Sum(SkillEffectKind.Stun), 1e-4f);
+            Assert.AreEqual(SkillTuning.StompPower, r.Sum(SkillEffectKind.Push), 1e-4f);
+        }
+
+        [Test]
+        public void ShieldRiposteOpensAGuardWindowAndAnswersForTwoHundredFiftyPercentAndStun()
+        {
+            var r = Pick(SkillCatalog.Knight, "shield_riposte");
+            PaysAndCools(SkillCatalog.Knight, r.Id);
+            AssertBlow(Plain(WeaponFamily.Sword), r);
+            Assert.AreEqual(SkillTuning.RiposteWindow, r.Sum(SkillEffectKind.Riposte), 1e-4f);
+            Assert.AreEqual(1.5f, r.Sum(SkillEffectKind.Stun), 1e-4f);
+            Assert.IsFalse(SkillRules.Reaches(r, 1.5f, 0, 0), "self: it reaches nobody until the guard is struck");
+        }
+
+        [Test]
+        public void DoubleStabHitsTwiceAndDoublesFromBehind()
+        {
+            var r = Pick(SkillCatalog.Thief, "double_stab");
+            PaysAndCools(SkillCatalog.Thief, r.Id);
+            AssertBlow(Plain(WeaponFamily.Dagger), r);
+            Assert.AreEqual(2, SkillRules.CastHits(r));
+            float damage = r.Sum(SkillEffectKind.Damage), bonus = r.Sum(SkillEffectKind.BackBonus);
+            Assert.AreEqual(2f, SkillRules.BackFactor(damage, bonus, true), 1e-4f);
+            Assert.AreEqual(1f, SkillRules.BackFactor(damage, bonus, false), 1e-4f);
+        }
+
+        [Test]
+        public void ThrownDaggerIsAProjectileThatNeedsNoBow()
+        {
+            var r = Pick(SkillCatalog.Thief, "thrown_dagger");
+            PaysAndCools(SkillCatalog.Thief, r.Id);
+            AssertBlow(Plain(WeaponFamily.Dagger), r);
+            Assert.IsTrue(SkillRules.IsProjectile(r));
+            Assert.IsFalse(SkillRules.Shoots(r), "thrown: a melee weapon is enough");
+            var loose = new PassiveBuild(); loose.SetClass(AdventurerClass.Thief); loose.Raise(PassiveId.LooseHand);
+            Assert.AreEqual(0.95f, new PassiveCombat(loose).SkillCooldownFactor(r), 1e-4f, "counts as thrown for Mano Suelta");
+        }
+
+        [Test]
+        public void SmokeVeilStepsBackHidesBeyondTwoMetresAndGrantsHaste()
+        {
+            var r = Pick(SkillCatalog.Thief, "smoke_veil");
+            PaysAndCools(SkillCatalog.Thief, r.Id);
+            Assert.AreEqual(-4f, r.Sum(SkillEffectKind.SelfDash), 1e-4f);
+            float stealth = r.Sum(SkillEffectKind.Stealth);
+            Assert.AreEqual(SkillTuning.StealthSeconds, stealth, 1e-4f);
+            Assert.IsTrue(SkillRules.StealthHolds(stealth, 3f));
+            Assert.IsFalse(SkillRules.StealthHolds(stealth, 1.5f), "close foes still notice");
+            var buffs = new BuffSet();
+            AppliesGrants(r, buffs);
+            Assert.AreEqual(SkillTuning.HasteSpeed, buffs.SpeedFactor, 1e-4f);
+        }
+
+        [Test]
+        public void AdvantageLeapMarksTheCrosshairFoeAndBlinksBehindIt()
+        {
+            var r = Pick(SkillCatalog.Thief, "advantage_leap");
+            PaysAndCools(SkillCatalog.Thief, r.Id);
+            AssertBlow(Plain(WeaponFamily.Dagger), r);
+            int mark = SkillRules.Mark(r, new[] { (5f, 10f), (4f, 3f), (12f, 0f), (6f, 25f) });
+            Assert.AreEqual(1, mark, "closest to the crosshair within 10 m and 20 degrees");
+            var spot = SkillRules.BehindSpot(0, 5, 0, 1, 0.5f);
+            Assert.AreEqual(0f, spot.x, 1e-4f);
+            Assert.AreEqual(5f - (0.5f + SkillTuning.BlinkBehindGap), spot.z, 1e-4f);
+            Assert.AreEqual(SkillTuning.LeapRange, r.Sum(SkillEffectKind.BlinkBehind), 1e-4f);
+        }
+
+        [Test]
+        public void AmbushIsAHeavyBlowThatHitsSevenQuartersFromBehind()
+        {
+            var r = Pick(SkillCatalog.Thief, "ambush");
+            PaysAndCools(SkillCatalog.Thief, r.Id);
+            Assert.IsTrue(AssertBlow(Plain(WeaponFamily.Dagger), r).Heavy);
+            Assert.AreEqual(1.75f, SkillRules.BackFactor(r.Sum(SkillEffectKind.Damage), r.Sum(SkillEffectKind.BackBonus), true), 1e-4f);
+        }
+
+        [Test]
+        public void VolleyBurstLoosesThreeArrowsAtSixtyPercentOnItsOwnClock()
+        {
+            var r = Pick(SkillCatalog.Marksman, "volley_burst");
+            PaysAndCools(SkillCatalog.Marksman, r.Id);
+            AssertBlow(Plain(WeaponFamily.Bow), r);
+            var pulse = new SkillPulse(r);
+            Assert.AreEqual(1, pulse.Advance(0));
+            Assert.AreEqual(0, pulse.Advance(SkillTuning.RafagaGap - 0.05f));
+            Assert.AreEqual(1, pulse.Advance(0.05f));
+            Assert.AreEqual(1, pulse.Advance(SkillTuning.RafagaGap));
+            Assert.IsTrue(pulse.Done);
+        }
+
+        [Test]
+        public void ArrowFanLoosesThreeArrowsOverFortyDegreesAtFiftyPercent()
+        {
+            var r = Pick(SkillCatalog.Marksman, "arrow_fan");
+            PaysAndCools(SkillCatalog.Marksman, r.Id);
+            AssertBlow(Plain(WeaponFamily.Bow), r);
+            CollectionAssert.AreEqual(new[] { -20f, 0f, 20f }, SkillRules.FanAngles(r));
+        }
+
+        [Test]
+        public void TwinBoltsFireTwiceHomingOnTheMarkedFoe()
+        {
+            var r = Pick(SkillCatalog.Marksman, "twin_bolts");
+            PaysAndCools(SkillCatalog.Marksman, r.Id);
+            AssertBlow(Plain(WeaponFamily.Bow), r);
+            Assert.AreEqual(2, r.Hits);
+            Assert.AreEqual(2, SkillRules.Mark(r, new[] { (30f, 0f), (10f, 15f), (9f, 5f) }), "foe at 30 m is out of range: the 5 degree one wins");
+            Assert.AreEqual(-1, SkillRules.Mark(r, new[] { (10f, 25f) }), "nothing near the crosshair: no mark");
+        }
+
+        [Test]
+        public void FallBackJumpsSixMetresBackAndShootsForOneHundredTwentyPercent()
+        {
+            var r = Pick(SkillCatalog.Marksman, "fall_back");
+            PaysAndCools(SkillCatalog.Marksman, r.Id);
+            AssertBlow(Plain(WeaponFamily.Bow), r);
+            Assert.AreEqual(-6f, r.Sum(SkillEffectKind.SelfDash), 1e-4f);
+            Assert.IsTrue(SkillRules.IsDisplacement(r));
+            Assert.IsTrue(SkillRules.Shoots(r));
+        }
+
+        [Test]
+        public void FeatherDownpourRainsThreeTimesOneSecondApartOverFiveMetres()
+        {
+            var r = Pick(SkillCatalog.Marksman, "feather_downpour");
+            PaysAndCools(SkillCatalog.Marksman, r.Id);
+            AssertBlow(Plain(WeaponFamily.Bow), r);
+            Assert.IsTrue(SkillRules.IsZone(r));
+            Assert.AreEqual(3f, SkillRules.ZoneDuration(r), 1e-4f);
+            Assert.IsTrue(SkillRules.Reaches(r, 1.5f, 4.9f, 180), "Ground: distance from the area's centre");
+            Assert.IsFalse(SkillRules.Reaches(r, 1.5f, 5.1f, 0));
+            var pulse = new SkillPulse(r);
+            Assert.AreEqual(1, pulse.Advance(0));
+            Assert.AreEqual(1, pulse.Advance(1));
+            Assert.AreEqual(1, pulse.Advance(1));
+            Assert.IsTrue(pulse.Done);
+        }
+
+        [Test]
+        public void MagicDartsAreThreePureHomingHitsOfTwentyTwoAndAHalfPercent()
+        {
+            var r = Pick(SkillCatalog.Sorcerer, "magic_darts");
+            PaysAndCools(SkillCatalog.Sorcerer, r.Id);
+            var blow = AssertBlow(ElementalFocus(Element.Fire), r);
+            Assert.AreEqual(Element.None, blow.Element);
+            Assert.AreEqual(3, r.Hits);
+        }
+
+        [Test]
+        public void MageBarrierRaisesThirtyPercentOfMaxManaForTwentySeconds()
+        {
+            var r = Pick(SkillCatalog.Sorcerer, "mage_barrier");
+            PaysAndCools(SkillCatalog.Sorcerer, r.Id);
+            Assert.IsTrue(SkillRules.Shields(r));
+            Assert.AreEqual(60f, SkillRules.BarrierPoints(r, 200, 0), 1e-4f);
+            Assert.AreEqual(BarrierTuning.MageBarrierSeconds, r.Duration, 1e-4f);
+        }
+
+        [Test]
+        public void FocusSparkCarriesTheFocusElementAndInflictsItsStatus()
+        {
+            var r = Pick(SkillCatalog.Sorcerer, "focus_spark");
+            PaysAndCools(SkillCatalog.Sorcerer, r.Id);
+            var staff = ElementalFocus(Element.Fire);
+            Assert.AreEqual(Element.Fire, AssertBlow(staff, r).Element);
+            Assert.IsTrue(r.Has(SkillEffectKind.InflictElement));
+            Assert.AreEqual(Status.Burn, SkillRules.StatusOf(Element.Fire));
+        }
+
+        [Test]
+        public void ArcaneOrbBurstsOnTheGroundFourMetresWideForSeventyFivePercent()
+        {
+            var r = Pick(SkillCatalog.Sorcerer, "arcane_orb");
+            PaysAndCools(SkillCatalog.Sorcerer, r.Id);
+            Assert.AreEqual(Element.None, AssertBlow(ElementalFocus(Element.Fire), r).Element);
+            Assert.IsTrue(SkillRules.Reaches(r, 1.5f, 3.9f, 90));
+            Assert.IsFalse(SkillRules.Reaches(r, 1.5f, 4.1f, 0));
+            Assert.IsFalse(SkillRules.IsZone(r), "one burst, not a lingering zone");
+        }
+
+        [Test]
+        public void ManaBeamHitsAHalfWidthLineThirtyMetresLong()
+        {
+            var r = Pick(SkillCatalog.Sorcerer, "mana_beam");
+            PaysAndCools(SkillCatalog.Sorcerer, r.Id);
+            Assert.IsTrue(AssertBlow(Plain(WeaponFamily.Staff), r).Heavy);
+            Assert.IsTrue(SkillRules.ReachesLine(r, 0, 29, 0, 1));
+            Assert.IsFalse(SkillRules.ReachesLine(r, 0, 31, 0, 1));
+            Assert.IsTrue(SkillRules.ReachesLine(r, 0.5f, 10, 0, 1));
+            Assert.IsFalse(SkillRules.ReachesLine(r, 0.7f, 10, 0, 1));
+        }
+
+        [Test]
+        public void SoothingTouchHealsEightyPercentOfThePowerAndNeverPastMax()
+        {
+            var r = Pick(SkillCatalog.Healer, "soothing_touch");
+            PaysAndCools(SkillCatalog.Healer, r.Id);
+            var staff = Plain(WeaponFamily.Staff);
+            Assert.AreEqual(SkillRules.BasePower(staff) * 0.8f, SkillRules.HitHeal(SkillRules.BasePower(staff), r), 1e-3f);
+            Assert.AreEqual(100f, SkillRules.Heal(95f, 100f, 40f), 1e-4f);
+            Assert.AreEqual(Element.Light, r.Element);
+        }
+
+        [Test]
+        public void DawnSparkIsALightBlowOfSixtyFivePercent()
+        {
+            var r = Pick(SkillCatalog.Healer, "dawn_spark");
+            PaysAndCools(SkillCatalog.Healer, r.Id);
+            var blow = AssertBlow(Plain(WeaponFamily.Staff), r);
+            Assert.AreEqual(Element.Light, blow.Element);
+            Assert.AreEqual(1f, blow.ElementShare, 1e-4f);
+        }
+
+        [Test]
+        public void ProtectiveBarrierRaisesEightyPercentOfHealingPowerForFifteenSeconds()
+        {
+            var r = Pick(SkillCatalog.Healer, "protective_barrier");
+            PaysAndCools(SkillCatalog.Healer, r.Id);
+            Assert.IsTrue(SkillRules.Shields(r));
+            Assert.AreEqual(40f, SkillRules.BarrierPoints(r, 0, 50), 1e-4f);
+            Assert.AreEqual(BarrierTuning.ProtectiveBarrierSeconds, r.Duration, 1e-4f);
+        }
+
+        [Test]
+        public void ReliefCircleHealsAnAreaAndCleansesOneStatus()
+        {
+            var r = Pick(SkillCatalog.Healer, "relief_circle");
+            PaysAndCools(SkillCatalog.Healer, r.Id);
+            Assert.AreEqual(75f, r.Sum(SkillEffectKind.Heal), 1e-4f);
+            Assert.IsTrue(SkillRules.Cleanses(r));
+            Assert.IsTrue(SkillRules.Reaches(r, 1.5f, 4.9f, 90));
+            Assert.IsFalse(SkillRules.Reaches(r, 1.5f, 5.1f, 0));
+            var statuses = new StatusSet(); statuses.Apply(Status.Burn);
+            Assert.AreEqual(Status.Burn, statuses.Cleanse());
+        }
+
+        [Test]
+        public void SwiftSuccourHealsOneHundredFortyPercentAtOnceAndCleanses()
+        {
+            var r = Pick(SkillCatalog.Healer, "swift_succour");
+            PaysAndCools(SkillCatalog.Healer, r.Id);
+            Assert.AreEqual(0f, r.Prep, 1e-4f);
+            Assert.AreEqual(140f, r.Sum(SkillEffectKind.Heal), 1e-4f);
+            Assert.AreEqual(1.4f * 10f, SkillRules.HitHeal(10, r), 1e-4f);
+            Assert.IsTrue(SkillRules.Cleanses(r));
+        }
+
+        [Test]
+        public void KnuckleBurstPunchesThreeTimesFreeAndFeedsFiveKiPerHit()
+        {
+            var r = Pick(SkillCatalog.Brawler, "knuckle_burst");
+            var bar = new SkillBar(SkillCatalog.Brawler);
+            var ki = new Ki();
+            Assert.AreEqual(SkillRefusal.None, bar.Use(0, new Vigor(100), 0, ki: ki), "costs no ki, even with none");
+            Assert.AreEqual(4f, bar.CooldownLeft(0, 0), 1e-4f);
+            AssertBlow(new Loadout(Weapon.Fists()), r);
+            Assert.AreEqual(3, SkillRules.CastHits(r));
+            for (int i = 0; i < r.Hits; i++) ki.Gain(r.Sum(SkillEffectKind.GainKi), i);
+            Assert.AreEqual(15f, ki.Current, 1e-4f);
+        }
+
+        [Test]
+        public void FleetingStepDashesFiveMetresInvulnerableAndGrantsFlurry()
+        {
+            var r = Pick(SkillCatalog.Brawler, "fleeting_step");
+            PaysAndCools(SkillCatalog.Brawler, r.Id);
+            Assert.IsTrue(r.InvulnerableDash);
+            Assert.AreEqual(5f, r.Sum(SkillEffectKind.SelfDash), 1e-4f);
+            var buffs = new BuffSet();
+            AppliesGrants(r, buffs);
+            Assert.AreEqual(SkillTuning.FlurryTime, buffs.Remaining(Buff.Flurry), 1e-4f);
+            Assert.AreEqual(SkillTuning.FlurryAttackSpeed, buffs.AttackSpeedFactor, 1e-4f);
+            Assert.AreEqual(1f, buffs.SpeedFactor, 1e-4f);
+        }
+
+        [Test]
+        public void RiftPalmHitsForOneHundredFiftyPercentAndShovesAFixedThreeMetres()
+        {
+            var r = Pick(SkillCatalog.Brawler, "rift_palm");
+            PaysAndCools(SkillCatalog.Brawler, r.Id);
+            AssertBlow(new Loadout(Weapon.Fists()), r);
+            var knock = CombatRules.ForcedKnock(r.Sum(SkillEffectKind.ForcedPush), 80f);
+            Assert.AreEqual(3f, knock.Distance, 1e-4f);
+        }
+
+        [Test]
+        public void LowSweepHitsEveryoneWithinThreeMetresAndSlowsThem()
+        {
+            var r = Pick(SkillCatalog.Brawler, "low_sweep");
+            PaysAndCools(SkillCatalog.Brawler, r.Id);
+            AssertBlow(new Loadout(Weapon.Fists()), r);
+            Assert.IsTrue(SkillRules.Reaches(r, 1f, 2.9f, 180));
+            Assert.IsFalse(SkillRules.Reaches(r, 1f, 3.1f, 0));
+            var slowed = new StatusSet(); slowed.Apply(Status.Slow);
+            Assert.AreEqual(CombatTuning.SlowFactor, slowed.SpeedFactor, 1e-4f);
+        }
+
+        [Test]
+        public void FistPathHitsALineTenMetresLongAndPushes()
+        {
+            var r = Pick(SkillCatalog.Brawler, "fist_path");
+            PaysAndCools(SkillCatalog.Brawler, r.Id);
+            Assert.IsTrue(AssertBlow(new Loadout(Weapon.Fists()), r).Heavy);
+            Assert.IsTrue(SkillRules.ReachesLine(r, 0, 9.5f, 0, 1));
+            Assert.IsFalse(SkillRules.ReachesLine(r, 0, 11f, 0, 1));
+            Assert.IsFalse(SkillRules.ReachesLine(r, 1f, 5f, 0, 1), "outside the 0.75 m half-width");
+            Assert.AreEqual(SkillTuning.FistPathPower, r.Sum(SkillEffectKind.Push), 1e-4f);
+        }
+
+        [Test]
+        public void UmbralBoltIsAHomingDarkBlowOfHalfASpell()
+        {
+            var r = Pick(SkillCatalog.Warlock, "umbral_bolt");
+            PaysAndCools(SkillCatalog.Warlock, r.Id);
+            var blow = AssertBlow(Plain(WeaponFamily.Staff), r);
+            Assert.AreEqual(Element.Dark, blow.Element);
+            Assert.AreEqual(1, SkillRules.Mark(r, new[] { (30f, 0f), (10f, 5f) }), "the 30 m foe is out of range");
+        }
+
+        [Test]
+        public void DuskMarkCursesWhatItHitsCuttingItsDamageAndHealing()
+        {
+            var r = Pick(SkillCatalog.Warlock, "dusk_mark");
+            PaysAndCools(SkillCatalog.Warlock, r.Id);
+            Assert.AreEqual(Element.Dark, AssertBlow(Plain(WeaponFamily.Staff), r).Element);
+            var inflicted = System.Array.Find(r.Effects, e => e.Kind == SkillEffectKind.Inflict).Status;
+            Assert.AreEqual(Status.Curse, inflicted);
+            var target = new StatusSet(); target.Apply(inflicted);
+            Assert.AreEqual(CombatTuning.CurseDamageFactor, target.DamageFactor, 1e-4f);
+            Assert.AreEqual(CombatTuning.CurseHealFactor, target.HealReceivedFactor, 1e-4f);
+        }
+
+        [Test]
+        public void VitalSipReturnsHalfOfTheDamageItDealsAsHealing()
+        {
+            var r = Pick(SkillCatalog.Warlock, "vital_sip");
+            PaysAndCools(SkillCatalog.Warlock, r.Id);
+            var blow = AssertBlow(Plain(WeaponFamily.Staff), r);
+            Assert.AreEqual(Element.Dark, blow.Element);
+            Assert.AreEqual(50f, r.Sum(SkillEffectKind.Drain), 1e-4f);
+            Assert.AreEqual(blow.Damage * 0.5f, SkillRules.DrainHeal(blow.Damage, r.Sum(SkillEffectKind.Drain)), 1e-4f);
+        }
+
+        [Test]
+        public void PenumbraPoolPulsesSixTimesAndTotalsAboutFortyPercent()
+        {
+            var r = Pick(SkillCatalog.Warlock, "penumbra_pool");
+            PaysAndCools(SkillCatalog.Warlock, r.Id);
+            AssertBlow(Plain(WeaponFamily.Staff), r);
+            Assert.IsTrue(SkillRules.IsZone(r));
+            Assert.AreEqual(6f, SkillRules.ZoneDuration(r), 1e-4f);
+            Assert.AreEqual(40.5f, r.Hits * r.Sum(SkillEffectKind.Damage), 1e-3f);
+            var pulse = new SkillPulse(r);
+            int landed = pulse.Advance(0) + pulse.Advance(5f);
+            Assert.AreEqual(6, landed);
+            Assert.IsTrue(pulse.Done);
+            Assert.IsTrue(r.Has(SkillEffectKind.Slow));
+            Assert.IsTrue(System.Array.Exists(r.Effects, e => e.Kind == SkillEffectKind.Inflict && e.Status == Status.Poison));
+        }
+
+        [Test]
+        public void BloodPriceSpendsTwentyPercentOfMaxLifeAndHitsForOneHundredFortyPercentCursed()
+        {
+            var r = Pick(SkillCatalog.Warlock, "blood_price");
+            PaysAndCools(SkillCatalog.Warlock, r.Id);
+            Assert.IsTrue(AssertBlow(Plain(WeaponFamily.Staff), r).Heavy);
+            Assert.AreEqual(20f, SkillRules.LifeCost(r, 100f), 1e-4f);
+            Assert.IsFalse(SkillRules.CanPayLife(r, 20f, 100f));
+            Assert.IsTrue(SkillRules.CanPayLife(r, 21f, 100f));
+            Assert.IsTrue(System.Array.Exists(r.Effects, e => e.Kind == SkillEffectKind.Inflict && e.Status == Status.Curse));
+        }
     }
 }
