@@ -610,7 +610,7 @@ public sealed partial class ArenaBootstrap
         if (patrolSpecs.Count == 0) return;
 
         var dest = forestSiteVisuals ? forestSiteVisuals.EscortDestinationWorld : merchantPos;
-        var anchor = Vector3.Lerp(merchantPos, dest, 0.35f);
+        var anchor = Vector3.MoveTowards(merchantPos, Vector3.Lerp(merchantPos, dest, 0.35f), ErrandSiteTuning.EscortAmbushAheadMax);
         var fireCells = CollectForestFireCells();
         var candidates = new List<Vector3>();
         for (int z = 0; z < Cave.Height; z++)

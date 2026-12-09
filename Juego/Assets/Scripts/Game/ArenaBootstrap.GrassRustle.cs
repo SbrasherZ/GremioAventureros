@@ -11,6 +11,7 @@ public sealed partial class ArenaBootstrap
 
     public int GrassRustleCountForTest => enemyRustles.Count + pickupRustles.Count;
     public int EnemyGrassRustleCountForTest => enemyRustles.Count;
+    public bool HasGrassRustleForTest(ArenaEnemy e) => enemyRustles.ContainsKey(e);
 
     void UpdateForestGrassRustles()
     {

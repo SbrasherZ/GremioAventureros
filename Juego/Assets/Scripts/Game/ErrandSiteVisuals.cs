@@ -70,6 +70,7 @@ public static class ErrandSiteTuning
     public const float EscortHealthRankE = 40f;
     public const float EscortHitRadius = 2.0f;
     public const float EscortDamagePerSecond = 8f;
+    public const float EscortAmbushAheadMax = 8f; // metres ahead of the merchant the ambush gathers: 35 % of a long road put it 40+ m off, out of the 6-16 m ring
     public const float EscortCartBackOffset = 1.15f;
     public const float EscortCartBedLength = 1.28f;
     public const float EscortCartBedWidth = 0.88f;

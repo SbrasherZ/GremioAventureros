@@ -523,12 +523,12 @@ public class ErrandVerbsOutingTests
 
         Object.Destroy(spot);
         wolf.enabled = true;
-        int before = Arena.EnemyGrassRustleCountForTest;
+        Assert.IsTrue(Arena.HasGrassRustleForTest(wolf));
         wolf.Wake(propagate: false);
         yield return null;
         yield return null; // Destroy lands at the end of the frame that calls it
         Assert.IsTrue(rustle == null, "an awake wolf leaves no shaking clump behind");
-        Assert.AreEqual(before - 1, Arena.EnemyGrassRustleCountForTest);
+        Assert.IsFalse(Arena.HasGrassRustleForTest(wolf), "the woken wolf's clump is dropped"); // not the total: dormant hunters may walk into tall grass meanwhile
     }
 
     [UnityTest]
