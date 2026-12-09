@@ -40,7 +40,7 @@ public partial class GuildBootstrap
         }
 
         if (!building && !NearGate() && !(AtCounter && HasCounterRequest) && !(BossRole && AtCounterFacing)
-            && !AtBossChair && !AtStorage && AtShopCounter && keyboard.eKey.wasPressedThisFrame)
+            && !AtBossChair && !AtStorage && AtShopCounterFacing && keyboard.eKey.wasPressedThisFrame)
         {
             if (BossRole && ArrivedTradeRequest != null) OpenTradeNote();
             else OpenShowcaseMenu();

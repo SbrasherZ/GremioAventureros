@@ -236,8 +236,9 @@ public partial class GuildBootstrap
         if (openPlot == null || openPlot.Occupied || planPlot == null) return false;
         int seed = rng != null ? rng.Next() : UnityEngine.Random.Range(1, int.MaxValue);
         if (!guild.StartGuildBuild(planPlot, seed)) return false;
+        PickWidestDoor(planPlot.Id);
         string kind = guild.IsBusiness(planPlot.Id) ? "tienda" : "casa";
-        Log($"Obra del gremio: {kind} en la parcela {planPlot.Id + 1}, lista en {Guild.GuildBuildDays} días", LogTab.Town);
+        Log($"Obra del gremio: {kind} en la parcela {planPlot.Id + 1}, lista en {Guild.GuildBuildDays} días. En construcción, mirándola: F cambia el diseño, R gira la puerta", LogTab.Town);
         Save();
         RefreshTown();
         townMapDirty = true;
@@ -919,7 +920,7 @@ public partial class GuildBootstrap
         string residentName = home != null && !home.IsShop && home.Owner != null ? home.Owner.ShownName : "nadie";
 
         var presentNames = new List<string>();
-        foreach (var npc in FindObjectsByType<AdventurerNpc>())
+        foreach (var npc in NpcsThisFrame())
         {
             if (npc && npc.Data != null && territory.PlotAt(npc.transform.position)?.PlanId == planId)
                 presentNames.Add(SeenName(npc.Data));

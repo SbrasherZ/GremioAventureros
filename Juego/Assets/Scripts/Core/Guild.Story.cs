@@ -36,6 +36,7 @@ namespace AdventurersGuild.Core
         public bool Decisive;    // without the modifier the roll would have gone the other way
         public int Reputation;   // what the guild earned or lost with the Crown
         public int Profit;       // what the guild kept from the contract before tavern spending and loot buy-backs
+        public int BossPay;      // the Boss's own share of the wages, to his purse, when he went in person in Boss mode
         public int Tavern;       // what the party spent at the guild's tavern (already in the till)
         public int PotionsUsed, AntidotesUsed;
         public readonly List<Moment> Moments = new List<Moment>();

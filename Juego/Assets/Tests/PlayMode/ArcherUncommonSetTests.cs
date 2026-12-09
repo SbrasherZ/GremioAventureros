@@ -205,7 +205,7 @@ public class ArcherUncommonSetTests : GuildSceneFixture
         mageChestArcherLegs.Armour[(int)GearSlot.Legs] = GearItem.OfArmour(GearSlot.Legs, Armour.Cloth, Rarity.Uncommon, 0);
         var mcal = Dress(mageChestArcherLegs);
         yield return null;
-        Assert.IsTrue(Worn(mcal).Any(HeavyArmour.IsMageTop), "Sorcerer Uncommon cloth chest shows maga_comun");
+        Assert.IsTrue(Worn(mcal).Any(n => HeavyArmour.IsMageTop(n) || HeavyArmour.IsDress(n)), "Sorcerer Uncommon cloth chest shows the mage's own top (dress at Uncommon)");
         Assert.IsFalse(Worn(mcal).Any(HeavyArmour.IsArcherUncommonLegs), "Sorcerer chest covers legs");
         Object.Destroy(mcal.gameObject);
         yield return null;

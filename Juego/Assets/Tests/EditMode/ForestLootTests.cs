@@ -225,6 +225,24 @@ namespace AdventurersGuild.Core.Tests
         }
 
         [Test]
+        public void LootCarriedInThePackLeavesTheGatheredItems()
+        {
+            var story = RealStory();
+            var map = ForestGenerator.Generate(MapsOf(ErrandBoardTuning.ForestBiome)[0].Provides, 777);
+            var run = new ErrandRun(new Errand { Rank = Rank.F, Biome = "forest", Goals = new List<ErrandGoal>() }, map, 31);
+            var placed = run.PlaceLoot(story);
+            int item = placed.ToList().FindIndex(n => n.Contents.Count > 0);
+            var (id, units) = placed[item].Contents[0];
+            run.OpenLoot(item);
+            int gathered = run.GatheredUnits()[id];
+
+            run.CarryLoot(id, units - 1);
+            Assert.AreEqual(gathered - (units - 1), run.GatheredUnits()[id], "what went into the pack is not handed over again");
+            run.CarryLoot(id, units + 50);
+            Assert.IsFalse(run.GatheredUnits().ContainsKey(id), "never below zero");
+        }
+
+        [Test]
         public void SettleErrandSplitsLootCopperAmongTheSurvivors()
         {
             Guild NewGuild(out Adventurer a, out Adventurer b)
@@ -250,7 +268,9 @@ namespace AdventurersGuild.Core.Tests
             var baseline = new Guild { Copper = 500, Story = RealStory() };
             baseline.SettleErrand(Array.Empty<Adventurer>(), new Mission("Patrulla", Rank.F, false, 100), outcome, Array.Empty<Adventurer>(), none, null, new Random(5));
             bossAlone.SettleErrand(Array.Empty<Adventurer>(), new Mission("Patrulla", Rank.F, false, 100), outcome, Array.Empty<Adventurer>(), none, null, new Random(5), lootCopper: 7);
-            Assert.AreEqual(baseline.Copper + 7, bossAlone.Copper, "the Boss alone puts it in the till");
+            // Changed 2026-12-07 (author): what the Boss picks up lands in the purse his Tab inventory shows, not in the till.
+            Assert.AreEqual(baseline.Copper, bossAlone.Copper, "the till does not get it");
+            Assert.AreEqual(baseline.BossCopper + 7, bossAlone.BossCopper, "the Boss alone keeps it in his own purse");
         }
     }
 }

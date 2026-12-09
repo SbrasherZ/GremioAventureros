@@ -137,7 +137,9 @@ public sealed class HerdSheep : MonoBehaviour
         movingThisFrame = false;
         Vector3 pos = transform.position;
 
-        if (!Penned && FlatDist(pos, penCenter) <= HerdTuning.HerdPenRadius)
+        // The whole fenced square counts (a sheep in a corner, 4.2 m from the centre, was left out by the old 3 m circle).
+        if (!Penned && (FlatDist(pos, penCenter) <= HerdTuning.HerdPenRadius
+            || (Mathf.Abs(pos.x - penCenter.x) <= HerdTuning.CorralHalfSpan && Mathf.Abs(pos.z - penCenter.z) <= HerdTuning.CorralHalfSpan)))
         {
             Vector3 targetSpot = onPenned != null ? onPenned(SiteIndex) : penCenter;
             MarkPenned(targetSpot);

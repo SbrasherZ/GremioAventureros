@@ -19,6 +19,11 @@ public partial class GuildBootstrap
     const int GuildStatueCost = 250;
     const int PlantedTreeCost = 30;
     const int EntranceArchCost = 300;
+    // Office pieces (author, 2026-12-07), copper.
+    const int VisitorChairCost = 15, ContractCabinetCost = 50, MapTableCost = 120, RealmOrbCost = 150, TrophyCaseCost = 120,
+        BeastSkullCost = 80, TreasureChestCost = 90, HourglassCost = 70, LiquorTableCost = 40, BossPortraitCost = 50;
+    // Stone versions split from the wooden ones, and the small well (author, 2026-12-07), copper.
+    const int StoneBenchCost = 30, StonePlanterCost = 25, SmallWellCost = 80;
     const float MarkerY = 0.05f; // clears square cobbles (0.03 m) and main road crown (0.036 m) as well as hall planks
 
     enum BuildTab { Functional, Indoor, Outdoor }
@@ -55,6 +60,19 @@ public partial class GuildBootstrap
         (FurnitureType.GuildStatue, null, GuildStatueCost, null),
         (FurnitureType.PlantedTree, null, PlantedTreeCost, null),
         (FurnitureType.EntranceArch, null, EntranceArchCost, null),
+        (FurnitureType.VisitorChair, null, VisitorChairCost, null),
+        (FurnitureType.ContractCabinet, null, ContractCabinetCost, null),
+        (FurnitureType.MapTable, null, MapTableCost, null),
+        (FurnitureType.RealmOrb, null, RealmOrbCost, null),
+        (FurnitureType.TrophyCase, null, TrophyCaseCost, null),
+        (FurnitureType.BeastSkull, null, BeastSkullCost, null),
+        (FurnitureType.TreasureChest, null, TreasureChestCost, null),
+        (FurnitureType.Hourglass, null, HourglassCost, null),
+        (FurnitureType.LiquorTable, null, LiquorTableCost, null),
+        (FurnitureType.BossPortrait, null, BossPortraitCost, null),
+        (FurnitureType.StoneBench, null, StoneBenchCost, null),
+        (FurnitureType.StonePlanter, null, StonePlanterCost, null),
+        (FurnitureType.SmallWell, null, SmallWellCost, null),
     };
 
     static readonly int[][] TabEntries =
@@ -417,6 +435,7 @@ public partial class GuildBootstrap
         }
         building = active;
         if (territory) territory.HideFacts = active;
+        ShowHomePreview(null);
         if (ghost) Destroy(ghost);
         if (marker) Destroy(marker);
         if (active) Select(selected);
@@ -485,6 +504,8 @@ public partial class GuildBootstrap
             }
             return GuildHall.FitsOutdoor(footprint, ActiveTownPlan(), outdoorTaken);
         }
+        // shortcut: wall pieces only keep off doors (KeepClear), not off the board or each other; check those if players stack them.
+        if (Furniture.OnWall(model)) return GuildHall.Fits(footprint, System.Array.Empty<Rect>());
         if (!Furniture.TakesFloor(model)) return GuildHall.Inside(footprint); // rugs and chandeliers go under or over
         var p = player.transform.position;
         var taken = new List<Rect>(hallTaken) { Rect.MinMaxRect(p.x - 0.45f, p.z - 0.45f, p.x + 0.45f, p.z + 0.45f) };
@@ -539,6 +560,11 @@ public partial class GuildBootstrap
             snappedYaw = Mathf.Round(rawYaw / 180f) * 180f;
             return;
         }
+        if (Furniture.OnWall(model))
+        {
+            snappedPos = GuildHall.SnapToWall(floorPoint, out snappedYaw);
+            return;
+        }
         snappedPos = SnapFloorPoint(floorPoint);
         snappedYaw = rawYaw;
     }
@@ -554,7 +580,7 @@ public partial class GuildBootstrap
             return;
         }
         Log(Furniture.IsOutdoor(model)
-            ? $"No se puede colocar ahí: {NameOf(entry)} va en la plaza o al costado del camino, sin tapar pasos ni parcelas"
+            ? $"No se puede colocar ahí: {NameOf(entry)} va en la plaza del pueblo o al costado de avenidas y calles, sin tapar pasos ni parcelas"
             : $"No cabe ahí: {NameOf(entry)} pisaría otra pieza, la pared o un paso que debe quedar libre");
     }
 
@@ -685,6 +711,12 @@ public partial class GuildBootstrap
             ghostSeed = storedPieces[stored].seed;
             storedPieces.RemoveAt(stored);
         }
+        else if (entry.building == null && payWithMaterials)
+        {
+            string piece = entry.model.ToString();
+            if (FurnitureMaterials.Of(piece).Count == 0) { Log($"{NameOf(selected)} solo se compra con cobre (T: pagar con cobre)"); return; }
+            if (!FurnitureMaterials.Pay(guild, piece)) { Log($"Faltan materiales para {NameOf(selected)}: {MaterialsText(selected)}"); return; }
+        }
         else
         {
             bool paid = entry.building is Building b ? guild.Build(b) : guild.Spend(CostOf(selected));
@@ -723,6 +755,11 @@ public partial class GuildBootstrap
         // Q is used at the counter (Serve) and E for world interactions (Gate, Well, Campfire) even in build mode, so Z/X switch tabs.
         if (keyboard.zKey.wasPressedThisFrame) SwitchBuildTab(-1);
         if (keyboard.xKey.wasPressedThisFrame) SwitchBuildTab(1);
+        if (keyboard.tKey.wasPressedThisFrame)
+        {
+            payWithMaterials = !payWithMaterials;
+            Log(payWithMaterials ? "Ahora pagas los muebles con materiales del almacén" : "Ahora pagas los muebles con cobre");
+        }
         float wheel = mouse.scroll.ReadValue().y;
         if (wheel != 0) StepInCurrentTab(wheel < 0 ? 1 : -1);
 
@@ -766,8 +803,20 @@ public partial class GuildBootstrap
             }
         }
 
+        // A house or shop in sight: R turns its door, F (above) its design, and an unfinished house shows itself finished.
+        var aimedBuilding = aimedPlacedIndex < 0 ? LookedAtHome(shops: true) : null;
         if (keyboard.rKey.wasPressedThisFrame)
-            ghostRotation += Catalog[selected].model == FurnitureType.EntranceArch ? 180f : 90f;
+        {
+            if (aimedBuilding != null) TurnHomeDoor(aimedBuilding);
+            else ghostRotation += Catalog[selected].model == FurnitureType.EntranceArch ? 180f : 90f;
+        }
+        ShowHomePreview(aimedBuilding);
+        if (aimedBuilding != null)
+        {
+            ghost.SetActive(false);
+            marker.SetActive(false);
+            return;
+        }
 
         bool hoveringPlaced = aimedPlacedIndex >= 0 && aimedPlacedIndex < placed.Count && placed[aimedPlacedIndex].piece;
         if (!hasFloorHit)
@@ -807,8 +856,35 @@ public partial class GuildBootstrap
             string fAimed = Catalog[placed[aimedPlacedIndex].entry].model == FurnitureType.GuildStatue ? "F: otra clase" : "F: otra variante";
             return $"M: mover   {fAimed}{removeHint}   Alt: cursor   B: salir";
         }
-        string fHint = LookedAtHome() != null ? "F: otro estilo de casa" : "F: otra variante";
-        return $"Clic: colocar   R: girar   {fHint}   Rueda o 1-4: elegir   Alt: cursor   B: salir";
+        if (LookedAtHome(shops: true) is Home aimedHome)
+            return aimedHome.IsShop ? "R: girar la puerta   Alt: cursor   B: salir" : "F: otro estilo de casa   R: girar la puerta   Alt: cursor   B: salir";
+        string fHint = "F: otra variante";
+        return $"Clic: colocar   R: girar   {fHint}   T: pagar con {(payWithMaterials ? "cobre" : "materiales")}   Rueda o 1-4: elegir   Alt: cursor   B: salir";
+    }
+
+    bool payWithMaterials; // T in build mode: decorations are paid from the guild's stock instead of copper
+
+    // "2 tablones de roble + 1 trozo de mineral de hierro"; null for buildings and copper-only pieces.
+    string MaterialsText(int entry)
+    {
+        if (Catalog[entry].building != null) return null;
+        var bill = FurnitureMaterials.Of(Catalog[entry].model.ToString());
+        if (bill.Count == 0) return null;
+        return string.Join(" + ", bill.Select(b =>
+        {
+            var r = guild?.Story?.FindResource(b.Id);
+            string unit = r == null ? b.Id : b.Units == 1 ? r.Unit : r.Units;
+            return $"{b.Units} {unit}";
+        }));
+    }
+
+    // The card's short form: "6 madera + 4 hierro".
+    string ShortMaterials(int entry)
+    {
+        if (Catalog[entry].building != null) return null;
+        var bill = FurnitureMaterials.Of(Catalog[entry].model.ToString());
+        if (bill.Count == 0) return null;
+        return string.Join(" + ", bill.Select(b => $"{b.Units} {(b.Id == Guild.WoodId ? "madera" : b.Id == "mineral_hierro" ? "hierro" : b.Id)}"));
     }
 
     public int CatalogEntryOf(FurnitureType model) =>

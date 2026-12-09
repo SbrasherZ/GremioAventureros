@@ -15,24 +15,49 @@ public partial class GuildBootstrap
 
     bool QuickItemInUse => quickUse.Active;
 
-    // The arena and the outings run on a pack handed over by reference while the guild boots again from its save: the units used
-    // up there leave the saved pack here (a canteen leaves its empty one, bread and water count for hunger and thirst), the bar
-    // keeps the order it was given there, and each companion loses the potions it drank.
-    void CollectOutingConsumables()
+    // The arena runs on the departing guild's own objects (ArenaBootstrap.BossGuild) while this guild boots again from the save
+    // made at departure: the Boss's pack, stats, skills and passives come back as they are now (what he picked up, used up or
+    // changed in the Tab inventory there), and the look options the Expresividad page sets. True when there was one to take.
+    bool AdoptReturningBoss()
+    {
+        var away = ArenaBootstrap.ReturningBoss;
+        ArenaBootstrap.ReturningBoss = null;
+        ArenaBootstrap.BossGuild = null;
+        if (away == null || guild == null || away == guild) return false;
+        guild.AdoptBossFrom(away);
+        if (away.PlayerLook != null && guild.PlayerLook != null)
+        {
+            guild.PlayerLook.IdleStance = away.PlayerLook.IdleStance;
+            guild.PlayerLook.SitStyle = away.PlayerLook.SitStyle;
+            guild.PlayerLook.Set(FaceMoods.LookId, away.PlayerLook.Get(FaceMoods.LookId));
+            guild.PlayerLook.Set(HumanBody.BindingLookId, away.PlayerLook.Get(HumanBody.BindingLookId));
+        }
+        SpawnPlayerBody();
+        return true;
+    }
+
+    // Without an adopted pack (packAdopted false: a test that hands over only BossGear) the units used up in the arena leave the
+    // saved pack here; with it they are already gone. Either way bread and water count for hunger and thirst (a canteen leaves its
+    // empty one), the bar keeps the order it was given there, and each companion loses the potions it drank.
+    void CollectOutingConsumables(bool packAdopted)
     {
         bool any = ArenaBootstrap.PendingAmmo.Count > 0 || ArenaBootstrap.PendingConsumed.Count > 0 || ArenaBootstrap.PendingQuickBar != null || ArenaBootstrap.PendingCompanionPotions.Count > 0;
         if (!any || guild == null) return;
         foreach (var id in ArenaBootstrap.PendingConsumed)
         {
             var def = Consumables.Find(id);
-            if (ConsumableRules.Spend(def, guild.PlayerGear, guild.PlayerStorage)) ConsumableRules.ApplyNeeds(def, guild.PlayerAdventurer);
+            if (packAdopted) ConsumableRules.ApplyNeeds(def, guild.PlayerAdventurer);
+            else if (ConsumableRules.Spend(def, guild.PlayerGear, guild.PlayerStorage)) ConsumableRules.ApplyNeeds(def, guild.PlayerAdventurer);
         }
-        foreach (var pair in ArenaBootstrap.PendingAmmo) // arrows and bolts shot and not recovered
+        if (!packAdopted)
         {
-            int gone = Mathf.Min(pair.Value, guild.PlayerGear.CountResource(pair.Key));
-            if (gone > 0) guild.PlayerGear.RemoveResourceUnits(pair.Key, gone);
+            foreach (var pair in ArenaBootstrap.PendingAmmo) // arrows and bolts shot and not recovered
+            {
+                int gone = Mathf.Min(pair.Value, guild.PlayerGear.CountResource(pair.Key));
+                if (gone > 0) guild.PlayerGear.RemoveResourceUnits(pair.Key, gone);
+            }
+            if (ArenaBootstrap.PendingQuickBar != null) guild.PlayerGear.QuickBar.Load(ArenaBootstrap.PendingQuickBar);
         }
-        if (ArenaBootstrap.PendingQuickBar != null) guild.PlayerGear.QuickBar.Load(ArenaBootstrap.PendingQuickBar);
         var me = guild.PlayerAdventurer;
         foreach (var pair in ArenaBootstrap.PendingCompanionPotions)
         {

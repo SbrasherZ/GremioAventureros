@@ -11,7 +11,12 @@ using UnityEditor;
 /// </summary>
 sealed class UalAnimationImport : AssetPostprocessor
 {
-    static readonly string[] Takes = { "Walk_Loop", "Walk_Formal_Loop", "Jog_Fwd_Loop", "Sprint_Loop", "Death01" };
+    // Sitting on a chair: getting on and off play once, their travel baked into the pose like the death's.
+    static readonly string[] Takes =
+    {
+        "Walk_Loop", "Walk_Formal_Loop", "Jog_Fwd_Loop", "Sprint_Loop", "Death01",
+        "Sitting_Enter", "Sitting_Idle_Loop", "Sitting_Exit", "Sitting_Talking_Loop",
+    };
     // In the first file, then in UAL2_Standard_RM.fbx. Keep in step with FigureClips.ActionMarks.
     static readonly string[] ActionTakes =
     {
@@ -25,7 +30,7 @@ sealed class UalAnimationImport : AssetPostprocessor
         path.Replace('\\', '/').StartsWith("Assets/Resources/Animaciones/UAL", StringComparison.OrdinalIgnoreCase)
         && path.EndsWith(".fbx", StringComparison.OrdinalIgnoreCase);
 
-    public override uint GetVersion() => 3;
+    public override uint GetVersion() => 4;
     public override int GetPostprocessOrder() => 1; // after AnimationImport, which also takes every FBX under Resources/Animaciones
 
     void OnPreprocessModel()

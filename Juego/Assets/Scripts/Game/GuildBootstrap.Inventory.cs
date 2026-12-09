@@ -102,10 +102,10 @@ public partial class GuildBootstrap
     static readonly string[] InventoryTuckLabels = { "Afuera", "Dentro" }; // BossGear.TopTuckedIn false, true
     static readonly InventoryPage[] InventoryTabOrder =
     {
-        InventoryPage.State, InventoryPage.Character, InventoryPage.Stats, InventoryPage.Skills,
+        InventoryPage.State, InventoryPage.Character, InventoryPage.Stats, InventoryPage.Jobs, InventoryPage.Skills,
         InventoryPage.Expression, InventoryPage.Clan, InventoryPage.House, InventoryPage.Mount, InventoryPage.Pet,
     };
-    static readonly string[] InventoryPageLabels = { "Estado", "Inventario", "Atributos", "Habilidades", "Expresividad", "Clan", "Casa", "Montura", "Mascota" };
+    static readonly string[] InventoryPageLabels = { "Estado", "Inventario", "Atributos", "Oficios", "Habilidades", "Expresividad", "Clan", "Casa", "Montura", "Mascota" };
     static readonly GearSlot[] InventoryGearSlots = { GearSlot.Head, GearSlot.Chest, GearSlot.Hands, GearSlot.Legs, GearSlot.Feet };
     // Accessory slots have no item kinds yet; shown disabled as placeholders with their note in the hover tooltip.
     static readonly string[] InventoryAccessorySlotNames = { "Anillo", "Anillo", "Amuleto", "Capa", "Accesorio" };
@@ -125,7 +125,7 @@ public partial class GuildBootstrap
         ("piel_lobo", 3),
     };
 
-    enum InventoryPage { Character, Stats, Skills, Expression, Clan, House, Mount, Pet, State }
+    enum InventoryPage { Character, Stats, Skills, Expression, Clan, House, Mount, Pet, State, Jobs }
     enum InventoryInfoField { Name, Nickname, Rank, City, LevelAndClass }
     enum InventoryClickKind { None, Backpack, ArmourSlot, CivilSlot, MainHand, OffHand }
 
@@ -234,7 +234,7 @@ public partial class GuildBootstrap
         if (inventoryPreviewCam != null)
             inventoryPreviewCam.enabled = inventoryPage == InventoryPage.Character || inventoryPage == InventoryPage.Expression;
         if (inventoryHouseCam != null)
-            inventoryHouseCam.enabled = inventoryPage == InventoryPage.House;
+            inventoryHouseCam.enabled = !inventoryHost && inventoryPage == InventoryPage.House;
     }
 
     void EnsureInventoryStyles()
@@ -697,6 +697,9 @@ public partial class GuildBootstrap
                         case InventoryPage.Stats:
                             DrawInventoryStatsPage(leftRect, mousePos, ref hoveredTextTip);
                             break;
+                        case InventoryPage.Jobs:
+                            DrawInventoryJobsPage(new Rect(leftX, bodyY, innerW, bodyH));
+                            break;
                         case InventoryPage.Skills:
                             DrawInventorySkillsPage(new Rect(leftX, bodyY, innerW, bodyH), mousePos, ref hoveredTextTip);
                             break;
@@ -704,7 +707,8 @@ public partial class GuildBootstrap
                             DrawInventoryExpressionPage(leftRect);
                             break;
                         case InventoryPage.House:
-                            DrawInventoryHousePage(leftRect);
+                            if (inventoryHost) DrawInventoryComingSoonPage(leftRect, "Tu casa se ve desde el gremio");
+                            else DrawInventoryHousePage(leftRect);
                             break;
                         case InventoryPage.Clan:
                             DrawInventoryComingSoonPage(leftRect, "Aquí verás el clan al que pertenezcas");
@@ -720,7 +724,7 @@ public partial class GuildBootstrap
                             break;
                     }
 
-                    if (inventoryPage != InventoryPage.Skills && inventoryPage != InventoryPage.State)
+                    if (inventoryPage != InventoryPage.Skills && inventoryPage != InventoryPage.State && inventoryPage != InventoryPage.Jobs)
                         DrawInventoryBackpackColumn(rightRect, gear, mousePos, ref hoveredItem, ref hoveredFromBackpack, ref hoveredTipPos);
 
                     UiTheme.Corners(area);
@@ -2354,6 +2358,11 @@ public partial class GuildBootstrap
         if (item == null || item.Kind != GearKind.Resource) return;
         var maybeJob = Guild.JobForBook(item.ResourceId);
         if (!maybeJob.HasValue) return;
+        if (inventoryHost)
+        {
+            ShowInventoryError("Los libros se leen en el gremio");
+            return;
+        }
         if (guild.PlayerMainJobLevel(maybeJob.Value) > 0)
         {
             ShowInventoryError($"Ya sabés {DisplayText.Of(maybeJob.Value)}");

@@ -69,8 +69,9 @@ public partial class GuildBootstrap
         bool hasTemple = guild.FinishedSiteCount(GuildSiteKind.Temple) > 0;
         int payerCopper = guild.PlayerCopper;
         bool hasCopper = payerCopper >= Guild.TempleCureCost;
-        bool canCure = hasScars && hasTemple && hasCopper;
-        string cureReason = !hasScars ? "Sin cicatrices que curar"
+        bool canCure = hasScars && hasTemple && hasCopper && !inventoryHost;
+        string cureReason = inventoryHost ? "El Templo está en el gremio"
+            : !hasScars ? "Sin cicatrices que curar"
             : !hasTemple ? "Requiere un Templo terminado"
             : !hasCopper ? $"Faltan {Guild.TempleCureCost - payerCopper} cobre"
             : null;

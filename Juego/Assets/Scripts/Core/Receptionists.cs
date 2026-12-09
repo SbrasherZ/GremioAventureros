@@ -119,7 +119,10 @@ namespace AdventurersGuild.Core
         public int ExpireReceptionists()
         {
             double now = ElapsedHours;
-            return receptionists.RemoveAll(r => now >= r.ShiftEnd - 1e-9);
+            int removed = 0;
+            for (int i = receptionists.Count - 1; i >= 0; i--)
+                if (now >= receptionists[i].ShiftEnd - 1e-9) { receptionists.RemoveAt(i); removed++; }
+            return removed;
         }
 
         internal void RestoreReceptionist(ReceptionistShift shift) => receptionists.Add(shift);

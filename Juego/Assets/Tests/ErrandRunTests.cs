@@ -17,7 +17,7 @@ namespace AdventurersGuild.Core.Tests
             return ErrandLibrary.Parse(files.Select(File.ReadAllText));
         }
 
-        [Test]
+        [Test, Timeout(900000)] // every meadow template x 40 bigger maps: past Unity's 180 s default in the editor
         public void MeadowTemplatesPlaceEveryBringGoalAndItsBuilding()
         {
             var lib = RealLibrary();

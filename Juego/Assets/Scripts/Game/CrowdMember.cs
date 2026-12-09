@@ -15,6 +15,7 @@ public sealed class CrowdMember : MonoBehaviour
     static readonly Collider[] hits = new Collider[16];
     static CrowdSystem system;
     CharacterController controller;
+    bool isPresent; // Body is in present (set by Gather): saves a list search per member in Resolve
 
     public static IReadOnlyList<CrowdBody> Bodies => present; // those present this frame
     public static SpotFree Walls; // further limits of a scene (the cave's rock, the arena's walls); null in the guild
@@ -88,11 +89,13 @@ public sealed class CrowdMember : MonoBehaviour
         present.Clear();
         foreach (var m in All)
         {
+            m.isPresent = false;
             if (m.Presence != null && !m.Presence()) continue;
             var p = m.transform.position;
             m.Body.X = p.x;
             m.Body.Z = p.z;
             present.Add(m.Body);
+            m.isPresent = true;
         }
     }
 
@@ -104,7 +107,7 @@ public sealed class CrowdMember : MonoBehaviour
         {
             var p = m.transform.position;
             float dx = m.Body.X - p.x, dz = m.Body.Z - p.z;
-            if (dx * dx + dz * dz < 1e-8f || !present.Contains(m.Body)) continue;
+            if (dx * dx + dz * dz < 1e-8f || !m.isPresent) continue;
             if (m.controller)
             {
                 if (m.controller.enabled) m.controller.Move(new Vector3(dx, 0f, dz));

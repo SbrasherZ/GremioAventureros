@@ -21,7 +21,10 @@ namespace AdventurersGuild.Core
         // (DefenceTuning.TierFactor, x1.4), so a better metal always beats a worse one.
         public const float QualityMin = 0.85f, QualityMax = 1.15f;
         public const double PriceExponent = 4; // price goes with quality over QualityMin to this power: x1 to about x3.35
-        public const int CrownSeed = 0;        // the Crown's pieces: QualityOf gives it exactly QualityMin
+        public const int CrownSeed = 0;        // the Crown's sample piece (shop list): QualityOf gives it exactly QualityMin
+        // Seeds [0, CrownLooks) are the Crown's: all of the least quality, each its own look (cut and colour come from the seed).
+        public const int CrownLooks = 4096;
+        public static bool IsCrownSeed(int seed) => seed >= 0 && seed < CrownLooks;
         // An adventurer pays to replace a worn piece only for this much more defence (whatever it finds better, it puts on).
         public const float UpgradeGain = 1.10f;
         public const double JobLootChance = 0.15, DungeonLootChance = 0.30;
@@ -44,7 +47,11 @@ namespace AdventurersGuild.Core
             }
         }
 
-        public static float QualityOf(int seed) =>
+        // A Crown seed from what tells one purchase from another (who, when, which slot), so no two buyers all look alike.
+        public static int CrownLook(int a, int b, int c) =>
+            (int)(MixHash(unchecked((uint)a * 73856093u ^ (uint)b * 19349663u ^ (uint)c * 83492791u)) % CrownLooks);
+
+        public static float QualityOf(int seed) => IsCrownSeed(seed) ? QualityMin :
             QualityMin + (QualityMax - QualityMin) * (MixHash((uint)seed) / (float)uint.MaxValue);
 
         // What each class may wear (AdventurerClass order); a subclass will be able to change its own. The Boss wears anything.
@@ -189,9 +196,9 @@ namespace AdventurersGuild.Core
 
         // The one piece of a kind the Crown sends, always of the least defence (author, 2026-11-29): the better ones are found.
         // Null: not sold.
-        public GearItem CrownPiece(Armour weight, GearSlot slot) =>
+        public GearItem CrownPiece(Armour weight, GearSlot slot, int look = ArmouryTuning.CrownSeed) =>
             CrownArmourPack && Array.IndexOf(ArmouryTuning.ShopWeights, weight) >= 0 && Array.IndexOf(ArmouryTuning.BuyOrder, slot) >= 0
-                ? GearItem.OfArmour(slot, weight, Rarity.Common, ArmouryTuning.CrownSeed) : null;
+                ? GearItem.OfArmour(slot, weight, Rarity.Common, ArmouryTuning.IsCrownSeed(look) ? look : ArmouryTuning.CrownSeed) : null;
 
         public static int ArmourCrownCost(GearItem piece) => Math.Max(1, ArmourValue(piece) / ArmouryTuning.CrownCostDivisor);
 
@@ -203,7 +210,8 @@ namespace AdventurersGuild.Core
         // The Crown's piece into the player's backpack, on BuyFromShowcase's terms.
         public bool BuyArmour(Armour weight, GearSlot slot)
         {
-            var piece = CrownPiece(weight, slot);
+            // shortcut: the look hashes day, purse and free cells (no purchase counter in the save); add one if buys repeat looks.
+            var piece = CrownPiece(weight, slot, ArmouryTuning.CrownLook(Day, PlayerCopper, (int)slot | PlayerGear.FreeCells << 8));
             if (piece == null || PlayerGear.FreeCells <= 0) return false;
             int crown = ArmourCrownCost(piece), price = ArmourPlayerPrice(piece);
             if ((AdventurerMode && !GuildShopOpen) || PlayerCopper < price) return false;
@@ -332,7 +340,8 @@ namespace AdventurersGuild.Core
                     if (saving) return null;
                     continue;
                 }
-                if (worn == null && CrownPiece(crown, slot) is GearItem piece)
+                // the look is the adventurer's and the slot's, not the day's: an offer made yesterday still holds
+                if (worn == null && CrownPiece(crown, slot, ArmouryTuning.CrownLook(SaveFormat.StableHash(a.Name ?? ""), (int)slot, 0)) is GearItem piece)
                     Consider(piece, ArmourPrice(piece), ArmourCrownCost(piece), null);
                 foreach (var offer in ArmourSaleList)
                     if (offer?.Piece != null && offer.Piece.Slot == slot && ArmouryTuning.Takes(a, offer.Piece.Weight))
@@ -386,7 +395,7 @@ namespace AdventurersGuild.Core
                 rarity = (Rarity)Math.Max((int)rarity, (int)WeaponGenerator.RollRarity(m.Rank, rng));
             var slot = (GearSlot)rng.Next(GearTuning.SlotCount);
             var weight = ArmouryTuning.WeightOf(a);
-            var piece = GearItem.OfArmour(slot, weight, rarity, rng.Next(ArmouryTuning.CrownSeed + 1, int.MaxValue), style: GearTuning.RollStyle(slot, weight, rng)); // never the Crown's own
+            var piece = GearItem.OfArmour(slot, weight, rarity, rng.Next(ArmouryTuning.CrownLooks, int.MaxValue), style: GearTuning.RollStyle(slot, weight, rng)); // never the Crown's own
             WearOrStash(a, piece);
             return piece;
         }

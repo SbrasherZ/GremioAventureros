@@ -490,6 +490,14 @@ namespace AdventurersGuild.Core.Tests
             // Since 2026-12-02 street verges next to plots are allowed anywhere in town, not only 25 m from the square.
             Assert.IsTrue(GuildHall.FitsOutdoor(LampAt(mainHalf + 1.5f, sq.yMin - 30.0f), townPlan, Array.Empty<Rect>()), "street verge beyond 25 m from the square");
             Assert.IsFalse(GuildHall.FitsOutdoor(freeSquare, townPlan, new[] { freeSquare }), "overlapping another placed floor piece");
+            // Since 2026-12-07 the whole town plaza is buildable, not only the square by the guild: some spot 40 m out fits.
+            int plazaSpots = 0;
+            for (int deg = 0; deg < 360; deg += 10)
+            {
+                float rad = deg * Mathf.Deg2Rad;
+                if (GuildHall.FitsOutdoor(LampAt(40f * Mathf.Cos(rad), 40f * Mathf.Sin(rad)), townPlan, Array.Empty<Rect>())) plazaSpots++;
+            }
+            Assert.Greater(plazaSpots, 0, "free spots far out in the town plaza");
 
             var samplePlot = townPlan.Plots[0];
             Assert.IsFalse(GuildHall.FitsOutdoor(LampAt((float)samplePlot.Centre.X, (float)samplePlot.Centre.Z), townPlan, Array.Empty<Rect>()), "on a TownPlan plot");

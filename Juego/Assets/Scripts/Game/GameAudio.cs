@@ -83,7 +83,8 @@ public sealed class GameAudio : MonoBehaviour
     const float RiverNearMetres = 3f, RiverFarMetres = 22f, RiverGain = 1.3f;
     const float CombatHoldSeconds = 6f;   // combat music stays this long after the last enemy stops chasing
     const float SpellImpactWindow = 4f;   // an area burst this soon after a cast sounds of that cast's element
-    const float WalkStride = 1.5f, RunStride = 2.1f, StepMinSpeed = 0.8f; // metres per step, metres per second
+    const float WalkStride = 1.5f, RunStride = 2.1f, StepMinSpeed = 0.8f, StepMaxSpeed = 20f; // metres per step, metres per second
+    Vector3 lastWalkerPos;
     const float RepeatGuardSeconds = 1.5f; // the same notice jingle is not repeated sooner
     const int PoolSize = 16, MaxTakes = 12;
 
@@ -349,6 +350,7 @@ public sealed class GameAudio : MonoBehaviour
         if (search && !guild)
         {
             guild = FindAnyObjectByType<GuildBootstrap>();
+            if (guild && guild.IsInventoryHost) guild = null; // the arena's Tab inventory, not a guild
             if (guild) { sceneFoundAt = Time.unscaledTime; guild.Logged += OnGuildLog; }
         }
         var player = arena ? arena.Player : null;
@@ -397,7 +399,8 @@ public sealed class GameAudio : MonoBehaviour
                 bool indoors = GuildHall.IsInBuilding(guild.BossPosition);
                 bool night = guild.Guild != null && guild.Guild.IsNight;
                 track = night ? Snd.MusicNight : indoors ? Snd.MusicGuild : Snd.MusicTown;
-                if (indoors) { a = Snd.AmbFire; b = night ? null : Snd.AmbTavern; }
+                // amb_tavern (a pub recording) carries its own music under the murmur and clashed with ours: fire only indoors.
+                if (indoors) a = Snd.AmbFire;
                 else { a = Snd.AmbWind; b = night ? null : Snd.AmbBirds; }
             }
         }
@@ -457,8 +460,12 @@ public sealed class GameAudio : MonoBehaviour
     {
         if (!walker || !walker.enabled || !walker.isGrounded || Time.timeScale <= 0f) return;
         if (arenaPlayer && !arenaPlayer.Alive) return;
-        var v = walker.velocity;
-        float speed = new Vector2(v.x, v.z).magnitude;
+        // Real displacement, not walker.velocity: that keeps the last Move's value when a menu stops calling Move,
+        // so steps went on sounding with the board or the counter open.
+        Vector3 pos = walker.transform.position, moved = pos - lastWalkerPos;
+        lastWalkerPos = pos;
+        float speed = Time.deltaTime > 0f ? new Vector2(moved.x, moved.z).magnitude / Time.deltaTime : 0f;
+        if (speed > StepMaxSpeed) speed = 0f; // a teleport (door, scene change), not a step
         if (speed < StepMinSpeed) { stepLeft = Mathf.Min(stepLeft, WalkStride * 0.5f); return; }
         stepLeft -= speed * Time.deltaTime;
         if (stepLeft > 0f) return;

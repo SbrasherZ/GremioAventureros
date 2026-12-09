@@ -302,6 +302,13 @@ public sealed partial class ArenaPlayer : MonoBehaviour
         Health = lastMaxHealth;
     }
 
+    // Points spent mid-outing in the Tab inventory: the new stats, with the pools rescaled and nothing refilled.
+    public void UpdateStats(StatBlock stats)
+    {
+        Stats = stats;
+        SyncPoolMaxes();
+    }
+
     void SyncPoolMaxes()
     {
         SyncMaxHealth();

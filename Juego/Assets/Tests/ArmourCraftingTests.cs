@@ -63,7 +63,7 @@ namespace AdventurersGuild.Core.Tests
             Assert.IsTrue(Recipe(MainJob.Blacksmith).Weights.Contains(Armour.Mail));
             CollectionAssert.AreEqual(new[] { Armour.Leather }, Recipe(MainJob.Tanner).Weights);
             CollectionAssert.AreEqual(new[] { Armour.Cloth }, Recipe(MainJob.Tailor).Weights);
-            Assert.AreEqual(Rarity.Rare, Guild.ArmourRecipes.Single(r => r.Uses("seda_arana")).Rarity);
+            Assert.AreEqual(Rarity.Rare, Guild.ArmourRecipes.Single(r => r.MainMaterial == "seda_arana").Rarity);
         }
 
         [Test]
@@ -88,6 +88,27 @@ namespace AdventurersGuild.Core.Tests
                     Assert.That(piece.Quality, Is.InRange(min, max));
                 }
             }
+        }
+
+        [Test]
+        public void TheJobLevelOpensEachRarityAndMythicIsNeverMade()
+        {
+            Assert.AreEqual(1, ArmourCraftTuning.LevelFor(Rarity.Uncommon));
+            Assert.AreEqual(int.MaxValue, ArmourCraftTuning.LevelFor(Rarity.Mythic));
+            var silk = Guild.ArmourRecipes.Single(r => r.MainMaterial == "seda_arana");
+            var g = NewGuild();
+            g.Stock["seda_arana"] = 40;
+            g.Stock["flor_lunar"] = 10;
+            g.SetBossMainJobLevel(MainJob.Tailor, ArmourCraftTuning.RareLevel - 1);
+            Assert.AreEqual($"Requiere Oficial (nivel {ArmourCraftTuning.RareLevel})", g.ArmourCraftBlocker(silk, Armour.Cloth, GearSlot.Chest, true));
+            g.SetBossMainJobLevel(MainJob.Tailor, ArmourCraftTuning.RareLevel);
+            Assert.IsNull(g.ArmourCraftBlocker(silk, Armour.Cloth, GearSlot.Chest, true));
+
+            // a beginner tailor makes the Uncommon (the sorceress dress on a woman mage)
+            var uncommon = Guild.ArmourRecipes.Single(r => r.Job == MainJob.Tailor && r.Rarity == Rarity.Uncommon);
+            g.SetBossMainJobLevel(MainJob.Tailor, 1);
+            g.Stock["lana"] = 14;
+            Assert.AreEqual(Rarity.Uncommon, g.CraftArmour(uncommon, Armour.Cloth, GearSlot.Chest, true, new Random(1))?.Rarity);
         }
 
         [Test]

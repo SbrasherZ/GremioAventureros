@@ -112,6 +112,18 @@ namespace AdventurersGuild.Core
             return true;
         }
 
+        // The arena runs on the departing guild's own objects while the guild boots again from the save made at departure: on the
+        // way back this guild takes the Boss's pack, stats, skills and passives from that one, as they are now (nothing spent twice).
+        public void AdoptBossFrom(Guild away)
+        {
+            if (away == null || away == this) return;
+            PlayerGear.CopyFrom(away.PlayerGear);
+            PlayerStats = away.PlayerStats.Copy();
+            PlayerSkillPicks.Clear();
+            PlayerSkillPicks.AddRange(away.PlayerSkillPicks);
+            PlayerPassives.Load(away.PlayerPassives.Ranks());
+        }
+
         // The Game layer offers it only inside the guild.
         public bool ReassignSkills()
         {

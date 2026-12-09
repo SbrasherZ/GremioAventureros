@@ -98,7 +98,7 @@ public sealed partial class ArenaBootstrap
 
     void DrawQuickBar()
     {
-        if (BossGear == null || Player == null || Duelists != null) return;
+        if (BossGear == null || Player == null || Duelists != null || InventoryOpen) return; // open, the inventory draws the bar
         if (quickBarHud.Draw(BossGear.QuickBar, Carried, QuickStory, Player.Consumable, true, out string clicked))
             PendingQuickBar = BossGear.QuickBar.ToArray();
         if (clicked != null && Player.InputEnabled) UseQuickItem(clicked);

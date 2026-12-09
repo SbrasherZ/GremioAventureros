@@ -20,7 +20,6 @@ public partial class GuildBootstrap
     const float PlayerFloorY = 1f;
     public const double PlayerInviteChance = 1.0;   // chance that an NPC leader recruiting for a dungeon asks the player (rolled once per forming group)
     public const float PlayerInviteAnswerSeconds = 20f; // the invitation box waits this long for an answer; none counts as a refusal
-    public const float PlayerSquareWaitSeconds = 120f;  // an NPC led group with the player waits this long on the square for him before it disbands
 
     public static bool NewGameAsAdventurer; // the start menu's switch; the next character created starts a game as an adventurer
     public static bool NewGameAsStreamer;   // the start menu's streamer button: the next Boss founds a guild without NPCs
@@ -34,7 +33,6 @@ public partial class GuildBootstrap
     float playerInviteUntil;
     int playerInviteAnswer;         // a click on the box (1 accept, -1 reject), handled in Update
     int playerInviteCount;          // invitations shown so far (tests)
-    float playerSquareWaitSince = -1f; // Time.time since the NPC members stood on the square waiting for the player
 
     public bool AdventurerMode => guild != null && guild.AdventurerMode;
     public Vector3 PlayerPosition => player ? player.transform.position : new Vector3(0f, PlayerFloorY, 0f);
@@ -89,6 +87,7 @@ public partial class GuildBootstrap
     // Called by Spawn for every adventurer, loaded or new: the player's own one becomes the stand-in.
     void AttachAvatarIfPlayer(AdventurerNpc npc)
     {
+        npcsFrame = -1; // a new NPC: the per-frame roster (NpcsThisFrame) must see it
         if (npc.Data.ViewerId != Guild.PlayerViewerId) return;
         npc.MakeAvatar();
         npc.transform.position = PlayerPosition;
@@ -194,12 +193,12 @@ public partial class GuildBootstrap
         }
         if (party.Count > 0 && party.Contains(me))
         {
-            // a member of an NPC's group: the leader asks for the permission, the player only has to be on the square
+            // a member of an NPC's group: the leader asks for the permission, the player goes on with his day
             string leaderName = party[0].Data.ShownName;
             return partyStage switch
             {
                 PartyFormStage.Recruiting => $"Vas con el grupo de {leaderName} para «{partyMission.Name}» ({party.Count}/{partyTarget})",
-                PartyFormStage.WalkingToSquare => $"Andá a la plaza ({(partySquareCenter - PlayerPosition).magnitude:0} m)",
+                PartyFormStage.WalkingToSquare => $"{leaderName} va a la plaza a pedir permiso",
                 PartyFormStage.WalkingToCounter or PartyFormStage.AtCounter => $"{leaderName} está pidiendo permiso",
                 _ => null,
             };
@@ -379,7 +378,6 @@ public partial class GuildBootstrap
         playerInviteRoll = 0;
         playerInviteAnswer = 0;
         partyLedByPlayer = false;
-        playerSquareWaitSince = -1f;
     }
 
     // Whether the forming group may ask the player to join it right now. alreadyAsked: the check made again on his answer, when the
@@ -452,7 +450,7 @@ public partial class GuildBootstrap
         partySince = Time.time;
         JoinParty(me, partyMission);
         Log($"{me.Data.ShownName} se suma al grupo de {leader.Data.ShownName} para «{partyMission.Name}»", actor: me.Data);
-        ShowFloatingNote($"Te sumaste al grupo de {leader.Data.ShownName}. Cuando esté completo, andá a la plaza");
+        ShowFloatingNote($"Te sumaste al grupo de {leader.Data.ShownName}. Seguí con lo tuyo: {leader.Data.ShownName} pide el permiso");
     }
 
     // F and X answer the box; it is only reached when no menu or panel took the frame, and never in build mode.
@@ -486,16 +484,6 @@ public partial class GuildBootstrap
         GUILayout.EndHorizontal();
         GUILayout.EndVertical();
         GUILayout.EndArea();
-    }
-
-    // Walking to the square in an NPC's group: when everybody else is there and the player never comes, the group gives up.
-    void CheckPlayerSquareWait()
-    {
-        if (partyLedByPlayer || !PlayerInParty) return;
-        if (!party.TrueForAll(n => n.PlayerAvatar || n.AtPartySquare)) { playerSquareWaitSince = -1f; return; }
-        if (playerSquareWaitSince < 0f) { playerSquareWaitSince = Time.time; return; }
-        if (Time.time - playerSquareWaitSince > PlayerSquareWaitSeconds)
-            DisbandFormingParty("no llegaste a la plaza");
     }
 
     // ---- The approved request: the player goes out with the group ---------------------------------------------------

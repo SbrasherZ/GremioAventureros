@@ -72,7 +72,33 @@ public class Territory : MonoBehaviour
                 return new Vector3(Mathf.Cos(rad), 0f, Mathf.Sin(rad));
             }
         }
+
+        // The way a door with this turn faces (TownPlan.DoorDegrees), and the rotation of a building whose door faces it.
+        public Vector3 DoorDirection(int turn)
+        {
+            float rad = (FacingDegrees - 90f * (turn & 3)) * Mathf.Deg2Rad;
+            return new Vector3(Mathf.Cos(rad), 0f, Mathf.Sin(rad));
+        }
+
+        public Quaternion BuildingRotation(int turn) => Quaternion.LookRotation(-DoorDirection(turn));
+
+        // The two corners of the plot's side that faces `dir`.
+        public (Vector3 a, Vector3 b) SideFacing(Vector3 dir)
+        {
+            int best = 0;
+            float bestAlong = float.NegativeInfinity;
+            for (int i = 0; i < 4; i++)
+            {
+                float along = Vector3.Dot(0.5f * (Corners[i] + Corners[(i + 1) % 4]) - Center, dir);
+                if (along > bestAlong) { bestAlong = along; best = i; }
+            }
+            return (Corners[best], Corners[(best + 1) % 4]);
+        }
     }
+
+    // The side a home's door faces; the front when its saved side no longer opens onto a street.
+    public int DoorTurnOf(Home h) =>
+        h != null && h.DoorTurn != 0 && Plan != null && Plan.DoorSideOpen(h.Plot, h.DoorTurn) ? h.DoorTurn & 3 : 0;
 
     public readonly struct TownTreeInfo
     {
@@ -443,6 +469,7 @@ public class Territory : MonoBehaviour
                 hash = hash * 31 + h.Plot;
                 hash = hash * 31 + (int)h.Stage;
                 hash = hash * 31 + h.Seed;
+                hash = hash * 31 + h.DoorTurn;
             }
             return hash;
         }
@@ -984,11 +1011,11 @@ public class Territory : MonoBehaviour
                 var plot = PlotByPlanId(home.Plot);
                 var tp = Plan.Plot(home.Plot);
                 if (plot == null || tp == null) continue;
-                Vector3 door = plot.Center + Quaternion.LookRotation(-plot.FacingDirection)
+                int turn = DoorTurnOf(home);
+                Vector3 door = plot.Center + plot.BuildingRotation(turn)
                     * Furniture.Layout(home.Seed, home.Stage, plot.District).DoorStep;
-                Vector3 edgeA = tp.Row == 0 ? plot.Corners[0] : plot.Corners[3];
-                Vector3 edgeB = tp.Row == 0 ? plot.Corners[1] : plot.Corners[2];
-                AddDoorPath(plainMb, door, edgeA, edgeB, plot.FacingDirection, PlainY);
+                var (edgeA, edgeB) = plot.SideFacing(plot.DoorDirection(turn));
+                AddDoorPath(plainMb, door, edgeA, edgeB, plot.DoorDirection(turn), PlainY);
             }
         }
         paintedHomesSignature = CurrentHomesSignature();

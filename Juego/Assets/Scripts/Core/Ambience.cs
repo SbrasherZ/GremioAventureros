@@ -17,7 +17,7 @@ namespace AdventurersGuild.Core
         // Outdoors (the draft's numbers).
         public const int FlowerPotAmbience = 1, FlowerPotsAmbience = 2, PlanterAmbience = 2, PlazaBenchAmbience = 2,
             StreetLampAmbience = 2, PlantedTreeAmbience = 3, BannerLampAmbience = 4, FountainAmbience = 8,
-            GuildStatueAmbience = 12, EntranceArchAmbience = 15;
+            GuildStatueAmbience = 12, EntranceArchAmbience = 15, SmallWellAmbience = 3;
         // Indoors.
         public const int RugAmbience = 1, TorchAmbience = 1, BannerAmbience = 2, BookcaseAmbience = 2, ManaLampAmbience = 2,
             ChandelierAmbience = 4, HearthAmbience = 6;
@@ -28,6 +28,7 @@ namespace AdventurersGuild.Core
             ["PlazaBench"] = PlazaBenchAmbience, ["StreetLamp"] = StreetLampAmbience, ["PlantedTree"] = PlantedTreeAmbience,
             ["BannerLamp"] = BannerLampAmbience, ["Fountain"] = FountainAmbience, ["GuildStatue"] = GuildStatueAmbience,
             ["EntranceArch"] = EntranceArchAmbience,
+            ["StoneBench"] = PlazaBenchAmbience, ["StonePlanter"] = PlanterAmbience, ["SmallWell"] = SmallWellAmbience,
             ["Rug"] = RugAmbience, ["Torch"] = TorchAmbience, ["Banner"] = BannerAmbience, ["Bookcase"] = BookcaseAmbience,
             ["ManaLamp"] = ManaLampAmbience, ["Chandelier"] = ChandelierAmbience, ["Hearth"] = HearthAmbience,
         };

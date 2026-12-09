@@ -5,10 +5,10 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using State = AdventurerNpc.State;
 
-// Boss office menu opened with E at the Boss chair: adventurers, till and guild overview without pausing the simulation.
+// Boss office menu opened with E seated in the Boss chair: adventurers, till and guild overview without pausing the simulation.
 public partial class GuildBootstrap
 {
-    const float BossChairReach = 2.2f; // reachable from in front of the desk too (desk between the Boss and the chair)
+    const float MailboxReach = 2.2f;
     const float BossMenuWidth = 880f; // wide enough for four figures in a row and the hire rows on one line
     const float BossMenuHeight = 580f;
     const float BossFactLabelWidth = 170f, BossSettingValueWidth = 250f;
@@ -42,18 +42,9 @@ public partial class GuildBootstrap
     GUIStyle bossListItemStyle, bossCalendarStyle;
     int bossMenuStylesVersion = -1;
 
-    bool AtBossChair
-    {
-        get
-        {
-            if (!player || AdventurerMode || GuildHall.BossChairSpot == Vector3.zero) return false; // the chair is the Boss's
-            Vector3 p = player.transform.position, c = GuildHall.BossChairSpot;
-            float dx = p.x - c.x, dz = p.z - c.z;
-            return dx * dx + dz * dz <= BossChairReach * BossChairReach;
-        }
-    }
+    // Seated in the Boss chair (GuildBootstrap.Seats): the office is the administrative work done from it.
+    bool AtBossChair => seatPhase == SeatPhase.Seated && seat && seat == GuildHall.BossSeat && !AdventurerMode;
 
-    const float MailboxReach = BossChairReach; // 2.2 m
     const float MailboxCenterHeight = 0.9f;
     const float MailboxLookMinDot = 0.25f;
 

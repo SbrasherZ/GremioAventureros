@@ -1663,7 +1663,8 @@ public sealed partial class ArenaBootstrap
             return;
         }
 
-        OutingHaul.AddMineDrop(drop);
+        if (drop.OreUnits > 0) OutingHaul.AddResource(drop.OreResourceId, drop.OreUnits - CarryResource(drop.OreResourceId, drop.OreUnits));
+        if (drop.StoneUnits > 0) OutingHaul.AddResource(drop.StoneResourceId, drop.StoneUnits - CarryResource(drop.StoneResourceId, drop.StoneUnits));
         ReplaceVeinWithRubble(entry);
         if (Fx) Fx.Pick(entry.WallSpot);
 

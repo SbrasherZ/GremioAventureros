@@ -120,6 +120,10 @@ namespace AdventurersGuild.Core
         public const double BackOverlapMinShare = 1.0 / 3.0;
         public const int MaxMergedPlots = 4;
 
+        // Door sides (author, 2026-12-07): a building may face any side of its plot with open ground beyond it.
+        public const double DoorMinOpening = 2.0; // metres; a 4 m alley counts, the 0.9 m hedge strip between rows does not
+        public const double DoorProbeStep = 0.5, DoorProbeMax = 20.0;
+
         public const double MinPlotFrontWidth = 18.0;
         public const double MaxPlotFrontWidth = 36.0;
         public const double MinBlockArc = 10.0;
@@ -530,6 +534,64 @@ namespace AdventurersGuild.Core
                     result.Add(p);
             }
             return result;
+        }
+
+        // A building's door turn: quarter turns clockwise (seen from above) from the plot's front; 0 faces the street in front,
+        // 2 the back of the plot. Its compass angle, counter-clockwise from +X like every angle here.
+        public static double DoorDegrees(TownPlot plot, int turn) => plot.FacingDegrees - 90.0 * (((turn % 4) + 4) % 4);
+
+        // Metres of open ground (no plot) beyond the side of the plot a door with this turn faces, up to DoorProbeMax.
+        public double OpenGroundBeyond(int plotId, int turn)
+        {
+            var plot = Plot(plotId);
+            if (plot == null) return 0;
+            double rad = DoorDegrees(plot, turn) * DegToRad;
+            var dir = new Point2(Math.Cos(rad), Math.Sin(rad));
+            Point2 edge = default;
+            double best = double.NegativeInfinity;
+            for (int i = 0; i < 4; i++)
+            {
+                var mid = 0.5 * (plot.Corners[i] + plot.Corners[(i + 1) % 4]);
+                double along = (mid.X - plot.Centre.X) * dir.X + (mid.Z - plot.Centre.Z) * dir.Z;
+                if (along > best) { best = along; edge = mid; }
+            }
+            double open = 0;
+            for (double d = TownTuning.DoorProbeStep; d <= TownTuning.DoorProbeMax; d += TownTuning.DoorProbeStep)
+            {
+                var p = edge + dir * d;
+                if (PlotAt(p.X, p.Z) != null) break;
+                open = d;
+            }
+            return open;
+        }
+
+        // The back never opens: the other row of the band is there, and the straight backs of curved rows leave 2 to 4 m
+        // between them, as much as an alley, so measuring cannot tell the two apart.
+        public bool DoorSideOpen(int plotId, int turn) =>
+            ((turn % 4) + 4) % 4 != 2 && OpenGroundBeyond(plotId, turn) >= TownTuning.DoorMinOpening;
+
+        // The side with the widest street, the front when tied: what an NPC owner picks.
+        public int WidestDoorTurn(int plotId)
+        {
+            int best = 0;
+            double bestOpen = OpenGroundBeyond(plotId, 0);
+            foreach (int turn in new[] { 1, 3 })
+            {
+                double open = OpenGroundBeyond(plotId, turn);
+                if (DoorSideOpen(plotId, turn) && open > bestOpen + TownTuning.DoorProbeStep) { best = turn; bestOpen = open; }
+            }
+            return best;
+        }
+
+        // The next side, clockwise, a door can face; the same turn when no other side is open.
+        public int NextDoorTurn(int plotId, int turn)
+        {
+            for (int k = 1; k <= 3; k++)
+            {
+                int next = (turn + k) % 4;
+                if (DoorSideOpen(plotId, next)) return next;
+            }
+            return turn;
         }
 
         public bool IsFull(int ownedOrReservedPlots) =>

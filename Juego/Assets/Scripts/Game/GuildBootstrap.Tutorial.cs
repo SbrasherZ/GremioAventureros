@@ -444,7 +444,7 @@ public partial class GuildBootstrap
                 return new[]
                 {
                     "Perfecto: ya tenés tu clase y tu primera arma guardada en el inventario (Tab). Ahora te muestro dónde se gobierna el gremio.",
-                    "En tu oficina están el escritorio y el Sillón del Jefe: desde ahí revisás a tus aventureros, la caja, los impuestos del reino y las parcelas del pueblo. Andá al sillón y apretá E para abrir la Oficina del Jefe.",
+                    "En tu oficina están el escritorio y el Sillón del Jefe: desde ahí revisás a tus aventureros, la caja, los impuestos del reino y las parcelas del pueblo. Sentate en el sillón con E y, sentado, apretá E otra vez para abrir la Oficina del Jefe.",
                 };
 
             case TutorialStep.BuildMode:
@@ -654,7 +654,7 @@ public partial class GuildBootstrap
 
             case TutorialStep.BossDesk:
                 title = $"[ Tutorial · Paso 3/{TutorialTotalSteps} ] Abrí la Oficina del Jefe";
-                body = "Andá a tu oficina, acercate al Sillón del Jefe junto al escritorio y apretá E. (Esc → Saltar tutorial)";
+                body = "Andá a tu oficina, sentate en el Sillón del Jefe (E) y apretá E otra vez. (Esc → Saltar tutorial)";
                 if (GuildHall.BossChairSpot != Vector3.zero)
                 {
                     Vector3 d = GuildHall.BossChairSpot - player.transform.position;

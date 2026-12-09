@@ -322,7 +322,7 @@ public class ViewerChatTests : GuildSceneFixture
     }
 
     [UnityTest, Timeout(300000)]
-    public IEnumerator OnlyLeaderWaitsAtCounterWhileThreeMemberPartyWaitsInSquare()
+    public IEnumerator OnlyLeaderWaitsAtCounterWhileThreeMemberPartyGoesOnWithItsDay()
     {
         chat = new SimulatedChat();
         GuildBootstrap.ChatSource = chat;
@@ -369,17 +369,18 @@ public class ViewerChatTests : GuildSceneFixture
         Assert.IsTrue(leader.AtCounterSpot, "the leader should stand at the counter spot");
         Assert.IsFalse(leader.AtPartySquare, "the leader should not stay in the square");
         Assert.AreEqual(1, Npcs().Count(n => n.AtCounterSpot), "only the leader should occupy a counter spot");
+        // Since 2026-12-07 only the leader waits: the members go on with their day until the group is approved.
         foreach (var member in members)
         {
-            Assert.AreEqual(State.Waiting, member.Current);
-            Assert.IsTrue(member.AtPartySquare, $"{member.name} should keep waiting in the square");
+            Assert.IsFalse(member.AtPartySquare, $"{member.name} should not stand idle in the square");
             Assert.IsFalse(member.AtCounterSpot, $"{member.name} should not walk to the counter spot");
         }
 
         yield return Press(Key.E);
         Assert.IsTrue(Game.PartyNoteShown);
         yield return Press(Key.E);
-        yield return Until(() => partyViewers.All(v => v.Current == State.ToDoor), 5f, "all three members to start walking to the gate");
+        // Approved: they gather on the square (up to a minute) and then leave together.
+        yield return Until(() => partyViewers.All(v => v.Current == State.ToDoor), 70f, "all three members to gather and start walking to the gate");
         yield return Until(() => partyViewers.All(v => v.Current == State.OnMission), GateWalkSeconds, "all three members to reach the gate and start the mission");
         Time.timeScale = 1;
     }

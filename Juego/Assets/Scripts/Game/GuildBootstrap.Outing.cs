@@ -211,7 +211,7 @@ public partial class GuildBootstrap
         var idle = IdleNpcsInHall();
         var eligible = outingMission == null
             ? new List<AdventurerNpc>()
-            : idle.FindAll(n => OutingRules.CanJoin(n.Data, outingMission, guild));
+            : idle.FindAll(n => OutingRules.CanJoin(n.Data, outingMission, guild) && !InAnyParty(n));
 
         bool canConfirm = outingMission != null && HasValidOutingPartyCount(outingMission, outingPicked.Count);
         int confirmRow = missions.Count + eligible.Count;
@@ -277,7 +277,7 @@ public partial class GuildBootstrap
         outingPicked.RemoveAll(n => !n || n.Current is not (State.Idle or State.Chatting) || outingMission == null || !OutingRules.CanJoin(n.Data, outingMission, guild));
         var eligible = outingMission == null
             ? new List<AdventurerNpc>()
-            : idle.FindAll(n => OutingRules.CanJoin(n.Data, outingMission, guild));
+            : idle.FindAll(n => OutingRules.CanJoin(n.Data, outingMission, guild) && !InAnyParty(n));
 
         bool canConfirm = outingMission != null && HasValidOutingPartyCount(outingMission, outingPicked.Count);
         int confirmRow = missions.Count + eligible.Count;
@@ -450,7 +450,7 @@ public partial class GuildBootstrap
             for (int j = i + 1; j < outingPicked.Count; j++)
                 if (outingPicked[i] == outingPicked[j]) return;
         foreach (var npc in outingPicked)
-            if (!npc || npc.Current is not (State.Idle or State.Chatting) || !OutingRules.CanJoin(npc.Data, outingMission, guild)) return;
+            if (!npc || npc.Current is not (State.Idle or State.Chatting) || !OutingRules.CanJoin(npc.Data, outingMission, guild) || InAnyParty(npc)) return;
 
         if (PreparedOuting != null && PreparedOuting.Mission != outingMission)
             ReturnMissionToBoard(PreparedOuting.Mission);
@@ -527,6 +527,7 @@ public partial class GuildBootstrap
         RequestedSceneForTest = ArenaBootstrap.SceneName;
         string title = string.IsNullOrWhiteSpace(outing.Mission?.Name) ? (isErrand ? "Encargo" : "Mazmorra") : outing.Mission.Name;
         ArenaBootstrap.BossGear = guild.PlayerGear;
+        ArenaBootstrap.BossGuild = guild;
         ArenaBootstrap.BossLook = guild.PlayerLook;
         ArenaBootstrap.BossStats = guild.PlayerStats;
         ArenaBootstrap.BossClass = guild.PlayerClass;
@@ -659,7 +660,7 @@ public partial class GuildBootstrap
             ReturnMissionToBoard(mission);
             AdvanceDay((float)ret.ElapsedSeconds, keep: mission);
             guild.ClaimOutingDead(mission, fallen); // a settled outing does this inside SettleOuting
-            Log($"Salida en persona · {mission.Name} · abandonada (el contrato vuelve al tablón; se pierde el botín recogido)");
+            Log($"Salida en persona · {mission.Name} · abandonada (el contrato vuelve al tablón; se pierde el botín que no entró en la mochila)");
             returnTitle = $"SALIDA ABANDONADA · [{mission.Rank}] {mission.Name}";
             if (guild.PlayerAdventurer is Adventurer abandonedPlayer && playerKillExperience > 0)
                 returnCompanionLines.Add($"{abandonedPlayer.ShownName} (tú): volvió · +{playerKillExperience} exp · sin paga");
@@ -684,7 +685,7 @@ public partial class GuildBootstrap
                     returnCompanionLines.Add($"{a.ShownName}: volvió al gremio · +{killXp} exp · sin paga{lvlNote}");
                 }
             }
-            returnHaulLines.Add("El contrato vuelve al tablón; se pierde el botín recogido.");
+            returnHaulLines.Add("El contrato vuelve al tablón; se pierde el botín que no entró en tu mochila (lo de la mochila sigue contigo).");
             BuryOutingDead(dead, mission);
             OpenReturnSummary();
             Save();
@@ -715,7 +716,7 @@ public partial class GuildBootstrap
         int guildRepBefore = guild.Reputation;
         var guildRankBefore = guild.Rank;
 
-        var outcome = guild.SettleOuting(new Outing(mission, partyOut, ret.Outing.Seed), ret.Won, fallen, rng, ret.CompanionExperience);
+        var outcome = guild.SettleOuting(new Outing(mission, partyOut, ret.Outing.Seed), ret.Won, fallen, rng, ret.CompanionExperience, bossInPerson: true);
         if (ret.Won)
         {
             if (mission.IsDungeon) guild.DungeonsCompleted++;
@@ -770,6 +771,8 @@ public partial class GuildBootstrap
                 : "Monedas recogidas: +0c");
             if (haulCopper > 0)
                 Log($"   Botín en cobre: +{Currency.Format(haulCopper)} repartido con el grupo (tu parte +{Currency.Format(haulDist.PlayerCopper)})", actor: playerAdv);
+            if (playerAdv == null) // the Boss in person: his share of the coins goes to his purse; the contract's money to the till
+                returnCompanionLines.Insert(0, $"Jefe: volvió · +{Currency.Format(outcome.BossPay)} de sueldo · +{playerKillExperience + contractBonus} exp · tu parte de las monedas +{Currency.Format(haulDist.PlayerCopper)} · el gremio cobra {Currency.Format(outcome.Profit)}");
 
             if (ret.Haul != null && ret.Haul.Resources.Count > 0)
             {
@@ -782,10 +785,10 @@ public partial class GuildBootstrap
                 }
                 string joined = string.Join(", ", resParts);
                 string overflowNote = AdventurerMode && haulDist.ResourcesToStorage.Count > 0 ? " (excedente al depósito personal)" : "";
-                Log(AdventurerMode ? $"   Recursos a tu mochila: {joined}{overflowNote}" : $"   Recursos al almacén: {joined}");
-                returnHaulLines.Add($"Recursos: {joined}{overflowNote}");
+                Log(AdventurerMode ? $"   Recursos a tu mochila: {joined}{overflowNote}" : $"   Recursos al almacén (no entraron en la mochila): {joined}");
+                returnHaulLines.Add(AdventurerMode ? $"Recursos: {joined}{overflowNote}" : $"Al almacén (mochila llena): {joined}");
             }
-            else
+            else if (AdventurerMode)
             {
                 returnHaulLines.Add("Recursos: ninguno");
             }
@@ -797,8 +800,8 @@ public partial class GuildBootstrap
                     weaponParts.Add($"{DisplayText.WeaponName(w)} [{DisplayText.Of(w.Rarity)}]");
                 string joined = string.Join(", ", weaponParts);
                 string overflowNote = AdventurerMode && haulDist.WeaponsToStorage.Count > 0 ? " (excedente al depósito personal)" : "";
-                Log(AdventurerMode ? $"   Armas a tu mochila: {joined}{overflowNote}" : $"   Armas al almacén: {joined}");
-                returnHaulLines.Add($"Armas: {joined}{overflowNote}");
+                Log(AdventurerMode ? $"   Armas a tu mochila: {joined}{overflowNote}" : $"   Armas al almacén (no entraron en la mochila): {joined}");
+                returnHaulLines.Add(AdventurerMode ? $"Armas: {joined}{overflowNote}" : $"Armas al almacén (mochila llena): {joined}");
             }
 
             if (ret.Haul != null && ret.Haul.HasCore)
@@ -821,7 +824,7 @@ public partial class GuildBootstrap
         else
         {
             returnTitle = $"DERROTA · [{mission.Rank}] {mission.Name}";
-            Log($"Salida en persona · {mission.Name} · {DisplayText.Of(outcome.Result)} · sin paga ni botín (reputación {outcome.Reputation}); se pierde el botín recogido");
+            Log($"Salida en persona · {mission.Name} · {DisplayText.Of(outcome.Result)} · sin paga ni botín (reputación {outcome.Reputation}); se pierde el botín que no entró en la mochila");
             for (int i = 0; i < partyOut.Length; i++)
             {
                 var a = partyOut[i];
@@ -841,7 +844,8 @@ public partial class GuildBootstrap
                     returnCompanionLines.Add($"{a.ShownName}: volvió · +{killXp} exp · sin paga{lvlNote}");
                 }
             }
-            returnHaulLines.Add("Sin paga ni botín; se pierde el botín recogido.");
+            if (playerAdv == null) returnCompanionLines.Insert(0, $"Jefe: volvió · +{playerKillExperience} exp · sin paga");
+            returnHaulLines.Add("Sin paga; se pierde el botín que no entró en tu mochila (lo de la mochila sigue contigo).");
             foreach (var t in outcome.Stolen)
             {
                 bool mine = t.Who == null || t.Who == playerAdv;
@@ -901,7 +905,8 @@ public partial class GuildBootstrap
                 : 0;
 
         var livingParty = settlementParty.FindAll(a => !dead.Contains(a));
-        var payShares = OutingRules.SplitCopper(totalPaid, livingParty.Count);
+        // In Boss mode the Boss takes one share too (Guild.PayAmount gives him the last one): the members' shares match it.
+        var payShares = OutingRules.SplitCopper(totalPaid, livingParty.Count + (playerAdv == null ? 1 : 0));
         var payByMember = new Dictionary<Adventurer, int>(livingParty.Count);
         var missionXpByMember = new Dictionary<Adventurer, int>(livingParty.Count);
         for (int i = 0; i < livingParty.Count; i++)
@@ -919,7 +924,17 @@ public partial class GuildBootstrap
         var surplus = ErrandBoardTuning.ComputeSurplus(errand, ret.ErrandGathered, errandOutcome.Result, ret.GroupFell);
         bool bossAlone = settlementParty.Count == 0;
         int lootCopper = ret.GroupFell ? 0 : ret.ErrandLootCopper; // the group fell: what was found is lost, like the gathered items
-        var outcome = guild.SettleErrand(settlementParty, mission, errandOutcome, fallen, surplus, null, rng, lootCopper);
+        // The surplus is what the player picked up himself: it goes home in his own pack (CarryHome), not to the group.
+        var carriedHome = new SortedDictionary<string, int>(StringComparer.Ordinal);
+        foreach (var pair in surplus)
+        {
+            if (string.IsNullOrEmpty(pair.Key) || pair.Value <= 0) continue;
+            string resourceId = ErrandBoardTuning.ResourceIdFor(pair.Key);
+            if (string.IsNullOrEmpty(resourceId) || guild.Story?.FindResource(resourceId) == null) continue;
+            carriedHome[resourceId] = (carriedHome.TryGetValue(resourceId, out int had) ? had : 0) + pair.Value;
+        }
+        var outcome = guild.SettleErrand(settlementParty, mission, errandOutcome, fallen, null, null, rng, lootCopper, bossInPerson: true);
+        var carried = guild.CarryHome(carriedHome);
 
         int KillXp(int slot) => ret.CompanionExperience != null && slot < ret.CompanionExperience.Length
             ? Math.Max(0, ret.CompanionExperience[slot])
@@ -973,10 +988,11 @@ public partial class GuildBootstrap
             Log($"   {playerAdv.ShownName}: +{Currency.Format(playerPaid)} · +{playerTotalXp} de experiencia{playerLvlNote}", actor: playerAdv);
             returnCompanionLines.Add($"{playerAdv.ShownName} (tú): +{Currency.Format(playerPaid)} · +{playerTotalXp} exp{playerLvlNote}");
         }
-        else if (playerKillExperience > 0 || bossAlone)
+        else if (playerKillExperience > 0 || bossAlone || outcome.BossPay > 0)
         {
-            string earned = bossAlone ? $" · el gremio cobra {Currency.Format(outcome.Profit)}" : "";
-            returnCompanionLines.Add($"Jefe: +{playerKillExperience} exp{earned}");
+            string pay = outcome.BossPay > 0 ? $" · +{Currency.Format(outcome.BossPay)} de sueldo" : "";
+            string earned = $" · el gremio cobra {Currency.Format(outcome.Profit)}";
+            returnCompanionLines.Add($"Jefe: +{playerKillExperience} exp{pay}{earned}");
         }
 
         for (int i = 0; i < partyOut.Length; i++)
@@ -1000,42 +1016,34 @@ public partial class GuildBootstrap
         }
 
         var survivors = livingParty.FindAll(a => !fallen.Contains(a));
-        var handedParts = new List<string>();
-        if ((survivors.Count > 0 || bossAlone) && surplus.Count > 0)
+        string ResourceList(Dictionary<string, int> units)
         {
-            var mapped = new SortedDictionary<string, int>(StringComparer.Ordinal);
-            foreach (var pair in surplus)
+            var parts = new List<string>(units.Count);
+            foreach (var pair in units)
             {
-                if (string.IsNullOrEmpty(pair.Key) || pair.Value <= 0) continue;
-                string resourceId = ErrandBoardTuning.ResourceIdFor(pair.Key);
-                if (string.IsNullOrEmpty(resourceId) || guild.Story?.FindResource(resourceId) == null) continue;
-                mapped[resourceId] = (mapped.TryGetValue(resourceId, out int had) ? had : 0) + pair.Value;
+                var res = guild.Story?.FindResource(pair.Key);
+                parts.Add($"{pair.Value} {(res != null ? (pair.Value == 1 ? res.Unit : res.Units) : pair.Key)}");
             }
-            foreach (var pair in mapped)
-            {
-                var res = guild.Story.FindResource(pair.Key);
-                string label = res != null ? (pair.Value == 1 ? res.Unit : res.Units) : pair.Key;
-                handedParts.Add($"{pair.Value} {label}");
-            }
+            return string.Join(", ", parts);
         }
-        if (handedParts.Count > 0)
+        if (carried.ResourcesToBackpack.Count > 0)
         {
-            string joined = string.Join(", ", handedParts);
-            string to = bossAlone ? "al almacén" : "al grupo";
-            Log($"   Sobrante entregado {to}: {joined}");
-            returnHaulLines.Add($"Entregado {to}: {joined}");
+            string joined = ResourceList(carried.ResourcesToBackpack);
+            Log($"   Sobrante a tu mochila: {joined}");
+            returnHaulLines.Add($"A tu mochila: {joined}");
         }
-        else if (ret.GroupFell)
+        if (carried.ResourcesToStorage.Count > 0)
         {
-            returnHaulLines.Add("Ninguno (el grupo cayó y se perdió lo recogido).");
+            string joined = ResourceList(carried.ResourcesToStorage);
+            string to = AdventurerMode ? "al depósito personal" : "al almacén";
+            Log($"   Mochila llena, sobrante {to}: {joined}");
+            returnHaulLines.Add($"Mochila llena, {to}: {joined}");
         }
-        else
-        {
-            returnHaulLines.Add("Ninguno.");
-        }
+        if (carried.ResourcesToBackpack.Count == 0 && carried.ResourcesToStorage.Count == 0)
+            returnHaulLines.Add(ret.GroupFell ? "Ninguno (el grupo cayó y se perdió lo recogido)." : "Ninguno.");
         if (lootCopper > 0 && (survivors.Count > 0 || bossAlone))
         {
-            string to = bossAlone ? "a la caja del gremio" : "repartido en el grupo";
+            string to = bossAlone ? "a tu bolsa" : "repartido en el grupo";
             Log($"   Monedas encontradas: {Currency.Format(lootCopper)} ({to})");
             returnHaulLines.Add($"Monedas encontradas: {Currency.Format(lootCopper)} ({to})");
         }

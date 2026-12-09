@@ -41,6 +41,10 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
     // Set by the guild before it sends the Boss here: the Boss fights with their own equipment (Alt + 9 returns to it).
     // Null (tests, a bare arena): the numbered test loadouts only.
     public static BossGear BossGear;
+    // The departing guild itself (BossGear, BossStats and BossLook are its objects): the Tab inventory works on it here, and the
+    // guild, booting again from its save, takes the Boss's things back from it (ReturningBoss, Guild.AdoptBossFrom).
+    public static Guild BossGuild;
+    public static Guild ReturningBoss;
     public static CharacterLook BossLook; // the Boss's made character, handed over with the gear; null outside the guild (no body then)
     public static StatBlock BossStats; // the Boss's stats, handed over with the gear; null outside the guild
     public static AdventurerClass? BossClass; // the class verified at the guild's crystal, handed over with the stats
@@ -65,6 +69,8 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
     public static void ClearHandover()
     {
         BossGear = null;
+        BossGuild = null;
+        ReturningBoss = null;
         BossLook = null;
         BossStats = null;
         BossClass = null;
@@ -292,6 +298,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
     void Keys(Keyboard k)
     {
         if (k == null) return;
+        if (InventoryKeys(k)) return;
         if (OutingPauseKeys(k)) return;
         bool inOuting = ActiveOuting != null;
         if (!inOuting)
@@ -334,7 +341,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         }
         QuickBarKeys(k);
         if (k.nKey.wasPressedThisFrame && Player.InputEnabled && !BuildPanelOpen) CycleAmmo();
-        if (k.tabKey.wasPressedThisFrame) ShowNumbers = !ShowNumbers;
+        if (k.oKey.wasPressedThisFrame) ShowNumbers = !ShowNumbers; // Tab is the inventory (ArenaBootstrap.Inventory)
         if (PracticeArena && k.cKey.wasPressedThisFrame) ToggleBuildPanel();
         if (k.hKey.wasPressedThisFrame) ControlsHelpOpen = !ControlsHelpOpen;
         if (Cave != null && k.tKey.wasPressedThisFrame) TogglePlayerTorch();
@@ -353,6 +360,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
     {
         Time.timeScale = 1;
         FindAnyObjectByType<ArenaPlayer>()?.RecoverAmmo(); // what was shot in a fight still on: half comes back before the pack is handed over
+        ReturningBoss = BossGuild;
         SceneSwitch.Load(GuildScene, GuildBootstrap.BootAll, "Gremio de Aventureros", "Volviendo al gremio…");
     }
 
@@ -802,7 +810,10 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         var loot = room?.Loot;
         if (loot != null)
         {
-            OutingHaul.AddChest(loot);
+            OutingHaul.Copper += Math.Max(0, loot.Copper); // shared with the party on the way back
+            foreach (var (id, units) in loot.Resources) OutingHaul.AddResource(id, units - CarryResource(id, units));
+            if (loot.Weapon != null && !CarryWeapon(loot.Weapon)) OutingHaul.Weapons.Add(loot.Weapon);
+            CarryArmour(loot.Armour);
             string rarity = DisplayText.Of(loot.Rarity);
             var parts = new List<string>();
             if (loot.Copper > 0) parts.Add(Currency.Format(loot.Copper));
@@ -815,6 +826,8 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
             }
             if (loot.Weapon != null)
                 parts.Add($"{DisplayText.WeaponName(loot.Weapon)} [{DisplayText.Of(loot.Weapon.Rarity)}]");
+            if (loot.Armour != null)
+                parts.Add($"{GearText.Name(loot.Armour)} [{DisplayText.Of(loot.Armour.Rarity)}]");
             string summary = parts.Count > 0 ? string.Join(", ", parts) : "vacío";
             Note($"Cofre [{rarity}]: {summary}");
         }
@@ -1056,7 +1069,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
             var dropRng = new System.Random(unchecked(ActiveOuting.Seed * 7919 + Kills));
             if (DungeonLoot.Drop(e.Spec, OutingPlan, narrative, dropRng) is { } drop)
             {
-                OutingHaul.AddResource(drop.resourceId, drop.units);
+                OutingHaul.AddResource(drop.resourceId, drop.units - CarryResource(drop.resourceId, drop.units));
                 var res = narrative?.FindResource(drop.resourceId);
                 string resName = res != null ? (drop.units == 1 ? res.Unit : res.Units) : drop.resourceId;
                 Floating(e, $"+{drop.units} {resName}", new Color(1f, 0.85f, 0.35f));

@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace AdventurersGuild.Core
 {
-    public enum ChestEntryKind { Copper, Resource, Weapon }
+    public enum ChestEntryKind { Copper, Resource, Weapon, Armour }
 
     // One row in the chest loot table; future items (potions, blueprints) are added by adding a row.
     public sealed class ChestEntry
@@ -20,6 +20,7 @@ namespace AdventurersGuild.Core
         public int Copper;
         public readonly List<(string resourceId, int units)> Resources = new List<(string resourceId, int units)>();
         public Weapon Weapon;
+        public GearItem Armour; // any weight: what the finder cannot wear is sold to another player or the guild
     }
 
     public readonly struct DropRule
@@ -88,6 +89,8 @@ namespace AdventurersGuild.Core
                 Weight = DungeonTuning.ChestWeaponWeight,
             });
 
+            rows.Add(new ChestEntry { Kind = ChestEntryKind.Armour, MinRarity = Rarity.Common });
+
             return rows;
         }
 
@@ -131,6 +134,13 @@ namespace AdventurersGuild.Core
                     loot.Copper = Math.Max(1, RollChestCopper(rank, rarity, rng) / DungeonTuning.ChestResourceCopperDivisor);
                     var family = AllWeaponFamilies[rng.Next(AllWeaponFamilies.Length)];
                     loot.Weapon = WeaponGenerator.Generate(family, rng.Next(), forcedRarity: rarity);
+                    break;
+                case ChestEntryKind.Armour:
+                    loot.Copper = Math.Max(1, RollChestCopper(rank, rarity, rng) / DungeonTuning.ChestResourceCopperDivisor);
+                    var armourSlot = (GearSlot)rng.Next(GearTuning.SlotCount);
+                    var armourWeight = ArmouryTuning.ShopWeights[rng.Next(ArmouryTuning.ShopWeights.Length)];
+                    loot.Armour = GearItem.OfArmour(armourSlot, armourWeight, rarity, rng.Next(ArmouryTuning.CrownLooks, int.MaxValue),
+                        style: GearTuning.RollStyle(armourSlot, armourWeight, rng));
                     break;
             }
             return loot;
@@ -202,6 +212,7 @@ namespace AdventurersGuild.Core
             if (entry.MinRarity > chestRarity) return 0;
             if (entry.Kind == ChestEntryKind.Copper) return DungeonTuning.ChestCopperWeightByRarity[(int)chestRarity];
             if (entry.Kind == ChestEntryKind.Weapon) return DungeonTuning.ChestWeaponWeightByRarity[(int)chestRarity];
+            if (entry.Kind == ChestEntryKind.Armour) return DungeonTuning.ChestArmourWeightByRarity[(int)chestRarity];
             int steps = (int)chestRarity - (int)entry.MinRarity;
             return entry.Weight / Math.Pow(DungeonTuning.ChestRarityWeightDivisor, steps);
         }

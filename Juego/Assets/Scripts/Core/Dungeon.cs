@@ -223,6 +223,8 @@ namespace AdventurersGuild.Core
             var parts = new List<string>();
             if (loot.Weapon != null)
                 parts.Add($"arma {RarityLabels[(int)loot.Weapon.Rarity]} ({loot.Weapon.Type})");
+            if (loot.Armour != null)
+                parts.Add($"armadura {RarityLabels[(int)loot.Armour.Rarity]} ({loot.Armour.Weight}, {loot.Armour.Slot})");
             for (int i = 0; i < loot.Resources.Count; i++)
             {
                 var (id, units) = loot.Resources[i];
@@ -354,6 +356,9 @@ namespace AdventurersGuild.Core
         public const double ChestRarityWeightDivisor = 3.0; // weight divided by 3 per rarity step below the chest's rarity
         public static readonly double[] ChestCopperWeightByRarity = { 60, 45, 30, 20, 10, 0 };   // Common..Mythic
         public static readonly double[] ChestWeaponWeightByRarity = { 3, 10, 25, 45, 70, 100 }; // Common..Mythic
+        // Armour is a rare find (author 2026-12-07: «muy poca chance»): about 1 chest in 100 at Common, a few in 100 higher up;
+        // a Mythic chest stays a Mythic weapon.
+        public static readonly double[] ChestArmourWeightByRarity = { 1, 2, 3, 4, 5, 0 };         // Common..Mythic
         public static readonly int[] ChestCopperBase = { 15, 38, 95, 240, 600, 1500, 3750 };    // Rank order (F..S)
         public static readonly int[] ChestCopperByRarity = { 1, 2, 4, 8, 16, 32 };              // Common..Mythic
         public const double ChestCopperMinFactor = 0.5, ChestCopperSpread = 1.0;                // multiplier 0.5..1.5

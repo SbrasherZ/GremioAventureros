@@ -64,7 +64,7 @@ public partial class AdventurerFigure
             Vector3.Distance(upper.position, lower.position), Vector3.Distance(lower.position, hand.position));
         upper.rotation = Quaternion.Slerp(upper.rotation, Quaternion.FromToRotation(lower.position - upper.position, elbow - upper.position) * upper.rotation, weight);
         lower.rotation = Quaternion.Slerp(lower.rotation, Quaternion.FromToRotation(hand.position - lower.position, end - lower.position) * lower.rotation, weight);
-        hand.rotation = Quaternion.Slerp(hand.rotation, turn * restRel[(i == 0 ? "Right" : "Left") + "Hand"], weight);
+        hand.rotation = Quaternion.Slerp(hand.rotation, turn * restRel[HandBoneNames[i]], weight);
         hands[i].rotation = Quaternion.Slerp(hands[i].rotation, turn, weight);
         hands[i].position = hand.position + turn * Vector3.down * PalmOffset;
         return Vector3.Distance(end, wrist);

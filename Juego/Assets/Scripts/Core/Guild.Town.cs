@@ -51,6 +51,7 @@ namespace AdventurersGuild.Core
         public bool Building;
         public double BuildStartDay; // Guild.GameDays when the current build or upgrade started
         public int Seed;        // the look of the house (presentation)
+        public int DoorTurn;    // side its door faces: quarter turns clockwise from the plot's front (TownPlan.DoorDegrees)
         public bool ForSale;
         public bool IsShop;
         public bool GuildBuilt;

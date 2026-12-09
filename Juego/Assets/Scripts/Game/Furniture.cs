@@ -9,7 +9,9 @@ public enum FurnitureType
     Table, TableSet, Chair, Bench, Counter, MissionBoard, Bookcase, Barrel, Crate, Bar, WeaponRack, Crystal, Pedestal,
     Chandelier, Torch, Hearth, Banner, Rug, DisplayCase, Bed, BossChair, ManaLamp,
     PlazaBench, FlowerPot, FlowerPots, Planter, StreetLamp, BannerLamp, Fountain, GuildStatue, PlantedTree, EntranceArch,
-    Mailbox
+    Mailbox, BossDesk,
+    VisitorChair, ContractCabinet, MapTable, RealmOrb, TrophyCase, BeastSkull, TreasureChest, Hourglass, LiquorTable, BossPortrait,
+    StoneBench, StonePlanter, SmallWell
 }
 
 // A surface: one shared material and the metres one repeat of its texture covers.
@@ -112,13 +114,16 @@ public static partial class Furniture
         "Mesa de taberna", "Mesa con asientos", "Silla", "Banco", "Mostrador", "Tablón de misiones", "Estantería", "Barril", "Cajas",
         "Barra de taberna", "Armero", "Cristal de tasación", "Expositor", "Candelabro", "Antorcha", "Chimenea", "Estandarte", "Alfombra", "Vitrina", "Cama", "Sillón del Jefe",
         "Farol de maná",
-        "Banco de plaza", "Maceta con flores", "Macetas con flores", "Jardinera larga", "Farol común", "Farol con estandarte",
+        "Banco de plaza de madera", "Maceta con flores", "Macetas con flores", "Jardinera larga de madera", "Farol común", "Farol con estandarte",
         "Fuente chica", "Estatua del gremio", "Árbol plantado", "Arco de entrada con escudo",
-        "Buzón",
+        "Buzón", "Escritorio del Jefe",
+        "Silla de visita", "Archivador de contratos", "Mesa de mapas", "Orbe del reino", "Vitrina de trofeos", "Cráneo de bestia",
+        "Cofre del tesoro", "Reloj de arena", "Mesita de licores", "Retrato del Jefe",
+        "Banco de plaza de piedra", "Jardinera larga de piedra", "Pozo chico",
     };
 
     // Pieces that do not take floor: they can sit under or over others and need no collider.
-    public static bool TakesFloor(FurnitureType t) => t != FurnitureType.Rug && t != FurnitureType.Chandelier;
+    public static bool TakesFloor(FurnitureType t) => t != FurnitureType.Rug && t != FurnitureType.Chandelier && !OnWall(t);
 
     // Pieces placed outdoors (square and roads); indoor pieces keep the room-only rules.
     public static bool IsOutdoor(FurnitureType t)
@@ -136,6 +141,9 @@ public static partial class Furniture
             case FurnitureType.GuildStatue:
             case FurnitureType.PlantedTree:
             case FurnitureType.EntranceArch:
+            case FurnitureType.StoneBench:
+            case FurnitureType.StonePlanter:
+            case FurnitureType.SmallWell:
                 return true;
             default:
                 return false;
@@ -156,7 +164,7 @@ public static partial class Furniture
         {
             case FurnitureType.Table: Table(k); break;
             case FurnitureType.TableSet: TableSet(k); break;
-            case FurnitureType.Chair: Chair(k); break;
+            case FurnitureType.Chair: Chair(k, backed: notices > 0); break;
             case FurnitureType.Bench: Bench(k); break;
             case FurnitureType.Counter: Counter(k, width); break;
             case FurnitureType.MissionBoard: MissionBoard(k, notices, width); break;
@@ -176,10 +184,10 @@ public static partial class Furniture
             case FurnitureType.Bed: Bed(k); break;
             case FurnitureType.BossChair: BossChair(k); break;
             case FurnitureType.ManaLamp: ManaLamp(k); break;
-            case FurnitureType.PlazaBench: PlazaBench(k); break;
+            case FurnitureType.PlazaBench: PlazaBench(k, stone: false); break;
             case FurnitureType.FlowerPot: FlowerPot(k); break;
             case FurnitureType.FlowerPots: FlowerPots(k); break;
-            case FurnitureType.Planter: Planter(k); break;
+            case FurnitureType.Planter: Planter(k, stone: false); break;
             case FurnitureType.StreetLamp: StreetLamp(k); break;
             case FurnitureType.BannerLamp: BannerLamp(k); break;
             case FurnitureType.Fountain: Fountain(k); break;
@@ -187,11 +195,26 @@ public static partial class Furniture
             case FurnitureType.PlantedTree: PlantedTree(k); break;
             case FurnitureType.EntranceArch: EntranceArch(k, width); break;
             case FurnitureType.Mailbox: Mailbox(k, notices > 0); break;
+            case FurnitureType.BossDesk: BossDesk(k); break;
+            case FurnitureType.VisitorChair: Chair(k, backed: true); break;
+            case FurnitureType.ContractCabinet: ContractCabinet(k); break;
+            case FurnitureType.MapTable: MapTable(k); break;
+            case FurnitureType.RealmOrb: RealmOrb(k); break;
+            case FurnitureType.TrophyCase: TrophyCase(k); break;
+            case FurnitureType.BeastSkull: BeastSkull(k); break;
+            case FurnitureType.TreasureChest: TreasureChest(k); break;
+            case FurnitureType.Hourglass: Hourglass(k); break;
+            case FurnitureType.LiquorTable: LiquorTable(k); break;
+            case FurnitureType.BossPortrait: BossPortrait(k); break;
+            case FurnitureType.StoneBench: PlazaBench(k, stone: true); break;
+            case FurnitureType.StonePlanter: Planter(k, stone: true); break;
+            case FurnitureType.SmallWell: SmallWell(k); break;
         }
         return k.Build(Names[(int)type]);
     }
 
-    // One box around the piece as built (call before moving it): blocks the Boss, never shoves him (it does not move).
+    // The piece collides with its own shape (author, 2026-12-07: one box around everything kept him off benches and lamps):
+    // every mesh of it gets a MeshCollider; a mesh the runtime cannot read gets a box around that mesh alone.
     // Pieces that declare explicit colliders (pillars of an arch, trunk capsule of a planted tree) receive only those;
     // potted foliage marked NonCollidingPlant never contributes to the collider or floor footprint.
     public static void AddCollider(GameObject piece)
@@ -201,6 +224,26 @@ public static partial class Furniture
             custom.ApplyTo(piece);
             return;
         }
+        bool any = false;
+        foreach (var filter in piece.GetComponentsInChildren<MeshFilter>())
+        {
+            var mesh = filter.sharedMesh;
+            if (!mesh || filter.GetComponentInParent<NonCollidingPlant>() || !filter.TryGetComponent<MeshRenderer>(out _)) continue;
+            if (mesh.isReadable)
+            {
+                var shape = filter.gameObject.AddComponent<MeshCollider>();
+                shape.sharedMesh = mesh;
+                CrowdMember.AddFurnitureShape(shape);
+            }
+            else
+            {
+                var part = filter.gameObject.AddComponent<BoxCollider>();
+                part.center = mesh.bounds.center;
+                part.size = mesh.bounds.size;
+            }
+            any = true;
+        }
+        if (any) return;
         var b = LocalBounds(piece);
         var box = piece.AddComponent<BoxCollider>();
         box.center = b.center;
@@ -325,6 +368,9 @@ public static partial class Furniture
     public static Texture2D Rock => rock ? rock : rock = Alias(Plaster, "Roca");
     public static Texture2D MossyMasonry => mossyMasonry ? mossyMasonry : mossyMasonry = Alias(Masonry, "SillaresMusgo");
     public static Texture2D PineBark => pineBark ? pineBark : pineBark = Alias(Grain, "CortezaPino");
+    static Texture2D hide;
+    // Leather (PbrSets "Cuero" = brown_leather, one repeat 0.4 m): book covers, the Boss desk's writing field.
+    public static Texture2D Hide => hide ? hide : hide = Alias(Weave, "Cuero");
 
     static Texture2D Alias(Texture2D source, string name)
     {
@@ -389,7 +435,11 @@ sealed class FurnitureKit
         public bool Mapped; // has its own UVs and a normal map laid out on them
     }
 
-    readonly Dictionary<Material, Part> parts = new Dictionary<Material, Part>();
+    Dictionary<Material, Part> parts = new Dictionary<Material, Part>();
+    readonly List<(string name, Matrix4x4 at, Dictionary<Material, Part> parts)> movables = new List<(string, Matrix4x4, Dictionary<Material, Part>)>();
+    readonly List<(Vector3 at, Quaternion rot, int piece, bool table)> seats = new List<(Vector3, Quaternion, int, bool)>();
+    (Dictionary<Material, Part> parts, Matrix4x4 frame) outer;
+    int piece = -1;
     readonly Stack<Matrix4x4> frames = new Stack<Matrix4x4>();
     readonly List<Mesh> temps = new List<Mesh>();
     readonly List<(Vector3 at, Color color, float range, float intensity)> lights = new List<(Vector3, Color, float, float)>();
@@ -422,6 +472,27 @@ sealed class FurnitureKit
         frame = frame * Matrix4x4.TRS(at, rotation, Vector3.one * scale);
     }
     public void Pop() => frame = frames.Pop();
+
+    // The parts until EndPiece make a child object of their own at the current frame (a chair that slides out from its table).
+    public void BeginPiece(string name)
+    {
+        movables.Add((name, frame, new Dictionary<Material, Part>()));
+        piece = movables.Count - 1;
+        outer = (parts, frame);
+        parts = movables[piece].parts;
+        frame = Matrix4x4.identity;
+    }
+
+    public void EndPiece()
+    {
+        (parts, frame) = outer;
+        piece = -1;
+    }
+
+    // A place to sit: backTop is the seat's top where the sitter's back rests; the sitter faces -z. table: inside a piece, the
+    // piece is a chair that slides out from its table.
+    public void Seat(Vector3 backTop, bool table = false) =>
+        seats.Add((frame.MultiplyPoint3x4(backTop), frame.rotation * Quaternion.Euler(0, 180, 0), piece, table));
 
     public Mesh Temp(Mesh m) { temps.Add(m); return m; } // a generated mesh, freed once its parts are merged
 
@@ -508,21 +579,23 @@ sealed class FurnitureKit
     {
         var root = new GameObject(name);
         var owned = root.AddComponent<OwnedMeshes>();
-        foreach (var pair in parts)
+        AddMeshes(root.transform, parts, owned, name);
+        var pieceObjects = new Transform[movables.Count];
+        for (int i = 0; i < movables.Count; i++)
         {
-            var p = pair.Value;
-            var mesh = new Mesh { name = name, indexFormat = p.V.Count > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16 };
-            mesh.SetVertices(p.V);
-            mesh.SetNormals(p.N);
-            mesh.SetUVs(0, p.UV);
-            mesh.SetTriangles(p.T, 0);
-            mesh.RecalculateBounds();
-            if (p.Mapped) mesh.RecalculateTangents();
-            owned.Meshes.Add(mesh);
-            var go = new GameObject(pair.Key.mainTexture ? pair.Key.mainTexture.name : "Pieza", typeof(MeshFilter), typeof(MeshRenderer));
-            go.transform.SetParent(root.transform, false);
-            go.GetComponent<MeshFilter>().sharedMesh = mesh;
-            go.GetComponent<MeshRenderer>().sharedMaterial = pair.Key;
+            var (pieceName, at, pieceParts) = movables[i];
+            pieceObjects[i] = new GameObject(pieceName).transform;
+            pieceObjects[i].SetParent(root.transform, false);
+            pieceObjects[i].SetLocalPositionAndRotation(at.GetPosition(), at.rotation);
+            AddMeshes(pieceObjects[i], pieceParts, owned, name);
+        }
+        foreach (var (at, rot, pieceIndex, table) in seats)
+        {
+            var parent = pieceIndex >= 0 ? pieceObjects[pieceIndex] : root.transform;
+            var seat = new GameObject("Asiento").AddComponent<Seat>();
+            seat.transform.SetParent(parent, false);
+            seat.transform.SetLocalPositionAndRotation(at, rot);
+            if (table && pieceIndex >= 0) seat.Chair = parent;
         }
         foreach (var (at, color, range, intensity) in lights)
         {
@@ -553,6 +626,26 @@ sealed class FurnitureKit
         foreach (var action in onBuilt) action(root);
         foreach (var t in temps) Object.DestroyImmediate(t);
         return root;
+    }
+
+    static void AddMeshes(Transform parent, Dictionary<Material, Part> parts, OwnedMeshes owned, string name)
+    {
+        foreach (var pair in parts)
+        {
+            var p = pair.Value;
+            var mesh = new Mesh { name = name, indexFormat = p.V.Count > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16 };
+            mesh.SetVertices(p.V);
+            mesh.SetNormals(p.N);
+            mesh.SetUVs(0, p.UV);
+            mesh.SetTriangles(p.T, 0);
+            mesh.RecalculateBounds();
+            if (p.Mapped) mesh.RecalculateTangents();
+            owned.Meshes.Add(mesh);
+            var go = new GameObject(pair.Key.mainTexture ? pair.Key.mainTexture.name : "Pieza", typeof(MeshFilter), typeof(MeshRenderer));
+            go.transform.SetParent(parent, false);
+            go.GetComponent<MeshFilter>().sharedMesh = mesh;
+            go.GetComponent<MeshRenderer>().sharedMaterial = pair.Key;
+        }
     }
 }
 

@@ -44,6 +44,10 @@ public sealed class FirstPersonBody : MonoBehaviour
     public float BodyYawDegrees => bodyYaw;
     public bool Active => active;
     public float EyeHeightAboveFeet { get; private set; }
+    // Sitting (Seat): the body's feet origin goes here, turned to SeatedYaw, and the camera follows its eyes instead.
+    public Vector3? SeatedAt;
+    public float SeatedYaw;
+    public Vector3 BasePosition => basePosition;
     readonly float[] reachMiss = new float[2];
     readonly float[] gripRoll = new float[2];
     readonly float[] handRise = new float[2];
@@ -221,9 +225,11 @@ public sealed class FirstPersonBody : MonoBehaviour
         lastPlayerPosition = player.position;
         if (firstFrame) { bodyYaw = lookYaw; firstFrame = false; }
         bodyYaw = HeadLook.BodyYaw(bodyYaw, lookYaw, moving || (busy != null && busy()), dt);
+        if (SeatedAt.HasValue) bodyYaw = SeatedYaw;
 
         // The body at its place, with its hands where the rig's fists are, turned to bodyYaw.
         figure.transform.localPosition = basePosition;
+        if (SeatedAt is Vector3 seatedAt) figure.PlaceModelAt(seatedAt); // before Tick: walking to the seat moves the legs
         bool reach = rig && Arms == ArmStyle.Real && figure.IsRigged;
         for (int i = 0; i < 2; i++)
         {
@@ -258,8 +264,8 @@ public sealed class FirstPersonBody : MonoBehaviour
         if (neck) neck.rotation = Quaternion.Euler(neckPitch, facing + neckYaw, 0) * rest;
         if (head) head.rotation = Quaternion.Euler(pitch, lookYaw, 0) * rest;
         var eye = figure.EyePoint();
-        var want = cam.position - cam.forward * HeadLookTuning.EyeForward;
-        figure.transform.position += want - eye;
+        if (SeatedAt.HasValue) cam.position = eye + cam.forward * HeadLookTuning.EyeForward; // the body leads, the eyes take the camera
+        else figure.transform.position += cam.position - cam.forward * HeadLookTuning.EyeForward - eye;
         // The weapon goes with the real fist: where the arm does not reach the rig's point, or the eyes moved the body, the grip
         // would be left in the air.
         for (int i = 0; i < 2; i++)

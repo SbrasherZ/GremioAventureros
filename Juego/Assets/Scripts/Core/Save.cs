@@ -253,6 +253,7 @@ namespace AdventurersGuild.Core
         public List<WeaponData> Weapons;
         public List<WeaponData> Scrap;
         public List<GearItemData> Armour; // Version 69, shops: pieces for sale; empty when missing
+        public int DoorTurn;      // Version 78: the side the door faces; 0 (the front) when missing
     }
 
     public class DeedData
@@ -582,6 +583,7 @@ namespace AdventurersGuild.Core
         // 77: the temple blessing and the counters since dawn (AdventurerData.Blessed, SuppliesToday, TrainingsToday,
         //     RentsStallToday; SaveData.Today), so a reload no longer gives the blessing back nor resets the daily limits; older
         //     saves: nobody blessed, every counter 0.
+        // 78: the side a house or shop's door faces (HomeData.DoorTurn); older saves: 0, the front, as they were built.
         // 79: the archer's dress (GearItem Style GearTuning.DressStyle on a cloth Chest, which also takes the Legs armour slot). A woman
         //     Marksman wearing a Common cloth Chest of one of the archer's tunic looks (OldArcherTunicLooks) gets it as a dress; her
         //     Legs armour piece goes to the player's backpack (else the armour store) or, for an adventurer, to the merchant.
@@ -1130,7 +1132,7 @@ namespace AdventurersGuild.Core
                 Homes = g.Homes.ConvertAll(h => new HomeData
                 {
                     Owner = h.Owner == null ? -1 : g.Adventurers.IndexOf(h.Owner),
-                    Plot = h.Plot, Stage = h.Stage, Building = h.Building, BuildStartDay = h.BuildStartDay, Seed = h.Seed, ForSale = h.ForSale,
+                    Plot = h.Plot, Stage = h.Stage, Building = h.Building, BuildStartDay = h.BuildStartDay, Seed = h.Seed, DoorTurn = h.DoorTurn, ForSale = h.ForSale,
                     IsShop = h.IsShop, GuildBuilt = h.GuildBuilt, Trade = h.IsShop ? h.Trade : Trade.Apothecary, Owed = h.IsShop ? h.Owed : 0, ShopStock = h.IsShop ? Of(h.ShopStock) : null,
                     Chest = !h.IsShop ? Of(h.Chest) : null,
                     ShopForSale = h.IsShop ? Of(h.ShopForSale) : null,
@@ -1577,7 +1579,7 @@ namespace AdventurersGuild.Core
                     {
                         Owner = null, Plot = h.Plot,
                         Stage = h.IsShop ? HomeStage.Plot : h.Stage,
-                        Building = false, Seed = h.Seed,
+                        Building = false, Seed = h.Seed, DoorTurn = h.DoorTurn & 3,
                         ForSale = true, IsShop = h.IsShop,
                         GuildBuilt = h.GuildBuilt,
                     });
@@ -1589,7 +1591,7 @@ namespace AdventurersGuild.Core
                         Owner = null, Plot = h.Plot,
                         Stage = h.IsShop ? HomeStage.Plot : h.Stage,
                         Building = true, BuildStartDay = buildStartDay,
-                        Seed = h.Seed, ForSale = false,
+                        Seed = h.Seed, DoorTurn = h.DoorTurn & 3, ForSale = false,
                         IsShop = h.IsShop, GuildBuilt = h.GuildBuilt,
                     });
                 }
@@ -1607,7 +1609,7 @@ namespace AdventurersGuild.Core
                         Stage = h.IsShop ? HomeStage.Plot : h.Stage,
                         Building = building,
                         BuildStartDay = buildStartDay,
-                        Seed = h.Seed, IsShop = h.IsShop,
+                        Seed = h.Seed, DoorTurn = h.DoorTurn & 3, IsShop = h.IsShop,
                         GuildBuilt = h.GuildBuilt,
                         Trade = h.IsShop ? (Enum.IsDefined(typeof(Trade), h.Trade) ? h.Trade : Guild.TradeOf(owner.Name)) : Trade.Apothecary,
                         Owed = h.IsShop ? Math.Max(0, h.Owed) : 0,

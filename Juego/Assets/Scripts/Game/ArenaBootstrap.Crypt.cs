@@ -266,7 +266,14 @@ public sealed partial class ArenaBootstrap
 
             cryptFadePhase = CryptFadePhase.FadeIn;
             cryptFadeTimer = 0f;
-            if (Player && outingState == OutingState.RoomActive) Player.InputEnabled = true;
+            if (Player && outingState == OutingState.RoomActive)
+            {
+                // A panel open over the fade keeps the keys and hands them back when it closes.
+                if (inventoryShown) inventoryInputBefore = true;
+                else if (BuildPanelOpen) inputBefore = true;
+                else if (investigateAccuseOpen) investigateInputBefore = true;
+                else Player.InputEnabled = true;
+            }
         }
         else if (cryptFadePhase == CryptFadePhase.FadeIn)
         {

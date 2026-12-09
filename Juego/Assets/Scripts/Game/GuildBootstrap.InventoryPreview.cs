@@ -171,6 +171,7 @@ public partial class GuildBootstrap
         }
         else
         {
+            gear = ShownGear(gear, look.Female, guild.PlayerClass); // its weapons: guild.PlayerGear, below
             // Cloth and Leather armour have no 3D model yet; only equipped Plate slots enable their kit pieces.
             HeavyArmour.PieceFilter = piece =>
             {
@@ -197,7 +198,7 @@ public partial class GuildBootstrap
                 .Concat(ArcherPieces(gear, look.Female, guild.PlayerClass))
                 .Concat(MagePieces(gear, look.Female, guild.PlayerClass))
                 .Concat(civil).ToArray();
-            if (robe) civil = civil.Append(HeavyArmour.RobePiece).ToArray();
+            if (robe) civil = civil.Append(HeavyArmour.RobePieceOf(gear.Armour[(int)GearSlot.Chest].Seed, look.Female)).ToArray();
             if (AdventurerFigure.SkirtUnderPlates(gear, look.Female) is string skirt) civil = civil.Append(skirt).ToArray();
             var hat = inventoryHideHelmet ? null : ClothHat(gear, look.Female, guild.PlayerClass);
             HeavyArmour.CivilPieces = hat != null ? civil.Append(HeavyArmour.HatPiece).ToArray() : civil;
@@ -215,12 +216,13 @@ public partial class GuildBootstrap
             {
                 inventoryPreviewFigure.Armour.DyeCrane(gear.Armour, look.Female, guild.PlayerClass);
                 inventoryPreviewFigure.Armour.DyeMage(gear.Armour, look.Female, guild.PlayerClass);
+                if (robe) inventoryPreviewFigure.Armour.DyeRobe(gear.Armour[(int)GearSlot.Chest], look.Female);
                 inventoryPreviewFigure.Armour.DyeArcher(gear.Armour, look.Female, guild.PlayerClass);
                 inventoryPreviewFigure.Armour.DyePrints(gear.Armour, look.Female, guild.PlayerClass);
             }
-            inventoryPreviewFigure.ShowBossAccessories(gear);
-            inventoryPreviewFigure.ShowBossHands(inventoryBuiltBareHands ? null : gear?.MainHand?.Weapon,
-                inventoryBuiltBareHands ? null : gear?.OffHand?.Weapon);
+            inventoryPreviewFigure.ShowBossAccessories(guild.PlayerGear);
+            inventoryPreviewFigure.ShowBossHands(inventoryBuiltBareHands ? null : guild.PlayerGear?.MainHand?.Weapon,
+                inventoryBuiltBareHands ? null : guild.PlayerGear?.OffHand?.Weapon);
         }
 
         inventoryPreviewFigure.transform.localRotation = Quaternion.Euler(0f, inventoryYaw, 0f);

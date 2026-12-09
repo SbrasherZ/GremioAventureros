@@ -379,7 +379,15 @@ namespace AdventurersGuild.Core
         public const string PlayerViewerId = "jugador";
         public static bool IsPlayerViewerId(string userId) => string.Equals(userId, PlayerViewerId, StringComparison.OrdinalIgnoreCase);
         public static bool IsChatViewer(Adventurer a) => a != null && a.ViewerId != null && !IsPlayerViewerId(a.ViewerId);
-        public Adventurer PlayerAdventurer => Adventurers.Find(a => a.ViewerId == PlayerViewerId);
+        public Adventurer PlayerAdventurer
+        {
+            get
+            {
+                foreach (var a in Adventurers)
+                    if (a.ViewerId == PlayerViewerId) return a;
+                return null;
+            }
+        }
         public bool AdventurerMode => PlayerAdventurer != null;
 
         // Her answer when nobody can hold the request for a Boss. "Only the Boss" has no Boss to defer to, so it reads as Cautious.

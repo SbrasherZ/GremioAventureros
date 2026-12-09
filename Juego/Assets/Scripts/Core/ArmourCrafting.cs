@@ -15,6 +15,30 @@ namespace AdventurersGuild.Core
         // What the materials of a piece cost, over what the piece is worth at the Crown's quality: at least this much, so that not even
         // the best quality, bought from the Crown and sold to the travelling merchant, pays for itself (ArmourCraftingTests).
         public const double MinCostShare = 0.5;
+        // Job level each rarity opens (author, 2026-12-07): a beginner makes Common and Uncommon, then Rare, Epic and Legendary;
+        // Mythic is never made.
+        public const int RareLevel = 25, EpicLevel = 50, LegendaryLevel = 75;
+        // The job's ranks (DECISIONES 2026-11-21) at 1, RareLevel, EpicLevel and LegendaryLevel; Gran maestro is level 100.
+        static readonly string[] RankNames = { "Aprendiz", "Oficial", "Artesano", "Maestro" };
+
+        public static string RankFor(Rarity rarity) => RankNames[Math.Clamp((int)rarity - 1, 0, RankNames.Length - 1)];
+        public const string TopRankName = "Gran maestro";
+
+        // The job's rank at a level, and the best rarity it makes there (Legendary from Maestro on; Mythic never).
+        public static string RankAt(int level) => level >= ShowcaseTuning.MaxMainJobLevel ? TopRankName
+            : RankNames[level >= LegendaryLevel ? 3 : level >= EpicLevel ? 2 : level >= RareLevel ? 1 : 0];
+
+        public static Rarity BestAt(int level) =>
+            level >= LegendaryLevel ? Rarity.Legendary : level >= EpicLevel ? Rarity.Epic : level >= RareLevel ? Rarity.Rare : Rarity.Uncommon;
+
+        public static int LevelFor(Rarity rarity) => rarity switch
+        {
+            Rarity.Common or Rarity.Uncommon => 1,
+            Rarity.Rare => RareLevel,
+            Rarity.Epic => EpicLevel,
+            Rarity.Legendary => LegendaryLevel,
+            _ => int.MaxValue,
+        };
     }
 
     // One material of one job: the weights it makes, the rarity it gives and the units each slot takes.
@@ -67,6 +91,8 @@ namespace AdventurersGuild.Core
             new ArmourRecipe(MainJob.Tanner, Rarity.Rare, Leathers, ("escama_guiverno", new[] { 10, 18, 8, 10, 5 }), ("piel_lobo", new[] { 3, 2, 1, 3, 2 })),
             new ArmourRecipe(MainJob.Tailor, Rarity.Common, Cloths, (FlaxId, new[] { 4, 7, 3, 4, 2 })),
             new ArmourRecipe(MainJob.Tailor, Rarity.Common, Cloths, ("lana", new[] { 4, 7, 3, 4, 2 })),
+            // wool shot with a little spider silk (the sorceress dress's own cloth) until a silkworm silk exists
+            new ArmourRecipe(MainJob.Tailor, Rarity.Uncommon, Cloths, ("lana", new[] { 8, 14, 6, 8, 4 }), ("seda_arana", new[] { 2, 4, 2, 2, 1 })),
             new ArmourRecipe(MainJob.Tailor, Rarity.Rare, Cloths, ("seda_arana", new[] { 16, 30, 12, 16, 8 }), ("flor_lunar", new[] { 2, 7, 3, 2, 2 })),
         });
 
@@ -95,7 +121,7 @@ namespace AdventurersGuild.Core
             float quality;
             do
             {
-                seed = rng.Next(ArmouryTuning.CrownSeed + 1, int.MaxValue);
+                seed = rng.Next(ArmouryTuning.CrownLooks, int.MaxValue);
                 quality = ArmouryTuning.QualityOf(seed);
             }
             while (quality < min || quality > max);
@@ -115,7 +141,10 @@ namespace AdventurersGuild.Core
             if (recipe == null || !recipe.Weights.Contains(weight) || Array.IndexOf(ArmouryTuning.BuyOrder, slot) < 0 || (guildStock && AdventurerMode)
                 || (style != 0 && !(style == GearTuning.DressStyle && slot == GearSlot.Chest && weight == Armour.Cloth)))
                 return "No se puede fabricar";
-            if (PlayerMainJobLevel(recipe.Job) <= 0) return "Falta el oficio";
+            int level = PlayerMainJobLevel(recipe.Job);
+            if (level <= 0) return "Falta el oficio";
+            int need = ArmourCraftTuning.LevelFor(recipe.Rarity);
+            if (level < need) return need == int.MaxValue ? "No se puede fabricar" : $"Requiere {ArmourCraftTuning.RankFor(recipe.Rarity)} (nivel {need})";
             var inputs = recipe.Inputs(slot, style);
             if (inputs.Any(i => MaterialAtHand(i.resourceId, guildStock) < i.units)) return "Faltan materiales";
             if (guildStock) return ArmourStorage.Count < WeaponStorageCapacity ? null : "Almacén de armaduras lleno";
@@ -164,7 +193,7 @@ namespace AdventurersGuild.Core
 
         GearItem ArmourForShop(Home shop, MainJob job, int level, Random rng)
         {
-            foreach (var recipe in ArmourRecipes.Where(r => r.Job == job).OrderByDescending(r => r.Rarity))
+            foreach (var recipe in ArmourRecipes.Where(r => r.Job == job && level >= ArmourCraftTuning.LevelFor(r.Rarity)).OrderByDescending(r => r.Rarity))
             {
                 var weights = recipe.Weights.Where(w => Array.IndexOf(ArmouryTuning.ShopWeights, w) >= 0).ToList(); // what adventurers wear
                 int first = rng.Next(ArmouryTuning.BuyOrder.Length);

@@ -9,6 +9,45 @@ using UnityEngine.InputSystem;
 public sealed partial class ArenaBootstrap
 {
     GameObject[] forestLootVisuals = Array.Empty<GameObject>();
+    float packFullNoteAt = float.NegativeInfinity;
+    const float PackFullNoteSeconds = 4f; // between two «Mochila llena» notes, so a pile of loot does not flood the screen
+
+    // What the Boss picks up on a guild outing goes straight into his own pack (the Tab inventory) while it fits; returns the
+    // units that went in. The rest stays with the outing's shared loot and goes to the store on the way back.
+    int CarryResource(string id, int units)
+    {
+        if (BossGear == null || !IsGuildOuting || string.IsNullOrEmpty(id) || units <= 0) return 0;
+        int carried = BossGear.AddResource(id, units, QuickStory.FindResource(id)?.Rarity ?? Rarity.Common);
+        if (carried < units) PackFullNote();
+        return carried;
+    }
+
+    bool CarryWeapon(Weapon w)
+    {
+        if (BossGear == null || !IsGuildOuting || w == null) return false;
+        if (BossGear.TryAddToBackpack(GearItem.OfWeapon(w))) return true;
+        PackFullNote();
+        return false;
+    }
+
+    // Chest armour (any weight: what the Boss cannot wear is for selling) has no place in the outing's shared haul: into the
+    // pack while it fits, else straight to the guild's armour store.
+    void CarryArmour(GearItem piece)
+    {
+        if (piece == null) return;
+        if (BossGear != null && IsGuildOuting && BossGear.TryAddToBackpack(piece)) return;
+        if (IsGuildOuting) PackFullNote();
+        BossGuild?.ArmourStorage.Add(piece);
+    }
+
+    void PackFullNote()
+    {
+        if (Time.unscaledTime < packFullNoteAt + PackFullNoteSeconds || !Player) return;
+        packFullNoteAt = Time.unscaledTime;
+        string text = BossPlateName != null ? "Mochila llena: va a tu depósito" : "Mochila llena: va al almacén";
+        Floating(Player.transform.position + Player.Forward * 1.2f + Vector3.up * 0.6f, text, UiTheme.WarningColor);
+        Note(text);
+    }
 
     void SpawnForestLoot()
     {
@@ -79,6 +118,7 @@ public sealed partial class ArenaBootstrap
         if (ForestRun == null || Cave == null) return false;
         var n = ForestRun.OpenLoot(index);
         if (n == null) return false;
+        foreach (var (id, units) in n.Contents) ForestRun.CarryLoot(id, CarryResource(id, units)); // the rest goes home with the errand
         var visual = index < forestLootVisuals.Length ? forestLootVisuals[index] : null;
         var (wx, wz) = Cave.CellToWorld(n.X, n.Z);
         var at = OnGround(wx, wz);

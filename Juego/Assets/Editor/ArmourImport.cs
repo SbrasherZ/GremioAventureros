@@ -16,7 +16,7 @@ sealed class ArmourImport : AssetPostprocessor
     const string PrintShaderPath = "Assets/Resources/Armaduras/TelaEstampada.shader"; // two-sided cloth with a thread print
     const string LitShaderName = "Universal Render Pipeline/Lit";
 
-    const uint ImporterVersion = 26; // bump when the settings below change so armour assets reimport
+    const uint ImporterVersion = 27; // bump when the settings below change so armour assets reimport
     const float FullMetallic = 1f; // multiplier over _MetallicGlossMap RGB (metallic channel)
     const float FullSmoothness = 1f; // multiplier over _MetallicGlossMap A (smoothness channel)
     const float MetallicAlphaChannel = 0f; // URP Lit smoothness source: 0 = Metallic Alpha, 1 = Albedo Alpha
@@ -60,12 +60,27 @@ sealed class ArmourImport : AssetPostprocessor
         new MaterialSpec("acero_borde", 2f, 0.2f),
         new MaterialSpec("acero",       2f, 0.5f),
         // light leather kit and the arming bodice (cuero_ligero.py, femenina_jubon_armar.py): before "cuero", which is its prefix
+        // repeat 3 as in Blender (cuero_ligero.GRAIN): at 12 the pores were a quarter the size and read painted (author 2026-12-08);
+        // relief 1.6, under Blender's 2.6, which read hairy on black leather up close
         // (the maps are per material name: the key is the whole name, colour included). Rep 12, normal 0.8: at the book's 3 and
         // 2.6 the grain came out as centimetre-long strokes on these UVs and the leather read as fur.
         new MaterialSpec("cuero_ligero_metal_hierro", 2f, 2f),
-        new MaterialSpec("cuero_ligero_borde_negro", 12f, 0.8f),
-        new MaterialSpec("cuero_ligero_dos_negro", 12f, 0.8f),
-        new MaterialSpec("cuero_ligero_negro", 12f, 0.8f),
+        new MaterialSpec("cuero_ligero_borde_negro", 3f, 1.6f),
+        new MaterialSpec("cuero_ligero_dos_negro", 3f, 1.6f),
+        new MaterialSpec("cuero_ligero_negro", 3f, 1.6f),
+        // the Common set's other tones (cuero_ligero.py TONE_BY[0]; cuero_comun_exportar.py)
+        new MaterialSpec("cuero_ligero_borde_marron", 3f, 1.6f),
+        new MaterialSpec("cuero_ligero_dos_marron", 3f, 1.6f),
+        new MaterialSpec("cuero_ligero_marron", 3f, 1.6f),
+        new MaterialSpec("cuero_ligero_borde_oscuro", 3f, 1.6f),
+        new MaterialSpec("cuero_ligero_dos_oscuro", 3f, 1.6f),
+        new MaterialSpec("cuero_ligero_oscuro", 3f, 1.6f),
+        new MaterialSpec("cuero_ligero_borde_miel", 3f, 1.6f),
+        new MaterialSpec("cuero_ligero_dos_miel", 3f, 1.6f),
+        new MaterialSpec("cuero_ligero_miel", 3f, 1.6f),
+        new MaterialSpec("cuero_ligero_borde_gris", 3f, 1.6f),
+        new MaterialSpec("cuero_ligero_dos_gris", 3f, 1.6f),
+        new MaterialSpec("cuero_ligero_gris", 3f, 1.6f),
         // the woman's two light leather sets (cuero_juegos.py PALETTE): colour baked into each base map; cloth that hangs, the
         // cape and its lining are one layer seen from both sides
         new MaterialSpec("cuero_zarza_cuero2",  3f, 1.6f, twoSided: true),
@@ -84,6 +99,7 @@ sealed class ArmourImport : AssetPostprocessor
         new MaterialSpec("cuero_halcon_tela",   5f, 2.0f, twoSided: true),
         new MaterialSpec("cuero_halcon_forro",  5f, 2.0f, twoSided: true),
         new MaterialSpec("cuero_halcon_gema",   2f, 0.2f, glow: new Color(0.05f, 0.60f, 0.55f)),
+        new MaterialSpec("cuero_ropa",  3f, 1.0f), // the light leather's cloth bits: before "cuero", its prefix
         new MaterialSpec("cuero",       3f, 0.6f),
         // knee mail of rodilleras_f (femenina_piernas.py MAIL_MAT: rep 8, nor 1): numpy-generated rings, no scan
         new MaterialSpec("malla",       8f, 1.0f),
@@ -102,7 +118,25 @@ sealed class ArmourImport : AssetPostprocessor
         new MaterialSpec("decor_tunica_lana_cordon", 3f, 0.8f, twoSided: true),
         new MaterialSpec("decor_tunica_lana_estola", 3f, 0.8f, twoSided: true),
         new MaterialSpec("decor_tunica_lana_faja",   3f, 0.8f, twoSided: true),
+        new MaterialSpec("decor_tunica_lana_hebilla", 2f, 0.4f),
         new MaterialSpec("decor_tunica_lana",        2f, 2.4f, twoSided: true),
+        // sorceress dress (vestido_maga.py, vestido_exportar.py): spider silk with its colour baked, trims, metals, the rune hem
+        // and the lace cuffs (single images with their own UVs, copied as <name>_base.png; the sash's ms and normal: the trim's is gold metal and made the lace chrome)
+        new MaterialSpec("decor_vestido_seda_arana_ribete",      4f, 1.5f, twoSided: true),
+        new MaterialSpec("decor_vestido_seda_arana_cordon",      4f, 1.5f, twoSided: true),
+        new MaterialSpec("decor_vestido_seda_arana_lazo",        4f, 1.5f, twoSided: true),
+        new MaterialSpec("decor_vestido_seda_arana_faja",        4f, 1.5f, twoSided: true),
+        new MaterialSpec("decor_vestido_seda_arana_runas",       1f, 1.5f, twoSided: true, msKey: "decor_vestido_seda_arana_faja", norKey: "decor_vestido_seda_arana_faja"),
+        new MaterialSpec("decor_vestido_seda_arana_encaje",      1f, 0.6f, twoSided: true, msKey: "decor_vestido_seda_arana_faja", norKey: "decor_vestido_seda_arana_faja", alphaClip: 0.4f),
+        new MaterialSpec("decor_vestido_seda_arana_broches",     2f, 0.4f),
+        new MaterialSpec("decor_vestido_seda_arana_cadena",      2f, 0.4f),
+        new MaterialSpec("decor_vestido_seda_arana_hebilla",     2f, 0.4f),
+        new MaterialSpec("decor_vestido_seda_arana_libro_metal", 2f, 0.4f),
+        new MaterialSpec("decor_vestido_seda_arana_gema",        2f, 0.4f),
+        new MaterialSpec("decor_vestido_seda_arana_paginas",     1f, 0.6f),
+        // silk (author 2026-12-08: «parece lámina pintada», then «pegatina»): a tone-on-tone jacquard, maps from herramientas/seda_jacquard.py
+        new MaterialSpec("decor_vestido_seda_arana_body",        3f, 1.0f, twoSided: true),
+        new MaterialSpec("decor_vestido_seda_arana",             3f, 1.0f, twoSided: true),
         // mage hat (sombrero_mago.py): grey maps, tinted by rarity and seed (HeavyArmour.DyeHat); the metal's is silver
         new MaterialSpec("decor_sombrero_fieltro", 5f, 2.2f),
         new MaterialSpec("decor_sombrero_forro",   5f, 1.6f),

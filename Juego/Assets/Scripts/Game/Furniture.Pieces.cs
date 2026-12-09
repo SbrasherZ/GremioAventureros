@@ -23,7 +23,7 @@ public static partial class Furniture
     static readonly Vector3 Up = Vector3.up;
 
     public static Finish Tinted(Color c, Texture2D texture, float tile, float smooth) => new Finish(MaterialFor(c, 0, Color.black, false, texture, smooth), PbrSets.Tile(texture, tile));
-    static Finish Book(int i) => Plain(BookColors[i], 0, 0.35f);
+    static Finish Book(int i) => Tinted(BookColors[i], Hide, 0.4f, 0.35f); // leather-bound
     static Finish PaperOf(int i) => Tinted(PaperColors[i], Plaster, 0.5f, 0.05f);
     static Finish Dim(Finish f, Color c) => Tinted(c * 0.6f, Weave, f.Tile, 0.05f);
 
@@ -160,10 +160,15 @@ public static partial class Furniture
 
     // ---------- Tables, chairs and benches ----------
 
-    static void Table(FurnitureKit k) => TableAt(k, k.Range(1.2f, 1.8f), k.Range(0.78f, 1.0f), true);
+    // Seated too: the Boss's desk is one, and the player may set chairs by any table.
+    static void Table(FurnitureKit k) => TableAt(k, k.Range(1.2f, 1.8f), k.Range(0.78f, 1.0f), true, seated: true);
 
-    // Returns the height of the top so callers can set things on it.
-    static float TableAt(FurnitureKit k, float length, float width, bool mayBeRound)
+    // Free height under a seated table's apron: the highest seat (0.47 m), its cushion and a seated thigh (~0.14 m, to be
+    // measured on the bodies) pass under it. A thinner apron than MinApron is left out.
+    const float SeatedKneeRoom = 0.66f, MinApron = 0.04f;
+
+    // Returns the height of the top so callers can set things on it. seated: chairs or benches go round it (knee room).
+    static float TableAt(FurnitureKit k, float length, float width, bool mayBeRound, bool seated = false)
     {
         var s = k.S;
         float height = k.Range(0.74f, 0.79f), top = k.Range(0.045f, 0.06f) * s.Heft, legH = height - top;
@@ -199,9 +204,11 @@ public static partial class Furniture
             foreach (float x in xs)
                 foreach (float z in new[] { -lz, lz })
                     k.Shape(s.Wood, leg, new Vector3(x, 0, z), new Vector3(0, 45, 0));
-            if (k.Chance(0.75f))
+            float apron = k.Chance(0.75f) ? k.Range(0.07f, 0.12f) : 0f;
+            if (seated) apron = Mathf.Min(apron, legH - SeatedKneeRoom);
+            if (apron >= MinApron)
             {
-                float apron = k.Range(0.07f, 0.12f), y = legH - apron / 2;
+                float y = legH - apron / 2;
                 k.Box(s.Wood, new Vector3(0, y, -lz), new Vector3(2 * lx, apron, 0.025f));
                 k.Box(s.Wood, new Vector3(0, y, lz), new Vector3(2 * lx, apron, 0.025f));
                 k.Box(s.Wood, new Vector3(-lx, y, 0), new Vector3(0.025f, apron, 2 * lz));
@@ -230,7 +237,7 @@ public static partial class Furniture
     static void TableSet(FurnitureKit k)
     {
         float length = k.Range(1.2f, 1.75f), width = k.Range(0.8f, 0.95f);
-        float height = TableAt(k, length, width, false);
+        float height = TableAt(k, length, width, false, seated: true);
         bool benches = k.Chance(0.4f);
         var chair = Design(k, false);
         var bench = Bench(k, length, false);
@@ -240,7 +247,9 @@ public static partial class Furniture
             if (benches)
             {
                 k.Push(new Vector3(k.Range(-0.05f, 0.05f), 0, side * (width / 2 + bench.Depth / 2 + 0.1f)), yaw);
-                BenchAt(k, bench);
+                k.BeginPiece(Seat.BenchPiece);
+                BenchAt(k, bench, table: true); // slides out from the table like a chair, while nobody sits on it
+                k.EndPiece();
                 k.Pop();
                 continue;
             }
@@ -249,7 +258,9 @@ public static partial class Furniture
             {
                 float x = seats == 1 ? 0 : (i - 0.5f) * length / 2;
                 k.Push(new Vector3(x + k.Range(-0.06f, 0.06f), 0, side * (width / 2 + k.Range(0.18f, 0.3f))), yaw + k.Range(-10f, 10f));
-                ChairAt(k, chair);
+                k.BeginPiece("Silla");
+                ChairAt(k, chair, table: true);
+                k.EndPiece();
                 k.Pop();
             }
         }
@@ -258,7 +269,9 @@ public static partial class Furniture
                 if (k.Chance(0.35f))
                 {
                     k.Push(new Vector3(end * (length / 2 + 0.26f), 0, k.Range(-0.05f, 0.05f)), end * 90 + k.Range(-10f, 10f));
-                    ChairAt(k, chair);
+                    k.BeginPiece("Silla");
+                    ChairAt(k, chair, table: true);
+                    k.EndPiece();
                     k.Pop();
                 }
         Clutter(k, length / 2 - 0.15f, width / 2 - 0.12f, height);
@@ -285,7 +298,13 @@ public static partial class Furniture
         public Mesh Leg;
     }
 
-    static void Chair(FurnitureKit k) => ChairAt(k, Design(k, false));
+    // backed: never a stool (the Boss office's visitor chairs).
+    static void Chair(FurnitureKit k, bool backed = false)
+    {
+        var d = Design(k, false);
+        if (backed) d.Stool = false;
+        ChairAt(k, d);
+    }
 
     static ChairShape Design(FurnitureKit k, bool barStool)
     {
@@ -308,7 +327,8 @@ public static partial class Furniture
         return d;
     }
 
-    static void ChairAt(FurnitureKit k, ChairShape d)
+    // table: the chair slides out from its table to sit (its own piece, FurnitureKit.BeginPiece).
+    static void ChairAt(FurnitureKit k, ChairShape d, bool table = false)
     {
         var s = k.S;
         float h = d.Height, t = d.Thick, half = d.Seat / 2;
@@ -329,6 +349,7 @@ public static partial class Furniture
             for (int i = 0; i < d.Legs; i++)
                 k.Rod(s.Wood, feet[i] / 1.1f * at + Up * ring, feet[(i + 1) % d.Legs] / 1.1f * at + Up * ring, t * 0.3f);
             if (d.Cushion) k.Shape(s.Cloth, k.Temp(Lathe(new[] { V(r * 0.9f, h), V(r * 0.85f, h + 0.04f) }, 16)), Vector3.zero);
+            k.Seat(new Vector3(0, h + (d.Cushion ? 0.04f : 0f), r), table); // no back: the rear edge
             return;
         }
         k.Box(s.Wood, new Vector3(0, h - 0.0175f, 0), new Vector3(d.Seat, 0.035f, d.Seat));
@@ -366,6 +387,7 @@ public static partial class Furniture
             k.Box(s.Wood, new Vector3(0, 0.22f, -back), new Vector3(2 * lx, 0.025f, 0.025f));
         }
         if (d.Cushion) k.Box(s.Cloth, new Vector3(0, h + 0.022f, -0.01f), new Vector3(d.Seat - 0.05f, 0.045f, d.Seat - 0.06f));
+        k.Seat(new Vector3(0, h + (d.Cushion ? 0.045f : 0f), Z(h) - t / 2), table);
     }
 
     // Small throne for the Boss's office: wider and taller than a Chair, with armrests, guild-cloth cushion and high carved back carrying the emblem.
@@ -415,6 +437,7 @@ public static partial class Furniture
         k.Box(s.Cloth, new Vector3(0, seatH + backH * 0.32f, Z(seatH + backH * 0.32f) - 0.02f), new Vector3(2 * lx - 0.12f, backH * 0.36f, 0.028f));
         float emblemY = seatH + backH * 0.68f;
         Emblem(k, new Vector3(0, emblemY, Z(emblemY) - 0.024f), 0.22f);
+        k.Seat(new Vector3(0, seatH + 0.06f, Z(seatH) - 0.035f)); // on the cushion, against the back's pad
     }
 
     sealed class BenchShape
@@ -437,7 +460,10 @@ public static partial class Furniture
         Boards = k.Int(1, 2),
     };
 
-    static void BenchAt(FurnitureKit k, BenchShape d)
+    const float BenchSeatWidth = 0.6f; // m of bench each sitter takes
+
+    // table: at a table, its own piece that slides out to sit (FurnitureKit.BeginPiece).
+    static void BenchAt(FurnitureKit k, BenchShape d, bool table = false)
     {
         var s = k.S;
         float h = d.Height, l = d.Length, w = d.Depth;
@@ -460,6 +486,8 @@ public static partial class Furniture
                 foreach (float z in new[] { -1f, 1f })
                     k.Rod(s.Wood, new Vector3(x * 1.03f, 0, z * w * 0.55f), new Vector3(x, h - d.Top, z * (w / 2 - 0.06f)), 0.025f * s.Heft);
         }
+        int n = Mathf.Max(1, Mathf.FloorToInt(l / BenchSeatWidth));
+        for (int i = 0; i < n; i++) k.Seat(new Vector3(-l / 2 + (i + 0.5f) * l / n, h, w / 2 - 0.01f), table);
         if (!d.Back) return;
         foreach (float x in new[] { -ex, ex })
             k.Beam(s.Wood, new Vector3(x, h - d.Top, w / 2 - 0.03f), new Vector3(x, h + 0.42f, w / 2 + 0.05f), 0.05f, 0.04f);
@@ -598,8 +626,11 @@ public static partial class Furniture
         int stools = Mathf.Min(k.Int(2, 4), Mathf.FloorToInt(length / 0.7f));
         for (int i = 0; i < stools; i++)
         {
-            k.Push(new Vector3(-length / 2 + (i + 0.5f) * length / stools + k.Range(-0.08f, 0.08f), 0, z0 - depth / 2 - 0.34f), k.Range(0, 90f));
-            ChairAt(k, stool);
+            // facing the bar: the sitter looks at it; the stool slides back from it to get on (FurnitureKit.BeginPiece)
+            k.Push(new Vector3(-length / 2 + (i + 0.5f) * length / stools + k.Range(-0.08f, 0.08f), 0, z0 - depth / 2 - 0.34f), 180f);
+            k.BeginPiece(Seat.StoolPiece);
+            ChairAt(k, stool, table: true);
+            k.EndPiece();
             k.Pop();
         }
     }
@@ -1584,15 +1615,18 @@ public static partial class Furniture
     const float PlazaBenchHeightMin = 0.44f, PlazaBenchHeightMax = 0.48f;
     const float PlazaBenchBackHeight = 0.44f;
 
-    static void PlazaBench(FurnitureKit k)
+    // stone: the seat's material, now its own piece (author, 2026-12-07); the old roll still runs so the rest of the seed stays.
+    static void PlazaBench(FurnitureKit k, bool stone)
     {
         var s = k.S;
         float length = k.Range(PlazaBenchLengthMin, PlazaBenchLengthMax);
         float depth = k.Range(PlazaBenchDepthMin, PlazaBenchDepthMax);
         float height = k.Range(PlazaBenchHeightMin, PlazaBenchHeightMax);
         bool stoneSeat = k.Chance(0.45f);
+        stoneSeat = stone;
         bool hasBack = k.Chance(0.60f);
         bool ironLegs = stoneSeat ? k.Chance(0.35f) : k.Chance(0.75f);
+        if (stone) ironLegs = false; // a slab on iron legs read as wood in the captures: the stone bench is stone all through
         float endX = length * 0.5f - 0.18f;
         float seatThick = stoneSeat ? 0.075f : 0.046f;
         float legTop = height - seatThick;
@@ -1648,6 +1682,9 @@ public static partial class Furniture
         }
         if (ironLegs) k.Rod(s.Metal, new Vector3(-endX, legTop * 0.36f, 0f), new Vector3(endX, legTop * 0.36f, 0f), 0.015f);
 
+        int plazaSeats = Mathf.Max(1, Mathf.FloorToInt((length - 0.2f) / BenchSeatWidth));
+        for (int i = 0; i < plazaSeats; i++)
+            k.Seat(new Vector3((i + 0.5f - plazaSeats / 2f) * (length - 0.2f) / plazaSeats, height, hasBack ? depth * 0.44f - 0.04f : depth / 2 - 0.01f));
         if (!hasBack) return;
         float backTopY = height + PlazaBenchBackHeight;
         float backTopZ = depth * 0.44f + 0.07f;
@@ -1831,13 +1868,14 @@ public static partial class Furniture
     const int PlanterShrubCountMin = 2, PlanterShrubCountMax = 3;
     const int PlanterFlowerCount = 5;
 
-    static void Planter(FurnitureKit k)
+    static void Planter(FurnitureKit k, bool stone)
     {
         var s = k.S;
         float l = k.Range(PlanterLengthMin, PlanterLengthMax);
         float w = k.Range(PlanterWidthMin, PlanterWidthMax);
         float h = k.Range(PlanterHeightMin, PlanterHeightMax);
         bool stoneBox = k.Chance(0.45f);
+        stoneBox = stone;
         float wall = stoneBox ? 0.065f : 0.045f;
         float soilY = h - 0.065f;
 

@@ -25,7 +25,7 @@ namespace AdventurersGuild.Core.Tests
 
         static GearItem Piece(GearSlot slot, Armour weight, Rarity rarity = Rarity.Common, int seed = 1) => GearItem.OfArmour(slot, weight, rarity, seed);
 
-        static int SeedWithQuality(Func<float, bool> ok) => Enumerable.Range(1, 5000).First(s => ok(ArmouryTuning.QualityOf(s)));
+        static int SeedWithQuality(Func<float, bool> ok) => Enumerable.Range(ArmouryTuning.CrownLooks, 5000).First(s => ok(ArmouryTuning.QualityOf(s)));
 
         [Test]
         public void EachClassHasItsWeight()
@@ -85,7 +85,7 @@ namespace AdventurersGuild.Core.Tests
         public void QualityComesFromTheSeedAndABetterMetalAlwaysBeatsAWorseOne()
         {
             float min = float.MaxValue, max = 0;
-            for (int seed = 0; seed < 4000; seed++)
+            for (int seed = ArmouryTuning.CrownLooks; seed < ArmouryTuning.CrownLooks + 4000; seed++) // below CrownLooks: the Crown's, all QualityMin
             {
                 float q = Piece(GearSlot.Chest, Armour.Plate, Rarity.Common, seed).Quality;
                 Assert.That(q, Is.InRange(ArmouryTuning.QualityMin, ArmouryTuning.QualityMax));
@@ -154,6 +154,20 @@ namespace AdventurersGuild.Core.Tests
                     Assert.AreEqual((Rarity.Common, w, s, ArmouryTuning.QualityMin), (piece.Rarity, piece.Weight, piece.Slot, piece.Quality));
                 }
             Assert.IsNotNull(g.CrownPiece(Armour.Mail, GearSlot.Chest), "mail too");
+        }
+
+        [Test]
+        public void TheCrownsPiecesBoughtVaryInLookNotInQuality()
+        {
+            // The look (cut, colour) is the seed's: every Crown piece used to be seed 0, so every buyer wore the same tunic.
+            var g = NewGuild(1000);
+            g.BossCopper = 10000;
+            for (int i = 0; i < 8; i++) Assert.IsTrue(g.BuyArmour(Armour.Cloth, GearSlot.Chest));
+            var bought = g.PlayerGear.Backpack.Where(p => p != null && p.Slot == GearSlot.Chest).ToList();
+            Assert.AreEqual(8, bought.Count);
+            Assert.IsTrue(bought.All(p => ArmouryTuning.IsCrownSeed(p.Seed) && p.Quality == ArmouryTuning.QualityMin), "still the least of all");
+            Assert.GreaterOrEqual(bought.Select(p => p.Seed).Distinct().Count(), 6, "eight buys, (nearly) eight looks");
+            Assert.AreNotEqual(ArmouryTuning.CrownLook(11, 1, 0), ArmouryTuning.CrownLook(12, 1, 0), "two buyers, two looks");
         }
 
         [Test]

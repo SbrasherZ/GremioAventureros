@@ -4,7 +4,7 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 
 // The arena's combat HUD, with OnGUI: health, vigor and statuses bottom left, the wave and experience at the top, a bar over
-// each enemy with its name and modifiers in Spanish, the boss's bar, the controls on the right, and with Tab the numbers.
+// each enemy with its name and modifiers in Spanish, the boss's bar, the controls on the right, and with O the numbers.
 public sealed partial class ArenaBootstrap
 {
     // Bars drain once per frame, on Repaint (decision 2026-12-08). Before, every OnGUI event (Layout and Repaint at
@@ -393,12 +393,12 @@ public sealed partial class ArenaBootstrap
             string panelC = PracticeArena ? "\nC: personaje (nivel y estadísticas)" : "";
             string body2 = (SkillsAvailable ? $"1-5: habilidades de {DisplayText.Of(preset ?? AdventurerClass.Warrior)}\n" : "") + (PracticeArena ? "Alt + 1-8: armas (repetir: otra versión)\n1 espada y escudo · 2 dos armas · 3 a dos manos · 4 arco\n5 bastón · 6 ballesta de repetición · 7 varita y orbe\n8 grimorio y orbe\n" : "")
                 + (InCrypt
-                    ? "E: subir por la escalera / abrir pasaje secreto\nT: antorcha" + (InStandaloneCrypt ? " · L: otra cripta (siguiente rareza)" : "") + "\nH: controles · Tab: números" + panelC + "\nEsc: pausa (volver al gremio)"
+                    ? "E: subir por la escalera / abrir pasaje secreto\nT: antorcha" + (InStandaloneCrypt ? " · L: otra cripta (siguiente rareza)" : "") + "\nH: controles · Tab: inventario · O: números" + panelC + "\nEsc: pausa (volver al gremio)"
                     : InForestOuting
-                        ? "E: juntar / recoger · bajar en el mausoleo · volver al gremio\nJ: encargo de bosque · M: encargo de pradera (prueba)" + (ForestIsNight ? " · T: antorcha" : "") + "\nH: controles · Tab: números" + panelC + "\nEsc: pausa (volver al gremio)"
+                        ? "E: juntar / recoger · bajar en el mausoleo · volver al gremio\nJ: encargo de bosque · M: encargo de pradera (prueba)" + (ForestIsNight ? " · T: antorcha" : "") + "\nH: controles · Tab: inventario · O: números" + panelC + "\nEsc: pausa (volver al gremio)"
                         : ActiveOuting != null
-                            ? "E: hoguera / cofre / núcleo / pasaje / minar veta\nT: antorcha · H: controles\nTab: números" + panelC + "\nEsc: pausa (abandonar salida: vuelve al tablón)"
-                            : "F1 un slime · F2 tres slimes · F3 goblins\nF4 lobos · F5 mixta · G mixta nueva · F6 jefe · F7 chamán\nR: reiniciar oleada · Tab: números · H: controles\nV: duelo de aventureros (repetir: otro)\nB: Duelo con habilidades (repetir: otro)\nP: aliados · J: encargo de bosque · M: pradera (prueba) · L: cripta (prueba)\nC: personaje (nivel y estadísticas)\nEsc: soltar el ratón · K: volver al gremio");
+                            ? "E: hoguera / cofre / núcleo / pasaje / minar veta\nT: antorcha · H: controles\nTab: inventario · O: números" + panelC + "\nEsc: pausa (abandonar salida: vuelve al tablón)"
+                            : "F1 un slime · F2 tres slimes · F3 goblins\nF4 lobos · F5 mixta · G mixta nueva · F6 jefe · F7 chamán\nR: reiniciar oleada · O: números · H: controles\nTab: inventario (con tu personaje)\nV: duelo de aventureros (repetir: otro)\nB: Duelo con habilidades (repetir: otro)\nP: aliados · J: encargo de bosque · M: pradera (prueba) · L: cripta (prueba)\nC: personaje (nivel y estadísticas)\nEsc: soltar el ratón · K: volver al gremio");
 
             float titleH = UiTheme.WindowTitle.CalcHeight(new GUIContent("[ Controles ]"), innerW);
             float subH = UiTheme.WindowSmall.CalcHeight(new GUIContent("ARENA DE COMBATE (prototipo)"), innerW);
@@ -915,7 +915,7 @@ public sealed partial class ArenaBootstrap
         return IsLitByTorchOrCampfire(e.transform.position);
     }
 
-    // Debug (with Tab): what the nearest enemy last read, its Pericia and its vigor, to watch the AI think.
+    // Debug (with O): what the nearest enemy last read, its Pericia and its vigor, to watch the AI think.
     // e.g. "Goblin con dagas · lee: básicos sin parar → guardia · pericia 8 · vigor 12/60 agotado".
     string MindLine()
     {

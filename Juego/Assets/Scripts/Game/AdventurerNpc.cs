@@ -950,7 +950,7 @@ public class AdventurerNpc : MonoBehaviour
         SyncArmour();
         figure.Sync(Data); // rank plate and weapons in hand follow ascensions and loot
         bool inLine = ((state == State.Waiting && partyWaitMode == PartyWaitMode.AtCounter) || state == State.AskingPlot) && At(target);
-        Vector3? face = handshakeFace != null ? handshakeFace : inLine ? (state == State.AskingPlot && askLook != null ? askLook
+        Vector3? face = BossTalkFace != null ? BossTalkFace : handshakeFace != null ? handshakeFace : inLine ? (state == State.AskingPlot && askLook != null ? askLook
                 : new Vector3(transform.position.x, 1f, GuildHall.Counter.z))
             : state == State.Escorting ? EscortFacingTarget()
             : state == State.Chatting && chatPartner != null ? chatPartner.transform.position
@@ -970,8 +970,12 @@ public class AdventurerNpc : MonoBehaviour
         LeaveGathering(finishCook: false);
     }
 
+    // Set every frame by the Boss while this one's card is open (E): it stops where it is and faces him, like Skyrim.
+    public Vector3? BossTalkFace;
+
     void Step()
     {
+        if (BossTalkFace != null) return;
         if (holdLeft > 0f)
         {
             holdLeft -= Time.deltaTime;
@@ -1092,7 +1096,7 @@ public class AdventurerNpc : MonoBehaviour
                     return;
                 justStrolled = false;
                 justGathered = false;
-                if (IsAngryResting)
+                if (IsAngryResting || (guild != null && guild.InAnyParty(this))) // a group member waits for its group, not another job
                 {
                     ResetIdleWait();
                     return;
@@ -1310,7 +1314,7 @@ public class AdventurerNpc : MonoBehaviour
         Adventurer partnerData = g.PartnerOf(Data);
         AdventurerNpc companion = null;
         int bestFriendAff = Guild.FriendAffinity - 1;
-        foreach (var other in FindObjectsByType<AdventurerNpc>())
+        foreach (var other in guild.NpcsThisFrame())
         {
             if (other == this || other.state != State.Idle || other.hasIdleWalk || other.IsViewer) continue;
             if (guild.IsPreparedForOuting(other.Data) || guild.GoesToBed(other)) continue;
@@ -2107,7 +2111,7 @@ public class AdventurerNpc : MonoBehaviour
         if (Time.time < nextGreetTime || Time.time < nextGreetCheck) return;
         nextGreetCheck = Time.time + GreetCheckInterval;
         Adventurer partner = guild.Guild.PartnerOf(Data);
-        foreach (var other in FindObjectsByType<AdventurerNpc>())
+        foreach (var other in guild.NpcsThisFrame())
         {
             if (other == this || !other.IsWalkOrIdleState()) continue;
             if (Time.time < other.nextGreetTime) continue;
@@ -2136,7 +2140,7 @@ public class AdventurerNpc : MonoBehaviour
         float maxDist = (float)NeedsTuning.ChatRadius;
         var candidates = new List<(AdventurerNpc npc, float weight)>();
         float totalWeight = 0f;
-        foreach (var other in FindObjectsByType<AdventurerNpc>())
+        foreach (var other in guild.NpcsThisFrame())
         {
             if (other == this || !other.CanChatBase()) continue;
             bool isPartner = partnerData != null && other.Data == partnerData;

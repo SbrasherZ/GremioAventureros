@@ -88,18 +88,6 @@ namespace AdventurersGuild.Core
             Resources[id] = (Resources.TryGetValue(id, out int had) ? had : 0) + units;
         }
 
-        public void AddChest(ChestLoot loot)
-        {
-            if (loot == null) return;
-            if (loot.Copper > 0) Copper += loot.Copper;
-            for (int i = 0; i < loot.Resources.Count; i++)
-            {
-                var (id, units) = loot.Resources[i];
-                AddResource(id, units);
-            }
-            if (loot.Weapon != null) Weapons.Add(loot.Weapon);
-        }
-
         public void AddMineDrop(MineDrop drop)
         {
             if (drop.OreUnits > 0) AddResource(drop.OreResourceId, drop.OreUnits);

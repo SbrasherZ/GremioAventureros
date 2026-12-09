@@ -68,6 +68,7 @@ public sealed class FigureClips
     // up is a take of its own (Mixamo "Getting Up From Back", Terceros/LEEME.md; turned at import to start lying the same way).
     public const string CapturedDeath = "UAL_Death01";
     const string GetUpPath = "Animaciones/MX_GetUpBack";
+    static readonly string[] StepPaths = { "Animaciones/MX_WalkBack", "Animaciones/MX_StrafeLeft", "Animaciones/MX_StrafeRight" };
     public const float FallBlendShare = 0.12f;
     public const float KnockFrom = 0.55f, KnockTo = 1.7f;  // s of the death take a knockdown plays: knees giving way to flat
     public const float RiseFrom = 2.35f, RiseTo = 6f;      // s of the get-up take: from stirring to standing on guard
@@ -133,7 +134,13 @@ public sealed class FigureClips
     readonly PlayableGraph graph;
     readonly AnimationPlayableOutput output;
     readonly AnimationMixerPlayable mixer;      // idle and sitting slots
-    readonly AnimationMixerPlayable locoMixer;  // 0 walk, 1 trot, 2 run (Gait order)
+    readonly AnimationMixerPlayable locoMixer;  // 0 walk, 1 trot, 2 run (Gait order), 3 the steps back and sideways
+    readonly AnimationMixerPlayable stepMixer;  // 0 back, 1 left, 2 right
+    readonly AnimationClip[] stepClips = new AnimationClip[3];
+    readonly AnimationClipPlayable[] stepPlayables = new AnimationClipPlayable[3];
+    readonly float[] stepSpeeds = new float[3]; // m/s each take covers at rate 1
+    readonly float[] stepWeights = { 1f, 0f, 0f };
+    float stepShare; // the share of the locomotion that steps back or sideways
     readonly AnimationMixerPlayable topMixer;   // 0 idle/sitting, 1 locomotion, 2 dash, 3 fall, 4 getting up, 5 an action's own legs
     readonly AnimationLayerMixerPlayable layerMixer; // 0 the body, 1 the arms overlay (masked), 2 a cast, 3 an action (both masked)
     AnimationClipPlayable walkPlayable, trotPlayable, runPlayable, armsPlayable;
@@ -155,6 +162,7 @@ public sealed class FigureClips
 
     string stance;
     string sitStyle;
+    bool chairSit; // sitting on a chair (the captured chair takes) instead of the floor
     AnimationClip activeClip;
     float activeSpeed = 1f;
     int activeSlot;
@@ -194,7 +202,7 @@ public sealed class FigureClips
         {
             if (Weight <= 0f) return 0f;
             float sex = human.Female ? 1f : 0f;
-            return Weight * (mixShare.state * sex + mixShare.loco * (captured ? 0f : Mathf.Lerp(1f, sex, RunShare)) + mixShare.dash * sex);
+            return Weight * (mixShare.state * (chairSit ? 0f : sex) + mixShare.loco * (captured ? 0f : Mathf.Lerp(1f, sex, RunShare)) + mixShare.dash * sex);
         }
     }
     public string WalkClipName => walkClip != null ? walkClip.name : null;
@@ -225,7 +233,9 @@ public sealed class FigureClips
         graph = PlayableGraph.Create("FigureClips");
         graph.SetTimeUpdateMode(DirectorUpdateMode.GameTime);
         mixer = AnimationMixerPlayable.Create(graph, 2);
-        locoMixer = AnimationMixerPlayable.Create(graph, 3);
+        locoMixer = AnimationMixerPlayable.Create(graph, 4);
+        stepMixer = AnimationMixerPlayable.Create(graph, 3);
+        graph.Connect(stepMixer, 0, locoMixer, 3);
         topMixer = AnimationMixerPlayable.Create(graph, 6);
         graph.Connect(mixer, 0, topMixer, 0);
         graph.Connect(locoMixer, 0, topMixer, 1);
@@ -244,7 +254,18 @@ public sealed class FigureClips
         fallClip = CapturedTake(CapturedDeath);
         var rises = LoadClips(GetUpPath);
         riseClip = rises.Length > 0 ? rises[0] : null;
+        for (int i = 0; i < StepPaths.Length; i++)
+        {
+            var found = LoadClips(StepPaths[i]);
+            if (found.Length == 0) continue;
+            stepClips[i] = found[0];
+            stepSpeeds[i] = Mathf.Max(found[0].averageSpeed.magnitude, MinMoveSpeed);
+            stepPlayables[i] = Reconnect(stepMixer, i, stepPlayables[i], stepClips[i]);
+            stepPlayables[i].SetApplyFootIK(true);
+        }
     }
+
+    bool HasSteps => stepClips[0] != null && stepClips[1] != null && stepClips[2] != null;
 
     public void SetStance(string name)
     {
@@ -405,15 +426,19 @@ public sealed class FigureClips
     }
 
     /// <summary>
-    /// Feeds the floor speed (m/s), forwardness (move direction dot facing) and pace each frame. Locomotion owns the body only
-    /// when moving forward; sideways, backward and sitting fade it out over BlendTime. A change of pace crossfades its takes
-    /// over BlendTime.
+    /// Feeds the floor speed (m/s), forwardness (move direction dot facing), sideness (dot with the body's right) and pace
+    /// each frame. Forward plays the pace takes; back and sideways the step takes; sitting fades locomotion out over
+    /// BlendTime. A change of pace or direction crossfades its takes over BlendTime.
     /// </summary>
-    public void Move(float speed, float forwardness, Gait pace, float dt)
+    public void Move(float speed, float forwardness, Gait pace, float dt, float sideness = 0f)
     {
         if (dt <= 0f) return;
         bool sitting = State == ClipState.SitDown || State == ClipState.SitLoop || State == ClipState.StandUp;
-        bool forward = !sitting && speed > MinMoveSpeed && forwardness > (locoWeight > 0f ? ForwardKeep : ForwardOnly) && walkClip != null && runClip != null;
+        bool moving = !sitting && speed > MinMoveSpeed && walkClip != null && runClip != null;
+        bool forward = moving && forwardness > (locoWeight > 0f && stepShare < 0.5f ? ForwardKeep : ForwardOnly);
+        bool stepping = moving && !forward && HasSteps;
+        if (stepping && locoWeight <= 0f) { EnsureGraphActive(); stepShare = 1f; }
+        else if (forward && locoWeight <= 0f) stepShare = 0f;
         if (forward)
         {
             if (locoWeight <= 0f)
@@ -429,8 +454,32 @@ public sealed class FigureClips
             TrotRate = Rate(speed, trotClipSpeed, trotStandIn);
             RunRate = captured ? Mathf.Clamp(speed / runClipSpeed, 1f - PaceRateSpread, MaxRunRate) : Rate(speed, runClipSpeed, runClipSpeed < RunTakeMinSpeed);
         }
-        locoWeight = Mathf.MoveTowards(locoWeight, forward ? 1f : 0f, BlendTime > 0f ? dt / BlendTime : 1f);
+        float blend = BlendTime > 0f ? dt / BlendTime : 1f;
+        locoWeight = Mathf.MoveTowards(locoWeight, forward || stepping ? 1f : 0f, blend);
         if (locoWeight <= 0f || walkClip == null || runClip == null) return;
+        if (forward || stepping) stepShare = Mathf.MoveTowards(stepShare, stepping ? 1f : 0f, blend);
+        float stepCycles = 0f;
+        if (HasSteps)
+        {
+            if (stepping)
+            {
+                float back = Mathf.Max(0f, -forwardness), left = Mathf.Max(0f, -sideness), right = Mathf.Max(0f, sideness);
+                float total = back + left + right;
+                if (total <= 0f) { back = 1f; total = 1f; }
+                stepWeights[0] = Mathf.MoveTowards(stepWeights[0], back / total, blend);
+                stepWeights[1] = Mathf.MoveTowards(stepWeights[1], left / total, blend);
+                stepWeights[2] = Mathf.MoveTowards(stepWeights[2], right / total, blend);
+            }
+            float stepSum = stepWeights[0] + stepWeights[1] + stepWeights[2], clipSpeed = 0f, clipLength = 0f;
+            for (int i = 0; i < 3; i++)
+            {
+                stepWeights[i] /= stepSum;
+                clipSpeed += stepWeights[i] * stepSpeeds[i];
+                clipLength += stepWeights[i] * stepClips[i].length;
+                stepMixer.SetInputWeight(i, stepWeights[i]);
+            }
+            stepCycles = Rate(speed, clipSpeed, true) / clipLength;
+        }
 
         float sum = 0f;
         for (int i = 0; i < paceWeights.Length; i++)
@@ -444,12 +493,15 @@ public sealed class FigureClips
         if (walkInTrot > 0f && speed > 0f) // the mixed stride is as long as its parts' share: the beat that covers the speed
             cyclesPerSecond = speed / (paceWeights[0] * walkClipSpeed * walkClip.length + paceWeights[1] * trotClipSpeed * trotClip.length
                 + paceWeights[2] * runClipSpeed * runClip.length);
+        cyclesPerSecond = Mathf.Lerp(cyclesPerSecond, stepCycles, stepShare);
         locoPhase = Mathf.Repeat(locoPhase + cyclesPerSecond * dt, 1f);
+        for (int i = 0; i < 3; i++) if (stepPlayables[i].IsValid()) stepPlayables[i].SetTime(locoPhase * stepClips[i].length);
         walkPlayable.SetTime(locoPhase * walkClip.length);
         trotPlayable.SetTime(locoPhase * trotClip.length);
         runPlayable.SetTime(locoPhase * runClip.length);
         if (armsPlayable.IsValid()) armsPlayable.SetTime(locoPhase * armsClip.length);
-        for (int i = 0; i < paceWeights.Length; i++) locoMixer.SetInputWeight(i, paceWeights[i]);
+        for (int i = 0; i < paceWeights.Length; i++) locoMixer.SetInputWeight(i, paceWeights[i] * (1f - stepShare));
+        locoMixer.SetInputWeight(3, stepShare);
     }
 
     // Playback rate of a take baked at clipSpeed: one baked at its pace follows the speed within ±PaceRateSpread.
@@ -752,14 +804,27 @@ public sealed class FigureClips
     // How the floor sit is held (IdleStances.SitsFor); takes effect on the next Sit.
     public void SetSitStyle(string name) => sitStyle = IdleStances.ValidSit(name, human.Female);
 
-    public void Sit()
+    // Captured chair takes (Quaternius, both sexes): getting on, seated and getting off; their travel is baked in the pose. The
+    // body is placed by Seat.BodyPose.
+    const string ChairSitDown = "UAL_Sitting_Enter", ChairSitIdle = "UAL_Sitting_Idle_Loop", ChairStandUp = "UAL_Sitting_Exit";
+
+    // chair: on a chair (Seat) instead of the floor; for this sit until standing up ends.
+    public void Sit(bool chair = false)
     {
-        if (!TryGetSittingClips(out var sitDown, out _, out _)) return;
+        chairSit = chair;
+        if (!TryGetSittingClips(out var sitDown, out _, out _))
+        {
+            chairSit = false; // no chair takes: the floor's, rather than not sitting at all
+            if (!chair || !TryGetSittingClips(out sitDown, out _, out _)) return;
+        }
         EnsureGraphActive();
         State = ClipState.SitDown;
         targetWeight = 1f;
         PlayClip(sitDown, 1f, crossfade: stateWeight > 0f);
     }
+
+    // 0..1 through the take now playing (1 with none): a sitter lifted onto a high seat rises with it.
+    public float StateProgress => activeClip != null && slots[activeSlot].IsValid() ? Mathf.Clamp01((float)(slots[activeSlot].GetTime() / activeClip.length)) : 1f;
 
     public void Stand(bool fast)
     {
@@ -861,7 +926,7 @@ public sealed class FigureClips
         topMixer.SetInputWeight(3, fallShare * (1f - riseShare));
         topMixer.SetInputWeight(4, fallShare * riseShare);
         topMixer.SetInputWeight(5, actShare);
-        layerMixer.SetInputWeight(1, armsPlayable.IsValid() ? mixShare.loco * RunShare : 0f);
+        layerMixer.SetInputWeight(1, armsPlayable.IsValid() ? mixShare.loco * RunShare * (1f - stepShare) : 0f);
         layerMixer.SetInputWeight(2, castWeight);
         layerMixer.SetInputWeight(3, actWeight);
         output.SetWeight(1f);
@@ -998,6 +1063,7 @@ public sealed class FigureClips
     void ReturnToNone()
     {
         State = ClipState.None;
+        chairSit = false;
         stateWeight = 0f;
         targetWeight = 0f;
         activeClip = null;
@@ -1137,6 +1203,13 @@ public sealed class FigureClips
         sitDown = null;
         sitIdle = null;
         standUp = null;
+        if (chairSit)
+        {
+            sitDown = CapturedTake(ChairSitDown);
+            sitIdle = CapturedTake(ChairSitIdle);
+            standUp = CapturedTake(ChairStandUp);
+            return sitDown != null && sitIdle != null && standUp != null;
+        }
 
         string sex = human.Female ? "f" : "m";
         bool plain = sitStyle == IdleStances.SitsFor(human.Female)[0];

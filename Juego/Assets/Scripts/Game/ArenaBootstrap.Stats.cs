@@ -37,6 +37,8 @@ public sealed partial class ArenaBootstrap
 
     void ToggleBuildPanel()
     {
+        // Each panel keeps the input it found: opening over another one (or a crypt fade) would give back a stale value.
+        if (!BuildPanelOpen && (inventoryShown || investigateAccuseOpen || cryptFadePhase != CryptFadePhase.None)) return;
         BuildPanelOpen = !BuildPanelOpen;
         if (BuildPanelOpen)
         {

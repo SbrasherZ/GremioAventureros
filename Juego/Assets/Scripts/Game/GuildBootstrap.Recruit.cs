@@ -3,8 +3,9 @@ using AdventurersGuild.Core;
 using UnityEngine;
 
 // Party recruitment: the recruiter starts right away from wherever it is, walking to candidates one by one (highest
-// affinity first) across the hall or town; accepting members wait on the square ring, and once the party reaches its
-// target (or gives up / times out) the recruiter joins them on the square before walking alone to the counter while the rest keep waiting there.
+// affinity first) across the hall or town; accepting members go on with their own day (never to bed, another job or another
+// group: InAnyParty), and once the party reaches its target (or gives up / times out) the recruiter alone goes to the square
+// and then to the counter. Once approved, everyone gathers on the square and leaves together (UpdateGatheringParties).
 public partial class GuildBootstrap
 {
     const float RecruitAskInterval = 2.5f;
@@ -18,6 +19,10 @@ public partial class GuildBootstrap
     // A walk to the square or the counter that never ends (someone stuck on the way) held every party queued behind it
     // ("espera turno para reclutar") for good: past this the group goes on as if it had arrived.
     const float PartyWalkMaxSeconds = 45f;
+    // An approved group gathers on the square before it leaves: a member busy with a talk, a gathering or a meal at the
+    // campfire finishes it for up to PartyFinishActivitySeconds; past PartyGatherMaxSeconds the group leaves with whoever is there.
+    const float PartyFinishActivitySeconds = 10f;
+    const float PartyGatherMaxSeconds = 60f;
     const double GroupInviteChance = 0.4;       // chance to invite a free friend on an optional-party non-dungeon mission
     const double RankDJobSoloFailRisk = 0.25;   // solo failure risk at or above which a rank D job looks for company
     const int OptionalPartyTarget = 2;          // target party size when bringing company by choice on a non-dungeon mission
@@ -53,6 +58,18 @@ public partial class GuildBootstrap
     AdventurerNpc pendingRecruit, chasingRecruit;
     readonly HashSet<AdventurerNpc> recruitAsked = new HashSet<AdventurerNpc>();
 
+    sealed class GatheringParty
+    {
+        public readonly List<AdventurerNpc> Members = new List<AdventurerNpc>(); // [0] is the leader
+        public readonly HashSet<AdventurerNpc> Called = new HashSet<AdventurerNpc>(); // already sent to the square
+        public Mission Mission;
+        public float Duration, Since, SquareBaseAngle;
+        public bool ByBoss;
+        public Vector3 SquareCenter;
+    }
+
+    readonly List<GatheringParty> gatheringParties = new List<GatheringParty>();
+
     public bool TryGetPartySlot(AdventurerNpc npc, out int index, out int count)
     {
         var primary = BossMissionRequest;
@@ -76,10 +93,22 @@ public partial class GuildBootstrap
                 return true;
             }
         }
+        for (int g = 0; g < gatheringParties.Count; g++)
+        {
+            index = gatheringParties[g].Members.IndexOf(npc);
+            if (index >= 0)
+            {
+                count = gatheringParties[g].Members.Count;
+                return true;
+            }
+        }
         index = party.IndexOf(npc);
         count = party.Count;
         return index >= 0;
     }
+
+    // In a forming group, one at the counter or one gathering to leave: it does not sleep, take other work or join another group.
+    public bool InAnyParty(AdventurerNpc npc) => TryGetPartySlot(npc, out _, out _);
 
     void SyncActivePartySquareCenter()
     {
@@ -171,6 +200,7 @@ public partial class GuildBootstrap
         if (!guild.Adventurers.Contains(candidate.Data)) return false;
         if (!mission.IsAscension && candidate.Data.CanAscend) return false;
         if (!ReachableForRecruit(candidate.transform.position) && candidate.StrollPlotId < 0) return false;
+        if (InAnyParty(candidate)) return false;
         if (GoesToBed(candidate) || candidate.Current is AdventurerNpc.State.ToHome or AdventurerNpc.State.Home) return false;
         if (IsPreparedForOuting(candidate.Data) || candidate.Current == AdventurerNpc.State.Escorting) return false;
         if ((candidate.Current == AdventurerNpc.State.Waiting && !counterQueue.Contains(candidate))
@@ -186,7 +216,7 @@ public partial class GuildBootstrap
     bool HasFreeFriendFor(AdventurerNpc recruiter, Mission mission)
     {
         var a = recruiter.Data;
-        foreach (var other in FindObjectsByType<AdventurerNpc>())
+        foreach (var other in NpcsThisFrame())
         {
             if (other == recruiter) continue;
             if (!IsFreeForMission(other, mission)) continue;
@@ -232,7 +262,10 @@ public partial class GuildBootstrap
 
         party.Add(npc);
         TellViewer(npc.Data, $"se une al grupo para «{mission.Name}» ({party.Count}/{partyTarget}); al cerrarse, el Jefe decide");
-        npc.WaitAtSquare(partySquareCenter, partySquareBaseAngle);
+        // Only the leader stands on the square and in the line: a member goes on with its day (a walk to the board or the
+        // counter line it was in ends here) until the approved group gathers to leave.
+        if (npc.Current is not (AdventurerNpc.State.Idle or AdventurerNpc.State.Chatting or AdventurerNpc.State.Gathering or AdventurerNpc.State.Strolling))
+            npc.Rest();
         if (partyStage == PartyFormStage.AtCounter && party.Count >= partyTarget)
             CloseParty();
     }
@@ -273,11 +306,11 @@ public partial class GuildBootstrap
 
         if (partyStage == PartyFormStage.WalkingToSquare)
         {
-            bool stuck = walkTimedOut && !PlayerInParty;
-            if (!stuck && !party.TrueForAll(n => n.AtPartySquare)) { CheckPlayerSquareWait(); return; }
-            if (stuck && !party.TrueForAll(n => n.AtPartySquare))
-                Debug.LogWarning($"Party walk to the square timed out: {string.Join(", ", party.FindAll(n => !n.AtPartySquare).ConvertAll(n => n.Data.ShownName))} never arrived");
-            playerSquareWaitSince = -1f;
+            // Only the leader goes to the square: the members are about their own day.
+            bool stuck = walkTimedOut && !partyLedByPlayer;
+            if (!stuck && !party[0].AtPartySquare) return;
+            if (stuck && !party[0].AtPartySquare)
+                Debug.LogWarning($"Party walk to the square timed out: {party[0].Data.ShownName} never arrived");
             if (party.Count >= partyMission.MinParty) SendPartyToCounter();
             else DisbandFormingParty(partyMission.IsAscension
                 ? "no llegó nadie más para el ascenso"
@@ -382,7 +415,7 @@ public partial class GuildBootstrap
     AdventurerNpc NextRecruitCandidate()
     {
         if (party.Count == 0) return null;
-        var all = FindObjectsByType<AdventurerNpc>();
+        var all = NpcsThisFrame();
         return NextRecruitCandidate(all, townPlots: false) ?? NextRecruitCandidate(all, townPlots: true);
     }
 
@@ -397,7 +430,7 @@ public partial class GuildBootstrap
         {
             if (!npc || npc.Data == null || !npc.Visible || npc.IsViewer) continue;
             if (!guild.Adventurers.Contains(npc.Data)) continue;
-            if (party.Contains(npc) || recruitAsked.Contains(npc)) continue;
+            if (InAnyParty(npc) || recruitAsked.Contains(npc)) continue;
             if (townPlots ? npc.StrollPlotId < 0 : !ReachableForRecruit(npc.transform.position)) continue;
             if (!guild.CanAccept(npc.Data, partyMission)) continue; // only people who could go on this mission are asked
             if (partyMission.IsAscension && (!npc.Data.CanAscend || npc.Data.Rank != partyMission.Rank)) continue;
@@ -440,6 +473,7 @@ public partial class GuildBootstrap
     {
         if (candidate.Data.ClassPending) return "clase";
         if (guild.IsInjured(candidate.Data) && mission is not { Personal: true }) return "herido";
+        if (InAnyParty(candidate)) return "grupo";
         if (GoesToBed(candidate) || candidate.Current is AdventurerNpc.State.ToHome or AdventurerNpc.State.Home)
             return "dormir";
         if (IsPreparedForOuting(candidate.Data) || candidate.Current == AdventurerNpc.State.Escorting)
@@ -573,6 +607,45 @@ public partial class GuildBootstrap
         if (party.Count <= 1) AdventurerNpc.SetActivePartySquareCenter(null);
         partyQueueWindow = -1;
         SyncCounterQueuePositions();
+    }
+
+    // Approved groups: each member finishes a short activity, walks to the square, and the group leaves once all are there.
+    void UpdateGatheringParties()
+    {
+        for (int i = gatheringParties.Count - 1; i >= 0; i--)
+        {
+            var g = gatheringParties[i];
+            g.Members.RemoveAll(n => !n || n.Data == null || !guild.Adventurers.Contains(n.Data));
+            if (g.Members.Count == 0 || g.Members.Count < g.Mission.MinParty || !IsMissionActive(g.Mission))
+            {
+                gatheringParties.RemoveAt(i);
+                foreach (var n in g.Members) n.Rest();
+                ReturnMissionToBoard(g.Mission);
+                Log("Grupo disuelto: faltan miembros para la misión");
+                continue;
+            }
+            float since = Time.time - g.Since;
+            bool allThere = true;
+            foreach (var n in g.Members)
+            {
+                if (!g.Called.Contains(n))
+                {
+                    if (n.Current is AdventurerNpc.State.Gathering or AdventurerNpc.State.Chatting && since < PartyFinishActivitySeconds)
+                    {
+                        allThere = false;
+                        continue;
+                    }
+                    n.WaitAtSquare(g.SquareCenter, g.SquareBaseAngle);
+                    g.Called.Add(n);
+                }
+                allThere &= n.AtPartySquare;
+            }
+            if (!allThere && since < PartyGatherMaxSeconds) continue;
+            if (!allThere)
+                Debug.LogWarning($"Party gathering timed out: {string.Join(", ", g.Members.FindAll(n => !n.AtPartySquare).ConvertAll(n => n.Data.ShownName))} never reached the square");
+            gatheringParties.RemoveAt(i);
+            LeaveAsParty(g.Members, g.Mission, g.Duration, g.ByBoss);
+        }
     }
 
     void OnNpcRemovedFromParty(AdventurerNpc npc)

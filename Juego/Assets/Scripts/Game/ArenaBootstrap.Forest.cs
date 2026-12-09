@@ -1305,6 +1305,8 @@ public sealed partial class ArenaBootstrap
         string goalAndCarry = string.IsNullOrEmpty(repairMat)
             ? goalsLine
             : (string.IsNullOrEmpty(goalsLine) ? repairMat : $"{goalsLine} · {repairMat}");
+        string pen = PenDirectionText();
+        if (pen != null) goalAndCarry = string.IsNullOrEmpty(goalAndCarry) ? pen : $"{goalAndCarry} · {pen}";
         string progressText = string.IsNullOrEmpty(goalAndCarry)
             ? $"Entrada a {dist:0} m"
             : $"{goalAndCarry} · Entrada a {dist:0} m";
@@ -1578,6 +1580,27 @@ public sealed partial class ArenaBootstrap
             }
         }
         return zone.Root;
+    }
+
+    // While sheep are still loose: how far the corral is and which way, from where the player looks (it was not found, 2026-12-07).
+    string PenDirectionText()
+    {
+        if (!Player || !forestSiteVisuals || ForestRun?.Errand?.Goals == null) return null;
+        bool herdLeft = false;
+        for (int i = 0; i < ForestRun.Errand.Goals.Count; i++)
+        {
+            var g = ForestRun.Errand.Goals[i];
+            if (g != null && g.Kind == ErrandGoalKind.Herd && ForestRun.Done[i] < g.Count) { herdLeft = true; break; }
+        }
+        if (!herdLeft) return null;
+        Vector3 to = forestSiteVisuals.PenWorldCenter - Player.transform.position;
+        to.y = 0f;
+        if (forestSiteVisuals.PenWorldCenter == Vector3.zero || to.sqrMagnitude < 0.01f) return null;
+        Vector3 look = Camera.main ? Camera.main.transform.forward : Player.transform.forward;
+        look.y = 0f;
+        float angle = Vector3.SignedAngle(look, to, Vector3.up);
+        string side = Mathf.Abs(angle) <= 45f ? "adelante" : Mathf.Abs(angle) >= 135f ? "atrás" : angle > 0f ? "a la derecha" : "a la izquierda";
+        return $"Corral a {to.magnitude:0} m, {side}";
     }
 
     string FormatForestGoalsInline()

@@ -117,7 +117,8 @@ public class SaveLoadTests : GuildSceneFixture
             Copper = 500,
             HallSeed = 7,
             Built = new[] { 1, 0, 0, 0, 0 },
-            Adventurers = Enumerable.Range(0, 10).Select(i => new AdventurerData { Name = $"Vet {i}", Class = (AdventurerClass)(i % 8), Level = 1 }).ToList(),
+            // Happy veterans: at 0 they fill the 12-line log with complaints and push the refund line out.
+            Adventurers = Enumerable.Range(0, 10).Select(i => new AdventurerData { Name = $"Vet {i}", Class = (AdventurerClass)(i % 8), Level = 1, Happiness = Guild.StartHappiness }).ToList(),
             Placements = new System.Collections.Generic.List<PlacementData>
             {
                 new PlacementData { Type = Building.Table, X = 0f, Y = 0f, Z = -8f, Yaw = 0f, Seed = 77 },

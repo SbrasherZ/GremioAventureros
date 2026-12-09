@@ -141,6 +141,7 @@ public partial class GuildBootstrap
     // Rebuilt whenever the look changes: on load and when a character is created. No look yet: no body, first person only.
     void SpawnPlayerBody()
     {
+        if (inventoryHost) { InventoryHostChanged(); return; } // the arena builds its own body
         if (playerFigure) Destroy(playerFigure.gameObject);
         playerFigure = null;
         playerBody = null;
@@ -217,7 +218,7 @@ public partial class GuildBootstrap
         }
         if (!playerFigure || !cam) return;
         if (!thirdPerson) return; // the head camera ticks the body itself (FirstPersonBody)
-        playerFigure.Tick(Time.deltaTime, player.transform.position + player.transform.forward * 2f, false);
+        if (!TickSeatedThirdPerson()) playerFigure.Tick(Time.deltaTime, player.transform.position + player.transform.forward * 2f, false);
         Vector3 eye = player.transform.TransformPoint(EyeLocal) + Vector3.up * ThirdPersonLift;
         float distance = ThirdPersonDistance;
         // The ray starts inside the player's own capsule, which a raycast does not hit.

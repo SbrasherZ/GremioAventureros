@@ -430,6 +430,7 @@ public partial class GuildBootstrap
     internal void RefreshBossHoloPanel()
     {
         if (guild == null) return;
+        if (inventoryHost) InventoryHostChanged(); // every inventory change passes here: the arena re-equips its player
         cachedBossHoloData = BuildBossHoloData();
         if (holoPanel)
             holoPanel.SetData(cachedBossHoloData);

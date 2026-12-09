@@ -160,8 +160,8 @@ public class MageSetTests : GuildSceneFixture
     [UnityTest]
     public IEnumerator WomenWearEveryRarityMenKeepTunicaBrawlerKeepsCraneAndSeedPicksVariant()
     {
-        // Common and Uncommon on a woman Sorcerer in Cloth wear maga_comun; Rare and up now wear the Witch set (bruja_)
-        // intentionally instead of maga_comun, and neither wears tunica_maga.
+        // Common and Uncommon on a woman Sorcerer in Cloth wear maga_comun (Uncommon with the sorceress dress as its chest);
+        // Rare and up now wear the Witch set (bruja_) intentionally instead of maga_comun, and neither wears tunica_maga.
         foreach (Rarity r in Enum.GetValues(typeof(Rarity)))
         {
             var f = Dress(Wearer(r, seed: 0));
@@ -170,6 +170,7 @@ public class MageSetTests : GuildSceneFixture
             bool expectMage = r < Rarity.Rare;
             Assert.AreEqual(expectMage, Any(f), $"figure in {r} cloth {(expectMage ? "wears" : "leaves")} maga_comun");
             Assert.AreEqual(expectMage, Any(boss), $"boss in {r} cloth {(expectMage ? "wears" : "leaves")} maga_comun");
+            Assert.AreEqual(r == Rarity.Uncommon, Worn(f).Any(HeavyArmour.IsDress), $"figure in {r} cloth {(r == Rarity.Uncommon ? "wears" : "leaves")} the sorceress dress");
             if (!expectMage)
             {
                 Assert.IsTrue(Worn(f).Any(HeavyArmour.IsWitch), $"figure in {r} cloth wears the Witch set");
@@ -405,6 +406,40 @@ public class MageSetTests : GuildSceneFixture
         Game.Guild.DayTime = Guild.TimeAt(12);
         Time.captureDeltaTime = 1f / 60f;
         yield return null;
+    }
+
+    // The pieces brought in on 2026-12-07 (the sorceress dress as the woman mage's Uncommon, the tunic's and the Common
+    // leather's seed variants), front three-quarter and back, on NPC figures; unity_nuevas_*.jpg and the worn pieces in the log.
+    // One garment per run: all 33 figures in one run ran the GPU out of memory (d3d12, 2026-12-08).
+    [UnityTest, Timeout(1800000)]
+    public IEnumerator CaptureTheNewSeedVariants([Values("vestido", "tunica_f", "tunica_m", "cuero_f", "cuero_m")] string garment)
+    {
+        yield return Open();
+        var set = StageSet();
+        var all = new[] { GearSlot.Head, GearSlot.Chest, GearSlot.Hands, GearSlot.Legs, GearSlot.Feet };
+        var cases = new List<(string name, Adventurer a)>();
+        for (int k = 0; k < HeavyArmour.RobeVariantCount; k++)
+        {
+            int seed = ArmouryTuning.CrownLooks + k + HeavyArmour.RobeVariantCount * k; // cut k, and the colour moves too
+            cases.Add(($"vestido_s{k}", Wearer(Rarity.Uncommon, seed, AdventurerClass.Sorcerer, Gender.Female, Armour.Cloth, GearSlot.Chest, GearSlot.Feet)));
+            cases.Add(($"tunica_f_s{k}", Wearer(Rarity.Common, seed, AdventurerClass.Warrior, Gender.Female, Armour.Cloth, GearSlot.Chest)));
+            cases.Add(($"tunica_m_s{k}", Wearer(Rarity.Common, seed, AdventurerClass.Sorcerer, Gender.Male, Armour.Cloth, GearSlot.Chest)));
+            cases.Add(($"cuero_f_s{k}", Wearer(Rarity.Common, seed, AdventurerClass.Warrior, Gender.Female, Armour.Leather, all)));
+        }
+        cases.Add(("cuero_m", Wearer(Rarity.Common, ArmouryTuning.CrownLooks, AdventurerClass.Warrior, Gender.Male, Armour.Leather, all)));
+        foreach (var (name, a) in cases)
+        {
+            if (!name.StartsWith(garment + "_") && name != garment) continue;
+            var f = Dress(a);
+            yield return Run(f, 45);
+            Debug.Log($"NUEVAS {name}: {string.Join(", ", Worn(f))}");
+            Body(f, $"nuevas_{name}", -35);
+            Body(f, $"nuevas_{name}_espalda", 160);
+            Object.Destroy(f.transform.root.gameObject);
+            yield return null;
+        }
+        foreach (var o in set) Object.Destroy(o);
+        Time.captureDeltaTime = 0;
     }
 
     [UnityTest, Timeout(1800000)]

@@ -807,6 +807,14 @@ namespace AdventurersGuild.Core
             return node;
         }
 
+        // Units of opened loot the Boss put in his own pack: they leave the gathered items, so the end hands over only the rest.
+        public void CarryLoot(string itemId, int units)
+        {
+            if (string.IsNullOrEmpty(itemId) || units <= 0 || !lootGathered.TryGetValue(itemId, out int had)) return;
+            if (had <= units) lootGathered.Remove(itemId);
+            else lootGathered[itemId] = had - units;
+        }
+
         public ErrandOutcome Evaluate(bool groupFell, bool expired) => ErrandRules.Evaluate(Errand, done, groupFell, expired);
 
         // Sums units gathered per item id across all taken pickups and extra gathered resources.

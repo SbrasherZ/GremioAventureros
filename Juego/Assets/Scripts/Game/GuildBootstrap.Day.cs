@@ -317,12 +317,17 @@ public partial class GuildBootstrap
         r.BubbleStep = 0;
     }
 
+    // SyncReceptionistWindows runs every frame: its working arrays are kept, not made anew.
+    readonly int[] syncNewIndexOfOld = new int[MaxReceptionistSlots];
+    readonly string[] syncNextTexts = new string[MaxReceptionistSlots];
+    readonly float[] syncNextUntils = new float[MaxReceptionistSlots];
+
     void SyncReceptionistWindows()
     {
         if (guild == null) return;
         int activeCount = Mathf.Min(ActiveWindowCount(), MaxReceptionistSlots);
 
-        var newIndexOfOld = new int[MaxReceptionistSlots];
+        var newIndexOfOld = syncNewIndexOfOld;
         for (int oldIdx = 0; oldIdx < MaxReceptionistSlots; oldIdx++)
         {
             newIndexOfOld[oldIdx] = -1;
@@ -348,8 +353,10 @@ public partial class GuildBootstrap
             else ResetProcessingRequest(r);
         }
 
-        var nextTexts = new string[MaxReceptionistSlots];
-        var nextUntils = new float[MaxReceptionistSlots];
+        var nextTexts = syncNextTexts;
+        var nextUntils = syncNextUntils;
+        System.Array.Clear(nextTexts, 0, MaxReceptionistSlots);
+        System.Array.Clear(nextUntils, 0, MaxReceptionistSlots);
         for (int oldIdx = 0; oldIdx < MaxReceptionistSlots; oldIdx++)
         {
             int newIdx = newIndexOfOld[oldIdx];
@@ -460,6 +467,7 @@ public partial class GuildBootstrap
 
     void DrawReceptionistOverlay(Camera view, float bubbleWidth)
     {
+        if (Event.current.type != EventType.Repaint) return; // draws only: labels and textures, no input
         for (int w = 0; w < MaxReceptionistSlots; w++)
         {
             var fig = receptionists[w];
@@ -700,6 +708,8 @@ public partial class GuildBootstrap
     static Color fogBase;
     SkyPainter skyPainter;
     RainFx rainFx;
+    int daySeed, daySeedDay = -1, daySeedOf; // the sky's seed for the day, hashed once per day
+    Guild daySeedOfGuild;
     const float LampScanInterval = 2f;
     const float LampShadowUpdateInterval = 0.25f;
     const float PointLightShadowMinRange = 40f;
@@ -826,7 +836,11 @@ public partial class GuildBootstrap
         Quaternion sunRot = Quaternion.Euler(sunElevation, sunYaw, 0);
         Vector3 sunDir = -(sunRot * Vector3.forward);
 
-        int daySeed = SaveFormat.StableHash($"{guild.Seed}/{guild.Day}");
+        if (daySeedDay != guild.Day || daySeedOf != guild.Seed || daySeedOfGuild != guild)
+        {
+            daySeed = SaveFormat.StableHash($"{guild.Seed}/{guild.Day}");
+            (daySeedDay, daySeedOf, daySeedOfGuild) = (guild.Day, guild.Seed, guild);
+        }
         float cover = Mathf.Clamp01((float)guild.CloudCover);
         float rain = Mathf.Clamp01((float)guild.RainStrength);
         Weather weather = guild.Weather;
@@ -870,12 +884,21 @@ public partial class GuildBootstrap
             probe[1, k] *= ambientTint.g;
             probe[2, k] *= ambientTint.b;
         }
-        RenderSettings.ambientProbe = probe;
+        // Each value is written only when it differs (exactly) from what is set now: the same result, without dirtying the
+        // renderer's lighting state every frame while the light holds still (paused, midday, night).
+        if (RenderSettings.ambientProbe != probe) RenderSettings.ambientProbe = probe;
         Color fogCol = fogBase * tint;
-        RenderSettings.fogColor = Color.Lerp(fogCol, RainFogGrey * tint, rain);
-        RenderSettings.fogEndDistance = Territory.FogEnd * (1f - RainFogEndShrinkMax * rain); // Territory sets the town fog in its Start
+        Color fogNow = Color.Lerp(fogCol, RainFogGrey * tint, rain);
+        if (!RenderSettings.fogColor.Equals(fogNow)) RenderSettings.fogColor = fogNow;
+        float fogEnd = Territory.FogEnd * (1f - RainFogEndShrinkMax * rain); // Territory sets the town fog in its Start
+        if (RenderSettings.fogEndDistance != fogEnd) RenderSettings.fogEndDistance = fogEnd;
         float lamp = Mathf.Lerp(a.lamps, b.lamps, t);
-        foreach (var pair in lamps) if (pair.Key) pair.Key.intensity = pair.Value * lamp;
+        foreach (var pair in lamps)
+        {
+            if (!pair.Key) continue;
+            float intensity = pair.Value * lamp;
+            if (pair.Key.intensity != intensity) pair.Key.intensity = intensity;
+        }
         float nightFactor = Mathf.InverseLerp(1f, 1.85f, lamp);
         Furniture.SetManaLampEmissionScale(Mathf.Lerp(ManaLampDayEmissionScale, ManaLampNightEmissionScale, nightFactor));
     }

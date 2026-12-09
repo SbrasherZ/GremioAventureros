@@ -145,11 +145,26 @@ namespace AdventurersGuild.Core
     {
         // Degrees off the wanted direction, tried in order: positive is to the walker's right.
         static readonly float[] Angles = { 0f, 25f, -25f, 50f, -50f, 80f, -80f, 110f, -110f };
+        static readonly float[] AngleCos = Array.ConvertAll(Angles, d => (float)Math.Cos(d * Math.PI / 180.0));
+        static readonly float[] AngleSin = Array.ConvertAll(Angles, d => (float)Math.Sin(d * Math.PI / 180.0));
 
         readonly List<(float X, float Z)> path = new List<(float X, float Z)>();
         float legX, legZ, goalX, goalZ, planX, planZ, replanIn, windowTime, windowX, windowZ, legTime, legBudget, ghostLeft;
         int blockedWindows, legGhosts;
         bool hasGoal, needPlan;
+
+        // Open's inputs for the current Step, kept in fields so its delegate is made once per walker, not per step.
+        readonly SpotFree open;
+        CrowdBody openBody;
+        SpotFree openFree;
+        float openTx, openTz;
+        bool startBlocked, targetBlocked;
+
+        public Walker() => open = Open;
+
+        // Passing through goes through characters first; only a second time on the same leg, through objects too.
+        bool Open(float x, float z, float r) => openFree == null || (openBody.Ghost && legGhosts > 1) || startBlocked || openFree(x, z, r)
+            || (targetBlocked && Distance(x, z, openTx, openTz) < CrowdTuning.Doorstep);
 
         /// <summary>Times this walker had to pass through somebody or something to get free.</summary>
         public int Ghosted { get; private set; }
@@ -181,11 +196,12 @@ namespace AdventurersGuild.Core
             body.Rank = Math.Max(holdRank, blockedWindows > 0 ? CrowdTuning.ShoveRank : CrowdTuning.WalkRank);
 
             float radius = CrowdTuning.ObstacleRadius;
-            bool targetBlocked = free != null && !free(tx, tz, radius);
-            bool startBlocked = free != null && !free(body.X, body.Z, radius);
-            // Passing through goes through characters first; only a second time on the same leg, through objects too.
-            bool Open(float x, float z, float r) => free == null || (body.Ghost && legGhosts > 1) || startBlocked || free(x, z, r)
-                || (targetBlocked && Distance(x, z, tx, tz) < CrowdTuning.Doorstep);
+            targetBlocked = free != null && !free(tx, tz, radius);
+            startBlocked = free != null && !free(body.X, body.Z, radius);
+            openBody = body;
+            openFree = free;
+            openTx = tx;
+            openTz = tz;
 
             replanIn -= dt;
             if (needPlan && replanIn <= 0f)
@@ -193,8 +209,8 @@ namespace AdventurersGuild.Core
                 needPlan = false;
                 replanIn = CrowdTuning.ReplanSeconds;
                 path.Clear();
-                if (!startBlocked && !GridPath.Clear(body.X, body.Z, tx, tz, radius, Open)
-                    && GridPath.Find(body.X, body.Z, tx, tz, radius, Open, path))
+                if (!startBlocked && !GridPath.Clear(body.X, body.Z, tx, tz, radius, open)
+                    && GridPath.Find(body.X, body.Z, tx, tz, radius, open, path))
                 {
                     // A way round is longer than the straight walk the time allowed was reckoned on.
                     float way = 0f, fx = body.X, fz = body.Z;
@@ -230,7 +246,7 @@ namespace AdventurersGuild.Core
                 float rightOfWay = final && toGoal < CrowdTuning.SettleRadius ? toGoal : float.MaxValue;
                 // An object dead ahead that the plan did not foresee (a leg too long to plan whole): plan again from here.
                 if (!Open(body.X + dx * probe, body.Z + dz * probe, radius)) needPlan = true;
-                if (!Choose(body, dx, dz, step, probe, others, Open, (tx, tz, holdRank, rightOfWay), out float nx, out float nz))
+                if (!Choose(body, dx, dz, step, probe, others, open, (tx, tz, holdRank, rightOfWay), out float nx, out float nz))
                 {
                     needPlan = true;
                     break;
@@ -316,8 +332,7 @@ namespace AdventurersGuild.Core
             {
                 for (int i = 0; i < Angles.Length; i++)
                 {
-                    double a = Angles[i] * Math.PI / 180.0;
-                    float cos = (float)Math.Cos(a), sin = (float)Math.Sin(a);
+                    float cos = AngleCos[i], sin = AngleSin[i];
                     float ux = dx * cos + dz * sin, uz = dz * cos - dx * sin;
                     nx = body.X + ux * step;
                     nz = body.Z + uz * step;

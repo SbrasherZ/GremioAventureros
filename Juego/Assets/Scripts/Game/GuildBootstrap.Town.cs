@@ -44,6 +44,7 @@ public partial class GuildBootstrap
     const int WorkersPerBuild = 2;
     const float WorkerAnimReach = 80f, HammerPeriod = 0.9f, HammerUpAngle = -100f, HammerDownAngle = -40f;
     const float WorkerTorsoPitch = 8f, WorkerWallOffset = 0.6f, WorkerDoorSideOffset = 1.15f;
+    const float SideDoorStreetOffset = 1.5f; // metres out into the street or alley when walking round to a side door
     const float PlotAskPatience = 180f;
     const double PlotAskCooldownDays = 2.0, PlotTimeoutCooldownDays = 1.0;
     const float TradeAskPatience = 180f;
@@ -278,7 +279,7 @@ public partial class GuildBootstrap
         if (!houses.TryGetValue(doorHome, out var entry) || !entry.house) return;
         Vector3 doorStepWorld = entry.house.transform.TransformPoint(state.LocalDoorStep);
         var owner = doorHome.Owner;
-        var ownerNpc = owner != null ? System.Array.Find(FindObjectsByType<AdventurerNpc>(), n => n && n.Data == owner) : null;
+        var ownerNpc = owner != null ? System.Array.Find(NpcsThisFrame(), n => n && n.Data == owner) : null;
         bool inHome = ownerNpc != null && ownerNpc.Current == AdventurerNpc.State.Home;
         bool nearbyVisible = ownerNpc != null && ownerNpc.Visible
             && (new Vector2(ownerNpc.transform.position.x - doorStepWorld.x, ownerNpc.transform.position.z - doorStepWorld.z)).sqrMagnitude <= OwnerAroundDistance * OwnerAroundDistance;
@@ -309,7 +310,7 @@ public partial class GuildBootstrap
         string line = KnockLine(answer);
         LastKnockAnswer = line;
         var owner = home.Owner;
-        var ownerNpc = owner != null ? System.Array.Find(FindObjectsByType<AdventurerNpc>(), n => n && n.Data == owner) : null;
+        var ownerNpc = owner != null ? System.Array.Find(NpcsThisFrame(), n => n && n.Data == owner) : null;
         if (ownerNpc != null && ownerNpc.Visible)
             ShowBubble(ownerNpc, line);
         else if (houses.TryGetValue(home, out var entry) && entry.house)
@@ -356,7 +357,7 @@ public partial class GuildBootstrap
                         && guild.PickPlotFor(a, OpenPlotChoices(), comfortably: true) is int plotId
                         && territory.PlotByPlanId(plotId) != null)
                     {
-                        var npc = System.Array.Find(FindObjectsByType<AdventurerNpc>(), n => n.Data == a);
+                        var npc = System.Array.Find(NpcsThisFrame(), n => n.Data == a);
                         if (npc != null && npc.Current is AdventurerNpc.State.Idle or AdventurerNpc.State.Chatting
                             && !IsPreparedForOuting(a) && !GoesToBed(npc))
                             StartPlotRequest(npc, plotId);
@@ -405,6 +406,7 @@ public partial class GuildBootstrap
                     : guild.PriceFor(factor);
                 if (guild.BuyShopPlot(a, shopPlot.Id, rng.Next(), factor))
                 {
+                    if (resaleShop == null) PickWidestDoor(shopPlot.Id);
                     var shop = guild.ShopOf(a);
                     Log(shop != null && shop.Owed > 0
                         ? $"{a.ShownName} abre una tienda en la parcela {shopPlot.Id + 1} (anticipo {Currency.Format(price - shop.Owed)}, debe {Currency.Format(shop.Owed)})"
@@ -547,7 +549,7 @@ public partial class GuildBootstrap
         AdventurerNpc[] npcs = null;
         AdventurerNpc FreeNpc(Adventurer a)
         {
-            npcs ??= FindObjectsByType<AdventurerNpc>();
+            npcs ??= NpcsThisFrame();
             var npc = System.Array.Find(npcs, n => n.Data == a);
             return npc != null && npc.Current is AdventurerNpc.State.Idle or AdventurerNpc.State.Chatting
                 && !IsPreparedForOuting(a) && !GoesToBed(npc) ? npc : null;
@@ -722,6 +724,7 @@ public partial class GuildBootstrap
         int price = resale != null ? guild.ResalePrice(resale, plot.PriceFactor) : guild.PriceFor(plot.PriceFactor);
         if (guild.BuyPlot(a, req.PlotId, rng.Next(), plot.PriceFactor))
         {
+            if (resale == null) PickWidestDoor(req.PlotId);
             Log(resale != null
                 ? $"{a.ShownName} compró la casa en reventa de la parcela {req.PlotId + 1} ({DisplayText.Of(plot.District)}) por {Currency.Format(price)}"
                 : $"{a.ShownName} compró la parcela {req.PlotId + 1} ({DisplayText.Of(plot.District)}) por {Currency.Format(price)}", LogTab.Town, a);
@@ -878,8 +881,37 @@ public partial class GuildBootstrap
     // Sleep (Guild.SleepTime): each of the guild's own NPCs at its own hours. Bedtime comes only while more than MinAwake
     // adventurers stay up, so the hall is never left empty; a viewer's adventurer is never sent to bed.
     public bool SleepTime(AdventurerNpc npc) => guild.SleepTime(npc.Data);
+    // A group member stays up until its group leaves (InAnyParty).
     public bool GoesToBed(AdventurerNpc npc) =>
-        guild.SleepTime(npc.Data) && HomeOnTheMap(npc.Data) && FindObjectsByType<AdventurerNpc>().Count(n => n.Current is not (AdventurerNpc.State.Home or AdventurerNpc.State.ToHome)) > Guild.MinAwake;
+        guild.SleepTime(npc.Data) && HomeOnTheMap(npc.Data) && !InAnyParty(npc) && AwakeNpcCount() > Guild.MinAwake;
+
+    // States are read on every call: an NPC sent to bed earlier in the frame already counts as asleep.
+    int AwakeNpcCount()
+    {
+        int awake = 0;
+        foreach (var n in NpcsThisFrame())
+            if (n.Current is not (AdventurerNpc.State.Home or AdventurerNpc.State.ToHome)) awake++;
+        return awake;
+    }
+
+    // The scene's NPCs, scanned at most once per frame (GoesToBed runs per idle NPC per frame), so it holds what a fresh
+    // scan would: Spawn clears it (AttachAvatarIfPlayer), Destroy waits for the frame's end, and an NPC switched off before
+    // it (one leaving) is out of a fresh scan, so one found off scans again. Read-only callers only.
+    AdventurerNpc[] npcsThisFrame;
+    int npcsFrame = -1;
+    internal AdventurerNpc[] NpcsThisFrame()
+    {
+        if (npcsFrame == Time.frameCount && npcsThisFrame != null)
+        {
+            bool stale = false;
+            foreach (var n in npcsThisFrame)
+                if (!n || !n.gameObject.activeInHierarchy) { stale = true; break; }
+            if (!stale) return npcsThisFrame;
+        }
+        npcsThisFrame = FindObjectsByType<AdventurerNpc>();
+        npcsFrame = Time.frameCount;
+        return npcsThisFrame;
+    }
 
     // Tents for everyone without a finished house (each keeps its pitch), the houses at their current stage, the plots'
     // markers. Rebuilds only what changed.
@@ -925,7 +957,7 @@ public partial class GuildBootstrap
         {
             var (house, stage, building, seed) = houses[h];
             houseOwners.TryGetValue(h, out var owner);
-            if (guild.Homes.Contains(h) && h.Stage == stage && h.Building == building && h.Seed == seed && h.Owner == owner) continue;
+            if (guild.Homes.Contains(h) && h.Stage == stage && h.Building == building && LookKey(h) == seed && h.Owner == owner) continue;
             Destroy(house);
             houses.Remove(h);
             houseOwners.Remove(h);
@@ -943,7 +975,7 @@ public partial class GuildBootstrap
                 if (!houses.ContainsKey(h) && territory.PlotByPlanId(h.Plot) != null)
                 {
                     bool open = h.Finished && !h.IsShop && openHouses.Contains(h);
-                    houses[h] = (PlaceHouse(h, open), h.Stage, h.Building, h.Seed);
+                    houses[h] = (PlaceHouse(h, open), h.Stage, h.Building, LookKey(h));
                     houseOwners[h] = h.Owner;
                     changed = true;
                 }
@@ -1004,7 +1036,7 @@ public partial class GuildBootstrap
             windows.RemoveAll(r => !r);
         }
         var newHouse = PlaceHouse(h, open);
-        houses[h] = (newHouse, h.Stage, h.Building, h.Seed);
+        houses[h] = (newHouse, h.Stage, h.Building, LookKey(h));
         RegisterHouseWindows(newHouse);
     }
 
@@ -1033,6 +1065,16 @@ public partial class GuildBootstrap
             new Vector3((rect.minX + rect.maxX) * 0.5f, rect.height * 0.5f, (rect.minZ + rect.maxZ) * 0.5f),
             new Vector3(rect.maxX - rect.minX, rect.height, rect.maxZ - rect.minZ));
 
+    // A new house or shop faces the widest street round its plot (an NPC owner's pick; the Boss changes it with R).
+    void PickWidestDoor(int planPlotId)
+    {
+        var h = guild.Homes.Find(x => x.Plot == planPlotId);
+        if (h != null && territory?.Plan != null) h.DoorTurn = territory.Plan.WidestDoorTurn(planPlotId);
+    }
+
+    // What the cached model depends on besides stage and building: its design and the side its door faces.
+    static int LookKey(Home h) => unchecked(h.Seed * 4 + (h.DoorTurn & 3));
+
     GameObject PlaceHouse(Home h, bool open = false)
     {
         var plot = territory.PlotByPlanId(h.Plot);
@@ -1042,7 +1084,7 @@ public partial class GuildBootstrap
         {
             var shopGo = Furniture.Shop(h.Seed, FurnitureStyle.FromSeed(hallSeed), sign); // not the guild's: no crest
             shopGo.name = h.Owner != null ? $"Tienda de {h.Owner.ShownName}" : $"Tienda (parcela {h.Plot + 1})";
-            shopGo.transform.SetPositionAndRotation(plot.Center, Quaternion.LookRotation(-plot.FacingDirection));
+            shopGo.transform.SetPositionAndRotation(plot.Center, plot.BuildingRotation(territory.DoorTurnOf(h)));
             var collider = shopGo.AddComponent<BoxCollider>();
             collider.center = new Vector3(0f, Furniture.ShopHeight / 2f, 0f);
             collider.size = new Vector3(Furniture.ShopWidth, Furniture.ShopHeight, Furniture.ShopDepth);
@@ -1051,7 +1093,7 @@ public partial class GuildBootstrap
         bool hollow = open && h.Finished;
         var go = Furniture.House(h.Seed, FurnitureStyle.FromSeed(hallSeed), h.Stage, h.Building, sign, plot.District, hollow); // not the guild's: no crest
         go.name = h.Owner != null ? $"Casa de {h.Owner.ShownName}" : h.ForSale ? $"Casa en venta (parcela {h.Plot + 1})" : $"Casa (parcela {h.Plot + 1})";
-        go.transform.SetPositionAndRotation(plot.Center, Quaternion.LookRotation(-plot.FacingDirection));
+        go.transform.SetPositionAndRotation(plot.Center, plot.BuildingRotation(territory.DoorTurnOf(h)));
         if (h.Stage >= HomeStage.Frame)
         {
             // The Boss walks round houses, not through them (the yard stays open).
@@ -1172,7 +1214,19 @@ public partial class GuildBootstrap
                 ? 0.5 * (planPlot.Corners[0] + planPlot.Corners[1])
                 : 0.5 * (planPlot.Corners[3] + planPlot.Corners[2]);
             route.Add(new Vector3((float)frontMid.X, 1f, (float)frontMid.Z));
-            var door = plot.Center + Quaternion.LookRotation(-plot.FacingDirection) * Furniture.Layout(home.Seed, home.Stage, plot.District).DoorStep;
+            int turn = territory.DoorTurnOf(home);
+            if (turn != 0)
+            {
+                // A door on a side: round the front corner along the street, then along that side's alley or avenue.
+                var doorDir = plot.DoorDirection(turn);
+                var (sa, sb) = plot.SideFacing(doorDir);
+                var corner = Vector3.Dot(sa - sb, plot.FacingDirection) > 0f ? sa : sb;
+                var c = corner + plot.FacingDirection * SideDoorStreetOffset + doorDir * SideDoorStreetOffset;
+                var m = 0.5f * (sa + sb) + doorDir * SideDoorStreetOffset;
+                route.Add(new Vector3(c.x, 1f, c.z));
+                route.Add(new Vector3(m.x, 1f, m.z));
+            }
+            var door = plot.Center + plot.BuildingRotation(turn) * Furniture.Layout(home.Seed, home.Stage, plot.District).DoorStep;
             route.Add(new Vector3(door.x, 1f, door.z));
             return route;
         }
@@ -1489,6 +1543,7 @@ public partial class GuildBootstrap
             if (!guild.BuyPlot(a, plotId, rng.Next(), plot.PriceFactor))
                 return $"una parcela en el {DisplayText.Of(plot.District)} cuesta {Currency.Format(price)} y tienes {Currency.Format(a.Copper)}";
 
+            PickWidestDoor(plotId);
             Log($"{a.ShownName} compró la parcela {plotId + 1} ({DisplayText.Of(plot.District)}) por {Currency.Format(price)}", LogTab.Town, a);
             RefreshTown();
             Save();
@@ -1605,17 +1660,78 @@ public partial class GuildBootstrap
         return plot != null && !plot.Occupied && !guild.PlotTaken(plot.PlanId) ? plot : null;
     }
 
-    Home LookedAtHome()
+    Home LookedAtHome(bool shops = false)
     {
         if (!cam || !HasTerritory()) return null;
         var ray = new Ray(cam.position, cam.forward);
         if (Physics.Raycast(ray, out var hit, PlotPaintReach))
             foreach (var pair in houses)
                 if (pair.Value.house && hit.collider.transform.IsChildOf(pair.Value.house.transform)) // an open house's door has its own collider
-                    return pair.Key.IsShop ? null : pair.Key;
+                    return pair.Key.IsShop && !shops ? null : pair.Key;
         var plot = LookedAtPlot();
-        return plot != null ? guild.Homes.Find(h => h.Plot == plot.PlanId && !h.IsShop) : null;
+        return plot != null ? guild.Homes.Find(h => h.Plot == plot.PlanId && (shops || !h.IsShop)) : null;
     }
+
+    // R in build mode on a house or shop: its door faces the next side of the plot that opens onto a street.
+    void TurnHomeDoor(Home h)
+    {
+        if (h == null || territory?.Plan == null) return;
+        int turn = territory.DoorTurnOf(h), next = territory.Plan.NextDoorTurn(h.Plot, turn);
+        string what = h.IsShop ? "tienda" : "casa";
+        if (next == turn)
+        {
+            Log($"La {what} de la parcela {h.Plot + 1} solo da a una calle: la puerta no puede mirar a otro lado", LogTab.Town, h.Owner);
+            return;
+        }
+        h.DoorTurn = next;
+        var plot = territory.PlotByPlanId(h.Plot);
+        string side = plot == null ? "a otro lado" : DoorSideText(plot.DoorDirection(next), plot.Center);
+        Log($"La puerta de la {what} de la parcela {h.Plot + 1} ahora mira {side}", LogTab.Town, h.Owner);
+        RefreshTown();
+        Save();
+    }
+
+    static string DoorSideText(Vector3 doorDir, Vector3 plotCentre)
+    {
+        var toGuild = new Vector3(-plotCentre.x, 0f, -plotCentre.z).normalized;
+        float d = Vector3.Dot(doorDir, toGuild);
+        return d > DoorSideCos ? "hacia el gremio" : d < -DoorSideCos ? "hacia la muralla" : "a un costado";
+    }
+
+    const float DoorSideCos = 0.7f; // within about 45 degrees of facing the guild or the wall
+
+    // A see-through finished house over one still being built, so the Boss judges its design and door before it stands.
+    GameObject homePreview;
+    (Home home, int look) homePreviewKey;
+
+    void ShowHomePreview(Home h)
+    {
+        bool want = h != null && !h.IsShop && h.Stage < HomeStage.Cottage && HasTerritory() && territory.PlotByPlanId(h.Plot) != null;
+        if (!want)
+        {
+            if (homePreview) Destroy(homePreview);
+            homePreviewKey = default;
+            return;
+        }
+        if (homePreview && homePreviewKey.home == h && homePreviewKey.look == LookKey(h)) return;
+        if (homePreview) Destroy(homePreview);
+        var plot = territory.PlotByPlanId(h.Plot);
+        homePreview = Furniture.House(h.Seed, FurnitureStyle.FromSeed(hallSeed), HomeStage.Cottage, false, null, plot.District, false);
+        homePreview.name = "Vista previa de casa";
+        homePreview.transform.SetPositionAndRotation(plot.Center, plot.BuildingRotation(territory.DoorTurnOf(h)));
+        var see = CombatFx.Transparent(HomePreviewTint, Color.black);
+        foreach (var r in homePreview.GetComponentsInChildren<Renderer>())
+        {
+            var mats = r.sharedMaterials;
+            for (int i = 0; i < mats.Length; i++) mats[i] = see;
+            r.sharedMaterials = mats;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        }
+        foreach (var c in homePreview.GetComponentsInChildren<Collider>()) Destroy(c);
+        homePreviewKey = (h, LookKey(h));
+    }
+
+    static readonly Color HomePreviewTint = new Color(0.55f, 0.8f, 1f, 0.35f);
 
     void TogglePlotUse(Territory.Plot target)
     {

@@ -545,6 +545,23 @@ namespace AdventurersGuild.Core
             Array.Clear(ammoChoice, 0, ammoChoice.Length);
         }
 
+        // Becomes a copy of another pack (the one that came back from an outing): every cell, slot, option and the bar.
+        // Items are shared, not cloned: GearItem never changes, and the other pack is dropped.
+        public void CopyFrom(BossGear other)
+        {
+            if (other == null || other == this) return;
+            Array.Copy(other.Backpack, Backpack, Backpack.Length);
+            Array.Copy(other.Armour, Armour, Armour.Length);
+            Array.Copy(other.Civil, Civil, Civil.Length);
+            MainHand = other.MainHand;
+            OffHand = other.OffHand;
+            StockingSides = other.StockingSides;
+            GloveSides = other.GloveSides;
+            TopTuckedIn = other.TopTuckedIn;
+            QuickBar.Load(other.QuickBar.ToArray());
+            Array.Copy(other.ammoChoice, ammoChoice, ammoChoice.Length);
+        }
+
         // Shirt, trousers and boots: separate garments the Boss starts with and may take off or swap (author, 2026-11-26).
         public static GearItem[] BossClothes() => new[]
         {

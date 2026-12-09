@@ -129,8 +129,10 @@ public sealed class Projectile : MonoBehaviour
         if (crackle) CombatFx.Crackle(crackle);
         if (fromPlayer)
         {
-            foreach (var e in arena.Enemies.ToArray()) // a copy: a kill may spawn more (a slime splits)
+            // No copy: a kill may spawn more (a slime splits), but every hit returns before the loop goes on.
+            for (int i = 0; i < arena.Enemies.Count; i++)
             {
+                var e = arena.Enemies[i];
                 if (!e || !e.Alive || e.Ally || e == pierced) continue;
                 if (Distance(e.Center, from, to) > e.Radius + HitRadius && Distance(e.transform.position + Vector3.up * 0.25f, from, to) > e.Radius + HitRadius) continue;
                 if (onHit != null)

@@ -326,10 +326,25 @@ public sealed partial class HumanBody
     }
 
     // The beard carries the face keys it sits on; every frame it takes the body's weights (gestures, moods, face sliders).
+    // A weight is set only when it changed since it was last sent (beardSent, for beardSentMap's beard).
     void SyncBeardShapes()
     {
         if (beardRenderer == null || beardShapeMap == null) return;
+        if (beardSentMap != beardShapeMap) // a new beard (each gets its own map): every weight is sent once
+        {
+            beardSent = new float[beardShapeMap.Length];
+            System.Array.Fill(beardSent, float.NaN);
+            beardSentMap = beardShapeMap;
+        }
         for (int i = 0; i < beardShapeMap.Length; i++)
-            if (beardShapeMap[i] >= 0) beardRenderer.SetBlendShapeWeight(i, skinnedRenderer.GetBlendShapeWeight(beardShapeMap[i]));
+        {
+            if (beardShapeMap[i] < 0) continue;
+            float weight = skinnedRenderer.GetBlendShapeWeight(beardShapeMap[i]);
+            if (weight.Equals(beardSent[i])) continue;
+            beardRenderer.SetBlendShapeWeight(i, weight);
+            beardSent[i] = weight;
+        }
     }
+    float[] beardSent;
+    int[] beardSentMap;
 }

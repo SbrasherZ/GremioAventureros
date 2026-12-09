@@ -256,7 +256,7 @@ namespace AdventurersGuild.Core.Tests
             const int rolls = 3000;
             var rng = new Random(77);
             var data = LoadStory();
-            int copperOnly = 0, resources = 0, items = 0;
+            int copperOnly = 0, resources = 0, items = 0, armour = 0;
 
             for (int i = 0; i < rolls; i++)
             {
@@ -265,6 +265,15 @@ namespace AdventurersGuild.Core.Tests
                 {
                     items++;
                     Assert.AreEqual(loot.Rarity, loot.Weapon.Rarity);
+                    Assert.Greater(loot.Copper, 0);
+                    Assert.AreEqual(0, loot.Resources.Count);
+                }
+                else if (loot.Armour != null)
+                {
+                    items++;
+                    armour++;
+                    Assert.AreEqual(loot.Rarity, loot.Armour.Rarity);
+                    Assert.IsFalse(ArmouryTuning.IsCrownSeed(loot.Armour.Seed), "a found piece is never the Crown's");
                     Assert.Greater(loot.Copper, 0);
                     Assert.AreEqual(0, loot.Resources.Count);
                 }
@@ -292,6 +301,7 @@ namespace AdventurersGuild.Core.Tests
             double copperShare = copperOnly / (double)rolls;
             Assert.Less(itemShare, 0.06, $"item share {itemShare:P2}");
             Assert.Greater(items, 0);
+            Assert.That(armour / (double)rolls, Is.InRange(0.002, 0.03), $"armour share {armour / (double)rolls:P2}: a rare find");
             Assert.That(copperShare, Is.InRange(0.50, 0.70), $"copper-only share {copperShare:P2}");
 
             // Without narrative data, the chest table has only Copper and Weapon rows.

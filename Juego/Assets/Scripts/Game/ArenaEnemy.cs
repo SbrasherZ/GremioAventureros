@@ -3219,7 +3219,6 @@ public sealed class ArenaEnemy : MonoBehaviour
             }
 
             bool casting = State == EnemyState.Windup && Attack is { Cast: true };
-            bool interruptible = !casting && (!(State is EnemyState.Windup or EnemyState.Strike) || !(Spec.Armoured || Spec.Has(EnemyTrait.Brutish)));
             if (thrown || titanNudge) { } // already off its feet, or a titan nudged without stagger
             else if (wound.GuardBroken)
             {
@@ -3238,11 +3237,8 @@ public sealed class ArenaEnemy : MonoBehaviour
                     Enter(EnemyState.Flinch, CombatTuning.FlinchTime);
                 }
             }
-            else if (!wound.Deflected && interruptible && State != EnemyState.Stagger)
-            {
-                Interrupt();
-                Enter(EnemyState.Flinch, CombatTuning.FlinchTime);
-            }
+            // An ordinary hit that breaks nothing only jolts the body (Recoil above): it does not cut what the foe is doing.
+            // Every landed blow used to flinch it, so a quick dagger kept anyone stunned (author, 2026-12-07).
             else if (IsHostilePrey && State == EnemyState.Flee)
             {
                 Enter(EnemyState.Engage, 0f);

@@ -653,12 +653,13 @@ public sealed partial class ErrandSiteVisuals : MonoBehaviour
         }
     }
 
+    static readonly float[] CaptiveStepAngles = { 0f, 35f, -35f, 70f, -70f, 105f, -105f }; // degrees tried, in order
+
     Vector3 StepCaptiveWalkable(Vector3 currentPos, Vector3 desiredDir, float step)
     {
-        float[] angles = { 0f, 35f, -35f, 70f, -70f, 105f, -105f };
-        for (int i = 0; i < angles.Length; i++)
+        for (int i = 0; i < CaptiveStepAngles.Length; i++)
         {
-            Vector3 dir = Quaternion.Euler(0f, angles[i], 0f) * desiredDir;
+            Vector3 dir = Quaternion.Euler(0f, CaptiveStepAngles[i], 0f) * desiredDir;
             float nx = currentPos.x + dir.x * step;
             float nz = currentPos.z + dir.z * step;
             if (CanStand(nx, nz))

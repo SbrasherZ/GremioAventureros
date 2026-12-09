@@ -84,6 +84,7 @@ public static class GuildHall
     public static Vector3 EntranceOutside { get; private set; }
     public static Vector3 CrystalSpot { get; private set; }
     public static Vector3 BossChairSpot { get; private set; }
+    public static Seat BossSeat { get; private set; } // sitting on it opens the office (GuildBootstrap.AtBossChair)
     public static Vector3 MailboxSpot { get; private set; }
     public static float MailboxYaw { get; private set; }
     public static Vector3 MissionBoardSpot { get; private set; }
@@ -117,6 +118,27 @@ public static class GuildHall
                 return true;
         }
         return false;
+    }
+
+    // The inner wall face nearest a floor point, in the room holding it, snapped along the wall to the half-metre grid, and the
+    // yaw that turns a wall piece (back at z = 0, front towards -z) to face the room. Outside every room: the point unchanged.
+    public static Vector3 SnapToWall(Vector3 point, out float yaw)
+    {
+        yaw = 0f;
+        foreach (var room in CurrentPlan.Rooms)
+        {
+            var r = InnerRect(room.Rect);
+            if (!r.Contains(new Vector2(point.x, point.z))) continue;
+            float Along(float v) => Mathf.Round(v * 2f) / 2f;
+            float north = r.yMax - point.z, south = point.z - r.yMin, east = r.xMax - point.x, west = point.x - r.xMin;
+            float nearest = Mathf.Min(Mathf.Min(north, south), Mathf.Min(east, west));
+            if (nearest == north) return new Vector3(Along(point.x), 0f, r.yMax);
+            if (nearest == south) { yaw = 180f; return new Vector3(Along(point.x), 0f, r.yMin); }
+            if (nearest == east) { yaw = 90f; return new Vector3(r.xMax, 0f, Along(point.z)); }
+            yaw = -90f;
+            return new Vector3(r.xMin, 0f, Along(point.z));
+        }
+        return new Vector3(point.x, 0f, point.z);
     }
 
     // The placement rule: inside one room's inner rectangle (never across a wall), off KeepClear, and off other pieces.
@@ -253,7 +275,10 @@ public static class GuildHall
         if (guildZone.Contains(pt) || squareZone.Contains(pt) || mainRoadZone.Contains(pt)) return true;
         if (townPlan == null) return false;
 
+        // The whole town plaza, not just the cobbled square by the guild (author, 2026-12-07: «se puede construir en la plaza
+        // principal pero no fuera de ella»); FitsOutdoor still keeps lanes, plots, guild sites and other pieces clear.
         float plazaR = (float)TownTuning.PlazaRadius;
+        if (x * x + z * z <= plazaR * plazaR) return true;
         float maxAlong = plazaR + OutdoorRoadLength;
         foreach (var av in townPlan.Avenues)
         {
@@ -1563,25 +1588,22 @@ public static class GuildHall
             if (floor) taken.Add(Furniture.Footprint(piece));
             return piece;
         }
+        // The guild starts bare (author, 2026-12-07): decoration, chandeliers and the hearth are bought in build mode. What
+        // works (counter, display, board, mailbox, crystal, Boss desk and chair, bed) and the wall torches stay. A piece taken
+        // out still takes its seed, so the ones left keep their look in old games.
+        void Removed(int pieces = 1) => n += pieces;
 
         // Reception
         Put(FurnitureType.Counter, Counter.x, Counter.z, 0f);
         Put(FurnitureType.Pedestal, Display.x, Display.z, displayYaw);
-        Put(FurnitureType.Hearth, hearthSpot.x, hearthSpot.z, hearthYaw);
+        Removed(); // hearth
         MissionBoardSeed = Hash(seed, n++);
         var board = CreateHallBoard(style, openContracts);
         board.transform.SetParent(root.transform, true);
         taken.Add(Furniture.Footprint(board));
         HallBoard = board;
 
-        Put(FurnitureType.WeaponRack, receptionInner.xMin + 0.3f, Counter.z + 0.9f, -90f);
-        Put(FurnitureType.Banner, receptionInner.xMin, Counter.z - 0.35f, -90f, true);
-        Put(FurnitureType.Banner, ClearOfNorthDoors(Counter.x - 1.1f), receptionInner.yMax, 0f, true);
-        Put(FurnitureType.Banner, ClearOfNorthDoors(Counter.x + 1.5f), receptionInner.yMax, 0f, true);
-        Put(FurnitureType.Chandelier, receptionInner.xMin + 2.8f, receptionInner.yMin + 3.0f, 0f);
-        Put(FurnitureType.Chandelier, receptionInner.xMax - 2.8f, receptionInner.yMin + 3.0f, 0f);
-        Put(FurnitureType.Rug, Counter.x, QueueCenter.z - 0.2f, 0f);
-        Put(FurnitureType.Rug, entPos.x, receptionInner.yMin + 1.3f, 0f);
+        Removed(8); // weapon rack, three banners, two chandeliers, two rugs
         Put(FurnitureType.Torch, receptionInner.xMin, receptionInner.yMin + 1.0f, -90f, true);
         Put(FurnitureType.Torch, receptionInner.xMax, receptionInner.yMin + 0.9f, 90f, true);
         Put(FurnitureType.Torch, entPos.x - 2.0f, receptionInner.yMin, 180f, true);
@@ -1606,7 +1628,7 @@ public static class GuildHall
             if (tx >= wallMinX && tx <= wallMaxX) // no room on this side: no torch rather than one through a leaf or a window
                 Put(FurnitureType.Torch, tx, entPos.z - WallWoodThick * 0.5f, 0f, true);
         }
-        Put(FurnitureType.Barrel, receptionInner.xMin + 0.55f, receptionInner.yMin + 0.90f, 90f);
+        Removed(); // barrel
         MailboxSeed = Hash(seed, n++);
         var mailbox = CreateHallMailbox(style, hasUnreadMail);
         mailbox.transform.SetParent(root.transform, true);
@@ -1623,62 +1645,49 @@ public static class GuildHall
         if (classRoom != null)
         {
             var cInner = InnerRect(classRoom.Rect);
-            Put(FurnitureType.Banner, cInner.xMax, cInner.yMax - 1.2f, 90f, true);
+            Removed(); // banner
             Put(FurnitureType.Torch, cInner.xMax, cInner.yMin + 1.0f, 90f, true);
             Put(FurnitureType.Torch, cInner.xMin, cInner.yMin + 0.7f, -90f, true);
         }
 
-        // BossOffice (12 x 10 presidential hall): desk (Table) in far half centred vertically facing the west door,
-        // BossChair behind, four symmetric visitor chairs in front, two bookcases on the side walls (away from doors),
-        // two banners on the back wall, large rug centred under the desk area, symmetric wall torches, chandelier
+        // BossOffice (12 x 10 presidential hall): the Boss desk in the far half centred vertically facing the west door, the
+        // BossChair behind it, symmetric wall torches; the rest of the office is bought
         BossChairSpot = Vector3.zero;
         var office = CurrentPlan.Rooms.FirstOrDefault(r => r.Kind == RoomKind.BossOffice);
         if (office != null)
         {
             var oInner = InnerRect(office.Rect);
             float deskX = oInner.xMax - 2.3f, deskZ = oInner.center.y;
-            Put(FurnitureType.Table, deskX, deskZ, 90f);
+            Put(FurnitureType.BossDesk, deskX, deskZ, 90f);
             var bossChair = Put(FurnitureType.BossChair, deskX + 0.95f, deskZ, 90f);
             BossChairSpot = bossChair.transform.position;
-            foreach (float dz in new[] { -1.35f, -0.45f, 0.45f, 1.35f })
-                Put(FurnitureType.Chair, deskX - 0.95f, deskZ + dz, -90f);
-            Put(FurnitureType.Bookcase, deskX - 0.5f, oInner.yMin, 180f);
-            Put(FurnitureType.Bookcase, deskX - 0.5f, oInner.yMax, 0f);
-            var rug = Put(FurnitureType.Rug, deskX, deskZ, 90f);
-            rug.transform.localScale = new Vector3(1.5f, 1f, 1.5f);
+            BossSeat = bossChair.GetComponentInChildren<Seat>();
+            Removed(4); // the visitor chairs' seed, two bookcases, the rug
             Put(FurnitureType.Torch, oInner.xMax - 1.55f, oInner.yMin, 180f, true);
             Put(FurnitureType.Torch, oInner.xMax - 1.55f, oInner.yMax, 0f, true);
-            foreach (float dz in new[] { -1.6f, 1.6f })
-                Put(FurnitureType.Banner, oInner.xMax, deskZ + dz, 90f, true);
-            Put(FurnitureType.Chandelier, oInner.center.x, oInner.center.y, 0f);
+            Removed(3); // two banners, chandelier
         }
 
-        // BossQuarters: bed, crate as private chest, rug, wall torch, banner, chandelier
+        // BossQuarters: bed and wall torch
         var quarters = CurrentPlan.Rooms.FirstOrDefault(r => r.Kind == RoomKind.BossQuarters);
         if (quarters != null)
         {
             var qInner = InnerRect(quarters.Rect);
             Put(FurnitureType.Bed, qInner.xMax - 0.85f, qInner.yMax - 1.15f, 0f);
-            Put(FurnitureType.Crate, qInner.xMin + 1.15f, qInner.yMax - 0.55f, 0f);
-            Put(FurnitureType.Rug, qInner.center.x - 0.2f, qInner.center.y, 0f);
+            Removed(2); // crate, rug
             Put(FurnitureType.Torch, qInner.xMin, qInner.center.y, -90f, true);
-            Put(FurnitureType.Banner, qInner.xMin + 0.9f, qInner.yMin, 180f, true);
-            Put(FurnitureType.Chandelier, qInner.center.x, qInner.center.y, 0f);
+            Removed(2); // banner, chandelier
         }
 
-        // Storage: bookcases as shelves along walls, crates and barrels, wall torch, chandelier
+        // Storage: wall torch
         var storage = CurrentPlan.Rooms.FirstOrDefault(r => r.Kind == RoomKind.Storage);
         StorageSpot = Display; // no storage room: the pedestal stays the way in
         if (storage != null)
         {
             var sInner = InnerRect(storage.Rect);
             StorageSpot = new Vector3(sInner.center.x, 0f, sInner.center.y);
-            Put(FurnitureType.Bookcase, sInner.xMin + 1.05f, sInner.yMax, 0f);
-            Put(FurnitureType.Bookcase, sInner.xMax - 1.15f, sInner.yMax, 0f);
-            Put(FurnitureType.Crate, sInner.xMin + 0.6f, sInner.yMin + 1.05f, -90f);
-            Put(FurnitureType.Barrel, sInner.xMax - 0.6f, sInner.yMin + 1.05f, 90f);
+            Removed(4); // two bookcases, crate, barrel
             Put(FurnitureType.Torch, sInner.xMin + 0.7f, sInner.yMin, 180f, true);
-            Put(FurnitureType.Chandelier, sInner.center.x, sInner.center.y, 0f);
         }
     }
 

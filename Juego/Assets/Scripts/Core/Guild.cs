@@ -583,7 +583,7 @@ namespace AdventurersGuild.Core
         // those still unconscious at the end: on victory they get their reward share, DownedBonusShare of the contract experience
         // and no loot roll. In hardcore they die instead (Outcome.Dead) and the pay is split among the living. Loss loses no gear;
         // if it left everyone unconscious, each is robbed of a little (Outcome.Stolen).
-        public Outcome SettleOuting(Outing outing, bool won, IReadOnlyList<Adventurer> fallen, Random rng, int[] companionExperience = null)
+        public Outcome SettleOuting(Outing outing, bool won, IReadOnlyList<Adventurer> fallen, Random rng, int[] companionExperience = null, bool bossInPerson = false)
         {
             if (outing == null) throw new ArgumentNullException(nameof(outing));
             if (outing.Mission == null || outing.Party == null || outing.Party.Length != OutingTuning.PartySize)
@@ -626,7 +626,7 @@ namespace AdventurersGuild.Core
             if (won)
             {
                 o.Result = MissionResult.Success;
-                Pay(settlementParty, m, o, _ => false);
+                PayAmount(settlementParty, m, o, m.Reward, ErrandBoardTuning.FullProgress, _ => false, bossInParty: bossInPerson && me == null);
                 if (m.IsAscension)
                 {
                     foreach (var a in settlementParty)
@@ -713,6 +713,26 @@ namespace AdventurersGuild.Core
             return shared;
         }
 
+        // What the player carried back himself (an errand's surplus): into his own pack while it fits, the rest to the guild's
+        // Stock (Boss) or his PlayerStorage (adventurer mode). The ids are story resources (ErrandBoardTuning.ResourceIdFor).
+        public OutingHaulDistribution CarryHome(IReadOnlyDictionary<string, int> resources)
+        {
+            var result = new OutingHaulDistribution();
+            if (resources == null) return result;
+            foreach (var pair in resources)
+            {
+                if (string.IsNullOrEmpty(pair.Key) || pair.Value <= 0) continue;
+                int toBag = PlayerGear.AddResource(pair.Key, pair.Value, Story?.FindResource(pair.Key)?.Rarity ?? Rarity.Common);
+                int rest = pair.Value - toBag;
+                if (toBag > 0) Add(result.ResourcesToBackpack, pair.Key, toBag);
+                if (rest <= 0) continue;
+                if (AdventurerMode) PlayerStorage.AddResource(pair.Key, rest);
+                else Add(Stock, pair.Key, rest);
+                Add(result.ResourcesToStorage, pair.Key, rest);
+            }
+            return result;
+        }
+
         public const double CoreRewardShare = 0.5; // the Crown pays this share of the mission's wages for a delivered core
 
         public static int CorePayment(Mission m) => (int)(m.Reward * CoreRewardShare);
@@ -778,9 +798,11 @@ namespace AdventurersGuild.Core
         void Pay(IReadOnlyList<Adventurer> party, Mission m, Outcome o, Func<Adventurer, bool> getsExperience = null) =>
             PayAmount(party, m, o, m.Reward, ErrandBoardTuning.FullProgress, getsExperience);
 
-        void PayAmount(IReadOnlyList<Adventurer> party, Mission m, Outcome o, int paid, double xpScale, Func<Adventurer, bool> getsExperience = null)
+        // bossInParty: the Boss went in person in Boss mode and takes one share like any member (decision 2026-12-07).
+        void PayAmount(IReadOnlyList<Adventurer> party, Mission m, Outcome o, int paid, double xpScale, Func<Adventurer, bool> getsExperience = null, bool bossInParty = false)
         {
-            int wages = party.Count > 0 ? paid : 0; // nobody left alive to pay: the guild keeps it all
+            int heads = party.Count + (bossInParty ? 1 : 0);
+            int wages = heads > 0 ? paid : 0; // nobody left alive to pay: the guild keeps it all
             if (m.Custom)
             {
                 int escrow = Math.Max(0, m.Escrow);
@@ -799,7 +821,12 @@ namespace AdventurersGuild.Core
                 Copper -= wages;
                 o.Profit = collected - wages;
             }
-            var shares = OutingRules.SplitCopper(paid, party.Count);
+            var shares = OutingRules.SplitCopper(paid, heads);
+            if (bossInParty)
+            {
+                o.BossPay = shares[party.Count];
+                BossCopper += o.BossPay;
+            }
             for (int i = 0; i < party.Count; i++)
             {
                 int share = shares[i];

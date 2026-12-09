@@ -213,7 +213,8 @@ namespace AdventurersGuild.Core
         public const float LightPoise = 1, HeavyPoise = 2.2f; // poise damage per point of damage
         public const float PoiseRecoverDelay = 2.5f;    // seconds without being hit before poise is whole again
         public const float StaggerTime = 1.1f, ParriedStaggerTime = 1.7f, FlinchTime = 0.25f;
-        public const float KnockbackLight = 0.25f, KnockbackHeavy = 0.9f;
+        // A light blow does not slide the foe back (author, 2026-12-07: a dagger pushing it back was illogical); heavy ones still do.
+        public const float KnockbackLight = 0f, KnockbackHeavy = 0.9f;
 
         // ---- Statuses ----
         public const float BurnTime = 3, BurnPerSecond = 3;

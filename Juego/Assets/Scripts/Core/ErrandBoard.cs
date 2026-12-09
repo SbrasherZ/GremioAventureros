@@ -155,7 +155,8 @@ namespace AdventurersGuild.Core
             IReadOnlyDictionary<string, int> surplus,
             IReadOnlyDictionary<string, int> gathered,
             Random rng,
-            int lootCopper = 0)
+            int lootCopper = 0,
+            bool bossInPerson = false)
         {
             if (party == null) throw new ArgumentNullException(nameof(party));
             bool tooFew = party.Count < ErrandBoardTuning.MinPartySize && !(party.Count == 0 && PlayerAdventurer == null);
@@ -185,14 +186,14 @@ namespace AdventurersGuild.Core
                 case ErrandResult.Completed:
                     outcomeProgress = ErrandBoardTuning.FullProgress;
                     o.Result = MissionResult.Success;
-                    PayAmount(livingParty, mission, o, mission.Reward, ErrandBoardTuning.FullProgress);
+                    PayAmount(livingParty, mission, o, mission.Reward, ErrandBoardTuning.FullProgress, bossInParty: bossInPerson && PlayerAdventurer == null);
                     break;
                 case ErrandResult.Partial:
                 {
                     outcomeProgress = Math.Clamp(errandOutcome.Progress, ErrandBoardTuning.ZeroProgress, ErrandBoardTuning.FullProgress);
                     int paid = (int)Math.Round(mission.Reward * outcomeProgress, MidpointRounding.AwayFromZero);
                     o.Result = MissionResult.Partial;
-                    PayAmount(livingParty, mission, o, paid, outcomeProgress);
+                    PayAmount(livingParty, mission, o, paid, outcomeProgress, bossInParty: bossInPerson && PlayerAdventurer == null);
                     break;
                 }
                 default:
@@ -218,7 +219,7 @@ namespace AdventurersGuild.Core
                 if (!IsInList(livingParty[i], fallen)) survivors.Add(livingParty[i]);
 
             bool bossAlone = party.Count == 0;
-            // Copper found on the outing (ForestLoot) is the finders', on top of the pay; the Boss alone puts it in the till.
+            // Copper found on the outing (ForestLoot) is the finders', on top of the pay; the Boss alone keeps it in his own purse.
             if (lootCopper > 0)
             {
                 if (survivors.Count > 0)
@@ -226,7 +227,7 @@ namespace AdventurersGuild.Core
                     var shares = OutingRules.SplitCopper(lootCopper, survivors.Count);
                     for (int i = 0; i < survivors.Count; i++) survivors[i].Copper += shares[i];
                 }
-                else if (bossAlone) Copper += lootCopper;
+                else if (bossAlone) BossCopper += lootCopper;
             }
             if ((survivors.Count > 0 || bossAlone) && mission.Custom && mission.DeliverToGuild)
                 DeliverCustomBringToStock(mission, errandOutcome.Result, outcomeProgress, gathered);

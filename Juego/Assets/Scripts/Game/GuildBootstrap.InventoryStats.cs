@@ -2,6 +2,7 @@ using AdventurersGuild.Core;
 using UnityEngine;
 
 // The inventory's "Atributos" page: the Boss's seven stats with + and - buttons, like the arena's build panel, and what they give.
+// The jobs moved to their own page (GuildBootstrap.InventoryJobs.cs).
 public partial class GuildBootstrap
 {
     const float InventoryStatsPageRowHeight = 26f, InventoryStatsPageButtonSize = 24f, InventoryStatsPageValueWidth = 70f;
@@ -81,7 +82,7 @@ public partial class GuildBootstrap
         GUI.color = prev;
     }
 
-    // Draws one thin secondary job experience bar inside the Atributos page.
+    // Draws one thin job experience bar (the Oficios page).
     void DrawJobExperienceBar(Rect rect, int current, int need, bool atCap)
     {
         if (rect.width <= 2f || rect.height <= 2f) return;
@@ -168,7 +169,6 @@ public partial class GuildBootstrap
 
         // What the points give, as label and value cells in the same two rows the old run-on sentence took.
         y += rowH * 0.5f;
-        float summaryH = rowH * 2f;
         var main = guild.PlayerGear.MainHand?.Weapon;
         float cellGap = pad * 2f;
         float cellW = Mathf.Max(0f, (w - cellGap * (InventoryStatsSummaryColumns - 1)) / InventoryStatsSummaryColumns);
@@ -183,64 +183,6 @@ public partial class GuildBootstrap
         DrawStatRow(SummaryCell(0, 1), "Crítico", $"{StatRules.CritChance(stats):P1}");
         DrawStatRow(SummaryCell(1, 1), "Crít. físico", $"×{StatRules.CritMultiplier(stats, false):0.00}");
         DrawStatRow(SummaryCell(2, 1), "Crít. mágico", $"×{StatRules.CritMultiplier(stats, true):0.00}");
-
-        y += summaryH + barGap;
-        GUI.Label(new Rect(x, y, w, headerH), "Oficios secundarios", inventoryBoxHeadingStyle);
-        y += headerH + barGap * 0.5f;
-
-        float jobGap = Mathf.Round(InventoryJobRowGap * s);
-        float noteH = Mathf.Round(InventoryInfoRowHeight * s);
-        float availForJobs = rect.yMax - pad - (noteH * 2f + jobGap) - barGap - y;
-        float jobRowH = Mathf.Min(Mathf.Round(InventoryJobRowHeight * s),
-            Mathf.Floor((availForJobs - jobGap * (GatherTuning.JobCount - 1)) / GatherTuning.JobCount));
-        jobRowH = Mathf.Max(Mathf.Round(InventoryJobMinRowHeight * s), jobRowH);
-        float jobBarH = Mathf.Min(jobRowH, Mathf.Round(InventoryJobBarHeight * s));
-        float nameW = Mathf.Round(InventoryJobNameWidth * s);
-        float levelW = Mathf.Round(InventoryJobLevelWidth * s);
-        float jobBarW = Mathf.Max(0f, w - nameW - levelW - barGap * 2f);
-
-        for (int i = 0; i < GatherTuning.JobCount; i++)
-        {
-            var job = (GatherJob)i;
-            var (jobLevel, current, need) = GatheringRules.ProgressFromExperience(guild.ActivePlayerJobExperience(job));
-            bool atCap = jobLevel >= GatherTuning.MaxLevel;
-            GUI.Label(new Rect(x, y, nameW, jobRowH), DisplayText.Of(job), inventoryStatLeftStyle);
-            GUI.Label(new Rect(x + nameW + barGap, y, levelW, jobRowH), $"Nv. {jobLevel}", inventoryStatRightStyle);
-            float barY = y + (jobRowH - jobBarH) * 0.5f;
-            DrawJobExperienceBar(new Rect(x + nameW + levelW + barGap * 2f, barY, jobBarW, jobBarH), current, need, atCap);
-            y += jobRowH + jobGap;
-        }
-
-        y += barGap - jobGap;
-        int minerLevel = guild.PlayerJobLevel(GatherJob.Miner);
-        float mineSec = GatheringRules.MineSeconds(minerLevel);
-        float oreBonusPct = GatheringRules.OreChanceBonus(minerLevel) * 100f;
-        float extraOrePct = GatheringRules.ExtraOreChance(minerLevel) * 100f;
-        GUI.Label(new Rect(x, y, w, noteH),
-            $"Minado {mineSec:0.#} s · +{oreBonusPct:0.#} % mena · +{extraOrePct:0.#} % unidad extra",
-            inventoryDimNoteStyle);
-        y += noteH + jobGap;
-        GUI.Label(new Rect(x, y, w, Mathf.Max(noteH, rect.yMax - y - pad)),
-            FormatPlayerMainJobs(),
-            inventoryDimNoteStyle);
-    }
-
-    string FormatPlayerMainJobs()
-    {
-        var learned = new System.Collections.Generic.List<string>();
-        for (int i = 0; i < ShowcaseTuning.MainJobCount; i++)
-        {
-            var job = (MainJob)i;
-            int level = guild.PlayerMainJobLevel(job);
-            if (level > 0)
-            {
-                var (_, cur, need) = GatheringRules.ProgressFromExperience(guild.PlayerMainJobExperience(job));
-                learned.Add(need > 0 ? $"{DisplayText.Of(job)} nivel {level} ({cur}/{need})" : $"{DisplayText.Of(job)} nivel {level} (máx.)");
-            }
-        }
-        return learned.Count > 0
-            ? "Oficios principales: " + string.Join(", ", learned)
-            : "Oficios principales: ninguno (conseguí un libro de principiante en el Mostrador)";
     }
 
     // One line on what each stat gives (docs/borradores/estadisticas.md); the arena's panel C lists the full effects.

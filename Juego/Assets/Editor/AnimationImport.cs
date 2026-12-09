@@ -8,7 +8,7 @@ using UnityEngine;
 sealed class AnimationImport : AssetPostprocessor
 {
     const string AnimacionesRoot = "Assets/Resources/Animaciones/";
-    const uint ImporterVersion = 6;
+    const uint ImporterVersion = 8;
     const float GetUpTurn = -172f; // degrees about the vertical
     static readonly string[] LocomotionLoopSuffixes = { "_Walk", "_WalkFem", "_Run", "_RunArms_Bow", "_RunArms_Heavy" };
 
@@ -45,6 +45,10 @@ sealed class AnimationImport : AssetPostprocessor
         return !string.IsNullOrEmpty(raw) && raw.IndexOf("_Dash", StringComparison.OrdinalIgnoreCase) >= 0;
     }
 
+    // Mixamo walks that travel (back, strafes): looped, their travel goes to root motion like a dash's.
+    static bool IsMixamoStep(string file) =>
+        file.StartsWith("MX_Walk", StringComparison.Ordinal) || file.StartsWith("MX_Strafe", StringComparison.Ordinal);
+
     public override uint GetVersion() => ImporterVersion;
 
     void OnPreprocessModel()
@@ -73,21 +77,22 @@ sealed class AnimationImport : AssetPostprocessor
         var clips = importer.defaultClipAnimations;
         if (clips == null || clips.Length == 0) return;
 
+        string file = System.IO.Path.GetFileNameWithoutExtension(assetPath);
+        bool step = IsMixamoStep(file);
         for (int i = 0; i < clips.Length; i++)
         {
             var clip = clips[i];
-            bool dash = IsDashTake(clip.takeName, clip.name);
-            clip.loopTime = !dash && IsLoopTake(clip.takeName, clip.name);
+            bool dash = step || IsDashTake(clip.takeName, clip.name);
+            clip.loopTime = step || (!dash && IsLoopTake(clip.takeName, clip.name));
             clip.lockRootRotation = true;
             clip.lockRootHeightY = true;
             // Dashes: the hips' XZ travel goes to root motion (centre of mass, the file's root stays still), so with
             // applyRootMotion off the body stays on the root, which the game moves.
             clip.lockRootPositionXZ = !dash;
-            clip.keepOriginalOrientation = true;
+            clip.keepOriginalOrientation = !step; // Mixamo takes face off the axis: the root follows the body's average heading
             clip.keepOriginalPositionY = true;
             clip.keepOriginalPositionXZ = !dash;
             // Mixamo names every take "mixamo.com": the file's name tells them apart.
-            string file = System.IO.Path.GetFileNameWithoutExtension(assetPath);
             if (file.StartsWith("MX_", StringComparison.Ordinal)) clip.name = file;
             // Turned so it starts lying the way the death take ends (head away from where the figure faced).
             if (file == "MX_GetUpBack") clip.rotationOffset = GetUpTurn;

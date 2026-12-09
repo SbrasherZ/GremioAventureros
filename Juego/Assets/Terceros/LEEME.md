@@ -80,6 +80,7 @@ Bajada con la aprobación del autor («Si, descargalo y veamos como queda») des
 | Fecha | Qué | Origen | Licencia | Dónde | Para qué |
 |---|---|---|---|---|---|
 | 2026-11-26 | Mixamo «Getting Up» (*Getting Up From Back*), FBX for Unity, sin personaje, 30 fps | https://www.mixamo.com | Términos de Mixamo (uso comercial libre sin regalías: https://helpx.adobe.com/au/creative-cloud/faq/mixamo-faq.html) | `Resources/Animaciones/MX_GetUpBack.fbx` (original: `Descargas/animaciones Mixamo/levantarse.fbx`); importación en `Editor/AnimationImport.cs` | Levantarse de compañeros y rivales humanos |
+| 2026-11-16 | Mixamo «Walking Backwards», «Left Strafe Walking», «Right Strafe Walking» (personaje Paladin J Nordstrom), bajadas por el autor | https://www.mixamo.com | Términos de Mixamo (ídem) | `Resources/Animaciones/MX_WalkBack.fbx`, `MX_StrafeLeft.fbx`, `MX_StrafeRight.fbx` (originales en `Descargas/Paladin J Nordstrom@...`); importación en `Editor/AnimationImport.cs` | Caminar atrás y de costado (2026-12-07) |
 
 
 Sin descargas nuevas (2026-11-27): `Resources/Personajes/ropa_interior/{punto,nylon}_detalle.png` salen del relieve 2k de «Jersey Melange» y «Cotton Jersey»; `{raso,lino}_detalle.png`, `lino_normal.jpg` y el `raso_normal.jpg` en 2k, de «Crepe Satin» y «Rough Linen» 2k (todos Poly Haven, CC0). Los arma `herramientas/ropa_interior_texturas.py`.
@@ -222,3 +223,13 @@ Elegido por el autor el 2026-11-30 (`docs/investigacion/criaturas_candidatas.md`
 | Fecha | Recurso | Origen | Licencia | Dónde está | Para qué |
 |---|---|---|---|---|---|
 | 2026-12-06 | «Goblin» de C. Anastasiadis (@bagatir): FBX original con malla de 20 300 triángulos, esqueleto de 37 huesos, 10 animaciones (reposo, caminar, correr, ataques a una mano, a dos y con dos armas, agacharse, salto, muerte) y texturas pintadas a mano | https://sketchfab.com/3d-models/goblin-be36443ae66e487aaca4f84c014bff5a | CC-BY 4.0 (crédito: «Goblin» by C. Anastasiadis, licensed under CC BY 4.0) | `herramientas/blender/descargas/goblin_bagatir/` | Forma, esqueleto y tomas del goblin (`Resources/Personajes/goblin.fbx`, `Resources/Animaciones/goblin/`); de las texturas, los mapas normales y los valores en gris (`Resources/Personajes/goblin/`). **Modificado** (lo pide CC-BY): huesos renombrados, pose T, 8 claves de forma nuevas, tomas rehorneadas a 30 fps, color pintado reemplazado por tinte y veta escaneada (`herramientas/blender/goblin_unity.py`, `goblin_texturas.py`). El build copia este archivo como `CREDITOS.md` |
+
+## ambientCG (segunda fuente fija de texturas, 2026-12-07)
+
+Pedido del autor: «Sí, sumala» (2026-12-07, tras `docs/investigacion/texturas_fuentes.md`). Licencia **CC0 1.0** (https://docs.ambientcg.com/license/): uso comercial libre, sin crédito obligatorio. Los baja `herramientas/descargar_ambientcg.py` en 2K JPG a `herramientas/blender/descargas/polyhaven/` (fuera de git) con el mismo formato de nombres que Poly Haven (`acg_<id>_albedo_2k.jpg`, `_nor_gl_2k.jpg`, `_rough_2k.jpg`, `_ao_2k.jpg`). Ninguna entró al juego todavía.
+
+| Fecha | Recurso | Origen | Licencia | Dónde está | Para qué |
+|---|---|---|---|---|---|
+| 2026-12-07 | ambientCG «Fabric019» (lana blanca tejida): color, rugosidad y normal OpenGL | https://ambientcg.com/view?id=Fabric019 | CC0 1.0 | `.../polyhaven/acg_fabric019_*_2k.jpg` (fuera de git) | Prueba del script; sin uso |
+| 2026-12-07 | ambientCG «Fabric036» (tela lisa de trama fina): color, rugosidad, normal OpenGL y oclusión | https://ambientcg.com/view?id=Fabric036 | CC0 1.0 | `.../polyhaven/acg_fabric036_*_2k.jpg` (fuera de git) | Comparación con el lino de la túnica de la Custodia |
+| 2026-12-07 | Poly Haven «Brown Leather» (Rob Tuytel): color, rugosidad, normal OpenGL y oclusión, 2k | https://polyhaven.com/a/brown_leather | CC0 | `herramientas/blender/descargas/edificios/brown_leather/` → `Resources/Terceros/Edificios/brown_leather/` (`pbr_edificios.py`) | Cuero de muebles: tapas de libros y el escritorio del Jefe (`Furniture.Hide`, «Cuero») |

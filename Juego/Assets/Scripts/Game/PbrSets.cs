@@ -68,6 +68,7 @@ public static class PbrSets
         { "SillaresMusgo", new Use("mossy_stone_wall", 2.5f) },
         { "CortezaPino", new Use("pine_bark", 1f) },
         { "Lona", new Use("hessian_230", 0.6f) }, // burlap canvas: tents, wagon cover, hides, sacks, cloth bundles
+        { "Cuero", new Use("brown_leather", 0.4f) }, // book covers, the Boss desk's leather (Poly Haven: 400 mm)
     };
 
     // Set id -> base, normal, mask; null when the set is not in Resources.
