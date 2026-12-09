@@ -22,9 +22,11 @@ public sealed partial class HeavyArmour
     // The model of a leather armour piece (the name under Resources/Armaduras without its sex), or null when it has none.
     public static string LeatherPiece(GearItem piece, bool woman)
     {
-        if (!woman || piece == null || piece.Kind != GearKind.Armour || piece.Weight != Armour.Leather) return null;
-        // shortcut: Epic and up wear the Rare set, and Common none, until their own models are in.
-        string set = piece.Rarity >= Rarity.Rare ? "zarza" : piece.Rarity == Rarity.Uncommon ? "halcon" : null;
+        if (piece == null || piece.Kind != GearKind.Armour || piece.Weight != Armour.Leather) return null;
+        if (piece.Rarity == Rarity.Common) return LeatherCommonPiece(piece, woman);
+        if (!woman) return null;
+        // shortcut: Epic and up wear the Rare set until their own models are in.
+        string set = piece.Rarity >= Rarity.Rare ? "zarza" : "halcon";
         string slot = piece.Slot switch
         {
             GearSlot.Head => LeatherHood,
@@ -34,7 +36,29 @@ public sealed partial class HeavyArmour
             GearSlot.Feet => LeatherBoots,
             _ => null,
         };
-        return set == null || slot == null ? null : slot + set;
+        return slot == null ? null : slot + set;
+    }
+
+    // The Common set "del Sendero" (cuero_ligero.py): hers by the item's seed, exported as cuero_<slot>_comun_s<k>
+    // (cuero_comun_exportar.py); his, the one man's set (cuero_jubon, cuero_brazales, cuero_pantalon, cuero_botas). No hood.
+    public const int LeatherCommonVariantCount = 8;
+    public static int LeatherCommonVariantOf(int seed) => ((seed % LeatherCommonVariantCount) + LeatherCommonVariantCount) % LeatherCommonVariantCount;
+
+    const float LeatherCommonSole = 0.010f; // m the Common boots' soles reach under the foot (cuero_ligero.py FOOT["sole"])
+    static bool IsLeatherCommon(string piece) => (piece.StartsWith("cuero_", StringComparison.Ordinal) && piece.Contains("_comun_s")) || piece == "cuero_jubon" || piece == "cuero_brazales" || piece == "cuero_pantalon" || piece == "cuero_botas";
+    static bool IsLeatherCommonBoots(string file) => file.StartsWith(LeatherBoots + "comun_s", StringComparison.Ordinal) || file == "cuero_botas_m";
+
+    static string LeatherCommonPiece(GearItem piece, bool woman)
+    {
+        string slot = piece.Slot switch
+        {
+            GearSlot.Chest => woman ? LeatherTop : "cuero_jubon",
+            GearSlot.Hands => woman ? LeatherGloves : "cuero_brazales",
+            GearSlot.Legs => woman ? LeatherLegs : "cuero_pantalon",
+            GearSlot.Feet => woman ? LeatherBoots : "cuero_botas",
+            _ => null,
+        };
+        return slot == null ? null : Imported(woman ? slot + "comun_s" + LeatherCommonVariantOf(piece.Seed) : slot, woman);
     }
 
     // ---------- Garments under a leather piece ----------
@@ -205,6 +229,7 @@ public sealed partial class HeavyArmour
         foreach (var piece in civil)
             if (IsCraneTop(piece)) covers.AddRange(new[] { CoverJacket, CoverJacketSides });
             else if (IsCraneLegs(piece)) covers.Add(CoverTrousers);
+            else if (IsLeatherCommon(piece)) continue; // the Common set's cuts bare skin on purpose (crop tops, shorts): nothing hidden
             else if (IsLeatherTop(piece)) covers.AddRange(new[] { CoverWaist, CoverChest });
             else if (IsLeatherLegs(piece)) covers.Add(CoverLegs);
             else if (piece.StartsWith(LeatherBoots, StringComparison.Ordinal)) covers.Add(CoverBoots);
@@ -212,6 +237,7 @@ public sealed partial class HeavyArmour
             else if (IsWarriorLegs(piece)) covers.Add(CoverWarriorLegs);
             else if (IsWarriorBoots(piece)) covers.Add(CoverWarriorBoots);
             else if (IsMageTop(piece)) covers.AddRange(MageChestCovers(piece));
+            else if (IsDress(piece)) covers.Add(CoverDressWaist);
             else if (IsMageBoots(piece)) covers.Add(CoverMageBoots);
             else if (IsWitchTop(piece)) covers.AddRange(WitchChestCovers(piece));
             else if (IsWitchLegs(piece)) covers.Add(CoverWitchLegs);

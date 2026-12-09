@@ -33,9 +33,15 @@ public sealed partial class HeavyArmour
 
     public static int MageVariantOf(int seed) => ((seed % MageVariantCount) + MageVariantCount) % MageVariantCount;
 
+    // The Uncommon: the sorceress dress (vestido_maga.py, vestido_exportar.py: vestido_maga_s0..s7_f, the base's colours baked),
+    // on Cloth as the tunic; the Common boots under it.
+    public const string DressPrefix = "vestido_maga_s";
+    public const int DressVariantCount = 8;
+    public static bool IsDress(string piece) => !string.IsNullOrEmpty(piece) && piece.StartsWith(DressPrefix, StringComparison.Ordinal);
+    static readonly Vector4 CoverDressWaist = new Vector4(0.950f, 1.100f, 0f, 0.20f); // under the bodice and its band at any neckline (V bottom 1.10)
+
     // The meshes of a cloth piece on a woman wearing the Common mage set (names under Resources/Armaduras without _f),
     // or empty when none applies. The woman brawler's Crane cloth set keeps priority where it applies; Rare and up wear the Witch set.
-    // shortcut: Uncommon wears this Common model until its own exists.
     public static string[] MagePieces(GearItem piece, bool woman, AdventurerClass? cls)
     {
         if (!woman || piece == null || piece.Kind != GearKind.Armour || piece.Weight != Armour.Cloth || piece.Rarity >= Rarity.Rare)
@@ -44,7 +50,7 @@ public sealed partial class HeavyArmour
         if (ArcherPieces(piece, woman, cls).Length > 0) return Array.Empty<string>();
         return piece.Slot switch
         {
-            GearSlot.Chest => new[] { MageTopPrefix + MageVariantOf(piece.Seed) },
+            GearSlot.Chest => new[] { (piece.Rarity == Rarity.Uncommon ? Imported(DressPrefix + ((piece.Seed % DressVariantCount) + DressVariantCount) % DressVariantCount, true) : null) ?? MageTopPrefix + MageVariantOf(piece.Seed) },
             GearSlot.Feet => new[] { MageBoots },
             _ => Array.Empty<string>(),
         };
