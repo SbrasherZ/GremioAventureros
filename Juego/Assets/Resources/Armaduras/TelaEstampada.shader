@@ -30,6 +30,7 @@ Shader "Gremio/ClothPrint"
         _PrintMask("Print mask", 2D) = "black" {}
         _PrintColor("Print thread colour (alpha: strength)", Color) = (0,0,0,0)
         _PrintRep("Print tiles per metre", Float) = 4.0
+        _PrintStrength("Print strength", Range(0, 1)) = 1.0
     }
 
     SubShader
@@ -75,14 +76,14 @@ Shader "Gremio/ClothPrint"
             #undef InitializeStandardLitSurfaceData
             TEXTURE2D(_PrintMask); SAMPLER(sampler_PrintMask);
             half4 _PrintColor; // per renderer (MaterialPropertyBlock): outside UnityPerMaterial
-            float _PrintRep;
+            float _PrintRep, _PrintStrength;
             static const half ThreadSmoothness = 0.59h, ThreadMetallic = 0.35h; // gold-thread sheen (the probe's _ms 150 and 90)
 
             inline void InitializeStandardLitSurfaceData(float2 uv, out SurfaceData outSurfaceData)
             {
                 InitializeLitSurfaceUnprinted(uv, outSurfaceData);
                 float2 metres = uv / max(_BaseMap_ST.xy, 1e-4);   // uv arrives scaled by the weave's tiling
-                half m = SAMPLE_TEXTURE2D(_PrintMask, sampler_PrintMask, metres * _PrintRep).r * _PrintColor.a;
+                half m = SAMPLE_TEXTURE2D(_PrintMask, sampler_PrintMask, metres * _PrintRep).r * _PrintColor.a * _PrintStrength;
                 half weave = 0.8h + 0.4h * saturate(dot(outSurfaceData.albedo, half3(0.2126h, 0.7152h, 0.0722h)) * 3.0h); // the weave still shows under the thread
                 outSurfaceData.albedo = lerp(outSurfaceData.albedo, _PrintColor.rgb * weave, m);
                 outSurfaceData.smoothness = lerp(outSurfaceData.smoothness, ThreadSmoothness, m);

@@ -66,6 +66,7 @@ public class ArcherUncommonSetTests : GuildSceneFixture
     static string[] Worn(AdventurerFigure f) => f.Armour == null ? Array.Empty<string>() : f.Armour.Renderers.Where(r => r).Select(r => r.name).ToArray();
     static bool AnyArcher(AdventurerFigure f) => Worn(f).Any(HeavyArmour.IsArcher);
     static bool AnyUncommon(AdventurerFigure f) => Worn(f).Any(HeavyArmour.IsArcherUncommon);
+    static bool AnyRare(AdventurerFigure f) => Worn(f).Any(HeavyArmour.IsArcherRare);
     static bool AnyMage(AdventurerFigure f) => Worn(f).Any(HeavyArmour.IsMage);
     static bool AnyWitch(AdventurerFigure f) => Worn(f).Any(HeavyArmour.IsWitch);
     static bool HasTunic(AdventurerFigure f) => Worn(f).Any(n => n.StartsWith(HeavyArmour.RobePiece, StringComparison.Ordinal));
@@ -134,7 +135,21 @@ public class ArcherUncommonSetTests : GuildSceneFixture
         Assert.Greater(TrisOf(legsSmr), 0, "legs tris");
         Assert.Greater(TrisOf(bootsSmr), 0, "boots tris");
 
-        Assert.AreEqual(0, all.Armour.GetComponentsInChildren<Cloth>(true).Length, "no Unity Cloth component in the Uncommon archer set");
+        // What hangs free (libre > 0) is on a Unity Cloth, the rest is not (behaviour changed 2026-12-09: the set had none).
+        // s0 legs = two-layer skirt + sash (hangs); k = 2 (seed 26) chest = off_crop, no cape, no scarf (nothing hangs).
+        Assert.IsNotNull(legsSmr.GetComponent<Cloth>(), "s0 two-layer skirt hangs on a Cloth");
+        Assert.IsNull(bracersSmr.GetComponent<Cloth>(), "bracers hang nothing");
+        Assert.IsNull(bootsSmr.GetComponent<Cloth>(), "boots hang nothing");
+        var noCape = Dress(Wearer(Rarity.Uncommon, seed: 2, slots: GearSlot.Chest));
+        yield return null;
+        Assert.IsNull(noCape.Armour.Renderers.First(r => HeavyArmour.IsArcherUncommonTop(r.name)).GetComponent<Cloth>(), "off_crop chest without cape or scarf has no Cloth");
+        Object.Destroy(noCape.gameObject);
+        yield return null;
+        var veil = Dress(Wearer(Rarity.Uncommon, seed: 5, slots: GearSlot.Chest));
+        yield return null;
+        Assert.IsNotNull(veil.Armour.Renderers.First(r => HeavyArmour.IsArcherUncommonTop(r.name)).GetComponent<Cloth>(), "veil chest (k = 5) hangs on a Cloth");
+        Object.Destroy(veil.gameObject);
+        yield return null;
 
         // Boots stand on the floor; halter (s0) leaves upper chest/back uncovered while covering shorts, forearms and boots.
         AssertBootsStandOnFloor(all, "Uncommon full s0");
@@ -182,7 +197,7 @@ public class ArcherUncommonSetTests : GuildSceneFixture
         {
             var one = Dress(Wearer(Rarity.Uncommon, slots: slot));
             yield return null;
-            CollectionAssert.AreEquivalent(expected, Worn(one).Where(HeavyArmour.IsArcher), $"slot {slot}");
+            CollectionAssert.AreEquivalent(expected, Worn(one).Where(n => HeavyArmour.IsArcher(n) && !n.EndsWith("_fijo", StringComparison.Ordinal)), $"slot {slot}"); // _fijo: the fitted half Cloth splits off
             Assert.IsFalse(AnyMage(one), $"slot {slot} never adds maga_comun on Marksman Uncommon cloth");
             Assert.IsFalse(AnyWitch(one), $"slot {slot} never adds bruja on Uncommon cloth");
             Assert.IsFalse(HasTunic(one), $"slot {slot} never adds tunica_maga on a woman");
@@ -223,7 +238,7 @@ public class ArcherUncommonSetTests : GuildSceneFixture
     [UnityTest]
     public IEnumerator RarityGateAllEightSeedsTransparentGauzeAndPalettesWork()
     {
-        // Common keeps Common arquera_*, Uncommon gets arquera_poco_*, Rare+ wears bruja_.
+        // Common keeps Common arquera_*, Uncommon gets arquera_poco_*, Rare gets arquera_rara_*, Epic+ wears bruja_.
         foreach (Rarity r in Enum.GetValues(typeof(Rarity)))
         {
             var f = Dress(Wearer(r, seed: 0));
@@ -231,11 +246,11 @@ public class ArcherUncommonSetTests : GuildSceneFixture
             yield return null;
             bool expectCommon = r == Rarity.Common;
             bool expectUncommon = r == Rarity.Uncommon;
-            bool expectWitch = r >= Rarity.Rare;
-            Assert.AreEqual(expectCommon, AnyArcher(f) && !AnyUncommon(f), $"figure Marksman {r} Common");
+            bool expectWitch = r > Rarity.Rare;
+            Assert.AreEqual(expectCommon, AnyArcher(f) && !AnyUncommon(f) && !AnyRare(f), $"figure Marksman {r} Common");
             Assert.AreEqual(expectUncommon, AnyUncommon(f), $"figure Marksman {r} Uncommon");
             Assert.AreEqual(expectWitch, AnyWitch(f), $"figure Marksman {r} Witch");
-            Assert.AreEqual(expectCommon, AnyArcher(boss) && !AnyUncommon(boss), $"boss Marksman {r} Common");
+            Assert.AreEqual(expectCommon, AnyArcher(boss) && !AnyUncommon(boss) && !AnyRare(boss), $"boss Marksman {r} Common");
             Assert.AreEqual(expectUncommon, AnyUncommon(boss), $"boss Marksman {r} Uncommon");
             Assert.AreEqual(expectWitch, AnyWitch(boss), $"boss Marksman {r} Witch");
             Assert.IsFalse(AnyMage(f), $"figure {r} never wears maga_comun");

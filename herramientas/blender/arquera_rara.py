@@ -118,7 +118,7 @@ WRAP_GROW_W = 0.010                            # extra V half-width at bust 100
 WRAP_TIP_R = 0.008                             # rounded V apex radius
 WRAP_BAND_W = 0.013                            # width of diagonal wrap cross bands
 
-TRIM_W = 0.0105                                # silver-leaf embroidered trim width along edges
+TRIM_W = 0.0150                                # silver-leaf embroidered trim width along edges (wide enough to read the leaf row)
 TRIM_T = 0.0018                                # trim proud thickness over silk
 RAY_FRONT_Y = ap.RAY_FRONT_Y
 RAY_FRONT_LEN = ap.RAY_FRONT_LEN
@@ -126,19 +126,38 @@ CHEST_BRIDGE_OUT_MARGIN = ap.CHEST_BRIDGE_OUT_MARGIN
 CHEST_BRIDGE_Y_SPAN = ap.CHEST_BRIDGE_Y_SPAN
 
 # Left-shoulder 3-row leaf-scale pauldron (ESCAMAS)
-PAULDRON_BASE_EASE = 0.0072                    # clearance over dressed shoulder / cape
+PAULDRON_BASE_EASE = 0.0030                    # clearance over dressed shoulder / cape (kept under 4 mm: sits ON the shoulder)
 PAULDRON_CAPE_ADD = 0.0020                     # extra clearance when worn over long_open cape
-PAULDRON_SCALE_THICK = 0.0028                  # solid scale thickness
-PAULDRON_SCALE_FLARE = 0.0052                  # outward radial flare toward scale tip
-PAULDRON_SCALE_CURV = 0.062                    # concave wrap radius hugging shoulder curvature
-PAULDRON_STEP_SAME_ROW = 0.0026                # odd/even radial step within row preventing intersection
+PAULDRON_SCALE_THICK = 0.0018                  # solid scale thickness
+PAULDRON_SCALE_FLARE = 0.0014                  # outward radial flare toward scale tip
+PAULDRON_SCALE_CURV = 0.055                    # wrap radius ~ shoulder radius: scales hug the cap (0.110 left edges standing off)
+PAULDRON_STEP_SAME_ROW = 0.0009                # odd/even radial step within row preventing intersection
 PAULDRON_ROWS = (
-    # (theta_rad, psi_tuple, scale_len, scale_half_w, row_ease, shoulder_weight)
-    (-0.18, (-0.68, -0.23, 0.23, 0.68), 0.056, 0.021, 0.0110, 1.0),
-    (0.28, (-0.84, -0.42, 0.0, 0.42, 0.84), 0.052, 0.020, 0.0062, 0.0),
-    (0.72, (-0.66, -0.22, 0.22, 0.66), 0.048, 0.019, 0.0014, 0.0),
+    # (theta_rad from outward axis toward the arm's down axis (negative = over the top of the shoulder),
+    #  max |psi| around the arm, scale_len, scale_half_w, row_ease (upper row rides higher: roof tiles),
+    #  Shoulder bone share of the weights, rest goes to UpperArm)
+    (-0.85, 1.85, 0.048, 0.019, 0.0064, 1.0),
+    (-0.32, 1.85, 0.048, 0.019, 0.0048, 0.7),
+    (0.20, 1.85, 0.048, 0.019, 0.0032, 0.3),
+    (0.70, 1.85, 0.048, 0.019, 0.0, 0.0),
 )
-PAULDRON_CLEAR = 0.0060                        # minimum clearance over shoulder/arm skin
+PAULDRON_COL_ARC = 0.0250                      # nominal arc between scale centres in a row (brick-staggered half a step per row)
+PAULDRON_R_NOM = 0.060                         # nominal cap radius used to turn the arc into an angle
+PAULDRON_GUIDE_PSI = 2.0                       # guide surface half-span in psi
+PAULDRON_GUIDE_N = 41                          # guide samples across psi
+PAULDRON_LONG_K = 1.0                          # lengthwise bend of a scale (1 = follows a sphere of the cap radius, fades down the arm)
+PAULDRON_CURV_MUL = 1.7                        # across-curvature radius = ring radius x this (flatter scales, less tube-like)
+PAULDRON_STRAP_GAP = 0.004                     # strap ring sits this far below the lowest row's tips
+PAULDRON_ARM_W = 0.5                           # skin triangles with mean UpperArm+Shoulder weight above this form the arm guide BVH
+PAULDRON_LAYER_MAX = 0.012                     # a cloth hit up to this much beyond the arm skin counts as a layer on the arm
+PAULDRON_EDGE_PSI = 0.10                       # scales stop this far inside the valid psi range
+PAULDRON_RIB_H = 0.0005                        # midrib height above the blade (subtle)
+PAULDRON_TIP_EXP = 0.75                        # outline tip exponent (<1 = rounder, softer tip)
+PAULDRON_CLEAR = 0.0030                        # minimum clearance over shoulder/arm skin
+PAULDRON_STRAP_S = 0.065                       # strap ring distance below the shoulder joint along the upper arm
+PAULDRON_STRAP_R = 0.0024                      # strap tube radius (leather)
+PAULDRON_STRAP_N = 16                          # points around the strap ring
+PAULDRON_STRAP_FALLBACK_R = 0.040              # arm radius used if a strap ray misses the skin
 
 # Capes (half_hood + large leaf brooch on right chest, and long_open to ankles)
 CAPE_AXIS = ac.CAPE_AXIS
@@ -214,7 +233,8 @@ SHORTS_OUT = ac.SHORTS_OUT
 SHORTS_EASE = ac.SHORTS_EASE
 
 SKIRT_TOP = ac.SKIRT_TOP
-HANG_MAP_BOT = 0.10                            # hang_map floor bound reaching ankle skirts
+HANG_MAP_BOT = 0.30                            # must equal ac.hang's fixed cj.sheet bottom (shapes must match)
+# shortcut: below 0.30 m the ankle skirt is not checked against the calves by hang_map; pass S["bottom"] through ac.hang when arquera_comun is free to edit
 
 # Two-layer petal skirt (base: open at front sides +-0.48..0.95 rad to show thighs)
 PETAL_UNDER_BACK_SPAN = (2.28, 2.0 * math.pi - 2.28)
@@ -237,10 +257,14 @@ SLIT_LONG_HALF_B = 1.12                        # back panel half-angle
 
 # Front and back petal tabards
 TABARD_TOP_Z = 0.968
-TABARD_FRONT_Z = (0.565, 0.470)                # (side arch Z, petal tip Z)
-TABARD_BACK_Z = (0.540, 0.440)
-TABARD_HALF_ANG = 0.36
-TABARD_EASE = (0.0085, 0.0165)
+TABARD_FRONT_Z = (0.745, 0.665)                # (side arch Z, petal tip Z): mid-thigh
+TABARD_BACK_Z = (0.725, 0.645)
+TABARD_HALF_ANG = 0.78                         # each tabard spans +-0.78 rad round the hips (~26 cm of cloth in front)
+TABARD_PANELS = 3                              # overlapping petal panels per tabard
+TABARD_OVERLAP = 0.12                          # rad of overlap between neighbouring panels
+TABARD_SIDE_RISE = 0.030                       # outer panels' hems sit this much higher than the centre one
+TABARD_EASE = (0.0085, 0.0165)                 # outer panels; the centre panel rides over them
+TABARD_CENTRE_ADD = 0.0042                     # extra ease of the centre panel (overlaps its neighbours)
 
 # Silk sash + buckle-free silver-leaf knot
 SASH_Z = 0.962
@@ -323,9 +347,11 @@ PALS = (
 )
 
 SHORTS_COL = _hex_srgb("#1c241f")
-BRASS_SCALE_COL = _hex_srgb("#556d3d")
-BRASS_SCALE_EDGE = _hex_srgb("#9e9452")
-SILK_SHEEN = 0.28
+BRASS_SCALE_COL = _hex_srgb("#a8873a")     # bright antique brass: green patina read as moss/foliage
+BRASS_SCALE_EDGE = _hex_srgb("#e3cb7c")
+ESCAMAS_MOTTLE = 0.16                      # brass tone spread from the plate noise (was 0.45: mottled, crumpled)
+ESCAMAS_NOR = 0.25                         # scale normal strength (was 1.4)
+SILK_SHEEN = 0.45
 SILK_UV_V_METAL = 0.11                         # v coordinate inside plata_maps pure metallic piping band
 
 BASE_CHEST = dict(top="corset", pauldron=True, cape="half_hood", collar="none")
@@ -467,10 +493,48 @@ PLAIN = {
 _MAT_CFG = [None]
 GREY = (0.50, 0.50, 0.50)
 
+SILK_NOR_STRENGTH = 0.22                       # low normal strength: smooth silk, folds come from geometry
+SILK_CAPE_NOR_MUL = 1.2                        # capes a touch more textured than the rest
+SILK_ROUGH = (0.38, 0.50)                      # satin, not latex: 0.20-0.30 read as wet vinyl
+SILK_GRAIN = 1.0                               # scan contrast carried into the albedo (was 2.4)
+SILK_WEAVE_PX = 8                              # fine weave period in pixels of the 2K normal map
+SILK_WEAVE_SLOPE = 0.30                        # weave normal tilt (x, y) before normalising
+SILK_NOR_FILE = "arquera_rara_seda_tejido_nor.png"
 SILK_CFG = dict(
     at.DECOR_BORDE, emit=0.0, src="crepe_satin", alb=False,
-    rep=4.2, nor=0.95, mix=0.28, grain=2.4, rough=(0.24, 0.48),
+    rep=4.2, nor=SILK_NOR_STRENGTH, mix=0.28, grain=SILK_GRAIN, rough=SILK_ROUGH,
 )
+
+PLATA_MAP_TAG = "_hojas"                       # cache-busting tag for the silver embroidery maps
+PLATA_LEAF_N = 8                               # leaves per 0.24 m tile: one every 3 cm
+PLATA_LEAF_L = 0.017                           # flat silver leaf length along the band (1.7 cm)
+PLATA_LEAF_HW = 0.0036                         # leaf half-width
+PLATA_LEAF_Y = 0.58                            # leaf row height as a fraction of the 2.4 cm band (inside the piping)
+
+
+def silk_weave_nor():
+    """2K tiling fine plain-weave normal map (shared by every silk material); returns its path."""
+    path = os.path.join(pp.MAPS, SILK_NOR_FILE)
+    if os.path.exists(path):
+        return path
+    os.makedirs(pp.MAPS, exist_ok=True)
+    n = 2048
+    a = 2.0 * math.pi * np.arange(n) / SILK_WEAVE_PX
+    nx = np.broadcast_to(-SILK_WEAVE_SLOPE * np.sin(a)[None, :], (n, n))    # warp threads (columns)
+    ny = np.broadcast_to(-SILK_WEAVE_SLOPE * np.sin(a)[:, None], (n, n))    # weft threads (rows)
+    nrm = np.dstack([nx, ny, np.ones((n, n))])
+    nrm = nrm / np.linalg.norm(nrm, axis=2, keepdims=True)
+    pp._save(np.dstack([0.5 * nrm + 0.5, np.ones((n, n))]), (n, n), path, False)
+    return path
+
+
+def silk_mat(name, cfg, sheen):
+    """Silk material: scan base and roughness maps, but the fine weave normal instead of the coarse scan one."""
+    m = bpy.data.materials.get(name)
+    if m:
+        return m
+    maps = dict(pp.unity_maps(name, cfg), nor=silk_weave_nor())
+    return pp.pbr_mat(name, dict(cfg, maps=maps), sheen=sheen)
 
 
 def plata_maps(name, silk_under, col_main, col_hi):
@@ -495,33 +559,19 @@ def plata_maps(name, silk_under, col_main, col_hi):
         x0 = k * step + 0.0025
         cv.leaf([(x0, H - 0.0024), (x0 + step * 0.52, H - 0.0024)], lambda t: 0.00050, c_main, wrap=W)
 
-    # Flowing central silver stem
-    xs = np.linspace(0.0, W, 97)
-    yc_base = 0.56 * H
-    pts_stem = [(float(x), yc_base + 0.0032 * math.sin(2.0 * math.pi * x / (0.5 * W))) for x in xs]
-    for a, b in zip(pts_stem, pts_stem[1:]):
-        cv.leaf([a, b], lambda t: 0.00065, c_main, wrap=W)
-
-    # Repeating elven silver-leaf motifs along the stem
-    for k in range(8):
-        x = (k + 0.5) * W / 8.0
-        yc = yc_base + 0.0032 * math.sin(2.0 * math.pi * x / (0.5 * W))
-        sg = 1.0 if k % 2 == 0 else -1.0
-        dx, dy = 0.0092, sg * 0.0056
+    # Thin silver stem just inside the piping, with a row of flat silver leaves along it
+    yc = PLATA_LEAF_Y * H
+    cv.leaf([(0.0, yc), (W, yc)], lambda t: 0.00045, c_main, wrap=W)
+    for k in range(PLATA_LEAF_N):
+        x0 = (k + 0.5) * W / PLATA_LEAF_N - 0.5 * PLATA_LEAF_L
         cv.leaf(
-            [(x - dx * 0.25, yc + sg * 0.0010), (x + dx * 0.90, yc + dy)],
-            lambda t: 0.0021 * math.sin(math.pi * min(1.0, 0.10 + 0.90 * t)) + 0.00018,
+            [(x0, yc), (x0 + PLATA_LEAF_L, yc)],
+            lambda t: PLATA_LEAF_HW * math.sin(math.pi * min(1.0, 0.10 + 0.90 * t)) ** 0.85 + 0.00018,
             c_hi, wrap=W,
         )
-        cv.leaf(
-            [(x - dx * 0.10, yc + sg * 0.0008), (x + dx * 0.48, yc + dy * 0.65)],
-            lambda t: 0.00050, c_main, wrap=W,
-        )
-        # Counter-bud on opposite side of stem
-        cv.leaf(
-            [(x + dx * 0.55, yc - sg * 0.0009), (x + dx * 1.15, yc - dy * 0.55)],
-            lambda t: 0.0011 * math.sin(math.pi * t) + 0.00012,
-            c_main, wrap=W,
+        cv.leaf(                                                           # leaf midrib
+            [(x0 + 0.14 * PLATA_LEAF_L, yc), (x0 + 0.86 * PLATA_LEAF_L, yc)],
+            lambda t: 0.00035, c_main, wrap=W,
         )
 
     # Give metallic thread glint on piping & embroidered leaves
@@ -551,7 +601,7 @@ def escamas_maps(name, col=BRASS_SCALE_COL, edge_col=BRASS_SCALE_EDGE):
     A = np.array([comun.srgb_to_linear(c) for c in col], np.float32)
     E = np.array([comun.srgb_to_linear(c) for c in edge_col], np.float32)
     patina = np.clip(0.5 + (r_tex - r_tex.mean()) * 2.8 + 0.08 * (vein - 0.5), 0.0, 1.0)
-    lin = np.clip(A[None, None, :] * (0.72 + 0.45 * (1.0 - r_tex[..., None])) + 0.28 * (1.0 - patina[..., None]) * (E[None, None, :] - A[None, None, :]), 0.0, 1.0)
+    lin = np.clip(A[None, None, :] * (0.86 + ESCAMAS_MOTTLE * (1.0 - r_tex[..., None])) + 0.28 * (1.0 - patina[..., None]) * (E[None, None, :] - A[None, None, :]), 0.0, 1.0)
     srgb = np.where(lin <= 0.0031308, lin * 12.92, 1.055 * np.maximum(lin, 1e-6) ** (1.0 / 2.4) - 0.055)
     pp._save(np.dstack([srgb, np.ones((n, n))]), (n, n), out["base"], True)
 
@@ -576,24 +626,23 @@ def mats(_set=None):
     ac_m = ac.mats()
 
     s_cfg = dict(SILK_CFG, mix=pal.get("trim_mix", SILK_CFG["mix"]))
-    c_cfg = dict(s_cfg, rep=3.8, nor=1.05)
+    c_cfg = dict(s_cfg, rep=3.8, nor=SILK_NOR_STRENGTH * SILK_CAPE_NOR_MUL)
 
-    silk = pp.pbr_mat(PLAIN[SILK] + ptag, dict(s_cfg, col=pal["cloth"]), sheen=SILK_SHEEN)
-    silk2 = pp.pbr_mat(PLAIN[SILK2] + ptag, dict(s_cfg, col=pal["cloth_d"]), sheen=SILK_SHEEN)
-    cape = pp.pbr_mat(PLAIN[CAPE] + ptag, dict(c_cfg, col=pal["cape"]), sheen=SILK_SHEEN)
-    cape2 = pp.pbr_mat(PLAIN[CAPE2] + ptag, dict(c_cfg, col=pal["cape_d"]), sheen=SILK_SHEEN)
-    shorts = pp.pbr_mat(PLAIN[SHORTS], dict(s_cfg, col=SHORTS_COL), sheen=SILK_SHEEN * 0.7)
-    sash = pp.pbr_mat(PLAIN[SASH] + ptag, dict(s_cfg, rep=4.6, col=pal["sash"]), sheen=SILK_SHEEN * 1.15)
-    for m in (silk, silk2, cape, cape2, shorts, sash):
-        adornos.wrinkle(m)
+    silk = silk_mat(PLAIN[SILK] + ptag, dict(s_cfg, col=pal["cloth"]), SILK_SHEEN)
+    silk2 = silk_mat(PLAIN[SILK2] + ptag, dict(s_cfg, col=pal["cloth_d"]), SILK_SHEEN)
+    cape = silk_mat(PLAIN[CAPE] + ptag, dict(c_cfg, col=pal["cape"]), SILK_SHEEN)
+    cape2 = silk_mat(PLAIN[CAPE2] + ptag, dict(c_cfg, col=pal["cape_d"]), SILK_SHEEN)
+    shorts = silk_mat(PLAIN[SHORTS], dict(s_cfg, col=SHORTS_COL), SILK_SHEEN * 0.7)
+    sash = silk_mat(PLAIN[SASH] + ptag, dict(s_cfg, rep=4.6, col=pal["sash"]), SILK_SHEEN * 1.15)
+    # no adornos.wrinkle on silk: it writes its crinkles into the shared weave map file and stacks every run (read as pebbled leather)
 
     plata = pp.pbr_mat(PLAIN[PLATA] + ptag, dict(
-        maps=plata_maps(PLAIN[PLATA] + ptag, silk2, pal["trim"], pal["trim_hi"]),
+        maps=plata_maps(PLAIN[PLATA] + ptag + PLATA_MAP_TAG, silk2, pal["trim"], pal["trim_hi"]),
         rep=1.0, nor=1.5, metal=0.0, emit=0.0, col=pal["trim"],
     ), sheen=SILK_SHEEN)
     escamas = pp.pbr_mat(PLAIN[ESCAMAS], dict(
         maps=escamas_maps(PLAIN[ESCAMAS]),
-        rep=4.0, nor=1.4, metal=0.78, emit=0.04, col=BRASS_SCALE_COL,
+        rep=4.0, nor=ESCAMAS_NOR, metal=0.50, emit=0.12, col=BRASS_SCALE_COL,
     ))
 
     return [
@@ -929,16 +978,25 @@ def wrap_cross_bands(C, bodice):
     return pad.bind()
 
 
-def _curved_leaf_scale(mat, length, half_w, thick=PAULDRON_SCALE_THICK, flare=PAULDRON_SCALE_FLARE, curv_r=PAULDRON_SCALE_CURV):
-    """Sculpted beveled leaf-shaped brass scale curving gently to hug the shoulder (tip along +Y)."""
-    out = ac.leaf_outline(length, half_w, 10)
-    vein = ac.leaf_outline(length * 0.76, half_w * 0.16, 6) + np.array((0.0, length * 0.04))
+def _scale_outline(length, half_w, n=10):
+    """Closed round-tipped almond contour along Y (-length/2 .. +length/2), tip at +Y."""
+    def side(u):
+        return half_w * math.sin(math.pi * u ** PAULDRON_TIP_EXP) ** 0.7
+    pts = [(side(i / n), (i / n - 0.5) * length) for i in range(n + 1)]
+    pts += [(-side(i / n), (i / n - 0.5) * length) for i in range(n - 1, 0, -1)]
+    return np.array(pts)
+
+
+def _curved_leaf_scale(mat, length, half_w, thick=PAULDRON_SCALE_THICK, flare=PAULDRON_SCALE_FLARE, curv_r=PAULDRON_SCALE_CURV, long_k=0.0):
+    """Beveled almond brass scale, bent across (curv_r) and along (long_k = 1/radius) to lie flush on the cap (tip along +Y)."""
+    out = _scale_outline(length, half_w)
+    vein = _scale_outline(length * 0.76, half_w * 0.16, 6) + np.array((0.0, length * 0.04))
     y_shift = 0.10 * length
     out = out + np.array((0.0, y_shift))
     vein = vein + np.array((0.0, y_shift))
     u_y = np.clip((out[:, 1] + 0.40 * length) / max(length, 1e-4), 0.0, 1.0)
-    z_curve = flare * (u_y ** 1.2) - 0.5 * (out[:, 0] ** 2) / curv_r
-    z_vein = flare * (np.clip((vein[:, 1] + 0.40 * length) / max(length, 1e-4), 0.0, 1.0) ** 1.2)
+    z_curve = flare * (u_y ** 1.2) - 0.5 * (out[:, 0] ** 2) / curv_r - 0.5 * long_k * out[:, 1] ** 2
+    z_vein = flare * (np.clip((vein[:, 1] + 0.40 * length) / max(length, 1e-4), 0.0, 1.0) ** 1.2) - 0.5 * long_k * vein[:, 1] ** 2
 
     # Build 3D lofted leaf blade + raised midrib
     n_o = len(out)
@@ -956,7 +1014,7 @@ def _curved_leaf_scale(mat, length, half_w, thick=PAULDRON_SCALE_THICK, flare=PA
 
     V_r = np.vstack([
         np.column_stack([vein, z_vein + thick * 0.72]),
-        np.column_stack([vein * 0.60, z_vein + thick + 0.0014]),
+        np.column_stack([vein * 0.60, z_vein + thick + PAULDRON_RIB_H]),
     ])
     F_r = [(i, (i + 1) % n_v, n_v + (i + 1) % n_v, n_v + i) for i in range(n_v)]
     F_r += [tuple(range(n_v))[::-1], tuple(range(n_v, 2 * n_v))]
@@ -1337,6 +1395,9 @@ def leaf_scale_pauldron(car, skin, C, body, rig, bodice, cape_posed=None, has_lo
             if len(q) == 4:
                 polys.append((o2 + q[0], o2 + q[2], o2 + q[3]))
     bvh_p = BVHTree.FromPolygons([tuple(p) for p in np.vstack(pts)], polys)
+    w_arm = skin.Wb[:, [skin.groups.index('LeftUpperArm'), skin.groups.index('LeftShoulder')]].sum(1)   # per-vertex arm weight
+    arm_polys = [tuple(t) for t in skin.T if w_arm[t].mean() > PAULDRON_ARM_W and not low_skin[t].any()]
+    bvh_arm = BVHTree.FromPolygons([tuple(p) for p in P_down], arm_polys)       # arm/shoulder skin only: rays never land on the chest
 
     w_ua = ac.group_w(skin, LeftUpperArm=1.0)
     w_sh = ac.group_w(skin, LeftShoulder=1.0)
@@ -1347,35 +1408,104 @@ def leaf_scale_pauldron(car, skin, C, body, rig, bodice, cape_posed=None, has_lo
     e_out = unit(np.cross(e_front, e_down))
 
     base_ease = PAULDRON_BASE_EASE + (PAULDRON_CAPE_ADD if has_long_cape else 0.0)
-    for r_idx, (th, psis, s_len, s_w, row_ease, sh_share) in enumerate(PAULDRON_ROWS):
-        W_row = w_sh if sh_share > 0.5 else w_ua
-        for k, psi in enumerate(psis):
-            d_rad = unit(math.cos(th) * (math.cos(psi) * e_out + math.sin(psi) * e_front) + math.sin(th) * e_down)
-            t_down = unit(-math.sin(th) * (math.cos(psi) * e_out + math.sin(psi) * e_front) + math.cos(th) * e_down)
-            side_x = unit(np.cross(t_down, d_rad))
+    def d_at(th, psi):
+        lat = math.cos(psi) * e_out + math.sin(psi) * e_front
+        return unit(math.cos(th) * lat + math.sin(th) * e_down)
 
-            # Sample center and outer perimeter to guarantee scale clears underlying cloth & skin
-            r_need = 0.044
-            for off_vec in (
-                np.zeros(3),
-                t_down * (s_len * 0.45),
-                -t_down * (s_len * 0.28),
-                side_x * (s_w * 0.72),
-                -side_x * (s_w * 0.72),
-            ):
+    # Guide cap: per row a dense psi curve of the surface radius (upper envelope of ray hits, then smoothed)
+    psi_g = np.linspace(-PAULDRON_GUIDE_PSI, PAULDRON_GUIDE_PSI, PAULDRON_GUIDE_N)
+    G = []
+    lims = []                                                                 # per-row valid psi range (rays that stay on the arm)
+    for th, _, s_len, s_w, _, _ in PAULDRON_ROWS:
+        raw = []
+        for psi in psi_g:
+            d_rad = d_at(th, psi)
+            t_down = unit(np.cross(unit(np.cross(d_rad, e_down)), d_rad))
+            side_x = unit(np.cross(t_down, d_rad))
+            r_arm, r_full = None, 0.0
+            for off_vec in (np.zeros(3), t_down * (s_len * 0.45), -t_down * (s_len * 0.28), side_x * (s_w * 0.72), -side_x * (s_w * 0.72)):
                 d_s = unit(d_rad * 0.10 + off_vec)
+                hit = bvh_arm.ray_cast(Vector(U_down + d_s * 0.24), Vector(-d_s), 0.24)
+                if hit[0] is not None:
+                    r_arm = max(r_arm or 0.0, float((np.array(hit[0]) - U_down) @ d_rad))
                 hit = bvh_p.ray_cast(Vector(U_down + d_s * 0.24), Vector(-d_s), 0.24)
                 if hit[0] is not None:
-                    r_need = max(r_need, float((np.array(hit[0]) - U_down) @ d_rad))
+                    r_full = max(r_full, float((np.array(hit[0]) - U_down) @ d_rad))
+            if r_arm is not None and r_arm < r_full <= r_arm + PAULDRON_LAYER_MAX:
+                r_arm = r_full                                                # cloth layer lying on the arm
+            raw.append(r_arm)
+        ok = np.array([r is not None for r in raw])
+        c = int(np.argmin(np.abs(psi_g)))
+        lo = hi = c
+        while lo > 0 and ok[lo - 1]:
+            lo -= 1
+        while hi < len(psi_g) - 1 and ok[hi + 1]:
+            hi += 1
+        lims.append((psi_g[lo] + PAULDRON_EDGE_PSI, psi_g[hi] - PAULDRON_EDGE_PSI))
+        print("PAULDRON row", th, "psi range", round(psi_g[lo], 2), round(psi_g[hi], 2), flush=True)
+        med = float(np.median([r for r in raw if r is not None]))
+        raw = np.array([med if r is None else r for r in raw])
+        pad_r = np.pad(raw, 2, mode="edge")
+        env = np.max([pad_r[j:j + len(raw)] for j in range(5)], axis=0)       # dilate +-2: never below a neighbour
+        pad_e = np.pad(env, 2, mode="edge")
+        sm = np.mean([pad_e[j:j + len(raw)] for j in range(5)], axis=0)       # box +-2 of the dilation stays >= raw
+        G.append(np.array([U_down + d_at(th, p) * r for p, r in zip(psi_g, sm)]))
 
-            r_anchor = r_need + base_ease + row_ease + (PAULDRON_STEP_SAME_ROW if k % 2 == 1 else 0.0)
-            p_anchor = U_down + d_rad * r_anchor
-            B = np.stack([side_x, t_down, d_rad], 1)
-            scale_part = _curved_leaf_scale(ESCAMAS, s_len, s_w)
+    def lerp_g(ri, psi):
+        return np.array([np.interp(psi, psi_g, G[ri][:, c]) for c in range(3)])
+
+    psis_rows = []                                                            # per-row scale psi lists, lone scales removed
+    for r_idx, (th, psi_max, _, _, _, _) in enumerate(PAULDRON_ROWS):
+        dpsi = PAULDRON_COL_ARC / (PAULDRON_R_NOM * max(math.cos(th), 0.45))
+        off0 = 0.5 * dpsi if r_idx % 2 else 0.0                              # brick stagger
+        n_k = int(psi_max // dpsi) + 1
+        ps_ = [off0 + (k - n_k) * dpsi for k in range(2 * n_k + 1)]
+        ps_ = [p for p in ps_ if abs(p) <= psi_max and lims[r_idx][0] <= p <= lims[r_idx][1]]
+        prev = psis_rows[-1] if psis_rows else None
+        ps_ = [p for p in ps_ if sum(abs(q - p) < 1.1 * dpsi and q != p for q in ps_) > 0
+               and (prev is None or any(abs(q - p) < 1.1 * dpsi for q in prev))]   # neighbour in own row and the row above
+        psis_rows.append(ps_)
+    tips = []                                                                 # lowest-row tip positions along the arm
+    for r_idx, (th, psi_max, s_len, s_w, row_ease, sh_share) in enumerate(PAULDRON_ROWS):
+        W_row = sh_share * w_sh + (1.0 - sh_share) * w_ua
+        psis = psis_rows[r_idx]
+        ri_up, ri_dn = max(r_idx - 1, 0), min(r_idx + 1, len(PAULDRON_ROWS) - 1)
+        for k, psi in enumerate(psis):
+            h = 0.10
+            t_psi = lerp_g(r_idx, psi + h) - lerp_g(r_idx, psi - h)
+            t_th = lerp_g(ri_dn, psi) - lerp_g(ri_up, psi)                    # down the arm
+            n_s = unit(np.cross(t_psi, t_th))
+            if n_s @ d_at(th, psi) < 0:
+                n_s = -n_s
+            p_c = lerp_g(r_idx, psi)
+            t_down = unit(t_th - n_s * float(t_th @ n_s))
+            side_x = unit(np.cross(t_down, n_s))
+            r_loc = float(np.linalg.norm(p_c - U_down))
+            r_ring = max(r_loc * math.cos(th), 0.025)                         # radius of the ring the scale wraps
+            long_k = PAULDRON_LONG_K * float(np.clip((0.55 - th) / 0.8, 0.0, 1.0)) / max(r_loc, 0.03)
+            p_anchor = p_c + n_s * (base_ease + row_ease + (PAULDRON_STEP_SAME_ROW if k % 2 == 1 else 0.0))
+            B = np.stack([side_x, t_down, n_s], 1)
+            if r_idx == len(PAULDRON_ROWS) - 1:
+                tips.append(float((p_anchor + t_down * 0.6 * s_len - U_down) @ e_down))
+            scale_part = _curved_leaf_scale(ESCAMAS, s_len, s_w, curv_r=r_ring * PAULDRON_CURV_MUL, long_k=long_k)
             placed = ac.at_frame(scale_part, B, p_anchor)
             Vc = gu.unpose(placed[0], np.tile(W_row, (len(placed[0]), 1)), M)
             pu = gu.unpose(p_anchor[None], W_row[None], M)[0]
             car.knob(pu, Vc, placed[1], W_row)
+
+    # Leather strap ring round the upper arm, under the lowest row's tips
+    s_c = U_down + e_down * (float(np.mean(tips)) + PAULDRON_STRAP_GAP)
+    ring = []
+    for a in np.linspace(0.0, 2.0 * math.pi, PAULDRON_STRAP_N, endpoint=False):
+        d_a = unit(math.cos(a) * e_out + math.sin(a) * e_front)
+        hit = bvh_p.ray_cast(Vector(s_c + d_a * 0.12), Vector(-d_a), 0.12)
+        r_a = 0.12 - hit[3] if hit[0] is not None else PAULDRON_STRAP_FALLBACK_R
+        ring.append(s_c + d_a * (r_a + PAULDRON_STRAP_R * 0.8))
+    ring = np.array(ring)
+    Vt, Ft, out_t = gr.tube(np.vstack([ring, ring[:1]]), PAULDRON_STRAP_R, 6, cap=False)
+    Vs = gu.unpose(Vt, np.tile(w_ua, (len(Vt), 1)), M)
+    ps = gu.unpose(s_c[None], w_ua[None], M)[0]
+    car.knob(ps, Vs, ac.gr_outward([(q, LEA) for q in Ft], Vt, out_t), w_ua)
 
 
 def chest(C, body, rig, skin, keys, cfg=None):
@@ -1703,34 +1833,22 @@ def build_skirt(C, skin, shorts, hm, skirt_kind):
         return sheets
 
     # skirt_kind == "tabard_petal": front and back petal tabards over the shorts
-    tab_specs = (
-        (-TABARD_HALF_ANG, TABARD_HALF_ANG, TABARD_FRONT_Z, SILK),
-        (math.pi - TABARD_HALF_ANG - 0.04, math.pi + TABARD_HALF_ANG + 0.04, TABARD_BACK_Z, SILK2),
-    )
-    for a, b, z_pair, mat_p in tab_specs:
-        F = _rara_hang(C, skin, shorts, hm, dict(
-            span=lambda v, a=a, b=b: (a + 0.04 * v, b - 0.04 * v),
-            top=TABARD_TOP_Z, top_ref=TABARD_TOP_Z,
-            hem=_petal_hem(a + 0.04, b - 0.04, z_pair[0], z_pair[1]),
-            nu=15, nv=20, inner=2, ease=TABARD_EASE, flare=0.14,
-            fold=(6, 0.005, 0.0), mat=mat_p, bind_sides=True,
-        ))
-        # Vertical silver-leaf embroidery stripe down center column
-        nu, nv = 15, 20
-        mid_c = nu // 2
-        pts_m = np.array([F.V[mid_c * nv + j] for j in range(nv)])
-        arc_m = np.concatenate([[0.0], np.cumsum(np.linalg.norm(np.diff(pts_m, axis=0), axis=1))]) / ac.VINE_U
-        new_f = []
-        for q, m, ref, s in F.f:
-            cols = [(k % (nu * nv)) // nv for k in q]
-            if all(c in (mid_c - 1, mid_c, mid_c + 1) for c in cols) and max(cols) - min(cols) <= 1 and min(cols) == mid_c - 1:
-                m = PLATA
-            new_f.append((q, m, ref, s))
-        F.f = new_f
-        for j in range(nv):
-            F.uv[(mid_c - 1) * nv + j] = (arc_m[j], 0.0, 0.0)
-            F.uv[mid_c * nv + j] = (arc_m[j], 1.0, 0.0)
-        sheets.append(F)
+    # Each tabard = TABARD_PANELS overlapping petal panels (outer ones under, the centre one over)
+    step = 2.0 * TABARD_HALF_ANG / TABARD_PANELS
+    for c0, z_pair, mat_c, mat_s in ((0.0, TABARD_FRONT_Z, SILK, SILK2), (math.pi, TABARD_BACK_Z, SILK2, SILK)):
+        for i in range(TABARD_PANELS):
+            a = max(c0 - TABARD_HALF_ANG, c0 - TABARD_HALF_ANG + i * step - 0.5 * TABARD_OVERLAP)
+            b = min(c0 + TABARD_HALF_ANG, c0 - TABARD_HALF_ANG + (i + 1) * step + 0.5 * TABARD_OVERLAP)
+            centre = i == TABARD_PANELS // 2
+            rise = 0.0 if centre else TABARD_SIDE_RISE
+            add = TABARD_CENTRE_ADD if centre else 0.0
+            sheets.append(_rara_hang(C, skin, shorts, hm, dict(
+                span=lambda v, a=a, b=b: (a + 0.04 * v, b - 0.04 * v),
+                top=TABARD_TOP_Z + (0.0005 if centre else 0.0), top_ref=TABARD_TOP_Z,
+                hem=_petal_hem(a + 0.04, b - 0.04, z_pair[0] + rise, z_pair[1] + rise),
+                nu=12, nv=20, inner=2, ease=(TABARD_EASE[0] + add, TABARD_EASE[1] + add), flare=0.14,
+                fold=(6, 0.005, 0.5 * i), mat=mat_c if centre else mat_s, bind_sides=True,
+            )))
     return sheets
 
 
@@ -2341,7 +2459,7 @@ def export_maps():
         for q, path in src_maps.items():
             shutil.copyfile(bpy.path.abspath(path), os.path.join(tex, "%s_%s.png" % (dst_name, q)))
 
-    g_silk = pp.unity_maps(PLAIN[SILK] + "_gris", dict(SILK_CFG, col=GREY))
+    g_silk = dict(pp.unity_maps(PLAIN[SILK] + "_gris", dict(SILK_CFG, col=GREY)), nor=silk_weave_nor())
     for slot_i in (SILK, SILK2, CAPE, CAPE2, SHORTS, SASH):
         put(g_silk, PLAIN[slot_i])
 

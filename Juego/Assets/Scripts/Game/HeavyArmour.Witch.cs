@@ -34,7 +34,7 @@ public sealed partial class HeavyArmour
     {
         if (!woman || piece == null || piece.Kind != GearKind.Armour || piece.Weight != Armour.Cloth || piece.Rarity < Rarity.Rare)
             return Array.Empty<string>();
-        if (CranePiece(piece, woman, cls) != null) return Array.Empty<string>();
+        if (CranePiece(piece, woman, cls) != null || ArcherPieces(piece, woman, cls).Length > 0) return Array.Empty<string>(); // the woman Marksman has her own Rare set
         return piece.Slot switch
         {
             GearSlot.Chest => new[] { WitchTopPrefix + WitchVariantOf(piece.Seed) },

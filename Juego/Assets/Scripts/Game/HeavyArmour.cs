@@ -236,6 +236,7 @@ public sealed partial class HeavyArmour : MonoBehaviour
         [ArcherBoots + MaleSuffix] = (0f, ArcherSole),
         [ArcherBoots + ArcherHumanTag + MaleSuffix] = (0f, ArcherSole),
         [ArcherUncommonBoots + FemaleSuffix] = (0f, ArcherUncommonSole),
+        [ArcherRareBoots + FemaleSuffix] = (0f, ArcherRareSole),
     };
 
     // The heel pose of the boots this kit put on, or null when they are flat (or no boots were built).
@@ -353,7 +354,8 @@ public sealed partial class HeavyArmour : MonoBehaviour
 
             // the Common legs (shorts, breeches) hang nothing: Cloth on them crashed Unity ("Unable to extract collision mesh", 2026-12-07)
             bool leatherLegs = IsLeatherLegs(piece) && !IsLeatherCommon(piece);
-            bool isClothPiece = Array.IndexOf(clothPieces, piece) >= 0 || IsRobe(piece) || IsDress(piece) || leatherLegs;
+            bool archerCloth = female && IsArcherClothPiece(piece) && HasFreeCloth(prefab); // the woman archer's capes, skirts and tails (libre > 0) hang on a Cloth
+            bool isClothPiece = Array.IndexOf(clothPieces, piece) >= 0 || IsRobe(piece) || IsDress(piece) || leatherLegs || archerCloth;
             var farOfPiece = isClothPiece ? Array.Empty<Mesh>() : Resources.LoadAll<Mesh>(path); // Cloth is bound to its mesh: no swap
             var pieceRenderers = instance.GetComponentsInChildren<SkinnedMeshRenderer>(true);
             for (int rIdx = 0; rIdx < pieceRenderers.Length; rIdx++)
@@ -399,10 +401,10 @@ public sealed partial class HeavyArmour : MonoBehaviour
                 }
                 if (IsArcher(piece))
                 {
-                    bool uncommon = IsArcherUncommon(piece);
+                    bool uncommon = IsArcherUncommon(piece), rare = IsArcherRare(piece);
                     var mats = smr.sharedMaterials;
                     int pal = ArcherPaletteIndexOf(piece, seed);
-                    for (int m = 0; m < mats.Length; m++) mats[m] = uncommon ? ArcherUncommonMaterial(mats[m], seed) : ArcherMaterial(mats[m], seed, pal);
+                    for (int m = 0; m < mats.Length; m++) mats[m] = rare ? ArcherRareMaterial(mats[m], seed) : uncommon ? ArcherUncommonMaterial(mats[m], seed) : ArcherMaterial(mats[m], seed, pal);
                     smr.sharedMaterials = mats;
                 }
                 if (!civilPiece && Array.IndexOf(HairSettlePieces, piece) >= 0) torso = smr;
@@ -442,6 +444,7 @@ public sealed partial class HeavyArmour : MonoBehaviour
                 if (isClothPiece)
                 {
                     bool uniformSkirt = piece == UniformSkirtPiece;
+                    if (archerCloth && IsArcherRareTop(piece)) LiftCapeShoulder(smr);
                     if (leatherLegs) // the leggings, belts and pads are plain skinned meshes: the thigh capsules measure them too
                     {
                         var fitted = SplitFitted(smr, Array.Empty<string>());
@@ -453,6 +456,16 @@ public sealed partial class HeavyArmour : MonoBehaviour
                             SyncShapes();
                             PressUnder(fitted, torso, toAxis: true);
                         }
+                    }
+                    if (archerCloth) // the fitted part (libre 0) is a plain skinned mesh and takes the hanging part's place as chest / hair shell
+                    {
+                        var fitted = SplitFitted(smr, Array.Empty<string>());
+                        renderers.Add(fitted);
+                        softRenderers.Add(fitted);
+                        int shell = plates.FindIndex(p => p.smr == smr);
+                        if (shell >= 0) plates[shell] = (fitted, plates[shell].settle);
+                        if (torso == smr) torso = fitted;
+                        if (craneLegs == smr) craneLegs = fitted;
                     }
                     if (IsRobe(piece) || IsDress(piece))
                     {
@@ -470,7 +483,7 @@ public sealed partial class HeavyArmour : MonoBehaviour
                     bool slit = robe || leatherLegs; // open panels hang from the hips and the legs push them
                     bool faldon = !female && piece == "faldon";
                     var cloth = SetupCloth(smr, capsules, female || robe || faldon, uniformSkirt ? topHem + UniformSkirtPinOverHem : float.PositiveInfinity,
-                        faldon ? FaldonReach : piece == KnightSkirtPiece ? KnightSkirtReach : leatherLegs && piece.EndsWith("halcon", StringComparison.Ordinal) ? LeatherSkirtReach : slit ? RobeMaxDistance : SkirtMaxDistance, slit ? RobeReachPower : piece != KnightSkirtPiece ? 1f : Array.IndexOf(knightWorn, KnightLegs) >= 0 ? KnightSkirtPlatesPower : KnightSkirtReachPower, slit ? RobeSolverFrequency : SkirtSolverFrequency);
+                        archerCloth ? ArcherClothReach : faldon ? FaldonReach : piece == KnightSkirtPiece ? KnightSkirtReach : leatherLegs && piece.EndsWith("halcon", StringComparison.Ordinal) ? LeatherSkirtReach : slit ? RobeMaxDistance : SkirtMaxDistance, archerCloth ? ArcherClothReachPower : slit ? RobeReachPower : piece != KnightSkirtPiece ? 1f : Array.IndexOf(knightWorn, KnightLegs) >= 0 ? KnightSkirtPlatesPower : KnightSkirtReachPower, slit ? RobeSolverFrequency : SkirtSolverFrequency);
                     if (robe)
                     {
                         robeWorn = true;

@@ -7,7 +7,8 @@ using UnityEngine;
 // The woman Marksman's Common archer cloth set (herramientas/blender/arquera_comun.py): 8 tunic/crop chest variants
 // (arquera_pecho_s0..s7_f), 8 shorts+belt+skirt legs variants (arquera_piernas_s0..s7_f), laced leather bracers
 // (arquera_brazales_f), and leather knee boots with linen cuff (arquera_botas_f), as plain skinned meshes with bone
-// weights and shape keys (including Sentada on tunic chests and legs; no Unity Cloth). The brawler's Crane cloth set
+// weights and shape keys (including Sentada on tunic chests and legs). What hangs free (libre > 0: capelets, hems, skirts) moves
+// on a Unity Cloth (see IsArcherClothPiece); the fitted part stays a plain skinned mesh. The brawler's Crane cloth set
 // keeps priority; Rare and up wear the Witch set; Sorcerer/other Common+Uncommon keep maga_comun. The man Marksman wears the
 // same twelve looks in Common (arquero_comun_m.py: arquera_*_m); his Uncommon keeps tunica_maga.
 public sealed partial class HeavyArmour
@@ -58,10 +59,33 @@ public sealed partial class HeavyArmour
         ArcherMatLeaf = "arquera_hoja";
 
     public static bool IsArcher(string piece) => !string.IsNullOrEmpty(piece) && piece.StartsWith(ArcherPrefix, StringComparison.Ordinal);
-    public static bool IsArcherTop(string piece) => (!string.IsNullOrEmpty(piece) && piece.StartsWith(ArcherTopPrefix, StringComparison.Ordinal)) || IsArcherDress(piece) || IsArcherUncommonTop(piece);
-    public static bool IsArcherLegs(string piece) => (!string.IsNullOrEmpty(piece) && piece.StartsWith(ArcherLegsPrefix, StringComparison.Ordinal)) || IsArcherUncommonLegs(piece);
-    public static bool IsArcherBracers(string piece) => (!string.IsNullOrEmpty(piece) && piece.StartsWith(ArcherBracers, StringComparison.Ordinal)) || IsArcherUncommonBracers(piece);
-    public static bool IsArcherBoots(string piece) => (!string.IsNullOrEmpty(piece) && piece.StartsWith(ArcherBoots, StringComparison.Ordinal)) || IsArcherUncommonBoots(piece);
+    public static bool IsArcherTop(string piece) => (!string.IsNullOrEmpty(piece) && piece.StartsWith(ArcherTopPrefix, StringComparison.Ordinal)) || IsArcherDress(piece) || IsArcherUncommonTop(piece) || IsArcherRareTop(piece);
+    public static bool IsArcherLegs(string piece) => (!string.IsNullOrEmpty(piece) && piece.StartsWith(ArcherLegsPrefix, StringComparison.Ordinal)) || IsArcherUncommonLegs(piece) || IsArcherRareLegs(piece);
+    public static bool IsArcherBracers(string piece) => (!string.IsNullOrEmpty(piece) && piece.StartsWith(ArcherBracers, StringComparison.Ordinal)) || IsArcherUncommonBracers(piece) || IsArcherRareBracers(piece);
+    public static bool IsArcherBoots(string piece) => (!string.IsNullOrEmpty(piece) && piece.StartsWith(ArcherBoots, StringComparison.Ordinal)) || IsArcherUncommonBoots(piece) || IsArcherRareBoots(piece);
+
+    // The woman's chest, legs and dress meshes whose vertex colour R (libre) hangs cloth: Common, Uncommon and Rare. They move on a
+    // Cloth like the robe's hem; the fitted part stays a skinned mesh.
+    public static bool IsArcherClothPiece(string piece) => IsArcherTop(piece) || IsArcherLegs(piece);
+
+    const float ArcherClothReach = 0.08f;      // m: a free hem of the archer's cape, skirt or tail swings this far (a few cm; the robe's 0.4 is for long hems)
+    const float ArcherClothReachPower = 1.5f;  // reach = ArcherClothReach x libre^this: the half-free tunic skirt (libre 0.65) moves 4 cm, the pinned top none
+
+    static readonly Dictionary<Mesh, bool> FreeClothMeshes = new Dictionary<Mesh, bool>();
+
+    // True when some mesh of the prefab has libre (vertex colour R) above 0; only those pieces get a Cloth.
+    static bool HasFreeCloth(GameObject prefab)
+    {
+        foreach (var smr in prefab.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+        {
+            var mesh = smr.sharedMesh;
+            if (mesh == null) continue;
+            if (!FreeClothMeshes.TryGetValue(mesh, out bool free))
+                FreeClothMeshes[mesh] = free = Array.Exists(mesh.colors, c => c.r > 0f);
+            if (free) return true;
+        }
+        return false;
+    }
 
     public static bool IsArcherHead(string piece) => !string.IsNullOrEmpty(piece) && piece.StartsWith(ArcherHeadPrefix, StringComparison.Ordinal);
     // The shape (0..3) of a worn head piece's name, or -1.
@@ -71,16 +95,17 @@ public sealed partial class HeavyArmour
     public static bool IsArcherHuman(int seed) => ArcherVariantOf(seed) >= ArcherElvenVariants;
     public static int ArcherHeadShape(GearItem piece) => ((piece.Style % ArcherHeadShapeCount) + ArcherHeadShapeCount) % ArcherHeadShapeCount;
 
-    // The meshes of a cloth piece on a Marksman wearing the Common or Uncommon archer set (names under Resources/Armaduras
-    // without _f / _m), or empty when none applies. The woman brawler's Crane cloth set keeps priority where it applies; Rare and up
+    // The meshes of a cloth piece on a Marksman wearing the Common, Uncommon or Rare archer set (names under Resources/Armaduras
+    // without _f / _m), or empty when none applies. The woman brawler's Crane cloth set keeps priority where it applies; Epic and up
     // wear Witch. A man has the Common set only (arquero_comun_m.py: the same 12 looks, s0..s7 elven, s8..s11 human); his Uncommon
     // and his head piece do not exist yet, so those slots fall back to what he wore before.
     public static string[] ArcherPieces(GearItem piece, bool woman, AdventurerClass? cls)
     {
-        if (cls != AdventurerClass.Marksman || piece == null || piece.Kind != GearKind.Armour || piece.Weight != Armour.Cloth || piece.Rarity >= Rarity.Rare)
+        if (cls != AdventurerClass.Marksman || piece == null || piece.Kind != GearKind.Armour || piece.Weight != Armour.Cloth || piece.Rarity > Rarity.Rare)
             return Array.Empty<string>();
         if (CranePiece(piece, woman, cls) != null) return Array.Empty<string>();
         if (piece.Rarity == Rarity.Uncommon) return woman ? ArcherUncommonPieces(piece) : Array.Empty<string>();
+        if (piece.Rarity == Rarity.Rare) return woman ? ArcherRarePieces(piece) : Array.Empty<string>();
         if (!woman && piece.Slot == GearSlot.Head) return Array.Empty<string>();
         return piece.Slot switch
         {
@@ -184,10 +209,10 @@ public sealed partial class HeavyArmour
                 foreach (var target in names)
                     if (smr.name.StartsWith(target, StringComparison.Ordinal)) { match = true; break; }
                 if (!match) continue;
-                bool uncommon = IsArcherUncommon(smr.name);
+                bool uncommon = IsArcherUncommon(smr.name), rare = IsArcherRare(smr.name);
                 var mats = smr.sharedMaterials;
                 int pal = ArcherPaletteIndexOf(smr.name, item.Seed);
-                for (int i = 0; i < mats.Length; i++) mats[i] = uncommon ? ArcherUncommonMaterial(mats[i], item.Seed) : ArcherMaterial(mats[i], item.Seed, pal);
+                for (int i = 0; i < mats.Length; i++) mats[i] = rare ? ArcherRareMaterial(mats[i], item.Seed) : uncommon ? ArcherUncommonMaterial(mats[i], item.Seed) : ArcherMaterial(mats[i], item.Seed, pal);
                 smr.sharedMaterials = mats;
             }
         }

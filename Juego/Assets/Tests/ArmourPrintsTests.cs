@@ -26,5 +26,15 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(ArmourPrints.Motif(1234), ArmourPrints.Motif(1234));
             Assert.AreEqual(ArmourPrints.Thread(1234), ArmourPrints.Thread(1234));
         }
+
+        [Test]
+        public void ElvenMotifsAreAllReachableAndEachHasItsMask()
+        {
+            var seeds = Enumerable.Range(0, 400).ToArray();
+            CollectionAssert.AreEquivalent(Enumerable.Range(0, ArmourPrints.ElvenMotifs.Length), seeds.Select(ArmourPrints.ElvenMotif).Distinct());
+            CollectionAssert.AreEqual(Enumerable.Range(0, 5), seeds.Select(s => ArmourPrints.Choice(s, 5)).Distinct().OrderBy(i => i));
+            foreach (var motif in ArmourPrints.ElvenMotifs)
+                Assert.IsTrue(System.IO.File.Exists(System.IO.Path.Combine(UnityEngine.Application.dataPath, "Resources", "Armaduras", "texturas", $"estampado_{motif}_mask.png")), motif);
+        }
     }
 }

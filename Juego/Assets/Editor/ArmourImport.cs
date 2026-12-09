@@ -16,7 +16,7 @@ sealed class ArmourImport : AssetPostprocessor
     const string PrintShaderPath = "Assets/Resources/Armaduras/TelaEstampada.shader"; // two-sided cloth with a thread print
     const string LitShaderName = "Universal Render Pipeline/Lit";
 
-    const uint ImporterVersion = 27; // bump when the settings below change so armour assets reimport
+    const uint ImporterVersion = 28; // bump when the settings below change so armour assets reimport
     const float FullMetallic = 1f; // multiplier over _MetallicGlossMap RGB (metallic channel)
     const float FullSmoothness = 1f; // multiplier over _MetallicGlossMap A (smoothness channel)
     const float MetallicAlphaChannel = 0f; // URP Lit smoothness source: 0 = Metallic Alpha, 1 = Albedo Alpha
@@ -24,6 +24,9 @@ sealed class ArmourImport : AssetPostprocessor
     const float BlendModeAlpha = 0f; // URP _Blend: 0 = Alpha, 1 = Premultiply, 2 = Additive, 3 = Multiply
     const int PostprocessOrder = 100; // after Unity's built-in material description preprocessors
     const float CullBothSides = 0f; // URP Lit _Cull mode: 0 = Off (two-sided rendering for hanging cloth)
+
+    // Elven archer Rare silk (satin, not latex): softer sheen, and a flatter weave normal (no moire at bust distance).
+    const float ArcherSilkSmoothness = 0.35f; // the print scale and strength are set per worn piece in HeavyArmour.DyePrints
 
     readonly struct MaterialSpec
     {
@@ -36,10 +39,12 @@ sealed class ArmourImport : AssetPostprocessor
         public readonly float AlphaClip; // alpha test cutoff (0: opaque)
         public readonly bool Transparent; // URP Surface Type = Transparent (alpha blending)
         public readonly bool Print; // takes the Rare-and-up thread print (TelaEstampada.shader; UV0 laid out by ArmourPrintUv)
+        public readonly float Smooth; // smoothness multiplier
 
-        public MaterialSpec(string key, float rep, float nor, bool twoSided = false, Color glow = default, string msKey = null, string norKey = null, string mapsKey = null, float alphaClip = 0f, bool transparent = false, bool print = false)
+        public MaterialSpec(string key, float rep, float nor, bool twoSided = false, Color glow = default, string msKey = null, string norKey = null, string mapsKey = null, float alphaClip = 0f, bool transparent = false, bool print = false, float smooth = 1f)
         {
             Print = print;
+            Smooth = smooth;
             BaseKey = mapsKey ?? key;
             MsKey = msKey ?? mapsKey ?? key;
             NorKey = norKey ?? mapsKey ?? key;
@@ -222,6 +227,16 @@ sealed class ArmourImport : AssetPostprocessor
         new MaterialSpec("arquera_poco_capa",   5.8f, 1.6f, twoSided: true),
         new MaterialSpec("arquera_poco_faja",   5.5f, 1.4f, twoSided: true),
         new MaterialSpec("arquera_poco_gasa",   2.5f, 1.1f, twoSided: true, transparent: true),
+        // the woman Marksman's Rare archer set (arquera_rara.py): grey 2K silk maps tinted in HeavyArmour.ArcherRareMaterial; the silks carry the
+        // seed's thread print (not the shorts); plata (silver-leaf embroidery) and escamas (brass pauldron) are pre-coloured; longer prefix first
+        new MaterialSpec("arquera_rara_seda2",   4.2f, 0.3f, twoSided: true, print: true, smooth: ArcherSilkSmoothness),
+        new MaterialSpec("arquera_rara_seda",    4.2f, 0.3f, twoSided: true, print: true, smooth: ArcherSilkSmoothness),
+        new MaterialSpec("arquera_rara_capa2",   3.8f, 0.3f, twoSided: true, print: true, smooth: ArcherSilkSmoothness),
+        new MaterialSpec("arquera_rara_capa",    3.8f, 0.3f, twoSided: true, print: true, smooth: ArcherSilkSmoothness),
+        new MaterialSpec("arquera_rara_faja",    4.6f, 0.3f, twoSided: true, print: true, smooth: ArcherSilkSmoothness),
+        new MaterialSpec("arquera_rara_short",   4.2f, 0.8f, twoSided: true),
+        new MaterialSpec("arquera_rara_plata",   1.0f, 1.5f, twoSided: true),
+        new MaterialSpec("arquera_rara_escamas", 4.0f, 0.6f),
         // wool twill (FABRICS["sarga"]): roughness-only denim scan, the tint comes from the skirt's colour
         new MaterialSpec("decor_borde_sarga", 2.5f, 1.4f, twoSided: true),
         new MaterialSpec("decor_sarga",       2.5f, 1.4f, twoSided: true),
@@ -288,10 +303,11 @@ sealed class ArmourImport : AssetPostprocessor
     {
         if (!IsArmourModel(assetPath)) return;
         bool swimsuit = System.IO.Path.GetFileName(assetPath).StartsWith("banador_", StringComparison.OrdinalIgnoreCase);
+        bool archerRare = System.IO.Path.GetFileName(assetPath).StartsWith("arquera_rara_", StringComparison.OrdinalIgnoreCase); // same ragged bust-key normals on the cloth
         foreach (var smr in model.GetComponentsInChildren<SkinnedMeshRenderer>(true))
         {
             if (smr.sharedMesh == null) continue;
-            if (swimsuit) HumanModelImport.FixBustNormals(smr.sharedMesh);
+            if (swimsuit || archerRare) HumanModelImport.FixBustNormals(smr.sharedMesh);
             var mats = smr.sharedMaterials;
             var printed = new bool[mats.Length];
             bool any = false;
@@ -401,7 +417,7 @@ sealed class ArmourImport : AssetPostprocessor
         material.SetTexture("_MetallicGlossMap", msTex);
         material.EnableKeyword("_METALLICSPECGLOSSMAP");
         material.SetFloat("_Metallic", FullMetallic);
-        material.SetFloat("_Smoothness", FullSmoothness);
+        material.SetFloat("_Smoothness", FullSmoothness * spec.Smooth);
         material.SetFloat("_SmoothnessTextureChannel", MetallicAlphaChannel);
 
         material.SetTexture("_BumpMap", norTex);

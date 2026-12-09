@@ -6,7 +6,7 @@ using UnityEngine;
 // The woman Marksman's Uncommon elven archer cloth set (herramientas/blender/arquera_poco.py): 8 chest variants
 // (arquera_poco_pecho_s0..s7_f), 8 skirt+shorts+sash legs variants (arquera_poco_piernas_s0..s7_f), tooled leaf bracers
 // (arquera_poco_brazales_f), and laced leather boots with leaf cuff (arquera_poco_botas_f), as plain skinned meshes
-// with bone weights and shape keys (including Sentada on hanging legs skirts and laced/veil chests; no Unity Cloth).
+// with bone weights and shape keys (including Sentada on hanging legs skirts and laced/veil chests). What hangs free (libre > 0) moves on a Unity Cloth, as in the Common set (HeavyArmour.Archer.cs).
 // Head slot reuses Common heads (arquera_cabeza_s0..s3_f).
 public sealed partial class HeavyArmour
 {

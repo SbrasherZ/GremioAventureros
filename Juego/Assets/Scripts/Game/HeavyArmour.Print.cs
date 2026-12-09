@@ -8,8 +8,36 @@ using UnityEngine;
 public sealed partial class HeavyArmour
 {
     const string PrintMaskPath = "Armaduras/texturas/estampado_";
-    static readonly int PrintMaskId = Shader.PropertyToID("_PrintMask"), PrintColorId = Shader.PropertyToID("_PrintColor");
-    static readonly Dictionary<int, Texture2D> PrintMasks = new Dictionary<int, Texture2D>();
+    static readonly int PrintMaskId = Shader.PropertyToID("_PrintMask"), PrintColorId = Shader.PropertyToID("_PrintColor"),
+        PrintRepId = Shader.PropertyToID("_PrintRep"), PrintStrengthId = Shader.PropertyToID("_PrintStrength");
+    // The elven archer's embroidery: a fine, faint motif (the shader default is 4 tiles per metre at full strength, the witch's bold print).
+    const float ArcherRarePrintRep = 10f, ArcherRarePrintStrength = 0.55f;
+    // Where the elven archer's print goes: "the point isn't that the WHOLE uniform has those motifs, it's knowing where to put them so it
+    // looks pretty: on the skirt, on the cape or on the gloves" (author, 2026-12-09). The bodice silk and the sash stay plain.
+    [Flags] public enum PrintZone { None = 0, Cape = 1, Skirt = 2, Gloves = 4 }
+    static readonly PrintZone[] ArcherRareZoneOptions = { PrintZone.Cape, PrintZone.Skirt, PrintZone.Gloves, PrintZone.Cape | PrintZone.Gloves, PrintZone.Skirt | PrintZone.Gloves };
+    static readonly int[] ArcherRareCapeVariants = { 0, 2, 4, 5, 7 }; // half hood (0, 5, 7) and long open cape (2, 4); the others have none
+
+    // The zones a seed prints: its option from the table; a Cape with no cape on that variant goes to the Skirt.
+    public static PrintZone ArcherRareZones(int seed)
+    {
+        var zones = ArcherRareZoneOptions[ArmourPrints.Choice(seed, ArcherRareZoneOptions.Length)];
+        if ((zones & PrintZone.Cape) != 0 && Array.IndexOf(ArcherRareCapeVariants, ArcherRareVariantOf(seed)) < 0)
+            zones = (zones & ~PrintZone.Cape) | PrintZone.Skirt;
+        return zones;
+    }
+
+    // True when this material slot of that worn piece is in a zone the seed prints.
+    static bool ArcherRarePrinted(string piece, string material, int seed)
+    {
+        var zones = ArcherRareZones(seed);
+        if (IsArcherRareTop(piece)) return (zones & PrintZone.Cape) != 0 && material.StartsWith(ArcherRareMatCape, StringComparison.Ordinal);
+        if (IsArcherRareLegs(piece)) return (zones & PrintZone.Skirt) != 0 && material.StartsWith(ArcherRareMatSilk, StringComparison.Ordinal);
+        if (IsArcherRareBracers(piece)) return (zones & PrintZone.Gloves) != 0 && material.StartsWith(ArcherRareMatSilk, StringComparison.Ordinal);
+        return false;
+    }
+
+    static readonly Dictionary<string, Texture2D> PrintMasks = new Dictionary<string, Texture2D>();
     static MaterialPropertyBlock printBlock;
 
     // After Equip, like DyeMage: each worn printed piece gets its seed's motif and thread colour.
@@ -20,21 +48,37 @@ public sealed partial class HeavyArmour
         foreach (var item in worn)
         {
             if (!ArmourPrints.Has(item)) continue;
-            string[] names = WitchPieces(item, woman, cls); // the only printed set so far
-            if (names.Length == 0) continue;
-            int motif = ArmourPrints.Motif(item.Seed);
-            if (!PrintMasks.TryGetValue(motif, out var mask))
-                PrintMasks[motif] = mask = Resources.Load<Texture2D>(PrintMaskPath + ArmourPrints.Motifs[motif] + "_mask");
-            if (mask == null) { Debug.LogError($"HeavyArmour: print mask '{ArmourPrints.Motifs[motif]}' not found."); continue; }
+            string[] names = WitchPieces(item, woman, cls); // the Witch and the woman Marksman's Rare set are printed
+            if (names.Length == 0) names = ArcherPieces(item, woman, cls);
+            if (names.Length == 0 || (IsArcher(names[0]) && !IsArcherRare(names[0]))) continue; // the archer's heads and Common pieces carry no print
+            bool elven = IsArcherRare(names[0]); // the elven set takes nature motifs, the witch's list reads as logos on it
+            string motif = elven ? ArmourPrints.ElvenMotifs[ArmourPrints.ElvenMotif(item.Seed)] : ArmourPrints.Motifs[ArmourPrints.Motif(item.Seed)];
+            if (!PrintMasks.TryGetValue(motif, out var mask) || mask == null)
+                PrintMasks[motif] = mask = Resources.Load<Texture2D>(PrintMaskPath + motif + "_mask");
+            if (mask == null) { Debug.LogError($"HeavyArmour: print mask '{motif}' not found."); continue; }
             uint rgb = ArmourPrints.Thread(item.Seed);
             var colour = new Color32((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb, 255);
             foreach (var smr in renderers)
             {
                 if (smr == null || !Array.Exists(names, n => smr.name.StartsWith(n, StringComparison.Ordinal))) continue;
-                smr.GetPropertyBlock(printBlock);
-                printBlock.SetTexture(PrintMaskId, mask);
-                printBlock.SetColor(PrintColorId, colour);
-                smr.SetPropertyBlock(printBlock);
+                if (!elven)
+                {
+                    smr.GetPropertyBlock(printBlock);
+                    printBlock.SetTexture(PrintMaskId, mask);
+                    printBlock.SetColor(PrintColorId, colour);
+                    smr.SetPropertyBlock(printBlock);
+                    continue;
+                }
+                var mats = smr.sharedMaterials;
+                for (int i = 0; i < mats.Length; i++) // per material slot: only the zone's silk prints
+                {
+                    printBlock.Clear();
+                    printBlock.SetTexture(PrintMaskId, mask);
+                    printBlock.SetColor(PrintColorId, colour);
+                    printBlock.SetFloat(PrintRepId, ArcherRarePrintRep);
+                    printBlock.SetFloat(PrintStrengthId, mats[i] != null && ArcherRarePrinted(names[0], mats[i].name, item.Seed) ? ArcherRarePrintStrength : 0f);
+                    smr.SetPropertyBlock(printBlock, i);
+                }
             }
         }
     }

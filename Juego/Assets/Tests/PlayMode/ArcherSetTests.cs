@@ -109,8 +109,18 @@ public class ArcherSetTests : GuildSceneFixture
         Assert.Greater(TrisOf(legsSmr), 0, "legs tris");
         Assert.Greater(TrisOf(bootsSmr), 0, "boots tris");
 
-        // Plain skinned meshes with bone weights and shape keys: no Unity Cloth component.
-        Assert.AreEqual(0, all.Armour.GetComponentsInChildren<Cloth>(true).Length, "no Cloth component in the archer set");
+        // Skinned meshes with bone weights and shape keys; what hangs free (libre > 0) is on a Unity Cloth, the rest is not.
+        // s0 = tunic + collar + wraps + capelet, leaf skirt: its chest and legs hang cloth (the behaviour changed 2026-12-09: it had none).
+        Assert.IsNotNull(chestSmr.GetComponent<Cloth>(), "s0 chest: the capelet and tunic skirt hang on a Cloth");
+        Assert.IsNotNull(legsSmr.GetComponent<Cloth>(), "s0 legs: the leaf skirt hangs on a Cloth");
+        Assert.IsNull(bracersSmr.GetComponent<Cloth>(), "bracers hang nothing");
+        Assert.IsNull(bootsSmr.GetComponent<Cloth>(), "boots hang nothing");
+        // seed 25 (k = 1) = crop top + V neck, no sleeves, no capelet: nothing in its chest hangs, so no Cloth
+        var crop = Dress(Wearer(seed: 1, slots: GearSlot.Chest));
+        yield return null;
+        Assert.IsNull(crop.Armour.Renderers.First(r => HeavyArmour.IsArcherTop(r.name)).GetComponent<Cloth>(), "crop chest without capelet has no Cloth");
+        Object.Destroy(crop.gameObject);
+        yield return null;
 
         // Boots stand on the floor; conservative CoverSkin bands cover bust, shorts, forearm and boots without covering belly or thighs.
         AssertBootsStandOnFloor(all, "full s0");
@@ -159,7 +169,7 @@ public class ArcherSetTests : GuildSceneFixture
         {
             var one = Dress(Wearer(slots: slot));
             yield return null;
-            CollectionAssert.AreEquivalent(expected, Worn(one).Where(HeavyArmour.IsArcher), $"slot {slot}");
+            CollectionAssert.AreEquivalent(expected, Worn(one).Where(n => HeavyArmour.IsArcher(n) && !n.EndsWith("_fijo", StringComparison.Ordinal)), $"slot {slot}"); // _fijo: the fitted half Cloth splits off
             Assert.IsFalse(AnyMage(one), $"slot {slot} never adds maga_comun on Marksman Common cloth");
             Assert.IsFalse(AnyWitch(one), $"slot {slot} never adds bruja on Common cloth");
             Assert.IsFalse(HasTunic(one), $"slot {slot} never adds tunica_maga on a woman");
@@ -200,13 +210,13 @@ public class ArcherSetTests : GuildSceneFixture
     [UnityTest]
     public IEnumerator CommonAndUncommonWearArcherRareWearsWitchSorcererKeepsMageBrawlerKeepsCraneAndSeedPicksVariant()
     {
-        // Common and Uncommon on a woman Marksman in Cloth wear arquera_; Rare and up wear the Witch set (bruja_); neither wears maga_comun or tunica_maga.
+        // Common, Uncommon and Rare on a woman Marksman in Cloth wear arquera_; Epic and up wear the Witch set (bruja_); neither wears maga_comun or tunica_maga.
         foreach (Rarity r in Enum.GetValues(typeof(Rarity)))
         {
             var f = Dress(Wearer(r, seed: 0));
             var boss = Model(35, r, seed: 0);
             yield return null;
-            bool expectArcher = r < Rarity.Rare;
+            bool expectArcher = r <= Rarity.Rare;
             Assert.AreEqual(expectArcher, Any(f), $"figure Marksman in {r} cloth");
             Assert.AreEqual(expectArcher, Any(boss), $"boss Marksman in {r} cloth");
             Assert.AreEqual(!expectArcher, AnyWitch(f), $"figure Marksman in {r} cloth bruja");
