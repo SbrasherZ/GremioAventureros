@@ -231,6 +231,8 @@ public sealed partial class HeavyArmour : MonoBehaviour
         [WarriorBoots + FemaleSuffix] = (0f, WarriorSole),
         [MageBoots + FemaleSuffix] = (0f, MageSole),
         [WitchBoots + FemaleSuffix] = (0f, WitchSole),
+        [PilgrimBoots + MaleSuffix] = (0f, HealerSole),
+        [CustodyBoots + MaleSuffix] = (0f, HealerSole),
         [ArcherBoots + FemaleSuffix] = (0f, ArcherSole),
         [ArcherBoots + ArcherHumanTag + FemaleSuffix] = (0f, ArcherSole),
         [ArcherBoots + MaleSuffix] = (0f, ArcherSole),

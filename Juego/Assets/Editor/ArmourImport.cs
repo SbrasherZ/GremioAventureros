@@ -11,12 +11,12 @@ sealed class ArmourImport : AssetPostprocessor
 {
     const string ArmadurasRoot = "Assets/Resources/Armaduras/";
     const string TexturasRoot = "Assets/Resources/Armaduras/texturas/";
-    const string LeatherSets = "cuero_", BrawlerSets = "luchador_", KnightSets = "placas_", WarriorSets = "guerrero_", MageSets = "maga_comun_", WitchSets = "bruja_", ArcherSets = "arquera_", BanditSets = "bandido_";
+    const string LeatherSets = "cuero_", BrawlerSets = "luchador_", KnightSets = "placas_", WarriorSets = "guerrero_", MageSets = "maga_comun_", WitchSets = "bruja_", ArcherSets = "arquera_", BanditSets = "bandido_", PilgrimSets = "peregrino_", CustodySets = "custodia_";
     const string TwoSidedShaderPath = "Assets/Resources/Armaduras/TelaDosCaras.shader";
     const string PrintShaderPath = "Assets/Resources/Armaduras/TelaEstampada.shader"; // two-sided cloth with a thread print
     const string LitShaderName = "Universal Render Pipeline/Lit";
 
-    const uint ImporterVersion = 28; // bump when the settings below change so armour assets reimport
+    const uint ImporterVersion = 29; // bump when the settings below change so armour assets reimport
     const float FullMetallic = 1f; // multiplier over _MetallicGlossMap RGB (metallic channel)
     const float FullSmoothness = 1f; // multiplier over _MetallicGlossMap A (smoothness channel)
     const float MetallicAlphaChannel = 0f; // URP Lit smoothness source: 0 = Metallic Alpha, 1 = Albedo Alpha
@@ -237,6 +237,56 @@ sealed class ArmourImport : AssetPostprocessor
         new MaterialSpec("arquera_rara_short",   4.2f, 0.8f, twoSided: true),
         new MaterialSpec("arquera_rara_plata",   1.0f, 1.5f, twoSided: true),
         new MaterialSpec("arquera_rara_escamas", 4.0f, 0.6f),
+        // the man Healer's Uncommon cloth set "del Peregrino" (peregrino_sanador*.py): pre-coloured maps, one dye per colour (sky, deep_blue, wine, teal).
+        // Rep/nor follow the Blender fabrics (linen 9/1.1, satin 5/1.8, brown leather 3.5/1.1); the embroidered canvases (cenefa, muceta, estola,
+        // pechera) are one-off bakes at rep 1. Longer prefix first.
+        new MaterialSpec("peregrino_cuero_borde",       3.5f, 1.1f),
+        new MaterialSpec("peregrino_cuero2",            3.5f, 1.1f),
+        new MaterialSpec("peregrino_cuero",             3.5f, 1.1f),
+        new MaterialSpec("peregrino_ribete_plata",      7.5f, 1.5f, twoSided: true),
+        new MaterialSpec("peregrino_plata",             2.0f, 1.1f),
+        new MaterialSpec("peregrino_muceta_cenefa",     1.0f, 1.5f, twoSided: true),
+        new MaterialSpec("peregrino_muceta_emblema",    1.0f, 1.5f, twoSided: true),
+        new MaterialSpec("peregrino_estola_emblema",    1.0f, 1.5f, twoSided: true),
+        new MaterialSpec("peregrino_pechera",           1.0f, 1.5f, twoSided: true),
+        new MaterialSpec("peregrino_cenefa_deep_blue",  1.0f, 1.5f, twoSided: true),
+        new MaterialSpec("peregrino_cenefa_sky",        1.0f, 1.5f, twoSided: true),
+        new MaterialSpec("peregrino_cenefa_teal",       1.0f, 1.5f, twoSided: true),
+        new MaterialSpec("peregrino_cenefa_wine",       1.0f, 1.5f, twoSided: true),
+        new MaterialSpec("peregrino_tela_deep_blue",    9.0f, 1.1f, twoSided: true),
+        new MaterialSpec("peregrino_tela_sky",          9.0f, 1.1f, twoSided: true),
+        new MaterialSpec("peregrino_tela_teal",         9.0f, 1.1f, twoSided: true),
+        new MaterialSpec("peregrino_tela_wine",         9.0f, 1.1f, twoSided: true),
+        new MaterialSpec("peregrino_vista_deep_blue",   9.0f, 1.1f, twoSided: true),
+        new MaterialSpec("peregrino_vista_sky",         9.0f, 1.1f, twoSided: true),
+        new MaterialSpec("peregrino_vista_teal",        9.0f, 1.1f, twoSided: true),
+        new MaterialSpec("peregrino_vista_wine",        9.0f, 1.1f, twoSided: true),
+        new MaterialSpec("peregrino_lino",              9.0f, 1.1f, twoSided: true),
+        new MaterialSpec("peregrino_seda",              5.0f, 1.8f, twoSided: true),
+        new MaterialSpec("peregrino_papel",             8.0f, 1.0f, twoSided: true),
+        new MaterialSpec("peregrino_hoja",              8.0f, 0.8f, twoSided: true),
+        new MaterialSpec("peregrino_cristal",           2.0f, 0.2f),
+        // the man Healer's Rare cloth set "de la Custodia" (custodia_sanador_m.py): pre-coloured maps; accent and emblem per colour (sage, sky,
+        // white_gold, wine); linen 9/1.1, gold cloth 5.5/1.8, white leather 6/0.65, crepe satin 5/1.8
+        new MaterialSpec("custodia_cuero_borde",        6.0f, 0.65f),
+        new MaterialSpec("custodia_cuero2",             6.0f, 0.65f),
+        new MaterialSpec("custodia_cuero",              6.0f, 0.65f),
+        new MaterialSpec("custodia_corselete",          6.0f, 0.65f),
+        new MaterialSpec("custodia_ribete_oro",         5.5f, 1.8f, twoSided: true),
+        new MaterialSpec("custodia_oro",                5.5f, 1.8f, twoSided: true),
+        new MaterialSpec("custodia_acento_sage",        5.5f, 1.8f, twoSided: true),
+        new MaterialSpec("custodia_acento_sky",         5.5f, 1.8f, twoSided: true),
+        new MaterialSpec("custodia_acento_white_gold",  5.5f, 1.8f, twoSided: true),
+        new MaterialSpec("custodia_acento_wine",        5.5f, 1.8f, twoSided: true),
+        new MaterialSpec("custodia_emblema_sage",       1.0f, 1.5f, twoSided: true),
+        new MaterialSpec("custodia_emblema_sky",        1.0f, 1.5f, twoSided: true),
+        new MaterialSpec("custodia_emblema_white_gold", 1.0f, 1.5f, twoSided: true),
+        new MaterialSpec("custodia_emblema_wine",       1.0f, 1.5f, twoSided: true),
+        new MaterialSpec("custodia_lino_vista",         9.0f, 1.1f, twoSided: true),
+        new MaterialSpec("custodia_lino",               9.0f, 1.1f, twoSided: true),
+        new MaterialSpec("custodia_seda",               5.0f, 1.8f, twoSided: true),
+        new MaterialSpec("custodia_papel",              8.0f, 1.0f, twoSided: true),
+        new MaterialSpec("custodia_cristal",            2.0f, 0.2f),
         // wool twill (FABRICS["sarga"]): roughness-only denim scan, the tint comes from the skirt's colour
         new MaterialSpec("decor_borde_sarga", 2.5f, 1.4f, twoSided: true),
         new MaterialSpec("decor_sarga",       2.5f, 1.4f, twoSided: true),
@@ -386,7 +436,8 @@ sealed class ArmourImport : AssetPostprocessor
         if ((spec.Key.StartsWith(LeatherSets, StringComparison.Ordinal) || spec.Key.StartsWith(BrawlerSets, StringComparison.Ordinal)
             || spec.Key.StartsWith(KnightSets, StringComparison.Ordinal) || spec.Key.StartsWith(WarriorSets, StringComparison.Ordinal)
             || spec.Key.StartsWith(MageSets, StringComparison.Ordinal) || spec.Key.StartsWith(WitchSets, StringComparison.Ordinal)
-            || spec.Key.StartsWith(ArcherSets, StringComparison.Ordinal) || spec.Key.StartsWith(BanditSets, StringComparison.Ordinal)) && spec.TwoSided) // sheets whose backs show: their backs' own normals
+            || spec.Key.StartsWith(ArcherSets, StringComparison.Ordinal) || spec.Key.StartsWith(BanditSets, StringComparison.Ordinal)
+            || spec.Key.StartsWith(PilgrimSets, StringComparison.Ordinal) || spec.Key.StartsWith(CustodySets, StringComparison.Ordinal)) && spec.TwoSided) // sheets whose backs show: their backs' own normals
         {
             string path = spec.Print ? PrintShaderPath : TwoSidedShaderPath;
             context.DependsOnSourceAsset(path);

@@ -7,7 +7,7 @@ using UnityEngine;
 // (bruja_pecho_s0..s7_f), 8 skirt+shorts+hip-gear legs variants (bruja_piernas_s0..s7_f), runed leather gloves
 // (bruja_guantes_f), and high boots (bruja_botas_f), as plain skinned meshes with bone weights and shape keys
 // (including Sentada on legs; no Unity Cloth). Maps are pre-coloured (no Unity tint). The woman brawler's Crane
-// cloth set keeps priority; Common and Uncommon wear the Common mage set; men keep tunica_maga.
+// cloth set keeps priority; Common and Uncommon wear the Common mage set; men keep tunica_maga, except the man Healer's own sets (HeavyArmour.Healer.cs).
 public sealed partial class HeavyArmour
 {
     public const string WitchTopPrefix = "bruja_pecho_s",
@@ -20,10 +20,10 @@ public sealed partial class HeavyArmour
     const float WitchSole = 0.023f; // m the boot heel reaches under the bare foot (bruja_maga.py gu.SOLE["heel"] = -0.0230)
 
     public static bool IsWitch(string piece) => !string.IsNullOrEmpty(piece) && piece.StartsWith(WitchPrefix, StringComparison.Ordinal);
-    public static bool IsWitchTop(string piece) => !string.IsNullOrEmpty(piece) && piece.StartsWith(WitchTopPrefix, StringComparison.Ordinal);
-    public static bool IsWitchLegs(string piece) => !string.IsNullOrEmpty(piece) && piece.StartsWith(WitchLegsPrefix, StringComparison.Ordinal);
-    public static bool IsWitchGloves(string piece) => !string.IsNullOrEmpty(piece) && piece.StartsWith(WitchGloves, StringComparison.Ordinal);
-    public static bool IsWitchBoots(string piece) => !string.IsNullOrEmpty(piece) && piece.StartsWith(WitchBoots, StringComparison.Ordinal);
+    public static bool IsWitchTop(string piece) => (!string.IsNullOrEmpty(piece) && piece.StartsWith(WitchTopPrefix, StringComparison.Ordinal)) || IsHealerTop(piece);
+    public static bool IsWitchLegs(string piece) => (!string.IsNullOrEmpty(piece) && piece.StartsWith(WitchLegsPrefix, StringComparison.Ordinal)) || IsHealerLegs(piece);
+    public static bool IsWitchGloves(string piece) => (!string.IsNullOrEmpty(piece) && piece.StartsWith(WitchGloves, StringComparison.Ordinal)) || IsHealerGloves(piece);
+    public static bool IsWitchBoots(string piece) => (!string.IsNullOrEmpty(piece) && piece.StartsWith(WitchBoots, StringComparison.Ordinal)) || IsHealerBoots(piece);
 
     public static int WitchVariantOf(int seed) => ((seed % WitchVariantCount) + WitchVariantCount) % WitchVariantCount;
 
@@ -32,6 +32,7 @@ public sealed partial class HeavyArmour
     // shortcut: Epic and up wear the Rare model until theirs exist.
     public static string[] WitchPieces(GearItem piece, bool woman, AdventurerClass? cls)
     {
+        if (!woman) return HealerPieces(piece, woman, cls); // the man Healer's Peregrino and Custodia sets ride this dispatch
         if (!woman || piece == null || piece.Kind != GearKind.Armour || piece.Weight != Armour.Cloth || piece.Rarity < Rarity.Rare)
             return Array.Empty<string>();
         if (CranePiece(piece, woman, cls) != null || ArcherPieces(piece, woman, cls).Length > 0) return Array.Empty<string>(); // the woman Marksman has her own Rare set

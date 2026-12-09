@@ -239,9 +239,9 @@ public partial class GuildBootstrap
     {
         "casco" or HeavyArmour.KnightHelm => GearSlot.Head,
         "peto_placas" or "peto_media_copa" or "peto_corse" or "jubon_armar" or "camisa" or "hombreras" or HeavyArmour.KnightTop or HeavyArmour.WarriorTop or HeavyArmour.WarriorShoulder => GearSlot.Chest,
-        "coderas" or "brazales" or HeavyArmour.KnightGloves or HeavyArmour.WarriorBracers or HeavyArmour.WitchGloves or HeavyArmour.ArcherBracers or HeavyArmour.ArcherBracers + HeavyArmour.ArcherHumanTag or HeavyArmour.ArcherUncommonBracers or HeavyArmour.ArcherRareBracers => GearSlot.Hands,
+        "coderas" or "brazales" or HeavyArmour.KnightGloves or HeavyArmour.WarriorBracers or HeavyArmour.WitchGloves or HeavyArmour.PilgrimGloves or HeavyArmour.CustodyGloves or HeavyArmour.ArcherBracers or HeavyArmour.ArcherBracers + HeavyArmour.ArcherHumanTag or HeavyArmour.ArcherUncommonBracers or HeavyArmour.ArcherRareBracers => GearSlot.Hands,
         "pantalon" or "faldar" or "faldon" or "faja" or "rodilleras" or "falda_tela" or "falda_larga" or HeavyArmour.KnightLegs or HeavyArmour.WarriorLegs => GearSlot.Legs,
-        "grebas" or "medias" or HeavyArmour.KnightBoots or HeavyArmour.WarriorBoots or HeavyArmour.MageBoots or HeavyArmour.WitchBoots or HeavyArmour.ArcherBoots or HeavyArmour.ArcherBoots + HeavyArmour.ArcherHumanTag or HeavyArmour.ArcherUncommonBoots or HeavyArmour.ArcherRareBoots => GearSlot.Feet,
+        "grebas" or "medias" or HeavyArmour.KnightBoots or HeavyArmour.WarriorBoots or HeavyArmour.MageBoots or HeavyArmour.WitchBoots or HeavyArmour.PilgrimBoots or HeavyArmour.CustodyBoots or HeavyArmour.ArcherBoots or HeavyArmour.ArcherBoots + HeavyArmour.ArcherHumanTag or HeavyArmour.ArcherUncommonBoots or HeavyArmour.ArcherRareBoots => GearSlot.Feet,
         _ when HeavyArmour.IsMageTop(piece) || HeavyArmour.IsWitchTop(piece) || HeavyArmour.IsArcherTop(piece) => GearSlot.Chest,
         _ when HeavyArmour.IsWitchLegs(piece) || HeavyArmour.IsArcherLegs(piece) => GearSlot.Legs,
         _ when HeavyArmour.IsArcherHead(piece) => GearSlot.Head,
