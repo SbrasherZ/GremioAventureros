@@ -302,7 +302,9 @@ public class FirstPersonBodyGalleryTests : ArenaFixture
             foreach (var (what, into) in new[] { ("golpe", blows), ("reposo", rests), ("guardia", guards) })
             {
                 bool blow = what == "golpe";
-                Player.PoseForShot(blow ? ArenaPlayer.Action.Swing : ArenaPlayer.Action.Idle, !blow ? 0 : Player.Loadout.IsRanged ? 0.3f : CombatTuning.LightHitAt, 0, 0, what == "guardia");
+                // The right button: a guard, a crossbow's aim at the eye, a bow's full draw (a bow or crossbow raises no guard).
+                if (what == "guardia" && Player.Loadout.Draws) Player.PoseForDraw(1f);
+                else Player.PoseForShot(blow ? ArenaPlayer.Action.Swing : ArenaPlayer.Action.Idle, !blow ? 0 : Player.Loadout.IsRanged ? 0.3f : CombatTuning.LightHitAt, 0, 0, what == "guardia");
                 Player.Body.Refresh();
                 yield return null;
                 Debug.Log($"[QA] {family} {what}: short R {Player.Body.ReachMiss(0):0.000} L {Player.Body.ReachMiss(1):0.000} m");

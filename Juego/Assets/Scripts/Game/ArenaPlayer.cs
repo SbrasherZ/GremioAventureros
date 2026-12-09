@@ -164,6 +164,10 @@ public sealed partial class ArenaPlayer : MonoBehaviour
     public int LastHand { get; private set; } = -1;
     public bool Blocking { get; private set; }
     public float BlockWeight { get; private set; } // 0..1, eased, for the arms
+    // A crossbow raises no guard (Loadout.CanGuard): its right button shoulders it and aims down it, the view narrowed like a drawn bow's.
+    public bool Aiming { get; private set; }
+    public float AimWeight { get; private set; } // 0..1, eased over AimRaiseTime, for the arms
+    const float AimRaiseTime = 0.15f;              // s to bring the crossbow from the hip to the eye
     public float ParryFlick => parryReady && Blocking ? Mathf.Clamp01(1 - (Time.time - blockStart) / CombatTuning.ParryWindow) : 0;
     public bool Whiffed { get; private set; }      // the heavy in recovery missed: goblins punish it
     public bool InHeavyRecovery => Current == Action.Heavy && Progress > CombatTuning.HeavyHitAt;
@@ -251,7 +255,7 @@ public sealed partial class ArenaPlayer : MonoBehaviour
         root.localPosition = new Vector3(0, AdventurerFigure.FeetBelowRoot - body.height / 2, 0); // the figure hangs 1 m below its root; the player's origin is half a body above the floor
         var figure = GuildBootstrap.BuildBossCombatFigure(root, look, gear, hideHelmet: false, cls);
         figure.RigArms();
-        Body = FirstPersonBody.Create(figure, cam, transform, Rig, () => Attacking || Cast != null || Blocking || Current == Action.Charge);
+        Body = FirstPersonBody.Create(figure, cam, transform, Rig, () => Attacking || Cast != null || Blocking || Aiming || Current == Action.Charge);
         eyeHeight = Body.EyeHeightAboveFeet;
         if (Loadout != null) { Body.OnEquip(Loadout); Body.SetSheathed(!Sheath.InHand); }
     }
@@ -522,8 +526,11 @@ public sealed partial class ArenaPlayer : MonoBehaviour
         ChargeLevel = chargeLevel;
         ChargeProgress = chargeLevel / (float)CombatTuning.ChargeLevels;
         ActionTime = 1;
-        Blocking = blocking;
-        BlockWeight = blocking ? 1 : 0;
+        // The right button's pose: a guard, or with a crossbow the aim (a bow's draw is PoseForDraw).
+        Blocking = blocking && Loadout.CanGuard;
+        BlockWeight = Blocking ? 1 : 0;
+        Aiming = blocking && !Loadout.CanGuard && !Loadout.Draws;
+        AimWeight = Aiming ? 1 : 0;
         blockStart = Time.time - 1;
         Rig.Animate(0);
     }
@@ -725,6 +732,7 @@ public sealed partial class ArenaPlayer : MonoBehaviour
         bool restLocked = Resting || StandingUp;
         bool wantSneak = !stunned && !restLocked && (arena.PlayerSneakingForTest || (canRead && keyboard.leftCtrlKey.isPressed));
         Vector2 move = Vector2.zero;
+        Aiming = false; // Guard sets it while the right button is held
         if (canRead)
         {
             Look(mouse);
@@ -788,12 +796,13 @@ public sealed partial class ArenaPlayer : MonoBehaviour
         }
         TickSheath(dt);
         Advance(dt, now, mouse);
-        View.fieldOfView = Mathf.MoveTowards(View.fieldOfView, Current == Action.Charge && Loadout.Draws ? DrawFov : Fov, FovEase * dt);
+        View.fieldOfView = Mathf.MoveTowards(View.fieldOfView, (Current == Action.Charge && Loadout.Draws) || Aiming ? DrawFov : Fov, FovEase * dt);
         if (Blocking && Time.time - blockStart >= (guardSeen + 1) * EnemyAiTuning.SustainedGuardSeconds) { guardSeen++; Moved?.Invoke(PlayerMove.Guard); }
         Walk(move, dt);
         viewBob.Tick(HorizontalSpeed, Current != Action.Airborne && Current != Action.Dodge && DownAmount <= 0f, dt);
         Apply();
         BlockWeight = Mathf.MoveTowards(BlockWeight, Blocking ? 1 : 0, dt / 0.09f);
+        AimWeight = Mathf.MoveTowards(AimWeight, Aiming ? 1 : 0, dt / AimRaiseTime);
     }
 
     // The gesture runs whatever else the player does (running and dashing go on); the weapon changes place at its middle.
@@ -1320,7 +1329,7 @@ public sealed partial class ArenaPlayer : MonoBehaviour
         {
             int level = Skills.SlotLevel(slot);
             Note?.Invoke(!Skills.Unchosen(slot) ? $"Desbloqueas {name} en el nivel {level}"
-                : Stats.Level >= level ? "Elegí tu habilidad en el gremio: Tab, pestaña Habilidades" : $"En el nivel {level} elegís una habilidad");
+                : Stats.Level >= level ? "Elige tu habilidad en el gremio: Tab, pestaña Habilidades" : $"En el nivel {level} eliges una habilidad");
             return;
         }
         if (SkillRules.NeedsFocus(r))
@@ -1978,6 +1987,7 @@ public sealed partial class ArenaPlayer : MonoBehaviour
     {
         bool riposting = riposteLeft > 0;
         bool want = (mouse.rightButton.isPressed && Loadout.CanGuard) || riposting; // a bow or crossbow raises no guard
+        Aiming = mouse.rightButton.isPressed && !Loadout.CanGuard && !Loadout.Draws && Current is Action.Idle or Action.Swing; // a bow's right button draws
         bool free = Current == Action.Idle || (Current == Action.Swing && resolved) || Current == Action.Charge;
         if (want && !Blocking && free)
         {

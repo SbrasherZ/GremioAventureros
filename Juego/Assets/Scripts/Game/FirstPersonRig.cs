@@ -83,7 +83,28 @@ public sealed partial class FirstPersonRig : MonoBehaviour
     static readonly Pose RestCrossbow = P(0.17f, -0.25f, 0.34f, V(-0.1f, 0.06f, 1), V(-1, 0, 0));
     static readonly Pose AimCrossbow = P(0.08f, -0.19f, 0.3f, V(-0.03f, 0.03f, 1), V(-1, 0, 0));
     static readonly Pose ReloadCrossbow = P(0.19f, -0.36f, 0.4f, V(-0.35f, -0.25f, 1), V(-1, -0.4f, -0.3f));
+    // A crossbow raises no guard (Loadout.CanGuard): the right button shoulders it and aims down it, as a rifle in a shooter. Keyed
+    // where the eye sees it, for any arms: the bolt under the eye and along the look (parallel to it, so it runs to the crosshair),
+    // the top of the weapon (its rail, or the magazine on it) just under the crosshair, the stock back to the cheek and shoulder.
+    const float AdsAhead = 0.26f;          // m ahead of the eye: the trigger hand (the stock reaches back past the eye to the shoulder)
+    const float AdsSightBelowEye = 0.012f; // m between the eye line and the top of the weapon
+    const float AdsSupportAhead = 0.12f;   // m ahead of the trigger hand: the other hand under the fore-end, pulling it into the shoulder
+    static readonly Vector3 AdsSupportUnder = new Vector3(-0.05f, -0.04f, 0); // m: that hand to the left of and under the stock, where its fingers show
+    static readonly Vector3 AdsBlade = V(0, 0, 1), AdsEdge = V(-1, 0, 0); // the bolt along the look; the rail straight up, no cant
     static readonly Vector3 FocusEdge = V(-1, 0, 0.25f); // a grimoire's cover (its -z) toward the eye
+    // A grimoire is read, not brandished (author, 2026-12-09: «el libro se agarra mal», held by a corner like a sign): it stands
+    // on the fingers under the middle of its bottom edge, low at the right, its top leaning away like a page being read, the
+    // cover turned to the eye and never rolled. Keyed where the eye sees it, for any arms; it follows the wand's cast motions only
+    // by a share, and in the guard comes up nearly upright before the chest. References: kit-combate/referencias_primera_persona.md.
+    const float BookHoldAcross = 0.5f;     // of its width from the spine: where the fingers hold its bottom edge (GripOf's 0.3 hung it by a corner)
+    static readonly Vector3 BookRead = new Vector3(0.25f, -0.22f, 0.4f); // m from the eye: the hand under the book, in the lower right of the view (at y -0.36 it was under the frame, at x 0.3 the fore-edge left it)
+    const float BookYaw = 8f;              // degrees the fore-edge turns toward the eye, the cover facing in a little (at 25 the bottom edge fell steeply to the right)
+    static readonly Quaternion BookTurn = Quaternion.Euler(0, BookYaw, 0);
+    // The spine's way up, leaning ~45 degrees away so the cover is seen foreshortened (at 37 it faced the eye flat, at 55 it lay
+    // like a tray), and the bottom edge level: both turned by the yaw, so Rotation's projection rolls nothing.
+    static readonly Vector3 BookUp = BookTurn * V(0, 0.71f, 0.71f), BookAcross = BookTurn * V(-1, 0, 0);
+    const float BookFollow = 0.35f;        // of a wand's cast motion that the hand with the book makes
+    static readonly Pose BookWard = P(0.22f, -0.2f, 0.36f, BookTurn * V(0, 0.94f, 0.34f), BookTurn * V(-1, 0, 0)); // the guard: raised nearly upright, still right of the middle
     static readonly Vector3[] Elbow = { new Vector3(0.42f, -0.72f, 0.05f), new Vector3(-0.42f, -0.72f, 0.05f) };
 
     // ---------- The light combo by weapon family ----------
@@ -198,6 +219,8 @@ public sealed partial class FirstPersonRig : MonoBehaviour
     readonly Weapon[] heldWeapon = new Weapon[2];
     Transform glint;
     BowString bowString; // of the bow in the left hand
+    float sightRise;     // m from the main hand's grip up to the top of what it holds (a crossbow's rail or magazine)
+    float eyeKeyed;      // 0..1, set by Compute: how much of the pose is keyed where the eye sees it (Near leaves that share alone)
     Vector3 lag, bob;
     float bobPhase, jolt;
 
@@ -290,12 +313,15 @@ public sealed partial class FirstPersonRig : MonoBehaviour
         t.SetParent(hands[hand], false);
         var rotation = Quaternion.LookRotation(Vector3.right, Vector3.up); // the weapon's y along Blade, its flat side across the fist
         var grip = WeaponModel.GripOf(w).Centre; // the fist on the middle of the grip
+        if (w.Family == WeaponFamily.Grimoire) grip.x = w.Width * BookHoldAcross; // along the same bottom edge, so the hook of the fingers is unchanged
         t.localRotation = rotation;
         t.localPosition = -(rotation * grip);
         WeaponModel.CastNoShadow(model);
         held[hand] = t;
         heldWeapon[hand] = w;
         tipLocal[hand] = new Vector3(0, b.max.y, 0);
+        if (hand == 0) sightRise = -b.min.z; // the model's -z is a crossbow's rail side
+
     }
 
     static Bounds Bounds(GameObject model)
@@ -339,9 +365,10 @@ public sealed partial class FirstPersonRig : MonoBehaviour
             }
             else
             {
-                // The other hand goes with the weapon as Near turned it.
+                // The other hand goes with the weapon as Near turned it. A pose keyed where the eye sees it (a book, a crossbow
+                // at the eye) is left there.
                 var keyed = right.Blade;
-                right = Near(right, 0);
+                right = Pose.Lerp(Near(right, 0), right, eyeKeyed);
                 var turned = Quaternion.FromToRotation(keyed, right.Blade);
                 left = together ? new Pose(right.Pos + turned * apart, turned * left.Blade, turned * left.Edge) : Near(left, 1);
             }
@@ -470,7 +497,7 @@ public sealed partial class FirstPersonRig : MonoBehaviour
     const float RealArmBladeForward = 0.5f; // of a melee weapon's forward lean that is kept
     const float RealDrawNearest = 0.2f;     // m ahead of the eye: the nearest the hand that draws the bow comes
     const float RealArmSideMax = 0.6f;      // of its distance ahead: the furthest to a side a hand with a weapon goes (wound up it left the picture)
-    const float RealCrossbowSupport = 0.08f; // m ahead of the trigger hand for the hand under the stock (0.2 with the sleeves)
+    const float RealCrossbowSupport = 0.04f; // m ahead of the trigger hand for the hand under the stock (0.2 with the sleeves; at 0.08 it fell short with the crossbow at the hip)
     // The shield's guard with the real arm: low at the left, so the board covers a corner and not the middle of the view.
     static readonly Pose RealBlockShield = P(-0.36f, -0.39f, 0.54f, V(0, 1, 0.05f), V(1, 0, 0.15f));
     // The same with the forearm through a strap: nearer the middle, where the forearm lies across behind the board.
@@ -478,7 +505,7 @@ public sealed partial class FirstPersonRig : MonoBehaviour
     // A tower shield on its bar is wider than the rest: further out, so that the middle stays clear.
     static readonly Vector3 RealTowerOut = new Vector3(-0.12f, -0.02f, 0);
     // A crossbow with the real arms is held before the chest, where the left hand reaches under its stock.
-    static readonly Vector3 RealCrossbowIn = new Vector3(-0.14f, 0, 0);
+    static readonly Vector3 RealCrossbowIn = new Vector3(-0.1f, -0.04f, 0); // low at the hip, right of the middle: unlike the aim (at x -0.06 the other hand fell 4 cm short)
 
     Pose Near(Pose p, int hand)
     {
@@ -545,6 +572,7 @@ public sealed partial class FirstPersonRig : MonoBehaviour
     {
         var l = loadout;
         float t = p.Progress;
+        eyeKeyed = 0;
         if (p.Current != ArenaPlayer.Action.Charge) heldSide = null;
         if (l.MainProfile.Family == WeaponFamily.Bow) return BowPoses(p, t);
         if (l.MainProfile.Family is WeaponFamily.Crossbow or WeaponFamily.RepeatingCrossbow) return CrossbowPoses(p, t);
@@ -740,7 +768,16 @@ public sealed partial class FirstPersonRig : MonoBehaviour
         }
         var rest = new Pose(RestStaff.Pos + OneHandLift, RestStaff.Blade, FocusEdge);
         var hand = CastPose(CastHand[g], rest, c);
-        return (new Pose(hand.Pos, hand.Blade, FocusEdge), CastPose(FreeHand[g], RestFocus, c));
+        return (IsBook ? Book(hand, 0) : new Pose(hand.Pos, hand.Blade, FocusEdge), CastPose(FreeHand[g], RestFocus, c));
+    }
+
+    bool IsBook => loadout.MainProfile.Family == WeaponFamily.Grimoire;
+
+    // The book's pose from where a wand's hand would be: only a share of the move, always upright and readable.
+    static Pose Book(Pose wandHand, float guard)
+    {
+        var read = new Pose(BookRead + (wandHand.Pos - (RestStaff.Pos + OneHandLift)) * BookFollow, BookUp, BookAcross);
+        return Pose.Lerp(read, BookWard, guard);
     }
 
     // The other hand lower on a staff: beside the shaft for the sleeves, on it for the Boss's own hand, which closes round it.
@@ -748,6 +785,7 @@ public sealed partial class FirstPersonRig : MonoBehaviour
 
     (Pose, Pose) StaffPoses(ArenaPlayer p, float t)
     {
+        if (IsBook) eyeKeyed = 1;
         if (p.Cast != null && p.Current is ArenaPlayer.Action.Swing or ArenaPlayer.Action.Heavy) return CastPoses(p);
         Pose staff = RestStaff;
         if (p.Current == ArenaPlayer.Action.Swing)
@@ -763,30 +801,35 @@ public sealed partial class FirstPersonRig : MonoBehaviour
         // a spell charges or flies.
         float raise = p.Current == ArenaPlayer.Action.Charge ? 1 : p.Current is ArenaPlayer.Action.Swing or ArenaPlayer.Action.Heavy ? Mathf.Sin(t * Mathf.PI) : 0;
         var cast = Pose.Lerp(RestStaff, staff, 0.45f).Shifted(OneHandLift * (1 - p.BlockWeight));
-        return (new Pose(cast.Pos, cast.Blade, FocusEdge), Pose.Lerp(RestFocus, RaiseFocus, raise));
+        return (IsBook ? Book(cast, p.BlockWeight) : new Pose(cast.Pos, cast.Blade, FocusEdge), Pose.Lerp(RestFocus, RaiseFocus, raise));
     }
 
     (Pose, Pose) CrossbowPoses(ArenaPlayer p, float t)
     {
         Pose bow = RestCrossbow;
+        float kick = 0;
         if (p.Current == ArenaPlayer.Action.Charge) bow = AimCrossbow;
         else if (p.Current is ArenaPlayer.Action.Swing or ArenaPlayer.Action.Heavy)
         {
-            // Up to the eye, a kick back at the shot, and down again.
+            // From the hip: up toward the eye, a kick back at the shot, and down again.
             bow = t < CombatTuning.LightHitAt ? Pose.Lerp(RestCrossbow, AimCrossbow, Ease(t / CombatTuning.LightHitAt))
                 : Pose.Lerp(AimCrossbow, RestCrossbow, Ease((t - CombatTuning.LightHitAt) / (1 - CombatTuning.LightHitAt)));
-            float kick = t > CombatTuning.LightHitAt ? Mathf.Exp(-(t - CombatTuning.LightHitAt) * 18) : 0;
-            bow = new Pose(bow.Pos + new Vector3(0, 0.01f, -0.04f) * kick, Quaternion.AngleAxis(-8 * kick, Vector3.right) * bow.Blade, bow.Edge);
+            kick = t > CombatTuning.LightHitAt ? Mathf.Exp(-(t - CombatTuning.LightHitAt) * 18) : 0;
         }
-        // Reloading: tilted down while the free hand works the lever back and forth.
+        // Reloading: tilted down while the free hand works the lever back and forth; it takes the weapon off the eye.
         float reload = p.Magazine != null && p.Magazine.Reloading ? Mathf.Clamp01(Mathf.Min(p.Magazine.ReloadTime - p.Magazine.ReloadLeft, p.Magazine.ReloadLeft) / 0.2f) : 0;
         bow = Pose.Lerp(bow, ReloadCrossbow, reload);
         if (!armsVisible) bow = bow.Shifted(RealCrossbowIn);
-        bow = Pose.Lerp(bow, BlockWeapon, p.BlockWeight);
+        // Aimed (the right button): shouldered at the eye; a shot then kicks it there and it stays up.
+        float aim = Ease(p.AimWeight * (1 - reload));
+        eyeKeyed = aim;
+        bow = Pose.Lerp(bow, new Pose(new Vector3(0, -(sightRise + AdsSightBelowEye), AdsAhead), AdsBlade, AdsEdge), aim);
+        bow = new Pose(bow.Pos + new Vector3(0, 0.01f, -0.04f) * kick, Quaternion.AngleAxis(-8 * kick, Vector3.right) * bow.Blade, bow.Edge);
         float pump = reload * Mathf.Abs(Mathf.Sin(Time.time * 9));
-        // Under the stock, its palm against it; in the guard on the stock itself, closed round it like the other.
-        var under = (bow.Rotation * new Vector3(0.05f, 0, 0) - new Vector3(0.03f, 0, 0)) * (1 - p.BlockWeight);
-        var support = new Pose(bow.Pos + bow.Blade * ((armsVisible ? 0.2f : RealCrossbowSupport) - 0.14f * pump) + under, bow.Blade, bow.Edge);
+        // Under the stock, its palm against it.
+        var under = Vector3.Lerp(bow.Rotation * new Vector3(0.05f, 0, 0) - new Vector3(0.03f, 0, 0), AdsSupportUnder, aim);
+        float ahead = Mathf.Lerp(armsVisible ? 0.2f : RealCrossbowSupport, AdsSupportAhead, aim);
+        var support = new Pose(bow.Pos + bow.Blade * (ahead - 0.14f * pump) + under, bow.Blade, bow.Edge);
         return (bow, support);
     }
 
