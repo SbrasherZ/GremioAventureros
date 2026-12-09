@@ -47,3 +47,20 @@ Ya anotado por el coordinador, no repetido: título del menú, botón «Servidor
 
 - Preferencia del editor `ScriptCompilationDuringPlay = 1` (se borra al terminar).
 - `PlayerPrefs.RanuraPartida = 1` (ranura 2); se borra al terminar para que vuelva a la ranura 1 por defecto.
+
+## Pasada 2 (2026-12-09, noche): partida nueva en ranura 3, tres salidas por el portón, guardar y cargar
+
+Hecha con el editor en modo juego (Unity MCP). Capturas en `Juego/Logs/mcp/` (prefijo `p2_`). Se dejó `RanuraPartida = 2` desde antes de entrar a jugar para que ningún guardado automático toque la ranura 1; `partida_1.json` quedó idéntica al respaldo (se comparó el hash) y `partida_3.json` se borró al final. Hooks usados: `StartNewWorld` por reflexión con `pendingNewGameSlot = 2`, cristal de clase (Guerrero), `TakeContractAsBoss`, `CrossGateForTest`, `ChooseDestinationForTest("dungeon")`, `TakeAllForestPickupsForTest`, `KillAllForestEnemiesForTest`, `ReturnFromForestForTest`, `DismissReturnSummaryForTest`, `Save()` y `LoadSaveSlot(2)`. Teclado y ratón reales: ninguno.
+
+Resultado: las tres salidas (Plaga de slimes, Caja de herramientas extraviada, Despejar campamento de salteadores, todas en el bosque) cambiaron la escena a Arena y volvieron a SampleScene en unos segundos cada una. No hubo cuelgue ni error de consola (solo los avisos de siempre: nivel de calidad «Alto» y `Header` de materiales). Cobre 500 -> 518 -> 544 -> 564. Guardar en la ranura 3 y cargarla (`loadedFromSave = false` antes, para forzar la recarga de escena) devolvió nombre «Gremio Tres», 564 de cobre, los 10 aventureros y una espada Rara en el almacén, iguales.
+
+Problemas:
+
+1. **Cartel del portón contradictorio** (paso 3, tras volver, `p2_10_guardado.png`). El cuadro «Portón del pueblo» dice «E: Cerrar portón» y debajo «BLOQUEADO · Hablar con la guardia». Esperado: un solo estado coherente. Sospecha: `GuildBootstrap.Gate.cs` (texto del cuadro de acción del portón).
+2. **Banda negra de sombra al volver** (pasos 2.1, 2.3, `p2_05_regreso1.png`, `p2_09_regreso3.png`). La mitad inferior de la pantalla es una sombra de las almenas del muro sobre el camino a las 15:04 a 15:09. Ya anotado en la pasada 1 (n.º 14); se repite en cada regreso.
+3. **Aviso «Necesitas un hacha de leñador» sin árbol apuntado** (`p2_03_arena1.png`, `p2_06_arena2.png`). Se repite en el centro de la pantalla mirando al camino. Ya anotado (n.º 9).
+4. **Menú principal: el marco corta «Salir»** (`p2_11_menu.png`). El borde inferior del cuadro de botones pasa por encima del botón «Salir». Menor. Sospecha: `GuildBootstrap.MainMenu.cs` (alto del cuadro).
+5. **Registro «Partida cargada» en cada regreso del bosque** (`p2_09_regreso3.png`, cuadro «Sistema»). El regreso recarga el gremio y escribe «Partida cargada» como si el jugador hubiera cargado. Menor, confunde. Sospecha: `GuildBootstrap.cs` (carga al volver de una salida).
+6. **Mapa «Destinos»** (`p2_02_mapa1.png`): sigue con dos tercios de hoja vacíos y los destinos «Otro pueblo» y «Bosque cercano» en «Próximamente»; el botón «Partir (Enter)» es un renglón sin forma de botón. Ya visto (n.º 5 de la pasada 1).
+
+No probado: pulsar Enter/E reales en el resumen de regreso (usé el hook de cerrar), guardar desde el menú de pausa con el ratón, cargar desde «Cargar partida» del menú con otra ranura en juego, salida a una cueva o cripta, salida con compañeros y de noche. Cargar la misma ranura desde el menú con la partida en juego solo reanuda sin recargar la escena (`LoadSaveSlot` lo hace a propósito); eso no es un fallo.
