@@ -395,10 +395,94 @@ def layer(skin, C, cut, ease, NP, sharp=False, **kw):
     return L
 
 
+# bridge under the cups (author 2026-12-08: «el corsé aprieta el abdomen, no tiene sentido que se funda con el redondel del
+# pecho», option A): on a bust key the leather under the breast is pushed forward only (y), per 1 cm column of rest |x|, out
+# to the upper convex hull of the column's profile from the breast's front-most point down to `reach` m under its lowest:
+# a straight, taut line from the breast to the ribs. moved: m a leather vertex must move to count as breast; nip: m of nipple
+# travel over which it comes in (Bust_35 moves it ~28, Bust_Max 95); side: fades out between these multiples of nipS (further
+# out the rest front face is already the flank and the push went 29 mm into the breast); face: torso front by bt; surf: m a
+# vertex may sit behind its column's front-most one at rest (the flank behind it was pushed 10-17 cm)
+BRIDGE = dict(moved=0.010, reach=0.08, nip=(0.006, 0.020), side=(1.1, 1.3), face=(0.2, 0.3), surf=0.015, bin=0.01)
+
+
+class Bridge(Even):
+    """The corset with its cups: on a bust key the path from the breast's lowest point back into the fold and down the ribs is
+    replaced, column by column, by the taut line to where it touches the ribs again (the lower hull seen from the side).
+    The vertices keep their order along the path: laid on the line by their basis height between its two ends."""
+    C = None
+
+    def shape(self, P, NP):
+        G, wall = super().shape(P, NP)
+        skin, C, S = self.skin, self.C, BRIDGE
+        if P is skin.P0 or C is None or self.base is None:
+            return G, wall
+        if not hasattr(self, "_nips"):     # the two nipples: the front-most skin vertex of each breast
+            m = (skin.warm < 0.5) & (skin.wleg < 0.5) & (skin.P0[:, 2] > 1.15) & (skin.P0[:, 2] < 1.32)
+            self._nips = [int(np.flatnonzero(mm)[np.argmin(skin.P0[mm, 1])])
+                          for mm in (m & (skin.P0[:, 0] > 0.03) & (skin.P0[:, 0] < 0.12), m & (skin.P0[:, 0] < -0.03) & (skin.P0[:, 0] > -0.12))]
+        blend = bf.smoothstep(*S["nip"], float(np.mean(skin.P0[self._nips, 1] - P[self._nips, 1])))
+        if blend <= 0:
+            return G, wall
+        G0 = self.base[0]
+        nS = C.M["nipS"]
+        a, h, bt = C.torso(G0)
+        front = (bt < S["face"][1]) & (a < nS * S["side"][1])     # the torso's front face, not its flanks
+        moved = np.linalg.norm(G - G0, axis=1) > S["moved"]
+        f, z = -G[:, 1], G[:, 2]
+        nb = int(nS * S["side"][1] / S["bin"]) + 2
+        surf = np.zeros(len(G), bool)
+        hulls = [None] * nb        # per 1 cm column of basis |x|: the front envelope (z, f) from the breast's front-most point down
+        for k in range(nb):
+            col = np.flatnonzero(front & (np.abs(a - k * S["bin"]) < 0.8 * S["bin"]))
+            if not len(col):
+                continue
+            zb = np.floor(G0[col, 2] / S["bin"]).astype(int)
+            zb -= zb.min()
+            fmax = np.full(zb.max() + 1, -np.inf)
+            np.maximum.at(fmax, zb, -G0[col, 1])
+            col = col[-G0[col, 1] > fmax[zb] - S["surf"]]       # on the basis' front surface: the flank behind stays
+            surf[col] = True
+            br = col[moved[col] & (h[col] > 0.6) & (h[col] < 1.3)]
+            if not len(br):
+                continue
+            zN = z[br[np.argmax(f[br])]]
+            reg = col[(z[col] <= zN) & (z[col] >= z[br].min() - S["reach"])]
+            hull = []                       # upper hull of (z, f), z ascending: the taut line under the breast
+            for i in reg[np.argsort(z[reg])]:
+                while len(hull) >= 2 and ((hull[-1][0] - hull[-2][0]) * (f[i] - hull[-2][1]) - (hull[-1][1] - hull[-2][1]) * (z[i] - hull[-2][0])) >= 0:
+                    hull.pop()
+                hull.append((z[i], f[i]))
+            hulls[k] = np.array(hull)
+
+        def envelope(k, zz):
+            H = hulls[k] if 0 <= k < nb else None
+            if H is None or len(H) < 2:
+                return np.full(len(zz), np.nan)
+            return np.where((zz >= H[0, 0]) & (zz <= H[-1, 0]), np.interp(zz, H[:, 0], H[:, 1]), np.nan)
+
+        w = blend * surf * (1 - bf.smoothstep(nS * S["side"][0], nS * S["side"][1], a)) * (1 - bf.smoothstep(*S["face"], bt))
+        on = np.flatnonzero(w > 1e-3)
+        k0 = np.floor(a[on] / S["bin"]).astype(int)
+        fr = a[on] / S["bin"] - k0
+        e0 = np.array([envelope(k, z[[i]])[0] for k, i in zip(k0, on)])
+        e1 = np.array([envelope(k + 1, z[[i]])[0] for k, i in zip(k0, on)])
+        e = np.where(np.isnan(e0), e1, np.where(np.isnan(e1), e0, lerp(e0, e1, fr)))
+        push = np.where(np.isnan(e), 0.0, np.maximum(e - f[on], 0.0))     # only forward, out to the envelope
+        G_prev, G = G, G.copy()
+        G[on, 1] -= w[on] * push
+        assert np.isfinite(G).all()
+        d = np.linalg.norm(G - G_prev, axis=1)
+        print("  puente: %d vertices, hasta %.1f mm (pezon %.0f%%)" % ((d > 1e-4).sum(), d.max() * 1000, blend * 100))
+        wall = wall + (G[self.bidx] - G_prev[self.bidx])
+        self.last = (G, bf.vnormals(G, self.cl.T))
+        return G, wall
+
+
 def corset(C, skin, NP, spec):
-    cl.Layer = Even
+    cl.Layer = Bridge if spec.get("bridge") else Even
     layers, decos = cl.chest_parts(C, skin, spec)
     cl.Layer = Layer
+    layers[0].C = C
     layers[0].off = layers[0].off + CORSET_LIFT
     layers[0].base = None
     layers[0].shape(skin.P0, NP)
@@ -697,7 +781,7 @@ def shoulder(C, skin, NP, S):
 
 ZARZA = dict(
     corset=dict(name="x", cut=("corset", dict(dip=1.10, cup=1.125, side=1.08, back=1.02, bot=0.33, point=-0.03, strap=0)), trim=0,     # (straps stood off the shoulder and came through the cape)
-                cups="partida", side_panel=True, ease=EASE_CORSET, studs=((0.40, 0.045), (0.40, 0.095)),
+                cups="partida", side_panel=True, ease=EASE_CORSET, bridge=True, studs=((0.40, 0.045), (0.40, 0.095)),
                 front_straps=((0.43, 0.42, 0.016), (0.565, 0.42, 0.016), (0.70, 0.42, 0.016))),
     shirt=dict(bot=UNDER_BOT, front=1.045, collar=0.020), sleeves=(-0.04, 0.97),
     shoulder=dict(side=1, r=0.036, drop=0.022, lens=(0.130, 0.088, 0.045), zig=(8, 0.038, "pico"), ease=0.0075, step=0.004,
@@ -836,7 +920,7 @@ def sleeve_creases(C, s1):
 
 HALCON = dict(
     corset=dict(name="x", cut=("corset", dict(dip=1.09, cup=1.125, side=1.07, back=1.0, bot=0.34, point=-0.025, strap=0)),
-                cups="media", side_panel=True, ease=EASE_CORSET, studs=((1.26, 0.075), (0.42, 0.05), (0.42, 0.10), (0.56, 0.115)),
+                cups="media", side_panel=True, ease=EASE_CORSET, bridge=True, studs=((1.26, 0.075), (0.42, 0.05), (0.42, 0.10), (0.56, 0.115)),
                 front_straps=(), trim=0),
     shirt=dict(bot=UNDER_BOT, front=1.035, collar=0.016), sleeves=(0.80, 0.10),
     bell=dict(side=1, out=0.0075, folds=(9, 0.0050)),    # the loose left sleeve: room from the armpit down, gathered at the cuff, long
