@@ -231,7 +231,7 @@ def decorate(deco, seed=0, male=False):
         ob["adornos"] = "+".join(list(deco["trim"]) + ["cordon"] * deco["cord"] + ["cinturon"] * deco.get("belt", False)
                                  + ["broche"] * deco["brooch"] + ["botones"] * deco.get("buttons", False)
                                  + ["estola"] * deco.get("stole", False) + ["faja"] * deco.get("sash", False)
-                                 + [deco["waist"]] * bool(deco.get("waist")))
+                                 + [deco.get("waist")] * bool(deco.get("waist")))
     return post
 
 

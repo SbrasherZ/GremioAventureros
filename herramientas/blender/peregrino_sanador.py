@@ -408,13 +408,12 @@ CENSER_H, CENSER_R = 0.072, 0.018               # m: silver censer height and ra
 CENSER_RING_UP = 0.0115                         # m above the censer origin where its short chain hooks on
 
 # Waist cord: white-and-silver twisted cord knotted over the belt at the left front, two tails with a tassel each
-CORD_X = 0.084                                  # m: knot centre across the front (over the left stole, clear of the side slit)
+CORD_X = 0.108                                  # m: knot centre across the front (the blue between the left stole's edge and the side slit: white on blue reads)
 CORD_R = 0.0040                                 # m: cord radius (8 mm thick)
 CORD_SIDES = 6                                  # sides of the cord tube (half white, half silver: a spiral)
 CORD_STEP = 0.010                               # m: station spacing along a tail
 CORD_START_DROP = 0.006                         # m under the belt middle where the tails leave the knot
-CORD_TAILS = ((0.078, 0.800), (0.092, 0.762))   # (x across the front, z of the tassel head): the tassels end at mid-thigh, over the stole
-CORD_STOLE_LIFT = STOLE_SKIRT_GAP + STOLE_THICK + 0.001   # m: the cord lies over the stole's face, not over the bare skirt
+CORD_TAILS = ((0.106, 0.800), (0.117, 0.762))   # (x across the front, z of the tassel head): the tassels end at mid-thigh
 CORD_KNOT = (0.026, 0.020, 0.015)               # m (along the belt, across, out) of the knot
 CORD_KNOT_BANDS = (0.30, 0.62)                  # height fractions of the two silver bands round the knot
 CORD_KNOT_BAND_H = 0.0030                       # m: silver band height
@@ -469,7 +468,10 @@ SLIT_RIM_OUT_SINK = -0.0004                     # m: outer edge tucked into skir
 SIT_CHEST = dict(lap_clear=0.010, stole_lift=0.004, knee_r=0.026, knee_hang_clear=0.022,
                  knee_max_fwd=0.028, seat_clear=0.012, hang_clear=0.010, book_clear=0.012,
                  smooth_rounds=6)
-SIT_SKIRT = dict(thigh_x=0.083, lap_clear=0.007, smooth_rounds=6, top_band=0.012)
+SIT_SKIRT = dict(thigh_x=0.083, lap_clear=0.007, smooth_rounds=6,
+                 front_y=-0.02, bridge=0.020, outer_x=0.13, outer_slope=1.1, outer_drop=0.06,    # front panel marched over the lap
+                 x_span=0.26, grid_nx=27, march_ny=48, settle=0.055, knee_r=0.026, knee_hang_clear=0.022, knee_max_fwd=0.028,
+                 seat_clear=0.004, seat_pct=5, seat_spread=0.25, seat_droop=0.20, min_clear=0.004, relax_rounds=2, relax_alpha=0.5, push_reach=0.04, floor_z=0.035, same_col=0.008)
 
 # Boots (fixed brown leather knee boots with darker leather cuff & sole, silver knee band, no gold, no chrome)
 BOOT = dict(z0=0.150, z1=0.478, cuff=0.420, heel=-0.0220, back=0.050, arch=-0.0020)
@@ -3304,7 +3306,7 @@ def waist_cord(car_dec, car_hang, belt_idx, pts_b, hm, skin, Wh):
     for h_b in CORD_KNOT_BANDS:
         f = float(np.interp(h_b, [p[0] for p in prof], [p[1] for p in prof])) * 1.05
         knot.append(stack([(kh * h_b, ring(f)), (kh * h_b + CORD_KNOT_BAND_H, ring(f))], SILVER_TRIM))
-    car_dec.add_curve_solid(belt_idx, int(np.argmin(np.where(pts_b[:, 1] < hm[0][1], np.abs(pts_b[:, 0] - CORD_X), np.inf))), join(knot), BELT["t"] + STOLE_BELT_GAP + STOLE_THICK + 0.0004, Wh, "cord")
+    car_dec.add_curve_solid(belt_idx, int(np.argmin(np.where(pts_b[:, 1] < hm[0][1], np.abs(pts_b[:, 0] - CORD_X), np.inf))), join(knot), BELT["t"] + 0.0004, Wh, "cord")
 
     z_belt_top = BELT["z"] + 0.004
     z0 = BELT["z"] - CORD_START_DROP
@@ -3327,7 +3329,7 @@ def waist_cord(car_dec, car_hang, belt_idx, pts_b, hm, skin, Wh):
         ts_t = np.concatenate([ts_t, np.full(3, t_end)])
         rad = np.concatenate([rad, CORD_TASSEL_HEAD_R * np.array((0.8, 1.0, 0.55))])
         bead = np.concatenate([bead, np.zeros(3, bool)])
-        P = np.array([_skirt_point(hm, t, z, CORD_R + CORD_STOLE_LIFT, crest=True) for t, z in zip(ts_t, zs_t)])
+        P = np.array([_skirt_point(hm, t, z, CORD_R, crest=True) for t, z in zip(ts_t, zs_t)])
         r_of = lambda v, rad=rad: float(np.interp(v, np.linspace(0.0, 1.0, len(rad)), rad))      # noqa: E731
         V, F, out = gr.tube(P, r_of, CORD_SIDES, cap=False)
         F_mat = []
@@ -3701,6 +3703,11 @@ class SkirtRiderFree(cj.Free):
         return self.W_fixed[:, :Wl.shape[1]]
 
 
+def hem_wave(t):
+    """Hem height offset of the tunic skirt at angle t (other sets swap it: the man archer's leaf points)."""
+    return SKIRT_HEM_WAVE_AMP * math.cos(SKIRT_HEM_WAVES * t)
+
+
 def tunic_skirt(C, skin, yoke, hm, skirt_top, cfg_l):
     """A-line dyed-linen tunic skirt with soft folds, high side slits to the hip bone (forward of the sides so they read from the front),
     white slit rims with a silver thread line, a silver embroidered hem band and the silver-leaf front band."""
@@ -3721,7 +3728,7 @@ def tunic_skirt(C, skin, yoke, hm, skirt_top, cfg_l):
         F_p = cj.sheet(C, skin, yoke, hm, dict(
             span=lambda v: (t_center - h_top, t_center + h_top),
             top=skirt_top,
-            hem=lambda t, hz=hem_z: hz + SKIRT_HEM_WAVE_AMP * math.cos(SKIRT_HEM_WAVES * t),
+            hem=lambda t, hz=hem_z: hz + hem_wave(t),
             nu=nu,
             nv=nv,
             ease=SKIRT_EASE,
@@ -3742,7 +3749,7 @@ def tunic_skirt(C, skin, yoke, hm, skirt_top, cfg_l):
             for i, u in enumerate(us):
                 t_col = t_center + u * half_span
                 tb = t_center + u * max(0.25, h_top - float(slit_open_angle(hem_z, hem_z)))
-                z_v = skirt_top - (j / (nv - 1)) * (skirt_top - (hem_z + SKIRT_HEM_WAVE_AMP * math.cos(SKIRT_HEM_WAVES * tb)))
+                z_v = skirt_top - (j / (nv - 1)) * (skirt_top - (hem_z + hem_wave(tb)))
                 tt = math.remainder(t_col, 2.0 * math.pi)
                 r = float(np.interp(tt, ts_hm, R_hm[int(np.argmin(np.abs(zs_hm - z_v)))], period=2.0 * math.pi))
                 # soft folds fade toward the slit edges so the rims sit flush, and flat over the hips for what hangs there
@@ -4063,13 +4070,137 @@ def feet(C, body, rig, skin, keys):
 
 # ------------------------------------------------------------------ finalization, bust clearance & seated pose key
 
-def sit_drape(ob, body, rig, skin, hipf):
+def _sit_pusher(P, skin):
+    """Returns push(p): lifts a seated cloth point out of the seated skin to SIT_SKIRT min_clear along the skin normal."""
+    S = SIT_SKIRT
+    bvh = BVHTree.FromPolygons([tuple(p) for p in P], [tuple(t) for t in skin.T])
+    Ns = bf.vnormals(P, skin.T)
+
+    def push(p):
+        loc, _, fi, _ = bvh.find_nearest(Vector(p), S["push_reach"])
+        if loc is not None:
+            tri = skin.T[fi]
+            n = unit((Ns[tri] * bf.bary_of(P, tri, np.array(loc))[:, None]).sum(0))
+            sd = float((p - np.array(loc)) @ n)
+            if sd < S["min_clear"]:
+                p = np.array(loc) + n * S["min_clear"]
+        return p
+    return push
+
+
+def _sit_seat_march(V0, V, Vh, rest, fixed, outer, push, seat_z):
+    """Side and back skirt vertices that would hang below the seat: they drop from the belt to the seat plane, then lie on it
+    spreading outward and sagging at its edge (seat_spread / seat_droop of the remaining cloth length, the rest gathers in folds). Returns the new posed positions."""
+    S = SIT_SKIRT
+    out = V.copy()
+    fix_ids = np.flatnonzero(fixed)
+    cen = Vh[fixed][:, :2].mean(0)
+    z_s = seat_z + S["seat_clear"]
+    for i in np.flatnonzero(rest):
+        cand = fix_ids[outer[fix_ids] == outer[i]]
+        d0 = np.linalg.norm(V0[cand, :2] - V0[i, :2], axis=1)
+        close = cand[d0 <= d0.min() + S["same_col"]]
+        j = int(close[np.argmin(V0[close, 2])])
+        s_i = float(np.linalg.norm(V0[i] - V0[j]))
+        h0 = max(float(V[j, 2]) - z_s, 0.0)
+        past = max(s_i - h0, 0.0)
+        xy = Vh[i, :2] + unit(Vh[i, :2] - cen) * past * S["seat_spread"]
+        z = max(float(V[j, 2]) - s_i, z_s) - past * S["seat_droop"]
+        out[i] = push(np.array((xy[0], xy[1], z + (SKIRT_THICK if outer[i] else 0.0))))
+    return out
+
+
+def _sit_front_march(V0, V, Vh, front, outer, free, E, P, push, lap, knee_z, y_knee_front):
+    """Seated front panel: every free vertex is laid along its column over the lap (belt -> thigh top -> knee front -> shin),
+    by cloth length from the belt, so the front lies as one cloth whatever the weights did. Returns the new posed positions."""
+    S = SIT_SKIRT
+    mov, fix = front & (free > 0.02), front & (free <= 0.02)
+    out = V.copy()
+    if not mov.any() or not fix.any():
+        return out
+    fix_ids = np.flatnonzero(fix)
+    r_k = S["knee_r"]
+    arc_k = 0.5 * math.pi * r_k
+    y_hang = y_knee_front - S["knee_hang_clear"]
+    y_lim = y_knee_front - S["knee_max_fwd"]
+    knee_y = y_hang + r_k
+    xs = np.linspace(-S["x_span"], S["x_span"], S["grid_nx"])
+    ys = np.linspace(float(V[fix_ids, 1].max()) + 0.01, knee_y, S["march_ny"])
+    zg = np.full((len(xs), len(ys)), -9.0)
+    for ix, x in enumerate(xs):
+        xm = math.copysign(S["thigh_x"], x if x else 1.0)
+        drop = min(S["outer_slope"] * max(abs(x) - S["outer_x"], 0.0), S["outer_drop"])
+        for iy, y in enumerate(ys):
+            zg[ix, iy] = max(lap(x, y), lap(xm, y) - S["bridge"] - drop)
+    ok = zg > -5.0
+    for ix in range(len(xs)):
+        if ok[ix].any():
+            zg[ix] = np.interp(np.arange(len(ys)), np.flatnonzero(ok[ix]), zg[ix, ok[ix]])
+    for ix in np.flatnonzero(~ok.any(1)):
+        zg[ix] = zg[np.flatnonzero(ok.any(1))[np.argmin(np.abs(np.flatnonzero(ok.any(1)) - ix))]]
+    z_raw = zg.copy()
+    for _ in range(4):
+        pad = np.pad(zg, ((1, 1), (1, 1)), mode="edge")
+        zg = np.maximum(z_raw, 0.5 * zg + 0.125 * (pad[2:, 1:-1] + pad[:-2, 1:-1] + pad[1:-1, 2:] + pad[1:-1, :-2]))
+
+    def grid(x, y):
+        fx = np.clip((x - xs[0]) / (xs[1] - xs[0]), 0.0, len(xs) - 1.001)
+        fy = np.clip((y - ys[0]) / (ys[1] - ys[0]), 0.0, len(ys) - 1.001)
+        i0, j0 = int(fx), int(fy)
+        wx, wy = fx - i0, fy - j0
+        return float((zg[i0, j0] * (1 - wx) + zg[i0 + 1, j0] * wx) * (1 - wy) + (zg[i0, j0 + 1] * (1 - wx) + zg[i0 + 1, j0 + 1] * wx) * wy)
+
+    def march(i):
+        cand = fix_ids[outer[fix_ids] == outer[i]]
+        if not len(cand):
+            cand = fix_ids
+        dx = np.abs(V0[cand, 0] - V0[i, 0])
+        close = cand[dx <= dx.min() + S["same_col"]]
+        j = int(close[np.argmin(V0[close, 2])])
+        s_i = float(np.linalg.norm(V0[i] - V0[j]))
+        x = float(Vh[i, 0])
+        ym = np.linspace(float(V[j, 1]), knee_y, S["march_ny"])
+        zm = np.array([max(lerp(float(V[j, 2]), grid(x, y) + S["lap_clear"], float(sst(0.0, S["settle"], float(V[j, 1]) - y))),
+                           grid(x, y) + S["lap_clear"]) for y in ym])
+        arc = np.concatenate([[0.0], np.cumsum(np.hypot(np.diff(ym), np.diff(zm)))])
+        if s_i <= arc[-1]:
+            y_t, z_t = float(np.interp(s_i, arc, ym)), float(np.interp(s_i, arc, zm))
+            k = min(int(np.searchsorted(arc, s_i)), len(ym) - 1)
+            ty, tz = unit(np.array((ym[k] - ym[max(k - 1, 0)], zm[k] - zm[max(k - 1, 0)])))
+            ny, nz = tz, -ty
+        else:
+            past = s_i - float(arc[-1])
+            if past <= arc_k:
+                a = past / r_k
+                y_t, z_t, ny, nz = knee_y - r_k * math.sin(a), zm[-1] - r_k * (1.0 - math.cos(a)), -math.sin(a), math.cos(a)
+            else:
+                y_t, z_t, ny, nz = y_hang, max((zm[-1] - r_k) - (past - arc_k), S["floor_z"]), -1.0, 0.0
+        p = push(np.array((x, y_t, z_t)))
+        p[1] = max(p[1], y_lim)
+        return p + (SKIRT_THICK * np.array((0.0, ny, nz)) if outer[i] else 0.0)
+
+    ids = np.flatnonzero(mov)
+    for i in ids:
+        out[i] = march(i)
+    if len(E):
+        a, b = np.concatenate([E[:, 0], E[:, 1]]), np.concatenate([E[:, 1], E[:, 0]])
+        deg = np.maximum(np.bincount(a, minlength=len(V)), 1)
+        for _ in range(S["relax_rounds"]):
+            m = np.stack([np.bincount(a, out[b, c], len(V)) for c in range(3)], 1) / deg[:, None]
+            out[ids] += S["relax_alpha"] * (m[ids] - out[ids])
+    for i in ids:
+        out[i] = push(out[i])
+    return out
+
+
+def sit_drape(ob, body, rig, skin):
     """Key 'Sentada' on legs: skirt hangs smoothly on seated thighs, slit rims & hem band follow flush."""
     me = ob.data
     ca = me.color_attributes.get(at.FREE_ATTR)
     free = np.array([d.color[0] for d in ca.data]) if ca else np.zeros(len(me.vertices))
     P = gu.posed(body, rig, gu.poses()["sentada"])
     M = gu.bone_mats(rig, [g.name for g in ob.vertex_groups])
+    knee_z = 0.5 * (float(rig.pose.bones["LeftLowerLeg"].head[2]) + float(rig.pose.bones["RightLowerLeg"].head[2]))
     src = me.shape_keys.key_blocks[0].data if me.shape_keys else me.vertices
     V0 = np.array([v.co for v in src])
     W = np.zeros((len(V0), len(ob.vertex_groups)))
@@ -4077,10 +4208,10 @@ def sit_drape(ob, body, rig, skin, hipf):
         for g in v.groups:
             W[v.index, g.group] = g.weight
     V = pose_v(V0, W, M)
-    hip_h = np.mean([np.array(rig.pose.bones[s + "UpperLeg"].head) for s in ("Left", "Right")], 0)
-    knee_h = np.mean([np.array(rig.pose.bones[s + "LowerLeg"].head) for s in ("Left", "Right")], 0)
+    W_hips = np.zeros_like(W)
+    W_hips[:, [g.name for g in ob.vertex_groups].index("Hips")] = 1.0
+    Vh = pose_v(V0, W_hips, M)
     pg.reset_pose(rig)
-    V_pre = V.copy()
 
     part_arr = np.zeros(len(V0), dtype=int)
     if "parte" in me.attributes:
@@ -4094,26 +4225,13 @@ def sit_drape(ob, body, rig, skin, hipf):
     legs_ = skin.T[(skin.wleg[skin.T] > 0.5).all(1)]
     bvh = BVHTree.FromPolygons([tuple(p) for p in P], [tuple(t) for t in legs_])
     D = np.zeros(len(V))
-    front = is_skirt & (V0[:, 1] < 0.03)
-    on = front & (free > 0.02) & (V[:, 2] > P[legs_.ravel(), 2].max() - 0.30)
+    push = _sit_pusher(P, skin)
+    front = is_skirt & (V0[:, 1] < SIT_SKIRT["front_y"])
+    on = is_skirt & (free > 0.02) & (V[:, 2] > P[legs_.ravel(), 2].max() - 0.30) & (V0[:, 1] < 0.03) & ~front
 
     def lap(x, y):
         hit = bvh.ray_cast(Vector((x, y, 1.5)), Vector((0, 0, -1)))
         return hit[0].z if hit[0] is not None else -9.0
-
-    # The front centre columns hang from the hips (they do not follow either thigh): lay them along the thigh onto the lap
-    u_th = unit(knee_h - hip_h)
-    tops = np.flatnonzero(front & (V0[:, 2] > SKIRT_TOP - SIT_SKIRT["top_band"]))
-    ang0 = np.abs(np.arctan2(V0[:, 0], -(V0[:, 1] + hipf)))
-    w_c = 1.0 - sst(0.0, cj.CENTRE, ang0)
-    for i in np.flatnonzero(front & (w_c > 1e-3) & (V0[:, 2] <= SKIRT_TOP - SIT_SKIRT["top_band"])):
-        j = tops[int(np.argmin(np.abs(V0[tops, 0] - V0[i, 0]) + 0.5 * np.abs(V0[tops, 1] - V0[i, 1])))]
-        s = max(float(V0[j, 2] - V0[i, 2]), 0.0)
-        tgt = V_pre[j] + u_th * s
-        mid = lap(math.copysign(SIT_SKIRT["thigh_x"], tgt[0]), tgt[1])
-        if mid > 0.0:
-            tgt[2] = max(lap(tgt[0], tgt[1]), mid - 0.020) + SIT_SKIRT["lap_clear"]
-        V[i] = lerp(V[i], tgt, float(w_c[i]))
 
     for i in np.where(on)[0]:
         x, y, z = V[i]
@@ -4130,9 +4248,27 @@ def sit_drape(ob, body, rig, skin, hipf):
         deg = np.maximum(np.bincount(a, minlength=len(D)), 1)
         for _ in range(SIT_SKIRT["smooth_rounds"]):
             m = np.bincount(a, D[b], len(D)) / deg
-            D = np.where(is_skirt & (free > 0.02), np.where(on & (D != 0), 0.7 * D + 0.3 * m, 0.4 * D + 0.6 * m), D)
+            D = np.where(is_skirt & (free > 0.02) & ~front, np.where(on & (D != 0), 0.7 * D + 0.3 * m, 0.4 * D + 0.6 * m), D)
     V_new = V.copy()
     V_new[:, 2] += D
+    if front.any():
+        me.calc_loop_triangles()
+        sk_t = np.array([t.vertices[:] for t in me.loop_triangles if is_skirt[t.vertices].all()], int)
+        cen = V0[is_skirt][:, :2].mean(0)
+        outer = (bf.vnormals(V0, sk_t)[:, :2] * (V0[:, :2] - cen)).sum(1) > 0.0
+        y_knee = float(np.percentile(P[legs_.ravel()][np.abs(P[legs_.ravel(), 2] - knee_z) < 0.055, 1], 2))
+        Ef = np.array([e.vertices for e in me.edges])
+        Ef = Ef[front[Ef].all(1)]
+        for i in np.flatnonzero((is_skirt | (part_arr == PART_ID["yoke"])) & ~(front & (free > 0.02))):
+            V_new[i] = push(V_new[i])
+        V_new[front] = _sit_front_march(V0, V_new, Vh, front, outer, free, Ef, P, push, lap, knee_z, y_knee)[front]
+        hips_t = skin.T[(skin.Wb[:, skin.groups.index("Hips")][skin.T] > 0.45).all(1)]
+        seat_z = float(np.percentile(P[hips_t.ravel(), 2], SIT_SKIRT["seat_pct"]))
+        rest = is_skirt & ~front & (free > 0.02) & (V_new[:, 2] < seat_z + SIT_SKIRT["seat_clear"])
+        fixed = is_skirt & ~front & (free <= 0.02)
+        if rest.any() and fixed.any():
+            print("SENTADA asiento z=%.3f, %d vertices de lado/espalda sobre el asiento" % (seat_z, rest.sum()))
+            V_new[rest] = _sit_seat_march(V0, V_new, Vh, rest, fixed, outer, push, seat_z)[rest]
 
     # Keep slit rims, hem band and front band riding flush on the draped skirt
     if is_rider.any() and is_skirt.any():
@@ -4140,15 +4276,15 @@ def sit_drape(ob, body, rig, skin, hipf):
         sk_tris = np.array([t.vertices[:] for t in me.loop_triangles if is_skirt[t.vertices].all()], int)
         if len(sk_tris):
             bvh_sk0 = BVHTree.FromPolygons([tuple(p) for p in V0], [tuple(t) for t in sk_tris])
-            D_vec = V_new - V_pre
+            D_vec = V_new - V
             for vi in np.flatnonzero(is_rider):
                 loc, _, fi, _ = bvh_sk0.find_nearest(Vector(V0[vi]))
                 if loc is not None:
                     tr = sk_tris[fi]
                     bar = bf.bary_of(V0, tr, np.array(loc))
-                    V_new[vi] = V_pre[vi] + (D_vec[tr] * bar[:, None]).sum(0)
+                    V_new[vi] = V[vi] + (D_vec[tr] * bar[:, None]).sum(0)
 
-    D_tot = V_new - V_pre
+    D_tot = V_new - V
     if not me.shape_keys:
         ob.shape_key_add(name="Basis", from_mix=False)
     k = ob.shape_key_add(name="Sentada", from_mix=False)
@@ -4471,7 +4607,7 @@ def _enforce_mozzetta_clear(ob, rig, skin, body):
     pg.reset_pose(rig)
 
 
-def finalize_piece(s, ob, rig, skin, body, dense=False, sit=True, legs_ob=None, hipf=0.0):
+def finalize_piece(s, ob, rig, skin, body, dense=False, sit=True, legs_ob=None):
     """Decimate layered surfaces (keeping custom geometry), drop loose bits, restore own UVs, mark sharp and drape Seated key."""
     if s == "arms":
         drop_glove_layer(ob)
@@ -4493,7 +4629,7 @@ def finalize_piece(s, ob, rig, skin, body, dense=False, sit=True, legs_ob=None, 
     gr.own_uv(ob)
     ob.data.set_sharp_from_angle(angle=math.radians(42))
     if sit and s == "legs":
-        sit_drape(ob, body, rig, skin, hipf)
+        sit_drape(ob, body, rig, skin)
     elif sit and s == "chest":
         sit_drape_chest(ob, body, rig, skin, legs_ob=legs_ob)
 
@@ -5106,7 +5242,7 @@ def _build_all(seed=0, keys_arg=None, dense=False):
         "feet": feet(C, body, rig, skin, keys),
     })
     for s in ("legs", "arms", "feet", "chest"):
-        finalize_piece(s, built[s], rig, skin, body, dense=dense, sit=(s in ("legs", "chest")), legs_ob=built.get("legs"), hipf=C.M["hipf"])
+        finalize_piece(s, built[s], rig, skin, body, dense=dense, sit=(s in ("legs", "chest")), legs_ob=built.get("legs"))
     return built
 
 
@@ -5228,7 +5364,7 @@ def main(args):
             sys.stdout.flush()
     for s in ("legs", "arms", "feet", "chest"):
         if s in built:
-            finalize_piece(s, built[s], rig, skin, body, dense=("denso" in args), sit=(s in ("legs", "chest")), legs_ob=built.get("legs"), hipf=C.M["hipf"])
+            finalize_piece(s, built[s], rig, skin, body, dense=("denso" in args), sit=(s in ("legs", "chest")), legs_ob=built.get("legs"))
     obs = [built[s] for s in SLOTS if s in built]
     tot = 0
     for o in obs:

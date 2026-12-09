@@ -257,15 +257,22 @@ ESTOLA_MEAS = {"CERCA_N": 2, "CERCA_MM": 7.5, "GAP_MAX_MM": 165.0, "ESTIRA_P90":
 ESTOLA_MEAS_M = {"GAP_P90_MM": 50.0, "CERCA_MM": 30.0}
 
 
-def estola(ctx, host=None):
+ESTOLA_CORTA_BAJO_CINTO = 0.10     # m: a short stole ends this far under the belt line (the long one at mid-thigh stuck out over the lap, seated)
+
+
+def estola(ctx, host=None, sobre=(), corta=False):
     """The Peregrino's white stole (ps.stole_parts): a band per side from the neck bridging the bust, hanging over the belt line as its
-    own sheet to a straight cut at mid-thigh with a silver fringe. Lies on its bodice host; needs a belt line and a skirt below it."""
+    own sheet to a straight cut at mid-thigh with a silver fringe. Lies on its bodice host; needs a belt line and a skirt below it.
+    `sobre`: Piezas worn over the bodice under the stole (a habit, a tabard): the hanging part takes the outermost of them. `corta`: it ends
+    ESTOLA_CORTA_BAJO_CINTO under the belt (over a tabard and a long habit)."""
     skin, C, dz = ctx.skin, ctx.C, ctx.dz
     ghost = gu.Ghost(skin)
     shift = _shift_estola(ctx)
+    if corta:
+        shift["STOLE_BOT_Z"] = shift["BELT"]["z"] - ESTOLA_CORTA_BAJO_CINTO
     bodice = host or corpino_ps(ctx)
     with parchear(ps, **shift):
-        hm = cj.hang_map(C, skin, ps.BELT["z"] + 0.020, 0.18, bodice)
+        hm = cj.hang_map(C, skin, ps.BELT["z"] + 0.020, 0.18, _casco(bodice, *sobre) if sobre else bodice)
         sheets, _ = ps.stole_parts(C, skin, bodice, hm)
     n_sheet = 2 * ps.STOLE_NU * len(ps._stole_zs(C))        # the shell's two faces; the silver fringe strands come after
     for F in sheets:
@@ -335,12 +342,12 @@ def manga(ctx, mode="detached"):
 TABARDO_MEAS = {"ESTIRA_P90": 310.0}
 
 
-def _casco(cors, falda):
-    """The corselet's rest shell plus a skirt Pieza's rest sheets (skirt, rims, bands) as one `under` for cj.hang_map: a tabard that hangs
-    over a habit takes the outermost of both (the corselet's alone left the A-line habit outside the tabard: only patches showed)."""
+def _casco(cors, *piezas):
+    """A layer's rest shell (the corselet, a bodice) plus Piezas' rest sheets (skirt, rims, bands, tabards) as one `under` for cj.hang_map:
+    what hangs over a habit takes the outermost of all (the corselet's alone left the A-line habit outside the tabard: only patches showed)."""
     G, T = [np.asarray(cors.base[0])], [np.asarray(cors.cl.T)]
     n = len(G[0])
-    for F in falda.decos:
+    for F in [F for pz in piezas for F in pz.decos]:
         if not getattr(F, "f", None) or not len(getattr(F, "V", ())):
             continue
         tris = comunes.bvh_de(F)[1]
@@ -367,6 +374,35 @@ def tabardo(ctx, kind="small", sobre=None):
     return [Pieza("tabardo" if kind == "small" else "tabardo_" + kind, [bodice, cors, ghost], sheets, keys=llaves(ctx), meas=TABARDO_MEAS,
                   sit=("tabard", (), ()), mats=tabla_mats("cs"), layer_tags=[(bodice, "bodice"), (cors, "corselet")],
                   wrap=lambda: parchear(cs, **shift), needs=("corselete",))]
+
+
+# ---------------------------------------------------------------- Pechera (the Custodia's gold on bodice and corselet)
+
+def pechera_cs(ctx, bodice, cors, cuello=True):
+    """The Custodia's gold over her bodice and corselet (cs.chest's decos; author 2026-12-07: «más decoración en la parte superior de la
+    túnica»): gold piping on the neckline, the round gold cord under the collar with seven flame appliques (`cuello`; a mozzetta covers
+    them), the corselet's top and bottom cords, its filigree S-curves and its central flame. Rides on tabardo's bodice and corselet."""
+    C, skin = ctx.C, ctx.skin
+    decos = []
+    ed = cs.bodice_edging(bodice, cs.NECK_PIPING_W, cs.GOLD_TRIM, t=cs.NECK_PIPING_T, z_min=C.z(0.85))
+    if ed is not None:
+        ed.part_tag = "neck_piping"
+        decos.append(ed)
+    if cuello:
+        col = cs.collar_appliques(bodice, C, "keyhole")         # "keyhole": the closed ring under the collar and the flames' arc
+        col.part_ranges = [(a, b, "collar_cord" if t == "collar_plate" else "collar_flame") for a, b, t in col.part_ranges]
+        decos.append(col)
+    cords = cs.corselet_cords(cors)
+    cords.part_tag = "corselet_cord"
+    fil = cs.corselet_filigree(cors, C)
+    fil.part_tag = "filigree"
+    decos += [cords, fil]
+    flame = cs.corselet_decor(cors, C, skin)
+    if flame is not None:
+        flame.part_tag = "corselet_flame"
+        decos.append(flame)
+    return [Pieza("pechera", [bodice, cors], decos, keys=llaves(ctx), meas={}, mats=tabla_mats("cs"),
+                  layer_tags=[(bodice, "bodice"), (cors, "corselet")], needs=("tabardo",))]
 
 
 # ---------------------------------------------------------------- Corpino (the shared host of the chest pieces) and wrist bands

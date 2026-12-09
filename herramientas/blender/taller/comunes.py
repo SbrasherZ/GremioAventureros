@@ -51,7 +51,9 @@ PARTES = ("none", "falda", "cinto", "hebilla", "libro", "farol", "incensario", "
           "flap", "flap_deco", "shaft", "shaft_cuff", "shaft_deco", "oso_band", "oso_band_deco", "oso_lame", "oso_lame_deco",
           "oso_wool", "oso_belt", "oso_belt_deco", "oso_strip", "oso_tasset", "boot_cuff", "knee_guard", "knee_flame", "emblem",
           # unir/cordon (appended): the cord of the Peregrino and the wrist bands
-          "cord", "tassel", "wrist_band")     # the one PART_NAMES of the library: `parte` ids of every piece below
+          "cord", "tassel", "wrist_band",
+          # tela.pechera_cs and medallon (appended, 2026-12-07): the Custodia's gold on bodice and corselet, the chest medallion
+          "neck_piping", "collar_cord", "collar_flame", "corselet_cord", "filigree", "corselet_flame", "medallion", "medal_chain")     # the one PART_NAMES of the library: `parte` ids of every piece below
 PART_NAMES = PARTES                      # the name the bench reads (taller_prueba.py partes=taller.comunes)
 PART_ID = {n: i for i, n in enumerate(PARTES)}
 # bench material slots (a set maps its own); colours only for the contact sheet
@@ -627,6 +629,60 @@ MEAS_EMBLEMA = {"PEN_N": 4, "PEN_MM": 1.8, "GAP_MAX_MM": 9, "GAP_P90_MM": 7.1, "
 MEAS_EMBLEMA_M = {"PEN_N": 4, "PEN_MM": 2.3, "ESTIRA_P90": 33, "ESTIRA_P95": 1.4}                           # measured m: PEN 2/1.9 ESTIRA 26.7/1.1
 
 
+# ---------------------------------------------------------------- Medallon (a gold flame medallion on a chain round the neck)
+
+# Heights are below the man's or woman's own Neck bone head (C.B["Neck"]): the chain runs from the collar's sides down to the sternum.
+MED_TOP_DROP = 0.012        # m: the chain's ends under the neck head, at the collar's sides
+MED_BOT_DROP = 0.150        # m: the chain's lowest point under the neck head (mid sternum, over the pec line)
+MED_HALF_W = 0.058          # m: half the chain's width at its ends (the collar's sides)
+MED_CHAIN_N = 24            # points along the chain
+MED_CHAIN_SCALE = ps.BOOK_CHAIN_SCALE     # the hangings' fine links
+MED_CLEAR = 0.0030          # m: chain and disc over the host cloth
+MED_R = 0.019               # m: the disc's radius
+MED_THICK = 0.0035          # m: the disc's thickness (a rolled rim on its front)
+MED_RIM = 0.80              # the front face's share of the radius (the rest is the rolled rim)
+MED_FLAME_H = 0.026         # m: the gold flame standing on the disc (cs.flame_solid)
+MED_FLAME_THICK = 0.0022    # m: its relief over the disc's front
+MED_RAY_FROM = 0.50         # m: the rays onto the host start this far in front
+MED_KEEP = 0.030            # m: Car.clear: in every body shape the medallion keeps its rest height over the skin (up to this)
+MED_SEG = 28                # the disc's outline points
+
+
+def medallon(ctx, host):
+    """A gold disc with a raised flame hanging on a fine gold chain round the neck, laid on the front of `host` (a bodice layer: its rest
+    shell, ray-cast from the front) and rigid on the upper chest. Only where nothing covers the upper chest (no mozzetta)."""
+    skin, C = ctx.skin, ctx.C
+    ghost = gu.Ghost(skin)
+    G, T = np.asarray(host.base[0]), np.asarray(host.cl.T)
+    bvh = BVHTree.FromPolygons([tuple(p) for p in G], [tuple(t) for t in T])
+    zn = float(C.B["Neck"][2])
+    z_top, z_bot = zn - MED_TOP_DROP, zn - MED_BOT_DROP
+
+    def front(x, z):
+        hit = bvh.ray_cast(Vector((x, -MED_RAY_FROM, z)), Vector((0.0, 1.0, 0.0)), 2 * MED_RAY_FROM)
+        assert hit[0] is not None, "medallon: the host has no front at x %.3f z %.3f" % (x, z)
+        n = cl.unit(np.array(hit[1]))
+        return np.array(hit[0]) + n * MED_CLEAR, n
+
+    car = gr.Car(ghost, skin.warm < 0.6)
+    car.clear, car.part_ranges = MED_KEEP, []
+    W = cs.group_w(skin, UpperChest=1.0)
+    us = np.linspace(-1.0, 1.0, MED_CHAIN_N)
+    pts, nrm = zip(*[front(MED_HALF_W * u, z_bot + (z_top - z_bot) * u * u) for u in us])
+    c0 = len(car.V)
+    ps.links(car, skin, list(pts), list(nrm), MED_CHAIN_SCALE, W=W, node=pts[len(pts) // 2], mat=MAT["oro"])
+    car.part_ranges.append((c0, len(car.V), "medal_chain"))
+    pc, n = front(0.0, z_bot - MED_R)
+    ring = cs.ngon(MED_R, MED_SEG)
+    disc = cs.stack([(0.0, ring * 0.94), (0.4 * MED_THICK, ring), (MED_THICK, ring * MED_RIM)], MAT["oro"])
+    fl = cs.flame_solid(MED_FLAME_H, MED_FLAME_THICK, MAT["oro"])
+    part = cs.join([disc, cs.shift(fl, (0.0, 0.0, MED_THICK))])
+    m0 = len(car.V)
+    cs.solid(car, cs.at_frame(part, cs.frame_at(n), pc), W, pc)
+    car.part_ranges.append((m0, len(car.V), "medallion"))
+    return Pieza("medallon", [ghost], [car.bind()], meas={})
+
+
 # ---------------------------------------------------------------- Kit: several pieces into one object (TALLER 7f)
 
 def bvh_de(F):
@@ -778,6 +834,11 @@ SOBRE_POSES = ("abajo", "guardia")      # the poses the correction is measured i
 SOBRE_ENCIMA = (("cape", "moz_trim", "stole"),)      # groups of parts that lie over the bodice
 SOBRE_ENCIMA_NEAR_M = 0.03   # m: how far from the bodice the layering is looked for
 SOBRE_MAX_M = 0.03           # m: the most a vertex is moved (deeper is the armpit under the arm, hidden)
+# author 2026-12-07: «arregla los bultos del pecho en gordo y musculoso, y los brazos traspasan la tela». The bodice was pushed out of the ARM
+# too, and in `guardia` the upper arm crosses the chest: round lumps of the arm's shape stayed in the key. Only what dresses the arm comes out
+# of the arm; and the sleeves get the mantle's room and smoothing (2 mm per vertex left the arm through their large triangles).
+SOBRE_BRAZO = ("sleeve", "sleeve_band", "sleeve_armlet", "wrist_band")      # what dresses the arm
+SOBRE_DEL_BRAZO = SOBRE_BRAZO + ("cape", "moz_trim", "moz_buttons")          # what comes out of the arm skin (the mozzetta over the deltoid)
 # A piece hung over another object's cloth (encima_de: the tabard over the habit): pushed out of it in the rest, in pesada and seated
 ENCIMA_CLEAR_M = 0.004       # m: how far over the cloth under it a vertex is laid
 ENCIMA_NEAR_M = 0.06         # m: how far the cloth under it is looked for
@@ -786,12 +847,12 @@ ENCIMA_SPREAD = 4            # rounds that spread each push to the neighbours (i
 ENCIMA_TOMAS = (("abajo", 0, None), ("abajo", 70, "Weight_Heavy"), ("abajo", 100, "Muscle_High"), ("sentada", 0, "Sentada"))   # pose, bar, key written (None: all, the rest); the man's 70 fat, 100 muscular
 
 
-def sobre_cuerpo(ob, ctx):
+def sobre_cuerpo(ob, ctx, solo=None):
     """The man's heavy keys (Weight_Heavy + Muscle_High, his bust 100) on a built cloth piece: what the keys sink into the skin comes back out over it,
     measured in SOBRE_POSES. The keys come from the source shells, which follow the woman's bust and not a man's deltoid: shoulders poked through the
     mozzetta and the sleeve tops sank 6-8 cm into the chest. The push is measured on the posed skin (bare and arms, parity as the bench), capped at
     SOBRE_MAX_M a vertex (the armpit of raised arms is deeper and hidden), and written back into the last heavy key (the sum of both keys is what
-    pesada shows). Returns how many vertices moved."""
+    pesada shows). `solo`: only the vertices of these parts move (a second pass after `montar`). Returns how many vertices moved."""
     from taller import contexto, medidas as md
     me = ob.data
     if ctx.fem or not me.shape_keys:
@@ -801,11 +862,11 @@ def sobre_cuerpo(ob, ctx):
     for b, mix in contexto.EXTREMOS_M.items():          # each extreme (fat, muscular) on its own key
         keys = [k for k in mix if k in kb]
         if keys:
-            n += _sobre_clave(ob, ctx, b, keys)
+            n += _sobre_clave(ob, ctx, b, keys, solo)
     return n
 
 
-def _sobre_clave(ob, ctx, b, keys):
+def _sobre_clave(ob, ctx, b, keys, solo=None):
     """sobre_cuerpo for one extreme: bar b of the man (ctx.bust) whose keys are `keys`; written into the last of them."""
     from taller import medidas as md
     me = ob.data
@@ -821,9 +882,12 @@ def _sobre_clave(ob, ctx, b, keys):
     me.attributes["parte"].data.foreach_get("value", part)
     part = np.round(part).astype(int)
     top_i = np.isin(part, [PART_ID[t] for g in SOBRE_ENCIMA for t in g])
-    c = np.where(top_i, SOBRE_CLEAR_TOP_M, SOBRE_CLEAR_M)       # per vertex: the mantle's coarse triangles need more room than the cloth
+    soft = top_i | np.isin(part, [PART_ID[t] for t in SOBRE_BRAZO])
+    arm_ok = np.isin(part, [PART_ID[t] for t in SOBRE_DEL_BRAZO])
+    keep = np.isin(part, [PART_ID[t] for t in solo]) if solo else np.ones(len(V0), bool)
+    c = np.where(soft, SOBRE_CLEAR_TOP_M, SOBRE_CLEAR_M)       # per vertex: the mantle's and sleeves' coarse triangles need more room than the cloth
     E = np.array([e.vertices[:] for e in me.edges])
-    E = E[top_i[E].all(1)]
+    E = E[soft[E].all(1)]
     ea, eb = np.concatenate([E[:, 0], E[:, 1]]), np.concatenate([E[:, 1], E[:, 0]])
     deg = np.maximum(np.bincount(ea, minlength=len(V0)), 1)
     moved = np.zeros(len(V0), bool)
@@ -840,12 +904,14 @@ def _sobre_clave(ob, ctx, b, keys):
             for _ in range(SOBRE_ROUNDS):       # out of the arm can be into the chest at the armpit: until neither holds it
                 again = False
                 for (bv, idx), near, parity in ((bare, md.NEAR, True), (arm, md.ARM_NEAR, False)):
+                    if not parity and not arm_ok[i]:
+                        continue
                     loc, _, fi, _ = bv.find_nearest(v, near)
                     if loc is None:
                         continue
                     n = Vector(nr[idx[fi]])
                     d = (v - loc).dot(n)
-                    if d < (c[i] * 0.5 if top_i[i] else -md.SINK) and (d >= 0 or not parity or md.below(bv, v)):
+                    if d < (c[i] * 0.5 if soft[i] else -md.SINK) and (d >= 0 or not parity or md.below(bv, v)):
                         v, again, hit = loc + n * c[i], True, True
                 if not again:
                     break
@@ -867,10 +933,11 @@ def _sobre_clave(ob, ctx, b, keys):
                     if d < c[i] * 0.5:
                         P[i] = np.array(loc) + nb[fi] * c[i]
                         moved[i] = True
-        D = P - P_in                        # the mantle's pushes follow the surface, not each vertex's nearest face: the field is smoothed over its edges
+        D = np.where(keep[:, None], P - P_in, 0.0)          # the mantle's pushes follow the surface, not each vertex's nearest face: the field is smoothed over its edges
         for _ in range(SOBRE_SMOOTH):
             m = np.stack([np.bincount(ea, D[eb, k], len(D)) for k in range(3)], 1) / deg[:, None]
-            D = np.where(top_i[:, None], 0.5 * D + 0.5 * m, D)
+            grow = (soft & ~top_i & (np.linalg.norm(m, axis=1) > np.linalg.norm(D, axis=1)))[:, None]     # sleeves: spread, never shrink
+            D = np.where(top_i[:, None], 0.5 * D + 0.5 * m, np.where(grow, m, D))
         P = P_in + D
         moved |= np.abs(D).max(1) > 0
         Q = np.where(moved[:, None], gu.unpose(P, W, M), Q)
@@ -881,6 +948,45 @@ def _sobre_clave(ob, ctx, b, keys):
         x.value = 0.0
     print("SOBRE_CUERPO %s %s: %d vertices" % (ob.name, "+".join(keys), int(moved.sum())))
     return int(moved.sum())
+
+
+MONTA_K = 8                 # host vertices whose key deltas a riding vertex takes (inverse distance)
+
+
+def montar(ob, partes, partes_host, ctx):
+    """The man's extreme keys (contexto.EXTREMOS_M) of the `partes` of `ob` remade from the `partes_host` they lie on: each vertex takes the
+    mean key delta of its MONTA_K nearest host vertices at rest, so it keeps its rest height over the host in every extreme. The stole and the
+    mozzetta did not follow the bodice when it grew (white through the stole, a torn mozzetta hem). Run after sobre_cuerpo (the host's keys are
+    final); encima_de after it. Returns how many vertices were remade."""
+    from taller import contexto
+    me = ob.data
+    if ctx.fem or not me.shape_keys:
+        return 0
+    part = np.zeros(len(me.vertices), np.float32)
+    me.attributes["parte"].data.foreach_get("value", part)
+    part = np.round(part).astype(int)
+    sel = np.flatnonzero(np.isin(part, [PART_ID[t] for t in partes]))
+    host = np.flatnonzero(np.isin(part, [PART_ID[t] for t in partes_host]))
+    if not len(sel) or not len(host):
+        return 0
+    kb = me.shape_keys.key_blocks
+    V0 = np.array([v.co for v in kb[0].data])
+    kd = KDTree(len(host))
+    for i, h in enumerate(host):
+        kd.insert(V0[h], i)
+    kd.balance()
+    near = [kd.find_n(Vector(V0[i]), MONTA_K) for i in sel]
+    idx = host[np.array([[j for _, j, _ in n] for n in near])]
+    w = 1.0 / (np.array([[dd for _, _, dd in n] for n in near]) + 1e-4)
+    w /= w.sum(1, keepdims=True)
+    for name in sorted({k for mix in contexto.EXTREMOS_M.values() for k in mix}):
+        if name not in kb:
+            continue
+        co = np.array([v.co for v in kb[name].data])
+        co[sel] = V0[sel] + np.einsum("nk,nkj->nj", w, (co - V0)[idx])
+        kb[name].data.foreach_set("co", co.ravel())
+    print("MONTAR %s %s sobre %s: %d vertices" % (ob.name, "+".join(partes), "+".join(partes_host), len(sel)))
+    return len(sel)
 
 
 def _mezcla(ob):

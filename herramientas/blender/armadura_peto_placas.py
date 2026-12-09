@@ -449,6 +449,18 @@ def _res(src):
     return "2k" if os.path.exists(os.path.join(pm.TEX_DIR, "%s_rough_2k.jpg" % src)) else "1k"
 
 
+def _highpass(a, frac):
+    """a (h, w[, c]) minus its gaussian blur of sigma frac x width, through the FFT: the maps tile, so the wrap is right.
+    Takes out the scan's patches a few cm wide (on a leather cup they read as a bump) and keeps the pores."""
+    h, w = a.shape[:2]
+    fy, fx = np.fft.fftfreq(h)[:, None], np.fft.fftfreq(w)[None, :]
+    g = np.exp(-2 * (np.pi * frac * w) ** 2 * (fx ** 2 + fy ** 2))
+    if a.ndim == 3:
+        g = g[..., None]
+    low = np.real(np.fft.ifft2(np.fft.fft2(a, axes=(0, 1)) * g, axes=(0, 1)))
+    return a - low + a.mean(axis=(0, 1))
+
+
 def unity_maps(name, s):
     """Bake the material's look into tiling maps URP Lit reads as they are: base colour (the colour
     overlaid with the scan, done in linear like the shader did), metallic + smoothness in alpha, and
@@ -456,11 +468,16 @@ def unity_maps(name, s):
     os.makedirs(MAPS, exist_ok=True)
     out = {k: os.path.join(MAPS, "%s_%s.png" % (name, k)) for k in ("base", "ms", "nor")}
     rough, size = _pixels("%s_rough_%s.jpg" % (s["src"], _res(s["src"])), False)
+    flat = s.get("flat")    # sigma (x width) of the patches taken out of every map; None keeps the scan as it is
+    if flat:
+        rough = np.clip(_highpass(rough, flat), 0, 1)
     r = s["rough"][0] + (s["rough"][1] - s["rough"][0]) * rough[..., 0]
     A = np.array([comun.srgb_to_linear(c) for c in s["col"]], np.float32)
     if s.get("grain"):      # the scan's detail round mid grey, x grain: the colour stays and the weave or pores read
         g = (_pixels("%s_albedo_%s.jpg" % (s["src"], _res(s["src"])), True)[0][..., :3].mean(2) if s["alb"]
              else rough[..., 0])
+        if flat:
+            g = _highpass(g, flat)
         B = np.repeat(np.clip(0.5 + (g - g.mean()) * s["grain"], 0, 1)[..., None], 3, axis=2)
     elif s["alb"]:
         alb, _ = _pixels("%s_albedo_%s.jpg" % (s["src"], _res(s["src"])), True)
@@ -472,7 +489,14 @@ def unity_maps(name, s):
     srgb = np.where(lin <= 0.0031308, lin * 12.92, 1.055 * lin ** (1 / 2.4) - 0.055)
     _save(np.dstack([srgb, np.ones(r.shape)]), size, out["base"], True)
     _save(np.dstack([np.full(r.shape, s["metal"])] * 3 + [1.0 - r]), size, out["ms"], False)
-    shutil.copyfile(os.path.join(pm.TEX_DIR, "%s_nor_gl_%s.jpg" % (s["src"], _res(s["src"]))), out["nor"])
+    if flat:
+        n = _pixels("%s_nor_gl_%s.jpg" % (s["src"], _res(s["src"])), False)[0][..., :3] * 2 - 1
+        xy = _highpass(n[..., :2], flat)
+        xy -= xy.mean(axis=(0, 1))
+        z = np.sqrt(np.clip(1 - (xy ** 2).sum(2), 0.05, 1))
+        _save(np.dstack([xy * 0.5 + 0.5, z * 0.5 + 0.5, np.ones(z.shape)]), size, out["nor"], False)
+    else:
+        shutil.copyfile(os.path.join(pm.TEX_DIR, "%s_nor_gl_%s.jpg" % (s["src"], _res(s["src"]))), out["nor"])
     return out
 
 

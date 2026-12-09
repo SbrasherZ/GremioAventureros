@@ -87,11 +87,11 @@ KEYS_BODY = {
 }
 KEYS_SEX = {
     "f": {"Bust_Small": {"bust": -0.30}, "Bust_Big": {"bust_big": 1.0}, "Bust_Lift": {"bust_lift": 1.0}},
-    "m": {"Chest_Big": {"pecs": 0.30}},
+    "m": {"Chest_Big": {"pecs_m": 0.30}},
 }
 EXTRA_SEX = {   # added to the shared keys per sex
     "f": {"Weight_Heavy": {"bust": 0.15}, "Muscle_High": {"pecs": 0.08}},
-    "m": {"Weight_Heavy": {"pecs": 0.10}, "Muscle_High": {"pecs": 0.35}},
+    "m": {"Weight_Heavy": {"pecs_m": 0.10}, "Muscle_High": {"pecs_m": 0.24}},     # pecs_m: the man's flat plate (2026-12-07; was the round "pecs" 0.10 / 0.35)
 }
 KEYS_FACE = {
     "Jaw_Wide": {"jaw": 0.15},
@@ -605,6 +605,21 @@ def save_textures(obj, tex_dir):
 
 
 # ------------------------------------------------------------------ creator keys
+
+# The man's pec plate (author 2026-12-07: the heavy man's pecs read as a bust under a fitted bodice: «pectoral plano y menor»). The old
+# field scaled the chest forward by its own depth, so the round mound and the nipple grew; the plate moves one flat patch forward
+# by PEC_PLATE_M x the key's coefficient, with a firm lower edge (the pec line) and a soft upper one into the collarbone. Metres of
+# the 1.80 m man, scaled by height.
+PEC_PLATE_M = 0.05           # forward travel at coefficient 1 (Chest_Big 0.30 -> 15 mm)
+PEC_PLATE_HALF_W = 0.105     # plateau half width (x) ...
+PEC_PLATE_EDGE_W = 0.055     # ... and its side falloff toward the armpit
+PEC_PLATE_LOW = -0.075       # plateau bottom under the UpperChest head (z) ...
+PEC_PLATE_LOW_EDGE = 0.022   # ... falling to nothing over this (the pec's lower line)
+PEC_PLATE_TOP = 0.025        # plateau top over the UpperChest head ...
+PEC_PLATE_TOP_EDGE = 0.07    # ... blending into the collarbones over this
+PEC_PLATE_MID = 0.012        # the sternum line stays this much behind the plateau (a shallow groove between the two plates)
+PEC_PLATE_MID_W = 0.018
+
 
 def smooth(x):
     x = np.clip(x, 0, 1)
@@ -1315,6 +1330,13 @@ def fields(obj, arm, sex, H):
     F["neck"] = wr("Neck") * flat
     F["pecs"] = (torso * np.array([0.3, 1, 0])
                  * (w("Chest", "UpperChest") * front * gauss(z, chest_z, 0.05 * H))[:, None])
+    k = H / 1.80
+    ax = np.abs(x)
+    plate = (smooth((PEC_PLATE_HALF_W * k + PEC_PLATE_EDGE_W * k - ax) / (PEC_PLATE_EDGE_W * k))
+             * smooth((z - chest_z - PEC_PLATE_LOW * k + PEC_PLATE_LOW_EDGE * k) / (PEC_PLATE_LOW_EDGE * k))
+             * smooth((chest_z + PEC_PLATE_TOP * k + PEC_PLATE_TOP_EDGE * k - z) / (PEC_PLATE_TOP_EDGE * k)))
+    plate = plate * (1 - PEC_PLATE_MID / PEC_PLATE_M * gauss(x, 0, PEC_PLATE_MID_W * k))
+    F["pecs_m"] = np.stack([0 * x, -np.ones_like(x), 0 * x], 1) * (PEC_PLATE_M * k * plate * w("Chest", "UpperChest", "Spine") * front)[:, None]
     if sex == "f":
         bust = np.zeros_like(P)
         for s in sides:
