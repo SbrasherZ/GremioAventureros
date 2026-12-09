@@ -34,6 +34,8 @@ Del resto de las 17 decisiones de `HABILIDADES.md` ninguna frena a estas tres cl
 - **Entrenamiento.** ¿Qué da correr, cuánto tarda en perderse el bono, el gimnasio es del gremio o del poblado y cuál es el tope del bono?
 - **Robo e identidad (`rol_e_identidad.md`).** ¿Cómo se detecta y se castiga un robo? ¿Los viewers y NPC tienen nombre oculto?
 
+- **Cuero mujer: ¿Halcón es Poco común o Épico?** `cuero_juegos.py` y `tabla_sets.md` dicen Zarza = Raro y Halcón = Épico; `DECISIONES.md` (2026-12-01) dice Zarza = Rara y Halcón de Alba = Poco común (corrige el Épico del 11-29). El código (`HeavyArmour.Leather.cs`, `Situations.cs`) sigue la decisión: Halcón Poco común, Zarza Raro y mayores. Sin tocar hasta que se aclare; si Halcón es Épico, hace falta un set Poco común propio o caer en `cuero_comun`.
+
 ## d) Para mirar en Unity (cierra Unity para las pruebas automáticas)
 - **Interfaz completa**: textos cortados o encimados (L, M, I, H/J, F2, N, B).
 - **Animación procedural de goblins y jefe**: codos, rodillas y tobillos, pies plantados, inclinación al recibir golpes. Nunca la vio el autor.
@@ -43,3 +45,7 @@ Del resto de las 17 decisiones de `HABILIDADES.md` ninguna frena a estas tres cl
 - **Finta del jugador y pericia**: cancelar un pesado con paso rápido o guardia; ¿los enemigos hábiles se distinguen de los torpes?
 - **Mazas y dagas**: agarre con la cabeza hacia arriba.
 - **Tanda de ajustes anterior**: disparo sin autoapuntado y con recarga larga, maná del mago, golpe de escudo y forcejeo, paso rápido con peso, parry y estoque. El equipo por defecto (espada y escudo) ahora es Pesada.
+
+- **(2026-12-09, meta pre-beta) Caballero mujer con malla**: hoy no tiene modelo (el set «oso» es solo de la Guerrera; la prueba `WarriorSetTests.OnlyAWomanWarriorInMail…` lo pide así a propósito). ¿La Caballero con malla viste el oso, o espera su propio set de malla? Mientras, se ve con el uniforme debajo.
+- **(2026-12-09) Inglés**: decidido por el autor, después del release en español. Estimación: tabla de textos + selector (menú y primer arranque), ~2.700 literales en 87 archivos de `Game/`, 2.400 frases de `Narrativa.json`, 11 encargos; 6-10 h con subagentes en paralelo, 12-18 puntos de uso semanal.
+- **(2026-12-09) FALLOS 15 y 17**: mancha del uniforme escolar y túnica Común rota en la espalda no se reproducen; hace falta su captura o la semilla (y en quién, con qué luz). FALLO 16: ¿quiere rebote de busto con túnica (arreglo de raíz en `tela_base`) o basta el busto sostenido?
