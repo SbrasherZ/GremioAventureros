@@ -2162,7 +2162,8 @@ public static partial class Furniture
     static readonly GearSlot[] StatueSlots = { GearSlot.Chest, GearSlot.Hands, GearSlot.Legs, GearSlot.Feet };
 
     // UVs from the dominant axis of each normal, in metres over PbrSets.UvMetres, so a scanned stone lies evenly on any shape.
-    static void BoxProjectUvs(Mesh mesh)
+    // metres: a tile's span (WeaponModel's forged heads lay theirs a metre wide, the metal's own tiling then repeats it).
+    internal static void BoxProjectUvs(Mesh mesh, float metres = PbrSets.UvMetres)
     {
         var v = mesh.vertices;
         var n = mesh.normals;
@@ -2170,7 +2171,7 @@ public static partial class Furniture
         for (int i = 0; i < v.Length; i++)
         {
             var a = new Vector3(Mathf.Abs(n[i].x), Mathf.Abs(n[i].y), Mathf.Abs(n[i].z));
-            var p = v[i] / PbrSets.UvMetres;
+            var p = v[i] / metres;
             uv[i] = a.x >= a.y && a.x >= a.z ? new Vector2(p.z, p.y) : a.y >= a.z ? new Vector2(p.x, p.z) : new Vector2(p.x, p.y);
         }
         mesh.uv = uv;

@@ -95,6 +95,139 @@ public static partial class WeaponModel
             k.Disc("Anilla", new Vector3(0, bottom + 0.08f + grip + (top - bottom - grip - 0.25f) * (i + 1) / (rings + 1), 0), Vector3.up, radius * 1.2f, 0.014f, k.Trim, 0.8f);
     }
 
+    // ---------- Forged heads: axes, halberds, hammers and maces (docs/borradores/referencias_armas_cabezas.md) ----------
+    // A dark forged body, a bright bevel of its own down to the edge, a faceted eye; rivets from Uncommon, collars in the rarity's
+    // trim from Rare, a line inlaid along the bevel from Epic. On the scanned metal of the blades (WeaponModel.Surfaces.cs).
+    const float ForgedShade = 0.62f;     // the body under its metal's colour: darker than a blade's flats (FlatShade), so the bevel reads
+    const float ForgedUvMetres = 1f;     // m one UV unit spans on a forged part (the metal's MetalTiling repeats it)
+    const float BevelHalf = 0.0035f;     // m: half thickness where the body ends and the bevel starts
+    const float EdgeHalf = 0.0006f;      // m: half thickness of the edge itself
+    const float BevelRamp = 2.5f;        // how soon, from the horns, the bevel reaches its full width (1: only at the middle)
+    const float AxeBevelShare = 0.14f;   // of an axe blade's height: the bevel's width (exaggerated, as games do, to catch the light)
+    const float FlangeBevelShare = 0.2f; // of a mace head's radius: a flange's bevel
+    const float InlayRadius = 0.0012f;   // m: the Epic line along the bevel, on both faces
+    const int InlaySides = 4;
+    const float RivetRadius = 0.0045f;   // m
+    const float RivetHeight = 0.45f;     // of the eye's half height: where its rivets sit, over and under the middle
+    const float CollarThick = 0.008f;    // m: the rings round the ends of the eye (Rare and up)
+    const float CollarSwell = 1.04f;     // a collar's radius over the eye's lip
+    const int EyeSides = 8;              // a faceted, forged eye
+    const float EyeSpin = 180f / EyeSides; // deg: turns the eye so that flats, not corners, face ±x and ±z
+    const float EyeFlare = 1.15f;        // the ears' radius over the eye's waist
+    const float EyeEar = 0.7f;           // of the eye's half height: where the ears are widest
+    const float EyeLip = 0.97f;          // the ends' radius over the waist
+    const float AxeEyeRadius = 1.5f;     // of the haft's radius (the old box was 3.2 wide)
+    const float AxeEyeShare = 0.55f;     // of the blade's height: the eye's
+    const float AxeBladeRoot = 1.2f;     // of the haft's radius: where the cheeks start, inside the eye so that no seam shows
+    const int SquareSides = 4;           // forged spikes and picks: square in section
+    const float PollRadius = 0.02f, PollNeck = 0.013f, PollReach = 0.045f; // m: an axe's hammer poll, behind the eye
+    const float PollNeckAt = 0.45f, PollHeadAt = 0.8f; // of the poll's reach: where the neck and the head are
+    const float HammerNeck = 0.7f;       // of a hammer arm's radius: the neck between the eye and the head
+    const float HammerHead = 0.9f;       // of an arm's radius: how long the striking block is
+    const float HammerChamfer = 0.85f;   // the face's rim over the arm's radius
+    const float HammerCrown = 0.012f;    // m: how far the polished face domes out
+    const float HammerFace = 0.6f;       // the crown's top over the arm's radius
+    const float HammerEyeTall = 1.3f;    // of the head's thickness: the eye's height
+    const float HammerBand = 0.006f;     // m: the Epic band round each neck
+    const float LangetRivetSpacing = 0.1f; // m between a langet's two rivets, about its middle
+    const float LangetThick = 0.004f;    // m
+    const float HalberdBlade = 0.26f;    // m: a halberd's axe blade, top to bottom
+
+    static Material Forged(Kit k) => MetalSurface(Dim(k.Metal, ForgedShade), FlatGloss, k.W.Material == LunarMetal);
+    static Material ForgedEdge(Kit k) => MetalSurface(Color.Lerp(k.Metal, Color.white, EdgeLight), EdgeGloss, k.W.Material == LunarMetal);
+    // Collars, rivets and inlays: the rarity's first trim (grey iron at Common, gold or silver apart from the metal higher up).
+    static Material Fitting(Kit k) => TrimSurface(TrimColors[Mathf.Clamp((int)k.W.Rarity, 0, TrimColors.Length - 1)][0]);
+
+    static Transform Dress(Transform t, Material m)
+    {
+        t.GetComponent<MeshRenderer>().sharedMaterial = m;
+        return t;
+    }
+
+    static Mesh Uvs(Mesh m)
+    {
+        Furniture.BoxProjectUvs(m, ForgedUvMetres);
+        return m;
+    }
+
+    // One face of four corners, wound so that it looks along outward (the diagonals' cross stays right when two corners meet).
+    static void Face(MeshBuilder m, Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 outward)
+    {
+        if (Vector3.Dot(Vector3.Cross(c - a, d - b), outward) < 0) (b, d) = (d, b);
+        Tri(m, a, b, c);
+        Tri(m, a, c, d);
+    }
+
+    const float MinSliver = 1e-14f; // m^4: squared twice-area under which a triangle is a sliver
+    // Leaves out the slivers where two corners meet (a bevel's ends at the horns), which would get no normal.
+    static void Tri(MeshBuilder m, Vector3 a, Vector3 b, Vector3 c)
+    {
+        if (Vector3.Cross(b - a, c - a).sqrMagnitude > MinSliver) m.Tri(m.Add(a), m.Add(b), m.Add(c));
+    }
+
+    // A forged blade from an outline (round the head's origin, at the haft) whose points first..last are the edge: the body, thinning
+    // to where the bevel starts; the bevel, a wedge of its own pulled in towards the origin and narrowing to nothing at the horns;
+    // from Epic up, an inlaid line along the seam on both faces.
+    static List<(Mesh mesh, Material material)> ForgedParts(Kit k, List<Vector2> outline, IList<float> half, int first, int last, float bevel)
+    {
+        var body = new List<Vector2>(outline);
+        var bodyHalf = new List<float>(half);
+        var band = new MeshBuilder();
+        int n = last - first;
+        var p = new Vector2[n + 1];
+        var q = new Vector2[n + 1];
+        var qh = new float[n + 1];
+        for (int i = 0; i <= n; i++)
+        {
+            float ramp = Mathf.Clamp01(Mathf.Sin(i / (float)n * Mathf.PI) * BevelRamp);
+            p[i] = outline[first + i];
+            q[i] = p[i] - p[i].normalized * bevel * ramp;
+            qh[i] = Mathf.Lerp(EdgeHalf, BevelHalf, ramp);
+            body[first + i] = q[i];
+            bodyHalf[first + i] = qh[i];
+        }
+        Vector3 V(Vector2 xy, float z) => new Vector3(xy.x, xy.y, z);
+        for (int i = 0; i < n; i++)
+        {
+            for (int side = -1; side <= 1; side += 2)
+                Face(band, V(q[i], qh[i] * side), V(p[i], EdgeHalf * side), V(p[i + 1], EdgeHalf * side), V(q[i + 1], qh[i + 1] * side), Vector3.forward * side);
+            Face(band, V(p[i], -EdgeHalf), V(p[i + 1], -EdgeHalf), V(p[i + 1], EdgeHalf), V(p[i], EdgeHalf), V(p[i] + p[i + 1] - q[i] - q[i + 1], 0));
+        }
+        var parts = new List<(Mesh, Material)> { (Uvs(Extrude(body, bodyHalf)), Forged(k)), (Uvs(band.Build("Bisel", true)), ForgedEdge(k)) };
+        if (k.W.Rarity >= Rarity.Epic && n > 2)
+            for (int side = -1; side <= 1; side += 2)
+            {
+                var seam = new List<Vector3>();
+                for (int i = 1; i < n; i++) seam.Add(V(q[i], qh[i] * side));
+                parts.Add((Uvs(Tube(seam, InlayRadius, InlayRadius, InlaySides)), Fitting(k)));
+            }
+        return parts;
+    }
+
+    static void Place(Kit k, string name, List<(Mesh mesh, Material material)> parts, Vector3 at, Vector3 euler = default)
+    {
+        foreach (var (mesh, material) in parts) Dress(k.Mesh(name, mesh, at, Color.white, 0f, euler), material);
+    }
+
+    // The eye round a haft along y: faceted, flared at both ends (the ears that hold a head on), flats towards ±x and ±z; radius is
+    // a corner's. Rivets on its ±z flats from Uncommon (rivets: false where runes sit there), collars at its ends from Rare.
+    static void Eye(Kit k, Vector3 at, float radius, float height, bool rivets = true)
+    {
+        float e = height / 2;
+        var mesh = Lathe(new[] { new Vector2(radius * EyeLip, -e), new Vector2(radius * EyeFlare, -e * EyeEar), new Vector2(radius, 0),
+            new Vector2(radius * EyeFlare, e * EyeEar), new Vector2(radius * EyeLip, e) }, EyeSides, true);
+        Dress(k.Mesh("Ojo", Uvs(mesh), at, Color.white, 0f, new Vector3(0, EyeSpin, 0)), Forged(k));
+        if (rivets && k.W.Rarity >= Rarity.Uncommon)
+        {
+            float flat = radius * (1 + (EyeFlare - 1) * RivetHeight / EyeEar) * Mathf.Cos(Mathf.PI / EyeSides);
+            for (int i = 0; i < 4; i++)
+                Dress(k.Ball("Remache", at + new Vector3(0, (i < 2 ? 1 : -1) * e * RivetHeight, (i % 2 == 0 ? 1 : -1) * flat), Vector3.one * RivetRadius * 2, Color.white, 0f), Fitting(k));
+        }
+        if (k.W.Rarity >= Rarity.Rare)
+            for (int end = -1; end <= 1; end += 2)
+                Dress(k.Disc("Collar", at + Vector3.up * end * (e - CollarThick / 2), Vector3.up, radius * EyeLip * CollarSwell, CollarThick, Color.white, 0f), Fitting(k));
+    }
+
     // The axe blade outline (to +x, from the haft), with the edge points flagged for thinning.
     static (List<Vector2> outline, List<float> half) AxeBlade(float h, float haft, float curve, float beard, bool crescent, bool symmetric)
     {
@@ -108,31 +241,45 @@ public static partial class WeaponModel
             outline.Add(new Vector2(Mathf.Lerp(d, d * 0.92f, s) + bulge * Mathf.Sin(s * Mathf.PI), Mathf.Lerp(top, bottom, s)));
             half.Add(0.0025f);
         }
-        outline.Add(new Vector2((crescent ? 0.3f : 0.4f) * d, (crescent ? -0.14f : -0.18f) * h + (bottom + 0.5f * h) * 0.5f));
+        var heel = new Vector2((crescent ? 0.3f : 0.4f) * d, (crescent ? -0.14f : -0.18f) * h + (bottom + 0.5f * h) * 0.5f);
+        if (!symmetric)
+        {
+            // The beard's throat curves up into the blade (a hooked skegg), more the longer it hangs.
+            var tip = outline[outline.Count - 1];
+            outline.Add((tip + heel) / 2 + Vector2.up * beard * BeardHook * h);
+            half.Add(0.011f);
+        }
+        outline.Add(heel);
         outline.Add(new Vector2(haft, crescent ? -0.12f * h : -0.2f * h));
         half.AddRange(new[] { 0.011f, 0.014f });
         return (outline, half);
     }
+
+    const int FlangeEdgeLast = 4;  // a flange's outline: points 0..4 are its outer edge, 5 lies against the core
+    const float BeardHook = 0.12f; // of the blade's height per unit of beard: how far its throat curves up
+    const int AxeEdgeFirst = 2, AxeEdgeLast = 10; // AxeBlade's edge points, between the two cheek points at each end
 
     static void Axe(Kit k)
     {
         var w = k.W;
         float bottom = HaftBottom(w), top = w.Length + bottom, h = w.HeadSize;
         Haft(k, bottom, top, w.Width, w.GripLength, w.Detail, k.Wood);
-        float y = top - h * 0.55f;
-        k.Box("Ojo", new Vector3(0, y, 0), new Vector3(w.Width * 3.2f, h * 0.55f, w.Width * 2.8f), k.Trim, 0.8f);
+        float y = top - h * 0.55f, root = w.Width * AxeBladeRoot;
+        var at = new Vector3(0, y, 0);
+        Eye(k, at, w.Width * AxeEyeRadius, h * AxeEyeShare);
         bool crescent = w.HeadShape == 1, twin = w.HeadShape == 2;
-        var (outline, half) = AxeBlade(h, w.Width * 1.4f, w.Curve, w.Tip, crescent, twin);
-        k.Mesh("Hoja", Extrude(outline, half), new Vector3(0, y, 0), k.Metal, 0.85f);
+        var (outline, half) = AxeBlade(h, root, w.Curve, w.Tip, crescent, twin);
+        Place(k, "Hoja", ForgedParts(k, outline, half, AxeEdgeFirst, AxeEdgeLast, h * AxeBevelShare), at);
         if (twin)
-        {
-            var mirrored = outline.ConvertAll(p => new Vector2(-p.x, p.y));
-            k.Mesh("Hoja", Extrude(mirrored, half), new Vector3(0, y, 0), k.Metal, 0.85f);
-        }
+            Place(k, "Hoja", ForgedParts(k, outline.ConvertAll(p => new Vector2(-p.x, p.y)), half, AxeEdgeFirst, AxeEdgeLast, h * AxeBevelShare), at);
         else if (w.PommelShape == 1)
-            k.Mesh("Pico", Lathe(new[] { new Vector2(0.016f, 0), new Vector2(0, h * 0.6f) }, 8), new Vector3(-w.Width * 1.4f, y, 0), k.Trim, 0.8f, new Vector3(0, 0, 90));
+            Dress(k.Mesh("Pico", Uvs(Lathe(new[] { new Vector2(0.016f, 0), new Vector2(0, h * 0.6f) }, SquareSides, true)), new Vector3(-root, y, 0), Color.white, 0f, new Vector3(0, 0, 90)), Forged(k));
         else if (w.PommelShape == 2)
-            k.Box("Martillo", new Vector3(-w.Width * 1.6f - 0.022f, y, 0), new Vector3(0.045f, h * 0.35f, 0.04f), k.Trim, 0.8f);
+        {
+            float reach = PollReach + w.Width * 0.2f;
+            var poll = Lathe(new[] { new Vector2(PollNeck, 0), new Vector2(PollNeck, reach * PollNeckAt), new Vector2(PollRadius, reach * PollHeadAt), new Vector2(PollRadius * HammerChamfer, reach) }, EyeSides, true);
+            Dress(k.Mesh("Martillo", Uvs(poll), new Vector3(-root, y, 0), Color.white, 0f, new Vector3(0, 0, 90)), Forged(k));
+        }
         k.Disc("Tapa", new Vector3(0, top + 0.004f, 0), Vector3.up, w.Width * 1.2f, 0.01f, k.Trim, 0.8f);
         int slots = twin ? (k.Runes + 1) / 2 : k.Runes;
         for (int i = 0; i < k.Runes; i++)
@@ -151,40 +298,54 @@ public static partial class WeaponModel
         Haft(k, bottom, top - r * 0.5f, w.Width, w.GripLength, great ? 2 : 0, great ? k.Wood : Dim(k.Metal, 0.75f));
         float y = top - r;
         var center = new Vector3(0, y, 0);
-        k.Disc("Collar", new Vector3(0, y - r * 1.05f, 0), Vector3.up, w.Width * 1.8f, 0.02f, k.Trim, 0.8f);
+        Dress(k.Disc("Collar", new Vector3(0, y - r * 1.05f, 0), Vector3.up, w.Width * 1.8f, 0.02f, Color.white, 0f), Fitting(k));
         if (w.HeadShape == 0)
         {
-            k.Mesh("Nucleo", Lathe(new[] { new Vector2(w.Width * 1.5f, -r), new Vector2(r * 0.45f, -r * 0.5f), new Vector2(r * 0.5f, r * 0.3f), new Vector2(r * 0.2f, r * 0.95f), new Vector2(0, r * 1.05f) }, 10),
-                center, k.Trim, 0.8f);
+            var core = Lathe(new[] { new Vector2(w.Width * 1.5f, -r), new Vector2(r * 0.45f, -r * 0.5f), new Vector2(r * 0.5f, r * 0.3f), new Vector2(r * 0.2f, r * 0.95f), new Vector2(0, r * 1.05f) }, 10, true);
+            Dress(k.Mesh("Nucleo", Uvs(core), center, Color.white, 0f), Fitting(k));
             int flanges = 5 + w.Detail;
-            var flange = Extrude(new[] { new Vector2(0.2f * r, -0.95f * r), new Vector2(0.75f * r, -0.5f * r), new Vector2(1f * r, 0.1f * r), new Vector2(0.85f * r, 0.65f * r), new Vector2(0.25f * r, 1f * r), new Vector2(0.15f * r, 0) },
-                new[] { 0.006f, 0.003f, 0.003f, 0.003f, 0.006f, 0.008f });
-            for (int i = 0; i < flanges; i++) k.Mesh("Pestaña", flange, center, k.Metal, 0.85f, new Vector3(0, 360f * i / flanges + 15, 0));
+            var flange = ForgedParts(k, new List<Vector2> { new Vector2(0.2f * r, -0.95f * r), new Vector2(0.75f * r, -0.5f * r), new Vector2(1f * r, 0.1f * r), new Vector2(0.85f * r, 0.65f * r), new Vector2(0.25f * r, 1f * r), new Vector2(0.15f * r, 0) },
+                new[] { 0.006f, 0.003f, 0.003f, 0.003f, 0.006f, 0.008f }, 0, FlangeEdgeLast, r * FlangeBevelShare);
+            for (int i = 0; i < flanges; i++) Place(k, "Pestaña", flange, center, new Vector3(0, 360f * i / flanges + 15, 0));
         }
         else if (w.HeadShape == 1)
         {
-            k.Ball("Bola", center, Vector3.one * r * 1.6f, k.Metal, 0.85f);
-            var spike = Lathe(new[] { new Vector2(r * 0.17f, 0), new Vector2(0, r * 0.6f) }, 6);
+            Dress(k.Ball("Bola", center, Vector3.one * r * 1.6f, Color.white, 0f), Forged(k));
+            var spike = Uvs(Lathe(new[] { new Vector2(r * 0.17f, 0), new Vector2(0, r * 0.6f) }, 6, true));
             int spikes = 10 + 2 * w.Detail;
             for (int i = 0; i < spikes; i++)
             {
                 // Spread over the sphere (golden-angle spiral).
                 float yN = 1 - 2 * (i + 0.5f) / spikes, ring = Mathf.Sqrt(1 - yN * yN), a = i * 2.39996f;
                 var dir = new Vector3(ring * Mathf.Cos(a), yN, ring * Mathf.Sin(a));
-                k.Piece("Púa", spike, center + dir * r * 0.72f, Quaternion.FromToRotation(Vector3.up, dir), Vector3.one, k.Trim, 0.85f);
+                Dress(k.Piece("Púa", spike, center + dir * r * 0.72f, Quaternion.FromToRotation(Vector3.up, dir), Vector3.one, Color.white, 0f), ForgedEdge(k));
             }
         }
         else
         {
+            // A forged hammer: a faceted eye, octagonal arms necked behind square-ish heads, polished crowned faces; or one arm and a pick.
             float span = r * (great ? 2.8f : 2.2f), thick = r * (great ? 1.4f : 1.1f);
             bool pick = !great && w.PommelShape == 1;
-            k.Box("Cabeza", center + Vector3.right * (pick ? span * 0.2f : 0), new Vector3(pick ? span * 0.6f : span, thick, thick), k.Metal, 0.85f);
-            k.Box("Cara", center + Vector3.right * (pick ? span * 0.5f : span / 2), new Vector3(0.012f, thick * 1.12f, thick * 1.12f), k.Trim, 0.85f);
-            if (pick) k.Mesh("Pico", Lathe(new[] { new Vector2(thick * 0.4f, 0), new Vector2(0, span * 0.6f) }, 8), center + Vector3.left * span * 0.1f, k.Trim, 0.85f, new Vector3(0, 0, 90));
-            else k.Box("Cara", center + Vector3.left * span / 2, new Vector3(0.012f, thick * 1.12f, thick * 1.12f), k.Trim, 0.85f);
+            float corner = thick / 2 / Mathf.Cos(Mathf.PI / EyeSides); // flats at the old box's faces, where the runes sit
+            Eye(k, center, corner, thick * HammerEyeTall, false);
+            float arm = pick ? span * 0.5f : span / 2;
+            var body = Uvs(Lathe(new[] { new Vector2(corner * HammerNeck, 0), new Vector2(corner * HammerNeck, arm * 0.45f), new Vector2(corner, arm - corner * HammerHead),
+                new Vector2(corner, arm - HammerCrown), new Vector2(corner * HammerChamfer, arm) }, EyeSides, true));
+            var face = Uvs(Lathe(new[] { new Vector2(corner * HammerChamfer, arm), new Vector2(corner * HammerFace, arm + HammerCrown) }, EyeSides, true));
+            var spin = Quaternion.Euler(0, EyeSpin, 0);
+            for (int side = pick ? 1 : -1; side <= 1; side += 2)
+            {
+                var turn = Quaternion.Euler(0, 0, -90 * side) * spin; // the lathe's +y out along side * x
+                Dress(k.Piece("Cabeza", body, center, turn, Vector3.one, Color.white, 0f), Forged(k));
+                Dress(k.Piece("Cara", face, center, turn, Vector3.one, Color.white, 0f), ForgedEdge(k));
+                if (k.W.Rarity >= Rarity.Epic)
+                    Dress(k.Disc("Banda", center + Vector3.right * side * arm * 0.45f, Vector3.right, corner * HammerNeck * CollarSwell, HammerBand, Color.white, 0f), Fitting(k));
+            }
+            if (pick)
+                Dress(k.Mesh("Pico", Uvs(Lathe(new[] { new Vector2(thick * 0.4f, 0), new Vector2(0, span * 0.6f) }, SquareSides, true)), center + Vector3.left * span * 0.1f, Color.white, 0f, new Vector3(0, 0, 90)), Forged(k));
         }
         if (w.Tip > 0.5f && w.HeadShape != 1)
-            k.Mesh("Punta", Lathe(new[] { new Vector2(r * 0.18f, 0), new Vector2(0, r * 0.9f) }, 8), center + Vector3.up * r * (w.HeadShape == 2 ? 0.5f : 0.95f), k.Trim, 0.85f);
+            Dress(k.Mesh("Punta", Uvs(Lathe(new[] { new Vector2(r * 0.18f, 0), new Vector2(0, r * 0.9f) }, SquareSides, true)), center + Vector3.up * r * (w.HeadShape == 2 ? 0.5f : 0.95f), Color.white, 0f), ForgedEdge(k));
         var butt = new Vector3(0, bottom - 0.01f, 0);
         if (w.PommelShape == 0 || w.HeadShape == 2) k.Ball("Pomo", butt, Vector3.one * w.Width * 3.2f, k.Trim, 0.8f);
         else if (w.PommelShape == 1) k.Mesh("Pomo", Lathe(new[] { new Vector2(0, -0.06f), new Vector2(w.Width * 1.4f, 0) }, 8), butt, k.Trim, 0.8f);
@@ -207,10 +368,10 @@ public static partial class WeaponModel
         if (w.HeadShape == 2)
         {
             k.Mesh("Moharra", Blade(len, t => 0.035f * (1 - t * 0.85f), t => 0, 0.012f, 8), new Vector3(0, headY, 0), k.Metal, 0.85f);
-            var (outline, half) = AxeBlade(0.26f, w.Width * 1.2f, 0.4f, 0, true, true);
-            k.Mesh("Hacha", Extrude(outline, half), new Vector3(0, headY + 0.02f, 0), k.Metal, 0.85f);
-            k.Mesh("Gancho", Extrude(new[] { new Vector2(-w.Width, 0.03f), new Vector2(-0.07f, 0.05f), new Vector2(-0.14f, 0.12f), new Vector2(-0.09f, 0.02f), new Vector2(-w.Width, -0.02f) },
-                new[] { 0.01f, 0.006f, 0.002f, 0.006f, 0.01f }), new Vector3(0, headY + 0.02f, 0), k.Metal, 0.85f);
+            var (outline, half) = AxeBlade(HalberdBlade, w.Width * 1.2f, 0.4f, 0, true, true);
+            Place(k, "Hacha", ForgedParts(k, outline, half, AxeEdgeFirst, AxeEdgeLast, HalberdBlade * AxeBevelShare), new Vector3(0, headY + 0.02f, 0));
+            Dress(k.Mesh("Gancho", Uvs(Extrude(new[] { new Vector2(-w.Width, 0.03f), new Vector2(-0.07f, 0.05f), new Vector2(-0.14f, 0.12f), new Vector2(-0.09f, 0.02f), new Vector2(-w.Width, -0.02f) },
+                new[] { 0.01f, 0.006f, 0.002f, 0.006f, 0.01f })), new Vector3(0, headY + 0.02f, 0), Color.white, 0f), Forged(k));
         }
         else
         {
@@ -229,11 +390,14 @@ public static partial class WeaponModel
                 float a = (i - 2.5f) * 9;
                 k.Box("Borla", new Vector3(Mathf.Sin(a * Mathf.Deg2Rad) * 0.06f, top - 0.09f, 0), new Vector3(0.012f, 0.12f, 0.012f), new Color(0.65f, 0.08f, 0.08f), 0f, new Vector3(0, 0, -a));
             }
-        else if (w.Detail == 2)
-        {
-            k.Box("Langet", new Vector3(0, top - 0.2f, -w.Width), new Vector3(0.012f, 0.32f, 0.004f), k.Trim, 0.8f);
-            k.Box("Langet", new Vector3(0, top - 0.2f, w.Width), new Vector3(0.012f, 0.32f, 0.004f), k.Trim, 0.8f);
-        }
+        // Langets: by the spear's detail, and always on a halberd (they keep its head from being cut off), riveted through the haft.
+        if (w.Detail == 2 || w.HeadShape == 2)
+            for (int side = -1; side <= 1; side += 2)
+            {
+                Dress(k.Box("Langet", new Vector3(0, top - 0.2f, side * w.Width), new Vector3(0.012f, 0.32f, LangetThick), Color.white, 0f), Forged(k));
+                for (int i = -1; i <= 1; i += 2)
+                    Dress(k.Ball("Remache", new Vector3(0, top - 0.2f + i * LangetRivetSpacing, side * (w.Width + LangetThick / 2)), Vector3.one * RivetRadius * 2, Color.white, 0f), Fitting(k));
+            }
         var butt = new Vector3(0, bottom, 0);
         if (w.PommelShape == 0) k.Mesh("Regatón", Lathe(new[] { new Vector2(w.Width * 1.2f, -0.03f), new Vector2(w.Width * 1.5f, 0.05f) }, 10), butt, k.Trim, 0.8f);
         else k.Mesh("Regatón", Lathe(new[] { new Vector2(0, -0.1f), new Vector2(w.Width * 1.4f, 0.04f) }, 8), butt, k.Trim, 0.8f);
