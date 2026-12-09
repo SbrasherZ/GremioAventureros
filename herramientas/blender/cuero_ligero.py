@@ -50,6 +50,10 @@ TONE2 = {"marron": (0.52, 0.34, 0.18), "negro": (0.27, 0.20, 0.16), "rojizo": (0
          "oscuro": (0.38, 0.26, 0.15), "miel": (0.33, 0.19, 0.10), "gris": (0.16, 0.15, 0.15),
          "verde": (0.36, 0.25, 0.13), "hueso": (0.40, 0.25, 0.14), "vino": (0.12, 0.09, 0.09)}     # second leather of each set: side panels, cuffs, pouches
 GRAIN = dict(grain=6.5, nor=2.6)    # pores that read from 3 m (adornos.LEATHER's 5 / 2 looked flat brown on a whole set)
+GRAIN["flat"] = 0.02    # the scan's patches (5-8 cm at 3 repeats a metre) out of colour, gloss and relief: with the front's planar
+# UVs the same patch sat on every cup and read as a bump the shape fixes never touched (author 2026-12-09, «la C»)
+FRONT_UV = dict(ny=0.7, z=(1.05, 1.45))   # front-facing leather in this band gets planar x/z UVs: smart_project cut a
+                                          # 5 cm island at each cup tip whose grain turned (author 2026-12-08)
 SCARF = (0.20, 0.30, 0.24)  # seed 2's cowl (linen; baked: no tint slot yet)
 FINGERS = ("Thumb", "Index", "Middle", "Ring", "Little")
 FOOT = dict(z=0.105, ease=0.006, rounds=80, sole=0.010, welt=0.020, lip=0.003, heel=(0.052, 0.050, 0.008), heel_y=0.004)   # boot foot: under z, more ease, smoothing, sole under the
@@ -63,6 +67,8 @@ TONE_BY = (("marron", "oscuro", "miel", "gris"), ("rojizo", "negro", "verde"), (
 CUPS = ("redonda", "partida", "media")      # the leather cups' three styles (author 2026-11-28), one per seed
 CUP = dict(rx=0.054, up=0.058, lo=0.044, half=0.012, cover=0.006)   # m on the basis: half width, height over and under
 # the nipple line, the half cup's seam over it, leather kept past the cup's seam whatever the cut
+DOME = dict(fade=(0.004, 0.026), blur=(0.010, 0.025), back=3, vox=0.005, cap=0.016, mls=0.005, weld=0.002)   # m inside the cup's seam where the
+# lift fades in, the gaussians that smooth the cup and give back its curve (passes), their sampling grid, most it lifts: a leather cup is rigid and rides over the nipple (author 2026-12-08: 'ese bulto rarisimo')
 TILES = os.path.join(ap.OUT, "_tiles_cuero_ligero")
 
 
@@ -120,11 +126,36 @@ def slice_at(skin, rows, tris, fn):
     return bf.compose(r3, rows), tris, low
 
 
+def blur_kernel(G0, rows, src, sigma):
+    """A gaussian of sigma metres from the vertices src (averaged on a DOME['vox'] grid, so density drops out) to the
+    vertices rows, as sparse weights measured on G0 and kept for every shape key."""
+    key = np.floor(G0[src] / DOME["vox"]).astype(np.int64)
+    _, vid, cnt = np.unique(key, axis=0, return_inverse=True, return_counts=True)
+    vid = vid.ravel()
+    C = np.stack([np.bincount(vid, G0[src, c]) for c in range(3)], 1) / cnt[:, None]
+    ri, ci, vi = [], [], []
+    for a in range(0, len(rows), 256):
+        d2 = ((G0[rows[a:a + 256], None, :] - C[None]) ** 2).sum(2)
+        i, j = np.nonzero(d2 < (2.5 * sigma) ** 2)
+        ri.append(a + i)
+        ci.append(j)
+        vi.append(np.exp(-d2[i, j] / (2 * sigma ** 2)))
+    ri, ci, vi = (np.concatenate(x) for x in (ri, ci, vi))
+    vi /= np.bincount(ri, vi, len(rows))[ri]
+    return types.SimpleNamespace(src=src, vid=vid, cnt=cnt, rows=ri, cols=ci, vals=vi, n=len(rows))
+
+
+def blur(K, F):
+    """F (by vertex) blurred by the kernel K: one value per row of K."""
+    C = np.stack([np.bincount(K.vid, F[K.src, c]) for c in range(3)], 1) / K.cnt[:, None]
+    return np.stack([np.bincount(K.rows, K.vals * C[K.cols, c], K.n) for c in range(3)], 1)
+
+
 class Layer:
     """One sheet of leather cut out of the skin. torso: through bf.Cloth.shape (bridges); else the skin's offset."""
 
     def __init__(self, skin, M, dfun, ease, torso=False, seams=(), trim=TRIM_W, extra=None, mats=(0, 1), split=True,
-                 dark=None, foot=None, panel=None, fine=None):
+                 dark=None, foot=None, panel=None, fine=None, dome=None):
         rows, tris = topology(skin, dfun, split, fine)
         for fn in seams:        # exact edge loops at the groove's bottom and rim
             for _ in range(SEAM_REFINE[1]):     # 2 mm loops across the torso's 1-2 cm triangles came out ragged
@@ -155,6 +186,39 @@ class Layer:
         if panel:       # panels of the second leather
             self.mat = np.where((self.mat == mats[0]) & panel(Gc), 3, self.mat)
         self.foot = foot
+        self.dome = dome(G0) if dome else None     # 0..1 by vertex: where the cup goes rigid over the nipple
+        if dome:
+            self.didx = np.where(self.dome > 0)[0]
+            r = 2.5 * DOME["blur"][1]
+            lo, hi = G0[self.didx].min(0) - r, G0[self.didx].max(0) + r
+            self.dsrc = np.where(((G0 >= lo) & (G0 <= hi)).all(1))[0]
+            self.dpos = np.searchsorted(self.dsrc, self.didx)
+            self.k1 = blur_kernel(G0, self.dsrc, self.dsrc, DOME["blur"][0])
+            self.k2 = blur_kernel(G0, self.dsrc, self.dsrc, DOME["blur"][1])
+            # the dense patches (the nipple's fan): vertices with 24+ others within DOME["mls"] on G0
+            core = self.didx[self.dome[self.didx] > 0.5]
+            ii, jj = [], []
+            for a in range(0, len(core), 256):
+                d2 = ((G0[core[a:a + 256], None, :] - G0[None, core, :]) ** 2).sum(2)
+                i, j = np.nonzero(d2 < DOME["mls"] ** 2)
+                ii.append(a + i)
+                jj.append(j)
+            ii, jj = np.concatenate(ii), np.concatenate(jj)
+            cnt = np.bincount(ii, minlength=len(core))
+            keep = cnt[ii] >= 25
+            ii, jj = ii[keep], jj[keep]
+            rows = np.unique(ii)
+            remap = np.full(len(core), -1)
+            remap[rows] = np.arange(len(rows))
+            order = np.argsort(remap[ii], kind="stable")
+            ii, jj = remap[ii][order], jj[order]
+            d = np.linalg.norm(G0[core[rows]][ii] - G0[core[jj]], axis=1)
+            self.mls = (core[rows], core[jj], np.exp(-(d / (0.5 * DOME["mls"])) ** 2)) if len(rows) else None
+            self.mls_ptr = np.concatenate([[0], np.cumsum(np.bincount(ii, minlength=len(rows)))])
+        self.g0x = G0[:, 0]
+        self.nip = getattr(skin, "nip", None) if dome else None   # a body with a nipple (the woman); the game sets its
+        # Pezon keys to 0 under a leather top (HeavyArmour: leatherTop): the cup is shaped over the bare breast, not the
+        # nipple at its fullest (that lifted the cup up to 16 mm and puffed it out, author 2026-12-09)
         if foot:        # the VRoid foot has toes: the boot's foot is smoothed over them and its sole is flat
             self.foot_w = 1 - bf.smoothstep(foot["z"] - 0.03, foot["z"], G0[:, 2])
             self.foot_idx = np.where(self.foot_w > 0)[0]
@@ -163,6 +227,52 @@ class Layer:
         self.wall_mat = mats[1]
         self.bidx = np.where(cl.border)[0]
         self.last = self.base = None
+
+    def domed(self, G):
+        """The cup goes rigid over the bare breast (the game zeroes the nipple keys under leather): G is blurred over the cup in metres (a gaussian on a 5 mm grid, so the
+        skin's dense nipple, thousands of tiny triangles, weighs like any patch of its size; smoothing by edges barely
+        touched it, author 2026-12-09), a wider gaussian gives the breast's curve back, the vertices move onto that
+        blurred surface, then the whole cup is lifted from its seam just enough to cover the skin again. Linear in G, so the
+        bust keys blend in Unity as they do here (a flattened disc read as a dark spot; a gaussian bump, as a dome)."""
+        w, idx, cl = self.dome[self.didx], self.didx, self.cl
+        S = blur(self.k1, G)                        # on the sources
+        R = np.zeros_like(G)
+        for _ in range(DOME["back"]):               # the curve the blur flattened, given back (one pass left 17 mm at Bust_Max)
+            R[self.dsrc] = G[self.dsrc] - S
+            S = S + blur(self.k2, R)
+        target = S[self.dpos]
+        Gt = G.copy()
+        Gt[idx] = target
+        N = blur(self.k1, bf.vnormals(Gt, cl.T))[self.dpos]    # blurred too: the nipple's tiny triangles gave noisy
+        N /= np.maximum(np.linalg.norm(N, axis=1), 1e-12)[:, None]   # normals and the lift threw them out as black specks
+        d = ((target - G[idx]) * N).sum(1)          # down where the nipple stood out, a little up round it
+        out = G.copy()      # the whole position, not only along N: the skin's dense nipple folded its tiny triangles (a star)
+        out[idx] = G[idx] + (target - G[idx]) * w[:, None]
+        for side in (-1, 1):
+            sel = np.sign(self.g0x[idx]) == side
+            core = sel & (w > 0.5)                  # the nipple is mid-cup: the seam's small w would blow -d / w up
+            if core.any():
+                h = min(max(-d[core].min(), 0.0), DOME["cap"])
+                out[idx[sel]] += N[sel] * (h * w[sel])[:, None]
+        if self.mls is not None:    # the blur leaves 0.05 mm of noise: on the nipple's sub-mm triangles that tilts normals
+            # 3-10 degrees and the gloss drew a star (author 2026-12-09). Each dense vertex goes onto a quadric fitted to the
+            # points within DOME["mls"] m (edge smoothing along N made it worse: the pole's fan biases the umbrella)
+            vi, pi, wt = self.mls
+            o, n = out[vi], N[np.searchsorted(idx, vi)]
+            u = np.cross(n, [0.0, 0.0, 1.0])
+            u /= np.maximum(np.linalg.norm(u, axis=1), 1e-12)[:, None]
+            v = np.cross(n, u)
+            rel = out[pi] - np.repeat(o, np.diff(self.mls_ptr), axis=0)
+            k = np.repeat(np.arange(len(vi)), np.diff(self.mls_ptr))
+            x, y, hh = (rel * u[k]).sum(1), (rel * v[k]).sum(1), (rel * n[k]).sum(1)
+            F = np.stack([np.ones_like(x), x, y, x * x, x * y, y * y], 1)
+            A = np.zeros((len(vi), 6, 6))
+            np.add.at(A, k, wt[:, None, None] * F[:, :, None] * F[:, None, :])
+            B = np.zeros((len(vi), 6))
+            np.add.at(B, k, wt[:, None] * F * hh[:, None])
+            c = np.linalg.solve(A + np.eye(6) * 1e-14, B[..., None])[..., 0]
+            out[vi] += n * c[:, :1]
+        return out
 
     def shape(self, P, NP):
         """Leather over the body shape P (NP: its skin normals): vertices, their normals, the hem wall at the skin."""
@@ -175,6 +285,8 @@ class Layer:
         if self.torso:
             bf.EASE, bf.FACE_EASE = self.ease, self.ease * 0.7
             G, _ = cl.shape(P)
+            if self.dome is not None and self.nip is not None:
+                G = self.domed(G)
         else:
             G = bf.mix(cl.S, P, cl.n) + Ns * self.ease
             if self.foot:
@@ -347,6 +459,30 @@ def belt(D, c, axis, w, mat, metal, buckle_at=0.5, size=(0.030, 0.034), **kw):
 
 # ------------------------------------------------------------------ assembling one piece
 
+def front_uv(ob):
+    """Planar front projection (metres, as pp.world_uv) on the leather facing forward round the bust, one island per
+    cup: the seam moves to the cup sides, where the grain change does not read."""
+    me, (z0, z1) = ob.data, FRONT_UV["z"]
+    uv = me.uv_layers.active.data
+    leather = {i for i, m in enumerate(me.materials) if m and m.name.startswith("cuero_ligero") and "borde" not in m.name}
+    for p in me.polygons:
+        if p.material_index in leather and p.normal.y < -FRONT_UV["ny"] and z0 < p.center.z < z1:
+            for li in p.loop_indices:
+                co = me.vertices[me.loops[li].vertex_index].co
+                uv[li].uv = (co.x, co.z)
+
+
+def nipple_reach(body):
+    """By body vertex, the most any nipple key (Pezon, Pezon_15 .. Pezon_Max: HumanBody shows the bust pair's one) moves it."""
+    kb = body.data.shape_keys.key_blocks
+    P0 = np.array([v.co for v in kb[0].data])
+    out = np.zeros(len(P0))
+    for k in kb:
+        if k.name.startswith("Pezon"):
+            out = np.maximum(out, np.linalg.norm(np.array([v.co for v in k.data]) - P0, axis=1))
+    return out if out.max() > 0 else None     # the man has no nipple keys: no dome
+
+
 def nearest_weights(skin, P, G):
     bvh = BVHTree.FromPolygons([tuple(p) for p in P], [tuple(t) for t in skin.T])
     W = np.zeros((len(G), len(skin.groups)))
@@ -420,6 +556,7 @@ def assemble(name, body, rig, skin, layers, decos, mats, keys=True):
     for m in mats:
         me.materials.append(m)
     pp.world_uv(ob)
+    front_uv(ob)
     ob["rareza"], ob["juego"], ob["material"] = RARITY, SET[RARITY], "Cuero"
 
     # weights: torso layers from the skin under them on Bust_Max (bf.set_weights), limbs from their own mix
@@ -460,6 +597,8 @@ def assemble(name, body, rig, skin, layers, decos, mats, keys=True):
         for k in kb[1:]:
             if keys is not True and k.name not in keys:
                 continue
+            if k.name.startswith("Pezon") and any(getattr(L, "nip", None) is not None for L in layers):
+                continue    # a rigid cup: the nipple keys added on a bust key put the point and creases back (author 2026-12-08)
             P = np.array([v.co for v in k.data])
             if max(np.abs(bf.mix(L.cl.S, P - P0, L.cl.n)).max() for L in layers) < bf.MIN_KEY:
                 continue
@@ -469,6 +608,17 @@ def assemble(name, body, rig, skin, layers, decos, mats, keys=True):
             done += 1
         full(P0)
         print("%s: %d claves" % (name, done))
+    dense = [o + L.mls[0] for L, o in zip(layers, loff) if getattr(L, "mls", None) is not None]
+    if dense:   # the nipple's fan of sub-mm triangles, welded to DOME["weld"]: Unity shades it from its own normals and drew a
+        # light disc on every cup, seen from afar (author 2026-12-09, «se notan bastante los bultos de lejos»)
+        bm = bmesh.new()
+        bm.from_mesh(me)
+        bm.verts.ensure_lookup_table()
+        nv = len(bm.verts)
+        bmesh.ops.remove_doubles(bm, verts=[bm.verts[int(i)] for i in np.unique(np.concatenate(dense))], dist=DOME["weld"])
+        print("%s: %d vertices del pezon soldados" % (name, nv - len(bm.verts)))
+        bm.to_mesh(me)
+        bm.free()
     me.calc_loop_triangles()
     print("%s: %d vertices, %d triangulos" % (name, len(me.vertices), len(me.loop_triangles)))
     return ob
@@ -719,10 +869,13 @@ def chest_parts(C, skin, spec):
         cut0, ell = cut, cup_ell(C)
         cut = lambda P, w: np.maximum(cut0(P, w), no_limbs(CUP["cover"] - ell(P), w))  # noqa: E731
         sm, side = sm + cs, panel
-        panel = lambda G: cp(G) | (side(G) if side else False)  # noqa: E731
+        # no second leather inside the cup, whatever its style: half a cup in the darker leather read as a bump, a ball
+        # on the breast (author 2026-12-09, «la C»); the cup's seams still tell the styles apart
+        panel = lambda G: (cp(G) | (side(G) if side else False)) & (ell(G) > 0)  # noqa: E731
     L = Layer(skin, C.M, cut, spec.get("ease", 0.0032), torso=True, seams=sm, split=False, trim=spec.get("trim", TRIM_W),
               fine=(lambda G: (np.abs(G[:, 0]) < 0.035) & (C.side(G) < 0) & (G[:, 2] < C.z(0.92))) if S.get("lace") else None, panel=panel,
-              extra=over_fn(C.z(S["bot"] + S.get("point", 0))) if spec.get("over", True) else None)
+              extra=over_fn(C.z(S["bot"] + S.get("point", 0))) if spec.get("over", True) else None,
+              dome=lambda G: bf.smoothstep(*DOME["fade"], -cup_ell(C)(G)))
     NP = bf.vnormals(skin.P0, skin.T)
     L.shape(skin.P0, NP)
     D = Deco(L)
@@ -1174,6 +1327,7 @@ def main(args):
         return
     body, rig = pg.open_sex(sex)
     skin = bf.Skin(body)
+    skin.nip = nipple_reach(body)
     C = Ctx(skin, rig, sex)
     kb = body.data.shape_keys.key_blocks
     keys = False if "nokeys" in args else True

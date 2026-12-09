@@ -321,7 +321,7 @@ def mats(name):
 def piece(name, sset, body, rig, skin, layers, decos, keys):
     ob = cl.assemble(name, body, rig, skin, layers, decos, mats(sset), keys)
     free = np.zeros(len(ob.data.vertices))
-    off = sum(L.cl.n + len(L.bidx) for L in layers)
+    off = len(ob.data.vertices) - sum(len(D.v) for D in decos if D.v)    # from the end: assemble welds the cup's nipple fan
     for D in [D for D in decos if D.v]:
         if getattr(D, "free", None) is not None:
             free[off:off + len(D.v)] = D.free
