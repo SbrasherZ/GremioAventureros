@@ -47,6 +47,10 @@ COLLAR_W, COLLAR_T = 0.027, 0.0030
 JACKET_TRIS, SASH_TRIS = 9300, 5600
 SASH_EVEN = 14            # rounds the sash's own move in a key is evened
 LIGHT_CAP = 0.0030          # m (the sets' 6 mm let the trousers through the sash)
+NECK_BACK_Z = 1.368       # m: the jacket's back neckline
+JACKET_ARM = 0.44          # arm weight where the jacket's shoulder ends
+BEAD_RING = (0.086, 0.105, 1.372, 1.285)     # m: the beads' ring round the neck: half width, half depth, height at the nape and at the front
+CHEST_PARTS = dict(cord=True, skirt=True, beads=True)     # the man's jacket goes tucked under the sash: no cord nor skirt (luchador_comun_m.py)
 Y_AX, Z_AX, X_AX = np.array((0.0, 1, 0)), np.array((0.0, 0, 1)), np.array((1.0, 0, 0))
 
 
@@ -522,10 +526,10 @@ def cut_jacket(C):
     def d(P, w):
         a, h, bt = C.torso(P)
         z = P[:, 2]
-        o = lerp(np.minimum(V_W * (z - V_LOW) / (V_TOP - V_LOW), V_W * 1.1), np.clip((z - 1.368) / 0.35, -0.02, V_W * 1.1), bt)
+        o = lerp(np.minimum(V_W * (z - V_LOW) / (V_TOP - V_LOW), V_W * 1.1), np.clip((z - NECK_BACK_Z) / 0.35, -0.02, V_W * 1.1), bt)
         dd = np.minimum(a - o, z - (Z_CORD - 0.006))
         dd = np.minimum(dd, (0.72 - w("Neck")) * 0.06)
-        return cl.no_limbs(dd, w, 0.44)
+        return cl.no_limbs(dd, w, JACKET_ARM)
     return d
 
 
@@ -676,7 +680,7 @@ def beads(car, skin, J, D):
     pts = []
     for t in np.linspace(0, 2 * math.pi, 240, endpoint=False):      # round the base of the neck, lying on the collarbones
         f = (1 + math.cos(t)) / 2
-        q = np.array((0.086 * math.sin(t), lerp(0.105, -0.105, f), lerp(1.372, 1.285, f ** 1.2) + 0.030 * math.sin(t) ** 2))
+        q = np.array((BEAD_RING[0] * math.sin(t), lerp(BEAD_RING[1], -BEAD_RING[1], f), lerp(BEAD_RING[2], BEAD_RING[3], f ** 1.2) + 0.030 * math.sin(t) ** 2))
         pts.append(np.array(bvh.find_nearest(Vector(q))[0]))
     pts = np.array(pts)
     r = VAR["bead"]
@@ -765,37 +769,45 @@ def chest(C, body, rig, skin, keys):
     J = cj.layer(skin, C, cut_jacket(C), 0.0036, NP, torso=True, seams=(C.side,), trim=0.0, mats=(JACKET, SEAM), extra=jacket_folds)
     J.wall_mat = JACKET
     D, E = collar(J), arm_binding(J)
-    S = cj.Edge(J)
-    S.loops = []
-    c = np.array([0.0, -C.M["hipf"], Z_CORD])
-    for dz, tl in ((0.0048, 0.022), (-0.0044, -0.012)):
-        for run, closed in S.ring(c + (0, 0, dz), cl.unit((tl, 0.02, 1)), n=96):
-            S.loops.append(np.array(run))
-            S.strap(run, len(run) > 88, 0.0084, CORD, t=0.0054 + 0.0008 * (dz > 0))
-    Pa = np.array([(S.G0[t] * b[:, None]).sum(0) for t, b in zip(S.tri, S.bary)])
-    i = int(np.argmin(np.abs(np.arctan2(Pa[:, 0], -Pa[:, 1]) + 0.50)))
-    n0 = (J.base[1][S.tri[i]] * S.bary[i][:, None]).sum(0)
+    decos, cars = [D, E], []
     car, car2 = Car(ghost, skin.warm < 0.6), BeadCar(ghost, skin.warm < 0.6)
-    car.clear = 0.0035
-    bow(car, Pa[i] + n0 * 0.0048, n0, 0.030, nearest_w(skin, Pa[i][None, :])[0], CORD, (0.056, 0.046))
-    beads(car2, skin, J, D)
-    # the jacket's skirt: hangs open from the cord
-    hm = cj.hang_map(C, skin, Z_CORD + 0.002, Z_CORD - 0.16, J, dz=0.006)
-    t0, gap = -0.34, 0.10
+    if CHEST_PARTS["cord"]:
+        S = cj.Edge(J)
+        S.loops = []
+        c = np.array([0.0, -C.M["hipf"], Z_CORD])
+        for dz, tl in ((0.0048, 0.022), (-0.0044, -0.012)):
+            for run, closed in S.ring(c + (0, 0, dz), cl.unit((tl, 0.02, 1)), n=96):
+                S.loops.append(np.array(run))
+                S.strap(run, len(run) > 88, 0.0084, CORD, t=0.0054 + 0.0008 * (dz > 0))
+        Pa = np.array([(S.G0[t] * b[:, None]).sum(0) for t, b in zip(S.tri, S.bary)])
+        i = int(np.argmin(np.abs(np.arctan2(Pa[:, 0], -Pa[:, 1]) + 0.50)))
+        n0 = (J.base[1][S.tri[i]] * S.bary[i][:, None]).sum(0)
+        car.clear = 0.0035
+        bow(car, Pa[i] + n0 * 0.0048, n0, 0.030, nearest_w(skin, Pa[i][None, :])[0], CORD, (0.056, 0.046))
+        decos.append(S)
+        cars.append(car)
+    if CHEST_PARTS["beads"]:
+        beads(car2, skin, J, D)
+        cars.append(car2)
+    if CHEST_PARTS["skirt"]:
+        # the jacket's skirt: hangs open from the cord
+        hm = cj.hang_map(C, skin, Z_CORD + 0.002, Z_CORD - 0.16, J, dz=0.006)
+        t0, gap = -0.34, 0.10
 
-    def hem(t):
-        u = math.remainder(t - t0, 2 * math.pi)
-        return Z_CORD - 0.066 - 0.034 * (1 - math.cos(t)) / 2 - 0.020 * math.exp(-(abs(u) / 0.35) ** 2)
-    F = cj.sheet(C, skin, J, hm, dict(span=lambda v: (t0 + 0.03 + gap * v, t0 + 2 * math.pi - 0.03 - gap * v), top=Z_CORD - 0.0035, hem=hem, nu=121, nv=8, ease=(-0.0004, 0.0070),
-                                      flare=0.26, folds=(13, 0.0), mats=(JACKET, HEM), band=(1, 1), hold=0.010))
-    F.__class__ = JacketSkirt
-    Wb, down = cl.nearest_weights(skin, skin.P0, F.V), sst(0.0, 0.20, np.repeat(np.linspace(0, 1, 8), 121))[:, None]
-    F.W = lambda A: A * (1 - down) + Wb * down      # (the cord's all the way down: a turned waist came out through it)
-    v, u = np.repeat(np.linspace(0, 1, 8), 121), np.tile(np.linspace(0, 1, 121), 8)
-    n = F.V - np.array((0, -C.M["hipf"], 0))
-    n[:, 2] = 0
-    F.V = F.V + n / np.linalg.norm(n, axis=1)[:, None] * (0.0085 * sst(0.10, 0.9, v) * (0.5 + 0.5 * np.sin(2 * math.pi * 11 * u + 1.2 * np.sin(17 * u))))[:, None]
-    return piece("chest", body, rig, skin, [J, ghost], [D, E, S, F, car.bind(), car2.bind()], keys)
+        def hem(t):
+            u = math.remainder(t - t0, 2 * math.pi)
+            return Z_CORD - 0.066 - 0.034 * (1 - math.cos(t)) / 2 - 0.020 * math.exp(-(abs(u) / 0.35) ** 2)
+        F = cj.sheet(C, skin, J, hm, dict(span=lambda v: (t0 + 0.03 + gap * v, t0 + 2 * math.pi - 0.03 - gap * v), top=Z_CORD - 0.0035, hem=hem, nu=121, nv=8, ease=(-0.0004, 0.0070),
+                                          flare=0.26, folds=(13, 0.0), mats=(JACKET, HEM), band=(1, 1), hold=0.010))
+        F.__class__ = JacketSkirt
+        Wb, down = cl.nearest_weights(skin, skin.P0, F.V), sst(0.0, 0.20, np.repeat(np.linspace(0, 1, 8), 121))[:, None]
+        F.W = lambda A: A * (1 - down) + Wb * down      # (the cord's all the way down: a turned waist came out through it)
+        v, u = np.repeat(np.linspace(0, 1, 8), 121), np.tile(np.linspace(0, 1, 121), 8)
+        n = F.V - np.array((0, -C.M["hipf"], 0))
+        n[:, 2] = 0
+        F.V = F.V + n / np.linalg.norm(n, axis=1)[:, None] * (0.0085 * sst(0.10, 0.9, v) * (0.5 + 0.5 * np.sin(2 * math.pi * 11 * u + 1.2 * np.sin(17 * u))))[:, None]
+        decos.append(F)
+    return piece("chest", body, rig, skin, [J, ghost], decos + [c.bind() for c in cars], keys)
 
 
 # ------------------------------------------------------------------ wraps
