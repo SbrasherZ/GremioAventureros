@@ -421,6 +421,326 @@ public class ArenaGalleryTests : ArenaFixture
         GameSettings.FigureDetailForTest = false;
     }
 
+    // Every combo of every fighter kind, goblins by weapon and the duelists the party brings, filmed through (a tile every few
+    // frames, from its right and a little ahead, after LateUpdate); then each one's guards. A sheet per fighter, for review of
+    // hands, grips and odd motion; and, every frame, what the hands hold measured against the body (Clipping): a tile with a
+    // red frame has the weapon or shield inside the head, trunk or a thigh, and choques.txt lists every pass that lasts
+    // MinRun frames or more (shorter ones go unseen: the author, 2026-12-09).
+    // GALLERY_FIGHTERS (names, comma separated) films only those, to check a fix without the whole hour.
+    [UnityTest, Timeout(3600000)]
+    public IEnumerator CaptureEveryBlow()
+    {
+        const int Fps = 30, Every = 4, Cols = 12, Tile = 240, MinRun = 3, ClipVerts = 2;
+        var Side = new Vector3(1.2f, 0.2f, 0.75f); // from its right and a little ahead, in heights
+        // GALLERY_FRONT=1: from ahead of it instead (a fighter facing its foe shows the camera its back from the side view).
+        if (System.Environment.GetEnvironmentVariable("GALLERY_FRONT") == "1") Side = new Vector3(-0.9f, 0.2f, -1.2f);
+        string folder = Path.Combine(Folder, "golpes");
+        var only = System.Environment.GetEnvironmentVariable("GALLERY_FIGHTERS");
+        // GALLERY_SKIP: frames of each combo left out before its row starts (a long combo's end is past the row's 12 tiles).
+        int.TryParse(System.Environment.GetEnvironmentVariable("GALLERY_SKIP"), out int skip);
+        if (string.IsNullOrEmpty(only) && Directory.Exists(folder)) Directory.Delete(folder, true);
+        Directory.CreateDirectory(folder);
+        GameSettings.FigureDetailForTest = true;
+        EnemySpec Duelist(AdventurerClass c) => new EnemySpec
+        {
+            Species = Species.Goblin, Weapon = DuelRules.Style(c), Seed = 3,
+            Duelist = new Duelist { Class = c, Skilled = true, Pericia = AllyTuning.DefaultPericia, Stats = StatRules.Suggested(c, 12), Who = new Adventurer("Muestra", Rank.E) { Class = c, Level = 12 } },
+        };
+        var fighters = new (string name, EnemySpec spec)[]
+        {
+            ("goblin_punos", Goblin(GoblinWeapon.None)), ("goblin_garrote", Goblin(GoblinWeapon.Club)), ("goblin_lanza", Goblin(GoblinWeapon.Spear)),
+            ("goblin_dagas", Goblin(GoblinWeapon.Daggers)), ("goblin_arco", Goblin(GoblinWeapon.Bow)), ("jefe", EnemyGenerator.Chief(3)),
+            ("caballero", Duelist(AdventurerClass.Knight)), ("guerrero", Duelist(AdventurerClass.Warrior)), ("ladron", Duelist(AdventurerClass.Thief)),
+            ("luchador", Duelist(AdventurerClass.Brawler)), ("tirador", Duelist(AdventurerClass.Marksman)),
+            ("hechicero", Duelist(AdventurerClass.Sorcerer)), ("brujo", Duelist(AdventurerClass.Warlock)), ("sanador", Duelist(AdventurerClass.Healer)),
+        };
+        if (!string.IsNullOrEmpty(only)) fighters = fighters.Where(f => only.Split(',').Contains(f.name)).ToArray();
+        var report = new System.Text.StringBuilder();
+        int passes = 0;
+        Time.captureFramerate = Fps;
+        Transform filmed = null;
+        AdventurerFigure figure = null;
+        Animator animator = null;
+        float height = 1f;
+        string what = "";
+        int frame = 0, run = 0, runStart = 0, runWorst = 0;
+        string runParts = "", runMoment = "";
+        ArenaEnemy current = null; // the fighter being measured, for the moment of its worst frame
+        var row = new List<Texture2D>();
+        // Each pass's worst frame, from its right and from the front, kept for the last rows of the sheet (in choques.txt order).
+        var worst = new List<Texture2D>();
+        Texture2D worstSide = null, worstFront = null;
+        void EndRun()
+        {
+            if (run >= MinRun)
+            {
+                report.AppendLine($"  {what}: cuadros {runStart}-{runStart + run - 1} ({run}), {runParts}, hasta {runWorst} vértices, peor en {runMoment}");
+                passes++;
+                worst.Add(worstSide);
+                worst.Add(worstFront);
+            }
+            else { Object.Destroy(worstSide); Object.Destroy(worstFront); }
+            worstSide = worstFront = null;
+            run = 0;
+            runWorst = 0;
+        }
+        var shot = new GameObject("QA late shot").AddComponent<LateShot>();
+        shot.Act = () =>
+        {
+            if (!filmed) return;
+            var (verts, parts) = Clipping(figure, animator);
+            if (verts >= ClipVerts)
+            {
+                if (run == 0) { runStart = frame; runParts = parts; }
+                if (verts > runWorst)
+                {
+                    Object.Destroy(worstSide);
+                    Object.Destroy(worstFront);
+                    runMoment = (current ? $"{current.State} {current.StateTime:0.00} s del golpe {current.Step + 1}" : "guardia") + clipDetail;
+                    var middle = filmed.position + Vector3.up * (0.65f * height);
+                    worstSide = Render("peor", middle + filmed.rotation * (Side * height), middle, 44, Tile, Tile, Background);
+                    worstFront = Render("peor", middle + filmed.rotation * (new Vector3(0, 0.2f, 1.5f) * height), middle, 44, Tile, Tile, Background);
+                    Frame(worstSide, Color.red);
+                    Frame(worstFront, Color.red);
+                }
+                run++;
+                runWorst = Mathf.Max(runWorst, verts);
+                if (!runParts.Contains(parts)) runParts += "+" + parts;
+            }
+            else EndRun();
+            if (frame >= skip && frame % Every == 0 && row.Count < Cols)
+            {
+                var chest = filmed.position + Vector3.up * (0.65f * height);
+                var image = Render($"golpe_{row.Count}", chest + filmed.rotation * (Side * height), chest, 44, Tile, Tile, Background);
+                if (verts >= ClipVerts) Frame(image, Color.red);
+                row.Add(image);
+            }
+            frame++;
+        };
+        bool Attacking(ArenaEnemy e) => e.State is EnemyState.Windup or EnemyState.Strike or EnemyState.Recover;
+        foreach (var (name, spec) in fighters)
+        {
+            var e = SpawnInFront(spec, 4.5f);
+            yield return WaitUntil(() => e.State != EnemyState.Spawning, 10, $"{name} finished spawning"); // a dressed duelist can take a while
+            yield return Wait(0.4f);
+            report.AppendLine(name);
+            height = e.Height;
+            var rows = new List<List<Texture2D>>();
+            for (int c = 0; c < e.Spec.Combos.Length; c++)
+            {
+                yield return WaitUntil(() => !Attacking(e), 6, $"{name} back from its blow");
+                row = new List<Texture2D>();
+                frame = 0;
+                // Full pools, so each skill is filmed however much the ones before it spent (iron_stomp and breaker, 60 vigor, never
+                // started after the cheaper ones: 2026-12-09).
+                e.Vigor.Refill(); e.SkillVigor.Refill(); e.Mana.Refill(); e.Ki.Gain(e.Ki.Max);
+                current = e;
+                e.ForceAttack(c);
+                what = $"combo {c} ({string.Join(" > ", e.Spec.Combos[c].Select(a => a.Id))})";
+                // A skill waits for the stamina, mana or ki the ones before it spent: asked again until it can pay.
+                float waited = 0f, asked = 0f;
+                while (!Attacking(e) && waited < 12f)
+                {
+                    waited += Time.deltaTime;
+                    if (waited - asked > 0.5f) { asked = waited; e.ForceAttack(c); }
+                    yield return null;
+                }
+                if (!Attacking(e)) { report.AppendLine($"  {what}: no arranca en 12 s"); continue; }
+                figure = e.GetComponentInChildren<AdventurerFigure>();
+                animator = e.GetComponentInChildren<Animator>();
+                filmed = e.transform;
+                while (Attacking(e) && row.Count < Cols) yield return null;
+                while (Attacking(e)) yield return null; // the rest of the combo still measured
+                filmed = null;
+                EndRun();
+                current = null;
+                rows.Add(row);
+            }
+            // Its guards, posed by its body as the fight would (the block a shield squares, the parry, a flinch), from the
+            // front, its right and above.
+            var guards = new List<Texture2D>();
+            e.gameObject.SetActive(false);
+            var stand = new GameObject("Guardia");
+            stand.transform.SetPositionAndRotation(e.transform.position, e.transform.rotation);
+            var posed = (GoblinBody)EnemyBody.Create(stand.transform, e.Spec);
+            var face = stand.transform.position + stand.transform.forward * 5;
+            foreach (var state in new[] { EnemyState.Block, EnemyState.ParryStance, EnemyState.Flinch })
+            {
+                for (int k = 0; k < 20; k++) { posed.Pose(null, state, k < 10 ? 0.3f : 0.5f, 1f / Fps, face); yield return null; }
+                bool done = false;
+                var act = shot.Act;
+                shot.Act = () =>
+                {
+                    if (done) return;
+                    var (verts, parts) = Clipping(stand.GetComponentInChildren<AdventurerFigure>(), stand.GetComponentInChildren<Animator>());
+                    if (verts >= ClipVerts) { report.AppendLine($"  guardia {state}: {parts}, {verts} vértices"); passes++; }
+                    var chest = stand.transform.position + Vector3.up * (0.6f * height);
+                    foreach (var v in new[] { new Vector3(0, 0.2f, 1.5f), Side, new Vector3(0, 1.5f, 0.3f) })
+                    {
+                        var image = Render("guardia", chest + stand.transform.rotation * (v * height), chest, 44, Tile, Tile, Background);
+                        if (verts >= ClipVerts) Frame(image, Color.red);
+                        guards.Add(image);
+                    }
+                    done = true;
+                };
+                while (!done) { posed.Pose(null, state, 0.5f, 1f / Fps, face); yield return null; }
+                shot.Act = act;
+            }
+            rows.Add(guards);
+            for (int k = 0; k < worst.Count; k += Cols) rows.Add(worst.Skip(k).Take(Cols).ToList());
+            worst.Clear();
+            var sheet = new Texture2D(Tile * Cols, Tile * rows.Count, TextureFormat.RGBA32, false);
+            var blank = Enumerable.Repeat(new Color(0.1f, 0.1f, 0.1f), Tile * Tile).ToArray();
+            for (int r = 0; r < rows.Count; r++)
+                for (int k = 0; k < Cols; k++)
+                {
+                    var y = (rows.Count - 1 - r) * Tile;
+                    sheet.SetPixels(k * Tile, y, Tile, Tile, k < rows[r].Count ? rows[r][k].GetPixels() : blank);
+                    if (k < rows[r].Count) Object.Destroy(rows[r][k]);
+                }
+            sheet.Apply();
+            File.WriteAllBytes(Path.Combine(folder, $"{name}.jpg"), sheet.EncodeToJPG(88));
+            Object.Destroy(sheet);
+            Object.Destroy(stand);
+            Arena.Enemies.Remove(e);
+            if (e) Object.Destroy(e.gameObject); // a thief's vanishing skill can leave it already gone
+            File.WriteAllText(Path.Combine(folder, "choques.txt"), report.ToString()); // kept as it goes, should a later fighter fail
+        }
+        Object.Destroy(shot.gameObject);
+        Time.captureFramerate = 0;
+        GameSettings.FigureDetailForTest = false;
+        report.Insert(0, $"Pasadas del arma o el escudo por el cuerpo de {MinRun} cuadros o más (a {Fps} por segundo): {passes}\n");
+        File.WriteAllText(Path.Combine(folder, "choques.txt"), report.ToString());
+    }
+
+    static void Frame(Texture2D image, Color color, int width = 4)
+    {
+        for (int k = 0; k < width; k++)
+            for (int x = 0; x < image.width; x++)
+            {
+                image.SetPixel(x, k, color);
+                image.SetPixel(x, image.height - 1 - k, color);
+            }
+        for (int k = 0; k < width; k++)
+            for (int y = 0; y < image.height; y++)
+            {
+                image.SetPixel(k, y, color);
+                image.SetPixel(image.width - 1 - k, y, color);
+            }
+        image.Apply();
+    }
+
+    // What the hands hold inside the body: vertices (a few hundred of each mesh) in the head's sphere, the trunk's capsule or a
+    // thigh's, all a little inside the skin so only a real pass counts. Sizes in lengths of the upper arm (they scale).
+    const float ClipHeadRadius = 0.36f, ClipHeadUp = 0.35f, ClipTrunkRadius = 0.38f, ClipThighRadius = 0.22f, ClipArmRadius = 0.14f, ClipNeckRadius = 0.2f, ClipJawAhead = 0.3f, ClipJawRadius = 0.28f;
+    static readonly Dictionary<Mesh, Vector3[]> clipSamples = new Dictionary<Mesh, Vector3[]>();
+    static string clipDetail = ""; // the last Clipping's items that went in: where the fist is and where the weapon points
+    static (int verts, string parts) Clipping(AdventurerFigure figure, Animator animator)
+    {
+        clipDetail = "";
+        if (!figure || !animator || !animator.isHuman) return (0, "");
+        Transform B(HumanBodyBones b) => animator.GetBoneTransform(b);
+        Transform head = B(HumanBodyBones.Head), hips = B(HumanBodyBones.Hips), neck = B(HumanBodyBones.Neck), upper = B(HumanBodyBones.RightUpperArm), lower = B(HumanBodyBones.RightLowerArm);
+        Transform chest = B(HumanBodyBones.Chest) ?? B(HumanBodyBones.Spine);
+        if (!head || !hips || !upper || !lower) return (0, "");
+        if (!neck) neck = head;
+        if (!chest) chest = hips;
+        float limb = Vector3.Distance(upper.position, lower.position);
+        var up = (head.position - hips.position).normalized;
+        var headMiddle = head.position + up * (ClipHeadUp * limb);
+        // The jaw and the throat, ahead of the head's joint: a hunched goblin's spear passed at the chin (2026-12-09).
+        var jaw = head.position + animator.transform.forward * (ClipJawAhead * limb);
+        float jawR = ClipJawRadius * limb;
+        float headR = ClipHeadRadius * limb, trunkR = ClipTrunkRadius * limb, thighR = ClipThighRadius * limb;
+        var thighs = new[] { (B(HumanBodyBones.LeftUpperLeg), B(HumanBodyBones.LeftLowerLeg)), (B(HumanBodyBones.RightUpperLeg), B(HumanBodyBones.RightLowerLeg)) };
+        // The upper arms too: a spear's shaft went through the shoulder in its wind-up (2026-12-09).
+        var arms = new[] { (B(HumanBodyBones.LeftUpperArm), B(HumanBodyBones.LeftLowerArm)), (upper, lower) };
+        float armR = ClipArmRadius * limb;
+        int count = 0;
+        var hits = new SortedSet<string>();
+        foreach (var held in figure.Held)
+        {
+            // Only what is in a hand: Held also lists the weapons stowed in their sheaths, which lie against the body.
+            if (!held || !held.activeInHierarchy || !(held.transform.IsChildOf(figure.Hand(0)) || held.transform.IsChildOf(figure.Hand(1)))) continue;
+            string item = held.transform.IsChildOf(figure.Hand(0)) ? "arma" : "mano izq.";
+            int before = count;
+            Vector3 firstHit = default;
+            // A strapped board lies on its own forearm, by the elbow: only the other arm counts against it.
+            bool board = held.GetComponentInChildren<ShieldStraps>() != null;
+            var ownUpper = held.transform.IsChildOf(figure.Hand(0)) ? upper : B(HumanBodyBones.LeftUpperArm);
+            foreach (var mf in held.GetComponentsInChildren<MeshFilter>())
+            {
+                var mesh = mf.sharedMesh;
+                var renderer = mf.GetComponent<Renderer>();
+                if (!mesh || !renderer || !renderer.enabled) continue;
+                if (!clipSamples.TryGetValue(mesh, out var points))
+                {
+                    var v = mesh.vertices;
+                    int step = Mathf.Max(1, v.Length / 300);
+                    points = v.Where((_, k) => k % step == 0).ToArray();
+                    clipSamples[mesh] = points;
+                }
+                var m = mf.transform.localToWorldMatrix;
+                bool drawn = mf.GetComponentInParent<BowString>() && mf.transform != mf.GetComponentInParent<BowString>().transform; // string and arrow: drawn to the chin on purpose
+                foreach (var local in points)
+                {
+                    var p = m.MultiplyPoint3x4(local);
+                    string part = null;
+                    if ((p - headMiddle).sqrMagnitude < headR * headR || (!drawn && (p - jaw).sqrMagnitude < jawR * jawR)) part = "cabeza";
+                    else if (FromSegment(p, hips.position, chest.position) < trunkR || Tapered(p, chest.position, neck.position, trunkR, ClipNeckRadius * limb)) part = "torso"; // the neck is thinner than the chest
+                    else foreach (var (a, b) in thighs)
+                        if (a && b && FromSegment(p, a.position, b.position) < thighR) { part = "muslo"; break; }
+                    if (part == null)
+                        foreach (var (a, b) in arms)
+                            if (a && b && !(board && a == ownUpper) && FromSegment(p, a.position, b.position) < armR) { part = "brazo"; break; }
+                    if (part == null) continue;
+                    if (count == before) firstHit = p;
+                    count++;
+                    hits.Add($"{item} en {part}");
+                }
+            }
+            if (count > before)
+            {
+                // In the figure's frame (x right, y up, z ahead), in heights: the fist, and the weapon's length (tip first).
+                var root = figure.transform;
+                var fist = root.InverseTransformPoint(held.transform.parent.position) / Mathf.Max(0.1f, figure.Height);
+                var along = root.InverseTransformDirection(held.transform.up);
+                clipDetail += $" [{item}: puño {fist.x:0.00} {fist.y:0.00} {fist.z:0.00}, largo {along.x:0.0} {along.y:0.0} {along.z:0.0}";
+                if (board)
+                {
+                    // How the shield was being held: squared to the front (0..1), through an arm strap, its face.
+                    int side = held.transform.IsChildOf(figure.Hand(0)) ? 0 : 1;
+                    var flags = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+                    var front = ((float[])typeof(AdventurerFigure).GetField("shieldFrontSmooth", flags).GetValue(figure))[side];
+                    var strap = ((bool[])typeof(AdventurerFigure).GetField("armStrapped", flags).GetValue(figure))[side];
+                    var face = root.InverseTransformDirection(-held.transform.forward);
+                    clipDetail += $", al frente {front:0.00}, correa {(strap ? "sí" : "no")}, cara {face.x:0.0} {face.y:0.0} {face.z:0.0}";
+                }
+                Vector3 L(Vector3 x) => root.InverseTransformPoint(x) / Mathf.Max(0.1f, figure.Height);
+                var hp = L(hips.position); var cp = L(chest.position);
+                var fwd = root.InverseTransformDirection(animator.transform.forward);
+                var fh = L(firstHit);
+                clipDetail += $", choca en {fh.x:0.00} {fh.y:0.00} {fh.z:0.00}, cadera {hp.x:0.00} {hp.y:0.00} {hp.z:0.00}, pecho {cp.x:0.00} {cp.y:0.00} {cp.z:0.00}, brazo {limb / Mathf.Max(0.1f, figure.Height):0.00}, mira {fwd.x:0.0} {fwd.z:0.0}]";
+            }
+        }
+        return (count, string.Join(", ", hits));
+    }
+
+    // Inside a capsule whose radius goes from ra at a to rb at b.
+    static bool Tapered(Vector3 p, Vector3 a, Vector3 b, float ra, float rb)
+    {
+        var ab = b - a;
+        float t = ab.sqrMagnitude > 1e-8f ? Mathf.Clamp01(Vector3.Dot(p - a, ab) / ab.sqrMagnitude) : 0f;
+        return Vector3.Distance(p, a + ab * t) < Mathf.Lerp(ra, rb, t);
+    }
+
+    static float FromSegment(Vector3 p, Vector3 a, Vector3 b)
+    {
+        var ab = b - a;
+        float t = ab.sqrMagnitude > 1e-8f ? Mathf.Clamp01(Vector3.Dot(p - a, ab) / ab.sqrMagnitude) : 0f;
+        return Vector3.Distance(p, a + ab * t);
+    }
+
     [UnityTest, Timeout(900000)]
     public IEnumerator RecordGoblinFight()
     {

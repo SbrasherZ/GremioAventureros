@@ -849,7 +849,8 @@ public sealed class GoblinBody : EnemyBody
         {
             if (s == EnemyState.Flinch) figure.Play(flinches++ % 2 == 0 ? FigureClips.ActionTake.HitChest : FigureClips.ActionTake.HitHead);
             else if (s == EnemyState.Stagger) figure.Play(FigureClips.ActionTake.GuardBreak);
-            else if (s == EnemyState.Block && !Spec.HasShield) figure.Act(FigureClips.ActionTake.Block, FigureClips.Hold, 0f);
+            // A bow keeps its own low guard (BowGuard): the sword's block crossed it through the head (2026-12-09).
+            else if (s == EnemyState.Block && !Spec.HasShield && !Spec.Shoots) figure.Act(FigureClips.ActionTake.Block, FigureClips.Hold, 0f);
             else if (lastState == EnemyState.Block || s is EnemyState.Dodge or EnemyState.Airborne or EnemyState.Flee) figure.StopAct();
             lastState = s;
         }
@@ -920,12 +921,20 @@ public sealed class GoblinBody : EnemyBody
         figure.TorsoPitch = 10 + lean + recoil.x + tired * (14 + 3 * Pant);
         figure.TorsoRoll = recoil.y;
         // The hands reach out straight at the blow and for the bow; elbows bent otherwise (see AdventurerFigure.Limbs).
-        bool straight = s == EnemyState.Strike || (s == EnemyState.Windup && e != null && e.Attack != null && e.Attack.Id == "arrow");
-        figure.ArmExtend[0] = figure.ArmExtend[1] = straight ? 1 : AdventurerFigure.RestArmExtend;
-        // The chief's guard and its charge: the shield squared in front of the chest, where the player can see it is up.
-        figure.ShieldFront[1] = Spec.HasShield && (s == EnemyState.Block || ((s is EnemyState.Windup or EnemyState.Strike) && e != null && e.Attack == EnemyCatalog.ShieldCharge));
+        // A shot is any attack that moves as the arrow (the archer's skills too: they never drew the string, 2026-12-09).
+        bool shot = e != null && e.Attack != null && (e.Attack.Recipe != null ? RecipeMotion(e.Attack.Id, e.Step) : e.Attack.Id) == "arrow";
+        bool straight = s == EnemyState.Strike || (s == EnemyState.Windup && shot);
+        // Loosed, the drawing arm stays bent (AdventurerFigure.DrawBow takes its hand on back past the jaw).
+        for (int i = 0; i < 2; i++)
+            figure.ArmExtend[i] = straight && !(shot && s == EnemyState.Strike && i == figure.BowDrawHand) ? 1 : AdventurerFigure.RestArmExtend;
+        // A shield is kept squared in front of the chest in the guard, the parry and through its own blows (a sword take swung
+        // the free arm, and with it the shield, out to the side: the author, 2026-12-09); only the bash punches it out and a
+        // heavy from its left drops it out of the way.
+        var blow = e != null && s is EnemyState.Windup or EnemyState.Strike or EnemyState.Recover ? e.Attack : null;
+        bool shieldSwung = blow != null && ((blow.Recipe != null ? RecipeMotion(blow.Id, e.Step) : blow.Id) == "shield_bash" || (blow.Heavy && blow.Arc == HeavyArc.Left));
+        figure.ShieldFront[1] = Spec.HasShield && (s is EnemyState.Block or EnemyState.ParryStance || (blow != null && !shieldSwung));
         // An archer's string comes back with the wind-up of its shot and is let go at the strike.
-        bool shooting = s is EnemyState.Windup or EnemyState.Strike && e != null && e.Attack != null && e.Attack.Id == "arrow";
+        bool shooting = s is EnemyState.Windup or EnemyState.Strike && shot;
         figure.DrawBow(shooting ? face : (Vector3?)null, s == EnemyState.Windup ? Mathf.Clamp01(t) : 0f, true);
         if (figure.FallSeconds > 0) FallWithTake(e, s, t);
         else figure.Fall = s == EnemyState.Dead ? Ease(t * 3) : Downed(s, t); // a goblin tips over at once
@@ -966,6 +975,10 @@ public sealed class GoblinBody : EnemyBody
     // A guard's weapon arm: without a shield it is the blade that parries, raised across the body; behind a shield the
     // weapon waits out at the side (across, it went through the shield hand: the author, 2026-12-08).
     static readonly Vector3 BladeGuard = new Vector3(-85, 0, -40), BesideShield = new Vector3(-30, 0, 30);
+    // A bow guarded low and out at its side: held as ready (-50 up, 6 out), its upper limb stood before the face (2026-12-09).
+    static readonly Vector3 BowGuard = new Vector3(-35, 0, 22);
+    // The drawing arm after the shot, once its hand has followed through by the jaw (DrawBow): eased down, not out at the target.
+    static readonly Vector3 DrawFollowThrough = new Vector3(-40, 0, -20);
     const float ChargeLean = 24;
     // A heavy's wind-up by its side (right arm): above the head; raised and out to its right; raised across the body to its
     // left (the chief's shield then drops out of the way).
@@ -1060,7 +1073,9 @@ public sealed class GoblinBody : EnemyBody
                     {
                         // Bow arm up at the target, the other hand drawn back to the chin.
                         var bowArm = Three(rest, new Vector3(-82, 0, 2), new Vector3(-82, 0, 2), p);
-                        var draw = Three(new Vector3(-10, 0, -8), new Vector3(-75, 0, -35), new Vector3(-60, 0, -10), p);
+                        var draw = Three(new Vector3(-10, 0, -8), new Vector3(-75, 0, -35), DrawFollowThrough, p);
+                        // Keyed for a bow in the right hand: mirrored when the left holds it.
+                        if (figure.BowDrawHand == 0) return (new Vector3(draw.x, draw.y, -draw.z), new Vector3(bowArm.x, bowArm.y, -bowArm.z), 0);
                         return (bowArm, draw, 0);
                     }
                     case "shield_bash":
@@ -1074,7 +1089,13 @@ public sealed class GoblinBody : EnemyBody
                 break;
             }
             case EnemyState.Block:
-                return Spec.HasShield ? (BesideShield, ShieldGuard, -4) : (BladeGuard, offReady, -4);
+            case EnemyState.ParryStance when Spec.HasShield || w == GoblinWeapon.Spear || Spec.Shoots:
+                // A shield bearer turns blows on the shield; a spear keeps its point on the foe in its own stance, and a bow is
+                // held ready, low (raised across like a blade, the shaft ran through the chest and thigh and the bow through the
+                // head: 2026-12-09).
+                if (Spec.HasShield) return (BesideShield, ShieldGuard, -4);
+                if (Spec.Shoots) return (BowGuard, offReady, -4);
+                return w == GoblinWeapon.Spear ? (ready, offReady, -4) : (BladeGuard, offReady, -4);
             case EnemyState.ParryStance:
                 return (new Vector3(-80, 0, -32), w == GoblinWeapon.Daggers ? new Vector3(-80, 0, 32) : new Vector3(-70, 0, -4), -6);
             case EnemyState.Flinch:
@@ -1100,8 +1121,8 @@ public sealed class GoblinBody : EnemyBody
         "wide_slash" or "low_sweep" => "sweep",
         "steel_whirl" => step % 2 == 0 ? "sweep" : "sweep_back",
         "breaker" or "iron_stomp" or "ambush" => "club_slam",
-        "shoulder_charge" => "shield_charge",
-        "shield_slam" => "shield_bash",
+        // The shield slam is a charge behind the board (its 8 m dash ran upright, the shield punched out from the first step).
+        "shoulder_charge" or "shield_slam" => "shield_charge",
         "war_cry" or "challenge" => "raise",
         "iron_stance" or "shield_riposte" => "guard",
         "double_stab" or "knuckle_burst" or "rift_palm" => "jab",

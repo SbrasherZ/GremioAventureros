@@ -189,6 +189,21 @@ public partial class AdventurerFigure
     readonly float[] elbowBend = new float[2];                          // degrees, for figures without the elbow rig
     static readonly string[] FingerNames = { "Thumb", "Index", "Middle", "Ring", "Little" };
     static readonly string[] FingerJoints = { "Proximal", "Intermediate", "Distal" };
+    // Bone names made once, not per frame: [hand (0 right, 1 left), finger, joint] and each hand's own.
+    static readonly string[,,] FingerBones = FingerBoneNames();
+    static readonly string[] HandBoneNames = { "RightHand", "LeftHand" };
+    static string[,,] FingerBoneNames()
+    {
+        var names = new string[2, FingerNames.Length, FingerJoints.Length];
+        for (int h = 0; h < 2; h++)
+            for (int f = 0; f < FingerNames.Length; f++)
+                for (int j = 0; j < FingerJoints.Length; j++)
+                    names[h, f, j] = (h == 0 ? "Right" : "Left") + FingerNames[f] + FingerJoints[j];
+        return names;
+    }
+    readonly Vector3[] fistJoints = new Vector3[FingerJoints.Length]; // FistHole's sums, kept between calls
+    readonly Vector3[] legAnkles = new Vector3[2];                    // PlaceLegs' working arrays, kept between frames
+    readonly float[] legPitch = new float[2];
 
     readonly Transform[] heldShield = new Transform[2];
     readonly (Vector3 carry, Vector3 guard, float bar, Vector3 hole)[] shieldGrip = new (Vector3, Vector3, float, Vector3)[2]; // where the hand straps are in the shield's own space (WeaponModel.ShieldHand), how far behind the board its bar is (m), and the fist's hole in hands[i]
@@ -356,15 +371,15 @@ public partial class AdventurerFigure
     // from 1: without the knuckles, the floor of a hook (a book).
     Vector3 FistHole(int i, int from = 0)
     {
-        string side = i == 0 ? "Right" : "Left";
         var hb = handBones[i];
-        var at = new Vector3[FingerJoints.Length]; // each joint, the mean of the fingers
+        var at = fistJoints; // each joint, the mean of the fingers
+        System.Array.Clear(at, 0, at.Length);
         int n = 0;
         for (int f = 1; f < FingerNames.Length; f++)
         {
-            Transform knuckle = human.Bone(side + FingerNames[f] + "Proximal"), middle = human.Bone(side + FingerNames[f] + "Intermediate");
+            Transform knuckle = human.Bone(FingerBones[i, f, 0]), middle = human.Bone(FingerBones[i, f, 1]);
             if (knuckle == null || middle == null) continue;
-            var last = human.Bone(side + FingerNames[f] + "Distal");
+            var last = human.Bone(FingerBones[i, f, 2]);
             // The goblin's fingers have two bones: the third point is the end of the second, along its own axis as the
             // first runs along its parent's (both bones of the chain share their axis convention).
             at[0] += knuckle.position;
@@ -380,13 +395,13 @@ public partial class AdventurerFigure
         // A stout handle lies against the palm: out of it from the knuckles' line, the side the fingers close to.
         if (from == 0 && heldRadius[i] > 0f)
         {
-            var outOfPalm = Vector3.Cross(at[0] - hb.position, human.Bone(side + "LittleProximal").position - human.Bone(side + "IndexProximal").position).normalized;
+            var outOfPalm = Vector3.Cross(at[0] - hb.position, human.Bone(FingerBones[i, 4, 0]).position - human.Bone(FingerBones[i, 1, 0]).position).normalized;
             if (Vector3.Dot(at[1] - at[0], outOfPalm) < 0) outOfPalm = -outOfPalm;
             hole = at[0] + outOfPalm * (PalmPad + heldRadius[i]);
         }
         var rel = Quaternion.Inverse(hb.rotation) * (hole - hb.position);
         // In metres here; hands[i]'s units also carry the scale outside the figure (a goblin's size, GoblinBody), not only its own.
-        return (restRel[side + "Hand"] * rel - Vector3.down * PalmOffset) / hands[i].lossyScale.x;
+        return (restRel[HandBoneNames[i]] * rel - Vector3.down * PalmOffset) / hands[i].lossyScale.x;
     }
 
     static Vector3 Circumcentre(Vector3 a, Vector3 b, Vector3 c)
@@ -450,18 +465,24 @@ public partial class AdventurerFigure
         if (t == null || lowerArmBones[i] == null || handBones[i] == null) return;
         var along = (lowerArmBones[i].position - handBones[i].position).normalized; // up the forearm
         var outward = Vector3.ProjectOnPlane(body.rotation * (ShieldWant(i) * Vector3.back), along).normalized;
-        var ahead = Vector3.ProjectOnPlane(body.forward, Vector3.up).normalized;
+        var chest = GuardTurn(); // a take bowing the torso carries the guard with it
+        var ahead = Vector3.ProjectOnPlane(chest * body.forward, chest * Vector3.up).normalized;
         float w = shieldFrontSmooth[i];
         if (armStrapped[i]) ahead = Vector3.ProjectOnPlane(ahead, along).normalized; // flat on the forearm across it
         var n = Vector3.Slerp(outward, ahead, w).normalized; // the board's face
-        var up = Vector3.ProjectOnPlane(Vector3.Slerp(along, Vector3.up, w), n).normalized;
-        LayBoard(i, t, n, up, Vector3.Lerp(shieldGrip[i].carry, shieldGrip[i].guard, w)); // the hand under the board's middle, or beside it
+        var up = Vector3.ProjectOnPlane(Vector3.Slerp(along, chest * Vector3.up, w), n).normalized;
+        var grip = Vector3.Lerp(shieldGrip[i].carry, shieldGrip[i].guard, w); // the hand under the board's middle, or beside it
+        float push = LayBoard(i, t, n, up, grip, true);
+        var clear = FistClear(i);
+        if ((push > ShieldPushSlack || clear.sqrMagnitude > ShieldPushSlack * ShieldPushSlack) && FistOut(i, n * push + clear))
+            LayBoard(i, t, n, up, grip, true); // the arm carries the board clear of the body
         if (clips != null && clips.Falling) LayShield(t, shieldBox[i], along, hands[i].position);
         FitStraps(i, t);
     }
 
     // The board of shield t on arm i, its face along n and its top along up, the place `grip` of it (its own space) at the fist.
-    void LayBoard(int i, Transform t, Vector3 n, Vector3 up, Vector3 grip)
+    // Returns how far past the arm the body (head, trunk, thighs) made it push the board out: 0 when only the arm set it.
+    float LayBoard(int i, Transform t, Vector3 n, Vector3 up, Vector3 grip, bool body = false)
     {
         var rot = Quaternion.LookRotation(-n, up); // the shield's front is its -z
         var anchor = hands[i].position;
@@ -490,6 +511,17 @@ public partial class AdventurerFigure
         b = Mathf.Min(b, Mathf.Tan(ShieldMaxLean * Mathf.Deg2Rad));
         for (int k = 0; k < arm.Length; k++)
             if (under[k]) a = Mathf.Max(a, hv[k].x - b * hv[k].y);
+        // The body behind the board too: a take that bows the head over a raised guard, or drops into a lunge under it, pushes
+        // the board out (the shield went through the whole face: the author, 2026-12-09).
+        float armOnly = a, push = 0f;
+        if (body)
+            foreach (var (middle, r) in BodySpheres(i))
+            {
+                var rel = middle - anchor;
+                if (Mathf.Abs(Vector3.Dot(rel, right) - off.x) > box.extents.x + r || Mathf.Abs(Vector3.Dot(rel, up) - off.y) > box.extents.y + r) continue;
+                float need = Vector3.Dot(middle - fist, n) + r - b * Vector3.Dot(middle - fist, up);
+                if (need > a) { push = Mathf.Max(push, need - armOnly); a = need; }
+            }
         // No nearer than leaves the bar of the strap in the fist's hole.
         a = Mathf.Max(a, Vector3.Dot(hands[i].TransformPoint(shieldGrip[i].hole) - fist, n) + shieldGrip[i].bar - ShieldBackFace - ShieldGap);
         var lean = Quaternion.FromToRotation(up, (up + b * n).normalized); // the board's top leans out by atan(b)
@@ -498,6 +530,68 @@ public partial class AdventurerFigure
         float rise = Vector3.Dot(anchor - fist, up);
         var back = fist + up * rise + n * (a + b * rise); // on the board's back line, level with the board's middle
         t.SetPositionAndRotation(back + nl * (ShieldBackFace + ShieldGap) - rot * grip, rot);
+        return push;
+    }
+
+    const float ShieldPushSlack = 0.005f; // m of push the fist does not follow (the strap's play)
+    const float FistRadius = 0.15f;       // of the upper arm's length: the fist and the straps round it
+
+    // How far the shield's fist must move to come out of the body (not the head: a guard under the chin is fine). A deep lunge
+    // bowed the guard down until the fist, and the straps on it, sank into the front thigh (the knight's back cut, 2026-12-09).
+    Vector3 FistClear(int i)
+    {
+        if (!handBones[i] || !upperArmBones[i] || !lowerArmBones[i]) return Vector3.zero;
+        float fist = FistRadius * Vector3.Distance(upperArmBones[i].position, lowerArmBones[i].position);
+        return OutOfBody(i, handBones[i].position, fist, Vector3.zero);
+    }
+
+    // The fist and, below it, the handle down to the butt (a dagger's pommel, a club's grip): a fist close before the chest
+    // left them in it (the goblins' cuts and slams, 2026-12-09). Not a spear's long butt (AimSpear and TakeShaft keep it).
+    const int ButtSamples = 3;
+    const float ButtRadius = 0.12f; // of the upper arm's length: the handle and the pommel round its line
+    // And the forearm, with what it wears (a brawler's gauntlet runs up it): a hook folded back across the chest put it in.
+    Vector3 WeaponClear(int i)
+    {
+        var step = FistClear(i);
+        if (shaft[i] || !upperArmBones[i] || !lowerArmBones[i] || !handBones[i]) return step;
+        float limb = Vector3.Distance(upperArmBones[i].position, lowerArmBones[i].position);
+        for (int k = 1; k < ButtSamples; k++)
+            step = OutOfBody(i, Vector3.Lerp(handBones[i].position, lowerArmBones[i].position, k / (float)ButtSamples), ButtRadius * limb, step);
+        var w = combatHeld[i];
+        if (!w) return step;
+        Vector3 grip = w.TransformPoint(heldGrip[i].grip), butt = w.TransformPoint(heldGrip[i].butt);
+        for (int k = 1; k <= ButtSamples; k++) step = OutOfBody(i, Vector3.Lerp(grip, butt, k / (float)ButtSamples), ButtRadius * limb, step);
+        return step;
+    }
+
+    // Adds to step what takes a point of radius `margin` (moved by step already) out of the body's spheres, the head left out.
+    Vector3 OutOfBody(int i, Vector3 point, float margin, Vector3 step)
+    {
+        var spheres = BodySpheres(i);
+        for (int k = 1; k < spheres.Count; k++)
+        {
+            var (middle, r) = spheres[k];
+            var d = point + step - middle;
+            float gap = d.magnitude;
+            if (gap < r + margin && gap > 1e-5f) step += d / gap * (r + margin - gap);
+        }
+        return step;
+    }
+
+    // The fist moved by a step, the arm bent to it (out of reach, as far as it goes); false when it cannot be moved.
+    bool FistOut(int i, Vector3 step)
+    {
+        Transform upper = upperArmBones[i], lower = lowerArmBones[i], hand = handBones[i];
+        if (!upper || !lower || !hand) return false;
+        float a = Vector3.Distance(upper.position, lower.position), b = Vector3.Distance(lower.position, hand.position);
+        var handTurn = hand.rotation;
+        var (elbow, end) = TwoBoneIk.Solve(upper.position, hand.position + step, lower.position - (upper.position + hand.position) * 0.5f, a, b);
+        upper.rotation = Quaternion.FromToRotation(lower.position - upper.position, elbow - upper.position) * upper.rotation;
+        lower.rotation = Quaternion.FromToRotation(hand.position - lower.position, end - lower.position) * lower.rotation;
+        hand.rotation = handTurn; // the fist keeps its turn, so the board's face does not swing
+        hands[i].rotation = hand.rotation * Quaternion.Inverse(restRel[HandBoneNames[i]]);
+        hands[i].position = hand.position + hands[i].rotation * Vector3.down * PalmOffset;
+        return true;
     }
 
     // The shield the first-person rig holds, on the real arm (FirstPersonBody): flat on the forearm that goes through its strap,
@@ -548,12 +642,61 @@ public partial class AdventurerFigure
     // forward (0.62) left the forearm, and the board on it, slanting out to the side (the author, 2026-12-08).
     static readonly Vector3 BraceFist = new Vector3(0.42f, -0.3f, 0.4f), BraceElbow = new Vector3(1f, -0.25f, 0f);
 
+    // The body the shield must stay off, as spheres in lengths of the upper arm (they scale with the figure): the head over
+    // its joint, the chest, the belly and hips, and each thigh down to the knee.
+    const float HeadRadius = 0.42f, HeadMiddleUp = 0.35f, TrunkRadius = 0.42f, HipsRadius = 0.48f, ThighRadius = 0.3f;
+    const int ThighSpheres = 6; // steps from hip joint to knee
+    readonly List<(Vector3, float)> bodySpheres = new List<(Vector3, float)>();
+    List<(Vector3 middle, float r)> BodySpheres(int i)
+    {
+        bodySpheres.Clear();
+        if (!headBone || !spineBone || !hipsBone || !upperArmBones[i] || !lowerArmBones[i]) return bodySpheres;
+        float limb = Vector3.Distance(upperArmBones[i].position, lowerArmBones[i].position);
+        var neck = upperArmBones[0] && upperArmBones[1] ? (upperArmBones[0].position + upperArmBones[1].position) * 0.5f : headBone.position;
+        bodySpheres.Add((headBone.position + ChestTurn() * Vector3.up * (HeadMiddleUp * limb), HeadRadius * limb));
+        // Close enough that the chain is nearly a capsule: three spheres down a thigh, the hip joint left out, let a knight's
+        // low shield into the top of the thigh and between the spheres through a lunge (2026-12-09).
+        for (int k = 0; k <= 4; k++) bodySpheres.Add((Vector3.Lerp(spineBone.position, neck, k / 5f), TrunkRadius * limb));
+        bodySpheres.Add((hipsBone.position, HipsRadius * limb));
+        for (int leg = 0; leg < 2; leg++)
+            if (upperLegBones[leg] && lowerLegBones[leg])
+                for (int k = 0; k <= ThighSpheres; k++) bodySpheres.Add((Vector3.Lerp(upperLegBones[leg].position, lowerLegBones[leg].position, k / (float)ThighSpheres), ThighRadius * limb));
+        return bodySpheres;
+    }
+
+    // The chest's frame (shoulders across, spine to head up), and how far a take has turned it from where it stood at rest:
+    // identity standing straight.
+    Quaternion chestRest = Quaternion.identity; // RawChest in the model's space, at rest (Build)
+    Quaternion RawChest()
+    {
+        var up = headBone.position - spineBone.position;
+        var ahead = Vector3.Cross(upperArmBones[0].position - upperArmBones[1].position, up); // right shoulder minus left
+        return ahead.sqrMagnitude > 1e-8f ? Quaternion.LookRotation(ahead, up) : model.rotation;
+    }
+    Quaternion ChestTurn() => headBone && spineBone && upperArmBones[0] && upperArmBones[1]
+        ? RawChest() * Quaternion.Inverse(model.rotation * chestRest) : Quaternion.identity;
+
+    // The chest's turn as a shield guard follows it: all its twist, but bowed no further than GuardMaxBow. Bowed with a deep
+    // lunge (the knight's back cut), the board faced the floor and lay on the front thigh (2026-12-09).
+    const float GuardMaxBow = 30f; // degrees below level
+    Quaternion GuardTurn()
+    {
+        var turn = ChestTurn();
+        var ahead = turn * body.forward;
+        var level = Vector3.ProjectOnPlane(ahead, Vector3.up);
+        if (level.sqrMagnitude < 1e-6f) return turn;
+        float bow = Vector3.Angle(level, ahead);
+        if (ahead.y >= 0f || bow <= GuardMaxBow) return turn;
+        var kept = Vector3.RotateTowards(level.normalized, ahead, GuardMaxBow * Mathf.Deg2Rad, 0f);
+        return Quaternion.FromToRotation(ahead, kept) * turn;
+    }
+
     void BraceShield(int i)
     {
         Transform upper = upperArmBones[i], lower = lowerArmBones[i], hand = handBones[i];
         float w = shieldFrontSmooth[i];
         if (!armStrapped[i] || heldShield[i] == null || w < 0.01f || !upper || !lower || !hand || TryReachTurn(i, out _) || (clips != null && clips.Falling)) return;
-        var facing = body.rotation;
+        var facing = GuardTurn() * body.rotation; // the guard bows with the torso
         float a = Vector3.Distance(upper.position, lower.position), b = Vector3.Distance(lower.position, hand.position), outward = i == 0 ? 1 : -1;
         var at = Vector3.Lerp(hand.position, upper.position + facing * new Vector3(-outward * BraceFist.x, BraceFist.y, BraceFist.z) * (a + b), w);
         var (elbow, end) = TwoBoneIk.Solve(upper.position, at, facing * new Vector3(outward * BraceElbow.x, BraceElbow.y, BraceElbow.z), a, b);
@@ -561,9 +704,8 @@ public partial class AdventurerFigure
         lower.rotation = Quaternion.Slerp(lower.rotation, Quaternion.FromToRotation(hand.position - lower.position, end - lower.position) * lower.rotation, w);
         // The fist straight on the forearm, its hole upright.
         var down = (hand.position - lower.position).normalized;
-        string side = i == 0 ? "Right" : "Left";
-        hand.rotation = Quaternion.Slerp(hand.rotation, Quaternion.LookRotation(Vector3.ProjectOnPlane(Vector3.up, down), -down) * restRel[side + "Hand"], w);
-        hands[i].rotation = hand.rotation * Quaternion.Inverse(restRel[side + "Hand"]);
+        hand.rotation = Quaternion.Slerp(hand.rotation, Quaternion.LookRotation(Vector3.ProjectOnPlane(facing * Vector3.up, down), -down) * restRel[HandBoneNames[i]], w);
+        hands[i].rotation = hand.rotation * Quaternion.Inverse(restRel[HandBoneNames[i]]);
         hands[i].position = hand.position + hands[i].rotation * Vector3.down * PalmOffset;
     }
 
@@ -591,7 +733,7 @@ public partial class AdventurerFigure
         float thigh = (HipY - KneeY) * legLength, shin = (KneeY - AnkleY) * legLength, stand = (HipY - AnkleY) * legLength;
         var dir = Quaternion.Inverse(Quaternion.Euler(0, yaw, 0)) * moveDir;
         float a = GaitStride / 2, drop = KneeRestBend * legLength;
-        var ankles = new Vector3[2];
+        var ankles = legAnkles;
         for (int i = 0; i < 2; i++)
         {
             // Down from c = 0 to pi (the foot goes from a ahead to a behind as the body passes over it), then lifted forward.
@@ -611,7 +753,7 @@ public partial class AdventurerFigure
         }
         walkDrop = (drop - KneeRestBend * legLength) * scale;
         body.localPosition = new Vector3(0, -RootHeight - HipY * scale * (1 - legLength) - drop * scale, 0);
-        var pitch = new float[2];
+        var pitch = legPitch;
         for (int i = 0; i < 2; i++)
         {
             var hip = legs[i].localPosition;

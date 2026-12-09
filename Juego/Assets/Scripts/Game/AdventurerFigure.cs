@@ -746,6 +746,13 @@ public partial class AdventurerFigure : MonoBehaviour
         if (over > 0f && spineBone) // the fight's lean over the walking trunk
             spineBone.rotation = Quaternion.AngleAxis(TorsoPitch * over, model.right) * Quaternion.AngleAxis(TorsoRoll * over, model.forward) * spineBone.rotation;
         BlendBone(headBone, head.rotation * restRel["Head"], UpperWeight(w, guarding));
+        bowStance = Mathf.MoveTowards(bowStance, drawingBow ? 1f : 0f, Time.deltaTime * BowStanceRate);
+        if (bowStance > 0f && spineBone)
+        {
+            var headWas = headBone ? headBone.rotation : Quaternion.identity;
+            spineBone.rotation = Quaternion.AngleAxis((bowHand == 0 ? -1 : 1) * BowStanceYaw * Mathf.SmoothStep(0, 1, bowStance), model.up) * spineBone.rotation;
+            if (headBone) headBone.rotation = headWas;
+        }
         for (int i = 0; i < 2; i++)
         {
             float armW = UpperWeight(w, guard[i]);
@@ -790,6 +797,11 @@ public partial class AdventurerFigure : MonoBehaviour
         }
         ThumbForward();
         AimSpear();
+        // A fighting fist never sinks into its own body: the takes, made on a slim body, brought the goblins' fists into the
+        // belly (a club's handle and a dagger through it at the end of a blow: 2026-12-09). The shield's has its own (PlaceShield).
+        if (combatCarry)
+            for (int i = 0; i < 2; i++)
+                if (heldShield[i] == null && HandHolds(i) && WeaponClear(i) is var clear && clear.sqrMagnitude > 1e-6f) FistOut(i, clear);
         if (clips != null && clips.Falling) RestOnFloor();
         SheathReach();
         HangQuiver();
@@ -1075,6 +1087,7 @@ public partial class AdventurerFigure : MonoBehaviour
     public bool SteadyGrip = true;      // set by the body: false while it winds up, strikes or recovers
     float steadyGrip = 1f;
     readonly Transform[] combatHeld = new Transform[2]; // the weapon each hand holds in the fighting grip
+    readonly (Vector3 grip, Vector3 butt)[] heldGrip = new (Vector3, Vector3)[2]; // in the weapon's own space (Hold)
 
     void ThumbForward()
     {
@@ -1104,7 +1117,8 @@ public partial class AdventurerFigure : MonoBehaviour
     // Through a blow (not SteadyGrip) the wrist turns it level and ahead, so the thrust runs along it.
     const float SpearAimRate = 8f; // per second, easing in and out of a blow
     float spearAim;
-    readonly Transform[] levelled = new Transform[2]; // the spear each hand holds levelled
+    readonly Transform[] levelled = new Transform[2]; // the spear or dagger each hand holds aimed ahead through a blow
+    readonly bool[] shaft = new bool[2]; // a spear's: the other hand takes it too
 
     void AimSpear()
     {
@@ -1121,6 +1135,53 @@ public partial class AdventurerFigure : MonoBehaviour
             handBones[i].rotation = turn * handBones[i].rotation;
             hands[i].SetPositionAndRotation(wristAt + turn * (hands[i].position - wristAt), turn * hands[i].rotation);
         }
+        // The free hand takes the shaft behind the fist, as a spear is thrust two-handed (the take, made for a blade, flung
+        // the free arm out like a wing: the author, 2026-12-09).
+        for (int i = 0; i < 2; i++)
+            if (levelled[i] && shaft[i] && human != null) TakeShaft(1 - i, levelled[i], i);
+    }
+
+    const float ShaftReach = 1.2f; // upper-arm lengths behind the other fist where the free hand takes the shaft
+    readonly bool[] shaftFist = new bool[2]; // the free hand closed for the shaft
+
+    bool HandHolds(int h)
+    {
+        foreach (var g in held) if (g && g.transform.IsChildOf(hands[h])) return true;
+        return false;
+    }
+
+    void TakeShaft(int o, Transform spear, int i)
+    {
+        Transform upper = upperArmBones[o], lower = lowerArmBones[o], hand = handBones[o];
+        if (!upper || !lower || !hand || HandHolds(o)) return;
+        if (!shaftFist[o]) { CurlFist(o, true, new WeaponModel.Grip(Vector3.zero, ThinGripRadius)); shaftFist[o] = true; }
+        float a = Vector3.Distance(upper.position, lower.position), b = Vector3.Distance(lower.position, hand.position);
+        var axis = spear.up; // its length, tip first
+        var at = hands[i].TransformPoint(FistHole(i)) - axis * (ShaftReach * a);
+        // The fist's hole along the shaft as the other fist's, mirrored: both thumbs toward the tip.
+        var holeAxis = Vector3.Scale(Quaternion.Inverse(hands[i].rotation) * axis, new Vector3(-1, 1, 1));
+        var bend = (o == 0 ? 1 : -1) * model.right - model.up; // the elbow out and down
+        float w = spearAim;
+        var upperTo = upper.rotation;
+        var lowerTo = lower.rotation;
+        var handTo = hand.rotation;
+        for (int pass = 0; pass < 2; pass++) // the second pass corrects for where the turned fist's hole ends up
+        {
+            var hole = hands[o].TransformPoint(FistHole(o)) - hand.position;
+            var (elbow, end) = TwoBoneIk.Solve(upper.position, at - hole, bend, a, b);
+            upper.rotation = Quaternion.FromToRotation(lower.position - upper.position, elbow - upper.position) * upper.rotation;
+            lower.rotation = Quaternion.FromToRotation(hand.position - lower.position, end - lower.position) * lower.rotation;
+            hands[o].rotation = hand.rotation * Quaternion.Inverse(restRel[HandBoneNames[o]]);
+            hand.rotation = Quaternion.FromToRotation(hands[o].rotation * holeAxis, axis) * hand.rotation;
+            hands[o].rotation = hand.rotation * Quaternion.Inverse(restRel[HandBoneNames[o]]);
+            hands[o].position = hand.position + hands[o].rotation * Vector3.down * PalmOffset;
+        }
+        // Eased in and out with the aim.
+        upper.rotation = Quaternion.Slerp(upperTo, upper.rotation, w);
+        lower.rotation = Quaternion.Slerp(lowerTo, lower.rotation, w);
+        hand.rotation = Quaternion.Slerp(handTo, hand.rotation, w);
+        hands[o].rotation = hand.rotation * Quaternion.Inverse(restRel[HandBoneNames[o]]);
+        hands[o].position = hand.position + hands[o].rotation * Vector3.down * PalmOffset;
     }
 
     void SteadyCarried(float w)
@@ -1287,6 +1348,7 @@ public partial class AdventurerFigure : MonoBehaviour
                 var bone = human.Bone(name);
                 restRel[name] = bone != null ? invModelRot * bone.rotation : Quaternion.identity;
             }
+            chestRest = headBone && spineBone && upperArmBones[0] && upperArmBones[1] ? invModelRot * RawChest() : Quaternion.identity;
 
             clips?.OnDestroy();
             clips = new FigureClips(human);
@@ -1624,7 +1686,7 @@ public partial class AdventurerFigure : MonoBehaviour
         drawingBow = aimingBow = false;
         carried.Clear();
         ClearMounts();
-        for (int i = 0; i < 2; i++) { heldShield[i] = null; CurlFist(i, false); wrist[i] = Quaternion.identity; elbowBend[i] = 0f; reachAt[i] = null; } // a bow swapped mid-aim leaves no reach
+        for (int i = 0; i < 2; i++) { heldShield[i] = null; shaftFist[i] = false; CurlFist(i, false); wrist[i] = Quaternion.identity; elbowBend[i] = 0f; reachAt[i] = null; } // a bow swapped mid-aim leaves no reach
         heldMain = main;
         heldOff = off;
         for (int i = 0; i < 2; i++)
@@ -1790,7 +1852,11 @@ public partial class AdventurerFigure : MonoBehaviour
                     want = Quaternion.AngleAxis(180 + tilt, Vector3.right) * Quaternion.AngleAxis(hand == 0 ? 90 : -90, Vector3.up);
                 }
                 combatHeld[hand] = combatCarry && carry is not (Carry.Upright or Carry.Forward or Carry.Book or Carry.Palm) ? t : null;
-                levelled[hand] = carry == Carry.Forward && w.Family == WeaponFamily.Spear ? t : null; // crossbows ride Forward too
+                heldGrip[hand] = (grip, new Vector3(grip.x, bounds.min.y, grip.z)); // where the fist closes, and the butt end below it
+                // A spear (crossbows ride Forward too) and a dagger, whose blade in a punching take pointed back at the face (the
+                // goblin's daggers through its head: 2026-12-09): both aimed ahead through a blow.
+                levelled[hand] = carry == Carry.Forward && w.Family == WeaponFamily.Spear || w.Family == WeaponFamily.Dagger ? t : null;
+                shaft[hand] = w.Family == WeaponFamily.Spear;
                 at = new Vector3(0, -0.01f, 0.012f);
                 var handTurn = ArmRest(hand);
                 if (human != null && carry != Carry.Palm)

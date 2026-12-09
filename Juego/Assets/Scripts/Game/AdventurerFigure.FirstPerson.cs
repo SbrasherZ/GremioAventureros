@@ -111,6 +111,14 @@ public partial class AdventurerFigure
     // Figure units, from the middle of the shoulders: the bow's grip held out ahead, the drawing hand brought back to the jaw on
     // its own side, both on one line to the target, a little over the shoulders.
     public const float BowGripAhead = 0.48f, BowAnchorAhead = 0.06f, BowAimSide = 0.08f, BowAimRise = 0.05f;
+    // Drawing, the archer turns side-on, the bow's shoulder to the target, the head kept on it: square to it, the string ran
+    // through the chest (2026-12-09). Degrees the spine turns, and how fast the stance comes and goes (per second).
+    public const float BowStanceYaw = 45f, BowStanceRate = 5f;
+    float bowStance;
+    // Loosed, the drawing hand flies on back past the jaw (figure units, over BowFollowSlide seconds), the fingers open, and
+    // stays there BowFollowSeconds before its arm takes its own pose again: it had been flung out at the target (2026-12-09).
+    public const float BowFollowBack = 0.12f, BowFollowSlide = 0.08f, BowFollowSeconds = 0.35f;
+    float loosedAge = BowFollowSeconds;
 
     BowString bowString; // of the bow in a hand (Hold)
     int bowHand;
@@ -132,12 +140,16 @@ public partial class AdventurerFigure
             if (aimingBow && Rigged) { ReachFor(bowHand, null, Quaternion.identity); ReachFor(other, null, Quaternion.identity); }
             if (drawingBow && human != null) CurlFist(other, false);
             aimingBow = drawingBow = false;
+            loosedAge = BowFollowSeconds;
             bowString.Loose();
             return;
         }
         aimingBow = true;
         if (drawingBow != progress > 0 && human != null) CurlFist(other, progress > 0); // the fingers on the string
+        bool wasDrawing = drawingBow;
         drawingBow = progress > 0;
+        if (wasDrawing && !drawingBow) loosedAge = 0f;
+        else if (!drawingBow) loosedAge += Time.deltaTime;
         if (Rigged)
         {
             var ahead = point - transform.position;
@@ -151,14 +163,19 @@ public partial class AdventurerFigure
             var upright = Quaternion.LookRotation(Vector3.Cross(-ahead, Vector3.up), Vector3.up);
             var gripTurn = upright * Quaternion.Inverse(Quaternion.Inverse(hands[bowHand].rotation) * bow.rotation);
             ReachFor(bowHand, middle + ahead * BowGripAhead * scale - gripTurn * FistOffset(bowHand), gripTurn);
+            // The forearm in line with the arrow; the anchor by the jaw, level with where the arrow lies on the bow.
+            var turn = Quaternion.LookRotation(Vector3.up, -ahead);
+            var anchor = bowString.ArrowRestWorld - ahead * (BowGripAhead - BowAnchorAhead) * scale;
             if (drawingBow)
             {
-                // To the string first, then back along the arrow; the forearm in line with it.
-                var turn = Quaternion.LookRotation(Vector3.up, -ahead);
-                // The anchor by the jaw, level with where the arrow lies on the bow.
-                var anchor = bowString.ArrowRestWorld - ahead * (BowGripAhead - BowAnchorAhead) * scale;
+                // To the string first, then back along the arrow.
                 var at = Vector3.Lerp(bowString.RestNockWorld, anchor, Mathf.InverseLerp(BowString.NockReach, 1f, progress));
                 ReachFor(other, at - turn * FistOffset(other), turn);
+            }
+            else if (loosedAge < BowFollowSeconds)
+            {
+                var back = anchor - ahead * (BowFollowBack * scale * Mathf.SmoothStep(0, 1, loosedAge / BowFollowSlide));
+                ReachFor(other, back - turn * FistOffset(other), turn);
             }
             else ReachFor(other, null, Quaternion.identity);
         }
