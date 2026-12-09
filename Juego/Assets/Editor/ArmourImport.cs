@@ -16,7 +16,7 @@ sealed class ArmourImport : AssetPostprocessor
     const string PrintShaderPath = "Assets/Resources/Armaduras/TelaEstampada.shader"; // two-sided cloth with a thread print
     const string LitShaderName = "Universal Render Pipeline/Lit";
 
-    const uint ImporterVersion = 29; // bump when the settings below change so armour assets reimport
+    const uint ImporterVersion = 30; // bump when the settings below change so armour assets reimport
     const float FullMetallic = 1f; // multiplier over _MetallicGlossMap RGB (metallic channel)
     const float FullSmoothness = 1f; // multiplier over _MetallicGlossMap A (smoothness channel)
     const float MetallicAlphaChannel = 0f; // URP Lit smoothness source: 0 = Metallic Alpha, 1 = Albedo Alpha
@@ -287,6 +287,16 @@ sealed class ArmourImport : AssetPostprocessor
         new MaterialSpec("custodia_seda",               5.0f, 1.8f, twoSided: true),
         new MaterialSpec("custodia_papel",              8.0f, 1.0f, twoSided: true),
         new MaterialSpec("custodia_cristal",            2.0f, 0.2f),
+        // the woman Healer's Peregrino and Custodia (peregrino_sanador.py, custodia_sanador.py) reuse the man's materials and add a few: the book's leather, the brass,
+        // the silk glove and the small emblems (rep/nor guessed from the nearest fabric: leather 3.5/1.8 as the book's nor, brass 2/1.3 as its Blender nor, silk 5/1.8).
+        new MaterialSpec("peregrino_libro",              3.5f, 1.8f),
+        new MaterialSpec("custodia_libro",               3.5f, 1.8f),
+        new MaterialSpec("custodia_laton",               2.0f, 1.3f),
+        new MaterialSpec("custodia_guante",              5.0f, 1.8f, twoSided: true),
+        new MaterialSpec("custodia_emblema_chico_sage",       1.0f, 1.5f, twoSided: true),
+        new MaterialSpec("custodia_emblema_chico_sky",        1.0f, 1.5f, twoSided: true),
+        new MaterialSpec("custodia_emblema_chico_white_gold", 1.0f, 1.5f, twoSided: true),
+        new MaterialSpec("custodia_emblema_chico_wine",       1.0f, 1.5f, twoSided: true),
         // wool twill (FABRICS["sarga"]): roughness-only denim scan, the tint comes from the skirt's colour
         new MaterialSpec("decor_borde_sarga", 2.5f, 1.4f, twoSided: true),
         new MaterialSpec("decor_sarga",       2.5f, 1.4f, twoSided: true),
