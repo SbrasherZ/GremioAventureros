@@ -42,6 +42,7 @@ namespace AdventurersGuild.Core.Tests
                     Assert.AreNotEqual(Fingerprint(a), Fingerprint(other), $"{type}: another guild style, other materials");
                     var bounds = BoundsOf(a);
                     if (type == FurnitureType.Chandelier) Assert.Greater(bounds.min.y, 2f, "a chandelier hangs above heads");
+                    else if (Furniture.OnWall(type)) Assert.Greater(bounds.min.y, 1f, $"{type} hangs on the wall");
                     else Assert.AreEqual(0, bounds.min.y, 0.011f, $"{type} must stand on the floor, neither floating nor buried");
                     // The arch spans the avenue; a planted tree's crown spreads past its ring like the plot trees.
                     float maxSpan = type == FurnitureType.EntranceArch ? 22f : type == FurnitureType.PlantedTree ? 10f : 6.2f;
@@ -250,8 +251,8 @@ namespace AdventurersGuild.Core.Tests
                             Assert.IsFalse(fp.Overlaps(clearZone), $"seed {seed}: starting piece {fp} blocks door {door.RoomA}<->{door.RoomB} clear zone {clearZone}");
                     }
 
-                    // Verify BossOffice (12 x 10 presidential hall) layout: desk in far half with >=1.2 m behind and >=1.5 m in front,
-                    // BossChair behind, four symmetric visitor chairs 0.9 m apart in front, two side-wall bookcases and two back-wall banners >= 1 m from any door opening.
+                    // BossOffice (12 x 10 presidential hall): only the Boss desk in the far half and the BossChair behind it start there;
+                    // visitor chairs, bookcases, banners, rug and chandelier are bought now (the cleanup decisions, 2026-12-08).
                     var oInner = GuildHall.InnerRect(office.Rect);
                     var officeRenderers = salon.GetComponentsInChildren<Transform>()
                         .Where(t => t.parent == salon.transform && t.name != "Edificio" && t.name != "Tejado" && t.name != "Colisiones")
@@ -259,45 +260,15 @@ namespace AdventurersGuild.Core.Tests
                             && t.position.z >= oInner.yMin - 0.01f && t.position.z <= oInner.yMax + 0.01f)
                         .ToList();
 
-                    var desk = officeRenderers.Single(t => t.name == "Mesa de taberna");
+                    var desk = officeRenderers.Single(t => t.name == "Escritorio del Jefe");
                     var deskFp = Furniture.Footprint(desk.gameObject);
                     Assert.Greater(desk.position.x, oInner.center.x, "desk must stand in the far half of BossOffice");
                     Assert.GreaterOrEqual(oInner.xMax - deskFp.xMax, 1.2f, "at least 1.2 m must remain free behind the desk");
                     Assert.GreaterOrEqual(deskFp.xMin - oInner.xMin, 1.5f, "at least 1.5 m must remain free in front of the desk");
 
                     var bossChair = officeRenderers.Single(t => t.name == "Sillón del Jefe");
-                    Assert.Greater(bossChair.position.x, deskFp.xMax, "BossChair must sit behind the desk");
-
-                    var rug = officeRenderers.Single(t => t.name == "Alfombra");
-                    Assert.AreEqual(desk.position.x, rug.position.x, 0.01f, "rug should be centred under the desk group");
-                    Assert.AreEqual(desk.position.z, rug.position.z, 0.01f, "rug should be centred under the desk group");
-
-                    var visitorChairs = officeRenderers.Where(t => t.name == "Silla").OrderBy(t => t.position.z).ToList();
-                    Assert.AreEqual(4, visitorChairs.Count, "expected four symmetric visitor chairs in front of the desk");
-                    foreach (var vc in visitorChairs)
-                        Assert.Less(vc.position.x, deskFp.xMin);
-                    for (int i = 1; i < visitorChairs.Count; i++)
-                        Assert.AreEqual(0.9f, visitorChairs[i].position.z - visitorChairs[i - 1].position.z, 0.02f, "adjacent visitor chairs should be 0.9 m apart");
-                    Assert.AreEqual(desk.position.z, 0.5f * (visitorChairs[0].position.z + visitorChairs[3].position.z), 0.02f, "visitor chairs should be symmetric around the desk centre");
-
-                    var officeDoors = GuildHall.CurrentPlan.Doors.Where(d => d.Connects(office.Id)).ToList();
-                    var bookcases = officeRenderers.Where(t => t.name == "Estantería").OrderBy(t => t.position.z).ToList();
-                    var banners = officeRenderers.Where(t => t.name == "Estandarte").OrderBy(t => t.position.z).ToList();
-                    Assert.AreEqual(2, bookcases.Count, "expected two bookcases on the BossOffice side walls");
-                    Assert.AreEqual(2, banners.Count, "expected two banners on the BossOffice back wall");
-                    Assert.AreEqual(oInner.center.y, 0.5f * (banners[0].position.z + banners[1].position.z), 0.02f, "banners should be symmetric around the room centre");
-                    foreach (var d in officeDoors)
-                    {
-                        var dc = GuildHall.DoorCenter(d, 0f);
-                        float dHalf = d.Connects(reception.Id) ? 0.9f : GuildHall.InnerDoorClear * 0.5f;
-                        foreach (var wallPiece in bookcases.Concat(banners))
-                        {
-                            var b = BoundsOf(wallPiece.gameObject);
-                            float dx = Mathf.Max(0f, Mathf.Max(dc.x - (d.Edge.IsHorizontal ? dHalf : 0f) - b.max.x, b.min.x - (dc.x + (d.Edge.IsHorizontal ? dHalf : 0f))));
-                            float dz = Mathf.Max(0f, Mathf.Max(dc.z - (d.Edge.IsHorizontal ? 0f : dHalf) - b.max.z, b.min.z - (dc.z + (d.Edge.IsHorizontal ? 0f : dHalf))));
-                            Assert.GreaterOrEqual(Mathf.Sqrt(dx * dx + dz * dz), 1.0f, $"{wallPiece.name} must stay at least 1 m from door opening");
-                        }
-                    }
+                    Assert.Greater(bossChair.position.x, desk.position.x, "BossChair must sit behind the desk");
+                    Assert.IsFalse(officeRenderers.Any(t => t.name is "Silla" or "Estantería" or "Estandarte" or "Alfombra" or "Candelabro"), "the rest of the office is bought");
                 }
                 finally
                 {

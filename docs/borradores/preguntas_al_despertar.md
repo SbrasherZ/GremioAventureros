@@ -120,3 +120,6 @@ Cintos por semilla y ribete hechos en Blender, sin commit. La pregunta 1 de «ma
 ## arquera-humana (2026-12-06)
 1. **Arquera con ropa humana, Común**: ¿quedan las 4 semillas humanas (sin hojas, bordes rectos, lazada en la V, tintes de pueblo)? Imágenes: `docs/galeria/personajes/arquera_comun/arquera_humana_semillas.png`, `_b100.png` y `unity_humanas.jpg`. Ya están en Unity, sin commit (`ArcherSetTests` 5/5). Recomiendo sí y commit.
 2. **Poco común y hombre**: ¿sirven los bocetos humanos (`docs/galeria/personajes/bocetos/arquera_humana.png`: «Montera», «Cazadora del pueblo», arquero Común y Poco común)? Recomiendo modelarlos junto con los élficos de ese rango.
+
+## commits-revision (2026-12-09)
+1. **Carpas del campamento**: desde las carpas de Blender (12-07) los vientos y estacas salen hasta 2,4 m del centro, y `TownTests.HousesAndTentsAreTheSame...` pide que la carpa no pase de 1,6 m (su parcela). Falla desde entonces. ¿Se agranda la parcela, se acortan los vientos (`guy_out` en `herramientas/blender/carpas.py`) o la prueba acepta los vientos? Recomiendo acortar los vientos a ~0,5 m, para que no crucen la carpa vecina.

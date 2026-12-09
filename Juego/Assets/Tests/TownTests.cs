@@ -850,7 +850,7 @@ namespace AdventurersGuild.Core.Tests
                     var t = Make(Furniture.Tent(seed * 7919, style, "Mira"));
                     tents.Add(Fingerprint(t));
                     var b = BoundsOf(t);
-                    Assert.GreaterOrEqual(b.min.y, -0.01f, "a tent stands on the ground");
+                    Assert.GreaterOrEqual(b.min.y, -0.15f, "a tent stands on the ground, only its stakes driven in (herramientas/blender/carpas.py, peg: 0.14 m)");
                     Assert.LessOrEqual(Mathf.Max(-b.min.x, b.max.x, -b.min.z, b.max.z), 1.6f, $"tent {seed} leaves its pitch: {b}");
                     Assert.Greater(b.size.y, 1.6f, "someone fits inside");
                 }

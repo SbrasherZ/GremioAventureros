@@ -431,7 +431,7 @@ public static partial class Furniture
         for (int i = 0; i < coins; i++)
             k.Shape(GoldCoin, coin, new Vector3(k.Range(-w / 3, w / 3), (i % 3) * 0.003f, -d / 2 - k.Range(0.06f, 0.16f)), new Vector3(k.Range(-6f, 6f), 0, k.Range(-6f, 6f)));
         k.Shape(Glow(CrystalColors[k.Int(0, CrystalColors.Length - 1)], 0.6f), k.Temp(Lathe(new[] { V(0, 0), V(0.016f, 0.012f), V(0, 0.026f) }, 6, true)),
-            new Vector3(k.Range(-w / 4, w / 4), 0, -d / 2 - 0.1f), new Vector3(80, k.Range(0, 60f), 0));
+            new Vector3(k.Range(-w / 4, w / 4), 0.012f, -d / 2 - 0.1f), new Vector3(80, k.Range(0, 60f), 0)); // lying on its side: lifted by its radius
     }
 
     // ---------- Reloj de arena grande: a floor hourglass in a turned frame, sand running ----------
