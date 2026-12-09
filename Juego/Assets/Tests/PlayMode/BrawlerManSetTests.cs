@@ -21,7 +21,7 @@ public class BrawlerManSetTests : GuildSceneFixture
     const int W = 900, H = 1600;
     const float ShotHeight = 0.9f, ShotSpan = 2.05f, ShotDistance = 6f; // m: the man is 1.80 m tall
     const int SettleFrames = 45;
-    static readonly int[] CaptureSeeds = { 0, 25, 26 }; // cuts s0, s1, s2 in palettes 2, 3, 0 (neighbouring small seeds share a palette)
+    static readonly int[] CaptureSeeds = { 0, 25, 26 }; // cuts s0, s1, s2 in palettes 0, 2, 1
 
     static GearItem Item(GearSlot slot, Rarity rarity, int seed = 0, Armour weight = Armour.Cloth) => GearItem.OfArmour(slot, weight, rarity, seed);
 

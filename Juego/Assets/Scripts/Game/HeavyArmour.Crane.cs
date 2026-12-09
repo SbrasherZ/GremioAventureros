@@ -61,12 +61,12 @@ public sealed partial class HeavyArmour
     const float CraneThreadSheen = 1.6f;    // the embroidered cloth's sheen goes no further
     const float CraneMapGrey = 0.73f;       // the plain base maps' grey
     const float CraneDarkTrim = 0.55f;      // cords and seams: this much of the sash, of the jacket
-    const int CraneSeedMix = 0x2E7D4C93;    // neighbouring seeds drew the same palette
     const float CraneJacketBump = 0.8f;     // of its map's normals: in raking light the weave came out in patches on a bust
     const string CraneTextures = ResourcePrefix + "texturas/";
     static readonly int SmoothnessId = Shader.PropertyToID("_Smoothness"), BaseMapTexId = Shader.PropertyToID("_BaseMap"), MainTexId = Shader.PropertyToID("_MainTex"), BumpScaleId = Shader.PropertyToID("_BumpScale");
 
-    public static int CranePaletteOf(int seed) => new System.Random(unchecked(seed * CraneSeedMix)).Next(CranePalettes.Length);
+    // A hashed seed: System.Random's first draw on small seeds gave palettes 0 and 2 and never 1.
+    public static int CranePaletteOf(int seed) => ArmourPrints.Choice(seed, CranePalettes.Length);
     static int CraneClothOf(Rarity rarity) => Mathf.Clamp((int)rarity, 0, CraneCloths.Length - 1);
 
     // One material per cloth, palette and richness, shared by every one worn.

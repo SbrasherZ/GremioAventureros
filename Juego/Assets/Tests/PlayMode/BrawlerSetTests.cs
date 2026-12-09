@@ -100,6 +100,15 @@ public class BrawlerSetTests : GuildSceneFixture
         }
     }
 
+    [Test]
+    public void SmallSeedsHitEveryPalette()
+    {
+        var palettes = Enumerable.Range(0, 64).Select(HeavyArmour.CranePaletteOf).ToList();
+        for (int p = 0; p < HeavyArmour.CranePaletteCount; p++)
+            Assert.GreaterOrEqual(palettes.Count(x => x == p), 64 / HeavyArmour.CranePaletteCount / 2, $"palette {p} in seeds 0..63");
+        Assert.AreEqual(palettes, Enumerable.Range(0, 64).Select(HeavyArmour.CranePaletteOf).ToList(), "the same seed, the same palette");
+    }
+
     [UnityTest]
     public IEnumerator SeedsPickThePaletteAndNoRarityRecolours()
     {
