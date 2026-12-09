@@ -380,6 +380,47 @@ public class ArenaGalleryTests : ArenaFixture
         GameSettings.FigureDetailForTest = false;
     }
 
+    // The knight's block, from the front, three-quarters and above: the shield must stand square before the body (the author,
+    // 2026-12-08: it sat out to the side) and the weapon wait at the side, clear of the shield hand.
+    [UnityTest]
+    public IEnumerator CaptureKnightBlock()
+    {
+        const int Fps = 30, Tile = 480;
+        Directory.CreateDirectory(Folder);
+        GameSettings.FigureDetailForTest = true;
+        var set = StageSet();
+        var knight = new EnemySpec { Species = Species.Goblin, Weapon = DuelRules.Style(AdventurerClass.Knight), Seed = 3, Duelist = new Duelist { Class = AdventurerClass.Knight } };
+        var go = new GameObject("Muestra");
+        go.transform.position = Stage;
+        var body = (GoblinBody)EnemyBody.Create(go.transform, knight);
+        var face = Stage + Vector3.forward * 5;
+        for (int k = 0; k < 30; k++) { body.Pose(null, EnemyState.Block, 0.5f, 1f / Fps, face); yield return null; }
+        var look = Stage + Vector3.up * 1.1f;
+        var views = new[] { new Vector3(0, 1.3f, 3f), new Vector3(-2.2f, 1.4f, 2.2f), new Vector3(0, 3.4f, 0.6f) };
+        var sheet = new Texture2D(Tile * views.Length, Tile, TextureFormat.RGBA32, false);
+        bool done = false;
+        var shot = new GameObject("QA late shot").AddComponent<LateShot>(); // after the figure puts shield and weapon on the bones
+        shot.Act = () =>
+        {
+            if (done) return;
+            for (int v = 0; v < views.Length; v++)
+            {
+                var image = Render($"bloqueo_{v}", Stage + views[v], look, 36, Tile, Tile, Background);
+                sheet.SetPixels(v * Tile, 0, Tile, Tile, image.GetPixels());
+                Object.Destroy(image);
+            }
+            done = true;
+        };
+        while (!done) { body.Pose(null, EnemyState.Block, 0.5f, 1f / Fps, face); yield return null; }
+        Object.Destroy(shot.gameObject);
+        sheet.Apply();
+        File.WriteAllBytes(Path.Combine(Folder, "14_caballero_bloqueo.png"), sheet.EncodeToPNG());
+        Object.Destroy(sheet);
+        Object.Destroy(go);
+        foreach (var o in set) Object.Destroy(o);
+        GameSettings.FigureDetailForTest = false;
+    }
+
     [UnityTest, Timeout(900000)]
     public IEnumerator RecordGoblinFight()
     {

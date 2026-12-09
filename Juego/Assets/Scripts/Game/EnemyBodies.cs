@@ -963,6 +963,9 @@ public sealed class GoblinBody : EnemyBody
     // The shield arm's guard: the hand before the chest, a little left of centre, with AdventurerFigure.ShieldFront squaring
     // the shield (y turns the arm in across the body). The chief's charge: the mace held back low, the torso pitched forward.
     static readonly Vector3 ShieldGuard = new Vector3(-57, 21, 0), ChargeMace = new Vector3(-15, 0, 25);
+    // A guard's weapon arm: without a shield it is the blade that parries, raised across the body; behind a shield the
+    // weapon waits out at the side (across, it went through the shield hand: the author, 2026-12-08).
+    static readonly Vector3 BladeGuard = new Vector3(-85, 0, -40), BesideShield = new Vector3(-30, 0, 30);
     const float ChargeLean = 24;
     // A heavy's wind-up by its side (right arm): above the head; raised and out to its right; raised across the body to its
     // left (the chief's shield then drops out of the way).
@@ -1027,7 +1030,7 @@ public sealed class GoblinBody : EnemyBody
                     case "raise": // a shout or a buff: the weapon held high
                         return (Three(rest, new Vector3(-170, 0, 20), new Vector3(-170, 0, 20), p), offReady, Three1(0, -8, -8, p));
                     case "guard": // a stance: braced as in a block
-                        return (new Vector3(-85, 0, -40), Spec.HasShield ? ShieldGuard : offReady, -4);
+                        return Spec.HasShield ? (BesideShield, ShieldGuard, -4) : (BladeGuard, offReady, -4);
                     case "club_slam":
                     case "chief_slam":
                         return (Three(rest, new Vector3(-200, 0, 10), new Vector3(-30, 0, 8), p), offReady, Three1(0, -10, 20, p));
@@ -1071,7 +1074,7 @@ public sealed class GoblinBody : EnemyBody
                 break;
             }
             case EnemyState.Block:
-                return (new Vector3(-85, 0, -40), Spec.HasShield ? ShieldGuard : offReady, -4);
+                return Spec.HasShield ? (BesideShield, ShieldGuard, -4) : (BladeGuard, offReady, -4);
             case EnemyState.ParryStance:
                 return (new Vector3(-80, 0, -32), w == GoblinWeapon.Daggers ? new Vector3(-80, 0, 32) : new Vector3(-70, 0, -4), -6);
             case EnemyState.Flinch:

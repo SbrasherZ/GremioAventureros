@@ -1774,7 +1774,7 @@ public partial class AdventurerFigure : MonoBehaviour
                     want = Quaternion.AngleAxis(180 + tilt, Vector3.right) * Quaternion.AngleAxis(hand == 0 ? 90 : -90, Vector3.up);
                 }
                 combatHeld[hand] = combatCarry && carry is not (Carry.Upright or Carry.Forward or Carry.Book or Carry.Palm) ? t : null;
-                levelled[hand] = carry == Carry.Forward ? t : null;
+                levelled[hand] = carry == Carry.Forward && w.Family == WeaponFamily.Spear ? t : null; // crossbows ride Forward too
                 at = new Vector3(0, -0.01f, 0.012f);
                 var handTurn = ArmRest(hand);
                 if (human != null && carry != Carry.Palm)

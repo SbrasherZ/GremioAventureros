@@ -543,7 +543,10 @@ public partial class AdventurerFigure
 
     // The guard of an arm that goes through a strap: the fist before the chest and the forearm across it, the elbow out, so
     // that the board lies on the forearm. Shares of the arm's length from the shoulder: toward the other arm, up, forward.
-    static readonly Vector3 BraceFist = new Vector3(0.2f, -0.42f, 0.62f), BraceElbow = new Vector3(1f, -0.25f, 0.2f);
+    // As a strapped shield is held: the fist close before the chest, past its middle, the elbow bent near square, so the
+    // forearm runs level across the chest and the board faces straight ahead, its top about the shoulder. The fist far
+    // forward (0.62) left the forearm, and the board on it, slanting out to the side (the author, 2026-12-08).
+    static readonly Vector3 BraceFist = new Vector3(0.42f, -0.3f, 0.4f), BraceElbow = new Vector3(1f, -0.25f, 0f);
 
     void BraceShield(int i)
     {
