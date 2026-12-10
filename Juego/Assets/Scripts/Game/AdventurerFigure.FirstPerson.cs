@@ -193,21 +193,154 @@ public partial class AdventurerFigure
         if (drawingBow) SnapReach(1 - bowHand);
     }
 
-    // ---------- A grimoire's thumb (first person) ----------
-    // The four fingers hook under the book's bottom edge (CurlFist); the thumb comes from the palm over that edge and lies flat on
-    // the cover facing the eye, as a book is held from below in one hand. Solved each frame from where the book and the thumb's
-    // own bones are: the last phalanx along the cover with its tip ThumbOnCoverUp above the edge, the first two reaching that
-    // phalanx's joint by two-bone IK, bowed out from the cover so the middle joint goes round the edge. The bones are turned so
-    // the pad (the side CurlFist closes the thumb to) faces the cover. Third person keeps CurlFist's thumb.
-    const float ThumbOnCoverUp = 0.03f; // m up the cover from the bottom edge to the thumb's tip
-    readonly bool[] thumbLaid = new bool[2];
-    readonly Quaternion[][] thumbKept = { new Quaternion[3], new Quaternion[3] };
+    // ---------- A grimoire cradled (first person) ----------
+    // Held as a hymnal (FirstPersonRig.Cradle): the palm under the middle of the spine, the fore-edge up; the fingers close up the
+    // cover on their side and the thumb lies up the other, a V round the spine. Opened, the halves fall to the sides onto them and
+    // the hand only eases open under the spine. Solved each frame from where the book and the bones are: each finger joint, from
+    // the straight finger, closes toward the palm until its bone comes within its pad (CradlePad) of the book, or as far as
+    // it goes; the thumb lays its last phalanx up the outer cover on its side (ThumbUpCover from the spine), the first two
+    // reaching that phalanx's joint by two-bone IK, bowed out from the cover; the pad (the side CurlFist closes the thumb to)
+    // toward it. Third person keeps CurlFist's fingers. The model: y up the spine, x from the spine to the fore-edge, the
+    // covers at z = +-HeadSize/2 (WeaponModel.Grimoire), each half hinged on x = z = 0 (WeaponModel.GrimoireLeaves).
+    const float ThumbUpCover = 0.035f;  // m up the outer cover from the spine's edge to the thumb's tip
+    const float ThumbRootTurn = 50f;     // degrees the thumb's root bone may turn from its rest toward the cover (at 35 its tip stopped 12 mm short)
+    const float ThumbClearOfCorner = 0.3f; // of the book's smaller side: how far from its foot and head the thumb lies (the fittings take 0.2; at the foot one met the thumb's base)
+    const float CradleStep = 2f;        // degrees a finger joint closes per test
+    const float PalmSkin = 0.015f;      // m from the line of the hand's bones out to the skin of the palm
+    // m from each finger bone to the pad under it, on a book (a stout handle's StoutFingerPad, 19 mm, held fingers lying flat
+    // under the spine as touching already, and they never closed up the cover)
+    static readonly float[] CradlePad = { 0.011f, 0.01f, 0.009f };
+    readonly bool[] bookLaid = new bool[2];
+    readonly Quaternion[][] bookKept = { new Quaternion[15], new Quaternion[15] };
     readonly Transform[] thumbJoint = new Transform[3];
     readonly Vector3[] thumbAlong = new Vector3[3], thumbHinge = new Vector3[3];
+    readonly Transform[] cradleJoint = new Transform[3];
+    readonly float[] cradleDepth = new float[2], cradleGap = new float[2];
+    Transform cradleBook;
+    float cradleHalf, cradleBack, cradleWidth, cradleBottom, cradleTop, cradleLeaf;
 
-    public void LayThumbOnBook(int i, Transform book, AdventurersGuild.Core.Weapon w, Vector3 eye)
+    /// m the deepest finger or thumb bone is inside the cradled book (0: none); for the tests.
+    public float CradleDepth(int i) => cradleDepth[i];
+    /// m the finger furthest from the book is off it, past its pad (a finger that touches nowhere floats); for the tests.
+    public float CradleGap(int i) => cradleGap[i];
+
+    // Which way the palm faces, in the world: VRoid's T pose has the palms down.
+    public Vector3 PalmNormal(int i) => BindDown(handBones[i]) ?? -hands[i].right;
+
+    // The way that faced down at bind (the palm's, in VRoid's T pose), as the bone is turned now; null if the skin lacks it.
+    Vector3? BindDown(Transform bone)
+    {
+        var skin = human?.SkinRenderer;
+        int b = skin && bone ? System.Array.IndexOf(skin.bones, bone) : -1;
+        if (b < 0 || b >= skin.sharedMesh.bindposes.Length) return null;
+        return bone.TransformDirection(skin.sharedMesh.bindposes[b].MultiplyVector(skin.transform.InverseTransformDirection(-human.transform.up))).normalized;
+    }
+
+    // The middle of the palm's skin, between the wrist and the root of the middle finger.
+    public Vector3 PalmCentre(int i)
+    {
+        var hand = handBones[i];
+        var middle = human?.Bone(FingerBones[i, 2, 0]);
+        if (!hand || !middle) return FistWorld(i);
+        return (hand.position + middle.position) * 0.5f + PalmNormal(i) * PalmSkin;
+    }
+
+    // After SnapReach: the arm again, so the middle of the palm (not the fist's hole) is on the point.
+    public float SnapPalm(int i, Vector3 palmAt, float weight = 1f)
+    {
+        if (reachAt[i] is not Vector3 at) return 0f;
+        reachAt[i] = at + palmAt - PalmCentre(i); // the palm keeps its place on the hand, so moved by the miss it lands on the point
+        return SnapReach(i, weight);
+    }
+
+    // How far a point is outside the book (negative inside), the halves open by cradleLeaf degrees.
+    float BookDistance(Vector3 world)
+    {
+        var p = cradleBook.InverseTransformPoint(world);
+        float spine = BoxDistance(p, new Vector3(-cradleBack, cradleBottom, -cradleHalf), new Vector3(0f, cradleTop, cradleHalf));
+        float front = BoxDistance(Quaternion.AngleAxis(-cradleLeaf, Vector3.up) * p, new Vector3(0f, cradleBottom, -cradleHalf), new Vector3(cradleWidth, cradleTop, 0f));
+        float back = BoxDistance(Quaternion.AngleAxis(cradleLeaf, Vector3.up) * p, new Vector3(0f, cradleBottom, 0f), new Vector3(cradleWidth, cradleTop, cradleHalf));
+        return Mathf.Min(spine, Mathf.Min(front, back)) * cradleBook.lossyScale.x; // the rig may draw the book smaller
+    }
+
+    static float BoxDistance(Vector3 p, Vector3 min, Vector3 max)
+    {
+        var q = new Vector3(Mathf.Abs(p.x - (min.x + max.x) * 0.5f), Mathf.Abs(p.y - (min.y + max.y) * 0.5f), Mathf.Abs(p.z - (min.z + max.z) * 0.5f)) - (max - min) * 0.5f;
+        return Vector3.Max(q, Vector3.zero).magnitude + Mathf.Min(Mathf.Max(q.x, Mathf.Max(q.y, q.z)), 0f);
+    }
+
+    // leaf: degrees each half is open (FirstPersonRig.BookLeaf).
+    public void CradleBook(int i, Transform book, AdventurersGuild.Core.Weapon w, float leaf)
     {
         if (human == null || human.SkinRenderer == null || book == null || w == null) return;
+        if (!bookLaid[i])
+        {
+            for (int f = 0; f < FingerNames.Length; f++)
+                for (int j = 0; j < 3; j++)
+                {
+                    var bone = human.Bone(FingerBones[i, f, j]);
+                    if (bone) bookKept[i][f * 3 + j] = bone.localRotation;
+                }
+            bookLaid[i] = true;
+        }
+        cradleBook = book;
+        cradleHalf = w.HeadSize * 0.5f;
+        cradleBack = WeaponModel.GrimoireBack(w);
+        cradleWidth = w.Width;
+        cradleBottom = WeaponModel.GripOf(w).Centre.y;
+        cradleTop = cradleBottom + w.Length;
+        cradleLeaf = leaf;
+        cradleDepth[i] = cradleGap[i] = 0f;
+        var palm = PalmNormal(i);
+        for (int f = 1; f < FingerNames.Length; f++) CradleFinger(i, f, palm);
+        LayThumbOnCover(i, w);
+    }
+
+    // One finger, from straight: each joint closes about the finger's own hinge until its bone (its middle or its end) comes
+    // within its pad of the book.
+    void CradleFinger(int i, int f, Vector3 palm)
+    {
+        for (int j = 0; j < 3; j++)
+        {
+            cradleJoint[j] = human.Bone(FingerBones[i, f, j]);
+            if (!cradleJoint[j]) return; // a finger of three bones only (not the goblin's)
+            if (fingerRest.TryGetValue(cradleJoint[j], out var rest)) cradleJoint[j].localRotation = rest;
+        }
+        Vector3 root = cradleJoint[0].position, knuckle = cradleJoint[1].position;
+        // No bone past the last joint: the tip by the finger's proportions, kept in the last bone's axes.
+        var tipLocal = cradleJoint[2].InverseTransformPoint(cradleJoint[2].position + (cradleJoint[2].position - knuckle) * (PhalanxLength[2] / PhalanxLength[1]));
+        var hinge = Vector3.Cross(knuckle - root, palm);
+        if (hinge.sqrMagnitude < 1e-10f) return;
+        hinge.Normalize();
+        float gap = float.MaxValue;
+        for (int j = 0; j < 3; j++)
+        {
+            var bone = cradleJoint[j];
+            var start = bone.rotation;
+            float closed = 0f;
+            for (float a = 0f; a <= MaxGripCurl[j]; a += CradleStep)
+            {
+                bone.rotation = Quaternion.AngleAxis(a, hinge) * start;
+                if (Clearance(j, tipLocal) < CradlePad[j]) break;
+                closed = a;
+            }
+            bone.rotation = Quaternion.AngleAxis(closed, hinge) * start;
+            cradleDepth[i] = Mathf.Max(cradleDepth[i], -Clearance(j, tipLocal));
+            gap = Mathf.Min(gap, Clearance(j, tipLocal) - CradlePad[j]);
+        }
+        cradleGap[i] = Mathf.Max(cradleGap[i], gap);
+    }
+
+    // m between the book and the finger bone j at its middle and its end.
+    float Clearance(int j, Vector3 tipLocal)
+    {
+        Vector3 from = cradleJoint[j].position, to = j < 2 ? cradleJoint[j + 1].position : cradleJoint[2].TransformPoint(tipLocal);
+        return Mathf.Min(BookDistance((from + to) * 0.5f), BookDistance(to));
+    }
+
+    // The thumb up the outer cover of the half on its side, from the spine's edge.
+    void LayThumbOnCover(int i, AdventurersGuild.Core.Weapon w)
+    {
         var skin = human.SkinRenderer;
         var bones = skin.bones;
         var binds = skin.sharedMesh.bindposes;
@@ -234,28 +367,31 @@ public partial class AdventurerFigure
             thumbAlong[j] = toBone[j] * dir;                         // the bone's length, in its own axes
             thumbHinge[j] = toBone[j] * Vector3.Cross(dir, pad);     // the axis it closes about, toward the pad
         }
-        if (!thumbLaid[i])
-        {
-            for (int j = 0; j < 3; j++) thumbKept[i][j] = thumbJoint[j].localRotation;
-            thumbLaid[i] = true;
-        }
 
-        // The book's bottom edge where the thumb comes over it, on the cover toward the eye (the model: y up the spine, x from
-        // the spine to the fore-edge, the covers at z = +-HeadSize/2; WeaponModel.Grimoire).
+        var book = cradleBook;
+        for (int j = 0; j < 3; j++) thumbJoint[j].localRotation = bookKept[i][j]; // from the thumb CurlFist left, not last frame's
+        var restWay = thumbJoint[1].position - thumbJoint[0].position;
         var root = thumbJoint[0].position;
-        float face = book.InverseTransformPoint(eye).z >= 0f ? 1f : -1f;
         var local = book.InverseTransformPoint(root);
-        var edge = book.TransformPoint(new Vector3(Mathf.Clamp(local.x, 0f, w.Width), WeaponModel.GripOf(w).Centre.y, face * w.HeadSize * 0.5f));
-        Vector3 up = book.up, outward = book.TransformDirection(0, 0, face).normalized;
+        float face = local.z >= 0f ? 1f : -1f;
+        var half = Quaternion.AngleAxis(-face * cradleLeaf, Vector3.up); // the front half (-z) opens by +leaf, the back one by -leaf
+        // Along the spine where the thumb is, but clear of the corner fittings (a fifth of the book's smaller side).
+        float corner = Mathf.Min(cradleWidth, cradleTop - cradleBottom) * ThumbClearOfCorner;
+        var edge = book.TransformPoint(half * new Vector3(0f, Mathf.Clamp(local.y, cradleBottom + corner, cradleTop - corner), face * cradleHalf));
+        Vector3 up = book.TransformDirection(half * Vector3.right).normalized, outward = book.TransformDirection(half * new Vector3(0, 0, face)).normalized;
         float first = Vector3.Distance(thumbJoint[0].position, thumbJoint[1].position);
         float second = Vector3.Distance(thumbJoint[1].position, thumbJoint[2].position);
         float last = second * PhalanxLength[2] / PhalanxLength[1]; // no bone past the last joint: the tip by the finger's proportions
-        var tip = edge + up * ThumbOnCoverUp + outward * FingerHalf; // the bone runs mid-finger, the pad on the cover
+        var tip = edge + up * ThumbUpCover + outward * CradlePad[2]; // the bone runs behind the pad, the pad on the cover
         var lastJoint = tip - up * last;
         var (middle, _) = TwoBoneIk.Solve(root, lastJoint, outward, first, second);
-        AimThumb(0, middle - root, outward);
+        // Its root bone in the palm turns only so far from where it was (bent further, under an open half, the skin of the
+        // ball of the thumb folded inside out); the two phalanges then reach for the cover from there.
+        AimThumb(0, Vector3.RotateTowards(restWay, middle - root, ThumbRootTurn * Mathf.Deg2Rad, 0f), outward);
         AimThumb(1, lastJoint - thumbJoint[1].position, outward);
         AimThumb(2, up, outward);
+        for (int j = 0; j < 3; j++) cradleDepth[i] = Mathf.Max(cradleDepth[i], -BookDistance(thumbJoint[j].position));
+        cradleGap[i] = Mathf.Max(cradleGap[i], Vector3.Distance(thumbJoint[2].position, lastJoint)); // short of the cover: it floats
     }
 
     // One thumb bone along dir, its pad toward the cover (closing about dir x -outward).
@@ -267,16 +403,17 @@ public partial class AdventurerFigure
         thumbJoint[j].rotation = Quaternion.LookRotation(dir, hinge) * Quaternion.Inverse(Quaternion.LookRotation(thumbAlong[j], thumbHinge[j]));
     }
 
-    // The thumb back as CurlFist left it (no book in first person any more).
-    public void FreeThumb(int i)
+    // The fingers back as CurlFist left them (no book in first person any more).
+    public void ReleaseBook(int i)
     {
-        if (!thumbLaid[i] || human == null) return;
-        thumbLaid[i] = false;
-        for (int j = 0; j < 3; j++)
-        {
-            var bone = human.Bone(FingerBones[i, 0, j]);
-            if (bone != null) bone.localRotation = thumbKept[i][j];
-        }
+        if (!bookLaid[i] || human == null) return;
+        bookLaid[i] = false;
+        for (int f = 0; f < FingerNames.Length; f++)
+            for (int j = 0; j < 3; j++)
+            {
+                var bone = human.Bone(FingerBones[i, f, j]);
+                if (bone != null) bone.localRotation = bookKept[i][f * 3 + j];
+            }
     }
 
     // Where the eyes are: between the two eye bones, in world space.

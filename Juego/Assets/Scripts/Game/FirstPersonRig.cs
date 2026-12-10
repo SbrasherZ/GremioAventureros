@@ -92,19 +92,29 @@ public sealed partial class FirstPersonRig : MonoBehaviour
     static readonly Vector3 AdsSupportUnder = new Vector3(-0.05f, -0.04f, 0); // m: that hand to the left of and under the stock, where its fingers show
     static readonly Vector3 AdsBlade = V(0, 0, 1), AdsEdge = V(-1, 0, 0); // the bolt along the look; the rail straight up, no cant
     static readonly Vector3 FocusEdge = V(-1, 0, 0.25f); // a grimoire's cover (its -z) toward the eye
-    // A grimoire is read, not brandished (author, 2026-12-09: «el libro se agarra mal», held by a corner like a sign): it stands
-    // on the fingers under the middle of its bottom edge, low at the right, its top leaning away like a page being read, the
-    // cover turned to the eye and never rolled. Keyed where the eye sees it, for any arms; it follows the wand's cast motions only
-    // by a share, and in the guard comes up nearly upright before the chest. References: kit-combate/referencias_primera_persona.md.
-    const float BookHoldAcross = 0.5f;     // of its width from the spine: where the fingers hold its bottom edge (GripOf's 0.3 hung it by a corner)
-    static readonly Vector3 BookRead = new Vector3(0.25f, -0.22f, 0.4f); // m from the eye: the hand under the book, in the lower right of the view (at y -0.36 it was under the frame, at x 0.3 the fore-edge left it)
-    const float BookYaw = 8f;              // degrees the fore-edge turns toward the eye, the cover facing in a little (at 25 the bottom edge fell steeply to the right)
-    static readonly Quaternion BookTurn = Quaternion.Euler(0, BookYaw, 0);
-    // The spine's way up, leaning ~45 degrees away so the cover is seen foreshortened (at 37 it faced the eye flat, at 55 it lay
-    // like a tray), and the bottom edge level: both turned by the yaw, so Rotation's projection rolls nothing.
-    static readonly Vector3 BookUp = BookTurn * V(0, 0.71f, 0.71f), BookAcross = BookTurn * V(-1, 0, 0);
+    // A grimoire is cradled as a hymnal or a preacher's bible (author, 2026-12-09: «el libro se agarra en el medio donde se va a
+    // abrir y mirando hacia arriba»; held upright like a tablet, by its bottom edge, was wrong): the palm under the middle of the
+    // spine, the spine running away from the eye, the fore-edge up and leaning toward the eye; the thumb up one cover and the
+    // fingers up the other (AdventurerFigure.CradleBook). Casting, it opens: the halves fall to the sides and the hand stays under
+    // the spine. Keyed where the eye sees it, for any arms; it follows the wand's cast motions only by a share, and in the guard
+    // comes up before the chest. References: kit-combate/referencias_primera_persona.md.
+    // The pose of a book is its hand's: Blade the knuckles' line (to the thumb's side), Edge where the fingers point; the spine
+    // lies across the palm on the diagonal between them, from the heel of the hand to the root of the forefinger, as a held stick does.
+    static readonly Vector3 BookRead = new Vector3(0.14f, -0.2f, 0.4f); // m from the eye: the palm under the spine, in the bottom third of the view, right of the middle (at z 0.44 the arm fell 4 cm short)
+    static readonly Vector3 BookSpine = V(-0.15f, 0.7f, 1f); // the spine from its foot to its head: away from the eye and rising (~35 deg), as a hymnal is read; at 0.3 up the open pages were seen edge-on
+    const float BookPalmDiagonal = 65f;    // degrees from the knuckles' line to the spine, toward the fingers (at 45 the forearm ran under the near page and showed through it, open)
+    const float BookTiltClosed = -15f;     // degrees the fore-edge leans from straight up toward the eye, closed: away, so the cover with the fingers on it shows (at +30 the fore-edge was a slab)
+    const float BookTiltOpen = 90f;        // the same open: as far as the eye's own way, so the pages face it
+    const float BookLeafOpen = 82f;        // degrees each half turns from closed when open (a shallow V; at 70 it read as an edge)
+    const float BookLength = 0.22f;        // m: the longest book in first person; a bigger one is drawn smaller (0.34 filled the lower right)
+    const float BookOpenTime = 0.25f;      // s to open or close
     const float BookFollow = 0.35f;        // of a wand's cast motion that the hand with the book makes
-    static readonly Pose BookWard = P(0.22f, -0.2f, 0.36f, BookTurn * V(0, 0.94f, 0.34f), BookTurn * V(-1, 0, 0)); // the guard: raised nearly upright, still right of the middle
+    static readonly Vector3 BookWardAt = new Vector3(0.12f, -0.14f, 0.38f), BookWardSpine = V(-0.2f, 0.5f, 1f); // the guard: raised before the chest, the head up (at 0.8 up it showed its fore-edge like a plank)
+    // The book in the right hand's frame (y the knuckles' line, z the fingers, -x the palm): its spine (y) on the diagonal,
+    // its fore-edge (x) out of the palm, its back cover (+z) on the thumb's side.
+    static readonly Quaternion BookInPalm = Quaternion.LookRotation(
+        V(0, Mathf.Sin(BookPalmDiagonal * Mathf.Deg2Rad), -Mathf.Cos(BookPalmDiagonal * Mathf.Deg2Rad)),
+        V(0, Mathf.Cos(BookPalmDiagonal * Mathf.Deg2Rad), Mathf.Sin(BookPalmDiagonal * Mathf.Deg2Rad)));
     static readonly Vector3[] Elbow = { new Vector3(0.42f, -0.72f, 0.05f), new Vector3(-0.42f, -0.72f, 0.05f) };
 
     // ---------- The light combo by weapon family ----------
@@ -220,6 +230,8 @@ public sealed partial class FirstPersonRig : MonoBehaviour
     Transform glint;
     BowString bowString; // of the bow in the left hand
     float sightRise;     // m from the main hand's grip up to the top of what it holds (a crossbow's rail or magazine)
+    (Transform front, Transform back, Transform strap, Transform spine, System.Collections.Generic.List<Transform> ribbons) leaves; // a held grimoire's halves (WeaponModel.GrimoireLeaves)
+    float bookOpen;      // 0 closed .. 1 open
     float eyeKeyed;      // 0..1, set by Compute: how much of the pose is keyed where the eye sees it (Near leaves that share alone)
     Vector3 lag, bob;
     float bobPhase, jolt;
@@ -273,6 +285,8 @@ public sealed partial class FirstPersonRig : MonoBehaviour
             held[i] = null;
             heldWeapon[i] = null;
         }
+        leaves = default;
+        bookOpen = 0f;
         bool bow = l.MainProfile.Family == WeaponFamily.Bow;
         Hold(l.Main, bow ? 1 : 0); // the bow sits in the left hand; the right one draws
         if (l.Off != null) Hold(l.Off, 1);
@@ -313,7 +327,16 @@ public sealed partial class FirstPersonRig : MonoBehaviour
         t.SetParent(hands[hand], false);
         var rotation = Quaternion.LookRotation(Vector3.right, Vector3.up); // the weapon's y along Blade, its flat side across the fist
         var grip = WeaponModel.GripOf(w).Centre; // the fist on the middle of the grip
-        if (w.Family == WeaponFamily.Grimoire) grip.x = w.Width * BookHoldAcross; // along the same bottom edge, so the hook of the fingers is unchanged
+        if (w.Family == WeaponFamily.Grimoire)
+        {
+            // The hand's point is where the palm meets the spine, halfway up it. shortcut: keyed for the right hand only (a
+            // grimoire is a main weapon); a left-hand book would need the mirrored turn.
+            rotation = BookInPalm;
+            grip = new Vector3(-WeaponModel.GrimoireBack(w), grip.y + w.Length * 0.5f, 0);
+            leaves = WeaponModel.GrimoireLeaves(model);
+            t.localScale = Vector3.one * Mathf.Min(1f, BookLength / w.Length);
+            grip *= t.localScale.x;
+        }
         t.localRotation = rotation;
         t.localPosition = -(rotation * grip);
         WeaponModel.CastNoShadow(model);
@@ -418,6 +441,9 @@ public sealed partial class FirstPersonRig : MonoBehaviour
         var shift = bob + lag + new Vector3(0, -jolt, -jolt * 0.6f) + p.DodgeShift;
         Place(0, right.Shifted(shift));
         Place(1, left.Shifted(shift));
+        if (leaves.ribbons != null)
+            foreach (var ribbon in leaves.ribbons) // the bookmarks hang straight down, the book held any way
+                ribbon.rotation = Quaternion.LookRotation(Vector3.ProjectOnPlane(transform.forward, Vector3.up) + Vector3.forward * 1e-3f, Vector3.up); // their flat to the eye
         PoseConsumable(p, left, shift);
 
         // The charge shows as a growing glow at the weapon's tip.
@@ -543,7 +569,8 @@ public sealed partial class FirstPersonRig : MonoBehaviour
     // The shield in that hand, if it is one.
     public Transform HeldShield(int hand) => heldWeapon[hand]?.Family == WeaponFamily.Shield ? held[hand] : null;
 
-    // The grimoire in that hand, if it is one and in sight (the body lays its thumb on the cover).
+    // The grimoire in that hand, if it is one and in sight (the body cradles it), and how far each half of it is open (degrees).
+    public float BookLeaf => BookLeafOpen * Ease(bookOpen);
     public (Transform book, Weapon weapon) HeldBook(int hand) =>
         heldWeapon[hand]?.Family == WeaponFamily.Grimoire && held[hand] && held[hand].gameObject.activeInHierarchy ? (held[hand], heldWeapon[hand]) : (null, null);
 
@@ -777,11 +804,36 @@ public sealed partial class FirstPersonRig : MonoBehaviour
 
     bool IsBook => loadout.MainProfile.Family == WeaponFamily.Grimoire;
 
-    // The book's pose from where a wand's hand would be: only a share of the move, always upright and readable.
-    static Pose Book(Pose wandHand, float guard)
+    // The book's pose from where a wand's hand would be: only a share of the move, the fore-edge (open, the pages) to the eye.
+    Pose Book(Pose wandHand, float guard)
     {
-        var read = new Pose(BookRead + (wandHand.Pos - (RestStaff.Pos + OneHandLift)) * BookFollow, BookUp, BookAcross);
-        return Pose.Lerp(read, BookWard, guard);
+        var at = BookRead + (wandHand.Pos - (RestStaff.Pos + OneHandLift)) * BookFollow;
+        var read = Cradle(at, BookSpine, Mathf.Lerp(BookTiltClosed, BookTiltOpen, Ease(bookOpen)));
+        return Pose.Lerp(read, Cradle(BookWardAt, BookWardSpine, BookTiltClosed), guard);
+    }
+
+    // The hand under a book's spine at `at`: the fore-edge straight up from the spine, leaning `tilt` degrees toward the eye.
+    static Pose Cradle(Vector3 at, Vector3 spine, float tilt)
+    {
+        var s = spine.normalized;
+        var up = Vector3.ProjectOnPlane(Vector3.up, s).normalized;
+        var n = Vector3.RotateTowards(up, Vector3.ProjectOnPlane(-at, s).normalized, tilt * Mathf.Deg2Rad, 0f);
+        var across = Vector3.Cross(n, s); // to the thumb's side of the spine
+        float c = Mathf.Cos(BookPalmDiagonal * Mathf.Deg2Rad), d = Mathf.Sin(BookPalmDiagonal * Mathf.Deg2Rad);
+        return new Pose(at, s * c + across * d, s * d - across * c);
+    }
+
+    // Opens the held grimoire while a spell is cast (a bolt, a charge, a skill) and closes it otherwise.
+    void OpenBook(ArenaPlayer p)
+    {
+        if (!leaves.front) return;
+        float target = p.Current is ArenaPlayer.Action.Swing or ArenaPlayer.Action.Heavy or ArenaPlayer.Action.Charge ? 1f : 0f;
+        bookOpen = Time.deltaTime > 0 ? Mathf.MoveTowards(bookOpen, target, Time.deltaTime / BookOpenTime) : target;
+        leaves.front.localRotation = Quaternion.AngleAxis(BookLeaf, Vector3.up);
+        leaves.back.localRotation = Quaternion.AngleAxis(-BookLeaf, Vector3.up);
+        if (leaves.strap) leaves.strap.gameObject.SetActive(bookOpen <= 0f);
+        // The round back stood up between the open pages like a rod: open, it sinks by its own depth, its top at the gutter.
+        if (leaves.spine) leaves.spine.localPosition = new Vector3(-leaves.spine.localScale.x * 0.5f * Ease(bookOpen), leaves.spine.localPosition.y, 0f);
     }
 
     // The other hand lower on a staff: beside the shaft for the sleeves, on it for the Boss's own hand, which closes round it.
@@ -789,7 +841,7 @@ public sealed partial class FirstPersonRig : MonoBehaviour
 
     (Pose, Pose) StaffPoses(ArenaPlayer p, float t)
     {
-        if (IsBook) eyeKeyed = 1;
+        if (IsBook) { eyeKeyed = 1; OpenBook(p); }
         if (p.Cast != null && p.Current is ArenaPlayer.Action.Swing or ArenaPlayer.Action.Heavy) return CastPoses(p);
         Pose staff = RestStaff;
         if (p.Current == ArenaPlayer.Action.Swing)

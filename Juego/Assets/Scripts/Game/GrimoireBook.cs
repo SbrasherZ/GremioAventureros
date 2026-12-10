@@ -81,6 +81,18 @@ public sealed class GrimoireBook : MonoBehaviour
         return go.transform;
     }
 
+    static Material pageMaterial;
+
+    // A written page (these runes on the paper) for a grimoire opened in the first-person hand (WeaponModel.GrimoireLeaves).
+    public static Material PageMaterial()
+    {
+        if (pageMaterial != null) return pageMaterial;
+        if (runeTexture == null) runeTexture = RuneTexture();
+        pageMaterial = new Material(Furniture.Plain(Paper, 0f, 0.2f).Material) { mainTexture = runeTexture };
+        if (pageMaterial.HasProperty("_BaseMap")) pageMaterial.SetTexture("_BaseMap", runeTexture);
+        return pageMaterial;
+    }
+
     // Random strokes in rows, like a script nobody can read: the same on every page, drawn once.
     static Texture2D RuneTexture()
     {

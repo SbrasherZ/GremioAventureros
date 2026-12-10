@@ -72,6 +72,67 @@ public static partial class WeaponModel
 
     const float GrimoireBelow = 0.3f; // of a book's height hangs below its origin
     const float GrimoireHoldAcross = 0.3f; // of its width from the spine: where the hand takes its bottom edge
+    const float GrimoireSpineOut = 0.3f;   // of its thickness: how far the round spine stands out behind the covers
+    const float GrimoireRibOut = 0.27f, GrimoireRibHalf = 0.005f; // the raised bands across the spine: their middle and half their depth
+
+    // m from the line where the covers meet the spine (x = 0) back to the outside of the spine, its bands included.
+    public static float GrimoireBack(Weapon w) => Mathf.Max(w.HeadSize * GrimoireSpineOut, w.HeadSize * GrimoireRibOut + GrimoireRibHalf);
+
+    // A grimoire's two halves, to open it in the hand (FirstPersonRig): each cover with what is on it and half the pages, hung
+    // on a hinge on the spine's line (x = 0, z = 0, along y); the spine, its bands and the ribbons stay. Turned about y, the
+    // front half (-z) by +angle and the back one by -angle, they fall open to the sides. strap: the band round the fore-edge,
+    // which a book only has closed. spine: the round back, which open sinks under the pages. ribbons: each bookmark on a pivot where it leaves the pages, its length down the pivot's -y,
+    // to be hung straight down whichever way the book is held.
+    public static (Transform front, Transform back, Transform strap, Transform spine, List<Transform> ribbons) GrimoireLeaves(GameObject model)
+    {
+        var root = model.transform;
+        var parts = new List<Transform>();
+        foreach (Transform part in root) parts.Add(part);
+        Transform Hinge(string name) { var h = new GameObject(name).transform; h.SetParent(root, false); return h; }
+        Transform front = Hinge("Mitad delantera"), back = Hinge("Mitad trasera"), strap = null, spine = null;
+        var ribbons = new List<Transform>();
+        const float onSpine = 0.001f; // m: a part this near z = 0 sits across both halves
+        const float WrittenPageLift = 0.0005f, WrittenPageMargin = 0.012f; // m: the written face off the pages, and its margin
+        foreach (var part in parts)
+        {
+            if (part.name == "Páginas")
+            {
+                var size = part.localScale;
+                size.z *= 0.5f;
+                part.localScale = size;
+                var other = Object.Instantiate(part.gameObject, back, false).transform;
+                other.name = part.name;
+                other.localPosition = part.localPosition + Vector3.forward * size.z * 0.5f;
+                // The written faces, where the halves meet: shown when it is open (a quad faces its -z).
+                foreach (var (leaf, way) in new[] { (front, 1f), (back, -1f) })
+                {
+                    var page = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                    Object.Destroy(page.GetComponent<Collider>());
+                    page.name = "Hoja escrita";
+                    page.GetComponent<Renderer>().sharedMaterial = GrimoireBook.PageMaterial();
+                    page.transform.SetParent(leaf, false);
+                    page.transform.localPosition = new Vector3(part.localPosition.x, part.localPosition.y, way * WrittenPageLift);
+                    page.transform.localRotation = Quaternion.Euler(0, way > 0 ? 180f : 0f, 0);
+                    page.transform.localScale = new Vector3(size.x - WrittenPageMargin, size.y - WrittenPageMargin, 1f);
+                }
+                part.localPosition -= Vector3.forward * size.z * 0.5f;
+                part.SetParent(front, false);
+            }
+            else if (part.localPosition.z < -onSpine) part.SetParent(front, false);
+            else if (part.localPosition.z > onSpine) part.SetParent(back, false);
+            else if (part.name == "Correa") strap = part;
+            else if (part.name == "Lomo") spine = part;
+            else if (part.name == "Cinta")
+            {
+                var pivot = Hinge("Cinta colgada"); // from the foot of the spine, below the book, not across its pages
+                pivot.localPosition = new Vector3(0f, part.localPosition.y + part.localScale.y * 0.5f, 0f);
+                part.SetParent(pivot, false);
+                part.localPosition = Vector3.down * part.localScale.y * 0.5f;
+                ribbons.Add(pivot);
+            }
+        }
+        return (front, back, strap, spine, ribbons);
+    }
 
     // The gnarled shafts (GnarledPath) of a staff and of a totem: bottom, top, sway and phase.
     static (float bottom, float top, float sway, float phase) StaffShaft(Weapon w) => (-0.5f, w.Length - 0.5f, w.Curve, w.Detail * 1.3f + w.Length * 7);
@@ -943,9 +1004,9 @@ public static partial class WeaponModel
         var cover = CoverColor[(int)(w.Tip * CoverColor.Length) % CoverColor.Length];
         k.Box("Páginas", new Vector3(W / 2 + 0.003f, mid, 0), new Vector3(W - 0.012f, H - 0.016f, T - 2 * board), new Color(0.86f, 0.8f, 0.64f), 0f);
         foreach (float face in new[] { -1f, 1f }) k.Box(face < 0 ? "Tapa" : "Contratapa", new Vector3(W / 2, mid, face * (T / 2 - board / 2)), new Vector3(W, H, board), cover, 0f);
-        k.Piece("Lomo", cylinder, new Vector3(0, mid, 0), Quaternion.identity, new Vector3(T * 0.6f, H / 2, T), cover, 0f);
+        k.Piece("Lomo", cylinder, new Vector3(0, mid, 0), Quaternion.identity, new Vector3(T * GrimoireSpineOut * 2, H / 2, T), cover, 0f);
         var rib = Dim(cover, 0.6f);
-        for (int i = 1; i <= 4; i++) k.Box("Nervio", new Vector3(-T * 0.27f, bottom + H * i / 5, 0), new Vector3(0.01f, 0.01f, T * 0.85f), rib, 0f);
+        for (int i = 1; i <= 4; i++) k.Box("Nervio", new Vector3(-T * GrimoireRibOut, bottom + H * i / 5, 0), new Vector3(GrimoireRibHalf * 2, 0.01f, T * 0.85f), rib, 0f);
 
         // Corner fittings on both covers.
         float c = Mathf.Min(W, H) * 0.2f;

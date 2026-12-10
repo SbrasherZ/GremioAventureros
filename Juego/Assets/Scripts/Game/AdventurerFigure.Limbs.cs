@@ -219,7 +219,7 @@ public partial class AdventurerFigure
     // the palms down), so no assumption about the bones' axes.
     void CurlFist(int i, bool on, WeaponModel.Grip? grip = null)
     {
-        thumbLaid[i] = false; // the thumb is posed again here, from its rest (LayThumbOnBook's kept turn is stale)
+        bookLaid[i] = false; // the fingers are posed again here, from their rest (CradleBook's kept turns are stale)
         float[] fingers = FistCurl, thumb = ThumbCurl;
         Vector3[] thumbAim = null; // round a handle or in a fist: where the thumb's phalanges point, instead of the plain curl
         bool book = grip is WeaponModel.Grip g && g.Kind == WeaponModel.GripKind.Book;

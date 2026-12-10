@@ -290,6 +290,7 @@ public class FirstPersonBodyGalleryTests : ArenaFixture
         var blows = new List<Texture2D>();
         var rests = new List<Texture2D>();
         var guards = new List<Texture2D>();
+        var book = new List<Texture2D>();
         foreach (var family in new[] { WeaponFamily.Staff, WeaponFamily.Bow, WeaponFamily.Dagger, WeaponFamily.Grimoire, WeaponFamily.RepeatingCrossbow })
         {
             Player.enabled = true;
@@ -311,6 +312,7 @@ public class FirstPersonBodyGalleryTests : ArenaFixture
                 if (family is WeaponFamily.RepeatingCrossbow or WeaponFamily.Staff && Mathf.Max(Player.Body.ReachMiss(0), Player.Body.ReachMiss(1)) > HandReachSlack)
                     problems.Add($"{family} {what}: a hand is short of it (R {Player.Body.ReachMiss(0):0.000} L {Player.Body.ReachMiss(1):0.000} m)");
                 into.Add(Tile($"{family} {what}"));
+                if (family == WeaponFamily.Grimoire && what != "guardia") book.AddRange(BookViews(what == "golpe" ? "abierto" : "cerrado"));
             }
         }
         Player.enabled = true;
@@ -318,7 +320,33 @@ public class FirstPersonBodyGalleryTests : ArenaFixture
         blows.AddRange(rests);
         blows.AddRange(guards);
         Sheet(Path.Combine(WeaponFolder, "primera_persona_otras_armas.jpg"), blows, 5);
+        Sheet(Path.Combine(WeaponFolder, "primera_persona_grimorio.jpg"), book, 3);
         Assert.IsEmpty(problems, string.Join("\n", problems));
+    }
+
+    const float MinPalmUnderSpine = 0.7f; // cosine between the palm's way and the book's fore-edge: the palm under the spine, facing up it
+    const float MaxFingerInBook = 0.003f; // m a finger or thumb bone may be inside the cradled grimoire
+    static readonly Vector3 BookFromRight = new Vector3(0.3f, 0.05f, 0.3f), BookFromLeft = new Vector3(-0.25f, -0.06f, 0.25f); // m from the palm, in the eye's axes
+
+    // The grimoire cradled (primera_persona_grimorio.jpg): from the eye, and near from outside on each side; the palm under its
+    // spine and no finger in it.
+    List<Texture2D> BookViews(string what)
+    {
+        var figure = Player.Body.Figure;
+        var (book, _) = Player.Rig.HeldBook(0);
+        var palm = figure.PalmCentre(0);
+        float up = Vector3.Dot(figure.PalmNormal(0), book.right);
+        Debug.Log($"[QA] grimoire {what}: palm toward the fore-edge {up:0.00}, deepest bone in the book {figure.CradleDepth(0) * 1000:0.0} mm, furthest finger off it {figure.CradleGap(0) * 1000:0.0} mm, leaf {Player.Rig.BookLeaf:0} deg");
+        if (up < MinPalmUnderSpine) problems.Add($"grimoire {what}: the palm is not under the spine ({up:0.00})");
+        if (figure.CradleDepth(0) > MaxFingerInBook) problems.Add($"grimoire {what}: a finger is {figure.CradleDepth(0) * 1000:0} mm inside the book");
+        var eye = Player.View.transform;
+        var tiles = new List<Texture2D> { Tile($"grimorio {what}") };
+        foreach (var from in new[] { BookFromRight, BookFromLeft })
+        {
+            var at = palm + eye.TransformDirection(from);
+            tiles.Add(Render($"grimorio {what} fuera", at, Quaternion.LookRotation(palm - at, Vector3.up), HandZoomFov * 1.6f, W, H, 0.03f));
+        }
+        return tiles;
     }
 
     const float MaxHandInGrip = 0.002f;  // m the bow hand's skin may be under the surface of the bow's handle
