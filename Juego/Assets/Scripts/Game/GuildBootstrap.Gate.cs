@@ -25,7 +25,10 @@ public partial class GuildBootstrap
     const float WallStubLength = 6f, WallStubHeight = 6.2f, WallStubThickness = 1.6f;
     const float ArchSpringY = 2.2f, ArchDepth = 2.4f, ArchWallTopY = 8.4f;
     const float GateOpenAngle = 92f;
-    const float GateReturnOffsetZ = 3.5f;
+    const float GateReturnOffsetZ = 3.5f; // at night, or when the sun's shadow falls outward
+    const float GateReturnShadowMargin = 1.5f; // past the tip of the gate's shadow
+    const float GateReturnMaxOffsetZ = 40f; // a sun barely over the horizon casts a shadow longer than this
+    const float GateShadowMinSunElevation = 2f; // degrees: lower, the sun gives no shadow worth avoiding
     const float GateStepInsideZ = 1.5f;
     const float FloatingNoteSeconds = 4f;
     const float MaxStepCrossDistanceSq = 9f; // ignore teleport jumps > 3 m when detecting doorway walking
@@ -231,6 +234,25 @@ public partial class GuildBootstrap
             player.enabled = true;
             prevPlayerPos = player.transform.position;
         }
+    }
+
+    // How far inside the gate a returning party appears: past the tip of the towers' shadow, which the fixed-yaw sun
+    // throws into town all day, so the player does not arrive facing a dark band on the road.
+    float GateReturnOffset()
+    {
+        if (!sun) ScanSunAndLamps(force: false);
+        float elevation = SunElevationNow();
+        float inward = sun ? Mathf.Cos(sunYaw * Mathf.Deg2Rad) : 0f; // share of the shadow pointing toward +z (the guild)
+        if (elevation < GateShadowMinSunElevation || inward <= 0f) return GateReturnOffsetZ;
+        float reach = TowerSize * 0.5f + TowerHeight / Mathf.Tan(elevation * Mathf.Deg2Rad) * inward + GateReturnShadowMargin;
+        return Mathf.Clamp(reach, GateReturnOffsetZ, GateReturnMaxOffsetZ);
+    }
+
+    void PlaceAtGateReturn()
+    {
+        player.enabled = false; // CharacterController ignores direct transform moves while enabled
+        player.transform.SetPositionAndRotation(new Vector3(0f, 1.1f, GateDoorwayCentre.z + GateReturnOffset()), Quaternion.identity);
+        player.enabled = true;
     }
 
     void ChooseDestination(string id)

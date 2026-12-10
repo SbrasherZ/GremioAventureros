@@ -394,11 +394,11 @@ public partial class GuildBootstrap : MonoBehaviour
         bool returningFromOuting = Outing.PendingReturn != null;
         if (returningFromOuting)
         {
-            // Spawn just inside the gate on the guild side, facing north (+z) toward the guild.
-            player.enabled = false;
-            player.transform.SetPositionAndRotation(new Vector3(0f, 1.1f, GateDoorwayCentre.z + GateReturnOffsetZ), Quaternion.identity);
-            player.enabled = true;
+            // Spawn inside the gate on the guild side, facing north (+z) toward the guild; again once the return has moved
+            // the clock, since the sun it leaves decides how far the gate's shadow reaches.
+            PlaceAtGateReturn();
             ApplyOutingReturn(outingKillExperience, levelBeforeReturn);
+            PlaceAtGateReturn();
         }
         else AdvanceDay(0); // a new guild (or a save from before days) starts its first day now: the Crown posts the morning's contracts
         if (guild.ClassPending) PlaceAtSummoningCircle(); // quit before reaching the crystal

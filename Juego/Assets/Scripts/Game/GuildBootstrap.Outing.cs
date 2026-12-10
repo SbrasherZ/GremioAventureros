@@ -1071,7 +1071,7 @@ public partial class GuildBootstrap
             var npc = Array.Find(allNpcs, n => n && n.Data == member);
             if (!npc) continue;
             float side = slot == 0 ? -1.2f : 1.2f;
-            Vector3 spot = new Vector3(side, 1f, GateDoorwayCentre.z + GateReturnOffsetZ - 0.4f);
+            Vector3 spot = new Vector3(side, 1f, GateDoorwayCentre.z + GateReturnOffset() - 0.4f);
             npc.ReturnToGuildFromGate(spot);
             slot++;
         }

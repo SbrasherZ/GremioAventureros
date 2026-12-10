@@ -805,6 +805,24 @@ public partial class GuildBootstrap
         }
     }
 
+    // The Sky key after day fraction f, and how far (smoothed) f lies from the key before it.
+    static int SkyKey(float f, out float t)
+    {
+        int i = 1;
+        while (i < Sky.Length - 1 && f > Sky[i].at) i++;
+        t = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(Sky[i - 1].at, Sky[i].at, f));
+        return i;
+    }
+
+    float SunElevation(int i, float t)
+    {
+        float seasonElev = guild.Season == Season.Winter ? WinterSunElevScale
+            : guild.Season == Season.Summer ? SummerSunElevScale : 1f;
+        return Mathf.Lerp(Sky[i - 1].elevation, Sky[i].elevation, t) * seasonElev;
+    }
+
+    float SunElevationNow() => SunElevation(SkyKey((float)guild.DayFraction, out float t), t);
+
     void UpdateLight()
     {
         if (!skyTaken)
@@ -825,14 +843,9 @@ public partial class GuildBootstrap
         }
 
         float f = (float)guild.DayFraction;
-        int i = 1;
-        while (i < Sky.Length - 1 && f > Sky[i].at) i++;
+        int i = SkyKey(f, out float t);
         var (a, b) = (Sky[i - 1], Sky[i]);
-        float t = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(a.at, b.at, f));
-
-        float seasonElev = guild.Season == Season.Winter ? WinterSunElevScale
-            : guild.Season == Season.Summer ? SummerSunElevScale : 1f;
-        float sunElevation = Mathf.Lerp(a.elevation, b.elevation, t) * seasonElev;
+        float sunElevation = SunElevation(i, t);
         Quaternion sunRot = Quaternion.Euler(sunElevation, sunYaw, 0);
         Vector3 sunDir = -(sunRot * Vector3.forward);
 
