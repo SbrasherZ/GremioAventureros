@@ -273,7 +273,7 @@ def sheet(C, skin, layer, hm, S):
     g = {n: skin.groups.index(n) for n in ("Hips", "LeftUpperLeg", "RightUpperLeg")}
     zh = C.B["UpperLeg"][2]
     ramp = bf.smoothstep(HIP_RAMP[0], HIP_RAMP[1], zh - V[:, 2])
-    share = lerp(FOLLOW[0], FOLLOW[1], (1 - np.cos(T_)) / 2) * ramp
+    share = (S["follow"](T_) if "follow" in S else lerp(FOLLOW[0], FOLLOW[1], (1 - np.cos(T_)) / 2)) * ramp     # follow: thigh share by angle
     if S.get("closed", True):   # no column follows two thighs: the centres hang from the hips (book 19)
         share = share * bf.smoothstep(0.0, CENTRE, np.minimum(np.abs(T_), math.pi - np.abs(T_)))
 
@@ -759,7 +759,8 @@ def shoulder(C, skin, NP, S):
         e = S["ease"] + S["step"] * k
         # only the cap reaches the neck side, and lies down there: the stack's walls stood 3 cm high, a block of trim
         Ls.append(layer(skin, C, cut_lame(C, dict(S, len=ln, r=S["r"] + 0.008 if ln == S["lens"][-1] else 0.024)), e, NP, mats=(0 if k % 2 == 0 else 3, 1), sharp=True,
-                        extra=lambda G, e=e: -(e - 0.0062) * (1 - bf.smoothstep(cx - 0.035, cx + 0.030, np.abs(G[:, 0])))))
+                        extra=lambda G, e=e: -(e - 0.0062) * (1 - bf.smoothstep(cx - 0.035, cx + 0.030, np.abs(G[:, 0])))
+                        + S.get("flare", 0.0) * bf.smoothstep(cx, cx + S["lens"][0], np.abs(G[:, 0]))))      # flare: m the hem stands off (a bell)
     D = Deco(Ls[-1])
     c = C.B["UpperArm"]
     for run, _ in D.ring((S["side"] * (c[0] + 0.012), c[1], c[2] + 0.2), (0, 1, 0), -0.16, 0.16, S["studs"], front=(0, 0, -1)):

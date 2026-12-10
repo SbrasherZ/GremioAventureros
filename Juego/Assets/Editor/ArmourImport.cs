@@ -16,7 +16,7 @@ sealed class ArmourImport : AssetPostprocessor
     const string PrintShaderPath = "Assets/Resources/Armaduras/TelaEstampada.shader"; // two-sided cloth with a thread print
     const string LitShaderName = "Universal Render Pipeline/Lit";
 
-    const uint ImporterVersion = 30; // bump when the settings below change so armour assets reimport
+    const uint ImporterVersion = 31; // bump when the settings below change so armour assets reimport
     const float FullMetallic = 1f; // multiplier over _MetallicGlossMap RGB (metallic channel)
     const float FullSmoothness = 1f; // multiplier over _MetallicGlossMap A (smoothness channel)
     const float MetallicAlphaChannel = 0f; // URP Lit smoothness source: 0 = Metallic Alpha, 1 = Albedo Alpha
@@ -176,6 +176,9 @@ sealed class ArmourImport : AssetPostprocessor
         new MaterialSpec("guerrero_piel_base",     1.0f, 0.8f, twoSided: true),
         new MaterialSpec("guerrero_pelo",          1.0f, 0.8f, twoSided: true, alphaClip: 0.4f),
         new MaterialSpec("guerrero_acero_oscuro",  2.0f, 1.2f, mapsKey: "placas_acero"),
+        // his mail set (malla_oso_m.py): the gambeson's quilted linen and the surcoat's ochre border, tinted in HeavyArmour.WarriorMaterial
+        new MaterialSpec("guerrero_acolchado",     5.0f, 2.2f, twoSided: true, mapsKey: "luchador_lino"),
+        new MaterialSpec("guerrero_lana_ribete",   3.0f, 2.0f, twoSided: true, mapsKey: "placas_tela"),
         new MaterialSpec("guerrero_lana",          3.0f, 2.0f, twoSided: true, mapsKey: "placas_tela"),
         // the woman's Common mage set (maga_comun.py): grey maps tinted in HeavyArmour.MageMaterial; longer prefix first
         new MaterialSpec("maga_comun_lino",     4.5f, 2.2f, twoSided: true, mapsKey: "luchador_lino"),

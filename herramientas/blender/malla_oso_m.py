@@ -48,6 +48,9 @@ LEATHER, TRIM, METAL, LEATHER2, PADDED, WOOL, MAIL, BORDER = range(8)
 TONE = ((0.215, 0.140, 0.092), (0.120, 0.088, 0.066))       # hers (guerrero_oso.TONE[0]) and a darker one for boots and straps
 WOOL_COL, BORDER_COL, PADDED_COL = (0.12, 0.20, 0.32), (0.62, 0.55, 0.40), (0.20, 0.21, 0.17)   # her blue wool, ochre border, olive-grey linen (oatmeal 0.60 and tan 0.38 read as bare legs)
 MAIL_COL = (0.52, 0.53, 0.56)     # (fl.MAIL_MAT 0.24 read as black leather on the man's sleeves)
+RINGS = dict(n=6, px=2048, tilt=0.25, rep=10.0, nor=1.7, hole=0.05, lit=(0.30, 0.70), smooth=(0.18, 0.55))   # rings a tile, tile px, wire tilt;
+# 8 rings a tile at rep 15 (8 mm) and glossy wire read as smooth grey metal from afar (reviewer 2026-12-09): 6 a tile at rep 10
+# (17 mm, game-readable), black holes, wire smoothness kept low so the rings scatter light instead of one sheen
 
 # ------------------------------------------------------------------ his cut: heights in bust heights over the crotch (cl.Ctx.torso)
 SHIRT_LOW = 0.95            # the gambeson's body starts here (under the hauberk; only the collar and sleeves show)
@@ -57,32 +60,49 @@ MAIL_COLLAR = 0.006         # m over the neck's base: the hauberk's neck (under 
 MAIL_SLEEVE_EASE = 0.0082   # over the quilted sleeves' creases (4.2 mm deep)
 SLEEVES = (0.80, 0.80)      # gambeson sleeves end (forearm share), under the gloves
 SURCOAT = dict(v=(1.24, 1.42, 0.060), nape=0.070, arm=0.22, ease=0.0160, border=0.009)
-COIF = dict(front=1.06, back=1.12, out=0.30, x=0.40, ease=0.0190, roll=0.016, roll_w=0.032, edge=0.007, fold=0.0016, pitch=0.022)
+COIF = dict(front=1.10, back=1.13, rise=0.30, aw=0.19, x=0.40, ease=0.0225, roll=0.016, roll_w=0.032, edge=0.007, fold=0.0016, pitch=0.022,
+            top_fade=0.012)    # a round mantle: the hem rises as (|x| / aw)^2 to the shoulder (out 0.30 over 0.10 m read as a V bib);
+                               # the roll's folds fade out top_fade m under the neck edge (they toothed it)
 OVER_BELT = 0.003           # m: hauberk and surcoat hems stop this far over the belt's top edge
-PAULDRON = dict(r=0.040, drop=0.034, lens=(0.165, 0.130, 0.095, 0.060), zig=(5, 0.008, "pluma"), ease=0.025, step=0.0045, rachis=False, studs=3)
-PAULDRON_PAIR = dict(PAULDRON, lens=(0.145, 0.105, 0.065))
+PAULDRON = dict(r=0.075, drop=0.018, lens=(0.190, 0.150, 0.110, 0.070), zig=(5, 0.008, "pluma"), ease=0.025, step=0.0042, rachis=False, studs=3,
+                flare=0.016)     # the lames bell out toward their hem: laid flat on the arm they still read as a sleeve
+PAULDRON_PAIR = dict(PAULDRON, lens=(0.175, 0.130, 0.085))
+# a cap over the shoulder, the lames on the arm's top half only: r 0.040-0.052 with drop 0.034-0.046 wrapped the upper arm in bands
+# (read as bracelets / a leather sleeve, reviewer 2026-12-09 twice)
 TROUSERS = dict(top=0.160, in_=-0.62, out=-0.62)
 EASE_TROUSERS = 0.0050
-QUILT = (14, 0.0032)        # padded trousers: channels round the leg, depth (m) (1.6 mm read as tights)
+QUILT = (12, 0.0050)        # padded trousers: channels round the leg, depth (m) (1.6 and 3.2 mm read as tights)
 WAIST_TUCK, HIP_ROOM = hm_.WAIST_TUCK, hm_.HIP_ROOM
 SKIRT_TOP_DROP = 0.3        # the skirts start this share of the belt's width under its top (inside the belt)
 MAIL_SKIRT = dict(hem=0.300, ease=(0.0050, 0.011), flare=0.04,   # 0.205 read as a grey miniskirt without the surcoat
                   folds=(7.0, 0.006), mats=(MAIL, MAIL), band=(0, 0))
-SURCOAT_SKIRT = {"larga": dict(hem=0.340, ease=(0.0115, 0.024), flare=0.045, folds=(9.0, 0.014), mats=(WOOL, BORDER), band=(2, 1)),   # seated it lies on the lap: 0.40 / 0.09 stood past the knee like a tube; thigh share 0.55 let the thighs through
-                 "corta": dict(hem=0.140, ease=(0.0115, 0.024), flare=0.09, folds=(9.0, 0.012), mats=(WOOL, BORDER), band=(2, 1))}
-SLIT = (0.04, 0.13)         # rad: overlap of the two halves at the belt, opening of the slit at the hem (front and back)
+SURCOAT_SKIRT = {"larga": dict(hem=0.340, ease=(0.0115, 0.024), flare=0.045, folds=(9.0, 0.014), mats=(WOOL, BORDER), band=(2, 0)),   # seated it lies on the lap: 0.40 / 0.09 stood past the knee like a tube; thigh share 0.55 let the thighs through
+                 "corta": dict(hem=0.140, ease=(0.0115, 0.024), flare=0.09, folds=(9.0, 0.012), mats=(WOOL, BORDER), band=(2, 0))}
+# (band columns on the slit's edges read as cardboard flaps at the step, reviewer 2026-12-09: the hem keeps its border)
+FOLLOW_SIDE = 0.45          # thigh share taken off the skirts' sides (sin^2 of the angle): seated, the sides hang down beside the thigh
+                            # instead of wrapping it in a horizontal tube (front 0.9, back 0.8 as cj.FOLLOW)
+SLIT = dict(front=(0.04, 0.30), back=(0.04, 0.13), start=0.22)    # rad: overlap at the belt, half opening at the hem; the slit opens from
+# `start` of the skirt's drop (~ the crotch) down: the riding slit of a surcoat. 0.13 in front read as one board over the lap seated
 OVER_HALF = 0.0030          # m: the right half lies over the left one where they overlap
 BOOT_TOP = 0.52             # her heights, carried by leg_z
 STRAPPED = dict(top=0.36, tab=0.045, straps=(0.25, 0.14), cuff=0.05)
 BOOT_MATS = (LEATHER2, LEATHER)
 EASE_BOOT = 0.0090
 EASE_GLOVE = 0.0076         # over the quilted sleeve's wrist creases (the halcon's bracer number)
-TRIS = dict(chest=30000, arms=8000, legs=24000, feet=9000)
+TRIS = dict(chest=30000, arms=9000, legs=24000, feet=9000)
+SIDELESS = dict(w=0.100, h=(0.45, 1.00), a=0.085)          # m half width of the flank opening at the armhole, bust heights where it closes/opens, |x| it starts
+BALDRIC = dict(c=0.70, tilt=0.70, w=0.040, buckle=0.30)    # bust heights of the centre, rad from level, m wide, run share of the buckle
+CROSS = dict(c=0.78, up=0.85, side=0.62, w=0.040)         # the surcoat's cross (border wool): centre, vertical and side arcs (rad)
+MAIL_BACK = dict(s0=0.86, over=-0.002)                      # mail on the back of the leather glove: from s0 of the forearm, m over the hand bone
 
 CHESTS = {"sv_almofar": dict(surcoat=True, coif=True, pauldron=None, sleeve=0.40),
           "sv_hombrera": dict(surcoat=True, coif=False, pauldron="der", sleeve=-0.05),
           "cota_almofar": dict(surcoat=False, coif=True, pauldron="dos", sleeve=0.40),
-          "sv_dos": dict(surcoat=True, coif=False, pauldron="dos", sleeve=0.40)}
+          "sv_dos": dict(surcoat=True, coif=False, pauldron="dos", sleeve=0.40),
+          "sv_tahali": dict(surcoat=True, coif=False, pauldron="izq", sleeve=0.40, baldric=True),
+          "sv_cruz": dict(surcoat=True, coif=False, pauldron="der", sleeve=0.40, cross=True),
+          "cota_tahali": dict(surcoat=False, coif=False, pauldron="dos", sleeve=-0.05, baldric=True),
+          "sv_abierta": dict(surcoat=True, coif=True, pauldron="dos", sleeve=-0.05, sideless=True)}
 LEGS = {"calzas_larga": dict(mail=True, surcoat="larga", pouch=True), "acolchado_corta": dict(mail=False, surcoat="corta", pouch=False),
         "calzas_sola": dict(mail=True, surcoat=None, pouch=False), "calzas_corta": dict(mail=True, surcoat="corta", pouch=True),
         "acolchado_sola": dict(mail=False, surcoat=None, pouch=True), "acolchado_larga": dict(mail=False, surcoat="larga", pouch=False)}
@@ -90,10 +110,12 @@ ARMS = ("cuero", "malla")
 FEET = ("alta", "corta")
 LOOKS = (("sv_almofar", "cuero", "calzas_larga", "alta"), ("sv_hombrera", "malla", "acolchado_corta", "corta"),
          ("cota_almofar", "cuero", "calzas_sola", "alta"), ("sv_dos", "malla", "calzas_larga", "corta"),
-         ("sv_hombrera", "cuero", "calzas_corta", "alta"), ("cota_almofar", "malla", "acolchado_sola", "corta"),
-         ("sv_almofar", "malla", "acolchado_corta", "alta"), ("sv_dos", "cuero", "acolchado_larga", "corta"))
+         ("sv_cruz", "cuero", "calzas_corta", "alta"), ("cota_tahali", "malla", "acolchado_sola", "corta"),
+         ("sv_tahali", "malla", "calzas_larga", "corta"), ("sv_abierta", "cuero", "acolchado_larga", "corta"))    # every seed its own chest (pairs read alike)
 LABELS_ES = dict(sv_almofar="sobreveste, almófar", sv_hombrera="sobreveste, hombrera", cota_almofar="cota sola, almófar, 2 hombreras",
-                 sv_dos="sobreveste, 2 hombreras", cuero="guantes de cuero", malla="guantes de malla",
+                 sv_dos="sobreveste, 2 hombreras", sv_tahali="sobreveste, tahalí, hombrera izq.", sv_cruz="sobreveste con cruz, hombrera der.",
+                 cota_tahali="cota sola, tahalí, 2 hombreras", sv_abierta="sobreveste abierta, almófar, 2 hombreras",
+                 cuero="guantes de cuero", malla="guantes de cuero con malla",
                  calzas_larga="calzas de malla, larga", acolchado_corta="acolchado, corta", calzas_sola="calzas de malla",
                  calzas_corta="calzas de malla, corta", acolchado_sola="acolchado", acolchado_larga="acolchado, larga",
                  alta="bota alta", corta="bota corta")
@@ -123,20 +145,63 @@ def mats(_name=None):
     L = dict(adornos.LEATHER, **dict(cl.GRAIN, grain=5.5, nor=1.9, rough=(0.58, 0.95)))       # hers
     wool = dict(at.DECOR_BORDE, emit=0.0, src="poly_wool_herringbone", rep=3.0, nor=2.0, mix=0.8, grain=4.0, rough=(0.7, 1.0))
     iron = go.iron_maps("oso_hierro", go.IRON, (0.36, 0.70), 8)
-    keep = fl.MAIL_MAT
-    fl.MAIL_MAT = dict(keep, col=MAIL_COL)      # her ring map (2K, 8 rings a tile) baked in his lighter grey
-    try:
-        ring = go.mail_maps("malla_oso_m_anillos")
-    finally:
-        fl.MAIL_MAT = keep
+    ring = ring_maps("malla_oso_m_anillos6")
     return [pp.pbr_mat("guerrero_cuero", dict(L, col=TONE[0])),
             pp.pbr_mat("guerrero_cuero_ribete", dict(L, col=tuple(c * 0.5 for c in TONE[0]), nor=1.4, mix=0.5)),
             pp.pbr_mat("guerrero_hierro", dict(pp.SOFT["acero"], col=go.IRON, maps=iron, rep=1 / go.IRON_TILE, nor=0.45)),
             pp.pbr_mat("guerrero_cuero2", dict(L, col=TONE[1])),
             pp.pbr_mat("guerrero_acolchado", dict(at.DECOR_BORDE, col=PADDED_COL, emit=0.0, **cj.LINEN), sheen=0.3),
             pp.pbr_mat("guerrero_lana", dict(wool, col=WOOL_COL), sheen=0.3),
-            pp.pbr_mat("guerrero_malla", dict(fl.MAIL_MAT, col=MAIL_COL, maps=ring, rep=15.0, nor=1.0, emit=0.0)),
+            pp.pbr_mat("guerrero_malla", dict(fl.MAIL_MAT, col=MAIL_COL, maps=ring, rep=RINGS["rep"], nor=RINGS["nor"], emit=0.0)),
             pp.pbr_mat("guerrero_lana_ribete", dict(wool, col=BORDER_COL), sheen=0.3)]
+
+
+def ring_maps(name):
+    """fl.mail_maps' 4-in-1 rings (torus height field per ring) with RINGS' contrast, cached in pp.MAPS under name."""
+    import armadura_peto_placas as pp
+    out = {q: os.path.join(pp.MAPS, "%s_%s.png" % (name, q)) for q in ("base", "ms", "nor")}
+    if all(os.path.exists(x) for x in out.values()):
+        return out
+    R_ = RINGS
+    nr, n, tilt = R_["n"], R_["px"], R_["tilt"]
+    px = n / nr
+    R, wr = 0.47 * px, 0.12 * px
+    y, x = np.mgrid[0:n, 0:n] + 0.5
+    h = np.zeros((n, n))
+    for j in range(2 * nr):
+        cy, sg = (j + 0.5) * px / 2, 1 if j % 2 else -1
+        for i in range(nr):
+            cx = (i + 0.5 + 0.5 * (j % 2)) * px
+            dx = (x - cx + n / 2) % n - n / 2
+            dy = (y - cy + n / 2) % n - n / 2
+            t = wr * wr - (np.hypot(dx, dy) - R) ** 2
+            h = np.maximum(h, np.where(t > 0, np.sqrt(np.maximum(t, 0)) + tilt * wr * (1 + sg * dx / R), 0.0))
+    k = h / h.max()
+    os.makedirs(pp.MAPS, exist_ok=True)
+    lo, hi = R_["lit"]
+    lit = np.where(k > 0, lo + (hi - lo) * k ** 0.7, R_["hole"])[..., None]
+    pp._save(np.dstack([np.array(MAIL_COL) * lit / hi, np.ones((n, n))]), (n, n), out["base"], True)
+    s0, s1 = R_["smooth"]
+    pp._save(np.dstack([np.where(k > 0, 1.0, 0.0)] * 3 + [np.where(k > 0, s0 + (s1 - s0) * k, 0.02)]), (n, n), out["ms"], False)
+    gx = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) / 2
+    gy = (np.roll(h, -1, 0) - np.roll(h, 1, 0)) / 2
+    nv = np.dstack([-gx, -gy, np.ones((n, n))])
+    nv /= np.linalg.norm(nv, axis=2, keepdims=True)
+    pp._save(np.dstack([0.5 * nv + 0.5, np.ones((n, n))]), (n, n), out["nor"], False)
+    return out
+
+
+def cut_mantle(C, S):
+    """The coif lowered: a round mantle from the neck's roll to a hem that dips in front and rises to the shoulder (no V)."""
+    import cuero_ligero as cl
+
+    def d(P, w):
+        a, h, bt = C.torso(P)
+        nH = C.M["nipH"]
+        lo = cl.lerp(S["front"], S["back"], bt) + S["rise"] * np.clip(a / S["aw"], 0, 1) ** 2
+        dd = np.minimum((h - lo) * nH, (S["top"] - h) * nH)
+        return cl.no_limbs(np.minimum(dd, S["x"] - a), w, 0.25)
+    return d
 
 
 # ------------------------------------------------------------------ builders
@@ -163,23 +228,51 @@ def chest(ctx, cfg, keys):
     layers, decos = [gamb, sleeves, mail, msl], []
     if cfg["surcoat"]:
         S = SURCOAT
-        sc = cj.layer(skin, C, cl.cut_vest(C, dict(v=S["v"], nape=S["nape"], bot=bot, arm=S["arm"])), S["ease"], NP, torso=True,
-                      split=False, trim=0, mats=(WOOL, WOOL))
+        cut = cl.cut_vest(C, dict(v=S["v"], nape=S["nape"], bot=bot, arm=S["arm"]))
+        if cfg.get("sideless"):     # the sideless surcoat: the flanks open from the armhole down to the waist, the mail shows
+            O, vest = SIDELESS, cut
+
+            def cut(P, w, vest=vest, O=O):
+                a, h, _ = C.torso(P)
+                f = -P[:, 1] - C.M["hipf"]
+                wo = O["w"] * bf.smoothstep(O["h"][0], O["h"][1], h)
+                return np.minimum(vest(P, w), np.maximum(np.abs(f) - wo, O["a"] - a))
+        sc = cj.layer(skin, C, cut, S["ease"], NP, torso=True, split=False, trim=0, mats=(WOOL, WOOL))
         layers.append(sc)
         decos.append(cj.edging(sc, S["border"], BORDER))
+    yc, sc = -C.M["hipf"], layers[-1] if cfg["surcoat"] else mail       # the baldric and the cross lie on the outer cloth
+    if cfg.get("baldric"):      # a leather baldric from the right breast down to the left hip, its buckle on the chest
+        B = BALDRIC
+        D = cl.Deco(sc)
+        ax = (math.sin(B["tilt"]), 0.0, math.cos(B["tilt"]))
+        runs = [r for r in D.ring((0.0, yc, C.z(B["c"])), ax, n=120) if len(r[0]) > 3]
+        for run, closed in runs:
+            D.strap(run, closed, B["w"], LEATHER2, t=cj.BELT_T)
+        run = max(runs, key=lambda r: len(r[0]))[0]
+        D.buckle(run[int(B["buckle"] * (len(run) - 1))], 0.034, B["w"] + 0.004, METAL, z=cj.BELT_T - 0.0006)
+        decos.append(D)
+    if cfg.get("cross"):        # a cross of the border wool on the breast: the set's badge
+        X = CROSS
+        D = cl.Deco(sc)
+        c = (0.0, yc, C.z(X["c"]))
+        for run, closed in D.ring(c, (1, 0, 0), -X["up"], X["up"] * 0.8, 40):
+            D.strap(run, closed, X["w"], BORDER, t=0.0016)
+        for run, closed in D.ring(c, (0, 0, 1), -X["side"], X["side"], 40):
+            D.strap(run, closed, X["w"], BORDER, t=0.0024)     # (over the upright where they cross: no z-fighting)
+        decos.append(D)
     if cfg["coif"]:     # the coif pushed back: a mail cape on the shoulders, its folded hood a roll round the neck
         W = dict(COIF, top=(C.B["Neck"][2] + 0.040 - C.M["crotch"]) / nH)
 
         def roll(G, W=W):
             a, h, bt = C.torso(G)
             z = C.z(W["top"])
+            fade = 1 - bf.smoothstep(z - 2 * W["top_fade"], z - W["top_fade"], G[:, 2])
             return (W["roll"] * np.exp(-((G[:, 2] - (z - W["roll_w"] * 0.6)) / W["roll_w"]) ** 2)
-                    + W["fold"] * np.sin((G[:, 2] - z) / W["pitch"] * 2 * math.pi + 2.2 * np.sin(np.arctan2(G[:, 0], -G[:, 1]) * 2)))
-        Lc = cl.Layer(skin, C.M, cl.cut_cowl(C, W), W["ease"], trim=0, extra=roll, mats=(MAIL, MAIL))
-        Lc.shape(skin.P0, NP)
+                    + fade * W["fold"] * np.sin((G[:, 2] - z) / W["pitch"] * 2 * math.pi + 2.2 * np.sin(np.arctan2(G[:, 0], -G[:, 1]) * 2)))
+        Lc = cj.layer(skin, C, cut_mantle(C, W), W["ease"], NP, trim=0, extra=roll, mats=(MAIL, MAIL))     # Even: the edges run smooth
         layers.append(Lc)
         decos.append(cj.edging(Lc, W["edge"], LEATHER2))     # a leather binding: the mail's edge reads against the mail under it
-    sides = {"der": (-1,), "dos": (1, -1)}.get(cfg["pauldron"], ())
+    sides = {"der": (-1,), "izq": (1,), "dos": (1, -1)}.get(cfg["pauldron"], ())
     for s in sides:
         S = dict(PAULDRON if len(sides) == 1 else PAULDRON_PAIR, side=s,
                  stud=lambda D, run: [D.stud(i, 0.0040, 0.0026, METAL) for i in run])
@@ -205,10 +298,15 @@ def arms(ctx, kind, keys):
         for s in (1, -1):
             cj.knuckles(Dg, C, s)
         decos.append(Dg)
-    else:                   # mail mittens over a leather cuff, a strap at the wrist
-        mt = cj.layer(skin, C, cj.cut_arm(C, dict(side=0, s0=0.66)), EASE_GLOVE, NP, mats=(MAIL, MAIL), sharp=True, trim=0)
-        cuff = cj.layer(skin, C, cj.cut_arm(C, dict(side=0, s0=0.48, s1=0.74)), EASE_GLOVE + 0.0040, NP, mats=(LEATHER, TRIM), sharp=True)
-        layers = [mt, cuff]
+    else:                   # leather gloves with mail sewn on the back of the hand, a leather cuff and a strap at the wrist
+        # (whole mail mittens read as smooth metal, reviewer 2026-12-09)
+        gl = cj.layer(skin, C, cj.cut_arm(C, dict(side=0, s0=0.66)), EASE_GLOVE, NP, mats=(LEATHER, TRIM), sharp=True)
+        H = C.B["Hand"]
+        base = cj.cut_arm(C, dict(side=0, s0=MAIL_BACK["s0"], fingers=False))
+        back = cj.layer(skin, C, lambda P, w: np.minimum(base(P, w), P[:, 2] - H[2] - MAIL_BACK["over"]), EASE_GLOVE + 0.0030, NP,
+                        mats=(MAIL, MAIL), trim=0)
+        cuff = cj.layer(skin, C, cj.cut_arm(C, dict(side=0, s0=0.48, s1=0.74)), EASE_GLOVE + 0.0040, NP, mats=(LEATHER2, TRIM), sharp=True)
+        layers = [gl, back, cuff]
         D = cl.Deco(cuff)
         for s in (1, -1):
             c, ax = cl.limb_point(C, "LowerArm", "Hand", 0.64, s)
@@ -221,16 +319,20 @@ def skirt_half(C, skin, tr, hmap, top, hem_z, S, side, bottom):
     """One half of a skirt slit front and back (left t > 0, right t < 0): overlapping at the belt, opening to the hem."""
     import cuero_juegos as cj
     import banador_f as bf
-    lo, hi = SLIT
+    (f0, f1), (b0, b1) = SLIT["front"], SLIT["back"]
+    low_ = cj.BELT_W * SKIRT_TOP_DROP + 0.003
+    v0 = max(SLIT["start"], (top - low_ - C.M["crotch"]) / max(top - low_ - hem_z, 1e-6))     # a short skirt opens from the crotch, not over it
 
     def span(v):
-        g = -lo + (lo + hi) * bf.smoothstep(0.25, 1.0, v)
-        return (g, math.pi - g) if side > 0 else (-math.pi + g, -g)
+        s = bf.smoothstep(v0, 1.0, v)
+        gf, gb = -f0 + (f0 + f1) * s, -b0 + (b0 + b1) * s
+        return (gf, math.pi - gb) if side > 0 else (-math.pi + gb, -gf)
     more = OVER_HALF if side < 0 else 0.0
     low = cj.BELT_W * SKIRT_TOP_DROP + 0.003
     return cj.sheet(C, skin, tr, hmap, dict(bottom=bottom, span=span, top=top - low, drop0=low, hem=lambda t: hem_z,
                                             nu=41, nv=22, ease=(S["ease"][0] + more, S["ease"][1] + more), flare=S["flare"],
-                                            folds=S["folds"], mats=S["mats"], band=S["band"], closed=False))
+                                            folds=S["folds"], mats=S["mats"], band=S["band"], closed=False,
+                                            follow=lambda T: cj.lerp(cj.FOLLOW[0], cj.FOLLOW[1], (1 - np.cos(T)) / 2) - FOLLOW_SIDE * np.sin(T) ** 2))
 
 
 def legs(ctx, kind, keys):
@@ -272,7 +374,28 @@ def legs(ctx, kind, keys):
         S = SURCOAT_SKIRT[cfg["surcoat"]]
         for side in (1, -1):
             decos.append(skirt_half(C, skin, tr, hmap, top, cz - S["hem"], S, side, bottom))
-    return cj.piece("malla_piernas_m", SSET, ctx.body, ctx.rig, skin, layers, decos, keys)
+    ob = cj.piece("malla_piernas_m", SSET, ctx.body, ctx.rig, skin, layers, decos, keys)
+    n = len(ob.data.vertices)       # the parts for sit_key: cj.piece puts the decorations' vertices last, in order
+    part = np.zeros(n, np.float32)
+    off = n - sum(len(D.v) for D in decos if D.v)
+    for k, D in enumerate([D for D in decos if D.v]):
+        part[off:off + len(D.v)] = 0 if k == 0 else 2 if k <= 2 else 1       # 0 belt, 2 mail skirt, 1 surcoat skirt
+        off += len(D.v)
+    ob.data.attributes.new("parte", "FLOAT", "POINT").data.foreach_set("value", part)
+    ob["_sobreveste"] = bool(cfg["surcoat"])
+    return ob
+
+
+def sit_key(ctx, ob):
+    """Key `Sentada` (Unity drives it seated): the outer skirt laid over the lap by cloth length (taller.sentada.sit_march), the
+    mail skirt under it riding on it. Skinning alone left the long surcoat a board, then a tube round the thigh (reviewer 2026-12-09).
+    After lighten (cj.recover wants every key of the piece on the body too); `parte` from legs()."""
+    from taller import contexto, sentada
+    assert "parte" in ob.data.attributes, "lighten dropped the parts: sit_key needs them"
+    skirt, riders = (1, (2,)) if ob["_sobreveste"] else (2, ())
+    sentada.sit_march(ob, ctx.body, ctx.rig, ctx.skin, skirt, riders, (), pose=contexto.poses("m")["sentada"])
+    ob.data.attributes.remove(ob.data.attributes["parte"])
+    del ob["_sobreveste"]
 
 
 def feet(ctx, kind, keys):
@@ -308,6 +431,8 @@ def build(ctx, slot, kind, keys, light=True):
     nk = hm_.null_key(ctx.body)
     if keys and nk:
         hm_.settle(ob, nk)
+    if slot == "legs":
+        sit_key(ctx, ob)
     ob["rareza"], ob["juego"], ob["material"], ob["peso"], ob["variantes"] = RARITY, SETNAME, "Malla", "Malla", len(LOOKS)
     ob.data.calc_loop_triangles()
     print("FINAL %s: %d triangulos, %d vertices, claves %s" % (ob.name, len(ob.data.loop_triangles), len(ob.data.vertices),
@@ -412,6 +537,8 @@ def quick_seed_tiles(ctx, obs, want):
         wear(ctx, obs, c)
         for nm, rz in PAIR_VIEWS:
             entrega.toma(ctx, os.path.join(TILES, "r%d_%s.png" % (c["k"], nm)), rz, 0.56, 1.22, PAIR_PX, altura=HEIGHT)
+        entrega.toma(ctx, os.path.join(TILES, "r%d_sentada.png" % c["k"]), 35, 0.46, 1.05, PAIR_PX, pose="sentada", altura=HEIGHT)
+        entrega.toma(ctx, os.path.join(TILES, "r%d_cerca.png" % c["k"]), 20, 0.78, 0.36, PAIR_PX, pose="abajo", altura=HEIGHT)
 
 
 def export_piece(objname, outname):

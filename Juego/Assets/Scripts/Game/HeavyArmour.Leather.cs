@@ -247,7 +247,7 @@ public sealed partial class HeavyArmour
     {
         var covers = new List<Vector4>();
         foreach (var piece in civil)
-            if (IsCraneMan(piece) || IsLeatherMan(piece)) continue; // shortcut: his Grulla and Halcon have no covers (her heights do not fit him); add them if skin shows through
+            if (IsCraneMan(piece) || IsLeatherMan(piece) || IsMailMan(piece)) continue; // shortcut: his Grulla, Halcon and Oso have no covers (her heights do not fit him); add them if skin shows through
             else if (IsCraneTop(piece)) covers.AddRange(new[] { CoverJacket, CoverJacketSides });
             else if (IsCraneLegs(piece)) covers.Add(CoverTrousers);
             else if (IsLeatherCommon(piece)) continue; // the Common set's cuts bare skin on purpose (crop tops, shorts): nothing hidden
