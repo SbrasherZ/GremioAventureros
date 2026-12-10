@@ -90,6 +90,8 @@ public sealed class FirstPersonBody : MonoBehaviour
             RestoreStance();
             figure.ReachFor(0, null, Quaternion.identity);
             figure.ReachFor(1, null, Quaternion.identity);
+            figure.FreeThumb(0);
+            figure.FreeThumb(1);
             figure.transform.localPosition = basePosition;
         }
         if (rig) rig.ArmsVisible = !(on && BodyOn && Arms == ArmStyle.Real);
@@ -281,6 +283,10 @@ public sealed class FirstPersonBody : MonoBehaviour
             }
             reachMiss[i] = handRise[i] > 0 ? figure.SnapReach(i, handRise[i]) : 0f;
             if (handRise[i] >= 1f) rig.Hand(i).position = figure.FistWorld(i);
+            // A grimoire: the thumb over its bottom edge onto the cover, from where the book now is.
+            var (book, bookWeapon) = handRise[i] > 0 ? rig.HeldBook(i) : (null, null);
+            if (book) figure.LayThumbOnBook(i, book, bookWeapon, cam.position);
+            else figure.FreeThumb(i);
         }
     }
 

@@ -193,6 +193,92 @@ public partial class AdventurerFigure
         if (drawingBow) SnapReach(1 - bowHand);
     }
 
+    // ---------- A grimoire's thumb (first person) ----------
+    // The four fingers hook under the book's bottom edge (CurlFist); the thumb comes from the palm over that edge and lies flat on
+    // the cover facing the eye, as a book is held from below in one hand. Solved each frame from where the book and the thumb's
+    // own bones are: the last phalanx along the cover with its tip ThumbOnCoverUp above the edge, the first two reaching that
+    // phalanx's joint by two-bone IK, bowed out from the cover so the middle joint goes round the edge. The bones are turned so
+    // the pad (the side CurlFist closes the thumb to) faces the cover. Third person keeps CurlFist's thumb.
+    const float ThumbOnCoverUp = 0.03f; // m up the cover from the bottom edge to the thumb's tip
+    readonly bool[] thumbLaid = new bool[2];
+    readonly Quaternion[][] thumbKept = { new Quaternion[3], new Quaternion[3] };
+    readonly Transform[] thumbJoint = new Transform[3];
+    readonly Vector3[] thumbAlong = new Vector3[3], thumbHinge = new Vector3[3];
+
+    public void LayThumbOnBook(int i, Transform book, AdventurersGuild.Core.Weapon w, Vector3 eye)
+    {
+        if (human == null || human.SkinRenderer == null || book == null || w == null) return;
+        var skin = human.SkinRenderer;
+        var bones = skin.bones;
+        var binds = skin.sharedMesh.bindposes;
+        string side = i == 0 ? "Right" : "Left";
+        // The pad's way at bind, in the mesh's space, as CurlFist closes the thumb: toward the palm and across it.
+        Vector3 palm = skin.transform.InverseTransformDirection(-human.transform.up);
+        Vector3 across = BindAt(skin, side + "LittleProximal") - BindAt(skin, side + "IndexProximal");
+        if (across.sqrMagnitude < 1e-8f) return;
+        Vector3 pad = (palm + across.normalized).normalized;
+        var at = new Vector3[3];
+        var toBone = new Quaternion[3];
+        for (int j = 0; j < 3; j++)
+        {
+            thumbJoint[j] = human.Bone(FingerBones[i, 0, j]);
+            int b = thumbJoint[j] != null ? System.Array.IndexOf(bones, thumbJoint[j]) : -1;
+            if (b < 0 || b >= binds.Length) return; // a thumb of three bones only (not the goblin's)
+            var toMesh = binds[b].inverse;
+            at[j] = toMesh.MultiplyPoint3x4(Vector3.zero);
+            toBone[j] = Quaternion.Inverse(toMesh.rotation);
+        }
+        for (int j = 0; j < 3; j++)
+        {
+            var dir = (j < 2 ? at[j + 1] - at[j] : at[2] - at[1]).normalized;
+            thumbAlong[j] = toBone[j] * dir;                         // the bone's length, in its own axes
+            thumbHinge[j] = toBone[j] * Vector3.Cross(dir, pad);     // the axis it closes about, toward the pad
+        }
+        if (!thumbLaid[i])
+        {
+            for (int j = 0; j < 3; j++) thumbKept[i][j] = thumbJoint[j].localRotation;
+            thumbLaid[i] = true;
+        }
+
+        // The book's bottom edge where the thumb comes over it, on the cover toward the eye (the model: y up the spine, x from
+        // the spine to the fore-edge, the covers at z = +-HeadSize/2; WeaponModel.Grimoire).
+        var root = thumbJoint[0].position;
+        float face = book.InverseTransformPoint(eye).z >= 0f ? 1f : -1f;
+        var local = book.InverseTransformPoint(root);
+        var edge = book.TransformPoint(new Vector3(Mathf.Clamp(local.x, 0f, w.Width), WeaponModel.GripOf(w).Centre.y, face * w.HeadSize * 0.5f));
+        Vector3 up = book.up, outward = book.TransformDirection(0, 0, face).normalized;
+        float first = Vector3.Distance(thumbJoint[0].position, thumbJoint[1].position);
+        float second = Vector3.Distance(thumbJoint[1].position, thumbJoint[2].position);
+        float last = second * PhalanxLength[2] / PhalanxLength[1]; // no bone past the last joint: the tip by the finger's proportions
+        var tip = edge + up * ThumbOnCoverUp + outward * FingerHalf; // the bone runs mid-finger, the pad on the cover
+        var lastJoint = tip - up * last;
+        var (middle, _) = TwoBoneIk.Solve(root, lastJoint, outward, first, second);
+        AimThumb(0, middle - root, outward);
+        AimThumb(1, lastJoint - thumbJoint[1].position, outward);
+        AimThumb(2, up, outward);
+    }
+
+    // One thumb bone along dir, its pad toward the cover (closing about dir x -outward).
+    void AimThumb(int j, Vector3 dir, Vector3 outward)
+    {
+        if (dir.sqrMagnitude < 1e-10f) return;
+        var hinge = Vector3.Cross(dir, -outward);
+        if (hinge.sqrMagnitude < 1e-8f) hinge = Vector3.Cross(dir, Vector3.up);
+        thumbJoint[j].rotation = Quaternion.LookRotation(dir, hinge) * Quaternion.Inverse(Quaternion.LookRotation(thumbAlong[j], thumbHinge[j]));
+    }
+
+    // The thumb back as CurlFist left it (no book in first person any more).
+    public void FreeThumb(int i)
+    {
+        if (!thumbLaid[i] || human == null) return;
+        thumbLaid[i] = false;
+        for (int j = 0; j < 3; j++)
+        {
+            var bone = human.Bone(FingerBones[i, 0, j]);
+            if (bone != null) bone.localRotation = thumbKept[i][j];
+        }
+    }
+
     // Where the eyes are: between the two eye bones, in world space.
     public Vector3 EyePoint()
     {

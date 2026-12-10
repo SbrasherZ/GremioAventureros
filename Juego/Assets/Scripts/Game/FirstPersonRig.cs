@@ -543,6 +543,10 @@ public sealed partial class FirstPersonRig : MonoBehaviour
     // The shield in that hand, if it is one.
     public Transform HeldShield(int hand) => heldWeapon[hand]?.Family == WeaponFamily.Shield ? held[hand] : null;
 
+    // The grimoire in that hand, if it is one and in sight (the body lays its thumb on the cover).
+    public (Transform book, Weapon weapon) HeldBook(int hand) =>
+        heldWeapon[hand]?.Family == WeaponFamily.Grimoire && held[hand] && held[hand].gameObject.activeInHierarchy ? (held[hand], heldWeapon[hand]) : (null, null);
+
     // Whether the hand is on a round handle, which a fist can hold turned any way about it (FirstPersonBody then turns the fist
     // to its forearm); a shield's straps, a crossbow's stock or a book fix how the hand lies. A free hand: as the weapon it helps with.
     public bool RoundGrip(int hand)
