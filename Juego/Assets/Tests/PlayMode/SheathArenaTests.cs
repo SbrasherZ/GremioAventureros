@@ -6,8 +6,9 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.TestTools;
 
-// The weapon put away in play: outside, the first click draws it and does not attack; the draw takes Sheath.DrawSeconds, with no
-// blow or skill until it ends while the player still runs and dashes; U puts it away again; in a town nobody without karma attacks.
+// The weapon put away in play: outside, the first click draws it and the swing follows once it is out (pasada 3, n.º 1); the draw
+// takes Sheath.DrawSeconds, with no blow or skill until it ends while the player still runs and dashes; U puts it away again; in a
+// town nobody without karma attacks.
 public class SheathArenaTests : ArenaFixture
 {
     [UnityTest]
@@ -37,6 +38,17 @@ public class SheathArenaTests : ArenaFixture
         yield return WaitUntil(() => Player.Current == ArenaPlayer.Action.Idle, 2f, "the dash over");
         yield return Click();
         Assert.AreEqual(ArenaPlayer.Action.Swing, Player.Current, "drawn, the click attacks");
+    }
+
+    [UnityTest]
+    public IEnumerator AClickPutAwaySwingsOnceDrawn()
+    {
+        Player.Sheath.PutAway();
+        yield return null;
+        yield return Click();
+        Assert.AreEqual(Sheath.State.Drawing, Player.Sheath.Current, "the click draws");
+        yield return WaitUntil(() => Player.Current == ArenaPlayer.Action.Swing, Sheath.DrawSeconds + 0.5f, "the swing the click asked for");
+        Assert.IsTrue(Player.Sheath.Ready, "and only once the weapon is out");
     }
 
     [UnityTest]

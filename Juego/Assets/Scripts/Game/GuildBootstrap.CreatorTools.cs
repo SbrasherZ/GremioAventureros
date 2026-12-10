@@ -47,7 +47,7 @@ public partial class GuildBootstrap
     static readonly Color CreatorNightBackdrop = new Color(0.03f, 0.04f, 0.09f, 1f);
 
     // Antorcha (warm, low, from one side: CaveTuningGame TorchColor, TorchIntensity 4, TorchRange 11, near CaveDarkAmbient).
-    static readonly Color CreatorTorchColor = new Color(1f, 0.68f, 0.34f);
+    static readonly Color CreatorTorchColor = CaveTuningGame.TorchColor;
     const float CreatorTorchKeyIntensity = 1.15f;
     static readonly Vector3 CreatorTorchKeyEuler = new Vector3(-8f, 125f, 0f);
     const float CreatorTorchPointIntensity = 4.0f;

@@ -24,14 +24,17 @@ public static class CaveTuningGame
     // Darkness, fog, and torches
     public const float CaveFogDensity = 0.06f;        // exponential-squared fog density so distant passages fade to black
     public const float TorchRange = 11f;              // metres of the player's torch light
-    public const float TorchIntensity = 4.0f;         // base point-light intensity of the player's torch
+    // URP point lights fall off with the inverse square, so a light a hand's width from skin burns it flat yellow while one
+    // a metre and more away keeps its tone; every carried light therefore rides over and behind its bearer (FALLOS pasada 3 #5).
+    public const float TorchIntensity = 3.5f;         // base point-light intensity of the player's torch
     public const float CompanionTorchRange = 7f;      // metres of each companion's dimmer torch light
-    public const float CompanionTorchIntensity = 2.2f;// base point-light intensity of a companion's torch
-    public const float TorchHandHeight = 1.22f;       // metres above floor where a carried torch light sits
-    // The player's own torch light rides over the head, a little back: at the hand it sat 10-20 cm from the first-person fists and burnt them yellow (FALLOS 2026-12-07 #10).
-    public const float PlayerTorchHeight = 1.95f;     // metres above floor
+    public const float CompanionTorchIntensity = 1.0f;// base point-light intensity of a companion's torch
+    public const float CompanionTorchHeight = 2.6f;   // metres above floor of a companion's torch light: a metre over its crown
+    public const float CompanionTorchOffsetZ = -0.9f; // local forward offset: behind its back
+    // The player's own torch light rides over the head, well back: at the hand it sat 10-20 cm from the first-person fists and burnt them yellow (FALLOS 2026-12-07 #10).
+    public const float PlayerTorchHeight = 2.35f;     // metres above floor
     public const float PlayerTorchOffsetX = -0.15f;   // local lateral offset (off-hand side)
-    public const float PlayerTorchOffsetZ = -0.15f;   // local forward offset: behind the eyes
+    public const float PlayerTorchOffsetZ = -0.7f;    // local forward offset: behind the eyes, ~1.6 m from the first-person arms
     public const float TorchFlickerAmplitude = 0.10f; // relative intensity swing for the seeded torch flicker
     public const float TorchFlickerSpeed = 7.5f;      // radians per second base flicker frequency
 
@@ -60,8 +63,9 @@ public static class CaveTuningGame
     public static readonly Color WaterColor = new Color(0.05f, 0.13f, 0.19f, 0.78f);
     public static readonly Color TemporaryAmbientColor = new Color(0.62f, 0.60f, 0.58f);
     public static readonly Color CaveDarkAmbient = new Color(0.03f, 0.035f, 0.05f);
+    public static readonly Color CaveTorchOffAmbient = new Color(0.09f, 0.10f, 0.14f); // torch out: a faint cold bounce so walls and bodies still read as silhouettes
     public static readonly Color CaveFogColor = new Color(0.01f, 0.012f, 0.02f);
-    public static readonly Color TorchColor = new Color(1f, 0.68f, 0.34f);
+    public static readonly Color TorchColor = new Color(1f, 0.8f, 0.6f); // ~2700 K: warm, but pale enough that skin and hair keep their own hue
 
     public static readonly Color WallRockTint = new Color(0.46f, 0.43f, 0.40f);
     public static readonly Color CeilingRockTint = new Color(0.38f, 0.36f, 0.34f);

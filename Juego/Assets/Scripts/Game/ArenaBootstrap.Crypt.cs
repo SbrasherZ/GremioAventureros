@@ -493,7 +493,7 @@ public sealed partial class ArenaBootstrap
         RenderSettings.fogMode = FogMode.ExponentialSquared;
         RenderSettings.fogColor = CryptGameTuning.CryptFogColor;
         RenderSettings.fogDensity = CryptGameTuning.CryptFogDensity;
-        RenderSettings.ambientLight = CryptGameTuning.CryptDarkAmbient;
+        RenderSettings.ambientLight = PlayerTorchLit || !playerTorchLight ? CryptGameTuning.CryptDarkAmbient : CryptGameTuning.CryptTorchOffAmbient;
 
         if (Player && Player.View)
         {

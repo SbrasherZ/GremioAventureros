@@ -973,7 +973,8 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         }
         bool abandoned = outingState == OutingState.Abandoned;
         double elapsed = Math.Max(0, Time.unscaledTime - outingStartUnscaled);
-        if (ActiveOuting.Errand != null)
+        // Only a forest or meadow errand is played as one; an errand of another biome (a cave) runs as a plain outing.
+        if (IsForestOuting(ActiveOuting))
         {
             var outcome = abandoned ? null : ForestOutcome;
             var gathered = abandoned ? null : DeliverableGatheredForReturn();
@@ -1055,7 +1056,8 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
             return;
         }
         Kills++;
-        int xp = e.Spec.XpFor(ActiveKingdom);
+        // Once the outing is decided (the Boss fell: defeat, DECISIONES 2026-11-26) the fight still on screen earns nobody experience.
+        int xp = ActiveOuting != null && OutingEnded ? 0 : e.Spec.XpFor(ActiveKingdom);
         WaveXp += xp;
         TotalXp += xp;
         // Guild outings (dungeons and board errands) award kill XP; the practice arena, test crypts and test forest errands do not.
@@ -1064,8 +1066,8 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
             for (int i = 0; i < ActiveOuting.Party.Length && i < outingCompanionExperience.Length; i++)
                 if (ActiveOuting.Party[i] != null && !outingFallen.Contains(ActiveOuting.Party[i]))
                     outingCompanionExperience[i] += xp;
-        Floating(e, $"+{xp} exp", new Color(0.6f, 1f, 0.6f));
-        Note($"{e.Name} derrotado: +{xp} de experiencia");
+        if (xp > 0) Floating(e, $"+{xp} exp", new Color(0.6f, 1f, 0.6f));
+        Note(xp > 0 ? $"{e.Name} derrotado: +{xp} de experiencia" : $"{e.Name} derrotado");
         if (IsGuildOuting && !InForestOuting && !InCrypt && OutingPlan != null)
         {
             var dropRng = new System.Random(unchecked(ActiveOuting.Seed * 7919 + Kills));

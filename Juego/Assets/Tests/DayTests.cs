@@ -184,11 +184,36 @@ namespace AdventurersGuild.Core.Tests
             g.Board.Remove(first[0]); // taken by someone
             dawn = g.Advance(Guild.DaySeconds, rng, Name, kept);
             Assert.AreEqual(first.Count - 2, dawn.Expired, "the rest of day 1's expire at the dawn of day 3");
-            Assert.AreEqual(dawn.Expired * Guild.ExpiredContractReputation, dawn.Reputation);
+            // Changed on purpose (pasada 3, n.º 8): a dawn's expiries cost at most MaxExpiredReputationPerDawn.
+            Assert.Greater(dawn.Expired, Guild.MaxExpiredReputationPerDawn, "enough expire for the cap to matter");
+            Assert.AreEqual(-Guild.MaxExpiredReputationPerDawn, dawn.Reputation);
             Assert.AreEqual(30 + dawn.Reputation, g.Reputation);
             CollectionAssert.Contains(g.Board, kept);
             CollectionAssert.Contains(g.Board, onDemand, "jobs on demand never expire");
             Assert.IsTrue(g.Board.Exists(m => m.PostedDay == 2) && g.Board.Exists(m => m.PostedDay == 3));
+        }
+
+        // Pasada 3, n.º 8: idle days neither balloon the board nor sink the reputation.
+        [Test]
+        public void IdleDaysKeepTheBoardUnderItsCapAndCostLittleReputation()
+        {
+            var g = new Guild { Reputation = 30, Kingdom = KingdomId.Corvenna }; // the kingdom with the most contracts a day
+            var rng = new Random(8);
+            g.Advance(0, rng, Name);
+            int most = 0;
+            for (int day = 0; day < 6; day++)
+            {
+                for (int hour = 0; hour < 24; hour++)
+                {
+                    var dawn = g.Advance(Guild.HourSeconds, rng, Name);
+                    Assert.LessOrEqual(g.OpenContracts, Guild.MaxBoardContracts, "the Crown stops posting on a full board");
+                    most = Math.Max(most, g.OpenContracts);
+                    if (dawn == null) continue;
+                    Assert.GreaterOrEqual(dawn.Reputation, -Guild.MaxExpiredReputationPerDawn);
+                }
+            }
+            Assert.AreEqual(Guild.MaxBoardContracts, most, "a busy kingdom fills the board up to the cap");
+            Assert.GreaterOrEqual(g.Reputation, 30 - 6 * Guild.MaxExpiredReputationPerDawn);
         }
 
         [Test]

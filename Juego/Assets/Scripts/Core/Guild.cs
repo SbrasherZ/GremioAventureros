@@ -653,6 +653,7 @@ namespace AdventurersGuild.Core
             else
             {
                 o.Result = MissionResult.Failure;
+                FailCustomErrand(m); // a personal errand of another biome played as a plain outing: its escrow comes back
                 if (m.IsAscension)
                     foreach (var a in settlementParty)
                         if (a != null) a.AscensionCooldown = AscensionCooldownMissions;

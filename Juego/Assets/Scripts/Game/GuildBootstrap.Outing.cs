@@ -692,7 +692,9 @@ public partial class GuildBootstrap
             return;
         }
 
-        if (ret.Outing.Errand != null || mission.Errand != null)
+        // A cave errand was played as a plain outing (no ErrandOutcome): it settles by won/lost like any contract, not as
+        // an errand that could never be evaluated (it always read «fallido»).
+        if (ret.ErrandOutcome != null || ErrandBoardTuning.IsPlayableErrand(mission))
         {
             ApplyErrandOutingReturn(ret, mission, partyOut, fallen, dead, playerKillExperience, playerLevelBefore);
             return;
@@ -960,7 +962,7 @@ public partial class GuildBootstrap
                     ? Math.Clamp(ret.ErrandDone[i], 0, goal.Count)
                     : 0;
                 if (doneCount >= goal.Count) goalsCompleted++;
-                perGoalLines.Add(ArenaBootstrap.ErrandGoalProgressLine(goal, doneCount));
+                perGoalLines.Add(ArenaBootstrap.ErrandGoalProgressLine(goal, doneCount, errand));
             }
             returnGoalLines.Add($"Objetivos cumplidos: {goalsCompleted}/{errand.Goals.Count}");
             returnGoalLines.AddRange(perGoalLines);

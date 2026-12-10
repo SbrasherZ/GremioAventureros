@@ -168,6 +168,12 @@ public sealed partial class ArenaPlayer : MonoBehaviour
     public bool Aiming { get; private set; }
     public float AimWeight { get; private set; } // 0..1, eased over AimRaiseTime, for the arms
     const float AimRaiseTime = 0.15f;              // s to bring the crossbow from the hip to the eye
+    // Burns, poison and bleed hurt every frame; their number pops once per this many seconds with the sum (pasada 3, n.º 2).
+    const float DotFloaterSeconds = 1f;
+    float dotUnshown, dotUnshownFor;
+    Status dotKind;
+    // A click with the weapon put away draws it and swings the moment it is out (an auto-draw on attack, pasada 3, n.º 1).
+    bool swingWhenDrawn;
     public float ParryFlick => parryReady && Blocking ? Mathf.Clamp01(1 - (Time.time - blockStart) / CombatTuning.ParryWindow) : 0;
     public bool Whiffed { get; private set; }      // the heavy in recovery missed: goblins punish it
     public bool InHeavyRecovery => Current == Action.Heavy && Progress > CombatTuning.HeavyHitAt;
@@ -713,7 +719,16 @@ public sealed partial class ArenaPlayer : MonoBehaviour
 
         // Statuses: burns and poison hurt; a shock stuns for an instant.
         float dot = Statuses.Tick(dt, HorizontalSpeed > 0.5f || Attacking);
-        if (dot > 0 && Alive) Damage(dot * Sheet.DamageTakenFactor(), null);
+        if (dot > 0 && Alive)
+        {
+            dotKind = Statuses.Has(Status.Bleed) ? Status.Bleed : Statuses.Has(Status.Poison) ? Status.Poison : Status.Burn;
+            Damage(dot * Sheet.DamageTakenFactor(), null, overTime: true);
+        }
+        if (dotUnshown > 0 && ((dotUnshownFor += dt) >= DotFloaterSeconds || !Statuses.Any || !Alive))
+        {
+            arena.DotFloater(dotUnshown, dotKind);
+            dotUnshown = dotUnshownFor = 0;
+        }
         if (Current == Action.Dead) { Settle(dt); return; }
 
         ActionTime += dt;
@@ -743,8 +758,13 @@ public sealed partial class ArenaPlayer : MonoBehaviour
                 {
                     if (!Sheath.Ready)
                     {
-                        // Put away: a click draws it and does not attack. Drawing or sheathing: no blow, no guard.
-                        if (mouse.leftButton.wasPressedThisFrame) Sheath.Draw();
+                        // Put away: a click draws it and the swing follows once it is out (no blow, no guard mid-gesture).
+                        // A bow waits for its own draw (right button); in a town nobody without karma attacks.
+                        if (mouse.leftButton.wasPressedThisFrame)
+                        {
+                            Sheath.Draw();
+                            swingWhenDrawn = Sheath.Current == Sheath.State.Drawing && Sheath.MayAttack(InTown, Karma) && !Loadout.Draws;
+                        }
                         held = false;
                         if (Blocking && riposteLeft <= 0) Blocking = false;
                     }
@@ -762,7 +782,8 @@ public sealed partial class ArenaPlayer : MonoBehaviour
                     }
                     else
                     {
-                        Attack(mouse, now);
+                        if (swingWhenDrawn && Current == Action.Idle && !Blocking) StartSwing(0, now);
+                        else Attack(mouse, now);
                         Guard(mouse);
                     }
                     if (keyboard.uKey.wasPressedThisFrame && Current == Action.Idle && !Blocking && Cast == null && Loadout.MainProfile.Family != WeaponFamily.Gauntlets) Sheath.Toggle();
@@ -794,6 +815,7 @@ public sealed partial class ArenaPlayer : MonoBehaviour
             Sprinting = false;
             Sneaking = wantSneak && Current != Action.Dodge;
         }
+        if (Sheath.Current != Sheath.State.Drawing) swingWhenDrawn = false; // spent, or dropped (stunned, dashing, put away)
         TickSheath(dt);
         Advance(dt, now, mouse);
         View.fieldOfView = Mathf.MoveTowards(View.fieldOfView, (Current == Action.Charge && Loadout.Draws) || Aiming ? DrawFov : Fov, FovEase * dt);
@@ -2269,7 +2291,7 @@ public sealed partial class ArenaPlayer : MonoBehaviour
 
     public void StruckForTest(ArenaEnemy from, float amount) => Damage(amount, from);
 
-    void Damage(float amount, ArenaEnemy from)
+    void Damage(float amount, ArenaEnemy from, bool overTime = false)
     {
         if (arena.Spectate && arena.ActiveOuting != null) return;
         if (Barrier.Active)
@@ -2282,7 +2304,8 @@ public sealed partial class ArenaPlayer : MonoBehaviour
         if (!GodMode) Health = Mathf.Max(0, Health - amount);
         shake = Mathf.Max(shake, Mathf.Clamp(amount / 25f, 0.15f, 0.6f));
         if (from) { Rig.Jolt(0.04f); arena.Fx.Hurt(); arena.DropDragged(); arena.OnPlayerStruck(); } // a blow breaks the grip; poison and burns do not
-        arena.Hurt(amount);
+        arena.Hurt(amount, showNumber: !overTime);
+        if (overTime) dotUnshown += amount;
         float heal = Alive ? Passives.SecondWind(Health, MaxHealth, Time.timeAsDouble) : 0; // never lifts the dead
         if (heal > 0)
         {

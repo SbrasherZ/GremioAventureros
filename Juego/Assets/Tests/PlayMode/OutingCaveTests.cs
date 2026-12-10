@@ -813,8 +813,11 @@ public class OutingCaveTests
         yield return Press(Key.T);
         Assert.IsFalse(Arena.PlayerTorchLit, "T turns torch off");
         Assert.IsFalse(Arena.PlayerTorchLight.enabled);
+        yield return null;
+        Assert.AreEqual(CaveTuningGame.CaveTorchOffAmbient, RenderSettings.ambientLight, "torch out keeps a faint ambient so silhouettes read");
 
         yield return Press(Key.T);
+        yield return null;
         Assert.IsTrue(Arena.PlayerTorchLit, "T turns torch back on");
         Assert.IsTrue(Arena.PlayerTorchLight.enabled);
 

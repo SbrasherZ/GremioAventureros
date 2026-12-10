@@ -25,6 +25,7 @@ public static class CryptGameTuning
 
     // Dark ambient, fog, stair daylight, and capped wall brazier lights
     public static readonly Color CryptDarkAmbient = new Color(0.025f, 0.028f, 0.038f);
+    public static readonly Color CryptTorchOffAmbient = new Color(0.085f, 0.09f, 0.12f); // torch out: faint enough to stay dark, enough to read walls and bodies
     public static readonly Color CryptFogColor = new Color(0.010f, 0.012f, 0.018f);
     public const float CryptFogDensity = 0.055f;
 

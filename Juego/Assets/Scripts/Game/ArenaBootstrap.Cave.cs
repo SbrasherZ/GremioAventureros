@@ -205,7 +205,7 @@ public sealed partial class ArenaBootstrap
             if (!ally) continue;
             var torchGo = new GameObject("AntorchaAliado");
             torchGo.transform.SetParent(ally.transform, false);
-            torchGo.transform.localPosition = new Vector3(-0.25f, CaveTuningGame.TorchHandHeight, 0.25f);
+            torchGo.transform.localPosition = new Vector3(0f, CaveTuningGame.CompanionTorchHeight, CaveTuningGame.CompanionTorchOffsetZ);
             var light = torchGo.AddComponent<Light>();
             light.type = LightType.Point;
             light.color = CaveTuningGame.TorchColor;
@@ -483,12 +483,13 @@ public sealed partial class ArenaBootstrap
     }
 
     // Called every frame (whatever else touched the lighting is put back), so each setting is written only when it differs.
-    static void ApplyCaveLighting()
+    void ApplyCaveLighting()
     {
         if (RenderSettings.ambientMode != AmbientMode.Flat) RenderSettings.ambientMode = AmbientMode.Flat;
         bool lit = CaveFullyLitForTest;
         if (RenderSettings.fog == lit) RenderSettings.fog = !lit;
-        var ambient = lit ? CaveTuningGame.TemporaryAmbientColor : CaveTuningGame.CaveDarkAmbient;
+        var ambient = lit ? CaveTuningGame.TemporaryAmbientColor
+            : PlayerTorchLit || !playerTorchLight ? CaveTuningGame.CaveDarkAmbient : CaveTuningGame.CaveTorchOffAmbient;
         if (RenderSettings.ambientLight != ambient) RenderSettings.ambientLight = ambient;
         if (lit) return;
         if (RenderSettings.fogMode != FogMode.ExponentialSquared) RenderSettings.fogMode = FogMode.ExponentialSquared;

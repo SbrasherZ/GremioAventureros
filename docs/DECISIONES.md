@@ -986,3 +986,7 @@ Una línea por decisión, con el motivo. Si algo cambia, se agrega una entrada n
 - **2026-12-09 — El estampado va en zonas elegidas, no en todo el uniforme.** El autor: «el chiste no es que TODO el uniforme tenga esas cosas, es saber ponerlas para que quede bonito, en falda, en capa o en guantes». El torso queda liso; cada semilla elige una o dos zonas (capa, falda, guantes) donde va el motivo. Primero en la Arquera Rara.
 - **2026-12-09 — La tela élfica lleva motivos de naturaleza.** El autor: «si es tela elfica busca cosas referentes a ellos, naturaleza, etc. no logos al azar». La arquera tiene su propia lista de motivos (enredadera, hojas, helecho, flores o ramas), separada de la de la bruja (rombos, enredadera, estrellas).
 - **2026-12-09 — Interfaz en español neutro con «tú».** Los textos de pantalla (avisos, tutorial, menús, HUD) pasan todos a tuteo neutro: dominaba (~276 contra ~95 con voseo) y el público es latinoamericano amplio. Se convirtieron 128 líneas de 24 archivos. El habla de los NPC (`SmallTalk.cs`, `Conversaciones/`, `Reclutamiento/`) sigue mezclada hasta que el autor decida si algunos personajes hablan con voseo como voz propia. Motivo: release pre-beta; la variante figuraba «Abierta».
+
+
+## 2026-12-09: equilibrio contra el lobo se queda
+El autor lo probó: quieto y sin esquivar, un lobo mata al Jefe en unos 15 s; jugando bien igual pega bastante, y un ladrón con daga defendiéndose pierde vida. Está bien así: el ladrón no es de primera línea, ataca por la espalda y depende de una party que tanquee. No se cambian los números.

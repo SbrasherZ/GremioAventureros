@@ -2839,6 +2839,7 @@ public partial class GuildBootstrap : MonoBehaviour
 
     void OnGUI()
     {
+        if (LoadingScreen.Open) return; // no HUD ghosting through the loading screen's fade (pasada 3, n.º 13)
         if (inventoryHost) { DrawInventoryHost(); return; }
         if (showMainMenu || showCreator || showKingdomMenu)
         {
@@ -3394,7 +3395,8 @@ public partial class GuildBootstrap : MonoBehaviour
         float width = Mathf.Min(420f * s, Screen.width * 0.4f);
         float areaHeight = Mathf.Min(Mathf.Max(ToastAreaHeight, 220f * s), Screen.height * 0.45f);
         float bottom = building && buildStripTop > 0f ? buildStripTop : Screen.height; // above the build menu's strip
-        GUILayout.BeginArea(new Rect(10f, bottom - areaHeight - 10f, width, areaHeight));
+        float areaTop = bottom - areaHeight - 10f;
+        GUILayout.BeginArea(new Rect(10f, areaTop, width, areaHeight));
         GUILayout.FlexibleSpace();
         GUILayout.BeginVertical(UiTheme.Window, GUILayout.Width(width));
         GUILayout.Label("[ Sistema ]", UiTheme.WindowTitle);
@@ -3405,6 +3407,7 @@ public partial class GuildBootstrap : MonoBehaviour
         }
         GUI.contentColor = Color.white;
         GUILayout.EndVertical();
+        if (Event.current.type == EventType.Repaint) logToastsTop = areaTop + GUILayoutUtility.GetLastRect().y; // the viewers' chat stacks above it
         GUILayout.EndArea();
     }
 

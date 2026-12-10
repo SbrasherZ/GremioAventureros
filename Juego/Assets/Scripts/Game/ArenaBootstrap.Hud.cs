@@ -45,6 +45,7 @@ public sealed partial class ArenaBootstrap
     static readonly Color PoisonBorderColor = new Color(0.35f, 0.85f, 0.35f);
     static readonly Color SlowBorderColor = new Color(0.85f, 0.72f, 0.30f);
     static readonly Color CurseBorderColor = new Color(0.62f, 0.28f, 0.85f);
+    static readonly Color BurnFloaterColor = new Color(1f, 0.55f, 0.15f); // orange: apart from bleed's red and poison's green
     static readonly Color BuffBorderColor = new Color(0.35f, 0.85f, 1.00f);
 
     readonly List<string> notes = new List<string>();
@@ -73,13 +74,19 @@ public sealed partial class ArenaBootstrap
         bannerUntil = Time.unscaledTime + seconds;
     }
 
-    public void Hurt(float amount)
+    // showNumber false: damage over time, whose summed number DotFloater pops once a second.
+    public void Hurt(float amount, bool showNumber = true)
     {
         CancelCaveMining(requireRelease: true, reason: "Minado interrumpido");
         hurtUntil = Time.unscaledTime + 0.35f;
         hurtStrength = Mathf.Clamp(amount / 20f, 0.25f, 0.6f);
-        floaters.Add((Player.transform.position + Player.Forward * 1.2f + Vector3.up * 0.4f, $"-{amount:0.#}", new Color(1f, 0.35f, 0.3f), Time.unscaledTime));
+        if (showNumber) floaters.Add((PlayerFloaterSpot, $"-{amount:0.#}", new Color(1f, 0.35f, 0.3f), Time.unscaledTime));
     }
+
+    public void DotFloater(float amount, Status kind) =>
+        floaters.Add((PlayerFloaterSpot, $"-{amount:0.#}", kind == Status.Burn ? BurnFloaterColor : StatusBorderColor(kind), Time.unscaledTime));
+
+    Vector3 PlayerFloaterSpot => Player.transform.position + Player.Forward * 1.2f + Vector3.up * 0.4f;
 
     public void Healed(ArenaEnemy target, float amount)
     {
@@ -144,7 +151,7 @@ public sealed partial class ArenaBootstrap
 
     void OnGUI()
     {
-        if (Player == null) return;
+        if (Player == null || LoadingScreen.Open) return; // no HUD ghosting through the loading screen's fade (pasada 3, n.º 13)
         Styles();
         float w = Screen.width, h = Screen.height, s = UiTheme.Scale;
 

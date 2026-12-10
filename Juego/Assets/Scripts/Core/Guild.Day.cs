@@ -184,6 +184,11 @@ namespace AdventurersGuild.Core
         public const int ContractDays = 2;               // a contract stays the day it is posted and the next one
         public readonly GuildNews News = new GuildNews(); // hall talk (Rumours.cs); not saved
         public const int ExpiredContractReputation = -1; // per contract that expires unfinished
+        // A dawn costs at most this much reputation for expiries, however many the Crown left (with ~40 a day a guild of a few
+        // adventurers lost 26-39 a dawn; pasada 3, n.º 8). Provisional: question in borradores/pendientes_del_autor.md.
+        public const int MaxExpiredReputationPerDawn = 2;
+        // The Crown posts no new contract while this many are open on the board (it reached 65 in two idle days).
+        public const int MaxBoardContracts = 40;
         public const int TornContractReputation = ExpiredContractReputation; // per contract torn off the board
         // Absolute rank weights on the public board (F..S); rank S never appears on the public board (it goes to the Boss's office board, not built yet).
         public const int ContractWeightF = 40;
@@ -251,6 +256,7 @@ namespace AdventurersGuild.Core
 
         void PostContract(bool dungeon, bool night, Random rng, Func<Rank, bool, bool, string> name, Dawn dawn, List<Mission> posted)
         {
+            if (OpenContracts >= MaxBoardContracts) return;
             var tier = RollContractRank(dungeon, rng);
             var m = dungeon
                 ? Dungeon(tier, Mission.MinDifficulty + (Mission.MaxDifficulty - Mission.MinDifficulty) * rng.NextDouble(), name(tier, true, night), night)
@@ -275,7 +281,7 @@ namespace AdventurersGuild.Core
             PostWave((int)DayPhase.Morning, rng, name, dawn, posted);
             for (int i = 0; i < NightJobs; i++) PostContract(false, true, rng, name, dawn, posted);
             for (int i = 0; i < NightDungeons; i++) PostContract(true, true, rng, name, dawn, posted);
-            for (int i = 0; i < DailyGatherJobs; i++)
+            for (int i = 0; i < DailyGatherJobs && OpenContracts < MaxBoardContracts; i++)
             {
                 string resourceId = i % 2 == 0 ? WoodId : StoneId;
                 var m = Gathering(Rank.F, resourceId, gatherName?.Invoke(resourceId) ?? resourceId, rng);
@@ -293,7 +299,7 @@ namespace AdventurersGuild.Core
         void ExpireContracts(Dawn dawn, Mission keep)
         {
             dawn.Expired = Board.RemoveAll(m => m != keep && m.PostedDay > 0 && m.PostedDay <= Day - ContractDays);
-            dawn.Reputation = dawn.Expired * ExpiredContractReputation;
+            dawn.Reputation = Math.Max(dawn.Expired * ExpiredContractReputation, -MaxExpiredReputationPerDawn);
             if (dawn.Reputation != 0) Earn(dawn.Reputation);
         }
 

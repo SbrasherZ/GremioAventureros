@@ -1287,7 +1287,9 @@ public sealed partial class ArenaBootstrap
             investigateAccuseOpen = false;
             if (Player) Player.InputEnabled = false;
         }
-        forestGroupFell = groupFell;
+        // The Boss falling fails the errand (DECISIONES 2026-11-26), but what was gathered is lost only if the whole group fell
+        // (ErrandBoardTuning.ComputeSurplus): companions still standing carry it back.
+        forestGroupFell = groupFell && !Array.Exists(Party, p => p && p.Alive);
         ForestOutcome = ForestRun.Evaluate(groupFell, expired: false);
         outingState = ForestOutcome.Result == ErrandResult.Failed ? OutingState.Lost : OutingState.Won;
         if (Player) Player.InputEnabled = false;
@@ -1512,7 +1514,7 @@ public sealed partial class ArenaBootstrap
 
         var goalLines = new List<string>(errand.Goals.Count);
         for (int i = 0; i < errand.Goals.Count; i++)
-            goalLines.Add(ErrandGoalProgressLine(errand.Goals[i], done[i]));
+            goalLines.Add(ErrandGoalProgressLine(errand.Goals[i], done[i], errand));
 
         bool isTest = ActiveOuting == null || ActiveOuting.IsTest;
         string resultLabel = ResultWordTitle(ForestOutcome.Result);
@@ -1626,27 +1628,27 @@ public sealed partial class ArenaBootstrap
         for (int i = 0; i < ForestRun.Errand.Goals.Count; i++)
         {
             var g = ForestRun.Errand.Goals[i];
-            parts.Add($"{GoalLabelSpanish(g)} {done[i]}/{g.Count}");
+            parts.Add($"{GoalLabelSpanish(g, ForestRun.Errand)} {done[i]}/{g.Count}");
         }
         return string.Join(" · ", parts);
     }
 
-    public static string ErrandGoalLabel(ErrandGoal goal) => GoalLabelSpanish(goal);
+    public static string ErrandGoalLabel(ErrandGoal goal, Errand errand = null) => GoalLabelSpanish(goal, errand);
 
-    public static string ErrandGoalProgressLine(ErrandGoal goal, int doneCount)
+    public static string ErrandGoalProgressLine(ErrandGoal goal, int doneCount, Errand errand = null)
     {
-        string label = GoalLabelSpanish(goal);
+        string label = GoalLabelSpanish(goal, errand);
         string sep = goal?.Kind == ErrandGoalKind.Game ? " " : ": ";
         return $"{label}{sep}{doneCount}/{goal?.Count ?? 0}";
     }
 
-    static string GoalLabelSpanish(ErrandGoal goal)
+    static string GoalLabelSpanish(ErrandGoal goal, Errand errand = null)
     {
         if (goal == null) return "";
         switch (goal.Kind)
         {
             case ErrandGoalKind.Clear:
-                return goal.Spot == ErrandSpot.Camp ? "Campamento" : "Patrulla";
+                return goal.Spot == ErrandSpot.Camp ? CampLabel(errand) : "Patrulla";
             case ErrandGoalKind.Herd:
                 return "Ovejas en el corral";
             case ErrandGoalKind.Free:
@@ -1678,6 +1680,21 @@ public sealed partial class ArenaBootstrap
                 return Capitalize(goal.Count == 1 ? obj.One : obj.Many);
             }
         }
+    }
+
+    // What the camp spot is for the species that hold it: a wolf den or a slime pool is no camp (pasada 3, n.º 10).
+    static string CampLabel(Errand errand)
+    {
+        ErrandSpecies? species = null;
+        if (errand?.Enemies != null)
+            foreach (var group in errand.Enemies)
+                if (group != null && group.Spot == ErrandSpot.Camp) { species = group.Species; break; }
+        return species switch
+        {
+            ErrandSpecies.Wolf => "Guarida",
+            ErrandSpecies.Slime => "Foco de slimes",
+            _ => "Campamento",
+        };
     }
 
     static string FormatItemCount(string itemId, int units)

@@ -147,7 +147,10 @@ public partial class GuildBootstrap
         Vector3 c = GateDoorwayCentre;
         float dx = Mathf.Max(0f, Mathf.Abs(p.x - c.x) - GateWidth * 0.5f);
         float dz = p.z - c.z;
-        return dx * dx + dz * dz <= GateInteractRange * GateInteractRange;
+        // Facing the doorway too: back from an outing the Boss stands 3.5 m inside with the gate behind him, and E there
+        // dismissed the summary and swung the unseen gate at once (pasada 3 #12).
+        return dx * dx + dz * dz <= GateInteractRange * GateInteractRange
+            && Facing(new Vector3(Mathf.Clamp(p.x, c.x - GateWidth * 0.5f, c.x + GateWidth * 0.5f), 0f, c.z));
     }
 
     void UpdateGate(Keyboard keyboard)

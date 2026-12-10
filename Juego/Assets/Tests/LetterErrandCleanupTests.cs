@@ -46,6 +46,22 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(0, letter.MissionLink);
         }
 
+        // A personal errand of another biome (a cave) is played in person as a plain outing: losing it refunds the escrow too.
+        [Test]
+        public void ALostOutingOnAPersonalErrandRefundsTheEscrowAndTheLetterGoesBackToAccepted()
+        {
+            var (g, letter, m) = Posted();
+            var a = new Adventurer("Noe", Rank.F);
+            var b = new Adventurer("Ivo", Rank.F);
+            g.Adventurers.Add(a);
+            g.Adventurers.Add(b);
+            var o = g.SettleOuting(new Outing(m, new[] { a, b }, 1), won: false, new Adventurer[0], new System.Random(5), bossInPerson: true);
+            Assert.AreEqual(MissionResult.Failure, o.Result);
+            Assert.AreEqual(Escrow, g.Copper);
+            Assert.AreEqual(0, m.Escrow);
+            Assert.AreEqual(LetterState.Accepted, letter.State);
+        }
+
         [Test]
         public void FulfillingAPostedLetterTakesItsErrandOffTheBoardAndRefundsTheEscrow()
         {

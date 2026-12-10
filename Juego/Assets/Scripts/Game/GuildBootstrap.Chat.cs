@@ -41,7 +41,7 @@ public partial class GuildBootstrap
         "!parcela  —  comprar terreno     !fachada  —  cambiar tu casa";
     bool showCommandGuide;
     GUIStyle twitchFeedTitleStyle, guideTitleStyle, guideTextStyle;
-    const float TwitchFeedToastOffset = 135f;
+    float logToastsTop; // y of the «Sistema» box's top, measured as DrawLogToasts lays it out (Repaint)
     const float TwitchFeedBgAlpha = 0.45f;
     const float TwitchFeedTextAlpha = 0.88f;
     const float ChatPanelBaseWidth = 370f;
@@ -762,8 +762,10 @@ public partial class GuildBootstrap
         float s = UiTheme.Scale;
         float width = Mathf.Min(TwitchFeedWidth * s, Screen.width * 0.42f);
         float height = Mathf.Min(Mathf.Round(TwitchFeedHeight * s), Screen.height * TwitchFeedMaxHeightShare);
-        float bottomOffset = TwitchFeedMargin + (logToasts.Count > 0 ? Mathf.Min(Mathf.Round(TwitchFeedToastOffset * s), Screen.height * 0.35f) : 0f);
-        float y = Mathf.Max(TwitchFeedMargin, Screen.height - height - bottomOffset);
+        // Stacked over the «Sistema» box, never on it: the box grows with its lines (pasada 3, n.º 7).
+        float bottomOffset = TwitchFeedMargin + (logToasts.Count > 0 && logToastsTop > 0f ? Screen.height - logToastsTop : 0f);
+        height = Mathf.Min(height, Screen.height - bottomOffset - TwitchFeedMargin);
+        float y = Screen.height - height - bottomOffset;
 
         // Newest first, as many as fit: a long answer never pushes the title off the panel.
         float room = height - twitchFeedTitleStyle.CalcHeight(new GUIContent(FeedTitle), width) - twitchFeedTitleStyle.margin.vertical;
