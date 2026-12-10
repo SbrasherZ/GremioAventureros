@@ -21,7 +21,7 @@ Una pieza con modelo propio solo tapa su casilla; el resto del cuerpo sigue con 
 | Caballero | placas peto_placas (genérico); malla sin modelo | igual | igual |
 | Pugilista (tela) | usa tunica_maga_m (solo el pecho) | igual | igual |
 | Ladrón (cuero) | cuero_jubon/brazales/pantalon/botas ✔✔✔ (un solo set) | sin modelo | sin modelo |
-| Tirador | arquero_comun_s0..11 ✔✔✔ (sin casco); cuero: como Ladrón | usa tunica_maga_m (pecho); cuero sin modelo | igual |
+| Tirador | arquero_comun_s0..11 ✔✔✔ (sin casco); cuero: como Ladrón | montaraz `arquero_poco_m.py` s0..7 ✔B ✔U ✔J (2026-12-09, sin revisión del autor; sin capucha puesta); cuero como Ladrón | usa el montaraz (atajo) |
 | Hechicero / Brujo | tunica_maga_m s0..7 + sombrero_mago_m ✔✔✔ | igual | igual |
 | Sanador | usa tunica_maga_m | usa tunica_maga_m; `peregrino_m` ✔B ✔U, ✘J | usa tunica_maga_m; `custodia_m` ✔B ✔U, ✘J |
 

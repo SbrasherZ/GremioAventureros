@@ -104,6 +104,15 @@ sealed class ArmourImport : AssetPostprocessor
         new MaterialSpec("cuero_halcon_tela",   5f, 2.0f, twoSided: true),
         new MaterialSpec("cuero_halcon_forro",  5f, 2.0f, twoSided: true),
         new MaterialSpec("cuero_halcon_gema",   2f, 0.2f, glow: new Color(0.05f, 0.60f, 0.55f)),
+        // his Uncommon ranger "del Montaraz" (arquero_poco_m.py): colour baked in each base map; rep and relief as in Blender
+        new MaterialSpec("arquero_poco_cuero2", 3f, 1.9f, twoSided: true),
+        new MaterialSpec("arquero_poco_cuero",  3f, 1.9f, twoSided: true),
+        new MaterialSpec("arquero_poco_ribete", 3f, 1.4f, twoSided: true),
+        new MaterialSpec("arquero_poco_metal",  2f, 1.0f),
+        new MaterialSpec("arquero_poco_lino",   5f, 3.0f, twoSided: true),
+        new MaterialSpec("arquero_poco_jubon",  3f, 2.0f, twoSided: true),
+        new MaterialSpec("arquero_poco_capa",   3f, 2.0f, twoSided: true),
+        new MaterialSpec("arquero_poco_calzas", 3f, 2.0f, twoSided: true),
         new MaterialSpec("cuero_ropa",  3f, 1.0f), // the light leather's cloth bits: before "cuero", its prefix
         new MaterialSpec("cuero",       3f, 0.6f),
         // knee mail of rodilleras_f (femenina_piernas.py MAIL_MAT: rep 8, nor 1): numpy-generated rings, no scan

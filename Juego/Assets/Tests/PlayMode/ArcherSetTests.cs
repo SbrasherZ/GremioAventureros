@@ -270,11 +270,12 @@ public class ArcherSetTests : GuildSceneFixture
             yield return null;
         }
 
-        // A man Marksman in Uncommon Cloth has no male set yet: he keeps tunica_maga.
+        // A man Marksman in Uncommon Cloth wears his own ranger set (arquero_poco_m.py, 2026-12-09), not tunica_maga.
         var manUncommon = Dress(Wearer(Rarity.Uncommon, seed: 0, AdventurerClass.Marksman, Gender.Male, Armour.Cloth));
         yield return null;
         Assert.IsFalse(Any(manUncommon), "man in Uncommon does not wear arquera");
-        Assert.IsTrue(HasTunic(manUncommon), "man in Uncommon still wears tunica_maga");
+        Assert.IsFalse(HasTunic(manUncommon), "man in Uncommon no longer wears tunica_maga");
+        Assert.IsTrue(Worn(manUncommon).Any(n => n.StartsWith(HeavyArmour.ArcherManUncommonPrefix, StringComparison.Ordinal)), "man in Uncommon wears the ranger set");
         Object.Destroy(manUncommon.gameObject);
         yield return null;
 

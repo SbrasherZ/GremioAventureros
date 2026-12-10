@@ -354,6 +354,7 @@ public sealed partial class HeavyArmour : MonoBehaviour
             if (HeelBoots.TryGetValue(instance.name, out var heel)) Heel = heel;
             else if (IsLeatherCommonBoots(instance.name)) Heel = (0f, LeatherCommonSole);
             else if (IsLeatherMan(instance.name) && instance.name.StartsWith(LeatherBoots, StringComparison.Ordinal)) Heel = (0f, LeatherSole); // his falcon boots: cuero_ligero's boots, as hers
+            else if (instance.name.StartsWith(ArcherManUncommonBoots, StringComparison.Ordinal)) Heel = (0f, LeatherSole); // his ranger boots: cuero_ligero's boots too
             else if (instance.name.StartsWith(MailManBoots, StringComparison.Ordinal)) Heel = (0f, MailManSole); // his mail boots: cuero_ligero's boots too
             instance.transform.localPosition = Vector3.zero;
             instance.transform.localRotation = Quaternion.identity;

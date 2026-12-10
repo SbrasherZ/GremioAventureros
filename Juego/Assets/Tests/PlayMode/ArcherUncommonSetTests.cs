@@ -273,7 +273,7 @@ public class ArcherUncommonSetTests : GuildSceneFixture
         var man = Dress(Wearer(Rarity.Uncommon, seed: 0, AdventurerClass.Marksman, Gender.Male, Armour.Cloth));
         yield return null;
         Assert.IsFalse(AnyUncommon(man), "man does not wear arquera_poco");
-        Assert.IsTrue(HasTunic(man), "man keeps tunica_maga");
+        Assert.IsFalse(HasTunic(man), "man wears his ranger set (arquero_poco_m.py), not tunica_maga");
         Object.Destroy(man.gameObject);
         yield return null;
 
