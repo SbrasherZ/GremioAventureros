@@ -1,4 +1,4 @@
-# GuildMaster Respawn: pre-beta 1 para un jugador (Windows)
+# GuildMaster Respawn: versión de prueba pre-alfa para un jugador (Windows)
 
 *Morí y reencarné en otro mundo como el líder de un gremio de aventureros*
 
