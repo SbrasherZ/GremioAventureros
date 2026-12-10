@@ -990,3 +990,7 @@ Una línea por decisión, con el motivo. Si algo cambia, se agrega una entrada n
 
 ## 2026-12-09: equilibrio contra el lobo se queda
 El autor lo probó: quieto y sin esquivar, un lobo mata al Jefe en unos 15 s; jugando bien igual pega bastante, y un ladrón con daga defendiéndose pierde vida. Está bien así: el ladrón no es de primera línea, ataca por la espalda y depende de una party que tanquee. No se cambian los números.
+
+
+## 2026-12-10: cada armadura con versión de mujer y de hombre
+Toda armadura que tenga versión femenina debe tener también la masculina (y al revés). Motivo: si un hombre consigue una armadura de su rango y peso que solo existe en versión de mujer, no va a querer ponérsela, y eso le quita opciones; las mujeres pueden tener más variantes (está bien), pero hay que nivelarlo. Orden de trabajo: mujer primero, luego hombre (más sobrio, mismo material). Pendientes conocidos: versión femenina del montaraz (casi igual, con un toque más de fan service y comodidad); versiones masculinas de los sets que hoy solo tiene ella (ver `docs/borradores/tabla_sets.md`).
