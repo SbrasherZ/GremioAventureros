@@ -483,6 +483,32 @@ public class BrawlerSetTests : GuildSceneFixture
         Time.captureDeltaTime = 0;
     }
 
+    [UnityTest, Timeout(600000)]
+    public IEnumerator CaptureWomanRareCraneSeeds()
+    {
+        Directory.CreateDirectory(RareFolder);
+        Game.Guild.DayTime = Guild.TimeAt(12);
+        Time.captureDeltaTime = 1f / 60f;
+        yield return null;
+        var set = StageSet();
+
+        foreach (int seed in new[] { 0, 1, 3, 4, 5, 7, 11, 22 })
+        {
+            var a = new Adventurer("Ana", Rank.D) { Class = AdventurerClass.Brawler, Gender = Gender.Female };
+            foreach (var slot in Slots) a.Armour[(int)slot] = GearItem.OfArmour(slot, Armour.Cloth, Rarity.Rare, seed);
+            var go = new GameObject($"Rare_s{seed}");
+            go.transform.position = Stage + Vector3.up;
+            var f = AdventurerFigure.Create(go.transform, a);
+            yield return Run(f, 30);
+            Body(f, $"rara_seed_{seed}", -30, folder: RareFolder);
+            Object.Destroy(go);
+            yield return null;
+        }
+
+        foreach (var o in set) Object.Destroy(o);
+        Time.captureDeltaTime = 0;
+    }
+
     static List<Object> StageSet()
     {
         var floor = GameObject.CreatePrimitive(PrimitiveType.Cube);
