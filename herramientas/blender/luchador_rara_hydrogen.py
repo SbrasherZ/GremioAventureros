@@ -2379,12 +2379,37 @@ def export_maps():
                 shutil.copyfile(q, os.path.join(tex, "%s_%s.png" % (m.name, k)))
 
 
+RARE_LOOKS_F = (
+    # (underbust_cord, front_panel, back_panel, thigh_wraps)
+    (True,  "long",  "long",  "both"),  # s0: full Crimson Crane
+    (False, "none",  "long",  "both"),  # s1: back panel only, open front
+    (True,  "short", "short", "none"),  # s2: short mini panels, bare thighs
+    (False, "long",  "none",  "left"),  # s3: front panel only, left thigh wrap
+    (True,  "none",  "none",  "both"),  # s4: sash + brief + both thigh wraps
+    (False, "short", "long",  "both"),  # s5: asymmetric (short front, long back)
+    (True,  "short", "none",  "none"),  # s6: short front panel only, bare thighs
+    (False, "none",  "short", "left"),  # s7: short back panel only, left thigh wrap
+)
+
+
+def _filter_faces_f(me, drop_fn):
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    drop = [f for f in bm.faces if drop_fn(f)]
+    if drop:
+        bmesh.ops.delete(bm, geom=drop, context="FACES")
+        bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+        bm.to_mesh(me)
+    bm.free()
+    me.update()
+
+
 def export():
-    """Export luchador_<pecho|vendas|piernas|sandalias>_rara_f.fbx; legs separate libre > 0 into luchador_piernas_tela_rara_f."""
+    """Export luchador_{pecho,piernas}_rara_s0..7_f.fbx and luchador_{vendas,sandalias}_rara_f.fbx."""
     import shutil
     import gotica_casco as gc
     os.makedirs(lg.GAME, exist_ok=True)
-    for s in SLOTS:
+    for s in ("arms", "feet"):
         bpy.ops.wm.open_mainfile(filepath=KIT)
         src_name = "luchador_rara_%s_f" % NAMES[s]
         name = "luchador_%s_rara_f" % NAMES[s]
@@ -2396,50 +2421,91 @@ def export():
         ob.name = me.name = name
         me.vertices.foreach_set("co", [c for k in me.shape_keys.reference_key.data for c in k.co])
         me.update()
-        if s == "legs":
-            brief_idx = next((i for i, m in enumerate(me.materials) if m and m.name == "luchador_rara_calzon"), -1)
-            if brief_idx >= 0:
-                brief_verts = {v for p in me.polygons if p.material_index == brief_idx for v in p.vertices}
-                for kb in me.shape_keys.key_blocks:
-                    for vi in brief_verts:
-                        co = kb.data[vi].co
-                        if co.y < 0.0 and abs(co.x) < 0.115 and 0.83 < co.z < 0.92:
-                            co.y += 0.0035
-                me.vertices.foreach_set("co", [c for k in me.shape_keys.reference_key.data for c in k.co])
-                me.update()
-        out = [ob]
-        if s == "legs" and at.FREE_ATTR in me.color_attributes:
-            lib = np.array([d.color[0] for d in me.color_attributes[at.FREE_ATTR].data])
-            if any(lib > 0):
-                bpy.context.view_layer.objects.active = ob
-                for o in bpy.context.selected_objects:
-                    o.select_set(False)
-                ob.hide_set(False)
-                ob.select_set(True)
-                ob.active_shape_key_index = 0
-                bpy.ops.object.mode_set(mode="EDIT")
-                bpy.ops.mesh.select_mode(type="FACE")
-                bpy.ops.mesh.select_all(action="DESELECT")
-                bpy.ops.object.mode_set(mode="OBJECT")
-                me.polygons.foreach_set("select", [any(lib[v] > 0 for v in q.vertices) for q in me.polygons])
-                bpy.ops.object.mode_set(mode="EDIT")
-                bpy.ops.mesh.separate(type="SELECTED")
-                bpy.ops.object.mode_set(mode="OBJECT")
-                new = next(o for o in bpy.context.selected_objects if o != ob)
-                new.name = new.data.name = name.replace("_rara", "_tela_rara")
-                out.append(new)
-        for o in out:
-            used = {q.material_index for q in o.data.polygons}
-            for i in reversed(range(len(o.data.materials))):
-                if i not in used:
-                    o.data.materials.pop(index=i)
-            o.data.calc_loop_triangles()
-            print("EXPORTADO %s: %d triangulos, %d vertices, %d claves, %s" % (
-                o.name, len(o.data.loop_triangles), len(o.data.vertices),
-                len(o.data.shape_keys.key_blocks) - 1, [m.name for m in o.data.materials]))
+        used = {q.material_index for q in me.polygons}
+        for i in reversed(range(len(me.materials))):
+            if i not in used:
+                me.materials.pop(index=i)
         fbx = os.path.join(ap.OUT, name + ".fbx")
-        gc.export(rig, out, fbx)
+        gc.export(rig, [ob], fbx)
         shutil.copyfile(fbx, os.path.join(lg.GAME, name + ".fbx"))
+
+    for k, (ucord, fpanel, bpanel, twrap) in enumerate(RARE_LOOKS_F):
+        for s in ("chest", "legs"):
+            bpy.ops.wm.open_mainfile(filepath=KIT)
+            src_name = "luchador_rara_%s_f" % NAMES[s]
+            name = "luchador_%s_rara_s%d_f" % (NAMES[s], k)
+            ob = bpy.data.objects[src_name]
+            rig = ob.find_armature()
+            for o in [o for o in bpy.data.objects if o.type == "MESH" and o != ob]:
+                bpy.data.objects.remove(o)
+            me = ob.data
+            ob.name = me.name = name
+            me.vertices.foreach_set("co", [c for kb in me.shape_keys.reference_key.data for c in kb.co])
+            me.update()
+            if s == "chest" and not ucord:
+                cord_i = next((i for i, m in enumerate(me.materials) if m and m.name == "luchador_rara_cordon_oro"), -1)
+                if cord_i >= 0:
+                    _filter_faces_f(me, lambda f: f.material_index == cord_i and f.calc_center_median().z < 1.24)
+            if s == "legs":
+                brief_idx = next((i for i, m in enumerate(me.materials) if m and m.name == "luchador_rara_calzon"), -1)
+                if brief_idx >= 0:
+                    brief_verts = {v for p in me.polygons if p.material_index == brief_idx for v in p.vertices}
+                    for kb in me.shape_keys.key_blocks:
+                        for vi in brief_verts:
+                            co = kb.data[vi].co
+                            if co.y < 0.0 and abs(co.x) < 0.115 and 0.83 < co.z < 0.92:
+                                co.y += 0.0035
+                    me.vertices.foreach_set("co", [c for kb in me.shape_keys.reference_key.data for c in kb.co])
+                    me.update()
+                panel_mats = {i for i, m in enumerate(me.materials) if m and m.name in ("luchador_rara_pano", "luchador_rara_pano_grulla", "luchador_rara_marfil")}
+                cord_i = next((i for i, m in enumerate(me.materials) if m and m.name == "luchador_rara_cordon_oro"), -1)
+                wrap_i = next((i for i, m in enumerate(me.materials) if m and m.name == "luchador_rara_venda"), -1)
+                def _drop_legs(f):
+                    c = f.calc_center_median()
+                    is_p = f.material_index in panel_mats or (f.material_index == cord_i and c.z < 0.72)
+                    if c.y < -0.02 and is_p:
+                        if fpanel == "none" or (fpanel == "short" and c.z < 0.62):
+                            return True
+                    if c.y > 0.02 and is_p:
+                        if bpanel == "none" or (bpanel == "short" and c.z < 0.62):
+                            return True
+                    if twrap == "none" and (f.material_index == wrap_i or (f.material_index == cord_i and c.z < 0.85)):
+                        return True
+                    if twrap == "left" and c.x < 0.0 and (f.material_index == wrap_i or (f.material_index == cord_i and c.z < 0.85)):
+                        return True
+                    return False
+                _filter_faces_f(me, _drop_legs)
+            out = [ob]
+            if s == "legs" and at.FREE_ATTR in me.color_attributes:
+                lib = np.array([d.color[0] for d in me.color_attributes[at.FREE_ATTR].data])
+                if any(lib > 0):
+                    bpy.context.view_layer.objects.active = ob
+                    for o in bpy.context.selected_objects:
+                        o.select_set(False)
+                    ob.hide_set(False)
+                    ob.select_set(True)
+                    ob.active_shape_key_index = 0
+                    bpy.ops.object.mode_set(mode="EDIT")
+                    bpy.ops.mesh.select_mode(type="FACE")
+                    bpy.ops.mesh.select_all(action="DESELECT")
+                    bpy.ops.object.mode_set(mode="OBJECT")
+                    me.polygons.foreach_set("select", [any(lib[v] > 0 for v in q.vertices) for q in me.polygons])
+                    bpy.ops.object.mode_set(mode="EDIT")
+                    bpy.ops.mesh.separate(type="SELECTED")
+                    bpy.ops.object.mode_set(mode="OBJECT")
+                    new = next(o for o in bpy.context.selected_objects if o != ob)
+                    new.name = new.data.name = name.replace("_rara", "_tela_rara")
+                    out.append(new)
+            for o in out:
+                used = {q.material_index for q in o.data.polygons}
+                for i in reversed(range(len(o.data.materials))):
+                    if i not in used:
+                        o.data.materials.pop(index=i)
+                o.data.calc_loop_triangles()
+            fbx = os.path.join(ap.OUT, name + ".fbx")
+            gc.export(rig, out, fbx)
+            shutil.copyfile(fbx, os.path.join(lg.GAME, name + ".fbx"))
+            print("EXPORTADO %s" % name)
     bpy.ops.wm.open_mainfile(filepath=KIT)
     export_maps()
 

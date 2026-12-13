@@ -52,9 +52,10 @@ public class BrawlerManSetTests : GuildSceneFixture
         }
         foreach (var rarity in new[] { Rarity.Rare, Rarity.Epic, Rarity.Legendary })
         {
-            Assert.AreEqual("luchador_pecho_rara", HeavyArmour.CranePiece(Item(GearSlot.Chest, rarity, 2), false, AdventurerClass.Brawler), $"{rarity} chest");
+            int k = HeavyArmour.CraneManVariantOf(2);
+            Assert.AreEqual("luchador_pecho_rara_s" + k, HeavyArmour.CranePiece(Item(GearSlot.Chest, rarity, 2), false, AdventurerClass.Brawler), $"{rarity} chest");
             Assert.AreEqual("luchador_vendas_rara", HeavyArmour.CranePiece(Item(GearSlot.Hands, rarity, 2), false, AdventurerClass.Brawler), $"{rarity} wraps");
-            Assert.AreEqual("luchador_piernas_rara", HeavyArmour.CranePiece(Item(GearSlot.Legs, rarity, 2), false, AdventurerClass.Brawler), $"{rarity} legs");
+            Assert.AreEqual("luchador_piernas_rara_s" + k, HeavyArmour.CranePiece(Item(GearSlot.Legs, rarity, 2), false, AdventurerClass.Brawler), $"{rarity} legs");
             Assert.AreEqual("luchador_sandalias_rara", HeavyArmour.CranePiece(Item(GearSlot.Feet, rarity, 2), false, AdventurerClass.Brawler), $"{rarity} sandals");
             Assert.AreEqual(AdventurerFigure.ArmourModel.Crane, AdventurerFigure.ModelOf(Item(GearSlot.Chest, rarity), false, AdventurerClass.Brawler), $"{rarity}: no mage tunic");
         }
@@ -65,7 +66,7 @@ public class BrawlerManSetTests : GuildSceneFixture
     public void HersIsUntouchedAndOtherClassesAndWeightsGetNone()
     {
         Assert.AreEqual("luchador_pecho_grulla", HeavyArmour.CranePiece(Item(GearSlot.Chest, Rarity.Uncommon, 3), true, AdventurerClass.Brawler), "hers Uncommon uses Common");
-        Assert.AreEqual("luchador_pecho_rara", HeavyArmour.CranePiece(Item(GearSlot.Chest, Rarity.Rare, 3), true, AdventurerClass.Brawler), "hers Rare uses Crimson Crane");
+        Assert.AreEqual("luchador_pecho_rara_s3", HeavyArmour.CranePiece(Item(GearSlot.Chest, Rarity.Rare, 3), true, AdventurerClass.Brawler), "hers Rare uses Crimson Crane");
         Assert.AreEqual("luchador_piernas_grulla", HeavyArmour.CranePiece(Item(GearSlot.Legs, Rarity.Common, 3), true, AdventurerClass.Brawler));
         foreach (var cls in new AdventurerClass?[] { AdventurerClass.Healer, AdventurerClass.Sorcerer, AdventurerClass.Warrior, null })
             Assert.IsNull(HeavyArmour.CranePiece(Item(GearSlot.Chest, Rarity.Common), false, cls), $"a man {cls}");
@@ -120,7 +121,7 @@ public class BrawlerManSetTests : GuildSceneFixture
         var rare = Dress(Wearer(Rarity.Rare, 0));
         for (int i = 0; i < SettleFrames; i++) { rare.Tick(Time.deltaTime, null, false); yield return null; }
         var rareWorn = Worn(rare);
-        foreach (var name in new[] { "luchador_pecho_rara_m", "luchador_piernas_rara_m", "luchador_piernas_tela_rara_m", "luchador_vendas_rara_m", "luchador_sandalias_rara_m" })
+        foreach (var name in new[] { "luchador_pecho_rara_s0_m", "luchador_piernas_rara_s0_m", "luchador_piernas_tela_rara_s0_m", "luchador_vendas_rara_m", "luchador_sandalias_rara_m" })
             CollectionAssert.Contains(rareWorn, name, "Rare man brawler");
         Assert.IsTrue(rare.Armour.Heel.HasValue && rare.Armour.Heel.Value.hipLift > 0f, "Rare stands on the sandals' soles");
         foreach (var smr in rare.Armour.Renderers.Where(r => r && r.name.StartsWith("luchador_", StringComparison.Ordinal)))

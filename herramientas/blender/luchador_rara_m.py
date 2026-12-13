@@ -110,10 +110,28 @@ def export_piece(objname, outname):
     sys.stdout.flush()
 
 
+def _chest_tag(pauldrons, beads, skirt):
+    p = {2: "p2", 1: "p1L", -1: "p1R", 0: "p0"}[pauldrons]
+    return f"{p}_{'c' if beads else 'l'}_{'f' if skirt else 'm'}"
+
+
+LOOKS = (
+    (2, True, True, "cola"),
+    (1, False, True, "pico"),
+    (0, True, False, "recta"),
+    (2, False, False, "cola"),
+    (-1, True, True, "recta"),
+    (0, False, True, "pico"),
+    (2, True, False, "pico"),
+    (1, False, False, "cola"),
+)
+
+
 def export_all():
-    export_piece("luchador_pecho_m_rara", "luchador_pecho_rara_m")
+    for k, (pa, be, sk, end) in enumerate(LOOKS):
+        export_piece("luchador_pecho_m_" + _chest_tag(pa, be, sk), f"luchador_pecho_rara_s{k}_m")
+        export_piece("luchador_piernas_m_" + end, f"luchador_piernas_rara_s{k}_m")
     export_piece("luchador_vendas_m_rara", "luchador_vendas_rara_m")
-    export_piece("luchador_piernas_m_rara", "luchador_piernas_rara_m")
     export_piece("luchador_sandalias_m_rara", "luchador_sandalias_rara_m")
 
 
@@ -128,6 +146,10 @@ def hojas_pillow():
     entrega.tablero([[t(x) for x in v[5:10]]], os.path.join(SHEET_DIR, "poses.jpg"), SHEET_PX, H)
     d = [x[0] for x in lcm.DETAIL_VIEWS]
     entrega.tablero([[t(x) for x in d[:3]], [t(x) for x in d[3:]]], os.path.join(SHEET_DIR, "primeros_planos.jpg"), DETAIL_PX // 2, DETAIL_PX // 2)
+    ks = list(range(len(LOOKS)))
+    filas = [[t(f"s{k}_{w}") for k in ks[r:r + 2] for w in ("f", "34")] for r in range(0, len(ks), 2)]
+    labs = [[x for k in ks[r:r + 2] for x in (f"s{k}: {_chest_tag(*LOOKS[k][:3])} / {LOOKS[k][3]}", None)] for r in range(0, len(ks), 2)]
+    entrega.tablero(filas, os.path.join(SHEET_DIR, "semillas.jpg"), 480, 480 * 1100 // 1000, etiquetas=labs)
 
 
 def _join_into(base, extra):
@@ -142,10 +164,11 @@ def _join_into(base, extra):
     bpy.ops.object.join()
 
 
-def add_pauldrons(ctx, chest_ob):
+def add_pauldrons(ctx, chest_ob, mode):
+    if mode == 0:
+        return
     import banador_f as bf
     import cuero_juegos as cj
-    import luchador_grulla as gr
     from taller import tela
     C, skin = ctx.C, ctx.skin
     NP = bf.vnormals(skin.P0, skin.T)
@@ -153,8 +176,9 @@ def add_pauldrons(ctx, chest_ob):
     keys = tela.llaves(ctx) + ([nk] if nk else [])
     base_cfg = dict(r=0.088, drop=0.018, lens=(0.175, 0.130, 0.085), zig=(5, 0.004, "pico"),
                     ease=0.011, step=0.0042, rachis=False, studs=3, flare=0.016)
+    sides = (-1, 1) if mode == 2 else (mode,)
     layers, decos = [], []
-    for s in (-1, 1):
+    for s in sides:
         S = dict(base_cfg, side=s, stud=lambda D, run: [D.stud(i, 0.0040, 0.0026, 7) for i in run])
         a, b = cj.shoulder(C, skin, NP, S)
         layers += a
@@ -189,17 +213,18 @@ def add_bracers(ctx, arms_ob):
     _join_into(arms_ob, b_ob)
 
 
-def build_chest(ctx):
+def build_chest(ctx, pauldrons, beads, skirt):
     import luchador_comun_m as lcm
     import luchador_grulla as gr
     from taller import tela
+    tag = _chest_tag(pauldrons, beads, skirt)
     nk = lcm.null_key(ctx.body)
     keys = tela.llaves(ctx) + ([nk] if nk else [])
-    with lcm.lifted(ctx, True, "cola"):
-        gr.CHEST_PARTS = dict(cord=True, skirt=True, beads=True)
-        gr.Z_CORD = ctx.C.M["crotch"] + 0.172
+    with lcm.lifted(ctx, beads, "cola"):
+        gr.CHEST_PARTS = dict(cord=skirt, skirt=skirt, beads=beads)
+        gr.Z_CORD = ctx.C.M["crotch"] + (0.172 if skirt else 0.126)
         ob = gr.chest(ctx.C, ctx.body, ctx.rig, ctx.skin, keys)
-        ob.name = ob.data.name = "luchador_pecho_m_rara"
+        ob.name = ob.data.name = "luchador_pecho_m_" + tag
         own = np.zeros(len(ob.data.vertices))
         ob.data.attributes["propio"].data.foreach_get("value", own)
         ob.data.calc_loop_triangles()
@@ -208,6 +233,7 @@ def build_chest(ctx):
         if nk:
             gr.settle_keys(ob, nk)
         gr.embroider(ob)
+    add_pauldrons(ctx, ob, pauldrons)
     return ob
 
 
@@ -223,13 +249,16 @@ def main(args):
     ctx = contexto.Ctx("m")
     entrega.luz()
     obs = {
-        "pecho": build_chest(ctx),
         "vendas": lcm.build(ctx, "arms", "rara"),
-        "piernas": lcm.build(ctx, "legs", "rara", end="cola"),
         "sandalias": lcm.build(ctx, "feet", "rara"),
     }
-    add_pauldrons(ctx, obs["pecho"])
     add_bracers(ctx, obs["vendas"])
+    for end in ("cola", "pico", "recta"):
+        obs["piernas_" + end] = lcm.build(ctx, "legs", end, end=end)
+    for pa, be, sk, _ in LOOKS:
+        tag = _chest_tag(pa, be, sk)
+        if "pecho_" + tag not in obs:
+            obs["pecho_" + tag] = build_chest(ctx, pa, be, sk)
     for o in obs.values():
         o["rareza"], o["juego"] = RARITY, SETNAME
     apply_mats(obs.values())
@@ -238,7 +267,13 @@ def main(args):
     if "sin_hojas" not in args:
         wig = cm._attach_sheet_hair(ctx.body, ctx.rig)
         ctx.body.hide_render = False
-        ctx.pieces = list(obs.values())
+        def wear(k):
+            pa, be, sk, end = LOOKS[k]
+            on = [obs["vendas"], obs["sandalias"], obs["pecho_" + _chest_tag(pa, be, sk)], obs["piernas_" + end]]
+            for o in obs.values():
+                o.hide_render = o not in on
+            ctx.pieces = on
+        wear(0)
         quick = "rapido" in args
         for nm, pose, rz, pv, oz, b in lcm.MAIN_VIEWS:
             if quick and nm not in ("frente", "34", "espalda", "p_guardia", "p_sentada", "b100_34"):
@@ -246,6 +281,10 @@ def main(args):
             entrega.toma(ctx, os.path.join(TILES, nm + ".png"), rz, pv, oz, SHEET_PX, pose=pose, b=b, altura=HEIGHT)
         for nm, pose, rz, pv, oz in () if quick else lcm.DETAIL_VIEWS:
             entrega.toma(ctx, os.path.join(TILES, nm + ".png"), rz, pv, oz, DETAIL_PX, pose=pose, altura=HEIGHT)
+        for k in range(0 if quick else len(LOOKS)):
+            wear(k)
+            for nm, rz in (("f", 0), ("34", 30)):
+                entrega.toma(ctx, os.path.join(TILES, f"s{k}_{nm}.png"), rz, 0.56, 1.22, 480, altura=HEIGHT)
         for h in wig or ():
             h.hide_render = True
         ctx.set_pose("abajo", 0)

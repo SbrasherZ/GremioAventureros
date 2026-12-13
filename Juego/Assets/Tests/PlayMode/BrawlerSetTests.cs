@@ -435,9 +435,9 @@ public class BrawlerSetTests : GuildSceneFixture
     {
         foreach (var (slot, expected) in new[]
         {
-            (GearSlot.Chest, "luchador_pecho_rara"),
+            (GearSlot.Chest, "luchador_pecho_rara_s3"),
             (GearSlot.Hands, "luchador_vendas_rara"),
-            (GearSlot.Legs, "luchador_piernas_rara"),
+            (GearSlot.Legs, "luchador_piernas_rara_s3"),
             (GearSlot.Feet, "luchador_sandalias_rara"),
         })
             Assert.AreEqual(expected, HeavyArmour.CranePiece(GearItem.OfArmour(slot, Armour.Cloth, Rarity.Rare, 3), true, AdventurerClass.Brawler), $"Rare {slot}");
@@ -457,7 +457,8 @@ public class BrawlerSetTests : GuildSceneFixture
         var f = Model(45, Rarity.Rare, 0);
         yield return Run(f, 60);
         var worn = Worn(f);
-        foreach (var piece in new[] { "luchador_pecho_rara_f", "luchador_vendas_rara_f", "luchador_piernas_rara_f", "luchador_piernas_tela_rara_f", "luchador_sandalias_rara_f" })
+        int k = HeavyArmour.CraneManVariantOf(SeedOf(0));
+        foreach (var piece in new[] { $"luchador_pecho_rara_s{k}_f", "luchador_vendas_rara_f", $"luchador_piernas_rara_s{k}_f", $"luchador_piernas_tela_rara_s{k}_f", "luchador_sandalias_rara_f" })
             CollectionAssert.Contains(worn, piece);
         foreach (var smr in f.Armour.Renderers.Where(r => r && r.name.StartsWith("luchador_", StringComparison.Ordinal)))
             foreach (var m in smr.sharedMaterials)
@@ -492,7 +493,7 @@ public class BrawlerSetTests : GuildSceneFixture
         yield return null;
         var set = StageSet();
 
-        foreach (int seed in new[] { 0, 1, 3, 4, 5, 7, 11, 22 })
+        foreach (int seed in new[] { 0, 1, 2, 3, 4, 5, 6, 7 })
         {
             var a = new Adventurer("Ana", Rank.D) { Class = AdventurerClass.Brawler, Gender = Gender.Female };
             foreach (var slot in Slots) a.Armour[(int)slot] = GearItem.OfArmour(slot, Armour.Cloth, Rarity.Rare, seed);
