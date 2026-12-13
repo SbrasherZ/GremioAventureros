@@ -354,7 +354,7 @@ public sealed partial class HeavyArmour : MonoBehaviour
             if (HeelBoots.TryGetValue(instance.name, out var heel)) Heel = heel;
             else if (IsLeatherCommonBoots(instance.name)) Heel = (0f, LeatherCommonSole);
             else if (IsLeatherMan(instance.name) && instance.name.StartsWith(LeatherBoots, StringComparison.Ordinal)) Heel = (0f, LeatherSole); // his falcon boots: cuero_ligero's boots, as hers
-            else if (instance.name.StartsWith(ArcherManUncommonBoots, StringComparison.Ordinal)) Heel = (0f, LeatherSole); // his ranger boots: cuero_ligero's boots too
+            else if (instance.name.StartsWith(ArcherManUncommonBoots, StringComparison.Ordinal) || instance.name.StartsWith(ArcherWomanMontarazBoots, StringComparison.Ordinal)) Heel = (0f, LeatherSole); // ranger boots: cuero_ligero's boots too
             else if (instance.name.StartsWith(MailManBoots, StringComparison.Ordinal)) Heel = (0f, MailManSole); // his mail boots: cuero_ligero's boots too
             instance.transform.localPosition = Vector3.zero;
             instance.transform.localRotation = Quaternion.identity;
@@ -396,10 +396,10 @@ public sealed partial class HeavyArmour : MonoBehaviour
                     knight.Add((smr, smr.sharedMaterials));
                     DyeKnight(piece, Rarity.Common, seed);
                 }
-                if (IsWarrior(piece))
+                if (IsWarrior(piece) && !IsMailMan(piece)) // his maps carry their colour
                 {
                     var mats = smr.sharedMaterials;
-                    for (int m = 0; m < mats.Length; m++) mats[m] = WarriorMaterial(mats[m], IsMailMan(piece));
+                    for (int m = 0; m < mats.Length; m++) mats[m] = WarriorMaterial(mats[m]);
                     smr.sharedMaterials = mats;
                 }
                 if (IsMage(piece))

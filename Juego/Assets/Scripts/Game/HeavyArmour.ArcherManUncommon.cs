@@ -12,13 +12,21 @@ public sealed partial class HeavyArmour
     public const int ArcherManUncommonVariantCount = 8;
     const string ArcherManUncommonBoots = ArcherManUncommonPrefix + "botas_s";
 
+    // The woman Marksman's Uncommon human ranger cloth set "del Montaraz" (herramientas/blender/arquera_montaraz.py), sharing
+    // the man's materials and 2K maps alongside the elven Uncommon set (arquera_poco.py): seeds 0..7 elven, 8..15 ranger, etc.
+    public const string ArcherWomanMontarazPrefix = "arquera_montaraz_";
+    const string ArcherWomanMontarazBoots = ArcherWomanMontarazPrefix + "botas_s";
+
     public static bool IsArcherManUncommon(string piece) => !string.IsNullOrEmpty(piece) && piece.StartsWith(ArcherManUncommonPrefix, StringComparison.Ordinal);
     static bool IsArcherManUncommonPart(string piece, string part) => IsArcherManUncommon(piece) && piece.StartsWith(ArcherManUncommonPrefix + part, StringComparison.Ordinal);
 
+    public static bool IsArcherWomanMontaraz(string piece) => !string.IsNullOrEmpty(piece) && piece.StartsWith(ArcherWomanMontarazPrefix, StringComparison.Ordinal);
+    static bool IsArcherWomanMontarazPart(string piece, string part) => IsArcherWomanMontaraz(piece) && piece.StartsWith(ArcherWomanMontarazPrefix + part, StringComparison.Ordinal);
+    public static bool IsArcherWomanMontarazSeed(int seed) => ((((seed >= 0 ? seed / ArcherManUncommonVariantCount : (seed - ArcherManUncommonVariantCount + 1) / ArcherManUncommonVariantCount) % 2) + 2) % 2) == 1;
+
     public static int ArcherManUncommonVariantOf(int seed) => ((seed % ArcherManUncommonVariantCount) + ArcherManUncommonVariantCount) % ArcherManUncommonVariantCount;
 
-    // No head piece yet (the hood is lowered on the mantle): his Head slot falls back to what he wore before.
-    static string[] ArcherManUncommonPieces(GearItem piece)
+    static string[] RangerPieces(string prefix, GearItem piece)
     {
         string part = piece.Slot switch
         {
@@ -28,6 +36,10 @@ public sealed partial class HeavyArmour
             GearSlot.Feet => "botas_s",
             _ => null,
         };
-        return part == null ? Array.Empty<string>() : new[] { ArcherManUncommonPrefix + part + ArcherManUncommonVariantOf(piece.Seed) };
+        return part == null ? Array.Empty<string>() : new[] { prefix + part + ArcherManUncommonVariantOf(piece.Seed) };
     }
+
+    // No head piece yet (the hood is lowered on the mantle): the Head slot falls back to what the wearer wore before.
+    static string[] ArcherManUncommonPieces(GearItem piece) => RangerPieces(ArcherManUncommonPrefix, piece);
+    static string[] ArcherWomanMontarazPieces(GearItem piece) => RangerPieces(ArcherWomanMontarazPrefix, piece);
 }

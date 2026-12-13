@@ -91,7 +91,7 @@ BOOT_TOP = 0.52             # her heights, carried by leg_z
 CUFF = 0.06
 STRAPPED = mo.STRAPPED
 BOOT_MATS = (LEATHER2, LEATHER)
-EASE_BOOT = 0.0090
+EASE_BOOT = 0.0120  # 3 mm over max trouser folds (0.0060 + 0.0030) so decimated boots never clip trousers
 TRIS = dict(chest=30000, arms=9000, legs=24000, feet=9000)
 
 CHESTS = {"alto_manto_izq_carcaj": dict(neck="alto", mantle="corto", pauldron="izq", baldric=True),

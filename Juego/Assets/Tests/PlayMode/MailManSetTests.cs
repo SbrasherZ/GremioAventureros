@@ -21,6 +21,8 @@ public class MailManSetTests : GuildSceneFixture
     static readonly string[] SlotNames = { HeavyArmour.MailManTop, HeavyArmour.MailManGloves, HeavyArmour.MailManLegs, HeavyArmour.MailManBoots };
     const int W = 900, H = 1600;
     const float ShotHeight = 0.9f, ShotSpan = 2.05f, ShotDistance = 6f; // m: the man is 1.80 m tall
+    // first seed only: the whole man at 3 m and the chest close up, three-quarter so the light rakes the weave
+    const float TellYaw = 35f, TellDistance = 3f, CloseDistance = 0.9f, CloseSpan = 0.75f, CloseHeight = 1.25f;
     const int SettleFrames = 45;
     static readonly int[] CaptureSeeds = { 0, 6, 7 };
 
@@ -105,6 +107,11 @@ public class MailManSetTests : GuildSceneFixture
 
             Shot(f, $"oso_s{seed}_frente", 0);
             Shot(f, $"oso_s{seed}_espalda", 180);
+            if (seed == CaptureSeeds[0])
+            {
+                Shot(f, $"oso_s{seed}_3m", TellYaw, TellDistance);
+                Shot(f, $"oso_s{seed}_cerca", TellYaw, CloseDistance, CloseSpan, CloseHeight);
+            }
             Object.Destroy(f.gameObject);
             yield return null;
         }
@@ -112,16 +119,16 @@ public class MailManSetTests : GuildSceneFixture
         Time.captureDeltaTime = 0;
     }
 
-    static void Shot(AdventurerFigure f, string name, float yaw)
+    static void Shot(AdventurerFigure f, string name, float yaw, float distance = ShotDistance, float span = ShotSpan, float height = ShotHeight)
     {
         var cam = new GameObject("QA camera").AddComponent<Camera>();
         cam.enabled = false;
-        cam.fieldOfView = 2f * Mathf.Atan(ShotSpan * 0.5f / ShotDistance) * Mathf.Rad2Deg;
+        cam.fieldOfView = 2f * Mathf.Atan(span * 0.5f / distance) * Mathf.Rad2Deg;
         cam.farClipPlane = 600;
         cam.clearFlags = CameraClearFlags.SolidColor;
         cam.backgroundColor = Background;
-        var aim = f.transform.position - Vector3.up + Vector3.up * ShotHeight;
-        var from = aim + Quaternion.Euler(0, yaw, 0) * Vector3.forward * ShotDistance;
+        var aim = f.transform.position - Vector3.up + Vector3.up * height;
+        var from = aim + Quaternion.Euler(0, yaw, 0) * Vector3.forward * distance;
         cam.transform.SetPositionAndRotation(from, Quaternion.LookRotation(aim - from));
         var rt = new RenderTexture(W, H, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { antiAliasing = 4 };
         var request = new RenderPipeline.StandardRequest { destination = rt };

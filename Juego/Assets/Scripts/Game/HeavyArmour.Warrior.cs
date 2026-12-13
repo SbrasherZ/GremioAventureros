@@ -98,16 +98,13 @@ public sealed partial class HeavyArmour
     const float WarriorMapGrey = 0.73f;            // grey base maps' colour level (as CraneMapGrey)
     const float WarriorLeatherTrimShare = 0.5f;    // guerrero_cuero_ribete is half the main leather's tone
 
-    // His mail set's own tones where they differ from hers (malla_oso_m.py MAIL_COL, TONE[1]): her dark mail read black on him.
-    static readonly Color MailManMailColour = new Color(0.520f, 0.530f, 0.560f),
-        MailManLeather2Colour = new Color(0.120f, 0.088f, 0.066f);
+    static readonly Dictionary<Material, Material> WarriorMaterials = new Dictionary<Material, Material>();
 
-    static readonly Dictionary<(Material, bool), Material> WarriorMaterials = new Dictionary<(Material, bool), Material>();
-
-    static Material WarriorMaterial(Material m, bool man = false)
+    // Hers only: his mail set's maps carry their own colour (ArmourImport.MailManSpecs).
+    static Material WarriorMaterial(Material m)
     {
         if (m == null) return null;
-        if (WarriorMaterials.TryGetValue((m, man), out var dyed) && dyed != null) return dyed;
+        if (WarriorMaterials.TryGetValue(m, out var dyed) && dyed != null) return dyed;
         string n = m.name;
         dyed = new Material(m) { name = n };
         void Tint(Color c)
@@ -119,7 +116,7 @@ public sealed partial class HeavyArmour
         if (n.StartsWith(WarriorMatLeatherTrim, StringComparison.OrdinalIgnoreCase))
             Tint(WarriorLeatherColour * WarriorLeatherTrimShare);
         else if (n.StartsWith(WarriorMatLeather2, StringComparison.OrdinalIgnoreCase))
-            Tint(man ? MailManLeather2Colour : WarriorLeather2Colour);
+            Tint(WarriorLeather2Colour);
         else if (n.StartsWith(WarriorMatLeather, StringComparison.OrdinalIgnoreCase))
             Tint(WarriorLeatherColour);
         else if (n.StartsWith(WarriorMatIronEdge, StringComparison.OrdinalIgnoreCase))
@@ -129,7 +126,7 @@ public sealed partial class HeavyArmour
         else if (n.StartsWith(WarriorMatDarkSteel, StringComparison.OrdinalIgnoreCase))
             Tint(WarriorDarkColour);
         else if (n.StartsWith(WarriorMatMail, StringComparison.OrdinalIgnoreCase))
-            Tint(man ? MailManMailColour : WarriorMailColour);
+            Tint(WarriorMailColour);
         else if (n.StartsWith(WarriorMatFurBase, StringComparison.OrdinalIgnoreCase))
             Tint(WarriorFurColour);
         else if (n.StartsWith(WarriorMatFur, StringComparison.OrdinalIgnoreCase))
@@ -140,7 +137,7 @@ public sealed partial class HeavyArmour
             Tint(WarriorWoolTrimColour);
         else if (n.StartsWith(WarriorMatWool, StringComparison.OrdinalIgnoreCase))
             Tint(WarriorWoolColour);
-        return WarriorMaterials[(m, man)] = dyed;
+        return WarriorMaterials[m] = dyed;
     }
 
     // ---------- The skin under it (CoverSkin) ----------

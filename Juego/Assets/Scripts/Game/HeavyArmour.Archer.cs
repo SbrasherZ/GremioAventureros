@@ -59,10 +59,10 @@ public sealed partial class HeavyArmour
         ArcherMatLeaf = "arquera_hoja";
 
     public static bool IsArcher(string piece) => !string.IsNullOrEmpty(piece) && piece.StartsWith(ArcherPrefix, StringComparison.Ordinal);
-    public static bool IsArcherTop(string piece) => (!string.IsNullOrEmpty(piece) && piece.StartsWith(ArcherTopPrefix, StringComparison.Ordinal)) || IsArcherDress(piece) || IsArcherUncommonTop(piece) || IsArcherRareTop(piece) || IsArcherManUncommonPart(piece, "pecho_s");
-    public static bool IsArcherLegs(string piece) => (!string.IsNullOrEmpty(piece) && piece.StartsWith(ArcherLegsPrefix, StringComparison.Ordinal)) || IsArcherUncommonLegs(piece) || IsArcherRareLegs(piece) || IsArcherManUncommonPart(piece, "piernas_s");
-    public static bool IsArcherBracers(string piece) => (!string.IsNullOrEmpty(piece) && piece.StartsWith(ArcherBracers, StringComparison.Ordinal)) || IsArcherUncommonBracers(piece) || IsArcherRareBracers(piece) || IsArcherManUncommonPart(piece, "brazales_s");
-    public static bool IsArcherBoots(string piece) => (!string.IsNullOrEmpty(piece) && piece.StartsWith(ArcherBoots, StringComparison.Ordinal)) || IsArcherUncommonBoots(piece) || IsArcherRareBoots(piece) || IsArcherManUncommonPart(piece, "botas_s");
+    public static bool IsArcherTop(string piece) => (!string.IsNullOrEmpty(piece) && piece.StartsWith(ArcherTopPrefix, StringComparison.Ordinal)) || IsArcherDress(piece) || IsArcherUncommonTop(piece) || IsArcherRareTop(piece) || IsArcherManUncommonPart(piece, "pecho_s") || IsArcherWomanMontarazPart(piece, "pecho_s");
+    public static bool IsArcherLegs(string piece) => (!string.IsNullOrEmpty(piece) && piece.StartsWith(ArcherLegsPrefix, StringComparison.Ordinal)) || IsArcherUncommonLegs(piece) || IsArcherRareLegs(piece) || IsArcherManUncommonPart(piece, "piernas_s") || IsArcherWomanMontarazPart(piece, "piernas_s");
+    public static bool IsArcherBracers(string piece) => (!string.IsNullOrEmpty(piece) && piece.StartsWith(ArcherBracers, StringComparison.Ordinal)) || IsArcherUncommonBracers(piece) || IsArcherRareBracers(piece) || IsArcherManUncommonPart(piece, "brazales_s") || IsArcherWomanMontarazPart(piece, "brazales_s");
+    public static bool IsArcherBoots(string piece) => (!string.IsNullOrEmpty(piece) && piece.StartsWith(ArcherBoots, StringComparison.Ordinal)) || IsArcherUncommonBoots(piece) || IsArcherRareBoots(piece) || IsArcherManUncommonPart(piece, "botas_s") || IsArcherWomanMontarazPart(piece, "botas_s");
 
     // The woman's chest, legs and dress meshes whose vertex colour R (libre) hangs cloth: Common, Uncommon and Rare. They move on a
     // Cloth like the robe's hem; the fitted part stays a skinned mesh.
@@ -104,7 +104,9 @@ public sealed partial class HeavyArmour
         if (cls != AdventurerClass.Marksman || piece == null || piece.Kind != GearKind.Armour || piece.Weight != Armour.Cloth || piece.Rarity > Rarity.Rare)
             return Array.Empty<string>();
         if (CranePiece(piece, woman, cls) != null) return Array.Empty<string>();
-        if (piece.Rarity == Rarity.Uncommon) return woman ? ArcherUncommonPieces(piece) : ArcherManUncommonPieces(piece);
+        if (piece.Rarity == Rarity.Uncommon) return woman
+            ? (IsArcherWomanMontarazSeed(piece.Seed) ? ArcherWomanMontarazPieces(piece) : ArcherUncommonPieces(piece))
+            : ArcherManUncommonPieces(piece);
         // shortcut: his Rare wears the Uncommon ranger until his own Rare set is made.
         if (piece.Rarity == Rarity.Rare) return woman ? ArcherRarePieces(piece) : ArcherManUncommonPieces(piece);
         if (!woman && piece.Slot == GearSlot.Head) return Array.Empty<string>();

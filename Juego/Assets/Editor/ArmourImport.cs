@@ -16,7 +16,7 @@ sealed class ArmourImport : AssetPostprocessor
     const string PrintShaderPath = "Assets/Resources/Armaduras/TelaEstampada.shader"; // two-sided cloth with a thread print
     const string LitShaderName = "Universal Render Pipeline/Lit";
 
-    const uint ImporterVersion = 31; // bump when the settings below change so armour assets reimport
+    const uint ImporterVersion = 33; // bump when the settings below change so armour assets reimport
     const float FullMetallic = 1f; // multiplier over _MetallicGlossMap RGB (metallic channel)
     const float FullSmoothness = 1f; // multiplier over _MetallicGlossMap A (smoothness channel)
     const float MetallicAlphaChannel = 0f; // URP Lit smoothness source: 0 = Metallic Alpha, 1 = Albedo Alpha
@@ -27,6 +27,11 @@ sealed class ArmourImport : AssetPostprocessor
 
     // Elven archer Rare silk (satin, not latex): softer sheen, and a flatter weave normal (no moire at bust distance).
     const float ArcherSilkSmoothness = 0.35f; // the print scale and strength are set per worn piece in HeavyArmour.DyePrints
+
+    // His Oso Gris and Montaraz bake dark colours (leather 0.21 sRGB, the falcon's 0.61) and read black in Unity: a grey lift over
+    // the base map (sRGB-ish multiplier, hue kept) and the leather's smoothness doubled (0.18 -> 0.35, the falcon's 0.37) so it
+    // shines apart from the matte cloth.
+    const float BakedLeatherLift = 2.0f, BakedLeatherSheen = 2.0f;
 
     readonly struct MaterialSpec
     {
@@ -40,9 +45,11 @@ sealed class ArmourImport : AssetPostprocessor
         public readonly bool Transparent; // URP Surface Type = Transparent (alpha blending)
         public readonly bool Print; // takes the Rare-and-up thread print (TelaEstampada.shader; UV0 laid out by ArmourPrintUv)
         public readonly float Smooth; // smoothness multiplier
+        public readonly float Lift; // grey base colour over the base map (1: as baked)
 
-        public MaterialSpec(string key, float rep, float nor, bool twoSided = false, Color glow = default, string msKey = null, string norKey = null, string mapsKey = null, float alphaClip = 0f, bool transparent = false, bool print = false, float smooth = 1f)
+        public MaterialSpec(string key, float rep, float nor, bool twoSided = false, Color glow = default, string msKey = null, string norKey = null, string mapsKey = null, float alphaClip = 0f, bool transparent = false, bool print = false, float smooth = 1f, float lift = 1f)
         {
+            Lift = lift;
             Print = print;
             Smooth = smooth;
             BaseKey = mapsKey ?? key;
@@ -105,14 +112,14 @@ sealed class ArmourImport : AssetPostprocessor
         new MaterialSpec("cuero_halcon_forro",  5f, 2.0f, twoSided: true),
         new MaterialSpec("cuero_halcon_gema",   2f, 0.2f, glow: new Color(0.05f, 0.60f, 0.55f)),
         // his Uncommon ranger "del Montaraz" (arquero_poco_m.py): colour baked in each base map; rep and relief as in Blender
-        new MaterialSpec("arquero_poco_cuero2", 3f, 1.9f, twoSided: true),
-        new MaterialSpec("arquero_poco_cuero",  3f, 1.9f, twoSided: true),
-        new MaterialSpec("arquero_poco_ribete", 3f, 1.4f, twoSided: true),
+        new MaterialSpec("arquero_poco_cuero2", 3f, 1.9f, twoSided: true, smooth: BakedLeatherSheen, lift: BakedLeatherLift),
+        new MaterialSpec("arquero_poco_cuero",  3f, 1.9f, twoSided: true, smooth: BakedLeatherSheen, lift: BakedLeatherLift),
+        new MaterialSpec("arquero_poco_ribete", 3f, 1.4f, twoSided: true, smooth: BakedLeatherSheen, lift: BakedLeatherLift),
         new MaterialSpec("arquero_poco_metal",  2f, 1.0f),
-        new MaterialSpec("arquero_poco_lino",   5f, 3.0f, twoSided: true),
-        new MaterialSpec("arquero_poco_jubon",  3f, 2.0f, twoSided: true),
-        new MaterialSpec("arquero_poco_capa",   3f, 2.0f, twoSided: true),
-        new MaterialSpec("arquero_poco_calzas", 3f, 2.0f, twoSided: true),
+        new MaterialSpec("arquero_poco_lino",   5f, 3.0f, twoSided: true, lift: 1.8f),
+        new MaterialSpec("arquero_poco_jubon",  3f, 2.0f, twoSided: true, lift: 2.5f),
+        new MaterialSpec("arquero_poco_capa",   3f, 2.0f, twoSided: true, lift: 2.2f),
+        new MaterialSpec("arquero_poco_calzas", 3f, 2.0f, twoSided: true, lift: 2.0f),
         new MaterialSpec("cuero_ropa",  3f, 1.0f), // the light leather's cloth bits: before "cuero", its prefix
         new MaterialSpec("cuero",       3f, 0.6f),
         // knee mail of rodilleras_f (femenina_piernas.py MAIL_MAT: rep 8, nor 1): numpy-generated rings, no scan
@@ -185,7 +192,7 @@ sealed class ArmourImport : AssetPostprocessor
         new MaterialSpec("guerrero_piel_base",     1.0f, 0.8f, twoSided: true),
         new MaterialSpec("guerrero_pelo",          1.0f, 0.8f, twoSided: true, alphaClip: 0.4f),
         new MaterialSpec("guerrero_acero_oscuro",  2.0f, 1.2f, mapsKey: "placas_acero"),
-        // his mail set (malla_oso_m.py): the gambeson's quilted linen and the surcoat's ochre border, tinted in HeavyArmour.WarriorMaterial
+        // her FBX carry these names too (guerrero_pecho_oso_f, guerrero_piernas_oso_f); his own rows are MailManSpecs
         new MaterialSpec("guerrero_acolchado",     5.0f, 2.2f, twoSided: true, mapsKey: "luchador_lino"),
         new MaterialSpec("guerrero_lana_ribete",   3.0f, 2.0f, twoSided: true, mapsKey: "placas_tela"),
         new MaterialSpec("guerrero_lana",          3.0f, 2.0f, twoSided: true, mapsKey: "placas_tela"),
@@ -349,6 +356,20 @@ sealed class ArmourImport : AssetPostprocessor
         new MaterialSpec("decor",       4f, 0.6f, twoSided: true),
     };
 
+    // His mail set (malla_oso_m.py, FBX malla_*_oso_s<k>_m): her material names, his own baked-colour maps (malla_oso_m_*, copied from
+    // herramientas/blender/salida/Armaduras/malla_oso_m/texturas), so HeavyArmour.WarriorMaterial leaves his alone. Longer prefix first.
+    static readonly MaterialSpec[] MailManSpecs =
+    {
+        new MaterialSpec("guerrero_cuero_ribete", 3.0f, 1.4f, smooth: BakedLeatherSheen, lift: BakedLeatherLift, mapsKey: "malla_oso_m_cuero_ribete"),
+        new MaterialSpec("guerrero_cuero2",       3.0f, 1.9f, twoSided: true, smooth: BakedLeatherSheen, lift: BakedLeatherLift, mapsKey: "malla_oso_m_cuero2"),
+        new MaterialSpec("guerrero_cuero",        3.0f, 1.9f, twoSided: true, smooth: BakedLeatherSheen, lift: BakedLeatherLift, mapsKey: "malla_oso_m_cuero"),
+        new MaterialSpec("guerrero_hierro",      6.25f, 0.45f, lift: 1.5f, mapsKey: "malla_oso_m_hierro"),
+        new MaterialSpec("guerrero_malla",       10.0f, 1.7f, twoSided: true, lift: 1.25f, mapsKey: "malla_oso_m_anillos6"), // RINGS rep, nor; 1.5 read chrome
+        new MaterialSpec("guerrero_acolchado",    5.0f, 2.2f, twoSided: true, lift: 1.8f, mapsKey: "malla_oso_m_acolchado"),
+        new MaterialSpec("guerrero_lana_ribete",  3.0f, 2.0f, twoSided: true, mapsKey: "malla_oso_m_lana_ribete"),
+        new MaterialSpec("guerrero_lana",         3.0f, 2.0f, twoSided: true, lift: 1.6f, mapsKey: "malla_oso_m_lana"),
+    };
+
     static string NormalizePath(string path) =>
         string.IsNullOrEmpty(path) ? string.Empty : path.Replace('\\', '/');
 
@@ -443,7 +464,7 @@ sealed class ArmourImport : AssetPostprocessor
         if (!IsArmourModel(assetPath)) return;
 
         string matName = !string.IsNullOrEmpty(description.materialName) ? description.materialName : material.name;
-        if (!TryMatchSpec(matName, out var spec))
+        if (!TryMatchSpec(matName, out var spec, assetPath))
         {
             Debug.LogWarning($"ArmourImport: unrecognised material name '{matName}' on '{assetPath}'.");
             return;
@@ -482,8 +503,9 @@ sealed class ArmourImport : AssetPostprocessor
         var tileScale = new Vector2(spec.Rep, spec.Rep);
         material.SetTexture("_BaseMap", baseTex);
         material.SetTexture("_MainTex", baseTex);
-        material.SetColor("_BaseColor", Color.white);
-        material.SetColor("_Color", Color.white);
+        var lift = new Color(spec.Lift, spec.Lift, spec.Lift, 1f);
+        material.SetColor("_BaseColor", lift);
+        material.SetColor("_Color", lift);
         material.SetTextureScale("_BaseMap", tileScale);
         material.SetTextureScale("_MainTex", tileScale);
 
@@ -538,15 +560,22 @@ sealed class ArmourImport : AssetPostprocessor
         }
     }
 
-    static bool TryMatchSpec(string materialName, out MaterialSpec matched)
+    static bool TryMatchSpec(string materialName, out MaterialSpec matched, string modelPath = null)
+    {
+        string file = Path.GetFileName(modelPath ?? string.Empty);
+        bool mailMan = file.StartsWith("malla_", StringComparison.OrdinalIgnoreCase) && file.Contains("_oso_s");
+        return (mailMan && TryMatchSpec(MailManSpecs, materialName, out matched)) || TryMatchSpec(MaterialSpecs, materialName, out matched);
+    }
+
+    static bool TryMatchSpec(MaterialSpec[] specs, string materialName, out MaterialSpec matched)
     {
         if (!string.IsNullOrEmpty(materialName))
         {
-            for (int i = 0; i < MaterialSpecs.Length; i++)
+            for (int i = 0; i < specs.Length; i++)
             {
-                if (materialName.StartsWith(MaterialSpecs[i].Key, StringComparison.OrdinalIgnoreCase))
+                if (materialName.StartsWith(specs[i].Key, StringComparison.OrdinalIgnoreCase))
                 {
-                    matched = MaterialSpecs[i];
+                    matched = specs[i];
                     return true;
                 }
             }

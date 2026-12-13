@@ -994,3 +994,8 @@ El autor lo probó: quieto y sin esquivar, un lobo mata al Jefe en unos 15 s; ju
 
 ## 2026-12-10: cada armadura con versión de mujer y de hombre
 Toda armadura que tenga versión femenina debe tener también la masculina (y al revés). Motivo: si un hombre consigue una armadura de su rango y peso que solo existe en versión de mujer, no va a querer ponérsela, y eso le quita opciones; las mujeres pueden tener más variantes (está bien), pero hay que nivelarlo. Orden de trabajo: mujer primero, luego hombre (más sobrio, mismo material). Pendientes conocidos: versión femenina del montaraz (casi igual, con un toque más de fan service y comodidad); versiones masculinas de los sets que hoy solo tiene ella (ver `docs/borradores/tabla_sets.md`).
+
+## 2026-12-13: decisiones de combate, magia y contratos
+- **Magia al apuntar con clic derecho**: los focos mágicos (bastón, varita, libro, orbe) pasan a apuntar con clic derecho como la ballesta, sin bloqueo.
+- **Contratos diarios**: reducir la cantidad de contratos y mazmorras que aparecen por día cuando el gremio tiene poca gente.
+- **Pendientes por definir detalle**: tiempo de respawn y método con el que el NPC elige qué equiparse.
