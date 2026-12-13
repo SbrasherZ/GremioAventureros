@@ -130,6 +130,88 @@ def hojas_pillow():
     entrega.tablero([[t(x) for x in d[:3]], [t(x) for x in d[3:]]], os.path.join(SHEET_DIR, "primeros_planos.jpg"), DETAIL_PX // 2, DETAIL_PX // 2)
 
 
+def _join_into(base, extra):
+    import bpy
+    for o in bpy.context.selected_objects:
+        o.select_set(False)
+    base.hide_set(False)
+    extra.hide_set(False)
+    base.select_set(True)
+    extra.select_set(True)
+    bpy.context.view_layer.objects.active = base
+    bpy.ops.object.join()
+
+
+def add_pauldrons(ctx, chest_ob):
+    import banador_f as bf
+    import cuero_juegos as cj
+    import luchador_grulla as gr
+    from taller import tela
+    C, skin = ctx.C, ctx.skin
+    NP = bf.vnormals(skin.P0, skin.T)
+    nk = next((n for n in ("Jaw_Wide", "Nose_Long", "Eyes_Big", "Ears_Long") if n in ctx.body.data.shape_keys.key_blocks), None)
+    keys = tela.llaves(ctx) + ([nk] if nk else [])
+    base_cfg = dict(r=0.075, drop=0.018, lens=(0.175, 0.130, 0.085), zig=(5, 0.008, "pluma"),
+                    ease=0.010, step=0.0042, rachis=False, studs=3, flare=0.016,
+                    mats=(0, 10, 11), rim_mat=7)
+    layers, decos = [], []
+    for s in (-1, 1):
+        S = dict(base_cfg, side=s, stud=lambda D, run: [D.stud(i, 0.0040, 0.0026, 7) for i in run])
+        a, b = cj.shoulder(C, skin, NP, S)
+        layers += a
+        decos += b
+    # Align material slots with luchador_grulla's 0..11 so apply_mats maps everything cleanly
+    p_ob = cj.piece("luchador_hombreras_tmp", "luchador_rara_m", ctx.body, ctx.rig, skin, layers, decos, keys)
+    mats_12 = list(chest_ob.data.materials[:12])
+    while len(p_ob.data.materials) < len(mats_12):
+        p_ob.data.materials.append(None)
+    for i, m in enumerate(mats_12):
+        p_ob.data.materials[i] = m
+    _join_into(chest_ob, p_ob)
+
+
+def add_bracers(ctx, arms_ob):
+    import banador_f as bf
+    import cuero_juegos as cj
+    import luchador_grulla as gr
+    from taller import tela
+    C, skin = ctx.C, ctx.skin
+    NP = bf.vnormals(skin.P0, skin.T)
+    nk = next((n for n in ("Jaw_Wide", "Nose_Long", "Eyes_Big", "Ears_Long") if n in ctx.body.data.shape_keys.key_blocks), None)
+    keys = tela.llaves(ctx) + ([nk] if nk else [])
+    bracers = [cj.layer(skin, C, cj.cut_arm(C, dict(s0=0.22, s1=0.72, side=s)), 0.0058, NP, mats=(0, 7), trim=0.004)
+               for s in (-1, 1)]
+    b_ob = cj.piece("luchador_brazal_tmp", "luchador_rara_m", ctx.body, ctx.rig, skin, bracers, [], keys)
+    mats_12 = list(arms_ob.data.materials[:12])
+    while len(b_ob.data.materials) < len(mats_12):
+        b_ob.data.materials.append(None)
+    for i, m in enumerate(mats_12):
+        b_ob.data.materials[i] = m
+    _join_into(arms_ob, b_ob)
+
+
+def build_chest(ctx):
+    import luchador_comun_m as lcm
+    import luchador_grulla as gr
+    from taller import tela
+    nk = lcm.null_key(ctx.body)
+    keys = tela.llaves(ctx) + ([nk] if nk else [])
+    with lcm.lifted(ctx, True, "cola"):
+        gr.CHEST_PARTS = dict(cord=True, skirt=True, beads=True)
+        gr.Z_CORD = ctx.C.M["crotch"] + 0.155
+        ob = gr.chest(ctx.C, ctx.body, ctx.rig, ctx.skin, keys)
+        ob.name = ob.data.name = "luchador_pecho_m_rara"
+        own = np.zeros(len(ob.data.vertices))
+        ob.data.attributes["propio"].data.foreach_get("value", own)
+        ob.data.calc_loop_triangles()
+        mine = sum(own[t.vertices[0]] > 0 for t in ob.data.loop_triangles)
+        gr.lighten(ob, ctx.rig, mine + gr.JACKET_TRIS)
+        if nk:
+            gr.settle_keys(ob, nk)
+        gr.embroider(ob)
+    return ob
+
+
 def main(args):
     import bpy
     import custodia_sanador_m as cm
@@ -142,11 +224,13 @@ def main(args):
     ctx = contexto.Ctx("m")
     entrega.luz()
     obs = {
-        "pecho": lcm.build(ctx, "chest", "rara", beads=True),
+        "pecho": build_chest(ctx),
         "vendas": lcm.build(ctx, "arms", "rara"),
         "piernas": lcm.build(ctx, "legs", "rara", end="cola"),
         "sandalias": lcm.build(ctx, "feet", "rara"),
     }
+    add_pauldrons(ctx, obs["pecho"])
+    add_bracers(ctx, obs["vendas"])
     for o in obs.values():
         o["rareza"], o["juego"] = RARITY, SETNAME
     apply_mats(obs.values())
