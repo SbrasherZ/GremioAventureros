@@ -381,7 +381,6 @@ public partial class AdventurerFigure : MonoBehaviour
         else { manArmour = worn; manClass = a.Class; }
         var uniform = SchoolUniform(woman, new System.Random(seed ^ TuckSeedSalt).Next(2) == 0 && !Covered(GearSlot.Legs) && !robe && !mageSkirt);
         var shown = new System.Collections.Generic.List<string>();
-        if (System.Array.Exists(Extra(GearSlot.Chest), HeavyArmour.IsArchmage)) shown.Add("camisa"); // before Extra so PressUnder runs on the intact overcoat before Cloth
         foreach (var slot in new[] { GearSlot.Chest, GearSlot.Legs, GearSlot.Feet, GearSlot.Hands, GearSlot.Head }) // first: the uniform's waist goes in under the corset
             shown.AddRange(Extra(slot));
         if (!Covered(GearSlot.Chest) && !robe) shown.Add(uniform[0]);

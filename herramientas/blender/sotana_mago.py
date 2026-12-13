@@ -33,11 +33,11 @@ LININGS_M = [(0.36, 0.06, 0.10), (0.55, 0.42, 0.14), (0.10, 0.24, 0.30)]
 TABARDS = [(0.86, 0.80, 0.66), (0.80, 0.80, 0.84)]
 GOLD = (0.80, 0.66, 0.36)
 
-OPEN_TOP = 1.20                  # humano_f heights x ZK: the overcoat opens under the chest
+OPEN_TOP = 1.00                  # humano_f heights x ZK: the overcoat stays closed to the waist/belt, opening over the trousers
 OPEN = dict(w0=0.03, spread=0.12)
 HEM_FRONT = 0.34                 # the front hem this high (humano_f): the tails hang longer behind
 HEM_POINTS = (10, 0.07)          # points round the hem, m deep
-SLEEVE_POINT = (0.18, 2.0)       # hanging sleeves: the underside runs on this many m, sharpness (tela_base.bell)
+SLEEVE_POINT = (0.08, 2.0)       # hanging sleeves: subtle point that keeps the hand and fingers clear for staves/wands
 TABARD = dict(xs=(0.0,), w=0.062, top=1.40, bottom=0.62, point=0.09)
 # to mid-thigh, on the hips' weights: to the hem it hung over the opening and each thigh dragged it across the stride
 SEAL = dict(z=1.22, r=0.038, h=0.006, gem=0.014, out=0.006, bar=0.006)     # the tabard's medallion (adornos.clasp)
@@ -88,7 +88,7 @@ def variant(seed):
         rc.choice = lambda seq: seq[0]
     st = dict(tm.BASE, **tm.MALE)
     st.update(fabric=vm.SPIDER, mat="decor_archimago_seda_arana", colour=ROBES_M[robe],
-              sleeve=dict(tm.BASE["sleeve"], **tm.MALE_SLEEVE, point=SLEEVE_POINT), hem_z=tm.MALE_LENGTHS[1],
+              sleeve={**tm.BASE["sleeve"], **tm.MALE_SLEEVE, "length": 0.22, "point": SLEEVE_POINT}, hem_z=tm.MALE_LENGTHS[1],
               hem_front=HEM_FRONT * tb.NECK_M / tb.NECK_F, hem_points=HEM_POINTS, slit_z=-1.0)
     deco = dict(waist=waist, book=has_book, lining=rc.choice(LININGS_M), tabard=rc.choice(TABARDS), trim_colour=GOLD,
                 sash_colour=rc.choice(vm.BOWS_R), rune_ground=tuple(0.6 * c for c in st["colour"]))

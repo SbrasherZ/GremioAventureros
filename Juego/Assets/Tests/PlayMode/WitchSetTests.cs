@@ -720,7 +720,7 @@ public class WitchSetTests : GuildSceneFixture
         yield return null;
         var set = StageSet();
         var f = Dress(Wearer(Rarity.Rare, 0, AdventurerClass.Sorcerer, Gender.Male));
-        for (int i = 0; i < 45; i++) { f.Tick(Time.deltaTime, f.transform.position + Vector3.forward * 3f, false); yield return null; }
+        for (int i = 0; i < 45; i++) { f.Tick(Time.deltaTime, null, false); yield return null; }
 
         var worn = Worn(f);
         CollectionAssert.Contains(worn, HeavyArmour.ArchmagePrefix + "0_m");

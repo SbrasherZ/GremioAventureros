@@ -450,12 +450,6 @@ public sealed partial class HeavyArmour : MonoBehaviour
                 }
                 if (piece == UniformTrousersPiece) trousers = smr;
 
-                if (IsArchmage(piece))
-                    foreach (var shirt in renderers.FindAll(r => r != null && r.name.StartsWith("camisa", StringComparison.Ordinal)))
-                    {
-                        SyncShapes();
-                        PressUnder(shirt, smr, toAxis: false, gap: 0.008f);
-                    }
                 if (isClothPiece)
                 {
                     bool uniformSkirt = piece == UniformSkirtPiece;
