@@ -229,6 +229,7 @@ public sealed partial class HeavyArmour : MonoBehaviour
         [CraneSandals + CraneSet + FemaleSuffix] = (0f, CraneSole),
         [CraneSandals + CraneRareSet + FemaleSuffix] = (0f, CraneSole),
         [CraneSandals + CraneSet + MaleSuffix] = (0f, CraneSole), // luchador_comun_m.py builds his with her sandals' soles
+        [CraneSandals + CraneRareSet + MaleSuffix] = (0f, CraneSole),
         [KnightBoots + FemaleSuffix] = (0f, KnightSole),
         [WarriorBoots + FemaleSuffix] = (0f, WarriorSole),
         [MageBoots + FemaleSuffix] = (0f, MageSole),

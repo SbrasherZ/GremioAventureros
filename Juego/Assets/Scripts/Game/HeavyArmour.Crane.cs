@@ -35,7 +35,7 @@ public sealed partial class HeavyArmour
             _ => null,
         };
         if (slot == null) return null;
-        if (woman && piece.Rarity >= Rarity.Rare) return slot + CraneRareSet;
+        if (piece.Rarity >= Rarity.Rare) return slot + CraneRareSet;
         return woman || slot == CraneWraps || slot == CraneSandals ? slot + CraneSet : slot + CraneSet + CraneVariantTag + CraneManVariantOf(piece.Seed);
     }
 

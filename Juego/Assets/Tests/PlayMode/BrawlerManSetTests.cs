@@ -37,7 +37,7 @@ public class BrawlerManSetTests : GuildSceneFixture
     [Test]
     public void ManBrawlerWearsHisGrullaAtEveryRarity()
     {
-        foreach (var rarity in new[] { Rarity.Common, Rarity.Uncommon, Rarity.Rare, Rarity.Epic, Rarity.Legendary })
+        foreach (var rarity in new[] { Rarity.Common, Rarity.Uncommon })
         {
             for (int seed = 0; seed < 2 * HeavyArmour.CraneManVariantCount; seed++)
             {
@@ -48,6 +48,14 @@ public class BrawlerManSetTests : GuildSceneFixture
             Assert.AreEqual("luchador_vendas_grulla", HeavyArmour.CranePiece(Item(GearSlot.Hands, rarity, 5), false, AdventurerClass.Brawler), $"{rarity} wraps");
             Assert.AreEqual("luchador_sandalias_grulla", HeavyArmour.CranePiece(Item(GearSlot.Feet, rarity, 5), false, AdventurerClass.Brawler), $"{rarity} sandals");
             Assert.IsNull(HeavyArmour.CranePiece(Item(GearSlot.Head, rarity), false, AdventurerClass.Brawler), $"{rarity} head: no piece");
+            Assert.AreEqual(AdventurerFigure.ArmourModel.Crane, AdventurerFigure.ModelOf(Item(GearSlot.Chest, rarity), false, AdventurerClass.Brawler), $"{rarity}: no mage tunic");
+        }
+        foreach (var rarity in new[] { Rarity.Rare, Rarity.Epic, Rarity.Legendary })
+        {
+            Assert.AreEqual("luchador_pecho_rara", HeavyArmour.CranePiece(Item(GearSlot.Chest, rarity, 2), false, AdventurerClass.Brawler), $"{rarity} chest");
+            Assert.AreEqual("luchador_vendas_rara", HeavyArmour.CranePiece(Item(GearSlot.Hands, rarity, 2), false, AdventurerClass.Brawler), $"{rarity} wraps");
+            Assert.AreEqual("luchador_piernas_rara", HeavyArmour.CranePiece(Item(GearSlot.Legs, rarity, 2), false, AdventurerClass.Brawler), $"{rarity} legs");
+            Assert.AreEqual("luchador_sandalias_rara", HeavyArmour.CranePiece(Item(GearSlot.Feet, rarity, 2), false, AdventurerClass.Brawler), $"{rarity} sandals");
             Assert.AreEqual(AdventurerFigure.ArmourModel.Crane, AdventurerFigure.ModelOf(Item(GearSlot.Chest, rarity), false, AdventurerClass.Brawler), $"{rarity}: no mage tunic");
         }
         Assert.AreEqual(-1 % HeavyArmour.CraneManVariantCount + HeavyArmour.CraneManVariantCount, HeavyArmour.CraneManVariantOf(-1), "negative seeds wrap");
@@ -109,11 +117,26 @@ public class BrawlerManSetTests : GuildSceneFixture
             Object.Destroy(f.gameObject);
             yield return null;
         }
+        var rare = Dress(Wearer(Rarity.Rare, 0));
+        for (int i = 0; i < SettleFrames; i++) { rare.Tick(Time.deltaTime, null, false); yield return null; }
+        var rareWorn = Worn(rare);
+        foreach (var name in new[] { "luchador_pecho_rara_m", "luchador_piernas_rara_m", "luchador_piernas_tela_rara_m", "luchador_vendas_rara_m", "luchador_sandalias_rara_m" })
+            CollectionAssert.Contains(rareWorn, name, "Rare man brawler");
+        Assert.IsTrue(rare.Armour.Heel.HasValue && rare.Armour.Heel.Value.hipLift > 0f, "Rare stands on the sandals' soles");
+        foreach (var smr in rare.Armour.Renderers.Where(r => r && r.name.StartsWith("luchador_", StringComparison.Ordinal)))
+            foreach (var m in smr.sharedMaterials)
+                Assert.IsTrue(m != null && m.mainTexture != null, $"Rare {smr.name}: material {(m == null ? "null" : m.name)} has its base map");
+        string rareDir = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "docs", "galeria", "personajes", "luchador_rara_m"));
+        Directory.CreateDirectory(rareDir);
+        Shot(rare, "rara_frente", 0, rareDir);
+        Shot(rare, "rara_espalda", 180, rareDir);
+        Shot(rare, "rara_34", -35, rareDir);
+        Object.Destroy(rare.gameObject);
         foreach (var o in set) Object.Destroy(o);
         Time.captureDeltaTime = 0;
     }
 
-    static void Shot(AdventurerFigure f, string name, float yaw)
+    static void Shot(AdventurerFigure f, string name, float yaw, string folder = null)
     {
         var cam = new GameObject("QA camera").AddComponent<Camera>();
         cam.enabled = false;
@@ -133,7 +156,7 @@ public class BrawlerManSetTests : GuildSceneFixture
         image.ReadPixels(new Rect(0, 0, W, H), 0, 0);
         image.Apply();
         RenderTexture.active = null;
-        File.WriteAllBytes(Path.Combine(Folder, "unity_" + name + ".jpg"), image.EncodeToJPG(90));
+        File.WriteAllBytes(Path.Combine(folder ?? Folder, "unity_" + name + ".jpg"), image.EncodeToJPG(90));
         rt.Release();
         Object.Destroy(rt);
         Object.Destroy(image);
