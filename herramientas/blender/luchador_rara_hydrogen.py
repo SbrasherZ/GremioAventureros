@@ -2396,6 +2396,17 @@ def export():
         ob.name = me.name = name
         me.vertices.foreach_set("co", [c for k in me.shape_keys.reference_key.data for c in k.co])
         me.update()
+        if s == "legs":
+            brief_idx = next((i for i, m in enumerate(me.materials) if m and m.name == "luchador_rara_calzon"), -1)
+            if brief_idx >= 0:
+                brief_verts = {v for p in me.polygons if p.material_index == brief_idx for v in p.vertices}
+                for kb in me.shape_keys.key_blocks:
+                    for vi in brief_verts:
+                        co = kb.data[vi].co
+                        if co.y < 0.0 and abs(co.x) < 0.115 and 0.83 < co.z < 0.92:
+                            co.y += 0.0035
+                me.vertices.foreach_set("co", [c for k in me.shape_keys.reference_key.data for c in k.co])
+                me.update()
         out = [ob]
         if s == "legs" and at.FREE_ATTR in me.color_attributes:
             lib = np.array([d.color[0] for d in me.color_attributes[at.FREE_ATTR].data])

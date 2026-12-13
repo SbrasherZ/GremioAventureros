@@ -151,9 +151,8 @@ def add_pauldrons(ctx, chest_ob):
     NP = bf.vnormals(skin.P0, skin.T)
     nk = next((n for n in ("Jaw_Wide", "Nose_Long", "Eyes_Big", "Ears_Long") if n in ctx.body.data.shape_keys.key_blocks), None)
     keys = tela.llaves(ctx) + ([nk] if nk else [])
-    base_cfg = dict(r=0.075, drop=0.018, lens=(0.175, 0.130, 0.085), zig=(5, 0.008, "pluma"),
-                    ease=0.010, step=0.0042, rachis=False, studs=3, flare=0.016,
-                    mats=(0, 10, 11), rim_mat=7)
+    base_cfg = dict(r=0.088, drop=0.018, lens=(0.175, 0.130, 0.085), zig=(5, 0.004, "pico"),
+                    ease=0.011, step=0.0042, rachis=False, studs=3, flare=0.016)
     layers, decos = [], []
     for s in (-1, 1):
         S = dict(base_cfg, side=s, stud=lambda D, run: [D.stud(i, 0.0040, 0.0026, 7) for i in run])
@@ -179,7 +178,7 @@ def add_bracers(ctx, arms_ob):
     NP = bf.vnormals(skin.P0, skin.T)
     nk = next((n for n in ("Jaw_Wide", "Nose_Long", "Eyes_Big", "Ears_Long") if n in ctx.body.data.shape_keys.key_blocks), None)
     keys = tela.llaves(ctx) + ([nk] if nk else [])
-    bracers = [cj.layer(skin, C, cj.cut_arm(C, dict(s0=0.22, s1=0.72, side=s)), 0.0058, NP, mats=(0, 7), trim=0.004)
+    bracers = [cj.layer(skin, C, cj.cut_arm(C, dict(s0=0.18, s1=0.68, side=s)), 0.0068, NP, mats=(0, 7), trim=0.004)
                for s in (-1, 1)]
     b_ob = cj.piece("luchador_brazal_tmp", "luchador_rara_m", ctx.body, ctx.rig, skin, bracers, [], keys)
     mats_12 = list(arms_ob.data.materials[:12])
@@ -198,7 +197,7 @@ def build_chest(ctx):
     keys = tela.llaves(ctx) + ([nk] if nk else [])
     with lcm.lifted(ctx, True, "cola"):
         gr.CHEST_PARTS = dict(cord=True, skirt=True, beads=True)
-        gr.Z_CORD = ctx.C.M["crotch"] + 0.155
+        gr.Z_CORD = ctx.C.M["crotch"] + 0.172
         ob = gr.chest(ctx.C, ctx.body, ctx.rig, ctx.skin, keys)
         ob.name = ob.data.name = "luchador_pecho_m_rara"
         own = np.zeros(len(ob.data.vertices))

@@ -802,4 +802,5 @@ La barra «Busto» va de 9,5 a 112,2 mm de proyección del pezón (la base, 16,9
 
 - **2026-12-13, Estampados de hilo en Grulla Carmesí Rara (`ArmourImport.cs` + `HeavyArmour.Print.cs`)**:
   - Activado `print: true` (`TelaEstampada.shader`, `ImporterVersion = 37`) en `luchador_rara_chaqueta`, `luchador_rara_faja` y `luchador_rara_pano` (dejando bordes marfil, pantalón/calzón y bordados de grulla limpios).
-  - `DyePrints` aplica `rombos`, `enredadera` o `flores` por semilla (`rep = 8f`, `strength = 0.48f`, con fallback de hilo carmesí `0xAA1E2D` a oro `0xCDA04E` para que no se pierda sobre tela carmesí). Verificado en `BrawlerSetTests` + `BrawlerManSetTests` (5/5 Passed).
+  - `DyePrints` aplica `rombos`, `enredadera` o `flores` por semilla (`rep = 8f`, `strength = 0.48f`, con fallback de hilo carmesí `0xAA1E2D` a oro `0xCDA04E` para que no se pierda sobre tela carmesí).
+  - **Pulido final (hombre y mujer)**: en `luchador_rara_m.py` se ampliaron las hombreras (`r = 0.088`, `zig = (5, 0.004, "pico")`), se subió `Z_CORD` a `crotch + 0.172` (arriba de la faja para que no asome por atrás) y se extendió el guardabrazo (`0.18..0.68`, `ease = 0.0068`); en `luchador_rara_hydrogen.py` `export()` se metió el calzón 3,5 mm bajo la esquina superior del paño delantero. Verificado en `BrawlerSetTests` + `BrawlerManSetTests` (5/5 Passed).
