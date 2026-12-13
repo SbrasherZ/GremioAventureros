@@ -12,6 +12,8 @@ public sealed partial class HeavyArmour
         PrintRepId = Shader.PropertyToID("_PrintRep"), PrintStrengthId = Shader.PropertyToID("_PrintStrength");
     // The elven archer's embroidery: a fine, faint motif (the shader default is 4 tiles per metre at full strength, the witch's bold print).
     const float ArcherRarePrintRep = 10f, ArcherRarePrintStrength = 0.55f;
+    const float CraneRarePrintRep = 8f, CraneRarePrintStrength = 0.48f;
+    static readonly string[] CraneRareMotifs = { "rombos", "enredadera", "flores" };
     // Where the elven archer's print goes: "the point isn't that the WHOLE uniform has those motifs, it's knowing where to put them so it
     // looks pretty: on the skirt, on the cape or on the gloves" (author, 2026-12-09). The bodice silk and the sash stay plain.
     [Flags] public enum PrintZone { None = 0, Cape = 1, Skirt = 2, Gloves = 4 }
@@ -48,24 +50,40 @@ public sealed partial class HeavyArmour
         foreach (var item in worn)
         {
             if (!ArmourPrints.Has(item)) continue;
-            string[] names = WitchPieces(item, woman, cls); // the Witch and the woman Marksman's Rare set are printed
+            string[] names = WitchPieces(item, woman, cls); // the Witch, woman Marksman's Rare set, and Brawler Rare set are printed
             if (names.Length == 0) names = ArcherPieces(item, woman, cls);
+            if (names.Length == 0 && CranePiece(item, woman, cls) is string crane && IsCraneRare(crane))
+                names = new[] { crane, crane.Replace("_rara", "_tela_rara") };
             if (names.Length == 0 || IsHealer(names[0]) || IsArchmage(names[0]) || (IsArcher(names[0]) && !IsArcherRare(names[0]))) continue; // the archer's heads, archmage and Common pieces carry no print
             bool elven = IsArcherRare(names[0]); // the elven set takes nature motifs, the witch's list reads as logos on it
-            string motif = elven ? ArmourPrints.ElvenMotifs[ArmourPrints.ElvenMotif(item.Seed)] : ArmourPrints.Motifs[ArmourPrints.Motif(item.Seed)];
+            bool craneRare = IsCraneRare(names[0]);
+            string motif = elven ? ArmourPrints.ElvenMotifs[ArmourPrints.ElvenMotif(item.Seed)]
+                : craneRare ? CraneRareMotifs[ArmourPrints.Choice(item.Seed, CraneRareMotifs.Length)]
+                : ArmourPrints.Motifs[ArmourPrints.Motif(item.Seed)];
             if (!PrintMasks.TryGetValue(motif, out var mask) || mask == null)
                 PrintMasks[motif] = mask = Resources.Load<Texture2D>(PrintMaskPath + motif + "_mask");
             if (mask == null) { Debug.LogError($"HeavyArmour: print mask '{motif}' not found."); continue; }
             uint rgb = ArmourPrints.Thread(item.Seed);
+            if (craneRare && rgb == 0xAA1E2Du) rgb = 0xCDA04Eu; // crimson thread vanishes on crimson cloth: fall back to gold
             var colour = new Color32((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb, 255);
             foreach (var smr in renderers)
             {
                 if (smr == null || !Array.Exists(names, n => smr.name.StartsWith(n, StringComparison.Ordinal))) continue;
-                if (!elven)
+                if (!elven && !craneRare)
                 {
                     smr.GetPropertyBlock(printBlock);
                     printBlock.SetTexture(PrintMaskId, mask);
                     printBlock.SetColor(PrintColorId, colour);
+                    smr.SetPropertyBlock(printBlock);
+                    continue;
+                }
+                if (craneRare)
+                {
+                    smr.GetPropertyBlock(printBlock);
+                    printBlock.SetTexture(PrintMaskId, mask);
+                    printBlock.SetColor(PrintColorId, colour);
+                    printBlock.SetFloat(PrintRepId, CraneRarePrintRep);
+                    printBlock.SetFloat(PrintStrengthId, CraneRarePrintStrength);
                     smr.SetPropertyBlock(printBlock);
                     continue;
                 }

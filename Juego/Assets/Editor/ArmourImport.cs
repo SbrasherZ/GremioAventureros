@@ -16,7 +16,7 @@ sealed class ArmourImport : AssetPostprocessor
     const string PrintShaderPath = "Assets/Resources/Armaduras/TelaEstampada.shader"; // two-sided cloth with a thread print
     const string LitShaderName = "Universal Render Pipeline/Lit";
 
-    const uint ImporterVersion = 36; // bump when the settings below change so armour assets reimport
+    const uint ImporterVersion = 37; // bump when the settings below change so armour assets reimport
     const float FullMetallic = 1f; // multiplier over _MetallicGlossMap RGB (metallic channel)
     const float FullSmoothness = 1f; // multiplier over _MetallicGlossMap A (smoothness channel)
     const float MetallicAlphaChannel = 0f; // URP Lit smoothness source: 0 = Metallic Alpha, 1 = Albedo Alpha
@@ -178,9 +178,9 @@ sealed class ArmourImport : AssetPostprocessor
         new MaterialSpec("decor_sombrero_costura", 1f, 1.6f, msKey: "decor_sombrero_fieltro"),
         new MaterialSpec("sombrero_metal",         2f, 2.0f, norKey: "acero"),
         // the woman brawler's Rare set (luchador_rara_hydrogen.py): baked crimson/ivory/gold/black maps, never tinted by DyeCrane
-        new MaterialSpec("luchador_rara_chaqueta",      5f, 1.6f, twoSided: true),
-        new MaterialSpec("luchador_rara_faja",          5f, 1.6f, twoSided: true),
-        new MaterialSpec("luchador_rara_pano",          5f, 1.6f, twoSided: true),
+        new MaterialSpec("luchador_rara_chaqueta",      5f, 1.6f, twoSided: true, print: true),
+        new MaterialSpec("luchador_rara_faja",          5f, 1.6f, twoSided: true, print: true),
+        new MaterialSpec("luchador_rara_pano",          5f, 1.6f, twoSided: true, print: true),
         new MaterialSpec("luchador_rara_marfil",        5f, 1.6f, twoSided: true),
         new MaterialSpec("luchador_rara_costura",       5f, 1.6f, twoSided: true),
         new MaterialSpec("luchador_rara_calzon",        3f, 1.6f, twoSided: true),
