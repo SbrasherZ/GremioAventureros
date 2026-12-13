@@ -39,12 +39,11 @@ public sealed partial class HeavyArmour
         return slot == null ? null : slot + set;
     }
 
-    // His Uncommon set "del Halcon de Alba" (cuero_halcon_m.py): every piece in eight cuts by the item's seed, exported as
-    // cuero_<slot>_halcon_s<k>_m. No hood.
-    // shortcut: Rare and up wear it too until his own Rare set is made (hers go to the Zarza).
+    // His Uncommon set "del Halcon de Alba" (cuero_halcon_m.py) and Rare+ set "de la Zarza" (cuero_zarza_m.py):
+    // every piece in eight cuts by the item's seed, exported as cuero_<slot>_{halcon,zarza}_s<k>_m. No hood.
     public const int LeatherManVariantCount = 8;
-    const string LeatherManFalcon = "halcon_s";
-    static bool IsLeatherMan(string piece) => piece.StartsWith("cuero_", StringComparison.Ordinal) && piece.Contains(LeatherManFalcon);
+    const string LeatherManFalcon = "halcon_s", LeatherManThorn = "zarza_s";
+    static bool IsLeatherMan(string piece) => piece.StartsWith("cuero_", StringComparison.Ordinal) && (piece.Contains(LeatherManFalcon) || piece.Contains(LeatherManThorn));
 
     static string LeatherManPiece(GearItem piece)
     {
@@ -56,7 +55,8 @@ public sealed partial class HeavyArmour
             GearSlot.Feet => LeatherBoots,
             _ => null,
         };
-        return slot == null ? null : slot + LeatherManFalcon + ((piece.Seed % LeatherManVariantCount) + LeatherManVariantCount) % LeatherManVariantCount;
+        string set = piece.Rarity >= Rarity.Rare ? LeatherManThorn : LeatherManFalcon;
+        return slot == null ? null : slot + set + ((piece.Seed % LeatherManVariantCount) + LeatherManVariantCount) % LeatherManVariantCount;
     }
 
     // The Common set "del Sendero" (cuero_ligero.py): hers by the item's seed, exported as cuero_<slot>_comun_s<k>

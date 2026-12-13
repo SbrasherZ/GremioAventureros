@@ -39,13 +39,18 @@ public class LeatherManSetTests : GuildSceneFixture
     [Test]
     public void ManWearsTheFalconFromUncommonUp()
     {
-        foreach (var rarity in new[] { Rarity.Uncommon, Rarity.Rare, Rarity.Epic, Rarity.Legendary })
+        for (int seed = 0; seed < 2 * HeavyArmour.LeatherManVariantCount; seed++)
+            for (int i = 0; i < Slots.Length; i++)
+                Assert.AreEqual(SlotNames[i] + seed % HeavyArmour.LeatherManVariantCount, HeavyArmour.LeatherPiece(Item(Slots[i], Rarity.Uncommon, seed), false), $"Uncommon {Slots[i]} seed {seed}");
+        Assert.IsNull(HeavyArmour.LeatherPiece(Item(GearSlot.Head, Rarity.Uncommon), false), "Uncommon: no hood for him");
+        Assert.AreEqual(AdventurerFigure.ArmourModel.LeatherFalcon, AdventurerFigure.ModelOf(Item(GearSlot.Chest, Rarity.Uncommon), false), "Uncommon model");
+        foreach (var rarity in new[] { Rarity.Rare, Rarity.Epic, Rarity.Legendary })
         {
             for (int seed = 0; seed < 2 * HeavyArmour.LeatherManVariantCount; seed++)
                 for (int i = 0; i < Slots.Length; i++)
-                    Assert.AreEqual(SlotNames[i] + seed % HeavyArmour.LeatherManVariantCount, HeavyArmour.LeatherPiece(Item(Slots[i], rarity, seed), false), $"{rarity} {Slots[i]} seed {seed}");
+                    Assert.AreEqual(SlotNames[i].Replace("halcon_s", "zarza_s") + seed % HeavyArmour.LeatherManVariantCount, HeavyArmour.LeatherPiece(Item(Slots[i], rarity, seed), false), $"{rarity} {Slots[i]} seed {seed}");
             Assert.IsNull(HeavyArmour.LeatherPiece(Item(GearSlot.Head, rarity), false), $"{rarity}: no hood for him");
-            Assert.AreEqual(AdventurerFigure.ArmourModel.LeatherFalcon, AdventurerFigure.ModelOf(Item(GearSlot.Chest, rarity), false), $"{rarity} model");
+            Assert.AreEqual(AdventurerFigure.ArmourModel.LeatherThorn, AdventurerFigure.ModelOf(Item(GearSlot.Chest, rarity), false), $"{rarity} model");
         }
         Assert.AreEqual("cuero_jubon", HeavyArmour.LeatherPiece(Item(GearSlot.Chest, Rarity.Common), false), "his Common set is untouched");
     }
@@ -99,11 +104,27 @@ public class LeatherManSetTests : GuildSceneFixture
             Object.Destroy(f.gameObject);
             yield return null;
         }
+        string zarzaDir = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "docs", "galeria", "personajes", "cuero_zarza_m"));
+        Directory.CreateDirectory(zarzaDir);
+        foreach (int seed in new[] { 0, 1 })
+        {
+            var f = Dress(Wearer(Rarity.Rare, seed));
+            for (int i = 0; i < SettleFrames; i++) { f.Tick(Time.deltaTime, null, false); yield return null; }
+            var worn = Worn(f);
+            foreach (var name in SlotNames)
+                CollectionAssert.Contains(worn, name.Replace("halcon_s", "zarza_s") + seed + "_m", $"zarza s{seed}");
+            Assert.AreEqual(seed == TailSeed, f.Armour.HasCloth, $"zarza s{seed}: tail Cloth");
+            Assert.IsTrue(f.Armour.Heel.HasValue && f.Armour.Heel.Value.hipLift > 0f, $"zarza s{seed}: boot soles");
+            Shot(f, $"zarza_s{seed}_frente", 0, zarzaDir);
+            Shot(f, $"zarza_s{seed}_espalda", 180, zarzaDir);
+            Object.Destroy(f.gameObject);
+            yield return null;
+        }
         foreach (var o in set) Object.Destroy(o);
         Time.captureDeltaTime = 0;
     }
 
-    static void Shot(AdventurerFigure f, string name, float yaw)
+    static void Shot(AdventurerFigure f, string name, float yaw, string folder = null)
     {
         var cam = new GameObject("QA camera").AddComponent<Camera>();
         cam.enabled = false;
@@ -123,7 +144,7 @@ public class LeatherManSetTests : GuildSceneFixture
         image.ReadPixels(new Rect(0, 0, W, H), 0, 0);
         image.Apply();
         RenderTexture.active = null;
-        File.WriteAllBytes(Path.Combine(Folder, "unity_" + name + ".jpg"), image.EncodeToJPG(90));
+        File.WriteAllBytes(Path.Combine(folder ?? Folder, "unity_" + name + ".jpg"), image.EncodeToJPG(90));
         rt.Release();
         Object.Destroy(rt);
         Object.Destroy(image);
