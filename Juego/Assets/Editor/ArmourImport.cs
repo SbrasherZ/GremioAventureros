@@ -16,7 +16,7 @@ sealed class ArmourImport : AssetPostprocessor
     const string PrintShaderPath = "Assets/Resources/Armaduras/TelaEstampada.shader"; // two-sided cloth with a thread print
     const string LitShaderName = "Universal Render Pipeline/Lit";
 
-    const uint ImporterVersion = 35; // bump when the settings below change so armour assets reimport
+    const uint ImporterVersion = 36; // bump when the settings below change so armour assets reimport
     const float FullMetallic = 1f; // multiplier over _MetallicGlossMap RGB (metallic channel)
     const float FullSmoothness = 1f; // multiplier over _MetallicGlossMap A (smoothness channel)
     const float MetallicAlphaChannel = 0f; // URP Lit smoothness source: 0 = Metallic Alpha, 1 = Albedo Alpha
@@ -160,7 +160,7 @@ sealed class ArmourImport : AssetPostprocessor
         new MaterialSpec("decor_vestido_seda_arana",             3f, 1.0f, twoSided: true),
         // male Rare archmage overcoat (sotana_mago.py, sotana_exportar.py): baked colours, gold trims, brocade tabard, chained book
         new MaterialSpec("decor_archimago_seda_arana_libro_metal", 2f, 0.4f),
-        new MaterialSpec("decor_archimago_seda_arana_hombreras",   3f, 1.0f, twoSided: true),
+        new MaterialSpec("decor_archimago_seda_arana_hombreras",   5f, 0.6f, twoSided: true, smooth: ArcherSilkSmoothness),
         new MaterialSpec("decor_archimago_seda_arana_medallon",    2f, 0.4f),
         new MaterialSpec("decor_archimago_seda_arana_tabardo",     5f, 1.8f, twoSided: true),
         new MaterialSpec("decor_archimago_seda_arana_paginas",     1f, 0.6f),
@@ -170,7 +170,7 @@ sealed class ArmourImport : AssetPostprocessor
         new MaterialSpec("decor_archimago_seda_arana_runas",       1f, 1.5f, twoSided: true),
         new MaterialSpec("decor_archimago_seda_arana_faja",        4f, 1.5f, twoSided: true),
         new MaterialSpec("decor_archimago_seda_arana_gema",        2f, 0.4f),
-        new MaterialSpec("decor_archimago_seda_arana",             4f, 1.8f, twoSided: true),
+        new MaterialSpec("decor_archimago_seda_arana",             6f, 0.55f, twoSided: true, smooth: ArcherSilkSmoothness),
         // mage hat (sombrero_mago.py): grey maps, tinted by rarity and seed (HeavyArmour.DyeHat); the metal's is silver
         new MaterialSpec("decor_sombrero_fieltro", 5f, 2.2f),
         new MaterialSpec("decor_sombrero_forro",   5f, 1.6f),
