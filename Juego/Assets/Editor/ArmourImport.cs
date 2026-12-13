@@ -177,6 +177,22 @@ sealed class ArmourImport : AssetPostprocessor
         new MaterialSpec("decor_sombrero_cinta",   1f, 1.3f),
         new MaterialSpec("decor_sombrero_costura", 1f, 1.6f, msKey: "decor_sombrero_fieltro"),
         new MaterialSpec("sombrero_metal",         2f, 2.0f, norKey: "acero"),
+        // the woman brawler's Rare set (luchador_rara_hydrogen.py): baked crimson/ivory/gold/black maps, never tinted by DyeCrane
+        new MaterialSpec("luchador_rara_chaqueta",      5f, 1.6f, twoSided: true),
+        new MaterialSpec("luchador_rara_faja",          5f, 1.6f, twoSided: true),
+        new MaterialSpec("luchador_rara_pano",          5f, 1.6f, twoSided: true),
+        new MaterialSpec("luchador_rara_marfil",        5f, 1.6f, twoSided: true),
+        new MaterialSpec("luchador_rara_costura",       5f, 1.6f, twoSided: true),
+        new MaterialSpec("luchador_rara_calzon",        3f, 1.6f, twoSided: true),
+        new MaterialSpec("luchador_rara_venda",         7f, 1.6f, twoSided: true),
+        new MaterialSpec("luchador_rara_madera",        9f, 0.8f),
+        new MaterialSpec("luchador_rara_paja",          9f, 2.2f),
+        new MaterialSpec("luchador_rara_correa",        9f, 1.8f),
+        new MaterialSpec("luchador_rara_cordon_oro",    9f, 1.8f, twoSided: true),
+        new MaterialSpec("luchador_rara_cuello_plumas", 1f, 1.6f, twoSided: true),
+        new MaterialSpec("luchador_rara_faja_plumas",   1f, 1.6f, twoSided: true),
+        new MaterialSpec("luchador_rara_grulla_pecho",  1f, 1.6f, twoSided: true),
+        new MaterialSpec("luchador_rara_pano_grulla",   1f, 1.6f, twoSided: true),
         // the woman brawler's set (luchador_grulla.py): grey maps dyed by seed and rarity (HeavyArmour.DyeCrane), embroidered ones with
         // a base per palette (_c1.._c3 in the same folder); the linens share theirs, their weave under the sheets' 2.6 (in raking light it
         // came out in patches on a big bust)

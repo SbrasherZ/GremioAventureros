@@ -2365,11 +2365,82 @@ def measure(body, rig, skin, obs, C):
     pg.reset_pose(rig)
 
 
+def export_maps():
+    import shutil
+    tex = os.path.join(lg.GAME, "texturas")
+    os.makedirs(tex, exist_ok=True)
+    seen = set()
+    for m in bpy.data.materials:
+        if not m.name.startswith("luchador_rara_") or m.name in seen:
+            continue
+        seen.add(m.name)
+        for k, q in lg.maps_of(m).items():
+            if k in ("base", "ms", "nor") and os.path.exists(q):
+                shutil.copyfile(q, os.path.join(tex, "%s_%s.png" % (m.name, k)))
+
+
+def export():
+    """Export luchador_<pecho|vendas|piernas|sandalias>_rara_f.fbx; legs separate libre > 0 into luchador_piernas_tela_rara_f."""
+    import shutil
+    import gotica_casco as gc
+    os.makedirs(lg.GAME, exist_ok=True)
+    for s in SLOTS:
+        bpy.ops.wm.open_mainfile(filepath=KIT)
+        src_name = "luchador_rara_%s_f" % NAMES[s]
+        name = "luchador_%s_rara_f" % NAMES[s]
+        ob = bpy.data.objects[src_name]
+        rig = ob.find_armature()
+        for o in [o for o in bpy.data.objects if o.type == "MESH" and o != ob]:
+            bpy.data.objects.remove(o)
+        me = ob.data
+        ob.name = me.name = name
+        me.vertices.foreach_set("co", [c for k in me.shape_keys.reference_key.data for c in k.co])
+        me.update()
+        out = [ob]
+        if s == "legs" and at.FREE_ATTR in me.color_attributes:
+            lib = np.array([d.color[0] for d in me.color_attributes[at.FREE_ATTR].data])
+            if any(lib > 0):
+                bpy.context.view_layer.objects.active = ob
+                for o in bpy.context.selected_objects:
+                    o.select_set(False)
+                ob.hide_set(False)
+                ob.select_set(True)
+                ob.active_shape_key_index = 0
+                bpy.ops.object.mode_set(mode="EDIT")
+                bpy.ops.mesh.select_mode(type="FACE")
+                bpy.ops.mesh.select_all(action="DESELECT")
+                bpy.ops.object.mode_set(mode="OBJECT")
+                me.polygons.foreach_set("select", [any(lib[v] > 0 for v in q.vertices) for q in me.polygons])
+                bpy.ops.object.mode_set(mode="EDIT")
+                bpy.ops.mesh.separate(type="SELECTED")
+                bpy.ops.object.mode_set(mode="OBJECT")
+                new = next(o for o in bpy.context.selected_objects if o != ob)
+                new.name = new.data.name = name.replace("_rara", "_tela_rara")
+                out.append(new)
+        for o in out:
+            used = {q.material_index for q in o.data.polygons}
+            for i in reversed(range(len(o.data.materials))):
+                if i not in used:
+                    o.data.materials.pop(index=i)
+            o.data.calc_loop_triangles()
+            print("EXPORTADO %s: %d triangulos, %d vertices, %d claves, %s" % (
+                o.name, len(o.data.loop_triangles), len(o.data.vertices),
+                len(o.data.shape_keys.key_blocks) - 1, [m.name for m in o.data.materials]))
+        fbx = os.path.join(ap.OUT, name + ".fbx")
+        gc.export(rig, out, fbx)
+        shutil.copyfile(fbx, os.path.join(lg.GAME, name + ".fbx"))
+    bpy.ops.wm.open_mainfile(filepath=KIT)
+    export_maps()
+
+
 def main(args):
     global TILES
     which = [a[5:] for a in args if a.startswith("foto=")]
     px = next((int(a[3:]) for a in args if a.startswith("px=")), 1200)
     cl.RARITY = RARITY
+    if "export" in args:
+        export()
+        return
     if "solohoja" in args or "solomedir" in args:
         bpy.ops.wm.open_mainfile(filepath=KIT)
         body, rig = bpy.data.objects["humano_f"], bpy.data.objects["humano_f_rig"]

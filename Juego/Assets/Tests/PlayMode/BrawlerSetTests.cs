@@ -17,6 +17,7 @@ using Object = UnityEngine.Object;
 public class BrawlerSetTests : GuildSceneFixture
 {
     static readonly string Folder = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Logs", "screenshots", "luchador"));
+    static readonly string RareFolder = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "docs", "galeria", "personajes", "luchador_rara_hydrogen"));
     static readonly string Report = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Logs", "luchador_unity.txt"));
     static readonly Vector3 Stage = new Vector3(0, 400, 0); // high above the guild: nothing else in the frame
     static readonly Color Background = new Color(0.36f, 0.38f, 0.42f);
@@ -387,12 +388,12 @@ public class BrawlerSetTests : GuildSceneFixture
         Debug.Log(string.Join("\n", notes));
     }
 
-    void Body(AdventurerFigure f, string name, float yaw, Vector3? at = null) => Shot(name, at ?? f.transform.position - Vector3.up, yaw, 0.84f, 1.95f, W, H);
-    void Close(AdventurerFigure f, string name, float yaw, float height, float span) => Shot(name, f.transform.position - Vector3.up, yaw, height, span, 1200, 1200);
+    void Body(AdventurerFigure f, string name, float yaw, Vector3? at = null, string folder = null) => Shot(name, at ?? f.transform.position - Vector3.up, yaw, 0.84f, 1.95f, W, H, folder: folder);
+    void Close(AdventurerFigure f, string name, float yaw, float height, float span, string folder = null) => Shot(name, f.transform.position - Vector3.up, yaw, height, span, 1200, 1200, folder: folder);
     void Far(AdventurerFigure f, string name) => Shot(name, f.transform.position - Vector3.up, -25, 0.84f, 1.95f, W, H, 13f);
 
     // yaw as in the Blender sheets: 0 from the front, negative shows her left side.
-    void Shot(string name, Vector3 floor, float yaw, float height, float span, int width, int tall, float distance = 6f)
+    void Shot(string name, Vector3 floor, float yaw, float height, float span, int width, int tall, float distance = 6f, string folder = null)
     {
         var cam = new GameObject("QA camera").AddComponent<Camera>();
         cam.enabled = false;
@@ -403,7 +404,7 @@ public class BrawlerSetTests : GuildSceneFixture
         var aim = floor + Vector3.up * height;
         var from = aim + Quaternion.Euler(0, yaw, 0) * Vector3.forward * distance;
         cam.transform.SetPositionAndRotation(from, Quaternion.LookRotation(aim - from));
-        Save(Render(cam, width, tall), name);
+        Save(Render(cam, width, tall), name, folder);
         Object.Destroy(cam.gameObject);
     }
 
@@ -423,10 +424,63 @@ public class BrawlerSetTests : GuildSceneFixture
         return image;
     }
 
-    static void Save(Texture2D image, string name)
+    static void Save(Texture2D image, string name, string folder = null)
     {
-        File.WriteAllBytes(Path.Combine(Folder, "unity_" + name + ".jpg"), image.EncodeToJPG(90));
+        File.WriteAllBytes(Path.Combine(folder ?? Folder, "unity_" + name + ".jpg"), image.EncodeToJPG(90));
         Object.Destroy(image);
+    }
+
+    [Test]
+    public void WomanWearsRareCrimsonCrane()
+    {
+        foreach (var (slot, expected) in new[]
+        {
+            (GearSlot.Chest, "luchador_pecho_rara"),
+            (GearSlot.Hands, "luchador_vendas_rara"),
+            (GearSlot.Legs, "luchador_piernas_rara"),
+            (GearSlot.Feet, "luchador_sandalias_rara"),
+        })
+            Assert.AreEqual(expected, HeavyArmour.CranePiece(GearItem.OfArmour(slot, Armour.Cloth, Rarity.Rare, 3), true, AdventurerClass.Brawler), $"Rare {slot}");
+        Assert.AreEqual("luchador_pecho_grulla", HeavyArmour.CranePiece(GearItem.OfArmour(GearSlot.Chest, Armour.Cloth, Rarity.Uncommon, 3), true, AdventurerClass.Brawler));
+        Assert.IsTrue(HeavyArmour.IsCraneRare("luchador_pecho_rara_f"));
+    }
+
+    [UnityTest, Timeout(600000)]
+    public IEnumerator CaptureWomanRareCrane()
+    {
+        Directory.CreateDirectory(RareFolder);
+        Game.Guild.DayTime = Guild.TimeAt(12);
+        Time.captureDeltaTime = 1f / 60f;
+        yield return null;
+        var set = StageSet();
+
+        var f = Model(45, Rarity.Rare, 0);
+        yield return Run(f, 60);
+        var worn = Worn(f);
+        foreach (var piece in new[] { "luchador_pecho_rara_f", "luchador_vendas_rara_f", "luchador_piernas_rara_f", "luchador_piernas_tela_rara_f", "luchador_sandalias_rara_f" })
+            CollectionAssert.Contains(worn, piece);
+        foreach (var smr in f.Armour.Renderers.Where(r => r && r.name.StartsWith("luchador_", StringComparison.Ordinal)))
+            foreach (var m in smr.sharedMaterials)
+                Assert.IsTrue(m != null && m.mainTexture != null, $"{smr.name}: material {(m == null ? "null" : m.name)} has its base map");
+
+        Body(f, "rara_frente", 0, folder: RareFolder);
+        Body(f, "rara_espalda", 180, folder: RareFolder);
+        Body(f, "rara_34", -35, folder: RareFolder);
+        Close(f, "rara_cerca", -20, 1.24f, 0.70f, folder: RareFolder);
+        f.Sit();
+        yield return Run(f, 120);
+        var seat = f.Human.Bone("Hips").position;
+        Shot("rara_sentada", new Vector3(seat.x, Stage.y - 0.35f, seat.z), -40, 0.84f, 1.95f, W, H, folder: RareFolder);
+        Object.Destroy(f.transform.root.gameObject);
+        yield return null;
+
+        var bust = Model(100, Rarity.Rare, 0);
+        yield return Run(bust, 45);
+        Close(bust, "rara_busto100", -25, 1.24f, 0.70f, folder: RareFolder);
+        Object.Destroy(bust.transform.root.gameObject);
+
+        foreach (var o in set) Object.Destroy(o);
+        Time.captureDeltaTime = 0;
     }
 
     static List<Object> StageSet()

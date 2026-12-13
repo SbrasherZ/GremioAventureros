@@ -56,7 +56,8 @@ public class BrawlerManSetTests : GuildSceneFixture
     [Test]
     public void HersIsUntouchedAndOtherClassesAndWeightsGetNone()
     {
-        Assert.AreEqual("luchador_pecho_grulla", HeavyArmour.CranePiece(Item(GearSlot.Chest, Rarity.Rare, 3), true, AdventurerClass.Brawler), "hers has no cuts");
+        Assert.AreEqual("luchador_pecho_grulla", HeavyArmour.CranePiece(Item(GearSlot.Chest, Rarity.Uncommon, 3), true, AdventurerClass.Brawler), "hers Uncommon uses Common");
+        Assert.AreEqual("luchador_pecho_rara", HeavyArmour.CranePiece(Item(GearSlot.Chest, Rarity.Rare, 3), true, AdventurerClass.Brawler), "hers Rare uses Crimson Crane");
         Assert.AreEqual("luchador_piernas_grulla", HeavyArmour.CranePiece(Item(GearSlot.Legs, Rarity.Common, 3), true, AdventurerClass.Brawler));
         foreach (var cls in new AdventurerClass?[] { AdventurerClass.Healer, AdventurerClass.Sorcerer, AdventurerClass.Warrior, null })
             Assert.IsNull(HeavyArmour.CranePiece(Item(GearSlot.Chest, Rarity.Common), false, cls), $"a man {cls}");

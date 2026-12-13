@@ -8,7 +8,7 @@ using UnityEngine;
 public sealed partial class HeavyArmour
 {
     const string CraneTop = "luchador_pecho_", CraneWraps = "luchador_vendas_", CraneLegs = "luchador_piernas_", CraneSandals = "luchador_sandalias_";
-    const string CraneSet = "grulla", CraneHanging = "_tela_";
+    const string CraneSet = "grulla", CraneRareSet = "rara", CraneHanging = "_tela_";
     const float CraneSole = 0.0125f;       // m the sandals' soles reach under the foot
     const float CraneSkirtReach = 0.05f;   // the jacket's 7-10 cm skirt swings this far at its hem (m)
     const float CraneSashReach = 0.18f;    // the sash's 37-44 cm ends: with 0.25 a running knee threw them over the chest
@@ -16,7 +16,8 @@ public sealed partial class HeavyArmour
 
     static bool IsCraneTop(string piece) => piece.StartsWith(CraneTop, StringComparison.Ordinal);
     static bool IsCraneLegs(string piece) => piece.StartsWith(CraneLegs, StringComparison.Ordinal);
-    static bool IsCraneCloth(string renderer) => renderer.StartsWith("luchador_", StringComparison.Ordinal) && renderer.Contains(CraneHanging);
+    public static bool IsCraneRare(string piece) => piece != null && piece.StartsWith("luchador_", StringComparison.Ordinal) && piece.Contains(CraneRareSet);
+    static bool IsCraneCloth(string renderer) => renderer.StartsWith("luchador_", StringComparison.Ordinal) && renderer.Contains(CraneHanging) && !IsCraneRare(renderer);
 
     // The model of a cloth piece on a brawler (the name under Resources/Armaduras without its sex), or null when it has none. His
     // jacket and trousers come in eight cuts by the item's seed (luchador_comun_m.py LOOKS: luchador_{pecho,piernas}_grulla_s<k>_m),
@@ -34,6 +35,7 @@ public sealed partial class HeavyArmour
             _ => null,
         };
         if (slot == null) return null;
+        if (woman && piece.Rarity >= Rarity.Rare) return slot + CraneRareSet;
         return woman || slot == CraneWraps || slot == CraneSandals ? slot + CraneSet : slot + CraneSet + CraneVariantTag + CraneManVariantOf(piece.Seed);
     }
 
@@ -120,7 +122,7 @@ public sealed partial class HeavyArmour
         foreach (var item in worn)
         {
             string piece = CranePiece(item, woman, cls);
-            if (piece == null) continue;
+            if (piece == null || IsCraneRare(piece)) continue;
             string slot = piece.Substring(0, piece.IndexOf(CraneSet, StringComparison.Ordinal));
             int palette = CranePaletteOf(item.Seed), richness = CraneClothOf(Rarity.Common);
             foreach (var smr in renderers)
