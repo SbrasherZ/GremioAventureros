@@ -34,9 +34,10 @@ public sealed partial class HeavyArmour
     {
         var healer = HealerPieces(piece, woman, cls); // the Healer's Peregrino and Custodia sets (man and woman) ride this dispatch
         if (healer.Length > 0) return healer;
-        if (!woman || piece == null || piece.Kind != GearKind.Armour || piece.Weight != Armour.Cloth || piece.Rarity < Rarity.Rare)
+        if (piece == null || piece.Kind != GearKind.Armour || piece.Weight != Armour.Cloth || piece.Rarity < Rarity.Rare)
             return Array.Empty<string>();
-        if (CranePiece(piece, woman, cls) != null || ArcherPieces(piece, woman, cls).Length > 0) return Array.Empty<string>(); // the woman Marksman has her own Rare set
+        if (CranePiece(piece, woman, cls) != null || ArcherPieces(piece, woman, cls).Length > 0) return Array.Empty<string>(); // Brawler and Marksman keep their own sets
+        if (!woman) return piece.Slot == GearSlot.Chest ? new[] { ArchmagePiece(piece) } : Array.Empty<string>();
         return piece.Slot switch
         {
             GearSlot.Chest => new[] { WitchTopPrefix + WitchVariantOf(piece.Seed) },

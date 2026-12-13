@@ -10,10 +10,18 @@ public sealed partial class HeavyArmour
     const string RobeVariantInfix = "_s";
     const float RobeMapGrey = 0.73f; // tunica_exportar.py GREY
 
+    // Male Rare+ archmage overcoat (sotana_mago.py, sotana_exportar.py): sotana_mago_s0..s5_m, baked colours, Cloth on skirt & tabard.
+    public const string ArchmagePrefix = "sotana_mago_s";
+    public const int ArchmageVariantCount = 6;
+    const float ArchmageClothReach = 0.08f; // keeps hanging sleeve points from bunching up at the elbows while skirt/tabard sway
+    public static int ArchmageVariantOf(int seed) => ((seed % ArchmageVariantCount) + ArchmageVariantCount) % ArchmageVariantCount;
+    public static bool IsArchmage(string piece) => piece != null && piece.StartsWith(ArchmagePrefix, StringComparison.Ordinal);
+    public static string ArchmagePiece(GearItem piece) => ArchmagePrefix + ArchmageVariantOf(piece.Seed);
+
     public static int RobeVariantOf(int seed) => ((seed % RobeVariantCount) + RobeVariantCount) % RobeVariantCount;
     // The variant's file when it is imported, else the old single tunic (tunica_maga_f/m).
     public static string RobePieceOf(int seed, bool woman) => Imported(RobePiece + RobeVariantInfix + RobeVariantOf(seed), woman) ?? RobePiece;
-    public static bool IsRobe(string piece) => piece == RobePiece || (piece != null && piece.StartsWith(RobePiece + RobeVariantInfix, StringComparison.Ordinal));
+    public static bool IsRobe(string piece) => piece == RobePiece || (piece != null && piece.StartsWith(RobePiece + RobeVariantInfix, StringComparison.Ordinal)) || IsArchmage(piece);
 
     static readonly System.Collections.Generic.Dictionary<string, bool> ImportedPieces = new System.Collections.Generic.Dictionary<string, bool>();
 

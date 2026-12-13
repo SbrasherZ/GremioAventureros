@@ -450,6 +450,12 @@ public sealed partial class HeavyArmour : MonoBehaviour
                 }
                 if (piece == UniformTrousersPiece) trousers = smr;
 
+                if (IsArchmage(piece))
+                    foreach (var shirt in renderers.FindAll(r => r != null && r.name.StartsWith("camisa", StringComparison.Ordinal)))
+                    {
+                        SyncShapes();
+                        PressUnder(shirt, smr, toAxis: false, gap: 0.008f);
+                    }
                 if (isClothPiece)
                 {
                     bool uniformSkirt = piece == UniformSkirtPiece;
@@ -492,7 +498,7 @@ public sealed partial class HeavyArmour : MonoBehaviour
                     bool slit = robe || leatherLegs; // open panels hang from the hips and the legs push them
                     bool faldon = !female && piece == "faldon";
                     var cloth = SetupCloth(smr, capsules, female || robe || faldon || leatherLegs, uniformSkirt ? topHem + UniformSkirtPinOverHem : float.PositiveInfinity,
-                        archerCloth ? ArcherClothReach : faldon ? FaldonReach : piece == KnightSkirtPiece ? KnightSkirtReach : leatherLegs && piece.Contains("halcon") ? LeatherSkirtReach : slit ? RobeMaxDistance : SkirtMaxDistance, archerCloth ? ArcherClothReachPower : slit ? RobeReachPower : piece != KnightSkirtPiece ? 1f : Array.IndexOf(knightWorn, KnightLegs) >= 0 ? KnightSkirtPlatesPower : KnightSkirtReachPower, slit ? RobeSolverFrequency : SkirtSolverFrequency);
+                        IsArchmage(piece) ? ArchmageClothReach : archerCloth ? ArcherClothReach : faldon ? FaldonReach : piece == KnightSkirtPiece ? KnightSkirtReach : leatherLegs && piece.Contains("halcon") ? LeatherSkirtReach : slit ? RobeMaxDistance : SkirtMaxDistance, archerCloth ? ArcherClothReachPower : slit ? RobeReachPower : piece != KnightSkirtPiece ? 1f : Array.IndexOf(knightWorn, KnightLegs) >= 0 ? KnightSkirtPlatesPower : KnightSkirtReachPower, slit ? RobeSolverFrequency : SkirtSolverFrequency);
                     if (robe)
                     {
                         robeWorn = true;

@@ -50,7 +50,7 @@ public sealed partial class HeavyArmour
             if (!ArmourPrints.Has(item)) continue;
             string[] names = WitchPieces(item, woman, cls); // the Witch and the woman Marksman's Rare set are printed
             if (names.Length == 0) names = ArcherPieces(item, woman, cls);
-            if (names.Length == 0 || IsHealer(names[0]) || (IsArcher(names[0]) && !IsArcherRare(names[0]))) continue; // the archer's heads and Common pieces carry no print
+            if (names.Length == 0 || IsHealer(names[0]) || IsArchmage(names[0]) || (IsArcher(names[0]) && !IsArcherRare(names[0]))) continue; // the archer's heads, archmage and Common pieces carry no print
             bool elven = IsArcherRare(names[0]); // the elven set takes nature motifs, the witch's list reads as logos on it
             string motif = elven ? ArmourPrints.ElvenMotifs[ArmourPrints.ElvenMotif(item.Seed)] : ArmourPrints.Motifs[ArmourPrints.Motif(item.Seed)];
             if (!PrintMasks.TryGetValue(motif, out var mask) || mask == null)

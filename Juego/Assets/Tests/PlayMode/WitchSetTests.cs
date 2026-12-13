@@ -18,6 +18,7 @@ using Object = UnityEngine.Object;
 public class WitchSetTests : GuildSceneFixture
 {
     static readonly string Folder = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "docs", "galeria", "personajes", "maga_bruja"));
+    static readonly string ArchmageFolder = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "docs", "galeria", "personajes", "sotana_mago"));
     static readonly string Report = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Logs", "bruja_unity.txt"));
     static readonly Vector3 Stage = new Vector3(0, 400, 0);
     static readonly Color Background = new Color(0.36f, 0.38f, 0.42f);
@@ -659,7 +660,7 @@ public class WitchSetTests : GuildSceneFixture
     void Close(AdventurerFigure f, string name, float yaw, float height, float span) => Shot(name, f.transform.position - Vector3.up, yaw, height, span, 1200, 1200);
     void Far(AdventurerFigure f, string name) => Shot(name, f.transform.position - Vector3.up, -25, 0.84f, 1.95f, W, H, 13f);
 
-    void Shot(string name, Vector3 floor, float yaw, float height, float span, int width, int tall, float distance = 6f)
+    void Shot(string name, Vector3 floor, float yaw, float height, float span, int width, int tall, float distance = 6f, string folder = null)
     {
         var cam = new GameObject("QA camera").AddComponent<Camera>();
         cam.enabled = false;
@@ -670,7 +671,7 @@ public class WitchSetTests : GuildSceneFixture
         var aim = floor + Vector3.up * height;
         var from = aim + Quaternion.Euler(0, yaw, 0) * Vector3.forward * distance;
         cam.transform.SetPositionAndRotation(from, Quaternion.LookRotation(aim - from));
-        Save(Render(cam, width, tall), name);
+        Save(Render(cam, width, tall), name, folder);
         Object.Destroy(cam.gameObject);
     }
 
@@ -690,10 +691,55 @@ public class WitchSetTests : GuildSceneFixture
         return image;
     }
 
-    static void Save(Texture2D image, string name)
+    static void Save(Texture2D image, string name, string folder = null)
     {
-        File.WriteAllBytes(Path.Combine(Folder, "unity_" + name + ".jpg"), image.EncodeToJPG(90));
+        File.WriteAllBytes(Path.Combine(folder ?? Folder, "unity_" + name + ".jpg"), image.EncodeToJPG(90));
         Object.Destroy(image);
+    }
+
+    [Test]
+    public void ManWearsArchmageAtRare()
+    {
+        for (int seed = 0; seed < HeavyArmour.ArchmageVariantCount; seed++)
+        {
+            CollectionAssert.AreEqual(new[] { HeavyArmour.ArchmagePrefix + seed },
+                HeavyArmour.WitchPieces(GearItem.OfArmour(GearSlot.Chest, Armour.Cloth, Rarity.Rare, seed), false, AdventurerClass.Sorcerer), $"Rare chest seed {seed}");
+            Assert.IsTrue(HeavyArmour.IsArchmage(HeavyArmour.ArchmagePrefix + seed));
+            Assert.IsTrue(HeavyArmour.IsRobe(HeavyArmour.ArchmagePrefix + seed));
+        }
+        Assert.IsEmpty(HeavyArmour.WitchPieces(GearItem.OfArmour(GearSlot.Chest, Armour.Cloth, Rarity.Uncommon, 0), false, AdventurerClass.Sorcerer));
+        Assert.IsEmpty(HeavyArmour.WitchPieces(GearItem.OfArmour(GearSlot.Chest, Armour.Cloth, Rarity.Rare, 0), false, AdventurerClass.Marksman));
+    }
+
+    [UnityTest, Timeout(600000)]
+    public IEnumerator CaptureManArchmageSet()
+    {
+        Directory.CreateDirectory(ArchmageFolder);
+        Game.Guild.DayTime = Guild.TimeAt(12);
+        Time.captureDeltaTime = 1f / 60f;
+        yield return null;
+        var set = StageSet();
+        var f = Dress(Wearer(Rarity.Rare, 0, AdventurerClass.Sorcerer, Gender.Male));
+        for (int i = 0; i < 45; i++) { f.Tick(Time.deltaTime, f.transform.position + Vector3.forward * 3f, false); yield return null; }
+
+        var worn = Worn(f);
+        CollectionAssert.Contains(worn, HeavyArmour.ArchmagePrefix + "0_m");
+        Assert.IsFalse(worn.Any(n => n.StartsWith(HeavyArmour.RobePiece, StringComparison.Ordinal)), "no Common tunic under archmage overcoat");
+        AssertValidBounds(f, "archmage s0");
+        foreach (var smr in f.Armour.Renderers.Where(r => r && r.name.StartsWith(HeavyArmour.ArchmagePrefix, StringComparison.Ordinal)))
+            foreach (var m in smr.sharedMaterials)
+                Assert.IsTrue(m != null && m.mainTexture != null, $"{smr.name}: material {(m == null ? "null" : m.name)} has its base map");
+
+        var floor = f.transform.position - Vector3.up;
+        Shot("archimago_s0_frente", floor, 0f, 0.9f, 2.05f, W, H, 6f, ArchmageFolder);
+        Shot("archimago_s0_espalda", floor, 180f, 0.9f, 2.05f, W, H, 6f, ArchmageFolder);
+        Shot("archimago_s0_3m", floor, 35f, 0.9f, 2.05f, W, H, 3f, ArchmageFolder);
+        Shot("archimago_s0_cerca", floor, 35f, 1.32f, 0.75f, 1200, 1200, 0.9f, ArchmageFolder);
+
+        Object.Destroy(f.gameObject);
+        yield return null;
+        foreach (var o in set) Object.Destroy(o);
+        Time.captureDeltaTime = 0;
     }
 
     static List<Object> StageSet()

@@ -91,7 +91,7 @@ public sealed partial class HeavyArmour
     // Every garment vertex outside the piece worn over it goes just inside it, straight in to the nearest limb, shoulder line or
     // spine (toAxis: to the body's upright axis); a lined or pleated garment's own normals look every way. Both as shaped for this
     // body, with the arms down (a cape is cut for that).
-    void PressUnder(SkinnedMeshRenderer garment, SkinnedMeshRenderer over, bool toAxis = false)
+    void PressUnder(SkinnedMeshRenderer garment, SkinnedMeshRenderer over, bool toAxis = false, float gap = PressGap)
     {
         var hips = body.Bone("Hips");
         if (garment.sharedMesh == null || over.sharedMesh == null || hips == null) return;
@@ -160,7 +160,7 @@ public sealed partial class HeavyArmour
             var outward = toAxis ? Vector3.ProjectOnPlane(p - hips.position, body.transform.up).normalized : Outward(p);
             // One-sided: only the piece's outer face stops a ray going inwards.
             if (!col.Raycast(new Ray(p + outward * PressPast, -outward), out var hit, reach + PressPast)) continue;
-            float into = hit.distance - PressPast + PressGap;
+            float into = hit.distance - PressPast + gap;
             if (into <= 0f) continue;
             var w = weights[i];
             var m = Matrix4x4.zero;
