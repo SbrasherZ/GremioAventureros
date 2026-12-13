@@ -91,7 +91,7 @@ public sealed partial class HeavyArmour
     // Every garment vertex outside the piece worn over it goes just inside it, straight in to the nearest limb, shoulder line or
     // spine (toAxis: to the body's upright axis); a lined or pleated garment's own normals look every way. Both as shaped for this
     // body, with the arms down (a cape is cut for that).
-    void PressUnder(SkinnedMeshRenderer garment, SkinnedMeshRenderer over, bool toAxis = false, float gap = PressGap)
+    void PressUnder(SkinnedMeshRenderer garment, SkinnedMeshRenderer over, bool toAxis = false, float gap = PressGap, bool baseSubmeshOnly = false)
     {
         var hips = body.Bone("Hips");
         if (garment.sharedMesh == null || over.sharedMesh == null || hips == null) return;
@@ -108,6 +108,11 @@ public sealed partial class HeavyArmour
         }
         var overBaked = new Mesh();
         over.BakeMesh(overBaked, true);
+        if (baseSubmeshOnly && overBaked.subMeshCount > 1)
+        {
+            overBaked.SetTriangles(overBaked.GetTriangles(0), 0);
+            overBaked.subMeshCount = 1;
+        }
         var baked = new Mesh();
         garment.BakeMesh(baked, true);
         var bones = garment.bones;
@@ -261,6 +266,7 @@ public sealed partial class HeavyArmour
             else if (IsDress(piece)) covers.Add(CoverDressWaist);
             else if (IsMageBoots(piece)) covers.Add(CoverMageBoots);
             else if (IsHealer(piece)) { } // the man Healer's sets: no covers yet (HeavyArmour.Healer.cs)
+            else if (IsArchmage(piece)) covers.AddRange(ArchmageCovers);
             else if (IsWitchTop(piece)) covers.AddRange(WitchChestCovers(piece));
             else if (IsWitchLegs(piece)) covers.Add(CoverWitchLegs);
             else if (IsWitchGloves(piece)) covers.Add(CoverWitchGloves);

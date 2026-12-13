@@ -33,7 +33,7 @@ LININGS_M = [(0.36, 0.06, 0.10), (0.55, 0.42, 0.14), (0.10, 0.24, 0.30)]
 TABARDS = [(0.86, 0.80, 0.66), (0.80, 0.80, 0.84)]
 GOLD = (0.80, 0.66, 0.36)
 
-OPEN_TOP = 1.00                  # humano_f heights x ZK: the overcoat stays closed to the waist/belt, opening over the trousers
+OPEN_TOP = 0.93                  # humano_f heights x ZK: closed down under the belt (z=0.95), opening below it over the trousers
 OPEN = dict(w0=0.03, spread=0.12)
 HEM_FRONT = 0.34                 # the front hem this high (humano_f): the tails hang longer behind
 HEM_POINTS = (10, 0.07)          # points round the hem, m deep
@@ -88,7 +88,8 @@ def variant(seed):
         rc.choice = lambda seq: seq[0]
     st = dict(tm.BASE, **tm.MALE)
     st.update(fabric=vm.SPIDER, mat="decor_archimago_seda_arana", colour=ROBES_M[robe],
-              sleeve={**tm.BASE["sleeve"], **tm.MALE_SLEEVE, "length": 0.22, "point": SLEEVE_POINT}, hem_z=tm.MALE_LENGTHS[1],
+              sleeve={**tm.BASE["sleeve"], **tm.MALE_SLEEVE, "length": 0.22, "point": SLEEVE_POINT, "free": 1.0},
+              hem_z=tm.MALE_LENGTHS[1],
               hem_front=HEM_FRONT * tb.NECK_M / tb.NECK_F, hem_points=HEM_POINTS, slit_z=-1.0)
     deco = dict(waist=waist, book=has_book, lining=rc.choice(LININGS_M), tabard=rc.choice(TABARDS), trim_colour=GOLD,
                 sash_colour=rc.choice(vm.BOWS_R), rune_ground=tuple(0.6 * c for c in st["colour"]))
@@ -121,7 +122,7 @@ def collar_geometry(Q, nf):
         for j in range(rows):
             f = j / c["rows"]
             r = np.maximum(R + c["flare"] * f ** 0.7, c["head"] * f ** 0.5 + R * (1 - f ** 0.5)) + layer
-            V.append(np.c_[ax[0] + r * np.sin(ts), ax[1] - r * np.cos(ts), top - 0.012 + H * f])
+            V.append(np.c_[ax[0] + r * np.sin(ts), ax[1] - r * np.cos(ts), top - 0.018 + H * f])
     F = _quads(0, n, rows, False) + _quads(n * rows, n, rows, True)
     for i in range(n - 1):            # the top closed: a stiff double layer
         a, b = (rows - 1) * n + i, n * rows + (rows - 1) * n + i
@@ -290,7 +291,8 @@ def decorate(deco, seed=0):
             **dict(adornos.TRIM_FABRIC, src="quatrefoil_jacquard_fabric", rep=5.0, mix=0.55, nor=1.8)))
         adornos.trim(ob, ("ruedo", "puno"), deco["trim_colour"])
         vm.rune_hem(ob, deco["rune_ground"], deco["trim_colour"])
-        adornos.lapels(ob, OPEN["w0"], OPEN["spread"], top, skirt_top - 0.02, deco["lining"], deco["trim_colour"])
+        if top > skirt_top - 0.02:
+            adornos.lapels(ob, OPEN["w0"], OPEN["spread"], top, skirt_top - 0.02, deco["lining"], deco["trim_colour"])
         Pt = np.array([v.co for v in ob.data.shape_keys.key_blocks[0].data])
         adornos._child(ob, ob.name + "_tabardo", lambda Q: adornos.band_geometry(Q, TABARD),
                        # the hips' weights only under the belt (all hips, its chest part stayed behind in guard)

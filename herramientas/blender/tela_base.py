@@ -1047,7 +1047,7 @@ def build(body, rig, st=ST, keys=True):
     lib = np.zeros(len(G))
     if len(K):
         lib[nf:nc0] = smoothstep(0.08, 1.0, s)
-    if len(C):
+    if len(C) and st["sleeve"]["free"] < 1.0:
         lib[nc0:] = smoothstep(st["sleeve"]["free"], 1.0, cfr)
     ca = me.color_attributes.new(at.FREE_ATTR, "FLOAT_COLOR", "POINT")
     for dd, x in zip(ca.data, lib):

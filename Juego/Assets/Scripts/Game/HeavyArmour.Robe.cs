@@ -14,6 +14,7 @@ public sealed partial class HeavyArmour
     public const string ArchmagePrefix = "sotana_mago_s";
     public const int ArchmageVariantCount = 6;
     const float ArchmageClothReach = 0.08f; // keeps hanging sleeve points from bunching up at the elbows while skirt/tabard sway
+    static readonly Vector4[] ArchmageCovers = { new Vector4(0.96f, 1.42f, 0f, 0.22f), new Vector4(1.25f, 1.48f, 0.20f, 0.58f) };
     public static int ArchmageVariantOf(int seed) => ((seed % ArchmageVariantCount) + ArchmageVariantCount) % ArchmageVariantCount;
     public static bool IsArchmage(string piece) => piece != null && piece.StartsWith(ArchmagePrefix, StringComparison.Ordinal);
     public static string ArchmagePiece(GearItem piece) => ArchmagePrefix + ArchmageVariantOf(piece.Seed);

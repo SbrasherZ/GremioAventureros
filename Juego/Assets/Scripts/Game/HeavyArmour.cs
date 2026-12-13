@@ -325,7 +325,7 @@ public sealed partial class HeavyArmour : MonoBehaviour
         float topHem = float.PositiveInfinity; // the uniform top's lowest point, body space at bind (pieces come top first)
         bool robeWorn = false;
         float robeHem = 0f; // body space at bind
-        SkinnedMeshRenderer torso = null, trousers = null, craneLegs = null; // the breastplate (any of the women's three); the uniform's trousers; the brawler's
+        SkinnedMeshRenderer torso = null, trousers = null, craneLegs = null, archmageFitted = null, archmageSkirt = null; // the breastplate (any of the women's three); the uniform's trousers; the brawler's
         var plates = new List<(SkinnedMeshRenderer smr, bool settle)>();
         bool rigidBust = false, heldBust = false;
 
@@ -481,6 +481,7 @@ public sealed partial class HeavyArmour : MonoBehaviour
                         var fitted = SplitFitted(smr, RobeBeltMaterials);
                         renderers.Add(fitted);
                         fittedParts.Add(fitted);
+                        if (IsArchmage(piece)) { archmageFitted = fitted; archmageSkirt = smr; }
                         if (trousers != null)
                         {
                             SyncShapes();
@@ -503,6 +504,13 @@ public sealed partial class HeavyArmour : MonoBehaviour
             }
 
             DestroyNow(instance);
+        }
+
+        if (trousers != null && archmageFitted != null)
+        {
+            SyncShapes();
+            PressUnder(trousers, archmageFitted, toAxis: true, gap: 0.006f, baseSubmeshOnly: true);
+            if (archmageSkirt != null) PressUnder(trousers, archmageSkirt, toAxis: true, gap: 0.006f, baseSubmeshOnly: true);
         }
 
         if (body.Jiggle != null)
