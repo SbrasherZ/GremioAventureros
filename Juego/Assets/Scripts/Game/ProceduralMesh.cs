@@ -190,14 +190,20 @@ public static class ProceduralMesh
     internal static Mesh Lathe(IList<Vector2> profile, int sides = 12, bool flat = false, bool capEnds = true)
     {
         var m = new MeshBuilder();
-        int first = 0;
+        int ringCols = sides + 1;
+        float vDist = 0f;
         for (int i = 0; i < profile.Count; i++)
-            for (int s = 0; s < sides; s++)
+        {
+            if (i > 0) vDist += Vector2.Distance(profile[i - 1], profile[i]);
+            float circum = 2f * Mathf.PI * Mathf.Max(0.05f, profile[i].x);
+            for (int s = 0; s <= sides; s++)
             {
-                float a = 2 * Mathf.PI * s / sides;
-                m.Add(new Vector3(profile[i].x * Mathf.Cos(a), profile[i].y, profile[i].x * Mathf.Sin(a)));
+                float frac = s / (float)sides;
+                float a = 2f * Mathf.PI * frac;
+                m.Add(new Vector3(profile[i].x * Mathf.Cos(a), profile[i].y, profile[i].x * Mathf.Sin(a)), new Vector2(frac * circum, vDist));
             }
-        int At(int i, int s) => first + i * sides + s % sides;
+        }
+        int At(int i, int s) => i * ringCols + s;
         for (int i = 0; i + 1 < profile.Count; i++)
             for (int s = 0; s < sides; s++)
                 m.Quad(At(i, s), At(i + 1, s), At(i + 1, s + 1), At(i, s + 1));
@@ -212,11 +218,12 @@ public static class ProceduralMesh
     static void Cap(MeshBuilder m, Vector2 ring, int sides, bool top)
     {
         if (ring.x <= 0) return;
-        int center = m.Add(new Vector3(0, ring.y, 0)), start = -1;
+        int center = m.Add(new Vector3(0, ring.y, 0), new Vector2(0.5f, 0.5f)), start = -1;
         for (int s = 0; s < sides; s++)
         {
             float a = 2 * Mathf.PI * s / sides;
-            int v = m.Add(new Vector3(ring.x * Mathf.Cos(a), ring.y, ring.x * Mathf.Sin(a)));
+            float x = ring.x * Mathf.Cos(a), z = ring.x * Mathf.Sin(a);
+            int v = m.Add(new Vector3(x, ring.y, z), new Vector2(0.5f + x, 0.5f + z));
             if (start < 0) start = v;
         }
         for (int s = 0; s < sides; s++)

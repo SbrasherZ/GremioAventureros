@@ -6287,26 +6287,17 @@ public static class ForestVisuals
             }
             case "piedra":
             {
-                var big = ArenaBootstrap.LoadRockModelPrefab("rock_07");
-                var small = ArenaBootstrap.LoadRockModelPrefab("rock_09");
-                if (big && small)
-                {
-                    float yawBig = k.Range(0f, 360f), yawSmall = k.Range(0f, 360f);
-                    scans += root =>
-                    {
-                        ScannedProps.Spawn(root, big, ArenaBootstrap.MaterialForRockModel("rock_07"), new Vector3(-0.12f, 0f, 0.08f),
-                            yawBig, ForestGameTuning.PickupRockSize, out _, ScannedProps.Fit.Longest);
-                        ScannedProps.Spawn(root, small, ArenaBootstrap.MaterialForRockModel("rock_09"), new Vector3(0.22f, 0f, -0.16f),
-                            yawSmall, ForestGameTuning.PickupRockSmallSize, out _, ScannedProps.Fit.Longest);
-                    };
-                    break;
-                }
-                var stoneA = Furniture.Tinted(ForestGameTuning.RockColorA, Furniture.Rock, 1f, 0.1f);
-                var stoneB = Furniture.Tinted(ForestGameTuning.RockColorB, Furniture.Rock, 1f, 0.1f);
-                k.Ball(stoneA, new Vector3(-0.14f, 0.16f, 0.08f), new Vector3(0.36f, 0.28f, 0.32f));
-                k.Ball(stoneB, new Vector3(0.18f, 0.13f, -0.06f), new Vector3(0.32f, 0.24f, 0.28f));
-                k.Ball(stoneA, new Vector3(0.02f, 0.10f, -0.22f), new Vector3(0.24f, 0.18f, 0.22f));
-                k.Ball(stoneB, new Vector3(0.02f, 0.28f, 0.02f), new Vector3(0.22f, 0.18f, 0.20f));
+                // Hewn quarry blocks on timber skids so gatherable building stone stands out clearly from wild boulders.
+                var dressedA = Furniture.Tinted(new Color(0.68f, 0.66f, 0.61f), Furniture.Rock, 0.8f, 0.14f);
+                var dressedB = Furniture.Tinted(new Color(0.58f, 0.56f, 0.52f), Furniture.Rock, 0.8f, 0.12f);
+                var skidWood = Furniture.Tinted(ForestGameTuning.TrunkColor, Furniture.Bark, 1f, 0.15f);
+                var wedgeIron = new Finish(ScannedProps.Metal(new Color(0.32f, 0.33f, 0.36f), 0.7f, 0.45f), 1f);
+                k.Box(skidWood, new Vector3(0f, 0.03f, -0.20f), new Vector3(0.76f, 0.06f, 0.09f));
+                k.Box(skidWood, new Vector3(0f, 0.03f, 0.20f), new Vector3(0.76f, 0.06f, 0.09f));
+                k.Box(dressedA, new Vector3(-0.17f, 0.17f, 0f), new Vector3(0.34f, 0.22f, 0.42f), new Vector3(0f, 3f, 0f));
+                k.Box(dressedB, new Vector3(0.18f, 0.16f, 0.02f), new Vector3(0.32f, 0.20f, 0.40f), new Vector3(0f, -4f, 0f));
+                k.Box(dressedA, new Vector3(-0.02f, 0.37f, -0.01f), new Vector3(0.36f, 0.20f, 0.34f), new Vector3(0f, 8f, 0f));
+                k.Box(wedgeIron, new Vector3(0.06f, 0.485f, 0.03f), new Vector3(0.05f, 0.05f, 0.025f), new Vector3(12f, 20f, 0f));
                 break;
             }
             case "pez_rio":

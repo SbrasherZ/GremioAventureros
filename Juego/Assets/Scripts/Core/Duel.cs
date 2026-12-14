@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace AdventurersGuild.Core
 {
@@ -251,13 +252,13 @@ namespace AdventurersGuild.Core
         public readonly int Level;
         public readonly double Now;
         public readonly double[] ReadyAt;          // per-recipe ready time in SkillCatalog.Healer order (null = all off cooldown)
-        public readonly HealerAlly[] Allies;       // every ally including the player
+        public readonly IReadOnlyList<HealerAlly> Allies;       // every ally including the player
         public readonly float NearestEnemyDistance;// flat distance to the nearest hostile (PositiveInfinity if none)
         public readonly bool EnemyClearLine;       // clear line of sight to that hostile
         public readonly float HealerX;             // Healer's flat world X
         public readonly float HealerZ;             // Healer's flat world Z
 
-        public HealerSituation(float mana, int level, double now, double[] readyAt, HealerAlly[] allies,
+        public HealerSituation(float mana, int level, double now, double[] readyAt, IReadOnlyList<HealerAlly> allies,
             float nearestEnemyDistance, bool enemyClearLine = true, float healerX = 0f, float healerZ = 0f)
         {
             Mana = mana;
@@ -374,11 +375,11 @@ namespace AdventurersGuild.Core
             return true;
         }
 
-        static int LowestAllyBelow(HealerAlly[] allies, float range, float threshold, bool unshielded = false)
+        static int LowestAllyBelow(IReadOnlyList<HealerAlly> allies, float range, float threshold, bool unshielded = false)
         {
-            if (allies == null || allies.Length == 0) return -1;
+            if (allies == null || allies.Count == 0) return -1;
             int best = -1;
-            for (int i = 0; i < allies.Length; i++)
+            for (int i = 0; i < allies.Count; i++)
             {
                 var a = allies[i];
                 if (!a.Alive || !a.ClearLine || a.Distance > range || a.LifeShare >= threshold || (unshielded && a.Shielded)) continue;
@@ -389,11 +390,11 @@ namespace AdventurersGuild.Core
             return best;
         }
 
-        static int AllyNeedingCleanse(HealerAlly[] allies, float range)
+        static int AllyNeedingCleanse(IReadOnlyList<HealerAlly> allies, float range)
         {
-            if (allies == null || allies.Length == 0) return -1;
+            if (allies == null || allies.Count == 0) return -1;
             int best = -1;
-            for (int i = 0; i < allies.Length; i++)
+            for (int i = 0; i < allies.Count; i++)
             {
                 var a = allies[i];
                 if (!a.Alive || !a.ClearLine || a.Distance > range || !a.HasNegativeStatus) continue;
@@ -404,14 +405,14 @@ namespace AdventurersGuild.Core
             return best;
         }
 
-        static bool TryFindCirclePoint(HealerAlly[] allies, float hx, float hz, float range, float radius, out float bestX, out float bestZ)
+        static bool TryFindCirclePoint(IReadOnlyList<HealerAlly> allies, float hx, float hz, float range, float radius, out float bestX, out float bestZ)
         {
             bestX = hx;
             bestZ = hz;
-            if (allies == null || allies.Length < HealerTuning.CircleMinAllies) return false;
+            if (allies == null || allies.Count < HealerTuning.CircleMinAllies) return false;
 
             int eligibleCount = 0;
-            for (int i = 0; i < allies.Length; i++)
+            for (int i = 0; i < allies.Count; i++)
             {
                 var a = allies[i];
                 if (a.Alive && a.ClearLine && a.Distance <= range && a.LifeShare < HealerTuning.CircleLifeShare)
@@ -436,7 +437,7 @@ namespace AdventurersGuild.Core
                 {
                     int covered = 0;
                     float sumX = 0f, sumZ = 0f;
-                    for (int k = 0; k < allies.Length; k++)
+                    for (int k = 0; k < allies.Count; k++)
                     {
                         var a = allies[k];
                         if (!a.Alive || !a.ClearLine || a.Distance > range || a.LifeShare >= HealerTuning.CircleLifeShare) continue;
@@ -452,7 +453,7 @@ namespace AdventurersGuild.Core
 
                 int hits = 0;
                 float sumLife = 0f;
-                for (int k = 0; k < allies.Length; k++)
+                for (int k = 0; k < allies.Count; k++)
                 {
                     var a = allies[k];
                     if (!a.Alive || !a.ClearLine || a.Distance > range || a.LifeShare >= HealerTuning.CircleLifeShare) continue;
@@ -474,12 +475,12 @@ namespace AdventurersGuild.Core
             }
 
             // Candidate seeds: each eligible ally, each close pair's midpoint, and the Healer's own position.
-            for (int i = 0; i < allies.Length; i++)
+            for (int i = 0; i < allies.Count; i++)
             {
                 var ai = allies[i];
                 if (!ai.Alive || !ai.ClearLine || ai.Distance > range || ai.LifeShare >= HealerTuning.CircleLifeShare) continue;
                 EvaluatePoint(ai.X, ai.Z, useCentroid: true);
-                for (int j = i + 1; j < allies.Length; j++)
+                for (int j = i + 1; j < allies.Count; j++)
                 {
                     var aj = allies[j];
                     if (!aj.Alive || !aj.ClearLine || aj.Distance > range || aj.LifeShare >= HealerTuning.CircleLifeShare) continue;
@@ -545,13 +546,13 @@ namespace AdventurersGuild.Core
         public readonly int Level;
         public readonly double Now;
         public readonly double[] ReadyAt;      // per-recipe ready time in SkillCatalog.Knight order (null = all off cooldown)
-        public readonly KnightEnemy[] Enemies; // living hostiles
+        public readonly IReadOnlyList<KnightEnemy> Enemies; // living hostiles
         public readonly float FoeDistance;     // flat distance to the Knight's chosen foe (PositiveInfinity if none)
         public readonly bool FoeClearLine;     // unobstructed line of sight to the chosen foe
         public readonly bool HasGuard;         // already holds Buff.Guard
         public readonly float MeleeReach;      // reach below which shield_slam does not dash
 
-        public KnightSituation(float vigor, int level, double now, double[] readyAt, KnightEnemy[] enemies,
+        public KnightSituation(float vigor, int level, double now, double[] readyAt, IReadOnlyList<KnightEnemy> enemies,
             float foeDistance, bool foeClearLine = true, bool hasGuard = false, float meleeReach = EnemyCatalog.DuelBladeReach)
         {
             Vigor = vigor;
@@ -631,11 +632,11 @@ namespace AdventurersGuild.Core
             return true;
         }
 
-        static bool ShouldChallenge(KnightEnemy[] enemies, float radius)
+        static bool ShouldChallenge(IReadOnlyList<KnightEnemy> enemies, float radius)
         {
-            if (enemies == null || enemies.Length == 0) return false;
+            if (enemies == null || enemies.Count == 0) return false;
             int inRange = 0;
-            for (int i = 0; i < enemies.Length; i++)
+            for (int i = 0; i < enemies.Count; i++)
             {
                 var e = enemies[i];
                 if (!e.Alive || !e.ClearLine || e.Distance > radius) continue;
@@ -645,11 +646,11 @@ namespace AdventurersGuild.Core
             return inRange >= KnightTuning.ChallengeMinEnemies;
         }
 
-        static bool ShouldIronStance(KnightEnemy[] enemies)
+        static bool ShouldIronStance(IReadOnlyList<KnightEnemy> enemies)
         {
-            if (enemies == null || enemies.Length == 0) return false;
+            if (enemies == null || enemies.Count == 0) return false;
             int close = 0;
-            for (int i = 0; i < enemies.Length; i++)
+            for (int i = 0; i < enemies.Count; i++)
             {
                 var e = enemies[i];
                 if (!e.Alive || !e.ClearLine) continue;
@@ -660,11 +661,11 @@ namespace AdventurersGuild.Core
             return close >= KnightTuning.IronStanceCrowdMinEnemies;
         }
 
-        static int CountInRange(KnightEnemy[] enemies, float range)
+        static int CountInRange(IReadOnlyList<KnightEnemy> enemies, float range)
         {
-            if (enemies == null || enemies.Length == 0) return 0;
+            if (enemies == null || enemies.Count == 0) return 0;
             int count = 0;
-            for (int i = 0; i < enemies.Length; i++)
+            for (int i = 0; i < enemies.Count; i++)
             {
                 var e = enemies[i];
                 if (e.Alive && e.ClearLine && e.Distance <= range) count++;

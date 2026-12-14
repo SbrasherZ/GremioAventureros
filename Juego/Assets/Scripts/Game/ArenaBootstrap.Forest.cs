@@ -1606,7 +1606,7 @@ public sealed partial class ArenaBootstrap
         Vector3 to = forestSiteVisuals.PenWorldCenter - Player.transform.position;
         to.y = 0f;
         if (forestSiteVisuals.PenWorldCenter == Vector3.zero || to.sqrMagnitude < 0.01f) return null;
-        Vector3 look = Camera.main ? Camera.main.transform.forward : Player.transform.forward;
+        Vector3 look = Player.View ? Player.View.transform.forward : Player.transform.forward;
         look.y = 0f;
         float angle = Vector3.SignedAngle(look, to, Vector3.up);
         string side = Mathf.Abs(angle) <= 45f ? "adelante" : Mathf.Abs(angle) >= 135f ? "atrás" : angle > 0f ? "a la derecha" : "a la izquierda";

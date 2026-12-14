@@ -231,5 +231,18 @@ namespace AdventurersGuild.Core.Tests
                 if (run.Walks[0].Walker.Step(sleeper, 0f, 5f, true, CrowdTuning.IdleRank, Speed, Dt, run.Bodies, house)) break;
             Assert.AreEqual(5f, sleeper.Z, 1e-3f);
         }
+
+        [Test]
+        public void LargeCrowdSeparatesCleanlyWithoutOverlap()
+        {
+            var bodies = new List<CrowdBody>();
+            for (int i = 0; i < 64; i++)
+                bodies.Add(At((i % 8) * 0.25f, (i / 8) * 0.25f));
+            for (int k = 0; k < 20; k++) Crowd.Separate(bodies, Everywhere);
+            for (int i = 0; i < bodies.Count; i++)
+                for (int j = i + 1; j < bodies.Count; j++)
+                    Assert.IsFalse(bodies[i].Overlaps(bodies[j].X - 0.01f * (bodies[j].X - bodies[i].X), bodies[j].Z - 0.01f * (bodies[j].Z - bodies[i].Z), bodies[j].Radius * 0.95f),
+                        $"pair {i},{j} still deeply overlapping");
+        }
     }
 }

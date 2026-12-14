@@ -64,42 +64,95 @@ namespace AdventurersGuild.Core
 
     public static class Crowd
     {
+        const int SweepThreshold = 24;
+        [ThreadStatic] static CrowdBody[] sweepBuf;
+
         /// <summary>Pushes overlapping bodies apart without putting any into a wall.</summary>
         public static void Separate(IReadOnlyList<CrowdBody> bodies, SpotFree free, int iterations = CrowdTuning.SeparateIterations)
         {
+            int count = bodies.Count;
+            if (count <= 1) return;
+            if (count > SweepThreshold)
+            {
+                SeparateSweep(bodies, count, free, iterations);
+                return;
+            }
             for (int it = 0; it < iterations; it++)
             {
                 bool any = false;
-                for (int i = 0; i < bodies.Count; i++)
+                for (int i = 0; i < count; i++)
                 {
                     var a = bodies[i];
                     if (a.Ghost) continue;
-                    for (int j = i + 1; j < bodies.Count; j++)
+                    for (int j = i + 1; j < count; j++)
                     {
                         var b = bodies[j];
                         if (b.Ghost || (a.Fixed && b.Fixed)) continue;
-                        float dx = b.X - a.X, dz = b.Z - a.Z, min = a.Radius + b.Radius;
-                        float sq = dx * dx + dz * dz;
-                        if (sq >= min * min - 1e-6f) continue;
-                        any = true;
-                        float d = (float)Math.Sqrt(sq);
-                        if (d > 1e-4f) { dx /= d; dz /= d; }
-                        else // exactly on top of each other: any direction, but always the same one for this pair
-                        {
-                            double angle = i * 2.399963 + j;
-                            dx = (float)Math.Cos(angle);
-                            dz = (float)Math.Sin(angle);
-                        }
-                        float push = min - d;
-                        float shareA = a.Fixed ? 0f : b.Fixed ? 1f : a.Rank == b.Rank ? 0.5f : a.Rank < b.Rank ? 1f : 0f;
-                        float pushA = push * shareA, pushB = push - pushA;
-                        // What one cannot give (a wall behind it) the other takes.
-                        if (pushA > 0f && !Shift(a, -dx, -dz, pushA, free)) { pushB += pushA; pushA = 0f; }
-                        if (pushB > 0f && !Shift(b, dx, dz, pushB, free) && pushA <= 0f && !a.Fixed) Shift(a, -dx, -dz, pushB, free);
+                        if (ResolvePair(a, b, i, j, free)) any = true;
                     }
                 }
                 if (!any) return;
             }
+        }
+
+        static void SeparateSweep(IReadOnlyList<CrowdBody> bodies, int count, SpotFree free, int iterations)
+        {
+            if (sweepBuf == null || sweepBuf.Length < count) sweepBuf = new CrowdBody[Math.Max(64, count)];
+            float maxR = 0f;
+            for (int i = 0; i < count; i++)
+            {
+                var b = bodies[i];
+                sweepBuf[i] = b;
+                if (b.Radius > maxR) maxR = b.Radius;
+            }
+            for (int it = 0; it < iterations; it++)
+            {
+                for (int i = 1; i < count; i++)
+                {
+                    var key = sweepBuf[i];
+                    float kx = key.X;
+                    int p = i - 1;
+                    while (p >= 0 && sweepBuf[p].X > kx) { sweepBuf[p + 1] = sweepBuf[p]; p--; }
+                    sweepBuf[p + 1] = key;
+                }
+                bool any = false;
+                for (int i = 0; i < count; i++)
+                {
+                    var a = sweepBuf[i];
+                    if (a.Ghost) continue;
+                    float limit = a.Radius + maxR + 0.5f;
+                    for (int j = i + 1; j < count; j++)
+                    {
+                        var b = sweepBuf[j];
+                        if (b.X - a.X >= limit) break;
+                        if (b.Ghost || (a.Fixed && b.Fixed)) continue;
+                        if (ResolvePair(a, b, i, j, free)) any = true;
+                    }
+                }
+                if (!any) return;
+            }
+        }
+
+        static bool ResolvePair(CrowdBody a, CrowdBody b, int i, int j, SpotFree free)
+        {
+            float dx = b.X - a.X, dz = b.Z - a.Z, min = a.Radius + b.Radius;
+            float sq = dx * dx + dz * dz;
+            if (sq >= min * min - 1e-6f) return false;
+            float d = (float)Math.Sqrt(sq);
+            if (d > 1e-4f) { dx /= d; dz /= d; }
+            else // exactly on top of each other: any direction, but always the same one for this pair
+            {
+                double angle = i * 2.399963 + j;
+                dx = (float)Math.Cos(angle);
+                dz = (float)Math.Sin(angle);
+            }
+            float push = min - d;
+            float shareA = a.Fixed ? 0f : b.Fixed ? 1f : a.Rank == b.Rank ? 0.5f : a.Rank < b.Rank ? 1f : 0f;
+            float pushA = push * shareA, pushB = push - pushA;
+            // What one cannot give (a wall behind it) the other takes.
+            if (pushA > 0f && !Shift(a, -dx, -dz, pushA, free)) { pushB += pushA; pushA = 0f; }
+            if (pushB > 0f && !Shift(b, dx, dz, pushB, free) && pushA <= 0f && !a.Fixed) Shift(a, -dx, -dz, pushB, free);
+            return true;
         }
 
         // Straight, then sliding to either side; a body already inside something (a doorstep) may move anywhere.

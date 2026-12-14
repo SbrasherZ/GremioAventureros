@@ -519,7 +519,7 @@ public partial class GuildBootstrap : MonoBehaviour
         var inFlight = new List<AwayParty>();
         var byMission = new Dictionary<Mission, AwayParty>();
         Mission outingMission = Outing.Current?.Mission;
-        foreach (var npc in FindObjectsByType<AdventurerNpc>())
+        foreach (var npc in NpcsThisFrame())
         {
             var m = npc.Mission;
             if (m == null || m == outingMission) continue; // cleared on return, so only missions still out
@@ -563,7 +563,7 @@ public partial class GuildBootstrap : MonoBehaviour
     {
         MoveToNewGameSlot();
         AdventurerNpc.ClearGatherings();
-        foreach (var npc in FindObjectsByType<AdventurerNpc>())
+        foreach (var npc in NpcsThisFrame())
         {
             npc.gameObject.SetActive(false); // no more Updates this frame
             Destroy(npc.gameObject);
@@ -878,7 +878,7 @@ public partial class GuildBootstrap : MonoBehaviour
         Vector3 bossPos = player.transform.position;
         Vector3 camPos = cam.position;
         Vector3 look = cam.forward;
-        foreach (var npc in FindObjectsByType<AdventurerNpc>())
+        foreach (var npc in NpcsThisFrame())
         {
             if (!npc || !npc.Visible || npc.Data == null || npc.PlayerAvatar) continue;
             float dist = Vector3.Distance(bossPos, npc.transform.position);
@@ -1248,7 +1248,7 @@ public partial class GuildBootstrap : MonoBehaviour
         if (activeWindows == 0 && party.Count > 0 && (partyStage == PartyFormStage.WalkingToCounter || partyStage == PartyFormStage.AtCounter))
             bossDepth++;
 
-        foreach (var other in FindObjectsByType<AdventurerNpc>())
+        foreach (var other in NpcsThisFrame())
         {
             if (!other || other == forNpc || other.Current != AdventurerNpc.State.ToCounter) continue;
             Vector3 d = other.CounterDestination;
@@ -1315,7 +1315,7 @@ public partial class GuildBootstrap : MonoBehaviour
         int maxSteps = Mathf.FloorToInt(halfSpan / BoardSpotSpacing);
 
         queueOccupiedScratch.Clear();
-        foreach (var other in FindObjectsByType<AdventurerNpc>())
+        foreach (var other in NpcsThisFrame())
         {
             if (!other || other == forNpc || other.Current != AdventurerNpc.State.ToBoard) continue;
             queueOccupiedScratch.Add(other.CounterDestination);
@@ -1968,7 +1968,7 @@ public partial class GuildBootstrap : MonoBehaviour
             return true;
         }
         // A viewer's adventurer is never called over: it counts only if its viewer already sent it to the board/counter for a party.
-        var partners = System.Array.FindAll(FindObjectsByType<AdventurerNpc>(), n => n != npc && n.Data.CanAscend && !guild.IsInjured(n.Data) && n.Data.Rank == a.Rank
+        var partners = System.Array.FindAll(NpcsThisFrame(), n => n != npc && n.Data.CanAscend && !guild.IsInjured(n.Data) && n.Data.Rank == a.Rank
             && guild.Affinity(a, n.Data) > Guild.FrictionAffinity
             && (n.IsViewer ? (n.Current is AdventurerNpc.State.ToCounter or AdventurerNpc.State.ToBoard) && n.Pending == AdventurerNpc.Order.Party
                 : n.Current is AdventurerNpc.State.Idle or AdventurerNpc.State.Chatting or AdventurerNpc.State.ToCounter or AdventurerNpc.State.ToBoard or AdventurerNpc.State.Gathering or AdventurerNpc.State.Strolling));
@@ -2443,7 +2443,7 @@ public partial class GuildBootstrap : MonoBehaviour
 
     IEnumerable<Adventurer> PresentAdventurersInGuild()
     {
-        var npcs = FindObjectsByType<AdventurerNpc>();
+        var npcs = NpcsThisFrame();
         for (int i = 0; i < npcs.Length; i++)
         {
             var n = npcs[i];
@@ -2746,7 +2746,16 @@ public partial class GuildBootstrap : MonoBehaviour
 
     // Read-only view for the PlayMode tests.
     public Guild Guild => guild;
-    public int GatheringCount => FindObjectsByType<AdventurerNpc>().Count(n => n.Current == AdventurerNpc.State.Gathering && !n.OnWellTrip && !n.OnCampfireTrip);
+    public int GatheringCount
+    {
+        get
+        {
+            int count = 0;
+            foreach (var n in NpcsThisFrame())
+                if (n.Current == AdventurerNpc.State.Gathering && !n.OnWellTrip && !n.OnCampfireTrip) count++;
+            return count;
+        }
+    }
     public int PartySize => BossMissionRequest is CounterRequest req ? req.Party.Count : party.Count;
     public int CounterQueueCount
     {

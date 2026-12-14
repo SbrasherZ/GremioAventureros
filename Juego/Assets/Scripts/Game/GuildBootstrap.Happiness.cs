@@ -45,7 +45,7 @@ public partial class GuildBootstrap
     void HandleLoyalStays(IReadOnlyList<Adventurer> stayed)
     {
         if (stayed == null) return;
-        var npcs = FindObjectsByType<AdventurerNpc>();
+        var npcs = NpcsThisFrame();
         foreach (var a in stayed)
         {
             if (a == null || !loyalStaySaid.Add(a)) continue;

@@ -224,7 +224,7 @@ public partial class GuildBootstrap
         bossRosterFrame = Time.frameCount;
         var npcByData = bossRosterNpcs;
         npcByData.Clear();
-        foreach (var n in FindObjectsByType<AdventurerNpc>())
+        foreach (var n in NpcsThisFrame())
             if (n && n.Data != null) npcByData[n.Data] = n;
 
         var list = bossRosterRows;

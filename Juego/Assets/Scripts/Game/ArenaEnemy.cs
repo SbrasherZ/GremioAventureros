@@ -148,6 +148,9 @@ public sealed class ArenaEnemy : MonoBehaviour
     readonly double[] healerReadyAt = new double[SkillCatalog.Healer.Length];
     readonly double[] knightReadyAt = new double[SkillCatalog.Knight.Length];
     readonly double[] thiefReadyAt = new double[SkillCatalog.Thief.Length];
+    readonly System.Collections.Generic.List<HealerAlly> healerAllyScratch = new System.Collections.Generic.List<HealerAlly>();
+    readonly System.Collections.Generic.List<ArenaEnemy> healerRefScratch = new System.Collections.Generic.List<ArenaEnemy>();
+    readonly System.Collections.Generic.List<KnightEnemy> knightEnemyScratch = new System.Collections.Generic.List<KnightEnemy>();
     static readonly Color HealMarkerColor = new Color(0.35f, 0.95f, 0.45f);
     bool IsCompanionHealer => Ally && !Dueling && Spec.Duelist is { Skilled: true, Class: AdventurerClass.Healer };
     bool IsCompanionKnight => KnightRules.Applies(Ally, Dueling, Spec.Duelist);
@@ -1870,7 +1873,8 @@ public sealed class ArenaEnemy : MonoBehaviour
     // Companion Knight AI: decides among challenge, iron_stance, iron_stomp and shield_slam via Core's KnightRules.Decide.
     bool TryKnightSkill(ArenaPlayer player, float foeDistance)
     {
-        var enemies = new System.Collections.Generic.List<KnightEnemy>();
+        var enemies = knightEnemyScratch;
+        enemies.Clear();
         bool playerTargetable = player && player.Alive;
         for (int i = 0; i < arena.Enemies.Count; i++)
         {
@@ -1889,7 +1893,7 @@ public sealed class ArenaEnemy : MonoBehaviour
 
         FillSkillReadyAt(SkillCatalog.Knight, knightReadyAt);
         var situation = new KnightSituation(SkillVigor.Current, int.MaxValue, Time.timeAsDouble, knightReadyAt,
-            enemies.ToArray(), foeDistance, foeClearLine: true, hasGuard: Buffs.Has(Buff.Guard));
+            enemies, foeDistance, foeClearLine: true, hasGuard: Buffs.Has(Buff.Guard));
         var decision = KnightRules.Decide(in situation);
         if (!decision.HasAction) return false;
 
@@ -2132,8 +2136,10 @@ public sealed class ArenaEnemy : MonoBehaviour
 
     bool TryHealerAction(ArenaPlayer player, ArenaEnemy clearEnemy, float enemyDist, bool enemyClear)
     {
-        var allyList = new System.Collections.Generic.List<HealerAlly>();
-        var allyRefs = new System.Collections.Generic.List<ArenaEnemy>(); // null entry = arena.Player
+        var allyList = healerAllyScratch;
+        var allyRefs = healerRefScratch; // null entry = arena.Player
+        allyList.Clear();
+        allyRefs.Clear();
         if (player && player.Alive)
         {
             float d = FlatDistance(transform.position, player.transform.position);
@@ -2159,7 +2165,7 @@ public sealed class ArenaEnemy : MonoBehaviour
         FillSkillReadyAt(SkillCatalog.Healer, healerReadyAt);
         var combos = Spec.Combos;
         var situation = new HealerSituation(Mana.Current, int.MaxValue, Time.timeAsDouble, healerReadyAt,
-            allyList.ToArray(), enemyDist, enemyClear, transform.position.x, transform.position.z);
+            allyList, enemyDist, enemyClear, transform.position.x, transform.position.z);
         var decision = HealerRules.Decide(in situation);
         if (!decision.HasAction) return false;
 

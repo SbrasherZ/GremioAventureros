@@ -169,7 +169,7 @@ public partial class GuildBootstrap
     }
 
     List<AdventurerNpc> IdleNpcsInHall() =>
-        FindObjectsByType<AdventurerNpc>()
+        NpcsThisFrame()
             .Where(n => n && n.Current is State.Idle or State.Chatting)
             .OrderBy(n => guild.Adventurers.IndexOf(n.Data))
             .ToList();
@@ -417,7 +417,7 @@ public partial class GuildBootstrap
     {
         if (AdventurerMode && playerAvatar) playerAvatar.Rest();
         if (PreparedOuting?.Party == null) return;
-        var allNpcs = FindObjectsByType<AdventurerNpc>();
+        var allNpcs = NpcsThisFrame();
         foreach (var member in PreparedOuting.Party)
         {
             var npc = Array.Find(allNpcs, n => n && n.Data == member);
@@ -485,7 +485,7 @@ public partial class GuildBootstrap
             return;
         }
 
-        var allNpcs = FindObjectsByType<AdventurerNpc>();
+        var allNpcs = NpcsThisFrame();
         var departing = new List<AdventurerNpc>(partyMembers.Length);
         foreach (var member in partyMembers)
         {
@@ -1065,7 +1065,7 @@ public partial class GuildBootstrap
 
     void PlaceReturnParty(Adventurer[] partyOut, List<Adventurer> dead)
     {
-        var allNpcs = FindObjectsByType<AdventurerNpc>();
+        var allNpcs = NpcsThisFrame();
         int slot = 0;
         foreach (var member in partyOut)
         {

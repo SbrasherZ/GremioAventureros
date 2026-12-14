@@ -310,7 +310,7 @@ public sealed partial class CombatFx : MonoBehaviour
         if (!sPick) sPick = SynthesizePick();
         Emit(sparks, at, Vector3.up, 10, 3.2f, 0.025f, 0.22f, 0.8f);
         Emit(dust, at, Vector3.up, 6, 1.2f, 0.06f, 0.42f, 0.6f);
-        Play(sPick, 0.68f, Random.Range(0.92f, 1.08f));
+        Play(sPick, 0.42f, Random.Range(0.92f, 1.06f));
     }
     public void Hurt() { if (this) Play(sHurt, 0.9f, Random.Range(0.9f, 1.05f)); }
     public void Whoosh(float pitch) { if (this) Play(sWhoosh, 0.45f, pitch * Random.Range(0.95f, 1.05f)); }
@@ -520,12 +520,13 @@ public sealed partial class CombatFx : MonoBehaviour
         float Noise() => (float)rng.NextDouble() * 2f - 1f;
         return Make("pick", 0.19f, (t, i, s) =>
         {
+            float attack = Mathf.Clamp01(t / 0.01f);
             float ring = (Mathf.Sin(2f * Mathf.PI * 1680f * t)
-                + 0.65f * Mathf.Sin(2f * Mathf.PI * 2520f * t)
-                + 0.35f * Mathf.Sin(2f * Mathf.PI * 3490f * t)) * 0.32f * Mathf.Exp(-t * 26f);
-            float crack = Noise() * 0.85f * Mathf.Exp(-t * 95f);
-            float rockThump = Mathf.Sin(2f * Mathf.PI * (140f - 180f * t) * t) * 0.45f * Mathf.Exp(-t * 32f);
-            return ring + crack + rockThump;
+                + 0.55f * Mathf.Sin(2f * Mathf.PI * 2520f * t)
+                + 0.25f * Mathf.Sin(2f * Mathf.PI * 3490f * t)) * 0.26f * Mathf.Exp(-t * 28f);
+            float crack = Noise() * 0.36f * Mathf.Exp(-t * 85f);
+            float rockThump = Mathf.Sin(2f * Mathf.PI * (140f - 180f * t) * t) * 0.32f * Mathf.Exp(-t * 32f);
+            return Mathf.Clamp((ring + crack + rockThump) * attack, -0.88f, 0.88f);
         });
     }
 

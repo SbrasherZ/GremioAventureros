@@ -165,7 +165,7 @@ public partial class GuildBootstrap
 
         string name = ChatCommands.SanitizeName(userName);
         if (name == "") name = "Anónimo";
-        var npc = System.Array.Find(FindObjectsByType<AdventurerNpc>(), n => n && !n.PlayerAvatar && n.Data.ViewerId == userId);
+        var npc = System.Array.Find(NpcsThisFrame(), n => n && !n.PlayerAvatar && n.Data.ViewerId == userId);
         if (command == ChatCommand.Summon) Summon(userId, name, argument, npc);
         else if (npc == null)
             Reply(name, pendingSummons.Exists(p => p.userId == userId) ? "sigues en la cola de invocación" : "primero entra al gremio con !unirse [clase]");
@@ -274,7 +274,7 @@ public partial class GuildBootstrap
         if (confirmRemoveAdventurer == a) confirmRemoveAdventurer = null;
         if (string.Equals(logActorFilter, removedName, System.StringComparison.Ordinal)) logActorFilter = null;
 
-        var npc = System.Array.Find(FindObjectsByType<AdventurerNpc>(), n => n && n.Data == a);
+        var npc = System.Array.Find(NpcsThisFrame(), n => n && n.Data == a);
         RemoveAdventurerNpc(a, npc, depositWeapons: false, walkOut: false, alreadyRemovedFromGuild: false);
 
         logToasts.RemoveAll(t =>
@@ -309,7 +309,7 @@ public partial class GuildBootstrap
         if (a.ChatName == null) a.ChatName = oldName;
         a.Name = clean;
 
-        var npc = System.Array.Find(FindObjectsByType<AdventurerNpc>(), n => n && n.Data == a);
+        var npc = System.Array.Find(NpcsThisFrame(), n => n && n.Data == a);
         if (npc) npc.gameObject.name = clean;
 
         ScrubName(oldName, clean);
@@ -454,7 +454,7 @@ public partial class GuildBootstrap
     AdventurerNpc Replaceable()
     {
         AdventurerNpc pick = null;
-        foreach (var n in FindObjectsByType<AdventurerNpc>())
+        foreach (var n in NpcsThisFrame())
             if (!n.IsViewer && (n.Current is State.Idle or State.Chatting or State.ToCounter or State.ToBoard or State.Returning or State.ToHome or State.Home) && (pick == null || n.Current == State.Idle))
                 pick = n;
         return pick;

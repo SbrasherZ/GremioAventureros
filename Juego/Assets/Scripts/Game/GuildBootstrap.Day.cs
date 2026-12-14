@@ -145,7 +145,7 @@ public partial class GuildBootstrap
     void HandleDawnDepartures(IReadOnlyList<Adventurer> left)
     {
         if (left == null || left.Count == 0) return;
-        var allNpcs = FindObjectsByType<AdventurerNpc>();
+        var allNpcs = NpcsThisFrame();
         for (int i = 0; i < left.Count; i++)
         {
             var a = left[i];
