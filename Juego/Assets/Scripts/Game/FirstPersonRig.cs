@@ -445,6 +445,7 @@ public sealed partial class FirstPersonRig : MonoBehaviour
             foreach (var ribbon in leaves.ribbons) // the bookmarks hang straight down, the book held any way
                 ribbon.rotation = Quaternion.LookRotation(Vector3.ProjectOnPlane(transform.forward, Vector3.up) + Vector3.forward * 1e-3f, Vector3.up); // their flat to the eye
         PoseConsumable(p, left, shift);
+        PoseTorch(p, shift);
 
         // The charge shows as a growing glow at the weapon's tip.
         bool charging = p.Current == ArenaPlayer.Action.Charge;
@@ -560,7 +561,7 @@ public sealed partial class FirstPersonRig : MonoBehaviour
     public bool HandInUse(int hand)
     {
         if (loadout == null || player == null) return false;
-        if (hand == 1 && player.Consumable.Active) return true;
+        if (hand == 1 && (player.Consumable.Active || ShouldHoldTorch(player))) return true;
         if (!player.Sheath.InHand) return false; // put away: the arms hang (the Boss's own hand goes to the sheath by itself)
         if (held[hand] || loadout.MainProfile.Hands == Handedness.TwoHanded) return true;
         return loadout.IsMagic && player.Cast != null;

@@ -320,5 +320,26 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(reserved.Difficulty, loaded.Difficulty, 1e-9);
             Assert.IsTrue(restored.Available(loaded));
         }
+
+        [Test]
+        public void SmallRosterScalesDownContractsAndBoardCap()
+        {
+            var solo = new Guild();
+            solo.Adventurers.Add(new Adventurer("Sola") { Class = AdventurerClass.Warrior });
+            Assert.Less(solo.DailyJobCount, Guild.DailyJobs);
+            Assert.Less(solo.DailyDungeonCount, Guild.DailyDungeons);
+            Assert.Less(solo.BoardCap, Guild.MaxBoardContracts);
+
+            var rng = new Random(707);
+            solo.Advance(Guild.DaySeconds * 4, rng, Name);
+            Assert.LessOrEqual(solo.OpenContracts, solo.BoardCap);
+
+            var full = new Guild();
+            for (int i = 0; i < Guild.StartPopulation; i++)
+                full.Adventurers.Add(new Adventurer($"Adv{i}") { Class = AdventurerClass.Warrior });
+            Assert.AreEqual(Guild.DailyJobs, full.DailyJobCount);
+            Assert.AreEqual(Guild.DailyDungeons, full.DailyDungeonCount);
+            Assert.AreEqual(Guild.MaxBoardContracts, full.BoardCap);
+        }
     }
 }

@@ -821,7 +821,7 @@ public sealed partial class ArenaPlayer : MonoBehaviour
         View.fieldOfView = Mathf.MoveTowards(View.fieldOfView, (Current == Action.Charge && Loadout.Draws) || Aiming ? DrawFov : Fov, FovEase * dt);
         if (Blocking && Time.time - blockStart >= (guardSeen + 1) * EnemyAiTuning.SustainedGuardSeconds) { guardSeen++; Moved?.Invoke(PlayerMove.Guard); }
         Walk(move, dt);
-        viewBob.Tick(HorizontalSpeed, Current != Action.Airborne && Current != Action.Dodge && DownAmount <= 0f, dt);
+        viewBob.Tick(HorizontalSpeed, Current != Action.Airborne && Current != Action.Dodge && DownAmount <= 0f, dt, ViewBob.StrideFor(Sprinting ? Gait.Run : WalkToggled ? Gait.Walk : Gait.Trot));
         Apply();
         BlockWeight = Mathf.MoveTowards(BlockWeight, Blocking ? 1 : 0, dt / 0.09f);
         AimWeight = Mathf.MoveTowards(AimWeight, Aiming ? 1 : 0, dt / AimRaiseTime);

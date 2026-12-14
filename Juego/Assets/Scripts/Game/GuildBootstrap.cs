@@ -700,7 +700,11 @@ public partial class GuildBootstrap : MonoBehaviour
 
     void Update()
     {
-        if (inventoryHost) return; // the arena drives it (Tab, Esc)
+        if (inventoryHost)
+        {
+            TickHoloMenu();
+            return; // the arena drives it (Tab, Esc)
+        }
         if (territory) territory.HideFacts = building || HudCoveredByPanel;
         if (showMainMenu || showCreator || showKingdomMenu)
         {
@@ -835,7 +839,7 @@ public partial class GuildBootstrap : MonoBehaviour
         if (playerFigure) playerFigure.Pace = BossGait;
         player.SimpleMove(player.transform.TransformDirection(new Vector3(x, 0, z).normalized) * speed);
         var moved = player.velocity;
-        viewBob.Tick(new Vector2(moved.x, moved.z).magnitude, player.isGrounded, simDt);
+        viewBob.Tick(new Vector2(moved.x, moved.z).magnitude, player.isGrounded, simDt, ViewBob.StrideFor(BossGait));
         cam.localPosition = EyeLocal + viewBob.Offset;
         UpdateGate(keyboard);
         UpdateHallDoor(keyboard);
@@ -2778,6 +2782,7 @@ public partial class GuildBootstrap : MonoBehaviour
     public IReadOnlyList<string> LogLinesForTest => log;
     public Vector3 BossPosition => player ? player.transform.position : Vector3.zero;
     public Vector3 BossForward => player ? player.transform.forward : Vector3.forward;
+    public AdventurerFigure PlayerFigure => playerFigure;
     public Gait BossGait { get; private set; } = Gait.Trot;
     bool walkToggled; // Z: walk instead of the standard trot
     public event System.Action<string> Logged;

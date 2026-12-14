@@ -26,9 +26,9 @@ public static class CaveTuningGame
     public const float TorchRange = 11f;              // metres of the player's torch light
     // URP point lights fall off with the inverse square, so a light a hand's width from skin burns it flat yellow while one
     // a metre and more away keeps its tone; every carried light therefore rides over and behind its bearer (FALLOS pasada 3 #5).
-    public const float TorchIntensity = 3.5f;         // base point-light intensity of the player's torch
+    public const float TorchIntensity = 3.0f;         // base point-light intensity of the player's torch
     public const float CompanionTorchRange = 7f;      // metres of each companion's dimmer torch light
-    public const float CompanionTorchIntensity = 1.0f;// base point-light intensity of a companion's torch
+    public const float CompanionTorchIntensity = 0.55f;// base point-light intensity of a companion's torch
     public const float CompanionTorchHeight = 2.6f;   // metres above floor of a companion's torch light: a metre over its crown
     public const float CompanionTorchOffsetZ = -0.9f; // local forward offset: behind its back
     // The player's own torch light rides over the head, well back: at the hand it sat 10-20 cm from the first-person fists and burnt them yellow (FALLOS 2026-12-07 #10).

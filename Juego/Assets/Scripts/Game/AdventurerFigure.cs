@@ -136,6 +136,8 @@ public partial class AdventurerFigure : MonoBehaviour
     public float Top { get; private set; }     // of the figure with its headwear, above the floor
     public Vector3 TagTop => tagRoot.position + Vector3.up * 0.22f; // where a speech bubble sits: just over the name
     public FigureClips Clips => clips;
+    int proceduralStepCount, lastProceduralStepBucket;
+    public int LocomotionStepCount => (clips?.LocomotionStepCount ?? 0) + proceduralStepCount;
     public HeavyArmour Armour => armour;
     public IReadOnlyList<GameObject> Held => held; // what the hands carry, for the locomotion tests to measure
 
@@ -607,8 +609,19 @@ public partial class AdventurerFigure : MonoBehaviour
 
         walk = Mathf.MoveTowards(walk, walking ? 1 : 0, dt * 5);
         if (walking) moveDir = walk > 0.2f && FaceWhileWalking ? Vector3.MoveTowards(moveDir, step / step.magnitude, StepTurnRate * dt) : step / step.magnitude;
-        if (walking) phase += step.magnitude / (Rigged ? GaitStride * body.lossyScale.x : StepLength * scale) * Mathf.PI;
-        else if (walk == 0) phase = 0;
+        if (walking)
+        {
+            phase += step.magnitude / (Rigged ? GaitStride * body.lossyScale.x : StepLength * scale) * Mathf.PI;
+            int bucket = Mathf.FloorToInt((phase + Mathf.PI * 0.5f) / Mathf.PI);
+            if ((clips == null || clips.LocomotionWeight <= 0.2f) && bucket != lastProceduralStepBucket)
+                proceduralStepCount++;
+            lastProceduralStepBucket = bucket;
+        }
+        else if (walk == 0)
+        {
+            phase = 0;
+            lastProceduralStepBucket = 0;
+        }
         float swing = Mathf.Sin(phase) * MaxSwing * walk; // > 0: the left leg forward, the right arm forward
         float left = swing * legSwing, right = -swing * legSwing;
         if (Rigged) (left, right) = PlaceLegs();

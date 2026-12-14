@@ -71,6 +71,7 @@ public sealed partial class ArenaBootstrap
     readonly List<(Vector3 pos, Renderer[] renderers, bool visible)> caveRockCullEntries = new List<(Vector3, Renderer[], bool)>();
     readonly List<GameObject> secretDoorVisuals = new List<GameObject>();
     readonly List<(ArenaEnemy ally, Light light, float phase)> companionTorches = new List<(ArenaEnemy, Light, float)>();
+    readonly List<(ArenaEnemy ally, GameObject prop)> companionTorchProps = new List<(ArenaEnemy, GameObject)>();
     readonly List<DripEmitter> dripEmitters = new List<DripEmitter>();
     const float CaveBridgeTop = 0.05f; // m: a narrow bridge's top, over the dry floor's y = 0
     readonly Dictionary<(int cx0, int cz0), GameObject> caveChunks = new Dictionary<(int, int), GameObject>();
@@ -174,16 +175,21 @@ public sealed partial class ArenaBootstrap
                 companionTorches[i].light.enabled = false;
                 Destroy(companionTorches[i].light.gameObject);
             }
+        for (int i = 0; i < companionTorchProps.Count; i++)
+            if (companionTorchProps[i].prop) Destroy(companionTorchProps[i].prop);
         playerTorchRoot = null;
         playerTorchLight = null;
         PlayerTorchLit = false;
+        if (Player && Player.Rig) Player.Rig.TorchHeld = false;
         companionTorches.Clear();
+        companionTorchProps.Clear();
     }
 
     void SetupCaveTorches(int seed)
     {
         ClearCaveTorches();
         PlayerTorchLit = true;
+        if (Player && Player.Rig) Player.Rig.TorchHeld = true;
         playerTorchPhase = (seed & 0xff) * 0.13f;
         playerTorchRoot = new GameObject("AntorchaJugador");
         playerTorchRoot.transform.SetParent(Player.transform, false);
@@ -217,11 +223,61 @@ public sealed partial class ArenaBootstrap
         }
     }
 
+    void EnsureCompanionTorchProps()
+    {
+        if (companionTorchProps.Count == companionTorches.Count) return;
+        for (int i = companionTorchProps.Count; i < companionTorches.Count; i++)
+        {
+            var ally = companionTorches[i].ally;
+            if (!ally) continue;
+            var fig = ally.GetComponentInChildren<AdventurerFigure>();
+            var hand = fig ? fig.Hand(1) : null;
+            var prop = Furniture.BuildHandheldTorch("AntorchaAliadoProp", 0.85f);
+            if (hand)
+            {
+                prop.transform.SetParent(hand, false);
+                prop.transform.localPosition = Vector3.zero;
+                prop.transform.localRotation = Quaternion.Euler(65f, 0f, 0f);
+            }
+            else
+            {
+                prop.transform.SetParent(ally.transform, false);
+                prop.transform.localPosition = new Vector3(-0.28f, 1.35f, 0.25f);
+                prop.transform.localRotation = Quaternion.Euler(18f, 0f, 0f);
+            }
+            foreach (var r in prop.GetComponentsInChildren<Renderer>(true)) r.shadowCastingMode = ShadowCastingMode.Off;
+            companionTorchProps.Add((ally, prop));
+        }
+    }
+
+    void UpdateCompanionTorchState()
+    {
+        if (Player && Player.Rig && Player.Rig.TorchHeld != PlayerTorchLit)
+            Player.Rig.TorchHeld = PlayerTorchLit;
+        EnsureCompanionTorchProps();
+        for (int i = 0; i < companionTorches.Count; i++)
+        {
+            var (ally, light, phase) = companionTorches[i];
+            if (!light) continue;
+            bool on = ally && ally.Alive && ally.gameObject.activeSelf;
+            light.enabled = on;
+            if (on) light.intensity = CaveTuningGame.CompanionTorchIntensity * TorchFlicker(phase);
+        }
+        for (int i = 0; i < companionTorchProps.Count; i++)
+        {
+            var (ally, prop) = companionTorchProps[i];
+            if (!prop) continue;
+            bool on = ally && ally.Alive && ally.gameObject.activeSelf;
+            if (prop.activeSelf != on) prop.SetActive(on);
+        }
+    }
+
     public void TogglePlayerTorch()
     {
         if (Cave == null || (InForestOuting && !ForestIsNight)) return;
         PlayerTorchLit = !PlayerTorchLit;
         if (playerTorchLight) playerTorchLight.enabled = PlayerTorchLit;
+        if (Player && Player.Rig) Player.Rig.TorchHeld = PlayerTorchLit;
         Note(PlayerTorchLit ? "Antorcha encendida" : "Antorcha apagada");
     }
 
@@ -1443,14 +1499,7 @@ public sealed partial class ArenaBootstrap
             if (PlayerTorchLit)
                 playerTorchLight.intensity = CaveTuningGame.TorchIntensity * TorchFlicker(playerTorchPhase);
         }
-        for (int i = 0; i < companionTorches.Count; i++)
-        {
-            var (ally, light, phase) = companionTorches[i];
-            if (!light) continue;
-            bool on = ally && ally.Alive && ally.gameObject.activeSelf;
-            light.enabled = on;
-            if (on) light.intensity = CaveTuningGame.CompanionTorchIntensity * TorchFlicker(phase);
-        }
+        UpdateCompanionTorchState();
 
         for (int i = 0; i < dripEmitters.Count; i++)
         {

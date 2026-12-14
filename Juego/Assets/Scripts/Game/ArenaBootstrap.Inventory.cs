@@ -30,7 +30,10 @@ public sealed partial class ArenaBootstrap
         }
         // Like the C panel: one owner of the input at a time, or the saved value goes stale and the player stays frozen.
         if (!k.tabKey.wasPressedThisFrame || BuildPanelOpen || investigateAccuseOpen || cryptFadePhase != CryptFadePhase.None || !Player.Alive) return false;
-        if (!inventoryHost) inventoryHost = GuildBootstrap.CreateInventoryHost(BossGuild, QuickStory, () => inventoryChanged = true);
+        Transform camTf = Player.View ? Player.View.transform : Camera.main ? Camera.main.transform : null;
+        var playerController = Player.GetComponent<CharacterController>();
+        if (!inventoryHost) inventoryHost = GuildBootstrap.CreateInventoryHost(BossGuild, QuickStory, () => inventoryChanged = true, playerController, camTf);
+        else inventoryHost.SetHostRefs(playerController, camTf);
         bool pending = inventoryChanged; // a change still waiting for the player to get up
         inventoryHost.OpenHostedInventory();
         inventoryChanged = pending; // opening refreshes the panel: nothing changed yet

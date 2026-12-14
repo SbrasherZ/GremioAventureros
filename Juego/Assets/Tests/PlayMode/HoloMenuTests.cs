@@ -829,6 +829,42 @@ public class HoloMenuTests : GuildSceneFixture
         if (best >= 0) gear.Equip(best);
     }
 
+    [UnityTest]
+    public IEnumerator HostedDungeonInventoryUses3DHoloPanelWithoutMovingCamera()
+    {
+        PlaceBossInOpenHall();
+        yield return WaitReal(0.25f);
+        yield return null;
+        Camera baseCam = PlayerCamera();
+        var host = GuildBootstrap.CreateInventoryHost(Game.Guild, NarrativeData.Empty, () => { }, Boss.GetComponent<CharacterController>(), baseCam.transform);
+        try
+        {
+            Vector3 startCamPos = baseCam.transform.position;
+            Quaternion startCamRot = baseCam.transform.rotation;
+            int beforeGold = Game.Guild.BossCopper;
+
+            host.OpenHostedInventory();
+            host.SelectInventoryPageForTest("State");
+            yield return WaitReal(0.45f);
+            yield return null;
+
+            var panel = UnityEngine.Object.FindAnyObjectByType<HoloPanel>();
+            Assert.IsNotNull(panel, "dungeon hosted inventory uses the 3D HoloPanel on State");
+            Assert.Greater(panel.FrameReveal, 0.5f, "hosted 3D HoloPanel fades in smoothly");
+            Assert.LessOrEqual(Vector3.Distance(baseCam.transform.position, startCamPos), 1e-4f, "hosted mode does not hijack camera position");
+            Assert.LessOrEqual(Quaternion.Angle(baseCam.transform.rotation, startCamRot), 1e-2f, "hosted mode does not hijack camera rotation");
+            Assert.AreEqual(beforeGold, host.Guild.BossCopper, "hosted inventory reads/shares exact same guild object");
+
+            host.CloseHostedInventory();
+            yield return WaitReal(0.35f);
+            yield return null;
+        }
+        finally
+        {
+            if (host) UnityEngine.Object.Destroy(host.gameObject);
+        }
+    }
+
     static FieldInfo Field(string name) => typeof(GuildBootstrap).GetField(name, AnyInstance);
 
     void Call(string method) => typeof(GuildBootstrap).GetMethod(method, AnyInstance).Invoke(Game, null);

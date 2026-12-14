@@ -207,8 +207,26 @@ namespace AdventurersGuild.Core
         // (Monday only, or Monday and Friday in Liga de Ondar).
         public bool IsMerchantHereToday => Kingdom == KingdomId.None || Kingdoms.IsMerchantDay(Kingdom, Weekday);
 
-        public int DailyJobCount => Kingdoms.ApplyContractsPerWave(Kingdom, DailyJobs + (int)Rank);
-        public int DailyDungeonCount => Kingdoms.ApplyContractsPerWave(Kingdom, DailyDungeons + (int)Rank + BuiltCount(Building.MissionBoard));
+        public double RosterContractScale =>
+            Adventurers.Count <= 0 || Adventurers.Count >= StartPopulation
+                ? 1.0
+                : 0.25 + 0.75 * (Adventurers.Count - 1) / (double)(StartPopulation - 1);
+
+        int ScaleForRoster(int full, int min) =>
+            Adventurers.Count <= 0 || Adventurers.Count >= StartPopulation
+                ? full
+                : Math.Max(min, (int)Math.Round(full * RosterContractScale, MidpointRounding.AwayFromZero));
+
+        public int BoardCap =>
+            Adventurers.Count <= 0 || Adventurers.Count >= StartPopulation
+                ? MaxBoardContracts
+                : Math.Min(MaxBoardContracts, Math.Max(8, Adventurers.Count * 3));
+
+        public int DailyJobCount => Kingdoms.ApplyContractsPerWave(Kingdom, ScaleForRoster(DailyJobs + (int)Rank, 3));
+        public int DailyDungeonCount => Kingdoms.ApplyContractsPerWave(Kingdom, ScaleForRoster(DailyDungeons + (int)Rank + BuiltCount(Building.MissionBoard), 2));
+        public int DailyGatherCount => ScaleForRoster(DailyGatherJobs, 1);
+        public int NightJobCount => ScaleForRoster(NightJobs, 0);
+        public int NightDungeonCount => ScaleForRoster(NightDungeons, 1);
 
         public static int WaveShare(int total, int wave) =>
             total <= 0 || wave < 0 || wave >= ContractWaves ? 0 : total / ContractWaves + (wave < total % ContractWaves ? 1 : 0);
@@ -256,7 +274,7 @@ namespace AdventurersGuild.Core
 
         void PostContract(bool dungeon, bool night, Random rng, Func<Rank, bool, bool, string> name, Dawn dawn, List<Mission> posted)
         {
-            if (OpenContracts >= MaxBoardContracts) return;
+            if (OpenContracts >= BoardCap) return;
             var tier = RollContractRank(dungeon, rng);
             var m = dungeon
                 ? Dungeon(tier, Mission.MinDifficulty + (Mission.MaxDifficulty - Mission.MinDifficulty) * rng.NextDouble(), name(tier, true, night), night)
@@ -279,9 +297,9 @@ namespace AdventurersGuild.Core
         void PostContracts(Dawn dawn, Random rng, Func<Rank, bool, bool, string> name, Func<string, string> gatherName, List<Mission> posted)
         {
             PostWave((int)DayPhase.Morning, rng, name, dawn, posted);
-            for (int i = 0; i < NightJobs; i++) PostContract(false, true, rng, name, dawn, posted);
-            for (int i = 0; i < NightDungeons; i++) PostContract(true, true, rng, name, dawn, posted);
-            for (int i = 0; i < DailyGatherJobs && OpenContracts < MaxBoardContracts; i++)
+            for (int i = 0; i < NightJobCount; i++) PostContract(false, true, rng, name, dawn, posted);
+            for (int i = 0; i < NightDungeonCount; i++) PostContract(true, true, rng, name, dawn, posted);
+            for (int i = 0; i < DailyGatherCount && OpenContracts < BoardCap; i++)
             {
                 string resourceId = i % 2 == 0 ? WoodId : StoneId;
                 var m = Gathering(Rank.F, resourceId, gatherName?.Invoke(resourceId) ?? resourceId, rng);

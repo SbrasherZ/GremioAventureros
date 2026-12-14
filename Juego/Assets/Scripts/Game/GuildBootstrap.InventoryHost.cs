@@ -13,7 +13,7 @@ public partial class GuildBootstrap
 
     public bool IsInventoryHost => inventoryHost;
 
-    public static GuildBootstrap CreateInventoryHost(Guild guild, NarrativeData story, Action changed)
+    public static GuildBootstrap CreateInventoryHost(Guild guild, NarrativeData story, Action changed, CharacterController playerController = null, Transform camTransform = null)
     {
         var go = new GameObject("InventarioJefe");
         go.SetActive(false); // no Unity message before it is marked as a host
@@ -22,13 +22,26 @@ public partial class GuildBootstrap
         host.guild = guild;
         host.narrative = story ?? NarrativeData.Empty;
         host.inventoryHostChanged = changed;
+        host.player = playerController;
+        host.cam = camTransform;
         go.SetActive(true);
         return host;
     }
 
+    public void SetHostRefs(CharacterController playerController, Transform camTransform)
+    {
+        if (!inventoryHost) return;
+        player = playerController;
+        cam = camTransform;
+    }
+
     public void OpenHostedInventory()
     {
-        if (inventoryHost && guild != null) OpenInventoryMenu();
+        if (inventoryHost && guild != null)
+        {
+            OpenInventoryMenu();
+            BeginHoloOpening();
+        }
     }
 
     public void CloseHostedInventory()

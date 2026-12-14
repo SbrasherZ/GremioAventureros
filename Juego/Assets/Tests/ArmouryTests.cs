@@ -562,5 +562,25 @@ namespace AdventurersGuild.Core.Tests
             a.Equip(axe);
             Assert.AreEqual("encontró Hacha de acero (Poco común) y la equipó", GearText.FoundPhrase(a, axe));
         }
+
+        [Test]
+        public void StatAndWeaponAffinityGuideArmourChoice()
+        {
+            // Agile Warrior with a bow or Dexterity-aligned weapon leans toward Leather; heavy shielded/2H Warrior leans toward Plate.
+            var dexWarrior = new Adventurer("DexW") { Class = AdventurerClass.Warrior };
+            dexWarrior.Equip(new Weapon { Type = WeaponType.Dagger, Damage = 10 });
+            Assert.AreEqual(Armour.Leather, ArmouryTuning.WeightOf(dexWarrior));
+
+            var heavyWarrior = new Adventurer("DexW") { Class = AdventurerClass.Warrior };
+            heavyWarrior.Equip(new Weapon { Type = WeaponType.Sword, Damage = 12 }, new Weapon { Type = WeaponType.Shield, Damage = 4 });
+            Assert.AreEqual(Armour.Plate, ArmouryTuning.WeightOf(heavyWarrior));
+
+            // Caster values MagicalDefence higher so Cloth fits Mage better than an unspecialized Plate Knight prefers Cloth.
+            var mage = new Adventurer("Lia") { Class = AdventurerClass.Sorcerer };
+            var knight = new Adventurer("Bor") { Class = AdventurerClass.Knight };
+            var mageRobe = GearItem.OfArmour(GearSlot.Chest, Armour.Cloth, Rarity.Uncommon, 1);
+            var knightRobe = GearItem.OfArmour(GearSlot.Chest, Armour.Cloth, Rarity.Uncommon, 1);
+            Assert.Greater(WornArmour.ScoreFor(mageRobe, mage), WornArmour.ScoreFor(knightRobe, knight));
+        }
     }
 }

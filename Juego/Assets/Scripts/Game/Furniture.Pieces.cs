@@ -87,6 +87,22 @@ public static partial class Furniture
         }
     }
 
+    public static GameObject BuildHandheldTorch(string name = "AntorchaMano", float scale = 1f)
+    {
+        var k = new FurnitureKit(0, null);
+        var gripWood = Plain(new Color(0.28f, 0.17f, 0.09f), 0f, 0.25f);
+        var ironBand = Plain(new Color(0.24f, 0.24f, 0.27f), 0.75f, 0.45f);
+        var charHead = Plain(new Color(0.11f, 0.09f, 0.08f), 0f, 0.10f);
+        k.Rod(gripWood, new Vector3(0, -0.09f * scale, 0), new Vector3(0, 0.24f * scale, 0), 0.015f * scale);
+        k.Rod(ironBand, new Vector3(0, 0.185f * scale, 0), new Vector3(0, 0.245f * scale, 0), 0.021f * scale);
+        k.Shape(ironBand, k.Temp(Lathe(new[] { V(0.02f * scale, 0.23f * scale), V(0.036f * scale, 0.275f * scale) }, 8)), Vector3.zero);
+        k.Ball(charHead, new Vector3(0, 0.265f * scale, 0), new Vector3(0.048f, 0.062f, 0.048f) * scale);
+        k.Ball(Glow(new Color(0.85f, 0.22f, 0.05f), 1.6f), new Vector3(0, 0.285f * scale, 0), new Vector3(0.044f, 0.044f, 0.044f) * scale);
+        Flame(k, new Vector3(0, 0.315f * scale, 0), 0.036f * scale);
+        Flame(k, new Vector3(0.008f * scale, 0.335f * scale, -0.006f * scale), 0.022f * scale);
+        return k.Build(name);
+    }
+
     static void Candle(FurnitureKit k, Vector3 at, float height)
     {
         k.Rod(k.S.Candle, at, at + Up * height, 0.02f);

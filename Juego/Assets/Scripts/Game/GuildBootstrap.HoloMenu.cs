@@ -230,7 +230,7 @@ public partial class GuildBootstrap
         }
 
         Vector3 currentPos = player.transform.position;
-        if (holoHasLastPlayerPos && Vector3.Distance(currentPos, holoLastPlayerPos) > HoloTeleportDistance)
+        if (!inventoryHost && holoHasLastPlayerPos && Vector3.Distance(currentPos, holoLastPlayerPos) > HoloTeleportDistance)
         {
             bool wasUp = holoState == HoloState.Opening || holoState == HoloState.Open;
             CloseHoloImmediate();
@@ -327,6 +327,12 @@ public partial class GuildBootstrap
         if (holoDofVolume)
             holoDofVolume.weight = holoCameraWeight;
 
+        if (inventoryHost)
+        {
+            holoHasLastAppliedCam = false;
+            return;
+        }
+
         Vector3 gameplayPos = cam.position;
         Quaternion gameplayRot = cam.rotation;
         float w = holoCameraWeight;
@@ -395,6 +401,20 @@ public partial class GuildBootstrap
         float dyPx = centerScreenY - screenH * 0.5f;
         float camOffsetX = -(dxPx / screenW) * viewW;
         float camOffsetY = -(dyPx / screenH) * viewH;
+
+        if (inventoryHost)
+        {
+            Vector3 hostedPanelPos = baseCam.transform.position
+                + baseCam.transform.forward * d
+                - baseCam.transform.right * camOffsetX
+                - baseCam.transform.up * camOffsetY;
+            if (holoPanel)
+            {
+                holoPanel.SetSizeAndMetrics(contentW, HoloPanelHeight, areaW, areaH, InventoryStateTabReservePx());
+                holoPanel.transform.SetPositionAndRotation(hostedPanelPos, baseCam.transform.rotation);
+            }
+            return;
+        }
 
         Vector3 panelPos = holoEyeOrigin + holoPanelForward * panelDist;
         Quaternion panelRot = Quaternion.Euler(0f, holoPanelYaw, 0f);

@@ -83,7 +83,10 @@ public sealed class GameAudio : MonoBehaviour
     const float RiverNearMetres = 3f, RiverFarMetres = 22f, RiverGain = 1.3f;
     const float CombatHoldSeconds = 6f;   // combat music stays this long after the last enemy stops chasing
     const float SpellImpactWindow = 4f;   // an area burst this soon after a cast sounds of that cast's element
-    const float WalkStride = 1.5f, RunStride = 2.1f, StepMinSpeed = 0.8f, StepMaxSpeed = 20f; // metres per step, metres per second
+    const float WalkStride = 0.72f, TrotStride = 1.05f, RunStride = 1.38f, StepMinSpeed = 0.8f, StepMaxSpeed = 20f; // metres per step, metres per second
+    AdventurerFigure lastStepFigure;
+    int lastFigureSteps;
+    bool figureDrivenSteps;
     Vector3 lastWalkerPos;
     const float RepeatGuardSeconds = 1.5f; // the same notice jingle is not repeated sooner
     const int PoolSize = 16, MaxTakes = 12;
@@ -288,7 +291,7 @@ public sealed class GameAudio : MonoBehaviour
     ArenaBootstrap arena;
     ArenaPlayer arenaPlayer;
     CharacterController walker;
-    float nextLookAt, lastFightAt = float.NegativeInfinity, lastCastAt = float.NegativeInfinity, stepLeft = WalkStride;
+    float nextLookAt, lastFightAt = float.NegativeInfinity, lastCastAt = float.NegativeInfinity, stepLeft = TrotStride;
     Element lastCastElement;
     bool cursorFree = true;
     int lastHot;
@@ -466,11 +469,47 @@ public sealed class GameAudio : MonoBehaviour
         lastWalkerPos = pos;
         float speed = Time.deltaTime > 0f ? new Vector2(moved.x, moved.z).magnitude / Time.deltaTime : 0f;
         if (speed > StepMaxSpeed) speed = 0f; // a teleport (door, scene change), not a step
-        if (speed < StepMinSpeed) { stepLeft = Mathf.Min(stepLeft, WalkStride * 0.5f); return; }
+
+        bool sprint = (arenaPlayer && arenaPlayer.Sprinting) || (guild && guild.BossGait == Gait.Run);
+        bool sneak = arenaPlayer && arenaPlayer.Sneaking;
+        bool walk = (arenaPlayer && arenaPlayer.WalkToggled && !sprint) || (guild && guild.BossGait == Gait.Walk);
+        float stride = sprint ? RunStride : walk ? WalkStride : TrotStride;
+
+        var fig = arenaPlayer && arenaPlayer.Body ? arenaPlayer.Body.Figure : guild ? guild.PlayerFigure : null;
+        if (fig != lastStepFigure)
+        {
+            lastStepFigure = fig;
+            lastFigureSteps = fig ? fig.LocomotionStepCount : 0;
+            figureDrivenSteps = false;
+        }
+        if (fig != null && fig.Clips != null && fig.Clips.LocomotionWeight <= 0.05f)
+            figureDrivenSteps = false;
+
+        if (speed < StepMinSpeed)
+        {
+            if (fig) lastFigureSteps = fig.LocomotionStepCount;
+            stepLeft = Mathf.Min(stepLeft, stride * 0.5f);
+            return;
+        }
+
+        if (fig != null)
+        {
+            int curSteps = fig.LocomotionStepCount;
+            if (curSteps != lastFigureSteps)
+            {
+                lastFigureSteps = curSteps;
+                figureDrivenSteps = true;
+                stepLeft = stride;
+                Emit(Ground(), null, StepGain * (sneak ? 0.35f : sprint ? 1.3f : 1f), 1f);
+                return;
+            }
+        }
+
         stepLeft -= speed * Time.deltaTime;
+        if (figureDrivenSteps && stepLeft > -stride * 0.45f) return;
         if (stepLeft > 0f) return;
-        bool sprint = arenaPlayer && arenaPlayer.Sprinting, sneak = arenaPlayer && arenaPlayer.Sneaking;
-        stepLeft = sprint ? RunStride : WalkStride;
+        figureDrivenSteps = false;
+        stepLeft = stride;
         Emit(Ground(), null, StepGain * (sneak ? 0.35f : sprint ? 1.3f : 1f), 1f);
     }
 

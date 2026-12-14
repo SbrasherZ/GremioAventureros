@@ -149,6 +149,10 @@ public sealed class FigureClips
     float walkClipSpeed = WalkClipSpeed, trotClipSpeed = TrotClipSpeed, runClipSpeed; // m/s each take covers at rate 1
     readonly float[] paceWeights = { 1f, 0f, 0f }; // walk, trot, run
     float stateWeight, locoWeight, locoPhase, walkInTrot;
+    readonly Transform leftFootBone, rightFootBone;
+    float prevLeftY, prevRightY, minLeftY = float.MaxValue, minRightY = float.MaxValue, stepCooldown;
+    bool leftArmed, rightArmed, leftDescending, rightDescending, footBonesActive;
+    public int LocomotionStepCount { get; private set; }
     AnimationClipPlayable dashPlayable;
     AnimationClip dashClip;
     float dashWeight, dashLeft;
@@ -229,6 +233,8 @@ public sealed class FigureClips
         if (animator.avatar == null) animator.avatar = LoadAvatar(human.ModelPath);
         animator.applyRootMotion = false;
         animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+        leftFootBone = animator.isHuman ? animator.GetBoneTransform(HumanBodyBones.LeftFoot) : human.Bone("LeftFoot");
+        rightFootBone = animator.isHuman ? animator.GetBoneTransform(HumanBodyBones.RightFoot) : human.Bone("RightFoot");
 
         graph = PlayableGraph.Create("FigureClips");
         graph.SetTimeUpdateMode(DirectorUpdateMode.GameTime);
@@ -494,7 +500,9 @@ public sealed class FigureClips
             cyclesPerSecond = speed / (paceWeights[0] * walkClipSpeed * walkClip.length + paceWeights[1] * trotClipSpeed * trotClip.length
                 + paceWeights[2] * runClipSpeed * runClip.length);
         cyclesPerSecond = Mathf.Lerp(cyclesPerSecond, stepCycles, stepShare);
+        float prevPhase = locoPhase;
         locoPhase = Mathf.Repeat(locoPhase + cyclesPerSecond * dt, 1f);
+        UpdateLocomotionFootsteps(speed, dt, prevPhase);
         for (int i = 0; i < 3; i++) if (stepPlayables[i].IsValid()) stepPlayables[i].SetTime(locoPhase * stepClips[i].length);
         walkPlayable.SetTime(locoPhase * walkClip.length);
         trotPlayable.SetTime(locoPhase * trotClip.length);
@@ -502,6 +510,55 @@ public sealed class FigureClips
         if (armsPlayable.IsValid()) armsPlayable.SetTime(locoPhase * armsClip.length);
         for (int i = 0; i < paceWeights.Length; i++) locoMixer.SetInputWeight(i, paceWeights[i] * (1f - stepShare));
         locoMixer.SetInputWeight(3, stepShare);
+    }
+
+    void UpdateLocomotionFootsteps(float speed, float dt, float prevPhase)
+    {
+        if (stepCooldown > 0f) stepCooldown = Mathf.Max(0f, stepCooldown - dt);
+        if (locoWeight <= 0.25f || speed <= MinMoveSpeed)
+        {
+            leftArmed = rightArmed = leftDescending = rightDescending = false;
+            minLeftY = minRightY = float.MaxValue;
+            return;
+        }
+
+        if (leftFootBone != null && rightFootBone != null && human != null && stepShare < 0.3f)
+        {
+            float rootY = human.transform.position.y;
+            SampleFootPlant(leftFootBone.position.y - rootY, ref prevLeftY, ref minLeftY, ref leftArmed, ref leftDescending);
+            SampleFootPlant(rightFootBone.position.y - rootY, ref prevRightY, ref minRightY, ref rightArmed, ref rightDescending);
+        }
+
+        if (!footBonesActive && Mathf.FloorToInt(locoPhase * 2f) != Mathf.FloorToInt(prevPhase * 2f) && stepCooldown <= 0f)
+        {
+            LocomotionStepCount++;
+            stepCooldown = 0.14f;
+        }
+    }
+
+    void SampleFootPlant(float y, ref float prevY, ref float minY, ref bool armed, ref bool descending)
+    {
+        if (minY > 100f)
+        {
+            minY = prevY = y;
+            return;
+        }
+        minY = Mathf.Lerp(minY, Mathf.Min(minY, y), 0.12f);
+        if (y > minY + 0.04f) armed = true;
+        if (y < prevY - 0.001f) descending = true;
+        if (armed && descending && y >= prevY + 0.001f)
+        {
+            armed = false;
+            descending = false;
+            minY = y;
+            footBonesActive = true;
+            if (stepCooldown <= 0f)
+            {
+                LocomotionStepCount++;
+                stepCooldown = 0.14f;
+            }
+        }
+        prevY = y;
     }
 
     // Playback rate of a take baked at clipSpeed: one baked at its pace follows the speed within ±PaceRateSpread.

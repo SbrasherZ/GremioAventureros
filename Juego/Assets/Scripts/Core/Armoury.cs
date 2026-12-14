@@ -79,12 +79,28 @@ namespace AdventurersGuild.Core
         }
 
         // The heaviest an adventurer goes for by itself: a Warrior's or Marksman's own taste, by name (and main-hand weapon); the rest, their class's.
-        public static Armour WeightOf(Adventurer a) => a.Class switch
+        public static Armour WeightOf(Adventurer a)
         {
-            AdventurerClass.Warrior => WarriorTastes[(int)((uint)SaveFormat.StableHash(a.Name ?? "") % (uint)WarriorTastes.Length)],
-            AdventurerClass.Marksman => MarksmanWearsCloth(a) ? Armour.Cloth : Armour.Leather,
-            _ => WeightOf(a.Class),
-        };
+            if (a == null) return Armour.Cloth;
+            var mainFamily = a.MainHand?.Traits.Family;
+            bool heavyFront = a.OffHand?.Traits.Family == WeaponFamily.Shield
+                || a.MainHand?.Traits.Hands == Handedness.TwoHanded
+                || mainFamily is WeaponFamily.Mace or WeaponFamily.Axe;
+            bool dexWeapon = mainFamily is WeaponFamily.Bow or WeaponFamily.RepeatingCrossbow
+                || (a.MainHand != null && a.MainHand.Traits.Stat == Stat.Dexterity);
+
+            switch (a.Class)
+            {
+                case AdventurerClass.Warrior:
+                    if (dexWeapon) return Armour.Leather;
+                    if (heavyFront) return Armour.Plate;
+                    return WarriorTastes[(int)((uint)SaveFormat.StableHash(a.Name ?? "") % (uint)WarriorTastes.Length)];
+                case AdventurerClass.Marksman:
+                    return MarksmanWearsCloth(a) ? Armour.Cloth : Armour.Leather;
+                default:
+                    return WeightOf(a.Class);
+            }
+        }
         // What it would put on: what its class may wear, up to the weight it goes for.
         public static bool Takes(Adventurer a, Armour w) => CanWear(a.Class, w) && w <= WeightOf(a);
         // The Crown's stock for it: the heaviest of what it takes that the Crown sells.
@@ -150,10 +166,44 @@ namespace AdventurersGuild.Core
 
         public static float TotalDefence(GearItem piece) => piece == null ? 0f : piece.PhysicalDefence + piece.MagicalDefence;
 
+        // Role-, weapon- and weight-aware armour score used both for wearing and buying.
+        public static float ScoreFor(GearItem piece, Adventurer a)
+        {
+            if (piece == null || piece.Kind != GearKind.Armour) return 0f;
+            if (a == null) return TotalDefence(piece);
+
+            float physW = 1f, magW = 1f;
+            var mainStat = a.MainHand?.Traits.Stat;
+            var suggested = StatRules.Suggested(a.Class, Math.Max(StatTuning.MinLevel, a.Level));
+            bool agile = a.Class is AdventurerClass.Thief or AdventurerClass.Marksman or AdventurerClass.Brawler
+                || mainStat == Stat.Dexterity
+                || suggested[Stat.Dexterity] >= suggested[Stat.Strength] + 3;
+            bool caster = a.Class is AdventurerClass.Sorcerer or AdventurerClass.Warlock or AdventurerClass.Healer
+                || mainStat is Stat.Intelligence or Stat.Wisdom
+                || suggested[Stat.Intelligence] >= suggested[Stat.Strength] + 3
+                || suggested[Stat.Wisdom] >= suggested[Stat.Strength] + 3;
+
+            if (caster)
+            {
+                physW = 0.85f;
+                magW = 1.35f;
+            }
+            else if ((a.Class is AdventurerClass.Knight or AdventurerClass.Warrior) && !agile)
+            {
+                physW = 1.2f;
+                magW = 0.9f;
+            }
+
+            float raw = piece.PhysicalDefence * physW + piece.MagicalDefence * magW;
+            float agilityFit = agile ? 1f / (1f + 0.012f * Math.Max(0f, piece.Kg)) : 1f;
+            float tasteFit = piece.Weight == ArmouryTuning.WeightOf(a) ? 1.08f : 1f;
+            return raw * agilityFit * tasteFit;
+        }
+
         // A tie is not better: what is worn stays. alsoWorn: what else the piece would take off (a dress: the Legs piece).
-        public static bool IsBetter(GearItem piece, GearItem worn, GearItem alsoWorn = null) =>
+        public static bool IsBetter(GearItem piece, GearItem worn, GearItem alsoWorn = null, Adventurer owner = null) =>
             piece != null && piece.Kind == GearKind.Armour
-            && ((worn == null && alsoWorn == null) || TotalDefence(piece) > TotalDefence(worn) + TotalDefence(alsoWorn));
+            && ((worn == null && alsoWorn == null) || ScoreFor(piece, owner) > ScoreFor(worn, owner) + ScoreFor(alsoWorn, owner));
 
         // What putting the piece on would take off besides its own slot's (a dress: the Legs piece), and whether a worn dress
         // keeps it off (Legs armour under a dress is never put on by an adventurer).
@@ -295,7 +345,7 @@ namespace AdventurersGuild.Core
         {
             var worn = a.Armour[(int)piece.Slot];
             var also = WornArmour.AlsoReplaced(a.Armour, piece);
-            bool wear = !WornArmour.BlockedByDress(a.Armour, piece.Slot) && WornArmour.IsBetter(piece, worn, also);
+            bool wear = !WornArmour.BlockedByDress(a.Armour, piece.Slot) && WornArmour.IsBetter(piece, worn, also, a);
             if (wear)
             {
                 a.Armour[(int)piece.Slot] = piece;
@@ -323,10 +373,10 @@ namespace AdventurersGuild.Core
                 bool saving = false;
                 void Consider(GearItem piece, int price, int crownCost, ArmourOffer listed, Home shop = null)
                 {
-                    float before = WornArmour.TotalDefence(worn) + WornArmour.TotalDefence(WornArmour.AlsoReplaced(a.Armour, piece));
-                    if (price <= 0 || WornArmour.TotalDefence(piece) <= before * ArmouryTuning.UpgradeGain) return;
+                    float before = WornArmour.ScoreFor(worn, a) + WornArmour.ScoreFor(WornArmour.AlsoReplaced(a.Armour, piece), a);
+                    if (price <= 0 || WornArmour.ScoreFor(piece, a) <= before * ArmouryTuning.UpgradeGain) return;
                     if (!CanComfortablyPay(a, price)) { saving |= worn == null; return; }
-                    float gain = WornArmour.TotalDefence(piece), had = WornArmour.TotalDefence(best?.Armour);
+                    float gain = WornArmour.ScoreFor(piece, a), had = WornArmour.ScoreFor(best?.Armour, a);
                     if (best != null && (gain < had || (gain == had && price >= best.Price))) return;
                     best = new TradeOffer(a, false) { Price = price, Margin = price - crownCost, Armour = piece, Listed = listed, Shop = shop };
                 }

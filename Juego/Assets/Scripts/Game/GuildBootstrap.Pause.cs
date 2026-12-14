@@ -235,7 +235,7 @@ public partial class GuildBootstrap
 
     void OnDestroy()
     {
-        if (inventoryHost) { if (showInventoryMenu) CloseInventoryMenu(); return; }
+        if (inventoryHost) { if (showInventoryMenu) CloseInventoryMenu(); CloseHoloImmediate(); return; }
         GameSettings.Changed -= OnGraphicsSettingsChanged;
         CloseHoloImmediate();
         RestoreWorldFromMainMenu();

@@ -809,17 +809,26 @@ public class OutingCaveTests
         Assert.IsTrue(Arena.PlayerTorchLight.enabled, "player torch light starts enabled");
         Assert.AreEqual(CaveTuningGame.TorchRange, Arena.PlayerTorchLight.range, 1e-4f);
         Assert.AreEqual(CaveTuningGame.CompanionTorchRange, Arena.Party[0].GetComponentInChildren<Light>(true).range, 1e-4f);
+        yield return null;
+        Assert.IsTrue(Player.Rig.TorchHeld, "player rig carries held torch while lit");
+        var playerTorchProp = Player.Rig.transform.Find("AntorchaJugadorProp")?.gameObject;
+        Assert.IsNotNull(playerTorchProp, "physical player handheld torch mesh exists");
+        Assert.IsTrue(playerTorchProp.activeInHierarchy, "physical player torch is visible while lit");
+        Assert.IsTrue(Arena.Party[0].GetComponentsInChildren<Transform>(true).Any(t => t.name == "AntorchaAliadoProp"), "companion carries physical handheld torch");
 
         yield return Press(Key.T);
         Assert.IsFalse(Arena.PlayerTorchLit, "T turns torch off");
         Assert.IsFalse(Arena.PlayerTorchLight.enabled);
         yield return null;
+        Assert.IsFalse(Player.Rig.TorchHeld, "player rig stows held torch when off");
+        Assert.IsFalse(playerTorchProp.activeInHierarchy, "physical player torch hides when toggled off");
         Assert.AreEqual(CaveTuningGame.CaveTorchOffAmbient, RenderSettings.ambientLight, "torch out keeps a faint ambient so silhouettes read");
 
         yield return Press(Key.T);
         yield return null;
         Assert.IsTrue(Arena.PlayerTorchLit, "T turns torch back on");
         Assert.IsTrue(Arena.PlayerTorchLight.enabled);
+        Assert.IsTrue(playerTorchProp.activeInHierarchy, "physical player torch reappears when toggled back on");
 
         ArenaBootstrap.CaveFullyLitForTest = true;
         yield return null;

@@ -537,14 +537,7 @@ public sealed partial class ArenaBootstrap
             if (PlayerTorchLit)
                 playerTorchLight.intensity = CaveTuningGame.TorchIntensity * TorchFlicker(playerTorchPhase);
         }
-        for (int i = 0; i < companionTorches.Count; i++)
-        {
-            var (ally, light, phase) = companionTorches[i];
-            if (!light) continue;
-            bool on = ally && ally.Alive && ally.gameObject.activeSelf;
-            light.enabled = on;
-            if (on) light.intensity = CaveTuningGame.CompanionTorchIntensity * TorchFlicker(phase);
-        }
+        UpdateCompanionTorchState();
         for (int i = 0; i < cryptBrazierLights.Count; i++)
         {
             var (light, phase) = cryptBrazierLights[i];
