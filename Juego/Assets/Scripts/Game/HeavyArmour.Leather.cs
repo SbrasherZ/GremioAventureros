@@ -402,6 +402,7 @@ public sealed partial class HeavyArmour
         mesh.SetVertices(verts);
         mesh.SetTriangles(tris, 0);
         var col = new GameObject(name) { layer = IgnoreRaycastLayer }.AddComponent<MeshCollider>();
+        col.cookingOptions = MeshColliderCookingOptions.UseFastMidphase;
         col.sharedMesh = mesh;
         return col;
     }

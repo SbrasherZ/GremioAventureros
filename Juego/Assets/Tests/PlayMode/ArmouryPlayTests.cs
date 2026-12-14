@@ -141,12 +141,18 @@ public class ArmouryPlayTests : GuildSceneFixture
             DayTime = Guild.TimeAt(Guild.BedHour(new Adventurer(adventurers[0].Name)) + 11), Adventurers = adventurers.ToList(),
         });
         yield return BootScene();
+        foreach (var a in Game.Guild.Adventurers)
+            if (System.Array.TrueForAll(adventurers, x => x.Name != a.Name)) a.Copper = 0; // whoever is summoned meanwhile must not queue at the shop ahead of the test's adventurer
         Assert.IsFalse(Game.Guild.ReceptionistHired);
     }
 
     IEnumerator WaitForAsker(AdventurerNpc npc)
     {
-        PutBossAt(Game.ShopCounterPiece.TransformPoint(new Vector3(0f, 1.1f, 1.1f)));
+        var counter = Game.ShopCounterPiece;
+        PutBossAt(counter.TransformPoint(new Vector3(0f, 1.1f, 1.1f)));
+        Vector3 look = counter.position - Boss.transform.position;
+        look.y = 0f;
+        if (look.sqrMagnitude > 0.001f) Boss.transform.rotation = Quaternion.LookRotation(look);
         Time.timeScale = 20;
         float until = Time.time + 400;
         while (!(Game.TradeAsker == npc && npc.AtPlotSpot) && Time.time < until) yield return null;

@@ -781,7 +781,9 @@ public sealed partial class HeavyArmour : MonoBehaviour
             var go = new GameObject("MeasuringShell") { layer = IgnoreRaycastLayer };
             if (Application.isPlaying) DontDestroyOnLoad(go);
             else go.hideFlags = HideFlags.HideAndDontSave;
-            Shells[i] = go.AddComponent<MeshCollider>();
+            var mc = go.AddComponent<MeshCollider>();
+            mc.cookingOptions = MeshColliderCookingOptions.UseFastMidphase;
+            Shells[i] = mc;
         }
         var col = Shells[i];
         col.transform.SetPositionAndRotation(position, rotation);
