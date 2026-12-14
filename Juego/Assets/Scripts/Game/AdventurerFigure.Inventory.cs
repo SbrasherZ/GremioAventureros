@@ -56,8 +56,8 @@ public partial class AdventurerFigure : MonoBehaviour
             ? HeavyArmour.KnightSkirtPiece : null;
 
     // Paints the Boss's civil clothes from BossGear.Civil; an empty slot shows nothing (down to the underwear). 3D pieces
-    // are worn at Build and leave their painted zone clear.
-    public void ShowBossCivil(BossGear gear)
+    // are worn at Build and leave their painted zone clear; slots covered by 3D armour also stay clear.
+    public void ShowBossCivil(BossGear gear, System.Func<GearSlot, bool> slotCovered = null)
     {
         if (human == null) return;
 
@@ -69,6 +69,7 @@ public partial class AdventurerFigure : MonoBehaviour
         {
             GearItem Painted(GearSlot slot)
             {
+                if (slotCovered != null && slotCovered(slot)) return null;
                 var item = gear.Civil[(int)slot];
                 return item != null && item.Kind == GearKind.Garment && GarmentStyles.Piece(slot, item.Style, human.Female) == null ? item : null;
             }
@@ -94,20 +95,20 @@ public partial class AdventurerFigure : MonoBehaviour
         }
 
         // The painted sleeves would cover the gloves and leave their top band floating: they end where the gloves begin.
-        var gloves = gear?.Civil[(int)GearSlot.Gloves];
+        var gloves = slotCovered != null && slotCovered(GearSlot.Hands) ? null : gear?.Civil[(int)GearSlot.Gloves];
         if (gloves != null) p.SleeveTo = Mathf.Min(p.SleeveTo, GloveGear.LookOf(gloves, gear.GloveSides).From);
         human.SetOutfit(p);
-        ShowBossAccessories(gear);
+        ShowBossAccessories(gear, skipGloves: slotCovered != null && slotCovered(GearSlot.Hands));
     }
 
     // Paints the worn civil stockings and gloves on the skin (under any armour). Nothing worn leaves the body as it was: a
     // short skirt brings its own stockings.
-    public void ShowBossAccessories(BossGear gear)
+    public void ShowBossAccessories(BossGear gear, bool skipGloves = false)
     {
         if (human == null || gear == null) return;
         var pair = gear.Civil[(int)GearSlot.Stockings];
         if (pair != null) human.SetStocking(StockingGear.LookOf(pair, gear.StockingSides));
-        var gloves = gear.Civil[(int)GearSlot.Gloves];
+        var gloves = skipGloves ? null : gear.Civil[(int)GearSlot.Gloves];
         if (gloves != null) human.SetGloves(GloveGear.LookOf(gloves, gear.GloveSides));
         DyeWorkClothes(gear);
     }

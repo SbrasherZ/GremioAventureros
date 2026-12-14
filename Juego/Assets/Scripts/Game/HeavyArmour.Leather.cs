@@ -211,26 +211,46 @@ public sealed partial class HeavyArmour
         var v = mesh.vertices;
         var weights = mesh.boneWeights;
         bool Thigh(int b) => smr.bones[b] != null && smr.bones[b].name.EndsWith("UpperLeg", StringComparison.Ordinal);
+        var slotB = new int[5];
+        var slotW = new float[5];
         for (int i = 0; i < v.Length; i++)
         {
             float back = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(BackFrom, BackFrom + 0.06f, m.MultiplyPoint3x4(v[i]).y));
             if (back <= 0f) continue;
             float keep = Mathf.Lerp(1f, BackThighShare, back), freed = 0f;
-            var by = new Dictionary<int, float>();
+            int count = 0;
             void Add(int bone, float w)
             {
                 if (w <= 0f) return;
                 if (Thigh(bone)) { freed += w * (1f - keep); w *= keep; }
-                by[bone] = by.TryGetValue(bone, out float had) ? had + w : w;
+                for (int k = 0; k < count; k++)
+                    if (slotB[k] == bone) { slotW[k] += w; return; }
+                slotB[count] = bone;
+                slotW[count] = w;
+                count++;
             }
             Add(weights[i].boneIndex0, weights[i].weight0);
             Add(weights[i].boneIndex1, weights[i].weight1);
             Add(weights[i].boneIndex2, weights[i].weight2);
             Add(weights[i].boneIndex3, weights[i].weight3);
-            by[hips] = (by.TryGetValue(hips, out float h) ? h : 0f) + freed;
-            var top = by.OrderByDescending(p => p.Value).Take(4).ToArray();
-            float sum = top.Sum(p => p.Value);
-            (int b, float w) At(int k) => k < top.Length ? (top[k].Key, top[k].Value / sum) : (0, 0f);
+            if (freed > 0f)
+            {
+                bool merged = false;
+                for (int k = 0; k < count; k++)
+                    if (slotB[k] == hips) { slotW[k] += freed; merged = true; break; }
+                if (!merged) { slotB[count] = hips; slotW[count] = freed; count++; }
+            }
+            for (int a = 0; a < count - 1; a++)
+                for (int b = a + 1; b < count; b++)
+                    if (slotW[b] > slotW[a])
+                    {
+                        (slotB[a], slotB[b]) = (slotB[b], slotB[a]);
+                        (slotW[a], slotW[b]) = (slotW[b], slotW[a]);
+                    }
+            int take = Mathf.Min(4, count);
+            float sum = 0f;
+            for (int k = 0; k < take; k++) sum += slotW[k];
+            (int b, float w) At(int k) => k < take && sum > 0f ? (slotB[k], slotW[k] / sum) : (0, 0f);
             weights[i] = new BoneWeight
             {
                 boneIndex0 = At(0).b, weight0 = At(0).w, boneIndex1 = At(1).b, weight1 = At(1).w,
@@ -714,9 +734,27 @@ public sealed partial class HeavyArmour
     // The hair's own mesh, the unshaded face and the whole skin back (the pieces come off).
     void DropHood()
     {
-        if (hoodedHair != null && hoodedHair.sharedMesh == tuckedHair) hoodedHair.sharedMesh = untuckedHair;
+        if (hoodedHair != null)
+        {
+            if (hoodedHair.sharedMesh == tuckedHair && untuckedHair != null) hoodedHair.sharedMesh = untuckedHair;
+            var spring = hoodedHair.GetComponent<HairSpring>();
+            if (spring != null)
+            {
+                spring.PinJoints(_ => false);
+                spring.SetExtraColliders(Array.Empty<(Transform, Vector3, float)>());
+            }
+        }
+        else if (body != null && body.HairRenderer != null)
+        {
+            var spring = body.HairRenderer.GetComponent<HairSpring>();
+            if (spring != null)
+            {
+                spring.PinJoints(_ => false);
+                spring.SetExtraColliders(Array.Empty<(Transform, Vector3, float)>());
+            }
+        }
         if ((faceShaded || skinCovered) && body != null)
-            foreach (var smr in new[] { body.SkinRenderer, hoodedHair })
+            foreach (var smr in new[] { body.SkinRenderer, hoodedHair ?? body.HairRenderer })
                 for (int i = 0; smr != null && i < smr.sharedMaterials.Length; i++) smr.SetPropertyBlock(null, i);
         faceShaded = skinCovered = false;
         hoodedHair = null;

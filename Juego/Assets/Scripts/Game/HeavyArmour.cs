@@ -174,8 +174,27 @@ public sealed partial class HeavyArmour : MonoBehaviour
     const int HairPlateRows = 9; // ...to the middle of the back
     const int HairPlateBearings = 12; // around the body, every 30 deg
     const float HairPlateReach = 0.4f; // rays start this far out from the neck axis (m)
-    const int HairSettleSteps = 90; // 3 s at 30 Hz: the hair comes to rest on the plates at Equip
+    const int HairSettleSteps = 36; // 1.2 s at 30 Hz: enough for hair to damp onto plates without a main-thread hitch
     const float HairSettleDt = 1f / 30f;
+
+    static readonly Dictionary<string, GameObject> PrefabCache = new Dictionary<string, GameObject>(StringComparer.Ordinal);
+    static readonly Dictionary<string, Mesh[]> SubMeshesCache = new Dictionary<string, Mesh[]>(StringComparer.Ordinal);
+
+    static GameObject LoadPiecePrefab(string path)
+    {
+        if (PrefabCache.TryGetValue(path, out var cached) && cached != null) return cached;
+        var loaded = Resources.Load<GameObject>(path);
+        if (loaded != null) PrefabCache[path] = loaded;
+        return loaded;
+    }
+
+    static Mesh[] LoadPieceSubMeshes(string path)
+    {
+        if (SubMeshesCache.TryGetValue(path, out var cached) && cached != null) return cached;
+        var loaded = Resources.LoadAll<Mesh>(path) ?? Array.Empty<Mesh>();
+        SubMeshesCache[path] = loaded;
+        return loaded;
+    }
 
     // 7 (main, trim) sRGB colour pairs copied from herramientas/blender/armadura_tela.py PALETTE.
     static readonly (Color Main, Color Trim)[] Palette =
@@ -197,6 +216,7 @@ public sealed partial class HeavyArmour : MonoBehaviour
     readonly List<SkinnedMeshRenderer> renderers = new List<SkinnedMeshRenderer>();
     readonly HashSet<SkinnedMeshRenderer> softRenderers = new HashSet<SkinnedMeshRenderer>(); // civil cloth pieces (not plates)
     readonly Dictionary<CapsuleCollider, float> limbRadii = new Dictionary<CapsuleCollider, float>(); // measured capsule -> the limb under it (no margin)
+    readonly List<CapsuleCollider> ownedCapsules = new List<CapsuleCollider>();
 
     // The real limb a measured cloth capsule stands for (skin, or the plate over it), without the capsule's margin.
     public float LimbRadius(CapsuleCollider capsule) => limbRadii.TryGetValue(capsule, out float r) ? r : capsule.radius - SkirtLegMargin;
@@ -277,17 +297,8 @@ public sealed partial class HeavyArmour : MonoBehaviour
 
     void Build(HumanBody targetBody, int seed, string[] civil, bool kit)
     {
+        ClearWorn();
         body = targetBody;
-        foreach (var mesh in tuckedGarments) DestroyNow(mesh);
-        tuckedGarments.Clear();
-        renderers.Clear();
-        softRenderers.Clear();
-        fittedParts.Clear();
-        limbRadii.Clear();
-        cloths.Clear();
-        farMeshes.Clear();
-        knight.Clear();
-        Heel = null;
 
         int paletteIndex = new System.Random(seed).Next(Palette.Length);
         var (mainTint, trimTint) = Palette[paletteIndex];
@@ -338,7 +349,7 @@ public sealed partial class HeavyArmour : MonoBehaviour
             if (!civilPiece && PieceFilter != null && !PieceFilter(piece)) continue;
             if (piece == HatPiece && Array.Exists(pieces, IsHood)) continue; // a hood put on hides it (author, 2026-11-25)
             string path = ResourcePrefix + piece + suffix;
-            var prefab = Resources.Load<GameObject>(path);
+            var prefab = LoadPiecePrefab(path);
             if (prefab == null)
             {
                 Debug.LogError($"HeavyArmour: prefab not found at Resources/'{path}'.");
@@ -367,7 +378,7 @@ public sealed partial class HeavyArmour : MonoBehaviour
             bool leatherLegs = IsLeatherLegs(piece) && !IsLeatherCommon(piece) && (female || HasFreeCloth(prefab));
             bool archerCloth = female && IsArcherClothPiece(piece) && HasFreeCloth(prefab); // the woman archer's capes, skirts and tails (libre > 0) hang on a Cloth
             bool isClothPiece = Array.IndexOf(clothPieces, piece) >= 0 || IsRobe(piece) || IsDress(piece) || leatherLegs || archerCloth;
-            var farOfPiece = isClothPiece ? Array.Empty<Mesh>() : Resources.LoadAll<Mesh>(path); // Cloth is bound to its mesh: no swap
+            var farOfPiece = isClothPiece ? Array.Empty<Mesh>() : LoadPieceSubMeshes(path); // Cloth is bound to its mesh: no swap
             var pieceRenderers = instance.GetComponentsInChildren<SkinnedMeshRenderer>(true);
             for (int rIdx = 0; rIdx < pieceRenderers.Length; rIdx++)
             {
@@ -445,7 +456,8 @@ public sealed partial class HeavyArmour : MonoBehaviour
                 // With no civil top over it, the garment's waist goes in under the breastplate (and the skirt is held there).
                 if (civilPiece && torso != null && (piece == UniformSkirtPiece || piece == UniformTrousersPiece))
                 {
-                    SyncShapes();
+                    SyncShapes(smr, updateDent: false);
+                    SyncShapes(torso, updateDent: false);
                     TuckUnder(smr, torso);
                     if (IsLeatherTop(torso.name) || IsWarriorTop(torso.name) || IsMageTop(torso.name) || IsWitchTop(torso.name) || IsArcherTop(torso.name)) PressUnder(smr, torso, toAxis: true); // leather lies closer than a plate: TuckUnder has no room there
                     topHem = Mathf.Min(topHem, LowestBind(torso));
@@ -464,7 +476,8 @@ public sealed partial class HeavyArmour : MonoBehaviour
                         HangBackFromHips(smr);
                         if (torso != null && IsLeatherTop(torso.name)) // the leggings' waist under the corset's hem
                         {
-                            SyncShapes();
+                            SyncShapes(fitted, updateDent: false);
+                            SyncShapes(torso, updateDent: false);
                             PressUnder(fitted, torso, toAxis: true);
                         }
                     }
@@ -486,7 +499,9 @@ public sealed partial class HeavyArmour : MonoBehaviour
                         if (IsArchmage(piece)) { archmageFitted = fitted; archmageSkirt = smr; }
                         if (trousers != null)
                         {
-                            SyncShapes();
+                            SyncShapes(trousers, updateDent: false);
+                            SyncShapes(fitted, updateDent: false);
+                            SyncShapes(smr, updateDent: false);
                             TuckUnder(trousers, fitted);
                             TuckUnder(trousers, smr); // the seat, under the skirt that hangs from the belt
                         }
@@ -510,9 +525,14 @@ public sealed partial class HeavyArmour : MonoBehaviour
 
         if (trousers != null && archmageFitted != null)
         {
-            SyncShapes();
+            SyncShapes(trousers, updateDent: false);
+            SyncShapes(archmageFitted, updateDent: false);
             PressUnder(trousers, archmageFitted, toAxis: true, gap: 0.006f, baseSubmeshOnly: true);
-            if (archmageSkirt != null) PressUnder(trousers, archmageSkirt, toAxis: true, gap: 0.006f, baseSubmeshOnly: true);
+            if (archmageSkirt != null)
+            {
+                SyncShapes(archmageSkirt, updateDent: false);
+                PressUnder(trousers, archmageSkirt, toAxis: true, gap: 0.006f, baseSubmeshOnly: true);
+            }
         }
 
         if (body.Jiggle != null)
@@ -548,29 +568,39 @@ public sealed partial class HeavyArmour : MonoBehaviour
         }
         if (overUniform.Count > 0 && tops.Count > 0)
         {
-            SyncShapes();
-            foreach (var uniformTop in tops)
-                if (!IsLeatherTop(uniformTop.name))
-                    foreach (var over in overUniform) PressUnder(uniformTop, over);
-        }
-        if (craneLegs != null) // the uniform's top goes in under the sash (or the knight's fauld)
+            foreach (var over in overUniform) SyncShapes(over, updateDent: false);
             foreach (var uniformTop in tops)
                 if (!IsLeatherTop(uniformTop.name))
                 {
-                    SyncShapes();
+                    SyncShapes(uniformTop, updateDent: false);
+                    foreach (var over in overUniform) PressUnder(uniformTop, over);
+                }
+        }
+        if (craneLegs != null) // the uniform's top goes in under the sash (or the knight's fauld)
+        {
+            SyncShapes(craneLegs, updateDent: false);
+            foreach (var uniformTop in tops)
+                if (!IsLeatherTop(uniformTop.name))
+                {
+                    SyncShapes(uniformTop, updateDent: false);
                     PressUnder(uniformTop, craneLegs, toAxis: true);
                 }
+        }
         if (trousers != null) // the breastplate's arming shirt goes in under them (it came out round the waist in dark specks)
+        {
+            SyncShapes(trousers, updateDent: false);
             foreach (var shirt in renderers.FindAll(r => r != null && r.name.StartsWith("camisa", StringComparison.Ordinal)))
             {
-                SyncShapes();
+                SyncShapes(shirt, updateDent: false);
                 PressUnder(shirt, trousers);
             }
+        }
         if (trousers != null) // the uniform's top over them, or in under them tucked: two creator bars at once brought the belly through
             foreach (var uniformTop in tops)
             {
                 if (IsLeatherTop(uniformTop.name)) continue;
-                SyncShapes();
+                SyncShapes(uniformTop, updateDent: false);
+                SyncShapes(trousers, updateDent: false);
                 if (uniformTop.name.Contains(GarmentStyles.TuckedSuffix)) PressUnder(uniformTop, trousers, toAxis: true);
                 else PressUnder(trousers, uniformTop, toAxis: true);
             }
@@ -807,10 +837,16 @@ public sealed partial class HeavyArmour : MonoBehaviour
         var hair = body.HairRenderer;
         var headBone = body.Bone("Head");
         if (hair == null || hair.sharedMesh == null || headBone == null || !TryBind(hair, "Head", out var hairToHead)) return;
+        if (untuckedHair == null)
+        {
+            hoodedHair = hair;
+            untuckedHair = hair.sharedMesh;
+        }
+        var baseHairMesh = untuckedHair != null ? untuckedHair : hair.sharedMesh;
         var toWorld = headBone.localToWorldMatrix * hairToHead;
         var toHair = toWorld.inverse;
-        var mesh = Instantiate(hair.sharedMesh);
-        mesh.name = hair.sharedMesh.name + " (tucked)";
+        var mesh = Instantiate(baseHairMesh);
+        mesh.name = baseHairMesh.name + " (tucked)";
         var v = mesh.vertices;
         for (int i = 0; i < v.Length; i++) v[i] = toHair.MultiplyPoint3x4(place(toWorld.MultiplyPoint3x4(v[i])));
         mesh.vertices = v;
@@ -985,16 +1021,44 @@ public sealed partial class HeavyArmour : MonoBehaviour
         }
     }
 
-    void OnDestroy()
+    public void ClearWorn()
     {
         for (int i = 0; i < ownedMaterials.Count; i++)
-            if (ownedMaterials[i] != null) Destroy(ownedMaterials[i]);
+            if (ownedMaterials[i] != null) DestroyNow(ownedMaterials[i]);
         ownedMaterials.Clear();
         DropHood();
-        if (tuckedHair != null) Destroy(tuckedHair);
-        foreach (var smr in renderers) if (smr != null) Destroy(smr.gameObject); // taken off a body that stays
-        foreach (var capsule in limbRadii.Keys) if (capsule != null) Destroy(capsule.gameObject);
-        foreach (var mesh in tuckedGarments) Destroy(mesh);
+        if (tuckedHair != null) { DestroyNow(tuckedHair); tuckedHair = null; }
+        for (int i = 0; i < renderers.Count; i++)
+        {
+            var smr = renderers[i];
+            if (smr != null && smr.gameObject != null)
+            {
+                smr.gameObject.SetActive(false);
+                DestroyNow(smr.gameObject);
+            }
+        }
+        renderers.Clear();
+        for (int i = 0; i < ownedCapsules.Count; i++)
+        {
+            var capsule = ownedCapsules[i];
+            if (capsule != null && capsule.gameObject != null)
+            {
+                capsule.gameObject.SetActive(false);
+                DestroyNow(capsule.gameObject);
+            }
+        }
+        ownedCapsules.Clear();
+        limbRadii.Clear();
+        for (int i = 0; i < tuckedGarments.Count; i++)
+            if (tuckedGarments[i] != null) DestroyNow(tuckedGarments[i]);
+        tuckedGarments.Clear();
+        softRenderers.Clear();
+        fittedParts.Clear();
+        cloths.Clear();
+        farMeshes.Clear();
+        sitKeys.Clear();
+        knight.Clear();
+        Heel = null;
         if (body != null)
         {
             body.SetStocking(StockingLook.None);
@@ -1004,10 +1068,13 @@ public sealed partial class HeavyArmour : MonoBehaviour
             if (body.Jiggle != null)
             {
                 body.Jiggle.SetZoneEnabled(JiggleZone.Bust, !body.Bound);
-                body.Jiggle.SetZoneHeld(JiggleZone.Bust, body.UnderwearBustSupport >= HumanBody.UnderwearHeldSupport); // the underwear's hold again (SetUnderwear)
+                body.Jiggle.SetZoneHeld(JiggleZone.Bust, body.UnderwearBustSupport >= HumanBody.UnderwearHeldSupport);
             }
         }
+        civilTop = false;
     }
+
+    void OnDestroy() => ClearWorn();
 
     // A garment whose waist would come out through the piece worn over it: its vertices as high as that piece go inside it.
     // Measured on both as shaped for this body, in the pose they are put on (the bind pose).
@@ -1145,18 +1212,31 @@ public sealed partial class HeavyArmour : MonoBehaviour
         var mesh = smr.sharedMesh;
         if (mesh == null) return null;
 
-        var cloth = smr.gameObject.AddComponent<Cloth>();
+        // Unity's Cloth.vertices are skinned & blendshaped in smr local space, whereas mesh.vertices are unposed bind positions.
+        // Baking once before AddComponent<Cloth> gives exact O(1) hash hits instead of falling back to O(N^2) linear scans.
+        SyncShapes(smr, updateDent: false);
         var meshVerts = mesh.vertices;
         var meshColors = mesh.colors;
+        var bakedMesh = new Mesh();
+        smr.BakeMesh(bakedMesh, false);
+        var posedVerts = bakedMesh.vertexCount == meshVerts.Length ? bakedMesh.vertices : meshVerts;
+        DestroyNow(bakedMesh);
 
-        var libreByPos = new Dictionary<Vector3Int, float>(meshVerts.Length);
+        var cloth = smr.gameObject.AddComponent<Cloth>();
+
+        var libreArr = new float[meshVerts.Length];
+        var libreByPos = new Dictionary<Vector3Int, float>(meshVerts.Length * 2);
         for (int i = 0; i < meshVerts.Length; i++)
         {
             float libre = i < meshColors.Length ? Mathf.Clamp01(meshColors[i].r) : 0f;
             if (pinAbove < float.PositiveInfinity && body.transform.InverseTransformPoint(smr.transform.TransformPoint(meshVerts[i])).y > pinAbove) libre = 0f;
-            var key = QuantizePosition(meshVerts[i]);
-            if (!libreByPos.TryGetValue(key, out float prev) || libre > prev)
-                libreByPos[key] = libre;
+            libreArr[i] = libre;
+            var posedKey = QuantizePosition(posedVerts[i]);
+            if (!libreByPos.TryGetValue(posedKey, out float prevPosed) || libre > prevPosed)
+                libreByPos[posedKey] = libre;
+            var bindKey = QuantizePosition(meshVerts[i]);
+            if (!libreByPos.TryGetValue(bindKey, out float prevBind) || libre > prevBind)
+                libreByPos[bindKey] = libre;
         }
 
         HashSet<Vector3Int> sleeve = null;
@@ -1167,8 +1247,43 @@ public sealed partial class HeavyArmour : MonoBehaviour
             for (int i = 0; i < meshVerts.Length; i++)
             {
                 string bone = smr.bones[weights[i].boneIndex0].name;
-                if (bone.Contains("Arm") || bone.Contains("Hand")) sleeve.Add(QuantizePosition(meshVerts[i]));
+                if (bone.Contains("Arm") || bone.Contains("Hand"))
+                {
+                    sleeve.Add(QuantizePosition(posedVerts[i]));
+                    sleeve.Add(QuantizePosition(meshVerts[i]));
+                }
             }
+        }
+
+        const float ClothGridCell = 0.025f;
+        Dictionary<Vector3Int, List<int>> spatialGrid = null;
+        float LookupNearestLibre(Vector3 pos)
+        {
+            if (spatialGrid == null)
+            {
+                spatialGrid = new Dictionary<Vector3Int, List<int>>(posedVerts.Length / 4 + 16);
+                for (int k = 0; k < posedVerts.Length; k++)
+                {
+                    var cell = Vector3Int.FloorToInt(posedVerts[k] / ClothGridCell);
+                    if (!spatialGrid.TryGetValue(cell, out var bucket)) spatialGrid[cell] = bucket = new List<int>(8);
+                    bucket.Add(k);
+                }
+            }
+            var c = Vector3Int.FloorToInt(pos / ClothGridCell);
+            int bestIdx = -1;
+            float bestSq = float.PositiveInfinity;
+            for (int x = -1; x <= 1; x++)
+                for (int y = -1; y <= 1; y++)
+                    for (int z = -1; z <= 1; z++)
+                        if (spatialGrid.TryGetValue(new Vector3Int(c.x + x, c.y + y, c.z + z), out var bucket))
+                            for (int b = 0; b < bucket.Count; b++)
+                            {
+                                int idx = bucket[b];
+                                float sq = (posedVerts[idx] - pos).sqrMagnitude;
+                                if (sq < bestSq) { bestSq = sq; bestIdx = idx; }
+                            }
+            if (bestIdx >= 0) return libreArr[bestIdx];
+            return FindNearestLibre(pos, posedVerts, meshColors);
         }
 
         var clothVerts = cloth.vertices;
@@ -1176,11 +1291,12 @@ public sealed partial class HeavyArmour : MonoBehaviour
         for (int i = 0; i < coeffs.Length; i++)
         {
             Vector3 pos = i < clothVerts.Length ? clothVerts[i] : Vector3.zero;
-            if (!libreByPos.TryGetValue(QuantizePosition(pos), out float libre))
-                libre = FindNearestLibre(pos, meshVerts, meshColors);
+            var qPos = QuantizePosition(pos);
+            if (!libreByPos.TryGetValue(qPos, out float libre))
+                libre = LookupNearestLibre(pos);
 
             coeffs[i].maxDistance = skirt ? Mathf.Pow(libre, reachPower) * reach : libre * ClothMaxDistance;
-            if (sleeve != null && sleeve.Contains(QuantizePosition(pos))) coeffs[i].maxDistance = Mathf.Min(coeffs[i].maxDistance, SleeveReach.Value);
+            if (sleeve != null && sleeve.Contains(qPos)) coeffs[i].maxDistance = Mathf.Min(coeffs[i].maxDistance, SleeveReach.Value);
             coeffs[i].collisionSphereDistance = SkirtBackstop;
         }
         cloth.coefficients = coeffs;
@@ -1510,6 +1626,7 @@ public sealed partial class HeavyArmour : MonoBehaviour
         capsule.center = Vector3.zero;
         capsule.radius = radius;
         capsule.height = segmentLength + 2f * radius;
+        ownedCapsules.Add(capsule);
         list.Add(capsule);
         return capsule;
     }
@@ -1531,16 +1648,61 @@ public sealed partial class HeavyArmour : MonoBehaviour
     const float CopyCell = 0.03f;         // m: grid cell of the skin search
     static readonly Dictionary<(Mesh, string, int), Mesh> copiedKeyMeshes = new();
 
+    sealed class SkinKeyCache
+    {
+        public Vector3[] Vertices;
+        public Dictionary<Vector3Int, List<int>> Grid;
+        public readonly Dictionary<string, Vector3[]> Deltas = new Dictionary<string, Vector3[]>(StringComparer.Ordinal);
+    }
+
+    static readonly Dictionary<Mesh, SkinKeyCache> skinKeyCaches = new Dictionary<Mesh, SkinKeyCache>();
+
+    static SkinKeyCache GetSkinKeyCache(Mesh skinMesh, string[] keys)
+    {
+        if (!skinKeyCaches.TryGetValue(skinMesh, out var cache) || cache == null)
+        {
+            var sv = skinMesh.vertices;
+            var grid = new Dictionary<Vector3Int, List<int>>(sv.Length / 4 + 32);
+            for (int i = 0; i < sv.Length; i++)
+            {
+                var c = Vector3Int.FloorToInt(sv[i] / CopyCell);
+                if (!grid.TryGetValue(c, out var l)) grid[c] = l = new List<int>(8);
+                l.Add(i);
+            }
+            cache = new SkinKeyCache { Vertices = sv, Grid = grid };
+            skinKeyCaches[skinMesh] = cache;
+        }
+        Vector3[] dummy = null;
+        for (int k = 0; k < keys.Length; k++)
+        {
+            string key = keys[k];
+            if (cache.Deltas.ContainsKey(key)) continue;
+            int s = skinMesh.GetBlendShapeIndex(key);
+            if (s < 0) continue;
+            var sd = new Vector3[cache.Vertices.Length];
+            dummy ??= new Vector3[cache.Vertices.Length];
+            skinMesh.GetBlendShapeFrameVertices(s, skinMesh.GetBlendShapeFrameCount(s) - 1, sd, dummy, dummy);
+            cache.Deltas[key] = sd;
+        }
+        return cache;
+    }
+
     // The piece's mesh plus a key for each of `keys` it lacks: each vertex moves as the skin vertices nearest it in the bind pose.
     // Only workshop pieces (they carry Muscle_High) without Cloth; one copy per piece and body model, shared by every adventurer.
     static Mesh WithCopiedKeys(Mesh mesh, SkinnedMeshRenderer smr, SkinnedMeshRenderer skin, string[] keys)
     {
         var skinMesh = skin.sharedMesh;
-        if (mesh.GetBlendShapeIndex("Muscle_High") < 0 || smr.GetComponent<Cloth>() != null) return mesh;
-        var missing = keys.Where(k => mesh.GetBlendShapeIndex(k) < 0 && skinMesh.GetBlendShapeIndex(k) >= 0).ToArray();
-        if (missing.Length == 0) return mesh;
+        if (mesh == null || skinMesh == null || mesh.GetBlendShapeIndex("Muscle_High") < 0 || smr.GetComponent<Cloth>() != null) return mesh;
+        int missingCount = 0;
+        for (int k = 0; k < keys.Length; k++)
+            if (mesh.GetBlendShapeIndex(keys[k]) < 0 && skinMesh.GetBlendShapeIndex(keys[k]) >= 0) missingCount++;
+        if (missingCount == 0) return mesh;
         var cacheKey = (mesh, skinMesh.name, skinMesh.vertexCount);
-        if (copiedKeyMeshes.TryGetValue(cacheKey, out var done)) return done;
+        if (copiedKeyMeshes.TryGetValue(cacheKey, out var done) && done != null) return done;
+
+        var skinCache = GetSkinKeyCache(skinMesh, keys);
+        var sv = skinCache.Vertices;
+        var grid = skinCache.Grid;
 
         // piece mesh space -> skin mesh space through a bone both share (the identity when both came from the same rig)
         Matrix4x4 toSkin = Matrix4x4.identity;
@@ -1548,45 +1710,80 @@ public sealed partial class HeavyArmour : MonoBehaviour
         if (b >= 0) toSkin = skinMesh.bindposes[Array.IndexOf(skin.bones, smr.bones[b])].inverse * mesh.bindposes[b];
         var fromSkin = toSkin.inverse;
 
-        var sv = skinMesh.vertices;
-        var grid = new Dictionary<Vector3Int, List<int>>();
-        for (int i = 0; i < sv.Length; i++)
-        {
-            var c = Vector3Int.FloorToInt(sv[i] / CopyCell);
-            if (!grid.TryGetValue(c, out var l)) grid[c] = l = new List<int>();
-            l.Add(i);
-        }
         var pv = mesh.vertices;
-        var near = new (int idx, float w)[pv.Length][];
-        var found = new List<(float d, int i)>();
+        var nearIdx = new int[pv.Length * CopyNearest];
+        var nearW = new float[pv.Length * CopyNearest];
+        var nearLen = new int[pv.Length];
+        var topD = new float[CopyNearest];
+        var topI = new int[CopyNearest];
+
         for (int v = 0; v < pv.Length; v++)
         {
             var p = toSkin.MultiplyPoint3x4(pv[v]);
             var c = Vector3Int.FloorToInt(p / CopyCell);
-            found.Clear();
-            for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) for (int z = -1; z <= 1; z++)
-                if (grid.TryGetValue(c + new Vector3Int(x, y, z), out var l))
-                    foreach (int i in l) found.Add(((sv[i] - p).sqrMagnitude, i));
-            found.Sort((a, o) => a.d.CompareTo(o.d));
-            int n = Mathf.Min(CopyNearest, found.Count);
-            near[v] = new (int, float)[n];
-            for (int k = 0; k < n; k++) near[v][k] = (found[k].i, 1f / (Mathf.Sqrt(found[k].d) + 1e-4f));
+            int count = 0;
+            for (int x = -1; x <= 1; x++)
+                for (int y = -1; y <= 1; y++)
+                    for (int z = -1; z <= 1; z++)
+                        if (grid.TryGetValue(new Vector3Int(c.x + x, c.y + y, c.z + z), out var l))
+                            for (int li = 0; li < l.Count; li++)
+                            {
+                                int i = l[li];
+                                float d = (sv[i] - p).sqrMagnitude;
+                                if (count < CopyNearest)
+                                {
+                                    int ins = count++;
+                                    while (ins > 0 && d < topD[ins - 1])
+                                    {
+                                        topD[ins] = topD[ins - 1];
+                                        topI[ins] = topI[ins - 1];
+                                        ins--;
+                                    }
+                                    topD[ins] = d;
+                                    topI[ins] = i;
+                                }
+                                else if (d < topD[CopyNearest - 1])
+                                {
+                                    int ins = CopyNearest - 1;
+                                    while (ins > 0 && d < topD[ins - 1])
+                                    {
+                                        topD[ins] = topD[ins - 1];
+                                        topI[ins] = topI[ins - 1];
+                                        ins--;
+                                    }
+                                    topD[ins] = d;
+                                    topI[ins] = i;
+                                }
+                            }
+            nearLen[v] = count;
+            int baseOff = v * CopyNearest;
+            for (int k = 0; k < count; k++)
+            {
+                nearIdx[baseOff + k] = topI[k];
+                nearW[baseOff + k] = 1f / (Mathf.Sqrt(topD[k]) + 1e-4f);
+            }
         }
 
         var copy = UnityEngine.Object.Instantiate(mesh);
         copy.name = mesh.name;
-        var sd = new Vector3[sv.Length];
-        var dummy = new Vector3[sv.Length];
-        foreach (string key in missing)
+        for (int ki = 0; ki < keys.Length; ki++)
         {
-            int s = skinMesh.GetBlendShapeIndex(key);
-            skinMesh.GetBlendShapeFrameVertices(s, skinMesh.GetBlendShapeFrameCount(s) - 1, sd, dummy, dummy);
+            string key = keys[ki];
+            if (mesh.GetBlendShapeIndex(key) >= 0 || !skinCache.Deltas.TryGetValue(key, out var sd)) continue;
             var delta = new Vector3[pv.Length];
             for (int v = 0; v < pv.Length; v++)
             {
+                int count = nearLen[v];
+                if (count == 0) continue;
+                int baseOff = v * CopyNearest;
                 Vector3 sum = Vector3.zero;
                 float wsum = 0f;
-                foreach (var (i, w) in near[v]) { sum += w * sd[i]; wsum += w; }
+                for (int k = 0; k < count; k++)
+                {
+                    float w = nearW[baseOff + k];
+                    sum += w * sd[nearIdx[baseOff + k]];
+                    wsum += w;
+                }
                 if (wsum > 0f) delta[v] = fromSkin.MultiplyVector(sum / wsum);
             }
             copy.AddBlendShapeFrame(key, 100f, delta, null, null);
@@ -1610,7 +1807,9 @@ public sealed partial class HeavyArmour : MonoBehaviour
         ("Waist_Wide", "Weight_Heavy", 0.63f), ("Arms_Thick", "Weight_Heavy", 1.47f), ("Shoulders_Wide", "Weight_Heavy", 1.85f),
     };
 
-    public void SyncShapes()
+    public void SyncShapes() => SyncShapes(null, updateDent: true);
+
+    void SyncShapes(SkinnedMeshRenderer only, bool updateDent)
     {
         if (body == null) return;
         var src = body.SkinRenderer;
@@ -1622,10 +1821,9 @@ public sealed partial class HeavyArmour : MonoBehaviour
         for (int i = 0; i < srcCount; i++)
             weights[srcMesh.GetBlendShapeName(i)] = src.GetBlendShapeWeight(i);
 
-        for (int rIdx = 0; rIdx < renderers.Count; rIdx++)
+        void SyncOne(SkinnedMeshRenderer smr)
         {
-            var smr = renderers[rIdx];
-            if (smr == null || smr.sharedMesh == null) continue;
+            if (smr == null || smr.sharedMesh == null) return;
             if (!body.Female) KeyFromSkin(smr, src);
             var mesh = smr.sharedMesh;
             int count = mesh.blendShapeCount;
@@ -1637,16 +1835,21 @@ public sealed partial class HeavyArmour : MonoBehaviour
             }
             ProxyMissingKeys(smr, mesh, weights, body.Female ? FemaleKeyProxies : MaleKeyProxies);
         }
-        body.UpdateStockingDent();
+
+        if (only != null) SyncOne(only);
+        else
+            for (int rIdx = 0; rIdx < renderers.Count; rIdx++)
+                SyncOne(renderers[rIdx]);
+        if (updateDent) body.UpdateStockingDent();
     }
 
-    // His piece takes the copied keys, near and far mesh alike (SetFar swaps them back otherwise).
+    // His piece takes the copied keys; farMesh receives its copied keys lazily in SetFar(true) so counter equip stays fast.
     void KeyFromSkin(SkinnedMeshRenderer smr, SkinnedMeshRenderer skin)
     {
         var keyed = WithCopiedKeys(smr.sharedMesh, smr, skin, MaleCopiedKeys);
         if (keyed == smr.sharedMesh) return;
         int i = farMeshes.FindIndex(e => e.smr == smr);
-        if (i >= 0) farMeshes[i] = (smr, WithCopiedKeys(farMeshes[i].near, smr, skin, MaleCopiedKeys), WithCopiedKeys(farMeshes[i].far, smr, skin, MaleCopiedKeys));
+        if (i >= 0) farMeshes[i] = (smr, WithCopiedKeys(farMeshes[i].near, smr, skin, MaleCopiedKeys), farMeshes[i].far);
         smr.sharedMesh = keyed;
     }
 
@@ -1689,10 +1892,21 @@ public sealed partial class HeavyArmour : MonoBehaviour
     // The figure is far enough for the pieces' far meshes (skinning and blend shapes cost by vertex), or near again.
     public void SetFar(bool far)
     {
-        foreach (var (smr, near, farMesh) in farMeshes)
+        for (int idx = 0; idx < farMeshes.Count; idx++)
         {
+            var (smr, near, farMesh) = farMeshes[idx];
+            if (smr == null) continue;
+            if (far && body != null && !body.Female && body.SkinRenderer != null && farMesh != null)
+            {
+                var keyedFar = WithCopiedKeys(farMesh, smr, body.SkinRenderer, MaleCopiedKeys);
+                if (keyedFar != farMesh)
+                {
+                    farMesh = keyedFar;
+                    farMeshes[idx] = (smr, near, farMesh);
+                }
+            }
             var mesh = far ? farMesh : near;
-            if (smr == null || smr.sharedMesh == mesh) continue;
+            if (smr.sharedMesh == mesh) continue;
             var weights = new float[Mathf.Min(mesh.blendShapeCount, smr.sharedMesh != null ? smr.sharedMesh.blendShapeCount : 0)]; // both have the same shapes in the same order
             for (int i = 0; i < weights.Length; i++) weights[i] = smr.GetBlendShapeWeight(i);
             smr.sharedMesh = mesh;

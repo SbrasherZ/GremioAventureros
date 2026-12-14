@@ -353,6 +353,122 @@ public partial class AdventurerFigure : MonoBehaviour
     const float RobeSleeveReach = 0.03f;
     float? wornKg; // what the worn pieces weigh (null: nothing worn)
     Armour? wornWeight; // the worn armour's weight class (null: nothing worn, by weapon as Loadout does)
+    Transform[] humanRestBones;
+    Quaternion[] humanRestLocalRots;
+    Vector3 humanRestHipsLocalPos;
+
+    // Re-equips an adventurer's armour in-place on the existing VRoid body without destroying the figure, skeleton or walk clips.
+    public void Redress(Adventurer a)
+    {
+        if (a == null || human == null || humanRestBones == null) return;
+        int seed = LookSeedOf(a);
+        var shownClass = a.ClassPending ? AdventurerClass.Warrior : a.Class;
+        var attire = (Attire)(int)shownClass;
+
+        bool wasActive = model != null && model.gameObject.activeSelf;
+        if (model != null && !wasActive) model.gameObject.SetActive(true);
+
+        var savedModelPos = model.localPosition;
+        var savedModelRot = model.rotation;
+        var savedHipsPos = hipsBone != null ? hipsBone.localPosition : Vector3.zero;
+        var savedRots = new Quaternion[humanRestBones.Length];
+        for (int i = 0; i < humanRestBones.Length; i++)
+        {
+            var b = humanRestBones[i];
+            if (b == null) continue;
+            savedRots[i] = b.localRotation;
+            b.localRotation = humanRestLocalRots[i];
+        }
+        if (hipsBone != null) hipsBone.localPosition = humanRestHipsLocalPos;
+        model.localPosition = new Vector3(0f, -RootHeight, 0f);
+        model.rotation = Quaternion.identity;
+
+        bool wasPlated = plated;
+        plate = null;
+        helmeted = wornRobe = hooded = robeWoman = false;
+        robeItem = null;
+        hat = null;
+        crane = null;
+        craneClass = null;
+        manArmour = null;
+        manClass = null;
+        civil = null;
+
+        if (armour != null) armour.ClearWorn();
+
+        DressAs(a, seed);
+        var look = Look.Of(attire, seed, a.Gender);
+        bool uniformed = civil != null && civil.Length > 0;
+        bool armoured = plate != null || (attire == Attire.Knight && !uniformed);
+        var t = new Tailor(look) { Vroid = true, Female = human.Female, Armoured = armoured, Bare = (uniformed || plate != null) && !bossClothes, PaintOnly = bossClothes };
+        t.Dress(attire);
+        paint = t.Paint;
+        human.SetOutfit(t.Paint);
+        string wantedHair = t.VroidHair == null ? null : customLook != null ? HumanBody.CreatorHairFor(customLook.Get("hair_style", 1)) ?? t.VroidHair : t.VroidHair;
+        if (wantedHair != human.HairStyle) human.SetHair(wantedHair);
+        human.SetAccessories(t.VroidHair == null || hat != null || hooded || (plate != null ? helmeted : armoured) ? null : customLook != null ? HeadAccessories.FromCreator(customLook) : human.Female ? HeadAccessories.DefaultsFor(human.HairStyle) : null);
+
+        bootHeelDeg = bootHeelLift = 0f;
+        GuardOut = 0f;
+        ElbowFlare = 0f;
+        plated = armoured;
+        if (armoured)
+        {
+            var filter = HeavyArmour.PieceFilter;
+            if (plate != null) HeavyArmour.PieceFilter = piece => plate(piece) && (filter == null || filter(piece));
+            try { armour = HeavyArmour.Equip(human, seed, civil); }
+            finally { HeavyArmour.PieceFilter = filter; }
+            armour.SetFar(distant);
+            armour.SetClothActive(GameSettings.EffectiveArmourCloth && !distant);
+            (bootHeelDeg, bootHeelLift) = armour.Heel ?? (0f, 0f);
+            if (human.Female) { GuardOut = FemaleGuardOut; ElbowFlare = FemaleElbowFlare; }
+        }
+        else if (uniformed)
+        {
+            if (wornRobe) HeavyArmour.SleeveReach = RobeSleeveReach;
+            try { armour = HeavyArmour.Equip(human, seed, civil, kit: false); }
+            finally { HeavyArmour.SleeveReach = null; }
+            armour.SetFar(distant);
+            armour.SetClothActive(GameSettings.EffectiveArmourCloth && !distant);
+            if (human.Female) { GuardOut = FemaleGuardOut; ElbowFlare = FemaleElbowFlare; }
+        }
+        if (hat != null && armour != null) armour.DyeHat(hat);
+        if (robeItem != null && armour != null) armour.DyeRobe(robeItem, robeWoman);
+        if (crane != null && armour != null)
+        {
+            armour.DyeCrane(crane, true, craneClass ?? AdventurerClass.Brawler);
+            armour.DyeMage(crane, true, craneClass ?? AdventurerClass.Brawler);
+            armour.DyeArcher(crane, true, craneClass ?? AdventurerClass.Brawler);
+            armour.DyePrints(crane, true, craneClass ?? AdventurerClass.Brawler);
+        }
+        if (manArmour != null && armour != null)
+        {
+            armour.DyeCrane(manArmour, false, manClass);
+            armour.DyeArcher(manArmour, false, manClass);
+        }
+
+        if (wasPlated != plated && (heldMain != null || heldOff != null))
+            Equip(heldMain, heldOff);
+
+        if (standIn != null)
+        {
+            standIn.gameObject.SetActive(false);
+            Destroy(standIn.gameObject);
+            standIn = null;
+            if (simpleLod) EnsureStandIn();
+        }
+
+        model.localPosition = savedModelPos;
+        model.rotation = savedModelRot;
+        for (int i = 0; i < humanRestBones.Length; i++)
+            if (humanRestBones[i] != null) humanRestBones[i].localRotation = savedRots[i];
+        if (hipsBone != null) hipsBone.localPosition = savedHipsPos;
+
+        SyncArmourWeight(a);
+        armour?.DriveSitKeys();
+        armour?.ResetCloth();
+        ApplyVisibility();
+    }
 
     // What an adventurer wears: the school uniform everyone arrives in (author, 2026-11-25 and 2026-11-29) and, over it, the
     // pieces they bought or found. A garment whose slot an armour piece covers is not drawn. Before Build.
@@ -1362,6 +1478,15 @@ public partial class AdventurerFigure : MonoBehaviour
                 restRel[name] = bone != null ? invModelRot * bone.rotation : Quaternion.identity;
             }
             chestRest = headBone && spineBone && upperArmBones[0] && upperArmBones[1] ? invModelRot * RawChest() : Quaternion.identity;
+
+            if (human.SkinRenderer != null && human.SkinRenderer.bones != null)
+            {
+                humanRestBones = human.SkinRenderer.bones;
+                humanRestLocalRots = new Quaternion[humanRestBones.Length];
+                for (int i = 0; i < humanRestBones.Length; i++)
+                    if (humanRestBones[i] != null) humanRestLocalRots[i] = humanRestBones[i].localRotation;
+                humanRestHipsLocalPos = hipsBone != null ? hipsBone.localPosition : Vector3.zero;
+            }
 
             clips?.OnDestroy();
             clips = new FigureClips(human);

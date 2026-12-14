@@ -20,14 +20,22 @@ public partial class GuildBootstrap
     FirstPersonBody playerBody; // the head camera: the body seen from its eyes (V: the camera behind it instead)
     bool thirdPerson;
 
-    // The Boss's body as the inventory's combat view dresses it: a Knight whose plate pieces are the ones equipped, empty hands
-    // until ShowBossHands; the arena builds its own copy from this (no helmet when hideHelmet).
+    static bool BossHasEquippedArmour(BossGear gear)
+    {
+        if (gear?.Armour == null) return false;
+        for (int i = 0; i < gear.Armour.Length; i++)
+            if (gear.Armour[i] != null && gear.Armour[i].Kind == GearKind.Armour) return true;
+        return false;
+    }
+
+    // The Boss's body as the inventory's combat view, the guild/town walking body (when any armour is equipped), and the arena dress it:
+    // every 3D armour set (Plate, Leather, Mail, Crane, Witch/Healer/Archmage, Archer, Mage, Robe, Hat) over uncovered civil clothes.
     internal static AdventurerFigure BuildBossCombatFigure(Transform root, CharacterLook look, BossGear gear, bool hideHelmet = false, AdventurerClass? cls = null)
     {
         var skin = PaletteAt(SkinPalette, look.Get("skin_color"));
         var hair = PaletteAt(HairPalette, look.Get("hair_color"));
         var eyes = PaletteAt(EyePalette, look.Get("eye_color"));
-        var held = gear; // its weapons for the sheaths
+        var held = gear; // its weapons and civil accessories
         gear = ShownGear(gear, look.Female, cls);
         HeavyArmour.PieceFilter = piece =>
         {
@@ -35,34 +43,78 @@ public partial class GuildBootstrap
             var slot = SlotForArmourPiece(piece);
             return slot.HasValue && IsPlateEquipped(gear, slot.Value);
         };
+        var chestItem = gear?.Armour[(int)GearSlot.Chest];
+        var chestModel = AdventurerFigure.ModelOf(chestItem, look.Female, cls);
+        bool robe = chestModel == AdventurerFigure.ArmourModel.Robe
+            && HeavyArmour.CranePiece(chestItem, look.Female, cls) == null
+            && HeavyArmour.WitchPieces(chestItem, look.Female, cls).Length == 0
+            && HeavyArmour.ArcherPieces(chestItem, look.Female, cls).Length == 0
+            && HeavyArmour.MagePieces(chestItem, look.Female, cls).Length == 0;
+        bool mageSkirt = chestModel == AdventurerFigure.ArmourModel.MageCommon;
+        bool coverLegs = (robe || mageSkirt) && look.Female || (chestItem is { IsDress: true });
+        bool SlotCovered(GearSlot slot)
+        {
+            if (gear == null) return false;
+            if (IsPlateEquipped(gear, slot)) return true;
+            var item = gear.Armour[(int)slot];
+            if (HeavyArmour.CranePiece(item, look.Female, cls) != null) return true;
+            if (HeavyArmour.WarriorPieces(item, look.Female, cls).Length > 0) return true;
+            if (HeavyArmour.WitchPieces(item, look.Female, cls).Length > 0) return true;
+            if (HeavyArmour.ArcherPieces(item, look.Female, cls).Length > 0) return true;
+            if (HeavyArmour.MagePieces(item, look.Female, cls).Length > 0) return true;
+            if (!(hideHelmet && slot == GearSlot.Head) && HeavyArmour.LeatherPiece(item, look.Female) != null) return true;
+            if ((robe || mageSkirt) && slot == GearSlot.Chest) return true;
+            if (coverLegs && slot == GearSlot.Legs) return true;
+            return false;
+        }
         var hat = hideHelmet ? null : ClothHat(gear, look.Female, cls);
         var worn = CranePieces(gear, look.Female, cls);
         worn.AddRange(WarriorPieces(gear, look.Female, cls));
         worn.AddRange(WitchPieces(gear, look.Female, cls));
         worn.AddRange(ArcherPieces(gear, look.Female, cls));
         worn.AddRange(MagePieces(gear, look.Female, cls));
+        worn.AddRange(LeatherPieces(gear, look.Female, hideHelmet, coverLegs, cls));
+        worn.AddRange(AdventurerFigure.CivilPieces(held, look.Female, slot => !SlotCovered(slot)));
+        if (robe) worn.Add(HeavyArmour.RobePieceOf(chestItem.Seed, look.Female));
+        if (AdventurerFigure.SkirtUnderPlates(held, look.Female) is string skirt) worn.Add(skirt);
         if (hat != null) worn.Add(HeavyArmour.HatPiece);
-        if (AdventurerFigure.SkirtUnderPlates(gear, look.Female) is string skirt) worn.Add(skirt);
-        if (worn.Count > 0) HeavyArmour.CivilPieces = worn.ToArray();
+        HeavyArmour.CivilPieces = worn.ToArray();
+        if (robe) HeavyArmour.SleeveReach = 0.03f;
         try
         {
-            var figure = AdventurerFigure.CreatePlayer(root, Attire.Knight, look, skin, hair, eyes);
-            if (hat != null) figure.Armour.DyeHat(hat);
-            if (gear != null)
+            var figure = AdventurerFigure.CreatePlayer(root, Attire.Knight, look, skin, hair, eyes, bossClothes: true);
+            figure.ShowBossCivil(held, SlotCovered);
+            if (hat != null && figure.Armour != null) figure.Armour.DyeHat(hat);
+            if (gear != null && figure.Armour != null)
             {
                 figure.Armour.DyeCrane(gear.Armour, look.Female, cls);
                 figure.Armour.DyeMage(gear.Armour, look.Female, cls);
+                if (robe) figure.Armour.DyeRobe(chestItem, look.Female);
                 figure.Armour.DyeArcher(gear.Armour, look.Female, cls);
                 figure.Armour.DyePrints(gear.Armour, look.Female, cls);
             }
-            figure.ShowBossAccessories(held);
             return figure;
         }
         finally
         {
             HeavyArmour.PieceFilter = null;
             HeavyArmour.CivilPieces = null;
+            HeavyArmour.SleeveReach = null;
         }
+    }
+
+    static List<string> LeatherPieces(BossGear gear, bool woman, bool hideHelmet, bool coverLegs, AdventurerClass? cls)
+    {
+        var pieces = new List<string>();
+        if (gear == null) return pieces;
+        for (int slot = 0; slot < gear.Armour.Length; slot++)
+        {
+            if (hideHelmet && slot == (int)GearSlot.Head) continue;
+            if (coverLegs && slot == (int)GearSlot.Legs) continue;
+            if (HeavyArmour.CranePiece(gear.Armour[slot], woman, cls) != null) continue;
+            if (HeavyArmour.LeatherPiece(gear.Armour[slot], woman) is string piece) pieces.Add(piece);
+        }
+        return pieces;
     }
 
     // A woman brawler's cloth set on the Boss, slot by slot (HeavyArmour.CranePiece).
@@ -150,10 +202,12 @@ public partial class GuildBootstrap
         if (look == null || !player) { thirdPerson = false; return; }
         var root = new GameObject("CuerpoJefe").transform;
         root.SetParent(player.transform, false); // the figure hangs 1 m below its root, as the CharacterController's centre sits
-        playerFigure = AdventurerFigure.CreateBoss(root, look,
-            PaletteAt(SkinPalette, look.Get("skin_color")),
-            PaletteAt(HairPalette, look.Get("hair_color")),
-            PaletteAt(EyePalette, look.Get("eye_color")), guild.PlayerGear);
+        playerFigure = BossHasEquippedArmour(guild.PlayerGear)
+            ? BuildBossCombatFigure(root, look, guild.PlayerGear, inventoryHideHelmet, guild.PlayerClass)
+            : AdventurerFigure.CreateBoss(root, look,
+                PaletteAt(SkinPalette, look.Get("skin_color")),
+                PaletteAt(HairPalette, look.Get("hair_color")),
+                PaletteAt(EyePalette, look.Get("eye_color")), guild.PlayerGear);
         playerFigure.FaceWhileWalking = true; // steps sideways and back while facing where the player looks
         playerFigure.Show(true);
         // In the guild and the town the weapons hang put away (author, 2026-11-28); U draws them, and nobody attacks here.

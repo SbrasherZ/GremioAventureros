@@ -50,6 +50,8 @@ public class ArmouryPlayTests : GuildSceneFixture
         Assert.AreEqual(GearSlot.Chest, offer.Armour.Slot);
         yield return Screens("pedido_mostrador");
         int till = guild.Copper;
+        var figureBefore = npc.Figure;
+        var humanBefore = npc.Figure.Human;
         yield return Press(Key.E);
         Assert.IsFalse(Game.TradeNoteShown);
         Assert.AreEqual(offer.Armour.Seed, tobias.Armour[(int)GearSlot.Chest].Seed); // the offer is renewed every frame
@@ -57,6 +59,8 @@ public class ArmouryPlayTests : GuildSceneFixture
         Assert.AreEqual(till + offer.Price - Guild.ArmourCrownCost(offer.Armour), guild.Copper);
         yield return null;
         yield return null;
+        Assert.AreSame(figureBefore, npc.Figure, "equipping bought armour never destroys the NPC figure");
+        Assert.AreSame(humanBefore, npc.Figure.Human, "equipping bought armour keeps the existing VRoid HumanBody");
         CollectionAssert.Contains(PlatesOf(npc), "peto_placas_m");
         CollectionAssert.DoesNotContain(PlatesOf(npc), "grebas_m");
         Assert.IsFalse(Worn(npc).Any(n => n.StartsWith("uniforme_arriba")), "the plate covers the uniform's top");
@@ -130,6 +134,75 @@ public class ArmouryPlayTests : GuildSceneFixture
         yield return Screens("anuncio");
         typeof(GuildBootstrap).GetField("inspectedNpc", Any).SetValue(Game, Npcs().Single(n => n.Data == tobias));
         yield return Screens("ficha");
+    }
+
+    [UnityTest, Timeout(180000)]
+    public IEnumerator BossWearsEquippedArmourInWorldAndNpcRedressKeepsBodyFast()
+    {
+        yield return BootWith(copper: 500, pack: true, new[]
+        {
+            new AdventurerData { Name = "Dorian", Class = AdventurerClass.Thief, Level = 5, Water = 1 },
+            new AdventurerData { Name = "Lyra", Class = AdventurerClass.Sorcerer, Gender = Gender.Female, Level = 5, Water = 1 },
+        });
+        var guild = Game.Guild;
+        guild.PlayerLook = new CharacterLook
+        {
+            Name = "Jefe",
+            Female = false,
+            Values = new Dictionary<string, int> { ["height"] = 50, ["muscle"] = 60, ["hair_style"] = 1, ["skin_color"] = 1, ["hair_color"] = 1, ["eye_color"] = 1 },
+        };
+        void SpawnBoss() => typeof(GuildBootstrap).GetMethod("SpawnPlayerBody", Any).Invoke(Game, null);
+        void RefreshBoss() => typeof(GuildBootstrap).GetMethod("RefreshPlayerClothes", Any).Invoke(Game, null);
+        AdventurerFigure BossFig() => (AdventurerFigure)typeof(GuildBootstrap).GetField("playerFigure", Any).GetValue(Game);
+        List<string> BossWorn() => BossFig().Armour.Renderers.Where(r => r).Select(r => r.name).ToList();
+
+        SpawnBoss();
+        yield return null;
+        Assert.IsNotNull(BossFig());
+
+        // 1. Boss equips Plate chest -> visually rendered on playerFigure in the guild world.
+        guild.PlayerGear.Armour[(int)GearSlot.Chest] = GearItem.OfArmour(GearSlot.Chest, Armour.Plate, Rarity.Common, 1);
+        RefreshBoss();
+        yield return null;
+        CollectionAssert.Contains(BossWorn(), "peto_placas_m");
+
+        // 2. Boss switches to Leather Zarza chest + boots -> visually rendered on playerFigure AND inventory preview.
+        guild.PlayerGear.Armour[(int)GearSlot.Chest] = GearItem.OfArmour(GearSlot.Chest, Armour.Leather, Rarity.Rare, 2);
+        guild.PlayerGear.Armour[(int)GearSlot.Feet] = GearItem.OfArmour(GearSlot.Feet, Armour.Leather, Rarity.Rare, 2);
+        RefreshBoss();
+        yield return null;
+        Assert.IsTrue(BossWorn().Any(n => n.StartsWith("cuero_pecho_zarza_s")), string.Join(", ", BossWorn()));
+        Assert.IsTrue(BossWorn().Any(n => n.StartsWith("cuero_botas_zarza_s")), string.Join(", ", BossWorn()));
+
+        // 3. NPC equips heavy Cloth robe and male Leather set in-place without destroying figure/HumanBody and without a 1-2s freeze.
+        var lyraNpc = Npcs().Single(n => n.Data.Name == "Lyra");
+        var lyraFig = lyraNpc.Figure;
+        var lyraBody = lyraFig.Human;
+        lyraNpc.Data.Armour[(int)GearSlot.Chest] = GearItem.OfArmour(GearSlot.Chest, Armour.Cloth, Rarity.Uncommon, 0);
+        yield return null; // first load warms asset cache
+        Assert.AreSame(lyraFig, lyraNpc.Figure);
+        Assert.AreSame(lyraBody, lyraNpc.Figure.Human);
+        Assert.IsTrue(Worn(lyraNpc).Any(n => n.StartsWith("vestido_maga") || n.StartsWith("tunica_maga") || n.StartsWith("maga_comun")), string.Join(", ", Worn(lyraNpc)));
+
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        lyraNpc.Figure.Redress(lyraNpc.Data);
+        clock.Stop();
+        Assert.Less(clock.Elapsed.TotalMilliseconds, 250.0, $"Warm Cloth redress took {clock.Elapsed.TotalMilliseconds:F1} ms");
+
+        var dorianNpc = Npcs().Single(n => n.Data.Name == "Dorian");
+        var dorianFig = dorianNpc.Figure;
+        var dorianBody = dorianFig.Human;
+        dorianNpc.Data.Armour[(int)GearSlot.Chest] = GearItem.OfArmour(GearSlot.Chest, Armour.Leather, Rarity.Rare, 1);
+        dorianNpc.Data.Armour[(int)GearSlot.Legs] = GearItem.OfArmour(GearSlot.Legs, Armour.Leather, Rarity.Uncommon, 1);
+        yield return null;
+        Assert.AreSame(dorianFig, dorianNpc.Figure);
+        Assert.AreSame(dorianBody, dorianNpc.Figure.Human);
+        Assert.IsTrue(Worn(dorianNpc).Any(n => n.StartsWith("cuero_pecho_zarza_s")), string.Join(", ", Worn(dorianNpc)));
+
+        clock.Restart();
+        dorianNpc.Figure.Redress(dorianNpc.Data);
+        clock.Stop();
+        Assert.Less(clock.Elapsed.TotalMilliseconds, 250.0, $"Warm male Leather redress took {clock.Elapsed.TotalMilliseconds:F1} ms");
     }
 
     IEnumerator BootWith(int copper, bool pack, AdventurerData[] adventurers)

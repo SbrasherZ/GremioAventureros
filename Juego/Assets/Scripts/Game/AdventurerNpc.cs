@@ -243,11 +243,15 @@ public class AdventurerNpc : MonoBehaviour
             if (dressed[i] == Data.Armour[i]) continue;
             changed = true;
             var model = AdventurerFigure.ModelOf(Data.Armour[i], Data.Gender == Gender.Female, Data.Class);
-            redraw |= model is AdventurerFigure.ArmourModel.Hat or AdventurerFigure.ArmourModel.Crane; // its colours and ornaments are the piece's
-            redraw |= AdventurerFigure.ModelOf(dressed[i], Data.Gender == Gender.Female, Data.Class) != model;
+            var oldModel = AdventurerFigure.ModelOf(dressed[i], Data.Gender == Gender.Female, Data.Class);
+            redraw |= model != AdventurerFigure.ArmourModel.None || oldModel != AdventurerFigure.ArmourModel.None;
         }
         if (!changed) return;
-        if (redraw) RebuildFigure();
+        if (redraw)
+        {
+            figure.Redress(Data);
+            Data.Armour.CopyTo(dressed, 0);
+        }
         else
         {
             figure.SyncArmourWeight(Data);

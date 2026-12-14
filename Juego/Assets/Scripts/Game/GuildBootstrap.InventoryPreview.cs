@@ -171,56 +171,7 @@ public partial class GuildBootstrap
         }
         else
         {
-            gear = ShownGear(gear, look.Female, guild.PlayerClass); // its weapons: guild.PlayerGear, below
-            // Cloth and Leather armour have no 3D model yet; only equipped Plate slots enable their kit pieces.
-            HeavyArmour.PieceFilter = piece =>
-            {
-                if (inventoryHideHelmet && HeavyArmour.IsHelmetPiece(piece)) return false;
-                var slot = SlotForArmourPiece(piece);
-                return slot.HasValue && IsPlateEquipped(gear, slot.Value);
-            };
-            // The 3D civil clothes show where no armour covers them (armour rules over civil clothes, author 2026-11-25).
-            // A cloth chest piece is the mage tunic for now: it covers the civil top and, on a woman, the skirt (Cloth under Cloth
-            // has no recipe yet); trousers, stockings and shoes show through its slits.
-            var chestModel = AdventurerFigure.ModelOf(gear?.Armour[(int)GearSlot.Chest], look.Female, guild.PlayerClass);
-            bool robe = chestModel == AdventurerFigure.ArmourModel.Robe;
-            bool mageSkirt = chestModel == AdventurerFigure.ArmourModel.MageCommon;
-            var civil = AdventurerFigure.CivilPieces(gear, look.Female, slot => !IsPlateEquipped(gear, slot)
-                && HeavyArmour.CranePiece(gear.Armour[(int)slot], look.Female, guild.PlayerClass) == null
-                && HeavyArmour.WarriorPieces(gear.Armour[(int)slot], look.Female, guild.PlayerClass).Length == 0
-                && HeavyArmour.WitchPieces(gear.Armour[(int)slot], look.Female, guild.PlayerClass).Length == 0
-                && HeavyArmour.ArcherPieces(gear.Armour[(int)slot], look.Female, guild.PlayerClass).Length == 0
-                && HeavyArmour.MagePieces(gear.Armour[(int)slot], look.Female, guild.PlayerClass).Length == 0
-                && !((robe || mageSkirt) && (slot == GearSlot.Chest || (look.Female && slot == GearSlot.Legs))));
-            civil = CranePieces(gear, look.Female, guild.PlayerClass)
-                .Concat(WarriorPieces(gear, look.Female, guild.PlayerClass))
-                .Concat(WitchPieces(gear, look.Female, guild.PlayerClass))
-                .Concat(ArcherPieces(gear, look.Female, guild.PlayerClass))
-                .Concat(MagePieces(gear, look.Female, guild.PlayerClass))
-                .Concat(civil).ToArray();
-            if (robe) civil = civil.Append(HeavyArmour.RobePieceOf(gear.Armour[(int)GearSlot.Chest].Seed, look.Female)).ToArray();
-            if (AdventurerFigure.SkirtUnderPlates(gear, look.Female) is string skirt) civil = civil.Append(skirt).ToArray();
-            var hat = inventoryHideHelmet ? null : ClothHat(gear, look.Female, guild.PlayerClass);
-            HeavyArmour.CivilPieces = hat != null ? civil.Append(HeavyArmour.HatPiece).ToArray() : civil;
-            try
-            {
-                inventoryPreviewFigure = AdventurerFigure.CreatePlayer(root, Attire.Knight, look, skin, hair, eyes);
-            }
-            finally
-            {
-                HeavyArmour.PieceFilter = null;
-                HeavyArmour.CivilPieces = null;
-            }
-            if (hat != null) inventoryPreviewFigure.Armour.DyeHat(hat);
-            if (gear != null)
-            {
-                inventoryPreviewFigure.Armour.DyeCrane(gear.Armour, look.Female, guild.PlayerClass);
-                inventoryPreviewFigure.Armour.DyeMage(gear.Armour, look.Female, guild.PlayerClass);
-                if (robe) inventoryPreviewFigure.Armour.DyeRobe(gear.Armour[(int)GearSlot.Chest], look.Female);
-                inventoryPreviewFigure.Armour.DyeArcher(gear.Armour, look.Female, guild.PlayerClass);
-                inventoryPreviewFigure.Armour.DyePrints(gear.Armour, look.Female, guild.PlayerClass);
-            }
-            inventoryPreviewFigure.ShowBossAccessories(guild.PlayerGear);
+            inventoryPreviewFigure = BuildBossCombatFigure(root, look, gear, inventoryHideHelmet, guild.PlayerClass);
             inventoryPreviewFigure.ShowBossHands(inventoryBuiltBareHands ? null : guild.PlayerGear?.MainHand?.Weapon,
                 inventoryBuiltBareHands ? null : guild.PlayerGear?.OffHand?.Weapon);
         }

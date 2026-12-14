@@ -2397,6 +2397,7 @@ public partial class GuildBootstrap
         if (guild.PlayerGear.UnequipHand(offHand))
         {
             inventoryPreviewDirty = true;
+            RefreshPlayerClothes();
             RefreshBossHoloPanel();
             Save();
         }
