@@ -1672,6 +1672,7 @@ public static partial class Furniture
     public static float PlazaCenterZ(Vector3 entranceCenter) => -19.2f + (entranceCenter.z + 10f); // old doorway sat at z = -10
     public static Vector3 WellSpot(Vector3 entranceCenter) => new Vector3(-5.5f, 0f, PlazaCenterZ(entranceCenter) + 1.8f);
     public static Vector3 PlazaCampfireSpot(Vector3 entranceCenter) => new Vector3(4.0f, 0f, PlazaCenterZ(entranceCenter) + 2.6f);
+    public static Vector3 PlazaAlchemySpot(Vector3 entranceCenter) => new Vector3(-6.2f, 0f, PlazaCenterZ(entranceCenter) - 2.6f);
 
     // Cobbles from the guild's door through the square, a well, a notice post, benches and lantern posts;
     // the main road begins at the square's south kerb. One object, one mesh per material.

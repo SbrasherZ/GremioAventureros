@@ -382,6 +382,7 @@ public partial class GuildBootstrap : MonoBehaviour
         guild.Away.Clear();
         SummonUpToCapacity();
         EnsureNpcCooksAndLog();
+        EnsureNpcAlchemistsAndLog();
         CreateReceptionists();
         SyncCounterApproval(); // before an outing return hands resources in
         bool packAdopted = AdoptReturningBoss(); // before the experience: it levels up the stats that came back
@@ -455,6 +456,7 @@ public partial class GuildBootstrap : MonoBehaviour
             if (paced) break; // past the first ones, one at a time: the next comes HoursPerSummon later
         }
         EnsureNpcCooksAndLog();
+        EnsureNpcAlchemistsAndLog();
         lastCapacity = guild.Capacity;
     }
 
@@ -484,6 +486,18 @@ public partial class GuildBootstrap : MonoBehaviour
         {
             var cook = promoted[i];
             Log($"{cook.ShownName} se hace {DisplayText.Gendered(cook, "cocinero", "cocinera")}", LogTab.Town, cook);
+        }
+    }
+
+    void EnsureNpcAlchemistsAndLog()
+    {
+        if (guild == null) return;
+        var promoted = new List<Adventurer>();
+        if (guild.EnsureNpcAlchemists(promoted) <= 0) return;
+        for (int i = 0; i < promoted.Count; i++)
+        {
+            var alc = promoted[i];
+            Log($"{alc.ShownName} se hace {DisplayText.Gendered(alc, "alquimista", "alquimista")}", LogTab.Town, alc);
         }
     }
 
@@ -940,7 +954,7 @@ public partial class GuildBootstrap : MonoBehaviour
     void UpdateNpcSheet(Keyboard keyboard)
     {
         if (!keyboard.eKey.wasPressedThisFrame) return;
-        if (NearGate() || (AtCounter && HasCounterRequest) || AtBossChair || AtMailbox || AtStorage || AtShopCounter || AtMissionBoard || AtWell || AtSummoningCircle || AtCampfire || NearbyShop() != null || NearbyOpenHouseDoor(out _) != null) return;
+        if (NearGate() || (AtCounter && HasCounterRequest) || AtBossChair || AtMailbox || AtStorage || AtShopCounter || AtMissionBoard || AtWell || AtSummoningCircle || AtCampfire || AtAlchemyFacing || NearbyShop() != null || NearbyOpenHouseDoor(out _) != null) return;
         if (inspectedNpc != null)
         {
             inspectedNpc = null;
@@ -2415,6 +2429,7 @@ public partial class GuildBootstrap : MonoBehaviour
         if (guild.NpcPlacesLeft <= 0) { ShowFloatingNote(NoNpcPlaceNote()); return; }
         SummonNpc();
         EnsureNpcCooksAndLog();
+        EnsureNpcAlchemistsAndLog();
         RefreshTown();
         Save();
     }
@@ -2461,6 +2476,25 @@ public partial class GuildBootstrap : MonoBehaviour
     // The prompt and E need the fire in view: near it with the back turned (e.g. reading the board) shows nothing.
     bool AtCampfireFacing => AtCampfire && Facing(NearestCampfireSpot(player.transform.position));
 
+    const float AlchemyReach = 2.4f;
+
+    public Vector3 NearestAlchemySpot(Vector3 from)
+    {
+        Vector3 best = Furniture.PlazaAlchemySpot(GuildHall.EntranceCenter);
+        float bestSq = FlatDistSq(from, best);
+        for (int i = 0; i < placed.Count; i++)
+        {
+            var (entry, _, piece) = placed[i];
+            if (!piece || Catalog[entry].model != FurnitureType.AlchemyTable) continue;
+            float sq = FlatDistSq(from, piece.transform.position);
+            if (sq < bestSq) { bestSq = sq; best = piece.transform.position; }
+        }
+        return best;
+    }
+
+    bool AtAlchemyTable => player && FlatDistSq(player.transform.position, NearestAlchemySpot(player.transform.position)) <= AlchemyReach * AlchemyReach;
+    bool AtAlchemyFacing => AtAlchemyTable && Facing(NearestAlchemySpot(player.transform.position));
+
     IEnumerable<Adventurer> PresentAdventurersInGuild()
     {
         var npcs = NpcsThisFrame();
@@ -2494,7 +2528,67 @@ public partial class GuildBootstrap : MonoBehaviour
         return true;
     }
 
-    internal bool CompleteNpcPotionHandTrade(AdventurerNpc buyerNpc, AdventurerNpc alchemistNpc) => false;
+    internal bool CompleteNpcPotionHandTrade(AdventurerNpc buyerNpc, AdventurerNpc alchemistNpc)
+    {
+        if (guild == null || buyerNpc?.Data == null || alchemistNpc?.Data == null) return false;
+        var sales = guild.TryBuyPotions(buyerNpc.Data, new[] { alchemistNpc.Data });
+        if (sales.Count == 0) return false;
+        int totalBought = 0, totalSpent = 0;
+        foreach (var (seller, resId, bought, spent) in sales)
+        {
+            totalBought += bought;
+            totalSpent += spent;
+            var res = narrative?.FindResource(resId);
+            string what = res != null ? (bought == 1 ? res.Unit : res.Units) : "pociones";
+            Log($"{buyerNpc.Data.ShownName} compró {bought} {what} a {seller.ShownName} por {Currency.Format(spent)}", LogTab.Sales, buyerNpc.Data);
+        }
+        ShowBubble(buyerNpc, $"¡Gracias! Llevo {totalBought} {(totalBought == 1 ? "frasco" : "frascos")}.");
+        ShowBubble(alchemistNpc, $"¡Que te ayude en la mazmorra! (+{Currency.Format(totalSpent)})");
+        return true;
+    }
+
+    internal bool TryBuyReagentsForNpc(Adventurer alchemist)
+    {
+        if (guild == null || alchemist == null) return false;
+        if (!guild.TryBuyAlchemistReagents(alchemist, out var recipe, out int bought, out int spent)) return false;
+        var prod = narrative?.FindResource(recipe?.ProductId ?? Guild.PotionId);
+        string forWhat = prod != null ? prod.Unit : "alquimia";
+        Log($"{alchemist.ShownName} compró {bought} reactivos ({forWhat}) en el mostrador por {Currency.Format(spent)}", LogTab.Sales, alchemist);
+        return true;
+    }
+
+    internal void FinishNpcAlchemy(Adventurer alchemist, int brewed)
+    {
+        if (guild == null || alchemist == null) return;
+        guild.StockApothecaryShop(alchemist);
+        if (brewed > 0)
+            Log($"{alchemist.ShownName} preparó {brewed} {(brewed == 1 ? "poción" : "pociones")} en la mesa de alquimia", LogTab.Needs, alchemist);
+    }
+
+    internal void TryBuyPotionsForNpc(Adventurer buyer)
+    {
+        if (guild == null || buyer == null) return;
+        var npcs = NpcsThisFrame();
+        var buyerNpc = System.Array.Find(npcs, n => n && n.Data == buyer);
+        foreach (var (seller, resId, bought, spent) in guild.TryBuyPotions(buyer, PresentAdventurersInGuild()))
+        {
+            var res = narrative?.FindResource(resId);
+            string what = res != null ? (bought == 1 ? res.Unit : res.Units) : "poción";
+            Log($"{buyer.ShownName} compró {bought} {what} a {seller.ShownName} por {Currency.Format(spent)}", LogTab.Sales, buyer);
+            if (buyerNpc != null)
+            {
+                buyerNpc.ShowTradeProp(resId == Guild.AntidoteId ? ConsumableKind.Antidote : ConsumableKind.HealthPotion, 2.2f);
+                buyerNpc.Figure?.UseItem();
+                ShowBubble(buyerNpc, $"Compré {bought} {what} ({Currency.Format(spent)})");
+            }
+            var sellerNpc = System.Array.Find(npcs, n => n && n.Data == seller);
+            if (sellerNpc != null)
+            {
+                sellerNpc.Figure?.Gesture();
+                ShowBubble(sellerNpc, $"¡Poción vendida! (+{Currency.Format(spent)})");
+            }
+        }
+    }
 
     internal void TryBuyBreadForNpc(Adventurer buyer)
     {
@@ -3246,6 +3340,44 @@ public partial class GuildBootstrap : MonoBehaviour
                     UiTheme.Note(guild.PlayerAdventurer.Copper < NeedsTuning.BreadPrice ? "No se puede comprar: no tienes cobre" : "No se puede comprar: no tienes espacio", body);
                 GUILayout.Space(Mathf.Round(4f * s));
             }
+            var potionRes = guild.Story?.FindResource(Guild.PotionId);
+            int potionPrice = potionRes != null ? Guild.ShopSellPrice(potionRes) : 0;
+            string potionPriceText = Currency.Format(potionPrice);
+            bool offerPotionShown = !showBossMenu && !isPlayer && potionPrice > 0 && guild.PlayerGear.CountResource(Guild.PotionId) > 0;
+            bool buyPotionShown = !showBossMenu && AdventurerMode && !isPlayer && potionPrice > 0 && a.MainJobLevel(MainJob.Alchemist) > 0 && a.Potions > Guild.AlchemistKeepPotions;
+            if (offerPotionShown)
+            {
+                bool canOffer = a.Potions < Guild.CarryPotions && a.Copper >= potionPrice;
+                string offerLabel = $"Ofrecer poción ({potionPriceText})";
+                bool prevEnabled = GUI.enabled;
+                GUI.enabled = canOffer;
+                if (UiTheme.FitButton(offerLabel, canOffer ? UiTheme.Button : UiTheme.ButtonOff, actionBtnH) && guild.PlayerOffersPotion(a, Guild.PotionId))
+                {
+                    string seller = AdventurerMode ? $"a {guild.PlayerAdventurer.ShownName}" : "al Jefe";
+                    Log($"{a.ShownName} compró 1 poción menor {seller} por {potionPriceText}", LogTab.Sales, a);
+                    Save();
+                }
+                GUI.enabled = prevEnabled;
+                if (!canOffer)
+                    UiTheme.Note(a.Potions >= Guild.CarryPotions ? "No se puede ofrecer: ya lleva pociones" : "No se puede ofrecer: no tiene cobre", body);
+                GUILayout.Space(Mathf.Round(4f * s));
+            }
+            if (buyPotionShown)
+            {
+                bool canBuy = guild.PlayerAdventurer.Copper >= potionPrice && guild.PlayerGear.RoomFor(Guild.PotionId) >= 1;
+                string buyLabel = $"Comprar poción ({potionPriceText})";
+                bool prevEnabled = GUI.enabled;
+                GUI.enabled = canBuy;
+                if (UiTheme.FitButton(buyLabel, canBuy ? UiTheme.Button : UiTheme.ButtonOff, actionBtnH) && guild.PlayerAsksPotion(a, Guild.PotionId))
+                {
+                    Log($"{guild.PlayerAdventurer.ShownName} compró 1 poción menor a {a.ShownName} por {potionPriceText}", LogTab.Sales, guild.PlayerAdventurer);
+                    Save();
+                }
+                GUI.enabled = prevEnabled;
+                if (!canBuy)
+                    UiTheme.Note(guild.PlayerAdventurer.Copper < potionPrice ? "No se puede comprar: no tienes cobre" : "No se puede comprar: no tienes espacio", body);
+                GUILayout.Space(Mathf.Round(4f * s));
+            }
         }
         GUILayout.BeginHorizontal();
         UiTheme.FitButton("Llamar", UiTheme.ButtonOff, actionBtnH);
@@ -3590,6 +3722,12 @@ public partial class GuildBootstrap : MonoBehaviour
         {
             title = "Fogata";
             rows.Add(("E", "Cocinar pan"));
+            return true;
+        }
+        if (AtAlchemyFacing)
+        {
+            title = "Mesa de alquimia";
+            rows.Add(("E", "Preparar pociones"));
             return true;
         }
         if (HallDoorInReach())

@@ -23,7 +23,7 @@ public partial class GuildBootstrap
     const int VisitorChairCost = 15, ContractCabinetCost = 50, MapTableCost = 120, RealmOrbCost = 150, TrophyCaseCost = 120,
         BeastSkullCost = 80, TreasureChestCost = 90, HourglassCost = 70, LiquorTableCost = 40, BossPortraitCost = 50;
     // Stone versions split from the wooden ones, and the small well (author, 2026-12-07), copper.
-    const int StoneBenchCost = 30, StonePlanterCost = 25, SmallWellCost = 80;
+    const int StoneBenchCost = 30, StonePlanterCost = 25, SmallWellCost = 80, AlchemyTableCost = 90;
     const float MarkerY = 0.05f; // clears square cobbles (0.03 m) and main road crown (0.036 m) as well as hall planks
 
     enum BuildTab { Functional, Indoor, Outdoor }
@@ -73,6 +73,7 @@ public partial class GuildBootstrap
         (FurnitureType.StoneBench, null, StoneBenchCost, null),
         (FurnitureType.StonePlanter, null, StonePlanterCost, null),
         (FurnitureType.SmallWell, null, SmallWellCost, null),
+        (FurnitureType.AlchemyTable, null, AlchemyTableCost, "Estación de alquimia (E): prepara pociones y antídotos"),
     };
 
     static readonly int[][] TabEntries =

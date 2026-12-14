@@ -128,7 +128,7 @@ public partial class AdventurerFigure : MonoBehaviour
     }
 
     // Rigs the limbs once (as CreateFighter does for strapped shields and fists) and shows the Boss's weapons in hand.
-    public void ShowBossHands(Weapon main, Weapon off)
+    public void ShowBossHands(Weapon main, Weapon off, bool offTorch = false)
     {
         combatCarry = true;
         sheathed = false;
@@ -139,6 +139,7 @@ public partial class AdventurerFigure : MonoBehaviour
             bossHandsRigged = true;
         }
         Equip(main, off);
+        if (offTorch && off == null) HoldTorch(lit: false);
         // The first-person rig holds every weapon in the fists, also those this figure slings on its back or sets on its palm.
         bool twoHanded = main != null && off == null && main.Hands == Handedness.TwoHanded;
         for (int i = 0; i < 2 && human != null; i++)
@@ -146,6 +147,7 @@ public partial class AdventurerFigure : MonoBehaviour
             var inHand = i == 0 || twoHanded ? main : off;
             if (inHand != null && inHand.Family != WeaponFamily.Gauntlets) CurlFist(i, true, WeaponModel.GripOf(inHand));
         }
+        if (offTorch && off == null && human != null) CurlFist(1, true, new WeaponModel.Grip(Vector3.zero, ThinGripRadius));
         // A bow is in the left hand there; the right one closes on the string, not on a handle that is not in it.
         if (human != null && main != null && main.Family == WeaponFamily.Bow) CurlFist(0, true, new WeaponModel.Grip(Vector3.zero, ThinGripRadius));
         Tick(0f, null, false);

@@ -20,16 +20,19 @@ public partial class GuildBootstrap
     const float StorageSmeltButtonWidth = 176f;
     const double SalePriceStepShare = 0.1;
 
-    enum StorageTab { Weapons, Resources, Smelting, Ammo, Armour }
+    enum StorageTab { Weapons, Resources, Smelting, Ammo, Armour, Alchemy }
 
-    static readonly string[] StorageTabNames = { "Armas", "Recursos", "Fundición", "Munición", "Armaduras" };
+    static readonly string[] StorageTabNames = { "Armas", "Recursos", "Fundición", "Munición", "Armaduras", "Alquimia" };
 
     bool showStorageMenu;
     StorageTab storageTab = StorageTab.Weapons;
     Vector2 storageWeaponsScroll;
     Vector2 storageResourcesScroll;
     Vector2 storageSmeltingScroll;
+    Vector2 storageAlchemyScroll;
     string smeltFeedback;
+    string alchemyFeedback;
+    bool alchemyWithGuildStock;
 
     bool StorageMenuOpen(Keyboard keyboard)
     {
@@ -42,13 +45,26 @@ public partial class GuildBootstrap
 
         bool canOpenBossStorage = BossRole && AtStorage;
         bool canOpenAdventurerSmelt = AdventurerMode && AtStorage;
-        if (!building && !NearGate() && !(AtCounter && HasCounterRequest) && !(BossRole && AtCounterFacing) && !AtBossChair
-            && (canOpenBossStorage || canOpenAdventurerSmelt) && keyboard.eKey.wasPressedThisFrame)
+        if (!building && !NearGate() && !(AtCounter && HasCounterRequest) && !(BossRole && AtCounterFacing) && !AtBossChair && keyboard.eKey.wasPressedThisFrame)
         {
-            OpenStorageMenu();
-            return true;
+            if (AtAlchemyFacing)
+            {
+                OpenStorageAlchemyTab();
+                return true;
+            }
+            if (canOpenBossStorage || canOpenAdventurerSmelt)
+            {
+                OpenStorageMenu();
+                return true;
+            }
         }
         return false;
+    }
+
+    void OpenStorageAlchemyTab()
+    {
+        storageTab = StorageTab.Alchemy;
+        OpenStorageMenu();
     }
 
     void OpenStorageWeaponsTab()
@@ -64,8 +80,10 @@ public partial class GuildBootstrap
         storageWeaponsScroll = Vector2.zero;
         storageResourcesScroll = Vector2.zero;
         storageSmeltingScroll = Vector2.zero;
+        storageAlchemyScroll = Vector2.zero;
         smeltFeedback = null;
         fletchFeedback = null;
+        alchemyFeedback = null;
         craftResult = null;
         showReports = showWall = showTown = showLog = false;
         inspectedNpc = null;
@@ -100,15 +118,16 @@ public partial class GuildBootstrap
         GUILayout.BeginArea(area, pauseBoxStyle);
         if (AdventurerMode)
         {
-            if (storageTab != StorageTab.Armour) storageTab = StorageTab.Smelting; // the rest is the guild's
+            if (storageTab != StorageTab.Armour && storageTab != StorageTab.Alchemy) storageTab = StorageTab.Smelting; // the rest is the guild's
             GUILayout.Label("[ Taller ]", pauseTitleStyle);
             GUILayout.Space(Mathf.Round(6f * s));
             GUILayout.BeginHorizontal();
-            foreach (var tab in new[] { StorageTab.Smelting, StorageTab.Armour })
+            foreach (var tab in new[] { StorageTab.Smelting, StorageTab.Armour, StorageTab.Alchemy })
                 if (CraftChoice(StorageTabNames[(int)tab], tab == storageTab, tabH)) storageTab = tab;
             GUILayout.EndHorizontal();
             GUILayout.Space(Mathf.Round(8f * s));
             if (storageTab == StorageTab.Armour) DrawStorageArmourTab();
+            else if (storageTab == StorageTab.Alchemy) DrawStorageAlchemyTab();
             else DrawStorageSmeltingTab();
         }
         else
@@ -132,6 +151,7 @@ public partial class GuildBootstrap
             else if (storageTab == StorageTab.Resources) DrawStorageResourcesTab(area, storageMousePos, ref hoveredResource, ref hoveredResourceUnits);
             else if (storageTab == StorageTab.Smelting) DrawStorageSmeltingTab();
             else if (storageTab == StorageTab.Ammo) DrawStorageAmmoTab();
+            else if (storageTab == StorageTab.Alchemy) DrawStorageAlchemyTab();
             else DrawStorageArmourTab();
         }
 
@@ -681,6 +701,87 @@ public partial class GuildBootstrap
             GUILayout.Space(Mathf.Round(4f * s));
         }
 
+        GUILayout.EndScrollView();
+    }
+
+    void DrawStorageAlchemyTab()
+    {
+        float s = UiTheme.Scale;
+        float btnH = Mathf.Round(BossButtonHeight * s);
+        float craftBtnW = Mathf.Round(StorageSmeltButtonWidth * s);
+        int level = guild.PlayerMainJobLevel(MainJob.Alchemist);
+        bool guildStock = alchemyWithGuildStock && BossRole;
+
+        GUILayout.BeginHorizontal();
+        GUILayout.Label(level > 0
+            ? $"Alquimia · nivel {level} · cada poción da +{Guild.BrewExperience} exp."
+            : "Alquimia · sin aprender", pauseHeadingStyle, GUILayout.ExpandWidth(true));
+        if (BossRole)
+        {
+            if (CraftChoice("Con tu mochila", !guildStock, btnH)) alchemyWithGuildStock = false;
+            if (CraftChoice("Con el almacén", guildStock, btnH)) alchemyWithGuildStock = true;
+        }
+        GUILayout.EndHorizontal();
+
+        if (level <= 0)
+        {
+            GUILayout.Space(Mathf.Round(6f * s));
+            UiTheme.Note("Para preparar pociones hace falta el Libro de Alquimista Principiante (Mostrador de Tienda, Libros de trabajo).", pauseBodyStyle, UiTheme.Tone.Risk);
+        }
+        if (!string.IsNullOrEmpty(alchemyFeedback))
+        {
+            GUILayout.Space(Mathf.Round(4f * s));
+            UiTheme.Note(alchemyFeedback, pauseBodyStyle, UiTheme.Tone.Good);
+        }
+        GUILayout.Space(Mathf.Round(6f * s));
+
+        storageAlchemyScroll = GUILayout.BeginScrollView(storageAlchemyScroll, GUILayout.ExpandWidth(true), GUILayout.ExpandHeight(true));
+        foreach (var recipe in Guild.AlchemistRecipes)
+        {
+            var prod = narrative?.FindResource(recipe.ProductId);
+            string prodName = prod != null ? Capital(prod.Unit) : recipe.ProductId;
+            int carried = guild.PlayerGear.CountResource(recipe.ProductId);
+            int stockCount = BossRole && guild.Stock.TryGetValue(recipe.ProductId, out int st) ? st : 0;
+            string haveLine = BossRole
+                ? $"en mochila {carried} · almacén {stockCount}"
+                : $"en mochila {carried}";
+
+            var parts = new System.Collections.Generic.List<string>();
+            for (int i = 0; i < recipe.Inputs.Count; i++)
+            {
+                var (id, need) = recipe.Inputs[i];
+                int have = guildStock
+                    ? (guild.Stock.TryGetValue(id, out int gHave) ? gHave : 0)
+                    : guild.PlayerGear.CountResource(id);
+                var ir = narrative?.FindResource(id);
+                string iname = ir != null ? ir.Units : id;
+                parts.Add($"{iname} {have}/{need}");
+            }
+            string blocker = guild.PotionBrewBlocker(recipe, guildStock);
+
+            GUILayout.BeginHorizontal();
+            GUILayout.BeginVertical(GUILayout.ExpandWidth(true));
+            GUILayout.Label($"{prodName} ({haveLine})", pauseHeadingStyle);
+            UiTheme.Note(string.Join(" · ", parts), pauseBodyStyle);
+            GUILayout.EndVertical();
+
+            bool prevEnabled = GUI.enabled;
+            bool canBrew = blocker == null;
+            GUI.enabled = canBrew;
+            if (UiTheme.FitButton("Preparar", canBrew ? UiTheme.Button : UiTheme.ButtonOff, craftBtnW, btnH) && guild.BrewPotion(recipe, guildStock))
+            {
+                alchemyFeedback = $"Preparaste 1 {prod?.Unit ?? recipe.ProductId}.";
+                Log(alchemyFeedback, LogTab.Sales, guild.PlayerAdventurer);
+                playerFigure?.Gesture();
+                int now = guild.PlayerMainJobLevel(MainJob.Alchemist);
+                if (now > level) Log($"Tu oficio de {DisplayText.Of(MainJob.Alchemist)} subió a nivel {now}", LogTab.Adventures);
+                Save();
+            }
+            GUI.enabled = prevEnabled;
+            GUILayout.EndHorizontal();
+            if (blocker != null) UiTheme.Note(blocker, pauseBodyStyle, UiTheme.Tone.Risk, TextAnchor.UpperRight);
+            GUILayout.Space(Mathf.Round(6f * s));
+        }
         GUILayout.EndScrollView();
     }
 }

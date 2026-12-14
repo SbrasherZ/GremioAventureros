@@ -235,9 +235,10 @@ public static class GuildHall
         }
 
         // (c) Must not overlap the square's fixed props (well, campfire, benches, notice post, crates, barrel, posts).
-        Vector3 well = Furniture.WellSpot(EntranceCenter), fire = Furniture.PlazaCampfireSpot(EntranceCenter);
+        Vector3 well = Furniture.WellSpot(EntranceCenter), fire = Furniture.PlazaCampfireSpot(EntranceCenter), alchemy = Furniture.PlazaAlchemySpot(EntranceCenter);
         if (CenteredRect(well.x, well.z, 1.35f, 1.35f).Overlaps(footprint)) return false; // well
         if (CenteredRect(fire.x, fire.z, 0.35f, 0.35f).Overlaps(footprint)) return false; // campfire
+        if (CenteredRect(alchemy.x, alchemy.z, 1.45f, 0.90f).Overlaps(footprint)) return false; // alchemy bench
         if (CenteredRect(-5.5f, cz + 2.9f, 0.90f, 0.40f).Overlaps(footprint)) return false; // north bench
         if (CenteredRect(-3.2f, cz - 2.4f, 0.70f, 0.85f).Overlaps(footprint)) return false; // south bench
         if (CenteredRect(5.6f, cz - 0.4f, 1.10f, 0.65f).Overlaps(footprint)) return false;  // notice post

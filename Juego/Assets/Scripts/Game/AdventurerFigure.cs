@@ -1866,6 +1866,20 @@ public partial class AdventurerFigure : MonoBehaviour
         t.localPosition = new Vector3(0f, -0.01f, 0.012f) - t.localRotation * new Vector3(0f, -GripOffset, 0f) / scale;
     }
 
+    // A handheld torch gripped in the left hand (used in the inventory preview when an off-hand torch is equipped).
+    public void HoldTorch(bool lit = false)
+    {
+        if (!hands[1]) return;
+        Pose(1, Carry.Upright);
+        var prop = Furniture.BuildHandheldTorch("AntorchaMano", 0.85f, lit);
+        held.Add(prop);
+        var t = prop.transform;
+        t.SetParent(hands[1], false);
+        t.localPosition = Vector3.zero;
+        t.localRotation = Quaternion.Euler(65f, 0f, 0f);
+        t.localScale = Vector3.one / scale;
+    }
+
     float weaponTop;
 
     // Arm pose for what the hand carries: how far forward it is held and how much it swings when walking.

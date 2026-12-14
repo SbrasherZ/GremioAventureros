@@ -133,6 +133,12 @@ namespace AdventurersGuild.Core
         public const int CraftsPerDay = 3;
         public const double CraftMarkup = 1.5;
         public const int CarryPotions = 2;
+        public const int AlchemistKeepPotions = CarryPotions;
+        public const int AlchemistStockPotions = CarryPotions + 4;
+        public const double BrewSeconds = 3.0;
+        public const int BrewExperience = 15;
+        public const int TargetAlchemistPercent = 15;
+        public const int StartingNpcAlchemists = 1;
         public const int BigPackBonus = 6;
         public const double AntidoteDeathFactor = 0.5;
         public const double RecycleShare = 0.15;
@@ -150,6 +156,7 @@ namespace AdventurersGuild.Core
         public static readonly CraftRecipe MinorManaPotionRecipe = new CraftRecipe(Trade.Apothecary, ManaPotionId, ("chispa_fatua", 1), ("hierbas", 1));
         public static readonly CraftRecipe MinorVigorPotionRecipe = new CraftRecipe(Trade.Apothecary, VigorPotionId, ("ala_murcielago", 2), ("hierbas", 1));
         public static readonly IReadOnlyList<CraftRecipe> Recipes = Array.AsReadOnly(new[] { MinorPotionRecipe, AntidoteRecipe, MinorManaPotionRecipe, MinorVigorPotionRecipe, BigPackRecipe, ForgeCommon, ForgeUncommon });
+        public static readonly IReadOnlyList<CraftRecipe> AlchemistRecipes = Array.AsReadOnly(new[] { MinorPotionRecipe, AntidoteRecipe, MinorManaPotionRecipe, MinorVigorPotionRecipe });
 
         public static Trade TradeOf(string ownerName) => (Trade)(SaveFormat.StableHash(ownerName) % 3);
 
@@ -161,6 +168,7 @@ namespace AdventurersGuild.Core
                 MainJob.Blacksmith => Trade.Smith,
                 MainJob.Tanner => Trade.Tanner,
                 MainJob.Tailor => Trade.Tailor,
+                MainJob.Alchemist => Trade.Apothecary,
                 _ => TradeOf(owner.Name),
             };
 
@@ -403,6 +411,259 @@ namespace AdventurersGuild.Core
             AddPart(bigPacks, BigPackId);
             string bought = parts.Count <= 1 ? parts[0] : string.Join(", ", parts.Take(parts.Count - 1)) + " y " + parts[parts.Count - 1];
             return $"{buyer.ShownName} compró {bought} por {Currency.Format(spent)}";
+        }
+
+        public static int TargetNpcAlchemists(int nonPlayerNpcs) =>
+            nonPlayerNpcs <= 0 ? 0 : Math.Max(StartingNpcAlchemists, (nonPlayerNpcs * TargetAlchemistPercent) / 100);
+
+        // Ensures at least TargetNpcAlchemists eligible NPCs know Alchemist (preferring Wants Alchemist book).
+        public int EnsureNpcAlchemists(List<Adventurer> promoted = null)
+        {
+            int alchemists = 0, eligiblePool = 0;
+            foreach (var a in Adventurers)
+            {
+                if (a == null || a.ViewerId != null || a == PlayerAdventurer) continue;
+                eligiblePool++;
+                if (a.MainJobLevel(MainJob.Alchemist) > 0) alchemists++;
+            }
+            int target = TargetNpcAlchemists(eligiblePool);
+            int added = 0;
+            while (alchemists < target)
+            {
+                Adventurer pick = null;
+                foreach (var a in Adventurers)
+                {
+                    if (a == null || a.ViewerId != null || a == PlayerAdventurer || a.HasMainJob) continue;
+                    if (WantedBook(a) == ShowcaseTuning.AlchemistBookId) { pick = a; break; }
+                    pick ??= a;
+                }
+                if (pick == null) break;
+                pick.SetMainJobLevel(MainJob.Alchemist, 1);
+                alchemists++;
+                added++;
+                promoted?.Add(pick);
+            }
+            return added;
+        }
+
+        public string PotionBrewBlocker(CraftRecipe recipe, bool fromGuildStock)
+        {
+            if (recipe == null || recipe.Trade != Trade.Apothecary || string.IsNullOrEmpty(recipe.ProductId))
+                return "Receta de alquimia no válida.";
+            if (PlayerMainJobLevel(MainJob.Alchemist) <= 0)
+                return "Necesitas el Libro de Alquimista Principiante.";
+            bool guildStock = fromGuildStock && PlayerAdventurer == null;
+            foreach (var (id, need) in recipe.Inputs)
+            {
+                int have = guildStock
+                    ? (Stock.TryGetValue(id, out int s) ? s : 0)
+                    : PlayerGear.CountResource(id);
+                if (have < need)
+                {
+                    var r = Story?.FindResource(id);
+                    string name = r != null ? r.Units : id;
+                    return $"Falta {name} ({have}/{need}).";
+                }
+            }
+            if (PlayerGear.RoomFor(recipe.ProductId) < 1)
+                return "Sin espacio en la mochila.";
+            return null;
+        }
+
+        public bool BrewPotion(CraftRecipe recipe, bool fromGuildStock)
+        {
+            if (PotionBrewBlocker(recipe, fromGuildStock) != null) return false;
+            bool guildStock = fromGuildStock && PlayerAdventurer == null;
+            foreach (var (id, need) in recipe.Inputs)
+            {
+                if (guildStock) Take(Stock, id, need);
+                else PlayerGear.RemoveResourceUnits(id, need);
+            }
+            Rarity rarity = Story?.FindResource(recipe.ProductId)?.Rarity ?? Rarity.Common;
+            PlayerGear.AddResource(recipe.ProductId, 1, rarity);
+            GainPlayerMainJobExperience(MainJob.Alchemist, BrewExperience);
+            return true;
+        }
+
+        public static bool NpcHasPotionInputs(Adventurer alchemist, CraftRecipe recipe)
+        {
+            if (alchemist == null || recipe == null || recipe.Trade != Trade.Apothecary) return false;
+            foreach (var (id, need) in recipe.Inputs)
+            {
+                int have = alchemist.Pack.TryGetValue(id, out int n) ? n : 0;
+                if (have < need) return false;
+            }
+            return true;
+        }
+
+        public CraftRecipe PickNpcBrewRecipe(Adventurer alchemist)
+        {
+            if (alchemist == null || alchemist.MainJobLevel(MainJob.Alchemist) <= 0) return null;
+            if (alchemist.Potions < AlchemistStockPotions && NpcHasPotionInputs(alchemist, MinorPotionRecipe))
+                return MinorPotionRecipe;
+            if (alchemist.Antidotes < 2 && NpcHasPotionInputs(alchemist, AntidoteRecipe))
+                return AntidoteRecipe;
+            if (NpcHasPotionInputs(alchemist, MinorManaPotionRecipe)) return MinorManaPotionRecipe;
+            if (NpcHasPotionInputs(alchemist, MinorVigorPotionRecipe)) return MinorVigorPotionRecipe;
+            if (NpcHasPotionInputs(alchemist, MinorPotionRecipe)) return MinorPotionRecipe;
+            if (NpcHasPotionInputs(alchemist, AntidoteRecipe)) return AntidoteRecipe;
+            return null;
+        }
+
+        public bool NpcBrewPotion(Adventurer alchemist, CraftRecipe recipe)
+        {
+            if (alchemist == null || alchemist.MainJobLevel(MainJob.Alchemist) <= 0 || !NpcHasPotionInputs(alchemist, recipe))
+                return false;
+            foreach (var (id, need) in recipe.Inputs)
+                Take(alchemist.Pack, id, need);
+            if (recipe.ProductId == PotionId) alchemist.Potions++;
+            else if (recipe.ProductId == AntidoteId) alchemist.Antidotes++;
+            else Add(alchemist.Pack, recipe.ProductId, 1);
+            alchemist.GainMainJobExperience(MainJob.Alchemist, BrewExperience);
+            return true;
+        }
+
+        // Alchemist NPC buys missing reagents for one Apothecary recipe from Guild Stock when comfortably affordable.
+        public bool TryBuyAlchemistReagents(Adventurer alchemist, out CraftRecipe targetRecipe, out int bought, out int spent)
+        {
+            targetRecipe = null;
+            bought = 0;
+            spent = 0;
+            if (alchemist == null || alchemist == PlayerAdventurer || alchemist.MainJobLevel(MainJob.Alchemist) <= 0)
+                return false;
+            foreach (var recipe in AlchemistRecipes)
+            {
+                if (recipe == AntidoteRecipe && alchemist.Antidotes >= 2) continue;
+                if (recipe == MinorPotionRecipe && alchemist.Potions >= AlchemistStockPotions) continue;
+                var plan = new List<(string id, int missing, int cost)>();
+                int totalCost = 0;
+                bool possible = true;
+                foreach (var (id, need) in recipe.Inputs)
+                {
+                    int have = alchemist.Pack.TryGetValue(id, out int h) ? h : 0;
+                    int missing = Math.Max(0, need - have);
+                    if (missing == 0) continue;
+                    var res = Story?.FindResource(id);
+                    int inGuild = Stock.TryGetValue(id, out int g) ? g : 0;
+                    if (res == null || inGuild < missing) { possible = false; break; }
+                    int unitPrice = Kingdoms.ApplySalePrice(Kingdom, DefaultStallPrice(res));
+                    if (unitPrice <= 0) { possible = false; break; }
+                    int cost = unitPrice * missing;
+                    totalCost += cost;
+                    plan.Add((id, missing, cost));
+                }
+                if (!possible || plan.Count == 0 || alchemist.Copper < totalCost || !CanComfortablyPay(alchemist, totalCost))
+                    continue;
+                foreach (var (id, missing, _) in plan)
+                {
+                    Take(Stock, id, missing);
+                    Add(alchemist.Pack, id, missing);
+                    bought += missing;
+                }
+                alchemist.Copper -= totalCost;
+                Copper += totalCost;
+                ShopIncomeToday += totalCost;
+                spent = totalCost;
+                targetRecipe = recipe;
+                return true;
+            }
+            return false;
+        }
+
+        // Moves spare brewed potions from an alchemist into its Trade.Apothecary shop's ShopForSale.
+        public void StockApothecaryShop(Adventurer alchemist)
+        {
+            if (alchemist == null) return;
+            var shop = ShopOf(alchemist);
+            if (shop == null || shop.Trade != Trade.Apothecary) return;
+            void MoveIntoShop(string id, int spare, Action<int> take)
+            {
+                if (spare <= 0) return;
+                int room = ShopSaleUnits - shop.ShopForSale.Values.Sum();
+                if (room <= 0) return;
+                int move = Math.Min(spare, room);
+                take(move);
+                Add(shop.ShopForSale, id, move);
+            }
+            MoveIntoShop(PotionId, alchemist.Potions - AlchemistKeepPotions, n => alchemist.Potions -= n);
+            MoveIntoShop(AntidoteId, alchemist.Antidotes - 1, n => alchemist.Antidotes -= n);
+            foreach (var extraId in new[] { ManaPotionId, VigorPotionId })
+            {
+                int avail = alchemist.Pack.TryGetValue(extraId, out int v) ? v : 0;
+                MoveIntoShop(extraId, avail, n => Take(alchemist.Pack, extraId, n));
+            }
+        }
+
+        // Hand-to-hand & shop potion purchases for an NPC buyer from nearby Alchemist NPCs or Apothecary shops.
+        public List<(Adventurer seller, string resourceId, int bought, int spent)> TryBuyPotions(Adventurer buyer, IEnumerable<Adventurer> sellersAround = null)
+        {
+            var sales = new List<(Adventurer, string, int, int)>();
+            if (buyer == null) return sales;
+
+            void TryBuyResource(string resId, int wantUnits, Func<Adventurer, int> availableFromNpc, Action<Adventurer, int> takeFromNpc, Action<int> giveToBuyer)
+            {
+                if (wantUnits <= 0 || !(Story?.FindResource(resId) is Resource res)) return;
+                int price = ShopSellPrice(res);
+                if (price <= 0) return;
+                int remaining = wantUnits;
+                foreach (var seller in sellersAround ?? Enumerable.Empty<Adventurer>())
+                {
+                    if (remaining <= 0) break;
+                    if (seller == null || seller == buyer || seller == PlayerAdventurer || seller.MainJobLevel(MainJob.Alchemist) <= 0) continue;
+                    int avail = availableFromNpc(seller);
+                    int count = Math.Min(remaining, Math.Min(avail, Math.Max(0, buyer.Copper) / price));
+                    if (count <= 0) continue;
+                    int cost = count * price;
+                    takeFromNpc(seller, count);
+                    giveToBuyer(count);
+                    buyer.Copper -= cost;
+                    seller.Copper += cost;
+                    buyer.Memories.Add(MemoryKind.Purchase, seller.Name, null, Day, Feeling.Joy, MemoryWeights.Purchase);
+                    sales.Add((seller, resId, count, cost));
+                    remaining -= count;
+                }
+            }
+
+            if (buyer.Potions < CarryPotions)
+                TryBuyResource(PotionId, CarryPotions - buyer.Potions, s => Math.Max(0, s.Potions - AlchemistKeepPotions), (s, n) => s.Potions -= n, n => buyer.Potions += n);
+            if (buyer.Antidotes < 1 && buyer.Rank > Rank.F)
+                TryBuyResource(AntidoteId, 1 - buyer.Antidotes, s => Math.Max(0, s.Antidotes - 1), (s, n) => s.Antidotes -= n, n => buyer.Antidotes += n);
+            return sales;
+        }
+
+        public bool PlayerOffersPotion(Adventurer npc, string potionId = PotionId)
+        {
+            if (npc == null || npc == PlayerAdventurer || (potionId != PotionId && potionId != AntidoteId)) return false;
+            if (!(Story?.FindResource(potionId) is Resource res)) return false;
+            int price = ShopSellPrice(res);
+            if (price <= 0 || PlayerGear.CountResource(potionId) < 1 || npc.Copper < price) return false;
+            if (potionId == PotionId && npc.Potions >= CarryPotions) return false;
+            if (potionId == AntidoteId && npc.Antidotes >= 1) return false;
+            if (!PlayerGear.RemoveResourceUnits(potionId, 1)) return false;
+            if (potionId == PotionId) npc.Potions++;
+            else npc.Antidotes++;
+            npc.Copper -= price;
+            PlayerCopper += price;
+            npc.Memories.Add(MemoryKind.Purchase, PlayerAdventurer?.Name ?? Memory.BossId, null, Day, Feeling.Joy, MemoryWeights.Purchase);
+            return true;
+        }
+
+        public bool PlayerAsksPotion(Adventurer alchemist, string potionId = PotionId)
+        {
+            var me = PlayerAdventurer;
+            if (me == null || alchemist == null || alchemist == me || (potionId != PotionId && potionId != AntidoteId)) return false;
+            if (alchemist.MainJobLevel(MainJob.Alchemist) <= 0 || !(Story?.FindResource(potionId) is Resource res)) return false;
+            int price = ShopSellPrice(res);
+            if (price <= 0 || me.Copper < price || PlayerGear.RoomFor(potionId) < 1) return false;
+            if (potionId == PotionId && alchemist.Potions <= AlchemistKeepPotions) return false;
+            if (potionId == AntidoteId && alchemist.Antidotes <= 1) return false;
+            if (PlayerGear.AddResource(potionId, 1, res.Rarity) < 1) return false;
+            if (potionId == PotionId) alchemist.Potions--;
+            else alchemist.Antidotes--;
+            me.Copper -= price;
+            alchemist.Copper += price;
+            me.Memories.Add(MemoryKind.Purchase, alchemist.Name, null, Day, Feeling.Joy, MemoryWeights.Purchase);
+            return true;
         }
     }
 }

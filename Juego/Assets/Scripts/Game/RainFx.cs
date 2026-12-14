@@ -78,7 +78,7 @@ public sealed class RainFx : MonoBehaviour
         initialized = true;
 
         // Rain only needs the master volume (its sources play unscaled); the full Apply would redo resolution and quality.
-        if (!GameSettings.UnderTest) AudioListener.volume = GameSettings.Volume;
+        if (!GameSettings.UnderTest && !BatchMute.Active) AudioListener.volume = GameSettings.Volume;
         BuildParticles();
         BuildAudio();
     }

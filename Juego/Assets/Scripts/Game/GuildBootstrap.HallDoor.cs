@@ -52,7 +52,7 @@ public partial class GuildBootstrap
 
     // The last in line for E: everything else in reach goes first.
     bool HallDoorInReach() => NearHallDoor() && !building && !NearGate() && inspectedNpc == null && !(AtCounter && HasCounterRequest) && !AtCounterFacing
-        && !AtBossChair && !AtStorage && !AtShopCounter && !AtMissionBoard && !AtClassCrystal && !AtWell && !AtSummoningCircle && !AtCampfire && LookedAtNpc() == null;
+        && !AtBossChair && !AtStorage && !AtShopCounter && !AtMissionBoard && !AtClassCrystal && !AtWell && !AtSummoningCircle && !AtCampfire && !AtAlchemyFacing && LookedAtNpc() == null;
 
     void UpdateHallDoor(Keyboard keyboard)
     {

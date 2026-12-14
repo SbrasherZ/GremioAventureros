@@ -52,7 +52,7 @@ namespace AdventurersGuild.Core.Tests
             // 1) Old save with 0 counters: no refund, count becomes 1, ignores legacy ShopkeeperHired.
             const string v56None = "{\"Version\":56,\"Copper\":250,\"Built\":[0,0,0,0,0,0],\"ShopkeeperHired\":true}";
             var dNone = SaveFormat.Read(v56None);
-            Assert.AreEqual(80, SaveFormat.Version); // 80: decorative pieces taken down are kept to place again
+            Assert.AreEqual(81, SaveFormat.Version); // 81: torches carry remaining burn seconds (Fuel)
             Assert.AreEqual(SaveFormat.Version, dNone.Version);
             var gNone = SaveFormat.Restore(dNone);
             Assert.AreEqual(250, gNone.Copper);
@@ -121,7 +121,7 @@ namespace AdventurersGuild.Core.Tests
 
             Assert.IsTrue(resItems.Exists(r => r.Id == "trigo"));
             Assert.IsFalse(resItems.Exists(r => r.Crafted || Guild.IsGoods(r)));
-            CollectionAssert.AreEquivalent(new[] { ShowcaseTuning.CookBookId, ShowcaseTuning.SmithBookId, ShowcaseTuning.TannerBookId, ShowcaseTuning.TailorBookId }, bookItems.Select(r => r.Id).ToArray());
+            CollectionAssert.AreEquivalent(new[] { ShowcaseTuning.CookBookId, ShowcaseTuning.SmithBookId, ShowcaseTuning.TannerBookId, ShowcaseTuning.TailorBookId, ShowcaseTuning.AlchemistBookId }, bookItems.Select(r => r.Id).ToArray());
             CollectionAssert.AreEqual(new[] { ShowcaseTuning.CanteenId, ShowcaseTuning.TorchId, ShowcaseTuning.AxeId, ShowcaseTuning.RodId, ShowcaseTuning.BaitId }, utensilItems.Select(r => r.Id).Where(id => !Ammo.IsAmmo(id)).ToArray());
             var rod = g.Story.FindResource(ShowcaseTuning.RodId);
             var bait = g.Story.FindResource(ShowcaseTuning.BaitId);
@@ -338,16 +338,18 @@ namespace AdventurersGuild.Core.Tests
         {
             string willingName = null, unwillingName = null;
             int willingCount = 0;
+            var probeGuild = new Guild();
             for (int i = 0; i < 400; i++)
             {
                 string candidate = $"Aventurero_{i}";
-                bool wants = Guild.WantsCookBook(new Adventurer(candidate));
+                var candAdv = new Adventurer(candidate);
+                bool wants = Guild.WantsCookBook(candAdv);
                 if (wants)
                 {
                     willingCount++;
                     willingName ??= candidate;
                 }
-                else
+                else if (probeGuild.WantedBook(candAdv) == null)
                 {
                     unwillingName ??= candidate;
                 }
@@ -425,7 +427,7 @@ namespace AdventurersGuild.Core.Tests
 
             string json = SaveFormat.Write(SaveFormat.Capture(g));
             var read = SaveFormat.Read(json);
-            Assert.AreEqual(80, SaveFormat.Version); // 80: decorative pieces taken down are kept to place again
+            Assert.AreEqual(81, SaveFormat.Version); // 81: torches carry remaining burn seconds (Fuel)
             Assert.AreEqual(SaveFormat.Version, read.Version);
             var restored = SaveFormat.Restore(read);
 

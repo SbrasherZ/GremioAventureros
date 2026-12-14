@@ -48,6 +48,7 @@ public class AdventurerNpc : MonoBehaviour
     // Going to the well to fill its canteens or to a campfire to bake bread: walks like a gathering of one, not counted as one.
     public bool OnWellTrip => state == State.Gathering && gatherGroup != null && gatherGroup.Venue == GatherVenue.Well;
     public bool OnCampfireTrip => state == State.Gathering && gatherGroup != null && gatherGroup.Venue == GatherVenue.Campfire;
+    public bool OnAlchemyTrip => state == State.Gathering && gatherGroup != null && gatherGroup.Venue == GatherVenue.Alchemy;
     public enum Order { None, Mission, Party }
 
     public const float EscortDistance = 2.5f;
@@ -145,7 +146,7 @@ public class AdventurerNpc : MonoBehaviour
     float strollPause;
     Vector3? strollFaceTarget;
     bool strollBought, justStrolled, justGathered, headingToEntrance;
-    enum GatherVenue { Plaza, Park, Training, Fair, Temple, Well, Campfire }
+    enum GatherVenue { Plaza, Park, Training, Fair, Temple, Well, Campfire, Alchemy }
     sealed class GatherGroup
     {
         public Vector3 Center;
@@ -179,6 +180,7 @@ public class AdventurerNpc : MonoBehaviour
     bool gatherWalkingOut, gatherArrived;
     float cookTimer;
     int cookBaked;
+    CraftRecipe activeBrewRecipe;
     AdventurerNpc chatPartner;
     bool chatLeader;
     ChatTone chatTone;
@@ -318,6 +320,7 @@ public class AdventurerNpc : MonoBehaviour
     public void LeaveGathering(bool finishCook = true)
     {
         bool wasCampfire = gatherGroup != null && gatherGroup.Venue == GatherVenue.Campfire;
+        bool wasAlchemy = gatherGroup != null && gatherGroup.Venue == GatherVenue.Alchemy;
         if (gatherGroup != null)
         {
             gatherGroup.Members.Remove(this);
@@ -333,6 +336,15 @@ public class AdventurerNpc : MonoBehaviour
             cookTimer = 0f;
             if (finishCook && guild != null && Data != null)
                 guild.FinishNpcCooking(Data, baked);
+        }
+        if (wasAlchemy)
+        {
+            int brewed = cookBaked;
+            cookBaked = 0;
+            cookTimer = 0f;
+            activeBrewRecipe = null;
+            if (finishCook && guild != null && Data != null)
+                guild.FinishNpcAlchemy(Data, brewed);
         }
         gatherRoute.Clear();
         gatherWalkingOut = false;
@@ -1067,6 +1079,8 @@ public class AdventurerNpc : MonoBehaviour
             if (state == State.Idle && !IsViewer && !hasIdleWalk && Time.time >= nextChatCheck)
             {
                 nextChatCheck = Time.time + ChatCheckInterval;
+                if (TryStartBreadPurchase()) return;
+                if (TryStartPotionPurchase()) return;
                 if (TryStartChat()) return;
             }
             wait -= Time.deltaTime;
@@ -1080,7 +1094,9 @@ public class AdventurerNpc : MonoBehaviour
                     if (Data.Hunger < NeedsTuning.EatBelow && Data.Bread <= 0)
                         guild?.TryBuyBreadForNpc(Data);
                 }
+                if (TryStartPotionPurchase()) return;
                 if (TryStartCookTrip()) return;
+                if (TryStartAlchemistTrip()) return;
                 if (IsViewer)
                 {
                     // Waits for its viewer's next command in the hall or chatting on the square, where the stream sees it; never further.
@@ -1590,6 +1606,35 @@ public class AdventurerNpc : MonoBehaviour
         return true;
     }
 
+    // Alchemist NPC needing potions/stock buys reagents from guild stock and walks to the nearest Alchemy Table to brew.
+    bool TryStartAlchemistTrip()
+    {
+        var g = guild?.Guild;
+        if (g == null || Data == null || guild.IsPreparedForOuting(Data) || guild.GoesToBed(this)) return false;
+        if (Data.MainJobLevel(MainJob.Alchemist) <= 0) return false;
+        var recipe = g.PickNpcBrewRecipe(Data);
+        if (recipe == null && (Data.Potions < Guild.AlchemistStockPotions || Data.Antidotes < 2))
+        {
+            guild.TryBuyReagentsForNpc(Data);
+            recipe = g.PickNpcBrewRecipe(Data);
+        }
+        if (recipe == null) return false;
+        Vector3 bench = guild.NearestAlchemySpot(transform.position);
+        float zOff = ((AdventurersGuild.Core.SaveFormat.StableHash(Data.Name) & 7) - 3.5f) * 0.07f;
+        var group = new GatherGroup
+        {
+            Center = new Vector3(bench.x + 1.15f, 1f, bench.z + zOff),
+            FaceTarget = new Vector3(bench.x, 1f, bench.z),
+            Venue = GatherVenue.Alchemy,
+        };
+        cookTimer = 0f;
+        cookBaked = 0;
+        activeBrewRecipe = recipe;
+        gatherGroups.Add(group);
+        BeginGathering(group);
+        return true;
+    }
+
     bool TryStartTemple()
     {
         var g = guild?.Guild;
@@ -1789,15 +1834,21 @@ public class AdventurerNpc : MonoBehaviour
         gatherGroup = group;
         group.Members.Add(this);
         gatherStayLeft = Random.Range(stayMin, stayMax);
-        gatherWalkingOut = true;
         gatherArrived = false;
         gatherWalkTime = 0f;
         gatherRoute.Clear();
+        state = State.Gathering;
+        if (transform.position.z <= GuildHall.EntranceOutside.z)
+        {
+            InTown = true;
+            gatherWalkingOut = false;
+            target = GatherSlotFor(group, this);
+            return;
+        }
+        gatherWalkingOut = true;
         foreach (var p in GuildHall.Route(transform.position, GuildHall.EntranceOutside))
             gatherRoute.Enqueue(p);
         gatherRoute.Enqueue(GuildHall.EntranceOutside);
-
-        state = State.Gathering;
         target = gatherRoute.Dequeue();
     }
 
@@ -1821,7 +1872,7 @@ public class AdventurerNpc : MonoBehaviour
     {
         if (gatherGroup == null) { FinishGathering(); return; }
         if (guild != null && guild.GoesToBed(this)) { GoHome(); return; }
-        if (IsRainOrStorm() && gatherGroup.Venue != GatherVenue.Well && gatherGroup.Venue != GatherVenue.Campfire) { FinishGathering(); return; } // thirst and cooking do not wait
+        if (IsRainOrStorm() && gatherGroup.Venue != GatherVenue.Well && gatherGroup.Venue != GatherVenue.Campfire && gatherGroup.Venue != GatherVenue.Alchemy) { FinishGathering(); return; } // thirst and crafting do not wait
 
         if (gatherWalkingOut)
         {
@@ -1872,6 +1923,33 @@ public class AdventurerNpc : MonoBehaviour
                     guild?.ShowNpcTradeBubble(this, "¡Pan recién horneado!");
             }
             if (Data.Bread >= NeedsTuning.CookStockBread || Data.Wheat < NeedsTuning.WheatPerBread)
+                FinishGathering();
+            return;
+        }
+        if (gatherGroup.Venue == GatherVenue.Alchemy)
+        {
+            var g = guild?.Guild;
+            activeBrewRecipe ??= g?.PickNpcBrewRecipe(Data);
+            if (g == null || activeBrewRecipe == null || !Guild.NpcHasPotionInputs(Data, activeBrewRecipe))
+            {
+                FinishGathering();
+                return;
+            }
+            cookTimer += Time.deltaTime;
+            while (cookTimer >= (float)Guild.BrewSeconds && activeBrewRecipe != null && g.NpcBrewPotion(Data, activeBrewRecipe))
+            {
+                cookTimer -= (float)Guild.BrewSeconds;
+                cookBaked++;
+                var kind = activeBrewRecipe.ProductId == Guild.AntidoteId ? ConsumableKind.Antidote
+                    : activeBrewRecipe.ProductId == Guild.ManaPotionId ? ConsumableKind.ManaPotion
+                    : activeBrewRecipe.ProductId == Guild.VigorPotionId ? ConsumableKind.VigorPotion
+                    : ConsumableKind.HealthPotion;
+                ShowTradeProp(kind, 2.2f);
+                figure?.Gesture();
+                guild?.ShowNpcTradeBubble(this, "¡Poción lista!");
+                activeBrewRecipe = g.PickNpcBrewRecipe(Data);
+            }
+            if (activeBrewRecipe == null)
                 FinishGathering();
             return;
         }
@@ -1970,7 +2048,7 @@ public class AdventurerNpc : MonoBehaviour
     }
 
     // One person on its own spot, facing FaceTarget (a stall, the altar, the well, a campfire); the other venues are rings.
-    static bool HasFixedSpot(GatherVenue venue) => venue is GatherVenue.Fair or GatherVenue.Temple or GatherVenue.Well or GatherVenue.Campfire;
+    static bool HasFixedSpot(GatherVenue venue) => venue is GatherVenue.Fair or GatherVenue.Temple or GatherVenue.Well or GatherVenue.Campfire or GatherVenue.Alchemy;
 
     static Vector3 GatherSlotFor(GatherGroup group, AdventurerNpc member) =>
         HasFixedSpot(group.Venue)
@@ -2040,7 +2118,7 @@ public class AdventurerNpc : MonoBehaviour
                 {
                     for (int i = 0; i < gatherGroups.Count; i++)
                     {
-                        if (gatherGroups[i].Venue != GatherVenue.Well && gatherGroups[i].Venue != GatherVenue.Campfire && FlatDistance(p, gatherGroups[i].Center) < GatherSpotSpacing)
+                        if (gatherGroups[i].Venue != GatherVenue.Well && gatherGroups[i].Venue != GatherVenue.Campfire && gatherGroups[i].Venue != GatherVenue.Alchemy && FlatDistance(p, gatherGroups[i].Center) < GatherSpotSpacing)
                         {
                             farEnough = false;
                             break;
@@ -2097,9 +2175,10 @@ public class AdventurerNpc : MonoBehaviour
         Vector2 pt = new Vector2(p.x, p.z);
         if (DistancePointToSegment2D(pt, new Vector2(doorX, plazaNorthZ), new Vector2(0f, plazaSouthZ)) < 1.7f + GatherRingRadius + 0.1f)
             return false;
-        Vector3 well = Furniture.WellSpot(GuildHall.EntranceCenter), fire = Furniture.PlazaCampfireSpot(GuildHall.EntranceCenter);
+        Vector3 well = Furniture.WellSpot(GuildHall.EntranceCenter), fire = Furniture.PlazaCampfireSpot(GuildHall.EntranceCenter), alchemy = Furniture.PlazaAlchemySpot(GuildHall.EntranceCenter);
         if (Vector2.Distance(pt, new Vector2(well.x, well.z)) < 2.6f) return false;
         if (Vector2.Distance(pt, new Vector2(fire.x, fire.z)) < 2.2f) return false;
+        if (Vector2.Distance(pt, new Vector2(alchemy.x, alchemy.z)) < 2.2f) return false;
         if (Vector2.Distance(pt, new Vector2(-5.5f, plazaCenterZ + 2.9f)) < 2.2f) return false;
         if (Vector2.Distance(pt, new Vector2(-3.2f, plazaCenterZ - 2.4f)) < 2.2f) return false;
         if (Vector2.Distance(pt, new Vector2(5.6f, plazaCenterZ - 0.4f)) < 2.2f) return false;
@@ -2284,6 +2363,44 @@ public class AdventurerNpc : MonoBehaviour
         }
         if (bestCook == null) return false;
         StartHandTradePair(bestCook, ConsumableKind.Food);
+        return true;
+    }
+
+    bool TryStartPotionPurchase()
+    {
+        var g = guild?.Guild;
+        if (g == null || Data == null || InTown || guild.IsPreparedForOuting(Data) || guild.GoesToBed(this)) return false;
+        bool needHealth = Data.Potions < Guild.CarryPotions;
+        bool needAntidote = Data.Rank > Rank.F && Data.Antidotes < 1;
+        if (!needHealth && !needAntidote) return false;
+        var healthRes = g.Story?.FindResource(Guild.PotionId);
+        var antidoteRes = g.Story?.FindResource(Guild.AntidoteId);
+        int healthPrice = healthRes != null ? Guild.ShopSellPrice(healthRes) : int.MaxValue;
+        int antidotePrice = antidoteRes != null ? Guild.ShopSellPrice(antidoteRes) : int.MaxValue;
+        bool canAffordHealth = needHealth && Data.Copper >= healthPrice;
+        bool canAffordAntidote = needAntidote && Data.Copper >= antidotePrice;
+        if (!canAffordHealth && !canAffordAntidote) return false;
+
+        AdventurerNpc bestAlchemist = null;
+        float bestSq = float.MaxValue;
+        ConsumableKind kind = ConsumableKind.HealthPotion;
+        foreach (var other in guild.NpcsThisFrame())
+        {
+            if (other == null || other == this || !other.CanChatBase() || other.Data == null) continue;
+            if (other.Data.MainJobLevel(MainJob.Alchemist) <= 0) continue;
+            bool sellsHealth = canAffordHealth && other.Data.Potions > Guild.AlchemistKeepPotions;
+            bool sellsAntidote = canAffordAntidote && other.Data.Antidotes > 1;
+            if (!sellsHealth && !sellsAntidote) continue;
+            float sq = (other.transform.position - transform.position).sqrMagnitude;
+            if (sq < bestSq)
+            {
+                bestSq = sq;
+                bestAlchemist = other;
+                kind = sellsHealth ? ConsumableKind.HealthPotion : ConsumableKind.Antidote;
+            }
+        }
+        if (bestAlchemist == null) return false;
+        StartHandTradePair(bestAlchemist, kind);
         return true;
     }
 

@@ -111,7 +111,21 @@ public static class ResourceText
                 lines.Add($"Se usa para fabricar: armadura {DisplayText.Of(recipe.Rarity).ToLowerInvariant()} ({DisplayText.Of(recipe.Job)})");
 
         if (r != null && r.Crafted)
-            lines.Add("Se fabrica en un taller");
+        {
+            if (resourceId == Guild.PotionId)
+                lines.Add($"Restaura {(int)System.Math.Round(ConsumableTuning.MinorHealthShare * 100.0)}% de vida.");
+            else if (resourceId == Guild.AntidoteId)
+                lines.Add("Cura venenos y protege en combate y misiones.");
+            else if (resourceId == Guild.ManaPotionId)
+                lines.Add($"Restaura {(int)System.Math.Round(PotionRules.ManaShare * 100.0)}% de maná.");
+            else if (resourceId == Guild.VigorPotionId)
+                lines.Add($"Restaura {(int)PotionRules.VigorAmount} de vigor.");
+            bool isAlchemy = resourceId == Guild.PotionId || resourceId == Guild.AntidoteId
+                || resourceId == Guild.ManaPotionId || resourceId == Guild.VigorPotionId;
+            lines.Add(isAlchemy
+                ? "Se prepara en la mesa de alquimia o en Almacén → Alquimia."
+                : "Se fabrica en un taller");
+        }
 
         return lines;
     }

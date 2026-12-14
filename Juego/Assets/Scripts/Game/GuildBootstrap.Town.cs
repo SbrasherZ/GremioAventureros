@@ -51,9 +51,10 @@ public partial class GuildBootstrap
     const double TradeAskCooldownDays = 0.5; // after an accept, a reject or a timeout
     Territory territory;
     GameObject square;
-    GameObject plazaCampfire, campCampfire; // the plaza's goes with the square; the camp's with the town
+    GameObject plazaCampfire, campCampfire, plazaAlchemyTable; // the plaza's go with the square; the camp's with the town
     public GameObject PlazaCampfire => plazaCampfire; // read-only, for the PlayMode tests
     public GameObject CampCampfire => campCampfire;
+    public GameObject PlazaAlchemyTable => plazaAlchemyTable;
     readonly Dictionary<Adventurer, (GameObject tent, int pitch)> tents = new Dictionary<Adventurer, (GameObject, int)>();
     readonly Dictionary<Home, (GameObject house, HomeStage stage, bool building, int seed)> houses = new Dictionary<Home, (GameObject, HomeStage, bool, int)>();
     readonly Dictionary<Home, Adventurer> houseOwners = new Dictionary<Home, Adventurer>();
@@ -108,6 +109,11 @@ public partial class GuildBootstrap
         plazaCampfire.transform.position = Furniture.PlazaCampfireSpot(GuildHall.EntranceCenter);
         Furniture.AddSolid(plazaCampfire, Vector3.zero, Furniture.CampfireSolidMetres, Furniture.CampfireSolidMetres);
         plazaCampfire.transform.SetParent(square.transform, true);
+
+        plazaAlchemyTable = Furniture.Create(FurnitureType.AlchemyTable, 7711, style);
+        plazaAlchemyTable.transform.SetPositionAndRotation(Furniture.PlazaAlchemySpot(GuildHall.EntranceCenter), Quaternion.Euler(0f, 35f, 0f));
+        Furniture.AddCollider(plazaAlchemyTable);
+        plazaAlchemyTable.transform.SetParent(square.transform, true);
     }
 
     void UpdateTown()

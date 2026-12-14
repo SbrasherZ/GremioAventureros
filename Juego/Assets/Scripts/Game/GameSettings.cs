@@ -551,7 +551,7 @@ public static class GameSettings
             PlayerPrefs.SetFloat(VolumeKey, clamped);
             PlayerPrefs.Save();
             // Only the listener: the full Apply() resets the window and rescans the lights on every slider tick.
-            if (!UnderTest) AudioListener.volume = clamped;
+            if (!UnderTest && !BatchMute.Active) AudioListener.volume = clamped;
         }
     }
 
@@ -1153,7 +1153,7 @@ public static class GameSettings
             GraphicsApplier.EnsureBatchModeQualityLevel();
             return;
         }
-        AudioListener.volume = Volume;
+        if (!BatchMute.Active) AudioListener.volume = Volume;
         ApplyScreen(userInitiated: false);
         ApplyGraphics();
     }

@@ -627,4 +627,47 @@ public static partial class Furniture
         foreach (float x in new[] { -1f, 1f })
             k.Rod(Tinted(Linen, Weave, 0.2f, 0.05f), nail, new Vector3(x * w * 0.3f, y + h / 2 + fw * 0.7f, -0.01f), 0.004f);
     }
+
+    // ---------- Mesa de alquimia: workbench with cauldron, copper alembic, mortar and potions ----------
+    static void AlchemyTable(FurnitureKit k)
+    {
+        var s = k.S;
+        float w = 1.28f, d = 0.66f, h = 0.78f, top = 0.05f, leg = 0.07f;
+        k.Box(s.DarkWood, new Vector3(0f, h - top * 0.5f, 0f), new Vector3(w, top, d));
+        k.Box(s.Planks, new Vector3(0f, 0.22f, 0f), new Vector3(w - 0.14f, 0.03f, d - 0.14f));
+        foreach (float lx in new[] { -w * 0.44f, w * 0.44f })
+            foreach (float lz in new[] { -d * 0.40f, d * 0.40f })
+                k.Box(s.DarkWood, new Vector3(lx, (h - top) * 0.5f, lz), new Vector3(leg, h - top, leg));
+
+        // Left: iron trivet + cauldron with glowing emerald brew + copper alembic head and condenser tube.
+        var potAt = new Vector3(-0.34f, h, 0.04f);
+        k.Shape(s.Metal, k.Temp(Lathe(new[] { V(0.11f, 0f), V(0.18f, 0.08f), V(0.17f, 0.20f), V(0.12f, 0.26f), V(0.135f, 0.28f) }, 14)), potAt);
+        k.Shape(Glow(new Color(0.16f, 0.80f, 0.48f), 1.35f), k.Temp(Lathe(new[] { V(0f, 0.245f), V(0.115f, 0.245f) }, 12)), potAt);
+        var copper = Plain(new Color(0.76f, 0.44f, 0.22f), 0.82f, 0.52f);
+        var capAt = new Vector3(0.02f, h, -0.06f);
+        k.Shape(copper, k.Temp(Lathe(new[] { V(0.09f, 0f), V(0.105f, 0.07f), V(0.075f, 0.16f), V(0.03f, 0.22f), V(0.012f, 0.25f) }, 12)), capAt);
+        k.Beam(copper, capAt + new Vector3(0.02f, 0.22f, 0f), new Vector3(0.24f, h + 0.10f, -0.06f), 0.012f, 0.008f);
+
+        // Right: stone mortar & pestle + parchment + 3 corked reagent bottles (ruby, sapphire, emerald).
+        k.Shape(s.Stone, k.Temp(Lathe(new[] { V(0.06f, 0f), V(0.085f, 0.07f), V(0.075f, 0.09f), V(0.055f, 0.04f) }, 12)), new Vector3(0.42f, h, 0.12f));
+        k.Beam(s.Stone, new Vector3(0.42f, h + 0.04f, 0.12f), new Vector3(0.48f, h + 0.14f, 0.16f), 0.015f, 0.012f);
+        k.Box(s.Paper, new Vector3(0.10f, h + 0.004f, 0.16f), new Vector3(0.26f, 0.006f, 0.18f), new Vector3(0f, -9f, 0f));
+
+        Color[] flaskColors = { new Color(0.84f, 0.18f, 0.20f), new Color(0.22f, 0.46f, 0.88f), new Color(0.20f, 0.72f, 0.36f) };
+        for (int i = 0; i < flaskColors.Length; i++)
+        {
+            var fAt = new Vector3(0.24f + i * 0.12f, h, -0.15f + (i % 2) * 0.09f);
+            var glass = Plain(flaskColors[i], 0f, 0.85f);
+            k.Rod(glass, fAt, fAt + Up * 0.07f, 0.032f);
+            k.Rod(glass, fAt + Up * 0.07f, fAt + Up * 0.115f, 0.012f);
+            k.Ball(Plain(new Color(0.56f, 0.38f, 0.22f)), fAt + Up * 0.122f, new Vector3(0.024f, 0.02f, 0.024f));
+        }
+
+        // Shelf underneath: crate & glass carboy.
+        k.Box(s.Wood, new Vector3(-0.28f, 0.235f + 0.11f, 0f), new Vector3(0.32f, 0.22f, 0.28f));
+        k.Shape(Plain(new Color(0.16f, 0.56f, 0.36f), 0f, 0.85f),
+            k.Temp(Lathe(new[] { V(0.08f, 0f), V(0.11f, 0.10f), V(0.09f, 0.22f), V(0.03f, 0.29f), V(0.035f, 0.32f) }, 12)),
+            new Vector3(0.26f, 0.235f, 0.02f));
+        k.Light(potAt + Up * 0.42f, new Color(0.28f, 0.90f, 0.58f), 2.5f, 0.9f);
+    }
 }

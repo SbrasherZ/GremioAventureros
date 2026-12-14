@@ -36,9 +36,9 @@ namespace AdventurersGuild.Core
         public const int BaitCrownCost = 1, BaitPrice = 2;   // worms (lombrices), each
         public const int ResourceCrownMarkup = 25;
         public const int ResourcePriceFactor = 2;
-        public const int CookWishPercent = 25, CraftWishPercent = 15; // of the NPCs: the cook's book; each of the smith's, tanner's and tailor's
+        public const int CookWishPercent = 25, CraftWishPercent = 15; // of the NPCs: the cook's book; each of the smith's, tanner's, tailor's and alchemist's
         public const int NpcBookComfort = 2;
-        public const string CookBookId = "libro_cocinero", SmithBookId = "libro_herrero", TannerBookId = "libro_curtidor", TailorBookId = "libro_sastre";
+        public const string CookBookId = "libro_cocinero", SmithBookId = "libro_herrero", TannerBookId = "libro_curtidor", TailorBookId = "libro_sastre", AlchemistBookId = "libro_alquimista";
         public const string CanteenId = "cantimplora"; // empty
         public const string FullCanteenId = "cantimplora_llena"; // Goods "agua": never sold, listed or looted
         public const string TorchId = "antorcha"; // equippable in OffHand, throwable to floor, finite burn duration
@@ -204,10 +204,11 @@ namespace AdventurersGuild.Core
             ShowcaseTuning.SmithBookId => MainJob.Blacksmith,
             ShowcaseTuning.TannerBookId => MainJob.Tanner,
             ShowcaseTuning.TailorBookId => MainJob.Tailor,
+            ShowcaseTuning.AlchemistBookId => MainJob.Alchemist,
             _ => null,
         };
 
-        static readonly string[] CraftBooks = { ShowcaseTuning.SmithBookId, ShowcaseTuning.TannerBookId, ShowcaseTuning.TailorBookId };
+        static readonly string[] CraftBooks = { ShowcaseTuning.SmithBookId, ShowcaseTuning.TannerBookId, ShowcaseTuning.TailorBookId, ShowcaseTuning.AlchemistBookId };
 
         // The beginner book an NPC would buy: the cook's by wish; a shopkeeper's, its trade's; otherwise a crafter's by wish. Null: none.
         public string WantedBook(Adventurer a)
@@ -216,7 +217,8 @@ namespace AdventurersGuild.Core
             if (WantsCookBook(a)) return ShowcaseTuning.CookBookId;
             if (ShopOf(a) is Home shop) return Array.Find(CraftBooks, b => JobForBook(b) == JobOf(shop.Trade));
             int wish = (SaveFormat.StableHash(a.Name) % 100 - ShowcaseTuning.CookWishPercent) / ShowcaseTuning.CraftWishPercent;
-            return wish < CraftBooks.Length ? CraftBooks[wish] : null;
+            if (wish == 4) return ShowcaseTuning.AlchemistBookId; // 85..99 -> 15% alchemist wish, leaving 70..84 without a book
+            return wish < 3 ? CraftBooks[wish] : null;
         }
 
         // Reads a job book from the player's backpack to unlock that principal job at level 1.

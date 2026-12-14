@@ -11,7 +11,7 @@ public enum FurnitureType
     PlazaBench, FlowerPot, FlowerPots, Planter, StreetLamp, BannerLamp, Fountain, GuildStatue, PlantedTree, EntranceArch,
     Mailbox, BossDesk,
     VisitorChair, ContractCabinet, MapTable, RealmOrb, TrophyCase, BeastSkull, TreasureChest, Hourglass, LiquorTable, BossPortrait,
-    StoneBench, StonePlanter, SmallWell
+    StoneBench, StonePlanter, SmallWell, AlchemyTable
 }
 
 // A surface: one shared material and the metres one repeat of its texture covers.
@@ -119,7 +119,7 @@ public static partial class Furniture
         "Buzón", "Escritorio del Jefe",
         "Silla de visita", "Archivador de contratos", "Mesa de mapas", "Orbe del reino", "Vitrina de trofeos", "Cráneo de bestia",
         "Cofre del tesoro", "Reloj de arena", "Mesita de licores", "Retrato del Jefe",
-        "Banco de plaza de piedra", "Jardinera larga de piedra", "Pozo chico",
+        "Banco de plaza de piedra", "Jardinera larga de piedra", "Pozo chico", "Mesa de alquimia",
     };
 
     // Pieces that do not take floor: they can sit under or over others and need no collider.
@@ -209,6 +209,7 @@ public static partial class Furniture
             case FurnitureType.StoneBench: PlazaBench(k, stone: true); break;
             case FurnitureType.StonePlanter: Planter(k, stone: true); break;
             case FurnitureType.SmallWell: SmallWell(k); break;
+            case FurnitureType.AlchemyTable: AlchemyTable(k); break;
         }
         return k.Build(Names[(int)type]);
     }

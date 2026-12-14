@@ -68,8 +68,10 @@ public class SocialChatTests : GuildSceneFixture
             n.Data.Hunger = NeedsTuning.Full;
             n.Data.Thirst = NeedsTuning.Full;
             n.Data.Bread = NeedsTuning.CarryBread;
-            n.Data.Wheat = NeedsTuning.WheatPerBread;
+            n.Data.Wheat = 0;
+            n.Data.Potions = Guild.CarryPotions;
         }
+        Game.Guild.Board.Clear();
 
         var cook = pair[0];
         var buyer = pair[1];
@@ -97,5 +99,91 @@ public class SocialChatTests : GuildSceneFixture
         Assert.IsTrue(sawPhysicalBreadProp, "a 3D bread loaf prop should be visibly held in hand during the sale");
         Assert.GreaterOrEqual(buyer.Data.Bread, 2, "buyer received bread loaves");
         Assert.IsTrue(Log.Any(l => l.Contains("compró") && l.Contains("pan")), string.Join("\n", Log));
+    }
+
+    [UnityTest, Timeout(90000)]
+    public IEnumerator AlchemistBrewsAtAlchemyTableAndSellsPotionHandToHandWithFlaskProp()
+    {
+        Game.Save();
+        yield return BootScene();
+
+        Assert.IsNotNull(Game.PlazaAlchemyTable, "Plaza should spawn the 3D Alchemy Table station");
+
+        var npcs = Npcs();
+        var pair = npcs.Where(n => !n.IsViewer && n.Current == State.Idle && !Game.SleepTime(n)).Take(2).ToArray();
+        Assert.AreEqual(2, pair.Length);
+
+        foreach (var n in npcs)
+        {
+            n.Data.Social = NeedsTuning.Full;
+            n.Data.Hunger = NeedsTuning.Full;
+            n.Data.Thirst = NeedsTuning.Full;
+            n.Data.Bread = NeedsTuning.CarryBread;
+            n.Data.Wheat = 0;
+            n.Data.Potions = Guild.CarryPotions;
+        }
+        Game.Guild.Board.Clear();
+
+        var alchemist = pair[0];
+        var buyer = pair[1];
+        alchemist.Data.SetMainJobLevel(MainJob.Cook, 0);
+        alchemist.Data.SetMainJobLevel(MainJob.Alchemist, 1);
+        alchemist.Data.Potions = Guild.AlchemistKeepPotions + 1; // 3 potions; brews one more from pack reagents to have 2 spare
+        alchemist.Data.Pack["hierbas"] = 2;
+        alchemist.Data.Pack["gel_slime"] = 1;
+        buyer.Data.SetMainJobLevel(MainJob.Alchemist, 0);
+        buyer.Data.Copper = 2000;
+        // Keep buyer standing idle in Reception while alchemist walks out, brews at the plaza table, and returns.
+        buyer.BossTalkFace = buyer.transform.position + Vector3.forward;
+
+        Vector3 tablePos = Game.PlazaAlchemyTable.transform.position;
+        alchemist.transform.position = tablePos + new Vector3(1.5f, 0f, 0f);
+
+        bool sawBrewTrip = false, sawBrewProp = false;
+        Time.timeScale = 4f;
+        float brewDeadline = Time.realtimeSinceStartup + 25f;
+        while (Time.realtimeSinceStartup < brewDeadline)
+        {
+            sawBrewTrip |= alchemist.OnAlchemyTrip;
+            sawBrewProp |= alchemist.HasHandTradeProp;
+            if (alchemist.Data.Potions >= Guild.AlchemistKeepPotions + 2) break;
+            yield return null;
+        }
+        Assert.GreaterOrEqual(alchemist.Data.Potions, Guild.AlchemistKeepPotions + 2, "alchemist should brew a potion at the alchemy table");
+        Assert.IsTrue(sawBrewTrip, "alchemist should walk to the alchemy table (OnAlchemyTrip)");
+        Assert.IsTrue(sawBrewProp, "alchemist should display a 3D flask prop while brewing");
+
+        // Wait for alchemist to return inside the hall (Idle) before starting peer hand trade.
+        float returnDeadline = Time.realtimeSinceStartup + 20f;
+        while (Time.realtimeSinceStartup < returnDeadline && alchemist.Current != State.Idle)
+            yield return null;
+        Assert.AreEqual(State.Idle, alchemist.Current, "alchemist should return to Idle in the hall after brewing");
+
+        buyer.BossTalkFace = null;
+        buyer.Data.Social = NeedsTuning.Full;
+        buyer.Data.Hunger = NeedsTuning.Full;
+        buyer.Data.Thirst = NeedsTuning.Full;
+        buyer.Data.Potions = 0;
+        buyer.Data.Bread = NeedsTuning.CarryBread;
+        buyer.Data.Copper = 2000;
+        alchemist.Data.Social = NeedsTuning.Full;
+        alchemist.transform.position = GuildHall.ClampReceptionSpot(GuildHall.QueueCenter + new Vector3(-0.8f, 0f, -2f));
+        buyer.transform.position = GuildHall.ClampReceptionSpot(GuildHall.QueueCenter + new Vector3(0.8f, 0f, -2f));
+
+        bool sawHandTrade = false, sawFlaskProp = false;
+        float tradeDeadline = Time.realtimeSinceStartup + 20f;
+        while (Time.realtimeSinceStartup < tradeDeadline)
+        {
+            sawHandTrade |= buyer.InHandTrade || alchemist.InHandTrade;
+            sawFlaskProp |= buyer.HasHandTradeProp || alchemist.HasHandTradeProp;
+            if (buyer.Data.Potions >= Guild.CarryPotions && !buyer.InHandTrade && !alchemist.InHandTrade) break;
+            yield return null;
+        }
+        Time.timeScale = 1f;
+
+        Assert.IsTrue(sawHandTrade, "buyer and alchemist should engage in a physical face-to-face potion trade");
+        Assert.IsTrue(sawFlaskProp, "a 3D corked flask prop should be visibly held in hand during potion sale");
+        Assert.AreEqual(Guild.CarryPotions, buyer.Data.Potions, "buyer received both spare healing potions");
+        Assert.IsTrue(Log.Any(l => l.Contains("compró") && l.Contains("poción menor")), string.Join("\n", Log));
     }
 }

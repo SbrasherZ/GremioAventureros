@@ -476,5 +476,79 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(1, smith.Scrap.Count);
             Assert.AreEqual(Guild.ShopStockCap, smith.ShopStock["carbon"]);
         }
+
+        [Test]
+        public void AlchemistBookBrewingReagentBuyingShopStockAndHandTradeWork()
+        {
+            var data = RealData();
+            var g = new Guild { Story = data, Day = 1, Copper = 1000, BossCopper = 500 };
+
+            // Reading the beginner book unlocks MainJob.Alchemist and allows Boss brewing with XP gain.
+            var book = data.FindResource(ShowcaseTuning.AlchemistBookId);
+            Assert.IsNotNull(book);
+            Assert.AreEqual(MainJob.Alchemist, Guild.JobForBook(ShowcaseTuning.AlchemistBookId));
+            Assert.IsTrue(g.BuyFromShowcase(book, 1));
+            Assert.IsTrue(g.ReadJobBook(ShowcaseTuning.AlchemistBookId, out var learned));
+            Assert.AreEqual(MainJob.Alchemist, learned);
+            Assert.AreEqual(1, g.PlayerMainJobLevel(MainJob.Alchemist));
+
+            g.AddStock("hierbas", 3);
+            g.AddStock("gel_slime", 2);
+            Assert.IsTrue(g.BrewPotion(Guild.MinorPotionRecipe, fromGuildStock: true));
+            Assert.AreEqual(1, g.PlayerGear.CountResource(Guild.PotionId));
+            Assert.AreEqual(Guild.BrewExperience, g.BossMainJobExperience(MainJob.Alchemist));
+
+            // NPC Alchemist buys missing reagents from Guild Stock, brews potions, and trades hand-to-hand & in Trade.Apothecary shop.
+            var alchemist = new Adventurer("Alq") { Traits = new List<string>(), Copper = 2000 };
+            alchemist.SetMainJobLevel(MainJob.Alchemist, 1);
+            var buyer = new Adventurer("Comp") { Traits = new List<string>(), Copper = 2000, Rank = Rank.E };
+            g.Adventurers.Add(alchemist);
+            g.Adventurers.Add(buyer);
+            Assert.AreEqual(Trade.Apothecary, Guild.TradeOf(alchemist));
+
+            g.AddStock("hierbas", 4);
+            g.AddStock("gel_slime", 2);
+            Assert.IsTrue(g.TryBuyAlchemistReagents(alchemist, out var boughtRecipe, out int reagentsBought, out int spentOnReagents));
+            Assert.AreEqual(Guild.MinorPotionRecipe, boughtRecipe);
+            Assert.Greater(reagentsBought, 0);
+            Assert.Greater(spentOnReagents, 0);
+
+            int brewCount = 0;
+            while (alchemist.Potions < Guild.AlchemistKeepPotions + 2 && brewCount < 5)
+            {
+                alchemist.Pack["hierbas"] = 2;
+                alchemist.Pack["gel_slime"] = 1;
+                Assert.IsTrue(g.NpcBrewPotion(alchemist, Guild.MinorPotionRecipe));
+                brewCount++;
+            }
+            Assert.GreaterOrEqual(alchemist.Potions, Guild.AlchemistKeepPotions + 2);
+            Assert.Greater(alchemist.MainJobExperience(MainJob.Alchemist), 0);
+
+            var sales = g.TryBuyPotions(buyer, new[] { alchemist });
+            Assert.AreEqual(1, sales.Count);
+            Assert.AreEqual(Guild.PotionId, sales[0].resourceId);
+            Assert.AreEqual(Guild.CarryPotions, buyer.Potions);
+            Assert.AreEqual(Guild.AlchemistKeepPotions, alchemist.Potions);
+
+            // StockApothecaryShop moves spare brewed potions above AlchemistKeepPotions into Trade.Apothecary ShopForSale.
+            g.SetPlotUse(0, true);
+            alchemist.Copper = 100000;
+            Assert.IsTrue(g.BuyShopPlot(alchemist, 0, 1));
+            var shop = g.ShopOf(alchemist);
+            Assert.AreEqual(Trade.Apothecary, shop.Trade);
+            alchemist.Potions = Guild.AlchemistKeepPotions + 2;
+            alchemist.Pack[Guild.ManaPotionId] = 1;
+            g.StockApothecaryShop(alchemist);
+            Assert.AreEqual(Guild.AlchemistKeepPotions, alchemist.Potions);
+            Assert.AreEqual(2, shop.ShopForSale[Guild.PotionId]);
+            Assert.AreEqual(1, shop.ShopForSale[Guild.ManaPotionId]);
+
+            // Hand-to-hand player offer/ask potion works as well.
+            buyer.Potions = 0;
+            buyer.Copper = 1000;
+            Assert.IsTrue(g.PlayerOffersPotion(buyer, Guild.PotionId));
+            Assert.AreEqual(1, buyer.Potions);
+            Assert.AreEqual(0, g.PlayerGear.CountResource(Guild.PotionId));
+        }
     }
 }
