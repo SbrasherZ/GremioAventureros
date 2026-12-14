@@ -531,13 +531,7 @@ public sealed partial class ArenaBootstrap
 
         ApplyCryptLighting();
 
-        if (playerTorchLight)
-        {
-            playerTorchLight.enabled = PlayerTorchLit;
-            if (PlayerTorchLit)
-                playerTorchLight.intensity = CaveTuningGame.TorchIntensity * TorchFlicker(playerTorchPhase);
-        }
-        UpdateCompanionTorchState();
+        UpdateTorchesBurnAndGround(Time.deltaTime);
         for (int i = 0; i < cryptBrazierLights.Count; i++)
         {
             var (light, phase) = cryptBrazierLights[i];
@@ -579,6 +573,14 @@ public sealed partial class ArenaBootstrap
         }
 
         secretHoldTime = 0f;
+
+        int dropTorch = NearestDroppedTorch();
+        if (dropTorch >= 0 && !cryptNeedsReleaseE && k.eKey.wasPressedThisFrame)
+        {
+            cryptNeedsReleaseE = true;
+            PickupDroppedTorch(dropTorch);
+            return;
+        }
 
         if (CanAscendCryptStairs() && !cryptNeedsReleaseE && k.eKey.wasPressedThisFrame)
         {

@@ -250,6 +250,10 @@ public sealed partial class ArenaBootstrap
                     : "Mantén E para examinar la roca";
                 DrawInteractPrompt(w, h, s, prompt);
             }
+            else if (outingState == OutingState.RoomActive && NearestDroppedTorch() >= 0)
+            {
+                DrawInteractPrompt(w, h, s, "Pulsa E para recoger la antorcha");
+            }
             else if (outingState == OutingState.RoomActive && !IsMining && NearestMineableVeinCell() is CaveVeinCellEntry veinCell)
             {
                 string prompt = ActiveOuting.HasPickaxe
@@ -378,15 +382,19 @@ public sealed partial class ArenaBootstrap
         float topY = Mathf.Max(Mathf.Round(42f * s), topRightBottom + Mathf.Round(6f * s));
         if (Cave != null)
         {
+            float secs = PlayerTorchRemainingSeconds;
+            string torchStatus = HasActiveTorchInHand
+                ? $"Antorcha {Mathf.FloorToInt(secs / 60f)}:{Mathf.FloorToInt(secs % 60f):00} · T: {(PlayerTorchLit ? "apagar" : "encender")} · G: lanzar"
+                : "T: antorcha";
             var caveContent = new GUIContent(InCrypt
                 ? (InStandaloneCrypt
-                    ? "T: antorcha · E: subir / secreto · Ctrl: sigilo · L: otra cripta · H: controles · Esc: pausa"
-                    : "T: antorcha · E: subir / secreto · Ctrl: sigilo · H: controles · Esc: pausa")
+                    ? $"{torchStatus} · E: subir / secreto · Ctrl: sigilo · L: otra cripta · H: controles · Esc: pausa"
+                    : $"{torchStatus} · E: subir / secreto · Ctrl: sigilo · H: controles · Esc: pausa")
                 : InForestOuting
                     ? (ForestIsNight
-                        ? "T: antorcha · E: recoger / cripta / volver · Ctrl: sigilo · J: bosque · M: pradera · H: controles · Esc: pausa"
+                        ? $"{torchStatus} · E: recoger / cripta / volver · Ctrl: sigilo · J: bosque · M: pradera · H: controles · Esc: pausa"
                         : "E: recoger / cripta / volver · Ctrl: sigilo · J: bosque · M: pradera · H: controles · Esc: pausa")
-                    : "T: antorcha · E: interactuar · Ctrl: sigilo · H: controles · Esc: pausa");
+                    : $"{torchStatus} · E: interactuar · Ctrl: sigilo · H: controles · Esc: pausa");
             Vector2 cSize = UiTheme.WindowSmall.CalcSize(caveContent);
             float padH = Mathf.Round(8f * s), padV = Mathf.Round(3f * s);
             float cw = Mathf.Ceil(cSize.x) + padH * 2f, ch = Mathf.Ceil(cSize.y) + padV * 2f;

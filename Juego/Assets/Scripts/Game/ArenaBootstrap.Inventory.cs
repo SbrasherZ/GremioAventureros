@@ -9,7 +9,7 @@ using UnityEngine.InputSystem;
 public sealed partial class ArenaBootstrap
 {
     GuildBootstrap inventoryHost;
-    bool inventoryShown, inventoryInputBefore, inventoryChanged;
+    bool inventoryShown, inventoryInputBefore, inventoryChanged, inventoryHadTorchBefore;
     string inventorySkillKey;
 
     public bool InventoryOpen => inventoryHost && inventoryHost.InventoryMenuShown;
@@ -37,6 +37,7 @@ public sealed partial class ArenaBootstrap
         bool pending = inventoryChanged; // a change still waiting for the player to get up
         inventoryHost.OpenHostedInventory();
         inventoryChanged = pending; // opening refreshes the panel: nothing changed yet
+        inventoryHadTorchBefore = HasActiveTorchInHand;
         inventorySkillKey = BossSkillPicks == null ? "" : string.Join(",", BossSkillPicks);
         if (!InventoryOpen) return true;
         inventoryShown = true;
@@ -76,6 +77,8 @@ public sealed partial class ArenaBootstrap
             inventorySkillKey = skillKey;
             if (BossStats != null) Player.UpdateStats(BossStats.Copy());
             Player.EquipBoss(BossGear);
+            SyncPlayerTorchFromGear(inventoryHadTorchBefore);
+            inventoryHadTorchBefore = HasActiveTorchInHand;
         }
         Player.AttachBody(BossLook ?? new CharacterLook { Name = "Jefe" }, BossGear, BossClass);
     }

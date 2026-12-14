@@ -49,6 +49,8 @@ public partial class GuildBootstrap
         if (inventoryHost) CloseInventoryMenu();
     }
 
+    public void MarkInventoryPreviewDirty() => inventoryPreviewDirty = true;
+
     void InventoryHostChanged() => inventoryHostChanged?.Invoke();
 
     void DrawInventoryHost()

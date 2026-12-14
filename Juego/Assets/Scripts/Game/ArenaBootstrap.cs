@@ -347,6 +347,9 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         if (PracticeArena && k.cKey.wasPressedThisFrame) ToggleBuildPanel();
         if (k.hKey.wasPressedThisFrame) ControlsHelpOpen = !ControlsHelpOpen;
         if (Cave != null && k.tKey.wasPressedThisFrame) TogglePlayerTorch();
+        if (Cave != null && k.gKey.wasPressedThisFrame && (!InForestOuting || ForestIsNight)
+            && Player.Alive && Player.InputEnabled && !CarryingCargo)
+            ThrowPlayerTorch();
         if (k.escapeKey.wasPressedThisFrame && !BuildPanelOpen) Cursor.lockState = Cursor.lockState == CursorLockMode.Locked ? CursorLockMode.None : CursorLockMode.Locked;
         if (InForestOuting && ActiveOuting != null && !ActiveOuting.IsTest && ForestOutcome != null
             && (k.enterKey.wasPressedThisFrame || k.numpadEnterKey.wasPressedThisFrame))

@@ -116,20 +116,122 @@ public static partial class Furniture
         }
     }
 
-    public static GameObject BuildHandheldTorch(string name = "AntorchaMano", float scale = 1f)
+    static Mesh torchFlameMesh, torchSparkMesh;
+
+    static Mesh TorchFlameMesh()
+    {
+        if (torchFlameMesh) return torchFlameMesh;
+        var m = new Mesh { name = "TorchFlameParticle" };
+        m.vertices = new[]
+        {
+            new Vector3(0f, -0.35f, 0f),
+            new Vector3(0.32f, 0f, 0f),
+            new Vector3(0f, 0f, 0.32f),
+            new Vector3(-0.32f, 0f, 0f),
+            new Vector3(0f, 0f, -0.32f),
+            new Vector3(0f, 0.85f, 0f),
+        };
+        m.triangles = new[]
+        {
+            0, 2, 1,  0, 3, 2,  0, 4, 3,  0, 1, 4,
+            5, 1, 2,  5, 2, 3,  5, 3, 4,  5, 4, 1,
+        };
+        m.RecalculateNormals();
+        m.RecalculateBounds();
+        return torchFlameMesh = m;
+    }
+
+    static Mesh TorchSparkMesh()
+    {
+        if (torchSparkMesh) return torchSparkMesh;
+        var m = new Mesh { name = "TorchSparkParticle" };
+        const float H = 0.5f;
+        m.vertices = new[]
+        {
+            new Vector3(-H, -H, -H), new Vector3(H, -H, -H), new Vector3(H, H, -H), new Vector3(-H, H, -H),
+            new Vector3(-H, -H, H),  new Vector3(H, -H, H),  new Vector3(H, H, H),  new Vector3(-H, H, H),
+        };
+        m.triangles = new[]
+        {
+            0, 2, 1, 0, 3, 2,  1, 6, 5, 1, 2, 6,
+            5, 7, 4, 5, 6, 7,  4, 3, 0, 4, 7, 3,
+            3, 6, 2, 3, 7, 6,  4, 1, 5, 4, 0, 1,
+        };
+        m.RecalculateNormals();
+        m.RecalculateBounds();
+        return torchSparkMesh = m;
+    }
+
+    static ParticleSystem AddTorchParticleLayer(Transform parent, string name, Mesh mesh, Color color, float glow,
+        float rate, float minLife, float maxLife, float minSpeed, float maxSpeed, float minSize, float maxSize,
+        float gravity, float radius, float noiseStrength)
+    {
+        var go = new GameObject(name);
+        go.SetActive(false);
+        go.transform.SetParent(parent, false);
+        var ps = go.AddComponent<ParticleSystem>();
+        var main = ps.main;
+        main.loop = true;
+        main.playOnAwake = true;
+        main.startLifetime = new ParticleSystem.MinMaxCurve(minLife, maxLife);
+        main.startSpeed = new ParticleSystem.MinMaxCurve(minSpeed, maxSpeed);
+        main.startSize = new ParticleSystem.MinMaxCurve(minSize, maxSize);
+        main.gravityModifier = gravity;
+        main.maxParticles = 48;
+        main.simulationSpace = ParticleSystemSimulationSpace.World;
+        main.scalingMode = ParticleSystemScalingMode.Hierarchy;
+        var emission = ps.emission;
+        emission.rateOverTime = rate;
+        var shape = ps.shape;
+        shape.enabled = true;
+        shape.shapeType = ParticleSystemShapeType.Sphere;
+        shape.radius = radius;
+        var size = ps.sizeOverLifetime;
+        size.enabled = true;
+        size.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(
+            new Keyframe(0f, 0.65f), new Keyframe(0.22f, 1f), new Keyframe(1f, 0f)));
+        var noise = ps.noise;
+        noise.enabled = true;
+        noise.strength = noiseStrength;
+        noise.frequency = 2.4f;
+        var r = go.GetComponent<ParticleSystemRenderer>();
+        r.renderMode = ParticleSystemRenderMode.Mesh;
+        r.mesh = mesh;
+        r.sharedMaterial = MaterialFor(color, 0f, color * glow, false);
+        r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        r.receiveShadows = false;
+        go.SetActive(true);
+        return ps;
+    }
+
+    public static GameObject BuildHandheldTorch(string name = "AntorchaMano", float scale = 1f, bool lit = true)
     {
         var k = new FurnitureKit(0, null);
         var gripWood = Plain(new Color(0.28f, 0.17f, 0.09f), 0f, 0.25f);
         var ironBand = Plain(new Color(0.24f, 0.24f, 0.27f), 0.75f, 0.45f);
         var charHead = Plain(new Color(0.11f, 0.09f, 0.08f), 0f, 0.10f);
         k.Rod(gripWood, new Vector3(0, -0.09f * scale, 0), new Vector3(0, 0.24f * scale, 0), 0.015f * scale);
+        k.Ball(ironBand, new Vector3(0, -0.095f * scale, 0), new Vector3(0.038f, 0.022f, 0.038f) * scale);
         k.Rod(ironBand, new Vector3(0, 0.185f * scale, 0), new Vector3(0, 0.245f * scale, 0), 0.021f * scale);
         k.Shape(ironBand, k.Temp(Lathe(new[] { V(0.02f * scale, 0.23f * scale), V(0.036f * scale, 0.275f * scale) }, 8)), Vector3.zero);
         k.Ball(charHead, new Vector3(0, 0.265f * scale, 0), new Vector3(0.048f, 0.062f, 0.048f) * scale);
-        k.Ball(Glow(new Color(0.85f, 0.22f, 0.05f), 1.6f), new Vector3(0, 0.285f * scale, 0), new Vector3(0.044f, 0.044f, 0.044f) * scale);
-        Flame(k, new Vector3(0, 0.315f * scale, 0), 0.036f * scale);
-        Flame(k, new Vector3(0.008f * scale, 0.335f * scale, -0.006f * scale), 0.022f * scale);
-        return k.Build(name);
+        if (lit)
+        {
+            k.Ball(Glow(new Color(0.85f, 0.22f, 0.05f), 1.6f), new Vector3(0, 0.285f * scale, 0), new Vector3(0.044f, 0.044f, 0.044f) * scale);
+            Flame(k, new Vector3(0, 0.308f * scale, 0), 0.028f * scale);
+        }
+        var root = k.Build(name);
+        if (lit)
+        {
+            var fireFx = new GameObject("EfectoFuego");
+            fireFx.transform.SetParent(root.transform, false);
+            fireFx.transform.localPosition = new Vector3(0f, 0.295f * scale, 0f);
+            AddTorchParticleLayer(fireFx.transform, "Llamas", TorchFlameMesh(), FlameOuter, 2.0f,
+                24f, 0.24f, 0.44f, 0.14f * scale, 0.30f * scale, 0.045f * scale, 0.075f * scale, -0.35f, 0.020f * scale, 0.14f * scale);
+            AddTorchParticleLayer(fireFx.transform, "Chispas", TorchSparkMesh(), FlameInner, 2.5f,
+                10f, 0.42f, 0.80f, 0.22f * scale, 0.48f * scale, 0.009f * scale, 0.017f * scale, -0.45f, 0.024f * scale, 0.24f * scale);
+        }
+        return root;
     }
 
     static void Candle(FurnitureKit k, Vector3 at, float height)

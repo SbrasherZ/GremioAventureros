@@ -37,10 +37,20 @@ public static class ResourceText
         return $"Vale unos {Currency.Format(guild.PriceToday(r))} c/u hoy";
     }
 
-    public static List<string> PurposeLines(Guild guild, GearItem item) =>
-        item != null && item.Kind == GearKind.Resource
-            ? PurposeLines(guild, item.ResourceId)
-            : new List<string>();
+    public static List<string> PurposeLines(Guild guild, GearItem item)
+    {
+        if (item == null || item.Kind != GearKind.Resource) return new List<string>();
+        var lines = PurposeLines(guild, item.ResourceId);
+        if (item.IsTorch)
+        {
+            float secs = item.Fuel > 0f ? item.Fuel : ShowcaseTuning.TorchBurnSeconds;
+            int total = System.Math.Max(0, (int)System.Math.Floor(secs));
+            int min = total / 60;
+            int rem = total % 60;
+            lines.Add($"Duración restante: {min}:{rem:00} min.");
+        }
+        return lines;
+    }
 
     public static List<string> PurposeLines(Guild guild, string resourceId)
     {
@@ -54,6 +64,8 @@ public static class ResourceText
                 lines.Add($"Para desbloquear la profesión de {DisplayText.Of(job)}; doble clic para leerlo.");
             else if (resourceId == ShowcaseTuning.CanteenId)
                 lines.Add("Para llevar agua; se llena en el pozo de la plaza.");
+            else if (resourceId == ShowcaseTuning.TorchId)
+                lines.Add("Ilumina cuevas y noches al equiparla en la mano secundaria (T: encender/apagar, G: lanzar al suelo). Clic derecho o doble clic para equipar.");
             else if (resourceId == ShowcaseTuning.AxeId)
                 lines.Add("Para talar árboles en los encargos; hay que llevarla en la mochila.");
             else if (resourceId == ShowcaseTuning.RodId)

@@ -27,6 +27,9 @@ namespace AdventurersGuild.Core
         public const int CanteenCrownCost = 20;
         public const int CanteenPrice = 40;
         public const int CanteenCarry = 3;
+        public const int TorchCrownCost = 6;
+        public const int TorchPrice = 12;
+        public const float TorchBurnSeconds = 240f;
         public const int AxeCrownCost = 30;
         public const int AxePrice = 60;
         public const int RodCrownCost = 25, RodPrice = 50;   // fishing rod (cana_pescar)
@@ -38,6 +41,7 @@ namespace AdventurersGuild.Core
         public const string CookBookId = "libro_cocinero", SmithBookId = "libro_herrero", TannerBookId = "libro_curtidor", TailorBookId = "libro_sastre";
         public const string CanteenId = "cantimplora"; // empty
         public const string FullCanteenId = "cantimplora_llena"; // Goods "agua": never sold, listed or looted
+        public const string TorchId = "antorcha"; // equippable in OffHand, throwable to floor, finite burn duration
         public const string AxeId = "hacha_lenador"; // woodcutter's axe: felling a tree needs one in the backpack
         public const string RodId = "cana_pescar", BaitId = "lombrices"; // fishing on an outing needs both in the backpack
         public const string GoodsBook = "libro";
@@ -135,6 +139,7 @@ namespace AdventurersGuild.Core
             if (Ammo.IsAmmo(r.Id)) return Math.Max(1, r.Price / AmmoTuning.CrownCostDivisor);
             if (IsUtensil(r)) return r.Id switch
             {
+                ShowcaseTuning.TorchId => ShowcaseTuning.TorchCrownCost,
                 ShowcaseTuning.AxeId => ShowcaseTuning.AxeCrownCost,
                 ShowcaseTuning.RodId => ShowcaseTuning.RodCrownCost,
                 ShowcaseTuning.BaitId => ShowcaseTuning.BaitCrownCost,
@@ -151,6 +156,7 @@ namespace AdventurersGuild.Core
             int basePrice = IsBook(r) ? ShowcaseTuning.BookPrice
                 : IsUtensil(r) ? r.Id switch
                 {
+                    ShowcaseTuning.TorchId => ShowcaseTuning.TorchPrice,
                     ShowcaseTuning.AxeId => ShowcaseTuning.AxePrice,
                     ShowcaseTuning.RodId => ShowcaseTuning.RodPrice,
                     ShowcaseTuning.BaitId => ShowcaseTuning.BaitPrice,

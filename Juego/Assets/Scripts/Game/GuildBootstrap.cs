@@ -258,7 +258,11 @@ public partial class GuildBootstrap : MonoBehaviour
         narrator = new Narrator(narrative);
         guild = SaveFormat.Load(Repository, Debug.LogWarning, out var save, narrative);
         loadedFromSave = guild != null;
-        if (guild == null) guild = new Guild { Copper = Guild.StartingCopper, BossCopper = Guild.StartingBossCopper, Seed = rng.Next() };
+        if (guild == null)
+        {
+            guild = new Guild { Copper = Guild.StartingCopper, BossCopper = Guild.StartingBossCopper, Seed = rng.Next() };
+            guild.PlayerGear.AddResource(ShowcaseTuning.TorchId, 1);
+        }
         else
         {
             Log("Partida cargada");

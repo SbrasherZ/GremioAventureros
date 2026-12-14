@@ -173,7 +173,8 @@ public partial class GuildBootstrap
         {
             inventoryPreviewFigure = BuildBossCombatFigure(root, look, gear, inventoryHideHelmet, guild.PlayerClass);
             inventoryPreviewFigure.ShowBossHands(inventoryBuiltBareHands ? null : guild.PlayerGear?.MainHand?.Weapon,
-                inventoryBuiltBareHands ? null : guild.PlayerGear?.OffHand?.Weapon);
+                inventoryBuiltBareHands ? null : guild.PlayerGear?.OffHand?.Weapon,
+                !inventoryBuiltBareHands && guild.PlayerGear?.OffHand is { IsTorch: true, Fuel: > 0f });
         }
 
         inventoryPreviewFigure.transform.localRotation = Quaternion.Euler(0f, inventoryYaw, 0f);

@@ -814,6 +814,11 @@ public class OutingCaveTests
         var playerTorchProp = Player.Rig.transform.Find("AntorchaJugadorProp")?.gameObject;
         Assert.IsNotNull(playerTorchProp, "physical player handheld torch mesh exists");
         Assert.IsTrue(playerTorchProp.activeInHierarchy, "physical player torch is visible while lit");
+        var fireFx = playerTorchProp.transform.Find("EfectoFuego");
+        Assert.IsNotNull(fireFx, "lit torch carries fire effect root");
+        var fireSystems = fireFx.GetComponentsInChildren<ParticleSystem>(true);
+        Assert.GreaterOrEqual(fireSystems.Length, 2, "lit torch has flame and spark particle systems");
+        Assert.IsTrue(fireSystems.All(ps => ps.isPlaying), "fire particle systems play while torch is lit");
         Assert.IsTrue(Arena.Party[0].GetComponentsInChildren<Transform>(true).Any(t => t.name == "AntorchaAliadoProp"), "companion carries physical handheld torch");
 
         yield return Press(Key.T);
@@ -839,6 +844,54 @@ public class OutingCaveTests
         yield return null;
         Assert.IsTrue(RenderSettings.fog);
         Assert.AreEqual(CaveTuningGame.CaveDarkAmbient, RenderSettings.ambientLight);
+    }
+
+    [UnityTest]
+    public IEnumerator TorchBurnsDownCanBeThrownToLightFloorAndPickedBackUp()
+    {
+        ArenaBootstrap.CaveFullyLitForTest = false;
+        yield return BootWithOuting(SampleOuting(11));
+
+        yield return null;
+        float initialFuel = Arena.PlayerTorchRemainingSeconds;
+        Assert.Greater(initialFuel, 60f);
+        Assert.IsTrue(Arena.PlayerTorchLit);
+
+        // Advance several frames so the active handheld torch visibly consumes fuel.
+        Time.timeScale = 5f;
+        for (int i = 0; i < 20; i++) yield return null;
+        Time.timeScale = 1f;
+        float afterBurn = Arena.PlayerTorchRemainingSeconds;
+        Assert.Less(afterBurn, initialFuel, "lit handheld torch consumes burn time");
+
+        // G throws the torch onto the floor while keeping the ground illuminated.
+        yield return Press(Key.G);
+        yield return null;
+        Assert.IsFalse(Arena.PlayerTorchLit, "player hand is empty after throwing torch");
+        Assert.IsFalse(Player.Rig.TorchHeld);
+        Assert.AreEqual(1, Arena.DroppedTorchesForTest.Count);
+        var dropped = Arena.DroppedTorchesForTest[0];
+        Assert.IsTrue(dropped.Light != null && dropped.Light.enabled, "dropped torch stays lit");
+        Assert.IsNotNull(dropped.Root.transform.Find("EfectoFuego"), "dropped torch carries fire effect");
+
+        Time.timeScale = 5f;
+        float waitEnd = Time.realtimeSinceStartup + 1.5f;
+        while (!dropped.Settled && Time.realtimeSinceStartup < waitEnd) yield return null;
+        Time.timeScale = 1f;
+        Assert.IsTrue(dropped.Settled, "thrown torch settles on the floor");
+        Assert.IsTrue(Arena.IsLitByTorchOrCampfire(dropped.Root.transform.position), "dropped torch illuminates nearby targets");
+
+        // Move within reach and press E to pick it back up with preserved remaining fuel.
+        Vector3 p = dropped.Root.transform.position;
+        Player.transform.position = new Vector3(p.x, Player.transform.position.y, p.z);
+        Physics.SyncTransforms();
+        yield return null;
+        Assert.GreaterOrEqual(Arena.NearestDroppedTorch(), 0);
+        yield return Press(Key.E);
+        yield return null;
+        Assert.AreEqual(0, Arena.DroppedTorchesForTest.Count, "picked up torch removed from floor");
+        Assert.IsTrue(Arena.PlayerTorchLit, "picked up torch lights in off-hand again");
+        Assert.Less(Arena.PlayerTorchRemainingSeconds, afterBurn, "remaining fuel kept decreasing on the floor");
     }
 
     [UnityTest]

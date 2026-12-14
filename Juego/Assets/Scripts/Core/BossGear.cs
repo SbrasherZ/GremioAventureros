@@ -60,6 +60,9 @@ namespace AdventurersGuild.Core
         public int Style { get; }
         public string ResourceId { get; } // Kind Resource: the narrative resource id
         public int Count { get; }         // Kind Resource: units in this stack (1 for everything else)
+        public float Fuel { get; set; }   // Torches: remaining burn seconds (0..ShowcaseTuning.TorchBurnSeconds); 0 otherwise
+        public bool IsTorch => Kind == GearKind.Resource && ResourceId == ShowcaseTuning.TorchId;
+        public bool HasPartialTorchFuel => IsTorch && Fuel > 0f && Fuel < ShowcaseTuning.TorchBurnSeconds - 0.05f;
         // Slot Stockings: Style is the StockingCatalog type; the crafter's colours as packed 0xRRGGBBAA (knit, stripes, band, bow;
         // band alpha 0 = the knit colour, bow alpha 0 = no bow). Zero for everything else.
         public uint Tint { get; }
@@ -97,7 +100,7 @@ namespace AdventurersGuild.Core
 
         GearItem(GearKind kind, Weapon weapon, GearSlot slot, Armour weight, Rarity rarity, int seed, int style, string resourceId = null, int count = 1,
             uint tint = 0, uint tint2 = 0, uint bandTint = 0, uint bowTint = 0,
-            uint cuffTint = 0, uint trimTint = 0, uint metalTint = 0, uint leatherTint = 0, string maker = null)
+            uint cuffTint = 0, uint trimTint = 0, uint metalTint = 0, uint leatherTint = 0, string maker = null, float? fuel = null)
         {
             Kind = kind;
             Weapon = weapon;
@@ -109,6 +112,7 @@ namespace AdventurersGuild.Core
             Style = style;
             ResourceId = resourceId;
             Count = count;
+            Fuel = fuel ?? (kind == GearKind.Resource && resourceId == ShowcaseTuning.TorchId ? ShowcaseTuning.TorchBurnSeconds : 0f);
             Tint = tint;
             Tint2 = tint2;
             BandTint = bandTint;
@@ -143,6 +147,11 @@ namespace AdventurersGuild.Core
             if (count < 1 || count > GearTuning.StackMax) throw new ArgumentOutOfRangeException(nameof(count));
             return new GearItem(GearKind.Resource, null, default, default, rarity, 0, 0, resourceId, count);
         }
+
+        // Single torch with explicit remaining burn duration in seconds.
+        public static GearItem OfTorch(float fuel = ShowcaseTuning.TorchBurnSeconds) =>
+            new GearItem(GearKind.Resource, null, default, default, Rarity.Common, 0, 0, ShowcaseTuning.TorchId, 1,
+                fuel: Math.Clamp(fuel, 0f, ShowcaseTuning.TorchBurnSeconds));
 
         public static GearItem OfGarment(GearSlot slot, int style, int seed)
         {
@@ -294,7 +303,7 @@ namespace AdventurersGuild.Core
             for (int i = 0; i < Backpack.Length && left > 0; i++)
             {
                 var cell = Backpack[i];
-                if (cell == null || cell.Kind != GearKind.Resource || cell.ResourceId != resourceId || cell.Count >= GearTuning.StackMax) continue;
+                if (cell == null || cell.Kind != GearKind.Resource || cell.ResourceId != resourceId || cell.Count >= GearTuning.StackMax || cell.HasPartialTorchFuel) continue;
                 int add = Math.Min(left, GearTuning.StackMax - cell.Count);
                 Backpack[i] = GearItem.OfResource(resourceId, cell.Count + add, cell.Rarity);
                 left -= add;
@@ -394,10 +403,53 @@ namespace AdventurersGuild.Core
             return new SmeltOutcome(oreId, ingotId, oreUsed, ingots, available - oreUsed);
         }
 
+        public bool CanHoldTorchInOffHand => MainHand?.Weapon == null || MainHand.Weapon.Hands != Handedness.TwoHanded;
+        public float OffHandTorchFuel => OffHand != null && OffHand.IsTorch ? OffHand.Fuel : 0f;
+
+        public bool EquipTorchFromBackpack()
+        {
+            if (OffHand != null || !CanHoldTorchInOffHand) return false;
+            int best = -1;
+            float bestFuel = float.PositiveInfinity;
+            for (int i = 0; i < Backpack.Length; i++)
+            {
+                var cell = Backpack[i];
+                if (cell == null || !cell.IsTorch) continue;
+                if (cell.Fuel <= 0f) { Backpack[i] = null; continue; }
+                if (cell.Fuel < bestFuel) { best = i; bestFuel = cell.Fuel; }
+            }
+            return best >= 0 && Equip(best, offHand: true);
+        }
+
+        public float ConsumeOffHandTorch()
+        {
+            if (OffHand == null || !OffHand.IsTorch) return 0f;
+            float fuel = OffHand.Fuel > 0f ? OffHand.Fuel : 0f;
+            OffHand = null;
+            return fuel;
+        }
+
+        public bool EquipTorchDirect(float fuel)
+        {
+            if (OffHand != null || !CanHoldTorchInOffHand || fuel <= 0f) return false;
+            OffHand = GearItem.OfTorch(fuel);
+            return true;
+        }
+
+        public bool DrainOffHandTorch(float seconds)
+        {
+            if (OffHand == null || !OffHand.IsTorch || seconds <= 0f) return false;
+            OffHand.Fuel = Math.Max(0f, OffHand.Fuel - seconds);
+            if (OffHand.Fuel > 0f) return false;
+            OffHand = null;
+            return true;
+        }
+
         public bool TryAddToBackpack(GearItem item)
         {
             if (item == null) return false;
-            if (item.Kind == GearKind.Resource)
+            if (item.IsTorch && item.Fuel <= 0f) return false;
+            if (item.Kind == GearKind.Resource && !item.HasPartialTorchFuel)
                 return RoomFor(item.ResourceId) >= item.Count && AddResource(item.ResourceId, item.Count, item.Rarity) == item.Count;
             for (int i = 0; i < Backpack.Length; i++)
             {
@@ -443,6 +495,35 @@ namespace AdventurersGuild.Core
                     if (prev != null) TryAddToBackpack(prev);
                     return true;
                 }
+                case GearKind.Resource when item.IsTorch:
+                {
+                    if (item.Fuel <= 0f)
+                    {
+                        Backpack[backpackIndex] = null;
+                        return false;
+                    }
+                    GearItem newMain = MainHand;
+                    GearItem displaced1 = OffHand;
+                    GearItem displaced2 = null;
+                    if (newMain != null && newMain.Weapon != null && newMain.Weapon.Hands == Handedness.TwoHanded)
+                    {
+                        displaced2 = newMain;
+                        newMain = null;
+                    }
+                    int freed = item.Count <= 1 ? 1 : 0;
+                    int needed = (displaced1 != null ? 1 : 0) + (displaced2 != null ? 1 : 0);
+                    if (needed > FreeCells + freed) return false;
+
+                    float fuel = item.Fuel;
+                    Backpack[backpackIndex] = item.Count > 1
+                        ? GearItem.OfResource(item.ResourceId, item.Count - 1, item.Rarity)
+                        : null;
+                    MainHand = newMain;
+                    OffHand = GearItem.OfTorch(fuel);
+                    if (displaced1 != null) TryAddToBackpack(displaced1);
+                    if (displaced2 != null) TryAddToBackpack(displaced2);
+                    return true;
+                }
                 case GearKind.Weapon:
                 {
                     if (item.Weapon == null) return false;
@@ -456,7 +537,7 @@ namespace AdventurersGuild.Core
                         displaced1 = MainHand;
                         newMain = item;
                         newOff = OffHand;
-                        if (newOff != null && !Adventurer.CanHold(newMain.Weapon, newOff.Weapon))
+                        if (newOff != null && !CanHoldHands(newMain.Weapon, newOff))
                         {
                             displaced2 = newOff;
                             newOff = null;
@@ -467,14 +548,14 @@ namespace AdventurersGuild.Core
                         displaced1 = OffHand;
                         newMain = MainHand;
                         newOff = item;
-                        if (newMain != null && !Adventurer.CanHold(newMain.Weapon, newOff.Weapon))
+                        if (newMain != null && !CanHoldHands(newMain.Weapon, newOff))
                         {
                             displaced2 = newMain;
                             newMain = null;
                         }
                     }
 
-                    if (!Adventurer.CanHold(newMain?.Weapon, newOff?.Weapon)) return false;
+                    if (!CanHoldHands(newMain?.Weapon, newOff)) return false;
 
                     int needed = (displaced1 != null ? 1 : 0) + (displaced2 != null ? 1 : 0);
                     if (needed > FreeCells + 1) return false;
@@ -489,6 +570,12 @@ namespace AdventurersGuild.Core
                 default:
                     return false;
             }
+        }
+
+        static bool CanHoldHands(Weapon main, GearItem off)
+        {
+            if (off != null && off.IsTorch) return main == null || main.Hands != Handedness.TwoHanded;
+            return Adventurer.CanHold(main, off?.Weapon);
         }
 
         public bool Unequip(GearSlot slot, bool civil = false)
@@ -506,7 +593,14 @@ namespace AdventurersGuild.Core
         public bool UnequipHand(bool off = false)
         {
             var item = off ? OffHand : MainHand;
-            if (item == null || !TryAddToBackpack(item)) return false;
+            if (item == null) return false;
+            if (item.IsTorch && item.Fuel <= 0f)
+            {
+                if (off) OffHand = null;
+                else MainHand = null;
+                return true;
+            }
+            if (!TryAddToBackpack(item)) return false;
             if (off) OffHand = null;
             else MainHand = null;
             return true;

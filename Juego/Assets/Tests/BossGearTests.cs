@@ -460,5 +460,67 @@ namespace AdventurersGuild.Core.Tests
             gear.Equip(0);
             Assert.AreEqual(Armour.Plate, gear.ToLoadout().Armour, "one of each weight: the heaviest wins the tie");
         }
+
+        [Test]
+        public void TorchEquipsInOffHandRespectsTwoHandedDisplacesShieldDrainsAndSavesFuel()
+        {
+            var gear = BossGear.Starter();
+            gear.AddResource(ShowcaseTuning.TorchId, 2);
+            Assert.IsTrue(gear.Equip(0), "equipping a stacked torch takes 1 into OffHand");
+            Assert.IsNotNull(gear.OffHand);
+            Assert.IsTrue(gear.OffHand.IsTorch);
+            Assert.AreEqual(ShowcaseTuning.TorchBurnSeconds, gear.OffHand.Fuel, 1e-4f);
+            Assert.AreEqual(1, gear.CountResource(ShowcaseTuning.TorchId));
+
+            // Equipping a TwoHanded weapon displaces the torch back into the backpack (preserving its fuel).
+            Assert.IsFalse(gear.DrainOffHandTorch(50f));
+            float partialFuel = gear.OffHand.Fuel;
+            Assert.AreEqual(ShowcaseTuning.TorchBurnSeconds - 50f, partialFuel, 1e-4f);
+
+            var bow = GearItem.OfWeapon(WeaponGenerator.Generate(WeaponFamily.Bow, 5, null, Rarity.Common));
+            Assert.IsTrue(gear.TryAddToBackpack(bow));
+            int bowIdx = Array.IndexOf(gear.Backpack, bow);
+            Assert.IsTrue(gear.Equip(bowIdx));
+            Assert.IsNull(gear.OffHand, "two-handed bow leaves OffHand empty");
+            var returnedTorch = gear.Backpack.FirstOrDefault(i => i != null && i.HasPartialTorchFuel);
+            Assert.IsNotNull(returnedTorch, "partially burned torch keeps its remaining fuel in a separate cell");
+            Assert.AreEqual(partialFuel, returnedTorch.Fuel, 1e-4f);
+
+            // Roundtrip through SaveFormat preserves partial torch fuel in OffHand and Backpack.
+            var g = new Guild();
+            g.PlayerGear.CopyFrom(gear);
+            g.PlayerGear.Equip(Array.IndexOf(g.PlayerGear.Backpack, returnedTorch));
+            var restored = SaveFormat.Restore(SaveFormat.Read(SaveFormat.Write(SaveFormat.Capture(g))));
+            Assert.IsTrue(restored.PlayerGear.OffHand != null && restored.PlayerGear.OffHand.IsTorch);
+            Assert.AreEqual(partialFuel, restored.PlayerGear.OffHand.Fuel, 1e-3f);
+            Assert.IsTrue(restored.PlayerGear.DrainOffHandTorch(partialFuel));
+            Assert.IsNull(restored.PlayerGear.OffHand, "burning all remaining fuel removes the exhausted torch");
+        }
+
+        [Test]
+        public void ExhaustedTorchCannotEnterOrRemainInInventory()
+        {
+            var zeroTorch = GearItem.OfTorch(0f);
+            Assert.AreEqual(0f, zeroTorch.Fuel, 1e-5f);
+
+            var gear = new BossGear();
+            Assert.IsFalse(gear.TryAddToBackpack(zeroTorch), "zero-fuel torch cannot enter backpack");
+            Assert.IsFalse(gear.EquipTorchDirect(0f), "zero-fuel torch cannot equip directly");
+
+            // Draining an equipped torch to 0 clears OffHand without returning a corpse item to the backpack.
+            gear.AddResource(ShowcaseTuning.TorchId, 1);
+            Assert.IsTrue(gear.EquipTorchFromBackpack());
+            Assert.AreEqual(0, gear.CountResource(ShowcaseTuning.TorchId));
+            Assert.IsTrue(gear.DrainOffHandTorch(ShowcaseTuning.TorchBurnSeconds));
+            Assert.IsNull(gear.OffHand);
+            Assert.AreEqual(0, gear.CountResource(ShowcaseTuning.TorchId));
+
+            // Unequipping a zero-fuel torch removes it instead of putting it into the backpack.
+            Assert.IsTrue(gear.EquipTorchDirect(1f));
+            gear.OffHand.Fuel = 0f;
+            Assert.IsTrue(gear.UnequipHand(off: true));
+            Assert.IsNull(gear.OffHand);
+            Assert.AreEqual(0, gear.CountResource(ShowcaseTuning.TorchId));
+        }
     }
 }

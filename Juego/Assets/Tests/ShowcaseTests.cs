@@ -122,7 +122,7 @@ namespace AdventurersGuild.Core.Tests
             Assert.IsTrue(resItems.Exists(r => r.Id == "trigo"));
             Assert.IsFalse(resItems.Exists(r => r.Crafted || Guild.IsGoods(r)));
             CollectionAssert.AreEquivalent(new[] { ShowcaseTuning.CookBookId, ShowcaseTuning.SmithBookId, ShowcaseTuning.TannerBookId, ShowcaseTuning.TailorBookId }, bookItems.Select(r => r.Id).ToArray());
-            CollectionAssert.AreEqual(new[] { ShowcaseTuning.CanteenId, ShowcaseTuning.AxeId, ShowcaseTuning.RodId, ShowcaseTuning.BaitId }, utensilItems.Select(r => r.Id).Where(id => !Ammo.IsAmmo(id)).ToArray());
+            CollectionAssert.AreEqual(new[] { ShowcaseTuning.CanteenId, ShowcaseTuning.TorchId, ShowcaseTuning.AxeId, ShowcaseTuning.RodId, ShowcaseTuning.BaitId }, utensilItems.Select(r => r.Id).Where(id => !Ammo.IsAmmo(id)).ToArray());
             var rod = g.Story.FindResource(ShowcaseTuning.RodId);
             var bait = g.Story.FindResource(ShowcaseTuning.BaitId);
             Assert.AreEqual((Rarity.Common, Rarity.Common), (rod.Rarity, bait.Rarity), "fishing gear is tagged with its rarity");

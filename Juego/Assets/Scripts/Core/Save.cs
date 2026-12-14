@@ -147,6 +147,7 @@ namespace AdventurersGuild.Core
         // Version 48, gloves (Slot Gloves; Style is the GloveCatalog type): Tint, Tint2 and BandTint above plus these four; 0 when missing.
         public uint CuffTint, TrimTint, MetalTint, LeatherTint;
         public string Maker; // Version 69, armour: who made it; null when found, the Crown's or older
+        public float Fuel;   // Version 81, torch: remaining burn seconds (<= 0 defaults to TorchBurnSeconds)
     }
 
     public class GearData
@@ -589,7 +590,8 @@ namespace AdventurersGuild.Core
         //     Legs armour piece goes to the player's backpack (else the armour store) or, for an adventurer, to the merchant.
         // 80: a decorative piece taken down is kept (SaveData.StoredPieces) to be placed again for free, instead of refunding
         //     copper (decision 2026-12-08); older saves: nothing kept.
-        public const int Version = 80;
+        // 81: torches carry remaining burn seconds (GearItemData.Fuel); older saves load torches with full TorchBurnSeconds.
+        public const int Version = 81;
         const int OldDisplayCaseMaxLevel = 3;
         // A save from before happiness: each grudge already cost what a snub costs now. Never below 1, so nobody leaves on load.
         public static int OldSaveHappiness(int grudges) => Math.Max(1, Guild.StartHappiness + Guild.SnubHappiness * Math.Max(0, grudges));
@@ -1449,7 +1451,11 @@ namespace AdventurersGuild.Core
                     else g.PlayerGear.MainHand = main;
                 }
                 var off = Of(d.PlayerGear.OffHand);
-                if (off != null && off.Kind == GearKind.Weapon)
+                if (off != null && off.IsTorch)
+                {
+                    if (!g.PlayerGear.EquipTorchDirect(off.Fuel)) g.PlayerGear.TryAddToBackpack(off);
+                }
+                else if (off != null && off.Kind == GearKind.Weapon)
                 {
                     if (Adventurer.CanHold(g.PlayerGear.MainHand?.Weapon, off.Weapon)) g.PlayerGear.OffHand = off;
                     else g.PlayerGear.TryAddToBackpack(off);
@@ -1756,6 +1762,7 @@ namespace AdventurersGuild.Core
             Tint = item.Tint, Tint2 = item.Tint2, BandTint = item.BandTint, BowTint = item.BowTint,
             CuffTint = item.CuffTint, TrimTint = item.TrimTint, MetalTint = item.MetalTint, LeatherTint = item.LeatherTint,
             Maker = item.Maker,
+            Fuel = item.IsTorch ? item.Fuel : 0f,
         };
 
         static GearItem Of(GearItemData d)
@@ -1777,6 +1784,8 @@ namespace AdventurersGuild.Core
                     return GearItem.OfGarment(d.Slot, Math.Max(0, d.Style), d.Seed);
                 case GearKind.Resource:
                     if (string.IsNullOrEmpty(d.ResourceId)) return null;
+                    if (d.ResourceId == ShowcaseTuning.TorchId && d.Count == 1 && d.Fuel > 0f)
+                        return GearItem.OfTorch(d.Fuel);
                     return GearItem.OfResource(d.ResourceId, Math.Clamp(d.Count, 1, GearTuning.StackMax), (Rarity)Math.Clamp((int)d.Rarity, (int)Rarity.Common, (int)Rarity.Mythic));
                 default:
                     return null;

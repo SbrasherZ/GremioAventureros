@@ -762,13 +762,7 @@ public sealed partial class ArenaBootstrap
 
         if (ForestIsNight)
         {
-            if (playerTorchLight)
-            {
-                playerTorchLight.enabled = PlayerTorchLit;
-                if (PlayerTorchLit)
-                    playerTorchLight.intensity = CaveTuningGame.TorchIntensity * TorchFlicker(playerTorchPhase);
-            }
-            UpdateCompanionTorchState();
+            UpdateTorchesBurnAndGround(Time.deltaTime);
         }
 
         if (!Player || !Player.Alive) { CancelForestPickup(); return; }
@@ -827,6 +821,14 @@ public sealed partial class ArenaBootstrap
         if (UpdateForestLoot(k))
         {
             CancelForestFelling();
+            return;
+        }
+
+        int dropTorch = ForestIsNight ? NearestDroppedTorch() : -1;
+        if (dropTorch >= 0 && !pickupNeedsRelease && !fellNeedsRelease && !siteNeedsRelease && k.eKey.wasPressedThisFrame)
+        {
+            CancelForestFelling();
+            PickupDroppedTorch(dropTorch);
             return;
         }
 

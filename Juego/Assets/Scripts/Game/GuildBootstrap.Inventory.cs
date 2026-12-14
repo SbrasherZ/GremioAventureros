@@ -1576,7 +1576,9 @@ public partial class GuildBootstrap
             if (item.Kind == GearKind.Resource)
             {
                 selectedBackpackIndex = index;
-                if (Guild.JobForBook(item.ResourceId).HasValue)
+                if (item.IsTorch)
+                    TryEquipFromBackpack(index, true);
+                else if (Guild.JobForBook(item.ResourceId).HasValue)
                     TryReadJobBookFromBackpack(index);
                 else ChooseAmmoFromBackpack(item);
             }
@@ -1596,7 +1598,9 @@ public partial class GuildBootstrap
                 selectedBackpackIndex = index;
                 if (item.Kind == GearKind.Resource)
                 {
-                    if (Guild.JobForBook(item.ResourceId).HasValue && RegisterInventoryClick(InventoryClickKind.Backpack, index))
+                    if (item.IsTorch && RegisterInventoryClick(InventoryClickKind.Backpack, index))
+                        TryEquipFromBackpack(index, true);
+                    else if (Guild.JobForBook(item.ResourceId).HasValue && RegisterInventoryClick(InventoryClickKind.Backpack, index))
                         TryReadJobBookFromBackpack(index);
                     else if (Ammo.IsAmmo(item.ResourceId) && RegisterInventoryClick(InventoryClickKind.Backpack, index))
                         ChooseAmmoFromBackpack(item);
@@ -1681,7 +1685,10 @@ public partial class GuildBootstrap
                 iconRect.yMax - borderInset - countH,
                 Mathf.Max(0f, iconRect.width - borderInset * 2f),
                 countH);
-            GUI.Label(countRect, $"x{item.Count}", inventoryCellCountStyle);
+            string label = item.IsTorch && item.Count == 1
+                ? $"{Mathf.FloorToInt(item.Fuel / 60f)}:{Mathf.FloorToInt(item.Fuel % 60f):00}"
+                : $"x{item.Count}";
+            GUI.Label(countRect, label, inventoryCellCountStyle);
         }
         else
         {
@@ -2334,7 +2341,7 @@ public partial class GuildBootstrap
     {
         var gear = guild.PlayerGear;
         if (index < 0 || index >= BossGear.BackpackSize || gear.Backpack[index] == null) return;
-        if (gear.Backpack[index].Kind == GearKind.Resource) return;
+        if (gear.Backpack[index].Kind == GearKind.Resource && !gear.Backpack[index].IsTorch) return;
         if (gear.Equip(index, offHand))
         {
             if (selectedBackpackIndex == index && gear.Backpack[index] == null)
@@ -2343,6 +2350,10 @@ public partial class GuildBootstrap
             RefreshPlayerClothes();
             RefreshBossHoloPanel();
             Save();
+        }
+        else if (gear.Backpack[index].IsTorch)
+        {
+            ShowInventoryError("Sin espacio para guardar lo que llevas en las manos");
         }
         else
         {

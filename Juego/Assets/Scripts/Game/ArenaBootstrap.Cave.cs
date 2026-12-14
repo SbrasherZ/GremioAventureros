@@ -48,10 +48,27 @@ public sealed partial class ArenaBootstrap
         public bool Mined;
     }
 
+    public sealed class DroppedTorchEntry
+    {
+        public GameObject Root;
+        public Light Light;
+        public float Phase;
+        public float RemainingSeconds;
+        public Vector3 Velocity;
+        public bool Settled;
+        public bool BurnedOut;
+    }
+
     public CaveMap Cave { get; private set; }
     public float LastCaveBuildSeconds { get; private set; }
     public bool PlayerTorchLit { get; private set; }
     public Light PlayerTorchLight => playerTorchLight;
+    public IReadOnlyList<DroppedTorchEntry> DroppedTorchesForTest => droppedTorches;
+    public float PlayerTorchRemainingSeconds =>
+        BossGuild != null && BossGear != null ? BossGear.OffHandTorchFuel : (testTorchEquipped ? testTorchFuel : 0f);
+    public bool HasActiveTorchInHand =>
+        BossGuild != null && BossGear != null ? (BossGear.OffHand != null && BossGear.OffHand.IsTorch && BossGear.OffHand.Fuel > 0f)
+        : (testTorchEquipped && testTorchFuel > 0f);
     public IReadOnlyList<GameObject> CaveFeatureVisualsForTest => caveFeatureVisuals;
     public GameObject CaveRootForTest => caveRoot;
     public IReadOnlyList<GameObject> CaveRockPropsForTest => caveRockPropRoots;
@@ -72,6 +89,7 @@ public sealed partial class ArenaBootstrap
     readonly List<GameObject> secretDoorVisuals = new List<GameObject>();
     readonly List<(ArenaEnemy ally, Light light, float phase)> companionTorches = new List<(ArenaEnemy, Light, float)>();
     readonly List<(ArenaEnemy ally, GameObject prop)> companionTorchProps = new List<(ArenaEnemy, GameObject)>();
+    readonly List<DroppedTorchEntry> droppedTorches = new List<DroppedTorchEntry>();
     readonly List<DripEmitter> dripEmitters = new List<DripEmitter>();
     const float CaveBridgeTop = 0.05f; // m: a narrow bridge's top, over the dry floor's y = 0
     readonly Dictionary<(int cx0, int cz0), GameObject> caveChunks = new Dictionary<(int, int), GameObject>();
@@ -81,6 +99,8 @@ public sealed partial class ArenaBootstrap
     GameObject caveRoot, caveVeinsRoot, playerTorchRoot;
     Light playerTorchLight;
     float playerTorchPhase;
+    bool testTorchEquipped;
+    float testTorchFuel;
     Mesh veinOutcropMesh;
     CaveVeinCellEntry miningVeinCell;
     Vector3 mineStartPos;
@@ -177,19 +197,38 @@ public sealed partial class ArenaBootstrap
             }
         for (int i = 0; i < companionTorchProps.Count; i++)
             if (companionTorchProps[i].prop) Destroy(companionTorchProps[i].prop);
+        for (int i = 0; i < droppedTorches.Count; i++)
+            if (droppedTorches[i].Root) Destroy(droppedTorches[i].Root);
         playerTorchRoot = null;
         playerTorchLight = null;
         PlayerTorchLit = false;
+        testTorchEquipped = false;
+        testTorchFuel = 0f;
         if (Player && Player.Rig) Player.Rig.TorchHeld = false;
         companionTorches.Clear();
         companionTorchProps.Clear();
+        droppedTorches.Clear();
     }
 
     void SetupCaveTorches(int seed)
     {
         ClearCaveTorches();
-        PlayerTorchLit = true;
-        if (Player && Player.Rig) Player.Rig.TorchHeld = true;
+        if (BossGuild != null && BossGear != null)
+        {
+            if (BossGear.OffHand != null && BossGear.OffHand.IsTorch && BossGear.OffHand.Fuel > 0f)
+                PlayerTorchLit = true;
+            else if (BossGear.OffHand == null && BossGear.CanHoldTorchInOffHand && BossGear.EquipTorchFromBackpack())
+                PlayerTorchLit = true;
+            else
+                PlayerTorchLit = false;
+        }
+        else
+        {
+            testTorchEquipped = true;
+            testTorchFuel = ShowcaseTuning.TorchBurnSeconds;
+            PlayerTorchLit = true;
+        }
+        if (Player && Player.Rig) Player.Rig.TorchHeld = PlayerTorchLit && HasActiveTorchInHand;
         playerTorchPhase = (seed & 0xff) * 0.13f;
         playerTorchRoot = new GameObject("AntorchaJugador");
         playerTorchRoot.transform.SetParent(Player.transform, false);
@@ -252,8 +291,9 @@ public sealed partial class ArenaBootstrap
 
     void UpdateCompanionTorchState()
     {
-        if (Player && Player.Rig && Player.Rig.TorchHeld != PlayerTorchLit)
-            Player.Rig.TorchHeld = PlayerTorchLit;
+        bool held = PlayerTorchLit && HasActiveTorchInHand;
+        if (Player && Player.Rig && Player.Rig.TorchHeld != held)
+            Player.Rig.TorchHeld = held;
         EnsureCompanionTorchProps();
         for (int i = 0; i < companionTorches.Count; i++)
         {
@@ -272,13 +312,237 @@ public sealed partial class ArenaBootstrap
         }
     }
 
+    void SyncPlayerTorchFromGear(bool hadTorchBefore = true)
+    {
+        if (BossGuild == null || BossGear == null) return;
+        bool hasTorch = HasActiveTorchInHand;
+        if (!hasTorch) PlayerTorchLit = false;
+        else if (!hadTorchBefore && !PlayerTorchLit && Cave != null && (!InForestOuting || ForestIsNight)) PlayerTorchLit = true;
+        if (playerTorchLight) playerTorchLight.enabled = PlayerTorchLit && hasTorch;
+        if (Player && Player.Rig) Player.Rig.TorchHeld = PlayerTorchLit && hasTorch;
+    }
+
     public void TogglePlayerTorch()
     {
         if (Cave == null || (InForestOuting && !ForestIsNight)) return;
+        if (BossGuild != null && BossGear != null)
+        {
+            if (!HasActiveTorchInHand)
+            {
+                if (BossGear.EquipTorchFromBackpack())
+                {
+                    Player?.EquipBoss(BossGear);
+                    PlayerTorchLit = true;
+                    if (playerTorchLight) playerTorchLight.enabled = true;
+                    if (Player && Player.Rig) Player.Rig.TorchHeld = true;
+                    Note("Antorcha equipada y encendida");
+                    return;
+                }
+                PlayerTorchLit = false;
+                if (playerTorchLight) playerTorchLight.enabled = false;
+                if (Player && Player.Rig) Player.Rig.TorchHeld = false;
+                Note(BossGear.CountResource(ShowcaseTuning.TorchId) > 0
+                    ? "Libera la mano secundaria para equipar una antorcha"
+                    : "No llevas antorchas");
+                return;
+            }
+        }
+        else if (!HasActiveTorchInHand)
+        {
+            PlayerTorchLit = false;
+            Note("Sin antorcha");
+            return;
+        }
         PlayerTorchLit = !PlayerTorchLit;
         if (playerTorchLight) playerTorchLight.enabled = PlayerTorchLit;
         if (Player && Player.Rig) Player.Rig.TorchHeld = PlayerTorchLit;
         Note(PlayerTorchLit ? "Antorcha encendida" : "Antorcha apagada");
+    }
+
+    const float TorchThrowSpeed = 5.2f;
+    const float TorchThrowUp = 2.0f;
+    const float TorchThrowGravity = 14f;
+    const float TorchFloorY = 0.06f;
+
+    public bool ThrowPlayerTorch()
+    {
+        if (Cave == null || (InForestOuting && !ForestIsNight) || !Player || !HasActiveTorchInHand) return false;
+        float remaining = BossGuild != null && BossGear != null
+            ? BossGear.ConsumeOffHandTorch()
+            : testTorchFuel;
+        if (BossGuild != null && BossGear != null) Player.EquipBoss(BossGear);
+        else { testTorchEquipped = false; testTorchFuel = 0f; }
+
+        if (remaining <= 0f) return false;
+        PlayerTorchLit = false;
+        if (playerTorchLight) playerTorchLight.enabled = false;
+        if (Player.Rig) Player.Rig.TorchHeld = false;
+
+        Vector3 forward = Player.View ? Player.View.transform.forward : Player.Forward;
+        Vector3 start = Player.transform.position + Vector3.up * 0.45f + Player.Forward * 0.45f;
+        var root = Furniture.BuildHandheldTorch("AntorchaSuelo", 1f);
+        root.transform.position = start;
+        root.transform.rotation = Quaternion.Euler(35f, Player.transform.eulerAngles.y, 0f);
+        foreach (var r in root.GetComponentsInChildren<Renderer>(true)) r.shadowCastingMode = ShadowCastingMode.Off;
+        var light = root.AddComponent<Light>();
+        light.type = LightType.Point;
+        light.color = CaveTuningGame.TorchColor;
+        light.range = CaveTuningGame.TorchRange;
+        light.intensity = CaveTuningGame.TorchIntensity;
+        light.shadows = LightShadows.None;
+
+        droppedTorches.Add(new DroppedTorchEntry
+        {
+            Root = root,
+            Light = light,
+            Phase = droppedTorches.Count * 1.13f,
+            RemainingSeconds = remaining,
+            Velocity = forward.normalized * TorchThrowSpeed + Vector3.up * TorchThrowUp,
+            Settled = false,
+            BurnedOut = false,
+        });
+        Note("Lanzas la antorcha al suelo");
+        return true;
+    }
+
+    public int NearestDroppedTorch()
+    {
+        if (Cave == null || !Player || droppedTorches.Count == 0) return -1;
+        int best = -1;
+        float bestSq = ForestGameTuning.PickupInteractRange * ForestGameTuning.PickupInteractRange;
+        Vector3 p = Player.transform.position;
+        for (int i = 0; i < droppedTorches.Count; i++)
+        {
+            var entry = droppedTorches[i];
+            if (entry.BurnedOut || !entry.Root) continue;
+            float sq = FlatDistanceSq(p, entry.Root.transform.position);
+            if (sq <= bestSq && HasClearLine(p, entry.Root.transform.position))
+            {
+                bestSq = sq;
+                best = i;
+            }
+        }
+        return best;
+    }
+
+    static float FlatDistanceSq(Vector3 a, Vector3 b)
+    {
+        float dx = a.x - b.x, dz = a.z - b.z;
+        return dx * dx + dz * dz;
+    }
+
+    public bool PickupDroppedTorch(int index)
+    {
+        if (index < 0 || index >= droppedTorches.Count) return false;
+        var entry = droppedTorches[index];
+        if (entry.BurnedOut || !entry.Root) return false;
+        float fuel = entry.RemainingSeconds;
+        if (BossGuild != null && BossGear != null)
+        {
+            if (BossGear.EquipTorchDirect(fuel))
+            {
+                Player?.EquipBoss(BossGear);
+                PlayerTorchLit = true;
+                if (playerTorchLight) playerTorchLight.enabled = true;
+                if (Player && Player.Rig) Player.Rig.TorchHeld = true;
+            }
+            else if (!BossGear.TryAddToBackpack(GearItem.OfTorch(fuel)))
+            {
+                Note("Mochila llena: no puedes guardar la antorcha");
+                return false;
+            }
+        }
+        else
+        {
+            testTorchEquipped = true;
+            testTorchFuel = fuel;
+            PlayerTorchLit = true;
+            if (playerTorchLight) playerTorchLight.enabled = true;
+            if (Player && Player.Rig) Player.Rig.TorchHeld = true;
+        }
+        Destroy(entry.Root);
+        droppedTorches.RemoveAt(index);
+        Note("Recoges la antorcha");
+        return true;
+    }
+
+    void UpdateTorchesBurnAndGround(float dt)
+    {
+        if (PlayerTorchLit && HasActiveTorchInHand && dt > 0f)
+        {
+            bool burnedOut;
+            if (BossGuild != null && BossGear != null)
+                burnedOut = BossGear.DrainOffHandTorch(dt);
+            else
+            {
+                testTorchFuel = Mathf.Max(0f, testTorchFuel - dt);
+                burnedOut = testTorchFuel <= 0f;
+                if (burnedOut) testTorchEquipped = false;
+            }
+            if (burnedOut)
+            {
+                PlayerTorchLit = false;
+                if (playerTorchLight) playerTorchLight.enabled = false;
+                if (Player && Player.Rig) Player.Rig.TorchHeld = false;
+                if (BossGuild != null && BossGear != null) Player?.EquipBoss(BossGear);
+                if (inventoryHost && inventoryHost.InventoryMenuShown) inventoryHost.MarkInventoryPreviewDirty();
+                Note("Tu antorcha se agotó");
+            }
+        }
+
+        for (int i = droppedTorches.Count - 1; i >= 0; i--)
+        {
+            var t = droppedTorches[i];
+            if (!t.Root) { droppedTorches.RemoveAt(i); continue; }
+            if (!t.Settled && dt > 0f)
+            {
+                t.Velocity.y -= TorchThrowGravity * dt;
+                Vector3 pos = t.Root.transform.position;
+                Vector3 nextX = pos + new Vector3(t.Velocity.x * dt, 0f, 0f);
+                var (nx, nz) = Cave.WorldToCell(nextX.x, pos.z);
+                if (Cave.Walkable(nx, nz)) pos.x = nextX.x;
+                else t.Velocity.x = 0f;
+
+                Vector3 nextZ = pos + new Vector3(0f, 0f, t.Velocity.z * dt);
+                var (zx, zz) = Cave.WorldToCell(pos.x, nextZ.z);
+                if (Cave.Walkable(zx, zz)) pos.z = nextZ.z;
+                else t.Velocity.z = 0f;
+
+                pos.y += t.Velocity.y * dt;
+                if (pos.y <= TorchFloorY)
+                {
+                    pos.y = TorchFloorY;
+                    t.Velocity = Vector3.zero;
+                    t.Settled = true;
+                    t.Root.transform.rotation = Quaternion.Euler(72f, t.Root.transform.eulerAngles.y, 0f);
+                }
+                t.Root.transform.position = pos;
+            }
+            if (!t.BurnedOut && dt > 0f)
+            {
+                t.RemainingSeconds = Mathf.Max(0f, t.RemainingSeconds - dt);
+                if (t.RemainingSeconds <= 0f)
+                {
+                    t.BurnedOut = true;
+                    if (t.Light) t.Light.enabled = false;
+                    Destroy(t.Root);
+                    droppedTorches.RemoveAt(i);
+                    Note("Una antorcha del suelo se agotó");
+                    continue;
+                }
+            }
+            if (t.Light && t.Light.enabled)
+                t.Light.intensity = CaveTuningGame.TorchIntensity * Mathf.Clamp01(t.RemainingSeconds / 15f + 0.15f) * TorchFlicker(t.Phase);
+        }
+
+        if (playerTorchLight)
+        {
+            bool lit = PlayerTorchLit && HasActiveTorchInHand;
+            playerTorchLight.enabled = lit;
+            if (lit)
+                playerTorchLight.intensity = CaveTuningGame.TorchIntensity * Mathf.Clamp01(PlayerTorchRemainingSeconds / 15f + 0.15f) * TorchFlicker(playerTorchPhase);
+        }
+        UpdateCompanionTorchState();
     }
 
     public bool CompanionTorchLit(ArenaEnemy ally)
@@ -293,9 +557,17 @@ public sealed partial class ArenaBootstrap
     public bool IsLitByTorchOrCampfire(Vector3 worldPos)
     {
         if (Cave == null || (InForestOuting && !ForestIsNight)) return true;
-        if (PlayerTorchLit && Player && FlatDistance(Player.transform.position, worldPos) <= CaveTuningGame.TorchRange
+        if (PlayerTorchLit && HasActiveTorchInHand && Player && FlatDistance(Player.transform.position, worldPos) <= CaveTuningGame.TorchRange
             && HasClearSight(Player.transform.position, worldPos))
             return true;
+        for (int i = 0; i < droppedTorches.Count; i++)
+        {
+            var t = droppedTorches[i];
+            if (!t.BurnedOut && t.Root && t.Light && t.Light.enabled
+                && FlatDistance(t.Root.transform.position, worldPos) <= CaveTuningGame.TorchRange
+                && HasClearSight(t.Root.transform.position + Vector3.up * 0.35f, worldPos))
+                return true;
+        }
         for (int i = 0; i < companionTorches.Count; i++)
         {
             var (ally, light, _) = companionTorches[i];
@@ -1493,13 +1765,7 @@ public sealed partial class ArenaBootstrap
         ApplyCaveLighting();
         UpdateCaveRockPropCulling();
 
-        if (playerTorchLight)
-        {
-            playerTorchLight.enabled = PlayerTorchLit;
-            if (PlayerTorchLit)
-                playerTorchLight.intensity = CaveTuningGame.TorchIntensity * TorchFlicker(playerTorchPhase);
-        }
-        UpdateCompanionTorchState();
+        UpdateTorchesBurnAndGround(Time.deltaTime);
 
         for (int i = 0; i < dripEmitters.Count; i++)
         {
@@ -1571,7 +1837,14 @@ public sealed partial class ArenaBootstrap
                 else
                 {
                     secretHoldTime = 0f;
-                    UpdateCaveMining(k);
+                    int dropTorch = NearestDroppedTorch();
+                    if (dropTorch >= 0 && k.eKey.wasPressedThisFrame)
+                    {
+                        CancelCaveMining();
+                        PickupDroppedTorch(dropTorch);
+                    }
+                    else
+                        UpdateCaveMining(k);
                 }
             }
         }
