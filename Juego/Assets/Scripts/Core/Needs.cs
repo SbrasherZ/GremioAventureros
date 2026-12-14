@@ -29,6 +29,7 @@ namespace AdventurersGuild.Core
         public const int CookStockBread = 6; // loaves a cook bakes up to
         public const int CookWheatBatch = 9; // wheat units an NPC cook buys at once
         public const int StartingNpcCooks = 2;
+        public const int TargetCookPercent = 40; // share of non-player NPCs promoted to Cook as the roster grows (4 of 10)
         public const string WheatId = "trigo";
         public const string BreadId = "pan";
     }
@@ -261,16 +262,23 @@ namespace AdventurersGuild.Core
             Add(shop.ShopForSale, NeedsTuning.BreadId, move);
         }
 
-        // Ensures at least StartingNpcCooks non-viewer, non-player NPCs know Cook (preferring WantsCookBook, never giving two main jobs).
+        public static int TargetNpcCooks(int nonPlayerNpcs) =>
+            Math.Max(NeedsTuning.StartingNpcCooks, (Math.Max(0, nonPlayerNpcs) * NeedsTuning.TargetCookPercent) / 100);
+
+        // Ensures at least TargetNpcCooks non-viewer, non-player NPCs know Cook (preferring WantsCookBook, never giving two main jobs).
         // Returns how many became cooks, adding them to promoted when given.
         public int EnsureNpcCooks(List<Adventurer> promoted = null)
         {
-            int cooks = 0;
+            int cooks = 0, eligiblePool = 0;
             foreach (var a in Adventurers)
-                if (a != null && a.ViewerId == null && a != PlayerAdventurer && a.MainJobLevel(MainJob.Cook) > 0)
-                    cooks++;
+            {
+                if (a == null || a.ViewerId != null || a == PlayerAdventurer) continue;
+                eligiblePool++;
+                if (a.MainJobLevel(MainJob.Cook) > 0) cooks++;
+            }
+            int target = TargetNpcCooks(eligiblePool);
             int added = 0;
-            while (cooks < NeedsTuning.StartingNpcCooks)
+            while (cooks < target)
             {
                 Adventurer pick = null;
                 foreach (var a in Adventurers)

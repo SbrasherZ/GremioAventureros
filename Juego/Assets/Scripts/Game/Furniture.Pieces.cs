@@ -27,6 +27,35 @@ public static partial class Furniture
     static Finish PaperOf(int i) => Tinted(PaperColors[i], Plaster, 0.5f, 0.05f);
     static Finish Dim(Finish f, Color c) => Tinted(c * 0.6f, Weave, f.Tile, 0.05f);
 
+    static readonly Color PropHealthGlass = new Color(0.76f, 0.14f, 0.16f), PropManaGlass = new Color(0.2f, 0.4f, 0.9f),
+        PropVigorGlass = new Color(0.9f, 0.68f, 0.15f), PropAntidoteGlass = new Color(0.16f, 0.62f, 0.28f),
+        PropCork = new Color(0.55f, 0.4f, 0.24f), PropCanteenLeather = new Color(0.36f, 0.24f, 0.14f),
+        PropCanteenCap = new Color(0.6f, 0.6f, 0.62f), PropBreadCrust = new Color(0.72f, 0.5f, 0.25f);
+
+    // Handheld loaf, canteen or corked potion bottle shared by first-person consumption and NPC hand-to-hand trades.
+    public static GameObject BuildConsumableProp(ConsumableKind kind, string name = "Consumible")
+    {
+        var k = new FurnitureKit(0, null);
+        switch (kind)
+        {
+            case ConsumableKind.Food:
+                k.Ball(Plain(PropBreadCrust, 0f, 0.15f), new Vector3(0f, 0.05f, 0f), new Vector3(0.09f, 0.14f, 0.07f));
+                break;
+            case ConsumableKind.Water:
+                k.Ball(Plain(PropCanteenLeather, 0f, 0.3f), new Vector3(0f, 0.03f, 0f), new Vector3(0.1f, 0.13f, 0.055f));
+                k.Rod(Plain(PropCanteenCap, 0.6f, 0.5f), new Vector3(0f, 0.09f, 0f), new Vector3(0f, 0.12f, 0f), 0.012f);
+                break;
+            default:
+                Color glass = kind == ConsumableKind.ManaPotion ? PropManaGlass : kind == ConsumableKind.VigorPotion ? PropVigorGlass
+                    : kind == ConsumableKind.Antidote ? PropAntidoteGlass : PropHealthGlass;
+                k.Rod(Plain(glass, 0f, 0.8f), new Vector3(0f, -0.02f, 0f), new Vector3(0f, 0.055f, 0f), 0.024f);
+                k.Rod(Plain(glass, 0f, 0.8f), new Vector3(0f, 0.055f, 0f), new Vector3(0f, 0.1f, 0f), 0.009f);
+                k.Ball(Plain(PropCork), new Vector3(0f, 0.105f, 0f), new Vector3(0.02f, 0.02f, 0.02f));
+                break;
+        }
+        return k.Build(name);
+    }
+
     // ---------- Shared parts ----------
 
     // One leg mesh per piece so its legs match: square legs taper, turned legs chain two to four mouldings.

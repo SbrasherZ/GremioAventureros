@@ -232,6 +232,7 @@ public partial class AdventurerFigure : MonoBehaviour
     public bool Acting => clips != null && clips.Acting;
     // Drinking a potion or eating: the left hand goes to the mouth. shortcut: one take for both and nothing shown in the hand.
     public bool UseItem() => Play(FigureClips.ActionTake.Consume);
+    public Transform HandAnchor(int hand) => hand >= 0 && hand < 2 ? (handBones[hand] != null ? handBones[hand] : hands[hand]) : null;
 
     GrimoireBook book;
     CasterOrb orb;

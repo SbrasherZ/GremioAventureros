@@ -260,5 +260,15 @@ namespace AdventurersGuild.Core
             price = deal.Price;
             return true;
         }
+
+        // Experienced NPCs stock up to CanteenCarry canteens when they can comfortably pay.
+        public bool TryBuySpareCanteen(Adventurer adventurer, out int price)
+        {
+            price = 0;
+            if (!BuysByItself || !(SpareCanteenDeal(adventurer) is TradeOffer deal)) return false;
+            CompletePurchase(deal);
+            price = deal.Price;
+            return true;
+        }
     }
 }

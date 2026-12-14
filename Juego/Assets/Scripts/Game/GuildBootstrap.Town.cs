@@ -631,6 +631,12 @@ public partial class GuildBootstrap
         var a = offer.Adventurer;
         if (!guild.AcceptTrade(offer)) return;
         Log($"El Jefe le {(offer.Selling ? "compró" : "vendió")} {TradeItems(offer)} a {a.ShownName} por {Currency.Format(offer.Price)}", LogTab.Sales, a);
+        if (!offer.Selling && offer.Items.Count > 0 && offer.Items[0].resourceId == ShowcaseTuning.CanteenId)
+        {
+            req.Party[0].ShowTradeProp(ConsumableKind.Water, 2.2f);
+            req.Party[0].Figure?.Gesture();
+            ShowBubble(req.Party[0], "¡Listo para el camino!");
+        }
         EndTradeRequest(req);
         Save();
     }

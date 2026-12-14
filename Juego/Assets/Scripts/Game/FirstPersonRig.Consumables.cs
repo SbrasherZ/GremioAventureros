@@ -64,25 +64,7 @@ public sealed partial class FirstPersonRig
     // The thing in the hand, its length along +y like a weapon's grip: a corked bottle, a leather canteen or a loaf.
     Transform ConsumableProp(ConsumableKind kind)
     {
-        var k = new FurnitureKit(0, null);
-        switch (kind)
-        {
-            case ConsumableKind.Food:
-                k.Ball(Furniture.Plain(Crust, 0, 0.15f), new Vector3(0, 0.05f, 0), new Vector3(0.09f, 0.14f, 0.07f));
-                break;
-            case ConsumableKind.Water:
-                k.Ball(Furniture.Plain(CanteenLeather, 0, 0.3f), new Vector3(0, 0.03f, 0), new Vector3(0.1f, 0.13f, 0.055f));
-                k.Rod(Furniture.Plain(CanteenCap, 0.6f, 0.5f), new Vector3(0, 0.09f, 0), new Vector3(0, 0.12f, 0), 0.012f);
-                break;
-            default:
-                Color glass = kind == ConsumableKind.ManaPotion ? ManaGlass : kind == ConsumableKind.VigorPotion ? VigorGlass
-                    : kind == ConsumableKind.Antidote ? AntidoteGlass : HealthGlass;
-                k.Rod(Furniture.Plain(glass, 0, 0.8f), new Vector3(0, -0.02f, 0), new Vector3(0, 0.055f, 0), 0.024f);
-                k.Rod(Furniture.Plain(glass, 0, 0.8f), new Vector3(0, 0.055f, 0), new Vector3(0, 0.1f, 0), 0.009f);
-                k.Ball(Furniture.Plain(Cork), new Vector3(0, 0.105f, 0), new Vector3(0.02f, 0.02f, 0.02f));
-                break;
-        }
-        var go = k.Build("Consumible");
+        var go = Furniture.BuildConsumableProp(kind);
         go.transform.SetParent(transform, false);
         NoShadows(go);
         return go.transform;

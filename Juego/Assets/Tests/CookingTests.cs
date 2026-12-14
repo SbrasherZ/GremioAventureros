@@ -398,5 +398,16 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual((5, GatheringRules.ExperienceForLevel(5)), (old.BossMainJobLevel((MainJob)Cook), old.BossMainJobExperience(MainJob.Cook)));
             Assert.AreEqual((0, 3), (old.PlayerAdventurer.Bread, Pan(old)));
         }
+
+        [Test]
+        public void EnsureNpcCooksScalesWithRosterToFourOfTen()
+        {
+            var g = NewGuild();
+            for (int i = 0; i < 10; i++) Add(g, $"Aventurero_{i}");
+            var promoted = new System.Collections.Generic.List<Adventurer>();
+            Assert.AreEqual(4, g.EnsureNpcCooks(promoted));
+            Assert.AreEqual(4, promoted.Count);
+            Assert.AreEqual(0, g.EnsureNpcCooks());
+        }
     }
 }

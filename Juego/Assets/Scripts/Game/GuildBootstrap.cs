@@ -2349,11 +2349,25 @@ public partial class GuildBootstrap : MonoBehaviour
             Log($"{a.ShownName} compró {GearText.ArmourPhrase(piece)} en el mostrador por {Currency.Format(price)} y se {GearText.ArmourPronoun(piece)} puso", LogTab.Sales, a);
     }
 
-    // An NPC with no canteen buys one at the counter, if it can (Guild.TryBuyCanteen).
+    // An NPC with no canteen, or an experienced one wanting a spare up to CanteenCarry, buys one at the counter.
     public void BuyCanteen(Adventurer a)
     {
         if (guild.TryBuyCanteen(a, out int price))
-            Log($"{a.ShownName} compró una cantimplora en el mostrador por {Currency.Format(price)}", LogTab.Sales, a);
+            NotifyCanteenPurchase(a, price, spare: false);
+        else if (guild.TryBuySpareCanteen(a, out int sparePrice))
+            NotifyCanteenPurchase(a, sparePrice, spare: true);
+    }
+
+    void NotifyCanteenPurchase(Adventurer a, int price, bool spare)
+    {
+        Log($"{a.ShownName} compró {(spare ? "una cantimplora extra" : "una cantimplora")} en el mostrador por {Currency.Format(price)}", LogTab.Sales, a);
+        var npc = System.Array.Find(NpcsThisFrame(), n => n && n.Data == a);
+        if (npc != null)
+        {
+            npc.ShowTradeProp(ConsumableKind.Water, 2.2f);
+            npc.Figure?.Gesture();
+            ShowBubble(npc, spare ? "¡Otra cantimplora para el viaje!" : "¡Ya tengo cantimplora!");
+        }
     }
 
     // An NPC at the well (AdventurerNpc's well trip).
@@ -2454,11 +2468,51 @@ public partial class GuildBootstrap : MonoBehaviour
         }
     }
 
+    internal void ShowNpcTradeBubble(AdventurerNpc npc, string line)
+    {
+        if (npc != null && !string.IsNullOrEmpty(line)) ShowBubble(npc, line);
+    }
+
+    internal bool CompleteNpcBreadHandTrade(AdventurerNpc buyerNpc, AdventurerNpc cookNpc)
+    {
+        if (guild == null || buyerNpc?.Data == null || cookNpc?.Data == null) return false;
+        var sales = guild.TryBuyBread(buyerNpc.Data, new[] { cookNpc.Data });
+        if (sales.Count == 0) return false;
+        int totalBought = 0, totalSpent = 0;
+        foreach (var (seller, bought, spent) in sales)
+        {
+            totalBought += bought;
+            totalSpent += spent;
+            Log($"{buyerNpc.Data.ShownName} compró {bought} {(bought == 1 ? "pan" : "panes")} a {seller.ShownName} por {Currency.Format(spent)}", LogTab.Sales, buyerNpc.Data);
+        }
+        ShowBubble(buyerNpc, $"¡Gracias! Llevo {totalBought} {(totalBought == 1 ? "pan" : "panes")}.");
+        ShowBubble(cookNpc, $"¡Que aproveche! (+{Currency.Format(totalSpent)})");
+        return true;
+    }
+
+    internal bool CompleteNpcPotionHandTrade(AdventurerNpc buyerNpc, AdventurerNpc alchemistNpc) => false;
+
     internal void TryBuyBreadForNpc(Adventurer buyer)
     {
         if (guild == null || buyer == null) return;
+        var npcs = NpcsThisFrame();
+        var buyerNpc = System.Array.Find(npcs, n => n && n.Data == buyer);
         foreach (var (seller, bought, spent) in guild.TryBuyBread(buyer, PresentAdventurersInGuild()))
-            Log($"{buyer.ShownName} compró {bought} {(bought == 1 ? "pan" : "panes")} a {seller.ShownName} por {Currency.Format(spent)}", LogTab.Needs, buyer);
+        {
+            Log($"{buyer.ShownName} compró {bought} {(bought == 1 ? "pan" : "panes")} a {seller.ShownName} por {Currency.Format(spent)}", LogTab.Sales, buyer);
+            if (buyerNpc != null)
+            {
+                buyerNpc.ShowTradeProp(ConsumableKind.Food, 2.2f);
+                buyerNpc.Figure?.UseItem();
+                ShowBubble(buyerNpc, $"Compré {bought} {(bought == 1 ? "pan" : "panes")} ({Currency.Format(spent)})");
+            }
+            var sellerNpc = System.Array.Find(npcs, n => n && n.Data == seller);
+            if (sellerNpc != null)
+            {
+                sellerNpc.Figure?.Gesture();
+                ShowBubble(sellerNpc, $"¡Pan vendido! (+{Currency.Format(spent)})");
+            }
+        }
     }
 
     internal bool TryBuyWheatForNpc(Adventurer cook)

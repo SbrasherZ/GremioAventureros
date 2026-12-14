@@ -941,6 +941,11 @@ public class AdventurerNpc : MonoBehaviour
     void Update()
     {
         if (GuildBootstrap.Paused || (guild != null && (guild.MainMenuOpen || guild.CreatorOpen))) return;
+        if (timedPropLeft > 0f)
+        {
+            timedPropLeft -= Time.deltaTime;
+            if (timedPropLeft <= 0f) ClearTradeProp();
+        }
         if (PlayerAvatar) { StepAvatar(); return; }
         crowd.Body.Moving = false;
         Step();
@@ -970,6 +975,7 @@ public class AdventurerNpc : MonoBehaviour
 
     void OnDestroy()
     {
+        ClearTradeProp();
         CancelChat();
         LeaveGathering(finishCook: false);
     }
@@ -1068,8 +1074,12 @@ public class AdventurerNpc : MonoBehaviour
             if (state == State.Idle)
             {
                 if (TryStartWellTrip()) return;
-                if (Data.Hunger < NeedsTuning.EatBelow && Data.Bread <= 0)
-                    guild?.TryBuyBreadForNpc(Data);
+                if (Data.Bread < NeedsTuning.BuyBelow && Data.Copper >= NeedsTuning.BreadPrice)
+                {
+                    if (TryStartBreadPurchase()) return;
+                    if (Data.Hunger < NeedsTuning.EatBelow && Data.Bread <= 0)
+                        guild?.TryBuyBreadForNpc(Data);
+                }
                 if (TryStartCookTrip()) return;
                 if (IsViewer)
                 {
@@ -1536,13 +1546,15 @@ public class AdventurerNpc : MonoBehaviour
         }
     }
 
-    // Thirsty with no full canteen: buys one at the counter if it carries none, and walks to the well to fill what it has.
+    // Thirsty with no full canteen, or holding a newly bought empty canteen: walks to the well to fill what it carries.
     bool TryStartWellTrip()
     {
         var g = guild?.Guild;
-        if (g == null || Data.Thirst >= NeedsTuning.DrinkBelow || Data.Water > 0) return false;
-        guild.BuyCanteen(Data);
-        if (!g.NeedsWellTrip(Data)) return false;
+        if (g == null) return false;
+        bool thirstyNeed = Data.Thirst < NeedsTuning.DrinkBelow && Data.Water <= 0;
+        if (thirstyNeed) guild.BuyCanteen(Data);
+        bool fillSpare = !thirstyNeed && Data.EmptyCanteens > 0 && !IsViewer && !guild.IsPreparedForOuting(Data) && !guild.GoesToBed(this);
+        if (!g.NeedsWellTrip(Data) && !fillSpare) return false;
         Vector3 well = Furniture.WellSpot(GuildHall.EntranceCenter);
         var group = new GatherGroup
         {
@@ -1854,6 +1866,10 @@ public class AdventurerNpc : MonoBehaviour
             {
                 cookTimer -= (float)NeedsTuning.CookSeconds;
                 cookBaked++;
+                ShowTradeProp(ConsumableKind.Food, 2.2f);
+                figure?.Gesture();
+                if (cookBaked == 1 || Data.Bread >= NeedsTuning.CookStockBread)
+                    guild?.ShowNpcTradeBubble(this, "¡Pan recién horneado!");
             }
             if (Data.Bread >= NeedsTuning.CookStockBread || Data.Wheat < NeedsTuning.WheatPerBread)
                 FinishGathering();
@@ -2221,6 +2237,124 @@ public class AdventurerNpc : MonoBehaviour
         chatWalkTime = 0f;
     }
 
+    GameObject handTradeProp;
+    float timedPropLeft;
+    bool handTradeActive;
+    ConsumableKind handTradeKind;
+    public bool HasHandTradeProp => handTradeProp != null;
+    public bool InHandTrade => state == State.Chatting && handTradeActive;
+
+    public void ShowTradeProp(ConsumableKind kind, float autoClearSeconds = 0f)
+    {
+        ClearTradeProp();
+        var anchor = figure != null ? figure.HandAnchor(1) : null;
+        if (anchor == null) return;
+        handTradeProp = Furniture.BuildConsumableProp(kind, "ObjetoIntercambio");
+        var t = handTradeProp.transform;
+        t.SetParent(anchor, false);
+        t.localPosition = new Vector3(0f, -0.05f, 0.045f);
+        t.localRotation = Quaternion.identity;
+        t.localScale = Vector3.one;
+        timedPropLeft = autoClearSeconds;
+    }
+
+    public void ClearTradeProp()
+    {
+        timedPropLeft = 0f;
+        if (handTradeProp != null)
+        {
+            handTradeProp.SetActive(false);
+            Destroy(handTradeProp);
+            handTradeProp = null;
+        }
+    }
+
+    bool TryStartBreadPurchase()
+    {
+        if (guild?.Guild == null || Data == null || InTown || guild.IsPreparedForOuting(Data) || guild.GoesToBed(this)) return false;
+        if (Data.Bread >= NeedsTuning.BuyBelow || Data.Copper < NeedsTuning.BreadPrice) return false;
+        AdventurerNpc bestCook = null;
+        float bestSq = float.MaxValue;
+        foreach (var other in guild.NpcsThisFrame())
+        {
+            if (other == null || other == this || !other.CanChatBase() || other.Data == null) continue;
+            if (other.Data.MainJobLevel(MainJob.Cook) <= 0 || other.Data.Bread <= NeedsTuning.CookKeepBread) continue;
+            float sq = (other.transform.position - transform.position).sqrMagnitude;
+            if (sq < bestSq) { bestSq = sq; bestCook = other; }
+        }
+        if (bestCook == null) return false;
+        StartHandTradePair(bestCook, ConsumableKind.Food);
+        return true;
+    }
+
+    internal void StartHandTradePair(AdventurerNpc seller, ConsumableKind kind)
+    {
+        Vector3 fwd = seller.figure != null ? seller.figure.Facing : Vector3.forward;
+        fwd.y = 0f;
+        if (fwd.sqrMagnitude < 0.001f) fwd = Vector3.forward;
+        fwd.Normalize();
+        Vector3 buyerSpot = GuildHall.ClampReceptionSpot(seller.transform.position + fwd * ChatMeetDistance);
+        if (FlatDistance(seller.transform.position, buyerSpot) < 0.7f)
+        {
+            Vector3 toBuyer = transform.position - seller.transform.position;
+            toBuyer.y = 0f;
+            Vector3 altDir = toBuyer.sqrMagnitude > 0.001f ? toBuyer.normalized : -fwd;
+            buyerSpot = GuildHall.ClampReceptionSpot(seller.transform.position + altDir * ChatMeetDistance);
+        }
+        BeginChatMember(seller, leader: true, buyerSpot, 2.8f, default);
+        seller.BeginChatMember(this, leader: false, seller.transform.position, 0f, default);
+        handTradeActive = true;
+        handTradeKind = kind;
+        seller.handTradeActive = true;
+        seller.handTradeKind = kind;
+    }
+
+    void StepHandTrade()
+    {
+        chatTimeLeft -= Time.deltaTime;
+        if (chatTurn == 0)
+        {
+            chatTurn = 1;
+            chatLineTimer = 1.3f;
+            chatPartner.ShowTradeProp(handTradeKind);
+            chatPartner.figure?.Gesture();
+            figure?.Gesture();
+            if (handTradeKind == ConsumableKind.Food)
+            {
+                guild?.ShowNpcTradeBubble(this, "¿Me vendes pan recién hecho?");
+                guild?.ShowNpcTradeBubble(chatPartner, $"¡Pan caliente! ({Currency.Format(NeedsTuning.BreadPrice)})");
+            }
+            else
+            {
+                guild?.ShowNpcTradeBubble(this, "¿Tienes pociones listas?");
+                guild?.ShowNpcTradeBubble(chatPartner, "¡Recién destiladas!");
+            }
+            return;
+        }
+        chatLineTimer -= Time.deltaTime;
+        if (chatTurn == 1 && chatLineTimer <= 0f)
+        {
+            chatTurn = 2;
+            chatPartner.ClearTradeProp();
+            bool sold = handTradeKind == ConsumableKind.Food
+                ? guild != null && guild.CompleteNpcBreadHandTrade(this, chatPartner)
+                : guild != null && guild.CompleteNpcPotionHandTrade(this, chatPartner);
+            if (sold)
+            {
+                ShowTradeProp(handTradeKind);
+                figure?.UseItem();
+                chatPartner.figure?.Gesture();
+            }
+            else chatTimeLeft = 0f;
+        }
+        if (chatTimeLeft <= 0f)
+        {
+            var partner = chatPartner;
+            ReleaseFromChat(this);
+            if (partner != null) ReleaseFromChat(partner);
+        }
+    }
+
     void StepChatting()
     {
         if (chatPartner == null || chatPartner.state != State.Chatting || chatPartner.chatPartner != this)
@@ -2241,6 +2375,11 @@ public class AdventurerNpc : MonoBehaviour
             return;
         }
         if (!chatLeader) return;
+        if (handTradeActive)
+        {
+            StepHandTrade();
+            return;
+        }
 
         chatTimeLeft -= Time.deltaTime;
         chatLineTimer -= Time.deltaTime;
@@ -2295,6 +2434,8 @@ public class AdventurerNpc : MonoBehaviour
 
     static void ReleaseFromChat(AdventurerNpc npc, bool resetWait = true)
     {
+        if (npc.handTradeActive) npc.ClearTradeProp();
+        npc.handTradeActive = false;
         npc.chatPartner = null;
         npc.chatLeader = false;
         npc.chatTimeLeft = 0f;

@@ -51,4 +51,51 @@ public class SocialChatTests : GuildSceneFixture
         Assert.IsTrue(Log.Any(l => l.Contains("charla con")), "social chat start should be logged");
         Assert.IsTrue(Log.Any(l => l.Contains("se separan") || l.Contains("se van juntos")), "social chat end should be logged");
     }
+
+    [UnityTest, Timeout(60000)]
+    public IEnumerator HungryNpcWalksToCookShowsPhysicalBreadPropBubblesAndSalesLog()
+    {
+        Game.Save();
+        yield return BootScene();
+
+        var npcs = Npcs();
+        var pair = npcs.Where(n => !n.IsViewer && n.Current == State.Idle && !Game.SleepTime(n)).Take(2).ToArray();
+        Assert.AreEqual(2, pair.Length);
+
+        foreach (var n in npcs)
+        {
+            n.Data.Social = NeedsTuning.Full;
+            n.Data.Hunger = NeedsTuning.Full;
+            n.Data.Thirst = NeedsTuning.Full;
+            n.Data.Bread = NeedsTuning.CarryBread;
+            n.Data.Wheat = NeedsTuning.WheatPerBread;
+        }
+
+        var cook = pair[0];
+        var buyer = pair[1];
+        cook.Data.SetMainJobLevel(MainJob.Cook, 1);
+        cook.Data.Bread = NeedsTuning.CookKeepBread + 2;
+        buyer.Data.SetMainJobLevel(MainJob.Cook, 0);
+        buyer.Data.Bread = 0;
+        buyer.Data.Copper = NeedsTuning.BreadPrice * 3;
+        cook.transform.position = GuildHall.ClampReceptionSpot(GuildHall.QueueCenter + new Vector3(-0.8f, 0f, -2f));
+        buyer.transform.position = GuildHall.ClampReceptionSpot(GuildHall.QueueCenter + new Vector3(0.8f, 0f, -2f));
+
+        bool sawHandTrade = false, sawPhysicalBreadProp = false;
+        Time.timeScale = 4f;
+        float deadline = Time.realtimeSinceStartup + 20f;
+        while (Time.realtimeSinceStartup < deadline)
+        {
+            sawHandTrade |= buyer.InHandTrade || cook.InHandTrade;
+            sawPhysicalBreadProp |= buyer.HasHandTradeProp || cook.HasHandTradeProp;
+            if (buyer.Data.Bread >= 2 && !buyer.InHandTrade && !cook.InHandTrade) break;
+            yield return null;
+        }
+        Time.timeScale = 1f;
+
+        Assert.IsTrue(sawHandTrade, "buyer and cook should engage in a physical face-to-face hand trade");
+        Assert.IsTrue(sawPhysicalBreadProp, "a 3D bread loaf prop should be visibly held in hand during the sale");
+        Assert.GreaterOrEqual(buyer.Data.Bread, 2, "buyer received bread loaves");
+        Assert.IsTrue(Log.Any(l => l.Contains("compró") && l.Contains("pan")), string.Join("\n", Log));
+    }
 }
