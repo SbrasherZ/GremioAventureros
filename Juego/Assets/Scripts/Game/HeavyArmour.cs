@@ -1026,8 +1026,8 @@ public sealed partial class HeavyArmour : MonoBehaviour
             : baked.triangles;
         for (int i = 0; i < ov.Length; i++) ov[i] = Local(over, ov[i]);
         for (int t = 0; t < tris.Length; t += 3)
-            for (int u = 0; u <= 4; u++) // a small grid on each triangle: the plates' are longer than a row
-                for (int w = 0; w <= 4 - u; w++)
+            for (int u = 0; u <= 4; u += 2) // 6 samples per triangle (vertices + edge midpoints)
+                for (int w = 0; w <= 4 - u; w += 2)
                 {
                     var p = (ov[tris[t]] * (4 - u - w) + ov[tris[t + 1]] * u + ov[tris[t + 2]] * w) / 4f;
                     int row = Row(p);
@@ -1050,10 +1050,15 @@ public sealed partial class HeavyArmour : MonoBehaviour
             var uv = baked.vertices;
             var weights = under.sharedMesh.boneWeights;
             var bones = under.bones;
+            var boneOk = new bool[bones.Length];
+            for (int b = 0; b < bones.Length; b++)
+            {
+                string bn = bones[b] != null ? bones[b].name : "";
+                boneOk[b] = TuckBones.Any(tb => bn.Contains(tb));
+            }
             for (int i = 0; i < uv.Length; i++)
             {
-                string bone = bones[weights[i].boneIndex0] != null ? bones[weights[i].boneIndex0].name : "";
-                if (!TuckBones.Any(b => bone.Contains(b))) continue;
+                if (!boneOk[weights[i].boneIndex0]) continue;
                 var p = Local(under, uv[i]);
                 int row = Row(p), b0 = Bearing(p);
                 if (row < 0 || row >= rows) continue;

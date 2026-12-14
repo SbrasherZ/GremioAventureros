@@ -31,6 +31,7 @@ namespace AdventurersGuild.Core
         public const float SoundGain = 0.9f;
         public const float CalmDecay = 0.12f;
         public const float SuspectAt = 0.4f;
+        public const float CalmAt = 0.20f;
         public const float AlertAt = 1f;
         public const float AlarmSuspicion = 0.6f; // minimum level set by an alarm call so the listener can investigate before decaying
 
@@ -190,7 +191,7 @@ namespace AdventurersGuild.Core
                 Level = SenseTuning.AlertAt;
                 Awareness = Awareness.Alert;
             }
-            else if (Level >= SenseTuning.SuspectAt)
+            else if (Level >= SenseTuning.SuspectAt || (Awareness == Awareness.Suspicious && Level > SenseTuning.CalmAt))
             {
                 Awareness = Awareness.Suspicious;
             }

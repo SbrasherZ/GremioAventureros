@@ -128,6 +128,8 @@ public sealed class ArenaEnemy : MonoBehaviour
     bool lostPlayer, stealthLossNotified;
     // Gave up the chase (PursuitRules): searches its last sight of the player, then walks home and waits there awake.
     bool givenUp;
+    float stealthStateHoldUntil;
+    const float StealthStateHoldSeconds = 1.2f;
     float lastSawPlayerAt, searchUntil, nextSightCheckAt, holdOnUntil;
     Vector3 lastSightPos;
     float lostSearchYaw, lostScanTime;
@@ -1405,7 +1407,7 @@ public sealed class ArenaEnemy : MonoBehaviour
         var pos = transform.position;
         if (givenUp)
         {
-            if (!playerAlive || playerHidden || !WithinWakeSight(arena.Player.transform.position)) return true;
+            if (Time.time < stealthStateHoldUntil || !playerAlive || playerHidden || !WithinWakeSight(arena.Player.transform.position)) return true;
             givenUp = false; // seen again: back to the fight
             lostPlayer = false;
             retargetAt = 0;
@@ -1424,6 +1426,7 @@ public sealed class ArenaEnemy : MonoBehaviour
         if (!PursuitRules.GivesUp(unseen, fromHome, false) || !PursuitRules.GivesUp(unseen, fromHome, InPack())) return false;
         givenUp = true;
         lostPlayer = false;
+        stealthStateHoldUntil = Time.time + StealthStateHoldSeconds;
         ReleaseToken();
         retargetAt = 0;
         searchUntil = fromHome > PursuitTuning.LeashDistance ? 0f : Time.time + PursuitTuning.SearchSeconds; // too far: straight home
@@ -1556,11 +1559,12 @@ public sealed class ArenaEnemy : MonoBehaviour
                     lostScanTime = 0f;
                 }
                 Foe = null;
+                if (!lostPlayer) stealthStateHoldUntil = Time.time + StealthStateHoldSeconds;
                 lostPlayer = true;
                 targetPicked = false;
                 return;
             }
-            if (lostPlayer)
+            if (lostPlayer && Time.time >= stealthStateHoldUntil)
             {
                 lostPlayer = false;
                 retargetAt = 0;
@@ -1572,8 +1576,11 @@ public sealed class ArenaEnemy : MonoBehaviour
         }
 
         if (Foe == null && !lostPlayer && playerHidden)
+        {
             LosePlayer();
-        if (lostPlayer && !playerHidden)
+            stealthStateHoldUntil = Time.time + StealthStateHoldSeconds;
+        }
+        if (lostPlayer && !playerHidden && Time.time >= stealthStateHoldUntil)
         {
             lostPlayer = false;
             retargetAt = 0;

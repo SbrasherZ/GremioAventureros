@@ -149,6 +149,7 @@ public sealed partial class HeavyArmour
         var go = new GameObject("PressShell") { layer = IgnoreRaycastLayer };
         go.transform.SetPositionAndRotation(over.transform.position, over.transform.rotation);
         var col = go.AddComponent<MeshCollider>();
+        col.cookingOptions = MeshColliderCookingOptions.UseFastMidphase;
         col.sharedMesh = overBaked;
         Physics.SyncTransforms();
         var v = baked.vertices;

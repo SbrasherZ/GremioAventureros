@@ -60,9 +60,18 @@ public partial class AdventurerFigure
         if (reachAt[i] is not Vector3 at || !upper || !lower || !hand) return 0f;
         var turn = reachTurn[i];
         var wrist = at - turn * Vector3.down * PalmOffset;
-        var (elbow, end) = TwoBoneIk.Solve(upper.position, wrist, bend ?? lower.position - upper.position + Vector3.down * ElbowDownBias,
+        var rawBend = lower.position - upper.position + Vector3.down * ElbowDownBias;
+        var reachDir = (wrist - upper.position).normalized;
+        var defaultBend = (i == 0 ? 1f : -1f) * model.right * 0.40f + Vector3.down * 0.75f - model.forward * 0.55f;
+        bool badPole = rawBend.sqrMagnitude < 1e-6f || rawBend.y > 0.1f || Mathf.Abs(Vector3.Dot(rawBend.normalized, reachDir)) > 0.92f;
+        var (elbow, end) = TwoBoneIk.Solve(upper.position, wrist, bend ?? (badPole ? defaultBend : rawBend),
             Vector3.Distance(upper.position, lower.position), Vector3.Distance(lower.position, hand.position));
-        upper.rotation = Quaternion.Slerp(upper.rotation, Quaternion.FromToRotation(lower.position - upper.position, elbow - upper.position) * upper.rotation, weight);
+        var fromUpper = (lower.position - upper.position).normalized;
+        var toUpper = (elbow - upper.position).normalized;
+        var upperSwing = Vector3.Dot(fromUpper, toUpper) < -0.98f
+            ? Quaternion.AngleAxis(180f, model.right)
+            : Quaternion.FromToRotation(fromUpper, toUpper);
+        upper.rotation = Quaternion.Slerp(upper.rotation, upperSwing * upper.rotation, weight);
         lower.rotation = Quaternion.Slerp(lower.rotation, Quaternion.FromToRotation(hand.position - lower.position, end - lower.position) * lower.rotation, weight);
         hand.rotation = Quaternion.Slerp(hand.rotation, turn * restRel[HandBoneNames[i]], weight);
         hands[i].rotation = Quaternion.Slerp(hands[i].rotation, turn, weight);
