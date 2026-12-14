@@ -113,7 +113,7 @@ public class LeatherManSetTests : GuildSceneFixture
             var worn = Worn(f);
             foreach (var name in SlotNames)
                 CollectionAssert.Contains(worn, name.Replace("halcon_s", "zarza_s") + seed + "_m", $"zarza s{seed}");
-            Assert.AreEqual(seed == TailSeed, f.Armour.HasCloth, $"zarza s{seed}: tail Cloth");
+            Assert.IsTrue(f.Armour.HasCloth, $"zarza s{seed}: kama Cloth");
             Assert.IsTrue(f.Armour.Heel.HasValue && f.Armour.Heel.Value.hipLift > 0f, $"zarza s{seed}: boot soles");
             Shot(f, $"zarza_s{seed}_frente", 0, zarzaDir);
             Shot(f, $"zarza_s{seed}_espalda", 180, zarzaDir);

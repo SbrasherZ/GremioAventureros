@@ -31,31 +31,35 @@ SSET = "zarza"
 PAULDRON = dict(r=0.042, drop=0.032, lens=(0.180, 0.140, 0.100, 0.055), zig=(7, 0.032, "pico"), ease=0.012, step=0.005, rachis=False, studs=3)
 PAULDRON_PAIR = dict(PAULDRON, lens=(0.155, 0.110, 0.065), zig=(6, 0.028, "pico"))
 BOOT_MATS = (0, 1)  # charcoal leather shaft, crimson trim (distinct from Halcon's brown/honey)
+EASE_GLOVE_M = 0.0076
+ARMS_TRIS_M = 12000
+KAMA_TRIS_M = 24000
 
 CHESTS = {
     "alto_capa": dict(neck="alto", pauldron="dos", cape=True, gold="remaches"),
-    "v_capa":    dict(neck="v",    pauldron="der", cape=True, gold="alas"),
+    "v_capa":    dict(neck="v",    pauldron="der", cape=True, gold="remaches"),
     "alto_dos":  dict(neck="alto", pauldron="dos", cape=False, gold="remaches"),
     "v_rem":     dict(neck="v",    pauldron=None,  cape=False, gold="remaches"),
 }
 ARMS = ("asim", "par")
-LEGS = ("lisa", "cola", "faldones")
+LEGS = ("kama_pico", "kama_partido", "kama_asim", "kama_corto")
 FEET = ("espina", "correas")
 LOOKS = (
-    ("alto_capa", "asim", "faldones", "espina"),  # s0
-    ("v_capa",    "par",  "cola",     "correas"), # s1
-    ("alto_dos",  "asim", "lisa",     "correas"), # s2
-    ("alto_capa", "par",  "faldones", "espina"),  # s3
-    ("v_rem",     "asim", "lisa",     "espina"),  # s4
-    ("alto_dos",  "par",  "cola",     "espina"),  # s5
-    ("v_capa",    "par",  "faldones", "correas"), # s6
-    ("v_rem",     "asim", "cola",     "correas"), # s7
+    ("alto_capa", "asim", "kama_pico",    "espina"),  # s0
+    ("v_capa",    "par",  "kama_partido", "correas"), # s1
+    ("alto_dos",  "asim", "kama_asim",    "correas"), # s2
+    ("alto_capa", "par",  "kama_corto",   "espina"),  # s3
+    ("v_rem",     "asim", "kama_pico",    "espina"),  # s4
+    ("alto_dos",  "par",  "kama_partido", "espina"),  # s5
+    ("v_capa",    "par",  "kama_asim",    "correas"), # s6
+    ("v_rem",     "asim", "kama_corto",   "correas"), # s7
 )
 LABELS_ES = dict(
     alto_capa="cuello alto, capa + 2 hombreras", v_capa="en V, capa + hombrera",
     alto_dos="cuello alto, 2 hombreras", v_rem="en V, remaches",
     asim="brazal + guante", par="2 guantes",
-    lisa="muslera espina", cola="cola de espinas", faldones="faldones espina",
+    kama_pico="kama largo en punta", kama_partido="kama partido en dos colas",
+    kama_asim="kama asimetrico largo", kama_corto="kama faldones largos",
     espina="bota de espinas", correas="bota de correas",
 )
 
@@ -95,10 +99,10 @@ def cut_cape_thorns(C):
         nH = C.M["nipH"]
         ang = np.arctan2(P[:, 0], -C.M["hipf"] - P[:, 1])
         x = np.abs(ang) / math.pi
-        drop = 0.16 + 0.14 * np.exp(-((x - 1.0) / 0.35) ** 2) + 0.025 * (1 - cj.tooth((x - 1.0) * 6 + 0.5, "pico"))
+        drop = 0.17 + 0.16 * np.exp(-((x - 1.0) / 0.40) ** 2) + 0.024 * (1 - cj.tooth((x - 1.0) * 6 + 0.5, "pico"))
         lo = 1.38 - drop / nH
         dd = np.minimum((h - lo) * nH, (1.47 - h) * nH)
-        return cl.no_limbs(np.minimum(dd, 0.34 - a), w, 0.25)
+        return cl.no_limbs(np.minimum(dd, 0.39 - a), w, 0.25)
     return d
 
 
@@ -130,7 +134,7 @@ def chest(ctx, cfg, keys):
         cj.filigree(D, C)
     Ls, Ds = [], []
     if cfg["cape"]:
-        cape = cj.layer(skin, C, cut_cape_thorns(C), 0.014, NP, mats=(0, 1), sharp=True)
+        cape = cj.layer(skin, C, cut_cape_thorns(C), 0.021, NP, mats=(0, 1), sharp=True)
         Ls.append(cape)
         Dc = cj.Deco(cape)
         for run, _ in Dc.ring(np.array([0.0, -C.M["hipf"], C.M["crotch"] + 0.45]), (0, 0, 1), -0.35, 0.35, 5):
@@ -139,7 +143,7 @@ def chest(ctx, cfg, keys):
         Ds.append(Dc)
     sides = {"der": (-1,), "dos": (1, -1)}.get(cfg["pauldron"], ())
     for s in sides:
-        S = dict(PAULDRON if len(sides) == 1 else PAULDRON_PAIR, side=s, ease=0.019 if cfg["cape"] else 0.012,
+        S = dict(PAULDRON if len(sides) == 1 else PAULDRON_PAIR, side=s, ease=0.027 if cfg["cape"] else 0.015,
                  stud=lambda D, run: [D.stud(i, 0.0038, 0.0025, 2) for i in run])
         a, b = cj.shoulder(C, skin, NP, S)
         Ls += a
@@ -155,7 +159,7 @@ def arms(ctx, kind, keys):
     NP = bf.vnormals(skin.P0, skin.T)
     if kind == "asim":
         br = cj.layer(skin, C, cj.cut_arm(C, dict(side=-1, s0=hm.BRACER_TOP, zig=(6, 0.028, "pico"))), hm.BRACER_EASE, NP, sharp=True)
-        gl = cj.layer(skin, C, cj.cut_arm(C, dict(side=1, s0=0.54, zig=(6, 0.020, "pico"))), cj.EASE_GLOVE, NP, mats=(3, 1), sharp=True)
+        gl = cj.layer(skin, C, cj.cut_arm(C, dict(side=1, s0=0.54, zig=(6, 0.020, "pico"))), EASE_GLOVE_M, NP, mats=(3, 1), sharp=True)
         pls = [cj.layer(skin, C, cj.cut_arm(C, S), cj.EASE_PLATE + 0.004 * k, NP, mats=(3 if k == 0 else 0, 1), sharp=True)
                for k, S in enumerate((dict(side=-1, s0=0.06, s1=0.86, zig=(6, 0.026, "pico")), dict(side=-1, s0=0.06, s1=0.52, zig=(6, 0.026, "pico"))))]
         D = cl.Deco(pls[0])
@@ -169,7 +173,7 @@ def arms(ctx, kind, keys):
         cj.knuckles(Db, C, -1)
         layers, decos = [br, gl] + pls, [D, Dg, Db]
     else:
-        gl = cj.layer(skin, C, cj.cut_arm(C, dict(side=0, s0=0.54, zig=(6, 0.020, "pico"))), cj.EASE_GLOVE, NP, mats=(3, 1), sharp=True)
+        gl = cj.layer(skin, C, cj.cut_arm(C, dict(side=0, s0=0.54, zig=(6, 0.020, "pico"))), EASE_GLOVE_M, NP, mats=(3, 1), sharp=True)
         pl = cj.layer(skin, C, cj.cut_arm(C, dict(side=0, s0=0.02, s1=0.78, zig=(6, 0.028, "pico"))), cj.EASE_PLATE, NP, mats=(0, 1), sharp=True)
         D, Dg = cl.Deco(pl), cl.Deco(gl)
         for s in (1, -1):
@@ -208,7 +212,7 @@ def legs(ctx, kind, keys):
     if kind != "faldones":
         cj.pouch(D, run[int(0.71 * n)], 0.060, 0.070, 0.030, 3, 0, 2)
     decos.append(D)
-    if kind in ("lisa", "cola"):
+    if kind in ("kama_asim", "kama_corto"):
         pad = cj.layer(skin, C, cj.cut_legband(C, dict(side=-1, z0=float(up(hm.PAD[0])), z1=float(up(hm.PAD[1])), zig0=(6, 0.024, "pico"))),
                        hm.EASE_TROUSERS + 0.0045, NP, mats=(0, 1), sharp=True)
         layers.append(pad)
@@ -216,31 +220,42 @@ def legs(ctx, kind, keys):
         p, ax = cl.limb_point(C, "LowerLeg", "UpperLeg", 0.55, -1)
         cl.belt(Dp, p, ax, 0.016, 3, 2, buckle_at=0.30, size=(0.020, 0.022), n=56, reach=0.14)
         decos.append(Dp)
-    if kind == "faldones":
-        F = dict(hm.FLAP, zig=(4, 0.032), top=cj.BELT_H - cj.BELT_W / 2 + 0.004)
-        fl_ = cj.layer(skin, C, cut_flap_thorns(C, F), F["ease"], NP, mats=(3, 1), sharp=True)
-        layers.append(fl_)
-        Df = cl.Deco(fl_)
-        for side in (1, -1):
-            for dt in (-0.5, 0.0, 0.5):
-                a = side * (F["t"] + dt * F["half"])
-                for r2, _ in Df.ring(c + (0, 0, F["top"] - cj.BELT_H - 0.016), (0, 0, 1), a - 0.02, a + 0.02, 3):
-                    Df.stud(r2[len(r2) // 2], 0.0036, 0.0022, 2)
-        decos.append(Df)
-    if kind == "cola":
-        top = M["crotch"] + cj.BELT_H - cj.BELT_W * 0.3
-        bottom = 0.40 + ctx.dz
-        hm_ = cj.hang_map(C, skin, top, bottom, tr)
-        tails = (dict(half=1.15, hem=M["crotch"] - hm.TAIL_HEM[0], lobes=5, depth=0.075, more=0.005, mat=5),
-                 dict(half=0.80, hem=M["crotch"] - hm.TAIL_HEM[1], lobes=3, depth=0.065, more=0.010, mat=0))
-        for T_ in tails:
-            a0, a1 = math.pi - T_["half"], math.pi + T_["half"]
-            hemf = lambda t, T_=T_, a0=a0, a1=a1: (T_["hem"] + 0.08 * (1 - np.sin(math.pi * (t - a0) / (a1 - a0))) ** 2  # noqa: E731
-                                                   + T_["depth"] * (1 - cj.tooth((t - a0) / (a1 - a0) * T_["lobes"], "pico")))
-            low = cj.BELT_W * 0.2 + 0.003
-            decos.append(cj.sheet(C, skin, tr, hm_, dict(bottom=bottom, span=lambda v, a0=a0, a1=a1: (a0, a1), top=top - low, drop0=low, hem=hemf,
-                                                         nu=T_["lobes"] * 8 + 1, nv=22, ease=(0.0024 + T_["more"], 0.010 + T_["more"]), flare=0.22,
-                                                         folds=(10.0, 0.020), mats=(T_["mat"], 1), band=(1, 1), rachis=0, hold=0.018)))
+    top = M["crotch"] + cj.BELT_H - cj.BELT_W * 0.3
+    bottom = 0.18 + ctx.dz
+    hm_ = cj.hang_map(C, skin, top, bottom, tr)
+    low = cj.BELT_W * 0.2 + 0.003
+    if kind == "kama_pico":
+        # Long Assassin's Creed open-front kama: sweeps from hip sides down to a sharp swallow-point at the back calf
+        a0, a1 = 0.55, 2 * math.pi - 0.55
+        hemf = lambda t, a0=a0, a1=a1: (0.24 + 0.34 * (1 - np.sin(0.5 * math.pi * (t - a0) / (a1 - a0))) ** 1.4  # noqa: E731
+                                        + 0.05 * (1 - cj.tooth((t - a0) / (a1 - a0) * 6, "pico")))
+        decos.append(cj.sheet(C, skin, tr, hm_, dict(bottom=bottom, span=lambda v, a0=a0, a1=a1: (a0, a1), top=top - low, drop0=low, hem=hemf,
+                                                     nu=49, nv=28, ease=(0.004, 0.014), flare=0.26,
+                                                     folds=(9.0, 0.022), mats=(0, 1), band=(1, 1), rachis=0, hold=0.018)))
+    elif kind == "kama_partido":
+        # Split twin-tail Assassin's Creed kama: two long halves open front and back-centre down to the calf
+        for s_a0, s_a1 in ((0.50, math.pi - 0.08), (math.pi + 0.08, 2 * math.pi - 0.50)):
+            hemf = lambda t, a0=s_a0, a1=s_a1: (0.26 + 0.26 * (1 - np.sin(math.pi * (t - a0) / (a1 - a0))) ** 1.2  # noqa: E731
+                                                + 0.045 * (1 - cj.tooth((t - a0) / (a1 - a0) * 3, "pico")))
+            decos.append(cj.sheet(C, skin, tr, hm_, dict(bottom=bottom, span=lambda v, a0=s_a0, a1=s_a1: (a0, a1), top=top - low, drop0=low, hem=hemf,
+                                                         nu=25, nv=28, ease=(0.004, 0.014), flare=0.24,
+                                                         folds=(7.0, 0.020), mats=(5, 1), band=(1, 1), rachis=0, hold=0.018)))
+    elif kind == "kama_asim":
+        # Asymmetrical diagonal Assassin's Creed kama: long down the left leg & back (0.24 m), swept high on the right hip
+        a0, a1 = 0.45, 2 * math.pi - 0.85
+        hemf = lambda t, a0=a0, a1=a1: (0.24 + 0.42 * np.clip((t - math.pi) / (a1 - math.pi), 0, 1) ** 1.3  # noqa: E731
+                                        + 0.045 * (1 - cj.tooth((t - a0) / (a1 - a0) * 5, "pico")))
+        decos.append(cj.sheet(C, skin, tr, hm_, dict(bottom=bottom, span=lambda v, a0=a0, a1=a1: (a0, a1), top=top - low, drop0=low, hem=hemf,
+                                                     nu=41, nv=28, ease=(0.004, 0.014), flare=0.26,
+                                                     folds=(8.0, 0.020), mats=(0, 1), band=(1, 1), rachis=0, hold=0.018)))
+    else:
+        # Long side-flaps kama below the knee (each hip side)
+        for s_a0, s_a1 in ((0.65, 2.35), (2 * math.pi - 2.35, 2 * math.pi - 0.65)):
+            hemf = lambda t, a0=s_a0, a1=s_a1: (0.38 + 0.14 * (1 - np.sin(math.pi * (t - a0) / (a1 - a0))) ** 1.3  # noqa: E731
+                                                + 0.045 * (1 - cj.tooth((t - a0) / (a1 - a0) * 3, "pico")))
+            decos.append(cj.sheet(C, skin, tr, hm_, dict(bottom=bottom, span=lambda v, a0=s_a0, a1=s_a1: (a0, a1), top=top - low, drop0=low, hem=hemf,
+                                                         nu=25, nv=24, ease=(0.004, 0.014), flare=0.22,
+                                                         folds=(6.0, 0.018), mats=(5, 1), band=(1, 1), rachis=0, hold=0.018)))
     return cj.piece("cuero_piernas_m", SSET, ctx.body, ctx.rig, skin, layers, decos, keys)
 
 
@@ -278,10 +293,8 @@ def build(ctx, slot, kind, keys, light=True):
     ob = fn()
     ob.name = ob.data.name = "%s_%s" % (ob.name, kind)
     if light:
-        b = hm.TRIS["chest2" if slot == "chest" and CHESTS[kind]["pauldron"] == "dos"
-                    else "tail" if slot == "legs" and kind == "cola"
-                    else "flaps" if slot == "legs" and kind == "faldones" else slot]
-        hm.lighten(ctx, ob, b, cover=slot != "arms" and not (slot == "legs" and kind == "cola"))
+        b = hm.TRIS["chest2"] if slot == "chest" and CHESTS[kind]["pauldron"] == "dos" else ARMS_TRIS_M if slot == "arms" else KAMA_TRIS_M if slot == "legs" else hm.TRIS[slot]
+        hm.lighten(ctx, ob, b, cover=slot == "feet" or slot == "chest")
     hm.settle(ob, hm.null_key(ctx.body))
     ob["rareza"], ob["juego"], ob["material"], ob["peso"], ob["variantes"] = RARITY, SETNAME, "Cuero", "Ligera", len(LOOKS)
     ob.data.calc_loop_triangles()
