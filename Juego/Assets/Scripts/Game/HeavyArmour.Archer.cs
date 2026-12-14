@@ -107,8 +107,7 @@ public sealed partial class HeavyArmour
         if (piece.Rarity == Rarity.Uncommon) return woman
             ? (IsArcherWomanMontarazSeed(piece.Seed) ? ArcherWomanMontarazPieces(piece) : ArcherUncommonPieces(piece))
             : ArcherManUncommonPieces(piece);
-        // shortcut: his Rare wears the Uncommon ranger until his own Rare set is made.
-        if (piece.Rarity == Rarity.Rare) return woman ? ArcherRarePieces(piece) : ArcherManUncommonPieces(piece);
+        if (piece.Rarity == Rarity.Rare) return ArcherRarePieces(piece, woman);
         if (!woman && piece.Slot == GearSlot.Head) return Array.Empty<string>();
         return piece.Slot switch
         {

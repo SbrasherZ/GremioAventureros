@@ -252,7 +252,7 @@ public sealed partial class HeavyArmour
     {
         var covers = new List<Vector4>();
         foreach (var piece in civil)
-            if (IsCraneMan(piece) || IsLeatherMan(piece) || IsMailMan(piece) || IsArcherManUncommon(piece) || IsArcherWomanMontaraz(piece)) continue; // shortcut: no CoverSkin covers for these sets; add if skin shows through
+            if (IsCraneMan(piece) || IsLeatherMan(piece) || IsMailMan(piece) || IsArcherManUncommon(piece) || IsArcherWomanMontaraz(piece) || (IsArcherRare(piece) && piece.EndsWith(MaleSuffix, StringComparison.Ordinal))) continue; // shortcut: no CoverSkin covers for these sets; add if skin shows through
             else if (IsCraneTop(piece)) covers.AddRange(new[] { CoverJacket, CoverJacketSides });
             else if (IsCraneLegs(piece) && !IsCraneRare(piece)) covers.Add(CoverTrousers);
             else if (IsLeatherCommon(piece)) continue; // the Common set's cuts bare skin on purpose (crop tops, shorts): nothing hidden

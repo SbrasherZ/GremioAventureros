@@ -37,15 +37,24 @@ public sealed partial class HeavyArmour
 
     public static int ArcherRareVariantOf(int seed) => ((seed % ArcherRareVariantCount) + ArcherRareVariantCount) % ArcherRareVariantCount;
 
-    static string[] ArcherRarePieces(GearItem piece) => piece.Slot switch
-    {
-        GearSlot.Chest => new[] { ArcherRareTopPrefix + ArcherRareVariantOf(piece.Seed) },
-        GearSlot.Hands => new[] { ArcherRareBracers },
-        GearSlot.Legs => new[] { ArcherRareLegsPrefix + ArcherRareVariantOf(piece.Seed) },
-        GearSlot.Feet => new[] { ArcherRareBoots },
-        GearSlot.Head => new[] { ArcherHeadPrefix + ArcherHeadShape(piece) },
-        _ => Array.Empty<string>(),
-    };
+    static string[] ArcherRarePieces(GearItem piece, bool woman = true) => woman
+        ? piece.Slot switch
+        {
+            GearSlot.Chest => new[] { ArcherRareTopPrefix + ArcherRareVariantOf(piece.Seed) },
+            GearSlot.Hands => new[] { ArcherRareBracers },
+            GearSlot.Legs => new[] { ArcherRareLegsPrefix + ArcherRareVariantOf(piece.Seed) },
+            GearSlot.Feet => new[] { ArcherRareBoots },
+            GearSlot.Head => new[] { ArcherHeadPrefix + ArcherHeadShape(piece) },
+            _ => Array.Empty<string>(),
+        }
+        : piece.Slot switch
+        {
+            GearSlot.Chest => new[] { ArcherRareTopPrefix + ArcherRareVariantOf(piece.Seed) },
+            GearSlot.Hands => new[] { ArcherRareBracers + "_s" + ArcherRareVariantOf(piece.Seed) },
+            GearSlot.Legs => new[] { ArcherRareLegsPrefix + ArcherRareVariantOf(piece.Seed) },
+            GearSlot.Feet => new[] { ArcherRareBoots + "_s" + ArcherRareVariantOf(piece.Seed) },
+            _ => Array.Empty<string>(),
+        };
 
     // ---------- Colours ----------
 

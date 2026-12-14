@@ -139,7 +139,7 @@ public class ArcherRareSetTests : GuildSceneFixture
         var leather = Dress(Wearer(weight: Armour.Leather));
         yield return null;
         Assert.IsTrue(AnyWitch(sorcerer) && !AnyRare(sorcerer), "woman Sorcerer keeps the witch set");
-        Assert.IsFalse(AnyRare(man), "a man has no Rare archer set");
+        Assert.IsTrue(AnyRare(man), "a man wears his Rare archer set");
         Assert.IsFalse(AnyRare(brawler), "woman Brawler keeps Crane");
         Assert.IsFalse(AnyRare(leather), "leather is not cloth");
         foreach (var f in new[] { sorcerer, man, brawler, leather }) Object.Destroy(f.gameObject);
@@ -262,6 +262,53 @@ public class ArcherRareSetTests : GuildSceneFixture
         Time.captureDeltaTime = 0f;
     }
 
+    static readonly string ManFolder = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "docs", "galeria", "personajes", "arquero_rara_m"));
+
+    [UnityTest, Timeout(1800000)]
+    public IEnumerator ManWearsAllEightRareSeedsAndCaptures()
+    {
+        for (int k = 0; k < HeavyArmour.ArcherRareVariantCount; k++)
+        {
+            var f = Dress(Wearer(seed: k, gender: Gender.Male));
+            yield return null;
+            CollectionAssert.Contains(Worn(f), $"{HeavyArmour.ArcherRareTopPrefix}{k}_m");
+            CollectionAssert.Contains(Worn(f), $"{HeavyArmour.ArcherRareBracers}_s{k}_m");
+            CollectionAssert.Contains(Worn(f), $"{HeavyArmour.ArcherRareLegsPrefix}{k}_m");
+            CollectionAssert.Contains(Worn(f), $"{HeavyArmour.ArcherRareBoots}_s{k}_m");
+            Assert.IsFalse(AnyOtherArcher(f), $"man s{k}: no Common or Uncommon piece");
+            Object.Destroy(f.gameObject);
+            yield return null;
+        }
+
+        var silks = new System.Collections.Generic.HashSet<Color>();
+        for (int seed = 0; seed < 5; seed++)
+        {
+            var f = Dress(Wearer(seed: seed * HeavyArmour.ArcherRareVariantCount, gender: Gender.Male, slots: GearSlot.Chest));
+            yield return null;
+            var mat = Top(f).sharedMaterials.First(m => m.name.StartsWith(HeavyArmour.ArcherRareMatSilk, StringComparison.Ordinal));
+            silks.Add(mat.GetColor("_BaseColor"));
+            Object.Destroy(f.gameObject);
+            yield return null;
+        }
+        Assert.AreEqual(5, silks.Count, "man: five palettes give five silks");
+
+        Directory.CreateDirectory(ManFolder);
+        Game.Guild.DayTime = Guild.TimeAt(DayNoonHour);
+        Time.captureDeltaTime = 1f / FpsStepScale;
+        var set = StageSet();
+        foreach (int seed in new[] { 0, 1 })
+        {
+            var m = Dress(Wearer(seed: seed, gender: Gender.Male));
+            yield return Run(m, SeedFrames);
+            Shot($"rara_s{seed}_frente", m.transform.position - Vector3.up * StageOffsetUp, YawFront, BodyAimHeight, BodySpan, ShotW, ShotH, ManFolder);
+            Shot($"rara_s{seed}_espalda", m.transform.position - Vector3.up * StageOffsetUp, YawBack, BodyAimHeight, BodySpan, ShotW, ShotH, ManFolder);
+            Object.Destroy(m.gameObject);
+            yield return null;
+        }
+        foreach (var o in set) Object.Destroy(o);
+        Time.captureDeltaTime = 0f;
+    }
+
     static IEnumerator Run(AdventurerFigure f, int frames, float speed = 0f)
     {
         Time.timeScale = 1f;
@@ -276,7 +323,7 @@ public class ArcherRareSetTests : GuildSceneFixture
     void Body(AdventurerFigure f, string name, float yaw) => Shot(name, f.transform.position - Vector3.up * StageOffsetUp, yaw, BodyAimHeight, BodySpan, ShotW, ShotH);
     void Close(AdventurerFigure f, string name, float yaw) => Shot(name, f.transform.position - Vector3.up * StageOffsetUp, yaw, BustShotY, BustShotSpan, CloseSize, CloseSize);
 
-    static void Shot(string name, Vector3 floor, float yaw, float height, float span, int width, int tall)
+    static void Shot(string name, Vector3 floor, float yaw, float height, float span, int width, int tall, string folder = null)
     {
         var cam = new GameObject("QA camera").AddComponent<Camera>();
         cam.enabled = false;
@@ -298,7 +345,7 @@ public class ArcherRareSetTests : GuildSceneFixture
         RenderTexture.active = null;
         rt.Release();
         Object.Destroy(rt);
-        File.WriteAllBytes(Path.Combine(Folder, "unity_" + name + ".jpg"), image.EncodeToJPG(JpgQuality));
+        File.WriteAllBytes(Path.Combine(folder ?? Folder, "unity_" + name + ".jpg"), image.EncodeToJPG(JpgQuality));
         Object.Destroy(image);
         Object.Destroy(cam.gameObject);
     }

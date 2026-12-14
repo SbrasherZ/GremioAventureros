@@ -455,7 +455,7 @@ public sealed partial class HeavyArmour : MonoBehaviour
                 if (isClothPiece)
                 {
                     bool uniformSkirt = piece == UniformSkirtPiece;
-                    if (archerCloth && IsArcherRareTop(piece)) LiftCapeShoulder(smr);
+                    if (archerCloth && IsArcherRareTop(piece) && piece.EndsWith(FemaleSuffix, StringComparison.Ordinal)) LiftCapeShoulder(smr);
                     if (leatherLegs) // the leggings, belts and pads are plain skinned meshes: the thigh capsules measure them too
                     {
                         var fitted = SplitFitted(smr, Array.Empty<string>());
