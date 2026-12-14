@@ -388,7 +388,11 @@ public class TownGalleryTests : GuildSceneFixture
 
     static void LogPiece(string what, GameObject piece)
     {
-        int triangles = piece.GetComponentsInChildren<MeshFilter>().Sum(f => f.sharedMesh ? f.sharedMesh.triangles.Length / 3 : 0);
+        int triangles = 0;
+        foreach (var f in piece.GetComponentsInChildren<MeshFilter>())
+            if (f.sharedMesh)
+                for (int s = 0; s < f.sharedMesh.subMeshCount; s++)
+                    triangles += (int)f.sharedMesh.GetIndexCount(s) / 3;
         Debug.Log($"[QA] {what}: {piece.GetComponentsInChildren<MeshRenderer>().Length} renderers, {triangles} triangles");
     }
 

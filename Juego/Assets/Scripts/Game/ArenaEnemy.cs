@@ -748,6 +748,8 @@ public sealed class ArenaEnemy : MonoBehaviour
         }
 
         var profile = SenseCatalog.Of(Spec.Species);
+        float sightRange = SenseRules.EffectiveSightRange(profile, Mind.Pericia);
+        float hearingScale = SenseRules.EffectiveHearing(profile, Mind.Pericia);
         float bestSight = 0f, bestSound = 0f, bestRate = 0f;
         Vector3 bestPos = investigatePos;
         bool bestIsPlayer = false;
@@ -758,12 +760,27 @@ public sealed class ArenaEnemy : MonoBehaviour
             var toTarget = targetPos - transform.position;
             toTarget.y = 0;
             float dist = toTarget.magnitude;
-            float angle = dist > 1e-4f ? Vector3.Angle(Facing, toTarget) : 0f;
-            bool clearLine = arena.HasClearSight(transform.position, targetPos);
-            bool canSpot = arena.CanSpot(transform.position, targetPos);
-            float light = arena.SightLightFactorAt(targetPos, targetTorchLit);
-            float sight = SenseRules.SightStimulus(profile, Mind.Pericia, dist, angle, canSpot, targetSneaking, light);
-            float sound = SenseRules.SoundStimulus(profile, Mind.Pericia, NoiseRules.Radius(targetNoise), dist, clearLine);
+            float baseNoise = targetNoise == MoveNoise.Still ? 0f : NoiseRules.Radius(targetNoise);
+            float maxSound = baseNoise * hearingScale;
+            if (dist > sightRange && dist >= maxSound) return;
+
+            float sight = 0f;
+            if (sightRange > 0f && dist <= sightRange)
+            {
+                float angle = dist > 1e-4f ? Vector3.Angle(Facing, toTarget) : 0f;
+                if (angle <= profile.SightHalfAngle && arena.CanSpot(transform.position, targetPos))
+                {
+                    float light = arena.SightLightFactorAt(targetPos, targetTorchLit);
+                    sight = SenseRules.SightStimulus(profile, Mind.Pericia, dist, angle, true, targetSneaking, light);
+                }
+            }
+
+            float sound = 0f;
+            if (maxSound > 0f && dist < maxSound)
+            {
+                bool clearLine = arena.HasClearSight(transform.position, targetPos);
+                sound = SenseRules.SoundStimulus(profile, Mind.Pericia, baseNoise, dist, clearLine);
+            }
             float rate = sight * SenseTuning.SightGain + sound * SenseTuning.SoundGain;
             if (isPlayer) playerRate = rate;
             if (rate > bestRate)

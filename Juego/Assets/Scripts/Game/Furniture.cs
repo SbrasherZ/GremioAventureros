@@ -232,6 +232,7 @@ public static partial class Furniture
             if (mesh.isReadable)
             {
                 var shape = filter.gameObject.AddComponent<MeshCollider>();
+                shape.cookingOptions |= MeshColliderCookingOptions.UseFastMidphase;
                 shape.sharedMesh = mesh;
                 CrowdMember.AddFurnitureShape(shape);
             }

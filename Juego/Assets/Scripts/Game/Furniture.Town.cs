@@ -1363,6 +1363,15 @@ public static partial class Furniture
     // An adventurer's tent: a tipi, a bell tent, a pyramid or a wall tent with a porch, dyed in the owner's colours (from
     // their seed), a bedroll or a pack, sometimes a campfire or a lantern, and the name sign. Without the Blender models the
     // older code-built shapes stand in.
+    static readonly Dictionary<string, GameObject> TentModelCache = new Dictionary<string, GameObject>(System.StringComparer.Ordinal);
+    static GameObject LoadTentModel(string path)
+    {
+        if (TentModelCache.TryGetValue(path, out var cached) && cached) return cached;
+        var loaded = Resources.Load<GameObject>(path);
+        if (loaded) TentModelCache[path] = loaded;
+        return loaded;
+    }
+
     public static GameObject Tent(int seed, FurnitureStyle style, string owner)
     {
         var k = new FurnitureKit(seed, style);
@@ -1373,7 +1382,8 @@ public static partial class Furniture
         var s = style;
         float top;
         int shape = (seed & int.MaxValue) % 4; // from the seed itself: the four shapes come up evenly among owners
-        var model = Resources.Load<GameObject>($"{TentModelPrefix}{TentModelShapes[shape]}_s{(seed & int.MaxValue) / 4 % TentModelCuts}");
+        string modelPath = $"{TentModelPrefix}{TentModelShapes[shape]}_s{(seed & int.MaxValue) / 4 % TentModelCuts}";
+        var model = LoadTentModel(modelPath);
         GameObject modelled = null;
         float extrasShift = 0f;
         if (model)
