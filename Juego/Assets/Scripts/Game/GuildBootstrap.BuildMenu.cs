@@ -345,8 +345,11 @@ public partial class GuildBootstrap
         else
         {
             int points = AmbienceRules.PointsOf(Catalog[entry].model.ToString());
-            rows.Add(("Ambiente", points <= 0 ? "no suma (es un mueble de uso)"
+            rows.Add(("Tipo", points <= 0 ? "Mueble de uso (estación funcional del gremio)" : "Decoración"));
+            rows.Add(("Ambiente", points <= 0 ? "no suma puntos de ambiente"
                 : $"+{points}   (tienes {owned} · cuentan hasta {AmbienceRules.PiecesCountedPerKind})"));
+            if (!string.IsNullOrEmpty(Catalog[entry].effect))
+                rows.Add(("Uso", Catalog[entry].effect));
             rows.Add(("Va", Furniture.IsOutdoor(Catalog[entry].model) ? "afuera" : "adentro"));
         }
 

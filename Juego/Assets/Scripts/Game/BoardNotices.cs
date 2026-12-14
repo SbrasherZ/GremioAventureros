@@ -109,7 +109,11 @@ public static class BoardNotices
         FitTextWidth(tm, font, slot.Width);
 
         var textRenderer = textGo.GetComponent<MeshRenderer>();
-        if (font != null) textRenderer.sharedMaterial = Furniture.PaintedLabelMaterial(font); // tests depth: no ink through walls or papers
+        if (font != null)
+        {
+            textRenderer.sharedMaterial = Furniture.PaintedLabelMaterial(font); // tests depth: no ink through walls or papers
+            Furniture.TrackLabel(tm, font);
+        }
         textRenderer.shadowCastingMode = ShadowCastingMode.Off;
         textRenderer.receiveShadows = false;
     }

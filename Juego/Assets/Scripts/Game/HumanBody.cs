@@ -146,6 +146,7 @@ public sealed partial class HumanBody : MonoBehaviour
     };
 
     static readonly int BaseMapId = Shader.PropertyToID("_BaseMap");
+    static readonly int EyeDesatId = Shader.PropertyToID("_EyeDesat");
     static readonly int TintId = Shader.PropertyToID("_Tint");
     static readonly int CutoffId = Shader.PropertyToID("_Cutoff");
     static readonly int CullId = Shader.PropertyToID("_Cull");
@@ -603,7 +604,11 @@ public sealed partial class HumanBody : MonoBehaviour
                 else if (slot == TintSlot.Hair) hairMaterials.Add(inst);
                 else if (slot == TintSlot.Brow) browMaterials.Add(inst);
                 else if (slot == TintSlot.Eyeline) eyelineMaterials.Add(inst);
-                else if (slot == TintSlot.Eyes) eyeMaterials.Add(inst);
+                else if (slot == TintSlot.Eyes)
+                {
+                    if (Contains(baseMat.name, "EyeIris")) inst.SetFloat(EyeDesatId, 1f);
+                    eyeMaterials.Add(inst);
+                }
             }
         }
         skinnedRenderer.sharedMaterials = assigned;
@@ -2315,8 +2320,8 @@ public sealed partial class HumanBody : MonoBehaviour
     }
 
     static readonly string[] ArmTokens = { "UpperArm", "LowerArm", "Hand", "Thumb", "Index", "Middle", "Ring", "Little" };
-    static readonly string[] LegTokens = { "UpperLeg", "LowerLeg", "Foot", "Toes" };
-    static readonly string[] TorsoTokens = { "Hips", "Spine", "Chest", "Bust", "Shoulder" };
+    static readonly string[] LegTokens = { "UpperLeg", "LowerLeg", "Foot", "Toes", "Thigh" };
+    static readonly string[] TorsoTokens = { "Hips", "Spine", "Chest", "Bust", "Shoulder", "Glute", "Belly" };
 
     static Mesh GetOrCreatePaintedMesh(bool female, SkinnedMeshRenderer renderer)
     {

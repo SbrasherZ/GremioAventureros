@@ -335,6 +335,7 @@ public partial class GuildBootstrap
     HumanBody creatorBody;
     float creatorYaw;
     float creatorZoom; // 0 = whole body, 1 = face
+    bool creatorDraggingBody;
 
     bool showCreator;
     bool creatorFromPause;
@@ -483,12 +484,17 @@ public partial class GuildBootstrap
         float s = UiTheme.Scale;
         float leftEdge = creatorHideUi ? 0f : Mathf.Round(CreatorMargin * s) + Mathf.Min(Mathf.Round(CreatorLeftWidth * s), Screen.width * 0.3f);
         float rightEdge = creatorHideUi ? Screen.width : Screen.width - Mathf.Round(CreatorMargin * s) - Mathf.Min(Mathf.Round(CreatorRightWidth * s), Screen.width * 0.45f);
-        if (mouse != null && mouse.leftButton.isPressed)
+        if (mouse != null && mouse.leftButton.wasPressedThisFrame)
         {
             float x = mouse.position.ReadValue().x;
-            if (x > leftEdge && x < rightEdge)
-                creatorYaw -= mouse.delta.ReadValue().x * CreatorDragDegreesPerPixel;
+            creatorDraggingBody = GUIUtility.hotControl == 0 && x > leftEdge && x < rightEdge;
         }
+        else if (mouse == null || !mouse.leftButton.isPressed)
+        {
+            creatorDraggingBody = false;
+        }
+        if (creatorDraggingBody && mouse != null)
+            creatorYaw -= mouse.delta.ReadValue().x * CreatorDragDegreesPerPixel;
         CreatorWheelZoom(mouse, leftEdge, rightEdge);
         StepCreatorFigure();
 

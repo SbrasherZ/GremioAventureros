@@ -398,8 +398,8 @@ namespace AdventurersGuild.Core
         public bool IsTwoHanded => MainProfile.Hands == Handedness.TwoHanded && !MainProfile.Ranged;
         public bool IsRanged => MainProfile.Ranged;
         public bool IsMagic => IsRanged && MainProfile.Kind == DamageKind.Magic; // a focus in the main hand: mana instead of vigor
-        // A bow or crossbow takes both hands to hold: no guard, so no parry. A magic focus guards (Guard: RangedReduction).
-        public bool CanGuard => !IsRanged || IsMagic;
+        // A bow or crossbow takes both hands to hold: no guard, so no parry. Magic foci aim on right-click unless holding a shield.
+        public bool CanGuard => !IsRanged || (IsMagic && HasShield);
         // A bow is drawn before each arrow (the right button, free of a guard); a crossbow is not: it loads after the shot.
         public bool Draws => MainProfile.Family == WeaponFamily.Bow;
         // What a heavy blow swings, for the shove contest: the main hand, or both blades when dual wielding.

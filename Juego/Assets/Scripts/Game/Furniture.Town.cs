@@ -1525,8 +1525,8 @@ public static partial class Furniture
         var go = k.Build("Carpa");
         if (modelled) modelled.transform.SetParent(go.transform, false);
         // the name on both faces of the board: read coming to the door and walking past from the other side
-        Label(go.transform, owner, signAt + new Vector3(0, 0.55f, -0.045f), 0, 0.62f, 0.12f);
-        Label(go.transform, owner, signAt + new Vector3(0, 0.55f, 0.005f), 180, 0.62f, 0.12f);
+        Label(go.transform, owner, signAt + new Vector3(0, 0.55f, -0.047f), 0, 0.64f, 0.13f);
+        Label(go.transform, owner, signAt + new Vector3(0, 0.55f, 0.007f), 180, 0.64f, 0.13f);
         return go;
     }
 
@@ -1569,6 +1569,8 @@ public static partial class Furniture
     // Painted letters on a board: a TextMesh child, sized down to fit the width. Not lit: dark ink reads by day and by night.
     public static void Label(Transform parent, string text, Vector3 at, float yaw, float maxWidth, float lineHeight)
     {
+        string safeText = (text ?? "").Trim();
+        if (string.IsNullOrEmpty(safeText)) return;
         var font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
         var go = new GameObject("Letrero");
         go.transform.SetParent(parent, false);
@@ -1577,24 +1579,78 @@ public static partial class Furniture
         var t = go.AddComponent<TextMesh>();
         t.font = font;
         t.fontSize = 48;
-        float height = Mathf.Min(lineHeight, maxWidth / Mathf.Max(1, (text ?? "").Length * 0.5f));
+        float height = Mathf.Min(lineHeight, maxWidth / Mathf.Max(1, safeText.Length * 0.5f));
         t.characterSize = height * 10f / t.fontSize;
         t.anchor = TextAnchor.MiddleCenter;
         t.alignment = TextAlignment.Center;
         t.color = new Color(0.16f, 0.1f, 0.05f);
-        t.text = text ?? "";
+        if (font != null) font.RequestCharactersInTexture(safeText, t.fontSize, t.fontStyle);
+        t.text = safeText;
         var r = go.GetComponent<MeshRenderer>();
         r.sharedMaterial = LabelMaterial(font);
         r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        TrackLabel(t, font);
     }
 
     // The font's own material draws over everything in the world (its depth test follows the GUI's global): this copy is
-    // hidden by walls and by the board behind it.
+    // hidden by walls and by the board behind it. Also refreshes every TextMesh when Unity rebuilds the dynamic font atlas.
     static Material labelMaterial;
+    static Font trackedLabelFont;
+    static bool rebuildingLabelAtlas;
+    static readonly List<TextMesh> trackedLabels = new List<TextMesh>();
     internal static Material PaintedLabelMaterial(Font font) => LabelMaterial(font);
+
+    internal static void TrackLabel(TextMesh tm, Font font)
+    {
+        if (!tm || font == null) return;
+        if (trackedLabelFont != font)
+        {
+            if (trackedLabelFont != null) Font.textureRebuilt -= OnLabelFontRebuilt;
+            trackedLabelFont = font;
+            Font.textureRebuilt += OnLabelFontRebuilt;
+        }
+        if (!trackedLabels.Contains(tm)) trackedLabels.Add(tm);
+    }
+
+    static void OnLabelFontRebuilt(Font rebuilt)
+    {
+        if (rebuildingLabelAtlas || rebuilt == null || rebuilt != trackedLabelFont) return;
+        rebuildingLabelAtlas = true;
+        try
+        {
+            if (labelMaterial && rebuilt.material && rebuilt.material.mainTexture)
+                labelMaterial.mainTexture = rebuilt.material.mainTexture;
+            for (int i = trackedLabels.Count - 1; i >= 0; i--)
+            {
+                var tm = trackedLabels[i];
+                if (!tm) { trackedLabels.RemoveAt(i); continue; }
+                string s = tm.text;
+                if (string.IsNullOrEmpty(s)) continue;
+                tm.text = string.Empty;
+                tm.text = s;
+            }
+        }
+        finally
+        {
+            rebuildingLabelAtlas = false;
+        }
+    }
+
     static Material LabelMaterial(Font font)
     {
-        if (labelMaterial) return labelMaterial;
+        if (labelMaterial)
+        {
+            if (font != null && font.material != null && font.material.mainTexture != null)
+                labelMaterial.mainTexture = font.material.mainTexture;
+            return labelMaterial;
+        }
+        var depthShader = Resources.Load<Shader>("Interfaz/Text3D") ?? Shader.Find("Gremio/Text3D");
+        if (depthShader != null && font != null && font.material != null)
+        {
+            labelMaterial = new Material(depthShader) { name = "Letras pintadas", mainTexture = font.material.mainTexture };
+            labelMaterial.SetColor("_Color", Color.white);
+            return labelMaterial;
+        }
         labelMaterial = new Material(font.material) { name = "Letras pintadas" };
         labelMaterial.SetFloat("unity_GUIZTestMode", (float)UnityEngine.Rendering.CompareFunction.LessEqual);
         return labelMaterial;

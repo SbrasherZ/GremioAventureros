@@ -5,6 +5,7 @@ Shader "Gremio/AnimeToon"
         [MainTexture] _BaseMap ("Base Map", 2D) = "white" {}
         [MainColor] _Tint ("Tint", Color) = (1, 1, 1, 1)
         _TintRight ("Tint On The Right Side (eyes; alpha 0 = Tint)", Color) = (0, 0, 0, 0)
+        _EyeDesat ("Desaturate Base For Eye Tint", Float) = 0.0
         _ShadeThreshold ("Shade Threshold", Range(-1, 1)) = 0.0
         _ShadeSoftness ("Shade Softness", Range(0.001, 0.5)) = 0.06
         _ShadeColor ("Shade Color", Color) = (0.76, 0.72, 0.74, 1)
@@ -210,6 +211,7 @@ Shader "Gremio/AnimeToon"
             float4 _BaseMap_ST;
             half4 _Tint;
             half4 _TintRight;
+            half _EyeDesat;
             half _ShadeThreshold;
             half _ShadeSoftness;
             half4 _ShadeColor;
@@ -1933,6 +1935,12 @@ Shader "Gremio/AnimeToon"
                 float2 baseUV = _BrowWarp.w > 0.5 ? WarpBrowUV(input.uv, browAlpha) : input.uv;
                 half4 tex = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, baseUV);
                 tex.a *= browAlpha;
+                if (_EyeDesat > 0.5h)
+                {
+                    half eyeLuma = dot(tex.rgb, half3(0.299h, 0.587h, 0.114h));
+                    half eyePeak = max(tex.r, max(tex.g, tex.b));
+                    tex.rgb = lerp(eyeLuma, eyePeak, 0.5h).xxx;
+                }
                 half4 albedo = tex * _Tint;
                 if (_TintRight.a > 0.5h && input.bindPos.x > 0.0) // odd eyes: mesh space, Right bones sit at +x (HumanBody)
                     albedo.rgb = tex.rgb * _TintRight.rgb;
@@ -2050,9 +2058,9 @@ Shader "Gremio/AnimeToon"
                 bool tightsTorso = _StockingWaist.x > 0.0 && stockingZone == 1 && input.paintT.x < _StockingWaist.x;
                 bool sideOn = StockingSideOn(input.bindPos.x);
                 bool legPlate = isRing && input.stretch.w > STOCKING_PART_PLATE - 0.5;
-                if (_UnderOn > 0.5h && _SkinPart > 0.5h && _SkinPart < 1.5h && !painted && !isRing && !gloveMesh && !legPlate && (stockingZone == 1 || stockingZone == 3))
+                if (_UnderOn > 0.5h && _SkinPart > 0.5h && _SkinPart < 1.5h && !painted && !isRing && !gloveMesh && !legPlate && (stockingZone == 1 || stockingZone == 3 || (stockingZone == 2 && abs(underS) < _UnderMetrics0.z + 0.04)))
                 {
-                    float uD = stockingZone == 1 ? underD : underBottomD;
+                    float uD = stockingZone == 3 ? underBottomD : underD;
                     int uFabric = (int)round(_UnderStyle.x);
                     int uPattern = (int)round(_UnderStyle.y);
                     int uTrim = (int)round(_UnderStyle.z);

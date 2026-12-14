@@ -850,14 +850,19 @@ public sealed partial class FirstPersonRig : MonoBehaviour
         else if (p.Current == ArenaPlayer.Action.Heavy)
             staff = t < 0.4f ? Pose.Lerp(RaiseStaff, ThrustStaff, Ease(t / 0.4f)) : Pose.Lerp(ThrustStaff, RestStaff, Ease((t - 0.4f) / 0.6f));
         bool both = loadout.MainProfile.Hands == Handedness.TwoHanded;
+        float aim = Ease(p.AimWeight);
         staff = Pose.Lerp(staff, both ? BlockStaff : BlockWeapon, p.BlockWeight);
         if (both)
+        {
+            if (aim > 0f) staff = Pose.Lerp(staff, RaiseStaff, aim * 0.65f);
             return (staff, LowerHand(staff));
+        }
         // One hand casts (a short focus moves less than a staff, from a little higher); the other holds its focus up, higher while
         // a spell charges or flies.
         float raise = p.Current == ArenaPlayer.Action.Charge ? 1 : p.Current is ArenaPlayer.Action.Swing or ArenaPlayer.Action.Heavy ? Mathf.Sin(t * Mathf.PI) : 0;
         var cast = Pose.Lerp(RestStaff, staff, 0.45f).Shifted(OneHandLift * (1 - p.BlockWeight));
-        return (IsBook ? Book(cast, p.BlockWeight) : new Pose(cast.Pos, cast.Blade, FocusEdge), Pose.Lerp(RestFocus, RaiseFocus, raise));
+        if (aim > 0f && !IsBook) cast = Pose.Lerp(cast, new Pose(new Vector3(cast.Pos.x * 0.45f, cast.Pos.y + 0.04f, cast.Pos.z + 0.06f), cast.Blade, cast.Edge), aim);
+        return (IsBook ? Book(cast, p.BlockWeight) : new Pose(cast.Pos, cast.Blade, FocusEdge), Pose.Lerp(RestFocus, RaiseFocus, Mathf.Max(raise, aim * 0.5f)));
     }
 
     (Pose, Pose) CrossbowPoses(ArenaPlayer p, float t)

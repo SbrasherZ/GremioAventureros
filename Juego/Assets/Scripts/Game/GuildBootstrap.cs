@@ -2757,6 +2757,11 @@ public partial class GuildBootstrap : MonoBehaviour
             return totalWaiting - PartySize;
         }
     }
+    // Who stands waiting: a forming party's and each request's leader (members go on with their day), the queue, and the
+    // members of approved groups already called to the square.
+    public int WaitingCount => (party.Count > 0 ? 1 : 0) + counterQueue.Count
+        + counterRequests.Count(r => IsMissionRequest(r) && r.Party.Count > 0)
+        + gatheringParties.Sum(g => g.Members.Count(g.Called.Contains));
     public bool PartyClosed => BossMissionRequest != null;
     public bool PartyResisted => BossMissionRequest?.Resisted ?? false;
     public int FormingPartyCount => party.Count;
@@ -2851,11 +2856,14 @@ public partial class GuildBootstrap : MonoBehaviour
         }
         if (showPause) GUI.depth = PauseGuiDepth;
         EnsureHudStyles();
-        DrawBubbles();
-        DrawTopHud();
-        DrawViewerNotice();
-        DrawMessengerLetter();
-        DrawHudExperienceBar();
+        if (!TutorialDialogueVisible)
+        {
+            DrawBubbles();
+            DrawTopHud();
+            DrawViewerNotice();
+            DrawMessengerLetter();
+            DrawHudExperienceBar();
+        }
 
         float s = UiTheme.Scale;
         if (showOuting || showReports || showWall || showTown)
@@ -2898,11 +2906,14 @@ public partial class GuildBootstrap : MonoBehaviour
             GUI.Label(new Rect((Screen.width - fw) * 0.5f, fy, fw, fh), FloatingNote, bubble);
         }
 
-        DrawNpcSheet();
-        DrawLogToasts();
-        DrawBottomHint();
-        DrawChatPanel();
-        DrawTwitchReplyFeed();
+        if (!TutorialDialogueVisible)
+        {
+            DrawNpcSheet();
+            DrawLogToasts();
+            DrawBottomHint();
+            DrawChatPanel();
+            DrawTwitchReplyFeed();
+        }
         DrawCommandGuide();
         DrawReturnSummary();
         DrawDestinationMap();

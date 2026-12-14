@@ -153,11 +153,14 @@ public partial class GuildBootstrap
         {
             var stat = (Stat)i;
             var row = new Rect(x, y, w, rowH);
-            float labelW = Mathf.Max(0f, w - valueW - btn * 2f - pad);
+            float labelW = Mathf.Min(Mathf.Round(102f * s), w * 0.25f);
+            float effectW = Mathf.Max(0f, w - labelW - valueW - btn * 2f - pad * 2f);
             GUI.Label(new Rect(x, y, labelW, rowH), DisplayText.Of(stat), inventoryStatLeftStyle);
+            if (effectW > 40f * s)
+                GUI.Label(new Rect(x + labelW + pad * 0.5f, y, effectW, rowH), StatShortEffect(stat), inventoryDimNoteStyle);
             string value = stats[stat] > StatTuning.SoftCapFrom ? $"{stats[stat]} (vale {stats.E(stat):0.#})" : stats[stat].ToString();
-            GUI.Label(new Rect(x + labelW, y, valueW, rowH), value, inventoryStatRightStyle);
-            float bx = x + labelW + valueW + pad;
+            GUI.Label(new Rect(x + labelW + effectW + pad, y, valueW, rowH), value, inventoryStatRightStyle);
+            float bx = x + labelW + effectW + pad + valueW + pad;
             GUI.enabled = stats.CanRefund(stat);
             if (GUI.Button(new Rect(bx, y, btn, btn), "−", UiTheme.Button) && stats.Refund(stat)) RefreshBossHoloPanel();
             GUI.enabled = stats.CanSpend(stat);
@@ -184,6 +187,17 @@ public partial class GuildBootstrap
         DrawStatRow(SummaryCell(1, 1), "Crít. físico", $"×{StatRules.CritMultiplier(stats, false):0.00}");
         DrawStatRow(SummaryCell(2, 1), "Crít. mágico", $"×{StatRules.CritMultiplier(stats, true):0.00}");
     }
+
+    static string StatShortEffect(Stat stat) => stat switch
+    {
+        Stat.Strength => "Armas pesadas, empuje, bloqueo",
+        Stat.Dexterity => "Vel. ataque, esquive, crít. físico",
+        Stat.Intelligence => "Maná máx. y daño mágico",
+        Stat.Wisdom => "Regen. maná, curación y res.",
+        Stat.Constitution => "Vida, aplomo y resistencia",
+        Stat.Charisma => "Social / sin efecto en combate",
+        _ => "Probabilidad de crítico",
+    };
 
     // One line on what each stat gives (docs/borradores/estadisticas.md); the arena's panel C lists the full effects.
     static string StatGives(Stat stat)

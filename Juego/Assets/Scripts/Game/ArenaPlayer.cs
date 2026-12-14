@@ -2009,7 +2009,8 @@ public sealed partial class ArenaPlayer : MonoBehaviour
     {
         bool riposting = riposteLeft > 0;
         bool want = (mouse.rightButton.isPressed && Loadout.CanGuard) || riposting; // a bow or crossbow raises no guard
-        Aiming = mouse.rightButton.isPressed && !Loadout.CanGuard && !Loadout.Draws && Current is Action.Idle or Action.Swing; // a bow's right button draws
+        Aiming = mouse.rightButton.isPressed && !Loadout.CanGuard && !Loadout.Draws
+            && (Current is Action.Idle or Action.Swing || (Loadout.IsMagic && Current is Action.Charge or Action.Heavy)); // crossbow and magic aim on right-click
         bool free = Current == Action.Idle || (Current == Action.Swing && resolved) || Current == Action.Charge;
         if (want && !Blocking && free)
         {

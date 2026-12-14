@@ -1131,7 +1131,7 @@ public partial class GuildBootstrap
 
     const float ReturnSummaryCloseGraceSeconds = 0.4f;
     float returnSummaryOpenedAt = float.NegativeInfinity;
-    const float ReturnSummaryBaseWidth = 560f, ReturnSummaryBaseHeight = 520f, ReturnSummaryButtonHeight = 34f;
+    const float ReturnSummaryBaseWidth = 660f, ReturnSummaryBaseHeight = 560f, ReturnSummaryButtonHeight = 36f;
     const float SummaryTitleBaseFont = 19f, SummarySectionBaseFont = 14f, CrownTitleBaseFont = 15f;
     GUIStyle summaryTitleStyle, summarySectionStyle, crownBlockStyle, crownTitleStyle;
     int summaryStylesVersion = -1;
@@ -1174,7 +1174,12 @@ public partial class GuildBootstrap
 
         GUILayout.Label("Grupo", summarySectionStyle);
         foreach (var line in returnCompanionLines)
-            GUILayout.Label("  " + line, UiTheme.WindowText);
+        {
+            GUILayout.BeginVertical(UiTheme.Window);
+            GUILayout.Label(line.Replace(" · ", "\n"), UiTheme.WindowText);
+            GUILayout.EndVertical();
+            GUILayout.Space(Mathf.Round(4f * s));
+        }
 
         GUILayout.Space(Mathf.Round(8f * s));
         GUILayout.Label(returnHaulHeading ?? "Botín traído", summarySectionStyle);
