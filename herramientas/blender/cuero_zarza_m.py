@@ -102,7 +102,7 @@ def cut_cape_thorns(C):
         drop = 0.17 + 0.16 * np.exp(-((x - 1.0) / 0.40) ** 2) + 0.024 * (1 - cj.tooth((x - 1.0) * 6 + 0.5, "pico"))
         lo = 1.38 - drop / nH
         dd = np.minimum((h - lo) * nH, (1.47 - h) * nH)
-        return cl.no_limbs(np.minimum(dd, 0.39 - a), w, 0.25)
+        return cl.no_limbs(np.minimum(dd, 0.17 - a), w, 0.04)
     return d
 
 
@@ -116,7 +116,7 @@ def chest(ctx, cfg, keys):
     bot = (belt_top + hm.JERKIN_OVER_BELT) / nH
     v = hm.NECKS[cfg["neck"]]
     shirt = cj.shirt_layer(C, skin, NP, dict(bot=hm.SHIRT_LOW, front=hm.SHIRT_LOW, collar=hm.SHIRT_COLLAR), 0.0035)
-    sleeves = cj.layer(skin, C, cj.cut_sleeve(C, dict(s1=hm.SLEEVES, arm=cj.SLEEVE_ARM)), cj.EASE_SLEEVE, NP, trim=0, mats=(5, 5),
+    sleeves = cj.layer(skin, C, cj.cut_sleeve(C, dict(s1=hm.SLEEVES, arm=cj.SLEEVE_ARM)), 0.0046, NP, trim=0, mats=(5, 5),
                        extra=cj.sleeve_creases(C, hm.SLEEVES))
     studs = ()
     if cfg["gold"] == "remaches":
@@ -134,7 +134,7 @@ def chest(ctx, cfg, keys):
         cj.filigree(D, C)
     Ls, Ds = [], []
     if cfg["cape"]:
-        cape = cj.layer(skin, C, cut_cape_thorns(C), 0.021, NP, mats=(0, 1), sharp=True)
+        cape = cj.layer(skin, C, cut_cape_thorns(C), 0.011, NP, mats=(0, 1), sharp=True)
         Ls.append(cape)
         Dc = cj.Deco(cape)
         for run, _ in Dc.ring(np.array([0.0, -C.M["hipf"], C.M["crotch"] + 0.45]), (0, 0, 1), -0.35, 0.35, 5):
@@ -143,7 +143,7 @@ def chest(ctx, cfg, keys):
         Ds.append(Dc)
     sides = {"der": (-1,), "dos": (1, -1)}.get(cfg["pauldron"], ())
     for s in sides:
-        S = dict(PAULDRON if len(sides) == 1 else PAULDRON_PAIR, side=s, ease=0.027 if cfg["cape"] else 0.015,
+        S = dict(PAULDRON if len(sides) == 1 else PAULDRON_PAIR, side=s, ease=0.016 if cfg["cape"] else 0.014,
                  stud=lambda D, run: [D.stud(i, 0.0038, 0.0025, 2) for i in run])
         a, b = cj.shoulder(C, skin, NP, S)
         Ls += a
@@ -282,6 +282,13 @@ def feet(ctx, kind, keys):
         layers, Db = cl.boots_parts(C, skin, dict(cut=dict(top=u(S["top"]), tab=S["tab"]), straps=tuple((u(z), 0.018) for z in S["straps"]),
                                                   cuff=S["cuff"], mats=BOOT_MATS, ease=hm.EASE_BOOT))
         decos = Db
+    # Keep the heel block charcoal leather (mat 0) and low-profile so it never pokes below the sole as a flat red plate
+    for D in decos:
+        heel_v = {vi for vi, (anc, _, _, _) in enumerate(D.v) if D.G0[D.tri[anc][0], 2] < 0.02}
+        for vi in heel_v:
+            anc, x, y, z = D.v[vi]
+            D.v[vi] = (anc, x, y, z * 0.35)
+        D.f = [(vs, 0 if vs[0] in heel_v else mat, ref, sm) for vs, mat, ref, sm in D.f]
     return cj.piece("cuero_botas_m", SSET, ctx.body, ctx.rig, skin, layers, decos, keys)
 
 
