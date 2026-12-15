@@ -210,5 +210,48 @@ namespace AdventurersGuild.Core.Tests
                 BodyJiggle.Setting = previousSetting;
             }
         }
+
+        [Test]
+        public void WindowsBuild_UsesExplicitGraphicsApisStartingWithDirect3D11()
+        {
+            Assert.IsFalse(PlayerSettings.GetUseDefaultGraphicsAPIs(BuildTarget.StandaloneWindows64));
+            GraphicsDeviceType[] apis = PlayerSettings.GetGraphicsAPIs(BuildTarget.StandaloneWindows64);
+            Assert.IsNotEmpty(apis);
+            Assert.AreEqual(GraphicsDeviceType.Direct3D11, apis[0]);
+        }
+
+        [Test]
+        public void NeedsScreenResolutionChange_OnlyWhenSizeOrDisplayModeDiffers()
+        {
+            Assert.IsFalse(GameSettings.NeedsScreenResolutionChange(
+                1920, 1080, FullScreenMode.FullScreenWindow,
+                1920, 1080, FullScreenMode.FullScreenWindow));
+            Assert.IsFalse(GameSettings.NeedsScreenResolutionChange(
+                0, 1080, FullScreenMode.Windowed,
+                1920, 1080, FullScreenMode.FullScreenWindow));
+            Assert.IsTrue(GameSettings.NeedsScreenResolutionChange(
+                1280, 720, FullScreenMode.FullScreenWindow,
+                1920, 1080, FullScreenMode.FullScreenWindow));
+            Assert.IsTrue(GameSettings.NeedsScreenResolutionChange(
+                1920, 1080, FullScreenMode.Windowed,
+                1920, 1080, FullScreenMode.FullScreenWindow));
+        }
+
+        [Test]
+        public void ResolveTargetFrameRate_CapsMenusAndAvoidsUncappedSpin()
+        {
+            // Menus stay capped even when VSync is off and FpsLimit is uncapped (0) or above MenuFpsCap.
+            Assert.AreEqual(GameSettings.MenuFpsCap, GameSettings.ResolveTargetFrameRate(vsync: false, fpsLimit: 0, inMenu: true, monitorHz: 60f));
+            Assert.AreEqual(GameSettings.MenuFpsCap, GameSettings.ResolveTargetFrameRate(vsync: false, fpsLimit: 144, inMenu: true, monitorHz: 144f));
+            Assert.AreEqual(30, GameSettings.ResolveTargetFrameRate(vsync: false, fpsLimit: 30, inMenu: true, monitorHz: 60f));
+
+            // Gameplay honors explicit caps and bounds "uncapped" (0) instead of returning -1.
+            Assert.AreEqual(60, GameSettings.ResolveTargetFrameRate(vsync: false, fpsLimit: 60, inMenu: false, monitorHz: 60f));
+            Assert.AreEqual(144, GameSettings.ResolveTargetFrameRate(vsync: false, fpsLimit: 144, inMenu: false, monitorHz: 144f));
+            int uncapped = GameSettings.ResolveTargetFrameRate(vsync: false, fpsLimit: 0, inMenu: false, monitorHz: 60f);
+            Assert.GreaterOrEqual(uncapped, GameSettings.UncappedFpsCeiling);
+            Assert.AreNotEqual(-1, uncapped);
+            Assert.AreEqual(260, GameSettings.ResolveTargetFrameRate(vsync: false, fpsLimit: 0, inMenu: false, monitorHz: 260f));
+        }
     }
 }

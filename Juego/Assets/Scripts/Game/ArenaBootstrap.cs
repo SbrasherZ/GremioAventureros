@@ -164,6 +164,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
     void Start()
     {
         MainThreadWatchdog.Mark("arena Start");
+        GameSettings.SetMenuFrameCap(false);
         PruneCaveStaticCaches();
         ProceduralMesh.PruneDead();
         CombatFx.PruneDead();

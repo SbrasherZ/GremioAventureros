@@ -2,10 +2,11 @@ using System.Collections.Generic;
 using System.Text;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 
 // Menu "Gremio": creates/updates Bajo, Medio and Alto URP assets, renderer assets and ProjectSettings Quality Levels.
-static class GraphicsLevelsMenu
+public static class GraphicsLevelsMenu
 {
     const string SettingsFolder = "Assets/Settings";
     const string SourceRpPath = SettingsFolder + "/PC_RPAsset.asset";
@@ -160,6 +161,16 @@ static class GraphicsLevelsMenu
             lodBias: LodBiasHigh,
             skinWeights: SkinWeights.FourBones),
     };
+
+    [MenuItem("Gremio/Priorizar Direct3D 11 en Windows")]
+    public static void PrioritizeDirect3D11OnWindows()
+    {
+        PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.StandaloneWindows64, false);
+        PlayerSettings.SetGraphicsAPIs(BuildTarget.StandaloneWindows64,
+            new[] { GraphicsDeviceType.Direct3D11, GraphicsDeviceType.Direct3D12 });
+        AssetDatabase.SaveAssets();
+        Debug.Log("GraphicsLevelsMenu: StandaloneWindows64 graphics APIs set to Direct3D11, Direct3D12.");
+    }
 
     [MenuItem("Gremio/Crear niveles de gráficos")]
     static void CreateGraphicsLevels()

@@ -216,7 +216,20 @@ public partial class GuildBootstrap
     /// <summary>
     /// True while the guild pause menu is open (exposed for PlayMode tests).
     /// </summary>
-    public static bool Paused { get; private set; }
+    static bool paused;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetPauseStatics() => paused = false;
+
+    public static bool Paused
+    {
+        get => paused;
+        private set
+        {
+            paused = value;
+            GameSettings.SetMenuFrameCap(paused);
+        }
+    }
 
     bool showPause;
     PausePage pausePage;
@@ -284,6 +297,7 @@ public partial class GuildBootstrap
     void OpenPauseMenu()
     {
         if (showPause) return;
+        pendingBuildAfterSeat = false;
         showPause = true;
         CloseHoloImmediate();
         if (showInventoryMenu) CloseInventoryMenu();

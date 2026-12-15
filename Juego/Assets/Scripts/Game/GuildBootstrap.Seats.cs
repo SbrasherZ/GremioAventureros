@@ -16,6 +16,7 @@ public partial class GuildBootstrap
     Seat seat;
     Vector3 seatBodyAt, seatHome, seatChairRest, seatPullDir;
     float seatBodyYaw, seatChairOut;
+    bool pendingBuildAfterSeat;
     readonly List<(string key, string label)> seatProbeRows = new List<(string, string)>();
 
     bool SeatBodyPlaced => seatPhase != SeatPhase.None && seatPhase != SeatPhase.Releasing;
@@ -76,6 +77,23 @@ public partial class GuildBootstrap
         var human = playerFigure.Human;
         var (pose, yaw) = seat.BodyPose(human.Female, human.transform.lossyScale.y);
         var clips = playerFigure.Clips;
+        if (BossRole && !building && keyboard.bKey.wasPressedThisFrame && TutorialOverlaysClear)
+        {
+            if (seatPhase == SeatPhase.Seated || seatPhase == SeatPhase.Settling)
+            {
+                pendingBuildAfterSeat = true;
+                seatPhase = SeatPhase.Leaving;
+            }
+            else if (seatPhase == SeatPhase.SittingDown)
+            {
+                pendingBuildAfterSeat = true;
+            }
+            else if (seatPhase == SeatPhase.Going)
+            {
+                pendingBuildAfterSeat = true;
+                seatPhase = SeatPhase.Returning;
+            }
+        }
         bool getUp = keyboard.wKey.wasPressedThisFrame || keyboard.sKey.wasPressedThisFrame || keyboard.spaceKey.wasPressedThisFrame
             || keyboard.eKey.wasPressedThisFrame && seat != GuildHall.BossSeat; // E there opens the office
         seatBodyYaw = yaw;
@@ -98,7 +116,7 @@ public partial class GuildBootstrap
             case SeatPhase.Settling:
                 SlideChair(seat.SeatedOut, dt); // the body goes in with the chair: its pose is the seat's
                 seatBodyAt = pose;
-                if (seatChairOut <= seat.SeatedOut) seatPhase = SeatPhase.Seated;
+                if (seatChairOut <= seat.SeatedOut) seatPhase = pendingBuildAfterSeat ? SeatPhase.Leaving : SeatPhase.Seated;
                 break;
             case SeatPhase.Seated:
                 seatBodyAt = pose;
@@ -160,6 +178,8 @@ public partial class GuildBootstrap
 
     void EndSeat()
     {
+        bool openBuild = pendingBuildAfterSeat;
+        pendingBuildAfterSeat = false;
         if (seat)
         {
             if (seat.Occupant == player) seat.Occupant = null;
@@ -210,6 +230,7 @@ public partial class GuildBootstrap
         {
             title = "Sentado";
             if (AtBossChair) rows.Add(("E", "Oficina del Jefe"));
+            if (BossRole && !building) rows.Add(("B", "Construir"));
             rows.Add(("W", "Levantarse"));
             return true;
         }

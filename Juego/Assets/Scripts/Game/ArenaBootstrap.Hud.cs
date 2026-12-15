@@ -1304,6 +1304,7 @@ public sealed partial class ArenaBootstrap
 
     void OnDestroy()
     {
+        GameSettings.SetMenuFrameCap(false);
         MainThreadWatchdog.Mark("old arena torn down");
         if (!SceneSwitch.Loading) MainThreadWatchdog.Disarm(); // a test teardown or leaving play: nothing beats any more
         if (eyeHalfTex) Destroy(eyeHalfTex);

@@ -20,6 +20,7 @@ public partial class ArenaBootstrap
         }
         if (ActiveOuting == null || !k.escapeKey.wasPressedThisFrame || BuildPanelOpen || !Player.Alive) return false;
         outingPauseOpen = true;
+        GameSettings.SetMenuFrameCap(true);
         outingPauseTimeScale = Time.timeScale;
         Time.timeScale = 0f;
         outingPauseInputBefore = Player.InputEnabled;
@@ -33,6 +34,7 @@ public partial class ArenaBootstrap
     {
         if (!outingPauseOpen) return;
         outingPauseOpen = false;
+        GameSettings.SetMenuFrameCap(false);
         Time.timeScale = outingPauseTimeScale;
         Player.InputEnabled = outingPauseInputBefore;
         Cursor.lockState = CursorLockMode.Locked;

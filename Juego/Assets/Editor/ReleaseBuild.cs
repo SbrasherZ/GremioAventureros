@@ -2,6 +2,7 @@ using System.Linq;
 using UnityEditor;
 using UnityEditor.Build.Reporting;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 // Windows build for the GitHub releases: Unity.exe -batchmode -projectPath Juego -executeMethod ReleaseBuild.Windows -quit
 public static class ReleaseBuild
@@ -9,8 +10,20 @@ public static class ReleaseBuild
     const string Output = "Builds/GuildMasterRespawn/GuildMaster Respawn.exe";
     const string PublicName = "GuildMaster Respawn"; // window title and the players' save folder; the editor keeps «Juego» so the author's saves and prefs stay put
 
+    static void EnsureWindowsDirect3D11First()
+    {
+        if (!PlayerSettings.GetUseDefaultGraphicsAPIs(BuildTarget.StandaloneWindows64))
+        {
+            GraphicsDeviceType[] current = PlayerSettings.GetGraphicsAPIs(BuildTarget.StandaloneWindows64);
+            if (current != null && current.Length > 0 && current[0] == GraphicsDeviceType.Direct3D11)
+                return;
+        }
+        GraphicsLevelsMenu.PrioritizeDirect3D11OnWindows();
+    }
+
     public static void Windows()
     {
+        EnsureWindowsDirect3D11First();
         var scenes = EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToArray();
         string editorName = PlayerSettings.productName;
         PlayerSettings.productName = PublicName;

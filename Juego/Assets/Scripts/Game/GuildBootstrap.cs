@@ -443,15 +443,28 @@ public partial class GuildBootstrap : MonoBehaviour
         catch (System.Exception e) { Debug.LogWarning($"Narrative data unreadable, plain mission reports and no traits: {e.Message}"); return NarrativeData.Empty; }
     }
 
-    // Lore: every new adventurer arrives from another world through the summoning circle.
-    void SummonUpToCapacity()
+    const float StaggeredArrivalInterval = 0.28f;
+    bool staggerArrivals;
+    float nextStaggeredArrivalAt;
+
+    void BeginStaggeredArrivals()
     {
         if (ArrivalsOnHold) return;
+        staggerArrivals = true;
+        nextStaggeredArrivalAt = Time.unscaledTime;
+    }
+
+    // Lore: every new adventurer arrives from another world through the summoning circle.
+    void SummonUpToCapacity(int maxBatch = int.MaxValue)
+    {
+        if (ArrivalsOnHold || maxBatch <= 0) return;
         SummonPending(); // viewers waiting in the queue get the new places first
-        while (guild.NpcArrivalDue)
+        int spawned = 0;
+        while (guild.NpcArrivalDue && spawned < maxBatch)
         {
             bool paced = guild.Adventurers.Count >= Guild.StartPopulation;
             SummonNpc();
+            spawned++;
             guild.LastNpcArrivalHours = guild.ElapsedHours;
             if (paced) break; // past the first ones, one at a time: the next comes HoursPerSummon later
         }
@@ -580,6 +593,9 @@ public partial class GuildBootstrap : MonoBehaviour
         bool hardcore = false, Crest crest = null, bool streamer = false)
     {
         MoveToNewGameSlot();
+        staggerArrivals = false;
+        nextStaggeredArrivalAt = 0f;
+        pendingBuildAfterSeat = false;
         AdventurerNpc.ClearGatherings();
         foreach (var npc in NpcsThisFrame())
         {

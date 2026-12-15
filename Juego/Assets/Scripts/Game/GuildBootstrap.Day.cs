@@ -57,7 +57,24 @@ public partial class GuildBootstrap
         if (dawn != null && dawn.Left.Count > 0) HandleDawnDepartures(dawn.Left);
         if (dawn != null) HandleLoyalStays(dawn.StayedLoyal);
         if (dawn != null && ScarRules.FadeBruises(guild.PlayerLook, guild.Day)) SpawnPlayerBody(); // fight bruises last ScarRules.BruiseDays
-        if (!ArrivalsOnHold && (guild.Capacity > lastCapacity || guild.NpcArrivalDue)) { SummonUpToCapacity(); RefreshTown(); } // the newcomer gets its tent pitch at once, not at the next town check
+        if (!ArrivalsOnHold && (guild.Capacity > lastCapacity || guild.NpcArrivalDue))
+        {
+            if (staggerArrivals)
+            {
+                if (Time.unscaledTime >= nextStaggeredArrivalAt)
+                {
+                    SummonUpToCapacity(maxBatch: 1);
+                    RefreshTown();
+                    nextStaggeredArrivalAt = Time.unscaledTime + StaggeredArrivalInterval;
+                    if (!guild.NpcArrivalDue) staggerArrivals = false;
+                }
+            }
+            else
+            {
+                SummonUpToCapacity();
+                RefreshTown(); // the newcomer gets its tent pitch at once, not at the next town check
+            }
+        }
         if (dawn != null)
         {
             if (PreparedOuting != null && (!IsMissionActive(PreparedOuting.Mission) || !IsMissionTimeOpen(PreparedOuting.Mission)))

@@ -171,7 +171,7 @@ public partial class GuildBootstrap
             Log($"La Corona entregó {Currency.Format(Guild.StartingCopper)} como capital inicial del gremio", LogTab.Town);
             ShowFloatingNote($"Tutorial saltado. Recibiste {Currency.Format(Guild.StartingCopper)} y " + (guild.StreamerMode ? "tus viewers ya pueden entrar con !unirse." : "los aventureros ya empiezan a llegar."));
         }
-        SummonUpToCapacity();
+        BeginStaggeredArrivals();
         if (TutorialOverlaysClear)
         {
             Cursor.lockState = CursorLockMode.Locked;
@@ -216,7 +216,7 @@ public partial class GuildBootstrap
                         Log($"La Corona entregó {Currency.Format(Guild.StartingCopper)} como capital inicial del gremio", LogTab.Town);
                         ShowFloatingNote($"Recibiste 5 de plata ({Currency.Format(Guild.StartingCopper)}) para la caja del gremio.");
                     }
-                    SummonUpToCapacity();
+                    BeginStaggeredArrivals();
                     tutorialLineIndex = 0;
                     tutorialDialogueOpen = true;
                     Save();

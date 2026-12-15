@@ -306,6 +306,8 @@ public static class GameSettings
     // Frame-rate caps offered in Pantalla (0 = no cap); only used with VSync off, VSync already paces to the display.
     public static readonly int[] FpsLimits = { 0, 30, 60, 120, 144 };
     public const int DefaultFpsLimit = 0;
+    public const int MenuFpsCap = 60;
+    public const int UncappedFpsCeiling = 240;
 
     // Camera effects some players dislike: outside the presets and off until chosen.
     public const bool DefaultMotionBlur = false;
@@ -1082,6 +1084,10 @@ public static class GameSettings
     public static bool UnderTest => !PlayerGraphicsForTest && (Application.isBatchMode || testRunner);
     public static bool PlayerGraphicsForTest; // a gallery shot that must go through the player's graphics path, batch mode included
     static bool testRunner;
+    static bool menuFrameCapActive;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetScreenStatics() => menuFrameCapActive = false;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void DetectTestRun() => testRunner = GameObject.Find("Code-based tests runner");
@@ -1173,22 +1179,65 @@ public static class GameSettings
     const float MinPhysicsHz = 50f; // Unity's default step: never coarser than that
     const float MaxPhysicsHz = 240f; // cap the physics cost on very fast displays
 
-    static void ApplyScreen(bool userInitiated)
+    /// <summary>
+    /// Returns true only when target screen dimensions or display mode differ from the current display state.
+    /// </summary>
+    public static bool NeedsScreenResolutionChange(
+        int targetWidth,
+        int targetHeight,
+        FullScreenMode targetMode,
+        int currentWidth,
+        int currentHeight,
+        FullScreenMode currentMode) =>
+        targetWidth > 0 && targetHeight > 0
+        && (targetWidth != currentWidth || targetHeight != currentHeight || targetMode != currentMode);
+
+    /// <summary>
+    /// Resolves Application.targetFrameRate, keeping menus capped and avoiding completely uncapped spins with VSync off.
+    /// </summary>
+    public static int ResolveTargetFrameRate(bool vsync, int fpsLimit, bool inMenu, float monitorHz)
     {
-        if (GameSettings.UnderTest) return;
-        QualitySettings.vSyncCount = VSync ? 1 : 0;
-        Application.targetFrameRate = FpsLimit > 0 ? FpsLimit : -1; // ignored while VSync is on
+        if (vsync) return fpsLimit > 0 ? fpsLimit : -1;
+        int ceiling = fpsLimit > 0
+            ? fpsLimit
+            : Mathf.Max(UncappedFpsCeiling, monitorHz > 0f ? Mathf.CeilToInt(monitorHz) : 0);
+        return inMenu ? Mathf.Min(ceiling, MenuFpsCap) : ceiling;
+    }
+
+    /// <summary>
+    /// Caps frame rate while menus pause the world with VSync off so empty scenes do not spin integrated GPUs.
+    /// </summary>
+    public static void SetMenuFrameCap(bool active)
+    {
+        if (menuFrameCapActive == active) return;
+        menuFrameCapActive = active;
+        if (UnderTest) return;
+        ApplyFramePacing();
+    }
+
+    static void ApplyFramePacing()
+    {
+        bool vsync = VSync;
+        QualitySettings.vSyncCount = vsync ? 1 : 0;
         // Cloth (armour skirts) only moves on physics steps: one step per displayed frame, or a leg crosses a stale skirt.
         // shortcut: matches the refresh rate, so with VSync off or a frame drop some frames still get 0 or 2 steps.
         float hz = (float)Screen.currentResolution.refreshRateRatio.value;
+        Application.targetFrameRate = ResolveTargetFrameRate(vsync, FpsLimit, menuFrameCapActive, hz);
         Time.fixedDeltaTime = 1f / Mathf.Clamp(hz > 0f ? hz : FallbackPhysicsHz, MinPhysicsHz, MaxPhysicsHz);
+    }
 
-        // Avoid hijacking the Unity Editor Game View resolution at Play startup; apply on explicit player choice or in standalone builds.
+    static void ApplyScreen(bool userInitiated)
+    {
+        if (GameSettings.UnderTest) return;
+        ApplyFramePacing();
+
+        // Avoid hijacking the Unity Editor Game View resolution at Play startup or forcing swapchain resets when size and mode match.
         if (!Application.isEditor || userInitiated)
         {
             var res = CurrentResolution;
-            if (res.Width > 0 && res.Height > 0)
-                Screen.SetResolution(res.Width, res.Height, DisplayMode);
+            FullScreenMode mode = DisplayMode;
+            if (NeedsScreenResolutionChange(res.Width, res.Height, mode, Screen.width, Screen.height, Screen.fullScreenMode))
+                Screen.SetResolution(res.Width, res.Height, mode);
         }
         Changed?.Invoke();
     }
