@@ -799,7 +799,9 @@ public class OutingCaveTests
     public IEnumerator CaveBootsDarkWithPlayerTorchLitTTogglesItAndCaveFullyLitRestoresAmbient()
     {
         ArenaBootstrap.CaveFullyLitForTest = false;
-        yield return BootWithOuting(SampleOuting(11));
+        var outing = SampleOuting(11);
+        outing.Party[0].HasTorch = true;
+        yield return BootWithOuting(outing);
 
         Assert.IsTrue(RenderSettings.fog, "fog is enabled in dark cave");
         Assert.AreEqual(CaveTuningGame.CaveFogDensity, RenderSettings.fogDensity, 1e-5f);
@@ -819,7 +821,8 @@ public class OutingCaveTests
         var fireSystems = fireFx.GetComponentsInChildren<ParticleSystem>(true);
         Assert.GreaterOrEqual(fireSystems.Length, 2, "lit torch has flame and spark particle systems");
         Assert.IsTrue(fireSystems.All(ps => ps.isPlaying), "fire particle systems play while torch is lit");
-        Assert.IsTrue(Arena.Party[0].GetComponentsInChildren<Transform>(true).Any(t => t.name == "AntorchaAliadoProp"), "companion carries physical handheld torch");
+        Assert.IsTrue(Arena.Party[0].GetComponentsInChildren<Transform>(true).Any(t => t.name == "AntorchaAliadoProp"), "companion with HasTorch carries physical handheld torch");
+        Assert.IsFalse(Arena.Party[1].GetComponentsInChildren<Transform>(true).Any(t => t.name == "AntorchaAliado" || t.name == "AntorchaAliadoProp"), "companion without HasTorch does not carry a free torch");
 
         yield return Press(Key.T);
         Assert.IsFalse(Arena.PlayerTorchLit, "T turns torch off");
@@ -850,7 +853,9 @@ public class OutingCaveTests
     public IEnumerator TorchBurnsDownCanBeThrownToLightFloorAndPickedBackUp()
     {
         ArenaBootstrap.CaveFullyLitForTest = false;
-        yield return BootWithOuting(SampleOuting(11));
+        var outing = SampleOuting(11);
+        outing.Party[0].HasTorch = true;
+        yield return BootWithOuting(outing);
 
         yield return null;
         float initialFuel = Arena.PlayerTorchRemainingSeconds;

@@ -255,10 +255,16 @@ public sealed partial class FirstPersonRig : MonoBehaviour
     // The Boss's own body (FirstPersonBody) takes the hands' place: the sleeves and fists are hidden, the held weapons stay.
     public Transform Hand(int i) => hands[i];
     bool armsVisible = true;
+    bool heldVisible = true;
     public bool ArmsVisible
     {
         get => armsVisible;
         set { if (armsVisible == value) return; armsVisible = value; ApplyArmsVisible(); }
+    }
+    public bool HeldVisible
+    {
+        get => heldVisible;
+        set { if (heldVisible == value) return; heldVisible = value; ApplyArmsVisible(); }
     }
 
     void ApplyArmsVisible()
@@ -267,7 +273,10 @@ public sealed partial class FirstPersonRig : MonoBehaviour
         {
             foreach (var r in forearms[i].GetComponentsInChildren<Renderer>(true)) r.enabled = armsVisible;
             foreach (var r in hands[i].GetComponentsInChildren<Renderer>(true))
-                if (!held[i] || !r.transform.IsChildOf(held[i])) r.enabled = armsVisible;
+            {
+                bool isHeld = held[i] && r.transform.IsChildOf(held[i]);
+                r.enabled = isHeld ? heldVisible : armsVisible;
+            }
         }
     }
 
@@ -292,7 +301,7 @@ public sealed partial class FirstPersonRig : MonoBehaviour
         if (l.Off != null) Hold(l.Off, 1);
         bowString = bow ? held[1].GetComponentInChildren<BowString>() : null;
         BowStance = 0f;
-        if (!armsVisible) ApplyArmsVisible();
+        if (!armsVisible || !heldVisible) ApplyArmsVisible();
         ShowHeld();
     }
 

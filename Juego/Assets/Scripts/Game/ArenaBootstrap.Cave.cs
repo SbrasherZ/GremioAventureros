@@ -247,7 +247,8 @@ public sealed partial class ArenaBootstrap
         for (int i = 0; i < Party.Length; i++)
         {
             var ally = Party[i];
-            if (!ally) continue;
+            if (!ally || !outingCompanions.TryGetValue(ally, out var adv) || !adv.HasTorch) continue;
+            if (adv.OffHand != null || adv.MainHand?.Hands == Handedness.TwoHanded) continue;
             var torchGo = new GameObject("AntorchaAliado");
             torchGo.transform.SetParent(ally.transform, false);
             torchGo.transform.localPosition = new Vector3(0f, CaveTuningGame.CompanionTorchHeight, CaveTuningGame.CompanionTorchOffsetZ);
@@ -2035,10 +2036,10 @@ public sealed partial class ArenaBootstrap
 
     static string VeinOreDisplayName(CaveOre ore) => ore switch
     {
-        CaveOre.Copper => "veta de cobre",
-        CaveOre.Iron => "veta de hierro",
-        CaveOre.Coal => "veta de carbón",
-        _ => "veta",
+        CaveOre.Copper => Loc.T("veta de cobre", "copper vein"),
+        CaveOre.Iron => Loc.T("veta de hierro", "iron vein"),
+        CaveOre.Coal => Loc.T("veta de carbón", "coal vein"),
+        _ => Loc.T("veta", "vein"),
     };
 
     void RestAtCaveCampfire(CavePropEntry prop)

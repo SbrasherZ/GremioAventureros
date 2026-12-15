@@ -62,7 +62,7 @@ public partial class AdventurerFigure
         var wrist = at - turn * Vector3.down * PalmOffset;
         var rawBend = lower.position - upper.position + Vector3.down * ElbowDownBias;
         var reachDir = (wrist - upper.position).normalized;
-        var defaultBend = (i == 0 ? 1f : -1f) * model.right * 0.40f + Vector3.down * 0.75f - model.forward * 0.55f;
+        var defaultBend = (i == 0 ? 1f : -1f) * model.right * 0.65f - model.forward * 0.75f - model.up * 0.25f;
         bool badPole = rawBend.sqrMagnitude < 1e-6f || rawBend.y > 0.1f || Mathf.Abs(Vector3.Dot(rawBend.normalized, reachDir)) > 0.92f;
         var (elbow, end) = TwoBoneIk.Solve(upper.position, wrist, bend ?? (badPole ? defaultBend : rawBend),
             Vector3.Distance(upper.position, lower.position), Vector3.Distance(lower.position, hand.position));

@@ -39,7 +39,7 @@ namespace AdventurersGuild.Core
             if (CanteenDeal(a) is TradeOffer canteen) return canteen;
             if (a.Wheat < NeedsTuning.WheatPerBread && WheatDeal(a) is TradeOffer wheat
                 && wheat.Items[0].units >= NeedsTuning.WheatPerBread - a.Wheat) return wheat;
-            return BookDeal(a) ?? SpareCanteenDeal(a) ?? ArmourDeal(a) ?? SaleOffer(a);
+            return BookDeal(a) ?? SpareCanteenDeal(a) ?? TorchDeal(a) ?? ArmourDeal(a) ?? SaleOffer(a);
         }
 
         // Who walks up next out of the free ones: somebody with no canteen first, then a cook out of wheat (the guild's bread), then
@@ -78,7 +78,10 @@ namespace AdventurersGuild.Core
                     return deal.Price == o.Price ? null : "Cambió el precio";
                 }
                 var (id, units) = o.Items[0];
-                var now = id == ShowcaseTuning.CanteenId ? (CanteenDeal(a) ?? SpareCanteenDeal(a)) : id == NeedsTuning.WheatId ? WheatDeal(a) : BookDeal(a);
+                var now = id == ShowcaseTuning.CanteenId ? (CanteenDeal(a) ?? SpareCanteenDeal(a))
+                    : id == NeedsTuning.WheatId ? WheatDeal(a)
+                    : id == ShowcaseTuning.TorchId ? TorchDeal(a)
+                    : BookDeal(a);
                 if (now == null || now.Items[0].units < units) return "Ya no puede comprarlo";
                 return (long)o.Price * now.Items[0].units == (long)now.Price * units ? null : "Cambió el precio";
             }
@@ -117,6 +120,15 @@ namespace AdventurersGuild.Core
             int price = ShowcasePrice(Story?.FindResource(ShowcaseTuning.CanteenId));
             if (price <= 0 || a.Copper < price) return null;
             return Purchase(a, ShowcaseTuning.CanteenId, 1, price, ShowcaseTuning.CanteenCrownCost);
+        }
+
+        TradeOffer TorchDeal(Adventurer a)
+        {
+            if (a == null || a == PlayerAdventurer || a.HasTorch) return null;
+            if (a.OffHand != null || a.MainHand?.Hands == Handedness.TwoHanded) return null;
+            int price = ShowcasePrice(Story?.FindResource(ShowcaseTuning.TorchId));
+            if (price <= 0 || a.Copper < price) return null;
+            return Purchase(a, ShowcaseTuning.TorchId, 1, price, ShowcaseTuning.TorchCrownCost);
         }
 
         // Experienced adventurers buy spare canteens up to CanteenCarry once they have mission experience and comfortable savings.
@@ -177,6 +189,7 @@ namespace AdventurersGuild.Core
             ShopIncomeToday += income;
             if (id == ShowcaseTuning.CanteenId) a.EmptyCanteens += units;
             else if (id == NeedsTuning.WheatId) a.Wheat += units;
+            else if (id == ShowcaseTuning.TorchId) a.HasTorch = true;
             else if (JobForBook(id) is MainJob job) a.SetMainJobLevel(job, 1);
             a.Memories.Add(MemoryKind.Purchase, Memory.BossId, null, Day, Feeling.Joy, MemoryWeights.Purchase);
         }

@@ -71,6 +71,7 @@ namespace AdventurersGuild.Core
         public int Bread, Water, EmptyCanteens, Wheat;
         public int Potions, Antidotes; // crafted consumables carried apart from the pack
         public bool BigPack;
+        public bool HasTorch; // bought at the guild showcase; carried in caves when off-hand is free
         // The temple's blessing, kept until their next mission.
         public bool Blessed;
         public MemoryBook Memories = new MemoryBook();

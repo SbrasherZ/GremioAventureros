@@ -288,6 +288,7 @@ namespace AdventurersGuild.Core
         public int Happiness;         // missing before version 72: StartHappiness - SnubHappiness x Grudges (OldSaveHappiness)
         public int Potions, Antidotes; // missing before version 24: 0
         public bool BigPack;           // missing before version 24: false
+        public bool HasTorch;
         public List<MemoryData> Memories; // missing before version 32: empty
         public int BossRelation;          // missing before version 42: 0
         public int GatheringExperience;   // pre-version 56; migrated to JobExperience[Miner] on load
@@ -1071,7 +1072,7 @@ namespace AdventurersGuild.Core
                     Armour = a.Armour.Select(Of).ToList(),
                     Traits = a.Traits == null ? null : new List<string>(a.Traits), Tent = a.Tent, Pack = Of(a.Pack),
                     Hunger = a.Hunger, Thirst = a.Thirst, Bread = a.Bread, Water = a.Water, EmptyCanteens = a.EmptyCanteens, Wheat = a.Wheat, Social = a.Social,
-                    Potions = a.Potions, Antidotes = a.Antidotes, BigPack = a.BigPack, Blessed = a.Blessed,
+                    Potions = a.Potions, Antidotes = a.Antidotes, BigPack = a.BigPack, HasTorch = a.HasTorch, Blessed = a.Blessed,
                     SuppliesToday = a.SuppliesToday, TrainingsToday = g.TrainingsToday(a), RentsStallToday = g.RentsStallToday(a),
                     Memories = a.Memories?.Entries.ConvertAll(m => new MemoryData
                     {
@@ -1291,6 +1292,7 @@ namespace AdventurersGuild.Core
                     Potions = Math.Max(0, a.Potions),
                     Antidotes = Math.Max(0, a.Antidotes),
                     BigPack = a.BigPack,
+                    HasTorch = a.HasTorch,
                     Blessed = a.Blessed,
                     InjuredUntilDay = Math.Max(0, a.InjuredUntilDay),
                 };

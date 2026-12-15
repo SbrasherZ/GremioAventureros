@@ -278,5 +278,16 @@ namespace AdventurersGuild.Core
             price = deal.Price;
             return true;
         }
+
+        public bool TryBuyTorch(Adventurer adventurer) => TryBuyTorch(adventurer, out _);
+
+        public bool TryBuyTorch(Adventurer adventurer, out int price)
+        {
+            price = 0;
+            if (!BuysByItself || !(TorchDeal(adventurer) is TradeOffer deal)) return false;
+            CompletePurchase(deal);
+            price = deal.Price;
+            return true;
+        }
     }
 }
