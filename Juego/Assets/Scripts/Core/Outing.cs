@@ -5,7 +5,7 @@ namespace AdventurersGuild.Core
 {
     public static class OutingTuning
     {
-        public const int PartySize = 2;
+        public const int PartySize = 3; // companions beside the Boss/player (4 total, matching Mission.MaxParty)
         public const int PericiaBase = 60;
         public const int PericiaPerRank = 5;
         public const float ReturnDelaySeconds = 3f;
