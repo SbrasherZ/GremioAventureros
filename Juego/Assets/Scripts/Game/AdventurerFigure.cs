@@ -215,11 +215,11 @@ public partial class AdventurerFigure : MonoBehaviour
         foreach (var go in held) if (go) go.SetActive(!on);
     }
 
-    public void Cast(FigureClips.CastTake take, float windup, float after, Element element = Element.None)
+    public void Cast(FigureClips.CastTake take, float windup, float after, Element element = Element.None, Color? tintOverride = null)
     {
         clips?.Cast(take, windup, after);
         if (book != null && book.IsOpen) book.Flip(windup);
-        else if (orb != null && orb.IsOpen) orb.Charge(element, windup);
+        else if (orb != null && orb.IsOpen) orb.Charge(element, windup, tintOverride);
         else return;
         flashIn = windup;
     }

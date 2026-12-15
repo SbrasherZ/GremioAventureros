@@ -359,7 +359,7 @@ namespace AdventurersGuild.Core
         public const int StarterCopper = 100; // 1 silver: two breads and a few waters at NeedsTuning prices
         public static void GiveStarterKit(Adventurer a, Random rng)
         {
-            a.Equip(WeaponGenerator.Generate(ClassWeapons.Of(a.Class)[0], rng.Next(), forcedRarity: Rarity.Common));
+            a.Equip(ClassGuide.StarterWeapons(a.Class, rng.Next()).Main);
             a.Copper += StarterCopper;
         }
 

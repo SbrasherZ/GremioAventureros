@@ -366,6 +366,17 @@ namespace AdventurersGuild.Core
             return HealerDecision.None;
         }
 
+        // Fallback basic (0) or charged (1) focus attack when support/damage skills are unavailable (e.g. cooldown or low mana).
+        public static int DecideFallbackCombo(float mana, float enemyDistance, bool enemyClearLine,
+            float basicReach = ShamanTuning.BoltReach, float chargedReach = ShamanTuning.BoltReach,
+            float chargedMana = ShamanTuning.ChargedMana, bool preferCharged = true)
+        {
+            if (!enemyClearLine) return -1;
+            if (preferCharged && enemyDistance <= chargedReach && mana >= chargedMana) return 1;
+            if (enemyDistance <= basicReach) return 0;
+            return -1;
+        }
+
         static bool CanUse(in HealerSituation s, int slot, out SkillRecipe recipe)
         {
             recipe = SkillCatalog.Healer[slot];

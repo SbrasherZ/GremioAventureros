@@ -20,13 +20,14 @@ namespace AdventurersGuild.Core
             (new[] { Stat.Wisdom }, new[] { Stat.Constitution }),                    // Healer
         };
 
-        // What the crystal hands over, common: a weapon of the class's first family; the Knight also gets a shield (its skills
-        // use it), so its weapon is the first one-handed one from the seed on.
+        // What the crystal hands over, common: a main-hand weapon of the class's first family (never off-hand-only such as a reliquary);
+        // the Knight also gets a shield (its skills use it), so its weapon is the first one-handed one from the seed on.
         public static (Weapon Main, Weapon Off) StarterWeapons(AdventurerClass c, int seed = GearTuning.StarterWeaponSeed)
         {
             bool shield = c == AdventurerClass.Knight;
             var main = Starter(ClassWeapons.Of(c)[0], seed);
-            while (shield && main.Hands != Handedness.OneHanded) main = Starter(main.Family, unchecked(++seed));
+            while (main.Hands == Handedness.OffHandOnly || (shield && main.Hands != Handedness.OneHanded))
+                main = Starter(main.Family, unchecked(++seed));
             return (main, shield ? Starter(WeaponFamily.Shield, seed) : null);
         }
 

@@ -355,7 +355,7 @@ namespace AdventurersGuild.Core
         // for a bow or single-shot crossbow, one normal shot with the ammunition loaded (CombatRules.ShotFactor; ammo is its
         // AmmoTuning factor, wood when not told); else the plain basic blow.
         public static float BasePower(Loadout l, float ammo = CombatTuning.DrawnShotDamage) => l.IsMagic
-            ? l.MainDamage / CombatTuning.MagicBasicFactor
+            ? l.SpellDamage
             : CombatRules.Light(l, 0).Damage * CombatRules.ShotFactor(l, ammo);
 
         // Kinds of skill derived from recipe data (passives act on kinds, never on skill ids).

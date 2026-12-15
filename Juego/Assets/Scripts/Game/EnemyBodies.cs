@@ -790,13 +790,15 @@ public sealed class GoblinBody : EnemyBody
         pending = attack;
         pendingWindup = windup;
         pendingAfter = after;
-        if (!Caster || attack == null || !(attack.Cast || attack.Id == "mana_bolt")) return;
+        if (!Caster || attack == null || !(attack.Cast || attack.Id is "mana_bolt" or "healer_bolt")) return;
         pending = null;
-        var take = attack.Id == "mana_bolt" ? FigureClips.CastTake.Flick
+        var take = attack.Id is "mana_bolt" or "healer_bolt" ? FigureClips.CastTake.Flick
             : attack.Heavy ? FigureClips.CastTake.Heavy
             : attack.Recipe is { Shape: SkillShape.Ground } ? FigureClips.CastTake.Down
             : FigureClips.CastTake.Palm;
-        figure.Cast(take, windup, after, attack.Recipe != null && attack.Recipe.Element != Element.None ? attack.Recipe.Element : Spec.Element);
+        var boltTint = Spec.Duelist?.Class == AdventurerClass.Healer && attack.Recipe == null && Spec.Element == Element.None
+            ? CombatFx.HealTint : (Color?)null;
+        figure.Cast(take, windup, after, attack.Recipe != null && attack.Recipe.Element != Element.None ? attack.Recipe.Element : Spec.Element, boltTint);
     }
 
     public override void Sit() => figure.Sit();
@@ -883,7 +885,7 @@ public sealed class GoblinBody : EnemyBody
                 AdventurerClass.Marksman => (Find(WeaponFamily.Bow, Rarity.Rare, w => w.Type != WeaponType.LongBow, 1), null),
                 AdventurerClass.Sorcerer => (Find(WeaponFamily.Staff, Rarity.Rare, w => true, 1), null),
                 AdventurerClass.Warlock => (Find(WeaponFamily.DarkFocus, Rarity.Rare, w => true, 1), null),
-                _ => (Find(WeaponFamily.HolySymbol, Rarity.Rare, w => true, 1), null),
+                _ => (Find(WeaponFamily.HolySymbol, Rarity.Rare, w => w.Type == WeaponType.Sceptre, 1), null),
             };
         if (spec.IsBoss)
             return (Find(WeaponFamily.Mace, Rarity.Rare, w => w.Hands == Handedness.OneHanded, 1), Find(WeaponFamily.Shield, Rarity.Uncommon, w => w.Type == WeaponType.Shield, 2));

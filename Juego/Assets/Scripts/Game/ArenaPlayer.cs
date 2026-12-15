@@ -1217,8 +1217,9 @@ public sealed partial class ArenaPlayer : MonoBehaviour
         if (Loadout.IsRanged)
         {
             if (!Loadout.IsMagic) b = b.Times(Passives.AlertShot(Time.timeAsDouble)); // Pie Atento: an arrow or bolt takes it
+            Color? boltTint = Loadout.IsMagic && Loadout.IsHealerFocus && b.Element == Element.None ? CombatFx.HealTint : (Color?)null;
             Projectile.Fire(arena, ShotOrigin(), cam.forward, b, Loadout.MainProfile.Family is WeaponFamily.Bow or WeaponFamily.Crossbow or WeaponFamily.RepeatingCrossbow,
-                b.Heavy && CombatRules.Pierces(Loadout));
+                b.Heavy && CombatRules.Pierces(Loadout), boltTint);
             arena.Fx.Whoosh(1.4f);
             EndStealth();
             return 1;

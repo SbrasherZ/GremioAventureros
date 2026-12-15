@@ -1082,5 +1082,39 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(DefenceTuning.MaxTier, new Loadout(Sword, Shield, armourTier: 99).ArmourTier);
             Assert.AreEqual(0, new Loadout(Sword, Shield, armourTier: -2).ArmourTier);
         }
+
+        [Test]
+        public void HealerFocusHasLowerBasicAndChargedDamageWithoutWeakeningSkills()
+        {
+            var sceptre = Find(WeaponFamily.HolySymbol, w => w.Type == WeaponType.Sceptre && w.Effects.Count == 0);
+            var staff = Find(WeaponFamily.Staff, w => w.Type == WeaponType.Staff && w.Effects.Count == 0);
+            var crook = Find(WeaponFamily.Staff, w => w.Type == WeaponType.Crook && w.Effects.Count == 0);
+
+            var healerLoadout = new Loadout(sceptre);
+            var crookLoadout = new Loadout(crook);
+            var mageLoadout = new Loadout(staff);
+
+            Assert.IsTrue(healerLoadout.IsHealerFocus);
+            Assert.IsTrue(crookLoadout.IsHealerFocus);
+            Assert.IsFalse(mageLoadout.IsHealerFocus);
+            Assert.AreEqual(CombatTuning.HealerBasicFactor, healerLoadout.MagicBasicFactor, 1e-5f);
+            Assert.AreEqual(CombatTuning.MagicBasicFactor, mageLoadout.MagicBasicFactor, 1e-5f);
+            Assert.Less(CombatTuning.HealerBasicFactor, CombatTuning.MagicBasicFactor);
+
+            Assert.AreEqual(healerLoadout.SpellDamage * CombatTuning.HealerBasicFactor, CombatRules.Light(healerLoadout, 0).Damage, 1e-4f);
+            Assert.AreEqual(healerLoadout.SpellDamage * CombatTuning.HealerBasicFactor * CombatTuning.ChargeMultiplier[2], CombatRules.Heavy(healerLoadout, 3).Damage, 1e-4f);
+            Assert.AreEqual(crookLoadout.SpellDamage * CombatTuning.HealerBasicFactor, CombatRules.Light(crookLoadout, 0).Damage, 1e-4f);
+
+            float magePerDamage = CombatRules.Light(mageLoadout, 0).Damage / mageLoadout.MainProfile.Damage;
+            float healerPerDamage = CombatRules.Light(healerLoadout, 0).Damage / healerLoadout.MainProfile.Damage;
+            Assert.Less(healerPerDamage, magePerDamage);
+
+            // Skills and healing keep full SpellDamage.
+            Assert.AreEqual(healerLoadout.SpellDamage, SkillRules.BasePower(healerLoadout), 1e-4f);
+            var touch = SkillCatalog.Healer[HealerRules.SoothingTouchSlot];
+            var stats = StatRules.Suggested(AdventurerClass.Healer, 10);
+            Assert.AreEqual(SkillRules.HitHeal(healerLoadout.SpellDamage, touch) * StatRules.HealFactor(stats),
+                SkillRules.ExpectedHeal(healerLoadout, touch, stats), 1e-3f);
+        }
     }
 }

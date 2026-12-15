@@ -573,7 +573,7 @@ public sealed partial class CombatFx
 
     // What a projectile carries in flight, and the flash where it leaves from: an arrow a thin streak, a thrown dagger a wider
     // one, a spell its element's trail, particles and light. Returns the zigzag of a lightning bolt (Crackle moves it), else null.
-    public LineRenderer DressShot(Transform shot, bool arrow, bool dagger, Element e, Vector3 from, Vector3 dir)
+    public LineRenderer DressShot(Transform shot, bool arrow, bool dagger, Element e, Vector3 from, Vector3 dir, Color? tint = null)
     {
         if (!this) return null;
         SkillEffects++;
@@ -582,7 +582,7 @@ public sealed partial class CombatFx
             Trail(shot, dagger ? SteelTint : Color.white, dagger ? DaggerTrailWidth : ArrowTrailWidth, ArrowTrailSeconds, 1.5f);
             return null;
         }
-        var c = SpellColor(e);
+        var c = e == Element.None && tint.HasValue ? tint.Value : SpellColor(e);
         Puff(from, 0.08f, 0.45f, c, 0.7f, 4f, LaunchFlashSeconds);
         Emit(Tinted(c), from, dir, 6, 4f, 0.03f, 0.25f, 0.6f);
         switch (e)
@@ -640,12 +640,12 @@ public sealed partial class CombatFx
     }
 
     // Where a shot ends on something: an arrow a few sparks, a spell its element's burst.
-    public void ShotImpact(Vector3 at, Vector3 dir, bool arrow, Element e)
+    public void ShotImpact(Vector3 at, Vector3 dir, bool arrow, Element e, Color? tint = null)
     {
         if (!this) return;
         dir = dir.sqrMagnitude > 1e-6f ? dir.normalized : Vector3.forward;
         if (arrow) { Emit(sparks, at, -dir, 5, 3f, 0.025f, 0.2f, 0.9f); return; }
-        var c = SpellColor(e);
+        var c = e == Element.None && tint.HasValue ? tint.Value : SpellColor(e);
         ElementBurst(at, -dir, c, false);
         switch (e)
         {

@@ -147,8 +147,8 @@ namespace AdventurersGuild.Core
             new[] { WeaponFamily.Staff, WeaponFamily.Wand, WeaponFamily.Grimoire, WeaponFamily.Orb },
             // Warlock. Death (Necromancer, Curser) and Pact (Summoner, Possessed): dark focus, staff or grimoire, a ritual dagger, an orb.
             new[] { WeaponFamily.DarkFocus, WeaponFamily.Staff, WeaponFamily.Dagger, WeaponFamily.Grimoire, WeaponFamily.Orb },
-            // Healer. Grace (Cleric, Herald) and Judgement (Inquisitor, Martyr): mace with a holy symbol, or a staff; an orb in the off hand.
-            new[] { WeaponFamily.Mace, WeaponFamily.HolySymbol, WeaponFamily.Staff, WeaponFamily.Orb },
+            // Healer. Grace (Cleric, Herald) and Judgement (Inquisitor, Martyr): holy symbol (sceptre), mace, staff, orb.
+            new[] { WeaponFamily.HolySymbol, WeaponFamily.Mace, WeaponFamily.Staff, WeaponFamily.Orb },
         };
 
         public static IReadOnlyList<WeaponFamily> Of(AdventurerClass c) => ByClass[(int)c];

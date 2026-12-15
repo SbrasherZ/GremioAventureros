@@ -2065,7 +2065,8 @@ public sealed class ArenaEnemy : MonoBehaviour
         }
 
         if (Time.time >= cooldownUntil
-            && TryHealerAction(player, clearEnemy, clearEnemy ? clearDist : closestDist, clearEnemy != null))
+            && (TryHealerAction(player, clearEnemy, clearEnemy ? clearDist : closestDist, clearEnemy != null)
+                || TryHealerBasic(clearEnemy, clearDist)))
             return;
 
         if (!closestEnemy)
@@ -2217,6 +2218,23 @@ public sealed class ArenaEnemy : MonoBehaviour
             return false;
         }
         return true;
+    }
+
+    bool TryHealerBasic(ArenaEnemy clearEnemy, float clearDist)
+    {
+        if (!clearEnemy || !clearEnemy.Alive) return false;
+        var combos = Spec.Combos;
+        if (combos.Length < 2 || combos[0][0].Recipe != null || combos[1][0].Recipe != null) return false;
+        bool preferCharged = rng.Next(2) == 1;
+        int idx = HealerRules.DecideFallbackCombo(Mana.Current, clearDist, true,
+            StepReach(combos[0][0]), StepReach(combos[1][0]), combos[1][0].Mana, preferCharged);
+        if (idx < 0) return false;
+
+        healTarget = null;
+        healTargetIsPlayer = false;
+        Foe = clearEnemy;
+        if (StartCombo(idx, 1, false)) return true;
+        return idx != 0 && StartCombo(0, 1, false);
     }
 
     bool ShouldCancelSupportCast(ArenaPlayer player)

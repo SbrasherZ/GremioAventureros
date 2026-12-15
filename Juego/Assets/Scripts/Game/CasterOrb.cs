@@ -82,10 +82,10 @@ public sealed class CasterOrb : MonoBehaviour
         if (on) gameObject.SetActive(true);
     }
 
-    // Prepares a spell for `seconds`: swells and goes from the rest colour to the element's.
-    public void Charge(Element element, float seconds)
+    // Prepares a spell for `seconds`: swells and goes from the rest colour to the element's (or a healer tint override).
+    public void Charge(Element element, float seconds, Color? tintOverride = null)
     {
-        tint = element == Element.None ? new Color(0.8f, 0.9f, 1f) : CombatFx.ElementColor(element);
+        tint = element == Element.None ? (tintOverride ?? new Color(0.8f, 0.9f, 1f)) : CombatFx.ElementColor(element);
         chargeLength = Mathf.Max(0.05f, seconds);
         charge = chargeLength;
         settle = 0f;

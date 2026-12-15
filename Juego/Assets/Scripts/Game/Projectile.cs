@@ -28,15 +28,16 @@ public sealed class Projectile : MonoBehaviour
     // a lightning bolt's zigzag.
     Element element;
     Element spellElement; // an enemy spell's damage element, taken when it leaves (its caster may be gone when it lands)
+    Color? tint;
     bool solid, spin;
     LineRenderer crackle;
 
     // pierce: a charged arrow or bolt (CombatRules.Pierces) goes through its first target and hits one more behind, for less.
-    public static void Fire(ArenaBootstrap arena, Vector3 from, Vector3 dir, Blow blow, bool arrow, bool pierce = false)
+    public static void Fire(ArenaBootstrap arena, Vector3 from, Vector3 dir, Blow blow, bool arrow, bool pierce = false, Color? tint = null)
     {
         float speedFactor = arena && arena.Player && arena.Player.Passives != null ? arena.Player.Passives.ArrowSpeedFactor : 1f;
         float speed = (arrow ? ArrowSpeed * (blow.Heavy ? 1.3f : 1) : BoltSpeed) * speedFactor;
-        var p = Make(arena, from, dir * speed, arrow, element: blow.Element);
+        var p = Make(arena, from, dir * speed, arrow, element: blow.Element, tint: tint);
         p.fromPlayer = true;
         p.blow = blow;
         p.pierce = pierce;
@@ -71,7 +72,9 @@ public sealed class Projectile : MonoBehaviour
         var v = d / time + Vector3.up * (0.5f * Gravity * time);
         bool bolt = owner.Spec.Duelist is { Caster: true } || owner.Spec.Weapon == GoblinWeapon.Focus;
         var recipeElement = a?.Recipe != null ? a.Recipe.Element : Element.None;
-        var p = Make(arena, from, v, !bolt, element: recipeElement);
+        Color? boltTint = bolt && recipeElement == Element.None && owner.Spec.Element == Element.None
+            && owner.Spec.Duelist?.Class == AdventurerClass.Healer ? CombatFx.HealTint : (Color?)null;
+        var p = Make(arena, from, v, !bolt, element: recipeElement, tint: boltTint);
         p.owner = owner;
         p.foe = owner.Foe;
         p.duel = owner.Dueling;
@@ -82,7 +85,7 @@ public sealed class Projectile : MonoBehaviour
         p.gravity = Gravity;
     }
 
-    static Projectile Make(ArenaBootstrap arena, Vector3 from, Vector3 velocity, bool arrow, bool dagger = false, Element element = Element.None)
+    static Projectile Make(ArenaBootstrap arena, Vector3 from, Vector3 velocity, bool arrow, bool dagger = false, Element element = Element.None, Color? tint = null)
     {
         var k = new FurnitureKit(0, null);
         if (dagger)
@@ -97,23 +100,24 @@ public sealed class Projectile : MonoBehaviour
             k.Box(Furniture.Plain(new Color(0.5f, 0.5f, 0.52f), 0.8f, 0.6f), new Vector3(0, 0, 0.37f), new Vector3(0.018f, 0.004f, 0.05f));
             for (int i = 0; i < 2; i++) k.Box(Furniture.Plain(new Color(0.85f, 0.85f, 0.8f)), new Vector3(0, 0, -0.3f), i == 0 ? new Vector3(0.002f, 0.035f, 0.08f) : new Vector3(0.035f, 0.002f, 0.08f));
         }
-        else k.Ball(Furniture.Glow(CombatFx.SpellColor(element), 4), Vector3.zero, CombatFx.ShotCore(element));
+        else k.Ball(Furniture.Glow(element == Element.None && tint.HasValue ? tint.Value : CombatFx.SpellColor(element), 4), Vector3.zero, CombatFx.ShotCore(element));
         var go = k.Build(dagger ? "Daga" : arrow ? "Flecha" : "Proyectil");
         var p = go.AddComponent<Projectile>();
         p.arena = arena;
         p.velocity = velocity;
         go.transform.SetPositionAndRotation(from, Quaternion.LookRotation(velocity));
         p.element = element;
+        p.tint = tint;
         p.solid = arrow || dagger;
         p.spin = dagger;
-        if (arena && arena.Fx) p.crackle = arena.Fx.DressShot(go.transform, arrow && !dagger, dagger, element, from, velocity.normalized);
+        if (arena && arena.Fx) p.crackle = arena.Fx.DressShot(go.transform, arrow && !dagger, dagger, element, from, velocity.normalized, tint);
         return p;
     }
 
     // The burst where it ends on a body.
     void Impact(Vector3 at)
     {
-        if (arena && arena.Fx) arena.Fx.ShotImpact(at, velocity, solid, element);
+        if (arena && arena.Fx) arena.Fx.ShotImpact(at, velocity, solid, element, tint);
     }
 
     void Update()

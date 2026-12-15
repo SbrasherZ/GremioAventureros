@@ -31,6 +31,29 @@ namespace AdventurersGuild.Core.Tests
         }
 
         [Test]
+        public void HealerStartsWithOneHandedSceptreAcrossSeeds()
+        {
+            var (defaultMain, defaultOff) = ClassGuide.StarterWeapons(AdventurerClass.Healer);
+            Assert.AreEqual(WeaponFamily.HolySymbol, defaultMain.Family, "default seed");
+            Assert.AreEqual(WeaponType.Sceptre, defaultMain.Type, "default seed");
+            Assert.AreEqual(Handedness.OneHanded, defaultMain.Hands, "default seed");
+            Assert.IsNull(defaultOff);
+
+            for (int seed = 0; seed < 40; seed++)
+            {
+                var (main, off) = ClassGuide.StarterWeapons(AdventurerClass.Healer, seed);
+                Assert.AreEqual(WeaponFamily.HolySymbol, main.Family, $"seed {seed}");
+                Assert.AreEqual(WeaponType.Sceptre, main.Type, $"seed {seed}");
+                Assert.AreEqual(Handedness.OneHanded, main.Hands, $"seed {seed}");
+                Assert.IsNull(off);
+            }
+
+            var healer = new Adventurer("Lia") { Class = AdventurerClass.Healer };
+            Guild.GiveStarterKit(healer, new Random(7));
+            Assert.AreEqual(WeaponType.Sceptre, healer.MainHand.Type);
+        }
+
+        [Test]
         public void StarterWeaponsCanBeWieldedByTheirClass()
         {
             foreach (var c in Classes)

@@ -73,6 +73,7 @@ namespace AdventurersGuild.Core
         // ammunition (AmmoTuning); DrawnShotDamage is the wooden one, the rule's default when no quiver is known.
         public const float DrawBase = 2.0f, DrawFloor = 0.75f, DrawnShotDamage = AmmoTuning.WoodDamage;
         public const float MagicBasicFactor = 0.5f;     // weakens only a magic focus's own basic attack, not its skills (spells use full SpellDamage)
+        public const float HealerBasicFactor = 0.35f;   // healer foci (holy symbol, crook) deal less base basic/charged damage than sorcerer/warlock foci
         public const float OrbCastFactor = 0.75f;       // an orb in the off hand: skills cast in this share of the time
         public const float GrimoireManaFactor = 0.7f;   // a grimoire in the main hand: skills cost this share of their mana
 
@@ -398,6 +399,8 @@ namespace AdventurersGuild.Core
         public bool IsTwoHanded => MainProfile.Hands == Handedness.TwoHanded && !MainProfile.Ranged;
         public bool IsRanged => MainProfile.Ranged;
         public bool IsMagic => IsRanged && MainProfile.Kind == DamageKind.Magic; // a focus in the main hand: mana instead of vigor
+        public bool IsHealerFocus => MainProfile.Family == WeaponFamily.HolySymbol || Main.Type == WeaponType.Crook;
+        public float MagicBasicFactor => IsHealerFocus ? CombatTuning.HealerBasicFactor : CombatTuning.MagicBasicFactor;
         // A bow or crossbow takes both hands to hold: no guard, so no parry. Magic foci aim on right-click unless holding a shield.
         public bool CanGuard => !IsRanged || (IsMagic && HasShield);
         // A bow is drawn before each arrow (the right button, free of a guard); a crossbow is not: it loads after the shot.
@@ -415,7 +418,7 @@ namespace AdventurersGuild.Core
         // Full spell base of a magic focus before stat potency and recipe % (MainDamage is this × MagicBasicFactor for a focus).
         public float SpellDamage => MainProfile.Damage * MainProfile.Power + SpellBoost;
         // What one blow or shot of the main hand is worth before the chain or charge multiplies it (a focus's own attacks are weak).
-        public float MainDamage => (MainProfile.Damage * MainProfile.Power + SpellBoost) * (IsMagic ? CombatTuning.MagicBasicFactor : 1);
+        public float MainDamage => (MainProfile.Damage * MainProfile.Power + SpellBoost) * (IsMagic ? MagicBasicFactor : 1);
 
         public (float reduction, float vigorPerDamage) Guard =>
             HasShield ? (CombatTuning.ShieldReduction, CombatTuning.ShieldVigorPerDamage)

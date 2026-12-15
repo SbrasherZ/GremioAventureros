@@ -1193,6 +1193,38 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(HealerTuning.PreferredRange, healerSpec.PreferredRange, 1e-4f);
         }
 
+        [Test]
+        public void SkilledHealerHasLowerDamageBasicAndChargedFocusAttacksAndFallsBackWhenOutOfMana()
+        {
+            var healer = new Duelist { Class = AdventurerClass.Healer, Pericia = AllyTuning.DefaultPericia, Stats = StatRules.Suggested(AdventurerClass.Healer, AllyTuning.DefaultLevel), Skilled = true };
+            var sorcerer = new Duelist { Class = AdventurerClass.Sorcerer, Pericia = AllyTuning.DefaultPericia, Stats = StatRules.Suggested(AdventurerClass.Sorcerer, AllyTuning.DefaultLevel), Skilled = true };
+            var healerSpec = new EnemySpec { Species = Species.Goblin, Weapon = DuelRules.Style(healer), Duelist = healer, Seed = 1 };
+            var sorcererSpec = new EnemySpec { Species = Species.Goblin, Weapon = DuelRules.Style(sorcerer), Duelist = sorcerer, Seed = 1 };
+
+            var healerBasic = healerSpec.Combos[0][0];
+            var healerCharged = healerSpec.Combos[1][0];
+            var sorcBasic = sorcererSpec.Combos[0][0];
+            var sorcCharged = sorcererSpec.Combos[1][0];
+
+            Assert.AreEqual("healer_bolt", healerBasic.Id);
+            Assert.AreEqual("healer_charged_bolt", healerCharged.Id);
+            Assert.IsNull(healerBasic.Recipe);
+            Assert.IsTrue(healerBasic.Ranged && healerBasic.Spell);
+            Assert.IsTrue(healerCharged.Ranged && healerCharged.Spell);
+            Assert.AreEqual(0f, healerBasic.Mana);
+            Assert.AreEqual(ShamanTuning.ChargedMana, healerCharged.Mana);
+            Assert.AreEqual(ShamanTuning.HealerBasicDamage, healerBasic.Damage, 1e-4f);
+            Assert.AreEqual(ShamanTuning.HealerChargedDamage, healerCharged.Damage, 1e-4f);
+            Assert.Less(healerBasic.Damage, sorcBasic.Damage);
+            Assert.Less(healerCharged.Damage, sorcCharged.Damage);
+
+            // Fallback: with 0 mana and clear line within reach, fires basic (0); with mana, can fire charged (1); blocked or out of reach -> -1.
+            Assert.AreEqual(0, HealerRules.DecideFallbackCombo(0f, 10f, true));
+            Assert.AreEqual(1, HealerRules.DecideFallbackCombo(ShamanTuning.ChargedMana, 10f, true));
+            Assert.AreEqual(-1, HealerRules.DecideFallbackCombo(50f, 10f, false));
+            Assert.AreEqual(-1, HealerRules.DecideFallbackCombo(50f, ShamanTuning.BoltReach + 1f, true));
+        }
+
         static double[] AllReady(int length)
         {
             var r = new double[length];

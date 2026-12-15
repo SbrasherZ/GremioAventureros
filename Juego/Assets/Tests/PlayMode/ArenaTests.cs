@@ -842,6 +842,200 @@ public class ArenaTests : ArenaFixture
         Assert.AreEqual(Player.MaxHealth, Player.Health, "the faraway player takes no damage");
         Assert.AreEqual(0, Arena.TokensTaken, "a hostile targeting a companion holds no player attack token");
     }
+
+    [UnityTest]
+    public IEnumerator HealerCompanionFiresLightGreenBasicBoltWhenOutOfManaAndWhenChased()
+    {
+        Arena.SpawnParty(new[]
+        {
+            new Duelist { Class = AdventurerClass.Healer, Pericia = AllyTuning.DefaultPericia, Stats = StatRules.Suggested(AdventurerClass.Healer, AllyTuning.DefaultLevel), Skilled = true },
+        });
+        var companion = Arena.Party[0];
+        companion.transform.position = new Vector3(0f, 0f, -6f);
+        var goblin = Arena.Spawn(Goblin(GoblinWeapon.Club), new Vector3(0f, 0f, 10f));
+        goblin.Passive = true;
+        yield return Ready(companion);
+        yield return Ready(goblin);
+
+        companion.Mana.Spend(companion.Mana.Current, Time.timeAsDouble);
+        float before = goblin.Health;
+        bool sawBolt = false;
+        Color seenColor = Color.black;
+        yield return WaitUntil(() =>
+        {
+            if (!sawBolt)
+            {
+                var bolt = Object.FindAnyObjectByType<Projectile>();
+                if (bolt != null)
+                {
+                    var mr = bolt.GetComponentInChildren<MeshRenderer>();
+                    if (mr != null) { seenColor = mr.sharedMaterial.color; sawBolt = true; }
+                }
+            }
+            return goblin.Health < before;
+        }, 10, "out-of-mana healer companion fires basic bolt and damages target");
+
+        Assert.IsTrue(sawBolt, "a projectile should have been observed in flight");
+        Assert.AreEqual(CombatFx.HealTint.r, seenColor.r, 0.05f);
+        Assert.AreEqual(CombatFx.HealTint.g, seenColor.g, 0.05f);
+        Assert.AreEqual(CombatFx.HealTint.b, seenColor.b, 0.05f);
+        Assert.Less(goblin.Health, before);
+
+        // When chased inside RetreatRange (< 6 m) with 0 mana, the companion still fires basic bolts while backing off.
+        companion.Mana.Spend(companion.Mana.Current, Time.timeAsDouble);
+        goblin.transform.position = companion.transform.position + companion.Facing * 3f;
+        float startChasedDist = Vector3.Distance(companion.transform.position, goblin.transform.position);
+        float beforeChased = goblin.Health;
+        yield return WaitUntil(() => goblin.Health < beforeChased && Vector3.Distance(companion.transform.position, goblin.transform.position) > startChasedDist + 0.5f,
+            10, "chased healer companion fires basic bolt and retreats");
+        Assert.Less(goblin.Health, beforeChased);
+        Assert.Greater(Vector3.Distance(companion.transform.position, goblin.transform.position), startChasedDist + 0.5f);
+    }
+
+    [UnityTest]
+    public IEnumerator ElementalHealerSceptreKeepsElementColorAndNpcHealerAlwaysHoldsSceptre()
+    {
+        // Crystal description and NPC duelist/companion focus weapons reflect Sceptre (never off-hand Reliquary).
+        Assert.IsTrue(DisplayText.ClassWeapon(AdventurerClass.Healer).StartsWith("Símbolo sagrado"), DisplayText.ClassWeapon(AdventurerClass.Healer));
+        var prevLang = GameSettings.LanguageOverrideForTest;
+        try
+        {
+            GameSettings.LanguageOverrideForTest = GameLanguage.English;
+            Assert.IsTrue(DisplayText.ClassWeapon(AdventurerClass.Healer).StartsWith("Holy symbols"), DisplayText.ClassWeapon(AdventurerClass.Healer));
+        }
+        finally { GameSettings.LanguageOverrideForTest = prevLang; }
+
+        var healerDuelist = new Duelist { Class = AdventurerClass.Healer, Pericia = AllyTuning.DefaultPericia, Stats = StatRules.Suggested(AdventurerClass.Healer, AllyTuning.DefaultLevel), Skilled = true };
+        var spec = new EnemySpec { Species = Species.Goblin, Weapon = DuelRules.Style(healerDuelist), Duelist = healerDuelist, Seed = 1 };
+        for (int seed = 0; seed < 20; seed++)
+        {
+            var (main, off) = GoblinBody.Weapons(spec, seed);
+            Assert.AreEqual(WeaponType.Sceptre, main.Type, $"seed {seed}");
+            Assert.AreNotEqual(Handedness.OffHandOnly, main.Hands, $"seed {seed}");
+            Assert.IsNull(off);
+        }
+
+        // An elemental Sceptre (e.g. Fire/Ice/Lightning) keeps its element color rather than HealTint.
+        Weapon elemSceptre = null;
+        for (int i = 1; i < 6000; i++)
+        {
+            var w = WeaponGenerator.Generate(WeaponFamily.HolySymbol, 7919 * i, null, Rarity.Rare);
+            if (w.Type == WeaponType.Sceptre && w.Effects.Exists(e => e.type <= 2)) { elemSceptre = w; break; }
+        }
+        Assert.IsNotNull(elemSceptre, "expected an elemental sceptre");
+        var loadout = new Loadout(elemSceptre);
+        var expectedColor = CombatFx.ElementColor(loadout.MainProfile.Element);
+
+        Player.Equip(loadout);
+        var goblin = SpawnInFront(Goblin(GoblinWeapon.Club), 12f);
+        yield return Ready(goblin);
+        Player.LookAt(goblin.Center);
+
+        float before = goblin.Health;
+        yield return Click();
+        bool sawBolt = false;
+        Color seenColor = Color.black;
+        yield return WaitUntil(() =>
+        {
+            if (!sawBolt)
+            {
+                var b = Object.FindAnyObjectByType<Projectile>();
+                if (b != null)
+                {
+                    var mr = b.GetComponentInChildren<MeshRenderer>();
+                    if (mr != null) { seenColor = mr.sharedMaterial.color; sawBolt = true; }
+                }
+            }
+            return goblin.Health < before;
+        }, 4, "elemental sceptre bolt lands");
+        Assert.IsTrue(sawBolt);
+        Assert.AreEqual(expectedColor.r, seenColor.r, 0.05f);
+        Assert.AreEqual(expectedColor.g, seenColor.g, 0.05f);
+        Assert.AreEqual(expectedColor.b, seenColor.b, 0.05f);
+    }
+
+    [UnityTest]
+    public IEnumerator PlayerSceptreFiresLightGreenBasicAndChargedBoltsWithLowerDamageThanStaff()
+    {
+        Weapon PlainOf(WeaponFamily f, WeaponType t)
+        {
+            for (int i = 1; i < 4000; i++)
+            {
+                var w = WeaponGenerator.Generate(f, 7919 * i, null, Rarity.Common);
+                if (w.Type == t && w.Effects.Count == 0 && w.Hands != Handedness.OffHandOnly) return w;
+            }
+            Assert.Fail($"missing plain {t}");
+            return null;
+        }
+
+        var sceptre = PlainOf(WeaponFamily.HolySymbol, WeaponType.Sceptre);
+        var staff = PlainOf(WeaponFamily.Staff, WeaponType.Staff);
+        staff.Damage = sceptre.Damage;
+
+        Player.Equip(new Loadout(sceptre));
+        var goblin = SpawnInFront(Goblin(GoblinWeapon.Club), 12f);
+        yield return Ready(goblin);
+        Player.LookAt(goblin.Center);
+
+        Player.Rng = new System.Random(1);
+        float beforeSceptreBasic = goblin.Health;
+        yield return Click();
+        bool sawBasic = false;
+        Color basicColor = Color.black;
+        yield return WaitUntil(() =>
+        {
+            if (!sawBasic)
+            {
+                var b = Object.FindAnyObjectByType<Projectile>();
+                if (b != null)
+                {
+                    var mr = b.GetComponentInChildren<MeshRenderer>();
+                    if (mr != null) { basicColor = mr.sharedMaterial.color; sawBasic = true; }
+                }
+            }
+            return goblin.Health < beforeSceptreBasic;
+        }, 4, "sceptre basic bolt lands");
+        Assert.IsTrue(sawBasic);
+        Assert.AreEqual(CombatFx.HealTint.r, basicColor.r, 0.05f);
+        Assert.AreEqual(CombatFx.HealTint.g, basicColor.g, 0.05f);
+        Assert.AreEqual(CombatFx.HealTint.b, basicColor.b, 0.05f);
+        float sceptreBasicDmg = beforeSceptreBasic - goblin.Health;
+        yield return WaitUntil(() => Player.Current == ArenaPlayer.Action.Idle, 2, "basic ends");
+
+        float beforeSceptreCharged = goblin.Health;
+        yield return Hold(CombatTuning.HoldThreshold + CombatTuning.ChargeTime + 0.1f);
+        bool sawCharged = false;
+        Color chargedColor = Color.black;
+        yield return WaitUntil(() =>
+        {
+            if (!sawCharged)
+            {
+                var b = Object.FindAnyObjectByType<Projectile>();
+                if (b != null)
+                {
+                    var mr = b.GetComponentInChildren<MeshRenderer>();
+                    if (mr != null) { chargedColor = mr.sharedMaterial.color; sawCharged = true; }
+                }
+            }
+            return goblin.Health < beforeSceptreCharged;
+        }, 4, "sceptre charged bolt lands");
+        Assert.IsTrue(sawCharged);
+        Assert.AreEqual(CombatFx.HealTint.g, chargedColor.g, 0.05f);
+        Assert.Greater(chargedColor.g, chargedColor.b + 0.2f);
+        float sceptreChargedDmg = beforeSceptreCharged - goblin.Health;
+        Assert.Greater(sceptreChargedDmg, sceptreBasicDmg * 2f);
+        yield return WaitUntil(() => Player.Current == ArenaPlayer.Action.Idle, 2, "charged ends");
+
+        Player.Equip(new Loadout(staff));
+        Player.LookAt(goblin.Center);
+        Player.Rng = new System.Random(1);
+        float beforeStaffBasic = goblin.Health;
+        yield return Click();
+        yield return WaitUntil(() => goblin.Health < beforeStaffBasic, 4, "staff basic bolt lands");
+        float staffBasicDmg = beforeStaffBasic - goblin.Health;
+
+        Assert.Less(sceptreBasicDmg, staffBasicDmg);
+    }
 }
 
 // From the guild to the arena with K and back: the guild boots again from its save.

@@ -66,6 +66,7 @@ namespace AdventurersGuild.Core
         public const float Power = 16;               // damage that 100 % of a recipe is worth for the apprentice (doubled with the halved Sorcerer recipes: same damage as before)
         public const float BasicDamage = 5, BasicWindup = 0.7f;
         public const float ChargedDamage = 11, ChargedWindup = 1.4f, ChargedMana = 15;
+        public const float HealerBasicDamage = 3f, HealerChargedDamage = 7f; // lower base than Sorcerer/Warlock
         public const float BoltReach = 22f, BoltActive = 0.05f;
         public const float CastBase = 0.35f;         // seconds added to a recipe's Prep as the wind-up
         public const float CastActive = 0.1f, CastRecovery = 0.6f, StepRecovery = 0.05f;
@@ -286,7 +287,10 @@ namespace AdventurersGuild.Core
                     {
                         cachedDuelist = Duelist;
                         cachedDuelistLevel = level;
-                        cachedCombos = EnemyCatalog.AppendRecipes(EnemyCatalog.DuelistCombos(Weapon), Duelist.Skills, DuelRules.SkillPower(Duelist.Class));
+                        var baseCombos = Duelist.Class == AdventurerClass.Healer
+                            ? EnemyCatalog.HealerFocusCombos()
+                            : EnemyCatalog.DuelistCombos(Weapon);
+                        cachedCombos = EnemyCatalog.AppendRecipes(baseCombos, Duelist.Skills, DuelRules.SkillPower(Duelist.Class));
                     }
                     return cachedCombos;
                 }
@@ -462,6 +466,11 @@ namespace AdventurersGuild.Core
             new[] { Bolt(A("mana_bolt", ShamanTuning.BasicWindup, ShamanTuning.BoltActive, ShamanTuning.CastRecovery, ShamanTuning.BasicDamage, ShamanTuning.BoltReach)) },
             new[] { ManaCost(Bolt(A("charged_bolt", ShamanTuning.ChargedWindup, ShamanTuning.BoltActive, ShamanTuning.CastRecovery, ShamanTuning.ChargedDamage, ShamanTuning.BoltReach)), ShamanTuning.ChargedMana) },
         };
+        static readonly EnemyAttack[][] HealerFocus =
+        {
+            new[] { Bolt(A("healer_bolt", ShamanTuning.BasicWindup, ShamanTuning.BoltActive, ShamanTuning.CastRecovery, ShamanTuning.HealerBasicDamage, ShamanTuning.BoltReach)) },
+            new[] { ManaCost(Bolt(A("healer_charged_bolt", ShamanTuning.ChargedWindup, ShamanTuning.BoltActive, ShamanTuning.CastRecovery, ShamanTuning.HealerChargedDamage, ShamanTuning.BoltReach)), ShamanTuning.ChargedMana) },
+        };
         static readonly EnemyAttack[][] Claws = { new[] { From(HeavyArc.Right, Heavy(A("heavy_claw", 0.6f, 0.1f, 0.15f, 8, 1.3f))), A("claw", 0.3f, 0.1f, 0.7f, 8, 1.3f) } };
 
         // The chief's gap-closer, not in its combos (EnemyMind.WantsCharge picks it): shoulder down behind the shield, then a
@@ -565,6 +574,7 @@ namespace AdventurersGuild.Core
         }
 
         public static EnemyAttack[][] FocusCombos(SkillRecipe[] skills, float power) => AppendRecipes(Focus, skills, power);
+        public static EnemyAttack[][] HealerFocusCombos() => HealerFocus;
 
         // A duelist's melee (ia_enemigos.md: basics are the bread, the heavy a choice): chains of basics, and the heavy as a combo of
         // its own (EnemyMind.ChooseCombo picks it now and then, or against a guard it has read). A blade swings "slash" (right hand
