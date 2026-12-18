@@ -340,7 +340,8 @@ public sealed partial class HeavyArmour : MonoBehaviour
         float robeHem = 0f; // body space at bind
         SkinnedMeshRenderer torso = null, trousers = null, craneLegs = null, archmageFitted = null, archmageSkirt = null; // the breastplate (any of the women's three); the uniform's trousers; the brawler's
         var plates = new List<(SkinnedMeshRenderer smr, bool settle)>();
-        bool rigidBust = false, heldBust = false, clothBust = false;
+        bool rigidBust = false, heldBust = false;
+        float clothSupport = 0f;
 
         for (int i = 0; i < pieces.Length; i++)
         {
@@ -362,7 +363,8 @@ public sealed partial class HeavyArmour : MonoBehaviour
             // sternum's, so a free bounce went through the cloth (FALLOS #16). Held, as under the half cup.
             // shortcut: holds the bust instead of weighting the bridge to the bust bones in tela_base; fix there if he wants bounce.
             if (Array.IndexOf(HeldBustPieces, piece) >= 0) heldBust = true;
-            else if (IsRobe(piece) || IsDress(piece)) clothBust = true;
+            else if (IsLeatherTop(piece) || IsWarriorTop(piece)) clothSupport = Mathf.Max(clothSupport, 0.70f);
+            else if (IsRobe(piece) || IsDress(piece) || IsMageTop(piece) || IsWitchTop(piece) || IsArcherTop(piece)) clothSupport = Mathf.Max(clothSupport, 0.45f);
             var instance = Instantiate(prefab, body.transform);
             instance.name = piece + suffix;
             if (HeelBoots.TryGetValue(instance.name, out var heel)) Heel = heel;
@@ -540,7 +542,7 @@ public sealed partial class HeavyArmour : MonoBehaviour
         {
             body.Jiggle.SetZoneEnabled(JiggleZone.Bust, !rigidBust && !body.Bound);
             body.Jiggle.SetZoneHeld(JiggleZone.Bust, heldBust);
-            body.Jiggle.SetZoneSupport(JiggleZone.Bust, clothBust ? 0.55f : body.UnderwearBustSupport);
+            body.Jiggle.SetZoneSupport(JiggleZone.Bust, Mathf.Max(clothSupport, body.UnderwearBustSupport));
         }
 
         if ((female || robeWorn) && cloths.Count > 0)

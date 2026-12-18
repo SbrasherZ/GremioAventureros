@@ -39,7 +39,7 @@ namespace AdventurersGuild.Core
             if (CanteenDeal(a) is TradeOffer canteen) return canteen;
             if (a.Wheat < NeedsTuning.WheatPerBread && WheatDeal(a) is TradeOffer wheat
                 && wheat.Items[0].units >= NeedsTuning.WheatPerBread - a.Wheat) return wheat;
-            return BookDeal(a) ?? SpareCanteenDeal(a) ?? TorchDeal(a) ?? ArmourDeal(a) ?? SaleOffer(a);
+            return BookDeal(a) ?? SpareCanteenDeal(a) ?? ArmourDeal(a) ?? TorchDeal(a) ?? SaleOffer(a);
         }
 
         // Who walks up next out of the free ones: somebody with no canteen first, then a cook out of wheat (the guild's bread), then
