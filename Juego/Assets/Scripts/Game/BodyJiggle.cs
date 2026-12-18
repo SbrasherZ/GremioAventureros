@@ -19,18 +19,17 @@ public sealed class BodyJiggle : MonoBehaviour
     public static Level Setting = Level.Anime;
 
     // Bigger is heavier: slower and wider. Size 0..1 is the creator's chest slider.
-    public const float SmallFrequency = 4.5f; // Hz
-    public const float LargeFrequency = 2.6f;
-    public const float SmallMaxSwing = 0.010f; // m at the bone's tip, soft cap
-    public const float LargeMaxSwing = 0.035f;
-    public const float AnimeDamping = 0.18f; // damping ratio: about two visible rebounds after a stop
+    public const float SmallFrequency = 3.8f; // Hz
+    public const float LargeFrequency = 2.4f;
+    public const float SmallMaxSwing = 0.015f; // m at the bone's tip, soft cap
+    public const float LargeMaxSwing = 0.052f;
+    public const float AnimeDamping = 0.20f; // damping ratio: visible anime rebounds while settling cleanly within 1.5s
     public const float SubtleDamping = 0.40f;
     public const float SubtleSwingShare = 0.5f;
     // Along the bone (forward on the bust: a dash's push and brake) the bone slides instead of turning, by this share.
-    public const float AxialShare = 0.5f;
-    // Across the bone the bust mostly slides too: the bone is 65 mm but a big bust reaches 85 mm past the chest, so
-    // turning by the whole swing (28° at the cap) sank its front 26 mm into the chest. Turning by the rest keeps a lead.
-    public const float SlideShare = 0.8f;
+    public const float AxialShare = 0.55f;
+    // Across the bone the bust slides partially and tilts for natural pendulum weight without sinking into the chest.
+    public const float SlideShare = 0.62f;
     public const float SubStep = 1f / 120f;
     public const float MaxStep = 1f / 30f;
     public const float TeleportDistance = 0.5f;
@@ -39,6 +38,7 @@ public sealed class BodyJiggle : MonoBehaviour
     // across and forward that shows only when looked at closely.
     public const float HeldFrequencyScale = 1.8f;
     public const float HeldSwingShare = 0.3f;
+    public const float MaxArmLiftCap = 0.0315f; // m: keeps arm-lift posture stable regardless of swing cap
     // The forearms and hands push the bust up (idle Cruzada, author 2026-11-24): plain-math colliders from the arm bones,
     // sizes measured in the Blender preview. A capsule LowerArm -> Hand and a sphere on the palm, per side.
     public const float ForearmRadius = 0.032f; // m
@@ -82,6 +82,7 @@ public sealed class BodyJiggle : MonoBehaviour
     readonly List<Part> parts = new List<Part>();
     readonly HashSet<JiggleZone> suppressed = new HashSet<JiggleZone>();
     readonly HashSet<JiggleZone> held = new HashSet<JiggleZone>();
+    readonly Dictionary<JiggleZone, float> supportLevel = new Dictionary<JiggleZone, float>();
     readonly List<(Transform lowerArm, Transform hand, Transform knuckle)> arms = new List<(Transform, Transform, Transform)>();
     struct ArmFix { public bool on; public Quaternion upperBase, upperWrote, handBase, handWrote; }
     ArmFix[] armFix = new ArmFix[0];
@@ -204,7 +205,7 @@ public sealed class BodyJiggle : MonoBehaviour
 
     public bool ZoneEnabled(JiggleZone zone) => !suppressed.Contains(zone);
 
-    // Held from below by a piece or supportive underwear: keeps a small horizontal wobble with no vertical bounce,
+    // Held from below by a rigid half-cup piece: keeps a small horizontal wobble with no vertical bounce,
     // while still letting arm colliders lift the zone.
     public void SetZoneHeld(JiggleZone zone, bool on)
     {
@@ -212,6 +213,12 @@ public sealed class BodyJiggle : MonoBehaviour
     }
 
     public bool ZoneHeld(JiggleZone zone) => held.Contains(zone);
+
+    // Soft cloth support (bra, dress, robe): gently tightens and dampens without killing vertical bounce.
+    public void SetZoneSupport(JiggleZone zone, float support01)
+    {
+        supportLevel[zone] = Mathf.Clamp01(support01);
+    }
 
     // Tip offset from rest, world space (what the tests and the gallery measure). Against the bone's rest position, not
     // its current one: Simulate slides the bone (AxialShare, SlideShare), and measuring from there hid the slide.
@@ -237,9 +244,10 @@ public sealed class BodyJiggle : MonoBehaviour
         {
             var p = parts[i];
             bool isHeld = held.Contains(p.zone);
-            float w = 2f * Mathf.PI * Frequency * (isHeld ? HeldFrequencyScale : 1f);
+            float clothSupport = !isHeld && supportLevel.TryGetValue(p.zone, out float sVal) ? sVal : 0f;
+            float w = 2f * Mathf.PI * Frequency * (isHeld ? HeldFrequencyScale : 1f + clothSupport * 0.25f);
             float c = 2f * Damping * w;
-            float cap = MaxSwing * (isHeld ? HeldSwingShare : 1f);
+            float cap = MaxSwing * (isHeld ? HeldSwingShare : 1f - clothSupport * 0.30f);
             p.bone.localPosition = p.restLocalPosition;
             Vector3 target = RestTip(p);
             if (suppressed.Contains(p.zone))
@@ -253,15 +261,16 @@ public sealed class BodyJiggle : MonoBehaviour
             }
             if ((target - p.lastTarget).sqrMagnitude > TeleportDistance * TeleportDistance) { Restart(); return; }
 
-            // Damping against the body's own velocity, not the world's: steady running adds no lag, only speeding up,
-            // slowing down and each footfall's bounce do. The target slides across the sub-steps.
+            // Damping against most of the body's velocity so continuous sprints/turns keep subtle logical inertia,
+            // while footsteps, jumps and sudden stops produce crisp anime rebounds.
             int steps = Mathf.CeilToInt(dt / SubStep);
             float h = dt / steps;
             Vector3 targetVelocity = (target - p.lastTarget) / dt;
+            Vector3 dragTarget = targetVelocity * 0.75f;
             for (int s = 0; s < steps; s++)
             {
                 Vector3 t = Vector3.Lerp(p.lastTarget, target, (s + 1f) / steps);
-                p.velocity += (w * w * (t - p.mass) - c * (p.velocity - targetVelocity)) * h; // semi-implicit Euler
+                p.velocity += (w * w * (t - p.mass) - c * (p.velocity - dragTarget)) * h; // semi-implicit Euler
                 p.mass += p.velocity * h;
             }
             p.lastTarget = target;
@@ -270,10 +279,10 @@ public sealed class BodyJiggle : MonoBehaviour
             {
                 // Contact is tested on the rest pose, so the lift does not feed back into it: no jitter. While the arms
                 // hold it the lift keeps the highest push since they met (a loop's arms dip; the bust stays up on them).
-                // Held zones (bra, half-cup) still rise onto crossed forearms: the hold only stops vertical bounce.
+                // Held zones (half-cup) still rise onto crossed forearms: the hold only stops vertical bounce.
                 float need = LiftNeeded(RestPoint(p, p.sampleLocal), p.sampleRadius * transform.lossyScale.y, up);
                 p.support = need > 0f ? Mathf.Max(p.support, need) : 0f;
-                lift = Mathf.Min(p.support, MaxLiftShare * MaxSwing);
+                lift = Mathf.Min(p.support, Mathf.Min(MaxLiftShare * MaxSwing, MaxArmLiftCap));
                 if (!isHeld && lift > 0f) // a floor for the spring: it cannot sink below the arm, nor keep speed into it
                 {
                     float floor = cap * Atanh(lift / cap); // raw offset whose soft-capped value is the lift
@@ -324,9 +333,9 @@ public sealed class BodyJiggle : MonoBehaviour
     {
         if (parts.Count == 0) return;
         RestoreArms(); // before the lift reads them
-        if (skin != null && !skin.isVisible) { Rest(); return; }
-        float maxDist = GameSettings.EffectiveHairPhysicsDistance;
         var cam = GraphicsApplier.ActiveCamera;
+        if (skin != null && !skin.isVisible && (cam == null || (cam.transform.position - transform.position).sqrMagnitude > 4f)) { Rest(); return; }
+        float maxDist = GameSettings.EffectiveHairPhysicsDistance;
         if (maxDist <= 0f || (cam != null && (cam.transform.position - transform.position).sqrMagnitude > maxDist * maxDist))
             Rest();
         else

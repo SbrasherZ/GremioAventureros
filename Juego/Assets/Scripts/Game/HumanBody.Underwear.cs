@@ -273,8 +273,10 @@ public sealed partial class HumanBody
 
         UnderwearBustSupport = Female ? Mathf.Clamp01(src.BustSupport) : 0f;
         if (Jiggle != null)
-            // shortcut: armour equip resets the held zone (HeavyArmour.Equip), fine until underwear and armour both decide the bust.
-            Jiggle.SetZoneHeld(JiggleZone.Bust, UnderwearBustSupport >= UnderwearHeldSupport);
+        {
+            Jiggle.SetZoneHeld(JiggleZone.Bust, false);
+            Jiggle.SetZoneSupport(JiggleZone.Bust, UnderwearBustSupport);
+        }
 
         EnsureStockingTextures();
         bool hasLegs = SharedLegMetrics.TryGetValue(Female, out var legs);

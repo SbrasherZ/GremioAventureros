@@ -340,7 +340,7 @@ public sealed partial class HeavyArmour : MonoBehaviour
         float robeHem = 0f; // body space at bind
         SkinnedMeshRenderer torso = null, trousers = null, craneLegs = null, archmageFitted = null, archmageSkirt = null; // the breastplate (any of the women's three); the uniform's trousers; the brawler's
         var plates = new List<(SkinnedMeshRenderer smr, bool settle)>();
-        bool rigidBust = false, heldBust = false;
+        bool rigidBust = false, heldBust = false, clothBust = false;
 
         for (int i = 0; i < pieces.Length; i++)
         {
@@ -361,7 +361,8 @@ public sealed partial class HeavyArmour : MonoBehaviour
             // The tunic and the dress take the skin's weights under the cloth: their bridge between the breasts has the
             // sternum's, so a free bounce went through the cloth (FALLOS #16). Held, as under the half cup.
             // shortcut: holds the bust instead of weighting the bridge to the bust bones in tela_base; fix there if he wants bounce.
-            if (Array.IndexOf(HeldBustPieces, piece) >= 0 || IsRobe(piece) || IsDress(piece)) heldBust = true;
+            if (Array.IndexOf(HeldBustPieces, piece) >= 0) heldBust = true;
+            else if (IsRobe(piece) || IsDress(piece)) clothBust = true;
             var instance = Instantiate(prefab, body.transform);
             instance.name = piece + suffix;
             if (HeelBoots.TryGetValue(instance.name, out var heel)) Heel = heel;
@@ -539,6 +540,7 @@ public sealed partial class HeavyArmour : MonoBehaviour
         {
             body.Jiggle.SetZoneEnabled(JiggleZone.Bust, !rigidBust && !body.Bound);
             body.Jiggle.SetZoneHeld(JiggleZone.Bust, heldBust);
+            body.Jiggle.SetZoneSupport(JiggleZone.Bust, clothBust ? 0.55f : body.UnderwearBustSupport);
         }
 
         if ((female || robeWorn) && cloths.Count > 0)
@@ -1068,7 +1070,8 @@ public sealed partial class HeavyArmour : MonoBehaviour
             if (body.Jiggle != null)
             {
                 body.Jiggle.SetZoneEnabled(JiggleZone.Bust, !body.Bound);
-                body.Jiggle.SetZoneHeld(JiggleZone.Bust, body.UnderwearBustSupport >= HumanBody.UnderwearHeldSupport);
+                body.Jiggle.SetZoneHeld(JiggleZone.Bust, false);
+                body.Jiggle.SetZoneSupport(JiggleZone.Bust, body.UnderwearBustSupport);
             }
         }
         civilTop = false;
