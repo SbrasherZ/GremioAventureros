@@ -72,13 +72,12 @@ public partial class AdventurerFigure
         }
         else
         {
-            // Guide the elbow behind the wrist along the hand's natural forearm axis so the wrist doesn't break sideways.
-            Vector3 handBack = (turn * Vector3.up).normalized;
+            // Keep the elbow naturally down, slightly outward and back (matching TakeShaft) so the forearm rises diagonally
+            // from the lower corner instead of entering horizontally from the side edge of the screen.
             Vector3 outward = (i == 0 ? 1f : -1f) * model.right;
-            Vector3 naturalPole = (wrist + handBack * lowerLen) - upper.position;
-            naturalPole += outward * (lowerLen * 0.30f) + Vector3.down * (lowerLen * 0.20f);
-            bool badPole = naturalPole.sqrMagnitude < 1e-6f || naturalPole.y > 0.15f || Mathf.Abs(Vector3.Dot(naturalPole.normalized, reachDir)) > 0.92f;
-            pole = badPole ? defaultBend : naturalPole;
+            pole = outward * 0.45f + Vector3.down * 0.85f - model.forward * 0.30f;
+            if (Mathf.Abs(Vector3.Dot(pole.normalized, reachDir)) > 0.92f)
+                pole = outward * 0.65f - model.forward * 0.75f - model.up * 0.25f;
         }
         var (elbow, end) = TwoBoneIk.Solve(upper.position, wrist, pole, upperLen, lowerLen);
         var fromUpper = (lower.position - upper.position).normalized;
@@ -89,9 +88,28 @@ public partial class AdventurerFigure
         upper.rotation = Quaternion.Slerp(upper.rotation, upperSwing * upper.rotation, weight);
         lower.rotation = Quaternion.Slerp(lower.rotation, Quaternion.FromToRotation(hand.position - lower.position, end - lower.position) * lower.rotation, weight);
 
-        // Clamp extreme wrist bending so the hand stays visually continuous with the forearm during swings and guards.
+        // Swing-twist split (Unity Twist Correction pattern): share pronation/supination 50/50 between forearm and wrist
+        // so the wrist joint doesn't absorb 100% of the rotation and look snapped sideways.
         Quaternion targetHandWorld = turn * restRel[HandBoneNames[i]];
         Quaternion straightHandWorld = lower.rotation * restRel[HandBoneNames[i]];
+        Vector3 forearmAxis = (end - elbow).normalized;
+        if (forearmAxis.sqrMagnitude > 1e-6f)
+        {
+            Quaternion delta = targetHandWorld * Quaternion.Inverse(straightHandWorld);
+            if (delta.w < 0f) delta = new Quaternion(-delta.x, -delta.y, -delta.z, -delta.w);
+            Vector3 proj = Vector3.Project(new Vector3(delta.x, delta.y, delta.z), forearmAxis);
+            Quaternion twist = new Quaternion(proj.x, proj.y, proj.z, delta.w);
+            float tMag = Mathf.Sqrt(twist.x * twist.x + twist.y * twist.y + twist.z * twist.z + twist.w * twist.w);
+            if (tMag > 1e-5f)
+            {
+                twist = new Quaternion(twist.x / tMag, twist.y / tMag, twist.z / tMag, twist.w / tMag);
+                Quaternion halfTwist = Quaternion.Slerp(Quaternion.identity, twist, 0.5f);
+                lower.rotation = Quaternion.Slerp(lower.rotation, halfTwist * lower.rotation, weight);
+                straightHandWorld = lower.rotation * restRel[HandBoneNames[i]];
+            }
+        }
+
+        // Clamp extreme wrist bending so the hand stays visually continuous with the forearm during swings and guards.
         float wristBend = Quaternion.Angle(straightHandWorld, targetHandWorld);
         if (wristBend > MaxWristBend)
             targetHandWorld = Quaternion.Slerp(straightHandWorld, targetHandWorld, MaxWristBend / wristBend);
