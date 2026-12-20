@@ -62,7 +62,9 @@ public sealed partial class FirstPersonRig : MonoBehaviour
     static readonly Swing HeavyOverhead = new Swing(P(0.14f, 0.2f, 0.24f, V(0.05f, 0.6f, -0.8f), V(0, 0.8f, 0.6f)), Light[2].Hit, Light[2].Follow);
     static Swing HeavyFrom(HeavyArc a) => a == HeavyArc.Left ? HeavyLeft : a == HeavyArc.Overhead ? HeavyOverhead : Heavy;
 
-    static readonly Pose RestMain = P(0.3f, -0.34f, 0.5f, V(0.15f, 0.55f, 0.82f), V(-0.2f, -0.8f, 0.5f));
+    // Ready pose angled diagonally forward-inward with knuckles/edge facing forward (Chivalry/Vermintide style),
+    // so the forearm flows straight into the wrist instead of arching over the top of a vertical hilt.
+    static readonly Pose RestMain = P(0.28f, -0.36f, 0.48f, V(-0.18f, 0.68f, 0.71f), V(-0.15f, -0.10f, 0.98f));
     static readonly Pose RestShield = P(-0.46f, -0.42f, 0.55f, V(0.05f, 1, 0.05f), V(0.4f, 0, 0.92f));
     static readonly Pose BlockShield = P(-0.15f, -0.32f, 0.56f, V(0, 1, 0.05f), V(1, 0, 0.15f));
     static readonly Pose BlockWeapon = P(0.22f, -0.12f, 0.44f, V(-1, 0.25f, 0.1f), V(0, 0.7f, 0.7f));
@@ -530,7 +532,7 @@ public sealed partial class FirstPersonRig : MonoBehaviour
     const float RealArmCeiling = -0.1f;     // m from the eye: over this height a hand rises only by the share below, so it stays under the face
     const float RealArmCeilingShare = 0.3f;
     const float RealArmBladeOut = 0.3f;     // of a melee weapon's lean out to its hand's side that is kept
-    const float RealArmBladeForward = 0.5f; // of a melee weapon's forward lean that is kept
+    const float RealArmBladeForward = 0.85f; // keep forward lean natural so the sword angles away from the forearm
     const float RealDrawNearest = 0.2f;     // m ahead of the eye: the nearest the hand that draws the bow comes
     const float RealArmSideMax = 0.6f;      // of its distance ahead: the furthest to a side a hand with a weapon goes (wound up it left the picture)
     const float RealCrossbowSupport = 0.04f; // m ahead of the trigger hand for the hand under the stock (0.2 with the sleeves; at 0.08 it fell short with the crossbow at the hip)

@@ -88,10 +88,11 @@ public partial class AdventurerFigure
         upper.rotation = Quaternion.Slerp(upper.rotation, upperSwing * upper.rotation, weight);
         lower.rotation = Quaternion.Slerp(lower.rotation, Quaternion.FromToRotation(hand.position - lower.position, end - lower.position) * lower.rotation, weight);
 
-        // Swing-twist split (Unity Twist Correction pattern): share pronation/supination 50/50 between forearm and wrist
-        // so the wrist joint doesn't absorb 100% of the rotation and look snapped sideways.
+        // Convert the VRoid forearm bone rotation back into proxy space before applying the hand's restRel,
+        // otherwise restRel gets applied twice and bends the wrist ~70-90° sideways.
+        Quaternion lowerToHandRest = Quaternion.Inverse(restRel[LowerArmOf[i]]) * restRel[HandBoneNames[i]];
         Quaternion targetHandWorld = turn * restRel[HandBoneNames[i]];
-        Quaternion straightHandWorld = lower.rotation * restRel[HandBoneNames[i]];
+        Quaternion straightHandWorld = lower.rotation * lowerToHandRest;
         Vector3 forearmAxis = (end - elbow).normalized;
         if (forearmAxis.sqrMagnitude > 1e-6f)
         {
@@ -105,7 +106,7 @@ public partial class AdventurerFigure
                 twist = new Quaternion(twist.x / tMag, twist.y / tMag, twist.z / tMag, twist.w / tMag);
                 Quaternion halfTwist = Quaternion.Slerp(Quaternion.identity, twist, 0.5f);
                 lower.rotation = Quaternion.Slerp(lower.rotation, halfTwist * lower.rotation, weight);
-                straightHandWorld = lower.rotation * restRel[HandBoneNames[i]];
+                straightHandWorld = lower.rotation * lowerToHandRest;
             }
         }
 
