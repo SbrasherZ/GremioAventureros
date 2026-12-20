@@ -49,6 +49,7 @@ public partial class AdventurerFigure
     }
 
     const float ElbowDownBias = 0.02f; // m: a straight arm bends its elbow down rather than anywhere
+    const float MaxWristBend = 32f;    // degrees: keeps the hand bone naturally aligned with the forearm when gripping
 
     // Tick poses the arm on the figure's own proportions; the VRoid arm is shorter and its shoulder sits elsewhere, so the real
     // fist missed the point by centimetres. This puts the real arm bones on it: call after Tick and after the figure last moved.
@@ -60,12 +61,26 @@ public partial class AdventurerFigure
         if (reachAt[i] is not Vector3 at || !upper || !lower || !hand) return 0f;
         var turn = reachTurn[i];
         var wrist = at - turn * Vector3.down * PalmOffset;
-        var rawBend = lower.position - upper.position + Vector3.down * ElbowDownBias;
+        float upperLen = Vector3.Distance(upper.position, lower.position);
+        float lowerLen = Vector3.Distance(lower.position, hand.position);
         var reachDir = (wrist - upper.position).normalized;
         var defaultBend = (i == 0 ? 1f : -1f) * model.right * 0.65f - model.forward * 0.75f - model.up * 0.25f;
-        bool badPole = rawBend.sqrMagnitude < 1e-6f || rawBend.y > 0.1f || Mathf.Abs(Vector3.Dot(rawBend.normalized, reachDir)) > 0.92f;
-        var (elbow, end) = TwoBoneIk.Solve(upper.position, wrist, bend ?? (badPole ? defaultBend : rawBend),
-            Vector3.Distance(upper.position, lower.position), Vector3.Distance(lower.position, hand.position));
+        Vector3 pole;
+        if (bend is Vector3 forcedBend)
+        {
+            pole = forcedBend;
+        }
+        else
+        {
+            // Guide the elbow behind the wrist along the hand's natural forearm axis so the wrist doesn't break sideways.
+            Vector3 handBack = (turn * Vector3.up).normalized;
+            Vector3 outward = (i == 0 ? 1f : -1f) * model.right;
+            Vector3 naturalPole = (wrist + handBack * lowerLen) - upper.position;
+            naturalPole += outward * (lowerLen * 0.30f) + Vector3.down * (lowerLen * 0.20f);
+            bool badPole = naturalPole.sqrMagnitude < 1e-6f || naturalPole.y > 0.15f || Mathf.Abs(Vector3.Dot(naturalPole.normalized, reachDir)) > 0.92f;
+            pole = badPole ? defaultBend : naturalPole;
+        }
+        var (elbow, end) = TwoBoneIk.Solve(upper.position, wrist, pole, upperLen, lowerLen);
         var fromUpper = (lower.position - upper.position).normalized;
         var toUpper = (elbow - upper.position).normalized;
         var upperSwing = Vector3.Dot(fromUpper, toUpper) < -0.98f
@@ -73,7 +88,14 @@ public partial class AdventurerFigure
             : Quaternion.FromToRotation(fromUpper, toUpper);
         upper.rotation = Quaternion.Slerp(upper.rotation, upperSwing * upper.rotation, weight);
         lower.rotation = Quaternion.Slerp(lower.rotation, Quaternion.FromToRotation(hand.position - lower.position, end - lower.position) * lower.rotation, weight);
-        hand.rotation = Quaternion.Slerp(hand.rotation, turn * restRel[HandBoneNames[i]], weight);
+
+        // Clamp extreme wrist bending so the hand stays visually continuous with the forearm during swings and guards.
+        Quaternion targetHandWorld = turn * restRel[HandBoneNames[i]];
+        Quaternion straightHandWorld = lower.rotation * restRel[HandBoneNames[i]];
+        float wristBend = Quaternion.Angle(straightHandWorld, targetHandWorld);
+        if (wristBend > MaxWristBend)
+            targetHandWorld = Quaternion.Slerp(straightHandWorld, targetHandWorld, MaxWristBend / wristBend);
+        hand.rotation = Quaternion.Slerp(hand.rotation, targetHandWorld, weight);
         hands[i].rotation = Quaternion.Slerp(hands[i].rotation, turn, weight);
         hands[i].position = hand.position + turn * Vector3.down * PalmOffset;
         return Vector3.Distance(end, wrist);

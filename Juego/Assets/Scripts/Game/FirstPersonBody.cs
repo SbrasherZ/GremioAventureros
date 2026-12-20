@@ -321,18 +321,20 @@ public sealed class FirstPersonBody : MonoBehaviour
     // The rig keys where the knuckles face for a fist with no arm behind it; a real wrist only turns so far from its forearm. The
     // fist is rolled about the handle (the weapon does not roll with it) until its knuckles are within WristGive of straight
     // away from the elbow. A grip pointing along the arm (a thrust) is left as keyed.
-    const float WristGive = 50f;           // degrees
-    const float ElbowBelowShoulder = 0.2f; // m under the shoulder: where the elbow is taken to hang, to tell where the forearm comes from
+    const float WristGive = 25f;           // degrees (tightened so the wrist stays aligned with the forearm)
+    const float ElbowBelowShoulder = 0.2f; // m under the shoulder: fallback when the forearm bone is missing
     const float PointedGrip = 0.3f;        // the part of the elbow-to-fist line across the grip under which the roll is not judged
     const float FistRollSpeed = 600f;      // degrees/s the fist turns about the handle (10 a frame at 60 fps)
 
     // Degrees about the grip from the keyed fist to the one the wrist allows.
     float NaturalRoll(int i, Quaternion keyed, Vector3 at)
     {
+        var lower = human.Bone(i == 0 ? "RightLowerArm" : "LeftLowerArm");
         var shoulder = human.Bone(i == 0 ? "RightUpperArm" : "LeftUpperArm");
-        if (!shoulder) return 0f;
+        if (!lower && !shoulder) return 0f;
+        Vector3 elbowPos = lower ? lower.position : shoulder.position + Vector3.down * ElbowBelowShoulder;
         var grip = keyed * Vector3.up;
-        var arm = at - (shoulder.position + Vector3.down * ElbowBelowShoulder);
+        var arm = at - elbowPos;
         var across = Vector3.ProjectOnPlane(arm, grip);
         if (across.magnitude < PointedGrip * arm.magnitude) return 0f;
         float off = Vector3.SignedAngle(keyed * Vector3.forward, across, grip);
