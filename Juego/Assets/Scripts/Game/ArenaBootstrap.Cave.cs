@@ -290,6 +290,13 @@ public sealed partial class ArenaBootstrap
         }
     }
 
+    static bool CompanionTorchActive(ArenaEnemy ally)
+    {
+        if (!ally || !ally.Alive || !ally.gameObject.activeSelf) return false;
+        if (ally.Foe != null && ally.Foe.Alive) return false;
+        return ally.State == EnemyState.Spawning || ally.State == EnemyState.Engage;
+    }
+
     void UpdateCompanionTorchState()
     {
         bool held = PlayerTorchLit && HasActiveTorchInHand;
@@ -300,7 +307,7 @@ public sealed partial class ArenaBootstrap
         {
             var (ally, light, phase) = companionTorches[i];
             if (!light) continue;
-            bool on = ally && ally.Alive && ally.gameObject.activeSelf;
+            bool on = CompanionTorchActive(ally);
             light.enabled = on;
             if (on) light.intensity = CaveTuningGame.CompanionTorchIntensity * TorchFlicker(phase);
         }
@@ -308,7 +315,7 @@ public sealed partial class ArenaBootstrap
         {
             var (ally, prop) = companionTorchProps[i];
             if (!prop) continue;
-            bool on = ally && ally.Alive && ally.gameObject.activeSelf;
+            bool on = CompanionTorchActive(ally);
             if (prop.activeSelf != on) prop.SetActive(on);
         }
     }

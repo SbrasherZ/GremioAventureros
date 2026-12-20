@@ -821,8 +821,18 @@ public class OutingCaveTests
         var fireSystems = fireFx.GetComponentsInChildren<ParticleSystem>(true);
         Assert.GreaterOrEqual(fireSystems.Length, 2, "lit torch has flame and spark particle systems");
         Assert.IsTrue(fireSystems.All(ps => ps.isPlaying), "fire particle systems play while torch is lit");
-        Assert.IsTrue(Arena.Party[0].GetComponentsInChildren<Transform>(true).Any(t => t.name == "AntorchaAliadoProp"), "companion with HasTorch carries physical handheld torch");
+        var companionTorchProp = Arena.Party[0].GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == "AntorchaAliadoProp")?.gameObject;
+        Assert.IsNotNull(companionTorchProp, "companion with HasTorch carries physical handheld torch");
         Assert.IsFalse(Arena.Party[1].GetComponentsInChildren<Transform>(true).Any(t => t.name == "AntorchaAliado" || t.name == "AntorchaAliadoProp"), "companion without HasTorch does not carry a free torch");
+        if (Arena.Enemies.Count > 0)
+        {
+            Arena.Party[0].Foe = Arena.Enemies[0];
+            yield return null;
+            Assert.IsFalse(companionTorchProp.activeSelf, "companion stows handheld torch while in combat");
+            Arena.Party[0].Foe = null;
+            yield return null;
+            Assert.IsTrue(companionTorchProp.activeSelf, "companion draws handheld torch again when out of combat");
+        }
 
         yield return Press(Key.T);
         Assert.IsFalse(Arena.PlayerTorchLit, "T turns torch off");

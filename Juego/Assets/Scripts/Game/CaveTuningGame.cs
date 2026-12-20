@@ -62,10 +62,10 @@ public static class CaveTuningGame
     public static readonly Color CeilingColor = new Color(0.20f, 0.18f, 0.17f);
     public static readonly Color WaterColor = new Color(0.05f, 0.13f, 0.19f, 0.78f);
     public static readonly Color TemporaryAmbientColor = new Color(0.62f, 0.60f, 0.58f);
-    public static readonly Color CaveDarkAmbient = new Color(0.03f, 0.035f, 0.05f);
+    public static readonly Color CaveDarkAmbient = new Color(0.055f, 0.06f, 0.08f);
     public static readonly Color CaveTorchOffAmbient = new Color(0.09f, 0.10f, 0.14f); // torch out: a faint cold bounce so walls and bodies still read as silhouettes
     public static readonly Color CaveFogColor = new Color(0.01f, 0.012f, 0.02f);
-    public static readonly Color TorchColor = new Color(1f, 0.8f, 0.6f); // ~2700 K: warm, but pale enough that skin and hair keep their own hue
+    public static readonly Color TorchColor = new Color(1f, 0.90f, 0.80f); // clean warm-neutral torchlight that keeps skin and hair tones true
 
     public static readonly Color WallRockTint = new Color(0.46f, 0.43f, 0.40f);
     public static readonly Color CeilingRockTint = new Color(0.38f, 0.36f, 0.34f);
