@@ -13,7 +13,11 @@ sealed class PropAssetImport : AssetPostprocessor
 {
     const string PropsRoot = "Assets/Resources/Terceros/Props/";
     const string PropsFolder = "Assets/Resources/Terceros/Props";
-    const int MaxPropTextureSize = 2048;
+    const uint ImporterVersion = 2;
+    const int MaxPropTextureSize = 1024;
+    const int AlbedoCrunchQuality = 65;
+
+    public override uint GetVersion() => ImporterVersion;
 
     static bool IsPropAsset(string path) =>
         !string.IsNullOrEmpty(path) &&
@@ -25,11 +29,13 @@ sealed class PropAssetImport : AssetPostprocessor
 
         var importer = (TextureImporter)assetImporter;
         importer.maxTextureSize = MaxPropTextureSize;
+        importer.textureCompression = TextureImporterCompression.Compressed;
 
         string name = Path.GetFileNameWithoutExtension(assetPath).ToLowerInvariant();
         if (name.Contains("_nor_gl_") || name.EndsWith("_nor_gl", StringComparison.Ordinal))
         {
             importer.textureType = TextureImporterType.NormalMap;
+            importer.crunchedCompression = false;
         }
         else if (name.EndsWith("_mask", StringComparison.Ordinal) || name.Contains("_mask_"))
         {
@@ -38,11 +44,14 @@ sealed class PropAssetImport : AssetPostprocessor
             importer.sRGBTexture = false;
             importer.alphaSource = TextureImporterAlphaSource.FromInput;
             importer.alphaIsTransparency = false;
+            importer.crunchedCompression = false;
         }
         else
         {
             importer.textureType = TextureImporterType.Default;
             importer.sRGBTexture = true;
+            importer.crunchedCompression = true;
+            importer.compressionQuality = AlbedoCrunchQuality;
         }
     }
 

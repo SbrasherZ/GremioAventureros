@@ -622,12 +622,16 @@ public partial class GuildBootstrap
     }
 
     // "9 fardos de trigo", "5 tablones de roble y 2 bloques de piedra".
-    string TradeItems(TradeOffer offer)
+    string TradeItems(TradeOffer offer, IReadOnlyDictionary<string, int> chosenUnits = null)
     {
         if (offer.Armour != null) return GearText.ArmourPhrase(offer.Armour);
         var haul = new Haul();
         foreach (var (id, units) in offer.Items)
-            if (guild.Story.FindResource(id) is Resource r) haul.Items.Add((r, units));
+        {
+            int take = chosenUnits != null && chosenUnits.TryGetValue(id, out int u) ? Mathf.Clamp(u, 0, units) : units;
+            if (take > 0 && guild.Story.FindResource(id) is Resource r)
+                haul.Items.Add((r, take));
+        }
         return haul.Describe();
     }
 
@@ -635,8 +639,12 @@ public partial class GuildBootstrap
     {
         var offer = req.Offer;
         var a = offer.Adventurer;
-        if (!guild.AcceptTrade(offer)) return;
-        Log($"El Jefe le {(offer.Selling ? "compró" : "vendió")} {TradeItems(offer)} a {a.ShownName} por {Currency.Format(offer.Price)}", LogTab.Sales, a);
+        if (offer.Selling) SyncTradeSelection(offer);
+        var chosen = offer.Selling ? tradeSelectedUnits : null;
+        int paid = guild.TradePrice(offer, chosen);
+        string itemsDesc = TradeItems(offer, chosen);
+        if (!guild.AcceptTrade(offer, chosen)) return;
+        Log($"El Jefe le {(offer.Selling ? "compró" : "vendió")} {itemsDesc} a {a.ShownName} por {Currency.Format(paid)}", LogTab.Sales, a);
         if (!offer.Selling && offer.Items.Count > 0 && offer.Items[0].resourceId == ShowcaseTuning.CanteenId)
         {
             req.Party[0].ShowTradeProp(ConsumableKind.Water, 2.2f);
@@ -666,6 +674,7 @@ public partial class GuildBootstrap
 
     void OpenTradeNote()
     {
+        ResetTradeSelection();
         showTradeNote = true;
         showReports = showWall = showTown = showLog = false;
         inspectedNpc = null;
@@ -677,6 +686,7 @@ public partial class GuildBootstrap
     {
         if (!showTradeNote) return;
         showTradeNote = false;
+        ResetTradeSelection();
         Cursor.lockState = chatOpen ? CursorLockMode.None : CursorLockMode.Locked;
     }
 
@@ -1644,6 +1654,14 @@ public partial class GuildBootstrap
     // ---------- The I panel: town overview (read-only) ----------
 
     static readonly string[] UseNames = { "Corona", "mostrador", "no compra" }; // ResourceUse order
+    static string ResourceUseLabel(ResourceUse use) => Loc.IsEnglish
+        ? use switch
+        {
+            ResourceUse.Crown => "Crown",
+            ResourceUse.Shop => "Counter",
+            _ => "Not buying",
+        }
+        : UseNames[(int)use];
 
     // The resources the guild deals with: in stock, listed for sale or with a setting of their own, in the data's order.
     List<Resource> ResourceRows() => narrative.Resources.FindAll(r => guild.Stock.ContainsKey(r.Id) || guild.IsListed(r.Id) || guild.Uses.ContainsKey(r.Id));
@@ -1786,38 +1804,62 @@ public partial class GuildBootstrap
         float panelW = Mathf.Min(460f * UiTheme.Scale, Screen.width * 0.42f);
         float textW = panelW - UiTheme.Window.padding.horizontal;
         int sold = guild.Homes.Count(h => !h.ForSale), plots = territory ? territory.Plots.Count : 0;
-        GUILayout.Label($"[ Poblado · {guild.Name} ]", UiTheme.WindowTitle, GUILayout.Width(textW));
+        GUILayout.Label(Loc.IsEnglish ? $"[ Town · {guild.Name} ]" : $"[ Poblado · {guild.Name} ]", UiTheme.WindowTitle, GUILayout.Width(textW));
         var aimed = LookedAtFreePlot();
         if (aimed != null)
         {
             bool business = guild.IsBusiness(aimed.PlanId);
-            GUILayout.Label($"Parcela bajo la mira: #{aimed.PlanId + 1} · {DisplayText.Of(aimed.District)} · "
-                + $"{(business ? "negocio" : "casa")} · {Currency.Format(PlotPrice(aimed))}", UiTheme.WindowText, GUILayout.Width(textW));
+            GUILayout.Label(
+                Loc.IsEnglish
+                    ? $"Aimed plot: #{aimed.PlanId + 1} · {DisplayText.Of(aimed.District)} · {(business ? "shop" : "house")} · {Currency.Format(PlotPrice(aimed))}"
+                    : $"Parcela bajo la mira: #{aimed.PlanId + 1} · {DisplayText.Of(aimed.District)} · {(business ? "negocio" : "casa")} · {Currency.Format(PlotPrice(aimed))}",
+                UiTheme.WindowText, GUILayout.Width(textW));
         }
         else
         {
-            GUILayout.Label("Parcela bajo la mira: ninguna (apunta a una parcela libre a menos de 30 m)", UiTheme.WindowText, GUILayout.Width(textW));
+            GUILayout.Label(Loc.T("Parcela bajo la mira: ninguna (apunta a una parcela libre a menos de 30 m)", "Aimed plot: none (look at a vacant plot within 30m)"), UiTheme.WindowText, GUILayout.Width(textW));
         }
-        GUILayout.Label($"Parcelas: {sold} vendidas, {Mathf.Max(0, plots - sold)} libres · precio base {Currency.Format(guild.PlotPrice)} "
-            + $"({Currency.Format(Guild.MinPlotPrice)}-{Currency.Format(Guild.MaxPlotPrice)}) · {tents.Count} carpas", UiTheme.WindowText, GUILayout.Width(textW));
-        GUILayout.Label($"Barrios: {DisplayText.Of(District.Noble)} {Currency.Format(guild.PriceFor(TownTuning.NoblePriceFactor))} · "
+        GUILayout.Label(
+            Loc.IsEnglish
+                ? $"Plots: {sold} sold, {Mathf.Max(0, plots - sold)} vacant · base price {Currency.Format(guild.PlotPrice)} "
+                  + $"({Currency.Format(Guild.MinPlotPrice)}-{Currency.Format(Guild.MaxPlotPrice)}) · {tents.Count} tents"
+                : $"Parcelas: {sold} vendidas, {Mathf.Max(0, plots - sold)} libres · precio base {Currency.Format(guild.PlotPrice)} "
+                  + $"({Currency.Format(Guild.MinPlotPrice)}-{Currency.Format(Guild.MaxPlotPrice)}) · {tents.Count} carpas",
+            UiTheme.WindowText, GUILayout.Width(textW));
+        GUILayout.Label(
+            (Loc.IsEnglish ? "Districts: " : "Barrios: ")
+            + $"{DisplayText.Of(District.Noble)} {Currency.Format(guild.PriceFor(TownTuning.NoblePriceFactor))} · "
             + $"{DisplayText.Of(District.Middle)} {Currency.Format(guild.PriceFor(TownTuning.MiddlePriceFactor))} · "
-            + $"{DisplayText.Of(District.Outer)} {Currency.Format(guild.PriceFor(TownTuning.OuterPriceFactor))}", UiTheme.WindowText, GUILayout.Width(textW));
-        GUILayout.Label($"Hoy: Corona {Currency.Format(guild.ResourceIncomeToday)} · mostrador {Currency.Format(guild.ShopIncomeToday)} · parcelas y obras "
-            + $"{Currency.Format(guild.TownIncomeToday)} · pagado por recursos {Currency.Format(guild.PaidForResourcesToday)}", UiTheme.WindowText, GUILayout.Width(textW));
+            + $"{DisplayText.Of(District.Outer)} {Currency.Format(guild.PriceFor(TownTuning.OuterPriceFactor))}",
+            UiTheme.WindowText, GUILayout.Width(textW));
+        GUILayout.Label(
+            Loc.IsEnglish
+                ? $"Today: Crown {Currency.Format(guild.ResourceIncomeToday)} · counter {Currency.Format(guild.ShopIncomeToday)} · plots & works "
+                  + $"{Currency.Format(guild.TownIncomeToday)} · paid for resources {Currency.Format(guild.PaidForResourcesToday)}"
+                : $"Hoy: Corona {Currency.Format(guild.ResourceIncomeToday)} · mostrador {Currency.Format(guild.ShopIncomeToday)} · parcelas y obras "
+                  + $"{Currency.Format(guild.TownIncomeToday)} · pagado por recursos {Currency.Format(guild.PaidForResourcesToday)}",
+            UiTheme.WindowText, GUILayout.Width(textW));
         foreach (var h in guild.Homes)
             GUILayout.Label(h.IsShop
                 ? h.Owner != null
-                    ? $"   {h.Owner.ShownName}: tienda en parcela {h.Plot + 1}{DistrictSuffix(h.Plot)} ({h.ShopForSale.Values.Sum()}/{Guild.ShopSaleUnits} a la venta)" + (h.Owed > 0 ? $" · debe {Currency.Format(h.Owed)}" : "")
+                    ? (Loc.IsEnglish
+                        ? $"   {h.Owner.ShownName}: shop on plot {h.Plot + 1}{DistrictSuffix(h.Plot)} ({h.ShopForSale.Values.Sum()}/{Guild.ShopSaleUnits} for sale)" + (h.Owed > 0 ? $" · owes {Currency.Format(h.Owed)}" : "")
+                        : $"   {h.Owner.ShownName}: tienda en parcela {h.Plot + 1}{DistrictSuffix(h.Plot)} ({h.ShopForSale.Values.Sum()}/{Guild.ShopSaleUnits} a la venta)" + (h.Owed > 0 ? $" · debe {Currency.Format(h.Owed)}" : ""))
                     : h.Building
-                    ? $"   en obra del gremio: tienda en parcela {h.Plot + 1}{DistrictSuffix(h.Plot)}"
-                    : $"   EN VENTA: tienda en parcela {h.Plot + 1}{DistrictSuffix(h.Plot)} · {Currency.Format(ResalePriceFor(h))}"
+                    ? (Loc.IsEnglish ? $"   guild building: shop on plot {h.Plot + 1}{DistrictSuffix(h.Plot)}" : $"   en obra del gremio: tienda en parcela {h.Plot + 1}{DistrictSuffix(h.Plot)}")
+                    : (Loc.IsEnglish ? $"   FOR SALE: shop on plot {h.Plot + 1}{DistrictSuffix(h.Plot)} · {Currency.Format(ResalePriceFor(h))}" : $"   EN VENTA: tienda en parcela {h.Plot + 1}{DistrictSuffix(h.Plot)} · {Currency.Format(ResalePriceFor(h))}")
                 : h.Owner != null
                 ? $"   {h.Owner.ShownName}: {HomeStatus(h.Owner)}"
-                : $"   {(h.Building ? "en obra del gremio" : "EN VENTA")}: parcela {h.Plot + 1}{DistrictSuffix(h.Plot)} ({(h.Stage == HomeStage.Plot ? "sin construir" : StageName(h.Stage))}) · {Currency.Format(ResalePriceFor(h))}",
+                : (Loc.IsEnglish
+                    ? $"   {(h.Building ? "guild building" : "FOR SALE")}: plot {h.Plot + 1}{DistrictSuffix(h.Plot)} ({(h.Stage == HomeStage.Plot ? "unbuilt" : StageName(h.Stage))}) · {Currency.Format(ResalePriceFor(h))}"
+                    : $"   {(h.Building ? "en obra del gremio" : "EN VENTA")}: parcela {h.Plot + 1}{DistrictSuffix(h.Plot)} ({(h.Stage == HomeStage.Plot ? "sin construir" : StageName(h.Stage))}) · {Currency.Format(ResalePriceFor(h))}"),
                 UiTheme.WindowText, GUILayout.Width(textW));
         int listedResources = guild.Listings.Count;
-        GUILayout.Label($"En venta en el mostrador: {listedResources} {(listedResources == 1 ? "recurso" : "recursos")} · se gestionan en el Mostrador de Tienda", UiTheme.WindowText, GUILayout.Width(textW));
-        GUILayout.Label("I: cerrar", UiTheme.WindowSmall, GUILayout.Width(textW));
+        GUILayout.Label(
+            Loc.IsEnglish
+                ? $"Listed at counter: {listedResources} {(listedResources == 1 ? "resource" : "resources")} · managed at Shop Counter"
+                : $"En venta en el mostrador: {listedResources} {(listedResources == 1 ? "recurso" : "recursos")} · se gestionan en el Mostrador de Tienda",
+            UiTheme.WindowText, GUILayout.Width(textW));
+        GUILayout.Label(Loc.T("I: cerrar", "I: close"), UiTheme.WindowSmall, GUILayout.Width(textW));
     }
 }

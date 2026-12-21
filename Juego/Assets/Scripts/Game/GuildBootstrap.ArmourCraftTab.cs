@@ -23,7 +23,10 @@ public partial class GuildBootstrap
         foreach (var job in ArmourJobs)
         {
             int known = guild.PlayerMainJobLevel(job);
-            if (!CraftChoice(known > 0 ? $"{DisplayText.Of(job)} · nivel {known}" : $"{DisplayText.Of(job)} · sin aprender", job == craftJob, btnH)) continue;
+            string tabLabel = known > 0
+                ? Loc.IsEnglish ? $"{DisplayText.Of(job)} · Lv. {known}" : $"{DisplayText.Of(job)} · nivel {known}"
+                : $"{DisplayText.Of(job)} · {Loc.T("sin aprender", "unlearned")}";
+            if (!CraftChoice(tabLabel, job == craftJob, btnH)) continue;
             craftJob = job;
             craftMaterial = craftWeight = 0;
         }
@@ -34,7 +37,7 @@ public partial class GuildBootstrap
         var recipes = Guild.ArmourRecipes.Where(r => r.Job == craftJob && r.Weights.Count > 0).ToList();
         if (recipes.Count == 0)
         {
-            UiTheme.Note($"{DisplayText.Of(craftJob)}: todavía no hay recetas de armadura.", pauseBodyStyle);
+            UiTheme.Note(Loc.IsEnglish ? $"{DisplayText.Of(craftJob)}: no armour recipes yet." : $"{DisplayText.Of(craftJob)}: todavía no hay recetas de armadura.", pauseBodyStyle);
             return;
         }
         var recipe = recipes[craftMaterial = Mathf.Clamp(craftMaterial, 0, recipes.Count - 1)];
@@ -43,8 +46,17 @@ public partial class GuildBootstrap
 
         GUILayout.BeginHorizontal();
         for (int i = 0; i < recipes.Count; i++)
-            if (CraftChoice($"{Capital(guild.Story?.FindResource(recipes[i].MainMaterial)?.Units ?? recipes[i].MainMaterial)} · {DisplayText.Of(recipes[i].Rarity)}", i == craftMaterial, btnH))
+        {
+            string matName = Capital(ResourceText.UnitName(guild, recipes[i].MainMaterial, plural: true));
+            if (CraftChoice($"{matName} · {DisplayText.Of(recipes[i].Rarity)}", i == craftMaterial, btnH))
                 craftMaterial = i;
+        }
+        foreach (var lockedRarity in new[] { Rarity.Epic, Rarity.Legendary, Rarity.Mythic })
+        {
+            GUI.enabled = false;
+            UiTheme.FitButton($"{DisplayText.Of(lockedRarity)} ({Loc.T("En desarrollo", "In development")})", UiTheme.ButtonOff, btnH);
+        }
+        GUI.enabled = true;
         GUILayout.EndHorizontal();
 
         if (recipe.Weights.Count > 1 || BossRole)
@@ -53,21 +65,26 @@ public partial class GuildBootstrap
             GUILayout.BeginHorizontal();
             if (recipe.Weights.Count > 1)
                 for (int i = 0; i < recipe.Weights.Count; i++)
-                    if (CraftChoice(recipe.Weights[i] == Armour.Mail ? "Malla" : "Placas", i == craftWeight, btnH)) craftWeight = i;
+                    if (CraftChoice(recipe.Weights[i] == Armour.Mail ? Loc.T("Malla", "Mail") : Loc.T("Placas", "Plate"), i == craftWeight, btnH)) craftWeight = i;
             if (BossRole)
             {
-                if (CraftChoice("Con tu mochila", !guildStock, btnH)) craftWithGuildStock = false;
-                if (CraftChoice("Con el almacén", guildStock, btnH)) craftWithGuildStock = true;
+                if (CraftChoice(Loc.T("Con tu mochila", "From backpack"), !guildStock, btnH)) craftWithGuildStock = false;
+                if (CraftChoice(Loc.T("Con el almacén", "From storeroom"), guildStock, btnH)) craftWithGuildStock = true;
             }
             GUILayout.EndHorizontal();
         }
 
         var (min, max) = Guild.ArmourQualityRange(level);
         if (level <= 0)
-            UiTheme.Note($"Para fabricar hace falta el Libro de {DisplayText.Of(craftJob)} Principiante (Mostrador de Tienda, Libros de trabajo).", pauseBodyStyle, UiTheme.Tone.Risk);
+            UiTheme.Note(Loc.IsEnglish
+                ? $"Requires the Apprentice {DisplayText.Of(craftJob)} Manual (Supply Counter → Trade Manuals)."
+                : $"Para fabricar hace falta el Libro de {DisplayText.Of(craftJob)} Principiante (Mostrador de Tienda, Libros de trabajo).", pauseBodyStyle, UiTheme.Tone.Risk);
         else
-            UiTheme.Note($"Calidad a tu nivel: {Percent(min)} a {Percent(max)} (la de la Corona es {Percent(ArmouryTuning.QualityMin)}). "
-                + (guildStock ? "La pieza queda en el almacén de armaduras." : "La pieza va a tu mochila."), pauseBodyStyle);
+            UiTheme.Note(Loc.IsEnglish
+                ? $"Quality at your level: {Percent(min)} to {Percent(max)} (Crown stock is {Percent(ArmouryTuning.QualityMin)}). "
+                  + (guildStock ? "Piece goes to the guild armoury." : "Piece goes to your backpack.")
+                : $"Calidad a tu nivel: {Percent(min)} a {Percent(max)} (la de la Corona es {Percent(ArmouryTuning.QualityMin)}). "
+                  + (guildStock ? "La pieza queda en el almacén de armaduras." : "La pieza va a tu mochila."), pauseBodyStyle);
 
         craftScroll = GUILayout.BeginScrollView(craftScroll, GUILayout.ExpandWidth(true), GUILayout.ExpandHeight(true));
         // A tailor also sews the dress: a Chest in one with its skirt, of the Chest's and the Legs' cloth.
@@ -85,28 +102,28 @@ public partial class GuildBootstrap
             GUILayout.BeginHorizontal();
             GUILayout.BeginVertical(GUILayout.ExpandWidth(true));
             GUI.contentColor = GearText.RarityColor(sample);
-            GUILayout.Label($"{GearText.SlotName(slot)}{(sample.IsDress ? " y piernas" : "")} · {GearText.Name(sample)}", pauseHeadingStyle);
+            GUILayout.Label($"{GearText.SlotName(slot)}{(sample.IsDress ? Loc.T(" y piernas", " & legs") : "")} · {GearText.Name(sample)}", pauseHeadingStyle);
             GUI.contentColor = Color.white;
             UiTheme.Note(string.Join(" · ", needs.Select(n => NeedText(n.resourceId, n.units, guildStock))), pauseBodyStyle, lacks ? UiTheme.Tone.Risk : UiTheme.Tone.Dim);
             GUILayout.EndVertical();
             GUILayout.BeginVertical(GUILayout.Width(Mathf.Round(CraftDefenceWidth * s)));
-            UiTheme.Cell($"Física {sample.PhysicalDefence * worst:0.0} a {sample.PhysicalDefence * best:0.0}", pauseBodyStyle);
-            UiTheme.Note($"Mágica {sample.MagicalDefence * worst:0.0} a {sample.MagicalDefence * best:0.0}", pauseBodyStyle);
+            UiTheme.Cell(Loc.IsEnglish ? $"Phys. {sample.PhysicalDefence * worst:0.0}–{sample.PhysicalDefence * best:0.0}" : $"Física {sample.PhysicalDefence * worst:0.0} a {sample.PhysicalDefence * best:0.0}", pauseBodyStyle);
+            UiTheme.Note(Loc.IsEnglish ? $"Mag. {sample.MagicalDefence * worst:0.0}–{sample.MagicalDefence * best:0.0}" : $"Mágica {sample.MagicalDefence * worst:0.0} a {sample.MagicalDefence * best:0.0}", pauseBodyStyle);
             GUILayout.EndVertical();
             GUILayout.BeginVertical(GUILayout.Width(Mathf.Round(CraftButtonWidth * s)));
             bool prevEnabled = GUI.enabled;
             GUI.enabled = blocker == null;
-            if (UiTheme.FitButton("Fabricar", blocker == null ? UiTheme.Button : UiTheme.ButtonOff, Mathf.Round(CraftButtonWidth * s), btnH)
+            if (UiTheme.FitButton(Loc.T("Fabricar", "Craft"), blocker == null ? UiTheme.Button : UiTheme.ButtonOff, Mathf.Round(CraftButtonWidth * s), btnH)
                 && guild.CraftArmour(recipe, weight, slot, guildStock, rng, style) is GearItem made)
             {
                 craftResult = made;
-                Log($"Fabricaste {GearText.ArmourPhrase(made)} de calidad {Percent(made.Quality)}", LogTab.Sales);
+                Log(Loc.IsEnglish ? $"Crafted {GearText.ArmourPhrase(made)} ({Percent(made.Quality)} quality)" : $"Fabricaste {GearText.ArmourPhrase(made)} de calidad {Percent(made.Quality)}", LogTab.Sales);
                 int now = guild.PlayerMainJobLevel(craftJob);
-                if (now > level) Log($"Tu oficio de {DisplayText.Of(craftJob)} subió a nivel {now}", LogTab.Adventures);
+                if (now > level) Log(Loc.IsEnglish ? $"{DisplayText.Of(craftJob)} reached level {now}" : $"Tu oficio de {DisplayText.Of(craftJob)} subió a nivel {now}", LogTab.Adventures);
                 Save();
             }
             GUI.enabled = prevEnabled;
-            if (blocker != null && level > 0 && !lacks) UiTheme.Note(blocker, pauseBodyStyle, UiTheme.Tone.Risk, TextAnchor.UpperCenter);
+            if (blocker != null && level > 0 && !lacks) UiTheme.Note(TranslateCraftBlocker(blocker), pauseBodyStyle, UiTheme.Tone.Risk, TextAnchor.UpperCenter);
             GUILayout.EndVertical();
             GUILayout.EndHorizontal();
         }
@@ -114,9 +131,23 @@ public partial class GuildBootstrap
 
         if (craftResult == null) return;
         GUI.contentColor = GearText.RarityColor(craftResult);
-        GUILayout.Label($"Hiciste: {GearText.Name(craftResult)} · calidad {Percent(craftResult.Quality)}", pauseHeadingStyle);
+        GUILayout.Label(Loc.IsEnglish ? $"Crafted: {GearText.Name(craftResult)} · {Percent(craftResult.Quality)} quality" : $"Hiciste: {GearText.Name(craftResult)} · calidad {Percent(craftResult.Quality)}", pauseHeadingStyle);
         GUI.contentColor = Color.white;
-        UiTheme.Note($"{ShortDefence(craftResult)} · vale ≈{Currency.Format(Guild.ArmourValue(craftResult))} · {GearText.MakerLine(craftResult)}", pauseBodyStyle, UiTheme.Tone.Good);
+        UiTheme.Note(Loc.IsEnglish
+            ? $"{ShortDefence(craftResult)} · worth ~{Currency.Format(Guild.ArmourValue(craftResult))} · {GearText.MakerLine(craftResult)}"
+            : $"{ShortDefence(craftResult)} · vale ≈{Currency.Format(Guild.ArmourValue(craftResult))} · {GearText.MakerLine(craftResult)}", pauseBodyStyle, UiTheme.Tone.Good);
+    }
+
+    static string TranslateCraftBlocker(string blocker)
+    {
+        if (!Loc.IsEnglish || string.IsNullOrEmpty(blocker)) return blocker;
+        if (blocker == "No se puede fabricar") return "Cannot be crafted";
+        if (blocker == "Falta el oficio") return "Trade not learned";
+        if (blocker == "Faltan materiales") return "Missing materials";
+        if (blocker == "Almacén de armaduras lleno") return "Armoury storage full";
+        if (blocker == "Mochila llena") return "Backpack full";
+        if (blocker.StartsWith("Requiere ")) return blocker.Replace("Requiere ", "Requires ").Replace("nivel ", "Lv. ");
+        return blocker;
     }
 
     // One of a row of choices, lit when it is the current one.
@@ -130,9 +161,10 @@ public partial class GuildBootstrap
 
     string NeedText(string resourceId, int units, bool guildStock)
     {
-        var r = guild.Story?.FindResource(resourceId);
-        string name = r == null ? resourceId : units == 1 ? r.Unit : r.Units;
-        return $"{units} {name} (hay {guild.MaterialAtHand(resourceId, guildStock)})";
+        string name = ResourceText.UnitName(guild, resourceId, units != 1);
+        return Loc.IsEnglish
+            ? $"{units} {name} ({guild.MaterialAtHand(resourceId, guildStock)} held)"
+            : $"{units} {name} (hay {guild.MaterialAtHand(resourceId, guildStock)})";
     }
 
     static string Percent(float quality) => $"{Mathf.RoundToInt(quality * 100f)} %";

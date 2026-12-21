@@ -237,8 +237,9 @@ public class GuildSimulationTests : GuildSceneFixture
 
             var npcs = Npcs();
             int waiting = npcs.Count(n => n.Current == State.Waiting);
-            // Since every job goes through the counter note, those in line behind the current request also wait.
-            if (waiting != Game.PartySize + Game.CounterQueueCount) Problem($"{waiting} NPCs Waiting but the party has {Game.PartySize} and the line {Game.CounterQueueCount}");
+            // Since every job goes through the counter note, those in line behind the current request also wait; only a party's
+            // leader stands in line, its members go on with their day until the approved group gathers on the square (JoinParty).
+            if (waiting != Game.WaitingCount) Problem($"{waiting} NPCs Waiting but {Game.WaitingCount} should (party {Game.PartySize}, line {Game.CounterQueueCount})");
 
             foreach (var npc in npcs)
             {

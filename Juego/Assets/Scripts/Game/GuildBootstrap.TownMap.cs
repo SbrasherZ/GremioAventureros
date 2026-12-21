@@ -58,6 +58,15 @@ public partial class GuildBootstrap
         (MapTempleColor, "Templo"),
     };
 
+    static readonly string[] TownMapLegendEn =
+    {
+        "Closed", "Free house", "Free shop", "Sold", "Building", "House",
+        "Shop", "For sale", "Free lot", "Park", "Fair", "Training", "Temple",
+    };
+
+    static string TownMapLegendLabel(int index) =>
+        Loc.IsEnglish ? TownMapLegendEn[index] : TownMapLegend[index].label;
+
     static readonly GuildSiteKind[] AllGuildSiteKinds =
     {
         GuildSiteKind.Park,
@@ -101,38 +110,38 @@ public partial class GuildBootstrap
 
     public static string SiteKindName(GuildSiteKind kind) => kind switch
     {
-        GuildSiteKind.Park => "Parque",
-        GuildSiteKind.Fair => "Feria",
-        GuildSiteKind.TrainingGround => "Campo de entrenamiento",
-        GuildSiteKind.Temple => "Templo",
+        GuildSiteKind.Park => Loc.T("Parque", "Park"),
+        GuildSiteKind.Fair => Loc.T("Feria", "Fair"),
+        GuildSiteKind.TrainingGround => Loc.T("Campo de entrenamiento", "Training ground"),
+        GuildSiteKind.Temple => Loc.T("Templo", "Temple"),
         _ => kind.ToString(),
     };
 
     static string SiteShortName(GuildSiteKind kind) => kind switch
     {
-        GuildSiteKind.Park => "Parque",
-        GuildSiteKind.Fair => "Feria",
-        GuildSiteKind.TrainingGround => "Campo",
-        GuildSiteKind.Temple => "Templo",
+        GuildSiteKind.Park => Loc.T("Parque", "Park"),
+        GuildSiteKind.Fair => Loc.T("Feria", "Fair"),
+        GuildSiteKind.TrainingGround => Loc.T("Campo", "Ground"),
+        GuildSiteKind.Temple => Loc.T("Templo", "Temple"),
         _ => kind.ToString(),
     };
 
     static string SiteKindDescription(GuildSiteKind kind) => kind switch
     {
-        GuildSiteKind.Park => "los aventureros van a charlar y descansar.",
-        GuildSiteKind.Fair => "puestos que los aventureros alquilan para vender.",
-        GuildSiteKind.TrainingGround => "entrenan y se baten a duelo sin morir.",
-        GuildSiteKind.Temple => "rezan; más adelante, los servicios del Templo de las Siete Lámparas.",
+        GuildSiteKind.Park => Loc.T("los aventureros van a charlar y descansar.", "adventurers gather here to talk and rest."),
+        GuildSiteKind.Fair => Loc.T("puestos que los aventureros alquilan para vender.", "market stalls adventurers rent to sell goods."),
+        GuildSiteKind.TrainingGround => Loc.T("entrenan y se baten a duelo sin morir.", "they spar and duel without lethal stakes."),
+        GuildSiteKind.Temple => Loc.T("rezan; más adelante, los servicios del Templo de las Siete Lámparas.", "they pray; later unlocks the Temple of Seven Lamps services."),
         _ => "",
     };
 
     static string SiteKindEffect(GuildSiteKind kind) => kind switch
     {
-        GuildSiteKind.Park => "Efecto: reuniones al aire libre; quien se reúne aquí recupera ánimo y estrecha lazos.",
-        GuildSiteKind.Fair => "Efecto: los aventureros sin tienda venden aquí lo que les sobra, mejor que a la carreta, y pagan el alquiler del puesto a la caja.",
-        GuildSiteKind.TrainingGround => "Efecto: los aventureros entrenan y ganan experiencia; los rivales se baten a duelo sin morir y se respetan un poco más.",
-        GuildSiteKind.Temple => "Efecto: quien reza deja una ofrenda a la caja y sale bendecido: menos riesgo de morir en su próxima salida.",
-        _ => "(efecto: próximamente)",
+        GuildSiteKind.Park => Loc.T("Efecto: reuniones al aire libre; quien se reúne aquí recupera ánimo y estrecha lazos.", "Effect: open-air gatherings restore morale and deepen bonds."),
+        GuildSiteKind.Fair => Loc.T("Efecto: los aventureros sin tienda venden aquí lo que les sobra, mejor que a la carreta, y pagan el alquiler del puesto a la caja.", "Effect: adventurers without a shop sell spare wares here for better rates and pay stall rent into the coffers."),
+        GuildSiteKind.TrainingGround => Loc.T("Efecto: los aventureros entrenan y ganan experiencia; los rivales se baten a duelo sin morir y se respetan un poco más.", "Effect: adventurers spar for XP; rivals duel safely and build mutual respect."),
+        GuildSiteKind.Temple => Loc.T("Efecto: quien reza deja una ofrenda a la caja y sale bendecido: menos riesgo de morir en su próxima salida.", "Effect: visitors leave a tithe in the coffers and depart blessed, lowering lethality on their next run."),
+        _ => Loc.T("(efecto: próximamente)", "(effect: coming soon)"),
     };
 
     public void OpenBossPlotsTab()
@@ -581,21 +590,23 @@ public partial class GuildBootstrap
 
     string PlotStateText(int planId, Territory.Plot openPlot, Home home)
     {
-        if (openPlot == null) return "Cerrada";
-        if (home == null) return "Libre";
+        if (openPlot == null) return Loc.T("Cerrada", "Closed");
+        if (home == null) return Loc.T("Libre", "Vacant");
         if (home.ForSale)
-            return home.GuildBuilt ? $"En venta (del gremio): {Currency.Format(ResalePriceFor(home))}" : "En venta";
+            return home.GuildBuilt
+                ? (Loc.IsEnglish ? $"For sale (guild-built): {Currency.Format(ResalePriceFor(home))}" : $"En venta (del gremio): {Currency.Format(ResalePriceFor(home))}")
+                : Loc.T("En venta", "For sale");
         if (home.Building)
         {
             if (home.GuildBuilt)
-                return $"En obra del gremio, faltan {GuildBuildRemainingHours(home)} h";
+                return Loc.IsEnglish ? $"Guild construction, {GuildBuildRemainingHours(home)}h left" : $"En obra del gremio, faltan {GuildBuildRemainingHours(home)} h";
             HomeStage targetStage = home.Stage < HomeStage.Manor ? home.Stage + 1 : home.Stage;
-            return $"En obra: {StageName(targetStage)}";
+            return Loc.IsEnglish ? $"Building: {StageName(targetStage)}" : $"En obra: {StageName(targetStage)}";
         }
-        if (home.IsShop) return "Tienda";
-        if (home.Stage == HomeStage.Plot) return "Vendida sin construir";
-        if (!home.Finished) return $"En obra: {StageName(home.Stage)}";
-        return $"Casa: {StageName(home.Stage)}";
+        if (home.IsShop) return Loc.T("Tienda", "Shop");
+        if (home.Stage == HomeStage.Plot) return Loc.T("Vendida sin construir", "Sold, unbuilt");
+        if (!home.Finished) return Loc.IsEnglish ? $"Building: {StageName(home.Stage)}" : $"En obra: {StageName(home.Stage)}";
+        return Loc.IsEnglish ? $"House: {StageName(home.Stage)}" : $"Casa: {StageName(home.Stage)}";
     }
 
     int GuildBuildRemainingHours(Home home)
@@ -615,16 +626,16 @@ public partial class GuildBootstrap
 
     string SiteTooltipText(int siteId, GuildSiteState site)
     {
-        if (site == null) return $"Solar {siteId + 1} · libre";
-        if (site.Building) return $"Solar {siteId + 1} · En obra: {SiteKindName(site.Kind)} (faltan {SiteRemainingHours(site)} h)";
+        if (site == null) return Loc.IsEnglish ? $"Guild lot {siteId + 1} · vacant" : $"Solar {siteId + 1} · libre";
+        if (site.Building) return Loc.IsEnglish ? $"Lot {siteId + 1} · Building: {SiteKindName(site.Kind)} ({SiteRemainingHours(site)}h left)" : $"Solar {siteId + 1} · En obra: {SiteKindName(site.Kind)} (faltan {SiteRemainingHours(site)} h)";
         if (site.Kind == GuildSiteKind.Fair)
         {
             int level = Math.Clamp(site.Level, 1, Guild.FairMaxLevel);
             return site.Upgrading
-                ? $"Solar {siteId + 1} · Feria nivel {level} (mejorando a nivel {level + 1})"
-                : $"Solar {siteId + 1} · Feria nivel {level} ({Guild.FairStallsAt(level)} puestos)";
+                ? (Loc.IsEnglish ? $"Lot {siteId + 1} · Fair Lv.{level} (upgrading to Lv.{level + 1})" : $"Solar {siteId + 1} · Feria nivel {level} (mejorando a nivel {level + 1})")
+                : (Loc.IsEnglish ? $"Lot {siteId + 1} · Fair Lv.{level} ({Guild.FairStallsAt(level)} stalls)" : $"Solar {siteId + 1} · Feria nivel {level} ({Guild.FairStallsAt(level)} puestos)");
         }
-        return $"Solar {siteId + 1} · {SiteKindName(site.Kind)}";
+        return Loc.IsEnglish ? $"Lot {siteId + 1} · {SiteKindName(site.Kind)}" : $"Solar {siteId + 1} · {SiteKindName(site.Kind)}";
     }
 
     int FairUpgradeRemainingDays(GuildSiteState site)
@@ -637,6 +648,13 @@ public partial class GuildBootstrap
 
     string FormatSiteResource(string id, int units)
     {
+        if (Loc.IsEnglish)
+        {
+            if (id == Guild.WoodId) return $"{units} wood";
+            if (id == Guild.StoneId) return $"{units} stone";
+            string en = ResourceText.Name(guild, id, plural: units != 1);
+            return $"{units} {(string.IsNullOrEmpty(en) ? id : en)}";
+        }
         if (id == Guild.WoodId) return $"{units} de madera";
         if (id == Guild.StoneId) return $"{units} de piedra";
         var r = (guild?.Story ?? narrative)?.FindResource(id);
@@ -652,7 +670,7 @@ public partial class GuildBootstrap
         if (stone > 0) parts.Add(FormatSiteResource(Guild.StoneId, stone));
         if (extraCount > 0 && !string.IsNullOrEmpty(extraId)) parts.Add(FormatSiteResource(extraId, extraCount));
         if (copper > 0) parts.Add(Currency.Format(copper));
-        parts.Add($"{days} {(days == 1 ? "día" : "días")}");
+        parts.Add(Loc.IsEnglish ? $"{days} {(days == 1 ? "day" : "days")}" : $"{days} {(days == 1 ? "día" : "días")}");
         return string.Join(" · ", parts);
     }
 
@@ -758,7 +776,7 @@ public partial class GuildBootstrap
         if (townMapTexture)
             GUI.DrawTexture(mapRect, townMapTexture);
 
-        var gremioContent = new GUIContent("Gremio");
+        var gremioContent = new GUIContent(Loc.T("Gremio", "Guild"));
         Vector2 gremioSize = townMapGuildLabelStyle.CalcSize(gremioContent);
         var gremioRect = new Rect(
             mapRect.center.x - gremioSize.x * 0.5f,
@@ -807,7 +825,9 @@ public partial class GuildBootstrap
         {
             var openPlot = territory.PlotByPlanId(hoveredMapPlot);
             var home = guild.Homes.Find(h => h.Plot == hoveredMapPlot);
-            tip = $"Parcela {hoveredMapPlot + 1} · {DisplayText.Of(hoveredPlanPlot.District)} · {PlotStateText(hoveredMapPlot, openPlot, home)}";
+            tip = Loc.IsEnglish
+                ? $"Plot {hoveredMapPlot + 1} · {DisplayText.Of(hoveredPlanPlot.District)} · {PlotStateText(hoveredMapPlot, openPlot, home)}"
+                : $"Parcela {hoveredMapPlot + 1} · {DisplayText.Of(hoveredPlanPlot.District)} · {PlotStateText(hoveredMapPlot, openPlot, home)}";
         }
         else if (hoveredMapSite >= 0 && territory.Plan.Site(hoveredMapSite) != null)
         {
@@ -838,8 +858,8 @@ public partial class GuildBootstrap
         GUILayout.BeginHorizontal();
         for (int i = 0; i < TownMapLegend.Length; i++)
         {
-            var (color, label) = TownMapLegend[i];
-            var content = new GUIContent(label);
+            var (color, _) = TownMapLegend[i];
+            var content = new GUIContent(TownMapLegendLabel(i));
             Vector2 textSize = UiTheme.WindowSmall.CalcSize(content);
             float itemWidth = swatchSize + swatchGap + Mathf.Ceil(textSize.x);
             if (rowWidth > 0f && rowWidth + itemGap + itemWidth > maxWidth)
@@ -873,7 +893,11 @@ public partial class GuildBootstrap
     void DrawBossPlotsSidePanel(float s, float btnH, float smallW)
     {
         GUILayout.BeginHorizontal();
-        GUILayout.Label($"Precio de la parcela: {Currency.Format(guild.PlotPrice)}", pauseBodyStyle, GUILayout.ExpandWidth(false));
+        CoinIcons.LayoutLabel(
+            Loc.IsEnglish
+                ? $"Plot price: {Currency.Format(guild.PlotPrice)}"
+                : $"Precio de la parcela: {Currency.Format(guild.PlotPrice)}",
+            pauseBodyStyle, GUILayout.ExpandWidth(false));
         GUILayout.Space(Mathf.Round(8f * s));
         if (GUILayout.Button("−", UiTheme.Button, GUILayout.Width(smallW), GUILayout.Height(btnH)))
         {
@@ -890,7 +914,9 @@ public partial class GuildBootstrap
         GUILayout.FlexibleSpace();
         GUILayout.EndHorizontal();
         GUILayout.Space(Mathf.Round(2f * s));
-        GUILayout.Label($"Barrios: {DisplayText.Of(District.Noble)} {Currency.Format(guild.PriceFor(TownTuning.NoblePriceFactor))} · "
+        CoinIcons.LayoutLabel(
+            (Loc.IsEnglish ? "Districts: " : "Barrios: ")
+            + $"{DisplayText.Of(District.Noble)} {Currency.Format(guild.PriceFor(TownTuning.NoblePriceFactor))} · "
             + $"{DisplayText.Of(District.Middle)} {Currency.Format(guild.PriceFor(TownTuning.MiddlePriceFactor))} · "
             + $"{DisplayText.Of(District.Outer)} {Currency.Format(guild.PriceFor(TownTuning.OuterPriceFactor))}", pauseBodyStyle);
 
@@ -906,7 +932,7 @@ public partial class GuildBootstrap
         var planPlot = selectedMapPlot >= 0 ? territory.Plan.Plot(selectedMapPlot) : null;
         if (planPlot == null)
         {
-            GUILayout.Label("Haz clic en una parcela o un solar del mapa.", pauseBodyStyle);
+            GUILayout.Label(Loc.T("Haz clic en una parcela o un solar del mapa.", "Click a plot or site on the map."), pauseBodyStyle);
             return;
         }
 
@@ -916,8 +942,9 @@ public partial class GuildBootstrap
         bool isBusiness = (home != null && home.IsShop) || guild.IsBusiness(planId);
         int price = openPlot != null ? PlotPrice(openPlot) : guild.PriceFor(planPlot);
         string stateText = PlotStateText(planId, openPlot, home);
-        string ownerName = home?.Owner != null ? home.Owner.ShownName : "nadie";
-        string residentName = home != null && !home.IsShop && home.Owner != null ? home.Owner.ShownName : "nadie";
+        string nobody = Loc.T("nadie", "nobody");
+        string ownerName = home?.Owner != null ? home.Owner.ShownName : nobody;
+        string residentName = home != null && !home.IsShop && home.Owner != null ? home.Owner.ShownName : nobody;
 
         var presentNames = new List<string>();
         foreach (var npc in NpcsThisFrame())
@@ -926,34 +953,38 @@ public partial class GuildBootstrap
                 presentNames.Add(SeenName(npc.Data));
         }
         presentNames.Sort(StringComparer.CurrentCulture);
-        string presentText = presentNames.Count > 0 ? string.Join(", ", presentNames) : "nadie";
+        string presentText = presentNames.Count > 0 ? string.Join(", ", presentNames) : nobody;
 
-        GUILayout.Label($"[ Parcela {planId + 1} ({DisplayText.Of(planPlot.District)}) ]", pauseHeadingStyle);
+        GUILayout.Label(
+            Loc.IsEnglish
+                ? $"[ Plot {planId + 1} ({DisplayText.Of(planPlot.District)}) ]"
+                : $"[ Parcela {planId + 1} ({DisplayText.Of(planPlot.District)}) ]",
+            pauseHeadingStyle);
         GUILayout.Space(Mathf.Round(6f * s));
-        GUILayout.Label($"Uso: {(isBusiness ? "Tienda" : "Casa")}", pauseBodyStyle);
+        GUILayout.Label(Loc.IsEnglish ? $"Zoning: {(isBusiness ? "Shop" : "House")}" : $"Uso: {(isBusiness ? "Tienda" : "Casa")}", pauseBodyStyle);
         GUILayout.Space(Mathf.Round(4f * s));
-        GUILayout.Label($"Precio: {Currency.Format(price)}", pauseBodyStyle);
+        CoinIcons.LayoutLabel(Loc.IsEnglish ? $"Price: {Currency.Format(price)}" : $"Precio: {Currency.Format(price)}", pauseBodyStyle);
         GUILayout.Space(Mathf.Round(4f * s));
-        GUILayout.Label($"Estado: {stateText}", pauseBodyStyle);
+        GUILayout.Label(Loc.IsEnglish ? $"Status: {stateText}" : $"Estado: {stateText}", pauseBodyStyle);
         GUILayout.Space(Mathf.Round(4f * s));
-        GUILayout.Label($"Dueño: {ownerName}", pauseBodyStyle);
+        GUILayout.Label(Loc.IsEnglish ? $"Owner: {ownerName}" : $"Dueño: {ownerName}", pauseBodyStyle);
         GUILayout.Space(Mathf.Round(4f * s));
-        GUILayout.Label($"Viven ahí: {residentName}", pauseBodyStyle);
+        GUILayout.Label(Loc.IsEnglish ? $"Residents: {residentName}" : $"Viven ahí: {residentName}", pauseBodyStyle);
         GUILayout.Space(Mathf.Round(4f * s));
-        GUILayout.Label($"Ahora en la parcela: {presentText}", pauseBodyStyle);
+        GUILayout.Label(Loc.IsEnglish ? $"Currently on plot: {presentText}" : $"Ahora en la parcela: {presentText}", pauseBodyStyle);
 
         bool isFree = openPlot != null && !openPlot.Occupied && !guild.PlotTaken(planId);
         if (isFree)
         {
             GUILayout.Space(Mathf.Round(10f * s));
-            string buttonLabel = isBusiness ? "Cambiar a casa" : "Cambiar a tienda";
+            string buttonLabel = isBusiness ? Loc.T("Cambiar a casa", "Switch to house") : Loc.T("Cambiar a tienda", "Switch to shop");
             if (GUILayout.Button(buttonLabel, UiTheme.Button, GUILayout.Height(btnH)))
                 ToggleSelectedMapPlotUse();
 
             GUILayout.Space(Mathf.Round(10f * s));
-            GUILayout.Label("Construir para vender", pauseHeadingStyle);
+            GUILayout.Label(Loc.T("Construir para vender", "Build to sell"), pauseHeadingStyle);
             GUILayout.Space(Mathf.Round(2f * s));
-            GUILayout.Label(GuildBuildCostText(planPlot), pauseBodyStyle);
+            CoinIcons.LayoutLabel(GuildBuildCostText(planPlot), pauseBodyStyle);
             var previewHome = new Home
             {
                 GuildBuilt = true,
@@ -963,19 +994,19 @@ public partial class GuildBootstrap
             };
             int askingPrice = guild.ResalePrice(previewHome, territory.Plan);
             GUILayout.Space(Mathf.Round(2f * s));
-            GUILayout.Label($"Se venderá a: {Currency.Format(askingPrice)}", pauseBodyStyle);
+            CoinIcons.LayoutLabel(Loc.IsEnglish ? $"Resale price: {Currency.Format(askingPrice)}" : $"Se venderá a: {Currency.Format(askingPrice)}", pauseBodyStyle);
 
             string missingText = GuildBuildMissingText(planPlot, out bool anyMissing);
             if (anyMissing)
             {
                 GUILayout.Space(Mathf.Round(2f * s));
-                GUILayout.Label($"Falta: {missingText}", pauseBodyStyle);
+                CoinIcons.LayoutLabel(Loc.IsEnglish ? $"Missing: {missingText}" : $"Falta: {missingText}", pauseBodyStyle);
             }
 
             GUILayout.Space(Mathf.Round(4f * s));
             bool prevEnabled = GUI.enabled;
             GUI.enabled = prevEnabled && !anyMissing;
-            if (GUILayout.Button("Construir", UiTheme.Button, GUILayout.Height(btnH)))
+            if (GUILayout.Button(Loc.T("Construir", "Build"), UiTheme.Button, GUILayout.Height(btnH)))
                 BuildOnSelectedPlot();
             GUI.enabled = prevEnabled;
         }
@@ -984,7 +1015,9 @@ public partial class GuildBootstrap
     string GuildBuildCostText(TownPlot planPlot)
     {
         var (wood, stone, workers, days) = guild.GuildBuildCost(planPlot);
-        return $"{FormatSiteResource(Guild.WoodId, wood)} · {FormatSiteResource(Guild.StoneId, stone)} · obreros {Currency.Format(workers)} · {days} {(days == 1 ? "día" : "días")}";
+        return Loc.IsEnglish
+            ? $"{FormatSiteResource(Guild.WoodId, wood)} · {FormatSiteResource(Guild.StoneId, stone)} · workers {Currency.Format(workers)} · {days} {(days == 1 ? "day" : "days")}"
+            : $"{FormatSiteResource(Guild.WoodId, wood)} · {FormatSiteResource(Guild.StoneId, stone)} · obreros {Currency.Format(workers)} · {days} {(days == 1 ? "día" : "días")}";
     }
 
     string GuildBuildMissingText(TownPlot planPlot, out bool anyMissing)
@@ -1002,12 +1035,12 @@ public partial class GuildBootstrap
     void DrawSelectedSitePanel(int siteId, float s, float btnH)
     {
         guild.Sites.TryGetValue(siteId, out var siteState);
-        GUILayout.Label($"[ Solar {siteId + 1} ]", pauseHeadingStyle);
+        GUILayout.Label(Loc.IsEnglish ? $"[ Guild Lot {siteId + 1} ]" : $"[ Solar {siteId + 1} ]", pauseHeadingStyle);
         GUILayout.Space(Mathf.Round(6f * s));
 
         if (siteState == null)
         {
-            GUILayout.Label("Estado: Libre", pauseBodyStyle);
+            GUILayout.Label(Loc.T("Estado: Libre", "Status: Vacant"), pauseBodyStyle);
             for (int i = 0; i < AllGuildSiteKinds.Length; i++)
             {
                 var kind = AllGuildSiteKinds[i];
@@ -1016,19 +1049,19 @@ public partial class GuildBootstrap
                 GUILayout.Space(Mathf.Round(2f * s));
                 GUILayout.Label($"{SiteKindDescription(kind)} {SiteKindEffect(kind)}", pauseBodyStyle);
                 GUILayout.Space(Mathf.Round(2f * s));
-                GUILayout.Label(SiteCostText(kind), pauseBodyStyle);
+                CoinIcons.LayoutLabel(SiteCostText(kind), pauseBodyStyle);
 
                 string missingText = SiteMissingText(kind, out bool anyMissing);
                 if (anyMissing)
                 {
                     GUILayout.Space(Mathf.Round(2f * s));
-                    GUILayout.Label($"Falta: {missingText}", pauseBodyStyle);
+                    CoinIcons.LayoutLabel(Loc.IsEnglish ? $"Missing: {missingText}" : $"Falta: {missingText}", pauseBodyStyle);
                 }
 
                 GUILayout.Space(Mathf.Round(4f * s));
                 bool prevEnabled = GUI.enabled;
                 GUI.enabled = prevEnabled && !anyMissing;
-                if (GUILayout.Button("Construir", UiTheme.Button, GUILayout.Height(btnH)))
+                if (GUILayout.Button(Loc.T("Construir", "Build"), UiTheme.Button, GUILayout.Height(btnH)))
                     BuildOnSelectedSite(kind);
                 GUI.enabled = prevEnabled;
             }
@@ -1037,17 +1070,21 @@ public partial class GuildBootstrap
 
         if (siteState.Building)
         {
-            GUILayout.Label($"Estado: En obra: {SiteKindName(siteState.Kind)}, termina en {SiteRemainingHours(siteState)} h", pauseBodyStyle);
+            GUILayout.Label(
+                Loc.IsEnglish
+                    ? $"Status: Under construction — {SiteKindName(siteState.Kind)}, finishes in {SiteRemainingHours(siteState)}h"
+                    : $"Estado: En obra: {SiteKindName(siteState.Kind)}, termina en {SiteRemainingHours(siteState)} h",
+                pauseBodyStyle);
             return;
         }
 
-        GUILayout.Label($"Estado: {SiteKindName(siteState.Kind)}", pauseBodyStyle);
+        GUILayout.Label(Loc.IsEnglish ? $"Status: {SiteKindName(siteState.Kind)}" : $"Estado: {SiteKindName(siteState.Kind)}", pauseBodyStyle);
         if (siteState.Kind == GuildSiteKind.Fair)
         {
             int level = Math.Clamp(siteState.Level, 1, Guild.FairMaxLevel);
             int stalls = Guild.FairStallsAt(level);
             GUILayout.Space(Mathf.Round(2f * s));
-            GUILayout.Label($"Nivel {level} ({stalls} puestos)", pauseBodyStyle);
+            GUILayout.Label(Loc.IsEnglish ? $"Level {level} ({stalls} stalls)" : $"Nivel {level} ({stalls} puestos)", pauseBodyStyle);
         }
         GUILayout.Space(Mathf.Round(4f * s));
         GUILayout.Label(SiteKindEffect(siteState.Kind), pauseBodyStyle);
@@ -1059,23 +1096,27 @@ public partial class GuildBootstrap
                 int nextLevel = Math.Min(Guild.FairMaxLevel, level + 1);
                 int days = FairUpgradeRemainingDays(siteState);
                 GUILayout.Space(Mathf.Round(6f * s));
-                GUILayout.Label($"Mejorando a nivel {nextLevel} (termina en {days} {(days == 1 ? "día" : "días")})", pauseBodyStyle);
+                GUILayout.Label(
+                    Loc.IsEnglish
+                        ? $"Upgrading to level {nextLevel} (finishes in {days} {(days == 1 ? "day" : "days")})"
+                        : $"Mejorando a nivel {nextLevel} (termina en {days} {(days == 1 ? "día" : "días")})",
+                    pauseBodyStyle);
             }
             else if (level < Guild.FairMaxLevel)
             {
                 int nextLevel = level + 1;
                 GUILayout.Space(Mathf.Round(8f * s));
-                GUILayout.Label(FairUpgradeCostText(nextLevel), pauseBodyStyle);
+                CoinIcons.LayoutLabel(FairUpgradeCostText(nextLevel), pauseBodyStyle);
                 string missingText = FairUpgradeMissingText(siteId, out bool anyMissing);
                 if (anyMissing)
                 {
                     GUILayout.Space(Mathf.Round(2f * s));
-                    GUILayout.Label($"Falta: {missingText}", pauseBodyStyle);
+                    CoinIcons.LayoutLabel(Loc.IsEnglish ? $"Missing: {missingText}" : $"Falta: {missingText}", pauseBodyStyle);
                 }
                 GUILayout.Space(Mathf.Round(4f * s));
                 bool prevEnabled = GUI.enabled;
                 GUI.enabled = prevEnabled && !anyMissing;
-                if (GUILayout.Button($"Mejorar a nivel {nextLevel}", UiTheme.Button, GUILayout.Height(btnH)))
+                if (GUILayout.Button(Loc.IsEnglish ? $"Upgrade to level {nextLevel}" : $"Mejorar a nivel {nextLevel}", UiTheme.Button, GUILayout.Height(btnH)))
                     UpgradeSelectedFair();
                 GUI.enabled = prevEnabled;
             }
@@ -1083,13 +1124,15 @@ public partial class GuildBootstrap
         if (siteState.Kind == GuildSiteKind.Temple)
         {
             GUILayout.Space(Mathf.Round(6f * s));
-            GUILayout.Label("Trasladar la llama (reasignar estadísticas): aún no.", pauseBodyStyle);
-            GUILayout.Label("Lavar la Marca: aún no.", pauseBodyStyle);
-            GUILayout.Label("Agua bendita: aún no.", pauseBodyStyle);
-            GUILayout.Label("Velas para el muro de caídos: aún no.", pauseBodyStyle);
+            GUILayout.Label(Loc.T("Trasladar la llama (reasignar estadísticas): aún no.", "Transfer the flame (respec stats): coming soon."), pauseBodyStyle);
+            GUILayout.Label(Loc.T("Lavar la Marca: aún no.", "Cleanse the Mark: coming soon."), pauseBodyStyle);
+            GUILayout.Label(Loc.T("Agua bendita: aún no.", "Holy water: coming soon."), pauseBodyStyle);
+            GUILayout.Label(Loc.T("Velas para el muro de caídos: aún no.", "Candles for the wall of the fallen: coming soon."), pauseBodyStyle);
         }
         GUILayout.Space(Mathf.Round(10f * s));
-        string demolishLabel = confirmingSiteDemolish ? "¿Seguro? Demoler" : "Demoler (devuelve la mitad)";
+        string demolishLabel = confirmingSiteDemolish
+            ? Loc.T("¿Seguro? Demoler", "Confirm demolish?")
+            : Loc.T("Demoler (devuelve la mitad)", "Demolish (50% refund)");
         if (GUILayout.Button(demolishLabel, UiTheme.Button, GUILayout.Height(btnH)))
         {
             if (confirmingSiteDemolish)

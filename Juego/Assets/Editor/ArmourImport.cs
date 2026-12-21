@@ -16,7 +16,10 @@ sealed class ArmourImport : AssetPostprocessor
     const string PrintShaderPath = "Assets/Resources/Armaduras/TelaEstampada.shader"; // two-sided cloth with a thread print
     const string LitShaderName = "Universal Render Pipeline/Lit";
 
-    const uint ImporterVersion = 37; // bump when the settings below change so armour assets reimport
+    const uint ImporterVersion = 38; // bump when the settings below change so armour assets reimport
+    const int ArmourBaseNorMaxSize = 2048; // keeps 2K crispness on Alto; Medio/Bajo scale down via globalTextureMipmapLimit
+    const int ArmourMaskMaxSize = 1024; // metallic/smoothness masks vary smoothly; 1K cuts build size by 75%
+    const int AlbedoCrunchQuality = 65; // Crunch cuts 2K albedo build size ~80% without touching normal maps
     const float FullMetallic = 1f; // multiplier over _MetallicGlossMap RGB (metallic channel)
     const float FullSmoothness = 1f; // multiplier over _MetallicGlossMap A (smoothness channel)
     const float MetallicAlphaChannel = 0f; // URP Lit smoothness source: 0 = Metallic Alpha, 1 = Albedo Alpha
@@ -463,11 +466,17 @@ sealed class ArmourImport : AssetPostprocessor
         if (stem.EndsWith("_nor", StringComparison.OrdinalIgnoreCase))
         {
             importer.textureType = TextureImporterType.NormalMap;
+            importer.maxTextureSize = ArmourBaseNorMaxSize;
+            importer.textureCompression = TextureImporterCompression.Compressed;
+            importer.crunchedCompression = false; // never Crunch tangent-space normal maps
         }
         else if (stem.EndsWith("_ms", StringComparison.OrdinalIgnoreCase))
         {
             importer.textureType = TextureImporterType.Default;
             importer.sRGBTexture = false;
+            importer.maxTextureSize = ArmourMaskMaxSize;
+            importer.textureCompression = TextureImporterCompression.Compressed;
+            importer.crunchedCompression = false; // keep metallic/smoothness channels clean
         }
         else if (stem.EndsWith("_mask", StringComparison.OrdinalIgnoreCase)) // print motif (herramientas/estampados.py): data, one channel
         {
@@ -477,11 +486,16 @@ sealed class ArmourImport : AssetPostprocessor
             settings.singleChannelComponent = TextureImporterSingleChannelComponent.Red; // the shader reads .r (Alpha8 read 0)
             importer.SetTextureSettings(settings);
             importer.sRGBTexture = false;
+            importer.crunchedCompression = false;
         }
         else if (stem.EndsWith("_base", StringComparison.OrdinalIgnoreCase))
         {
             importer.textureType = TextureImporterType.Default;
             importer.sRGBTexture = true;
+            importer.maxTextureSize = ArmourBaseNorMaxSize;
+            importer.textureCompression = TextureImporterCompression.Compressed;
+            importer.crunchedCompression = true;
+            importer.compressionQuality = AlbedoCrunchQuality;
         }
 
         importer.wrapMode = TextureWrapMode.Repeat;

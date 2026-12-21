@@ -321,40 +321,56 @@ public partial class GuildBootstrap
         float gap = Mathf.Round(28f * s);
         float colW = Mathf.Floor((width - gap) * 0.5f);
         GUILayout.BeginHorizontal();
-        DrawSheetColumn(guild.Crest, string.IsNullOrEmpty(guild.Name) ? "Nuestro gremio" : guild.Name, null,
+        DrawSheetColumn(guild.Crest, string.IsNullOrEmpty(guild.Name) ? Loc.T("Nuestro gremio", "Our guild") : guild.Name, null,
             guild.Rank, guild.Reputation, OurDeeds(), s, colW);
         SheetRule(true, s, gap);
         if (rival != null)
         {
             var deeds = new List<string>();
             for (int i = rival.Deeds.Count - 1; i >= 0 && deeds.Count < SheetDeedsShown; i--) deeds.Add(RivalDeedText(rival.Deeds[i]));
-            DrawSheetColumn(rival.Crest, rival.Name, $"Jefe: {rival.BossName}, {TemperName(rival)}", rival.Rank, rival.Reputation, deeds, s, colW);
+            DrawSheetColumn(rival.Crest, rival.Name,
+                Loc.IsEnglish ? $"Guildmaster: {rival.BossName}, {TemperName(rival)}" : $"Jefe: {rival.BossName}, {TemperName(rival)}",
+                rival.Rank, rival.Reputation, deeds, s, colW);
         }
-        else DrawSheetColumn(null, "Gremio rival", "Todavía no se sabe de ellos.", Rank.F, 0, new List<string>(), s, colW);
+        else DrawSheetColumn(null, Loc.T("Gremio rival", "Rival guild"), Loc.T("Todavía no se sabe de ellos.", "No word from them yet."), Rank.F, 0, new List<string>(), s, colW);
         GUILayout.EndHorizontal();
         GUILayout.FlexibleSpace();
         SheetRule(false, s, Mathf.Round(10f * s));
-        GUILayout.Label("En juego con el rival", contractsPosterTitleStyle);
+        GUILayout.Label(Loc.T("En juego con el rival", "Active stakes with rival"), contractsPosterTitleStyle);
         int stakes = 0;
         foreach (var m in guild.Board)
             if (m.Stake == RivalStake.CrownSpecial)
             {
                 stakes++;
                 int days = ContractList.DaysLeft(guild, m);
-                GUILayout.Label($"· Contrato de la Corona para el primero: {m.Name} ({(days <= 0 ? "mañana es del rival" : "hasta mañana")})", contractsRowStyle);
+                GUILayout.Label(
+                    Loc.IsEnglish
+                        ? $"· First-come Crown contract: {m.Name} ({(days <= 0 ? "goes to rival tomorrow" : "until tomorrow")})"
+                        : $"· Contrato de la Corona para el primero: {m.Name} ({(days <= 0 ? "mañana es del rival" : "hasta mañana")})",
+                    contractsRowStyle);
             }
         if (guild.ActiveRace is Mission race)
         {
             stakes++;
-            GUILayout.Label($"· Carrera: el primero que limpie {Mid(race.Name)}", contractsRowStyle);
+            GUILayout.Label(
+                Loc.IsEnglish
+                    ? $"· Race: first to clear {Mid(race.Name)}"
+                    : $"· Carrera: el primero que limpie {Mid(race.Name)}",
+                contractsRowStyle);
         }
         if (rival != null && rival.DuelDay > 0)
         {
             stakes++;
-            string when = rival.DuelDay == guild.Day + 1 ? "mañana al alba" : $"al alba del {DisplayText.Date(rival.DuelDay)}";
-            GUILayout.Label($"· Duelo en el campo de entrenamiento contra {rival.TheirChampion}, {when}", contractsRowStyle);
+            string when = rival.DuelDay == guild.Day + 1
+                ? Loc.T("mañana al alba", "tomorrow at dawn")
+                : (Loc.IsEnglish ? $"at dawn on {DisplayText.Date(rival.DuelDay)}" : $"al alba del {DisplayText.Date(rival.DuelDay)}");
+            GUILayout.Label(
+                Loc.IsEnglish
+                    ? $"· Training ground duel against {rival.TheirChampion}, {when}"
+                    : $"· Duelo en el campo de entrenamiento contra {rival.TheirChampion}, {when}",
+                contractsRowStyle);
         }
-        if (stakes == 0) GUILayout.Label("Nada por ahora.", contractsHintStyle);
+        if (stakes == 0) GUILayout.Label(Loc.T("Nada por ahora.", "Nothing at stake right now."), contractsHintStyle);
     }
 
     List<string> OurDeeds()
@@ -374,13 +390,13 @@ public partial class GuildBootstrap
         GUILayout.BeginVertical();
         GUILayout.Label(name, contractsPosterTitleStyle);
         if (boss != null) GUILayout.Label(boss, contractsHintStyle);
-        GUILayout.Label($"Rango {rank} · {reputation} de reputación", contractsRowStyle);
-        if (rank != Rank.S) GUILayout.Label($"Rango {rank + 1} a los {Guild.RankThresholds[(int)rank + 1]}", contractsHintStyle);
+        GUILayout.Label(Loc.IsEnglish ? $"Rank {rank} · {reputation} reputation" : $"Rango {rank} · {reputation} de reputación", contractsRowStyle);
+        if (rank != Rank.S) GUILayout.Label(Loc.IsEnglish ? $"Rank {rank + 1} at {Guild.RankThresholds[(int)rank + 1]}" : $"Rango {rank + 1} a los {Guild.RankThresholds[(int)rank + 1]}", contractsHintStyle);
         GUILayout.EndVertical();
         GUILayout.EndHorizontal();
         GUILayout.Space(Mathf.Round(8f * s));
-        GUILayout.Label("Últimas hazañas", contractsPosterTitleStyle);
-        if (deeds.Count == 0) GUILayout.Label("Ninguna todavía.", contractsHintStyle);
+        GUILayout.Label(Loc.T("Últimas hazañas", "Recent deeds"), contractsPosterTitleStyle);
+        if (deeds.Count == 0) GUILayout.Label(Loc.T("Ninguna todavía.", "None yet."), contractsHintStyle);
         foreach (var d in deeds) GUILayout.Label("· " + d, contractsRowStyle);
         GUILayout.EndVertical();
     }

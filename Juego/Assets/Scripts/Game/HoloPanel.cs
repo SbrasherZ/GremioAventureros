@@ -616,7 +616,7 @@ public sealed class HoloPanel : MonoBehaviour
 
         // Level label & big gold number.
         float nivelY = runeCenterY - runeSize * 0.5f - ssz.y * 0.052f;
-        AddText("EtiquetaNivel", LetterSpace("NIVEL"), new Vector3(sc.x, nivelY, TextZ), ssz.y * 0.042f,
+        AddText("EtiquetaNivel", LetterSpace(Loc.T("NIVEL", "LEVEL")), new Vector3(sc.x, nivelY, TextZ), ssz.y * 0.042f,
             TextAnchor.MiddleCenter, TextAlignment.Center, FontStyle.Normal, LabelColor, innerW);
 
         float bigLvY = nivelY - ssz.y * 0.092f;
@@ -626,15 +626,15 @@ public sealed class HoloPanel : MonoBehaviour
         // Info rows: only drawn when data is present.
         var rows = new List<(string label, string val, Color valColor)>(5);
         if (!string.IsNullOrWhiteSpace(data.RankText))
-            rows.Add(("Rango", data.RankText.Trim(), GoldTextColor));
+            rows.Add((Loc.T("Rango", "Rank"), data.RankText.Trim(), GoldTextColor));
         if (!string.IsNullOrWhiteSpace(data.KingdomText))
-            rows.Add(("Reino", SpanishText.Polish(data.KingdomText.Trim()), SideValueColor));
+            rows.Add((Loc.T("Reino", "Kingdom"), Loc.IsEnglish ? data.KingdomText.Trim() : SpanishText.Polish(data.KingdomText.Trim()), SideValueColor));
         if (!string.IsNullOrWhiteSpace(data.GuildName))
-            rows.Add(("Gremio", SpanishText.Polish(data.GuildName.Trim()), SideValueColor));
+            rows.Add((Loc.T("Gremio", "Guild"), Loc.IsEnglish ? data.GuildName.Trim() : SpanishText.Polish(data.GuildName.Trim()), SideValueColor));
         if (!string.IsNullOrWhiteSpace(data.DaysText))
-            rows.Add(("Días en el mundo", data.DaysText.Trim(), SideValueColor));
+            rows.Add((Loc.T("Días en el mundo", "Days in world"), data.DaysText.Trim(), SideValueColor));
         if (!string.IsNullOrWhiteSpace(data.DungeonsText))
-            rows.Add(("Mazmorras completadas", data.DungeonsText.Trim(), SideValueColor));
+            rows.Add((Loc.T("Mazmorras completadas", "Dungeons cleared"), data.DungeonsText.Trim(), SideValueColor));
 
         if (rows.Count > 0)
         {
@@ -669,13 +669,14 @@ public sealed class HoloPanel : MonoBehaviour
         float innerTop = mc.y + msz.y * 0.5f - padTop;
 
         // 1. Name and optional nickname.
-        string title = string.IsNullOrWhiteSpace(data.Name) ? "Jefe del gremio" : SpanishText.Polish(data.Name.Trim());
+        string title = string.IsNullOrWhiteSpace(data.Name) ? Loc.T("Jefe del gremio", "GuildMaster") : Loc.IsEnglish ? data.Name.Trim() : SpanishText.Polish(data.Name.Trim());
         AddText("Nombre", title, new Vector3(mc.x, innerTop - innerH * 0.042f, TextZ), innerH * 0.070f,
             TextAnchor.MiddleCenter, TextAlignment.Center, FontStyle.Bold, TitleColor, innerW);
 
         if (!string.IsNullOrWhiteSpace(data.Nickname))
         {
-            string nick = $"«{SpanishText.Polish(data.Nickname.Trim())}»";
+            string trimmedNick = Loc.IsEnglish ? data.Nickname.Trim() : SpanishText.Polish(data.Nickname.Trim());
+            string nick = Loc.IsEnglish ? $"\"{trimmedNick}\"" : $"«{trimmedNick}»";
             AddText("Apodo", nick, new Vector3(mc.x, innerTop - innerH * 0.103f, TextZ), innerH * 0.036f,
                 TextAnchor.MiddleCenter, TextAlignment.Center, FontStyle.Italic, NicknameColor, innerW);
         }
@@ -695,11 +696,14 @@ public sealed class HoloPanel : MonoBehaviour
         float segGap = innerW * 0.032f;
         int segments = data.ResourceLabel != null ? 3 : 2;
         float segW = (innerW - segGap * (segments - 1)) / segments;
-        BuildResourceSegment("Vida", "Vida", innerLeft, barsY, segW, innerH * 0.031f, innerH * 0.019f, data.HealthShare, HealthBarColor, data.HealthText);
+        BuildResourceSegment("Vida", Loc.T("Vida", "Health"), innerLeft, barsY, segW, innerH * 0.031f, innerH * 0.019f, data.HealthShare, HealthBarColor, data.HealthText);
         if (data.ResourceLabel != null)
-            BuildResourceSegment("Recurso", data.ResourceLabel, innerLeft + segW + segGap, barsY, segW, innerH * 0.031f, innerH * 0.019f, data.ResourceShare,
+        {
+            string resLabel = data.ResourceKind == SkillResource.Vigor ? Loc.T("Vigor", "Vigor") : data.ResourceLabel;
+            BuildResourceSegment("Recurso", resLabel, innerLeft + segW + segGap, barsY, segW, innerH * 0.031f, innerH * 0.019f, data.ResourceShare,
                 data.ResourceKind == SkillResource.Mana ? ManaBarColor : data.ResourceKind == SkillResource.Ki ? KiBarColor : VigorBarColor, data.ResourceText);
-        BuildResourceSegment("Resist", "Resist.", innerLeft + (segW + segGap) * (segments - 1), barsY, segW, innerH * 0.031f, innerH * 0.019f, data.StaminaShare, StaminaBarColor, data.StaminaText);
+        }
+        BuildResourceSegment("Resist", Loc.T("Resist.", "Stamina"), innerLeft + (segW + segGap) * (segments - 1), barsY, segW, innerH * 0.031f, innerH * 0.019f, data.StaminaShare, StaminaBarColor, data.StaminaText);
 
         // 4. Lower Left Column: ATRIBUTOS.
         BuildAttributesColumn();
@@ -717,9 +721,11 @@ public sealed class HoloPanel : MonoBehaviour
         float stripW = Mathf.Max(0.02f, stripRight - stripLeft);
 
         float metaFontH = innerH * 0.035f;
-        string classVal = string.IsNullOrWhiteSpace(data.ClassName) ? "Sin clase" : data.ClassName;
-        string titleVal = string.IsNullOrWhiteSpace(data.TitleText) ? "Sin título" : data.TitleText;
+        string classVal = string.IsNullOrWhiteSpace(data.ClassName) ? Loc.T("Sin clase", "Unassigned") : data.ClassName;
+        string titleVal = string.IsNullOrWhiteSpace(data.TitleText) ? Loc.T("Sin título", "Untitled") : data.TitleText;
         string xpVal = data.XpText ?? "";
+        string classPrefix = Loc.T("Clase ", "Class ");
+        string titlePrefix = Loc.T("Título ", "Title ");
 
         var (tmClase, mrClase) = CreateTextMesh("MetaClase", new Vector3(stripLeft, metaY, TextZ), metaFontH,
             TextAnchor.MiddleLeft, TextAlignment.Left, FontStyle.Normal, Color.white, richText: true);
@@ -730,9 +736,9 @@ public sealed class HoloPanel : MonoBehaviour
         var (tmExpV, mrExpV) = CreateTextMesh("MetaExpVal", new Vector3(stripRight, metaY, TextZ), metaFontH * 0.92f,
             TextAnchor.MiddleRight, TextAlignment.Right, FontStyle.Normal, TitleColor, richText: false);
 
-        tmClase.text = FormatRichPair("Clase ", LabelColor, classVal, GoldTextColor, 1f);
-        tmTitulo.text = FormatRichPair("Título ", LabelColor, titleVal, GoldTextColor, 1f);
-        tmExpL.text = "Exp.";
+        tmClase.text = FormatRichPair(classPrefix, LabelColor, classVal, GoldTextColor, 1f);
+        tmTitulo.text = FormatRichPair(titlePrefix, LabelColor, titleVal, GoldTextColor, 1f);
+        tmExpL.text = Loc.T("Exp.", "XP");
         tmExpV.text = xpVal;
 
         float xpGap = innerW * 0.014f;
@@ -767,8 +773,8 @@ public sealed class HoloPanel : MonoBehaviour
                 float textAvail = Mathf.Max(0.01f, availW - wG3);
                 float g1Max = Mathf.Min(wG1, textAvail * 0.45f);
                 float g2Max = Mathf.Max(0.005f, textAvail - g1Max);
-                classVal = FitBodyOnlyEllipsis(tmClase, mrClase, classVal, g1Max, s => FormatRichPair("Clase ", LabelColor, s, GoldTextColor, 1f));
-                titleVal = FitBodyOnlyEllipsis(tmTitulo, mrTitulo, titleVal, g2Max, s => FormatRichPair("Título ", LabelColor, s, GoldTextColor, 1f));
+                classVal = FitBodyOnlyEllipsis(tmClase, mrClase, classVal, g1Max, s => FormatRichPair(classPrefix, LabelColor, s, GoldTextColor, 1f));
+                titleVal = FitBodyOnlyEllipsis(tmTitulo, mrTitulo, titleVal, g2Max, s => FormatRichPair(titlePrefix, LabelColor, s, GoldTextColor, 1f));
                 wG1 = mrClase.bounds.size.x;
                 wG2 = mrTitulo.bounds.size.x;
             }
@@ -788,7 +794,7 @@ public sealed class HoloPanel : MonoBehaviour
             Mesh = tmClase,
             Renderer = mrClase,
             BaseColor = GoldTextColor,
-            Prefix = "Clase ",
+            Prefix = classPrefix,
             PrefixColor = LabelColor,
             Body = classVal,
         });
@@ -797,7 +803,7 @@ public sealed class HoloPanel : MonoBehaviour
             Mesh = tmTitulo,
             Renderer = mrTitulo,
             BaseColor = GoldTextColor,
-            Prefix = "Título ",
+            Prefix = titlePrefix,
             PrefixColor = LabelColor,
             Body = titleVal,
         });
@@ -865,7 +871,9 @@ public sealed class HoloPanel : MonoBehaviour
         }
     }
 
-    static string PointsText(int points) => points == 1 ? "1 punto" : $"{points} puntos";
+    static string PointsText(int points) => Loc.IsEnglish
+        ? (points == 1 ? "1 point" : $"{points} points")
+        : (points == 1 ? "1 punto" : $"{points} puntos");
 
     void BuildSectionHeader(string id, string headingText, Rect headerNorm, string mintSuffix = null)
     {
@@ -900,7 +908,7 @@ public sealed class HoloPanel : MonoBehaviour
 
     void BuildAttributesColumn()
     {
-        BuildSectionHeader("Atributos", "ATRIBUTOS", currentLayout.AttributesHeader,
+        BuildSectionHeader("Atributos", Loc.T("ATRIBUTOS", "ATTRIBUTES"), currentLayout.AttributesHeader,
             data.UnspentStatPoints > 0 ? PointsText(data.UnspentStatPoints) : null);
 
         var stats = data.Stats;
@@ -959,7 +967,7 @@ public sealed class HoloPanel : MonoBehaviour
 
     void BuildSkillsColumn()
     {
-        BuildSectionHeader("Habilidades", "HABILIDADES", currentLayout.SkillsHeader);
+        BuildSectionHeader("Habilidades", Loc.T("HABILIDADES", "SKILLS"), currentLayout.SkillsHeader);
 
         var skills = data.Skills;
         if (skills == null) return;
@@ -1001,7 +1009,7 @@ public sealed class HoloPanel : MonoBehaviour
                 TextAnchor.MiddleCenter, TextAlignment.Center, FontStyle.Normal, slot.IsLearned ? LabelColor : DimTextColor, keySize * 0.85f);
 
             if (!slot.IsLearned && slot.LockedUntil > 0)
-                AddText($"SkillLock{i}", $"Nivel {slot.LockedUntil}", new Vector3(diaX + diaSize * 0.66f, sc.y, TextZ), ssz.y * 0.36f,
+                AddText($"SkillLock{i}", Loc.IsEnglish ? $"Lv. {slot.LockedUntil}" : $"Nivel {slot.LockedUntil}", new Vector3(diaX + diaSize * 0.66f, sc.y, TextZ), ssz.y * 0.36f,
                     TextAnchor.MiddleLeft, TextAlignment.Left, FontStyle.Normal, DimTextColor, ssz.x * 0.5f);
 
             // Learned skill name and blurb (a grey slot shows a '+' once it can be chosen, the level it asks before).
@@ -1024,7 +1032,7 @@ public sealed class HoloPanel : MonoBehaviour
 
     void BuildPassivesGrid()
     {
-        BuildSectionHeader("Pasivas", "PASIVAS", currentLayout.PassivesHeader, PointsText(data.PassivePointsLeft));
+        BuildSectionHeader("Pasivas", Loc.T("PASIVAS", "PASSIVES"), currentLayout.PassivesHeader, PointsText(data.PassivePointsLeft));
 
         var passives = data.Passives;
         if (passives == null || passives.Length == 0) return;

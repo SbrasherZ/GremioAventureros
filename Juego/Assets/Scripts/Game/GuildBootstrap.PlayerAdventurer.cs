@@ -471,7 +471,9 @@ public partial class GuildBootstrap
     {
         if (!playerInviteOpen || party.Count == 0 || partyMission == null || !party[0]) return;
         float s = UiTheme.Scale;
-        string text = $"{party[0].Data.ShownName} te invita a «{partyMission.Name}» (rango {partyMission.Rank}) · F: Aceptar · X: Rechazar · {Mathf.CeilToInt(Mathf.Max(0f, playerInviteUntil - Time.time))} s";
+        string text = Loc.IsEnglish
+            ? $"{party[0].Data.ShownName} invites you to \"{partyMission.Name}\" (rank {partyMission.Rank}) · F: Accept · X: Decline · {Mathf.CeilToInt(Mathf.Max(0f, playerInviteUntil - Time.time))}s"
+            : $"{party[0].Data.ShownName} te invita a «{partyMission.Name}» (rango {partyMission.Rank}) · F: Aceptar · X: Rechazar · {Mathf.CeilToInt(Mathf.Max(0f, playerInviteUntil - Time.time))} s";
         float width = Mathf.Min(Screen.width - 20f, Mathf.Round(640f * s));
         var rect = new Rect((Screen.width - width) / 2f, Mathf.Max(topHudBottomY, 0f) + 8f, width, Mathf.Round(120f * s));
         GUILayout.BeginArea(rect);
@@ -479,8 +481,8 @@ public partial class GuildBootstrap
         GUILayout.Label(text, UiTheme.WindowText);
         GUILayout.BeginHorizontal();
         float buttonHeight = Mathf.Round(32f * s);
-        if (GUILayout.Button("Aceptar", UiTheme.Button, GUILayout.Height(buttonHeight))) playerInviteAnswer = 1;
-        if (GUILayout.Button("Rechazar", UiTheme.Button, GUILayout.Height(buttonHeight))) playerInviteAnswer = -1;
+        if (GUILayout.Button(Loc.T("Aceptar", "Accept"), UiTheme.Button, GUILayout.Height(buttonHeight))) playerInviteAnswer = 1;
+        if (GUILayout.Button(Loc.T("Rechazar", "Decline"), UiTheme.Button, GUILayout.Height(buttonHeight))) playerInviteAnswer = -1;
         GUILayout.EndHorizontal();
         GUILayout.EndVertical();
         GUILayout.EndArea();

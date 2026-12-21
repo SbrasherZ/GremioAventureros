@@ -432,8 +432,8 @@ namespace AdventurersGuild.Core
             roll -= RarityWeightUncommon;
             if (roll < RarityWeightRare) return Rarity.Rare;
             roll -= RarityWeightRare;
-            if (roll < RarityWeightEpic) return Rarity.Epic;
-            return Rarity.Legendary;
+            if (roll < RarityWeightEpic) return ArmouryTuning.ClampAlphaRarity(Rarity.Epic);
+            return ArmouryTuning.ClampAlphaRarity(Rarity.Legendary);
         }
 
         public static int DeriveCryptSeed(int zoneSeed) =>

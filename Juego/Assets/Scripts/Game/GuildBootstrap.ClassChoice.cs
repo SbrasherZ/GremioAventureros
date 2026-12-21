@@ -62,7 +62,9 @@ public partial class GuildBootstrap
     public bool VerifyAtCrystal(AdventurerNpc npc)
     {
         if (!Guild.VerifyClass(npc.Data, rng)) return false;
-        Log($"{npc.Data.ShownName} verifica su clase en el cristal: {DisplayText.Of(npc.Data.Class)}", LogTab.Town, npc.Data);
+        Log(Loc.IsEnglish
+            ? $"{npc.Data.ShownName} verified their class at the crystal: {DisplayText.Of(npc.Data.Class)}"
+            : $"{npc.Data.ShownName} verifica su clase en el cristal: {DisplayText.Of(npc.Data.Class)}", LogTab.Town, npc.Data);
         return true;
     }
 
@@ -126,7 +128,12 @@ public partial class GuildBootstrap
     {
         if (!guild.ChooseClass(classPick)) return;
         classPage = ClassPage.Stats;
-        Log($"{(string.IsNullOrEmpty(guild.PlayerShownName) ? guild.PlayerLook?.Name ?? "El Jefe" : guild.PlayerShownName)} verifica su clase en el cristal: {DisplayText.Of(classPick)}");
+        string name = string.IsNullOrEmpty(guild.PlayerShownName)
+            ? guild.PlayerLook?.Name ?? Loc.T("El Jefe", "The Guildmaster")
+            : guild.PlayerShownName;
+        Log(Loc.IsEnglish
+            ? $"{name} verified their class at the crystal: {DisplayText.Of(classPick)}"
+            : $"{name} verifica su clase en el cristal: {DisplayText.Of(classPick)}");
         Save();
     }
 
@@ -138,7 +145,9 @@ public partial class GuildBootstrap
         if (guild.ClassPending) return;
         NotifyTutorialClassVerified();
         SummonUpToCapacity(); // the others start arriving once arrivals are released
-        ShowFloatingNote($"Clase verificada: {DisplayText.Of(guild.PlayerClass)}. Tu arma ya está en tu equipo (Tab).");
+        ShowFloatingNote(Loc.IsEnglish
+            ? $"Class verified: {DisplayText.Of(guild.PlayerClass)}. Your weapon is equipped (Tab)."
+            : $"Clase verificada: {DisplayText.Of(guild.PlayerClass)}. Tu arma ya está en tu equipo (Tab).");
         Save();
     }
 
@@ -170,8 +179,12 @@ public partial class GuildBootstrap
         GUI.Box(box, GUIContent.none, UiTheme.Window);
         UiTheme.Corners(box);
         float x = box.x + pad, inner = w - pad * 2f;
-        UiTheme.FitLabel(new Rect(x, box.y + 6f * s, inner, 24f * s), "[ Tutorial ] Acabas de reencarnar y todavía no tienes clase.", classAccentStyle);
-        UiTheme.FitLabel(new Rect(x, box.y + 32f * s, inner, h - 38f * s), "Ve al Cristal de vocación, el que brilla junto al círculo, y aprieta E para verificarla.", classTextStyle);
+        UiTheme.FitLabel(new Rect(x, box.y + 6f * s, inner, 24f * s),
+            Loc.T("[ Tutorial ] Acabas de reencarnar y todavía no tienes clase.", "[ Tutorial ] You have just reincarnated and have no class yet."),
+            classAccentStyle);
+        UiTheme.FitLabel(new Rect(x, box.y + 32f * s, inner, h - 38f * s),
+            Loc.T("Ve al Cristal de vocación, el que brilla junto al círculo, y aprieta E para verificarla.", "Walk up to the Vocation Crystal glowing beside the circle and press E to verify it."),
+            classTextStyle);
 
         var view = cam ? cam.GetComponent<Camera>() : null;
         if (!view || AtClassCrystal) return;
@@ -181,7 +194,7 @@ public partial class GuildBootstrap
         float mx = at.z > 0f ? at.x : Screen.width - at.x, my = at.z > 0f ? Screen.height - at.y : Screen.height;
         var marker = new Rect(Mathf.Clamp(mx - mw * 0.5f, 8f, Screen.width - mw - 8f), Mathf.Clamp(my - mh, box.yMax + 8f, Screen.height - mh - 60f * s), mw, mh);
         GUI.Box(marker, GUIContent.none, UiTheme.Window);
-        UiTheme.FitLabel(marker, $"▼ Cristal de vocación · {CrystalDistance:0} m", classCentreStyle);
+        UiTheme.FitLabel(marker, Loc.IsEnglish ? $"▼ Vocation Crystal · {CrystalDistance:0}m" : $"▼ Cristal de vocación · {CrystalDistance:0} m", classCentreStyle);
     }
 
     void DrawClassMenu()
@@ -211,9 +224,9 @@ public partial class GuildBootstrap
     void DrawClassList(Rect r, float s)
     {
         float gap = 8f * s;
-        UiTheme.FitLabel(new Rect(r.x, r.y, r.width, 28f * s), "[ Cristal de vocación ] Elige tu clase", UiTheme.WindowTitle);
+        UiTheme.FitLabel(new Rect(r.x, r.y, r.width, 28f * s), Loc.T("[ Cristal de vocación ] Elige tu clase", "[ Vocation Crystal ] Choose your class"), UiTheme.WindowTitle);
         UiTheme.FitLabel(new Rect(r.x, r.y + 30f * s, r.width, 22f * s),
-            "Es para toda la vida: más adelante solo vas a elegir una vía dentro de ella.", classSmallStyle);
+            Loc.T("Es para toda la vida: más adelante solo vas a elegir una vía dentro de ella.", "Your choice is permanent — later you will specialize within it."), classSmallStyle);
         float top = r.y + 60f * s;
 
         float listW = ClassListWidth * s;
@@ -230,7 +243,7 @@ public partial class GuildBootstrap
         float x = r.x + listW + 20f * s, w = r.xMax - x, y = top;
         UiTheme.FitLabel(new Rect(x, y, w, 38f * s), DisplayText.Of(classPick), classNameStyle);
         y += 40f * s;
-        UiTheme.FitLabel(new Rect(x, y, w, 22f * s), $"Arma: {DisplayText.ClassWeapon(classPick)}", classTextStyle);
+        UiTheme.FitLabel(new Rect(x, y, w, 22f * s), Loc.IsEnglish ? $"Weapon: {DisplayText.ClassWeapon(classPick)}" : $"Arma: {DisplayText.ClassWeapon(classPick)}", classTextStyle);
         y += 24f * s;
         UiTheme.FitLabel(new Rect(x, y, w, 22f * s), DisplayText.ClassRole(classPick), classTextStyle);
         y += 28f * s;
@@ -238,12 +251,17 @@ public partial class GuildBootstrap
         var advice = new Rect(x, y, w, 56f * s);
         DrawSolidRect(advice, ClassHighlight(0.16f));
         DrawRectOutline(advice, UiTheme.BorderColor, 1f);
-        UiTheme.FitLabel(new Rect(x + gap, y + 3f * s, w - gap * 2f, 22f * s), "Recomendación de estadísticas a subir", classSmallStyle);
+        UiTheme.FitLabel(new Rect(x + gap, y + 3f * s, w - gap * 2f, 22f * s), Loc.T("Recomendación de estadísticas a subir", "Recommended stats to raise"), classSmallStyle);
         var (first, second) = ClassGuide.Advice[(int)classPick];
-        UiTheme.FitLabel(new Rect(x + gap, y + 26f * s, w - gap * 2f, 26f * s), $"1.º {StatList(first)}        2.º {StatList(second)}", classAccentStyle);
+        UiTheme.FitLabel(new Rect(x + gap, y + 26f * s, w - gap * 2f, 26f * s),
+            Loc.IsEnglish ? $"1st {StatList(first)}        2nd {StatList(second)}" : $"1.º {StatList(first)}        2.º {StatList(second)}",
+            classAccentStyle);
         y += advice.height + gap;
 
-        UiTheme.FitLabel(new Rect(x, y, w, 22f * s), "Habilidades: la 1.ª ya es tuya; en los niveles 3, 6 y 10 eliges una de las del medio; la Definitiva llega al 15", classSmallStyle);
+        UiTheme.FitLabel(new Rect(x, y, w, 22f * s),
+            Loc.T("Habilidades: la 1.ª ya es tuya; en los niveles 3, 6 y 10 eliges una de las del medio; la Definitiva llega al 15",
+                  "Skills: your 1st is unlocked now; at levels 3, 6, and 10 you pick from the middle tier; Ultimate unlocks at 15"),
+            classSmallStyle);
         y += 24f * s;
         float footer = 96f * s;
         var skills = DuelRules.Skills(classPick);
@@ -253,7 +271,9 @@ public partial class GuildBootstrap
         {
             var row = new Rect(x, y, w, rowH - 3f * s);
             DrawSolidRect(row, ClassHighlight(i % 2 == 0 ? 0.10f : 0.05f));
-            UiTheme.FitLabel(new Rect(x + gap, row.y, levelW, row.height), i > 0 && i < skills.Length - 1 ? "A elegir" : $"Nv {skills[i].Level}", classSmallStyle);
+            UiTheme.FitLabel(new Rect(x + gap, row.y, levelW, row.height),
+                i > 0 && i < skills.Length - 1 ? Loc.T("A elegir", "Choice") : (Loc.IsEnglish ? $"Lv {skills[i].Level}" : $"Nv {skills[i].Level}"),
+                classSmallStyle);
             UiTheme.FitLabel(new Rect(x + gap + levelW, row.y, nameW, row.height), DisplayText.Skill(skills[i]), classAccentStyle);
             float dx = x + gap * 2f + levelW + nameW;
             UiTheme.FitLabel(new Rect(dx, row.y, x + w - dx - gap, row.height), DisplayText.SkillBlurb(skills[i]), classTextStyle);
@@ -264,32 +284,45 @@ public partial class GuildBootstrap
         var sample = StatRules.Suggested(classPick, stats.Level);
         string shares = string.Join(" · ", StatTuning.ClassShares[(int)classPick].Select(p => $"{DisplayText.Of(p.stat)} {sample[p.stat]}"));
         UiTheme.FitLabel(new Rect(x, y, w, 40f * s),
-            $"De partida: las siete en {StatTuning.StatStart} y {StatRules.PointsAt(stats.Level)} puntos para repartir (tope {stats.Cap}). "
-            + $"Reparto típico: {shares} (vida {StatRules.MaxHealth(sample):0} · resistencia {StatRules.MaxStamina(sample):0} · maná {StatRules.MaxMana(sample):0}).", classSmallStyle);
+            Loc.IsEnglish
+                ? $"Starting base: all seven at {StatTuning.StatStart} plus {StatRules.PointsAt(stats.Level)} points to spend (cap {stats.Cap}). "
+                  + $"Typical build: {shares} (HP {StatRules.MaxHealth(sample):0} · stamina {StatRules.MaxStamina(sample):0} · mana {StatRules.MaxMana(sample):0})."
+                : $"De partida: las siete en {StatTuning.StatStart} y {StatRules.PointsAt(stats.Level)} puntos para repartir (tope {stats.Cap}). "
+                  + $"Reparto típico: {shares} (vida {StatRules.MaxHealth(sample):0} · resistencia {StatRules.MaxStamina(sample):0} · maná {StatRules.MaxMana(sample):0}).",
+            classSmallStyle);
         float chooseW = Mathf.Min(260f * s, w);
-        if (UiTheme.FitButton(new Rect(r.xMax - chooseW, r.yMax - 44f * s, chooseW, 44f * s), "Elegir esta clase", UiTheme.Button)) classPage = ClassPage.Confirm;
-        UiTheme.FitLabel(new Rect(x, r.yMax - 34f * s, w - chooseW - gap, 24f * s), "Esc: pensarlo un rato más", classSmallStyle);
+        if (UiTheme.FitButton(new Rect(r.xMax - chooseW, r.yMax - 44f * s, chooseW, 44f * s), Loc.T("Elegir esta clase", "Choose this class"), UiTheme.Button)) classPage = ClassPage.Confirm;
+        UiTheme.FitLabel(new Rect(x, r.yMax - 34f * s, w - chooseW - gap, 24f * s), Loc.T("Esc: pensarlo un rato más", "Esc: think it over"), classSmallStyle);
     }
 
     void DrawClassConfirm(Rect r, float s)
     {
-        UiTheme.FitLabel(new Rect(r.x, r.y, r.width, 40f * s), "¿Seguro? La clase no se puede cambiar", classCentreStyle);
+        UiTheme.FitLabel(new Rect(r.x, r.y, r.width, 40f * s), Loc.T("¿Seguro? La clase no se puede cambiar", "Are you sure? Class cannot be changed later"), classCentreStyle);
         UiTheme.FitLabel(new Rect(r.x, r.y + 52f * s, r.width, 44f * s), DisplayText.Of(classPick), classBigCentreStyle);
         float h = 46f * s, w = (r.width - 12f * s) * 0.5f;
-        if (UiTheme.FitButton(new Rect(r.x, r.yMax - h, w, h), "Sí, esta es mi clase", UiTheme.Button)) ConfirmClass();
-        if (UiTheme.FitButton(new Rect(r.xMax - w, r.yMax - h, w, h), "No, volver", UiTheme.Button)) classPage = ClassPage.Classes;
+        if (UiTheme.FitButton(new Rect(r.x, r.yMax - h, w, h), Loc.T("Sí, esta es mi clase", "Yes, claim this class"), UiTheme.Button)) ConfirmClass();
+        if (UiTheme.FitButton(new Rect(r.xMax - w, r.yMax - h, w, h), Loc.T("No, volver", "No, go back"), UiTheme.Button)) classPage = ClassPage.Classes;
     }
 
     void DrawClassStats(Rect r, float s)
     {
         var stats = guild.PlayerStats;
         float gap = 8f * s;
-        UiTheme.FitLabel(new Rect(r.x, r.y, r.width, 28f * s), $"[ Tus primeros puntos ] {DisplayText.Of(guild.PlayerClass)}", UiTheme.WindowTitle);
+        UiTheme.FitLabel(new Rect(r.x, r.y, r.width, 28f * s),
+            Loc.IsEnglish ? $"[ Starting Attributes ] {DisplayText.Of(guild.PlayerClass)}" : $"[ Tus primeros puntos ] {DisplayText.Of(guild.PlayerClass)}",
+            UiTheme.WindowTitle);
         GUI.Label(new Rect(r.x, r.y + 30f * s, r.width, 48f * s), DisplayText.ClassAbout(guild.PlayerClass), classTextStyle); // two lines at full size
         var (first, second) = ClassGuide.Advice[(int)guild.PlayerClass];
         UiTheme.FitLabel(new Rect(r.x, r.y + 80f * s, r.width, 24f * s),
-            $"Recomendado: 1.º {StatList(first)} · 2.º {StatList(second)}. Es solo un consejo: reparte como quieras.", classTextStyle);
-        UiTheme.FitLabel(new Rect(r.x, r.y + 108f * s, r.width, 26f * s), $"Quedan {stats.Unspent} puntos · máximo por estadística {stats.Cap}", classAccentStyle);
+            Loc.IsEnglish
+                ? $"Recommended: 1st {StatList(first)} · 2nd {StatList(second)}. Only a suggestion — spend points as you wish."
+                : $"Recomendado: 1.º {StatList(first)} · 2.º {StatList(second)}. Es solo un consejo: reparte como quieras.",
+            classTextStyle);
+        UiTheme.FitLabel(new Rect(r.x, r.y + 108f * s, r.width, 26f * s),
+            Loc.IsEnglish
+                ? $"{stats.Unspent} points left · max per attribute {stats.Cap}"
+                : $"Quedan {stats.Unspent} puntos · máximo por estadística {stats.Cap}",
+            classAccentStyle);
         float y = r.y + 140f * s, footer = 90f * s;
         float rowH = (r.yMax - footer - y) / StatBlock.Count;
         float nameW = 140f * s, tagW = 42f * s, btn = Mathf.Min(34f * s, rowH - 4f * s), valueW = 44f * s;
@@ -297,7 +330,7 @@ public partial class GuildBootstrap
         {
             var stat = (Stat)i;
             var row = new Rect(r.x, y, r.width, rowH - 3f * s);
-            string tag = first.Contains(stat) ? "1.º" : second.Contains(stat) ? "2.º" : null;
+            string tag = first.Contains(stat) ? Loc.T("1.º", "1st") : second.Contains(stat) ? Loc.T("2.º", "2nd") : null;
             DrawSolidRect(row, ClassHighlight(tag != null ? 0.18f : 0.06f));
             UiTheme.FitLabel(new Rect(row.x + gap, row.y, nameW, row.height), DisplayText.Of(stat), classAccentStyle);
             if (tag != null) UiTheme.FitLabel(new Rect(row.x + gap + nameW, row.y, tagW, row.height), tag, classAccentStyle);
@@ -315,14 +348,18 @@ public partial class GuildBootstrap
         }
         y = r.yMax - footer + 6f * s;
         UiTheme.FitLabel(new Rect(r.x, y, r.width, 24f * s),
-            $"Vida {StatRules.MaxHealth(stats):0} · resistencia {StatRules.MaxStamina(stats):0} · maná {StatRules.MaxMana(stats):0}", classTextStyle);
+            Loc.IsEnglish
+                ? $"HP {StatRules.MaxHealth(stats):0} · stamina {StatRules.MaxStamina(stats):0} · mana {StatRules.MaxMana(stats):0}"
+                : $"Vida {StatRules.MaxHealth(stats):0} · resistencia {StatRules.MaxStamina(stats):0} · maná {StatRules.MaxMana(stats):0}",
+            classTextStyle);
         float doneW = 200f * s;
         UiTheme.FitLabel(new Rect(r.x, r.yMax - 44f * s, r.width - doneW - gap, 44f * s),
-            "Los puntos que sobren se reparten después en Atributos (Tab).", classSmallStyle);
-        if (UiTheme.FitButton(new Rect(r.xMax - doneW, r.yMax - 44f * s, doneW, 44f * s), "Listo", UiTheme.Button)) CloseClassMenu();
+            Loc.T("Los puntos que sobren se reparten después en Atributos (Tab).", "Unspent points can be assigned anytime in Attributes (Tab)."),
+            classSmallStyle);
+        if (UiTheme.FitButton(new Rect(r.xMax - doneW, r.yMax - 44f * s, doneW, 44f * s), Loc.T("Listo", "Done"), UiTheme.Button)) CloseClassMenu();
     }
 
-    static string StatList(Stat[] stats) => string.Join(" o ", stats.Select(DisplayText.Of));
+    static string StatList(Stat[] stats) => string.Join(Loc.T(" o ", " or "), stats.Select(DisplayText.Of));
 
     static Color ClassHighlight(float alpha)
     {

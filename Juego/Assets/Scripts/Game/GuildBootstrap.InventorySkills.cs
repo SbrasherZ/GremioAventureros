@@ -21,7 +21,7 @@ public partial class GuildBootstrap
         if (guild.ClassPending)
         {
             GUI.Box(rect, GUIContent.none, UiTheme.Window);
-            GUI.Label(rect, "Primero verifica tu clase en el Cristal de vocación", inventoryCenteredHeadingStyle);
+            GUI.Label(rect, Loc.T("Primero verifica tu clase en el Cristal de vocación", "Choose your class at the Vocation Crystal first"), inventoryCenteredHeadingStyle);
             return;
         }
         float gap = Mathf.Round(InventoryColGap * s);
@@ -40,7 +40,11 @@ public partial class GuildBootstrap
 
         GUILayout.BeginArea(rect, UiTheme.Window);
         GUILayout.BeginHorizontal();
-        UiTheme.Figure($"Habilidades de {DisplayText.Of(guild.PlayerClass)}", pending > 0 ? $"{pending} para elegir" : $"{Mathf.Min(chosen, SkillChoice.Earned(level))} de {SkillChoice.Options(guild.PlayerClass).Length} elegidas",
+        UiTheme.Figure(
+            Loc.IsEnglish ? $"{DisplayText.Of(guild.PlayerClass)} Skills" : $"Habilidades de {DisplayText.Of(guild.PlayerClass)}",
+            pending > 0
+                ? Loc.IsEnglish ? $"{pending} to pick" : $"{pending} para elegir"
+                : Loc.IsEnglish ? $"{Mathf.Min(chosen, SkillChoice.Earned(level))} of {SkillChoice.Options(guild.PlayerClass).Length} picked" : $"{Mathf.Min(chosen, SkillChoice.Earned(level))} de {SkillChoice.Options(guild.PlayerClass).Length} elegidas",
             NextSkillChoice(level), body, pending > 0 ? UiTheme.Tone.Good : UiTheme.Tone.Plain);
         if (ReassignButton(chosen > 0, s) && guild.ReassignSkills()) { Save(); RefreshBossHoloPanel(); }
         GUILayout.EndHorizontal();
@@ -57,12 +61,17 @@ public partial class GuildBootstrap
             UiTheme.ButtonRowCell(DisplayText.Skill(r), body, 0f, btnH, option && pending == 0 ? UiTheme.Tone.Dim : UiTheme.Tone.Plain, bold: true);
             if (option && pending > 0)
             {
-                if (UiTheme.FitButton("Elegir", UiTheme.Button, btnW, btnH)) ChoosePlayerSkill(r.Id);
+                if (UiTheme.FitButton(Loc.T("Elegir", "Pick"), UiTheme.Button, btnW, btnH)) ChoosePlayerSkill(r.Id);
             }
             else
             {
                 bool ready = last ? level >= SkillTuning.UnlockLevels[i] : !option;
-                string state = option ? "Sin elegir" : i == 0 ? "Fija" : !last ? "Elegida" : ready ? "Definitiva" : $"Nivel {SkillTuning.UnlockLevels[i]}";
+                string state = option
+                    ? Loc.T("Sin elegir", "Unpicked")
+                    : i == 0 ? Loc.T("Fija", "Core")
+                    : !last ? Loc.T("Elegida", "Learned")
+                    : ready ? Loc.T("Definitiva", "Ultimate")
+                    : Loc.T($"Nivel {SkillTuning.UnlockLevels[i]}", $"Lv. {SkillTuning.UnlockLevels[i]}");
                 UiTheme.ButtonRowCell(state, body, btnW, btnH, ready ? UiTheme.Tone.Good : UiTheme.Tone.Dim, TextAnchor.MiddleRight);
             }
             GUILayout.EndHorizontal();
@@ -90,8 +99,10 @@ public partial class GuildBootstrap
     {
         for (int i = 1; i < SkillTuning.UnlockLevels.Length; i++)
             if (level < SkillTuning.UnlockLevels[i])
-                return i < SkillTuning.UnlockLevels.Length - 1 ? $"Próxima elección: nivel {SkillTuning.UnlockLevels[i]}" : $"La Definitiva llega en el nivel {SkillTuning.UnlockLevels[i]}";
-        return "Teclas 1 a 5, en el orden en que las elegiste";
+                return i < SkillTuning.UnlockLevels.Length - 1
+                    ? Loc.T($"Próxima elección: nivel {SkillTuning.UnlockLevels[i]}", $"Next unlock: Level {SkillTuning.UnlockLevels[i]}")
+                    : Loc.T($"La Definitiva llega en el nivel {SkillTuning.UnlockLevels[i]}", $"Ultimate unlocks at Level {SkillTuning.UnlockLevels[i]}");
+        return Loc.T("Teclas 1 a 5, en el orden en que las elegiste", "Keys 1–5 in the order you unlocked them");
     }
 
     void DrawPassiveList(Rect rect, float s, Vector2 outerMousePos, ref string hoveredTextTip)
@@ -103,7 +114,13 @@ public partial class GuildBootstrap
 
         GUILayout.BeginArea(rect, UiTheme.Window);
         GUILayout.BeginHorizontal();
-        UiTheme.Figure("Puntos de pasiva", $"{build.Left} sin gastar", $"Uno por nivel desde el 2 · cada rango cuesta {string.Join(", ", PassiveTuning.RankCost)}", body, build.Left > 0 ? UiTheme.Tone.Good : UiTheme.Tone.Plain);
+        UiTheme.Figure(
+            Loc.T("Puntos de pasiva", "Passive points"),
+            Loc.T($"{build.Left} sin gastar", $"{build.Left} unspent"),
+            Loc.IsEnglish
+                ? $"1 per level from Lv. 2 · rank costs: {string.Join(", ", PassiveTuning.RankCost)}"
+                : $"Uno por nivel desde el 2 · cada rango cuesta {string.Join(", ", PassiveTuning.RankCost)}",
+            body, build.Left > 0 ? UiTheme.Tone.Good : UiTheme.Tone.Plain);
         if (ReassignButton(build.Spent > 0, s) && guild.ReassignPassives()) { Save(); RefreshBossHoloPanel(); }
         GUILayout.EndHorizontal();
 
@@ -112,7 +129,8 @@ public partial class GuildBootstrap
         foreach (var d in PassiveCatalog.All)
         {
             if (!build.Usable(d.Id)) continue;
-            if (general != (d.Class == null)) UiTheme.Block(d.Class == null ? "Generales" : $"De {DisplayText.Of(guild.PlayerClass)}", body);
+            if (general != (d.Class == null))
+                UiTheme.Block(d.Class == null ? Loc.T("Generales", "General") : Loc.IsEnglish ? DisplayText.Of(guild.PlayerClass) : $"De {DisplayText.Of(guild.PlayerClass)}", body);
             general = d.Class == null;
             int rank = build.Rank(d.Id);
             GUILayout.BeginVertical();
@@ -120,16 +138,16 @@ public partial class GuildBootstrap
             UiTheme.ButtonRowCell(DisplayText.Of(d.Id), body, 0f, btnH, rank > 0 ? UiTheme.Tone.Plain : UiTheme.Tone.Dim, bold: true);
             UiTheme.ButtonRowCell($"{rank}/{PassiveTuning.Ranks}", body, Mathf.Round(SkillsRankWidth * s), btnH, rank > 0 ? UiTheme.Tone.Good : UiTheme.Tone.Dim, TextAnchor.MiddleRight);
             GUILayout.Space(Mathf.Round(SkillsRowGap * s));
-            if (rank == PassiveTuning.Ranks) UiTheme.ButtonRowCell("Al máximo", body, btnW, btnH, UiTheme.Tone.Good, TextAnchor.MiddleRight);
+            if (rank == PassiveTuning.Ranks) UiTheme.ButtonRowCell(Loc.T("Al máximo", "Maxed"), body, btnW, btnH, UiTheme.Tone.Good, TextAnchor.MiddleRight);
             else
             {
                 GUI.enabled = build.CanRaise(d.Id);
-                if (UiTheme.FitButton($"Subir ({PassiveTuning.RankCost[rank]})", GUI.enabled ? UiTheme.Button : UiTheme.ButtonOff, btnW, btnH) && build.Raise(d.Id)) { Save(); RefreshBossHoloPanel(); }
+                if (UiTheme.FitButton(Loc.T($"Subir ({PassiveTuning.RankCost[rank]})", $"Raise ({PassiveTuning.RankCost[rank]})"), GUI.enabled ? UiTheme.Button : UiTheme.ButtonOff, btnW, btnH) && build.Raise(d.Id)) { Save(); RefreshBossHoloPanel(); }
                 GUI.enabled = true;
             }
             GUILayout.EndHorizontal();
             UiTheme.Note(Sentence(DisplayText.Describe(d.Id, rank)), body, rank > 0 ? UiTheme.Tone.Plain : UiTheme.Tone.Dim);
-            if (rank > 0 && rank < PassiveTuning.Ranks) UiTheme.Note("Próximo: " + DisplayText.Describe(d.Id, rank + 1), body);
+            if (rank > 0 && rank < PassiveTuning.Ranks) UiTheme.Note(Loc.T("Próximo: ", "Next: ") + DisplayText.Describe(d.Id, rank + 1), body);
             GUILayout.EndVertical();
             Rect rowRect = GUILayoutUtility.GetLastRect();
             if (pointerInPane && Event.current != null && Event.current.type != EventType.Layout && rowRect.Contains(Event.current.mousePosition))
@@ -149,9 +167,9 @@ public partial class GuildBootstrap
         GUILayout.BeginVertical(GUILayout.Width(w));
         bool can = CanReassign;
         GUI.enabled = can;
-        bool clicked = UiTheme.FitButton("Reasignar", can ? UiTheme.Button : UiTheme.ButtonOff, w, Mathf.Round(SkillsButtonHeight * s));
+        bool clicked = UiTheme.FitButton(Loc.T("Reasignar", "Reset"), can ? UiTheme.Button : UiTheme.ButtonOff, w, Mathf.Round(SkillsButtonHeight * s));
         GUI.enabled = true;
-        UiTheme.Note(can ? "Gratis en la beta" : "Solo en el gremio", UiTheme.WindowText, anchor: TextAnchor.UpperCenter);
+        UiTheme.Note(can ? Loc.T("Gratis en el gremio", "Free in the guild") : Loc.T("Solo en el gremio", "Guild only"), UiTheme.WindowText, anchor: TextAnchor.UpperCenter);
         GUILayout.EndVertical();
         return clicked;
     }
@@ -167,6 +185,9 @@ public partial class GuildBootstrap
         DrawSolidRect(r, XpBarTrackColor);
         DrawRectOutline(r, UiTheme.AccentColor, XpBarBorderWidth);
         EnsureXpBarStyles();
-        GUI.Label(r, pending == 1 ? "Tienes una habilidad para elegir · Tab, Habilidades" : $"Tienes {pending} habilidades para elegir · Tab, Habilidades", xpBarLabelStyle);
+        string msg = Loc.IsEnglish
+            ? (pending == 1 ? "New skill unlock ready · Tab → Skills" : $"{pending} skill unlocks ready · Tab → Skills")
+            : (pending == 1 ? "Tienes una habilidad para elegir · Tab, Habilidades" : $"Tienes {pending} habilidades para elegir · Tab, Habilidades");
+        GUI.Label(r, msg, xpBarLabelStyle);
     }
 }

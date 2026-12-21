@@ -707,7 +707,7 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void KingdomAndGuildNameSurviveSaveRoundTripAndOldSavesMigrateToNoneAndDefaultName()
         {
-            Assert.AreEqual(80, SaveFormat.Version); // 80: decorative pieces taken down are kept to place again
+            Assert.AreEqual(81, SaveFormat.Version); // 81: torches carry remaining burn seconds (Fuel)
 
             foreach (var info in Kingdoms.Playable)
             {
@@ -734,7 +734,11 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(Guild.DefaultGuildName, cleaned.Name);
 
             string longName = new string('X', Guild.MaxGuildNameLength + 10);
+            Assert.AreEqual(48, Guild.MaxGuildNameLength);
             Assert.AreEqual(Guild.MaxGuildNameLength, Guild.NormalizeName(longName).Length);
+            string fortyCharName = "Hermandad de los Caballeros de la Aurora";
+            Assert.Greater(fortyCharName.Length, 28);
+            Assert.AreEqual(fortyCharName, Guild.NormalizeName(fortyCharName));
             Assert.AreEqual(KingdomId.Corvenna, Guild.AdventurerTestKingdom);
         }
     }

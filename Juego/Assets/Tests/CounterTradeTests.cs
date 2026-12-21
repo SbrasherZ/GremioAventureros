@@ -300,5 +300,47 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual((1, 2), (veteran.Water, veteran.EmptyCanteens));
             Assert.IsFalse(g.TryBuySpareCanteen(veteran, out _));
         }
+
+        [Test]
+        public void BossCanBuyPartialUnitsFromNpcSaleOfferLeavingRemainderInPack()
+        {
+            var g = NewGuild();
+            var seller = Add(g, "Kaede", copper: 0);
+            seller.Pack[Guild.WoodId] = 5;
+            seller.Pack[Guild.StoneId] = 4;
+
+            var offer = g.NextTradeOffer(seller);
+            Assert.IsNotNull(offer);
+            Assert.IsTrue(offer.Selling);
+
+            var emptyPick = new System.Collections.Generic.Dictionary<string, int>
+            {
+                [Guild.WoodId] = 0,
+                [Guild.StoneId] = 0,
+            };
+            Assert.AreEqual("Elige al menos 1 unidad", g.TradeBlocker(offer, emptyPick));
+            Assert.IsFalse(g.AcceptTrade(offer, emptyPick));
+
+            int woodPrice = g.BuyPrice(g.Story.FindResource(Guild.WoodId));
+            int stonePrice = g.BuyPrice(g.Story.FindResource(Guild.StoneId));
+            int expectedPaid = woodPrice * 2 + stonePrice * 1;
+            int guildCopperBefore = g.Copper;
+
+            var partialPick = new System.Collections.Generic.Dictionary<string, int>
+            {
+                [Guild.WoodId] = 2,
+                [Guild.StoneId] = 1,
+            };
+            Assert.AreEqual(expectedPaid, g.TradePrice(offer, partialPick));
+            Assert.IsNull(g.TradeBlocker(offer, partialPick));
+            Assert.IsTrue(g.AcceptTrade(offer, partialPick));
+
+            Assert.AreEqual(guildCopperBefore - expectedPaid, g.Copper);
+            Assert.AreEqual(expectedPaid, seller.Copper);
+            Assert.AreEqual(2, g.Stock[Guild.WoodId]);
+            Assert.AreEqual(1, g.Stock[Guild.StoneId]);
+            Assert.AreEqual(3, Guild.PackCount(seller, Guild.WoodId));
+            Assert.AreEqual(3, Guild.PackCount(seller, Guild.StoneId));
+        }
     }
 }

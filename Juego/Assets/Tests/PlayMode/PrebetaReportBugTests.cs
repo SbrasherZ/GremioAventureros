@@ -121,4 +121,89 @@ public class PrebetaReportBugTests : GuildSceneFixture
 
         Call("CloseInventoryMenu");
     }
+
+    [UnityTest, Timeout(60000)]
+    public IEnumerator LoweringRenderScaleToPointNineRendersCameraWithoutStpException()
+    {
+        bool hadScaleKey = PlayerPrefs.HasKey(GameSettings.RenderScaleKey);
+        float prevScale = hadScaleKey ? PlayerPrefs.GetFloat(GameSettings.RenderScaleKey) : GameSettings.DefaultRenderScale;
+        bool prevPlayerGfx = GameSettings.PlayerGraphicsForTest;
+        try
+        {
+            GraphicsApplier.ResetStpFailureStateForTest();
+            GameSettings.PlayerGraphicsForTest = true;
+            GameSettings.RenderScale = 0.9f;
+            GameSettings.Apply();
+
+            yield return null;
+            yield return null;
+
+            Camera activeCam = GraphicsApplier.ActiveCamera ?? Object.FindAnyObjectByType<Camera>();
+            Assert.IsNotNull(activeCam, "expected an active camera in SampleScene");
+
+            var rt = new RenderTexture(320, 180, 24, RenderTextureFormat.ARGB32);
+            var prevTarget = activeCam.targetTexture;
+            try
+            {
+                activeCam.targetTexture = rt;
+                activeCam.Render();
+            }
+            finally
+            {
+                activeCam.targetTexture = prevTarget;
+                rt.Release();
+                Object.Destroy(rt);
+            }
+
+            Assert.AreEqual(0.9f, GameSettings.RenderScale, 0.001f);
+        }
+        finally
+        {
+            GameSettings.PlayerGraphicsForTest = prevPlayerGfx;
+            GraphicsApplier.ResetStpFailureStateForTest();
+            if (hadScaleKey) PlayerPrefs.SetFloat(GameSettings.RenderScaleKey, prevScale);
+            else PlayerPrefs.DeleteKey(GameSettings.RenderScaleKey);
+            PlayerPrefs.Save();
+            GameSettings.Apply();
+        }
+    }
+
+    [UnityTest, Timeout(60000)]
+    public IEnumerator GateGuidanceAxePurposeAndZeroToThreeDungeonOutingCompanionsWork()
+    {
+        // 1) Axe tooltip/shop purpose clearly explains town trees cannot be felled and directs to forest errands via O/board + gate.
+        var axeLines = ResourceText.PurposeLines(Game.Guild, ShowcaseTuning.AxeId);
+        Assert.IsNotEmpty(axeLines);
+        StringAssert.Contains("árboles del pueblo no se talan", axeLines[0]);
+        StringAssert.Contains("portón", axeLines[0]);
+
+        // 2) Gate prompt while open includes O and W guidance so players do not mistake E (close doors) for departing.
+        PutBossAt(Game.GateDoorwayCentre + new Vector3(0f, 1.1f, 2.2f));
+        Boss.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
+        var camTransform = (Transform)typeof(GuildBootstrap).GetField("cam", Any).GetValue(Game);
+        camTransform.localEulerAngles = Vector3.zero;
+        yield return null;
+
+        var rows = new System.Collections.Generic.List<(string key, string label)>();
+        object[] args = { null, rows };
+        var actionMethod = typeof(GuildBootstrap).GetMethod("ActionTarget", Any);
+        bool hasAction = (bool)actionMethod.Invoke(Game, args);
+        Assert.IsTrue(hasAction, "NearGate facing gate should expose an ActionTarget");
+        Assert.IsTrue(rows.Any(r => r.key == "O"), "open gate prompt for Boss without prepared mission must list key O");
+        Assert.IsTrue(rows.Any(r => r.key == "W"), "open gate prompt must explain walking through threshold with W");
+
+        // 3) Boss can prepare a dungeon outing solo (0 companions) as well as with 1..3 companions, and O panel opens cleanly.
+        var dungeon = Game.Guild.Board.First(m => m.IsDungeon && !m.IsAscension && Game.Guild.Available(m));
+        Game.PrepareOutingForTest(dungeon);
+        Assert.IsNotNull(Game.PreparedOuting, "Boss should be able to prepare a dungeon outing with 0..3 companions");
+        Assert.AreEqual(0, Game.PreparedOuting.Party.Length);
+        Call("CancelPreparedOuting");
+        Assert.IsNull(Game.PreparedOuting);
+
+        yield return Press(Key.O);
+        var showOutingField = typeof(GuildBootstrap).GetField("showOuting", Any);
+        Assert.IsTrue((bool)showOutingField.GetValue(Game), "pressing O as Boss must open the outing panel");
+        yield return Press(Key.Escape);
+        Assert.IsFalse((bool)showOutingField.GetValue(Game));
+    }
 }

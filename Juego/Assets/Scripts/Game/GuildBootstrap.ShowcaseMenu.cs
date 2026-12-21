@@ -21,7 +21,16 @@ public partial class GuildBootstrap
     const int ShowcaseBulkUnits = 10;
     const int ShowcaseListingStepDivisor = 20;
 
-    static readonly string[] CounterTabNames = { "Del gremio", "Recursos", "Libros de trabajo", "Utensilios", "Armaduras", "Tasación" };
+    static string CounterTabLabel(CounterMenuTab tab) => tab switch
+    {
+        CounterMenuTab.Guild => Loc.T("Del gremio", "Guild stock"),
+        CounterMenuTab.Resources => Loc.T("Recursos", "Resources"),
+        CounterMenuTab.Books => Loc.T("Libros de trabajo", "Trade manuals"),
+        CounterMenuTab.Utensils => Loc.T("Utensilios", "Supplies"),
+        CounterMenuTab.Armour => Loc.T("Armaduras", "Armour"),
+        CounterMenuTab.Appraisal => Loc.T("Tasación", "Appraisal"),
+        _ => "",
+    };
 
     bool showShowcaseMenu;
     CounterMenuTab counterMenuTab = CounterMenuTab.Guild;
@@ -70,59 +79,59 @@ public partial class GuildBootstrap
 
     string ShowcaseCannotBuyReason(Resource r, int units)
     {
-        if (guild == null || r == null || units <= 0) return "No disponible";
+        if (guild == null || r == null || units <= 0) return Loc.T("No disponible", "Unavailable");
         if (AdventurerMode && !guild.GuildShopOpen)
-            return "Tienda cerrada (sin recepcionista)";
+            return Loc.T("Tienda cerrada (sin recepcionista)", "Shop closed (no receptionist)");
         if (r.Id == ShowcaseTuning.CanteenId && guild.PlayerCanteens() + units > ShowcaseTuning.CanteenCarry)
-            return $"Máximo {ShowcaseTuning.CanteenCarry} cantimploras en la mochila";
+            return Loc.IsEnglish ? $"Max {ShowcaseTuning.CanteenCarry} canteens in backpack" : $"Máximo {ShowcaseTuning.CanteenCarry} cantimploras en la mochila";
         if (Ammo.KindOf(r.Id) is AmmoKind kind && guild.PlayerGear.AmmoCount(kind) + units > AmmoTuning.QuiverSize)
-            return $"Carcaj lleno (máximo {AmmoTuning.QuiverSize})";
+            return Loc.IsEnglish ? $"Quiver full (max {AmmoTuning.QuiverSize})" : $"Carcaj lleno (máximo {AmmoTuning.QuiverSize})";
         if (guild.PlayerGear.RoomFor(r.Id) < units)
-            return "Sin espacio en la mochila";
+            return Loc.T("Sin espacio en la mochila", "No space in backpack");
         long total = (long)guild.ShowcasePlayerPrice(r) * units;
         if (guild.PlayerCopper < total)
-            return "No te alcanzan las monedas";
+            return Loc.T("No te alcanzan las monedas", "Not enough coin");
         return null;
     }
 
     string GuildListingCannotBuyReason(Resource r, int units, int stockUnits)
     {
-        if (guild == null || r == null || units <= 0) return "No disponible";
+        if (guild == null || r == null || units <= 0) return Loc.T("No disponible", "Unavailable");
         if (!guild.GuildShopOpen)
-            return "Tienda cerrada (sin recepcionista)";
+            return Loc.T("Tienda cerrada (sin recepcionista)", "Shop closed (no receptionist)");
         if (stockUnits < units)
-            return "No hay suficientes unidades en stock";
+            return Loc.T("No hay suficientes unidades en stock", "Not enough units in stock");
         if (guild.PlayerGear.RoomFor(r.Id) < units)
-            return "Sin espacio en la mochila";
+            return Loc.T("Sin espacio en la mochila", "No space in backpack");
         long total = (long)guild.ListedResourcePlayerPrice(r.Id) * units;
         int money = guild.PlayerAdventurer?.Copper ?? 0;
         if (money < total)
-            return "No te alcanzan las monedas";
+            return Loc.T("No te alcanzan las monedas", "Not enough coin");
         return null;
     }
 
     string GuildWeaponCannotBuyReason(SaleOffer offer)
     {
-        if (guild == null || offer?.Weapon == null) return "No disponible";
+        if (guild == null || offer?.Weapon == null) return Loc.T("No disponible", "Unavailable");
         if (!guild.GuildShopOpen)
-            return "Tienda cerrada (sin recepcionista)";
+            return Loc.T("Tienda cerrada (sin recepcionista)", "Shop closed (no receptionist)");
         if (guild.PlayerGear.FreeCells <= 0)
-            return "Sin espacio en la mochila";
+            return Loc.T("Sin espacio en la mochila", "No space in backpack");
         int price = guild.GuildWeaponPlayerPrice(offer);
         int money = guild.PlayerAdventurer?.Copper ?? 0;
         if (money < price)
-            return "No te alcanzan las monedas";
+            return Loc.T("No te alcanzan las monedas", "Not enough coin");
         return null;
     }
 
     string PlayerAppraiseCannotReason(Weapon w)
     {
-        if (guild == null || w == null) return "No disponible";
+        if (guild == null || w == null) return Loc.T("No disponible", "Unavailable");
         if (AdventurerMode && !guild.GuildShopOpen)
-            return "Tienda cerrada (sin recepcionista)";
+            return Loc.T("Tienda cerrada (sin recepcionista)", "Shop closed (no receptionist)");
         int cost = guild.AppraisalCostOf(w);
         if (guild.PlayerCopper < cost)
-            return "No te alcanzan las monedas";
+            return Loc.T("No te alcanzan las monedas", "Not enough coin");
         return null;
     }
 
@@ -131,8 +140,19 @@ public partial class GuildBootstrap
         if (guild == null || r == null || units <= 0) return;
         if (!guild.BuyFromShowcase(r, units)) return;
         int paid = guild.ShowcasePlayerPrice(r) * units;
-        string itemLabel = units == 1 ? r.Unit : $"{units} {r.Units}";
-        showcaseFeedback = $"Compraste {itemLabel} por {Currency.Format(paid)}.";
+        string itemName = ResourceText.Name(guild, r.Id, plural: units != 1);
+        string itemLabel = units == 1 ? itemName : $"{units} {itemName}";
+        showcaseFeedback = Loc.IsEnglish
+            ? $"Bought {itemLabel} for {Currency.Format(paid)}."
+            : $"Compraste {itemLabel} por {Currency.Format(paid)}.";
+        if (r.Id == ShowcaseTuning.AxeId)
+            showcaseFeedback += Loc.T(
+                " Llévala en la mochila y toma un encargo de bosque (tecla O o tablón) saliendo por el portón para talar con E.",
+                " Keep it in your pack and take a forest errand (key O or board) out through the gate to chop trees with E.");
+        else if (r.Id == ShowcaseTuning.RodId)
+            showcaseFeedback += Loc.T(
+                " Llévala en la mochila con carnada en un encargo de bosque fuera del portón para pescar con E.",
+                " Keep it in your pack with bait on a forest errand outside the gate to fish with E.");
         Log(showcaseFeedback, LogTab.Sales);
         Save();
     }
@@ -143,8 +163,11 @@ public partial class GuildBootstrap
         int unitPrice = guild.ListedResourcePlayerPrice(r.Id);
         if (!guild.BuyListedResource(r, units)) return;
         int paid = unitPrice * units;
-        string itemLabel = units == 1 ? r.Unit : $"{units} {r.Units}";
-        showcaseFeedback = $"Compraste {itemLabel} del gremio por {Currency.Format(paid)}.";
+        string itemName = ResourceText.Name(guild, r.Id, plural: units != 1);
+        string itemLabel = units == 1 ? itemName : $"{units} {itemName}";
+        showcaseFeedback = Loc.IsEnglish
+            ? $"Bought {itemLabel} from guild stock for {Currency.Format(paid)}."
+            : $"Compraste {itemLabel} del gremio por {Currency.Format(paid)}.";
         Log(showcaseFeedback, LogTab.Sales);
         Save();
     }
@@ -155,7 +178,9 @@ public partial class GuildBootstrap
         var w = offer.Weapon;
         int paid = guild.GuildWeaponPlayerPrice(offer);
         if (!guild.BuyGuildWeapon(w)) return;
-        showcaseFeedback = $"Compraste {DisplayText.WeaponName(w)} por {Currency.Format(paid)}.";
+        showcaseFeedback = Loc.IsEnglish
+            ? $"Bought {DisplayText.WeaponName(w)} for {Currency.Format(paid)}."
+            : $"Compraste {DisplayText.WeaponName(w)} por {Currency.Format(paid)}.";
         Log(showcaseFeedback, LogTab.Sales);
         Save();
     }
@@ -165,7 +190,9 @@ public partial class GuildBootstrap
         if (guild == null || w == null) return;
         if (!guild.AppraisePlayerWeapon(w, rng)) return;
         string approx = w.AppraisedValue != null ? Currency.Format(w.AppraisedValue.Value) : "";
-        showcaseFeedback = $"Tasaste {DisplayText.WeaponName(w)} (valor aprox.: ≈{approx}).";
+        showcaseFeedback = Loc.IsEnglish
+            ? $"Appraised {DisplayText.WeaponName(w)} (approx. value: ≈{approx})."
+            : $"Tasaste {DisplayText.WeaponName(w)} (valor aprox.: ≈{approx}).";
         Log(showcaseFeedback, LogTab.Sales);
         Save();
     }
@@ -178,7 +205,8 @@ public partial class GuildBootstrap
         int next = Math.Max(1, current + direction * step);
         if (next == current) return;
         guild.SetListingPrice(r.Id, next);
-        Log($"Precio en mostrador de {Capital(r.Units)}: {Currency.Format(next)}", LogTab.Sales);
+        string rName = ResourceText.Name(guild, r.Id, plural: true);
+        Log(Loc.IsEnglish ? $"Counter price for {Capital(rName)}: {Currency.Format(next)}" : $"Precio en mostrador de {Capital(r.Units)}: {Currency.Format(next)}", LogTab.Sales);
         Save();
     }
 
@@ -197,15 +225,15 @@ public partial class GuildBootstrap
 
         bool switchToWeapons = false;
         GUILayout.BeginArea(area, pauseBoxStyle);
-        GUILayout.Label("[ Mostrador de Tienda ]", pauseTitleStyle);
+        GUILayout.Label(Loc.T("[ Mostrador de Tienda ]", "[ Shop Counter ]"), pauseTitleStyle);
         GUILayout.Space(Mathf.Round(6f * s));
 
         GUILayout.BeginHorizontal();
-        for (int i = 0; i < CounterTabNames.Length; i++)
+        for (int i = 0; i < 6; i++)
         {
             var tab = (CounterMenuTab)i;
             GUI.contentColor = tab == counterMenuTab ? UiTheme.AccentColor : Color.white;
-            if (UiTheme.FitButton(CounterTabNames[i], UiTheme.Button, tabH))
+            if (UiTheme.FitButton(CounterTabLabel(tab), UiTheme.Button, tabH))
             {
                 counterMenuTab = tab;
                 showcaseScroll = Vector2.zero;
@@ -219,24 +247,28 @@ public partial class GuildBootstrap
         // The Boss sees whichever purse pays in the open tab: the till for the guild's business, their own for the rest.
         string moneyLine;
         if (!AdventurerMode && counterMenuTab == CounterMenuTab.Guild)
-            moneyLine = $"Caja del gremio: {Currency.Format(guild.Copper)} · armas en venta: {guild.SaleList.Count}/{guild.SaleListCapacity}";
+            moneyLine = Loc.IsEnglish
+                ? $"Guild coffers: {Currency.Format(guild.Copper)} · weapons for sale: {guild.SaleList.Count}/{guild.SaleListCapacity}"
+                : $"Caja del gremio: {Currency.Format(guild.Copper)} · armas en venta: {guild.SaleList.Count}/{guild.SaleListCapacity}";
         else if (!AdventurerMode && counterMenuTab == CounterMenuTab.Armour && !guild.CrownArmourPack)
-            moneyLine = $"Caja del gremio: {Currency.Format(guild.Copper)}";
+            moneyLine = Loc.IsEnglish ? $"Guild coffers: {Currency.Format(guild.Copper)}" : $"Caja del gremio: {Currency.Format(guild.Copper)}";
         else
-            moneyLine = $"Tus monedas: {Currency.Format(guild.PlayerCopper)} · huecos libres en mochila: {guild.PlayerGear.FreeCells}/{BossGear.BackpackSize}"
-                + (AdventurerMode || counterMenuTab == CounterMenuTab.Appraisal ? "" : " · al costo de la Corona");
-        GUILayout.Label(moneyLine, pauseHeadingStyle);
+            moneyLine = (Loc.IsEnglish
+                ? $"Your coin: {Currency.Format(guild.PlayerCopper)} · free bag slots: {guild.PlayerGear.FreeCells}/{BossGear.BackpackSize}"
+                : $"Tus monedas: {Currency.Format(guild.PlayerCopper)} · huecos libres en mochila: {guild.PlayerGear.FreeCells}/{BossGear.BackpackSize}")
+                + (AdventurerMode || counterMenuTab == CounterMenuTab.Appraisal ? "" : Loc.T(" · al costo de la Corona", " · at Crown rate"));
+        CoinIcons.LayoutLabel(moneyLine, pauseHeadingStyle);
 
         if (AdventurerMode && !guild.GuildShopOpen)
         {
             GUI.contentColor = UiTheme.WarningColor;
-            GUILayout.Label("La tienda está cerrada: no hay recepcionista atendiendo.", pauseHeadingStyle);
+            GUILayout.Label(Loc.T("La tienda está cerrada: no hay recepcionista atendiendo.", "The shop is closed — no receptionist on duty."), pauseHeadingStyle);
             GUI.contentColor = Color.white;
         }
         if (!string.IsNullOrEmpty(showcaseFeedback))
         {
             GUI.contentColor = UiTheme.AccentColor;
-            GUILayout.Label(showcaseFeedback, pauseBodyStyle);
+            CoinIcons.LayoutLabel(showcaseFeedback, pauseBodyStyle);
             GUI.contentColor = Color.white;
         }
 
@@ -268,7 +300,7 @@ public partial class GuildBootstrap
         GUILayout.BeginHorizontal();
         DrawCloseKeyHint();
         GUILayout.FlexibleSpace();
-        if (UiTheme.FitButton("Cerrar", UiTheme.Button, closeW, btnH))
+        if (UiTheme.FitButton(Loc.T("Cerrar", "Close"), UiTheme.Button, closeW, btnH))
             CloseShowcaseMenu();
         GUILayout.EndHorizontal();
         GUILayout.EndArea();
@@ -290,7 +322,7 @@ public partial class GuildBootstrap
         float putWeaponsW = Mathf.Round(ShowcasePutWeaponsButtonWidth * s);
 
         GUILayout.BeginHorizontal();
-        if (UiTheme.FitButton("Poner armas a la venta", UiTheme.Button, putWeaponsW, btnH))
+        if (UiTheme.FitButton(Loc.T("Poner armas a la venta", "Put weapons on sale"), UiTheme.Button, putWeaponsW, btnH))
             switchToWeapons = true;
         GUILayout.FlexibleSpace();
         GUILayout.EndHorizontal();
@@ -298,7 +330,7 @@ public partial class GuildBootstrap
 
         showcaseScroll = GUILayout.BeginScrollView(showcaseScroll, GUILayout.ExpandWidth(true), GUILayout.ExpandHeight(true));
 
-        GUILayout.Label("Recursos del almacén", pauseHeadingStyle);
+        GUILayout.Label(Loc.T("Recursos del almacén", "Storage resources"), pauseHeadingStyle);
         GUILayout.Space(Mathf.Round(4f * s));
 
         var stockResources = new List<Resource>();
@@ -315,7 +347,7 @@ public partial class GuildBootstrap
 
         if (stockResources.Count == 0)
         {
-            GUILayout.Label("No hay recursos en el almacén.", pauseBodyStyle);
+            GUILayout.Label(Loc.T("No hay recursos en el almacén.", "No resources in storage."), pauseBodyStyle);
         }
         else
         {
@@ -324,9 +356,14 @@ public partial class GuildBootstrap
                 int units = guild.Stock.TryGetValue(r.Id, out int n) ? n : 0;
                 int todayPrice = guild.PriceToday(r);
                 bool listed = guild.IsListed(r.Id);
+                string rName = ResourceText.Name(guild, r.Id, plural: true);
 
                 GUILayout.BeginHorizontal();
-                GUILayout.Label($"{Capital(r.Units)} · ×{units} · valor hoy {Currency.Format(todayPrice)}", pauseBodyStyle, GUILayout.ExpandWidth(true));
+                CoinIcons.LayoutLabel(
+                    Loc.IsEnglish
+                        ? $"{Capital(rName)} · ×{units} · today's rate {Currency.Format(todayPrice)}"
+                        : $"{Capital(r.Units)} · ×{units} · valor hoy {Currency.Format(todayPrice)}",
+                    pauseBodyStyle, GUILayout.ExpandWidth(true));
 
                 if (listed)
                 {
@@ -338,27 +375,29 @@ public partial class GuildBootstrap
                         AdjustListingPrice(r, -1);
                     GUI.enabled = prevEnabled;
 
-                    GUILayout.Label(Currency.Format(price), pauseHeadingStyle, GUILayout.Width(priceW));
+                    CoinIcons.LayoutLabel(Currency.Format(price), pauseHeadingStyle, GUILayout.Width(priceW));
 
                     if (UiTheme.FitButton("+", UiTheme.Button, smallW, btnH))
                         AdjustListingPrice(r, 1);
 
-                    if (UiTheme.FitButton("Quitar", UiTheme.Button, toggleW, btnH))
+                    if (UiTheme.FitButton(Loc.T("Quitar", "Remove"), UiTheme.Button, toggleW, btnH))
                     {
                         if (guild.UnlistResource(r.Id))
                         {
-                            Log($"Retirado del mostrador: {Capital(r.Units)}", LogTab.Sales);
+                            Log(Loc.IsEnglish ? $"Unlisted from counter: {Capital(rName)}" : $"Retirado del mostrador: {Capital(r.Units)}", LogTab.Sales);
                             Save();
                         }
                     }
                 }
                 else
                 {
-                    if (UiTheme.FitButton("En venta", UiTheme.Button, toggleW, btnH))
+                    if (UiTheme.FitButton(Loc.T("En venta", "List for sale"), UiTheme.Button, toggleW, btnH))
                     {
                         if (guild.ListResource(r.Id))
                         {
-                            Log($"En venta en el mostrador: {Capital(r.Units)} a {Currency.Format(guild.ListingPrice(r.Id))}", LogTab.Sales);
+                            Log(Loc.IsEnglish
+                                ? $"Listed on counter: {Capital(rName)} at {Currency.Format(guild.ListingPrice(r.Id))}"
+                                : $"En venta en el mostrador: {Capital(r.Units)} a {Currency.Format(guild.ListingPrice(r.Id))}", LogTab.Sales);
                             Save();
                         }
                     }
@@ -369,12 +408,12 @@ public partial class GuildBootstrap
         }
 
         GUILayout.Space(Mathf.Round(8f * s));
-        GUILayout.Label($"Armas en venta ({guild.SaleList.Count}/{guild.SaleListCapacity})", pauseHeadingStyle);
+        GUILayout.Label(Loc.IsEnglish ? $"Weapons for sale ({guild.SaleList.Count}/{guild.SaleListCapacity})" : $"Armas en venta ({guild.SaleList.Count}/{guild.SaleListCapacity})", pauseHeadingStyle);
         GUILayout.Space(Mathf.Round(4f * s));
 
         if (guild.SaleList.Count == 0)
         {
-            GUILayout.Label("No hay armas a la venta.", pauseBodyStyle);
+            GUILayout.Label(Loc.T("No hay armas a la venta.", "No weapons for sale."), pauseBodyStyle);
         }
         else
         {
@@ -390,7 +429,11 @@ public partial class GuildBootstrap
                 GUI.contentColor = WeaponModel.RarityColor[(int)w.Rarity];
                 GUILayout.Label(DisplayText.WeaponName(w), pauseHeadingStyle);
                 GUI.contentColor = Color.white;
-                GUILayout.Label($"{DisplayText.Of(w.Rarity)} · Daño {w.Damage} · Valor aprox.: ≈{Currency.Format(approxValue)}", pauseBodyStyle);
+                CoinIcons.LayoutLabel(
+                    Loc.IsEnglish
+                        ? $"{DisplayText.Of(w.Rarity)} · Damage {w.Damage} · Est. value: ≈{Currency.Format(approxValue)}"
+                        : $"{DisplayText.Of(w.Rarity)} · Daño {w.Damage} · Valor aprox.: ≈{Currency.Format(approxValue)}",
+                    pauseBodyStyle);
                 DrawCompactWeaponMagicLines(w);
                 GUILayout.EndVertical();
 
@@ -401,16 +444,16 @@ public partial class GuildBootstrap
                     AdjustSalePrice(offer, -1);
                 GUI.enabled = prevEnabled;
 
-                GUILayout.Label(Currency.Format(offer.Price), pauseHeadingStyle, GUILayout.Width(priceW));
+                CoinIcons.LayoutLabel(Currency.Format(offer.Price), pauseHeadingStyle, GUILayout.Width(priceW));
 
                 if (UiTheme.FitButton("+", UiTheme.Button, smallW, btnH))
                     AdjustSalePrice(offer, 1);
 
-                if (UiTheme.FitButton("Quitar", UiTheme.Button, toggleW, btnH))
+                if (UiTheme.FitButton(Loc.T("Quitar", "Remove"), UiTheme.Button, toggleW, btnH))
                 {
                     if (guild.TakeOffSale(w))
                     {
-                        Log($"Retirado de la venta: {DisplayText.WeaponName(w)}", LogTab.Sales);
+                        Log(Loc.IsEnglish ? $"Removed from sale: {DisplayText.WeaponName(w)}" : $"Retirado de la venta: {DisplayText.WeaponName(w)}", LogTab.Sales);
                         Save();
                     }
                 }
@@ -447,7 +490,7 @@ public partial class GuildBootstrap
 
         if (listedResources.Count == 0 && offers.Count == 0)
         {
-            GUILayout.Label("El gremio no tiene recursos ni armas a la venta.", pauseBodyStyle);
+            GUILayout.Label(Loc.T("El gremio no tiene recursos ni armas a la venta.", "The guild has no resources or weapons for sale."), pauseBodyStyle);
             GUILayout.FlexibleSpace();
             return;
         }
@@ -456,7 +499,7 @@ public partial class GuildBootstrap
 
         if (listedResources.Count > 0)
         {
-            GUILayout.Label("Recursos del gremio", pauseHeadingStyle);
+            GUILayout.Label(Loc.T("Recursos del gremio", "Guild resources"), pauseHeadingStyle);
             GUILayout.Space(Mathf.Round(4f * s));
             foreach (var (r, units) in listedResources)
             {
@@ -465,15 +508,16 @@ public partial class GuildBootstrap
                 bool canBuy1 = reason1 == null;
                 string reason10 = GuildListingCannotBuyReason(r, ShowcaseBulkUnits, units);
                 bool canBuy10 = reason10 == null;
-                string label = !string.IsNullOrEmpty(r.Unit) ? Capital(r.Unit) : ResourceText.Name(guild, r.Id);
+                string unitName = ResourceText.Name(guild, r.Id, plural: false);
+                string label = !string.IsNullOrEmpty(unitName) ? Capital(unitName) : r.Id;
 
                 GUILayout.BeginHorizontal();
                 GUILayout.Label($"{label} · ×{units}", pauseBodyStyle, GUILayout.ExpandWidth(true));
-                GUILayout.Label(Currency.Format(unitPrice), pauseHeadingStyle, GUILayout.Width(priceW));
+                CoinIcons.LayoutLabel(Currency.Format(unitPrice), pauseHeadingStyle, GUILayout.Width(priceW));
 
                 bool prevEnabled = GUI.enabled;
                 GUI.enabled = canBuy1;
-                if (UiTheme.FitButton("Comprar", canBuy1 ? UiTheme.Button : UiTheme.ButtonOff, buyW, btnH) && canBuy1)
+                if (UiTheme.FitButton(Loc.T("Comprar", "Buy"), canBuy1 ? UiTheme.Button : UiTheme.ButtonOff, buyW, btnH) && canBuy1)
                     BuyGuildListedItem(r, 1);
                 GUI.enabled = canBuy10;
                 if (UiTheme.FitButton($"x{ShowcaseBulkUnits}", canBuy10 ? UiTheme.Button : UiTheme.ButtonOff, bulkW, btnH) && canBuy10)
@@ -494,7 +538,7 @@ public partial class GuildBootstrap
         if (offers.Count > 0)
         {
             if (listedResources.Count > 0) GUILayout.Space(Mathf.Round(8f * s));
-            GUILayout.Label("Armas en venta", pauseHeadingStyle);
+            GUILayout.Label(Loc.T("Armas en venta", "Weapons for sale"), pauseHeadingStyle);
             GUILayout.Space(Mathf.Round(4f * s));
             foreach (var offer in offers)
             {
@@ -509,15 +553,19 @@ public partial class GuildBootstrap
                 GUI.contentColor = WeaponModel.RarityColor[(int)w.Rarity];
                 GUILayout.Label(DisplayText.WeaponName(w), pauseHeadingStyle);
                 GUI.contentColor = Color.white;
-                GUILayout.Label($"{DisplayText.Of(w.Rarity)} · Daño {w.Damage} · Valor aprox.: ≈{Currency.Format(approxValue)}", pauseBodyStyle);
+                CoinIcons.LayoutLabel(
+                    Loc.IsEnglish
+                        ? $"{DisplayText.Of(w.Rarity)} · Damage {w.Damage} · Est. value: ≈{Currency.Format(approxValue)}"
+                        : $"{DisplayText.Of(w.Rarity)} · Daño {w.Damage} · Valor aprox.: ≈{Currency.Format(approxValue)}",
+                    pauseBodyStyle);
                 DrawCompactWeaponMagicLines(w);
                 GUILayout.EndVertical();
 
-                GUILayout.Label(Currency.Format(effectivePrice), pauseHeadingStyle, GUILayout.Width(priceW));
+                CoinIcons.LayoutLabel(Currency.Format(effectivePrice), pauseHeadingStyle, GUILayout.Width(priceW));
 
                 bool prevEnabled = GUI.enabled;
                 GUI.enabled = canBuy;
-                if (UiTheme.FitButton("Comprar", canBuy ? UiTheme.Button : UiTheme.ButtonOff, buyW, btnH) && canBuy)
+                if (UiTheme.FitButton(Loc.T("Comprar", "Buy"), canBuy ? UiTheme.Button : UiTheme.ButtonOff, buyW, btnH) && canBuy)
                     BuyGuildWeaponItem(offer);
                 GUI.enabled = prevEnabled;
                 GUILayout.EndHorizontal();
@@ -545,7 +593,7 @@ public partial class GuildBootstrap
         var items = guild.ShowcaseItems(tab);
         if (items.Count == 0)
         {
-            GUILayout.Label("No hay artículos disponibles en esta pestaña.", pauseBodyStyle);
+            GUILayout.Label(Loc.T("No hay artículos disponibles en esta pestaña.", "No items available in this tab."), pauseBodyStyle);
             GUILayout.FlexibleSpace();
             return;
         }
@@ -563,7 +611,9 @@ public partial class GuildBootstrap
             {
                 quiver = guild.PlayerGear.AmmoCount(ammoKind);
                 sheaf = Mathf.Clamp(AmmoTuning.QuiverSize - quiver.Value, 1, AmmoTuning.BundleSize);
-                if (!ammoBlock) UiTheme.Block($"Munición, en haces de {AmmoTuning.BundleSize}", pauseBodyStyle, UiTheme.AccentColor);
+                if (!ammoBlock) UiTheme.Block(
+                    Loc.IsEnglish ? $"Ammunition, in bundles of {AmmoTuning.BundleSize}" : $"Munición, en haces de {AmmoTuning.BundleSize}",
+                    pauseBodyStyle, UiTheme.AccentColor);
                 ammoBlock = true;
             }
             int unitPrice = guild.ShowcasePlayerPrice(r) * sheaf;
@@ -571,21 +621,26 @@ public partial class GuildBootstrap
             bool canBuy1 = reason1 == null;
             string reason10 = showBulk ? ShowcaseCannotBuyReason(r, ShowcaseBulkUnits) : null;
             bool canBuy10 = showBulk && reason10 == null;
-            string label = !string.IsNullOrEmpty(r.Unit) ? Capital(r.Unit) : ResourceText.Name(guild, r.Id);
+            string unitName = ResourceText.Name(guild, r.Id, plural: false);
+            string unitsName = ResourceText.Name(guild, r.Id, plural: true);
+            string label = !string.IsNullOrEmpty(unitName) ? Capital(unitName) : r.Id;
             if (r.Id == ShowcaseTuning.CanteenId)
                 label += $" ({guild.PlayerCanteens()}/{ShowcaseTuning.CanteenCarry})";
             if (quiver.HasValue)
-                label = $"{Capital(r.Units)} ({quiver.Value}/{AmmoTuning.QuiverSize})";
+                label = $"{Capital(unitsName)} ({quiver.Value}/{AmmoTuning.QuiverSize})";
 
             GUILayout.BeginHorizontal();
             if (quiver.HasValue && GearIcons.OfResource(r.Id) is Texture2D ammoIcon)
                 GUILayout.Label(ammoIcon, GUILayout.Width(btnH), GUILayout.Height(btnH));
             GUILayout.Label(label, pauseBodyStyle, GUILayout.ExpandWidth(true));
-            GUILayout.Label(Currency.Format(unitPrice), pauseHeadingStyle, GUILayout.Width(priceW));
+            CoinIcons.LayoutLabel(Currency.Format(unitPrice), pauseHeadingStyle, GUILayout.Width(priceW));
 
             bool prevEnabled = GUI.enabled;
             GUI.enabled = canBuy1;
-            if (UiTheme.FitButton(quiver.HasValue ? $"Comprar {sheaf}" : "Comprar", canBuy1 ? UiTheme.Button : UiTheme.ButtonOff, buyW, btnH) && canBuy1)
+            string buyBtn = quiver.HasValue
+                ? (Loc.IsEnglish ? $"Buy {sheaf}" : $"Comprar {sheaf}")
+                : Loc.T("Comprar", "Buy");
+            if (UiTheme.FitButton(buyBtn, canBuy1 ? UiTheme.Button : UiTheme.ButtonOff, buyW, btnH) && canBuy1)
                 BuyShowcaseItem(r, sheaf);
             if (showBulk)
             {
@@ -602,6 +657,12 @@ public partial class GuildBootstrap
                 GUILayout.Label(reason1, UiTheme.WindowSmall);
                 GUI.contentColor = Color.white;
             }
+            if (tab == ShowcaseTab.Utensils || tab == ShowcaseTab.Books)
+            {
+                var purpose = ResourceText.PurposeLines(guild, r.Id);
+                for (int p = 0; p < purpose.Count; p++)
+                    UiTheme.Note(purpose[p], pauseBodyStyle);
+            }
             GUILayout.Space(Mathf.Round(4f * s));
         }
         GUILayout.EndScrollView();
@@ -616,19 +677,19 @@ public partial class GuildBootstrap
         var weapons = new List<(Weapon weapon, string where)>();
         var gear = guild.PlayerGear;
         if (gear.MainHand?.Kind == GearKind.Weapon && Weapon.HasHiddenMagic(gear.MainHand.Weapon))
-            weapons.Add((gear.MainHand.Weapon, "Mano principal"));
+            weapons.Add((gear.MainHand.Weapon, Loc.T("Mano principal", "Main hand")));
         if (gear.OffHand?.Kind == GearKind.Weapon && Weapon.HasHiddenMagic(gear.OffHand.Weapon))
-            weapons.Add((gear.OffHand.Weapon, "Mano secundaria"));
+            weapons.Add((gear.OffHand.Weapon, Loc.T("Mano secundaria", "Off hand")));
         for (int i = 0; i < gear.Backpack.Length; i++)
         {
             var item = gear.Backpack[i];
             if (item?.Kind == GearKind.Weapon && Weapon.HasHiddenMagic(item.Weapon))
-                weapons.Add((item.Weapon, "Mochila"));
+                weapons.Add((item.Weapon, Loc.T("Mochila", "Backpack")));
         }
 
         if (weapons.Count == 0)
         {
-            GUILayout.Label("No tienes armas para tasar", pauseBodyStyle);
+            GUILayout.Label(Loc.T("No tienes armas para tasar", "You have no unappraised weapons"), pauseBodyStyle);
             GUILayout.FlexibleSpace();
             return;
         }
@@ -645,15 +706,19 @@ public partial class GuildBootstrap
             GUI.contentColor = WeaponModel.RarityColor[(int)w.Rarity];
             GUILayout.Label(DisplayText.WeaponName(w), pauseHeadingStyle);
             GUI.contentColor = Color.white;
-            GUILayout.Label($"{DisplayText.Of(w.Rarity)} · Daño {w.Damage} · {where}", pauseBodyStyle);
-            GUILayout.Label(GearText.HiddenMagicText, UiTheme.WindowSmall);
+            GUILayout.Label(
+                Loc.IsEnglish
+                    ? $"{DisplayText.Of(w.Rarity)} · Damage {w.Damage} · {where}"
+                    : $"{DisplayText.Of(w.Rarity)} · Daño {w.Damage} · {where}",
+                pauseBodyStyle);
+            GUILayout.Label(GearText.HiddenMagicLabel, UiTheme.WindowSmall);
             GUILayout.EndVertical();
 
-            GUILayout.Label(Currency.Format(cost), pauseHeadingStyle, GUILayout.Width(priceW));
+            CoinIcons.LayoutLabel(Currency.Format(cost), pauseHeadingStyle, GUILayout.Width(priceW));
 
             bool prevEnabled = GUI.enabled;
             GUI.enabled = canAppraise;
-            if (UiTheme.FitButton("Tasar", canAppraise ? UiTheme.Button : UiTheme.ButtonOff, buyW, btnH) && canAppraise)
+            if (UiTheme.FitButton(Loc.T("Tasar", "Appraise"), canAppraise ? UiTheme.Button : UiTheme.ButtonOff, buyW, btnH) && canAppraise)
                 AppraisePlayerCarriedWeapon(w);
             GUI.enabled = prevEnabled;
             GUILayout.EndHorizontal();

@@ -98,19 +98,25 @@ public partial class GuildBootstrap
     static readonly Color InventoryDisabledSlotLabelColor = new Color(0.68f, 0.74f, 0.82f, 0.65f);
 
     static readonly string[] InventoryModeNames = { "Combate", "Civil" };
+    static readonly string[] InventoryModeNamesEn = { "Combat", "Civilian" };
     static readonly string[] InventorySidesLabels = { "Ambas", "Izq.", "Der." }; // the numbers of StockingSides
+    static readonly string[] InventorySidesLabelsEn = { "Both", "Left", "Right" };
     static readonly string[] InventoryTuckLabels = { "Afuera", "Dentro" }; // BossGear.TopTuckedIn false, true
+    static readonly string[] InventoryTuckLabelsEn = { "Untucked", "Tucked" };
     static readonly InventoryPage[] InventoryTabOrder =
     {
         InventoryPage.State, InventoryPage.Character, InventoryPage.Stats, InventoryPage.Jobs, InventoryPage.Skills,
         InventoryPage.Expression, InventoryPage.Clan, InventoryPage.House, InventoryPage.Mount, InventoryPage.Pet,
     };
     static readonly string[] InventoryPageLabels = { "Estado", "Inventario", "Atributos", "Oficios", "Habilidades", "Expresividad", "Clan", "Casa", "Montura", "Mascota" };
+    static readonly string[] InventoryPageLabelsEn = { "Status", "Inventory", "Attributes", "Trades", "Skills", "Expression", "Clan", "Home", "Mount", "Pet" };
     static readonly GearSlot[] InventoryGearSlots = { GearSlot.Head, GearSlot.Chest, GearSlot.Hands, GearSlot.Legs, GearSlot.Feet };
     // Accessory slots have no item kinds yet; shown disabled as placeholders with their note in the hover tooltip.
     static readonly string[] InventoryAccessorySlotNames = { "Anillo", "Anillo", "Amuleto", "Capa", "Accesorio" };
+    static readonly string[] InventoryAccessorySlotNamesEn = { "Ring", "Ring", "Amulet", "Cloak", "Trinket" };
     // Rarity initials matching DisplayText.Of(Rarity) for colour-blind readability: Comun, PocoComun, Raro, Epico, Legendario, Mitico.
     static readonly string[] InventoryRarityLetters = { "C", "P", "R", "E", "L", "M" };
+    static readonly string[] InventoryRarityLettersEn = { "C", "U", "R", "E", "L", "M" };
     static readonly HiddenStat[] AllHiddenStats = (HiddenStat[])Enum.GetValues(typeof(HiddenStat));
     static readonly WeaponFamily[] TestWeaponPriority =
     {
@@ -503,7 +509,7 @@ public partial class GuildBootstrap
         switch (field)
         {
             case InventoryInfoField.Name:
-                return !string.IsNullOrWhiteSpace(guild?.PlayerLook?.Name) ? $"{guild.PlayerLook.Name} {guild.PlayerLook.Surname}".Trim() : "Jefe del gremio";
+                return !string.IsNullOrWhiteSpace(guild?.PlayerLook?.Name) ? $"{guild.PlayerLook.Name} {guild.PlayerLook.Surname}".Trim() : Loc.T("Jefe del gremio", "GuildMaster");
             case InventoryInfoField.Nickname:
                 return guild?.PlayerLook?.Alias;
             case InventoryInfoField.Rank:
@@ -707,17 +713,17 @@ public partial class GuildBootstrap
                             DrawInventoryExpressionPage(leftRect);
                             break;
                         case InventoryPage.House:
-                            if (inventoryHost) DrawInventoryComingSoonPage(leftRect, "Tu casa se ve desde el gremio");
+                            if (inventoryHost) DrawInventoryComingSoonPage(leftRect, Loc.T("Tu casa se ve desde el gremio", "View your house from the guild"));
                             else DrawInventoryHousePage(leftRect);
                             break;
                         case InventoryPage.Clan:
-                            DrawInventoryComingSoonPage(leftRect, "Aquí verás el clan al que pertenezcas");
+                            DrawInventoryComingSoonPage(leftRect, Loc.T("Aquí verás el clan al que pertenezcas", "Your clan allegiance will appear here"));
                             break;
                         case InventoryPage.Mount:
-                            DrawInventoryComingSoonPage(leftRect, "Aquí verás tu montura");
+                            DrawInventoryComingSoonPage(leftRect, Loc.T("Aquí verás tu montura", "Your mount will appear here"));
                             break;
                         case InventoryPage.Pet:
-                            DrawInventoryComingSoonPage(leftRect, "Aquí verás tu mascota");
+                            DrawInventoryComingSoonPage(leftRect, Loc.T("Aquí verás tu mascota", "Your companion pet will appear here"));
                             break;
                         case InventoryPage.State:
                             DrawInventoryStateInteractive(area, plainFallback: true, BossHoloData(), mousePos, ref hoveredTextTip, ref hoveredTipPos);
@@ -934,25 +940,31 @@ public partial class GuildBootstrap
 
         // Plain Side panel
         float sx = sideRect.x + pad, sw = Mathf.Max(20f, sideRect.width - pad * 2f), sy = sideRect.y + pad;
-        GUI.Label(new Rect(sx, sy, sw, rowH * 1.4f), $"[{HoloPanel.ClassInitial(data.PlayerClass, data.ClassPending)}]  NIVEL {data.Level}", inventoryCenteredHeadingStyle);
+        GUI.Label(new Rect(sx, sy, sw, rowH * 1.4f), $"[{HoloPanel.ClassInitial(data.PlayerClass, data.ClassPending)}]  {Loc.T("NIVEL", "LEVEL")} {data.Level}", inventoryCenteredHeadingStyle);
         sy += rowH * 1.8f;
-        DrawPlainSideRow(ref sy, sx, sw, rowH, "Rango", data.RankText);
-        DrawPlainSideRow(ref sy, sx, sw, rowH, "Reino", data.KingdomText);
-        DrawPlainSideRow(ref sy, sx, sw, rowH, "Gremio", data.GuildName);
-        DrawPlainSideRow(ref sy, sx, sw, rowH, "Días en el mundo", data.DaysText);
-        DrawPlainSideRow(ref sy, sx, sw, rowH, "Mazmorras completadas", data.DungeonsText);
+        DrawPlainSideRow(ref sy, sx, sw, rowH, Loc.T("Rango", "Rank"), data.RankText);
+        DrawPlainSideRow(ref sy, sx, sw, rowH, Loc.T("Reino", "Kingdom"), data.KingdomText);
+        DrawPlainSideRow(ref sy, sx, sw, rowH, Loc.T("Gremio", "Guild"), data.GuildName);
+        DrawPlainSideRow(ref sy, sx, sw, rowH, Loc.T("Días en el mundo", "Days in world"), data.DaysText);
+        DrawPlainSideRow(ref sy, sx, sw, rowH, Loc.T("Mazmorras completadas", "Dungeons cleared"), data.DungeonsText);
 
         // Plain Main panel header + bars
         float mx = mainRect.x + pad, mw = Mathf.Max(40f, mainRect.width - pad * 2f), my = mainRect.y + pad;
-        GUI.Label(new Rect(mx, my, mw, rowH * 1.2f), string.IsNullOrEmpty(data.Nickname) ? data.Name : $"{data.Name} · «{data.Nickname}»", inventoryCenteredHeadingStyle);
+        GUI.Label(new Rect(mx, my, mw, rowH * 1.2f), string.IsNullOrEmpty(data.Nickname) ? data.Name : Loc.IsEnglish ? $"{data.Name} · \"{data.Nickname}\"" : $"{data.Name} · «{data.Nickname}»", inventoryCenteredHeadingStyle);
         my += rowH * 1.4f;
-        GUI.Label(new Rect(mx, my, mw, rowH), $"Clase: {data.ClassName}   Título: {data.TitleText}   Exp.: {data.XpText}", inventoryInfoLabelStyle);
+        GUI.Label(new Rect(mx, my, mw, rowH), Loc.IsEnglish
+            ? $"Class: {data.ClassName}   Title: {data.TitleText}   XP: {data.XpText}"
+            : $"Clase: {data.ClassName}   Título: {data.TitleText}   Exp.: {data.XpText}", inventoryInfoLabelStyle);
         my += rowH * 1.2f;
-        GUI.Label(new Rect(mx, my, mw, rowH), $"Vida: {data.HealthText}   {(data.ResourceLabel != null ? $"{data.ResourceLabel}: {data.ResourceText}   " : "")}Resist.: {data.StaminaText}", inventoryInfoValueStyle);
+        GUI.Label(new Rect(mx, my, mw, rowH), Loc.IsEnglish
+            ? $"HP: {data.HealthText}   {(data.ResourceLabel != null ? $"{data.ResourceLabel}: {data.ResourceText}   " : "")}Stamina: {data.StaminaText}"
+            : $"Vida: {data.HealthText}   {(data.ResourceLabel != null ? $"{data.ResourceLabel}: {data.ResourceText}   " : "")}Resist.: {data.StaminaText}", inventoryInfoValueStyle);
 
         // Plain Attributes list aligned with StatPlusButtons
         Rect attrHead = HoloPanelLayout.ScreenRect(layout.AttributesHeader, area);
-        GUI.Label(attrHead, data.UnspentStatPoints > 0 ? $"ATRIBUTOS ({data.UnspentStatPoints} {(data.UnspentStatPoints == 1 ? "punto" : "puntos")})" : "ATRIBUTOS", inventoryBoxHeadingStyle);
+        GUI.Label(attrHead, data.UnspentStatPoints > 0
+            ? Loc.IsEnglish ? $"ATTRIBUTES ({data.UnspentStatPoints} {(data.UnspentStatPoints == 1 ? "pt" : "pts")})" : $"ATRIBUTOS ({data.UnspentStatPoints} {(data.UnspentStatPoints == 1 ? "punto" : "puntos")})"
+            : Loc.T("ATRIBUTOS", "ATTRIBUTES"), inventoryBoxHeadingStyle);
         if (data.Stats != null)
         {
             for (int i = 0; i < data.Stats.Length && i < layout.StatPlusButtons.Length; i++)
@@ -966,7 +978,7 @@ public partial class GuildBootstrap
 
         // Plain Skill slots
         Rect skHead = HoloPanelLayout.ScreenRect(layout.SkillsHeader, area);
-        GUI.Label(skHead, "HABILIDADES", inventoryBoxHeadingStyle);
+        GUI.Label(skHead, Loc.T("HABILIDADES", "SKILLS"), inventoryBoxHeadingStyle);
         if (data.Skills != null)
         {
             for (int i = 0; i < data.Skills.Length && i < layout.SkillSlots.Length; i++)
@@ -1037,7 +1049,8 @@ public partial class GuildBootstrap
             var slotRect = new Rect(rect.x, equipY + i * (slotSize + slotGap), slotSize, slotSize);
             if (!inventoryCivilTab && slot == GearSlot.Legs && gear.Armour[(int)GearSlot.Chest] is { IsDress: true })
             {
-                DrawDisabledAccessorySlot(slotRect, GearText.SlotName(slot), mousePos, ref hoveredTextTip, "Piernas: las cubre el vestido (ponerte un pantalón de armadura te lo saca)");
+                DrawDisabledAccessorySlot(slotRect, GearText.SlotName(slot), mousePos, ref hoveredTextTip,
+                    Loc.T("Piernas: las cubre el vestido (ponerte un pantalón de armadura te lo saca)", "Legs: covered by dress (equipping leg armour swaps back)"));
                 continue;
             }
             if (DrawEquippedSlotButton(slotRect, GearText.SlotName(slot), items[(int)slot], clickKind, (int)slot, mousePos, ref hoveredItem, ref hoveredTextTip))
@@ -1045,10 +1058,11 @@ public partial class GuildBootstrap
         }
 
         float rightSlotX = rect.xMax - slotSize;
-        for (int i = 0; i < InventoryAccessorySlotNames.Length; i++)
+        var accNames = Loc.Pick(InventoryAccessorySlotNames, InventoryAccessorySlotNamesEn);
+        for (int i = 0; i < accNames.Length; i++)
         {
             var accRect = new Rect(rightSlotX, equipY + i * (slotSize + slotGap), slotSize, slotSize);
-            DrawDisabledAccessorySlot(accRect, InventoryAccessorySlotNames[i], mousePos, ref hoveredTextTip);
+            DrawDisabledAccessorySlot(accRect, accNames[i], mousePos, ref hoveredTextTip);
         }
 
         float middleX = rect.x + slotSize + colGap;
@@ -1071,9 +1085,9 @@ public partial class GuildBootstrap
             float weaponsX = middleX + Mathf.Floor((middleW - weaponsTotalW) * 0.5f);
             var mainRect = new Rect(weaponsX, weaponsY, slotSize, slotSize);
             var offRect = new Rect(weaponsX + slotSize + colGap, weaponsY, slotSize, slotSize);
-            if (DrawEquippedSlotButton(mainRect, "Mano principal", gear.MainHand, InventoryClickKind.MainHand, 0, mousePos, ref hoveredItem, ref hoveredTextTip))
+            if (DrawEquippedSlotButton(mainRect, Loc.T("Mano principal", "Main hand"), gear.MainHand, InventoryClickKind.MainHand, 0, mousePos, ref hoveredItem, ref hoveredTextTip))
                 TryUnequipHand(false);
-            if (DrawEquippedSlotButton(offRect, "Mano secundaria", gear.OffHand, InventoryClickKind.OffHand, 1, mousePos, ref hoveredItem, ref hoveredTextTip))
+            if (DrawEquippedSlotButton(offRect, Loc.T("Mano secundaria", "Off-hand"), gear.OffHand, InventoryClickKind.OffHand, 1, mousePos, ref hoveredItem, ref hoveredTextTip))
                 TryUnequipHand(true);
         }
         else
@@ -1100,7 +1114,8 @@ public partial class GuildBootstrap
             TryUnequipSlot(GearSlot.Stockings, true);
 
         DrawSidesOption(new Rect(stockingsRect.xMax + colGap, y, sidesW, slotSize), gear.Civil[(int)GearSlot.Stockings] != null, gear.StockingSides, ChooseStockingSides,
-            "Qué piernas llevan las medias: ambas, solo la izquierda o solo la derecha", "Ponte unas medias para elegir las piernas", mousePos, ref hoveredTextTip);
+            Loc.T("Qué piernas llevan las medias: ambas, solo la izquierda o solo la derecha", "Choose legs for stockings: both, left, or right"),
+            Loc.T("Ponte unas medias para elegir las piernas", "Equip stockings to choose legs"), mousePos, ref hoveredTextTip);
 
         var glovesRect = new Rect(x + slotSize + colGap + sidesW + groupGap, y, slotSize, slotSize);
         if (DrawEquippedSlotButton(glovesRect, GearText.SlotName(GearSlot.Gloves), gear.Civil[(int)GearSlot.Gloves],
@@ -1108,7 +1123,8 @@ public partial class GuildBootstrap
             TryUnequipSlot(GearSlot.Gloves, true);
 
         DrawSidesOption(new Rect(glovesRect.xMax + colGap, y, sidesW, slotSize), gear.Civil[(int)GearSlot.Gloves] != null, gear.GloveSides, ChooseGloveSides,
-            "Qué brazos llevan los guantes: ambos, solo el izquierdo o solo el derecho", "Ponte unos guantes para elegir los brazos", mousePos, ref hoveredTextTip);
+            Loc.T("Qué brazos llevan los guantes: ambos, solo el izquierdo o solo el derecho", "Choose arms for gloves: both, left, or right"),
+            Loc.T("Ponte unos guantes para elegir los brazos", "Equip gloves to choose arms"), mousePos, ref hoveredTextTip);
 
         DrawTopTuckOption(new Rect(glovesRect.xMax + colGap + sidesW + groupGap, y, sidesW, slotSize), gear, mousePos, ref hoveredTextTip);
     }
@@ -1118,20 +1134,23 @@ public partial class GuildBootstrap
     {
         var top = gear.Civil[(int)GearSlot.Chest];
         bool worn = top != null && top.Kind == GearKind.Garment && top.Style == GarmentStyles.UniformTop;
+        var tuckLabels = Loc.Pick(InventoryTuckLabels, InventoryTuckLabelsEn);
         float gap = Mathf.Round(InventorySmallGap * UiTheme.Scale * 0.5f);
-        float h = Mathf.Floor((rect.height - gap * (InventoryTuckLabels.Length - 1)) / InventoryTuckLabels.Length);
+        float h = Mathf.Floor((rect.height - gap * (tuckLabels.Length - 1)) / tuckLabels.Length);
         var prev = GUI.contentColor;
-        for (int i = 0; i < InventoryTuckLabels.Length; i++)
+        for (int i = 0; i < tuckLabels.Length; i++)
         {
             var r = new Rect(rect.x, rect.y + i * (h + gap), rect.width, h);
             bool chosen = worn && gear.TopTuckedIn == (i == 1);
             GUI.contentColor = chosen ? UiTheme.AccentColor : (worn ? Color.white : InventoryDimColor);
-            if (GUI.Button(r, InventoryTuckLabels[i], inventoryTinyButtonStyle) && worn)
+            if (GUI.Button(r, tuckLabels[i], inventoryTinyButtonStyle) && worn)
                 ChooseTopTuckedIn(i == 1);
         }
         GUI.contentColor = prev;
         if (rect.Contains(mousePos))
-            hoveredTextTip = worn ? "La parte de arriba del uniforme: por fuera o metida en la falda o el pantalón" : "Ponte la parte de arriba del uniforme para elegir cómo llevarla";
+            hoveredTextTip = worn
+                ? Loc.T("La parte de arriba del uniforme: por fuera o metida en la falda o el pantalón", "Uniform top: worn untucked or tucked in")
+                : Loc.T("Ponte la parte de arriba del uniforme para elegir cómo llevarla", "Equip the uniform top to choose tuck style");
     }
 
     // Internal (tests): the uniform top tucked in or not; the preview wears it at once.
@@ -1147,15 +1166,16 @@ public partial class GuildBootstrap
     // Three small buttons (both sides, left only, right only) for the stockings or the gloves; dim and inert while none are worn.
     void DrawSidesOption(Rect rect, bool worn, int current, System.Action<int> choose, string tipWorn, string tipBare, Vector2 mousePos, ref string hoveredTextTip)
     {
+        var sideLabels = Loc.Pick(InventorySidesLabels, InventorySidesLabelsEn);
         float gap = Mathf.Round(InventorySmallGap * UiTheme.Scale * 0.5f);
-        float h = Mathf.Floor((rect.height - gap * (InventorySidesLabels.Length - 1)) / InventorySidesLabels.Length);
+        float h = Mathf.Floor((rect.height - gap * (sideLabels.Length - 1)) / sideLabels.Length);
         var prev = GUI.contentColor;
-        for (int i = 0; i < InventorySidesLabels.Length; i++)
+        for (int i = 0; i < sideLabels.Length; i++)
         {
             var r = new Rect(rect.x, rect.y + i * (h + gap), rect.width, h);
             bool chosen = worn && current == i;
             GUI.contentColor = chosen ? UiTheme.AccentColor : (worn ? Color.white : InventoryDimColor);
-            if (GUI.Button(r, InventorySidesLabels[i], inventoryTinyButtonStyle) && worn)
+            if (GUI.Button(r, sideLabels[i], inventoryTinyButtonStyle) && worn)
                 choose(i);
         }
         GUI.contentColor = prev;
@@ -1201,15 +1221,15 @@ public partial class GuildBootstrap
         float colW = Mathf.Max(0f, (w - colGap) * 0.5f);
         float rightX = x + colW + colGap;
 
-        DrawInventoryInfoField(new Rect(x, y, colW, rowH), leftLabelW, "Nombre", InventoryInfoValue(InventoryInfoField.Name));
-        DrawInventoryInfoField(new Rect(rightX, y, colW, rowH), rightLabelW, "Apodo", InventoryInfoValue(InventoryInfoField.Nickname));
+        DrawInventoryInfoField(new Rect(x, y, colW, rowH), leftLabelW, Loc.T("Nombre", "Name"), InventoryInfoValue(InventoryInfoField.Name));
+        DrawInventoryInfoField(new Rect(rightX, y, colW, rowH), rightLabelW, Loc.T("Apodo", "Alias"), InventoryInfoValue(InventoryInfoField.Nickname));
 
         y += rowH;
-        DrawInventoryInfoField(new Rect(x, y, colW, rowH), leftLabelW, "Rango", InventoryInfoValue(InventoryInfoField.Rank));
-        DrawInventoryInfoField(new Rect(rightX, y, colW, rowH), rightLabelW, "Ciudad", InventoryInfoValue(InventoryInfoField.City));
+        DrawInventoryInfoField(new Rect(x, y, colW, rowH), leftLabelW, Loc.T("Rango", "Rank"), InventoryInfoValue(InventoryInfoField.Rank));
+        DrawInventoryInfoField(new Rect(rightX, y, colW, rowH), rightLabelW, Loc.T("Ciudad", "Town"), InventoryInfoValue(InventoryInfoField.City));
 
         y += rowH;
-        DrawInventoryInfoField(new Rect(x, y, w, rowH), leftLabelW, "Nivel y clase", InventoryInfoValue(InventoryInfoField.LevelAndClass));
+        DrawInventoryInfoField(new Rect(x, y, w, rowH), leftLabelW, Loc.T("Nivel y clase", "Level & Class"), InventoryInfoValue(InventoryInfoField.LevelAndClass));
     }
 
     void DrawInventoryInfoField(Rect rect, float labelWidth, string label, string value)
@@ -1234,15 +1254,16 @@ public partial class GuildBootstrap
 
     void DrawInventoryModeToggle(Rect rect)
     {
+        var modes = Loc.Pick(InventoryModeNames, InventoryModeNamesEn);
         float gap = Mathf.Round(InventorySmallGap * UiTheme.Scale);
         float btnW = Mathf.Max(1f, (rect.width - gap) * 0.5f);
         var prev = GUI.contentColor;
-        for (int i = 0; i < InventoryModeNames.Length; i++)
+        for (int i = 0; i < modes.Length; i++)
         {
             bool isCivil = i == 1;
             GUI.contentColor = isCivil == inventoryCivilTab ? UiTheme.AccentColor : Color.white;
             var btnRect = new Rect(rect.x + i * (btnW + gap), rect.y, btnW, rect.height);
-            if (GUI.Button(btnRect, InventoryModeNames[i], inventoryModeButtonStyle) && inventoryCivilTab != isCivil)
+            if (GUI.Button(btnRect, modes[i], inventoryModeButtonStyle) && inventoryCivilTab != isCivil)
             {
                 inventoryCivilTab = isCivil;
                 inventoryPreviewDirty = true;
@@ -1273,7 +1294,7 @@ public partial class GuildBootstrap
         GUI.contentColor = prev;
 
         if (rect.Contains(mousePos))
-            hoveredTextTip = tip ?? $"{slotName}: sin objetos aún";
+            hoveredTextTip = tip ?? $"{slotName}: {Loc.T("sin objetos aún", "no items yet")}";
     }
 
     void DrawInventoryComingSoonPage(Rect rect, string description)
@@ -1292,7 +1313,7 @@ public partial class GuildBootstrap
 
         var prev = GUI.contentColor;
         GUI.contentColor = InventoryDimColor;
-        GUI.Label(new Rect(rect.x + pad, startY, innerW, headingH), "Próximamente", inventoryCenteredHeadingStyle);
+        GUI.Label(new Rect(rect.x + pad, startY, innerW, headingH), Loc.T("Próximamente", "Coming soon"), inventoryCenteredHeadingStyle);
         GUI.contentColor = prev;
 
         GUI.Label(new Rect(rect.x + pad, startY + headingH + gap, innerW, descH), description, inventoryDimNoteStyle);
@@ -1313,7 +1334,7 @@ public partial class GuildBootstrap
         float w = Mathf.Max(0f, rect.width - boxPadH * 2f);
         float bottom = rect.yMax - boxPadV;
 
-        GUI.Label(new Rect(x, y, w, headerH), "Estadísticas", inventoryBoxHeadingStyle);
+        GUI.Label(new Rect(x, y, w, headerH), Loc.T("Estadísticas", "Statistics"), inventoryBoxHeadingStyle);
         y += headerH + Mathf.Round(InventoryStatsHeaderGap * s);
 
         const int rowsPerColumn = 4;
@@ -1330,9 +1351,9 @@ public partial class GuildBootstrap
 
         // Left column: damage rows and defences.
         float ly = y;
-        DrawStatRow(new Rect(leftX, ly, colW, rowH), "Daño principal", mainText);
+        DrawStatRow(new Rect(leftX, ly, colW, rowH), Loc.T("Daño principal", "Main hand dmg"), mainText);
         ly += rowH;
-        DrawStatRow(new Rect(leftX, ly, colW, rowH), "Daño secundario", offText);
+        DrawStatRow(new Rect(leftX, ly, colW, rowH), Loc.T("Daño secundario", "Off-hand dmg"), offText);
         ly += rowH;
         DrawHiddenStatRow(new Rect(leftX, ly, colW, rowH), HiddenStat.PhysicalDefence, mousePos, ref hoveredTextTip);
         ly += rowH;
@@ -1342,15 +1363,21 @@ public partial class GuildBootstrap
         float ry = y;
         var carried = gear.CombatLoadout();
         var weightRow = new Rect(rightX, ry, colW, rowH);
-        DrawStatRow(weightRow, "Peso del equipo", $"{carried.Weight:0.0} kg");
+        DrawStatRow(weightRow, Loc.T("Peso del equipo", "Gear weight"), $"{carried.Weight:0.0} kg");
         if (weightRow.Contains(mousePos))
         {
             float felt = StatRules.FeltKg(guild.PlayerStats, carried.Weight);
-            hoveredTextTip = $"Armadura {carried.ArmourKg:0.0} kg y armas {carried.Weight - carried.ArmourKg:0.0} kg"
-                + (felt < carried.Weight - 0.05f ? $"; con tu Fuerza lo sientes como {felt:0.0} kg" : "")
-                + $"\nPaso rápido: {CombatRules.DodgeVigor(carried, felt):0.0} de resistencia, {CombatRules.DodgeDistance(carried, 0, felt):0.0} m"
-                + $"\nCorrer: {CombatRules.SprintVigor(felt):0.0} de resistencia por segundo, {CombatRules.GearSpeed(felt) * CombatRules.RunFactor(CombatTuning.PlayerBodyKg + felt) / CombatTuning.RunFactorAtBody * 100f:0} % de la velocidad sin equipo"
-                + $"\nPeso total contra los empujes: {CombatRules.PlayerKg(carried, CombatRules.BodyKg(guild.PlayerLook)):0} kg";
+            hoveredTextTip = Loc.IsEnglish
+                ? $"Armour {carried.ArmourKg:0.0} kg & weapons {carried.Weight - carried.ArmourKg:0.0} kg"
+                  + (felt < carried.Weight - 0.05f ? $"; feels like {felt:0.0} kg with your Strength" : "")
+                  + $"\nDodge: {CombatRules.DodgeVigor(carried, felt):0.0} stamina, {CombatRules.DodgeDistance(carried, 0, felt):0.0} m"
+                  + $"\nSprint: {CombatRules.SprintVigor(felt):0.0} stamina/s, {CombatRules.GearSpeed(felt) * CombatRules.RunFactor(CombatTuning.PlayerBodyKg + felt) / CombatTuning.RunFactorAtBody * 100f:0}% unencumbered speed"
+                  + $"\nKnockback resistance mass: {CombatRules.PlayerKg(carried, CombatRules.BodyKg(guild.PlayerLook)):0} kg"
+                : $"Armadura {carried.ArmourKg:0.0} kg y armas {carried.Weight - carried.ArmourKg:0.0} kg"
+                  + (felt < carried.Weight - 0.05f ? $"; con tu Fuerza lo sientes como {felt:0.0} kg" : "")
+                  + $"\nPaso rápido: {CombatRules.DodgeVigor(carried, felt):0.0} de resistencia, {CombatRules.DodgeDistance(carried, 0, felt):0.0} m"
+                  + $"\nCorrer: {CombatRules.SprintVigor(felt):0.0} de resistencia por segundo, {CombatRules.GearSpeed(felt) * CombatRules.RunFactor(CombatTuning.PlayerBodyKg + felt) / CombatTuning.RunFactorAtBody * 100f:0} % de la velocidad sin equipo"
+                  + $"\nPeso total contra los empujes: {CombatRules.PlayerKg(carried, CombatRules.BodyKg(guild.PlayerLook)):0} kg";
         }
         ry += rowH;
         for (int i = 0; i < AllHiddenStats.Length; i++)
@@ -1389,7 +1416,7 @@ public partial class GuildBootstrap
 
         int used = BossGear.BackpackSize - gear.FreeCells;
         GUI.Label(new Rect(rect.x, rect.y, rect.width * 0.5f, headerH), $"Mochila ({used}/{BossGear.BackpackSize})", inventoryBoxHeadingStyle);
-        GUI.Label(new Rect(rect.x + rect.width * 0.5f, rect.y, rect.width * 0.5f, headerH), $"Monedas: {Currency.Format(guild.PlayerCopper)}", inventoryMoneyStyle);
+        CoinIcons.Label(new Rect(rect.x + rect.width * 0.5f, rect.y, rect.width * 0.5f, headerH), Loc.IsEnglish ? $"Coin: {Currency.Format(guild.PlayerCopper)}" : $"Monedas: {Currency.Format(guild.PlayerCopper)}", inventoryMoneyStyle);
 
         float gridY = rect.y + headerH + smallGap;
         int cols = BossGear.BackpackColumns;
@@ -1435,7 +1462,7 @@ public partial class GuildBootstrap
             float btnH = Mathf.Round(BossButtonHeight * s);
             if (y + btnH <= rect.yMax)
             {
-                if (GUI.Button(new Rect(rect.x, y, rect.width, btnH), "Guardar en almacén", UiTheme.Button))
+                if (GUI.Button(new Rect(rect.x, y, rect.width, btnH), Loc.T("Guardar en almacén", "Move to storeroom"), UiTheme.Button))
                 {
                     if (canStoreWeapon) MoveSelectedWeaponToStorage();
                     else MoveSelectedResourceToStorage();
@@ -1458,7 +1485,9 @@ public partial class GuildBootstrap
         if (remainingH <= 0f) return;
 
         var hintStyle = UiTheme.WindowSmall;
-        string controlsText = "Clic izq.: seleccionar · Clic der. o doble clic: equipar / quitar\nShift + clic der.: mano secundaria";
+        string controlsText = Loc.T(
+            "Clic izq.: seleccionar · Clic der. o doble clic: equipar / quitar\nShift + clic der.: mano secundaria",
+            "Left-click: select · Right / double-click: equip / unequip\nShift + right-click: off-hand");
         float hintH = Mathf.Min(remainingH, hintStyle.CalcHeight(new GUIContent(controlsText), rect.width) + 2f);
         GUI.Label(new Rect(rect.x, y, rect.width, hintH), controlsText, hintStyle);
 
@@ -1510,8 +1539,8 @@ public partial class GuildBootstrap
             string priceLine = ResourceText.PriceLine(guild, item);
             if (!string.IsNullOrEmpty(priceLine) && y < bottom)
             {
-                float lineH = inventoryTipBodyStyle.CalcHeight(new GUIContent(priceLine), w);
-                GUI.Label(new Rect(x, y, w, Mathf.Min(lineH, bottom - y)), priceLine, inventoryTipBodyStyle);
+                float lineH = inventoryTipBodyStyle.CalcHeight(new GUIContent(CoinIcons.TextForMeasure(priceLine, inventoryTipBodyStyle.richText)), w);
+                CoinIcons.Label(new Rect(x, y, w, Mathf.Min(lineH, bottom - y)), priceLine, inventoryTipBodyStyle);
             }
         }
         else
@@ -1561,7 +1590,7 @@ public partial class GuildBootstrap
         {
             GUI.Label(rect, slotLabel, inventoryEmptySlotStyle);
             if (rect.Contains(mousePos))
-                hoveredTextTip = $"{slotLabel} (vacío)";
+                hoveredTextTip = $"{slotLabel} ({Loc.T("vacío", "empty")})";
         }
 
         return unequip;
@@ -1580,6 +1609,8 @@ public partial class GuildBootstrap
                     TryEquipFromBackpack(index, true);
                 else if (Guild.JobForBook(item.ResourceId).HasValue)
                     TryReadJobBookFromBackpack(index);
+                else if (item.ResourceId == ShowcaseTuning.AxeId || item.ResourceId == ShowcaseTuning.RodId)
+                    ShowPassiveToolBackpackHint(item.ResourceId);
                 else ChooseAmmoFromBackpack(item);
             }
             else
@@ -1602,6 +1633,9 @@ public partial class GuildBootstrap
                         TryEquipFromBackpack(index, true);
                     else if (Guild.JobForBook(item.ResourceId).HasValue && RegisterInventoryClick(InventoryClickKind.Backpack, index))
                         TryReadJobBookFromBackpack(index);
+                    else if ((item.ResourceId == ShowcaseTuning.AxeId || item.ResourceId == ShowcaseTuning.RodId)
+                        && RegisterInventoryClick(InventoryClickKind.Backpack, index))
+                        ShowPassiveToolBackpackHint(item.ResourceId);
                     else if (Ammo.IsAmmo(item.ResourceId) && RegisterInventoryClick(InventoryClickKind.Backpack, index))
                         ChooseAmmoFromBackpack(item);
                 }
@@ -1712,12 +1746,13 @@ public partial class GuildBootstrap
 
     void DrawInventoryBottomBar(Rect tabsRect, Rect rightBarRect)
     {
+        var pageLabels = Loc.Pick(InventoryPageLabels, InventoryPageLabelsEn);
         float s = UiTheme.Scale;
         float tabGap = Mathf.Round(InventorySmallGap * s);
         int tabCount = InventoryTabOrder.Length;
         // Each tab gets its label's width plus an even share of what is left (or scaled down cleanly if tight).
         float labelsW = 0f;
-        for (int i = 0; i < tabCount; i++) labelsW += inventoryTabButtonStyle.CalcSize(new GUIContent(InventoryPageLabels[i])).x;
+        for (int i = 0; i < tabCount; i++) labelsW += inventoryTabButtonStyle.CalcSize(new GUIContent(pageLabels[i])).x;
         float availLabelsW = Mathf.Max(1f, tabsRect.width - tabGap * (tabCount - 1));
         float fitScale = Mathf.Min(1f, availLabelsW / Mathf.Max(1f, labelsW));
         float spare = Mathf.Max(0f, availLabelsW - labelsW) / Mathf.Max(1, tabCount);
@@ -1734,10 +1769,10 @@ public partial class GuildBootstrap
             else
                 GUI.contentColor = selected ? UiTheme.AccentColor : Color.white;
 
-            float tabW = inventoryTabButtonStyle.CalcSize(new GUIContent(InventoryPageLabels[i])).x * fitScale + spare;
+            float tabW = inventoryTabButtonStyle.CalcSize(new GUIContent(pageLabels[i])).x * fitScale + spare;
             var r = new Rect(tabX, tabsRect.y, tabW, tabsRect.height);
             tabX += tabW + tabGap;
-            if (GUI.Button(r, InventoryPageLabels[i], inventoryTabButtonStyle) && inventoryPage != page)
+            if (GUI.Button(r, pageLabels[i], inventoryTabButtonStyle) && inventoryPage != page)
                 SelectInventoryPage(page);
         }
         GUI.contentColor = prev;
@@ -1746,7 +1781,7 @@ public partial class GuildBootstrap
 
         float closeW = Mathf.Round(BossCloseButtonWidth * s);
         var closeRect = new Rect(rightBarRect.xMax - closeW, rightBarRect.y, closeW, rightBarRect.height);
-        if (GUI.Button(closeRect, "Cerrar", UiTheme.Button))
+        if (GUI.Button(closeRect, Loc.T("Cerrar", "Close"), UiTheme.Button))
             CloseInventoryMenu();
     }
 
@@ -1760,7 +1795,7 @@ public partial class GuildBootstrap
         Vector2 tabSize = UiTheme.KeyCap.CalcSize(tabContent);
         float tabW = Mathf.Max(minKeyW, Mathf.Ceil(tabSize.x) + 2f);
 
-        var oContent = new GUIContent("o");
+        var oContent = new GUIContent(Loc.T("o", "or"));
         Vector2 oSize = UiTheme.WindowSmall.CalcSize(oContent);
         float oW = Mathf.Ceil(oSize.x) + 2f;
 
@@ -1768,7 +1803,7 @@ public partial class GuildBootstrap
         Vector2 escSize = UiTheme.KeyCap.CalcSize(escContent);
         float escW = Mathf.Max(minKeyW, Mathf.Ceil(escSize.x) + 2f);
 
-        var closeContent = new GUIContent("cerrar");
+        var closeContent = new GUIContent(Loc.T("cerrar", "close"));
         Vector2 closeSize = UiTheme.WindowSmall.CalcSize(closeContent);
         float closeW = Mathf.Ceil(closeSize.x) + 2f;
 
@@ -1831,7 +1866,7 @@ public partial class GuildBootstrap
 
         var passives = GearText.PassiveLines(item);
         int socketCount = GearText.SocketCount(item);
-        string hintLine = showActionHint ? (fromBackpack ? "Clic der.: equipar" : "Clic der.: quitar") : null;
+        string hintLine = showActionHint ? (fromBackpack ? Loc.T("Clic der.: equipar", "Right-click: equip") : Loc.T("Clic der.: quitar", "Right-click: unequip")) : null;
 
         float nameH = inventoryTipTitleStyle.CalcHeight(new GUIContent(name), headerTextW);
         float rarityH = !string.IsNullOrEmpty(rarityLine)
@@ -1880,7 +1915,7 @@ public partial class GuildBootstrap
         float[] passiveHeights = null;
         if (passives.Count > 0)
         {
-            passivesHeadingH = inventoryTipHeadingStyle.CalcHeight(new GUIContent("Pasivas"), textW);
+            passivesHeadingH = inventoryTipHeadingStyle.CalcHeight(new GUIContent(Loc.T("Pasivas", "Passives")), textW);
             passiveHeights = new float[passives.Count];
             totalH += sectionGap + passivesHeadingH;
             for (int i = 0; i < passives.Count; i++)
@@ -1897,7 +1932,7 @@ public partial class GuildBootstrap
         int socketRows = socketCount > 0 ? Mathf.CeilToInt((float)socketCount / socketsPerRow) : 0;
         if (socketCount > 0)
         {
-            socketsHeadingH = inventoryTipHeadingStyle.CalcHeight(new GUIContent("Ranuras de joyería mágica"), textW);
+            socketsHeadingH = inventoryTipHeadingStyle.CalcHeight(new GUIContent(Loc.T("Ranuras de joyería mágica", "Socket slots")), textW);
             totalH += sectionGap + socketsHeadingH + lineGap + socketRows * socketDiameter + Mathf.Max(0, socketRows - 1) * socketGap;
         }
 
@@ -1975,7 +2010,7 @@ public partial class GuildBootstrap
         {
             y += sectionGap;
             GUI.contentColor = InventoryDimColor;
-            GUI.Label(new Rect(x, y, textW, passivesHeadingH), "Pasivas", inventoryTipHeadingStyle);
+            GUI.Label(new Rect(x, y, textW, passivesHeadingH), Loc.T("Pasivas", "Passives"), inventoryTipHeadingStyle);
             y += passivesHeadingH;
             for (int i = 0; i < passives.Count; i++)
             {
@@ -1990,7 +2025,7 @@ public partial class GuildBootstrap
         {
             y += sectionGap;
             GUI.contentColor = InventoryDimColor;
-            GUI.Label(new Rect(x, y, textW, socketsHeadingH), "Ranuras de joyería mágica", inventoryTipHeadingStyle);
+            GUI.Label(new Rect(x, y, textW, socketsHeadingH), Loc.T("Ranuras de joyería mágica", "Socket slots"), inventoryTipHeadingStyle);
             y += socketsHeadingH + lineGap;
             DrawEmptySocketRings(x, y, socketCount, socketsPerRow, socketDiameter, socketGap);
             y += socketRows * socketDiameter + Mathf.Max(0, socketRows - 1) * socketGap;
@@ -2022,9 +2057,9 @@ public partial class GuildBootstrap
 
         string name = GearText.Name(item);
         string typeLine = GearText.TypeLine(item);
-        string qualityLine = $"Calidad: {DisplayText.Of(item.Rarity)}";
-        const string noBonusLine = "Sin bonificaciones";
-        string hintLine = showActionHint ? (fromBackpack ? "Clic der.: equipar" : "Clic der.: quitar") : null;
+        string qualityLine = $"{Loc.T("Calidad", "Quality")}: {DisplayText.Of(item.Rarity)}";
+        string noBonusLine = Loc.T("Sin bonificaciones", "No stat bonuses");
+        string hintLine = showActionHint ? (fromBackpack ? Loc.T("Clic der.: equipar", "Right-click: equip") : Loc.T("Clic der.: quitar", "Right-click: unequip")) : null;
 
         float nameH = inventoryTipTitleStyle.CalcHeight(new GUIContent(name), headerTextW);
         float typeH = inventoryTipBodyStyle.CalcHeight(new GUIContent(typeLine), headerTextW);
@@ -2145,7 +2180,7 @@ public partial class GuildBootstrap
         if (priceH > 0f)
         {
             y += lineGap;
-            GUI.Label(new Rect(x, y, textW, priceH), priceLine, inventoryTipBodyStyle);
+            CoinIcons.Label(new Rect(x, y, textW, priceH), priceLine, inventoryTipBodyStyle);
             y += priceH;
         }
 
@@ -2278,19 +2313,19 @@ public partial class GuildBootstrap
             if (diff > 0)
             {
                 shortDelta = $"(+{diff})";
-                fullLine = $"Daño +{diff}";
+                fullLine = $"{Loc.T("Daño", "Damage")} +{diff}";
                 color = InventoryBetterColor;
             }
             else if (diff < 0)
             {
                 shortDelta = $"({diff})";
-                fullLine = $"Daño {diff}";
+                fullLine = $"{Loc.T("Daño", "Damage")} {diff}";
                 color = InventoryWorseColor;
             }
             else
             {
                 shortDelta = "(+0)";
-                fullLine = "Daño +0";
+                fullLine = $"{Loc.T("Daño", "Damage")} +0";
                 color = InventoryDimColor;
             }
         }
@@ -2302,19 +2337,19 @@ public partial class GuildBootstrap
             if (diff > InventoryCompareEpsilon)
             {
                 shortDelta = $"(+{diff:0.0})";
-                fullLine = $"Defensa física +{diff:0.0}";
+                fullLine = $"{Loc.T("Defensa física", "Phys. defence")} +{diff:0.0}";
                 color = InventoryBetterColor;
             }
             else if (diff < -InventoryCompareEpsilon)
             {
                 shortDelta = $"({diff:0.0})";
-                fullLine = $"Defensa física {diff:0.0}";
+                fullLine = $"{Loc.T("Defensa física", "Phys. defence")} {diff:0.0}";
                 color = InventoryWorseColor;
             }
             else
             {
                 shortDelta = "(+0.0)";
-                fullLine = "Defensa física +0.0";
+                fullLine = $"{Loc.T("Defensa física", "Phys. defence")} +0.0";
                 color = InventoryDimColor;
             }
         }
@@ -2353,11 +2388,11 @@ public partial class GuildBootstrap
         }
         else if (gear.Backpack[index].IsTorch)
         {
-            ShowInventoryError("Sin espacio para guardar lo que llevas en las manos");
+            ShowInventoryError(Loc.T("Sin espacio para guardar lo que llevas en las manos", "No pack space for what you're holding"));
         }
         else
         {
-            ShowInventoryError("La mochila está llena");
+            ShowInventoryError(Loc.T("La mochila está llena", "Backpack is full"));
         }
     }
 
@@ -2371,21 +2406,33 @@ public partial class GuildBootstrap
         if (!maybeJob.HasValue) return;
         if (inventoryHost)
         {
-            ShowInventoryError("Los libros se leen en el gremio");
+            ShowInventoryError(Loc.T("Los libros se leen en el gremio", "Manuals must be read in the guild"));
             return;
         }
         if (guild.PlayerMainJobLevel(maybeJob.Value) > 0)
         {
-            ShowInventoryError($"Ya sabes {DisplayText.Of(maybeJob.Value)}");
+            ShowInventoryError(Loc.IsEnglish ? $"Already learned {DisplayText.Of(maybeJob.Value)}" : $"Ya sabes {DisplayText.Of(maybeJob.Value)}");
             return;
         }
         if (guild.ReadJobBook(item.ResourceId, out var learned))
         {
             if (selectedBackpackIndex == index && gear.Backpack[index] == null)
                 selectedBackpackIndex = -1;
-            Log($"Aprendiste {DisplayText.Of(learned)} (nivel 1)", LogTab.Adventures);
+            Log(Loc.IsEnglish ? $"Learned {DisplayText.Of(learned)} (Level 1)" : $"Aprendiste {DisplayText.Of(learned)} (nivel 1)", LogTab.Adventures);
             Save();
         }
+    }
+
+    void ShowPassiveToolBackpackHint(string resourceId)
+    {
+        if (resourceId == ShowcaseTuning.AxeId)
+            ShowInventoryError(Loc.T(
+                "No se equipa: llévala en la mochila, toma un encargo de bosque (O o tablón) y sal por el portón para talar con E",
+                "Not equipped: keep in your pack, take a forest errand (O or board), and exit the gate to chop trees with E"));
+        else if (resourceId == ShowcaseTuning.RodId)
+            ShowInventoryError(Loc.T(
+                "No se equipa: llévala en la mochila con carnada en un encargo fuera del portón para pescar con E",
+                "Not equipped: keep in your pack with bait on an errand outside the gate to fish with E"));
     }
 
     void TryUnequipSlot(GearSlot slot, bool civil)
@@ -2399,7 +2446,7 @@ public partial class GuildBootstrap
         }
         else
         {
-            ShowInventoryError("La mochila está llena");
+            ShowInventoryError(Loc.T("La mochila está llena", "Backpack is full"));
         }
     }
 
@@ -2414,7 +2461,7 @@ public partial class GuildBootstrap
         }
         else
         {
-            ShowInventoryError("La mochila está llena");
+            ShowInventoryError(Loc.T("La mochila está llena", "Backpack is full"));
         }
     }
 
@@ -2430,7 +2477,7 @@ public partial class GuildBootstrap
         gear.Backpack[selectedBackpackIndex] = null;
         guild.Storage.Add(item.Weapon);
         selectedBackpackIndex = -1;
-        Log($"Guardado en almacén: {DisplayText.WeaponName(item.Weapon)}", LogTab.Sales);
+        Log($"{Loc.T("Guardado en almacén", "Stored")}: {DisplayText.WeaponName(item.Weapon)}", LogTab.Sales);
         Save();
     }
 
@@ -2446,13 +2493,13 @@ public partial class GuildBootstrap
         int moved = guild.AddStock(item.ResourceId, item.Count);
         if (moved <= 0)
         {
-            ShowInventoryError("El almacén está lleno");
+            ShowInventoryError(Loc.T("El almacén está lleno", "Storeroom is full"));
             return;
         }
         gear.RemoveResource(selectedBackpackIndex, moved);
         if (gear.Backpack[selectedBackpackIndex] == null)
             selectedBackpackIndex = -1;
-        Log($"Guardado en almacén: {ResourceText.Name(guild, item.ResourceId)} ×{moved}", LogTab.Sales);
+        Log($"{Loc.T("Guardado en almacén", "Stored")}: {ResourceText.Name(guild, item.ResourceId)} ×{moved}", LogTab.Sales);
         Save();
     }
 
@@ -2464,8 +2511,9 @@ public partial class GuildBootstrap
 
     static string RarityLetter(Rarity rarity)
     {
-        int i = Mathf.Clamp((int)rarity, 0, InventoryRarityLetters.Length - 1);
-        return InventoryRarityLetters[i];
+        var arr = Loc.Pick(InventoryRarityLetters, InventoryRarityLettersEn);
+        int i = Mathf.Clamp((int)rarity, 0, arr.Length - 1);
+        return arr[i];
     }
 
     static string CellAbbreviation(GearItem item)

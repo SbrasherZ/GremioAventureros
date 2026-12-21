@@ -4,7 +4,33 @@ using UnityEngine;
 // Spanish player-facing names, totals and hover tooltips for core HiddenStat values.
 public static class HiddenStatText
 {
-    public static string Name(HiddenStat stat) => stat switch
+    public static string Name(HiddenStat stat) => Loc.IsEnglish
+        ? stat switch
+        {
+            HiddenStat.PhysicalDefence => "Phys. Defence",
+            HiddenStat.MagicalDefence => "Mag. Defence",
+            HiddenStat.AttackSpeed => "Attack Speed",
+            HiddenStat.MoveSpeed => "Move Speed",
+            HiddenStat.ReloadSpeed => "Reload Speed",
+            HiddenStat.PhysicalDamage => "Phys. Damage",
+            HiddenStat.MagicalDamage => "Magic Damage",
+            HiddenStat.CritChance => "Crit Chance",
+            HiddenStat.CritMultiplier => "Crit Damage",
+            HiddenStat.HealingDone => "Healing Done",
+            HiddenStat.HealingReceived => "Healing Taken",
+            HiddenStat.DamageTaken => "Damage Taken",
+            HiddenStat.MaxHealth => "Max Health",
+            HiddenStat.MaxStamina => "Max Stamina",
+            HiddenStat.MaxSkillVigor => "Max Skill Vigor",
+            HiddenStat.MaxMana => "Max Mana",
+            HiddenStat.StaminaRegen => "Stamina Regen",
+            HiddenStat.SkillVigorRegen => "Skill Vigor Regen",
+            HiddenStat.ManaRegen => "Mana Regen",
+            HiddenStat.SkillCost => "Skill Cost",
+            HiddenStat.SkillCooldown => "Cooldowns",
+            _ => ResistElement(stat) is Element e ? $"Resist: {DisplayText.DamageOf(e)}" : stat.ToString(),
+        }
+        : stat switch
     {
         HiddenStat.PhysicalDefence => "Defensa física",
         HiddenStat.MagicalDefence => "Defensa mágica",
@@ -81,6 +107,7 @@ public static class HiddenStatText
 
     public static string Tip(StatSheet sheet, HiddenStat stat)
     {
+        if (Loc.IsEnglish) return TipEn(sheet, stat);
         switch (stat)
         {
             case HiddenStat.PhysicalDefence:
@@ -156,6 +183,68 @@ public static class HiddenStatText
         if (pct > 0) return $"{what}: {pct} % {more}";
         if (pct < 0) return $"{what}: {-pct} % {less}";
         return $"{what}: sin cambios";
+    }
+
+    static string TipEn(StatSheet sheet, HiddenStat stat)
+    {
+        switch (stat)
+        {
+            case HiddenStat.PhysicalDefence:
+            {
+                int points = Mathf.RoundToInt(sheet != null ? sheet.Total(stat) : 0f);
+                int pct = Mathf.RoundToInt((sheet != null ? sheet.Reduction(false) : 0f) * 100f);
+                return $"Physical defence {points}: reduces physical damage by {pct}%";
+            }
+            case HiddenStat.MagicalDefence:
+            {
+                int points = Mathf.RoundToInt(sheet != null ? sheet.Total(stat) : 0f);
+                int pct = Mathf.RoundToInt((sheet != null ? sheet.Reduction(true) : 0f) * 100f);
+                return $"Magical defence {points}: reduces magic damage by {pct}%";
+            }
+            case HiddenStat.AttackSpeed: return SpeedTipEn("Attacks", sheet != null ? sheet.AttackSpeedFactor - 1f : 0f);
+            case HiddenStat.MoveSpeed: return SpeedTipEn("Moves", sheet != null ? sheet.MoveSpeedFactor - 1f : 0f);
+            case HiddenStat.ReloadSpeed: return SpeedTipEn("Reloads", sheet != null ? sheet.ReloadSpeedFactor - 1f : 0f);
+            case HiddenStat.PhysicalDamage: return PercentTipEn("Physical strikes", sheet, stat, "more damage", "less damage");
+            case HiddenStat.MagicalDamage: return PercentTipEn("Spells & magic hits", sheet, stat, "more damage", "less damage");
+            case HiddenStat.CritChance: return PercentTipEn("Crit chance", sheet, stat, "higher (40% cap)", "lower");
+            case HiddenStat.CritMultiplier: return $"Critical hits deal {Total(sheet, stat)} bonus multiplier";
+            case HiddenStat.HealingDone: return PercentTipEn("Healing done", sheet, stat, "stronger", "weaker");
+            case HiddenStat.HealingReceived: return PercentTipEn("Healing received", sheet, stat, "more", "less");
+            case HiddenStat.DamageTaken: return PercentTipEn("Damage taken", sheet, stat, "more", "less (75% cap)");
+            case HiddenStat.MaxHealth: return PercentTipEn("Max health", sheet, stat, "higher", "lower");
+            case HiddenStat.MaxStamina: return PercentTipEn("Max stamina", sheet, stat, "higher", "lower");
+            case HiddenStat.MaxSkillVigor: return PercentTipEn("Max skill vigor", sheet, stat, "higher", "lower");
+            case HiddenStat.MaxMana: return PercentTipEn("Max mana", sheet, stat, "higher", "lower");
+            case HiddenStat.StaminaRegen: return PercentTipEn("Stamina regen", sheet, stat, "faster", "slower");
+            case HiddenStat.SkillVigorRegen: return PercentTipEn("Skill vigor regen", sheet, stat, "faster", "slower");
+            case HiddenStat.ManaRegen: return PercentTipEn("Mana regen", sheet, stat, "faster", "slower");
+            case HiddenStat.SkillCost: return PercentTipEn("Skill cost", sheet, stat, "higher", "lower");
+            case HiddenStat.SkillCooldown: return PercentTipEn("Skill cooldowns", sheet, stat, "longer", "shorter");
+            default:
+                if (ResistElement(stat) is Element e)
+                {
+                    int pct = Mathf.RoundToInt((sheet != null ? sheet.Resistance(e) : 0f) * 100f);
+                    string what = $"{DisplayText.DamageOf(e)} damage";
+                    return pct > 0 ? $"{what}: take {pct}% less" : pct < 0 ? $"{what}: take {-pct}% more (weakness)" : $"{what}: neutral";
+                }
+                return $"{Name(stat)}: {Total(sheet, stat)}";
+        }
+    }
+
+    static string PercentTipEn(string what, StatSheet sheet, HiddenStat stat, string more, string less)
+    {
+        int pct = Mathf.RoundToInt((sheet != null ? sheet.Total(stat) : 0f) * 100f);
+        if (pct > 0) return $"{what}: {pct}% {more}";
+        if (pct < 0) return $"{what}: {-pct}% {less}";
+        return $"{what}: unchanged";
+    }
+
+    static string SpeedTipEn(string verb, float bonus)
+    {
+        int pct = Mathf.RoundToInt(bonus * 100f);
+        if (pct > 0) return $"{verb} {pct}% faster";
+        if (pct < 0) return $"{verb} {-pct}% slower";
+        return $"{verb} at base speed";
     }
 
     static string SpeedTip(string verb, float bonus)

@@ -45,20 +45,21 @@ public partial class GuildBootstrap
         for (int i = 0; i < SaveSlotCount; i++)
         {
             slotFilled[i] = false;
-            slotLines[i] = "Vacía";
+            slotLines[i] = Loc.T("Vacía", "Empty");
             string path = SaveSlotPath(i);
             if (!File.Exists(path)) continue;
             try
             {
                 var d = SaveFormat.Read(File.ReadAllText(path));
                 string name = string.IsNullOrWhiteSpace(d.GuildName) ? Guild.DefaultGuildName : d.GuildName;
-                slotLines[i] = $"«{name}» · Rango {d.GuildRank} · {(d.StreamerMode ? "Modo Streamer" : "Un jugador")}";
+                string mode = d.StreamerMode ? Loc.T("Modo Streamer", "Streamer mode") : Loc.T("Un jugador", "Single-player");
+                slotLines[i] = Loc.T($"«{name}» · Rango {d.GuildRank} · {mode}", $"\"{name}\" · Rank {d.GuildRank} · {mode}");
                 slotFilled[i] = true;
             }
             catch (System.Exception e)
             {
                 Debug.LogWarning($"Could not read save slot {i + 1}: {e.Message}");
-                slotLines[i] = "Partida dañada";
+                slotLines[i] = Loc.T("Partida dañada", "Corrupted save");
                 slotFilled[i] = true;
             }
         }
@@ -87,22 +88,22 @@ public partial class GuildBootstrap
         float gap = Mathf.Round(6f * s);
         GUILayout.Label(slotAction switch
         {
-            SlotAction.Save => "[ Guardar partida ]",
-            SlotAction.Load => "[ Cargar partida ]",
-            _ => "[ Nueva partida: elige la ranura ]",
+            SlotAction.Save => Loc.T("[ Guardar partida ]", "[ Save game ]"),
+            SlotAction.Load => Loc.T("[ Cargar partida ]", "[ Load game ]"),
+            _ => Loc.T("[ Nueva partida: elige la ranura ]", "[ New game: pick a slot ]"),
         }, UiTheme.WindowTitle);
         GUILayout.Space(Mathf.Round(8f * s));
 
         if (slotConfirm >= 0)
         {
-            GUILayout.Label($"Ranura {slotConfirm + 1}: {slotLines[slotConfirm]}", pauseHeadingStyle);
+            GUILayout.Label(Loc.T($"Ranura {slotConfirm + 1}: {slotLines[slotConfirm]}", $"Slot {slotConfirm + 1}: {slotLines[slotConfirm]}"), pauseHeadingStyle);
             GUILayout.Space(gap);
-            GUILayout.Label("¿Reemplazarla? Se pierde esa partida.", UiTheme.WindowText);
+            GUILayout.Label(Loc.T("¿Reemplazarla? Se pierde esa partida.", "Overwrite it? That save will be lost."), UiTheme.WindowText);
             GUILayout.FlexibleSpace();
             GUILayout.BeginHorizontal();
-            if (UiTheme.FitButton("Sí, reemplazar", UiTheme.Button, btnH)) { int slot = slotConfirm; slotConfirm = -1; ActOnSlot(slot); }
+            if (UiTheme.FitButton(Loc.T("Sí, reemplazar", "Yes, overwrite"), UiTheme.Button, btnH)) { int slot = slotConfirm; slotConfirm = -1; ActOnSlot(slot); }
             GUILayout.Space(gap);
-            if (UiTheme.FitButton("No", UiTheme.Button, btnH)) slotConfirm = -1;
+            if (UiTheme.FitButton(Loc.T("No", "Cancel"), UiTheme.Button, btnH)) slotConfirm = -1;
             GUILayout.EndHorizontal();
             return;
         }
@@ -112,7 +113,7 @@ public partial class GuildBootstrap
         {
             bool inPlay = i == CurrentSaveSlot && GameInPlay;
             bool usable = slotAction != SlotAction.Load || slotFilled[i];
-            string head = $"Ranura {i + 1}{(inPlay ? "  (en juego)" : "")}";
+            string head = Loc.T($"Ranura {i + 1}{(inPlay ? "  (en juego)" : "")}", $"Slot {i + 1}{(inPlay ? "  (active)" : "")}");
             if (GUILayout.Button($"{head}\n{slotLines[i]}", usable ? UiTheme.Button : UiTheme.ButtonOff, GUILayout.Height(slotH)) && usable)
             {
                 // Saving over the slot in play, or into an empty one, needs no question; anything else loses a game.
@@ -123,7 +124,7 @@ public partial class GuildBootstrap
             GUILayout.Space(gap);
         }
         GUILayout.FlexibleSpace();
-        if (GUILayout.Button("Volver", UiTheme.Button, GUILayout.Height(btnH)))
+        if (GUILayout.Button(Loc.T("Volver", "Back"), UiTheme.Button, GUILayout.Height(btnH)))
         {
             if (slotAction == SlotAction.NewGame) NewGameAsAdventurer = NewGameAsStreamer = false;
             pausePage = PausePage.Main;
@@ -138,7 +139,7 @@ public partial class GuildBootstrap
                 UseSaveSlot(slot);
                 Save();
                 RefreshSaveSlots();
-                ShowFloatingNote($"Partida guardada en la ranura {slot + 1}");
+                ShowFloatingNote(Loc.T($"Partida guardada en la ranura {slot + 1}", $"Saved to slot {slot + 1}"));
                 break;
             case SlotAction.Load:
                 LoadSaveSlot(slot);
@@ -158,7 +159,7 @@ public partial class GuildBootstrap
         UseSaveSlot(slot);
         Time.timeScale = 1f;
         Paused = false;
-        SceneSwitch.Load(ArenaBootstrap.GuildScene, BootAll, "GuildMaster Respawn", "Cargando partida…");
+        SceneSwitch.Load(ArenaBootstrap.GuildScene, BootAll, "GuildMaster Respawn", Loc.T("Cargando partida…", "Loading game…"));
     }
 
     // At the top of NewGame: the game being left is saved where it was, and the new one takes the chosen slot.

@@ -141,7 +141,7 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void SaveRoundTripKeepsTutorialProgressAndPreV52LoadsAsDone()
         {
-            Assert.AreEqual(80, SaveFormat.Version); // 80: decorative pieces taken down are kept to place again
+            Assert.AreEqual(81, SaveFormat.Version); // 81: torches carry remaining burn seconds (Fuel)
 
             // Save mid-tutorial during BuildMode after opening build mode (with 0 copper, gold not granted yet).
             var g = new Guild();

@@ -26,6 +26,8 @@ namespace AdventurersGuild.Core
         public const int CrownLooks = 4096;
         public static bool IsCrownSeed(int seed) => seed >= 0 && seed < CrownLooks;
         // An adventurer pays to replace a worn piece only for this much more defence (whatever it finds better, it puts on).
+        public const Rarity AlphaMaxRarity = Rarity.Rare;
+        public static Rarity ClampAlphaRarity(Rarity rarity) => rarity > AlphaMaxRarity ? AlphaMaxRarity : rarity;
         public const float UpgradeGain = 1.10f;
         public const double JobLootChance = 0.15, DungeonLootChance = 0.30;
         public static readonly Armour[] ShopWeights = { Armour.Cloth, Armour.Leather, Armour.Mail, Armour.Plate };
@@ -443,6 +445,7 @@ namespace AdventurersGuild.Core
             var rarity = Rarity.Common;
             for (int i = 0; i < baseRolls + extraRolls; i++)
                 rarity = (Rarity)Math.Max((int)rarity, (int)WeaponGenerator.RollRarity(m.Rank, rng));
+            rarity = ArmouryTuning.ClampAlphaRarity(rarity);
             var slot = (GearSlot)rng.Next(GearTuning.SlotCount);
             var weight = ArmouryTuning.WeightOf(a);
             var piece = GearItem.OfArmour(slot, weight, rarity, rng.Next(ArmouryTuning.CrownLooks, int.MaxValue), style: GearTuning.RollStyle(slot, weight, rng)); // never the Crown's own

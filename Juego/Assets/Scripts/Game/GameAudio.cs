@@ -560,14 +560,23 @@ public sealed class GameAudio : MonoBehaviour
     // Three sliders for the options panel, under the master volume (GuildBootstrap.Pause).
     public static void DrawVolumeSliders()
     {
-        MusicVolume = Slider("Música", MusicVolume);
-        SfxVolume = Slider("Efectos", SfxVolume);
-        AmbienceVolume = Slider("Ambiente", AmbienceVolume);
+        MusicVolume = Slider(Loc.T("Música", "Music"), MusicVolume);
+        SfxVolume = Slider(Loc.T("Efectos", "Sound effects"), SfxVolume);
+        AmbienceVolume = Slider(Loc.T("Ambiente", "Ambience"), AmbienceVolume);
     }
 
     static float Slider(string label, float value)
     {
-        GUILayout.Label($"{label}: {Mathf.RoundToInt(value * 100f)} %", UiTheme.WindowText);
-        return GUILayout.HorizontalSlider(value, 0f, 1f);
+        float s = UiTheme.Scale;
+        float rowGap = Mathf.Round(6f * s);
+        float ctrlW = Mathf.Round(340f * s);
+        float valW = Mathf.Round(52f * s);
+        GUILayout.Space(rowGap);
+        GUILayout.BeginHorizontal();
+        GUILayout.Label(label, UiTheme.WindowText, GUILayout.ExpandWidth(true));
+        float next = GUILayout.HorizontalSlider(value, 0f, 1f, GUILayout.Width(ctrlW - valW));
+        GUILayout.Label($"{Mathf.RoundToInt(value * 100f)}%", UiTheme.WindowText, GUILayout.Width(valW));
+        GUILayout.EndHorizontal();
+        return next;
     }
 }

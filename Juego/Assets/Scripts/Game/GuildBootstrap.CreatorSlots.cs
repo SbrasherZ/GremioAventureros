@@ -75,15 +75,15 @@ public partial class GuildBootstrap
         var book = CreatorDesigns();
         GUILayout.BeginArea(area);
         GUILayout.BeginVertical(UiTheme.Window);
-        GUILayout.Label("Diseños guardados", UiTheme.WindowTitle);
+        GUILayout.Label(Loc.T("Diseños guardados", "Saved designs"), UiTheme.WindowTitle);
         for (int i = 0; i < CreatorDesignSlotCount; i++)
         {
             var d = book.Slots[i];
             GUILayout.BeginHorizontal();
-            GUILayout.Label($"{i + 1}. " + (d.Used ? (d.Female ? "Mujer" : "Hombre") : "Vacía"), UiTheme.WindowText, GUILayout.Height(rowH));
+            GUILayout.Label($"{i + 1}. " + (d.Used ? (d.Female ? Loc.T("Mujer", "Female") : Loc.T("Hombre", "Male")) : Loc.T("Vacía", "Empty")), UiTheme.WindowText, GUILayout.Height(rowH));
             GUILayout.FlexibleSpace();
-            if (UiTheme.FitButton("Guardar", UiTheme.Button, btnW, rowH)) SaveCreatorDesign(i);
-            if (UiTheme.FitButton("Cargar", d.Used ? UiTheme.Button : UiTheme.ButtonOff, btnW, rowH) && d.Used) LoadCreatorDesign(i);
+            if (UiTheme.FitButton(Loc.T("Guardar", "Save"), UiTheme.Button, btnW, rowH)) SaveCreatorDesign(i);
+            if (UiTheme.FitButton(Loc.T("Cargar", "Load"), d.Used ? UiTheme.Button : UiTheme.ButtonOff, btnW, rowH) && d.Used) LoadCreatorDesign(i);
             GUILayout.EndHorizontal();
         }
         GUILayout.EndVertical();

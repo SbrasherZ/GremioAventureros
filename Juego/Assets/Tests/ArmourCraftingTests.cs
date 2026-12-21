@@ -94,7 +94,11 @@ namespace AdventurersGuild.Core.Tests
         public void TheJobLevelOpensEachRarityAndMythicIsNeverMade()
         {
             Assert.AreEqual(1, ArmourCraftTuning.LevelFor(Rarity.Uncommon));
+            Assert.AreEqual(ArmourCraftTuning.RareLevel, ArmourCraftTuning.LevelFor(Rarity.Rare));
+            Assert.AreEqual(int.MaxValue, ArmourCraftTuning.LevelFor(Rarity.Epic));
+            Assert.AreEqual(int.MaxValue, ArmourCraftTuning.LevelFor(Rarity.Legendary));
             Assert.AreEqual(int.MaxValue, ArmourCraftTuning.LevelFor(Rarity.Mythic));
+            Assert.AreEqual(Rarity.Rare, ArmourCraftTuning.BestAt(ShowcaseTuning.MaxMainJobLevel));
             var silk = Guild.ArmourRecipes.Single(r => r.MainMaterial == "seda_arana");
             var g = NewGuild();
             g.Stock["seda_arana"] = 40;

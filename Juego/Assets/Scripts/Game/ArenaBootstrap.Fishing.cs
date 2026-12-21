@@ -282,13 +282,13 @@ public sealed partial class ArenaBootstrap
     {
         if (!InForestOuting || IsFishing || !FacingWater(out _)) return null;
         if (NearestWormSpot() >= 0) return null;
-        if (!HasRod) return "Necesitas una caña de pescar (tienda del gremio: Utensilios)";
-        if (!HasBait) return "Necesitas carnada: lombrices (tienda o tierra húmeda de la orilla)";
-        if (InForestCombatAlert) return "En alerta: no puedes pescar";
-        return "Mantén E para lanzar la caña (más tiempo, más lejos)";
+        if (!HasRod) return Loc.T("Necesitas una caña de pescar (tienda del gremio: Utensilios)", "You need a fishing rod (guild shop: Tools)");
+        if (!HasBait) return Loc.T("Necesitas carnada: lombrices (tienda o tierra húmeda de la orilla)", "You need bait: worms (shop or damp soil on the shore)");
+        if (InForestCombatAlert) return Loc.T("En alerta: no puedes pescar", "In combat: cannot fish");
+        return Loc.T("Mantén E para lanzar la caña (más tiempo, más lejos)", "Hold E to cast the line (longer = farther)");
     }
 
-    string WormPrompt() => NearestWormSpot() >= 0 && activeWormSpot < 0 ? "Mantén E para cavar lombrices" : null;
+    string WormPrompt() => NearestWormSpot() >= 0 && activeWormSpot < 0 ? Loc.T("Mantén E para cavar lombrices", "Hold E to dig worms") : null;
 
     // Starts a cast (or digs worms) when nothing else near wants E. True when it took E this frame.
     bool TryStartFishingOrDigging(Keyboard k)
@@ -699,7 +699,7 @@ public sealed partial class ArenaBootstrap
         const string DigId = "cavar", CastId = "lanzar", TensionId = "tension", ReelId = "sedal";
         if (activeWormSpot >= 0)
         {
-            Label("Cavando…", labelY);
+            Label(Loc.T("Cavando…", "Digging…"), labelY);
             float f = Mathf.Clamp01(wormDigTime / FishingTuning.WormDigSeconds);
             shownBars[DigId] = f;
             DrawFancyBar(barRect, DigId, f, ForestGameTuning.PickupBarColor, "", ticks: false, isHealth: false);
@@ -708,7 +708,7 @@ public sealed partial class ArenaBootstrap
 
         if (fishState == FishState.Charging)
         {
-            Label("Lanzando… suelta E", labelY);
+            Label(Loc.T("Lanzando… suelta E", "Casting… release E"), labelY);
             shownBars[CastId] = fishCharge;
             DrawFancyBar(barRect, CastId, fishCharge, ForestGameTuning.PickupBarColor,
                 $"{Mathf.Lerp(FishingTuning.CastMinMetres, FishingTuning.CastMaxMetres, fishCharge):0} m", ticks: false, isHealth: false);
@@ -716,19 +716,19 @@ public sealed partial class ArenaBootstrap
         else shownBars.Remove(CastId);
 
         if (fishState == FishState.Waiting)
-            Label(fishTarget >= 0 ? "Algo se acerca… espera que se hunda" : "Esperando que piquen… (E: recoger)", labelY);
+            Label(fishTarget >= 0 ? Loc.T("Algo se acerca… espera que se hunda", "Something approaches… wait for the bobber to sink") : Loc.T("Esperando que piquen… (E: recoger)", "Waiting for a bite… (E: reel in)"), labelY);
         else if (fishState == FishState.Biting)
-            Label("¡PICA! Pulsa E", labelY);
+            Label(Loc.T("¡PICA! Pulsa E", "BITE! Press E"), labelY);
 
         if (fishState == FishState.Fighting)
         {
-            Label(fishPulling ? "¡Tira! Suelta E" : "Mantén E para recoger", labelY);
+            Label(fishPulling ? Loc.T("¡Tira! Suelta E", "Pulling! Release E") : Loc.T("Mantén E para recoger", "Hold E to reel in"), labelY);
             Color tensionColour = fishTension > 0.8f ? new Color(0.9f, 0.25f, 0.2f) : fishTension < 0.15f ? new Color(0.9f, 0.75f, 0.3f) : new Color(0.35f, 0.75f, 0.4f);
             shownBars[TensionId] = fishTension;
-            DrawFancyBar(barRect, TensionId, fishTension, tensionColour, "Tensión", ticks: false, isHealth: false);
+            DrawFancyBar(barRect, TensionId, fishTension, tensionColour, Loc.T("Tensión", "Tension"), ticks: false, isHealth: false);
             var reelRect = new Rect(barRect.x, barRect.yMax + Mathf.Round(6f * s), barRect.width, barRect.height);
             shownBars[ReelId] = fishReeled;
-            DrawFancyBar(reelRect, ReelId, fishReeled, new Color(0.35f, 0.55f, 0.85f), "Sedal recogido", ticks: false, isHealth: false);
+            DrawFancyBar(reelRect, ReelId, fishReeled, new Color(0.35f, 0.55f, 0.85f), Loc.T("Sedal recogido", "Line reeled"), ticks: false, isHealth: false);
         }
         else { shownBars.Remove(TensionId); shownBars.Remove(ReelId); }
     }

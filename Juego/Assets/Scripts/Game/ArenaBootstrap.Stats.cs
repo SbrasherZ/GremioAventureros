@@ -13,10 +13,13 @@ public sealed partial class ArenaBootstrap
     {
         new EnemySpec { Species = Species.Goblin, Weapon = GoblinWeapon.Club }, new EnemySpec { Species = Species.Wolf }, new EnemySpec { Species = Species.HobgoblinChief },
     };
-    static readonly string[] ShoveTargetNames = { "goblin", "lobo", "jefe" };
+    static readonly string[] ShoveTargetNamesEs = { "goblin", "lobo", "jefe" };
+    static readonly string[] ShoveTargetNamesEn = { "goblin", "wolf", "chief" };
+    static string[] ShoveTargetNames => Loc.IsEnglish ? ShoveTargetNamesEn : ShoveTargetNamesEs;
 
     public bool BuildPanelOpen { get; private set; }
-    public string BuildName { get; private set; } = "arena de hoy (todo 10)";
+    string buildName;
+    public string BuildName { get => buildName ?? Loc.T("arena de hoy (todo 10)", "today's arena (all 10s)"); private set => buildName = value; }
     AdventurerClass? preset; // the class whose typical build is loaded, kept when the level changes
     // The skills on keys 1-5: the Warrior's with its typical build or with no class known (today's arena, a build by hand),
     // and each of the other seven base classes' with theirs.
@@ -60,14 +63,14 @@ public sealed partial class ArenaBootstrap
         Player.Passives.Build.SetClass(preset ?? AdventurerClass.Warrior); // another class's passives are refunded and hidden
         if (SkillSet != null) Player.UseSkillSet(SkillSet);
         Player.SetStats(b);
-        Note($"personaje: {name} · nivel {b.Level}");
+        Note(Loc.T($"personaje: {name} · nivel {b.Level}", $"character: {name} · level {b.Level}"));
     }
 
     void SetLevel(int level)
     {
         level = Mathf.Clamp(level, StatTuning.MinLevel, StatTuning.MaxLevel);
         if (level == Player.Stats.Level) return;
-        if (preset is AdventurerClass c) { UseBuild(StatRules.Suggested(c, level), $"típico de {DisplayText.Of(c)}", c); return; }
+        if (preset is AdventurerClass c) { UseBuild(StatRules.Suggested(c, level), Loc.T($"típico de {DisplayText.Of(c)}", $"typical {DisplayText.Of(c)}"), c); return; }
         var b = Player.Stats.Copy();
         b.SetLevel(level);
         UseBuild(b, BuildName);
@@ -78,10 +81,10 @@ public sealed partial class ArenaBootstrap
         var s = Player.Stats;
         var l = Player.Loadout;
         GUILayout.BeginArea(new Rect(20, 40, PanelWidth, h - 170), GUI.skin.box);
-        GUILayout.Label($"PERSONAJE (prueba) · {BuildName} · C: cerrar", small);
+        GUILayout.Label(Loc.T($"PERSONAJE (prueba) · {BuildName} · C: cerrar", $"CHARACTER (test) · {BuildName} · C: close"), small);
 
         GUILayout.BeginHorizontal();
-        GUILayout.Label($"Nivel {s.Level}", small, GUILayout.Width(70));
+        GUILayout.Label(Loc.T($"Nivel {s.Level}", $"Level {s.Level}"), small, GUILayout.Width(70));
         if (GUILayout.Button($"−{LevelStep}", GUILayout.Width(40))) SetLevel(s.Level - LevelStep);
         if (GUILayout.Button("−", GUILayout.Width(26))) SetLevel(s.Level - 1);
         int slid = Mathf.RoundToInt(GUILayout.HorizontalSlider(s.Level, StatTuning.MinLevel, StatTuning.MaxLevel, GUILayout.Width(150)));
@@ -97,27 +100,27 @@ public sealed partial class ArenaBootstrap
             for (int j = i; j < i + 2 && j < StatTuning.ClassShares.Length; j++)
             {
                 var c = (AdventurerClass)j;
-                if (GUILayout.Button($"típico de {DisplayText.Of(c)}")) UseBuild(StatRules.Suggested(c, s.Level), $"típico de {DisplayText.Of(c)}", c);
+                if (GUILayout.Button(Loc.T($"típico de {DisplayText.Of(c)}", $"typical {DisplayText.Of(c)}"))) UseBuild(StatRules.Suggested(c, s.Level), Loc.T($"típico de {DisplayText.Of(c)}", $"typical {DisplayText.Of(c)}"), c);
             }
             GUILayout.EndHorizontal();
         }
         GUILayout.BeginHorizontal();
-        if (GUILayout.Button("Arena de hoy (nivel 1, todo 10)")) UseBuild(StatBlock.Reference(), "arena de hoy (todo 10)");
-        if (GUILayout.Button("Vaciar puntos")) { var b = new StatBlock(s.Level); UseBuild(b, "a mano"); }
+        if (GUILayout.Button(Loc.T("Arena de hoy (nivel 1, todo 10)", "Today's arena (level 1, all 10s)"))) UseBuild(StatBlock.Reference(), Loc.T("arena de hoy (todo 10)", "today's arena (all 10s)"));
+        if (GUILayout.Button(Loc.T("Vaciar puntos", "Reset points"))) { var b = new StatBlock(s.Level); UseBuild(b, Loc.T("a mano", "custom")); }
         GUILayout.EndHorizontal();
 
-        GUILayout.Label($"Puntos: {s.Spent} de {StatRules.PointsAt(s.Level)} · sin gastar {s.Unspent} · máximo por estadística {s.Cap}"
-            + (s.Legal ? "" : " · FUERA DE REGLAS"), small);
+        GUILayout.Label(Loc.T($"Puntos: {s.Spent} de {StatRules.PointsAt(s.Level)} · sin gastar {s.Unspent} · máximo por estadística {s.Cap}", $"Points: {s.Spent} of {StatRules.PointsAt(s.Level)} · unspent {s.Unspent} · cap per stat {s.Cap}")
+            + (s.Legal ? "" : Loc.T(" · FUERA DE REGLAS", " · ILLEGAL")), small);
         for (int i = 0; i < StatBlock.Count; i++)
         {
             var stat = (Stat)i;
             GUILayout.BeginHorizontal();
             GUILayout.Label($"{DisplayText.Of(stat)}", small, GUILayout.Width(110));
-            GUILayout.Label($"{s[stat]}" + (s[stat] > StatTuning.SoftCapFrom ? $" (vale {s.E(stat):0.#})" : ""), small, GUILayout.Width(90));
+            GUILayout.Label($"{s[stat]}" + (s[stat] > StatTuning.SoftCapFrom ? $" ({Loc.T("vale", "eff.")} {s.E(stat):0.#})" : ""), small, GUILayout.Width(90));
             GUI.enabled = s.CanRefund(stat);
-            if (GUILayout.Button("−", GUILayout.Width(30))) { var b = s.Copy(); b.Refund(stat); UseBuild(b, "a mano"); }
+            if (GUILayout.Button("−", GUILayout.Width(30))) { var b = s.Copy(); b.Refund(stat); UseBuild(b, Loc.T("a mano", "custom")); }
             GUI.enabled = s.CanSpend(stat);
-            if (GUILayout.Button("+", GUILayout.Width(30))) { var b = s.Copy(); b.Spend(stat); UseBuild(b, "a mano"); }
+            if (GUILayout.Button("+", GUILayout.Width(30))) { var b = s.Copy(); b.Spend(stat); UseBuild(b, Loc.T("a mano", "custom")); }
             GUI.enabled = true;
             GUILayout.EndHorizontal();
         }
@@ -125,18 +128,18 @@ public sealed partial class ArenaBootstrap
         // What the build gives with the weapons in hand.
         GUILayout.Label(FormatStatsSummary(s, l, Player.Sheet, Player.Passives, ArenaPlayer.Speed), small);
         var (gatherLv, gatherCur, gatherNeed) = GatheringRules.ProgressFromExperience(PlayerGatheringExperience);
-        string gatherProgress = gatherNeed > 0 ? $"{gatherCur}/{gatherNeed} exp" : "máximo";
-        GUILayout.Label($"Minero: nivel {gatherLv} ({gatherProgress} · minado {GatheringRules.MineSeconds(gatherLv):0.#} s)", small);
+        string gatherProgress = gatherNeed > 0 ? Loc.T($"{gatherCur}/{gatherNeed} exp", $"{gatherCur}/{gatherNeed} xp") : Loc.T("máximo", "max");
+        GUILayout.Label(Loc.T($"Minero: nivel {gatherLv} ({gatherProgress} · minado {GatheringRules.MineSeconds(gatherLv):0.#} s)", $"Miner: level {gatherLv} ({gatherProgress} · mining {GatheringRules.MineSeconds(gatherLv):0.#} s)"), small);
         // Trial button for Fortificación: the label shows its real effect on this armour (the "dummy" rule, section 4.6).
         float fortifyLeft = Player.Sheet.Remaining(HiddenStat.PhysicalDefence, StatSources.Fortify);
         float withoutFortify = Player.Sheet.Total(HiddenStat.PhysicalDefence) - (fortifyLeft > 0 ? FortifyTuning.Defence : 0);
-        string fortifyText = $"Fortificación +{FortifyTuning.Defence:0} de defensa ({FortifyTuning.Seconds:0} s): física "
-            + $"{DefenceRules.Reduction(withoutFortify) * 100f:0.#} % → {DefenceRules.Reduction(withoutFortify + FortifyTuning.Defence) * 100f:0.#} %"
-            + (fortifyLeft > 0 ? $" · activa {fortifyLeft:0.0} s" : "");
+        string fortifyText = Loc.T(
+            $"Fortificación +{FortifyTuning.Defence:0} de defensa ({FortifyTuning.Seconds:0} s): física {DefenceRules.Reduction(withoutFortify) * 100f:0.#} % → {DefenceRules.Reduction(withoutFortify + FortifyTuning.Defence) * 100f:0.#} %" + (fortifyLeft > 0 ? $" · activa {fortifyLeft:0.0} s" : ""),
+            $"Fortify +{FortifyTuning.Defence:0} defence ({FortifyTuning.Seconds:0} s): physical {DefenceRules.Reduction(withoutFortify) * 100f:0.#}% → {DefenceRules.Reduction(withoutFortify + FortifyTuning.Defence) * 100f:0.#}%" + (fortifyLeft > 0 ? $" · active {fortifyLeft:0.0} s" : ""));
         if (GUILayout.Button(fortifyText)) Player.Fortify();
         GUILayout.BeginHorizontal();
-        if (GUILayout.Button($"Poción de maná (+{PotionRules.ManaShare * 100f:0} %)")) Player.DrinkManaPotion();
-        if (GUILayout.Button($"Poción de vigor (+{PotionRules.VigorAmount:0})")) Player.DrinkVigorPotion();
+        if (GUILayout.Button(Loc.T($"Poción de maná (+{PotionRules.ManaShare * 100f:0} %)", $"Mana potion (+{PotionRules.ManaShare * 100f:0}%)"))) Player.DrinkManaPotion();
+        if (GUILayout.Button(Loc.T($"Poción de vigor (+{PotionRules.VigorAmount:0})", $"Stamina potion (+{PotionRules.VigorAmount:0})"))) Player.DrinkVigorPotion();
         GUILayout.EndHorizontal();
         GUILayout.EndArea();
         PassivePanel(h);
@@ -245,8 +248,8 @@ public sealed partial class ArenaBootstrap
     {
         StatSources.Haste => DisplayText.Of(Buff.Haste),
         StatSources.Flurry => DisplayText.Of(Buff.Flurry),
-        StatSources.Fortify => "Fortificación",
-        StatSources.ArmourSource => "Armadura",
+        StatSources.Fortify => Loc.T("Fortificación", "Fortify"),
+        StatSources.ArmourSource => Loc.T("Armadura", "Armour"),
         _ => source,
     };
 
@@ -259,25 +262,25 @@ public sealed partial class ArenaBootstrap
             float v = pb.Value(id);
             if (v > 0f) notes.Add(string.Format(format, $"{v * 100f:0.#}", DisplayText.Of(id)));
         }
-        AddPct(PassiveId.Adrenaline, "hasta +{0} % vel. con poca vida ({1})");
-        AddPct(PassiveId.FeralChain, $"+{{0}} % pesado seguido ×{PassiveTuning.FeralChainMaxStacks} ({{1}})");
-        AddPct(PassiveId.Advantage, "+{0} % daño espalda ({1})");
-        AddPct(PassiveId.VitalPoint, "+{0} % crítico sin ser blanco ({1})");
-        AddPct(PassiveId.Concentration, $"+{{0}} % daño tras {PassiveTuning.ConcentrationDelay:0} s sin golpe ({{1}})");
-        AddPct(PassiveId.RightDistance, $"+{{0}} % daño >{PassiveTuning.RightDistanceFrom:0} m ({{1}})");
-        AddPct(PassiveId.AlertFoot, "+{0} % flecha tras paso ({1})");
-        AddPct(PassiveId.SureStep, "+{0} % vel. al tensar ({1})");
-        AddPct(PassiveId.Momentum, "+{0} % correr hacia espalda ({1})");
-        AddPct(PassiveId.TannedHide, "−{0} % daño recibido al atacar ({1})");
-        AddPct(PassiveId.BackToBack, $"−{{0}} % daño recibido con aliado ≤{PassiveTuning.BackToBackRange:0} m ({{1}})");
-        AddPct(PassiveId.ShieldEdge, "+{0} % daño tras bloquear ({1})");
-        AddPct(PassiveId.ChargedFist, $"+{{0}} % hab. con ≥{PassiveTuning.ChargedFistKiThreshold:0} ki ({{1}})");
-        AddPct(PassiveId.ColdAsh, "+{0} % daño vs Maldición/Veneno ({1})");
-        AddPct(PassiveId.SternLight, "+{0} % daño de luz ({1})");
-        AddPct(PassiveId.Opportunist, "+{0} % daño a derribados/aturdidos ({1})");
-        AddPct(PassiveId.FirstStrike, "+{0} % primer golpe ({1})");
-        AddPct(PassiveId.Breather, $"+{{0}} % regen. resistencia tras {PassiveTuning.BreatherDelay:0} s ({{1}})");
-        AddPct(PassiveId.Triage, $"+{{0}} % curación <{PassiveTuning.TriageThreshold * 100f:0} % vida ({{1}})");
+        AddPct(PassiveId.Adrenaline, Loc.T("hasta +{0} % vel. con poca vida ({1})", "up to +{0}% spd at low HP ({1})"));
+        AddPct(PassiveId.FeralChain, Loc.T($"+{{0}} % pesado seguido ×{PassiveTuning.FeralChainMaxStacks} ({{1}})", $"+{{0}}% chained heavy ×{PassiveTuning.FeralChainMaxStacks} ({{1}})"));
+        AddPct(PassiveId.Advantage, Loc.T("+{0} % daño espalda ({1})", "+{0}% backstab dmg ({1})"));
+        AddPct(PassiveId.VitalPoint, Loc.T("+{0} % crítico sin ser blanco ({1})", "+{0}% crit when untargeted ({1})"));
+        AddPct(PassiveId.Concentration, Loc.T($"+{{0}} % daño tras {PassiveTuning.ConcentrationDelay:0} s sin golpe ({{1}})", $"+{{0}}% dmg after {PassiveTuning.ConcentrationDelay:0}s unhit ({{1}})"));
+        AddPct(PassiveId.RightDistance, Loc.T($"+{{0}} % daño >{PassiveTuning.RightDistanceFrom:0} m ({{1}})", $"+{{0}}% dmg >{PassiveTuning.RightDistanceFrom:0}m ({{1}})"));
+        AddPct(PassiveId.AlertFoot, Loc.T("+{0} % flecha tras paso ({1})", "+{0}% arrow dmg after step ({1})"));
+        AddPct(PassiveId.SureStep, Loc.T("+{0} % vel. al tensar ({1})", "+{0}% draw move speed ({1})"));
+        AddPct(PassiveId.Momentum, Loc.T("+{0} % correr hacia espalda ({1})", "+{0}% sprint backstab ({1})"));
+        AddPct(PassiveId.TannedHide, Loc.T("−{0} % daño recibido al atacar ({1})", "−{0}% dmg taken while attacking ({1})"));
+        AddPct(PassiveId.BackToBack, Loc.T($"−{{0}} % daño recibido con aliado ≤{PassiveTuning.BackToBackRange:0} m ({{1}})", $"−{{0}}% dmg taken near ally ≤{PassiveTuning.BackToBackRange:0}m ({{1}})"));
+        AddPct(PassiveId.ShieldEdge, Loc.T("+{0} % daño tras bloquear ({1})", "+{0}% dmg after blocking ({1})"));
+        AddPct(PassiveId.ChargedFist, Loc.T($"+{{0}} % hab. con ≥{PassiveTuning.ChargedFistKiThreshold:0} ki ({{1}})", $"+{{0}}% skill dmg at ≥{PassiveTuning.ChargedFistKiThreshold:0} ki ({{1}})"));
+        AddPct(PassiveId.ColdAsh, Loc.T("+{0} % daño vs Maldición/Veneno ({1})", "+{0}% dmg vs Curse/Poison ({1})"));
+        AddPct(PassiveId.SternLight, Loc.T("+{0} % daño de luz ({1})", "+{0}% light dmg ({1})"));
+        AddPct(PassiveId.Opportunist, Loc.T("+{0} % daño a derribados/aturdidos ({1})", "+{0}% dmg vs downed/staggered ({1})"));
+        AddPct(PassiveId.FirstStrike, Loc.T("+{0} % primer golpe ({1})", "+{0}% first strike ({1})"));
+        AddPct(PassiveId.Breather, Loc.T($"+{{0}} % regen. resistencia tras {PassiveTuning.BreatherDelay:0} s ({{1}})", $"+{{0}}% stamina regen after {PassiveTuning.BreatherDelay:0}s ({{1}})"));
+        AddPct(PassiveId.Triage, Loc.T($"+{{0}} % curación <{PassiveTuning.TriageThreshold * 100f:0} % vida ({{1}})", $"+{{0}}% healing <{PassiveTuning.TriageThreshold * 100f:0}% HP ({{1}})"));
         return string.Join(" · ", notes);
     }
 
@@ -301,7 +304,7 @@ public sealed partial class ArenaBootstrap
     {
         var pb = Player.Passives.Build;
         GUILayout.BeginArea(new Rect(30 + PanelWidth, 40, PassivePanelWidth, h - 170), GUI.skin.box);
-        GUILayout.Label($"PASIVAS · puntos sin gastar {pb.Left} de {pb.Points}", small);
+        GUILayout.Label(Loc.T($"PASIVAS · puntos sin gastar {pb.Left} de {pb.Points}", $"PASSIVES · unspent points {pb.Left} of {pb.Points}"), small);
         foreach (var d in PassiveCatalog.All)
         {
             if (!pb.Usable(d.Id)) continue;

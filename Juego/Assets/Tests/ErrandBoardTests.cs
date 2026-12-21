@@ -382,7 +382,7 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void SaveRoundTripPreservesBoardReservedAndAwayErrandsAndZonesAndLoadsV53WithoutErrands()
         {
-            Assert.AreEqual(80, SaveFormat.Version); // 80: decorative pieces taken down are kept to place again
+            Assert.AreEqual(81, SaveFormat.Version); // 81: torches carry remaining burn seconds (Fuel)
 
             var lib = RealLibrary();
             var g = new Guild { Day = 2, DayTime = Guild.HourSeconds * 3, Errands = lib };

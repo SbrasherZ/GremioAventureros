@@ -49,7 +49,7 @@ public partial class AdventurerFigure
     }
 
     const float ElbowDownBias = 0.02f; // m: a straight arm bends its elbow down rather than anywhere
-    const float MaxWristBend = 32f;    // degrees: keeps the hand bone naturally aligned with the forearm when gripping
+    const float ForearmTwistShare = 0.65f; // share of pronation/supination carried by radius/ulna twist along the forearm
 
     // Tick poses the arm on the figure's own proportions; the VRoid arm is shorter and its shoulder sits elsewhere, so the real
     // fist missed the point by centimetres. This puts the real arm bones on it: call after Tick and after the figure last moved.
@@ -75,7 +75,7 @@ public partial class AdventurerFigure
             // Keep the elbow naturally down, slightly outward and back (matching TakeShaft) so the forearm rises diagonally
             // from the lower corner instead of entering horizontally from the side edge of the screen.
             Vector3 outward = (i == 0 ? 1f : -1f) * model.right;
-            pole = outward * 0.45f + Vector3.down * 0.85f - model.forward * 0.30f;
+            pole = outward * 0.62f + Vector3.down * 0.72f - model.forward * 0.24f;
             if (Mathf.Abs(Vector3.Dot(pole.normalized, reachDir)) > 0.92f)
                 pole = outward * 0.65f - model.forward * 0.75f - model.up * 0.25f;
         }
@@ -88,8 +88,8 @@ public partial class AdventurerFigure
         upper.rotation = Quaternion.Slerp(upper.rotation, upperSwing * upper.rotation, weight);
         lower.rotation = Quaternion.Slerp(lower.rotation, Quaternion.FromToRotation(hand.position - lower.position, end - lower.position) * lower.rotation, weight);
 
-        // Convert the VRoid forearm bone rotation back into proxy space before applying the hand's restRel,
-        // otherwise restRel gets applied twice and bends the wrist ~70-90° sideways.
+        // Share axial pronation/supination along the forearm bone so the wrist mesh doesn't pinch, while keeping hand.rotation
+        // strictly coaxial with hands[i]/turn so the weapon handle always passes straight through the curled fingers' tunnel.
         Quaternion lowerToHandRest = Quaternion.Inverse(restRel[LowerArmOf[i]]) * restRel[HandBoneNames[i]];
         Quaternion targetHandWorld = turn * restRel[HandBoneNames[i]];
         Quaternion straightHandWorld = lower.rotation * lowerToHandRest;
@@ -104,16 +104,11 @@ public partial class AdventurerFigure
             if (tMag > 1e-5f)
             {
                 twist = new Quaternion(twist.x / tMag, twist.y / tMag, twist.z / tMag, twist.w / tMag);
-                Quaternion halfTwist = Quaternion.Slerp(Quaternion.identity, twist, 0.5f);
-                lower.rotation = Quaternion.Slerp(lower.rotation, halfTwist * lower.rotation, weight);
-                straightHandWorld = lower.rotation * lowerToHandRest;
+                Quaternion sharedTwist = Quaternion.Slerp(Quaternion.identity, twist, ForearmTwistShare);
+                lower.rotation = Quaternion.Slerp(lower.rotation, sharedTwist * lower.rotation, weight);
             }
         }
 
-        // Clamp extreme wrist bending so the hand stays visually continuous with the forearm during swings and guards.
-        float wristBend = Quaternion.Angle(straightHandWorld, targetHandWorld);
-        if (wristBend > MaxWristBend)
-            targetHandWorld = Quaternion.Slerp(straightHandWorld, targetHandWorld, MaxWristBend / wristBend);
         hand.rotation = Quaternion.Slerp(hand.rotation, targetHandWorld, weight);
         hands[i].rotation = Quaternion.Slerp(hands[i].rotation, turn, weight);
         hands[i].position = hand.position + turn * Vector3.down * PalmOffset;
@@ -144,6 +139,23 @@ public partial class AdventurerFigure
     }
 
     const int ShieldArmPasses = 4;
+    // Estimates the real TwoBoneIk forearm direction (elbow -> wrist) at the current body position so FirstPersonBody can roll
+    // the fist about a round handle into the true forearm-grip plane with zero sideways wrist kink.
+    public Vector3 SolveForearmDirection(int i, Vector3 wristTarget)
+    {
+        Transform upper = upperArmBones[i], lower = lowerArmBones[i], hand = handBones[i];
+        if (!upper || !lower || !hand) return Vector3.forward;
+        float upperLen = Vector3.Distance(upper.position, lower.position);
+        float lowerLen = Vector3.Distance(lower.position, hand.position);
+        var reachDir = (wristTarget - upper.position).normalized;
+        Vector3 outward = (i == 0 ? 1f : -1f) * model.right;
+        Vector3 pole = outward * 0.62f + Vector3.down * 0.72f - model.forward * 0.24f;
+        if (Mathf.Abs(Vector3.Dot(pole.normalized, reachDir)) > 0.92f)
+            pole = outward * 0.65f - model.forward * 0.75f - model.up * 0.25f;
+        var (elbow, end) = TwoBoneIk.Solve(upper.position, wristTarget, pole, upperLen, lowerLen);
+        var dir = end - elbow;
+        return dir.sqrMagnitude > 1e-6f ? dir.normalized : reachDir;
+    }
     public bool ArmStrapped(int i) => armStrapped[i];
 
     // The middle of the closed fist (where the grip goes): in the world, and from the hand's own point in the hand's axes (metres).

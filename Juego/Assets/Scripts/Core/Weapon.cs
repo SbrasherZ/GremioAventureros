@@ -267,7 +267,7 @@ namespace AdventurersGuild.Core
             _ => HighRankRarityChances,
         };
 
-        // Rolls a weapon rarity from the mission rank's cumulative table out of RarityRollScale.
+        // Rolls a weapon rarity from the mission rank's cumulative table out of RarityRollScale (capped to AlphaMaxRarity).
         public static Rarity RollRarity(Rank missionRank, Random rng)
         {
             var chances = RarityChancesFor(missionRank);
@@ -276,7 +276,7 @@ namespace AdventurersGuild.Core
             for (int i = 0; i < chances.Count; i++)
             {
                 cumulative += chances[i];
-                if (roll < cumulative) return (Rarity)i;
+                if (roll < cumulative) return ArmouryTuning.ClampAlphaRarity((Rarity)i);
             }
             return Rarity.Common;
         }

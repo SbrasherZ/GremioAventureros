@@ -468,14 +468,15 @@ public partial class GuildBootstrap
                     "Conecta tu canal en Pausa → Opciones → Twitch o Kick. Ellos entran escribiendo !unirse y una clase, por ejemplo «!unirse guerrero».",
                     "Aprieta F4 para mostrarles los comandos. Lo que el gremio les responde sale en el panel de abajo a la izquierda.",
                     "¿Pocos viewers? Ven al círculo de invocación y aprieta E para traer un reencarnado. Las mesas y el rango del gremio dan más lugar.",
-                    "Para las mazmorras arman grupo frente al mostrador y esperan tu permiso: acércate al mostrador y aprieta E para aprobar o rechazar. ¡Éxitos con tu gremio, Jefe!",
+                    "Para las mazmorras arman grupo frente al mostrador y esperan tu permiso (E). Si tú quieres salir a combatir o talar (los árboles del pueblo no se talan), elige encargo o mazmorra en el tablón o con O y cruza el portón con el hacha del Mostrador de Tienda en tu mochila. ¡Éxitos, Jefe!",
                 };
 
             case TutorialStep.NpcTutorial:
                 return new[]
                 {
                     "¡Escucha! El círculo se activó y ya están llegando los primeros aventureros. Cada uno verificará su clase en el cristal y después pasará por el tablón de contratos.",
-                    "Los encargos simples los toman solos, pero para las mazmorras arman grupo frente al mostrador y esperan tu permiso: acércate al mostrador y aprieta E para aprobar o rechazar. ¡Éxitos con tu gremio, Jefe!",
+                    "Los encargos simples los toman solos, pero para las mazmorras arman grupo frente al mostrador y esperan tu permiso: acércate al mostrador y aprieta E para aprobar o rechazar.",
+                    "Si quieres salir en persona a combatir, minar o talar (los árboles del pueblo no se talan), elige una mazmorra o encargo en el tablón o con la tecla O y cruza el portón; el hacha y otros utensilios se compran en el Mostrador de Tienda y basta llevarlos en la mochila. ¡Éxitos con tu gremio, Jefe!",
                 };
 
             default:
@@ -614,7 +615,7 @@ public partial class GuildBootstrap
         float bodyTop = box.y + pad + headerH + Mathf.Round(8f * s);
         float footerY = box.yMax - pad - btnH;
         float bodyH = Mathf.Max(40f, footerY - bodyTop - Mathf.Round(6f * s));
-        GUI.Label(new Rect(textX, bodyTop, textW, bodyH), bodyText, tutorialBodyStyle);
+        CoinIcons.Label(new Rect(textX, bodyTop, textW, bodyH), bodyText, tutorialBodyStyle);
 
         string keyHint = lines.Length > 1
             ? $"({clampedIndex + 1}/{lines.Length}) · Espacio o Enter para continuar"
@@ -724,7 +725,7 @@ public partial class GuildBootstrap
         string msg = guild != null && !guild.Tutorial.GoldGranted
             ? $"¿Seguro que quieres saltar el tutorial? Vas a recibir las 5 de plata iniciales ({Currency.Format(Guild.StartingCopper)}) y los aventureros empezarán a llegar al gremio."
             : "¿Seguro que quieres saltar el resto del tutorial? Los aventureros empezarán a llegar al gremio de inmediato.";
-        GUI.Label(new Rect(inner.x, inner.y + 38f * s, inner.width, inner.height - btnH - 46f * s), msg, tutorialBodyStyle);
+        CoinIcons.Label(new Rect(inner.x, inner.y + 38f * s, inner.width, inner.height - btnH - 46f * s), msg, tutorialBodyStyle);
 
         float gap = Mathf.Round(10f * s);
         float btnW = (inner.width - gap) * 0.5f;

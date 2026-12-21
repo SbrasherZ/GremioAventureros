@@ -32,6 +32,15 @@ public static class GearText
         { "Zapatillas", "Botas de cuero", "Botas de malla", "Escarpes" },          // Feet
     };
 
+    static readonly string[,] ArmourBaseNamesEn =
+    {
+        { "Mage Hat", "Leather Hood", "Mail Coif", "Helm" },                           // Head
+        { "Tunic", "Leather Jerkin", "Chainmail Hauberk", "Chestplate" },              // Chest
+        { "Cloth Gloves", "Leather Gloves", "Mail Mitts", "Gauntlets" },               // Hands
+        { "Cloth Trousers", "Leather Breeches", "Mail Chausses", "Plate Cuisses" },    // Legs
+        { "Cloth Slippers", "Leather Boots", "Mail Boots", "Sabatons" },               // Feet
+    };
+
     // Gender and number of the names above, by the same indices: m, f, and in capitals when plural.
     static readonly string[] ArmourNameForms = { "mmmm", "fmfm", "MMMF", "mFFF", "FFFM" };
 
@@ -44,37 +53,59 @@ public static class GearText
     public static string ArmourPhrase(GearItem piece)
     {
         string name = Name(piece), rarity = $"({DisplayText.Of(piece.Rarity)})";
+        if (Loc.IsEnglish)
+        {
+            string lower = $"{char.ToLowerInvariant(name[0])}{name.Substring(1)}";
+            bool plural = Form(piece) is 'M' or 'F' && !piece.IsDress;
+            string prefix = plural ? "" : (StartsWithVowel(lower) ? "an " : "a ");
+            return prefix + lower + (name.EndsWith(rarity) ? "" : " " + rarity);
+        }
         string article = Form(piece) switch { 'f' => "una", 'M' => "unos", 'F' => "unas", _ => "un" };
         return $"{article} {char.ToLower(name[0])}{name.Substring(1)}" + (name.EndsWith(rarity) ? "" : " " + rarity);
     }
 
+    static bool StartsWithVowel(string s) => !string.IsNullOrEmpty(s) && "aeiouAEIOU".IndexOf(s[0]) >= 0;
+
     // What an adventurer did with what it came back with, without its name: "encontró un peto de hierro (Común) y se lo puso".
     public static string FoundPhrase(Adventurer a, GearItem piece)
     {
+        if (Loc.IsEnglish)
+            return $"found {ArmourPhrase(piece)} and " + (a.Armour[(int)piece.Slot] == piece ? "equipped it" : "stashed it to sell");
         string it = ArmourPronoun(piece);
         return $"encontró {ArmourPhrase(piece)} y " + (a.Armour[(int)piece.Slot] == piece ? $"se {it} puso" : $"{it} dejó para vender");
     }
 
     public static string FoundPhrase(Adventurer a, Weapon w)
     {
+        if (Loc.IsEnglish)
+        {
+            string wName = DisplayText.WeaponName(w);
+            bool held = a.MainHand == w || a.OffHand == w;
+            return $"found {wName} ({DisplayText.Of(w.Rarity)}) and " + (held ? "equipped it" : "stashed it to sell");
+        }
         string it = Pronoun(DisplayText.WeaponForm(w));
         return $"encontró {DisplayText.WeaponName(w)} ({DisplayText.Of(w.Rarity)}) y {it} " + (a.MainHand == w || a.OffHand == w ? "equipó" : "dejó para vender");
     }
 
     static readonly string[] WeightNames = { "Ligera", "Ligera", "Media", "Pesada" };
+    static readonly string[] WeightNamesEn = { "Light", "Light", "Medium", "Heavy" };
     static readonly string[] SlotNames = { "Cabeza", "Torso", "Manos", "Piernas", "Pies", "Medias", "Guantes" };
+    static readonly string[] SlotNamesEn = { "Head", "Chest", "Hands", "Legs", "Feet", "Stockings", "Gloves" };
     static readonly string[] HandednessNames = { "Una mano", "Dos manos", "Mano secundaria" };
+    static readonly string[] HandednessNamesEn = { "One-handed", "Two-handed", "Off-hand" };
 
     public static string WeightName(Armour w)
     {
         int i = (int)w;
-        return i >= 0 && i < WeightNames.Length ? WeightNames[i] : "";
+        var arr = Loc.IsEnglish ? WeightNamesEn : WeightNames;
+        return i >= 0 && i < arr.Length ? arr[i] : "";
     }
 
     public static string SlotName(GearSlot s)
     {
         int i = (int)s;
-        return i >= 0 && i < SlotNames.Length ? SlotNames[i] : "";
+        var arr = Loc.IsEnglish ? SlotNamesEn : SlotNames;
+        return i >= 0 && i < arr.Length ? arr[i] : "";
     }
 
     public static string Name(GearItem item) => Name(item, null);
@@ -90,6 +121,13 @@ public static class GearText
             {
                 int slot = Mathf.Clamp((int)item.Slot, 0, ArmourBaseNames.GetLength(0) - 1);
                 int weight = Mathf.Clamp((int)item.Weight, 0, ArmourBaseNames.GetLength(1) - 1);
+                if (Loc.IsEnglish)
+                {
+                    string baseNameEn = item.IsDress ? "Robed Dress" : ArmourBaseNamesEn[slot, weight];
+                    if (item.Weight >= Armour.Mail)
+                        return $"{DisplayText.MetalOf(item.Rarity)} {baseNameEn}";
+                    return $"{baseNameEn} ({DisplayText.Of(item.Rarity)})";
+                }
                 string baseName = item.IsDress ? DressName : ArmourBaseNames[slot, weight];
                 if (item.Weight >= Armour.Mail)
                     return $"{baseName} de {DisplayText.MetalOf(item.Rarity).ToLowerInvariant()}";
@@ -156,9 +194,11 @@ public static class GearText
                 if (item.Weapon == null) return "";
                 return $"{DisplayText.Of(item.Weapon.Family)} · {HandednessName(item.Weapon.Hands)}";
             case GearKind.Armour:
-                return $"Armadura {WeightName(item.Weight)} · {SlotName(item.Slot)}" + (item.IsDress ? $" y {SlotName(GearSlot.Legs).ToLowerInvariant()}" : "");
+                return Loc.IsEnglish
+                    ? $"{WeightName(item.Weight)} Armour · {SlotName(item.Slot)}" + (item.IsDress ? " & Legs" : "")
+                    : $"Armadura {WeightName(item.Weight)} · {SlotName(item.Slot)}" + (item.IsDress ? $" y {SlotName(GearSlot.Legs).ToLowerInvariant()}" : "");
             case GearKind.Garment:
-                return $"Ropa civil · {SlotName(item.Slot)}";
+                return Loc.IsEnglish ? $"Civilian · {SlotName(item.Slot)}" : $"Ropa civil · {SlotName(item.Slot)}";
             case GearKind.Resource:
                 return ResourceText.RarityLine(item);
             default:
@@ -172,9 +212,11 @@ public static class GearText
         switch (item.Kind)
         {
             case GearKind.Weapon:
-                return item.Weapon != null ? $"Daño {item.Weapon.Damage}" : "";
+                return item.Weapon != null ? $"{Loc.T("Daño", "Damage")} {item.Weapon.Damage}" : "";
             case GearKind.Armour:
-                return $"Defensa física {item.PhysicalDefence:0.0}  ·  Defensa mágica {item.MagicalDefence:0.0}  ·  Peso {item.Kg:0.0} kg";
+                return Loc.IsEnglish
+                    ? $"Phys. Defence {item.PhysicalDefence:0.0}  ·  Mag. Defence {item.MagicalDefence:0.0}  ·  Weight {item.Kg:0.0} kg"
+                    : $"Defensa física {item.PhysicalDefence:0.0}  ·  Defensa mágica {item.MagicalDefence:0.0}  ·  Peso {item.Kg:0.0} kg";
             default:
                 return "";
         }
@@ -194,16 +236,20 @@ public static class GearText
                 break;
             }
             case GearKind.Garment:
-                yield return "Sin bonificaciones";
+                yield return Loc.T("Sin bonificaciones", "No stat bonuses");
                 break;
         }
     }
 
     // Armour somebody made: who. Empty when it was found or comes from the Crown.
-    public static string MakerLine(GearItem item) =>
-        string.IsNullOrEmpty(item?.Maker) ? "" : SpanishText.Polish($"La hizo {item.Maker}");
+    public static string MakerLine(GearItem item)
+    {
+        if (string.IsNullOrEmpty(item?.Maker)) return "";
+        return Loc.IsEnglish ? $"Crafted by {item.Maker}" : SpanishText.Polish($"La hizo {item.Maker}");
+    }
 
     public const string HiddenMagicText = "Efectos mágicos sin identificar (hace falta tasarla)";
+    public static string HiddenMagicLabel => Loc.T(HiddenMagicText, "Unidentified magic (needs appraisal)");
 
     public static List<(string text, PassiveTier tier)> WeaponMagicLines(Weapon w)
     {
@@ -211,7 +257,7 @@ public static class GearText
         if (w == null) return lines;
         if (Weapon.HasHiddenMagic(w))
         {
-            lines.Add((HiddenMagicText, PassiveTier.Low));
+            lines.Add((HiddenMagicLabel, PassiveTier.Low));
             return lines;
         }
         int scale = (int)w.Rarity + 1;
@@ -225,9 +271,9 @@ public static class GearText
             lines.Add(($"+{value} % {DisplayText.Effect(type)}", tier));
         }
         if (w.Passive is int passive && passive >= 0 && passive < WeaponGenerator.PassiveCount)
-            lines.Add(($"Pasiva: {DisplayText.Passive(passive)}", PassiveTier.Great));
+            lines.Add(($"{Loc.T("Pasiva", "Passive")}: {DisplayText.Passive(passive)}", PassiveTier.Great));
         if (w.Active is int active && active >= 0 && active < WeaponGenerator.ActiveCount)
-            lines.Add(($"Activa: {DisplayText.Active(active)}", PassiveTier.Great));
+            lines.Add(($"{Loc.T("Activa", "Active")}: {DisplayText.Active(active)}", PassiveTier.Great));
         return lines;
     }
 
@@ -255,6 +301,7 @@ public static class GearText
     static string HandednessName(Handedness h)
     {
         int i = (int)h;
-        return i >= 0 && i < HandednessNames.Length ? HandednessNames[i] : "";
+        var arr = Loc.IsEnglish ? HandednessNamesEn : HandednessNames;
+        return i >= 0 && i < arr.Length ? arr[i] : "";
     }
 }

@@ -28,7 +28,7 @@ public partial class GuildBootstrap
     Vector2 outingScroll;
 
     string returnTitle;
-    string returnHaulHeading = "Botín traído";
+    string returnHaulHeading = "";
     readonly List<string> returnGoalLines = new List<string>();
     readonly List<string> returnCompanionLines = new List<string>();
     readonly List<string> returnHaulLines = new List<string>();
@@ -39,32 +39,33 @@ public partial class GuildBootstrap
     public bool IsPreparedForOuting(Adventurer a) =>
         a != null && PreparedOuting?.Party != null && Array.IndexOf(PreparedOuting.Party, a) >= 0;
 
-    public void PrepareOutingForTest(Mission mission, AdventurerNpc first, AdventurerNpc second = null)
+    public void PrepareOutingForTest(Mission mission, AdventurerNpc first = null, AdventurerNpc second = null, AdventurerNpc third = null)
     {
         outingMission = mission;
         outingPicked.Clear();
         if (first) outingPicked.Add(first);
         if (second) outingPicked.Add(second);
+        if (third) outingPicked.Add(third);
         ConfirmOuting();
     }
 
-    // An errand can be done alone; a dungeon takes its full party.
+    // An errand or Boss dungeon can be entered solo or with up to OutingTuning.PartySize companions (respecting MinParty).
     static bool HasValidOutingPartyCount(Mission m, int companionCount) =>
-        m != null && companionCount >= (ErrandBoardTuning.IsPlayableErrand(m) ? 0 : OutingTuning.PartySize)
+        m != null && companionCount >= Math.Max(0, m.MinParty - 1)
         && companionCount <= OutingTuning.PartySize;
 
     static string FormatPartyNames(Adventurer[] members)
     {
-        if (members == null || members.Length == 0) return "solo";
+        if (members == null || members.Length == 0) return Loc.T("solo", "solo");
         if (members.Length == 1) return members[0]?.ShownName ?? "";
-        if (members.Length == 2) return $"{members[0]?.ShownName} y {members[1]?.ShownName}";
+        if (members.Length == 2) return $"{members[0]?.ShownName}{Loc.T(" y ", " and ")}{members[1]?.ShownName}";
         return string.Join(", ", members.Select(a => a?.ShownName ?? ""));
     }
 
     static string OutingErrandRowText(Mission m)
     {
         string dist = m.Errand != null ? $" · {DisplayText.Of(m.Errand.Distance)}" : "";
-        string night = m.Night ? " · Noche" : "";
+        string night = m.Night ? Loc.T(" · Noche", " · Night") : "";
         return $"[{m.Rank}] {m.Name} · {Currency.Format(m.Reward)}{dist}{night}";
     }
 
@@ -92,6 +93,13 @@ public partial class GuildBootstrap
 
     bool OutingPanelOpen(Keyboard keyboard)
     {
+        if (keyboard.oKey.wasPressedThisFrame && AdventurerMode && !OtherGuildMenuOpen && !showFaceGestures)
+        {
+            ShowFloatingNote(Loc.T(
+                "Como aventurero, toma una mazmorra o encargo directamente en el tablón de contratos del salón",
+                "As an adventurer, take a dungeon or errand directly from the hall's contract board"));
+            return true;
+        }
         // Not over another menu (the log aside, which it replaces): closing it would lock the cursor inside that one.
         if (keyboard.oKey.wasPressedThisFrame && BossRole && (showOuting || showLog || (!OtherGuildMenuOpen && !showFaceGestures)))
         {
@@ -152,6 +160,35 @@ public partial class GuildBootstrap
         return list;
     }
 
+    List<(Mission mission, string reason)> UnavailableOutingDungeons(IReadOnlyCollection<Mission> available)
+    {
+        var result = new List<(Mission, string)>();
+        int nightHour = Guild.PhaseHours[(int)DayPhase.Night];
+        foreach (var m in guild.Board)
+        {
+            if (m == null || !m.IsDungeon || m.IsAscension || available.Contains(m)) continue;
+            if (m.Night && !guild.IsNight)
+                result.Add((m, Loc.IsEnglish ? $"opens at {nightHour:00}:00" : $"abre a las {nightHour:00}:00"));
+            else if (guild.Reserved.Contains(m))
+                result.Add((m, Loc.T("pedida en el mostrador", "requested at counter")));
+        }
+        foreach (var m in guild.Reserved)
+        {
+            if (m == null || !m.IsDungeon || m.IsAscension || available.Contains(m)) continue;
+            if (PreparedOuting?.Mission == m || result.Exists(x => x.Item1 == m)) continue;
+            bool atCounter = counterRequests.Exists(r => IsMissionRequest(r) && r.Mission == m);
+            bool forming = party.Count > 0 && partyMission == m;
+            if (atCounter || forming)
+            {
+                string why = atCounter
+                    ? Loc.T("pedida en el mostrador · recházala allí para liberarla", "requested at counter · decline there to free it")
+                    : Loc.T("un grupo está reclutando para ella en el salón", "a party is recruiting for it in the hall");
+                result.Add((m, why));
+            }
+        }
+        return result;
+    }
+
     List<Mission> AvailableOutingErrands()
     {
         var list = guild.Board.FindAll(m => ErrandBoardTuning.IsPlayableErrand(m) && guild.Available(m));
@@ -176,11 +213,11 @@ public partial class GuildBootstrap
 
     static string OutingBlockText(OutingBlock block) => block switch
     {
-        OutingBlock.Viewer => "es de un espectador",
-        OutingBlock.UnskilledClass => "clase sin habilidades todavía",
-        OutingBlock.Rank => "rango insuficiente",
-        OutingBlock.NoClass => "sin clase todavía",
-        OutingBlock.Injured => "con heridas graves",
+        OutingBlock.Viewer => Loc.T("es de un espectador", "belongs to a viewer"),
+        OutingBlock.UnskilledClass => Loc.T("clase sin habilidades todavía", "class has no skills yet"),
+        OutingBlock.Rank => Loc.T("rango insuficiente", "rank too low"),
+        OutingBlock.NoClass => Loc.T("sin clase todavía", "no class verified yet"),
+        OutingBlock.Injured => Loc.T("con heridas graves", "badly injured"),
         _ => "",
     };
 
@@ -256,14 +293,19 @@ public partial class GuildBootstrap
         float panelW = Mathf.Min(460f * UiTheme.Scale, Screen.width * 0.42f);
         float textW = panelW - UiTheme.Window.padding.horizontal;
         Color prevColor = GUI.contentColor;
-        GUILayout.Label("[ Salir en persona ]", UiTheme.WindowTitle, GUILayout.Width(textW));
+        GUILayout.Label(Loc.T("[ Salir en persona ]", "[ Head Out ]"), UiTheme.WindowTitle, GUILayout.Width(textW));
         if (PreparedOuting != null)
         {
             GUI.contentColor = UiTheme.AccentColor;
-            GUILayout.Label($"Grupo actual en escolta: {FormatPartyNames(PreparedOuting.Party)} → {PreparedOuting.Mission.Name}", UiTheme.WindowText, GUILayout.Width(textW - 20f));
+            GUILayout.Label(
+                Loc.IsEnglish
+                    ? $"Ready to depart: {FormatPartyNames(PreparedOuting.Party)} → {PreparedOuting.Mission.Name}"
+                    : $"Grupo actual en escolta: {FormatPartyNames(PreparedOuting.Party)} → {PreparedOuting.Mission.Name}",
+                UiTheme.WindowText, GUILayout.Width(textW - 20f));
             GUI.contentColor = prevColor;
         }
         var dungeons = AvailableOutingDungeons();
+        var blockedDungeons = UnavailableOutingDungeons(dungeons);
         var errands = AvailableOutingErrands();
         var missions = new List<Mission>(dungeons.Count + errands.Count);
         missions.AddRange(dungeons);
@@ -288,35 +330,50 @@ public partial class GuildBootstrap
         if (Event.current.type == EventType.Repaint) pendingHoverOutingErrand = null;
 
         outingScroll = GUILayout.BeginScrollView(outingScroll);
-        if (missions.Count == 0)
+        GUILayout.Label(Loc.T("Contratos de mazmorra:", "Dungeon contracts:"), UiTheme.WindowText, GUILayout.Width(textW - 20f));
+        if (dungeons.Count == 0 && blockedDungeons.Count == 0)
         {
-            GUILayout.Label("No hay mazmorras ni encargos disponibles ahora en el tablón.", UiTheme.WindowText, GUILayout.Width(textW - 20f));
+            UiTheme.Note(Loc.T(
+                "No quedan mazmorras libres en esta franja (llegan más contratos en la siguiente tanda del día).",
+                "No free dungeons in this time slot (new contracts arrive in the next wave today)."),
+                UiTheme.WindowText);
         }
         else
         {
-            if (dungeons.Count > 0)
+            for (int i = 0; i < dungeons.Count; i++)
             {
-                GUILayout.Label("Contratos de mazmorra:", UiTheme.WindowText, GUILayout.Width(textW - 20f));
-                for (int i = 0; i < dungeons.Count; i++)
+                var m = dungeons[i];
+                bool selected = m == outingMission;
+                bool focused = outingCursor == i;
+                GUI.contentColor = (selected || focused) ? UiTheme.AccentColor : prevColor;
+                string mark = (focused ? "> " : "  ") + (selected ? "● " : "○ ");
+                if (CoinIcons.LayoutButton($"{mark}[{m.Rank}] {m.Name} · {Currency.Format(m.Reward)}", UiTheme.Button, GUILayout.Width(textW - 16f)))
                 {
-                    var m = dungeons[i];
-                    bool selected = m == outingMission;
-                    bool focused = outingCursor == i;
-                    GUI.contentColor = (selected || focused) ? UiTheme.AccentColor : prevColor;
-                    string mark = (focused ? "> " : "  ") + (selected ? "● " : "○ ");
-                    if (GUILayout.Button($"{mark}[{m.Rank}] {m.Name} · {Currency.Format(m.Reward)}", UiTheme.Button, GUILayout.Width(textW - 16f)))
-                    {
-                        outingCursor = i;
-                        SelectOutingMission(m);
-                    }
-                    GUI.contentColor = prevColor;
+                    outingCursor = i;
+                    SelectOutingMission(m);
                 }
+                GUI.contentColor = prevColor;
             }
+            for (int k = 0; k < blockedDungeons.Count; k++)
+            {
+                var (bm, why) = blockedDungeons[k];
+                GUI.enabled = false;
+                CoinIcons.LayoutButton($"    [{bm.Rank}] {bm.Name} · {Currency.Format(bm.Reward)} ({why})", UiTheme.ButtonOff, GUILayout.Width(textW - 16f));
+                GUI.enabled = true;
+            }
+        }
 
+        if (missions.Count == 0)
+        {
+            GUILayout.Space(6);
+            GUILayout.Label(Loc.T("No hay mazmorras ni encargos disponibles ahora en el tablón.", "No dungeons or errands currently available on the board."), UiTheme.WindowText, GUILayout.Width(textW - 20f));
+        }
+        else
+        {
             if (errands.Count > 0)
             {
-                if (dungeons.Count > 0) GUILayout.Space(6);
-                GUILayout.Label("Encargos:", UiTheme.WindowText, GUILayout.Width(textW - 20f));
+                GUILayout.Space(6);
+                GUILayout.Label(Loc.T("Encargos:", "Errands:"), UiTheme.WindowText, GUILayout.Width(textW - 20f));
                 for (int j = 0; j < errands.Count; j++)
                 {
                     int i = dungeons.Count + j;
@@ -325,7 +382,7 @@ public partial class GuildBootstrap
                     bool focused = outingCursor == i;
                     GUI.contentColor = (selected || focused) ? UiTheme.AccentColor : prevColor;
                     string mark = (focused ? "> " : "  ") + (selected ? "● " : "○ ");
-                    if (GUILayout.Button($"{mark}{OutingErrandRowText(m)}", UiTheme.Button, GUILayout.Width(textW - 16f)))
+                    if (CoinIcons.LayoutButton($"{mark}{OutingErrandRowText(m)}", UiTheme.Button, GUILayout.Width(textW - 16f)))
                     {
                         outingCursor = i;
                         SelectOutingMission(m);
@@ -343,7 +400,7 @@ public partial class GuildBootstrap
             {
                 GUILayout.Space(6);
                 GUILayout.BeginVertical(UiTheme.NoteBox, GUILayout.Width(textW - 16f));
-                GUILayout.Label(posterErrand.Title ?? posterMission.Name ?? "Encargo", UiTheme.NoteTitle, GUILayout.Width(textW - 36f));
+                GUILayout.Label(posterErrand.Title ?? posterMission.Name ?? Loc.T("Encargo", "Errand"), UiTheme.NoteTitle, GUILayout.Width(textW - 36f));
                 if (!string.IsNullOrWhiteSpace(posterErrand.Body))
                     GUILayout.Label(posterErrand.Body, UiTheme.NoteText, GUILayout.Width(textW - 36f));
                 if (!string.IsNullOrWhiteSpace(posterErrand.SignerName))
@@ -352,13 +409,18 @@ public partial class GuildBootstrap
             }
 
             GUILayout.Space(6);
-            string pickPrompt = ErrandBoardTuning.IsPlayableErrand(outingMission)
-                ? $"Aventureros en el salón (hasta {OutingTuning.PartySize}: {outingPicked.Count}/{OutingTuning.PartySize}):"
-                : $"Aventureros en el salón (elige {OutingTuning.PartySize}: {outingPicked.Count}/{OutingTuning.PartySize}):";
+            int minCompanions = outingMission != null ? Math.Max(0, outingMission.MinParty - 1) : 0;
+            string pickPrompt = minCompanions <= 0
+                ? (Loc.IsEnglish
+                    ? $"Adventurers in the hall (optional, up to {OutingTuning.PartySize}: {outingPicked.Count}/{OutingTuning.PartySize}):"
+                    : $"Aventureros en el salón (opcional, hasta {OutingTuning.PartySize}: {outingPicked.Count}/{OutingTuning.PartySize}):")
+                : (Loc.IsEnglish
+                    ? $"Adventurers in the hall ({minCompanions}–{OutingTuning.PartySize}: {outingPicked.Count}/{OutingTuning.PartySize}):"
+                    : $"Aventureros en el salón ({minCompanions} a {OutingTuning.PartySize}: {outingPicked.Count}/{OutingTuning.PartySize}):");
             GUILayout.Label(pickPrompt, UiTheme.WindowText, GUILayout.Width(textW - 20f));
             if (idle.Count == 0)
             {
-                GUILayout.Label("No hay aventureros descansando en el salón.", UiTheme.WindowText, GUILayout.Width(textW - 20f));
+                GUILayout.Label(Loc.T("No hay aventureros descansando en el salón.", "No adventurers resting in the hall."), UiTheme.WindowText, GUILayout.Width(textW - 20f));
             }
             else
             {
@@ -367,7 +429,9 @@ public partial class GuildBootstrap
                 {
                     var a = npc.Data;
                     var block = OutingRules.BlockReason(a, outingMission, guild);
-                    string info = $"{SpanishText.Polish(a.ShownName)} · {DisplayText.ClassOf(a)} {a.Rank}·nv {a.Level}";
+                    string info = Loc.IsEnglish
+                        ? $"{a.ShownName} · {DisplayText.ClassOf(a)} {a.Rank}·Lv {a.Level}"
+                        : $"{SpanishText.Polish(a.ShownName)} · {DisplayText.ClassOf(a)} {a.Rank}·nv {a.Level}";
                     if (block != OutingBlock.None)
                     {
                         GUI.enabled = false;
@@ -398,7 +462,7 @@ public partial class GuildBootstrap
         GUI.enabled = canConfirm;
         bool confirmFocused = canConfirm && outingCursor == confirmRow;
         GUI.contentColor = confirmFocused ? UiTheme.AccentColor : prevColor;
-        if (GUILayout.Button($"{(confirmFocused ? "> " : "")}Preparar salida (Enter)", canConfirm ? UiTheme.Button : UiTheme.ButtonOff, GUILayout.Width(textW - 16f)))
+        if (GUILayout.Button($"{(confirmFocused ? "> " : "")}{Loc.T("Preparar salida (Enter)", "Prepare outing (Enter)")}", canConfirm ? UiTheme.Button : UiTheme.ButtonOff, GUILayout.Width(textW - 16f)))
             ConfirmOuting();
         GUI.contentColor = prevColor;
         GUI.enabled = true;
@@ -406,11 +470,11 @@ public partial class GuildBootstrap
         {
             bool cancelFocused = outingCursor == cancelRow;
             GUI.contentColor = cancelFocused ? UiTheme.AccentColor : prevColor;
-            if (GUILayout.Button($"{(cancelFocused ? "> " : "")}Cancelar misión preparada (Supr)", UiTheme.Button, GUILayout.Width(textW - 16f)))
+            if (GUILayout.Button($"{(cancelFocused ? "> " : "")}{Loc.T("Cancelar misión preparada (Supr)", "Cancel prepared outing (Del)")}", UiTheme.Button, GUILayout.Width(textW - 16f)))
                 CancelPreparedOuting();
             GUI.contentColor = prevColor;
         }
-        GUILayout.Label("O o Esc: cerrar", UiTheme.WindowSmall, GUILayout.Width(textW));
+        GUILayout.Label(Loc.T("O o Esc: cerrar", "O or Esc: close"), UiTheme.WindowSmall, GUILayout.Width(textW));
     }
 
     void ReleasePreparedEscorts()
@@ -537,7 +601,8 @@ public partial class GuildBootstrap
         ArenaBootstrap.BossPlateName = AdventurerMode ? guild.PlayerAdventurer.ShownName : null;
         ArenaBootstrap.BossGatheringExperience = guild.ActivePlayerJobExperience(GatherJob.Miner);
         ArenaBootstrap.BossWoodcuttingExperience = guild.ActivePlayerJobExperience(GatherJob.Woodcutter);
-        SceneSwitch.Load(ArenaBootstrap.SceneName, ArenaBootstrap.Boot, title, isErrand ? "Preparando el bosque…" : "Preparando la mazmorra…");
+        SceneSwitch.Load(ArenaBootstrap.SceneName, ArenaBootstrap.Boot, title,
+            isErrand ? Loc.T("Preparando el bosque…", "Preparing the forest…") : Loc.T("Preparando la mazmorra…", "Preparing the dungeon…"));
     }
 
     // The player's combat experience (kills in the arena, the contract bonus): logs it and the level-ups; saves only when asked,
@@ -661,9 +726,9 @@ public partial class GuildBootstrap
             AdvanceDay((float)ret.ElapsedSeconds, keep: mission);
             guild.ClaimOutingDead(mission, fallen); // a settled outing does this inside SettleOuting
             Log($"Salida en persona · {mission.Name} · abandonada (el contrato vuelve al tablón; se pierde el botín que no entró en la mochila)");
-            returnTitle = $"SALIDA ABANDONADA · [{mission.Rank}] {mission.Name}";
+            returnTitle = Loc.IsEnglish ? $"OUTING ABANDONED · [{mission.Rank}] {mission.Name}" : $"SALIDA ABANDONADA · [{mission.Rank}] {mission.Name}";
             if (guild.PlayerAdventurer is Adventurer abandonedPlayer && playerKillExperience > 0)
-                returnCompanionLines.Add($"{abandonedPlayer.ShownName} (tú): volvió · +{playerKillExperience} exp · sin paga");
+                returnCompanionLines.Add(Loc.IsEnglish ? $"{abandonedPlayer.ShownName} (you): returned · +{playerKillExperience} XP · no pay" : $"{abandonedPlayer.ShownName} (tú): volvió · +{playerKillExperience} exp · sin paga");
             for (int i = 0; i < partyOut.Length; i++)
             {
                 var a = partyOut[i];
@@ -671,21 +736,21 @@ public partial class GuildBootstrap
                 int prevLevel = a.Level;
                 int killXp = KillXp(i);
                 if (!dead.Contains(a) && killXp > 0) a.GainExperience(killXp);
-                string lvlNote = a.Level > prevLevel ? $" · ¡sube a nivel {a.Level}!" + (a.IsHero ? " (¡Héroe!)" : "") : "";
+                string lvlNote = a.Level > prevLevel ? (Loc.IsEnglish ? $" · reached level {a.Level}!" + (a.IsHero ? " (Hero!)" : "") : $" · ¡sube a nivel {a.Level}!" + (a.IsHero ? " (¡Héroe!)" : "")) : "";
                 if (dead.Contains(a))
-                    returnCompanionLines.Add($"{a.ShownName}: murió en combate");
+                    returnCompanionLines.Add(Loc.IsEnglish ? $"{a.ShownName}: fell in battle" : $"{a.ShownName}: murió en combate");
                 else if (fallen.Contains(a))
                 {
                     Log($"   {a.ShownName}: volvió inconsciente · +{killXp} exp de antes de caer{lvlNote}", actor: a);
-                    returnCompanionLines.Add($"{a.ShownName}: volvió inconsciente · +{killXp} exp de antes de caer · sin paga{lvlNote}");
+                    returnCompanionLines.Add(Loc.IsEnglish ? $"{a.ShownName}: returned unconscious · +{killXp} XP before falling · no pay{lvlNote}" : $"{a.ShownName}: volvió inconsciente · +{killXp} exp de antes de caer · sin paga{lvlNote}");
                 }
                 else
                 {
                     Log($"   {a.ShownName}: volvió al gremio · +{killXp} de experiencia{lvlNote}", actor: a);
-                    returnCompanionLines.Add($"{a.ShownName}: volvió al gremio · +{killXp} exp · sin paga{lvlNote}");
+                    returnCompanionLines.Add(Loc.IsEnglish ? $"{a.ShownName}: returned to the hall · +{killXp} XP · no pay{lvlNote}" : $"{a.ShownName}: volvió al gremio · +{killXp} exp · sin paga{lvlNote}");
                 }
             }
-            returnHaulLines.Add("El contrato vuelve al tablón; se pierde el botín que no entró en tu mochila (lo de la mochila sigue contigo).");
+            returnHaulLines.Add(Loc.T("El contrato vuelve al tablón; se pierde el botín que no entró en tu mochila (lo de la mochila sigue contigo).", "Contract returned to the board; unbagged loot was lost (everything in your backpack was kept)."));
             BuryOutingDead(dead, mission);
             OpenReturnSummary();
             Save();
@@ -722,7 +787,7 @@ public partial class GuildBootstrap
         if (ret.Won)
         {
             if (mission.IsDungeon) guild.DungeonsCompleted++;
-            returnTitle = $"¡CONTRATO CUMPLIDO! · [{mission.Rank}] {mission.Name}";
+            returnTitle = Loc.IsEnglish ? $"CONTRACT COMPLETED! · [{mission.Rank}] {mission.Name}" : $"¡CONTRATO CUMPLIDO! · [{mission.Rank}] {mission.Name}";
             int contractBonus = guild.OutingContractBonus(mission.Rank);
             CollectBossExperience(contractBonus, false);
             Log($"Salida en persona · {mission.Name} · {DisplayText.Of(outcome.Result)} · la Corona pagó {Currency.Format(outcome.Profit + mission.Reward)}, quedan {Currency.Format(outcome.Profit)} al gremio"
@@ -731,32 +796,32 @@ public partial class GuildBootstrap
             {
                 int playerPaid = playerAdv.Copper - playerCopperBefore;
                 string playerLvlNote = playerAdv.Level > playerLevelBefore
-                    ? $" · ¡sube a nivel {playerAdv.Level}!" + (playerAdv.IsHero ? " (¡Héroe!)" : "")
+                    ? (Loc.IsEnglish ? $" · reached level {playerAdv.Level}!" + (playerAdv.IsHero ? " (Hero!)" : "") : $" · ¡sube a nivel {playerAdv.Level}!" + (playerAdv.IsHero ? " (¡Héroe!)" : ""))
                     : "";
                 Log($"   {playerAdv.ShownName}: +{Currency.Format(playerPaid)} · +{contractBonus} de experiencia por contrato{playerLvlNote}", actor: playerAdv);
-                returnCompanionLines.Add($"{playerAdv.ShownName} (tú): volvió · +{Currency.Format(playerPaid)} · +{playerKillExperience + contractBonus} exp{playerLvlNote}");
+                returnCompanionLines.Add(Loc.IsEnglish ? $"{playerAdv.ShownName} (you): returned · +{Currency.Format(playerPaid)} · +{playerKillExperience + contractBonus} XP{playerLvlNote}" : $"{playerAdv.ShownName} (tú): volvió · +{Currency.Format(playerPaid)} · +{playerKillExperience + contractBonus} exp{playerLvlNote}");
             }
             for (int i = 0; i < partyOut.Length; i++)
             {
                 var a = partyOut[i];
                 int paid = a.Copper - copperBefore[i];
                 int killXp = KillXp(i);
-                string lvlNote = a.Level > levelBefore[i] ? $" · ¡sube a nivel {a.Level}!" + (a.IsHero ? " (¡Héroe!)" : "") : "";
+                string lvlNote = a.Level > levelBefore[i] ? (Loc.IsEnglish ? $" · reached level {a.Level}!" + (a.IsHero ? " (Hero!)" : "") : $" · ¡sube a nivel {a.Level}!" + (a.IsHero ? " (¡Héroe!)" : "")) : "";
                 if (dead.Contains(a))
                 {
-                    returnCompanionLines.Add($"{a.ShownName}: murió en combate");
+                    returnCompanionLines.Add(Loc.IsEnglish ? $"{a.ShownName}: fell in battle" : $"{a.ShownName}: murió en combate");
                     continue;
                 }
                 if (fallen.Contains(a))
                 {
                     int downXp = killXp + guild.OutingBonus(mission.Rank, down: true);
                     Log($"   {a.ShownName}: volvió inconsciente · +{Currency.Format(paid)} · +{downXp} de experiencia{lvlNote}", actor: a);
-                    returnCompanionLines.Add($"{a.ShownName}: volvió inconsciente · +{Currency.Format(paid)} · +{downXp} exp{lvlNote}");
+                    returnCompanionLines.Add(Loc.IsEnglish ? $"{a.ShownName}: returned unconscious · +{Currency.Format(paid)} · +{downXp} XP{lvlNote}" : $"{a.ShownName}: volvió inconsciente · +{Currency.Format(paid)} · +{downXp} exp{lvlNote}");
                     continue;
                 }
                 int xp = killXp + contractBonus;
                 string line = $"   {a.ShownName}: +{Currency.Format(paid)} · +{xp} de experiencia{lvlNote}";
-                string summaryLine = $"{a.ShownName}: volvió · +{Currency.Format(paid)} · +{xp} exp{lvlNote}";
+                string summaryLine = Loc.IsEnglish ? $"{a.ShownName}: returned · +{Currency.Format(paid)} · +{xp} XP{lvlNote}" : $"{a.ShownName}: volvió · +{Currency.Format(paid)} · +{xp} exp{lvlNote}";
                 outcome.Found.TryGetValue(a, out var found);
                 outcome.FoundArmour.TryGetValue(a, out var foundArmour);
                 if (found != null && found.Rarity >= Rarity.Legendary)
@@ -769,30 +834,34 @@ public partial class GuildBootstrap
             var haulDist = guild.ApplyOutingHaul(ret.Haul, true, Array.FindAll(partyOut, a => !dead.Contains(a)));
             int haulCopper = ret.Haul?.Copper ?? 0;
             returnHaulLines.Add(haulCopper > 0
-                ? $"Monedas recogidas: +{Currency.Format(haulCopper)} (tu parte: +{Currency.Format(haulDist.PlayerCopper)})"
-                : "Monedas recogidas: +0c");
+                ? (Loc.IsEnglish ? $"Coin looted: +{Currency.Format(haulCopper)} (your share: +{Currency.Format(haulDist.PlayerCopper)})" : $"Monedas recogidas: +{Currency.Format(haulCopper)} (tu parte: +{Currency.Format(haulDist.PlayerCopper)})")
+                : Loc.T("Monedas recogidas: +0c", "Coin looted: +0c"));
             if (haulCopper > 0)
                 Log($"   Botín en cobre: +{Currency.Format(haulCopper)} repartido con el grupo (tu parte +{Currency.Format(haulDist.PlayerCopper)})", actor: playerAdv);
             if (playerAdv == null) // the Boss in person: his share of the coins goes to his purse; the contract's money to the till
-                returnCompanionLines.Insert(0, $"Jefe: volvió · +{Currency.Format(outcome.BossPay)} de sueldo · +{playerKillExperience + contractBonus} exp · tu parte de las monedas +{Currency.Format(haulDist.PlayerCopper)} · el gremio cobra {Currency.Format(outcome.Profit)}");
+                returnCompanionLines.Insert(0, Loc.IsEnglish
+                    ? $"Guildmaster: returned · +{Currency.Format(outcome.BossPay)} pay · +{playerKillExperience + contractBonus} XP · coin share +{Currency.Format(haulDist.PlayerCopper)} · guild earns {Currency.Format(outcome.Profit)}"
+                    : $"Jefe: volvió · +{Currency.Format(outcome.BossPay)} de sueldo · +{playerKillExperience + contractBonus} exp · tu parte de las monedas +{Currency.Format(haulDist.PlayerCopper)} · el gremio cobra {Currency.Format(outcome.Profit)}");
 
             if (ret.Haul != null && ret.Haul.Resources.Count > 0)
             {
                 var resParts = new List<string>(ret.Haul.Resources.Count);
                 foreach (var pair in ret.Haul.Resources)
                 {
-                    var res = narrative?.FindResource(pair.Key);
-                    string label = res != null ? (pair.Value == 1 ? res.Unit : res.Units) : pair.Key;
+                    string label = ResourceText.Name(guild, pair.Key, plural: pair.Value != 1);
+                    if (string.IsNullOrEmpty(label)) label = pair.Key;
                     resParts.Add($"{pair.Value} {label}");
                 }
                 string joined = string.Join(", ", resParts);
-                string overflowNote = AdventurerMode && haulDist.ResourcesToStorage.Count > 0 ? " (excedente al depósito personal)" : "";
+                string overflowNote = AdventurerMode && haulDist.ResourcesToStorage.Count > 0 ? Loc.T(" (excedente al depósito personal)", " (overflow sent to personal stash)") : "";
                 Log(AdventurerMode ? $"   Recursos a tu mochila: {joined}{overflowNote}" : $"   Recursos al almacén (no entraron en la mochila): {joined}");
-                returnHaulLines.Add(AdventurerMode ? $"Recursos: {joined}{overflowNote}" : $"Al almacén (mochila llena): {joined}");
+                returnHaulLines.Add(AdventurerMode
+                    ? (Loc.IsEnglish ? $"Resources: {joined}{overflowNote}" : $"Recursos: {joined}{overflowNote}")
+                    : (Loc.IsEnglish ? $"To storage (bag full): {joined}" : $"Al almacén (mochila llena): {joined}"));
             }
             else if (AdventurerMode)
             {
-                returnHaulLines.Add("Recursos: ninguno");
+                returnHaulLines.Add(Loc.T("Recursos: ninguno", "Resources: none"));
             }
 
             if (ret.Haul != null && ret.Haul.Weapons.Count > 0)
@@ -801,9 +870,11 @@ public partial class GuildBootstrap
                 foreach (var w in ret.Haul.Weapons)
                     weaponParts.Add($"{DisplayText.WeaponName(w)} [{DisplayText.Of(w.Rarity)}]");
                 string joined = string.Join(", ", weaponParts);
-                string overflowNote = AdventurerMode && haulDist.WeaponsToStorage.Count > 0 ? " (excedente al depósito personal)" : "";
+                string overflowNote = AdventurerMode && haulDist.WeaponsToStorage.Count > 0 ? Loc.T(" (excedente al depósito personal)", " (overflow sent to personal stash)") : "";
                 Log(AdventurerMode ? $"   Armas a tu mochila: {joined}{overflowNote}" : $"   Armas al almacén (no entraron en la mochila): {joined}");
-                returnHaulLines.Add(AdventurerMode ? $"Armas: {joined}{overflowNote}" : $"Armas al almacén (mochila llena): {joined}");
+                returnHaulLines.Add(AdventurerMode
+                    ? (Loc.IsEnglish ? $"Weapons: {joined}{overflowNote}" : $"Armas: {joined}{overflowNote}")
+                    : (Loc.IsEnglish ? $"Weapons to storage (bag full): {joined}" : $"Armas al almacén (mochila llena): {joined}"));
             }
 
             if (ret.Haul != null && ret.Haul.HasCore)
@@ -812,42 +883,42 @@ public partial class GuildBootstrap
                 ReturnSummaryHasCrownBlock = true;
                 int repDelta = guild.Reputation - guildRepBefore;
                 int crownPaid = outcome.Profit + mission.Reward;
-                returnCrownLines.Add($"Prestigio con la Corona: +{repDelta} (total {guild.Reputation})");
-                returnCrownLines.Add($"Pago de la Corona por el contrato: {Currency.Format(crownPaid)} ({Currency.Format(outcome.Profit)} al gremio{Withholding(debtBefore)})");
+                returnCrownLines.Add(Loc.IsEnglish ? $"Standing with Crown: +{repDelta} (total {guild.Reputation})" : $"Prestigio con la Corona: +{repDelta} (total {guild.Reputation})");
+                returnCrownLines.Add(Loc.IsEnglish ? $"Crown contract payout: {Currency.Format(crownPaid)} ({Currency.Format(outcome.Profit)} to guild{Withholding(debtBefore)})" : $"Pago de la Corona por el contrato: {Currency.Format(crownPaid)} ({Currency.Format(outcome.Profit)} al gremio{Withholding(debtBefore)})");
                 int corePaid = guild.PayForCore(ret.Haul, mission, true);
                 Log(AdventurerMode
                     ? $"   La Corona te pagó {Currency.Format(corePaid)} por el núcleo"
                     : $"   La Corona pagó {Currency.Format(corePaid)} por el núcleo", actor: playerAdv);
                 returnCrownLines.Add(AdventurerMode
-                    ? $"Pago de la Corona por el núcleo (para ti): +{Currency.Format(corePaid)} (la mitad de los sueldos de la misión)"
-                    : $"Pago de la Corona por el núcleo: +{Currency.Format(corePaid)} (la mitad de los sueldos de la misión)");
+                    ? (Loc.IsEnglish ? $"Crown core bounty (yours): +{Currency.Format(corePaid)} (half of mission wages)" : $"Pago de la Corona por el núcleo (para ti): +{Currency.Format(corePaid)} (la mitad de los sueldos de la misión)")
+                    : (Loc.IsEnglish ? $"Crown core bounty: +{Currency.Format(corePaid)} (half of mission wages)" : $"Pago de la Corona por el núcleo: +{Currency.Format(corePaid)} (la mitad de los sueldos de la misión)"));
             }
         }
         else
         {
-            returnTitle = $"DERROTA · [{mission.Rank}] {mission.Name}";
+            returnTitle = Loc.IsEnglish ? $"DEFEAT · [{mission.Rank}] {mission.Name}" : $"DERROTA · [{mission.Rank}] {mission.Name}";
             Log($"Salida en persona · {mission.Name} · {DisplayText.Of(outcome.Result)} · sin paga ni botín (reputación {outcome.Reputation}); se pierde el botín que no entró en la mochila");
             for (int i = 0; i < partyOut.Length; i++)
             {
                 var a = partyOut[i];
                 bool isFallen = fallen.Contains(a);
                 int killXp = KillXp(i);
-                string lvlNote = a.Level > levelBefore[i] ? $" · ¡sube a nivel {a.Level}!" + (a.IsHero ? " (¡Héroe!)" : "") : "";
+                string lvlNote = a.Level > levelBefore[i] ? (Loc.IsEnglish ? $" · reached level {a.Level}!" + (a.IsHero ? " (Hero!)" : "") : $" · ¡sube a nivel {a.Level}!" + (a.IsHero ? " (¡Héroe!)" : "")) : "";
                 if (dead.Contains(a))
-                    returnCompanionLines.Add($"{a.ShownName}: murió en combate");
+                    returnCompanionLines.Add(Loc.IsEnglish ? $"{a.ShownName}: fell in battle" : $"{a.ShownName}: murió en combate");
                 else if (isFallen)
                 {
                     Log($"   {a.ShownName}: volvió inconsciente · +{killXp} exp de antes de caer{lvlNote}", actor: a);
-                    returnCompanionLines.Add($"{a.ShownName}: volvió inconsciente · +{killXp} exp de antes de caer · sin paga{lvlNote}");
+                    returnCompanionLines.Add(Loc.IsEnglish ? $"{a.ShownName}: returned unconscious · +{killXp} XP before falling · no pay{lvlNote}" : $"{a.ShownName}: volvió inconsciente · +{killXp} exp de antes de caer · sin paga{lvlNote}");
                 }
                 else
                 {
                     Log($"   {a.ShownName}: vuelve · +{killXp} de experiencia{lvlNote}", actor: a);
-                    returnCompanionLines.Add($"{a.ShownName}: volvió · +{killXp} exp · sin paga{lvlNote}");
+                    returnCompanionLines.Add(Loc.IsEnglish ? $"{a.ShownName}: returned · +{killXp} XP · no pay{lvlNote}" : $"{a.ShownName}: volvió · +{killXp} exp · sin paga{lvlNote}");
                 }
             }
-            if (playerAdv == null) returnCompanionLines.Insert(0, $"Jefe: volvió · +{playerKillExperience} exp · sin paga");
-            returnHaulLines.Add("Sin paga; se pierde el botín que no entró en tu mochila (lo de la mochila sigue contigo).");
+            if (playerAdv == null) returnCompanionLines.Insert(0, Loc.IsEnglish ? $"Guildmaster: returned · +{playerKillExperience} XP · no pay" : $"Jefe: volvió · +{playerKillExperience} exp · sin paga");
+            returnHaulLines.Add(Loc.T("Sin paga; se pierde el botín que no entró en tu mochila (lo de la mochila sigue contigo).", "No pay; unbagged loot was lost (everything in your backpack was kept)."));
             foreach (var t in outcome.Stolen)
             {
                 bool mine = t.Who == null || t.Who == playerAdv;
@@ -944,11 +1015,11 @@ public partial class GuildBootstrap
 
         returnTitle = errandOutcome.Result switch
         {
-            ErrandResult.Completed => $"¡ENCARGO CUMPLIDO! · [{mission.Rank}] {mission.Name}",
-            ErrandResult.Partial => $"ENCARGO A MEDIAS · [{mission.Rank}] {mission.Name}",
-            _ => $"ENCARGO FALLIDO · [{mission.Rank}] {mission.Name}",
+            ErrandResult.Completed => Loc.IsEnglish ? $"ERRAND COMPLETED! · [{mission.Rank}] {mission.Name}" : $"¡ENCARGO CUMPLIDO! · [{mission.Rank}] {mission.Name}",
+            ErrandResult.Partial => Loc.IsEnglish ? $"PARTIAL ERRAND · [{mission.Rank}] {mission.Name}" : $"ENCARGO A MEDIAS · [{mission.Rank}] {mission.Name}",
+            _ => Loc.IsEnglish ? $"ERRAND FAILED · [{mission.Rank}] {mission.Name}" : $"ENCARGO FALLIDO · [{mission.Rank}] {mission.Name}",
         };
-        returnHaulHeading = "Sobrante";
+        returnHaulHeading = Loc.T("Sobrante", "Surplus");
 
         if (errand?.Goals != null && errand.Goals.Count > 0)
         {
@@ -964,7 +1035,7 @@ public partial class GuildBootstrap
                 if (doneCount >= goal.Count) goalsCompleted++;
                 perGoalLines.Add(ArenaBootstrap.ErrandGoalProgressLine(goal, doneCount, errand));
             }
-            returnGoalLines.Add($"Objetivos cumplidos: {goalsCompleted}/{errand.Goals.Count}");
+            returnGoalLines.Add(Loc.IsEnglish ? $"Objectives completed: {goalsCompleted}/{errand.Goals.Count}" : $"Objetivos cumplidos: {goalsCompleted}/{errand.Goals.Count}");
             returnGoalLines.AddRange(perGoalLines);
         }
 
@@ -985,16 +1056,16 @@ public partial class GuildBootstrap
             int playerMissionXp = missionXpByMember.TryGetValue(playerAdv, out int mx) ? mx : 0;
             int playerTotalXp = playerKillExperience + playerMissionXp;
             string playerLvlNote = playerAdv.Level > playerLevelBefore
-                ? $" · ¡sube a nivel {playerAdv.Level}!" + (playerAdv.IsHero ? " (¡Héroe!)" : "")
+                ? (Loc.IsEnglish ? $" · reached level {playerAdv.Level}!" + (playerAdv.IsHero ? " (Hero!)" : "") : $" · ¡sube a nivel {playerAdv.Level}!" + (playerAdv.IsHero ? " (¡Héroe!)" : ""))
                 : "";
             Log($"   {playerAdv.ShownName}: +{Currency.Format(playerPaid)} · +{playerTotalXp} de experiencia{playerLvlNote}", actor: playerAdv);
-            returnCompanionLines.Add($"{playerAdv.ShownName} (tú): +{Currency.Format(playerPaid)} · +{playerTotalXp} exp{playerLvlNote}");
+            returnCompanionLines.Add(Loc.IsEnglish ? $"{playerAdv.ShownName} (you): +{Currency.Format(playerPaid)} · +{playerTotalXp} XP{playerLvlNote}" : $"{playerAdv.ShownName} (tú): +{Currency.Format(playerPaid)} · +{playerTotalXp} exp{playerLvlNote}");
         }
         else if (playerKillExperience > 0 || bossAlone || outcome.BossPay > 0)
         {
-            string pay = outcome.BossPay > 0 ? $" · +{Currency.Format(outcome.BossPay)} de sueldo" : "";
-            string earned = $" · el gremio cobra {Currency.Format(outcome.Profit)}";
-            returnCompanionLines.Add($"Jefe: +{playerKillExperience} exp{pay}{earned}");
+            string pay = outcome.BossPay > 0 ? (Loc.IsEnglish ? $" · +{Currency.Format(outcome.BossPay)} pay" : $" · +{Currency.Format(outcome.BossPay)} de sueldo") : "";
+            string earned = Loc.IsEnglish ? $" · guild earns {Currency.Format(outcome.Profit)}" : $" · el gremio cobra {Currency.Format(outcome.Profit)}";
+            returnCompanionLines.Add(Loc.IsEnglish ? $"Guildmaster: +{playerKillExperience} XP{pay}{earned}" : $"Jefe: +{playerKillExperience} exp{pay}{earned}");
         }
 
         for (int i = 0; i < partyOut.Length; i++)
@@ -1003,7 +1074,7 @@ public partial class GuildBootstrap
             if (a == null) continue;
             if (dead.Contains(a))
             {
-                returnCompanionLines.Add($"{a.ShownName}: murió en combate");
+                returnCompanionLines.Add(Loc.IsEnglish ? $"{a.ShownName}: fell in battle" : $"{a.ShownName}: murió en combate");
                 continue;
             }
             int killXp = KillXp(i);
@@ -1011,10 +1082,10 @@ public partial class GuildBootstrap
             int paid = payByMember.TryGetValue(a, out int p) ? p : 0;
             int compMissionXp = missionXpByMember.TryGetValue(a, out int mx) ? mx : 0;
             int totalXp = compMissionXp + killXp;
-            string lvlNote = a.Level > levelBefore[i] ? $" · ¡sube a nivel {a.Level}!" + (a.IsHero ? " (¡Héroe!)" : "") : "";
-            string status = fallen.Contains(a) ? "volvió inconsciente" : "volvió";
+            string lvlNote = a.Level > levelBefore[i] ? (Loc.IsEnglish ? $" · reached level {a.Level}!" + (a.IsHero ? " (Hero!)" : "") : $" · ¡sube a nivel {a.Level}!" + (a.IsHero ? " (¡Héroe!)" : "")) : "";
+            string status = fallen.Contains(a) ? Loc.T("volvió inconsciente", "returned unconscious") : Loc.T("volvió", "returned");
             Log($"   {a.ShownName}: {status} · +{Currency.Format(paid)} · +{totalXp} de experiencia{lvlNote}", actor: a);
-            returnCompanionLines.Add($"{a.ShownName}: {status} · +{Currency.Format(paid)} · +{totalXp} exp{lvlNote}");
+            returnCompanionLines.Add(Loc.IsEnglish ? $"{a.ShownName}: {status} · +{Currency.Format(paid)} · +{totalXp} XP{lvlNote}" : $"{a.ShownName}: {status} · +{Currency.Format(paid)} · +{totalXp} exp{lvlNote}");
         }
 
         var survivors = livingParty.FindAll(a => !fallen.Contains(a));
@@ -1023,8 +1094,9 @@ public partial class GuildBootstrap
             var parts = new List<string>(units.Count);
             foreach (var pair in units)
             {
-                var res = guild.Story?.FindResource(pair.Key);
-                parts.Add($"{pair.Value} {(res != null ? (pair.Value == 1 ? res.Unit : res.Units) : pair.Key)}");
+                string label = ResourceText.Name(guild, pair.Key, plural: pair.Value != 1);
+                if (string.IsNullOrEmpty(label)) label = pair.Key;
+                parts.Add($"{pair.Value} {label}");
             }
             return string.Join(", ", parts);
         }
@@ -1032,22 +1104,24 @@ public partial class GuildBootstrap
         {
             string joined = ResourceList(carried.ResourcesToBackpack);
             Log($"   Sobrante a tu mochila: {joined}");
-            returnHaulLines.Add($"A tu mochila: {joined}");
+            returnHaulLines.Add(Loc.IsEnglish ? $"To your bag: {joined}" : $"A tu mochila: {joined}");
         }
         if (carried.ResourcesToStorage.Count > 0)
         {
             string joined = ResourceList(carried.ResourcesToStorage);
-            string to = AdventurerMode ? "al depósito personal" : "al almacén";
+            string to = AdventurerMode ? Loc.T("al depósito personal", "to personal stash") : Loc.T("al almacén", "to guild storage");
             Log($"   Mochila llena, sobrante {to}: {joined}");
-            returnHaulLines.Add($"Mochila llena, {to}: {joined}");
+            returnHaulLines.Add(Loc.IsEnglish ? $"Bag full, {to}: {joined}" : $"Mochila llena, {to}: {joined}");
         }
         if (carried.ResourcesToBackpack.Count == 0 && carried.ResourcesToStorage.Count == 0)
-            returnHaulLines.Add(ret.GroupFell ? "No trajiste nada: el grupo cayó y se perdió lo recogido." : "No trajiste nada.");
+            returnHaulLines.Add(ret.GroupFell
+                ? Loc.T("No trajiste nada: el grupo cayó y se perdió lo recogido.", "Nothing brought back: the party fell and gathered items were lost.")
+                : Loc.T("No trajiste nada.", "Nothing brought back."));
         if (lootCopper > 0 && (survivors.Count > 0 || bossAlone))
         {
-            string to = bossAlone ? "a tu bolsa" : "repartido en el grupo";
+            string to = bossAlone ? Loc.T("a tu bolsa", "to your purse") : Loc.T("repartido en el grupo", "split with the party");
             Log($"   Monedas encontradas: {Currency.Format(lootCopper)} ({to})");
-            returnHaulLines.Add($"Monedas encontradas: {Currency.Format(lootCopper)} ({to})");
+            returnHaulLines.Add(Loc.IsEnglish ? $"Coin found: {Currency.Format(lootCopper)} ({to})" : $"Monedas encontradas: {Currency.Format(lootCopper)} ({to})");
         }
 
         BuryOutingDead(dead, mission);
@@ -1081,14 +1155,14 @@ public partial class GuildBootstrap
 
     void OpenReturnSummary()
     {
-        if (returnCompanionLines.Count == 0) returnCompanionLines.Add("Fuiste solo.");
+        if (returnCompanionLines.Count == 0) returnCompanionLines.Add(Loc.T("Fuiste solo.", "You went solo."));
         var parts = new List<string> { returnTitle };
         parts.AddRange(returnGoalLines);
         parts.AddRange(returnCompanionLines);
         parts.AddRange(returnHaulLines);
         if (ReturnSummaryHasCrownBlock)
         {
-            parts.Add("Núcleo entregado a la Corona");
+            parts.Add(Loc.T("Núcleo entregado a la Corona", "Core delivered to the Crown"));
             parts.AddRange(returnCrownLines);
         }
         ReturnSummaryText = string.Join("\n", parts);
@@ -1166,39 +1240,39 @@ public partial class GuildBootstrap
         returnSummaryScroll = GUILayout.BeginScrollView(returnSummaryScroll, GUILayout.ExpandHeight(true));
         if (returnGoalLines.Count > 0)
         {
-            GUILayout.Label("Objetivos", summarySectionStyle);
+            GUILayout.Label(Loc.T("Objetivos", "Objectives"), summarySectionStyle);
             foreach (var line in returnGoalLines)
                 GUILayout.Label("  " + line, UiTheme.WindowText);
             GUILayout.Space(Mathf.Round(8f * s));
         }
 
-        GUILayout.Label("Grupo", summarySectionStyle);
+        GUILayout.Label(Loc.T("Grupo", "Party"), summarySectionStyle);
         foreach (var line in returnCompanionLines)
         {
             GUILayout.BeginVertical(UiTheme.Window);
-            GUILayout.Label(line.Replace(" · ", "\n"), UiTheme.WindowText);
+            CoinIcons.LayoutLabel(line.Replace(" · ", "\n"), UiTheme.WindowText);
             GUILayout.EndVertical();
             GUILayout.Space(Mathf.Round(4f * s));
         }
 
         GUILayout.Space(Mathf.Round(8f * s));
-        GUILayout.Label(returnHaulHeading ?? "Botín traído", summarySectionStyle);
+        GUILayout.Label(string.IsNullOrEmpty(returnHaulHeading) ? Loc.T("Botín traído", "Recovered loot") : returnHaulHeading, summarySectionStyle);
         foreach (var line in returnHaulLines)
-            GUILayout.Label("  " + line, UiTheme.WindowText);
+            CoinIcons.LayoutLabel("  " + line, UiTheme.WindowText);
 
         if (ReturnSummaryHasCrownBlock)
         {
             GUILayout.Space(Mathf.Round(10f * s));
             GUILayout.BeginVertical(crownBlockStyle);
-            GUILayout.Label("Núcleo entregado a la Corona", crownTitleStyle);
+            GUILayout.Label(Loc.T("Núcleo entregado a la Corona", "Core delivered to the Crown"), crownTitleStyle);
             foreach (var line in returnCrownLines)
-                GUILayout.Label("  " + line, UiTheme.WindowText);
+                CoinIcons.LayoutLabel("  " + line, UiTheme.WindowText);
             GUILayout.EndVertical();
         }
         GUILayout.EndScrollView();
 
         GUILayout.Space(Mathf.Round(6f * s));
-        if (UiTheme.FitButton("Continuar (Enter / E)", UiTheme.Button, Mathf.Round(ReturnSummaryButtonHeight * s)))
+        if (UiTheme.FitButton(Loc.T("Continuar (Enter / E)", "Continue (Enter / E)"), UiTheme.Button, Mathf.Round(ReturnSummaryButtonHeight * s)))
             CloseReturnSummary();
         GUILayout.EndArea();
         UiTheme.Corners(area);

@@ -19,6 +19,38 @@ public partial class GuildBootstrap
         "no aprueba nada: guarda cada solicitud para el Jefe",
     };
 
+    static string PhaseName(DayPhase p) => Loc.IsEnglish
+        ? p switch
+        {
+            DayPhase.Morning => "morning",
+            DayPhase.Day => "day",
+            DayPhase.Evening => "evening",
+            DayPhase.Night => "night",
+            _ => "",
+        }
+        : PhaseNames[(int)p];
+
+    static string PolicyName(ReceptionPolicy p) => Loc.IsEnglish
+        ? p switch
+        {
+            ReceptionPolicy.Cautious => "cautious",
+            ReceptionPolicy.Trusting => "trusting",
+            ReceptionPolicy.BossOnly => "Guildmaster only",
+            _ => "",
+        }
+        : PolicyNames[(int)p];
+
+    static string PolicyRule(ReceptionPolicy p) => Loc.IsEnglish
+        ? p switch
+        {
+            ReceptionPolicy.Cautious => "approves low/medium risk contracts when no one is below dungeon rank",
+            ReceptionPolicy.Trusting => "approves unless both high risk and someone is under-ranked",
+            _ => "approves nothing — holds every request for the Guildmaster",
+        }
+        : PolicyRules[(int)p];
+
+    static readonly string[] ReceptionistTierNamesEn = { "Apprentice", "Journeyman", "Veteran", "Master" };
+
     // Display names of the contracts (saved with them). The old endless board used the same ones.
     static string ContractName(Rank tier, bool dungeon, bool night = false) => night
         ? (dungeon ? $"Mazmorra nocturna de rango {tier}" : $"Cacería nocturna de rango {tier}")
@@ -174,9 +206,11 @@ public partial class GuildBootstrap
         RefreshTown();
     }
 
-    string CalendarLine() =>
-        $"{DisplayText.DateIn(guild.DayOfMonth, guild.Season)}, año {guild.Year} · {DisplayText.Weekday(guild.Weekday)} · {Clock(guild.Hour)} ({PhaseNames[(int)guild.Phase]}) · {DisplayText.Of(guild.Weather)}"
-        + (guild.IsBloodMoon ? " <color=#ff4d4d>· Luna de Sangre</color>" : "");
+    string CalendarLine() => Loc.IsEnglish
+        ? $"{DisplayText.DateIn(guild.DayOfMonth, guild.Season)}, Year {guild.Year} · {DisplayText.Weekday(guild.Weekday)} · {Clock(guild.Hour)} ({PhaseName(guild.Phase)}) · {DisplayText.Of(guild.Weather)}"
+          + (guild.IsBloodMoon ? " <color=#ff4d4d>· Blood Moon</color>" : "")
+        : $"{DisplayText.DateIn(guild.DayOfMonth, guild.Season)}, año {guild.Year} · {DisplayText.Weekday(guild.Weekday)} · {Clock(guild.Hour)} ({PhaseNames[(int)guild.Phase]}) · {DisplayText.Of(guild.Weather)}"
+          + (guild.IsBloodMoon ? " <color=#ff4d4d>· Luna de Sangre</color>" : "");
 
     static string Clock(double hour) => $"{(int)hour:00}:{(int)(hour * 60) % 60:00}"; // "14:05"
 
@@ -209,8 +243,11 @@ public partial class GuildBootstrap
     readonly float[] receptionistBubbleUntils = new float[MaxReceptionistSlots];
     static Texture2D receptionistBarBgTex, receptionistBarFillTex;
 
-    static string ReceptionistTierName(int tier) =>
-        tier >= 0 && tier < ReceptionistTierNames.Length ? ReceptionistTierNames[tier] : ReceptionistTierNames[0];
+    static string ReceptionistTierName(int tier)
+    {
+        var names = Loc.IsEnglish ? ReceptionistTierNamesEn : ReceptionistTierNames;
+        return tier >= 0 && tier < names.Length ? names[tier] : names[0];
+    }
 
     int MaxWindowCount() => guild == null ? 0 : Mathf.Min(guild.MaxWindows, GuildHall.WindowCapacity);
     int ActiveWindowCount() => guild == null ? 0 : Mathf.Min(guild.Receptionists.Count, MaxWindowCount());
@@ -740,6 +777,8 @@ public partial class GuildBootstrap
     void OnGraphicsSettingsChanged()
     {
         ApplyLightingGraphics(forceScan: true);
+        RefreshBossHoloPanel();
+        inventoryPreviewDirty = true;
     }
 
     void ScanSunAndLamps(bool force)

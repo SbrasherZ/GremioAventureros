@@ -950,7 +950,7 @@ public sealed partial class ArenaBootstrap
     bool InForestCombatAlert =>
         (Player && !RestRules.CanCraftOrGather(Player.InAlert)) || HighestPlayerPerception == Awareness.Alert;
 
-    const string NeedAxeLine = "Necesitas un hacha de leñador";
+    static string NeedAxeLine => Loc.T("Necesitas un hacha de leñador", "You need a logging axe");
 
     // The nearest standing tree in reach that the player faces. Facing matters: beside a fresh stump, a tree behind or to
     // the side used to offer itself, and it looked as if the stump could be felled again.
@@ -1320,15 +1320,15 @@ public sealed partial class ArenaBootstrap
         string pen = PenDirectionText();
         if (pen != null) goalAndCarry = string.IsNullOrEmpty(goalAndCarry) ? pen : $"{goalAndCarry} · {pen}";
         string progressText = string.IsNullOrEmpty(goalAndCarry)
-            ? $"Entrada a {dist:0} m"
-            : $"{goalAndCarry} · Entrada a {dist:0} m";
+            ? Loc.T($"Entrada a {dist:0} m", $"Entrance {dist:0} m")
+            : Loc.T($"{goalAndCarry} · Entrada a {dist:0} m", $"{goalAndCarry} · Entrance {dist:0} m");
         topRightBottom = DrawTopRightLine(progressText, w, s, topRightBottom + Mathf.Round(4f * s));
 
         if (defendSiteIndex >= 0)
         {
             int hpCur = Mathf.CeilToInt(defendPointHealth);
             int hpMax = Mathf.CeilToInt(ErrandSiteTuning.DefendPointHealth);
-            string status = defendLost ? $"Portón caído ({hpCur}/{hpMax})" : $"Portón: {hpCur}/{hpMax}";
+            string status = defendLost ? Loc.T($"Portón caído ({hpCur}/{hpMax})", $"Gate fallen ({hpCur}/{hpMax})") : Loc.T($"Portón: {hpCur}/{hpMax}", $"Gate: {hpCur}/{hpMax}");
             topRightBottom = DrawTopRightLine(status, w, s, topRightBottom + Mathf.Round(4f * s));
             float barW = Mathf.Round(170f * s), barH = Mathf.Round(10f * s);
             var barRect = new Rect(w - barW - Mathf.Round(10f * s), topRightBottom + Mathf.Round(3f * s), barW, barH);
@@ -1346,7 +1346,7 @@ public sealed partial class ArenaBootstrap
         {
             int hpCur = Mathf.CeilToInt(escortHealth);
             int hpMax = Mathf.CeilToInt(EscortMaxHealth);
-            string status = escortLost ? "Mercader caído" : $"Salud mercader: {hpCur}/{hpMax}";
+            string status = escortLost ? Loc.T("Mercader caído", "Merchant fallen") : Loc.T($"Salud mercader: {hpCur}/{hpMax}", $"Merchant HP: {hpCur}/{hpMax}");
             topRightBottom = DrawTopRightLine(status, w, s, topRightBottom + Mathf.Round(4f * s));
             float barW = Mathf.Round(170f * s), barH = Mathf.Round(10f * s);
             var barRect = new Rect(w - barW - Mathf.Round(10f * s), topRightBottom + Mathf.Round(3f * s), barW, barH);
@@ -1366,7 +1366,7 @@ public sealed partial class ArenaBootstrap
 
         if (investigateClueLog.Count > 0)
         {
-            string logText = "Pistas:\n" + string.Join("\n", investigateClueLog);
+            string logText = Loc.T("Pistas:\n", "Clues:\n") + string.Join("\n", investigateClueLog);
             topRightBottom = DrawTopRightLine(logText, w, s, topRightBottom + Mathf.Round(4f * s));
         }
 
@@ -1380,7 +1380,7 @@ public sealed partial class ArenaBootstrap
 
         if (CarryingCargo)
         {
-            DrawInteractPrompt(w, h, s, "E: soltar la carga");
+            DrawInteractPrompt(w, h, s, Loc.T("E: soltar la carga", "E: drop cargo"));
             return;
         }
 
@@ -1389,10 +1389,10 @@ public sealed partial class ArenaBootstrap
         {
             var pk = ForestRun.Pickups[nearPickup];
             string prompt = pk.Carcass
-                ? "Mantén E para despellejar"
+                ? Loc.T("Mantén E para despellejar", "Hold E to skin")
                 : IsGatherItem(pk.ItemId)
-                    ? "Mantén E para juntar"
-                    : "Mantén E para recoger";
+                    ? Loc.T("Mantén E para juntar", "Hold E to gather")
+                    : Loc.T("Mantén E para recoger", "Hold E to pick up");
             DrawInteractPrompt(w, h, s, prompt);
         }
         else if (nearSite >= 0)
@@ -1405,12 +1405,12 @@ public sealed partial class ArenaBootstrap
         }
         else if (CanEnterForestCrypt())
         {
-            DrawInteractPrompt(w, h, s, "E: bajar a la cripta");
+            DrawInteractPrompt(w, h, s, Loc.T("E: bajar a la cripta", "E: descend into the crypt"));
         }
         else if (CanReturnAtForestEntrance())
         {
             var preview = ForestRun.Evaluate(groupFell: false, expired: false);
-            DrawInteractPrompt(w, h, s, $"E: volver al gremio (así: {ResultWordLower(preview.Result)})");
+            DrawInteractPrompt(w, h, s, Loc.T($"E: volver al gremio (así: {ResultWordLower(preview.Result)})", $"E: return to guild (status: {ResultWordLower(preview.Result)})"));
         }
         else if ((WormPrompt() ?? FishingPrompt()) is string fishPrompt)
         {
@@ -1421,8 +1421,8 @@ public sealed partial class ArenaBootstrap
             string prompt = ActiveOuting != null && !ActiveOuting.HasAxe
                 ? NeedAxeLine
                 : InForestCombatAlert
-                    ? "En alerta: no puedes talar"
-                    : "Mantén E para talar";
+                    ? Loc.T("En alerta: no puedes talar", "In combat: cannot chop")
+                    : Loc.T("Mantén E para talar", "Hold E to chop");
             DrawInteractPrompt(w, h, s, prompt);
         }
     }
@@ -1448,7 +1448,7 @@ public sealed partial class ArenaBootstrap
         float labelY = h * 0.5f + Mathf.Round(CastBarOffsetY * s);
         float barY = labelY + labelH + Mathf.Round(CastLabelGap * s);
 
-        string verb = pk.Carcass ? "Despellejando…" : IsGatherItem(pk.ItemId) ? "Juntando…" : "Recogiendo…";
+        string verb = pk.Carcass ? Loc.T("Despellejando…", "Skinning…") : IsGatherItem(pk.ItemId) ? Loc.T("Juntando…", "Gathering…") : Loc.T("Recogiendo…", "Collecting…");
         string title = $"{verb} {ItemShortName(pk.ItemId)}";
         var labelRect = new Rect(w * 0.5f - labelW * 0.5f, labelY, labelW, labelH);
         Color prev = GUI.color;
@@ -1481,8 +1481,8 @@ public sealed partial class ArenaBootstrap
         float labelY = h * 0.5f + Mathf.Round(CastBarOffsetY * s);
         float barY = labelY + labelH + Mathf.Round(CastLabelGap * s);
 
-        string treeWord = prop.Kind == ForestPropKind.Pine ? "pino" : "árbol";
-        string title = $"Talando… {treeWord}";
+        string treeWord = prop.Kind == ForestPropKind.Pine ? Loc.T("pino", "pine") : Loc.T("árbol", "tree");
+        string title = Loc.T($"Talando… {treeWord}", $"Chopping… {treeWord}");
         var labelRect = new Rect(w * 0.5f - labelW * 0.5f, labelY, labelW, labelH);
         Color prev = GUI.color;
         GUI.color = new Color(0f, 0f, 0f, 0.85f);
@@ -1514,9 +1514,9 @@ public sealed partial class ArenaBootstrap
         bool isTest = ActiveOuting == null || ActiveOuting.IsTest;
         string resultLabel = ResultWordTitle(ForestOutcome.Result);
         string payLine = isTest
-            ? $"Paga: {Currency.Format(ForestOutcome.Pay)} (de prueba, no se cobra)"
-            : $"Paga: {Currency.Format(ForestOutcome.Pay)}";
-        string footerLine = isTest ? "J: bosque · M: pradera · Esc: volver" : "Enter: volver al gremio";
+            ? Loc.T($"Paga: {Currency.Format(ForestOutcome.Pay)} (de prueba, no se cobra)", $"Pay: {Currency.Format(ForestOutcome.Pay)} (test run, unpaid)")
+            : Loc.T($"Paga: {Currency.Format(ForestOutcome.Pay)}", $"Pay: {Currency.Format(ForestOutcome.Pay)}");
+        string footerLine = isTest ? Loc.T("J: bosque · M: pradera · Esc: volver", "J: forest · M: meadow · Esc: back") : Loc.T("Enter: volver al gremio", "Enter: return to guild");
 
         float titleH = Mathf.Ceil(UiTheme.WindowTitle.CalcHeight(new GUIContent(errand.Title), innerW));
         float resH = Mathf.Ceil(big.CalcHeight(new GUIContent(resultLabel), innerW));
@@ -1611,8 +1611,8 @@ public sealed partial class ArenaBootstrap
         Vector3 look = Player.View ? Player.View.transform.forward : Player.transform.forward;
         look.y = 0f;
         float angle = Vector3.SignedAngle(look, to, Vector3.up);
-        string side = Mathf.Abs(angle) <= 45f ? "adelante" : Mathf.Abs(angle) >= 135f ? "atrás" : angle > 0f ? "a la derecha" : "a la izquierda";
-        return $"Corral a {to.magnitude:0} m, {side}";
+        string side = Mathf.Abs(angle) <= 45f ? Loc.T("adelante", "ahead") : Mathf.Abs(angle) >= 135f ? Loc.T("atrás", "behind") : angle > 0f ? Loc.T("a la derecha", "to the right") : Loc.T("a la izquierda", "to the left");
+        return Loc.T($"Corral a {to.magnitude:0} m, {side}", $"Pen {to.magnitude:0} m {side}");
     }
 
     string FormatForestGoalsInline()
@@ -1643,33 +1643,34 @@ public sealed partial class ArenaBootstrap
         switch (goal.Kind)
         {
             case ErrandGoalKind.Clear:
-                return goal.Spot == ErrandSpot.Camp ? CampLabel(errand) : "Patrulla";
+                return goal.Spot == ErrandSpot.Camp ? CampLabel(errand) : Loc.T("Patrulla", "Patrol");
             case ErrandGoalKind.Herd:
-                return "Ovejas en el corral";
+                return Loc.T("Ovejas en el corral", "Sheep penned");
             case ErrandGoalKind.Free:
-                return "Cautivos liberados";
+                return Loc.T("Cautivos liberados", "Captives freed");
             case ErrandGoalKind.Repair:
-                return "Tramos reparados";
+                return Loc.T("Tramos reparados", "Sections repaired");
             case ErrandGoalKind.Track:
-                return "Rastros";
+                return Loc.T("Rastros", "Tracks");
             case ErrandGoalKind.Defend:
-                return "Oleadas";
+                return Loc.T("Oleadas", "Waves");
             case ErrandGoalKind.Escort:
-                return "Mercader llega";
+                return Loc.T("Mercader llega", "Merchant escorted");
             case ErrandGoalKind.Investigate:
-                return "Pistas";
+                return Loc.T("Pistas", "Clues");
             case ErrandGoalKind.Nest:
-                return "Nidos quemados";
+                return Loc.T("Nidos quemados", "Nests burned");
             case ErrandGoalKind.Beast:
-                return "Bestia marcada";
+                return Loc.T("Bestia marcada", "Beast tracked");
             case ErrandGoalKind.Raid:
-                return "Pertrechos quemados";
+                return Loc.T("Pertrechos quemados", "Supplies burned");
             case ErrandGoalKind.Cargo:
-                return "Carga entregada";
+                return Loc.T("Carga entregada", "Cargo delivered");
             case ErrandGoalKind.Game:
-                return $"Cazar y despellejar: {goal.ItemId}";
+                return Loc.T($"Cazar y despellejar: {goal.ItemId}", $"Hunt & skin: {goal.ItemId}");
             default:
             {
+                if (Loc.IsEnglish) return Capitalize(ResourceText.EnglishName(goal.ItemId, plural: goal.Count != 1));
                 var obj = GetErrandLibrary().FindObject(goal.ItemId);
                 if (obj == null) return goal.ItemId ?? "";
                 return Capitalize(goal.Count == 1 ? obj.One : obj.Many);
@@ -1686,14 +1687,15 @@ public sealed partial class ArenaBootstrap
                 if (group != null && group.Spot == ErrandSpot.Camp) { species = group.Species; break; }
         return species switch
         {
-            ErrandSpecies.Wolf => "Guarida",
-            ErrandSpecies.Slime => "Foco de slimes",
-            _ => "Campamento",
+            ErrandSpecies.Wolf => Loc.T("Guarida", "Den"),
+            ErrandSpecies.Slime => Loc.T("Foco de slimes", "Slime pool"),
+            _ => Loc.T("Campamento", "Camp"),
         };
     }
 
     static string FormatItemCount(string itemId, int units)
     {
+        if (Loc.IsEnglish) return $"{units} {ResourceText.EnglishName(itemId, plural: units != 1)}";
         var obj = GetErrandLibrary().FindObject(itemId);
         if (obj == null) return $"{units} {itemId}";
         return $"{units} {(units == 1 ? obj.One : obj.Many)}";
@@ -1701,6 +1703,7 @@ public sealed partial class ArenaBootstrap
 
     static string ItemShortName(string itemId)
     {
+        if (Loc.IsEnglish) return ResourceText.EnglishName(itemId, plural: false);
         var obj = GetErrandLibrary().FindObject(itemId);
         return obj != null ? obj.One : (itemId ?? "objeto");
     }
@@ -1717,16 +1720,16 @@ public sealed partial class ArenaBootstrap
 
     static string ResultWordLower(ErrandResult r) => r switch
     {
-        ErrandResult.Completed => "cumplida",
-        ErrandResult.Partial => "parcial",
-        _ => "fallida",
+        ErrandResult.Completed => Loc.T("cumplida", "completed"),
+        ErrandResult.Partial => Loc.T("parcial", "partial"),
+        _ => Loc.T("fallida", "failed"),
     };
 
     static string ResultWordTitle(ErrandResult r) => r switch
     {
-        ErrandResult.Completed => "Cumplida",
-        ErrandResult.Partial => "Parcial",
-        _ => "Fallida",
+        ErrandResult.Completed => Loc.T("Cumplida", "Completed"),
+        ErrandResult.Partial => Loc.T("Parcial", "Partial"),
+        _ => Loc.T("Fallida", "Failed"),
     };
 
     static string Capitalize(string text) =>

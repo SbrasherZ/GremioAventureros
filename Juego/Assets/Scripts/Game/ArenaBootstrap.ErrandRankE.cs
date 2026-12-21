@@ -380,16 +380,16 @@ public sealed partial class ArenaBootstrap
         var parts = new List<string>();
         if (HasGoalKind(ForestRun.Errand, ErrandGoalKind.Cargo))
         {
-            parts.Add(ForestRun.CargoDelivered ? "Carga entregada"
-                : ForestRun.CargoBroken ? "Carga rota"
-                : ForestRun.CargoLate ? "Carga: sin tiempo"
-                : ForestRun.CargoLifted ? $"Carga: {FormatCargoClock(ForestRun.CargoSecondsLeft)} · golpes {ForestRun.CargoHits}/{ErrandRunTuning.CargoMaxHits}"
-                : "Carga: esperando a la entrada");
+            parts.Add(ForestRun.CargoDelivered ? Loc.T("Carga entregada", "Cargo delivered")
+                : ForestRun.CargoBroken ? Loc.T("Carga rota", "Cargo broken")
+                : ForestRun.CargoLate ? Loc.T("Carga: sin tiempo", "Cargo: out of time")
+                : ForestRun.CargoLifted ? Loc.T($"Carga: {FormatCargoClock(ForestRun.CargoSecondsLeft)} · golpes {ForestRun.CargoHits}/{ErrandRunTuning.CargoMaxHits}", $"Cargo: {FormatCargoClock(ForestRun.CargoSecondsLeft)} · hits {ForestRun.CargoHits}/{ErrandRunTuning.CargoMaxHits}")
+                : Loc.T("Carga: esperando a la entrada", "Cargo: waiting at entrance"));
         }
         if (ForestRun.HornSite >= 0)
-            parts.Add(ForestRun.HornSabotaged ? "Cuerno roto" : ForestRun.HornBlown ? "Cuerno: sonó" : "Cuerno: intacto");
+            parts.Add(ForestRun.HornSabotaged ? Loc.T("Cuerno roto", "Horn broken") : ForestRun.HornBlown ? Loc.T("Cuerno: sonó", "Horn: sounded") : Loc.T("Cuerno: intacto", "Horn: intact"));
         if (beast && !ForestRun.BeastDown && beastFlees > 0)
-            parts.Add($"Bestia herida: {Mathf.CeilToInt(beast.Health / Mathf.Max(1f, beast.MaxHealth) * 100f)} %");
+            parts.Add(Loc.T($"Bestia herida: {Mathf.CeilToInt(beast.Health / Mathf.Max(1f, beast.MaxHealth) * 100f)} %", $"Beast wounded: {Mathf.CeilToInt(beast.Health / Mathf.Max(1f, beast.MaxHealth) * 100f)}%"));
         return parts.Count > 0 ? string.Join(" · ", parts) : null;
     }
 

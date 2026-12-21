@@ -60,8 +60,12 @@ public partial class GuildBootstrap
         int need = atCap ? 0 : BossXp.ToNextLevel(stats.Level);
         float share = atCap ? 1f : (need > 0 ? Mathf.Clamp01((float)guild.PlayerExperience / need) : 1f);
         string label = atCap
-            ? $"Nivel {stats.Level} · " + (byRank ? $"asciende a rango {me.Rank + 1} para seguir" : "máximo por ahora")
-            : $"Nivel {stats.Level} · {guild.PlayerExperience} / {need} exp";
+            ? Loc.IsEnglish
+                ? $"Level {stats.Level} · " + (byRank ? $"promote to Rank {me.Rank + 1} to advance" : "alpha cap reached")
+                : $"Nivel {stats.Level} · " + (byRank ? $"asciende a rango {me.Rank + 1} para seguir" : "máximo por ahora")
+            : Loc.IsEnglish
+                ? $"Level {stats.Level} · {guild.PlayerExperience} / {need} XP"
+                : $"Nivel {stats.Level} · {guild.PlayerExperience} / {need} exp";
 
         DrawSolidRect(rect, XpBarTrackColor);
         float innerW = Mathf.Max(0f, (rect.width - XpBarBorderWidth * 2f) * share);
@@ -89,7 +93,7 @@ public partial class GuildBootstrap
         EnsureXpBarStyles();
 
         float share = atCap ? 1f : (need > 0 ? Mathf.Clamp01((float)current / need) : 1f);
-        string label = atCap ? "máximo" : $"{current} / {need}";
+        string label = atCap ? Loc.T("máximo", "max") : $"{current} / {need}";
 
         DrawSolidRect(rect, XpBarTrackColor);
         float innerW = Mathf.Max(0f, (rect.width - XpBarBorderWidth * 2f) * share);
@@ -141,12 +145,16 @@ public partial class GuildBootstrap
         GUI.Box(rect, GUIContent.none, UiTheme.Window);
         float x = rect.x + pad, w = Mathf.Max(0f, rect.width - pad * 2f), y = rect.y + pad;
 
-        GUI.Label(new Rect(x, y, w, headerH), $"Atributos · {(guild.ClassPending ? "Sin clase" : DisplayText.Of(guild.PlayerClass))} · Nivel {stats.Level}", inventoryBoxHeadingStyle);
+        string className = guild.ClassPending ? Loc.T("Sin clase", "Unassigned") : DisplayText.Of(guild.PlayerClass);
+        GUI.Label(new Rect(x, y, w, headerH), Loc.IsEnglish ? $"Attributes · {className} · Level {stats.Level}" : $"Atributos · {className} · Nivel {stats.Level}", inventoryBoxHeadingStyle);
         y += headerH + barGap * 0.5f;
         DrawBossExperienceBar(new Rect(x, y, w, barH), compact: false);
         y += barH + barGap;
         GUI.Label(new Rect(x, y, w, rowH),
-            $"Puntos sin gastar: {stats.Unspent} de {StatRules.PointsAt(stats.Level)} · máximo por atributo {stats.Cap}", inventoryDimNoteStyle);
+            Loc.IsEnglish
+                ? $"Unspent points: {stats.Unspent} of {StatRules.PointsAt(stats.Level)} · stat cap {stats.Cap}"
+                : $"Puntos sin gastar: {stats.Unspent} de {StatRules.PointsAt(stats.Level)} · máximo por atributo {stats.Cap}",
+            inventoryDimNoteStyle);
         y += rowH;
 
         for (int i = 0; i < StatBlock.Count; i++)
@@ -158,7 +166,9 @@ public partial class GuildBootstrap
             GUI.Label(new Rect(x, y, labelW, rowH), DisplayText.Of(stat), inventoryStatLeftStyle);
             if (effectW > 40f * s)
                 GUI.Label(new Rect(x + labelW + pad * 0.5f, y, effectW, rowH), StatShortEffect(stat), inventoryDimNoteStyle);
-            string value = stats[stat] > StatTuning.SoftCapFrom ? $"{stats[stat]} (vale {stats.E(stat):0.#})" : stats[stat].ToString();
+            string value = stats[stat] > StatTuning.SoftCapFrom
+                ? Loc.IsEnglish ? $"{stats[stat]} (eff. {stats.E(stat):0.#})" : $"{stats[stat]} (vale {stats.E(stat):0.#})"
+                : stats[stat].ToString();
             GUI.Label(new Rect(x + labelW + effectW + pad, y, valueW, rowH), value, inventoryStatRightStyle);
             float bx = x + labelW + effectW + pad + valueW + pad;
             GUI.enabled = stats.CanRefund(stat);
@@ -176,19 +186,30 @@ public partial class GuildBootstrap
         float cellGap = pad * 2f;
         float cellW = Mathf.Max(0f, (w - cellGap * (InventoryStatsSummaryColumns - 1)) / InventoryStatsSummaryColumns);
         Rect SummaryCell(int column, int line) => new Rect(x + column * (cellW + cellGap), y + line * rowH, cellW, rowH);
-        DrawStatRow(SummaryCell(0, 0), "Vida", $"{StatRules.MaxHealth(stats):0}");
-        DrawStatRow(SummaryCell(1, 0), "Resistencia", $"{StatRules.MaxStamina(stats):0}");
+        DrawStatRow(SummaryCell(0, 0), Loc.T("Vida", "Health"), $"{StatRules.MaxHealth(stats):0}");
+        DrawStatRow(SummaryCell(1, 0), Loc.T("Resistencia", "Stamina"), $"{StatRules.MaxStamina(stats):0}");
         var (resource, _, resourceMax) = BossResource();
         if (resource is SkillResource kind)
             DrawStatRow(SummaryCell(2, 0), DisplayText.Of(kind), $"{resourceMax:0}");
         if (main != null)
-            DrawStatRow(SummaryCell(3, 0), "Potencia arma", $"{StatRules.Potency(stats, main):0.00}");
-        DrawStatRow(SummaryCell(0, 1), "Crítico", $"{StatRules.CritChance(stats):P1}");
-        DrawStatRow(SummaryCell(1, 1), "Crít. físico", $"×{StatRules.CritMultiplier(stats, false):0.00}");
-        DrawStatRow(SummaryCell(2, 1), "Crít. mágico", $"×{StatRules.CritMultiplier(stats, true):0.00}");
+            DrawStatRow(SummaryCell(3, 0), Loc.T("Potencia arma", "Weapon power"), $"{StatRules.Potency(stats, main):0.00}");
+        DrawStatRow(SummaryCell(0, 1), Loc.T("Crítico", "Crit chance"), $"{StatRules.CritChance(stats):P1}");
+        DrawStatRow(SummaryCell(1, 1), Loc.T("Crít. físico", "Phys. crit"), $"×{StatRules.CritMultiplier(stats, false):0.00}");
+        DrawStatRow(SummaryCell(2, 1), Loc.T("Crít. mágico", "Magic crit"), $"×{StatRules.CritMultiplier(stats, true):0.00}");
     }
 
-    static string StatShortEffect(Stat stat) => stat switch
+    static string StatShortEffect(Stat stat) => Loc.IsEnglish
+        ? stat switch
+        {
+            Stat.Strength => "Heavy weapons, stagger, block",
+            Stat.Dexterity => "Attack speed, dodge, phys. crit",
+            Stat.Intelligence => "Max mana & spell power",
+            Stat.Wisdom => "Mana regen, heals & status res.",
+            Stat.Constitution => "Health, poise & status res.",
+            Stat.Charisma => "Social (no combat effect yet)",
+            _ => "Critical hit chance",
+        }
+        : stat switch
     {
         Stat.Strength => "Armas pesadas, empuje, bloqueo",
         Stat.Dexterity => "Vel. ataque, esquive, crít. físico",
@@ -202,6 +223,19 @@ public partial class GuildBootstrap
     // One line on what each stat gives (docs/borradores/estadisticas.md); the arena's panel C lists the full effects.
     static string StatGives(Stat stat)
     {
+        if (Loc.IsEnglish)
+        {
+            return stat switch
+            {
+                Stat.Strength => "Strength: heavy weapon damage, knockback, blocking, and charge speed.",
+                Stat.Dexterity => "Dexterity: attack speed, dodge step, sprint speed, and physical crit.",
+                Stat.Intelligence => "Intelligence: maximum mana and spell damage.",
+                Stat.Wisdom => "Wisdom: mana recovery, healing output, and status resistance.",
+                Stat.Constitution => "Constitution: max health, stagger poise, and status resistance.",
+                Stat.Charisma => "Charisma: does not affect combat yet.",
+                _ => "Luck: critical hit chance.",
+            };
+        }
         switch (stat)
         {
             case Stat.Strength: return "Fuerza: daño de armas pesadas, empuje, bloqueo y carga.";

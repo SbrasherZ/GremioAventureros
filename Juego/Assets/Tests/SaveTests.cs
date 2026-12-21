@@ -88,7 +88,7 @@ namespace AdventurersGuild.Core.Tests
             StringAssert.Contains("\"Family\":16", json);
             StringAssert.Contains("\"Family\":17", json);
             StringAssert.Contains("\"Family\":15", json);
-            Assert.AreEqual(80, SaveFormat.Version); // 80: decorative pieces taken down are kept to place again
+            Assert.AreEqual(81, SaveFormat.Version); // 81: torches carry remaining burn seconds (Fuel)
             var r = SaveFormat.Restore(SaveFormat.Read(json));
             for (int i = 0; i < g.Adventurers.Count; i++)
             {
@@ -546,6 +546,19 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(0, data.DungeonsCompleted);
             var migrated = SaveFormat.Restore(data);
             Assert.AreEqual(0, migrated.DungeonsCompleted);
+        }
+
+        [Test]
+        public void Version80SaveWithoutTorchFuelRestoresTorchesWithFullDuration()
+        {
+            var g = new Guild();
+            g.PlayerGear.AddResource(ShowcaseTuning.TorchId, 1);
+            string json = SaveFormat.Write(SaveFormat.Capture(g))
+                .Replace($"\"Version\":{SaveFormat.Version}", "\"Version\":80");
+            var loaded = SaveFormat.Restore(SaveFormat.Read(json));
+            var torch = loaded.PlayerGear.Backpack.FirstOrDefault(i => i != null && i.IsTorch);
+            Assert.IsNotNull(torch);
+            Assert.AreEqual(ShowcaseTuning.TorchBurnSeconds, torch.Fuel, 1e-4f);
         }
     }
 }

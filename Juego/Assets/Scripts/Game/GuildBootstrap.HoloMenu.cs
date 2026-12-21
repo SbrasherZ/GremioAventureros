@@ -469,7 +469,7 @@ public partial class GuildBootstrap
         bool atCap = stats.Level >= cap;
         int need = atCap ? 0 : BossXp.ToNextLevel(stats.Level);
         float xpShare = atCap ? 1f : (need > 0 ? Mathf.Clamp01((float)guild.PlayerExperience / need) : 1f);
-        string xpText = atCap ? "Máx." : $"{guild.PlayerExperience} / {need}";
+        string xpText = atCap ? Loc.T("Máx.", "Max") : $"{guild.PlayerExperience} / {need}";
 
         var statRows = new HoloStatRowData[StatBlock.Count];
         for (int i = 0; i < StatBlock.Count; i++)
@@ -550,8 +550,8 @@ public partial class GuildBootstrap
 
             Name = InventoryInfoValue(InventoryInfoField.Name),
             Nickname = guild.PlayerLook?.Alias,
-            ClassName = classPending ? "Sin clase" : DisplayText.Of(guild.PlayerClass),
-            TitleText = "Sin título",
+            ClassName = classPending ? Loc.T("Sin clase", "No class") : DisplayText.Of(guild.PlayerClass),
+            TitleText = Loc.T("Sin título", "No title"),
             XpText = xpText,
             XpShare = xpShare,
             HealthText = $"{maxHealth:0} / {maxHealth:0}",
@@ -592,9 +592,9 @@ public partial class GuildBootstrap
     string BossClassAndLevelLine()
     {
         if (guild == null) return null;
-        string className = guild.ClassPending ? "Sin clase" : DisplayText.Of(guild.PlayerClass);
+        string className = guild.ClassPending ? Loc.T("Sin clase", "No class") : DisplayText.Of(guild.PlayerClass);
         int level = guild.PlayerStats?.Level ?? StatTuning.MinLevel;
-        return $"{className} · Nivel {level}";
+        return Loc.T($"{className} · Nivel {level}", $"{className} · Level {level}");
     }
 
     void EnsureHoloOverlayCamera(Camera baseCam)

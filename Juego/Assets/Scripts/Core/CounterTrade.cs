@@ -63,8 +63,24 @@ namespace AdventurersGuild.Core
             return best;
         }
 
+        // Total copper price for a sale offer when buying only chosenUnits per resource (or the full offer when chosenUnits is null).
+        public int TradePrice(TradeOffer o, IReadOnlyDictionary<string, int> chosenUnits = null)
+        {
+            if (o == null) return 0;
+            if (!o.Selling || chosenUnits == null) return o.Price;
+            int total = 0;
+            foreach (var (id, units) in o.Items)
+            {
+                int take = chosenUnits.TryGetValue(id, out int u) ? Math.Clamp(u, 0, units) : units;
+                if (take <= 0) continue;
+                var r = Story?.FindResource(id);
+                if (r != null) total += BuyPrice(r) * take;
+            }
+            return total;
+        }
+
         // Why the offer cannot be accepted now (on screen), or null.
-        public string TradeBlocker(TradeOffer o)
+        public string TradeBlocker(TradeOffer o, IReadOnlyDictionary<string, int> chosenUnits = null)
         {
             if (o == null) return "No hay trato";
             var a = o.Adventurer;
@@ -85,30 +101,40 @@ namespace AdventurersGuild.Core
                 if (now == null || now.Items[0].units < units) return "Ya no puede comprarlo";
                 return (long)o.Price * now.Items[0].units == (long)now.Price * units ? null : "Cambió el precio";
             }
-            int price = 0, count = 0;
+            int fullPrice = 0, price = 0, count = 0;
             foreach (var (id, units) in o.Items)
             {
                 var r = Story.FindResource(id);
-                if (PackCount(a, id) < units) return "Ya no lo tiene";
-                if (!GuildBuys(r)) return "El gremio ya no lo compra";
-                price += BuyPrice(r) * units;
-                count += units;
+                int take = chosenUnits != null && chosenUnits.TryGetValue(id, out int u) ? Math.Clamp(u, 0, units) : units;
+                int checkUnits = chosenUnits != null ? take : units;
+                if (checkUnits > 0)
+                {
+                    if (PackCount(a, id) < checkUnits) return "Ya no lo tiene";
+                    if (!GuildBuys(r)) return "El gremio ya no lo compra";
+                }
+                int unitPrice = r != null ? BuyPrice(r) : 0;
+                fullPrice += unitPrice * units;
+                price += unitPrice * take;
+                count += take;
             }
-            if (price != o.Price) return "Cambió el precio";
+            if (fullPrice != o.Price) return "Cambió el precio";
+            if (chosenUnits != null && count <= 0) return "Elige al menos 1 unidad";
             if (StockUnits + count > StockCapacity) return "Almacén lleno";
             return Copper < price ? "No alcanza la caja" : null;
         }
 
-        public bool AcceptTrade(TradeOffer o)
+        public bool AcceptTrade(TradeOffer o, IReadOnlyDictionary<string, int> chosenUnits = null)
         {
-            if (TradeBlocker(o) != null) return false;
+            if (TradeBlocker(o, chosenUnits) != null) return false;
             if (o.Armour != null) CompleteArmour(o);
             else if (!o.Selling) CompletePurchase(o);
             else
                 foreach (var (id, units) in o.Items)
                 {
+                    int take = chosenUnits != null && chosenUnits.TryGetValue(id, out int u) ? Math.Clamp(u, 0, units) : units;
+                    if (take <= 0) continue;
                     var r = Story.FindResource(id);
-                    BuyFromPack(o.Adventurer, r, units, BuyPrice(r));
+                    BuyFromPack(o.Adventurer, r, take, BuyPrice(r));
                 }
             return true;
         }
@@ -122,12 +148,14 @@ namespace AdventurersGuild.Core
             return Purchase(a, ShowcaseTuning.CanteenId, 1, price, ShowcaseTuning.CanteenCrownCost);
         }
 
+        // Experienced adventurers with a free off-hand buy a torch for dark caves once they have mission experience and comfortable savings.
         TradeOffer TorchDeal(Adventurer a)
         {
-            if (a == null || a == PlayerAdventurer || a.HasTorch) return null;
+            if (a == null || a == PlayerAdventurer || a.ClassPending || a.HasTorch) return null;
             if (a.OffHand != null || a.MainHand?.Hands == Handedness.TwoHanded) return null;
+            if (a.Experience <= 0 && a.Level <= 1 && a.Rank == Rank.F) return null;
             int price = ShowcasePrice(Story?.FindResource(ShowcaseTuning.TorchId));
-            if (price <= 0 || a.Copper < price) return null;
+            if (price <= 0 || !CanComfortablyPay(a, price)) return null;
             return Purchase(a, ShowcaseTuning.TorchId, 1, price, ShowcaseTuning.TorchCrownCost);
         }
 

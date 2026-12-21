@@ -15,11 +15,13 @@ public partial class GuildBootstrap
     const float CreatorUndoMergeSeconds = 0.6f; // edits closer than this (a slider drag) are one undo step
     const int CreatorUndoMax = 60;
     static readonly (string Label, float Yaw)[] CreatorViews = { ("Frente", 0f), ("Perfil", 90f), ("Espalda", 180f) };
+    static readonly string[] CreatorViewsEn = { "Front", "Side", "Back" };
 
     // Preview lighting presets copied from GuildBootstrap.Day.cs (Sky / Moon), Furniture.Pieces.cs (WarmLight / Chandelier),
     // and CaveTuningGame.cs (Torch / CaveDarkAmbient) so colours in the creator match how the game lights them.
     enum CreatorLightPreset { Studio, Guild, Day, Night, Torch }
     static readonly string[] CreatorLightLabels = { "Estudio", "Gremio", "Día", "Noche", "Antorcha" };
+    static readonly string[] CreatorLightLabelsEn = { "Studio", "Guild", "Day", "Night", "Torch" };
 
     // Gremio (warm interior: Furniture.WarmLight + chandelier intensity/range).
     static readonly Color CreatorGuildKeyColor = new Color(1f, 0.72f, 0.45f);
@@ -314,23 +316,29 @@ public partial class GuildBootstrap
         GUILayout.BeginVertical(UiTheme.Window, GUILayout.Width(w), GUILayout.Height(h));
 
         GUILayout.BeginHorizontal();
-        foreach (var (label, yaw) in CreatorViews)
-            if (UiTheme.FitButton(label, UiTheme.Button, btnH)) creatorYaw = yaw;
+        for (int i = 0; i < CreatorViews.Length; i++)
+        {
+            string viewLabel = Loc.IsEnglish ? CreatorViewsEn[i] : CreatorViews[i].Label;
+            if (UiTheme.FitButton(viewLabel, UiTheme.Button, btnH)) creatorYaw = CreatorViews[i].Yaw;
+        }
         GUILayout.Space(gap);
-        if (UiTheme.FitButton(creatorHideUi ? "Mostrar menús" : "Ocultar menús", UiTheme.Button, btnH))
+        if (UiTheme.FitButton(
+            creatorHideUi ? Loc.T("Mostrar menús", "Show UI") : Loc.T("Ocultar menús", "Hide UI"),
+            UiTheme.Button, btnH))
             creatorHideUi = !creatorHideUi;
         GUILayout.EndHorizontal();
 
         GUILayout.Space(Mathf.Round(gap * 0.5f));
 
         GUILayout.BeginHorizontal();
-        GUILayout.Label("Luz:", UiTheme.WindowSmall, GUILayout.ExpandWidth(false), GUILayout.Height(btnH));
+        GUILayout.Label(Loc.T("Luz:", "Lighting:"), UiTheme.WindowSmall, GUILayout.ExpandWidth(false), GUILayout.Height(btnH));
         GUILayout.Space(Mathf.Round(gap * 0.5f));
         for (int i = 0; i < CreatorLightLabels.Length; i++)
         {
             var preset = (CreatorLightPreset)i;
             GUI.contentColor = creatorLightPreset == preset ? UiTheme.AccentColor : prevColor;
-            if (UiTheme.FitButton(CreatorLightLabels[i], UiTheme.Button, btnH) && creatorLightPreset != preset)
+            string lightLabel = Loc.IsEnglish ? CreatorLightLabelsEn[i] : CreatorLightLabels[i];
+            if (UiTheme.FitButton(lightLabel, UiTheme.Button, btnH) && creatorLightPreset != preset)
             {
                 creatorLightPreset = preset;
                 ApplyCreatorLighting();
@@ -352,10 +360,10 @@ public partial class GuildBootstrap
     {
         float btnH = Mathf.Round(CreatorControlButtonHeight * s);
         GUILayout.BeginHorizontal();
-        if (UiTheme.FitButton("Deshacer", creatorUndo.Count > 0 ? UiTheme.Button : UiTheme.ButtonOff, btnH)) CreatorUndoStep(false);
-        if (UiTheme.FitButton("Rehacer", creatorRedo.Count > 0 ? UiTheme.Button : UiTheme.ButtonOff, btnH)) CreatorUndoStep(true);
-        if (UiTheme.FitButton("Restablecer sección", UiTheme.Button, btnH)) ResetCreatorSection();
-        if (UiTheme.FitButton("Aleatorio sección", UiTheme.Button, btnH)) RandomizeCreatorValues(InOpenSection);
+        if (UiTheme.FitButton(Loc.T("Deshacer", "Undo"), creatorUndo.Count > 0 ? UiTheme.Button : UiTheme.ButtonOff, btnH)) CreatorUndoStep(false);
+        if (UiTheme.FitButton(Loc.T("Rehacer", "Redo"), creatorRedo.Count > 0 ? UiTheme.Button : UiTheme.ButtonOff, btnH)) CreatorUndoStep(true);
+        if (UiTheme.FitButton(Loc.T("Restablecer sección", "Reset tab"), UiTheme.Button, btnH)) ResetCreatorSection();
+        if (UiTheme.FitButton(Loc.T("Aleatorio sección", "Random tab"), UiTheme.Button, btnH)) RandomizeCreatorValues(InOpenSection);
         GUILayout.EndHorizontal();
         GUILayout.Space(Mathf.Round(CreatorRowGap * s) * 0.5f);
     }

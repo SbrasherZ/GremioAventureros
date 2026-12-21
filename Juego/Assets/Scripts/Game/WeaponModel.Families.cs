@@ -25,13 +25,22 @@ public static partial class WeaponModel
         public readonly Vector3 Centre;
         public readonly float Radius;
         public readonly GripKind Kind;
-        public readonly bool Stout; // a handle thick enough that the palm needs its room (a bow's): see AdventurerFigure PalmPad
-        public Grip(Vector3 centre, float radius, GripKind kind = GripKind.Handle, bool stout = false) { Centre = centre; Radius = radius; Kind = kind; Stout = stout; }
+        public readonly bool Stout;   // a bow's riser: uses PalmPad + StoutThumbAim
+        public readonly bool PalmFit; // a cylindrical weapon handle: rests on the palm pad with fingers and thumb wrapped round it
+        public Grip(Vector3 centre, float radius, GripKind kind = GripKind.Handle, bool stout = false, bool palmFit = false)
+        {
+            Centre = centre; Radius = radius; Kind = kind; Stout = stout; PalmFit = palmFit;
+        }
     }
 
-    public const float TwoHandSpacing = 0.13f;   // m between the two fists on a shared grip (the first-person rig's off hand)
-    const float FistHalfWidth = 0.045f;          // m: half a fist along the grip; the fist's middle stays this far below a guard
-    const float MinHalfGrip = 0.04f;             // m: the fist's middle is at least this far below the guard on a short grip
+    public const float TwoHandSpacing = 0.13f;      // m between the two fists on a two-handed sword/katana hilt
+    public const float TwoHandHaftSpacing = 0.13f;  // m between the two fists on a two-handed axe, hammer/mace or polearm haft
+    public static float TwoHandSpacingOf(Weapon w) =>
+        w != null && w.Family is WeaponFamily.Axe or WeaponFamily.Mace or WeaponFamily.Spear ? TwoHandHaftSpacing : TwoHandSpacing;
+
+    const float FistHalfWidth = 0.056f;          // m: half a fist + thumb clearance below a crossguard (UnderGuard is 9.5 mm)
+    const float MinHalfGrip = 0.048f;            // m: minimum grip half-length on short dagger/wand hilts
+    const float OneHandChokeMax = 0.068f;        // m: a one-handed blade is gripped near the upper hilt below the guard, not down by the pommel
     const float SwordGripRadius = 0.015f, DaggerGripRadius = 0.012f, RapierGripRadius = 0.013f, KatanaGripRadius = 0.0145f;
     const float WandGripRadius = 0.0115f, OrbStemRadius = 0.016f, StrapGripRadius = 0.015f;
     const float StockGripRadius = 0.0225f;       // m: half the depth of a crossbow's stock at the trigger
@@ -40,25 +49,30 @@ public static partial class WeaponModel
     // upright: carried like a walking staff (a great axe, a great hammer): the hand at the haft's balance, y 0, not on the leather.
     public static Grip GripOf(Weapon w, bool upright = false)
     {
-        // Below a guard at y 0: the middle of the leather; with two hands, the upper fist, so that the pair is centred on it.
-        float two = w.Hands == Handedness.TwoHanded ? TwoHandSpacing * 0.5f : 0f;
-        float hilt = Mathf.Min(-FistHalfWidth, -Mathf.Max(MinHalfGrip, w.GripLength * 0.5f) + two);
+        // Below a guard at y 0: one-handed blades choke up cleanly under the crossguard; two-handed blades centre the pair on the hilt.
+        bool twoHanded = w.Hands == Handedness.TwoHanded;
+        float halfGrip = Mathf.Max(MinHalfGrip, w.GripLength * 0.5f);
+        float hilt = twoHanded
+            ? Mathf.Min(-FistHalfWidth, -halfGrip + TwoHandSpacing * 0.5f)
+            : Mathf.Clamp(-halfGrip, -OneHandChokeMax, -FistHalfWidth);
         switch (w.Family)
         {
-            case WeaponFamily.Sword: return new Grip(new Vector3(0, hilt, 0), SwordGripRadius);
-            case WeaponFamily.Katana: return new Grip(new Vector3(0, hilt, 0), KatanaGripRadius);
-            case WeaponFamily.Rapier: return new Grip(new Vector3(0, hilt, 0), RapierGripRadius);
-            case WeaponFamily.Dagger: return new Grip(new Vector3(0, hilt, 0), DaggerGripRadius);
-            case WeaponFamily.Wand: return new Grip(new Vector3(0, hilt, 0), WandGripRadius);
+            case WeaponFamily.Sword: return new Grip(new Vector3(0, hilt, 0), SwordGripRadius, palmFit: true);
+            case WeaponFamily.Katana: return new Grip(new Vector3(0, hilt, 0), KatanaGripRadius, palmFit: true);
+            case WeaponFamily.Rapier: return new Grip(new Vector3(0, hilt, 0), RapierGripRadius, palmFit: true);
+            case WeaponFamily.Dagger: return new Grip(new Vector3(0, hilt, 0), DaggerGripRadius, palmFit: true);
+            case WeaponFamily.Wand: return new Grip(new Vector3(0, hilt, 0), WandGripRadius, palmFit: true);
             case WeaponFamily.Axe:
             case WeaponFamily.Mace:
-                return upright ? new Grip(Vector3.zero, w.Width)
-                    : new Grip(new Vector3(0, HaftBottom(w) + HaftGripFromButt + w.GripLength * 0.5f + two, 0), w.Width * HaftGripSwell);
-            case WeaponFamily.Spear: return new Grip(Vector3.zero, w.Width);
-            case WeaponFamily.Staff: return new Grip(GnarledAt(StaffShaft(w), 0f), w.Width);
+                if (upright) return new Grip(Vector3.zero, w.Width, palmFit: true);
+                float baseHold = HaftBottom(w) + HaftGripFromButt + w.GripLength * 0.5f;
+                float haftHold = twoHanded ? Mathf.Max(0.14f, baseHold + TwoHandHaftSpacing) : baseHold;
+                return new Grip(new Vector3(0, haftHold, 0), w.Width * HaftGripSwell, palmFit: true);
+            case WeaponFamily.Spear: return new Grip(Vector3.zero, w.Width, palmFit: true);
+            case WeaponFamily.Staff: return new Grip(GnarledAt(StaffShaft(w), 0f), w.Width, palmFit: true);
             case WeaponFamily.DarkFocus:
-                return w.Type == WeaponType.Totem ? new Grip(GnarledAt(TotemShaft(w), 0f), w.Width) : new Grip(Vector3.zero, w.Width * 0.8f);
-            case WeaponFamily.HolySymbol: return new Grip(new Vector3(0, -0.005f, 0), w.Width * HaftGripSwell); // the middle of its wrap
+                return w.Type == WeaponType.Totem ? new Grip(GnarledAt(TotemShaft(w), 0f), w.Width, palmFit: true) : new Grip(Vector3.zero, w.Width * 0.8f, palmFit: true);
+            case WeaponFamily.HolySymbol: return new Grip(new Vector3(0, -0.005f, 0), w.Width * HaftGripSwell, palmFit: true); // the middle of its wrap
             case WeaponFamily.Crossbow:
             case WeaponFamily.RepeatingCrossbow: return new Grip(Vector3.zero, Mathf.Max(StockGripRadius, w.Width * 0.5f));
             case WeaponFamily.Bow: return new Grip(Vector3.up * BowLift(w), BowHandle(w), stout: true); // a long bow's grip is over its origin; the handle's own thickness
@@ -149,11 +163,14 @@ public static partial class WeaponModel
 
     static void Haft(Kit k, float bottom, float top, float radius, float grip, int rings, Color wood)
     {
+        float wrapLen = k.W.Hands == Handedness.TwoHanded && k.W.Family is WeaponFamily.Axe or WeaponFamily.Mace
+            ? Mathf.Max(grip + TwoHandHaftSpacing, -bottom + 0.20f - HaftGripFromButt)
+            : grip;
         k.Mesh("Asta", Lathe(new[] { new Vector2(radius * 1.35f, bottom), new Vector2(radius * 1.4f, bottom + 0.02f), new Vector2(radius * 1.05f, bottom + 0.04f),
             new Vector2(radius, (bottom + top) / 2), new Vector2(radius * 0.92f, top) }, 10), Vector3.zero, wood, 0f);
-        k.Mesh("Empuñadura", Lathe(new[] { new Vector2(radius * 1.15f, bottom + HaftGripFromButt), new Vector2(radius * 1.15f, bottom + HaftGripFromButt + grip) }, 10), Vector3.zero, LeatherColor, 0f);
+        k.Mesh("Empuñadura", Lathe(new[] { new Vector2(radius * 1.15f, bottom + HaftGripFromButt), new Vector2(radius * 1.15f, bottom + HaftGripFromButt + wrapLen) }, 10), Vector3.zero, LeatherColor, 0f);
         for (int i = 0; i < rings; i++)
-            k.Disc("Anilla", new Vector3(0, bottom + 0.08f + grip + (top - bottom - grip - 0.25f) * (i + 1) / (rings + 1), 0), Vector3.up, radius * 1.2f, 0.014f, k.Trim, 0.8f);
+            k.Disc("Anilla", new Vector3(0, bottom + 0.08f + wrapLen + (top - bottom - wrapLen - 0.25f) * (i + 1) / (rings + 1), 0), Vector3.up, radius * 1.2f, 0.014f, k.Trim, 0.8f);
     }
 
     // ---------- Forged heads: axes, halberds, hammers and maces (docs/borradores/referencias_armas_cabezas.md) ----------

@@ -192,7 +192,9 @@ public partial class GuildBootstrap
 
         float subY = top + titleH + Mathf.Round(MainMenuSubtitleGap * s);
         // the long light-novel-style subtitle under the big title (author, 2026-12-09)
-        var subContent = new GUIContent("Morí y reencarné en otro mundo como el líder de un gremio de aventureros");
+        var subContent = new GUIContent(Loc.T(
+            "Morí y reencarné en otro mundo como el líder de un gremio de aventureros",
+            "I died and woke up in another world running an adventurers' guild"));
         var subSize = UiTheme.WindowSmall.CalcSize(subContent);
         float subW = Mathf.Min(Screen.width - left - MainMenuEdgeMargin, Mathf.Ceil(subSize.x) + 4f);
         float subH = Mathf.Ceil(UiTheme.WindowSmall.CalcHeight(subContent, subW)) + 2f;
@@ -211,39 +213,39 @@ public partial class GuildBootstrap
 
         if (loadedFromSave)
         {
-            if (GUILayout.Button("Continuar partida", UiTheme.Button, GUILayout.Height(btnH)))
+            if (GUILayout.Button(Loc.T("Continuar partida", "Continue"), UiTheme.Button, GUILayout.Height(btnH)))
                 CloseMainMenuAndResume();
         }
         else
         {
-            GUILayout.Button("Continuar partida", UiTheme.ButtonOff, GUILayout.Height(btnH));
+            GUILayout.Button(Loc.T("Continuar partida", "Continue"), UiTheme.ButtonOff, GUILayout.Height(btnH));
         }
 
         GUILayout.Space(gap);
-        if (GUILayout.Button("Cargar partida", mainMenuHasSlots ? UiTheme.Button : UiTheme.ButtonOff, GUILayout.Height(btnH)) && mainMenuHasSlots)
+        if (GUILayout.Button(Loc.T("Cargar partida", "Load game"), mainMenuHasSlots ? UiTheme.Button : UiTheme.ButtonOff, GUILayout.Height(btnH)) && mainMenuHasSlots)
             OpenSaveSlots(SlotAction.Load);
 
         GUILayout.Space(gap);
-        if (GUILayout.Button("Nueva partida (Jefe)", UiTheme.Button, GUILayout.Height(btnH)))
+        if (GUILayout.Button(Loc.T("Nueva partida (Jefe)", "New game (GuildMaster)"), UiTheme.Button, GUILayout.Height(btnH)))
             StartNewGameFromMenu(adventurer: false);
 
         GUILayout.Space(gap);
-        if (GUILayout.Button("Nueva partida (Streamer)", UiTheme.Button, GUILayout.Height(btnH)))
+        if (GUILayout.Button(Loc.T("Nueva partida (Streamer)", "New game (Streamer)"), UiTheme.Button, GUILayout.Height(btnH)))
             StartNewGameFromMenu(adventurer: false, streamer: true);
 
         GUILayout.Space(gap);
-        if (GUILayout.Button("Nueva partida (Aventurero)", UiTheme.Button, GUILayout.Height(btnH)))
+        if (GUILayout.Button(Loc.T("Nueva partida (Aventurero)", "New game (Adventurer)"), UiTheme.Button, GUILayout.Height(btnH)))
             StartNewGameFromMenu(adventurer: true);
 
         GUILayout.Space(gap);
-        if (GUILayout.Button("Tutorial", UiTheme.Button, GUILayout.Height(btnH)))
+        if (GUILayout.Button(Loc.T("Tutorial", "Guide"), UiTheme.Button, GUILayout.Height(btnH)))
         {
             tutorialPage = 0;
             pausePage = PausePage.Tutorial;
         }
 
         GUILayout.Space(gap);
-        if (GUILayout.Button("Opciones", UiTheme.Button, GUILayout.Height(btnH)))
+        if (GUILayout.Button(Loc.T("Opciones", "Options"), UiTheme.Button, GUILayout.Height(btnH)))
         {
             optionsScroll = Vector2.zero;
             pausePage = PausePage.Options;
@@ -251,14 +253,14 @@ public partial class GuildBootstrap
 
         GUILayout.Space(gap);
         GUILayout.BeginHorizontal();
-        GUILayout.Button("Servidores", UiTheme.ButtonOff, GUILayout.Height(btnH), GUILayout.ExpandWidth(true));
+        GUILayout.Button(Loc.T("Servidores", "Servers"), UiTheme.ButtonOff, GUILayout.Height(btnH), GUILayout.ExpandWidth(true));
         GUILayout.Space(gap);
-        GUILayout.Label($"<color=#{accentHex}>Próximamente</color>", UiTheme.WindowSmall,
+        GUILayout.Label($"<color=#{accentHex}>{Loc.T("Próximamente", "Coming soon")}</color>", UiTheme.WindowSmall,
             GUILayout.Width(Mathf.Round(MainMenuSoonWidth * s)), GUILayout.Height(btnH));
         GUILayout.EndHorizontal();
 
         GUILayout.Space(gap);
-        if (GUILayout.Button("Salir", UiTheme.Button, GUILayout.Height(btnH)))
+        if (GUILayout.Button(Loc.T("Salir", "Quit"), UiTheme.Button, GUILayout.Height(btnH)))
             QuitGame();
 
         GUILayout.EndVertical();
@@ -306,7 +308,7 @@ public partial class GuildBootstrap
 
     void DrawMainMenuVersionLabel(float s)
     {
-        var content = new GUIContent("Pre-beta");
+        var content = new GUIContent(Loc.T("Alfa · Máx. nv. 20 / Rara", "Alpha · Max Lv. 20 / Rare"));
         Vector2 size = UiTheme.WindowSmall.CalcSize(content);
         float w = Mathf.Max(Mathf.Ceil(size.x) + 4f, Mathf.Round(MainMenuVersionWidth * s));
         float h = Mathf.Max(Mathf.Ceil(size.y) + 2f, Mathf.Round(MainMenuVersionHeight * s));

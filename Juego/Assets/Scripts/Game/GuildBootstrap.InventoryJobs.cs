@@ -9,7 +9,7 @@ public partial class GuildBootstrap
     const float InventoryJobsColumnGap = 18f;
     const float InventoryJobsRankWidth = 92f;
     const float InventoryJobsUnlearnedAlpha = 0.45f;
-    const string JobBenefitPending = "Sube con el uso · beneficio por definir";
+    static string JobBenefitPending => Loc.T("Sube con el uso · beneficio por definir", "Levels through use · bonus in development");
     GUIStyle jobNoteStyle, jobNoteSource; // the dim note, left-aligned under the job's name (the shared one is centred); remade with it
     GUIStyle JobNoteStyle => jobNoteSource == inventoryDimNoteStyle ? jobNoteStyle
         : jobNoteStyle = new GUIStyle(jobNoteSource = inventoryDimNoteStyle) { alignment = TextAnchor.MiddleLeft };
@@ -31,12 +31,12 @@ public partial class GuildBootstrap
         float rowH = Mathf.Min(Mathf.Round((InventoryJobRowHeight + InventoryInfoRowHeight + InventoryJobRowGap * 3f) * s),
             Mathf.Floor((rect.yMax - pad - top) / rows));
 
-        GUI.Label(new Rect(x, y, colW, headerH), "Oficios principales", inventoryBoxHeadingStyle);
+        GUI.Label(new Rect(x, y, colW, headerH), Loc.T("Oficios principales", "Crafting trades"), inventoryBoxHeadingStyle);
         for (int i = 0; i < ShowcaseTuning.MainJobCount; i++)
             DrawMainJobRow(new Rect(x, top + i * rowH, colW, rowH), (MainJob)i);
 
         float x2 = x + colW + colGap;
-        GUI.Label(new Rect(x2, y, colW, headerH), "Oficios secundarios", inventoryBoxHeadingStyle);
+        GUI.Label(new Rect(x2, y, colW, headerH), Loc.T("Oficios secundarios", "Gathering skills"), inventoryBoxHeadingStyle);
         for (int i = 0; i < GatherTuning.JobCount; i++)
             DrawGatherJobRow(new Rect(x2, top + i * rowH, colW, rowH), (GatherJob)i);
     }
@@ -51,7 +51,7 @@ public partial class GuildBootstrap
             GUI.color = new Color(prev.r, prev.g, prev.b, prev.a * InventoryJobsUnlearnedAlpha);
             JobLines(row, out var top, out var note);
             GUI.Label(top, DisplayText.Of(job), inventoryStatLeftStyle);
-            GUI.Label(note, "Sin aprender · libro de principiante en el Mostrador", JobNoteStyle);
+            GUI.Label(note, Loc.T("Sin aprender · libro de principiante en el Mostrador", "Unlearned · buy manual at the Supply Counter"), JobNoteStyle);
             GUI.color = prev;
             return;
         }
@@ -73,7 +73,7 @@ public partial class GuildBootstrap
         float rankW = rank != null ? Mathf.Round(InventoryJobsRankWidth * s) : 0f;
         JobLines(row, out var top, out var note);
         GUI.Label(new Rect(top.x, top.y, nameW, top.height), name, inventoryStatLeftStyle);
-        GUI.Label(new Rect(top.x + nameW, top.y, levelW, top.height), $"Nv. {level}", inventoryStatRightStyle);
+        GUI.Label(new Rect(top.x + nameW, top.y, levelW, top.height), Loc.IsEnglish ? $"Lv. {level}" : $"Nv. {level}", inventoryStatRightStyle);
         float bx = top.x + nameW + levelW + gap;
         if (rank != null) GUI.Label(new Rect(bx, top.y, rankW, top.height), rank, inventoryStatLeftStyle);
         bx += rankW;
@@ -95,19 +95,26 @@ public partial class GuildBootstrap
         if (!Guild.ArmourRecipes.Any(r => r.Job == job)) return JobBenefitPending;
         var best = ArmourCraftTuning.BestAt(level);
         var (min, max) = Guild.ArmourQualityRange(level);
-        string text = $"Hasta {DisplayText.Of(best)} · calidad {min:0.00}–{max:0.00}";
-        if (best < Rarity.Legendary)
+        string text = Loc.IsEnglish
+            ? $"Up to {DisplayText.Of(best)} · quality {min:0.00}–{max:0.00}"
+            : $"Hasta {DisplayText.Of(best)} · calidad {min:0.00}–{max:0.00}";
+        if (best < ArmouryTuning.AlphaMaxRarity)
         {
             var next = best + 1;
-            text += $" · {ArmourCraftTuning.RankFor(next)} (nv. {ArmourCraftTuning.LevelFor(next)}): {DisplayText.Of(next)}";
+            text += Loc.IsEnglish
+                ? $" · next rank (Lv. {ArmourCraftTuning.LevelFor(next)}): {DisplayText.Of(next)}"
+                : $" · {ArmourCraftTuning.RankFor(next)} (nv. {ArmourCraftTuning.LevelFor(next)}): {DisplayText.Of(next)}";
         }
+        else
+            text += Loc.T(" · Épico+ en desarrollo (Alfa)", " · Epic+ in development (Alpha)");
         return text;
     }
 
     static string GatherJobBenefit(GatherJob job, int level)
     {
         if (job != GatherJob.Miner) return JobBenefitPending;
-        return $"Minado {GatheringRules.MineSeconds(level):0.#} s · +{GatheringRules.OreChanceBonus(level) * 100f:0.#} % mena · " +
-               $"+{GatheringRules.ExtraOreChance(level) * 100f:0.#} % unidad extra";
+        return Loc.IsEnglish
+            ? $"Mine {GatheringRules.MineSeconds(level):0.#} s · +{GatheringRules.OreChanceBonus(level) * 100f:0.#}% ore · +{GatheringRules.ExtraOreChance(level) * 100f:0.#}% extra drop"
+            : $"Minado {GatheringRules.MineSeconds(level):0.#} s · +{GatheringRules.OreChanceBonus(level) * 100f:0.#} % mena · +{GatheringRules.ExtraOreChance(level) * 100f:0.#} % unidad extra";
     }
 }

@@ -9,6 +9,8 @@ public partial class GuildBootstrap
     const int HairToneStylesPerRow = 3;
     readonly ColorPicker creatorHairTonePicker = new ColorPicker();
 
+    static readonly string[] HairToneStyleNamesEn = { "Tips", "Roots", "Streaks", "Tails / back", "Bangs" };
+
     void DrawCreatorHairTone(float s)
     {
         float btnH = Mathf.Round(CreatorControlButtonHeight * s);
@@ -18,16 +20,16 @@ public partial class GuildBootstrap
 
         GUILayout.Space(gap);
         GUILayout.BeginHorizontal();
-        GUILayout.Label("Dos colores", UiTheme.WindowText);
+        GUILayout.Label(Loc.T("Dos colores", "Two-tone hair"), UiTheme.WindowText);
         GUILayout.FlexibleSpace();
         GUI.contentColor = on ? UiTheme.AccentColor : prev;
-        if (UiTheme.FitButton(on ? "Sí" : "No", UiTheme.Button, Mathf.Round(CreatorArrowButtonWidth * s * 2f), btnH))
+        if (UiTheme.FitButton(on ? Loc.T("Sí", "Yes") : Loc.T("No", "No"), UiTheme.Button, Mathf.Round(CreatorArrowButtonWidth * s * 2f), btnH))
             draftLook.Set("hair_two_tone", on ? 0 : 1);
         GUI.contentColor = prev;
         GUILayout.EndHorizontal();
         if (!on) return;
 
-        GUILayout.Label("Estilo de dos colores", UiTheme.WindowText);
+        GUILayout.Label(Loc.T("Estilo de dos colores", "Two-tone style"), UiTheme.WindowText);
         int style = draftLook.Get("hair_tone_style");
         for (int row = 0; row < HairToneStyleNames.Length; row += HairToneStylesPerRow)
         {
@@ -35,7 +37,8 @@ public partial class GuildBootstrap
             for (int i = row; i < Mathf.Min(row + HairToneStylesPerRow, HairToneStyleNames.Length); i++)
             {
                 GUI.contentColor = i == style ? UiTheme.AccentColor : prev;
-                if (UiTheme.FitButton(HairToneStyleNames[i], UiTheme.Button, btnH))
+                string styleLabel = Loc.IsEnglish ? HairToneStyleNamesEn[i] : HairToneStyleNames[i];
+                if (UiTheme.FitButton(styleLabel, UiTheme.Button, btnH))
                     draftLook.Set("hair_tone_style", i);
             }
             GUI.contentColor = prev;
@@ -43,15 +46,15 @@ public partial class GuildBootstrap
         }
 
         GUILayout.Space(gap * 0.5f);
-        GUILayout.Label("Segundo color", UiTheme.WindowText);
+        GUILayout.Label(Loc.T("Segundo color", "Secondary colour"), UiTheme.WindowText);
         var (r, g, b) = ColorCode.Unpack(HairToneLook.From(draftLook).Rgb2);
         var second = new Color(r, g, b);
         if (creatorHairTonePicker.Draw(ref second, s))
             draftLook.Set("hair_color_2", ColorCode.FreeValue(ColorCode.Pack(second.r, second.g, second.b)));
 
-        HairToneBar("hair_tone_start", "Dónde empieza el cambio", HairToneTuning.DefaultStart, s);
-        HairToneBar("hair_tone_soft", "Difuminado", HairToneTuning.DefaultSoft, s);
-        HairToneBar("hair_tone_streaks", "Cantidad de mechas", HairToneTuning.DefaultStreaks, s);
+        HairToneBar("hair_tone_start", Loc.T("Dónde empieza el cambio", "Transition start"), HairToneTuning.DefaultStart, s);
+        HairToneBar("hair_tone_soft", Loc.T("Difuminado", "Blend softness"), HairToneTuning.DefaultSoft, s);
+        HairToneBar("hair_tone_streaks", Loc.T("Cantidad de mechas", "Streak density"), HairToneTuning.DefaultStreaks, s);
     }
 
     void HairToneBar(string id, string label, int fallback, float s)

@@ -4,29 +4,129 @@ using AdventurersGuild.Core;
 // Spanish player-facing labels and tooltip lines for guild resources (used by inventory and storage tooltips).
 public static class ResourceText
 {
-    public static string Name(Guild guild, string resourceId)
+    static readonly Dictionary<string, (string Unit, string Units)> EnglishNames = new()
+    {
+        ["gel_slime"] = ("jar of slime gel", "jars of slime gel"),
+        ["oreja_goblin"] = ("goblin ear", "goblin ears"),
+        ["piel_lobo"] = ("wolf pelt", "wolf pelts"),
+        ["piel_oso"] = ("bear pelt", "bear pelts"),
+        ["garra_oso"] = ("bear claw", "bear claws"),
+        ["carne_oso"] = ("cut of bear meat", "cuts of bear meat"),
+        ["cuero"] = ("hide", "hides"),
+        ["lana"] = ("fleece of wool", "fleeces of wool"),
+        ["colmillo_curvo"] = ("curved fang", "curved fangs"),
+        ["esporas"] = ("pouch of brown spores", "pouches of brown spores"),
+        ["mineral_cobre"] = ("chunk of copper ore", "chunks of copper ore"),
+        ["carbon"] = ("lump of coal", "lumps of coal"),
+        ["mineral_hierro"] = ("chunk of iron ore", "chunks of iron ore"),
+        ["hierbas"] = ("bundle of healing herbs", "bundles of healing herbs"),
+        ["insignia_clan"] = ("clan badge", "clan badges"),
+        ["hueso_antiguo"] = ("ancient bone", "ancient bones"),
+        ["seda_arana"] = ("skein of spider silk", "skeins of spider silk"),
+        ["escama_pantano"] = ("bog scale", "bog scales"),
+        ["mercancia_robada"] = ("bundle of stolen goods", "bundles of stolen goods"),
+        ["hierba_cienaga"] = ("bundle of marsh weed", "bundles of marsh weed"),
+        ["madera_roble"] = ("oak plank", "oak planks"),
+        ["piedra"] = ("stone block", "stone blocks"),
+        ["colmillo_ogro"] = ("ogre tusk", "ogre tusks"),
+        ["esquirla_gargola"] = ("gargoyle shard", "gargoyle shards"),
+        ["corazon_piedra"] = ("stone heart", "stone hearts"),
+        ["lingote_viejo"] = ("old iron ingot", "old iron ingots"),
+        ["escama_guiverno"] = ("wyvern scale", "wyvern scales"),
+        ["acero_maldito"] = ("cursed steel ingot", "cursed steel ingots"),
+        ["cuerno_demonio"] = ("demon horn", "demon horns"),
+        ["ala_murcielago"] = ("bat wing", "bat wings"),
+        ["chispa_fatua"] = ("vial of wisp spark", "vials of wisp spark"),
+        ["flor_lunar"] = ("moonblossom", "moonblossoms"),
+        ["velo_espectral"] = ("shred of spectral veil", "shreds of spectral veil"),
+        ["garra_necrofago"] = ("ghoul claw", "ghoul claws"),
+        ["esencia_sombra"] = ("vial of shadow essence", "vials of shadow essence"),
+        ["pocion_menor"] = ("minor healing potion", "minor healing potions"),
+        ["antidoto"] = ("antidote", "antidotes"),
+        ["pocion_mana_menor"] = ("minor mana potion", "minor mana potions"),
+        ["pocion_vigor_menor"] = ("minor stamina draught", "minor stamina draughts"),
+        ["mochila_grande"] = ("heavy pack", "heavy packs"),
+        ["lingote_cobre"] = ("copper ingot", "copper ingots"),
+        ["lingote_hierro"] = ("iron ingot", "iron ingots"),
+        ["trigo"] = ("sheaf of wheat", "sheaves of wheat"),
+        ["lino"] = ("bundle of flax", "bundles of flax"),
+        ["libro_herrero"] = ("Apprentice Smith Manual", "Apprentice Smith Manuals"),
+        ["libro_curtidor"] = ("Apprentice Tanner Manual", "Apprentice Tanner Manuals"),
+        ["libro_sastre"] = ("Apprentice Tailor Manual", "Apprentice Tailor Manuals"),
+        ["libro_cocinero"] = ("Apprentice Cook Manual", "Apprentice Cook Manuals"),
+        ["libro_alquimista"] = ("Apprentice Alchemist Manual", "Apprentice Alchemist Manuals"),
+        ["cantimplora"] = ("empty canteen", "empty canteens"),
+        ["antorcha"] = ("torch", "torches"),
+        ["hacha_lenador"] = ("woodcutter's axe", "woodcutter's axes"),
+        ["cana_pescar"] = ("fishing rod", "fishing rods"),
+        ["lombrices"] = ("earthworm", "earthworms"),
+        ["flecha_madera"] = ("wooden arrow", "wooden arrows"),
+        ["flecha_hierro"] = ("iron-tipped arrow", "iron-tipped arrows"),
+        ["flecha_acero"] = ("steel-tipped arrow", "steel-tipped arrows"),
+        ["virote_madera"] = ("wooden bolt", "wooden bolts"),
+        ["virote_hierro"] = ("iron bolt", "iron bolts"),
+        ["virote_acero"] = ("steel bolt", "steel bolts"),
+        ["cantimplora_llena"] = ("full canteen", "full canteens"),
+        ["pan"] = ("loaf of bread", "loaves of bread"),
+        ["manzana"] = ("apple", "apples"),
+        ["hongo"] = ("mushroom", "mushrooms"),
+        ["baya"] = ("handful of berries", "handfuls of berries"),
+        ["zanahoria"] = ("carrot", "carrots"),
+        ["repollo"] = ("cabbage", "cabbages"),
+        ["papa"] = ("potato", "potatoes"),
+        ["anillo_laton"] = ("brass ring", "brass rings"),
+        ["pulsera_cobre"] = ("copper bracelet", "copper bracelets"),
+        ["piedra_pulida"] = ("polished stone", "polished stones"),
+        ["pluma"] = ("feather", "feathers"),
+        ["asta"] = ("antler tip", "antler tips"),
+    };
+
+    public static string UnitName(Guild guild, string resourceId, bool plural = true)
     {
         if (string.IsNullOrEmpty(resourceId)) return "";
+        if (Loc.IsEnglish && EnglishNames.TryGetValue(resourceId, out var en))
+            return plural ? en.Units : en.Unit;
         var r = guild?.Story?.FindResource(resourceId);
         if (r != null)
         {
-            if (!string.IsNullOrEmpty(r.Units)) return Capital(r.Units);
-            if (!string.IsNullOrEmpty(r.Unit)) return Capital(r.Unit);
+            string s = plural ? r.Units : r.Unit;
+            if (!string.IsNullOrEmpty(s)) return s;
+            return !string.IsNullOrEmpty(r.Units) ? r.Units : r.Unit ?? resourceId;
         }
         return resourceId;
+    }
+
+    public static string EnglishName(string resourceId, bool plural = false)
+    {
+        if (string.IsNullOrEmpty(resourceId)) return "";
+        if (EnglishNames.TryGetValue(resourceId, out var en))
+            return plural ? en.Units : en.Unit;
+        return resourceId;
+    }
+
+    public static string Name(Guild guild, string resourceId, bool plural)
+    {
+        if (string.IsNullOrEmpty(resourceId)) return "";
+        return Capital(UnitName(guild, resourceId, plural));
+    }
+
+    public static string Name(Guild guild, string resourceId)
+    {
+        if (string.IsNullOrEmpty(resourceId)) return "";
+        return Capital(UnitName(guild, resourceId, plural: true));
     }
 
     public static string Name(Guild guild, GearItem item) =>
         item != null && item.Kind == GearKind.Resource ? Name(guild, item.ResourceId) : "";
 
     public static string RarityLine(GearItem item) =>
-        item != null ? $"Recurso · {DisplayText.Of(item.Rarity)}" : "";
+        item != null ? $"{Loc.T("Recurso", "Resource")} · {DisplayText.Of(item.Rarity)}" : "";
 
     public static string CountLine(GearItem item, int? countOverride = null)
     {
         if (item == null) return "";
         int count = countOverride ?? item.Count;
-        return $"Cantidad: x{count}";
+        return $"{Loc.T("Cantidad", "Count")}: x{count}";
     }
 
     public static string PriceLine(Guild guild, GearItem item)
@@ -34,7 +134,8 @@ public static class ResourceText
         if (guild == null || item == null || item.Kind != GearKind.Resource) return null;
         var r = guild.Story?.FindResource(item.ResourceId);
         if (r == null) return null;
-        return $"Vale unos {Currency.Format(guild.PriceToday(r))} c/u hoy";
+        string fmt = Currency.Format(guild.PriceToday(r));
+        return Loc.IsEnglish ? $"Worth ~{fmt} each today" : $"Vale unos {fmt} c/u hoy";
     }
 
     public static List<string> PurposeLines(Guild guild, GearItem item)
@@ -47,7 +148,7 @@ public static class ResourceText
             int total = System.Math.Max(0, (int)System.Math.Floor(secs));
             int min = total / 60;
             int rem = total % 60;
-            lines.Add($"Duración restante: {min}:{rem:00} min.");
+            lines.Add(Loc.IsEnglish ? $"Burn time left: {min}:{rem:00} min" : $"Duración restante: {min}:{rem:00} min.");
         }
         return lines;
     }
@@ -61,40 +162,56 @@ public static class ResourceText
         if (r != null && Guild.IsGoods(r))
         {
             if (Guild.JobForBook(resourceId) is MainJob job)
-                lines.Add($"Para desbloquear la profesión de {DisplayText.Of(job)}; doble clic para leerlo.");
+                lines.Add(Loc.IsEnglish
+                    ? $"Unlocks the {DisplayText.Of(job)} trade; double-click to read."
+                    : $"Para desbloquear la profesión de {DisplayText.Of(job)}; doble clic para leerlo.");
             else if (resourceId == ShowcaseTuning.CanteenId)
-                lines.Add("Para llevar agua; se llena en el pozo de la plaza.");
+                lines.Add(Loc.T("Para llevar agua; se llena en el pozo de la plaza.", "Carries water; refill at the town square well."));
             else if (resourceId == ShowcaseTuning.TorchId)
-                lines.Add("Ilumina cuevas y noches al equiparla en la mano secundaria (T: encender/apagar, G: lanzar al suelo). Clic derecho o doble clic para equipar.");
+                lines.Add(Loc.T(
+                    "Ilumina cuevas y noches al equiparla en la mano secundaria (T: encender/apagar, G: lanzar al suelo). Clic derecho o doble clic para equipar.",
+                    "Lights caves and nights when held in your off-hand (T: toggle flame, G: toss on the ground). Right-click or double-click to equip."));
             else if (resourceId == ShowcaseTuning.AxeId)
-                lines.Add("Para talar árboles en los encargos; hay que llevarla en la mochila.");
+                lines.Add(Loc.T(
+                    "No se equipa: llévala en la mochila. Los árboles del pueblo no se talan; toma un encargo de bosque en el tablón de contratos (o con O), sal por el portón y mantén E frente a un árbol.",
+                    "Not equipped — keep it in your pack. Town trees cannot be felled; take a forest errand at the contract board (or press O), exit through the gate, and hold E at a tree."));
             else if (resourceId == ShowcaseTuning.RodId)
-                lines.Add("Para pescar en los ríos de los encargos; hay que llevarla en la mochila, con carnada.");
+                lines.Add(Loc.T(
+                    "No se equipa: llévala en la mochila con carnada. Toma un encargo de bosque en el tablón de contratos (o con O), sal por el portón y mantén E en la orilla del río.",
+                    "Not equipped — keep it in your pack with bait. Take a forest errand at the contract board (or press O), exit through the gate, and hold E at a riverbank."));
             else if (resourceId == ShowcaseTuning.BaitId)
-                lines.Add("Carnada para la caña: se va una con cada pez que pica. También se cavan en la tierra húmeda de las orillas.");
+                lines.Add(Loc.T("Carnada para la caña: se va una con cada pez que pica. También se cavan en la tierra húmeda de las orillas.", "Fishing bait: uses one per bite. You can also dig up more along damp riverbanks."));
             else if (Ammo.KindOf(resourceId) is AmmoKind ammo)
             {
-                lines.Add(ammo == AmmoKind.Arrow ? "Munición de arco." : "Munición de ballesta.");
-                lines.Add($"Daño del tiro: ×{Ammo.DamageFactor(resourceId):0.#}");
-                lines.Add(guild.PlayerGear.ChosenAmmo(ammo) == resourceId ? "En uso." : "Doble clic para usarla.");
+                lines.Add(ammo == AmmoKind.Arrow
+                    ? Loc.T("Munición de arco.", "Bow ammunition.")
+                    : Loc.T("Munición de ballesta.", "Crossbow ammunition."));
+                lines.Add($"{Loc.T("Daño del tiro", "Shot damage")}: ×{Ammo.DamageFactor(resourceId):0.#}");
+                lines.Add(guild.PlayerGear.ChosenAmmo(ammo) == resourceId
+                    ? Loc.T("En uso.", "Equipped.")
+                    : Loc.T("Doble clic para usarla.", "Double-click to equip."));
             }
             else if (resourceId == ShowcaseTuning.FullCanteenId)
-                lines.Add($"Beberla da {NeedsTuning.WaterRestores} de sed y queda vacía.");
+                lines.Add(Loc.IsEnglish
+                    ? $"Restores {NeedsTuning.WaterRestores} thirst and empties the canteen."
+                    : $"Beberla da {NeedsTuning.WaterRestores} de sed y queda vacía.");
             else if (resourceId == NeedsTuning.BreadId)
-                lines.Add($"Comerlo da {NeedsTuning.BreadRestores} de hambre.");
+                lines.Add(Loc.IsEnglish
+                    ? $"Restores {NeedsTuning.BreadRestores} hunger."
+                    : $"Comerlo da {NeedsTuning.BreadRestores} de hambre.");
             return lines;
         }
 
         switch (guild.UseOf(resourceId))
         {
             case ResourceUse.Crown:
-                lines.Add("Se vende a la Corona");
+                lines.Add(Loc.T("Se vende a la Corona", "Sold to the Crown"));
                 break;
             case ResourceUse.Shop:
-                lines.Add("Se vende en la tienda del gremio");
+                lines.Add(Loc.T("Se vende en la tienda del gremio", "Sold in the guild shop"));
                 break;
             case ResourceUse.NotBought:
-                lines.Add("El gremio no lo compra");
+                lines.Add(Loc.T("El gremio no lo compra", "Not bought by the guild"));
                 break;
         }
 
@@ -103,28 +220,36 @@ public static class ResourceText
             if (!UsesInput(recipe, resourceId)) continue;
             string product = RecipeProductName(guild, recipe);
             string trade = DisplayText.Of(recipe.Trade);
-            lines.Add($"Se usa para fabricar: {product} ({trade})");
+            lines.Add(Loc.IsEnglish ? $"Used to craft: {product} ({trade})" : $"Se usa para fabricar: {product} ({trade})");
         }
 
         foreach (var recipe in Guild.ArmourRecipes)
             if (recipe.Uses(resourceId))
-                lines.Add($"Se usa para fabricar: armadura {DisplayText.Of(recipe.Rarity).ToLowerInvariant()} ({DisplayText.Of(recipe.Job)})");
+                lines.Add(Loc.IsEnglish
+                    ? $"Used to craft: {DisplayText.Of(recipe.Rarity).ToLowerInvariant()} armour ({DisplayText.Of(recipe.Job)})"
+                    : $"Se usa para fabricar: armadura {DisplayText.Of(recipe.Rarity).ToLowerInvariant()} ({DisplayText.Of(recipe.Job)})");
 
         if (r != null && r.Crafted)
         {
             if (resourceId == Guild.PotionId)
-                lines.Add($"Restaura {(int)System.Math.Round(ConsumableTuning.MinorHealthShare * 100.0)}% de vida.");
+                lines.Add(Loc.IsEnglish
+                    ? $"Restores {(int)System.Math.Round(ConsumableTuning.MinorHealthShare * 100.0)}% health."
+                    : $"Restaura {(int)System.Math.Round(ConsumableTuning.MinorHealthShare * 100.0)}% de vida.");
             else if (resourceId == Guild.AntidoteId)
-                lines.Add("Cura venenos y protege en combate y misiones.");
+                lines.Add(Loc.T("Cura venenos y protege en combate y misiones.", "Cures poison and guards against toxins in combat and missions."));
             else if (resourceId == Guild.ManaPotionId)
-                lines.Add($"Restaura {(int)System.Math.Round(PotionRules.ManaShare * 100.0)}% de maná.");
+                lines.Add(Loc.IsEnglish
+                    ? $"Restores {(int)System.Math.Round(PotionRules.ManaShare * 100.0)}% mana."
+                    : $"Restaura {(int)System.Math.Round(PotionRules.ManaShare * 100.0)}% de maná.");
             else if (resourceId == Guild.VigorPotionId)
-                lines.Add($"Restaura {(int)PotionRules.VigorAmount} de vigor.");
+                lines.Add(Loc.IsEnglish
+                    ? $"Restores {(int)PotionRules.VigorAmount} stamina."
+                    : $"Restaura {(int)PotionRules.VigorAmount} de vigor.");
             bool isAlchemy = resourceId == Guild.PotionId || resourceId == Guild.AntidoteId
                 || resourceId == Guild.ManaPotionId || resourceId == Guild.VigorPotionId;
             lines.Add(isAlchemy
-                ? "Se prepara en la mesa de alquimia o en Almacén → Alquimia."
-                : "Se fabrica en un taller");
+                ? Loc.T("Se prepara en la mesa de alquimia o en Almacén → Alquimia.", "Brewed at the alchemy bench or via Storeroom → Alchemy.")
+                : Loc.T("Se fabrica en un taller", "Crafted at a workshop"));
         }
 
         return lines;
@@ -143,26 +268,35 @@ public static class ResourceText
     {
         if (!string.IsNullOrEmpty(recipe.ProductId))
         {
-            var prod = guild?.Story?.FindResource(recipe.ProductId);
-            if (prod != null)
-                return !string.IsNullOrEmpty(prod.Unit) ? prod.Unit : prod.Units;
-            return recipe.ProductId;
+            string name = UnitName(guild, recipe.ProductId, plural: false);
+            return string.IsNullOrEmpty(name) ? recipe.ProductId : name;
         }
         if (recipe.WeaponRarity is Rarity rarity)
             return ForgedWeaponName(rarity);
-        return "arma";
+        return Loc.T("arma", "weapon");
     }
 
-    static string ForgedWeaponName(Rarity rarity) => rarity switch
-    {
-        Rarity.Common => "arma común",
-        Rarity.Uncommon => "arma poco común",
-        Rarity.Rare => "arma rara",
-        Rarity.Epic => "arma épica",
-        Rarity.Legendary => "arma legendaria",
-        Rarity.Mythic => "arma mítica",
-        _ => "arma",
-    };
+    static string ForgedWeaponName(Rarity rarity) => Loc.IsEnglish
+        ? rarity switch
+        {
+            Rarity.Common => "common weapon",
+            Rarity.Uncommon => "uncommon weapon",
+            Rarity.Rare => "rare weapon",
+            Rarity.Epic => "epic weapon",
+            Rarity.Legendary => "legendary weapon",
+            Rarity.Mythic => "mythic weapon",
+            _ => "weapon",
+        }
+        : rarity switch
+        {
+            Rarity.Common => "arma común",
+            Rarity.Uncommon => "arma poco común",
+            Rarity.Rare => "arma rara",
+            Rarity.Epic => "arma épica",
+            Rarity.Legendary => "arma legendaria",
+            Rarity.Mythic => "arma mítica",
+            _ => "arma",
+        };
 
     static string Capital(string text) =>
         string.IsNullOrEmpty(text) ? "" : char.ToUpperInvariant(text[0]) + text.Substring(1);

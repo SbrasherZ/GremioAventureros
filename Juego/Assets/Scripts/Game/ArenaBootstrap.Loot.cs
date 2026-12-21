@@ -90,15 +90,16 @@ public sealed partial class ArenaBootstrap
         var n = ForestRun.Loot[index];
         return n.Kind switch
         {
-            LootNodeKind.Crate => "E: romper la caja",
-            LootNodeKind.Barrel => "E: romper el barril",
-            LootNodeKind.Chest => "E: abrir el cofre",
-            _ => n.Contents.Count > 0 ? $"E: recoger {LootItemName(n.Contents[0].ItemId, n.Contents[0].Units)}" : "E: recoger las monedas",
+            LootNodeKind.Crate => Loc.T("E: romper la caja", "E: break crate"),
+            LootNodeKind.Barrel => Loc.T("E: romper el barril", "E: break barrel"),
+            LootNodeKind.Chest => Loc.T("E: abrir el cofre", "E: open chest"),
+            _ => n.Contents.Count > 0 ? Loc.T($"E: recoger {LootItemName(n.Contents[0].ItemId, n.Contents[0].Units)}", $"E: take {LootItemName(n.Contents[0].ItemId, n.Contents[0].Units)}") : Loc.T("E: recoger las monedas", "E: pick up coins"),
         };
     }
 
     string LootItemName(string id, int units)
     {
+        if (Loc.IsEnglish) return ResourceText.EnglishName(id, plural: units != 1);
         var res = QuickStory.FindResource(id);
         return res == null ? id : units == 1 ? res.Unit : res.Units;
     }
@@ -108,9 +109,9 @@ public sealed partial class ArenaBootstrap
     {
         var parts = new List<string>(n.Contents.Count + 1);
         foreach (var (id, units) in n.Contents) parts.Add($"+{units} {LootItemName(id, units)}");
-        if (n.Copper > 0) parts.Add($"+{n.Copper} de cobre");
+        if (n.Copper > 0) parts.Add(Loc.T($"+{n.Copper} de cobre", $"+{n.Copper} copper"));
         if (parts.Count > 0) return string.Join(", ", parts);
-        return n.Kind == LootNodeKind.Barrel ? "Vacío" : "Vacía";
+        return n.Kind == LootNodeKind.Barrel ? Loc.T("Vacío", "Empty") : Loc.T("Vacía", "Empty");
     }
 
     bool OpenForestLoot(int index)
@@ -148,7 +149,7 @@ public sealed partial class ArenaBootstrap
         }
         string text = FormatLootContents(n);
         Floating(at + Vector3.up * 0.8f, text, ForestGameTuning.PickupFloaterColor);
-        string verb = n.Kind == LootNodeKind.Chest ? "Cofre" : n.Kind == LootNodeKind.Crate ? "Caja rota" : n.Kind == LootNodeKind.Barrel ? "Barril roto" : "Recogido";
+        string verb = n.Kind == LootNodeKind.Chest ? Loc.T("Cofre", "Chest") : n.Kind == LootNodeKind.Crate ? Loc.T("Caja rota", "Broken crate") : n.Kind == LootNodeKind.Barrel ? Loc.T("Barril roto", "Broken barrel") : Loc.T("Recogido", "Picked up");
         Note($"{verb}: {text}");
         return true;
     }
@@ -165,8 +166,8 @@ public sealed partial class ArenaBootstrap
         }
         var parts = new List<string>();
         foreach (var pair in totals) parts.Add($"{pair.Value} {LootItemName(pair.Key, pair.Value)}");
-        if (ForestRun.LootCopper > 0) parts.Add($"{ForestRun.LootCopper} de cobre");
-        return parts.Count == 0 ? "" : "Botín: " + string.Join(", ", parts);
+        if (ForestRun.LootCopper > 0) parts.Add(Loc.T($"{ForestRun.LootCopper} de cobre", $"{ForestRun.LootCopper} copper"));
+        return parts.Count == 0 ? "" : Loc.T("Botín: ", "Loot: ") + string.Join(", ", parts);
     }
 
     // ---------- Test helpers ----------

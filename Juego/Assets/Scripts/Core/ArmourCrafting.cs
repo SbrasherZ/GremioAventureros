@@ -28,15 +28,14 @@ namespace AdventurersGuild.Core
         public static string RankAt(int level) => level >= ShowcaseTuning.MaxMainJobLevel ? TopRankName
             : RankNames[level >= LegendaryLevel ? 3 : level >= EpicLevel ? 2 : level >= RareLevel ? 1 : 0];
 
+        // In Alpha, crafting caps at Rare; Epic, Legendary and Mythic remain locked until post-alpha.
         public static Rarity BestAt(int level) =>
-            level >= LegendaryLevel ? Rarity.Legendary : level >= EpicLevel ? Rarity.Epic : level >= RareLevel ? Rarity.Rare : Rarity.Uncommon;
+            level >= RareLevel ? Rarity.Rare : Rarity.Uncommon;
 
         public static int LevelFor(Rarity rarity) => rarity switch
         {
             Rarity.Common or Rarity.Uncommon => 1,
             Rarity.Rare => RareLevel,
-            Rarity.Epic => EpicLevel,
-            Rarity.Legendary => LegendaryLevel,
             _ => int.MaxValue,
         };
     }

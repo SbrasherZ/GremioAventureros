@@ -1,11 +1,21 @@
 using System;
 using System.Collections.Generic;
+using System.Reflection;
 using UnityEngine;
+using UnityEngine.Experimental.Rendering;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 #if UNITY_EDITOR
 using UnityEditor;
 #endif
+
+public enum ResolvedUpscaler
+{
+    Auto = 0,
+    Stp = 1,
+    Fsr = 2,
+    Linear = 3,
+}
 
 /// <summary>
 /// Switches Unity Quality Levels by name, applies PC graphics and camera settings to a runtime clone
@@ -65,6 +75,15 @@ public static class GraphicsApplier
     static Camera guildCamera;
     static Camera outingCamera;
 
+    static bool stpRuntimeFailed;
+    static bool renderGraphFallbackTriggered;
+    static bool logWatchdogRegistered;
+    static bool stpReflectionResolved;
+    static MethodInfo getStpResourcesMethod;
+    static PropertyInfo stpSetupCsProp;
+    static PropertyInfo stpPreTaaCsProp;
+    static PropertyInfo stpTaaCsProp;
+
 #if UNITY_EDITOR
     static bool editorHookRegistered;
 #endif
@@ -110,6 +129,148 @@ public static class GraphicsApplier
         guildCamera = null;
         outingCamera = null;
         conversationFocus = 0f;
+        stpRuntimeFailed = false;
+        renderGraphFallbackTriggered = false;
+        EnsureLogWatchdogRegistered();
+    }
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+    static void EnsureLogWatchdogRegistered()
+    {
+        if (logWatchdogRegistered) return;
+        logWatchdogRegistered = true;
+        Application.logMessageReceived += OnLogMessageReceived;
+    }
+
+    /// <summary>
+    /// Pure decision helper (testable in EditMode): selects the safest upscaler for <paramref name="renderScale"/>.
+    /// </summary>
+    public static ResolvedUpscaler ChooseUpscaler(float renderScale, bool stpReady, bool fsrSupported)
+    {
+        if (renderScale >= 1f - 0.001f)
+            return ResolvedUpscaler.Auto;
+        if (stpReady)
+            return ResolvedUpscaler.Stp;
+        return fsrSupported ? ResolvedUpscaler.Fsr : ResolvedUpscaler.Linear;
+    }
+
+    static UpscalingFilterSelection ToUrpUpscalingFilter(ResolvedUpscaler choice) => choice switch
+    {
+        ResolvedUpscaler.Stp => UpscalingFilterSelection.STP,
+        ResolvedUpscaler.Fsr => UpscalingFilterSelection.FSR,
+        ResolvedUpscaler.Linear => UpscalingFilterSelection.Linear,
+        _ => UpscalingFilterSelection.Auto,
+    };
+
+    /// <summary>
+    /// Verifies not only GPU support for STP (compute shaders + random-write intermediate formats),
+    /// but also that Unity's internal STP.RuntimeResources compute shaders were not stripped from the build.
+    /// </summary>
+    public static bool IsStpRuntimeReady()
+    {
+        if (stpRuntimeFailed || !STP.IsSupported())
+            return false;
+
+        // STP creates random-write (UAV) intermediate textures in A2B10G10R10_UNormPack32 and R8_UNorm.
+        if (!SystemInfo.IsFormatSupported(GraphicsFormat.A2B10G10R10_UNormPack32, GraphicsFormatUsage.LoadStore)
+            || !SystemInfo.IsFormatSupported(GraphicsFormat.R8_UNorm, GraphicsFormatUsage.LoadStore))
+            return false;
+
+        return HasBundledStpComputeShaders();
+    }
+
+    public static bool HasBundledStpComputeShaders()
+    {
+        if (!stpReflectionResolved)
+        {
+            stpReflectionResolved = true;
+            const BindingFlags Flags = BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Instance;
+            Type rrType = typeof(STP).GetNestedType("RuntimeResources", BindingFlags.NonPublic | BindingFlags.Public);
+            if (rrType != null)
+            {
+                MethodInfo genericGetter = typeof(GraphicsSettings).GetMethod(
+                    "GetRenderPipelineSettings",
+                    BindingFlags.Public | BindingFlags.Static,
+                    binder: null,
+                    types: Type.EmptyTypes,
+                    modifiers: null);
+                if (genericGetter != null && genericGetter.IsGenericMethodDefinition)
+                    getStpResourcesMethod = genericGetter.MakeGenericMethod(rrType);
+
+                stpSetupCsProp = rrType.GetProperty("setupCS", Flags);
+                stpPreTaaCsProp = rrType.GetProperty("preTaaCS", Flags);
+                stpTaaCsProp = rrType.GetProperty("taaCS", Flags);
+            }
+        }
+
+        if (getStpResourcesMethod == null || stpSetupCsProp == null || stpPreTaaCsProp == null || stpTaaCsProp == null)
+            return false;
+
+        try
+        {
+            object resources = getStpResourcesMethod.Invoke(null, null);
+            if (resources == null) return false;
+            var setup = stpSetupCsProp.GetValue(resources) as ComputeShader;
+            var preTaa = stpPreTaaCsProp.GetValue(resources) as ComputeShader;
+            var taa = stpTaaCsProp.GetValue(resources) as ComputeShader;
+            return setup != null && preTaa != null && taa != null;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    // Self-healing watchdog (CRA-02): if STP or RenderGraph throws at renderScale < 1, step down from STP immediately,
+    // and if RenderGraph still fails, restore RenderScale to 1.0 in PlayerPrefs so the player is never trapped in a black screen.
+    public static bool HandleRenderScaleFailureLog(string condition, string stackTrace, LogType type)
+    {
+        if (type != LogType.Exception && type != LogType.Error)
+            return false;
+        if (GameSettings.RenderScale >= 1f - 0.001f)
+            return false;
+
+        string hay = (condition ?? string.Empty) + "\n" + (stackTrace ?? string.Empty);
+        bool isStpError = hay.IndexOf("STP.Execute", StringComparison.OrdinalIgnoreCase) >= 0
+            || hay.IndexOf("UnityEngine.Rendering.STP", StringComparison.OrdinalIgnoreCase) >= 0
+            || hay.IndexOf("StpUtils", StringComparison.OrdinalIgnoreCase) >= 0;
+        bool isRenderGraphError = hay.IndexOf("Render Graph Execution error", StringComparison.OrdinalIgnoreCase) >= 0;
+        if (!isStpError && !isRenderGraphError)
+            return false;
+
+        if (!stpRuntimeFailed)
+        {
+            stpRuntimeFailed = true;
+            if (runtimeUrpAsset != null)
+                ApplyUrpAssetSettings(runtimeUrpAsset);
+            Debug.LogWarning("GraphicsApplier: STP failed at sub-1.0 render scale; switched upscaler to spatial fallback.");
+            return true;
+        }
+
+        if (!renderGraphFallbackTriggered)
+        {
+            renderGraphFallbackTriggered = true;
+            PlayerPrefs.SetFloat(GameSettings.RenderScaleKey, GameSettings.DefaultRenderScale);
+            PlayerPrefs.Save();
+            if (runtimeUrpAsset != null)
+                ApplyUrpAssetSettings(runtimeUrpAsset);
+            Debug.LogWarning("GraphicsApplier: RenderGraph failed below 1.0 render scale; restored RenderScale to 1.0.");
+            return true;
+        }
+
+        return false;
+    }
+
+    static void OnLogMessageReceived(string condition, string stackTrace, LogType type)
+    {
+        if (GameSettings.UnderTest) return;
+        HandleRenderScaleFailureLog(condition, stackTrace, type);
+    }
+
+    public static void ResetStpFailureStateForTest()
+    {
+        stpRuntimeFailed = false;
+        renderGraphFallbackTriggered = false;
     }
 
     /// <summary>
@@ -320,11 +481,13 @@ public static class GraphicsApplier
         asset.shadowDistance = anyShadows ? GameSettings.ShadowDistance : 0f;
         asset.shadowCascadeCount = GameSettings.SunShadowCascades;
         asset.additionalLightsShadowmapResolution = GameSettings.AdditionalLightShadowAtlasResolution;
-        // STP upscaling below full scale; it is temporal, and URP runs neither TAA nor STP with MSAA on.
+        // STP upscaling below full scale when its compute shaders and UAV formats are ready; otherwise FSR / Linear spatial fallback.
+        // URP runs neither TAA nor STP with MSAA on.
         float scale = GameSettings.RenderScale;
-        bool stp = scale < 1f && SystemInfo.supportsComputeShaders;
+        ResolvedUpscaler upscaler = ChooseUpscaler(scale, IsStpRuntimeReady(), FSRUtils.IsSupported());
+        bool stp = upscaler == ResolvedUpscaler.Stp;
         asset.renderScale = scale;
-        asset.upscalingFilter = stp ? UpscalingFilterSelection.STP : UpscalingFilterSelection.Auto;
+        asset.upscalingFilter = ToUrpUpscalingFilter(upscaler);
         bool temporal = stp || GameSettings.ScreenAa == ScreenAntialiasing.Taa;
         asset.msaaSampleCount = temporal ? GameSettings.MsaaOff : GameSettings.MsaaSamples;
     }

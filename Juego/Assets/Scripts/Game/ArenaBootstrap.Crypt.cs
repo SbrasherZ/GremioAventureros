@@ -447,8 +447,8 @@ public sealed partial class ArenaBootstrap
         if (Fx && !Fx.CaveAmbiencePlaying) Fx.StartCaveAmbience(CaveTuningGame.CaveAmbienceVolume);
 
         string rarityLabel = CryptRaritySpanish(map.EffectiveRarity);
-        Banner($"Cripta · {rarityLabel}", CryptGameTuning.StartBannerSeconds);
-        Note($"Entras en una cripta {rarityLabel.ToLowerInvariant()} ({map.MainRoomCount} salas)");
+        Banner(Loc.T($"Cripta · {rarityLabel}", $"Crypt · {rarityLabel}"), CryptGameTuning.StartBannerSeconds);
+        Note(Loc.T($"Entras en una cripta {rarityLabel.ToLowerInvariant()} ({map.MainRoomCount} salas)", $"You enter a {rarityLabel.ToLowerInvariant()} crypt ({map.MainRoomCount} rooms)"));
     }
 
     void PlacePartyAtPosition(Vector3 anchorWorld, float yaw, bool behindPlayer)
@@ -679,7 +679,7 @@ public sealed partial class ArenaBootstrap
     {
         string rarity = CryptRaritySpanish(CryptMap.EffectiveRarity);
         string roomName = CryptRoomNameSpanish(CurrentCryptRoom());
-        topRightBottom = DrawTopRightLine($"Cripta ({rarity}) · {roomName}", w, s);
+        topRightBottom = DrawTopRightLine(Loc.T($"Cripta ({rarity}) · {roomName}", $"Crypt ({rarity}) · {roomName}"), w, s);
 
         float dist = Player ? FlatDistance(Player.transform.position, cryptStairsWorld) : 0f;
         string secondLine;
@@ -687,12 +687,12 @@ public sealed partial class ArenaBootstrap
         {
             string goals = FormatForestGoalsInline();
             secondLine = string.IsNullOrEmpty(goals)
-                ? $"Escaleras a {dist:0} m"
-                : $"{goals} · Escaleras a {dist:0} m";
+                ? Loc.T($"Escaleras a {dist:0} m", $"Stairs {dist:0} m")
+                : Loc.T($"{goals} · Escaleras a {dist:0} m", $"{goals} · Stairs {dist:0} m");
         }
         else
         {
-            secondLine = $"Escaleras a {dist:0} m";
+            secondLine = Loc.T($"Escaleras a {dist:0} m", $"Stairs {dist:0} m");
         }
         topRightBottom = DrawTopRightLine(secondLine, w, s, topRightBottom + Mathf.Round(4f * s));
 
@@ -702,40 +702,40 @@ public sealed partial class ArenaBootstrap
         if (secretIdx >= 0)
         {
             string prompt = secretHoldTime > 0f
-                ? $"Mantén E para abrir el pasaje ({secretHoldTime:0.0}/{CaveTuningGame.SecretOpenSeconds:0.0} s)"
-                : "Mantén E para examinar la pared";
+                ? Loc.T($"Mantén E para abrir el pasaje ({secretHoldTime:0.0}/{CaveTuningGame.SecretOpenSeconds:0.0} s)", $"Hold E to open the passage ({secretHoldTime:0.0}/{CaveTuningGame.SecretOpenSeconds:0.0} s)")
+                : Loc.T("Mantén E para examinar la pared", "Hold E to examine the wall");
             DrawInteractPrompt(w, h, s, prompt);
         }
         else if (CanAscendCryptStairs())
         {
-            DrawInteractPrompt(w, h, s, "E: subir");
+            DrawInteractPrompt(w, h, s, Loc.T("E: subir", "E: climb up"));
         }
     }
 
     public static string CryptRaritySpanish(Rarity rarity) => CryptTuning.EffectiveRarity(rarity) switch
     {
-        Rarity.Common => "Común",
-        Rarity.Uncommon => "Poco común",
-        Rarity.Rare => "Rara",
-        Rarity.Epic => "Épica",
-        _ => "Legendaria",
+        Rarity.Common => Loc.T("Común", "Common"),
+        Rarity.Uncommon => Loc.T("Poco común", "Uncommon"),
+        Rarity.Rare => Loc.T("Rara", "Rare"),
+        Rarity.Epic => Loc.T("Épica", "Epic"),
+        _ => Loc.T("Legendaria", "Legendary"),
     };
 
     static string CryptRoomNameSpanish(CryptRoom room)
     {
-        if (room == null) return "Pasillo";
+        if (room == null) return Loc.T("Pasillo", "Corridor");
         return room.Kind switch
         {
-            CryptRoomKind.Entrance => "Entrada",
-            CryptRoomKind.Niches => "Sala de nichos",
-            CryptRoomKind.Ossuary => "Osario",
-            CryptRoomKind.TrapHall => "Sala de trampas",
-            CryptRoomKind.Treasure => "Sala del tesoro",
-            CryptRoomKind.Antechamber => "Antecámara",
-            CryptRoomKind.SealedChamber => "Cámara sellada",
-            CryptRoomKind.Secret => "Cámara secreta",
-            CryptRoomKind.Tomb => "Tumba",
-            _ => "Pasillo",
+            CryptRoomKind.Entrance => Loc.T("Entrada", "Entrance"),
+            CryptRoomKind.Niches => Loc.T("Sala de nichos", "Niche Hall"),
+            CryptRoomKind.Ossuary => Loc.T("Osario", "Ossuary"),
+            CryptRoomKind.TrapHall => Loc.T("Sala de trampas", "Trap Hall"),
+            CryptRoomKind.Treasure => Loc.T("Sala del tesoro", "Treasure Room"),
+            CryptRoomKind.Antechamber => Loc.T("Antecámara", "Antechamber"),
+            CryptRoomKind.SealedChamber => Loc.T("Cámara sellada", "Sealed Chamber"),
+            CryptRoomKind.Secret => Loc.T("Cámara secreta", "Secret Chamber"),
+            CryptRoomKind.Tomb => Loc.T("Tumba", "Tomb"),
+            _ => Loc.T("Pasillo", "Corridor"),
         };
     }
 

@@ -3,6 +3,12 @@ using System.Collections.Generic;
 using AdventurersGuild.Core;
 using UnityEngine;
 
+public enum GameLanguage
+{
+    Spanish = 0,
+    English = 1,
+}
+
 public enum GraphicsLevel
 {
     Low = 0,
@@ -197,6 +203,7 @@ public static class GameSettings
     public const string SensitivityKey = "gremio.sensibilidad";
     public const string StyleKey = "gremio.estilo";
     public const string UiScaleKey = "gremio.interfaz.escala";
+    public const string LanguageKey = "gremio.interfaz.idioma";
     public const string TwitchChannelKey = "gremio.twitch";
     public const string KickChannelKey = "gremio.kick";
     public const string ViewerBalloonsKey = "gremio.twitch.globos";
@@ -244,6 +251,7 @@ public static class GameSettings
     public const float MaxSensitivity = 3f;
 
     public const UiStyle DefaultStyle = UiStyle.Isekai;
+    public const GameLanguage DefaultLanguage = GameLanguage.Spanish;
 
     public const float UiScaleNormal = 1.0f;
     public const float UiScaleLarge = 1.25f;
@@ -647,6 +655,32 @@ public static class GameSettings
             UiTheme.Rebuild();
         }
     }
+
+    public static GameLanguage? LanguageOverrideForTest;
+
+    public static GameLanguage Language
+    {
+        get => (GameLanguage)Mathf.Clamp(PlayerPrefs.GetInt(LanguageKey, (int)DefaultLanguage), (int)GameLanguage.Spanish, (int)GameLanguage.English);
+        set
+        {
+            var clamped = (GameLanguage)Mathf.Clamp((int)value, (int)GameLanguage.Spanish, (int)GameLanguage.English);
+            if (PlayerPrefs.HasKey(LanguageKey) && Language == clamped) return;
+            PlayerPrefs.SetInt(LanguageKey, (int)clamped);
+            PlayerPrefs.Save();
+            if (!UnderTest) Changed?.Invoke();
+        }
+    }
+
+    public static GameLanguage EffectiveLanguage =>
+        LanguageOverrideForTest ?? (SafeUnderTestForLanguage() ? DefaultLanguage : Language);
+
+    static bool SafeUnderTestForLanguage()
+    {
+        try { return UnderTest; }
+        catch (System.Security.SecurityException) { return true; }
+    }
+
+    public static bool IsEnglish => EffectiveLanguage == GameLanguage.English;
 
     public static GraphicsLevel GraphicsLevel
     {

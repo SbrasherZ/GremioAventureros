@@ -201,9 +201,10 @@ public partial class GuildBootstrap
         Color prevContent = GUI.contentColor;
         for (int t = 0; t < BuildTabNames.Length; t++)
         {
-            float tw = Mathf.Ceil(UiTheme.Button.CalcSize(new GUIContent(BuildTabNames[t])).x) + Mathf.Round(24f * s);
+            string tabLabel = BuildTabLabel(t);
+            float tw = Mathf.Ceil(UiTheme.Button.CalcSize(new GUIContent(tabLabel)).x) + Mathf.Round(24f * s);
             GUI.contentColor = (BuildTab)t == buildTab ? UiTheme.AccentColor : prevContent;
-            if (UiTheme.FitButton(new Rect(tx, ty, tw, tabH), BuildTabNames[t], UiTheme.Button) && movingPieceIndex < 0)
+            if (UiTheme.FitButton(new Rect(tx, ty, tw, tabH), tabLabel, UiTheme.Button) && movingPieceIndex < 0)
                 SetBuildTab((BuildTab)t);
             tx += tw + Mathf.Round(8f * s);
         }
@@ -240,10 +241,16 @@ public partial class GuildBootstrap
         if (points > 0 && OwnedCount(selected) < AmbienceRules.PiecesCountedPerKind)
         {
             int after = now + points, happyAfter = AmbienceRules.HappinessPerDay(after);
-            string mood = happyAfter > happy ? $"+{happy} → +{happyAfter} felicidad por día" : $"+{happy} felicidad por día";
-            return $"Ambiente del gremio {now}  →  {after} con {NameOf(selected)}  ({mood})";
+            string mood = Loc.IsEnglish
+                ? (happyAfter > happy ? $"+{happy} → +{happyAfter} morale/day" : $"+{happy} morale/day")
+                : (happyAfter > happy ? $"+{happy} → +{happyAfter} felicidad por día" : $"+{happy} felicidad por día");
+            return Loc.IsEnglish
+                ? $"Guild ambience {now}  →  {after} with {NameOf(selected)}  ({mood})"
+                : $"Ambiente del gremio {now}  →  {after} con {NameOf(selected)}  ({mood})";
         }
-        return $"Ambiente del gremio {now}  (+{happy} felicidad por día)";
+        return Loc.IsEnglish
+            ? $"Guild ambience {now}  (+{happy} morale/day)"
+            : $"Ambiente del gremio {now}  (+{happy} felicidad por día)";
     }
 
     bool DrawBuildCard(Rect card, int entry, bool on)
@@ -280,7 +287,9 @@ public partial class GuildBootstrap
         bool counter = Catalog[entry].building == Building.ShopCounter;
         GUI.contentColor = BuildPriceColor;
         int keptCount = StoredCount(entry);
-        GUI.Label(bottom, counter ? "gratis" : keptCount > 0 ? $"guardado ×{keptCount}" : payWithMaterials && Catalog[entry].building == null ? (ShortMaterials(entry) ?? "solo cobre")
+        CoinIcons.Label(bottom, counter ? Loc.T("gratis", "free")
+            : keptCount > 0 ? (Loc.IsEnglish ? $"stored ×{keptCount}" : $"guardado ×{keptCount}")
+            : payWithMaterials && Catalog[entry].building == null ? (ShortMaterials(entry) ?? Loc.T("solo cobre", "copper only"))
             : Currency.Format(CostOf(entry)), buildCardSmall);
         int points = Catalog[entry].building == null ? AmbienceRules.PointsOf(Catalog[entry].model.ToString()) : 0;
         string badge = points > 0 ? $"+{points}" : $"×{OwnedCount(entry)}";
@@ -322,35 +331,37 @@ public partial class GuildBootstrap
         if (movingPieceIndex >= 0 && movingPieceIndex < placed.Count && placed[movingPieceIndex].piece)
         {
             entry = placed[movingPieceIndex].entry;
-            state = "Moviendo esta pieza";
+            state = Loc.T("Moviendo esta pieza", "Moving this piece");
         }
         else if (aimedPlacedIndex >= 0 && aimedPlacedIndex < placed.Count && placed[aimedPlacedIndex].piece)
         {
             entry = placed[aimedPlacedIndex].entry;
-            state = "Bajo la mira";
+            state = Loc.T("Bajo la mira", "Aimed at");
         }
 
         var rows = new List<(string key, string value)>();
         bool counter = Catalog[entry].building == Building.ShopCounter;
         int kept = StoredCount(entry);
-        rows.Add(("Precio", counter ? "gratis" : kept > 0 ? $"gratis: tienes {kept} guardado{(kept > 1 ? "s" : "")}" : Currency.Format(CostOf(entry))));
+        rows.Add((Loc.T("Precio", "Price"), counter ? Loc.T("gratis", "free")
+            : kept > 0 ? (Loc.IsEnglish ? $"free: {kept} stored" : $"gratis: tienes {kept} guardado{(kept > 1 ? "s" : "")}")
+            : Currency.Format(CostOf(entry))));
         if (Catalog[entry].building == null)
-            rows.Add(("Materiales", (MaterialsText(entry) ?? "solo con cobre") + (payWithMaterials ? "   (pagas con materiales)" : "")));
+            rows.Add((Loc.T("Materiales", "Materials"), (MaterialsText(entry) ?? Loc.T("solo con cobre", "copper only")) + (payWithMaterials ? Loc.T("   (pagas con materiales)", "   (paying with materials)") : "")));
         int owned = OwnedCount(entry);
         if (Catalog[entry].building != null)
         {
-            rows.Add(("Efecto", Catalog[entry].effect));
-            rows.Add(("Tienes", owned.ToString()));
+            rows.Add((Loc.T("Efecto", "Effect"), EffectOf(entry)));
+            rows.Add((Loc.T("Tienes", "Owned"), owned.ToString()));
         }
         else
         {
             int points = AmbienceRules.PointsOf(Catalog[entry].model.ToString());
-            rows.Add(("Tipo", points <= 0 ? "Mueble de uso (estación funcional del gremio)" : "Decoración"));
-            rows.Add(("Ambiente", points <= 0 ? "no suma puntos de ambiente"
-                : $"+{points}   (tienes {owned} · cuentan hasta {AmbienceRules.PiecesCountedPerKind})"));
+            rows.Add((Loc.T("Tipo", "Type"), points <= 0 ? Loc.T("Mueble de uso (estación funcional del gremio)", "Utility fixture (guild workstation)") : Loc.T("Decoración", "Decoration")));
+            rows.Add((Loc.T("Ambiente", "Ambience"), points <= 0 ? Loc.T("no suma puntos de ambiente", "grants no ambience points")
+                : (Loc.IsEnglish ? $"+{points}   (owned {owned} · up to {AmbienceRules.PiecesCountedPerKind} count)" : $"+{points}   (tienes {owned} · cuentan hasta {AmbienceRules.PiecesCountedPerKind})")));
             if (!string.IsNullOrEmpty(Catalog[entry].effect))
-                rows.Add(("Uso", Catalog[entry].effect));
-            rows.Add(("Va", Furniture.IsOutdoor(Catalog[entry].model) ? "afuera" : "adentro"));
+                rows.Add((Loc.T("Uso", "Use"), EffectOf(entry)));
+            rows.Add((Loc.T("Va", "Placement"), Furniture.IsOutdoor(Catalog[entry].model) ? Loc.T("afuera", "outdoors") : Loc.T("adentro", "indoors")));
         }
 
         var titleC = new GUIContent(NameOf(entry));
@@ -380,9 +391,9 @@ public partial class GuildBootstrap
         y += titleH + Mathf.Round(6f * s);
         foreach (var r in rows)
         {
-            float rh = valueStyle.CalcHeight(new GUIContent(r.value), innerW - labelW);
+            float rh = valueStyle.CalcHeight(new GUIContent(CoinIcons.TextForMeasure(r.value, valueStyle.richText)), innerW - labelW);
             GUI.Label(new Rect(x, y, labelW, rh), r.key, UiTheme.WindowSmall);
-            GUI.Label(new Rect(x + labelW, y, innerW - labelW, rh), r.value, valueStyle);
+            CoinIcons.Label(new Rect(x + labelW, y, innerW - labelW, rh), r.value, valueStyle);
             y += rh + Mathf.Round(2f * s);
         }
         y += Mathf.Round(10f * s);

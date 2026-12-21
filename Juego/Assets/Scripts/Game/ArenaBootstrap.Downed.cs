@@ -40,13 +40,13 @@ public partial class ArenaBootstrap
         var body = DownedInReach();
         if (!body) return;
         Dragged = body;
-        Note($"Arrastrando a {body.Name}");
+        Note(Loc.T($"Arrastrando a {body.Name}", $"Dragging {body.Name}"));
     }
 
     public void DropDragged()
     {
         if (!Dragged) return;
-        Note($"Sueltas a {Dragged.Name}");
+        Note(Loc.T($"Sueltas a {Dragged.Name}", $"Released {Dragged.Name}"));
         Dragged = null;
     }
 
@@ -100,8 +100,8 @@ public partial class ArenaBootstrap
         if (Dragged == c) Dragged = null;
         c.Revive(OutingTuning.ReviveHealthShare, Clamp(c.transform.position, 0.6f), Player.Yaw);
         if (outingCompanions.TryGetValue(c, out var adventurer)) outingFallen.Remove(adventurer); // back on their feet: earns again
-        Banner($"{c.Name} despierta", 3f);
-        Note($"{c.Name} despierta junto a la fogata");
+        Banner(Loc.T($"{c.Name} despierta", $"{c.Name} wakes up"), 3f);
+        Note(Loc.T($"{c.Name} despierta junto a la fogata", $"{c.Name} wakes up by the campfire"));
     }
 
     // The line under the crosshair about an unconscious companion, or null.
@@ -111,12 +111,12 @@ public partial class ArenaBootstrap
             if (pair.Key)
             {
                 int left = Mathf.CeilToInt(OutingTuning.CampfireWakeSeconds - pair.Value);
-                string countdown = $"{pair.Key.Name} despierta en {left} s";
-                return Dragged ? $"{countdown} · F para soltar" : countdown;
+                string countdown = Loc.T($"{pair.Key.Name} despierta en {left} s", $"{pair.Key.Name} wakes in {left} s");
+                return Dragged ? Loc.T($"{countdown} · F para soltar", $"{countdown} · F to drop") : countdown;
             }
-        if (Dragged) return $"F para soltar a {Dragged.Name}";
+        if (Dragged) return Loc.T($"F para soltar a {Dragged.Name}", $"F to drop {Dragged.Name}");
         var body = DownedInReach();
-        return body ? $"F para arrastrar a {body.Name}" : null;
+        return body ? Loc.T($"F para arrastrar a {body.Name}", $"F to drag {body.Name}") : null;
     }
 
     // Test hook: lets the campfire act without waiting in real time.

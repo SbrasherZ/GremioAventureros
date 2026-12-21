@@ -9,6 +9,7 @@ public static class ReleaseBuild
 {
     const string Output = "Builds/GuildMasterRespawn/GuildMaster Respawn.exe";
     const string PublicName = "GuildMaster Respawn"; // window title and the players' save folder; the editor keeps «Juego» so the author's saves and prefs stay put
+    const string ReleaseVersion = "0.1.6";
 
     static void EnsureWindowsDirect3D11First()
     {
@@ -21,9 +22,28 @@ public static class ReleaseBuild
         GraphicsLevelsMenu.PrioritizeDirect3D11OnWindows();
     }
 
+    static void EnsureWindowsIl2CppWhenInstalled()
+    {
+        string il2cppVariation = System.IO.Path.Combine(
+            EditorApplication.applicationContentsPath,
+            "PlaybackEngines", "WindowsStandaloneSupport", "Variations", "win64_player_nondevelopment_il2cpp");
+        if (System.IO.Directory.Exists(il2cppVariation))
+        {
+            PlayerSettings.SetScriptingBackend(UnityEditor.Build.NamedBuildTarget.Standalone, ScriptingImplementation.IL2CPP);
+            Debug.Log("ReleaseBuild: Windows scripting backend set to IL2CPP.");
+        }
+        else
+        {
+            Debug.LogWarning("ReleaseBuild: Windows Build Support (IL2CPP) module is not installed; falling back to Mono.");
+        }
+    }
+
     public static void Windows()
     {
         EnsureWindowsDirect3D11First();
+        EnsureWindowsIl2CppWhenInstalled();
+        GraphicsLevelsMenu.EnsureGraphicsLevelsForBuild();
+        PlayerSettings.bundleVersion = ReleaseVersion;
         var scenes = EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToArray();
         string editorName = PlayerSettings.productName;
         PlayerSettings.productName = PublicName;

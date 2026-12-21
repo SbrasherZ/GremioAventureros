@@ -29,7 +29,7 @@ public partial class GuildBootstrap
         float headH = Mathf.Round(ExpressionHeadingHeight * s);
         float x = list.x + pad, w = list.width - pad * 2f, y = list.y + pad;
 
-        GUI.Label(new Rect(x, y, w, headH), "De pie", inventoryBoxHeadingStyle);
+        GUI.Label(new Rect(x, y, w, headH), Loc.T("De pie", "Standing pose"), inventoryBoxHeadingStyle);
         y += headH;
         string stance = IdleStances.ValidStance(look.IdleStance, look.Female);
         foreach (var name in IdleStances.StancesFor(look.Female))
@@ -39,7 +39,7 @@ public partial class GuildBootstrap
         }
 
         y += pad;
-        GUI.Label(new Rect(x, y, w, headH), "Sentado (Descansar)", inventoryBoxHeadingStyle);
+        GUI.Label(new Rect(x, y, w, headH), Loc.T("Sentado (Descansar)", "Sitting pose (Rest)"), inventoryBoxHeadingStyle);
         y += headH;
         string sit = IdleStances.ValidSit(look.SitStyle, look.Female);
         foreach (var name in IdleStances.SitsFor(look.Female))
@@ -50,7 +50,7 @@ public partial class GuildBootstrap
 
         // Resting face: two columns, the list is long
         y += pad;
-        GUI.Label(new Rect(x, y, w, headH), "Cara de reposo", inventoryBoxHeadingStyle);
+        GUI.Label(new Rect(x, y, w, headH), Loc.T("Cara de reposo", "Resting expression"), inventoryBoxHeadingStyle);
         y += headH;
         int mood = FaceMoods.ValidMood(look.Get(FaceMoods.LookId));
         float colW = (w - pad) * 0.5f;
@@ -70,14 +70,16 @@ public partial class GuildBootstrap
         int payerCopper = guild.PlayerCopper;
         bool hasCopper = payerCopper >= Guild.TempleCureCost;
         bool canCure = hasScars && hasTemple && hasCopper && !inventoryHost;
-        string cureReason = inventoryHost ? "El Templo está en el gremio"
-            : !hasScars ? "Sin cicatrices que curar"
-            : !hasTemple ? "Requiere un Templo terminado"
-            : !hasCopper ? $"Faltan {Guild.TempleCureCost - payerCopper} cobre"
+        string cureReason = inventoryHost ? Loc.T("El Templo está en el gremio", "Visit the guild Temple to heal")
+            : !hasScars ? Loc.T("Sin cicatrices que curar", "No scars to heal")
+            : !hasTemple ? Loc.T("Requiere un Templo terminado", "Requires a completed Temple")
+            : !hasCopper ? Loc.IsEnglish ? $"Need {Guild.TempleCureCost - payerCopper} more copper" : $"Faltan {Guild.TempleCureCost - payerCopper} cobre"
             : null;
         bool prevEnabled = GUI.enabled;
         GUI.enabled = prevEnabled && canCure;
-        if (UiTheme.FitButton(new Rect(x, y, w, cureBtnH), $"Curar cicatrices en el Templo ({Guild.TempleCureCost} cobre)", UiTheme.Button))
+        if (UiTheme.FitButton(new Rect(x, y, w, cureBtnH),
+            Loc.IsEnglish ? $"Heal scars at the Temple ({Guild.TempleCureCost}c)" : $"Curar cicatrices en el Templo ({Guild.TempleCureCost} cobre)",
+            UiTheme.Button))
             CureBossScars();
         GUI.enabled = prevEnabled;
         if (cureReason != null)

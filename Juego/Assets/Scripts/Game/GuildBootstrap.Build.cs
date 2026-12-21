@@ -95,7 +95,44 @@ public partial class GuildBootstrap
         return list.ToArray();
     }
 
-    static string NameOf(int entry) => Catalog[entry].building is Building b ? DisplayText.Of(b) : Furniture.Names[(int)Catalog[entry].model];
+    static readonly string[] BuildTabNamesEn = { "Functional", "Indoors", "Outdoors" };
+    static string BuildTabLabel(int i) => Loc.IsEnglish ? BuildTabNamesEn[i] : BuildTabNames[i];
+
+    static readonly string[] FurnitureNamesEn =
+    {
+        "Tavern Table", "Table & Chairs", "Chair", "Bench", "Counter", "Contract Board", "Bookcase", "Barrel", "Crates",
+        "Bar Counter", "Weapon Rack", "Appraisal Crystal", "Display Stand", "Chandelier", "Torch", "Hearth", "Banner", "Rug", "Showcase", "Bed", "Guildmaster's Chair",
+        "Mana Lamp",
+        "Wooden Plaza Bench", "Flower Pot", "Flower Pots", "Long Wooden Planter", "Street Lamp", "Banner Lamp",
+        "Small Fountain", "Guild Statue", "Planted Tree", "Entrance Arch with Crest",
+        "Mailbox", "Guildmaster's Desk",
+        "Visitor Chair", "Contract Cabinet", "Map Table", "Realm Orb", "Trophy Case", "Beast Skull",
+        "Treasure Chest", "Hourglass", "Drinks Table", "Guildmaster Portrait",
+        "Stone Plaza Bench", "Long Stone Planter", "Small Well", "Alchemy Table",
+    };
+
+    static string FurnitureLabel(FurnitureType type) =>
+        Loc.IsEnglish && (int)type >= 0 && (int)type < FurnitureNamesEn.Length
+            ? FurnitureNamesEn[(int)type]
+            : Furniture.Names[(int)type];
+
+    static string EffectOf(int entry)
+    {
+        if (!Loc.IsEnglish) return Catalog[entry].effect;
+        return Catalog[entry].building switch
+        {
+            Building.Table => "+2 roster slots: attract more adventurers",
+            Building.MissionBoard => "+20% reward and +1 dungeon per day",
+            Building.AppraisalCrystal => "+15% weapon and dungeon appraisal accuracy",
+            Building.Tavern => "+5% guild share on Crown contracts",
+            Building.ShopCounter => "moves the existing shop counter for free (no duplicate)",
+            _ => Catalog[entry].model == FurnitureType.AlchemyTable
+                ? "Alchemy station (E): brew potions and antidotes"
+                : Catalog[entry].effect,
+        };
+    }
+
+    static string NameOf(int entry) => Catalog[entry].building is Building b ? DisplayText.Of(b) : FurnitureLabel(Catalog[entry].model);
     int CostOf(int entry) => Catalog[entry].building is Building b
         ? (guild != null ? guild.CostOf(b) : Guild.Cost(b))
         : (guild != null ? guild.DecorationCost(Catalog[entry].cost) : Catalog[entry].cost);
@@ -850,17 +887,23 @@ public partial class GuildBootstrap
     string BuildBottomHintText()
     {
         if (movingPieceIndex >= 0)
-            return "Clic: soltar aquí   R: girar   M o Esc: devolver a su sitio";
+            return Loc.T("Clic: soltar aquí   R: girar   M o Esc: devolver a su sitio", "Click: drop here   R: rotate   M or Esc: return");
         if (aimedPlacedIndex >= 0 && aimedPlacedIndex < placed.Count)
         {
-            string removeHint = Catalog[placed[aimedPlacedIndex].entry].building == Building.ShopCounter ? "" : "   Supr: quitar";
-            string fAimed = Catalog[placed[aimedPlacedIndex].entry].model == FurnitureType.GuildStatue ? "F: otra clase" : "F: otra variante";
-            return $"M: mover   {fAimed}{removeHint}   Alt: cursor   B: salir";
+            string removeHint = Catalog[placed[aimedPlacedIndex].entry].building == Building.ShopCounter ? "" : Loc.T("   Supr: quitar", "   Del: remove");
+            string fAimed = Catalog[placed[aimedPlacedIndex].entry].model == FurnitureType.GuildStatue ? Loc.T("F: otra clase", "F: swap class") : Loc.T("F: otra variante", "F: variant");
+            return Loc.IsEnglish
+                ? $"M: move   {fAimed}{removeHint}   Alt: cursor   B: exit"
+                : $"M: mover   {fAimed}{removeHint}   Alt: cursor   B: salir";
         }
         if (LookedAtHome(shops: true) is Home aimedHome)
-            return aimedHome.IsShop ? "R: girar la puerta   Alt: cursor   B: salir" : "F: otro estilo de casa   R: girar la puerta   Alt: cursor   B: salir";
-        string fHint = "F: otra variante";
-        return $"Clic: colocar   R: girar   {fHint}   T: pagar con {(payWithMaterials ? "cobre" : "materiales")}   Rueda o 1-4: elegir   Alt: cursor   B: salir";
+            return aimedHome.IsShop
+                ? Loc.T("R: girar la puerta   Alt: cursor   B: salir", "R: rotate door   Alt: cursor   B: exit")
+                : Loc.T("F: otro estilo de casa   R: girar la puerta   Alt: cursor   B: salir", "F: house style   R: rotate door   Alt: cursor   B: exit");
+        string fHint = Loc.T("F: otra variante", "F: variant");
+        return Loc.IsEnglish
+            ? $"Click: place   R: rotate   {fHint}   T: pay with {(payWithMaterials ? "copper" : "materials")}   Scroll or 1-4: pick   Alt: cursor   B: exit"
+            : $"Clic: colocar   R: girar   {fHint}   T: pagar con {(payWithMaterials ? "cobre" : "materiales")}   Rueda o 1-4: elegir   Alt: cursor   B: salir";
     }
 
     bool payWithMaterials; // T in build mode: decorations are paid from the guild's stock instead of copper
@@ -873,8 +916,8 @@ public partial class GuildBootstrap
         if (bill.Count == 0) return null;
         return string.Join(" + ", bill.Select(b =>
         {
-            var r = guild?.Story?.FindResource(b.Id);
-            string unit = r == null ? b.Id : b.Units == 1 ? r.Unit : r.Units;
+            string unit = ResourceText.Name(guild, b.Id, plural: b.Units != 1);
+            if (string.IsNullOrEmpty(unit)) unit = b.Id;
             return $"{b.Units} {unit}";
         }));
     }
@@ -885,7 +928,7 @@ public partial class GuildBootstrap
         if (Catalog[entry].building != null) return null;
         var bill = FurnitureMaterials.Of(Catalog[entry].model.ToString());
         if (bill.Count == 0) return null;
-        return string.Join(" + ", bill.Select(b => $"{b.Units} {(b.Id == Guild.WoodId ? "madera" : b.Id == "mineral_hierro" ? "hierro" : b.Id)}"));
+        return string.Join(" + ", bill.Select(b => $"{b.Units} {(b.Id == Guild.WoodId ? Loc.T("madera", "wood") : b.Id == "mineral_hierro" ? Loc.T("hierro", "iron") : b.Id)}"));
     }
 
     public int CatalogEntryOf(FurnitureType model) =>

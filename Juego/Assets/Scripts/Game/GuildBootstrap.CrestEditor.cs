@@ -30,7 +30,20 @@ public partial class GuildBootstrap
     {
         "Oro", "Plata", "Rojo", "Azul", "Negro", "Verde", "Púrpura", "Naranja", "Celeste", "Granate", "Marrón", "Turquesa", "Rosa", "Gris", "Marfil", "Azul noche",
     };
-    static readonly string[] CrestSizeNames = { "Chica", "Mediana", "Grande" };
+    static readonly string[] CrestTabNamesEn = { "Shape", "Field", "Charge", "Colours", "Banner", "Image" };
+    static readonly string[] CrestShapeNamesEn = { "Classic", "French", "Spanish", "Swiss", "Kite", "Round", "English", "Angular" };
+    static readonly string[] CrestFieldNamesEn =
+    {
+        "Plain", "Per Pale", "Per Fess", "Per Bend", "Per Bend Sinister", "Quarterly", "Pale", "Fess", "Bend", "Chevron", "Chief", "Bordure",
+        "Cross", "Saltire", "Gyronny", "Chequy", "Lozengy", "Paly", "Barry",
+    };
+    static readonly string[] CrestBannerNamesEn = { "Straight", "Swallowtail", "Pointed", "Rounded", "Twin-tail", "Three-point", "Fringed" };
+    static readonly string[] CrestColorNamesEn =
+    {
+        "Gold", "Silver", "Red", "Blue", "Black", "Green", "Purple", "Orange", "Sky blue", "Crimson", "Brown", "Turquoise", "Pink", "Grey", "Ivory", "Midnight blue",
+    };
+    static readonly string[] CrestSizeNames = { "Pequeña", "Mediana", "Grande" };
+    static readonly string[] CrestSizeNamesEn = { "Small", "Medium", "Large" };
 
     bool showCrestEditor;
     Crest draftCrest, crestBefore; // what is being edited, and what "Volver" goes back to
@@ -110,7 +123,7 @@ public partial class GuildBootstrap
 
     void FetchChannelPhoto()
     {
-        crestImageStatus = "Buscando la foto…";
+        crestImageStatus = Loc.T("Buscando la foto…", "Fetching profile picture…");
         crestPhoto = CrestImages.FromChannel(crestChannelKick, crestChannel);
     }
 
@@ -132,7 +145,7 @@ public partial class GuildBootstrap
         draftCrest.ImageFile = result.File;
         if (draftCrest.Image == CrestImage.None) draftCrest.Image = CrestImage.Round;
         draftCrest.Normalize();
-        crestImageStatus = "Imagen lista.";
+        crestImageStatus = Loc.T("Imagen lista.", "Image ready.");
     }
 
     // ---------- Drawing ----------
@@ -161,7 +174,7 @@ public partial class GuildBootstrap
         float pad = 18f * s, gap = 8f * s;
         var r = new Rect(window.x + pad, window.y + pad, w - pad * 2f, h - pad * 2f);
 
-        UiTheme.FitLabel(new Rect(r.x, r.y, r.width, 28f * s), "[ Escudo del gremio ]", UiTheme.WindowTitle);
+        UiTheme.FitLabel(new Rect(r.x, r.y, r.width, 28f * s), Loc.T("[ Escudo del gremio ]", "[ Guild Crest ]"), UiTheme.WindowTitle);
 
         float footerH = CrestFooterHeight * s, top = r.y + 38f * s, bottom = r.yMax - footerH - 12f * s;
         float previewW = Mathf.Min(CrestPreviewWidth * s, r.width * 0.4f);
@@ -174,7 +187,8 @@ public partial class GuildBootstrap
             var tabRect = new Rect(x + i * (tabW + gap), top, tabW, tabH);
             bool on = (int)crestTab == i;
             if (on) DrawSolidRect(tabRect, ClassHighlight(0.35f));
-            if (UiTheme.FitButton(tabRect, CrestTabNames[i], UiTheme.Button)) SelectCrestTab((CrestTab)i);
+            string tabLabel = Loc.IsEnglish ? CrestTabNamesEn[i] : CrestTabNames[i];
+            if (UiTheme.FitButton(tabRect, tabLabel, UiTheme.Button)) SelectCrestTab((CrestTab)i);
             if (on) DrawRectOutline(tabRect, UiTheme.AccentColor, 2f);
         }
 
@@ -182,23 +196,23 @@ public partial class GuildBootstrap
         switch (crestTab)
         {
             case CrestTab.Shape:
-                DrawCrestTiles(body, 4, 2, CrestShapeNames, (int)draftCrest.Shape, i => With(c => c.Shape = (CrestShape)i), false, true, i => draftCrest.Shape = (CrestShape)i);
+                DrawCrestTiles(body, 4, 2, Loc.IsEnglish ? CrestShapeNamesEn : CrestShapeNames, (int)draftCrest.Shape, i => With(c => c.Shape = (CrestShape)i), false, true, i => draftCrest.Shape = (CrestShape)i);
                 break;
             case CrestTab.Field:
-                DrawCrestTiles(body, 5, 4, CrestFieldNames, (int)draftCrest.Field, i => With(c => c.Field = (CrestField)i), false, false, i => draftCrest.Field = (CrestField)i);
+                DrawCrestTiles(body, 5, 4, Loc.IsEnglish ? CrestFieldNamesEn : CrestFieldNames, (int)draftCrest.Field, i => With(c => c.Field = (CrestField)i), false, false, i => draftCrest.Field = (CrestField)i);
                 break;
             case CrestTab.Figure: DrawCrestFigures(body, s, gap); break;
             case CrestTab.Colors: DrawCrestColors(body, s); break;
             case CrestTab.Banner:
-                DrawCrestTiles(body, 4, 2, CrestBannerNames, (int)draftCrest.Banner, i => With(c => c.Banner = (CrestBanner)i), true, true, i => draftCrest.Banner = (CrestBanner)i);
+                DrawCrestTiles(body, 4, 2, Loc.IsEnglish ? CrestBannerNamesEn : CrestBannerNames, (int)draftCrest.Banner, i => With(c => c.Banner = (CrestBanner)i), true, true, i => draftCrest.Banner = (CrestBanner)i);
                 break;
             case CrestTab.Image: DrawCrestImage(body, s, gap); break;
         }
 
         float footerY = r.yMax - footerH, sideW = Mathf.Min(150f * s, r.width * 0.2f), diceW = Mathf.Min(190f * s, r.width * 0.25f);
-        if (UiTheme.FitButton(new Rect(r.x, footerY, sideW, footerH), "Volver", UiTheme.Button)) { CloseCrestEditor(false); return; }
-        if (UiTheme.FitButton(new Rect(r.center.x - diceW * 0.5f, footerY, diceW, footerH), "Al azar", UiTheme.Button)) RandomCrest();
-        if (UiTheme.FitButton(new Rect(r.xMax - sideW, footerY, sideW, footerH), "Listo", UiTheme.Button)) CloseCrestEditor(true);
+        if (UiTheme.FitButton(new Rect(r.x, footerY, sideW, footerH), Loc.T("Volver", "Back"), UiTheme.Button)) { CloseCrestEditor(false); return; }
+        if (UiTheme.FitButton(new Rect(r.center.x - diceW * 0.5f, footerY, diceW, footerH), Loc.T("Al azar", "Random"), UiTheme.Button)) RandomCrest();
+        if (UiTheme.FitButton(new Rect(r.xMax - sideW, footerY, sideW, footerH), Loc.T("Listo", "Done"), UiTheme.Button)) CloseCrestEditor(true);
     }
 
     Crest With(Action<Crest> change)
@@ -259,12 +273,12 @@ public partial class GuildBootstrap
         // Size and number first, in one row; then the silhouettes.
         float rowH = 36f * s, labelW = 72f * s;
         float half = (body.width - gap * 2f) * 0.58f;
-        UiTheme.FitLabel(new Rect(body.x, body.y, labelW, rowH), "Tamaño", classAccentStyle);
+        UiTheme.FitLabel(new Rect(body.x, body.y, labelW, rowH), Loc.T("Tamaño", "Size"), classAccentStyle);
         float bw = (half - labelW - gap * 2f) / 3f;
         for (int i = 0; i < CrestTuning.Sizes; i++)
-            if (CrestChoice(new Rect(body.x + labelW + i * (bw + gap), body.y, bw, rowH), CrestSizeNames[i], draftCrest.Size == i)) { draftCrest.Size = i; draftCrest.Normalize(); }
+            if (CrestChoice(new Rect(body.x + labelW + i * (bw + gap), body.y, bw, rowH), Loc.IsEnglish ? CrestSizeNamesEn[i] : CrestSizeNames[i], draftCrest.Size == i)) { draftCrest.Size = i; draftCrest.Normalize(); }
         float x = body.x + half + gap * 2f, rest = body.xMax - x;
-        UiTheme.FitLabel(new Rect(x, body.y, labelW, rowH), "Cantidad", classAccentStyle);
+        UiTheme.FitLabel(new Rect(x, body.y, labelW, rowH), Loc.T("Cantidad", "Count"), classAccentStyle);
         float cw = (rest - labelW - gap * 2f) / 3f;
         for (int i = 1; i <= CrestTuning.MaxCount; i++)
             if (CrestChoice(new Rect(x + labelW + (i - 1) * (cw + gap), body.y, cw, rowH), i.ToString(), draftCrest.Count == i)) { draftCrest.Count = i; draftCrest.Normalize(); }
@@ -278,7 +292,7 @@ public partial class GuildBootstrap
         {
             var rect = new Rect(body.x + i % GroupColumns * (gw + tg), y + i / GroupColumns * (groupH + tg), gw, groupH);
             var group = i == 0 ? (CrestGroup?)null : (CrestGroup)(i - 1);
-            if (CrestChoice(rect, i == 0 ? "Todas" : DisplayText.Of(group.Value), crestGroup == group)) SelectCrestGroup(group);
+            if (CrestChoice(rect, i == 0 ? Loc.T("Todas", "All") : DisplayText.Of(group.Value), crestGroup == group)) SelectCrestGroup(group);
             if (group == chosenGroup && !draftCrest.HasImage) DrawSolidRect(new Rect(rect.x + 8f * s, rect.yMax - 5f * s, rect.width - 16f * s, 2f * s), UiTheme.AccentColor);
         }
         y += 2f * (groupH + tg) + 4f * s;
@@ -324,8 +338,8 @@ public partial class GuildBootstrap
         DrawRectOutline(chosen, draftCrest.HasImage ? UiTheme.BorderColor : UiTheme.AccentColor, draftCrest.HasImage ? 1f : 2f);
         DrawCrestFigure(new Rect(chosen.x + 4f * s, chosen.y + 4f * s, chosenH - 8f * s, chosenH - 8f * s), draftCrest.Figure);
         float nameW = (body.width - chosenH) * 0.5f;
-        UiTheme.FitLabel(new Rect(chosen.xMax + 10f * s, chosen.y, nameW - 10f * s, chosenH), draftCrest.HasImage ? "Se usa tu imagen"
-            : $"Elegida: {DisplayText.Of(draftCrest.Figure)}", classAccentStyle);
+        UiTheme.FitLabel(new Rect(chosen.xMax + 10f * s, chosen.y, nameW - 10f * s, chosenH), draftCrest.HasImage ? Loc.T("Se usa tu imagen", "Using custom image")
+            : Loc.IsEnglish ? $"Selected: {DisplayText.Of(draftCrest.Figure)}" : $"Elegida: {DisplayText.Of(draftCrest.Figure)}", classAccentStyle);
         if (hovered.HasValue) UiTheme.FitLabel(new Rect(chosen.xMax + nameW, chosen.y, nameW, chosenH), DisplayText.Of(hovered.Value), crestTileStyle);
     }
 
@@ -352,10 +366,10 @@ public partial class GuildBootstrap
         bool plain = draftCrest.Field == CrestField.Plain;
         var rows = new List<(string name, int chosen, Action<int> set, Func<int, bool> allowed)>
         {
-            ("Campo", draftCrest.FieldColor, i => draftCrest.FieldColor = i, i => plain || i != draftCrest.SecondColor),
-            ("Segundo color", draftCrest.SecondColor, i => draftCrest.SecondColor = i, i => i != draftCrest.FieldColor),
-            ("Figura", draftCrest.FigureColor, i => draftCrest.FigureColor = i, i => CrestRules.FigureColorAllowed(draftCrest, i)),
-            ("Borde", draftCrest.BorderColor, i => draftCrest.BorderColor = i, i => true),
+            (Loc.T("Campo", "Field"), draftCrest.FieldColor, i => draftCrest.FieldColor = i, i => plain || i != draftCrest.SecondColor),
+            (Loc.T("Segundo color", "Secondary"), draftCrest.SecondColor, i => draftCrest.SecondColor = i, i => i != draftCrest.FieldColor),
+            (Loc.T("Figura", "Charge"), draftCrest.FigureColor, i => draftCrest.FigureColor = i, i => CrestRules.FigureColorAllowed(draftCrest, i)),
+            (Loc.T("Borde", "Border"), draftCrest.BorderColor, i => draftCrest.BorderColor = i, i => true),
         };
         if (plain) rows.RemoveAt(1); // nothing of it shows
         float rowH = body.height / 4f;
@@ -363,7 +377,8 @@ public partial class GuildBootstrap
         {
             var (name, chosen, set, allowed) = rows[row];
             float y = body.y + row * rowH;
-            UiTheme.FitLabel(new Rect(body.x, y, body.width, 26f * s), $"{name}: {CrestColorNames[chosen]}", classAccentStyle);
+            string colorName = Loc.IsEnglish ? CrestColorNamesEn[chosen] : CrestColorNames[chosen];
+            UiTheme.FitLabel(new Rect(body.x, y, body.width, 26f * s), $"{name}: {colorName}", classAccentStyle);
             int n = CrestTuning.Palette.Length, columns = n / 2;
             float gap = 6f * s, side = Mathf.Min((rowH - 34f * s - gap) * 0.5f, CrestSwatch * s), wide = Mathf.Min((body.width - gap * (columns - 1)) / columns, side * 2.2f);
             for (int i = 0; i < n; i++)
@@ -397,27 +412,27 @@ public partial class GuildBootstrap
             y += 30f * s;
         }
 
-        Heading("Foto del canal");
+        Heading(Loc.T("Foto del canal", "Channel profile picture"));
         float platformW = 92f * s, fetchW = 150f * s;
         if (CrestChoice(new Rect(body.x, y, platformW, rowH), "Twitch", !crestChannelKick)) crestChannelKick = false;
         if (CrestChoice(new Rect(body.x + platformW + gap, y, platformW, rowH), "Kick", crestChannelKick)) crestChannelKick = true;
         float fieldX = body.x + (platformW + gap) * 2f;
         crestChannel = GUI.TextField(new Rect(fieldX, y, body.xMax - fieldX - fetchW - gap, rowH), crestChannel ?? "", TwitchChannelFieldMaxLength, UiTheme.Window);
         bool canFetch = crestPhoto == null && !string.IsNullOrWhiteSpace(crestChannel);
-        if (UiTheme.FitButton(new Rect(body.xMax - fetchW, y, fetchW, rowH), crestPhoto != null ? "Buscando…" : "Traer la foto", canFetch ? UiTheme.Button : UiTheme.ButtonOff) && canFetch)
+        if (UiTheme.FitButton(new Rect(body.xMax - fetchW, y, fetchW, rowH), crestPhoto != null ? Loc.T("Buscando…", "Fetching…") : Loc.T("Traer la foto", "Fetch picture"), canFetch ? UiTheme.Button : UiTheme.ButtonOff) && canFetch)
             FetchChannelPhoto();
         y += rowH + 18f * s;
 
-        Heading("Imagen propia (PNG o JPG)");
+        Heading(Loc.T("Imagen propia (PNG o JPG)", "Custom image (PNG or JPG)"));
         crestImagePath = GUI.TextField(new Rect(body.x, y, body.width - fetchW - gap, rowH), crestImagePath ?? "", 400, UiTheme.Window);
         bool canUse = !string.IsNullOrWhiteSpace(crestImagePath);
-        if (UiTheme.FitButton(new Rect(body.xMax - fetchW, y, fetchW, rowH), "Usar archivo", canUse ? UiTheme.Button : UiTheme.ButtonOff) && canUse)
+        if (UiTheme.FitButton(new Rect(body.xMax - fetchW, y, fetchW, rowH), Loc.T("Usar archivo", "Use file"), canUse ? UiTheme.Button : UiTheme.ButtonOff) && canUse)
             TakePicture(CrestImages.FromPath(crestImagePath));
         y += rowH + 4f * s;
-        UiTheme.FitLabel(new Rect(body.x, y, body.width, 22f * s), "Pega la ruta del archivo, o cópialo en la carpeta de escudos y elígelo acá.", classSmallStyle);
+        UiTheme.FitLabel(new Rect(body.x, y, body.width, 22f * s), Loc.T("Pega la ruta del archivo, o cópialo en la carpeta de escudos y elígelo acá.", "Paste the file path, or drop the image in the crests folder and pick it here."), classSmallStyle);
         y += 28f * s;
-        if (UiTheme.FitButton(new Rect(body.x, y, 190f * s, rowH), "Abrir la carpeta", UiTheme.Button)) OpenCrestFolder();
-        if (UiTheme.FitButton(new Rect(body.x + 190f * s + gap, y, 150f * s, rowH), "Actualizar", UiTheme.Button)) crestDropped = CrestImages.Dropped();
+        if (UiTheme.FitButton(new Rect(body.x, y, 190f * s, rowH), Loc.T("Abrir la carpeta", "Open folder"), UiTheme.Button)) OpenCrestFolder();
+        if (UiTheme.FitButton(new Rect(body.x + 190f * s + gap, y, 150f * s, rowH), Loc.T("Actualizar", "Refresh"), UiTheme.Button)) crestDropped = CrestImages.Dropped();
         y += rowH + gap;
 
         // The list takes what is left above the last two rows.
@@ -437,10 +452,10 @@ public partial class GuildBootstrap
         y = body.yMax - lastH;
         UiTheme.FitLabel(new Rect(body.x, y, body.width, 26f * s), crestImageStatus ?? "", classSmallStyle);
         y += 34f * s;
-        UiTheme.FitLabel(new Rect(body.x, y, labelW, rowH), "Cómo se usa", classAccentStyle);
+        UiTheme.FitLabel(new Rect(body.x, y, labelW, rowH), Loc.T("Cómo se usa", "Layout"), classAccentStyle);
         float bw = (body.width - labelW - gap * 2f) / 3f;
         bool has = !string.IsNullOrEmpty(draftCrest.ImageFile);
-        var options = new[] { (CrestImage.Round, "Redonda"), (CrestImage.WholeField, "Todo el campo"), (CrestImage.None, "Sin imagen") };
+        var options = new[] { (CrestImage.Round, Loc.T("Redonda", "Medallion")), (CrestImage.WholeField, Loc.T("Todo el campo", "Full field")), (CrestImage.None, Loc.T("Sin imagen", "None")) };
         for (int i = 0; i < options.Length; i++)
         {
             var rect = new Rect(body.x + labelW + i * (bw + gap), y, bw, rowH);

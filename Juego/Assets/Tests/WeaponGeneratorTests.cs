@@ -407,12 +407,16 @@ namespace AdventurersGuild.Core.Tests
         {
             var rng = new Random(42);
             for (int i = 0; i < 20000; i++)
-                Assert.Less(WeaponGenerator.RollRarity(Rank.F, rng), Rarity.Epic);
+                Assert.LessOrEqual(WeaponGenerator.RollRarity(Rank.F, rng), ArmouryTuning.AlphaMaxRarity);
 
-            int legendaryS = 0;
+            int rareS = 0;
             for (int i = 0; i < 20000; i++)
-                if (WeaponGenerator.RollRarity(Rank.S, rng) == Rarity.Legendary) legendaryS++;
-            Assert.Greater(legendaryS, 0);
+            {
+                var rolled = WeaponGenerator.RollRarity(Rank.S, rng);
+                Assert.LessOrEqual(rolled, ArmouryTuning.AlphaMaxRarity);
+                if (rolled == Rarity.Rare) rareS++;
+            }
+            Assert.Greater(rareS, 0);
         }
 
         [Test]

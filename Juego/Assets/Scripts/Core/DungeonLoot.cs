@@ -177,9 +177,9 @@ namespace AdventurersGuild.Core
             for (int i = 0; i < DungeonTuning.ChestRarityCount; i++)
             {
                 acc += DungeonTuning.ChestRarityPercent[r, i];
-                if (roll < acc) return (Rarity)i;
+                if (roll < acc) return ArmouryTuning.ClampAlphaRarity((Rarity)i);
             }
-            return Rarity.Mythic;
+            return ArmouryTuning.AlphaMaxRarity;
         }
 
         static ChestEntry RollEntry(List<ChestEntry> table, Rarity chestRarity, Random rng)

@@ -11,8 +11,9 @@ using UnityEngine;
 sealed class EnvironmentAssetImport : AssetPostprocessor
 {
     const string Root = "Assets/Resources/Terceros/Entorno/vegetacion/";
-    const uint ImporterVersion = 1; // bump when the settings below change so the plants reimport
-    const int MaxTextureSize = 2048;
+    const uint ImporterVersion = 2; // bump when the settings below change so the plants reimport
+    const int MaxTextureSize = 1024;
+    const int AlbedoCrunchQuality = 65;
     const int AnisoLevel = 4;
     const float AlphaCut = 0.38f;   // GreeneryTuning.LeafCutoff: mip levels keep the share of pixels that pass it
 
@@ -31,6 +32,7 @@ sealed class EnvironmentAssetImport : AssetPostprocessor
         {
             importer.textureType = TextureImporterType.NormalMap;
             importer.wrapMode = TextureWrapMode.Repeat;
+            importer.crunchedCompression = false;
         }
         else if (stem.EndsWith("_hojas", StringComparison.OrdinalIgnoreCase) || stem.EndsWith("_cartel", StringComparison.OrdinalIgnoreCase))
         {
@@ -41,12 +43,16 @@ sealed class EnvironmentAssetImport : AssetPostprocessor
             importer.mipMapsPreserveCoverage = true; // thin leaves do not vanish in the distance
             importer.alphaTestReferenceValue = AlphaCut;
             importer.wrapMode = TextureWrapMode.Clamp;
+            importer.crunchedCompression = true;
+            importer.compressionQuality = AlbedoCrunchQuality;
         }
         else
         {
             importer.textureType = TextureImporterType.Default;
             importer.sRGBTexture = true;
             importer.wrapMode = TextureWrapMode.Repeat;
+            importer.crunchedCompression = true;
+            importer.compressionQuality = AlbedoCrunchQuality;
         }
 
         importer.maxTextureSize = MaxTextureSize;

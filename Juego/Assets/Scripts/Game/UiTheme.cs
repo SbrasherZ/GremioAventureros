@@ -358,15 +358,18 @@ public static class UiTheme
             return scratch;
         }
 
-        var key = (text, source, width, height, Scale, scratch.font, baseSize, (basePad.left, basePad.right, basePad.top, basePad.bottom),
+        string measuredText = CoinIcons.TextForMeasure(text, source.richText || CoinIcons.MightContainCoins(text));
+        var key = (measuredText, source, width, height, Scale, scratch.font, baseSize, (basePad.left, basePad.right, basePad.top, basePad.bottom),
             source.fontStyle, source.richText);
         if (!fitResults.TryGetValue(key, out var fit))
         {
-            FitToRect(scratch, text, baseSize, minSize, basePad, width, height);
+            if (CoinIcons.MightContainCoins(text)) scratch.richText = true;
+            FitToRect(scratch, measuredText, baseSize, minSize, basePad, width, height);
             if (fitResults.Count >= FitCacheMax) fitResults.Clear();
             var pad = scratch.padding; // a view on the style's own padding: keep a copy
             fitResults[key] = fit = (scratch.fontSize, scratch.wordWrap, new RectOffset(pad.left, pad.right, pad.top, pad.bottom));
         }
+        if (CoinIcons.MightContainCoins(text)) scratch.richText = true;
         scratch.fontSize = fit.size;
         scratch.wordWrap = fit.wrap;
         scratch.padding = fit.pad;
@@ -436,7 +439,7 @@ public static class UiTheme
     public static bool FitButton(Rect rect, string text, GUIStyle baseStyle)
     {
         GUIStyle style = PrepareFitStyle(text, baseStyle, rect.width, rect.height);
-        return GUI.Button(rect, text ?? string.Empty, style);
+        return CoinIcons.Button(rect, text ?? string.Empty, style);
     }
 
     /// <summary>
@@ -471,7 +474,7 @@ public static class UiTheme
     public static void FitLabel(Rect rect, string text, GUIStyle baseStyle)
     {
         GUIStyle style = PrepareFitStyle(text, baseStyle ?? windowText, rect.width, rect.height);
-        GUI.Label(rect, text ?? string.Empty, style);
+        CoinIcons.Label(rect, text ?? string.Empty, style);
     }
 
     /// <summary>
@@ -854,7 +857,7 @@ public static class UiTheme
         GUILayout.BeginHorizontal();
         GUILayout.Label(label ?? string.Empty, BlockStyle(source, SmallFontSize, FontStyle.Normal, TextAnchor.UpperLeft, ToneColor(Tone.Dim, source)), GUILayout.Width(labelWidth));
         if (icon) InlineIcon(icon);
-        GUILayout.Label(value ?? string.Empty, BlockStyle(source, bodySize, FontStyle.Normal, TextAnchor.UpperLeft, ToneColor(tone, source)));
+        CoinIcons.LayoutLabel(value ?? string.Empty, BlockStyle(source, bodySize, FontStyle.Normal, TextAnchor.UpperLeft, ToneColor(tone, source)));
         GUILayout.EndHorizontal();
     }
 
@@ -868,9 +871,9 @@ public static class UiTheme
         if (width > 0f) GUILayout.BeginVertical(GUILayout.Width(width));
         else GUILayout.BeginVertical();
         GUILayout.Label((caption ?? string.Empty).ToUpperInvariant(), BlockStyle(source, SmallFontSize, FontStyle.Normal, TextAnchor.UpperLeft, ToneColor(Tone.Dim, source)));
-        GUILayout.Label(value ?? string.Empty, BlockStyle(source, BigNumberFontSize, FontStyle.Bold, TextAnchor.UpperLeft, ToneColor(tone, source)));
+        CoinIcons.LayoutLabel(value ?? string.Empty, BlockStyle(source, BigNumberFontSize, FontStyle.Bold, TextAnchor.UpperLeft, ToneColor(tone, source)));
         if (!string.IsNullOrEmpty(note))
-            GUILayout.Label(note, BlockStyle(source, SmallFontSize, FontStyle.Normal, TextAnchor.UpperLeft, ToneColor(Tone.Dim, source)));
+            CoinIcons.LayoutLabel(note, BlockStyle(source, SmallFontSize, FontStyle.Normal, TextAnchor.UpperLeft, ToneColor(Tone.Dim, source)));
         GUILayout.EndVertical();
     }
 
@@ -882,7 +885,7 @@ public static class UiTheme
         GUILayout.BeginHorizontal();
         InlineIcon(icon);
         GUILayout.Label(name ?? string.Empty, BlockStyle(source, bodySize, FontStyle.Normal, TextAnchor.UpperLeft, ToneColor(Tone.Plain, source)));
-        GUILayout.Label(count ?? string.Empty, BlockStyle(source, bodySize, FontStyle.Bold, TextAnchor.UpperRight, ToneColor(tone, source)), GUILayout.Width(countWidth));
+        CoinIcons.LayoutLabel(count ?? string.Empty, BlockStyle(source, bodySize, FontStyle.Bold, TextAnchor.UpperRight, ToneColor(tone, source)), GUILayout.Width(countWidth));
         GUILayout.EndHorizontal();
     }
 
@@ -891,7 +894,7 @@ public static class UiTheme
     {
         if (string.IsNullOrEmpty(text)) return;
         GUIStyle source = baseStyle ?? windowText;
-        GUILayout.Label(text, BlockStyle(source, SmallFontSize, FontStyle.Normal, anchor, ToneColor(tone, source)));
+        CoinIcons.LayoutLabel(text, BlockStyle(source, SmallFontSize, FontStyle.Normal, anchor, ToneColor(tone, source)));
     }
 
     /// <summary>A body-size line in a tone, for a cell of a hand-made row.</summary>
@@ -900,8 +903,8 @@ public static class UiTheme
         GUIStyle source = baseStyle ?? windowText;
         int bodySize = source.fontSize > 0 ? source.fontSize : BodyFontSize;
         GUIStyle style = BlockStyle(source, bodySize, bold ? FontStyle.Bold : FontStyle.Normal, anchor, ToneColor(tone, source));
-        if (width > 0f) GUILayout.Label(text ?? string.Empty, style, GUILayout.Width(width));
-        else GUILayout.Label(text ?? string.Empty, style);
+        if (width > 0f) CoinIcons.LayoutLabel(text ?? string.Empty, style, GUILayout.Width(width));
+        else CoinIcons.LayoutLabel(text ?? string.Empty, style);
     }
 
     /// <summary>A cell as tall as the buttons beside it, its text centred on their line (a label or value next to − + or an action).</summary>
@@ -910,8 +913,8 @@ public static class UiTheme
         GUIStyle source = baseStyle ?? windowText;
         int bodySize = source.fontSize > 0 ? source.fontSize : BodyFontSize;
         GUIStyle style = BlockStyle(source, bodySize, bold ? FontStyle.Bold : FontStyle.Normal, anchor, ToneColor(tone, source));
-        if (width > 0f) GUILayout.Label(text ?? string.Empty, style, GUILayout.Width(width), GUILayout.Height(height));
-        else GUILayout.Label(text ?? string.Empty, style, GUILayout.Height(height));
+        if (width > 0f) CoinIcons.LayoutLabel(text ?? string.Empty, style, GUILayout.Width(width), GUILayout.Height(height));
+        else CoinIcons.LayoutLabel(text ?? string.Empty, style, GUILayout.Height(height));
     }
 
     /// <summary>Reserves a square the height of a text line and draws <paramref name="icon"/> in it (nothing when null).</summary>

@@ -370,4 +370,95 @@ public class CryptOutingTests
         InputSystem.QueueStateEvent(Keys, new KeyboardState());
         Assert.IsTrue(Arena.InCrypt, "walking into the doorway descends into the crypt");
     }
+
+    // Trailer clip: walking through a procedural crypt/dungeon (Logs/trailer_alfa/08_mazmorra_cripta).
+    [UnityTest, Timeout(600000)]
+    public IEnumerator RecordAlfa08_DungeonCrypt()
+    {
+        const int Fps = 30, Frames = 240;
+        yield return BootCryptTestOuting(Rarity.Rare, 4242);
+        Player.GodMode = true;
+        foreach (var e in Arena.Enemies) if (e) e.Passive = true;
+
+        var map = Arena.CryptMap;
+        var nav = map.Nav;
+        var flow = new CaveFlow(nav, map.Stairs.X, map.Stairs.Z, nav.Width * nav.Height);
+        var tomb = map.RoomById(map.TombRoomId) ?? map.Rooms.Last();
+        int tx = tomb.CenterX, tz = tomb.CenterZ;
+
+        // Backtrack from tomb center to stairs using CaveFlow distances
+        var cells = new List<(int X, int Z)>();
+        int cx = tx, cz = tz;
+        cells.Add((cx, cz));
+        for (int guard = 0; guard < 200; guard++)
+        {
+            int curD = flow.DistanceAt(cx, cz);
+            if (curD <= 1) break;
+            int bx = cx, bz = cz, bd = curD;
+            foreach (var (dx, dz) in new[] { (1, 0), (-1, 0), (0, 1), (0, -1) })
+            {
+                int nx = cx + dx, nz = cz + dz;
+                if (!nav.InBounds(nx, nz)) continue;
+                int nd = flow.DistanceAt(nx, nz);
+                if (nd >= 0 && nd < bd) { bd = nd; bx = nx; bz = nz; }
+            }
+            if (bx == cx && bz == cz) break;
+            cx = bx; cz = bz;
+            cells.Add((cx, cz));
+        }
+        cells.Reverse();
+        var path = cells.Select(c => { var (wx, wz) = nav.CellToWorld(c.X, c.Z); return new Vector3(wx, 0f, wz); }).ToList();
+        if (path.Count < 2) path.Add(Player.transform.position + Vector3.forward * 6f);
+
+        Vector3 At(float t)
+        {
+            float f = Mathf.Clamp01(t) * (path.Count - 1);
+            int idx = Mathf.Min((int)f, path.Count - 2);
+            return Vector3.Lerp(path[idx], path[idx + 1], f - idx);
+        }
+
+        string folder = System.IO.Path.GetFullPath(System.IO.Path.Combine(Application.dataPath, "..", "Logs", "trailer_alfa", "08_mazmorra_cripta"));
+        if (System.IO.Directory.Exists(folder)) System.IO.Directory.Delete(folder, true);
+        System.IO.Directory.CreateDirectory(folder);
+
+        Time.captureFramerate = Fps;
+        Vector3 look = At(0.12f), last = At(0f);
+        var bob = new ViewBob();
+        for (int i = 0; i < Frames; i++)
+        {
+            float t = Mathf.Lerp(0.05f, 0.92f, i / (Frames - 1f));
+            Vector3 foot = At(t);
+            bob.Tick(Vector3.Distance(foot, last) * Fps, true, 1f / Fps);
+            last = foot;
+            look = Vector3.Lerp(look, At(Mathf.Min(1f, t + 0.12f)), 0.08f);
+            Vector3 dir = look - foot; dir.y = 0f;
+            float yaw = dir.sqrMagnitude > 0.001f ? Quaternion.LookRotation(dir).eulerAngles.y : 0f;
+            Player.PlaceAt(foot, yaw);
+            Player.LookAt(look + Vector3.up * 1.65f);
+            yield return null;
+            var view = Player.View.transform;
+            var eye = view.position + view.parent.rotation * bob.Offset;
+            var cam = new GameObject("AlfaCryptCam").AddComponent<Camera>();
+            cam.enabled = false;
+            cam.fieldOfView = 65f;
+            cam.nearClipPlane = 0.05f;
+            cam.farClipPlane = 200f;
+            cam.transform.position = eye;
+            cam.transform.LookAt(eye + view.forward);
+            var rt = new RenderTexture(1920, 1080, 24);
+            cam.targetTexture = rt;
+            RenderTexture.active = rt;
+            cam.Render();
+            var tex = new Texture2D(1920, 1080, TextureFormat.RGB24, false);
+            tex.ReadPixels(new Rect(0, 0, 1920, 1080), 0, 0);
+            tex.Apply();
+            cam.targetTexture = null;
+            RenderTexture.active = null;
+            Object.Destroy(rt);
+            Object.Destroy(cam.gameObject);
+            System.IO.File.WriteAllBytes(System.IO.Path.Combine(folder, $"f{i + 1:0000}.png"), tex.EncodeToPNG());
+            Object.Destroy(tex);
+        }
+        Time.captureFramerate = 0;
+    }
 }

@@ -11,7 +11,11 @@ sealed class CaveAssetImport : AssetPostprocessor
 {
     const string CuevaRoot = "Assets/Resources/Terceros/Cueva/";
     const string CuevaFolder = "Assets/Resources/Terceros/Cueva";
-    const int MaxCaveTextureSize = 2048;
+    const uint ImporterVersion = 2;
+    const int MaxCaveTextureSize = 1024;
+    const int AlbedoCrunchQuality = 65;
+
+    public override uint GetVersion() => ImporterVersion;
 
     static bool IsCaveAsset(string path) =>
         !string.IsNullOrEmpty(path) &&
@@ -23,11 +27,13 @@ sealed class CaveAssetImport : AssetPostprocessor
 
         var importer = (TextureImporter)assetImporter;
         importer.maxTextureSize = MaxCaveTextureSize;
+        importer.textureCompression = TextureImporterCompression.Compressed;
 
         string name = Path.GetFileNameWithoutExtension(assetPath).ToLowerInvariant();
         if (name.Contains("_nor_gl_") || name.EndsWith("_nor_gl", StringComparison.Ordinal))
         {
             importer.textureType = TextureImporterType.NormalMap;
+            importer.crunchedCompression = false;
         }
         else if (name.Contains("_ao_") ||
                  name.Contains("_rough_") ||
@@ -37,11 +43,14 @@ sealed class CaveAssetImport : AssetPostprocessor
         {
             importer.textureType = TextureImporterType.Default;
             importer.sRGBTexture = false;
+            importer.crunchedCompression = false;
         }
         else
         {
             importer.textureType = TextureImporterType.Default;
             importer.sRGBTexture = true;
+            importer.crunchedCompression = true;
+            importer.compressionQuality = AlbedoCrunchQuality;
         }
     }
 

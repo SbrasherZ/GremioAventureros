@@ -491,5 +491,12 @@ namespace AdventurersGuild.Core.Tests
             Assert.IsFalse(nav.Walkable(sarc.X, sarc.Z));
             Assert.IsFalse(nav.BlocksSight(sarc.X, sarc.Z));
         }
+
+        [Test]
+        public void RollRarityFromSeedCapsAtRareInAlpha()
+        {
+            for (int seed = 1; seed <= 500; seed++)
+                Assert.LessOrEqual(CryptTuning.RollRarityFromSeed(seed), ArmouryTuning.AlphaMaxRarity);
+        }
     }
 }

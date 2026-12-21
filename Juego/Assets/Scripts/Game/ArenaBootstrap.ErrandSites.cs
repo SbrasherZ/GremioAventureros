@@ -10,12 +10,12 @@ public sealed partial class ArenaBootstrap
     const string SiteBarId = "player.site";
     const string DefendHpBarId = "forest.defend.hp";
     const string EscortHpBarId = "forest.escort.hp";
-    const string NeedRepairMaterialLine = "Necesitas un tronco de madera para reparar esta cerca";
-    const string AlertFreeLine = "En alerta: no puedes liberar";
-    const string AlertRepairLine = "En alerta: no puedes reparar";
-    const string AlertTrackLine = "En alerta: no puedes examinar";
-    const string AlertDefendLine = "En alerta: no puedes iniciar la defensa";
-    const string AlertInvestigateLine = "En alerta: no puedes investigar";
+    static string NeedRepairMaterialLine => Loc.T("Necesitas un tronco de madera para reparar esta cerca", "You need a log of wood to repair this fence");
+    static string AlertFreeLine => Loc.T("En alerta: no puedes liberar", "In combat: cannot free captive");
+    static string AlertRepairLine => Loc.T("En alerta: no puedes reparar", "In combat: cannot repair");
+    static string AlertTrackLine => Loc.T("En alerta: no puedes examinar", "In combat: cannot inspect");
+    static string AlertDefendLine => Loc.T("En alerta: no puedes iniciar la defensa", "In combat: cannot start defence");
+    static string AlertInvestigateLine => Loc.T("En alerta: no puedes investigar", "In combat: cannot investigate");
     const string SheepLostLine = "¡Los lobos mataron una oveja!";
 
     public static void LoadOutingForTest(string title) => SceneSwitch.Load(SceneName, Boot, title, "Preparando el encargo…");
@@ -789,13 +789,13 @@ public sealed partial class ArenaBootstrap
         if (right)
         {
             GameAudio.Play(Snd.Pickup);
-            Note($"Acusación correcta: ¡fue {suspectName}!");
-            Banner($"¡Caso resuelto!\nEl culpable era {suspectName}", 3f);
+            Note(Loc.T($"Acusación correcta: ¡fue {suspectName}!", $"Correct accusation: it was {suspectName}!"));
+            Banner(Loc.T($"¡Caso resuelto!\nEl culpable era {suspectName}", $"Case solved!\nThe culprit was {suspectName}"), 3f);
         }
         else if (ForestRun.HasAccused)
         {
-            Note($"Acusación equivocada: no era {suspectName}");
-            Banner($"Sospechoso equivocado\nNo era {suspectName}", 3f);
+            Note(Loc.T($"Acusación equivocada: no era {suspectName}", $"Wrong accusation: it wasn't {suspectName}"));
+            Banner(Loc.T($"Sospechoso equivocado\nNo era {suspectName}", $"Wrong suspect\nIt wasn't {suspectName}"), 3f);
         }
         return right;
     }
@@ -811,8 +811,10 @@ public sealed partial class ArenaBootstrap
         float gap = Mathf.Round(8f * s);
         float innerW = panelW - pad * 2f;
 
-        float titleH = Mathf.Ceil(UiTheme.WindowTitle.CalcHeight(new GUIContent("¿Quién fue?"), innerW));
-        float subH = Mathf.Ceil(UiTheme.WindowText.CalcHeight(new GUIContent("Elige al culpable según las pistas:"), innerW));
+        string whoTitle = Loc.T("¿Quién fue?", "Who did it?");
+        string whoSub = Loc.T("Elige al culpable según las pistas:", "Choose the culprit based on the clues:");
+        float titleH = Mathf.Ceil(UiTheme.WindowTitle.CalcHeight(new GUIContent(whoTitle), innerW));
+        float subH = Mathf.Ceil(UiTheme.WindowText.CalcHeight(new GUIContent(whoSub), innerW));
         float clueLinesH = 0f;
         for (int i = 0; i < investigateClueLog.Count; i++)
             clueLinesH += Mathf.Ceil(UiTheme.WindowSmall.CalcHeight(new GUIContent($"• {investigateClueLog[i]}"), innerW)) + 3f;
@@ -827,10 +829,10 @@ public sealed partial class ArenaBootstrap
         float y = panelRect.y + pad;
         Color prev = GUI.color;
         GUI.color = UiTheme.TextColor;
-        GUI.Label(new Rect(panelRect.x + pad, y, innerW, titleH), "¿Quién fue?", UiTheme.WindowTitle);
+        GUI.Label(new Rect(panelRect.x + pad, y, innerW, titleH), whoTitle, UiTheme.WindowTitle);
         y += titleH + gap * 0.5f;
 
-        GUI.Label(new Rect(panelRect.x + pad, y, innerW, subH), "Elige al culpable según las pistas:", UiTheme.WindowText);
+        GUI.Label(new Rect(panelRect.x + pad, y, innerW, subH), whoSub, UiTheme.WindowText);
         y += subH + gap * 0.5f;
 
         GUI.color = new Color(UiTheme.TextColor.r, UiTheme.TextColor.g, UiTheme.TextColor.b, 0.88f);
@@ -915,14 +917,14 @@ public sealed partial class ArenaBootstrap
             return AlertLineForSite(site.Kind);
         return site.Kind switch
         {
-            ErrandGoalKind.Nest => "Mantén E para quemar el nido",
-            ErrandGoalKind.Raid => site.Order == ErrandRunTuning.RaidHornOrder ? "Mantén E para romper el cuerno" : "Mantén E para quemar los pertrechos",
-            ErrandGoalKind.Cargo => "Mantén E para levantar la carga",
-            ErrandGoalKind.Free => "Mantén E para liberar",
-            ErrandGoalKind.Repair => "Mantén E para reparar",
-            ErrandGoalKind.Track => "Mantén E para examinar",
-            ErrandGoalKind.Defend => "Mantén E para empezar la defensa",
-            ErrandGoalKind.Investigate => "Mantén E para examinar",
+            ErrandGoalKind.Nest => Loc.T("Mantén E para quemar el nido", "Hold E to burn the nest"),
+            ErrandGoalKind.Raid => site.Order == ErrandRunTuning.RaidHornOrder ? Loc.T("Mantén E para romper el cuerno", "Hold E to smash the horn") : Loc.T("Mantén E para quemar los pertrechos", "Hold E to burn the supplies"),
+            ErrandGoalKind.Cargo => Loc.T("Mantén E para levantar la carga", "Hold E to lift the cargo"),
+            ErrandGoalKind.Free => Loc.T("Mantén E para liberar", "Hold E to free"),
+            ErrandGoalKind.Repair => Loc.T("Mantén E para reparar", "Hold E to repair"),
+            ErrandGoalKind.Track => Loc.T("Mantén E para examinar", "Hold E to inspect"),
+            ErrandGoalKind.Defend => Loc.T("Mantén E para empezar la defensa", "Hold E to start defence"),
+            ErrandGoalKind.Investigate => Loc.T("Mantén E para examinar", "Hold E to inspect"),
             _ => "",
         };
     }
@@ -979,17 +981,17 @@ public sealed partial class ArenaBootstrap
 
         (string title, Color color) = site.Kind switch
         {
-            ErrandGoalKind.Free => ("Liberando… cautivo", ErrandSiteTuning.FreeBarColor),
-            ErrandGoalKind.Repair => ("Reparando… cerca", ErrandSiteTuning.RepairBarColor),
-            ErrandGoalKind.Track => ("Examinando… rastro", ErrandSiteTuning.TrackBarColor),
-            ErrandGoalKind.Defend => ("Preparando… defensa", ErrandSiteTuning.DefendBarColor),
-            ErrandGoalKind.Investigate => ("Examinando… pista", ErrandSiteTuning.InvestigateBarColor),
-            ErrandGoalKind.Nest => ("Quemando… nido", ErrandSiteTuning.NestBarColor),
+            ErrandGoalKind.Free => (Loc.T("Liberando… cautivo", "Freeing… captive"), ErrandSiteTuning.FreeBarColor),
+            ErrandGoalKind.Repair => (Loc.T("Reparando… cerca", "Repairing… fence"), ErrandSiteTuning.RepairBarColor),
+            ErrandGoalKind.Track => (Loc.T("Examinando… rastro", "Inspecting… track"), ErrandSiteTuning.TrackBarColor),
+            ErrandGoalKind.Defend => (Loc.T("Preparando… defensa", "Preparing… defence"), ErrandSiteTuning.DefendBarColor),
+            ErrandGoalKind.Investigate => (Loc.T("Examinando… pista", "Inspecting… clue"), ErrandSiteTuning.InvestigateBarColor),
+            ErrandGoalKind.Nest => (Loc.T("Quemando… nido", "Burning… nest"), ErrandSiteTuning.NestBarColor),
             ErrandGoalKind.Raid => site.Order == ErrandRunTuning.RaidHornOrder
-                ? ("Rompiendo… cuerno", ErrandSiteTuning.HornBarColor)
-                : ("Quemando… pertrechos", ErrandSiteTuning.NestBarColor),
-            ErrandGoalKind.Cargo => ("Levantando… carga", ErrandSiteTuning.CargoBarColor),
-            _ => ("Interactuando…", ForestGameTuning.PickupBarColor),
+                ? (Loc.T("Rompiendo… cuerno", "Smashing… horn"), ErrandSiteTuning.HornBarColor)
+                : (Loc.T("Quemando… pertrechos", "Burning… supplies"), ErrandSiteTuning.NestBarColor),
+            ErrandGoalKind.Cargo => (Loc.T("Levantando… carga", "Lifting… cargo"), ErrandSiteTuning.CargoBarColor),
+            _ => (Loc.T("Interactuando…", "Interacting…"), ForestGameTuning.PickupBarColor),
         };
 
         var labelRect = new Rect(w * 0.5f - labelW * 0.5f, labelY, labelW, labelH);

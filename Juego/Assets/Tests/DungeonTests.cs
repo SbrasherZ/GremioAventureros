@@ -557,26 +557,28 @@ namespace AdventurersGuild.Core.Tests
         {
             var rng = new Random(12345);
             const int rollsF = 200000;
-            int commonF = 0, aboveEpicF = 0;
+            int commonF = 0, aboveRareF = 0;
             for (int i = 0; i < rollsF; i++)
             {
                 var r = DungeonLoot.RollChestRarity(Rank.F, DirectorMood.Fair, rng);
                 if (r == Rarity.Common) commonF++;
-                if (r > Rarity.Epic) aboveEpicF++;
+                if (r > ArmouryTuning.AlphaMaxRarity) aboveRareF++;
             }
             double commonShareF = commonF / (double)rollsF;
             Assert.That(commonShareF, Is.InRange(0.89, 0.91), $"rank F Common share {commonShareF:P2}");
-            Assert.LessOrEqual(aboveEpicF, 60, $"rank F above-Epic count {aboveEpicF}");
+            Assert.AreEqual(0, aboveRareF, $"alpha cap prevents drops above {ArmouryTuning.AlphaMaxRarity}");
 
             const int rollsS = 100000;
-            int mythicS = 0;
+            int rareS = 0, aboveRareS = 0;
             for (int i = 0; i < rollsS; i++)
             {
-                if (DungeonLoot.RollChestRarity(Rank.S, DirectorMood.Fair, rng) == Rarity.Mythic)
-                    mythicS++;
+                var r = DungeonLoot.RollChestRarity(Rank.S, DirectorMood.Fair, rng);
+                if (r == Rarity.Rare) rareS++;
+                if (r > ArmouryTuning.AlphaMaxRarity) aboveRareS++;
             }
-            double mythicShareS = mythicS / (double)rollsS;
-            Assert.That(mythicShareS, Is.InRange(0.015, 0.025), $"rank S Mythic share {mythicShareS:P3}");
+            double rareShareS = rareS / (double)rollsS;
+            Assert.AreEqual(0, aboveRareS, $"alpha cap prevents Rank S drops above {ArmouryTuning.AlphaMaxRarity}");
+            Assert.That(rareShareS, Is.InRange(0.42, 0.48), $"rank S capped Rare share {rareShareS:P3}");
         }
 
         [Test]

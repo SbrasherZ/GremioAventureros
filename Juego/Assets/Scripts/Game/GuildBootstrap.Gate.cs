@@ -202,16 +202,19 @@ public partial class GuildBootstrap
     {
         // Keep destinations as a small list of entries (id, title, description, available) so real destinations plug in later.
         bool hasOuting = PreparedOuting != null && PreparedOuting.Mission != null && PreparedOuting.Party != null && HasValidOutingPartyCount(PreparedOuting.Mission, PreparedOuting.Party.Length);
-        string dungeonTitle = hasOuting ? PreparedOuting.Mission.Name : "Mazmorra";
+        string dungeonTitle = hasOuting ? PreparedOuting.Mission.Name : Loc.T("Mazmorra o encargo", "Dungeon or errand");
         string dungeonDesc = hasOuting
-            ? $"Rango {PreparedOuting.Mission.Rank} · {FormatPartyNames(PreparedOuting.Party)}"
-            : AdventurerMode ? "Toma una mazmorra del tablón y arma tu grupo"
-            : "Tu grupo no eligió misión (tecla O)";
+            ? (Loc.IsEnglish
+                ? $"Rank {PreparedOuting.Mission.Rank} · {FormatPartyNames(PreparedOuting.Party)}"
+                : $"Rango {PreparedOuting.Mission.Rank} · {FormatPartyNames(PreparedOuting.Party)}")
+            : AdventurerMode
+                ? Loc.T("Toma una mazmorra o encargo del tablón de contratos y arma tu grupo", "Take a dungeon or errand from the contract board and gather your party")
+                : Loc.T("Tu grupo no eligió misión (tecla O) · también puedes tomarla en el tablón de contratos", "No mission selected (press O) · you can also pick one from the hall's contract board");
         return new List<DestinationEntry>
         {
             new DestinationEntry(DungeonDestinationId, dungeonTitle, dungeonDesc, hasOuting),
-            new DestinationEntry(OtherTownDestinationId, "Otro pueblo (visitar otro gremio)", "Próximamente", false),
-            new DestinationEntry(NearbyForestDestinationId, "Bosque cercano (recolectar recursos)", "Próximamente", false),
+            new DestinationEntry(OtherTownDestinationId, Loc.T("Otro pueblo (visitar otro gremio)", "Another town (visit rival guild)"), Loc.T("Próximamente", "Coming soon"), false),
+            new DestinationEntry(NearbyForestDestinationId, Loc.T("Bosque cercano (salida libre sin contrato)", "Nearby forest (free roam without contract)"), Loc.T("Próximamente", "Coming soon"), false),
         };
     }
 
@@ -391,7 +394,7 @@ public partial class GuildBootstrap
 
         float s = UiTheme.Scale;
         GUILayout.BeginArea(new Rect(inner.x + 24f, inner.y + 18f, inner.width - 48f, inner.height - 36f));
-        GUILayout.Label("[ Destinos ]", mapTitleStyle, GUILayout.Height(Mathf.Round(36f * s)));
+        GUILayout.Label(Loc.T("[ Destinos ]", "[ Destinations ]"), mapTitleStyle, GUILayout.Height(Mathf.Round(36f * s)));
         GUILayout.Space(8f);
 
         // Drawn map area with the town at the centre and the three destinations around it.
@@ -417,7 +420,7 @@ public partial class GuildBootstrap
         DrawMapLine(guildTownRect, townMarker, road, 2f);
         DrawMapLine(guildTownRect, forestMarker, road, 2f);
 
-        GUI.Box(guildTownRect, "Pueblo del Gremio", mapTownStyle);
+        GUI.Box(guildTownRect, Loc.T("Pueblo del Gremio", "Guild Town"), mapTownStyle);
 
         Color prevBg = GUI.backgroundColor;
         Color prevContent = GUI.contentColor;
@@ -425,19 +428,22 @@ public partial class GuildBootstrap
         // The prepared dungeon is a bright button you can click to leave; tinting the dark box skin made it look as grey as the locked places.
         if (dungeon.Available)
         {
-            if (GUI.Button(dungeonMarker, $"{dungeon.Title}\n(Rango {PreparedOuting.Mission.Rank}) · clic para partir", mapActiveMarkerStyle))
+            string departMarker = Loc.IsEnglish
+                ? $"{dungeon.Title}\n(Rank {PreparedOuting.Mission.Rank}) · click to depart"
+                : $"{dungeon.Title}\n(Rango {PreparedOuting.Mission.Rank}) · clic para partir";
+            if (GUI.Button(dungeonMarker, departMarker, mapActiveMarkerStyle))
                 ChooseDestination(dungeon.Id);
         }
         else
         {
             GUI.backgroundColor = new Color(0.75f, 0.70f, 0.62f);
-            GUI.Box(dungeonMarker, "Mazmorra\n(sin misión)", mapMarkerStyle);
+            GUI.Box(dungeonMarker, Loc.T("Mazmorra o encargo\n(sin misión elegida)", "Dungeon or errand\n(no mission picked)"), mapMarkerStyle);
         }
 
         GUI.backgroundColor = new Color(0.72f, 0.69f, 0.63f);
         GUI.contentColor = new Color(0.35f, 0.32f, 0.28f);
-        GUI.Box(townMarker, "Otro pueblo\nPróximamente", mapMarkerStyle);
-        GUI.Box(forestMarker, "Bosque cercano\nPróximamente", mapMarkerStyle);
+        GUI.Box(townMarker, Loc.T("Otro pueblo\nPróximamente", "Another town\nComing soon"), mapMarkerStyle);
+        GUI.Box(forestMarker, Loc.T("Bosque cercano\nPróximamente", "Nearby forest\nComing soon"), mapMarkerStyle);
         GUI.backgroundColor = prevBg;
         GUI.contentColor = prevContent;
 
@@ -458,7 +464,7 @@ public partial class GuildBootstrap
         GUI.Label(new Rect(cx, dungeonCardRect.y + Mathf.Round(38f * s), cw, Mathf.Round(38f * s)), dungeon.Description, mapLargeDescStyle);
         bool prevEnabled = GUI.enabled;
         GUI.enabled = dungeon.Available;
-        if (UiTheme.FitButton(new Rect(cx, dungeonCardRect.yMax - dngBtnH - Mathf.Round(10f * s), dngBtnW, dngBtnH), "Partir (Enter)", UiTheme.NoteButton))
+        if (UiTheme.FitButton(new Rect(cx, dungeonCardRect.yMax - dngBtnH - Mathf.Round(10f * s), dngBtnW, dngBtnH), Loc.T("Partir (Enter)", "Depart (Enter)"), UiTheme.NoteButton))
             ChooseDestination(dungeon.Id);
         GUI.enabled = prevEnabled;
 
@@ -479,14 +485,17 @@ public partial class GuildBootstrap
         }
         GUILayout.Space(Mathf.Round(8f * s));
         GUILayout.Label(dungeon.Available
-            ? "Por ahora esta es la única salida abierta; los demás destinos se irán abriendo."
-            : "No hay ninguna salida abierta: toma un encargo en el mostrador para poder partir.", mapMutedStyle);
+            ? Loc.T("Por ahora esta es la única salida abierta; los demás destinos se irán abriendo.", "For now this is the only open route; more destinations will unlock later.")
+            : AdventurerMode
+                ? Loc.T("No tienes salida preparada: vuelve al salón, toma una mazmorra o encargo en el tablón de contratos y aprueba tu grupo.", "No outing prepared: head back to the hall, take a dungeon or errand at the contract board, and get your party cleared.")
+                : Loc.T("No tienes salida preparada: elige una mazmorra o encargo con la tecla O o en el tablón de contratos del salón.", "No outing prepared: choose a dungeon or errand with key O or at the hall's contract board."),
+            mapMutedStyle);
         GUILayout.EndScrollView();
 
         GUILayout.Space(Mathf.Round(6f * s));
         GUILayout.BeginHorizontal();
         GUILayout.FlexibleSpace();
-        if (UiTheme.FitButton("Volver (Esc)", UiTheme.NoteButton, Mathf.Round(180f * s), Mathf.Round(36f * s)))
+        if (UiTheme.FitButton(Loc.T("Volver (Esc)", "Back (Esc)"), UiTheme.NoteButton, Mathf.Round(180f * s), Mathf.Round(36f * s)))
             CloseMap();
         GUILayout.FlexibleSpace();
         GUILayout.EndHorizontal();

@@ -1,8 +1,8 @@
 using AdventurersGuild.Core;
 
-// Spanish player-facing text for core enums and indices.
+// Player-facing text for core enums and indices (Spanish default, English when Loc.IsEnglish).
 // This is the single place to replace with localization tables later.
-public static class DisplayText
+public static partial class DisplayText
 {
     // Enum labels: kept exactly as the old Spanish enum names were printed.
     static readonly string[] RarityNames = { "Común", "Poco común", "Raro", "Épico", "Legendario", "Mítico" };
@@ -41,7 +41,11 @@ public static class DisplayText
     static readonly string[] DamageKindNames = { "corte", "perforación", "contundente", "mágico" };
     static readonly string[] StatNames = { "Fuerza", "Destreza", "Inteligencia", "Sabiduría", "Constitución", "Carisma", "Suerte" };
     static readonly string[] MaterialNames = { "Hierro", "Acero", "Mitril", "Oricalco", "Lunar", "Adamantita" };
-    public static string MetalOf(Rarity r) => MaterialNames[System.Math.Clamp((int)r, 0, MaterialNames.Length - 1)];
+    public static string MetalOf(Rarity r)
+    {
+        var arr = Loc.IsEnglish ? MaterialNamesEn : MaterialNames;
+        return arr[System.Math.Clamp((int)r, 0, arr.Length - 1)];
+    }
     static readonly string[] EffectNames =
         { "Daño de fuego", "Daño de hielo", "Daño de rayo", "Robo de vida", "Golpe crítico", "Velocidad de ataque", "Penetración de armadura", "Daño a no-muertos" };
     static readonly string[] EffectSuffixes =
@@ -49,20 +53,20 @@ public static class DisplayText
     static readonly string[] PassiveNames = { "Sed de sangre", "Filo eterno", "Bendición del héroe", "Segundo aliento" };
     static readonly string[] ActiveNames = { "Tajo dimensional", "Hoja llameante", "Juicio celestial", "Paso sombrío" };
 
-    public static string Of(Rarity r) => RarityNames[(int)r];
-    public static string Of(MissionResult r) => ResultNames[(int)r];
-    public static string Of(Building b) => BuildingNames[(int)b];
-    public static string Of(AdventurerClass c) => ClassNames[(int)c];
-    public static string Of(GatherJob j) => GatherJobNames[(int)j];
-    public static string Of(MainJob j) => MainJobNames[(int)j];
-    public static string ClassOf(Adventurer a) => a.ClassPending ? "Sin clase" : Of(a.Class);
+    public static string Of(Rarity r) => (Loc.IsEnglish ? RarityNamesEn : RarityNames)[(int)r];
+    public static string Of(MissionResult r) => (Loc.IsEnglish ? ResultNamesEn : ResultNames)[(int)r];
+    public static string Of(Building b) => (Loc.IsEnglish ? BuildingNamesEn : BuildingNames)[(int)b];
+    public static string Of(AdventurerClass c) => (Loc.IsEnglish ? ClassNamesEn : ClassNames)[(int)c];
+    public static string Of(GatherJob j) => (Loc.IsEnglish ? GatherJobNamesEn : GatherJobNames)[(int)j];
+    public static string Of(MainJob j) => (Loc.IsEnglish ? MainJobNamesEn : MainJobNames)[(int)j];
+    public static string ClassOf(Adventurer a) => a.ClassPending ? Loc.T("Sin clase", "Unassigned") : Of(a.Class);
 
     // The class menu at the vocation crystal, in AdventurerClass order.
     static readonly string[] ClassWeaponLines =
     {
         "Cuerpo a cuerpo: espadas, espadones, dagas, hachas, mazas, martillos, lanzas y escudo", "Espada y escudo (también maza o lanza)", "Guanteletes", "Dagas (también estoque)",
         "Arco (también ballestas)", "Bastón (también varita, grimorio u orbe)", "Foco oscuro (también bastón, grimorio, daga ritual u orbe)",
-        "Maza (también símbolo sagrado, bastón u orbe)",
+        "Símbolo sagrado (también bastón, orbe o maza)",
     };
     static readonly string[] ClassRoleLines =
     {
@@ -87,14 +91,19 @@ public static class DisplayText
         "El Brujo hace tratos con la oscuridad: maldice, envenena y roba vida. Algún hechizo lo paga con su propia sangre.",
         "El Sanador mantiene vivo al grupo: cura, quita estados y, si hace falta, ataca con luz.",
     };
-    public static string ClassAbout(AdventurerClass c) => ClassAboutLines[(int)c];
-    public static string ClassWeapon(AdventurerClass c) => ClassWeaponLines[(int)c];
-    public static string ClassRole(AdventurerClass c) => ClassRoleLines[(int)c];
+    public static string ClassAbout(AdventurerClass c) => (Loc.IsEnglish ? ClassAboutLinesEn : ClassAboutLines)[(int)c];
+    public static string ClassWeapon(AdventurerClass c) => (Loc.IsEnglish ? ClassWeaponLinesEn : ClassWeaponLines)[(int)c];
+    public static string ClassRole(AdventurerClass c) => (Loc.IsEnglish ? ClassRoleLinesEn : ClassRoleLines)[(int)c];
 
     // One short line per base skill, without numbers (those live in Core/Skills.cs and change with balance).
-    public static string Of(SkillResource r) => r == SkillResource.Mana ? "Maná" : r == SkillResource.Ki ? "Ki" : "Vigor";
+    public static string Of(SkillResource r) => Loc.IsEnglish
+        ? (r == SkillResource.Mana ? "Mana" : r == SkillResource.Ki ? "Ki" : "Stamina")
+        : (r == SkillResource.Mana ? "Maná" : r == SkillResource.Ki ? "Ki" : "Vigor");
 
-    public static string SkillBlurb(SkillRecipe r) => r.Id switch
+    public static string SkillBlurb(SkillRecipe r)
+    {
+        if (Loc.IsEnglish) return SkillBlurbEn(r);
+        return r.Id switch
     {
         "wide_slash" => "Barrido frontal que alcanza a todos los de adelante.",
         "shoulder_charge" => "Embistes hacia adelante y empujas al enemigo.",
@@ -137,30 +146,37 @@ public static class DisplayText
         "penumbra_pool" => "Charco que daña, frena y envenena.",
         "blood_price" => "Pagas con tu vida un golpe enorme que maldice.",
         _ => "",
-    };
-    public static string Of(Season s) => SeasonNames[(int)s];
+        };
+    }
+    public static string Of(Season s) => (Loc.IsEnglish ? SeasonNamesEn : SeasonNames)[(int)s];
     static readonly string[] SeasonArticles = { "de la", "del", "del", "del" }; // "de la Primavera", "del Verano"... Season order
     // A calendar date as the author wants it read: "Día 2 del Verano".
     public static string Date(int day) => DateIn(CalendarRules.DayOfMonth(day), CalendarRules.SeasonOf(day));
-    public static string DateIn(int dayOfMonth, Season s) => $"Día {dayOfMonth} {SeasonArticles[(int)s]} {SeasonNames[(int)s]}";
-    public static string Of(ContractKind k) => ContractKindNames[(int)k];
-    public static string Of(ErrandDistance d) => ErrandDistanceNames[(int)d];
-    public static string Of(Weather w) => WeatherNames[(int)w];
-    public static string Weekday(int weekday) => WeekdayNames[(weekday % WeekdayNames.Length + WeekdayNames.Length) % WeekdayNames.Length];
-    public static string Difficulty(int estimate) => DifficultyNames[estimate];
-    public static string Effect(int type) => EffectNames[type];
-    public static string Passive(int index) => PassiveNames[index];
-    public static string Active(int index) => ActiveNames[index];
+    public static string DateIn(int dayOfMonth, Season s) => Loc.IsEnglish
+        ? $"{SeasonNamesEn[(int)s]} · Day {dayOfMonth}"
+        : $"Día {dayOfMonth} {SeasonArticles[(int)s]} {SeasonNames[(int)s]}";
+    public static string Of(ContractKind k) => (Loc.IsEnglish ? ContractKindNamesEn : ContractKindNames)[(int)k];
+    public static string Of(ErrandDistance d) => (Loc.IsEnglish ? ErrandDistanceNamesEn : ErrandDistanceNames)[(int)d];
+    public static string Of(Weather w) => (Loc.IsEnglish ? WeatherNamesEn : WeatherNames)[(int)w];
+    public static string Weekday(int weekday)
+    {
+        var arr = Loc.IsEnglish ? WeekdayNamesEn : WeekdayNames;
+        return arr[(weekday % arr.Length + arr.Length) % arr.Length];
+    }
+    public static string Difficulty(int estimate) => (Loc.IsEnglish ? DifficultyNamesEn : DifficultyNames)[estimate];
+    public static string Effect(int type) => (Loc.IsEnglish ? EffectNamesEn : EffectNames)[type];
+    public static string Passive(int index) => (Loc.IsEnglish ? PassiveNamesEn : PassiveNames)[index];
+    public static string Active(int index) => (Loc.IsEnglish ? ActiveNamesEn : ActiveNames)[index];
 
     static readonly string[] RoomKindNames = { "Entrada", "Combate", "Lugar seguro", "Cofre", "Jefe", "Núcleo" }; // DungeonRoomKind order
-    public static string Of(DungeonRoomKind k) => RoomKindNames[(int)k];
+    public static string Of(DungeonRoomKind k) => (Loc.IsEnglish ? RoomKindNamesEn : RoomKindNames)[(int)k];
 
     static readonly string[] GuildRoomKindNames = // RoomKind order
     {
         "Recepción", "Sala de clase", "Oficina del Jefe", "Aposentos del Jefe", "Almacén",
         "Comedor", "Cocina", "Hostal", "Herrería", "Tienda", "Establo",
     };
-    public static string Of(RoomKind k) => GuildRoomKindNames[(int)k];
+    public static string Of(RoomKind k) => (Loc.IsEnglish ? GuildRoomKindNamesEn : GuildRoomKindNames)[(int)k];
 
     static readonly string[] CrestFigureNames = // CrestFigure order
     {
@@ -177,8 +193,8 @@ public static class DisplayText
         "Montaña", "Seta", "Laurel",
     };
     static readonly string[] CrestGroupNames = { "Bestias", "Míticas", "Armas y oficios", "Isekai", "Runas", "Símbolos", "Naturaleza", "Edificios" }; // CrestGroup order
-    public static string Of(CrestFigure f) => CrestFigureNames[(int)f];
-    public static string Of(CrestGroup g) => CrestGroupNames[(int)g];
+    public static string Of(CrestFigure f) => (Loc.IsEnglish ? CrestFigureNamesEn : CrestFigureNames)[(int)f];
+    public static string Of(CrestGroup g) => (Loc.IsEnglish ? CrestGroupNamesEn : CrestGroupNames)[(int)g];
 
     static readonly string[] PlanProblemNames = // PlanProblem order
     {
@@ -198,14 +214,14 @@ public static class DisplayText
         "La pared sur de la Recepción necesita espacio libre para la entrada",
         "La sala bloquearía la entrada del gremio",
     };
-    public static string Of(PlanProblem p) => PlanProblemNames[(int)p];
+    public static string Of(PlanProblem p) => (Loc.IsEnglish ? PlanProblemNamesEn : PlanProblemNames)[(int)p];
 
-    public static string Of(WeaponFamily f) => FamilyNames[(int)f];
+    public static string Of(WeaponFamily f) => (Loc.IsEnglish ? FamilyNamesEn : FamilyNames)[(int)f];
 
     // ---------- Combat arena ----------
 
     static readonly string[] SpeciesNames = { "Slime", "Goblin", "Lobo", "Caudillo hobgoblin", "Ciervo", "Jabalí", "Conejo", "Oveja montés", "Oso" }; // Species order
-    public static string Of(Species s) => SpeciesNames[(int)s];
+    public static string Of(Species s) => (Loc.IsEnglish ? SpeciesNamesEn : SpeciesNames)[(int)s];
     static readonly string[] TraitAdjectives = { "", "ágil", "acorazado", "cobarde", "bruto" };    // EnemyTrait order
     static readonly string[] ElementNames = { "", "de fuego", "de hielo", "de rayo", "venenoso", "de luz", "de oscuridad" };  // Element order
     static readonly string[] CarriedNames = { "", "con garrote", "con lanza", "con dagas", "con arco", "" }; // GoblinWeapon order
@@ -223,6 +239,7 @@ public static class DisplayText
     // "Lobo terrible veloz" (an elite wolf is a dire wolf, its own beast: no "de élite").
     public static string EnemyName(EnemySpec e)
     {
+        if (Loc.IsEnglish) return EnemyNameEn(e);
         if (e.Bandit) return "Bandido"; // a person built on the goblin's moves: never named after them
         bool dire = e.Species == Species.Wolf && e.Elite != EliteKind.None;
         string name = e.Species == Species.Goblin && e.Weapon == GoblinWeapon.Focus ? "Aprendiz de chamán goblin" : dire ? "Lobo terrible" : SpeciesNames[(int)e.Species];
@@ -239,29 +256,52 @@ public static class DisplayText
 
     static readonly string[] HabitNames = { "nada", "básicos sin parar", "pesado o carga", "pasos rápidos sin parar", "tortuga con guardia", "finta", "distancia" }; // Habit order
     static readonly string[] ResponseNames = { "nada", "guardia", "paso lateral", "paso atrás", "parry", "ataca" };                            // EnemyResponse order
-    public static string Of(Habit h) => HabitNames[(int)h];
-    public static string Of(EnemyResponse r) => ResponseNames[(int)r];
+    public static string Of(Habit h) => (Loc.IsEnglish ? HabitNamesEn : HabitNames)[(int)h];
+    public static string Of(EnemyResponse r) => (Loc.IsEnglish ? ResponseNamesEn : ResponseNames)[(int)r];
 
-    public static string Of(WeightClass w) => WeightNames[(int)w];
-    public static string Of(ShoveResult r) => ShoveNames[(int)r];
+    public static string Of(WeightClass w) => (Loc.IsEnglish ? WeightNamesEn : WeightNames)[(int)w];
+    public static string Of(ShoveResult r) => (Loc.IsEnglish ? ShoveNamesEn : ShoveNames)[(int)r];
     // A heavy's side: the player's own (from the striker), and an enemy's as it reaches the player (its left comes on your right).
     static readonly string[] ArcNames = { "desde la izquierda", "desde la derecha", "desde arriba", "de frente" }; // HeavyArc order
     static readonly string[] IncomingNames = { "por tu derecha", "por tu izquierda", "desde arriba", "de frente" };
-    public static string Of(HeavyArc a) => ArcNames[(int)a];
-    public static string Incoming(HeavyArc a) => IncomingNames[(int)a];
-    public static string Carried(GoblinWeapon w) => CarriedNames[(int)w];
-    public static string Of(Status s) => StatusNames[(int)s];
-    public static string Of(Buff b) => b switch { Buff.Might => "Fortaleza", Buff.Haste => "Celeridad", Buff.Guard => "Guardia", Buff.Flurry => "Frenesí", _ => "Bendición" };
+    public static string Of(HeavyArc a) => (Loc.IsEnglish ? ArcNamesEn : ArcNames)[(int)a];
+    public static string Incoming(HeavyArc a) => (Loc.IsEnglish ? IncomingNamesEn : IncomingNames)[(int)a];
+    public static string Carried(GoblinWeapon w) => (Loc.IsEnglish ? CarriedNamesEn : CarriedNames)[(int)w];
+    public static string Of(Status s) => (Loc.IsEnglish ? StatusNamesEn : StatusNames)[(int)s];
+    public static string Of(Buff b) => Loc.IsEnglish
+        ? b switch { Buff.Might => "Might", Buff.Haste => "Haste", Buff.Guard => "Guard", Buff.Flurry => "Flurry", _ => "Blessing" }
+        : b switch { Buff.Might => "Fortaleza", Buff.Haste => "Celeridad", Buff.Guard => "Guardia", Buff.Flurry => "Frenesí", _ => "Bendición" };
     // Element, cost and cooldown of a skill, for the inventory.
     public static string SkillFacts(SkillRecipe r)
     {
+        if (Loc.IsEnglish) return SkillFactsEn(r);
         string element = r.Element != Element.None ? DamageOf(r.Element) : !r.Has(SkillEffectKind.Damage) ? null : r.Pure ? DamageOf(Element.None) : "el de tu arma";
         string cost = r.Cost > 0 ? $"{r.Cost:0} de {(r.Resource == SkillResource.Mana ? "maná" : r.Resource == SkillResource.Ki ? "ki" : "vigor")}" : "gratis";
         if (r.LifeShare > 0) cost += $" y {r.LifeShare * 100:0} % de tu vida";
         return (element != null ? $"Elemento: {element} · " : "Sin daño · ") + $"Costo: {cost} · Espera: {r.Cooldown:0.#} s";
     }
 
-    public static string Skill(SkillRecipe r) => r.Id switch
+    public static string Skill(SkillRecipe r) => Loc.IsEnglish
+        ? r.Id switch
+        {
+            "wide_slash" => "Wide Slash", "shoulder_charge" => "Shoulder Charge", "war_cry" => "War Cry",
+            "breaker" => "Crushing Blow", "steel_whirl" => "Steel Whirlwind",
+            "challenge" => "Challenge", "iron_stance" => "Iron Stance", "shield_slam" => "Shield Slam",
+            "iron_stomp" => "Iron Stomp", "shield_riposte" => "Shield Riposte",
+            "knuckle_burst" => "Knuckle Flurry", "fleeting_step" => "Fleeting Step", "rift_palm" => "Rift Palm",
+            "low_sweep" => "Low Sweep", "fist_path" => "Fist Path",
+            "double_stab" => "Double Stab", "thrown_dagger" => "Thrown Dagger", "smoke_veil" => "Smoke Veil",
+            "advantage_leap" => "Blindside Leap", "ambush" => "Ambush",
+            "volley_burst" => "Quick Volley", "arrow_fan" => "Arrow Fan", "twin_bolts" => "Twin Bolts",
+            "fall_back" => "Fall Back", "feather_downpour" => "Arrow Hail",
+            "magic_darts" => "Arcane Darts", "mage_barrier" => "Mage Ward", "focus_spark" => "Focus Bolt",
+            "arcane_orb" => "Arcane Orb", "mana_beam" => "Mana Beam",
+            "soothing_touch" => "Soothing Touch", "dawn_spark" => "Dawn Spark", "protective_barrier" => "Protective Ward",
+            "relief_circle" => "Circle of Mending", "swift_succour" => "Swift Succour",
+            "umbral_bolt" => "Umbral Bolt", "dusk_mark" => "Dusk Curse", "vital_sip" => "Vital Drain",
+            "penumbra_pool" => "Pool of Gloom", "blood_price" => "Blood Price", _ => r.Id,
+        }
+        : r.Id switch
     {
         "wide_slash" => "Tajo Ancho", "shoulder_charge" => "Embestida de Hombro", "war_cry" => "Aliento de Guerra",
         "breaker" => "Golpe Quebrantador", "steel_whirl" => "Remolino de Acero",
@@ -292,7 +332,7 @@ public static class DisplayText
         "Manos Tibias", "Palabra Breve", "Triaje", "Amparo Largo", "Mano Limpia", "Mano Firme", "Fuente Serena", "Luz Severa",
         "Segundo Paso", "Respiro", "Oportunista", "Sangre Fría", "Espalda con Espalda", "Mula de Carga", "Adrenalina", "Primer Golpe",
     };
-    public static string Of(PassiveId p) => CombatPassiveNames[(int)p];
+    public static string Of(PassiveId p) => (Loc.IsEnglish ? CombatPassiveNamesEn : CombatPassiveNames)[(int)p];
 
     enum PassiveMeasure { Percent, Seconds, Metres, Flat }
 
@@ -400,6 +440,7 @@ public static class DisplayText
     // One line with the value at the current rank (rank 1's when none is bought yet).
     public static string Describe(PassiveId p, int rank)
     {
+        if (Loc.IsEnglish) return DescribeEn(p, rank);
         var d = PassiveCatalog.Of(p);
         int i = System.Math.Max(rank, 1) - 1;
         float raw = d.Values[i];
@@ -481,28 +522,37 @@ public static class DisplayText
             _ => "",
         };
     }
-    public static string Of(Stat s) => StatNames[(int)s];
-    public static string Lesson(Species s) => Lessons[(int)s];
-    public static string Of(Element e) => e == Element.None ? "sin elemento" : ElementNames[(int)e];
+    public static string Of(Stat s) => (Loc.IsEnglish ? StatNamesEn : StatNames)[(int)s];
+    public static string Lesson(Species s) => (Loc.IsEnglish ? LessonsEn : Lessons)[(int)s];
+    public static string Of(Element e) => e == Element.None
+        ? Loc.T("sin elemento", "non-elemental")
+        : (Loc.IsEnglish ? ElementNamesEn : ElementNames)[(int)e];
     static readonly string[] DamageElementNames = { "maná", "fuego", "hielo", "rayo", "naturaleza", "luz", "oscuridad" }; // Element order
     // The element as a kind of damage, for resistances: magic with no element is mana.
-    public static string DamageOf(Element e) => DamageElementNames[(int)e];
+    public static string DamageOf(Element e) => (Loc.IsEnglish ? DamageElementNamesEn : DamageElementNames)[(int)e];
 
     static readonly string[] StageNames = { "la parcela", "los cimientos", "la estructura", "la cabaña", "la casa", "la mansión" }; // HomeStage order
-    public static string Of(HomeStage s) => StageNames[(int)s];
+    public static string Of(HomeStage s) => (Loc.IsEnglish ? StageNamesEn : StageNames)[(int)s];
 
     public static string HomeStageCost(HomeStage next, int woodNeed, int stoneNeed, int upgradeCost, int fee)
     {
         var parts = new System.Collections.Generic.List<string>();
-        if (woodNeed > 0) parts.Add($"{woodNeed} de madera");
-        if (stoneNeed > 0) parts.Add($"{stoneNeed} de piedra");
+        if (woodNeed > 0) parts.Add(Loc.IsEnglish ? $"{woodNeed} wood" : $"{woodNeed} de madera");
+        if (stoneNeed > 0) parts.Add(Loc.IsEnglish ? $"{stoneNeed} stone" : $"{stoneNeed} de piedra");
         if (upgradeCost > 0) parts.Add(Currency.Format(upgradeCost));
-        parts.Add($"{Currency.Format(fee)} obreros");
+        parts.Add(Loc.IsEnglish ? $"{Currency.Format(fee)} labour" : $"{Currency.Format(fee)} obreros");
         return $"{Of(next)} ({string.Join(" + ", parts)})";
     }
 
     public static string MissingMaterials(int lackWood, int lackStone)
     {
+        if (Loc.IsEnglish)
+        {
+            if (lackWood > 0 && lackStone > 0) return $"{lackWood} wood and {lackStone} stone";
+            if (lackWood > 0) return $"{lackWood} wood";
+            if (lackStone > 0) return $"{lackStone} stone";
+            return "";
+        }
         if (lackWood > 0 && lackStone > 0) return $"{lackWood} de madera y {lackStone} de piedra";
         if (lackWood > 0) return $"{lackWood} de madera";
         if (lackStone > 0) return $"{lackStone} de piedra";
@@ -510,10 +560,10 @@ public static class DisplayText
     }
 
     static readonly string[] TradeNames = { "Botica", "Curtiduría", "Herrería", "Comida", "Sastrería" }; // Trade order
-    public static string Of(Trade t) => TradeNames[(int)t];
+    public static string Of(Trade t) => (Loc.IsEnglish ? TradeNamesEn : TradeNames)[(int)t];
 
     static readonly string[] DistrictNames = { "barrio noble", "barrio medio", "barrio del borde" }; // District order
-    public static string Of(District d) => DistrictNames[(int)d];
+    public static string Of(District d) => (Loc.IsEnglish ? DistrictNamesEn : DistrictNames)[(int)d];
 
     static readonly string[] NpcStateNames =
     {
@@ -521,7 +571,7 @@ public static class DisplayText
         "de misión", "volviendo", "yendo a casa", "en casa", "acompañando al Jefe", "charlando",
         "paseando por el pueblo", "pidiendo una parcela", "en la plaza", "yendo al tablón",
     }; // AdventurerNpc.State order
-    public static string Of(AdventurerNpc.State s) => NpcStateNames[(int)s];
+    public static string Of(AdventurerNpc.State s) => (Loc.IsEnglish ? NpcStateNamesEn : NpcStateNames)[(int)s];
 
     public static string Gendered(Adventurer a, string male, string female) =>
         a != null && a.Gender == Gender.Female ? female : male;
@@ -530,6 +580,7 @@ public static class DisplayText
     // ("cargador de 8, recarga 1,6 s", "potencia ×1,6 · área 1,6 m", "no ataca · hechizos +30 % de su poder · recuperación +35 %").
     public static string Traits(Weapon w)
     {
+        if (Loc.IsEnglish) return TraitsEn(w);
         var t = w.Traits;
         string text = $"{FamilyNames[(int)w.Family]} · {HandsNames[(int)t.Hands]} · {DamageKindNames[(int)t.Damage]} · alcance {t.Reach:0.#} m · velocidad {t.Speed:0.##} · {StatNames[(int)t.Stat]}";
         if (t.Power == 0) text += " · no ataca";
@@ -557,6 +608,7 @@ public static class DisplayText
     // e.g. "Sable de acero del viento", "Garras de mithril perforantes", or "«Valdris», espadón de mithril sagrado" from Legendary up.
     public static string WeaponName(Weapon w)
     {
+        if (Loc.IsEnglish) return WeaponNameEn(w);
         if (w.Bare) return "Puños";
         var (noun, feminine, plural) = TypeNames[(int)w.Type];
         string name = $"{noun} de {MaterialNames[w.Material].ToLower()}";
@@ -571,7 +623,9 @@ public static class DisplayText
     }
 
     // Expresividad: idle stance and floor-sit names (IdleStances ids carry no accents).
-    public static string Stance(string id) => id switch
+    public static string Stance(string id) => Loc.IsEnglish
+        ? StanceEn(id)
+        : id switch
     {
         "Timida" => "Tímida",
         "Rodilla" => "Una rodilla arriba",
@@ -579,7 +633,9 @@ public static class DisplayText
     };
 
     // Resting faces (FaceMoods.Moods ids), in the character's gender.
-    public static string FaceMood(string id, bool female) => id switch
+    public static string FaceMood(string id, bool female) => Loc.IsEnglish
+        ? FaceMoodEn(id)
+        : id switch
     {
         "neutral" => "Neutral",
         "happy" => "Feliz",
@@ -594,7 +650,9 @@ public static class DisplayText
     };
 
     // Facial gestures (FaceMoods.Gestures ids).
-    public static string FaceGesture(string id) => id switch
+    public static string FaceGesture(string id) => Loc.IsEnglish
+        ? FaceGestureEn(id)
+        : id switch
     {
         "laugh" => "Risa",
         "smile" => "Sonrisa",
@@ -606,10 +664,11 @@ public static class DisplayText
         _ => id,
     };
 
-    // Detailed Spanish tooltip for one combat passive: current rank description, all 5 ranks with figure and point cost,
+    // Detailed tooltip for one combat passive: current rank description, all 5 ranks with figure and point cost,
     // gain and per-point efficiency on the next rank, and remaining passive points (or "Al máximo").
     public static string PassiveTooltip(PassiveId id, int rank, int pointsLeft)
     {
+        if (Loc.IsEnglish) return PassiveTooltipEn(id, rank, pointsLeft);
         var sb = new System.Text.StringBuilder();
         sb.Append(Of(id)).Append(" · rango ").Append(rank).Append(" de ").Append(PassiveTuning.Ranks);
         sb.Append('\n');
@@ -650,6 +709,7 @@ public static class DisplayText
     // always-on passives modifying this skill (before -> after), and the resistance/crit disclaimer.
     public static string SkillTooltip(SkillRecipe r, BossGear gear, StatBlock stats, PassiveCombat passives)
     {
+        if (Loc.IsEnglish) return SkillTooltipEn(r, gear, stats, passives);
         if (r == null) return string.Empty;
         stats ??= StatBlock.Reference();
         var loadout = SkillRules.EffectiveLoadout(gear);

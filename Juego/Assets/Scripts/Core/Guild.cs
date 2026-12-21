@@ -16,7 +16,7 @@ namespace AdventurersGuild.Core
     {
         public const int StartingCopper = 500; // 5 silver handed over by the advisor in Boss tutorial step 5
         public const string DefaultGuildName = "Gremio de Aventureros";
-        public const int MaxGuildNameLength = 28;
+        public const int MaxGuildNameLength = 48;
         public const KingdomId AdventurerTestKingdom = KingdomId.Corvenna;
 
         public KingdomId Kingdom = KingdomId.None;
@@ -586,7 +586,8 @@ namespace AdventurersGuild.Core
         public Outcome SettleOuting(Outing outing, bool won, IReadOnlyList<Adventurer> fallen, Random rng, int[] companionExperience = null, bool bossInPerson = false)
         {
             if (outing == null) throw new ArgumentNullException(nameof(outing));
-            if (outing.Mission == null || outing.Party == null || outing.Party.Length != OutingTuning.PartySize)
+            if (outing.Mission == null || outing.Party == null || outing.Party.Length > OutingTuning.PartySize
+                || (!bossInPerson && PlayerAdventurer == null && outing.Party.Length == 0))
                 throw new InvalidOperationException("Invalid outing");
             if (rng == null) throw new ArgumentNullException(nameof(rng));
 
@@ -901,7 +902,7 @@ namespace AdventurersGuild.Core
         public int WeaponsSoldToday, WeaponSalesToday, SaleTaxToday;
 
         public void SetWeaponBuyShare(int percent) => WeaponBuyShare = Math.Clamp(percent, MinWeaponBuyShare, MaxWeaponBuyShare);
-        public void SetWeaponBuyMinRarity(Rarity r) => WeaponBuyMinRarity = (Rarity)Math.Clamp((int)r, (int)Rarity.Common, (int)Rarity.Mythic);
+        public void SetWeaponBuyMinRarity(Rarity r) => WeaponBuyMinRarity = (Rarity)Math.Clamp((int)r, (int)Rarity.Common, (int)ArmouryTuning.AlphaMaxRarity);
         public int WeaponAsk(Adventurer a) => WeaponAskMin + SaveFormat.StableHash(a.ViewerId ?? a.Name) % (WeaponAskSpread + 1);
 
         // After a successful mission: a weapon of one of their class's families may drop (better rarity at higher rank).

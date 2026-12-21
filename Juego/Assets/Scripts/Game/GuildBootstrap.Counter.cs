@@ -31,7 +31,41 @@ public partial class GuildBootstrap
     const float RequestFactLabelWidth = 150f, RequestMemberRankWidth = 108f, RequestMemberHungerWidth = 96f;
     const float RequestWindowWidth = 96f, RequestProgressWidth = 96f;
     const float TradeEachWidth = 96f, TradeCrownWidth = 150f, TradeStoredWidth = 84f;
+    const float TradeQtyButtonWidth = 26f, TradeQtyCellWidth = 54f, TradeQtyRowHeight = 26f;
     const int RiskGoodSuccessPercent = 70, RiskPoorSuccessPercent = 40, RiskHighHarmPercent = 10;
+
+    Adventurer tradeSelectionAdventurer;
+    readonly Dictionary<string, int> tradeSelectedUnits = new Dictionary<string, int>(System.StringComparer.Ordinal);
+
+    void ResetTradeSelection()
+    {
+        tradeSelectionAdventurer = null;
+        tradeSelectedUnits.Clear();
+    }
+
+    void SyncTradeSelection(TradeOffer offer)
+    {
+        if (offer == null || !offer.Selling)
+        {
+            ResetTradeSelection();
+            return;
+        }
+        if (tradeSelectionAdventurer != offer.Adventurer)
+        {
+            tradeSelectionAdventurer = offer.Adventurer;
+            tradeSelectedUnits.Clear();
+            foreach (var (id, units) in offer.Items)
+                tradeSelectedUnits[id] = units;
+            return;
+        }
+        foreach (var (id, units) in offer.Items)
+        {
+            if (!tradeSelectedUnits.TryGetValue(id, out int chosen))
+                tradeSelectedUnits[id] = units;
+            else
+                tradeSelectedUnits[id] = Mathf.Clamp(chosen, 0, units);
+        }
+    }
 
     readonly List<CounterRequest> processingRequestsScratch = new List<CounterRequest>();
 
@@ -424,13 +458,13 @@ public partial class GuildBootstrap
         else
         {
             CollectProcessingRequests(processingRequestsScratch);
-            GUILayout.Label("Mostrador", UiTheme.NoteTitle);
+            GUILayout.Label(Loc.T("Mostrador", "Counter"), UiTheme.NoteTitle);
             GUILayout.Space(Mathf.Round(4f * s));
             if (processingRequestsScratch.Count > 0)
             {
                 GUILayout.Label(processingRequestsScratch.Count == 1
-                    ? "La recepcionista está atendiendo"
-                    : "Las recepcionistas están atendiendo", counterHeadingStyle);
+                    ? Loc.T("La recepcionista está atendiendo", "Receptionist serving a request")
+                    : Loc.T("Las recepcionistas están atendiendo", "Receptionists serving requests"), counterHeadingStyle);
                 GUILayout.Space(Mathf.Round(4f * s));
                 for (int i = 0; i < processingRequestsScratch.Count; i++)
                 {
@@ -441,7 +475,7 @@ public partial class GuildBootstrap
                     string missionName = proc.Mission?.Name ?? "";
                     int winNum = proc.WindowIndex >= 0 ? proc.WindowIndex + 1 : i + 1;
                     GUILayout.BeginHorizontal();
-                    UiTheme.Cell($"Ventanilla {winNum}", UiTheme.NoteText, UiTheme.Tone.Dim, Mathf.Round(RequestWindowWidth * s));
+                    UiTheme.Cell(Loc.IsEnglish ? $"Desk {winNum}" : $"Ventanilla {winNum}", UiTheme.NoteText, UiTheme.Tone.Dim, Mathf.Round(RequestWindowWidth * s));
                     UiTheme.Cell($"{leaderName} · {missionName}", UiTheme.NoteText);
                     UiTheme.Cell($"{Mathf.RoundToInt(progress * 100f)} % · {remaining:0} s", UiTheme.NoteText, UiTheme.Tone.Plain,
                         Mathf.Round(RequestProgressWidth * s), TextAnchor.UpperRight, bold: true);
@@ -459,7 +493,7 @@ public partial class GuildBootstrap
             }
             else
             {
-                GUILayout.Label("No hay nadie en el mostrador", UiTheme.NoteText);
+                GUILayout.Label(Loc.T("No hay nadie en el mostrador", "Nobody at the counter"), UiTheme.NoteText);
             }
         }
         GUILayout.EndVertical();
@@ -474,12 +508,12 @@ public partial class GuildBootstrap
 
         float actionBtnH = Mathf.Round(BossButtonHeight * s);
         GUILayout.BeginVertical(GUILayout.Width(actionsW));
-        GUILayout.Label("Acciones", counterHeadingStyle);
+        GUILayout.Label(Loc.T("Acciones", "Actions"), counterHeadingStyle);
         GUILayout.Space(Mathf.Round(4f * s));
-        if (UiTheme.FitButton("Contratos", UiTheme.NoteButton, actionBtnH))
+        if (UiTheme.FitButton(Loc.T("Contratos", "Contracts"), UiTheme.NoteButton, actionBtnH))
             openContracts = true;
         GUILayout.Space(Mathf.Round(4f * s));
-        if (UiTheme.FitButton("Salir (Esc / S)", UiTheme.NoteButton, actionBtnH))
+        if (UiTheme.FitButton(Loc.T("Salir (Esc / S)", "Step back (Esc / S)"), UiTheme.NoteButton, actionBtnH))
             exitCounter = true;
         GUILayout.EndVertical();
 
@@ -506,9 +540,9 @@ public partial class GuildBootstrap
             var leader = req.Party[0];
             if (leader && leader.Data != null && leader.Visible && guild.Adventurers.Contains(leader.Data))
             {
-                string suffix = req.State == CounterRequestState.Processing ? " (en trámite)"
-                    : req.State == CounterRequestState.HeldForBoss ? " (para el Jefe)"
-                    : req.State == CounterRequestState.WaitingToRecruit ? " (espera turno para reclutar)"
+                string suffix = req.State == CounterRequestState.Processing ? Loc.T(" (en trámite)", " (processing)")
+                    : req.State == CounterRequestState.HeldForBoss ? Loc.T(" (para el Jefe)", " (for Guildmaster)")
+                    : req.State == CounterRequestState.WaitingToRecruit ? Loc.T(" (espera turno para reclutar)", " (waiting to recruit)")
                     : "";
                 waiting.Add((leader, suffix));
             }
@@ -517,11 +551,11 @@ public partial class GuildBootstrap
             if (npc && npc.Data != null && npc.Visible && guild.Adventurers.Contains(npc.Data) && !waiting.Exists(w => w.npc == npc))
                 waiting.Add((npc, ""));
 
-        GUILayout.Label($"En cola ({waiting.Count})", counterHeadingStyle);
+        GUILayout.Label(Loc.IsEnglish ? $"In queue ({waiting.Count})" : $"En cola ({waiting.Count})", counterHeadingStyle);
         GUILayout.Space(Mathf.Round(4f * s));
         if (waiting.Count == 0)
         {
-            GUILayout.Label("Nadie esperando", counterSubStyle);
+            GUILayout.Label(Loc.T("Nadie esperando", "Nobody waiting"), counterSubStyle);
             return;
         }
 
@@ -529,7 +563,7 @@ public partial class GuildBootstrap
         for (int i = 0; i < shown; i++)
             GUILayout.Label($"· {waiting[i].npc.Data.ShownName}{waiting[i].suffix}", UiTheme.NoteText);
         if (waiting.Count > shown)
-            GUILayout.Label($"· y {waiting.Count - shown} más", counterSubStyle);
+            GUILayout.Label(Loc.IsEnglish ? $"· and {waiting.Count - shown} more" : $"· y {waiting.Count - shown} más", counterSubStyle);
     }
 
     void DrawPartyRequestContent(CounterRequest req, GUIStyle titleStyle, GUIStyle headingStyle, GUIStyle textStyle, GUIStyle buttonStyle,
@@ -544,9 +578,13 @@ public partial class GuildBootstrap
         float gap = Mathf.Round(4f * s);
         float factW = Mathf.Round(RequestFactLabelWidth * s);
 
-        GUILayout.Label(isPartyRequest ? "Solicitud de grupo" : "Solicitud de encargo", titleStyle);
+        GUILayout.Label(isPartyRequest ? Loc.T("Solicitud de grupo", "Party request") : Loc.T("Solicitud de encargo", "Contract request"), titleStyle);
         GUILayout.Space(gap);
-        GUILayout.Label($"{req.Party[0].Data.ShownName}: «Quiero registrarme para {mission.Name}»", textStyle);
+        GUILayout.Label(
+            Loc.IsEnglish
+                ? $"{req.Party[0].Data.ShownName}: \"I'd like to sign up for {mission.Name}\""
+                : $"{req.Party[0].Data.ShownName}: «Quiero registrarme para {mission.Name}»",
+            textStyle);
         GUILayout.Space(gap * 2f);
 
         // The three things the Boss decides on, big: what it pays, how long they are away, how likely it goes well.
@@ -554,11 +592,11 @@ public partial class GuildBootstrap
         int roundedHours = Mathf.Max(1, Mathf.RoundToInt((float)hours));
         string durationText;
         if (roundedHours < 24)
-            durationText = $"unas {roundedHours} h";
+            durationText = Loc.IsEnglish ? $"about {roundedHours}h" : $"unas {roundedHours} h";
         else
         {
             int days = Mathf.Max(1, Mathf.RoundToInt((float)(hours / 24.0)));
-            durationText = days == 1 ? "1 día" : $"{days} días";
+            durationText = Loc.IsEnglish ? (days == 1 ? "1 day" : $"{days} days") : (days == 1 ? "1 día" : $"{days} días");
         }
         int successPercent = Mathf.RoundToInt((float)(req.Risk.success * 100));
         int fallPercent = Mathf.RoundToInt((float)(req.Risk.fall * 100));
@@ -569,58 +607,75 @@ public partial class GuildBootstrap
 
         GUILayout.BeginHorizontal();
         if (mission.Personal)
-            UiTheme.Figure("Paga", "Nada", "viaje personal", textStyle);
+            UiTheme.Figure(Loc.T("Paga", "Payout"), Loc.T("Nada", "None"), Loc.T("viaje personal", "personal trip"), textStyle);
         else
-            UiTheme.Figure("Paga", Currency.Format(mission.Reward), $"a repartir · al gremio le quedan {Currency.Format(guild.GuildShare(mission))}", textStyle, UiTheme.Tone.Money);
-        UiTheme.Figure("Vuelven en", durationText, $"misión de rango {mission.Rank}", textStyle);
-        UiTheme.Figure("Éxito", $"~{successPercent} %", null, textStyle, successTone);
+            UiTheme.Figure(
+                Loc.T("Paga", "Payout"),
+                Currency.Format(mission.Reward),
+                Loc.IsEnglish
+                    ? $"to split · guild share {Currency.Format(guild.GuildShare(mission))}"
+                    : $"a repartir · al gremio le quedan {Currency.Format(guild.GuildShare(mission))}",
+                textStyle, UiTheme.Tone.Money);
+        UiTheme.Figure(Loc.T("Vuelven en", "ETA"), durationText,
+            Loc.IsEnglish ? $"rank {mission.Rank} contract" : $"misión de rango {mission.Rank}", textStyle);
+        UiTheme.Figure(Loc.T("Éxito", "Success"), $"~{successPercent} %", null, textStyle, successTone);
         GUILayout.EndHorizontal();
 
-        UiTheme.Block("Riesgo", textStyle);
-        UiTheme.Fact("Caer", $"~{fallPercent} %", textStyle, factW,
+        UiTheme.Block(Loc.T("Riesgo", "Risk"), textStyle);
+        UiTheme.Fact(Loc.T("Caer", "Downed"), $"~{fallPercent} %", textStyle, factW,
             fallPercent >= RiskHighHarmPercent ? UiTheme.Tone.Risk : UiTheme.Tone.Plain);
-        UiTheme.Fact(guild.Hardcore ? "Morir" : "Herida grave", $"~{harmPercent} %", textStyle, factW,
+        UiTheme.Fact(guild.Hardcore ? Loc.T("Morir", "Death") : Loc.T("Herida grave", "Severe injury"), $"~{harmPercent} %", textStyle, factW,
             harmPercent >= RiskHighHarmPercent ? UiTheme.Tone.Risk : UiTheme.Tone.Plain);
         if (!mission.Personal)
-            UiTheme.Fact("Poder / peligro", $"{Mathf.RoundToInt((float)req.Power)} contra ~{Mathf.RoundToInt((float)req.ShownThreat)}", textStyle, factW);
-        UiTheme.Fact("Tasación", $"{Mathf.RoundToInt((float)(guild.Precision * 100))} % (qué tan fiable es este cálculo)", textStyle, factW, UiTheme.Tone.Dim);
+            UiTheme.Fact(Loc.T("Poder / peligro", "Power / threat"),
+                Loc.IsEnglish
+                    ? $"{Mathf.RoundToInt((float)req.Power)} vs ~{Mathf.RoundToInt((float)req.ShownThreat)}"
+                    : $"{Mathf.RoundToInt((float)req.Power)} contra ~{Mathf.RoundToInt((float)req.ShownThreat)}",
+                textStyle, factW);
+        UiTheme.Fact(Loc.T("Tasación", "Estimate accuracy"),
+            Loc.IsEnglish
+                ? $"{Mathf.RoundToInt((float)(guild.Precision * 100))}% (reliability of this scout report)"
+                : $"{Mathf.RoundToInt((float)(guild.Precision * 100))} % (qué tan fiable es este cálculo)",
+            textStyle, factW, UiTheme.Tone.Dim);
 
-        UiTheme.Block(isPartyRequest ? $"Grupo ({req.Party.Count})" : "Aventurero", textStyle);
+        UiTheme.Block(isPartyRequest
+            ? (Loc.IsEnglish ? $"Party ({req.Party.Count})" : $"Grupo ({req.Party.Count})")
+            : Loc.T("Aventurero", "Adventurer"), textStyle);
         float rankW = Mathf.Round(RequestMemberRankWidth * s);
         float hungerW = Mathf.Round(RequestMemberHungerWidth * s);
         foreach (var npc in req.Party)
         {
             var a = npc.Data;
             GUILayout.BeginHorizontal();
-            UiTheme.Cell(SpanishText.Polish(a.ShownName), textStyle, bold: true);
-            UiTheme.Cell($"rango {a.Rank} · nv {a.Level}", textStyle, UiTheme.Tone.Plain, rankW);
+            UiTheme.Cell(Loc.IsEnglish ? a.ShownName : SpanishText.Polish(a.ShownName), textStyle, bold: true);
+            UiTheme.Cell(Loc.IsEnglish ? $"rank {a.Rank} · Lv {a.Level}" : $"rango {a.Rank} · nv {a.Level}", textStyle, UiTheme.Tone.Plain, rankW);
             UiTheme.Cell(WeaponName(a), textStyle);
-            UiTheme.Cell($"hambre {Mathf.RoundToInt((float)a.Hunger)} %", textStyle, UiTheme.Tone.Dim, hungerW, TextAnchor.UpperRight);
+            UiTheme.Cell(Loc.IsEnglish ? $"hunger {Mathf.RoundToInt((float)a.Hunger)}%" : $"hambre {Mathf.RoundToInt((float)a.Hunger)} %", textStyle, UiTheme.Tone.Dim, hungerW, TextAnchor.UpperRight);
             GUILayout.EndHorizontal();
         }
 
         int leaderRelation = req.Party[0].Data?.BossRelation ?? 0;
         if (leaderRelation != 0 || req.HeldReason != null || req.Resisted)
         {
-            UiTheme.Block("Avisos", textStyle);
+            UiTheme.Block(Loc.T("Avisos", "Notices"), textStyle);
             if (leaderRelation != 0)
-                UiTheme.Fact("Relación con el Jefe", leaderRelation.ToString(), textStyle, factW,
+                UiTheme.Fact(Loc.T("Relación con el Jefe", "Standing with Guildmaster"), leaderRelation.ToString(), textStyle, factW,
                     leaderRelation > 0 ? UiTheme.Tone.Good : UiTheme.Tone.Risk);
             if (req.HeldReason != null)
-                UiTheme.Fact("La recepcionista la guardó", req.HeldReason, textStyle, factW);
+                UiTheme.Fact(Loc.T("La recepcionista la guardó", "Held by receptionist"), req.HeldReason, textStyle, factW);
             if (req.Resisted)
-                GUILayout.Label("«Quiero ir solo»", headingStyle);
+                GUILayout.Label(Loc.T("«Quiero ir solo»", "\"I want to go alone\""), headingStyle);
         }
         bool canWait = CanWaitForOneMore(req);
         // The wait button is always there; when it cannot be used, or will not act at once, the note says why.
-        string waitWhy = mission.IsAscension ? "Un ascenso sale con quienes se anotaron: no puede sumar a nadie"
-            : req.Party.Count >= Mission.MaxParty ? $"El grupo ya está completo ({Mission.MaxParty}): no puede sumar a nadie"
-            : party.Count > 0 ? "Otro grupo está reclutando: si le pides uno más, este espera su turno y después lo busca"
+        string waitWhy = mission.IsAscension ? Loc.T("Un ascenso sale con quienes se anotaron: no puede sumar a nadie", "An ascension contract departs as signed — nobody else can join")
+            : req.Party.Count >= Mission.MaxParty ? (Loc.IsEnglish ? $"Party is already full ({Mission.MaxParty}) — cannot add more" : $"El grupo ya está completo ({Mission.MaxParty}): no puede sumar a nadie")
+            : party.Count > 0 ? Loc.T("Otro grupo está reclutando: si le pides uno más, este espera su turno y después lo busca", "Another party is recruiting: requesting one more queues this one until they're free")
             : null;
         GUILayout.Space(gap * 2f);
 
-        string approveLabel = req.Resisted ? "Dejarlo ir solo (E)" : "Aprobar (E)";
-        string waitLabel = req.Resisted ? "Exigir compañía (R)" : "Esperar a uno más (R)";
+        string approveLabel = req.Resisted ? Loc.T("Dejarlo ir solo (E)", "Let go solo (E)") : Loc.T("Aprobar (E)", "Approve (E)");
+        string waitLabel = req.Resisted ? Loc.T("Exigir compañía (R)", "Insist on party (R)") : Loc.T("Esperar a uno más (R)", "Wait for one more (R)");
         float btnH = Mathf.Round(BossButtonHeight * UiTheme.Scale);
 
         GUILayout.BeginHorizontal();
@@ -632,11 +687,11 @@ public partial class GuildBootstrap
         GUI.enabled = canWait;
         if (UiTheme.FitButton(waitLabel, buttonStyle, btnH) && canWait) waitMore = true;
         GUI.enabled = prevEnabled;
-        if (UiTheme.FitButton("Rechazar (Q)", buttonStyle, btnH)) reject = true;
+        if (UiTheme.FitButton(Loc.T("Rechazar (Q)", "Reject (Q)"), buttonStyle, btnH)) reject = true;
         GUILayout.EndHorizontal();
         // Why a button is off, or what it will do, right under the row.
         if (belowMinParty)
-            UiTheme.Note($"No se puede aprobar: este encargo pide al menos {mission.MinParty}", textStyle, UiTheme.Tone.Risk);
+            UiTheme.Note(Loc.IsEnglish ? $"Cannot approve: requires at least {mission.MinParty} members" : $"No se puede aprobar: este encargo pide al menos {mission.MinParty}", textStyle, UiTheme.Tone.Risk);
         if (waitWhy != null)
             UiTheme.Note(waitWhy, textStyle);
     }
@@ -653,30 +708,32 @@ public partial class GuildBootstrap
         var a = asker.Data;
         var resale = guild.ResaleHome(req.PlotId);
         int price = resale != null ? guild.ResalePrice(resale, plot.PriceFactor) : guild.PriceFor(plot.PriceFactor);
-        string kind = resale != null ? "casa en reventa" : "para casa";
+        string kind = resale != null ? Loc.T("casa en reventa", "resale home") : Loc.T("para casa", "housing plot");
         float gap = Mathf.Round(4f * UiTheme.Scale);
 
-        GUILayout.Label("Solicitud de parcela", titleStyle);
+        GUILayout.Label(Loc.T("Solicitud de parcela", "Plot request"), titleStyle);
         GUILayout.Space(gap);
-        GUILayout.Label($"{SpanishText.Polish(a.ShownName)} quiere comprar una parcela", textStyle);
+        GUILayout.Label(Loc.IsEnglish
+            ? $"{a.ShownName} wants to buy a plot"
+            : $"{SpanishText.Polish(a.ShownName)} quiere comprar una parcela", textStyle);
         GUILayout.Space(gap * 2f);
         GUILayout.BeginHorizontal();
-        UiTheme.Figure("Parcela", $"N.º {req.PlotId + 1}", $"{DisplayText.Of(plot.District)} · {kind}", textStyle);
-        UiTheme.Figure("Precio", Currency.Format(price), null, textStyle, UiTheme.Tone.Money);
-        UiTheme.Figure($"Tiene {a.ShownName}", Currency.Format(a.Copper), null, textStyle, UiTheme.Tone.Money);
+        UiTheme.Figure(Loc.T("Parcela", "Plot"), Loc.IsEnglish ? $"#{req.PlotId + 1}" : $"N.º {req.PlotId + 1}", $"{DisplayText.Of(plot.District)} · {kind}", textStyle);
+        UiTheme.Figure(Loc.T("Precio", "Price"), Currency.Format(price), null, textStyle, UiTheme.Tone.Money);
+        UiTheme.Figure(Loc.IsEnglish ? $"{a.ShownName}'s coin" : $"Tiene {a.ShownName}", Currency.Format(a.Copper), null, textStyle, UiTheme.Tone.Money);
         GUILayout.EndHorizontal();
         GUILayout.Space(gap * 2f);
 
         float btnH = Mathf.Round(BossButtonHeight * UiTheme.Scale);
         GUILayout.BeginHorizontal();
-        if (UiTheme.FitButton("Vender (E)", buttonStyle, btnH)) sell = true;
+        if (UiTheme.FitButton(Loc.T("Vender (E)", "Sell (E)"), buttonStyle, btnH)) sell = true;
         GUI.enabled = !req.PlotNoOtherLeft;
-        if (UiTheme.FitButton("Que pida otra (R)", buttonStyle, btnH) && !req.PlotNoOtherLeft) another = true;
+        if (UiTheme.FitButton(Loc.T("Que pida otra (R)", "Offer another (R)"), buttonStyle, btnH) && !req.PlotNoOtherLeft) another = true;
         GUI.enabled = true;
-        if (UiTheme.FitButton("Cancelar (Q)", buttonStyle, btnH)) cancel = true;
+        if (UiTheme.FitButton(Loc.T("Cancelar (Q)", "Cancel (Q)"), buttonStyle, btnH)) cancel = true;
         GUILayout.EndHorizontal();
         if (req.PlotNoOtherLeft)
-            UiTheme.Note("No puede pedir otra: no puede pagar otra parcela libre", textStyle);
+            UiTheme.Note(Loc.T("No puede pedir otra: no puede pagar otra parcela libre", "Cannot request another — cannot afford any other free plot"), textStyle);
     }
 
     // The piece asked for and what the asker wears there now.
@@ -687,60 +744,139 @@ public partial class GuildBootstrap
         UiTheme.Block(GearText.SlotName(piece.Slot), noteTextStyle);
         UiTheme.Cell($"{GearText.Name(piece)} · {DisplayText.Of(piece.Rarity)}", noteTextStyle, bold: true);
         UiTheme.Note(GearText.BaseStatLine(piece), noteTextStyle);
-        UiTheme.Note(worn == null ? "Ahora no lleva nada ahí." : $"Reemplaza: {GearText.Name(worn)} ({GearText.BaseStatLine(worn)}).", noteTextStyle);
-        UiTheme.Note(offer.FromStorage ? "Sale del almacén." : $"Se le pide a la Corona, que se lleva {Currency.Format(Guild.ArmourCrownCost(piece))}.", noteTextStyle);
+        UiTheme.Note(worn == null
+            ? Loc.T("Ahora no lleva nada ahí.", "Slot currently empty.")
+            : (Loc.IsEnglish ? $"Replaces: {GearText.Name(worn)} ({GearText.BaseStatLine(worn)})." : $"Reemplaza: {GearText.Name(worn)} ({GearText.BaseStatLine(worn)})."),
+            noteTextStyle);
+        UiTheme.Note(offer.FromStorage
+            ? Loc.T("Sale del almacén.", "Supplied from storage.")
+            : (Loc.IsEnglish ? $"Ordered from the Crown for {Currency.Format(Guild.ArmourCrownCost(piece))}." : $"Se le pide a la Corona, que se lleva {Currency.Format(Guild.ArmourCrownCost(piece))}."),
+            noteTextStyle);
     }
 
     void DrawTradeRequestContent(CounterRequest req, out bool accept, out bool refuse)
     {
         accept = refuse = false;
         var offer = req.Offer;
+        SyncTradeSelection(offer);
         float s = UiTheme.Scale;
         float gap = Mathf.Round(4f * s);
 
-        GUILayout.Label(offer.Selling ? "Venta" : "Compra", noteTitleStyle);
+        int totalOffered = 0, totalChosen = 0;
+        if (offer.Selling)
+        {
+            foreach (var (id, units) in offer.Items)
+            {
+                totalOffered += units;
+                totalChosen += tradeSelectedUnits.TryGetValue(id, out int u) ? Mathf.Clamp(u, 0, units) : units;
+            }
+        }
+        bool partialSale = offer.Selling && totalChosen != totalOffered;
+        int shownPrice = offer.Selling ? guild.TradePrice(offer, tradeSelectedUnits) : offer.Price;
+
+        GUILayout.Label(offer.Selling ? Loc.T("Venta", "Sale offer") : Loc.T("Compra", "Purchase request"), noteTitleStyle);
         GUILayout.Space(gap);
-        GUILayout.Label($"{SpanishText.Polish(offer.Adventurer.ShownName)} quiere {(offer.Selling ? "venderte" : "comprar")} {TradeItems(offer)}", noteTextStyle);
+        GUILayout.Label(
+            Loc.IsEnglish
+                ? $"{offer.Adventurer.ShownName} wants to {(offer.Selling ? "sell you" : "buy")} {TradeItems(offer)}"
+                : $"{SpanishText.Polish(offer.Adventurer.ShownName)} quiere {(offer.Selling ? "venderte" : "comprar")} {TradeItems(offer)}",
+            noteTextStyle);
         GUILayout.Space(gap * 2f);
         GUILayout.BeginHorizontal();
-        UiTheme.Figure("Precio total", Currency.Format(offer.Price), null, noteTextStyle, UiTheme.Tone.Money);
+        string priceNote = partialSale
+            ? (Loc.IsEnglish ? $"for {totalChosen}/{totalOffered} units (full offer {Currency.Format(offer.Price)})" : $"por {totalChosen}/{totalOffered} uds. (oferta completa {Currency.Format(offer.Price)})")
+            : null;
+        UiTheme.Figure(
+            partialSale ? Loc.T("Precio a pagar", "Selected price") : Loc.T("Precio total", "Total price"),
+            Currency.Format(shownPrice),
+            priceNote,
+            noteTextStyle,
+            UiTheme.Tone.Money);
         if (offer.Selling)
-            UiTheme.Figure("Almacén", $"{guild.StockUnits} de {Guild.StockCapacity}", "unidades guardadas", noteTextStyle);
+            UiTheme.Figure(Loc.T("Almacén", "Storage"), Loc.IsEnglish ? $"{guild.StockUnits} of {Guild.StockCapacity}" : $"{guild.StockUnits} de {Guild.StockCapacity}", Loc.T("unidades guardadas", "units stored"), noteTextStyle);
         GUILayout.EndHorizontal();
 
         if (offer.Armour != null) DrawTradeArmour(offer);
-        else UiTheme.Block("Por unidad", noteTextStyle);
+        else UiTheme.Block(offer.Selling && totalOffered > 1 ? Loc.T("Cantidad a comprar y precio por unidad", "Quantity to buy & unit price") : Loc.T("Por unidad", "Per unit"), noteTextStyle);
+        float qtyBtnW = Mathf.Round(TradeQtyButtonWidth * s);
+        float qtyCellW = Mathf.Round(TradeQtyCellWidth * s);
+        float qtyRowH = Mathf.Round(TradeQtyRowHeight * s);
         foreach (var (id, units) in offer.Items)
         {
             if (!(guild.Story.FindResource(id) is Resource r)) continue;
             guild.Stock.TryGetValue(id, out int stored);
             int each = offer.Selling ? guild.BuyPrice(r) : offer.Price / System.Math.Max(1, units);
+            string rName = ResourceText.Name(guild, id, plural: true);
+            int chosen = offer.Selling && tradeSelectedUnits.TryGetValue(id, out int c) ? Mathf.Clamp(c, 0, units) : units;
             GUILayout.BeginHorizontal();
             UiTheme.InlineIcon(GearIcons.OfResource(id));
-            UiTheme.Cell(Capital(r.Units), noteTextStyle, bold: true);
-            UiTheme.Cell($"{Currency.Format(each)} c/u", noteTextStyle, UiTheme.Tone.Money, Mathf.Round(TradeEachWidth * s), TextAnchor.UpperRight);
-            UiTheme.Cell($"Corona hoy {Currency.Format(guild.PriceToday(r))}", noteTextStyle, UiTheme.Tone.Dim, Mathf.Round(TradeCrownWidth * s), TextAnchor.UpperRight);
-            UiTheme.Cell(offer.Selling ? $"tienes {stored}" : $"almacén {stored}", noteTextStyle, UiTheme.Tone.Dim, Mathf.Round(TradeStoredWidth * s), TextAnchor.UpperRight);
+            UiTheme.Cell(Capital(rName), noteTextStyle, bold: true);
+            if (offer.Selling && totalOffered > 1)
+            {
+                bool prevEn = GUI.enabled;
+                GUI.enabled = chosen > 0;
+                if (UiTheme.FitButton("−", noteButtonStyle, qtyBtnW, qtyRowH) && chosen > 0)
+                    tradeSelectedUnits[id] = chosen - 1;
+                GUI.enabled = prevEn;
+                UiTheme.ButtonRowCell($"{chosen}/{units}", noteTextStyle, qtyCellW, qtyRowH, UiTheme.Tone.Plain, TextAnchor.MiddleCenter, bold: true);
+                GUI.enabled = chosen < units;
+                if (UiTheme.FitButton("+", noteButtonStyle, qtyBtnW, qtyRowH) && chosen < units)
+                    tradeSelectedUnits[id] = chosen + 1;
+                GUI.enabled = prevEn;
+            }
+            UiTheme.Cell(Loc.IsEnglish ? $"{Currency.Format(each)} ea." : $"{Currency.Format(each)} c/u", noteTextStyle, UiTheme.Tone.Money, Mathf.Round(TradeEachWidth * s), TextAnchor.UpperRight);
+            UiTheme.Cell(Loc.IsEnglish ? $"Crown rate {Currency.Format(guild.PriceToday(r))}" : $"Corona hoy {Currency.Format(guild.PriceToday(r))}", noteTextStyle, UiTheme.Tone.Dim, Mathf.Round(TradeCrownWidth * s), TextAnchor.UpperRight);
+            UiTheme.Cell(offer.Selling ? (Loc.IsEnglish ? $"held {stored}" : $"tienes {stored}") : (Loc.IsEnglish ? $"stock {stored}" : $"almacén {stored}"), noteTextStyle, UiTheme.Tone.Dim, Mathf.Round(TradeStoredWidth * s), TextAnchor.UpperRight);
             GUILayout.EndHorizontal();
             if (!offer.Selling)
             {
                 int fromStock = guild.FromStock(id, units), fromCrown = units - fromStock;
-                UiTheme.Note(fromCrown == 0 ? $"Salen las {units} del almacén."
-                    : fromStock == 0 ? $"El almacén no tiene: las {units} se le piden a la Corona."
-                    : $"Salen {fromStock} del almacén y {fromCrown} se le piden a la Corona.", noteTextStyle);
+                UiTheme.Note(fromCrown == 0 ? (Loc.IsEnglish ? $"All {units} taken from guild storage." : $"Salen las {units} del almacén.")
+                    : fromStock == 0 ? (Loc.IsEnglish ? $"Out of stock: all {units} ordered from the Crown." : $"El almacén no tiene: las {units} se le piden a la Corona.")
+                    : (Loc.IsEnglish ? $"{fromStock} from storage, {fromCrown} ordered from the Crown." : $"Salen {fromStock} del almacén y {fromCrown} se le piden a la Corona."),
+                    noteTextStyle);
             }
         }
-        string blocker = guild.TradeBlocker(offer);
+        if (offer.Selling && totalOffered > 1)
+        {
+            GUILayout.Space(gap);
+            GUILayout.BeginHorizontal();
+            bool prevEn = GUI.enabled;
+            GUI.enabled = totalChosen > 1;
+            if (UiTheme.FitButton(Loc.T("Solo 1", "Only 1"), noteButtonStyle, Mathf.Round(84f * s), qtyRowH) && totalChosen > 1)
+            {
+                bool keptOne = false;
+                foreach (var (id, units) in offer.Items)
+                {
+                    if (!keptOne && units > 0) { tradeSelectedUnits[id] = 1; keptOne = true; }
+                    else tradeSelectedUnits[id] = 0;
+                }
+            }
+            GUI.enabled = totalChosen < totalOffered;
+            if (UiTheme.FitButton(Loc.T("Comprar todo", "Select all"), noteButtonStyle, Mathf.Round(114f * s), qtyRowH) && totalChosen < totalOffered)
+            {
+                foreach (var (id, units) in offer.Items)
+                    tradeSelectedUnits[id] = units;
+            }
+            GUI.enabled = prevEn;
+            GUILayout.FlexibleSpace();
+            GUILayout.EndHorizontal();
+        }
+        string rawBlocker = guild.TradeBlocker(offer, offer.Selling ? tradeSelectedUnits : null);
+        string blocker = Loc.IsEnglish && rawBlocker == "Elige al menos 1 unidad" ? "Select at least 1 unit" : rawBlocker;
         GUILayout.Space(gap * 2f);
 
         float btnH = Mathf.Round(BossButtonHeight * UiTheme.Scale);
         GUILayout.BeginHorizontal();
         GUI.enabled = blocker == null;
-        if (UiTheme.FitButton("Aceptar (E)", noteButtonStyle, btnH) && blocker == null) accept = true;
+        string acceptLabel = partialSale
+            ? (Loc.IsEnglish ? $"Buy {totalChosen} (E)" : $"Comprar {totalChosen} (E)")
+            : Loc.T("Aceptar (E)", "Accept (E)");
+        if (UiTheme.FitButton(acceptLabel, noteButtonStyle, btnH) && blocker == null) accept = true;
         GUI.enabled = true;
-        if (UiTheme.FitButton("Rechazar (Q)", noteButtonStyle, btnH)) refuse = true;
+        if (UiTheme.FitButton(Loc.T("Rechazar (Q)", "Decline (Q)"), noteButtonStyle, btnH)) refuse = true;
         GUILayout.EndHorizontal();
         if (blocker != null)
-            UiTheme.Note($"No se puede aceptar: {blocker}", noteTextStyle, UiTheme.Tone.Risk);
+            UiTheme.Note(Loc.IsEnglish ? $"Cannot accept: {blocker}" : $"No se puede aceptar: {blocker}", noteTextStyle, UiTheme.Tone.Risk);
     }
 }

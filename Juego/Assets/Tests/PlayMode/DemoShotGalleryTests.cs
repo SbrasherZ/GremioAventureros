@@ -204,6 +204,9 @@ public partial class DemoShotGalleryTests : GuildSceneFixture
         StageTheTown();
         yield return SettleCloth();
         yield return new WaitForSeconds(CrowdSeconds);
+        // Prevent Unity Cloth (including inactive LOD cloths) from stretching into long ribbons across the plaza.
+        foreach (var c in Object.FindObjectsByType<Cloth>(FindObjectsInactive.Include, FindObjectsSortMode.None)) if (c) Object.Destroy(c);
+        if (shotCam) shotCam.enabled = false;
         var townTo = new Vector3(2f, 4.5f, -58f);
         yield return Record("1_pueblo", t => PlaceCamera(Vector3.Lerp(TownFrom, townTo, t), Vector3.Lerp(TownAt, new Vector3(0f, 2f, -10f), t), Mathf.Lerp(TownFov, 45f, t)));
 
@@ -212,6 +215,7 @@ public partial class DemoShotGalleryTests : GuildSceneFixture
         StageTheSquare();
         yield return SettleCloth();
         yield return new WaitForSeconds(CrowdSeconds);
+        foreach (var c in Object.FindObjectsByType<Cloth>(FindObjectsInactive.Include, FindObjectsSortMode.None)) if (c) Object.Destroy(c);
         var slide = new Vector3(5f, 0f, 1.5f);
         yield return Record("2_plaza", t => PlaceCamera(SquareFrom - slide * 0.5f + slide * t, SquareAt + slide * 0.3f * t, SquareFov));
         Assert.IsEmpty(problems, string.Join("\n", problems));
@@ -576,6 +580,7 @@ public partial class DemoShotGalleryTests : GuildSceneFixture
     // What the camera drew last frame.
     Texture2D Read()
     {
+        if (shotCam && !shotCam.enabled) shotCam.Render();
         var image = new Texture2D(Width, Height, TextureFormat.RGB24, false);
         RenderTexture.active = target;
         image.ReadPixels(new Rect(0, 0, Width, Height), 0, 0);

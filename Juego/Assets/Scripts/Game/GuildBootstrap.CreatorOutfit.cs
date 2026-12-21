@@ -33,10 +33,12 @@ public partial class GuildBootstrap
         creatorBuiltTorsoPiece = null;
     }
 
-    string CreatorOutfitLabel() => CreatorOutfitLabels[(int)creatorOutfit];
+    static readonly string[] CreatorOutfitLabelsEn = { "Underwear", "Uniform", "Armour" };
+
+    string CreatorOutfitLabel() => Loc.IsEnglish ? CreatorOutfitLabelsEn[(int)creatorOutfit] : CreatorOutfitLabels[(int)creatorOutfit];
 
     string CreatorPoseLabel() =>
-        creatorPoseStance == null ? CreatorStillPoseLabel : DisplayText.Stance(creatorPoseStance);
+        creatorPoseStance == null ? Loc.T("Brazos abajo", "Arms down") : DisplayText.Stance(creatorPoseStance);
 
     void ValidateCreatorPoseForSex(bool female)
     {
@@ -208,11 +210,11 @@ public partial class GuildBootstrap
         Color prevColor = GUI.contentColor;
         GUILayout.BeginHorizontal();
         GUI.contentColor = creatorOutfit != CreatorOutfit.Underwear ? UiTheme.AccentColor : prevColor;
-        if (UiTheme.FitButton($"Ropa: {CreatorOutfitLabel()}", UiTheme.Button, btnH))
+        if (UiTheme.FitButton(Loc.IsEnglish ? $"Outfit: {CreatorOutfitLabel()}" : $"Ropa: {CreatorOutfitLabel()}", UiTheme.Button, btnH))
             CycleCreatorOutfit();
         GUILayout.Space(gap);
         GUI.contentColor = creatorPoseStance != null ? UiTheme.AccentColor : prevColor;
-        if (UiTheme.FitButton($"Pose: {CreatorPoseLabel()}", UiTheme.Button, btnH))
+        if (UiTheme.FitButton(Loc.IsEnglish ? $"Pose: {CreatorPoseLabel()}" : $"Pose: {CreatorPoseLabel()}", UiTheme.Button, btnH))
             CycleCreatorPose();
         GUI.contentColor = prevColor;
         GUILayout.EndHorizontal();

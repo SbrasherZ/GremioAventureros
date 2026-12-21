@@ -216,18 +216,28 @@ public partial class AdventurerFigure
     readonly Dictionary<Transform, Quaternion> fingerRest = new Dictionary<Transform, Quaternion>();
 
     // Closes (or opens) a VRoid hand into a fist: each finger joint turned toward the palm in the bind pose (VRoid's T pose has
-    // the palms down), so no assumption about the bones' axes.
-    void CurlFist(int i, bool on, WeaponModel.Grip? grip = null)
+    // the palms down), so no assumption about the bones' axes. slantDeg tilts the grip diagonally across the palm (handshake grip).
+    public void SetFirstPersonGripSlant(int i, Weapon w, float slantDeg)
+    {
+        if (human == null || w == null || w.Bare || w.Family == WeaponFamily.Gauntlets) return;
+        var g = WeaponModel.GripOf(w);
+        if (!g.PalmFit) return;
+        CurlFist(i, true, g, slantDeg);
+    }
+
+    void CurlFist(int i, bool on, WeaponModel.Grip? grip = null, float slantDeg = 0f)
     {
         bookLaid[i] = false; // the fingers are posed again here, from their rest (CradleBook's kept turns are stale)
         float[] fingers = FistCurl, thumb = ThumbCurl;
         Vector3[] thumbAim = null; // round a handle or in a fist: where the thumb's phalanges point, instead of the plain curl
         bool book = grip is WeaponModel.Grip g && g.Kind == WeaponModel.GripKind.Book;
         bool stout = grip is WeaponModel.Grip s && s.Stout;
-        if (grip.HasValue) fingers = book ? BookCurl : GripCurl(grip.Value.Radius, stout);
-        heldRadius[i] = on && stout ? grip.Value.Radius : 0f;
+        bool palmFit = grip is WeaponModel.Grip pf && pf.PalmFit;
+        if (grip.HasValue) fingers = book ? BookCurl : GripCurl(grip.Value.Radius, stout || palmFit);
+        heldRadius[i] = on && (stout || palmFit) ? grip.Value.Radius : 0f;
+        heldPad[i] = on ? (stout ? PalmPad : palmFit ? HandlePalmPad : 0f) : 0f;
         if (book) thumb = NoCurl;
-        else
+        else if (!palmFit)
         {
             float thick = Mathf.InverseLerp(ThinGripRadius, ThickGripRadius, grip?.Radius ?? FistGripRadius);
             thumbAim = stout ? StoutThumbAim : new[] { Vector3.Lerp(ThinThumbAim[0], ThickThumbAim[0], thick), Vector3.Lerp(ThinThumbAim[1], ThickThumbAim[1], thick) };
@@ -240,15 +250,18 @@ public partial class AdventurerFigure
         string side = i == 0 ? "Right" : "Left";
         // The thumb closes over the fingers: toward the palm and across it, from the index to the little finger.
         Vector3 across = BindAt(skin, side + "LittleProximal") - BindAt(skin, side + "IndexProximal");
-        Vector3 thumbWay = across.sqrMagnitude > 1e-8f ? (palm + across.normalized).normalized : palm;
+        Vector3 acrossNorm = across.sqrMagnitude > 1e-8f ? across.normalized : Vector3.zero;
+        Vector3 thumbWay = across.sqrMagnitude > 1e-8f ? (palm + acrossNorm).normalized : palm;
         Vector3 along = (BindAt(skin, side + "IndexIntermediate") - BindAt(skin, side + "IndexProximal")).normalized;
-        if (across.sqrMagnitude < 1e-8f || along.sqrMagnitude < 0.5f) thumbAim = null;
+        bool validAxes = across.sqrMagnitude >= 1e-8f && along.sqrMagnitude >= 0.5f;
+        if (!validAxes) thumbAim = null;
         var knuckles = Vector3.zero; // the middle of the fingers, at bind (four on a person, three on the goblin)
         int knuckleCount = 0;
         for (int f = 1; f < FingerNames.Length; f++)
             if (human.Bone(side + FingerNames[f] + "Proximal") != null) { knuckles += BindAt(skin, side + FingerNames[f] + "Proximal"); knuckleCount++; }
         if (knuckleCount > 0) knuckles /= knuckleCount;
         float toMetres = skin.transform.lossyScale.x;
+        float slantRad = (palmFit ? slantDeg : 0f) * Mathf.Deg2Rad;
         foreach (var finger in FingerNames)
         {
             var curl = finger == "Thumb" ? thumb : fingers;
@@ -269,12 +282,62 @@ public partial class AdventurerFigure
                 count++;
             }
             bool bound = count >= 2;
-            if (stout && on && bound && finger != "Thumb")
-                curl = StoutCurl(grip.Value.Radius, new Vector2(Vector3.Dot(at[0] - knuckles, along), Vector3.Dot(at[0] - knuckles, palm)) * toMetres,
-                    (at[1] - at[0]).magnitude * toMetres, count > 2 ? (at[2] - at[1]).magnitude * toMetres : (at[1] - at[0]).magnitude * toMetres * PhalanxLength[1] / PhalanxLength[0]);
+            if ((stout || palmFit) && on && bound && finger != "Thumb")
+            {
+                float u = validAxes ? Vector3.Dot(at[0] - knuckles, acrossNorm) * toMetres : 0f;
+                float centreAlong = palmFit ? -u * Mathf.Tan(slantRad) : 0f;
+                float effRadius = palmFit ? grip.Value.Radius / Mathf.Max(0.85f, Mathf.Cos(slantRad)) : grip.Value.Radius;
+                curl = StoutCurl(effRadius, new Vector2(Vector3.Dot(at[0] - knuckles, along), Vector3.Dot(at[0] - knuckles, palm)) * toMetres,
+                    (at[1] - at[0]).magnitude * toMetres, count > 2 ? (at[2] - at[1]).magnitude * toMetres : (at[1] - at[0]).magnitude * toMetres * PhalanxLength[1] / PhalanxLength[0],
+                    stout ? PalmPad : HandlePalmPad, stout ? StoutFingerPad : HandleFingerPad, centreAlong);
+            }
             // A two-bone finger: its last bone spans two phalanges, a chord over both arcs, so it turns by the second joint's curl
             // and half the third's (each curl is half the arc before and after the joint, GripCurl).
             if (count == 2 && finger != "Thumb") curl = new[] { curl[0], curl[1] + curl[2] * 0.5f, 0f };
+
+            Vector3[] handleThumbDirs = null;
+            if (finger == "Thumb" && palmFit && on && bound && validAxes)
+            {
+                // Step the three thumb phalanges as chords around the outer circle R_c = grip.Radius + HandleThumbPad
+                // so the thumb forms a rounded arc hugging the handle and locking over the index finger without cutting into the wood.
+                Vector3 hUp = (-acrossNorm * Mathf.Cos(slantRad) + along * Mathf.Sin(slantRad)).normalized;
+                Vector3 hOrigin = knuckles + palm * ((HandlePalmPad + grip.Value.Radius) / toMetres);
+                Vector3 hFwd = Vector3.ProjectOnPlane(along, hUp).normalized;
+                Vector3 hOut = Vector3.ProjectOnPlane(palm, hUp).normalized;
+                float rCircle = (grip.Value.Radius + HandleThumbPad) / toMetres;
+                float l0 = (at[1] - at[0]).magnitude;
+                float l1 = count > 2 ? (at[2] - at[1]).magnitude : l0 * 0.85f;
+                float l2 = l1 * 0.82f;
+
+                Vector3 bindDir0 = (at[1] - at[0]).normalized;
+                float indexUp = Vector3.Dot(BindAt(skin, side + "IndexProximal") - knuckles, hUp);
+                float phi1Target = -18f * Mathf.Deg2Rad;
+                Vector3 want1 = hOrigin + hUp * (indexUp * 0.82f) + (Mathf.Sin(phi1Target) * hFwd + Mathf.Cos(phi1Target) * hOut) * (rCircle + 0.002f / toMetres);
+                Vector3 dir0 = Vector3.RotateTowards(bindDir0, (want1 - at[0]).normalized, HandleThumbRootMax * Mathf.Deg2Rad, 0f).normalized;
+                Vector3 p1 = at[0] + dir0 * l0;
+                Vector3 p1Rad = Vector3.ProjectOnPlane(p1 - hOrigin, hUp);
+                if (p1Rad.magnitude < rCircle)
+                {
+                    p1 = hOrigin + Vector3.Project(p1 - hOrigin, hUp) + (p1Rad.sqrMagnitude > 1e-10f ? p1Rad.normalized : hOut) * rCircle;
+                    dir0 = (p1 - at[0]).normalized;
+                    p1 = at[0] + dir0 * l0;
+                }
+
+                float phi1 = Mathf.Atan2(Vector3.Dot(p1 - hOrigin, hFwd), Vector3.Dot(p1 - hOrigin, hOut));
+                float dPhi1 = 1.95f * Mathf.Asin(Mathf.Clamp(l1 / (2f * rCircle), 0.1f, 0.85f));
+                float phi2Target = phi1 + dPhi1;
+                Vector3 want2 = hOrigin + hUp * (indexUp * 0.72f) + (Mathf.Sin(phi2Target) * hFwd + Mathf.Cos(phi2Target) * hOut) * (rCircle - 0.002f / toMetres);
+                Vector3 dir1 = (want2 - p1).normalized;
+                Vector3 p2 = p1 + dir1 * l1;
+
+                float phi2 = Mathf.Atan2(Vector3.Dot(p2 - hOrigin, hFwd), Vector3.Dot(p2 - hOrigin, hOut));
+                float dPhi2 = 2.20f * Mathf.Asin(Mathf.Clamp(l2 / (2f * rCircle), 0.1f, 0.85f));
+                float phi3Target = phi2 + dPhi2;
+                Vector3 want3 = hOrigin + hUp * (indexUp * 0.48f) + (Mathf.Sin(phi3Target) * hFwd + Mathf.Cos(phi3Target) * hOut) * (rCircle - 0.005f / toMetres);
+                Vector3 dir2 = (want3 - p2).normalized;
+                handleThumbDirs = new[] { dir0, dir1, dir2 };
+            }
+
             for (int j = 0; j < 3; j++)
             {
                 var bone = joint[j];
@@ -284,10 +347,16 @@ public partial class AdventurerFigure
                 if (!on || !bound || j >= count) continue;
                 var dir = (j < count - 1 ? at[j + 1] - at[j] : at[j] - at[j - 1]).normalized;
                 var bent = Quaternion.FromToRotation(dir, Vector3.RotateTowards(dir, toward, curl[j] * Mathf.Deg2Rad, 0f));
-                if (finger == "Thumb" && thumbAim != null)
+                if (finger == "Thumb" && handleThumbDirs != null)
+                {
+                    var whole = Quaternion.FromToRotation(dir, handleThumbDirs[j]);
+                    bent = Quaternion.Inverse(turned) * whole;
+                    turned = whole;
+                }
+                else if (finger == "Thumb" && thumbAim != null)
                 {
                     var aim = j == 0 ? Vector3.RotateTowards(dir, palm, (stout ? ThickThumbOut : ThumbOut) * Mathf.Deg2Rad, 0f)
-                        : (along * thumbAim[j - 1].x + across.normalized * thumbAim[j - 1].y + palm * thumbAim[j - 1].z).normalized;
+                        : (along * thumbAim[j - 1].x + acrossNorm * thumbAim[j - 1].y + palm * thumbAim[j - 1].z).normalized;
                     var whole = Quaternion.FromToRotation(dir, aim);
                     bent = Quaternion.Inverse(turned) * whole; // each joint adds to its parent's turn
                     turned = whole;
@@ -297,24 +366,24 @@ public partial class AdventurerFigure
         }
     }
 
-    // A stout handle (a bow's) and the palm: the palm's flesh lies PalmPad out from the knuckles' line, more than a finger's
-    // half, so with the handle at the middle of the fingers' circle the palm lay 13 mm inside the wood (measured on the bow,
-    // FirstPersonBodyGalleryTests). The handle goes against the palm, PalmPad out from the knuckles, and the fingers go round
-    // it from there, each by its own length and knuckle (StoutCurl); the thumb comes over it from the wrist's side (StoutThumbAim).
-    // Only for a grip marked Stout (the bow): every other weapon's fist stays as it was fitted and approved.
-    const float PalmPad = 0.025f;                 // m
-    // m from the end of each finger bone to the pad under it: the bones run along the back of the finger, which thins to its tip
-    // (measured on the bow: with FingerHalf for all three the pads lay 12 mm in the wood, with 19, 13 and 9 mm still 7 mm; with 19 for all three the tips stood off it).
+    // A stout handle (a bow's) or a cylindrical weapon handle (PalmFit) rests against the palm flesh rather than sinking into
+    // the circumcircle of the finger bones, and each finger wraps tangent to the handle surface by its own length and knuckle.
+    const float PalmPad = 0.025f;                 // m: bow riser offset from the knuckles' line
+    const float HandlePalmPad = 0.027f;           // m: melee/staff cylindrical handle offset from the knuckles' line
+    const float HandleThumbPad = 0.015f;          // m: thumb bone circle offset outside the handle surface
+    const float HandleThumbRootMax = 54f;         // degrees: thumb metacarpal turn limit so the thenar skin stays smooth
+    // m from the end of each finger bone to the pad under it: the bones run along the back of the finger, which thins to its tip.
     static readonly float[] StoutFingerPad = { 0.019f, 0.019f, 0.015f };
-    readonly float[] heldRadius = new float[2];   // the stout handle each fist is closed on (0: none)
+    static readonly float[] HandleFingerPad = { 0.020f, 0.019f, 0.016f };
+    readonly float[] heldRadius = new float[2];   // the palm-contact handle radius each fist is closed on (0: none)
+    readonly float[] heldPad = new float[2];      // PalmPad or HandlePalmPad for the active grip
 
-    // One finger round a stout handle, in the plane across the handle (x along the open fingers, y out of the palm; m):
-    // its knuckle from the middle of the four, its first two bones' lengths. Each bone goes along the tangent to the circle
-    // its pad (StoutFingerPad) off the wood while it ends short of it, and with its end on that circle once it reaches (a short little
-    // finger with the others' curl went 11 mm into the wood).
-    static float[] StoutCurl(float radius, Vector2 knuckle, float first, float second)
+    // One finger round a handle against the palm, in the plane across the handle (x along the open fingers, y out of the palm; m):
+    // its knuckle from the middle of the four, its first two bones' lengths.
+    static float[] StoutCurl(float radius, Vector2 knuckle, float first, float second, float pad = PalmPad, float[] fingerPads = null, float centreAlong = 0f)
     {
-        var centre = new Vector2(0f, PalmPad + radius);
+        var pads = fingerPads ?? StoutFingerPad;
+        var centre = new Vector2(centreAlong, pad + radius);
         float heading = 0f;
         float[] length = { first, second, second * PhalanxLength[2] / PhalanxLength[1] };
         var curl = new float[3];
@@ -322,7 +391,7 @@ public partial class AdventurerFigure
         for (int j = 0; j < 3; j++)
         {
             var to = centre - at;
-            float d = Mathf.Max(to.magnitude, 1e-4f), l = length[j], round = radius + StoutFingerPad[j];
+            float d = Mathf.Max(to.magnitude, 1e-4f), l = length[j], round = radius + pads[j];
             float tangent = d > round ? Mathf.Sqrt(d * d - round * round) : 0f;
             float aside = l <= tangent ? Mathf.Asin(round / d) : Mathf.Acos(Mathf.Clamp((d * d + l * l - round * round) / (2f * d * l), -1f, 1f));
             float turn = Mathf.Repeat(Mathf.Atan2(to.y, to.x) * Mathf.Rad2Deg - heading, 360f) - aside * Mathf.Rad2Deg;
@@ -393,12 +462,13 @@ public partial class AdventurerFigure
         for (int j = 0; j < at.Length; j++) at[j] /= n;
         // A fist: the middle of the circle through the three joints, where the fingers leave room for the grip (GripCurl).
         var hole = from > 0 ? (at[1] + at[2]) * 0.5f : Circumcentre(at[0], at[1], at[2]);
-        // A stout handle lies against the palm: out of it from the knuckles' line, the side the fingers close to.
+        // A palm-fitted or stout handle lies against the palm: out of it from the knuckles' line, the side the fingers close to.
         if (from == 0 && heldRadius[i] > 0f)
         {
             var outOfPalm = Vector3.Cross(at[0] - hb.position, human.Bone(FingerBones[i, 4, 0]).position - human.Bone(FingerBones[i, 1, 0]).position).normalized;
             if (Vector3.Dot(at[1] - at[0], outOfPalm) < 0) outOfPalm = -outOfPalm;
-            hole = at[0] + outOfPalm * (PalmPad + heldRadius[i]);
+            float pad = heldPad[i] > 0f ? heldPad[i] : PalmPad;
+            hole = at[0] + outOfPalm * (pad + heldRadius[i]);
         }
         var rel = Quaternion.Inverse(hb.rotation) * (hole - hb.position);
         // In metres here; hands[i]'s units also carry the scale outside the figure (a goblin's size, GoblinBody), not only its own.

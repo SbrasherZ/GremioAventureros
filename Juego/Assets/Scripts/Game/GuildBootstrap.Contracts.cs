@@ -31,7 +31,7 @@ public partial class GuildBootstrap
     public bool TearContractFromBoard(Mission mission)
     {
         if (guild == null || mission == null || !guild.TearContract(mission)) return false;
-        Log($"El Jefe rompe el contrato «{mission.Name}»");
+        Log(Loc.IsEnglish ? $"The Guildmaster tore down contract \"{mission.Name}\"" : $"El Jefe rompe el contrato «{mission.Name}»");
         RefreshBoards();
         Save();
         return true;
@@ -50,7 +50,9 @@ public partial class GuildBootstrap
             outingMission = mission;
             outingPicked.Clear();
             ConfirmOuting();
-            ShowFloatingNote($"Tomaste «{mission.Name}»: sal por el portón, o antes suma hasta {OutingTuning.PartySize} hablando con ellos");
+            ShowFloatingNote(Loc.IsEnglish
+                ? $"Accepted \"{mission.Name}\": head out the gate, or talk to adventurers to invite up to {OutingTuning.PartySize}"
+                : $"Tomaste «{mission.Name}»: sal por el portón, o antes suma hasta {OutingTuning.PartySize} hablando con ellos");
             return true;
         }
         OpenOutingPanel();
@@ -199,19 +201,19 @@ public partial class GuildBootstrap
 
         if (showKingdomSheet) area = DrawPinnedSheetBack(area, s);
         GUILayout.BeginArea(area, showKingdomSheet ? SheetPaperStyle : UiTheme.NoteBox);
-        GUILayout.Label(showKingdomSheet ? "Hoja del reino" : "Tablón de contratos", UiTheme.NoteTitle);
+        GUILayout.Label(showKingdomSheet ? Loc.T("Hoja del reino", "Kingdom charter") : Loc.T("Tablón de contratos", "Contract Board"), UiTheme.NoteTitle);
         GUILayout.Space(Mathf.Round(2f * s));
         Mission toTear = null;
         if (showKingdomSheet) DrawKingdomSheet(s, area.width);
         else
         {
-        string openWord = rows.Count == 1 ? "abierto" : "abiertos";
-        GUILayout.Label($"{rows.Count} {openWord}, vencen hoy: {expiringToday}", contractsHeaderStyle);
+        string openWord = Loc.IsEnglish ? "open" : (rows.Count == 1 ? "abierto" : "abiertos");
+        GUILayout.Label(Loc.IsEnglish ? $"{rows.Count} {openWord} · expiring today: {expiringToday}" : $"{rows.Count} {openWord}, vencen hoy: {expiringToday}", contractsHeaderStyle);
         GUILayout.Space(Mathf.Round(8f * s));
 
         if (rows.Count == 0)
         {
-            GUILayout.Label("No hay contratos abiertos en el tablón.", contractsRowStyle);
+            GUILayout.Label(Loc.T("No hay contratos abiertos en el tablón.", "No open contracts on the board."), contractsRowStyle);
             GUILayout.FlexibleSpace();
         }
         else
@@ -244,15 +246,18 @@ public partial class GuildBootstrap
         GUILayout.Space(Mathf.Round(4f * s));
         int tearCost = Mathf.Abs(Guild.TornContractReputation);
         if (!showKingdomSheet)
-        GUILayout.Label(AdventurerMode ? "Tomar una mazmorra o encargo de bosque: después arma tu grupo y haz la fila del mostrador"
-            : $"Tomar: sales solo o con compañía · Romper un papel cuesta {tearCost} de reputación", contractsHintStyle);
+        GUILayout.Label(AdventurerMode
+            ? Loc.T("Tomar una mazmorra o encargo de bosque: después arma tu grupo y haz la fila del mostrador", "Take a dungeon or forest errand: then gather your party and queue at the counter")
+            : Loc.IsEnglish
+                ? $"Take: head out solo or with companions · Tearing a contract costs {tearCost} reputation"
+                : $"Tomar: sales solo o con compañía · Romper un papel cuesta {tearCost} de reputación", contractsHintStyle);
         GUILayout.Space(Mathf.Round(6f * s));
         GUILayout.BeginHorizontal();
         DrawNoteCloseKeyHint();
         GUILayout.FlexibleSpace();
-        if (UiTheme.FitButton(showKingdomSheet ? "Contratos" : "Hoja del reino", UiTheme.NoteButton, closeW * 1.6f, btnH))
+        if (UiTheme.FitButton(showKingdomSheet ? Loc.T("Contratos", "Contracts") : Loc.T("Hoja del reino", "Kingdom charter"), UiTheme.NoteButton, closeW * 1.6f, btnH))
             showKingdomSheet = !showKingdomSheet;
-        if (UiTheme.FitButton("Cerrar", UiTheme.NoteButton, closeW, btnH))
+        if (UiTheme.FitButton(Loc.T("Cerrar", "Close"), UiTheme.NoteButton, closeW, btnH))
             CloseContractsMenu();
         GUILayout.EndHorizontal();
         GUILayout.EndArea();
@@ -286,8 +291,8 @@ public partial class GuildBootstrap
         string tags = ContractTags(row);
         string title = tags.Length > 0 ? $"{row.Name} ({tags})" : row.Name;
         string timing = row.OpensAtHour is int openHour
-            ? $"abre a las {openHour:00}:00"
-            : row.DaysLeft <= 1 ? "vence hoy" : $"{row.DaysLeft} días";
+            ? (Loc.IsEnglish ? $"opens at {openHour:00}:00" : $"abre a las {openHour:00}:00")
+            : row.DaysLeft <= 1 ? Loc.T("vence hoy", "due today") : (Loc.IsEnglish ? $"{row.DaysLeft} days" : $"{row.DaysLeft} días");
 
         bool tear = false;
         GUILayout.BeginHorizontal();
@@ -300,13 +305,13 @@ public partial class GuildBootstrap
         string cannotTake = mission != null && AdventurerMode ? PlayerCannotTake(mission) : null;
         bool canTake = mission != null && (AdventurerMode ? cannotTake == null : AvailableOutingMissions().Contains(mission));
         GUI.enabled = canTake;
-        if (UiTheme.FitButton("Tomar", UiTheme.NoteButton, tearW, tearH) && canTake)
+        if (UiTheme.FitButton(Loc.T("Tomar", "Take"), UiTheme.NoteButton, tearW, tearH) && canTake)
             contractTaken = mission;
         if (!AdventurerMode) // the player's adventurer does not tear papers
         {
             bool canTear = mission != null && !mission.IsAscension;
             GUI.enabled = canTear;
-            if (UiTheme.FitButton("Romper", UiTheme.NoteButton, tearW, tearH) && canTear)
+            if (UiTheme.FitButton(Loc.T("Romper", "Tear"), UiTheme.NoteButton, tearW, tearH) && canTear)
                 tear = true;
         }
         GUI.enabled = prevEnabled;
@@ -338,7 +343,7 @@ public partial class GuildBootstrap
         var eContent = new GUIContent("E");
         Vector2 eSize = UiTheme.KeyCap.CalcSize(eContent);
         float eW = Mathf.Max(minKeyW, Mathf.Ceil(eSize.x) + 2f);
-        var oContent = new GUIContent("o");
+        var oContent = new GUIContent(Loc.T("o", "or"));
         Vector2 oSize = contractsHintStyle.CalcSize(oContent);
         var escContent = new GUIContent("Esc");
         Vector2 escSize = UiTheme.KeyCap.CalcSize(escContent);
@@ -351,18 +356,18 @@ public partial class GuildBootstrap
         GUILayout.Space(gap);
         GUILayout.Label(escContent, UiTheme.KeyCap, GUILayout.Width(escW), GUILayout.Height(rowH));
         GUILayout.Space(gap);
-        GUILayout.Label("cerrar", contractsHintStyle, GUILayout.Height(rowH));
+        GUILayout.Label(Loc.T("cerrar", "close"), contractsHintStyle, GUILayout.Height(rowH));
     }
 
     static string ContractKindLabel(ContractKind kind) => DisplayText.Of(kind);
 
     static string ContractTags(ContractRow row)
     {
-        if (row.Stake == RivalStake.CrownSpecial) return "Corona: para el primero";
-        if (row.Stake == RivalStake.Race) return "Desafío del gremio rival";
-        if (row.Night && row.BloodMoon) return "Noche, Luna de Sangre";
-        if (row.Night) return "Noche";
-        if (row.BloodMoon) return "Luna de Sangre";
+        if (row.Stake == RivalStake.CrownSpecial) return Loc.T("Corona: para el primero", "Crown: first come");
+        if (row.Stake == RivalStake.Race) return Loc.T("Desafío del gremio rival", "Rival guild challenge");
+        if (row.Night && row.BloodMoon) return Loc.T("Noche, Luna de Sangre", "Night, Blood Moon");
+        if (row.Night) return Loc.T("Noche", "Night");
+        if (row.BloodMoon) return Loc.T("Luna de Sangre", "Blood Moon");
         return "";
     }
 }

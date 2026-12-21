@@ -62,9 +62,12 @@ public sealed partial class FirstPersonRig : MonoBehaviour
     static readonly Swing HeavyOverhead = new Swing(P(0.14f, 0.2f, 0.24f, V(0.05f, 0.6f, -0.8f), V(0, 0.8f, 0.6f)), Light[2].Hit, Light[2].Follow);
     static Swing HeavyFrom(HeavyArc a) => a == HeavyArc.Left ? HeavyLeft : a == HeavyArc.Overhead ? HeavyOverhead : Heavy;
 
-    // Ready pose angled diagonally forward-inward with knuckles/edge facing forward (Chivalry/Vermintide style),
-    // so the forearm flows straight into the wrist instead of arching over the top of a vertical hilt.
-    static readonly Pose RestMain = P(0.28f, -0.36f, 0.48f, V(-0.18f, 0.68f, 0.71f), V(-0.15f, -0.10f, 0.98f));
+    // One-handed ready guard (KCD / Mordhau / Skyrim style): lower-right, blade upright-forward-inward so the wrist flows straight
+    // with ~25° handshake slant and the whole hand, pommel and wrapped fingers read clearly in view.
+    static readonly Pose RestMain = P(0.26f, -0.34f, 0.52f, V(-0.22f, 0.93f, 0.29f), V(-0.34f, -0.22f, 0.91f));
+    // Two-handed ready guard (greatsword, katana, warhammer, greataxe): upright-forward and slightly inward (Pflug / Vom Tag)
+    // so both hands and a warhammer/greataxe head sit cleanly inside the view with straight wrists and an unobstructed crosshair.
+    static readonly Pose RestTwoHand = P(0.19f, -0.17f, 0.63f, V(-0.16f, 0.93f, 0.34f), V(-0.40f, -0.20f, 0.89f));
     static readonly Pose RestShield = P(-0.46f, -0.42f, 0.55f, V(0.05f, 1, 0.05f), V(0.4f, 0, 0.92f));
     static readonly Pose BlockShield = P(-0.15f, -0.32f, 0.56f, V(0, 1, 0.05f), V(1, 0, 0.15f));
     static readonly Pose BlockWeapon = P(0.22f, -0.12f, 0.44f, V(-1, 0.25f, 0.1f), V(0, 0.7f, 0.7f));
@@ -382,7 +385,7 @@ public sealed partial class FirstPersonRig : MonoBehaviour
             gestureAge += dt;
             float w = p.Current == ArenaPlayer.Action.Idle ? Ease(gestureAge / GestureRise) * Ease((GestureSeconds - gestureAge) / GestureFall) : 0;
             right = Pose.Lerp(right, gesturePose, w);
-            if (SharedGrip) left = new Pose(right.Pos - right.Blade * WeaponModel.TwoHandSpacing, right.Blade, right.Edge);
+            if (SharedGrip) left = new Pose(right.Pos - right.Blade * WeaponModel.TwoHandSpacingOf(loadout.Main), right.Blade, right.Edge);
             else if (gestureShield && loadout.HasShield) left = Pose.Lerp(left, BlockShield, w);
         }
         if (!armsVisible)
@@ -595,6 +598,12 @@ public sealed partial class FirstPersonRig : MonoBehaviour
         return w.Family is not (WeaponFamily.Shield or WeaponFamily.Crossbow or WeaponFamily.RepeatingCrossbow) && WeaponModel.GripOf(w).Kind == WeaponModel.GripKind.Handle;
     }
 
+    public bool PalmSlantedGrip(int hand)
+    {
+        var w = heldWeapon[hand] ?? (loadout != null && loadout.MainProfile.Hands == Handedness.TwoHanded ? heldWeapon[1 - hand] : null);
+        return w != null && RoundGrip(hand) && WeaponModel.GripOf(w).PalmFit;
+    }
+
     public void Jolt(float amount) => jolt = Mathf.Max(jolt, amount);
 
     void Place(int i, Pose pose)
@@ -622,7 +631,8 @@ public sealed partial class FirstPersonRig : MonoBehaviour
         if (l.IsRanged) return StaffPoses(p, t);
 
         // The main hand's pose; the off hand follows on the grip (two-handed), holds the shield, or mirrors the swings (dual).
-        Pose main = RestMain, off = l.HasShield ? RestShield : RestMain.Mirrored;
+        Pose restPose = SharedGrip ? RestTwoHand : RestMain;
+        Pose main = restPose, off = l.HasShield ? RestShield : RestMain.Mirrored;
         switch (p.Current)
         {
             case ArenaPlayer.Action.Swing:
@@ -641,7 +651,7 @@ public sealed partial class FirstPersonRig : MonoBehaviour
                 int hand = combo == FistCombo && !l.HasShield ? (step % 3 == 1 ? 0 : 1) : l.HandFor(step);
                 var keys = cast != null && SkillSwing(cast.Recipe.Id, step, l.IsDual) is Swing own ? own
                     : hand == 1 && combo == Light ? Light[0] : combo[step % combo.Length];
-                var swing = SwingPose(keys, t, CombatTuning.LightWindup, CombatTuning.LightHitAt, RestMain);
+                var swing = SwingPose(keys, t, CombatTuning.LightWindup, CombatTuning.LightHitAt, restPose);
                 if (hand == 1) off = swing.Mirrored;
                 else main = swing;
                 break;
@@ -653,14 +663,14 @@ public sealed partial class FirstPersonRig : MonoBehaviour
                 // A flick moves the held weapon over to its side, quickly but not at once.
                 var side = HeavyFrom(p.HeavyArc);
                 heldSide = heldSide is Pose held && Time.deltaTime > 0 ? Pose.Lerp(held, side.Wind, Mathf.Clamp01(Time.deltaTime / SideShiftTime)) : side.Wind;
-                main = Pose.Lerp(RestMain, heldSide.Value, Ease(p.ActionTime / 0.18f)).Shifted(tremble + new Vector3(0.02f, 0.02f, -0.05f) * c);
+                main = Pose.Lerp(restPose, heldSide.Value, Ease(p.ActionTime / 0.18f)).Shifted(tremble + new Vector3(0.02f, 0.02f, -0.05f) * c);
                 if (l.IsDual) off = main.Mirrored;
                 break;
             }
             case ArenaPlayer.Action.Heavy:
             {
                 var heavy = p.Cast != null && HeavySkillSwing(p.Cast.Recipe.Id) is Swing special ? special : HeavyFrom(p.HeavyArc);
-                main = SwingPose(heavy, t, 0.22f, CombatTuning.HeavyHitAt, RestMain);
+                main = SwingPose(heavy, t, 0.22f, CombatTuning.HeavyHitAt, restPose);
                 if (l.IsDual) off = SwingPose(heavy, Mathf.Clamp01(t + 0.04f), 0.22f, CombatTuning.HeavyHitAt, RestMain).Mirrored; // the off hand leads
             }
                 break;
@@ -686,7 +696,7 @@ public sealed partial class FirstPersonRig : MonoBehaviour
         if (SharedGrip)
         {
             // The off hand lower on the same grip.
-            off = new Pose(main.Pos - main.Blade * WeaponModel.TwoHandSpacing - main.Rotation * Vector3.right * 0.01f, main.Blade, main.Edge);
+            off = new Pose(main.Pos - main.Blade * WeaponModel.TwoHandSpacingOf(l.Main) - main.Rotation * Vector3.right * 0.01f, main.Blade, main.Edge);
         }
         return (main, off);
     }

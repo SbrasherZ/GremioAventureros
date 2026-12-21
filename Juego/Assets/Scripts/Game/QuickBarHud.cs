@@ -54,6 +54,9 @@ public sealed class QuickBarHud
 
     public static string Name(NarrativeData story, string itemId)
     {
+        string en = ResourceText.EnglishName(itemId, plural: false);
+        if (Loc.IsEnglish && !string.IsNullOrEmpty(en))
+            return char.ToUpperInvariant(en[0]) + en.Substring(1);
         string unit = story?.FindResource(itemId)?.Unit;
         if (string.IsNullOrEmpty(unit)) return itemId ?? "";
         return char.ToUpperInvariant(unit[0]) + unit.Substring(1);
@@ -137,7 +140,9 @@ public sealed class QuickBarHud
         float bw = Mathf.Round(CastWidth * s), bh = Mathf.Round(CastHeight * s), lh = Mathf.Round(CastLabelHeight * s);
         float x = Screen.width * 0.5f - bw * 0.5f, y = Screen.height * 0.5f + Mathf.Round(CastOffsetY * s);
         var def = use.Current;
-        string title = $"{(def.IsDrink ? "Bebiendo" : "Comiendo")}… {Name(story, def.Id)}";
+        string title = Loc.IsEnglish
+            ? $"{(def.IsDrink ? "Drinking" : "Eating")}… {Name(story, def.Id)}"
+            : $"{(def.IsDrink ? "Bebiendo" : "Comiendo")}… {Name(story, def.Id)}";
         var titleRect = new Rect(x - bw * 0.5f, y - lh - 2f, bw * 2f, lh);
         Text(new Rect(titleRect.x + 1f, titleRect.y + 1f, titleRect.width, titleRect.height), title, new Color(0f, 0f, 0f, 0.85f), TextAnchor.MiddleCenter);
         Text(titleRect, title, UiTheme.TextColor, TextAnchor.MiddleCenter);

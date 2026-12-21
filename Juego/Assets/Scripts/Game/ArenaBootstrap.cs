@@ -287,7 +287,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
             if (!WaveCleared && restartAt < 0 && Enemies.Exists(e => !e.Ally && (!e.Spec.IsPrey || e.IsHostilePrey)) && !Enemies.Exists(e => !e.Ally && (!e.Spec.IsPrey || e.IsHostilePrey) && e.Alive))
             {
                 WaveCleared = true;
-                Banner($"¡Oleada superada!  +{WaveXp} de experiencia", 4);
+                Banner(Loc.T($"¡Oleada superada!  +{WaveXp} de experiencia", $"Wave cleared!  +{WaveXp} XP"), 4);
             }
         }
         TickConsumables(Time.deltaTime);
@@ -367,13 +367,15 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         Time.timeScale = 1;
         FindAnyObjectByType<ArenaPlayer>()?.RecoverAmmo(); // what was shot in a fight still on: half comes back before the pack is handed over
         ReturningBoss = BossGuild;
-        SceneSwitch.Load(GuildScene, GuildBootstrap.BootAll, "GuildMaster Respawn", "Volviendo al gremio…");
+        SceneSwitch.Load(GuildScene, GuildBootstrap.BootAll, "GuildMaster Respawn", Loc.T("Volviendo al gremio…", "Returning to the guild…"));
     }
 
     // ---------- Loadouts ----------
 
     // Eight ways to hold weapons, each in three versions (fixed seeds across rarities) to see the generator's variety.
     public static readonly string[] LoadoutNames = { "Espada y escudo", "Dos armas", "A dos manos", "Arco", "Bastón", "Ballesta de repetición", "Varita y orbe", "Grimorio y orbe" };
+    static readonly string[] LoadoutNamesEn = { "Sword & shield", "Dual wield", "Two-handed", "Bow", "Staff", "Repeating crossbow", "Wand & orb", "Grimoire & orb" };
+    public static string LoadoutName(int i) => Loc.IsEnglish ? LoadoutNamesEn[i] : LoadoutNames[i];
     static Loadout[][] loadouts;
 
     public static Loadout LoadoutFor(int index, int variant)
@@ -480,7 +482,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         Variant = variant % 3;
         Player.Equip(LoadoutFor(index, Variant));
         var l = Player.Loadout;
-        Note($"{LoadoutNames[index]}: {DisplayText.WeaponName(l.Main)} [{DisplayText.Of(l.Main.Rarity)}]" + (l.Off != null ? $" + {DisplayText.WeaponName(l.Off)} [{DisplayText.Of(l.Off.Rarity)}]" : "") + $" · equipo {DisplayText.Of(l.WeightClass)}");
+        Note($"{LoadoutName(index)}: {DisplayText.WeaponName(l.Main)} [{DisplayText.Of(l.Main.Rarity)}]" + (l.Off != null ? $" + {DisplayText.WeaponName(l.Off)} [{DisplayText.Of(l.Off.Rarity)}]" : "") + Loc.T($" · equipo {DisplayText.Of(l.WeightClass)}", $" · gear {DisplayText.Of(l.WeightClass)}"));
     }
 
     // ---------- Waves ----------
@@ -501,8 +503,9 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
             float z = 3.5f + (i % 2) * 1.6f + (specs[i].Species == Species.Wolf ? 2 : 0);
             Spawn(specs[i], new Vector3(x, 0, z));
         }
-        Banner($"{WaveNames[(int)kind]}" + (kind == WaveKind.Mixed ? $" (semilla {WaveSeed})" : ""), 2.5f);
-        Note($"Oleada: {WaveNames[(int)kind]} · {specs.Count} enemigos");
+        string waveName = DisplayText.WaveName((int)kind, WaveNames[(int)kind]);
+        Banner(waveName + (kind == WaveKind.Mixed ? $" ({Loc.T("semilla", "seed")} {WaveSeed})" : ""), 2.5f);
+        Note(Loc.T($"Oleada: {waveName} · {specs.Count} enemigos", $"Wave: {waveName} · {specs.Count} enemies"));
     }
 
     // An empty floor (keeping living companions), the player at full and where a wave starts (tests and screenshots spawn their own).
@@ -774,7 +777,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         WaveCleared = true;
         OutingGateOpen = true;
         SetOutingGate(true, true);
-        Banner("Sala despejada", 3f);
+        Banner(Loc.T("Sala despejada", "Room cleared"), 3f);
     }
 
     static float FlatDistance(Vector3 a, Vector3 b)
@@ -798,8 +801,8 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         Player.Rest();
         for (int i = 0; i < Party.Length; i++)
             if (Party[i] && Party[i].Alive) Party[i].RestHeal(); // the unconscious must be dragged to the fire (UpdateDowned)
-        Banner("El grupo descansa", 3f);
-        Note("El grupo descansa en la hoguera");
+        Banner(Loc.T("El grupo descansa", "The party rests"), 3f);
+        Note(Loc.T("El grupo descansa en la hoguera", "The party rests by the campfire"));
     }
 
     void OpenChest()
@@ -834,12 +837,12 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
                 parts.Add($"{DisplayText.WeaponName(loot.Weapon)} [{DisplayText.Of(loot.Weapon.Rarity)}]");
             if (loot.Armour != null)
                 parts.Add($"{GearText.Name(loot.Armour)} [{DisplayText.Of(loot.Armour.Rarity)}]");
-            string summary = parts.Count > 0 ? string.Join(", ", parts) : "vacío";
-            Note($"Cofre [{rarity}]: {summary}");
+            string summary = parts.Count > 0 ? string.Join(", ", parts) : Loc.T("vacío", "empty");
+            Note(Loc.T($"Cofre [{rarity}]: {summary}", $"Chest [{rarity}]: {summary}"));
         }
         else
         {
-            Note("Cofre: vacío");
+            Note(Loc.T("Cofre: vacío", "Chest: empty"));
         }
     }
 
@@ -856,8 +859,8 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         OutingHaul.HasCore = true;
         outingState = OutingState.Won;
         nextOutingStepAt = Time.unscaledTime + OutingTuning.ReturnDelaySeconds;
-        Banner("Núcleo recuperado", OutingTuning.ReturnDelaySeconds);
-        Note("Núcleo recuperado");
+        Banner(Loc.T("Núcleo recuperado", "Core recovered"), OutingTuning.ReturnDelaySeconds);
+        Note(Loc.T("Núcleo recuperado", "Core recovered"));
     }
 
     public void TeleportPartyToChamberForTest(int chamberId)
@@ -961,8 +964,8 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         cryptTransitionKind = CryptTransitionKind.None;
         CancelForestPickup();
         outingState = OutingState.Abandoned;
-        Banner("Salida abandonada: el contrato vuelve al tablón", 2);
-        Note("Salida abandonada: el contrato vuelve al tablón");
+        Banner(Loc.T("Salida abandonada: el contrato vuelve al tablón", "Outing abandoned: contract returned to board"), 2);
+        Note(Loc.T("Salida abandonada: el contrato vuelve al tablón", "Outing abandoned: contract returned to board"));
         FinishOutingAndReturn();
     }
 
@@ -1134,17 +1137,17 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
             if (InCrypt)
             {
                 outingState = OutingState.Lost;
-                Banner("Derrota", OutingTuning.ReturnDelaySeconds);
-                Note("Derrota");
+                Banner(Loc.T("Derrota", "Defeat"), OutingTuning.ReturnDelaySeconds);
+                Note(Loc.T("Derrota", "Defeat"));
                 return;
             }
             outingState = OutingState.Lost;
             nextOutingStepAt = Time.unscaledTime + OutingTuning.ReturnDelaySeconds;
-            Banner("Derrota", OutingTuning.ReturnDelaySeconds);
-            Note("Derrota");
+            Banner(Loc.T("Derrota", "Defeat"), OutingTuning.ReturnDelaySeconds);
+            Note(Loc.T("Derrota", "Defeat"));
             return;
         }
-        Banner("Has caído. La oleada empieza de nuevo…", 2.5f);
+        Banner(Loc.T("Has caído. La oleada empieza de nuevo…", "You fell. Restarting wave…"), 2.5f);
         restartAt = Time.unscaledTime + 2.5f;
     }
 

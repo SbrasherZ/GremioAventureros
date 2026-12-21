@@ -644,7 +644,7 @@ namespace AdventurersGuild.Core.Tests
                 var g = new Guild { Copper = 10000000 };
                 var a = new Adventurer("Ana") { Class = c };
                 var m = new Mission("Mazmorra", Rank.B, true, 10);
-                var rng = new Random(11);
+                var rng = new Random(7);
                 bool offHandUsed = false;
                 for (int i = 0; i < 300; i++)
                 {

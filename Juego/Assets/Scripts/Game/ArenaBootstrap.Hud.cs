@@ -77,7 +77,7 @@ public sealed partial class ArenaBootstrap
     // showNumber false: damage over time, whose summed number DotFloater pops once a second.
     public void Hurt(float amount, bool showNumber = true)
     {
-        CancelCaveMining(requireRelease: true, reason: "Minado interrumpido");
+        CancelCaveMining(requireRelease: true, reason: Loc.T("Minado interrumpido", "Mining interrupted"));
         hurtUntil = Time.unscaledTime + 0.35f;
         hurtStrength = Mathf.Clamp(amount / 20f, 0.25f, 0.6f);
         if (showNumber) floaters.Add((PlayerFloaterSpot, $"-{amount:0.#}", new Color(1f, 0.35f, 0.3f), Time.unscaledTime));
@@ -104,18 +104,27 @@ public sealed partial class ArenaBootstrap
     // A blow of the player landed: floating number always, a line in the log when the numbers are shown, "desviado" when deflected.
     public void Struck(ArenaEnemy e, Blow b, Wound w, bool behind)
     {
-        string hand = b.Hand == 1 ? "mano izq." : b.Hand == 2 ? "dos armas" : "mano der.";
+        string hand = b.Hand == 1 ? Loc.T("mano izq.", "off-hand") : b.Hand == 2 ? Loc.T("dos armas", "dual wield") : Loc.T("mano der.", "main hand");
         // damage numbers always pop (DECISIONES 2026-11-20); O only adds the log line
         floaters.Add((e.Center + Vector3.up * (e.Height * 0.5f), $"{w.Damage:0.#}", w.Deflected ? new Color(0.7f, 0.7f, 0.75f) : b.Heavy ? new Color(1f, 0.6f, 0.2f) : Color.white, Time.unscaledTime));
         if (ShowNumbers)
         {
-            Note($"{(b.Heavy ? "Pesado" : "Golpe")} ({hand}, {KindName(b.Kind)}) {b.Damage:0.#} → {w.Damage:0.#}" + (behind ? " · por la espalda" : "")
-                + (w.Deflected ? " · desviado" : "") + (w.GuardBroken ? " · rompe la guardia" : "") + $" · {e.Name} {e.Health:0}/{e.MaxHealth:0}");
+            Note($"{(b.Heavy ? Loc.T("Pesado", "Heavy") : Loc.T("Golpe", "Hit"))} ({hand}, {KindName(b.Kind)}) {b.Damage:0.#} → {w.Damage:0.#}"
+                + (behind ? Loc.T(" · por la espalda", " · backstab") : "")
+                + (w.Deflected ? Loc.T(" · desviado", " · deflected") : "")
+                + (w.GuardBroken ? Loc.T(" · rompe la guardia", " · guard broken") : "")
+                + $" · {e.Name} {e.Health:0}/{e.MaxHealth:0}");
         }
-        if (w.Deflected) Floating(e, "desviado", new Color(0.75f, 0.75f, 0.8f));
+        if (w.Deflected) Floating(e, Loc.T("desviado", "deflected"), new Color(0.75f, 0.75f, 0.8f));
     }
 
-    static string KindName(DamageKind k) => k switch { DamageKind.Slash => "corte", DamageKind.Pierce => "perforación", DamageKind.Blunt => "contundente", _ => "mágico" };
+    static string KindName(DamageKind k) => k switch
+    {
+        DamageKind.Slash => Loc.T("corte", "slash"),
+        DamageKind.Pierce => Loc.T("perforación", "pierce"),
+        DamageKind.Blunt => Loc.T("contundente", "blunt"),
+        _ => Loc.T("mágico", "magic"),
+    };
 
     void Floaters() => floaters.RemoveAll(f => Time.unscaledTime - f.born > FloaterLifetime);
 
@@ -186,7 +195,7 @@ public sealed partial class ArenaBootstrap
             bool draw = Player.Loadout.Draws && Player.ChargeLevel == 0;
             int filled = draw ? (int)(Player.DrawProgress * CombatTuning.ChargeLevels) : Player.ChargeLevel;
             for (int i = 1; i <= CombatTuning.ChargeLevels; i++) dots += i <= filled ? "●" : "○";
-            if (draw && Player.DrawProgress >= 1) dots = "listo";
+            if (draw && Player.DrawProgress >= 1) dots = Loc.T("listo", "ready");
             // The heavy's side beside the dots (ArenaPlayer.HeavyArc): a flick of the view while charging changes it.
             if (!Player.Loadout.IsRanged)
                 dots = Player.HeavyArc switch { HeavyArc.Left => "◀ " + dots, HeavyArc.Right => dots + " ▶", HeavyArc.Overhead => "▼ " + dots + " ▼", _ => dots };
@@ -223,22 +232,22 @@ public sealed partial class ArenaBootstrap
         else if (ActiveOuting != null && Cave != null)
         {
             var ch = CurrentCaveChamber();
-            string place = ch == null ? "Pasaje" : ch.Secret ? "Cámara secreta" : ch.PlanRoom >= 0 ? DisplayText.Of(ch.Kind) : "Caverna";
+            string place = ch == null ? Loc.T("Pasaje", "Passage") : ch.Secret ? Loc.T("Cámara secreta", "Secret chamber") : ch.PlanRoom >= 0 ? DisplayText.Of(ch.Kind) : Loc.T("Caverna", "Cavern");
             string weaponsText = OutingHaul.Weapons.Count > 0
-                ? $" · {OutingHaul.Weapons.Count} {(OutingHaul.Weapons.Count == 1 ? "arma" : "armas")}"
+                ? $" · {OutingHaul.Weapons.Count} {(OutingHaul.Weapons.Count == 1 ? Loc.T("arma", "weapon") : Loc.T("armas", "weapons"))}"
                 : "";
-            topRightBottom = DrawTopRightLine($"{ActiveOuting.Mission.Name} · {place} · quedan {alive} · Botín: {Currency.Format(OutingHaul.Copper)} · {OutingHaul.TotalResourceUnits} recursos{weaponsText}", w, s);
+            topRightBottom = DrawTopRightLine($"{ActiveOuting.Mission.Name} · {place} · {Loc.T("quedan", "left")} {alive} · {Loc.T("Botín", "Loot")}: {Currency.Format(OutingHaul.Copper)} · {OutingHaul.TotalResourceUnits} {Loc.T("recursos", "resources")}{weaponsText}", w, s);
 
             var near = outingState == OutingState.RoomActive ? NearestCaveProp() : null;
             if (near != null)
             {
                 string prompt = near.Room.Kind switch
                 {
-                    DungeonRoomKind.Safe => "Pulsa E para descansar",
-                    DungeonRoomKind.Chest => "Pulsa E para abrir el cofre",
+                    DungeonRoomKind.Safe => Loc.T("Pulsa E para descansar", "Press E to rest"),
+                    DungeonRoomKind.Chest => Loc.T("Pulsa E para abrir el cofre", "Press E to open the chest"),
                     DungeonRoomKind.Core => coreHoldTime > 0
-                        ? $"Mantén E para tomar el núcleo ({coreHoldTime:0.0}/{OutingTuning.CoreTakeSeconds:0} s)"
-                        : "Mantén E para tomar el núcleo",
+                        ? Loc.T($"Mantén E para tomar el núcleo ({coreHoldTime:0.0}/{OutingTuning.CoreTakeSeconds:0} s)", $"Hold E to take the core ({coreHoldTime:0.0}/{OutingTuning.CoreTakeSeconds:0} s)")
+                        : Loc.T("Mantén E para tomar el núcleo", "Hold E to take the core"),
                     _ => null,
                 };
                 if (prompt != null) DrawInteractPrompt(w, h, s, prompt);
@@ -246,40 +255,40 @@ public sealed partial class ArenaBootstrap
             else if (outingState == OutingState.RoomActive && NearestClosedSecretDoor() >= 0)
             {
                 string prompt = secretHoldTime > 0
-                    ? $"Mantén E para abrir el pasaje ({secretHoldTime:0.0}/{CaveTuningGame.SecretOpenSeconds:0.0} s)"
-                    : "Mantén E para examinar la roca";
+                    ? Loc.T($"Mantén E para abrir el pasaje ({secretHoldTime:0.0}/{CaveTuningGame.SecretOpenSeconds:0.0} s)", $"Hold E to open the passage ({secretHoldTime:0.0}/{CaveTuningGame.SecretOpenSeconds:0.0} s)")
+                    : Loc.T("Mantén E para examinar la roca", "Hold E to examine the rock");
                 DrawInteractPrompt(w, h, s, prompt);
             }
             else if (outingState == OutingState.RoomActive && NearestDroppedTorch() >= 0)
             {
-                DrawInteractPrompt(w, h, s, "Pulsa E para recoger la antorcha");
+                DrawInteractPrompt(w, h, s, Loc.T("Pulsa E para recoger la antorcha", "Press E to pick up the torch"));
             }
             else if (outingState == OutingState.RoomActive && !IsMining && NearestMineableVeinCell() is CaveVeinCellEntry veinCell)
             {
                 string prompt = ActiveOuting.HasPickaxe
-                    ? $"Mantén E para minar ({VeinOreDisplayName(veinCell.Vein.Ore)})"
-                    : "Necesitas un pico";
+                    ? Loc.T($"Mantén E para minar ({VeinOreDisplayName(veinCell.Vein.Ore)})", $"Hold E to mine ({VeinOreDisplayName(veinCell.Vein.Ore)})")
+                    : Loc.T("Necesitas un pico", "You need a pickaxe");
                 DrawInteractPrompt(w, h, s, prompt);
             }
         }
         else if (ActiveOuting != null && CurrentRoom != null)
         {
             string roomKind = DisplayText.Of(CurrentRoom.Kind);
-            string leftText = CurrentRoom.Kind is DungeonRoomKind.Combat or DungeonRoomKind.Boss ? $" · quedan {alive}" : "";
+            string leftText = CurrentRoom.Kind is DungeonRoomKind.Combat or DungeonRoomKind.Boss ? $" · {Loc.T("quedan", "left")} {alive}" : "";
             string weaponsText = OutingHaul.Weapons.Count > 0
-                ? $" · {OutingHaul.Weapons.Count} {(OutingHaul.Weapons.Count == 1 ? "arma" : "armas")}"
+                ? $" · {OutingHaul.Weapons.Count} {(OutingHaul.Weapons.Count == 1 ? Loc.T("arma", "weapon") : Loc.T("armas", "weapons"))}"
                 : "";
-            topRightBottom = DrawTopRightLine($"{ActiveOuting.Mission.Name} · Sala {OutingRoomIndex + 1} de {OutingRoomCount} ({roomKind}){leftText} · Botín: {Currency.Format(OutingHaul.Copper)} · {OutingHaul.TotalResourceUnits} recursos{weaponsText}", w, s);
+            topRightBottom = DrawTopRightLine($"{ActiveOuting.Mission.Name} · {Loc.T("Sala", "Room")} {OutingRoomIndex + 1} {Loc.T("de", "of")} {OutingRoomCount} ({roomKind}){leftText} · {Loc.T("Botín", "Loot")}: {Currency.Format(OutingHaul.Copper)} · {OutingHaul.TotalResourceUnits} {Loc.T("recursos", "resources")}{weaponsText}", w, s);
 
             if (outingState == OutingState.RoomActive && !propUsed && PlayerNearProp())
             {
                 string prompt = CurrentRoom.Kind switch
                 {
-                    DungeonRoomKind.Safe => "Pulsa E para descansar",
-                    DungeonRoomKind.Chest => "Pulsa E para abrir el cofre",
+                    DungeonRoomKind.Safe => Loc.T("Pulsa E para descansar", "Press E to rest"),
+                    DungeonRoomKind.Chest => Loc.T("Pulsa E para abrir el cofre", "Press E to open the chest"),
                     DungeonRoomKind.Core => coreHoldTime > 0
-                        ? $"Mantén E para tomar el núcleo ({coreHoldTime:0.0}/{OutingTuning.CoreTakeSeconds:0} s)"
-                        : "Mantén E para tomar el núcleo",
+                        ? Loc.T($"Mantén E para tomar el núcleo ({coreHoldTime:0.0}/{OutingTuning.CoreTakeSeconds:0} s)", $"Hold E to take the core ({coreHoldTime:0.0}/{OutingTuning.CoreTakeSeconds:0} s)")
+                        : Loc.T("Mantén E para tomar el núcleo", "Hold E to take the core"),
                     _ => null,
                 };
                 if (prompt != null) DrawInteractPrompt(w, h, s, prompt);
@@ -287,8 +296,8 @@ public sealed partial class ArenaBootstrap
         }
         else
         {
-            string waveLine = $"{WaveNames[(int)Wave]}" + (Wave == WaveKind.Mixed ? $" (semilla {WaveSeed})" : "")
-                + $" · quedan {alive} · exp de la oleada +{WaveXp} · total {TotalXp} · caídas {Deaths}";
+            string waveLine = $"{DisplayText.WaveName((int)Wave, WaveNames[(int)Wave])}" + (Wave == WaveKind.Mixed ? $" ({Loc.T("semilla", "seed")} {WaveSeed})" : "")
+                + $" · {Loc.T("quedan", "left")} {alive} · {Loc.T("exp de la oleada", "wave xp")} +{WaveXp} · {Loc.T("total", "total")} {TotalXp} · {Loc.T("caídas", "downs")} {Deaths}";
             topRightBottom = DrawTopRightLine(waveLine, w, s);
         }
 
@@ -345,7 +354,7 @@ public sealed partial class ArenaBootstrap
 
     float DrawTopRightLine(string text, float w, float s, float? topY = null)
     {
-        var content = new GUIContent(text);
+        var content = new GUIContent(CoinIcons.TextForMeasure(text, UiTheme.WindowSmall.richText));
         Vector2 textSize = UiTheme.WindowSmall.CalcSize(content);
         float padH = Mathf.Round(10f * s), padV = Mathf.Round(4f * s);
         float boxW = Mathf.Min(w * 0.62f, Mathf.Ceil(textSize.x) + padH * 2f);
@@ -354,7 +363,7 @@ public sealed partial class ArenaBootstrap
         float margin = Mathf.Round(10f * s);
         var r = new Rect(w - boxW - margin, topY ?? margin, boxW, boxH);
         DrawThemedFrame(r, UiTheme.WindowBgColor, UiTheme.BorderColor, 1);
-        GUI.Label(new Rect(r.x + padH, r.y + padV, r.width - padH * 2f, r.height - padV * 2f), content, UiTheme.WindowSmall);
+        CoinIcons.Label(new Rect(r.x + padH, r.y + padV, r.width - padH * 2f, r.height - padV * 2f), text, UiTheme.WindowSmall);
         return r.yMax;
     }
 
@@ -384,17 +393,19 @@ public sealed partial class ArenaBootstrap
         {
             float secs = PlayerTorchRemainingSeconds;
             string torchStatus = HasActiveTorchInHand
-                ? $"Antorcha {Mathf.FloorToInt(secs / 60f)}:{Mathf.FloorToInt(secs % 60f):00} · T: {(PlayerTorchLit ? "apagar" : "encender")} · G: lanzar"
-                : "T: antorcha";
+                ? Loc.T(
+                    $"Antorcha {Mathf.FloorToInt(secs / 60f)}:{Mathf.FloorToInt(secs % 60f):00} · T: {(PlayerTorchLit ? "apagar" : "encender")} · G: lanzar",
+                    $"Torch {Mathf.FloorToInt(secs / 60f)}:{Mathf.FloorToInt(secs % 60f):00} · T: {(PlayerTorchLit ? "extinguish" : "light")} · G: throw")
+                : Loc.T("T: antorcha", "T: torch");
             var caveContent = new GUIContent(InCrypt
                 ? (InStandaloneCrypt
-                    ? $"{torchStatus} · E: subir / secreto · Ctrl: sigilo · L: otra cripta · H: controles · Esc: pausa"
-                    : $"{torchStatus} · E: subir / secreto · Ctrl: sigilo · H: controles · Esc: pausa")
+                    ? Loc.T($"{torchStatus} · E: subir / secreto · Ctrl: sigilo · L: otra cripta · H: controles · Esc: pausa", $"{torchStatus} · E: stairs / secret · Ctrl: stealth · L: another crypt · H: controls · Esc: pause")
+                    : Loc.T($"{torchStatus} · E: subir / secreto · Ctrl: sigilo · H: controles · Esc: pausa", $"{torchStatus} · E: stairs / secret · Ctrl: stealth · H: controls · Esc: pause"))
                 : InForestOuting
                     ? (ForestIsNight
-                        ? $"{torchStatus} · E: recoger / cripta / volver · Ctrl: sigilo · J: bosque · M: pradera · H: controles · Esc: pausa"
-                        : "E: recoger / cripta / volver · Ctrl: sigilo · J: bosque · M: pradera · H: controles · Esc: pausa")
-                    : $"{torchStatus} · E: interactuar · Ctrl: sigilo · H: controles · Esc: pausa");
+                        ? Loc.T($"{torchStatus} · E: recoger / cripta / volver · Ctrl: sigilo · J: bosque · M: pradera · H: controles · Esc: pausa", $"{torchStatus} · E: gather / crypt / return · Ctrl: stealth · J: forest · M: meadow · H: controls · Esc: pause")
+                        : Loc.T("E: recoger / cripta / volver · Ctrl: sigilo · J: bosque · M: pradera · H: controles · Esc: pausa", "E: gather / crypt / return · Ctrl: stealth · J: forest · M: meadow · H: controls · Esc: pause"))
+                    : Loc.T($"{torchStatus} · E: interactuar · Ctrl: sigilo · H: controles · Esc: pausa", $"{torchStatus} · E: interact · Ctrl: stealth · H: controls · Esc: pause"));
             Vector2 cSize = UiTheme.WindowSmall.CalcSize(caveContent);
             float padH = Mathf.Round(8f * s), padV = Mathf.Round(3f * s);
             float cw = Mathf.Ceil(cSize.x) + padH * 2f, ch = Mathf.Ceil(cSize.y) + padV * 2f;
@@ -410,27 +421,36 @@ public sealed partial class ArenaBootstrap
         {
             float panelW = Mathf.Min(Mathf.Round(310f * s), w - margin * 2f);
             float innerW = panelW - UiTheme.Window.padding.horizontal;
-            string body1 = "Clic izq.: golpe (clics seguidos: cadena de 3)\nMantener clic izq.: cargar pesado, soltar: golpear\n(cargando, un giro rápido del ratón a un lado o arriba:\nel pesado sale desde ese lado)\n(ballesta de repetición: mantener = ráfaga hasta vaciar el cargador)\nArco: clic der. mantenido tensa; tensado, clic izq.\ndispara (mantener: tiro cargado); una flecha por tensada\nBallesta: clic izq. dispara; se carga sola después, caminando lento\nN: cambiar de flechas o virotes\nClic der. mantenido: guardia (al alzarla: parry a pesados;\nno con arco ni ballesta)\nCon guardia y escudo, clic izq.: golpe de escudo\nEspacio + dirección: paso rápido (solo Espacio: atrás)\nShift mantenido: correr (gasta un poco de resistencia)\nCtrl izq. mantenido: sigilo\nX: descansar (W: levantarse, doble W: rápido)\nU: enfundar o desenfundar (enfundada, un clic la saca)\nF: arrastrar a un compañero caído (junto a una fogata despierta)\nWASD y ratón: moverse y mirar";
-            string panelC = PracticeArena ? "\nC: personaje (nivel y estadísticas)" : "";
-            string body2 = (SkillsAvailable ? $"1-5: habilidades de {DisplayText.Of(preset ?? AdventurerClass.Warrior)}\n" : "") + (PracticeArena ? "Alt + 1-8: armas (repetir: otra versión)\n1 espada y escudo · 2 dos armas · 3 a dos manos · 4 arco\n5 bastón · 6 ballesta de repetición · 7 varita y orbe\n8 grimorio y orbe\n" : "")
+            string body1 = Loc.T(
+                "Clic izq.: golpe (clics seguidos: cadena de 3)\nMantener clic izq.: cargar pesado, soltar: golpear\n(cargando, un giro rápido del ratón a un lado o arriba:\nel pesado sale desde ese lado)\n(ballesta de repetición: mantener = ráfaga hasta vaciar el cargador)\nArco: clic der. mantenido tensa; tensado, clic izq.\ndispara (mantener: tiro cargado); una flecha por tensada\nBallesta: clic izq. dispara; se carga sola después, caminando lento\nN: cambiar de flechas o virotes\nClic der. mantenido: guardia (al alzarla: parry a pesados;\nno con arco ni ballesta)\nCon guardia y escudo, clic izq.: golpe de escudo\nEspacio + dirección: paso rápido (solo Espacio: atrás)\nShift mantenido: correr (gasta un poco de resistencia)\nCtrl izq. mantenido: sigilo\nX: descansar (W: levantarse, doble W: rápido)\nU: enfundar o desenfundar (enfundada, un clic la saca)\nF: arrastrar a un compañero caído (junto a una fogata despierta)\nWASD y ratón: moverse y mirar",
+                "Left click: attack (tap chain: 3-hit combo)\nHold left click: charge heavy, release: strike\n(while charging, flick mouse sideways or up:\nheavy swings from that angle)\n(repeating crossbow: hold = burst until magazine empties)\nBow: hold right click to draw; left click fires\n(hold: power shot); one arrow per draw\nCrossbow: left click fires; reloads automatically while walking slowly\nN: switch arrows or bolts\nHold right click: guard (raising into a heavy parries;\nnot available with bow or crossbow)\nWhile guarding with a shield, left click: shield bash\nSpace + direction: quickstep (Space alone: backstep)\nHold Shift: sprint (spends stamina)\nHold Left Ctrl: stealth\nX: rest (W: stand up, double-tap W: fast rise)\nU: sheathe or draw weapon (when sheathed, clicking draws)\nF: drag a downed companion (wakes beside a campfire)\nWASD and mouse: move and look");
+            string panelC = PracticeArena ? Loc.T("\nC: personaje (nivel y estadísticas)", "\nC: character (level and stats)") : "";
+            string body2 = (SkillsAvailable ? Loc.T($"1-5: habilidades de {DisplayText.Of(preset ?? AdventurerClass.Warrior)}\n", $"1-5: {DisplayText.Of(preset ?? AdventurerClass.Warrior)} skills\n") : "")
+                + (PracticeArena ? Loc.T("Alt + 1-8: armas (repetir: otra versión)\n1 espada y escudo · 2 dos armas · 3 a dos manos · 4 arco\n5 bastón · 6 ballesta de repetición · 7 varita y orbe\n8 grimorio y orbe\n", "Alt + 1-8: weapons (repeat: variant)\n1 sword & shield · 2 dual wield · 3 two-handed · 4 bow\n5 staff · 6 repeating crossbow · 7 wand & orb\n8 grimoire & orb\n") : "")
                 + (InCrypt
-                    ? "E: subir por la escalera / abrir pasaje secreto\nT: antorcha" + (InStandaloneCrypt ? " · L: otra cripta (siguiente rareza)" : "") + "\nH: controles · Tab: inventario · O: números" + panelC + "\nEsc: pausa (volver al gremio)"
+                    ? Loc.T("E: subir por la escalera / abrir pasaje secreto\nT: antorcha", "E: climb stairs / open secret passage\nT: torch")
+                      + (InStandaloneCrypt ? Loc.T(" · L: otra cripta (siguiente rareza)", " · L: another crypt (next rarity)") : "")
+                      + Loc.T("\nH: controles · Tab: inventario · O: números", "\nH: controls · Tab: inventory · O: numbers") + panelC + Loc.T("\nEsc: pausa (volver al gremio)", "\nEsc: pause (return to guild)")
                     : InForestOuting
-                        ? "E: juntar / recoger · bajar en el mausoleo · volver al gremio\nJ: encargo de bosque · M: encargo de pradera (prueba)" + (ForestIsNight ? " · T: antorcha" : "") + "\nH: controles · Tab: inventario · O: números" + panelC + "\nEsc: pausa (volver al gremio)"
+                        ? Loc.T("E: juntar / recoger · bajar en el mausoleo · volver al gremio\nJ: encargo de bosque · M: encargo de pradera (prueba)", "E: gather / pick up · descend at mausoleum · return to guild\nJ: forest errand · M: meadow errand (test)")
+                          + (ForestIsNight ? Loc.T(" · T: antorcha", " · T: torch") : "")
+                          + Loc.T("\nH: controles · Tab: inventario · O: números", "\nH: controls · Tab: inventory · O: numbers") + panelC + Loc.T("\nEsc: pausa (volver al gremio)", "\nEsc: pause (return to guild)")
                         : ActiveOuting != null
-                            ? "E: hoguera / cofre / núcleo / pasaje / minar veta\nT: antorcha · H: controles\nTab: inventario · O: números" + panelC + "\nEsc: pausa (abandonar salida: vuelve al tablón)"
-                            : "F1 un slime · F2 tres slimes · F3 goblins\nF4 lobos · F5 mixta · G mixta nueva · F6 jefe · F7 chamán\nR: reiniciar oleada · O: números · H: controles\nTab: inventario (con tu personaje)\nV: duelo de aventureros (repetir: otro)\nB: Duelo con habilidades (repetir: otro)\nP: aliados · J: encargo de bosque · M: pradera (prueba) · L: cripta (prueba)\nC: personaje (nivel y estadísticas)\nEsc: soltar el ratón · K: volver al gremio");
+                            ? Loc.T("E: hoguera / cofre / núcleo / pasaje / minar veta\nT: antorcha · H: controles\nTab: inventario · O: números", "E: campfire / chest / core / passage / mine vein\nT: torch · H: controls\nTab: inventory · O: numbers") + panelC + Loc.T("\nEsc: pausa (abandonar salida: vuelve al tablón)", "\nEsc: pause (abandon outing: back to board)")
+                            : Loc.T("F1 un slime · F2 tres slimes · F3 goblins\nF4 lobos · F5 mixta · G mixta nueva · F6 jefe · F7 chamán\nR: reiniciar oleada · O: números · H: controles\nTab: inventario (con tu personaje)\nV: duelo de aventureros (repetir: otro)\nB: Duelo con habilidades (repetir: otro)\nP: aliados · J: encargo de bosque · M: pradera (prueba) · L: cripta (prueba)\nC: personaje (nivel y estadísticas)\nEsc: soltar el ratón · K: volver al gremio", "F1 one slime · F2 three slimes · F3 goblins\nF4 wolves · F5 mixed · G new mixed · F6 boss · F7 shaman\nR: reset wave · O: numbers · H: controls\nTab: inventory (with your character)\nV: adventurer duel (repeat: another)\nB: Skill duel (repeat: another)\nP: allies · J: forest errand · M: meadow (test) · L: crypt (test)\nC: character (level and stats)\nEsc: release mouse · K: return to guild"));
 
-            float titleH = UiTheme.WindowTitle.CalcHeight(new GUIContent("[ Controles ]"), innerW);
-            float subH = UiTheme.WindowSmall.CalcHeight(new GUIContent("ARENA DE COMBATE (prototipo)"), innerW);
+            string ctrlTitle = Loc.T("[ Controles ]", "[ Controls ]");
+            string ctrlSub = Loc.T("ARENA DE COMBATE (prototipo)", "COMBAT ARENA (prototype)");
+            float titleH = UiTheme.WindowTitle.CalcHeight(new GUIContent(ctrlTitle), innerW);
+            float subH = UiTheme.WindowSmall.CalcHeight(new GUIContent(ctrlSub), innerW);
             float b1H = UiTheme.WindowSmall.CalcHeight(new GUIContent(body1), innerW);
             float b2H = UiTheme.WindowSmall.CalcHeight(new GUIContent(body2), innerW);
             float panelH = Mathf.Min(h - topY - Mathf.Round(36f * s), titleH + subH + b1H + b2H + UiTheme.Window.padding.vertical + Mathf.Round(20f * s));
 
             var panelRect = new Rect(w - panelW - margin, topY, panelW, panelH);
             GUILayout.BeginArea(panelRect, UiTheme.Window);
-            GUILayout.Label("[ Controles ]", UiTheme.WindowTitle);
-            GUILayout.Label("ARENA DE COMBATE (prototipo)", UiTheme.WindowSmall);
+            GUILayout.Label(ctrlTitle, UiTheme.WindowTitle);
+            GUILayout.Label(ctrlSub, UiTheme.WindowSmall);
             GUILayout.Label(body1, UiTheme.WindowSmall);
             GUILayout.Label(body2, UiTheme.WindowSmall);
             GUILayout.EndArea();
@@ -439,7 +459,7 @@ public sealed partial class ArenaBootstrap
 
         // Small "H: controles" key hint at bottom right.
         var keyContent = new GUIContent("H");
-        var lblContent = new GUIContent("controles");
+        var lblContent = new GUIContent(Loc.T("controles", "controls"));
         Vector2 kSize = UiTheme.KeyCap.CalcSize(keyContent);
         Vector2 lSize = UiTheme.WindowSmall.CalcSize(lblContent);
         float keyW = Mathf.Max(Mathf.Round(20f * s), Mathf.Ceil(kSize.x) + 2f);
@@ -525,14 +545,14 @@ public sealed partial class ArenaBootstrap
         var nvRect = new Rect(marginX - Mathf.Round(2f * s), medalRect.yMax - Mathf.Round(2f * s), medalSize + Mathf.Round(4f * s), nvH);
         DrawThemedFrame(nvRect, UiTheme.WindowBgColor, UiTheme.AccentColor, 1);
         GUI.color = UiTheme.TextColor;
-        GUI.Label(nvRect, $"nv {Player.Stats.Level}", pillTextStyle);
+        GUI.Label(nvRect, $"{Loc.T("nv", "lv")} {Player.Stats.Level}", pillTextStyle);
         GUI.color = Color.white;
 
         float barsX = medalRect.xMax + Mathf.Round(10f * s);
 
         // Slanted name plate: "<adventurer or Jefe del gremio> · <class>"
         var plateRect = new Rect(barsX, frameTop, barW, plateH);
-        DrawSlantedPlate(plateRect, $"{BossPlateName ?? "Jefe del gremio"} · {className}");
+        DrawSlantedPlate(plateRect, $"{BossPlateName ?? Loc.T("Jefe del gremio", "Guildmaster")} · {className}");
 
         // Health bar (red/yellow/green by shown fraction, ticks, label "<cur>/<max>")
         var hpRect = new Rect(barsX, plateRect.yMax + rowGap, barW, hpH);
@@ -563,7 +583,7 @@ public sealed partial class ArenaBootstrap
             {
                 GUI.color = UiTheme.TextColor;
                 GUI.Label(new Rect(manaRect.xMax + Mathf.Round(8f * s), manaRect.y - Mathf.Round(3f * s), Mathf.Round(240f * s), Mathf.Round(18f * s)),
-                    $"Orbe +{l.SpellBoost:0.#} · maná ×{l.RecoveryFactor:0.##}", UiTheme.WindowSmall);
+                    Loc.T($"Orbe +{l.SpellBoost:0.#} · maná ×{l.RecoveryFactor:0.##}", $"Orb +{l.SpellBoost:0.#} · mana ×{l.RecoveryFactor:0.##}"), UiTheme.WindowSmall);
                 GUI.color = Color.white;
             }
             afterBarsY = manaRect.yMax;
@@ -579,7 +599,7 @@ public sealed partial class ArenaBootstrap
         if (Player.Magazine is Magazine mag)
         {
             var magRect = new Rect(barsX, afterBarsY + rowGap, barW, resH);
-            string bolts = mag.Reloading ? $"Recargando {mag.ReloadLeft:0.0}s" : mag.Size > 1 ? $"{mag.Loaded}/{mag.Size}" : mag.Loaded > 0 ? "Cargada" : "Sin virote";
+            string bolts = mag.Reloading ? Loc.T($"Recargando {mag.ReloadLeft:0.0}s", $"Reloading {mag.ReloadLeft:0.0}s") : mag.Size > 1 ? $"{mag.Loaded}/{mag.Size}" : mag.Loaded > 0 ? Loc.T("Cargada", "Loaded") : Loc.T("Sin virote", "No bolt");
             float magFrac = mag.Reloading ? 1f - mag.ReloadLeft / mag.ReloadTime : mag.Loaded / (float)mag.Size;
             DrawFancyBar(magRect, "player.mag", magFrac, MagazineBarColor, bolts, ticks: false, isHealth: false);
             afterBarsY = magRect.yMax;
@@ -589,7 +609,7 @@ public sealed partial class ArenaBootstrap
         if (Player.Quiver is Quiver quiver)
         {
             string count = quiver.Endless ? "∞" : quiver.Count.ToString();
-            string loaded = quiver.Empty ? (quiver.Kind == AmmoKind.Arrow ? "Sin flechas" : "Sin virotes") : QuickBarHud.Name(QuickStory, quiver.Current);
+            string loaded = quiver.Empty ? (quiver.Kind == AmmoKind.Arrow ? Loc.T("Sin flechas", "No arrows") : Loc.T("Sin virotes", "No bolts")) : QuickBarHud.Name(QuickStory, quiver.Current);
             float pad = Mathf.Round(6f * s);
             float qx = barsX + barW + Mathf.Round(10f * s);
             float qw = Mathf.Ceil(Mathf.Max(UiTheme.WindowTitle.CalcSize(new GUIContent(count)).x, UiTheme.WindowSmall.CalcSize(new GUIContent(loaded)).x)) + 2 * pad;
@@ -623,17 +643,17 @@ public sealed partial class ArenaBootstrap
             tagX += DrawStatusTag(new Vector2(tagX, tagY), label, BuffBorderColor, s) + tagGap;
         }
         if (Player.Hidden)
-            tagX += DrawStatusTag(new Vector2(tagX, tagY), $"Oculto {Player.StealthLeft:0.0}s", BuffBorderColor, s) + tagGap;
+            tagX += DrawStatusTag(new Vector2(tagX, tagY), Loc.T($"Oculto {Player.StealthLeft:0.0}s", $"Hidden {Player.StealthLeft:0.0}s"), BuffBorderColor, s) + tagGap;
         if (Player.Sneaking)
-            tagX += DrawStatusTag(new Vector2(tagX, tagY), "Sigilo", BuffBorderColor, s) + tagGap;
+            tagX += DrawStatusTag(new Vector2(tagX, tagY), Loc.T("Sigilo", "Stealth"), BuffBorderColor, s) + tagGap;
         if (Player.Resting)
-            tagX += DrawStatusTag(new Vector2(tagX, tagY), "Descansando", HealthGreen, s) + tagGap;
+            tagX += DrawStatusTag(new Vector2(tagX, tagY), Loc.T("Descansando", "Resting"), HealthGreen, s) + tagGap;
         if (Player.InAlert)
-            tagX += DrawStatusTag(new Vector2(tagX, tagY), "En alerta", UiTheme.WarningColor, s) + tagGap;
+            tagX += DrawStatusTag(new Vector2(tagX, tagY), Loc.T("En alerta", "In combat"), UiTheme.WarningColor, s) + tagGap;
         if (Player.Sprinting)
-            tagX += DrawStatusTag(new Vector2(tagX, tagY), "(corriendo)", UiTheme.BorderColor, s) + tagGap;
+            tagX += DrawStatusTag(new Vector2(tagX, tagY), Loc.T("(corriendo)", "(sprinting)"), UiTheme.BorderColor, s) + tagGap;
         if (Player.GodMode)
-            DrawStatusTag(new Vector2(tagX, tagY), "(invulnerable)", UiTheme.WarningColor, s);
+            DrawStatusTag(new Vector2(tagX, tagY), Loc.T("(invulnerable)", "(god mode)"), UiTheme.WarningColor, s);
     }
 
     static bool HasSkillResource(SkillBar bar, SkillResource resource)
@@ -954,11 +974,11 @@ public sealed partial class ArenaBootstrap
         }
         if (!nearest) return null;
         var m = nearest.Mind;
-        string read = m.LastRead == Habit.Feint && !m.LastCorrect ? "mordió la finta"
-            : $"lee: {DisplayText.Of(m.LastRead)}" + (m.LastRead != Habit.None && !m.LastCorrect ? " (falla)" : "");
+        string read = m.LastRead == Habit.Feint && !m.LastCorrect ? Loc.T("mordió la finta", "took the bait")
+            : $"{Loc.T("lee:", "reads:")} {DisplayText.Of(m.LastRead)}" + (m.LastRead != Habit.None && !m.LastCorrect ? Loc.T(" (falla)", " (miss)") : "");
         return $"{nearest.Name} · {read}"
-            + (m.LastResponse != EnemyResponse.None ? $" → {DisplayText.Of(m.LastResponse)}" : "") + $" · pericia {m.Pericia}"
-            + $" · resistencia {nearest.Vigor.Current:0}/{nearest.Vigor.Max:0}" + (m.Mood == VigorMood.Spent ? " agotado" : m.Mood == VigorMood.Rest ? " recupera" : "")
+            + (m.LastResponse != EnemyResponse.None ? $" → {DisplayText.Of(m.LastResponse)}" : "") + $" · {Loc.T("pericia", "skill")} {m.Pericia}"
+            + $" · {Loc.T("resistencia", "stamina")} {nearest.Vigor.Current:0}/{nearest.Vigor.Max:0}" + (m.Mood == VigorMood.Spent ? Loc.T(" agotado", " spent") : m.Mood == VigorMood.Rest ? Loc.T(" recupera", " recovering") : "")
             + $" · {nearest.Spec.Weight:0} kg";
     }
 
@@ -972,13 +992,13 @@ public sealed partial class ArenaBootstrap
 
     static string StateTag(ArenaEnemy e) => e.State switch
     {
-        EnemyState.Block => "GUARDIA",
-        EnemyState.ParryStance => "¡PARRY!",
-        EnemyState.Stagger => "ATURDIDO",
-        EnemyState.Flee => "HUYE",
-        EnemyState.Dodge => "ESQUIVA",
-        EnemyState.Airborne => "DESPEDIDO",
-        EnemyState.Down => "DERRIBADO",
+        EnemyState.Block => Loc.T("GUARDIA", "GUARD"),
+        EnemyState.ParryStance => Loc.T("¡PARRY!", "PARRY!"),
+        EnemyState.Stagger => Loc.T("ATURDIDO", "STAGGERED"),
+        EnemyState.Flee => Loc.T("HUYE", "FLEEING"),
+        EnemyState.Dodge => Loc.T("ESQUIVA", "DODGE"),
+        EnemyState.Airborne => Loc.T("DESPEDIDO", "LAUNCHED"),
+        EnemyState.Down => Loc.T("DERRIBADO", "DOWNED"),
         _ => null,
     };
 
@@ -994,7 +1014,7 @@ public sealed partial class ArenaBootstrap
         foreach (var e in Party)
         {
             if (!e) continue;
-            string label = e.Name + (!e.Alive ? " (caído)" : "");
+            string label = e.Name + (!e.Alive ? Loc.T(" (caído)", " (downed)") : "");
             GUI.color = UiTheme.TextColor;
             GUI.Label(new Rect(x, y, nameW, rowH), label, UiTheme.WindowSmall);
             GUI.color = Color.white;
@@ -1112,7 +1132,7 @@ public sealed partial class ArenaBootstrap
         float labelY = h * 0.5f + Mathf.Round(CastBarOffsetY * s);
         float barY = labelY + labelH + Mathf.Round(CastLabelGap * s);
 
-        string title = $"Casteando… {DisplayText.Skill(cast.Recipe)}";
+        string title = Loc.T($"Casteando… {DisplayText.Skill(cast.Recipe)}", $"Casting… {DisplayText.Skill(cast.Recipe)}");
         var labelRect = new Rect(w * 0.5f - labelW * 0.5f, labelY, labelW, labelH);
         Color prev = GUI.color;
         GUI.color = new Color(0f, 0f, 0f, 0.85f);
@@ -1144,7 +1164,7 @@ public sealed partial class ArenaBootstrap
         float labelY = h * 0.5f + Mathf.Round(CastBarOffsetY * s);
         float barY = labelY + labelH + Mathf.Round(CastLabelGap * s);
 
-        string title = $"Minando… {VeinOreDisplayName(MiningOre ?? CaveOre.None)}";
+        string title = Loc.T($"Minando… {VeinOreDisplayName(MiningOre ?? CaveOre.None)}", $"Mining… {VeinOreDisplayName(MiningOre ?? CaveOre.None)}");
         var labelRect = new Rect(w * 0.5f - labelW * 0.5f, labelY, labelW, labelH);
         Color prev = GUI.color;
         GUI.color = new Color(0f, 0f, 0f, 0.85f);
@@ -1180,7 +1200,7 @@ public sealed partial class ArenaBootstrap
         float s = UiTheme.Scale;
         bool alert = awareness == Awareness.Alert;
         var tex = alert ? eyeOpenTex : eyeHalfTex;
-        string text = alert ? "Te vieron" : "Sospechan";
+        string text = alert ? Loc.T("Te vieron", "Spotted") : Loc.T("Sospechan", "Suspicious");
         GUI.color = alert ? new Color(1f, 0.35f, 0.3f) : new Color(1f, 0.85f, 0.35f);
         float cy = h / 2 - Mathf.Round(64f * s);
         float ew = Mathf.Round(32f * s), eh = Mathf.Round(18f * s);

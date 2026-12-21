@@ -7,7 +7,7 @@ using UnityEngine.InputSystem;
 // Boss stood: only the body goes to the seat, and the camera follows its eyes.
 public partial class GuildBootstrap
 {
-    const string SeatTitle = "Asiento";
+    static string SeatLabel => Loc.T("Asiento", "Seat");
     const float SeatTurnSpeed = 240f; // degrees/s the look is brought within reach of the seat's facing
 
     enum SeatPhase { None, Going, SittingDown, Settling, Seated, Leaving, StandingUp, Returning, Releasing }
@@ -65,7 +65,7 @@ public partial class GuildBootstrap
         if (seatPhase == SeatPhase.None)
         {
             if (!keyboard.eKey.wasPressedThisFrame || LookedAtNpc() != null) return false;
-            if (!ActionTarget(out string title, seatProbeRows) || title != SeatTitle) return false; // anything else here takes E first
+            if (!ActionTarget(out string title, seatProbeRows) || title != SeatLabel) return false; // anything else here takes E first
             var target = LookedAtSeat();
             if (!target) return false;
             BeginSeat(target);
@@ -188,6 +188,8 @@ public partial class GuildBootstrap
         seat = null;
         seatPhase = SeatPhase.None;
         PlaceSeatedBody();
+        if (openBuild && BossRole && !building && !Paused && !showPause && !showMainMenu && TutorialOverlaysClear)
+            SetBuildMode(true);
     }
 
     // Walks the body toward `to` facing where it goes (its legs follow: FirstPersonBody places it before the figure's Tick).
@@ -228,15 +230,15 @@ public partial class GuildBootstrap
     {
         if (SeatBodyPlaced)
         {
-            title = "Sentado";
-            if (AtBossChair) rows.Add(("E", "Oficina del Jefe"));
-            if (BossRole && !building) rows.Add(("B", "Construir"));
-            rows.Add(("W", "Levantarse"));
+            title = Loc.T("Sentado", "Seated");
+            if (AtBossChair) rows.Add(("E", Loc.T("Oficina del Jefe", "Guildmaster's Office")));
+            if (BossRole && !building) rows.Add(("B", Loc.T("Construir", "Build")));
+            rows.Add(("W", Loc.T("Levantarse", "Stand up")));
             return true;
         }
         if (!LookedAtSeat()) return false;
-        title = SeatTitle;
-        rows.Add(("E", "Sentarse"));
+        title = SeatLabel;
+        rows.Add(("E", Loc.T("Sentarse", "Sit")));
         return true;
     }
 }

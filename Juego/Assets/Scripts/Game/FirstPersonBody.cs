@@ -83,11 +83,16 @@ public sealed class FirstPersonBody : MonoBehaviour
         if (on == active) return;
         active = on;
         if (!human) return;
-        if (on) HideHead();
+        if (on)
+        {
+            HideHead();
+            ApplyGripSlant(HandshakeSlant);
+        }
         else
         {
             ShowHead();
             RestoreStance();
+            ApplyGripSlant(0f);
             figure.ReachFor(0, null, Quaternion.identity);
             figure.ReachFor(1, null, Quaternion.identity);
             figure.ReleaseBook(0);
@@ -105,21 +110,33 @@ public sealed class FirstPersonBody : MonoBehaviour
     // A new loadout: the figure holds the same weapons (so its hands close round them) but only the rig draws them.
     public void OnEquip(Loadout l)
     {
+        currentLoadout = l;
         figure.ShowBossHands(l.Main, l.Off);
+        if (active) ApplyGripSlant(HandshakeSlant);
         figure.Load = l.WeightClass; // the Boss's real armour, not the one Equip guesses from the weapons
         figure.SheathHand[0] = l.MainProfile.Family == WeaponFamily.Bow ? 1 : 0; // the rig holds a bow in the left hand
         figure.SetHeldVisible(false);
         weight = l.WeightClass;
     }
 
+    Loadout currentLoadout;
     WeightClass weight;
     bool sheathed;
+
+    void ApplyGripSlant(float slantDeg)
+    {
+        if (figure == null || currentLoadout == null) return;
+        bool shared = currentLoadout.IsTwoHanded && currentLoadout.MainProfile.Family != WeaponFamily.Gauntlets && currentLoadout.MainProfile.Family != WeaponFamily.Bow;
+        figure.SetFirstPersonGripSlant(0, currentLoadout.MainProfile.Family == WeaponFamily.Bow ? null : currentLoadout.Main, slantDeg);
+        figure.SetFirstPersonGripSlant(1, shared ? currentLoadout.Main : currentLoadout.Off, slantDeg);
+    }
 
     // Put away, the weapons show on the body in their sheaths; in the hand, the rig draws them and the body only closes its fists.
     public void SetSheathed(bool sheathed)
     {
         this.sheathed = sheathed;
         figure.SetSheathed(sheathed);
+        if (!sheathed && active) ApplyGripSlant(HandshakeSlant);
         figure.Load = weight;
         figure.SetHeldVisible(sheathed || !rig);
     }
@@ -255,10 +272,8 @@ public sealed class FirstPersonBody : MonoBehaviour
                     ? cam.position + armPitchAdjust * (rig.Hand(i).position - cam.position)
                     : rig.Hand(i).position;
                 var keyed = armPitchAdjust * rig.Hand(i).rotation;
-                float roll = rig.RoundGrip(i) ? NaturalRoll(i, keyed, handPos) : 0f;
-                // The keyed fist can flip within a frame at the blow; the hand comes round the handle at its own pace.
-                gripRoll[i] = dt > 0 ? Mathf.MoveTowardsAngle(gripRoll[i], roll, FistRollSpeed * dt) : roll;
-                var turn = Quaternion.AngleAxis(gripRoll[i], keyed * Vector3.up) * keyed * Quaternion.Euler(HandTurn);
+                var handFrame = rig.PalmSlantedGrip(i) ? HandTurnSlanted : HandTurn;
+                var turn = Quaternion.AngleAxis(gripRoll[i], keyed * Vector3.up) * keyed * Quaternion.Euler(handFrame);
                 figure.ReachFor(i, handPos - turn * figure.FistOffset(i), turn);
             }
             else figure.ReachFor(i, null, Quaternion.identity);
@@ -302,6 +317,18 @@ public sealed class FirstPersonBody : MonoBehaviour
                 figure.HoldBoard(i, shield, boardFacing);
                 continue;
             }
+            if (handRise[i] > 0 && rig.RoundGrip(i))
+            {
+                var handPos = pitch > MaxArmDownPitch
+                    ? cam.position + armPitchAdjust * (rig.Hand(i).position - cam.position)
+                    : rig.Hand(i).position;
+                var keyed = armPitchAdjust * rig.Hand(i).rotation;
+                var handFrame = rig.PalmSlantedGrip(i) ? HandTurnSlanted : HandTurn;
+                float roll = NaturalRoll(i, keyed, handPos, handFrame);
+                gripRoll[i] = dt > 0 ? Mathf.MoveTowardsAngle(gripRoll[i], roll, FistRollSpeed * dt) : roll;
+                var turn = Quaternion.AngleAxis(gripRoll[i], keyed * Vector3.up) * keyed * Quaternion.Euler(handFrame);
+                figure.ReachFor(i, handPos - turn * figure.FistOffset(i), turn);
+            }
             reachMiss[i] = handRise[i] > 0 ? figure.SnapReach(i, handRise[i]) : 0f;
             // A grimoire lies on the palm, not in the fist's hole: the palm under its spine, the fingers and thumb round it.
             var (book, bookWeapon) = handRise[i] > 0 ? rig.HeldBook(i) : (null, null);
@@ -321,26 +348,30 @@ public sealed class FirstPersonBody : MonoBehaviour
     // The rig keys where the knuckles face for a fist with no arm behind it; a real wrist only turns so far from its forearm. The
     // fist is rolled about the handle (the weapon does not roll with it) until its knuckles are within WristGive of straight
     // away from the elbow. A grip pointing along the arm (a thrust) is left as keyed.
-    const float WristGive = 25f;           // degrees (tightened so the wrist stays aligned with the forearm)
-    const float ElbowBelowShoulder = 0.2f; // m under the shoulder: fallback when the forearm bone is missing
-    const float PointedGrip = 0.3f;        // the part of the elbow-to-fist line across the grip under which the roll is not judged
+    const float WristGive = 10f;           // degrees: keeps the wrist aligned in the true IK forearm-grip plane without sideways kinks
+    const float PointedGrip = 0.16f;       // the part of the forearm line across the grip under which the roll is not judged
     const float FistRollSpeed = 600f;      // degrees/s the fist turns about the handle (10 a frame at 60 fps)
+    const float HandshakeSlant = 25f;      // degrees the handle sits diagonally across the palm (HEMA handshake grip)
 
-    // Degrees about the grip from the keyed fist to the one the wrist allows.
-    float NaturalRoll(int i, Quaternion keyed, Vector3 at)
+    // Degrees about the grip from the keyed fist to the one aligned with the true TwoBoneIk forearm after body placement.
+    float NaturalRoll(int i, Quaternion keyed, Vector3 handPos, Vector3 handFrame)
     {
-        var lower = human.Bone(i == 0 ? "RightLowerArm" : "LeftLowerArm");
-        var shoulder = human.Bone(i == 0 ? "RightUpperArm" : "LeftUpperArm");
-        if (!lower && !shoulder) return 0f;
-        Vector3 elbowPos = lower ? lower.position : shoulder.position + Vector3.down * ElbowBelowShoulder;
         var grip = keyed * Vector3.up;
-        var arm = at - elbowPos;
-        var across = Vector3.ProjectOnPlane(arm, grip);
-        if (across.magnitude < PointedGrip * arm.magnitude) return 0f;
-        float off = Vector3.SignedAngle(keyed * Vector3.forward, across, grip);
-        return off - Mathf.Clamp(off, -WristGive, WristGive);
+        float roll = gripRoll[i];
+        for (int pass = 0; pass < 2; pass++)
+        {
+            var turn = Quaternion.AngleAxis(roll, grip) * keyed * Quaternion.Euler(handFrame);
+            var wristTarget = handPos - turn * (figure.FistOffset(i) + Vector3.down * 0.07f);
+            var arm = figure.SolveForearmDirection(i, wristTarget);
+            var across = Vector3.ProjectOnPlane(arm, grip);
+            if (across.magnitude < PointedGrip) return 0f;
+            float off = Vector3.SignedAngle(keyed * Vector3.forward, across, grip);
+            roll = off - Mathf.Clamp(off, -WristGive, WristGive);
+        }
+        return roll;
     }
 
     // The fist's frame (grip along y, the forearm along z) to the figure hand's (fingers down, the forearm along y): about x.
-    static readonly Vector3 HandTurn = new Vector3(-90, 0, 0);
+    static readonly Vector3 HandTurn = new Vector3(-90f, 0f, 0f);
+    static readonly Vector3 HandTurnSlanted = new Vector3(-90f - HandshakeSlant, 0f, 0f);
 }

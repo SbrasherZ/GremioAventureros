@@ -92,8 +92,10 @@ public partial class GuildBootstrap
 
         GUILayout.BeginVertical(GUILayout.ExpandHeight(true));
 
-        GUILayout.Label(
-            $"Cobre disponible: {Currency.Format(guild.Copper)}   ·   Encargos propios abiertos: {guild.OpenCustomCount} / {CustomErrandTuning.MaxOpenCustom}",
+        CoinIcons.LayoutLabel(
+            Loc.IsEnglish
+                ? $"Available copper: {Currency.Format(guild.Copper)}   ·   Open custom errands: {guild.OpenCustomCount} / {CustomErrandTuning.MaxOpenCustom}"
+                : $"Cobre disponible: {Currency.Format(guild.Copper)}   ·   Encargos propios abiertos: {guild.OpenCustomCount} / {CustomErrandTuning.MaxOpenCustom}",
             body);
         GUILayout.Space(Mathf.Round(4f * s));
 
@@ -131,7 +133,7 @@ public partial class GuildBootstrap
         customErrandTemplatesScroll = GUILayout.BeginScrollView(customErrandTemplatesScroll, GUILayout.ExpandWidth(true), GUILayout.ExpandHeight(true));
         if (templates.Count == 0)
         {
-            GUILayout.Label("No hay plantillas disponibles para este rango.", body);
+            GUILayout.Label(Loc.T("No hay plantillas disponibles para este rango.", "No templates available for this rank."), body);
         }
         else
         {
@@ -156,14 +158,18 @@ public partial class GuildBootstrap
         if (selectedTpl != null)
         {
             UiTheme.Block(DisplayText.TemplateName(selectedTpl.Id, guild.Errands), body, accent);
-            GUILayout.Label($"Rango {customErrandRank}   ·   Límites: {Currency.Format(minReward)} a {Currency.Format(CustomErrandTuning.MaxRewardFor(customErrandRank))}", body);
+            CoinIcons.LayoutLabel(
+                Loc.IsEnglish
+                    ? $"Rank {customErrandRank}   ·   Range: {Currency.Format(minReward)} to {Currency.Format(CustomErrandTuning.MaxRewardFor(customErrandRank))}"
+                    : $"Rango {customErrandRank}   ·   Límites: {Currency.Format(minReward)} a {Currency.Format(CustomErrandTuning.MaxRewardFor(customErrandRank))}",
+                body);
             GUILayout.Space(Mathf.Round(4f * s));
 
-            DrawStepper("Recompensa", Currency.Format(customErrandReward),
+            DrawStepper(Loc.T("Recompensa", "Reward"), Currency.Format(customErrandReward),
                 ref customErrandReward, minReward, maxReward, RewardStepSmall, RewardStepLarge, btnH);
 
             GUILayout.Space(Mathf.Round(4f * s));
-            DrawStepper("Aventureros mín.", $"{customErrandMinParty}",
+            DrawStepper(Loc.T("Aventureros mín.", "Min. party"), $"{customErrandMinParty}",
                 ref customErrandMinParty, ErrandBoardTuning.MinPartySize, ErrandBoardTuning.MaxPartySize, 1, 0, btnH);
 
             var bringGoal = FindBringGoal(selectedTpl);
@@ -175,12 +181,12 @@ public partial class GuildBootstrap
                     : bringGoal.Item;
                 customErrandItemCount = Mathf.Clamp(customErrandItemCount, 1, CustomErrandTuning.MaxItems);
                 GUILayout.Space(Mathf.Round(4f * s));
-                DrawStepper($"Cantidad ({itemLabel})", $"{customErrandItemCount}",
+                DrawStepper(Loc.IsEnglish ? $"Amount ({itemLabel})" : $"Cantidad ({itemLabel})", $"{customErrandItemCount}",
                     ref customErrandItemCount, 1, CustomErrandTuning.MaxItems, ItemCountStepSmall, ItemCountStepLarge, btnH);
             }
 
             GUILayout.Space(Mathf.Round(8f * s));
-            if (UiTheme.FitButton("Publicar", UiTheme.Button, Mathf.Round(130f * s), btnH))
+            if (UiTheme.FitButton(Loc.T("Publicar", "Post errand"), UiTheme.Button, Mathf.Round(130f * s), btnH))
             {
                 int countArg = bringGoal != null ? customErrandItemCount : 0;
                 string blocker = guild.CustomErrandBlocker(selectedTpl.Id, customErrandRank, customErrandReward, customErrandMinParty, countArg);
@@ -194,14 +200,16 @@ public partial class GuildBootstrap
                     var created = guild.CreateCustomErrand(selectedTpl.Id, customErrandRank, customErrandReward, customErrandMinParty, countArg);
                     if (created != null)
                     {
-                        customErrandFeedback = $"Encargo publicado: «{created.Name}» ({Currency.Format(created.Reward)})";
+                        customErrandFeedback = Loc.IsEnglish
+                            ? $"Errand posted: \"{created.Name}\" ({Currency.Format(created.Reward)})"
+                            : $"Encargo publicado: «{created.Name}» ({Currency.Format(created.Reward)})";
                         customErrandFeedbackIsError = false;
-                        Log($"Encargo propio publicado: {created.Name} ({Currency.Format(created.Reward)})");
+                        Log(Loc.IsEnglish ? $"Custom errand posted: {created.Name} ({Currency.Format(created.Reward)})" : $"Encargo propio publicado: {created.Name} ({Currency.Format(created.Reward)})");
                         Save();
                     }
                     else
                     {
-                        customErrandFeedback = "No se pudo crear el encargo.";
+                        customErrandFeedback = Loc.T("No se pudo crear el encargo.", "Could not create the errand.");
                         customErrandFeedbackIsError = true;
                     }
                 }
@@ -209,7 +217,7 @@ public partial class GuildBootstrap
         }
         else
         {
-            GUILayout.Label("Elige una plantilla de encargo.", body);
+            GUILayout.Label(Loc.T("Elige una plantilla de encargo.", "Pick an errand template."), body);
         }
 
         DrawFeedbackLine(customErrandFeedback, customErrandFeedbackIsError, body);
@@ -218,7 +226,7 @@ public partial class GuildBootstrap
         GUILayout.EndHorizontal();
 
         // Bottom list: Boss's open custom errands with Cancelar + refund.
-        UiTheme.Block("Encargos propios abiertos", body, accent);
+        UiTheme.Block(Loc.T("Encargos propios abiertos", "Open custom errands"), body, accent);
         customErrandOpenScroll = GUILayout.BeginScrollView(customErrandOpenScroll, GUILayout.Height(Mathf.Round(ErrandOpenListHeight * s)));
         Mission cancelTarget = null;
         int openDrawn = 0;
@@ -231,13 +239,13 @@ public partial class GuildBootstrap
             UiTheme.Cell($"[{m.Rank}]", body, UiTheme.Tone.Dim, Mathf.Round(42f * s));
             UiTheme.Cell(m.Name, body);
             UiTheme.Cell(Currency.Format(m.Reward), body, UiTheme.Tone.Money, Mathf.Round(96f * s), TextAnchor.MiddleRight, bold: true);
-            if (UiTheme.FitButton("Cancelar", UiTheme.Button, Mathf.Round(86f * s), btnH))
+            if (UiTheme.FitButton(Loc.T("Cancelar", "Cancel"), UiTheme.Button, Mathf.Round(86f * s), btnH))
                 cancelTarget = m;
             GUILayout.EndHorizontal();
             GUILayout.Space(Mathf.Round(2f * s));
         }
         if (openDrawn == 0)
-            GUILayout.Label("No hay encargos propios publicados en el tablón.", body);
+            GUILayout.Label(Loc.T("No hay encargos propios publicados en el tablón.", "No custom errands currently posted."), body);
         GUILayout.EndScrollView();
 
         if (cancelTarget != null)
@@ -245,9 +253,11 @@ public partial class GuildBootstrap
             int refund = cancelTarget.Escrow;
             if (guild.CancelCustomErrand(cancelTarget))
             {
-                customErrandFeedback = $"Encargo cancelado: «{cancelTarget.Name}» (reembolsado {Currency.Format(refund)})";
+                customErrandFeedback = Loc.IsEnglish
+                    ? $"Errand cancelled: \"{cancelTarget.Name}\" (refunded {Currency.Format(refund)})"
+                    : $"Encargo cancelado: «{cancelTarget.Name}» (reembolsado {Currency.Format(refund)})";
                 customErrandFeedbackIsError = false;
-                Log($"Encargo propio cancelado: {cancelTarget.Name} (+{Currency.Format(refund)})");
+                Log(Loc.IsEnglish ? $"Custom errand cancelled: {cancelTarget.Name} (+{Currency.Format(refund)})" : $"Encargo propio cancelado: {cancelTarget.Name} (+{Currency.Format(refund)})");
                 RefreshMailbox();
                 Save();
             }
@@ -271,12 +281,16 @@ public partial class GuildBootstrap
 
         // Left column: Inbox (newest first) + Escribir nota.
         GUILayout.BeginVertical(GUILayout.Width(leftW), GUILayout.ExpandHeight(true));
-        UiTheme.Block($"Buzón ({guild.Letters.Count}) · Sin leer: {unreadCount}", body, accent);
+        UiTheme.Block(
+            Loc.IsEnglish
+                ? $"Inbox ({guild.Letters.Count}) · Unread: {unreadCount}"
+                : $"Buzón ({guild.Letters.Count}) · Sin leer: {unreadCount}",
+            body, accent);
 
         lettersInboxScroll = GUILayout.BeginScrollView(lettersInboxScroll, GUILayout.ExpandWidth(true), GUILayout.ExpandHeight(true));
         if (guild.Letters.Count == 0)
         {
-            GUILayout.Label("El buzón está vacío.", body);
+            GUILayout.Label(Loc.T("El buzón está vacío.", "Your mailbox is empty."), body);
         }
         else
         {
@@ -294,7 +308,7 @@ public partial class GuildBootstrap
                     if (guild.ReadLetter(l.Id))
                     {
                         RefreshMailbox();
-                        Log($"Carta leída: {l.Subject} ({l.FromName})");
+                        Log(Loc.IsEnglish ? $"Letter read: {l.Subject} ({l.FromName})" : $"Carta leída: {l.Subject} ({l.FromName})");
                         Save();
                     }
                 }
@@ -313,7 +327,7 @@ public partial class GuildBootstrap
         var chosen = guild.FindLetter(selectedLetterId);
         if (chosen == null)
         {
-            GUILayout.Label("Selecciona una carta del buzón para leerla.", body);
+            GUILayout.Label(Loc.T("Selecciona una carta del buzón para leerla.", "Select a letter from the inbox to read it."), body);
             GUILayout.FlexibleSpace();
         }
         else
@@ -337,10 +351,18 @@ public partial class GuildBootstrap
 
         UiTheme.Block(letter.Subject, body, accent);
         string fromLine = string.IsNullOrEmpty(letter.FromTitle) ? letter.FromName : $"{letter.FromName} ({letter.FromTitle})";
-        GUILayout.Label($"De: {fromLine}", body);
-        GUILayout.Label($"Estado: {LetterStateLabel(letter.State)}   ·   Día: {letter.ArrivalDay}", body);
+        GUILayout.Label(Loc.IsEnglish ? $"From: {fromLine}" : $"De: {fromLine}", body);
+        GUILayout.Label(
+            Loc.IsEnglish
+                ? $"Status: {LetterStateLabel(letter.State)}   ·   Day: {letter.ArrivalDay}"
+                : $"Estado: {LetterStateLabel(letter.State)}   ·   Día: {letter.ArrivalDay}",
+            body);
         if (letter.Kind == LetterKind.Request)
-            GUILayout.Label($"Vence: día {letter.DueDay}   ·   Oferta: {Currency.Format(letter.Offer)}", body);
+            CoinIcons.LayoutLabel(
+                Loc.IsEnglish
+                    ? $"Due: day {letter.DueDay}   ·   Offer: {Currency.Format(letter.Offer)}"
+                    : $"Vence: día {letter.DueDay}   ·   Oferta: {Currency.Format(letter.Offer)}",
+                body);
         GUILayout.Space(Mathf.Round(6f * s));
 
         lettersBodyScroll = GUILayout.BeginScrollView(lettersBodyScroll, GUILayout.MaxHeight(Mathf.Round(LetterBodyMaxHeight * s)));
@@ -353,7 +375,7 @@ public partial class GuildBootstrap
             if (letter.State == LetterState.Unread || letter.State == LetterState.Read)
             {
                 GUILayout.BeginHorizontal();
-                if (UiTheme.FitButton("Aceptar", UiTheme.Button, Mathf.Round(110f * s), btnH))
+                if (UiTheme.FitButton(Loc.T("Aceptar", "Accept"), UiTheme.Button, Mathf.Round(110f * s), btnH))
                 {
                     string blocker = guild.AcceptLetterBlocker(letter.Id);
                     if (blocker != null)
@@ -364,20 +386,20 @@ public partial class GuildBootstrap
                     else if (guild.AcceptLetter(letter.Id))
                     {
                         InitLetterErrandDefaults(letter);
-                        letterActionFeedback = $"Carta aceptada ({letter.FromName}).";
+                        letterActionFeedback = Loc.IsEnglish ? $"Letter accepted ({letter.FromName})." : $"Carta aceptada ({letter.FromName}).";
                         letterActionIsError = false;
-                        Log($"Carta aceptada: {letter.FromName} ({letter.Subject})");
+                        Log(Loc.IsEnglish ? $"Letter accepted: {letter.FromName} ({letter.Subject})" : $"Carta aceptada: {letter.FromName} ({letter.Subject})");
                         RefreshMailbox();
                         Save();
                     }
                 }
-                if (UiTheme.FitButton("Rechazar", UiTheme.Button, Mathf.Round(110f * s), btnH))
+                if (UiTheme.FitButton(Loc.T("Rechazar", "Decline"), UiTheme.Button, Mathf.Round(110f * s), btnH))
                 {
                     if (guild.DeclineLetter(letter.Id))
                     {
-                        letterActionFeedback = $"Carta rechazada ({letter.FromName}).";
+                        letterActionFeedback = Loc.IsEnglish ? $"Letter declined ({letter.FromName})." : $"Carta rechazada ({letter.FromName}).";
                         letterActionIsError = false;
-                        Log($"Carta rechazada: {letter.FromName}");
+                        Log(Loc.IsEnglish ? $"Letter declined: {letter.FromName}" : $"Carta rechazada: {letter.FromName}");
                         RefreshMailbox();
                         Save();
                     }
@@ -396,12 +418,16 @@ public partial class GuildBootstrap
             }
             else
             {
-                UiTheme.Note($"Carta cerrada ({LetterStateLabel(letter.State).ToLower()}): solo lectura.", body);
+                UiTheme.Note(
+                    Loc.IsEnglish
+                        ? $"Letter closed ({LetterStateLabel(letter.State).ToLower()}): read-only."
+                        : $"Carta cerrada ({LetterStateLabel(letter.State).ToLower()}): solo lectura.",
+                    body);
             }
         }
         else
         {
-            UiTheme.Note("Mensaje informativo: solo lectura.", body);
+            UiTheme.Note(Loc.T("Mensaje informativo: solo lectura.", "Notice: read-only."), body);
         }
 
         DrawFeedbackLine(letterActionFeedback, letterActionIsError, body);
@@ -437,7 +463,7 @@ public partial class GuildBootstrap
 
     void DrawLetterPostErrandForm(Letter letter, float s, float btnH, GUIStyle body, Color accent)
     {
-        UiTheme.Block("Publicar encargo para esta carta", body, accent);
+        UiTheme.Block(Loc.T("Publicar encargo para esta carta", "Post errand for this letter"), body, accent);
         DrawRankToggle(ref letterErrandRank, btnH, r =>
         {
             letterErrandRank = r;
@@ -448,7 +474,7 @@ public partial class GuildBootstrap
         var deliveryIds = CustomErrandCatalog.DeliveryTemplatesFor(letter.ResourceId);
         if (deliveryIds.Count == 0)
         {
-            GUILayout.Label("No hay plantillas de entrega para este recurso.", body);
+            GUILayout.Label(Loc.T("No hay plantillas de entrega para este recurso.", "No delivery templates for this resource."), body);
             return;
         }
         if (string.IsNullOrEmpty(letterErrandTemplateId))
@@ -480,16 +506,20 @@ public partial class GuildBootstrap
         letterErrandMinParty = Mathf.Clamp(letterErrandMinParty, ErrandBoardTuning.MinPartySize, ErrandBoardTuning.MaxPartySize);
 
         GUILayout.Space(Mathf.Round(4f * s));
-        GUILayout.Label($"Tope por margen de oferta: {Currency.Format(LetterTuning.MaxPayForOffer(letter.Offer))}", body);
-        DrawStepper("Recompensa", Currency.Format(letterErrandReward),
+        CoinIcons.LayoutLabel(
+            Loc.IsEnglish
+                ? $"Offer margin cap: {Currency.Format(LetterTuning.MaxPayForOffer(letter.Offer))}"
+                : $"Tope por margen de oferta: {Currency.Format(LetterTuning.MaxPayForOffer(letter.Offer))}",
+            body);
+        DrawStepper(Loc.T("Recompensa", "Reward"), Currency.Format(letterErrandReward),
             ref letterErrandReward, minReward, maxReward, RewardStepSmall, RewardStepLarge, btnH);
 
         GUILayout.Space(Mathf.Round(3f * s));
-        DrawStepper("Aventureros mín.", $"{letterErrandMinParty}",
+        DrawStepper(Loc.T("Aventureros mín.", "Min. party"), $"{letterErrandMinParty}",
             ref letterErrandMinParty, ErrandBoardTuning.MinPartySize, ErrandBoardTuning.MaxPartySize, 1, 0, btnH);
 
         GUILayout.Space(Mathf.Round(4f * s));
-        if (UiTheme.FitButton("Publicar", UiTheme.Button, Mathf.Round(120f * s), btnH))
+        if (UiTheme.FitButton(Loc.T("Publicar", "Post errand"), UiTheme.Button, Mathf.Round(120f * s), btnH))
         {
             string blocker = guild.PostLetterErrandBlocker(letter.Id, letterErrandTemplateId, letterErrandRank, letterErrandReward, letterErrandMinParty);
             if (blocker != null)
@@ -502,9 +532,9 @@ public partial class GuildBootstrap
                 var posted = guild.PostLetterErrand(letter.Id, letterErrandTemplateId, letterErrandRank, letterErrandReward, letterErrandMinParty);
                 if (posted != null)
                 {
-                    letterActionFeedback = $"Encargo publicado: «{posted.Name}».";
+                    letterActionFeedback = Loc.IsEnglish ? $"Errand posted: \"{posted.Name}\"." : $"Encargo publicado: «{posted.Name}».";
                     letterActionIsError = false;
-                    Log($"Encargo de carta publicado: {posted.Name} ({Currency.Format(posted.Reward)})");
+                    Log(Loc.IsEnglish ? $"Letter errand posted: {posted.Name} ({Currency.Format(posted.Reward)})" : $"Encargo de carta publicado: {posted.Name} ({Currency.Format(posted.Reward)})");
                     Save();
                 }
             }
@@ -513,23 +543,32 @@ public partial class GuildBootstrap
 
     void DrawLetterFulfillSection(Letter letter, float s, float btnH, GUIStyle body, Color accent)
     {
-        UiTheme.Block("Entrega desde almacén", body, accent);
+        UiTheme.Block(Loc.T("Entrega desde almacén", "Deliver from storage"), body, accent);
         int stock = guild.Stock.TryGetValue(letter.ResourceId, out int have) ? have : 0;
-        string resName = guild.Story?.FindResource(letter.ResourceId)?.Units ?? letter.ResourceId;
-        GUILayout.Label($"Almacén: {stock} / {letter.Count} {resName}   ·   Cobro al enviar: {Currency.Format(letter.Offer)}", body);
+        string resName = ResourceText.Name(guild, letter.ResourceId, plural: true);
+        if (string.IsNullOrEmpty(resName)) resName = letter.ResourceId;
+        CoinIcons.LayoutLabel(
+            Loc.IsEnglish
+                ? $"Storage: {stock} / {letter.Count} {resName}   ·   Payout on delivery: {Currency.Format(letter.Offer)}"
+                : $"Almacén: {stock} / {letter.Count} {resName}   ·   Cobro al enviar: {Currency.Format(letter.Offer)}",
+            body);
         GUILayout.Space(Mathf.Round(4f * s));
 
         string fulfillBlocker = guild.FulfillLetterBlocker(letter.Id);
         bool canFulfill = fulfillBlocker == null;
         bool prevEnabled = GUI.enabled;
         GUI.enabled = canFulfill;
-        if (UiTheme.FitButton($"Enviar y cobrar (+{Currency.Format(letter.Offer)})", canFulfill ? UiTheme.Button : UiTheme.ButtonOff, btnH) && canFulfill)
+        if (UiTheme.FitButton(
+            Loc.IsEnglish ? $"Ship & collect (+{Currency.Format(letter.Offer)})" : $"Enviar y cobrar (+{Currency.Format(letter.Offer)})",
+            canFulfill ? UiTheme.Button : UiTheme.ButtonOff, btnH) && canFulfill)
         {
             if (guild.FulfillLetter(letter.Id))
             {
-                letterActionFeedback = $"Pedido entregado a {letter.FromName}: +{Currency.Format(letter.Offer)}.";
+                letterActionFeedback = Loc.IsEnglish
+                    ? $"Order delivered to {letter.FromName}: +{Currency.Format(letter.Offer)}."
+                    : $"Pedido entregado a {letter.FromName}: +{Currency.Format(letter.Offer)}.";
                 letterActionIsError = false;
-                Log($"Carta cumplida: {letter.FromName} (+{Currency.Format(letter.Offer)})");
+                Log(Loc.IsEnglish ? $"Letter fulfilled: {letter.FromName} (+{Currency.Format(letter.Offer)})" : $"Carta cumplida: {letter.FromName} (+{Currency.Format(letter.Offer)})");
                 RefreshMailbox();
                 Save();
             }
@@ -539,7 +578,7 @@ public partial class GuildBootstrap
 
     void DrawWriteNoteSection(float s, float btnH, GUIStyle body, Color accent)
     {
-        UiTheme.Block("Escribir nota", body, accent);
+        UiTheme.Block(Loc.T("Escribir nota", "Write a note"), body, accent);
 
         var met = new List<Adventurer>();
         for (int i = 0; i < guild.Adventurers.Count; i++)
@@ -556,7 +595,7 @@ public partial class GuildBootstrap
         noteRecipientsScroll = GUILayout.BeginScrollView(noteRecipientsScroll, GUILayout.Height(Mathf.Round(NoteListHeight * s)));
         if (met.Count == 0)
         {
-            GUILayout.Label("Aún no has conocido en persona a ningún aventurero.", body);
+            GUILayout.Label(Loc.T("Aún no has conocido en persona a ningún aventurero.", "You haven't met any adventurers in person yet."), body);
         }
         else
         {
@@ -574,16 +613,16 @@ public partial class GuildBootstrap
 
         GUILayout.Space(Mathf.Round(4f * s));
         GUILayout.BeginHorizontal();
-        DrawNoteKindButton("Saludo", LetterTuning.NoteKindGreeting, btnH, accent);
-        DrawNoteKindButton("Ofrecer encargo", LetterTuning.NoteKindOfferErrand, btnH, accent);
-        DrawNoteKindButton("Regalo", LetterTuning.NoteKindGift, btnH, accent);
+        DrawNoteKindButton(Loc.T("Saludo", "Greeting"), LetterTuning.NoteKindGreeting, btnH, accent);
+        DrawNoteKindButton(Loc.T("Ofrecer encargo", "Offer errand"), LetterTuning.NoteKindOfferErrand, btnH, accent);
+        DrawNoteKindButton(Loc.T("Regalo", "Gift"), LetterTuning.NoteKindGift, btnH, accent);
         GUILayout.EndHorizontal();
 
         if (noteKind == LetterTuning.NoteKindGift)
         {
             GUILayout.Space(Mathf.Round(3f * s));
             noteGiftCopper = Mathf.Clamp(noteGiftCopper, 0, LetterTuning.MaxGift);
-            DrawStepper("Cobre de regalo", Currency.Format(noteGiftCopper),
+            DrawStepper(Loc.T("Cobre de regalo", "Copper gift"), Currency.Format(noteGiftCopper),
                 ref noteGiftCopper, 0, LetterTuning.MaxGift, GiftStepSmall, GiftStepLarge, btnH);
         }
 
@@ -591,7 +630,7 @@ public partial class GuildBootstrap
         bool canAttempt = noteRecipient != null;
         bool prevEnabled = GUI.enabled;
         GUI.enabled = canAttempt;
-        if (UiTheme.FitButton("Enviar", canAttempt ? UiTheme.Button : UiTheme.ButtonOff, Mathf.Round(100f * s), btnH) && canAttempt)
+        if (UiTheme.FitButton(Loc.T("Enviar", "Send"), canAttempt ? UiTheme.Button : UiTheme.ButtonOff, Mathf.Round(100f * s), btnH) && canAttempt)
         {
             int gift = noteKind == LetterTuning.NoteKindGift ? noteGiftCopper : 0;
             string blocker = guild.SendNote(noteRecipient, noteKind, gift);
@@ -602,9 +641,9 @@ public partial class GuildBootstrap
             }
             else
             {
-                noteFeedback = $"Nota enviada a {noteRecipient.ShownName}.";
+                noteFeedback = Loc.IsEnglish ? $"Note sent to {noteRecipient.ShownName}." : $"Nota enviada a {noteRecipient.ShownName}.";
                 noteFeedbackIsError = false;
-                Log($"Nota enviada a {noteRecipient.ShownName}");
+                Log(Loc.IsEnglish ? $"Note sent to {noteRecipient.ShownName}" : $"Nota enviada a {noteRecipient.ShownName}");
                 RefreshMailbox();
                 Save();
             }
@@ -626,7 +665,7 @@ public partial class GuildBootstrap
     {
         float s = UiTheme.Scale;
         GUILayout.BeginHorizontal();
-        GUILayout.Label("Rango:", UiTheme.WindowText, GUILayout.ExpandWidth(false));
+        GUILayout.Label(Loc.T("Rango:", "Rank:"), UiTheme.WindowText, GUILayout.ExpandWidth(false));
         GUI.contentColor = currentRank == Rank.F ? UiTheme.AccentColor : Color.white;
         if (UiTheme.FitButton("F", UiTheme.Button, Mathf.Round(StepperWideButtonW * s), btnH))
             onSelect(Rank.F);
@@ -697,13 +736,13 @@ public partial class GuildBootstrap
 
     static string LetterStateLabel(LetterState state) => state switch
     {
-        LetterState.Unread => "Sin leer",
-        LetterState.Read => "Leída",
-        LetterState.Accepted => "Aceptada",
-        LetterState.Posted => "Publicada",
-        LetterState.Filled => "Completada",
-        LetterState.Declined => "Rechazada",
-        LetterState.Expired => "Vencida",
+        LetterState.Unread => Loc.T("Sin leer", "Unread"),
+        LetterState.Read => Loc.T("Leída", "Read"),
+        LetterState.Accepted => Loc.T("Aceptada", "Accepted"),
+        LetterState.Posted => Loc.T("Publicada", "Posted"),
+        LetterState.Filled => Loc.T("Completada", "Completed"),
+        LetterState.Declined => Loc.T("Rechazada", "Declined"),
+        LetterState.Expired => Loc.T("Vencida", "Expired"),
         _ => state.ToString(),
     };
 }

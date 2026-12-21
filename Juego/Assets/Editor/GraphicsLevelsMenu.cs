@@ -11,6 +11,9 @@ public static class GraphicsLevelsMenu
     const string SettingsFolder = "Assets/Settings";
     const string SourceRpPath = SettingsFolder + "/PC_RPAsset.asset";
     const string SourceRendererPath = SettingsFolder + "/PC_Renderer.asset";
+    const string StpIncludeRpPath = SettingsFolder + "/StpInclude_RPAsset.asset";
+    const string StpIncludeAssetLabel = "GremioStpInclude";
+    const string GlobalSettingsAssetPath = SettingsFolder + "/UniversalRenderPipelineGlobalSettings.asset";
     const string QualitySettingsAssetPath = "ProjectSettings/QualitySettings.asset";
     const string StandalonePlatformName = "Standalone";
 
@@ -173,7 +176,7 @@ public static class GraphicsLevelsMenu
     }
 
     [MenuItem("Gremio/Crear niveles de gráficos")]
-    static void CreateGraphicsLevels()
+    public static void CreateGraphicsLevels()
     {
         if (EditorApplication.isPlaying)
         {
@@ -225,11 +228,68 @@ public static class GraphicsLevelsMenu
         if (!ConfigureQualitySettings(rpAssets, out List<string> removedLevels))
             return;
 
+        EnsureStpBuildInclusionAsset(createdAssets, updatedAssets);
+
         AssetDatabase.SaveAssets();
         if (DefaultQualityLevelIndex < QualitySettings.names.Length)
             QualitySettings.SetQualityLevel(DefaultQualityLevelIndex, applyExpensiveChanges: true);
 
         LogSummary(createdAssets, updatedAssets, removedLevels);
+    }
+
+    public static void EnsureGraphicsLevelsForBuild()
+    {
+        bool allLevelsReady = QualitySettings.names != null
+            && QualitySettings.names.Length == LevelSpecs.Length
+            && QualitySettings.names[0] == GameSettings.QualityLevelNameLow
+            && QualitySettings.names[1] == GameSettings.QualityLevelNameMedium
+            && QualitySettings.names[2] == GameSettings.QualityLevelNameHigh
+            && AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(StpIncludeRpPath) != null;
+
+        var includer = GraphicsSettings.GetRenderPipelineSettings<IncludeAdditionalRPAssets>();
+        bool stpLabelConfigured = includer != null
+            && includer.includeAssetsByLabel
+            && includer.labelToInclude == StpIncludeAssetLabel;
+
+        if (!allLevelsReady || !stpLabelConfigured)
+            CreateGraphicsLevels();
+    }
+
+    // Prevents STPResourceStripper from stripping STP.RuntimeResources compute shaders from Standalone builds (CRA-02),
+    // while keeping active quality levels on Auto upscaling so 100% render scale preserves MSAA 2x/4x.
+    static void EnsureStpBuildInclusionAsset(List<string> createdAssets, List<string> updatedAssets)
+    {
+        var stpAsset = EnsureCopiedAsset<UniversalRenderPipelineAsset>(SourceRpPath, StpIncludeRpPath, createdAssets, updatedAssets);
+        if (stpAsset == null)
+        {
+            Debug.LogWarning($"No se pudo crear '{StpIncludeRpPath}' para retener shaders de STP en el build.");
+            return;
+        }
+
+        stpAsset.upscalingFilter = UpscalingFilterSelection.STP;
+        var stpSo = new SerializedObject(stpAsset);
+        SerializedProperty upscalerNameProp = stpSo.FindProperty("m_SelectedUpscalerName");
+        if (upscalerNameProp != null)
+            upscalerNameProp.stringValue = "Spatial-Temporal Post-Processing";
+        stpSo.ApplyModifiedPropertiesWithoutUndo();
+
+        string[] existingLabels = AssetDatabase.GetLabels(stpAsset);
+        if (System.Array.IndexOf(existingLabels, StpIncludeAssetLabel) < 0)
+        {
+            var nextLabels = new List<string>(existingLabels) { StpIncludeAssetLabel };
+            AssetDatabase.SetLabels(stpAsset, nextLabels.ToArray());
+        }
+        EditorUtility.SetDirty(stpAsset);
+
+        var includer = GraphicsSettings.GetRenderPipelineSettings<IncludeAdditionalRPAssets>();
+        if (includer != null)
+        {
+            includer.includeAssetsByLabel = true;
+            includer.labelToInclude = StpIncludeAssetLabel;
+            var globalAsset = AssetDatabase.LoadAssetAtPath<Object>(GlobalSettingsAssetPath);
+            if (globalAsset != null)
+                EditorUtility.SetDirty(globalAsset);
+        }
     }
 
     static T EnsureCopiedAsset<T>(

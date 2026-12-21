@@ -253,5 +253,80 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreNotEqual(-1, uncapped);
             Assert.AreEqual(260, GameSettings.ResolveTargetFrameRate(vsync: false, fpsLimit: 0, inMenu: false, monitorHz: 260f));
         }
+
+        [Test]
+        public void ChooseUpscaler_AndStpFailureWatchdog_PreventBlackScreenAtSubOneRenderScale()
+        {
+            Assert.AreEqual(ResolvedUpscaler.Auto, GraphicsApplier.ChooseUpscaler(1.0f, stpReady: true, fsrSupported: true));
+            Assert.AreEqual(ResolvedUpscaler.Stp, GraphicsApplier.ChooseUpscaler(0.9f, stpReady: true, fsrSupported: true));
+            Assert.AreEqual(ResolvedUpscaler.Fsr, GraphicsApplier.ChooseUpscaler(0.9f, stpReady: false, fsrSupported: true));
+            Assert.AreEqual(ResolvedUpscaler.Linear, GraphicsApplier.ChooseUpscaler(0.9f, stpReady: false, fsrSupported: false));
+
+            Assert.IsTrue(GraphicsApplier.HasBundledStpComputeShaders(),
+                "Unity 6 editor/build must expose STP.RuntimeResources compute shaders (setupCS, preTaaCS, taaCS).");
+
+            var stpInclude = AssetDatabase.LoadAssetAtPath<RenderPipelineAsset>("Assets/Settings/StpInclude_RPAsset.asset");
+            if (stpInclude != null)
+            {
+                string[] labels = AssetDatabase.GetLabels(stpInclude);
+                CollectionAssert.Contains(labels, "GremioStpInclude");
+            }
+
+            bool hadKey = PlayerPrefs.HasKey(GameSettings.RenderScaleKey);
+            float prevScale = hadKey ? PlayerPrefs.GetFloat(GameSettings.RenderScaleKey) : GameSettings.DefaultRenderScale;
+            try
+            {
+                GraphicsApplier.ResetStpFailureStateForTest();
+                PlayerPrefs.SetFloat(GameSettings.RenderScaleKey, 0.9f);
+
+                // First STP.Execute exception disables STP for the session while keeping 0.9 scale on spatial fallback.
+                bool handledFirst = GraphicsApplier.HandleRenderScaleFailureLog(
+                    "Render Graph Execution error",
+                    "NullReferenceException\n  at UnityEngine.Rendering.STP.Execute (UnityEngine.Rendering.RenderGraphModule.RenderGraph renderGraph, UnityEngine.Rendering.STP+Config& config)",
+                    LogType.Exception);
+                Assert.IsTrue(handledFirst);
+                Assert.IsFalse(GraphicsApplier.IsStpRuntimeReady());
+                Assert.AreEqual(0.9f, GameSettings.RenderScale, 0.001f);
+
+                // A second RenderGraph execution failure restores RenderScale to 1.0 in PlayerPrefs so restarts never black-screen.
+                bool handledSecond = GraphicsApplier.HandleRenderScaleFailureLog(
+                    "Render Graph Execution error",
+                    "InvalidOperationException in RenderGraph",
+                    LogType.Error);
+                Assert.IsTrue(handledSecond);
+                Assert.AreEqual(GameSettings.DefaultRenderScale, GameSettings.RenderScale, 0.001f);
+            }
+            finally
+            {
+                GraphicsApplier.ResetStpFailureStateForTest();
+                if (hadKey) PlayerPrefs.SetFloat(GameSettings.RenderScaleKey, prevScale);
+                else PlayerPrefs.DeleteKey(GameSettings.RenderScaleKey);
+                PlayerPrefs.Save();
+            }
+        }
+
+        [Test]
+        public void CoinIcons_ReplacesGoldSilverCopperSuffixesWithoutFalsePositives()
+        {
+            Assert.IsNotNull(CoinIcons.Gold);
+            Assert.IsNotNull(CoinIcons.Silver);
+            Assert.IsNotNull(CoinIcons.Copper);
+
+            Assert.IsTrue(CoinIcons.TryParse($"Caja: {Currency.Format(10203)}", out var parsed));
+            Assert.AreEqual(3, parsed.Spans.Length);
+            Assert.AreEqual(CoinIcons.CoinKind.Gold, parsed.Spans[0].Kind);
+            Assert.AreEqual(CoinIcons.CoinKind.Silver, parsed.Spans[1].Kind);
+            Assert.AreEqual(CoinIcons.CoinKind.Copper, parsed.Spans[2].Kind);
+            StringAssert.DoesNotContain("1o", parsed.PlainText);
+            StringAssert.DoesNotContain("2p", parsed.PlainText);
+            StringAssert.DoesNotContain("3c", parsed.PlainText);
+
+            Assert.IsTrue(CoinIcons.TryParse("<color=#ffd27a>5p</color>", out var richParsed));
+            Assert.AreEqual(1, richParsed.Spans.Length);
+            Assert.AreEqual(CoinIcons.CoinKind.Silver, richParsed.Spans[0].Kind);
+
+            // Resolutions and prose words must never trigger coin icons.
+            Assert.IsFalse(CoinIcons.TryParse("1920x1080p 720p poco paso 10 s 25 m", out _));
+        }
     }
 }

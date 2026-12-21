@@ -47,10 +47,13 @@ public partial class ArenaBootstrap
         if (!outingPauseOpen) return;
         float pw = Mathf.Round(320f * s), ph = Mathf.Round(170f * s), btnH = Mathf.Round(36f * s);
         GUILayout.BeginArea(new Rect((w - pw) * 0.5f, (h - ph) * 0.5f, pw, ph), UiTheme.Window);
-        GUILayout.Label("Pausa", UiTheme.WindowTitle);
-        if (GUILayout.Button("Seguir", UiTheme.Button, GUILayout.Height(btnH))) CloseOutingPause();
+        GUILayout.Label(Loc.T("Pausa", "Paused"), UiTheme.WindowTitle);
+        if (GUILayout.Button(Loc.T("Seguir", "Resume"), UiTheme.Button, GUILayout.Height(btnH))) CloseOutingPause();
         bool test = ActiveOuting == null || ActiveOuting.IsTest || InStandaloneCrypt;
-        if (GUILayout.Button(test ? "Volver al gremio" : "Abandonar salida (vuelve al tablón)", UiTheme.Button, GUILayout.Height(btnH)))
+        string leaveLabel = test
+            ? Loc.T("Volver al gremio", "Return to Guild")
+            : Loc.T("Abandonar salida (vuelve al tablón)", "Abandon expedition (return to board)");
+        if (GUILayout.Button(leaveLabel, UiTheme.Button, GUILayout.Height(btnH)))
         {
             CloseOutingPause();
             AbandonOuting();

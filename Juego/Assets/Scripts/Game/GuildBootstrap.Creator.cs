@@ -58,6 +58,189 @@ public partial class GuildBootstrap
     }
 
     static readonly string[] CreatorBranchNames = { "Cuerpo", "Cara" };
+    static readonly string[] CreatorBranchNamesEn = { "Body", "Face" };
+
+    static string CreatorBranchLabel(CreatorBranch branch) =>
+        Loc.IsEnglish ? CreatorBranchNamesEn[(int)branch] : CreatorBranchNames[(int)branch];
+
+    static string CreatorSubBranchLabel(string sub) => Loc.IsEnglish
+        ? sub switch
+        {
+            "General" => "General",
+            "Torso" => "Torso",
+            "Brazos" => "Arms",
+            "Piernas" => "Legs",
+            "Piel" => "Skin",
+            "Marcas" => "Scars & Marks",
+            "Forma" => "Shape",
+            "Ojos" => "Eyes",
+            "Cejas" => "Eyebrows",
+            "Nariz" => "Nose",
+            "Boca" => "Mouth",
+            "Orejas" => "Ears",
+            "Maquillaje" => "Makeup",
+            "Expresión" => "Expression",
+            "Peinado" => "Hair",
+            "Barba" => "Beard",
+            _ => sub,
+        }
+        : sub;
+
+    static string CreatorControlLabel(CreatorControlDef def) => Loc.IsEnglish
+        ? (def.Id == "chest"
+            ? (def.Filter == CreatorSexFilter.FemaleOnly ? "Bust" : "Chest")
+            : def.Id switch
+            {
+                "height" => "Height",
+                "weight" => "Build",
+                "head_size" => "Head size",
+                "neck_length" => "Neck length",
+                "shoulders" => "Shoulders",
+                "waist" => "Waist",
+                "belly" => "Belly",
+                "arm_length" => "Arm length",
+                "arm_thickness" => "Arm thickness",
+                "leg_length" => "Leg length",
+                "hips" => "Hips",
+                "thighs" => "Thighs",
+                "glutes" => "Glutes",
+                "skin_color" => "Skin tone",
+                HumanBody.Mark1ShapeLookId => "Mark 1 · Shape",
+                HumanBody.Mark1PlaceLookId => "Mark 1 · Location",
+                HumanBody.Mark1SizeLookId => "Mark 1 · Size",
+                HumanBody.Mark1RotLookId => "Mark 1 · Angle",
+                HumanBody.Mark1ColorLookId => "Mark 1 · Colour",
+                HumanBody.Mark1MirrorLookId => "Mark 1 · Mirror",
+                HumanBody.Mark2ShapeLookId => "Mark 2 · Shape",
+                HumanBody.Mark2PlaceLookId => "Mark 2 · Location",
+                HumanBody.Mark2SizeLookId => "Mark 2 · Size",
+                HumanBody.Mark2RotLookId => "Mark 2 · Angle",
+                HumanBody.Mark2ColorLookId => "Mark 2 · Colour",
+                HumanBody.Mark2MirrorLookId => "Mark 2 · Mirror",
+                HumanBody.Mark3ShapeLookId => "Mark 3 · Shape",
+                HumanBody.Mark3PlaceLookId => "Mark 3 · Location",
+                HumanBody.Mark3SizeLookId => "Mark 3 · Size",
+                HumanBody.Mark3RotLookId => "Mark 3 · Angle",
+                HumanBody.Mark3ColorLookId => "Mark 3 · Colour",
+                HumanBody.Mark3MirrorLookId => "Mark 3 · Mirror",
+                "face_round" => "Face fullness",
+                "face_long" => "Face length",
+                "jaw_width" => "Jaw width",
+                "jaw_angle" => "Jaw angle",
+                "chin_length" => "Chin length",
+                "chin_shape" => "Chin shape",
+                "cheekbones" => "Cheekbones",
+                HumanBody.FrecklesLookId => "Freckles",
+                "eye_size" => "Eye size",
+                "eyelid" => "Eyelid",
+                "eye_length" => "Eye width",
+                "eye_height" => "Eye height",
+                "eye_tilt" => "Eye tilt",
+                "eye_spacing" => "Eye spacing",
+                "eye_position" => "Eye position",
+                "eye_color" => "Eye colour",
+                HumanBody.PupilShapeLookId => "Pupil shape",
+                HumanBody.PupilSizeLookId => "Pupil size",
+                HumanBody.BrowStyleLookId => "Brow style",
+                "brow_height" => "Brow height",
+                HumanBody.BrowThicknessLookId => "Brow thickness",
+                HumanBody.BrowColorLookId => "Brow colour",
+                "nose_length" => "Nose length",
+                "nose_width" => "Nose width",
+                "nose_height" => "Nose height",
+                "lips_full" => "Lip fullness",
+                "mouth_width" => "Mouth width",
+                "mouth_height" => "Mouth height",
+                HumanBody.FangsLookId => "Fangs",
+                "ear_size" => "Ear size",
+                HumanBody.BlushLookId => "Blush",
+                HumanBody.BeautyMarkLookId => "Beauty mark",
+                HumanBody.LipstickColorLookId => "Lipstick",
+                HumanBody.LipstickStrengthLookId => "Lipstick intensity",
+                HumanBody.EyeshadowColorLookId => "Eyeshadow",
+                HumanBody.EyelinerColorLookId => "Eyeliner",
+                FaceMoods.LookId => "Resting expression",
+                "hair_style" => "Hairstyle",
+                "hair_color" => "Hair colour",
+                "hair_bangs" => "Bangs length",
+                "hair_sides" => "Side length",
+                "hair_back" => "Back length",
+                "hair_locks" => "Lock length",
+                "hair_side_lean" => "Longer side",
+                "hair_bangs_lean" => "Bangs part",
+                HumanBody.HairShineLookId => "Hair shine",
+                "hair_accessory" => "Accessory 1",
+                "hair_accessory_2" => "Accessory 2",
+                "beard_style" => "Beard",
+                _ => def.Label,
+            })
+        : def.Label;
+
+    static string CreatorControlHint(string hint) => Loc.IsEnglish && hint != null
+        ? hint switch
+        {
+            "Delgado — Robusto" => "Slim — Broad",
+            "Pequeña — Grande" => "Small — Large",
+            "Tono cicatriz" => "Scar tint",
+            "Punta — Ancho" => "Pointed — Wide",
+            "Sin — Muchas" => "None — Heavy",
+            "Abierto — Pesado" => "Wide — Hooded",
+            "Redondo — Rasgado" => "Round — Narrow",
+            "Caída — Hacia arriba" => "Downturned — Upturned",
+            "Baja — Alta" => "Low — High",
+            "Finas — Gruesas" => "Thin — Thick",
+            "Igual al pelo" => "Matches hair",
+            "Sin — Intenso" => "None — Rich",
+            "Ninguno" => "None",
+            "Suave — Fuerte" => "Subtle — Bold",
+            "Por defecto" => "Default",
+            "Izquierdo — Derecho" => "Left — Right",
+            "Mate — Brillante" => "Matte — Glossy",
+            _ => hint,
+        }
+        : hint;
+
+    static readonly string[] BrowOptionsEn = { "Straight", "Arched", "Thin", "Thick", "Short" };
+    static readonly string[] PupilShapeOptionsEn = { "Normal", "Heart", "Star", "Slit", "Rune" };
+    static readonly string[] BeautyMarkOptionsEn = { "None", "Under right eye", "Under left eye", "Right of mouth", "Left of mouth", "Chin" };
+    static readonly string[] MarkShapeOptionsEn = { "None", "Scar", "Claw", "Stitched scar", "Star", "Heart", "Moon", "Rune", "Tribal band", "Bruise" };
+    static readonly string[] MarkPlaceOptionsEn =
+    {
+        "Right cheek", "Left cheek", "Forehead", "Right eye", "Neck",
+        "Right chest", "Left chest", "Back",
+        "Right shoulder", "Left shoulder", "Right arm", "Left arm",
+        "Right thigh", "Left thigh",
+    };
+    static readonly string[] MarkMirrorOptionsEn = { "No", "Yes" };
+    static readonly string[] HairStyleOptionsEn =
+    {
+        "Buzzed", "Short", "Messy short", "Medium bob", "Shoulder-length", "Long straight",
+        "Long wavy", "Ponytail", "Twin tails", "Bun", "Braid", "Long bangs",
+        "Bangs", " Tousled", "Waist-length", "Loose flow", "Half-up tails", "Braided crown"
+    };
+    static readonly string[] FangOptionsEn = { "None", "Upper", "Lower", "Upper & lower", "Large upper", "Large upper & lower" };
+    static readonly string[] BeardStyleOptionsEn = { "Clean-shaven", "Stubble", "Chin & sideburns", "Moustache", "Goatee", "Scruffy", "Viking", "Wizard" };
+
+    static string CreatorOptionLabel(CreatorControlDef def, int index)
+    {
+        if (!Loc.IsEnglish) return def.Options[index];
+        return def.Id switch
+        {
+            HumanBody.BrowStyleLookId => BrowOptionsEn[index],
+            HumanBody.PupilShapeLookId => PupilShapeOptionsEn[index],
+            HumanBody.BeautyMarkLookId => BeautyMarkOptionsEn[index],
+            HumanBody.Mark1ShapeLookId or HumanBody.Mark2ShapeLookId or HumanBody.Mark3ShapeLookId => MarkShapeOptionsEn[index],
+            HumanBody.Mark1PlaceLookId or HumanBody.Mark2PlaceLookId or HumanBody.Mark3PlaceLookId => MarkPlaceOptionsEn[index],
+            HumanBody.Mark1MirrorLookId or HumanBody.Mark2MirrorLookId or HumanBody.Mark3MirrorLookId => MarkMirrorOptionsEn[index],
+            "hair_style" => HairStyleOptionsEn[index],
+            HumanBody.FangsLookId => FangOptionsEn[index],
+            "beard_style" => BeardStyleOptionsEn[index],
+            "hair_accessory" or "hair_accessory_2" when index == 0 => "None",
+            _ => def.Options[index],
+        };
+    }
+
+    static readonly string[] EyeTypeNamesEn = { "Round", "Soft", "Sharp", "Cat", "Half-lidded" };
 
     static readonly Color[] SkinPalette =
     {
@@ -618,10 +801,10 @@ public partial class GuildBootstrap
 
     // What stops the character from being created, or null.
     string DraftNameProblem() =>
-        string.IsNullOrWhiteSpace(draftLook?.Name) ? "Falta el nombre"
-        : string.IsNullOrWhiteSpace(draftLook.Surname) ? "Falta el apellido"
-        : string.IsNullOrWhiteSpace(draftLook.Alias) ? "Falta el apodo"
-        : draftLook.Name.Length > CreatorMaxNameLength || draftLook.Surname.Length > CreatorMaxNameLength || draftLook.Alias.Length > AliasGen.MaxLength ? "Nombre demasiado largo"
+        string.IsNullOrWhiteSpace(draftLook?.Name) ? Loc.T("Falta el nombre", "Missing first name")
+        : string.IsNullOrWhiteSpace(draftLook.Surname) ? Loc.T("Falta el apellido", "Missing surname")
+        : string.IsNullOrWhiteSpace(draftLook.Alias) ? Loc.T("Falta el apodo", "Missing alias")
+        : draftLook.Name.Length > CreatorMaxNameLength || draftLook.Surname.Length > CreatorMaxNameLength || draftLook.Alias.Length > AliasGen.MaxLength ? Loc.T("Nombre demasiado largo", "Name is too long")
         : null;
 
     void ConfirmCreateCharacter()
@@ -702,7 +885,7 @@ public partial class GuildBootstrap
         GUILayout.BeginArea(area);
         GUILayout.BeginVertical(UiTheme.Window, GUILayout.Width(leftW));
 
-        GUILayout.Label("Creador de personaje", UiTheme.WindowTitle);
+        GUILayout.Label(Loc.T("Creador de personaje", "Character Creator"), UiTheme.WindowTitle);
         GUILayout.Space(gap * 0.5f);
 
         GUILayout.BeginHorizontal();
@@ -710,7 +893,7 @@ public partial class GuildBootstrap
         {
             var branch = (CreatorBranch)i;
             GUI.contentColor = creatorBranch == branch ? UiTheme.AccentColor : prevColor;
-            if (UiTheme.FitButton(CreatorBranchNames[i], UiTheme.Button, tabH))
+            if (UiTheme.FitButton(CreatorBranchLabel(branch), UiTheme.Button, tabH))
             {
                 if (creatorBranch != branch)
                 {
@@ -734,7 +917,7 @@ public partial class GuildBootstrap
         foreach (string sub in subBranches)
         {
             GUI.contentColor = sub == creatorSubBranch ? UiTheme.AccentColor : prevColor;
-            if (UiTheme.FitButton(sub, UiTheme.Button, subH))
+            if (UiTheme.FitButton(CreatorSubBranchLabel(sub), UiTheme.Button, subH))
             {
                 creatorSubBranch = sub;
                 creatorScroll = Vector2.zero;
@@ -757,7 +940,7 @@ public partial class GuildBootstrap
         GUILayout.BeginArea(area);
         GUILayout.BeginVertical(UiTheme.Window, GUILayout.Width(rightW), GUILayout.Height(maxH));
 
-        GUILayout.Label($"{CreatorBranchNames[(int)creatorBranch]} · {creatorSubBranch}", UiTheme.WindowTitle);
+        GUILayout.Label($"{CreatorBranchLabel(creatorBranch)} · {CreatorSubBranchLabel(creatorSubBranch)}", UiTheme.WindowTitle);
         GUILayout.Space(gap * 0.5f);
         DrawCreatorSectionTools(s);
 
@@ -784,11 +967,12 @@ public partial class GuildBootstrap
     // Shortcuts above every page: the age bar (moves the other bars, which stay editable) and the eye type buttons.
     void DrawCreatorQuickControls(float s, float gap)
     {
+        UiTheme.Block(Loc.T("Atajos", "Shortcuts"), UiTheme.WindowText, UiTheme.AccentColor);
         int maturity = Mathf.Clamp(draftLook.Get(CreatorPresets.MaturityId, 0), 0, CreatorPresets.MaturityMax);
         GUILayout.BeginHorizontal();
-        GUILayout.Label("Madurez", UiTheme.WindowText);
+        GUILayout.Label(Loc.T("Madurez", "Maturity"), UiTheme.WindowText);
         GUILayout.FlexibleSpace();
-        GUILayout.Label("Joven — Madura", UiTheme.WindowSmall);
+        GUILayout.Label(Loc.T("Joven — Madura", "Young — Mature"), UiTheme.WindowSmall);
         GUILayout.Space(Mathf.Round(6f * s));
         GUILayout.Label(maturity.ToString(), UiTheme.WindowSmall);
         GUILayout.EndHorizontal();
@@ -796,31 +980,34 @@ public partial class GuildBootstrap
         if (next != maturity) CreatorPresets.MoveMaturity(draftLook, next, draftLook.Female, creatorMaturityMemory);
 
         GUILayout.Space(gap * 0.5f);
-        GUILayout.Label("Tipo de ojos", UiTheme.WindowText);
+        GUILayout.Label(Loc.T("Tipo de ojos", "Eye preset"), UiTheme.WindowText);
         float eyeBtnH = Mathf.Round(CreatorControlButtonHeight * s);
         GUILayout.BeginHorizontal();
         for (int i = 0; i < CreatorPresets.EyeTypeNames.Length; i++)
         {
-            if (UiTheme.FitButton(CreatorPresets.EyeTypeNames[i], UiTheme.Button, eyeBtnH))
+            string eyeName = Loc.IsEnglish ? EyeTypeNamesEn[i] : CreatorPresets.EyeTypeNames[i];
+            if (UiTheme.FitButton(eyeName, UiTheme.Button, eyeBtnH))
                 CreatorPresets.ApplyEyeType(draftLook, i);
         }
         GUILayout.EndHorizontal();
-        GUILayout.Space(gap);
+        UiTheme.Block(CreatorSubBranchLabel(creatorSubBranch), UiTheme.WindowText, UiTheme.AccentColor);
     }
 
     void DrawCreatorControl(CreatorControlDef def, float s)
     {
         int current = draftLook.Get(def.Id, def.DefaultValue);
+        string controlLabel = CreatorControlLabel(def);
+        string controlHint = CreatorControlHint(def.Hint);
         switch (def.Kind)
         {
             case CreatorControlKind.Slider:
             {
                 GUILayout.BeginHorizontal();
-                GUILayout.Label(def.Label, UiTheme.WindowText);
+                GUILayout.Label(controlLabel, UiTheme.WindowText);
                 GUILayout.FlexibleSpace();
-                if (!string.IsNullOrEmpty(def.Hint))
+                if (!string.IsNullOrEmpty(controlHint))
                 {
-                    GUILayout.Label(def.Hint, UiTheme.WindowSmall);
+                    GUILayout.Label(controlHint, UiTheme.WindowSmall);
                     GUILayout.Space(Mathf.Round(6f * s));
                 }
                 GUILayout.Label(current.ToString(), UiTheme.WindowSmall);
@@ -839,11 +1026,11 @@ public partial class GuildBootstrap
                 float btnH = Mathf.Round(CreatorControlButtonHeight * s);
                 float arrowW = Mathf.Round(CreatorArrowButtonWidth * s);
 
-                GUILayout.Label(def.Label, UiTheme.WindowText);
+                GUILayout.Label(controlLabel, UiTheme.WindowText);
                 GUILayout.BeginHorizontal();
                 if (UiTheme.FitButton("<", UiTheme.Button, arrowW, btnH))
                     draftLook.Set(def.Id, (index + count - 1) % count);
-                string shown = def.Id == FaceMoods.LookId ? DisplayText.FaceMood(def.Options[index], draftLook.Female) : def.Options[index];
+                string shown = def.Id == FaceMoods.LookId ? DisplayText.FaceMood(def.Options[index], draftLook.Female) : CreatorOptionLabel(def, index);
                 UiTheme.FitLabel(shown, CreatorChoiceLabelStyle(), btnH);
                 if (UiTheme.FitButton(">", UiTheme.Button, arrowW, btnH))
                     draftLook.Set(def.Id, (index + 1) % count);
@@ -859,11 +1046,11 @@ public partial class GuildBootstrap
                 float gap = Mathf.Round(CreatorSwatchGap * s);
 
                 GUILayout.BeginHorizontal();
-                GUILayout.Label(def.Label, UiTheme.WindowText);
-                if (index == 0 && count > 0 && !string.IsNullOrEmpty(def.Hint))
+                GUILayout.Label(controlLabel, UiTheme.WindowText);
+                if (index == 0 && count > 0 && !string.IsNullOrEmpty(controlHint))
                 {
                     GUILayout.FlexibleSpace();
-                    GUILayout.Label(def.Hint, UiTheme.WindowSmall);
+                    GUILayout.Label(controlHint, UiTheme.WindowSmall);
                 }
                 GUILayout.EndHorizontal();
                 for (int rowStart = 0; rowStart < count; rowStart += CreatorSwatchRowLimit)
@@ -926,7 +1113,7 @@ public partial class GuildBootstrap
     {
         float btnH = Mathf.Round(CreatorControlButtonHeight * s);
         GUILayout.Space(Mathf.Round(CreatorRowGap * s));
-        GUILayout.Label("Probar gestos", UiTheme.WindowText);
+        GUILayout.Label(Loc.T("Probar gestos", "Test expressions"), UiTheme.WindowText);
         for (int row = 0; row < FaceMoods.Gestures.Length; row += FaceGesturesPerRow)
         {
             GUILayout.BeginHorizontal();
@@ -950,10 +1137,10 @@ public partial class GuildBootstrap
 
         GUILayout.Space(Mathf.Round(CreatorRowGap * s));
         GUILayout.BeginHorizontal();
-        GUILayout.Label("Un ojo de cada color", UiTheme.WindowText);
+        GUILayout.Label(Loc.T("Un ojo de cada color", "Heterochromia"), UiTheme.WindowText);
         GUILayout.FlexibleSpace();
         GUI.contentColor = on ? UiTheme.AccentColor : prev;
-        if (UiTheme.FitButton(on ? "Sí" : "No", UiTheme.Button, Mathf.Round(CreatorArrowButtonWidth * s * 2f), btnH))
+        if (UiTheme.FitButton(on ? Loc.T("Sí", "Yes") : Loc.T("No", "No"), UiTheme.Button, Mathf.Round(CreatorArrowButtonWidth * s * 2f), btnH))
         {
             Color left = PaletteAt(def.Colors, draftLook.Get(def.Id));
             draftLook.Set(HumanBody.EyeRightLookId, on ? 0 : ColorCode.FreeValue(ColorCode.Pack(left.r, left.g, left.b)));
@@ -962,7 +1149,7 @@ public partial class GuildBootstrap
         GUILayout.EndHorizontal();
         if (!on) return;
 
-        GUILayout.Label("Ojo derecho", UiTheme.WindowText);
+        GUILayout.Label(Loc.T("Ojo derecho", "Right eye"), UiTheme.WindowText);
         uint rgb = ColorCode.RgbOfFree(right);
         for (int rowStart = 0; rowStart < def.Colors.Length; rowStart += CreatorSwatchRowLimit)
         {
@@ -985,7 +1172,7 @@ public partial class GuildBootstrap
 
     void DrawCreatorPreviewNotice(float s, float margin, float bottomH)
     {
-        var content = new GUIContent("Arrastra para girar · rueda para acercar · Ctrl+Z deshace");
+        var content = new GUIContent(Loc.T("Arrastra para girar · rueda para acercar · Ctrl+Z deshace", "Drag to rotate · scroll to zoom · Ctrl+Z to undo"));
         Vector2 size = UiTheme.WindowSmall.CalcSize(content);
         float w = Mathf.Max(Mathf.Ceil(size.x) + UiTheme.Window.padding.horizontal + 8f, Mathf.Round(CreatorPreviewNoticeWidth * s));
         float h = Mathf.Max(Mathf.Ceil(size.y) + UiTheme.Window.padding.vertical + 2f, Mathf.Round(CreatorPreviewNoticeHeight * s));
@@ -1017,14 +1204,14 @@ public partial class GuildBootstrap
             GUILayout.Space(gap * 0.5f);
             string next = GUILayout.TextField(value ?? "", max, UiTheme.Window, GUILayout.MinWidth(Mathf.Round(CreatorNameFieldWidth * s)), GUILayout.Height(btnH));
             GUILayout.Space(gap * 0.5f);
-            if (UiTheme.FitButton("Al azar", UiTheme.Button, rollW, btnH)) next = roll();
+            if (UiTheme.FitButton(Loc.T("Al azar", "Random"), UiTheme.Button, rollW, btnH)) next = roll();
             return next.Length > max ? next.Substring(0, max) : next;
         }
-        draftLook.Name = Field("Nombre", draftLook.Name, CreatorMaxNameLength, () => { RollDraftName(); return draftLook.Name; });
+        draftLook.Name = Field(Loc.T("Nombre", "First name"), draftLook.Name, CreatorMaxNameLength, () => { RollDraftName(); return draftLook.Name; });
         GUILayout.Space(gap * 1.5f);
-        draftLook.Surname = Field("Apellido", draftLook.Surname, CreatorMaxNameLength, () => { RollDraftSurname(); return draftLook.Surname; });
+        draftLook.Surname = Field(Loc.T("Apellido", "Surname"), draftLook.Surname, CreatorMaxNameLength, () => { RollDraftSurname(); return draftLook.Surname; });
         GUILayout.Space(gap * 1.5f);
-        draftLook.Alias = Field("Apodo", draftLook.Alias, AliasGen.MaxLength, () => { RollDraftAlias(); return draftLook.Alias; });
+        draftLook.Alias = Field(Loc.T("Apodo", "Alias"), draftLook.Alias, AliasGen.MaxLength, () => { RollDraftAlias(); return draftLook.Alias; });
         GUILayout.EndHorizontal();
         UiTheme.Corners(GUILayoutUtility.GetLastRect());
         GUILayout.EndArea();
@@ -1044,15 +1231,15 @@ public partial class GuildBootstrap
         GUILayout.BeginArea(area);
         GUILayout.BeginHorizontal(UiTheme.Window, GUILayout.Width(barW), GUILayout.Height(bottomH));
 
-        GUILayout.Label("Sexo", UiTheme.WindowText, GUILayout.Height(btnH));
+        GUILayout.Label(Loc.T("Sexo", "Sex"), UiTheme.WindowText, GUILayout.Height(btnH));
         GUILayout.Space(gap * 0.5f);
 
         GUI.contentColor = !draftLook.Female ? UiTheme.AccentColor : prevColor;
-        if (UiTheme.FitButton("Hombre", UiTheme.Button, sexW, btnH))
+        if (UiTheme.FitButton(Loc.T("Hombre", "Male"), UiTheme.Button, sexW, btnH))
             SwitchCreatorSex(false);
 
         GUI.contentColor = draftLook.Female ? UiTheme.AccentColor : prevColor;
-        if (UiTheme.FitButton("Mujer", UiTheme.Button, sexW, btnH))
+        if (UiTheme.FitButton(Loc.T("Mujer", "Female"), UiTheme.Button, sexW, btnH))
         {
             SwitchCreatorSex(true);
             var subs = SubBranchesFor(creatorBranch, true);
@@ -1064,25 +1251,25 @@ public partial class GuildBootstrap
         GUILayout.FlexibleSpace();
 
         GUI.contentColor = showCreatorDesigns ? UiTheme.AccentColor : prevColor;
-        if (UiTheme.FitButton("Diseños", UiTheme.Button, actW, btnH)) showCreatorDesigns = !showCreatorDesigns;
+        if (UiTheme.FitButton(Loc.T("Diseños", "Designs"), UiTheme.Button, actW, btnH)) showCreatorDesigns = !showCreatorDesigns;
         GUI.contentColor = prevColor;
         GUILayout.Space(gap * 0.5f);
-        if (UiTheme.FitButton("Aleatorio", UiTheme.Button, actW, btnH))
+        if (UiTheme.FitButton(Loc.T("Aleatorio", "Randomize"), UiTheme.Button, actW, btnH))
             RandomizeCreatorValues();
 
         GUILayout.Space(gap * 0.5f);
-        if (UiTheme.FitButton("Restablecer", UiTheme.Button, actW, btnH))
+        if (UiTheme.FitButton(Loc.T("Restablecer", "Reset"), UiTheme.Button, actW, btnH))
             ResetCreatorValuesToDefault();
 
         GUILayout.Space(gap * 0.5f);
-        if (UiTheme.FitButton("Volver", UiTheme.Button, actW, btnH))
+        if (UiTheme.FitButton(Loc.T("Volver", "Back"), UiTheme.Button, actW, btnH))
             ReturnFromCreator();
 
         GUILayout.Space(gap * 0.5f);
         string problem = DraftNameProblem();
         if (problem == null)
         {
-            if (UiTheme.FitButton("Crear personaje", UiTheme.Button, createW, btnH))
+            if (UiTheme.FitButton(Loc.T("Crear personaje", "Create character"), UiTheme.Button, createW, btnH))
                 ConfirmCreateCharacter();
         }
         else
