@@ -392,18 +392,56 @@ public partial class GuildBootstrap
     {
         if (marker) return;
         // The footprint under the preview or aimed piece: green where valid, red where blocked.
-        marker = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        marker.name = "Huella";
-        DestroyImmediate(marker.GetComponent<Collider>());
+        marker = new GameObject("Huella");
+        for (int i = 0; i < 4; i++)
+        {
+            var edge = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            edge.name = "Borde" + i;
+            edge.transform.SetParent(marker.transform, false);
+            DestroyImmediate(edge.GetComponent<Collider>());
+        }
+        var fill = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        fill.name = "Relleno";
+        fill.transform.SetParent(marker.transform, false);
+        DestroyImmediate(fill.GetComponent<Collider>());
     }
+
+    const float MarkerBorderThickness = 0.06f;
 
     void ShowMarker(Rect footprint, bool green)
     {
         EnsureMarker();
         marker.SetActive(true);
         marker.transform.position = new Vector3(footprint.center.x, MarkerY, footprint.center.y);
-        marker.transform.localScale = new Vector3(footprint.width, 0.01f, footprint.height);
-        marker.GetComponent<Renderer>().sharedMaterial = Furniture.Glow(green ? new Color(0.3f, 1f, 0.4f) : new Color(1f, 0.2f, 0.15f), 0.8f).Material;
+        marker.transform.localScale = Vector3.one;
+        var mat = Furniture.Glow(green ? new Color(0.3f, 1f, 0.4f) : new Color(1f, 0.2f, 0.15f), 0.8f).Material;
+        float w = footprint.width;
+        float h = footprint.height;
+        float t = MarkerBorderThickness;
+        var b0 = marker.transform.GetChild(0);
+        b0.localPosition = new Vector3(0f, 0f, h * 0.5f);
+        b0.localScale = new Vector3(w + t, 0.012f, t);
+        var b1 = marker.transform.GetChild(1);
+        b1.localPosition = new Vector3(0f, 0f, -h * 0.5f);
+        b1.localScale = new Vector3(w + t, 0.012f, t);
+        var b2 = marker.transform.GetChild(2);
+        b2.localPosition = new Vector3(w * 0.5f, 0f, 0f);
+        b2.localScale = new Vector3(t, 0.012f, h);
+        var b3 = marker.transform.GetChild(3);
+        b3.localPosition = new Vector3(-w * 0.5f, 0f, 0f);
+        b3.localScale = new Vector3(t, 0.012f, h);
+        for (int i = 0; i < 4; i++)
+            marker.transform.GetChild(i).GetComponent<Renderer>().sharedMaterial = mat;
+
+        // Keep the centre transparent when valid so rugs and furniture show their real pattern/colour.
+        var fill = marker.transform.GetChild(4);
+        fill.gameObject.SetActive(!green);
+        if (!green)
+        {
+            fill.localPosition = Vector3.zero;
+            fill.localScale = new Vector3(w, 0.01f, h);
+            fill.GetComponent<Renderer>().sharedMaterial = mat;
+        }
     }
 
     void CreateGhost(int entry, int seed)
@@ -587,8 +625,10 @@ public partial class GuildBootstrap
         return best;
     }
 
+    const float BuildGridStep = 0.1f;
+
     static Vector3 SnapFloorPoint(Vector3 point) =>
-        new Vector3(Mathf.Round(point.x * 2) / 2, 0, Mathf.Round(point.z * 2) / 2);
+        new Vector3(Mathf.Round(point.x / BuildGridStep) * BuildGridStep, 0, Mathf.Round(point.z / BuildGridStep) * BuildGridStep);
 
     static void SnapPieceTransform(FurnitureType model, Vector3 floorPoint, float rawYaw, out Vector3 snappedPos, out float snappedYaw)
     {

@@ -1297,8 +1297,29 @@ namespace AdventurersGuild.Core
 
         static (int X, int Z)? ResolvePenCell(ForestMap map)
         {
-            // Prefer an empty clearing with no woodcutter yard / cabin / POI props; never build the corral on top of a lumber yard.
+            // A sheep pen belongs beside an inhabited farm rather than isolated in the wilds, while still keeping clear of woodcutter yards and structure props.
             bool hasEnt = TryGetEntranceCell(map, out int entX, out int entZ);
+            var farms = UnusedSpots(map, ForestSpotKind.Farm, null);
+            if (farms.Count > 0 && map?.Nav != null)
+            {
+                var farm = farms[0];
+                (int X, int Z)? bestNearFarm = null;
+                int bestFarmSq = int.MaxValue;
+                int w = map.Nav.Width, h = map.Nav.Height;
+                for (int z = PenOpenHalfSpanCells + 2; z < h - PenOpenHalfSpanCells - 2; z += 2)
+                {
+                    for (int x = PenOpenHalfSpanCells + 2; x < w - PenOpenHalfSpanCells - 2; x += 2)
+                    {
+                        if (!IsOpenCorralFootprint(map, x, z)) continue;
+                        int d2 = DistSq(x, z, farm.X, farm.Z);
+                        if (d2 < 36 || d2 > 30 * 30) continue; // right beside the farm, not on top of the farmhouse
+                        if (!bestNearFarm.HasValue || d2 < bestFarmSq) { bestNearFarm = (x, z); bestFarmSq = d2; }
+                    }
+                }
+                if (bestNearFarm.HasValue) return bestNearFarm;
+            }
+
+            // Fallback: prefer an empty clearing with no woodcutter yard / cabin / POI props; never build the corral on top of a lumber yard.
             var clearings = UnusedSpots(map, ForestSpotKind.Clearing, null);
             if (clearings.Count > 0)
             {
@@ -1333,9 +1354,8 @@ namespace AdventurersGuild.Core
                 if (bestOpen.HasValue) return bestOpen;
             }
 
-            if (clearings.Count > 0) return (clearings[0].X, clearings[0].Z);
-            var farms = UnusedSpots(map, ForestSpotKind.Farm, null);
             if (farms.Count > 0) return (farms[0].X, farms[0].Z);
+            if (clearings.Count > 0) return (clearings[0].X, clearings[0].Z);
 
             return hasEnt ? ((int X, int Z)?)(entX, entZ) : null;
         }

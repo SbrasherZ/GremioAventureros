@@ -277,7 +277,7 @@ namespace AdventurersGuild.Core.Tests
         }
 
         [Test]
-        public void ExperiencedAdventurersBuySpareCanteensUpToCarryLimit()
+        public void AdventurersDoNotBuySpareCanteensOnceTheyOwnOne()
         {
             var g = NewGuild();
             var veteran = Add(g, "Bram", copper: 500, cook: true, water: 1);
@@ -285,20 +285,14 @@ namespace AdventurersGuild.Core.Tests
             veteran.Experience = 25;
 
             var offer = g.NextTradeOffer(veteran);
-            Assert.IsNotNull(offer);
-            Assert.IsFalse(offer.Selling);
-            CollectionAssert.AreEqual(new[] { (ShowcaseTuning.CanteenId, 1) }, Items(offer));
-            Assert.IsNull(g.TradeBlocker(offer));
-            Assert.IsTrue(g.AcceptTrade(offer));
-            Assert.AreEqual((1, 1), (veteran.Water, veteran.EmptyCanteens));
+            if (offer != null)
+                CollectionAssert.DoesNotContain(Items(offer), (ShowcaseTuning.CanteenId, 1));
 
-            // Automatic receptionist path buys the third canteen and stops at CanteenCarry (3).
             g.CounterApprovalNeeded = false;
             g.BossAtShop = true;
-            Assert.IsTrue(g.TryBuySpareCanteen(veteran, out int paid));
-            Assert.Greater(paid, 0);
-            Assert.AreEqual((1, 2), (veteran.Water, veteran.EmptyCanteens));
-            Assert.IsFalse(g.TryBuySpareCanteen(veteran, out _));
+            Assert.IsFalse(g.TryBuySpareCanteen(veteran, out int paid));
+            Assert.AreEqual(0, paid);
+            Assert.AreEqual((1, 0), (veteran.Water, veteran.EmptyCanteens));
         }
 
         [Test]

@@ -129,7 +129,7 @@ public static class GuildHall
         {
             var r = InnerRect(room.Rect);
             if (!r.Contains(new Vector2(point.x, point.z))) continue;
-            float Along(float v) => Mathf.Round(v * 2f) / 2f;
+            float Along(float v) => Mathf.Round(v * 10f) / 10f;
             float north = r.yMax - point.z, south = point.z - r.yMin, east = r.xMax - point.x, west = point.x - r.xMin;
             float nearest = Mathf.Min(Mathf.Min(north, south), Mathf.Min(east, west));
             if (nearest == north) return new Vector3(Along(point.x), 0f, r.yMax);

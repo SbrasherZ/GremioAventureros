@@ -39,7 +39,9 @@ public sealed partial class HeavyArmour
         return part == null ? Array.Empty<string>() : new[] { prefix + part + ArcherManUncommonVariantOf(piece.Seed) };
     }
 
-    // No head piece yet (the hood is lowered on the mantle): the Head slot falls back to what the wearer wore before.
+    // Men have no ranger head piece yet; women reuse the archer hat meshes so Uncommon cloth hats always render.
     static string[] ArcherManUncommonPieces(GearItem piece) => RangerPieces(ArcherManUncommonPrefix, piece);
-    static string[] ArcherWomanMontarazPieces(GearItem piece) => RangerPieces(ArcherWomanMontarazPrefix, piece);
+    static string[] ArcherWomanMontarazPieces(GearItem piece) => piece.Slot == GearSlot.Head
+        ? new[] { ArcherHeadPrefix + ArcherHeadShape(piece) }
+        : RangerPieces(ArcherWomanMontarazPrefix, piece);
 }

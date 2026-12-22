@@ -159,17 +159,8 @@ namespace AdventurersGuild.Core
             return Purchase(a, ShowcaseTuning.TorchId, 1, price, ShowcaseTuning.TorchCrownCost);
         }
 
-        // Experienced adventurers buy spare canteens up to CanteenCarry once they have mission experience and comfortable savings.
-        TradeOffer SpareCanteenDeal(Adventurer a)
-        {
-            if (a == null || a == PlayerAdventurer) return null;
-            int total = a.Water + a.EmptyCanteens;
-            if (total <= 0 || total >= ShowcaseTuning.CanteenCarry) return null;
-            if (a.Experience <= 0 && a.Level <= 1 && a.Rank == Rank.F) return null;
-            int price = ShowcasePrice(Story?.FindResource(ShowcaseTuning.CanteenId));
-            if (price <= 0 || !CanComfortablyPay(a, price)) return null;
-            return Purchase(a, ShowcaseTuning.CanteenId, 1, price, ShowcaseTuning.CanteenCrownCost);
-        }
+        // Disabled: NPCs buy a single canteen via CanteenDeal and refill it at the well instead of hoarding spares.
+        TradeOffer SpareCanteenDeal(Adventurer a) => null;
 
         TradeOffer WheatDeal(Adventurer a)
         {
