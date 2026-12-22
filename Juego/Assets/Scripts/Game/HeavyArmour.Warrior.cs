@@ -48,14 +48,14 @@ public sealed partial class HeavyArmour
     static bool IsWarriorLegs(string piece) => piece.StartsWith(WarriorLegs, StringComparison.Ordinal) || piece.StartsWith(MailManLegs, StringComparison.Ordinal);
     static bool IsWarriorBoots(string piece) => piece.StartsWith(WarriorBoots, StringComparison.Ordinal) || piece.StartsWith(MailManBoots, StringComparison.Ordinal);
 
-    // The meshes of a mail piece on a woman warrior (names under Resources/Armaduras without _f), or empty when none applies.
+    // The meshes of a mail piece on any woman whose class can wear mail (Warrior, Knight), or empty when none applies.
     // shortcut: every rarity wears this Common model until its own is made.
     // Chest wears pecho and hombrera together; Head keeps whatever head gear the wearer already has.
     public static string[] WarriorPieces(GearItem piece, bool woman, AdventurerClass? cls)
     {
         if (piece == null || piece.Kind != GearKind.Armour || piece.Weight != Armour.Mail) return Array.Empty<string>();
         if (!woman) return MailManPieces(piece, cls);
-        if (cls != AdventurerClass.Warrior) return Array.Empty<string>();
+        if (cls == null || !ArmouryTuning.CanWear(cls.Value, Armour.Mail)) return Array.Empty<string>();
         return piece.Slot switch
         {
             GearSlot.Chest => new[] { WarriorTop, WarriorShoulder },

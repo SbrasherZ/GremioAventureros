@@ -60,8 +60,9 @@ public class MailManSetTests : GuildSceneFixture
         Assert.IsEmpty(HeavyArmour.WarriorPieces(Item(GearSlot.Chest, Rarity.Common), false, null), "no class, no set");
         Assert.IsEmpty(HeavyArmour.WarriorPieces(GearItem.OfArmour(GearSlot.Chest, Armour.Leather, Rarity.Common, 0), false, AdventurerClass.Warrior), "leather is not mail");
         CollectionAssert.AreEqual(new[] { HeavyArmour.WarriorTop, HeavyArmour.WarriorShoulder },
-            HeavyArmour.WarriorPieces(Item(GearSlot.Chest, Rarity.Common, 3), true, AdventurerClass.Warrior), "hers");
-        Assert.IsEmpty(HeavyArmour.WarriorPieces(Item(GearSlot.Chest, Rarity.Common), true, AdventurerClass.Knight), "hers stays the warrior's");
+            HeavyArmour.WarriorPieces(Item(GearSlot.Chest, Rarity.Common, 3), true, AdventurerClass.Warrior), "hers (Warrior)");
+        CollectionAssert.AreEqual(new[] { HeavyArmour.WarriorTop, HeavyArmour.WarriorShoulder },
+            HeavyArmour.WarriorPieces(Item(GearSlot.Chest, Rarity.Common, 3), true, AdventurerClass.Knight), "hers (Knight can wear mail)");
     }
 
     [Test]

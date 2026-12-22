@@ -132,7 +132,6 @@ public class WarriorSetTests : GuildSceneFixture
         foreach (var (cls, gender, weight) in new[]
         {
             (AdventurerClass.Warrior, Gender.Male, Armour.Mail),
-            (AdventurerClass.Knight, Gender.Female, Armour.Mail),
             (AdventurerClass.Brawler, Gender.Female, Armour.Mail),
             (AdventurerClass.Thief, Gender.Female, Armour.Mail),
             (AdventurerClass.Warrior, Gender.Female, Armour.Plate),
@@ -146,6 +145,13 @@ public class WarriorSetTests : GuildSceneFixture
             Object.Destroy(f.gameObject);
             yield return null;
         }
+
+        // Female Knight can also wear Mail (ArmouryTuning.CanWear(Knight, Mail)).
+        var knightMail = Dress(Wearer(rarity: Rarity.Common, cls: AdventurerClass.Knight, gender: Gender.Female, weight: Armour.Mail));
+        yield return null;
+        Assert.IsTrue(Any(knightMail), "Female Knight wearing Mail should display the mail set");
+        Object.Destroy(knightMail.gameObject);
+        yield return null;
 
         // Mix piece-by-piece with Knight (Plate) and Leather (Rare/Epic).
         var chestAndKnight = Wearer(slots: GearSlot.Chest);
