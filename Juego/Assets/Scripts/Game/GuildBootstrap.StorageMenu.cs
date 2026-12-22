@@ -34,6 +34,7 @@ public partial class GuildBootstrap
     };
 
     bool showStorageMenu;
+    bool storageAlchemyOnly;
     StorageTab storageTab = StorageTab.Weapons;
     Vector2 storageWeaponsScroll;
     Vector2 storageResourcesScroll;
@@ -72,12 +73,14 @@ public partial class GuildBootstrap
 
     void OpenStorageAlchemyTab()
     {
+        storageAlchemyOnly = true;
         storageTab = StorageTab.Alchemy;
         OpenStorageMenu();
     }
 
     void OpenStorageWeaponsTab()
     {
+        storageAlchemyOnly = false;
         storageTab = StorageTab.Weapons;
         OpenStorageMenu();
     }
@@ -104,6 +107,7 @@ public partial class GuildBootstrap
     {
         if (!showStorageMenu) return;
         showStorageMenu = false;
+        storageAlchemyOnly = false;
         Cursor.lockState = chatOpen ? CursorLockMode.None : CursorLockMode.Locked;
     }
 
@@ -139,15 +143,22 @@ public partial class GuildBootstrap
             else if (storageTab == StorageTab.Alchemy) DrawStorageAlchemyTab();
             else DrawStorageSmeltingTab();
         }
+        else if (storageAlchemyOnly)
+        {
+            GUILayout.Label(Loc.T("[ Mesa de Alquimia ]", "[ Alchemy Table ]"), pauseTitleStyle);
+            GUILayout.Space(Mathf.Round(8f * s));
+            DrawStorageAlchemyTab();
+        }
         else
         {
+            if (storageTab != StorageTab.Weapons && storageTab != StorageTab.Resources)
+                storageTab = StorageTab.Weapons;
             GUILayout.Label(Loc.IsEnglish ? $"[ Storage · {guild.Name} ]" : $"[ Almacén · {guild.Name} ]", pauseTitleStyle);
             GUILayout.Space(Mathf.Round(6f * s));
 
             GUILayout.BeginHorizontal();
-            for (int i = 0; i < 6; i++)
+            foreach (var tab in new[] { StorageTab.Weapons, StorageTab.Resources })
             {
-                var tab = (StorageTab)i;
                 GUI.contentColor = tab == storageTab ? UiTheme.AccentColor : Color.white;
                 if (UiTheme.FitButton(StorageTabLabel(tab), UiTheme.Button, tabH))
                     storageTab = tab;
@@ -157,11 +168,7 @@ public partial class GuildBootstrap
             GUILayout.Space(Mathf.Round(8f * s));
 
             if (storageTab == StorageTab.Weapons) DrawStorageWeaponsTab();
-            else if (storageTab == StorageTab.Resources) DrawStorageResourcesTab(area, storageMousePos, ref hoveredResource, ref hoveredResourceUnits);
-            else if (storageTab == StorageTab.Smelting) DrawStorageSmeltingTab();
-            else if (storageTab == StorageTab.Ammo) DrawStorageAmmoTab();
-            else if (storageTab == StorageTab.Alchemy) DrawStorageAlchemyTab();
-            else DrawStorageArmourTab();
+            else DrawStorageResourcesTab(area, storageMousePos, ref hoveredResource, ref hoveredResourceUnits);
         }
 
         GUILayout.Space(Mathf.Round(6f * s));
@@ -226,9 +233,13 @@ public partial class GuildBootstrap
         GUILayout.EndHorizontal();
         GUILayout.Space(Mathf.Round(6f * s));
 
-        if (guild.SaleList.Count == 0 && guild.Storage.Count == 0)
+        bool hasBagWeapons = false;
+        for (int i = 0; i < guild.PlayerGear.Backpack.Length; i++)
+            if (guild.PlayerGear.Backpack[i] is { Kind: GearKind.Weapon, Weapon: not null }) { hasBagWeapons = true; break; }
+
+        if (guild.SaleList.Count == 0 && guild.Storage.Count == 0 && !hasBagWeapons)
         {
-            GUILayout.Label(Loc.T("No hay armas en el almacén.", "No weapons in storage."), pauseBodyStyle);
+            GUILayout.Label(Loc.T("No hay armas en el almacén ni en tu mochila.", "No weapons in storage or your bag."), pauseBodyStyle);
             GUILayout.FlexibleSpace();
             return;
         }
@@ -254,6 +265,35 @@ public partial class GuildBootstrap
             {
                 if (w == null) continue;
                 DrawStoredWeaponRow(w);
+                GUILayout.Space(Mathf.Round(4f * s));
+            }
+        }
+
+        if (hasBagWeapons)
+        {
+            if (guild.SaleList.Count > 0 || guild.Storage.Count > 0) GUILayout.Space(Mathf.Round(8f * s));
+            GUILayout.Label(Loc.T("En tu mochila (depositar al gremio)", "In your bag (deposit to guild)"), pauseHeadingStyle);
+            float toStoreW = Mathf.Round(StorageToBagButtonWidth * s);
+            bool hasSpace = guild.Storage.Count < Guild.WeaponStorageCapacity;
+            for (int i = 0; i < guild.PlayerGear.Backpack.Length; i++)
+            {
+                var item = guild.PlayerGear.Backpack[i];
+                if (item == null || item.Kind != GearKind.Weapon || item.Weapon == null) continue;
+                GUILayout.BeginHorizontal();
+                DrawWeaponRowInfo(item.Weapon);
+                bool prevBtn = GUI.enabled;
+                GUI.enabled = hasSpace;
+                if (UiTheme.FitButton(Loc.T("Al almacén", "To storage"), hasSpace ? UiTheme.Button : UiTheme.ButtonOff, toStoreW, btnH) && hasSpace)
+                {
+                    var w = item.Weapon;
+                    guild.PlayerGear.Backpack[i] = null;
+                    guild.Storage.Add(w);
+                    Log(Loc.IsEnglish ? $"Stored in guild: {DisplayText.WeaponName(w)}" : $"Depositado en el almacén: {DisplayText.WeaponName(w)}", LogTab.Sales);
+                    Save();
+                    hasSpace = guild.Storage.Count < Guild.WeaponStorageCapacity;
+                }
+                GUI.enabled = prevBtn;
+                GUILayout.EndHorizontal();
                 GUILayout.Space(Mathf.Round(4f * s));
             }
         }
@@ -461,65 +501,112 @@ public partial class GuildBootstrap
         GUILayout.Space(Mathf.Round(6f * s));
 
         var rows = ResourceRows();
-        if (rows.Count == 0)
+        bool hasBagResources = false;
+        for (int i = 0; i < guild.PlayerGear.Backpack.Length; i++)
+            if (guild.PlayerGear.Backpack[i] is { Kind: GearKind.Resource, Count: > 0 } bItem && !bItem.HasPartialTorchFuel)
+            { hasBagResources = true; break; }
+
+        if (rows.Count == 0 && !hasBagResources)
         {
-            GUILayout.Label(Loc.T("No hay recursos en el almacén.", "No resources in storage."), pauseBodyStyle);
+            GUILayout.Label(Loc.T("No hay recursos en el almacén ni en tu mochila.", "No resources in storage or your bag."), pauseBodyStyle);
             GUILayout.FlexibleSpace();
         }
         else
         {
             storageResourcesScroll = GUILayout.BeginScrollView(storageResourcesScroll, GUILayout.ExpandWidth(true), GUILayout.ExpandHeight(true));
-            foreach (var r in rows)
+            if (rows.Count > 0)
             {
-                int units = guild.Stock.TryGetValue(r.Id, out int n) ? n : 0;
-                int price = guild.PriceToday(r);
-                ResourceUse use = guild.UseOf(r.Id);
-                string rName = ResourceText.Name(guild, r.Id, plural: true);
-
-                GUILayout.BeginHorizontal();
-                CoinIcons.LayoutLabel(
-                    Loc.IsEnglish
-                        ? $"{Capital(rName)} · ×{units} · {Currency.Format(price)} ea."
-                        : $"{Capital(r.Units)} · ×{units} · {Currency.Format(price)} c/u",
-                    pauseBodyStyle, GUILayout.ExpandWidth(true));
-
-                int room = guild.PlayerGear.RoomFor(r.Id);
-                int move = Math.Min(Math.Min(units, StorageToBagUnits), room);
-                bool prevEnabled = GUI.enabled;
-                GUI.enabled = move > 0;
-                if (UiTheme.FitButton(Loc.T("A la mochila", "To bag"), move > 0 ? UiTheme.Button : UiTheme.ButtonOff, toBagW, btnH))
+                GUILayout.Label(Loc.T("En el almacén del gremio", "In guild storage"), pauseHeadingStyle);
+                foreach (var r in rows)
                 {
-                    if (guild.TakeStock(r.Id, move))
+                    int units = guild.Stock.TryGetValue(r.Id, out int n) ? n : 0;
+                    int price = guild.PriceToday(r);
+                    ResourceUse use = guild.UseOf(r.Id);
+                    string rName = ResourceText.Name(guild, r.Id, plural: true);
+                    string statusTag = use == ResourceUse.Shop
+                        ? Loc.T(" · En venta (mostrador)", " · For sale (counter)")
+                        : use == ResourceUse.Crown
+                            ? Loc.T(" · Para Corona", " · For Crown")
+                            : Loc.T(" · Guardado", " · Kept");
+
+                    GUILayout.BeginHorizontal();
+                    CoinIcons.LayoutLabel(
+                        Loc.IsEnglish
+                            ? $"{Capital(rName)} · ×{units} · {Currency.Format(price)} ea.{statusTag}"
+                            : $"{Capital(r.Units)} · ×{units} · {Currency.Format(price)} c/u{statusTag}",
+                        pauseBodyStyle, GUILayout.ExpandWidth(true));
+
+                    int room = guild.PlayerGear.RoomFor(r.Id);
+                    int move = Math.Min(Math.Min(units, StorageToBagUnits), room);
+                    bool prevEnabled = GUI.enabled;
+                    GUI.enabled = move > 0;
+                    if (UiTheme.FitButton(Loc.T("A la mochila", "To bag"), move > 0 ? UiTheme.Button : UiTheme.ButtonOff, toBagW, btnH))
                     {
-                        int added = guild.PlayerGear.AddResource(r.Id, move, r.Rarity);
-                        if (added < move) guild.AddStock(r.Id, move - added);
-                        if (added > 0)
+                        if (guild.TakeStock(r.Id, move))
                         {
-                            Log(Loc.IsEnglish ? $"To bag: {Capital(rName)} ×{added}" : $"A la mochila: {Capital(r.Units)} ×{added}", LogTab.Sales);
-                            Save();
+                            int added = guild.PlayerGear.AddResource(r.Id, move, r.Rarity);
+                            if (added < move) guild.AddStock(r.Id, move - added);
+                            if (added > 0)
+                            {
+                                Log(Loc.IsEnglish ? $"To bag: {Capital(rName)} ×{added}" : $"A la mochila: {Capital(r.Units)} ×{added}", LogTab.Sales);
+                                Save();
+                            }
                         }
                     }
-                }
-                bool canToggleUse = use != ResourceUse.Shop;
-                GUI.enabled = canToggleUse;
-                if (UiTheme.FitButton(ResourceUseLabel(use), canToggleUse ? UiTheme.Button : UiTheme.ButtonOff, useW, btnH) && canToggleUse)
-                {
-                    var next = use == ResourceUse.Crown ? ResourceUse.NotBought : ResourceUse.Crown;
-                    guild.SetUse(r.Id, next);
-                    Log($"{Capital(rName)}: {ResourceUseLabel(next)}", LogTab.Sales);
-                    Save();
-                }
-                GUI.enabled = prevEnabled;
-                GUILayout.EndHorizontal();
+                    bool canToggleUse = use != ResourceUse.Shop;
+                    GUI.enabled = canToggleUse;
+                    if (UiTheme.FitButton(ResourceUseLabel(use), canToggleUse ? UiTheme.Button : UiTheme.ButtonOff, useW, btnH) && canToggleUse)
+                    {
+                        var next = use == ResourceUse.Crown ? ResourceUse.NotBought : ResourceUse.Crown;
+                        guild.SetUse(r.Id, next);
+                        Log($"{Capital(rName)}: {ResourceUseLabel(next)}", LogTab.Sales);
+                        Save();
+                    }
+                    GUI.enabled = prevEnabled;
+                    GUILayout.EndHorizontal();
 
-                Rect rowRect = GUILayoutUtility.GetLastRect();
-                if (Event.current != null && Event.current.type == EventType.Repaint && rowRect.Contains(Event.current.mousePosition))
-                {
-                    hoveredResource = r;
-                    hoveredResourceUnits = units;
-                }
+                    Rect rowRect = GUILayoutUtility.GetLastRect();
+                    if (Event.current != null && Event.current.type == EventType.Repaint && rowRect.Contains(Event.current.mousePosition))
+                    {
+                        hoveredResource = r;
+                        hoveredResourceUnits = units;
+                    }
 
-                GUILayout.Space(Mathf.Round(4f * s));
+                    GUILayout.Space(Mathf.Round(4f * s));
+                }
+            }
+
+            if (hasBagResources)
+            {
+                if (rows.Count > 0) GUILayout.Space(Mathf.Round(8f * s));
+                GUILayout.Label(Loc.T("En tu mochila (depositar al gremio)", "In your bag (deposit to guild)"), pauseHeadingStyle);
+                int stockRoom = Math.Max(0, Guild.StockCapacity - guild.StockUnits);
+                for (int i = 0; i < guild.PlayerGear.Backpack.Length; i++)
+                {
+                    var item = guild.PlayerGear.Backpack[i];
+                    if (item == null || item.Kind != GearKind.Resource || item.Count <= 0 || item.HasPartialTorchFuel) continue;
+                    string rName = ResourceText.Name(guild, item.ResourceId, plural: item.Count != 1);
+                    if (string.IsNullOrEmpty(rName)) rName = item.ResourceId;
+                    int move = Math.Min(Math.Min(item.Count, StorageToBagUnits), stockRoom);
+
+                    GUILayout.BeginHorizontal();
+                    GUILayout.Label($"{Capital(rName)} · ×{item.Count}", pauseBodyStyle, GUILayout.ExpandWidth(true));
+                    bool prevEnabled = GUI.enabled;
+                    GUI.enabled = move > 0;
+                    if (UiTheme.FitButton(Loc.T("Al almacén", "To storage"), move > 0 ? UiTheme.Button : UiTheme.ButtonOff, toBagW, btnH) && move > 0)
+                    {
+                        if (guild.PlayerGear.RemoveResource(i, move))
+                        {
+                            guild.AddStock(item.ResourceId, move);
+                            Log(Loc.IsEnglish ? $"Stored in guild: {Capital(rName)} ×{move}" : $"Depositado en el almacén: {Capital(rName)} ×{move}", LogTab.Sales);
+                            Save();
+                            stockRoom = Math.Max(0, Guild.StockCapacity - guild.StockUnits);
+                        }
+                    }
+                    GUI.enabled = prevEnabled;
+                    GUILayout.EndHorizontal();
+                    GUILayout.Space(Mathf.Round(4f * s));
+                }
             }
             GUILayout.EndScrollView();
 
