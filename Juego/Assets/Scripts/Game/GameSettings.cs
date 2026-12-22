@@ -1130,10 +1130,13 @@ public static class GameSettings
     public static float EffectiveFigureDistance =>
         GameSettings.UnderTest ? AdventurerNpc.DefaultMidLodMetres : FigureDistance;
 
-    // Full detail at any distance under test (galleries photograph figures from cameras the game knows nothing of).
+    // Full detail at any distance under test (galleries photograph figures from cameras the game knows nothing of)
+    // and when FigureDistance is set high (High preset or manual max) so distant characters never degrade into low-detail silhouettes.
     public static bool FigureDetailForTest; // true: the game's own distance in a test too
     public static float EffectiveFigureDetailDistance =>
-        GameSettings.UnderTest && !FigureDetailForTest ? float.PositiveInfinity : AdventurerNpc.DetailMetres;
+        (GameSettings.UnderTest && !FigureDetailForTest) || (!GameSettings.UnderTest && FigureDistance >= 100f)
+            ? float.PositiveInfinity
+            : AdventurerNpc.DetailMetres;
 
     public static float EffectiveHairPhysicsDistance =>
         GameSettings.UnderTest ? HairSpring.SimulateDistance : HairPhysicsDistance;

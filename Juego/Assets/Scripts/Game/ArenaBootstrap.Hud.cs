@@ -319,6 +319,7 @@ public sealed partial class ArenaBootstrap
         if (banner != null && Time.unscaledTime < bannerUntil) DrawBanner(w, h, s);
 
         DrawControlsAndHints(w, h, s, topRightBottom);
+        DrawLootFeed(w, s, topRightBottom);
         if (BuildPanelOpen) BuildPanel(w, h);
         DrawOutingPause(w, h, s);
         if (InForestOuting && ForestOutcome != null) DrawForestResultPanel(w, h, s);
@@ -365,6 +366,51 @@ public sealed partial class ArenaBootstrap
         DrawThemedFrame(r, UiTheme.WindowBgColor, UiTheme.BorderColor, 1);
         CoinIcons.Label(new Rect(r.x + padH, r.y + padV, r.width - padH * 2f, r.height - padV * 2f), text, UiTheme.WindowSmall);
         return r.yMax;
+    }
+
+    void DrawLootFeed(float w, float s, float topRightBottom)
+    {
+        if (lootFeed.Count == 0) return;
+        float now = Time.unscaledTime;
+        float totalLife = LootFeedHoldSeconds + LootFeedFadeSeconds;
+        for (int i = lootFeed.Count - 1; i >= 0; i--)
+            if (now - lootFeed[i].CreatedAt >= totalLife)
+                lootFeed.RemoveAt(i);
+        if (lootFeed.Count == 0) return;
+
+        float margin = Mathf.Round(12f * s);
+        float cardW = Mathf.Round(330f * s);
+        float cardH = Mathf.Round(46f * s);
+        float gap = Mathf.Round(6f * s);
+        float x = w - cardW - margin;
+        float y = topRightBottom + Mathf.Round(12f * s);
+
+        Color prev = GUI.color;
+        Color prevContent = GUI.contentColor;
+        for (int i = lootFeed.Count - 1; i >= 0; i--)
+        {
+            var e = lootFeed[i];
+            float age = now - e.CreatedAt;
+            float alpha = age <= LootFeedHoldSeconds
+                ? 1f
+                : Mathf.Clamp01(1f - (age - LootFeedHoldSeconds) / LootFeedFadeSeconds);
+
+            var rect = new Rect(x, y, cardW, cardH);
+            GUI.color = new Color(0.08f, 0.11f, 0.16f, 0.82f * alpha);
+            GUI.DrawTexture(rect, Texture2D.whiteTexture);
+            GUI.color = new Color(e.Empty ? 0.55f : 0.92f, e.Empty ? 0.55f : 0.76f, e.Empty ? 0.58f : 0.36f, 0.90f * alpha);
+            GUI.DrawTexture(new Rect(rect.x, rect.y, Mathf.Round(4f * s), rect.height), Texture2D.whiteTexture);
+
+            GUI.color = Color.white;
+            GUI.contentColor = new Color(e.Empty ? 0.75f : 0.98f, e.Empty ? 0.75f : 0.85f, e.Empty ? 0.78f : 0.45f, alpha);
+            GUI.Label(new Rect(rect.x + Mathf.Round(12f * s), rect.y + Mathf.Round(4f * s), rect.width - Mathf.Round(18f * s), Mathf.Round(18f * s)), e.Header, small);
+
+            GUI.contentColor = new Color(1f, 1f, 1f, alpha);
+            CoinIcons.Label(new Rect(rect.x + Mathf.Round(12f * s), rect.y + Mathf.Round(22f * s), rect.width - Mathf.Round(18f * s), Mathf.Round(22f * s)), e.Body, UiTheme.WindowText);
+            y += cardH + gap;
+        }
+        GUI.contentColor = prevContent;
+        GUI.color = prev;
     }
 
     void DrawBanner(float w, float h, float s)

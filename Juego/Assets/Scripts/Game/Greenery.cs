@@ -28,14 +28,14 @@ public static class GreeneryTuning
 
     // Metres at the High graphics level: full mesh up to Lod0, light mesh up to Lod1, then the crossed billboard (the
     // classes without one keep the light mesh) up to Cull. Multiplied by DistanceScale.
-    public const float TreeLod0 = 26f, TreeLod1 = 65f, TreeCull = 420f;
-    public const float BushLod0 = 16f, BushLod1 = 45f, BushCull = 130f;
-    public const float PropLod0 = 14f, PropLod1 = 75f, PropCull = 75f;
-    public const float SmallLod0 = 9f, SmallLod1 = 34f, SmallCull = 34f;
-    public const float GrassLod0 = 8f, GrassLod1 = 32f, GrassCull = 32f;
-    public const float TallGrassLod0 = 12f, TallGrassLod1 = 95f, TallGrassCull = 95f; // far: tall grass hides, it must read from a distance
-    public const float FadeStartShare = 0.7f;  // small plants and grass shrink away over the last 30 % of their distance
-    public const float DistanceScaleLow = 0.6f, DistanceScaleMedium = 0.8f, DistanceScaleHigh = 1f;
+    public const float TreeLod0 = 48f, TreeLod1 = 120f, TreeCull = 480f;
+    public const float BushLod0 = 28f, BushLod1 = 80f, BushCull = 190f;
+    public const float PropLod0 = 26f, PropLod1 = 120f, PropCull = 120f;
+    public const float SmallLod0 = 18f, SmallLod1 = 70f, SmallCull = 70f;
+    public const float GrassLod0 = 16f, GrassLod1 = 75f, GrassCull = 75f;
+    public const float TallGrassLod0 = 24f, TallGrassLod1 = 140f, TallGrassCull = 140f; // far: tall grass hides, it must read from a distance
+    public const float FadeStartShare = 0.78f;  // small plants and grass shrink away over the last 22 % of their distance
+    public const float DistanceScaleLow = 0.45f, DistanceScaleMedium = 0.70f, DistanceScaleHigh = 1f;
     public const float DensityScaleLow = 0.35f, DensityScaleMedium = 0.65f, DensityScaleHigh = 1f;
 
     // Plants per one metre cell at the High graphics level, by ground. Paths, trails, fields and water get none.

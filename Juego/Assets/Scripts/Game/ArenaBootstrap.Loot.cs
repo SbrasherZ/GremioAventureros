@@ -8,9 +8,29 @@ using UnityEngine.InputSystem;
 // chests opened, all with one press of E; the contents float up as a note and join what the party gathered.
 public sealed partial class ArenaBootstrap
 {
+    struct LootFeedEntry
+    {
+        public string Header;
+        public string Body;
+        public float CreatedAt;
+        public bool Empty;
+    }
+
+    const int MaxLootFeedEntries = 5;
+    const float LootFeedHoldSeconds = 4.2f;
+    const float LootFeedFadeSeconds = 0.8f;
+
+    readonly List<LootFeedEntry> lootFeed = new List<LootFeedEntry>();
     GameObject[] forestLootVisuals = Array.Empty<GameObject>();
     float packFullNoteAt = float.NegativeInfinity;
     const float PackFullNoteSeconds = 4f; // between two «Mochila llena» notes, so a pile of loot does not flood the screen
+
+    void PushLootFeed(string header, string body, bool empty = false)
+    {
+        if (string.IsNullOrEmpty(body)) return;
+        lootFeed.Add(new LootFeedEntry { Header = header, Body = body, CreatedAt = Time.unscaledTime, Empty = empty });
+        while (lootFeed.Count > MaxLootFeedEntries) lootFeed.RemoveAt(0);
+    }
 
     // What the Boss picks up on a guild outing goes straight into his own pack (the Tab inventory) while it fits; returns the
     // units that went in. The rest stays with the outing's shared loot and goes to the store on the way back.
@@ -148,10 +168,21 @@ public sealed partial class ArenaBootstrap
                 break;
         }
         string text = FormatLootContents(n);
+        bool empty = n.Contents.Count == 0 && n.Copper <= 0;
         Floating(at + Vector3.up * 0.8f, text, ForestGameTuning.PickupFloaterColor);
         string verb = n.Kind == LootNodeKind.Chest ? Loc.T("Cofre", "Chest") : n.Kind == LootNodeKind.Crate ? Loc.T("Caja rota", "Broken crate") : n.Kind == LootNodeKind.Barrel ? Loc.T("Barril roto", "Broken barrel") : Loc.T("Recogido", "Picked up");
+        string feedBody = FormatLootFeedBody(n, text);
+        PushLootFeed(verb, feedBody, empty);
         Note($"{verb}: {text}");
         return true;
+    }
+
+    string FormatLootFeedBody(LootNode n, string fallback)
+    {
+        var parts = new List<string>(n.Contents.Count + 1);
+        foreach (var (id, units) in n.Contents) parts.Add($"+{units} {LootItemName(id, units)}");
+        if (n.Copper > 0) parts.Add($"+{Currency.Format(n.Copper)}");
+        return parts.Count > 0 ? string.Join("  ·  ", parts) : fallback;
     }
 
     // Items and copper found so far, for the result panel; empty when nothing was found.
