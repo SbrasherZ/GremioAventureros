@@ -123,10 +123,10 @@ V_NECK_GROW_W = 0.020               # m: extra deep V half-width at collarbone a
 V_NECK_DROP_MAX = 0.028             # m: deep V point drop at bust 100 (just under bust, above corset)
 V_NECK_TIP_R = 0.008                # m: rounded point radius at bottom of deep V
 V_NECK_NAPE_Z = 0.006               # m over Neck head: nape height for V neckline
-V_NECK_X_OUT = (0.125, 0.104)       # m: front remap outer |x| at (bust, collarbone) heights
+V_NECK_X_OUT = (0.128, 0.106)       # m: front remap outer |x| at (bust, collarbone) heights (keeps armhole covered)
 V_NECK_Z_FADE = (1.060, 1.415)      # m: bottom and top height fade limits of front neckline remap
-NECK_PIPING_W = 0.0055              # m: width of cream piping on variant necklines/armholes
-NECK_PIPING_T = 0.0024              # m: height of cream piping (>= 2 mm to prevent z-fighting)
+NECK_PIPING_W = 0.0082              # m: width of cream piping on variant necklines/armholes
+NECK_PIPING_T = 0.0042              # m: height of cream piping (cleanly wraps V cut edge with zero poke-through)
 KEYHOLE_PIPING_W = 0.0028           # m: thin cream piping ring width on keyhole edge
 KEYHOLE_PIPING_T = 0.0020           # m: height of keyhole piping ring (>= 2 mm to prevent z-fighting)
 KEYHOLE_PIPING_DROP = 0.0014        # m: inner lip drop flush on keyhole cut edge
@@ -638,7 +638,7 @@ class BodiceLayer(cj.Even):
             w_front = (sst(0.02, -0.02, y0 + self.hipf)
                        * sst(V_NECK_Z_FADE[0], z0_b - 0.02, z0)
                        * (1.0 - sst(z1, V_NECK_Z_FADE[1], z0))
-                       * (1.0 - sst(0.85, 1.0, u)))
+                       * (1.0 - sst(0.45, 1.0, u)))
         else:
             z0_k, z1_k = KEYHOLE_Z
             hw0 = np.where((z0 >= z0_k) & (z0 <= z1_k), keyhole_half_width(z0, z0_k, z1_k, KEYHOLE_HALF_W), 0.0)
@@ -668,6 +668,25 @@ class BodiceLayer(cj.Even):
                     loc, _, _, _ = bvh_ref.find_nearest(Vector((float(x_t[i]), float(G[i, 1]), float(z_t[i]))))
                     tgt = np.array(loc)
                 G[i] += w_front[i] * (tgt - G[i])
+            # Smooth the outer transition band so no sharp vertical pinch forms along the lower sides of the bust.
+            if self.neck == "v" and bust_u > 0.05:
+                band = (w_front > 0.02) & (w_front < 0.98)
+                if band.any():
+                    adj = {}
+                    for tri in self.cl.T:
+                        a, b, c = int(tri[0]), int(tri[1]), int(tri[2])
+                        for u0, v0 in ((a, b), (b, c), (c, a)):
+                            adj.setdefault(u0, set()).add(v0)
+                            adj.setdefault(v0, set()).add(u0)
+                    band_ix = np.where(band)[0]
+                    for step in range(6):
+                        lam = 0.45 if step % 2 == 0 else -0.47  # Taubin smooth: removes pinch without shrinking cloth into skin
+                        Gn = G.copy()
+                        for bi in band_ix:
+                            nbs = adj.get(int(bi))
+                            if nbs:
+                                Gn[bi] = G[bi] + lam * (G[list(nbs)].mean(axis=0) - G[bi])
+                        G = Gn
             Nc = bf.vnormals(G, self.cl.T)
             wall = wall + (G[self.bidx] - G_prev[self.bidx])
             self.last = (G, Nc)
@@ -1948,8 +1967,20 @@ def chest(C, body, rig, skin, keys, cfg=None):
                     verts[k + 1] = (i1, x1, 0.0, z1)
                 ed_key.v = verts
                 piping_decos.append(ed_key)
-        ed_pipe = filter_edging(cj.edging(bodice, NECK_PIPING_W, TRIM, t=NECK_PIPING_T), keep_pipe)
+        pipe_step = 0.004 if neck == "v" else 0.007
+        ed_pipe = filter_edging(cj.edging(bodice, NECK_PIPING_W, TRIM, step=pipe_step, t=NECK_PIPING_T), keep_pipe)
         if ed_pipe is not None:
+            if neck == "v":
+                # Keep the inner edge slightly beyond the raw V cut without narrowing the neckline silhouette too much.
+                verts = list(ed_pipe.v)
+                for k in range(0, len(verts), 4):
+                    i0, x0, y0, z0 = verts[k]
+                    i1, x1, y1, z1 = verts[k + 1]
+                    i2, x2, y2, z2 = verts[k + 2]
+                    verts[k] = (i0, x0, y0 * 1.4, -0.0032)
+                    verts[k + 1] = (i1, x1, y1 * 1.4, NECK_PIPING_T * 1.15)
+                    verts[k + 2] = (i2, x2, y2, NECK_PIPING_T * 1.25)
+                ed_pipe.v = verts
             piping_decos.append(ed_pipe)
 
     arm_car = gr.Car(ghost)
