@@ -965,13 +965,16 @@ public sealed partial class ArenaPlayer : MonoBehaviour
             held = true;
             pressTime = Time.time;
             if (Blocking && Loadout.HasShield) ShieldBash(now);
-            else if (Current == Action.Idle && !Blocking) StartSwing(Time.time <= comboUntil ? ComboStep : 0, now);
+            else if (Magazine != null && Current == Action.Idle && !Blocking) StartSwing(Time.time <= comboUntil ? ComboStep : 0, now);
             else if ((Current == Action.Swing && resolved) || (Current == Action.Heavy && resolved)) buffered = true;
         }
         if (button.wasReleasedThisFrame)
         {
+            bool wasHeld = held;
             held = false;
             if (Current == Action.Charge) Release(now);
+            else if (wasHeld && Magazine == null && Current == Action.Idle && !Blocking && Cast == null)
+                StartSwing(Time.time <= comboUntil ? ComboStep : 0, now);
         }
         // A magazine fires as long as the button is held, and never charges.
         if (Magazine != null)
@@ -981,8 +984,8 @@ public sealed partial class ArenaPlayer : MonoBehaviour
             else if (Current == Action.Swing) buffered = firing;
             return;
         }
-        // Held past the threshold before the blow lands: it becomes a charge.
-        if (held && button.isPressed && Current == Action.Swing && Cast == null && !resolved && Time.time - pressTime >= CombatTuning.HoldThreshold)
+        // Held past the threshold from Idle: enters Charge directly without triggering a normal swing first.
+        if (held && button.isPressed && Current == Action.Idle && Cast == null && !Blocking && Time.time - pressTime >= CombatTuning.HoldThreshold)
         {
             Reset(Action.Charge);
             ActionTime = Time.time - pressTime - CombatTuning.HoldThreshold;
