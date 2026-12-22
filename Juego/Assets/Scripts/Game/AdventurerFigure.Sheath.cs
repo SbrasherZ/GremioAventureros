@@ -150,8 +150,9 @@ public partial class AdventurerFigure
             Vector3 HipPoint(float around, float y, float extra = 0f)
             {
                 // A flat thing lies as a chord on the round of the hips: it stands off by the bulge between its ends.
-                float flat = spot == SheathSpot.Hip ? w.Width * 0.5f : Mathf.Max(Mathf.Abs(b.min.x), Mathf.Abs(b.max.x));
-                float bulge = flat * flat / (2f * fitHipHalf * scale);
+                // Use b.extents.x (half-width) so off-centre pivots like Grimoire do not quadruple the bulge and float off the hip.
+                float flat = spot == SheathSpot.Hip ? w.Width * 0.5f : b.extents.x;
+                float bulge = Mathf.Min(0.05f, flat * flat / (2f * fitHipHalf * scale));
                 float clear = (relief + thick + bulge + extra + (plated || human.Female ? SheathSkirtRelief : 0f)) / scale;
                 float a = fitHipHalf + clear, bz = (around >= 0 ? fitHipFrontZ : -fitHipBackZ) + clear;
                 float c = Mathf.Cos(around * Mathf.Deg2Rad), s = Mathf.Sin(around * Mathf.Deg2Rad);

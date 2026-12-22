@@ -1065,10 +1065,10 @@ public partial class AdventurerFigure : MonoBehaviour
     {
         ["Ladron"] = (9f, 26f, -5f, 60f),    // low and forward; running, arms swept back
         ["Arquero"] = (3f, 6f, 0f, 0f),
-        ["Lanzador"] = (0f, 0f, -6f, 0f),    // upright, arms close to the robe
+        ["Lanzador"] = (0f, 0f, 0f, 0f),     // upright; zero inward pull so hands clear robes and skirts
     };
     static readonly (float lean, float runLean, float elbows, float armsBack) HeavyGait = (-4f, -4f, 16f, 0f); // upright, elbows out round the plate
-    const float FemaleElbows = -5f, FemaleSway = 6f, WalkLeanShare = 0.5f;
+    const float FemaleElbows = 6f, FemaleSway = 6f, WalkLeanShare = 0.5f;
     // A woman in a Cloth skirt walks with the elbows out instead of in: on the captured takes the hands swept the skirt
     // (up to 5 particles inside a hand in 330 of 433 frames, book 19); FemaleKitArmSpread only reaches the procedural pose.
     const float SkirtElbows = 12f;
