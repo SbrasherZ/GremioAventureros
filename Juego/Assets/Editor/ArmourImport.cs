@@ -430,11 +430,13 @@ sealed class ArmourImport : AssetPostprocessor
         if (!IsArmourModel(assetPath)) return;
         bool swimsuit = System.IO.Path.GetFileName(assetPath).StartsWith("banador_", StringComparison.OrdinalIgnoreCase);
         bool archerRare = System.IO.Path.GetFileName(assetPath).StartsWith("arquera_rara_", StringComparison.OrdinalIgnoreCase); // same ragged bust-key normals on the cloth
+        string fileName = Path.GetFileName(assetPath);
+        bool keepFaceKeys = IsHeadOrFaceArmour(fileName);
         foreach (var smr in model.GetComponentsInChildren<SkinnedMeshRenderer>(true))
         {
             if (smr.sharedMesh == null) continue;
             if (swimsuit || archerRare) HumanModelImport.FixBustNormals(smr.sharedMesh);
-            PruneBlendShapes(smr.sharedMesh, keepBustNormals: swimsuit || archerRare);
+            PruneBlendShapes(smr.sharedMesh, keepBustNormals: swimsuit || archerRare, keepFaceKeys: keepFaceKeys);
             var mats = smr.sharedMaterials;
             var printed = new bool[mats.Length];
             bool any = false;
@@ -480,9 +482,18 @@ sealed class ArmourImport : AssetPostprocessor
         (name.StartsWith("Bust", StringComparison.OrdinalIgnoreCase) ||
          name.StartsWith("Pezon", StringComparison.OrdinalIgnoreCase));
 
+    static bool IsHeadOrFaceArmour(string fileName)
+    {
+        if (string.IsNullOrEmpty(fileName)) return false;
+        string lower = fileName.ToLowerInvariant();
+        return lower.Contains("mascara") || lower.Contains("panuelo") || lower.Contains("casco")
+            || lower.Contains("yelmo") || lower.Contains("capucha") || lower.Contains("cabeza")
+            || lower.Contains("sombrero");
+    }
+
     // Strips unused facial blend shapes and zeroes sub-0.1mm position deltas (plus unnecessary normal/tangent deltas)
     // so Unity serializes BlendShapeData sparsely instead of storing every vertex of every shape.
-    static void PruneBlendShapes(Mesh mesh, bool keepBustNormals)
+    static void PruneBlendShapes(Mesh mesh, bool keepBustNormals, bool keepFaceKeys)
     {
         int count = mesh.blendShapeCount;
         int vertCount = mesh.vertexCount;
@@ -492,7 +503,7 @@ sealed class ArmourImport : AssetPostprocessor
         for (int k = 0; k < count; k++)
         {
             string name = mesh.GetBlendShapeName(k);
-            if (IsUnusedFaceBlendShape(name)) continue;
+            if (!keepFaceKeys && IsUnusedFaceBlendShape(name)) continue;
 
             int frames = mesh.GetBlendShapeFrameCount(k);
             if (frames <= 0) continue;
