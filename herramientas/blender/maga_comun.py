@@ -125,8 +125,8 @@ V_NECK_TIP_R = 0.008                # m: rounded point radius at bottom of deep 
 V_NECK_NAPE_Z = 0.006               # m over Neck head: nape height for V neckline
 V_NECK_X_OUT = (0.128, 0.106)       # m: front remap outer |x| at (bust, collarbone) heights (keeps armhole covered)
 V_NECK_Z_FADE = (1.060, 1.415)      # m: bottom and top height fade limits of front neckline remap
-NECK_PIPING_W = 0.0082              # m: width of cream piping on variant necklines/armholes
-NECK_PIPING_T = 0.0042              # m: height of cream piping (cleanly wraps V cut edge with zero poke-through)
+NECK_PIPING_W = 0.0065              # m: width of cream piping on variant necklines/armholes
+NECK_PIPING_T = 0.0032              # m: height of cream piping (cleanly wraps V cut edge with zero poke-through)
 KEYHOLE_PIPING_W = 0.0028           # m: thin cream piping ring width on keyhole edge
 KEYHOLE_PIPING_T = 0.0020           # m: height of keyhole piping ring (>= 2 mm to prevent z-fighting)
 KEYHOLE_PIPING_DROP = 0.0014        # m: inner lip drop flush on keyhole cut edge
@@ -1971,15 +1971,22 @@ def chest(C, body, rig, skin, keys, cfg=None):
         ed_pipe = filter_edging(cj.edging(bodice, NECK_PIPING_W, TRIM, step=pipe_step, t=NECK_PIPING_T), keep_pipe)
         if ed_pipe is not None:
             if neck == "v":
-                # Keep the inner edge slightly beyond the raw V cut without narrowing the neckline silhouette too much.
+                # cj.edging computes the inward sign `sg` per vertex, which can flip +-1 on a steep bust curve and
+                # twist the ribbon inside-out (dark notches). Force every vertex in each loop to use the loop's
+                # majority sign so the V-neck piping is a single continuous, untwisted ribbon.
                 verts = list(ed_pipe.v)
-                for k in range(0, len(verts), 4):
-                    i0, x0, y0, z0 = verts[k]
-                    i1, x1, y1, z1 = verts[k + 1]
-                    i2, x2, y2, z2 = verts[k + 2]
-                    verts[k] = (i0, x0, y0 * 1.4, -0.0032)
-                    verts[k + 1] = (i1, x1, y1 * 1.4, NECK_PIPING_T * 1.15)
-                    verts[k + 2] = (i2, x2, y2, NECK_PIPING_T * 1.25)
+                n_loops = len(verts) // 4
+                signs = [1.0 if verts[4 * k + 2][2] >= 0.0 else -1.0 for k in range(n_loops)]
+                maj = 1.0 if sum(signs) >= 0.0 else -1.0
+                for k in range(n_loops):
+                    i0, x0, y0, _ = verts[4 * k]
+                    i1, x1, y1, _ = verts[4 * k + 1]
+                    i2, x2, y2, _ = verts[4 * k + 2]
+                    i3, x3, y3, z3 = verts[4 * k + 3]
+                    verts[4 * k] = (i0, x0, -maj * 0.0018, -0.0028)
+                    verts[4 * k + 1] = (i1, x1, -maj * 0.0018, NECK_PIPING_T * 0.90)
+                    verts[4 * k + 2] = (i2, x2, maj * NECK_PIPING_W * 0.45, NECK_PIPING_T)
+                    verts[4 * k + 3] = (i3, x3, maj * NECK_PIPING_W, z3)
                 ed_pipe.v = verts
             piping_decos.append(ed_pipe)
 
