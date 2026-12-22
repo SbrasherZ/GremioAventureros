@@ -16,7 +16,8 @@ sealed class ArmourImport : AssetPostprocessor
     const string PrintShaderPath = "Assets/Resources/Armaduras/TelaEstampada.shader"; // two-sided cloth with a thread print
     const string LitShaderName = "Universal Render Pipeline/Lit";
 
-    const uint ImporterVersion = 38; // bump when the settings below change so armour assets reimport
+    const uint ImporterVersion = 39; // bump when the settings below change so armour assets reimport
+    const float BlendShapePosEpsilonSq = 1e-8f; // 0.1 mm: vertices moving less than this are pruned for sparse storage
     const int ArmourBaseNorMaxSize = 2048; // keeps 2K crispness on Alto; Medio/Bajo scale down via globalTextureMipmapLimit
     const int ArmourMaskMaxSize = 1024; // metallic/smoothness masks vary smoothly; 1K cuts build size by 75%
     const int AlbedoCrunchQuality = 65; // Crunch cuts 2K albedo build size ~80% without touching normal maps
@@ -433,6 +434,7 @@ sealed class ArmourImport : AssetPostprocessor
         {
             if (smr.sharedMesh == null) continue;
             if (swimsuit || archerRare) HumanModelImport.FixBustNormals(smr.sharedMesh);
+            PruneBlendShapes(smr.sharedMesh, keepBustNormals: swimsuit || archerRare);
             var mats = smr.sharedMaterials;
             var printed = new bool[mats.Length];
             bool any = false;
@@ -441,14 +443,113 @@ sealed class ArmourImport : AssetPostprocessor
         }
     }
 
+    // Facial/expression keys that never belong on body armour meshes (exported from VRoid/base bodies).
+    static bool IsUnusedFaceBlendShape(string name)
+    {
+        if (string.IsNullOrEmpty(name)) return true;
+        if (name.StartsWith("Fcl_", StringComparison.OrdinalIgnoreCase)) return true;
+        if (name.StartsWith("Blink", StringComparison.OrdinalIgnoreCase)) return true;
+        switch (name)
+        {
+            case "Neutral":
+            case "Angry":
+            case "Fun":
+            case "Joy":
+            case "Sorrow":
+            case "Surprised":
+            case "A":
+            case "I":
+            case "U":
+            case "E":
+            case "O":
+            case "EyeExtra_On":
+            case "Jaw_Wide":
+            case "Chin_Long":
+            case "Eyes_Big":
+            case "Nose_Big":
+            case "Nose_Small":
+            case "Face_Round":
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    static bool IsBustOrNippleKey(string name) =>
+        !string.IsNullOrEmpty(name) &&
+        (name.StartsWith("Bust", StringComparison.OrdinalIgnoreCase) ||
+         name.StartsWith("Pezon", StringComparison.OrdinalIgnoreCase));
+
+    // Strips unused facial blend shapes and zeroes sub-0.1mm position deltas (plus unnecessary normal/tangent deltas)
+    // so Unity serializes BlendShapeData sparsely instead of storing every vertex of every shape.
+    static void PruneBlendShapes(Mesh mesh, bool keepBustNormals)
+    {
+        int count = mesh.blendShapeCount;
+        int vertCount = mesh.vertexCount;
+        if (count == 0 || vertCount == 0) return;
+
+        var kept = new System.Collections.Generic.List<(string name, float weight, Vector3[] dv, Vector3[] dn, Vector3[] dt)>(count);
+        for (int k = 0; k < count; k++)
+        {
+            string name = mesh.GetBlendShapeName(k);
+            if (IsUnusedFaceBlendShape(name)) continue;
+
+            int frames = mesh.GetBlendShapeFrameCount(k);
+            if (frames <= 0) continue;
+            for (int f = 0; f < frames; f++)
+            {
+                float weight = mesh.GetBlendShapeFrameWeight(k, f);
+                var dv = new Vector3[vertCount];
+                var dn = new Vector3[vertCount];
+                var dt = new Vector3[vertCount];
+                mesh.GetBlendShapeFrameVertices(k, f, dv, dn, dt);
+
+                bool keepNT = keepBustNormals && IsBustOrNippleKey(name);
+                bool anyMoved = false;
+                for (int i = 0; i < vertCount; i++)
+                {
+                    if (dv[i].sqrMagnitude > BlendShapePosEpsilonSq)
+                    {
+                        anyMoved = true;
+                        if (!keepNT)
+                        {
+                            dn[i] = Vector3.zero;
+                            dt[i] = Vector3.zero;
+                        }
+                    }
+                    else
+                    {
+                        dv[i] = Vector3.zero;
+                        dn[i] = Vector3.zero;
+                        dt[i] = Vector3.zero;
+                    }
+                }
+                if (anyMoved)
+                    kept.Add((name, weight, dv, keepNT ? dn : null, keepNT ? dt : null));
+            }
+        }
+
+        mesh.ClearBlendShapes();
+        for (int i = 0; i < kept.Count; i++)
+        {
+            var entry = kept[i];
+            mesh.AddBlendShapeFrame(entry.name, entry.weight, entry.dv, entry.dn, entry.dt);
+        }
+    }
+
     void OnPreprocessModel()
     {
         if (!IsArmourModel(assetPath)) return;
 
         var importer = (ModelImporter)assetImporter;
+        string fileName = Path.GetFileName(assetPath);
+        bool keepBustNormals = fileName.StartsWith("banador_", StringComparison.OrdinalIgnoreCase)
+            || fileName.StartsWith("arquera_rara_", StringComparison.OrdinalIgnoreCase);
         importer.bakeAxisConversion = true;
         importer.animationType = ModelImporterAnimationType.Generic;
         importer.importBlendShapes = true;
+        importer.importBlendShapeNormals = keepBustNormals ? ModelImporterNormals.Calculate : ModelImporterNormals.None;
+        importer.meshCompression = ModelImporterMeshCompression.Low;
         importer.isReadable = true; // Cloth vertex-colour lookup and blend-shape sync need mesh access
         importer.importAnimation = false;
         importer.importCameras = false;
