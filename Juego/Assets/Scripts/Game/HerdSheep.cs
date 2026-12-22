@@ -8,17 +8,24 @@ using static ProceduralMesh;
 /// </summary>
 public static class HerdTuning
 {
-    public const float HerdFleeRadius = 5.0f;
-    public const float HerdFleeSpeed = 2.6f;
+    public const float HerdFleeRadius = 6.5f;
+    public const float HerdFleeSpeed = 4.8f;
     public const float HerdPenRadius = 3.0f;
     public const float HerdIdleSpeed = 0.85f;
-    public const float HerdPenSettleSpeed = 1.6f;
+    public const float HerdPenSettleSpeed = 3.0f;
+    public const float CorralFunnelBias = 0.28f; // gentle steering toward the corral when already herded in its general direction
     public const float HerdIdleStepMin = 0.8f;
     public const float HerdIdleStepMax = 2.1f;
     public const float HerdIdleWaitMin = 1.6f;
     public const float HerdIdleWaitMax = 4.0f;
     public const float HerdPenRoamRadius = 1.1f;
     public const float HerdTurnSpeed = 8.0f;
+    public const float CornerStuckCheckSeconds = 0.35f; // time window to detect a fleeing sheep pinned in a corner
+    public const float CornerStuckMinTravel = 0.22f;    // metres of net travel below which the sheep triggers corner escape
+    public const float CornerEscapeSeconds = 0.95f;     // commitment duration to bolt out of a corner without oscillating
+    public const float CornerEscapeProbeDist = 2.4f;    // lookahead distance when scoring 360-degree escape directions
+    public const float CornerEscapeStepDist = 0.6f;     // probe step size along each candidate escape ray
+    public const float CornerClearanceMargin = 0.32f;   // nav clearance check around the sheep's body
     public const float LostTipDeg = 90.0f;   // a sheep killed by wolves lies on its side
     public const float LostLiftY = 0.24f;    // keeps the tipped wool body above the ground
 
@@ -66,6 +73,10 @@ public sealed class HerdSheep : MonoBehaviour
     float walkPhase;
     float moveTimer;
     bool movingThisFrame;
+    Vector3 fleeAnchor;
+    float fleeStuckTimer;
+    Vector3 escapeDir;
+    float escapeTimer;
 
     // Shared wool body lathe profile (unit half-height 0.5 around Y, scaled by wool dimensions).
     static readonly Vector2[] WoolProfile =
@@ -162,12 +173,52 @@ public sealed class HerdSheep : MonoBehaviour
                     fleeing = true;
                     hasIdleTarget = false;
                     Vector3 fleeDir = dist > 0.01f ? diff / dist : transform.forward;
-                    MoveAlongWalkable(fleeDir, HerdTuning.HerdFleeSpeed * dt, dt);
+                    Vector3 toPen = penCenter - pos;
+                    toPen.y = 0f;
+                    if (toPen.sqrMagnitude > 1f)
+                    {
+                        toPen.Normalize();
+                        if (Vector3.Dot(fleeDir, toPen) > 0.25f)
+                            fleeDir = (fleeDir + toPen * HerdTuning.CorralFunnelBias).normalized;
+                    }
+                    if (escapeTimer > 0f)
+                    {
+                        escapeTimer -= dt;
+                        if (!MoveAlongWalkable(escapeDir, HerdTuning.HerdFleeSpeed * dt, dt))
+                        {
+                            escapeDir = ChooseEscapeDirection(pos, fleeDir);
+                            MoveAlongWalkable(escapeDir, HerdTuning.HerdFleeSpeed * dt, dt);
+                        }
+                    }
+                    else
+                    {
+                        bool moved = MoveAlongWalkable(fleeDir, HerdTuning.HerdFleeSpeed * dt, dt);
+                        if (fleeStuckTimer <= 0f) fleeAnchor = pos;
+                        fleeStuckTimer += dt;
+                        bool pinned = !moved || (fleeStuckTimer >= HerdTuning.CornerStuckCheckSeconds
+                            && FlatDist(transform.position, fleeAnchor) < HerdTuning.CornerStuckMinTravel);
+                        if (pinned)
+                        {
+                            escapeDir = ChooseEscapeDirection(pos, fleeDir);
+                            escapeTimer = HerdTuning.CornerEscapeSeconds;
+                            fleeStuckTimer = 0f;
+                            MoveAlongWalkable(escapeDir, HerdTuning.HerdFleeSpeed * dt, dt);
+                        }
+                        else if (fleeStuckTimer >= HerdTuning.CornerStuckCheckSeconds)
+                        {
+                            fleeStuckTimer = 0f;
+                            fleeAnchor = transform.position;
+                        }
+                    }
                 }
             }
 
             if (!fleeing)
+            {
+                fleeStuckTimer = 0f;
+                escapeTimer = 0f;
                 UpdateIdleGrazing(pos, dt);
+            }
         }
 
         UpdateAnimation(dt);
@@ -257,8 +308,8 @@ public sealed class HerdSheep : MonoBehaviour
 
         Vector3 pos = transform.position;
         Vector3 moved = Vector3.zero;
-        // Try primary direction first, then steered angles so sheep slide around trees/cliffs naturally.
-        float[] steerAngles = { 0f, 35f, -35f, 70f, -70f, 105f, -105f };
+        // Try primary direction first, then steered angles all the way around so sheep never deadlock in 90-degree corners.
+        float[] steerAngles = { 0f, 35f, -35f, 70f, -70f, 105f, -105f, 140f, -140f, 180f };
         for (int i = 0; i < steerAngles.Length; i++)
         {
             Vector3 candidateDir = Quaternion.Euler(0f, steerAngles[i], 0f) * desiredDir;
@@ -318,6 +369,44 @@ public sealed class HerdSheep : MonoBehaviour
                     if (legPivots[i])
                         legPivots[i].localRotation = Quaternion.Slerp(legPivots[i].localRotation, Quaternion.identity, Mathf.Clamp01(dt * 10f));
         }
+    }
+
+    // Scores 12 directions around 360 degrees by open walkable runway so a cornered sheep bolts into open space
+    // (even circling past the player when backed into a 90-degree fence corner) instead of pushing into the corner.
+    Vector3 ChooseEscapeDirection(Vector3 pos, Vector3 fleeDir)
+    {
+        Vector3 toPen = penCenter - pos;
+        toPen.y = 0f;
+        if (toPen.sqrMagnitude > 0.01f) toPen.Normalize();
+
+        Vector3 bestDir = -fleeDir;
+        float bestScore = float.NegativeInfinity;
+        const int Rays = 12;
+        for (int i = 0; i < Rays; i++)
+        {
+            float rad = i * (Mathf.PI * 2f / Rays);
+            var dir = new Vector3(Mathf.Sin(rad), 0f, Mathf.Cos(rad));
+            float runway = 0f;
+            for (float d = HerdTuning.CornerEscapeStepDist; d <= HerdTuning.CornerEscapeProbeDist + 0.01f; d += HerdTuning.CornerEscapeStepDist)
+            {
+                if (!HasClearance(pos.x + dir.x * d, pos.z + dir.z * d)) break;
+                runway = d;
+            }
+            float score = runway * 2.0f + Vector3.Dot(dir, fleeDir) * 0.45f + Vector3.Dot(dir, toPen) * 0.35f;
+            if (score > bestScore)
+            {
+                bestScore = score;
+                bestDir = dir;
+            }
+        }
+        return bestDir;
+    }
+
+    bool HasClearance(float wx, float wz)
+    {
+        if (!CanStand(wx, wz)) return false;
+        float m = HerdTuning.CornerClearanceMargin;
+        return CanStand(wx + m, wz) && CanStand(wx - m, wz) && CanStand(wx, wz + m) && CanStand(wx, wz - m);
     }
 
     bool CanStand(float wx, float wz)

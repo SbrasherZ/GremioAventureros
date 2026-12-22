@@ -1267,26 +1267,73 @@ namespace AdventurersGuild.Core
             }
         }
 
+        const int PenPropClearRadiusCells = 7; // keep the sheep corral away from woodcutter yards, cabins, and other POI props
+        const int PenOpenHalfSpanCells = 3;    // 7x7 walkable footprint for an open-field fallback corral
+
+        static bool HasNearbyStructureProp(ForestMap map, int cx, int cz, int radiusCells)
+        {
+            if (map?.Props == null) return false;
+            int r2 = radiusCells * radiusCells;
+            for (int i = 0; i < map.Props.Count; i++)
+            {
+                var p = map.Props[i];
+                if (p.Kind == ForestPropKind.Bush || p.Kind == ForestPropKind.FlowerBed)
+                    continue;
+                int dx = p.X - cx, dz = p.Z - cz;
+                if (dx * dx + dz * dz <= r2) return true;
+            }
+            return false;
+        }
+
+        static bool IsOpenCorralFootprint(ForestMap map, int cx, int cz)
+        {
+            if (map?.Nav == null) return false;
+            for (int dz = -PenOpenHalfSpanCells; dz <= PenOpenHalfSpanCells; dz++)
+                for (int dx = -PenOpenHalfSpanCells; dx <= PenOpenHalfSpanCells; dx++)
+                    if (!map.Nav.Walkable(cx + dx, cz + dz))
+                        return false;
+            return !HasNearbyStructureProp(map, cx, cz, PenPropClearRadiusCells);
+        }
+
         static (int X, int Z)? ResolvePenCell(ForestMap map)
         {
-            // Clearings first: a Farm spot is a sown field with its own fence, and a corral on top of it looked wrong.
+            // Prefer an empty clearing with no woodcutter yard / cabin / POI props; never build the corral on top of a lumber yard.
             bool hasEnt = TryGetEntranceCell(map, out int entX, out int entZ);
             var clearings = UnusedSpots(map, ForestSpotKind.Clearing, null);
             if (clearings.Count > 0)
             {
-                ForestSpot best = clearings[0];
-                if (hasEnt)
+                ForestSpot bestClean = null;
+                int bestCleanSq = int.MaxValue;
+                for (int i = 0; i < clearings.Count; i++)
                 {
-                    int bestSq = DistSq(best.X, best.Z, entX, entZ);
-                    for (int i = 1; i < clearings.Count; i++)
-                    {
-                        int d2 = DistSq(clearings[i].X, clearings[i].Z, entX, entZ);
-                        if (d2 < bestSq) { bestSq = d2; best = clearings[i]; }
-                    }
+                    var c = clearings[i];
+                    if (HasNearbyStructureProp(map, c.X, c.Z, PenPropClearRadiusCells)) continue;
+                    int d2 = hasEnt ? DistSq(c.X, c.Z, entX, entZ) : i;
+                    if (bestClean == null || d2 < bestCleanSq) { bestClean = c; bestCleanSq = d2; }
                 }
-                return (best.X, best.Z);
+                if (bestClean != null) return (bestClean.X, bestClean.Z);
             }
 
+            // Fallback: scan for an open 7x7 walkable meadow/grass patch free of structure props, nearest to the entrance.
+            if (map?.Nav != null)
+            {
+                (int X, int Z)? bestOpen = null;
+                int bestOpenSq = int.MaxValue;
+                int w = map.Nav.Width, h = map.Nav.Height;
+                for (int z = PenOpenHalfSpanCells + 2; z < h - PenOpenHalfSpanCells - 2; z += 2)
+                {
+                    for (int x = PenOpenHalfSpanCells + 2; x < w - PenOpenHalfSpanCells - 2; x += 2)
+                    {
+                        if (!IsOpenCorralFootprint(map, x, z)) continue;
+                        int d2 = hasEnt ? DistSq(x, z, entX, entZ) : 0;
+                        if (hasEnt && d2 < 36) continue; // not right on top of the entrance
+                        if (!bestOpen.HasValue || d2 < bestOpenSq) { bestOpen = (x, z); bestOpenSq = d2; }
+                    }
+                }
+                if (bestOpen.HasValue) return bestOpen;
+            }
+
+            if (clearings.Count > 0) return (clearings[0].X, clearings[0].Z);
             var farms = UnusedSpots(map, ForestSpotKind.Farm, null);
             if (farms.Count > 0) return (farms[0].X, farms[0].Z);
 
