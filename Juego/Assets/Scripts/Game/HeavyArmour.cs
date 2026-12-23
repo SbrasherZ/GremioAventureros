@@ -46,7 +46,7 @@ public sealed partial class HeavyArmour : MonoBehaviour
     const float RobeBeltFreeGap = 0.005f; // m under the belt where the robe's skirt moves (author: «a 5 mm del cinturón que la tela se mueva»)
     const float RobeBeltLibre = 0.18f; // libre there at least: 0.4 x 0.18^1.5 = 3 cm of swing just under the belt, the Blender ramp below
     const float RobeLegMargin = 0.025f; // the mage robe's (loose): hem particles riding a stepping leg sank 12-37 mm into the limb with 0.01 at 960 Hz (10-22 with this; 0.035 left 1-2 and pushed 37-42 pinned particles off their place)
-    public const float SkirtLegMargin = 0.01f; // extra capsule radius: with none, 1-2 long-skirt vertices slipped >1 cm into a leg in 2 frames at a run or dash
+    public const float SkirtLegMargin = 0.022f; // extra capsule radius: keeps legs and forearms clear of short and long skirts during walk/run/dash
     const float SkirtMaxDistance = 0.15f; // free (libre = 1) hem vertices swing at most this far from their skinned place (m)
     const float FaldonReach = 0.2f; // the man's split skirt: with 0.15 a striding knee and its plates came out through it
     const float SkirtSolverFrequency = 480f; // Hz: a running or dashing shin sweeps 275-420 mm per 60 fps frame; at 240 Hz that is about its 72 mm radius per solver step and a hem particle on its leading side ended inside it

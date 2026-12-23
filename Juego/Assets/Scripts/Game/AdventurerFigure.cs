@@ -1205,7 +1205,7 @@ public partial class AdventurerFigure : MonoBehaviour
     }
 
     readonly List<Carried> carried = new List<Carried>();
-    const float TipClearance = 0.12f; // m the tip of a blade carried low stays above the floor (as Hold tilts it at rest)
+    const float TipClearance = 0.20f; // m the tip of a blade carried low stays above the floor (including at a 4.4 m/s run)
     const float CarryTakeOver = 4f;   // the steady carry is whole by a quarter of the clip's blend-in, before the swing reaches the floor
 
     // Standing and walking hang the hands palm back, and the fighting arms' poses turn the fist the same way, so a weapon
@@ -1323,7 +1323,7 @@ public partial class AdventurerFigure : MonoBehaviour
             if (c.Reach > 0f)
             {
                 float handHeight = hands[c.Hand].position.y - FloorY;
-                float tilt = Mathf.Clamp(Mathf.Acos(Mathf.Clamp01((handHeight - TipClearance) / c.Reach)) * Mathf.Rad2Deg, MinTilt, 80);
+                float tilt = Mathf.Clamp(Mathf.Acos(Mathf.Clamp01((handHeight - TipClearance) / c.Reach)) * Mathf.Rad2Deg, MinTilt, 95);
                 want = Quaternion.AngleAxis(180 + tilt, Vector3.right) * c.Want;
             }
             var grip = c.T.TransformPoint(c.Grip);
@@ -2005,7 +2005,7 @@ public partial class AdventurerFigure : MonoBehaviour
                     float reach = Mathf.Max(0.05f, bounds.max.y - grip.y);
                     lowReach = reach;
                     float handHeight = scale * (ShoulderY - ArmReach * Mathf.Cos(armPose[hand] * Mathf.Deg2Rad)) - HipY * scale * (1 - legLength);
-                    float tilt = Mathf.Clamp(Mathf.Acos(Mathf.Clamp01((handHeight - 0.12f) / reach)) * Mathf.Rad2Deg, MinTilt, 80);
+                    float tilt = Mathf.Clamp(Mathf.Acos(Mathf.Clamp01((handHeight - TipClearance) / reach)) * Mathf.Rad2Deg, MinTilt, 95);
                     want = Quaternion.AngleAxis(180 + tilt, Vector3.right) * Quaternion.AngleAxis(hand == 0 ? 90 : -90, Vector3.up);
                 }
                 combatHeld[hand] = combatCarry && carry is not (Carry.Upright or Carry.Forward or Carry.Book or Carry.Palm) ? t : null;
