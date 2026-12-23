@@ -57,6 +57,11 @@ public sealed class ArenaEnemy : MonoBehaviour
     public bool Ally { get; private set; } // companion on the player's side, set at spawn
     public bool Hunter; // wild wolf patrolling forest/meadow outings and hunting prey
     public bool Dormant { get; private set; }
+    public PassiveAttitudeKind DormantAttitude { get; private set; }
+    Vector3 passivePatrolTarget;
+    bool hasPassivePatrolTarget;
+    float passiveTimer;
+    bool passiveEatingDown;
     public int ChamberId { get; set; } = -1;
     public Awareness CurrentAwareness => alertness.Awareness;
     public float AlertLevel => alertness.Level;
@@ -659,6 +664,23 @@ public sealed class ArenaEnemy : MonoBehaviour
         grazeTimer = isPrey ? 0.5f + (float)rng.NextDouble() * (WildlifeGameTuning.WildGrazePauseMax - 0.5f) : 0f;
         preyWolfScanTimer = 0f;
         ResetHunterState();
+        hasPassivePatrolTarget = false;
+        passiveTimer = 0f;
+        if (!isPrey && !Hunter && Spec != null)
+        {
+            DormantAttitude = PassiveAttitudeRules.Pick(Spec.Species, Spec.Bandit, Spec.Species == Species.HobgoblinChief, FindNearbyDormantMate() != null, rng);
+            passiveEatingDown = DormantAttitude == PassiveAttitudeKind.Eat;
+            if (DormantAttitude == PassiveAttitudeKind.Eat || DormantAttitude == PassiveAttitudeKind.Sleep)
+                IsGrazingHeadDown = true;
+            passiveTimer = DormantAttitude == PassiveAttitudeKind.Eat
+                ? PassiveAttitudeTuning.EatHeadDownMin + (float)rng.NextDouble() * (PassiveAttitudeTuning.EatHeadDownMax - PassiveAttitudeTuning.EatHeadDownMin)
+                : PassiveAttitudeTuning.PatrolPauseMin + (float)rng.NextDouble() * (PassiveAttitudeTuning.PatrolPauseMax - PassiveAttitudeTuning.PatrolPauseMin);
+        }
+        else
+        {
+            DormantAttitude = PassiveAttitudeKind.Idle;
+            passiveEatingDown = false;
+        }
         alertness.Reset();
     }
 
@@ -673,6 +695,8 @@ public sealed class ArenaEnemy : MonoBehaviour
         ResetPursuit();
         IsGrazingHeadDown = false;
         hasGrazeTarget = false;
+        hasPassivePatrolTarget = false;
+        DormantAttitude = PassiveAttitudeKind.Idle;
         ResetHunterState();
         Vector3 at = intruderPos ?? (arena.Player ? arena.Player.transform.position : transform.position + Facing);
         lastSeenPlayerPos = lastSightPos = arena.OnGround(at);
@@ -780,6 +804,11 @@ public sealed class ArenaEnemy : MonoBehaviour
             {
                 bool clearLine = arena.HasClearSight(transform.position, targetPos);
                 sound = SenseRules.SoundStimulus(profile, Mind.Pericia, baseNoise, dist, clearLine);
+            }
+            if (CurrentAwareness == Awareness.Calm && DormantAttitude != PassiveAttitudeKind.Idle)
+            {
+                sight *= PassiveAttitudeRules.SightFactor(DormantAttitude);
+                sound *= PassiveAttitudeRules.HearingFactor(DormantAttitude);
             }
             float rate = sight * SenseTuning.SightGain + sound * SenseTuning.SoundGain;
             if (isPlayer) playerRate = rate;
@@ -896,6 +925,8 @@ public sealed class ArenaEnemy : MonoBehaviour
             return;
         }
 
+        if (UpdatePassiveAttitude(dt)) return;
+
         var profile = SenseCatalog.Of(Spec.Species);
         if (profile.ScanArc > 0f && profile.ScanPeriod > 0f)
         {
@@ -906,6 +937,115 @@ public sealed class ArenaEnemy : MonoBehaviour
         else
         {
             yaw = Mathf.MoveTowardsAngle(yaw, homeYaw, 120f * dt);
+        }
+    }
+
+    ArenaEnemy FindNearbyDormantMate()
+    {
+        if (arena == null || Spec == null) return null;
+        float maxSq = PassiveAttitudeTuning.ChatterMaxRange * PassiveAttitudeTuning.ChatterMaxRange;
+        ArenaEnemy best = null;
+        float bestSq = maxSq;
+        foreach (var other in arena.Enemies)
+        {
+            if (other == null || other == this || !other.Alive || other.Ally || !other.Dormant) continue;
+            if (other.Spec == null || other.Spec.Species != Spec.Species || other.Spec.Bandit != Spec.Bandit) continue;
+            var d = other.transform.position - transform.position;
+            d.y = 0f;
+            float sq = d.sqrMagnitude;
+            if (sq < bestSq) { bestSq = sq; best = other; }
+        }
+        return best;
+    }
+
+    bool UpdatePassiveAttitude(float dt)
+    {
+        switch (DormantAttitude)
+        {
+            case PassiveAttitudeKind.Sleep:
+                IsGrazingHeadDown = true;
+                return true;
+
+            case PassiveAttitudeKind.Eat:
+                passiveTimer -= dt;
+                if (passiveTimer <= 0f)
+                {
+                    passiveEatingDown = !passiveEatingDown;
+                    IsGrazingHeadDown = passiveEatingDown;
+                    passiveTimer = passiveEatingDown
+                        ? PassiveAttitudeTuning.EatHeadDownMin + (float)rng.NextDouble() * (PassiveAttitudeTuning.EatHeadDownMax - PassiveAttitudeTuning.EatHeadDownMin)
+                        : PassiveAttitudeTuning.EatLookUpMin + (float)rng.NextDouble() * (PassiveAttitudeTuning.EatLookUpMax - PassiveAttitudeTuning.EatLookUpMin);
+                }
+                if (!passiveEatingDown)
+                {
+                    scanTime += dt;
+                    var p = SenseCatalog.Of(Spec.Species);
+                    if (p.ScanArc > 0f && p.ScanPeriod > 0f)
+                        yaw = Mathf.MoveTowardsAngle(yaw, homeYaw + SenseRules.ScanOffset(p, scanTime), 90f * dt);
+                }
+                return true;
+
+            case PassiveAttitudeKind.Chatter:
+                IsGrazingHeadDown = false;
+                var mate = FindNearbyDormantMate();
+                if (mate != null)
+                {
+                    var toMate = mate.transform.position - transform.position;
+                    toMate.y = 0f;
+                    if (toMate.sqrMagnitude > 0.01f) Turn(toMate, 120f, dt);
+                    return true;
+                }
+                return false;
+
+            case PassiveAttitudeKind.Patrol:
+                IsGrazingHeadDown = false;
+                if (!hasPassivePatrolTarget)
+                {
+                    passiveTimer -= dt;
+                    if (passiveTimer <= 0f)
+                    {
+                        float ang = (float)(rng.NextDouble() * Mathf.PI * 2.0);
+                        float rad = PassiveAttitudeTuning.PatrolRadiusMin + (float)rng.NextDouble() * (PassiveAttitudeTuning.PatrolRadiusMax - PassiveAttitudeTuning.PatrolRadiusMin);
+                        var candidate = arena.OnGround(HomePosition + new Vector3(Mathf.Cos(ang) * rad, 0f, Mathf.Sin(ang) * rad));
+                        if (arena.HasClearLine(transform.position, candidate))
+                        {
+                            passivePatrolTarget = candidate;
+                            hasPassivePatrolTarget = true;
+                        }
+                        else
+                        {
+                            passiveTimer = 1.0f;
+                        }
+                    }
+                    else
+                    {
+                        scanTime += dt;
+                        var p = SenseCatalog.Of(Spec.Species);
+                        if (p.ScanArc > 0f && p.ScanPeriod > 0f)
+                            yaw = Mathf.MoveTowardsAngle(yaw, homeYaw + SenseRules.ScanOffset(p, scanTime), 90f * dt);
+                    }
+                }
+                else
+                {
+                    var toPt = passivePatrolTarget - transform.position;
+                    toPt.y = 0f;
+                    float dist = toPt.magnitude;
+                    if (dist <= PassiveAttitudeTuning.PatrolArrivalRadius)
+                    {
+                        hasPassivePatrolTarget = false;
+                        passiveTimer = PassiveAttitudeTuning.PatrolPauseMin + (float)rng.NextDouble() * (PassiveAttitudeTuning.PatrolPauseMax - PassiveAttitudeTuning.PatrolPauseMin);
+                    }
+                    else
+                    {
+                        var dir = toPt / dist;
+                        Turn(dir, 140f, dt);
+                        Move(dir, MoveSpeed * PassiveAttitudeTuning.PatrolSpeedFactor, dt);
+                    }
+                }
+                return true;
+
+            default:
+                return false;
         }
     }
 
