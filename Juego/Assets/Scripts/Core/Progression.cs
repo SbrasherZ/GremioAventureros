@@ -117,6 +117,13 @@ namespace AdventurersGuild.Core
         public void AdoptBossFrom(Guild away)
         {
             if (away == null || away == this) return;
+            ClassPending = away.ClassPending;
+            BossClass = away.BossClass;
+            if (PlayerAdventurer is Adventurer me && away.PlayerAdventurer is Adventurer awayMe)
+            {
+                me.ClassPending = awayMe.ClassPending;
+                me.Class = awayMe.Class;
+            }
             PlayerGear.CopyFrom(away.PlayerGear);
             PlayerStats = away.PlayerStats.Copy();
             PlayerSkillPicks.Clear();

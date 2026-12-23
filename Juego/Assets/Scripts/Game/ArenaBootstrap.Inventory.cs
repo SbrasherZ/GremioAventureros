@@ -70,6 +70,7 @@ public sealed partial class ArenaBootstrap
         if (LoadoutIndex == BossLoadout) // the practice arena's test weapons stay as they are
         {
             var c = BossClass ?? AdventurerClass.Warrior;
+            if (Player.Passives.Build.Class != c) Player.Passives.Build.SetClass(c);
             Player.Passives.Build.Load(BossPassives);
             string skillKey = BossSkillPicks == null ? "" : string.Join(",", BossSkillPicks);
             if (BossSkillPicks != null && skillKey != inventorySkillKey) // a new bar only for new picks: the cooldowns stay
