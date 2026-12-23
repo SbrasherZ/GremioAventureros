@@ -20,8 +20,8 @@ public partial class AdventurerFigure
     const float HipBladeAround = 12f, BeltAround = 32f, HipRingAround = -52f, HangAround = -38f;
     const float HipBladeOut = 0.1f;          // how much a hip scabbard's end leans away from the leg
     const float HipBladeTilt = 26f;          // degrees a hip scabbard trails back from straight down, at least
-    const float HipBladeMaxTilt = 72f;       // and at most, for a blade longer than the leg
-    const float HipBladeFloor = 0.14f;       // m the scabbard's end stays over the floor
+    const float HipBladeMaxTilt = 82f;       // and at most, for a blade longer than the leg
+    const float HipBladeFloor = 0.26f;       // m the scabbard's end stays over the floor (clears a 4.4 m/s run stride)
     const float DaggerAboveBelt = 0.02f;     // figure units over the belt line: daggers lie across the waist behind
     const float DaggerBetween = 0.004f;      // m between two daggers lying one over the other
     const float BackBelowShoulder = 0.2f;    // figure units under the shoulders: the middle of what is slung on the back
