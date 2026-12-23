@@ -53,7 +53,7 @@ public partial class AdventurerFigure : MonoBehaviour
     Vector3 torsoFit = Vector3.one, torsoShift; // torsoShift: the shell centred on the body, which sits in front of the spine
     readonly Dictionary<string, Quaternion> restRel = new Dictionary<string, Quaternion>(System.StringComparer.Ordinal);
     readonly float[] armLengths = { ArmReach, ArmReach };
-    Transform hipsBone, spineBone, headBone;
+    Transform hipsBone, spineBone, chestBone, headBone;
     readonly Transform[] upperArmBones = new Transform[2], lowerArmBones = new Transform[2], handBones = new Transform[2];
     readonly Transform[] upperLegBones = new Transform[2], lowerLegBones = new Transform[2], footBones = new Transform[2];
     readonly Transform[] toeBones = new Transform[2];
@@ -905,6 +905,7 @@ public partial class AdventurerFigure : MonoBehaviour
                 toeBones[i].rotation = Quaternion.AngleAxis(-heelDeg, model.right) * toeBones[i].rotation;
             }
         }
+        if (w > 0f) ApplyStrideYaw(w * clips.LocomotionWeight);
         if (w > 0f) StyleGait(w * clips.LocomotionWeight);
         if (w > 0f) Ground();
         else if (!solesKnown && walk <= 0f && Fall == 0f) LearnSoles();
@@ -1078,12 +1079,32 @@ public partial class AdventurerFigure : MonoBehaviour
     // does; the Boss's body takes its real loadout.
     public WeightClass Load { get; set; }
 
+    void ApplyStrideYaw(float k)
+    {
+        if (k <= 0f || clips == null || hipsBone == null || spineBone == null) return;
+        float yawDeg = clips.StrideYaw * k;
+        if (Mathf.Abs(yawDeg) <= 0.01f) return;
+        // Turn the hips and legs toward the travel direction (orientation warping), then counter-rotate the spine/chest
+        // so the upper body, arms, weapon and head still face the camera/target.
+        hipsBone.rotation = Quaternion.AngleAxis(yawDeg, model.up) * hipsBone.rotation;
+        if (chestBone != null)
+        {
+            spineBone.rotation = Quaternion.AngleAxis(-yawDeg * 0.45f, model.up) * spineBone.rotation;
+            chestBone.rotation = Quaternion.AngleAxis(-yawDeg * 0.55f, model.up) * chestBone.rotation;
+        }
+        else
+        {
+            spineBone.rotation = Quaternion.AngleAxis(-yawDeg, model.up) * spineBone.rotation;
+        }
+    }
+
     void StyleGait(float k)
     {
         if (k <= 0f || clips == null || hipsBone == null || spineBone == null) return;
         var g = Load == WeightClass.Heavy ? HeavyGait : clips.RunGait != null && ClassGait.TryGetValue(clips.RunGait, out var c) ? c : default;
         float running = clips.PaceShare(Gait.Run); // blended as the takes are: at once, the trunk jumped 16 degrees in a frame
         float lean = Mathf.Lerp(g.lean * Mathf.Lerp(1f, WalkLeanShare, clips.PaceShare(Gait.Walk)), g.runLean, running);
+        if (clips.MovingBackward) lean *= 0.25f;
         float elbows = g.elbows + (human.Female && armour != null && armour.HasCloth ? SkirtElbows : human.Female ? FemaleElbows : 0f) + hipsOut;
         float armsBack = running * g.armsBack;
         float sway = human.Female ? -FemaleSway * Mathf.Sin(2f * Mathf.PI * clips.LocoPhase) : 0f; // the captured takes start on the left foot: the right hip drops first
@@ -1464,6 +1485,7 @@ public partial class AdventurerFigure : MonoBehaviour
             }
             hipsBone = human.Bone("Hips");
             spineBone = human.Bone("Spine");
+            chestBone = human.Bone("Chest");
             headBone = human.Bone("Head");
             fitHipsY = pHips.y;
             fitSpineY = pSpine.y;

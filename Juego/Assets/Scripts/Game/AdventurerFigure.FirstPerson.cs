@@ -271,7 +271,7 @@ public partial class AdventurerFigure
     const float PalmSkin = 0.015f;      // m from the line of the hand's bones out to the skin of the palm
     // m from each finger bone to the pad under it, on a book (a stout handle's StoutFingerPad, 19 mm, held fingers lying flat
     // under the spine as touching already, and they never closed up the cover)
-    static readonly float[] CradlePad = { 0.011f, 0.01f, 0.009f };
+    static readonly float[] CradlePad = { 0.012f, 0.012f, 0.012f };
     readonly bool[] bookLaid = new bool[2];
     readonly Quaternion[][] bookKept = { new Quaternion[15], new Quaternion[15] };
     readonly Transform[] thumbJoint = new Transform[3];
@@ -383,7 +383,10 @@ public partial class AdventurerFigure
             for (float a = 0f; a <= MaxGripCurl[j]; a += CradleStep)
             {
                 bone.rotation = Quaternion.AngleAxis(a, hinge) * start;
-                if (Clearance(j, tipLocal) < CradlePad[j]) break;
+                bool touches = false;
+                for (int k = j; k < 3; k++)
+                    if (Clearance(k, tipLocal) < CradlePad[k]) { touches = true; break; }
+                if (touches) break;
                 closed = a;
             }
             bone.rotation = Quaternion.AngleAxis(closed, hinge) * start;

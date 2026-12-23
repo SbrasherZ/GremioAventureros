@@ -32,10 +32,17 @@ public sealed class FigureClips
     public const float StandUpFastSpeed = 2.5f;
     public const float CrossFade = 0.15f;
 
-    // Locomotion: forward only, three paces (Core Gait: walk, trot, run), one take each; sideways and backward steps stay procedural.
+    // Locomotion: 360-degree orientation-warped locomotion using the three UAL forward paces (Core Gait: walk, trot, run).
+    // Forward/diagonal/sideways plays forward with the hips turned toward travel (up to MaxForwardStrideYaw); backward plays
+    // the same pace clips in reverse with the hips turned toward -travel (up to MaxBackStrideYaw). Upper body counter-rotates.
     public const float MinMoveSpeed = 0.2f;        // m/s on the floor
-    public const float ForwardOnly = 0.7f;         // dot of move direction and facing
-    public const float ForwardKeep = 0.5f;         // the dot a forward walk holds on to: a diagonal does not flicker in and out
+    public const float ForwardOnly = 0.7f;         // dot of move direction and facing (kept for tests/compat)
+    public const float ForwardKeep = 0.5f;         // kept for tests/compat
+    public const float MaxForwardStrideYaw = 75f;  // deg: max lower-body yaw toward travel in the forward/sideways hemisphere
+    public const float MaxBackStrideYaw = 65f;     // deg: max lower-body yaw toward -travel in the backward hemisphere
+    public const float BackwardEnterAngle = 100f;  // deg from facing to switch into reversed backward stride
+    public const float BackwardExitAngle = 85f;    // deg from facing to return to forward stride (hysteresis)
+    public const float StrideYawSpeed = 540f;      // deg/s: smooth lower-body yaw transition between directions
     // shortcut: the 30-frame walk cycle covers 0.9 m (heeled steps); 1.4 once the walks are re-baked at walking speed (Bitácora 47).
     public const float WalkClipSpeed = 0.9f;
     public const float TrotClipSpeed = GaitTuning.StandardSpeed; // m/s the Trot takes are to be baked at (Bitácora 47)
@@ -153,6 +160,8 @@ public sealed class FigureClips
     float prevLeftY, prevRightY, minLeftY = float.MaxValue, minRightY = float.MaxValue, stepCooldown;
     bool leftArmed, rightArmed, leftDescending, rightDescending, footBonesActive;
     public int LocomotionStepCount { get; private set; }
+    public float StrideYaw { get; private set; }       // deg: lower-body yaw toward travel (or -travel when moving backward)
+    public bool MovingBackward { get; private set; }   // true when the pace clips play in reverse for backward locomotion
     AnimationClipPlayable dashPlayable;
     AnimationClip dashClip;
     float dashWeight, dashLeft;
@@ -304,6 +313,8 @@ public sealed class FigureClips
         if (!graph.IsValid()) return;
         ReturnToNone();
         locoWeight = 0f;
+        StrideYaw = 0f;
+        MovingBackward = false;
         dashWeight = 0f;
         if (dashPlayable.IsValid())
         {
@@ -433,25 +444,47 @@ public sealed class FigureClips
 
     /// <summary>
     /// Feeds the floor speed (m/s), forwardness (move direction dot facing), sideness (dot with the body's right) and pace
-    /// each frame. Forward plays the pace takes; back and sideways the step takes; sitting fades locomotion out over
-    /// BlendTime. A change of pace or direction crossfades its takes over BlendTime.
+    /// each frame. Plays the three UAL pace takes for all 360 degrees: forward/diagonal/sideways play forward with StrideYaw
+    /// turning the lower body toward travel; backward plays the same pace takes in reverse with StrideYaw aligned to -travel.
+    /// Sitting fades locomotion out over BlendTime. A change of pace crossfades its takes over BlendTime.
     /// </summary>
     public void Move(float speed, float forwardness, Gait pace, float dt, float sideness = 0f)
     {
         if (dt <= 0f) return;
         bool sitting = State == ClipState.SitDown || State == ClipState.SitLoop || State == ClipState.StandUp;
         bool moving = !sitting && speed > MinMoveSpeed && walkClip != null && runClip != null;
-        bool forward = moving && forwardness > (locoWeight > 0f && stepShare < 0.5f ? ForwardKeep : ForwardOnly);
-        bool stepping = moving && !forward && HasSteps;
-        if (stepping && locoWeight <= 0f) { EnsureGraphActive(); stepShare = 1f; }
-        else if (forward && locoWeight <= 0f) stepShare = 0f;
-        if (forward)
+        float blend = BlendTime > 0f ? dt / BlendTime : 1f;
+
+        if (moving)
         {
+            float moveAngle = Mathf.Atan2(sideness, forwardness) * Mathf.Rad2Deg;
+            float absAngle = Mathf.Abs(moveAngle);
             if (locoWeight <= 0f)
             {
                 EnsureGraphActive();
                 for (int i = 0; i < paceWeights.Length; i++) paceWeights[i] = i == (int)pace ? 1f : 0f; // from standing: the pace at once
+                MovingBackward = absAngle > 95f;
             }
+            else
+            {
+                MovingBackward = MovingBackward ? absAngle > BackwardExitAngle : absAngle > BackwardEnterAngle;
+            }
+
+            float targetStrideYaw;
+            if (!MovingBackward)
+            {
+                targetStrideYaw = Mathf.Clamp(moveAngle, -MaxForwardStrideYaw, MaxForwardStrideYaw);
+            }
+            else
+            {
+                float backAngle = moveAngle > 0f ? moveAngle - 180f : moveAngle + 180f;
+                targetStrideYaw = Mathf.Clamp(backAngle, -MaxBackStrideYaw, MaxBackStrideYaw);
+            }
+
+            StrideYaw = locoWeight <= 0f
+                ? targetStrideYaw
+                : Mathf.MoveTowards(StrideYaw, targetStrideYaw, StrideYawSpeed * dt);
+
             Pace = pace;
             // Slower than the trot take follows: part of the walk comes in and shortens the stride (a fight's 3 m/s slid).
             walkInTrot = captured && pace == Gait.Trot ? 1f - Mathf.InverseLerp(GaitTuning.WalkReadsUpTo, trotClipSpeed * (1f - PaceRateSpread), speed) : 0f;
@@ -460,56 +493,41 @@ public sealed class FigureClips
             TrotRate = Rate(speed, trotClipSpeed, trotStandIn);
             RunRate = captured ? Mathf.Clamp(speed / runClipSpeed, 1f - PaceRateSpread, MaxRunRate) : Rate(speed, runClipSpeed, runClipSpeed < RunTakeMinSpeed);
         }
-        float blend = BlendTime > 0f ? dt / BlendTime : 1f;
-        locoWeight = Mathf.MoveTowards(locoWeight, forward || stepping ? 1f : 0f, blend);
-        if (locoWeight <= 0f || walkClip == null || runClip == null) return;
-        if (forward || stepping) stepShare = Mathf.MoveTowards(stepShare, stepping ? 1f : 0f, blend);
-        float stepCycles = 0f;
-        if (HasSteps)
+        else
         {
-            if (stepping)
-            {
-                float back = Mathf.Max(0f, -forwardness), left = Mathf.Max(0f, -sideness), right = Mathf.Max(0f, sideness);
-                float total = back + left + right;
-                if (total <= 0f) { back = 1f; total = 1f; }
-                stepWeights[0] = Mathf.MoveTowards(stepWeights[0], back / total, blend);
-                stepWeights[1] = Mathf.MoveTowards(stepWeights[1], left / total, blend);
-                stepWeights[2] = Mathf.MoveTowards(stepWeights[2], right / total, blend);
-            }
-            float stepSum = stepWeights[0] + stepWeights[1] + stepWeights[2], clipSpeed = 0f, clipLength = 0f;
-            for (int i = 0; i < 3; i++)
-            {
-                stepWeights[i] /= stepSum;
-                clipSpeed += stepWeights[i] * stepSpeeds[i];
-                clipLength += stepWeights[i] * stepClips[i].length;
-                stepMixer.SetInputWeight(i, stepWeights[i]);
-            }
-            stepCycles = Rate(speed, clipSpeed, true) / clipLength;
+            StrideYaw = Mathf.MoveTowards(StrideYaw, 0f, StrideYawSpeed * dt);
         }
+
+        locoWeight = Mathf.MoveTowards(locoWeight, moving ? 1f : 0f, blend);
+        if (locoWeight <= 0f || walkClip == null || runClip == null)
+        {
+            if (locoWeight <= 0f) { StrideYaw = 0f; MovingBackward = false; }
+            return;
+        }
+        stepShare = 0f;
 
         float sum = 0f;
         for (int i = 0; i < paceWeights.Length; i++)
-            sum += paceWeights[i] = Mathf.MoveTowards(paceWeights[i], i == (int)Pace ? 1f - walkInTrot : i == (int)Gait.Walk ? walkInTrot : 0f, BlendTime > 0f ? dt / BlendTime : 1f);
+            sum += paceWeights[i] = Mathf.MoveTowards(paceWeights[i], i == (int)Pace ? 1f - walkInTrot : i == (int)Gait.Walk ? walkInTrot : 0f, blend);
         for (int i = 0; i < paceWeights.Length; i++) paceWeights[i] /= sum;
 
         // One normalized phase for every locomotion clip, advanced at the blended cycle rate: the feet of the paces land
-        // together, so a crossfade never scissors the legs. The playables stand still and take their time from it.
+        // together, so a crossfade never scissors the legs. Moving backward reverses the phase so planted feet travel backward.
         float cyclesPerSecond = paceWeights[0] * WalkRate / walkClip.length + paceWeights[1] * TrotRate / trotClip.length
             + paceWeights[2] * RunRate / runClip.length;
         if (walkInTrot > 0f && speed > 0f) // the mixed stride is as long as its parts' share: the beat that covers the speed
             cyclesPerSecond = speed / (paceWeights[0] * walkClipSpeed * walkClip.length + paceWeights[1] * trotClipSpeed * trotClip.length
                 + paceWeights[2] * runClipSpeed * runClip.length);
-        cyclesPerSecond = Mathf.Lerp(cyclesPerSecond, stepCycles, stepShare);
         float prevPhase = locoPhase;
-        locoPhase = Mathf.Repeat(locoPhase + cyclesPerSecond * dt, 1f);
+        float dirSign = MovingBackward ? -1f : 1f;
+        locoPhase = Mathf.Repeat(locoPhase + dirSign * cyclesPerSecond * dt, 1f);
         UpdateLocomotionFootsteps(speed, dt, prevPhase);
-        for (int i = 0; i < 3; i++) if (stepPlayables[i].IsValid()) stepPlayables[i].SetTime(locoPhase * stepClips[i].length);
         walkPlayable.SetTime(locoPhase * walkClip.length);
         trotPlayable.SetTime(locoPhase * trotClip.length);
         runPlayable.SetTime(locoPhase * runClip.length);
         if (armsPlayable.IsValid()) armsPlayable.SetTime(locoPhase * armsClip.length);
-        for (int i = 0; i < paceWeights.Length; i++) locoMixer.SetInputWeight(i, paceWeights[i] * (1f - stepShare));
-        locoMixer.SetInputWeight(3, stepShare);
+        for (int i = 0; i < paceWeights.Length; i++) locoMixer.SetInputWeight(i, paceWeights[i]);
+        locoMixer.SetInputWeight(3, 0f);
     }
 
     void UpdateLocomotionFootsteps(float speed, float dt, float prevPhase)

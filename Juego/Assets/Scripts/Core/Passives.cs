@@ -45,7 +45,7 @@ namespace AdventurersGuild.Core
         public static int PointsAt(int level) => Math.Max(0, level - 1); // 1 per level from level 2
         public const int FeralChainMaxStacks = 3;
         public const float SecondWindVigor = 50;    // fixed, every rank
-        public const float SecondWindCooldown = 300; // seconds
+        public const float SecondWindCooldown = 120; // seconds
         public const float BreatherDelay = 3;       // seconds without attacking or being hit
         public const float BackToBackRange = 4;     // metres to the nearest ally
         public const float MomentumRange = 12;      // Impulso: metres to the enemy whose back you run at
@@ -81,9 +81,9 @@ namespace AdventurersGuild.Core
             W(PassiveId.AnvilArm,     new[] { 0.05f, 0.10f, 0.15f, 0.20f, 0.25f }),  // + damage of charged heavies and heavy skills
             W(PassiveId.FeralChain,   new[] { 0.04f, 0.08f, 0.12f, 0.16f, 0.20f }),  // + damage per chained heavy (up to FeralChainMaxStacks)
             W(PassiveId.BattleRhythm, new[] { 0.2f, 0.3f, 0.4f, 0.5f, 0.6f }),       // seconds off every skill cooldown per landed basic swing
-            W(PassiveId.TannedHide,   new[] { 0.02f, 0.04f, 0.06f, 0.08f, 0.10f }),  // − damage taken while attacking
-            W(PassiveId.SecondWind,   new[] { 0.05f, 0.06f, 0.07f, 0.08f, 0.09f },   // life share that triggers it
-                                    new[] { 0.10f, 0.11f, 0.12f, 0.13f, 0.15f }),  // heal, share of max life
+            W(PassiveId.TannedHide,   new[] { 0.04f, 0.08f, 0.12f, 0.16f, 0.20f }),  // − damage taken while attacking
+            W(PassiveId.SecondWind,   new[] { 0.12f, 0.14f, 0.16f, 0.18f, 0.20f },   // life share that triggers it
+                                    new[] { 0.15f, 0.175f, 0.20f, 0.225f, 0.25f }),  // heal, share of max life
             W(PassiveId.Momentum,     new[] { 0.04f, 0.08f, 0.12f, 0.16f, 0.20f }),  // + run speed toward an enemy's back
             W(PassiveId.Steadfast,    new[] { 0.30f, 0.25f, 0.20f, 0.15f, 0.10f }),  // + damage of the light hits a charge now holds through
             W(PassiveId.GuardBreaker, new[] { 0.10f, 0.20f, 0.30f, 0.40f, 0.50f }),  // + vigor an enemy pays to block your heavy
@@ -106,12 +106,12 @@ namespace AdventurersGuild.Core
             T(PassiveId.SilentSteps,  new[] { 0.6f, 1.2f, 1.8f, 2.4f, 3f }),         // + seconds to stealth duration
             T(PassiveId.Advantage,    new[] { 0.04f, 0.08f, 0.12f, 0.16f, 0.20f }),  // + damage on any blow from behind
             T(PassiveId.ColdPulse,    new[] { 0.05f, 0.10f, 0.15f, 0.20f, 0.25f }),  // + critical damage multiplier
-            T(PassiveId.VitalPoint,   new[] { 0.02f, 0.04f, 0.06f, 0.08f, 0.10f }),  // + crit chance against enemies not targeting you
+            T(PassiveId.VitalPoint,   new[] { 0.04f, 0.08f, 0.12f, 0.16f, 0.20f }),  // + crit chance against enemies not targeting you
             T(PassiveId.Reflexes,     new[] { 1f, 1.5f, 2f, 2.5f, 3f }),             // seconds of Haste after a dodge
             T(PassiveId.LooseHand,    new[] { 0.05f, 0.10f, 0.15f, 0.20f, 0.25f }),  // - cooldown on displacement and thrown skills
             T(PassiveId.Vanish,       new[] { 0.5f, 0.75f, 1f, 1.25f, 1.5f }),       // seconds of stealth on kill, once per VanishCooldown
             T(PassiveId.Weightless,   new[] { 0.2f, 0.4f, 0.6f, 0.8f, 1f }),         // + metres to a Light loadout's dodge distance
-            M(PassiveId.RightDistance, new[] { 0.03f, 0.06f, 0.09f, 0.12f, 0.15f }), // + damage of an arrow hitting past RightDistanceFrom
+            M(PassiveId.RightDistance, new[] { 0.05f, 0.10f, 0.15f, 0.20f, 0.25f }), // + damage of an arrow hitting past RightDistanceFrom
             M(PassiveId.QuickHand,    new[] { 0.08f, 0.16f, 0.24f, 0.32f, 0.40f }),  // + speed of the over-draw
             M(PassiveId.LightQuiver,  new[] { 0.03f, 0.06f, 0.09f, 0.12f, 0.15f }),  // + attack speed with a bow or crossbow (draw and cadence)
             M(PassiveId.SureStep,     new[] { 0.10f, 0.20f, 0.30f, 0.40f, 0.50f }),  // + move speed while drawing or holding a draw
@@ -119,7 +119,7 @@ namespace AdventurersGuild.Core
             M(PassiveId.SwiftFlight,     new[] { 0.06f, 0.12f, 0.18f, 0.24f, 0.30f }), // + speed of the player's own arrows and bolts
             M(PassiveId.ShortVolley,     new[] { 0.05f, 0.10f, 0.15f, 0.20f, 0.25f }), // − cooldown of physical skills that loose several arrows
             M(PassiveId.LongLeap,        new[] { 0.3f, 0.6f, 0.9f, 1.2f, 1.5f }),      // + metres to the quick step and skill self-dashes, any weight class
-            S(PassiveId.Concentration,   new[] { 0.03f, 0.06f, 0.09f, 0.12f, 0.15f }), // + damage while ConcentrationDelay has passed since last hit
+            S(PassiveId.Concentration,   new[] { 0.05f, 0.10f, 0.15f, 0.20f, 0.25f }), // + damage while ConcentrationDelay has passed since last hit
             S(PassiveId.AgileTongue,     new[] { 0.04f, 0.08f, 0.12f, 0.16f, 0.20f }), // − skill prep time and + focus charge speed
             S(PassiveId.ArcaneEconomy,   new[] { 2f, 4f, 6f, 8f, 10f }),               // mana gained once per use at ArcaneEconomyMinHits hits
             S(PassiveId.LongWave,        new[] { 0.05f, 0.10f, 0.15f, 0.20f, 0.25f }), // + maximum skill range (Radius stays)
@@ -147,9 +147,9 @@ namespace AdventurersGuild.Core
             G(PassiveId.Breather,     new[] { 0.10f, 0.20f, 0.30f, 0.40f, 0.50f }),  // + vigor regen after BreatherDelay
             G(PassiveId.Opportunist,  new[] { 0.05f, 0.10f, 0.15f, 0.20f, 0.25f }),  // + damage to downed or stunned enemies
             G(PassiveId.ColdBlood,    new[] { 0.05f, 0.10f, 0.15f, 0.20f, 0.25f }),  // − duration of statuses on you
-            G(PassiveId.BackToBack,   new[] { 0.02f, 0.04f, 0.06f, 0.08f, 0.10f }),  // − damage taken with an ally near
+            G(PassiveId.BackToBack,   new[] { 0.03f, 0.06f, 0.09f, 0.12f, 0.15f }),  // − damage taken with an ally near
             G(PassiveId.PackMule,     new[] { 0.10f, 0.20f, 0.30f, 0.40f, 0.50f }),  // − share of the weight's running penalty
-            G(PassiveId.Adrenaline,   new[] { 0.03f, 0.06f, 0.09f, 0.12f, 0.15f }),  // + move speed at no life (scaled by life missing)
+            G(PassiveId.Adrenaline,   new[] { 0.05f, 0.10f, 0.15f, 0.20f, 0.25f }),  // + move speed at no life (scaled by life missing)
             G(PassiveId.FirstStrike,  new[] { 0.05f, 0.10f, 0.15f, 0.20f, 0.25f }),  // + damage of the first hit on each enemy
         };
 

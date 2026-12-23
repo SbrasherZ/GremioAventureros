@@ -144,7 +144,8 @@ public class FigureClipTests
                 figure.Tick(Dt, go.transform.position + Vector3.forward * FarAhead, false);
                 yield return null;
             }
-            Assert.Less(figure.Clips.Weight, MaxSidewaysWeight, "Sideways steps should fall back to the procedural legs.");
+            Assert.Greater(figure.Clips.Weight, MinMoveWeight, "Sideways steps should stay on the orientation-warped locomotion clips.");
+            Assert.Greater(figure.Clips.StrideYaw, 45f, "Sideways steps to the right should turn StrideYaw toward travel.");
         }
         finally
         {

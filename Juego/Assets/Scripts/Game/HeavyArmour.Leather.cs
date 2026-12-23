@@ -284,7 +284,7 @@ public sealed partial class HeavyArmour
             else if (IsWarriorLegs(piece)) covers.Add(CoverWarriorLegs);
             else if (IsWarriorBoots(piece)) covers.Add(CoverWarriorBoots);
             else if (IsMageTop(piece)) covers.AddRange(MageChestCovers(piece));
-            else if (IsDress(piece)) covers.Add(CoverDressWaist);
+            else if (IsDress(piece)) covers.AddRange(new[] { CoverDressWaist, CoverMageSkirtSlit });
             else if (IsMageBoots(piece)) covers.Add(CoverMageBoots);
             else if (IsHealer(piece)) { } // the man Healer's sets: no covers yet (HeavyArmour.Healer.cs)
             else if (IsArchmage(piece)) covers.AddRange(ArchmageCovers);

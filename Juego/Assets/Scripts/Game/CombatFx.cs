@@ -38,11 +38,20 @@ public sealed partial class CombatFx : MonoBehaviour
 
     public static void PruneDead()
     {
-        if (Clear.Count == 0) return;
-        var dead = new System.Collections.Generic.List<(Color, Color)>();
-        foreach (var kv in Clear)
-            if (!kv.Value) dead.Add(kv.Key);
-        for (int i = 0; i < dead.Count; i++) Clear.Remove(dead[i]);
+        if (Clear.Count > 0)
+        {
+            var dead = new System.Collections.Generic.List<(Color, Color)>();
+            foreach (var kv in Clear)
+                if (!kv.Value) dead.Add(kv.Key);
+            for (int i = 0; i < dead.Count; i++) Clear.Remove(dead[i]);
+        }
+        if (ParticleMats.Count > 0)
+        {
+            var dead = new System.Collections.Generic.List<(Color, float, bool, int)>();
+            foreach (var kv in ParticleMats)
+                if (!kv.Value) dead.Add(kv.Key);
+            for (int i = 0; i < dead.Count; i++) ParticleMats.Remove(dead[i]);
+        }
     }
 
     public static CombatFx Create(Transform parent)
@@ -166,6 +175,8 @@ public sealed partial class CombatFx : MonoBehaviour
 
         fistRays.Add(new FistRayState { Root = root, Fist = fist, Beam = beam, Range = range, BeamWidth = beamWidth, Age = 0f });
         Emit(sparks, origin + Vector3.up * 1.05f, flat, 20, 9f, 0.045f, 0.32f, 0.45f);
+        GameAudio.PlayAt(Snd.ImpactMana, origin + Vector3.up, 0.85f, 0.85f);
+        GameAudio.PlayAt(Snd.SwingHeavy, origin + Vector3.up, 0.8f, 0.8f);
         Play(sWhoosh, 0.75f, 0.65f);
     }
 
@@ -201,12 +212,247 @@ public sealed partial class CombatFx : MonoBehaviour
         }
     }
 
+    // ---------- Procedural VFX textures & unlit particle materials ----------
+
+    const int FxTexSoftGlow = 0, FxTexSlash = 1, FxTexFlame = 2;
+    static Texture2D softGlowTex, slashTex, flameTex;
+    static readonly System.Collections.Generic.Dictionary<(Color, float, bool, int), Material> ParticleMats =
+        new System.Collections.Generic.Dictionary<(Color, float, bool, int), Material>();
+
+    static Texture2D SoftGlowTexture()
+    {
+        if (softGlowTex) return softGlowTex;
+        const int Size = 64;
+        var tex = new Texture2D(Size, Size, TextureFormat.RGBA32, false) { name = "FxSoftGlow", wrapMode = TextureWrapMode.Clamp };
+        var px = new Color[Size * Size];
+        float half = (Size - 1) * 0.5f;
+        for (int y = 0; y < Size; y++)
+            for (int x = 0; x < Size; x++)
+            {
+                float dx = (x - half) / half, dy = (y - half) / half;
+                float r = Mathf.Clamp01(Mathf.Sqrt(dx * dx + dy * dy));
+                float a = Mathf.Pow(1f - r, 2.2f);
+                float core = Mathf.Pow(1f - r, 5f);
+                float rgb = Mathf.Lerp(0.85f, 1f, core);
+                px[y * Size + x] = new Color(rgb, rgb, rgb, a);
+            }
+        tex.SetPixels(px);
+        tex.Apply(false, true);
+        return softGlowTex = tex;
+    }
+
+    static Texture2D SlashTexture()
+    {
+        if (slashTex) return slashTex;
+        const int Size = 64;
+        var tex = new Texture2D(Size, Size, TextureFormat.RGBA32, false) { name = "FxSlash", wrapMode = TextureWrapMode.Clamp };
+        var px = new Color[Size * Size];
+        for (int y = 0; y < Size; y++)
+        {
+            float v = y / (float)(Size - 1); // 0 inner trailing edge .. 1 outer cutting edge
+            float edge = v < 0.88f ? Mathf.Pow(v / 0.88f, 2.1f) : Mathf.Clamp01((1f - v) / 0.12f);
+            float hot = Mathf.Pow(Mathf.Clamp01(1f - Mathf.Abs(v - 0.86f) / 0.18f), 2f);
+            for (int x = 0; x < Size; x++)
+            {
+                float u = x / (float)(Size - 1);
+                float tip = Mathf.Pow(Mathf.Sin(u * Mathf.PI), 0.65f);
+                float a = Mathf.Clamp01(edge * tip);
+                float rgb = Mathf.Lerp(0.8f, 1.35f, hot);
+                px[y * Size + x] = new Color(rgb, rgb, rgb, a);
+            }
+        }
+        tex.SetPixels(px);
+        tex.Apply(false, true);
+        return slashTex = tex;
+    }
+
+    // Stylized tongue of fire: rounded incandescent core at the base, wispy tapered tip at the top with organic side licks.
+    static Texture2D FlameTexture()
+    {
+        if (flameTex) return flameTex;
+        const int Size = 64;
+        var tex = new Texture2D(Size, Size, TextureFormat.RGBA32, false) { name = "FxFlame", wrapMode = TextureWrapMode.Clamp };
+        var px = new Color[Size * Size];
+        for (int y = 0; y < Size; y++)
+        {
+            float v = y / (float)(Size - 1); // 0 bottom .. 1 tip
+            // Teardrop half-width: wide near v=0.22, smoothly tapering to 0 at v=1.0
+            float baseShape = Mathf.Sin(Mathf.Pow(v, 0.58f) * Mathf.PI);
+            float sway = Mathf.Sin(v * 7.5f) * 0.08f * v + Mathf.Sin(v * 14.0f + 1.2f) * 0.04f * v;
+            float halfW = Mathf.Max(0.01f, baseShape * 0.42f * (1f - 0.15f * v));
+            for (int x = 0; x < Size; x++)
+            {
+                float u = x / (float)(Size - 1) - 0.5f - sway;
+                float d = Mathf.Abs(u) / halfW;
+                // Subtle vertical wispiness near the upper tongue
+                float wisp = 1f - 0.18f * v * (0.5f + 0.5f * Mathf.Sin(u * 26f + v * 10f));
+                float body = Mathf.Clamp01(1f - d * d) * wisp;
+                float botFade = Mathf.SmoothStep(0f, 0.12f, v);
+                float topFade = Mathf.SmoothStep(1f, 0.72f, v);
+                float a = Mathf.Pow(Mathf.Clamp01(body * botFade * topFade), 1.35f);
+                // Hotter near the lower-center core
+                float coreD = Mathf.Sqrt(u * u * 5.5f + (v - 0.28f) * (v - 0.28f) * 3.2f);
+                float hot = Mathf.Pow(Mathf.Clamp01(1f - coreD), 2.2f);
+                float rgb = Mathf.Lerp(0.85f, 1.35f, hot);
+                px[y * Size + x] = new Color(rgb, rgb, rgb, a);
+            }
+        }
+        tex.SetPixels(px);
+        tex.Apply(false, true);
+        return flameTex = tex;
+    }
+
+    static Material FxMaterial(Color color, float glow, bool additive, int texKind = FxTexSoftGlow)
+    {
+        var key = (color, glow, additive, texKind);
+        if (ParticleMats.TryGetValue(key, out var cached) && cached) return cached;
+        var shader = Shader.Find("Universal Render Pipeline/Particles/Unlit");
+        if (!shader) return Transparent(color, glow > 0 ? color * glow : Color.black);
+        var m = new Material(shader);
+        float mult = glow > 0f ? 1f + glow * 0.55f : 1f;
+        var hdr = new Color(color.r * mult, color.g * mult, color.b * mult, color.a);
+        m.SetColor("_BaseColor", hdr);
+        m.SetTexture("_BaseMap", texKind == FxTexSlash ? SlashTexture() : texKind == FxTexFlame ? FlameTexture() : SoftGlowTexture());
+        m.SetFloat("_Surface", 1f);
+        m.SetFloat("_Blend", additive ? 2f : 0f);
+        m.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+        m.SetFloat("_DstBlend", (float)(additive ? BlendMode.One : BlendMode.OneMinusSrcAlpha));
+        m.SetFloat("_ZWrite", 0f);
+        m.SetFloat("_Cull", 0f);
+        m.SetOverrideTag("RenderType", "Transparent");
+        m.renderQueue = (int)RenderQueue.Transparent;
+        m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+        if (additive) m.EnableKeyword("_ALPHAPREMULTIPLY_ON");
+        return ParticleMats[key] = m;
+    }
+
+    // Animated procedural fire (textured flames + hot inner core + rising embers + optional smoke) for torches, braziers, hearths and campfires.
+    public static GameObject AttachFireFx(Transform parent, Vector3 localPos, float scale, bool smoke = true)
+    {
+        var root = new GameObject("EfectoFuego");
+        root.transform.SetParent(parent, false);
+        root.transform.localPosition = localPos;
+        scale = Mathf.Max(0.1f, scale);
+
+        // 1. Main dancing flames (textured tongue billboards, additive)
+        MakeFireLayer(root.transform, "Llamas", FxTexFlame, true,
+            new Color(1f, 0.58f, 0.14f, 0.92f), 2.1f,
+            rate: Mathf.Lerp(16f, 28f, Mathf.Clamp01(scale)),
+            minLife: 0.32f, maxLife: 0.58f,
+            minSpeed: 0.35f * scale, maxSpeed: 0.72f * scale,
+            minSize: 0.28f * scale, maxSize: 0.52f * scale,
+            gravity: -0.25f * scale, radius: 0.11f * scale, noiseStrength: 0.16f * scale, maxParticles: 40,
+            grad: FireGradient(new Color(1f, 0.95f, 0.55f), new Color(1f, 0.45f, 0.08f), new Color(0.75f, 0.12f, 0.02f)));
+
+        // 2. Incandescent inner core
+        MakeFireLayer(root.transform, "Nucleo", FxTexFlame, true,
+            new Color(1f, 0.94f, 0.62f, 0.95f), 2.8f,
+            rate: Mathf.Lerp(10f, 16f, Mathf.Clamp01(scale)),
+            minLife: 0.22f, maxLife: 0.38f,
+            minSpeed: 0.20f * scale, maxSpeed: 0.42f * scale,
+            minSize: 0.16f * scale, maxSize: 0.30f * scale,
+            gravity: -0.15f * scale, radius: 0.06f * scale, noiseStrength: 0.08f * scale, maxParticles: 24,
+            grad: FireGradient(Color.white, new Color(1f, 0.85f, 0.35f), new Color(1f, 0.45f, 0.08f)));
+
+        // 3. Rising glowing embers
+        MakeFireLayer(root.transform, "Brasas", FxTexSoftGlow, true,
+            new Color(1f, 0.78f, 0.25f, 0.95f), 3.0f,
+            rate: Mathf.Lerp(5f, 12f, Mathf.Clamp01(scale)),
+            minLife: 0.55f, maxLife: 1.15f,
+            minSpeed: 0.45f * scale, maxSpeed: 0.95f * scale,
+            minSize: 0.022f * scale, maxSize: 0.045f * scale,
+            gravity: -0.30f * scale, radius: 0.14f * scale, noiseStrength: 0.32f * scale, maxParticles: 24,
+            grad: FireGradient(new Color(1f, 0.95f, 0.6f), new Color(1f, 0.5f, 0.1f), new Color(0.6f, 0.1f, 0.02f)));
+
+        // 4. Optional soft dark smoke rising above larger fires (campfires, hearths, braziers)
+        if (smoke)
+        {
+            var smokePs = MakeFireLayer(root.transform, "Humo", FxTexSoftGlow, false,
+                new Color(0.18f, 0.16f, 0.16f, 0.36f), 0f,
+                rate: Mathf.Lerp(4f, 7f, Mathf.Clamp01(scale)),
+                minLife: 1.1f, maxLife: 1.8f,
+                minSpeed: 0.45f * scale, maxSpeed: 0.85f * scale,
+                minSize: 0.22f * scale, maxSize: 0.45f * scale,
+                gravity: -0.12f * scale, radius: 0.12f * scale, noiseStrength: 0.22f * scale, maxParticles: 18,
+                grad: SmokeGradient());
+            smokePs.transform.localPosition = Vector3.up * (0.28f * scale);
+            var size = smokePs.sizeOverLifetime;
+            size.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 0.55f, 1f, 1.85f));
+        }
+
+        return root;
+    }
+
+    static Gradient FireGradient(Color c0, Color c1, Color c2)
+    {
+        var g = new Gradient();
+        g.SetKeys(
+            new[] { new GradientColorKey(c0, 0f), new GradientColorKey(c1, 0.42f), new GradientColorKey(c2, 1f) },
+            new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.14f), new GradientAlphaKey(0.85f, 0.58f), new GradientAlphaKey(0f, 1f) });
+        return g;
+    }
+
+    static Gradient SmokeGradient()
+    {
+        var g = new Gradient();
+        g.SetKeys(
+            new[] { new GradientColorKey(new Color(0.22f, 0.20f, 0.19f), 0f), new GradientColorKey(new Color(0.14f, 0.13f, 0.14f), 1f) },
+            new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(0.42f, 0.25f), new GradientAlphaKey(0.25f, 0.65f), new GradientAlphaKey(0f, 1f) });
+        return g;
+    }
+
+    static ParticleSystem MakeFireLayer(Transform parent, string name, int texKind, bool additive, Color color, float glow,
+        float rate, float minLife, float maxLife, float minSpeed, float maxSpeed, float minSize, float maxSize,
+        float gravity, float radius, float noiseStrength, int maxParticles, Gradient grad)
+    {
+        var go = new GameObject(name);
+        go.SetActive(false);
+        go.transform.SetParent(parent, false);
+        var ps = go.AddComponent<ParticleSystem>();
+        var main = ps.main;
+        main.loop = true;
+        main.playOnAwake = true;
+        main.startLifetime = new ParticleSystem.MinMaxCurve(minLife, maxLife);
+        main.startSpeed = new ParticleSystem.MinMaxCurve(minSpeed, maxSpeed);
+        main.startSize = new ParticleSystem.MinMaxCurve(minSize, maxSize);
+        main.gravityModifier = gravity;
+        main.maxParticles = maxParticles;
+        main.simulationSpace = ParticleSystemSimulationSpace.World;
+        main.scalingMode = ParticleSystemScalingMode.Hierarchy;
+        var emission = ps.emission;
+        emission.rateOverTime = rate;
+        var shape = ps.shape;
+        shape.enabled = true;
+        shape.shapeType = ParticleSystemShapeType.Cone;
+        shape.angle = 14f;
+        shape.radius = radius;
+        shape.rotation = new Vector3(-90f, 0f, 0f);
+        var size = ps.sizeOverLifetime;
+        size.enabled = true;
+        size.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(
+            new Keyframe(0f, 0.55f), new Keyframe(0.22f, 1f), new Keyframe(1f, 0.15f)));
+        var col = ps.colorOverLifetime;
+        col.enabled = true;
+        col.color = grad;
+        var noise = ps.noise;
+        noise.enabled = true;
+        noise.strength = noiseStrength;
+        noise.frequency = 2.6f;
+        var r = go.GetComponent<ParticleSystemRenderer>();
+        r.renderMode = ParticleSystemRenderMode.Billboard;
+        r.sharedMaterial = FxMaterial(color, glow, additive, texKind);
+        r.shadowCastingMode = ShadowCastingMode.Off;
+        r.receiveShadows = false;
+        go.SetActive(true);
+        return ps;
+    }
+
     // ---------- Particles ----------
 
-    // A burst emitter of small glowing (or dull) cubes that shrink as they die. Lit material: no extra shader needed.
-    static ParticleSystem Burst(string name, Transform parent, Color color, float glow, float gravity)
+    // A burst emitter of glowing velocity-stretched sparks (or soft alpha-blended dust/gel) that fade as they die.
+    static ParticleSystem Burst(string name, Transform parent, Color color, float glow, float gravity, bool stretch = true)
     {
-        var ps = Particles(name, parent, color, glow, cube, true);
+        var ps = Particles(name, parent, color, glow, cube, true, stretch && glow > 0f);
         var main = ps.main;
         main.gravityModifier = gravity;
         var emission = ps.emission;
@@ -215,7 +461,7 @@ public sealed partial class CombatFx : MonoBehaviour
         return ps;
     }
 
-    public static ParticleSystem Particles(string name, Transform parent, Color color, float glow, Mesh mesh, bool world)
+    public static ParticleSystem Particles(string name, Transform parent, Color color, float glow, Mesh mesh, bool world, bool stretched = false)
     {
         Init();
         var go = new GameObject(name);
@@ -227,7 +473,7 @@ public sealed partial class CombatFx : MonoBehaviour
         main.playOnAwake = true;
         main.startLifetime = 0.5f;
         main.startSpeed = 0;
-        main.startSize = 0.05f;
+        main.startSize = 0.08f;
         main.maxParticles = 300;
         main.simulationSpace = world ? ParticleSystemSimulationSpace.World : ParticleSystemSimulationSpace.Local;
         main.scalingMode = ParticleSystemScalingMode.Hierarchy;
@@ -236,10 +482,25 @@ public sealed partial class CombatFx : MonoBehaviour
         var size = ps.sizeOverLifetime;
         size.enabled = true;
         size.size = new ParticleSystem.MinMaxCurve(1, AnimationCurve.Linear(0, 1, 1, 0));
+        var col = ps.colorOverLifetime;
+        col.enabled = true;
+        var grad = new Gradient();
+        grad.SetKeys(
+            new[] { new GradientColorKey(glow > 0f ? Color.Lerp(color, Color.white, 0.45f) : Color.white, 0f), new GradientColorKey(Color.white, 0.35f), new GradientColorKey(Color.white, 1f) },
+            new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(0.85f, 0.55f), new GradientAlphaKey(0f, 1f) });
+        col.color = grad;
         var r = go.GetComponent<ParticleSystemRenderer>();
-        r.renderMode = ParticleSystemRenderMode.Mesh;
-        r.mesh = mesh;
-        r.sharedMaterial = MaterialFor(color, 0, glow > 0 ? color * glow : Color.black, false);
+        if (stretched)
+        {
+            r.renderMode = ParticleSystemRenderMode.Stretch;
+            r.velocityScale = 0.055f;
+            r.lengthScale = 1.6f;
+        }
+        else
+        {
+            r.renderMode = ParticleSystemRenderMode.Billboard;
+        }
+        r.sharedMaterial = FxMaterial(new Color(color.r, color.g, color.b, glow > 0f ? 0.95f : 0.78f), glow, glow > 0f);
         r.shadowCastingMode = ShadowCastingMode.Off;
         r.receiveShadows = false;
         go.SetActive(true);
@@ -266,10 +527,16 @@ public sealed partial class CombatFx : MonoBehaviour
     public void Impact(Vector3 at, Vector3 dir, bool heavy, bool slime, Element element)
     {
         if (!this) return;
-        if (slime) Emit(gel, at, dir + Vector3.up * 0.5f, heavy ? 16 : 9, 3.5f, 0.07f, 0.6f, 0.6f);
-        else Emit(sparks, at, dir, heavy ? 18 : 10, heavy ? 6 : 4.5f, 0.035f, 0.3f, 0.5f);
-        Emit(dust, at - Vector3.up * 0.3f, Vector3.up, heavy ? 6 : 3, 1.2f, 0.08f, 0.5f, 0.8f);
-        if (element != Element.None) ElementBurst(at, dir, ElementColor(element), heavy);
+        var d = dir.sqrMagnitude > 1e-6f ? dir.normalized : Vector3.forward;
+        if (slime) Emit(gel, at, d + Vector3.up * 0.5f, heavy ? 18 : 10, 3.8f, 0.11f, 0.6f, 0.6f);
+        else
+        {
+            Emit(sparks, at, d, heavy ? 22 : 12, heavy ? 7.5f : 5.2f, heavy ? 0.065f : 0.05f, 0.28f, 0.55f);
+            Puff(at, 0.08f, heavy ? 0.55f : 0.32f, new Color(1f, 0.9f, 0.65f), heavy ? 0.7f : 0.45f, 2.5f, 0.11f);
+            if (heavy) Shock(at, d, 0.12f, 0.75f, new Color(1f, 0.85f, 0.55f), 0.18f);
+        }
+        Emit(dust, at - Vector3.up * 0.3f, Vector3.up, heavy ? 8 : 4, 1.4f, 0.14f, 0.5f, 0.8f);
+        if (element != Element.None) ElementBurst(at, d, ElementColor(element), heavy);
         Play(slime ? sSlosh : sThud, heavy ? 1f : 0.75f, heavy ? 0.8f : Random.Range(0.95f, 1.1f));
     }
 
@@ -277,21 +544,24 @@ public sealed partial class CombatFx : MonoBehaviour
     public void Block(Vector3 at)
     {
         if (!this) return;
-        Emit(sparks, at, Vector3.up, 12, 5, 0.03f, 0.25f, 1f);
+        Emit(sparks, at, Vector3.up, 16, 6f, 0.055f, 0.24f, 1f);
+        Shock(at, Vector3.up, 0.08f, 0.48f, SteelTint, 0.15f);
         Play(sClank, 0.8f, Random.Range(0.95f, 1.05f));
     }
 
     public void Deflect(Vector3 at, Vector3 dir)
     {
         if (!this) return;
-        Emit(sparks, at, dir, 8, 4, 0.03f, 0.2f, 0.9f);
+        Emit(sparks, at, dir, 10, 5f, 0.05f, 0.2f, 0.9f);
         Play(sClank, 0.6f, 1.25f);
     }
 
     public void Parry(Vector3 at)
     {
         if (!this) return;
-        Emit(flash, at, Vector3.up, 24, 6, 0.04f, 0.35f, 1f);
+        Emit(flash, at, Vector3.up, 30, 7.5f, 0.07f, 0.32f, 1f);
+        Puff(at, 0.12f, 0.85f, LightTint, 0.8f, 4f, 0.16f);
+        Shock(at, Vector3.up, 0.15f, 1.15f, LightTint, 0.24f);
         Play(sRing, 1f, 1f);
     }
 
@@ -299,7 +569,9 @@ public sealed partial class CombatFx : MonoBehaviour
     public void AreaBurst(Vector3 at, float radius)
     {
         if (!this) return;
-        Emit(flash, at, Vector3.up * 0.2f, 36, radius * 3.2f, 0.05f, 0.35f, 1.6f);
+        Emit(flash, at, Vector3.up * 0.2f, 40, radius * 3.4f, 0.085f, 0.38f, 1.6f);
+        GroundRing(at, 0.25f, radius, PureTint, 0.35f);
+        Puff(at + Vector3.up * 0.2f, 0.2f, radius * 0.85f, PureTint, 0.45f, 3f, 0.26f);
         Play(sRing, 0.6f, 0.7f);
     }
 

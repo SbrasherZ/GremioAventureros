@@ -4399,13 +4399,9 @@ public static class ForestVisuals
             AddBeam(logMb, p0, p1, logW, logW, 0.8f);
         }
 
-        // Glowing ember mound and layered bright flame cones.
+        // Glowing ember mound + animated procedural fire/embers/smoke.
         AddFacetedBlob(emberMb, center + Vector3.up * (0.10f * scale), ringR * 0.68f, 0.20f * scale, 6, 2, 0f);
-        float flameR = ForestGameTuning.CampfireFlameRadius * scale;
-        float flameH = isBonfire ? ForestGameTuning.BonfireFlameHeight : ForestGameTuning.CampfireFlameHeight;
-        AddCone(flameMb, center + Vector3.up * (0.12f * scale), flameR, flameH, 5, 0.2f);
-        AddCone(flameMb, center + new Vector3(0.08f * scale, 0.10f * scale, 0.06f * scale), flameR * 0.68f, flameH * 0.78f, 5, 1.1f);
-        AddCone(emberMb, center + new Vector3(-0.07f * scale, 0.10f * scale, -0.05f * scale), flameR * 0.64f, flameH * 0.72f, 5, 2.3f);
+        CombatFx.AttachFireFx(firesRoot, center + Vector3.up * (0.14f * scale), (isBonfire ? 1.15f : 0.65f) * scale, smoke: true);
 
         // Small warm point light illuminating the camp.
         var lightGo = new GameObject(isBonfire ? "LuzHoguera" : "LuzFogata");

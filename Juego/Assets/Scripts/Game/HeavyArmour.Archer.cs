@@ -230,7 +230,7 @@ public sealed partial class HeavyArmour
     // - Boots: from foot up to BOOT_Z1=0.444.
     static readonly Vector4 CoverArcherChestCollar = new Vector4(1.165f, 1.260f, 0f, 0.20f),
         CoverArcherChestV = new Vector4(1.165f, 1.190f, 0f, 0.20f),
-        CoverArcherLegs = new Vector4(0.880f, 0.970f, 0f, 0.30f),
+        CoverArcherLegs = new Vector4(0.880f, 0.976f, 0f, 0.30f),
         CoverArcherBracers = new Vector4(1.200f, 1.500f, 0.425f, 0.545f),
         CoverArcherBoots = new Vector4(0.120f, 0.440f, 0f, 0.30f);
 

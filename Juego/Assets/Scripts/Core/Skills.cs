@@ -108,7 +108,7 @@ namespace AdventurersGuild.Core
         public const float FanAngle = 40;          // Abanico de Flechas: the fan's full width in degrees
         // Abanico de Flechas by skill level: arrows and damage % per arrow. Only step 0 is used until skill levels exist.
         public static readonly int[] FanArrows = { 3, 4, 5, 6, 7 };
-        public static readonly float[] FanDamage = { 50, 55, 60, 65, 70 };
+        public static readonly float[] FanDamage = { 65, 70, 75, 80, 85 };
         public const int MagicDartsCount = 3;      // Dardos Mágicos: projectiles loosed one after another
         public const float MagicDartsGap = 0.12f;  // Dardos Mágicos: seconds between them
         public const float BeamHalfWidth = 0.6f;   // Rayo de Maná: half-width of the line in metres
@@ -127,7 +127,7 @@ namespace AdventurersGuild.Core
         public const float FlurryAttackSpeed = 1.25f;// Frenesí: × attack speed only (not movement)
         public const float FlurryTime = 4f;          // Frenesí: duration in seconds (Paso Fugaz)
         public const int KnuckleBurstHits = 3;       // Ráfaga de Nudillos: rapid punches
-        public const float KnuckleBurstDamage = 40f; // Ráfaga de Nudillos: % damage per punch
+        public const float KnuckleBurstDamage = 65f; // Ráfaga de Nudillos: % damage per punch (3 × 65 = 195 % + 15 ki)
         public const float KnuckleBurstKi = 5f;      // Ráfaga de Nudillos: ki gained per landing hit
         public const float FleetingStepMetres = 5f;  // Paso Fugaz: forward invulnerable dash distance in metres
         public const float PalmPushMetres = 3f;      // Palma Rompeolas: fixed forced push distance in metres
@@ -139,21 +139,21 @@ namespace AdventurersGuild.Core
         public const float FistPathHalfWidth = 0.75f;// Senda del Puño: half-width of the energy fist line in metres
         public const float FistPathPower = 45f;      // Senda del Puño: push power in the weight contest
         public const float UmbralBoltRange = 22f;       // Saeta Umbría: homing dark bolt range in metres
-        public const float UmbralBoltDamage = 50f;      // Saeta Umbría: % of full spell power (half of a spell)
+        public const float UmbralBoltDamage = 85f;      // Saeta Umbría: % of full spell power (1.7× a basic bolt)
         public const float DuskMarkRange = 22f;         // Marca del Ocaso: homing dark bolt range in metres
-        public const float DuskMarkDamage = 20f;        // Marca del Ocaso: % of full spell power (+ Curse)
+        public const float DuskMarkDamage = 55f;        // Marca del Ocaso: % of full spell power (+ Curse)
         public const float VitalSipRange = 15f;         // Sorbo Vital: homing dark bolt range in metres
-        public const float VitalSipDamage = 70f;        // Sorbo Vital: % of full spell power
+        public const float VitalSipDamage = 115f;       // Sorbo Vital: % of full spell power
         public const float VitalSipDrain = 50f;         // Sorbo Vital: % of landed damage returned as healing
         public const float PenumbraPoolRange = 20f;     // Charco de Penumbra: ground target range in metres
         public const float PenumbraPoolRadius = 4f;     // Charco de Penumbra: ground pool radius in metres
         public const int PenumbraPoolHits = 6;          // Charco de Penumbra: pulses over persistence (1 per second)
         public const float PenumbraPoolInterval = 1f;   // Charco de Penumbra: seconds between pulses
-        public const float PenumbraPoolPulseDamage = 6.75f; // Charco de Penumbra: % of full spell power per pulse (6 × 6.75 = 40.5 %, ~40 % over 6 s)
+        public const float PenumbraPoolPulseDamage = 20f; // Charco de Penumbra: % of full spell power per pulse (6 × 20 = 120 % over 6 s)
         public const float PenumbraPoolSlowSeconds = 2f;// Charco de Penumbra: Slow duration refreshed on each pulse
         public const float BloodPriceRange = 25f;       // Precio de Sangre: homing dark bolt range in metres
-        public const float BloodPriceDamage = 140f;     // Precio de Sangre: % of full spell power (+ Curse)
-        public const float BloodPriceLifeShare = 0.20f; // Precio de Sangre: share of max health spent on cast (20 %)
+        public const float BloodPriceDamage = 260f;     // Precio de Sangre: % of full spell power (+ Curse)
+        public const float BloodPriceLifeShare = 0.15f; // Precio de Sangre: share of max health spent on cast (15 %)
     }
 
     // The five base skills per class, in unlock order. HABILIDADES.md §2.1.
@@ -162,103 +162,103 @@ namespace AdventurersGuild.Core
         public static readonly SkillRecipe[] Warrior =
         {
             new SkillRecipe { Id = "wide_slash", Level = SkillTuning.UnlockLevels[0], Shape = SkillShape.Cone, Range = 3, Angle = 120, Motion = SkillMotion.Basic,
-                Effects = new[] { SkillEffect.Damage(90) }, Cost = 40, Prep = 0, Cooldown = 8 },
+                Effects = new[] { SkillEffect.Damage(125) }, Cost = 30, Prep = 0, Cooldown = 7 },
             new SkillRecipe { Id = "shoulder_charge", Level = SkillTuning.UnlockLevels[1], Shape = SkillShape.Melee, Motion = SkillMotion.Basic,
-                Effects = new[] { SkillEffect.Dash(6), SkillEffect.Damage(80), SkillEffect.Push(SkillTuning.ShoulderPower) }, Cost = 40, Prep = 0, Cooldown = 15 },
+                Effects = new[] { SkillEffect.Dash(6), SkillEffect.Damage(125), SkillEffect.Push(SkillTuning.ShoulderPower) }, Cost = 35, Prep = 0, Cooldown = 13 },
             new SkillRecipe { Id = "war_cry", Level = SkillTuning.UnlockLevels[2], Shape = SkillShape.Self, Motion = SkillMotion.None,
-                Effects = new[] { SkillEffect.Grant(Buff.Might), SkillEffect.Grant(Buff.Haste) }, Cost = 40, Prep = 0, Cooldown = 24 },
+                Effects = new[] { SkillEffect.Grant(Buff.Might), SkillEffect.Grant(Buff.Haste) }, Cost = 35, Prep = 0, Cooldown = 22 },
             new SkillRecipe { Id = "breaker", Level = SkillTuning.UnlockLevels[3], Shape = SkillShape.Melee, Motion = SkillMotion.Heavy,
-                Effects = new[] { SkillEffect.Damage(260) }, Cost = 60, Prep = 0.6f, Cooldown = 24 },
+                Effects = new[] { SkillEffect.Damage(280) }, Cost = 55, Prep = 0.5f, Cooldown = 20 },
             new SkillRecipe { Id = "steel_whirl", Level = SkillTuning.UnlockLevels[4], Shape = SkillShape.Area, Range = 3, Hits = 2, Motion = SkillMotion.Basic,
-                Effects = new[] { SkillEffect.Damage(70) }, Cost = 100, Prep = 0.3f, Cooldown = 60 },
+                Effects = new[] { SkillEffect.Damage(135) }, Cost = 80, Prep = 0.25f, Cooldown = 45 },
         };
 
         public static readonly SkillRecipe[] Knight =
         {
             new SkillRecipe { Id = "challenge", Level = SkillTuning.UnlockLevels[0], Shape = SkillShape.Area, Range = SkillTuning.ProvokeRadius, Motion = SkillMotion.None,
-                Effects = new[] { SkillEffect.Provoke(SkillTuning.ProvokeSeconds) }, Cost = 25, Prep = 0, Cooldown = 12 },
+                Effects = new[] { SkillEffect.Provoke(SkillTuning.ProvokeSeconds) }, Cost = 20, Prep = 0, Cooldown = 10 },
             new SkillRecipe { Id = "iron_stance", Level = SkillTuning.UnlockLevels[1], Shape = SkillShape.Self, Motion = SkillMotion.None,
-                Effects = new[] { SkillEffect.Grant(Buff.Guard) }, Cost = 25, Prep = 0, Cooldown = 24 },
+                Effects = new[] { SkillEffect.Grant(Buff.Guard) }, Cost = 20, Prep = 0, Cooldown = 20 },
             new SkillRecipe { Id = "shield_slam", Level = SkillTuning.UnlockLevels[2], Shape = SkillShape.Melee, Motion = SkillMotion.Basic,
-                Effects = new[] { SkillEffect.Dash(8), SkillEffect.Damage(100), SkillEffect.Push(SkillTuning.ShieldSlamPower), SkillEffect.Stun(0.6f) },
-                Cost = 50, Prep = 0, Cooldown = 20 },
+                Effects = new[] { SkillEffect.Dash(8), SkillEffect.Damage(135), SkillEffect.Push(SkillTuning.ShieldSlamPower), SkillEffect.Stun(0.75f) },
+                Cost = 40, Prep = 0, Cooldown = 16 },
             new SkillRecipe { Id = "iron_stomp", Level = SkillTuning.UnlockLevels[3], Shape = SkillShape.Area, Range = 3, Motion = SkillMotion.Basic,
-                Effects = new[] { SkillEffect.Damage(80), SkillEffect.Push(SkillTuning.StompPower), SkillEffect.Stun(0.6f) },
-                Cost = 60, Prep = 0, Cooldown = 30 },
+                Effects = new[] { SkillEffect.Damage(125), SkillEffect.Push(SkillTuning.StompPower), SkillEffect.Stun(0.75f) },
+                Cost = 45, Prep = 0, Cooldown = 24 },
             new SkillRecipe { Id = "shield_riposte", Level = SkillTuning.UnlockLevels[4], Shape = SkillShape.Self, Motion = SkillMotion.None,
-                Effects = new[] { SkillEffect.Riposte(SkillTuning.RiposteWindow), SkillEffect.Damage(250), SkillEffect.Stun(1.5f) },
-                Cost = 40, Prep = 0, Cooldown = 45 },
+                Effects = new[] { SkillEffect.Riposte(SkillTuning.RiposteWindow), SkillEffect.Damage(280), SkillEffect.Stun(1.5f) },
+                Cost = 35, Prep = 0, Cooldown = 35 },
         };
 
         public static readonly SkillRecipe[] Thief =
         {
             new SkillRecipe { Id = "double_stab", Level = SkillTuning.UnlockLevels[0], Shape = SkillShape.Melee, Hits = 2, Motion = SkillMotion.Basic,
-                Effects = new[] { SkillEffect.Damage(60), SkillEffect.BackBonus(60) }, Cost = 25, Prep = 0, Cooldown = 5 },
+                Effects = new[] { SkillEffect.Damage(105), SkillEffect.BackBonus(75) }, Cost = 20, Prep = 0, Cooldown = 5 },
             new SkillRecipe { Id = "thrown_dagger", Level = SkillTuning.UnlockLevels[1], Shape = SkillShape.Shot, Range = 18, Thrown = true, Motion = SkillMotion.Basic,
-                Effects = new[] { SkillEffect.Damage(120) }, Cost = 25, Prep = 0, Cooldown = 8 },
+                Effects = new[] { SkillEffect.Damage(150) }, Cost = 20, Prep = 0, Cooldown = 7 },
             new SkillRecipe { Id = "smoke_veil", Level = SkillTuning.UnlockLevels[2], Shape = SkillShape.Self, Motion = SkillMotion.None,
                 Effects = new[] { SkillEffect.Dash(-4), SkillEffect.Stealth(SkillTuning.StealthSeconds), SkillEffect.Grant(Buff.Haste) },
-                Cost = 25, Prep = 0, Cooldown = 24 },
+                Cost = 20, Prep = 0, Cooldown = 20 },
             new SkillRecipe { Id = "advantage_leap", Level = SkillTuning.UnlockLevels[3], Shape = SkillShape.Melee, Range = SkillTuning.LeapRange, Motion = SkillMotion.Basic,
-                Effects = new[] { SkillEffect.Homing(), SkillEffect.BlinkBehind(SkillTuning.LeapRange), SkillEffect.Damage(120) },
-                Cost = 50, Prep = 0, Cooldown = 24 },
+                Effects = new[] { SkillEffect.Homing(), SkillEffect.BlinkBehind(SkillTuning.LeapRange), SkillEffect.Damage(165) },
+                Cost = 40, Prep = 0, Cooldown = 20 },
             new SkillRecipe { Id = "ambush", Level = SkillTuning.UnlockLevels[4], Shape = SkillShape.Melee, Motion = SkillMotion.Heavy,
-                Effects = new[] { SkillEffect.Damage(200), SkillEffect.BackBonus(150) },
-                Cost = 60, Prep = 0.4f, Cooldown = 45 },
+                Effects = new[] { SkillEffect.Damage(240), SkillEffect.BackBonus(180) },
+                Cost = 55, Prep = 0.35f, Cooldown = 38 },
         };
 
         public static readonly SkillRecipe[] Marksman =
         {
             new SkillRecipe { Id = "volley_burst", Level = SkillTuning.UnlockLevels[0], Shape = SkillShape.Shot, Range = 25, Hits = SkillTuning.RafagaArrows, Interval = SkillTuning.RafagaGap,
-                Motion = SkillMotion.Basic, Effects = new[] { SkillEffect.Damage(60) }, Cost = 50, Prep = 0, Cooldown = 12 },
+                Motion = SkillMotion.Basic, Effects = new[] { SkillEffect.Damage(75) }, Cost = 40, Prep = 0, Cooldown = 10 },
             new SkillRecipe { Id = "arrow_fan", Level = SkillTuning.UnlockLevels[1], Shape = SkillShape.Shot, Range = 20, Arrows = SkillTuning.FanArrows[0], Angle = SkillTuning.FanAngle,
-                Motion = SkillMotion.Basic, Effects = new[] { SkillEffect.Damage(SkillTuning.FanDamage[0]) }, Cost = 50, Prep = 0.3f, Cooldown = 14 },
+                Motion = SkillMotion.Basic, Effects = new[] { SkillEffect.Damage(SkillTuning.FanDamage[0]) }, Cost = 40, Prep = 0.25f, Cooldown = 12 },
             new SkillRecipe { Id = "twin_bolts", Level = SkillTuning.UnlockLevels[2], Shape = SkillShape.Shot, Range = 25, Hits = 2, Motion = SkillMotion.Basic,
-                Effects = new[] { SkillEffect.Damage(80), SkillEffect.Homing() }, Cost = 40, Prep = 0.3f, Cooldown = 14 },
+                Effects = new[] { SkillEffect.Damage(100), SkillEffect.Homing() }, Cost = 35, Prep = 0.25f, Cooldown = 12 },
             new SkillRecipe { Id = "fall_back", Level = SkillTuning.UnlockLevels[3], Shape = SkillShape.Shot, Range = 25, Motion = SkillMotion.Basic,
-                Effects = new[] { SkillEffect.Dash(-6), SkillEffect.Damage(120) }, Cost = 40, Prep = 0, Cooldown = 20 },
+                Effects = new[] { SkillEffect.Dash(-6), SkillEffect.Damage(145) }, Cost = 35, Prep = 0, Cooldown = 16 },
             new SkillRecipe { Id = "feather_downpour", Level = SkillTuning.UnlockLevels[4], Shape = SkillShape.Ground, Range = 30, Radius = 5, Hits = 3, Interval = 1,
-                Motion = SkillMotion.Basic, Effects = new[] { SkillEffect.Damage(50) }, Cost = 75, Prep = 0.8f, Cooldown = 60 },
+                Motion = SkillMotion.Basic, Effects = new[] { SkillEffect.Damage(85) }, Cost = 65, Prep = 0.65f, Cooldown = 45 },
         };
 
         public static readonly SkillRecipe[] Sorcerer =
         {
             new SkillRecipe { Id = "magic_darts", Level = SkillTuning.UnlockLevels[0], Shape = SkillShape.Shot, Range = 25, Hits = SkillTuning.MagicDartsCount, Interval = SkillTuning.MagicDartsGap,
                 Motion = SkillMotion.Basic, Resource = SkillResource.Mana, Pure = true,
-                Effects = new[] { SkillEffect.Damage(22.5f), SkillEffect.Homing(false) }, Cost = 10, Prep = 0.3f, Cooldown = 3 },
+                Effects = new[] { SkillEffect.Damage(32f), SkillEffect.Homing(false) }, Cost = 10, Prep = 0.25f, Cooldown = 3 },
             new SkillRecipe { Id = "mage_barrier", Level = SkillTuning.UnlockLevels[1], Shape = SkillShape.Self,
                 Motion = SkillMotion.None, Resource = SkillResource.Mana, Pure = true,
                 Effects = new[] { SkillEffect.ManaBarrier(BarrierTuning.MageBarrierManaPercent) }, Duration = BarrierTuning.MageBarrierSeconds,
-                Cost = 25, Prep = 0, Cooldown = 30 },
+                Cost = 22, Prep = 0, Cooldown = 26 },
             new SkillRecipe { Id = "focus_spark", Level = SkillTuning.UnlockLevels[2], Shape = SkillShape.Shot, Range = 20,
                 Motion = SkillMotion.Basic, Resource = SkillResource.Mana,
-                Effects = new[] { SkillEffect.Damage(60), SkillEffect.InflictElement() }, Cost = 20, Prep = 0.5f, Cooldown = 14 },
+                Effects = new[] { SkillEffect.Damage(110), SkillEffect.InflictElement() }, Cost = 18, Prep = 0.4f, Cooldown = 11 },
             new SkillRecipe { Id = "arcane_orb", Level = SkillTuning.UnlockLevels[3], Shape = SkillShape.Ground, Range = 25, Radius = 4,
                 Motion = SkillMotion.Basic, Resource = SkillResource.Mana, Pure = true,
-                Effects = new[] { SkillEffect.Damage(75) }, Cost = 35, Prep = 1.5f, Cooldown = 28 },
+                Effects = new[] { SkillEffect.Damage(145) }, Cost = 32, Prep = 1.1f, Cooldown = 22 },
             new SkillRecipe { Id = "mana_beam", Level = SkillTuning.UnlockLevels[4], Shape = SkillShape.Line, Range = 30, Radius = SkillTuning.BeamHalfWidth,
                 Motion = SkillMotion.Heavy, Resource = SkillResource.Mana, Pure = true,
-                Effects = new[] { SkillEffect.Damage(120) }, Cost = 45, Prep = 1.8f, Cooldown = 60 },
+                Effects = new[] { SkillEffect.Damage(240) }, Cost = 45, Prep = 1.3f, Cooldown = 45 },
         };
 
         public static readonly SkillRecipe[] Healer =
         {
             new SkillRecipe { Id = "soothing_touch", Level = SkillTuning.UnlockLevels[0], Shape = SkillShape.Ally, Range = SkillTuning.AllyTargetRange,
                 Element = Element.Light, Motion = SkillMotion.Basic, Resource = SkillResource.Mana,
-                Effects = new[] { SkillEffect.Heal(80) }, Cost = 15, Prep = 1.2f, Cooldown = 2 },
+                Effects = new[] { SkillEffect.Heal(85) }, Cost = 14, Prep = 0.85f, Cooldown = 2 },
             new SkillRecipe { Id = "dawn_spark", Level = SkillTuning.UnlockLevels[1], Shape = SkillShape.Shot, Range = SkillTuning.DawnSparkRange,
                 Element = Element.Light, Motion = SkillMotion.Basic, Resource = SkillResource.Mana,
-                Effects = new[] { SkillEffect.Damage(65) }, Cost = 10, Prep = 0.5f, Cooldown = 4 },
+                Effects = new[] { SkillEffect.Damage(95) }, Cost = 10, Prep = 0.35f, Cooldown = 3.5f },
             new SkillRecipe { Id = "protective_barrier", Level = SkillTuning.UnlockLevels[2], Shape = SkillShape.Ally, Range = SkillTuning.AllyTargetRange,
                 Element = Element.Light, Motion = SkillMotion.Basic, Resource = SkillResource.Mana,
                 Effects = new[] { SkillEffect.Barrier(BarrierTuning.ProtectiveBarrierPercent) }, Duration = BarrierTuning.ProtectiveBarrierSeconds,
-                Cost = 20, Prep = 0.6f, Cooldown = 20 },
+                Cost = 18, Prep = 0.5f, Cooldown = 18 },
             new SkillRecipe { Id = "relief_circle", Level = SkillTuning.UnlockLevels[3], Shape = SkillShape.Ground, Range = SkillTuning.ReliefCircleRange, Radius = SkillTuning.ReliefCircleRadius,
                 Element = Element.Light, Motion = SkillMotion.Basic, Resource = SkillResource.Mana,
-                Effects = new[] { SkillEffect.Heal(75), SkillEffect.Cleanse() }, Cost = 35, Prep = 2.5f, Cooldown = 28 },
+                Effects = new[] { SkillEffect.Heal(90), SkillEffect.Cleanse() }, Cost = 32, Prep = 1.5f, Cooldown = 22 },
             new SkillRecipe { Id = "swift_succour", Level = SkillTuning.UnlockLevels[4], Shape = SkillShape.Ally, Range = SkillTuning.AllyTargetRange,
                 Element = Element.Light, Motion = SkillMotion.None, Resource = SkillResource.Mana,
-                Effects = new[] { SkillEffect.Heal(140), SkillEffect.Cleanse() }, Cost = 30, Prep = 0, Cooldown = 75 },
+                Effects = new[] { SkillEffect.Heal(160), SkillEffect.Cleanse() }, Cost = 28, Prep = 0, Cooldown = 55 },
         };
 
         public static readonly SkillRecipe[] Brawler =
@@ -270,19 +270,19 @@ namespace AdventurersGuild.Core
             new SkillRecipe { Id = "fleeting_step", Level = SkillTuning.UnlockLevels[1], Shape = SkillShape.Self, InvulnerableDash = true,
                 Motion = SkillMotion.None, Resource = SkillResource.Ki,
                 Effects = new[] { SkillEffect.Dash(SkillTuning.FleetingStepMetres), SkillEffect.Grant(Buff.Flurry, SkillTuning.FlurryTime) },
-                Cost = 15, Prep = 0, Cooldown = 16 },
+                Cost = 15, Prep = 0, Cooldown = 14 },
             new SkillRecipe { Id = "rift_palm", Level = SkillTuning.UnlockLevels[2], Shape = SkillShape.Melee,
                 Motion = SkillMotion.Basic, Resource = SkillResource.Ki,
-                Effects = new[] { SkillEffect.Damage(150), SkillEffect.ForcedPush(SkillTuning.PalmPushMetres) },
-                Cost = 25, Prep = 0, Cooldown = 20 },
+                Effects = new[] { SkillEffect.Damage(165), SkillEffect.ForcedPush(SkillTuning.PalmPushMetres) },
+                Cost = 22, Prep = 0, Cooldown = 16 },
             new SkillRecipe { Id = "low_sweep", Level = SkillTuning.UnlockLevels[3], Shape = SkillShape.Area, Range = SkillTuning.LowSweepRadius,
                 Motion = SkillMotion.Basic, Resource = SkillResource.Ki,
-                Effects = new[] { SkillEffect.Damage(90), SkillEffect.Slow(SkillTuning.LowSweepSlowSeconds) },
-                Cost = 30, Prep = 0, Cooldown = 28 },
+                Effects = new[] { SkillEffect.Damage(135), SkillEffect.Slow(SkillTuning.LowSweepSlowSeconds) },
+                Cost = 25, Prep = 0, Cooldown = 22 },
             new SkillRecipe { Id = "fist_path", Level = SkillTuning.UnlockLevels[4], Shape = SkillShape.Line, Range = SkillTuning.FistPathRange, Radius = SkillTuning.FistPathHalfWidth,
                 Motion = SkillMotion.Heavy, Resource = SkillResource.Ki,
-                Effects = new[] { SkillEffect.Damage(200), SkillEffect.Push(SkillTuning.FistPathPower) },
-                Cost = 60, Prep = 0, Cooldown = 60 },
+                Effects = new[] { SkillEffect.Damage(280), SkillEffect.Push(SkillTuning.FistPathPower) },
+                Cost = 50, Prep = 0, Cooldown = 45 },
         };
 
         public static readonly SkillRecipe[] Warlock =
@@ -290,25 +290,25 @@ namespace AdventurersGuild.Core
             new SkillRecipe { Id = "umbral_bolt", Level = SkillTuning.UnlockLevels[0], Shape = SkillShape.Shot, Range = SkillTuning.UmbralBoltRange,
                 Element = Element.Dark, Motion = SkillMotion.Basic, Resource = SkillResource.Mana,
                 Effects = new[] { SkillEffect.Damage(SkillTuning.UmbralBoltDamage), SkillEffect.Homing() },
-                Cost = 10, Prep = 0.4f, Cooldown = 2 },
+                Cost = 10, Prep = 0.3f, Cooldown = 2 },
             new SkillRecipe { Id = "dusk_mark", Level = SkillTuning.UnlockLevels[1], Shape = SkillShape.Shot, Range = SkillTuning.DuskMarkRange,
                 Element = Element.Dark, Motion = SkillMotion.Basic, Resource = SkillResource.Mana,
                 Effects = new[] { SkillEffect.Damage(SkillTuning.DuskMarkDamage), SkillEffect.Inflict(Status.Curse), SkillEffect.Homing() },
-                Cost = 15, Prep = 0, Cooldown = 18 },
+                Cost = 15, Prep = 0, Cooldown = 14 },
             new SkillRecipe { Id = "vital_sip", Level = SkillTuning.UnlockLevels[2], Shape = SkillShape.Shot, Range = SkillTuning.VitalSipRange,
                 Element = Element.Dark, Motion = SkillMotion.Basic, Resource = SkillResource.Mana,
                 Effects = new[] { SkillEffect.Damage(SkillTuning.VitalSipDamage), SkillEffect.Drain(SkillTuning.VitalSipDrain), SkillEffect.Homing() },
-                Cost = 25, Prep = 0.8f, Cooldown = 20 },
+                Cost = 22, Prep = 0.6f, Cooldown = 16 },
             new SkillRecipe { Id = "penumbra_pool", Level = SkillTuning.UnlockLevels[3], Shape = SkillShape.Ground,
                 Range = SkillTuning.PenumbraPoolRange, Radius = SkillTuning.PenumbraPoolRadius,
                 Hits = SkillTuning.PenumbraPoolHits, Interval = SkillTuning.PenumbraPoolInterval,
                 Element = Element.Dark, Motion = SkillMotion.Basic, Resource = SkillResource.Mana,
                 Effects = new[] { SkillEffect.Damage(SkillTuning.PenumbraPoolPulseDamage), SkillEffect.Slow(SkillTuning.PenumbraPoolSlowSeconds), SkillEffect.Inflict(Status.Poison) },
-                Cost = 30, Prep = 0.6f, Cooldown = 30 },
+                Cost = 28, Prep = 0.5f, Cooldown = 24 },
             new SkillRecipe { Id = "blood_price", Level = SkillTuning.UnlockLevels[4], Shape = SkillShape.Shot, Range = SkillTuning.BloodPriceRange,
                 Element = Element.Dark, Motion = SkillMotion.Heavy, Resource = SkillResource.Mana,
                 Effects = new[] { SkillEffect.Damage(SkillTuning.BloodPriceDamage), SkillEffect.Inflict(Status.Curse), SkillEffect.Homing() },
-                Cost = 40, LifeShare = SkillTuning.BloodPriceLifeShare, Prep = 0.8f, Cooldown = 60 },
+                Cost = 35, LifeShare = SkillTuning.BloodPriceLifeShare, Prep = 0.65f, Cooldown = 45 },
         };
     }
 

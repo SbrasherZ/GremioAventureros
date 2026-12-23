@@ -109,11 +109,9 @@ public static partial class Furniture
 
     static void Fire(FurnitureKit k, Vector3 at, float size, int flames)
     {
-        for (int i = 0; i < flames; i++)
-        {
-            float s = size * k.Range(0.6f, 1.1f);
-            Flame(k, at + new Vector3(k.Range(-size, size) * 0.7f, s * 0.9f, k.Range(-size, size) * 0.7f), s);
-        }
+        // Glowing ember core at the base + animated procedural flame/ember/smoke particle system.
+        k.Ball(Glow(new Color(0.9f, 0.28f, 0.05f), 1.6f), at, new Vector3(size * 1.15f, size * 0.55f, size * 1.15f));
+        k.FireFx(at + Up * (size * 0.2f), size * 4.5f, smoke: size >= 0.06f);
     }
 
     static Mesh torchFlameMesh, torchSparkMesh;
@@ -218,18 +216,11 @@ public static partial class Furniture
         if (lit)
         {
             k.Ball(Glow(new Color(0.85f, 0.22f, 0.05f), 1.6f), new Vector3(0, 0.285f * scale, 0), new Vector3(0.044f, 0.044f, 0.044f) * scale);
-            Flame(k, new Vector3(0, 0.308f * scale, 0), 0.028f * scale);
         }
         var root = k.Build(name);
         if (lit)
         {
-            var fireFx = new GameObject("EfectoFuego");
-            fireFx.transform.SetParent(root.transform, false);
-            fireFx.transform.localPosition = new Vector3(0f, 0.295f * scale, 0f);
-            AddTorchParticleLayer(fireFx.transform, "Llamas", TorchFlameMesh(), FlameOuter, 2.0f,
-                24f, 0.24f, 0.44f, 0.14f * scale, 0.30f * scale, 0.045f * scale, 0.075f * scale, -0.35f, 0.020f * scale, 0.14f * scale);
-            AddTorchParticleLayer(fireFx.transform, "Chispas", TorchSparkMesh(), FlameInner, 2.5f,
-                10f, 0.42f, 0.80f, 0.22f * scale, 0.48f * scale, 0.009f * scale, 0.017f * scale, -0.45f, 0.024f * scale, 0.24f * scale);
+            CombatFx.AttachFireFx(root.transform, new Vector3(0f, 0.295f * scale, 0f), 0.24f * scale, smoke: false);
         }
         return root;
     }

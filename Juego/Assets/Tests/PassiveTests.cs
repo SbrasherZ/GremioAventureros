@@ -63,7 +63,7 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(left + 1, b.Left);
             Assert.IsFalse(b.CanRaise(PassiveId.AnvilArm));
             Assert.IsTrue(b.Raise(PassiveId.RightDistance));
-            Assert.AreEqual(0.03f, b.Value(PassiveId.RightDistance), 1e-5);
+            Assert.AreEqual(0.05f, b.Value(PassiveId.RightDistance), 1e-5);
 
             b.SetClass(AdventurerClass.Warrior);
             Assert.AreEqual(0, b.Rank(PassiveId.RightDistance), "the Marksman's refunded");
@@ -85,8 +85,8 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(1f, Marksman().RangeFactor(30), 1e-5, "not bought");
             var c = Marksman((PassiveId.RightDistance, 1));
             Assert.AreEqual(1f, c.RangeFactor(PassiveTuning.RightDistanceFrom), 1e-5, "at 15 m: not more than");
-            Assert.AreEqual(1.03f, c.RangeFactor(PassiveTuning.RightDistanceFrom + 0.1f), 1e-5);
-            Assert.AreEqual(1.15f, Marksman((PassiveId.RightDistance, 5)).RangeFactor(30), 1e-5);
+            Assert.AreEqual(1.05f, c.RangeFactor(PassiveTuning.RightDistanceFrom + 0.1f), 1e-5);
+            Assert.AreEqual(1.25f, Marksman((PassiveId.RightDistance, 5)).RangeFactor(30), 1e-5);
         }
 
         [Test]
@@ -358,8 +358,8 @@ namespace AdventurersGuild.Core.Tests
         {
             var c = With((PassiveId.TannedHide, 5), (PassiveId.BackToBack, 1));
             Assert.AreEqual(1f, c.DamageTakenFactor(false, float.PositiveInfinity), 1e-5);
-            Assert.AreEqual(0.9f, c.DamageTakenFactor(true, float.PositiveInfinity), 1e-5);
-            Assert.AreEqual(0.98f, c.DamageTakenFactor(false, PassiveTuning.BackToBackRange), 1e-5);
+            Assert.AreEqual(0.8f, c.DamageTakenFactor(true, float.PositiveInfinity), 1e-5);
+            Assert.AreEqual(0.97f, c.DamageTakenFactor(false, PassiveTuning.BackToBackRange), 1e-5);
             Assert.AreEqual(1f, c.DamageTakenFactor(false, PassiveTuning.BackToBackRange + 0.1f), 1e-5);
         }
 
@@ -367,12 +367,12 @@ namespace AdventurersGuild.Core.Tests
         public void SecondWindHealsAtTheThresholdOnceEveryFiveMinutes()
         {
             var c = With((PassiveId.SecondWind, 1));
-            Assert.AreEqual(0, c.SecondWind(6, 100, 0), "above 5 %");
-            Assert.AreEqual(10, c.SecondWind(5, 100, 0), 1e-4);
-            Assert.AreEqual(0, c.SecondWind(5, 100, PassiveTuning.SecondWindCooldown - 1), "on cooldown");
-            Assert.AreEqual(10, c.SecondWind(5, 100, PassiveTuning.SecondWindCooldown), 1e-4);
+            Assert.AreEqual(0, c.SecondWind(13, 100, 0), "above 12 %");
+            Assert.AreEqual(15, c.SecondWind(11.9f, 100, 0), 1e-4);
+            Assert.AreEqual(0, c.SecondWind(11.9f, 100, PassiveTuning.SecondWindCooldown - 1), "on cooldown");
+            Assert.AreEqual(15, c.SecondWind(11.9f, 100, PassiveTuning.SecondWindCooldown), 1e-4);
             Assert.AreEqual(0, c.SecondWind(0, 100, 10000), "too late once dead");
-            Assert.AreEqual(15, With((PassiveId.SecondWind, 5)).SecondWind(9, 100, 0), 1e-4);
+            Assert.AreEqual(25, With((PassiveId.SecondWind, 5)).SecondWind(19.9f, 100, 0), 1e-4);
         }
 
         [Test]
@@ -389,8 +389,8 @@ namespace AdventurersGuild.Core.Tests
 
             var a = With((PassiveId.Adrenaline, 5));
             Assert.AreEqual(1f, a.SpeedFactor(100, 100), 1e-5);
-            Assert.AreEqual(1.075f, a.SpeedFactor(50, 100), 1e-5);
-            Assert.AreEqual(1.15f, a.SpeedFactor(0, 100), 1e-5);
+            Assert.AreEqual(1.125f, a.SpeedFactor(50, 100), 1e-5);
+            Assert.AreEqual(1.25f, a.SpeedFactor(0, 100), 1e-5);
         }
 
         [Test]
@@ -602,7 +602,7 @@ namespace AdventurersGuild.Core.Tests
                 b.SetClass(AdventurerClass.Sorcerer);
                 foreach (var p in sorcPassives) Assert.IsTrue(b.Raise(p), p.ToString());
                 var c = new PassiveCombat(b);
-                Assert.AreEqual(1.03f, c.ConcentrationFactor(10), 1e-5);
+                Assert.AreEqual(1.05f, c.ConcentrationFactor(10), 1e-5);
 
                 b.SetClass(other);
                 foreach (var p in sorcPassives)
@@ -627,7 +627,7 @@ namespace AdventurersGuild.Core.Tests
         public void ConcentrationRaisesEveryBlowDamageAfterDelaySinceLastHit()
         {
             Assert.AreEqual(1f, Sorcerer().ConcentrationFactor(0), 1e-5);
-            float[] expected = { 1.03f, 1.06f, 1.09f, 1.12f, 1.15f };
+            float[] expected = { 1.05f, 1.10f, 1.15f, 1.20f, 1.25f };
             for (int r = 1; r <= 5; r++)
                 Assert.AreEqual(expected[r - 1], Sorcerer((PassiveId.Concentration, r)).ConcentrationFactor(0), 1e-5, $"rank {r}");
 
@@ -635,11 +635,11 @@ namespace AdventurersGuild.Core.Tests
             c.TookHit(10);
             Assert.AreEqual(1f, c.ConcentrationFactor(10), 1e-5);
             Assert.AreEqual(1f, c.ConcentrationFactor(10 + PassiveTuning.ConcentrationDelay - 0.01), 1e-5);
-            Assert.AreEqual(1.15f, c.ConcentrationFactor(10 + PassiveTuning.ConcentrationDelay), 1e-5);
+            Assert.AreEqual(1.25f, c.ConcentrationFactor(10 + PassiveTuning.ConcentrationDelay), 1e-5);
             c.TookHit(20);
             Assert.AreEqual(1f, c.ConcentrationFactor(20.5), 1e-5);
             c.Reset();
-            Assert.AreEqual(1.15f, c.ConcentrationFactor(20.5), 1e-5, "new wave clears hit timer");
+            Assert.AreEqual(1.25f, c.ConcentrationFactor(20.5), 1e-5, "new wave clears hit timer");
         }
 
         [Test]
@@ -1187,7 +1187,7 @@ namespace AdventurersGuild.Core.Tests
                 (PassiveId.Reflexes, 5),
                 (PassiveId.LooseHand, 5));
             Assert.AreEqual(0f, max2.CritChanceBonus(false), 1e-5f);
-            Assert.AreEqual(0.10f, max2.CritChanceBonus(true), 1e-5f);
+            Assert.AreEqual(0.20f, max2.CritChanceBonus(true), 1e-5f);
             Assert.AreEqual(3f, max2.ReflexesSeconds, 1e-5f);
             Assert.AreEqual(0.75f, max2.SkillCooldownFactor(thrown), 1e-5f);
             Assert.AreEqual(0.75f, max2.SkillCooldownFactor(smoke), 1e-5f);
@@ -1228,8 +1228,9 @@ namespace AdventurersGuild.Core.Tests
 
             var stab = Recipe(SkillCatalog.Thief, "double_stab");
             float backFactor = SkillRules.BackFactor(stab.Sum(SkillEffectKind.Damage), stab.Sum(SkillEffectKind.BackBonus), true);
-            Assert.AreEqual(2f, backFactor, 1e-5f);
-            Assert.AreEqual(2f * 1.20f, backFactor * Thief((PassiveId.Advantage, 5)).BehindDamageFactor(true), 1e-5f);
+            float expectedBack = (105f + 75f) / 105f;
+            Assert.AreEqual(expectedBack, backFactor, 1e-5f);
+            Assert.AreEqual(expectedBack * 1.20f, backFactor * Thief((PassiveId.Advantage, 5)).BehindDamageFactor(true), 1e-5f);
         }
 
         [Test]
@@ -1244,7 +1245,7 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(baseMult * 1.25f, StatRules.CritMultiplier(stats, false, cold.CritMultiplierFactor), 1e-5f);
 
             var vital = Thief((PassiveId.VitalPoint, 5));
-            Assert.AreEqual(baseChance + 0.10f, StatRules.CritChance(stats, vital.CritChanceBonus(true)), 1e-5f);
+            Assert.AreEqual(baseChance + 0.20f, StatRules.CritChance(stats, vital.CritChanceBonus(true)), 1e-5f);
             Assert.AreEqual(baseChance, StatRules.CritChance(stats, vital.CritChanceBonus(false)), 1e-5f);
 
             // Luck alone tops out near 20 %; with bonuses on top the chance stays capped at StatTuning.CritCap (40 %).
@@ -1507,7 +1508,7 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(1f, brief.SkillPrepFactorFor(spark), 1e-5f);
             Assert.AreEqual(1f, brief.SkillPrepFactorFor(support), 1e-5f);
             var cast = new SkillCast(circle, 1f, 0.4f, brief.SkillPrepFactorFor(circle));
-            Assert.AreEqual(0.4f + 1.75f, cast.FirstHit, 1e-5f, "Círculo de Alivio 2.5 s -> 1.75 s at rank 5");
+            Assert.AreEqual(0.4f + 1.5f * 0.70f, cast.FirstHit, 1e-5f, "Círculo de Alivio 1.5 s -> 1.05 s at rank 5");
 
             var spring = Healer((PassiveId.SereneSpring, 5));
             Assert.AreEqual(0.75f, spring.SkillCostFactor(touch), 1e-5f);
@@ -1519,8 +1520,8 @@ namespace AdventurersGuild.Core.Tests
             var bar = new SkillBar(SkillCatalog.Healer);
             var vigor = new Vigor(100);
             var mana = new Vigor(100);
-            Assert.AreEqual(SkillRefusal.None, bar.Use(3, vigor, 0, mana, costFactor: spring.SkillCostFactor(bar.Slots[3]))); // relief_circle: 35 -> 26.25
-            Assert.AreEqual(100f - 26.25f, mana.Current, 1e-4f);
+            Assert.AreEqual(SkillRefusal.None, bar.Use(3, vigor, 0, mana, costFactor: spring.SkillCostFactor(bar.Slots[3]))); // relief_circle: 32 -> 24
+            Assert.AreEqual(100f - 24f, mana.Current, 1e-4f);
             bar.Refund(3, vigor, mana);
             Assert.AreEqual(100f, mana.Current, 1e-4f, "refund gives back exact discounted cost");
             Assert.AreEqual(SkillRefusal.None, bar.Use(1, vigor, 0, mana, costFactor: spring.SkillCostFactor(bar.Slots[1]))); // dawn_spark: 10 unchanged
@@ -2015,19 +2016,19 @@ namespace AdventurersGuild.Core.Tests
                 Assert.AreEqual(1f, Warlock((PassiveId.CrimsonDebt, r)).SkillLifeCostFactor(bolt), 1e-5f);
             }
 
-            // CrimsonDebt rank 5 lowers blood_price's 20 % life cost to 15 % and SkillBar refunds the exact discounted cost.
+            // CrimsonDebt rank 5 lowers blood_price's 15 % life cost to 11.25 % and SkillBar refunds the exact discounted cost.
             var top = Warlock((PassiveId.CrimsonDebt, 5));
             float lifeFactor = top.SkillLifeCostFactor(price);
             var bar = new SkillBar(SkillCatalog.Warlock);
             var vigor = new Vigor(100f);
             var mana = new Vigor(100f);
-            float exactHp = 15f;
-            Assert.AreEqual(SkillRefusal.Health, bar.Use(4, vigor, 10, ref exactHp, 100f, mana, level: 15, lifeCostFactor: lifeFactor), "15 hp cannot pay 15 hp cost");
-            float hp = 16f;
-            Assert.AreEqual(SkillRefusal.None, bar.Use(4, vigor, 10, ref hp, 100f, mana, level: 15, lifeCostFactor: lifeFactor), "16 hp can pay discounted 15 hp cost");
+            float exactHp = 11.25f;
+            Assert.AreEqual(SkillRefusal.Health, bar.Use(4, vigor, 10, ref exactHp, 100f, mana, level: 15, lifeCostFactor: lifeFactor), "11.25 hp cannot pay 11.25 hp cost");
+            float hp = 12.25f;
+            Assert.AreEqual(SkillRefusal.None, bar.Use(4, vigor, 10, ref hp, 100f, mana, level: 15, lifeCostFactor: lifeFactor), "12.25 hp can pay discounted 11.25 hp cost");
             Assert.AreEqual(1f, hp, 1e-4f);
             bar.Refund(4, vigor, ref hp, 100f, mana);
-            Assert.AreEqual(16f, hp, 1e-4f, "refund returns exact discounted life cost");
+            Assert.AreEqual(12.25f, hp, 1e-4f, "refund returns exact discounted life cost");
         }
 
         [Test]

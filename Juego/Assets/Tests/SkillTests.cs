@@ -53,9 +53,9 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void DamageIsAShareOfTheBasicAttack()
         {
-            Assert.AreEqual(9, SkillRules.HitDamage(10, Get("wide_slash")), 1e-4);
-            Assert.AreEqual(26, SkillRules.HitDamage(10, Get("breaker")), 1e-4);
-            Assert.AreEqual(7, SkillRules.HitDamage(10, Get("steel_whirl")), 1e-4, "per hit; it lands twice");
+            Assert.AreEqual(12.5f, SkillRules.HitDamage(10, Get("wide_slash")), 1e-4);
+            Assert.AreEqual(28, SkillRules.HitDamage(10, Get("breaker")), 1e-4);
+            Assert.AreEqual(13.5f, SkillRules.HitDamage(10, Get("steel_whirl")), 1e-4, "per hit; it lands twice");
             Assert.AreEqual(0, SkillRules.HitDamage(10, Get("war_cry")));
         }
 
@@ -80,14 +80,14 @@ namespace AdventurersGuild.Core.Tests
         public void PreparationDelaysTheHitAndRepeatedHitsComeOneSwingApart()
         {
             var breaker = new SkillCast(Get("breaker"), 1, 0.4f);
-            Assert.AreEqual(0, breaker.Advance(0.9f), "0.4 s of wind-up + 0.6 s of preparation");
+            Assert.AreEqual(0, breaker.Advance(0.8f), "0.4 s of wind-up + 0.5 s of preparation");
             Assert.AreEqual(1, breaker.Advance(0.15f));
             Assert.IsFalse(breaker.Done);
             breaker.Advance(1);
             Assert.IsTrue(breaker.Done);
 
-            var whirl = new SkillCast(Get("steel_whirl"), 0.5f, 0.4f); // first at 0.2 + 0.3 = 0.5, second at 1.0
-            Assert.AreEqual(0, whirl.Advance(0.45f));
+            var whirl = new SkillCast(Get("steel_whirl"), 0.5f, 0.4f); // first at 0.2 + 0.25 = 0.45, second at 0.95
+            Assert.AreEqual(0, whirl.Advance(0.4f));
             Assert.AreEqual(1, whirl.Advance(0.1f));
             Assert.AreEqual(0, whirl.Advance(0.4f));
             Assert.AreEqual(1, whirl.Advance(0.1f));
@@ -101,13 +101,13 @@ namespace AdventurersGuild.Core.Tests
         {
             var m = SkillCatalog.Marksman;
             CollectionAssert.AreEqual(SkillTuning.UnlockLevels, System.Array.ConvertAll(m, r => r.Level));
-            CollectionAssert.AreEqual(new[] { 50f, 50, 40, 40, 75 }, System.Array.ConvertAll(m, r => r.Cost));
-            CollectionAssert.AreEqual(new[] { 12f, 14, 14, 20, 60 }, System.Array.ConvertAll(m, r => r.Cooldown));
-            CollectionAssert.AreEqual(new[] { 0f, 0.3f, 0.3f, 0, 0.8f }, System.Array.ConvertAll(m, r => r.Prep));
+            CollectionAssert.AreEqual(new[] { 40f, 40, 35, 35, 65 }, System.Array.ConvertAll(m, r => r.Cost));
+            CollectionAssert.AreEqual(new[] { 10f, 12, 12, 16, 45 }, System.Array.ConvertAll(m, r => r.Cooldown));
+            CollectionAssert.AreEqual(new[] { 0f, 0.25f, 0.25f, 0, 0.65f }, System.Array.ConvertAll(m, r => r.Prep));
             foreach (var r in m) Assert.IsTrue(SkillRules.Shoots(r), $"{r.Id} needs a bow or crossbow");
             foreach (var r in SkillCatalog.Warrior) Assert.IsFalse(SkillRules.Shoots(r), $"{r.Id} is melee or self");
-            Assert.AreEqual(5, SkillRules.HitDamage(10, Shot("arrow_fan")), 1e-4, "50 % of the basic shot, per arrow");
-            Assert.AreEqual(6, SkillRules.HitDamage(10, Shot("volley_burst")), 1e-4, "60 % per arrow");
+            Assert.AreEqual(6.5f, SkillRules.HitDamage(10, Shot("arrow_fan")), 1e-4, "65 % of the basic shot, per arrow");
+            Assert.AreEqual(7.5f, SkillRules.HitDamage(10, Shot("volley_burst")), 1e-4, "75 % per arrow");
             Assert.AreEqual(3, Shot("volley_burst").Hits, "three arrows");
         }
 
@@ -130,7 +130,7 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(25, burst.Range);
             CollectionAssert.AreEqual(new[] { 0f }, SkillRules.FanAngles(burst), "one arrow at a time, at the crosshair");
             Assert.AreEqual(1, new SkillCast(burst, 2, 0.42f).Hits, "one motion, however slow the weapon's swing");
-            Assert.AreEqual(6, SkillRules.HitDamage(10, burst), 1e-4);
+            Assert.AreEqual(7.5f, SkillRules.HitDamage(10, burst), 1e-4);
             var pulse = new SkillPulse(burst);
             Assert.AreEqual(1, pulse.Advance(0), "the first at once");
             Assert.AreEqual(0, pulse.Advance(SkillTuning.RafagaGap - 0.05f));
@@ -238,21 +238,20 @@ namespace AdventurersGuild.Core.Tests
         {
             var s = SkillCatalog.Sorcerer;
             CollectionAssert.AreEqual(SkillTuning.UnlockLevels, System.Array.ConvertAll(s, r => r.Level));
-            CollectionAssert.AreEqual(new[] { 10f, 25, 20, 35, 45 }, System.Array.ConvertAll(s, r => r.Cost));
-            CollectionAssert.AreEqual(new[] { 3f, 30, 14, 28, 60 }, System.Array.ConvertAll(s, r => r.Cooldown));
-            CollectionAssert.AreEqual(new[] { 0.3f, 0f, 0.5f, 1.5f, 1.8f }, System.Array.ConvertAll(s, r => r.Prep));
+            CollectionAssert.AreEqual(new[] { 10f, 22, 18, 32, 45 }, System.Array.ConvertAll(s, r => r.Cost));
+            CollectionAssert.AreEqual(new[] { 3f, 26, 11, 22, 45 }, System.Array.ConvertAll(s, r => r.Cooldown));
+            CollectionAssert.AreEqual(new[] { 0.25f, 0f, 0.4f, 1.1f, 1.3f }, System.Array.ConvertAll(s, r => r.Prep));
             foreach (var r in s)
             {
                 Assert.AreEqual(SkillResource.Mana, r.Resource, r.Id);
                 Assert.IsTrue(SkillRules.NeedsFocus(r), $"{r.Id} needs a magic focus");
                 Assert.IsFalse(SkillRules.Shoots(r), $"{r.Id} does not use a bow or crossbow");
             }
-            // Halved because a 100 % spell is now the focus's full SpellDamage (not × MagicBasicFactor 0.5).
-            Assert.AreEqual(2.25f, SkillRules.HitDamage(10, Sorcerer("magic_darts")), 1e-4);
+            Assert.AreEqual(3.2f, SkillRules.HitDamage(10, Sorcerer("magic_darts")), 1e-4);
             Assert.AreEqual(0f, SkillRules.HitDamage(10, Sorcerer("mage_barrier")), 1e-4, "a barrier deals no damage");
-            Assert.AreEqual(6f, SkillRules.HitDamage(10, Sorcerer("focus_spark")), 1e-4);
-            Assert.AreEqual(7.5f, SkillRules.HitDamage(10, Sorcerer("arcane_orb")), 1e-4);
-            Assert.AreEqual(12f, SkillRules.HitDamage(10, Sorcerer("mana_beam")), 1e-4);
+            Assert.AreEqual(11f, SkillRules.HitDamage(10, Sorcerer("focus_spark")), 1e-4);
+            Assert.AreEqual(14.5f, SkillRules.HitDamage(10, Sorcerer("arcane_orb")), 1e-4);
+            Assert.AreEqual(24f, SkillRules.HitDamage(10, Sorcerer("mana_beam")), 1e-4);
             var orb = Sorcerer("arcane_orb");
             Assert.AreEqual(SkillShape.Ground, orb.Shape);
             Assert.AreEqual(25, orb.Range);
@@ -453,8 +452,8 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreSame(SkillCatalog.Knight, knight);
             Assert.AreEqual(5, knight.Length);
             CollectionAssert.AreEqual(SkillTuning.UnlockLevels, System.Array.ConvertAll(knight, r => r.Level));
-            CollectionAssert.AreEqual(new[] { 25f, 25f, 50f, 60f, 40f }, System.Array.ConvertAll(knight, r => r.Cost));
-            CollectionAssert.AreEqual(new[] { 12f, 24f, 20f, 30f, 45f }, System.Array.ConvertAll(knight, r => r.Cooldown));
+            CollectionAssert.AreEqual(new[] { 20f, 20f, 40f, 45f, 35f }, System.Array.ConvertAll(knight, r => r.Cost));
+            CollectionAssert.AreEqual(new[] { 10f, 20f, 16f, 24f, 35f }, System.Array.ConvertAll(knight, r => r.Cooldown));
 
             foreach (var r in knight)
             {
@@ -484,10 +483,10 @@ namespace AdventurersGuild.Core.Tests
 
             var slam = knight[2];
             Assert.AreEqual(SkillTuning.ShieldSlamPower, slam.Sum(SkillEffectKind.Push), 1e-4f);
-            Assert.AreEqual(0.6f, slam.Sum(SkillEffectKind.Stun), 1e-4f);
+            Assert.AreEqual(0.75f, slam.Sum(SkillEffectKind.Stun), 1e-4f);
 
             var slamStep = EnemyCatalog.FromRecipe(slam, DuelRules.SkillPower(AdventurerClass.Knight))[0];
-            Assert.AreEqual(0.6f, slamStep.Stun, 1e-4f);
+            Assert.AreEqual(0.75f, slamStep.Stun, 1e-4f);
             Assert.AreEqual(SkillTuning.ShieldSlamPower, slamStep.Power, 1e-4f);
 
             var stanceStep = EnemyCatalog.FromRecipe(knight[1], DuelRules.SkillPower(AdventurerClass.Knight))[0];
@@ -502,9 +501,9 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(SkillShape.Area, stomp.Shape);
             Assert.AreEqual(3f, stomp.Range, 1e-4f);
             Assert.AreEqual(SkillMotion.Basic, stomp.Motion);
-            Assert.AreEqual(80f, stomp.Sum(SkillEffectKind.Damage), 1e-4f);
+            Assert.AreEqual(125f, stomp.Sum(SkillEffectKind.Damage), 1e-4f);
             Assert.AreEqual(SkillTuning.StompPower, stomp.Sum(SkillEffectKind.Push), 1e-4f);
-            Assert.AreEqual(0.6f, stomp.Sum(SkillEffectKind.Stun), 1e-4f);
+            Assert.AreEqual(0.75f, stomp.Sum(SkillEffectKind.Stun), 1e-4f);
             var stompStep = EnemyCatalog.FromRecipe(stomp, DuelRules.SkillPower(AdventurerClass.Knight))[0];
             Assert.IsTrue(DuelRules.SkillEligible(stompStep, 2.5f, buffs));
             Assert.IsFalse(DuelRules.SkillEligible(stompStep, 3.5f, buffs));
@@ -513,7 +512,7 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(SkillShape.Self, riposte.Shape);
             Assert.AreEqual(SkillMotion.None, riposte.Motion);
             Assert.AreEqual(SkillTuning.RiposteWindow, riposte.Sum(SkillEffectKind.Riposte), 1e-4f);
-            Assert.AreEqual(250f, riposte.Sum(SkillEffectKind.Damage), 1e-4f);
+            Assert.AreEqual(280f, riposte.Sum(SkillEffectKind.Damage), 1e-4f);
             Assert.AreEqual(1.5f, riposte.Sum(SkillEffectKind.Stun), 1e-4f);
             var riposteStep = EnemyCatalog.FromRecipe(riposte, DuelRules.SkillPower(AdventurerClass.Knight))[0];
             Assert.IsFalse(DuelRules.SkillEligible(riposteStep, 1.5f, buffs), "NPCs do not use Riposte yet");
@@ -584,9 +583,9 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreSame(SkillCatalog.Thief, thief);
             Assert.AreEqual(5, thief.Length);
             CollectionAssert.AreEqual(SkillTuning.UnlockLevels, System.Array.ConvertAll(thief, r => r.Level));
-            CollectionAssert.AreEqual(new[] { 25f, 25f, 25f, 50f, 60f }, System.Array.ConvertAll(thief, r => r.Cost));
-            CollectionAssert.AreEqual(new[] { 5f, 8f, 24f, 24f, 45f }, System.Array.ConvertAll(thief, r => r.Cooldown));
-            CollectionAssert.AreEqual(new[] { 0f, 0f, 0f, 0f, 0.4f }, System.Array.ConvertAll(thief, r => r.Prep));
+            CollectionAssert.AreEqual(new[] { 20f, 20f, 20f, 40f, 55f }, System.Array.ConvertAll(thief, r => r.Cost));
+            CollectionAssert.AreEqual(new[] { 5f, 7f, 20f, 20f, 38f }, System.Array.ConvertAll(thief, r => r.Cooldown));
+            CollectionAssert.AreEqual(new[] { 0f, 0f, 0f, 0f, 0.35f }, System.Array.ConvertAll(thief, r => r.Prep));
 
             foreach (var r in thief)
             {
@@ -602,14 +601,14 @@ namespace AdventurersGuild.Core.Tests
             var stab = thief[0];
             Assert.AreEqual(SkillShape.Melee, stab.Shape);
             Assert.AreEqual(2, stab.Hits);
-            Assert.AreEqual(60f, stab.Sum(SkillEffectKind.Damage), 1e-4f);
-            Assert.AreEqual(60f, stab.Sum(SkillEffectKind.BackBonus), 1e-4f);
+            Assert.AreEqual(105f, stab.Sum(SkillEffectKind.Damage), 1e-4f);
+            Assert.AreEqual(75f, stab.Sum(SkillEffectKind.BackBonus), 1e-4f);
 
             var dagger = thief[1];
             Assert.AreEqual(SkillShape.Shot, dagger.Shape);
             Assert.AreEqual(18f, dagger.Range, 1e-4f);
             Assert.IsTrue(dagger.Thrown);
-            Assert.AreEqual(120f, dagger.Sum(SkillEffectKind.Damage), 1e-4f);
+            Assert.AreEqual(150f, dagger.Sum(SkillEffectKind.Damage), 1e-4f);
             Assert.IsTrue(SkillRules.IsProjectile(dagger), "thrown_dagger counts as a projectile");
             Assert.IsFalse(SkillRules.Shoots(dagger), "thrown_dagger is allowed without a bow");
             Assert.IsFalse(SkillRules.NeedsFocus(dagger));
@@ -627,18 +626,18 @@ namespace AdventurersGuild.Core.Tests
             Assert.IsTrue(leap.Has(SkillEffectKind.Homing));
             Assert.AreEqual(1f, leap.Sum(SkillEffectKind.Homing), 1e-4f);
             Assert.AreEqual(SkillTuning.LeapRange, leap.Sum(SkillEffectKind.BlinkBehind), 1e-4f);
-            Assert.AreEqual(120f, leap.Sum(SkillEffectKind.Damage), 1e-4f);
+            Assert.AreEqual(165f, leap.Sum(SkillEffectKind.Damage), 1e-4f);
 
             var ambush = thief[4];
             Assert.AreEqual(SkillShape.Melee, ambush.Shape);
             Assert.AreEqual(SkillMotion.Heavy, ambush.Motion);
-            Assert.AreEqual(200f, ambush.Sum(SkillEffectKind.Damage), 1e-4f);
-            Assert.AreEqual(150f, ambush.Sum(SkillEffectKind.BackBonus), 1e-4f);
+            Assert.AreEqual(240f, ambush.Sum(SkillEffectKind.Damage), 1e-4f);
+            Assert.AreEqual(180f, ambush.Sum(SkillEffectKind.BackBonus), 1e-4f);
 
             var buffs = new BuffSet();
             var stabSteps = EnemyCatalog.FromRecipe(stab, DuelRules.SkillPower(AdventurerClass.Thief));
             Assert.AreEqual(2, stabSteps.Length);
-            Assert.AreEqual(DuelTuning.ThiefSkillPower * 0.6f, stabSteps[0].Damage, 1e-4f);
+            Assert.AreEqual(DuelTuning.ThiefSkillPower * 1.05f, stabSteps[0].Damage, 1e-4f);
             Assert.IsTrue(DuelRules.SkillEligible(stabSteps[0], EnemyCatalog.DuelBladeReach - 0.2f, buffs));
             Assert.IsFalse(DuelRules.SkillEligible(stabSteps[0], EnemyCatalog.DuelBladeReach + 0.5f, buffs));
 
@@ -727,9 +726,9 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(DuelTuning.HealerSkillPower, DuelRules.SkillPower(AdventurerClass.Healer));
             CollectionAssert.AreEqual(new[] { "soothing_touch", "dawn_spark", "protective_barrier", "relief_circle", "swift_succour" }, System.Array.ConvertAll(healer, r => r.Id));
             CollectionAssert.AreEqual(SkillTuning.UnlockLevels, System.Array.ConvertAll(healer, r => r.Level));
-            CollectionAssert.AreEqual(new[] { 15f, 10f, 20f, 35f, 30f }, System.Array.ConvertAll(healer, r => r.Cost));
-            CollectionAssert.AreEqual(new[] { 1.2f, 0.5f, 0.6f, 2.5f, 0f }, System.Array.ConvertAll(healer, r => r.Prep));
-            CollectionAssert.AreEqual(new[] { 2f, 4f, 20f, 28f, 75f }, System.Array.ConvertAll(healer, r => r.Cooldown));
+            CollectionAssert.AreEqual(new[] { 14f, 10f, 18f, 32f, 28f }, System.Array.ConvertAll(healer, r => r.Cost));
+            CollectionAssert.AreEqual(new[] { 0.85f, 0.35f, 0.5f, 1.5f, 0f }, System.Array.ConvertAll(healer, r => r.Prep));
+            CollectionAssert.AreEqual(new[] { 2f, 3.5f, 18f, 22f, 55f }, System.Array.ConvertAll(healer, r => r.Cooldown));
 
             foreach (var r in healer)
             {
@@ -750,11 +749,11 @@ namespace AdventurersGuild.Core.Tests
             // Healer damage/heal percentages were halved because magic BasePower is now full SpellDamage.
             var touch = healer[0];
             Assert.AreEqual(SkillShape.Ally, touch.Shape);
-            Assert.AreEqual(80f, touch.Sum(SkillEffectKind.Heal), 1e-4f);
+            Assert.AreEqual(85f, touch.Sum(SkillEffectKind.Heal), 1e-4f);
 
             var spark = healer[1];
             Assert.AreEqual(SkillShape.Shot, spark.Shape);
-            Assert.AreEqual(65f, spark.Sum(SkillEffectKind.Damage), 1e-4f);
+            Assert.AreEqual(95f, spark.Sum(SkillEffectKind.Damage), 1e-4f);
 
             var barrier = healer[2];
             Assert.AreEqual(SkillShape.Ally, barrier.Shape);
@@ -767,12 +766,12 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(SkillShape.Ground, circle.Shape);
             Assert.AreEqual(SkillTuning.ReliefCircleRange, circle.Range, 1e-4f);
             Assert.AreEqual(SkillTuning.ReliefCircleRadius, circle.Radius, 1e-4f);
-            Assert.AreEqual(75f, circle.Sum(SkillEffectKind.Heal), 1e-4f);
+            Assert.AreEqual(90f, circle.Sum(SkillEffectKind.Heal), 1e-4f);
 
             var succour = healer[4];
             Assert.AreEqual(SkillShape.Ally, succour.Shape);
             Assert.AreEqual(SkillMotion.None, succour.Motion);
-            Assert.AreEqual(140f, succour.Sum(SkillEffectKind.Heal), 1e-4f);
+            Assert.AreEqual(160f, succour.Sum(SkillEffectKind.Heal), 1e-4f);
             Assert.IsTrue(succour.Has(SkillEffectKind.Cleanse));
 
             var buffs = new BuffSet();
@@ -832,7 +831,7 @@ namespace AdventurersGuild.Core.Tests
         {
             var touch = SkillCatalog.Healer[0];
             // Halved from 16 to 8 because soothing_touch dropped from 160 % to 80 % (magic BasePower is now full SpellDamage).
-            Assert.AreEqual(8f, SkillRules.HitHeal(10f, touch), 1e-4f);
+            Assert.AreEqual(8.5f, SkillRules.HitHeal(10f, touch), 1e-4f);
 
             var lowWis = StatBlock.Reference();
             var highWis = StatBlock.Reference();
@@ -1399,11 +1398,11 @@ namespace AdventurersGuild.Core.Tests
             lv4Ready[KnightRules.IronStanceSlot] = 30;
             Assert.IsFalse(KnightRules.Decide(new KnightSituation(100f, 4, 10, lv4Ready, enemies, 5f)).HasAction);
 
-            // Vigor gating: 50 vigor cannot pay iron_stomp (60) -> falls through to shield_slam (50).
+            // Vigor gating: 42 vigor cannot pay iron_stomp (45) -> falls through to shield_slam (40).
             var vigorReady = AllReady(SkillCatalog.Knight.Length);
             vigorReady[KnightRules.ChallengeSlot] = 30;
             vigorReady[KnightRules.IronStanceSlot] = 30;
-            Assert.AreEqual("shield_slam", KnightRules.Decide(new KnightSituation(50f, 15, 10, vigorReady, enemies, 5f)).Recipe.Id);
+            Assert.AreEqual("shield_slam", KnightRules.Decide(new KnightSituation(42f, 15, 10, vigorReady, enemies, 5f)).Recipe.Id);
         }
 
         [Test]
@@ -1512,9 +1511,9 @@ namespace AdventurersGuild.Core.Tests
             Assert.IsFalse(ThiefRules.Decide(new ThiefSituation(100f, 15, 10, ready, foeAlive: false, foeDistance: 1.4f, behindFoe: true)).HasAction);
             Assert.IsFalse(ThiefRules.Decide(new ThiefSituation(100f, 15, 10, ready, foeAlive: true, foeDistance: 1.4f, foeClearLine: false, behindFoe: true)).HasAction);
 
-            // Level and vigor gating: 40 vigor cannot afford ambush (60) -> double_stab (25); cannot afford advantage_leap (50) -> thrown_dagger (25).
-            Assert.AreEqual("double_stab", ThiefRules.Decide(new ThiefSituation(40f, 15, 10, ready, foeAlive: true, foeDistance: 1.4f, behindFoe: true)).Recipe.Id);
-            Assert.AreEqual("thrown_dagger", ThiefRules.Decide(new ThiefSituation(40f, 15, 10, ready, foeAlive: true, foeDistance: 6f, foeTargetingThief: false)).Recipe.Id);
+            // Level and vigor gating: 35 vigor cannot afford ambush (55) -> double_stab (20); cannot afford advantage_leap (40) -> thrown_dagger (20).
+            Assert.AreEqual("double_stab", ThiefRules.Decide(new ThiefSituation(35f, 15, 10, ready, foeAlive: true, foeDistance: 1.4f, behindFoe: true)).Recipe.Id);
+            Assert.AreEqual("thrown_dagger", ThiefRules.Decide(new ThiefSituation(35f, 15, 10, ready, foeAlive: true, foeDistance: 6f, foeTargetingThief: false)).Recipe.Id);
             Assert.AreEqual("thrown_dagger", ThiefRules.Decide(new ThiefSituation(100f, 8, 10, ready, foeAlive: true, foeDistance: 6f, foeTargetingThief: false)).Recipe.Id);
         }
 
@@ -1539,13 +1538,14 @@ namespace AdventurersGuild.Core.Tests
             var stabStep = EnemyCatalog.FromRecipe(SkillCatalog.Thief[ThiefRules.DoubleStabSlot], DuelTuning.ThiefSkillPower)[0];
             var ambushStep = EnemyCatalog.FromRecipe(SkillCatalog.Thief[ThiefRules.AmbushSlot], DuelTuning.ThiefSkillPower)[0];
             var daggerStep = EnemyCatalog.FromRecipe(SkillCatalog.Thief[ThiefRules.ThrownDaggerSlot], DuelTuning.ThiefSkillPower)[0];
-            Assert.AreEqual(60f, stabStep.BackBonus, 1e-4f);
-            Assert.AreEqual(150f, ambushStep.BackBonus, 1e-4f);
+            Assert.AreEqual(75f, stabStep.BackBonus, 1e-4f);
+            Assert.AreEqual(180f, ambushStep.BackBonus, 1e-4f);
             Assert.AreEqual(0f, daggerStep.BackBonus, 1e-4f);
 
-            // ThiefRules.HitDamage matches SkillRules.BackFactor (double_stab: 2x, ambush: 1.75x) when behind or hidden, 1x from front.
-            Assert.AreEqual(stabStep.Damage * 2f, ThiefRules.HitDamage(stabStep, stabStep.Damage, behind: true), 1e-4f);
-            Assert.AreEqual(stabStep.Damage * 2f, ThiefRules.HitDamage(stabStep, stabStep.Damage, behind: false, hidden: true), 1e-4f);
+            // ThiefRules.HitDamage matches SkillRules.BackFactor (double_stab: 180/105, ambush: 420/240 = 1.75x) when behind or hidden, 1x from front.
+            float stabBack = (105f + 75f) / 105f;
+            Assert.AreEqual(stabStep.Damage * stabBack, ThiefRules.HitDamage(stabStep, stabStep.Damage, behind: true), 1e-4f);
+            Assert.AreEqual(stabStep.Damage * stabBack, ThiefRules.HitDamage(stabStep, stabStep.Damage, behind: false, hidden: true), 1e-4f);
             Assert.AreEqual(stabStep.Damage, ThiefRules.HitDamage(stabStep, stabStep.Damage, behind: false, hidden: false), 1e-4f);
 
             Assert.AreEqual(ambushStep.Damage * 1.75f, ThiefRules.HitDamage(ambushStep, ambushStep.Damage, behind: true), 1e-4f);
@@ -1594,8 +1594,8 @@ namespace AdventurersGuild.Core.Tests
 
             CollectionAssert.AreEqual(new[] { "knuckle_burst", "fleeting_step", "rift_palm", "low_sweep", "fist_path" }, System.Array.ConvertAll(brawler, r => r.Id));
             CollectionAssert.AreEqual(SkillTuning.UnlockLevels, System.Array.ConvertAll(brawler, r => r.Level));
-            CollectionAssert.AreEqual(new[] { 0f, 15f, 25f, 30f, 60f }, System.Array.ConvertAll(brawler, r => r.Cost));
-            CollectionAssert.AreEqual(new[] { 4f, 16f, 20f, 28f, 60f }, System.Array.ConvertAll(brawler, r => r.Cooldown));
+            CollectionAssert.AreEqual(new[] { 0f, 15f, 22f, 25f, 50f }, System.Array.ConvertAll(brawler, r => r.Cost));
+            CollectionAssert.AreEqual(new[] { 4f, 14f, 16f, 22f, 45f }, System.Array.ConvertAll(brawler, r => r.Cooldown));
             CollectionAssert.AreEqual(new[] { 0f, 0f, 0f, 0f, 0f }, System.Array.ConvertAll(brawler, r => r.Prep));
 
             foreach (var r in brawler)
@@ -1618,7 +1618,7 @@ namespace AdventurersGuild.Core.Tests
             var burst = brawler[0];
             Assert.AreEqual(SkillShape.Melee, burst.Shape);
             Assert.AreEqual(3, burst.Hits);
-            Assert.AreEqual(40f, burst.Sum(SkillEffectKind.Damage), 1e-4f);
+            Assert.AreEqual(65f, burst.Sum(SkillEffectKind.Damage), 1e-4f);
             Assert.AreEqual(SkillTuning.KnuckleBurstKi, burst.Sum(SkillEffectKind.GainKi), 1e-4f);
 
             var step = brawler[1];
@@ -1630,20 +1630,20 @@ namespace AdventurersGuild.Core.Tests
 
             var palm = brawler[2];
             Assert.AreEqual(SkillShape.Melee, palm.Shape);
-            Assert.AreEqual(150f, palm.Sum(SkillEffectKind.Damage), 1e-4f);
+            Assert.AreEqual(165f, palm.Sum(SkillEffectKind.Damage), 1e-4f);
             Assert.AreEqual(SkillTuning.PalmPushMetres, palm.Sum(SkillEffectKind.ForcedPush), 1e-4f);
 
             var sweep = brawler[3];
             Assert.AreEqual(SkillShape.Area, sweep.Shape);
             Assert.AreEqual(SkillTuning.LowSweepRadius, sweep.Range, 1e-4f);
-            Assert.AreEqual(90f, sweep.Sum(SkillEffectKind.Damage), 1e-4f);
+            Assert.AreEqual(135f, sweep.Sum(SkillEffectKind.Damage), 1e-4f);
             Assert.AreEqual(SkillTuning.LowSweepSlowSeconds, sweep.Sum(SkillEffectKind.Slow), 1e-4f);
 
             var fist = brawler[4];
             Assert.AreEqual(SkillShape.Line, fist.Shape);
             Assert.AreEqual(SkillTuning.FistPathRange, fist.Range, 1e-4f);
             Assert.AreEqual(SkillTuning.FistPathHalfWidth, fist.Radius, 1e-4f);
-            Assert.AreEqual(200f, fist.Sum(SkillEffectKind.Damage), 1e-4f);
+            Assert.AreEqual(280f, fist.Sum(SkillEffectKind.Damage), 1e-4f);
             Assert.AreEqual(SkillTuning.FistPathPower, fist.Sum(SkillEffectKind.Push), 1e-4f);
             Assert.AreEqual(0f, fist.Sum(SkillEffectKind.SelfDash), 1e-4f, "player does not dash on fist_path");
 
@@ -1665,18 +1665,18 @@ namespace AdventurersGuild.Core.Tests
             Assert.IsFalse(DuelRules.SkillEligible(dashStep, SkillTuning.FleetingStepMetres + 0.5f, buffs), "fleeting_step not eligible beyond dash");
 
             var palmStep = EnemyCatalog.FromRecipe(palm, DuelTuning.BrawlerSkillPower)[0];
-            Assert.AreEqual(25f, palmStep.KiCost, 1e-4f);
+            Assert.AreEqual(22f, palmStep.KiCost, 1e-4f);
             Assert.AreEqual(SkillTuning.PalmPushMetres, palmStep.ForcedPush, 1e-4f);
             Assert.IsTrue(DuelRules.SkillEligible(palmStep, EnemyCatalog.DuelBladeReach - 0.2f, buffs));
 
             var sweepStep = EnemyCatalog.FromRecipe(sweep, DuelTuning.BrawlerSkillPower)[0];
-            Assert.AreEqual(30f, sweepStep.KiCost, 1e-4f);
+            Assert.AreEqual(25f, sweepStep.KiCost, 1e-4f);
             Assert.AreEqual(SkillTuning.LowSweepSlowSeconds, sweepStep.Slow, 1e-4f);
             Assert.IsTrue(DuelRules.SkillEligible(sweepStep, 2.5f, buffs));
             Assert.IsFalse(DuelRules.SkillEligible(sweepStep, 3.5f, buffs));
 
             var fistStep = EnemyCatalog.FromRecipe(fist, DuelTuning.BrawlerSkillPower)[0];
-            Assert.AreEqual(60f, fistStep.KiCost, 1e-4f);
+            Assert.AreEqual(50f, fistStep.KiCost, 1e-4f);
             Assert.IsTrue(fistStep.Knockback);
             Assert.AreEqual(SkillTuning.FistPathPower, fistStep.Power, 1e-4f);
             Assert.IsTrue(DuelRules.SkillEligible(fistStep, 8f, buffs));
@@ -1748,8 +1748,8 @@ namespace AdventurersGuild.Core.Tests
 
             // With enough ki, Use pays ki and starts cooldown; Refund restores ki and clears cooldown.
             ki.Gain(20f, 11); // now 30 ki
-            Assert.AreEqual(SkillRefusal.None, bar.Use(2, vigor, 12, mana, ki: ki)); // rift_palm: 25 ki
-            Assert.AreEqual(5f, ki.Current, 1e-4f);
+            Assert.AreEqual(SkillRefusal.None, bar.Use(2, vigor, 12, mana, ki: ki)); // rift_palm: 22 ki
+            Assert.AreEqual(8f, ki.Current, 1e-4f);
             Assert.AreEqual(SkillCatalog.Brawler[2].Cooldown, bar.CooldownLeft(2, 12), 1e-4f);
             Assert.AreEqual(SkillRefusal.Cooldown, bar.Use(2, vigor, 12.5, mana, ki: ki));
 
@@ -1872,10 +1872,10 @@ namespace AdventurersGuild.Core.Tests
 
             CollectionAssert.AreEqual(new[] { "umbral_bolt", "dusk_mark", "vital_sip", "penumbra_pool", "blood_price" }, System.Array.ConvertAll(warlock, r => r.Id));
             CollectionAssert.AreEqual(SkillTuning.UnlockLevels, System.Array.ConvertAll(warlock, r => r.Level));
-            CollectionAssert.AreEqual(new[] { 10f, 15f, 25f, 30f, 40f }, System.Array.ConvertAll(warlock, r => r.Cost));
+            CollectionAssert.AreEqual(new[] { 10f, 15f, 22f, 28f, 35f }, System.Array.ConvertAll(warlock, r => r.Cost));
             CollectionAssert.AreEqual(new[] { 0f, 0f, 0f, 0f, SkillTuning.BloodPriceLifeShare }, System.Array.ConvertAll(warlock, r => r.LifeShare));
-            CollectionAssert.AreEqual(new[] { 0.4f, 0f, 0.8f, 0.6f, 0.8f }, System.Array.ConvertAll(warlock, r => r.Prep));
-            CollectionAssert.AreEqual(new[] { 2f, 18f, 20f, 30f, 60f }, System.Array.ConvertAll(warlock, r => r.Cooldown));
+            CollectionAssert.AreEqual(new[] { 0.3f, 0f, 0.6f, 0.5f, 0.65f }, System.Array.ConvertAll(warlock, r => r.Prep));
+            CollectionAssert.AreEqual(new[] { 2f, 14f, 16f, 24f, 45f }, System.Array.ConvertAll(warlock, r => r.Cooldown));
 
             foreach (var r in warlock)
             {
@@ -1896,18 +1896,18 @@ namespace AdventurersGuild.Core.Tests
             // Warlock damage percentages were halved because magic BasePower is now full SpellDamage.
             var bolt = warlock[0];
             Assert.AreEqual(SkillShape.Shot, bolt.Shape);
-            Assert.AreEqual(50f, bolt.Sum(SkillEffectKind.Damage), 1e-4f);
+            Assert.AreEqual(85f, bolt.Sum(SkillEffectKind.Damage), 1e-4f);
             Assert.IsTrue(bolt.Has(SkillEffectKind.Homing));
 
             var mark = warlock[1];
             Assert.AreEqual(SkillShape.Shot, mark.Shape);
-            Assert.AreEqual(20f, mark.Sum(SkillEffectKind.Damage), 1e-4f);
+            Assert.AreEqual(55f, mark.Sum(SkillEffectKind.Damage), 1e-4f);
             Assert.IsTrue(mark.Has(SkillEffectKind.Homing));
             Assert.IsTrue(System.Array.Exists(mark.Effects, e => e.Kind == SkillEffectKind.Inflict && e.Status == Status.Curse));
 
             var sip = warlock[2];
             Assert.AreEqual(SkillShape.Shot, sip.Shape);
-            Assert.AreEqual(70f, sip.Sum(SkillEffectKind.Damage), 1e-4f);
+            Assert.AreEqual(115f, sip.Sum(SkillEffectKind.Damage), 1e-4f);
             Assert.AreEqual(50f, sip.Sum(SkillEffectKind.Drain), 1e-4f);
             Assert.IsTrue(sip.Has(SkillEffectKind.Homing));
 
@@ -1916,14 +1916,14 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(20f, pool.Range, 1e-4f);
             Assert.AreEqual(4f, pool.Radius, 1e-4f);
             Assert.AreEqual(6f, pool.Hits * pool.Interval, 1e-4f, "persists for 6 s");
-            Assert.That(pool.Hits * pool.Sum(SkillEffectKind.Damage), Is.InRange(37.5f, 42.5f), "total about 40 % over 6 s (halved from ~80 %)");
+            Assert.That(pool.Hits * pool.Sum(SkillEffectKind.Damage), Is.InRange(115f, 125f), "total 120 % over 6 s");
             Assert.IsTrue(pool.Has(SkillEffectKind.Slow));
             Assert.IsTrue(System.Array.Exists(pool.Effects, e => e.Kind == SkillEffectKind.Inflict && e.Status == Status.Poison));
 
             var price = warlock[4];
             Assert.AreEqual(SkillShape.Shot, price.Shape);
-            Assert.AreEqual(140f, price.Sum(SkillEffectKind.Damage), 1e-4f);
-            Assert.AreEqual(0.20f, price.LifeShare, 1e-4f);
+            Assert.AreEqual(260f, price.Sum(SkillEffectKind.Damage), 1e-4f);
+            Assert.AreEqual(0.15f, price.LifeShare, 1e-4f);
             Assert.IsTrue(price.Has(SkillEffectKind.Homing));
             Assert.IsTrue(System.Array.Exists(price.Effects, e => e.Kind == SkillEffectKind.Inflict && e.Status == Status.Curse));
 
@@ -1937,8 +1937,8 @@ namespace AdventurersGuild.Core.Tests
 
             var buffs = new BuffSet();
             var priceStep = EnemyCatalog.FromRecipe(price, DuelTuning.WarlockSkillPower)[0];
-            Assert.AreEqual(40f, priceStep.Mana, 1e-4f);
-            Assert.AreEqual(0.20f, priceStep.LifeShare, 1e-4f);
+            Assert.AreEqual(35f, priceStep.Mana, 1e-4f);
+            Assert.AreEqual(0.15f, priceStep.LifeShare, 1e-4f);
             Assert.AreEqual(Status.Curse, priceStep.Inflicts);
             Assert.IsTrue(DuelRules.SkillEligible(priceStep, 10f, buffs, lifeShare: 0.61f), "eligible above 60 % life");
             Assert.IsFalse(DuelRules.SkillEligible(priceStep, 10f, buffs, lifeShare: 0.60f), "not eligible at 60 % life");
@@ -2042,11 +2042,11 @@ namespace AdventurersGuild.Core.Tests
             var mana = new Vigor(100f);
             const float maxHp = 100f;
 
-            // blood_price (slot 4): 40 mana + 20 % of max health (= 20 hp).
+            // blood_price (slot 4): 35 mana + 15 % of max health (= 15 hp).
             // Refused when health is equal to or below cost (never kills); leaves mana, health and cooldown untouched.
-            float equalHp = 20f;
+            float equalHp = 15f;
             Assert.AreEqual(SkillRefusal.Health, bar.Use(4, vigor, 10, ref equalHp, maxHp, mana, level: 15));
-            Assert.AreEqual(20f, equalHp, 1e-4f);
+            Assert.AreEqual(15f, equalHp, 1e-4f);
             Assert.AreEqual(100f, mana.Current, 1e-4f);
             Assert.AreEqual(0f, bar.CooldownLeft(4, 10), 1e-4f);
 
@@ -2056,12 +2056,12 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(100f, mana.Current, 1e-4f);
             Assert.AreEqual(0f, bar.CooldownLeft(4, 10), 1e-4f);
 
-            // Paid when health is strictly above cost (even 21 -> 1).
+            // Paid when health is strictly above cost (even 16 -> 1).
             float hp = 80f;
             Assert.AreEqual(SkillRefusal.None, bar.Use(4, vigor, 10, ref hp, maxHp, mana, level: 15));
-            Assert.AreEqual(60f, hp, 1e-4f, "20 % of max health deducted");
-            Assert.AreEqual(60f, mana.Current, 1e-4f, "40 mana deducted");
-            Assert.AreEqual(60f, bar.CooldownLeft(4, 10), 1e-4f);
+            Assert.AreEqual(65f, hp, 1e-4f, "15 % of max health deducted");
+            Assert.AreEqual(65f, mana.Current, 1e-4f, "35 mana deducted");
+            Assert.AreEqual(45f, bar.CooldownLeft(4, 10), 1e-4f);
 
             // Refunded on interruption: both mana and life return, and cooldown clears.
             bar.Refund(4, vigor, ref hp, maxHp, mana);
@@ -2118,9 +2118,9 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void HalvedCasterRecipesKeepExactAbsoluteDamageAndHealingWithAMagicLoadout()
         {
-            var sorcererOld = new[] { ("magic_darts", 45f), ("mage_barrier", 0f), ("focus_spark", 120f), ("arcane_orb", 150f), ("mana_beam", 240f) };
-            var warlockOld = new[] { ("umbral_bolt", 100f), ("dusk_mark", 40f), ("vital_sip", 140f), ("penumbra_pool", 13.5f), ("blood_price", 280f) };
-            var healerOld = new[] { ("soothing_touch", 0f, 160f), ("dawn_spark", 130f, 0f), ("protective_barrier", 0f, 0f), ("relief_circle", 0f, 150f), ("swift_succour", 0f, 280f) };
+            var sorcererOld = new[] { ("magic_darts", 64f), ("mage_barrier", 0f), ("focus_spark", 220f), ("arcane_orb", 290f), ("mana_beam", 480f) };
+            var warlockOld = new[] { ("umbral_bolt", 170f), ("dusk_mark", 110f), ("vital_sip", 230f), ("penumbra_pool", 40f), ("blood_price", 520f) };
+            var healerOld = new[] { ("soothing_touch", 0f, 170f), ("dawn_spark", 190f, 0f), ("protective_barrier", 0f, 0f), ("relief_circle", 0f, 180f), ("swift_succour", 0f, 320f) };
 
             foreach (var f in new[] { WeaponFamily.Wand, WeaponFamily.Grimoire })
             {
@@ -2327,7 +2327,7 @@ namespace AdventurersGuild.Core.Tests
             AssertBlow(Plain(WeaponFamily.Sword), r);
             Assert.AreEqual(8f, r.Sum(SkillEffectKind.SelfDash), 1e-4f);
             Assert.AreEqual(CombatRules.Push(10, 0, SkillTuning.ShieldSlamPower), CombatRules.Push(10, 0, r.Sum(SkillEffectKind.Push)), 1e-4f);
-            Assert.AreEqual(0.6f, r.Sum(SkillEffectKind.Stun), 1e-4f);
+            Assert.AreEqual(0.75f, r.Sum(SkillEffectKind.Stun), 1e-4f);
         }
 
         [Test]
@@ -2338,7 +2338,7 @@ namespace AdventurersGuild.Core.Tests
             AssertBlow(Plain(WeaponFamily.Sword), r);
             Assert.IsTrue(SkillRules.Reaches(r, 1.5f, 2.9f, 180), "all around");
             Assert.IsFalse(SkillRules.Reaches(r, 1.5f, 3.1f, 0));
-            Assert.AreEqual(0.6f, r.Sum(SkillEffectKind.Stun), 1e-4f);
+            Assert.AreEqual(0.75f, r.Sum(SkillEffectKind.Stun), 1e-4f);
             Assert.AreEqual(SkillTuning.StompPower, r.Sum(SkillEffectKind.Push), 1e-4f);
         }
 
@@ -2361,7 +2361,7 @@ namespace AdventurersGuild.Core.Tests
             AssertBlow(Plain(WeaponFamily.Dagger), r);
             Assert.AreEqual(2, SkillRules.CastHits(r));
             float damage = r.Sum(SkillEffectKind.Damage), bonus = r.Sum(SkillEffectKind.BackBonus);
-            Assert.AreEqual(2f, SkillRules.BackFactor(damage, bonus, true), 1e-4f);
+            Assert.AreEqual((105f + 75f) / 105f, SkillRules.BackFactor(damage, bonus, true), 1e-4f);
             Assert.AreEqual(1f, SkillRules.BackFactor(damage, bonus, false), 1e-4f);
         }
 
@@ -2537,7 +2537,7 @@ namespace AdventurersGuild.Core.Tests
             var r = Pick(SkillCatalog.Healer, "soothing_touch");
             PaysAndCools(SkillCatalog.Healer, r.Id);
             var staff = Plain(WeaponFamily.Staff);
-            Assert.AreEqual(SkillRules.BasePower(staff) * 0.8f, SkillRules.HitHeal(SkillRules.BasePower(staff), r), 1e-3f);
+            Assert.AreEqual(SkillRules.BasePower(staff) * 0.85f, SkillRules.HitHeal(SkillRules.BasePower(staff), r), 1e-3f);
             Assert.AreEqual(100f, SkillRules.Heal(95f, 100f, 40f), 1e-4f);
             Assert.AreEqual(Element.Light, r.Element);
         }
@@ -2567,7 +2567,7 @@ namespace AdventurersGuild.Core.Tests
         {
             var r = Pick(SkillCatalog.Healer, "relief_circle");
             PaysAndCools(SkillCatalog.Healer, r.Id);
-            Assert.AreEqual(75f, r.Sum(SkillEffectKind.Heal), 1e-4f);
+            Assert.AreEqual(90f, r.Sum(SkillEffectKind.Heal), 1e-4f);
             Assert.IsTrue(SkillRules.Cleanses(r));
             Assert.IsTrue(SkillRules.Reaches(r, 1.5f, 4.9f, 90));
             Assert.IsFalse(SkillRules.Reaches(r, 1.5f, 5.1f, 0));
@@ -2581,8 +2581,8 @@ namespace AdventurersGuild.Core.Tests
             var r = Pick(SkillCatalog.Healer, "swift_succour");
             PaysAndCools(SkillCatalog.Healer, r.Id);
             Assert.AreEqual(0f, r.Prep, 1e-4f);
-            Assert.AreEqual(140f, r.Sum(SkillEffectKind.Heal), 1e-4f);
-            Assert.AreEqual(1.4f * 10f, SkillRules.HitHeal(10, r), 1e-4f);
+            Assert.AreEqual(160f, r.Sum(SkillEffectKind.Heal), 1e-4f);
+            Assert.AreEqual(1.6f * 10f, SkillRules.HitHeal(10, r), 1e-4f);
             Assert.IsTrue(SkillRules.Cleanses(r));
         }
 
@@ -2690,7 +2690,7 @@ namespace AdventurersGuild.Core.Tests
             AssertBlow(Plain(WeaponFamily.Staff), r);
             Assert.IsTrue(SkillRules.IsZone(r));
             Assert.AreEqual(6f, SkillRules.ZoneDuration(r), 1e-4f);
-            Assert.AreEqual(40.5f, r.Hits * r.Sum(SkillEffectKind.Damage), 1e-3f);
+            Assert.AreEqual(120f, r.Hits * r.Sum(SkillEffectKind.Damage), 1e-3f);
             var pulse = new SkillPulse(r);
             int landed = pulse.Advance(0) + pulse.Advance(5f);
             Assert.AreEqual(6, landed);
@@ -2705,9 +2705,9 @@ namespace AdventurersGuild.Core.Tests
             var r = Pick(SkillCatalog.Warlock, "blood_price");
             PaysAndCools(SkillCatalog.Warlock, r.Id);
             Assert.IsTrue(AssertBlow(Plain(WeaponFamily.Staff), r).Heavy);
-            Assert.AreEqual(20f, SkillRules.LifeCost(r, 100f), 1e-4f);
-            Assert.IsFalse(SkillRules.CanPayLife(r, 20f, 100f));
-            Assert.IsTrue(SkillRules.CanPayLife(r, 21f, 100f));
+            Assert.AreEqual(15f, SkillRules.LifeCost(r, 100f), 1e-4f);
+            Assert.IsFalse(SkillRules.CanPayLife(r, 15f, 100f));
+            Assert.IsTrue(SkillRules.CanPayLife(r, 16f, 100f));
             Assert.IsTrue(System.Array.Exists(r.Effects, e => e.Kind == SkillEffectKind.Inflict && e.Status == Status.Curse));
         }
     }

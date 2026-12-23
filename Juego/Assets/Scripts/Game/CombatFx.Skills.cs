@@ -39,7 +39,7 @@ public sealed partial class CombatFx
     const float PlayerShellHeight = 2.1f, EnemyShellHeightFactor = 1.25f, EnemyShellWidthFactor = 2.6f;
     const int SpeedLineCount = 8;
     const float SpeedLineSeconds = 0.3f;
-    const float ArrowTrailSeconds = 0.12f, ArrowTrailWidth = 0.022f, DaggerTrailWidth = 0.05f;
+    const float ArrowTrailSeconds = 0.16f, ArrowTrailWidth = 0.032f, DaggerTrailWidth = 0.065f;
     const float CrackleJitter = 0.09f, CrackleLength = 0.9f; // a lightning bolt's zigzag: metres off its line, metres long
     const int CracklePoints = 6;
     const float AuraRadius = 0.5f, AuraPruneSeconds = 5f;
@@ -104,6 +104,7 @@ public sealed partial class CombatFx
         const int Segments = 24;
         var v = new Vector3[(Segments + 1) * 4];
         var n = new Vector3[v.Length];
+        var uv = new Vector2[v.Length];
         var t = new int[Segments * 12];
         for (int i = 0; i <= Segments; i++)
         {
@@ -114,6 +115,8 @@ public sealed partial class CombatFx
             v[k + 1] = v[k + 3] = dir * (1 - ArcThickness * Mathf.Sin(u * Mathf.PI));
             n[k] = n[k + 1] = Vector3.up;
             n[k + 2] = n[k + 3] = Vector3.down;
+            uv[k] = uv[k + 2] = new Vector2(u, 1f);
+            uv[k + 1] = uv[k + 3] = new Vector2(u, 0f);
         }
         for (int i = 0; i < Segments; i++)
         {
@@ -123,7 +126,7 @@ public sealed partial class CombatFx
             t[q + 6] = k + 2; t[q + 7] = k + 3; t[q + 8] = k + 6;
             t[q + 9] = k + 3; t[q + 10] = k + 7; t[q + 11] = k + 6;
         }
-        m = new Mesh { name = "Arco " + halfAngle, vertices = v, normals = n, triangles = t };
+        m = new Mesh { name = "Arco " + halfAngle, vertices = v, normals = n, uv = uv, triangles = t };
         m.RecalculateBounds();
         return arcs[halfAngle] = m;
     }
@@ -131,12 +134,13 @@ public sealed partial class CombatFx
     // A translucent piece that grows from one size to another, drifts, spins round its own y and fades out; gone after life
     // seconds. follow: it keeps its place relative to that transform. delay: seconds hidden before it starts.
     Transform Wisp(Mesh mesh, Color tint, float alpha, float glow, Vector3 at, Quaternion rotation, Vector3 from, Vector3 to, float life,
-        Vector3 velocity = default, float spin = 0, Transform follow = null, float delay = 0)
+        Vector3 velocity = default, float spin = 0, Transform follow = null, float delay = 0, bool useSlashTex = false)
     {
         Init();
         var c = new Color(tint.r, tint.g, tint.b, alpha);
         var g = glow > 0 ? new Color(tint.r * glow, tint.g * glow, tint.b * glow, 1) : Color.black;
-        var go = Piece(transform, "Efecto", mesh, BothFaces(Transparent(c, g)));
+        var mat = useSlashTex ? FxMaterial(c, glow, true, FxTexSlash) : BothFaces(Transparent(c, g));
+        var go = Piece(transform, "Efecto", mesh, mat);
         go.transform.SetPositionAndRotation(at, rotation);
         go.transform.localScale = from;
         if (delay > 0) go.SetActive(false);
@@ -205,7 +209,7 @@ public sealed partial class CombatFx
     ParticleSystem Tinted(Color c, bool rising = false)
     {
         if (tinted.TryGetValue((c, rising), out var ps) && ps) return ps;
-        return tinted[(c, rising)] = Burst(rising ? "Motas" : "Chispas de color", transform, c, 3f, rising ? -0.12f : 0.3f);
+        return tinted[(c, rising)] = Burst(rising ? "Motas" : "Chispas de color", transform, c, 3f, rising ? -0.12f : 0.3f, !rising);
     }
 
     ParticleSystem Debris => debris ? debris : (debris = Burst("Escombros", transform, EarthTint, 0f, 1.2f));
@@ -222,9 +226,14 @@ public sealed partial class CombatFx
 
     // A crescent in front of centre, opening along forward. roll: 0 lies flat, 90 stands upright (an overhead cut).
     void Slash(Vector3 centre, Vector3 forward, float radius, int halfAngle, float roll, Color tint, float life = SlashSeconds, float spin = 0, float delay = 0,
-        float alpha = SlashAlpha, float glow = SlashGlow) =>
+        float alpha = SlashAlpha, float glow = SlashGlow)
+    {
+        float sweep = spin != 0f ? spin : (roll >= 0f ? -90f : 90f);
         Wisp(Arc(halfAngle), tint, alpha, glow, centre, Quaternion.LookRotation(forward) * Quaternion.Euler(0, 0, roll),
-            Vector3.one * radius * 0.55f, Vector3.one * radius, life, spin: spin, delay: delay);
+            Vector3.one * radius * 0.65f, Vector3.one * radius * 1.05f, life, spin: sweep, delay: delay, useSlashTex: true);
+        if (glow >= SlashGlow && delay <= 0f)
+            Emit(Tinted(tint), centre + forward * (radius * 0.75f), forward, 8, 4.2f, 0.055f, life * 1.1f, 0.75f);
+    }
 
     // A ring lying on the floor, from one radius to another.
     void GroundRing(Vector3 at, float from, float to, Color tint, float life, float delay = 0) =>
@@ -278,8 +287,10 @@ public sealed partial class CombatFx
         halo.widthMultiplier = core.widthMultiplier = 0.01f;
         beams.Add(new BeamState { Root = root, Core = core, Halo = halo, Width = Mathf.Max(0.2f, halfWidth * 2) });
         Puff(from, 0.2f, 0.9f, tint, 0.6f, 4f, BeamSeconds * 0.5f);
+        Shock(from, dir, 0.1f, Mathf.Max(0.45f, halfWidth * 1.4f), tint, BeamSeconds * 0.45f);
         Puff(to, 0.3f, 1.6f, tint, 0.6f, 4f, BeamSeconds);
-        Emit(Tinted(tint), to, -dir, 18, 5f, 0.05f, 0.5f, 1.2f);
+        Shock(to, -dir, 0.15f, Mathf.Max(0.75f, halfWidth * 2.2f), tint, BeamSeconds * 0.65f);
+        Emit(Tinted(tint), to, -dir, 22, 5.5f, 0.06f, 0.5f, 1.2f);
     }
 
     void TickBeams(float dt)
@@ -310,7 +321,7 @@ public sealed partial class CombatFx
         l.useWorldSpace = world;
         l.positionCount = points;
         l.numCapVertices = 3;
-        l.sharedMaterial = Transparent(new Color(tint.r, tint.g, tint.b, alpha), new Color(tint.r * glow, tint.g * glow, tint.b * glow, 1));
+        l.sharedMaterial = FxMaterial(new Color(tint.r, tint.g, tint.b, alpha), glow, glow > 0.5f, FxTexSoftGlow);
         l.shadowCastingMode = ShadowCastingMode.Off;
         l.receiveShadows = false;
         return l;
@@ -390,7 +401,8 @@ public sealed partial class CombatFx
             {
                 var at = chest + forward * Mathf.Min(reach, 1.4f) + right * ((hit % 3 - 1) * 0.22f) + Vector3.up * (hit % 2 * 0.15f);
                 Puff(at, 0.08f, 0.5f, KiTint, 0.7f, 4f, 0.14f);
-                Emit(Tinted(KiTint), at, forward, 6, 4f, 0.03f, 0.2f, 0.9f);
+                Shock(at, forward, 0.08f, 0.45f, KiTint, 0.15f);
+                Emit(Tinted(KiTint), at, forward, 9, 4.8f, 0.045f, 0.22f, 0.9f);
                 break;
             }
             case "rift_palm":
@@ -399,6 +411,7 @@ public sealed partial class CombatFx
                 break;
             case "low_sweep":
                 Slash(feet + Vector3.up * 0.25f, forward, reach, 170, 0, KiTint, WhirlSeconds, WhirlSpin);
+                Emit(Tinted(KiTint), feet + Vector3.up * 0.25f, Vector3.up * 0.2f, 14, 4.5f, 0.05f, 0.35f, 1.4f);
                 break;
             case "fist_path": // CombatFx.FistRay draws it
                 break;
@@ -408,13 +421,16 @@ public sealed partial class CombatFx
             case "war_cry":
                 Wisp(RingMesh, RageTint, 0.9f, 3f, chest, Quaternion.Euler(90, 0, 0), Vector3.one * 0.3f, Vector3.one * ShoutRadius, ShoutSeconds);
                 Wisp(RingMesh, RageTint, 0.9f, 3f, chest, Quaternion.Euler(90, 0, 0), Vector3.one * 0.3f, Vector3.one * ShoutRadius * 0.7f, ShoutSeconds, delay: 0.12f);
+                Emit(Tinted(RageTint), chest, Vector3.up * 0.15f, 18, 6.5f, 0.055f, 0.38f, 1.5f);
                 break;
             case "challenge":
                 Wisp(RingMesh, HeavyWarn, 0.9f, 3f, chest, Quaternion.Euler(90, 0, 0), Vector3.one * 0.3f, Vector3.one * reach, ShoutSeconds);
+                Emit(Tinted(HeavyWarn), chest, Vector3.up * 0.2f, 14, 5.5f, 0.05f, 0.35f, 1.4f);
                 break;
             case "iron_stance":
                 GroundRing(feet, 1.6f, 0.5f, SteelTint, 0.45f);
                 Puff(feet + Vector3.up * 0.9f, 2.2f, 1.6f, SteelTint, 0.25f, 1f, 0.4f);
+                Emit(Tinted(SteelTint, true), feet + Vector3.up * 0.4f, Vector3.up, 12, 1.8f, 0.05f, 0.7f, 0.9f);
                 Emit(dust, feet + Vector3.up * 0.05f, Vector3.up, 6, 1.5f, 0.1f, 0.6f, 1f);
                 break;
             case "shield_riposte":
@@ -426,13 +442,17 @@ public sealed partial class CombatFx
             }
             case "mage_barrier": // the shell itself is drawn while the barrier stands (SyncShell)
                 GroundRing(feet, 0.3f, ShellWidth, PureTint, 0.45f);
+                Emit(Tinted(PureTint, true), feet + Vector3.up * 0.5f, Vector3.up, 14, 1.6f, 0.05f, 0.8f, 0.8f);
                 break;
             case "mana_beam":
                 Beam(chest + forward * 0.4f, forward, reach, PureTint, r.Radius);
                 break;
             case "arcane_orb":
-                Puff(spot + Vector3.up * 0.4f, 0.4f, r.Radius * 2, PureTint, 0.5f, 3f, 0.45f);
+                Puff(spot + Vector3.up * 0.4f, 0.3f, r.Radius * 2.1f, PureTint, 0.55f, 3.5f, 0.45f);
+                Puff(spot + Vector3.up * 0.4f, 0.15f, r.Radius * 1.1f, Color.white, 0.75f, 4.5f, 0.22f);
                 GroundRing(spot, 0.3f, r.Radius, PureTint, 0.4f);
+                GroundRing(spot, 0.2f, r.Radius * 1.25f, Color.white, 0.35f, 0.08f);
+                Emit(Tinted(PureTint), spot + Vector3.up * 0.35f, Vector3.up * 0.3f, 24, r.Radius * 3f, 0.065f, 0.45f, 1.5f);
                 break;
             case "relief_circle":
                 GroundRing(spot, r.Radius * 0.2f, r.Radius, HealTint, 0.6f);
@@ -445,15 +465,17 @@ public sealed partial class CombatFx
                 break;
             case "protective_barrier":
                 GroundRing(spot, 0.3f, ShellWidth, LightTint, 0.45f);
+                Emit(Tinted(LightTint, true), spot + Vector3.up * 0.5f, Vector3.up, 14, 1.6f, 0.05f, 0.8f, 0.8f);
                 break;
             case "feather_downpour":
                 for (int i = 0; i < DownpourStreaks; i++)
                 {
                     var off = Random.insideUnitCircle * r.Radius;
-                    Wisp(cube, Color.white, 0.85f, 2f, spot + new Vector3(off.x, DownpourHeight, off.y), Quaternion.Euler(90, 0, 0),
-                        new Vector3(0.03f, 0.03f, 1.2f), new Vector3(0.01f, 0.01f, 1.2f), DownpourHeight / DownpourSpeed, Vector3.down * DownpourSpeed, delay: i * 0.01f);
+                    Wisp(cube, WindTint, 0.9f, 3f, spot + new Vector3(off.x, DownpourHeight, off.y), Quaternion.Euler(90, 0, 0),
+                        new Vector3(0.032f, 0.032f, 1.35f), new Vector3(0.01f, 0.01f, 1.35f), DownpourHeight / DownpourSpeed, Vector3.down * DownpourSpeed, delay: i * 0.012f);
                 }
-                GroundRing(spot, r.Radius * 0.5f, r.Radius, SteelTint, 0.3f, DownpourHeight / DownpourSpeed);
+                GroundRing(spot, r.Radius * 0.4f, r.Radius, WindTint, 0.35f, DownpourHeight / DownpourSpeed);
+                Emit(sparks, spot + Vector3.up * 0.15f, Vector3.up, 16, 4.5f, 0.05f, 0.35f, 1.2f);
                 break;
             case "penumbra_pool":
                 for (int i = 0; i < 6; i++)
@@ -469,18 +491,156 @@ public sealed partial class CombatFx
                     case SkillShape.Shot: return; // the projectile is the effect (DressShot)
                     case SkillShape.Melee: Slash(chest, forward, Mathf.Max(reach, 1.2f), 60, 25 * side, tint); break;
                     case SkillShape.Cone:
-                        Wisp(Arc(Mathf.Clamp(Mathf.RoundToInt(r.Angle * 0.5f), 10, 175)), tint, 0.75f, 3f, feet + Vector3.up * 0.9f,
-                            Quaternion.LookRotation(forward), Vector3.one * 0.5f, Vector3.one * reach, 0.35f);
+                        Wisp(Arc(Mathf.Clamp(Mathf.RoundToInt(r.Angle * 0.5f), 10, 175)), tint, 0.8f, 3f, feet + Vector3.up * 0.9f,
+                            Quaternion.LookRotation(forward), Vector3.one * 0.5f, Vector3.one * reach, 0.35f, useSlashTex: true);
+                        Emit(Tinted(tint), chest + forward * 0.6f, forward, 16, 6f, 0.055f, 0.35f, 0.65f);
                         break;
-                    case SkillShape.Area: GroundRing(feet, 0.3f, reach, tint, 0.4f); break;
-                    case SkillShape.Ground: GroundRing(spot, 0.3f, Mathf.Max(0.5f, r.Radius), tint, 0.4f); break;
+                    case SkillShape.Area:
+                        GroundRing(feet, 0.3f, reach, tint, 0.42f);
+                        Emit(Tinted(tint), feet + Vector3.up * 0.3f, Vector3.up * 0.25f, 20, reach * 2.4f, 0.06f, 0.4f, 1.5f);
+                        break;
+                    case SkillShape.Ground:
+                        GroundRing(spot, 0.3f, Mathf.Max(0.5f, r.Radius), tint, 0.42f);
+                        Emit(Tinted(tint), spot + Vector3.up * 0.25f, Vector3.up * 0.3f, 18, Mathf.Max(2f, r.Radius * 2.4f), 0.06f, 0.42f, 1.4f);
+                        break;
                     case SkillShape.Line: Beam(chest + forward * 0.4f, forward, reach, tint, r.Radius); break;
-                    case SkillShape.Ally: GroundRing(spot, 0.9f, 0.3f, tint, 0.45f); break;
-                    default: GroundRing(feet, 1.2f, 0.4f, tint, 0.4f); break;
+                    case SkillShape.Ally:
+                        GroundRing(spot, 0.9f, 0.3f, tint, 0.45f);
+                        Emit(Tinted(tint, true), spot + Vector3.up * 0.4f, Vector3.up, 12, 1.5f, 0.05f, 0.8f, 0.8f);
+                        break;
+                    default:
+                        GroundRing(feet, 1.2f, 0.4f, tint, 0.4f);
+                        Emit(Tinted(tint, true), feet + Vector3.up * 0.4f, Vector3.up, 12, 1.6f, 0.05f, 0.75f, 0.8f);
+                        break;
                 }
                 break;
         }
         SkillEffects++;
+        PlaySkillSound(r, hit, r.Shape is SkillShape.Ground or SkillShape.Ally ? spot : chest);
+    }
+
+    static void PlayFxSound(string key, Vector3 at, float volume = 0.85f, float pitch = 1f) =>
+        GameAudio.PlayAt(key, at, volume, pitch);
+
+    static void PlaySkillSound(SkillRecipe r, int hit, Vector3 at)
+    {
+        if (r == null) return;
+        switch (r.Id)
+        {
+            case "wide_slash":
+                PlayFxSound(Snd.SwingHeavy, at, 0.9f, 0.92f);
+                PlayFxSound(Snd.SwingBlade, at, 0.7f, 1.1f);
+                return;
+            case "steel_whirl":
+                PlayFxSound(Snd.SwingBlade, at, 0.85f, 1.02f + hit * 0.08f);
+                PlayFxSound(Snd.SwingHeavy, at, 0.65f, 0.9f);
+                return;
+            case "breaker":
+                PlayFxSound(Snd.SwingHeavy, at, 0.95f, 0.8f);
+                PlayFxSound(Snd.HitArmour, at, 0.9f, 0.72f);
+                PlayFxSound(Snd.Mining, at, 0.7f, 0.75f);
+                return;
+            case "shoulder_charge":
+                PlayFxSound(Snd.SwingHeavy, at, 0.8f, 0.78f);
+                PlayFxSound(Snd.HitFlesh, at, 0.85f, 0.82f);
+                return;
+            case "shield_slam":
+                PlayFxSound(Snd.Block, at, 0.95f, 0.82f);
+                PlayFxSound(Snd.Parry, at, 0.65f, 0.78f);
+                return;
+            case "iron_stomp":
+                PlayFxSound(Snd.HitArmour, at, 0.95f, 0.68f);
+                PlayFxSound(Snd.Mining, at, 0.85f, 0.7f);
+                return;
+            case "double_stab":
+                PlayFxSound(Snd.SwingDagger, at, 0.9f, 1.05f + hit * 0.14f);
+                return;
+            case "ambush":
+                PlayFxSound(Snd.CastDark, at, 0.75f, 1.15f);
+                PlayFxSound(Snd.SwingBlade, at, 0.9f, 1.2f);
+                return;
+            case "advantage_leap":
+                PlayFxSound(Snd.SwingSword, at, 0.85f, 1.1f);
+                return;
+            case "smoke_veil":
+                PlayFxSound(Snd.CastDark, at, 0.85f, 0.85f);
+                PlayFxSound(Snd.Swing, at, 0.6f, 0.7f);
+                return;
+            case "knuckle_burst":
+                PlayFxSound(Snd.SwingDagger, at, 0.75f, 1.1f + hit * 0.1f);
+                PlayFxSound(Snd.HitFlesh, at, 0.75f, 1.05f + hit * 0.08f);
+                return;
+            case "rift_palm":
+                PlayFxSound(Snd.ImpactMana, at, 0.85f, 1.1f);
+                PlayFxSound(Snd.SwingHeavy, at, 0.8f, 0.85f);
+                return;
+            case "low_sweep":
+                PlayFxSound(Snd.SwingHeavy, at, 0.9f, 1.05f);
+                PlayFxSound(Snd.Buff, at, 0.55f, 1.15f);
+                return;
+            case "fleeting_step":
+                PlayFxSound(Snd.CastLight, at, 0.55f, 1.35f);
+                PlayFxSound(Snd.Swing, at, 0.8f, 1.3f);
+                return;
+            case "war_cry":
+                PlayFxSound(Snd.Shout, at, 1f, 0.92f);
+                PlayFxSound(Snd.Buff, at, 0.6f, 0.88f);
+                return;
+            case "challenge":
+                PlayFxSound(Snd.Shout, at, 0.95f, 1.02f);
+                PlayFxSound(Snd.Block, at, 0.55f, 1.05f);
+                return;
+            case "iron_stance":
+                PlayFxSound(Snd.HitArmour, at, 0.9f, 0.85f);
+                PlayFxSound(Snd.Buff, at, 0.75f, 0.82f);
+                return;
+            case "shield_riposte":
+                PlayFxSound(Snd.Parry, at, 0.95f, 1.1f);
+                PlayFxSound(Snd.SwingSword, at, 0.75f, 1.15f);
+                return;
+            case "mage_barrier":
+                PlayFxSound(Snd.Buff, at, 0.85f, 1.12f);
+                PlayFxSound(Snd.CastMana, at, 0.75f, 1.2f);
+                return;
+            case "protective_barrier":
+                PlayFxSound(Snd.Buff, at, 0.85f, 1.05f);
+                PlayFxSound(Snd.CastLight, at, 0.8f, 1.12f);
+                return;
+            case "mana_beam":
+                PlayFxSound(Snd.CastMana, at, 0.95f, 0.88f);
+                PlayFxSound(Snd.ImpactLightning, at, 0.75f, 0.95f);
+                return;
+            case "arcane_orb":
+                PlayFxSound(Snd.ImpactMana, at, 0.95f, 0.82f);
+                PlayFxSound(Snd.CastMana, at, 0.7f, 1.15f);
+                return;
+            case "relief_circle":
+                PlayFxSound(Snd.Heal, at, 0.95f, 1f);
+                PlayFxSound(Snd.CastLight, at, 0.6f, 1.1f);
+                return;
+            case "feather_downpour":
+                PlayFxSound(Snd.BowRelease, at, 0.85f, 1.1f);
+                PlayFxSound(Snd.ArrowHit, at, 0.75f, 0.95f);
+                return;
+            case "penumbra_pool":
+                PlayFxSound(Snd.CastDark, at, 0.85f, 0.78f);
+                PlayFxSound(Snd.ImpactDark, at, 0.7f, 0.85f);
+                return;
+            default:
+                if (SkillRules.Heals(r)) { PlayFxSound(Snd.Heal, at, 0.9f, 1f); return; }
+                if (r.Element != Element.None)
+                {
+                    PlayFxSound(Snd.CastOf(r.Element), at, 0.8f, 1f);
+                    if (r.Shape is SkillShape.Cone or SkillShape.Area or SkillShape.Ground or SkillShape.Line)
+                        PlayFxSound(Snd.ImpactOf(r.Element), at, 0.75f, 0.95f);
+                    return;
+                }
+                if (r.Shape == SkillShape.Melee) PlayFxSound(Snd.SwingHeavy, at, 0.85f, 1f);
+                else if (r.Shape == SkillShape.Line) { PlayFxSound(Snd.CastMana, at, 0.85f, 0.92f); PlayFxSound(Snd.ImpactMana, at, 0.75f, 0.95f); }
+                else if (r.Shape is SkillShape.Self or SkillShape.Ally) PlayFxSound(Snd.Buff, at, 0.85f, 1f);
+                else PlayFxSound(Snd.ImpactMana, at, 0.85f, 1f);
+                return;
+        }
     }
 
     // A basic swing's trace by weapon family, shown as the blow lands (delay seconds from now): thrusting weapons leave a
@@ -542,6 +702,7 @@ public sealed partial class CombatFx
             Puff(feet + new Vector3(off.x, 0.3f + i * 0.3f, off.y), 0.25f, 0.9f, SootTint, 0.6f, 0, 0.45f, new Vector3(off.x, 0.5f, off.y));
         }
         Emit(Tinted(UmbralSpark), feet + Vector3.up * 0.9f, Vector3.up, 10, 2.5f, 0.03f, 0.4f, 1.5f);
+        PlayFxSound(Snd.CastDark, feet + Vector3.up, 0.72f, 1.25f);
         SkillEffects++;
     }
 
@@ -583,47 +744,57 @@ public sealed partial class CombatFx
             return null;
         }
         var c = e == Element.None && tint.HasValue ? tint.Value : SpellColor(e);
-        Puff(from, 0.08f, 0.45f, c, 0.7f, 4f, LaunchFlashSeconds);
-        Emit(Tinted(c), from, dir, 6, 4f, 0.03f, 0.25f, 0.6f);
+        Puff(from, 0.08f, 0.48f, c, 0.75f, 4f, LaunchFlashSeconds);
+        Shock(from, dir, 0.04f, 0.34f, c, LaunchFlashSeconds * 1.15f);
+        Emit(Tinted(c), from, dir, 9, 4.6f, 0.045f, 0.25f, 0.6f);
+        // Soft glowing additive halo on every caster bolt so basic attacks read as concentrated magic, not solid marbles.
+        ShotHalo(shot, c, e == Element.Fire || e == Element.Dark ? 0.36f : 0.26f);
         switch (e)
         {
             case Element.Fire:
-                Trail(shot, c, 0.26f, 0.22f, 3f);
-                ShotParticles(shot, "Llamas", c, 3f, cube, 5f, 0.35f, 0.13f, 0.07f, -0.25f, 0.3f);
-                ShotParticles(shot, "Brasas", EmberTint, 4f, cube, 1.5f, 0.7f, 0.035f, 0.1f, 0.5f, 1.2f);
-                ShotLight(shot, c, 5f, 2.2f);
+            {
+                Trail(shot, c, 0.28f, 0.24f, 3.2f);
+                var flames = ShotParticles(shot, "Llamas", c, 3.2f, cube, 6f, 0.35f, 0.22f, 0.07f, -0.25f, 0.35f);
+                flames.GetComponent<ParticleSystemRenderer>().sharedMaterial = FxMaterial(new Color(c.r, c.g, c.b, 0.92f), 2.5f, true, FxTexFlame);
+                ShotParticles(shot, "Brasas", EmberTint, 4f, cube, 2.5f, 0.7f, 0.055f, 0.1f, 0.4f, 1.2f);
+                ShotLight(shot, c, 5.5f, 2.4f);
                 return null;
+            }
             case Element.Ice:
-                Trail(shot, c, 0.07f, 0.3f, 2f);
-                ShotParticles(shot, "Escarcha", FrostTint, 1f, cube, 4f, 0.6f, 0.07f, 0.08f, 0.05f, 0.2f);
+                Trail(shot, FrostTint, 0.14f, 0.28f, 3f);
+                ShotParticles(shot, "Escarcha", FrostTint, 2.8f, cube, 4.5f, 0.55f, 0.085f, 0.08f, 0.05f, 0.35f);
+                ShotLight(shot, c, 4f, 1.6f);
                 return null;
             case Element.Lightning:
             {
-                Trail(shot, c, 0.05f, 0.1f, 4f);
-                ShotParticles(shot, "Chispas", c, 4f, cube, 4f, 0.12f, 0.03f, 0.12f, 0, 3f);
-                ShotLight(shot, c, 4f, 1.8f);
-                var bolt = Line(shot, "Rayo", c, 0.9f, 4f, CracklePoints, false);
-                bolt.widthMultiplier = 0.04f;
+                Trail(shot, c, 0.07f, 0.12f, 4.2f);
+                ShotParticles(shot, "Chispas", c, 4f, cube, 5f, 0.14f, 0.045f, 0.12f, 0, 3.2f);
+                ShotLight(shot, c, 4.5f, 2.0f);
+                var bolt = Line(shot, "Rayo", c, 0.95f, 4f, CracklePoints, false);
+                bolt.widthMultiplier = 0.045f;
                 Crackle(bolt);
                 return bolt;
             }
             case Element.Dark:
-                Trail(shot, c, 0.2f, 0.35f, 1.2f);
-                ShotParticles(shot, "Humo", SootTint, 0, sphere, 4f, 0.7f, 0.2f, 0.06f, -0.05f, 0.2f);
-                ShotParticles(shot, "Ascuas", UmbralSpark, 3f, cube, 1.5f, 0.4f, 0.03f, 0.12f, 0, 0.5f);
+                Trail(shot, UmbralSpark, 0.22f, 0.35f, 2.2f);
+                ShotParticles(shot, "Humo", SootTint, 0, sphere, 4.5f, 0.7f, 0.24f, 0.06f, -0.05f, 0.2f);
+                ShotParticles(shot, "Ascuas", UmbralSpark, 3.5f, cube, 2.5f, 0.45f, 0.055f, 0.12f, 0, 0.6f);
+                ShotLight(shot, UmbralSpark, 4f, 1.5f);
                 return null;
             case Element.Light:
-                Trail(shot, c, 0.08f, 0.3f, 4f);
-                ShotParticles(shot, "Destellos", c, 5f, cube, 3f, 0.4f, 0.03f, 0.1f, 0, 0.6f);
+                Trail(shot, c, 0.12f, 0.3f, 4.2f);
+                ShotParticles(shot, "Destellos", c, 5f, cube, 4f, 0.42f, 0.055f, 0.1f, 0, 0.7f);
                 ShotLight(shot, c, 6f, 2.5f);
                 return null;
             case Element.Nature:
-                Trail(shot, c, 0.08f, 0.25f, 2f);
-                ShotParticles(shot, "Esporas", c, 1.5f, cube, 3f, 0.6f, 0.04f, 0.1f, -0.03f, 0.3f);
+                Trail(shot, c, 0.12f, 0.28f, 2.6f);
+                ShotParticles(shot, "Esporas", c, 2.2f, cube, 4f, 0.6f, 0.065f, 0.1f, -0.03f, 0.35f);
+                ShotLight(shot, c, 4f, 1.6f);
                 return null;
             default:
-                Trail(shot, c, 0.06f, 0.28f, 3.5f);
-                ShotParticles(shot, "Motas", c, 4f, cube, 2.5f, 0.3f, 0.025f, 0.06f, 0, 0.4f);
+                Trail(shot, c, 0.11f, 0.3f, 3.8f);
+                ShotParticles(shot, "Motas", c, 4.2f, cube, 4f, 0.34f, 0.055f, 0.07f, 0, 0.55f);
+                ShotLight(shot, c, 4.2f, 1.7f);
                 return null;
         }
     }
@@ -639,35 +810,43 @@ public sealed partial class CombatFx
         }
     }
 
-    // Where a shot ends on something: an arrow a few sparks, a spell its element's burst.
+    // Where a shot ends on something: an arrow a crisp impact flash and sparks, a spell its element's burst and shockwave.
     public void ShotImpact(Vector3 at, Vector3 dir, bool arrow, Element e, Color? tint = null)
     {
         if (!this) return;
         dir = dir.sqrMagnitude > 1e-6f ? dir.normalized : Vector3.forward;
-        if (arrow) { Emit(sparks, at, -dir, 5, 3f, 0.025f, 0.2f, 0.9f); return; }
+        if (arrow)
+        {
+            Emit(sparks, at, -dir, 9, 4.5f, 0.045f, 0.22f, 0.9f);
+            Puff(at, 0.06f, 0.28f, LightTint, 0.55f, 2f, 0.1f);
+            PlayFxSound(Snd.ArrowHit, at, 0.8f, 1f);
+            return;
+        }
         var c = e == Element.None && tint.HasValue ? tint.Value : SpellColor(e);
         ElementBurst(at, -dir, c, false);
+        Shock(at, -dir, 0.1f, 0.85f, c, 0.2f);
+        PlayFxSound(Snd.ImpactOf(e), at, 0.85f, 1f);
         switch (e)
         {
             case Element.Fire:
-                Emit(Tinted(EmberTint), at, Vector3.up, 12, 3.5f, 0.035f, 0.6f, 1.2f);
-                Puff(at, 0.2f, 1.1f, c, 0.5f, 3f, 0.25f);
+                Emit(Tinted(EmberTint), at, Vector3.up, 16, 4f, 0.06f, 0.65f, 1.2f);
+                Puff(at, 0.2f, 1.2f, c, 0.6f, 3.5f, 0.26f);
                 break;
             case Element.Ice:
-                Emit(Tinted(FrostTint), at, -dir, 12, 4.5f, 0.05f, 0.45f, 1.6f);
-                Puff(at, 0.2f, 0.9f, FrostTint, 0.35f, 1f, 0.5f);
+                Emit(Tinted(FrostTint), at, -dir, 16, 5f, 0.07f, 0.45f, 1.6f);
+                Puff(at, 0.2f, 0.95f, FrostTint, 0.4f, 1.5f, 0.45f);
                 break;
             case Element.Lightning:
-                Puff(at, 0.1f, 0.9f, Color.white, 0.7f, 5f, 0.08f);
-                Emit(Tinted(c), at, Vector3.up, 10, 7f, 0.025f, 0.15f, 2f);
+                Puff(at, 0.1f, 1f, Color.white, 0.8f, 5f, 0.09f);
+                Emit(Tinted(c), at, Vector3.up, 14, 8f, 0.05f, 0.18f, 2f);
                 break;
             case Element.Dark:
-                Puff(at, 0.2f, 1f, SootTint, 0.6f, 0, 0.5f, Vector3.up * 0.4f);
-                Emit(Tinted(UmbralSpark), at, -dir, 8, 3f, 0.03f, 0.4f, 1.5f);
+                Puff(at, 0.2f, 1.1f, SootTint, 0.65f, 0, 0.5f, Vector3.up * 0.4f);
+                Emit(Tinted(UmbralSpark), at, -dir, 12, 3.8f, 0.055f, 0.42f, 1.5f);
                 break;
             case Element.Light:
-                Puff(at, 0.1f, 1f, Color.white, 0.6f, 5f, 0.2f);
-                Emit(Tinted(c, true), at, Vector3.up, 8, 1.5f, 0.035f, 0.7f, 1.5f);
+                Puff(at, 0.1f, 1.1f, Color.white, 0.7f, 5f, 0.2f);
+                Emit(Tinted(c, true), at, Vector3.up, 12, 1.8f, 0.06f, 0.7f, 1.5f);
                 break;
         }
     }
@@ -680,15 +859,20 @@ public sealed partial class CombatFx
         t.time = seconds;
         t.startWidth = width;
         t.endWidth = 0;
-        t.minVertexDistance = 0.05f;
-        t.numCapVertices = 2;
-        t.sharedMaterial = Transparent(new Color(tint.r, tint.g, tint.b, 0.7f), new Color(tint.r * glow, tint.g * glow, tint.b * glow, 1));
+        t.minVertexDistance = 0.04f;
+        t.numCapVertices = 3;
+        var grad = new Gradient();
+        grad.SetKeys(
+            new[] { new GradientColorKey(Color.Lerp(tint, Color.white, 0.45f), 0f), new GradientColorKey(tint, 0.35f), new GradientColorKey(tint, 1f) },
+            new[] { new GradientAlphaKey(0.9f, 0f), new GradientAlphaKey(0.45f, 0.5f), new GradientAlphaKey(0f, 1f) });
+        t.colorGradient = grad;
+        t.sharedMaterial = FxMaterial(new Color(tint.r, tint.g, tint.b, 0.85f), glow, glow > 0.5f, FxTexSoftGlow);
         t.shadowCastingMode = ShadowCastingMode.Off;
         t.receiveShadows = false;
     }
 
     // Particles left behind along the flight (per metre, so a fast shot leaves as many as a slow one).
-    static void ShotParticles(Transform shot, string name, Color c, float glow, Mesh mesh, float perMetre, float life, float size, float radius, float gravity, float speed)
+    static ParticleSystem ShotParticles(Transform shot, string name, Color c, float glow, Mesh mesh, float perMetre, float life, float size, float radius, float gravity, float speed)
     {
         var ps = Particles(name, shot, c, glow, mesh, true);
         var main = ps.main;
@@ -703,6 +887,20 @@ public sealed partial class CombatFx
         shape.enabled = true;
         shape.shapeType = ParticleSystemShapeType.Sphere;
         shape.radius = radius;
+        return ps;
+    }
+
+    // Soft additive halo riding on a spell projectile so basic caster bolts glow cleanly in flight.
+    static void ShotHalo(Transform shot, Color c, float size)
+    {
+        var ps = Particles("Halo", shot, c, 3.2f, cube, false);
+        var main = ps.main;
+        main.startLifetime = 0.16f;
+        main.startSize = new ParticleSystem.MinMaxCurve(size * 0.85f, size * 1.15f);
+        main.startSpeed = 0f;
+        main.maxParticles = 6;
+        var emission = ps.emission;
+        emission.rateOverTime = 24f;
     }
 
     static void ShotLight(Transform shot, Color c, float range, float intensity)

@@ -445,6 +445,7 @@ sealed class FurnitureKit
     readonly Stack<Matrix4x4> frames = new Stack<Matrix4x4>();
     readonly List<Mesh> temps = new List<Mesh>();
     readonly List<(Vector3 at, Color color, float range, float intensity)> lights = new List<(Vector3, Color, float, float)>();
+    readonly List<(Vector3 at, float scale, bool smoke)> fireFxs = new List<(Vector3, float, bool)>();
     readonly List<(Vector3 at, Quaternion rot, float width, float height)> noticeSlots = new List<(Vector3, Quaternion, float, float)>();
     readonly List<(Vector3 center, Vector3 size)> colliderBoxes = new List<(Vector3, Vector3)>();
     readonly List<(Vector3 center, float radius, float height)> colliderCapsules = new List<(Vector3, float, float)>();
@@ -537,6 +538,7 @@ sealed class FurnitureKit
 
     public bool LightsCastShadows; // outdoor mana lamps need real shadows; the render quality level decides whether they are drawn
     public void Light(Vector3 at, Color color, float range, float intensity) => lights.Add((frame.MultiplyPoint3x4(at), color, range, intensity));
+    public void FireFx(Vector3 at, float scale, bool smoke = true) => fireFxs.Add((frame.MultiplyPoint3x4(at), scale, smoke));
 
     public void NoticeSlot(float width, float height) => noticeSlots.Add((frame.MultiplyPoint3x4(Vector3.zero), frame.rotation, width, height));
 
@@ -610,6 +612,8 @@ sealed class FurnitureKit
             light.intensity = intensity;
             light.shadows = LightsCastShadows ? LightShadows.Soft : LightShadows.None; // the hall's own lights stay without shadows
         }
+        foreach (var (at, scale, smoke) in fireFxs)
+            CombatFx.AttachFireFx(root.transform, at, scale, smoke);
         foreach (var (at, rot, width, height) in noticeSlots)
         {
             var slot = new GameObject("NoticeSlot");
