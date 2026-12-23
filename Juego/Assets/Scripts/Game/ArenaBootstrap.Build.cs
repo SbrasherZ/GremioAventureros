@@ -266,13 +266,13 @@ public sealed partial class ArenaBootstrap
         }
         k.Rod(style.DarkWood, new Vector3(-0.35f, 0.06f, -0.15f), new Vector3(0.35f, 0.18f, 0.15f), 0.07f);
         k.Rod(style.DarkWood, new Vector3(-0.35f, 0.06f, 0.15f), new Vector3(0.35f, 0.18f, -0.15f), 0.07f);
-        var embers = Furniture.Glow(new Color(1f, 0.45f, 0.1f), 2.2f);
-        k.Ball(embers, new Vector3(0, 0.22f, 0), new Vector3(0.38f, 0.42f, 0.38f));
+        var embers = Furniture.Glow(new Color(0.95f, 0.32f, 0.06f), 1.8f);
+        k.Ball(embers, new Vector3(0, 0.10f, 0), new Vector3(0.42f, 0.16f, 0.42f));
         k.Light(new Vector3(0, 0.6f, 0), new Color(1f, 0.55f, 0.2f), 8f, 3.5f);
         var root = k.Build("Hoguera");
         root.transform.position = at;
         var light = root.GetComponentInChildren<Light>();
-        CombatFx.Aura(root.transform, Element.Fire, 0.35f, 0.5f);
+        CombatFx.AttachFireFx(root.transform, new Vector3(0f, 0.16f, 0f), 0.72f, smoke: true);
         return (root, light);
     }
 

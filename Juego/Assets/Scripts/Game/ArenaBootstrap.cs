@@ -838,11 +838,19 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
             if (loot.Armour != null)
                 parts.Add($"{GearText.Name(loot.Armour)} [{DisplayText.Of(loot.Armour.Rarity)}]");
             string summary = parts.Count > 0 ? string.Join(", ", parts) : Loc.T("vacío", "empty");
-            Note(Loc.T($"Cofre [{rarity}]: {summary}", $"Chest [{rarity}]: {summary}"));
+            string title = Loc.T($"Cofre [{rarity}]", $"Chest [{rarity}]");
+            string msg = $"{title}: {summary}";
+            PushLootFeed(title, summary, parts.Count == 0);
+            Banner(msg, 3.5f);
+            Note(msg);
         }
         else
         {
-            Note(Loc.T("Cofre: vacío", "Chest: empty"));
+            string title = Loc.T("Cofre", "Chest");
+            string empty = Loc.T("vacío", "empty");
+            PushLootFeed(title, empty, true);
+            Banner($"{title}: {empty}", 2.5f);
+            Note($"{title}: {empty}");
         }
     }
 
