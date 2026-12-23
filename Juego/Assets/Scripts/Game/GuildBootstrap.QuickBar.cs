@@ -25,12 +25,19 @@ public partial class GuildBootstrap
         ArenaBootstrap.BossGuild = null;
         if (away == null || guild == null || away == guild) return false;
         guild.AdoptBossFrom(away);
-        if (away.PlayerLook != null && guild.PlayerLook != null)
+        if (away.PlayerLook != null)
         {
-            guild.PlayerLook.IdleStance = away.PlayerLook.IdleStance;
-            guild.PlayerLook.SitStyle = away.PlayerLook.SitStyle;
-            guild.PlayerLook.Set(FaceMoods.LookId, away.PlayerLook.Get(FaceMoods.LookId));
-            guild.PlayerLook.Set(HumanBody.BindingLookId, away.PlayerLook.Get(HumanBody.BindingLookId));
+            if (guild.PlayerLook == null)
+            {
+                guild.PlayerLook = away.PlayerLook;
+            }
+            else
+            {
+                guild.PlayerLook.IdleStance = away.PlayerLook.IdleStance;
+                guild.PlayerLook.SitStyle = away.PlayerLook.SitStyle;
+                guild.PlayerLook.Set(FaceMoods.LookId, away.PlayerLook.Get(FaceMoods.LookId));
+                guild.PlayerLook.Set(HumanBody.BindingLookId, away.PlayerLook.Get(HumanBody.BindingLookId));
+            }
         }
         SpawnPlayerBody();
         return true;
