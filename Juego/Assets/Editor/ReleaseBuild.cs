@@ -9,7 +9,7 @@ public static class ReleaseBuild
 {
     const string Output = "Builds/GuildMasterRespawn/GuildMaster Respawn.exe";
     const string PublicName = "GuildMaster Respawn"; // window title and the players' save folder; the editor keeps «Juego» so the author's saves and prefs stay put
-    const string ReleaseVersion = "0.1.6";
+    const string ReleaseVersion = "0.1.7";
 
     static void EnsureWindowsDirect3D11First()
     {
