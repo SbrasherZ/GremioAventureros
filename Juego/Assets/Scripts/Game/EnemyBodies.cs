@@ -523,12 +523,21 @@ public sealed class WolfBody : EnemyBody
         headPitch += 22 * tired;
         open += tired * (16 + 8 * Pant);
         crouch += 0.05f * tired;
-        // Eating a carcass (hunter wolves): head lowered onto the kill, same feel as grazing prey.
-        bool eating = e != null && e.IsGrazingHeadDown && s == EnemyState.Engage;
+        // Sleeping wolf (passive attitude): lies curled low on the ground with head resting on paws.
+        bool sleeping = e != null && e.Dormant && e.CurrentAwareness == Awareness.Calm && e.DormantAttitude == PassiveAttitudeKind.Sleep && s == EnemyState.Engage;
+        // Eating a carcass (hunter wolves or passive Eat): head lowered onto the ground, same feel as grazing prey.
+        bool eating = !sleeping && e != null && e.IsGrazingHeadDown && s == EnemyState.Engage;
         float blendStep = dt > 0f ? Mathf.Clamp01(dt * 4.5f) : 1f;
         eatBlend = Mathf.MoveTowards(eatBlend, eating ? 1f : 0f, blendStep);
         headPitch += WildlifeGameTuning.HunterEatHeadPitch * eatBlend;
         pitch += WildlifeGameTuning.HunterEatTorsoPitch * eatBlend;
+        if (sleeping)
+        {
+            crouch = Mathf.Max(crouch, 0.34f);
+            headPitch = 28f + Mathf.Sin(Time.time * 1.4f) * 2.5f;
+            front = 65f;
+            hind = -55f;
+        }
         torso.localPosition = new Vector3(0, 0.62f + lift / size - crouch, 0);
         var lean = RecoilLean(dt, face);
         torso.localRotation = Quaternion.Euler(pitch + lean.x + Mathf.Sin(phase * 2) * 2, 0, roll + lean.y);
