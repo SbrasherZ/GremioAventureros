@@ -1,0 +1,6 @@
+<linker>
+  <assembly fullname="AdventurersGuild.Core" preserve="all" />
+  <assembly fullname="System.Runtime.Serialization" preserve="all" />
+  <assembly fullname="System.Runtime.Serialization.Json" preserve="all" />
+  <assembly fullname="System.Private.DataContractSerialization" preserve="all" />
+</linker>
