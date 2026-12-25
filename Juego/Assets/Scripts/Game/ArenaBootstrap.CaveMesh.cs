@@ -2070,7 +2070,7 @@ public sealed partial class ArenaBootstrap
 
                         // Floor + rubble skirt + sloped water bed sub-quad
                         float f00 = sc.DFoot[i00], f10 = sc.DFoot[i10], f11 = sc.DFoot[i11], f01 = sc.DFoot[i01];
-                        bool anyInFloor = f00 >= -subStep || f10 >= -subStep || f11 >= -subStep || f01 >= -subStep;
+                        bool anyInFloor = map.Walkable(cx, cz) || f00 >= -subStep || f10 >= -subStep || f11 >= -subStep || f01 >= -subStep;
                         if (anyInFloor)
                         {
                             Vector2 mid = SubGridWorld(vx0, vz0) + new Vector2(subStep * 0.5f, subStep * 0.5f);

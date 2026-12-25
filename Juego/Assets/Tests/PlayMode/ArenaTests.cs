@@ -572,30 +572,38 @@ public class ArenaTests : ArenaFixture
         yield return Click();
         yield return Wait(0.3f);
         Assert.AreEqual(0, shots, "a click without a draw looses nothing");
-        Assert.IsTrue(Arena.Notes.Any(n => n.StartsWith("tensa primero")), string.Join(" | ", Arena.Notes));
+        Assert.IsTrue(Arena.Notes.Any(n => n.StartsWith("tensa")), string.Join(" | ", Arena.Notes));
 
+        // Early release before full draw drops without firing.
         RightButton(true);
         yield return Wait(draw * 0.4f);
+        RightButton(false);
+        yield return Wait(0.1f);
+        Assert.AreEqual(0, shots, "releasing before the draw is full looses nothing");
+
+        // Full draw + left click cancels the shot without firing.
+        RightButton(true);
+        yield return WaitUntil(() => Player.Drawn, draw + 0.5f, "drawn");
         yield return Click();
         yield return Wait(0.1f);
-        Assert.AreEqual(0, shots, "a click before the draw is full looses nothing");
-        yield return WaitUntil(() => Player.Drawn, draw, "drawn");
-        int arrows = Object.FindObjectsByType<Projectile>().Length;
-        yield return Click();
-        yield return WaitUntil(() => shots == 1, 0.5f, "drawn, a click looses an arrow");
-        Assert.Greater(Object.FindObjectsByType<Projectile>().Length, arrows, "an arrow flies");
-        yield return Wait(draw + 0.3f);
-        yield return Click();
-        yield return Wait(0.3f);
-        Assert.AreEqual(1, shots, "one arrow per draw: the right button still held, nothing more");
-
         RightButton(false);
-        yield return null;
+        yield return Wait(0.1f);
+        Assert.AreEqual(0, shots, "left click while drawn cancels the shot");
+
+        // Full draw + release right button looses one arrow.
+        RightButton(true);
+        yield return WaitUntil(() => Player.Drawn, draw + 0.5f, "drawn to fire");
+        int arrows = Object.FindObjectsByType<Projectile>().Length;
+        RightButton(false);
+        yield return WaitUntil(() => shots == 1, 0.5f, "drawn, releasing right button looses an arrow");
+        Assert.Greater(Object.FindObjectsByType<Projectile>().Length, arrows, "an arrow flies");
+        yield return WaitUntil(() => Player.Current == ArenaPlayer.Action.Idle, 2, "idle after shot");
+
+        // Second draw + release looses the second arrow.
         RightButton(true);
         yield return WaitUntil(() => Player.Drawn, draw + 1, "drawn again");
-        yield return Click();
-        yield return WaitUntil(() => shots == 2, 0.5f, "the second draw looses its arrow");
         RightButton(false);
+        yield return WaitUntil(() => shots == 2, 0.5f, "the second draw looses its arrow");
         yield return null;
     }
 

@@ -993,9 +993,9 @@ public sealed partial class ArenaPlayer : MonoBehaviour
         }
     }
 
-    // A bow or single-shot crossbow: the right button held draws (a Charge, DrawProgress filling); drawn, the left button's
-    // release looses: a plain arrow if held under the charge threshold, else the charged shot of the level it over-drew to.
-    // Let go of the right button without loosing: the draw is dropped (a feint). One arrow per draw.
+    // A bow or single-shot crossbow: the right button held draws (DrawProgress filling) and once drawn over-draws through
+    // the charge levels; releasing the right button looses the arrow (plain if under charge threshold, else charged).
+    // Pressing the left button while drawing cancels the shot (a feint) without loosing. One arrow per draw.
     void Draw(Mouse mouse, double now)
     {
         bool aim = mouse.rightButton.isPressed;
@@ -1007,12 +1007,26 @@ public sealed partial class ArenaPlayer : MonoBehaviour
             if (Current == Action.Charge) Reset(Action.Idle);
             return;
         }
-        if (left.wasPressedThisFrame && !aim) Note?.Invoke("tensa primero (clic derecho)");
-        if (Current == Action.Charge && !aim) { Moved?.Invoke(PlayerMove.Feint); Reset(Action.Idle); return; }
+        if (left.wasPressedThisFrame && !aim) Note?.Invoke("tensa y suelta con clic derecho (izq. cancela)");
         if (Current == Action.Idle && aim && !arrowSpent) { Reset(Action.Charge); Moved?.Invoke(PlayerMove.ChargeStart); }
         if (Current != Action.Charge) return;
-        if (left.wasPressedThisFrame && DrawProgress >= 1) { overdraw = true; pressTime = Time.time; }
-        if (overdraw && !left.isPressed) Loose(now);
+        // Left click while drawing cancels the shot cleanly (feint).
+        if (left.wasPressedThisFrame)
+        {
+            arrowSpent = true;
+            overdraw = false;
+            Moved?.Invoke(PlayerMove.Feint);
+            Reset(Action.Idle);
+            return;
+        }
+        // Once fully drawn, continuing to hold right click starts over-draw charge levels.
+        if (DrawProgress >= 1 && !overdraw) { overdraw = true; pressTime = Time.time; }
+        // Releasing right click fires if fully drawn, or drops the draw if released early.
+        if (!aim)
+        {
+            if (DrawProgress >= 1) Loose(now);
+            else { Moved?.Invoke(PlayerMove.Feint); Reset(Action.Idle); }
+        }
     }
 
     // The draw was the wind-up: the arrow leaves at once, harder for the slow pace by its material (ShotFactor).

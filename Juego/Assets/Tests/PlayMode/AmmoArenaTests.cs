@@ -76,11 +76,10 @@ public class AmmoArenaTests : ArenaFixture
         Player.Swung += (hand, heavy) => shots++;
         RightButton(true);
         yield return WaitUntil(() => Player.Drawn, CombatRules.DrawTime(Player.DrawSpeed) + 1, "drawn");
-        yield return Click();
+        RightButton(false);
         yield return WaitUntil(() => shots == 1, 0.5f, "the arrow leaves");
         Assert.AreEqual(0, gear.CountResource("flecha_acero"));
         Assert.IsTrue(Player.Quiver.Empty);
-        RightButton(false);
         yield return WaitUntil(() => Player.Current == ArenaPlayer.Action.Idle, 2, "idle");
         RightButton(true);
         yield return Wait(0.3f);
