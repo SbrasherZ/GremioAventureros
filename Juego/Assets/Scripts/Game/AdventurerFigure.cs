@@ -1084,6 +1084,9 @@ public partial class AdventurerFigure : MonoBehaviour
         if (k <= 0f || clips == null || hipsBone == null || spineBone == null) return;
         float yawDeg = clips.StrideYaw * k;
         if (Mathf.Abs(yawDeg) <= 0.01f) return;
+        // Preserve world-space arm rotations when arms are driven by combat/first-person reach so torso counter-twist never warps them.
+        Quaternion arm0 = upperArmBones[0] ? upperArmBones[0].rotation : Quaternion.identity;
+        Quaternion arm1 = upperArmBones[1] ? upperArmBones[1].rotation : Quaternion.identity;
         // Turn the hips and legs toward the travel direction (orientation warping), then counter-rotate the spine/chest
         // so the upper body, arms, weapon and head still face the camera/target.
         hipsBone.rotation = Quaternion.AngleAxis(yawDeg, model.up) * hipsBone.rotation;
@@ -1096,6 +1099,8 @@ public partial class AdventurerFigure : MonoBehaviour
         {
             spineBone.rotation = Quaternion.AngleAxis(-yawDeg, model.up) * spineBone.rotation;
         }
+        if (upperArmBones[0] && guard[0] > 0.05f) upperArmBones[0].rotation = Quaternion.Slerp(upperArmBones[0].rotation, arm0, guard[0]);
+        if (upperArmBones[1] && guard[1] > 0.05f) upperArmBones[1].rotation = Quaternion.Slerp(upperArmBones[1].rotation, arm1, guard[1]);
     }
 
     void StyleGait(float k)

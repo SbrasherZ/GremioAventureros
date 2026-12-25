@@ -788,7 +788,14 @@ public class AdventurerNpc : MonoBehaviour
 
     float SpeedFor(Vector3 first, Queue<Vector3> rest) => PaceSpeed(RemainingDistance(first, rest));
 
-    float PaceSpeed(float remainingMetres) => GaitRules.Speed(GaitRules.Npc(remainingMetres), GearTrot, 1f);
+    const float PartyBriskStopMetres = 3f; // m from destination where a party member drops from trot to walk
+
+    float PaceSpeed(float remainingMetres)
+    {
+        bool brisk = state == State.ToDoor || (state == State.Waiting && (partyWaitMode == PartyWaitMode.ToSquare || partyWaitMode == PartyWaitMode.ToCounter));
+        if (brisk && remainingMetres > PartyBriskStopMetres) return GearTrot;
+        return GaitRules.Speed(GaitRules.Npc(remainingMetres), GearTrot, 1f);
+    }
 
     // Its own trot: the standard one slowed by the kg of its gear (CombatRules.GearSpeed), as the Boss's in the arena; the walk
     // stays the same for all. The escort keeps the Boss's pace instead, so the party moves together.

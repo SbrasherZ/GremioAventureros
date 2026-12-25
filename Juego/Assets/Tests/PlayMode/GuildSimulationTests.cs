@@ -139,8 +139,10 @@ public class GuildSimulationTests : GuildSceneFixture
                 if (firstCap < 0 && a.Level == Adventurer.MaxLevel(Rank.F)) firstCap = Time.time - start;
                 if (!rankSeen.TryGetValue(a, out var before)) { rankSeen[a] = a.Rank; continue; }
                 if (a.Rank == before) continue;
-                if (!promoted.TryGetValue(a.Name, out var to) || to != a.Rank || a.Rank != before + 1)
+                bool matched = promoted.TryGetValue(a.ShownName, out var to) || promoted.TryGetValue(a.Name, out to);
+                if (!matched || to != a.Rank || a.Rank != before + 1)
                     Problem($"{a.Name} went from rank {before} to {a.Rank} without an ascension");
+                promoted.Remove(a.ShownName);
                 promoted.Remove(a.Name);
                 rankSeen[a] = a.Rank;
             }

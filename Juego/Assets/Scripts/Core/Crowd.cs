@@ -27,10 +27,10 @@ namespace AdventurersGuild.Core
         public const float Doorstep = 3.0f;      // a destination inside an object (a house, a tent) opens the objects this close to it
         public const float ReplanSeconds = 1.0f;
         public const float RetargetMetres = 0.5f; // a destination that moved this far is planned again
-        public const float StuckWindow = 1.5f;
+        public const float StuckWindow = 1.0f;
         public const float StuckMetres = 0.25f;  // less than this in a whole window is blocked
         public const int GhostAfterWindows = 3;  // blocked this many windows: walks through for a moment
-        public const float GhostSeconds = 1.2f;
+        public const float GhostSeconds = 1.8f;
         public const float LateFactor = 3f;      // a leg that takes this many times its straight walk, plus the grace, ghosts too
         public const float LateGraceSeconds = 10f;
         public const float DetourFactor = 1.5f;  // time allowed over a planned way round, plus the same grace

@@ -38,8 +38,8 @@ public sealed class FigureClips
     public const float MinMoveSpeed = 0.2f;        // m/s on the floor
     public const float ForwardOnly = 0.7f;         // dot of move direction and facing (kept for tests/compat)
     public const float ForwardKeep = 0.5f;         // kept for tests/compat
-    public const float MaxForwardStrideYaw = 75f;  // deg: max lower-body yaw toward travel in the forward/sideways hemisphere
-    public const float MaxBackStrideYaw = 65f;     // deg: max lower-body yaw toward -travel in the backward hemisphere
+    public const float MaxForwardStrideYaw = 55f;  // deg: max anatomical lower-body yaw toward travel without twisting shoulders
+    public const float MaxBackStrideYaw = 48f;     // deg: max lower-body yaw toward -travel in the backward hemisphere
     public const float BackwardEnterAngle = 100f;  // deg from facing to switch into reversed backward stride
     public const float BackwardExitAngle = 85f;    // deg from facing to return to forward stride (hysteresis)
     public const float StrideYawSpeed = 540f;      // deg/s: smooth lower-body yaw transition between directions

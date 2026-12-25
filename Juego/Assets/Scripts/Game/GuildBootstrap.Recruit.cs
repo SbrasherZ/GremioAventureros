@@ -31,6 +31,9 @@ public partial class GuildBootstrap
     const string RecruitAcceptLine = "¡Vamos!";
     const string RecruitGoAnywayLine = "Vamos igual, nos arreglamos";
     const string RecruitNotTodayLine = "Hoy no voy, mañana será otro día";
+    const string RecruitMergeAskFormat = "¿Juntamos los grupos para «{0}»?";
+    const string RecruitMergeAcceptLine = "¡Trato hecho! Devolvemos la otra misión y vamos juntos.";
+    const int MaxMergedPartySize = 4;
 
     static string RecruitBusyLine(string reason) => reason switch
     {
@@ -537,10 +540,85 @@ public partial class GuildBootstrap
         recruitReplyAt = Time.time; // the first turn is said on the next update
     }
 
+    bool TryMergeWithWaitingParty(AdventurerNpc recruiter)
+    {
+        if (partyMission == null || partyMission.IsAscension || partyMission.Personal || PlayerInParty) return false;
+        if (party.Count <= 0 || party.Count >= MaxMergedPartySize) return false;
+
+        // Prioritize another party waiting to recruit (WaitingToRecruit), then any queued Party/SoloJob request.
+        CounterRequest best = null;
+        Mission bestKeep = null, bestReturn = null;
+        for (int pass = 0; pass < 2 && best == null; pass++)
+        {
+            for (int i = 0; i < counterRequests.Count; i++)
+            {
+                var req = counterRequests[i];
+                if (req == null || req.Mission == null || req.Mission.IsAscension || req.Mission.Personal) continue;
+                if (req.Kind is not (CounterRequestKind.Party or CounterRequestKind.SoloJob)) continue;
+                if (pass == 0 && req.State != CounterRequestState.WaitingToRecruit) continue;
+                // Never steal the active request at the front of the counter queue (i == 0) that is awaiting the Boss's answer.
+                if (pass == 1 && (req.State != CounterRequestState.Queued || i == 0)) continue;
+                if (req.Party.Count <= 0 || party.Count + req.Party.Count > MaxMergedPartySize) continue;
+
+                bool valid = true;
+                for (int m = 0; m < req.Party.Count; m++)
+                {
+                    var member = req.Party[m];
+                    if (!member || member.Data == null || !member.Visible || member.PlayerAvatar || party.Contains(member) || HasFrictionWithParty(member.Data))
+                    {
+                        valid = false;
+                        break;
+                    }
+                }
+                if (!valid) continue;
+
+                // Pick the mission both groups can accept (prefer dungeon or higher rank).
+                bool allCanPartyMission = true;
+                for (int m = 0; m < req.Party.Count; m++)
+                    if (!guild.CanAccept(req.Party[m].Data, partyMission)) { allCanPartyMission = false; break; }
+
+                bool allCanReqMission = true;
+                for (int m = 0; m < party.Count; m++)
+                    if (!guild.CanAccept(party[m].Data, req.Mission)) { allCanReqMission = false; break; }
+
+                if (!allCanPartyMission && !allCanReqMission) continue;
+                bool pickReq = allCanReqMission && (!allCanPartyMission
+                    || (req.Mission.IsDungeon && !partyMission.IsDungeon)
+                    || (req.Mission.IsDungeon == partyMission.IsDungeon && req.Mission.Rank > partyMission.Rank));
+
+                best = req;
+                bestKeep = pickReq ? req.Mission : partyMission;
+                bestReturn = pickReq ? partyMission : req.Mission;
+                break;
+            }
+        }
+        if (best == null) return false;
+
+        var otherLeader = best.Party[0];
+        counterRequests.Remove(best);
+        ReturnMissionToBoard(bestReturn);
+        partyMission = bestKeep;
+        for (int m = 0; m < best.Party.Count; m++)
+        {
+            var member = best.Party[m];
+            counterQueue.Remove(member);
+            if (!party.Contains(member)) party.Add(member);
+            if (member.Current == AdventurerNpc.State.Waiting) member.Rest();
+        }
+        SyncCounterQueuePositions();
+        ShowBubble(recruiter, string.Format(RecruitMergeAskFormat, bestKeep.Name));
+        if (otherLeader && otherLeader != recruiter) ShowBubble(otherLeader, RecruitMergeAcceptLine);
+        Log($"{recruiter.Data.ShownName} convenció al grupo de {otherLeader.Data.ShownName} de unirse para «{bestKeep.Name}» (devuelven «{bestReturn.Name}»)", actor: recruiter.Data);
+        SyncActivePartySquareCenter();
+        return true;
+    }
+
     void FinishRecruitingToSquare(AdventurerNpc recruiter)
     {
         chasingRecruit = null;
         recruitChaseDeadline = 0f;
+        if (party.Count < partyTarget)
+            TryMergeWithWaitingParty(recruiter);
         if (party.Count < partyMission.MinParty || (PlayerInParty && party.Count < PlayerPartySize && !ErrandBoardTuning.IsPlayableErrand(partyMission)))
         {
             DisbandFormingParty(partyMission.IsAscension
