@@ -647,6 +647,7 @@ public sealed partial class ArenaBootstrap
         m.SetFloat("_SrcBlendAlpha", (float)BlendMode.One);
         m.SetFloat("_DstBlendAlpha", (float)BlendMode.OneMinusSrcAlpha);
         m.SetFloat("_ZWrite", 0f);
+        m.SetFloat("_Metallic", 0.25f);
         m.SetFloat("_Smoothness", CaveTuningGame.WaterSmoothness);
         m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
         m.renderQueue = (int)RenderQueue.Transparent;

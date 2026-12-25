@@ -148,7 +148,11 @@ public sealed partial class ArenaBootstrap
 
         SetupCaveTorches(outing.Seed);
         UpdateCaveRockPropCulling();
-        if (Fx) Fx.StartCaveAmbience(CaveTuningGame.CaveAmbienceVolume);
+        if (Fx)
+        {
+            Fx.StartCaveAmbience(CaveTuningGame.CaveAmbienceVolume);
+            if (Player) Fx.StartAmbientMotes(Player.transform, cave: true);
+        }
         SpawnCaveContents();
         OutingGateOpen = false;
         outingState = OutingState.RoomActive;
@@ -161,6 +165,7 @@ public sealed partial class ArenaBootstrap
         if (caveRoot) Destroy(caveRoot);
         ClearCaveTorches();
         if (Fx && Fx.CaveAmbiencePlaying) Fx.StopCaveAmbience();
+        if (Fx) Fx.StopAmbientMotes();
         caveRoot = null;
         caveVeinsRoot = null;
         secretHoldTime = 0f;

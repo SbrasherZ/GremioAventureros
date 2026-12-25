@@ -88,8 +88,56 @@ public sealed partial class CombatFx : MonoBehaviour
         TickSkillFx(Time.deltaTime);
     }
 
+    ParticleSystem ambientMotes;
+
+    // Lightweight drifting dust/spores (caves) or fireflies/pollen (forest) attached to the player.
+    public void StartAmbientMotes(Transform follow, bool cave)
+    {
+        StopAmbientMotes();
+        if (!this || !follow) return;
+        var go = new GameObject(cave ? "CaveDustMotes" : "ForestFireflies");
+        go.transform.SetParent(follow, false);
+        go.transform.localPosition = new Vector3(0f, 1.4f, 0f);
+        var ps = go.AddComponent<ParticleSystem>();
+        var main = ps.main;
+        main.loop = true;
+        main.simulationSpace = ParticleSystemSimulationSpace.World;
+        main.startLifetime = new ParticleSystem.MinMaxCurve(3.5f, 6.5f);
+        main.startSpeed = new ParticleSystem.MinMaxCurve(0.08f, 0.24f);
+        main.startSize = cave ? new ParticleSystem.MinMaxCurve(0.03f, 0.08f) : new ParticleSystem.MinMaxCurve(0.05f, 0.11f);
+        main.maxParticles = cave ? 45 : 35;
+        main.startColor = cave
+            ? new ParticleSystem.MinMaxGradient(new Color(0.65f, 0.78f, 0.92f, 0.32f), new Color(0.95f, 0.85f, 0.65f, 0.28f))
+            : new ParticleSystem.MinMaxGradient(new Color(1f, 0.92f, 0.45f, 0.55f), new Color(0.75f, 1f, 0.55f, 0.45f));
+        var em = ps.emission;
+        em.rateOverTime = cave ? 8f : 6f;
+        var shape = ps.shape;
+        shape.shapeType = ParticleSystemShapeType.Box;
+        shape.scale = new Vector3(14f, 4.5f, 14f);
+        var vel = ps.velocityOverLifetime;
+        vel.enabled = true;
+        vel.y = new ParticleSystem.MinMaxCurve(-0.04f, 0.10f);
+        var col = ps.colorOverLifetime;
+        col.enabled = true;
+        var grad = new Gradient();
+        grad.SetKeys(
+            new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
+            new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.25f), new GradientAlphaKey(1f, 0.75f), new GradientAlphaKey(0f, 1f) });
+        col.color = grad;
+        var r = go.GetComponent<ParticleSystemRenderer>();
+        r.material = FxMaterial(Color.white, 1.2f, true, FxTexSoftGlow);
+        ambientMotes = ps;
+    }
+
+    public void StopAmbientMotes()
+    {
+        if (ambientMotes) Destroy(ambientMotes.gameObject);
+        ambientMotes = null;
+    }
+
     void OnDestroy()
     {
+        StopAmbientMotes();
         if (stopping) Time.timeScale = savedScale;
         for (int i = 0; i < fistRays.Count; i++)
             if (fistRays[i].Root) Destroy(fistRays[i].Root);

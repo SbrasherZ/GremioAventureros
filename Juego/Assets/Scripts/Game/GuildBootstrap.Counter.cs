@@ -618,7 +618,10 @@ public partial class GuildBootstrap
                 textStyle, UiTheme.Tone.Money);
         UiTheme.Figure(Loc.T("Vuelven en", "ETA"), durationText,
             Loc.IsEnglish ? $"rank {mission.Rank} contract" : $"misión de rango {mission.Rank}", textStyle);
-        UiTheme.Figure(Loc.T("Éxito", "Success"), $"~{successPercent} %", null, textStyle, successTone);
+        string riskLabel = successTone == UiTheme.Tone.Good ? Loc.T("riesgo bajo", "low risk")
+            : successTone == UiTheme.Tone.Risk ? Loc.T("riesgo alto", "high risk")
+            : Loc.T("riesgo moderado", "moderate risk");
+        UiTheme.Figure(Loc.T("Éxito", "Success"), $"~{successPercent} %", riskLabel, textStyle, successTone);
         GUILayout.EndHorizontal();
 
         UiTheme.Block(Loc.T("Riesgo", "Risk"), textStyle);

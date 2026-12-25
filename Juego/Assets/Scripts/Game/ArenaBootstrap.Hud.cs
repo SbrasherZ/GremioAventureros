@@ -106,7 +106,23 @@ public sealed partial class ArenaBootstrap
     {
         string hand = b.Hand == 1 ? Loc.T("mano izq.", "off-hand") : b.Hand == 2 ? Loc.T("dos armas", "dual wield") : Loc.T("mano der.", "main hand");
         // damage numbers always pop (DECISIONES 2026-11-20); O only adds the log line
-        floaters.Add((e.Center + Vector3.up * (e.Height * 0.5f), $"{w.Damage:0.#}", w.Deflected ? new Color(0.7f, 0.7f, 0.75f) : b.Heavy ? new Color(1f, 0.6f, 0.2f) : Color.white, Time.unscaledTime));
+        Vector3 jitter = new Vector3(Random.Range(-0.22f, 0.22f), Random.Range(-0.05f, 0.15f), Random.Range(-0.22f, 0.22f));
+        Color numColor = w.Deflected ? new Color(0.7f, 0.7f, 0.75f)
+            : b.Crit ? new Color(1f, 0.88f, 0.22f)
+            : b.Heavy ? new Color(1f, 0.6f, 0.2f)
+            : Color.white;
+        string numText = b.Crit ? $"{w.Damage:0.#}!" : $"{w.Damage:0.#}";
+        floaters.Add((e.Center + Vector3.up * (e.Height * 0.5f) + jitter, numText, numColor, Time.unscaledTime));
+        if (b.Crit && Fx) Fx.HitStop(0.045f);
+        if (w.GuardBroken)
+        {
+            Floating(e, Loc.T("¡GUARDIA ROTA!", "GUARD BROKEN!"), new Color(0.35f, 0.9f, 1f));
+            if (Fx) Fx.HitStop(0.055f);
+        }
+        else if (behind && !w.Deflected)
+        {
+            Floating(e, Loc.T("¡ESPALDA!", "BACKSTAB!"), new Color(1f, 0.72f, 0.28f));
+        }
         if (ShowNumbers)
         {
             Note($"{(b.Heavy ? Loc.T("Pesado", "Heavy") : Loc.T("Golpe", "Hit"))} ({hand}, {KindName(b.Kind)}) {b.Damage:0.#} → {w.Damage:0.#}"
