@@ -295,8 +295,15 @@ public sealed partial class ArenaBootstrap
         k.Box(style.Wood, new Vector3(0, 0.24f, 0), new Vector3(0.95f, 0.48f, 0.62f));
         k.Box(style.Metal, new Vector3(-0.32f, 0.24f, 0), new Vector3(0.06f, 0.5f, 0.64f));
         k.Box(style.Metal, new Vector3(0.32f, 0.24f, 0), new Vector3(0.06f, 0.5f, 0.64f));
-        var accent = Furniture.Glow(WeaponModel.RarityColor[(int)rarity], 1.4f);
+        var rarityColor = WeaponModel.RarityColor[(int)rarity];
+        var accent = Furniture.Glow(rarityColor, rarity >= Rarity.Rare ? 2.2f : 1.4f);
         k.Box(accent, new Vector3(0, 0.36f, -0.32f), new Vector3(0.14f, 0.14f, 0.04f));
+        if (rarity >= Rarity.Rare)
+        {
+            // Glowing side trim on Rare+ chests so they stand out in dark caves.
+            k.Box(accent, new Vector3(-0.48f, 0.24f, 0), new Vector3(0.03f, 0.44f, 0.58f));
+            k.Box(accent, new Vector3(0.48f, 0.24f, 0), new Vector3(0.03f, 0.44f, 0.58f));
+        }
         var root = k.Build("Cofre");
         root.transform.position = at;
 
@@ -305,9 +312,24 @@ public sealed partial class ArenaBootstrap
         lidKit.Box(style.DarkWood, new Vector3(0, 0.08f, -0.31f), new Vector3(0.98f, 0.16f, 0.64f));
         lidKit.Box(style.Metal, new Vector3(-0.32f, 0.08f, -0.31f), new Vector3(0.07f, 0.18f, 0.66f));
         lidKit.Box(style.Metal, new Vector3(0.32f, 0.08f, -0.31f), new Vector3(0.07f, 0.18f, 0.66f));
+        if (rarity >= Rarity.Uncommon)
+            lidKit.Box(accent, new Vector3(0, 0.165f, -0.31f), new Vector3(0.94f, 0.025f, 0.06f));
         var lid = lidKit.Build("Tapa");
         lid.transform.SetParent(root.transform, false);
         lid.transform.localPosition = new Vector3(0, 0.48f, 0.31f);
+
+        if (rarity >= Rarity.Uncommon)
+        {
+            var glowGo = new GameObject("ChestRarityLight");
+            glowGo.transform.SetParent(root.transform, false);
+            glowGo.transform.localPosition = new Vector3(0f, 0.85f, 0f);
+            var light = glowGo.AddComponent<Light>();
+            light.type = LightType.Point;
+            light.color = rarityColor;
+            light.range = 3.0f + (int)rarity * 0.75f;
+            light.intensity = 0.7f + (int)rarity * 0.45f;
+            light.shadows = LightShadows.None;
+        }
         return (root, lid.transform);
     }
 
