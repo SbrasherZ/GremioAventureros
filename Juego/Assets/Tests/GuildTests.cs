@@ -213,18 +213,17 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void ExperienceDependsOnTheMissionTierRelativeToTheAdventurer()
         {
-            // Expectations changed on purpose: non-dungeon jobs now award JobShare (0.25) of MissionExperience
-            // (was full MissionExperience: 282, 1500, 4500, 2250); dungeons keep full MissionExperience.
+            // Expectations changed on purpose: JobShare raised to 0.45 (was 0.25) and MissionExperienceF/E raised to 750/2000 (was 565/1500).
             var e = new Adventurer("Ana", Rank.E);
-            Assert.AreEqual(70, Guild.ExperienceFor(e, new Mission("Encargo", Rank.F, false, 100)));   // below: 565 * 0.25 * 0.5 = 70.625 -> 70 (was 282)
-            Assert.AreEqual(375, Guild.ExperienceFor(e, new Mission("Encargo", Rank.E, false, 100)));  // same: 1500 * 0.25 * 1.0 = 375 (was 1500)
-            Assert.AreEqual(1125, Guild.ExperienceFor(e, new Mission("Encargo", Rank.D, false, 100))); // above: 3000 * 0.25 * 1.5 = 1125 (was 4500)
-            Assert.AreEqual(562, Guild.ExperienceFor(new Adventurer("Bram"), new Mission("Encargo", Rank.E, false, 100))); // above: 1500 * 0.25 * 1.5 = 562.5 -> 562 (was 2250)
+            Assert.AreEqual(168, Guild.ExperienceFor(e, new Mission("Encargo", Rank.F, false, 100)));   // below: 750 * 0.45 * 0.5 = 168.75 -> 168
+            Assert.AreEqual(900, Guild.ExperienceFor(e, new Mission("Encargo", Rank.E, false, 100)));   // same: 2000 * 0.45 * 1.0 = 900
+            Assert.AreEqual(2700, Guild.ExperienceFor(e, new Mission("Encargo", Rank.D, false, 100)));  // above: 4000 * 0.45 * 1.5 = 2700
+            Assert.AreEqual(1350, Guild.ExperienceFor(new Adventurer("Bram"), new Mission("Encargo", Rank.E, false, 100))); // above: 2000 * 0.45 * 1.5 = 1350
 
-            Assert.AreEqual(282, Guild.ExperienceFor(e, new Mission("Mazmorra", Rank.F, true, 400)));  // below: half of 565
-            Assert.AreEqual(1500, Guild.ExperienceFor(e, new Mission("Mazmorra", Rank.E, true, 800))); // same: full 1500
-            Assert.AreEqual(4500, Guild.ExperienceFor(e, new Mission("Mazmorra", Rank.D, true, 1200))); // above: 1.5x of 3000
-            Assert.AreEqual(2250, Guild.ExperienceFor(new Adventurer("Bram"), new Mission("Mazmorra", Rank.E, true, 800))); // above: 1.5x of 1500
+            Assert.AreEqual(375, Guild.ExperienceFor(e, new Mission("Mazmorra", Rank.F, true, 400)));   // below: half of 750
+            Assert.AreEqual(2000, Guild.ExperienceFor(e, new Mission("Mazmorra", Rank.E, true, 800)));  // same: full 2000
+            Assert.AreEqual(6000, Guild.ExperienceFor(e, new Mission("Mazmorra", Rank.D, true, 1200))); // above: 1.5x of 4000
+            Assert.AreEqual(3000, Guild.ExperienceFor(new Adventurer("Bram"), new Mission("Mazmorra", Rank.E, true, 800))); // above: 1.5x of 2000
         }
 
         [Test]
@@ -1084,11 +1083,11 @@ namespace AdventurersGuild.Core.Tests
 
             Assert.AreEqual(BossXp.MissionExperienceF, BossXp.MissionExperience(Rank.F));
             Assert.AreEqual(BossXp.MissionExperienceE, BossXp.MissionExperience(Rank.E));
-            Assert.AreEqual(3000, BossXp.MissionExperience(Rank.D));
-            Assert.AreEqual(6000, BossXp.MissionExperience(Rank.C));
-            Assert.AreEqual(12000, BossXp.MissionExperience(Rank.B));
-            Assert.AreEqual(24000, BossXp.MissionExperience(Rank.A));
-            Assert.AreEqual(48000, BossXp.MissionExperience(Rank.S));
+            Assert.AreEqual(4000, BossXp.MissionExperience(Rank.D));
+            Assert.AreEqual(8000, BossXp.MissionExperience(Rank.C));
+            Assert.AreEqual(16000, BossXp.MissionExperience(Rank.B));
+            Assert.AreEqual(32000, BossXp.MissionExperience(Rank.A));
+            Assert.AreEqual(64000, BossXp.MissionExperience(Rank.S));
         }
 
         [Test]
@@ -1105,33 +1104,33 @@ namespace AdventurersGuild.Core.Tests
             var personalPlain = new Mission("Salida personal", Rank.F, false, 0) { Personal = true };
             var personalDungeon = new Mission("Mazmorra personal", Rank.F, true, 0) { Personal = true };
 
-            // One Rank F dungeon (565) from level 1 gives exactly one level for both an adventurer and the Boss.
+            // One Rank F dungeon (750) from level 1 levels up with 185 XP carried over (750 - 565).
             int dungeonXp = Guild.ExperienceFor(rookie, dungeonF);
-            Assert.AreEqual(565, dungeonXp);
+            Assert.AreEqual(750, dungeonXp);
             rookie.GainExperience(dungeonXp);
-            Assert.AreEqual((2, 0), (rookie.Level, rookie.Experience));
+            Assert.AreEqual((2, 185), (rookie.Level, rookie.Experience));
 
             var g = new Guild();
             Assert.AreEqual(1, g.GainPlayerExperience(BossXp.MissionExperienceF));
-            Assert.AreEqual((2, 0), (g.PlayerStats.Level, g.PlayerExperience));
+            Assert.AreEqual((2, 185), (g.PlayerStats.Level, g.PlayerExperience));
 
-            // A job gives a quarter (JobShare = 0.25): 141 for F (4 jobs = 564 still level 1, 5th levels up), 375 for E.
+            // A job gives JobShare (0.45): 337 for F (1 job = 337 still level 1, 2nd levels up to 2 with 109 XP), 900 for E.
             var worker = new Adventurer("Bram", Rank.F);
             int jobXpF = Guild.ExperienceFor(worker, jobF);
             Assert.AreEqual((int)(BossXp.MissionExperienceF * Guild.JobShare), jobXpF);
-            Assert.AreEqual(141, jobXpF);
-            Assert.AreEqual(375, Guild.ExperienceFor(rankE, jobE));
-            for (int i = 0; i < 4; i++) worker.GainExperience(jobXpF);
-            Assert.AreEqual((1, 564), (worker.Level, worker.Experience), "four F jobs stop one point short of level 2");
+            Assert.AreEqual(337, jobXpF);
+            Assert.AreEqual(900, Guild.ExperienceFor(rankE, jobE));
             worker.GainExperience(jobXpF);
-            Assert.AreEqual((2, 140), (worker.Level, worker.Experience));
+            Assert.AreEqual((1, 337), (worker.Level, worker.Experience));
+            worker.GainExperience(jobXpF);
+            Assert.AreEqual((2, 109), (worker.Level, worker.Experience));
 
-            // A gathering trip gives a tenth (GatherTripShare = 0.1), with relative-rank scaling on top.
+            // A gathering trip gives GatherTripShare (0.20), with relative-rank scaling on top.
             Assert.AreEqual((int)(BossXp.MissionExperienceF * Guild.GatherTripShare), Guild.ExperienceFor(new Adventurer("Ceci", Rank.F), gatherF));
-            Assert.AreEqual(56, Guild.ExperienceFor(new Adventurer("Ceci", Rank.F), gatherF));
-            Assert.AreEqual(150, Guild.ExperienceFor(rankE, gatherE));
-            Assert.AreEqual(28, Guild.ExperienceFor(rankE, gatherF)); // 565 * 0.1 * 0.5 = 28.25 -> 28
-            Assert.AreEqual(225, Guild.ExperienceFor(new Adventurer("Ceci", Rank.F), gatherE)); // 1500 * 0.1 * 1.5 = 225
+            Assert.AreEqual(150, Guild.ExperienceFor(new Adventurer("Ceci", Rank.F), gatherF));
+            Assert.AreEqual(400, Guild.ExperienceFor(rankE, gatherE));
+            Assert.AreEqual(75, Guild.ExperienceFor(rankE, gatherF)); // 750 * 0.2 * 0.5 = 75
+            Assert.AreEqual(600, Guild.ExperienceFor(new Adventurer("Ceci", Rank.F), gatherE)); // 2000 * 0.2 * 1.5 = 600
 
             // A personal trip always gives 0, even when it carries a Gathers resource or IsDungeon flag.
             Assert.AreEqual(0, Guild.ExperienceFor(new Adventurer("Dani", Rank.F), personalGather));

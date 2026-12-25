@@ -343,9 +343,9 @@ namespace AdventurersGuild.Core
 
         public int GuildShare(Mission m) => m == null || m.Personal ? 0 : (int)Math.Round(m.Reward * (1 + Commission), MidpointRounding.AwayFromZero) - m.Reward;
 
-        // Share of a dungeon's simulated experience awarded by non-dungeon missions: jobs match their 100/400 pay ratio.
-        public const double JobShare = 0.25;
-        public const double GatherTripShare = 0.1;
+        // Share of a dungeon's simulated experience awarded by non-dungeon missions (RPG quest/gather pacing).
+        public const double JobShare = 0.45;
+        public const double GatherTripShare = 0.20;
 
         // Per member, not split: full for a mission of their rank, half one below, one and a half one above.
         static readonly double[] ExperienceByRelativeTier = { 0.5, 1, 1.5 };

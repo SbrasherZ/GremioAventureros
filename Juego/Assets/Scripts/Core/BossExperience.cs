@@ -16,7 +16,8 @@ namespace AdventurersGuild.Core
         // Contract or dungeon completed (§6.4, proposed there). shortcut: D and above pay like E until the curve from D exists.
         public const int ContractBonusF = 100, ContractBonusE = 250;
         // Simulated missions without the Boss award a whole dungeon's experience so NPCs keep pace (docs/borradores/enemigos.md §6.4).
-        public const int MissionExperienceF = 565, MissionExperienceE = 1500;
+        // Scaled proportionally across ranks (F->E ~2.67x, then 2x per rank) matching ToNextLevel.
+        public const int MissionExperienceF = 750, MissionExperienceE = 2000;
         // Small sources by rarity (Common..Mythic): almost nothing so experience centres on fighting enemies.
         // No gathering or crafting by the Boss exists yet, so nothing calls these; they are the plug-in point.
         static readonly int[] GatheredByRarity = { 1, 2, 4, 8, 15, 30 };
