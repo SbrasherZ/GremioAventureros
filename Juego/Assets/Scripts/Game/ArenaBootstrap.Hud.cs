@@ -923,22 +923,34 @@ public sealed partial class ArenaBootstrap
             // A hostile behind rock or unlit in the dark cave shows no name or bar: it would give its position away.
             if (!ShouldShowEnemyBar(e)) continue;
             float sx = p.x, sy = Screen.height - p.y;
-            float bw = Mathf.Round(86f * s), bh = Mathf.Round(7f * s);
+            bool isElite = !e.Ally && e.Spec.Elite != EliteKind.None;
+            bool hasTrait = !e.Ally && !isElite && e.Spec.Trait != EnemyTrait.None;
+            float bw = Mathf.Round((isElite ? 104f : 86f) * s), bh = Mathf.Round((isElite ? 9f : 7f) * s);
             // Name and bar under the top-right HUD would peek out from beneath it: hidden while they overlap.
             if (topRightHudRect.Overlaps(new Rect(sx - Mathf.Round(120f * s), sy - Mathf.Round(40f * s), Mathf.Round(240f * s), Mathf.Round(50f * s)))) continue;
+            var barRect = new Rect(sx - bw * 0.5f, sy - bh * 0.5f, bw, bh);
+            if (isElite || hasTrait)
+            {
+                // Subtle WoW-style metallic frame around Elite (gold) or Trait (silver) health bars.
+                Color frameCol = isElite ? new Color(1f, 0.80f, 0.20f, 0.95f) : new Color(0.75f, 0.82f, 0.90f, 0.85f);
+                float pad = isElite ? 2f : 1f;
+                DrawThemedFrame(new Rect(barRect.x - pad, barRect.y - pad, barRect.width + pad * 2f, barRect.height + pad * 2f),
+                    new Color(0.06f, 0.06f, 0.08f, 0.85f), frameCol, isElite ? 2 : 1);
+            }
             string barLabel = ShowNumbers ? $"{e.Health:0}/{e.MaxHealth:0}" : null;
-            DrawFancyBar(new Rect(sx - bw * 0.5f, sy - bh * 0.5f, bw, bh), $"enemy.{e.GetHashCode()}", e.Health / e.MaxHealth, HealthRed, barLabel, ticks: false);
-            DrawBarrierStrip(new Rect(sx - bw * 0.5f, sy - bh * 0.5f, bw, bh), e.Barrier, s);
+            DrawFancyBar(barRect, $"enemy.{e.GetHashCode()}", e.Health / e.MaxHealth, HealthRed, barLabel, ticks: false);
+            DrawBarrierStrip(barRect, e.Barrier, s);
 
             string state = StateTag(e);
             string carried = e.Spec.Species == Species.Goblin && e.Spec.Duelist == null ? DisplayText.Carried(e.Spec.Weapon) : "";
             string extra = string.IsNullOrEmpty(carried) ? "" : " " + carried;
             string shown = outingCompanions.TryGetValue(e, out var who) ? who.WorldName : e.Name; // a companion: nothing before shaking hands
-            string nameTag = shown + extra + (state != null ? $"\n{state}" : "");
+            string prefix = isElite ? "★ " : hasTrait ? "◆ " : "";
+            string nameTag = prefix + shown + extra + (state != null ? $"\n{state}" : "");
             float tw = Mathf.Round(240f * s), th = Mathf.Round(30f * s);
             GUI.color = new Color(0f, 0f, 0f, 0.8f);
             GUI.Label(new Rect(sx - tw * 0.5f + 1f, sy - bh * 0.5f - th - 1f, tw, th), nameTag, tagStyle);
-            GUI.color = UiTheme.TextColor;
+            GUI.color = isElite ? new Color(1f, 0.85f, 0.28f) : hasTrait ? new Color(0.95f, 0.90f, 0.72f) : UiTheme.TextColor;
             GUI.Label(new Rect(sx - tw * 0.5f, sy - bh * 0.5f - th - 2f, tw, th), nameTag, tagStyle);
             if (e.Statuses.Any)
             {

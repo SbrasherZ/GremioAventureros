@@ -200,31 +200,6 @@ public sealed class ArenaEnemy : MonoBehaviour
             ring.gameObject.SetActive(true);
             e.allyRing = ring;
         }
-        else if (spec.IsBoss || spec.Elite != EliteKind.None || spec.Trait != EnemyTrait.None)
-        {
-            bool strongElite = spec.Elite != EliteKind.None;
-            Color auraColor = spec.IsBoss ? new Color(1f, 0.22f, 0.14f)
-                : strongElite ? new Color(0.85f, 0.25f, 1f)
-                : new Color(0.95f, 0.58f, 0.15f);
-            var aura = CombatFx.Marker(go.transform);
-            CombatFx.Tint(aura, auraColor);
-            aura.localPosition = new Vector3(0f, 0.025f, 0f);
-            aura.localScale = Vector3.one * (e.Radius * (spec.IsBoss ? 2.1f : 1.75f));
-            aura.gameObject.SetActive(true);
-
-            if (spec.IsBoss || strongElite)
-            {
-                var auraLightGo = new GameObject("EliteAuraLight");
-                auraLightGo.transform.SetParent(go.transform, false);
-                auraLightGo.transform.localPosition = new Vector3(0f, e.Height * 0.6f, 0f);
-                var light = auraLightGo.AddComponent<Light>();
-                light.type = LightType.Point;
-                light.color = auraColor;
-                light.range = spec.IsBoss ? 4.5f : 3.2f;
-                light.intensity = spec.IsBoss ? 1.15f : 0.75f;
-                light.shadows = LightShadows.None;
-            }
-        }
         e.renderers = e.body.GetComponentsInChildren<MeshRenderer>();
         e.originals = new Material[e.renderers.Length];
         for (int i = 0; i < e.renderers.Length; i++) e.originals[i] = e.renderers[i].sharedMaterial;
