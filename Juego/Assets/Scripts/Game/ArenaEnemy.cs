@@ -1831,14 +1831,53 @@ public sealed class ArenaEnemy : MonoBehaviour
         return (dir, Quaternion.Euler(0, 90 * strafe, 0) * dir);
     }
 
+    const float CompanionSprintDistance = 5.5f;     // m behind the player before a companion sprints to keep up
+    const float CompanionCatchUpDistance = 10f;     // m behind the player where a gentle catch-up boost kicks in
+    const float CompanionCatchUpBoost = 1.15f;      // extra speed factor when far behind the player
+    const float RangedEscapeDistance = 3.5f;        // m at which a rushed archer/caster/healer quick-steps away
+    const float PursuitSprintDistance = 6.5f;       // m at which Instinctive+ fighters sprint to close distance
+    const float PursuitSprintFactor = 1.25f;        // speed multiplier when sprinting to close distance
+    const float FlankMateRadius = 2.6f;             // m around the target where an existing melee mate triggers flanking
+
+    float CompanionFollowSpeed(ArenaPlayer player, float followDist)
+    {
+        if (player.Sneaking) return MoveSpeed * SenseTuning.SneakSpeedFactor;
+        if (player.Sprinting || followDist > CompanionSprintDistance)
+        {
+            float sprint = MoveSpeed * CombatTuning.RunFactorAtBody;
+            if (followDist > CompanionCatchUpDistance) sprint *= CompanionCatchUpBoost;
+            return sprint;
+        }
+        return MoveSpeed;
+    }
+
+    bool HasFrontMate(Vector3 targetPos, Vector3 dir)
+    {
+        for (int i = 0; i < arena.Enemies.Count; i++)
+        {
+            var m = arena.Enemies[i];
+            if (!m || m == this || !m.Alive || m.Ally != Ally || m.Spec.Shoots) continue;
+            var toTarget = targetPos - m.transform.position;
+            toTarget.y = 0;
+            if (toTarget.sqrMagnitude > FlankMateRadius * FlankMateRadius) continue;
+            if (Vector3.Dot(toTarget.normalized, dir) > 0.35f) return true;
+        }
+        return false;
+    }
+
     void MoveShooter(Vector3 dir, Vector3 side, float distance, float speed, float dt)
     {
-        // Archers keep their distance, back off when rushed, and shoot with the token.
-        // Backed against a wall it can't retreat: it slides along the wall and shoots point-blank instead of freezing.
+        // Archers and casters keep their distance, quick-step when rushed (Trained+ or Ally), and slide along walls when cornered.
         bool cornered = distance < 6 && !arena.Inside(transform.position - dir * 1.5f, Radius);
+        if (distance < RangedEscapeDistance && Spec.CanDodge && (Ally || Mind.Band >= PericiaBand.Trained)
+            && Vigor.Current >= CombatTuning.EnemyDodgeVigor)
+        {
+            QuickStep(cornered ? side : -dir);
+            return;
+        }
         if (distance < 6) Move(cornered ? side : -dir, speed, dt);
         else if (distance > 14) Move(dir, speed, dt);
-        else Move(side, speed * 0.4f, dt);
+        else Move(side, speed * 0.45f, dt);
     }
 
     void Engage(ArenaPlayer player, Vector3 toPlayer, float distance, float dt)
@@ -1866,7 +1905,7 @@ public sealed class ArenaEnemy : MonoBehaviour
             }
             if (SitBesideResting(player, followDist)) return;
             Turn(followDir, 360, dt);
-            float followSpeed = MoveSpeed * (player.Sneaking ? SenseTuning.SneakSpeedFactor : 1f);
+            float followSpeed = CompanionFollowSpeed(player, followDist);
             if (followDist > (player.Resting ? RestGatherRadius : AllyTuning.FollowDistance)) Move(followDir, followSpeed, dt);
             return;
         }
@@ -1988,16 +2027,22 @@ public sealed class ArenaEnemy : MonoBehaviour
                 bool foeSwinging = Foe && Foe.State is EnemyState.Windup or EnemyState.Strike;
                 var step = foeSwinging ? Approach.None : Mind.StepIn(Time.timeAsDouble, distance - attackRange, Vigor.Current >= CombatTuning.EnemyDodgeVigor);
                 if (step != Approach.None) { QuickStep(step == Approach.In ? dir : (dir + side).normalized); return; }
-                Move(dir + side * 0.15f, speed, dt);
+                Vector3 targetPos = Foe ? Foe.transform.position : player.transform.position;
+                bool flank = (Ally || Mind.Band >= PericiaBand.Trained) && HasFrontMate(targetPos, dir);
+                float chaseSpeed = speed;
+                if (distance > PursuitSprintDistance && (Ally || Mind.Band >= PericiaBand.Instinctive) && Vigor.Current > Vigor.Max * 0.35f)
+                    chaseSpeed *= PursuitSprintFactor;
+                Move((dir + side * (flank ? 0.58f : 0.15f)).normalized, chaseSpeed, dt);
             }
             else StartAttack(1, false);
         }
         else
         {
-            // Waiting its turn: a ring a couple of metres out, circling.
-            float ring = Spec.PreferredRange + 2.2f;
+            // Waiting its turn: staggered concentric ring a couple of metres out, circling with Pericia-scaled urgency.
+            float ring = Spec.PreferredRange + 2.2f + (strafe > 0 ? 0.35f : -0.25f);
             var radial = distance > ring + 0.4f ? dir : distance < ring - 0.4f ? -dir : Vector3.zero;
-            Move((radial + side * 0.8f).normalized, speed * 0.55f, dt);
+            float orbitFactor = (Ally || Mind.Band >= PericiaBand.Instinctive) ? 0.72f : 0.55f;
+            Move((radial + side * 0.8f).normalized, speed * orbitFactor, dt);
         }
     }
 
@@ -2225,7 +2270,7 @@ public sealed class ArenaEnemy : MonoBehaviour
             }
             if (SitBesideResting(player, followDist)) return;
             Turn(followDir, 360, dt);
-            float followSpeed = MoveSpeed * (player.Sneaking ? SenseTuning.SneakSpeedFactor : 1f);
+            float followSpeed = CompanionFollowSpeed(player, followDist);
             if (followDist > (player.Resting ? RestGatherRadius : AllyTuning.FollowDistance)) Move(followDir, followSpeed, dt);
             return;
         }
@@ -2236,7 +2281,7 @@ public sealed class ArenaEnemy : MonoBehaviour
         var toEnemyDir = dist > 1e-4f ? toEnemy / dist : Facing;
         float speed = MoveSpeed;
 
-        // Back away if an enemy closes within RetreatRange, sliding along walls when cornered.
+        // Back away if an enemy closes within RetreatRange, quick-stepping when rushed and sliding along walls when cornered.
         if (dist < HealerTuning.RetreatRange)
         {
             Turn(toEnemy, 360, dt);
@@ -2245,6 +2290,11 @@ public sealed class ArenaEnemy : MonoBehaviour
             {
                 var sideDir = Quaternion.Euler(0, 90 * strafe, 0) * away;
                 away = arena.Inside(transform.position + sideDir * 1.5f, Radius) ? sideDir : -sideDir;
+            }
+            if (dist < RangedEscapeDistance && Spec.CanDodge && Vigor.Current >= CombatTuning.EnemyDodgeVigor)
+            {
+                QuickStep(away);
+                return;
             }
             Move(away, speed, dt);
             return;
@@ -2847,7 +2897,8 @@ public sealed class ArenaEnemy : MonoBehaviour
         Enter(EnemyState.Windup, windup);
         body.Cast(Attack, windup, Attack.Active + Attack.Recovery);
         // Self-buffs and non-damaging provokes are not strikes at the foe; a shot is seen as it leaves (Strike), not on the draw.
-        if (Foe && !Attack.Ranged && !NonDamagingSkill) Foe.See(Attack.Heavy ? PlayerMove.ChargeStart : PlayerMove.Basic, transform.position, Facing);
+        // Enemy heavies are committed swings (never feinted), so send PlayerMove.Heavy so allies and duelists of all Pericia bands react.
+        if (Foe && !Attack.Ranged && !NonDamagingSkill) Foe.See(Attack.Heavy ? PlayerMove.Heavy : PlayerMove.Basic, transform.position, Facing);
         hitDone = false;
         dashDone = false;
         var toFoe = FoePosition - transform.position;
