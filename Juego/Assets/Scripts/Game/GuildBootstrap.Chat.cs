@@ -192,15 +192,7 @@ public partial class GuildBootstrap
         }
         if (command == ChatCommand.Bid)
         {
-            if (int.TryParse(argument, out int bidAmt) && bidAmt > 0)
-            {
-                bool ok = TryViewerBid(name, bidAmt);
-                Reply(name, ok ? $"¡puja de {bidAmt}c registrada!" : "no hay subasta activa o tu puja es demasiado baja");
-            }
-            else
-            {
-                Reply(name, "usa !pujar <monto> (ejemplo: !pujar 250)");
-            }
+            Reply(name, ViewerBid(userId, argument));
             return;
         }
         if (command == ChatCommand.Tournament)

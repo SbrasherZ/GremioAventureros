@@ -2,6 +2,11 @@
 
 Actualizado: 2026-12-26. Es el punto de partida para retomar en una conversación nueva: con leer esto alcanza para seguir. Las decisiones con su motivo están en [DECISIONES.md](DECISIONES.md); lo que el autor tiene que contestar o mirar, en [borradores/pendientes_del_autor.md](borradores/pendientes_del_autor.md).
 
+## Ahora: Etapa A de la auditoría (2026-12-26)
+Leer `AUDITORIA_OPUS/EXECUTIVE_SUMMARY.md` y `AUDITORIA_OPUS/IMPROVEMENT_ROADMAP.md`. Release 0.3.1 cancelado.
+- **A1 subastas y `!pujar`**: hecho. Pagan con cobre real y reciben el arma (`Core/GuildAuction.cs`, `Guild.SellAuctioned`).
+- **Sigue**: A2 (resultado del asedio y bestiario al volver), A3 (invasión con límite), A4 (torneo y cocina), A5 (reputación por `Earn`).
+
 ## Rama `overhaul/v0.2.5` — `v0.1.8` → `v0.3.0` (2026-12-26)
 Trabajo aislado en `E:\GremioAventureros_v025` (rama `overhaul/v0.2.5`; el repo original `e:\GremioAventureros` sigue intacto en `0.1.7`). Resumen detallado en [`CHANGELOG_v018_a_v025.md`](../CHANGELOG_v018_a_v025.md) y anuncios para comunidad en [`discord/resumen_v018_a_v028.md`](discord/resumen_v018_a_v028.md) / [`discord/resumen_v030.md`](discord/resumen_v030.md).
 - **`v0.3.0`**: Tonemapping **ACES**, bloom calibrado, gradación por hora del día (`GraphicsApplier.SetTimeOfDayGrading`), atmósfera del salón con motas doradas y brasas (`HallAtmosphereFx` escalada con `GuildPrestigeRules`), animaciones `Celebrate()` y `LookTarget` (`AdventurerFigure`), `PetHeartBurst`, **10 nuevos modelos Blender + 4 iconos `256×256`** (`Yunque_v0/1`, `Fogon_v0/1`, `PodioSubasta_v0/1` interactivos con `E`, y **9 Mascotas Isekai por 6 Tiers `Común..Mítico`** adoptables en `F3` y acariciables con `E`), Taberna Viva integrada en `F5`, **Asedio de 2 Fases (`Modo Descanso ↔ Modo Combate`) con Murallas progresivas `0–5` (`Muralla_v1..5.fbx`, `Core/SiegeRules.cs`, `ArenaBootstrap.Siege.cs`)**. Verificado: **30/30 + 13/13 + 17/17 Unity EditMode PASS**.

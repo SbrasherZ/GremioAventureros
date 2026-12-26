@@ -32,26 +32,47 @@ public partial class GuildBootstrap
 
         if (activeAuction != null && activeAuction.IsActive && guild != null)
         {
-            bool done = activeAuction.Tick(Time.deltaTime, guild.Adventurers, rng);
+            bool done = activeAuction.Tick(Time.deltaTime, guild, rng);
             if (done)
             {
-                bool sold = activeAuction.Finish(guild);
+                bool sold = activeAuction.Finish(guild, rng);
                 GuildSfx.PlayGavelBang();
                 if (sold) GuildSfx.PlayCoinClink();
                 auctionFeedback = sold
                     ? Loc.T($"¡VENDIDO a {activeAuction.HighestBidder} por {activeAuction.CurrentBid}c!", $"SOLD to {activeAuction.HighestBidder} for {activeAuction.CurrentBid}c!")
-                    : Loc.T("Subasta finalizada sin ofertas.", "Auction ended with no bids.");
+                    : activeAuction.Leader == null
+                    ? Loc.T("Subasta finalizada sin ofertas.", "Auction ended with no bids.")
+                    : Loc.T($"Subasta anulada: {activeAuction.HighestBidder} no pudo cerrar la compra.", $"Auction void: {activeAuction.HighestBidder} could not complete the purchase.");
                 Save();
             }
         }
     }
 
-    public bool TryViewerBid(string viewerName, int amount)
+    public void StartAuction(Weapon weapon, int startingBid)
     {
-        if (activeAuction == null || !activeAuction.IsActive) return false;
-        bool ok = activeAuction.TryPlaceBid(viewerName, amount, isViewer: true);
-        if (ok) GuildSfx.PlayCoinClink();
-        return ok;
+        activeAuction = new GuildAuctionSession(weapon, startingBid, 25f, guild.HasLicense(GuildLicense.NobleAuctions));
+        GuildSfx.PlayGavelBang();
+        auctionFeedback = Loc.T("¡Subasta iniciada! Los NPCs y el chat pueden pujar.", "Auction started! NPCs and chat can bid.");
+    }
+
+    // A viewer bids with their own adventurer's coins; returns what to answer in chat.
+    string ViewerBid(string userId, string argument)
+    {
+        if (activeAuction == null || !activeAuction.IsActive) return "no hay subasta activa";
+        if (!int.TryParse(argument, out int amount) || amount <= 0) return "usa !pujar <monto> (ejemplo: !pujar 250)";
+        var bidder = guild.Adventurers.Find(a => a.ViewerId == userId);
+        if (bidder == null) return "primero entra al gremio con !unirse [clase]";
+        var result = activeAuction.TryPlaceBid(guild, bidder, amount);
+        if (result == BidResult.Accepted) GuildSfx.PlayCoinClink();
+        return result switch
+        {
+            BidResult.Accepted => $"¡puja de {amount}c registrada!",
+            BidResult.TooLow => $"la puja mínima es {activeAuction.MinimumBid}c",
+            BidResult.AlreadyLeading => "ya vas ganando la subasta",
+            BidResult.CannotPay => $"no te alcanza: tienes {bidder.Copper}c",
+            BidResult.NotUseful => "tu clase no usa esa arma o ya llevas una mejor",
+            _ => "no hay subasta activa",
+        };
     }
 
     void DrawAuctionPanel()
@@ -115,13 +136,12 @@ public partial class GuildBootstrap
         {
             var wp = guild.Storage[i];
             if (wp == null) continue;
+            bool hidden = Weapon.HasHiddenMagic(wp); // same rule as the shop: nobody buys an unappraised magic weapon
             int baseBid = Mathf.Max(50, (int)(((int)wp.Rarity + 1) * 90 * AppraisalRules.CertifiedValueMultiplier(wp)));
-            if (GUI.Button(new Rect(x, y, iw, 28f * s), $"{wp.Rarity} {wp.Family} · {Loc.T("Base", "Start")} {baseBid}c", UiTheme.Button))
-            {
-                activeAuction = new GuildAuctionSession(wp, baseBid, 25f, guild.HasLicense(GuildLicense.NobleAuctions));
-                GuildSfx.PlayGavelBang();
-                auctionFeedback = Loc.T("¡Subasta iniciada! Los NPCs y el chat pueden pujar.", "Auction started! NPCs and chat can bid.");
-            }
+            GUI.enabled = !hidden;
+            if (GUI.Button(new Rect(x, y, iw, 28f * s), $"{wp.Rarity} {wp.Family} · " + (hidden ? Loc.T("Tásala primero", "Appraise it first") : $"{Loc.T("Base", "Start")} {baseBid}c"), UiTheme.Button))
+                StartAuction(wp, baseBid);
+            GUI.enabled = true;
             y += 32f * s;
             shown++;
         }

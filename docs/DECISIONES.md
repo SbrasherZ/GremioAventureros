@@ -1023,3 +1023,21 @@ Toda armadura que tenga versión femenina debe tener también la masculina (y al
   - **Huella exacta por variante**: `v0` (Base) y `v1` (Variante 1) deben ocupar exactamente el mismo espacio para no desordenar el gremio al rotar estilos con `F`.
   - **Sin props falsos donde Unity genera ítems dinámicos**: `Tablon` sin papeles fijos y `Armero` sin armas modeladas.
   - **Alta detallación real y sin doble Empty al exportar FBX**: evitar primitivas geométricas sueltas (usar perfiles torneados, curvas 3D forjadas, cadenas con eslabones reales, Subdivision Surface en telas y uniones embutidas) y exportar siempre bajo un único `Empty` raíz (nunca `Empty -> Empty`) con `isReadable: 1` en Unity para evitar rotaciones dobles y soportar `MeshCollider`.
+
+## 2026-12-26: auditoría de la 0.3.1 y Etapa A (subastas)
+- **Release 0.3.1 cancelado** (autor). Se trabaja por la hoja de ruta de `AUDITORIA_OPUS/IMPROVEMENT_ROADMAP.md`; sin sistemas nuevos hasta cerrar las etapas A y B (propuesta del líder).
+- **Un solo estilo de arte dominante para todo el juego** (autor). La mezcla actual se tolera solo en pre-alfa. Cuál, sigue abierto.
+- **Subastas y `!pujar`** (el autor pidió arreglarlo; los detalles los decidió el líder y puede cambiarlos):
+  - Se puja con el cobre real del propio aventurero. El espectador necesita tener uno en el gremio (`!unirse`). Antes nadie pagaba y una puja del chat creaba dinero.
+  - El ganador paga, se lleva el arma y la empuña; el gremio cobra menos el impuesto, como en la tienda.
+  - Solo puja quien usaría el arma: su clase la maneja y mejora la que lleva.
+  - Los NPC pujan si pueden pagarlo cómodamente. Los aventureros de espectadores solo pujan por orden de su dueño.
+  - Las armas mágicas sin tasar no se subastan, igual que en la tienda.
+  - El arma queda en el almacén hasta el final. Si se retira, o el ganador ya no puede pagar o se fue, la subasta se anula y nadie paga.
+
+## 2026-12-26: rumbo del juego y reparto de trabajo (autor)
+- **La invasión llega a mitad de partida**, como consecuencia: las mazmorras sin despejar acumulan corrupción y, si se descuidan, invaden. No es parte del comienzo ni algo que el jugador active con un botón. Las tareas A3 y C2 siguen esta regla.
+- **La primera media hora** muestra la vida del gremio: contratos y salidas, mazmorras, aventureros que se equipan, abren tiendas, levantan casas y trabajan con sus animaciones.
+- **Tráiler**: el autor imagina unos 3 minutos con todo eso; la invasión aparece como "también te puede pasar". Se hace de cero, sin mirar el anterior.
+- **La mazmorra de cueva no convence al autor** ("es como muy raro"). Falta precisar qué, con capturas, antes de cambiarla.
+- **Reparto**: el líder (Claude) lleva todo el desarrollo y recomienda; el autor tiene la última palabra y aprueba arte, armaduras y armas.

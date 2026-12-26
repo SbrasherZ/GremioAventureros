@@ -1225,13 +1225,44 @@ namespace AdventurersGuild.Core
                 seller.Copper += net;
             }
 
+            WieldPurchase(buyer, bestMain, bestOff, seller, rng);
+            return (bestWeapon, seller, effectivePrice);
+        }
+
+        // Equips what was bought, remembers the purchase and stashes the weapons it replaces.
+        void WieldPurchase(Adventurer buyer, Weapon bestMain, Weapon bestOff, Adventurer seller, Random rng)
+        {
             var oldMain = buyer.MainHand;
             var oldOff = buyer.OffHand;
             buyer.Equip(bestMain, bestOff);
             buyer.Memories.Add(MemoryKind.Purchase, seller?.Name ?? Memory.BossId, null, Day, Feeling.Joy, MemoryWeights.Purchase);
             if (oldMain != null && oldMain != bestMain && oldMain != bestOff) StashLeftover(buyer, oldMain, rng);
             if (oldOff != null && oldOff != bestMain && oldOff != bestOff) StashLeftover(buyer, oldOff, rng);
-            return (bestWeapon, seller, effectivePrice);
+        }
+
+        // True when this appraised weapon would replace something the adventurer holds now.
+        public bool WouldWield(Adventurer a, Weapon w)
+        {
+            if (a == null || w == null || Weapon.HasHiddenMagic(w) || !a.CanWield(w)) return false;
+            var (main, off) = BestHands(a, new[] { a.MainHand, a.OffHand, w });
+            return main == w || off == w;
+        }
+
+        // Closes an auction: the bidder pays from their own purse and leaves holding the weapon. Changes nothing when it
+        // returns false (weapon withdrawn, bidder gone, coins spent meanwhile or a better weapon in hand).
+        public bool SellAuctioned(Weapon w, Adventurer buyer, int price, Random rng)
+        {
+            if (price < 1 || buyer == null || buyer == PlayerAdventurer || !Adventurers.Contains(buyer)
+                || buyer.Copper < price || !WouldWield(buyer, w) || !Storage.Remove(w)) return false;
+            int tax = Kingdoms.ApplySaleTax(Kingdom, price);
+            buyer.Copper -= price;
+            Copper += price - tax;
+            WeaponsSoldToday++;
+            WeaponSalesToday += price - tax;
+            SaleTaxToday += tax;
+            var (main, off) = BestHands(buyer, new[] { buyer.MainHand, buyer.OffHand, w });
+            WieldPurchase(buyer, main, off, null, rng);
+            return true;
         }
 
         // The Crown pays amount; with debt it withholds 25 % (no more than withholdingCap) until it is paid off.

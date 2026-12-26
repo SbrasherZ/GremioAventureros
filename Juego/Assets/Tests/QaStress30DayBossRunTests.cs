@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using AdventurersGuild.Core;
 using NUnit.Framework;
 
@@ -105,10 +106,14 @@ namespace AdventurersGuild.Core.Tests
 
                     // Auction a crafted weapon.
                     var wp = WeaponGenerator.Generate(WeaponFamily.Sword, 100 + day, day, Rarity.Rare);
+                    wp.AppraisedValue = 150;
+                    g.Storage.Add(wp);
+                    long coins = g.Copper + g.SaleTaxToday + g.Adventurers.Sum(a => (long)a.Copper);
                     var auction = new GuildAuctionSession(wp, 150, 10f, g.HasLicense(GuildLicense.NobleAuctions));
-                    auction.TryPlaceBid("ViewerQA", 220, isViewer: true);
-                    auction.Tick(11f, g.Adventurers, rng);
-                    auction.Finish(g);
+                    foreach (var a in g.Adventurers) auction.TryPlaceBid(g, a, auction.MinimumBid);
+                    auction.Tick(11f, g, rng);
+                    auction.Finish(g, rng);
+                    Assert.AreEqual(coins, g.Copper + g.SaleTaxToday + g.Adventurers.Sum(a => (long)a.Copper), "An auction moves coins, it never makes them.");
                     totalAuctions++;
 
                     // Tournament with 8 adventurers.

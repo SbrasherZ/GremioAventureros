@@ -48,6 +48,41 @@ public class ViewerChatTests : GuildSceneFixture
         yield return Until(() => Time.time >= end, seconds + 1, "time to pass", false, everyFrame);
     }
 
+    [UnityTest, Timeout(120000)]
+    public IEnumerator ViewersBidOnlyTheirOwnCoins()
+    {
+        chat = new SimulatedChat();
+        GuildBootstrap.ChatSource = chat;
+        var guild = Game.Guild;
+        foreach (var a in guild.Adventurers) a.Copper = 0; // no NPC competes
+        chat.Send("Ana", "!pujar 250");
+        chat.Send("Ana", "!invocar guerrero"); // inside the cooldown: ignored
+        yield return Wait(Cooldown);
+        StringAssert.Contains("no hay subasta activa", LastReplyTo("Ana"));
+        chat.Send("Ana", "!invocar guerrero");
+        yield return Wait(Cooldown);
+        var ana = Viewer("ana").Data;
+        ana.Copper = 1000;
+        var sword = WeaponGenerator.Generate(WeaponFamily.Sword, 11, 22, Rarity.Rare);
+        sword.AppraisedValue = 200;
+        guild.Storage.Add(sword);
+        int till = guild.Copper;
+        Game.StartAuction(sword, 200);
+
+        chat.Send("Ana", "!pujar 2000000000");
+        chat.Send("Bruno", "!pujar 250");
+        yield return Wait(Cooldown);
+        StringAssert.Contains("no te alcanza", LastReplyTo("Ana"));
+        StringAssert.Contains("!unirse", LastReplyTo("Bruno"));
+        chat.Send("Ana", "!pujar 250");
+        yield return Wait(Cooldown);
+        StringAssert.Contains("registrada", LastReplyTo("Ana"));
+        yield return Until(() => !guild.Storage.Contains(sword), 40f, "the hammer to fall");
+        Assert.AreEqual(sword, ana.MainHand);
+        Assert.LessOrEqual(ana.Copper, 750 + 200, "Ana paid 250 (her old sword may have been bought from her)");
+        Assert.LessOrEqual(guild.Copper, till + 250);
+    }
+
     [UnityTest, Timeout(300000)]
     public IEnumerator ViewersSummonCommandTheirAdventurersAndFindThemAfterAReboot()
     {
