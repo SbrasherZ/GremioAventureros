@@ -788,6 +788,7 @@ public partial class GuildBootstrap : MonoBehaviour
         SyncCounterQueuePositions();
         UpdateChat();
         UpdateEnchantingShortcut();
+        UpdateStreamOverlay();
         TickRumours();
         TickHappiness();
         AdvanceViewerNotice();
@@ -3123,6 +3124,7 @@ public partial class GuildBootstrap : MonoBehaviour
         DrawCounterBar();
         DrawContractsMenu();
         DrawEnchantingPanel();
+        DrawStreamOverlay();
         DrawClassTutorial();
         DrawClassMenu();
         DrawBossTutorial();

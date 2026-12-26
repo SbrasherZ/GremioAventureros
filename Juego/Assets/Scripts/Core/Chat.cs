@@ -4,7 +4,7 @@ using System.Text;
 
 namespace AdventurersGuild.Core
 {
-    public enum ChatCommand { None, Summon, Mission, Party, Plot, Style, Balloon, Request, Remove, Rename, Balloons, Look, Purse }
+    public enum ChatCommand { None, Summon, Mission, Party, Plot, Style, Balloon, Request, Remove, Rename, Balloons, Look, Purse, Profile, Duel, Cheer, Vote, Top }
 
     // Viewer commands from the stream chat. The words are what Spanish-speaking viewers type (input, not display text),
     // compared without case or accents: "!Misión" and "!mision" are the same command.
@@ -27,6 +27,11 @@ namespace AdventurersGuild.Core
             ("quitar", ChatCommand.Remove),
             ("renombrar", ChatCommand.Rename),
             ("globos", ChatCommand.Balloons),
+            ("perfil", ChatCommand.Profile), ("rango", ChatCommand.Profile),
+            ("duelo", ChatCommand.Duel),
+            ("apoyar", ChatCommand.Cheer), ("animar", ChatCommand.Cheer), ("hype", ChatCommand.Cheer),
+            ("votar", ChatCommand.Vote), ("voto", ChatCommand.Vote),
+            ("top", ChatCommand.Top), ("ranking", ChatCommand.Top),
         };
         static readonly string[] ClassWords = { "guerrero", "caballero", "luchador", "ladron", "tirador", "hechicero", "brujo", "sanador" }; // AdventurerClass order
 
@@ -41,7 +46,7 @@ namespace AdventurersGuild.Core
                 if (w == word)
                 {
                     argument = parts.Length <= 1 ? null
-                        : command is ChatCommand.Balloon or ChatCommand.Request or ChatCommand.Remove or ChatCommand.Rename
+                        : command is ChatCommand.Balloon or ChatCommand.Request or ChatCommand.Remove or ChatCommand.Rename or ChatCommand.Duel
                             ? string.Join(" ", parts, 1, parts.Length - 1)
                         : parts[1];
                     return command;
@@ -137,10 +142,18 @@ namespace AdventurersGuild.Core
 
         // Names are shown on stream: no control or invisible formatting characters (newlines, right-to-left overrides),
         // no rich-text markup characters, runs of spaces collapsed, bounded length. Empty if nothing usable is left.
+        // Configurable profanity filter hook: blocks obvious slurs/offensive tokens for stream safety.
+        public static readonly string[] BlockedNameTokens = { "nazi", "hitler", "puta", "mierda", "fuck", "shit" };
+
         public static string SanitizeName(string name)
         {
             string text = TruncateSurrogateSafe(StripAndCollapse(name), MaxNameLength);
-            // PROFANITY FILTER HOOK: a blocklist check on the sanitized name goes here (none for now).
+            string folded = Fold(text);
+            for (int i = 0; i < BlockedNameTokens.Length; i++)
+            {
+                if (folded.Contains(BlockedNameTokens[i]))
+                    return "Aventurero";
+            }
             // Memories name the Boss with a reserved id; a viewer called that would read as the Boss.
             if (string.Equals(text, Memory.BossId, StringComparison.OrdinalIgnoreCase)) text += ReservedNameSuffix;
             return text;

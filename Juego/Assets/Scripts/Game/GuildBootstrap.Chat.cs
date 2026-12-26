@@ -38,6 +38,9 @@ public partial class GuildBootstrap
         "!globo hola  —  tu aventurero lo dice en un globo\n" +
         "!estilo  —  aspecto nuevo al azar (hombre y mujer, uno y uno)\n" +
         "!bolsa  —  cuánta plata tienes\n" +
+        "!perfil  —  tu rango y nivel   !top  —  ranking MVP\n" +
+        "!apoyar  —  llenar barra de hype   !votar 1-3  —  encuesta\n" +
+        "!duelo @rival  —  duelo amistoso de viewers\n" +
         "!parcela  —  comprar terreno     !fachada  —  cambiar tu casa";
     bool showCommandGuide;
     GUIStyle twitchFeedTitleStyle, guideTitleStyle, guideTextStyle;
@@ -165,10 +168,43 @@ public partial class GuildBootstrap
 
         string name = ChatCommands.SanitizeName(userName);
         if (name == "") name = "Anónimo";
+        if (command == ChatCommand.Cheer)
+        {
+            bool boom = StreamHype.Cheer(userId, Time.unscaledTime);
+            Reply(name, boom ? "¡BENDICIÓN DEL CHAT activada! (+10% EXP, +15% regen)" : $"¡Gracias por apoyar! Hype: {StreamHype.Value}/100");
+            return;
+        }
+        if (command == ChatCommand.Vote)
+        {
+            if (int.TryParse(argument, out int opt) && StreamPoll.Vote(userId, opt))
+                Reply(name, $"voto registrado para opción {opt}");
+            else
+                Reply(name, "no hay encuesta activa (o usa !votar 1, 2 o 3)");
+            return;
+        }
+        if (command == ChatCommand.Top)
+        {
+            var top = ViewerTitles.TopByLevel(guild.Adventurers, 3);
+            if (top.Count == 0) Reply(name, "aún no hay viewers en el ranking");
+            else Reply(name, string.Join(" · ", top.ConvertAll(r => $"{r.Badge} {r.Name} [{r.Rank} Nv{r.Level}]")));
+            return;
+        }
         var npc = System.Array.Find(NpcsThisFrame(), n => n && !n.PlayerAvatar && n.Data.ViewerId == userId);
         if (command == ChatCommand.Summon) Summon(userId, name, argument, npc);
         else if (npc == null)
             Reply(name, pendingSummons.Exists(p => p.userId == userId) ? "sigues en la cola de invocación" : "primero entra al gremio con !unirse [clase]");
+        else if (command == ChatCommand.Profile)
+            Reply(name, $"{npc.Data.ShownName} [{npc.Data.Rank}] {DisplayText.Of(npc.Data.Class)} Nv {npc.Data.Level} · {Currency.Format(npc.Data.Copper)}");
+        else if (command == ChatCommand.Duel)
+        {
+            var rival = FindChatViewerByTarget(argument);
+            if (rival == null || rival == npc.Data) Reply(name, "usa !duelo @otro_viewer");
+            else
+            {
+                var res = ViewerDuelRules.Resolve(npc.Data, rival, rng);
+                Reply(name, $"¡DUELO! {res.Winner.ShownName} venció a {res.Loser.ShownName} en {res.Rounds} asaltos" + (res.CloseFinish ? " (¡final infartante!)" : ""));
+            }
+        }
         else if (command == ChatCommand.Balloon) Balloon(userId, name, argument, npc);
         else if (command == ChatCommand.Plot) Reply(name, PlotCommand(npc.Data)); // paperwork at any time: nobody has to walk
         else if (command == ChatCommand.Style) Reply(name, StyleCommand(npc.Data));
@@ -441,6 +477,7 @@ public partial class GuildBootstrap
             var gender = rng.Next(2) == 0 ? Gender.Male : Gender.Female;
             var adventurer = new Adventurer(name) { Gender = gender, Class = type, ViewerId = userId, Traits = guild.RollTraits(SaveFormat.StableHash(userId)) };
             Arrive(adventurer);
+            TriggerSummoningBeam();
             guild.Adventurers.Add(adventurer);
             Say(Spawn(adventurer, onCircle: true), "arrival");
             Log($"{name} fue invocado desde el chat{TraitList(adventurer, " ({0})")}", actor: adventurer);
