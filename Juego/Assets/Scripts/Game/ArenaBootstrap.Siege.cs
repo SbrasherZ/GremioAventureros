@@ -11,6 +11,7 @@ using UnityEngine.InputSystem;
 public sealed partial class ArenaBootstrap
 {
     public static SiegeSession PendingSiege;
+    public static SiegeSession ReturningSiege; // the fought siege, for the hall to settle (GuildBootstrap.ApplySiegeReturn)
 
     const float SiegeGateZ = -8.0f;
     const float SiegeBreachZ = -10.5f;
@@ -32,6 +33,18 @@ public sealed partial class ArenaBootstrap
     }
 
     public bool InSiege => activeSiege != null;
+
+    // Leaving before the end is losing: otherwise walking out would undo a bad fight.
+    void HandOverSiege()
+    {
+        if (activeSiege == null) return;
+        if (activeSiege.Phase != SiegePhase.Finished)
+        {
+            activeSiege.Defeated = true;
+            activeSiege.Conclude();
+        }
+        ReturningSiege = activeSiege;
+    }
 
     void BeginSiege(SiegeSession session)
     {
@@ -315,7 +328,7 @@ public sealed partial class ArenaBootstrap
                 return;
             }
             activeSiege.Defeated = true;
-            activeSiege.Settle(BossGuild);
+            activeSiege.Conclude();
             Banner(Loc.T("¡LA CIUDAD HA CAÍDO! Pulsa [L] para volver.", "THE TOWN FELL! Press [L] to return."), 5f);
             return;
         }
@@ -341,14 +354,14 @@ public sealed partial class ArenaBootstrap
                 }
                 else
                 {
-                    activeSiege.Settle(BossGuild);
+                    activeSiege.Conclude();
                     GuildSfx.PlayGachaChime(Rarity.Legendary);
                     Banner(Loc.T("¡VICTORIA PERFECTA EN MURALLAS! Pulsa [L] para volver.", "PERFECT WALL VICTORY! Press [L] to return."), 5f);
                 }
             }
             else if (activeSiege.Phase == SiegePhase.TownDefense)
             {
-                activeSiege.Settle(BossGuild);
+                activeSiege.Conclude();
                 GuildSfx.PlayGachaChime(Rarity.Rare);
                 Banner(Loc.T("¡PUEBLO DEFENDIDO! Pulsa [L] para volver al gremio.", "TOWN DEFENDED! Press [L] to return."), 5f);
             }

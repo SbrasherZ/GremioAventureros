@@ -203,7 +203,16 @@ namespace AdventurersGuild.Core
                 DamagedHomeOwners.Add(ownerName);
         }
 
+        bool applied;
+
         public void Settle(Guild guild)
+        {
+            Conclude();
+            Apply(guild);
+        }
+
+        // Works out the report without touching any guild: the arena plays on a copy that is dropped on the way back.
+        public void Conclude()
         {
             if (Phase == SiegePhase.Finished) return;
             Phase = SiegePhase.Finished;
@@ -224,7 +233,13 @@ namespace AdventurersGuild.Core
                 RewardShardCount = 2;
             }
 
-            if (guild == null) return;
+        }
+
+        // Pays the report into the guild that stays, once.
+        public void Apply(Guild guild)
+        {
+            if (guild == null || applied || Phase != SiegePhase.Finished) return;
+            applied = true;
             guild.SecretInvasionPool = 0;
             if (GuildRepairCost > 0)
                 guild.Copper = Math.Max(0, guild.Copper - GuildRepairCost);

@@ -1044,3 +1044,8 @@ Toda armadura que tenga versión femenina debe tener también la masculina (y al
 
 ## 2026-12-26: Puños del Luchador
 - Los puños importados no se funden ni se destruyen al equiparlos: el juego intentaba borrar el recurso original y en la versión compilada se veían vacíos.
+
+## 2026-12-26: Etapa A2: asedio y bestiario
+- El resultado del asedio en persona (victoria, derrota o retirada) vuelve al gremio y se cobra una sola vez.
+- Lo que se mata en salidas del gremio y en asedios queda en el bestiario; la arena de práctica no cuenta.
+- Retirarse del asedio con [K] es una derrota, y la pantalla lo avisa.

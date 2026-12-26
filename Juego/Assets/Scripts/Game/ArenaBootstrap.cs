@@ -71,6 +71,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         BossGear = null;
         BossGuild = null;
         ReturningBoss = null;
+        PendingSiege = ReturningSiege = null;
         BossLook = null;
         BossStats = null;
         BossClass = null;
@@ -380,6 +381,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
     {
         Time.timeScale = 1;
         FindAnyObjectByType<ArenaPlayer>()?.RecoverAmmo(); // what was shot in a fight still on: half comes back before the pack is handed over
+        FindAnyObjectByType<ArenaBootstrap>()?.HandOverSiege();
         ReturningBoss = BossGuild;
         SceneSwitch.Load(GuildScene, GuildBootstrap.BootAll, "GuildMaster Respawn", Loc.T("Volviendo al gremio…", "Returning to the guild…"));
     }
@@ -1196,7 +1198,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
             return;
         }
         Kills++;
-        if (BossGuild != null)
+        if (BossGuild != null && (IsGuildOuting || InSiege)) // practice kills teach nothing
             BossGuild.Bestiary.RecordKill(e.Spec.Species, e.Spec.Elite != EliteKind.None, e.Spec.IsBoss, BossGuild.Day);
         // Once the outing is decided (the Boss fell: defeat, DECISIONES 2026-11-26) the fight still on screen earns nobody experience.
         int xp = ActiveOuting != null && OutingEnded ? 0 : e.Spec.XpFor(ActiveKingdom);

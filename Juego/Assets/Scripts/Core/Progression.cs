@@ -129,6 +129,7 @@ namespace AdventurersGuild.Core
             PlayerSkillPicks.Clear();
             PlayerSkillPicks.AddRange(away.PlayerSkillPicks);
             PlayerPassives.Load(away.PlayerPassives.Ranks());
+            Bestiary.Load(new List<BestiaryEntry>(away.Bestiary.Entries.Values));
         }
 
         // The Game layer offers it only inside the guild.

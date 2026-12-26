@@ -452,6 +452,7 @@ public partial class GuildBootstrap : MonoBehaviour
             PlaceAtGateReturn();
         }
         else AdvanceDay(0); // a new guild (or a save from before days) starts its first day now: the Crown posts the morning's contracts
+        ApplySiegeReturn();
         if (guild.ClassPending) PlaceAtSummoningCircle(); // quit before reaching the crystal
         SyncTutorialAfterLoad();
         RefreshTown();
@@ -2839,6 +2840,23 @@ public partial class GuildBootstrap : MonoBehaviour
 
         if (guild.Rank > guildRankBefore) Promote();
         return story;
+    }
+
+    // The siege was fought on a copy of the guild: its report is paid here, once, and saved.
+    void ApplySiegeReturn()
+    {
+        var siege = ArenaBootstrap.ReturningSiege;
+        ArenaBootstrap.ReturningSiege = null;
+        if (siege == null) return;
+        var rankBefore = guild.Rank;
+        siege.Apply(guild);
+        Log(siege.Defeated
+            ? Loc.T($"La horda venció en las puertas: -{SiegeSession.DefeatReputationLoss} de reputación, reparaciones {Currency.Format(siege.GuildRepairCost)}",
+                    $"The horde won at the gate: -{SiegeSession.DefeatReputationLoss} reputation, repairs {Currency.Format(siege.GuildRepairCost)}")
+            : Loc.T($"¡Pueblo defendido! +{Currency.Format(siege.RewardCopper)}, +{siege.RewardReputation} de reputación, reparaciones {Currency.Format(siege.GuildRepairCost)}",
+                    $"Town defended! +{Currency.Format(siege.RewardCopper)}, +{siege.RewardReputation} reputation, repairs {Currency.Format(siege.GuildRepairCost)}"));
+        if (guild.Rank > rankBefore) Promote();
+        Save();
     }
 
     // The Crown raises the guild's charter: a log line and a banner with what the new rank unlocks.
