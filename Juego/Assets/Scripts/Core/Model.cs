@@ -37,6 +37,7 @@ namespace AdventurersGuild.Core
         public int LastNoteDay = -1; // the day of the last outgoing note sent to them (Guild.SendNote)
         public Gender Gender;
         public AdventurerClass Class;
+        public ClassPath Path; // awakened class path (v0.2.3, Level 15+)
         public bool ClassPending; // reincarnated and not yet verified at the vocation crystal (Guild.VerifyClass)
         public Rank Rank;      // rises only through the ascension mission
         public int Level;      // rises with experience, within the levels of the current rank

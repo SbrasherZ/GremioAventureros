@@ -87,6 +87,9 @@ namespace AdventurersGuild.Core
         public int PlayerExperience; // toward the next level; 0 at the top level
         public int DungeonsCompleted; // player-led dungeon outings ending in victory
         public readonly BestiaryBook Bestiary = new BestiaryBook();
+        public readonly List<TitleId> UnlockedTitles = new List<TitleId>();
+        public TitleId EquippedTitle;
+        public ClassPath BossPath;
         internal readonly int[] playerJobExperience = new int[GatherTuning.JobCount]; // per GatherJob for the Boss (in adventurer mode, PlayerAdventurer holds it); internal: SaveFormat reads and restores it
 
         public int BossJobExperience(GatherJob job)

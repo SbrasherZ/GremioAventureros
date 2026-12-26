@@ -3426,7 +3426,21 @@ public sealed class ArenaEnemy : MonoBehaviour
             }
             if (Spec.IsBoss || Spec.Elite != EliteKind.None) dmgMult *= wp.VsEliteBossFactor;
             if (EliteAffixRules.Has(Affixes, EliteAffix.Ironhide)) dmgMult *= EliteAffixTuning.IronhideDamageTakenFactor;
-            if (ArenaBootstrap.BossGuild != null) dmgMult *= 1f + ArenaBootstrap.BossGuild.Bestiary.DamageBonusFor(Spec.Species);
+            if (ArenaBootstrap.BossGuild != null)
+            {
+                var bg = ArenaBootstrap.BossGuild;
+                dmgMult *= 1f + bg.Bestiary.DamageBonusFor(Spec.Species);
+                var titleInfo = TitleCatalog.Of(bg.EquippedTitle);
+                dmgMult *= 1f + titleInfo.DamageBonus;
+                if (bg.BossPath != ClassPath.None) dmgMult *= ClassPathRules.Of(bg.BossPath).DamageFactor;
+                if (arena.ActiveOuting?.Party != null && arena.ActiveOuting.Party.Length > 0)
+                {
+                    var partyClasses = new System.Collections.Generic.List<AdventurerClass> { bg.PlayerClass };
+                    for (int pi = 0; pi < arena.ActiveOuting.Party.Length; pi++)
+                        if (arena.ActiveOuting.Party[pi] != null) partyClasses.Add(arena.ActiveOuting.Party[pi].Class);
+                    dmgMult *= PartySynergyRules.Evaluate(partyClasses).DamageFactor;
+                }
+            }
             if (nextHeavyBonusUntil > Time.time && b.Heavy)
             {
                 dmgMult *= 1f + nextHeavyBonusShare;
