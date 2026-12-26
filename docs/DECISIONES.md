@@ -1056,3 +1056,9 @@ Toda armadura que tenga versión femenina debe tener también la masculina (y al
 - La defensa se resuelve una sola vez por horda. No hay botón para invocarla y F11 ya no la dispara.
 - Defienden los 8 mejores aventureros más 20 por nivel de muralla. Amenaza: 120 + 8 por día + 60 por rango del gremio + 6 por escalada.
 - Durante el asedio no funcionan las teclas de la arena de práctica.
+
+## 2026-12-26: Etapas A4 y A5: torneo, cocina y reputación
+- Torneo: uno cada 7 días. El gremio paga 250 de cobre al campeón y gana 30 de reputación.
+- Taberna: cada plato lo compra el aventurero con más hambre (menos de 75) que pueda pagarlo, con su propio cobre. Servir no da reputación. Limpiar da 5 de cobre y nada de reputación.
+- Cocina, alquimia, sastrería y curtido piden tener el oficio; practicar cuesta 10 de cobre.
+- Toda la reputación ganada pasa por `Earn`. Guardado versión 86 (`NextTournamentDay`).

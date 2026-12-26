@@ -160,19 +160,19 @@ public partial class GuildBootstrap
                 y += 30f * s;
             }
             int count = guild.Adventurers.Count;
-            GUI.enabled = count >= 4;
+            GUI.enabled = GuildTournamentBracket.CanHold(guild);
             if (GUI.Button(new Rect(x, y, iw, 30f * s), Loc.T($"Iniciar Torneo ({Mathf.Min(8, count >= 8 ? 8 : 4)} luchadores)", $"Start Tournament ({Mathf.Min(8, count >= 8 ? 8 : 4)} fighters)"), UiTheme.Button))
             {
-                activeTournament = new GuildTournamentBracket(guild.Adventurers, 250);
+                activeTournament = new GuildTournamentBracket(guild.Adventurers);
                 GuildSfx.PlayGavelBang();
                 auctionFeedback = Loc.T("¡Torneo abierto!", "Tournament started!");
             }
             GUI.enabled = true;
-            if (count < 4)
-            {
-                y += 36f * s;
-                GUI.Label(new Rect(x, y, iw, 24f * s), Loc.T("Necesitas al menos 4 aventureros en el gremio.", "Need at least 4 adventurers in the guild."), UiTheme.WindowSmall);
-            }
+            y += 36f * s;
+            GUI.Label(new Rect(x, y, iw, 24f * s),
+                count < 4 ? Loc.T("Necesitas al menos 4 aventureros en el gremio.", "Need at least 4 adventurers in the guild.")
+                : guild.Day < guild.NextTournamentDay ? Loc.T($"Próximo torneo: día {guild.NextTournamentDay}.", $"Next tournament: day {guild.NextTournamentDay}.")
+                : Loc.T($"El gremio paga la bolsa del campeón: {GuildTournamentBracket.DefaultPrize}c.", $"The guild pays the champion's purse: {GuildTournamentBracket.DefaultPrize}c."), UiTheme.WindowSmall);
             return;
         }
 
@@ -182,9 +182,11 @@ public partial class GuildBootstrap
             GuildSfx.PlayWaxStamp();
             if (activeTournament.IsFinished)
             {
-                activeTournament.AwardChampion(guild);
+                var rankBefore = guild.Rank;
+                int purse = activeTournament.AwardChampion(guild);
+                if (guild.Rank > rankBefore) Promote();
                 GuildSfx.PlayGachaChime(Rarity.Legendary);
-                auctionFeedback = Loc.T($"¡Torneo terminado! +30 Reputación y +{activeTournament.PrizeCopper}c.", $"Tournament finished! +30 Reputation & +{activeTournament.PrizeCopper}c.");
+                auctionFeedback = Loc.T($"¡Torneo terminado! +{GuildTournamentBracket.Reputation} de reputación. {activeTournament.Champion.ShownName} se lleva {purse}c.", $"Tournament finished! +{GuildTournamentBracket.Reputation} reputation. {activeTournament.Champion.ShownName} takes {purse}c.");
                 Save();
             }
             else if (!string.IsNullOrEmpty(line))

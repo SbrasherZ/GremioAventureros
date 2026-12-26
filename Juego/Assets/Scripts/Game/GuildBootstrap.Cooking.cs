@@ -9,6 +9,7 @@ using UnityEngine.InputSystem;
 // - Practice Tailor (TailorSeamSession) & Tanner (TannerCutSession) minigames for XP & quality.
 public partial class GuildBootstrap
 {
+    const int PracticeCost = 10; // scraps spent on each practice piece
     bool showTradesPanel;
     string tradesFeedback;
 
@@ -44,7 +45,9 @@ public partial class GuildBootstrap
         GUI.Label(new Rect(x, y, iw, 28f * s), Loc.T("[ Cocina y Oficios · Minijuegos ]", "[ Kitchen & Trades · Minigames ]"), UiTheme.WindowTitle);
         y += 34f * s;
 
-        GUI.Label(new Rect(x, y, iw, 22f * s), Loc.T("Cocina (comidas con buffs · Minijuego de Llama):", "Kitchen (buff meals · Flame Control):"), UiTheme.WindowSmall);
+        GUI.Label(new Rect(x, y, iw, 22f * s), guild.PlayerMainJobLevel(MainJob.Cook) > 0
+            ? Loc.T("Cocina (comidas con buffs · Minijuego de Llama):", "Kitchen (buff meals · Flame Control):")
+            : Loc.T("Cocina: necesitas el Libro de Cocinero Principiante.", "Kitchen: you need the Beginner Cook's Book."), UiTheme.WindowSmall);
         y += 24f * s;
 
         (string id, string label, int cost, bool elaborated)[] dishes =
@@ -59,7 +62,7 @@ public partial class GuildBootstrap
         int cookLv = guild.PlayerMainJobLevel(MainJob.Cook);
         foreach (var d in dishes)
         {
-            GUI.enabled = guild.Copper >= d.cost;
+            GUI.enabled = cookLv > 0 && guild.Copper >= d.cost;
             if (GUI.Button(new Rect(x, y, iw, 26f * s), $"{d.label} · {d.cost}c", UiTheme.Button))
             {
                 var dish = d;
@@ -87,7 +90,7 @@ public partial class GuildBootstrap
         y += 24f * s;
 
         int alchLv = guild.PlayerMainJobLevel(MainJob.Alchemist);
-        GUI.enabled = guild.Copper >= 15;
+        GUI.enabled = alchLv > 0 && guild.Copper >= 15;
         if (GUI.Button(new Rect(x, y, iw, 28f * s), Loc.T("Alquimia · Destilar Sello Purificador (15c)", "Alchemy · Brew Purifier Seal (15c)"), UiTheme.Button))
         {
             CraftingMinigameHud.Open(new AlchemistCauldronSession(alchLv, 1), Loc.T("Alquimia · Caldero", "Alchemy · Cauldron"), done =>
@@ -111,25 +114,32 @@ public partial class GuildBootstrap
 
         float half = (iw - 8f * s) * 0.5f;
         int tailorLv = guild.PlayerMainJobLevel(MainJob.Tailor);
-        if (GUI.Button(new Rect(x, y, half, 28f * s), Loc.T("Sastrería · Costura", "Tailor · Seam"), UiTheme.Button))
+        GUI.enabled = tailorLv > 0 && guild.Copper >= PracticeCost;
+        if (GUI.Button(new Rect(x, y, half, 28f * s), Loc.T($"Sastrería · Práctica ({PracticeCost}c)", $"Tailor · Practice ({PracticeCost}c)"), UiTheme.Button))
         {
             CraftingMinigameHud.Open(new TailorSeamSession(tailorLv, Rarity.Common), Loc.T("Sastrería · Costura de Patrón", "Tailor · Seam Pattern"), done =>
             {
+                if (guild.Copper < PracticeCost) return;
+                guild.Copper -= PracticeCost;
                 guild.GainPlayerMainJobExperience(MainJob.Tailor, 18 + (done.Quality == CraftQuality.Masterwork ? 12 : 0));
                 tradesFeedback = Loc.T($"Costura completada: {done.Quality} ({done.NormalizedScore * 100f:0}%)", $"Seam completed: {done.Quality} ({done.NormalizedScore * 100f:0}%)");
                 Save();
             });
         }
         int tannerLv = guild.PlayerMainJobLevel(MainJob.Tanner);
-        if (GUI.Button(new Rect(x + half + 8f * s, y, half, 28f * s), Loc.T("Curtiduría · Corte", "Tanner · Hide Cut"), UiTheme.Button))
+        GUI.enabled = tannerLv > 0 && guild.Copper >= PracticeCost;
+        if (GUI.Button(new Rect(x + half + 8f * s, y, half, 28f * s), Loc.T($"Curtiduría · Práctica ({PracticeCost}c)", $"Tanner · Practice ({PracticeCost}c)"), UiTheme.Button))
         {
             CraftingMinigameHud.Open(new TannerCutSession(tannerLv, Rarity.Common), Loc.T("Curtiduría · Corte de Cuero", "Tanner · Hide Cut"), done =>
             {
+                if (guild.Copper < PracticeCost) return;
+                guild.Copper -= PracticeCost;
                 guild.GainPlayerMainJobExperience(MainJob.Tanner, 18 + (done.Quality == CraftQuality.Masterwork ? 12 : 0));
                 tradesFeedback = Loc.T($"Corte completado: {done.Quality} ({done.NormalizedScore * 100f:0}%)", $"Cut completed: {done.Quality} ({done.NormalizedScore * 100f:0}%)");
                 Save();
             });
         }
+        GUI.enabled = true;
         y += 38f * s;
 
         GUI.Label(new Rect(x, y, iw, 20f * s),
@@ -152,17 +162,19 @@ public partial class GuildBootstrap
         {
             string[] order = { SurvivalTuning.FeastId, SurvivalTuning.ArcaneSoupId, SurvivalTuning.RoastId, SurvivalTuning.StewId, NeedsTuning.BreadId };
             bool servedAny = false;
+            // Only who is in town can sit down: those out on a mission do not pay for a meal here.
+            var diners = System.Array.ConvertAll(System.Array.FindAll(NpcsThisFrame(), n => n && !n.PlayerAvatar && n.Current != AdventurerNpc.State.OnMission), n => n.Data);
             foreach (var dishId in order)
             {
-                var (served, earned) = TavernService.ServeDish(dishId, guild);
+                var (served, earned) = TavernService.ServeDish(dishId, guild, diners);
                 if (!served) continue;
                 servedAny = true;
                 GuildSfx.PlayCoinClink();
-                tradesFeedback = Loc.T($"¡Plato servido! Ganaste +{earned}c y +3 Reputación.", $"Dish served! Earned +{earned}c & +3 Reputation.");
+                tradesFeedback = Loc.T($"¡Plato servido! Ganaste +{earned}c.", $"Dish served! Earned +{earned}c.");
                 Save();
                 break;
             }
-            if (!servedAny) tradesFeedback = Loc.T("No tienes platos cocinados en tu mochila.", "No cooked dishes in your backpack.");
+            if (!servedAny) tradesFeedback = Loc.T("No tienes platos cocinados, o nadie con hambre puede pagarlos.", "No cooked dishes, or nobody hungry can pay for them.");
         }
         y += 32f * s;
 

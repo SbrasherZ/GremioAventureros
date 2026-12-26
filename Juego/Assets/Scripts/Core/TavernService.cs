@@ -18,7 +18,6 @@ namespace AdventurersGuild.Core
     {
         public const int MaxMesses = 8;
         public const int CleanTipCopper = 5;
-        public const int CleanReputation = 2;
         public const int WaiterHireCost = 1500;
         public const float WaiterCleanInterval = 20f;
 
@@ -64,7 +63,6 @@ namespace AdventurersGuild.Core
                 if (guild != null)
                 {
                     guild.Copper += CleanTipCopper;
-                    guild.Reputation += CleanReputation;
                 }
                 return true;
             }
@@ -97,11 +95,13 @@ namespace AdventurersGuild.Core
             return 0;
         }
 
-        public (bool served, int earnedCopper) ServeDish(string dishId, Guild guild)
+        public const double DinerHunger = 75; // above this nobody sits down to eat
+
+        // The hungriest diner who can comfortably pay buys the dish: the coins leave their purse for the till.
+        public (bool served, int earnedCopper) ServeDish(string dishId, Guild guild, IEnumerable<Adventurer> diners = null)
         {
             if (string.IsNullOrEmpty(dishId) || guild?.PlayerGear == null) return (false, 0);
             if (guild.PlayerGear.CountResource(dishId) <= 0) return (false, 0);
-            if (!guild.PlayerGear.RemoveResourceUnits(dishId, 1)) return (false, 0);
             int basePay = dishId switch
             {
                 SurvivalTuning.FeastId => 150,
@@ -113,8 +113,16 @@ namespace AdventurersGuild.Core
             };
             if (guild.HasLicense(GuildLicense.GourmetTavern))
                 basePay = (int)Math.Round(basePay * 1.25f);
+            Adventurer diner = null;
+            foreach (var a in diners ?? guild.Adventurers)
+                if (a != null && a != guild.PlayerAdventurer && a.Hunger < DinerHunger && guild.CanComfortablyPay(a, basePay) && (diner == null || a.Hunger < diner.Hunger))
+                    diner = a;
+            if (diner == null || !guild.PlayerGear.RemoveResourceUnits(dishId, 1)) return (false, 0);
+            var dish = Consumables.Find(dishId);
+            diner.Hunger = Math.Min(NeedsTuning.Full, diner.Hunger + (dish?.Hunger ?? 0));
+            diner.Thirst = Math.Min(NeedsTuning.Full, diner.Thirst + (dish?.Thirst ?? 0));
+            diner.Copper -= basePay;
             guild.Copper += basePay;
-            guild.Reputation += 3;
             return (true, basePay);
         }
     }

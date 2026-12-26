@@ -60,6 +60,7 @@ namespace AdventurersGuild.Core
     public sealed partial class Guild
     {
         public int WallLevel;
+        public int NextTournamentDay; // no guild tournament before this day
         public int SecretInvasionPool; // Hidden threat pool escalated by neglected dungeons (0..24)
 
         public bool CanUpgradeWall()

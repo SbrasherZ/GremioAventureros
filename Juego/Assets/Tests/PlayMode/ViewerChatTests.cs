@@ -63,6 +63,7 @@ public class ViewerChatTests : GuildSceneFixture
         yield return Wait(Cooldown);
         var ana = Viewer("ana").Data;
         ana.Copper = 1000;
+        ana.Equip(null, null); // no old sword to sell on: her purse shows only the bid
         var sword = WeaponGenerator.Generate(WeaponFamily.Sword, 11, 22, Rarity.Rare);
         sword.AppraisedValue = 200;
         guild.Storage.Add(sword);
@@ -79,7 +80,7 @@ public class ViewerChatTests : GuildSceneFixture
         StringAssert.Contains("registrada", LastReplyTo("Ana"));
         yield return Until(() => !guild.Storage.Contains(sword), 40f, "the hammer to fall");
         Assert.AreEqual(sword, ana.MainHand);
-        Assert.LessOrEqual(ana.Copper, 750 + 200, "Ana paid 250 (her old sword may have been bought from her)");
+        Assert.LessOrEqual(ana.Copper, 750, "Ana paid her bid");
         Assert.LessOrEqual(guild.Copper, till + 250);
     }
 

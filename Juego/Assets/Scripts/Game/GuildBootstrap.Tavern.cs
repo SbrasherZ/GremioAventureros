@@ -4,7 +4,7 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 
 // Living Tavern chaos & service loop: periodic floor messes (spilled mugs, muddy prints)
-// that can be cleaned with [E] for tips & reputation, plus an optional hireable waiter (300c)
+// that can be cleaned with [E] for tips, plus an optional hireable waiter
 // that automatically cleans messes over time.
 public partial class GuildBootstrap
 {
@@ -39,8 +39,8 @@ public partial class GuildBootstrap
             if (TavernService.CleanMess(near.Id, guild))
             {
                 GuildSfx.PlayCoinClink();
-                Log(Loc.T($"¡Limpiaste la taberna! (+{TavernServiceState.CleanTipCopper}c, +{TavernServiceState.CleanReputation} Rep)",
-                          $"Cleaned the tavern! (+{TavernServiceState.CleanTipCopper}c, +{TavernServiceState.CleanReputation} Rep)"));
+                Log(Loc.T($"¡Limpiaste la taberna! (+{TavernServiceState.CleanTipCopper}c)",
+                          $"Cleaned the tavern! (+{TavernServiceState.CleanTipCopper}c)"));
                 SyncTavernMessVisuals();
                 Save();
             }
@@ -105,6 +105,6 @@ public partial class GuildBootstrap
         float s = UiTheme.Scale;
         var box = new Rect((Screen.width - 260f * s) * 0.5f, Screen.height * 0.64f, 260f * s, 32f * s);
         GUI.Box(box, GUIContent.none, UiTheme.Window);
-        GUI.Label(box, Loc.T("[E] Limpiar taberna (+5c, +2 Rep)", "[E] Clean tavern (+5c, +2 Rep)"), UiTheme.WindowSmall);
+        GUI.Label(box, Loc.T("[E] Limpiar taberna (+5c)", "[E] Clean tavern (+5c)"), UiTheme.WindowSmall);
     }
 }

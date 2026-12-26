@@ -119,7 +119,7 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void TournamentRunsFourAndEightFighterBracketsToChampion()
         {
-            var g = new Guild { Reputation = 0, Copper = 0 };
+            var g = new Guild { Reputation = 0, Copper = 1000 };
             var entrants = new List<Adventurer>();
             for (int i = 0; i < 8; i++)
                 entrants.Add(new Adventurer($"Hero{i}", Rank.E) { Level = i + 1 });
@@ -135,9 +135,37 @@ namespace AdventurersGuild.Core.Tests
             Assert.IsTrue(bracket.IsFinished);
             Assert.IsNotNull(bracket.Champion);
 
-            bracket.AwardChampion(g);
+            Assert.AreEqual(300, bracket.AwardChampion(g));
+            Assert.AreEqual(0, bracket.AwardChampion(g), "one purse per tournament");
             Assert.AreEqual(30, g.Reputation);
-            Assert.AreEqual(300, g.Copper);
+            Assert.AreEqual(700, g.Copper, "the guild pays the purse");
+            Assert.AreEqual(300, bracket.Champion.Copper);
+        }
+
+        [Test]
+        public void TournamentsWaitForTheirDayEvenAfterALoad()
+        {
+            var g = new Guild { Day = 3, Copper = 10000 };
+            for (int i = 0; i < 4; i++) g.Adventurers.Add(new Adventurer($"Hero{i}"));
+            var rng = new Random(1);
+            int held = 0;
+            for (int day = 3; day < 3 + 28; day++)
+                for (int click = 0; click < 20; click++)
+                {
+                    g.Day = day;
+                    if (!GuildTournamentBracket.CanHold(g)) continue;
+                    var b = new GuildTournamentBracket(g.Adventurers);
+                    while (!b.IsFinished) b.SimulateNextMatch(rng);
+                    b.AwardChampion(g);
+                    held++;
+                    g = SaveFormat.Restore(SaveFormat.Read(SaveFormat.Write(SaveFormat.Capture(g))));
+                }
+            Assert.AreEqual(4, held, "one a week");
+            Assert.AreEqual(Rank.E, g.Rank, "120 reputation: the rank rises with it");
+            Assert.AreEqual(10000 - 4 * GuildTournamentBracket.DefaultPrize, g.Copper);
+            g.Day = 100;
+            g.Copper = 0;
+            Assert.IsFalse(GuildTournamentBracket.CanHold(g), "no purse, no tournament");
         }
     }
 }

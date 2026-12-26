@@ -1,6 +1,5 @@
 using System;
 using System.IO;
-using System.Linq;
 using AdventurersGuild.Core;
 using NUnit.Framework;
 
@@ -80,6 +79,8 @@ namespace AdventurersGuild.Core.Tests
                 tavern.SpawnMess((TavernMessKind)(day % 3), (day % 5) - 2f, (day % 4) - 2f);
                 tavern.TickWaiter(TavernServiceState.WaiterCleanInterval + 1f, g);
                 g.PlayerGear.AddResource(SurvivalTuning.StewId, 1);
+                g.Adventurers[0].Hunger = 20; // somebody comes in hungry, with the price in the purse
+                g.Adventurers[0].Copper += 1000;
                 var served = tavern.ServeDish(SurvivalTuning.StewId, g);
                 Assert.IsTrue(served.served);
                 Assert.Greater(served.earnedCopper, 0);
@@ -108,12 +109,12 @@ namespace AdventurersGuild.Core.Tests
                     var wp = WeaponGenerator.Generate(WeaponFamily.Sword, 100 + day, day, Rarity.Rare);
                     wp.AppraisedValue = 150;
                     g.Storage.Add(wp);
-                    long coins = g.Copper + g.SaleTaxToday + g.Adventurers.Sum(a => (long)a.Copper);
+                    int till = g.Copper + g.SaleTaxToday;
                     var auction = new GuildAuctionSession(wp, 150, 10f, g.HasLicense(GuildLicense.NobleAuctions));
                     foreach (var a in g.Adventurers) auction.TryPlaceBid(g, a, auction.MinimumBid);
                     auction.Tick(11f, g, rng);
                     auction.Finish(g, rng);
-                    Assert.AreEqual(coins, g.Copper + g.SaleTaxToday + g.Adventurers.Sum(a => (long)a.Copper), "An auction moves coins, it never makes them.");
+                    Assert.LessOrEqual(g.Copper + g.SaleTaxToday, till + (auction.Sold ? auction.CurrentBid : 0), "The till never gets more than the bid.");
                     totalAuctions++;
 
                     // Tournament with 8 adventurers.

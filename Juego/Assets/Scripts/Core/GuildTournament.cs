@@ -5,6 +5,9 @@ namespace AdventurersGuild.Core
 {
     public sealed class GuildTournamentBracket
     {
+        public const int DefaultPrize = 250, Reputation = 30, CooldownDays = 7;
+        bool awarded;
+
         public readonly List<Adventurer> CurrentRound = new List<Adventurer>();
         public readonly List<Adventurer> NextRound = new List<Adventurer>();
         public readonly List<string> MatchLog = new List<string>();
@@ -13,7 +16,7 @@ namespace AdventurersGuild.Core
         public bool IsFinished => Champion != null;
         public int PrizeCopper { get; }
 
-        public GuildTournamentBracket(IReadOnlyList<Adventurer> entrants, int prizeCopper = 250)
+        public GuildTournamentBracket(IReadOnlyList<Adventurer> entrants, int prizeCopper = DefaultPrize)
         {
             PrizeCopper = Math.Max(0, prizeCopper);
             if (entrants == null) return;
@@ -75,11 +78,20 @@ namespace AdventurersGuild.Core
             return basePwr + luck;
         }
 
-        public void AwardChampion(Guild guild)
+        // The guild pays the purse to the champion and gains renown, once per bracket. Returns what the champion got.
+        public int AwardChampion(Guild guild)
         {
-            if (!IsFinished || guild == null) return;
-            guild.Reputation += 30;
-            guild.Copper += PrizeCopper;
+            if (!IsFinished || guild == null || awarded) return 0;
+            awarded = true;
+            int purse = Math.Clamp(guild.Copper, 0, PrizeCopper);
+            guild.Copper -= purse;
+            Champion.Copper += purse;
+            guild.Earn(Reputation);
+            guild.NextTournamentDay = guild.Day + CooldownDays;
+            return purse;
         }
+
+        public static bool CanHold(Guild guild) =>
+            guild != null && guild.Adventurers.Count >= 4 && guild.Day >= guild.NextTournamentDay && guild.Copper >= DefaultPrize;
     }
 }

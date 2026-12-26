@@ -24,7 +24,7 @@ namespace AdventurersGuild.Core.Tests
             Assert.IsTrue(svc.CleanMess(first.Id, g));
             Assert.AreEqual(TavernServiceState.MaxMesses - 1, svc.ActiveMessCount);
             Assert.AreEqual(startCopper + TavernServiceState.CleanTipCopper, g.Copper);
-            Assert.AreEqual(startRep + TavernServiceState.CleanReputation, g.Reputation);
+            Assert.AreEqual(startRep, g.Reputation, "Mopping the floor earns a tip, not renown.");
         }
 
         [Test]
@@ -45,6 +45,8 @@ namespace AdventurersGuild.Core.Tests
             var g = new Guild { Copper = 25000, Reputation = 100 };
             g.PlayerGear.AddResource(SurvivalTuning.StewId, 2);
             var svc = new TavernServiceState();
+            g.Adventurers.Add(new Adventurer("Ana") { Copper = 5000, Hunger = 30 });
+            g.Adventurers.Add(new Adventurer("Luis") { Copper = 5000, Hunger = 20 });
 
             var r1 = svc.ServeDish(SurvivalTuning.StewId, g);
             Assert.IsTrue(r1.served);
@@ -54,6 +56,30 @@ namespace AdventurersGuild.Core.Tests
             var r2 = svc.ServeDish(SurvivalTuning.StewId, g);
             Assert.IsTrue(r2.served);
             Assert.Greater(r2.earnedCopper, r1.earnedCopper);
+        }
+
+        [Test]
+        public void DishesAreBoughtByHungryPeopleWithTheirOwnCoins()
+        {
+            var g = new Guild { Copper = 1000, Reputation = 10 };
+            g.PlayerGear.AddResource(SurvivalTuning.StewId, 5);
+            var svc = new TavernServiceState();
+            Assert.IsFalse(svc.ServeDish(SurvivalTuning.StewId, g).served, "nobody to eat it");
+            var full = new Adventurer("Lleno") { Copper = 5000, Hunger = 100 };
+            var poor = new Adventurer("Pobre") { Copper = 0, Hunger = 5 };
+            var diner = new Adventurer("Ana") { Copper = 5000, Hunger = 20 };
+            g.Adventurers.AddRange(new[] { full, poor });
+            Assert.IsFalse(svc.ServeDish(SurvivalTuning.StewId, g).served, "one is full, the other has no coins");
+            Assert.AreEqual(5, g.PlayerGear.CountResource(SurvivalTuning.StewId), "an unsold dish stays");
+            g.Adventurers.Add(diner);
+
+            int served = 0;
+            while (served < 5 && svc.ServeDish(SurvivalTuning.StewId, g).served) served++;
+            Assert.Greater(served, 0);
+            Assert.Less(served, 5, "a fed diner stops buying");
+            Assert.Greater(diner.Hunger, 20);
+            Assert.AreEqual(1000 + 5000, g.Copper + diner.Copper, "serving moves coins, it never makes them");
+            Assert.AreEqual(10, g.Reputation);
         }
 
         [Test]
