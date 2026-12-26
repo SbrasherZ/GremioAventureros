@@ -169,6 +169,22 @@ public static partial class Furniture
             FurnitureType.Crystal => $"Modelos/Gremio/Cristal_v{variant}",
             FurnitureType.DisplayCase => $"Modelos/Gremio/Vitrina_v{variant}",
             FurnitureType.Bar => $"Modelos/Gremio/Barra_v{variant}",
+            FurnitureType.BossDesk => $"Modelos/Gremio/EscritorioJefe_v{variant}",
+            FurnitureType.BossChair => $"Modelos/Gremio/SillonJefe_v{variant}",
+            FurnitureType.AlchemyTable => $"Modelos/Gremio/MesaAlquimia_v{variant}",
+            FurnitureType.WeaponRack => $"Modelos/Gremio/Armero_v{variant}",
+            FurnitureType.Bed => $"Modelos/Gremio/Cama_v{variant}",
+            FurnitureType.Torch when mounted => $"Modelos/Gremio/Antorcha_v{variant}",
+            FurnitureType.MapTable => $"Modelos/Gremio/MesaMapas_v{variant}",
+            FurnitureType.Mailbox => $"Modelos/Gremio/Buzon_v{variant}",
+            FurnitureType.Barrel => $"Modelos/Gremio/Barril_v{variant}",
+            FurnitureType.Crate => $"Modelos/Gremio/Caja_v{variant}",
+            FurnitureType.Bookcase => $"Modelos/Gremio/Estanteria_v{variant}",
+            FurnitureType.Chandelier => $"Modelos/Gremio/Candelabro_v{variant}",
+            FurnitureType.Fountain => $"Modelos/Gremio/Fuente_v{variant}",
+            FurnitureType.StreetLamp => $"Modelos/Gremio/Farol_v{variant}",
+            FurnitureType.PlazaBench => $"Modelos/Gremio/BancoPlaza_v{variant}",
+            FurnitureType.SmallWell => $"Modelos/Gremio/Pozo_v{variant}",
             _ => null
         };
         if (fbxPath != null)
@@ -181,6 +197,7 @@ public static partial class Furniture
                     float baseW = type == FurnitureType.Counter ? 3.00f : 2.15f;
                     fbx.transform.localScale = new Vector3(width / baseW, 1f, 1f);
                 }
+                ConfigureBlenderProp(fbx, type, notices);
                 return fbx;
             }
         }
@@ -238,6 +255,87 @@ public static partial class Furniture
             case FurnitureType.AlchemyTable: AlchemyTable(k); break;
         }
         return k.Build(Names[(int)type]);
+    }
+
+    // Adds gameplay hooks (lights, fire FX, seats, ceiling/wall vertical offsets, and mailbox flag pivot) to Blender FBX props.
+    static void ConfigureBlenderProp(GameObject root, FurnitureType type, int notices)
+    {
+        switch (type)
+        {
+            case FurnitureType.Chair:
+            case FurnitureType.BossChair:
+                AddSeatMarker(root.transform, new Vector3(0f, 0.48f, 0.14f));
+                break;
+
+            case FurnitureType.PlazaBench:
+                foreach (float x in new[] { -0.50f, 0f, 0.50f })
+                    AddSeatMarker(root.transform, new Vector3(x, 0.48f, 0.14f));
+                break;
+
+            case FurnitureType.Torch:
+                OffsetChildrenY(root.transform, 1.75f);
+                CombatFx.AttachFireFx(root.transform, new Vector3(0f, 1.75f + 0.62f, -0.28f), 0.22f, false);
+                break;
+
+            case FurnitureType.Chandelier:
+                OffsetChildrenY(root.transform, 2.36f);
+                AddPointLight(root.transform, new Vector3(0f, 2.90f, 0f), WarmLight, 13f, 3.2f, false);
+                break;
+
+            case FurnitureType.StreetLamp:
+                AddPointLight(root.transform, new Vector3(0f, 2.66f, 0f), WarmLight, StreetLampLightRange, StreetLampLightIntensity, true);
+                break;
+
+            case FurnitureType.Mailbox:
+            {
+                var flag = new GameObject(MailboxFlagName);
+                flag.transform.SetParent(root.transform, false);
+                flag.transform.localPosition = new Vector3(0.225f, 1.15f, -0.06f);
+                foreach (var name in new[] { "FlagArm", "FlagTip" })
+                {
+                    var part = FindDeepChild(root.transform, name);
+                    if (part) part.SetParent(flag.transform, true);
+                }
+                flag.transform.localRotation = notices > 0 ? MailboxFlagUpRot : MailboxFlagDownRot;
+                break;
+            }
+        }
+    }
+
+    static void AddSeatMarker(Transform parent, Vector3 localPos)
+    {
+        var seat = new GameObject("Asiento").AddComponent<Seat>();
+        seat.transform.SetParent(parent, false);
+        seat.transform.SetLocalPositionAndRotation(localPos, Quaternion.Euler(0f, 180f, 0f));
+    }
+
+    static void AddPointLight(Transform parent, Vector3 localPos, Color color, float range, float intensity, bool shadows)
+    {
+        var light = new GameObject("Luz").AddComponent<Light>();
+        light.transform.SetParent(parent, false);
+        light.transform.localPosition = localPos;
+        light.type = LightType.Point;
+        light.color = color;
+        light.range = range;
+        light.intensity = intensity;
+        light.shadows = shadows ? LightShadows.Soft : LightShadows.None;
+    }
+
+    static void OffsetChildrenY(Transform root, float deltaY)
+    {
+        for (int i = 0; i < root.childCount; i++)
+            root.GetChild(i).localPosition += new Vector3(0f, deltaY, 0f);
+    }
+
+    static Transform FindDeepChild(Transform parent, string name)
+    {
+        foreach (Transform child in parent)
+        {
+            if (child.name == name) return child;
+            var hit = FindDeepChild(child, name);
+            if (hit) return hit;
+        }
+        return null;
     }
 
     // The piece collides with its own shape (author, 2026-12-07: one box around everything kept him off benches and lamps):

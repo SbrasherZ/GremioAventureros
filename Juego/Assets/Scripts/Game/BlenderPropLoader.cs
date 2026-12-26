@@ -93,9 +93,17 @@ public static class BlenderPropLoader
             "PaperW" or "Parchment" => MakePbr(matName, "Terceros/Edificios/rough_linen/rough_linen_base", null, new Color(0.94f, 0.88f, 0.74f), 0f, 0.12f),
             "PaperG" => MakePbr(matName, "Terceros/Edificios/rough_linen/rough_linen_base", null, new Color(0.95f, 0.84f, 0.56f), 0f, 0.14f),
 
-            // Glass & Bottles
+            // Glass & Bottles & Potions
             "BottleGreen" => MakePbr(matName, null, null, new Color(0.12f, 0.42f, 0.16f), 0.05f, 0.88f),
             "BottleAmber" => MakePbr(matName, null, null, new Color(0.60f, 0.28f, 0.06f), 0.05f, 0.86f),
+            "Cork" => MakePbr(matName, "Terceros/Edificios/oak_veneer_01/oak_veneer_01_base", null, new Color(0.62f, 0.44f, 0.26f), 0f, 0.15f),
+            "PotionRed" => MakeEmissive(matName, new Color(0.78f, 0.10f, 0.14f), new Color(0.78f, 0.10f, 0.14f) * 0.45f),
+            "PotionBlue" => MakeEmissive(matName, new Color(0.10f, 0.38f, 0.88f), new Color(0.10f, 0.38f, 0.88f) * 0.45f),
+            "PotionGreen" => MakeEmissive(matName, new Color(0.12f, 0.68f, 0.28f), new Color(0.12f, 0.68f, 0.28f) * 0.45f),
+            "PotionAmber" => MakeEmissive(matName, new Color(0.88f, 0.56f, 0.10f), new Color(0.88f, 0.56f, 0.10f) * 0.45f),
+            "WaterPool" => MakePbr(matName, null, null, new Color(0.12f, 0.48f, 0.65f), 0.15f, 0.94f),
+            "RoofSlate" => MakePbr(matName, "Terceros/Edificios/roof_slates_03/roof_slates_03_base", "Terceros/Edificios/roof_slates_03/roof_slates_03_nor", new Color(0.68f, 0.70f, 0.76f), 0f, 0.28f),
+            "RoofClay" => MakePbr(matName, "Terceros/Edificios/clay_roof_tiles_02/clay_roof_tiles_02_base", "Terceros/Edificios/clay_roof_tiles_02/clay_roof_tiles_02_nor", new Color(0.84f, 0.54f, 0.38f), 0f, 0.25f),
 
             // Emissive
             "CoalEmber" => MakeEmissive(matName, new Color(0.25f, 0.06f, 0.02f), new Color(1.0f, 0.30f, 0.04f) * 2.4f),
