@@ -866,14 +866,76 @@ public static partial class WeaponModel
 
     // ---------- Fists ----------
 
-    // A pair of raised fists, knuckles up and fingers toward the viewer: knuckle-dusters, plated gauntlets or claws.
+    // A pair of sculpted Brawler weapons (knuckle-dusters, plated gauntlets or claws) loaded from Blender FBX
+    // (herramientas/blender/armas_luchador.py) with procedural material/rarity/effect tinting and code fallback.
     static void Gauntlets(Kit k)
     {
+        var w = k.W;
+        string baseName = w.Type switch
+        {
+            WeaponType.Claws => "garras",
+            WeaponType.Gauntlets => "guantelete",
+            _ => "nudillos",
+        };
+        int tier = w.Rarity >= Rarity.Epic ? 2 : w.Rarity >= Rarity.Uncommon ? 1 : 0;
+        var prefab = Resources.Load<GameObject>($"Modelos/Armas/Luchador/{baseName}_v{tier}");
+        if (prefab != null)
+        {
+            float sizeScale = Mathf.Clamp(w.Width / 0.11f, 0.85f, 1.25f);
+            float lenScale = Mathf.Clamp(1f + (w.Length - 0.18f) * 0.6f, 0.88f, 1.22f);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                var inst = Object.Instantiate(prefab, k.Root, false);
+                inst.name = side < 0 ? "LuchadorIzq" : "LuchadorDer";
+                inst.transform.localPosition = new Vector3(side * 0.115f, -0.02f, 0f);
+                inst.transform.localRotation = Quaternion.Euler(-90f, 0f, side * 6f);
+                inst.transform.localScale = new Vector3(side * sizeScale, sizeScale, sizeScale * lenScale);
+                TintBrawlerInstance(inst, k);
+            }
+            for (int i = 0; i < k.Runes; i++)
+            {
+                float x = (i % 2 == 0 ? -1 : 1) * 0.115f + (i / 2 - 0.5f) * 0.025f;
+                k.Rune(i, new Vector3(x, 0.04f, -0.035f), 0.015f);
+            }
+            return;
+        }
+        // Fallback procedural code geometry if FBX is missing.
         for (int side = -1; side <= 1; side += 2) Fist(k, new Vector3(side * 0.11f, -0.04f, 0), side);
         for (int i = 0; i < k.Runes; i++)
         {
             float x = (i % 2 == 0 ? -1 : 1) * 0.11f + (i / 2 - 0.5f) * 0.025f;
             k.Rune(i, new Vector3(x, -0.04f - k.W.Length * 0.5f, -0.04f), 0.018f);
+        }
+    }
+
+    static void TintBrawlerInstance(GameObject root, Kit k)
+    {
+        var trims = TrimColors[Mathf.Clamp((int)k.W.Rarity, 0, TrimColors.Length - 1)];
+        var trim = trims[Mathf.Abs(k.W.BlueprintSeed) % trims.Length];
+        var gem = k.GemColor;
+        var gemGlow = k.GemGlow ?? Color.black;
+        var renderers = root.GetComponentsInChildren<Renderer>(true);
+        for (int r = 0; r < renderers.Length; r++)
+        {
+            var rend = renderers[r];
+            var mats = rend.sharedMaterials;
+            var outMats = new Material[mats.Length];
+            for (int i = 0; i < mats.Length; i++)
+            {
+                string key = mats[i] ? mats[i].name : "";
+                int inst = key.IndexOf(" (Instance)");
+                if (inst >= 0) key = key.Substring(0, inst);
+                outMats[i] = key switch
+                {
+                    "metal" => MetalSurface(Dim(k.Metal, FlatShade), FlatGloss, k.W.Material == LunarMetal),
+                    "filo" => MetalSurface(Color.Lerp(k.Metal, Color.white, EdgeLight), EdgeGloss, k.W.Material == LunarMetal),
+                    "adorno" => TrimSurface(trim),
+                    "cuero" => LeatherSurface(LeatherColors[Mathf.Abs(k.W.BlueprintSeed / 7) % LeatherColors.Length]),
+                    "gema" => MaterialFor(gem, 0.1f, gemGlow, false),
+                    _ => MaterialFor(k.Metal, 0.85f, Color.black, false),
+                };
+            }
+            rend.sharedMaterials = outMats;
         }
     }
 

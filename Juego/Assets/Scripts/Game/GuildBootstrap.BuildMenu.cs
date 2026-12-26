@@ -403,6 +403,56 @@ public partial class GuildBootstrap
             GUI.Label(new Rect(at.x, at.y, c.keyW, at.height), c.key, UiTheme.KeyCap);
             GUI.Label(new Rect(at.x + c.keyW + Mathf.Round(4f * s), at.y, at.width - c.keyW, at.height), c.label, UiTheme.WindowText);
         }
+        if (GUI.Button(new Rect(box.x + pad, box.y + pad, Mathf.Round(176f * s), Mathf.Round(24f * s)),
+                showBuildGuide ? Loc.T("Cerrar guía [H]", "Close guide [H]") : Loc.T("Guía de muebles [H]", "Furniture guide [H]"), UiTheme.Button))
+            showBuildGuide = !showBuildGuide;
+        if (showBuildGuide) DrawBuildFurnitureGuide(s);
+    }
+
+    bool showBuildGuide;
+
+    void DrawBuildFurnitureGuide(float s)
+    {
+        float w = Mathf.Min(560f * s, Screen.width - 40f);
+        float h = Mathf.Min(360f * s, Screen.height - 140f);
+        var panel = new Rect(20f * s, 90f * s, w, h);
+        GUI.Box(panel, GUIContent.none, UiTheme.Window);
+        GUI.Box(panel, GUIContent.none, UiTheme.Window);
+        UiTheme.Corners(panel);
+
+        float pad = 14f * s;
+        float x = panel.x + pad, y = panel.y + pad, iw = w - pad * 2f;
+        GUI.Label(new Rect(x, y, iw, 26f * s), Loc.T("[ Guía de muebles esenciales ]", "[ Essential furniture guide ]"), buildDetailTitle);
+        y += 32f * s;
+        string[] lines = Loc.IsEnglish
+            ? new[]
+            {
+                "• Quest Counter (Free): handles adventurer parties. Cyan/gold floor lanes show NPC queues; amber shows staff side.",
+                "• Shop Counter (Free to move): sells guild stock, tools & gear. Gold lane shows customer queue.",
+                "• Storage Rack (Free): press E to open Guild Storage. Shelves visibly fill up across 4 tiers as stock grows!",
+                "• Contract Board (1st Free): displays live contracts visually on cork. +20% reward & +1 dungeon/day per extra board.",
+                "• Vocation Crystal (Free): press E to verify or choose your class.",
+                "• Boss Desk & Chair (Free): sit & press E to manage guild taxes, staff & plots.",
+                "• Tables & Chairs / Tavern / Appraisal Crystal: expand roster cap, profit margin & appraisal accuracy.",
+                "Keys: [B] Build  [R] Rotate  [M] Move  [Del] Remove  [H] Toggle guide",
+            }
+            : new[]
+            {
+                "• Mostrador de Misiones (Gratis): atiende grupos. Vista previa: celeste/dorado = filas NPC, ámbar = personal.",
+                "• Mostrador de Tienda (Gratis mover): vende stock, equipo y herramientas. Franja dorada = fila de clientes.",
+                "• Estantería de Almacén (Gratis): abre [E] Almacén. ¡Se llena visualmente en 4 niveles según tu stock!",
+                "• Tablón de Contratos (1.º Gratis): muestra los contratos reales en el corcho. Extras: +20% recompensa y +1 mazmorra/día.",
+                "• Cristal de Vocación (Gratis): aprieta E para verificar o elegir tu clase.",
+                "• Escritorio y Sillón del Jefe (Gratis): siéntate y aprieta E para administrar el gremio.",
+                "• Mesas / Taberna / Cristal de tasación: amplían cupo, margen de ganancia y precisión al tasar.",
+                "Teclas: [B] Construir  [R] Rotar  [M] Mover  [Supr] Quitar  [H] Guía",
+            };
+        foreach (var line in lines)
+        {
+            float lh = UiTheme.WindowText.CalcHeight(new GUIContent(line), iw);
+            GUI.Label(new Rect(x, y, iw, lh), line, UiTheme.WindowText);
+            y += lh + 6f * s;
+        }
     }
 
     // Lays the hint parts ("Key: label", split by three spaces) out as key caps that wrap inside width.

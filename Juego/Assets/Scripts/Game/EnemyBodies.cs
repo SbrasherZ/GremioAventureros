@@ -28,6 +28,9 @@ public abstract class EnemyBody : MonoBehaviour
             Species.Rabbit => go.AddComponent<RabbitBody>(),
             Species.WildSheep => go.AddComponent<WildSheepBody>(),
             Species.Bear => go.AddComponent<BearBody>(),
+            Species.Skeleton => go.AddComponent<SkeletonBody>(),
+            Species.Zombie => go.AddComponent<ZombieBody>(),
+            Species.Specter => go.AddComponent<SpecterBody>(),
             _ => go.AddComponent<GoblinBody>(),
         };
         b.Spec = spec;

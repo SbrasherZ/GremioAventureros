@@ -153,16 +153,42 @@ public sealed class RainFx : MonoBehaviour
         thunderSource.loop = false;
     }
 
-    public void Set(float strength, bool storm, bool sheltered)
+    public void Set(float strength, bool storm, bool sheltered) => Set(strength, storm, sheltered, false);
+
+    public void Set(float strength, bool storm, bool sheltered, bool snow)
     {
         EnsureInitialized();
 
         currentStrength = Mathf.Clamp01(strength);
         isSheltered = sheltered;
 
+        var main = rainParticles.main;
+        var vel = rainParticles.velocityOverLifetime;
+        var psRenderer = rainParticles.GetComponent<ParticleSystemRenderer>();
+        if (snow)
+        {
+            main.startColor = new Color(0.94f, 0.97f, 1f, 0.82f);
+            main.startSize = 0.075f;
+            main.startLifetime = 4.2f;
+            vel.x = new ParticleSystem.MinMaxCurve(0.45f);
+            vel.y = new ParticleSystem.MinMaxCurve(-2.2f);
+            vel.z = new ParticleSystem.MinMaxCurve(0.30f);
+            if (psRenderer) psRenderer.renderMode = ParticleSystemRenderMode.Billboard;
+        }
+        else
+        {
+            main.startColor = DropColor;
+            main.startSize = DropSize;
+            main.startLifetime = DropLifetime;
+            vel.x = new ParticleSystem.MinMaxCurve(SlantX);
+            vel.y = new ParticleSystem.MinMaxCurve(-FallSpeed);
+            vel.z = new ParticleSystem.MinMaxCurve(SlantZ);
+            if (psRenderer) psRenderer.renderMode = ParticleSystemRenderMode.Stretch;
+        }
+
         bool emit = !sheltered && currentStrength > 0.001f;
         var emission = rainParticles.emission;
-        emission.rateOverTime = emit ? MaxDrops * currentStrength : 0f;
+        emission.rateOverTime = emit ? MaxDrops * currentStrength * (snow ? 0.55f : 1f) : 0f;
 
         if (!emit)
         {
@@ -176,7 +202,7 @@ public sealed class RainFx : MonoBehaviour
         }
 
         // AudioListener.volume is driven by GameSettings.Apply(), so AudioSource.volume stays unscaled by GameSettings.Volume.
-        float targetVol = currentStrength * RainVolumeScale * (sheltered ? ShelteredVolumeScale : 1f);
+        float targetVol = currentStrength * RainVolumeScale * (sheltered ? ShelteredVolumeScale : 1f) * (snow ? 0.22f : 1f);
         rainLowPass.cutoffFrequency = sheltered ? RainShelteredCutoffHz : RainOutdoorCutoffHz;
         rainSource.volume = targetVol;
         if (targetVol > 0.001f)
@@ -188,12 +214,12 @@ public sealed class RainFx : MonoBehaviour
             rainSource.Stop();
         }
 
-        if (storm && !stormActive)
+        if (storm && !snow && !stormActive)
         {
             stormActive = true;
             nextFlashIn = NextRange(MinFlashInterval, MaxFlashInterval);
         }
-        else if (!storm)
+        else if (!storm || snow)
         {
             stormActive = false;
             nextFlashIn = -1f;

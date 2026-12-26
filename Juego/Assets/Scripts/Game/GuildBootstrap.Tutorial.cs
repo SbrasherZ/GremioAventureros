@@ -436,8 +436,8 @@ public partial class GuildBootstrap
                 return new[]
                 {
                     $"Te doy la bienvenida a Ervalia. Soy {profile.Name}, {profile.RoleTitle.ToLowerInvariant()} {realmPhrase}. Acabas de cruzar el círculo de invocación desde otro mundo.",
-                    $"Alrededor de la Cicatriz, el miasma de la Sima no deja de abrir mazmorras. La Corona te otorgó una Carta de gremio para levantar «{guildName}» y organizar a los aventureros que lleguen acá.",
-                    "Antes de empezar necesitas saber qué talento trajo tu alma. Acércate al Cristal de vocación que brilla frente al círculo y aprieta E para verificar tu clase.",
+                    $"Tu nuevo salón de «{guildName}» empieza completamente vacío para que lo diseñes a tu gusto. Con la tecla B → Funcionales tienes gratis los muebles esenciales: Mostrador de Misiones (muestra vista previa de filas), Mostrador de Tienda, Tablón de Contratos, Estantería de Almacén (se llena visualmente con tu stock), Cristal de Vocación y Escritorio con Sillón del Jefe.",
+                    "Para empezar, abre B → Funcionales y coloca el Cristal de Vocación donde quieras; luego acércate y aprieta E para verificar tu clase. (Puedes apretar H en modo construcción para ver la guía completa de muebles.)",
                 };
 
             case TutorialStep.BossDesk:
@@ -450,8 +450,8 @@ public partial class GuildBootstrap
             case TutorialStep.BuildMode:
                 return new[]
                 {
-                    "Esa es tu oficina. También puedes equipar y ampliar el salón: más mesas traen más aventureros, los tablones suben recompensas y en el mostrador vendes lo que junta el gremio.",
-                    "Prueba el modo construcción ahora: aprieta B para abrirlo, recorre las piezas con la rueda o 1–4 y vuelve a apretar B para salir. Todavía no hace falta gastar nada.",
+                    "Así funciona tu gremio: coloca el Mostrador de Misiones (fíjate en las franjas de vista previa de filas: celeste/dorado para clientes y ámbar para el personal), el Mostrador de Tienda para vender equipo, el Tablón de Contratos en la pared y la Estantería de Almacén que se llena visualmente a medida que guardas objetos.",
+                    "Aprieta B para abrir el modo construcción, usa H para la guía rápida de muebles y recorre las piezas con la rueda o 1–4. ¡Mueve lo que quieras con M cuando gustes!",
                 };
 
             case TutorialStep.StartingGold:
@@ -647,22 +647,36 @@ public partial class GuildBootstrap
         {
             case TutorialStep.ClassCrystal:
                 title = $"[ Tutorial · Paso 2/{TutorialTotalSteps} ] Verifica tu clase";
-                body = "Acércate al Cristal de vocación que brilla frente al círculo y aprieta E para elegir tu clase. (Esc → Saltar tutorial)";
-                markerWorld = GuildHall.CrystalSpot + Vector3.up * CrystalMarkerHeight;
-                markerLabel = $"▼ Cristal de vocación · {CrystalDistance:0} m";
-                hideMarker = AtClassCrystal;
+                if (!GuildHall.HasCrystalPlaced)
+                {
+                    body = "Aprieta B → Funcionales y coloca el Cristal de vocación (gratis) donde quieras; luego aprieta E en él. (H: guía de muebles)";
+                }
+                else
+                {
+                    body = "Acércate al Cristal de vocación que colocaste y aprieta E para elegir tu clase. (Esc → Saltar tutorial)";
+                    markerWorld = GuildHall.CrystalSpot + Vector3.up * CrystalMarkerHeight;
+                    markerLabel = $"▼ Cristal de vocación · {CrystalDistance:0} m";
+                    hideMarker = AtClassCrystal;
+                }
                 break;
 
             case TutorialStep.BossDesk:
                 title = $"[ Tutorial · Paso 3/{TutorialTotalSteps} ] Abre la Oficina del Jefe";
-                body = "Ve a tu oficina, siéntate en el Sillón del Jefe (E) y aprieta E otra vez. (Esc → Saltar tutorial)";
-                if (GuildHall.BossChairSpot != Vector3.zero)
+                if (!GuildHall.HasBossChairPlaced)
                 {
-                    Vector3 d = GuildHall.BossChairSpot - player.transform.position;
-                    d.y = 0f;
-                    markerWorld = GuildHall.BossChairSpot + Vector3.up * TutorialBossChairMarkerHeight;
-                    markerLabel = $"▼ Oficina del Jefe · {d.magnitude:0} m";
-                    hideMarker = AtBossChair;
+                    body = "Aprieta B → Funcionales y coloca el Escritorio y Sillón del Jefe (gratis) donde prefieras. (Esc → Saltar tutorial)";
+                }
+                else
+                {
+                    body = "Ve a tu escritorio, siéntate en el Sillón del Jefe (E) y aprieta E otra vez. (Esc → Saltar tutorial)";
+                    if (GuildHall.BossChairSpot != Vector3.zero)
+                    {
+                        Vector3 d = GuildHall.BossChairSpot - player.transform.position;
+                        d.y = 0f;
+                        markerWorld = GuildHall.BossChairSpot + Vector3.up * TutorialBossChairMarkerHeight;
+                        markerLabel = $"▼ Oficina del Jefe · {d.magnitude:0} m";
+                        hideMarker = AtBossChair;
+                    }
                 }
                 break;
 

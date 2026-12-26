@@ -324,16 +324,16 @@ public partial class GuildBootstrap
         npc.PendingRequestMessage = null;
         npc.HoldForInvite(InviteHoldSeconds);
         outingPicked.Add(npc);
-        if (outingPicked.Count == OutingTuning.PartySize) ConfirmOuting();
+        if (HasValidOutingPartyCount(mission, outingPicked.Count)) ConfirmOuting();
         else ShowFloatingNote($"{SeenName(npc.Data)} se suma ({outingPicked.Count}/{OutingTuning.PartySize}) para «{mission.Name}»");
     }
 
-    // An errand already taken still has room: whoever says yes follows the Boss to the gate.
+    // A prepared outing (dungeon or errand) still has room: whoever says yes follows the Boss to the gate.
     void JoinPreparedErrand(AdventurerNpc npc)
     {
         var mission = PreparedOuting.Mission;
         var members = PreparedOuting.Party ?? System.Array.Empty<Adventurer>();
-        if (!ErrandBoardTuning.IsPlayableErrand(mission) || members.Length >= OutingTuning.PartySize)
+        if (members.Length >= OutingTuning.PartySize)
         {
             ShowFloatingNote("Ya tienes una salida preparada: sal por el portón o cancélala con O");
             return;

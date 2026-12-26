@@ -68,6 +68,7 @@ namespace AdventurersGuild.Core
         public int SuppliesToday;
         // Survival needs: 100 = sated, 0 = starving; food pack kept separate from Pack so the dawn merchant never takes it.
         public double Hunger = NeedsTuning.Full, Thirst = NeedsTuning.Full, Social = NeedsTuning.Full;
+        public readonly FoodBuffState FoodBuff = new FoodBuffState();
         // Water: full canteens, EmptyCanteens: the drunk ones. The player's own character keeps bread and canteens in PlayerGear.
         public int Bread, Water, EmptyCanteens, Wheat;
         public int Potions, Antidotes; // crafted consumables carried apart from the pack

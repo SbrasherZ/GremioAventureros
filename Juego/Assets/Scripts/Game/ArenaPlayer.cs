@@ -86,6 +86,7 @@ public sealed partial class ArenaPlayer : MonoBehaviour
     public Ki Ki { get; private set; } = new Ki(); // Brawler's combat resource: 0 at fight start, gained on hits and parries
     public readonly StatusSet Statuses = new StatusSet();
     public readonly CombatComboState Combo = new CombatComboState();
+    public readonly WeaponActiveState WeaponActive = new WeaponActiveState();
     public WeaponPassiveBonus WeaponPassives => WeaponPassiveRules.Evaluate(Loadout?.Main, Loadout?.Off);
     public ArmourSetSummary ArmourSetBonus => ArmourSetRules.Evaluate(ArenaBootstrap.BossGear?.Armour);
     public void AddShake(float amount) => shake = Mathf.Max(shake, Mathf.Clamp01(amount));
@@ -323,12 +324,22 @@ public sealed partial class ArenaPlayer : MonoBehaviour
         SyncPoolMaxes();
     }
 
+    public SurvivalSnapshot CurrentSurvival()
+    {
+        var g = ArenaBootstrap.BossGuild;
+        if (g == null) return SurvivalRules.Evaluate(NeedsTuning.Full, NeedsTuning.Full);
+        var adv = g.PlayerAdventurer;
+        if (adv != null) return SurvivalRules.Evaluate(adv.Hunger, adv.Thirst, adv.FoodBuff);
+        return SurvivalRules.Evaluate(g.BossHunger, g.BossThirst, g.BossFoodBuff);
+    }
+
     void SyncPoolMaxes()
     {
         SyncMaxHealth();
-        Vigor.SetMax(StatRules.MaxStamina(Stats) * Sheet.Factor(HiddenStat.MaxStamina));
+        var surv = CurrentSurvival();
+        Vigor.SetMax(StatRules.MaxStamina(Stats) * Sheet.Factor(HiddenStat.MaxStamina) * surv.MaxStaminaMult);
         SkillVigor.SetMax(CombatTuning.SkillVigorMax * Sheet.Factor(HiddenStat.MaxSkillVigor));
-        Mana.SetMax(StatRules.MaxMana(Stats) * Sheet.Factor(HiddenStat.MaxMana));
+        Mana.SetMax(StatRules.MaxMana(Stats) * Sheet.Factor(HiddenStat.MaxMana) * surv.MaxManaMult);
     }
 
     // Keeps current health at the same share of MaxHealth when equipment or passives change it, without exceeding MaxHealth or killing a living player.
@@ -436,15 +447,16 @@ public sealed partial class ArenaPlayer : MonoBehaviour
     // The blow with this build's potency (omitted for a focus's basic attack), Fortaleza, Maldición, Concentración, Luz Severa and, if it crits, the critical multiplier.
     Blow WithStats(Blow b, bool forceCrit = false, bool basicFocus = false, bool suppressCrit = false)
     {
-        bool crit = !suppressCrit && StatRules.RollCrit(Stats, Rng, forceCrit, Sheet.Total(HiddenStat.CritChance));
+        var surv = CurrentSurvival();
+        bool crit = !suppressCrit && StatRules.RollCrit(Stats, Rng, forceCrit, Sheet.Total(HiddenStat.CritChance) + surv.CritBonus);
         var weapon = b.Hand == 1 ? Loadout.Off : Loadout.Main;
         bool magic = weapon.Traits.Damage == DamageKind.Magic;
         float critMultFactor = Passives.CritMultiplierFactor;
         float critMultBonus = Sheet.Total(HiddenStat.CritMultiplier);
         float critMult = StatRules.CritMultiplier(Stats, magic, critMultFactor, critMultBonus);
         if (crit) Note?.Invoke("¡crítico!");
-        // Fortaleza and any physical or magical damage bonus come from the sheet (StatSheet.DamageFactor).
-        float extra = Sheet.DamageFactor(magic) * Statuses.DamageFactor * Passives.ConcentrationFactor(Time.timeAsDouble);
+        // Fortaleza and any physical or magical damage bonus come from the sheet (StatSheet.DamageFactor), plus hunger/food Strength mult on physical hits.
+        float extra = Sheet.DamageFactor(magic) * Statuses.DamageFactor * Passives.ConcentrationFactor(Time.timeAsDouble) * (magic ? 1f : surv.StrengthMult);
         return b.Times(SkillRules.BlowStatMultiplier(Stats, weapon, b.Element, Passives, crit, critMultBonus, !basicFocus, extra))
             .WithCrit(crit, critMult);
     }
@@ -679,14 +691,19 @@ public sealed partial class ArenaPlayer : MonoBehaviour
         float restPool = RestRules.PoolFactor(Resting);
         Buffs.Tick(dt);
         Combo.Tick(dt);
+        WeaponActive.Tick(dt);
+        ArenaBootstrap.BossGuild?.BossFoodBuff.Tick(dt);
+        ArenaBootstrap.BossGuild?.PlayerAdventurer?.FoodBuff.Tick(dt);
+        GraphicsApplier.TickTransientFx();
         Sheet.Tick(dt);
         if (Barrier.Tick(dt)) Note?.Invoke("la barrera se disipa");
         Sheet.SyncBuffs(Buffs);
         SyncPoolMaxes();
-        Vigor.Tick(dt, now, Blocking, Passives.RegenFactor(now) * restPool * Sheet.Factor(HiddenStat.StaminaRegen));
+        var surv = CurrentSurvival();
+        Vigor.Tick(dt, now, Blocking, Passives.RegenFactor(now) * restPool * Sheet.Factor(HiddenStat.StaminaRegen) * surv.StaminaRegenMult);
         SkillVigor.Tick(dt, now, false, (alert ? 1f : CombatTuning.SkillVigorIdleFactor) * restPool * Sheet.Factor(HiddenStat.SkillVigorRegen));
         Mana.Regen = StatRules.ManaRegen(Stats, alert);
-        Mana.Tick(dt, now, false, (Loadout?.RecoveryFactor ?? 1f) * restPool * Sheet.Factor(HiddenStat.ManaRegen));
+        Mana.Tick(dt, now, false, (Loadout?.RecoveryFactor ?? 1f) * restPool * Sheet.Factor(HiddenStat.ManaRegen) * surv.ManaRegenMult);
         if (Resting) Ki.Meditate(dt);
         else Ki.Tick(dt, now);
         if (Alive && Health > 0f)
@@ -795,6 +812,8 @@ public sealed partial class ArenaPlayer : MonoBehaviour
                         Guard(mouse);
                     }
                     if (keyboard.uKey.wasPressedThisFrame && Current == Action.Idle && !Blocking && Cast == null && Loadout.MainProfile.Family != WeaponFamily.Gauntlets) Sheath.Toggle();
+                    if (keyboard.gKey.wasPressedThisFrame && Current == Action.Idle && WeaponActive.Ready && Loadout?.Main != null && WeaponActiveRules.ForWeapon(Loadout.Main) is WeaponActiveSpec act)
+                        TriggerWeaponActive(act);
                     if (keyboard.spaceKey.wasPressedThisFrame) Dodge(move, now);
                 }
                 else
@@ -1305,6 +1324,38 @@ public sealed partial class ArenaPlayer : MonoBehaviour
             arena.Fx.HitStop(b.Heavy ? CombatTuning.HitStopHeavy : CombatTuning.HitStopLight);
         }
         return hits;
+    }
+
+    void TriggerWeaponActive(WeaponActiveSpec act)
+    {
+        WeaponActive.Trigger();
+        string callout = WeaponActiveRules.Callout(act.Index, Loc.IsEnglish);
+        Note?.Invoke(callout);
+        if (act.DashDistance > 0f) Push(Forward * act.DashDistance);
+        if (act.HealShare > 0f) Heal(MaxHealth * act.HealShare);
+
+        float baseDmg = (Loadout?.Main?.Damage ?? 12) * WeaponHistoryRules.TemperDamageFactor(Loadout?.Main) * act.DamageFactor;
+        var origin = transform.position;
+        float rSq = act.Radius * act.Radius;
+        int hitCount = 0;
+        foreach (var e in arena.Enemies.ToArray())
+        {
+            if (!e || !e.Alive || e.Ally || e.Dueling) continue;
+            var d = e.transform.position - origin;
+            d.y = 0f;
+            if (d.sqrMagnitude > rSq) continue;
+            if (act.Index == 0 && d.sqrMagnitude > 0.25f && Vector3.Angle(Forward, d) > WeaponActiveTuning.DimensionalHalfAngle) continue;
+            e.Hurt(baseDmg, callout);
+            if (act.Inflicts is Status st) e.Afflict(st);
+            hitCount++;
+        }
+
+        if (act.Index == 2) arena.Fx.LevelUpPillar(origin);
+        else arena.Fx.ElementalReactionBurst(origin + Forward * 1.6f + Vector3.up, act.Index == 1 ? ElementalReactionKind.Melt : act.Index == 3 ? ElementalReactionKind.CursedHemorrhage : ElementalReactionKind.Overload, act.Radius * 0.75f);
+        arena.Fx.HitStop(0.12f);
+        AddShake(0.32f);
+        GraphicsApplier.PulseBloom(0.65f, 0.35f);
+        Combo.Register(StyleEvent.SkillHit, hitCount > 0 ? 1.8f : 1.0f);
     }
 
     // No lock-on: a shot leaves at the muzzle's depth on the line through the crosshair, so it goes exactly where the player looks.

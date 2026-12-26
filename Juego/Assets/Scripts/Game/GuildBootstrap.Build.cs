@@ -74,6 +74,11 @@ public partial class GuildBootstrap
         (FurnitureType.StonePlanter, null, StonePlanterCost, null),
         (FurnitureType.SmallWell, null, SmallWellCost, null),
         (FurnitureType.AlchemyTable, null, AlchemyTableCost, "Estación de alquimia (E): prepara pociones y antídotos"),
+        // Essential free guild pieces for empty-start customizable halls (appended last so saved catalog indices stay valid).
+        (FurnitureType.Counter, null, 0, "Mostrador de Misiones (gratis): atiende grupos y pedidos con vista previa de filas"),
+        (FurnitureType.StorageRack, null, 0, "Estantería de Almacén (gratis): abre [E] Almacén y se llena visualmente según tu stock"),
+        (FurnitureType.ClassCrystal, null, 0, "Cristal de Vocación (gratis): permite verificar o elegir tu clase"),
+        (FurnitureType.BossDesk, null, 0, "Escritorio y Sillón del Jefe (gratis): abre la Oficina del Jefe"),
     };
 
     static readonly int[][] TabEntries =
@@ -83,9 +88,15 @@ public partial class GuildBootstrap
         BuildTabList(BuildTab.Outdoor),
     };
 
-    static BuildTab TabOf(int entry) => Catalog[entry].building != null
-        ? BuildTab.Functional
-        : Furniture.IsOutdoor(Catalog[entry].model) ? BuildTab.Outdoor : BuildTab.Indoor;
+    static BuildTab TabOf(int entry)
+    {
+        var item = Catalog[entry];
+        if (item.building != null) return BuildTab.Functional;
+        if (item.model is FurnitureType.StorageRack or FurnitureType.ClassCrystal or FurnitureType.BossDesk)
+            return BuildTab.Functional;
+        if (item.model == FurnitureType.Counter) return BuildTab.Functional;
+        return Furniture.IsOutdoor(item.model) ? BuildTab.Outdoor : BuildTab.Indoor;
+    }
 
     static int[] BuildTabList(BuildTab tab)
     {
@@ -109,6 +120,7 @@ public partial class GuildBootstrap
         "Visitor Chair", "Contract Cabinet", "Map Table", "Realm Orb", "Trophy Case", "Beast Skull",
         "Treasure Chest", "Hourglass", "Drinks Table", "Guildmaster Portrait",
         "Stone Plaza Bench", "Long Stone Planter", "Small Well", "Alchemy Table",
+        "Storage Rack", "Vocation Crystal",
     };
 
     static string FurnitureLabel(FurnitureType type) =>
@@ -133,9 +145,13 @@ public partial class GuildBootstrap
     }
 
     static string NameOf(int entry) => Catalog[entry].building is Building b ? DisplayText.Of(b) : FurnitureLabel(Catalog[entry].model);
-    int CostOf(int entry) => Catalog[entry].building is Building b
-        ? (guild != null ? guild.CostOf(b) : Guild.Cost(b))
-        : (guild != null ? guild.DecorationCost(Catalog[entry].cost) : Catalog[entry].cost);
+    int CostOf(int entry)
+    {
+        if (Catalog[entry].building == Building.MissionBoard && !GuildHall.HallBoard) return 0;
+        return Catalog[entry].building is Building b
+            ? (guild != null ? guild.CostOf(b) : Guild.Cost(b))
+            : (guild != null ? guild.DecorationCost(Catalog[entry].cost) : Catalog[entry].cost);
+    }
     float WidthOf(int entry)
     {
         var item = Catalog[entry];
@@ -298,7 +314,42 @@ public partial class GuildBootstrap
         if (model == FurnitureType.MissionBoard && guild != null)
             BoardNotices.Attach(piece, ContractList.Build(guild));
         piece.transform.SetPositionAndRotation(position, rotation);
+        WireEssentialPiece(entry, piece, position, rotation, seed);
         return piece;
+    }
+
+    void WireEssentialPiece(int entry, GameObject piece, Vector3 position, Quaternion rotation, int seed)
+    {
+        var item = Catalog[entry];
+        float yaw = rotation.eulerAngles.y;
+        if (item.building == null && item.model == FurnitureType.Counter)
+        {
+            GuildHall.SetCounterPlacement(position, yaw);
+        }
+        else if (item.model == FurnitureType.ClassCrystal)
+        {
+            GuildHall.SetCrystalPlacement(position);
+        }
+        else if (item.model == FurnitureType.MissionBoard && !GuildHall.HallBoard)
+        {
+            GuildHall.SetHallBoard(piece, position, yaw);
+        }
+        else if (item.model == FurnitureType.StorageRack)
+        {
+            lastStorageRackTotal = -1;
+            UpdateStorageRackVisuals();
+        }
+        else if (item.model == FurnitureType.BossDesk)
+        {
+            var chair = Furniture.Create(FurnitureType.BossChair, seed ^ 0xB055, style);
+            chair.name = "Sillón del Jefe";
+            chair.transform.SetParent(piece.transform, false);
+            chair.transform.localPosition = new Vector3(0f, 0f, 0.95f);
+            chair.transform.localRotation = Quaternion.identity;
+            Furniture.AddCollider(chair);
+            var seat = chair.GetComponentInChildren<Seat>();
+            GuildHall.SetBossChairPlacement(chair.transform.position, seat);
+        }
     }
 
     int shownNotices = -1;
@@ -452,7 +503,57 @@ public partial class GuildBootstrap
             notices: model == FurnitureType.MissionBoard ? (guild?.OpenContracts ?? -1) : -1,
             width: WidthOf(entry));
         ghost.name = "Vista previa"; // no collider: the Boss walks through the preview
+        if (model == FurnitureType.Counter)
+            AttachQueuePreview(ghost, isShopCounter: Catalog[entry].building == Building.ShopCounter);
         EnsureMarker();
+    }
+
+    // Renders holographic floor lanes showing where NPCs queue (-Z front) and staff stand (+Z back) when placing counters.
+    static void AttachQueuePreview(GameObject ghost, bool isShopCounter)
+    {
+        ProceduralMesh.Init();
+        var root = new GameObject("VistaPreviaFila");
+        root.transform.SetParent(ghost.transform, false);
+        root.AddComponent<QueuePreviewMarker>();
+
+        var npcMat = CombatFx.Transparent(new Color(0.18f, 0.78f, 1.0f, 0.42f), new Color(0.20f, 0.85f, 1.0f) * 1.4f);
+        var bossMat = CombatFx.Transparent(new Color(0.98f, 0.80f, 0.24f, 0.48f), new Color(1.0f, 0.82f, 0.28f) * 1.4f);
+        var staffMat = CombatFx.Transparent(new Color(0.98f, 0.56f, 0.16f, 0.34f), new Color(1.0f, 0.58f, 0.18f) * 1.1f);
+
+        void Strip(string name, Material mat, Vector3 pos, Vector3 scale, Mesh mesh = null)
+        {
+            var go = new GameObject(name, typeof(MeshFilter), typeof(MeshRenderer));
+            go.transform.SetParent(root.transform, false);
+            go.transform.localPosition = pos;
+            go.transform.localScale = scale;
+            go.GetComponent<MeshFilter>().sharedMesh = mesh ? mesh : ProceduralMesh.cube;
+            var r = go.GetComponent<MeshRenderer>();
+            r.sharedMaterial = mat;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            r.receiveShadows = false;
+        }
+
+        const float y = 0.045f;
+        if (isShopCounter)
+        {
+            Strip("CarrilTienda", bossMat, new Vector3(0f, y, -2.05f), new Vector3(0.85f, 0.01f, 2.25f));
+            for (int i = 0; i < 3; i++)
+                Strip($"Cliente_{i}", bossMat, new Vector3(0f, y + 0.01f, -1.25f - i * 0.85f), new Vector3(0.56f, 0.012f, 0.56f), ProceduralMesh.cylinder);
+            Strip("ZonaVendedor", staffMat, new Vector3(0f, y, 1.05f), new Vector3(2.8f, 0.01f, 0.85f));
+        }
+        else
+        {
+            // Boss approval line on +X (matches GuildHall.BossCounterOffsetX = 1.7f) + receptionist line on -X.
+            Strip("CarrilJefe", bossMat, new Vector3(1.7f, y, -2.35f), new Vector3(0.82f, 0.01f, 2.85f));
+            Strip("CarrilRecep", npcMat, new Vector3(-0.7f, y, -2.35f), new Vector3(0.82f, 0.01f, 2.85f));
+            for (int i = 0; i < 4; i++)
+            {
+                float z = -1.45f - i * GuildHall.CounterQueueStepZ;
+                Strip($"FilaJefe_{i}", bossMat, new Vector3(1.7f, y + 0.01f, z), new Vector3(0.56f, 0.012f, 0.56f), ProceduralMesh.cylinder);
+                if (i < 3) Strip($"FilaRecep_{i}", npcMat, new Vector3(-0.7f, y + 0.01f, z), new Vector3(0.56f, 0.012f, 0.56f), ProceduralMesh.cylinder);
+            }
+            Strip("ZonaStaff", staffMat, new Vector3(0f, y, 1.15f), new Vector3(4.8f, 0.01f, 0.90f));
+        }
     }
 
     void SyncBuildCursor(bool freeCursor)
@@ -711,11 +812,31 @@ public partial class GuildBootstrap
         var moved = placed[movingPieceIndex];
         moved.piece.transform.SetPositionAndRotation(ghost.transform.position, ghost.transform.rotation);
         moved.piece.SetActive(true);
+        SyncMovedEssentialPiece(moved.entry, moved.piece);
         movingPieceIndex = -1;
         nextLampScan = 0f;
         Log($"Movido: {NameOf(moved.entry)}");
         Select(selected);
         Save();
+    }
+
+    void SyncMovedEssentialPiece(int entry, GameObject piece)
+    {
+        if (!piece) return;
+        var item = Catalog[entry];
+        Vector3 pos = piece.transform.position;
+        float yaw = piece.transform.rotation.eulerAngles.y;
+        if (item.building == null && item.model == FurnitureType.Counter)
+            GuildHall.SetCounterPlacement(pos, yaw);
+        else if (item.model == FurnitureType.ClassCrystal)
+            GuildHall.SetCrystalPlacement(pos);
+        else if (item.model == FurnitureType.MissionBoard && GuildHall.HallBoard == piece)
+            GuildHall.SetHallBoard(piece, pos, yaw);
+        else if (item.model == FurnitureType.BossDesk)
+        {
+            var seat = piece.GetComponentInChildren<Seat>();
+            if (seat) GuildHall.SetBossChairPlacement(seat.transform.position, seat);
+        }
     }
 
     void RemovePlacedPiece(int index)
@@ -814,6 +935,7 @@ public partial class GuildBootstrap
     void Build(Keyboard keyboard, Mouse mouse)
     {
         bool altHeld = keyboard.leftAltKey.isPressed || keyboard.rightAltKey.isPressed;
+        if (keyboard.hKey.wasPressedThisFrame) showBuildGuide = !showBuildGuide;
         SyncBuildCursor(altHeld);
         TickBuildThumbs();
 

@@ -172,7 +172,7 @@ public static partial class DisplayText
         "This room would block the guild entrance",
     };
 
-    static readonly string[] SpeciesNamesEn = { "Slime", "Goblin", "Wolf", "Hobgoblin Chieftain", "Deer", "Boar", "Rabbit", "Bighorn", "Bear" };
+    static readonly string[] SpeciesNamesEn = { "Slime", "Goblin", "Wolf", "Hobgoblin Chieftain", "Deer", "Boar", "Rabbit", "Bighorn", "Bear", "Skeleton", "Zombie", "Specter" };
     static readonly string[] TraitAdjectivesEn = { "", "nimble", "armoured", "craven", "brutal" };
     static readonly string[] ElementNamesEn = { "", "Flame", "Frost", "Storm", "Venom", "Radiant", "Shadow" };
     static readonly string[] CarriedNamesEn = { "", "Club", "Spear", "Daggers", "Bow", "" };

@@ -195,6 +195,8 @@ public partial class GuildBootstrap
 
     void HandleGateCrossing()
     {
+        if (PreparedOuting == null && outingPicked.Count > 0 && outingMission != null && HasValidOutingPartyCount(outingMission, outingPicked.Count))
+            ConfirmOuting();
         if (!MapOpen) OpenDestinationMap();
     }
 

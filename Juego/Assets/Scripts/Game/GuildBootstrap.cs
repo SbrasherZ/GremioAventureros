@@ -195,23 +195,52 @@ public partial class GuildBootstrap : MonoBehaviour
         shownModel.transform.position = Display + Vector3.up * 1.6f;
     }
 
-    const float StorageReach = 2.5f;
+    const float StorageReach = 2.6f;
     bool AtStorage
     {
         get
         {
             if (!player) return false;
             var pos = player.transform.position;
-            var storage = GuildHall.CurrentPlan?.Rooms.FirstOrDefault(r => r.Kind == RoomKind.Storage);
-            if (storage != null)
-                return GuildHall.InnerRect(storage.Rect).Contains(new Vector2(pos.x, pos.z));
-            var d = pos - GuildHall.StorageSpot;
-            return d.x * d.x + d.z * d.z < StorageReach * StorageReach;
+            float reachSq = StorageReach * StorageReach;
+            for (int i = 0; i < placed.Count; i++)
+            {
+                if (Catalog[placed[i].entry].model != FurnitureType.StorageRack || !placed[i].piece) continue;
+                var d = pos - placed[i].piece.transform.position;
+                if (d.x * d.x + d.z * d.z <= reachSq) return true;
+            }
+            if (!GuildHall.StartEmpty)
+            {
+                var storage = GuildHall.CurrentPlan?.Rooms.FirstOrDefault(r => r.Kind == RoomKind.Storage);
+                if (storage != null)
+                    return GuildHall.InnerRect(storage.Rect).Contains(new Vector2(pos.x, pos.z));
+                var d = pos - GuildHall.StorageSpot;
+                return d.x * d.x + d.z * d.z < reachSq;
+            }
+            return false;
+        }
+    }
+
+    int lastStorageRackTotal = -1;
+    void UpdateStorageRackVisuals()
+    {
+        if (guild == null) return;
+        int total = (guild.Storage?.Count ?? 0) + (guild.ArmourStorage?.Count ?? 0);
+        if (guild.Stock != null)
+            foreach (var kv in guild.Stock) total += kv.Value;
+        if (total == lastStorageRackTotal) return;
+        lastStorageRackTotal = total;
+        for (int i = 0; i < placed.Count; i++)
+        {
+            if (Catalog[placed[i].entry].model != FurnitureType.StorageRack || !placed[i].piece) continue;
+            var vis = placed[i].piece.GetComponent<StorageRackVisual>();
+            if (vis) vis.SetFillLevel(total);
         }
     }
 
     void UpdateDisplayStand()
     {
+        UpdateStorageRackVisuals();
         var current = guild.Storage.Count > 0 ? guild.Storage[0] : null;
         if (current != shown) Show(current);
         if (shownModel) shownModel.transform.Rotate(0, 40 * Time.deltaTime, 0);
@@ -271,6 +300,7 @@ public partial class GuildBootstrap : MonoBehaviour
         else
         {
             Log("Partida cargada");
+            if (guild.PlayerLook == null) guild.PlayerLook = new CharacterLook { Name = "Jefe" };
             if (guild.Day > 0 && guild.BloodMoonToday)
             {
                 if (guild.DayTime >= Guild.TimeAt(CalendarRules.BloodMoonWarnHour)) bloodMoonWarnedDay = guild.Day;
@@ -356,7 +386,7 @@ public partial class GuildBootstrap : MonoBehaviour
             placed.Add((entry, p.Seed, candidate));
             if (takesFloor) AddOutdoorTakenRects(taken, model, candidate);
         }
-        if (!hasShopCounter)
+        if (!hasShopCounter && !GuildHall.StartEmpty)
             EnsureShopCounterPlaced(taken);
         RefreshAmbience();
         if (refunded > 0)
@@ -641,7 +671,7 @@ public partial class GuildBootstrap : MonoBehaviour
         ArenaBootstrap.PendingBossScars.Clear();
         ArenaBootstrap.ClearConsumableHandover();
         BuildHall(rng.Next());
-        EnsureShopCounterPlaced(new List<Rect>(hallTaken));
+        if (!GuildHall.StartEmpty) EnsureShopCounterPlaced(new List<Rect>(hallTaken));
         SpawnPlayerBody(); // the new guild has no character yet: the old body goes
         if (building) Select(selected); // the preview takes the new style
         ClosePartyNote();
@@ -702,7 +732,7 @@ public partial class GuildBootstrap : MonoBehaviour
         Save();
     }
 
-    bool AtCounter => counterMode || Vector3.Distance(player.transform.position, GuildHall.Counter) < CounterReach;
+    bool AtCounter => GuildHall.HasCounterPlaced && (counterMode || Vector3.Distance(player.transform.position, GuildHall.Counter) < CounterReach);
 
     // The placed Mostrador de Tienda; null if there is none.
     public Transform ShopCounterPiece

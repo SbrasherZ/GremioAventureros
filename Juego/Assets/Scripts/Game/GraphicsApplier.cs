@@ -71,6 +71,26 @@ public static class GraphicsApplier
     static FilmGrain runtimeFilmGrain;
     static ChromaticAberration runtimeChromaticAberration;
     static float conversationFocus; // metres to the one being talked to; 0 = no conversation
+    static float bloomPulseBoost;
+    static float bloomPulseUntil;
+
+    public static void PulseBloom(float boost, float seconds = 0.3f)
+    {
+        bloomPulseBoost = Mathf.Max(bloomPulseBoost, boost);
+        bloomPulseUntil = Time.unscaledTime + Mathf.Max(0.05f, seconds);
+        if (runtimeBloom != null)
+            runtimeBloom.intensity.Override(BloomIntensity + bloomPulseBoost);
+    }
+
+    public static void TickTransientFx()
+    {
+        if (bloomPulseBoost > 0f && Time.unscaledTime >= bloomPulseUntil)
+        {
+            bloomPulseBoost = 0f;
+            if (runtimeBloom != null)
+                runtimeBloom.intensity.Override(BloomIntensity);
+        }
+    }
 
     static Camera guildCamera;
     static Camera outingCamera;

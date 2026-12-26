@@ -421,15 +421,55 @@ public static class GuildHall
         return points;
     }
 
+    public static bool StartEmpty = true;
+    public static float CounterYaw { get; private set; }
+    public static bool HasCounterPlaced { get; private set; }
+    public static bool HasCrystalPlaced { get; private set; }
+    public static bool HasBossChairPlaced { get; private set; }
+
+    public static void SetCounterPlacement(Vector3 pos, float yaw)
+    {
+        Counter = new Vector3(pos.x, 0.6f, pos.z);
+        CounterYaw = yaw;
+        HasCounterPlaced = true;
+        var rot = Quaternion.Euler(0f, yaw, 0f);
+        ReceptionistSpot = new Vector3(pos.x, 1f, pos.z) + rot * new Vector3(0f, 0f, 1.15f);
+        QueueCenter = new Vector3(pos.x, 1f, pos.z) + rot * new Vector3(0f, 0f, -1.45f);
+    }
+
+    public static void SetCrystalPlacement(Vector3 pos)
+    {
+        CrystalSpot = new Vector3(pos.x, 0f, pos.z);
+        HasCrystalPlaced = true;
+    }
+
+    public static void SetBossChairPlacement(Vector3 pos, Seat seat)
+    {
+        BossChairSpot = new Vector3(pos.x, 0f, pos.z);
+        BossSeat = seat;
+        HasBossChairPlaced = seat != null;
+    }
+
+    public static void SetHallBoard(GameObject board, Vector3 pos, float yaw)
+    {
+        HallBoard = board;
+        MissionBoardSpot = pos;
+        MissionBoardYaw = yaw;
+    }
+
     public const float BossCounterOffsetX = 1.7f;    // Boss counter-mode spot X offset from Counter.x
     public const float CounterQueueStepZ = 0.9f;     // spacing (m) between customers queued single-file
     public static float BossCounterSpotX => Counter.x + BossCounterOffsetX;
 
     public static Vector3 WaitingSpot(int i) => QueueLineSpot(BossCounterSpotX, i);
-    public static Vector3 PlotRequestSpot => new Vector3(Counter.x + 2.5f, 1f, QueueCenter.z);
-    public static Vector3 QueueSpot(float offsetX) => new Vector3(Counter.x + offsetX, 1f, QueueCenter.z);
-    public static Vector3 QueueLineSpot(float x, int depth) =>
-        ClampReceptionSpot(new Vector3(x, 1f, QueueCenter.z - depth * CounterQueueStepZ));
+    public static Vector3 PlotRequestSpot => new Vector3(Counter.x, 1f, Counter.z) + Quaternion.Euler(0f, CounterYaw, 0f) * new Vector3(2.5f, 0f, -1.45f);
+    public static Vector3 QueueSpot(float offsetX) => new Vector3(Counter.x, 1f, Counter.z) + Quaternion.Euler(0f, CounterYaw, 0f) * new Vector3(offsetX, 0f, -1.45f);
+    public static Vector3 QueueLineSpot(float x, int depth)
+    {
+        float localX = x - Counter.x;
+        var spot = new Vector3(Counter.x, 1f, Counter.z) + Quaternion.Euler(0f, CounterYaw, 0f) * new Vector3(localX, 0f, -1.45f - depth * CounterQueueStepZ);
+        return ClampReceptionSpot(spot);
+    }
 
     const float ReceptionWindowSpacing = 1.0f;
     const float ReceptionWindowCounterHalfSpan = 2.6f; // matches KeepClear behind the counter
@@ -456,18 +496,19 @@ public static class GuildHall
         }
     }
 
-    // Spot behind the counter for receptionist window i of n, spaced >= 1.0 m and centred west of the Boss's counter spot.
-    public static Vector3 WindowSpot(int index, int count)
-    {
-        int cap = WindowCapacity;
-        if (cap <= 0) return ReceptionistSpot;
-        int n = Mathf.Clamp(count, 1, cap);
-        int i = Mathf.Clamp(index, 0, n - 1);
-        var (westMin, eastMax) = ReceptionWindowXBounds();
-        float centerX = (westMin + eastMax) * 0.5f;
-        float x = centerX + (i - (n - 1) * 0.5f) * ReceptionWindowSpacing;
-        return new Vector3(x, 1f, ReceptionistSpot.z);
-    }
+        // Spot behind the counter for receptionist window i of n, spaced >= 1.0 m and centred west of the Boss's counter spot.
+        public static Vector3 WindowSpot(int index, int count)
+        {
+            int cap = WindowCapacity;
+            if (cap <= 0) return ReceptionistSpot;
+            int n = Mathf.Clamp(count, 1, cap);
+            int i = Mathf.Clamp(index, 0, n - 1);
+            var (westMin, eastMax) = ReceptionWindowXBounds();
+            float centerX = (westMin + eastMax) * 0.5f;
+            float x = centerX + (i - (n - 1) * 0.5f) * ReceptionWindowSpacing;
+            float localX = x - Counter.x;
+            return new Vector3(Counter.x, 1f, Counter.z) + Quaternion.Euler(0f, CounterYaw, 0f) * new Vector3(localX, 0f, 1.15f);
+        }
 
     public static Vector3 ClampReceptionSpot(Vector3 p)
     {
@@ -615,30 +656,36 @@ public static class GuildHall
             CircleScale = 1f;
         }
 
-        // KeepClear: entrance path, queue, behind counter + west passage, circle, 1 m both sides of every door, board & display front.
+        // KeepClear: entrance path, circle, 1 m both sides of every door. Hardcoded counter/board/display zones only when pre-furnished.
         float circleClear = Mathf.Max(CircleDaisRadius, CirclePylonOrbit * Mathf.Sqrt(0.5f) + CirclePylonRadius) * CircleScale + 0.25f;
         var clear = new List<Rect>
         {
-            Rect.MinMaxRect(entCenter.x - 1.2f, receptionInner.yMin, entCenter.x + 1.2f, Counter.z),
-            Rect.MinMaxRect(Counter.x - 2.6f, Counter.z - 2.2f, Counter.x + 2.6f, Counter.z),
-            Rect.MinMaxRect(Counter.x - 2.6f, Counter.z, Counter.x + 2.6f, receptionInner.yMax),
-            Rect.MinMaxRect(receptionInner.xMin + 0.65f, Counter.z - 1.0f, Counter.x - 2.6f, receptionInner.yMax),
+            Rect.MinMaxRect(entCenter.x - 1.2f, receptionInner.yMin, entCenter.x + 1.2f, entCenter.z + 2.4f),
             Rect.MinMaxRect(Circle.x - circleClear, Circle.z - circleClear, Circle.x + circleClear, Circle.z + circleClear),
-            Rect.MinMaxRect(Display.x - 1.2f, receptionInner.yMin, Display.x + 1.2f, Display.z + 1.8f),
         };
-        // Front of the big wall MissionBoard.
-        Vector3 boardForward = Quaternion.Euler(0f, MissionBoardYaw, 0f) * Vector3.back;
-        if (Mathf.Abs(boardForward.x) > 0.5f)
+        if (!StartEmpty)
         {
-            float x0 = boardForward.x < 0 ? MissionBoardSpot.x - 1.2f : MissionBoardSpot.x;
-            float x1 = boardForward.x < 0 ? MissionBoardSpot.x : MissionBoardSpot.x + 1.2f;
-            clear.Add(Rect.MinMaxRect(x0, MissionBoardSpot.z - MissionBoardWidth * 0.5f, x1, MissionBoardSpot.z + MissionBoardWidth * 0.5f));
+            clear.Add(Rect.MinMaxRect(Counter.x - 2.6f, Counter.z - 2.2f, Counter.x + 2.6f, Counter.z));
+            clear.Add(Rect.MinMaxRect(Counter.x - 2.6f, Counter.z, Counter.x + 2.6f, receptionInner.yMax));
+            clear.Add(Rect.MinMaxRect(receptionInner.xMin + 0.65f, Counter.z - 1.0f, Counter.x - 2.6f, receptionInner.yMax));
+            clear.Add(Rect.MinMaxRect(Display.x - 1.2f, receptionInner.yMin, Display.x + 1.2f, Display.z + 1.8f));
         }
-        else
+        if (!StartEmpty)
         {
-            float z0 = boardForward.z < 0 ? MissionBoardSpot.z - 1.2f : MissionBoardSpot.z;
-            float z1 = boardForward.z < 0 ? MissionBoardSpot.z : MissionBoardSpot.z + 1.2f;
-            clear.Add(Rect.MinMaxRect(MissionBoardSpot.x - MissionBoardWidth * 0.5f, z0, MissionBoardSpot.x + MissionBoardWidth * 0.5f, z1));
+            // Front of the big wall MissionBoard.
+            Vector3 boardForward = Quaternion.Euler(0f, MissionBoardYaw, 0f) * Vector3.back;
+            if (Mathf.Abs(boardForward.x) > 0.5f)
+            {
+                float x0 = boardForward.x < 0 ? MissionBoardSpot.x - 1.2f : MissionBoardSpot.x;
+                float x1 = boardForward.x < 0 ? MissionBoardSpot.x : MissionBoardSpot.x + 1.2f;
+                clear.Add(Rect.MinMaxRect(x0, MissionBoardSpot.z - MissionBoardWidth * 0.5f, x1, MissionBoardSpot.z + MissionBoardWidth * 0.5f));
+            }
+            else
+            {
+                float z0 = boardForward.z < 0 ? MissionBoardSpot.z - 1.2f : MissionBoardSpot.z;
+                float z1 = boardForward.z < 0 ? MissionBoardSpot.z : MissionBoardSpot.z + 1.2f;
+                clear.Add(Rect.MinMaxRect(MissionBoardSpot.x - MissionBoardWidth * 0.5f, z0, MissionBoardSpot.x + MissionBoardWidth * 0.5f, z1));
+            }
         }
         // 1 m in front of both sides of every door.
         foreach (var d in CurrentPlan.Doors)
@@ -1595,14 +1642,29 @@ public static class GuildHall
         void Removed(int pieces = 1) => n += pieces;
 
         // Reception
-        Put(FurnitureType.Counter, Counter.x, Counter.z, 0f);
-        Put(FurnitureType.Pedestal, Display.x, Display.z, displayYaw);
-        Removed(); // hearth
-        MissionBoardSeed = Hash(seed, n++);
-        var board = CreateHallBoard(style, openContracts);
-        board.transform.SetParent(root.transform, true);
-        taken.Add(Furniture.Footprint(board));
-        HallBoard = board;
+        HasCounterPlaced = false;
+        HasCrystalPlaced = false;
+        HasBossChairPlaced = false;
+        HallBoard = null;
+        BossSeat = null;
+        CounterYaw = 0f;
+        if (!StartEmpty)
+        {
+            Put(FurnitureType.Counter, Counter.x, Counter.z, 0f);
+            HasCounterPlaced = true;
+            Put(FurnitureType.Pedestal, Display.x, Display.z, displayYaw);
+            Removed(); // hearth
+            MissionBoardSeed = Hash(seed, n++);
+            var board = CreateHallBoard(style, openContracts);
+            board.transform.SetParent(root.transform, true);
+            taken.Add(Furniture.Footprint(board));
+            HallBoard = board;
+        }
+        else
+        {
+            Removed(); // hearth
+            MissionBoardSeed = Hash(seed, n++);
+        }
 
         Removed(8); // weapon rack, three banners, two chandeliers, two rugs
         Put(FurnitureType.Torch, receptionInner.xMin, receptionInner.yMin + 1.0f, -90f, true);
@@ -1637,11 +1699,16 @@ public static class GuildHall
         HallMailbox = mailbox;
 
         // ClassRoom
-        var crystal = Furniture.CreateClassCrystal(Hash(seed, n++), style);
-        Furniture.AddCollider(crystal);
-        crystal.transform.SetPositionAndRotation(CrystalSpot, Quaternion.Euler(0f, -90f, 0f));
-        crystal.transform.SetParent(root.transform, true);
-        taken.Add(Furniture.Footprint(crystal));
+        if (!StartEmpty)
+        {
+            var crystal = Furniture.CreateClassCrystal(Hash(seed, n++), style);
+            Furniture.AddCollider(crystal);
+            crystal.transform.SetPositionAndRotation(CrystalSpot, Quaternion.Euler(0f, -90f, 0f));
+            crystal.transform.SetParent(root.transform, true);
+            taken.Add(Furniture.Footprint(crystal));
+            HasCrystalPlaced = true;
+        }
+        else n++;
         var classRoom = CurrentPlan.Rooms.FirstOrDefault(r => r.Kind == RoomKind.ClassRoom);
         if (classRoom != null)
         {
@@ -1651,18 +1718,21 @@ public static class GuildHall
             Put(FurnitureType.Torch, cInner.xMin, cInner.yMin + 0.7f, -90f, true);
         }
 
-        // BossOffice (12 x 10 presidential hall): the Boss desk in the far half centred vertically facing the west door, the
-        // BossChair behind it, symmetric wall torches; the rest of the office is bought
+        // BossOffice (12 x 10 presidential hall): wall torches always; desk and chair start empty when StartEmpty is true.
         BossChairSpot = Vector3.zero;
         var office = CurrentPlan.Rooms.FirstOrDefault(r => r.Kind == RoomKind.BossOffice);
         if (office != null)
         {
             var oInner = InnerRect(office.Rect);
-            float deskX = oInner.xMax - 2.3f, deskZ = oInner.center.y;
-            Put(FurnitureType.BossDesk, deskX, deskZ, 90f);
-            var bossChair = Put(FurnitureType.BossChair, deskX + 0.95f, deskZ, 90f);
-            BossChairSpot = bossChair.transform.position;
-            BossSeat = bossChair.GetComponentInChildren<Seat>();
+            if (!StartEmpty)
+            {
+                float deskX = oInner.xMax - 2.3f, deskZ = oInner.center.y;
+                Put(FurnitureType.BossDesk, deskX, deskZ, 90f);
+                var bossChair = Put(FurnitureType.BossChair, deskX + 0.95f, deskZ, 90f);
+                BossChairSpot = bossChair.transform.position;
+                BossSeat = bossChair.GetComponentInChildren<Seat>();
+                HasBossChairPlaced = BossSeat != null;
+            }
             Removed(4); // the visitor chairs' seed, two bookcases, the rug
             Put(FurnitureType.Torch, oInner.xMax - 1.55f, oInner.yMin, 180f, true);
             Put(FurnitureType.Torch, oInner.xMax - 1.55f, oInner.yMax, 0f, true);
@@ -1674,7 +1744,7 @@ public static class GuildHall
         if (quarters != null)
         {
             var qInner = InnerRect(quarters.Rect);
-            Put(FurnitureType.Bed, qInner.xMax - 0.85f, qInner.yMax - 1.15f, 0f);
+            if (!StartEmpty) Put(FurnitureType.Bed, qInner.xMax - 0.85f, qInner.yMax - 1.15f, 0f);
             Removed(2); // crate, rug
             Put(FurnitureType.Torch, qInner.xMin, qInner.center.y, -90f, true);
             Removed(2); // banner, chandelier

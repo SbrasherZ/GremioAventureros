@@ -11,7 +11,8 @@ public enum FurnitureType
     PlazaBench, FlowerPot, FlowerPots, Planter, StreetLamp, BannerLamp, Fountain, GuildStatue, PlantedTree, EntranceArch,
     Mailbox, BossDesk,
     VisitorChair, ContractCabinet, MapTable, RealmOrb, TrophyCase, BeastSkull, TreasureChest, Hourglass, LiquorTable, BossPortrait,
-    StoneBench, StonePlanter, SmallWell, AlchemyTable
+    StoneBench, StonePlanter, SmallWell, AlchemyTable,
+    StorageRack, ClassCrystal
 }
 
 // A surface: one shared material and the metres one repeat of its texture covers.
@@ -120,6 +121,7 @@ public static partial class Furniture
         "Silla de visita", "Archivador de contratos", "Mesa de mapas", "Orbe del reino", "Vitrina de trofeos", "Cráneo de bestia",
         "Cofre del tesoro", "Reloj de arena", "Mesita de licores", "Retrato del Jefe",
         "Banco de plaza de piedra", "Jardinera larga de piedra", "Pozo chico", "Mesa de alquimia",
+        "Estantería de almacén", "Cristal de vocación",
     };
 
     // Pieces that do not take floor: they can sit under or over others and need no collider.
@@ -170,12 +172,19 @@ public static partial class Furniture
             var cluster = BuildBlenderFlowerPots(variant, seed);
             if (cluster) return cluster;
         }
+        if (type == FurnitureType.ClassCrystal)
+        {
+            var crystal = CreateClassCrystal(seed, style);
+            crystal.name = Names[(int)type];
+            return crystal;
+        }
         string fbxPath = type switch
         {
             FurnitureType.Table => $"Modelos/Gremio/Mesa_v{variant}",
             FurnitureType.Chair => $"Modelos/Gremio/Silla_v{variant}",
-            FurnitureType.Counter => $"Modelos/Gremio/Mostrador_v{variant}",
+            FurnitureType.Counter => width > 0.2f ? $"Modelos/Gremio/MostradorTienda_v{variant}" : $"Modelos/Gremio/MostradorMisiones_v{variant}",
             FurnitureType.MissionBoard => $"Modelos/Gremio/Tablon_v{variant}",
+            FurnitureType.StorageRack => $"Modelos/Gremio/Almacen_v{variant}",
             FurnitureType.Crystal => $"Modelos/Gremio/Cristal_v{variant}",
             FurnitureType.DisplayCase => $"Modelos/Gremio/Vitrina_v{variant}",
             FurnitureType.Bar => $"Modelos/Gremio/Barra_v{variant}",
@@ -219,12 +228,20 @@ public static partial class Furniture
             var fbx = BlenderPropLoader.Instantiate(fbxPath, Names[(int)type]);
             if (fbx)
             {
-                if (width > 0.2f && type is FurnitureType.Counter or FurnitureType.MissionBoard)
+                if (type == FurnitureType.Counter && width > 0.2f && Mathf.Abs(width - 3.00f) > 0.05f)
                 {
-                    float baseW = type == FurnitureType.Counter ? 3.00f : 2.15f;
-                    fbx.transform.localScale = new Vector3(width / baseW, 1f, 1f);
+                    fbx.transform.localScale = new Vector3(width / 3.00f, 1f, 1f);
                 }
-                ConfigureBlenderProp(fbx, type, notices, mounted, seed);
+                else if (type == FurnitureType.MissionBoard && width > 0.2f && Mathf.Abs(width - 2.15f) > 0.05f)
+                {
+                    // Wrap the FBX children so only the wooden frame stretches horizontally, never the pinned NoticeSlot sheets.
+                    var boardRoot = new GameObject(Names[(int)type]);
+                    fbx.name = "Marco";
+                    fbx.transform.SetParent(boardRoot.transform, false);
+                    fbx.transform.localScale = new Vector3(width / 2.15f, 1f, 1f);
+                    fbx = boardRoot;
+                }
+                ConfigureBlenderProp(fbx, type, notices, mounted, seed, width);
                 return fbx;
             }
         }
@@ -284,11 +301,29 @@ public static partial class Furniture
         return k.Build(Names[(int)type]);
     }
 
-    // Adds gameplay hooks (lights, fire FX, seats, ceiling/wall vertical offsets, foliage, and mailbox flag pivot) to Blender FBX props.
-    static void ConfigureBlenderProp(GameObject root, FurnitureType type, int notices, bool mounted, int seed)
+    // Adds gameplay hooks (lights, fire FX, seats, ceiling/wall vertical offsets, foliage, notices, storage tiers, and mailbox flag pivot) to Blender FBX props.
+    static void ConfigureBlenderProp(GameObject root, FurnitureType type, int notices, bool mounted, int seed, float width = 0f)
     {
         switch (type)
         {
+            case FurnitureType.Counter:
+                if (width > 0.2f)
+                    AddPointLight(root.transform, new Vector3(1.28f, 1.62f, -0.02f), WarmLight, 5.2f, 1.5f, false);
+                else
+                {
+                    AddPointLight(root.transform, new Vector3(-2.15f, 1.64f, -0.05f), WarmLight, 5.2f, 1.4f, false);
+                    AddPointLight(root.transform, new Vector3(2.15f, 1.64f, -0.05f), WarmLight, 5.2f, 1.4f, false);
+                }
+                break;
+
+            case FurnitureType.MissionBoard:
+                AttachBlenderMissionNotices(root, notices, width, seed);
+                break;
+
+            case FurnitureType.StorageRack:
+                root.AddComponent<StorageRackVisual>().BuildTiers(seed);
+                break;
+
             case FurnitureType.Chair:
             case FurnitureType.BossChair:
             case FurnitureType.VisitorChair:
@@ -357,6 +392,75 @@ public static partial class Furniture
                 }
                 flag.transform.localRotation = notices > 0 ? MailboxFlagUpRot : MailboxFlagDownRot;
                 break;
+            }
+        }
+    }
+
+    static void AttachBlenderMissionNotices(GameObject root, int notices, float width, int seed)
+    {
+        ProceduralMesh.Init();
+        float w = width > 0.2f ? width : 2.15f;
+        const float h = 1.45f;
+        const float bottom = 0.85f;
+        const float zFront = -0.082f;
+        float usableW = Mathf.Max(0.8f, w - 0.22f);
+        int cols = Mathf.Max(2, Mathf.RoundToInt(usableW / 0.30f));
+        int rows = Mathf.Max(2, Mathf.RoundToInt((h - 0.16f) / 0.36f));
+        int totalCells = cols * rows;
+        var cells = new List<int>(totalCells);
+        for (int i = 0; i < totalCells; i++) cells.Add(i);
+
+        var r = new System.Random(seed ^ 0x51A7);
+        for (int i = cells.Count - 1; i > 0; i--)
+        {
+            int j = r.Next(i + 1);
+            (cells[i], cells[j]) = (cells[j], cells[i]);
+        }
+
+        int defaultPapers = width > 0.2f ? 12 : 8;
+        int papers = notices >= 0 ? Mathf.Min(totalCells, notices) : Mathf.Min(totalCells, defaultPapers);
+        var paperMat = MaterialFor(new Color(0.96f, 0.91f, 0.78f), 0f, Color.black, false, Plaster, 0.08f);
+        var pinMat = MaterialFor(new Color(0.86f, 0.67f, 0.26f), 0.9f, Color.black, false, null, 0.65f);
+        var waxMat = MaterialFor(new Color(0.66f, 0.12f, 0.12f), 0f, Color.black, false, null, 0.55f);
+
+        for (int i = 0; i < papers; i++)
+        {
+            int c = cells[i] % cols;
+            int row = cells[i] / cols;
+            float pw = 0.18f + (float)r.NextDouble() * 0.05f;
+            float ph = 0.22f + (float)r.NextDouble() * 0.06f;
+            float cx = -usableW * 0.5f + (c + 0.5f) * usableW / cols + ((float)r.NextDouble() - 0.5f) * 0.04f;
+            float cy = bottom + 0.08f + (row + 0.5f) * (h - 0.16f) / rows + ((float)r.NextDouble() - 0.5f) * 0.04f;
+            float angle = ((float)r.NextDouble() - 0.5f) * 12f;
+
+            var slotGo = new GameObject("NoticeSlot");
+            slotGo.transform.SetParent(root.transform, false);
+            slotGo.transform.SetLocalPositionAndRotation(new Vector3(cx, cy, zFront - 0.002f * i), Quaternion.Euler(0f, 0f, angle));
+            var marker = slotGo.AddComponent<NoticeSlot>();
+            marker.Width = pw;
+            marker.Height = ph;
+
+            var sheet = new GameObject("Papel", typeof(MeshFilter), typeof(MeshRenderer));
+            sheet.transform.SetParent(slotGo.transform, false);
+            sheet.transform.localScale = new Vector3(pw, ph, 0.002f);
+            sheet.GetComponent<MeshFilter>().sharedMesh = cube;
+            sheet.GetComponent<MeshRenderer>().sharedMaterial = paperMat;
+
+            var pin = new GameObject("Chincheta", typeof(MeshFilter), typeof(MeshRenderer));
+            pin.transform.SetParent(slotGo.transform, false);
+            pin.transform.localPosition = new Vector3(0f, ph * 0.5f - 0.02f, -0.003f);
+            pin.transform.localScale = new Vector3(0.016f, 0.016f, 0.008f);
+            pin.GetComponent<MeshFilter>().sharedMesh = sphere;
+            pin.GetComponent<MeshRenderer>().sharedMaterial = pinMat;
+
+            if (r.NextDouble() < 0.30)
+            {
+                var seal = new GameObject("Sello", typeof(MeshFilter), typeof(MeshRenderer));
+                seal.transform.SetParent(slotGo.transform, false);
+                seal.transform.localPosition = new Vector3(pw * 0.26f, -ph * 0.35f, -0.003f);
+                seal.transform.localScale = new Vector3(0.032f, 0.032f, 0.006f);
+                seal.GetComponent<MeshFilter>().sharedMesh = sphere;
+                seal.GetComponent<MeshRenderer>().sharedMaterial = waxMat;
             }
         }
     }
@@ -551,7 +655,7 @@ public static partial class Furniture
         bool any = false;
         foreach (var r in renderers)
         {
-            if (r.GetComponentInParent<NonCollidingPlant>() != null) continue; // as AddCollider: a planted tree's crown is under the marker
+            if (r.GetComponentInParent<NonCollidingPlant>() != null || r.GetComponentInParent<QueuePreviewMarker>() != null) continue; // exclude tree crown & queue preview overlays
             if (!any) { b = r.bounds; any = true; }
             else b.Encapsulate(r.bounds);
         }
@@ -934,6 +1038,83 @@ sealed class FurnitureKit
 
 // Marks scanned foliage spawned inside pots, planters or planted trees so it never enters colliders or floor footprints.
 public sealed class NonCollidingPlant : MonoBehaviour { }
+
+// Marks holographic queue-preview overlays on counter ghosts so they never inflate floor footprints.
+public sealed class QueuePreviewMarker : MonoBehaviour { }
+
+// Progressively fills a Blender Almacen storage rack across 4 tiers as guild storage grows.
+public sealed class StorageRackVisual : MonoBehaviour
+{
+    readonly List<GameObject> tiers = new List<GameObject>(4);
+    int lastTier = -1;
+
+    public void BuildTiers(int seed)
+    {
+        ProceduralMesh.Init();
+        var r = new System.Random(seed ^ 0xA14C);
+        var crateMat = MaterialFor(new Color(0.56f, 0.40f, 0.23f), 0f, Color.black, false, Furniture.Grain, 0.22f);
+        var darkCrateMat = MaterialFor(new Color(0.38f, 0.26f, 0.15f), 0f, Color.black, false, Furniture.Timber, 0.24f);
+        var sackMat = MaterialFor(new Color(0.76f, 0.67f, 0.48f), 0f, Color.black, false, Furniture.Weave, 0.06f);
+        var ironMat = MaterialFor(new Color(0.55f, 0.58f, 0.62f), 0.88f, Color.black, false, null, 0.55f);
+        var goldMat = MaterialFor(new Color(0.92f, 0.74f, 0.24f), 0.92f, Color.black, false, null, 0.68f);
+
+        GameObject MakeTier(string name)
+        {
+            var g = new GameObject(name);
+            g.transform.SetParent(transform, false);
+            g.SetActive(false);
+            tiers.Add(g);
+            return g;
+        }
+
+        void AddProp(Transform parent, Mesh mesh, Material mat, Vector3 pos, Vector3 scale, float yaw = 0f)
+        {
+            var go = new GameObject("Carga", typeof(MeshFilter), typeof(MeshRenderer));
+            go.transform.SetParent(parent, false);
+            go.transform.SetLocalPositionAndRotation(pos, Quaternion.Euler(0f, yaw, 0f));
+            go.transform.localScale = scale;
+            go.GetComponent<MeshFilter>().sharedMesh = mesh;
+            go.GetComponent<MeshRenderer>().sharedMaterial = mat;
+        }
+
+        // Tier 1 (1..14 items): a small crate & grain sack on the bottom shelf.
+        var t1 = MakeTier("Nivel1").transform;
+        AddProp(t1, cube, crateMat, new Vector3(-0.62f, 0.46f, 0f), new Vector3(0.46f, 0.36f, 0.44f), (float)(r.NextDouble() - 0.5) * 8f);
+        AddProp(t1, sphere, sackMat, new Vector3(-0.10f, 0.44f, 0.04f), new Vector3(0.30f, 0.34f, 0.28f));
+
+        // Tier 2 (15..49 items): crates & barrel on bottom + iron ingots on middle shelf.
+        var t2 = MakeTier("Nivel2").transform;
+        AddProp(t2, cube, darkCrateMat, new Vector3(0.55f, 0.48f, -0.02f), new Vector3(0.52f, 0.40f, 0.46f), 4f);
+        AddProp(t2, cylinder, darkCrateMat, new Vector3(-0.72f, 1.15f, 0f), new Vector3(0.34f, 0.20f, 0.34f));
+        for (int i = 0; i < 3; i++)
+            AddProp(t2, cube, ironMat, new Vector3(-0.18f + i * 0.14f, 1.00f, -0.04f), new Vector3(0.11f, 0.09f, 0.22f), 5f);
+
+        // Tier 3 (50..149 items): fuller middle shelf + top supply bundles.
+        var t3 = MakeTier("Nivel3").transform;
+        AddProp(t3, cube, crateMat, new Vector3(0.58f, 1.16f, 0.02f), new Vector3(0.48f, 0.38f, 0.42f), -6f);
+        AddProp(t3, sphere, sackMat, new Vector3(0.18f, 1.12f, 0.06f), new Vector3(0.28f, 0.32f, 0.26f));
+        AddProp(t3, cube, darkCrateMat, new Vector3(-0.56f, 1.78f, 0f), new Vector3(0.44f, 0.32f, 0.40f), 3f);
+
+        // Tier 4 (150+ items): gold ingots & overflowing top crates/sacks.
+        var t4 = MakeTier("Nivel4").transform;
+        AddProp(t4, cube, crateMat, new Vector3(0.56f, 1.79f, 0f), new Vector3(0.46f, 0.34f, 0.42f), -4f);
+        AddProp(t4, sphere, sackMat, new Vector3(0.05f, 1.77f, 0.02f), new Vector3(0.32f, 0.32f, 0.28f));
+        for (int i = 0; i < 2; i++)
+            AddProp(t4, cube, goldMat, new Vector3(-0.16f + i * 0.15f, 1.08f, -0.06f), new Vector3(0.11f, 0.08f, 0.20f), -8f);
+        AddProp(t4, cube, crateMat, new Vector3(-0.62f, 0.77f, 0f), new Vector3(0.34f, 0.26f, 0.34f), 9f);
+
+        SetFillLevel(0);
+    }
+
+    public void SetFillLevel(int totalItems)
+    {
+        int tier = totalItems <= 0 ? 0 : totalItems < 15 ? 1 : totalItems < 50 ? 2 : totalItems < 150 ? 3 : 4;
+        if (tier == lastTier) return;
+        lastTier = tier;
+        for (int i = 0; i < tiers.Count; i++)
+            if (tiers[i]) tiers[i].SetActive(i < tier);
+    }
+}
 
 // Stores custom collider geometry (pillar boxes for EntranceArch, trunk capsule for PlantedTree) resolved by Furniture.AddCollider.
 sealed class PieceColliders : MonoBehaviour

@@ -8,6 +8,8 @@ public partial class GuildBootstrap
     bool enchantProtectCrystal;
     string enchantStatus;
     float enchantStatusUntil;
+    WeaponFamily forgeFamily = WeaponFamily.Gauntlets;
+    Rarity forgeRarity = Rarity.Common;
 
     void UpdateEnchantingShortcut()
     {
@@ -91,6 +93,31 @@ public partial class GuildBootstrap
                 }
             }
             GUILayout.EndHorizontal();
+        }
+
+        GUILayout.Space(10f * s);
+        GUILayout.Label(Loc.T("FORJAR ARMA (todas las familias, incl. Luchador):", "FORGE WEAPON (all families, incl. Brawler):"), UiTheme.WindowTitle);
+        GUILayout.BeginHorizontal();
+        if (GUILayout.Button("<", UiTheme.Button, GUILayout.Width(32f * s)))
+            forgeFamily = (WeaponFamily)(((int)forgeFamily + WeaponCrafting.CraftableFamilies.Length - 1) % WeaponCrafting.CraftableFamilies.Length);
+        GUILayout.Label(DisplayText.Of(forgeFamily), UiTheme.WindowSmall);
+        if (GUILayout.Button(">", UiTheme.Button, GUILayout.Width(32f * s)))
+            forgeFamily = (WeaponFamily)(((int)forgeFamily + 1) % WeaponCrafting.CraftableFamilies.Length);
+        if (GUILayout.Button(DisplayText.Of(forgeRarity), UiTheme.Button, GUILayout.Width(110f * s)))
+            forgeRarity = (Rarity)(((int)forgeRarity + 1) % 3);
+        GUILayout.EndHorizontal();
+        var forgeRecipe = WeaponCrafting.RecipeFor(forgeRarity);
+        if (forgeRecipe != null)
+        {
+            if (GUILayout.Button(Loc.T($"Forjar {DisplayText.Of(forgeFamily)} ({Currency.Format(forgeRecipe.CopperCost * 3)} solo cobre)", $"Forge {DisplayText.Of(forgeFamily)} ({Currency.Format(forgeRecipe.CopperCost * 3)})"), UiTheme.Button))
+            {
+                var forged = WeaponCrafting.Forge(guild, forgeFamily, forgeRarity, rng, forceFromCopperOnly: true);
+                enchantStatus = forged != null
+                    ? Loc.T($"¡Forjada: {DisplayText.WeaponName(forged)}!", $"Forged: {DisplayText.WeaponName(forged)}!")
+                    : Loc.T("No tienes suficiente cobre o nivel de Herrería.", "Not enough copper or Blacksmith level.");
+                enchantStatusUntil = Time.unscaledTime + 4f;
+                if (forged != null) Save();
+            }
         }
 
         if (!string.IsNullOrEmpty(enchantStatus) && Time.unscaledTime < enchantStatusUntil)

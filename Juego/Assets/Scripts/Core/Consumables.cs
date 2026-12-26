@@ -74,6 +74,15 @@ namespace AdventurersGuild.Core
             new ConsumableDef(ForestLootTuning.CarrotId, ConsumableKind.Food, ConsumableTuning.SnackUseSeconds, hunger: ConsumableTuning.VegetableHunger),
             new ConsumableDef(ForestLootTuning.CabbageId, ConsumableKind.Food, ConsumableTuning.SnackUseSeconds, hunger: ConsumableTuning.VegetableHunger),
             new ConsumableDef(ForestLootTuning.PotatoId, ConsumableKind.Food, ConsumableTuning.SnackUseSeconds, hunger: ConsumableTuning.VegetableHunger),
+            // Elaborated foods that grant timed buffs (bread remains basic with no buff).
+            new ConsumableDef(SurvivalTuning.StewId, ConsumableKind.Food, ConsumableTuning.BreadUseSeconds,
+                healthShare: 0.12f, healSeconds: 8f, hunger: SurvivalTuning.StewHunger),
+            new ConsumableDef(SurvivalTuning.RoastId, ConsumableKind.Food, ConsumableTuning.BreadUseSeconds,
+                healthShare: 0.10f, healSeconds: 8f, hunger: SurvivalTuning.RoastHunger),
+            new ConsumableDef(SurvivalTuning.ArcaneSoupId, ConsumableKind.Food, ConsumableTuning.CanteenUseSeconds,
+                healthShare: 0.08f, healSeconds: 6f, hunger: SurvivalTuning.ArcaneSoupHunger, thirst: SurvivalTuning.ArcaneSoupThirst),
+            new ConsumableDef(SurvivalTuning.FeastId, ConsumableKind.Food, ConsumableTuning.BreadUseSeconds,
+                healthShare: 0.20f, healSeconds: 10f, hunger: SurvivalTuning.FeastHunger, thirst: SurvivalTuning.FeastThirst),
         });
 
         public static ConsumableDef Find(string id)
@@ -186,12 +195,24 @@ namespace AdventurersGuild.Core
             return true;
         }
 
-        // Hunger and thirst of whoever ate or drank (the Boss has none: null does nothing).
+        // Hunger, thirst and elaborated food buffs of whoever ate or drank.
         public static void ApplyNeeds(ConsumableDef def, Adventurer a)
         {
             if (def == null || a == null) return;
             if (def.Hunger > 0) a.Hunger = Math.Min(NeedsTuning.Full, a.Hunger + def.Hunger);
             if (def.Thirst > 0) a.Thirst = Math.Min(NeedsTuning.Full, a.Thirst + def.Thirst);
+            var buff = SurvivalRules.BuffForFood(def.Id);
+            if (buff != FoodBuffKind.None) a.FoodBuff.Apply(buff, SurvivalRules.SpecOf(buff).DurationSeconds);
+        }
+
+        // Hunger, thirst and elaborated food buffs for the Boss (Guild-level survival state).
+        public static void ApplyBossNeeds(ConsumableDef def, Guild g)
+        {
+            if (def == null || g == null) return;
+            if (def.Hunger > 0) g.BossHunger = Math.Min(NeedsTuning.Full, g.BossHunger + def.Hunger);
+            if (def.Thirst > 0) g.BossThirst = Math.Min(NeedsTuning.Full, g.BossThirst + def.Thirst);
+            var buff = SurvivalRules.BuffForFood(def.Id);
+            if (buff != FoodBuffKind.None) g.BossFoodBuff.Apply(buff, SurvivalRules.SpecOf(buff).DurationSeconds);
         }
 
         // The immediate effects on mana, vigor and statuses; returns what was gained (1 for a cured poison).

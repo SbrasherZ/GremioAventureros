@@ -181,9 +181,22 @@ public class SkyPainter
 
         var daySky = SeasonDaySky[Mathf.Clamp((int)season, 0, SeasonDaySky.Length - 1)];
         Color nightHorizon = bloodMoon ? Color.Lerp(NightHorizon, BloodMoonNightHorizon, 0.78f) : NightHorizon;
-
         Color zenith = Color.Lerp(NightZenith, daySky.zenith, dayFactor);
         Color horizon = Color.Lerp(nightHorizon, daySky.horizon, dayFactor);
+        if (GuildBootstrap.ActiveWorldEventForSky == WorldEventKind.ManaEclipse)
+        {
+            zenith = Color.Lerp(zenith, new Color(0.14f, 0.08f, 0.34f), 0.42f);
+            horizon = Color.Lerp(horizon, new Color(0.28f, 0.16f, 0.56f), 0.35f);
+        }
+        else if (GuildBootstrap.ActiveWorldEventForSky == WorldEventKind.GreaterBloodMoon)
+        {
+            zenith = Color.Lerp(zenith, new Color(0.24f, 0.04f, 0.06f), 0.40f);
+            horizon = Color.Lerp(horizon, new Color(0.55f, 0.09f, 0.08f), 0.45f);
+        }
+        else if (GuildBootstrap.ActiveWorldEventForSky == WorldEventKind.HarvestFestival)
+        {
+            horizon = Color.Lerp(horizon, new Color(1.00f, 0.76f, 0.42f), 0.25f);
+        }
 
         // Mute twilight slightly under heavy rain/overcast, then tint horizon toward the day's twilight colour.
         float clearTwilight = twilightWeight * (1f - rain * 0.65f);

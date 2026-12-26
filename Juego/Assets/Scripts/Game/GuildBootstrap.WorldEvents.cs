@@ -5,11 +5,13 @@ using UnityEngine.InputSystem;
 public partial class GuildBootstrap
 {
     bool showWorldEventsPanel;
+    public static WorldEventKind ActiveWorldEventForSky;
     string worldEventNotice;
     float worldEventNoticeUntil;
 
     void UpdateWorldEventsShortcut()
     {
+        if (guild != null) ActiveWorldEventForSky = guild.ActiveWorldEvent;
         var k = Keyboard.current;
         if (k != null && k.f11Key.wasPressedThisFrame && !building && !showCreator && !showClassMenu)
         {

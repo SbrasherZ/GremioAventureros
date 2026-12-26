@@ -433,6 +433,25 @@ public sealed partial class ArenaBootstrap
         cryptStairsWorld = built.StairsWorld;
         cryptStairsForward = built.StairsForward;
 
+        // Spawn real undead guardians inside Crypt foe spots (Skeleton, Zombie, Specter).
+        if (map.Spots != null)
+        {
+            int foeIdx = 0;
+            foreach (var spot in map.Spots)
+            {
+                if (spot.Kind != CryptSpotKind.Foe) continue;
+                var sp = spot.Foe switch
+                {
+                    CryptFoe.Specter => Species.Specter,
+                    CryptFoe.Zombie => Species.Zombie,
+                    _ => Species.Skeleton,
+                };
+                var (wx, wz) = map.Nav.CellToWorld(spot.X, spot.Z);
+                var foe = Spawn(new EnemySpec { Species = sp, Seed = unchecked(map.Seed * 73 ^ foeIdx++ * 197), Element = sp == Species.Specter ? Element.Dark : Element.None }, new Vector3(wx, 0f, wz));
+                if (foe) foe.ChamberId = -1;
+            }
+        }
+
         // Disable directional lights and apply dark underground crypt ambience.
         foreach (var l in FindObjectsByType<Light>())
             if (l.type == LightType.Directional) l.enabled = false;

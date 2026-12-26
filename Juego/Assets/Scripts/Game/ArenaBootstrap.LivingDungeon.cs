@@ -47,21 +47,30 @@ public sealed partial class ArenaBootstrap
             _ => new Color(0.42f, 1f, 0.72f),
         };
 
-        var ped = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-        Object.Destroy(ped.GetComponent<Collider>());
-        ped.transform.SetParent(root.transform, false);
-        ped.transform.localPosition = new Vector3(0f, 0.45f, 0f);
-        ped.transform.localScale = new Vector3(0.75f, 0.45f, 0.75f);
-        var pedR = ped.GetComponent<Renderer>();
-        if (pedR) pedR.sharedMaterial = ProceduralMesh.MaterialFor(new Color(0.28f, 0.28f, 0.32f), 0.1f, Color.black, false);
+        var ped = BlenderPropLoader.Instantiate($"Modelos/Mazmorra/Santuario_v{Mathf.Abs(chamberIndex) & 1}", "SantuarioBase");
+        if (ped)
+        {
+            ped.transform.SetParent(root.transform, false);
+            ped.transform.localPosition = Vector3.zero;
+        }
+        else
+        {
+            ped = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            Object.Destroy(ped.GetComponent<Collider>());
+            ped.transform.SetParent(root.transform, false);
+            ped.transform.localPosition = new Vector3(0f, 0.45f, 0f);
+            ped.transform.localScale = new Vector3(0.75f, 0.45f, 0.75f);
+            var pedR = ped.GetComponent<Renderer>();
+            if (pedR) pedR.sharedMaterial = ProceduralMesh.MaterialFor(new Color(0.28f, 0.28f, 0.32f), 0.1f, Color.black, false);
+        }
 
         var crystal = GameObject.CreatePrimitive(PrimitiveType.Sphere);
         Object.Destroy(crystal.GetComponent<Collider>());
         crystal.transform.SetParent(root.transform, false);
-        crystal.transform.localPosition = new Vector3(0f, 1.28f, 0f);
-        crystal.transform.localScale = new Vector3(0.36f, 0.62f, 0.36f);
+        crystal.transform.localPosition = new Vector3(0f, 1.38f, 0f);
+        crystal.transform.localScale = new Vector3(0.32f, 0.54f, 0.32f);
         var cryR = crystal.GetComponent<Renderer>();
-        if (cryR) cryR.sharedMaterial = CombatFx.Transparent(new Color(tint.r, tint.g, tint.b, 0.85f), tint * 2.1f);
+        if (cryR) cryR.sharedMaterial = CombatFx.Transparent(new Color(tint.r, tint.g, tint.b, 0.88f), tint * 2.2f);
 
         var lGo = new GameObject("ShrineGlow");
         lGo.transform.SetParent(root.transform, false);
@@ -88,14 +97,24 @@ public sealed partial class ArenaBootstrap
             var (wx, wz) = map.CellToWorld(f.X, f.Z);
             var pos = new Vector3(wx, FloorSurfaceHeight(map, wx, wz), wz);
             var kind = TrapRules.Roll(seed, idx++);
-            var marker = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            marker.name = $"TrapRune_{kind}";
-            Object.Destroy(marker.GetComponent<Collider>());
-            marker.transform.SetParent(parent, true);
-            marker.transform.position = pos + Vector3.up * 0.03f;
-            marker.transform.localScale = new Vector3(0.85f, 0.015f, 0.85f);
-            var r = marker.GetComponent<Renderer>();
-            if (r) r.sharedMaterial = CombatFx.Transparent(new Color(0.95f, 0.25f, 0.2f, 0.22f), new Color(1f, 0.22f, 0.15f) * 0.9f);
+            int trapVariant = kind is TrapKind.FrostRune or TrapKind.FireVent ? 1 : 0;
+            var marker = BlenderPropLoader.Instantiate($"Modelos/Mazmorra/Trampa_v{trapVariant}", $"TrapRune_{kind}");
+            if (marker)
+            {
+                marker.transform.SetParent(parent, true);
+                marker.transform.position = pos + Vector3.up * 0.01f;
+            }
+            else
+            {
+                marker = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                marker.name = $"TrapRune_{kind}";
+                Object.Destroy(marker.GetComponent<Collider>());
+                marker.transform.SetParent(parent, true);
+                marker.transform.position = pos + Vector3.up * 0.03f;
+                marker.transform.localScale = new Vector3(0.85f, 0.015f, 0.85f);
+                var r = marker.GetComponent<Renderer>();
+                if (r) r.sharedMaterial = CombatFx.Transparent(new Color(0.95f, 0.25f, 0.2f, 0.22f), new Color(1f, 0.22f, 0.15f) * 0.9f);
+            }
             marker.SetActive(false); // revealed on detection!
             caveTraps.Add(new ActiveTrapNode { Position = pos, State = new TrapState(kind), Marker = marker });
         }
@@ -147,6 +166,15 @@ public sealed partial class ArenaBootstrap
                     Note(Loc.T($"¡Activaste {TrapRules.Name(t.State.Kind)}! (−{res.Damage:0})", $"Triggered {TrapRules.Name(t.State.Kind, true)}! (-{res.Damage:0})"));
                 }
             }
+        }
+
+        // Organic flicker on unused shrines so safe rooms feel alive.
+        float time = Time.time;
+        for (int i = 0; i < caveShrines.Count; i++)
+        {
+            var sh = caveShrines[i];
+            if (!sh.Used && sh.Glow)
+                sh.Glow.intensity = 1.45f + 0.32f * Mathf.Sin(time * 2.6f + i * 1.7f) + 0.14f * Mathf.Sin(time * 6.3f + i);
         }
 
         if (k != null && k.eKey.wasPressedThisFrame)

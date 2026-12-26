@@ -94,7 +94,7 @@ public partial class GuildBootstrap
         }
     }
 
-    bool AtClassCrystal => guild != null && guild.ClassPending && !building && player && CrystalDistance <= ClassCrystalReach && Facing(GuildHall.CrystalSpot);
+    bool AtClassCrystal => guild != null && guild.ClassPending && GuildHall.HasCrystalPlaced && !building && player && CrystalDistance <= ClassCrystalReach && Facing(GuildHall.CrystalSpot);
 
     bool ClassMenuOpen(Keyboard keyboard)
     {

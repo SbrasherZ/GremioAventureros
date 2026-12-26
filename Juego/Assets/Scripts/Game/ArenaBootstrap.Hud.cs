@@ -336,6 +336,8 @@ public sealed partial class ArenaBootstrap
 
         DrawControlsAndHints(w, h, s, topRightBottom);
         DrawStyleComboHud(w, h, s, topRightBottom);
+        DrawWeaponActivePill(w, h, s);
+        DrawArenaSurvivalBars(w, h, s);
         DrawLootFeed(w, s, topRightBottom);
         if (BuildPanelOpen) BuildPanel(w, h);
         DrawOutingPause(w, h, s);
@@ -484,6 +486,72 @@ public sealed partial class ArenaBootstrap
         string bonus = Loc.T($"+{combo.CritBonus * 100f:0}% crít · +{(combo.XpMultiplier - 1f) * 100f:0}% EXP", $"+{combo.CritBonus * 100f:0}% crit · +{(combo.XpMultiplier - 1f) * 100f:0}% XP");
         var capStyle = new GUIStyle(UiTheme.WindowSmall) { fontSize = Mathf.RoundToInt(10f * s), alignment = TextAnchor.MiddleCenter };
         GUI.Label(new Rect(rect.x + 6f * s, rect.y + 59f * s, rect.width - 12f * s, 18f * s), bonus, capStyle);
+    }
+
+    void DrawWeaponActivePill(float w, float h, float s)
+    {
+        if (!Player || Player.Loadout?.Main == null) return;
+        var spec = WeaponActiveRules.ForWeapon(Player.Loadout.Main);
+        if (spec == null) return;
+        var state = Player.WeaponActive;
+        float pw = 210f * s, ph = 32f * s;
+        var r = new Rect((w - pw) * 0.5f, h - ph - 20f * s, pw, ph);
+        bool ready = state.Ready;
+        Color fill = ready ? new Color(0.14f, 0.24f, 0.14f, 0.90f) : new Color(0.10f, 0.12f, 0.16f, 0.85f);
+        Color border = ready ? new Color(0.95f, 0.78f, 0.26f, 0.95f) : new Color(0.45f, 0.50f, 0.58f, 0.85f);
+        DrawThemedFrame(r, fill, border, 2);
+        if (!ready)
+        {
+            GUI.color = new Color(0.95f, 0.78f, 0.26f, 0.28f);
+            GUI.DrawTexture(new Rect(r.x + 2f, r.y + 2f, (r.width - 4f) * state.Share, r.height - 4f), Texture2D.whiteTexture);
+            GUI.color = Color.white;
+        }
+        string label = ready
+            ? $"[G] {WeaponActiveRules.Callout(spec.Value.Index, Loc.IsEnglish).TrimEnd('!', '¡')}"
+            : $"[G] {state.CooldownLeft:0.0} s";
+        var style = new GUIStyle(UiTheme.WindowSmall)
+        {
+            alignment = TextAnchor.MiddleCenter,
+            fontStyle = FontStyle.Bold,
+            fontSize = Mathf.RoundToInt(11f * s),
+        };
+        style.normal.textColor = ready ? new Color(1f, 0.90f, 0.45f) : new Color(0.78f, 0.82f, 0.88f);
+        GUI.Label(r, label, style);
+    }
+
+    void DrawArenaSurvivalBars(float w, float h, float s)
+    {
+        if (!Player || BossGuild == null) return;
+        var surv = Player.CurrentSurvival();
+        float bw = 164f * s, bh = 13f * s, gap = 4f * s;
+        float x = (w - bw) * 0.5f, y = h - 98f * s;
+        DrawMiniNeedBar(new Rect(x, y, bw, bh), Loc.T("Hambre", "Hunger"), (float)(surv.Hunger / NeedsTuning.Full),
+            new Color(0.92f, 0.58f, 0.16f), surv.IsHungry, surv.IsStarving, surv.IsHungry ? Loc.T(" (-FUE/-MAN)", " (-STR/-MP)") : "", s);
+        DrawMiniNeedBar(new Rect(x, y + bh + gap, bw, bh), Loc.T("Sed", "Thirst"), (float)(surv.Thirst / NeedsTuning.Full),
+            new Color(0.22f, 0.72f, 0.96f), surv.IsThirsty, surv.IsDehydrated, surv.IsThirsty ? Loc.T(" (-RES)", " (-STA)") : "", s);
+        if (surv.Buff != FoodBuffKind.None)
+        {
+            var spec = SurvivalRules.SpecOf(surv.Buff);
+            string bt = $"{(Loc.IsEnglish ? spec.DisplayNameEn : spec.DisplayNameEs)} · {surv.BuffRemainingSeconds:0}s";
+            var bs = new GUIStyle(UiTheme.WindowSmall) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold, fontSize = Mathf.RoundToInt(10f * s) };
+            bs.normal.textColor = new Color(0.62f, 0.96f, 0.62f);
+            GUI.Label(new Rect(x - 30f * s, y - 16f * s, bw + 60f * s, 15f * s), bt, bs);
+        }
+    }
+
+    static void DrawMiniNeedBar(Rect r, string label, float fill, Color color, bool warn, bool critical, string debuff, float s)
+    {
+        float pulse = critical ? 0.55f + 0.45f * Mathf.Sin(Time.unscaledTime * 8f) : 1f;
+        GUI.color = warn ? new Color(0.95f, 0.24f, 0.20f, 0.85f * pulse) : new Color(0.18f, 0.22f, 0.28f, 0.85f);
+        GUI.DrawTexture(new Rect(r.x - 1f, r.y - 1f, r.width + 2f, r.height + 2f), Texture2D.whiteTexture);
+        GUI.color = new Color(0.06f, 0.08f, 0.11f, 0.90f);
+        GUI.DrawTexture(r, Texture2D.whiteTexture);
+        GUI.color = color;
+        GUI.DrawTexture(new Rect(r.x + 1f, r.y + 1f, Mathf.Max(0f, (r.width - 2f) * Mathf.Clamp01(fill)), r.height - 2f), Texture2D.whiteTexture);
+        GUI.color = Color.white;
+        var st = new GUIStyle(UiTheme.WindowSmall) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold, fontSize = Mathf.RoundToInt(9f * s) };
+        st.normal.textColor = Color.white;
+        GUI.Label(r, $"{label} {fill * 100f:0}%{debuff}", st);
     }
 
     void DrawBanner(float w, float h, float s)

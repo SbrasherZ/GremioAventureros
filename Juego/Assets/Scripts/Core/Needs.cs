@@ -34,10 +34,13 @@ namespace AdventurersGuild.Core
         public const string BreadId = "pan";
     }
 
-    // Adventurer hunger, thirst, social need, cooking and bread trade.
+    // Adventurer and Boss hunger, thirst, food buffs, social need, cooking and bread trade.
     public partial class Guild
     {
         public event Action<Adventurer, string> NeedsEvent;
+        public double BossHunger = NeedsTuning.Full;
+        public double BossThirst = NeedsTuning.Full;
+        public readonly FoodBuffState BossFoodBuff = new FoodBuffState();
 
         void AdvanceNeeds(double seconds)
         {
@@ -46,9 +49,13 @@ namespace AdventurersGuild.Core
             double hungerLoss = hours * NeedsTuning.HungerPerHour;
             double thirstLoss = hours * NeedsTuning.ThirstPerHour;
             double socialLoss = hours * NeedsTuning.SocialPerHour;
+            BossHunger = Math.Max(0, BossHunger - hungerLoss);
+            BossThirst = Math.Max(0, BossThirst - thirstLoss);
+            BossFoodBuff.Tick((float)seconds);
             var player = PlayerAdventurer;
             foreach (var a in Adventurers)
             {
+                a.FoodBuff.Tick((float)seconds);
                 // The player's own character carries bread and canteens in the backpack, an NPC in its counters.
                 int bread = a == player ? PlayerGear.CountResource(NeedsTuning.BreadId) : a.Bread;
                 int hadBread = bread;

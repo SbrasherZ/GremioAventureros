@@ -16,6 +16,9 @@ namespace AdventurersGuild.Core
         public int Version;
         public int Copper, Debt, ResourceValue;
         public int BossCopper; // version 66: the Boss's own money; 0 when missing
+        public bool BossNeedsSaved; // v0.2.6: Boss hunger/thirst saved
+        public double BossHunger;
+        public double BossThirst;
         public int[] Built; // per Building, by enum index
         public List<AdventurerData> Adventurers;
         public List<MissionData> Board;
@@ -1096,6 +1099,7 @@ namespace AdventurersGuild.Core
             var data = new SaveData
             {
                 Version = Version, Copper = g.Copper, BossCopper = g.BossCopper, Debt = g.Debt, ResourceValue = g.ResourceValue,
+                BossNeedsSaved = true, BossHunger = g.BossHunger, BossThirst = g.BossThirst,
                 Built = (int[])g.built.Clone(),
                 Adventurers = g.Adventurers.ConvertAll(a => new AdventurerData
                 {
@@ -1310,6 +1314,11 @@ namespace AdventurersGuild.Core
         public static Guild Restore(SaveData d, NarrativeData story = null)
         {
             var g = new Guild { Copper = d.Copper, BossCopper = Math.Max(0, d.BossCopper), Debt = d.Debt, ResourceValue = d.ResourceValue };
+            if (d.BossNeedsSaved)
+            {
+                g.BossHunger = Math.Clamp(d.BossHunger, 0.0, NeedsTuning.Full);
+                g.BossThirst = Math.Clamp(d.BossThirst, 0.0, NeedsTuning.Full);
+            }
             if (story != null) g.Story = story;
             if (d.Built != null) Array.Copy(d.Built, g.built, Math.Min(d.Built.Length, g.built.Length));
             g.built[(int)Building.ShopCounter] = 1;

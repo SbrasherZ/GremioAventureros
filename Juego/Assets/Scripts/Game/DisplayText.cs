@@ -220,7 +220,7 @@ public static partial class DisplayText
 
     // ---------- Combat arena ----------
 
-    static readonly string[] SpeciesNames = { "Slime", "Goblin", "Lobo", "Caudillo hobgoblin", "Ciervo", "Jabalí", "Conejo", "Oveja montés", "Oso" }; // Species order
+    static readonly string[] SpeciesNames = { "Slime", "Goblin", "Lobo", "Caudillo hobgoblin", "Ciervo", "Jabalí", "Conejo", "Oveja montés", "Oso", "Esqueleto", "Zombi", "Espectro" }; // Species order
     public static string Of(Species s) => (Loc.IsEnglish ? SpeciesNamesEn : SpeciesNames)[(int)s];
     static readonly string[] TraitAdjectives = { "", "ágil", "acorazado", "cobarde", "bruto" };    // EnemyTrait order
     static readonly string[] ElementNames = { "", "de fuego", "de hielo", "de rayo", "venenoso", "de luz", "de oscuridad" };  // Element order

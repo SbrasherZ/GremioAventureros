@@ -53,8 +53,8 @@ public partial class GuildBootstrap
         foreach (var id in ArenaBootstrap.PendingConsumed)
         {
             var def = Consumables.Find(id);
-            if (packAdopted) ConsumableRules.ApplyNeeds(def, guild.PlayerAdventurer);
-            else if (ConsumableRules.Spend(def, guild.PlayerGear, guild.PlayerStorage)) ConsumableRules.ApplyNeeds(def, guild.PlayerAdventurer);
+            if (packAdopted) ApplyPlayerConsumableNeeds(def);
+            else if (ConsumableRules.Spend(def, guild.PlayerGear, guild.PlayerStorage)) ApplyPlayerConsumableNeeds(def);
         }
         if (!packAdopted)
         {
@@ -89,8 +89,14 @@ public partial class GuildBootstrap
         if (cam) ConsumableSound.Tick(quickUse, ref nextQuickSound, cam.position);
         var done = quickUse.Tick(Time.deltaTime);
         if (done == null || !ConsumableRules.Spend(done, guild.PlayerGear, guild.PlayerStorage)) return;
-        ConsumableRules.ApplyNeeds(done, guild.PlayerAdventurer);
+        ApplyPlayerConsumableNeeds(done);
         ShowFloatingNote($"{(done.IsDrink ? "Bebiste" : "Comiste")}: {QuickBarHud.Name(narrative, done.Id)}");
+    }
+
+    void ApplyPlayerConsumableNeeds(ConsumableDef def)
+    {
+        if (guild.PlayerAdventurer != null) ConsumableRules.ApplyNeeds(def, guild.PlayerAdventurer);
+        else ConsumableRules.ApplyBossNeeds(def, guild);
     }
 
     void UseQuickItem(string itemId)
@@ -127,5 +133,46 @@ public partial class GuildBootstrap
             || showContractsMenu || showClassMenu || TutorialDialogueShown || MapOpen || ReturnSummaryOpen) return;
         quickBarHud.Draw(guild.PlayerGear.QuickBar, guild.PlayerGear.CountResource, narrative, quickUse, false, out _);
         quickBarHud.DrawCastBar(quickUse, narrative);
+        DrawGuildSurvivalBars();
+    }
+
+    // Compact DayZ / Skyrim-style Hunger & Thirst survival bars + active food buff pill for the guild hall.
+    void DrawGuildSurvivalBars()
+    {
+        float s = UiTheme.Scale;
+        var adv = guild.PlayerAdventurer;
+        var surv = adv != null
+            ? SurvivalRules.Evaluate(adv.Hunger, adv.Thirst, adv.FoodBuff)
+            : SurvivalRules.Evaluate(guild.BossHunger, guild.BossThirst, guild.BossFoodBuff);
+
+        float w = 196f * s, barH = 14f * s, gap = 5f * s;
+        float x = 18f * s, y = Screen.height - 62f * s;
+        DrawSurvivalMeter(new Rect(x, y, w, barH), Loc.T("Hambre", "Hunger"), (float)(surv.Hunger / NeedsTuning.Full),
+            new Color(0.92f, 0.58f, 0.16f), surv.IsHungry, surv.IsStarving, s);
+        DrawSurvivalMeter(new Rect(x, y + barH + gap, w, barH), Loc.T("Sed", "Thirst"), (float)(surv.Thirst / NeedsTuning.Full),
+            new Color(0.22f, 0.72f, 0.96f), surv.IsThirsty, surv.IsDehydrated, s);
+        if (surv.Buff != FoodBuffKind.None)
+        {
+            var spec = SurvivalRules.SpecOf(surv.Buff);
+            string buffTxt = $"{(Loc.IsEnglish ? spec.DisplayNameEn : spec.DisplayNameEs)} · {surv.BuffRemainingSeconds:0}s";
+            var bStyle = new GUIStyle(UiTheme.WindowSmall) { alignment = TextAnchor.MiddleLeft, fontStyle = FontStyle.Bold, fontSize = Mathf.RoundToInt(11f * s) };
+            bStyle.normal.textColor = new Color(0.62f, 0.96f, 0.62f);
+            GUI.Label(new Rect(x, y - 20f * s, w + 80f * s, 18f * s), buffTxt, bStyle);
+        }
+    }
+
+    static void DrawSurvivalMeter(Rect r, string label, float fill, Color color, bool warn, bool critical, float s)
+    {
+        float pulse = critical ? 0.55f + 0.45f * Mathf.Sin(Time.unscaledTime * 8f) : 1f;
+        GUI.color = warn ? new Color(0.95f, 0.24f, 0.20f, 0.85f * pulse) : new Color(0.18f, 0.22f, 0.28f, 0.85f);
+        GUI.DrawTexture(new Rect(r.x - 1f, r.y - 1f, r.width + 2f, r.height + 2f), Texture2D.whiteTexture);
+        GUI.color = new Color(0.06f, 0.08f, 0.11f, 0.90f);
+        GUI.DrawTexture(r, Texture2D.whiteTexture);
+        GUI.color = color;
+        GUI.DrawTexture(new Rect(r.x + 1f, r.y + 1f, Mathf.Max(0f, (r.width - 2f) * Mathf.Clamp01(fill)), r.height - 2f), Texture2D.whiteTexture);
+        GUI.color = Color.white;
+        var txtStyle = new GUIStyle(UiTheme.WindowSmall) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold, fontSize = Mathf.RoundToInt(10f * s) };
+        txtStyle.normal.textColor = Color.white;
+        GUI.Label(r, $"{label} {fill * 100f:0}%", txtStyle);
     }
 }

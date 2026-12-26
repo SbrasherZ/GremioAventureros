@@ -132,3 +132,57 @@ git -C e:\GremioAventureros cherry-pick dde0ef68
 ```
 
 O abrir directamente `E:\GremioAventureros_v025\Juego` en Unity para probar `0.2.5` completo sin arriesgar tu proyecto base.
+
+
+---
+
+## v0.2.6 — Supervivencia (Hambre/Sed + Buffs), Gremio Personalizable desde Cero, 23 Modelos Blender, Combate y Corrección de Bugs
+
+> Se mantuvo la numeración en **0.2.6** (pre-alfa) para reflejar el avance real sin saltar prematuramente a 0.3.0.
+
+### 1. Supervivencia: Hambre, Sed y Buffs de Comida (Jefe, Jugadores y NPCs)
+- Nuevo sistema puro [`Core/SurvivalEffects.cs`](Juego/Assets/Scripts/Core/SurvivalEffects.cs) (`FoodBuffKind`, `FoodBuffState`, `SurvivalSnapshot`, `SurvivalRules`).
+- **Barras estilo DayZ / Skyrim Roleplay** en el gremio (`GuildBootstrap.QuickBar.cs`) y en la arena (`ArenaBootstrap.Hud.cs`), con borde pulsante rojo al estar hambriento/sediento (`< 35%` aviso, `<= 15%` crítico) y etiqueta del buff de comida activo.
+- **Penalizaciones reales**:
+  - **Sed** (`< 50%`): reduce progresivamente **estamina máxima** (hasta `-35%`) y **regeneración de estamina** (hasta `-55%`).
+  - **Hambre** (`< 50%`): reduce progresivamente **Fuerza / daño físico** (hasta `-30%`), **maná máximo** (hasta `-35%`) y **regeneración de maná** (hasta `-55%`).
+- **Comidas elaboradas vs pan básico** (`Core/Consumables.cs`):
+  - `pan`: comida básica (restaura hambre, **sin buff**).
+  - `estofado_aventurero`: +65 Hambre · **+15% Vida máx, +12% Fuerza (180 s)**.
+  - `asado_cazador`: +60 Hambre · **+20% Regen Estamina, +10% Crítico (180 s)**.
+  - `sopa_arcana`: +50 Hambre, +20 Sed · **+20% Maná máx, +25% Regen Maná (180 s)**.
+  - `banquete_gremio`: +90 Hambre, +30 Sed · **+12% Fuerza, +15% Estamina máx, +15% Maná máx (240 s)**.
+- Persistencia segura en `Core/Save.cs` (`BossNeedsSaved`, `BossHunger`, `BossThirst`, retrocompatible con partidas antiguas).
+
+### 2. Gremio Vacío desde Cero, Vista Previa de Filas y Estantería de Almacén
+- `GuildHall.StartEmpty = true`: las partidas nuevas empiezan con el salón **totalmente vacío** (solo arquitectura, círculo, antorchas y buzón).
+- **4 muebles esenciales gratuitos** en `B → Funcionales` (además del primer `Tablón de Contratos` gratis):
+  - **Mostrador de Misiones** (`5.20 m` nativo, **sin deformar filas**) con vista previa holográfica de filas (**celeste/dorado** clientes/grupos, **ámbar** personal).
+  - **Estantería de Almacén** (`Almacen_v0/1.fbx`): abre `[E] Almacén` solo al acercarse y **se llena visualmente en 4 niveles** según el stock real (`StorageRackVisual`).
+  - **Cristal de Vocación** (colocable donde quieras).
+  - **Escritorio y Sillón del Jefe** (incluye sillón funcional interactuable).
+- **Tutorial actualizado** (`GuildBootstrap.Tutorial.cs`) explicando el inicio vacío y cada mueble esencial + **Guía de muebles `[H]`** dentro del modo construcción (`GuildBootstrap.BuildMenu.cs`).
+
+### 3. 23 Nuevos Modelos Blender 5.2.1 LTS
+- `herramientas/blender/mostradores_y_tablon_v030.py` (8 FBX):
+  - `MostradorMisiones_v0/1.fbx` (`5.20 m`, 5 paneles, escudo del gremio, faroles, libro abierto, tintero/pluma, campana, pergaminos).
+  - `MostradorTienda_v0/1.fbx` (`3.00 m`, diseño totalmente distinto: vitrina de cristal con lingotes/telas, tela mercader esmeralda/borgoña, balanza de latón, cofre de monedas, 2 pociones luminosas, farol lateral).
+  - `Tablon_v0/1.fbx` (anclado fuera del zócalo de piedra sin atravesar pared, sin patas en el suelo, corcho de alto contraste + hojas `NoticeSlot` reales con contratos visibles).
+  - `Almacen_v0/1.fbx` (estantería robusta de 3 niveles con herrajes lista para llenado dinámico).
+- `herramientas/blender/armas_luchador.py` (9 FBX): `nudillos_v0..2.fbx`, `guantelete_v0..2.fbx`, `garras_v0..2.fbx`.
+- `herramientas/blender/props_v030.py` (6 FBX): `Santuario_v0/1.fbx`, `Trampa_v0/1.fbx`, `TrofeoJefe_v0/1.fbx`.
+
+### 4. Combate, Mazmorras, Crafteo y Clima
+- **Crafteo completo para las 18 familias de armas** (`Core/WeaponCrafting.cs`, incluyendo luchadores).
+- **Habilidades activas de arma `[G]`** (`Core/WeaponActives.cs`) + indicador de enfriamiento en HUD (`ArenaBootstrap.Hud.cs`).
+- **Enemigos no-muertos de Cripta** (`Skeleton`, `Zombie`, `Specter` en `Core/Enemies.cs`, `Game/EnemyBodies.Undead.cs`, `Game/ArenaBootstrap.Crypt.cs`).
+- **Ambiente y clima**: cielos de eventos en `SkyPainter.cs`, `GraphicsApplier.PulseBloom(...)`, y modo nieve invernal en `RainFx.cs`.
+
+### 5. Bugs Corregidos
+- **Cuerpo invisible al cargar partida**: cuando una partida guardada no tenía `PlayerLook`, `SpawnPlayerBody()` salía sin crear el cuerpo; ahora inicializa un cuerpo por defecto en `GuildBootstrap.cs`.
+- **NPCs invitados que no aparecían en la mazmorra**: `InviteBossGroup` ahora confirma la salida al invitar 1–2 NPCs, `JoinPreparedErrand` permite invitar compañeros extra también en mazmorras, y `HandleGateCrossing` auto-confirma si hay grupo elegido.
+- **Error de compilación en `EnemyBodies.Undead.cs`**: añadido helper `Piece(...)`, `ProceduralMesh.Init()` y reemplazo de `cone` por cilindros escalonados.
+- **Tablón de misiones sin contratos visuales y atravesando pared**: corregido offset `Z`, quitadas patas flotantes y generadas hojas `NoticeSlot` sin estirar.
+- **Mostrador de tienda idéntico al de misiones y escala de fila rota**: reemplazados por modelos propios con medidas exactas (`5.20 m` vs `3.00 m`).
+- **Compilación Roslyn (`compilar.py`)**: `guild.Resources` corregido a `guild.Stock`. Resultado final: **0 errores en `Core`, `Game`, `Core.Tests` y `PlayModeTests`**.
+- **Nota**: El editor de Unity está abierto sobre `E:\GremioAventureros_v025\Juego` (`UnityLockfile` presente), por lo que no se cerró tu sesión; puedes dar **Play** directamente en Unity tras el reimportado.

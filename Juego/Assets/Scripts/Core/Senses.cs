@@ -89,6 +89,9 @@ namespace AdventurersGuild.Core
             new SenseProfile(Species.Rabbit, 10f, 85f, 90f, 3.0f, 1.8f, 0.6f, AlarmCall.None, 0f),
             new SenseProfile(Species.WildSheep, 16f, 70f, 60f, 4.5f, 1.0f, 0.5f, AlarmCall.None, 0f),
             new SenseProfile(Species.Bear, 14f, 50f, 40f, 5f, 1.3f, 1.8f, AlarmCall.None, 0f),
+            new SenseProfile(Species.Skeleton, 22f, 65f, 60f, 4.5f, 0.8f, 0f, AlarmCall.None, 0f),
+            new SenseProfile(Species.Zombie, 16f, 55f, 50f, 4.0f, 0.9f, 1.2f, AlarmCall.None, 0f),
+            new SenseProfile(Species.Specter, 26f, 110f, 90f, 6.0f, 1.2f, 0f, AlarmCall.None, 0f),
         };
 
         public static SenseProfile Of(Species s) => Table[(int)s];
