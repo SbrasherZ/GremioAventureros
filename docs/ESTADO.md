@@ -10,6 +10,7 @@ Leer `AUDITORIA_OPUS/EXECUTIVE_SUMMARY.md` y `AUDITORIA_OPUS/IMPROVEMENT_ROADMAP
 - **A3 y C2 invasión**: hecho (`Core/DungeonOverflow.cs`).
 - **A4 y A5 torneo, cocina y reputación**: hecho; 30 días desde 500 de cobre en `QaStress30DayBossRunTests`.
 - **B2 y B3 paneles y teclas**: hecho.
+- **B4 guardado**: hecho.
 - **Sigue**: el resto de las etapas A, B, C1 y C6 de la hoja de ruta.
 
 ## Rama `overhaul/v0.2.5` — `v0.1.8` → `v0.3.0` (2026-12-26)

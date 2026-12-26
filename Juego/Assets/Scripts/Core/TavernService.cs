@@ -26,7 +26,6 @@ namespace AdventurersGuild.Core
         float waiterTimer;
 
         public IReadOnlyList<TavernMess> Messes => messes;
-        public bool HasWaiter { get; private set; }
         public int ActiveMessCount
         {
             get
@@ -40,7 +39,6 @@ namespace AdventurersGuild.Core
         public void Reset()
         {
             messes.Clear();
-            HasWaiter = false;
             waiterTimer = 0f;
             nextId = 1;
         }
@@ -71,16 +69,16 @@ namespace AdventurersGuild.Core
 
         public bool HireWaiter(Guild guild)
         {
-            if (HasWaiter || guild == null || guild.Copper < WaiterHireCost) return false;
+            if (guild == null || guild.TavernWaiter || guild.Copper < WaiterHireCost) return false;
             guild.Copper -= WaiterHireCost;
-            HasWaiter = true;
+            guild.TavernWaiter = true;
             waiterTimer = WaiterCleanInterval;
             return true;
         }
 
         public int TickWaiter(float dt, Guild guild)
         {
-            if (!HasWaiter || ActiveMessCount == 0) return 0;
+            if (guild == null || !guild.TavernWaiter || ActiveMessCount == 0) return 0;
             waiterTimer -= dt;
             if (waiterTimer > 0f) return 0;
             waiterTimer = WaiterCleanInterval;

@@ -127,9 +127,9 @@ public partial class GuildBootstrap
             Loc.T($"Taberna Viva · Manchas activas: {TavernService.ActiveMessCount}/{TavernServiceState.MaxMesses}",
                   $"Living Tavern · Active messes: {TavernService.ActiveMessCount}/{TavernServiceState.MaxMesses}"), UiTheme.WindowSmall);
         y += 22f * s;
-        GUI.enabled = !TavernService.HasWaiter && guild.Copper >= TavernServiceState.WaiterHireCost;
+        GUI.enabled = !guild.TavernWaiter && guild.Copper >= TavernServiceState.WaiterHireCost;
         if (GUI.Button(new Rect(x, y, half, 26f * s),
-            TavernService.HasWaiter ? Loc.T("Ayudante contratado", "Waiter hired") : Loc.T($"Contratar ayudante ({Currency.Format(TavernServiceState.WaiterHireCost)})", $"Hire waiter ({Currency.Format(TavernServiceState.WaiterHireCost)})"), UiTheme.Button))
+            guild.TavernWaiter ? Loc.T("Ayudante contratado", "Waiter hired") : Loc.T($"Contratar ayudante ({Currency.Format(TavernServiceState.WaiterHireCost)})", $"Hire waiter ({Currency.Format(TavernServiceState.WaiterHireCost)})"), UiTheme.Button))
         {
             if (TavernService.HireWaiter(guild))
             {

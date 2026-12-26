@@ -56,7 +56,7 @@ public partial class GuildBootstrap
                     _ => Loc.T("No se pudo templar.", "Cannot temper."),
                 };
                 enchantStatusUntil = Time.unscaledTime + 4f;
-                if (res == EnchantResult.Success) Save();
+                if (res is EnchantResult.Success or EnchantResult.FailedSafe) Save(); // a failure stays failed after a reload
             }
 
             GUILayout.Space(8f * s);

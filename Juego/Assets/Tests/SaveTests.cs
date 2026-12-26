@@ -302,15 +302,49 @@ namespace AdventurersGuild.Core.Tests
                 repo.Write("first");
                 repo.Write("second");
                 Assert.AreEqual("second", repo.Read());
-                CollectionAssert.AreEquivalent(new[] { "save.json" }, Array.ConvertAll(Directory.GetFiles(dir), Path.GetFileName));
+                CollectionAssert.AreEquivalent(new[] { "save.json", "save.json.bak" }, Array.ConvertAll(Directory.GetFiles(dir), Path.GetFileName));
 
                 repo.SetAside();
-                Assert.IsNull(repo.Read());
+                Assert.AreEqual("first", repo.Read(), "the save before takes its place");
                 var aside = Directory.GetFiles(dir, "save.json.bad-*");
                 Assert.AreEqual(1, aside.Length);
                 Assert.AreEqual("second", File.ReadAllText(aside[0]));
+                repo.SetAside();
+                Assert.IsNull(repo.Read(), "nothing left to go back to");
+
+                // The whole load: a truncated last save gives back the one before; an earlier game's backup never does.
+                repo.Write(SaveFormat.Write(SaveFormat.Capture(new Guild { Copper = 11 })));
+                repo.Write(SaveFormat.Write(SaveFormat.Capture(new Guild { Copper = 22 })));
+                File.WriteAllText(repo.Path, "{\"Version\":");
+                int warnings = 0;
+                Assert.AreEqual(11, SaveFormat.Load(repo, _ => warnings++, out var data).Copper);
+                Assert.IsNotNull(data);
+                Assert.AreEqual(1, warnings);
+                repo.Write("newer");
+                File.Delete(repo.Path);
+                repo.Write("another game");
+                repo.SetAside();
+                Assert.IsNull(repo.Read());
             }
             finally { Directory.Delete(dir, true); }
+        }
+
+        [Test]
+        public void WaiterAndMannequinWeaponSurviveSaveAndLoad()
+        {
+            var g = new Guild { Copper = 5000 };
+            Assert.IsTrue(new TavernServiceState().HireWaiter(g));
+            g.Storage.Add(WeaponGenerator.Generate(WeaponFamily.Bow, 3));
+            g.Storage.Add(WeaponGenerator.Generate(WeaponFamily.Sword, 8));
+            g.MannequinWeapon = g.Storage[1];
+            var loaded = SaveFormat.Restore(SaveFormat.Read(SaveFormat.Write(SaveFormat.Capture(g))));
+            Assert.IsTrue(loaded.TavernWaiter);
+            Assert.IsFalse(new TavernServiceState().HireWaiter(loaded), "paid once");
+            Assert.AreSame(loaded.Storage[1], loaded.MannequinWeapon);
+
+            g.Storage.RemoveAt(1);
+            loaded = SaveFormat.Restore(SaveFormat.Read(SaveFormat.Write(SaveFormat.Capture(g))));
+            Assert.IsNull(loaded.MannequinWeapon, "sold while on show");
         }
 
         [Test]

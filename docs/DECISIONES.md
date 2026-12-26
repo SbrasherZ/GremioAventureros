@@ -1066,3 +1066,7 @@ Toda armadura que tenga versión femenina debe tener también la masculina (y al
 ## 2026-12-26: Etapas B2 y B3: paneles y teclas
 - Un solo panel abierto a la vez (`GuildBootstrap.Panels.cs`); Escape lo cierra antes que nada.
 - El panel de desarrollo pasa a Mayús+F3 y ocultar el cuerpo a Mayús+F7, porque chocaban con teclas del juego.
+
+## 2026-12-26: Etapa B4: guardado
+- Se guardan el mozo contratado y el arma del maniquí. Cada intento de temple se guarda, también el fallido.
+- Cada guardado deja el anterior en `.bak`. Si el último no se puede leer, se aparta y se usa ese. Una partida nueva borra el `.bak` viejo.

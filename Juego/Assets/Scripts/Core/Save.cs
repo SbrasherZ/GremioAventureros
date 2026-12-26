@@ -24,6 +24,8 @@ namespace AdventurersGuild.Core
         public int PetBond;   // v0.3.0: 0..100 mascot bond
         public int WallLevel; // v0.3.0: 0..5 progressive town wall level
         public int NextTournamentDay; // version 86; older saves: 0, may hold one now
+        public bool TavernWaiter;     // version 86; older saves: not hired
+        public int MannequinWeapon;   // version 86: 1 + index in Storage of the weapon on show; 0: none
         public int SecretInvasionPool; // v0.3.0: hidden invasion threat from neglected dungeons
         public int[] Built; // per Building, by enum index
         public List<AdventurerData> Adventurers;
@@ -508,16 +510,24 @@ namespace AdventurersGuild.Core
         {
             string temp = Path + ".tmp";
             File.WriteAllText(temp, json);
-            if (File.Exists(Path)) File.Replace(temp, Path, null);
-            else File.Move(temp, Path);
+            if (File.Exists(Path)) File.Replace(temp, Path, Backup);
+            else
+            {
+                File.Delete(Backup); // a new game in this slot: the old one's backup is not its past
+                File.Move(temp, Path);
+            }
         }
 
+        string Backup => Path + ".bak"; // the save before the last one
+
+        // The save before it, if there is one, takes its place.
         public void SetAside()
         {
             if (!File.Exists(Path)) return;
             string stem = $"{Path}.bad-{DateTime.Now:yyyyMMdd-HHmmss}", aside = stem;
             for (int n = 2; File.Exists(aside); n++) aside = $"{stem}-{n}"; // two bad saves in one second must not crash the start
             File.Move(Path, aside);
+            if (File.Exists(Backup)) File.Move(Backup, Path);
         }
     }
 
@@ -635,7 +645,7 @@ namespace AdventurersGuild.Core
         // 83: weapon chronicle/temper/enchantment (WeaponData.History); older saves load null.
         // 84: isekai titles & awakened class paths (UnlockedTitles, EquippedTitle, BossPath).
         // 85: dungeon overflows, world events & tavern feasts.
-        // 86: tournament cooldown (NextTournamentDay); older saves: none pending.
+        // 86: tournament cooldown, the tavern's hired waiter and the weapon on the mannequin; older saves: none.
         public const int Version = 86;
         const int OldDisplayCaseMaxLevel = 3;
         // A save from before happiness: each grudge already cost what a snub costs now. Never below 1, so nobody leaves on load.
@@ -1113,6 +1123,8 @@ namespace AdventurersGuild.Core
                 WallLevel = g.WallLevel,
                 SecretInvasionPool = g.SecretInvasionPool,
                 NextTournamentDay = g.NextTournamentDay,
+                TavernWaiter = g.TavernWaiter,
+                MannequinWeapon = g.Storage.IndexOf(g.MannequinWeapon) + 1,
                 Built = (int[])g.built.Clone(),
                 Adventurers = g.Adventurers.ConvertAll(a => new AdventurerData
                 {
@@ -1456,6 +1468,8 @@ namespace AdventurersGuild.Core
             g.DayTime = double.IsNaN(d.DayTime) ? 0 : Math.Clamp(d.DayTime, 0, Guild.DaySeconds * 0.99);
             g.Policy = Enum.IsDefined(typeof(ReceptionPolicy), d.Policy) ? d.Policy : ReceptionPolicy.Cautious;
             foreach (var s in d.Storage ?? new List<WeaponData>()) g.Storage.Add(Of(s));
+            g.TavernWaiter = d.TavernWaiter;
+            if (d.MannequinWeapon > 0 && d.MannequinWeapon <= g.Storage.Count) g.MannequinWeapon = g.Storage[d.MannequinWeapon - 1];
             foreach (var o in d.SaleList ?? new List<SaleOfferData>())
             {
                 var w = Of(o?.Weapon);
@@ -1776,20 +1790,19 @@ namespace AdventurersGuild.Core
         public static Guild Load(ISaveRepository repository, Action<string> warn, out SaveData data, NarrativeData story = null)
         {
             data = null;
-            string json = repository.Read();
-            if (json == null) return null;
-            try
-            {
-                data = Read(json);
-                return Restore(data, story);
-            }
-            catch (Exception e)
-            {
-                warn($"Unreadable save set aside, starting a new game: {e.Message}");
-                repository.SetAside();
-                data = null;
-                return null;
-            }
+            for (string json = repository.Read(); json != null; json = repository.Read())
+                try
+                {
+                    data = Read(json);
+                    return Restore(data, story);
+                }
+                catch (Exception e)
+                {
+                    repository.SetAside();
+                    warn($"Unreadable save set aside, {(repository.Read() == null ? "starting a new game" : "trying the one before it")}: {e.Message}");
+                    data = null;
+                }
+            return null;
         }
 
         static List<StockData> Of(Dictionary<string, int> units) =>
