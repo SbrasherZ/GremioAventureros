@@ -23,6 +23,7 @@ public partial class GuildBootstrap : MonoBehaviour
     bool skipNextSimFrame;
     // The guild's random source. Null (players): unseeded, as always. The PlayMode tests set a seed before booting so runs repeat.
     public static int? Seed;
+    public static WorldEventKind ActiveWorldEventForSky;
     readonly System.Random rng = Seed is int seed ? new System.Random(seed) : new System.Random();
     readonly List<string> log = new List<string>(); // the last lines, for the PlayMode tests
     const int LogLines = 12;
@@ -853,9 +854,7 @@ public partial class GuildBootstrap : MonoBehaviour
         UpdateChat();
         UpdateStreamOverlay();
         ActiveWorldEventForSky = guild.ActiveWorldEvent;
-        UpdateAltarMenu(Keyboard.current);
-        TickAuction();
-        UpdateMannequinMenu(Keyboard.current);
+        TickPanels();
         UpdateTavernService(Keyboard.current);
         UpdateStations(Keyboard.current);
         UpdateGuildPet(Keyboard.current);
@@ -2857,7 +2856,7 @@ public partial class GuildBootstrap : MonoBehaviour
     }
 
     // The Crown raises the guild's charter: a log line and a banner with what the new rank unlocks.
-    void Promote()
+    internal void Promote()
     {
         string unlocks = $"mazmorras de la Corona hasta rango {guild.MaxDungeonRank} · préstamo de {Currency.Format(guild.Loan)} al {guild.LoanInterest} %";
         Log($"¡La Corona eleva al gremio a rango {guild.Rank}! Ahora: {unlocks}");
@@ -3220,19 +3219,11 @@ public partial class GuildBootstrap : MonoBehaviour
         DrawShopMenu();
         DrawCounterBar();
         DrawContractsMenu();
-        DrawEnchantingPanel();
         DrawStreamOverlay();
-        DrawTitlesAndPathsPanel();
-        DrawWorldEventsPanel();
-        DrawAltarMenu();
-        DrawTradesPanel();
-        DrawAuctionPanel();
-        DrawMannequinMenu();
-        DrawLicensesPanel();
+        DrawPanels();
         DrawTavernPrompt();
         DrawStationPrompt();
         DrawPetPrompt();
-        DrawQuickHelp();
         DrawWaxStampFlash();
         DrawClassTutorial();
         DrawClassMenu();

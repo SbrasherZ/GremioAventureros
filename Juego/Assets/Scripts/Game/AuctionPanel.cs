@@ -7,16 +7,20 @@ using UnityEngine.InputSystem;
 // Live Guild Auctions & Arena Tournaments Panel (F7):
 // - Start a 25s live auction for any stored weapon with NPC bidding wars, Twitch/Kick !pujar support, gavel SFX & payout.
 // - Run 4- or 8-fighter Guild Tournaments with round-by-round play-by-play narration and champion awards.
-public partial class GuildBootstrap
+public sealed class AuctionPanel : GuildPanel
 {
+    public AuctionPanel(GuildBootstrap hall) : base(hall) { }
+
     int auctionTab; // 0 = Subasta, 1 = Torneo
     GuildAuctionSession activeAuction;
     GuildTournamentBracket activeTournament;
     string auctionFeedback;
 
-    void TickAuction()
+    public GuildTournamentBracket Tournament => activeTournament;
+
+    public override void Tick(Keyboard k)
     {
-        if (activeAuction != null && activeAuction.IsActive && guild != null)
+        if (activeAuction != null && activeAuction.IsActive)
         {
             bool done = activeAuction.Tick(Time.deltaTime, guild, rng);
             if (done)
@@ -42,7 +46,7 @@ public partial class GuildBootstrap
     }
 
     // A viewer bids with their own adventurer's coins; returns what to answer in chat.
-    string ViewerBid(string userId, string argument)
+    public string ViewerBid(string userId, string argument)
     {
         if (activeAuction == null || !activeAuction.IsActive) return "no hay subasta activa";
         if (!int.TryParse(argument, out int amount) || amount <= 0) return "usa !pujar <monto> (ejemplo: !pujar 250)";
@@ -61,9 +65,8 @@ public partial class GuildBootstrap
         };
     }
 
-    void DrawAuctionPanel()
+    public override void Draw()
     {
-        if (OpenedPanel != Panel.Auction || guild == null) return;
         float s = UiTheme.Scale;
         float w = 580f * s, h = 470f * s;
         var box = new Rect((Screen.width - w) * 0.5f, (Screen.height - h) * 0.5f, w, h);

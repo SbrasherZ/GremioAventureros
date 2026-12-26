@@ -1,18 +1,18 @@
 using AdventurersGuild.Core;
 using UnityEngine;
-using UnityEngine.InputSystem;
 
-public partial class GuildBootstrap
+public sealed class ForgePanel : GuildPanel
 {
+    public ForgePanel(GuildBootstrap hall) : base(hall) { }
+
     bool enchantProtectCrystal;
     string enchantStatus;
     float enchantStatusUntil;
     WeaponFamily forgeFamily = WeaponFamily.Gauntlets;
     Rarity forgeRarity = Rarity.Common;
 
-    void DrawEnchantingPanel()
+    public override void Draw()
     {
-        if (OpenedPanel != Panel.Forge || guild == null) return;
         float s = UiTheme.Scale;
         float pw = Mathf.Min(Mathf.Round(520f * s), Screen.width - 40f);
         float ph = Mathf.Min(Mathf.Round(420f * s), Screen.height - 40f);

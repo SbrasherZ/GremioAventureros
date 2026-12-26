@@ -192,11 +192,12 @@ public partial class GuildBootstrap
         }
         if (command == ChatCommand.Bid)
         {
-            Reply(name, ViewerBid(userId, argument));
+            Reply(name, AuctionHouse.ViewerBid(userId, argument));
             return;
         }
         if (command == ChatCommand.Tournament)
         {
+            var activeTournament = AuctionHouse.Tournament;
             if (activeTournament == null)
                 Reply(name, "no hay torneo activo en este momento (pídele al Jefe que organice uno)");
             else if (activeTournament.IsFinished && activeTournament.Champion != null)

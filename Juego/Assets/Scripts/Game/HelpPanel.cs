@@ -1,15 +1,14 @@
 using AdventurersGuild.Core;
 using UnityEngine;
-using UnityEngine.InputSystem;
 
 // Quick-Help Controls Legend toggled with [F1]: gives players and streamers an instant overview
 // of all core guild, crafting, dungeon, and live-stream shortcuts.
-public partial class GuildBootstrap
+public sealed class HelpPanel : GuildPanel
 {
+    public HelpPanel(GuildBootstrap hall) : base(hall) { }
 
-    void DrawQuickHelp()
+    public override void Draw()
     {
-        if (OpenedPanel != Panel.Help) return;
         float s = UiTheme.Scale;
         float w = 520f * s, h = 420f * s;
         var box = new Rect((Screen.width - w) * 0.5f, (Screen.height - h) * 0.5f, w, h);

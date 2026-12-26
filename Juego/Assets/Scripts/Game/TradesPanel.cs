@@ -1,20 +1,23 @@
 using System;
 using AdventurersGuild.Core;
 using UnityEngine;
-using UnityEngine.InputSystem;
 
 // Interactive Guild Kitchen & Trades Panel (F5):
 // - Cook elaborated buff dishes using the CookFlameSession minigame (high score boosts buff duration!).
 // - Craft Purifier Seals using the AlchemistCauldronSession minigame (high score grants +1 bonus Seal!).
 // - Practice Tailor (TailorSeamSession) & Tanner (TannerCutSession) minigames for XP & quality.
-public partial class GuildBootstrap
+public sealed class TradesPanel : GuildPanel
 {
+    public TradesPanel(GuildBootstrap hall) : base(hall) { }
+
     const int PracticeCost = 10; // scraps spent on each practice piece
     string tradesFeedback;
+    TavernServiceState TavernService => hall.TavernService;
 
-    void DrawTradesPanel()
+    public override void Opened() => tradesFeedback = null;
+
+    public override void Draw()
     {
-        if (OpenedPanel != Panel.Trades || guild == null) return;
         float s = UiTheme.Scale;
         float w = 520f * s, h = 500f * s;
         var box = new Rect((Screen.width - w) * 0.5f, (Screen.height - h) * 0.5f, w, h);
@@ -143,8 +146,7 @@ public partial class GuildBootstrap
         {
             string[] order = { SurvivalTuning.FeastId, SurvivalTuning.ArcaneSoupId, SurvivalTuning.RoastId, SurvivalTuning.StewId, NeedsTuning.BreadId };
             bool servedAny = false;
-            // Only who is in town can sit down: those out on a mission do not pay for a meal here.
-            var diners = System.Array.ConvertAll(System.Array.FindAll(NpcsThisFrame(), n => n && !n.PlayerAvatar && n.Current != AdventurerNpc.State.OnMission), n => n.Data);
+            var diners = hall.DinersInTown();
             foreach (var dishId in order)
             {
                 var (served, earned) = TavernService.ServeDish(dishId, guild, diners);

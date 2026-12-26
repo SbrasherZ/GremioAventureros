@@ -4,31 +4,17 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 
 // Interactive Purification Altar (Gacha reveal for sealed Dungeon Cores) + Appraiser desk UI.
-public partial class GuildBootstrap
+public sealed class AltarPanel : GuildPanel
 {
+    public AltarPanel(GuildBootstrap hall) : base(hall) { }
+
     const float AltarReach = 2.6f;
     string altarFeedback;
-    CorePurifyResult lastPurifyResult;
     float gachaRevealTimer;
     GameObject gachaPillar;
     GameObject gachaOrb;
 
-    Transform NearestPurificationAltar()
-    {
-        if (!player) return null;
-        Vector3 p = player.transform.position;
-        float bestSq = AltarReach * AltarReach;
-        Transform best = null;
-        for (int i = 0; i < placed.Count; i++)
-        {
-            if (Catalog[placed[i].entry].model != FurnitureType.PurificationAltar || !placed[i].piece) continue;
-            var t = placed[i].piece.transform;
-            Vector3 d = p - t.position;
-            float sq = d.x * d.x + d.z * d.z;
-            if (sq <= bestSq) { bestSq = sq; best = t; }
-        }
-        return best;
-    }
+    Transform NearestPurificationAltar() => hall.NearestPiece(FurnitureType.PurificationAltar, AltarReach);
 
     int CountOwnedShard(CoreTier tier)
     {
@@ -83,7 +69,9 @@ public partial class GuildBootstrap
         return false;
     }
 
-    void UpdateAltarMenu(Keyboard k)
+    public override void Opened() => altarFeedback = null;
+
+    public override void Tick(Keyboard k)
     {
         if (gachaRevealTimer > 0f)
         {
@@ -99,20 +87,20 @@ public partial class GuildBootstrap
             }
             if (gachaRevealTimer <= 0f)
             {
-                if (gachaOrb) Destroy(gachaOrb);
-                if (gachaPillar) Destroy(gachaPillar);
+                if (gachaOrb) UnityEngine.Object.Destroy(gachaOrb);
+                if (gachaPillar) UnityEngine.Object.Destroy(gachaPillar);
             }
         }
 
         if (k == null || CraftingMinigameHud.IsOpen) return;
-        if (k.eKey.wasPressedThisFrame && CanOpenPanel && NearestPurificationAltar() != null) OpenPanel(Panel.Altar);
+        if (k.eKey.wasPressedThisFrame && hall.CanOpenPanel && NearestPurificationAltar()) hall.OpenPanel(GuildBootstrap.Panel.Altar);
     }
 
     void TriggerGachaBeam(Transform altar, Rarity rarity)
     {
         if (!altar) return;
-        if (gachaOrb) Destroy(gachaOrb);
-        if (gachaPillar) Destroy(gachaPillar);
+        if (gachaOrb) UnityEngine.Object.Destroy(gachaOrb);
+        if (gachaPillar) UnityEngine.Object.Destroy(gachaPillar);
         Color col = rarity switch
         {
             Rarity.Uncommon => new Color(0.28f, 0.90f, 0.42f),
@@ -140,9 +128,8 @@ public partial class GuildBootstrap
         GuildSfx.PlayGachaChime(rarity);
     }
 
-    void DrawAltarMenu()
+    public override void Draw()
     {
-        if (OpenedPanel != Panel.Altar || guild == null) return;
         float s = UiTheme.Scale;
         float w = 680f * s, h = 520f * s;
         var box = new Rect((Screen.width - w) * 0.5f, (Screen.height - h) * 0.5f, w, h);
@@ -195,7 +182,6 @@ public partial class GuildBootstrap
                 {
                     var res = CoreRules.Purify(tier, rng, rng.Next(),
                         guild.HasLicense(GuildLicense.MasterAltar) ? GuildLicenseCatalog.AltarCopperFactor : 1);
-                    lastPurifyResult = res;
                     if (res.Weapon != null) guild.Storage.Add(res.Weapon);
                     guild.Copper += res.BonusCopper;
                     if (!string.IsNullOrEmpty(res.MaterialId)) guild.PlayerGear.AddResource(res.MaterialId, res.MaterialUnits);

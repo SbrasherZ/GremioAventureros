@@ -1,46 +1,19 @@
 using AdventurersGuild.Core;
 using UnityEngine;
-using UnityEngine.InputSystem;
 
 // Guild Licenses & Invasion Defense Panel (F3):
 // - Unlock permanent Guild Licenses with copper & reputation for passive economic/crafting/combat bonuses.
 // - Trigger Guild Invasion Defense raids pitting your roster + trophies + dummies against dungeon hordes.
-public partial class GuildBootstrap
+public sealed class LicensesPanel : GuildPanel
 {
+    public LicensesPanel(GuildBootstrap hall) : base(hall) { }
+
     int licensesTab; // 0 = Licencias, 1 = Invasión, 2 = Mascotas
     Vector2 petsScroll;
     string licensesFeedback;
 
-    int CountPlacedModel(FurnitureType type)
+    public override void Draw()
     {
-        int n = 0;
-        for (int i = 0; i < placed.Count; i++)
-            if (Catalog[placed[i].entry].model == type && placed[i].piece) n++;
-        return n;
-    }
-
-    public void DefendGateInPerson()
-    {
-        if (!guild.OverflowActive) return;
-        ClosePanel();
-        ArenaBootstrap.BossGuild = guild;
-        ArenaBootstrap.BossGear = guild.PlayerGear;
-        ArenaBootstrap.BossLook = guild.PlayerLook;
-        ArenaBootstrap.BossStats = guild.PlayerStats;
-        ArenaBootstrap.BossClass = guild.PlayerClass;
-        ArenaBootstrap.BossSkillPicks = guild.ClassPending ? null : guild.PlayerSkillPicks.ToArray();
-        ArenaBootstrap.BossPassives = guild.PlayerPassives.Ranks();
-        ArenaBootstrap.BossKingdom = guild.Kingdom;
-        ArenaBootstrap.PendingSiege = SiegeSession.Create(guild, rng.Next());
-        Save();
-        SceneSwitch.Load(ArenaBootstrap.SceneName, ArenaBootstrap.Boot,
-            Loc.T("Defensa del Portón", "Gate Defense"),
-            Loc.T("Cambiando a Modo Combate…", "Switching to Combat Mode…"));
-    }
-
-    void DrawLicensesPanel()
-    {
-        if (OpenedPanel != Panel.Licenses || guild == null) return;
         float s = UiTheme.Scale;
         float w = 590f * s, h = 460f * s;
         var box = new Rect((Screen.width - w) * 0.5f, (Screen.height - h) * 0.5f, w, h);
@@ -86,8 +59,8 @@ public partial class GuildBootstrap
         }
         else if (licensesTab == 1)
         {
-            int trophies = CountPlacedModel(FurnitureType.BossTrophy);
-            int dummies = CountPlacedModel(FurnitureType.TrainingDummy);
+            int trophies = hall.CountPlacedModel(FurnitureType.BossTrophy);
+            int dummies = hall.CountPlacedModel(FurnitureType.TrainingDummy);
             int defPwr = GuildInvasionRules.ComputeDefensePower(guild, trophies, dummies);
             int threat = GuildInvasionRules.ComputeThreatPower(guild);
             var wSpec = WallRules.SpecOf(guild.WallLevel);
@@ -107,7 +80,7 @@ public partial class GuildBootstrap
             if (GUI.Button(new Rect(x, y, iw, 38f * s), Loc.T("¡Defender el Portón en Persona! (Modo Combate)", "Defend the Gate Live! (Combat Mode)"), UiTheme.Button))
             {
                 GUI.enabled = true;
-                DefendGateInPerson();
+                hall.DefendGateInPerson();
                 return;
             }
             y += 46f * s;

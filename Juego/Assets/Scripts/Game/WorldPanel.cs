@@ -1,16 +1,15 @@
 using AdventurersGuild.Core;
 using UnityEngine;
-using UnityEngine.InputSystem;
 
-public partial class GuildBootstrap
+public sealed class WorldPanel : GuildPanel
 {
-    public static WorldEventKind ActiveWorldEventForSky;
+    public WorldPanel(GuildBootstrap hall) : base(hall) { }
+
     string worldEventNotice;
     float worldEventNoticeUntil;
 
-    void DrawWorldEventsPanel()
+    public override void DrawAlways()
     {
-        if (guild == null) return;
         float s = UiTheme.Scale;
 
         // Subtle warning banner when a Dungeon Overflow threatens the town!
@@ -24,8 +23,11 @@ public partial class GuildBootstrap
             GUI.Label(br, Loc.T("¡INVASIÓN A LAS PUERTAS! Pulsa F3 para defender", "INVASION AT THE GATE! Press F3 to defend"), st);
             GUI.color = Color.white;
         }
+    }
 
-        if (OpenedPanel != Panel.World) return;
+    public override void Draw()
+    {
+        float s = UiTheme.Scale;
         float pw = Mathf.Min(Mathf.Round(490f * s), Screen.width - 40f);
         float ph = Mathf.Min(Mathf.Round(360f * s), Screen.height - 40f);
         var rect = new Rect((Screen.width - pw) * 0.5f, (Screen.height - ph) * 0.5f, pw, ph);

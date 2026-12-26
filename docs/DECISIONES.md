@@ -1085,3 +1085,6 @@ Toda armadura que tenga versión femenina debe tener también la masculina (y al
 ## 2026-12-26: El salón vacío sigue vacío al cargar
 - Una partida nueva empieza sin muebles desde la 0.2.6. Si se guardaba antes de poner el mostrador, al cargar aparecía amueblada sola. Ahora se guarda cómo empezó (`BareHall`, versión 86).
 - Las pruebas de vida del gremio usan un salón amueblado; el inicio vacío tiene la suya (`BareHallTests`).
+
+## 2026-12-26: Etapa B6: los paneles salen de GuildBootstrap
+- Los nueve paneles de F1 a F11 son clases propias con su estado (`*Panel.cs`). Lo que piden al salón está listado en `GuildPanel.cs`. Un panel nuevo se agrega así, no como otra parte de `GuildBootstrap`.

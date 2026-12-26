@@ -1,14 +1,15 @@
 using AdventurersGuild.Core;
 using UnityEngine;
-using UnityEngine.InputSystem;
 
-public partial class GuildBootstrap
+public sealed class TitlesPanel : GuildPanel
 {
+    public TitlesPanel(GuildBootstrap hall) : base(hall) { }
+
     Vector2 titlesScroll;
     string titleToast;
     float titleToastUntil;
 
-    void AnnounceNewTitles()
+    public override void Opened()
     {
         var newly = TitleCatalog.EvaluateUnlocks(guild);
         if (newly.Count == 0) return;
@@ -17,9 +18,8 @@ public partial class GuildBootstrap
         Save();
     }
 
-    void DrawTitlesAndPathsPanel()
+    public override void DrawAlways()
     {
-        if (guild == null) return;
         float s = UiTheme.Scale;
 
         if (!string.IsNullOrEmpty(titleToast) && Time.unscaledTime < titleToastUntil)
@@ -33,8 +33,11 @@ public partial class GuildBootstrap
             GUI.Label(toastRect, titleToast, style);
             GUI.color = Color.white;
         }
+    }
 
-        if (OpenedPanel != Panel.Titles) return;
+    public override void Draw()
+    {
+        float s = UiTheme.Scale;
         float pw = Mathf.Min(Mathf.Round(560f * s), Screen.width - 40f);
         float ph = Mathf.Min(Mathf.Round(480f * s), Screen.height - 40f);
         var rect = new Rect((Screen.width - pw) * 0.5f, (Screen.height - ph) * 0.5f, pw, ph);

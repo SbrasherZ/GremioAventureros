@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using AdventurersGuild.Core;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -11,6 +12,29 @@ public partial class GuildBootstrap
     public Panel OpenedPanel { get; private set; }
     int panelOpenedFrame = -1;
 
+    Dictionary<Panel, GuildPanel> panels;
+    Dictionary<Panel, GuildPanel> Panels => panels ??= new Dictionary<Panel, GuildPanel>
+    {
+        [Panel.Forge] = new ForgePanel(this), [Panel.Titles] = new TitlesPanel(this), [Panel.World] = new WorldPanel(this),
+        [Panel.Altar] = new AltarPanel(this), [Panel.Trades] = new TradesPanel(this), [Panel.Auction] = new AuctionPanel(this),
+        [Panel.Mannequin] = new MannequinPanel(this), [Panel.Licenses] = new LicensesPanel(this), [Panel.Help] = new HelpPanel(this),
+    };
+
+    AuctionPanel AuctionHouse => (AuctionPanel)Panels[Panel.Auction];
+    public void StartAuction(Weapon weapon, int startingBid) => AuctionHouse.StartAuction(weapon, startingBid);
+
+    void TickPanels()
+    {
+        foreach (var p in Panels.Values) p.Tick(Keyboard.current);
+    }
+
+    void DrawPanels()
+    {
+        if (guild == null) return;
+        foreach (var p in Panels.Values) p.DrawAlways();
+        if (OpenedPanel != Panel.None) Panels[OpenedPanel].Draw();
+    }
+
     static Panel PanelForKey(Keyboard k) =>
         k.shiftKey.isPressed ? Panel.None // Shift + F3 and Shift + F7 are the developer views
         : k.f1Key.wasPressedThisFrame ? Panel.Help
@@ -22,7 +46,7 @@ public partial class GuildBootstrap
         : k.f11Key.wasPressedThisFrame ? Panel.World
         : Panel.None;
 
-    bool CanOpenPanel => !building && !OtherGuildMenuOpen && !showFaceGestures && !chatOpen && !showMainMenu && !showCreator && !showKingdomMenu;
+    internal bool CanOpenPanel => !building && !OtherGuildMenuOpen && !showFaceGestures && !chatOpen && !showMainMenu && !showCreator && !showKingdomMenu;
 
     // From an object of the hall (E) or a key. False when another menu is on screen.
     public bool OpenPanel(Panel panel)
@@ -30,9 +54,7 @@ public partial class GuildBootstrap
         if (panel == Panel.None || (OpenedPanel == Panel.None && !CanOpenPanel)) return false;
         OpenedPanel = panel;
         panelOpenedFrame = Time.frameCount;
-        if (panel == Panel.Trades) tradesFeedback = null;
-        else if (panel == Panel.Altar) altarFeedback = null;
-        else if (panel == Panel.Titles) AnnounceNewTitles();
+        Panels[panel].Opened();
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
         return true;
@@ -55,5 +77,56 @@ public partial class GuildBootstrap
         if (k.escapeKey.wasPressedThisFrame || asked == OpenedPanel || closedByE) ClosePanel();
         else OpenPanel(asked);
         return true;
+    }
+
+    // ---- What a panel needs from the hall (GuildPanel) ----
+
+    internal System.Random Rng => rng;
+
+    internal int CountPlacedModel(FurnitureType type)
+    {
+        int n = 0;
+        for (int i = 0; i < placed.Count; i++)
+            if (Catalog[placed[i].entry].model == type && placed[i].piece) n++;
+        return n;
+    }
+
+    // The placed piece of that kind nearest to the player; null when none is within reach.
+    internal Transform NearestPiece(FurnitureType type, float reach = float.PositiveInfinity)
+    {
+        if (!player) return null;
+        float bestSq = reach * reach;
+        Transform best = null;
+        for (int i = 0; i < placed.Count; i++)
+        {
+            if (Catalog[placed[i].entry].model != type || !placed[i].piece) continue;
+            var d = player.transform.position - placed[i].piece.transform.position;
+            float sq = d.x * d.x + d.z * d.z;
+            if (sq <= bestSq) { bestSq = sq; best = placed[i].piece.transform; }
+        }
+        return best;
+    }
+
+    // Only who is in town can sit down: those out on a mission do not pay for a meal here.
+    internal Adventurer[] DinersInTown() =>
+        System.Array.ConvertAll(System.Array.FindAll(NpcsThisFrame(), n => n && !n.PlayerAvatar && n.Current != AdventurerNpc.State.OnMission), n => n.Data);
+
+    public void DefendGateInPerson()
+    {
+        if (!guild.OverflowActive) return;
+        ClosePanel();
+        ArenaBootstrap.BossGuild = guild;
+        ArenaBootstrap.BossGear = guild.PlayerGear;
+        ArenaBootstrap.BossLook = guild.PlayerLook;
+        ArenaBootstrap.BossStats = guild.PlayerStats;
+        ArenaBootstrap.BossClass = guild.PlayerClass;
+        ArenaBootstrap.BossSkillPicks = guild.ClassPending ? null : guild.PlayerSkillPicks.ToArray();
+        ArenaBootstrap.BossPassives = guild.PlayerPassives.Ranks();
+        ArenaBootstrap.BossKingdom = guild.Kingdom;
+        ArenaBootstrap.PendingSiege = SiegeSession.Create(guild, rng.Next());
+        Save();
+        SceneSwitch.Load(ArenaBootstrap.SceneName, ArenaBootstrap.Boot,
+            Loc.T("Defensa del Portón", "Gate Defense"),
+            Loc.T("Cambiando a Modo Combate…", "Switching to Combat Mode…"));
     }
 }
