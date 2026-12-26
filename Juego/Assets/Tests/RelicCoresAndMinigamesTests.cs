@@ -104,7 +104,11 @@ namespace AdventurersGuild.Core.Tests
             Assert.GreaterOrEqual(cook.BuffDurationMultiplier, 1f);
 
             var alch = new AlchemistCauldronSession(3, 1);
-            for (int i = 0; i < 6; i++) alch.Tick(0.05f, false, true, 0f);
+            for (int i = 0; i < 6; i++)
+            {
+                alch.Tick(0.4f, true, false, 0f);  // vent pressure down
+                alch.Tick(0.05f, false, true, 0f); // add reagent cleanly
+            }
             Assert.IsTrue(alch.Completed);
 
             var tailor = new TailorSeamSession(2, Rarity.Common);
