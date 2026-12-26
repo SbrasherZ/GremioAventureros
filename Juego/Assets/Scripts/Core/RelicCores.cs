@@ -4,6 +4,7 @@ using System.Collections.Generic;
 namespace AdventurersGuild.Core
 {
     public enum CoreTier { Common, Uncommon, Rare, Epic, Legendary, Abyssal }
+    public enum PartyCoreLootRule { DiceWithShards, PartySplitAuction, GuildClaim }
 
     public sealed class CorePurifyResult
     {
@@ -29,6 +30,8 @@ namespace AdventurersGuild.Core
         public const string CoreEpicId = "nucleo_epico";
         public const string CoreLegendaryId = "nucleo_legendario";
         public const string CoreAbyssalId = "nucleo_abisal";
+        public const string CoreShardId = "fragmento_nucleo";
+        public const int ShardsPerCore = 3;
 
         public static readonly IReadOnlyList<string> AllCoreIds = Array.AsReadOnly(new[]
         {
@@ -78,26 +81,57 @@ namespace AdventurersGuild.Core
             _ => english ? "Abyssal Core (S)" : "Núcleo Abisal (S)",
         };
 
+        // Cross-tier probabilistic core drop based on dungeon rank (so Rank E can roll Uncommon, Rank D can roll Common/Uncommon/Rare, etc.).
+        public static CoreTier RollTierForRank(Rank rank, Random rng)
+        {
+            double r = rng?.NextDouble() ?? 0.5;
+            return rank switch
+            {
+                Rank.F => r < 0.80 ? CoreTier.Common : r < 0.98 ? CoreTier.Uncommon : CoreTier.Rare,
+                Rank.E => r < 0.60 ? CoreTier.Common : r < 0.94 ? CoreTier.Uncommon : CoreTier.Rare,
+                Rank.D => r < 0.22 ? CoreTier.Common : r < 0.84 ? CoreTier.Uncommon : r < 0.98 ? CoreTier.Rare : CoreTier.Epic,
+                Rank.C => r < 0.18 ? CoreTier.Uncommon : r < 0.78 ? CoreTier.Rare : r < 0.97 ? CoreTier.Epic : CoreTier.Legendary,
+                Rank.B => r < 0.16 ? CoreTier.Rare : r < 0.74 ? CoreTier.Epic : r < 0.96 ? CoreTier.Legendary : CoreTier.Abyssal,
+                Rank.A => r < 0.14 ? CoreTier.Epic : r < 0.72 ? CoreTier.Legendary : CoreTier.Abyssal,
+                _ => r < 0.35 ? CoreTier.Legendary : CoreTier.Abyssal,
+            };
+        }
+
+        // Resolves 1 core across a party of N strangers: 1 winner gets the full Core, every other member gets 1 Core Shard (3 fuse into a full Core!).
+        public static (int winnerIndex, int shardsEachLoser) ResolvePartyDiceRoll(int partyCount, Random rng)
+        {
+            if (partyCount <= 1) return (0, 0);
+            int winner = (rng ?? new Random()).Next(partyCount);
+            return (winner, 1);
+        }
+
+        // Resolves an internal party auction: the winning bidder keeps the Core and splits the bid equally among the remaining members.
+        public static int ResolvePartyAuctionSplit(int winningBidCopper, int partyCount)
+        {
+            if (partyCount <= 1 || winningBidCopper <= 0) return 0;
+            return winningBidCopper / (partyCount - 1);
+        }
+
         // Safe Crown sell price when players/adventurers don't purify the core.
         public static int CrownSellPrice(CoreTier t) => t switch
         {
-            CoreTier.Common => 35,
-            CoreTier.Uncommon => 80,
-            CoreTier.Rare => 160,
-            CoreTier.Epic => 320,
-            CoreTier.Legendary => 600,
-            _ => 1100,
+            CoreTier.Common => 60,
+            CoreTier.Uncommon => 140,
+            CoreTier.Rare => 320,
+            CoreTier.Epic => 650,
+            CoreTier.Legendary => 1300,
+            _ => 2500,
         };
 
-        // Fee charged by a guild that owns a Purification Altar.
+        // Meaningful economic sink: fee charged by a guild that owns a Purification Altar.
         public static int GuildServiceFee(CoreTier t) => t switch
         {
-            CoreTier.Common => 25,
-            CoreTier.Uncommon => 50,
-            CoreTier.Rare => 100,
-            CoreTier.Epic => 180,
-            CoreTier.Legendary => 320,
-            _ => 550,
+            CoreTier.Common => 120,
+            CoreTier.Uncommon => 280,
+            CoreTier.Rare => 600,
+            CoreTier.Epic => 1200,
+            CoreTier.Legendary => 2400,
+            _ => 5000,
         };
 
         public static Rarity RollRarity(CoreTier tier, Random rng)

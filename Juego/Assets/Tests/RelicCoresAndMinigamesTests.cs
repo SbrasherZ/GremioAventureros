@@ -24,6 +24,25 @@ namespace AdventurersGuild.Core.Tests
             Assert.Less(CoreRules.CrownSellPrice(CoreTier.Legendary), CoreRules.CrownSellPrice(CoreTier.Abyssal));
 
             Assert.Less(CoreRules.GuildServiceFee(CoreTier.Common), CoreRules.GuildServiceFee(CoreTier.Abyssal));
+            Assert.GreaterOrEqual(CoreRules.GuildServiceFee(CoreTier.Common), 100);
+            Assert.GreaterOrEqual(CoreRules.GuildServiceFee(CoreTier.Abyssal), 5000);
+        }
+
+        [Test]
+        public void RollTierForRankProducesCrossTierRandomness()
+        {
+            var r = new Random(12345);
+            var seenD = new System.Collections.Generic.HashSet<CoreTier>();
+            for (int i = 0; i < 300; i++)
+                seenD.Add(CoreRules.RollTierForRank(Rank.D, r));
+            Assert.IsTrue(seenD.Contains(CoreTier.Common));
+            Assert.IsTrue(seenD.Contains(CoreTier.Uncommon));
+            Assert.IsTrue(seenD.Contains(CoreTier.Rare));
+
+            var (winner, shards) = CoreRules.ResolvePartyDiceRoll(4, new Random(7));
+            Assert.That(winner, Is.InRange(0, 3));
+            Assert.AreEqual(1, shards);
+            Assert.AreEqual(100, CoreRules.ResolvePartyAuctionSplit(300, 4));
         }
 
         [Test]

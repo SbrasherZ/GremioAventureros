@@ -879,8 +879,8 @@ public partial class GuildBootstrap
 
             if (ret.Haul != null && ret.Haul.HasCore)
             {
-                string coreId = CoreRules.IdForRank(mission.Rank);
-                var coreTier = CoreRules.TierForRank(mission.Rank);
+                var coreTier = CoreRules.RollTierForRank(mission.Rank, rng);
+                string coreId = CoreRules.IdForTier(coreTier);
                 if (guild.PlayerGear.AddResource(coreId, 1) == 0)
                     guild.Stock[coreId] = guild.Stock.TryGetValue(coreId, out int curCore) ? curCore + 1 : 1;
                 Log($"   {CoreRules.DisplayName(coreTier)} guardado para purificar o vender en el Altar");
