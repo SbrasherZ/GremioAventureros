@@ -37,7 +37,7 @@ public partial class GuildBootstrap
             GUI.Box(br, GUIContent.none, UiTheme.Window);
             var st = new GUIStyle(UiTheme.WindowSmall) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
             GUI.color = new Color(1f, 0.35f, 0.25f);
-            GUI.Label(br, Loc.T("¡DESBORDE DE MAZMORRA ACTIVO! Pulsa F11 para gestionar", "DUNGEON OVERFLOW ACTIVE! Press F11"), st);
+            GUI.Label(br, Loc.T("¡INVASIÓN A LAS PUERTAS! Pulsa F3 para defender", "INVASION AT THE GATE! Press F3 to defend"), st);
             GUI.color = Color.white;
         }
 
@@ -59,19 +59,9 @@ public partial class GuildBootstrap
             GUILayout.Label(Loc.T("Evento mundial: cielo tranquilo hoy.", "World Event: calm skies today."), UiTheme.WindowSmall);
 
         GUILayout.Space(8f * s);
-        GUILayout.Label(Loc.T($"Presión de desborde: {guild.OverflowPressure}/{DungeonOverflowTuning.MaxPressure}", $"Overflow pressure: {guild.OverflowPressure}/{DungeonOverflowTuning.MaxPressure}"), UiTheme.WindowSmall);
+        GUILayout.Label(Loc.T($"Corrupción de las mazmorras: {guild.OverflowPressure}/{DungeonOverflowTuning.MaxPressure}", $"Dungeon corruption: {guild.OverflowPressure}/{DungeonOverflowTuning.MaxPressure}"), UiTheme.WindowSmall);
         if (guild.OverflowActive)
-        {
-            if (GUILayout.Button(Loc.T($"Interceptar desborde (+{DungeonOverflowTuning.InterceptReputation} rep, +{Currency.Format(DungeonOverflowTuning.InterceptCopperReward)})", $"Intercept overflow (+{DungeonOverflowTuning.InterceptReputation} rep)"), UiTheme.Button))
-            {
-                if (DungeonOverflowRules.Intercept(guild))
-                {
-                    worldEventNotice = Loc.T("¡Desborde contenido! La Corona recompensa al gremio.", "Overflow contained! Crown rewards the guild.");
-                    worldEventNoticeUntil = Time.unscaledTime + 4f;
-                    Save();
-                }
-            }
-        }
+            GUILayout.Label(Loc.T("Una horda espera a las puertas: defiéndelas desde Invasión (F3).", "A horde waits at the gate: defend it from Invasion (F3)."), UiTheme.WindowSmall);
 
         GUILayout.Space(10f * s);
         bool feastOn = GuildFestivals.FeastActive(guild);

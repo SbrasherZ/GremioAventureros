@@ -138,6 +138,12 @@ public partial class GuildBootstrap
             if (dawn.Rent > 0) line += $" · alquiler de las tiendas: {Currency.Format(dawn.Rent)}";
             if (dawn.BossSalary > 0) line += $" · la Corona te pagó tu sueldo: {Currency.Format(dawn.BossSalary)}";
             Log(line);
+            if (dawn.InvasionBreached)
+                Log(Loc.T($"Nadie salió a las puertas: la horda saqueó el pueblo ({DungeonOverflowTuning.BreachReputationPenalty} de reputación, hasta {Currency.Format(DungeonOverflowTuning.BreachRepairCost)} en reparaciones)",
+                          $"Nobody met the horde: it sacked the town ({DungeonOverflowTuning.BreachReputationPenalty} reputation, up to {Currency.Format(DungeonOverflowTuning.BreachRepairCost)} in repairs)"));
+            if (dawn.InvasionStarted)
+                Log(Loc.T("¡La corrupción de las mazmorras descuidadas trae una horda a las puertas! Hay que enfrentarla antes del próximo amanecer",
+                          "Corruption from neglected dungeons brings a horde to the gate! It must be met before the next dawn"));
             if (dawn.OrderFilled != null)
                 Log($"Pedido de la Corona cumplido (+{Guild.CrownOrderReputation} de reputación)");
             if (dawn.OrderExpired != null)

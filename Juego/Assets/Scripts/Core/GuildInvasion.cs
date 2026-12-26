@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace AdventurersGuild.Core
 {
@@ -17,16 +18,19 @@ namespace AdventurersGuild.Core
 
     public static class GuildInvasionRules
     {
+        public const int GateDefenders = 8; // only so many fit at the gate, so a crowd of beginners is no wall
+        public const int DefensePerWallLevel = 20;
+        public const int ThreatBase = 120, ThreatPerDay = 8, ThreatPerGuildRank = 60, ThreatPerEscalation = 6;
+
         public static int ComputeDefensePower(Guild guild, int trophyCount, int dummyCount)
         {
             if (guild == null) return 0;
-            int roster = 0;
-            for (int i = 0; i < guild.Adventurers.Count; i++)
-            {
-                var a = guild.Adventurers[i];
-                if (a == null) continue;
-                roster += 10 + a.Level * 6 + (a.MainHand?.Damage ?? 6);
-            }
+            var powers = new List<int>();
+            foreach (var a in guild.Adventurers)
+                if (a != null) powers.Add(10 + a.Level * 6 + (a.MainHand?.Damage ?? 6));
+            powers.Sort();
+            int roster = guild.WallLevel * DefensePerWallLevel;
+            for (int i = Math.Max(0, powers.Count - GateDefenders); i < powers.Count; i++) roster += powers[i];
             int bonus = Math.Min(3, Math.Max(0, trophyCount)) * 18 + Math.Min(3, Math.Max(0, dummyCount)) * 12;
             int total = roster + bonus;
             if (guild.HasLicense(GuildLicense.ArmoredVault))
@@ -37,27 +41,27 @@ namespace AdventurersGuild.Core
         public static int ComputeThreatPower(Guild guild)
         {
             int day = Math.Max(1, guild?.Day ?? 1);
-            return 55 + day * 4;
+            return ThreatBase + day * ThreatPerDay + (int)(guild?.Rank ?? Rank.F) * ThreatPerGuildRank + (guild?.SecretInvasionPool ?? 0) * ThreatPerEscalation;
         }
 
+        // The roster meets the horde without the player. Null when none is at the gate: each invasion is resolved once.
         public static GuildInvasionResult ResolveDefense(Guild guild, int trophyCount, int dummyCount, Random rng)
         {
+            if (guild == null || !guild.OverflowActive) return null;
             var r = rng ?? new Random();
             int def = ComputeDefensePower(guild, trophyCount, dummyCount) + r.Next(0, 26);
             int threat = ComputeThreatPower(guild) + r.Next(0, 20);
+            DungeonOverflowRules.EndInvasion(guild);
             bool won = def >= threat;
-            double mult = guild != null && guild.HasLicense(GuildLicense.ImperialGuild) ? 1.20 : 1.0;
+            double mult = guild.HasLicense(GuildLicense.ImperialGuild) ? 1.20 : 1.0;
 
             if (won)
             {
                 int rep = (int)Math.Round(50 * mult);
                 int copper = (int)Math.Round((180 + r.Next(0, 260)) * mult);
                 var shardTier = r.NextDouble() < 0.35 ? CoreTier.Epic : CoreTier.Rare;
-                if (guild != null)
-                {
-                    guild.Reputation += rep;
-                    guild.Copper += copper;
-                }
+                guild.Earn(rep);
+                guild.Copper += copper;
                 return new GuildInvasionResult
                 {
                     Victory = true,
@@ -73,12 +77,9 @@ namespace AdventurersGuild.Core
             }
 
             int repLoss = -15;
-            int repair = guild != null ? Math.Min(guild.Copper, 60) : 0;
-            if (guild != null)
-            {
-                guild.Reputation = Math.Max(0, guild.Reputation + repLoss);
-                guild.Copper -= repair;
-            }
+            int repair = Math.Min(guild.Copper, 60);
+            guild.Earn(repLoss);
+            guild.Copper -= repair;
             return new GuildInvasionResult
             {
                 Victory = false,

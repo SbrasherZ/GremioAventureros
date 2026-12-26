@@ -1049,3 +1049,10 @@ Toda armadura que tenga versión femenina debe tener también la masculina (y al
 - El resultado del asedio en persona (victoria, derrota o retirada) vuelve al gremio y se cobra una sola vez.
 - Lo que se mata en salidas del gremio y en asedios queda en el bestiario; la arena de práctica no cuenta.
 - Retirarse del asedio con [K] es una derrota, y la pantalla lo avisa.
+
+## 2026-12-26: Etapas A3 y C2: la invasión llega sola
+- Cada mazmorra sin despejar de un día anterior suma corrupción al amanecer: +4 (rango E) u +8 (D o más), hasta 14 por día. Las F no suman. Despejar resta 5 o 9; un amanecer sin pendientes resta 5.
+- Con 100 de corrupción, y nunca antes del día 10, llega una horda. Espera en la puerta hasta que se la enfrente o hasta el amanecer siguiente, cuando entra: −15 de reputación y hasta −300 de cobre.
+- La defensa se resuelve una sola vez por horda. No hay botón para invocarla y F11 ya no la dispara.
+- Defienden los 8 mejores aventureros más 20 por nivel de muralla. Amenaza: 120 + 8 por día + 60 por rango del gremio + 6 por escalada.
+- Durante el asedio no funcionan las teclas de la arena de práctica.

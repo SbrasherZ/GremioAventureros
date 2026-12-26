@@ -81,6 +81,43 @@ namespace AdventurersGuild.Core.Tests
             Assert.Less(owner.Happiness, 60);
         }
 
+        // The arena fights on a copy of the guild: what it announces has to reach the guild that boots from the save.
+        [TestCase(false)]
+        [TestCase(true)]
+        public void SiegeReportReachesTheHallOnce(bool defeated)
+        {
+            var away = new Guild { WallLevel = 2, Copper = 1000, Reputation = 30, SecretInvasionPool = 9, OverflowActive = true, OverflowPressure = 100 };
+            away.Adventurers.Add(new Adventurer("Kira") { Copper = 200, Happiness = 60 });
+            string save = SaveFormat.Write(SaveFormat.Capture(away));
+            var siege = SiegeSession.Create(away, 42);
+            if (defeated) { siege.AdvanceToTownPhase(); siege.RecordPropertyHit(100, "Kira"); siege.Defeated = true; }
+            siege.Conclude();
+            Assert.AreEqual((1000, 30), (away.Copper, away.Reputation), "the arena's copy is dropped: nothing is paid there");
+
+            var hall = SaveFormat.Restore(SaveFormat.Read(save));
+            siege.Apply(hall);
+            siege.Apply(hall);
+            Assert.AreEqual(1000 + siege.RewardCopper - siege.GuildRepairCost, hall.Copper);
+            Assert.AreEqual(defeated ? 30 - SiegeSession.DefeatReputationLoss : 30 + siege.RewardReputation, hall.Reputation);
+            Assert.AreEqual(defeated ? Rank.F : Rank.E, hall.Rank);
+            Assert.IsFalse(hall.OverflowActive);
+            Assert.AreEqual((0, 0), (hall.OverflowPressure, hall.SecretInvasionPool));
+            if (defeated) Assert.Less(hall.Adventurers[0].Copper, 200);
+        }
+
+        [Test]
+        public void KillsOfAnOutingStayInTheBestiary()
+        {
+            var away = new Guild();
+            away.Bestiary.RecordKill(Species.Goblin, false, false, 1);
+            var hall = SaveFormat.Restore(SaveFormat.Read(SaveFormat.Write(SaveFormat.Capture(away))));
+            for (int i = 0; i < 4; i++) away.Bestiary.RecordKill(Species.Goblin, false, false, 2);
+            away.Bestiary.RecordKill(Species.Slime, true, false, 2);
+            hall.AdoptBossFrom(away);
+            Assert.AreEqual(5, hall.Bestiary.Get(Species.Goblin).Kills);
+            Assert.AreEqual(1, hall.Bestiary.Get(Species.Slime).EliteKills);
+        }
+
         [Test]
         public void NeglectedDungeonsEscalateSecretInvasionPool()
         {

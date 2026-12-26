@@ -1,0 +1,53 @@
+using System.Collections;
+using AdventurersGuild.Core;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.TestTools;
+
+// The whole trip: hall -> gate -> hall. The arena plays on the departing guild while the hall boots again from its save, so
+// what the siege decided and the kills made there must come back with the Boss.
+public class SiegeReturnTests : GuildSceneFixture
+{
+    IEnumerator WaitFor(System.Func<bool> done, string what)
+    {
+        float end = Time.realtimeSinceStartup + 60f;
+        while (!done())
+        {
+            Assert.Less(Time.realtimeSinceStartup, end, $"timed out waiting for {what}");
+            yield return null;
+        }
+        yield return null;
+    }
+
+    [UnityTest, Timeout(240000)]
+    public IEnumerator SiegeOutcomeAndKillsComeBackToTheHall()
+    {
+        var before = Game.Guild;
+        Game.DefendGateInPerson();
+        yield return null;
+        Assert.IsNull(Object.FindAnyObjectByType<ArenaBootstrap>(), "no horde at the gate: nothing to defend");
+
+        before.OverflowActive = true;
+        before.OverflowPressure = 100;
+        before.Reputation = 30;
+        before.Copper = 5000;
+        Game.DefendGateInPerson();
+        ArenaBootstrap arena = null;
+        yield return WaitFor(() => (arena = Object.FindAnyObjectByType<ArenaBootstrap>()) && arena.InSiege && arena.Enemies.Count > 0, "the siege");
+        var foe = arena.Enemies.Find(e => e && e.Alive && !e.Ally);
+        var species = foe.Spec.Species;
+        foe.Hurt(1e6f, "prueba");
+        yield return WaitFor(() => ArenaBootstrap.BossGuild.Bestiary.TotalKills > 0, "the kill");
+
+        ArenaBootstrap.ToGuild(); // walking out of an unfinished siege loses it
+        GuildBootstrap hall = null;
+        yield return WaitFor(() => (hall = Object.FindAnyObjectByType<GuildBootstrap>()) && hall.Guild != null && hall.Guild != before && ArenaBootstrap.ReturningSiege == null, "the hall");
+        yield return null;
+        Assert.IsFalse(hall.Guild.OverflowActive);
+        Assert.AreEqual(30 - SiegeSession.DefeatReputationLoss, hall.Guild.Reputation);
+        Assert.AreEqual(1, hall.Guild.Bestiary.Get(species)?.Kills);
+        var saved = SaveFormat.Restore(SaveFormat.Read(Saves.Json));
+        Assert.IsFalse(saved.OverflowActive, "the outcome must be saved, not only shown");
+        Assert.AreEqual(1, saved.Bestiary.Get(species)?.Kills);
+    }
+}

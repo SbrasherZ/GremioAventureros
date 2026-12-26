@@ -37,6 +37,25 @@ public partial class GuildBootstrap
         return n;
     }
 
+    public void DefendGateInPerson()
+    {
+        if (!guild.OverflowActive) return;
+        showLicensesPanel = false;
+        ArenaBootstrap.BossGuild = guild;
+        ArenaBootstrap.BossGear = guild.PlayerGear;
+        ArenaBootstrap.BossLook = guild.PlayerLook;
+        ArenaBootstrap.BossStats = guild.PlayerStats;
+        ArenaBootstrap.BossClass = guild.PlayerClass;
+        ArenaBootstrap.BossSkillPicks = guild.ClassPending ? null : guild.PlayerSkillPicks.ToArray();
+        ArenaBootstrap.BossPassives = guild.PlayerPassives.Ranks();
+        ArenaBootstrap.BossKingdom = guild.Kingdom;
+        ArenaBootstrap.PendingSiege = SiegeSession.Create(guild, rng.Next());
+        Save();
+        SceneSwitch.Load(ArenaBootstrap.SceneName, ArenaBootstrap.Boot,
+            Loc.T("Defensa del Portón", "Gate Defense"),
+            Loc.T("Cambiando a Modo Combate…", "Switching to Combat Mode…"));
+    }
+
     void DrawLicensesPanel()
     {
         if (!showLicensesPanel || guild == null) return;
@@ -92,34 +111,28 @@ public partial class GuildBootstrap
             var wSpec = WallRules.SpecOf(guild.WallLevel);
             float gHp = WallRules.GateMaxHpFor(guild);
             string wName = Loc.IsEnglish ? wSpec.NameEn : wSpec.NameEs;
-            GUI.Label(new Rect(x, y, iw, 58f * s),
-                Loc.T($"Muralla Nv {guild.WallLevel}/5: {wName} (Portón {gHp:0} HP)\n(Mejórala en el Escritorio del Jefe → Pueblo)\nDefensa: {defPwr} · Amenaza estimada (Día {guild.Day}): {threat}",
-                      $"Wall Lv {guild.WallLevel}/5: {wName} (Gate {gHp:0} HP)\n(Upgrade at the Boss Desk → Town)\nDefense: {defPwr} · Estimated threat (Day {guild.Day}): {threat}"),
+            GUI.Label(new Rect(x, y, iw, 78f * s),
+                Loc.T($"Corrupción de las mazmorras: {guild.OverflowPressure}/{DungeonOverflowTuning.MaxPressure}\nMuralla Nv {guild.WallLevel}/5: {wName} (Portón {gHp:0} HP)\n(Mejórala en el Escritorio del Jefe → Pueblo)\nDefensa: {defPwr} · Amenaza estimada (Día {guild.Day}): {threat}",
+                      $"Dungeon corruption: {guild.OverflowPressure}/{DungeonOverflowTuning.MaxPressure}\nWall Lv {guild.WallLevel}/5: {wName} (Gate {gHp:0} HP)\n(Upgrade at the Boss Desk → Town)\nDefense: {defPwr} · Estimated threat (Day {guild.Day}): {threat}"),
                 UiTheme.WindowText);
-            y += 72f * s;
+            y += 92f * s;
 
+            GUI.Label(new Rect(x, y, iw, 40f * s), guild.OverflowActive
+                ? Loc.T("¡Una horda está a las puertas! Si nadie la enfrenta, al amanecer saqueará el pueblo.", "A horde is at the gate! If nobody meets it, it sacks the town at dawn.")
+                : Loc.T("Todo tranquilo. Las mazmorras sin despejar corrompen la zona; si se descuidan, invaden.", "All quiet. Uncleared dungeons corrupt the land; neglected, they invade."), UiTheme.WindowSmall);
+            y += 44f * s;
+            GUI.enabled = guild.OverflowActive;
             if (GUI.Button(new Rect(x, y, iw, 38f * s), Loc.T("¡Defender el Portón en Persona! (Modo Combate)", "Defend the Gate Live! (Combat Mode)"), UiTheme.Button))
             {
-                showLicensesPanel = false;
-                ArenaBootstrap.BossGuild = guild;
-                ArenaBootstrap.BossGear = guild.PlayerGear;
-                ArenaBootstrap.BossLook = guild.PlayerLook;
-                ArenaBootstrap.BossStats = guild.PlayerStats;
-                ArenaBootstrap.BossClass = guild.PlayerClass;
-                ArenaBootstrap.BossSkillPicks = guild.ClassPending ? null : guild.PlayerSkillPicks.ToArray();
-                ArenaBootstrap.BossPassives = guild.PlayerPassives.Ranks();
-                ArenaBootstrap.BossKingdom = guild.Kingdom;
-                ArenaBootstrap.PendingSiege = SiegeSession.Create(guild, rng.Next());
-                Save();
-                SceneSwitch.Load(ArenaBootstrap.SceneName, ArenaBootstrap.Boot,
-                    Loc.T("Defensa del Portón", "Gate Defense"),
-                    Loc.T("Cambiando a Modo Combate…", "Switching to Combat Mode…"));
+                GUI.enabled = true;
+                DefendGateInPerson();
                 return;
             }
             y += 46f * s;
 
             if (GUI.Button(new Rect(x, y, iw, 30f * s), Loc.T("Resolución rápida (delegar a aventureros)", "Quick resolve (delegate to roster)"), UiTheme.Button))
             {
+                var rankBefore = guild.Rank;
                 var res = GuildInvasionRules.ResolveDefense(guild, trophies, dummies, rng);
                 if (res.Victory && res.ShardCount > 0)
                 {
@@ -133,8 +146,10 @@ public partial class GuildBootstrap
                     GuildSfx.PlayWaxStamp();
                 }
                 licensesFeedback = Loc.IsEnglish ? res.SummaryEn : res.SummaryEs;
+                if (guild.Rank > rankBefore) Promote();
                 Save();
             }
+            GUI.enabled = true;
         }
         else
         {

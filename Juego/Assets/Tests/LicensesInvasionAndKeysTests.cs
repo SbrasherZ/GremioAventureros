@@ -39,6 +39,7 @@ namespace AdventurersGuild.Core.Tests
             int licensedDef = GuildInvasionRules.ComputeDefensePower(g, 3, 3);
             Assert.Greater(licensedDef, boostedDef);
 
+            g.OverflowActive = true;
             var res = GuildInvasionRules.ResolveDefense(g, 3, 3, new Random(7));
             Assert.IsTrue(res.Victory);
             Assert.AreEqual(2, res.ShardCount);

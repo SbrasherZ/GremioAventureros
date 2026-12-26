@@ -394,11 +394,13 @@ public sealed partial class ArenaBootstrap
         Fx?.OverflowHorn();
     }
 
+    static string RetreatHint => Loc.T("[K] Retirarse (cuenta como derrota)", "[K] Retreat (counts as a defeat)");
+
     void DrawSiegeHud()
     {
         if (activeSiege == null) return;
         float s = UiTheme.Scale;
-        float w = 390f * s, h = activeSiege.Phase == SiegePhase.Finished ? 210f * s : 96f * s;
+        float w = 390f * s, h = activeSiege.Phase == SiegePhase.Finished ? 210f * s : 118f * s;
         var box = new Rect((Screen.width - w) * 0.5f, 12f * s, w, h);
         GUI.Box(box, GUIContent.none, UiTheme.Window);
         float pad = 12f * s, x = box.x + pad, y = box.y + pad, iw = w - pad * 2f;
@@ -417,6 +419,8 @@ public sealed partial class ArenaBootstrap
             GUI.Label(new Rect(x, y, iw, 20f * s),
                 Loc.T($"Infiltrados en pueblo: {activeSiege.BreachedEnemies.Count} · Bajas: {activeSiege.KilledAtGate}",
                       $"Breached into town: {activeSiege.BreachedEnemies.Count} · Killed: {activeSiege.KilledAtGate}"), UiTheme.WindowSmall);
+            y += 22f * s;
+            GUI.Label(new Rect(x, y, iw, 20f * s), RetreatHint, UiTheme.WindowSmall);
         }
         else if (activeSiege.Phase == SiegePhase.TownDefense)
         {
@@ -426,6 +430,8 @@ public sealed partial class ArenaBootstrap
             GUI.Label(new Rect(x, y, iw, 20f * s),
                 Loc.T($"Daño a propiedad: {activeSiege.PropertyDamageCopper}c · Casas afectadas: {activeSiege.DamagedHomeOwners.Count}",
                       $"Property damage: {activeSiege.PropertyDamageCopper}c · Homes hit: {activeSiege.DamagedHomeOwners.Count}"), UiTheme.WindowSmall);
+            y += 22f * s;
+            GUI.Label(new Rect(x, y, iw, 20f * s), RetreatHint, UiTheme.WindowSmall);
         }
         else
         {

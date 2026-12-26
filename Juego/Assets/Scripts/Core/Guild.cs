@@ -765,6 +765,7 @@ namespace AdventurersGuild.Core
             Relate(party, m, o);
             o.Reputation = ReputationFor(m, o.Result);
             Earn(o.Reputation);
+            if (o.Result == MissionResult.Success) DungeonOverflowRules.DungeonCleared(this, m);
             SettleRivalStake(m, o.Result);
             foreach (var a in party)
             {

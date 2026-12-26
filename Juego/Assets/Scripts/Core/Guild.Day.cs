@@ -23,6 +23,7 @@ namespace AdventurersGuild.Core
         public readonly List<GuildSiteState> SitesBuilt = new List<GuildSiteState>(); // guild esplanade sites whose build finished
         public int MerchantUnits, MerchantPaid; // what the travelling merchant bought from the adventurers' own packs
         public int Crafted;  // units crafted by NPC shops at dawn
+        public bool InvasionStarted, InvasionBreached; // a horde came to the gate; yesterday's went unanswered
         public int Recycled; // weapons melted by smiths at dawn
         public int Rent;     // shop rent collected at dawn
         public int BossSalary; // what the Crown paid the Boss
@@ -167,7 +168,9 @@ namespace AdventurersGuild.Core
             PostContracts(dawn, rng, name, gatherName, posted);
             RollDailyLetters(new Random(SaveFormat.StableHash($"{Seed}/letters/{Day}"))); // own stream: never shifts the shared daily rolls
             UpdateCrownOrder(dawn, new Random(SaveFormat.StableHash($"{Seed}/order/{Day}"))); // own stream, like the weather: never shifts the shared rolls
+            dawn.InvasionBreached = OverflowActive; // nobody met the horde
             DungeonOverflowRules.AdvanceDawn(this);
+            dawn.InvasionStarted = OverflowActive;
             SiegeEscalationRules.TickDaily(this, new Random(SaveFormat.StableHash($"{Seed}/siege/{Day}")));
             WorldEventRules.AdvanceDawn(this, new Random(SaveFormat.StableHash($"{Seed}/worldevent/{Day}")));
             WeatherToday = WeatherRules.Roll(Season, WeatherRng());

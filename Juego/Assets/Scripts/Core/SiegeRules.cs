@@ -131,6 +131,7 @@ namespace AdventurersGuild.Core
         public const int DefaultTotalWaves = 3;
         public const int PerfectBonusCopper = 150;
         public const int PerfectBonusRep = 20;
+        public const int DefeatReputationLoss = 20;
 
         public int Seed { get; }
         public int WallLevel { get; }
@@ -240,20 +241,20 @@ namespace AdventurersGuild.Core
         {
             if (guild == null || applied || Phase != SiegePhase.Finished) return;
             applied = true;
-            guild.SecretInvasionPool = 0;
+            DungeonOverflowRules.EndInvasion(guild);
             if (GuildRepairCost > 0)
                 guild.Copper = Math.Max(0, guild.Copper - GuildRepairCost);
             if (!Defeated)
             {
                 guild.Copper += RewardCopper;
-                guild.Reputation += RewardReputation;
+                guild.Earn(RewardReputation);
                 string sid = CoreRules.ShardIdForTier(RewardShardTier);
                 if (guild.PlayerGear == null || guild.PlayerGear.AddResource(sid, RewardShardCount) < RewardShardCount)
                     guild.Stock[sid] = (guild.Stock.TryGetValue(sid, out int c) ? c : 0) + RewardShardCount;
             }
             else
             {
-                guild.Reputation = Math.Max(0, guild.Reputation - 20);
+                guild.Earn(-DefeatReputationLoss);
             }
 
             // Apply small repair & morale hit to owners of damaged houses/shops.

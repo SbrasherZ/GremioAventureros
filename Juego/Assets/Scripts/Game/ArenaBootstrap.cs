@@ -110,7 +110,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
     public bool OutingEnded => outingState is OutingState.Won or OutingState.Lost or OutingState.Abandoned;
     public bool CoreRecoveredReadyToExit { get; private set; }
     // Test equipment and levels (Alt + number, panel C) belong here only, never in a real outing.
-    public bool PracticeArena => !IsGuildOuting;
+    public bool PracticeArena => !IsGuildOuting && !InSiege;
     bool IsGuildOuting => ActiveOuting != null && !ActiveOuting.IsTest && !InStandaloneCrypt;
     public IReadOnlyList<Adventurer> OutingFallen => outingFallen;
     public Awareness HighestPlayerPerception
@@ -318,7 +318,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         if (k == null) return;
         if (InventoryKeys(k)) return;
         if (OutingPauseKeys(k)) return;
-        bool inOuting = ActiveOuting != null;
+        bool inOuting = ActiveOuting != null || InSiege; // the practice keys would swap the siege's horde for a wave of slimes
         if (!inOuting)
         {
             for (int i = 0; i < WaveKeys.Length; i++)
@@ -373,7 +373,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
             FinishOutingAndReturn();
             return;
         }
-        if (!inOuting && k.kKey.wasPressedThisFrame) ToGuild(); // in an outing, leaving goes through the Esc pause
+        if (ActiveOuting == null && k.kKey.wasPressedThisFrame) ToGuild(); // in an outing, leaving goes through the Esc pause
     }
 
     // Back to the guild: the guild boots again from its save, as when the game opens.

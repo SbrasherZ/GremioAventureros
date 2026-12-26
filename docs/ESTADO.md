@@ -7,6 +7,7 @@ Leer `AUDITORIA_OPUS/EXECUTIVE_SUMMARY.md` y `AUDITORIA_OPUS/IMPROVEMENT_ROADMAP
 - **A1 subastas y `!pujar`**: hecho. Pagan con cobre real y reciben el arma (`Core/GuildAuction.cs`, `Guild.SellAuctioned`).
 - **Puños del Luchador** (aparecido en las pruebas): corregido.
 - **A2 asedio y bestiario**: hecho (`SiegeSession.Apply`, `Guild.AdoptBossFrom`).
+- **A3 y C2 invasión**: hecho (`Core/DungeonOverflow.cs`).
 - **Sigue**: el resto de las etapas A, B, C1 y C6 de la hoja de ruta.
 
 ## Rama `overhaul/v0.2.5` — `v0.1.8` → `v0.3.0` (2026-12-26)
