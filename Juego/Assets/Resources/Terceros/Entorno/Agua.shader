@@ -56,6 +56,9 @@ Shader "Gremio/Agua"
             SAMPLER(sampler_BumpMap);
             TEXTURE2D(_FoamTex);
             SAMPLER(sampler_FoamTex);
+            TEXTURE2D(_GremioPlanarReflTex);
+            SAMPLER(sampler_GremioPlanarReflTex);
+            half _GremioPlanarReflStrength;
 
             CBUFFER_START(UnityPerMaterial)
                 half4 _BaseColor;
@@ -129,6 +132,14 @@ Shader "Gremio/Agua"
                 return a * w0 + b * (1.0h - w0);
             }
 
+            half WaterCaustics(float2 xz, float2 flow, float t)
+            {
+                float2 p = xz * 1.15 - flow * t * 0.55;
+                half w1 = sin(p.x * 3.1 + sin(p.y * 2.4 + t * 1.6)) * 0.5h + 0.5h;
+                half w2 = sin(p.y * 3.7 + cos(p.x * 2.6 - t * 1.3)) * 0.5h + 0.5h;
+                return pow(saturate(w1 * w2), 2.5h);
+            }
+
             half4 ForwardFrag(Varyings input) : SV_Target
             {
                 UNITY_SETUP_INSTANCE_ID(input);
@@ -165,13 +176,22 @@ Shader "Gremio/Agua"
                 half foam = smoothstep(1.0h - mask, 1.0h - mask + 0.18h, foamPic) * mask;
                 foam *= saturate(0.35h + speed * 1.5h);                       // still water gathers little foam
 
+                half caustics = WaterCaustics(xz, flow, _Time.y) * (1.0h - deep) * (1.0h - foam);
                 SurfaceData surface = (SurfaceData)0;
-                surface.albedo = lerp(lerp(body.rgb, _HorizonColor.rgb, fresnel * 0.8h), _FoamColor.rgb, foam);
+                surface.albedo = lerp(lerp(body.rgb, _HorizonColor.rgb, fresnel * 0.85h), _FoamColor.rgb, foam);
                 surface.smoothness = lerp(_Smoothness, 0.35h, foam);
+                surface.emission = half3(0.45h, 0.72h, 0.70h) * (caustics * 0.28h);
                 surface.occlusion = 1.0h;
                 surface.alpha = saturate(max(lerp(body.a, 1.0h, fresnel), foam * _FoamColor.a));
 
                 half4 color = UniversalFragmentPBR(inputData, surface);
+                if (_GremioPlanarReflStrength > 0.001h)
+                {
+                    float2 reflUV = saturate(inputData.normalizedScreenSpaceUV + normalWS.xz * 0.035);
+                    half3 reflCol = SAMPLE_TEXTURE2D(_GremioPlanarReflTex, sampler_GremioPlanarReflTex, reflUV).rgb;
+                    half reflWeight = saturate(fresnel * _GremioPlanarReflStrength * (1.0h - foam));
+                    color.rgb = lerp(color.rgb, reflCol, reflWeight);
+                }
                 color.rgb = MixFog(color.rgb, inputData.fogCoord);
                 return half4(color.rgb, surface.alpha);
             }

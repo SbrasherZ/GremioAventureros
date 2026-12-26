@@ -232,6 +232,8 @@ public static class GameSettings
     public const string VegetationKey = "gremio.graficos.vegetacion";
     public const string FpsLimitKey = "gremio.pantalla.fps_max";
     public const string MotionBlurKey = "gremio.graficos.desenfoque_movimiento";
+    public const string PlanarReflectionsKey = "gremio.graficos.reflejo_planar";
+    public const string VolumetricLightShaftsKey = "gremio.graficos.haces_volumetricos";
     public const string DepthOfFieldKey = "gremio.graficos.profundidad_campo";
     public const string FilmGrainKey = "gremio.graficos.grano";
     public const string ChromaticAberrationKey = "gremio.graficos.aberracion";
@@ -965,6 +967,31 @@ public static class GameSettings
     {
         get => PlayerPrefs.GetInt(MotionBlurKey, DefaultMotionBlur ? 1 : 0) != 0;
         set => SetCameraEffect(MotionBlurKey, MotionBlur, value);
+    }
+
+    public static bool PlanarReflections
+    {
+        get => PlayerPrefs.GetInt(PlanarReflectionsKey, GraphicsLevel == GraphicsLevel.High ? 1 : 0) != 0;
+        set
+        {
+            if (PlayerPrefs.HasKey(PlanarReflectionsKey) && PlanarReflections == value) return;
+            EnsureDetailKeysSeeded();
+            PlayerPrefs.SetInt(PlanarReflectionsKey, value ? 1 : 0);
+            PlanarWaterReflection.SyncGlobalState(value);
+            CommitIndividualChange();
+        }
+    }
+
+    public static bool VolumetricLightShafts
+    {
+        get => PlayerPrefs.GetInt(VolumetricLightShaftsKey, GraphicsLevel != GraphicsLevel.Low ? 1 : 0) != 0;
+        set
+        {
+            if (PlayerPrefs.HasKey(VolumetricLightShaftsKey) && VolumetricLightShafts == value) return;
+            EnsureDetailKeysSeeded();
+            PlayerPrefs.SetInt(VolumetricLightShaftsKey, value ? 1 : 0);
+            CommitIndividualChange();
+        }
     }
 
     public static bool DepthOfField

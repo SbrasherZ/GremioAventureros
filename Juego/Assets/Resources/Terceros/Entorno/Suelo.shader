@@ -109,6 +109,23 @@ Shader "Gremio/Suelo"
                 return output;
             }
 
+            half2 GroundHash(half2 p)
+            {
+                return frac(sin(float2(dot(p, float2(127.1, 311.7)), dot(p, float2(269.5, 183.3)))) * 43758.5453);
+            }
+
+            half GroundNoise(float2 p)
+            {
+                float2 i = floor(p);
+                float2 f = frac(p);
+                float2 u = f * f * (3.0 - 2.0 * f);
+                half a = GroundHash(i).x;
+                half b = GroundHash(i + float2(1.0, 0.0)).x;
+                half c = GroundHash(i + float2(0.0, 1.0)).x;
+                half d = GroundHash(i + float2(1.0, 1.0)).x;
+                return lerp(lerp(a, b, (half)u.x), lerp(c, d, (half)u.x), (half)u.y);
+            }
+
             half4 ForwardFrag(Varyings input) : SV_Target
             {
                 UNITY_SETUP_INSTANCE_ID(input);
@@ -148,9 +165,10 @@ Shader "Gremio/Suelo"
                 inputData.bakedGI = SampleSH((half3)normalWS);
                 inputData.shadowMask = half4(1.0h, 1.0h, 1.0h, 1.0h);
 
+                half nMacro = GroundNoise(xz * 0.14) * 0.65h + GroundNoise(xz * 0.42) * 0.35h;
                 SurfaceData surface = (SurfaceData)0;
-                surface.albedo = saturate(base * macro * _MacroGain);
-                surface.smoothness = dot(w, _Smooth);
+                surface.albedo = saturate(base * macro * _MacroGain * lerp(0.93h, 1.07h, nMacro));
+                surface.smoothness = saturate(dot(w, _Smooth) + (nMacro - 0.5h) * 0.08h);
                 surface.occlusion = 1.0h;
                 surface.alpha = 1.0h;
 

@@ -69,8 +69,8 @@ public static class BlenderPropLoader
         Material m = matName switch
         {
             // Woods
-            "ChestWood2K" or "WoodA" or "GuildWood" or "WoodOak" => MakePbr(matName, "Terceros/Edificios/oak_veneer_01/oak_veneer_01_base", "Terceros/Edificios/oak_veneer_01/oak_veneer_01_nor", new Color(0.92f, 0.78f, 0.62f), 0f, 0.34f),
-            "DarkWoodA" or "GuildDarkWood" or "WoodDark" => MakePbr(matName, "Terceros/Edificios/oak_veneer_01/oak_veneer_01_base", "Terceros/Edificios/oak_veneer_01/oak_veneer_01_nor", new Color(0.54f, 0.36f, 0.24f), 0f, 0.30f),
+            "ChestWood2K" or "WoodA" or "GuildWood" or "WoodOak" or "WallWood" or "WoodBlock" or "PodiumOak" or "Firewood" => MakePbr(matName, "Terceros/Edificios/oak_veneer_01/oak_veneer_01_base", "Terceros/Edificios/oak_veneer_01/oak_veneer_01_nor", new Color(0.92f, 0.78f, 0.62f), 0f, 0.28f),
+            "DarkWoodA" or "GuildDarkWood" or "WoodDark" or "WallDarkWood" => MakePbr(matName, "Terceros/Edificios/oak_veneer_01/oak_veneer_01_base", "Terceros/Edificios/oak_veneer_01/oak_veneer_01_nor", new Color(0.54f, 0.36f, 0.24f), 0f, 0.26f),
             "ChestNobleWood2K" or "WoodB" or "GuildNobleWood" => MakePbr(matName, "Terceros/Edificios/oak_veneer_01/oak_veneer_01_base", "Terceros/Edificios/oak_veneer_01/oak_veneer_01_nor", new Color(0.66f, 0.34f, 0.20f), 0f, 0.48f),
             "DarkWoodB" or "GuildNobleDark" => MakePbr(matName, "Terceros/Edificios/oak_veneer_01/oak_veneer_01_base", "Terceros/Edificios/oak_veneer_01/oak_veneer_01_nor", new Color(0.36f, 0.18f, 0.10f), 0f, 0.45f),
             "CampBark2K" => MakePbr(matName, "Terceros/Edificios/pine_bark/pine_bark_base", "Terceros/Edificios/pine_bark/pine_bark_nor", new Color(0.80f, 0.70f, 0.60f), 0f, 0.15f),
@@ -78,15 +78,16 @@ public static class BlenderPropLoader
             // Stones & Rocks
             "CampRock2K" => MakePbr(matName, "Terceros/Cueva/modelos/boulder_01/textures/boulder_01_diff_2k", "Terceros/Cueva/modelos/boulder_01/textures/boulder_01_nor_gl_2k", new Color(0.84f, 0.82f, 0.78f), 0f, 0.15f),
             "CampAsh2K" => MakePbr(matName, "Terceros/Cueva/texturas/dark_rock/dark_rock_diff_2k", "Terceros/Cueva/texturas/dark_rock/dark_rock_nor_gl_2k", new Color(0.32f, 0.30f, 0.30f), 0f, 0.08f),
-            "AltarStone2K" or "Stone" or "CounterStone" => MakePbr(matName, "Terceros/Edificios/stone_brick_wall_001/stone_brick_wall_001_base", "Terceros/Edificios/stone_brick_wall_001/stone_brick_wall_001_nor", new Color(0.76f, 0.74f, 0.70f), 0f, 0.22f),
+            "AltarStone2K" or "Stone" or "CounterStone" or "WallStone" or "WallAshlar" or "HearthStone" => MakePbr(matName, "Terceros/Edificios/stone_brick_wall_001/stone_brick_wall_001_base", "Terceros/Edificios/stone_brick_wall_001/stone_brick_wall_001_nor", new Color(0.76f, 0.74f, 0.70f), 0f, 0.18f),
             "StoneDark" => MakePbr(matName, "Terceros/Edificios/stone_brick_wall_001/stone_brick_wall_001_base", "Terceros/Edificios/stone_brick_wall_001/stone_brick_wall_001_nor", new Color(0.50f, 0.49f, 0.47f), 0f, 0.18f),
 
             // Metals
-            "ChestIron2K" or "CastIron2K" or "IronA" or "GuildIron" or "Iron" => MakePbr(matName, "Armaduras/texturas/acero_base", "Armaduras/texturas/acero_nor", new Color(0.30f, 0.32f, 0.36f), 0.88f, 0.58f),
-            "ChestBrass2K" or "BrassA" or "GuildBrass" or "AltarGold2K" or "ChestBronze2K" or "BronzeB" or "GuildBronze" => MakePbr(matName, "Armaduras/texturas/acero_borde_base", "Armaduras/texturas/acero_borde_nor", new Color(0.90f, 0.70f, 0.28f), 0.92f, 0.70f),
-            "ChestGold2K" or "GoldB" or "GuildGold" or "Gold" => MakePbr(matName, "Armaduras/texturas/acero_borde_base", "Armaduras/texturas/acero_borde_nor", new Color(0.96f, 0.78f, 0.32f), 0.94f, 0.76f),
+            "ChestIron2K" or "CastIron2K" or "IronA" or "GuildIron" or "Iron" or "WallIron" or "AnvilIron" or "CauldronIron" => MakePbr(matName, "Armaduras/texturas/acero_base", "Armaduras/texturas/acero_nor", new Color(0.30f, 0.32f, 0.36f), 0.88f, 0.56f),
+            "ChestBrass2K" or "BrassA" or "GuildBrass" or "AltarGold2K" or "ChestBronze2K" or "BronzeB" or "GuildBronze" or "BrassBand" => MakePbr(matName, "Armaduras/texturas/acero_borde_base", "Armaduras/texturas/acero_borde_nor", new Color(0.90f, 0.70f, 0.28f), 0.92f, 0.70f),
+            "ChestGold2K" or "GoldB" or "GuildGold" or "Gold" or "WallGold" or "PodiumGold" => MakePbr(matName, "Armaduras/texturas/acero_borde_base", "Armaduras/texturas/acero_borde_nor", new Color(0.96f, 0.78f, 0.32f), 0.94f, 0.74f),
 
             // Leather, Linen, Paper, Books, Rope
+            "PodiumVelvet" => MakePbr(matName, "Terceros/Edificios/rough_linen/rough_linen_base", "Terceros/Edificios/rough_linen/rough_linen_nor", new Color(0.58f, 0.09f, 0.14f), 0f, 0.12f),
             "ChestLining2K" or "Leather" or "GuildLeather" or "BookLeather" => MakePbr(matName, "Terceros/Edificios/brown_leather/brown_leather_base", "Terceros/Edificios/brown_leather/brown_leather_nor", new Color(0.55f, 0.32f, 0.18f), 0f, 0.28f),
             "BookRed" => MakePbr(matName, "Terceros/Edificios/brown_leather/brown_leather_base", "Terceros/Edificios/brown_leather/brown_leather_nor", new Color(0.72f, 0.16f, 0.14f), 0f, 0.28f),
             "BookBlue" => MakePbr(matName, "Terceros/Edificios/brown_leather/brown_leather_base", "Terceros/Edificios/brown_leather/brown_leather_nor", new Color(0.16f, 0.28f, 0.62f), 0f, 0.28f),

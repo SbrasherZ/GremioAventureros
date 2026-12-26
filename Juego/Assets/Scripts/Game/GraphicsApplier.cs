@@ -597,6 +597,7 @@ public static class GraphicsApplier
         runtimeBloom.active = true;
         runtimeBloom.intensity.overrideState = true;
         runtimeBloom.intensity.value = bloomOn ? BloomIntensity : 0f;
+        PlanarWaterReflection.SyncGlobalState(GameSettings.PlanarReflections);
         runtimeBloom.threshold.overrideState = true;
         runtimeBloom.threshold.value = BloomThreshold;
         runtimeBloom.scatter.overrideState = true;

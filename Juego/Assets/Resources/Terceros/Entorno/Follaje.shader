@@ -198,9 +198,12 @@ Shader "Gremio/Follaje"
                 float4 shadowCoord = TransformWorldToShadowCoord(input.positionWS);
             #endif
                 Light mainLight = GetMainLight(shadowCoord);
+                half3 viewDirWS = GetWorldSpaceNormalizeViewDir(input.positionWS);
                 half ndotl = (half)dot(normalWS, mainLight.direction);
-                half lit = saturate(ndotl) + _Translucency * 0.6h * saturate(-ndotl);
-                half3 light = mainLight.color * (lit * mainLight.shadowAttenuation * mainLight.distanceAttenuation);
+                half backLit = pow(saturate(dot(viewDirWS, -mainLight.direction)), 3.0h);
+                half sss = (_Translucency * 0.6h * saturate(-ndotl)) + (_Translucency * 0.85h * backLit);
+                half3 sssTint = half3(1.08h, 1.02h, 0.78h) * sss;
+                half3 light = mainLight.color * ((saturate(ndotl) + sssTint) * mainLight.shadowAttenuation * mainLight.distanceAttenuation);
                 light += SampleSH((half3)normalWS);
                 light += ExtraLights(input.positionWS, input.positionCS, (half3)normalWS);
 

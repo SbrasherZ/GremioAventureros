@@ -50,6 +50,18 @@ public sealed class QaVisualAuditTests
         finally { Object.DestroyImmediate(host); }
     }
 
+    [Test]
+    public void CustomShadersCompileWithoutErrors()
+    {
+        string[] names = { "Gremio/Agua", "Gremio/Suelo", "Gremio/Follaje", "Gremio/AnimeToon" };
+        for (int i = 0; i < names.Length; i++)
+        {
+            var sh = Shader.Find(names[i]);
+            Assert.NotNull(sh, $"Shader missing: {names[i]}");
+            Assert.IsTrue(sh.isSupported, $"Shader not supported: {names[i]}");
+        }
+    }
+
     static Bounds LocalMeshBounds(Transform root)
     {
         var bounds = new Bounds();

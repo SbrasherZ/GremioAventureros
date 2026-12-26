@@ -5,6 +5,8 @@ public sealed class HallAtmosphereFx : MonoBehaviour
 {
     ParticleSystem dustSystem;
     ParticleSystem emberSystem;
+    GameObject shaftsRoot;
+    Material shaftMat;
     float lastHour = -1f;
 
     void Awake()
@@ -13,6 +15,35 @@ public sealed class HallAtmosphereFx : MonoBehaviour
             new Color(1f, 0.90f, 0.62f, 0.42f), 0.055f, 22f, 0.08f, -0.02f);
         emberSystem = CreateMotes("HallWarmEmbers", new Vector3(0f, 0.9f, 5.5f), new Vector3(6f, 0.8f, 3f),
             new Color(1f, 0.56f, 0.16f, 0.78f), 0.045f, 10f, 0.42f, 0.14f);
+        BuildVolumetricShafts();
+    }
+
+    void BuildVolumetricShafts()
+    {
+        shaftsRoot = new GameObject("VolumetricShaftsRoot");
+        shaftsRoot.transform.SetParent(transform, false);
+        var shader = Shader.Find("Universal Render Pipeline/Particles/Unlit") ?? Shader.Find("Sprites/Default");
+        shaftMat = new Material(shader) { color = new Color(1f, 0.90f, 0.65f, 0.09f) };
+        Vector3[] spots =
+        {
+            new Vector3(-3.8f, 2.8f, 1.5f),
+            new Vector3(0.0f, 2.9f, 1.8f),
+            new Vector3(3.8f, 2.8f, 1.5f),
+        };
+        for (int i = 0; i < spots.Length; i++)
+        {
+            var quad = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            quad.name = $"SunShaft_{i}";
+            Destroy(quad.GetComponent<Collider>());
+            quad.transform.SetParent(shaftsRoot.transform, false);
+            quad.transform.localPosition = spots[i];
+            quad.transform.localRotation = Quaternion.Euler(28f, 0f, -14f);
+            quad.transform.localScale = new Vector3(2.2f, 6.2f, 1f);
+            var r = quad.GetComponent<Renderer>();
+            r.sharedMaterial = shaftMat;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            r.receiveShadows = false;
+        }
     }
 
     ParticleSystem CreateMotes(string name, Vector3 localPos, Vector3 boxSize, Color color, float size, float rate, float speed, float lift)
@@ -74,6 +105,19 @@ public sealed class HallAtmosphereFx : MonoBehaviour
         {
             var em = emberSystem.emission;
             em.rateOverTime = (isNight ? 18f : 9f) * (1f + prestigeWarmth * 0.4f);
+        }
+        if (shaftsRoot)
+        {
+            bool showShafts = !isNight && GameSettings.VolumetricLightShafts;
+            shaftsRoot.SetActive(showShafts);
+            if (showShafts && shaftMat)
+            {
+                float alpha = Mathf.Lerp(0.06f, 0.13f, prestigeWarmth);
+                bool goldenHour = hourOfDay < 9f || hourOfDay >= 17f;
+                shaftMat.color = goldenHour
+                    ? new Color(1f, 0.78f, 0.45f, alpha)
+                    : new Color(1f, 0.93f, 0.72f, alpha);
+            }
         }
     }
 }
