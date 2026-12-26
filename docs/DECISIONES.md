@@ -1013,3 +1013,13 @@ Toda armadura que tenga versión femenina debe tener también la masculina (y al
 - **Ataque cargado**: mantener clic izquierdo entra directo en carga sin ejecutar antes un ataque normal.
 - **Actitudes pasivas fuera de combate**: enemigos `Dormant` adoptan actitudes (`Sleep`, `Patrol`, `Eat`, `Chatter`) con reducción de vista/oído para premiar el sigilo; lobos y osos duermen acostados en el suelo.
 - **Tamaño de grupo y dificultad**: el grupo máximo debe ser de **4** (no 3), y la dificultad se ajustará según la **Pericia** (inteligencia de combate) de cada enemigo.
+
+## 2026-12-25 / 2026-12-26: fusión de grupos, arco, placas élite y estética 2K PBR en Blender
+- **Fusión automática de grupos NPC**: si dos grupos buscan integrantes en el gremio, negocian unirse hasta el tope de 4 para hacer una de las dos misiones y devolver la otra (`GuildBootstrap.Recruit.cs`), evitando que queden paralizados esperando solos.
+- **Disparo de arco (reemplaza el control anterior)**: mantener clic derecho tensa la cuerda, **soltar clic derecho dispara** la flecha y **clic izquierdo cancela** el disparo (`ArenaPlayer.cs`), por feedback directo de testers.
+- **Identificación sutil de enemigos élite y jefes**: se quitan los aros y auras llamativas bajo los pies (rompían la inmersión en cuevas oscuras) y se reemplazan por **placas doradas/plateadas estilo WoW** en el nombre y barra de vida (`ArenaBootstrap.Hud.cs`, `ArenaEnemy.cs`).
+- **Estética de muebles y props en Blender (`BlenderPropLoader.cs`, `Furniture.cs`)**:
+  - Usar madera estilizada cálida (`oak_veneer_01` con normal suave) en lugar de tablas desgastadas hiperrealistas que chocan con los personajes.
+  - **Huella exacta por variante**: `v0` (Base) y `v1` (Variante 1) deben ocupar exactamente el mismo espacio para no desordenar el gremio al rotar estilos con `F`.
+  - **Sin props falsos donde Unity genera ítems dinámicos**: `Tablon` sin papeles fijos y `Armero` sin armas modeladas.
+  - **Alta detallación real y sin doble Empty al exportar FBX**: evitar primitivas geométricas sueltas (usar perfiles torneados, curvas 3D forjadas, cadenas con eslabones reales, Subdivision Surface en telas y uniones embutidas) y exportar siempre bajo un único `Empty` raíz (nunca `Empty -> Empty`) con `isReadable: 1` en Unity para evitar rotaciones dobles y soportar `MeshCollider`.
