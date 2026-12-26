@@ -120,7 +120,35 @@ public static class BlenderPropLoader
             "CoreCrystal" or "ManaGem" => MakeEmissive(matName, new Color(0.18f, 0.80f, 1.0f), new Color(0.20f, 0.82f, 1.0f) * 2.2f),
             "AppraisalGem" => MakeEmissive(matName, new Color(0.36f, 0.58f, 1.0f), new Color(0.32f, 0.56f, 1.0f) * 2.0f),
             "AppraisalGemGold" => MakeEmissive(matName, new Color(0.28f, 0.88f, 0.92f), new Color(0.24f, 0.85f, 0.95f) * 2.2f),
-            "WarmLamp" or "WarmGlow" => MakeEmissive(matName, new Color(1.0f, 0.86f, 0.52f), new Color(1.0f, 0.74f, 0.25f) * 2.6f),
+            "WarmLamp" or "WarmGlow" or "LanternGlassWarm" or "ShopLanternGlow" => MakeEmissive(matName, new Color(1.0f, 0.86f, 0.52f), new Color(1.0f, 0.74f, 0.25f) * 2.6f),
+
+            // v0.2.6 Counters, Mission Board & Storage Rack
+            "OakDark" or "WalnutDark" or "OakTrim" or "BoardFrameDark" or "BoardFrameWalnut" or "RackPostDark" or "RackPostWalnut"
+                => MakePbr(matName, "Terceros/Edificios/oak_veneer_01/oak_veneer_01_base", "Terceros/Edificios/oak_veneer_01/oak_veneer_01_nor", new Color(0.46f, 0.30f, 0.20f), 0f, 0.32f),
+            "OakPanel" or "MahoganyPanel" or "HoneyOak" or "CedarWarm" or "RackShelfPlank"
+                => MakePbr(matName, "Terceros/Edificios/oak_veneer_01/oak_veneer_01_base", "Terceros/Edificios/oak_veneer_01/oak_veneer_01_nor", new Color(0.84f, 0.64f, 0.44f), 0f, 0.36f),
+            "WarmCork" or "DeepCork"
+                => MakePbr(matName, "Terceros/Edificios/rough_linen/rough_linen_base", null, new Color(0.56f, 0.40f, 0.24f), 0f, 0.08f),
+            "PlinthStone" or "ShopBase"
+                => MakePbr(matName, "Terceros/Edificios/stone_brick_wall_001/stone_brick_wall_001_base", "Terceros/Edificios/stone_brick_wall_001/stone_brick_wall_001_nor", new Color(0.58f, 0.56f, 0.53f), 0f, 0.20f),
+            "CopperGold" or "MerchantBrass" or "BoardBrass" or "RackBrass"
+                => MakePbr(matName, "Armaduras/texturas/acero_borde_base", "Armaduras/texturas/acero_borde_nor", new Color(0.90f, 0.70f, 0.28f), 0.92f, 0.70f),
+            "GoldIngot"
+                => MakePbr(matName, "Armaduras/texturas/acero_borde_base", "Armaduras/texturas/acero_borde_nor", new Color(0.98f, 0.80f, 0.26f), 0.95f, 0.78f),
+            "SilverIngot"
+                => MakePbr(matName, "Armaduras/texturas/acero_base", "Armaduras/texturas/acero_nor", new Color(0.86f, 0.88f, 0.92f), 0.94f, 0.80f),
+            "WroughtIron" or "RackIron"
+                => MakePbr(matName, "Armaduras/texturas/acero_base", "Armaduras/texturas/acero_nor", new Color(0.24f, 0.25f, 0.28f), 0.86f, 0.52f),
+            "MerchantEmerald"
+                => MakePbr(matName, "Terceros/Edificios/rough_linen/rough_linen_base", "Terceros/Edificios/rough_linen/rough_linen_nor", new Color(0.10f, 0.44f, 0.26f), 0f, 0.14f),
+            "MerchantBurgundy"
+                => MakePbr(matName, "Terceros/Edificios/rough_linen/rough_linen_base", "Terceros/Edificios/rough_linen/rough_linen_nor", new Color(0.54f, 0.12f, 0.18f), 0f, 0.14f),
+            "LedgerLeather"
+                => MakePbr(matName, "Terceros/Edificios/brown_leather/brown_leather_base", "Terceros/Edificios/brown_leather/brown_leather_nor", new Color(0.32f, 0.14f, 0.10f), 0f, 0.30f),
+            "SealCrimson" or "BoardCrimson"
+                => MakePbr(matName, null, null, new Color(0.68f, 0.12f, 0.12f), 0f, 0.60f),
+            "CaseGlass"
+                => MakeGlass(matName, new Color(0.84f, 0.94f, 0.97f, 0.28f), 0.95f),
             _ => null
         };
 

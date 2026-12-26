@@ -145,19 +145,20 @@ public partial class GuildBootstrap
             ? SurvivalRules.Evaluate(adv.Hunger, adv.Thirst, adv.FoodBuff)
             : SurvivalRules.Evaluate(guild.BossHunger, guild.BossThirst, guild.BossFoodBuff);
 
-        float w = 196f * s, barH = 14f * s, gap = 5f * s;
-        float x = 18f * s, y = Screen.height - 62f * s;
+        float w = 138f * s, barH = 14f * s, gap = 10f * s;
+        float totalW = w * 2f + gap;
+        float x = (Screen.width - totalW) * 0.5f, y = Screen.height - 54f * s;
         DrawSurvivalMeter(new Rect(x, y, w, barH), Loc.T("Hambre", "Hunger"), (float)(surv.Hunger / NeedsTuning.Full),
             new Color(0.92f, 0.58f, 0.16f), surv.IsHungry, surv.IsStarving, s);
-        DrawSurvivalMeter(new Rect(x, y + barH + gap, w, barH), Loc.T("Sed", "Thirst"), (float)(surv.Thirst / NeedsTuning.Full),
+        DrawSurvivalMeter(new Rect(x + w + gap, y, w, barH), Loc.T("Sed", "Thirst"), (float)(surv.Thirst / NeedsTuning.Full),
             new Color(0.22f, 0.72f, 0.96f), surv.IsThirsty, surv.IsDehydrated, s);
         if (surv.Buff != FoodBuffKind.None)
         {
             var spec = SurvivalRules.SpecOf(surv.Buff);
             string buffTxt = $"{(Loc.IsEnglish ? spec.DisplayNameEn : spec.DisplayNameEs)} · {surv.BuffRemainingSeconds:0}s";
-            var bStyle = new GUIStyle(UiTheme.WindowSmall) { alignment = TextAnchor.MiddleLeft, fontStyle = FontStyle.Bold, fontSize = Mathf.RoundToInt(11f * s) };
+            var bStyle = new GUIStyle(UiTheme.WindowSmall) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold, fontSize = Mathf.RoundToInt(11f * s) };
             bStyle.normal.textColor = new Color(0.62f, 0.96f, 0.62f);
-            GUI.Label(new Rect(x, y - 20f * s, w + 80f * s, 18f * s), buffTxt, bStyle);
+            GUI.Label(new Rect(x, y - 18f * s, totalW, 16f * s), buffTxt, bStyle);
         }
     }
 

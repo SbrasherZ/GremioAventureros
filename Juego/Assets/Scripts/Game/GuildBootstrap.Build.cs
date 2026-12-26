@@ -408,8 +408,11 @@ public partial class GuildBootstrap
             {
                 shownNotices = open;
                 shownNoticeKey = key;
-                GuildHall.RefreshHallBoard(hall, style, open);
-                BoardNotices.Attach(GuildHall.HallBoard, rows);
+                if (GuildHall.HallBoard != null || !GuildHall.StartEmpty)
+                {
+                    GuildHall.RefreshHallBoard(hall, style, open);
+                    BoardNotices.Attach(GuildHall.HallBoard, rows);
+                }
                 Rebuild(FurnitureType.MissionBoard);
             }
         }

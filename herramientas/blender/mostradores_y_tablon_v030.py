@@ -94,7 +94,7 @@ def export_model(out_dir, name, parts):
     bpy.ops.export_scene.fbx(
         filepath=path,
         use_selection=True,
-        axis_forward='-Z',
+        axis_forward='Z',
         axis_up='Y',
         apply_scale_options='FBX_SCALE_ALL',
         bake_space_transform=True,

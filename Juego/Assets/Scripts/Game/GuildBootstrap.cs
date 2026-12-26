@@ -317,6 +317,8 @@ public partial class GuildBootstrap : MonoBehaviour
         int effectiveHallSeed = save?.HallSeed ?? rng.Next();
         if (save != null && guild.Homes.Count > 0)
             guild.MapSavedPlots(TownPlan.Generate(effectiveHallSeed));
+        bool hasSavedQuestCounter = save?.Placements != null && save.Placements.Exists(p => p != null && p.Piece == FurnitureType.Counter.ToString());
+        GuildHall.StartEmpty = !loadedFromSave || hasSavedQuestCounter;
         BuildHall(effectiveHallSeed);
         SpawnPlayerBody();
         ghostSeed = rng.Next();
@@ -670,6 +672,7 @@ public partial class GuildBootstrap : MonoBehaviour
         ArenaBootstrap.PendingBossWoodcuttingExperience = 0;
         ArenaBootstrap.PendingBossScars.Clear();
         ArenaBootstrap.ClearConsumableHandover();
+        GuildHall.StartEmpty = true;
         BuildHall(rng.Next());
         if (!GuildHall.StartEmpty) EnsureShopCounterPlaced(new List<Rect>(hallTaken));
         SpawnPlayerBody(); // the new guild has no character yet: the old body goes
