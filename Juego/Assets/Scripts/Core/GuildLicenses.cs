@@ -38,14 +38,16 @@ namespace AdventurersGuild.Core
 
     public static class GuildLicenseCatalog
     {
+        public const double AltarCopperFactor = 1.25, ImperialRewardFactor = 1.20;
+
         public static readonly IReadOnlyList<GuildLicenseDef> All = Array.AsReadOnly(new[]
         {
             new GuildLicenseDef(GuildLicense.GourmetTavern, 1500, 0,
                 "Taberna Gourmet", "Gourmet Tavern",
-                "+25% duración de buffs de comida elaborada", "+25% elaborated food buff duration"),
+                "+25% al precio de los platos servidos", "+25% price of the dishes you serve"),
             new GuildLicenseDef(GuildLicense.MasterAltar, 3500, 15,
                 "Altar Maestro", "Master Altar",
-                "+25% ingresos por purificación de Núcleos", "+25% Core purification service revenue"),
+                "+25% cobre al purificar Núcleos", "+25% copper from purifying Cores"),
             new GuildLicenseDef(GuildLicense.RoyalForge, 6000, 25,
                 "Forja Real", "Royal Forge",
                 "+15% ancho de bandas Dorada y Azul en Herrería", "+15% Gold & Blue ring width in Blacksmithing"),
@@ -57,7 +59,7 @@ namespace AdventurersGuild.Core
                 "+25% defensa del gremio en invasiones", "+25% guild defense power during invasions"),
             new GuildLicenseDef(GuildLicense.ImperialGuild, 60000, 80,
                 "Gremio Imperial", "Imperial Guild",
-                "+20% cobre y reputación en todos los eventos", "+20% copper & reputation across all events"),
+                "+20% cobre y reputación por vencer a una horda", "+20% copper & reputation for beating a horde"),
         });
 
         public static GuildLicenseDef Of(GuildLicense license)

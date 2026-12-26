@@ -209,7 +209,7 @@ public sealed partial class ArenaBootstrap
                 {
                     PendingBossExperience += xp;
                     TotalXp += xp;
-                    OutingHaul.Copper += copper;
+                    copper = FindCopper(copper);
                     Floating(Player.transform.position + Vector3.up * 1.4f, $"+{xp} exp · +{copper}c", new Color(0.6f, 1f, 0.65f));
                     Note(Loc.T($"Trampa desactivada: {TrapRules.Name(t.State.Kind)} (+{xp} EXP, +{copper}c)", $"Trap disarmed: {TrapRules.Name(t.State.Kind, true)} (+{xp} XP, +{copper}c)"));
                 }
@@ -255,7 +255,7 @@ public sealed partial class ArenaBootstrap
                 ch.Opened = true;
                 if (ch.Lid) ch.Lid.localRotation = Quaternion.Euler(-75f, 0f, 0f);
                 if (ch.Glow) ch.Glow.intensity = 2.6f;
-                OutingHaul.Copper += bonusCopper;
+                bonusCopper = FindCopper(bonusCopper);
                 OutingHaul.AddResource(CoreRules.ShardIdForTier(shardTier), 1);
                 if (loot != null && !CarryWeapon(loot)) OutingHaul.Weapons.Add(loot);
                 GuildSfx.PlayGachaChime(loot?.Rarity ?? Rarity.Rare);
@@ -278,7 +278,7 @@ public sealed partial class ArenaBootstrap
                 if (fx.ManaRestoreShare > 0f) Player.Mana.Gain(Player.Mana.Max * fx.ManaRestoreShare);
                 if (fx.CleanseAll) Player.Statuses.Clear();
                 if (fx.BuffGranted is Buff bf) Player.Buffs.Apply(bf, fx.BuffSeconds);
-                if (fx.BonusCopper > 0) OutingHaul.Copper += fx.BonusCopper;
+                if (fx.BonusCopper > 0) FindCopper(fx.BonusCopper);
                 Fx.ElementalReactionBurst(sh.Position + Vector3.up * 1.2f, ElementalReactionKind.SacredPurge, 2.2f);
                 string sName = ShrineRules.Name(sh.Kind, Loc.IsEnglish);
                 Banner(Loc.T($"¡{sName} activado!", $"{sName} activated!"), 2.8f);

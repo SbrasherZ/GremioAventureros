@@ -1074,3 +1074,10 @@ Toda armadura que tenga versión femenina debe tener también la masculina (y al
 ## 2026-12-26: Etapa C6: el contrato dice la verdad
 - La mazmorra sale del contrato (`Mission.DungeonSeed`): el tablón anuncia los mismos modificadores que tendrá, también tras cargar. Se muestran todos, no solo el primero.
 - Reintentar el mismo contrato da la misma mazmorra.
+
+## 2026-12-26: Etapa C1: cada bono de la pantalla existe
+- Todo lo que promete una pantalla se lee de un solo lugar (`Core/GuildBonuses.cs`): mascotas, títulos, vías de clase, sinergia del grupo, eventos, banquete y bendición del chat.
+- Conectados: los 7 modificadores de mazmorra, el robo de vida y los estados de los élites, y las licencias Altar Maestro (+25% de cobre al purificar) y Gremio Imperial (+20% por vencer a una horda, también en persona).
+- Textos corregidos a lo que de verdad pasa: Taberna Gourmet, Caravana Real, Gran Luna de Sangre, trofeo de jefe, maniquí y minijuego de cocina. El texto de cada mascota se escribe solo a partir de sus números.
+- Escondidos porque no hacían nada: 9 títulos imposibles de ganar (no se cuentan), el «aura extraña» del altar y la opción de reflejo del agua.
+- Números nuevos: Festival de la Cosecha +6 de felicidad por amanecer; Fortuna Ancestral, una tirada más de rareza por cofre (antes decía +35%).

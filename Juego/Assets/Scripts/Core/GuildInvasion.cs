@@ -32,7 +32,7 @@ namespace AdventurersGuild.Core
             int roster = guild.WallLevel * DefensePerWallLevel;
             for (int i = Math.Max(0, powers.Count - GateDefenders); i < powers.Count; i++) roster += powers[i];
             int bonus = Math.Min(3, Math.Max(0, trophyCount)) * 18 + Math.Min(3, Math.Max(0, dummyCount)) * 12;
-            int total = roster + bonus;
+            int total = roster + bonus + (GuildPetRules.SpecOf(guild.ActivePet)?.InvasionPowerBonus ?? 0);
             if (guild.HasLicense(GuildLicense.ArmoredVault))
                 total = (int)Math.Round(total * 1.25);
             return total;
@@ -53,7 +53,7 @@ namespace AdventurersGuild.Core
             int threat = ComputeThreatPower(guild) + r.Next(0, 20);
             DungeonOverflowRules.EndInvasion(guild);
             bool won = def >= threat;
-            double mult = guild.HasLicense(GuildLicense.ImperialGuild) ? 1.20 : 1.0;
+            double mult = guild.HasLicense(GuildLicense.ImperialGuild) ? GuildLicenseCatalog.ImperialRewardFactor : 1.0;
 
             if (won)
             {

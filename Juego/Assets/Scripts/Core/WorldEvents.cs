@@ -16,6 +16,7 @@ namespace AdventurersGuild.Core
     public static class WorldEventRules
     {
         public const double EventChancePerDawn = 0.25;
+        public const int HarvestHappinessPerDawn = 6;
         static readonly WorldEventKind[] Pool =
         {
             WorldEventKind.ManaEclipse,
@@ -34,6 +35,14 @@ namespace AdventurersGuild.Core
                 g.ActiveWorldEvent = WorldEventKind.None;
                 g.WorldEventUntilDay = 0;
             }
+            RollEvent(g, rng);
+            if (g.ActiveWorldEvent == WorldEventKind.HarvestFestival)
+                foreach (var a in g.Adventurers)
+                    if (a != null) a.Happiness = Math.Min(100, a.Happiness + HarvestHappinessPerDawn);
+        }
+
+        static void RollEvent(Guild g, Random rng)
+        {
             if (g.ActiveWorldEvent != WorldEventKind.None || rng == null) return;
             if (rng.NextDouble() >= EventChancePerDawn) return;
             var picked = Pool[rng.Next(Pool.Length)];
@@ -72,11 +81,11 @@ namespace AdventurersGuild.Core
         public static string Summary(WorldEventKind e, bool english = false) => e switch
         {
             WorldEventKind.ManaEclipse => english ? "+50% mana regen" : "+50% regeneración de maná",
-            WorldEventKind.GoldRush => english ? "+35% gold rewards" : "+35% recompensa de oro",
-            WorldEventKind.GreaterBloodMoon => english ? "+30% XP, harder night dungeons" : "+30% EXP, mazmorras nocturnas más duras",
-            WorldEventKind.RoyalCaravan => english ? "+25% trade value" : "+25% valor de comercio",
+            WorldEventKind.GoldRush => english ? "+35% copper found on outings" : "+35% cobre encontrado en salidas",
+            WorldEventKind.GreaterBloodMoon => english ? "+30% combat XP" : "+30% EXP de combate",
+            WorldEventKind.RoyalCaravan => english ? "+25% copper found on outings" : "+25% cobre encontrado en salidas",
             WorldEventKind.BeastMigration => english ? "+20% combat XP" : "+20% EXP de combate",
-            WorldEventKind.HarvestFestival => english ? "Boosts guild morale" : "Aumenta la felicidad del gremio",
+            WorldEventKind.HarvestFestival => english ? "+6 happiness for everyone each dawn" : "+6 de felicidad para todos cada amanecer",
             _ => "",
         };
     }

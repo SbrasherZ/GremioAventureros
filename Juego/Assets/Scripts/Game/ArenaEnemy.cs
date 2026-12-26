@@ -180,7 +180,8 @@ public sealed class ArenaEnemy : MonoBehaviour
         e.yaw = yaw;
         e.rng = new System.Random(spec.Seed);
         if (spec.PassiveBuild is { } build) e.passives = new PassiveCombat(build);
-        e.MaxHealth = e.Health = ally ? spec.MaxHealth : spec.MaxHealthFor(arena != null ? arena.ActiveKingdom : KingdomId.None);
+        e.MaxHealth = e.Health = ally ? spec.MaxHealth : spec.MaxHealthFor(arena != null ? arena.ActiveKingdom : KingdomId.None)
+            * DungeonModifierRules.EnemyHealthMultiplier(arena ? arena.OutingPlan?.Modifiers : null);
         if (spec.OpeningBarrier > 0) e.Barrier.Raise(spec.OpeningBarrier, float.PositiveInfinity, e.Name);
         e.poise = new Poise(spec.PoiseMax);
         e.Vigor = new Vigor(spec.MaxVigor);
@@ -787,7 +788,7 @@ public sealed class ArenaEnemy : MonoBehaviour
         }
 
         var profile = SenseCatalog.Of(Spec.Species);
-        float sightRange = SenseRules.EffectiveSightRange(profile, Mind.Pericia);
+        float sightRange = SenseRules.EffectiveSightRange(profile, Mind.Pericia) * DungeonModifierRules.EnemySightMultiplier(arena.OutingPlan?.Modifiers);
         float hearingScale = SenseRules.EffectiveHearing(profile, Mind.Pericia);
         float bestSight = 0f, bestSound = 0f, bestRate = 0f;
         Vector3 bestPos = investigatePos;
@@ -3028,6 +3029,7 @@ public sealed class ArenaEnemy : MonoBehaviour
         float d = Attack.Damage * Spec.DamageFactor * Buffs.DamageFactor * Statuses.DamageFactor;
         if (Spec.IsBoss) d *= BossPhase.DamageFactor;
         if (EliteAffixRules.Has(Affixes, EliteAffix.Frenzied)) d *= EliteAffixTuning.FrenziedDamageFactor;
+        if (!Ally) d *= DungeonModifierRules.EnemyDamageMultiplier(arena.OutingPlan?.Modifiers);
         if (passives != null && Attack.Cast) d *= passives.ConcentrationFactor(Time.timeAsDouble);
         if (skillUse != null && Attack.Recipe != null) d *= skillUse.OverchargeFactor;
         return d;
@@ -3430,16 +3432,7 @@ public sealed class ArenaEnemy : MonoBehaviour
             {
                 var bg = ArenaBootstrap.BossGuild;
                 dmgMult *= 1f + bg.Bestiary.DamageBonusFor(Spec.Species);
-                var titleInfo = TitleCatalog.Of(bg.EquippedTitle);
-                dmgMult *= 1f + titleInfo.DamageBonus;
-                if (bg.BossPath != ClassPath.None) dmgMult *= ClassPathRules.Of(bg.BossPath).DamageFactor;
-                if (arena.ActiveOuting?.Party != null && arena.ActiveOuting.Party.Length > 0)
-                {
-                    var partyClasses = new System.Collections.Generic.List<AdventurerClass> { bg.PlayerClass };
-                    for (int pi = 0; pi < arena.ActiveOuting.Party.Length; pi++)
-                        if (arena.ActiveOuting.Party[pi] != null) partyClasses.Add(arena.ActiveOuting.Party[pi].Class);
-                    dmgMult *= PartySynergyRules.Evaluate(partyClasses).DamageFactor;
-                }
+                dmgMult *= arena.Bonuses.Damage;
             }
             if (nextHeavyBonusUntil > Time.time && b.Heavy)
             {

@@ -91,6 +91,27 @@ namespace AdventurersGuild.Core
             return new TitleInfo(TitleId.None, "", "");
         }
 
+        // Titles nothing in the game awards yet: kept so saved ids stay valid, never counted as something to chase.
+        static readonly HashSet<TitleId> Unawarded = new HashSet<TitleId>
+        {
+            TitleId.BloodMoonSurvivor, TitleId.ParryMaster, TitleId.ElementalAlchemist, TitleId.MimicHunter, TitleId.RelicForger,
+            TitleId.HeroOfTheChat, TitleId.LegendaryMaster, TitleId.Untouchable, TitleId.RivalBreaker,
+        };
+
+        public static int AwardedCount => All.Length - Unawarded.Count;
+        public static bool IsAwarded(TitleId id) => id != TitleId.None && !Unawarded.Contains(id);
+
+        public static string Summary(TitleInfo t, bool english = false)
+        {
+            var parts = new List<string>();
+            void Add(float share, string es, string en) { if (share > 0f) parts.Add($"+{Math.Round(share * 100)}% {(english ? en : es)}"); }
+            Add(t.DamageBonus, "daño", "damage");
+            Add(t.CritBonus, "crítico", "crit");
+            Add(t.XpBonus, "EXP de combate", "combat XP");
+            Add(t.GoldBonus, "cobre en salidas", "copper on outings");
+            return string.Join(", ", parts);
+        }
+
         public static string Name(TitleId id, bool english = false)
         {
             var info = Of(id);

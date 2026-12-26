@@ -451,6 +451,7 @@ namespace AdventurersGuild.Core
                 RewardFactor = rewardFactor,
             };
             plan.Modifiers.AddRange(DungeonModifierRules.Roll(seed, m.Rank, m.BloodMoon));
+            int fortune = DungeonModifierRules.ChestRarityRolls(plan.Modifiers);
 
             plan.Rooms.Add(UtilityRoom(DungeonRoomKind.Entrance));
 
@@ -493,7 +494,7 @@ namespace AdventurersGuild.Core
                 {
                     chests++;
                     var chest = UtilityRoom(DungeonRoomKind.Chest);
-                    chest.Loot = DungeonLoot.RollChest(m.Rank, mood, rng, story);
+                    chest.Loot = DungeonLoot.RollChest(m.Rank, mood, rng, story, fortune);
                     plan.Rooms.Add(chest);
                 }
 
@@ -527,9 +528,9 @@ namespace AdventurersGuild.Core
             double secretChance = Math.Min(DungeonTuning.SecretChanceCap, DungeonTuning.SecretChance * rewardFactor);
             if (rng.NextDouble() < secretChance)
             {
-                plan.Secrets.Add(BuildSecretRoom(0, m.Rank, mood, rng, story));
+                plan.Secrets.Add(BuildSecretRoom(0, m.Rank, mood, rng, story, fortune));
                 if (plan.CombatRooms >= DungeonTuning.SecondSecretMinCombatRooms && rng.NextDouble() < DungeonTuning.SecondSecretChance)
-                    plan.Secrets.Add(BuildSecretRoom(1, m.Rank, mood, rng, story));
+                    plan.Secrets.Add(BuildSecretRoom(1, m.Rank, mood, rng, story, fortune));
             }
 
             return plan;
@@ -699,18 +700,18 @@ namespace AdventurersGuild.Core
             return elite;
         }
 
-        static DungeonRoom BuildSecretRoom(int index, Rank rank, DirectorMood mood, Random rng, NarrativeData story)
+        static DungeonRoom BuildSecretRoom(int index, Rank rank, DirectorMood mood, Random rng, NarrativeData story, int fortune)
         {
             var room = UtilityRoom(DungeonRoomKind.Chest);
             room.Index = index;
             room.Secret = true;
             if (rng.NextDouble() < DungeonTuning.SecretChestShare)
             {
-                room.Loot = DungeonLoot.RollChest(rank, mood, rng, story, DungeonTuning.SecretRarityRolls);
+                room.Loot = DungeonLoot.RollChest(rank, mood, rng, story, DungeonTuning.SecretRarityRolls + fortune);
             }
             else
             {
-                room.Loot = DungeonLoot.RollChest(rank, mood, rng, story, DungeonTuning.GuardedSecretExtraRarityRolls);
+                room.Loot = DungeonLoot.RollChest(rank, mood, rng, story, DungeonTuning.GuardedSecretExtraRarityRolls + fortune);
                 var kind = rng.Next(2) == 0 ? EliteKind.Armoured : EliteKind.Swift;
                 var species = kind == EliteKind.Swift && rng.NextDouble() * (DungeonTuning.GoblinWeight + DungeonTuning.WolfWeight) < DungeonTuning.WolfWeight
                     ? Species.Wolf

@@ -193,15 +193,16 @@ public partial class GuildBootstrap
             {
                 if (ConsumeOwnedCore(tier) && guild.PlayerGear.RemoveResourceUnits(CoreRules.PurifierSealId, 1))
                 {
-                    var res = CoreRules.Purify(tier, rng, rng.Next());
+                    var res = CoreRules.Purify(tier, rng, rng.Next(),
+                        guild.HasLicense(GuildLicense.MasterAltar) ? GuildLicenseCatalog.AltarCopperFactor : 1);
                     lastPurifyResult = res;
                     if (res.Weapon != null) guild.Storage.Add(res.Weapon);
                     guild.Copper += res.BonusCopper;
                     if (!string.IsNullOrEmpty(res.MaterialId)) guild.PlayerGear.AddResource(res.MaterialId, res.MaterialUnits);
                     TriggerGachaBeam(NearestPurificationAltar(), res.Rarity);
                     altarFeedback = Loc.T(
-                        $"¡{res.Rarity}! Obtuviste {res.DisplayTitle} (sin tasar) + {res.BonusCopper}c" + (res.HasHiddenCurse ? " · ¡Aura extraña!" : ""),
-                        $"{res.Rarity}! Pulled {res.DisplayTitle} (unappraised) + {res.BonusCopper}c" + (res.HasHiddenCurse ? " · Strange aura!" : ""));
+                        $"¡{res.Rarity}! Obtuviste {res.DisplayTitle} (sin tasar) + {res.BonusCopper}c",
+                        $"{res.Rarity}! Pulled {res.DisplayTitle} (unappraised) + {res.BonusCopper}c");
                     Save();
                 }
             }

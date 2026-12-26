@@ -448,7 +448,7 @@ public sealed partial class ArenaPlayer : MonoBehaviour
     Blow WithStats(Blow b, bool forceCrit = false, bool basicFocus = false, bool suppressCrit = false)
     {
         var surv = CurrentSurvival();
-        bool crit = !suppressCrit && StatRules.RollCrit(Stats, Rng, forceCrit, Sheet.Total(HiddenStat.CritChance) + surv.CritBonus);
+        bool crit = !suppressCrit && StatRules.RollCrit(Stats, Rng, forceCrit, Sheet.Total(HiddenStat.CritChance) + surv.CritBonus + Bonuses.Crit);
         var weapon = b.Hand == 1 ? Loadout.Off : Loadout.Main;
         bool magic = weapon.Traits.Damage == DamageKind.Magic;
         float critMultFactor = Passives.CritMultiplierFactor;
@@ -700,10 +700,11 @@ public sealed partial class ArenaPlayer : MonoBehaviour
         Sheet.SyncBuffs(Buffs);
         SyncPoolMaxes();
         var surv = CurrentSurvival();
-        Vigor.Tick(dt, now, Blocking, Passives.RegenFactor(now) * restPool * Sheet.Factor(HiddenStat.StaminaRegen) * surv.StaminaRegenMult);
+        var bonuses = Bonuses;
+        Vigor.Tick(dt, now, Blocking, Passives.RegenFactor(now) * restPool * Sheet.Factor(HiddenStat.StaminaRegen) * surv.StaminaRegenMult * bonuses.StaminaRegen);
         SkillVigor.Tick(dt, now, false, (alert ? 1f : CombatTuning.SkillVigorIdleFactor) * restPool * Sheet.Factor(HiddenStat.SkillVigorRegen));
         Mana.Regen = StatRules.ManaRegen(Stats, alert);
-        Mana.Tick(dt, now, false, (Loadout?.RecoveryFactor ?? 1f) * restPool * Sheet.Factor(HiddenStat.ManaRegen) * surv.ManaRegenMult);
+        Mana.Tick(dt, now, false, (Loadout?.RecoveryFactor ?? 1f) * restPool * Sheet.Factor(HiddenStat.ManaRegen) * surv.ManaRegenMult * bonuses.ManaRegen);
         if (Resting) Ki.Meditate(dt);
         else Ki.Tick(dt, now);
         if (Alive && Health > 0f)
@@ -1105,7 +1106,7 @@ public sealed partial class ArenaPlayer : MonoBehaviour
         bool magic = Loadout.IsMagic;
         if (magic ? !Mana.CanAct : !CanSwing) { Reset(Action.Idle); Note?.Invoke(magic ? "sin maná para el hechizo cargado" : "sin resistencia para el pesado"); return; }
         int level = Mathf.Max(1, ChargeLevel);
-        float cost = magic ? CombatRules.HeavyManaCost(Loadout, level) : CombatRules.HeavyVigorCost(Loadout, level);
+        float cost = magic ? CombatRules.HeavyManaCost(Loadout, level) * DungeonManaCost : CombatRules.HeavyVigorCost(Loadout, level);
         if (cost > 0) (magic ? Mana : Vigor).Spend(cost, now);
         SpendAmmo(); // a bow's charged arrow (Loose)
         Passives.Fought(now);
@@ -1410,7 +1411,11 @@ public sealed partial class ArenaPlayer : MonoBehaviour
     // ---------- Skills (recipes: Core/Skills.cs) ----------
 
     // What a skill's cost and cooldown are multiplied by (weapon, passives, sheet): UseSkill pays with these and the HUD shows them.
-    public float SkillCostFactorFor(SkillRecipe r) => CombatRules.SkillCostFactor(Loadout, r, Passives.SkillCostFactor(r)) * Sheet.Factor(HiddenStat.SkillCost);
+    BossBonuses Bonuses => arena ? arena.Bonuses : GuildBonuses.None;
+    float DungeonManaCost => DungeonModifierRules.ManaCostMultiplier(arena ? arena.OutingPlan?.Modifiers : null);
+
+    public float SkillCostFactorFor(SkillRecipe r) => CombatRules.SkillCostFactor(Loadout, r, Passives.SkillCostFactor(r)) * Sheet.Factor(HiddenStat.SkillCost)
+        * (r.Resource == SkillResource.Mana ? DungeonManaCost : 1f);
     public float SkillCooldownFactorFor(SkillRecipe r) => Passives.SkillCooldownFactor(r) * Sheet.Factor(HiddenStat.SkillCooldown);
     // The full cooldown SkillBar.Use starts with those factors.
     public float SkillCooldownFor(SkillRecipe r) => Mathf.Max(0f, r.Cooldown * Mathf.Max(0f, SkillCooldownFactorFor(r)) - Mathf.Max(0f, Passives.SkillCooldownReduction(r)));
@@ -1775,7 +1780,7 @@ public sealed partial class ArenaPlayer : MonoBehaviour
     float HealScaled(float baseHeal, SkillUse use)
     {
         if (baseHeal <= 0f) return 0f;
-        bool crit = StatRules.RollCrit(Stats, Rng, false, Sheet.Total(HiddenStat.CritChance));
+        bool crit = StatRules.RollCrit(Stats, Rng, false, Sheet.Total(HiddenStat.CritChance) + Bonuses.Crit);
         if (crit) Note?.Invoke("¡crítico!");
         return SkillRules.AlwaysOnHeal(baseHeal, Stats, Passives, crit, Sheet.Total(HiddenStat.CritMultiplier))
             * Sheet.HealingDoneFactor * (use?.OverchargeFactor ?? 1f);
@@ -2247,6 +2252,7 @@ public sealed partial class ArenaPlayer : MonoBehaviour
                 if (a.Inflicts is Status s) Afflict(s);
                 if (a.Slow > 0f) Afflict(Status.Slow, a.Slow);
                 if (from && from.Spec.OnHit is Status e) Afflict(e);
+                if (from && EliteAffixRules.StatusHit(from.Affixes) is Status affix) Afflict(affix);
                 if (a.BleedFromBehind && !inFront) Afflict(Status.Bleed);
                 // While casting a skill or charging a focus spell, only a silencing attack cuts it (unless Mente Fría holds).
                 // Otherwise a hit cuts a basic swing or an unheld charge; a released heavy goes through.
@@ -2283,6 +2289,7 @@ public sealed partial class ArenaPlayer : MonoBehaviour
         }
         if (CombatRules.Shoves(a) && result != DefenceResult.Blocked && from && !(Current is Action.Airborne or Action.Down)) KnockedBy(from, a, d);
         if (taken > 0) Damage(taken, from);
+        if (taken > 0 && from && EliteAffixRules.Has(from.Affixes, EliteAffix.Vampiric)) from.Heal(taken * EliteAffixTuning.VampiricHealShare);
         if (doRiposte && activeRiposte != null)
         {
             Note?.Invoke($"{DisplayText.Skill(activeRiposte)}: ¡contraataque!");
@@ -2304,7 +2311,8 @@ public sealed partial class ArenaPlayer : MonoBehaviour
         bool casting = (Cast != null && Cast.Landed == 0) || (Current == Action.Charge && Loadout.IsMagic);
         var k = a.ForcedPush > 0f
             ? CombatRules.ForcedKnock(a.ForcedPush, CombatRules.PlayerKg(Loadout, BodyKg))
-            : CombatRules.KnockOnPlayer(from.Spec, a, Loadout, StatRules.Poise(Stats), Passives.PoiseFactor, BodyKg);
+            : CombatRules.KnockOnPlayer(from.Spec, a, Loadout, StatRules.Poise(Stats),
+                Passives.PoiseFactor * Bonuses.Poise * DungeonModifierRules.PlayerPoiseMultiplier(arena.OutingPlan?.Modifiers), BodyKg);
         var away = -toAttacker;
         away.y = 0;
         away = away.sqrMagnitude > 1e-6f ? away.normalized : -Forward;

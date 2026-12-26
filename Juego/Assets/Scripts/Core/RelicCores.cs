@@ -11,7 +11,6 @@ namespace AdventurersGuild.Core
         public CoreTier Tier;
         public Rarity Rarity;
         public Weapon Weapon;
-        public bool HasHiddenCurse;
         public int BonusCopper;
         public string MaterialId;
         public int MaterialUnits;
@@ -177,8 +176,8 @@ namespace AdventurersGuild.Core
             };
         }
 
-        // Purifies a sealed dungeon core into gacha loot: an unappraised weapon (passives/curses already active!) + bonus copper/mats.
-        public static CorePurifyResult Purify(CoreTier tier, Random rng, int seed)
+        // Purifies a sealed dungeon core into gacha loot: an unappraised weapon (passives already active!) + bonus copper/mats.
+        public static CorePurifyResult Purify(CoreTier tier, Random rng, int seed, double copperFactor = 1)
         {
             var r = rng ?? new Random(seed);
             var rarity = RollRarity(tier, r);
@@ -190,14 +189,12 @@ namespace AdventurersGuild.Core
                 // Always starts unappraised so the Appraiser job stays valuable!
                 weapon.AppraisedValue = null;
             }
-            bool cursed = rarity >= Rarity.Uncommon && r.NextDouble() < (tier == CoreTier.Mythic ? 0.25 : 0.12);
-            int bonusCopper = (int)(CrownSellPrice(tier) * (0.25 + r.NextDouble() * 0.45));
+            int bonusCopper = (int)(CrownSellPrice(tier) * (0.25 + r.NextDouble() * 0.45) * copperFactor);
             return new CorePurifyResult
             {
                 Tier = tier,
                 Rarity = rarity,
                 Weapon = weapon,
-                HasHiddenCurse = cursed,
                 BonusCopper = bonusCopper,
                 MaterialId = tier >= CoreTier.Rare ? "lingote_viejo" : "mineral_hierro",
                 MaterialUnits = tier >= CoreTier.Rare ? 3 : 2,

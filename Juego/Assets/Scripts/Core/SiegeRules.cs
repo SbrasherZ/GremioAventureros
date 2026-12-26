@@ -249,6 +249,11 @@ namespace AdventurersGuild.Core
                 guild.Copper = Math.Max(0, guild.Copper - GuildRepairCost);
             if (!Defeated)
             {
+                if (guild.HasLicense(GuildLicense.ImperialGuild))
+                {
+                    RewardCopper = (int)Math.Round(RewardCopper * GuildLicenseCatalog.ImperialRewardFactor);
+                    RewardReputation = (int)Math.Round(RewardReputation * GuildLicenseCatalog.ImperialRewardFactor);
+                }
                 guild.Copper += RewardCopper;
                 guild.Earn(RewardReputation);
                 string sid = CoreRules.ShardIdForTier(RewardShardTier);

@@ -26,13 +26,24 @@ namespace AdventurersGuild.Core
         public string NameEn;
         public int CostCopper;
         public int MinReputation;
-        public string AuraEs;
-        public string AuraEn;
         public float ExpBonus;
         public float CopperBonus;
         public float ManaRegenBonus;
         public float CritBonus;
         public int InvasionPowerBonus;
+
+        // What the shop says, written from the numbers so that it cannot promise anything else.
+        public string Aura(bool english)
+        {
+            var parts = new List<string>();
+            void Add(float share, string es, string en) { if (share > 0f) parts.Add($"+{Math.Round(share * 100)}% {(english ? en : es)}"); }
+            Add(ExpBonus, "EXP de combate", "combat XP");
+            Add(CopperBonus, "cobre en salidas", "copper on outings");
+            Add(ManaRegenBonus, "regeneración de maná", "mana regen");
+            Add(CritBonus, "crítico", "crit");
+            if (InvasionPowerBonus > 0) parts.Add($"+{InvasionPowerBonus} {(english ? "defence against hordes" : "defensa contra hordas")}");
+            return string.Join(", ", parts);
+        }
     }
 
     public sealed partial class Guild
@@ -59,8 +70,6 @@ namespace AdventurersGuild.Core
                 NameEn = "Tavern Puppy",
                 CostCopper = 1500,
                 MinReputation = 0,
-                AuraEs = "+3% EXP de grupo",
-                AuraEn = "+3% party XP",
                 ExpBonus = 0.03f,
                 InvasionPowerBonus = 2,
             },
@@ -72,8 +81,6 @@ namespace AdventurersGuild.Core
                 NameEn = "Guild Cat",
                 CostCopper = 1500,
                 MinReputation = 0,
-                AuraEs = "+4% Cobre ganado",
-                AuraEn = "+4% Copper earned",
                 CopperBonus = 0.04f,
                 InvasionPowerBonus = 1,
             },
@@ -85,8 +92,6 @@ namespace AdventurersGuild.Core
                 NameEn = "Wolf Pup",
                 CostCopper = 4500,
                 MinReputation = 10,
-                AuraEs = "+5% Crítico y +4 Defensa",
-                AuraEn = "+5% Crit & +4 Defense",
                 CritBonus = 0.05f,
                 InvasionPowerBonus = 4,
             },
@@ -98,8 +103,6 @@ namespace AdventurersGuild.Core
                 NameEn = "Forest Fox",
                 CostCopper = 4500,
                 MinReputation = 10,
-                AuraEs = "+5% Cobre y +4% EXP",
-                AuraEn = "+5% Copper & +4% XP",
                 CopperBonus = 0.05f,
                 ExpBonus = 0.04f,
                 InvasionPowerBonus = 3,
@@ -112,8 +115,6 @@ namespace AdventurersGuild.Core
                 NameEn = "Royal Azure Slime",
                 CostCopper = 15000,
                 MinReputation = 25,
-                AuraEs = "+8% EXP de grupo y +6 Defensa",
-                AuraEn = "+8% party XP & +6 Defense",
                 ExpBonus = 0.08f,
                 InvasionPowerBonus = 6,
             },
@@ -125,8 +126,6 @@ namespace AdventurersGuild.Core
                 NameEn = "Ember Fox",
                 CostCopper = 45000,
                 MinReputation = 45,
-                AuraEs = "+10% Crítico, +8% Cobre, +12 Defensa",
-                AuraEn = "+10% Crit, +8% Copper, +12 Defense",
                 CritBonus = 0.10f,
                 CopperBonus = 0.08f,
                 InvasionPowerBonus = 12,
@@ -139,8 +138,6 @@ namespace AdventurersGuild.Core
                 NameEn = "Arcane Owl",
                 CostCopper = 50000,
                 MinReputation = 50,
-                AuraEs = "+18% Regen Maná, +10% EXP, +12 Defensa",
-                AuraEn = "+18% Mana Regen, +10% XP, +12 Defense",
                 ManaRegenBonus = 0.18f,
                 ExpBonus = 0.10f,
                 InvasionPowerBonus = 12,
@@ -153,8 +150,6 @@ namespace AdventurersGuild.Core
                 NameEn = "Golden Griffin",
                 CostCopper = 150000,
                 MinReputation = 80,
-                AuraEs = "+12% EXP, +12% Cobre, +22 Defensa",
-                AuraEn = "+12% XP, +12% Copper, +22 Defense",
                 ExpBonus = 0.12f,
                 CopperBonus = 0.12f,
                 InvasionPowerBonus = 22,
@@ -167,8 +162,6 @@ namespace AdventurersGuild.Core
                 NameEn = "Guild Baby Dragon",
                 CostCopper = 400000,
                 MinReputation = 120,
-                AuraEs = "+18% EXP, +18% Cobre, +12% Crítico, +35 Defensa",
-                AuraEn = "+18% XP, +18% Copper, +12% Crit, +35 Defense",
                 ExpBonus = 0.18f,
                 CopperBonus = 0.18f,
                 CritBonus = 0.12f,

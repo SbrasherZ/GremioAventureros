@@ -95,6 +95,32 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
     public Outing ActiveOuting { get; private set; }
     public KingdomId ActiveKingdom => ActiveOuting != null ? ActiveOuting.Kingdom : BossKingdom;
     public DungeonPlan OutingPlan { get; private set; }
+
+    Outing synergyOf;
+    PartySynergyResult synergy;
+    // Titles, path, pet, party, world event, feast and chat blessing, as the fight reads them. The practice arena has them too.
+    public BossBonuses Bonuses
+    {
+        get
+        {
+            if (BossGuild == null) return GuildBonuses.None;
+            if (synergyOf != ActiveOuting)
+            {
+                synergyOf = ActiveOuting;
+                synergy = GuildBonuses.SynergyOf(BossGuild.PlayerClass, ActiveOuting?.Party);
+            }
+            return GuildBonuses.Of(BossGuild, synergy, GuildBootstrap.StreamHype.BlessingActive);
+        }
+    }
+
+    // Copper found on an outing goes through here: the dungeon's modifiers and the guild's bonuses count for every coin.
+    int FindCopper(int copper)
+    {
+        float factor = DungeonModifierRules.CopperMultiplier(OutingPlan?.Modifiers) * Bonuses.Copper;
+        copper = Math.Max(0, (int)Math.Round(copper * factor, MidpointRounding.AwayFromZero)); // shared with the party on the way back
+        OutingHaul.Copper += copper;
+        return copper;
+    }
     public int OutingRoomIndex { get; private set; }
     public int OutingRoomCount => OutingPlan?.Rooms.Count ?? 0;
     public DungeonRoom CurrentRoom => OutingPlan != null && OutingRoomIndex >= 0 && OutingRoomIndex < OutingPlan.Rooms.Count ? OutingPlan.Rooms[OutingRoomIndex] : null;
@@ -875,14 +901,13 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
                 Banner(Loc.T("¡ES UN MÍMICO! (Botín mejorado)", "IT'S A MIMIC! (Upgraded loot)"), 3.5f);
                 Note(Loc.T("¡Emboscada de Mímico! El botín del cofre sube una rareza.", "Mimic ambush! Chest loot upgraded by one rarity."));
             }
-            float copperMult = OutingPlan != null ? DungeonModifierRules.CopperMultiplier(OutingPlan.Modifiers) : 1f;
-            OutingHaul.Copper += Math.Max(0, (int)Math.Round(loot.Copper * copperMult, MidpointRounding.AwayFromZero)); // shared with the party on the way back
+            int chestCopper = FindCopper(loot.Copper);
             foreach (var (id, units) in loot.Resources) OutingHaul.AddResource(id, units - CarryResource(id, units));
             if (loot.Weapon != null && !CarryWeapon(loot.Weapon)) OutingHaul.Weapons.Add(loot.Weapon);
             CarryArmour(loot.Armour);
             string rarity = DisplayText.Of(loot.Rarity);
             var parts = new List<string>();
-            if (loot.Copper > 0) parts.Add(Currency.Format(loot.Copper));
+            if (chestCopper > 0) parts.Add(Currency.Format(chestCopper));
             for (int i = 0; i < loot.Resources.Count; i++)
             {
                 var (id, units) = loot.Resources[i];
@@ -1202,8 +1227,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
             BossGuild.Bestiary.RecordKill(e.Spec.Species, e.Spec.Elite != EliteKind.None, e.Spec.IsBoss, BossGuild.Day);
         // Once the outing is decided (the Boss fell: defeat, DECISIONES 2026-11-26) the fight still on screen earns nobody experience.
         int xp = ActiveOuting != null && OutingEnded ? 0 : e.Spec.XpFor(ActiveKingdom);
-        if (xp > 0 && OutingPlan != null)
-            xp = (int)Math.Round(xp * DungeonModifierRules.XpMultiplier(OutingPlan.Modifiers), MidpointRounding.AwayFromZero);
+        xp = (int)Math.Round(xp * DungeonModifierRules.XpMultiplier(OutingPlan?.Modifiers) * Bonuses.Xp, MidpointRounding.AwayFromZero);
         WaveXp += xp;
         TotalXp += xp;
         // Guild outings (dungeons and board errands) award kill XP; the practice arena, test crypts and test forest errands do not.

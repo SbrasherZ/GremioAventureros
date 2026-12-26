@@ -75,14 +75,14 @@ public partial class GuildBootstrap
         }
 
         GUILayout.Space(8f * s);
-        GUILayout.Label(Loc.T($"Títulos desbloqueados ({guild.UnlockedTitles.Count}/{TitleCatalog.All.Length}):", $"Unlocked titles ({guild.UnlockedTitles.Count}/{TitleCatalog.All.Length}):"), UiTheme.WindowSmall);
+        GUILayout.Label(Loc.T($"Títulos desbloqueados ({guild.UnlockedTitles.Count}/{TitleCatalog.AwardedCount}):", $"Unlocked titles ({guild.UnlockedTitles.Count}/{TitleCatalog.AwardedCount}):"), UiTheme.WindowSmall);
         titlesScroll = GUILayout.BeginScrollView(titlesScroll);
         for (int i = 0; i < TitleCatalog.All.Length; i++)
         {
             var t = TitleCatalog.All[i];
             bool owned = guild.UnlockedTitles.Contains(t.Id);
             if (!owned) continue;
-            string label = $"{(Loc.IsEnglish ? t.NameEn : t.NameEs)}";
+            string label = $"{(Loc.IsEnglish ? t.NameEn : t.NameEs)} ({TitleCatalog.Summary(t, Loc.IsEnglish)})";
             if (guild.EquippedTitle == t.Id) label = "★ " + label;
             if (GUILayout.Button(label, UiTheme.Button))
             {

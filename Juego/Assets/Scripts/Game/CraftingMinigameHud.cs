@@ -209,8 +209,8 @@ public sealed class CraftingMinigameHud : MonoBehaviour
 
     static void DrawCook(Rect body, CookFlameSession ck, float s) =>
         DrawBarGame(body,
-            Loc.T($"Punto de cocción · {ck.NormalizedScore * 100f:0}% · Buff +{ck.NormalizedScore * 50f:0}%",
-                  $"Heat control · {ck.NormalizedScore * 100f:0}% · Buff +{ck.NormalizedScore * 50f:0}%"),
+            Loc.T($"Punto de cocción · {ck.NormalizedScore * 100f:0}%",
+                  $"Heat control · {ck.NormalizedScore * 100f:0}%"),
             ck.TargetCenter - ck.TargetHalfWidth, ck.TargetCenter + ck.TargetHalfWidth, ck.Heat,
             new Color(0.96f, 0.56f, 0.16f, 0.70f), new Color(1f, 0.92f, 0.35f), ck.Elapsed / ck.Duration, s);
 

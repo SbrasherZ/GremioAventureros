@@ -140,7 +140,7 @@ public partial class GuildBootstrap
                 curSpec != null
                     ? Loc.T($"Activa: <color={GuildPetRules.TierHex(curSpec.Tier)}>[{GuildPetRules.TierLabel(curSpec.Tier)}]</color> {curSpec.NameEs} · Vínculo {guild.PetBond}/100",
                             $"Active: <color={GuildPetRules.TierHex(curSpec.Tier)}>[{GuildPetRules.TierLabel(curSpec.Tier, true)}]</color> {curSpec.NameEn} · Bond {guild.PetBond}/100")
-                    : Loc.T("No tienes mascota adoptada aún.", "No guild mascot adopted yet."),
+                    : Loc.T("No tienes mascota adoptada aún. Solo una a la vez: adoptar otra la reemplaza.", "No guild mascot adopted yet. One at a time: adopting another replaces it."),
                 UiTheme.WindowSmall);
             y += 28f * s;
 
@@ -154,7 +154,7 @@ public partial class GuildBootstrap
                 var sp = GuildPetRules.All[i];
                 bool isActive = guild.ActivePet == sp.Kind;
                 string name = Loc.IsEnglish ? sp.NameEn : sp.NameEs;
-                string aura = Loc.IsEnglish ? sp.AuraEn : sp.AuraEs;
+                string aura = sp.Aura(Loc.IsEnglish);
                 string tLabel = GuildPetRules.TierLabel(sp.Tier, Loc.IsEnglish);
                 string tHex = GuildPetRules.TierHex(sp.Tier);
                 GUI.Label(new Rect(0f, ry, (iw - 24f * s) * 0.70f, 42f * s),

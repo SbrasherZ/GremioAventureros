@@ -22,7 +22,7 @@ namespace AdventurersGuild.Core
         public const float BloodFrenzyXpFactor = 1.35f;
         public const float CursedMistEnemyHealthFactor = 1.15f;
         public const float CursedMistCopperFactor = 1.25f;
-        public const float AncientFortuneLootBonus = 0.35f;
+        public const int AncientFortuneRarityRolls = 1; // extra rarity rolls per chest, the best one counts
         public const float ShadowVeilSightFactor = 0.78f;
         public const float IronGolemPoiseBonus = 1.25f;
         public const double MimicChance = 0.12;
@@ -86,6 +86,25 @@ namespace AdventurersGuild.Core
             return f;
         }
 
+        public static float EnemyHealthMultiplier(IReadOnlyList<DungeonModifier> mods) =>
+            Has(mods, DungeonModifier.CursedMist) ? DungeonModifierTuning.CursedMistEnemyHealthFactor : 1f;
+
+        public static float EnemySightMultiplier(IReadOnlyList<DungeonModifier> mods) =>
+            Has(mods, DungeonModifier.ShadowVeil) ? DungeonModifierTuning.ShadowVeilSightFactor : 1f;
+
+        public static float PlayerPoiseMultiplier(IReadOnlyList<DungeonModifier> mods) =>
+            Has(mods, DungeonModifier.IronGolemBlessing) ? DungeonModifierTuning.IronGolemPoiseBonus : 1f;
+
+        public static int ChestRarityRolls(IReadOnlyList<DungeonModifier> mods) =>
+            Has(mods, DungeonModifier.AncientFortune) ? DungeonModifierTuning.AncientFortuneRarityRolls : 0;
+
+        static bool Has(IReadOnlyList<DungeonModifier> mods, DungeonModifier m)
+        {
+            for (int i = 0; i < (mods?.Count ?? 0); i++)
+                if (mods[i] == m) return true;
+            return false;
+        }
+
         public static float ManaCostMultiplier(IReadOnlyList<DungeonModifier> mods)
         {
             float f = 1f;
@@ -113,8 +132,8 @@ namespace AdventurersGuild.Core
             DungeonModifier.ArcaneEcho => english ? "-22% mana cost" : "-22% coste de maná",
             DungeonModifier.BloodFrenzy => english ? "+20% enemy dmg, +35% XP" : "+20% daño enemigo, +35% EXP",
             DungeonModifier.CursedMist => english ? "+15% enemy HP, +25% copper" : "+15% vida enemiga, +25% cobre",
-            DungeonModifier.AncientFortune => english ? "+35% chest loot quality" : "+35% calidad de cofres",
-            DungeonModifier.ShadowVeil => english ? "Enemies spot slower" : "Enemigos te detectan más lento",
+            DungeonModifier.AncientFortune => english ? "Chests roll their rarity once more" : "Los cofres tiran su rareza una vez más",
+            DungeonModifier.ShadowVeil => english ? "-22% enemy sight" : "-22% vista enemiga",
             DungeonModifier.IronGolemBlessing => english ? "+25% player poise" : "+25% aplomo del jugador",
             _ => "",
         };
