@@ -19,13 +19,21 @@ public static class GearIcons
     const string IconFolder = "Iconos/";
     static readonly Dictionary<string, Texture2D> iconCache = new Dictionary<string, Texture2D>();
 
-    // Item icon from Resources/Iconos/<resource id>.png (rendered from the item's 3D model); null when the item has none yet,
-    // which keeps the letter placeholder. Weapons and armour are generated gear without per-type icons yet.
+    // Item icon from Resources/Iconos/<id>.png (rendered in Blender from the 3D model).
+    // Supports resources, all 18 weapon families, and all 7 armour/garment slots.
     public static Texture2D Of(GearItem item)
     {
-        if (item == null || item.Kind != GearKind.Resource) return null;
-        return OfResource(item.ResourceId);
+        if (item == null) return null;
+        if (item.Kind == GearKind.Resource) return OfResource(item.ResourceId);
+        if (item.Kind == GearKind.Weapon && item.Weapon != null)
+            return OfWeapon(item.Weapon);
+        if (item.Kind is GearKind.Armour or GearKind.Garment)
+            return OfResource("armadura_" + item.Slot.ToString().ToLowerInvariant());
+        return null;
     }
+
+    public static Texture2D OfWeapon(Weapon w) =>
+        w == null ? null : OfResource("arma_" + w.Family.ToString().ToLowerInvariant());
 
     // Same lookup by resource id, for the inline icons of lists outside the inventory (what an adventurer carries, the storeroom).
     public static Texture2D OfResource(string resourceId)
@@ -50,6 +58,10 @@ public static class GearIcons
             rect.y + border,
             Mathf.Max(0f, rect.width - border * 2f),
             Mathf.Max(0f, rect.height - border * 2f));
+
+        // Subtle rarity-tinted studio backdrop so every inventory cell pops with color.
+        if (item != null)
+            DrawSolid(inner, Color.Lerp(IconTileColor, rarity, 0.22f));
 
         Texture2D icon = Of(item);
         if (icon != null)
