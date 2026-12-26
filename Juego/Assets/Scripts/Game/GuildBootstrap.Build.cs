@@ -80,6 +80,10 @@ public partial class GuildBootstrap
         (FurnitureType.ClassCrystal, null, 0, "Cristal de Vocación (gratis): permite verificar o elegir tu clase"),
         (FurnitureType.BossDesk, null, 0, "Escritorio y Sillón del Jefe (gratis): abre la Oficina del Jefe"),
         (FurnitureType.PurificationAltar, null, 0, "Altar de Purificación (gratis): abre Núcleos de Mazmorra (gacha) con Sellos Purificadores"),
+        (FurnitureType.BossTrophy, null, 90, "Trofeo de jefe: +5% daño de grupo y +5% reputación (hasta 3)"),
+        (FurnitureType.DisplayMannequin, null, 120, "Maniquí de exhibición: exhibe equipo del almacén (+15% valor de venta)"),
+        (FurnitureType.TreasuryVault, null, 100, "Bóveda del tesoro: muestra tu riqueza en montañas de oro crecientes"),
+        (FurnitureType.TrainingDummy, null, 80, "Muñeco de entrenamiento: +15 EXP/día a aventureros en el salón (hasta 3)"),
     };
 
     static readonly int[][] TabEntries =
@@ -93,7 +97,8 @@ public partial class GuildBootstrap
     {
         var item = Catalog[entry];
         if (item.building != null) return BuildTab.Functional;
-        if (item.model is FurnitureType.StorageRack or FurnitureType.ClassCrystal or FurnitureType.BossDesk or FurnitureType.PurificationAltar)
+        if (item.model is FurnitureType.StorageRack or FurnitureType.ClassCrystal or FurnitureType.BossDesk or FurnitureType.PurificationAltar
+            or FurnitureType.BossTrophy or FurnitureType.DisplayMannequin or FurnitureType.TreasuryVault or FurnitureType.TrainingDummy)
             return BuildTab.Functional;
         if (item.model == FurnitureType.Counter) return BuildTab.Functional;
         return Furniture.IsOutdoor(item.model) ? BuildTab.Outdoor : BuildTab.Indoor;
@@ -122,6 +127,7 @@ public partial class GuildBootstrap
         "Treasure Chest", "Hourglass", "Drinks Table", "Guildmaster Portrait",
         "Stone Plaza Bench", "Long Stone Planter", "Small Well", "Alchemy Table",
         "Storage Rack", "Vocation Crystal", "Purification Altar",
+        "Boss Trophy", "Display Mannequin", "Treasury Vault", "Training Dummy",
     };
 
     static string FurnitureLabel(FurnitureType type) =>
@@ -904,6 +910,7 @@ public partial class GuildBootstrap
                 placed[existing].piece.transform.SetPositionAndRotation(ghost.transform.position, ghost.transform.rotation);
             else
                 Place(selected, ghost.transform.position, ghost.transform.rotation, ghostSeed);
+        GuildSfx.PlayWoodPlace();
             Log($"Movido: {NameOf(selected)}");
             Save();
             return;
@@ -927,6 +934,7 @@ public partial class GuildBootstrap
         }
 
         Place(selected, ghost.transform.position, ghost.transform.rotation, ghostSeed);
+        GuildSfx.PlayWoodPlace();
         Log(stored >= 0 ? $"Colocado: {NameOf(selected)} (guardado)" : $"Construido: {NameOf(selected)}");
         if (stored < 0 && entry.building == null && Furniture.IsOutdoor(entry.model))
             guild.News.Add(guild.Day, NewsKind.NewPiece, ("X", NameOf(selected)));

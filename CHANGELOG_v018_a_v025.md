@@ -186,3 +186,37 @@ O abrir directamente `E:\GremioAventureros_v025\Juego` en Unity para probar `0.2
 - **Mostrador de tienda idéntico al de misiones y escala de fila rota**: reemplazados por modelos propios con medidas exactas (`5.20 m` vs `3.00 m`).
 - **Compilación Roslyn (`compilar.py`)**: `guild.Resources` corregido a `guild.Stock`. Resultado final: **0 errores en `Core`, `Game`, `Core.Tests` y `PlayModeTests`**.
 - **Nota**: El editor de Unity está abierto sobre `E:\GremioAventureros_v025\Juego` (`UnityLockfile` presente), por lo que no se cerró tu sesión; puedes dar **Play** directamente en Unity tras el reimportado.
+
+
+---
+
+## v0.2.7 — Audio Táctil, Progresión Visual en Blender, Cocina/Oficios Jugables, Subastas en Vivo y Torneos
+
+### 1. Audio Táctil ("Game Juice") — `Game/GuildSfx.cs`
+- SFX sintetizados proceduralmente con caché y compatibilidad con `BatchMute.Active`:
+  - `PlayCoinClink()` (monedas al vender/cobrar).
+  - `PlayWaxStamp()` (golpe de sello de cera al aprobar contratos en el mostrador).
+  - `PlayWoodPlace()` (madera firme al colocar muebles en modo construcción).
+  - `PlayGavelBang()` (doble golpe de mazo al abrir/cerrar subastas y torneos).
+  - `PlayGachaChime(Rarity)` (acorde ascendente según rareza al purificar Núcleos).
+
+### 2. 6 Nuevos Modelos Blender + Progresión Visual en el Salón
+- `herramientas/blender/props_progresion_v027.py`:
+  - **`Maniqui_v0/1.fbx`** (`656` tris): Maniquí de exhibición (`+15%` valor de venta).
+  - **`Tesoro_v0/1.fbx`** (`676` tris): Bóveda del tesoro con **4 niveles dinámicos de montones de oro y gemas** (`TreasuryVaultVisual`) que crecen con `guild.Copper`.
+  - **`Muneco_v0/1.fbx`** (`576`/`612` tris): Muñeco de entrenamiento (`+15 EXP/día` a aventureros en el salón al amanecer, hasta 3).
+  - **`TrofeoJefe_v0/1.fbx`** (conectado a `FurnitureType.BossTrophy`): `+5%` daño de grupo y `+5%` reputación.
+
+### 3. Cocina y Oficios Jugables (`F5`) — `Game/GuildBootstrap.Cooking.cs`
+- Prepara **Pan básico** y los **4 platos con buffs** (`Estofado`, `Asado`, `Sopa Arcana`, `Banquete`) usando el minijuego **`CookFlameSession`**.
+- Destila **`Sellos Purificadores`** con el minijuego **`AlchemistCauldronSession`** (`+1` sello extra con buen puntaje).
+- Practica **Sastrería** (`TailorSeamSession`) y **Curtiduría** (`TannerCutSession`) con XP bonus.
+
+### 4. Motor Viral para Streamers (`F7`): Subastas en Vivo y Torneos
+- **`Core/GuildAuction.cs`** + **`Game/GuildBootstrap.Auction.cs`**: subasta en vivo de 25 s para cualquier arma del almacén, pujas orgánicas de NPCs, soporte para chat `!pujar` (`TryViewerBid`), protección anti-snipe (+5 s), mazo `PlayGavelBang()` y pago directo a `guild.Copper`.
+- **`Core/GuildTournament.cs`**: torneos eliminatorios de 4 u 8 aventureros con narración ronda a ronda, coronación del campeón, `+30` de reputación y premio en cobre.
+
+### 5. Fragmentos de Núcleo (6 Tiers hasta `Mítico`) y Salida Rápida `[L]`
+- Los 6 tiers definitivos: `Común`, `Poco Común`, `Raro`, `Épico`, `Legendario`, `Mítico` (`CoreRules.RollTierForRank`).
+- Animación 3D de astillado (`CoreShatterRunner`) que reparte 1 fragmento a cada miembro de la party (`3 → 1` en el Altar).
+- Aviso de mazmorra completada con tecla **`[L]`** para salir cuando quieras sin expulsarte a la fuerza.

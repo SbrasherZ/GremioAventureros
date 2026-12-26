@@ -12,7 +12,8 @@ public enum FurnitureType
     Mailbox, BossDesk,
     VisitorChair, ContractCabinet, MapTable, RealmOrb, TrophyCase, BeastSkull, TreasureChest, Hourglass, LiquorTable, BossPortrait,
     StoneBench, StonePlanter, SmallWell, AlchemyTable,
-    StorageRack, ClassCrystal, PurificationAltar
+    StorageRack, ClassCrystal, PurificationAltar,
+    BossTrophy, DisplayMannequin, TreasuryVault, TrainingDummy
 }
 
 // A surface: one shared material and the metres one repeat of its texture covers.
@@ -122,6 +123,7 @@ public static partial class Furniture
         "Cofre del tesoro", "Reloj de arena", "Mesita de licores", "Retrato del Jefe",
         "Banco de plaza de piedra", "Jardinera larga de piedra", "Pozo chico", "Mesa de alquimia",
         "Estantería de almacén", "Cristal de vocación", "Altar de purificación",
+        "Trofeo de jefe", "Maniquí de exhibición", "Bóveda del tesoro", "Muñeco de entrenamiento",
     };
 
     // Pieces that do not take floor: they can sit under or over others and need no collider.
@@ -186,6 +188,10 @@ public static partial class Furniture
             FurnitureType.MissionBoard => $"Modelos/Gremio/Tablon_v{variant}",
             FurnitureType.StorageRack => $"Modelos/Gremio/Almacen_v{variant}",
             FurnitureType.PurificationAltar => $"Modelos/Gremio/AltarPurificacion_v{variant}",
+            FurnitureType.BossTrophy => $"Modelos/Gremio/TrofeoJefe_v{variant}",
+            FurnitureType.DisplayMannequin => $"Modelos/Gremio/Maniqui_v{variant}",
+            FurnitureType.TreasuryVault => $"Modelos/Gremio/Tesoro_v{variant}",
+            FurnitureType.TrainingDummy => $"Modelos/Gremio/Muneco_v{variant}",
             FurnitureType.Crystal => $"Modelos/Gremio/Cristal_v{variant}",
             FurnitureType.DisplayCase => $"Modelos/Gremio/Vitrina_v{variant}",
             FurnitureType.Bar => $"Modelos/Gremio/Barra_v{variant}",
@@ -327,6 +333,10 @@ public static partial class Furniture
 
             case FurnitureType.PurificationAltar:
                 AddPointLight(root.transform, new Vector3(0f, 1.85f, 0f), new Color(0.28f, 0.86f, 1.0f), 6.5f, 2.2f, false);
+                break;
+
+            case FurnitureType.TreasuryVault:
+                root.AddComponent<TreasuryVaultVisual>().BuildTiers();
                 break;
 
             case FurnitureType.Chair:
@@ -1114,6 +1124,72 @@ public sealed class StorageRackVisual : MonoBehaviour
     public void SetFillLevel(int totalItems)
     {
         int tier = totalItems <= 0 ? 0 : totalItems < 15 ? 1 : totalItems < 50 ? 2 : totalItems < 150 ? 3 : 4;
+        if (tier == lastTier) return;
+        lastTier = tier;
+        for (int i = 0; i < tiers.Count; i++)
+            if (tiers[i]) tiers[i].SetActive(i < tier);
+    }
+}
+
+// Progressively fills a Blender TreasuryVault dais with growing gold coin mounds & bars as guild.Copper rises.
+public sealed class TreasuryVaultVisual : MonoBehaviour
+{
+    readonly List<GameObject> tiers = new List<GameObject>(4);
+    int lastTier = -1;
+
+    public void BuildTiers()
+    {
+        ProceduralMesh.Init();
+        var goldMat = MaterialFor(new Color(0.96f, 0.78f, 0.22f), 0.94f, new Color(0.25f, 0.18f, 0.04f), false, null, 0.72f);
+        var gemMat = MaterialFor(new Color(0.26f, 0.82f, 1.0f), 0.1f, new Color(0.25f, 0.80f, 1.0f) * 1.8f, false, null, 0.92f);
+
+        GameObject MakeTier(string name)
+        {
+            var g = new GameObject(name);
+            g.transform.SetParent(transform, false);
+            g.SetActive(false);
+            tiers.Add(g);
+            return g;
+        }
+
+        void Add(Transform parent, Mesh mesh, Material mat, Vector3 pos, Vector3 scale, float yaw = 0f)
+        {
+            var go = new GameObject("Oro", typeof(MeshFilter), typeof(MeshRenderer));
+            go.transform.SetParent(parent, false);
+            go.transform.SetLocalPositionAndRotation(pos, Quaternion.Euler(0f, yaw, 0f));
+            go.transform.localScale = scale;
+            go.GetComponent<MeshFilter>().sharedMesh = mesh;
+            go.GetComponent<MeshRenderer>().sharedMaterial = mat;
+        }
+
+        // Tier 1 (500+): small coin stacks.
+        var t1 = MakeTier("Oro1").transform;
+        Add(t1, cylinder, goldMat, new Vector3(-0.34f, 0.34f, -0.18f), new Vector3(0.18f, 0.07f, 0.18f));
+        Add(t1, cylinder, goldMat, new Vector3(-0.14f, 0.32f, -0.22f), new Vector3(0.16f, 0.05f, 0.16f));
+
+        // Tier 2 (2000+): gold ingot row + taller piles.
+        var t2 = MakeTier("Oro2").transform;
+        for (int i = 0; i < 3; i++)
+            Add(t2, cube, goldMat, new Vector3(0.12f + i * 0.16f, 0.33f, -0.16f), new Vector3(0.13f, 0.08f, 0.24f), 6f);
+        Add(t2, cylinder, goldMat, new Vector3(-0.42f, 0.38f, -0.10f), new Vector3(0.22f, 0.11f, 0.22f));
+
+        // Tier 3 (8000+): overflowing mound + gems.
+        var t3 = MakeTier("Oro3").transform;
+        Add(t3, sphere, goldMat, new Vector3(-0.08f, 0.34f, -0.18f), new Vector3(0.56f, 0.22f, 0.38f));
+        Add(t3, sphere, gemMat, new Vector3(0.05f, 0.45f, -0.14f), Vector3.one * 0.09f);
+
+        // Tier 4 (25000+): massive royal hoard.
+        var t4 = MakeTier("Oro4").transform;
+        Add(t4, sphere, goldMat, new Vector3(0.24f, 0.42f, -0.14f), new Vector3(0.62f, 0.34f, 0.42f));
+        Add(t4, sphere, goldMat, new Vector3(-0.34f, 0.40f, -0.14f), new Vector3(0.54f, 0.28f, 0.38f));
+        Add(t4, sphere, gemMat, new Vector3(-0.22f, 0.56f, -0.12f), Vector3.one * 0.11f);
+
+        SetCopper(0);
+    }
+
+    public void SetCopper(int copper)
+    {
+        int tier = copper < 500 ? 0 : copper < 2000 ? 1 : copper < 8000 ? 2 : copper < 25000 ? 3 : 4;
         if (tier == lastTier) return;
         lastTier = tier;
         for (int i = 0; i < tiers.Count; i++)

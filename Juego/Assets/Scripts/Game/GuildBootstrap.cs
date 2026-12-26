@@ -228,6 +228,15 @@ public partial class GuildBootstrap : MonoBehaviour
         int total = (guild.Storage?.Count ?? 0) + (guild.ArmourStorage?.Count ?? 0);
         if (guild.Stock != null)
             foreach (var kv in guild.Stock) total += kv.Value;
+        for (int i = 0; i < placed.Count; i++)
+        {
+            if (!placed[i].piece) continue;
+            if (Catalog[placed[i].entry].model == FurnitureType.TreasuryVault)
+            {
+                var tv = placed[i].piece.GetComponent<TreasuryVaultVisual>();
+                if (tv) tv.SetCopper(guild.Copper);
+            }
+        }
         if (total == lastStorageRackTotal) return;
         lastStorageRackTotal = total;
         for (int i = 0; i < placed.Count; i++)
@@ -825,6 +834,8 @@ public partial class GuildBootstrap : MonoBehaviour
         UpdateTitlesShortcut();
         UpdateWorldEventsShortcut();
         UpdateAltarMenu(Keyboard.current);
+        UpdateTradesShortcut();
+        UpdateAuctionShortcut();
         TickRumours();
         TickHappiness();
         AdvanceViewerNotice();
@@ -1196,6 +1207,7 @@ public partial class GuildBootstrap : MonoBehaviour
     {
         if (guild.IsBloodMoon) guild.EmpowerForBloodMoon(mission);
         guild.Authorize(departing[0].Data, mission); // all passed CanAccept when joining; this takes it off the board and out of Reserved
+        GuildSfx.PlayWaxStamp();
         guild.ReleaseReserved(mission);
         RefreshBoards();
         foreach (var npc in departing)
@@ -3164,6 +3176,8 @@ public partial class GuildBootstrap : MonoBehaviour
         DrawTitlesAndPathsPanel();
         DrawWorldEventsPanel();
         DrawAltarMenu();
+        DrawTradesPanel();
+        DrawAuctionPanel();
         DrawClassTutorial();
         DrawClassMenu();
         DrawBossTutorial();

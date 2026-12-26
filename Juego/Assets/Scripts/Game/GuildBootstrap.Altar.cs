@@ -153,6 +153,7 @@ public partial class GuildBootstrap
         gachaOrb.GetComponent<MeshFilter>().sharedMesh = ProceduralMesh.sphere;
         gachaOrb.GetComponent<MeshRenderer>().sharedMaterial = CombatFx.Transparent(col, col * 3.0f);
         gachaRevealTimer = 2.6f;
+        GuildSfx.PlayGachaChime(rarity);
     }
 
     void DrawAltarMenu()

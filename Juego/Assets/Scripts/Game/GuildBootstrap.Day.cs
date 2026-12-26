@@ -89,6 +89,18 @@ public partial class GuildBootstrap
         if (dawn != null && dawn.Left.Count > 0) HandleDawnDepartures(dawn.Left);
         if (dawn != null) HandleLoyalStays(dawn.StayedLoyal);
         if (dawn != null && ScarRules.FadeBruises(guild.PlayerLook, guild.Day)) SpawnPlayerBody(); // fight bruises last ScarRules.BruiseDays
+        if (dawn != null)
+        {
+            int dummies = 0;
+            for (int i = 0; i < placed.Count && dummies < 3; i++)
+                if (Catalog[placed[i].entry].model == FurnitureType.TrainingDummy && placed[i].piece) dummies++;
+            if (dummies > 0)
+            {
+                int xp = dummies * 15;
+                for (int i = 0; i < guild.Adventurers.Count; i++)
+                    guild.Adventurers[i].Experience += xp;
+            }
+        }
         if (!ArrivalsOnHold && (guild.Capacity > lastCapacity || guild.NpcArrivalDue))
         {
             if (staggerArrivals)
