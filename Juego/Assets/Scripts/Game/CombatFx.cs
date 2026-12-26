@@ -676,6 +676,22 @@ public sealed partial class CombatFx : MonoBehaviour
     public void Whoosh(float pitch) { if (this) Play(sWhoosh, 0.45f, pitch * Random.Range(0.95f, 1.05f)); }
     public void Horn() { if (this) Play(sHorn, 0.9f, 1f); }
 
+    public void OverflowHorn()
+    {
+        if (!this) return;
+        Play(sHorn, 1.0f, 0.68f);
+    }
+
+    public void LevelUpPillar(Vector3 at)
+    {
+        if (!this) return;
+        Color gold = new Color(1f, 0.86f, 0.25f);
+        GroundRing(at, 0.35f, 3.0f, gold, 0.55f);
+        Puff(at + Vector3.up * 0.8f, 0.2f, 2.2f, gold, 0.85f, 3.8f, 0.45f);
+        Emit(flash, at + Vector3.up * 0.4f, Vector3.up, 42, 8.5f, 0.08f, 0.65f, 1.6f);
+        Play(sRing, 0.95f, 1.25f);
+    }
+
     public void StartCaveAmbience(float volume)
     {
         if (!this) return;

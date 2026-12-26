@@ -90,6 +90,11 @@ namespace AdventurersGuild.Core
         public readonly List<TitleId> UnlockedTitles = new List<TitleId>();
         public TitleId EquippedTitle;
         public ClassPath BossPath;
+        public int OverflowPressure;
+        public bool OverflowActive;
+        public WorldEventKind ActiveWorldEvent;
+        public int WorldEventUntilDay;
+        public int FeastBuffUntilDay;
         internal readonly int[] playerJobExperience = new int[GatherTuning.JobCount]; // per GatherJob for the Boss (in adventurer mode, PlayerAdventurer holds it); internal: SaveFormat reads and restores it
 
         public int BossJobExperience(GatherJob job)

@@ -118,6 +118,11 @@ namespace AdventurersGuild.Core
         public List<TitleId> UnlockedTitles;     // version 84: earned isekai titles
         public TitleId EquippedTitle;            // version 84: active equipped title
         public ClassPath BossPath;               // version 84: awakened Boss class path
+        public int OverflowPressure;             // version 85: uncleaned dungeon overflow pressure (0..100)
+        public bool OverflowActive;              // version 85: overflow event active
+        public WorldEventKind ActiveWorldEvent;  // version 85: multi-day world event
+        public int WorldEventUntilDay;           // version 85
+        public int FeastBuffUntilDay;            // version 85: tavern feast morale buff expiry day
         [IgnoreDataMember]
         public bool NeedsSaleListMigration;
     }
@@ -620,7 +625,8 @@ namespace AdventurersGuild.Core
         // 82: guild Bestiary tracking (SaveData.Bestiary); older saves load empty.
         // 83: weapon chronicle/temper/enchantment (WeaponData.History); older saves load null.
         // 84: isekai titles & awakened class paths (UnlockedTitles, EquippedTitle, BossPath).
-        public const int Version = 84;
+        // 85: dungeon overflows, world events & tavern feasts.
+        public const int Version = 85;
         const int OldDisplayCaseMaxLevel = 3;
         // A save from before happiness: each grudge already cost what a snub costs now. Never below 1, so nobody leaves on load.
         public static int OldSaveHappiness(int grudges) => Math.Max(1, Guild.StartHappiness + Guild.SnubHappiness * Math.Max(0, grudges));
@@ -1160,6 +1166,11 @@ namespace AdventurersGuild.Core
                 UnlockedTitles = g.UnlockedTitles.Count == 0 ? null : new List<TitleId>(g.UnlockedTitles),
                 EquippedTitle = g.EquippedTitle,
                 BossPath = g.BossPath,
+                OverflowPressure = g.OverflowPressure,
+                OverflowActive = g.OverflowActive,
+                ActiveWorldEvent = g.ActiveWorldEvent,
+                WorldEventUntilDay = g.WorldEventUntilDay,
+                FeastBuffUntilDay = g.FeastBuffUntilDay,
                 Rival = g.Rival,
                 Letters = g.Letters.ConvertAll(Of),
                 PendingReplies = g.PendingReplies.ConvertAll(Of),
@@ -1568,6 +1579,11 @@ namespace AdventurersGuild.Core
             if (d.UnlockedTitles != null) g.UnlockedTitles.AddRange(d.UnlockedTitles);
             g.EquippedTitle = d.EquippedTitle;
             g.BossPath = d.BossPath;
+            g.OverflowPressure = Math.Clamp(d.OverflowPressure, 0, DungeonOverflowTuning.MaxPressure);
+            g.OverflowActive = d.OverflowActive;
+            g.ActiveWorldEvent = d.ActiveWorldEvent;
+            g.WorldEventUntilDay = Math.Max(0, d.WorldEventUntilDay);
+            g.FeastBuffUntilDay = Math.Max(0, d.FeastBuffUntilDay);
             if (d.Version >= 76)
             {
                 g.CustomErrandCounter = Math.Max(0, d.CustomErrandCounter);
