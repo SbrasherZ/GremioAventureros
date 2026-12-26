@@ -335,6 +335,7 @@ public sealed partial class ArenaBootstrap
         if (banner != null && Time.unscaledTime < bannerUntil) DrawBanner(w, h, s);
 
         DrawControlsAndHints(w, h, s, topRightBottom);
+        DrawStyleComboHud(w, h, s, topRightBottom);
         DrawLootFeed(w, s, topRightBottom);
         if (BuildPanelOpen) BuildPanel(w, h);
         DrawOutingPause(w, h, s);
@@ -427,6 +428,62 @@ public sealed partial class ArenaBootstrap
         }
         GUI.contentColor = prevContent;
         GUI.color = prev;
+    }
+
+    void DrawStyleComboHud(float w, float h, float s, float topRightBottom)
+    {
+        if (!Player || Duelists != null) return;
+        var combo = Player.Combo;
+        if (combo.Count <= 0 && combo.Score <= 0f) return;
+        var rank = combo.Rank;
+        string rankLabel = CombatComboState.RankLabel(rank);
+        Color accent = rank switch
+        {
+            StyleRank.SSS => new Color(1f, 0.28f, 0.45f),
+            StyleRank.SS => new Color(1f, 0.55f, 0.15f),
+            StyleRank.S => new Color(1f, 0.85f, 0.22f),
+            StyleRank.A => new Color(0.85f, 0.45f, 1f),
+            StyleRank.B => new Color(0.35f, 0.85f, 1f),
+            StyleRank.C => new Color(0.45f, 0.95f, 0.55f),
+            _ => new Color(0.82f, 0.84f, 0.88f),
+        };
+        float panelW = Mathf.Round(176f * s);
+        float panelH = Mathf.Round(82f * s);
+        float margin = Mathf.Round(16f * s);
+        float y = Mathf.Max(h * 0.28f, topRightBottom + Mathf.Round(12f * s));
+        var rect = new Rect(w - panelW - margin, y, panelW, panelH);
+        DrawThemedFrame(rect, new Color(UiTheme.WindowBgColor.r, UiTheme.WindowBgColor.g, UiTheme.WindowBgColor.b, 0.72f), accent, 2);
+
+        if (!string.IsNullOrEmpty(rankLabel))
+        {
+            var prevCol = GUI.color;
+            var rankStyle = new GUIStyle(big) { fontSize = Mathf.RoundToInt(34f * s), fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft };
+            GUI.color = accent;
+            GUI.Label(new Rect(rect.x + 12f * s, rect.y + 4f * s, 96f * s, 40f * s), rankLabel, rankStyle);
+            GUI.color = prevCol;
+        }
+        var hitStyle = new GUIStyle(UiTheme.WindowTitle) { fontSize = Mathf.RoundToInt(14f * s), alignment = TextAnchor.MiddleRight };
+        GUI.Label(new Rect(rect.x + 8f * s, rect.y + 8f * s, rect.width - 18f * s, 22f * s), $"{combo.Count} HIT", hitStyle);
+
+        string title = CombatComboState.RankTitle(rank, Loc.IsEnglish);
+        if (!string.IsNullOrEmpty(title))
+        {
+            var subStyle = new GUIStyle(UiTheme.WindowSmall) { fontSize = Mathf.RoundToInt(11f * s), fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleRight };
+            GUI.color = accent;
+            GUI.Label(new Rect(rect.x + 8f * s, rect.y + 28f * s, rect.width - 18f * s, 18f * s), title, subStyle);
+            GUI.color = Color.white;
+        }
+
+        var barRect = new Rect(rect.x + 12f * s, rect.y + 50f * s, rect.width - 24f * s, 7f * s);
+        GUI.color = new Color(0f, 0f, 0f, 0.55f);
+        GUI.DrawTexture(barRect, Texture2D.whiteTexture);
+        GUI.color = accent;
+        GUI.DrawTexture(new Rect(barRect.x, barRect.y, barRect.width * combo.DecayShare, barRect.height), Texture2D.whiteTexture);
+        GUI.color = Color.white;
+
+        string bonus = Loc.T($"+{combo.CritBonus * 100f:0}% crít · +{(combo.XpMultiplier - 1f) * 100f:0}% EXP", $"+{combo.CritBonus * 100f:0}% crit · +{(combo.XpMultiplier - 1f) * 100f:0}% XP");
+        var capStyle = new GUIStyle(UiTheme.WindowSmall) { fontSize = Mathf.RoundToInt(10f * s), alignment = TextAnchor.MiddleCenter };
+        GUI.Label(new Rect(rect.x + 6f * s, rect.y + 59f * s, rect.width - 12f * s, 18f * s), bonus, capStyle);
     }
 
     void DrawBanner(float w, float h, float s)

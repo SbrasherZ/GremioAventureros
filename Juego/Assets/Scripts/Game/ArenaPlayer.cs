@@ -85,6 +85,9 @@ public sealed partial class ArenaPlayer : MonoBehaviour
     public Vigor Mana { get; private set; } // spent by magic skills and charged focus spells
     public Ki Ki { get; private set; } = new Ki(); // Brawler's combat resource: 0 at fight start, gained on hits and parries
     public readonly StatusSet Statuses = new StatusSet();
+    public readonly CombatComboState Combo = new CombatComboState();
+    public WeaponPassiveBonus WeaponPassives => WeaponPassiveRules.Evaluate(Loadout?.Main, Loadout?.Off);
+    public void AddShake(float amount) => shake = Mathf.Max(shake, Mathf.Clamp01(amount));
     public readonly BuffSet Buffs = new BuffSet();
     public readonly StatSheet Sheet = new StatSheet();
     public readonly Barrier Barrier = new Barrier(); // takes all incoming damage first (Damage)
@@ -579,6 +582,9 @@ public sealed partial class ArenaPlayer : MonoBehaviour
     void OnEnemyKilled(ArenaEnemy e)
     {
         if (!Alive || !e || e.Ally || e.Dueling) return;
+        Combo.Register(StyleEvent.Kill, e.Spec.IsBoss ? 2f : e.Spec.Elite != EliteKind.None ? 1.5f : 1f);
+        float vig = WeaponPassives.VigorOnKill;
+        if (vig > 0f) Vigor.Gain(vig);
         TryContagion(e);
         if (inPlayerBlow) { killedInBlow = true; return; }
         TryVanish();
@@ -671,6 +677,7 @@ public sealed partial class ArenaPlayer : MonoBehaviour
         bool alert = CombatAlert.IsAlert(now);
         float restPool = RestRules.PoolFactor(Resting);
         Buffs.Tick(dt);
+        Combo.Tick(dt);
         Sheet.Tick(dt);
         if (Barrier.Tick(dt)) Note?.Invoke("la barrera se disipa");
         Sheet.SyncBuffs(Buffs);
@@ -1291,7 +1298,9 @@ public sealed partial class ArenaPlayer : MonoBehaviour
         if (hits > 0)
         {
             Hits += hits;
+            Combo.Register(b.Heavy ? StyleEvent.HeavyHit : StyleEvent.LightHit, hits > 1 ? 1.25f : 1f);
             kick = b.Heavy ? 2.5f : 1.2f;
+            if (b.Heavy) AddShake(0.16f);
             arena.Fx.HitStop(b.Heavy ? CombatTuning.HitStopHeavy : CombatTuning.HitStopLight);
         }
         return hits;
@@ -2161,7 +2170,10 @@ public sealed partial class ArenaPlayer : MonoBehaviour
         {
             case DefenceResult.Parried:
                 GainKi(CombatTuning.KiPerParry + Passives.ParryKiBonus, Time.timeAsDouble);
+                Combo.Register(StyleEvent.Parry);
+                AddShake(0.22f);
                 arena.Fx.Parry(Rig.TipWorld(Loadout.HasShield ? 1 : 0));
+                arena.Fx.ParryShockwave(Rig.TipWorld(Loadout.HasShield ? 1 : 0));
                 arena.Fx.HitStop(CombatTuning.HitStopParry);
                 Note?.Invoke($"¡parry! {a.Id} · contraataque listo");
                 counterUntil = Time.time + CombatTuning.CounterWindow;
@@ -2319,6 +2331,11 @@ public sealed partial class ArenaPlayer : MonoBehaviour
             Note?.Invoke(broke ? $"¡barrera rota! pasan {through:0.#}" : $"barrera: absorbe {amount:0.#} · quedan {Barrier.Points:0}");
             amount = through;
             if (amount <= 0f) return;
+        }
+        if (from && !overTime)
+        {
+            amount *= WeaponPassives.DamageTakenFactor;
+            if (amount >= 16f) Combo.ResetOnHeavyHit();
         }
         if (!GodMode) Health = Mathf.Max(0, Health - amount);
         shake = Mathf.Max(shake, Mathf.Clamp(amount / 25f, 0.15f, 0.6f));

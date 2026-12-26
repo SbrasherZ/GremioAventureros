@@ -613,6 +613,46 @@ public sealed partial class CombatFx : MonoBehaviour
         Play(sRing, 1f, 1f);
     }
 
+    public void ParryShockwave(Vector3 at)
+    {
+        if (!this) return;
+        GroundRing(at, 0.3f, 3.2f, new Color(1f, 0.92f, 0.55f), 0.28f);
+        Shock(at, Vector3.up, 0.2f, 1.85f, new Color(1f, 0.96f, 0.72f), 0.26f);
+        Emit(sparks, at, Vector3.up, 28, 9f, 0.06f, 0.35f, 0.9f);
+        Play(sRing, 0.9f, 1.18f);
+    }
+
+    public void ElementalReactionBurst(Vector3 at, ElementalReactionKind kind, float aoERadius = 0f)
+    {
+        if (!this || kind == ElementalReactionKind.None) return;
+        Color tint = ReactionColor(kind);
+        float radius = aoERadius > 0f ? aoERadius : 1.9f;
+        Emit(flash, at, Vector3.up * 0.4f, 36, radius * 2.4f, 0.095f, 0.42f, 1.4f);
+        Puff(at, 0.18f, radius * 0.65f, tint, 0.75f, 3.6f, 0.28f);
+        Shock(at, Vector3.up, 0.18f, radius * 0.9f, tint, 0.32f);
+        if (aoERadius > 0f) GroundRing(at, 0.25f, aoERadius, tint, 0.38f);
+        float pitch = kind switch
+        {
+            ElementalReactionKind.ToxicIgnition or ElementalReactionKind.Overload => 0.72f,
+            ElementalReactionKind.Superconduct => 1.32f,
+            ElementalReactionKind.SacredPurge => 1.18f,
+            _ => 0.95f,
+        };
+        Play(sRing, 0.85f, pitch);
+    }
+
+    public static Color ReactionColor(ElementalReactionKind kind) => kind switch
+    {
+        ElementalReactionKind.Melt => new Color(1f, 0.52f, 0.16f),
+        ElementalReactionKind.Overload => new Color(1f, 0.28f, 0.55f),
+        ElementalReactionKind.Superconduct => new Color(0.55f, 0.92f, 1f),
+        ElementalReactionKind.ToxicIgnition => new Color(0.58f, 1f, 0.25f),
+        ElementalReactionKind.CursedHemorrhage => new Color(0.75f, 0.12f, 0.35f),
+        ElementalReactionKind.SacredPurge => new Color(1f, 0.95f, 0.52f),
+        ElementalReactionKind.PermafrostBind => new Color(0.38f, 0.85f, 0.72f),
+        _ => Color.white,
+    };
+
     // A spell bursting over an area: a ring of light thrown out to about its radius.
     public void AreaBurst(Vector3 at, float radius)
     {
