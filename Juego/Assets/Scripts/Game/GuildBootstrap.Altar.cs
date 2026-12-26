@@ -105,6 +105,7 @@ public partial class GuildBootstrap
             Rarity.Rare => new Color(0.28f, 0.62f, 1.0f),
             Rarity.Epic => new Color(0.76f, 0.34f, 1.0f),
             Rarity.Legendary => new Color(1.0f, 0.78f, 0.18f),
+            Rarity.Mythic => new Color(0.95f, 0.18f, 0.28f),
             _ => new Color(0.85f, 0.85f, 0.90f),
         };
         ProceduralMesh.Init();
@@ -128,7 +129,7 @@ public partial class GuildBootstrap
     {
         if (!showAltarMenu || guild == null) return;
         float s = UiTheme.Scale;
-        float w = 540f * s, h = 440f * s;
+        float w = 560f * s, h = 510f * s;
         var box = new Rect((Screen.width - w) * 0.5f, (Screen.height - h) * 0.5f, w, h);
         GUI.Box(box, GUIContent.none, UiTheme.Window);
         GUI.Box(box, GUIContent.none, UiTheme.Window);

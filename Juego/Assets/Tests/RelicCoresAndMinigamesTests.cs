@@ -12,12 +12,16 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(CoreTier.Common, CoreRules.TierForRank(Rank.F));
             Assert.AreEqual(CoreTier.Common, CoreRules.TierForRank(Rank.E));
             Assert.AreEqual(CoreTier.Uncommon, CoreRules.TierForRank(Rank.D));
-            Assert.AreEqual(CoreTier.Rare, CoreRules.TierForRank(Rank.B));
+            Assert.AreEqual(CoreTier.Rare, CoreRules.TierForRank(Rank.C));
+            Assert.AreEqual(CoreTier.Epic, CoreRules.TierForRank(Rank.B));
+            Assert.AreEqual(CoreTier.Legendary, CoreRules.TierForRank(Rank.A));
             Assert.AreEqual(CoreTier.Abyssal, CoreRules.TierForRank(Rank.S));
 
             Assert.Less(CoreRules.CrownSellPrice(CoreTier.Common), CoreRules.CrownSellPrice(CoreTier.Uncommon));
             Assert.Less(CoreRules.CrownSellPrice(CoreTier.Uncommon), CoreRules.CrownSellPrice(CoreTier.Rare));
-            Assert.Less(CoreRules.CrownSellPrice(CoreTier.Rare), CoreRules.CrownSellPrice(CoreTier.Abyssal));
+            Assert.Less(CoreRules.CrownSellPrice(CoreTier.Rare), CoreRules.CrownSellPrice(CoreTier.Epic));
+            Assert.Less(CoreRules.CrownSellPrice(CoreTier.Epic), CoreRules.CrownSellPrice(CoreTier.Legendary));
+            Assert.Less(CoreRules.CrownSellPrice(CoreTier.Legendary), CoreRules.CrownSellPrice(CoreTier.Abyssal));
 
             Assert.Less(CoreRules.GuildServiceFee(CoreTier.Common), CoreRules.GuildServiceFee(CoreTier.Abyssal));
         }

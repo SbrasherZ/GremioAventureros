@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace AdventurersGuild.Core
 {
-    public enum CoreTier { Common, Uncommon, Rare, Abyssal }
+    public enum CoreTier { Common, Uncommon, Rare, Epic, Legendary, Abyssal }
 
     public sealed class CorePurifyResult
     {
@@ -26,18 +26,22 @@ namespace AdventurersGuild.Core
         public const string CoreCommonId = "nucleo_comun";
         public const string CoreUncommonId = "nucleo_poco_comun";
         public const string CoreRareId = "nucleo_raro";
+        public const string CoreEpicId = "nucleo_epico";
+        public const string CoreLegendaryId = "nucleo_legendario";
         public const string CoreAbyssalId = "nucleo_abisal";
 
         public static readonly IReadOnlyList<string> AllCoreIds = Array.AsReadOnly(new[]
         {
-            CoreCommonId, CoreUncommonId, CoreRareId, CoreAbyssalId,
+            CoreCommonId, CoreUncommonId, CoreRareId, CoreEpicId, CoreLegendaryId, CoreAbyssalId,
         });
 
         public static CoreTier TierForRank(Rank r) => r switch
         {
             Rank.F or Rank.E => CoreTier.Common,
-            Rank.D or Rank.C => CoreTier.Uncommon,
-            Rank.B or Rank.A => CoreTier.Rare,
+            Rank.D => CoreTier.Uncommon,
+            Rank.C => CoreTier.Rare,
+            Rank.B => CoreTier.Epic,
+            Rank.A => CoreTier.Legendary,
             _ => CoreTier.Abyssal,
         };
 
@@ -46,6 +50,8 @@ namespace AdventurersGuild.Core
             CoreTier.Common => CoreCommonId,
             CoreTier.Uncommon => CoreUncommonId,
             CoreTier.Rare => CoreRareId,
+            CoreTier.Epic => CoreEpicId,
+            CoreTier.Legendary => CoreLegendaryId,
             _ => CoreAbyssalId,
         };
 
@@ -56,6 +62,8 @@ namespace AdventurersGuild.Core
             CoreCommonId => CoreTier.Common,
             CoreUncommonId => CoreTier.Uncommon,
             CoreRareId => CoreTier.Rare,
+            CoreEpicId => CoreTier.Epic,
+            CoreLegendaryId => CoreTier.Legendary,
             CoreAbyssalId => CoreTier.Abyssal,
             _ => null,
         };
@@ -63,8 +71,10 @@ namespace AdventurersGuild.Core
         public static string DisplayName(CoreTier t, bool english = false) => t switch
         {
             CoreTier.Common => english ? "Common Core (F–E)" : "Núcleo Común (F–E)",
-            CoreTier.Uncommon => english ? "Uncommon Core (D–C)" : "Núcleo Poco Común (D–C)",
-            CoreTier.Rare => english ? "Rare Core (B–A)" : "Núcleo Raro (B–A)",
+            CoreTier.Uncommon => english ? "Uncommon Core (D)" : "Núcleo Poco Común (D)",
+            CoreTier.Rare => english ? "Rare Core (C)" : "Núcleo Raro (C)",
+            CoreTier.Epic => english ? "Epic Core (B)" : "Núcleo Épico (B)",
+            CoreTier.Legendary => english ? "Legendary Core (A)" : "Núcleo Legendario (A)",
             _ => english ? "Abyssal Core (S)" : "Núcleo Abisal (S)",
         };
 
@@ -72,18 +82,22 @@ namespace AdventurersGuild.Core
         public static int CrownSellPrice(CoreTier t) => t switch
         {
             CoreTier.Common => 35,
-            CoreTier.Uncommon => 90,
-            CoreTier.Rare => 210,
-            _ => 520,
+            CoreTier.Uncommon => 80,
+            CoreTier.Rare => 160,
+            CoreTier.Epic => 320,
+            CoreTier.Legendary => 600,
+            _ => 1100,
         };
 
         // Fee charged by a guild that owns a Purification Altar.
         public static int GuildServiceFee(CoreTier t) => t switch
         {
             CoreTier.Common => 25,
-            CoreTier.Uncommon => 60,
-            CoreTier.Rare => 120,
-            _ => 300,
+            CoreTier.Uncommon => 50,
+            CoreTier.Rare => 100,
+            CoreTier.Epic => 180,
+            CoreTier.Legendary => 320,
+            _ => 550,
         };
 
         public static Rarity RollRarity(CoreTier tier, Random rng)
@@ -91,10 +105,12 @@ namespace AdventurersGuild.Core
             double r = rng.NextDouble();
             return tier switch
             {
-                CoreTier.Common => r < 0.58 ? Rarity.Common : r < 0.90 ? Rarity.Uncommon : Rarity.Rare,
-                CoreTier.Uncommon => r < 0.25 ? Rarity.Common : r < 0.72 ? Rarity.Uncommon : r < 0.95 ? Rarity.Rare : Rarity.Epic,
-                CoreTier.Rare => r < 0.40 ? Rarity.Uncommon : r < 0.80 ? Rarity.Rare : r < 0.97 ? Rarity.Epic : Rarity.Legendary,
-                _ => r < 0.25 ? Rarity.Rare : r < 0.68 ? Rarity.Epic : Rarity.Legendary,
+                CoreTier.Common => r < 0.65 ? Rarity.Common : r < 0.94 ? Rarity.Uncommon : Rarity.Rare,
+                CoreTier.Uncommon => r < 0.25 ? Rarity.Common : r < 0.78 ? Rarity.Uncommon : r < 0.97 ? Rarity.Rare : Rarity.Epic,
+                CoreTier.Rare => r < 0.22 ? Rarity.Uncommon : r < 0.76 ? Rarity.Rare : r < 0.96 ? Rarity.Epic : Rarity.Legendary,
+                CoreTier.Epic => r < 0.20 ? Rarity.Rare : r < 0.74 ? Rarity.Epic : r < 0.96 ? Rarity.Legendary : Rarity.Mythic,
+                CoreTier.Legendary => r < 0.22 ? Rarity.Epic : r < 0.76 ? Rarity.Legendary : Rarity.Mythic,
+                _ => r < 0.45 ? Rarity.Legendary : Rarity.Mythic,
             };
         }
 
