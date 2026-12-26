@@ -891,6 +891,8 @@ public partial class GuildBootstrap
 
     float SunElevationNow() => SunElevation(SkyKey((float)guild.DayFraction, out float t), t);
 
+    HallAtmosphereFx hallAtmosphere;
+
     void UpdateLight()
     {
         if (!skyTaken)
@@ -903,6 +905,7 @@ public partial class GuildBootstrap
         if (!sun) return;
         skyPainter ??= new SkyPainter();
         rainFx ??= RainFx.Create(transform);
+        hallAtmosphere ??= gameObject.GetComponent<HallAtmosphereFx>() ?? gameObject.AddComponent<HallAtmosphereFx>();
 
         if (Time.unscaledTime >= nextLampShadowUpdate)
         {
@@ -911,6 +914,8 @@ public partial class GuildBootstrap
         }
 
         float f = (float)guild.DayFraction;
+        GraphicsApplier.SetTimeOfDayGrading(f * 24f);
+        hallAtmosphere?.SetAtmosphere(f * 24f, GuildPrestigeRules.ForRank(guild.Rank).LightWarmth);
         int i = SkyKey(f, out float t);
         var (a, b) = (Sky[i - 1], Sky[i]);
         float sunElevation = SunElevation(i, t);

@@ -34,7 +34,7 @@ public partial class GuildBootstrap
     {
         if (!showTradesPanel || guild == null) return;
         float s = UiTheme.Scale;
-        float w = 520f * s, h = 440f * s;
+        float w = 520f * s, h = 500f * s;
         var box = new Rect((Screen.width - w) * 0.5f, (Screen.height - h) * 0.5f, w, h);
         GUI.Box(box, GUIContent.none, UiTheme.Window);
         GUI.Box(box, GUIContent.none, UiTheme.Window);
@@ -131,6 +131,40 @@ public partial class GuildBootstrap
             });
         }
         y += 38f * s;
+
+        GUI.Label(new Rect(x, y, iw, 20f * s),
+            Loc.T($"Taberna Viva · Manchas activas: {TavernService.ActiveMessCount}/{TavernServiceState.MaxMesses}",
+                  $"Living Tavern · Active messes: {TavernService.ActiveMessCount}/{TavernServiceState.MaxMesses}"), UiTheme.WindowSmall);
+        y += 22f * s;
+        GUI.enabled = !TavernService.HasWaiter && guild.Copper >= TavernServiceState.WaiterHireCost;
+        if (GUI.Button(new Rect(x, y, half, 26f * s),
+            TavernService.HasWaiter ? Loc.T("Ayudante contratado", "Waiter hired") : Loc.T($"Contratar ayudante ({TavernServiceState.WaiterHireCost}c)", $"Hire waiter ({TavernServiceState.WaiterHireCost}c)"), UiTheme.Button))
+        {
+            if (TavernService.HireWaiter(guild))
+            {
+                GuildSfx.PlayCoinClink();
+                tradesFeedback = Loc.T("¡Ayudante contratado! Limpiará la taberna automáticamente.", "Waiter hired! Will auto-clean the tavern.");
+                Save();
+            }
+        }
+        GUI.enabled = true;
+        if (GUI.Button(new Rect(x + half + 8f * s, y, half, 26f * s), Loc.T("Servir plato cocinado", "Serve cooked dish"), UiTheme.Button))
+        {
+            string[] order = { SurvivalTuning.FeastId, SurvivalTuning.ArcaneSoupId, SurvivalTuning.RoastId, SurvivalTuning.StewId, NeedsTuning.BreadId };
+            bool servedAny = false;
+            foreach (var dishId in order)
+            {
+                var (served, earned) = TavernService.ServeDish(dishId, guild);
+                if (!served) continue;
+                servedAny = true;
+                GuildSfx.PlayCoinClink();
+                tradesFeedback = Loc.T($"¡Plato servido! Ganaste +{earned}c y +3 Reputación.", $"Dish served! Earned +{earned}c & +3 Reputation.");
+                Save();
+                break;
+            }
+            if (!servedAny) tradesFeedback = Loc.T("No tienes platos cocinados en tu mochila.", "No cooked dishes in your backpack.");
+        }
+        y += 32f * s;
 
         if (!string.IsNullOrEmpty(tradesFeedback))
             GUI.Label(new Rect(x, y, iw, 34f * s), tradesFeedback, UiTheme.WindowText);

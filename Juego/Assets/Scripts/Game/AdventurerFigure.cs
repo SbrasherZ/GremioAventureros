@@ -72,7 +72,8 @@ public partial class AdventurerFigure : MonoBehaviour
     bool tagKnown;
     Color outfitColor;
     bool tagViewer, inParty, tagInParty, shown = true, simpleLod, distant, unscaledTime;
-    float scale = 1, legSwing = 1, yaw, yawSpeed, targetYaw, phase, walk, idleSeed, gestureClock, gesturePeriod, gesture = -1, lookYaw;
+    float scale = 1, legSwing = 1, yaw, yawSpeed, targetYaw, phase, walk, idleSeed, gestureClock, gesturePeriod, gesture = -1, lookYaw, celebrateTimer;
+    public Vector3? LookTarget;
     Vector3 lastPosition;
 
     // Combat poses (the arena's goblins): an arm's rotation set from outside replaces its walking swing; the torso leans by
@@ -682,6 +683,13 @@ public partial class AdventurerFigure : MonoBehaviour
     // A small gesture now (a raised hand), e.g. when the receptionist decides.
     public void Gesture() => gesture = 0;
 
+    // Joyful double-arm celebration bounce (promotions, won auctions, tournament victories).
+    public void Celebrate(float seconds = 1.8f)
+    {
+        celebrateTimer = Mathf.Max(celebrateTimer, seconds);
+        PlayFaceGesture(1);
+    }
+
     // Turns at once to a world heading in degrees (0: +z), e.g. to stand someone for a picture.
     public void FaceNow(float worldYaw)
     {
@@ -769,9 +777,27 @@ public partial class AdventurerFigure : MonoBehaviour
             g = gesture >= 1 ? 0 : Mathf.Sin(gesture * Mathf.PI);
             if (gesture >= 1) gesture = -1;
         }
-        lookYaw = Mathf.Lerp(lookYaw, still * IdleLookDeg * Mathf.Sin(t * 0.31f) * Mathf.Sin(t * 0.13f + 1), dt * 2);
-        torso.localRotation = Quaternion.Euler(TorsoPitch + still * 1.2f * Mathf.Sin(t * 1.7f), -swing * 0.12f, TorsoRoll + still * 1.3f * Mathf.Sin(t * 0.6f));
-        head.localRotation = Quaternion.Euler(-g * 10 - TorsoPitch * 0.6f + still * 1.5f * Mathf.Sin(t * 1.7f + 0.5f), lookYaw, 0);
+        float cel = 0f;
+        if (celebrateTimer > 0f)
+        {
+            celebrateTimer = Mathf.Max(0f, celebrateTimer - dt);
+            cel = Mathf.Clamp01(celebrateTimer / 0.35f);
+        }
+        float desiredLookYaw = still * IdleLookDeg * Mathf.Sin(t * 0.31f) * Mathf.Sin(t * 0.13f + 1);
+        if (LookTarget is Vector3 lt)
+        {
+            Vector3 to = lt - transform.position;
+            to.y = 0f;
+            if (to.sqrMagnitude > 0.04f)
+            {
+                float targetAngle = Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg;
+                desiredLookYaw = Mathf.Clamp(Mathf.DeltaAngle(yaw, targetAngle), -42f, 42f);
+            }
+        }
+        lookYaw = Mathf.Lerp(lookYaw, desiredLookYaw, dt * 4f);
+        float celBounce = cel > 0f ? Mathf.Abs(Mathf.Sin(t * 9f)) * 4f * cel : 0f;
+        torso.localRotation = Quaternion.Euler(TorsoPitch + still * 1.2f * Mathf.Sin(t * 1.7f) - celBounce, -swing * 0.12f, TorsoRoll + still * 1.3f * Mathf.Sin(t * 0.6f));
+        head.localRotation = Quaternion.Euler(-g * 10 - TorsoPitch * 0.6f + still * 1.5f * Mathf.Sin(t * 1.7f + 0.5f) - cel * 6f, lookYaw, 0);
         for (int i = 0; i < 2; i++)
         {
             Quaternion pose;
@@ -779,9 +805,10 @@ public partial class AdventurerFigure : MonoBehaviour
             else if (ArmOverride[i] is Vector3 o) pose = Quaternion.Euler(o);
             else
             {
-                float forward = armPose[i] + (i == 0 ? swing : -swing) * 0.7f * armSwing[i] + (i == 0 ? g * 62 : 0);
+                float celRaise = cel > 0f ? 142f * cel + Mathf.Sin(t * 10f + i * 1.2f) * 10f * cel : 0f;
+                float forward = armPose[i] + (i == 0 ? swing : -swing) * 0.7f * armSwing[i] + (i == 0 ? g * 62 : 0) + celRaise;
                 float breath = still * 1.5f * Mathf.Sin(t * 1.7f);
-                pose = Quaternion.Euler(-forward, 0, armRoll[i] + (i == 0 ? breath : -breath));
+                pose = Quaternion.Euler(-forward, 0, armRoll[i] + (i == 0 ? breath : -breath) + (cel > 0f ? (i == 0 ? 18f : -18f) * cel : 0f));
             }
             if (Rigged) SolveArm(i, pose, dt);
             else arms[i].localRotation = pose;

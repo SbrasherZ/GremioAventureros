@@ -50,9 +50,10 @@ public partial class GuildBootstrap
         GUI.Label(new Rect(x, y, iw, 28f * s), Loc.T("[ Licencias y Defensa del Gremio ]", "[ Guild Licenses & Defense ]"), UiTheme.WindowTitle);
         y += 32f * s;
 
-        float half = (iw - 8f * s) * 0.5f;
-        if (GUI.Button(new Rect(x, y, half, 26f * s), Loc.T("Licencias", "Licenses"), UiTheme.Button)) licensesTab = 0;
-        if (GUI.Button(new Rect(x + half + 8f * s, y, half, 26f * s), Loc.T("Invasión al Gremio", "Guild Invasion"), UiTheme.Button)) licensesTab = 1;
+        float third = (iw - 16f * s) / 3f;
+        if (GUI.Button(new Rect(x, y, third, 26f * s), Loc.T("Licencias", "Licenses"), UiTheme.Button)) licensesTab = 0;
+        if (GUI.Button(new Rect(x + third + 8f * s, y, third, 26f * s), Loc.T("Invasión", "Invasion"), UiTheme.Button)) licensesTab = 1;
+        if (GUI.Button(new Rect(x + (third + 8f * s) * 2f, y, third, 26f * s), Loc.T("Mascotas", "Mascots"), UiTheme.Button)) licensesTab = 2;
         y += 36f * s;
 
         if (licensesTab == 0)
@@ -81,7 +82,7 @@ public partial class GuildBootstrap
                 y += 44f * s;
             }
         }
-        else
+        else if (licensesTab == 1)
         {
             int trophies = CountPlacedModel(FurnitureType.BossTrophy);
             int dummies = CountPlacedModel(FurnitureType.TrainingDummy);
@@ -108,6 +109,39 @@ public partial class GuildBootstrap
                 }
                 licensesFeedback = Loc.IsEnglish ? res.SummaryEn : res.SummaryEs;
                 Save();
+            }
+        }
+        else
+        {
+            var curSpec = GuildPetRules.SpecOf(guild.ActivePet);
+            GUI.Label(new Rect(x, y, iw, 24f * s),
+                curSpec != null
+                    ? Loc.T($"Mascota activa: {curSpec.NameEs} · Vínculo {guild.PetBond}/100 ({curSpec.AuraEs})",
+                            $"Active mascot: {curSpec.NameEn} · Bond {guild.PetBond}/100 ({curSpec.AuraEn})")
+                    : Loc.T("No tienes mascota adoptada aún.", "No guild mascot adopted yet."),
+                UiTheme.WindowSmall);
+            y += 30f * s;
+            for (int i = 0; i < GuildPetRules.All.Count; i++)
+            {
+                var sp = GuildPetRules.All[i];
+                bool isActive = guild.ActivePet == sp.Kind;
+                string name = Loc.IsEnglish ? sp.NameEn : sp.NameEs;
+                string aura = Loc.IsEnglish ? sp.AuraEn : sp.AuraEs;
+                GUI.Label(new Rect(x, y, iw * 0.68f, 40f * s),
+                    $"{name} ({sp.CostCopper}c · {sp.MinReputation} Rep)\n<size=11>{aura}</size>", UiTheme.WindowSmall);
+                GUI.enabled = !isActive && GuildPetRules.CanAdopt(guild, sp.Kind);
+                if (GUI.Button(new Rect(x + iw * 0.70f, y + 6f * s, iw * 0.30f, 28f * s),
+                    isActive ? Loc.T("Activa", "Active") : Loc.T("Adoptar", "Adopt"), UiTheme.Button))
+                {
+                    if (GuildPetRules.TryAdopt(guild, sp.Kind))
+                    {
+                        GuildSfx.PlayGachaChime(Rarity.Rare);
+                        licensesFeedback = Loc.T($"¡Adoptaste a {name}! Acaríciala en el salón con [E].", $"Adopted {name}! Pet it in the hall with [E].");
+                        Save();
+                    }
+                }
+                GUI.enabled = true;
+                y += 48f * s;
             }
         }
 

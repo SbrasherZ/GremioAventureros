@@ -20,6 +20,8 @@ namespace AdventurersGuild.Core
         public double BossHunger;
         public double BossThirst;
         public List<int> UnlockedLicenses; // v0.2.8: GuildLicense enum indices
+        public int ActivePet; // v0.3.0: GuildPetKind enum index
+        public int PetBond;   // v0.3.0: 0..100 mascot bond
         public int[] Built; // per Building, by enum index
         public List<AdventurerData> Adventurers;
         public List<MissionData> Board;
@@ -1102,6 +1104,8 @@ namespace AdventurersGuild.Core
                 Version = Version, Copper = g.Copper, BossCopper = g.BossCopper, Debt = g.Debt, ResourceValue = g.ResourceValue,
                 BossNeedsSaved = true, BossHunger = g.BossHunger, BossThirst = g.BossThirst,
                 UnlockedLicenses = g.UnlockedLicenses.Count > 0 ? new List<int>(System.Linq.Enumerable.Select(g.UnlockedLicenses, l => (int)l)) : null,
+                ActivePet = (int)g.ActivePet,
+                PetBond = g.PetBond,
                 Built = (int[])g.built.Clone(),
                 Adventurers = g.Adventurers.ConvertAll(a => new AdventurerData
                 {
@@ -1330,6 +1334,9 @@ namespace AdventurersGuild.Core
                         g.UnlockedLicenses.Add((GuildLicense)val);
                 }
             }
+            if (Enum.IsDefined(typeof(GuildPetKind), d.ActivePet))
+                g.ActivePet = (GuildPetKind)d.ActivePet;
+            g.PetBond = Math.Clamp(d.PetBond, 0, GuildPetRules.MaxBond);
             if (story != null) g.Story = story;
             if (d.Built != null) Array.Copy(d.Built, g.built, Math.Min(d.Built.Length, g.built.Length));
             g.built[(int)Building.ShopCounter] = 1;

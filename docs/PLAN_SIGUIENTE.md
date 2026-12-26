@@ -1,6 +1,7 @@
 # Plan de los próximos pasos (para seguir sin Fable)
 
-> **Estado actual en rama `overhaul/v0.2.5` (2026-12-26)**: versión **`v0.2.9`** (**26/26 Unity EditMode PASS** en `6000.5.2f1`, 0 errores en `compilar.py`). El repositorio base `e:\GremioAventureros` permanece intacto en `0.1.7`.
+> **Estado actual en rama `overhaul/v0.2.5` (2026-12-26)**: versión **`v0.3.0`** (**30/30 Unity EditMode PASS** en `6000.5.2f1`, 0 errores en `compilar.py`). El repositorio base `e:\GremioAventureros` permanece intacto en `0.1.7`.
+> **Hecho en `v0.3.0`**: Tonemapping ACES + gradación por hora + `HallAtmosphereFx` + `GuildPrestigeRules`, animaciones `Celebrate()` y `LookTarget`, 10 modelos Blender + 4 iconos (`Yunque`, `Fogon`, `PodioSubasta` interactivos con `E`, y 4 Mascotas Isekai adoptables en `F3` / acariciables con `E`), Taberna Viva integrada en `F5`.
 > **Hecho en `v0.2.9`**:
 > - [x] Drop de `llave_jefe` en élites/jefes + `CofreJefe_v0/1.fbx` interactivo (`[E]`) en `DungeonRoomKind.Core`.
 > - [x] Taberna Viva (`Core/TavernService.cs`, `Game/GuildBootstrap.Tavern.cs`): manchas limpiables con `E`, servicio de platos (+25% con licencia `GourmetTavern`) y ayudante opcional (`300c`).

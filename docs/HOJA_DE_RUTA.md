@@ -2,7 +2,7 @@
 
 Qué tiene que estar hecho y decidido en cada etapa. El diseño completo está en [DISENO.md](DISENO.md); las decisiones y sus motivos, en [DECISIONES.md](DECISIONES.md). Actualizar este archivo al cerrar cada punto.
 
-Estado al 2026-12-26: **pre-alfa v0.2.9** (rama `overhaul/v0.2.5`, repo original `master` sigue en `0.1.7`).
+Estado al 2026-12-26: **v0.3.0** (rama `overhaul/v0.2.5`, repo original `master` sigue en `0.1.7`).
 
 ## Pre-alfa — el modo Jefe en solitario se puede jugar
 Meta: que gestionar el gremio divierta una hora seguida, en cajas grises y sin red.

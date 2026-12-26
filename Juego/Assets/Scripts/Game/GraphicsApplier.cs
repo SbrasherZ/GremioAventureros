@@ -25,8 +25,8 @@ public enum ResolvedUpscaler
 public static class GraphicsApplier
 {
     const float PostProcessVolumePriority = 100f;
-    const float BloomIntensity = 0.25f;
-    const float BloomThreshold = 1f;
+    const float BloomIntensity = 0.34f;
+    const float BloomThreshold = 0.92f;
     const float BloomScatter = 0.5f;
     const float VignetteIntensity = 0.2f;
     const float VignetteSmoothness = 0.25f;
@@ -90,6 +90,21 @@ public static class GraphicsApplier
             if (runtimeBloom != null)
                 runtimeBloom.intensity.Override(BloomIntensity);
         }
+    }
+
+    public static void SetTimeOfDayGrading(float hourOfDay)
+    {
+        if (runtimeWhiteBalance == null || runtimeColorAdjustments == null || !GameSettings.VignetteAndColorGrading) return;
+        float h = Mathf.Repeat(hourOfDay, 24f);
+        float temp;
+        float sat;
+        if (h < 6f) { temp = -10f; sat = 2f; }
+        else if (h < 9f) { float t = (h - 6f) / 3f; temp = Mathf.Lerp(14f, HouseTemperature, t); sat = Mathf.Lerp(10f, ColorGradingSaturation, t); }
+        else if (h < 17f) { temp = HouseTemperature; sat = ColorGradingSaturation; }
+        else if (h < 20.5f) { float t = (h - 17f) / 3.5f; temp = Mathf.Lerp(HouseTemperature, 22f, Mathf.Sin(t * Mathf.PI)); sat = Mathf.Lerp(ColorGradingSaturation, 14f, Mathf.Sin(t * Mathf.PI)); }
+        else { float t = Mathf.Clamp01((h - 20.5f) / 2.5f); temp = Mathf.Lerp(HouseTemperature, -10f, t); sat = Mathf.Lerp(ColorGradingSaturation, 2f, t); }
+        runtimeWhiteBalance.temperature.Override(temp);
+        runtimeColorAdjustments.saturation.Override(sat);
     }
 
     static Camera guildCamera;
@@ -606,7 +621,7 @@ public static class GraphicsApplier
 
         runtimeTonemapping.active = true;
         runtimeTonemapping.mode.overrideState = true;
-        runtimeTonemapping.mode.value = TonemappingMode.Neutral;
+        runtimeTonemapping.mode.value = TonemappingMode.ACES;
         runtimeWhiteBalance.active = true;
         runtimeWhiteBalance.temperature.overrideState = true;
         runtimeWhiteBalance.temperature.value = HouseTemperature;

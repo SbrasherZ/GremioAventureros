@@ -273,3 +273,35 @@ O abrir directamente `E:\GremioAventureros_v025\Juego` en Unity para probar `0.2
 - `bundleVersion: 0.2.9` (`Juego/ProjectSettings/ProjectSettings.asset`).
 - Roslyn (`compilar.py`): **0 errores** en `Core`, `Game`, `Core.Tests` y `PlayModeTests`.
 - Unity `6000.5.2f1` Batchmode EditMode: **`UNITY_EXIT=0 · RESULT=Passed · TOTAL=26 · PASSED=26 · FAILED=0`**.
+
+
+---
+
+## v0.3.0 — Gráficos Cinematográficos ACES, Atmósfera del Salón, Animaciones, Estaciones 3D, Mascotas Isekai y Taberna Viva
+
+### 1. Salto Gráfico y Atmósfera (`Game/GraphicsApplier.cs`, `Game/HallAtmosphereFx.cs`)
+- **Tonemapping ACES** y **Bloom calibrado** (`0.34f`, threshold `0.92f`) para un look anime/isekai mucho más cinematográfico.
+- **Gradación dinámica por hora del día** (`SetTimeOfDayGrading`): temperatura cálida al amanecer (`+14`), atardecer dorado (`+22`) y noche fría (`-10`).
+- **Partículas ambientales del salón (`HallAtmosphereFx`)**: motas doradas flotando en haces de sol y brasas ascendentes que escalan con el rango/prestigio del gremio (`Core/GuildPrestige.cs`).
+
+### 2. Mejoras de Animación (`Game/AdventurerFigure.cs`, `Game/CombatFx.cs`)
+- **`Celebrate(seconds)`**: animación alegre levantando ambos brazos con rebote corporal y gesto facial de felicidad.
+- **`LookTarget`**: seguimiento suave de la cabeza/mirada (`±42°`) hacia un objetivo en lugar de solo mirar al azar.
+- **`CombatFx.PetHeartBurst(pos)`**: explosión de partículas cálidas rosas/doradas al acariciar mascotas.
+
+### 3. 10 Nuevos Modelos Blender 3D + 4 Iconos `256×256` RGBA (`herramientas/blender/estaciones_y_mascotas_v030.py`)
+- **Estaciones físicas interactivas (`[E]`)** (`Game/GuildBootstrap.Stations.cs`):
+  - **`Yunque_v0/1.fbx`** (`140c`, `yunque.png`): abre Forja Rúnica (`F9`).
+  - **`Fogon_v0/1.fbx`** (`130c`, `fogon.png`): abre Cocina, Oficios y Taberna Viva (`F5`).
+  - **`PodioSubasta_v0/1.fbx`** (`160c`, `podio_subasta.png`): abre Subastas en Vivo y Torneos (`F7`).
+- **4 Mascotas Isekai 3D** (`Core/GuildPets.cs`, `Game/GuildBootstrap.Pets.cs`, `mascota_gremio.png`):
+  - **`MascotaSlime_v0.fbx`** (*Slime Celeste Real*, `+6% EXP`), **`MascotaZorro_v0.fbx`** (*Zorro de Brasas*, `+8% Crít / +5% Cobre`), **`MascotaBuho_v0.fbx`** (*Búho Arcano*, `+15% Regen Maná / +8% EXP`), **`MascotaDragon_v0.fbx`** (*Dragón Bebé del Gremio*, `+10% EXP / +10% Cobre / +20 Defensa`).
+  - Adopción en **`F3 → Mascotas`**, paseo/flote vivo en el salón, caricia con **`E`** (`+5` vínculo hasta `100`, `+4` felicidad a todo el gremio), persistidas en `Core/Save.cs`.
+
+### 4. Taberna Viva Integrada en `F5` (`Game/GuildBootstrap.Cooking.cs`)
+- Contador de manchas activas, botón para **contratar ayudante (`300c`)** y botón para **servir plato cocinado** (`ServeDish`, `+25%` con licencia *Taberna Gourmet*).
+
+### 5. Verificación (`v0.3.0`)
+- `bundleVersion: 0.3.0` (`Juego/ProjectSettings/ProjectSettings.asset`).
+- Roslyn (`compilar.py`): **0 errores** en `Core`, `Game`, `Core.Tests` y `PlayModeTests`.
+- Unity `6000.5.2f1` Batchmode EditMode (`GuildPetsAndPrestigeTests` + 8 suites): **`UNITY_EXIT=0 · RESULT=Passed · TOTAL=30 · PASSED=30 · FAILED=0`**.

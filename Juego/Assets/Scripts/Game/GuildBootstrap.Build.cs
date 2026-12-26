@@ -84,6 +84,9 @@ public partial class GuildBootstrap
         (FurnitureType.DisplayMannequin, null, 120, "Maniquí de exhibición: exhibe equipo del almacén (+15% valor de venta)"),
         (FurnitureType.TreasuryVault, null, 100, "Bóveda del tesoro: muestra tu riqueza en montañas de oro crecientes"),
         (FurnitureType.TrainingDummy, null, 80, "Muñeco de entrenamiento: +15 EXP/día a aventureros en el salón (hasta 3)"),
+        (FurnitureType.RunicAnvil, null, 140, "Yunque rúnico (E): abre Forja Rúnica, temple e infusión elemental [F9]"),
+        (FurnitureType.KitchenHearth, null, 130, "Fogón de cocina (E): abre Cocina, Oficios y Taberna Viva [F5]"),
+        (FurnitureType.AuctionPodium, null, 160, "Podio de subastas (E): abre Subastas en Vivo y Torneos [F7]"),
     };
 
     static readonly int[][] TabEntries =
@@ -98,7 +101,8 @@ public partial class GuildBootstrap
         var item = Catalog[entry];
         if (item.building != null) return BuildTab.Functional;
         if (item.model is FurnitureType.StorageRack or FurnitureType.ClassCrystal or FurnitureType.BossDesk or FurnitureType.PurificationAltar
-            or FurnitureType.BossTrophy or FurnitureType.DisplayMannequin or FurnitureType.TreasuryVault or FurnitureType.TrainingDummy)
+            or FurnitureType.BossTrophy or FurnitureType.DisplayMannequin or FurnitureType.TreasuryVault or FurnitureType.TrainingDummy
+            or FurnitureType.RunicAnvil or FurnitureType.KitchenHearth or FurnitureType.AuctionPodium)
             return BuildTab.Functional;
         if (item.model == FurnitureType.Counter) return BuildTab.Functional;
         return Furniture.IsOutdoor(item.model) ? BuildTab.Outdoor : BuildTab.Indoor;
@@ -128,6 +132,7 @@ public partial class GuildBootstrap
         "Stone Plaza Bench", "Long Stone Planter", "Small Well", "Alchemy Table",
         "Storage Rack", "Vocation Crystal", "Purification Altar",
         "Boss Trophy", "Display Mannequin", "Treasury Vault", "Training Dummy",
+        "Runic Anvil", "Kitchen Hearth", "Auction Podium",
     };
 
     static string FurnitureLabel(FurnitureType type) =>

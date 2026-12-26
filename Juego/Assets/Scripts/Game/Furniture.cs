@@ -13,7 +13,8 @@ public enum FurnitureType
     VisitorChair, ContractCabinet, MapTable, RealmOrb, TrophyCase, BeastSkull, TreasureChest, Hourglass, LiquorTable, BossPortrait,
     StoneBench, StonePlanter, SmallWell, AlchemyTable,
     StorageRack, ClassCrystal, PurificationAltar,
-    BossTrophy, DisplayMannequin, TreasuryVault, TrainingDummy
+    BossTrophy, DisplayMannequin, TreasuryVault, TrainingDummy,
+    RunicAnvil, KitchenHearth, AuctionPodium
 }
 
 // A surface: one shared material and the metres one repeat of its texture covers.
@@ -124,6 +125,7 @@ public static partial class Furniture
         "Banco de plaza de piedra", "Jardinera larga de piedra", "Pozo chico", "Mesa de alquimia",
         "Estantería de almacén", "Cristal de vocación", "Altar de purificación",
         "Trofeo de jefe", "Maniquí de exhibición", "Bóveda del tesoro", "Muñeco de entrenamiento",
+        "Yunque rúnico", "Fogón de cocina", "Podio de subastas",
     };
 
     // Pieces that do not take floor: they can sit under or over others and need no collider.
@@ -192,6 +194,9 @@ public static partial class Furniture
             FurnitureType.DisplayMannequin => $"Modelos/Gremio/Maniqui_v{variant}",
             FurnitureType.TreasuryVault => $"Modelos/Gremio/Tesoro_v{variant}",
             FurnitureType.TrainingDummy => $"Modelos/Gremio/Muneco_v{variant}",
+            FurnitureType.RunicAnvil => $"Modelos/Gremio/Yunque_v{variant}",
+            FurnitureType.KitchenHearth => $"Modelos/Gremio/Fogon_v{variant}",
+            FurnitureType.AuctionPodium => $"Modelos/Gremio/PodioSubasta_v{variant}",
             FurnitureType.Crystal => $"Modelos/Gremio/Cristal_v{variant}",
             FurnitureType.DisplayCase => $"Modelos/Gremio/Vitrina_v{variant}",
             FurnitureType.Bar => $"Modelos/Gremio/Barra_v{variant}",

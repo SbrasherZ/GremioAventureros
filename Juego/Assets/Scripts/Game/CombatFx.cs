@@ -676,6 +676,31 @@ public sealed partial class CombatFx : MonoBehaviour
     public void Whoosh(float pitch) { if (this) Play(sWhoosh, 0.45f, pitch * Random.Range(0.95f, 1.05f)); }
     public void Horn() { if (this) Play(sHorn, 0.9f, 1f); }
 
+    public static void PetHeartBurst(Vector3 pos)
+    {
+        var go = new GameObject("PetHeartBurst");
+        go.transform.position = pos;
+        var ps = go.AddComponent<ParticleSystem>();
+        var main = ps.main;
+        main.duration = 0.45f;
+        main.loop = false;
+        main.startLifetime = new ParticleSystem.MinMaxCurve(0.65f, 1.15f);
+        main.startSpeed = new ParticleSystem.MinMaxCurve(0.7f, 1.6f);
+        main.startSize = new ParticleSystem.MinMaxCurve(0.08f, 0.15f);
+        main.startColor = new ParticleSystem.MinMaxGradient(new Color(1f, 0.45f, 0.68f), new Color(1f, 0.85f, 0.30f));
+        main.gravityModifier = -0.35f;
+        var em = ps.emission;
+        em.rateOverTime = 0f;
+        em.SetBursts(new[] { new ParticleSystem.Burst(0f, 18) });
+        var sh = ps.shape;
+        sh.shapeType = ParticleSystemShapeType.Sphere;
+        sh.radius = 0.25f;
+        var r = go.GetComponent<ParticleSystemRenderer>();
+        r.sharedMaterial = new Material(Shader.Find("Universal Render Pipeline/Particles/Unlit") ?? Shader.Find("Sprites/Default"));
+        ps.Play();
+        Destroy(go, 1.6f);
+    }
+
     public void OverflowHorn()
     {
         if (!this) return;
