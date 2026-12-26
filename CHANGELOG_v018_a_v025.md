@@ -310,3 +310,13 @@ O abrir directamente `E:\GremioAventureros_v025\Juego` en Unity para probar `0.2
 - `bundleVersion: 0.3.0` (`Juego/ProjectSettings/ProjectSettings.asset`).
 - Roslyn (`compilar.py`): **0 errores** en `Core`, `Game`, `Core.Tests` y `PlayModeTests`.
 - Unity `6000.5.2f1` Batchmode EditMode (`GuildPetsAndPrestigeTests` + 8 suites): **`UNITY_EXIT=0 · RESULT=Passed · TOTAL=30 · PASSED=30 · FAILED=0`**.
+
+
+### 6. Asedio de 2 Fases (`Modo Descanso ↔ Modo Combate`) y Murallas Progresivas `0–5`
+- **`Core/SiegeRules.cs` & `Core/Save.cs`**:
+  - 6 niveles de muralla (`0`: abierta `0 HP` → `1`: Empalizada simple `400 HP` → `2`: Empalizada reforzada `800 HP` → `3`: Piedra rústica `1400 HP` → `4`: Sillares `2200 HP` → `5`: Muralla Imperial `3500 HP`), **`+25%` HP** con licencia *Bóveda Blindada*, persistido en `Save.cs`.
+  - **Fase 1 (`GateDefense`)**: 3 oleadas frente al portón; los enemigos priorizan derribar el portón y cruzar la línea invisible (`z <= -10.5`). Si logran pasar quedan en `BreachedEnemies`. Victoria perfecta (`0` infiltrados) = **`+150c`, `+20 Rep` y `0c` de reparación**.
+  - **Fase 2 (`TownDefense`)**: si hubo brechas (o caíste en Fase 1), respawneas en la plaza con las casas/tiendas del pueblo; los invasores dañan propiedad (factura de reparaciones al Gremio y a los dueños afectados). Al terminar pulsas **`[L]`** para volver al **Modo Descanso**.
+- **`herramientas/blender/murallas_v031.py`**: 5 modelos Blender **`Muralla_v1.fbx`..`Muralla_v5.fbx`** exportados con `axis_forward='Z', axis_up='Y'`.
+- **`Game/ArenaBootstrap.Siege.cs` & `Game/GuildBootstrap.Licenses.cs` (`F3 → Invasión`)**: botón para mejorar muralla, botón **`¡Defender el Portón en Persona! (Modo Combate)`** y resolución rápida opcional.
+- **Verificación**: Roslyn `compilar.py` **0 errores** + Unity `6000.5.2f1` EditMode **`17/17 PASS`**.

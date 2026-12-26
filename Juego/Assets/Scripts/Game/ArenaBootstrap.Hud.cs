@@ -194,6 +194,7 @@ public sealed partial class ArenaBootstrap
             GUI.DrawTexture(new Rect(0, 0, w, h), Texture2D.whiteTexture);
         }
         DrawCryptFade(w, h);
+        DrawSiegeHud();
         GUI.color = Color.white;
 
         EnemyBars();

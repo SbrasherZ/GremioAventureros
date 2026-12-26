@@ -186,7 +186,13 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         Player.AttachBody(BossLook ?? new CharacterLook { Name = "Jefe" }, BossGear, BossClass);
         Cursor.lockState = CursorLockMode.Locked;
         outingStartUnscaled = Time.unscaledTime;
-        if (HasPendingCryptTest)
+        if (PendingSiege != null)
+        {
+            var s = PendingSiege;
+            PendingSiege = null;
+            BeginSiege(s);
+        }
+        else if (HasPendingCryptTest)
         {
             BeginPendingCryptTest();
         }
@@ -216,6 +222,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         Enemies.RemoveAll(e => !e);
         if (Party.Length > 0 && Array.TrueForAll(Party, p => !p)) Party = Array.Empty<ArenaEnemy>();
         UpdatePuddles();
+        if (InSiege) TickSiege();
         if (ActiveOuting != null)
         {
             UpdateCryptFade();
@@ -1228,6 +1235,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         if (e.Spec.Species == Species.Slime && e.Spec.Element != Element.None) Puddle(e.transform.position, e.Spec.Element, e.Spec.Small ? 0.8f : 1.3f);
         OnForestEnemyKilled(e);
         TryDropBossKey(e);
+        OnSiegeEnemyKilled(e);
         EnemyKilled?.Invoke(e);
     }
 

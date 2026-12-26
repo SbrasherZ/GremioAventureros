@@ -1,0 +1,426 @@
+using System.Collections.Generic;
+using AdventurersGuild.Core;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+// Live 2-Phase Siege Defense (Modo Descanso <-> Modo Combate):
+// - Phase 1 (GateDefense): defend the progressive Blender wall/gate (levels 0..5) against 3 waves.
+//   Enemies prioritize breaking the gate and crossing the breach line (z <= -10.5f) into the town.
+// - Phase 2 (TownDefense): if any enemies breached (or the player falls at the gate), respawn in the
+//   town plaza and protect town houses/shops from property-damaging invaders before returning to the guild.
+public sealed partial class ArenaBootstrap
+{
+    public static SiegeSession PendingSiege;
+
+    const float SiegeGateZ = -8.0f;
+    const float SiegeBreachZ = -10.5f;
+    const float SiegeEngageRange = 3.2f;
+    const float SiegeEnemyMoveSpeed = 3.1f;
+
+    SiegeSession activeSiege;
+    GameObject siegeRoot;
+    readonly List<SiegeHouseNode> siegeHouses = new List<SiegeHouseNode>();
+    readonly Dictionary<ArenaEnemy, SiegeEnemyEntry> siegeEnemyMeta = new Dictionary<ArenaEnemy, SiegeEnemyEntry>();
+    readonly Dictionary<ArenaEnemy, float> siegeHitTimers = new Dictionary<ArenaEnemy, float>();
+    float siegeWaveDelay;
+
+    sealed class SiegeHouseNode
+    {
+        public Vector3 Position;
+        public string OwnerName;
+        public GameObject Root;
+    }
+
+    public bool InSiege => activeSiege != null;
+
+    void BeginSiege(SiegeSession session)
+    {
+        activeSiege = session;
+        siegeEnemyMeta.Clear();
+        siegeHitTimers.Clear();
+        siegeHouses.Clear();
+        siegeWaveDelay = 0f;
+
+        if (siegeRoot) Destroy(siegeRoot);
+        siegeRoot = new GameObject("SiegeRoot");
+        siegeRoot.transform.SetParent(transform, false);
+
+        BuildSiegeWallProp(session.WallLevel);
+        SpawnSiegeAllies();
+        if (Player)
+            Player.transform.position = new Vector3(0f, 0f, -3.5f);
+
+        Banner(Loc.T(
+            $"FASE 1: DEFENSA DEL PORTÓN · Muralla Nv {session.WallLevel}",
+            $"PHASE 1: GATE DEFENSE · Wall Lv {session.WallLevel}"), 3.2f);
+        Fx?.OverflowHorn();
+        SpawnSiegeWave(1);
+    }
+
+    void BuildSiegeWallProp(int wallLevel)
+    {
+        if (wallLevel <= 0) return;
+        var wall = BlenderPropLoader.Instantiate($"Modelos/Gremio/Muralla_v{Mathf.Clamp(wallLevel, 1, 5)}", $"SiegeWall_v{wallLevel}");
+        if (wall)
+        {
+            wall.transform.SetParent(siegeRoot.transform, false);
+            wall.transform.position = new Vector3(0f, 0f, SiegeGateZ);
+        }
+        else
+        {
+            var bar = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            Destroy(bar.GetComponent<Collider>());
+            bar.transform.SetParent(siegeRoot.transform, false);
+            bar.transform.position = new Vector3(0f, 1.4f, SiegeGateZ);
+            bar.transform.localScale = new Vector3(14f, 2.8f, 0.8f);
+        }
+    }
+
+    void BuildSiegeTownHouses()
+    {
+        if (siegeRoot) Destroy(siegeRoot);
+        siegeRoot = new GameObject("SiegeTownRoot");
+        siegeRoot.transform.SetParent(transform, false);
+        siegeHouses.Clear();
+
+        string[] owners = new string[4];
+        for (int i = 0; i < owners.Length; i++)
+        {
+            if (BossGuild?.Homes != null && i < BossGuild.Homes.Count && BossGuild.Homes[i]?.Owner != null)
+                owners[i] = BossGuild.Homes[i].Owner.ShownName;
+            else
+                owners[i] = i == 0 ? Loc.T("Gremio", "Guild") : Loc.T($"Casa del Pueblo {i}", $"Town House {i}");
+        }
+
+        Vector3[] spots =
+        {
+            new Vector3(-6.5f, 0f, -6.5f),
+            new Vector3(6.5f, 0f, -6.5f),
+            new Vector3(-7.0f, 0f, 3.0f),
+            new Vector3(7.0f, 0f, 3.0f),
+        };
+
+        for (int i = 0; i < spots.Length; i++)
+        {
+            var h = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            h.name = $"SiegeHouse_{owners[i]}";
+            h.transform.SetParent(siegeRoot.transform, false);
+            h.transform.position = spots[i] + Vector3.up * 1.6f;
+            h.transform.localScale = new Vector3(3.2f, 3.2f, 3.2f);
+            var r = h.GetComponent<Renderer>();
+            if (r) r.sharedMaterial = ProceduralMesh.MaterialFor(
+                i == 0 ? new Color(0.62f, 0.48f, 0.34f) : new Color(0.56f, 0.50f, 0.44f), 0.1f, Color.black, false);
+            siegeHouses.Add(new SiegeHouseNode { Position = spots[i], OwnerName = owners[i], Root = h });
+        }
+    }
+
+    void SpawnSiegeAllies()
+    {
+        if (BossGuild?.Adventurers == null) return;
+        int count = 0;
+        for (int i = 0; i < BossGuild.Adventurers.Count && count < 3; i++)
+        {
+            var adv = BossGuild.Adventurers[i];
+            if (adv == null) continue;
+            var spec = new EnemySpec
+            {
+                Species = Species.Goblin,
+                Seed = activeSiege.Seed + 100 + i,
+            };
+            Vector3 pos = new Vector3((count - 1) * 2.2f, 0f, -5.2f);
+            var ally = Spawn(spec, pos, ally: true, yaw: 0f);
+            if (ally) ally.name = adv.ShownName;
+            count++;
+        }
+    }
+
+    void SpawnSiegeWave(int wave)
+    {
+        activeSiege.CurrentWave = wave;
+        int count = wave == 1 ? 4 : (wave == 2 ? 5 : 4);
+        for (int i = 0; i < count; i++)
+        {
+            bool isBoss = wave == 3 && i == 0;
+            var elite = (wave >= 2 && i == 1) ? EliteKind.Armoured : EliteKind.None;
+            var sp = isBoss ? Species.HobgoblinChief : (i % 3 == 0 ? Species.Slime : Species.Goblin);
+            var spec = new EnemySpec
+            {
+                Species = sp,
+                Elite = elite,
+                Seed = activeSiege.Seed + wave * 313 + i * 17,
+            };
+            float x = (i - (count - 1) * 0.5f) * 2.1f;
+            float z = 8.5f + (i % 2) * 1.6f;
+            var enemy = Spawn(spec, new Vector3(x, 0f, z), ally: false, yaw: 180f);
+            if (enemy)
+            {
+                siegeEnemyMeta[enemy] = new SiegeEnemyEntry(
+                    sp, elite, isBoss,
+                    isBoss ? Loc.T("Jefe de Invasión", "Siege Boss") : sp.ToString(),
+                    isBoss ? 45 : (elite != EliteKind.None ? 28 : 18));
+            }
+        }
+        Note(Loc.T($"¡Oleada {wave}/{activeSiege.TotalWaves} en el portón!", $"Wave {wave}/{activeSiege.TotalWaves} at the gate!"));
+    }
+
+    void SpawnBreachedInvaders()
+    {
+        for (int i = 0; i < activeSiege.BreachedEnemies.Count; i++)
+        {
+            var entry = activeSiege.BreachedEnemies[i];
+            var spec = new EnemySpec
+            {
+                Species = entry.IsBoss ? Species.HobgoblinChief : entry.Species,
+                Elite = entry.Elite,
+                Seed = activeSiege.Seed + 900 + i * 29,
+            };
+            float x = (i % 4 - 1.5f) * 2.2f;
+            float z = 6.5f + (i / 4) * 2.0f;
+            var enemy = Spawn(spec, new Vector3(x, 0f, z), ally: false, yaw: 180f);
+            if (enemy) siegeEnemyMeta[enemy] = entry;
+        }
+    }
+
+    void OnSiegeEnemyKilled(ArenaEnemy e)
+    {
+        if (activeSiege == null || !e || e.Ally) return;
+        if (activeSiege.Phase == SiegePhase.GateDefense) activeSiege.KilledAtGate++;
+        else if (activeSiege.Phase == SiegePhase.TownDefense) activeSiege.KilledInTown++;
+        siegeEnemyMeta.Remove(e);
+        siegeHitTimers.Remove(e);
+    }
+
+    void TickSiege()
+    {
+        if (activeSiege == null) return;
+        var k = Keyboard.current;
+
+        if (activeSiege.Phase == SiegePhase.Finished)
+        {
+            if (k != null && (k.lKey.wasPressedThisFrame || k.enterKey.wasPressedThisFrame))
+                ToGuild();
+            return;
+        }
+
+        float dt = Time.deltaTime;
+        int aliveEnemies = 0;
+        var toBreach = new List<ArenaEnemy>();
+
+        for (int i = 0; i < Enemies.Count; i++)
+        {
+            var e = Enemies[i];
+            if (!e || !e.Alive || e.Ally) continue;
+            aliveEnemies++;
+            if (!siegeEnemyMeta.TryGetValue(e, out var meta)) continue;
+
+            float distToPlayer = Player && Player.Alive ? FlatDistance(e.transform.position, Player.transform.position) : 999f;
+
+            if (activeSiege.Phase == SiegePhase.GateDefense)
+            {
+                // Engaged closely by player -> stay in normal combat; otherwise push the gate / breach line.
+                if (distToPlayer > SiegeEngageRange)
+                {
+                    if (!activeSiege.GateBroken && e.transform.position.z > SiegeGateZ + 0.8f)
+                    {
+                        Vector3 pos = e.transform.position;
+                        Vector3 dir = (new Vector3(0f, pos.y, SiegeGateZ + 0.5f) - pos).normalized;
+                        e.transform.position = pos + dir * (SiegeEnemyMoveSpeed * dt);
+                    }
+                    else if (!activeSiege.GateBroken)
+                    {
+                        float t = (siegeHitTimers.TryGetValue(e, out float prev) ? prev : 0f) - dt;
+                        if (t <= 0f)
+                        {
+                            t = 1.6f;
+                            float dmg = meta.IsBoss ? 48f : (meta.Elite != EliteKind.None ? 28f : 16f);
+                            activeSiege.DamageGate(dmg);
+                            Fx?.ElementalReactionBurst(new Vector3(e.transform.position.x, 1.2f, SiegeGateZ), ElementalReactionKind.Overload, 0.7f);
+                            if (activeSiege.GateBroken)
+                            {
+                                Banner(Loc.T("¡EL PORTÓN HA CAÍDO!", "THE GATE HAS FALLEN!"), 3.0f);
+                                Fx?.OverflowHorn();
+                            }
+                        }
+                        siegeHitTimers[e] = t;
+                    }
+                    else
+                    {
+                        Vector3 pos = e.transform.position;
+                        pos.z -= SiegeEnemyMoveSpeed * 1.15f * dt;
+                        e.transform.position = pos;
+                        if (pos.z <= SiegeBreachZ)
+                            toBreach.Add(e);
+                    }
+                }
+            }
+            else if (activeSiege.Phase == SiegePhase.TownDefense && siegeHouses.Count > 0)
+            {
+                if (distToPlayer > SiegeEngageRange)
+                {
+                    SiegeHouseNode nearest = siegeHouses[0];
+                    float bestSq = (nearest.Position - e.transform.position).sqrMagnitude;
+                    for (int h = 1; h < siegeHouses.Count; h++)
+                    {
+                        float sq = (siegeHouses[h].Position - e.transform.position).sqrMagnitude;
+                        if (sq < bestSq) { bestSq = sq; nearest = siegeHouses[h]; }
+                    }
+                    if (bestSq > 6.5f)
+                    {
+                        Vector3 dir = (nearest.Position - e.transform.position).normalized;
+                        e.transform.position += dir * (SiegeEnemyMoveSpeed * dt);
+                    }
+                    else
+                    {
+                        float t = (siegeHitTimers.TryGetValue(e, out float prev) ? prev : 0f) - dt;
+                        if (t <= 0f)
+                        {
+                            t = 1.8f;
+                            activeSiege.RecordPropertyHit(meta.PropertyDamagePerHit, nearest.OwnerName);
+                            Fx?.ElementalReactionBurst(nearest.Position + Vector3.up * 1.4f, ElementalReactionKind.Overload, 0.8f);
+                        }
+                        siegeHitTimers[e] = t;
+                    }
+                }
+            }
+        }
+
+        // Process enemies that crossed the invisible breach line.
+        for (int i = 0; i < toBreach.Count; i++)
+        {
+            var e = toBreach[i];
+            if (siegeEnemyMeta.TryGetValue(e, out var meta))
+                activeSiege.RecordBreach(meta);
+            siegeEnemyMeta.Remove(e);
+            siegeHitTimers.Remove(e);
+            Enemies.Remove(e);
+            Destroy(e.gameObject);
+            aliveEnemies--;
+            Note(Loc.T("¡Un invasor cruzó al pueblo!", "An invader breached into town!"));
+        }
+
+        // Player fallen check.
+        if (Player && !Player.Alive)
+        {
+            if (activeSiege.Phase == SiegePhase.GateDefense)
+            {
+                var remaining = new List<SiegeEnemyEntry>(siegeEnemyMeta.Values);
+                ClearEnemiesForPhaseSwap();
+                activeSiege.AdvanceToTownPhase(remaining);
+                StartTownPhase();
+                return;
+            }
+            activeSiege.Defeated = true;
+            activeSiege.Settle(BossGuild);
+            Banner(Loc.T("¡LA CIUDAD HA CAÍDO! Pulsa [L] para volver.", "THE TOWN FELL! Press [L] to return."), 5f);
+            return;
+        }
+
+        // Wave / Phase progression.
+        if (aliveEnemies == 0)
+        {
+            if (activeSiege.Phase == SiegePhase.GateDefense)
+            {
+                if (activeSiege.CurrentWave < activeSiege.TotalWaves)
+                {
+                    siegeWaveDelay += dt;
+                    if (siegeWaveDelay >= 2.0f)
+                    {
+                        siegeWaveDelay = 0f;
+                        SpawnSiegeWave(activeSiege.CurrentWave + 1);
+                    }
+                }
+                else if (activeSiege.BreachedEnemies.Count > 0)
+                {
+                    activeSiege.AdvanceToTownPhase();
+                    StartTownPhase();
+                }
+                else
+                {
+                    activeSiege.Settle(BossGuild);
+                    GuildSfx.PlayGachaChime(Rarity.Legendary);
+                    Banner(Loc.T("¡VICTORIA PERFECTA EN MURALLAS! Pulsa [L] para volver.", "PERFECT WALL VICTORY! Press [L] to return."), 5f);
+                }
+            }
+            else if (activeSiege.Phase == SiegePhase.TownDefense)
+            {
+                activeSiege.Settle(BossGuild);
+                GuildSfx.PlayGachaChime(Rarity.Rare);
+                Banner(Loc.T("¡PUEBLO DEFENDIDO! Pulsa [L] para volver al gremio.", "TOWN DEFENDED! Press [L] to return."), 5f);
+            }
+        }
+    }
+
+    void ClearEnemiesForPhaseSwap()
+    {
+        for (int i = Enemies.Count - 1; i >= 0; i--)
+        {
+            if (Enemies[i] && !Enemies[i].Ally)
+                Destroy(Enemies[i].gameObject);
+        }
+        Enemies.RemoveAll(e => !e || !e.Ally);
+        siegeEnemyMeta.Clear();
+        siegeHitTimers.Clear();
+    }
+
+    void StartTownPhase()
+    {
+        BuildSiegeTownHouses();
+        if (Player)
+        {
+            Player.Heal(Player.MaxHealth);
+            Player.transform.position = new Vector3(0f, 0f, -2.5f);
+        }
+        SpawnBreachedInvaders();
+        Banner(Loc.T($"FASE 2: ¡DEFENSA DE LA CIUDAD! ({activeSiege.BreachedEnemies.Count} infiltrados)",
+                     $"PHASE 2: TOWN DEFENSE! ({activeSiege.BreachedEnemies.Count} breached)"), 3.5f);
+        Fx?.OverflowHorn();
+    }
+
+    void DrawSiegeHud()
+    {
+        if (activeSiege == null) return;
+        float s = UiTheme.Scale;
+        float w = 390f * s, h = activeSiege.Phase == SiegePhase.Finished ? 210f * s : 96f * s;
+        var box = new Rect((Screen.width - w) * 0.5f, 12f * s, w, h);
+        GUI.Box(box, GUIContent.none, UiTheme.Window);
+        float pad = 12f * s, x = box.x + pad, y = box.y + pad, iw = w - pad * 2f;
+
+        if (activeSiege.Phase == SiegePhase.GateDefense)
+        {
+            GUI.Label(new Rect(x, y, iw, 22f * s),
+                Loc.T($"ASEDIO · FASE 1 (PORTÓN) · Oleada {activeSiege.CurrentWave}/{activeSiege.TotalWaves}",
+                      $"SIEGE · PHASE 1 (GATE) · Wave {activeSiege.CurrentWave}/{activeSiege.TotalWaves}"), UiTheme.WindowTitle);
+            y += 24f * s;
+            string gateStr = activeSiege.WallLevel <= 0
+                ? Loc.T("Sin muralla (abierto)", "No wall (open)")
+                : Loc.T($"Portón: {activeSiege.GateHp:0}/{activeSiege.GateMaxHp:0} HP", $"Gate: {activeSiege.GateHp:0}/{activeSiege.GateMaxHp:0} HP");
+            GUI.Label(new Rect(x, y, iw, 20f * s), gateStr, UiTheme.WindowSmall);
+            y += 22f * s;
+            GUI.Label(new Rect(x, y, iw, 20f * s),
+                Loc.T($"Infiltrados en pueblo: {activeSiege.BreachedEnemies.Count} · Bajas: {activeSiege.KilledAtGate}",
+                      $"Breached into town: {activeSiege.BreachedEnemies.Count} · Killed: {activeSiege.KilledAtGate}"), UiTheme.WindowSmall);
+        }
+        else if (activeSiege.Phase == SiegePhase.TownDefense)
+        {
+            GUI.Label(new Rect(x, y, iw, 22f * s),
+                Loc.T("ASEDIO · FASE 2 (DEFENSA DE LA CIUDAD)", "SIEGE · PHASE 2 (TOWN DEFENSE)"), UiTheme.WindowTitle);
+            y += 26f * s;
+            GUI.Label(new Rect(x, y, iw, 20f * s),
+                Loc.T($"Daño a propiedad: {activeSiege.PropertyDamageCopper}c · Casas afectadas: {activeSiege.DamagedHomeOwners.Count}",
+                      $"Property damage: {activeSiege.PropertyDamageCopper}c · Homes hit: {activeSiege.DamagedHomeOwners.Count}"), UiTheme.WindowSmall);
+        }
+        else
+        {
+            GUI.Label(new Rect(x, y, iw, 26f * s),
+                activeSiege.Defeated
+                    ? Loc.T("PARTE DE ASEDIO · DERROTA", "SIEGE REPORT · DEFEAT")
+                    : (activeSiege.PerfectGateDefense
+                        ? Loc.T("PARTE DE ASEDIO · VICTORIA PERFECTA", "SIEGE REPORT · PERFECT VICTORY")
+                        : Loc.T("PARTE DE ASEDIO · VICTORIA", "SIEGE REPORT · VICTORY")), UiTheme.WindowTitle);
+            y += 30f * s;
+            GUI.Label(new Rect(x, y, iw, 110f * s),
+                Loc.T($"Detenidos en portón: {activeSiege.KilledAtGate}\nAbatidos en pueblo: {activeSiege.KilledInTown}\nFactura reparaciones: {activeSiege.GuildRepairCost}c\nRecompensa: +{activeSiege.RewardCopper}c · +{activeSiege.RewardReputation} Rep · +{activeSiege.RewardShardCount} Fragmentos\n\n[L] Volver al Gremio (Modo Descanso)",
+                      $"Stopped at gate: {activeSiege.KilledAtGate}\nCleared in town: {activeSiege.KilledInTown}\nRepair bill: {activeSiege.GuildRepairCost}c\nReward: +{activeSiege.RewardCopper}c · +{activeSiege.RewardReputation} Rep · +{activeSiege.RewardShardCount} Shards\n\n[L] Return to Guild (Rest Mode)"), UiTheme.WindowSmall);
+        }
+    }
+}

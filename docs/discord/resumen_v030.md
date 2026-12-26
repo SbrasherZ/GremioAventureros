@@ -27,3 +27,10 @@
 - **Fogón de Cocina** (`130c`) → abre **Cocina, Oficios y Taberna Viva (`F5`)**
 - **Podio de Subastas** (`160c`) → abre **Subastas en Vivo y Torneos (`F7`)**
 - Además, la **Taberna Viva** ahora se gestiona directo desde **`F5`** (contratar ayudante por `300c` y servir platos cocinados con **+25%** si tienes *Taberna Gourmet*).
+
+
+## 🛡️ Asedio de 2 Fases (`Modo Descanso ↔ Modo Combate`) y Murallas `0–5`
+- **Murallas progresivas (5 modelos 3D en Blender)**: mejora tu pueblo desde *Sin muralla* hasta *Empalizada simple* (`400 HP`), *Empalizada reforzada* (`800 HP`), *Piedra rústica* (`1.400 HP`), *Sillares* (`2.200 HP`) y **Muralla Imperial (`3.500 HP`)** (`+25% HP` con licencia *Bóveda Blindada*).
+- **Fase 1 — Defensa del Portón**: entra en **Modo Combate** real desde `F3 → Invasión`. Los enemigos priorizan **romper el portón y colarse por la línea invisible**; si no los detienes, pasan al pueblo. Victoria perfecta = `+150c`, `+20 Rep` y `0c` de reparación.
+- **Fase 2 — Defensa de la Ciudad**: si se cuelan enemigos (o caes afuera), reapareces en la plaza defendiendo las casas/tiendas. Cada golpe enemigo suma a la **Factura de Reparaciones** del Gremio y afecta a los propietarios (¡incluso viewers!).
+- Al terminar, pulsa **`L`** para volver automáticamente al **Modo Descanso** en el gremio.

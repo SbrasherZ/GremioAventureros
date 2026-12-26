@@ -1,0 +1,227 @@
+using System;
+using System.Collections.Generic;
+
+namespace AdventurersGuild.Core
+{
+    public enum SiegePhase { None, GateDefense, TownDefense, Finished }
+
+    public readonly struct WallTierSpec
+    {
+        public readonly int Level;
+        public readonly string NameEs;
+        public readonly string NameEn;
+        public readonly int UpgradeCost;
+        public readonly int MinReputation;
+        public readonly float GateMaxHp;
+
+        public WallTierSpec(int level, string nameEs, string nameEn, int upgradeCost, int minReputation, float gateMaxHp)
+        {
+            Level = level;
+            NameEs = nameEs;
+            NameEn = nameEn;
+            UpgradeCost = upgradeCost;
+            MinReputation = minReputation;
+            GateMaxHp = gateMaxHp;
+        }
+    }
+
+    public static class WallRules
+    {
+        public const int MaxLevel = 5;
+
+        static readonly WallTierSpec[] Tiers =
+        {
+            new WallTierSpec(0, "Sin muralla (pueblo abierto)", "No Wall (Open Town)", 0, 0, 0f),
+            new WallTierSpec(1, "Empalizada simple de troncos", "Simple Log Palisade", 250, 0, 400f),
+            new WallTierSpec(2, "Empalizada reforzada", "Reinforced Palisade", 500, 10, 800f),
+            new WallTierSpec(3, "Muro de piedra rústica", "Rustic Stone Wall", 950, 25, 1400f),
+            new WallTierSpec(4, "Muralla de sillares", "Ashlar Stone Wall", 1600, 45, 2200f),
+            new WallTierSpec(5, "Muralla Imperial con almenas", "Imperial Battlement Wall", 2800, 70, 3500f),
+        };
+
+        public static IReadOnlyList<WallTierSpec> All => Tiers;
+
+        public static WallTierSpec SpecOf(int level)
+        {
+            int clamped = Math.Clamp(level, 0, MaxLevel);
+            return Tiers[clamped];
+        }
+
+        public static float GateMaxHpFor(Guild guild)
+        {
+            if (guild == null) return 0f;
+            float baseHp = SpecOf(guild.WallLevel).GateMaxHp;
+            if (baseHp > 0f && guild.HasLicense(GuildLicense.ArmoredVault))
+                baseHp *= 1.25f;
+            return baseHp;
+        }
+    }
+
+    public sealed partial class Guild
+    {
+        public int WallLevel;
+
+        public bool CanUpgradeWall()
+        {
+            if (WallLevel >= WallRules.MaxLevel) return false;
+            var next = WallRules.SpecOf(WallLevel + 1);
+            return Copper >= next.UpgradeCost && Reputation >= next.MinReputation;
+        }
+
+        public bool TryUpgradeWall()
+        {
+            if (!CanUpgradeWall()) return false;
+            var next = WallRules.SpecOf(WallLevel + 1);
+            Copper -= next.UpgradeCost;
+            WallLevel = next.Level;
+            return true;
+        }
+    }
+
+    public sealed class SiegeEnemyEntry
+    {
+        public Species Species;
+        public EliteKind Elite;
+        public bool IsBoss;
+        public string Label;
+        public int PropertyDamagePerHit;
+
+        public SiegeEnemyEntry(Species species, EliteKind elite = EliteKind.None, bool isBoss = false, string label = null, int propertyDamagePerHit = 18)
+        {
+            Species = species;
+            Elite = elite;
+            IsBoss = isBoss;
+            Label = label ?? species.ToString();
+            PropertyDamagePerHit = propertyDamagePerHit;
+        }
+    }
+
+    public sealed class SiegeSession
+    {
+        public const int DefaultTotalWaves = 3;
+        public const int PerfectBonusCopper = 150;
+        public const int PerfectBonusRep = 20;
+
+        public int Seed { get; }
+        public int WallLevel { get; }
+        public float GateMaxHp { get; }
+        public float GateHp { get; private set; }
+        public SiegePhase Phase { get; private set; } = SiegePhase.GateDefense;
+        public int CurrentWave { get; set; } = 1;
+        public int TotalWaves { get; } = DefaultTotalWaves;
+
+        public readonly List<SiegeEnemyEntry> BreachedEnemies = new List<SiegeEnemyEntry>();
+        public readonly HashSet<string> DamagedHomeOwners = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        public int KilledAtGate { get; set; }
+        public int KilledInTown { get; set; }
+        public int PropertyDamageCopper { get; private set; }
+        public bool PerfectGateDefense { get; private set; }
+        public bool Defeated { get; set; }
+        public int GuildRepairCost { get; private set; }
+        public int RewardCopper { get; private set; }
+        public int RewardReputation { get; private set; }
+        public CoreTier RewardShardTier { get; private set; } = CoreTier.Rare;
+        public int RewardShardCount { get; private set; }
+
+        public bool GateBroken => GateHp <= 0f;
+
+        SiegeSession(int seed, int wallLevel, float gateMaxHp)
+        {
+            Seed = seed;
+            WallLevel = wallLevel;
+            GateMaxHp = gateMaxHp;
+            GateHp = gateMaxHp;
+        }
+
+        public static SiegeSession Create(Guild guild, int seed)
+        {
+            int level = guild != null ? Math.Clamp(guild.WallLevel, 0, WallRules.MaxLevel) : 0;
+            float maxHp = WallRules.GateMaxHpFor(guild);
+            return new SiegeSession(seed, level, maxHp);
+        }
+
+        public void DamageGate(float dmg)
+        {
+            if (dmg <= 0f || GateHp <= 0f) return;
+            GateHp = Math.Max(0f, GateHp - dmg);
+        }
+
+        public void RecordBreach(SiegeEnemyEntry entry)
+        {
+            if (entry != null) BreachedEnemies.Add(entry);
+        }
+
+        public void AdvanceToTownPhase(IEnumerable<SiegeEnemyEntry> remainingOutside = null)
+        {
+            if (remainingOutside != null)
+            {
+                foreach (var e in remainingOutside)
+                    if (e != null) BreachedEnemies.Add(e);
+            }
+            Phase = SiegePhase.TownDefense;
+        }
+
+        public void RecordPropertyHit(int damageCopper, string ownerName = null)
+        {
+            if (damageCopper <= 0) return;
+            PropertyDamageCopper += damageCopper;
+            if (!string.IsNullOrEmpty(ownerName))
+                DamagedHomeOwners.Add(ownerName);
+        }
+
+        public void Settle(Guild guild)
+        {
+            if (Phase == SiegePhase.Finished) return;
+            Phase = SiegePhase.Finished;
+            PerfectGateDefense = !Defeated && BreachedEnemies.Count == 0 && KilledInTown == 0 && PropertyDamageCopper == 0;
+
+            GuildRepairCost = PropertyDamageCopper;
+            if (Defeated)
+            {
+                RewardCopper = 0;
+                RewardReputation = 0;
+                RewardShardCount = 0;
+            }
+            else
+            {
+                RewardCopper = 260 + (PerfectGateDefense ? PerfectBonusCopper : 0);
+                RewardReputation = 50 + (PerfectGateDefense ? PerfectBonusRep : 0);
+                RewardShardTier = WallLevel >= 4 ? CoreTier.Epic : CoreTier.Rare;
+                RewardShardCount = 2;
+            }
+
+            if (guild == null) return;
+            if (GuildRepairCost > 0)
+                guild.Copper = Math.Max(0, guild.Copper - GuildRepairCost);
+            if (!Defeated)
+            {
+                guild.Copper += RewardCopper;
+                guild.Reputation += RewardReputation;
+                string sid = CoreRules.ShardIdForTier(RewardShardTier);
+                if (guild.PlayerGear == null || guild.PlayerGear.AddResource(sid, RewardShardCount) < RewardShardCount)
+                    guild.Stock[sid] = (guild.Stock.TryGetValue(sid, out int c) ? c : 0) + RewardShardCount;
+            }
+            else
+            {
+                guild.Reputation = Math.Max(0, guild.Reputation - 20);
+            }
+
+            // Apply small repair & morale hit to owners of damaged houses/shops.
+            if (DamagedHomeOwners.Count > 0 && guild.Adventurers != null)
+            {
+                int perOwnerCost = Math.Max(10, PropertyDamageCopper / Math.Max(1, DamagedHomeOwners.Count * 2));
+                for (int i = 0; i < guild.Adventurers.Count; i++)
+                {
+                    var a = guild.Adventurers[i];
+                    if (a == null) continue;
+                    if (DamagedHomeOwners.Contains(a.Name) || (!string.IsNullOrEmpty(a.ShownName) && DamagedHomeOwners.Contains(a.ShownName)))
+                    {
+                        a.Copper = Math.Max(0, a.Copper - perOwnerCost);
+                        a.Happiness = Math.Max(0, a.Happiness - 6);
+                    }
+                }
+            }
+        }
+    }
+}

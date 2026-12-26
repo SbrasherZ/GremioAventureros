@@ -89,12 +89,59 @@ public partial class GuildBootstrap
             int dummies = CountPlacedModel(FurnitureType.TrainingDummy);
             int defPwr = GuildInvasionRules.ComputeDefensePower(guild, trophies, dummies);
             int threat = GuildInvasionRules.ComputeThreatPower(guild);
-            GUI.Label(new Rect(x, y, iw, 52f * s),
-                Loc.T($"Defensa actual: {defPwr} (aventureros + {trophies} trofeos + {dummies} muñecos)\nAmenaza estimada de horda (Día {guild.Day}): {threat}",
-                      $"Current defense: {defPwr} (roster + {trophies} trophies + {dummies} dummies)\nEstimated horde threat (Day {guild.Day}): {threat}"),
+            var wSpec = WallRules.SpecOf(guild.WallLevel);
+            float gHp = WallRules.GateMaxHpFor(guild);
+            string wName = Loc.IsEnglish ? wSpec.NameEn : wSpec.NameEs;
+            GUI.Label(new Rect(x, y, iw, 54f * s),
+                Loc.T($"Muralla Nv {guild.WallLevel}/5: {wName} (Portón {gHp:0} HP)\nDefensa: {defPwr} · Amenaza estimada (Día {guild.Day}): {threat}",
+                      $"Wall Lv {guild.WallLevel}/5: {wName} (Gate {gHp:0} HP)\nDefense: {defPwr} · Estimated threat (Day {guild.Day}): {threat}"),
                 UiTheme.WindowText);
-            y += 66f * s;
-            if (GUI.Button(new Rect(x, y, iw, 36f * s), Loc.T("¡Defender el Pueblo de la Invasión!", "Defend the Town from Invasion!"), UiTheme.Button))
+            y += 60f * s;
+
+            bool canUpWall = guild.CanUpgradeWall();
+            string upText;
+            if (guild.WallLevel >= WallRules.MaxLevel)
+                upText = Loc.T("Muralla al máximo (Imperial)", "Wall maxed (Imperial)");
+            else
+            {
+                var nextW = WallRules.SpecOf(guild.WallLevel + 1);
+                upText = Loc.T($"Mejorar Muralla a Nv {nextW.Level} ({nextW.UpgradeCost}c · {nextW.MinReputation} Rep)",
+                               $"Upgrade Wall to Lv {nextW.Level} ({nextW.UpgradeCost}c · {nextW.MinReputation} Rep)");
+            }
+            GUI.enabled = canUpWall;
+            if (GUI.Button(new Rect(x, y, iw, 30f * s), upText, UiTheme.Button))
+            {
+                if (guild.TryUpgradeWall())
+                {
+                    GuildSfx.PlayWoodPlace();
+                    licensesFeedback = Loc.T($"¡Muralla mejorada a nivel {guild.WallLevel}!", $"Wall upgraded to level {guild.WallLevel}!");
+                    Save();
+                }
+            }
+            GUI.enabled = true;
+            y += 40f * s;
+
+            if (GUI.Button(new Rect(x, y, iw, 38f * s), Loc.T("¡Defender el Portón en Persona! (Modo Combate)", "Defend the Gate Live! (Combat Mode)"), UiTheme.Button))
+            {
+                showLicensesPanel = false;
+                ArenaBootstrap.BossGuild = guild;
+                ArenaBootstrap.BossGear = guild.PlayerGear;
+                ArenaBootstrap.BossLook = guild.PlayerLook;
+                ArenaBootstrap.BossStats = guild.PlayerStats;
+                ArenaBootstrap.BossClass = guild.PlayerClass;
+                ArenaBootstrap.BossSkillPicks = guild.ClassPending ? null : guild.PlayerSkillPicks.ToArray();
+                ArenaBootstrap.BossPassives = guild.PlayerPassives.Ranks();
+                ArenaBootstrap.BossKingdom = guild.Kingdom;
+                ArenaBootstrap.PendingSiege = SiegeSession.Create(guild, rng.Next());
+                Save();
+                SceneSwitch.Load(ArenaBootstrap.SceneName, ArenaBootstrap.Boot,
+                    Loc.T("Defensa del Portón", "Gate Defense"),
+                    Loc.T("Cambiando a Modo Combate…", "Switching to Combat Mode…"));
+                return;
+            }
+            y += 46f * s;
+
+            if (GUI.Button(new Rect(x, y, iw, 30f * s), Loc.T("Resolución rápida (delegar a aventureros)", "Quick resolve (delegate to roster)"), UiTheme.Button))
             {
                 var res = GuildInvasionRules.ResolveDefense(guild, trophies, dummies, rng);
                 if (res.Victory && res.ShardCount > 0)
