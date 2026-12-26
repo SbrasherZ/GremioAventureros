@@ -390,7 +390,7 @@ public sealed partial class CombatFx : MonoBehaviour
             minSpeed: 0.35f * scale, maxSpeed: 0.72f * scale,
             minSize: 0.28f * scale, maxSize: 0.52f * scale,
             gravity: -0.25f * scale, radius: 0.11f * scale, noiseStrength: 0.16f * scale, maxParticles: 40,
-            grad: FireGradient(new Color(1f, 0.95f, 0.55f), new Color(1f, 0.45f, 0.08f), new Color(0.75f, 0.12f, 0.02f)));
+            grad: FireGradient(new Color(1f, 0.95f, 0.55f), new Color(1f, 0.45f, 0.08f), new Color(0.75f, 0.12f, 0.02f)), localSpace: true);
 
         // 2. Incandescent inner core
         MakeFireLayer(root.transform, "Nucleo", FxTexFlame, true,
@@ -400,7 +400,7 @@ public sealed partial class CombatFx : MonoBehaviour
             minSpeed: 0.20f * scale, maxSpeed: 0.42f * scale,
             minSize: 0.16f * scale, maxSize: 0.30f * scale,
             gravity: -0.15f * scale, radius: 0.06f * scale, noiseStrength: 0.08f * scale, maxParticles: 24,
-            grad: FireGradient(Color.white, new Color(1f, 0.85f, 0.35f), new Color(1f, 0.45f, 0.08f)));
+            grad: FireGradient(Color.white, new Color(1f, 0.85f, 0.35f), new Color(1f, 0.45f, 0.08f)), localSpace: true);
 
         // 3. Rising glowing embers
         MakeFireLayer(root.transform, "Brasas", FxTexSoftGlow, true,
@@ -451,7 +451,7 @@ public sealed partial class CombatFx : MonoBehaviour
 
     static ParticleSystem MakeFireLayer(Transform parent, string name, int texKind, bool additive, Color color, float glow,
         float rate, float minLife, float maxLife, float minSpeed, float maxSpeed, float minSize, float maxSize,
-        float gravity, float radius, float noiseStrength, int maxParticles, Gradient grad)
+        float gravity, float radius, float noiseStrength, int maxParticles, Gradient grad, bool localSpace = false)
     {
         var go = new GameObject(name);
         go.SetActive(false);
@@ -465,7 +465,7 @@ public sealed partial class CombatFx : MonoBehaviour
         main.startSize = new ParticleSystem.MinMaxCurve(minSize, maxSize);
         main.gravityModifier = gravity;
         main.maxParticles = maxParticles;
-        main.simulationSpace = ParticleSystemSimulationSpace.World;
+        main.simulationSpace = localSpace ? ParticleSystemSimulationSpace.Local : ParticleSystemSimulationSpace.World;
         main.scalingMode = ParticleSystemScalingMode.Hierarchy;
         var emission = ps.emission;
         emission.rateOverTime = rate;

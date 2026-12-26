@@ -436,8 +436,8 @@ public partial class GuildBootstrap
                 return new[]
                 {
                     $"Te doy la bienvenida a Ervalia. Soy {profile.Name}, {profile.RoleTitle.ToLowerInvariant()} {realmPhrase}. Acabas de cruzar el círculo de invocación desde otro mundo.",
-                    $"Tu nuevo salón de «{guildName}» empieza completamente vacío para que lo diseñes a tu gusto. Con la tecla B → Funcionales tienes gratis los muebles esenciales: Mostrador de Misiones (muestra vista previa de filas), Estantería de Almacén (se llena visualmente con tu stock), Cristal de Vocación, Escritorio con Sillón del Jefe y Altar de Purificación (para abrir Núcleos de Mazmorra).",
-                    "Para empezar, abre B → Funcionales y coloca el Cristal de Vocación donde quieras; luego acércate y aprieta E para verificar tu clase. (Puedes apretar H en modo construcción para ver la guía completa de muebles.)",
+                    $"Tu nuevo salón de «{guildName}» empieza completamente vacío. Antes de que los aventureros puedan tomar misiones o formar grupos, debes colocar los muebles esenciales desde B → Funcionales (son gratis): 1) Tablón de Contratos (apúntalo a una pared para colgarlo), 2) Mostrador de Misiones (mira las franjas de vista previa de filas), 3) Estantería de Almacén, 4) Cristal de Vocación, 5) Escritorio con Sillón del Jefe y 6) Altar de Purificación.",
+                    "Además, recuerda colocar también el Mostrador de Tienda desde B → Funcionales cuando quieras vender equipo, recursos y parcelas. Hasta que no coloques el Tablón en la pared y el Mostrador de Misiones, los aventureros esperarán en el salón sin tomar contratos.",
                 };
 
             case TutorialStep.BossDesk:
@@ -450,7 +450,7 @@ public partial class GuildBootstrap
             case TutorialStep.BuildMode:
                 return new[]
                 {
-                    "Así funciona tu gremio: coloca el Mostrador de Misiones (con franjas de vista previa de filas: celeste/dorado para clientes y ámbar para el personal), el Mostrador de Tienda, el Tablón de Contratos en la pared y la Estantería de Almacén que se llena con tu stock.",
+                    "Sin el Tablón de Contratos colgado en una pared y el Mostrador de Misiones en el salón, los aventureros NO pueden ver encargos ni pedir permiso. Coloca primero ambos (gratis en B → Funcionales) y luego el Mostrador de Tienda para vender equipo, recursos y parcelas.",
                     "Más adelante podrás colocar estaciones 3D interactivas con E: Yunque Rúnico (Forja F9), Fogón de Cocina (Oficios y Taberna F5), Podio de Subastas (F7), Maniquí de Exhibición (+15% valor en 3D), Bóveda del Tesoro y Muñeco de Entrenamiento (+15 EXP/día). Aprieta B para construir y H para ver la guía rápida de muebles.",
                 };
 

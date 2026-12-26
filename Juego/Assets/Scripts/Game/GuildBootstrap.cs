@@ -1826,6 +1826,7 @@ public partial class GuildBootstrap : MonoBehaviour
 
     void UpdateCounterRequests()
     {
+        if (!GuildHall.HasCounterPlaced) return;
         RefreshCounterPatienceCaps();
         var primary = BossMissionRequest;
         bool hasReceptionist = ActiveWindowCount() > 0;
@@ -1949,6 +1950,12 @@ public partial class GuildBootstrap : MonoBehaviour
     // A viewer's adventurer does what its viewer asked: a job of its own rank (!mision) or a party (!grupo).
     public void RequestMission(AdventurerNpc npc)
     {
+        if (!GuildHall.HallBoard || !GuildHall.HasCounterPlaced)
+        {
+            npc.Pending = AdventurerNpc.Order.None;
+            npc.Rest();
+            return;
+        }
         var a = npc.Data;
         if (InAnyParty(npc)) // already in a group (a viewer's command, a walk to the board): it waits for that one
         {

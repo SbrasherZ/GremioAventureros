@@ -526,7 +526,7 @@ public sealed partial class ArenaBootstrap
         if (!Player || BossGuild == null) return;
         var surv = Player.CurrentSurvival();
         float bw = 164f * s, bh = 13f * s, gap = 4f * s;
-        float x = (w - bw) * 0.5f, y = h - 98f * s;
+        float x = (w - bw) * 0.5f, y = h - 148f * s;
         DrawMiniNeedBar(new Rect(x, y, bw, bh), Loc.T("Hambre", "Hunger"), (float)(surv.Hunger / NeedsTuning.Full),
             new Color(0.92f, 0.58f, 0.16f), surv.IsHungry, surv.IsStarving, surv.IsHungry ? Loc.T(" (-FUE/-MAN)", " (-STR/-MP)") : "", s);
         DrawMiniNeedBar(new Rect(x, y + bh + gap, bw, bh), Loc.T("Sed", "Thirst"), (float)(surv.Thirst / NeedsTuning.Full),

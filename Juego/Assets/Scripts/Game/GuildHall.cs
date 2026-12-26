@@ -1667,8 +1667,8 @@ public static class GuildHall
         }
 
         Removed(8); // weapon rack, three banners, two chandeliers, two rugs
-        Put(FurnitureType.Torch, receptionInner.xMin, receptionInner.yMin + 1.0f, -90f, true);
-        Put(FurnitureType.Torch, receptionInner.xMax, receptionInner.yMin + 0.9f, 90f, true);
+        Put(FurnitureType.Torch, receptionInner.xMin, receptionInner.center.y, -90f, true);
+        Put(FurnitureType.Torch, receptionInner.xMax, receptionInner.center.y, 90f, true);
         Put(FurnitureType.Torch, entPos.x - 2.0f, receptionInner.yMin, 180f, true);
         Put(FurnitureType.Torch, entPos.x + 2.0f, receptionInner.yMin, 180f, true);
         // Outside torches flanking the main entrance, outside the open door leaves (or on the jamb faces if that lands on a window).
@@ -1728,7 +1728,7 @@ public static class GuildHall
             {
                 float deskX = oInner.xMax - 2.3f, deskZ = oInner.center.y;
                 Put(FurnitureType.BossDesk, deskX, deskZ, 90f);
-                var bossChair = Put(FurnitureType.BossChair, deskX + 0.95f, deskZ, 90f);
+                var bossChair = Put(FurnitureType.BossChair, deskX + 0.95f, deskZ, -90f);
                 BossChairSpot = bossChair.transform.position;
                 BossSeat = bossChair.GetComponentInChildren<Seat>();
                 HasBossChairPlaced = BossSeat != null;

@@ -357,7 +357,7 @@ public partial class GuildBootstrap
             chair.name = "Sillón del Jefe";
             chair.transform.SetParent(piece.transform, false);
             chair.transform.localPosition = new Vector3(0f, 0f, 0.95f);
-            chair.transform.localRotation = Quaternion.identity;
+            chair.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
             Furniture.AddCollider(chair);
             var seat = chair.GetComponentInChildren<Seat>();
             GuildHall.SetBossChairPlacement(chair.transform.position, seat);
@@ -420,7 +420,7 @@ public partial class GuildBootstrap
             {
                 shownNotices = open;
                 shownNoticeKey = key;
-                if (GuildHall.HallBoard != null || !GuildHall.StartEmpty)
+                if (GuildHall.HallBoard != null && !GuildHall.StartEmpty)
                 {
                     GuildHall.RefreshHallBoard(hall, style, open);
                     BoardNotices.Attach(GuildHall.HallBoard, rows);
@@ -438,6 +438,12 @@ public partial class GuildBootstrap
             if (Catalog[entry].model != model) continue;
             var rebuilt = Make(entry, piece.transform.position, piece.transform.rotation, seed);
             if (movingPieceIndex == i) rebuilt.SetActive(false);
+            if (model == FurnitureType.MissionBoard)
+            {
+                if (guild != null) BoardNotices.Attach(rebuilt, ContractList.Build(guild));
+                if (piece == GuildHall.HallBoard)
+                    GuildHall.SetHallBoard(rebuilt, rebuilt.transform.position, rebuilt.transform.eulerAngles.y);
+            }
             placed[i] = (entry, seed, rebuilt);
             Destroy(piece);
         }
@@ -872,6 +878,8 @@ public partial class GuildBootstrap
             if (b == Building.Table) lastCapacity = Mathf.Min(lastCapacity, guild.Capacity);
         }
         else storedPieces.Add((entryIndex, seed)); // kept, not refunded: no copper from selling back what materials paid for
+        if (piece == GuildHall.HallBoard)
+            GuildHall.SetHallBoard(null, Vector3.zero, 0f);
         piece.SetActive(false);
         Destroy(piece);
         placed.RemoveAt(index);
@@ -891,6 +899,8 @@ public partial class GuildBootstrap
         int newSeed = statue ? unchecked(oldSeed + 1) : rng.Next();
         if (newSeed == oldSeed) newSeed = unchecked(oldSeed + 1);
         var rebuilt = Make(entry, piece.transform.position, piece.transform.rotation, newSeed);
+        if (piece == GuildHall.HallBoard)
+            GuildHall.SetHallBoard(rebuilt, rebuilt.transform.position, rebuilt.transform.eulerAngles.y);
         piece.SetActive(false);
         Destroy(piece);
         placed[index] = (entry, newSeed, rebuilt);

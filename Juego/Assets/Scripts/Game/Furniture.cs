@@ -329,6 +329,8 @@ public static partial class Furniture
                 break;
 
             case FurnitureType.MissionBoard:
+                EnsureWallPropFacesFront(root.transform);
+                AlignBottomY(root.transform, 0.78f);
                 AttachBlenderMissionNotices(root, notices, width, seed);
                 break;
 
@@ -382,6 +384,7 @@ public static partial class Furniture
             case FurnitureType.Torch:
                 if (mounted)
                 {
+                    EnsureWallPropFacesFront(root.transform);
                     OffsetChildrenY(root.transform, 1.75f);
                     CombatFx.AttachFireFx(root.transform, new Vector3(0f, 1.75f + 0.62f, -0.28f), 0.22f, false);
                 }
@@ -414,6 +417,80 @@ public static partial class Furniture
                 break;
             }
         }
+    }
+
+    // Guarantees wall-mounted Blender FBX props (MissionBoard, Torch) protrude toward -Z (into the room)
+    // and sit flush against z <= 0 so they never clip behind plaster walls or stone plinths.
+    public static void EnsureWallPropFacesFront(Transform root)
+    {
+        if (!root) return;
+        float minZ = float.PositiveInfinity, maxZ = float.NegativeInfinity;
+        bool any = false;
+        foreach (var mf in root.GetComponentsInChildren<MeshFilter>(true))
+        {
+            if (!mf.sharedMesh) continue;
+            var b = mf.sharedMesh.bounds;
+            Vector3 c = b.center, e = b.extents;
+            for (int sx = -1; sx <= 1; sx += 2)
+                for (int sy = -1; sy <= 1; sy += 2)
+                    for (int sz = -1; sz <= 1; sz += 2)
+                    {
+                        Vector3 localPt = root.InverseTransformPoint(mf.transform.TransformPoint(c + new Vector3(sx * e.x, sy * e.y, sz * e.z)));
+                        if (localPt.z < minZ) minZ = localPt.z;
+                        if (localPt.z > maxZ) maxZ = localPt.z;
+                        any = true;
+                    }
+        }
+        if (!any) return;
+
+        float centerZ = (minZ + maxZ) * 0.5f;
+        if (centerZ > 0.005f)
+        {
+            for (int i = 0; i < root.childCount; i++)
+            {
+                var ch = root.GetChild(i);
+                var p = ch.localPosition;
+                ch.localPosition = new Vector3(-p.x, p.y, -p.z);
+                ch.localRotation = Quaternion.Euler(0f, 180f, 0f) * ch.localRotation;
+            }
+            float oldMin = minZ;
+            minZ = -maxZ;
+            maxZ = -oldMin;
+        }
+
+        if (maxZ > 0.01f)
+        {
+            float shiftZ = -maxZ;
+            for (int i = 0; i < root.childCount; i++)
+            {
+                var ch = root.GetChild(i);
+                var p = ch.localPosition;
+                ch.localPosition = new Vector3(p.x, p.y, p.z + shiftZ);
+            }
+        }
+    }
+
+    static void AlignBottomY(Transform root, float targetMinY)
+    {
+        if (!root) return;
+        float minY = float.PositiveInfinity;
+        bool any = false;
+        foreach (var mf in root.GetComponentsInChildren<MeshFilter>(true))
+        {
+            if (!mf.sharedMesh) continue;
+            var b = mf.sharedMesh.bounds;
+            Vector3 c = b.center, e = b.extents;
+            for (int sx = -1; sx <= 1; sx += 2)
+                for (int sy = -1; sy <= 1; sy += 2)
+                    for (int sz = -1; sz <= 1; sz += 2)
+                    {
+                        Vector3 localPt = root.InverseTransformPoint(mf.transform.TransformPoint(c + new Vector3(sx * e.x, sy * e.y, sz * e.z)));
+                        if (localPt.y < minY) minY = localPt.y;
+                        any = true;
+                    }
+        }
+        if (any && Mathf.Abs(targetMinY - minY) > 0.01f)
+            OffsetChildrenY(root, targetMinY - minY);
     }
 
     static void AttachBlenderMissionNotices(GameObject root, int notices, float width, int seed)

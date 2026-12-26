@@ -605,6 +605,11 @@ public class AdventurerNpc : MonoBehaviour
     // From wherever it is: walks to the mission board to read and pick a contract before heading to the square or counter.
     public void GoToBoard()
     {
+        if (!GuildHall.HallBoard || !GuildHall.HasCounterPlaced)
+        {
+            Rest();
+            return;
+        }
         boardWalkTimer = 0f;
         Vector3 dest = guild != null ? guild.NextBoardSpot(this) : GuildHall.MissionBoardSpot;
         WalkToHallTarget(State.ToBoard, dest);
@@ -613,6 +618,11 @@ public class AdventurerNpc : MonoBehaviour
     // From wherever it is: from home it first walks back the way it came, then through doors to the queue.
     public void GoToCounter()
     {
+        if (!GuildHall.HasCounterPlaced)
+        {
+            Rest();
+            return;
+        }
         Vector3 dest = guild != null ? guild.NextCounterQueueSpot(this) : GuildHall.WaitingSpot(0);
         WalkToHallTarget(State.ToCounter, dest);
     }
@@ -1150,6 +1160,14 @@ public class AdventurerNpc : MonoBehaviour
 
         if (state == State.ToBoard)
         {
+            if (!GuildHall.HallBoard || !GuildHall.HasCounterPlaced)
+            {
+                boardWalkTimer = 0f;
+                route.Clear();
+                trail.Clear();
+                Rest();
+                return;
+            }
             boardWalkTimer += Time.deltaTime;
             if (boardWalkTimer >= BoardWalkTimeoutSeconds)
             {
