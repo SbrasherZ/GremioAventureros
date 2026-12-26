@@ -106,6 +106,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
     public bool OutingWon => outingState == OutingState.Won;
     public bool OutingLost => outingState == OutingState.Lost;
     public bool OutingEnded => outingState is OutingState.Won or OutingState.Lost or OutingState.Abandoned;
+    public bool CoreRecoveredReadyToExit { get; private set; }
     // Test equipment and levels (Alt + number, panel C) belong here only, never in a real outing.
     public bool PracticeArena => !IsGuildOuting;
     bool IsGuildOuting => ActiveOuting != null && !ActiveOuting.IsTest && !InStandaloneCrypt;
@@ -217,8 +218,13 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         if (ActiveOuting != null)
         {
             UpdateCryptFade();
-            if (outingState == OutingState.RoomActive)
+            if (outingState == OutingState.RoomActive || (CoreRecoveredReadyToExit && outingState == OutingState.Won))
             {
+                if (CoreRecoveredReadyToExit && Keyboard.current != null && Keyboard.current.lKey.wasPressedThisFrame)
+                {
+                    FinishOutingAndReturn();
+                    return;
+                }
                 UpdateDowned(Keyboard.current);
                 if (InCrypt)
                 {
@@ -232,7 +238,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
                 {
                     UpdateCaveOuting();
                 }
-                else
+                else if (outingState == OutingState.RoomActive)
                 {
                     if (CurrentRoom?.Kind == DungeonRoomKind.Core && coreOrb && coreOrb.gameObject.activeSelf)
                     {
@@ -275,7 +281,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
             {
                 EnterOutingRoom(OutingRoomIndex + 1);
             }
-            else if ((!InForestOuting || (ActiveOuting != null && !ActiveOuting.IsTest)) && !InCrypt && (outingState == OutingState.Won || outingState == OutingState.Lost) && Time.unscaledTime >= nextOutingStepAt)
+            else if ((!InForestOuting || (ActiveOuting != null && !ActiveOuting.IsTest)) && !InCrypt && (outingState == OutingState.Lost || (outingState == OutingState.Won && ActiveOuting?.IsTest == true)) && Time.unscaledTime >= nextOutingStepAt)
             {
                 FinishOutingAndReturn();
                 return;
@@ -615,6 +621,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         sessionWoodcuttingExperience = 0;
         OutingRoomIndex = 0;
         outingState = OutingState.RoomActive;
+        CoreRecoveredReadyToExit = false;
         outingFallen.Clear();
         outingCompanions.Clear();
         Dragged = null;
@@ -676,6 +683,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
 
         OutingRoomIndex = index;
         outingState = OutingState.RoomActive;
+        CoreRecoveredReadyToExit = false;
         roomCleared = false;
         propUsed = false;
         coreHoldTime = 0f;
@@ -902,10 +910,11 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
     void ApplyTakeCore()
     {
         OutingHaul.HasCore = true;
+        CoreRecoveredReadyToExit = true;
         outingState = OutingState.Won;
         nextOutingStepAt = Time.unscaledTime + OutingTuning.ReturnDelaySeconds;
-        Banner(Loc.T("Núcleo recuperado", "Core recovered"), OutingTuning.ReturnDelaySeconds);
-        Note(Loc.T("Núcleo recuperado", "Core recovered"));
+        Banner(Loc.T("Núcleo recuperado · [L] Salir", "Core recovered · [L] Exit"), 6f);
+        Note(Loc.T("Núcleo recuperado. Pulsa L para salir cuando quieras (puedes seguir saqueando cofres).", "Core recovered. Press L to exit anytime (you can keep looting chests)."));
     }
 
     public void TeleportPartyToChamberForTest(int chamberId)

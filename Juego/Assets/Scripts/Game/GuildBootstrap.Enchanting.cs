@@ -109,14 +109,30 @@ public partial class GuildBootstrap
         var forgeRecipe = WeaponCrafting.RecipeFor(forgeRarity);
         if (forgeRecipe != null)
         {
-            if (GUILayout.Button(Loc.T($"Forjar {DisplayText.Of(forgeFamily)} ({Currency.Format(forgeRecipe.CopperCost * 3)} solo cobre)", $"Forge {DisplayText.Of(forgeFamily)} ({Currency.Format(forgeRecipe.CopperCost * 3)})"), UiTheme.Button))
+            if (GUILayout.Button(Loc.T($"Forjar {DisplayText.Of(forgeFamily)} ({Currency.Format(forgeRecipe.CopperCost * 3)} · Minijuego)", $"Forge {DisplayText.Of(forgeFamily)} ({Currency.Format(forgeRecipe.CopperCost * 3)} · Minigame)"), UiTheme.Button))
             {
-                var forged = WeaponCrafting.Forge(guild, forgeFamily, forgeRarity, rng, forceFromCopperOnly: true);
-                enchantStatus = forged != null
-                    ? Loc.T($"¡Forjada: {DisplayText.WeaponName(forged)}!", $"Forged: {DisplayText.WeaponName(forged)}!")
-                    : Loc.T("No tienes suficiente cobre o nivel de Herrería.", "Not enough copper or Blacksmith level.");
-                enchantStatusUntil = Time.unscaledTime + 4f;
-                if (forged != null) Save();
+                var fam = forgeFamily;
+                var rar = forgeRarity;
+                int bsLv = guild.PlayerMainJobLevel(MainJob.Blacksmith);
+                CraftingMinigameHud.Open(new BlacksmithRingSession(rar, bsLv), Loc.T("Herrería · Anillos de Forja", "Blacksmith · Forge Rings"), done =>
+                {
+                    var forged = WeaponCrafting.Forge(guild, fam, rar, rng, forceFromCopperOnly: true);
+                    if (forged != null)
+                    {
+                        var hist = WeaponHistoryRules.Ensure(forged);
+                        int bonusTemper = done.Quality == CraftQuality.Masterwork ? 2 : done.Quality == CraftQuality.Refined ? 1 : 0;
+                        hist.TemperLevel = Mathf.Min(WeaponHistoryRules.MaxTemperLevel, hist.TemperLevel + bonusTemper);
+                        enchantStatus = Loc.T(
+                            $"¡Forjada ({done.Quality} · {done.NormalizedScore * 100f:0}% · +{hist.TemperLevel}): {DisplayText.WeaponName(forged)}!",
+                            $"Forged ({done.Quality} · {done.NormalizedScore * 100f:0}% · +{hist.TemperLevel}): {DisplayText.WeaponName(forged)}!");
+                        Save();
+                    }
+                    else
+                    {
+                        enchantStatus = Loc.T("No tienes suficiente cobre o nivel de Herrería.", "Not enough copper or Blacksmith level.");
+                    }
+                    enchantStatusUntil = Time.unscaledTime + 5f;
+                });
             }
         }
 

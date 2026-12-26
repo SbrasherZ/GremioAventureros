@@ -879,10 +879,15 @@ public partial class GuildBootstrap
 
             if (ret.Haul != null && ret.Haul.HasCore)
             {
-                Log("   Núcleo entregado a la Corona");
+                string coreId = CoreRules.IdForRank(mission.Rank);
+                var coreTier = CoreRules.TierForRank(mission.Rank);
+                if (guild.PlayerGear.AddResource(coreId, 1) == 0)
+                    guild.Stock[coreId] = guild.Stock.TryGetValue(coreId, out int curCore) ? curCore + 1 : 1;
+                Log($"   {CoreRules.DisplayName(coreTier)} guardado para purificar o vender en el Altar");
                 ReturnSummaryHasCrownBlock = true;
                 int repDelta = guild.Reputation - guildRepBefore;
                 int crownPaid = outcome.Profit + mission.Reward;
+                returnCrownLines.Add(Loc.IsEnglish ? $"Core obtained: {CoreRules.DisplayName(coreTier, true)} (Purification Altar)" : $"Núcleo obtenido: {CoreRules.DisplayName(coreTier)} (Altar de Purificación)");
                 returnCrownLines.Add(Loc.IsEnglish ? $"Standing with Crown: +{repDelta} (total {guild.Reputation})" : $"Prestigio con la Corona: +{repDelta} (total {guild.Reputation})");
                 returnCrownLines.Add(Loc.IsEnglish ? $"Crown contract payout: {Currency.Format(crownPaid)} ({Currency.Format(outcome.Profit)} to guild{Withholding(debtBefore)})" : $"Pago de la Corona por el contrato: {Currency.Format(crownPaid)} ({Currency.Format(outcome.Profit)} al gremio{Withholding(debtBefore)})");
                 int corePaid = guild.PayForCore(ret.Haul, mission, true);

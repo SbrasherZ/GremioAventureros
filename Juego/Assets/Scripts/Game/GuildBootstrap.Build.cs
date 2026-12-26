@@ -79,6 +79,7 @@ public partial class GuildBootstrap
         (FurnitureType.StorageRack, null, 0, "Estantería de Almacén (gratis): abre [E] Almacén y se llena visualmente según tu stock"),
         (FurnitureType.ClassCrystal, null, 0, "Cristal de Vocación (gratis): permite verificar o elegir tu clase"),
         (FurnitureType.BossDesk, null, 0, "Escritorio y Sillón del Jefe (gratis): abre la Oficina del Jefe"),
+        (FurnitureType.PurificationAltar, null, 0, "Altar de Purificación (gratis): abre Núcleos de Mazmorra (gacha) con Sellos Purificadores"),
     };
 
     static readonly int[][] TabEntries =
@@ -92,7 +93,7 @@ public partial class GuildBootstrap
     {
         var item = Catalog[entry];
         if (item.building != null) return BuildTab.Functional;
-        if (item.model is FurnitureType.StorageRack or FurnitureType.ClassCrystal or FurnitureType.BossDesk)
+        if (item.model is FurnitureType.StorageRack or FurnitureType.ClassCrystal or FurnitureType.BossDesk or FurnitureType.PurificationAltar)
             return BuildTab.Functional;
         if (item.model == FurnitureType.Counter) return BuildTab.Functional;
         return Furniture.IsOutdoor(item.model) ? BuildTab.Outdoor : BuildTab.Indoor;
@@ -120,7 +121,7 @@ public partial class GuildBootstrap
         "Visitor Chair", "Contract Cabinet", "Map Table", "Realm Orb", "Trophy Case", "Beast Skull",
         "Treasure Chest", "Hourglass", "Drinks Table", "Guildmaster Portrait",
         "Stone Plaza Bench", "Long Stone Planter", "Small Well", "Alchemy Table",
-        "Storage Rack", "Vocation Crystal",
+        "Storage Rack", "Vocation Crystal", "Purification Altar",
     };
 
     static string FurnitureLabel(FurnitureType type) =>

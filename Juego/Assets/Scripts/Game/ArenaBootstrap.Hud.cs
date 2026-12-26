@@ -338,6 +338,7 @@ public sealed partial class ArenaBootstrap
         DrawStyleComboHud(w, h, s, topRightBottom);
         DrawWeaponActivePill(w, h, s);
         DrawArenaSurvivalBars(w, h, s);
+        DrawDungeonExitBanner(w, h, s);
         DrawLootFeed(w, s, topRightBottom);
         if (BuildPanelOpen) BuildPanel(w, h);
         DrawOutingPause(w, h, s);
@@ -552,6 +553,20 @@ public sealed partial class ArenaBootstrap
         var st = new GUIStyle(UiTheme.WindowSmall) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold, fontSize = Mathf.RoundToInt(9f * s) };
         st.normal.textColor = Color.white;
         GUI.Label(r, $"{label} {fill * 100f:0}%{debuff}", st);
+    }
+
+    void DrawDungeonExitBanner(float w, float h, float s)
+    {
+        if (!CoreRecoveredReadyToExit || ActiveOuting == null) return;
+        float bw = Mathf.Min(560f * s, w - 40f), bh = 42f * s;
+        var r = new Rect((w - bw) * 0.5f, 56f * s, bw, bh);
+        DrawThemedFrame(r, new Color(0.14f, 0.12f, 0.05f, 0.92f), new Color(0.96f, 0.78f, 0.24f, 0.96f), 2);
+        string msg = Loc.T(
+            "¡Mazmorra completada! Núcleo obtenido · [L] Salir (puedes seguir saqueando cofres)",
+            "Dungeon cleared! Core obtained · [L] Exit (you can keep looting chests)");
+        var st = new GUIStyle(UiTheme.WindowSmall) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold, fontSize = Mathf.RoundToInt(12f * s) };
+        st.normal.textColor = new Color(1f, 0.92f, 0.50f);
+        GUI.Label(r, msg, st);
     }
 
     void DrawBanner(float w, float h, float s)

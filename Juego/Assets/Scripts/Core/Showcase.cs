@@ -14,13 +14,15 @@ namespace AdventurersGuild.Core
         Carpenter,
         Alchemist,
         Builder,
+        Appraiser,
     }
 
     public enum ShowcaseTab { Resources, Books, Utensils }
 
     public static class ShowcaseTuning
     {
-        public const int MainJobCount = 7;
+        public const int MainJobCount = 8;
+        public const string AppraiserBookId = "libro_tasador";
         public const int MaxMainJobLevel = 100;
         public const int BookCrownCost = 100;
         public const int BookPrice = 200;
@@ -205,6 +207,7 @@ namespace AdventurersGuild.Core
             ShowcaseTuning.TannerBookId => MainJob.Tanner,
             ShowcaseTuning.TailorBookId => MainJob.Tailor,
             ShowcaseTuning.AlchemistBookId => MainJob.Alchemist,
+            ShowcaseTuning.AppraiserBookId => MainJob.Appraiser,
             _ => null,
         };
 

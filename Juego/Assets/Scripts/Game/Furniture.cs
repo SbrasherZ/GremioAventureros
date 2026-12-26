@@ -12,7 +12,7 @@ public enum FurnitureType
     Mailbox, BossDesk,
     VisitorChair, ContractCabinet, MapTable, RealmOrb, TrophyCase, BeastSkull, TreasureChest, Hourglass, LiquorTable, BossPortrait,
     StoneBench, StonePlanter, SmallWell, AlchemyTable,
-    StorageRack, ClassCrystal
+    StorageRack, ClassCrystal, PurificationAltar
 }
 
 // A surface: one shared material and the metres one repeat of its texture covers.
@@ -121,7 +121,7 @@ public static partial class Furniture
         "Silla de visita", "Archivador de contratos", "Mesa de mapas", "Orbe del reino", "Vitrina de trofeos", "Cráneo de bestia",
         "Cofre del tesoro", "Reloj de arena", "Mesita de licores", "Retrato del Jefe",
         "Banco de plaza de piedra", "Jardinera larga de piedra", "Pozo chico", "Mesa de alquimia",
-        "Estantería de almacén", "Cristal de vocación",
+        "Estantería de almacén", "Cristal de vocación", "Altar de purificación",
     };
 
     // Pieces that do not take floor: they can sit under or over others and need no collider.
@@ -185,6 +185,7 @@ public static partial class Furniture
             FurnitureType.Counter => width > 0.2f ? $"Modelos/Gremio/MostradorTienda_v{variant}" : $"Modelos/Gremio/MostradorMisiones_v{variant}",
             FurnitureType.MissionBoard => $"Modelos/Gremio/Tablon_v{variant}",
             FurnitureType.StorageRack => $"Modelos/Gremio/Almacen_v{variant}",
+            FurnitureType.PurificationAltar => $"Modelos/Gremio/AltarPurificacion_v{variant}",
             FurnitureType.Crystal => $"Modelos/Gremio/Cristal_v{variant}",
             FurnitureType.DisplayCase => $"Modelos/Gremio/Vitrina_v{variant}",
             FurnitureType.Bar => $"Modelos/Gremio/Barra_v{variant}",
@@ -322,6 +323,10 @@ public static partial class Furniture
 
             case FurnitureType.StorageRack:
                 root.AddComponent<StorageRackVisual>().BuildTiers(seed);
+                break;
+
+            case FurnitureType.PurificationAltar:
+                AddPointLight(root.transform, new Vector3(0f, 1.85f, 0f), new Color(0.28f, 0.86f, 1.0f), 6.5f, 2.2f, false);
                 break;
 
             case FurnitureType.Chair:

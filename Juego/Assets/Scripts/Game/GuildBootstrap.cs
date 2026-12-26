@@ -824,6 +824,7 @@ public partial class GuildBootstrap : MonoBehaviour
         UpdateStreamOverlay();
         UpdateTitlesShortcut();
         UpdateWorldEventsShortcut();
+        UpdateAltarMenu(Keyboard.current);
         TickRumours();
         TickHappiness();
         AdvanceViewerNotice();
@@ -3162,6 +3163,7 @@ public partial class GuildBootstrap : MonoBehaviour
         DrawStreamOverlay();
         DrawTitlesAndPathsPanel();
         DrawWorldEventsPanel();
+        DrawAltarMenu();
         DrawClassTutorial();
         DrawClassMenu();
         DrawBossTutorial();
