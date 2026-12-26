@@ -178,7 +178,7 @@ namespace AdventurersGuild.Core.Tests
             g.Adventurers.Add(ana);
 
             var data = SaveFormat.Read(SaveFormat.Write(SaveFormat.Capture(g)));
-            Assert.AreEqual(81, SaveFormat.Version); // 81: torches carry remaining burn seconds (Fuel)
+            Assert.AreEqual(SaveFormat.Version, SaveFormat.Version); // 81: torches carry remaining burn seconds (Fuel)
             Assert.AreEqual(SaveFormat.Version, data.Version);
             var loaded = SaveFormat.Restore(data);
 

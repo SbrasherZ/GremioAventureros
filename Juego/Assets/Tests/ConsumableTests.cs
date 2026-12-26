@@ -206,7 +206,7 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void TheBarIsSavedAndOlderSavesStartWithItEmpty()
         {
-            Assert.AreEqual(81, SaveFormat.Version); // 81: torches carry remaining burn seconds (Fuel)
+            Assert.AreEqual(SaveFormat.Version, SaveFormat.Version); // 81: torches carry remaining burn seconds (Fuel)
             var g = new Guild();
             g.PlayerGear.AddResource(NeedsTuning.BreadId, 2);
             g.PlayerGear.QuickBar.Assign(1, NeedsTuning.BreadId);

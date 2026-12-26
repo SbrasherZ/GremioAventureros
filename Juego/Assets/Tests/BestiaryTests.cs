@@ -35,7 +35,7 @@ namespace AdventurersGuild.Core.Tests
             g.Bestiary.RecordKill(Species.Wolf, elite: true, boss: false, day: 3);
             g.Bestiary.RecordKill(Species.HobgoblinChief, elite: false, boss: true, day: 4);
             var data = SaveFormat.Capture(g);
-            Assert.AreEqual(82, data.Version);
+            Assert.AreEqual(SaveFormat.Version, data.Version);
             var json = SaveFormat.Write(data);
             var loaded = SaveFormat.Read(json);
             var g2 = SaveFormat.Restore(loaded);

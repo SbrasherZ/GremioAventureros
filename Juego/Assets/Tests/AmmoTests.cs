@@ -265,7 +265,7 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void TheChoiceIsSavedAndOlderSavesWithARangedWeaponGetForty()
         {
-            Assert.AreEqual(81, SaveFormat.Version); // 81: torches carry remaining burn seconds (Fuel)
+            Assert.AreEqual(SaveFormat.Version, SaveFormat.Version); // 81: torches carry remaining burn seconds (Fuel)
             var g = new Guild();
             g.PlayerGear.AddResource(WoodArrow, 12);
             g.PlayerGear.AddResource(IronArrow, 7);

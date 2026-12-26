@@ -20,7 +20,7 @@ namespace AdventurersGuild.Core.Tests
             var g = new Guild();
             g.Storage.Add(w);
             var data = SaveFormat.Capture(g);
-            Assert.AreEqual(83, data.Version);
+            Assert.AreEqual(SaveFormat.Version, data.Version);
             var g2 = SaveFormat.Restore(SaveFormat.Read(SaveFormat.Write(data)));
             Assert.AreEqual(12, g2.Storage[0].History.Kills);
             Assert.AreEqual("Aldo", g2.Storage[0].History.FinderName);

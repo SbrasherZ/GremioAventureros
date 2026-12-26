@@ -30,7 +30,7 @@ namespace AdventurersGuild.Core
             for (int i = 0; i < g.Board.Count; i++)
             {
                 var m = g.Board[i];
-                if (m == null || !m.IsDungeon || m.PostedDay <= 0) continue;
+                if (m == null || !m.IsDungeon || m.PostedDay <= 0 || m.Rank < Rank.E) continue;
                 gain += m.Rank >= Rank.D ? DungeonOverflowTuning.PressurePerHighDungeon : DungeonOverflowTuning.PressurePerLowDungeon;
             }
             if (gain <= 0)

@@ -18,7 +18,7 @@ namespace AdventurersGuild.Core.Tests
             g.BossPath = ClassPath.WarriorTechnique;
 
             var data = SaveFormat.Capture(g);
-            Assert.AreEqual(84, data.Version);
+            Assert.AreEqual(SaveFormat.Version, data.Version);
             var g2 = SaveFormat.Restore(SaveFormat.Read(SaveFormat.Write(data)));
             Assert.AreEqual(TitleId.BossSlayer, g2.EquippedTitle);
             Assert.AreEqual(ClassPath.WarriorTechnique, g2.BossPath);
