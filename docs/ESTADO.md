@@ -1,6 +1,19 @@
 ﻿# Estado del proyecto
 
-Actualizado: 2026-11-19. Es el punto de partida para retomar en una conversación nueva: con leer esto alcanza para seguir. Las decisiones con su motivo están en [DECISIONES.md](DECISIONES.md); lo que el autor tiene que contestar o mirar, en [borradores/pendientes_del_autor.md](borradores/pendientes_del_autor.md).
+Actualizado: 2026-12-23. Es el punto de partida para retomar en una conversación nueva: con leer esto alcanza para seguir. Las decisiones con su motivo están en [DECISIONES.md](DECISIONES.md); lo que el autor tiene que contestar o mirar, en [borradores/pendientes_del_autor.md](borradores/pendientes_del_autor.md).
+
+## Tanda prebeta-7 (2026-12-22 / 2026-12-23 — lista para build IL2CPP)
+Commits en `master` desde `prebeta-6` (`4053c01d`) hasta `b6d6d76c`:
+- **Build Windows IL2CPP y reducción de peso (13,61 GB → 5,59 GB)**: instalado `Windows Build Support (IL2CPP)` en Unity `6000.5.2f1`, verificado build IL2CPP con `0` errores (`GameAssembly.dll` 58 MB); podadas claves faciales no usadas y deltas <0,1 mm en FBX de armaduras (conservando las 17 piezas de cabeza/rostro).
+- **Armaduras y personajes**: arreglados pliegues/escote en `maga_comun_pecho_s3_f` y `s5_f`; habilitada malla en caballera mujer (`HeavyArmour.Warrior.cs`); arreglado sombrero poco común invisible en arquera (`HeavyArmour.ArcherManUncommon.cs`); eliminadas manos atravesando falda al caminar (`FemaleElbows = 6°`, `Lanzador = 0°`), grimorio flotando en la cadera (`b.extents.x` + tope `bulge = 0.05 m`), espadas/katanas tocando el piso al correr (`HipBladeFloor = 0.26 m`, `HipBladeMaxTilt = 82°`, `WalkAndRunReport` 1/1 PASS), y subido `SkirtLegMargin = 0.022 m` (0 frames de antebrazo/mano en falda).
+- **Jugabilidad, UI y mundo**:
+  - **Ovejas y corral**: corregido trabado en esquinas 90°, arreo más rápido (`HerdFleeSpeed = 4.8`, `HerdFleeRadius = 6.5`, `CorralFunnelBias = 0.28`), corral ubicado junto a granjas (`Farm`) y nunca sobre puestos de leñador.
+  - **Gráficos Alto y loot HUD**: vegetación en Alto extendida (`GrassCull` 32 → 75 m), detalle de personajes al máximo en `FigureDistance >= 100`, y feed de botín apilado con `CoinIcons` al recoger ítems/monedas.
+  - **Cantimploras**: los NPC ya no compran cantimploras vacías de repuesto (`SpareCanteenDeal => null`); rellenan la suya en el pozo.
+  - **Modo construcción**: huella con borde verde (sin tapar el diseño de alfombras) y grilla reducida de `0.5 m` a `0.1 m` para pegar muebles a las paredes.
+  - **Almacén / Mostrador**: quitadas las pestañas de crafteo del mostrador (solo `Armas` y `Recursos`; la mesa de alquimia abre `[ Mesa de Alquimia ]`), agregado depósito de armas y recursos desde la mochila del jugador al gremio, y estado claro por recurso (`En venta` / `Para Corona` / `Guardado`).
+  - **Ataque cargado**: mantener clic izquierdo entra directo en carga desde `Idle` sin disparar un ataque normal previo.
+  - **Actitudes pasivas fuera de combate** (`Core/PassiveAttitude.cs`, `ArenaEnemy.cs`, `EnemyBodies.cs`): enemigos `Dormant` duermen (`Sleep`, lobos y osos acostados en el suelo, vista `0.25×`, oído `0.65×`), patrullan (`Patrol`), comen (`Eat`, vista `0.55×`) o charlan con compañeros (`Chatter`, vista `0.60×`). `PassiveAttitudeTests` + `SenseTests` 17/17 PASS.
 
 > **Si retomás sin Fable (Opus o agy): empezá por [PLAN_SIGUIENTE.md](PLAN_SIGUIENTE.md).** Tiene los próximos pasos en orden, con el encargo de cada uno listo para lanzar, lo que quedó sin verificar y las decisiones que faltan del autor.
 
