@@ -159,6 +159,32 @@ public static partial class Furniture
     // sets the counter length. caseSigns: stall resource ids for DisplayCase (null entry for an empty stall).
     public static GameObject Create(FurnitureType type, int seed, FurnitureStyle style, bool mounted = false, int notices = -1, float width = 0, IReadOnlyList<string> caseSigns = null)
     {
+        int variant = (seed & 1);
+        string fbxPath = type switch
+        {
+            FurnitureType.Table => $"Modelos/Gremio/Mesa_v{variant}",
+            FurnitureType.Chair => $"Modelos/Gremio/Silla_v{variant}",
+            FurnitureType.Counter => $"Modelos/Gremio/Mostrador_v{variant}",
+            FurnitureType.MissionBoard => $"Modelos/Gremio/Tablon_v{variant}",
+            FurnitureType.Crystal => $"Modelos/Gremio/Cristal_v{variant}",
+            FurnitureType.DisplayCase => $"Modelos/Gremio/Vitrina_v{variant}",
+            FurnitureType.Bar => $"Modelos/Gremio/Barra_v{variant}",
+            _ => null
+        };
+        if (fbxPath != null)
+        {
+            var fbx = BlenderPropLoader.Instantiate(fbxPath, Names[(int)type]);
+            if (fbx)
+            {
+                if (width > 0.2f && type is FurnitureType.Counter or FurnitureType.MissionBoard)
+                {
+                    float baseW = type == FurnitureType.Counter ? 3.00f : 2.15f;
+                    fbx.transform.localScale = new Vector3(width / baseW, 1f, 1f);
+                }
+                return fbx;
+            }
+        }
+
         var k = new FurnitureKit(seed, style, mounted);
         switch (type)
         {

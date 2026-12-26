@@ -257,6 +257,24 @@ public sealed partial class ArenaBootstrap
 
     static (GameObject root, Light light) BuildCampfireProp(Vector3 at)
     {
+        int variant = Mathf.Abs(Mathf.RoundToInt(at.x * 7f + at.z * 13f)) & 1;
+        var fbx = BlenderPropLoader.Instantiate($"Modelos/Mazmorra/Fogata_v{variant}", "Hoguera");
+        if (fbx)
+        {
+            fbx.transform.position = at;
+            var lightGo = new GameObject("CampfireLight");
+            lightGo.transform.SetParent(fbx.transform, false);
+            lightGo.transform.localPosition = new Vector3(0f, 0.65f, 0f);
+            var pt = lightGo.AddComponent<Light>();
+            pt.type = LightType.Point;
+            pt.color = new Color(1f, 0.55f, 0.2f);
+            pt.range = 8f;
+            pt.intensity = 3.5f;
+            pt.shadows = LightShadows.None;
+            CombatFx.AttachFireFx(fbx.transform, new Vector3(0f, 0.18f, 0f), 0.72f, smoke: true);
+            return (fbx, pt);
+        }
+
         var style = FurnitureStyle.FromSeed(YardSeed);
         var k = new FurnitureKit(YardSeed + 101, style);
         for (int i = 0; i < 8; i++)
@@ -290,6 +308,27 @@ public sealed partial class ArenaBootstrap
 
     static (GameObject root, Transform lid) BuildChestProp(Vector3 at, Rarity rarity)
     {
+        int variant = rarity >= Rarity.Rare ? 1 : 0;
+        var fbx = BlenderPropLoader.Instantiate($"Modelos/Mazmorra/Cofre_v{variant}", "Cofre");
+        if (fbx)
+        {
+            fbx.transform.position = at;
+            var lidT = BlenderPropLoader.FindChildRecursive(fbx.transform, "Tapa");
+            if (rarity >= Rarity.Uncommon)
+            {
+                var glowGo = new GameObject("ChestRarityLight");
+                glowGo.transform.SetParent(fbx.transform, false);
+                glowGo.transform.localPosition = new Vector3(0f, 0.85f, 0f);
+                var light = glowGo.AddComponent<Light>();
+                light.type = LightType.Point;
+                light.color = WeaponModel.RarityColor[(int)rarity];
+                light.range = 3.0f + (int)rarity * 0.75f;
+                light.intensity = 0.7f + (int)rarity * 0.45f;
+                light.shadows = LightShadows.None;
+            }
+            return (fbx, lidT);
+        }
+
         var style = FurnitureStyle.FromSeed(YardSeed);
         var k = new FurnitureKit(YardSeed + 202, style);
         k.Box(style.Wood, new Vector3(0, 0.24f, 0), new Vector3(0.95f, 0.48f, 0.62f));
@@ -347,6 +386,24 @@ public sealed partial class ArenaBootstrap
 
     static (GameObject root, Transform orb) BuildCoreProp(Vector3 at)
     {
+        int variant = Mathf.Abs(Mathf.RoundToInt(at.x * 5f + at.z * 11f)) & 1;
+        var fbx = BlenderPropLoader.Instantiate($"Modelos/Mazmorra/Nucleo_v{variant}", "Pedestal");
+        if (fbx)
+        {
+            fbx.transform.position = at;
+            var lightGo = new GameObject("CoreLight");
+            lightGo.transform.SetParent(fbx.transform, false);
+            lightGo.transform.localPosition = new Vector3(0f, 1.45f, 0f);
+            var light = lightGo.AddComponent<Light>();
+            light.type = LightType.Point;
+            light.color = new Color(0.35f, 0.85f, 1f);
+            light.range = 7f;
+            light.intensity = 3.0f;
+            light.shadows = LightShadows.None;
+            var orbT = BlenderPropLoader.FindChildRecursive(fbx.transform, "Orbe");
+            return (fbx, orbT);
+        }
+
         var style = FurnitureStyle.FromSeed(YardSeed);
         var k = new FurnitureKit(YardSeed + 303, style);
         k.Box(style.Stone, new Vector3(0, 0.12f, 0), new Vector3(1.1f, 0.24f, 1.1f));
