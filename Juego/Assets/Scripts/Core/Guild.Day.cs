@@ -168,6 +168,7 @@ namespace AdventurersGuild.Core
             RollDailyLetters(new Random(SaveFormat.StableHash($"{Seed}/letters/{Day}"))); // own stream: never shifts the shared daily rolls
             UpdateCrownOrder(dawn, new Random(SaveFormat.StableHash($"{Seed}/order/{Day}"))); // own stream, like the weather: never shifts the shared rolls
             DungeonOverflowRules.AdvanceDawn(this);
+            SiegeEscalationRules.TickDaily(this, new Random(SaveFormat.StableHash($"{Seed}/siege/{Day}")));
             WorldEventRules.AdvanceDawn(this, new Random(SaveFormat.StableHash($"{Seed}/worldevent/{Day}")));
             WeatherToday = WeatherRules.Roll(Season, WeatherRng());
             return dawn;

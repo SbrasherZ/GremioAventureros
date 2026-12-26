@@ -320,3 +320,8 @@ O abrir directamente `E:\GremioAventureros_v025\Juego` en Unity para probar `0.2
 - **`herramientas/blender/murallas_v031.py`**: 5 modelos Blender **`Muralla_v1.fbx`..`Muralla_v5.fbx`** exportados con `axis_forward='Z', axis_up='Y'`.
 - **`Game/ArenaBootstrap.Siege.cs` & `Game/GuildBootstrap.Licenses.cs` (`F3 → Invasión`)**: botón para mejorar muralla, botón **`¡Defender el Portón en Persona! (Modo Combate)`** y resolución rápida opcional.
 - **Verificación**: Roslyn `compilar.py` **0 errores** + Unity `6000.5.2f1` EditMode **`17/17 PASS`**.
+
+
+### 7. Rebalanceo Económico Incremental y Escalado Secreto de Invasiones (`v0.3.0`)
+- **Precios rebalanceados** (formateados con `Currency.Format`): Mascotas (`1.500c` → `400.000c`), Murallas (`1.000c` → `50.000c`), Licencias (`1.500c` → `60.000c`), Ayudante (`1.500c`), Estaciones (`800c` → `3.000c`).
+- **`SiegeEscalationRules` (`Core/SiegeRules.cs`, `Core/Guild.Day.cs`, `Core/Save.cs`, `Game/ArenaBootstrap.Siege.cs`)**: medidor secreto `SecretInvasionPool` (`0..24`); cada mazmorra sin completar en el tablón tiene `1% × días_abierta` (tope `75%`, **10 días = 10%**) de sumar enemigos y élites a la próxima invasión.

@@ -67,7 +67,7 @@ public partial class GuildBootstrap
                 string title = Loc.IsEnglish ? def.TitleEn : def.TitleEs;
                 string eff = Loc.IsEnglish ? def.EffectEn : def.EffectEs;
                 GUI.Label(new Rect(x, y, iw * 0.68f, 38f * s),
-                    $"{title} ({def.CopperCost}c · {def.MinReputation} Rep)\n<size=11>{eff}</size>", UiTheme.WindowSmall);
+                    $"{title} ({Currency.Format(def.CopperCost)} · {def.MinReputation} Rep)\n<size=11>{eff}</size>", UiTheme.WindowSmall);
                 GUI.enabled = !owned && canBuy;
                 if (GUI.Button(new Rect(x + iw * 0.70f, y + 4f * s, iw * 0.30f, 28f * s),
                     owned ? Loc.T("Desbloqueada", "Unlocked") : Loc.T("Desbloquear", "Unlock"), UiTheme.Button))
@@ -161,7 +161,7 @@ public partial class GuildBootstrap
                 string tLabel = GuildPetRules.TierLabel(sp.Tier, Loc.IsEnglish);
                 string tHex = GuildPetRules.TierHex(sp.Tier);
                 GUI.Label(new Rect(0f, ry, (iw - 24f * s) * 0.70f, 42f * s),
-                    $"<color={tHex}><b>[{tLabel}]</b></color> {name} ({sp.CostCopper}c · {sp.MinReputation} Rep)\n<size=11>{aura}</size>", UiTheme.WindowSmall);
+                    $"<color={tHex}><b>[{tLabel}]</b></color> {name} ({Currency.Format(sp.CostCopper)} · {sp.MinReputation} Rep)\n<size=11>{aura}</size>", UiTheme.WindowSmall);
                 GUI.enabled = !isActive && GuildPetRules.CanAdopt(guild, sp.Kind);
                 if (GUI.Button(new Rect((iw - 24f * s) * 0.72f, ry + 6f * s, (iw - 24f * s) * 0.28f, 28f * s),
                     isActive ? Loc.T("Activa", "Active") : Loc.T("Adoptar", "Adopt"), UiTheme.Button))

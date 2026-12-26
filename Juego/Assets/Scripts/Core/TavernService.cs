@@ -19,7 +19,7 @@ namespace AdventurersGuild.Core
         public const int MaxMesses = 8;
         public const int CleanTipCopper = 5;
         public const int CleanReputation = 2;
-        public const int WaiterHireCost = 300;
+        public const int WaiterHireCost = 1500;
         public const float WaiterCleanInterval = 20f;
 
         readonly List<TavernMess> messes = new List<TavernMess>();

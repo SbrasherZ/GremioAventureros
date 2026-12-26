@@ -30,11 +30,11 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void WaiterAutomatesCleaning()
         {
-            var g = new Guild { Copper = 500 };
+            var g = new Guild { Copper = 2000 };
             var svc = new TavernServiceState();
             svc.SpawnMess(TavernMessKind.MuddyPrints, 1f, 1f);
             Assert.IsTrue(svc.HireWaiter(g));
-            Assert.AreEqual(200, g.Copper);
+            Assert.AreEqual(500, g.Copper);
             Assert.AreEqual(1, svc.TickWaiter(TavernServiceState.WaiterCleanInterval + 0.1f, g));
             Assert.AreEqual(0, svc.ActiveMessCount);
         }
@@ -42,7 +42,7 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void ServeDishPaysBonusWithGourmetLicense()
         {
-            var g = new Guild { Copper = 5000, Reputation = 100 };
+            var g = new Guild { Copper = 25000, Reputation = 100 };
             g.PlayerGear.AddResource(SurvivalTuning.StewId, 2);
             var svc = new TavernServiceState();
 

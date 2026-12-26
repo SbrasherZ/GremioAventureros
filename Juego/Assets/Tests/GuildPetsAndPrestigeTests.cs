@@ -26,19 +26,19 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void AdoptMascotChecksCopperAndReputation()
         {
-            var g = new Guild { Copper = 80, Reputation = 0 };
+            var g = new Guild { Copper = 500, Reputation = 0 };
             Assert.IsFalse(GuildPetRules.CanAdopt(g, GuildPetKind.TavernDog));
             Assert.IsFalse(GuildPetRules.TryAdopt(g, GuildPetKind.TavernDog));
 
-            g.Copper = 1000;
+            g.Copper = 2000;
             g.Reputation = 0;
             Assert.IsTrue(GuildPetRules.TryAdopt(g, GuildPetKind.TavernDog));
             Assert.AreEqual(GuildPetKind.TavernDog, g.ActivePet);
-            Assert.AreEqual(880, g.Copper);
+            Assert.AreEqual(500, g.Copper);
             Assert.GreaterOrEqual(g.PetBond, 10);
 
-            Assert.IsFalse(GuildPetRules.CanAdopt(g, GuildPetKind.BabyDragon), "Mythic BabyDragon requires 3500c & 120 reputation.");
-            g.Copper = 4000;
+            Assert.IsFalse(GuildPetRules.CanAdopt(g, GuildPetKind.BabyDragon), "Mythic BabyDragon requires 400000c & 120 reputation.");
+            g.Copper = 410000;
             g.Reputation = 125;
             Assert.IsTrue(GuildPetRules.CanAdopt(g, GuildPetKind.BabyDragon));
         }
@@ -46,7 +46,7 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void PettingHasCooldownCapsBondAndBoostsHappiness()
         {
-            var g = new Guild { Copper = 500, Reputation = 0 };
+            var g = new Guild { Copper = 2000, Reputation = 0 };
             var adv = new Adventurer("Aria") { Happiness = 50 };
             g.Adventurers.Add(adv);
             Assert.IsTrue(GuildPetRules.TryAdopt(g, GuildPetKind.GuildCat));
@@ -68,7 +68,7 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void ActivePetAndBondPersistThroughSaveRoundtrip()
         {
-            var g = new Guild { Copper = 2500, Reputation = 80 };
+            var g = new Guild { Copper = 200000, Reputation = 85 };
             Assert.IsTrue(GuildPetRules.TryAdopt(g, GuildPetKind.GriffinChick));
             g.PetBond = 55;
 

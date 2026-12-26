@@ -40,22 +40,22 @@ namespace AdventurersGuild.Core
     {
         public static readonly IReadOnlyList<GuildLicenseDef> All = Array.AsReadOnly(new[]
         {
-            new GuildLicenseDef(GuildLicense.GourmetTavern, 250, 0,
+            new GuildLicenseDef(GuildLicense.GourmetTavern, 1500, 0,
                 "Taberna Gourmet", "Gourmet Tavern",
                 "+25% duración de buffs de comida elaborada", "+25% elaborated food buff duration"),
-            new GuildLicenseDef(GuildLicense.MasterAltar, 400, 15,
+            new GuildLicenseDef(GuildLicense.MasterAltar, 3500, 15,
                 "Altar Maestro", "Master Altar",
                 "+25% ingresos por purificación de Núcleos", "+25% Core purification service revenue"),
-            new GuildLicenseDef(GuildLicense.RoyalForge, 550, 25,
+            new GuildLicenseDef(GuildLicense.RoyalForge, 6000, 25,
                 "Forja Real", "Royal Forge",
                 "+15% ancho de bandas Dorada y Azul en Herrería", "+15% Gold & Blue ring width in Blacksmithing"),
-            new GuildLicenseDef(GuildLicense.NobleAuctions, 750, 40,
+            new GuildLicenseDef(GuildLicense.NobleAuctions, 12000, 40,
                 "Subastas Nobles", "Noble Auctions",
                 "Los NPCs pujan hasta 2.3x en subastas en vivo", "NPCs bid up to 2.3x in live auctions"),
-            new GuildLicenseDef(GuildLicense.ArmoredVault, 1000, 55,
+            new GuildLicenseDef(GuildLicense.ArmoredVault, 25000, 55,
                 "Bóveda Blindada", "Armored Vault",
                 "+25% defensa del gremio en invasiones", "+25% guild defense power during invasions"),
-            new GuildLicenseDef(GuildLicense.ImperialGuild, 2000, 80,
+            new GuildLicenseDef(GuildLicense.ImperialGuild, 60000, 80,
                 "Gremio Imperial", "Imperial Guild",
                 "+20% cobre y reputación en todos los eventos", "+20% copper & reputation across all events"),
         });

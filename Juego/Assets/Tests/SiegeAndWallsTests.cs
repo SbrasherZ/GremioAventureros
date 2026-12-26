@@ -8,19 +8,19 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void ProgressiveWallsUpgradeAndPersist()
         {
-            var g = new Guild { Copper = 2000, Reputation = 30 };
+            var g = new Guild { Copper = 15000, Reputation = 35 };
             Assert.AreEqual(0, g.WallLevel);
             Assert.AreEqual(0f, WallRules.GateMaxHpFor(g));
 
-            Assert.IsTrue(g.TryUpgradeWall()); // 0 -> 1 (250c)
+            Assert.IsTrue(g.TryUpgradeWall()); // 0 -> 1 (1000c)
             Assert.AreEqual(1, g.WallLevel);
             Assert.AreEqual(400f, WallRules.GateMaxHpFor(g));
 
-            Assert.IsTrue(g.TryUpgradeWall()); // 1 -> 2 (500c)
+            Assert.IsTrue(g.TryUpgradeWall()); // 1 -> 2 (3000c)
             Assert.AreEqual(2, g.WallLevel);
             Assert.AreEqual(800f, WallRules.GateMaxHpFor(g));
 
-            Assert.IsTrue(g.TryUpgradeWall()); // 2 -> 3 (950c)
+            Assert.IsTrue(g.TryUpgradeWall()); // 2 -> 3 (8000c)
             Assert.AreEqual(3, g.WallLevel);
             Assert.AreEqual(1400f, WallRules.GateMaxHpFor(g));
 
@@ -32,7 +32,7 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void ArmoredVaultBoostsGateHpBy25Percent()
         {
-            var g = new Guild { WallLevel = 3, Copper = 2000, Reputation = 80 };
+            var g = new Guild { WallLevel = 3, Copper = 30000, Reputation = 80 };
             Assert.AreEqual(1400f, WallRules.GateMaxHpFor(g));
             Assert.IsTrue(g.TryBuyLicense(GuildLicense.ArmoredVault));
             Assert.AreEqual(1750f, WallRules.GateMaxHpFor(g), 0.1f);
@@ -79,6 +79,33 @@ namespace AdventurersGuild.Core.Tests
             Assert.IsTrue(s.DamagedHomeOwners.Contains("Kira"));
             Assert.Less(owner.Copper, 200);
             Assert.Less(owner.Happiness, 60);
+        }
+
+        [Test]
+        public void NeglectedDungeonsEscalateSecretInvasionPool()
+        {
+            Assert.AreEqual(0.10, SiegeEscalationRules.DailyChanceForAge(10), 0.0001);
+            var g = new Guild { Day = 25, Copper = 1000 };
+            g.Board.Add(new Mission("Mazmorra olvidada", Rank.F, isDungeon: true, reward: 100) { PostedDay = 1 });
+
+            // Force many rolls with high age so pool grows deterministically.
+            var rng = new System.Random(1);
+            int addedTotal = 0;
+            for (int i = 0; i < 40; i++)
+                addedTotal += SiegeEscalationRules.TickDaily(g, rng);
+
+            Assert.Greater(addedTotal, 0);
+            Assert.Greater(g.SecretInvasionPool, 0);
+            Assert.LessOrEqual(g.SecretInvasionPool, SiegeEscalationRules.MaxPool);
+
+            var saved = SaveFormat.Capture(g);
+            var loaded = SaveFormat.Restore(saved);
+            Assert.AreEqual(g.SecretInvasionPool, loaded.SecretInvasionPool);
+
+            var siege = SiegeSession.Create(loaded, 9);
+            Assert.AreEqual(loaded.SecretInvasionPool, siege.EscalatedExtraEnemies);
+            siege.Settle(loaded);
+            Assert.AreEqual(0, loaded.SecretInvasionPool);
         }
     }
 }

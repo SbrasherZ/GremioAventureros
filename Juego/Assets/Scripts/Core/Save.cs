@@ -23,6 +23,7 @@ namespace AdventurersGuild.Core
         public int ActivePet; // v0.3.0: GuildPetKind enum index
         public int PetBond;   // v0.3.0: 0..100 mascot bond
         public int WallLevel; // v0.3.0: 0..5 progressive town wall level
+        public int SecretInvasionPool; // v0.3.0: hidden invasion threat from neglected dungeons
         public int[] Built; // per Building, by enum index
         public List<AdventurerData> Adventurers;
         public List<MissionData> Board;
@@ -1108,6 +1109,7 @@ namespace AdventurersGuild.Core
                 ActivePet = (int)g.ActivePet,
                 PetBond = g.PetBond,
                 WallLevel = g.WallLevel,
+                SecretInvasionPool = g.SecretInvasionPool,
                 Built = (int[])g.built.Clone(),
                 Adventurers = g.Adventurers.ConvertAll(a => new AdventurerData
                 {
@@ -1340,6 +1342,7 @@ namespace AdventurersGuild.Core
                 g.ActivePet = (GuildPetKind)d.ActivePet;
             g.PetBond = Math.Clamp(d.PetBond, 0, GuildPetRules.MaxBond);
             g.WallLevel = Math.Clamp(d.WallLevel, 0, WallRules.MaxLevel);
+            g.SecretInvasionPool = Math.Clamp(d.SecretInvasionPool, 0, SiegeEscalationRules.MaxPool);
             if (story != null) g.Story = story;
             if (d.Built != null) Array.Copy(d.Built, g.built, Math.Min(d.Built.Length, g.built.Length));
             g.built[(int)Building.ShopCounter] = 1;

@@ -47,15 +47,19 @@ public static class ReleaseBuild
         var scenes = EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToArray();
         string editorName = PlayerSettings.productName;
         PlayerSettings.productName = PublicName;
+        string output = System.Environment.GetEnvironmentVariable("GREMIO_BUILD_OUTPUT");
+        if (string.IsNullOrWhiteSpace(output)) output = Output;
+        string outDir = System.IO.Path.GetDirectoryName(output);
+        if (!string.IsNullOrEmpty(outDir)) System.IO.Directory.CreateDirectory(outDir);
         BuildReport report;
-        try { report = BuildPipeline.BuildPlayer(scenes, Output, BuildTarget.StandaloneWindows64, BuildOptions.None); }
+        try { report = BuildPipeline.BuildPlayer(scenes, output, BuildTarget.StandaloneWindows64, BuildOptions.None); }
         finally { PlayerSettings.productName = editorName; }
         // The third-party credits travel with the game: CC-BY assets (the goblin model) must name their authors.
         if (report.summary.result == BuildResult.Succeeded)
         {
             try
             {
-                System.IO.File.Copy("Assets/Terceros/LEEME.md", System.IO.Path.Combine(System.IO.Path.GetDirectoryName(Output), "CREDITOS.md"), true);
+                System.IO.File.Copy("Assets/Terceros/LEEME.md", System.IO.Path.Combine(outDir, "CREDITOS.md"), true);
             }
             catch (System.Exception e)
             {

@@ -137,11 +137,16 @@ public sealed partial class ArenaBootstrap
     void SpawnSiegeWave(int wave)
     {
         activeSiege.CurrentWave = wave;
-        int count = wave == 1 ? 4 : (wave == 2 ? 5 : 4);
+        int baseCount = wave == 1 ? 4 : (wave == 2 ? 5 : 4);
+        int extra = (activeSiege.EscalatedExtraEnemies + wave - 1) / 3;
+        int count = baseCount + extra;
         for (int i = 0; i < count; i++)
         {
             bool isBoss = wave == 3 && i == 0;
-            var elite = (wave >= 2 && i == 1) ? EliteKind.Armoured : EliteKind.None;
+            bool isEscalatedExtra = i >= baseCount;
+            var elite = (wave >= 2 && i == 1)
+                ? EliteKind.Armoured
+                : (isEscalatedExtra && activeSiege.EscalatedExtraEnemies >= 3 ? (i % 2 == 0 ? EliteKind.Armoured : EliteKind.Swift) : EliteKind.None);
             var sp = isBoss ? Species.HobgoblinChief : (i % 3 == 0 ? Species.Slime : Species.Goblin);
             var spec = new EnemySpec
             {

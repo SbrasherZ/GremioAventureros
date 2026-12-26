@@ -32,11 +32,11 @@ namespace AdventurersGuild.Core
         static readonly WallTierSpec[] Tiers =
         {
             new WallTierSpec(0, "Sin muralla (pueblo abierto)", "No Wall (Open Town)", 0, 0, 0f),
-            new WallTierSpec(1, "Empalizada simple de troncos", "Simple Log Palisade", 250, 0, 400f),
-            new WallTierSpec(2, "Empalizada reforzada", "Reinforced Palisade", 500, 10, 800f),
-            new WallTierSpec(3, "Muro de piedra rústica", "Rustic Stone Wall", 950, 25, 1400f),
-            new WallTierSpec(4, "Muralla de sillares", "Ashlar Stone Wall", 1600, 45, 2200f),
-            new WallTierSpec(5, "Muralla Imperial con almenas", "Imperial Battlement Wall", 2800, 70, 3500f),
+            new WallTierSpec(1, "Empalizada simple de troncos", "Simple Log Palisade", 1000, 0, 400f),
+            new WallTierSpec(2, "Empalizada reforzada", "Reinforced Palisade", 3000, 15, 800f),
+            new WallTierSpec(3, "Muro de piedra rústica", "Rustic Stone Wall", 8000, 30, 1400f),
+            new WallTierSpec(4, "Muralla de sillares", "Ashlar Stone Wall", 20000, 50, 2200f),
+            new WallTierSpec(5, "Muralla Imperial con almenas", "Imperial Battlement Wall", 50000, 80, 3500f),
         };
 
         public static IReadOnlyList<WallTierSpec> All => Tiers;
@@ -60,6 +60,7 @@ namespace AdventurersGuild.Core
     public sealed partial class Guild
     {
         public int WallLevel;
+        public int SecretInvasionPool; // Hidden threat pool escalated by neglected dungeons (0..24)
 
         public bool CanUpgradeWall()
         {
@@ -96,6 +97,35 @@ namespace AdventurersGuild.Core
         }
     }
 
+    public static class SiegeEscalationRules
+    {
+        public const int MaxPool = 24;
+
+        // 10 days open = 10% daily chance to add enemies to the next invasion (capped at 75%).
+        public static double DailyChanceForAge(int daysOpen) =>
+            Math.Min(0.75, Math.Max(1, daysOpen) * 0.01);
+
+        public static int TickDaily(Guild guild, Random rng)
+        {
+            if (guild?.Board == null || rng == null) return 0;
+            int added = 0;
+            for (int i = 0; i < guild.Board.Count; i++)
+            {
+                var m = guild.Board[i];
+                if (m == null || !m.IsDungeon || m.PostedDay <= 0) continue;
+                int age = Math.Max(1, guild.Day - m.PostedDay);
+                if (rng.NextDouble() < DailyChanceForAge(age))
+                {
+                    int weight = m.Rank >= Rank.B ? 3 : (m.Rank >= Rank.D ? 2 : 1);
+                    int next = Math.Min(MaxPool, guild.SecretInvasionPool + weight);
+                    added += next - guild.SecretInvasionPool;
+                    guild.SecretInvasionPool = next;
+                }
+            }
+            return added;
+        }
+    }
+
     public sealed class SiegeSession
     {
         public const int DefaultTotalWaves = 3;
@@ -109,6 +139,7 @@ namespace AdventurersGuild.Core
         public SiegePhase Phase { get; private set; } = SiegePhase.GateDefense;
         public int CurrentWave { get; set; } = 1;
         public int TotalWaves { get; } = DefaultTotalWaves;
+        public int EscalatedExtraEnemies { get; }
 
         public readonly List<SiegeEnemyEntry> BreachedEnemies = new List<SiegeEnemyEntry>();
         public readonly HashSet<string> DamagedHomeOwners = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -126,19 +157,21 @@ namespace AdventurersGuild.Core
 
         public bool GateBroken => GateHp <= 0f;
 
-        SiegeSession(int seed, int wallLevel, float gateMaxHp)
+        SiegeSession(int seed, int wallLevel, float gateMaxHp, int escalatedExtraEnemies)
         {
             Seed = seed;
             WallLevel = wallLevel;
             GateMaxHp = gateMaxHp;
             GateHp = gateMaxHp;
+            EscalatedExtraEnemies = Math.Max(0, escalatedExtraEnemies);
         }
 
         public static SiegeSession Create(Guild guild, int seed)
         {
             int level = guild != null ? Math.Clamp(guild.WallLevel, 0, WallRules.MaxLevel) : 0;
             float maxHp = WallRules.GateMaxHpFor(guild);
-            return new SiegeSession(seed, level, maxHp);
+            int extra = guild != null ? Math.Clamp(guild.SecretInvasionPool, 0, SiegeEscalationRules.MaxPool) : 0;
+            return new SiegeSession(seed, level, maxHp, extra);
         }
 
         public void DamageGate(float dmg)
@@ -192,6 +225,7 @@ namespace AdventurersGuild.Core
             }
 
             if (guild == null) return;
+            guild.SecretInvasionPool = 0;
             if (GuildRepairCost > 0)
                 guild.Copper = Math.Max(0, guild.Copper - GuildRepairCost);
             if (!Defeated)

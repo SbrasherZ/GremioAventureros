@@ -138,7 +138,7 @@ public partial class GuildBootstrap
         y += 22f * s;
         GUI.enabled = !TavernService.HasWaiter && guild.Copper >= TavernServiceState.WaiterHireCost;
         if (GUI.Button(new Rect(x, y, half, 26f * s),
-            TavernService.HasWaiter ? Loc.T("Ayudante contratado", "Waiter hired") : Loc.T($"Contratar ayudante ({TavernServiceState.WaiterHireCost}c)", $"Hire waiter ({TavernServiceState.WaiterHireCost}c)"), UiTheme.Button))
+            TavernService.HasWaiter ? Loc.T("Ayudante contratado", "Waiter hired") : Loc.T($"Contratar ayudante ({Currency.Format(TavernServiceState.WaiterHireCost)})", $"Hire waiter ({Currency.Format(TavernServiceState.WaiterHireCost)})"), UiTheme.Button))
         {
             if (TavernService.HireWaiter(guild))
             {

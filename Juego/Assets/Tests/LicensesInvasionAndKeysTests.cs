@@ -10,7 +10,7 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void GuildLicensesBuyCheckAndPersist()
         {
-            var g = new Guild { Copper = 2000, Reputation = 60 };
+            var g = new Guild { Copper = 20000, Reputation = 60 };
             Assert.IsFalse(g.HasLicense(GuildLicense.NobleAuctions));
             Assert.IsTrue(g.CanBuyLicense(GuildLicense.NobleAuctions));
             Assert.IsTrue(g.TryBuyLicense(GuildLicense.NobleAuctions));
@@ -27,7 +27,7 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void GuildInvasionDefenseScalesWithRosterTrophiesDummiesAndVaultLicense()
         {
-            var g = new Guild { Day = 2, Copper = 1000, Reputation = 60 };
+            var g = new Guild { Day = 2, Copper = 30000, Reputation = 60 };
             g.Adventurers.Add(new Adventurer("A", Rank.C) { Level = 10 });
             g.Adventurers.Add(new Adventurer("B", Rank.C) { Level = 10 });
 

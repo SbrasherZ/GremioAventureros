@@ -690,8 +690,8 @@ public partial class GuildBootstrap
         else
         {
             var nextW = WallRules.SpecOf(guild.WallLevel + 1);
-            upText = Loc.T($"Mejorar a Nv {nextW.Level} ({nextW.UpgradeCost}c · {nextW.MinReputation} Rep)",
-                           $"Upgrade to Lv {nextW.Level} ({nextW.UpgradeCost}c · {nextW.MinReputation} Rep)");
+            upText = Loc.T($"Mejorar a Nv {nextW.Level} ({Currency.Format(nextW.UpgradeCost)} · {nextW.MinReputation} Rep)",
+                           $"Upgrade to Lv {nextW.Level} ({Currency.Format(nextW.UpgradeCost)} · {nextW.MinReputation} Rep)");
         }
         bool prevWallEn = GUI.enabled;
         GUI.enabled = canUpWall;
