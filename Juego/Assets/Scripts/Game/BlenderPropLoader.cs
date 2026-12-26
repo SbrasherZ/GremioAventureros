@@ -112,6 +112,7 @@ public static class BlenderPropLoader
             "WaterFoam" => MakeGlass(matName, new Color(0.76f, 0.88f, 0.94f, 0.28f), 0.95f),
             "RoofSlate" => MakePbr(matName, "Terceros/Edificios/roof_slates_03/roof_slates_03_base", "Terceros/Edificios/roof_slates_03/roof_slates_03_nor", new Color(0.68f, 0.70f, 0.76f), 0f, 0.28f),
             "RoofClay" => MakePbr(matName, "Terceros/Edificios/clay_roof_tiles_02/clay_roof_tiles_02_base", "Terceros/Edificios/clay_roof_tiles_02/clay_roof_tiles_02_nor", new Color(0.84f, 0.54f, 0.38f), 0f, 0.25f),
+            "Terracotta" => MakePbr(matName, null, null, new Color(0.74f, 0.38f, 0.24f), 0f, 0.42f),
 
             // Emissive
             "CoalEmber" or "EmberGlow" => MakeEmissive(matName, new Color(0.95f, 0.38f, 0.06f), new Color(1.0f, 0.36f, 0.06f) * 2.6f),

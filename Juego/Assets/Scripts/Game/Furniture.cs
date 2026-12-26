@@ -175,6 +175,7 @@ public static partial class Furniture
             FurnitureType.WeaponRack => $"Modelos/Gremio/Armero_v{variant}",
             FurnitureType.Bed => $"Modelos/Gremio/Cama_v{variant}",
             FurnitureType.Torch when mounted => $"Modelos/Gremio/Antorcha_v{variant}",
+            FurnitureType.Torch => $"Modelos/Gremio/Brasero_v{variant}",
             FurnitureType.MapTable => $"Modelos/Gremio/MesaMapas_v{variant}",
             FurnitureType.Mailbox => $"Modelos/Gremio/Buzon_v{variant}",
             FurnitureType.Barrel => $"Modelos/Gremio/Barril_v{variant}",
@@ -195,6 +196,12 @@ public static partial class Furniture
             FurnitureType.LiquorTable => $"Modelos/Gremio/MesitaLicores_v{variant}",
             FurnitureType.VisitorChair => $"Modelos/Gremio/Silla_v{variant}",
             FurnitureType.TreasureChest => $"Modelos/Mazmorra/Cofre_v{variant}",
+            FurnitureType.ManaLamp => $"Modelos/Gremio/FarolMana_v{variant}",
+            FurnitureType.StoneBench => $"Modelos/Gremio/BancoPiedra_v{variant}",
+            FurnitureType.FlowerPot => $"Modelos/Gremio/Maceta_v{variant}",
+            FurnitureType.Planter => $"Modelos/Gremio/Jardinera_v{variant}",
+            FurnitureType.StonePlanter => $"Modelos/Gremio/JardineraPiedra_v{variant}",
+            FurnitureType.EntranceArch => $"Modelos/Gremio/ArcoEntrada_v{variant}",
             _ => null
         };
         if (fbxPath != null)
@@ -207,7 +214,7 @@ public static partial class Furniture
                     float baseW = type == FurnitureType.Counter ? 3.00f : 2.15f;
                     fbx.transform.localScale = new Vector3(width / baseW, 1f, 1f);
                 }
-                ConfigureBlenderProp(fbx, type, notices);
+                ConfigureBlenderProp(fbx, type, notices, mounted);
                 return fbx;
             }
         }
@@ -268,7 +275,7 @@ public static partial class Furniture
     }
 
     // Adds gameplay hooks (lights, fire FX, seats, ceiling/wall vertical offsets, and mailbox flag pivot) to Blender FBX props.
-    static void ConfigureBlenderProp(GameObject root, FurnitureType type, int notices)
+    static void ConfigureBlenderProp(GameObject root, FurnitureType type, int notices, bool mounted)
     {
         switch (type)
         {
@@ -280,6 +287,7 @@ public static partial class Furniture
 
             case FurnitureType.PlazaBench:
             case FurnitureType.Bench:
+            case FurnitureType.StoneBench:
                 foreach (float x in new[] { -0.50f, 0f, 0.50f })
                     AddSeatMarker(root.transform, new Vector3(x, 0.48f, 0.14f));
                 break;
@@ -293,9 +301,20 @@ public static partial class Furniture
                 AddPointLight(root.transform, new Vector3(0f, 1.32f, 0f), new Color(0.28f, 0.80f, 1.0f), 3.0f, 1.2f, false);
                 break;
 
+            case FurnitureType.ManaLamp:
+                AddPointLight(root.transform, new Vector3(0f, 2.70f, 0f), new Color(0.32f, 0.84f, 1.0f), ManaLampLightRange, ManaLampLightIntensity, true);
+                break;
+
             case FurnitureType.Torch:
-                OffsetChildrenY(root.transform, 1.75f);
-                CombatFx.AttachFireFx(root.transform, new Vector3(0f, 1.75f + 0.62f, -0.28f), 0.22f, false);
+                if (mounted)
+                {
+                    OffsetChildrenY(root.transform, 1.75f);
+                    CombatFx.AttachFireFx(root.transform, new Vector3(0f, 1.75f + 0.62f, -0.28f), 0.22f, false);
+                }
+                else
+                {
+                    CombatFx.AttachFireFx(root.transform, new Vector3(0f, 1.48f, 0f), 0.40f, true);
+                }
                 break;
 
             case FurnitureType.Chandelier:
