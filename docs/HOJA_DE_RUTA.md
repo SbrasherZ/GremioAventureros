@@ -2,7 +2,7 @@
 
 Qué tiene que estar hecho y decidido en cada etapa. El diseño completo está en [DISENO.md](DISENO.md); las decisiones y sus motivos, en [DECISIONES.md](DECISIONES.md). Actualizar este archivo al cerrar cada punto.
 
-Estado al 2026-11-17: **pre-alfa**.
+Estado al 2026-12-26: **pre-alfa v0.2.8** (rama `overhaul/v0.2.5`, repo original `master` sigue en `0.1.7`).
 
 ## Pre-alfa — el modo Jefe en solitario se puede jugar
 Meta: que gestionar el gremio divierta una hora seguida, en cajas grises y sin red.
@@ -40,19 +40,19 @@ Para salir de la pre-alfa: una hora de juego sin errores, con decisiones del Jef
 ## Alfa — se puede pelear y se ve como un juego
 Meta: entrar uno mismo a una mazmorra, con clases jugables y arte propio.
 
-- [ ] Combate en primera persona (ataque, bloqueo, esquiva; vida y aguante)
-- [ ] Mazmorra generada por salas, con enemigos y botín
-- [ ] Las 8 clases base jugables y las 16 vías
-- [ ] Estadísticas repartidas a mano, niveles y ascenso para el jugador
-- [ ] Estados alterados, bonos y elementos funcionando en combate
+- [x] Combate en primera persona (ataque, bloqueo, esquiva; vida y aguante)
+- [x] Mazmorra generada por salas, con enemigos y botín
+- [x] Las 8 clases base jugables y las 16 vías
+- [x] Estadísticas repartidas a mano, niveles y ascenso para el jugador
+- [x] Estados alterados, bonos y elementos funcionando en combate
 - [ ] Efectos visuales de hechizos y golpes: usar **VFX Graph** (`com.unity.visualeffectgraph` 17.5.0, el de la misma versión de URP), aprobado por el autor el 2026-11-24 para cuando se llegue a esto; ver `DECISIONES.md` (Unity MCP) y `PROCESO_COORDINADOR.md`
-- [x] Generador de items extendido a todas las familias de armas
+- [x] Generador de items extendido a todas las familias de armas (18 familias incluyendo luchador)
 - [ ] Generador de armaduras
-- [ ] Oficios básicos: herrero con planos, tasador, cocinero
-- [ ] Hambre, sed, fatiga y descanso
-- [ ] Arte del gremio y del poblado (reemplazo de las cajas grises), interfaz real y sonido
-- [ ] Textos en tablas de traducción (español e inglés)
-- [ ] Conexión real con el chat de Twitch
+- [x] Oficios básicos: herrero con planos, tasador, cocinero (+ 6 minijuegos exclusivos)
+- [x] Hambre, sed, fatiga y descanso (barras DayZ/Skyrim, penalizaciones y comidas con buffs)
+- [x] Arte del gremio y del poblado (reemplazo de las cajas grises), interfaz real y sonido (props Blender 2K PBR, 43 iconos 256×256, `GuildSfx`)
+- [x] Textos en tablas de traducción (español e inglés)
+- [x] Conexión real con el chat de Twitch (y Kick, overlay `F6`, placa `F8`)
 
 ## Alfa de prueba — jugadores reales en un gremio
 Meta: un streamer con su comunidad, en línea.
@@ -76,6 +76,18 @@ Meta: un streamer con su comunidad, en línea.
 - Armas de cristal de núcleo y la clase Artillero (Tirador)
 - Kick y YouTube
 - Lanzamiento en Steam
+
+## Avances recientes (`v0.1.8` → `v0.2.8`)
+- **Combate y mazmorras vivas**: 7 reacciones elementales, combo de estilo `D..SSS`, pasivas y activas de arma (`G`), jefes de 3 fases, 8 afijos élite, Bestiario, 7 mutadores, 5 santuarios, 4 trampas activas, mímicos, no-muertos de cripta, salida rápida (`[L]`), Llave y Cofre de Jefe (`CofreJefe_v0/1`).
+- **Dopamina y oficios**: Fragmentos de Núcleo (6 tiers hasta **Mítico**), animación 3D de astillado, fusión `3→1`, `Altar de Purificación`, oficio `Tasador`, 6 minijuegos exclusivos (`F5`), Forja Rúnica y Encantamiento (`F9`).
+- **Supervivencia y gremio personalizable**: Hambre y Sed con penalizaciones y 4 platos elaborados con buffs, salón vacío al iniciar + vista previa holográfica de filas, mostradores/tablón/almacén dinámico/bóveda de oro/maniquí interactivo 3D (`E`)/muñeco de entrenamiento/trofeo, 18 ítems 3D + 43 iconos `256×256` RGBA, audio táctil (`GuildSfx`) y sello de cera (`¡APROBADO!`).
+- **Economía, streamer y mundo**: Licencias de Gremio e Invasiones (`F3`), Subastas en vivo y Torneos (`F7`), 24 Títulos y 16 Vías (`F10`), Desbordes y Eventos del Mundo (`F11`), integración Twitch/Kick (`!perfil`, `!top`, `!apoyar`, `!votar`, `!duelo`, overlay `F6`, placa `F8`).
+
+## Próximo hito (`v0.2.9`)
+- Conectar en vivo la caída de `llave_jefe` y el `CofreJefe_v0/1` desbloqueable dentro de las mazmorras.
+- Bucle de Taberna Viva (aventureros piden comidas/bebidas, manchas/jarras por limpiar con `E`, mesero contratable).
+- Conectar `!pujar` y `!torneo` del chat Twitch/Kick a las subastas y torneos (`F7`).
+- Estaciones físicas interactivas en Blender (`Yunque_v0/1` para `F9` y `Fogon_v0/1` para `F5`) y leyenda rápida de controles (`F1`).
 
 ## Falta definir
 Diseño que todavía no existe o está solo esbozado. Conviene cerrarlo antes de la etapa que lo usa.

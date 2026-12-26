@@ -2,6 +2,31 @@
 
 Actualizado: 2026-12-26. Es el punto de partida para retomar en una conversación nueva: con leer esto alcanza para seguir. Las decisiones con su motivo están en [DECISIONES.md](DECISIONES.md); lo que el autor tiene que contestar o mirar, en [borradores/pendientes_del_autor.md](borradores/pendientes_del_autor.md).
 
+## Rama `overhaul/v0.2.5` — `v0.1.8` → `v0.2.8` (2026-12-26)
+Trabajo aislado en `E:\GremioAventureros_v025` (rama `overhaul/v0.2.5`, HEAD `d1360b69`; el repo original `e:\GremioAventureros` sigue intacto en `0.1.7`). Resumen detallado en [`CHANGELOG_v018_a_v025.md`](../CHANGELOG_v018_a_v025.md) y anuncio para comunidad en [`discord/resumen_v018_a_v028.md`](discord/resumen_v018_a_v028.md).
+- **`v0.1.8`–`v0.2.5` (`dde0ef68`..`d68eee06`, guardado v85)**:
+  - **Combate y mazmorras vivas**: 7 reacciones elementales (`Core/ElementalReactions.cs`), medidor de estilo `D..SSS` (`Core/CombatCombo.cs`), pasivas reales de armas (`0..3`), jefes de 3 fases (`Core/BossPhases.cs`), 8 afijos élite (`Core/EliteAffixes.cs`), Bestiario en Inventario, 7 mutadores de mazmorra, 5 santuarios interactivos, 4 trampas activas (`TrapSpot`), Mímicos y pilares de luz por rareza.
+  - **Progresión de equipo**: Crónicas de armas / Soulbound / Epítetos (`Core/WeaponHistory.cs`), Temple `+1..+5` e Infusión Elemental (`F9`), Conjuntos de armadura (2 y 4 piezas).
+  - **Streamer Overdrive y mundo vivo**: comandos Twitch/Kick `!perfil`, `!top`, `!apoyar`, `!votar`, `!duelo`, filtro de nombres, overlay (`F6`), Rayo de Invocación Isekai, Placa PNG (`F8`), 24 Títulos Isekai y 16 Vías de Clase (`F10`), Desbordes, 6 Eventos Mundiales y Banquetes de Taberna (`F11`).
+- **`v0.2.6` (`15ccda6e`..`52de6304`)**:
+  - **Supervivencia (Hambre y Sed + Buffs)** (`Core/SurvivalEffects.cs`, `Core/Consumables.cs`, `Core/Save.cs`): barras estilo DayZ/Skyrim en gremio y arena, penalizaciones reales (Sed baja estamina máx/regen; Hambre baja Fuerza y maná máx/regen), `pan` básico sin buff y 4 comidas elaboradas con buffs (`estofado_aventurero`, `asado_cazador`, `sopa_arcana`, `banquete_gremio`).
+  - **Gremio vacío personalizable desde cero**: `GuildHall.StartEmpty = true` en partidas nuevas (conserva muebles en partidas cargadas), 4 muebles esenciales gratuitos en `B → Funcionales`, vista previa holográfica de filas (`Vista previa de Filas`), tutorial actualizado y guía `[H]`.
+  - **23 nuevos modelos Blender**: `MostradorMisiones_v0/1.fbx` (`5.20 m`), `MostradorTienda_v0/1.fbx` (`3.00 m` distinto con vitrina/balanza/pociones), `Tablon_v0/1.fbx` (anclado fuera del zócalo con contratos `NoticeSlot` visibles), `Almacen_v0/1.fbx` (llenado visual en 4 niveles), armas de luchador (`nudillos`, `guantelete`, `garras`), `Santuario_v0/1`, `Trampa_v0/1`, `TrofeoJefe_v0/1`.
+  - **Combate, crafteo y clima**: crafteo de las **18 familias de armas** (incluyendo luchadores), habilidades activas de arma (`G`), enemigos no-muertos de Cripta, modo nieve en `RainFx`, y salida libre de mazmorra (`[L]`).
+  - **Fragmentos de Núcleo (6 tiers: Común..Mítico) + Altar + 6 Minijuegos**: animación 3D de astillado (`CoreShatterRunner`), fusión `3→1`, `Altar de Purificación` (`AltarPurificacion_v0/1.fbx`), oficio `Tasador`, y 6 minijuegos exclusivos (`CraftingMinigames.cs` / `CraftingMinigameHud.cs`: círculos de reacción de Herrero, Cocina, Alquimia, Sastrería, Curtiduría, Tasación).
+  - **Corrección de bugs críticos**: cuerpo invisible al cargar partida, compañeros invitados ausentes en mazmorra, muebles perdidos al cargar bajo `StartEmpty`, compilación de `EnemyBodies.Undead.cs` y alineación del `Tablon` (`axis_forward='Z'`).
+- **`v0.2.7` (`a4cada4b`, `61a60381`, `b851c561`)**:
+  - **Audio táctil procedural** (`Game/GuildSfx.cs`: monedas, sello de cera, colocación de madera, mazo de subasta, acordes gacha por rareza).
+  - **Progresión visual en Blender**: `Maniqui_v0/1.fbx`, `Tesoro_v0/1.fbx` (bóveda con 4 niveles dinámicos de oro), `Muneco_v0/1.fbx` (`+15 EXP/día` al amanecer) y `TrofeoJefe_v0/1.fbx`.
+  - **Paneles jugables**: Cocina y Oficios (`F5`) con minijuegos y destilado de Sellos Purificadores; Subastas en Vivo y Torneos del Gremio (`F7`).
+  - **Arte 3D e iconos**: 18 `.fbx` de ítems + 43 iconos `256×256` RGBA renderizados en Blender Cycles conectados a `GearIcons.cs` con fondo teñido por rareza.
+- **`v0.2.8` (`d1360b69`)**:
+  - **Licencias de Gremio e Invasiones (`F3`)** (`Core/GuildLicenses.cs`, `Core/GuildInvasion.cs`, persistidas en `Core/Save.cs`): 6 licencias permanentes y defensa de invasiones con recompensa de reputación, cobre y fragmentos.
+  - **Maniquí 3D interactivo (`E`)** (`Game/GuildBootstrap.Mannequin.cs`): monta/desmonta cualquier arma del almacén en 3D girando sobre el pedestal (`+15%` valor).
+  - **Llave de Jefe y Cofre Sellado de Mazmorra** (`Core/DungeonKeys.cs`, `CofreJefe_v0/1.fbx`, `llave_jefe.fbx/.png`, `licencia_gremio.fbx/.png`).
+  - **Sello de cera visual (`¡APROBADO!`)** al autorizar contratos en el mostrador.
+  - **Verificación Unity `6000.5.2f1` Batchmode EditMode**: `44/44 PASS` (`0` fallos).
+
 ## Tanda 2026-12-25 / 2026-12-26 (IA, equilibrio, arco, cuevas y 46 muebles/props 2K PBR en Blender)
 Commits en `master` desde `8cdd4305` hasta `4f67ea55`:
 - **IA del gremio, pueblo y grupos (`8cdd4305`)**: mejora de navegación y comportamientos en `Crowd.cs` y `AdventurerNpc.cs`; **fusión automática de grupos** en `GuildBootstrap.Recruit.cs` (si dos grupos buscan integrantes, se unen hasta llegar a 4, conservan una misión y devuelven la otra, con líneas de diálogo propias; verificado en simulación de 30 días); corrección del giro anormal de brazos al doblar (`FigureClips.cs`, `AdventurerFigure.cs`).
