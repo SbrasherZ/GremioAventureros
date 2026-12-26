@@ -674,6 +674,39 @@ public partial class GuildBootstrap
 
         GUILayout.BeginVertical(GUILayout.ExpandHeight(true));
 
+        UiTheme.Block(Loc.T("Defensas y Muralla del Pueblo", "Town Defenses & Wall"), body, accent);
+        var wSpec = WallRules.SpecOf(guild.WallLevel);
+        float gHp = WallRules.GateMaxHpFor(guild);
+        string wName = Loc.IsEnglish ? wSpec.NameEn : wSpec.NameEs;
+        GUILayout.BeginHorizontal();
+        UiTheme.ButtonRowCell(
+            Loc.T($"Muralla Nv {guild.WallLevel}/5: {wName} · Portón {gHp:0} HP",
+                  $"Wall Lv {guild.WallLevel}/5: {wName} · Gate {gHp:0} HP"),
+            body, 0f, btnH, UiTheme.Tone.Plain, TextAnchor.MiddleLeft, bold: true);
+        bool canUpWall = guild.CanUpgradeWall();
+        string upText;
+        if (guild.WallLevel >= WallRules.MaxLevel)
+            upText = Loc.T("Máximo (Imperial)", "Maxed (Imperial)");
+        else
+        {
+            var nextW = WallRules.SpecOf(guild.WallLevel + 1);
+            upText = Loc.T($"Mejorar a Nv {nextW.Level} ({nextW.UpgradeCost}c · {nextW.MinReputation} Rep)",
+                           $"Upgrade to Lv {nextW.Level} ({nextW.UpgradeCost}c · {nextW.MinReputation} Rep)");
+        }
+        bool prevWallEn = GUI.enabled;
+        GUI.enabled = canUpWall;
+        if (UiTheme.FitButton(upText, canUpWall ? UiTheme.Button : UiTheme.ButtonOff, Mathf.Round(300f * s), btnH) && canUpWall)
+        {
+            if (guild.TryUpgradeWall())
+            {
+                GuildSfx.PlayWoodPlace();
+                Log(Loc.T($"¡Muralla del pueblo mejorada a nivel {guild.WallLevel}!", $"Town wall upgraded to level {guild.WallLevel}!"), LogTab.Town);
+                Save();
+            }
+        }
+        GUI.enabled = prevWallEn;
+        GUILayout.EndHorizontal();
+
         UiTheme.Block(Loc.T("Compra de recursos a los aventureros", "Resource buyback from adventurers"), body, accent);
         GUILayout.BeginHorizontal();
         UiTheme.ButtonRowCell(Loc.T("El gremio paga", "Guild pays"), body, factW, btnH, UiTheme.Tone.Dim);

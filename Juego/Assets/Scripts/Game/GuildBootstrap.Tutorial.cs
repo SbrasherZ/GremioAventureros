@@ -436,7 +436,7 @@ public partial class GuildBootstrap
                 return new[]
                 {
                     $"Te doy la bienvenida a Ervalia. Soy {profile.Name}, {profile.RoleTitle.ToLowerInvariant()} {realmPhrase}. Acabas de cruzar el círculo de invocación desde otro mundo.",
-                    $"Tu nuevo salón de «{guildName}» empieza completamente vacío para que lo diseñes a tu gusto. Con la tecla B → Funcionales tienes gratis los muebles esenciales: Mostrador de Misiones (muestra vista previa de filas), Mostrador de Tienda, Tablón de Contratos, Estantería de Almacén (se llena visualmente con tu stock), Cristal de Vocación y Escritorio con Sillón del Jefe.",
+                    $"Tu nuevo salón de «{guildName}» empieza completamente vacío para que lo diseñes a tu gusto. Con la tecla B → Funcionales tienes gratis los muebles esenciales: Mostrador de Misiones (muestra vista previa de filas), Estantería de Almacén (se llena visualmente con tu stock), Cristal de Vocación, Escritorio con Sillón del Jefe y Altar de Purificación (para abrir Núcleos de Mazmorra).",
                     "Para empezar, abre B → Funcionales y coloca el Cristal de Vocación donde quieras; luego acércate y aprieta E para verificar tu clase. (Puedes apretar H en modo construcción para ver la guía completa de muebles.)",
                 };
 
@@ -444,14 +444,14 @@ public partial class GuildBootstrap
                 return new[]
                 {
                     "Perfecto: ya tienes tu clase y tu primera arma guardada en el inventario (Tab). Ahora te muestro dónde se gobierna el gremio.",
-                    "En tu oficina están el escritorio y el Sillón del Jefe: desde ahí revisas a tus aventureros, la caja, los impuestos del reino y las parcelas del pueblo. Siéntate en el sillón con E y, sentado, aprieta E otra vez para abrir la Oficina del Jefe.",
+                    "En tu oficina están el escritorio y el Sillón del Jefe: desde ahí revisas a tus aventureros, la caja, los impuestos del reino, las parcelas y en la pestaña «Pueblo» mejoras las Murallas del Pueblo (Nv 0–5) para defender el portón ante invasiones. Siéntate en el sillón con E y, sentado, aprieta E otra vez para abrir la Oficina del Jefe.",
                 };
 
             case TutorialStep.BuildMode:
                 return new[]
                 {
-                    "Así funciona tu gremio: coloca el Mostrador de Misiones (fíjate en las franjas de vista previa de filas: celeste/dorado para clientes y ámbar para el personal), el Mostrador de Tienda para vender equipo, el Tablón de Contratos en la pared y la Estantería de Almacén que se llena visualmente a medida que guardas objetos.",
-                    "Aprieta B para abrir el modo construcción, usa H para la guía rápida de muebles y recorre las piezas con la rueda o 1–4. ¡Mueve lo que quieras con M cuando gustes!",
+                    "Así funciona tu gremio: coloca el Mostrador de Misiones (con franjas de vista previa de filas: celeste/dorado para clientes y ámbar para el personal), el Mostrador de Tienda, el Tablón de Contratos en la pared y la Estantería de Almacén que se llena con tu stock.",
+                    "Más adelante podrás colocar estaciones 3D interactivas con E: Yunque Rúnico (Forja F9), Fogón de Cocina (Oficios y Taberna F5), Podio de Subastas (F7), Maniquí de Exhibición (+15% valor en 3D), Bóveda del Tesoro y Muñeco de Entrenamiento (+15 EXP/día). Aprieta B para construir y H para ver la guía rápida de muebles.",
                 };
 
             case TutorialStep.StartingGold:
@@ -459,6 +459,7 @@ public partial class GuildBootstrap
                 {
                     $"Ya conoces tu oficina y cómo amueblar el salón. Solo te falta el fondo inicial para poner en marcha «{guildName}».",
                     $"La Corona me encargó entregarte 5 de plata ({Currency.Format(Guild.StartingCopper)}) para la caja del gremio. Administralos bien: sirven para mejoras, recepcionistas y lo que les compres a los aventureros. Tus cosas las pagas con tu propia plata, que ves en el inventario (Tab).",
+                    "Cuida tu Hambre y Sed (barras sobre la EXP): la sed baja tu estamina y el hambre tu fuerza y maná. El pan solo sacia; en Cocina (F5) preparas platos con buffs. Al terminar mazmorras obtendrás Fragmentos de Núcleo (junta 3 para fusionar 1 Núcleo en el Altar de Purificación con Sellos Purificadores).",
                 };
 
             case TutorialStep.NpcTutorial when guild != null && guild.StreamerMode: // author, 2026-12-03: the streamer's own step 6
@@ -468,7 +469,8 @@ public partial class GuildBootstrap
                     "Conecta tu canal en Pausa → Opciones → Twitch o Kick. Ellos entran escribiendo !unirse y una clase, por ejemplo «!unirse guerrero».",
                     "Aprieta F4 para mostrarles los comandos. Lo que el gremio les responde sale en el panel de abajo a la izquierda.",
                     "¿Pocos viewers? Ven al círculo de invocación y aprieta E para traer un reencarnado. Las mesas y el rango del gremio dan más lugar.",
-                    "Para las mazmorras arman grupo frente al mostrador y esperan tu permiso (E). Si tú quieres salir a combatir o talar (los árboles del pueblo no se talan), elige encargo o mazmorra en el tablón o con O y cruza el portón con el hacha del Mostrador de Tienda en tu mochila. ¡Éxitos, Jefe!",
+                    "Para las mazmorras arman grupo frente al mostrador y esperan tu permiso (E). Si tú quieres salir a combatir o talar (los árboles del pueblo no se talan), elige encargo o mazmorra en el tablón o con O y cruza el portón con el hacha del Mostrador de Tienda en tu mochila. Al completar una mazmorra puedes seguir buscando cofres/llaves y pulsar L para salir.",
+                    "Atajos clave para el stream: F1 Guía rápida · F3 Licencias, Invasiones de 2 Fases y Mascotas por Tier · F5 Cocina, Oficios y Taberna Viva · F6 Overlay Hype · F7 Subastas (!pujar) y Torneos (!torneo) · F8 Placa PNG · F9 Forja Rúnica. ¡Éxitos, Jefe!",
                 };
 
             case TutorialStep.NpcTutorial:
@@ -476,7 +478,8 @@ public partial class GuildBootstrap
                 {
                     "¡Escucha! El círculo se activó y ya están llegando los primeros aventureros. Cada uno verificará su clase en el cristal y después pasará por el tablón de contratos.",
                     "Los encargos simples los toman solos, pero para las mazmorras arman grupo frente al mostrador y esperan tu permiso: acércate al mostrador y aprieta E para aprobar o rechazar.",
-                    "Si quieres salir en persona a combatir, minar o talar (los árboles del pueblo no se talan), elige una mazmorra o encargo en el tablón o con la tecla O y cruza el portón; el hacha y otros utensilios se compran en el Mostrador de Tienda y basta llevarlos en la mochila. ¡Éxitos con tu gremio, Jefe!",
+                    "Si quieres salir en persona a combatir, minar o talar (los árboles del pueblo no se talan), elige una mazmorra o encargo en el tablón o con la tecla O y cruza el portón; el hacha y otros utensilios se compran en el Mostrador de Tienda y basta llevarlos en la mochila. Al completar la mazmorra pulsa L cuando quieras salir.",
+                    "Atajos clave: F1 Guía rápida · F3 Licencias, Invasiones de 2 Fases y Mascotas por Tier · F5 Cocina, Oficios y Taberna Viva · F7 Subastas y Torneos · F9 Forja Rúnica · F10 Títulos y Vías · F11 Eventos del Mundo. ¡Éxitos con tu gremio, Jefe!",
                 };
 
             default:

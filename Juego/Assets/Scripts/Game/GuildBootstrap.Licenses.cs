@@ -92,34 +92,11 @@ public partial class GuildBootstrap
             var wSpec = WallRules.SpecOf(guild.WallLevel);
             float gHp = WallRules.GateMaxHpFor(guild);
             string wName = Loc.IsEnglish ? wSpec.NameEn : wSpec.NameEs;
-            GUI.Label(new Rect(x, y, iw, 54f * s),
-                Loc.T($"Muralla Nv {guild.WallLevel}/5: {wName} (Portón {gHp:0} HP)\nDefensa: {defPwr} · Amenaza estimada (Día {guild.Day}): {threat}",
-                      $"Wall Lv {guild.WallLevel}/5: {wName} (Gate {gHp:0} HP)\nDefense: {defPwr} · Estimated threat (Day {guild.Day}): {threat}"),
+            GUI.Label(new Rect(x, y, iw, 58f * s),
+                Loc.T($"Muralla Nv {guild.WallLevel}/5: {wName} (Portón {gHp:0} HP)\n(Mejórala en el Escritorio del Jefe → Pueblo)\nDefensa: {defPwr} · Amenaza estimada (Día {guild.Day}): {threat}",
+                      $"Wall Lv {guild.WallLevel}/5: {wName} (Gate {gHp:0} HP)\n(Upgrade at the Boss Desk → Town)\nDefense: {defPwr} · Estimated threat (Day {guild.Day}): {threat}"),
                 UiTheme.WindowText);
-            y += 60f * s;
-
-            bool canUpWall = guild.CanUpgradeWall();
-            string upText;
-            if (guild.WallLevel >= WallRules.MaxLevel)
-                upText = Loc.T("Muralla al máximo (Imperial)", "Wall maxed (Imperial)");
-            else
-            {
-                var nextW = WallRules.SpecOf(guild.WallLevel + 1);
-                upText = Loc.T($"Mejorar Muralla a Nv {nextW.Level} ({nextW.UpgradeCost}c · {nextW.MinReputation} Rep)",
-                               $"Upgrade Wall to Lv {nextW.Level} ({nextW.UpgradeCost}c · {nextW.MinReputation} Rep)");
-            }
-            GUI.enabled = canUpWall;
-            if (GUI.Button(new Rect(x, y, iw, 30f * s), upText, UiTheme.Button))
-            {
-                if (guild.TryUpgradeWall())
-                {
-                    GuildSfx.PlayWoodPlace();
-                    licensesFeedback = Loc.T($"¡Muralla mejorada a nivel {guild.WallLevel}!", $"Wall upgraded to level {guild.WallLevel}!");
-                    Save();
-                }
-            }
-            GUI.enabled = true;
-            y += 40f * s;
+            y += 72f * s;
 
             if (GUI.Button(new Rect(x, y, iw, 38f * s), Loc.T("¡Defender el Portón en Persona! (Modo Combate)", "Defend the Gate Live! (Combat Mode)"), UiTheme.Button))
             {
