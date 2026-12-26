@@ -12,12 +12,14 @@
 - **Seguimiento de mirada** (`LookTarget`): la cabeza gira suavemente hacia el objetivo (`±42°`).
 - **Partículas de cariño** (`PetHeartBurst`) al interactuar con las mascotas del gremio.
 
-## 🐾 Mascotas Isekai del Gremio (`F3 → Mascotas`)
-- Adopta y lleva al salón tu propia mascota 3D hecha en Blender (con aura pasiva y vínculo `0–100`):
-  - **Slime Celeste Real** (`+6% EXP` de grupo)
-  - **Zorro de Brasas** (`+8% Crítico`, `+5% Cobre`)
-  - **Búho Arcano** (`+15% Regen Maná`, `+8% EXP`)
-  - **Dragón Bebé del Gremio** (`+10% EXP`, `+10% Cobre`, `+20 Defensa`)
+## 🐾 9 Mascotas Isekai del Gremio por 6 Tiers (`F3 → Mascotas`)
+- Adopta y lleva al salón tu mascota 3D hecha en Blender (con aura luminosa desde **Raro+**, colores de rareza y vínculo `0–100`):
+  - **[Común]** *Cachorro de Taberna* (`120c`, `+3% EXP`) · *Gato del Gremio* (`120c`, `+4% Cobre`)
+  - **[Poco Común]** *Lobo Bebé* (`220c`, `+5% Crít / +4 Def`) · *Zorro del Bosque* (`220c`, `+5% Cobre / +4% EXP`)
+  - **[Raro]** *Slime Celeste Real* (`420c`, `+8% EXP / +6 Def`)
+  - **[Épico]** *Zorro de Brasas* (`750c`, `+10% Crít / +8% Cobre`) · *Búho Arcano* (`800c`, `+18% Regen Maná / +10% EXP`)
+  - **[Legendario]** *Grifo Dorado* (`1800c`, `+12% EXP / +12% Cobre / +22 Def`)
+  - **[Mítico]** *Dragón Bebé del Gremio* (`3500c`, `+18% EXP / +18% Cobre / +12% Crít / +35 Def`)
 - Pulsa **`E`** cerca de ella para **acariciarla** (`+5` Vínculo, `+4` Felicidad a todo el plantel y explosión de partículas).
 
 ## 🔨 Estaciones Físicas Interactivas en Blender (`[E]`)

@@ -294,9 +294,14 @@ O abrir directamente `E:\GremioAventureros_v025\Juego` en Unity para probar `0.2
   - **`Yunque_v0/1.fbx`** (`140c`, `yunque.png`): abre Forja Rúnica (`F9`).
   - **`Fogon_v0/1.fbx`** (`130c`, `fogon.png`): abre Cocina, Oficios y Taberna Viva (`F5`).
   - **`PodioSubasta_v0/1.fbx`** (`160c`, `podio_subasta.png`): abre Subastas en Vivo y Torneos (`F7`).
-- **4 Mascotas Isekai 3D** (`Core/GuildPets.cs`, `Game/GuildBootstrap.Pets.cs`, `mascota_gremio.png`):
-  - **`MascotaSlime_v0.fbx`** (*Slime Celeste Real*, `+6% EXP`), **`MascotaZorro_v0.fbx`** (*Zorro de Brasas*, `+8% Crít / +5% Cobre`), **`MascotaBuho_v0.fbx`** (*Búho Arcano*, `+15% Regen Maná / +8% EXP`), **`MascotaDragon_v0.fbx`** (*Dragón Bebé del Gremio*, `+10% EXP / +10% Cobre / +20 Defensa`).
-  - Adopción en **`F3 → Mascotas`**, paseo/flote vivo en el salón, caricia con **`E`** (`+5` vínculo hasta `100`, `+4` felicidad a todo el gremio), persistidas en `Core/Save.cs`.
+- **9 Mascotas Isekai 3D por 6 Tiers de Rareza** (`Core/GuildPets.cs`, `Game/GuildBootstrap.Pets.cs`, `herramientas/blender/mascotas_tiers_v031.py`):
+  - **Común**: *Cachorro de Taberna* (`MascotaPerro_v0.fbx`, `120c`, `+3% EXP`), *Gato del Gremio* (`MascotaGato_v0.fbx`, `120c`, `+4% Cobre`).
+  - **Poco Común**: *Lobo Bebé* (`MascotaLobo_v0.fbx`, `220c`, `8 Rep`, `+5% Crít / +4 Def`), *Zorro del Bosque* (`MascotaZorroComun_v0.fbx`, `220c`, `8 Rep`, `+5% Cobre / +4% EXP`).
+  - **Raro**: *Slime Celeste Real* (`MascotaSlime_v0.fbx`, `420c`, `20 Rep`, `+8% EXP / +6 Def`).
+  - **Épico**: *Zorro de Brasas* (`MascotaZorro_v0.fbx`, `750c`, `40 Rep`, `+10% Crít / +8% Cobre / +12 Def`), *Búho Arcano* (`MascotaBuho_v0.fbx`, `800c`, `45 Rep`, `+18% Regen Maná / +10% EXP / +12 Def`).
+  - **Legendario**: *Grifo Dorado* (`MascotaGrifo_v0.fbx`, `1800c`, `75 Rep`, `+12% EXP / +12% Cobre / +22 Def`).
+  - **Mítico**: *Dragón Bebé del Gremio* (`MascotaDragon_v0.fbx`, `3500c`, `120 Rep`, `+18% EXP / +18% Cobre / +12% Crít / +35 Def`).
+  - Adopción en **`F3 → Mascotas`** (con `ScrollView` y etiquetas de color por rareza), aura luminosa para `Raro+`, caricia con **`E`** (`+5` vínculo hasta `100`, `+4` felicidad a todo el gremio), persistidas en `Core/Save.cs`.
 
 ### 4. Taberna Viva Integrada en `F5` (`Game/GuildBootstrap.Cooking.cs`)
 - Contador de manchas activas, botón para **contratar ayudante (`300c`)** y botón para **servir plato cocinado** (`ServeDish`, `+25%` con licencia *Taberna Gourmet*).

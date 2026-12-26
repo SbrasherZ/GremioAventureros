@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using AdventurersGuild.Core;
 using NUnit.Framework;
 
@@ -6,22 +7,39 @@ namespace AdventurersGuild.Core.Tests
     public sealed class GuildPetsAndPrestigeTests
     {
         [Test]
+        public void AllSixRarityTiersHaveAtLeastOneMascot()
+        {
+            var seen = new HashSet<Rarity>();
+            for (int i = 0; i < GuildPetRules.All.Count; i++)
+                seen.Add(GuildPetRules.All[i].Tier);
+
+            Assert.IsTrue(seen.Contains(Rarity.Common));
+            Assert.IsTrue(seen.Contains(Rarity.Uncommon));
+            Assert.IsTrue(seen.Contains(Rarity.Rare));
+            Assert.IsTrue(seen.Contains(Rarity.Epic));
+            Assert.IsTrue(seen.Contains(Rarity.Legendary));
+            Assert.IsTrue(seen.Contains(Rarity.Mythic));
+            Assert.AreEqual(Rarity.Mythic, GuildPetRules.SpecOf(GuildPetKind.BabyDragon).Tier);
+            Assert.AreEqual(Rarity.Common, GuildPetRules.SpecOf(GuildPetKind.TavernDog).Tier);
+        }
+
+        [Test]
         public void AdoptMascotChecksCopperAndReputation()
         {
-            var g = new Guild { Copper = 200, Reputation = 0 };
-            Assert.IsFalse(GuildPetRules.CanAdopt(g, GuildPetKind.AzureSlime));
-            Assert.IsFalse(GuildPetRules.TryAdopt(g, GuildPetKind.AzureSlime));
+            var g = new Guild { Copper = 80, Reputation = 0 };
+            Assert.IsFalse(GuildPetRules.CanAdopt(g, GuildPetKind.TavernDog));
+            Assert.IsFalse(GuildPetRules.TryAdopt(g, GuildPetKind.TavernDog));
 
             g.Copper = 1000;
-            g.Reputation = 10;
-            Assert.IsTrue(GuildPetRules.TryAdopt(g, GuildPetKind.AzureSlime));
-            Assert.AreEqual(GuildPetKind.AzureSlime, g.ActivePet);
-            Assert.AreEqual(750, g.Copper);
+            g.Reputation = 0;
+            Assert.IsTrue(GuildPetRules.TryAdopt(g, GuildPetKind.TavernDog));
+            Assert.AreEqual(GuildPetKind.TavernDog, g.ActivePet);
+            Assert.AreEqual(880, g.Copper);
             Assert.GreaterOrEqual(g.PetBond, 10);
 
-            Assert.IsFalse(GuildPetRules.CanAdopt(g, GuildPetKind.BabyDragon), "BabyDragon requires 60 reputation.");
-            g.Copper = 1000;
-            g.Reputation = 65;
+            Assert.IsFalse(GuildPetRules.CanAdopt(g, GuildPetKind.BabyDragon), "Mythic BabyDragon requires 3500c & 120 reputation.");
+            g.Copper = 4000;
+            g.Reputation = 125;
             Assert.IsTrue(GuildPetRules.CanAdopt(g, GuildPetKind.BabyDragon));
         }
 
@@ -31,16 +49,14 @@ namespace AdventurersGuild.Core.Tests
             var g = new Guild { Copper = 500, Reputation = 0 };
             var adv = new Adventurer("Aria") { Happiness = 50 };
             g.Adventurers.Add(adv);
-            Assert.IsTrue(GuildPetRules.TryAdopt(g, GuildPetKind.AzureSlime));
+            Assert.IsTrue(GuildPetRules.TryAdopt(g, GuildPetKind.GuildCat));
 
             float last = -999f;
             Assert.IsTrue(GuildPetRules.TryPet(g, 10f, ref last));
             Assert.AreEqual(15, g.PetBond);
             Assert.AreEqual(54, adv.Happiness);
 
-            // Cooldown blocks immediate second pet.
             Assert.IsFalse(GuildPetRules.TryPet(g, 20f, ref last));
-            // After cooldown, works again.
             Assert.IsTrue(GuildPetRules.TryPet(g, 45f, ref last));
             Assert.AreEqual(20, g.PetBond);
 
@@ -52,13 +68,13 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void ActivePetAndBondPersistThroughSaveRoundtrip()
         {
-            var g = new Guild { Copper = 1200, Reputation = 70 };
-            Assert.IsTrue(GuildPetRules.TryAdopt(g, GuildPetKind.EmberFox));
+            var g = new Guild { Copper = 2500, Reputation = 80 };
+            Assert.IsTrue(GuildPetRules.TryAdopt(g, GuildPetKind.GriffinChick));
             g.PetBond = 55;
 
             var saved = SaveFormat.Capture(g);
             var loaded = SaveFormat.Restore(saved);
-            Assert.AreEqual(GuildPetKind.EmberFox, loaded.ActivePet);
+            Assert.AreEqual(GuildPetKind.GriffinChick, loaded.ActivePet);
             Assert.AreEqual(55, loaded.PetBond);
         }
 

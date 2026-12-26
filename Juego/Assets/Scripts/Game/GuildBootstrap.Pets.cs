@@ -24,9 +24,14 @@ public partial class GuildBootstrap
             {
                 string fbx = spawnedPetKind switch
                 {
+                    GuildPetKind.TavernDog => "Modelos/Gremio/MascotaPerro_v0",
+                    GuildPetKind.GuildCat => "Modelos/Gremio/MascotaGato_v0",
+                    GuildPetKind.WolfPup => "Modelos/Gremio/MascotaLobo_v0",
+                    GuildPetKind.ForestFox => "Modelos/Gremio/MascotaZorroComun_v0",
                     GuildPetKind.AzureSlime => "Modelos/Gremio/MascotaSlime_v0",
                     GuildPetKind.EmberFox => "Modelos/Gremio/MascotaZorro_v0",
                     GuildPetKind.ArcaneOwl => "Modelos/Gremio/MascotaBuho_v0",
+                    GuildPetKind.GriffinChick => "Modelos/Gremio/MascotaGrifo_v0",
                     _ => "Modelos/Gremio/MascotaDragon_v0",
                 };
                 activePetGo = BlenderPropLoader.Instantiate(fbx, $"GuildMascot_{spawnedPetKind}");
@@ -37,6 +42,27 @@ public partial class GuildBootstrap
                     activePetGo.transform.localScale = Vector3.one * 0.55f;
                 }
                 activePetGo.transform.position = new Vector3(1.6f, 0.05f, 1.2f);
+
+                // Soft rarity-colored aura glow for Rare+ fantastical mascots.
+                var spec = GuildPetRules.SpecOf(spawnedPetKind);
+                if (spec != null && spec.Tier >= Rarity.Rare)
+                {
+                    var lg = new GameObject("PetAuraGlow");
+                    lg.transform.SetParent(activePetGo.transform, false);
+                    lg.transform.localPosition = new Vector3(0f, 0.35f, 0f);
+                    var light = lg.AddComponent<Light>();
+                    light.type = LightType.Point;
+                    light.range = 3.2f;
+                    light.intensity = spec.Tier >= Rarity.Legendary ? 1.5f : 0.9f;
+                    light.shadows = LightShadows.None;
+                    light.color = spec.Tier switch
+                    {
+                        Rarity.Rare => new Color(0.30f, 0.70f, 1.0f),
+                        Rarity.Epic => new Color(0.76f, 0.40f, 1.0f),
+                        Rarity.Legendary => new Color(1.0f, 0.76f, 0.20f),
+                        _ => new Color(1.0f, 0.30f, 0.42f),
+                    };
+                }
             }
         }
 
@@ -44,8 +70,9 @@ public partial class GuildBootstrap
 
         // Cute gentle bobbing & slow figure-eight stroll.
         float t = Time.time;
-        float baseY = spawnedPetKind is GuildPetKind.ArcaneOwl or GuildPetKind.BabyDragon ? 0.85f : 0.05f;
-        float bob = Mathf.Abs(Mathf.Sin(t * 2.8f)) * (spawnedPetKind == GuildPetKind.AzureSlime ? 0.22f : 0.10f);
+        bool hovers = spawnedPetKind is GuildPetKind.ArcaneOwl or GuildPetKind.GriffinChick or GuildPetKind.BabyDragon;
+        float baseY = hovers ? 0.85f : 0.05f;
+        float bob = Mathf.Abs(Mathf.Sin(t * 2.8f)) * (spawnedPetKind == GuildPetKind.AzureSlime ? 0.22f : 0.09f);
         float px = 1.6f + Mathf.Sin(t * 0.28f) * 1.4f;
         float pz = 1.0f + Mathf.Sin(t * 0.56f) * 0.8f;
         Vector3 next = new Vector3(px, baseY + bob, pz);
@@ -61,7 +88,7 @@ public partial class GuildBootstrap
             if (GuildPetRules.TryPet(guild, Time.unscaledTime, ref lastPetTime))
             {
                 CombatFx.PetHeartBurst(activePetGo.transform.position + Vector3.up * 0.45f);
-                GuildSfx.PlayGachaChime(Rarity.Uncommon);
+                GuildSfx.PlayGachaChime(GuildPetRules.SpecOf(guild.ActivePet)?.Tier ?? Rarity.Uncommon);
                 var spec = GuildPetRules.SpecOf(guild.ActivePet);
                 Log(Loc.T($"¡Acariciaste a {spec?.NameEs}! Vínculo {guild.PetBond}/100 (+4 Felicidad)",
                           $"Petted {spec?.NameEn}! Bond {guild.PetBond}/100 (+4 Happiness)"));

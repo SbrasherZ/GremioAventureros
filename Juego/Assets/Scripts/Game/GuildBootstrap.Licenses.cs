@@ -8,7 +8,8 @@ using UnityEngine.InputSystem;
 public partial class GuildBootstrap
 {
     bool showLicensesPanel;
-    int licensesTab; // 0 = Licencias, 1 = Invasión
+    int licensesTab; // 0 = Licencias, 1 = Invasión, 2 = Mascotas
+    Vector2 petsScroll;
     string licensesFeedback;
 
     void UpdateLicensesShortcut()
@@ -116,33 +117,42 @@ public partial class GuildBootstrap
             var curSpec = GuildPetRules.SpecOf(guild.ActivePet);
             GUI.Label(new Rect(x, y, iw, 24f * s),
                 curSpec != null
-                    ? Loc.T($"Mascota activa: {curSpec.NameEs} · Vínculo {guild.PetBond}/100 ({curSpec.AuraEs})",
-                            $"Active mascot: {curSpec.NameEn} · Bond {guild.PetBond}/100 ({curSpec.AuraEn})")
+                    ? Loc.T($"Activa: <color={GuildPetRules.TierHex(curSpec.Tier)}>[{GuildPetRules.TierLabel(curSpec.Tier)}]</color> {curSpec.NameEs} · Vínculo {guild.PetBond}/100",
+                            $"Active: <color={GuildPetRules.TierHex(curSpec.Tier)}>[{GuildPetRules.TierLabel(curSpec.Tier, true)}]</color> {curSpec.NameEn} · Bond {guild.PetBond}/100")
                     : Loc.T("No tienes mascota adoptada aún.", "No guild mascot adopted yet."),
                 UiTheme.WindowSmall);
-            y += 30f * s;
+            y += 28f * s;
+
+            float viewH = (box.yMax - pad - 68f * s) - y;
+            float rowH = 48f * s;
+            float contentH = GuildPetRules.All.Count * rowH;
+            petsScroll = GUI.BeginScrollView(new Rect(x, y, iw, viewH), petsScroll, new Rect(0f, 0f, iw - 20f * s, contentH));
+            float ry = 0f;
             for (int i = 0; i < GuildPetRules.All.Count; i++)
             {
                 var sp = GuildPetRules.All[i];
                 bool isActive = guild.ActivePet == sp.Kind;
                 string name = Loc.IsEnglish ? sp.NameEn : sp.NameEs;
                 string aura = Loc.IsEnglish ? sp.AuraEn : sp.AuraEs;
-                GUI.Label(new Rect(x, y, iw * 0.68f, 40f * s),
-                    $"{name} ({sp.CostCopper}c · {sp.MinReputation} Rep)\n<size=11>{aura}</size>", UiTheme.WindowSmall);
+                string tLabel = GuildPetRules.TierLabel(sp.Tier, Loc.IsEnglish);
+                string tHex = GuildPetRules.TierHex(sp.Tier);
+                GUI.Label(new Rect(0f, ry, (iw - 24f * s) * 0.70f, 42f * s),
+                    $"<color={tHex}><b>[{tLabel}]</b></color> {name} ({sp.CostCopper}c · {sp.MinReputation} Rep)\n<size=11>{aura}</size>", UiTheme.WindowSmall);
                 GUI.enabled = !isActive && GuildPetRules.CanAdopt(guild, sp.Kind);
-                if (GUI.Button(new Rect(x + iw * 0.70f, y + 6f * s, iw * 0.30f, 28f * s),
+                if (GUI.Button(new Rect((iw - 24f * s) * 0.72f, ry + 6f * s, (iw - 24f * s) * 0.28f, 28f * s),
                     isActive ? Loc.T("Activa", "Active") : Loc.T("Adoptar", "Adopt"), UiTheme.Button))
                 {
                     if (GuildPetRules.TryAdopt(guild, sp.Kind))
                     {
-                        GuildSfx.PlayGachaChime(Rarity.Rare);
+                        GuildSfx.PlayGachaChime(sp.Tier);
                         licensesFeedback = Loc.T($"¡Adoptaste a {name}! Acaríciala en el salón con [E].", $"Adopted {name}! Pet it in the hall with [E].");
                         Save();
                     }
                 }
                 GUI.enabled = true;
-                y += 48f * s;
+                ry += rowH;
             }
+            GUI.EndScrollView();
         }
 
         if (!string.IsNullOrEmpty(licensesFeedback))

@@ -3,11 +3,25 @@ using System.Collections.Generic;
 
 namespace AdventurersGuild.Core
 {
-    public enum GuildPetKind { None, AzureSlime, EmberFox, ArcaneOwl, BabyDragon }
+    // Only append new values to preserve saved enum indices (0..4 unchanged).
+    public enum GuildPetKind
+    {
+        None,
+        AzureSlime,
+        EmberFox,
+        ArcaneOwl,
+        BabyDragon,
+        TavernDog,
+        GuildCat,
+        WolfPup,
+        ForestFox,
+        GriffinChick,
+    }
 
     public sealed class GuildPetSpec
     {
         public GuildPetKind Kind;
+        public Rarity Tier;
         public string NameEs;
         public string NameEn;
         public int CostCopper;
@@ -34,58 +48,131 @@ namespace AdventurersGuild.Core
         public const int MaxBond = 100;
         public const int PetHappinessGain = 4;
 
+        // Ordered naturally from Common to Mythic for UI display.
         static readonly GuildPetSpec[] Specs =
         {
             new GuildPetSpec
             {
-                Kind = GuildPetKind.AzureSlime,
-                NameEs = "Slime Celeste Real",
-                NameEn = "Royal Azure Slime",
-                CostCopper = 250,
+                Kind = GuildPetKind.TavernDog,
+                Tier = Rarity.Common,
+                NameEs = "Cachorro de Taberna",
+                NameEn = "Tavern Puppy",
+                CostCopper = 120,
                 MinReputation = 0,
-                AuraEs = "+6% EXP de grupo",
-                AuraEn = "+6% party XP",
-                ExpBonus = 0.06f,
+                AuraEs = "+3% EXP de grupo",
+                AuraEn = "+3% party XP",
+                ExpBonus = 0.03f,
+                InvasionPowerBonus = 2,
+            },
+            new GuildPetSpec
+            {
+                Kind = GuildPetKind.GuildCat,
+                Tier = Rarity.Common,
+                NameEs = "Gato del Gremio",
+                NameEn = "Guild Cat",
+                CostCopper = 120,
+                MinReputation = 0,
+                AuraEs = "+4% Cobre ganado",
+                AuraEn = "+4% Copper earned",
+                CopperBonus = 0.04f,
+                InvasionPowerBonus = 1,
+            },
+            new GuildPetSpec
+            {
+                Kind = GuildPetKind.WolfPup,
+                Tier = Rarity.Uncommon,
+                NameEs = "Lobo Bebé",
+                NameEn = "Wolf Pup",
+                CostCopper = 220,
+                MinReputation = 8,
+                AuraEs = "+5% Crítico y +4 Defensa",
+                AuraEn = "+5% Crit & +4 Defense",
+                CritBonus = 0.05f,
                 InvasionPowerBonus = 4,
             },
             new GuildPetSpec
             {
+                Kind = GuildPetKind.ForestFox,
+                Tier = Rarity.Uncommon,
+                NameEs = "Zorro del Bosque",
+                NameEn = "Forest Fox",
+                CostCopper = 220,
+                MinReputation = 8,
+                AuraEs = "+5% Cobre y +4% EXP",
+                AuraEn = "+5% Copper & +4% XP",
+                CopperBonus = 0.05f,
+                ExpBonus = 0.04f,
+                InvasionPowerBonus = 3,
+            },
+            new GuildPetSpec
+            {
+                Kind = GuildPetKind.AzureSlime,
+                Tier = Rarity.Rare,
+                NameEs = "Slime Celeste Real",
+                NameEn = "Royal Azure Slime",
+                CostCopper = 420,
+                MinReputation = 20,
+                AuraEs = "+8% EXP de grupo y +6 Defensa",
+                AuraEn = "+8% party XP & +6 Defense",
+                ExpBonus = 0.08f,
+                InvasionPowerBonus = 6,
+            },
+            new GuildPetSpec
+            {
                 Kind = GuildPetKind.EmberFox,
+                Tier = Rarity.Epic,
                 NameEs = "Zorro de Brasas",
                 NameEn = "Ember Fox",
-                CostCopper = 450,
-                MinReputation = 15,
-                AuraEs = "+8% Crítico y +5% Cobre",
-                AuraEn = "+8% Crit & +5% Copper",
-                CritBonus = 0.08f,
-                CopperBonus = 0.05f,
-                InvasionPowerBonus = 8,
+                CostCopper = 750,
+                MinReputation = 40,
+                AuraEs = "+10% Crítico, +8% Cobre, +12 Defensa",
+                AuraEn = "+10% Crit, +8% Copper, +12 Defense",
+                CritBonus = 0.10f,
+                CopperBonus = 0.08f,
+                InvasionPowerBonus = 12,
             },
             new GuildPetSpec
             {
                 Kind = GuildPetKind.ArcaneOwl,
+                Tier = Rarity.Epic,
                 NameEs = "Búho Arcano",
                 NameEn = "Arcane Owl",
-                CostCopper = 650,
-                MinReputation = 35,
-                AuraEs = "+15% Regen Maná y +8% EXP",
-                AuraEn = "+15% Mana Regen & +8% XP",
-                ManaRegenBonus = 0.15f,
-                ExpBonus = 0.08f,
-                InvasionPowerBonus = 10,
+                CostCopper = 800,
+                MinReputation = 45,
+                AuraEs = "+18% Regen Maná, +10% EXP, +12 Defensa",
+                AuraEn = "+18% Mana Regen, +10% XP, +12 Defense",
+                ManaRegenBonus = 0.18f,
+                ExpBonus = 0.10f,
+                InvasionPowerBonus = 12,
+            },
+            new GuildPetSpec
+            {
+                Kind = GuildPetKind.GriffinChick,
+                Tier = Rarity.Legendary,
+                NameEs = "Grifo Dorado",
+                NameEn = "Golden Griffin",
+                CostCopper = 1800,
+                MinReputation = 75,
+                AuraEs = "+12% EXP, +12% Cobre, +22 Defensa",
+                AuraEn = "+12% XP, +12% Copper, +22 Defense",
+                ExpBonus = 0.12f,
+                CopperBonus = 0.12f,
+                InvasionPowerBonus = 22,
             },
             new GuildPetSpec
             {
                 Kind = GuildPetKind.BabyDragon,
+                Tier = Rarity.Mythic,
                 NameEs = "Dragón Bebé del Gremio",
                 NameEn = "Guild Baby Dragon",
-                CostCopper = 900,
-                MinReputation = 60,
-                AuraEs = "+10% EXP, +10% Cobre, +20 Defensa",
-                AuraEn = "+10% XP, +10% Copper, +20 Defense",
-                ExpBonus = 0.10f,
-                CopperBonus = 0.10f,
-                InvasionPowerBonus = 20,
+                CostCopper = 3500,
+                MinReputation = 120,
+                AuraEs = "+18% EXP, +18% Cobre, +12% Crítico, +35 Defensa",
+                AuraEn = "+18% XP, +18% Copper, +12% Crit, +35 Defense",
+                ExpBonus = 0.18f,
+                CopperBonus = 0.18f,
+                CritBonus = 0.12f,
+                InvasionPowerBonus = 35,
             },
         };
 
@@ -97,6 +184,28 @@ namespace AdventurersGuild.Core
                 if (Specs[i].Kind == kind) return Specs[i];
             return null;
         }
+
+        public static string TierLabel(Rarity r, bool english = false) => r switch
+        {
+            Rarity.Common => english ? "Common" : "Común",
+            Rarity.Uncommon => english ? "Uncommon" : "Poco Común",
+            Rarity.Rare => english ? "Rare" : "Raro",
+            Rarity.Epic => english ? "Epic" : "Épico",
+            Rarity.Legendary => english ? "Legendary" : "Legendario",
+            Rarity.Mythic => english ? "Mythic" : "Mítico",
+            _ => r.ToString(),
+        };
+
+        public static string TierHex(Rarity r) => r switch
+        {
+            Rarity.Common => "#D8D8D8",
+            Rarity.Uncommon => "#5CE67A",
+            Rarity.Rare => "#4DB3FF",
+            Rarity.Epic => "#C266FF",
+            Rarity.Legendary => "#FFC233",
+            Rarity.Mythic => "#FF4D6A",
+            _ => "#FFFFFF",
+        };
 
         public static bool CanAdopt(Guild guild, GuildPetKind kind)
         {
