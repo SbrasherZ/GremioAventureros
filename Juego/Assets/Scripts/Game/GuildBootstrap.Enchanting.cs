@@ -4,30 +4,15 @@ using UnityEngine.InputSystem;
 
 public partial class GuildBootstrap
 {
-    bool showEnchantingPanel;
     bool enchantProtectCrystal;
     string enchantStatus;
     float enchantStatusUntil;
     WeaponFamily forgeFamily = WeaponFamily.Gauntlets;
     Rarity forgeRarity = Rarity.Common;
 
-    void UpdateEnchantingShortcut()
-    {
-        var k = Keyboard.current;
-        if (k != null && k.f9Key.wasPressedThisFrame && !building && !showCreator && !showClassMenu)
-        {
-            showEnchantingPanel = !showEnchantingPanel;
-            if (showEnchantingPanel)
-            {
-                Cursor.lockState = CursorLockMode.None;
-                Cursor.visible = true;
-            }
-        }
-    }
-
     void DrawEnchantingPanel()
     {
-        if (!showEnchantingPanel || guild == null) return;
+        if (OpenedPanel != Panel.Forge || guild == null) return;
         float s = UiTheme.Scale;
         float pw = Mathf.Min(Mathf.Round(520f * s), Screen.width - 40f);
         float ph = Mathf.Min(Mathf.Round(420f * s), Screen.height - 40f);
@@ -144,7 +129,7 @@ public partial class GuildBootstrap
 
         GUILayout.FlexibleSpace();
         if (GUILayout.Button(Loc.T("Cerrar", "Close"), UiTheme.Button))
-            showEnchantingPanel = false;
+            ClosePanel();
         GUILayout.EndArea();
         UiTheme.Corners(rect);
     }

@@ -33,7 +33,7 @@ public partial class GuildBootstrap
                 SpawnMessVisual(m);
         }
 
-        if (k != null && !building && !showPause && !showStorageMenu && !showAltarMenu && !showMannequinMenu
+        if (k != null && CanOpenPanel
             && k.eKey.wasPressedThisFrame && NearestTavernMess() is TavernMess near)
         {
             if (TavernService.CleanMess(near.Id, guild))

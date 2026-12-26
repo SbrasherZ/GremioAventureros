@@ -1062,3 +1062,7 @@ Toda armadura que tenga versión femenina debe tener también la masculina (y al
 - Taberna: cada plato lo compra el aventurero con más hambre (menos de 75) que pueda pagarlo, con su propio cobre. Servir no da reputación. Limpiar da 5 de cobre y nada de reputación.
 - Cocina, alquimia, sastrería y curtido piden tener el oficio; practicar cuesta 10 de cobre.
 - Toda la reputación ganada pasa por `Earn`. Guardado versión 86 (`NextTournamentDay`).
+
+## 2026-12-26: Etapas B2 y B3: paneles y teclas
+- Un solo panel abierto a la vez (`GuildBootstrap.Panels.cs`); Escape lo cierra antes que nada.
+- El panel de desarrollo pasa a Mayús+F3 y ocultar el cuerpo a Mayús+F7, porque chocaban con teclas del juego.

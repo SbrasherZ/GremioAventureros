@@ -41,7 +41,7 @@ public partial class GuildBootstrap
     bool OtherGuildMenuOpen =>
         showPause || showInventoryMenu || ReturnSummaryOpen || MapOpen || counterMode || showPartyNote || showPlotNote || showTradeNote
         || showBossMenu || showStorageMenu || showShowcaseMenu || openShop != null || showContractsMenu || showClassMenu
-        || showOuting || showLog || renamingAdventurer != null || TutorialDialogueShown;
+        || showOuting || showLog || OpenedPanel != Panel.None || CraftingMinigameHud.IsOpen || renamingAdventurer != null || TutorialDialogueShown;
 
     // Internal (tests).
     internal void PlayBossFaceGesture(int gesture)

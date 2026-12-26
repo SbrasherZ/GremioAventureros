@@ -37,35 +37,24 @@ public partial class GuildBootstrap
 
     void UpdateStations(Keyboard k)
     {
-        if (k == null || building || showMainMenu || showCreator || showPause || CraftingMinigameHud.IsOpen) return;
-        if (!k.eKey.wasPressedThisFrame) return;
-        if (showStorageMenu || showAltarMenu || showMannequinMenu || showBossMenu) return;
-
-        var st = NearestStation(out _);
-        if (st == null) return;
-
-        switch (st.Value)
+        if (k == null || !k.eKey.wasPressedThisFrame || !CanOpenPanel || NearestStation(out _) is not FurnitureType station) return;
+        switch (station)
         {
             case FurnitureType.RunicAnvil:
-                showEnchantingPanel = true;
-                GuildSfx.PlayWoodPlace();
+                if (OpenPanel(Panel.Forge)) GuildSfx.PlayWoodPlace();
                 break;
             case FurnitureType.KitchenHearth:
-                showTradesPanel = true;
-                GuildSfx.PlayCoinClink();
+                if (OpenPanel(Panel.Trades)) GuildSfx.PlayCoinClink();
                 break;
             case FurnitureType.AuctionPodium:
-                showAuctionPanel = true;
-                GuildSfx.PlayGavelBang();
+                if (OpenPanel(Panel.Auction)) GuildSfx.PlayGavelBang();
                 break;
         }
-        Cursor.lockState = CursorLockMode.None;
-        Cursor.visible = true;
     }
 
     void DrawStationPrompt()
     {
-        if (building || showMainMenu || showCreator || showPause || showEnchantingPanel || showTradesPanel || showAuctionPanel) return;
+        if (!CanOpenPanel) return;
         var st = NearestStation(out _);
         if (st == null) return;
         string msg = st.Value switch

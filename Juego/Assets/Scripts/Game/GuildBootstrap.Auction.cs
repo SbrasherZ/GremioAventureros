@@ -9,27 +9,13 @@ using UnityEngine.InputSystem;
 // - Run 4- or 8-fighter Guild Tournaments with round-by-round play-by-play narration and champion awards.
 public partial class GuildBootstrap
 {
-    bool showAuctionPanel;
     int auctionTab; // 0 = Subasta, 1 = Torneo
     GuildAuctionSession activeAuction;
     GuildTournamentBracket activeTournament;
     string auctionFeedback;
 
-    void UpdateAuctionShortcut()
+    void TickAuction()
     {
-        var k = Keyboard.current;
-        if (k != null && k.f7Key.wasPressedThisFrame && !showMainMenu && !showCreator && !showPause)
-        {
-            showAuctionPanel = !showAuctionPanel;
-            Cursor.lockState = showAuctionPanel ? CursorLockMode.None : CursorLockMode.Locked;
-            Cursor.visible = showAuctionPanel;
-        }
-        else if (showAuctionPanel && k != null && k.escapeKey.wasPressedThisFrame)
-        {
-            showAuctionPanel = false;
-            Cursor.lockState = CursorLockMode.Locked;
-        }
-
         if (activeAuction != null && activeAuction.IsActive && guild != null)
         {
             bool done = activeAuction.Tick(Time.deltaTime, guild, rng);
@@ -77,7 +63,7 @@ public partial class GuildBootstrap
 
     void DrawAuctionPanel()
     {
-        if (!showAuctionPanel || guild == null) return;
+        if (OpenedPanel != Panel.Auction || guild == null) return;
         float s = UiTheme.Scale;
         float w = 580f * s, h = 470f * s;
         var box = new Rect((Screen.width - w) * 0.5f, (Screen.height - h) * 0.5f, w, h);
@@ -102,8 +88,7 @@ public partial class GuildBootstrap
 
         if (GUI.Button(new Rect(box.xMax - pad - 110f * s, box.yMax - pad - 28f * s, 110f * s, 28f * s), Loc.T("Cerrar [F7]", "Close [F7]"), UiTheme.Button))
         {
-            showAuctionPanel = false;
-            Cursor.lockState = CursorLockMode.Locked;
+            ClosePanel();
         }
     }
 

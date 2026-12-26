@@ -6,25 +6,10 @@ using UnityEngine.InputSystem;
 // of all core guild, crafting, dungeon, and live-stream shortcuts.
 public partial class GuildBootstrap
 {
-    bool showQuickHelp;
-
-    void UpdateHelpShortcut()
-    {
-        var k = Keyboard.current;
-        if (k == null) return;
-        if (k.f1Key.wasPressedThisFrame && !showMainMenu && !showCreator && !showPause)
-        {
-            showQuickHelp = !showQuickHelp;
-        }
-        else if (showQuickHelp && k.escapeKey.wasPressedThisFrame)
-        {
-            showQuickHelp = false;
-        }
-    }
 
     void DrawQuickHelp()
     {
-        if (!showQuickHelp) return;
+        if (OpenedPanel != Panel.Help) return;
         float s = UiTheme.Scale;
         float w = 520f * s, h = 420f * s;
         var box = new Rect((Screen.width - w) * 0.5f, (Screen.height - h) * 0.5f, w, h);

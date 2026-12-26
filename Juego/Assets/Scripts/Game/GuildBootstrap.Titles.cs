@@ -4,30 +4,17 @@ using UnityEngine.InputSystem;
 
 public partial class GuildBootstrap
 {
-    bool showTitlesPanel;
     Vector2 titlesScroll;
     string titleToast;
     float titleToastUntil;
 
-    void UpdateTitlesShortcut()
+    void AnnounceNewTitles()
     {
-        var k = Keyboard.current;
-        if (k != null && k.f10Key.wasPressedThisFrame && !building && !showCreator && !showClassMenu)
-        {
-            var newly = TitleCatalog.EvaluateUnlocks(guild);
-            if (newly.Count > 0)
-            {
-                titleToast = Loc.T($"¡TÍTULO OBTENIDO: {TitleCatalog.Name(newly[0])}!", $"TITLE UNLOCKED: {TitleCatalog.Name(newly[0], true)}!");
-                titleToastUntil = Time.unscaledTime + 4.5f;
-                Save();
-            }
-            showTitlesPanel = !showTitlesPanel;
-            if (showTitlesPanel)
-            {
-                Cursor.lockState = CursorLockMode.None;
-                Cursor.visible = true;
-            }
-        }
+        var newly = TitleCatalog.EvaluateUnlocks(guild);
+        if (newly.Count == 0) return;
+        titleToast = Loc.T($"¡TÍTULO OBTENIDO: {TitleCatalog.Name(newly[0])}!", $"TITLE UNLOCKED: {TitleCatalog.Name(newly[0], true)}!");
+        titleToastUntil = Time.unscaledTime + 4.5f;
+        Save();
     }
 
     void DrawTitlesAndPathsPanel()
@@ -47,7 +34,7 @@ public partial class GuildBootstrap
             GUI.color = Color.white;
         }
 
-        if (!showTitlesPanel) return;
+        if (OpenedPanel != Panel.Titles) return;
         float pw = Mathf.Min(Mathf.Round(560f * s), Screen.width - 40f);
         float ph = Mathf.Min(Mathf.Round(480f * s), Screen.height - 40f);
         var rect = new Rect((Screen.width - pw) * 0.5f, (Screen.height - ph) * 0.5f, pw, ph);
@@ -106,7 +93,7 @@ public partial class GuildBootstrap
         GUILayout.EndScrollView();
 
         if (GUILayout.Button(Loc.T("Cerrar", "Close"), UiTheme.Button))
-            showTitlesPanel = false;
+            ClosePanel();
         GUILayout.EndArea();
         UiTheme.Corners(rect);
     }

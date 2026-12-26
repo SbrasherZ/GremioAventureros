@@ -10,30 +10,11 @@ using UnityEngine.InputSystem;
 public partial class GuildBootstrap
 {
     const int PracticeCost = 10; // scraps spent on each practice piece
-    bool showTradesPanel;
     string tradesFeedback;
-
-    void UpdateTradesShortcut()
-    {
-        var k = Keyboard.current;
-        if (k == null || CraftingMinigameHud.IsOpen) return;
-        if (k.f5Key.wasPressedThisFrame && !showMainMenu && !showCreator && !showPause)
-        {
-            showTradesPanel = !showTradesPanel;
-            tradesFeedback = null;
-            Cursor.lockState = showTradesPanel ? CursorLockMode.None : CursorLockMode.Locked;
-            Cursor.visible = showTradesPanel;
-        }
-        else if (showTradesPanel && k.escapeKey.wasPressedThisFrame)
-        {
-            showTradesPanel = false;
-            Cursor.lockState = CursorLockMode.Locked;
-        }
-    }
 
     void DrawTradesPanel()
     {
-        if (!showTradesPanel || guild == null) return;
+        if (OpenedPanel != Panel.Trades || guild == null) return;
         float s = UiTheme.Scale;
         float w = 520f * s, h = 500f * s;
         var box = new Rect((Screen.width - w) * 0.5f, (Screen.height - h) * 0.5f, w, h);
@@ -183,8 +164,7 @@ public partial class GuildBootstrap
 
         if (GUI.Button(new Rect(box.xMax - pad - 110f * s, box.yMax - pad - 28f * s, 110f * s, 28f * s), Loc.T("Cerrar [F5]", "Close [F5]"), UiTheme.Button))
         {
-            showTradesPanel = false;
-            Cursor.lockState = CursorLockMode.Locked;
+            ClosePanel();
         }
     }
 }

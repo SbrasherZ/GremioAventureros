@@ -198,7 +198,7 @@ public partial class GuildBootstrap
         if (command == ChatCommand.Tournament)
         {
             if (activeTournament == null)
-                Reply(name, "no hay torneo activo en este momento (pídele al Jefe abrir F7)");
+                Reply(name, "no hay torneo activo en este momento (pídele al Jefe que organice uno)");
             else if (activeTournament.IsFinished && activeTournament.Champion != null)
                 Reply(name, $"último campeón del torneo: {activeTournament.Champion.ShownName}");
             else
@@ -698,7 +698,7 @@ public partial class GuildBootstrap
     bool HudCoveredByPanel => showPause || showMainMenu || showCreator || showKingdomMenu
         || showBossMenu || showStorageMenu || showInventoryMenu
         || openShop != null || showContractsMenu
-        || showClassMenu || ReturnSummaryOpen || MapOpen || CounterModeActive;
+        || showClassMenu || ReturnSummaryOpen || MapOpen || CounterModeActive || OpenedPanel != Panel.None;
 
     void DrawViewerNotice()
     {

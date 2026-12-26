@@ -7,27 +7,9 @@ using UnityEngine.InputSystem;
 // - Trigger Guild Invasion Defense raids pitting your roster + trophies + dummies against dungeon hordes.
 public partial class GuildBootstrap
 {
-    bool showLicensesPanel;
     int licensesTab; // 0 = Licencias, 1 = Invasión, 2 = Mascotas
     Vector2 petsScroll;
     string licensesFeedback;
-
-    void UpdateLicensesShortcut()
-    {
-        var k = Keyboard.current;
-        if (k == null || CraftingMinigameHud.IsOpen) return;
-        if (k.f3Key.wasPressedThisFrame && !showMainMenu && !showCreator && !showPause)
-        {
-            showLicensesPanel = !showLicensesPanel;
-            Cursor.lockState = showLicensesPanel ? CursorLockMode.None : CursorLockMode.Locked;
-            Cursor.visible = showLicensesPanel;
-        }
-        else if (showLicensesPanel && k.escapeKey.wasPressedThisFrame)
-        {
-            showLicensesPanel = false;
-            Cursor.lockState = CursorLockMode.Locked;
-        }
-    }
 
     int CountPlacedModel(FurnitureType type)
     {
@@ -40,7 +22,7 @@ public partial class GuildBootstrap
     public void DefendGateInPerson()
     {
         if (!guild.OverflowActive) return;
-        showLicensesPanel = false;
+        ClosePanel();
         ArenaBootstrap.BossGuild = guild;
         ArenaBootstrap.BossGear = guild.PlayerGear;
         ArenaBootstrap.BossLook = guild.PlayerLook;
@@ -58,7 +40,7 @@ public partial class GuildBootstrap
 
     void DrawLicensesPanel()
     {
-        if (!showLicensesPanel || guild == null) return;
+        if (OpenedPanel != Panel.Licenses || guild == null) return;
         float s = UiTheme.Scale;
         float w = 590f * s, h = 460f * s;
         var box = new Rect((Screen.width - w) * 0.5f, (Screen.height - h) * 0.5f, w, h);
@@ -199,8 +181,7 @@ public partial class GuildBootstrap
 
         if (GUI.Button(new Rect(box.xMax - pad - 110f * s, box.yMax - pad - 28f * s, 110f * s, 28f * s), Loc.T("Cerrar [F3]", "Close [F3]"), UiTheme.Button))
         {
-            showLicensesPanel = false;
-            Cursor.lockState = CursorLockMode.Locked;
+            ClosePanel();
         }
     }
 }

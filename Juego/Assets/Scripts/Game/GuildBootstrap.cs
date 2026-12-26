@@ -850,16 +850,11 @@ public partial class GuildBootstrap : MonoBehaviour
         UpdateTradeRequest();
         SyncCounterQueuePositions();
         UpdateChat();
-        UpdateEnchantingShortcut();
         UpdateStreamOverlay();
-        UpdateTitlesShortcut();
-        UpdateWorldEventsShortcut();
+        ActiveWorldEventForSky = guild.ActiveWorldEvent;
         UpdateAltarMenu(Keyboard.current);
-        UpdateTradesShortcut();
-        UpdateAuctionShortcut();
+        TickAuction();
         UpdateMannequinMenu(Keyboard.current);
-        UpdateLicensesShortcut();
-        UpdateHelpShortcut();
         UpdateTavernService(Keyboard.current);
         UpdateStations(Keyboard.current);
         UpdateGuildPet(Keyboard.current);
@@ -883,6 +878,7 @@ public partial class GuildBootstrap : MonoBehaviour
                 || ChatPanelOpen(keyboard) // typing in the simulated chat: no walking, looking or game keys
                 || RenameInputOpen(keyboard) // typing a viewer's new name: no walking, looking or game keys
                 || ReturnSummaryPanelOpen(keyboard)
+                || PanelOpen(keyboard)
                 || MapPanelOpen(keyboard)
                 || OutingPanelOpen(keyboard)
                 || LogPanelOpen(keyboard)
@@ -4022,7 +4018,7 @@ public partial class GuildBootstrap : MonoBehaviour
     bool LogPanelOpen(Keyboard keyboard)
     {
         bool toggleable = showLog || (!OtherGuildMenuOpen && !showFaceGestures); // never opened over another menu
-        if (keyboard.f3Key.wasPressedThisFrame && toggleable)
+        if (keyboard.f3Key.wasPressedThisFrame && keyboard.shiftKey.isPressed && toggleable)
         {
             if (showLog) CloseLogPanel();
             else OpenLogPanel();
@@ -4273,7 +4269,7 @@ public partial class GuildBootstrap : MonoBehaviour
             }
         }
         GUILayout.EndScrollView();
-        GUILayout.Label(Loc.T("F3 / G / Esc: cerrar   1-6 o ←→: pestañas", "F3 / G / Esc: close   1-6 or ←→: tabs"), UiTheme.WindowSmall, GUILayout.Width(textW));
+        GUILayout.Label(Loc.T("G / Esc: cerrar   1-6 o ←→: pestañas", "G / Esc: close   1-6 or ←→: tabs"), UiTheme.WindowSmall, GUILayout.Width(textW));
     }
 
     void DrawBubbles()

@@ -4,25 +4,9 @@ using UnityEngine.InputSystem;
 
 public partial class GuildBootstrap
 {
-    bool showWorldEventsPanel;
     public static WorldEventKind ActiveWorldEventForSky;
     string worldEventNotice;
     float worldEventNoticeUntil;
-
-    void UpdateWorldEventsShortcut()
-    {
-        if (guild != null) ActiveWorldEventForSky = guild.ActiveWorldEvent;
-        var k = Keyboard.current;
-        if (k != null && k.f11Key.wasPressedThisFrame && !building && !showCreator && !showClassMenu)
-        {
-            showWorldEventsPanel = !showWorldEventsPanel;
-            if (showWorldEventsPanel)
-            {
-                Cursor.lockState = CursorLockMode.None;
-                Cursor.visible = true;
-            }
-        }
-    }
 
     void DrawWorldEventsPanel()
     {
@@ -41,7 +25,7 @@ public partial class GuildBootstrap
             GUI.color = Color.white;
         }
 
-        if (!showWorldEventsPanel) return;
+        if (OpenedPanel != Panel.World) return;
         float pw = Mathf.Min(Mathf.Round(490f * s), Screen.width - 40f);
         float ph = Mathf.Min(Mathf.Round(360f * s), Screen.height - 40f);
         var rect = new Rect((Screen.width - pw) * 0.5f, (Screen.height - ph) * 0.5f, pw, ph);
@@ -93,7 +77,7 @@ public partial class GuildBootstrap
 
         GUILayout.FlexibleSpace();
         if (GUILayout.Button(Loc.T("Cerrar", "Close"), UiTheme.Button))
-            showWorldEventsPanel = false;
+            ClosePanel();
         GUILayout.EndArea();
         UiTheme.Corners(rect);
     }

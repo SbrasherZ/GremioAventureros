@@ -10,7 +10,7 @@ using UnityEngine.InputSystem;
 // is hidden from the camera while still casting its shadow. Looking down shows the chest, bust, clothes or armour.
 // Arms: the body's own reach for the first-person rig's fists (sleeves, gloves, bracers) and the weapon stays on the rig. The rig's
 // sleeves and fists of primitives (ArmStyle.Procedural) are only for an arena with no made character, and for comparing in tests.
-// F7 hides the body again (the old bodiless view), for comparing.
+// Shift + F7 hides the body again (the old bodiless view), for comparing.
 [DefaultExecutionOrder(100)]
 public sealed class FirstPersonBody : MonoBehaviour
 {
@@ -221,7 +221,7 @@ public sealed class FirstPersonBody : MonoBehaviour
         var keyboard = Keyboard.current;
         if (keyboard != null && active)
         {
-            if (keyboard.f7Key.wasPressedThisFrame) BodyOn = !BodyOn;
+            if (keyboard.f7Key.wasPressedThisFrame && keyboard.shiftKey.isPressed) BodyOn = !BodyOn;
         }
         Refresh();
     }

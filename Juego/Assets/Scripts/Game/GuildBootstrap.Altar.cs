@@ -7,7 +7,6 @@ using UnityEngine.InputSystem;
 public partial class GuildBootstrap
 {
     const float AltarReach = 2.6f;
-    bool showAltarMenu;
     string altarFeedback;
     CorePurifyResult lastPurifyResult;
     float gachaRevealTimer;
@@ -106,22 +105,7 @@ public partial class GuildBootstrap
         }
 
         if (k == null || CraftingMinigameHud.IsOpen) return;
-        if (showAltarMenu)
-        {
-            if (k.escapeKey.wasPressedThisFrame || k.eKey.wasPressedThisFrame)
-            {
-                showAltarMenu = false;
-                Cursor.lockState = CursorLockMode.Locked;
-            }
-            return;
-        }
-        if (!building && !showPause && !showStorageMenu && !showBossMenu && k.eKey.wasPressedThisFrame && NearestPurificationAltar() != null)
-        {
-            showAltarMenu = true;
-            altarFeedback = null;
-            Cursor.lockState = CursorLockMode.None;
-            Cursor.visible = true;
-        }
+        if (k.eKey.wasPressedThisFrame && CanOpenPanel && NearestPurificationAltar() != null) OpenPanel(Panel.Altar);
     }
 
     void TriggerGachaBeam(Transform altar, Rarity rarity)
@@ -158,7 +142,7 @@ public partial class GuildBootstrap
 
     void DrawAltarMenu()
     {
-        if (!showAltarMenu || guild == null) return;
+        if (OpenedPanel != Panel.Altar || guild == null) return;
         float s = UiTheme.Scale;
         float w = 680f * s, h = 520f * s;
         var box = new Rect((Screen.width - w) * 0.5f, (Screen.height - h) * 0.5f, w, h);
@@ -267,8 +251,7 @@ public partial class GuildBootstrap
 
         if (GUI.Button(new Rect(box.xMax - pad - 110f * s, box.yMax - pad - 28f * s, 110f * s, 28f * s), Loc.T("Cerrar [E]", "Close [E]"), UiTheme.Button))
         {
-            showAltarMenu = false;
-            Cursor.lockState = CursorLockMode.Locked;
+            ClosePanel();
         }
     }
 }

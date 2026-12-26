@@ -1,5 +1,5 @@
 // Manual check:
-// 1. Open the dev panel with F3, go to the Números tab and click "Dar equipo de prueba" to populate the backpack.
+// 1. Open the dev panel with Shift + F3, go to the Números tab and click "Dar equipo de prueba" to populate the backpack.
 // 2. Press Tab to open the inventory window and verify the Boss name title, info block, WoW-style slots, 3D preview, Combate/Civil toggle, stats box and bottom tabs.
 // 3. Hover equipped slots, disabled accessory slots, backpack cells and stat rows to check icon placeholders, rarity borders, comparison diffs and tooltips.
 // 4. Left-click to select, right-click or double-click to equip/unequip (Shift+right-click for off hand), and test bag-full error.

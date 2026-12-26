@@ -6,7 +6,6 @@ using UnityEngine.InputSystem;
 public partial class GuildBootstrap
 {
     const float MannequinReach = 2.4f;
-    bool showMannequinMenu;
     Transform activeMannequin;
     GameObject mountedPreview;
     Weapon mountedWeapon;
@@ -32,23 +31,7 @@ public partial class GuildBootstrap
     {
         if (mountedPreview) mountedPreview.transform.Rotate(0f, 38f * Time.deltaTime, 0f);
         if (k == null || CraftingMinigameHud.IsOpen) return;
-        if (showMannequinMenu)
-        {
-            if (k.escapeKey.wasPressedThisFrame || k.eKey.wasPressedThisFrame)
-            {
-                showMannequinMenu = false;
-                Cursor.lockState = CursorLockMode.Locked;
-            }
-            return;
-        }
-        if (!building && !showPause && !showStorageMenu && !showAltarMenu && !showBossMenu
-            && k.eKey.wasPressedThisFrame && NearestMannequin() is Transform man)
-        {
-            activeMannequin = man;
-            showMannequinMenu = true;
-            Cursor.lockState = CursorLockMode.None;
-            Cursor.visible = true;
-        }
+        if (k.eKey.wasPressedThisFrame && CanOpenPanel && NearestMannequin() is Transform man && OpenPanel(Panel.Mannequin)) activeMannequin = man;
     }
 
     void MountWeaponOnMannequin(Transform man, Weapon w)
@@ -69,7 +52,7 @@ public partial class GuildBootstrap
 
     void DrawMannequinMenu()
     {
-        if (!showMannequinMenu || guild == null) return;
+        if (OpenedPanel != Panel.Mannequin || guild == null) return;
         float s = UiTheme.Scale;
         float w = 460f * s, h = 380f * s;
         var box = new Rect((Screen.width - w) * 0.5f, (Screen.height - h) * 0.5f, w, h);
@@ -95,8 +78,7 @@ public partial class GuildBootstrap
             if (GUI.Button(new Rect(x, y, iw, 28f * s), $"{wp.Rarity} {wp.Family}", UiTheme.Button))
             {
                 MountWeaponOnMannequin(activeMannequin, wp);
-                showMannequinMenu = false;
-                Cursor.lockState = CursorLockMode.Locked;
+                ClosePanel();
             }
             y += 32f * s;
             shown++;
@@ -107,8 +89,7 @@ public partial class GuildBootstrap
 
         if (GUI.Button(new Rect(box.xMax - pad - 110f * s, box.yMax - pad - 28f * s, 110f * s, 28f * s), Loc.T("Cerrar [E]", "Close [E]"), UiTheme.Button))
         {
-            showMannequinMenu = false;
-            Cursor.lockState = CursorLockMode.Locked;
+            ClosePanel();
         }
     }
 }

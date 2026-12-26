@@ -82,7 +82,7 @@ public partial class GuildBootstrap
             activePetGo.transform.rotation = Quaternion.Slerp(activePetGo.transform.rotation, Quaternion.LookRotation(dir), Time.deltaTime * 4f);
         activePetGo.transform.position = next;
 
-        if (k != null && !building && !showPause && !showStorageMenu && !showAltarMenu && !showMannequinMenu
+        if (k != null && CanOpenPanel
             && k.eKey.wasPressedThisFrame && IsNearGuildPet())
         {
             if (GuildPetRules.TryPet(guild, Time.unscaledTime, ref lastPetTime))
