@@ -102,6 +102,7 @@ namespace AdventurersGuild.Core
         public TensionShape Shape;
         public double Preparedness;
         public double RewardFactor;
+        public readonly List<DungeonModifier> Modifiers = new List<DungeonModifier>();
         public readonly List<DungeonRoom> Rooms = new List<DungeonRoom>();
         public readonly List<DungeonRoom> Secrets = new List<DungeonRoom>();
 
@@ -446,6 +447,7 @@ namespace AdventurersGuild.Core
                 Preparedness = party.Preparedness,
                 RewardFactor = rewardFactor,
             };
+            plan.Modifiers.AddRange(DungeonModifierRules.Roll(seed, m.Rank, m.BloodMoon));
 
             plan.Rooms.Add(UtilityRoom(DungeonRoomKind.Entrance));
 

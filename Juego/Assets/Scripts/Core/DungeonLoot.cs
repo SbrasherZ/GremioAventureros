@@ -21,6 +21,7 @@ namespace AdventurersGuild.Core
         public readonly List<(string resourceId, int units)> Resources = new List<(string resourceId, int units)>();
         public Weapon Weapon;
         public GearItem Armour; // any weight: what the finder cannot wear is sold to another player or the guild
+        public bool IsMimic;
     }
 
     public readonly struct DropRule

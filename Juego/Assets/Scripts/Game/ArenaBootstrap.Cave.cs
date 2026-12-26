@@ -177,6 +177,7 @@ public sealed partial class ArenaBootstrap
         mineSwingsCompleted = 0;
         sessionGatheringExperience = 0;
         caveProps.Clear();
+        ClearLivingDungeonNodes();
         caveVeinCells.Clear();
         caveFeatureVisuals.Clear();
         caveRockPropRoots.Clear();
@@ -640,6 +641,7 @@ public sealed partial class ArenaBootstrap
                     var (root, light) = BuildCampfireProp(centre);
                     root.transform.SetParent(caveRoot.transform, true);
                     caveProps.Add(new CavePropEntry { ChamberId = ch.Id, Room = room, Position = centre, Root = root, CampfireLight = light });
+                    SpawnCaveShrine(centre, ch.Id, caveRoot.transform);
                     break;
                 }
                 case DungeonRoomKind.Chest:
@@ -658,6 +660,7 @@ public sealed partial class ArenaBootstrap
                 }
             }
         }
+        PopulateCaveTraps(Cave, caveRoot.transform);
     }
 
     void SpawnCaveChamberEnemies(CaveChamber ch, DungeonRoom room, bool isCompensation = false)
@@ -1804,6 +1807,7 @@ public sealed partial class ArenaBootstrap
         var k = UnityEngine.InputSystem.Keyboard.current;
         if (k != null && Player.Alive && Player.InputEnabled && outingState == OutingState.RoomActive)
         {
+            TickLivingDungeon();
             if (!k.eKey.isPressed) mineNeedsRelease = false;
 
             var near = NearestCaveProp();

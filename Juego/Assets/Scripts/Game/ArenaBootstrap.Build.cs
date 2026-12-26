@@ -325,6 +325,7 @@ public sealed partial class ArenaBootstrap
                 light.range = 3.0f + (int)rarity * 0.75f;
                 light.intensity = 0.7f + (int)rarity * 0.45f;
                 light.shadows = LightShadows.None;
+                if (rarity >= Rarity.Rare) AddChestLightPillar(fbx.transform, WeaponModel.RarityColor[(int)rarity], rarity);
             }
             return (fbx, lidT);
         }
@@ -368,8 +369,22 @@ public sealed partial class ArenaBootstrap
             light.range = 3.0f + (int)rarity * 0.75f;
             light.intensity = 0.7f + (int)rarity * 0.45f;
             light.shadows = LightShadows.None;
+            if (rarity >= Rarity.Rare) AddChestLightPillar(root.transform, rarityColor, rarity);
         }
         return (root, lid.transform);
+    }
+
+    static void AddChestLightPillar(Transform parent, Color color, Rarity rarity)
+    {
+        var pillar = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        pillar.name = "ChestRarityPillar";
+        Object.Destroy(pillar.GetComponent<Collider>());
+        pillar.transform.SetParent(parent, false);
+        float height = rarity >= Rarity.Legendary ? 6.5f : rarity >= Rarity.Epic ? 5.0f : 3.8f;
+        pillar.transform.localPosition = new Vector3(0f, height * 0.5f + 0.3f, 0f);
+        pillar.transform.localScale = new Vector3(0.32f, height * 0.5f, 0.32f);
+        var r = pillar.GetComponent<Renderer>();
+        if (r) r.sharedMaterial = CombatFx.Transparent(new Color(color.r, color.g, color.b, 0.14f), color * 1.15f);
     }
 
     void OpenChestProp()

@@ -289,6 +289,15 @@ public partial class GuildBootstrap
         float tearH = Mathf.Round(ContractsTearHeight * s);
 
         string tags = ContractTags(row);
+        if (mission != null && mission.IsDungeon && mission.PostedDay > 0)
+        {
+            var mods = DungeonModifierRules.Roll(mission.MissionId > 0 ? mission.MissionId : SaveFormat.StableHash(mission.Name ?? ""), mission.Rank, mission.BloodMoon);
+            if (mods.Count > 0)
+            {
+                string modTag = DungeonModifierRules.Name(mods[0], Loc.IsEnglish);
+                tags = tags.Length > 0 ? $"{tags}, {modTag}" : modTag;
+            }
+        }
         string title = tags.Length > 0 ? $"{row.Name} ({tags})" : row.Name;
         string timing = row.OpensAtHour is int openHour
             ? (Loc.IsEnglish ? $"opens at {openHour:00}:00" : $"abre a las {openHour:00}:00")

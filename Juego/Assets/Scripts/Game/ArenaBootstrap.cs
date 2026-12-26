@@ -711,8 +711,15 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         {
             case DungeonRoomKind.Entrance:
                 OutingGateOpen = true;
-                Banner(ActiveOuting.Mission.Name, 3f);
-                Note(ActiveOuting.Mission.Name);
+                string bannerText = ActiveOuting.Mission.Name;
+                if (OutingPlan != null && OutingPlan.Modifiers.Count > 0)
+                {
+                    var modNames = new string[OutingPlan.Modifiers.Count];
+                    for (int mi = 0; mi < modNames.Length; mi++) modNames[mi] = DungeonModifierRules.Name(OutingPlan.Modifiers[mi], Loc.IsEnglish);
+                    bannerText += $"\n[{string.Join(" · ", modNames)}]";
+                }
+                Banner(bannerText, 3.8f);
+                Note(bannerText.Replace("\n", " "));
                 break;
             case DungeonRoomKind.Combat:
             case DungeonRoomKind.Boss:
@@ -819,7 +826,37 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         var loot = room?.Loot;
         if (loot != null)
         {
-            OutingHaul.Copper += Math.Max(0, loot.Copper); // shared with the party on the way back
+            if (IsGuildOuting && !InForestOuting && !InCrypt && OutingPlan != null
+                && (loot.IsMimic || DungeonModifierRules.RollMimic(unchecked(ActiveOuting.Seed * 31 + room.Index * 997), loot.Rarity)))
+            {
+                loot.IsMimic = false;
+                int upgraded = Math.Min((int)Rarity.Mythic, (int)loot.Rarity + 1);
+                loot.Rarity = (Rarity)upgraded;
+                loot.Copper = (int)Math.Round(loot.Copper * DungeonModifierTuning.MimicCopperFactor, MidpointRounding.AwayFromZero);
+                var mimicSpec = new EnemySpec
+                {
+                    Species = Species.Goblin,
+                    Elite = EliteKind.Swift,
+                    Weapon = GoblinWeapon.Daggers,
+                    Element = Element.Dark,
+                    Seed = unchecked(ActiveOuting.Seed + room.Index * 409),
+                };
+                var mimicSpawn = Player ? Player.transform.position + Player.Forward * 2.2f : Vector3.zero;
+                var mimic = Spawn(mimicSpec, mimicSpawn);
+                if (mimic)
+                {
+                    mimic.Name = Loc.T("Mímico del Cofre", "Chest Mimic");
+                    mimic.ChamberId = CurrentCaveChamber()?.Id ?? -1;
+                }
+                Fx.ElementalReactionBurst(mimicSpawn + Vector3.up, ElementalReactionKind.CursedHemorrhage, 2.8f);
+                Fx.Horn();
+                Fx.HitStop(0.1f);
+                Player?.AddShake(0.32f);
+                Banner(Loc.T("¡ES UN MÍMICO! (Botín mejorado)", "IT'S A MIMIC! (Upgraded loot)"), 3.5f);
+                Note(Loc.T("¡Emboscada de Mímico! El botín del cofre sube una rareza.", "Mimic ambush! Chest loot upgraded by one rarity."));
+            }
+            float copperMult = OutingPlan != null ? DungeonModifierRules.CopperMultiplier(OutingPlan.Modifiers) : 1f;
+            OutingHaul.Copper += Math.Max(0, (int)Math.Round(loot.Copper * copperMult, MidpointRounding.AwayFromZero)); // shared with the party on the way back
             foreach (var (id, units) in loot.Resources) OutingHaul.AddResource(id, units - CarryResource(id, units));
             if (loot.Weapon != null && !CarryWeapon(loot.Weapon)) OutingHaul.Weapons.Add(loot.Weapon);
             CarryArmour(loot.Armour);
@@ -1075,6 +1112,8 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
             BossGuild.Bestiary.RecordKill(e.Spec.Species, e.Spec.Elite != EliteKind.None, e.Spec.IsBoss, BossGuild.Day);
         // Once the outing is decided (the Boss fell: defeat, DECISIONES 2026-11-26) the fight still on screen earns nobody experience.
         int xp = ActiveOuting != null && OutingEnded ? 0 : e.Spec.XpFor(ActiveKingdom);
+        if (xp > 0 && OutingPlan != null)
+            xp = (int)Math.Round(xp * DungeonModifierRules.XpMultiplier(OutingPlan.Modifiers), MidpointRounding.AwayFromZero);
         WaveXp += xp;
         TotalXp += xp;
         // Guild outings (dungeons and board errands) award kill XP; the practice arena, test crypts and test forest errands do not.
