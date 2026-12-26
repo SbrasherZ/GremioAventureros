@@ -138,6 +138,9 @@ namespace AdventurersGuild.Core
         public int? Pericia; // optional override (1..100, e.g. set by DungeonDirector on the boss); null keeps EnemyPericia.Roll's default roll
         public float Empower = 1; // combat multiplier (e.g. Blood Moon); ignored for a Duelist
         public float OpeningBarrier; // points of the barrier it starts the fight under (Core/Barrier), until broken; 0: none
+        public EliteAffix[] Affixes; // optional RPG affixes rolled for elites (EliteAffixRules.Roll)
+
+        public EliteAffix[] EffectiveAffixes => Affixes ?? (Elite != EliteKind.None ? (Affixes = EliteAffixRules.Roll(Seed, Rank.F, Elite)) : Array.Empty<EliteAffix>());
 
         public EnemySpec CopyWithSeed(int seed)
         {
@@ -150,6 +153,7 @@ namespace AdventurersGuild.Core
             copy.cachedDuelist = null;
             copy.cachedDuelistLevel = 0;
             copy.cachedCombos = null;
+            copy.Affixes = Affixes == null ? null : (EliteAffix[])Affixes.Clone();
             return copy;
         }
 
@@ -316,7 +320,8 @@ namespace AdventurersGuild.Core
                 double bonus = 0;
                 foreach (var f in Features()) bonus += EnemyCatalog.XpBonus(f);
                 int baseXp = (int)Math.Round(Data.Xp * (1 + bonus), MidpointRounding.AwayFromZero);
-                return Elite != EliteKind.None ? baseXp * EliteTuning.XpFactor : baseXp;
+                int eliteXp = Elite != EliteKind.None ? baseXp * EliteTuning.XpFactor : baseXp;
+                return (int)Math.Round(eliteXp * EliteAffixRules.XpMultiplier(Affixes), MidpointRounding.AwayFromZero);
             }
         }
 

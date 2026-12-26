@@ -101,6 +101,9 @@ public sealed class ArenaEnemy : MonoBehaviour
     float reactionReadyAt;
     float defenceShredUntil, defenceShredShare;
     float nextHeavyBonusUntil, nextHeavyBonusShare;
+    public readonly BossPhaseState BossPhase = new BossPhaseState();
+    public EliteAffix[] Affixes => Spec?.EffectiveAffixes ?? System.Array.Empty<EliteAffix>();
+    float regenTimer;
 
     ArenaBootstrap arena;
     EnemyBody body;
@@ -287,6 +290,15 @@ public sealed class ArenaEnemy : MonoBehaviour
         Ki.Tick(dt, now);
         Buffs.Tick(dt);
         Barrier.Tick(dt);
+        if (Alive && Health < MaxHealth && EliteAffixRules.Has(Affixes, EliteAffix.Regenerating))
+        {
+            regenTimer += dt;
+            if (regenTimer >= 1f)
+            {
+                regenTimer -= 1f;
+                Health = Mathf.Min(MaxHealth, Health + MaxHealth * EliteAffixTuning.RegenHealthSharePerSecond);
+            }
+        }
         // Bleed hurts while moving or attacking; Burn and Poison tick every frame.
         bleedOwed += Statuses.Tick(dt, engaged);
         if (bleedOwed >= 1 || (bleedOwed > 0 && !Statuses.Any))
@@ -1797,7 +1809,9 @@ public sealed class ArenaEnemy : MonoBehaviour
 
     // ---------- Moving and choosing ----------
 
-    float MoveSpeed => Spec.MoveSpeed * Buffs.SpeedFactor * Statuses.SpeedFactor * Mathf.Lerp(1, TiredMoveFactor, Tiredness) * arena.WaterFactorAt(transform.position);
+    float MoveSpeed => Spec.MoveSpeed * Buffs.SpeedFactor * Statuses.SpeedFactor * Mathf.Lerp(1, TiredMoveFactor, Tiredness) * arena.WaterFactorAt(transform.position)
+        * (Spec.IsBoss ? BossPhase.SpeedFactor : 1f)
+        * (EliteAffixRules.Has(Affixes, EliteAffix.Frenzied) ? EliteAffixTuning.FrenziedSpeedFactor : 1f);
 
     bool HasClearLineToFoe() => arena.HasClearLine(transform.position, FoePosition);
     bool HasClearSightToFoe() => arena.HasClearSight(transform.position, FoePosition);
@@ -3012,6 +3026,8 @@ public sealed class ArenaEnemy : MonoBehaviour
     float BlowDamage()
     {
         float d = Attack.Damage * Spec.DamageFactor * Buffs.DamageFactor * Statuses.DamageFactor;
+        if (Spec.IsBoss) d *= BossPhase.DamageFactor;
+        if (EliteAffixRules.Has(Affixes, EliteAffix.Frenzied)) d *= EliteAffixTuning.FrenziedDamageFactor;
         if (passives != null && Attack.Cast) d *= passives.ConcentrationFactor(Time.timeAsDouble);
         if (skillUse != null && Attack.Recipe != null) d *= skillUse.OverchargeFactor;
         return d;
@@ -3401,6 +3417,8 @@ public sealed class ArenaEnemy : MonoBehaviour
             }
             float dmgMult = wp.DamageFactor;
             if (Spec.IsBoss || Spec.Elite != EliteKind.None) dmgMult *= wp.VsEliteBossFactor;
+            if (EliteAffixRules.Has(Affixes, EliteAffix.Ironhide)) dmgMult *= EliteAffixTuning.IronhideDamageTakenFactor;
+            if (ArenaBootstrap.BossGuild != null) dmgMult *= 1f + ArenaBootstrap.BossGuild.Bestiary.DamageBonusFor(Spec.Species);
             if (nextHeavyBonusUntil > Time.time && b.Heavy)
             {
                 dmgMult *= 1f + nextHeavyBonusShare;
@@ -3581,6 +3599,16 @@ public sealed class ArenaEnemy : MonoBehaviour
             arena.Fx.Horn();
             arena.Note($"{Name} huye y pide ayuda");
             arena.Reinforce(this, 1);
+        }
+        if (Spec.IsBoss && Alive && MaxHealth > 0f && BossPhase.Update(Health / MaxHealth, Spec.Element) is BossPhase enteredPhase)
+        {
+            arena.Fx.ElementalReactionBurst(Center, ElementalReactionKind.Overload, BossPhaseTuning.TransitionRoarRadius);
+            arena.Fx.Horn();
+            arena.Fx.HitStop(0.1f);
+            arena.Player.AddShake(0.35f);
+            string phaseSub = BossPhaseState.Subtitle(enteredPhase, Loc.IsEnglish);
+            arena.Floating(this, phaseSub, new Color(1f, 0.35f, 0.25f));
+            arena.Note($"{Name}: {phaseSub}");
         }
         if (Spec.IsBoss && !called && Health < MaxHealth * 0.5f)
         {
@@ -3833,6 +3861,14 @@ public sealed class ArenaEnemy : MonoBehaviour
     {
         Health = 0;
         Dormant = false;
+        if (!Ally && predator == null && EliteAffixRules.Has(Affixes, EliteAffix.Vengeful) && arena && arena.Player && arena.Player.Alive)
+        {
+            float r = EliteAffixTuning.VengefulBlastRadius;
+            arena.Fx.ElementalReactionBurst(Center, ElementalReactionKind.ToxicIgnition, r);
+            if ((arena.Player.transform.position - transform.position).sqrMagnitude <= r * r)
+                arena.Player.StruckForTest(this, EliteAffixTuning.VengefulBlastDamage);
+            arena.Note($"{Name}: ¡estallido vengativo!");
+        }
         Interrupt();
         ReleaseToken();
         if (allyRing) allyRing.gameObject.SetActive(false);

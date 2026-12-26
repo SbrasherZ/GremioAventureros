@@ -1071,6 +1071,8 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
             return;
         }
         Kills++;
+        if (BossGuild != null)
+            BossGuild.Bestiary.RecordKill(e.Spec.Species, e.Spec.Elite != EliteKind.None, e.Spec.IsBoss, BossGuild.Day);
         // Once the outing is decided (the Boss fell: defeat, DECISIONES 2026-11-26) the fight still on screen earns nobody experience.
         int xp = ActiveOuting != null && OutingEnded ? 0 : e.Spec.XpFor(ActiveKingdom);
         WaveXp += xp;

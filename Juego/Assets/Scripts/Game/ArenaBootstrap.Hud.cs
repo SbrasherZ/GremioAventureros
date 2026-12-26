@@ -1003,8 +1003,15 @@ public sealed partial class ArenaBootstrap
             string extra = string.IsNullOrEmpty(carried) ? "" : " " + carried;
             string shown = outingCompanions.TryGetValue(e, out var who) ? who.WorldName : e.Name; // a companion: nothing before shaking hands
             string prefix = isElite ? "★ " : hasTrait ? "◆ " : "";
-            string nameTag = prefix + shown + extra + (state != null ? $"\n{state}" : "");
-            float tw = Mathf.Round(240f * s), th = Mathf.Round(30f * s);
+            string affixLine = "";
+            if (isElite && e.Affixes.Length > 0)
+            {
+                var names = new string[e.Affixes.Length];
+                for (int ai = 0; ai < e.Affixes.Length; ai++) names[ai] = EliteAffixRules.Label(e.Affixes[ai], Loc.IsEnglish);
+                affixLine = $"\n[{string.Join(" · ", names)}]";
+            }
+            string nameTag = prefix + shown + extra + affixLine + (state != null ? $"\n{state}" : "");
+            float tw = Mathf.Round(240f * s), th = Mathf.Round((affixLine.Length > 0 ? 44f : 30f) * s);
             GUI.color = new Color(0f, 0f, 0f, 0.8f);
             GUI.Label(new Rect(sx - tw * 0.5f + 1f, sy - bh * 0.5f - th - 1f, tw, th), nameTag, tagStyle);
             GUI.color = isElite ? new Color(1f, 0.85f, 0.28f) : hasTrait ? new Color(0.95f, 0.90f, 0.72f) : UiTheme.TextColor;
@@ -1058,6 +1065,23 @@ public sealed partial class ArenaBootstrap
             var barRect = new Rect(w * 0.5f - barW * 0.5f, topY + titleH + Mathf.Round(3f * s), barW, barH);
             DrawFancyBar(barRect, $"boss.{boss.GetHashCode()}", boss.Health / boss.MaxHealth, HealthRed, bossLabel, ticks: true);
             DrawBarrierStrip(barRect, boss.Barrier, s);
+
+            // Phase threshold ticks at 65% and 30%.
+            GUI.color = new Color(1f, 0.92f, 0.45f, 0.9f);
+            float t2 = barRect.x + barRect.width * BossPhaseTuning.Phase2HealthShare;
+            float t3 = barRect.x + barRect.width * BossPhaseTuning.Phase3HealthShare;
+            GUI.DrawTexture(new Rect(t2 - 1f, barRect.y - 1f, 2f, barRect.height + 2f), Texture2D.whiteTexture);
+            GUI.DrawTexture(new Rect(t3 - 1f, barRect.y - 1f, 2f, barRect.height + 2f), Texture2D.whiteTexture);
+            GUI.color = Color.white;
+
+            string phaseText = BossPhaseState.Subtitle(boss.BossPhase.Current, Loc.IsEnglish);
+            if (!string.IsNullOrEmpty(phaseText))
+            {
+                var pStyle = new GUIStyle(UiTheme.WindowSmall) { fontSize = Mathf.RoundToInt(10f * s), fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
+                GUI.color = boss.BossPhase.Current == BossPhase.Phase3Desperation ? new Color(1f, 0.35f, 0.25f) : new Color(1f, 0.82f, 0.25f);
+                GUI.Label(new Rect(barRect.x, barRect.yMax + Mathf.Round(2f * s), barRect.width, Mathf.Round(15f * s)), phaseText, pStyle);
+                GUI.color = Color.white;
+            }
 
             // Boss statuses, buffs, and StateTag under the boss bar.
             float bTagX = barRect.x;

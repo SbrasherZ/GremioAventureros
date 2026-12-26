@@ -106,10 +106,10 @@ public partial class GuildBootstrap
     static readonly InventoryPage[] InventoryTabOrder =
     {
         InventoryPage.State, InventoryPage.Character, InventoryPage.Stats, InventoryPage.Jobs, InventoryPage.Skills,
-        InventoryPage.Expression, InventoryPage.Clan, InventoryPage.House, InventoryPage.Mount, InventoryPage.Pet,
+        InventoryPage.Bestiary, InventoryPage.Expression, InventoryPage.Clan, InventoryPage.House, InventoryPage.Mount, InventoryPage.Pet,
     };
-    static readonly string[] InventoryPageLabels = { "Estado", "Inventario", "Atributos", "Oficios", "Habilidades", "Expresividad", "Clan", "Casa", "Montura", "Mascota" };
-    static readonly string[] InventoryPageLabelsEn = { "Status", "Inventory", "Attributes", "Trades", "Skills", "Expression", "Clan", "Home", "Mount", "Pet" };
+    static readonly string[] InventoryPageLabels = { "Estado", "Inventario", "Atributos", "Oficios", "Habilidades", "Bestiario", "Expresividad", "Clan", "Casa", "Montura", "Mascota" };
+    static readonly string[] InventoryPageLabelsEn = { "Status", "Inventory", "Attributes", "Trades", "Skills", "Bestiary", "Expression", "Clan", "Home", "Mount", "Pet" };
     static readonly GearSlot[] InventoryGearSlots = { GearSlot.Head, GearSlot.Chest, GearSlot.Hands, GearSlot.Legs, GearSlot.Feet };
     // Accessory slots have no item kinds yet; shown disabled as placeholders with their note in the hover tooltip.
     static readonly string[] InventoryAccessorySlotNames = { "Anillo", "Anillo", "Amuleto", "Capa", "Accesorio" };
@@ -131,7 +131,7 @@ public partial class GuildBootstrap
         ("piel_lobo", 3),
     };
 
-    enum InventoryPage { Character, Stats, Skills, Expression, Clan, House, Mount, Pet, State, Jobs }
+    enum InventoryPage { Character, Stats, Skills, Expression, Clan, House, Mount, Pet, State, Jobs, Bestiary }
     enum InventoryInfoField { Name, Nickname, Rank, City, LevelAndClass }
     enum InventoryClickKind { None, Backpack, ArmourSlot, CivilSlot, MainHand, OffHand }
 
@@ -709,6 +709,9 @@ public partial class GuildBootstrap
                         case InventoryPage.Skills:
                             DrawInventorySkillsPage(new Rect(leftX, bodyY, innerW, bodyH), mousePos, ref hoveredTextTip);
                             break;
+                        case InventoryPage.Bestiary:
+                            DrawInventoryBestiaryPage(new Rect(leftX, bodyY, innerW, bodyH));
+                            break;
                         case InventoryPage.Expression:
                             DrawInventoryExpressionPage(leftRect);
                             break;
@@ -730,7 +733,7 @@ public partial class GuildBootstrap
                             break;
                     }
 
-                    if (inventoryPage != InventoryPage.Skills && inventoryPage != InventoryPage.State && inventoryPage != InventoryPage.Jobs)
+                    if (inventoryPage != InventoryPage.Skills && inventoryPage != InventoryPage.State && inventoryPage != InventoryPage.Jobs && inventoryPage != InventoryPage.Bestiary)
                         DrawInventoryBackpackColumn(rightRect, gear, mousePos, ref hoveredItem, ref hoveredFromBackpack, ref hoveredTipPos);
 
                     UiTheme.Corners(area);

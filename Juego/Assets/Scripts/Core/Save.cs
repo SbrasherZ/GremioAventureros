@@ -114,8 +114,18 @@ namespace AdventurersGuild.Core
         public int NextLetterId;         // version 76: next assigned letter id; missing before version 76: 1
         public int CustomErrandCounter;  // version 76: deterministic seed counter for custom errands; missing before version 76: 0
         public int NextMissionId;        // version 76: next assigned custom mission id; missing before version 76: 1
+        public List<BestiaryEntryData> Bestiary; // version 82: guild monster bestiary; empty when missing
         [IgnoreDataMember]
         public bool NeedsSaleListMigration;
+    }
+
+    public class BestiaryEntryData
+    {
+        public Species Species;
+        public int Kills;
+        public int EliteKills;
+        public int BossKills;
+        public int LastDefeatedDay;
     }
 
     public class ReceptionistData
@@ -592,7 +602,8 @@ namespace AdventurersGuild.Core
         // 80: a decorative piece taken down is kept (SaveData.StoredPieces) to be placed again for free, instead of refunding
         //     copper (decision 2026-12-08); older saves: nothing kept.
         // 81: torches carry remaining burn seconds (GearItemData.Fuel); older saves load torches with full TorchBurnSeconds.
-        public const int Version = 81;
+        // 82: guild Bestiary tracking (SaveData.Bestiary); older saves load empty.
+        public const int Version = 82;
         const int OldDisplayCaseMaxLevel = 3;
         // A save from before happiness: each grudge already cost what a snub costs now. Never below 1, so nobody leaves on load.
         public static int OldSaveHappiness(int grudges) => Math.Max(1, Guild.StartHappiness + Guild.SnubHappiness * Math.Max(0, grudges));
@@ -1125,6 +1136,10 @@ namespace AdventurersGuild.Core
                 TutorialGoldGranted = g.Tutorial.GoldGranted,
                 TutorialBuildOpened = g.Tutorial.BuildModeOpened,
                 DungeonsCompleted = g.DungeonsCompleted,
+                Bestiary = g.Bestiary.Entries.Count == 0 ? null : g.Bestiary.Entries.Values.OrderBy(e => (int)e.Species).Select(e => new BestiaryEntryData
+                {
+                    Species = e.Species, Kills = e.Kills, EliteKills = e.EliteKills, BossKills = e.BossKills, LastDefeatedDay = e.LastDefeatedDay,
+                }).ToList(),
                 Rival = g.Rival,
                 Letters = g.Letters.ConvertAll(Of),
                 PendingReplies = g.PendingReplies.ConvertAll(Of),
@@ -1525,6 +1540,10 @@ namespace AdventurersGuild.Core
             g.HallDoorClosed = d.HallDoorClosed;
             g.DungeonsCompleted = Math.Max(0, d.DungeonsCompleted);
             g.Rival = d.Rival?.Normalize();
+            g.Bestiary.Load((d.Bestiary ?? new List<BestiaryEntryData>()).Select(b => b == null ? null : new BestiaryEntry
+            {
+                Species = b.Species, Kills = Math.Max(0, b.Kills), EliteKills = Math.Max(0, b.EliteKills), BossKills = Math.Max(0, b.BossKills), LastDefeatedDay = Math.Max(0, b.LastDefeatedDay),
+            }));
             if (d.Version >= 76)
             {
                 g.CustomErrandCounter = Math.Max(0, d.CustomErrandCounter);
