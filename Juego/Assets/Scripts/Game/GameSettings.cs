@@ -978,7 +978,7 @@ public static class GameSettings
             EnsureDetailKeysSeeded();
             PlayerPrefs.SetInt(PlanarReflectionsKey, value ? 1 : 0);
             PlanarWaterReflection.SyncGlobalState(value);
-            CommitIndividualChange();
+            CommitExtraGraphicsChange();
         }
     }
 
@@ -990,8 +990,19 @@ public static class GameSettings
             if (PlayerPrefs.HasKey(VolumetricLightShaftsKey) && VolumetricLightShafts == value) return;
             EnsureDetailKeysSeeded();
             PlayerPrefs.SetInt(VolumetricLightShaftsKey, value ? 1 : 0);
-            CommitIndividualChange();
+            CommitExtraGraphicsChange();
         }
+    }
+
+    static void CommitExtraGraphicsChange()
+    {
+        GraphicsLevel matched = MatchPreset(CurrentGraphicsSnapshot());
+        bool matchesExtras = matched != GraphicsLevel.Custom
+            && PlanarReflections == (matched == GraphicsLevel.High)
+            && VolumetricLightShafts == (matched != GraphicsLevel.Low);
+        PlayerPrefs.SetInt(GraphicsLevelKey, (int)(matchesExtras ? matched : GraphicsLevel.Custom));
+        PlayerPrefs.Save();
+        ApplyGraphics();
     }
 
     public static bool DepthOfField

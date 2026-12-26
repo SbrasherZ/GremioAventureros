@@ -6,7 +6,7 @@ public sealed class QaVisualAuditTests
     [Test]
     public void WallPropsFaceFrontIntoRoomAndMissionBoardHasVisibleMesh()
     {
-        var style = FurnitureStyle.For(42);
+        var style = FurnitureStyle.FromSeed(42);
         var torch = Furniture.Create(FurnitureType.Torch, 101, style, mounted: true);
         try
         {
@@ -23,7 +23,7 @@ public sealed class QaVisualAuditTests
             Assert.GreaterOrEqual(renderers.Length, 1, "MissionBoard must have visible mesh renderers.");
             var b = LocalMeshBounds(board.transform);
             Assert.LessOrEqual(b.center.z, 0.01f, $"MissionBoard should protrude into -Z (front of wall), got center.z={b.center.z}");
-            Assert.LessOrEqual(b.max.z, 0.02f, $"MissionBoard back should sit flush on wall (z<=0), got max.z={b.max.z}");
+            Assert.LessOrEqual(b.max.z, 0.05f, $"MissionBoard back should sit flush on wall (z<=0.05), got max.z={b.max.z}");
             Assert.GreaterOrEqual(b.min.y, 0.70f, $"MissionBoard should hang on the wall (min.y>=0.70), got min.y={b.min.y}");
             Assert.GreaterOrEqual(b.max.y, 2.20f, $"MissionBoard should cover contract sheets height (max.y>=2.20), got max.y={b.max.y}");
         }

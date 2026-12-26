@@ -244,14 +244,16 @@ public static partial class Furniture
                 {
                     fbx.transform.localScale = new Vector3(width / 3.00f, 1f, 1f);
                 }
-                else if (type == FurnitureType.MissionBoard && width > 0.2f && Mathf.Abs(width - 2.15f) > 0.05f)
+                else if (type == FurnitureType.MissionBoard || (type == FurnitureType.Torch && mounted))
                 {
-                    // Wrap the FBX children so only the wooden frame stretches horizontally, never the pinned NoticeSlot sheets.
-                    var boardRoot = new GameObject(Names[(int)type]);
-                    fbx.name = "Marco";
-                    fbx.transform.SetParent(boardRoot.transform, false);
-                    fbx.transform.localScale = new Vector3(width / 2.15f, 1f, 1f);
-                    fbx = boardRoot;
+                    // Always wrap so EnsureWallPropFacesFront / AlignBottomY / OffsetChildrenY transform the FBX mesh
+                    // even when the imported FBX has its MeshFilter directly on the root object.
+                    var propRoot = new GameObject(Names[(int)type]);
+                    fbx.name = type == FurnitureType.MissionBoard ? "Marco" : "AntorchaMalla";
+                    fbx.transform.SetParent(propRoot.transform, false);
+                    if (type == FurnitureType.MissionBoard && width > 0.2f && Mathf.Abs(width - 2.15f) > 0.05f)
+                        fbx.transform.localScale = new Vector3(width / 2.15f, 1f, 1f);
+                    fbx = propRoot;
                 }
                 ConfigureBlenderProp(fbx, type, notices, mounted, seed, width);
                 return fbx;

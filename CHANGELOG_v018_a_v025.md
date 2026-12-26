@@ -325,3 +325,20 @@ O abrir directamente `E:\GremioAventureros_v025\Juego` en Unity para probar `0.2
 ### 7. Rebalanceo Económico Incremental y Escalado Secreto de Invasiones (`v0.3.0`)
 - **Precios rebalanceados** (formateados con `Currency.Format`): Mascotas (`1.500c` → `400.000c`), Murallas (`1.000c` → `50.000c`), Licencias (`1.500c` → `60.000c`), Ayudante (`1.500c`), Estaciones (`800c` → `3.000c`).
 - **`SiegeEscalationRules` (`Core/SiegeRules.cs`, `Core/Guild.Day.cs`, `Core/Save.cs`, `Game/ArenaBootstrap.Siege.cs`)**: medidor secreto `SecretInvasionPool` (`0..24`); cada mazmorra sin completar en el tablón tiene `1% × días_abierta` (tope `75%`, **10 días = 10%**) de sumar enemigos y élites a la próxima invasión.
+
+
+---
+
+## v0.3.1 — Hotfix Visual/IA de Partida Nueva + Mejoras Gráficas URP (Reflejo Planar)
+
+### 1. Bugs Corregidos (`af489423`)
+- **`EnsureWallPropFacesFront` + `AlignBottomY(0.78f)`** (`Furniture.cs`): `Tablon_v0/1` montado en la pared justo detrás de los contratos y todas las `Torch` de pared mirando hacia el salón.
+- **Antorchas laterales de recepción** (`GuildHall.cs`): movidas a `receptionInner.center.y` fuera de la ventana.
+- **Guardas de IA sin tablón/mostrador** (`AdventurerNpc.cs`, `GuildBootstrap.cs`, `GuildBootstrap.Build.cs`): sin ambos muebles colocados, los NPCs no toman misiones ni crean colas fantasma; `Rebuild`, `RerollPlacedPiece` y `RemovePlacedPiece` mantienen sincronizado `GuildHall.HallBoard`.
+- **Sillón del Jefe** (`GuildBootstrap.Build.cs`, `GuildHall.cs`): rotado `180°` mirando al escritorio.
+- **Antorcha de mano en cueva y fuego en movimiento** (`CaveTuningGame.cs`, `CombatFx.cs`): luz `16 m / 7.5` (compañeros `11 m / 2.4`), `"Llamas"` y `"Nucleo"` en `ParticleSystemSimulationSpace.Local`.
+- **Barras de Hambre y Sed en arena** (`ArenaBootstrap.Hud.cs`): subidas a `h - 148f * s`.
+- **Tutorial inicial** (`GuildBootstrap.Tutorial.cs`): guía explícita para colgar el `Tablón de Contratos` en pared y colocar `Mostrador de Misiones` y `Mostrador de Tienda`.
+
+### 2. Mejoras Gráficas URP (`0575cbd4`)
+- **Ruido procedural anti-tiling** (`Suelo.shader`), **Cáusticas animadas + Fresnel + Reflejo Planar** (`Agua.shader`, `PlanarWaterReflection.cs`), **SSS estilizado a contraluz** (`Follaje.shader`), **Haces volumétricos** (`HallAtmosphereFx.cs`), **Mapas de normales/rugosidad 2K PBR** para props `v0.3.0` (`BlenderPropLoader.cs`), y toggles en `Opciones → Gráficos` (`GameSettings.cs`, `GraphicsApplier.cs`, `GuildBootstrap.Pause.cs`).
