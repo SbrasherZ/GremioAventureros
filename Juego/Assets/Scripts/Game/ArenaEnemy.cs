@@ -3416,6 +3416,14 @@ public sealed class ArenaEnemy : MonoBehaviour
                 b = b.ForceCrit();
             }
             float dmgMult = wp.DamageFactor;
+            Element effectiveElement = b.Element;
+            if (player.Loadout?.Main != null)
+            {
+                dmgMult *= WeaponHistoryRules.TemperDamageFactor(player.Loadout.Main)
+                    * WeaponHistoryRules.SoulboundDamageFactor(player.Loadout.Main);
+                if (effectiveElement == Element.None && player.Loadout.Main.History?.EnchantmentElement is Element ench && ench != Element.None)
+                    effectiveElement = ench;
+            }
             if (Spec.IsBoss || Spec.Elite != EliteKind.None) dmgMult *= wp.VsEliteBossFactor;
             if (EliteAffixRules.Has(Affixes, EliteAffix.Ironhide)) dmgMult *= EliteAffixTuning.IronhideDamageTakenFactor;
             if (ArenaBootstrap.BossGuild != null) dmgMult *= 1f + ArenaBootstrap.BossGuild.Bestiary.DamageBonusFor(Spec.Species);
@@ -3458,7 +3466,9 @@ public sealed class ArenaEnemy : MonoBehaviour
             if (wp.VigorOnHit > 0f) arena.Player.Vigor.Gain(wp.VigorOnHit);
             if (Time.time >= reactionReadyAt)
             {
-                var rx = ElementalReactionRules.Resolve(b.Element, pierce ? Status.Bleed : null, Statuses, wound.Damage);
+                var rx = ElementalReactionRules.Resolve(
+                    b.Element != Element.None ? b.Element : (arena.Player?.Loadout?.Main?.History?.EnchantmentElement ?? Element.None),
+                    pierce ? Status.Bleed : null, Statuses, wound.Damage);
                 if (rx.IsReaction)
                 {
                     reactionReadyAt = Time.time + ElementalReactionTuning.TargetCooldownSeconds;
@@ -3511,6 +3521,8 @@ public sealed class ArenaEnemy : MonoBehaviour
 
         if (Health <= 0)
         {
+            if (by == null && arena.Player?.Loadout?.Main != null)
+                WeaponHistoryRules.RecordKill(arena.Player.Loadout.Main, Spec.IsBoss, ArenaBootstrap.BossGuild?.PlayerLook?.Name, arena.ActiveOuting?.Mission?.Name);
             if (by == null && (Spec.IsBoss || Spec.Elite != EliteKind.None))
             {
                 arena.Fx.HitStop(0.14f);
@@ -3719,7 +3731,7 @@ public sealed class ArenaEnemy : MonoBehaviour
     }
 
     // Damage that is no blow of the player's (a wall, the floor).
-    void Hurt(float damage, string what)
+    public void Hurt(float damage, string what)
     {
         damage = ThroughBarrier(damage * Buffs.DamageTakenFactor);
         if (damage <= 0) return;

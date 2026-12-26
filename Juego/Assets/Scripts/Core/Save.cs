@@ -345,12 +345,24 @@ namespace AdventurersGuild.Core
 
     // A weapon is rebuilt from its family and seeds. Rarity is passed back as the forced rarity: when it was not forced it equals
     // the rolled one, and the roll is consumed either way, so the result is identical.
+    public class WeaponHistoryData
+    {
+        public string FinderName;
+        public string OriginDungeon;
+        public int Kills;
+        public int BossKills;
+        public int ForgedDay;
+        public int TemperLevel;
+        public Element EnchantmentElement;
+    }
+
     public class WeaponData
     {
         public WeaponFamily Family; // missing before version 4: 0, a sword
         public int BlueprintSeed, ValueSeed;
         public Rarity Rarity;
         public int? AppraisedValue;
+        public WeaponHistoryData History; // version 83: kills, temper, enchantment, origin
     }
 
     public class ErrandZoneData
@@ -603,7 +615,8 @@ namespace AdventurersGuild.Core
         //     copper (decision 2026-12-08); older saves: nothing kept.
         // 81: torches carry remaining burn seconds (GearItemData.Fuel); older saves load torches with full TorchBurnSeconds.
         // 82: guild Bestiary tracking (SaveData.Bestiary); older saves load empty.
-        public const int Version = 82;
+        // 83: weapon chronicle/temper/enchantment (WeaponData.History); older saves load null.
+        public const int Version = 83;
         const int OldDisplayCaseMaxLevel = 3;
         // A save from before happiness: each grudge already cost what a snub costs now. Never below 1, so nobody leaves on load.
         public static int OldSaveHappiness(int grudges) => Math.Max(1, Guild.StartHappiness + Guild.SnubHappiness * Math.Max(0, grudges));
@@ -1726,13 +1739,31 @@ namespace AdventurersGuild.Core
         }
 
         static WeaponData Of(Weapon s) => s == null ? null
-            : new WeaponData { Family = s.Family, BlueprintSeed = s.BlueprintSeed, ValueSeed = s.ValueSeed, Rarity = s.Rarity, AppraisedValue = s.AppraisedValue };
+            : new WeaponData
+            {
+                Family = s.Family, BlueprintSeed = s.BlueprintSeed, ValueSeed = s.ValueSeed, Rarity = s.Rarity, AppraisedValue = s.AppraisedValue,
+                History = s.History == null ? null : new WeaponHistoryData
+                {
+                    FinderName = s.History.FinderName, OriginDungeon = s.History.OriginDungeon, Kills = s.History.Kills,
+                    BossKills = s.History.BossKills, ForgedDay = s.History.ForgedDay, TemperLevel = s.History.TemperLevel,
+                    EnchantmentElement = s.History.EnchantmentElement,
+                },
+            };
 
         static Weapon Of(WeaponData d)
         {
             if (d == null) return null;
             var s = WeaponGenerator.Generate(d.Family, d.BlueprintSeed, d.ValueSeed, d.Rarity);
             s.AppraisedValue = d.AppraisedValue;
+            if (d.History != null)
+                s.History = new WeaponChronicle
+                {
+                    FinderName = d.History.FinderName, OriginDungeon = d.History.OriginDungeon,
+                    Kills = Math.Max(0, d.History.Kills), BossKills = Math.Max(0, d.History.BossKills),
+                    ForgedDay = Math.Max(0, d.History.ForgedDay),
+                    TemperLevel = Math.Clamp(d.History.TemperLevel, 0, WeaponHistoryRules.MaxTemperLevel),
+                    EnchantmentElement = d.History.EnchantmentElement,
+                };
             return s;
         }
 

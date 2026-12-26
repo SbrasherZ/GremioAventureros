@@ -197,6 +197,7 @@ namespace AdventurersGuild.Core
 
         public readonly List<(int type, int value)> Effects = new List<(int, int)>(); // type: index 0..EffectCount-1
         public int? Passive, Active;  // index 0..PassiveCount-1 / 0..ActiveCount-1; null if none
+        public WeaponChronicle History; // kills, temper level, enchantment element, origin (v0.2.1)
         public int EstimatedValue;    // raw power score; the player does not see it
         public int? AppraisedValue;   // what the appraiser said; null if nobody appraised it
         public int Value => WeaponValue.Base(this);
@@ -226,7 +227,8 @@ namespace AdventurersGuild.Core
             if (w == null) return 0;
             int r = Math.Clamp((int)w.Rarity, 0, Power.Length - 1);
             double quality = Math.Clamp(w.EstimatedValue / RawMedian[r], QualityMin, QualityMax);
-            return Math.Max(1, (int)Math.Round(RarityMedian(w.Rarity) * quality, MidpointRounding.AwayFromZero));
+            double historyMult = WeaponHistoryRules.AppraisalValueMultiplier(w);
+            return Math.Max(1, (int)Math.Round(RarityMedian(w.Rarity) * quality * historyMult, MidpointRounding.AwayFromZero));
         }
     }
 

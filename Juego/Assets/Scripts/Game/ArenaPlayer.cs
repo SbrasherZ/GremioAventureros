@@ -87,6 +87,7 @@ public sealed partial class ArenaPlayer : MonoBehaviour
     public readonly StatusSet Statuses = new StatusSet();
     public readonly CombatComboState Combo = new CombatComboState();
     public WeaponPassiveBonus WeaponPassives => WeaponPassiveRules.Evaluate(Loadout?.Main, Loadout?.Off);
+    public ArmourSetSummary ArmourSetBonus => ArmourSetRules.Evaluate(ArenaBootstrap.BossGear?.Armour);
     public void AddShake(float amount) => shake = Mathf.Max(shake, Mathf.Clamp01(amount));
     public readonly BuffSet Buffs = new BuffSet();
     public readonly StatSheet Sheet = new StatSheet();
@@ -2334,7 +2335,10 @@ public sealed partial class ArenaPlayer : MonoBehaviour
         }
         if (from && !overTime)
         {
-            amount *= WeaponPassives.DamageTakenFactor;
+            var setBonus = ArmourSetBonus;
+            amount *= WeaponPassives.DamageTakenFactor * setBonus.DamageTakenFactor;
+            if (setBonus.ThornsDamage > 0f && from.Alive)
+                from.Hurt(setBonus.ThornsDamage, Loc.T("espinas", "thorns"));
             if (amount >= 16f) Combo.ResetOnHeavyHit();
         }
         if (!GodMode) Health = Mathf.Max(0, Health - amount);

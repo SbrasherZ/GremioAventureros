@@ -274,6 +274,18 @@ public static class GearText
             lines.Add(($"{Loc.T("Pasiva", "Passive")}: {DisplayText.Passive(passive)}", PassiveTier.Great));
         if (w.Active is int active && active >= 0 && active < WeaponGenerator.ActiveCount)
             lines.Add(($"{Loc.T("Activa", "Active")}: {DisplayText.Active(active)}", PassiveTier.Great));
+        if (w.History != null)
+        {
+            if (w.History.TemperLevel > 0)
+                lines.Add((Loc.T($"Temple +{w.History.TemperLevel} (+{w.History.TemperLevel * 6}% daño)", $"Temper +{w.History.TemperLevel} (+{w.History.TemperLevel * 6}% dmg)"), PassiveTier.Good));
+            if (w.History.EnchantmentElement != Element.None)
+                lines.Add((Loc.T($"Encantamiento: {DisplayText.Of(w.History.EnchantmentElement)}", $"Enchant: {DisplayText.Of(w.History.EnchantmentElement)}"), PassiveTier.Great));
+            string ep = WeaponHistoryRules.Epithet(w, Loc.IsEnglish);
+            if (!string.IsNullOrEmpty(ep))
+                lines.Add((ep, PassiveTier.Great));
+            if (w.History.Kills > 0)
+                lines.Add((Loc.T($"Bajas registradas: {w.History.Kills} (Jefes: {w.History.BossKills})", $"Kills recorded: {w.History.Kills} (Bosses: {w.History.BossKills})"), PassiveTier.Low));
+        }
         return lines;
     }
 
