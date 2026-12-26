@@ -57,13 +57,14 @@ namespace AdventurersGuild.Core
         public float GoodBand { get; }
         public float ShrinkSpeed { get; }
 
-        public BlacksmithRingSession(Rarity rarity, int blacksmithLevel)
+        public BlacksmithRingSession(Rarity rarity, int blacksmithLevel, bool royalForge = false)
         {
             TotalStrikes = MinigameQualityRules.BlacksmithStrikesFor(rarity);
             float lvBonus = Math.Clamp(blacksmithLevel, 0, 10) * 0.004f;
-            PerfectBand = 0.045f + lvBonus;
-            GreatBand = 0.105f + lvBonus * 1.4f;
-            GoodBand = 0.185f + lvBonus * 1.8f;
+            float forgeMult = royalForge ? 1.15f : 1.0f;
+            PerfectBand = (0.045f + lvBonus) * forgeMult;
+            GreatBand = (0.105f + lvBonus * 1.4f) * forgeMult;
+            GoodBand = (0.185f + lvBonus * 1.8f) * forgeMult;
             ShrinkSpeed = 0.72f + (int)rarity * 0.08f;
         }
 

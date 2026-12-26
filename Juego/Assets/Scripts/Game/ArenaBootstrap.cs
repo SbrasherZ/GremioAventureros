@@ -103,6 +103,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
     public bool StayInArenaOnReturnForTest;
     public bool PlayerSneakingForTest;
     public bool ControlsHelpOpen { get; private set; } = false;
+    public readonly DungeonKeyState DungeonKeys = new DungeonKeyState();
     public bool OutingWon => outingState == OutingState.Won;
     public bool OutingLost => outingState == OutingState.Lost;
     public bool OutingEnded => outingState is OutingState.Won or OutingState.Lost or OutingState.Abandoned;
@@ -622,6 +623,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         OutingRoomIndex = 0;
         outingState = OutingState.RoomActive;
         CoreRecoveredReadyToExit = false;
+        DungeonKeys.Reset();
         outingFallen.Clear();
         outingCompanions.Clear();
         Dragged = null;
@@ -684,6 +686,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         OutingRoomIndex = index;
         outingState = OutingState.RoomActive;
         CoreRecoveredReadyToExit = false;
+        DungeonKeys.Reset();
         roomCleared = false;
         propUsed = false;
         coreHoldTime = 0f;

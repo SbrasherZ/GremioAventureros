@@ -19,7 +19,7 @@ namespace AdventurersGuild.Core
         float npcBidTimer = 2.6f;
         readonly int npcCap;
 
-        public GuildAuctionSession(Weapon item, int startingBid, float durationSeconds = 25f)
+        public GuildAuctionSession(Weapon item, int startingBid, float durationSeconds = 25f, bool nobleAuctions = false)
         {
             Item = item;
             StartingBid = Math.Max(20, startingBid);
@@ -27,7 +27,8 @@ namespace AdventurersGuild.Core
             MinStep = Math.Max(10, StartingBid / 10);
             TimeLeft = Math.Max(5f, durationSeconds);
             IsActive = item != null;
-            npcCap = (int)(StartingBid * (item != null && item.AppraisedValue != null ? 1.85 : 1.35));
+            double capMult = nobleAuctions ? 2.30 : (item != null && item.AppraisedValue != null ? 1.85 : 1.35);
+            npcCap = (int)(StartingBid * capMult);
             if (item != null)
                 BidLog.Add($"Inicio: {StartingBid}c por {item.Rarity} {item.Family}");
         }

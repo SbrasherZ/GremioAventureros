@@ -220,3 +220,32 @@ O abrir directamente `E:\GremioAventureros_v025\Juego` en Unity para probar `0.2
 - Los 6 tiers definitivos: `Común`, `Poco Común`, `Raro`, `Épico`, `Legendario`, `Mítico` (`CoreRules.RollTierForRank`).
 - Animación 3D de astillado (`CoreShatterRunner`) que reparte 1 fragmento a cada miembro de la party (`3 → 1` en el Altar).
 - Aviso de mazmorra completada con tecla **`[L]`** para salir cuando quieras sin expulsarte a la fuerza.
+
+
+---
+
+## v0.2.8 — Licencias del Gremio, Maniquí 3D Interactivo, Invasiones, Llaves y Cofres de Jefe, +Iconos 3D
+
+### 1. Licencias Permanentes del Gremio (`F3`) — `Core/GuildLicenses.cs`
+- 6 licencias desbloqueables con cobre y reputación (persistidas en `Core/Save.cs`):
+  - **Taberna Gourmet** (`+25%` duración de buffs de comida).
+  - **Altar Maestro** (`+25%` ingresos por purificación de Núcleos).
+  - **Forja Real** (`+15%` ancho de bandas Dorada y Azul en Herrería).
+  - **Subastas Nobles** (los NPCs pujan hasta `2.3x` en subastas en vivo).
+  - **Bóveda Blindada** (`+25%` poder de defensa en invasiones).
+  - **Gremio Imperial** (`+20%` cobre y reputación en eventos).
+
+### 2. Defensa contra Invasiones al Gremio (`F3`) — `Core/GuildInvasion.cs`
+- Calcula poder de defensa usando todo el plantel + **Trofeos de Jefe** + **Muñecos de Entrenamiento** + licencia `Bóveda Blindada`.
+- Victoria otorga `+50` Reputación, cobre y **`+2` Fragmentos de Núcleo (Raro/Épico)**.
+
+### 3. Maniquí de Exhibición 3D Interactivo — `Game/GuildBootstrap.Mannequin.cs`
+- Pulsa **`E`** cerca de cualquier Maniquí colocado para **montar/desmontar cualquier arma del almacén en 3D** girando sobre el pedestal (`+15%` valor de exhibición).
+
+### 4. Llaves de Jefe y Cofre Sellado de Mazmorra — `Core/DungeonKeys.cs`
+- Modelo Blender **`CofreJefe_v0/1.fbx`** + icono/modelo **`llave_jefe`** y **`licencia_gremio`**.
+- `DungeonKeyState` garantiza arma `Rara+` **sin tasar** (potenciando el oficio `Tasador`) + cobre extra + `+1` Fragmento de Núcleo.
+
+### 5. Sello de Cera Visual (`¡APROBADO!`) y 43 Iconos 3D en Inventario
+- Destello animado del sello de cera al autorizar contratos en el mostrador (`DrawWaxStampFlash` + `GuildSfx.PlayWaxStamp()`).
+- **18 `.fbx` + 43 `.png` `256×256` RGBA** renderizados en Blender Cycles (`objetos_e_iconos_v027.py` + `props_v028.py`) conectados a `GearIcons.cs` con fondo teñido por rareza.

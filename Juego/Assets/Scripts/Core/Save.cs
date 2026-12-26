@@ -19,6 +19,7 @@ namespace AdventurersGuild.Core
         public bool BossNeedsSaved; // v0.2.6: Boss hunger/thirst saved
         public double BossHunger;
         public double BossThirst;
+        public List<int> UnlockedLicenses; // v0.2.8: GuildLicense enum indices
         public int[] Built; // per Building, by enum index
         public List<AdventurerData> Adventurers;
         public List<MissionData> Board;
@@ -1100,6 +1101,7 @@ namespace AdventurersGuild.Core
             {
                 Version = Version, Copper = g.Copper, BossCopper = g.BossCopper, Debt = g.Debt, ResourceValue = g.ResourceValue,
                 BossNeedsSaved = true, BossHunger = g.BossHunger, BossThirst = g.BossThirst,
+                UnlockedLicenses = g.UnlockedLicenses.Count > 0 ? new List<int>(System.Linq.Enumerable.Select(g.UnlockedLicenses, l => (int)l)) : null,
                 Built = (int[])g.built.Clone(),
                 Adventurers = g.Adventurers.ConvertAll(a => new AdventurerData
                 {
@@ -1318,6 +1320,15 @@ namespace AdventurersGuild.Core
             {
                 g.BossHunger = Math.Clamp(d.BossHunger, 0.0, NeedsTuning.Full);
                 g.BossThirst = Math.Clamp(d.BossThirst, 0.0, NeedsTuning.Full);
+            }
+            if (d.UnlockedLicenses != null)
+            {
+                for (int i = 0; i < d.UnlockedLicenses.Count; i++)
+                {
+                    int val = d.UnlockedLicenses[i];
+                    if (Enum.IsDefined(typeof(GuildLicense), val))
+                        g.UnlockedLicenses.Add((GuildLicense)val);
+                }
             }
             if (story != null) g.Story = story;
             if (d.Built != null) Array.Copy(d.Built, g.built, Math.Min(d.Built.Length, g.built.Length));

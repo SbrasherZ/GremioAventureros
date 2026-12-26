@@ -114,7 +114,7 @@ public partial class GuildBootstrap
                 var fam = forgeFamily;
                 var rar = forgeRarity;
                 int bsLv = guild.PlayerMainJobLevel(MainJob.Blacksmith);
-                CraftingMinigameHud.Open(new BlacksmithRingSession(rar, bsLv), Loc.T("Herrería · Anillos de Forja", "Blacksmith · Forge Rings"), done =>
+                CraftingMinigameHud.Open(new BlacksmithRingSession(rar, bsLv, guild.HasLicense(GuildLicense.RoyalForge)), Loc.T("Herrería · Anillos de Forja", "Blacksmith · Forge Rings"), done =>
                 {
                     var forged = WeaponCrafting.Forge(guild, fam, rar, rng, forceFromCopperOnly: true);
                     if (forged != null)

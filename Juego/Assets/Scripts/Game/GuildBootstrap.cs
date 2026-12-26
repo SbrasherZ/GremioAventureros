@@ -744,6 +744,26 @@ public partial class GuildBootstrap : MonoBehaviour
         Save();
     }
 
+    float stampFlashUntil;
+
+    void DrawWaxStampFlash()
+    {
+        if (Time.unscaledTime >= stampFlashUntil) return;
+        float s = UiTheme.Scale;
+        float left = stampFlashUntil - Time.unscaledTime;
+        float alpha = Mathf.Clamp01(left / 0.4f);
+        float pop = left > 1.1f ? Mathf.Lerp(1.35f, 1.0f, (1.35f - left) / 0.25f) : 1.0f;
+        float w = 260f * s * pop, h = 64f * s * pop;
+        var r = new Rect((Screen.width - w) * 0.5f, Screen.height * 0.26f - h * 0.5f, w, h);
+        var prev = GUI.color;
+        GUI.color = new Color(0.10f, 0.42f, 0.22f, 0.92f * alpha);
+        GUI.DrawTexture(r, Texture2D.whiteTexture);
+        GUI.color = new Color(0.95f, 0.80f, 0.28f, alpha);
+        var st = new GUIStyle(UiTheme.WindowTitle) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(24f * s * pop) };
+        GUI.Label(r, Loc.T("¡APROBADO!", "APPROVED!"), st);
+        GUI.color = prev;
+    }
+
     bool AtCounter => GuildHall.HasCounterPlaced && (counterMode || Vector3.Distance(player.transform.position, GuildHall.Counter) < CounterReach);
 
     // The placed Mostrador de Tienda; null if there is none.
@@ -836,6 +856,8 @@ public partial class GuildBootstrap : MonoBehaviour
         UpdateAltarMenu(Keyboard.current);
         UpdateTradesShortcut();
         UpdateAuctionShortcut();
+        UpdateMannequinMenu(Keyboard.current);
+        UpdateLicensesShortcut();
         TickRumours();
         TickHappiness();
         AdvanceViewerNotice();
@@ -1208,6 +1230,7 @@ public partial class GuildBootstrap : MonoBehaviour
         if (guild.IsBloodMoon) guild.EmpowerForBloodMoon(mission);
         guild.Authorize(departing[0].Data, mission); // all passed CanAccept when joining; this takes it off the board and out of Reserved
         GuildSfx.PlayWaxStamp();
+        stampFlashUntil = Time.unscaledTime + 1.35f;
         guild.ReleaseReserved(mission);
         RefreshBoards();
         foreach (var npc in departing)
@@ -3178,6 +3201,9 @@ public partial class GuildBootstrap : MonoBehaviour
         DrawAltarMenu();
         DrawTradesPanel();
         DrawAuctionPanel();
+        DrawMannequinMenu();
+        DrawLicensesPanel();
+        DrawWaxStampFlash();
         DrawClassTutorial();
         DrawClassMenu();
         DrawBossTutorial();

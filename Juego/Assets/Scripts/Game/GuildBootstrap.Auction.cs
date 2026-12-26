@@ -118,7 +118,7 @@ public partial class GuildBootstrap
             int baseBid = Mathf.Max(50, (int)(((int)wp.Rarity + 1) * 90 * AppraisalRules.CertifiedValueMultiplier(wp)));
             if (GUI.Button(new Rect(x, y, iw, 28f * s), $"{wp.Rarity} {wp.Family} · {Loc.T("Base", "Start")} {baseBid}c", UiTheme.Button))
             {
-                activeAuction = new GuildAuctionSession(wp, baseBid, 25f);
+                activeAuction = new GuildAuctionSession(wp, baseBid, 25f, guild.HasLicense(GuildLicense.NobleAuctions));
                 GuildSfx.PlayGavelBang();
                 auctionFeedback = Loc.T("¡Subasta iniciada! Los NPCs y el chat pueden pujar.", "Auction started! NPCs and chat can bid.");
             }
