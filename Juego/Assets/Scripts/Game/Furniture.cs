@@ -160,6 +160,16 @@ public static partial class Furniture
     public static GameObject Create(FurnitureType type, int seed, FurnitureStyle style, bool mounted = false, int notices = -1, float width = 0, IReadOnlyList<string> caseSigns = null)
     {
         int variant = (seed & 1);
+        if (type == FurnitureType.TableSet)
+        {
+            var set = BuildBlenderTableSet(variant, seed);
+            if (set) return set;
+        }
+        if (type == FurnitureType.FlowerPots)
+        {
+            var cluster = BuildBlenderFlowerPots(variant, seed);
+            if (cluster) return cluster;
+        }
         string fbxPath = type switch
         {
             FurnitureType.Table => $"Modelos/Gremio/Mesa_v{variant}",
@@ -214,7 +224,7 @@ public static partial class Furniture
                     float baseW = type == FurnitureType.Counter ? 3.00f : 2.15f;
                     fbx.transform.localScale = new Vector3(width / baseW, 1f, 1f);
                 }
-                ConfigureBlenderProp(fbx, type, notices, mounted);
+                ConfigureBlenderProp(fbx, type, notices, mounted, seed);
                 return fbx;
             }
         }
@@ -274,8 +284,8 @@ public static partial class Furniture
         return k.Build(Names[(int)type]);
     }
 
-    // Adds gameplay hooks (lights, fire FX, seats, ceiling/wall vertical offsets, and mailbox flag pivot) to Blender FBX props.
-    static void ConfigureBlenderProp(GameObject root, FurnitureType type, int notices, bool mounted)
+    // Adds gameplay hooks (lights, fire FX, seats, ceiling/wall vertical offsets, foliage, and mailbox flag pivot) to Blender FBX props.
+    static void ConfigureBlenderProp(GameObject root, FurnitureType type, int notices, bool mounted, int seed)
     {
         switch (type)
         {
@@ -303,6 +313,15 @@ public static partial class Furniture
 
             case FurnitureType.ManaLamp:
                 AddPointLight(root.transform, new Vector3(0f, 2.70f, 0f), new Color(0.32f, 0.84f, 1.0f), ManaLampLightRange, ManaLampLightIntensity, true);
+                break;
+
+            case FurnitureType.FlowerPot:
+                SpawnPotFoliage(root.transform, new Vector3(0f, 0.43f, 0f), 0.46f, 0.24f, new System.Random(seed));
+                break;
+
+            case FurnitureType.Planter:
+            case FurnitureType.StonePlanter:
+                SpawnPlanterFoliage(root.transform, 1.44f, 0.36f, 0.48f, new System.Random(seed));
                 break;
 
             case FurnitureType.Torch:
@@ -376,6 +395,100 @@ public static partial class Furniture
             if (hit) return hit;
         }
         return null;
+    }
+
+    static GameObject BuildBlenderTableSet(int variant, int seed)
+    {
+        var table = BlenderPropLoader.Instantiate($"Modelos/Gremio/Mesa_v{variant}", "Mesa");
+        if (!table) return null;
+        var root = new GameObject(Names[(int)FurnitureType.TableSet]);
+        table.transform.SetParent(root.transform, false);
+        var r = new System.Random(seed);
+        bool useBenches = r.NextDouble() < 0.4;
+        foreach (int side in new[] { -1, 1 })
+        {
+            float yaw = side < 0 ? 180f : 0f;
+            if (useBenches)
+            {
+                var bench = BlenderPropLoader.Instantiate($"Modelos/Gremio/BancoTaberna_v{variant}", Seat.BenchPiece);
+                if (!bench) continue;
+                bench.transform.SetParent(root.transform, false);
+                bench.transform.SetLocalPositionAndRotation(new Vector3(0f, 0f, side * 0.72f), Quaternion.Euler(0f, yaw, 0f));
+                foreach (float x in new[] { -0.45f, 0f, 0.45f })
+                {
+                    var s = new GameObject("Asiento").AddComponent<Seat>();
+                    s.transform.SetParent(bench.transform, false);
+                    s.transform.SetLocalPositionAndRotation(new Vector3(x, 0.47f, 0.12f), Quaternion.Euler(0f, 180f, 0f));
+                    s.Chair = bench.transform;
+                }
+            }
+            else
+            {
+                foreach (float x in new[] { -0.46f, 0.46f })
+                {
+                    var chair = BlenderPropLoader.Instantiate($"Modelos/Gremio/Silla_v{variant}", "Silla");
+                    if (!chair) continue;
+                    chair.transform.SetParent(root.transform, false);
+                    chair.transform.SetLocalPositionAndRotation(new Vector3(x, 0f, side * 0.70f), Quaternion.Euler(0f, yaw, 0f));
+                    var s = new GameObject("Asiento").AddComponent<Seat>();
+                    s.transform.SetParent(chair.transform, false);
+                    s.transform.SetLocalPositionAndRotation(new Vector3(0f, 0.48f, 0.14f), Quaternion.Euler(0f, 180f, 0f));
+                    s.Chair = chair.transform;
+                }
+            }
+        }
+        return root;
+    }
+
+    static GameObject BuildBlenderFlowerPots(int variant, int seed)
+    {
+        var first = BlenderPropLoader.Instantiate($"Modelos/Gremio/Maceta_v{variant}", "Maceta0");
+        if (!first) return null;
+        var root = new GameObject(Names[(int)FurnitureType.FlowerPots]);
+        var r = new System.Random(seed);
+        int count = r.Next(2, 4);
+        Vector3[] offsets = count == 2
+            ? new[] { new Vector3(-0.18f, 0f, -0.05f), new Vector3(0.22f, 0f, 0.08f) }
+            : new[] { new Vector3(-0.10f, 0f, 0.18f), new Vector3(0.22f, 0f, -0.04f), new Vector3(-0.20f, 0f, -0.18f) };
+        float[] scales = count == 2 ? new[] { 1.0f, 0.74f } : new[] { 1.0f, 0.80f, 0.64f };
+        for (int i = 0; i < count; i++)
+        {
+            var pot = i == 0 ? first : BlenderPropLoader.Instantiate($"Modelos/Gremio/Maceta_v{(variant + i) & 1}", $"Maceta{i}");
+            if (!pot) continue;
+            pot.transform.SetParent(root.transform, false);
+            pot.transform.localPosition = offsets[i];
+            pot.transform.localScale = Vector3.one * scales[i];
+            SpawnPotFoliage(pot.transform, new Vector3(0f, 0.43f, 0f), 0.46f * scales[i], 0.24f * scales[i], r);
+        }
+        return root;
+    }
+
+    static void SpawnPotFoliage(Transform parent, Vector3 soilLocal, float potH, float topR, System.Random r)
+    {
+        var flowers = Greenery.Of(GreeneryRole.Flower);
+        var grass = Greenery.Of(GreeneryRole.Grass);
+        if (flowers.Length == 0) return;
+        int flowerKind = flowers[r.Next(flowers.Length)];
+        float yaw = (float)(r.NextDouble() * 360.0);
+        SpawnNonCollidingPlant(parent, flowerKind, soilLocal, yaw, potH * 0.90f, topR * PotPlantSpread);
+        if (grass.Length > 0)
+            SpawnNonCollidingPlant(parent, grass[r.Next(grass.Length)], soilLocal + new Vector3(0.04f, -0.005f, 0.02f), yaw + 75f, potH * 0.55f, topR * PotGrassSpread);
+    }
+
+    static void SpawnPlanterFoliage(Transform parent, float length, float width, float soilY, System.Random r)
+    {
+        var flowers = Greenery.Of(GreeneryRole.Flower);
+        var grass = Greenery.Of(GreeneryRole.Grass);
+        if (flowers.Length == 0) return;
+        int clumps = 4;
+        for (int i = 0; i < clumps; i++)
+        {
+            float fx = Mathf.Lerp(-length * 0.38f, length * 0.38f, (i + 0.5f) / clumps);
+            float fz = ((float)r.NextDouble() - 0.5f) * width * 0.4f;
+            SpawnNonCollidingPlant(parent, flowers[r.Next(flowers.Length)], new Vector3(fx, soilY, fz), (float)(r.NextDouble() * 360.0), 0.30f);
+            if (grass.Length > 0 && i % 2 == 0)
+                SpawnNonCollidingPlant(parent, grass[r.Next(grass.Length)], new Vector3(fx + 0.04f, soilY, fz * 0.5f), (float)(r.NextDouble() * 360.0), 0.20f);
+        }
     }
 
     // The piece collides with its own shape (author, 2026-12-07: one box around everything kept him off benches and lamps):
