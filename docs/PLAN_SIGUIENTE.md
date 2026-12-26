@@ -1,12 +1,11 @@
 # Plan de los próximos pasos (para seguir sin Fable)
 
-> **Estado actual en rama `overhaul/v0.2.5` (2026-12-26)**: versión **`v0.2.8`** (commit `d1360b69`, **44/44 Unity EditMode PASS** en `6000.5.2f1`). El repositorio base `e:\GremioAventureros` permanece intacto en `0.1.7`.
-> **Próximos pasos planificados para `v0.2.9`**:
-> 1. Conectar en vivo el drop de `llave_jefe` en élites/jefes y la aparición interactiva de `CofreJefe_v0/1.fbx` en mazmorras (`ArenaBootstrap.LivingDungeon.cs`, `ArenaBootstrap.Cave.cs`).
-> 2. Taberna Viva (`Core/TavernService.cs`, `Game/GuildBootstrap.Tavern.cs`): servicio de comidas/bebidas con buffs, limpieza de manchas/jarras (`E`), y ayudante de taberna opcional.
-> 3. Comandos Twitch/Kick `!pujar` y `!torneo` conectados a `GuildBootstrap.Auction.cs` (`F7`).
-> 4. Estaciones físicas interactivas en Blender (`Yunque_v0/1.fbx` → `F9`, `Fogon_v0/1.fbx` → `F5`).
-> 5. Leyenda rápida de controles y atajos (`F1`) + tests EditMode (`TavernServiceAndKeysTests.cs`).
+> **Estado actual en rama `overhaul/v0.2.5` (2026-12-26)**: versión **`v0.2.9`** (**26/26 Unity EditMode PASS** en `6000.5.2f1`, 0 errores en `compilar.py`). El repositorio base `e:\GremioAventureros` permanece intacto en `0.1.7`.
+> **Hecho en `v0.2.9`**:
+> - [x] Drop de `llave_jefe` en élites/jefes + `CofreJefe_v0/1.fbx` interactivo (`[E]`) en `DungeonRoomKind.Core`.
+> - [x] Taberna Viva (`Core/TavernService.cs`, `Game/GuildBootstrap.Tavern.cs`): manchas limpiables con `E`, servicio de platos (+25% con licencia `GourmetTavern`) y ayudante opcional (`300c`).
+> - [x] Comandos Twitch/Kick `!pujar` y `!torneo` conectados a `F7`.
+> - [x] Leyenda rápida de controles y atajos (`F1`) + `Tests/TavernServiceAndKeysTests.cs`.
 
 Escrito el 2026-11-19 por la sesión principal, a pedido del autor, para que **Opus o Hydrogen (agy)** puedan seguir el trabajo cuando ya no haya acceso a Fable. Cada paso tiene un encargo listo o casi listo. Quien coordine debe leer antes `CLAUDE.md` (sobre todo la receta de `agy`) y `docs/ESTADO.md`.
 

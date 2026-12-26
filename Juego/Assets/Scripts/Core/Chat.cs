@@ -4,7 +4,7 @@ using System.Text;
 
 namespace AdventurersGuild.Core
 {
-    public enum ChatCommand { None, Summon, Mission, Party, Plot, Style, Balloon, Request, Remove, Rename, Balloons, Look, Purse, Profile, Duel, Cheer, Vote, Top }
+    public enum ChatCommand { None, Summon, Mission, Party, Plot, Style, Balloon, Request, Remove, Rename, Balloons, Look, Purse, Profile, Duel, Cheer, Vote, Top, Bid, Tournament }
 
     // Viewer commands from the stream chat. The words are what Spanish-speaking viewers type (input, not display text),
     // compared without case or accents: "!Misión" and "!mision" are the same command.
@@ -32,6 +32,8 @@ namespace AdventurersGuild.Core
             ("apoyar", ChatCommand.Cheer), ("animar", ChatCommand.Cheer), ("hype", ChatCommand.Cheer),
             ("votar", ChatCommand.Vote), ("voto", ChatCommand.Vote),
             ("top", ChatCommand.Top), ("ranking", ChatCommand.Top),
+            ("pujar", ChatCommand.Bid), ("bid", ChatCommand.Bid),
+            ("torneo", ChatCommand.Tournament), ("tournament", ChatCommand.Tournament),
         };
         static readonly string[] ClassWords = { "guerrero", "caballero", "luchador", "ladron", "tirador", "hechicero", "brujo", "sanador" }; // AdventurerClass order
 

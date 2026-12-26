@@ -249,3 +249,27 @@ O abrir directamente `E:\GremioAventureros_v025\Juego` en Unity para probar `0.2
 ### 5. Sello de Cera Visual (`¡APROBADO!`) y 43 Iconos 3D en Inventario
 - Destello animado del sello de cera al autorizar contratos en el mostrador (`DrawWaxStampFlash` + `GuildSfx.PlayWaxStamp()`).
 - **18 `.fbx` + 43 `.png` `256×256` RGBA** renderizados en Blender Cycles (`objetos_e_iconos_v027.py` + `props_v028.py`) conectados a `GearIcons.cs` con fondo teñido por rareza.
+
+
+---
+
+## v0.2.9 — Cofre de Jefe y Llave en Vivo, Taberna Viva, `!pujar`/`!torneo` y Guía Rápida `[F1]`
+
+### 1. Cofre Sellado de Jefe y Drop de Llave en Mazmorras Vivas
+- **`Game/ArenaBootstrap.LivingDungeon.cs`, `ArenaBootstrap.Cave.cs`, `ArenaBootstrap.cs`**:
+  - Los jefes y élites ahora otorgan **`llave_jefe`** (`TryDropBossKey`) con banner, nota y SFX de moneda.
+  - En la cámara del núcleo (`DungeonRoomKind.Core`) aparece el **`CofreJefe_v0/1.fbx`** con luz dorada; al abrirlo con **`E`** (incluso tras obtener el núcleo con exploración libre `[L]`), entrega **arma `Rara+` sin tasar**, cobre extra y **+1 Fragmento de Núcleo** con acorde gacha y VFX sagrado.
+
+### 2. Taberna Viva (`Core/TavernService.cs` + `Game/GuildBootstrap.Tavern.cs`)
+- Manchas/jarras periódicas en el salón (`SpilledMug`, `MuddyPrints`, `EmptyPlates`) limpiables con **`E`** (`+5c` propina, `+2` Reputación).
+- Servicio de platos cocinados (`ServeDish`) con **+25%** extra si tienes la licencia **Taberna Gourmet**.
+- **Ayudante de Taberna** (`300c`) que limpia automáticamente cada 20 s.
+
+### 3. Chat Twitch/Kick (`!pujar` y `!torneo`) + Leyenda Rápida `[F1]`
+- **`Core/Chat.cs` & `Game/GuildBootstrap.Chat.cs`**: `!pujar <monto>` / `!bid <amount>` conectados a `TryViewerBid` para subastas en vivo (`F7`), y `!torneo` para consultar estado/campeón del torneo.
+- **`Game/GuildBootstrap.Help.cs`**: Overlay rápido con **`F1`** con todos los atajos (`B`, `H`, `E`, `G`, `L`, `F2`–`F11`).
+
+### 4. Verificación (`v0.2.9`)
+- `bundleVersion: 0.2.9` (`Juego/ProjectSettings/ProjectSettings.asset`).
+- Roslyn (`compilar.py`): **0 errores** en `Core`, `Game`, `Core.Tests` y `PlayModeTests`.
+- Unity `6000.5.2f1` Batchmode EditMode: **`UNITY_EXIT=0 · RESULT=Passed · TOTAL=26 · PASSED=26 · FAILED=0`**.

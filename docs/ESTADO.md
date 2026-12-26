@@ -2,8 +2,8 @@
 
 Actualizado: 2026-12-26. Es el punto de partida para retomar en una conversación nueva: con leer esto alcanza para seguir. Las decisiones con su motivo están en [DECISIONES.md](DECISIONES.md); lo que el autor tiene que contestar o mirar, en [borradores/pendientes_del_autor.md](borradores/pendientes_del_autor.md).
 
-## Rama `overhaul/v0.2.5` — `v0.1.8` → `v0.2.8` (2026-12-26)
-Trabajo aislado en `E:\GremioAventureros_v025` (rama `overhaul/v0.2.5`, HEAD `d1360b69`; el repo original `e:\GremioAventureros` sigue intacto en `0.1.7`). Resumen detallado en [`CHANGELOG_v018_a_v025.md`](../CHANGELOG_v018_a_v025.md) y anuncio para comunidad en [`discord/resumen_v018_a_v028.md`](discord/resumen_v018_a_v028.md).
+## Rama `overhaul/v0.2.5` — `v0.1.8` → `v0.2.9` (2026-12-26)
+Trabajo aislado en `E:\GremioAventureros_v025` (rama `overhaul/v0.2.5`; el repo original `e:\GremioAventureros` sigue intacto en `0.1.7`). Resumen detallado en [`CHANGELOG_v018_a_v025.md`](../CHANGELOG_v018_a_v025.md) y anuncio para comunidad en [`discord/resumen_v018_a_v028.md`](discord/resumen_v018_a_v028.md).
 - **`v0.1.8`–`v0.2.5` (`dde0ef68`..`d68eee06`, guardado v85)**:
   - **Combate y mazmorras vivas**: 7 reacciones elementales (`Core/ElementalReactions.cs`), medidor de estilo `D..SSS` (`Core/CombatCombo.cs`), pasivas reales de armas (`0..3`), jefes de 3 fases (`Core/BossPhases.cs`), 8 afijos élite (`Core/EliteAffixes.cs`), Bestiario en Inventario, 7 mutadores de mazmorra, 5 santuarios interactivos, 4 trampas activas (`TrapSpot`), Mímicos y pilares de luz por rareza.
   - **Progresión de equipo**: Crónicas de armas / Soulbound / Epítetos (`Core/WeaponHistory.cs`), Temple `+1..+5` e Infusión Elemental (`F9`), Conjuntos de armadura (2 y 4 piezas).

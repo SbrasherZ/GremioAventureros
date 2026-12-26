@@ -41,6 +41,7 @@ public partial class GuildBootstrap
         "!perfil  —  tu rango y nivel   !top  —  ranking MVP\n" +
         "!apoyar  —  llenar barra de hype   !votar 1-3  —  encuesta\n" +
         "!duelo @rival  —  duelo amistoso de viewers\n" +
+        "!pujar 200  —  pujar en subasta en vivo   !torneo  —  ver torneo\n" +
         "!parcela  —  comprar terreno     !fachada  —  cambiar tu casa";
     bool showCommandGuide;
     GUIStyle twitchFeedTitleStyle, guideTitleStyle, guideTextStyle;
@@ -187,6 +188,29 @@ public partial class GuildBootstrap
             var top = ViewerTitles.TopByLevel(guild.Adventurers, 3);
             if (top.Count == 0) Reply(name, "aún no hay viewers en el ranking");
             else Reply(name, string.Join(" · ", top.ConvertAll(r => $"{r.Badge} {r.Name} [{r.Rank} Nv{r.Level}]")));
+            return;
+        }
+        if (command == ChatCommand.Bid)
+        {
+            if (int.TryParse(argument, out int bidAmt) && bidAmt > 0)
+            {
+                bool ok = TryViewerBid(name, bidAmt);
+                Reply(name, ok ? $"¡puja de {bidAmt}c registrada!" : "no hay subasta activa o tu puja es demasiado baja");
+            }
+            else
+            {
+                Reply(name, "usa !pujar <monto> (ejemplo: !pujar 250)");
+            }
+            return;
+        }
+        if (command == ChatCommand.Tournament)
+        {
+            if (activeTournament == null)
+                Reply(name, "no hay torneo activo en este momento (pídele al Jefe abrir F7)");
+            else if (activeTournament.IsFinished && activeTournament.Champion != null)
+                Reply(name, $"último campeón del torneo: {activeTournament.Champion.ShownName}");
+            else
+                Reply(name, $"¡torneo en curso! ({activeTournament.MatchLog.Count} combates disputados)");
             return;
         }
         var npc = System.Array.Find(NpcsThisFrame(), n => n && !n.PlayerAvatar && n.Data.ViewerId == userId);

@@ -858,6 +858,8 @@ public partial class GuildBootstrap : MonoBehaviour
         UpdateAuctionShortcut();
         UpdateMannequinMenu(Keyboard.current);
         UpdateLicensesShortcut();
+        UpdateHelpShortcut();
+        UpdateTavernService(Keyboard.current);
         TickRumours();
         TickHappiness();
         AdvanceViewerNotice();
@@ -3203,6 +3205,8 @@ public partial class GuildBootstrap : MonoBehaviour
         DrawAuctionPanel();
         DrawMannequinMenu();
         DrawLicensesPanel();
+        DrawTavernPrompt();
+        DrawQuickHelp();
         DrawWaxStampFlash();
         DrawClassTutorial();
         DrawClassMenu();

@@ -1227,6 +1227,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
             }
         if (e.Spec.Species == Species.Slime && e.Spec.Element != Element.None) Puddle(e.transform.position, e.Spec.Element, e.Spec.Small ? 0.8f : 1.3f);
         OnForestEnemyKilled(e);
+        TryDropBossKey(e);
         EnemyKilled?.Invoke(e);
     }
 

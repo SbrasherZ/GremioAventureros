@@ -656,6 +656,7 @@ public sealed partial class ArenaBootstrap
                     var (root, orb) = BuildCoreProp(centre);
                     root.transform.SetParent(caveRoot.transform, true);
                     caveProps.Add(new CavePropEntry { ChamberId = ch.Id, Room = room, Position = centre, Root = root, CoreOrb = orb });
+                    SpawnLockedBossChest(centre, ch.Id, caveRoot.transform);
                     break;
                 }
             }
