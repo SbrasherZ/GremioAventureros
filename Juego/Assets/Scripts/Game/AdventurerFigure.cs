@@ -2113,7 +2113,9 @@ public partial class AdventurerFigure : MonoBehaviour
         var generated = new HashSet<Mesh>();
         var toRoot = root.transform.worldToLocalMatrix;
         // A bow's limbs, string and arrow move (BowString): they stay as they are.
-        var filters = System.Array.FindAll(root.GetComponentsInChildren<MeshFilter>(), f => !f.GetComponentInParent<BowString>());
+        // Neither do imported models (the Brawler's fists): their mesh belongs to the asset and cannot be read or freed.
+        var filters = System.Array.FindAll(root.GetComponentsInChildren<MeshFilter>(),
+            f => f.sharedMesh && f.sharedMesh.isReadable && !f.GetComponentInParent<BowString>());
         foreach (var f in filters)
         {
             var material = f.GetComponent<MeshRenderer>().sharedMaterial;

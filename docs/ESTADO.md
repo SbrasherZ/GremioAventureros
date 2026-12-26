@@ -5,7 +5,8 @@ Actualizado: 2026-12-26. Es el punto de partida para retomar en una conversació
 ## Ahora: Etapa A de la auditoría (2026-12-26)
 Leer `AUDITORIA_OPUS/EXECUTIVE_SUMMARY.md` y `AUDITORIA_OPUS/IMPROVEMENT_ROADMAP.md`. Release 0.3.1 cancelado.
 - **A1 subastas y `!pujar`**: hecho. Pagan con cobre real y reciben el arma (`Core/GuildAuction.cs`, `Guild.SellAuctioned`).
-- **Sigue**: A2 (resultado del asedio y bestiario al volver), A3 (invasión con límite), A4 (torneo y cocina), A5 (reputación por `Earn`).
+- **Puños del Luchador** (aparecido en las pruebas): corregido.
+- **Sigue**: el resto de las etapas A, B, C1 y C6 de la hoja de ruta.
 
 ## Rama `overhaul/v0.2.5` — `v0.1.8` → `v0.3.0` (2026-12-26)
 Trabajo aislado en `E:\GremioAventureros_v025` (rama `overhaul/v0.2.5`; el repo original `e:\GremioAventureros` sigue intacto en `0.1.7`). Resumen detallado en [`CHANGELOG_v018_a_v025.md`](../CHANGELOG_v018_a_v025.md) y anuncios para comunidad en [`discord/resumen_v018_a_v028.md`](discord/resumen_v018_a_v028.md) / [`discord/resumen_v030.md`](discord/resumen_v030.md).

@@ -1041,3 +1041,6 @@ Toda armadura que tenga versión femenina debe tener también la masculina (y al
 - **Tráiler**: el autor imagina unos 3 minutos con todo eso; la invasión aparece como "también te puede pasar". Se hace de cero, sin mirar el anterior.
 - **La mazmorra de cueva no convence al autor** ("es como muy raro"). Falta precisar qué, con capturas, antes de cambiarla.
 - **Reparto**: el líder (Claude) lleva todo el desarrollo y recomienda; el autor tiene la última palabra y aprueba arte, armaduras y armas.
+
+## 2026-12-26: Puños del Luchador
+- Los puños importados no se funden ni se destruyen al equiparlos: el juego intentaba borrar el recurso original y en la versión compilada se veían vacíos.
