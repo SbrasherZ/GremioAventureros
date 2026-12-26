@@ -80,7 +80,7 @@ public partial class GuildBootstrap
             if ((errandCopy.Suspects == null || errandCopy.Suspects.Count == 0) && ArenaBootstrap.GetErrandLibrary().FindTemplate(errandCopy.TemplateId) is ErrandTemplate tpl)
                 errandCopy.Suspects = tpl.Suspects;
         }
-        return new Outing(mission, partyData ?? Array.Empty<Adventurer>(), rng.Next())
+        return new Outing(mission, partyData ?? Array.Empty<Adventurer>(), mission is { IsDungeon: true } ? mission.DungeonSeed : rng.Next())
         {
             Errand = errandCopy,
             IsTest = false,

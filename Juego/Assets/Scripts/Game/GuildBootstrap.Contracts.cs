@@ -291,10 +291,10 @@ public partial class GuildBootstrap
         string tags = ContractTags(row);
         if (mission != null && mission.IsDungeon && mission.PostedDay > 0)
         {
-            var mods = DungeonModifierRules.Roll(mission.MissionId > 0 ? mission.MissionId : SaveFormat.StableHash(mission.Name ?? ""), mission.Rank, mission.BloodMoon);
+            var mods = DungeonModifierRules.Roll(mission.DungeonSeed, mission.Rank, mission.BloodMoon);
             if (mods.Count > 0)
             {
-                string modTag = DungeonModifierRules.Name(mods[0], Loc.IsEnglish);
+                string modTag = string.Join(", ", mods.ConvertAll(m => DungeonModifierRules.Name(m, Loc.IsEnglish)));
                 tags = tags.Length > 0 ? $"{tags}, {modTag}" : modTag;
             }
         }

@@ -347,6 +347,28 @@ namespace AdventurersGuild.Core.Tests
             Assert.IsNull(loaded.MannequinWeapon, "sold while on show");
         }
 
+        // The board announces the modifiers of the dungeon the party will walk into, before and after a load.
+        [Test]
+        public void ContractAnnouncesTheModifiersOfItsOwnDungeon()
+        {
+            var rng = new Random(4);
+            var seen = new HashSet<int>();
+            for (int i = 0; i < 200; i++)
+            {
+                var g = new Guild { Day = 1 + i % 9 };
+                var m = g.Dungeon((Rank)(i % 5), Mission.MinDifficulty + rng.NextDouble() * 0.5, "Mazmorra " + i % 3);
+                m.PostedDay = g.Day;
+                g.Board.Add(m);
+                var plan = DungeonPlan(m);
+                var loaded = SaveFormat.Restore(SaveFormat.Read(SaveFormat.Write(SaveFormat.Capture(g)))).Board[0];
+                CollectionAssert.AreEqual(plan, DungeonModifierRules.Roll(loaded.DungeonSeed, loaded.Rank, loaded.BloodMoon));
+                seen.Add(m.DungeonSeed);
+            }
+            Assert.Greater(seen.Count, 190, "contracts share dungeons");
+        }
+
+        static List<DungeonModifier> DungeonPlan(Mission m) => DungeonDirector.Plan(m, PartyProfile.Of(new[] { new Adventurer("Ana") }), m.DungeonSeed).Modifiers;
+
         [Test]
         public void BloodMoonSurvivesSaveAndLoadAndOlderSavesLoadFalse()
         {

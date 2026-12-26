@@ -1070,3 +1070,7 @@ Toda armadura que tenga versión femenina debe tener también la masculina (y al
 ## 2026-12-26: Etapa B4: guardado
 - Se guardan el mozo contratado y el arma del maniquí. Cada intento de temple se guarda, también el fallido.
 - Cada guardado deja el anterior en `.bak`. Si el último no se puede leer, se aparta y se usa ese. Una partida nueva borra el `.bak` viejo.
+
+## 2026-12-26: Etapa C6: el contrato dice la verdad
+- La mazmorra sale del contrato (`Mission.DungeonSeed`): el tablón anuncia los mismos modificadores que tendrá, también tras cargar. Se muestran todos, no solo el primero.
+- Reintentar el mismo contrato da la misma mazmorra.
