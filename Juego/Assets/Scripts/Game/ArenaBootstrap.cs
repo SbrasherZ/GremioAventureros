@@ -909,12 +909,81 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
 
     void ApplyTakeCore()
     {
+        Vector3 origin = coreOrb ? coreOrb.position : (Player ? Player.transform.position + Player.Forward * 1.4f + Vector3.up * 1.4f : Vector3.up * 1.5f);
+        SpawnCoreShatterFx(origin);
         OutingHaul.HasCore = true;
         CoreRecoveredReadyToExit = true;
         outingState = OutingState.Won;
         nextOutingStepAt = Time.unscaledTime + OutingTuning.ReturnDelaySeconds;
-        Banner(Loc.T("Núcleo recuperado · [L] Salir", "Core recovered · [L] Exit"), 6f);
-        Note(Loc.T("Núcleo recuperado. Pulsa L para salir cuando quieras (puedes seguir saqueando cofres).", "Core recovered. Press L to exit anytime (you can keep looting chests)."));
+        Banner(Loc.T("Núcleo astillado · +1 Fragmento · [L] Salir", "Core shattered · +1 Shard · [L] Exit"), 6f);
+        Note(Loc.T("El núcleo se astilló: cada miembro recibió 1 fragmento (3 fragmentos = 1 núcleo). Pulsa L para salir cuando quieras.",
+                   "The core shattered: every party member received 1 shard (3 shards = 1 core). Press L to exit anytime."));
+    }
+
+    // Visual shatter animation: crystal shards burst outward from the core and arc toward the player and every living party ally.
+    void SpawnCoreShatterFx(Vector3 origin)
+    {
+        ProceduralMesh.Init();
+        var targets = new List<Transform>();
+        if (Player) targets.Add(Player.transform);
+        if (Party != null)
+            for (int i = 0; i < Party.Length; i++)
+                if (Party[i] && Party[i].Alive) targets.Add(Party[i].transform);
+        if (targets.Count == 0) return;
+
+        var mat = CombatFx.Transparent(new Color(0.32f, 0.88f, 1f, 0.92f), new Color(0.38f, 0.92f, 1f) * 2.8f);
+        int shardCount = Mathf.Max(8, targets.Count * 2);
+        var host = new GameObject("CoreShatterFx");
+        var runner = host.AddComponent<CoreShatterRunner>();
+        runner.Init(origin, targets, mat, shardCount);
+    }
+
+    sealed class CoreShatterRunner : MonoBehaviour
+    {
+        readonly List<(Transform shard, Transform target, Vector3 burstDir, float delay)> items = new List<(Transform, Transform, Vector3, float)>();
+        float elapsed;
+        const float Duration = 1.65f;
+
+        public void Init(Vector3 origin, List<Transform> targets, Material mat, int count)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                var go = new GameObject($"Fragmento_{i}", typeof(MeshFilter), typeof(MeshRenderer));
+                go.transform.SetParent(transform, false);
+                go.transform.position = origin;
+                go.transform.localScale = new Vector3(0.11f, 0.24f, 0.08f);
+                go.transform.rotation = UnityEngine.Random.rotation;
+                go.GetComponent<MeshFilter>().sharedMesh = ProceduralMesh.cube;
+                go.GetComponent<MeshRenderer>().sharedMaterial = mat;
+                Vector3 dir = UnityEngine.Random.onUnitSphere;
+                dir.y = Mathf.Abs(dir.y) * 0.8f + 0.2f;
+                items.Add((go.transform, targets[i % targets.Count], dir.normalized, i * 0.03f));
+            }
+        }
+
+        void Update()
+        {
+            elapsed += Time.deltaTime;
+            for (int i = 0; i < items.Count; i++)
+            {
+                var (shard, target, dir, delay) = items[i];
+                if (!shard) continue;
+                float t = Mathf.Clamp01((elapsed - delay) / (Duration - 0.25f));
+                if (t < 0.35f)
+                {
+                    shard.position += dir * (Time.deltaTime * 4.5f * (1f - t));
+                }
+                else if (target)
+                {
+                    Vector3 goal = target.position + Vector3.up * 1.1f;
+                    shard.position = Vector3.Lerp(shard.position, goal, Time.deltaTime * 8.5f);
+                }
+                shard.Rotate(180f * Time.deltaTime, 240f * Time.deltaTime, 90f * Time.deltaTime);
+                float scale = t > 0.85f ? Mathf.Lerp(1f, 0f, (t - 0.85f) / 0.15f) : 1f;
+                shard.localScale = new Vector3(0.11f, 0.24f, 0.08f) * scale;
+            }
+            if (elapsed >= Duration) Destroy(gameObject);
+        }
     }
 
     public void TeleportPartyToChamberForTest(int chamberId)

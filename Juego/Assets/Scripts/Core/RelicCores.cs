@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace AdventurersGuild.Core
 {
-    public enum CoreTier { Common, Uncommon, Rare, Epic, Legendary, Abyssal }
+    public enum CoreTier { Common, Uncommon, Rare, Epic, Legendary, Mythic }
     public enum PartyCoreLootRule { DiceWithShards, PartySplitAuction, GuildClaim }
 
     public sealed class CorePurifyResult
@@ -29,13 +29,21 @@ namespace AdventurersGuild.Core
         public const string CoreRareId = "nucleo_raro";
         public const string CoreEpicId = "nucleo_epico";
         public const string CoreLegendaryId = "nucleo_legendario";
-        public const string CoreAbyssalId = "nucleo_abisal";
+        public const string CoreMythicId = "nucleo_mitico";
+
         public const string CoreShardId = "fragmento_nucleo";
         public const int ShardsPerCore = 3;
 
+        public const string ShardCommonId = "fragmento_comun";
+        public const string ShardUncommonId = "fragmento_poco_comun";
+        public const string ShardRareId = "fragmento_raro";
+        public const string ShardEpicId = "fragmento_epico";
+        public const string ShardLegendaryId = "fragmento_legendario";
+        public const string ShardMythicId = "fragmento_mitico";
+
         public static readonly IReadOnlyList<string> AllCoreIds = Array.AsReadOnly(new[]
         {
-            CoreCommonId, CoreUncommonId, CoreRareId, CoreEpicId, CoreLegendaryId, CoreAbyssalId,
+            CoreCommonId, CoreUncommonId, CoreRareId, CoreEpicId, CoreLegendaryId, CoreMythicId,
         });
 
         public static CoreTier TierForRank(Rank r) => r switch
@@ -45,7 +53,7 @@ namespace AdventurersGuild.Core
             Rank.C => CoreTier.Rare,
             Rank.B => CoreTier.Epic,
             Rank.A => CoreTier.Legendary,
-            _ => CoreTier.Abyssal,
+            _ => CoreTier.Mythic,
         };
 
         public static string IdForTier(CoreTier t) => t switch
@@ -55,8 +63,20 @@ namespace AdventurersGuild.Core
             CoreTier.Rare => CoreRareId,
             CoreTier.Epic => CoreEpicId,
             CoreTier.Legendary => CoreLegendaryId,
-            _ => CoreAbyssalId,
+            _ => CoreMythicId,
         };
+
+        public static string ShardIdForTier(CoreTier t) => t switch
+        {
+            CoreTier.Common => ShardCommonId,
+            CoreTier.Uncommon => ShardUncommonId,
+            CoreTier.Rare => ShardRareId,
+            CoreTier.Epic => ShardEpicId,
+            CoreTier.Legendary => ShardLegendaryId,
+            _ => ShardMythicId,
+        };
+
+        public static bool CanFuseShards(int shardCount) => shardCount >= ShardsPerCore;
 
         public static string IdForRank(Rank r) => IdForTier(TierForRank(r));
 
@@ -67,7 +87,7 @@ namespace AdventurersGuild.Core
             CoreRareId => CoreTier.Rare,
             CoreEpicId => CoreTier.Epic,
             CoreLegendaryId => CoreTier.Legendary,
-            CoreAbyssalId => CoreTier.Abyssal,
+            CoreMythicId => CoreTier.Mythic,
             _ => null,
         };
 
@@ -78,7 +98,17 @@ namespace AdventurersGuild.Core
             CoreTier.Rare => english ? "Rare Core (C)" : "Núcleo Raro (C)",
             CoreTier.Epic => english ? "Epic Core (B)" : "Núcleo Épico (B)",
             CoreTier.Legendary => english ? "Legendary Core (A)" : "Núcleo Legendario (A)",
-            _ => english ? "Abyssal Core (S)" : "Núcleo Abisal (S)",
+            _ => english ? "Mythic Core (S)" : "Núcleo Mítico (S)",
+        };
+
+        public static string ShardDisplayName(CoreTier t, bool english = false) => t switch
+        {
+            CoreTier.Common => english ? "Common Core Shard" : "Fragmento Común",
+            CoreTier.Uncommon => english ? "Uncommon Core Shard" : "Fragmento Poco Común",
+            CoreTier.Rare => english ? "Rare Core Shard" : "Fragmento Raro",
+            CoreTier.Epic => english ? "Epic Core Shard" : "Fragmento Épico",
+            CoreTier.Legendary => english ? "Legendary Core Shard" : "Fragmento Legendario",
+            _ => english ? "Mythic Core Shard" : "Fragmento Mítico",
         };
 
         // Cross-tier probabilistic core drop based on dungeon rank (so Rank E can roll Uncommon, Rank D can roll Common/Uncommon/Rare, etc.).
@@ -91,13 +121,13 @@ namespace AdventurersGuild.Core
                 Rank.E => r < 0.60 ? CoreTier.Common : r < 0.94 ? CoreTier.Uncommon : CoreTier.Rare,
                 Rank.D => r < 0.22 ? CoreTier.Common : r < 0.84 ? CoreTier.Uncommon : r < 0.98 ? CoreTier.Rare : CoreTier.Epic,
                 Rank.C => r < 0.18 ? CoreTier.Uncommon : r < 0.78 ? CoreTier.Rare : r < 0.97 ? CoreTier.Epic : CoreTier.Legendary,
-                Rank.B => r < 0.16 ? CoreTier.Rare : r < 0.74 ? CoreTier.Epic : r < 0.96 ? CoreTier.Legendary : CoreTier.Abyssal,
-                Rank.A => r < 0.14 ? CoreTier.Epic : r < 0.72 ? CoreTier.Legendary : CoreTier.Abyssal,
-                _ => r < 0.35 ? CoreTier.Legendary : CoreTier.Abyssal,
+                Rank.B => r < 0.16 ? CoreTier.Rare : r < 0.74 ? CoreTier.Epic : r < 0.96 ? CoreTier.Legendary : CoreTier.Mythic,
+                Rank.A => r < 0.14 ? CoreTier.Epic : r < 0.72 ? CoreTier.Legendary : CoreTier.Mythic,
+                _ => r < 0.35 ? CoreTier.Legendary : CoreTier.Mythic,
             };
         }
 
-        // Resolves 1 core across a party of N strangers: 1 winner gets the full Core, every other member gets 1 Core Shard (3 fuse into a full Core!).
+        // Legacy/alternative party resolution helpers (default dungeon flow now shatters the core so every member gets 1 shard).
         public static (int winnerIndex, int shardsEachLoser) ResolvePartyDiceRoll(int partyCount, Random rng)
         {
             if (partyCount <= 1) return (0, 0);
@@ -105,7 +135,6 @@ namespace AdventurersGuild.Core
             return (winner, 1);
         }
 
-        // Resolves an internal party auction: the winning bidder keeps the Core and splits the bid equally among the remaining members.
         public static int ResolvePartyAuctionSplit(int winningBidCopper, int partyCount)
         {
             if (partyCount <= 1 || winningBidCopper <= 0) return 0;
@@ -161,7 +190,7 @@ namespace AdventurersGuild.Core
                 // Always starts unappraised so the Appraiser job stays valuable!
                 weapon.AppraisedValue = null;
             }
-            bool cursed = rarity >= Rarity.Uncommon && r.NextDouble() < (tier == CoreTier.Abyssal ? 0.25 : 0.12);
+            bool cursed = rarity >= Rarity.Uncommon && r.NextDouble() < (tier == CoreTier.Mythic ? 0.25 : 0.12);
             int bonusCopper = (int)(CrownSellPrice(tier) * (0.25 + r.NextDouble() * 0.45));
             return new CorePurifyResult
             {

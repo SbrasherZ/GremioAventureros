@@ -15,17 +15,22 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(CoreTier.Rare, CoreRules.TierForRank(Rank.C));
             Assert.AreEqual(CoreTier.Epic, CoreRules.TierForRank(Rank.B));
             Assert.AreEqual(CoreTier.Legendary, CoreRules.TierForRank(Rank.A));
-            Assert.AreEqual(CoreTier.Abyssal, CoreRules.TierForRank(Rank.S));
+            Assert.AreEqual(CoreTier.Mythic, CoreRules.TierForRank(Rank.S));
+
+            Assert.AreEqual(CoreTier.Mythic, CoreRules.TierForRank(Rank.S));
+            Assert.IsFalse(CoreRules.CanFuseShards(2));
+            Assert.IsTrue(CoreRules.CanFuseShards(CoreRules.ShardsPerCore));
+            Assert.AreEqual(CoreRules.ShardMythicId, CoreRules.ShardIdForTier(CoreTier.Mythic));
 
             Assert.Less(CoreRules.CrownSellPrice(CoreTier.Common), CoreRules.CrownSellPrice(CoreTier.Uncommon));
             Assert.Less(CoreRules.CrownSellPrice(CoreTier.Uncommon), CoreRules.CrownSellPrice(CoreTier.Rare));
             Assert.Less(CoreRules.CrownSellPrice(CoreTier.Rare), CoreRules.CrownSellPrice(CoreTier.Epic));
             Assert.Less(CoreRules.CrownSellPrice(CoreTier.Epic), CoreRules.CrownSellPrice(CoreTier.Legendary));
-            Assert.Less(CoreRules.CrownSellPrice(CoreTier.Legendary), CoreRules.CrownSellPrice(CoreTier.Abyssal));
+            Assert.Less(CoreRules.CrownSellPrice(CoreTier.Legendary), CoreRules.CrownSellPrice(CoreTier.Mythic));
 
-            Assert.Less(CoreRules.GuildServiceFee(CoreTier.Common), CoreRules.GuildServiceFee(CoreTier.Abyssal));
+            Assert.Less(CoreRules.GuildServiceFee(CoreTier.Common), CoreRules.GuildServiceFee(CoreTier.Mythic));
             Assert.GreaterOrEqual(CoreRules.GuildServiceFee(CoreTier.Common), 100);
-            Assert.GreaterOrEqual(CoreRules.GuildServiceFee(CoreTier.Abyssal), 5000);
+            Assert.GreaterOrEqual(CoreRules.GuildServiceFee(CoreTier.Mythic), 5000);
         }
 
         [Test]
@@ -48,7 +53,7 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void PurifyCoreProducesUnappraisedWeaponAndRewards()
         {
-            var res = CoreRules.Purify(CoreTier.Abyssal, new Random(7), 7);
+            var res = CoreRules.Purify(CoreTier.Mythic, new Random(7), 7);
             Assert.IsNotNull(res.Weapon);
             Assert.IsNull(res.Weapon.AppraisedValue, "Purified weapons must start unappraised so the Appraiser job stays valuable.");
             Assert.Greater(res.BonusCopper, 0);

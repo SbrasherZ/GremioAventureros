@@ -31,6 +31,36 @@ public partial class GuildBootstrap
         return best;
     }
 
+    int CountOwnedShard(CoreTier tier)
+    {
+        if (guild == null) return 0;
+        string id = CoreRules.ShardIdForTier(tier);
+        int inBag = guild.PlayerGear.CountResource(id);
+        int inStock = guild.Stock.TryGetValue(id, out int s) ? s : 0;
+        return inBag + inStock;
+    }
+
+    bool ConsumeOwnedShards(CoreTier tier, int amount)
+    {
+        if (guild == null || amount <= 0 || CountOwnedShard(tier) < amount) return false;
+        string id = CoreRules.ShardIdForTier(tier);
+        int left = amount;
+        int bag = guild.PlayerGear.CountResource(id);
+        if (bag > 0)
+        {
+            int takeBag = Mathf.Min(bag, left);
+            guild.PlayerGear.RemoveResourceUnits(id, takeBag);
+            left -= takeBag;
+        }
+        if (left > 0 && guild.Stock.TryGetValue(id, out int s))
+        {
+            int takeStock = Mathf.Min(s, left);
+            if (takeStock >= s) guild.Stock.Remove(id);
+            else guild.Stock[id] = s - takeStock;
+        }
+        return true;
+    }
+
     int CountOwnedCore(CoreTier tier)
     {
         if (guild == null) return 0;
@@ -129,7 +159,7 @@ public partial class GuildBootstrap
     {
         if (!showAltarMenu || guild == null) return;
         float s = UiTheme.Scale;
-        float w = 560f * s, h = 510f * s;
+        float w = 680f * s, h = 520f * s;
         var box = new Rect((Screen.width - w) * 0.5f, (Screen.height - h) * 0.5f, w, h);
         GUI.Box(box, GUIContent.none, UiTheme.Window);
         GUI.Box(box, GUIContent.none, UiTheme.Window);
@@ -157,11 +187,24 @@ public partial class GuildBootstrap
 
         foreach (CoreTier tier in Enum.GetValues(typeof(CoreTier)))
         {
+            int shards = CountOwnedShard(tier);
             int count = CountOwnedCore(tier);
             int sell = CoreRules.CrownSellPrice(tier);
-            GUI.Label(new Rect(x, y, iw * 0.44f, 26f * s), $"{CoreRules.DisplayName(tier, Loc.IsEnglish)}: {count}", UiTheme.WindowText);
+            GUI.Label(new Rect(x, y, iw * 0.38f, 26f * s), $"{CoreRules.DisplayName(tier, Loc.IsEnglish)}: {count} ({shards}/{CoreRules.ShardsPerCore})", UiTheme.WindowText);
+            GUI.enabled = CoreRules.CanFuseShards(shards);
+            if (GUI.Button(new Rect(x + iw * 0.39f, y, iw * 0.19f, 26f * s), Loc.T("Unir (3→1)", "Fuse (3→1)"), UiTheme.Button))
+            {
+                if (ConsumeOwnedShards(tier, CoreRules.ShardsPerCore))
+                {
+                    string cid = CoreRules.IdForTier(tier);
+                    if (guild.PlayerGear.AddResource(cid, 1) == 0)
+                        guild.Stock[cid] = guild.Stock.TryGetValue(cid, out int cur) ? cur + 1 : 1;
+                    altarFeedback = Loc.T($"Fusionaste 3 fragmentos en 1 {CoreRules.DisplayName(tier)}.", $"Fused 3 shards into 1 {CoreRules.DisplayName(tier, true)}.");
+                    Save();
+                }
+            }
             GUI.enabled = count > 0 && seals > 0;
-            if (GUI.Button(new Rect(x + iw * 0.45f, y, iw * 0.28f, 26f * s), Loc.T("Purificar", "Purify"), UiTheme.Button))
+            if (GUI.Button(new Rect(x + iw * 0.59f, y, iw * 0.20f, 26f * s), Loc.T("Purificar", "Purify"), UiTheme.Button))
             {
                 if (ConsumeOwnedCore(tier) && guild.PlayerGear.RemoveResourceUnits(CoreRules.PurifierSealId, 1))
                 {
@@ -178,7 +221,7 @@ public partial class GuildBootstrap
                 }
             }
             GUI.enabled = count > 0;
-            if (GUI.Button(new Rect(x + iw * 0.74f, y, iw * 0.26f, 26f * s), Loc.T($"Vender ({sell}c)", $"Sell ({sell}c)"), UiTheme.Button))
+            if (GUI.Button(new Rect(x + iw * 0.80f, y, iw * 0.20f, 26f * s), Loc.T($"Vender ({sell}c)", $"Sell ({sell}c)"), UiTheme.Button))
             {
                 if (ConsumeOwnedCore(tier))
                 {
