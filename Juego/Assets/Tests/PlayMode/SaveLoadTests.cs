@@ -140,7 +140,7 @@ public class SaveLoadTests : GuildSceneFixture
         Assert.IsNotNull(table, "the out-of-bounds table must be moved inside the new rooms");
         Assert.IsTrue(GuildHall.Inside(Furniture.Footprint(table)), "moved table must fit inside a room");
         Assert.AreEqual(515, Game.Guild.Copper, "out-of-bounds decoration cost (15) must be refunded");
-        Assert.IsTrue(Game.LogLinesForTest.Any(l => l.Contains("1 pieza") && l.Contains("reembols")), "Spanish refund log line expected");
+        Assert.IsTrue(Game.LogLinesForTest.Any(l => l.Contains("1 pieza") && l.Contains("reembols")), "Spanish refund log line expected in:\n" + string.Join("\n", Game.LogLinesForTest));
         Game.Save();
         Assert.AreEqual(2, SaveFormat.Read(Saves.Json).Placements.Count, "permanent shop counter and moved table remain saved");
     }

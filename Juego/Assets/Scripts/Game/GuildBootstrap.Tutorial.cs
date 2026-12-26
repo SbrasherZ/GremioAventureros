@@ -56,6 +56,7 @@ public partial class GuildBootstrap
 
     // Test switch: set by GuildSceneFixture so existing PlayMode tests boot and verify class without advisor dialogue blocking them.
     public static bool SkipTutorialForTest;
+    public static bool FurnishedStartForTest; // a new hall with its counter, board and desk in place, as guilds founded before 0.2.6
 
     bool tutorialDialogueOpen;
     bool tutorialSkipConfirm;

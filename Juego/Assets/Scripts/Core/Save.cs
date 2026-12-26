@@ -26,6 +26,7 @@ namespace AdventurersGuild.Core
         public int NextTournamentDay; // version 86; older saves: 0, may hold one now
         public bool TavernWaiter;     // version 86; older saves: not hired
         public int MannequinWeapon;   // version 86: 1 + index in Storage of the weapon on show; 0: none
+        public bool BareHall;         // version 86: the hall started empty; older saves: known by the counter they placed
         public int SecretInvasionPool; // v0.3.0: hidden invasion threat from neglected dungeons
         public int[] Built; // per Building, by enum index
         public List<AdventurerData> Adventurers;
@@ -645,7 +646,7 @@ namespace AdventurersGuild.Core
         // 83: weapon chronicle/temper/enchantment (WeaponData.History); older saves load null.
         // 84: isekai titles & awakened class paths (UnlockedTitles, EquippedTitle, BossPath).
         // 85: dungeon overflows, world events & tavern feasts.
-        // 86: tournament cooldown, the tavern's hired waiter and the weapon on the mannequin; older saves: none.
+        // 86: tournament cooldown, the tavern's hired waiter and the weapon on the mannequin; older saves: none. BareHall: see SaveData.
         public const int Version = 86;
         const int OldDisplayCaseMaxLevel = 3;
         // A save from before happiness: each grudge already cost what a snub costs now. Never below 1, so nobody leaves on load.

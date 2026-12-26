@@ -1081,3 +1081,7 @@ Toda armadura que tenga versión femenina debe tener también la masculina (y al
 - Textos corregidos a lo que de verdad pasa: Taberna Gourmet, Caravana Real, Gran Luna de Sangre, trofeo de jefe, maniquí y minijuego de cocina. El texto de cada mascota se escribe solo a partir de sus números.
 - Escondidos porque no hacían nada: 9 títulos imposibles de ganar (no se cuentan), el «aura extraña» del altar y la opción de reflejo del agua.
 - Números nuevos: Festival de la Cosecha +6 de felicidad por amanecer; Fortuna Ancestral, una tirada más de rareza por cofre (antes decía +35%).
+
+## 2026-12-26: El salón vacío sigue vacío al cargar
+- Una partida nueva empieza sin muebles desde la 0.2.6. Si se guardaba antes de poner el mostrador, al cargar aparecía amueblada sola. Ahora se guarda cómo empezó (`BareHall`, versión 86).
+- Las pruebas de vida del gremio usan un salón amueblado; el inicio vacío tiene la suya (`BareHallTests`).

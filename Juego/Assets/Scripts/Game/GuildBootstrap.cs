@@ -327,7 +327,7 @@ public partial class GuildBootstrap : MonoBehaviour
         if (save != null && guild.Homes.Count > 0)
             guild.MapSavedPlots(TownPlan.Generate(effectiveHallSeed));
         bool hasSavedQuestCounter = save?.Placements != null && save.Placements.Exists(p => p != null && p.Piece == FurnitureType.Counter.ToString());
-        GuildHall.StartEmpty = !loadedFromSave || hasSavedQuestCounter;
+        GuildHall.StartEmpty = loadedFromSave ? save.BareHall || hasSavedQuestCounter : !FurnishedStartForTest;
         BuildHall(effectiveHallSeed);
         SpawnPlayerBody();
         ghostSeed = rng.Next();
@@ -615,6 +615,7 @@ public partial class GuildBootstrap : MonoBehaviour
         }
         var data = SaveFormat.Capture(guild, inFlight, outingMission != null ? new[] { outingMission } : null);
         data.HallSeed = hallSeed;
+        data.BareHall = GuildHall.StartEmpty;
         data.StoredPieces = storedPieces.ConvertAll(p => new PlacementData { Piece = Catalog[p.entry].model.ToString(), Seed = p.seed });
         data.Placements = placed.ConvertAll(p =>
         {

@@ -13,6 +13,7 @@ Leer `AUDITORIA_OPUS/EXECUTIVE_SUMMARY.md` y `AUDITORIA_OPUS/IMPROVEMENT_ROADMAP
 - **B4 guardado**: hecho.
 - **C6 modificador del contrato**: hecho.
 - **C1 bonos**: hecho; una prueba por bono en `BonusTests` y en combate en `BonusesInCombatTests`.
+- **Salón vacío al cargar** (aparecido en las pruebas): corregido.
 - **Sigue**: el resto de las etapas A, B, C1 y C6 de la hoja de ruta.
 
 ## Rama `overhaul/v0.2.5` — `v0.1.8` → `v0.3.0` (2026-12-26)

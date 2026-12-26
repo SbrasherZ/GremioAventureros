@@ -36,6 +36,7 @@ public abstract class GuildSceneFixture
         GuildBootstrap.Seed = 20261117;
         GuildBootstrap.NpcsArriveVerified = true; // the walk to the vocation crystal has its own test (ClassCrystalFlowTests)
         GuildBootstrap.SkipTutorialForTest = true; // existing PlayMode tests boot or verify class without the advisor dialogue blocking them
+        GuildBootstrap.FurnishedStartForTest = FurnishedStart; // a new hall is bare since 0.2.6: what needs a counter starts with one
 
         savedMaxDelta = Time.maximumDeltaTime;
         Time.maximumDeltaTime = MaxTestFrameSeconds;
@@ -57,6 +58,7 @@ public abstract class GuildSceneFixture
         yield return BootScene();
     }
 
+    protected virtual bool FurnishedStart => true;
     protected MemorySaveRepository Saves;
 
     // Also used to reboot mid-test, as reopening the game would.
@@ -91,6 +93,7 @@ public abstract class GuildSceneFixture
         GuildBootstrap.Seed = null;
         GuildBootstrap.NpcsArriveVerified = false;
         GuildBootstrap.SkipTutorialForTest = false;
+        GuildBootstrap.FurnishedStartForTest = false;
         InputSystem.RemoveDevice(Keys);
         InputSystem.RemoveDevice(Pointer);
         InputSystem.settings = savedSettings;
