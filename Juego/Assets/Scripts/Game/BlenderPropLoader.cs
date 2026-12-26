@@ -109,7 +109,7 @@ public static class BlenderPropLoader
             "PotionGreen" => MakeEmissive(matName, new Color(0.12f, 0.68f, 0.28f), new Color(0.12f, 0.68f, 0.28f) * 0.45f),
             "PotionAmber" => MakeEmissive(matName, new Color(0.88f, 0.56f, 0.10f), new Color(0.88f, 0.56f, 0.10f) * 0.45f),
             "WaterPool" => MakePbr(matName, null, null, new Color(0.18f, 0.62f, 0.78f), 0.12f, 0.94f),
-            "WaterFoam" => MakePbr(matName, null, null, new Color(0.68f, 0.88f, 0.96f), 0.05f, 0.86f),
+            "WaterFoam" => MakeGlass(matName, new Color(0.76f, 0.88f, 0.94f, 0.28f), 0.95f),
             "RoofSlate" => MakePbr(matName, "Terceros/Edificios/roof_slates_03/roof_slates_03_base", "Terceros/Edificios/roof_slates_03/roof_slates_03_nor", new Color(0.68f, 0.70f, 0.76f), 0f, 0.28f),
             "RoofClay" => MakePbr(matName, "Terceros/Edificios/clay_roof_tiles_02/clay_roof_tiles_02_base", "Terceros/Edificios/clay_roof_tiles_02/clay_roof_tiles_02_nor", new Color(0.84f, 0.54f, 0.38f), 0f, 0.25f),
 
@@ -145,6 +145,12 @@ public static class BlenderPropLoader
             mat.SetFloat("_BumpScale", 0.9f);
             mat.EnableKeyword("_NORMALMAP");
         }
+        return mat;
+    }
+
+    static Material MakeGlass(string name, Color tint, float smoothness)
+    {
+        var mat = new Material(MaterialFor(tint, 0.05f, Color.black, true, null, smoothness)) { name = name };
         return mat;
     }
 

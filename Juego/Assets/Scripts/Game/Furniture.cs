@@ -185,6 +185,16 @@ public static partial class Furniture
             FurnitureType.StreetLamp => $"Modelos/Gremio/Farol_v{variant}",
             FurnitureType.PlazaBench => $"Modelos/Gremio/BancoPlaza_v{variant}",
             FurnitureType.SmallWell => $"Modelos/Gremio/Pozo_v{variant}",
+            FurnitureType.Bench => $"Modelos/Gremio/BancoTaberna_v{variant}",
+            FurnitureType.Pedestal => $"Modelos/Gremio/Expositor_v{variant}",
+            FurnitureType.Hearth => $"Modelos/Gremio/Chimenea_v{variant}",
+            FurnitureType.ContractCabinet => $"Modelos/Gremio/Archivador_v{variant}",
+            FurnitureType.RealmOrb => $"Modelos/Gremio/OrbeReino_v{variant}",
+            FurnitureType.TrophyCase => $"Modelos/Gremio/VitrinaTrofeos_v{variant}",
+            FurnitureType.Hourglass => $"Modelos/Gremio/RelojArena_v{variant}",
+            FurnitureType.LiquorTable => $"Modelos/Gremio/MesitaLicores_v{variant}",
+            FurnitureType.VisitorChair => $"Modelos/Gremio/Silla_v{variant}",
+            FurnitureType.TreasureChest => $"Modelos/Mazmorra/Cofre_v{variant}",
             _ => null
         };
         if (fbxPath != null)
@@ -264,12 +274,23 @@ public static partial class Furniture
         {
             case FurnitureType.Chair:
             case FurnitureType.BossChair:
+            case FurnitureType.VisitorChair:
                 AddSeatMarker(root.transform, new Vector3(0f, 0.48f, 0.14f));
                 break;
 
             case FurnitureType.PlazaBench:
+            case FurnitureType.Bench:
                 foreach (float x in new[] { -0.50f, 0f, 0.50f })
                     AddSeatMarker(root.transform, new Vector3(x, 0.48f, 0.14f));
+                break;
+
+            case FurnitureType.Hearth:
+                CombatFx.AttachFireFx(root.transform, new Vector3(0f, 0.28f, -0.44f), 0.55f, true);
+                AddPointLight(root.transform, new Vector3(0f, 0.62f, -0.95f), new Color(1f, 0.55f, 0.25f), 8f, 3.0f, false);
+                break;
+
+            case FurnitureType.RealmOrb:
+                AddPointLight(root.transform, new Vector3(0f, 1.32f, 0f), new Color(0.28f, 0.80f, 1.0f), 3.0f, 1.2f, false);
                 break;
 
             case FurnitureType.Torch:
