@@ -69,8 +69,8 @@ public static class BlenderPropLoader
         Material m = matName switch
         {
             // Woods
-            "ChestWood2K" or "WoodA" or "GuildWood" => MakePbr(matName, "Terceros/Edificios/weathered_planks/weathered_planks_base", "Terceros/Edificios/weathered_planks/weathered_planks_nor", new Color(0.72f, 0.58f, 0.44f), 0f, 0.32f),
-            "DarkWoodA" or "GuildDarkWood" => MakePbr(matName, "Terceros/Edificios/rough_wood/rough_wood_base", "Terceros/Edificios/rough_wood/rough_wood_nor", new Color(0.42f, 0.30f, 0.22f), 0f, 0.26f),
+            "ChestWood2K" or "WoodA" or "GuildWood" or "WoodOak" => MakePbr(matName, "Terceros/Edificios/oak_veneer_01/oak_veneer_01_base", "Terceros/Edificios/oak_veneer_01/oak_veneer_01_nor", new Color(0.92f, 0.78f, 0.62f), 0f, 0.34f),
+            "DarkWoodA" or "GuildDarkWood" or "WoodDark" => MakePbr(matName, "Terceros/Edificios/oak_veneer_01/oak_veneer_01_base", "Terceros/Edificios/oak_veneer_01/oak_veneer_01_nor", new Color(0.54f, 0.36f, 0.24f), 0f, 0.30f),
             "ChestNobleWood2K" or "WoodB" or "GuildNobleWood" => MakePbr(matName, "Terceros/Edificios/oak_veneer_01/oak_veneer_01_base", "Terceros/Edificios/oak_veneer_01/oak_veneer_01_nor", new Color(0.66f, 0.34f, 0.20f), 0f, 0.48f),
             "DarkWoodB" or "GuildNobleDark" => MakePbr(matName, "Terceros/Edificios/oak_veneer_01/oak_veneer_01_base", "Terceros/Edificios/oak_veneer_01/oak_veneer_01_nor", new Color(0.36f, 0.18f, 0.10f), 0f, 0.45f),
             "CampBark2K" => MakePbr(matName, "Terceros/Edificios/pine_bark/pine_bark_base", "Terceros/Edificios/pine_bark/pine_bark_nor", new Color(0.80f, 0.70f, 0.60f), 0f, 0.15f),
@@ -78,16 +78,23 @@ public static class BlenderPropLoader
             // Stones & Rocks
             "CampRock2K" => MakePbr(matName, "Terceros/Cueva/modelos/boulder_01/textures/boulder_01_diff_2k", "Terceros/Cueva/modelos/boulder_01/textures/boulder_01_nor_gl_2k", new Color(0.84f, 0.82f, 0.78f), 0f, 0.15f),
             "CampAsh2K" => MakePbr(matName, "Terceros/Cueva/texturas/dark_rock/dark_rock_diff_2k", "Terceros/Cueva/texturas/dark_rock/dark_rock_nor_gl_2k", new Color(0.32f, 0.30f, 0.30f), 0f, 0.08f),
-            "AltarStone2K" or "Stone" or "CounterStone" => MakePbr(matName, "Terceros/Edificios/stone_brick_wall_001/stone_brick_wall_001_base", "Terceros/Edificios/stone_brick_wall_001/stone_brick_wall_001_nor", new Color(0.74f, 0.75f, 0.78f), 0f, 0.22f),
+            "AltarStone2K" or "Stone" or "CounterStone" => MakePbr(matName, "Terceros/Edificios/stone_brick_wall_001/stone_brick_wall_001_base", "Terceros/Edificios/stone_brick_wall_001/stone_brick_wall_001_nor", new Color(0.76f, 0.74f, 0.70f), 0f, 0.22f),
+            "StoneDark" => MakePbr(matName, "Terceros/Edificios/stone_brick_wall_001/stone_brick_wall_001_base", "Terceros/Edificios/stone_brick_wall_001/stone_brick_wall_001_nor", new Color(0.50f, 0.49f, 0.47f), 0f, 0.18f),
 
             // Metals
-            "ChestIron2K" or "CastIron2K" or "IronA" or "GuildIron" => MakePbr(matName, "Armaduras/texturas/acero_base", "Armaduras/texturas/acero_nor", new Color(0.36f, 0.38f, 0.42f), 0.88f, 0.58f),
+            "ChestIron2K" or "CastIron2K" or "IronA" or "GuildIron" or "Iron" => MakePbr(matName, "Armaduras/texturas/acero_base", "Armaduras/texturas/acero_nor", new Color(0.30f, 0.32f, 0.36f), 0.88f, 0.58f),
             "ChestBrass2K" or "BrassA" or "GuildBrass" or "AltarGold2K" or "ChestBronze2K" or "BronzeB" or "GuildBronze" => MakePbr(matName, "Armaduras/texturas/acero_borde_base", "Armaduras/texturas/acero_borde_nor", new Color(0.90f, 0.70f, 0.28f), 0.92f, 0.70f),
-            "ChestGold2K" or "GoldB" or "GuildGold" => MakePbr(matName, "Armaduras/texturas/acero_borde_base", "Armaduras/texturas/acero_borde_nor", new Color(0.98f, 0.82f, 0.32f), 0.95f, 0.78f),
+            "ChestGold2K" or "GoldB" or "GuildGold" or "Gold" => MakePbr(matName, "Armaduras/texturas/acero_borde_base", "Armaduras/texturas/acero_borde_nor", new Color(0.96f, 0.78f, 0.32f), 0.94f, 0.76f),
 
-            // Leather, Linen, Paper
-            "ChestLining2K" or "Leather" or "GuildLeather" => MakePbr(matName, "Terceros/Edificios/brown_leather/brown_leather_base", "Terceros/Edificios/brown_leather/brown_leather_nor", new Color(0.55f, 0.34f, 0.22f), 0f, 0.28f),
-            "ChestVelvet2K" => MakePbr(matName, "Terceros/Edificios/rough_linen/rough_linen_base", "Terceros/Edificios/rough_linen/rough_linen_nor", new Color(0.58f, 0.08f, 0.12f), 0f, 0.14f),
+            // Leather, Linen, Paper, Books, Rope
+            "ChestLining2K" or "Leather" or "GuildLeather" or "BookLeather" => MakePbr(matName, "Terceros/Edificios/brown_leather/brown_leather_base", "Terceros/Edificios/brown_leather/brown_leather_nor", new Color(0.55f, 0.32f, 0.18f), 0f, 0.28f),
+            "BookRed" => MakePbr(matName, "Terceros/Edificios/brown_leather/brown_leather_base", "Terceros/Edificios/brown_leather/brown_leather_nor", new Color(0.72f, 0.16f, 0.14f), 0f, 0.28f),
+            "BookBlue" => MakePbr(matName, "Terceros/Edificios/brown_leather/brown_leather_base", "Terceros/Edificios/brown_leather/brown_leather_nor", new Color(0.16f, 0.28f, 0.62f), 0f, 0.28f),
+            "BookGreen" => MakePbr(matName, "Terceros/Edificios/brown_leather/brown_leather_base", "Terceros/Edificios/brown_leather/brown_leather_nor", new Color(0.16f, 0.46f, 0.24f), 0f, 0.28f),
+            "ChestVelvet2K" or "Blanket" => MakePbr(matName, "Terceros/Edificios/rough_linen/rough_linen_base", "Terceros/Edificios/rough_linen/rough_linen_nor", new Color(0.62f, 0.16f, 0.16f), 0f, 0.14f),
+            "Linen" => MakePbr(matName, "Terceros/Edificios/rough_linen/rough_linen_base", "Terceros/Edificios/rough_linen/rough_linen_nor", new Color(0.94f, 0.90f, 0.82f), 0f, 0.12f),
+            "Rope" => MakePbr(matName, "Terceros/Edificios/rough_linen/rough_linen_base", "Terceros/Edificios/rough_linen/rough_linen_nor", new Color(0.74f, 0.62f, 0.44f), 0f, 0.14f),
+            "WaxSeal" => MakePbr(matName, null, null, new Color(0.72f, 0.12f, 0.12f), 0f, 0.65f),
             "ClothA" => MakePbr(matName, "Terceros/Edificios/rough_linen/rough_linen_base", "Terceros/Edificios/rough_linen/rough_linen_nor", new Color(0.62f, 0.14f, 0.14f), 0f, 0.15f),
             "ClothB" => MakePbr(matName, "Terceros/Edificios/rough_linen/rough_linen_base", "Terceros/Edificios/rough_linen/rough_linen_nor", new Color(0.14f, 0.24f, 0.52f), 0f, 0.18f),
             "PaperW" or "Parchment" => MakePbr(matName, "Terceros/Edificios/rough_linen/rough_linen_base", null, new Color(0.94f, 0.88f, 0.74f), 0f, 0.12f),
@@ -101,16 +108,18 @@ public static class BlenderPropLoader
             "PotionBlue" => MakeEmissive(matName, new Color(0.10f, 0.38f, 0.88f), new Color(0.10f, 0.38f, 0.88f) * 0.45f),
             "PotionGreen" => MakeEmissive(matName, new Color(0.12f, 0.68f, 0.28f), new Color(0.12f, 0.68f, 0.28f) * 0.45f),
             "PotionAmber" => MakeEmissive(matName, new Color(0.88f, 0.56f, 0.10f), new Color(0.88f, 0.56f, 0.10f) * 0.45f),
-            "WaterPool" => MakePbr(matName, null, null, new Color(0.12f, 0.48f, 0.65f), 0.15f, 0.94f),
+            "WaterPool" => MakePbr(matName, null, null, new Color(0.18f, 0.62f, 0.78f), 0.12f, 0.94f),
+            "WaterFoam" => MakePbr(matName, null, null, new Color(0.68f, 0.88f, 0.96f), 0.05f, 0.86f),
             "RoofSlate" => MakePbr(matName, "Terceros/Edificios/roof_slates_03/roof_slates_03_base", "Terceros/Edificios/roof_slates_03/roof_slates_03_nor", new Color(0.68f, 0.70f, 0.76f), 0f, 0.28f),
             "RoofClay" => MakePbr(matName, "Terceros/Edificios/clay_roof_tiles_02/clay_roof_tiles_02_base", "Terceros/Edificios/clay_roof_tiles_02/clay_roof_tiles_02_nor", new Color(0.84f, 0.54f, 0.38f), 0f, 0.25f),
 
             // Emissive
-            "CoalEmber" => MakeEmissive(matName, new Color(0.25f, 0.06f, 0.02f), new Color(1.0f, 0.30f, 0.04f) * 2.4f),
+            "CoalEmber" or "EmberGlow" => MakeEmissive(matName, new Color(0.95f, 0.38f, 0.06f), new Color(1.0f, 0.36f, 0.06f) * 2.6f),
+            "FlameCore" => MakeEmissive(matName, new Color(1.0f, 0.82f, 0.30f), new Color(1.0f, 0.76f, 0.22f) * 3.5f),
             "CoreCrystal" or "ManaGem" => MakeEmissive(matName, new Color(0.18f, 0.80f, 1.0f), new Color(0.20f, 0.82f, 1.0f) * 2.2f),
             "AppraisalGem" => MakeEmissive(matName, new Color(0.36f, 0.58f, 1.0f), new Color(0.32f, 0.56f, 1.0f) * 2.0f),
             "AppraisalGemGold" => MakeEmissive(matName, new Color(0.28f, 0.88f, 0.92f), new Color(0.24f, 0.85f, 0.95f) * 2.2f),
-            "WarmLamp" => MakeEmissive(matName, new Color(1.0f, 0.86f, 0.52f), new Color(1.0f, 0.74f, 0.25f) * 2.5f),
+            "WarmLamp" or "WarmGlow" => MakeEmissive(matName, new Color(1.0f, 0.86f, 0.52f), new Color(1.0f, 0.74f, 0.25f) * 2.6f),
             _ => null
         };
 
