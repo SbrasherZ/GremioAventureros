@@ -19,6 +19,7 @@ Leer `AUDITORIA_OPUS/EXECUTIVE_SUMMARY.md` y `AUDITORIA_OPUS/IMPROVEMENT_ROADMAP
 - **B4**: sumada la prueba del templado fallido (`PanelsTests`).
 - **Muebles y mascotas de Blender hundidos o acostados**: corregido.
 - **B1 pruebas en verde**: hecho; EditMode completo pasa en Unity.
+- **Pruebas comprobadas contra el error original**: hecho; tres huecos cerrados (C6, torneo, tecla F7).
 - **Sigue** (hoja de ruta): decisiones del autor A0 (repositorio) y B5 (fusionar a `master`), respuestas de `borradores/pendientes_del_autor.md`, muestra del estilo de arte, y luego C3 a C5.
 
 ## Rama `overhaul/v0.2.5` — `v0.1.8` → `v0.3.0` (2026-12-26)

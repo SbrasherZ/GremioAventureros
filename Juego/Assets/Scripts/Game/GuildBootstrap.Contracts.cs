@@ -279,6 +279,9 @@ public partial class GuildBootstrap
         }
     }
 
+    static List<DungeonModifier> AnnouncedModifiers(Mission mission) => mission is { IsDungeon: true, PostedDay: > 0 }
+        ? DungeonModifierRules.Roll(mission.DungeonSeed, mission.Rank, mission.BloodMoon) : new List<DungeonModifier>();
+
     bool DrawContractRow(ContractRow row, Mission mission, float s)
     {
         float rankW = Mathf.Round(ContractsRankWidth * s);
@@ -289,15 +292,8 @@ public partial class GuildBootstrap
         float tearH = Mathf.Round(ContractsTearHeight * s);
 
         string tags = ContractTags(row);
-        if (mission != null && mission.IsDungeon && mission.PostedDay > 0)
-        {
-            var mods = DungeonModifierRules.Roll(mission.DungeonSeed, mission.Rank, mission.BloodMoon);
-            if (mods.Count > 0)
-            {
-                string modTag = string.Join(", ", mods.ConvertAll(m => DungeonModifierRules.Name(m, Loc.IsEnglish)));
-                tags = tags.Length > 0 ? $"{tags}, {modTag}" : modTag;
-            }
-        }
+        string modTag = string.Join(", ", AnnouncedModifiers(mission).ConvertAll(m => DungeonModifierRules.Name(m, Loc.IsEnglish)));
+        if (modTag.Length > 0) tags = tags.Length > 0 ? $"{tags}, {modTag}" : modTag;
         string title = tags.Length > 0 ? $"{row.Name} ({tags})" : row.Name;
         string timing = row.OpensAtHour is int openHour
             ? (Loc.IsEnglish ? $"opens at {openHour:00}:00" : $"abre a las {openHour:00}:00")

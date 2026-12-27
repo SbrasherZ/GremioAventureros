@@ -124,6 +124,7 @@ namespace AdventurersGuild.Core.Tests
             for (int i = 0; i < 8; i++)
                 entrants.Add(new Adventurer($"Hero{i}", Rank.E) { Level = i + 1 });
 
+            g.Reputation = 40;
             var bracket = new GuildTournamentBracket(entrants, 300);
             var rng = new Random(42);
             int steps = 0;
@@ -137,7 +138,8 @@ namespace AdventurersGuild.Core.Tests
 
             Assert.AreEqual(300, bracket.AwardChampion(g));
             Assert.AreEqual(0, bracket.AwardChampion(g), "one purse per tournament");
-            Assert.AreEqual(30, g.Reputation);
+            Assert.AreEqual(40 + GuildTournamentBracket.Reputation, g.Reputation);
+            Assert.AreEqual(Rank.E, g.Rank, "50 reputation crosses the first threshold at once, without waiting for a load");
             Assert.AreEqual(700, g.Copper, "the guild pays the purse");
             Assert.AreEqual(300, bracket.Champion.Copper);
         }

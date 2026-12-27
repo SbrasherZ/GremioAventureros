@@ -23,9 +23,15 @@ public class PanelsTests : GuildSceneFixture
     [UnityTest, Timeout(120000)]
     public IEnumerator EachKeyOpensOnlyItsPanelAndEscClosesItWithoutPausing()
     {
-        bool body = FirstPersonBody.BodyOn;
+        // A Boss with a first-person body: F7 also hid it, and without one that never shows.
+        Game.Guild.PlayerLook = new CharacterLook { Name = "Prueba", Female = true, Values = new System.Collections.Generic.Dictionary<string, int> { { "chest", 35 }, { "height", 50 } } };
+        typeof(GuildBootstrap).GetMethod("SpawnPlayerBody", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(Game, null);
         PutBossAt(new Vector3(0f, 1.1f, -4f));
         yield return null;
+        yield return null;
+        var firstPerson = Object.FindAnyObjectByType<FirstPersonBody>();
+        Assert.IsTrue(firstPerson && firstPerson.Active, "the Boss has no body to toggle");
+        bool body = FirstPersonBody.BodyOn;
         foreach (var (key, panel) in PanelKeys)
         {
             yield return Press(key);
@@ -74,6 +80,41 @@ public class PanelsTests : GuildSceneFixture
         var loaded = SaveFormat.Restore(SaveFormat.Read(Saves.Json));
         Assert.AreEqual(before - EnchantRules.TemperCost(4), loaded.PlayerCopper, "the coins came back");
         Assert.AreEqual(3, loaded.PlayerGear.MainHand.Weapon.History.TemperLevel, "the level came back");
+    }
+
+    // Panels live in their own classes, not as more state inside the hall.
+    [Test]
+    public void EveryPanelIsItsOwnClassOutsideTheHall()
+    {
+        var panels = (System.Collections.IDictionary)typeof(GuildBootstrap).GetProperty("Panels", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(Game);
+        var types = new System.Collections.Generic.HashSet<System.Type>();
+        foreach (Panel p in System.Enum.GetValues(typeof(Panel)))
+        {
+            if (p == Panel.None) continue;
+            Assert.IsInstanceOf<GuildPanel>(panels[p], p.ToString());
+            Assert.IsNull(panels[p].GetType().DeclaringType, $"{p} is nested in another class");
+            Assert.IsTrue(types.Add(panels[p].GetType()), $"{p} shares its class");
+        }
+    }
+
+    // What the board row announces against the outing the hall really builds from that contract.
+    [Test]
+    public void TheBoardAnnouncesTheModifiersOfTheOutingItStarts()
+    {
+        const BindingFlags Any = BindingFlags.Instance | BindingFlags.Static | BindingFlags.NonPublic;
+        var party = new[] { new Adventurer("Ana") };
+        var rng = new System.Random(4);
+        int withModifiers = 0;
+        for (int i = 0; i < 200; i++)
+        {
+            var m = Game.Guild.Dungeon((Rank)(i % 5), Mission.MinDifficulty + rng.NextDouble() * 0.5, "Mazmorra " + i % 3);
+            m.PostedDay = 1 + i % 9;
+            var announced = (System.Collections.Generic.List<DungeonModifier>)typeof(GuildBootstrap).GetMethod("AnnouncedModifiers", Any).Invoke(null, new object[] { m });
+            var outing = (Outing)typeof(GuildBootstrap).GetMethod("BuildGuildOuting", Any).Invoke(Game, new object[] { m, party });
+            CollectionAssert.AreEqual(DungeonDirector.Plan(m, PartyProfile.Of(party), outing.Seed).Modifiers, announced, $"contract {i}");
+            if (announced.Count > 0) withModifiers++;
+        }
+        Assert.Greater(withModifiers, 20, "nothing was compared");
     }
 
     [UnityTest, Timeout(60000)]
