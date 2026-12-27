@@ -415,6 +415,7 @@ public static partial class Furniture
             case FurnitureType.Chandelier:
                 OffsetChildrenY(root.transform, 2.36f);
                 AddPointLight(root.transform, new Vector3(0f, 2.90f, 0f), WarmLight, 13f, 3.2f, false);
+                root.AddComponent<HangingChain>();
                 break;
 
             case FurnitureType.StreetLamp:

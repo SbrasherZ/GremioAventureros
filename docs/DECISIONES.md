@@ -1125,3 +1125,66 @@ Toda armadura que tenga versión femenina debe tener también la masculina (y al
 - Sillas: los modelos de Blender tenían el respaldo del lado contrario. Se corrige al cargarlos, y el sillón del Jefe mira al escritorio.
 - Pruebas cambiadas: el escudo del gremio se busca por su imagen, no por el material exacto; la del tutorial usa la última línea del diálogo, que pasó de 2 a 3 en la v0.3.0.
 - **Dirección para el gremio nuevo** (autor): «no lo quiero muy toon pero tampoco foto realista... porque rompe que es un juego tipo anime». Un mismo rincón en realista estilizado y en anime pintado, con un personaje al lado; elige él.
+
+## 2026-12-27: El gremio nuevo, aprobado, y paso 1 en el juego (edificio vacío)
+Aprobado por el autor sobre las muestras de Blender (`docs/galeria/gremio_nuevo/`):
+- **Estilo**: salón «realista estilizado» (A) y armaduras en la mezcla C: piel y forma de los personajes en anime, armaduras más reales.
+- **El edificio viene dado; los muebles los coloca el jugador**, también el mostrador y el tablón («el tablon decide el jefe donde ponerlo»).
+- **Plano nuevo**: recepción 18 x 18 igual que antes; Sala del Jefe y sala de clase de 12 x 9 una al lado de la otra, al este («que no sobre eso xd»); almacén 7 x 5. **Se saca la habitación del Jefe** («solo agrega espacio al pedo»; reemplaza lo del 2026-11-18 y 2026-11-22). El lado oeste queda libre para lo que decida el Jefe a futuro: comedor, sala social, taberna.
+- **El Cristal de vocación viene con la sala de clase**: ya no se coloca (reemplaza el cristal gratis del catálogo).
+- **Mostrador único con tienda al lado**, progresivo: nivel 1, 2 y 3 (rangos F, E, C) con 1, 2 y 3 filas y 10, 15 y 20 casillas de hasta 20 unidades; armas y armaduras, una por casilla. La recepcionista rellena desde el almacén y vende solo lo expuesto. Se termina el stock infinito de la Corona. Pendiente en el juego.
+- **Venta mano a mano** del Jefe: el cliente pide algo que no está en la tienda, el Jefe lo busca en el almacén, contesta que sí o que no y el cliente decide. Pendiente.
+- **Fila tapada por un pilar**: el juego avisa y deja colocar el mostrador igual («Sí, solo avisar»). Pendiente.
+- **Almacén** con estantería, armero y perchero que muestran lo guardado, y tres tamaños (7 x 5, 9 x 7, 9 x 10). **Sala del Jefe** con tres niveles (F, D, B), del despacho al salón del trono. Pendiente.
+- **Tres gráficos**: Alto lleva todo el detalle; Medio y Bajo, la misma forma con menos triángulos y texturas («cambiar sus graficos mas no su forma ni apariencia»).
+
+Paso 1, ya en el código (`GuildBuilding.cs`, `GuildHall.cs`, `herramientas/blender/gremio_nuevo/edificio_unity.py`):
+- Otro plano que no sea el inicial sigue usando las paredes hechas por código.
+- Las piezas se juntan por habitación y material al cargar; el nivel gráfico elige la versión.
+- Por fuera, piedra, madera, postigos y tejas se hacen por código sobre las paredes nuevas: en Blender el edificio se modeló desde adentro.
+- El escudo del gremio va sobre cada puerta y en los cuatro pilares, en lugar del escudo de la muestra.
+- **Partidas viejas (guardado versión 87)**: lo colocado en la sala de clase y en la del Jefe se corre con su habitación; lo de la habitación del Jefe se devuelve y se reembolsa; lo que cae sobre un pilar se corre al lugar libre más cercano o se reembolsa.
+- Números: entrada 2,76 m (antes 3); sala de clase 5,2 m de pared (antes 3,4); círculo 2,4 m de radio (antes 2,05); los NPC verifican su clase a 1,65 m del cristal (antes 0,9), fuera de las gradas; faroles 6,5 m y 1,6 de intensidad.
+
+## 2026-12-27: Techo medieval alto en el gremio nuevo
+- Idea del hermano del autor (buscar «medieval roof design»); el autor eligió la propuesta de la derecha de `docs/galeria/gremio_nuevo/techo_boceto.jpg`: «si, hace el techo alto de la derecha».
+- Todo el edificio a 42 grados (antes 18 la recepción). Punta en metros: recepción 12,5 (antes 7,4), sala de clase 9,25 (7,6), Sala del Jefe 7,45 (5,0), almacén 5,45 (4,3). Los 42 grados son criterio propio: la búsqueda no dio una medida.
+- Por dentro, arcos de madera entre los cuatro pilares, que llegan hasta el techo. Por fuera, torrecita con vidrios en la punta, dos ventanas en el tejado del frente y un frontón más alto sobre la puerta (8,6 m, antes 6,1). La torrecita y las ventanas están abiertas hacia adentro.
+- No cambian el plano, las paredes, las puertas ni los muebles. El candelabro estira su cadena hasta el techo (`HangingChain`).
+- Luces nuevas, sin sombras: tres a 7 m para las vigas y una bajo la torrecita. La pendiente está en dos lugares que tienen que coincidir: `PITCH` en `distribucion.py` y `RoofPitch` en `GuildHall.cs`.
+
+## 2026-12-27: Precios de las mejoras del gremio nuevo, aprobados
+Propuestos por la sesión y aprobados por el autor («Ta perfecto»). Cada mejora pide las dos cosas: que el gremio llegue al rango («el requisito es subir de tier el gremio tambien») y pagarla. Sin construir todavía: pasos 2, 3 y 4.
+
+| Mejora | Rango | Plata | Materiales |
+|---|---|---|---|
+| Mostrador nivel 1 | F | gratis | – |
+| Mostrador nivel 2 | E | 20 | 40 madera |
+| Mostrador nivel 3 | C | 80 | 80 madera, 20 piedra |
+| Almacén nivel 2 | E | 25 | 40 madera, 40 piedra |
+| Almacén nivel 3 | C | 90 | 80 madera, 80 piedra |
+| Sala del Jefe nivel 2 | D | 50 | 60 madera, 40 piedra |
+| Sala del Jefe nivel 3 | B | 200 | 60 madera, 150 piedra |
+
+- Base: en la prueba del día completo un gremio nuevo gana unas 6 de plata por día en rango F. Los de rango D, C y B son una estimación.
+
+Murallas, también aprobadas («sí, dejá así las murallas»): la plata queda igual; cambian el requisito, de reputación a rango del gremio, y se suman materiales. Quien ya tenga una muralla la conserva. Sin construir (`WallRules`):
+
+| Muralla | Rango | Plata | Materiales |
+|---|---|---|---|
+| 1. Empalizada simple | F | 10 | 40 madera |
+| 2. Empalizada reforzada | E | 30 | 80 madera |
+| 3. Piedra rústica | D | 80 | 40 madera, 100 piedra |
+| 4. Sillares | C | 200 | 60 madera, 200 piedra |
+| 5. Imperial | A | 500 | 100 madera, 400 piedra |
+
+- Motivo: hoy la 5 se compra con 80 de reputación, en rango E. Las 4 y 5 piden más piedra de la que entra en el almacén inicial (150): primero hay que ampliarlo.
+
+## 2026-12-27: La carga de una escena se pide al final del cuadro
+- Unity se colgaba en `GuildGateTests` al cruzar el portón, con y sin el edificio nuevo. Visto con la pila nativa: el hilo principal borraba los objetos del mapa que se cierra mientras el de carga leía la escena, y cada uno esperaba el candado del otro. Las llamadas trabadas son del editor.
+- `SceneSwitch.Load` pide la escena cuando el cuadro ya terminó de borrar (`AfterDestroys`). `WaitForEndOfFrame` no sirve: en las corridas batch no llega. Las pruebas en juego cargan igual, con `LoadAfterDestroys`: antes se colgaban `PopulationTests` y `PrebetaReportBugTests`.
+
+## 2026-12-27: NPC vivos, enfoque aprobado
+- Autor: «Quiero que se sientan mas "vivos"»; a la propuesta de meta personal, elegir por puntaje y motivo visible: «Si si, está bien».
+- Pidió además más contenido, más textos y que no sea «tanto ir del punto A al punto B, sino que su IA interno tenga mas "inteligencia" que lo programado». Desarrollado en `borradores/npc_vivos.md`, que espera su sí. Sin construir.
+- Tono de las frases y las 12 metas, aprobados («Si, me gustan, prepara la primera tanda»). Tanda 1 preparada en `borradores/npc_vivos_tanda1.md`; pesos y frases esperan su sí.

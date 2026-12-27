@@ -88,7 +88,7 @@ namespace AdventurersGuild.Core.Tests
             StringAssert.Contains("\"Family\":16", json);
             StringAssert.Contains("\"Family\":17", json);
             StringAssert.Contains("\"Family\":15", json);
-            Assert.AreEqual(86, SaveFormat.Version); // 86: tournament cooldown
+            Assert.AreEqual(87, SaveFormat.Version); // 87: the new hall
             var r = SaveFormat.Restore(SaveFormat.Read(json));
             for (int i = 0; i < g.Adventurers.Count; i++)
             {
@@ -471,6 +471,27 @@ namespace AdventurersGuild.Core.Tests
         }
 
         [Test]
+        public void Version86PlacementsFollowTheirRoomToTheNewHall()
+        {
+            const string v86 = "{\"Version\":86,\"Placements\":["
+                + "{\"Piece\":\"Rug\",\"X\":-13,\"Z\":0},"          // middle of the class room
+                + "{\"Piece\":\"Banner\",\"X\":-16.75,\"Z\":0},"    // on its west wall
+                + "{\"Piece\":\"Banner\",\"X\":15,\"Z\":5.75},"     // on the office's north wall
+                + "{\"Piece\":\"BossDesk\",\"X\":18,\"Z\":1},"      // in the office
+                + "{\"Piece\":\"Bed\",\"X\":20,\"Z\":10},"          // in the quarters, gone
+                + "{\"Piece\":\"ClassCrystal\",\"X\":2,\"Z\":3},"   // the class room has its own
+                + "{\"Piece\":\"Counter\",\"X\":0,\"Z\":11}]}";
+            var placed = SaveFormat.Read(v86).Placements;
+            CollectionAssert.AreEqual(new[] { "Rug", "Banner", "Banner", "BossDesk", "Bed", "Counter" }, placed.Select(p => p.Piece));
+            Assert.AreEqual((15f, 9.5f), (placed[0].X, placed[0].Z));
+            Assert.AreEqual((9.25f, 9.5f), (placed[1].X, placed[1].Z), "a wall piece stays on its wall");
+            Assert.AreEqual((15f, 4.75f), (placed[2].X, placed[2].Z));
+            Assert.AreEqual((18f, 1f), (placed[3].X, placed[3].Z));
+            Assert.AreEqual((SaveFormat.NowherePlace, SaveFormat.NowherePlace), (placed[4].X, placed[4].Z), "outside every room: refunded on loading");
+            Assert.AreEqual((0f, 11f), (placed[5].X, placed[5].Z));
+        }
+
+        [Test]
         public void Version30PlacementsMoveWithTheirOldRoom()
         {
             const string v30 = "{\"Version\":30,\"Placements\":["
@@ -480,7 +501,7 @@ namespace AdventurersGuild.Core.Tests
             var data = SaveFormat.Read(v30);
             Assert.AreEqual(SaveFormat.Version, data.Version);
             Assert.AreEqual(3, data.Placements.Count);
-            Assert.AreEqual((-13f, 0f), (data.Placements[0].X, data.Placements[0].Z));
+            Assert.AreEqual((15f, 9.5f), (data.Placements[0].X, data.Placements[0].Z)); // and with the class room again in version 87
             Assert.AreEqual((0f, 10f), (data.Placements[1].X, data.Placements[1].Z));
             Assert.AreEqual((0f, 0f), (data.Placements[2].X, data.Placements[2].Z));
         }

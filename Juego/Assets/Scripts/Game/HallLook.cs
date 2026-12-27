@@ -13,7 +13,7 @@ public sealed class HallLook : MonoBehaviour
     const float KeyIntensity = 44f, KeyRange = 16f, KeyAngle = 128f;
     const float KeyHeight = 5.6f;       // under the roof, over the beams
     const float KeyShadowFrom = 2.2f;   // metres below the light where shadows start: past the beams, or they would stripe the floor
-    const float KeySide = 3f;           // west of the hall's middle, so shadows fall to one side; halfway between two trusses, or it burns the near one
+    const float KeySide = 0f;           // of the hall's middle: halfway between the two trusses, or it burns the near one
     const float FillIntensity = 3.8f, FillRange = 14f, FillHeight = 3.4f, FillAt = 0.28f; // of the hall's size, from its middle
 
     const float RoomLampHeight = 2.7f, RoomLampIntensity = 3f;

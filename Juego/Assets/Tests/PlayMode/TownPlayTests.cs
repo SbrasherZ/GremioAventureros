@@ -296,6 +296,7 @@ public class TownPlayTests : GuildSceneFixture
         }
 
         PutBossAt(counter.TransformPoint(new Vector3(0f, 1.1f, 1.1f))); // behind the shop counter
+        Boss.transform.rotation = Quaternion.LookRotation(-counter.forward); // E opens it only for who looks at it (2026-12-09)
         Time.timeScale = TimeScale;
         yield return Until(() =>
         {

@@ -64,7 +64,7 @@ public abstract class GuildSceneFixture
     // Also used to reboot mid-test, as reopening the game would.
     protected IEnumerator BootScene()
     {
-        yield return SceneManager.LoadSceneAsync("SampleScene");
+        yield return SceneSwitch.LoadAfterDestroys("SampleScene");
         // The [RuntimeInitializeOnLoadMethod] boots run once per Play session, in the runner's first scene,
         // which this load destroys; call the same Boot methods again.
         Game = Boot<GuildBootstrap>();

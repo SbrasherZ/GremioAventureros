@@ -17,7 +17,7 @@ public static class GuildHall
     const float WallWoodThick = Thick + 0.04f;     // 0.54 m (1 cm recessed inside pier wood)
     const float WallBraceThick = Thick + 0.02f;    // 0.52 m (1 cm recessed inside studs/sill/plate)
     const float WallPlasterThick = Thick - 0.06f;  // 0.44 m
-    const float DoorHalf = 1.5f; // 3 m main entrance half-width
+    const float DoorHalf = 1.38f; // 2.76 m main entrance half-width
     const float EntranceJambWidth = 0.25f;
     const float EntranceFrameThick = Thick + 0.12f;
     public const float EntranceLeafWidth = DoorHalf;
@@ -32,20 +32,21 @@ public static class GuildHall
     // The Boss's office door (Reception side) is the showy one: wider, taller, heavy carved frame with the guild emblem.
     const float GrandDoorClear = 1.8f, GrandDoorHalf = GrandDoorClear * 0.5f, GrandDoorHeight = 2.9f;
     const float GrandDoorJambWidth = 0.24f, GrandDoorFrameThick = Thick + 0.22f;
-    static CellEdge grandDoorWall;
-    static bool hasGrandDoor;
-    static bool IsGrandDoorWall(CellEdge e) => hasGrandDoor && e.Equals(grandDoorWall);
+    static readonly List<CellEdge> grandDoorWalls = new List<CellEdge>();
+    static bool IsGrandDoorWall(CellEdge e) => grandDoorWalls.Contains(e);
+    static bool IsGrandDoor(Door d) => grandDoorWalls.Exists(w => w.Contains(d.Edge));
+    static bool modelled; // the building of Resources/GremioNuevo stands on this plan (GuildBuilding), not the code-built one
     const float Base = 1.2f;
     const float Win = 0.6f, SmallWin = 0.35f;
     const float WindowSpacing = 3.0f, WindowEdgeClearance = 0.8f;
-    const float CircleEdgeClearance = 0.6f, CircleDaisRadius = 2.05f, CirclePylonOrbit = 2.45f, CirclePylonRadius = 0.15f;
+    const float CircleEdgeClearance = 0.6f, CircleDaisRadius = 2.4f, CirclePylonOrbit = 2.86f, CirclePylonRadius = 0.15f;
     public static float CircleScale { get; private set; } = 1f;
     const float RoofOverhang = 0.5f;
     const float ReceptionTrussY = 4.0f;
 
     // Named wall and ridge heights per room kind; Reception is always the tallest.
     public const float ReceptionWallTop = 4.4f, ReceptionRidgeY = 7.4f;
-    public const float ClassRoomWallTop = 3.4f, ClassRoomRidgeY = 5.4f;
+    public const float ClassRoomWallTop = 5.2f, ClassRoomRidgeY = 7.6f;
     public const float BossOfficeWallTop = 3.4f, BossOfficeRidgeY = 5.0f;
     public const float BossQuartersWallTop = 3.4f, BossQuartersRidgeY = 5.0f;
     public const float StorageWallTop = 3.2f, StorageRidgeY = 4.3f;
@@ -60,6 +61,18 @@ public static class GuildHall
         RoomKind.Storage => StorageWallTop,
         _ => DefaultWallTop,
     };
+
+    // The modelled building's roofs are a medieval hall's, 42 degrees (author, 2026-12-27); PITCH in distribucion.py. Every ridge runs along x.
+    public const float RoofPitch = 0.9f;
+
+    static float RidgeOf(Room room) => modelled ? WallTopOf(room.Kind) + RoofPitch * room.Rect.Depth * 0.5f : RidgeYOf(room.Kind);
+
+    // Underside of the modelled roof's boards over a spot; NaN outdoors or in a code-built hall.
+    public static float RoofOver(Vector3 p)
+    {
+        var room = modelled ? RoomAt(p) : null;
+        return room == null ? float.NaN : RidgeOf(room) - RoofPitch * Mathf.Abs(p.z - (room.Rect.ZMin + room.Rect.ZMax) * 0.5f);
+    }
 
     public static float RidgeYOf(RoomKind kind) => kind switch
     {
@@ -601,14 +614,12 @@ public static class GuildHall
         EntrancePoint = new Vector3(entCenter.x, 1f, entCenter.z + 1.0f);
         EntranceOutside = new Vector3(entCenter.x, 1f, entCenter.z - 6.0f);
 
-        hasGrandDoor = false;
-        var bossOffice = CurrentPlan.Rooms.FirstOrDefault(r => r.Kind == RoomKind.BossOffice);
-        if (bossOffice != null && reception.Rect.TrySharedEdge(bossOffice.Rect, out var sharedOffice)
-            && CurrentPlan.Doors.Any(d => !d.IsEntrance && d.Connects(reception.Id) && d.Connects(bossOffice.Id)))
-        {
-            grandDoorWall = sharedOffice;
-            hasGrandDoor = true;
-        }
+        modelled = GuildBuilding.Fits(CurrentPlan);
+        grandDoorWalls.Clear();
+        foreach (var room in CurrentPlan.Rooms)
+            if ((room.Kind == RoomKind.BossOffice || (modelled && room.Kind == RoomKind.ClassRoom)) && reception.Rect.TrySharedEdge(room.Rect, out var shared)
+                && CurrentPlan.Doors.Any(d => !d.IsEntrance && d.Connects(reception.Id) && d.Connects(room.Id)))
+                grandDoorWalls.Add(shared);
 
         var storage = CurrentPlan.Rooms.FirstOrDefault(r => r.Kind == RoomKind.Storage);
         Door storageDoor = storage != null
@@ -643,11 +654,11 @@ public static class GuildHall
         {
             var cInner = InnerRect(classRoom.Rect);
             Circle = new Vector3((classRoom.Rect.XMin + classRoom.Rect.XMax) * 0.5f, 0f, (classRoom.Rect.ZMin + classRoom.Rect.ZMax) * 0.5f);
-            CrystalSpot = new Vector3(cInner.xMin + 0.35f, 0f, cInner.yMax - 0.85f);
+            CrystalSpot = modelled ? GuildBuilding.Crystal : new Vector3(cInner.xMin + 0.35f, 0f, cInner.yMax - 0.85f);
             float halfRoom = Mathf.Min(cInner.width, cInner.height) * 0.5f;
             float pylonScale = (halfRoom - CircleEdgeClearance - CirclePylonRadius) / (CirclePylonOrbit * Mathf.Sqrt(0.5f));
             float daisScale = (halfRoom - CircleEdgeClearance) / CircleDaisRadius;
-            CircleScale = Mathf.Clamp(Mathf.Min(pylonScale, daisScale), 0.3f, 1f);
+            CircleScale = modelled ? 1f : Mathf.Clamp(Mathf.Min(pylonScale, daisScale), 0.3f, 1f);
         }
         else
         {
@@ -696,7 +707,7 @@ public static class GuildHall
                 clear.Add(Rect.MinMaxRect(dc.x - DoorHalf, dc.z + HalfThick, dc.x + DoorHalf, dc.z + HalfThick + 1.0f));
                 continue;
             }
-            float dHalf = hasGrandDoor && grandDoorWall.Contains(d.Edge) ? GrandDoorHalf : InnerDoorHalf;
+            float dHalf = IsGrandDoor(d) ? GrandDoorHalf : InnerDoorHalf;
             if (d.Edge.IsHorizontal)
                 clear.Add(Rect.MinMaxRect(dc.x - dHalf, dc.z - HalfThick - 1.0f, dc.x + dHalf, dc.z + HalfThick + 1.0f));
             else
@@ -763,7 +774,7 @@ public static class GuildHall
                     float dcCoord = horiz ? d.Edge.ZMin : d.Edge.XMin;
                     if (!Mathf.Approximately(dcCoord, wallCoord)) continue;
                     float dMid = horiz ? (d.Edge.XMin + d.Edge.XMax) * 0.5f : (d.Edge.ZMin + d.Edge.ZMax) * 0.5f;
-                    float dCut = (hasGrandDoor && grandDoorWall.Contains(d.Edge) ? GrandDoorHalf + GrandDoorJambWidth : InnerDoorHalf + InnerDoorJambWidth) + 0.15f;
+                    float dCut = (IsGrandDoor(d) ? GrandDoorHalf + GrandDoorJambWidth : InnerDoorHalf + InnerDoorJambWidth) + 0.15f;
                     float cut0 = dMid - dCut, cut1 = dMid + dCut;
                     var next = new List<(float a, float b)>();
                     foreach (var p in pieces)
@@ -904,14 +915,14 @@ public static class GuildHall
         foreach (var room in CurrentPlan.Rooms)
         {
             var r = room.Rect;
-            k.Box(style.Planks, new Vector3((r.XMin + r.XMax) * 0.5f, -0.05f, (r.ZMin + r.ZMax) * 0.5f),
+            if (!modelled) k.Box(style.Planks, new Vector3((r.XMin + r.XMax) * 0.5f, -0.05f, (r.ZMin + r.ZMax) * 0.5f),
                 new Vector3(r.Width, 0.1f, r.Depth));
         }
 
         // Entrance threshold.
         var entrance = CurrentPlan.Entrance;
         var entPos = DoorCenter(entrance, 0f);
-        k.Box(style.Stone, new Vector3(entPos.x, -0.02f, entPos.z - 0.05f), new Vector3(2 * DoorHalf, 0.06f, 0.7f));
+        if (!modelled) k.Box(style.Stone, new Vector3(entPos.x, -0.02f, entPos.z - 0.05f), new Vector3(2 * DoorHalf, 0.06f, 0.7f));
 
         // 2. Corner piers at every unique wall vertex so corners of differing heights meet cleanly without z-fighting.
         var cornerHeights = new Dictionary<(int x, int z), float>();
@@ -943,17 +954,17 @@ public static class GuildHall
                 NoteCorner(seg.XMax, seg.ZMax, top);
                 bool hasEnt = entrance != null && seg.Edge.Contains(entrance.Edge);
                 bool isHearthSeg = hasHearthSegment && room.Kind == RoomKind.Reception && seg.Equals(hearthSegment);
-                var windows = ComputeWindows(seg, room, hasEnt, isHearthSeg, quartersLongestExt);
+                var windows = modelled ? GuildBuilding.WindowsOf(seg) : ComputeWindows(seg, room, hasEnt, isHearthSeg, quartersLongestExt);
                 float yaw = seg.Side switch { WallSide.North => 0f, WallSide.South => 180f, WallSide.East => 90f, _ => -90f };
                 float segMid = seg.Edge.IsHorizontal ? (seg.XMin + seg.XMax) * 0.5f : (seg.ZMin + seg.ZMax) * 0.5f;
                 float doorMid = hasEnt ? (entPos.x - segMid) : 0f;
-                BuildWallSegment(k, seg.Edge, yaw, top, windows, hasDoor: hasEnt, isEntrance: hasEnt, doorOffset: doorMid, isBossQuarters: room.Kind == RoomKind.BossQuarters);
+                if (modelled) OuterFace(k, seg, yaw, top, windows, hasEnt ? doorMid : float.NaN);
+                else BuildWallSegment(k, seg.Edge, yaw, top, windows, hasDoor: hasEnt, isEntrance: hasEnt, doorOffset: doorMid, isBossQuarters: room.Kind == RoomKind.BossQuarters);
                 allWallSegments.Add((seg.Edge, top, hasEnt, hasEnt, doorMid, windows, yaw));
             }
         }
 
         var rooms = CurrentPlan.Rooms;
-        hasGrandDoor = false;
         for (int i = 0; i < rooms.Count; i++)
         {
             for (int j = i + 1; j < rooms.Count; j++)
@@ -969,37 +980,36 @@ public static class GuildHall
                     ? ((shared.IsHorizontal ? (door.Edge.XMin + door.Edge.XMax) * 0.5f : (door.Edge.ZMin + door.Edge.ZMax) * 0.5f) - segMid)
                     : 0f;
                 float yaw = shared.IsHorizontal ? 0f : 90f;
-                if (hasDoor && (rooms[i].Kind == RoomKind.Reception && rooms[j].Kind == RoomKind.BossOffice
-                    || rooms[i].Kind == RoomKind.BossOffice && rooms[j].Kind == RoomKind.Reception))
-                {
-                    grandDoorWall = shared;
-                    hasGrandDoor = true;
-                }
-                BuildWallSegment(k, shared, yaw, top, null, hasDoor: hasDoor, isEntrance: false, doorOffset: doorMid, isBossQuarters: false);
+                if (!modelled) BuildWallSegment(k, shared, yaw, top, null, hasDoor: hasDoor, isEntrance: false, doorOffset: doorMid, isBossQuarters: false);
                 allWallSegments.Add((shared, top, hasDoor, false, doorMid, null, yaw));
             }
         }
 
         foreach (var kv in cornerHeights)
-            CornerPier(k, new Vector3(kv.Key.x, 0f, kv.Key.z), kv.Value);
+            if (!modelled || IsOuterCorner(kv.Key.x, kv.Key.z))
+                CornerPier(k, new Vector3(kv.Key.x, 0f, kv.Key.z), kv.Value);
 
         // 4. Gables and Reception interior trusses + south entrance gable with guild emblem.
         foreach (var room in CurrentPlan.Rooms)
         {
-            RoomGables(k, room);
+            if (modelled) OuterGables(k, room); else RoomGables(k, room);
             if (room.Kind == RoomKind.Reception)
             {
-                Trusses(k, room);
+                if (!modelled) Trusses(k, room);
                 SouthEntranceGable(k, entPos, WallTopOf(room.Kind));
             }
         }
 
         // 5. Hearth chimney stack outside Reception.
-        k.Box(style.Stone, hearthChimneySpot + Vector3.up * 3.8f, new Vector3(0.8f, 7.6f, 1.3f));
-        k.Box(style.Stone, hearthChimneySpot + Vector3.up * 7.65f, new Vector3(0.95f, 0.12f, 1.45f));
+        if (!modelled)
+        {
+            k.Box(style.Stone, hearthChimneySpot + Vector3.up * 3.8f, new Vector3(0.8f, 7.6f, 1.3f));
+            k.Box(style.Stone, hearthChimneySpot + Vector3.up * 7.65f, new Vector3(0.95f, 0.12f, 1.45f));
+        }
 
         // 6. Summoning circle in ClassRoom (scaled so >= 0.6 m floor stays free all round).
-        SummoningCircle(k);
+        if (modelled) GuildBuilding.GuildShields(k);
+        else SummoningCircle(k);
 
         Attach(k.Build("Edificio"), root);
         BuildEntranceLeaves(root.transform, style);
@@ -1012,6 +1022,7 @@ public static class GuildHall
 
         // 8. Floor and wall colliders.
         Colliders(root, allWallSegments);
+        if (modelled) GuildBuilding.Raise(root, taken);
 
         // 9. Starting furniture (free from the Crown).
         var entSeg = allWallSegments.FirstOrDefault(w => w.isEntrance);
@@ -1239,6 +1250,147 @@ public static class GuildHall
         k.Pop();
     }
 
+    // ---- The modelled building's outside: Blender made the rooms and the walls' plaster; stone, timber and shutters go on here ----
+
+    const float OuterWoodFace = 0.29f, OuterStoneFace = 0.31f, OuterDepth = 0.13f; // metres from the wall's middle; how deep they go in
+    static float OuterZ(float face) => face - OuterDepth * 0.5f;
+
+    // A building corner: only one room has a corner there, or the wall steps back. Where a side wall just meets a longer one, a pier would show inside.
+    static bool IsOuterCorner(int x, int z)
+    {
+        bool xEdge = false, zEdge = false;
+        foreach (var room in CurrentPlan.Rooms)
+        {
+            var r = room.Rect;
+            if (z > r.ZMin && z < r.ZMax && (x == r.XMin || x == r.XMax)) zEdge = true;
+            if (x > r.XMin && x < r.XMax && (z == r.ZMin || z == r.ZMax)) xEdge = true;
+        }
+        return !xEdge && !zEdge;
+    }
+
+    static void OuterFace(FurnitureKit k, WallSegment seg, float yaw, float top, List<(float offset, bool small)> windows, float door)
+    {
+        var s = k.S;
+        float half = seg.Length * 0.5f, flip = yaw == 180f || yaw == 90f ? -1f : 1f; // offsets run along the world's axis
+        const float WindowHalf = GuildBuilding.WindowHalf, Sill = GuildBuilding.WindowSill, Head = GuildBuilding.WindowHead, Post = 0.17f;
+        float plate = top - 0.2f, low = Base + 0.16f, doorHalf = DoorHalf + 0.24f;
+        k.Push(new Vector3((seg.XMin + seg.XMax) * 0.5f, 0f, (seg.ZMin + seg.ZMax) * 0.5f), yaw);
+        void Timber(float x, float y, float w, float h) => k.Box(s.DarkWood, new Vector3(x, y, OuterZ(OuterWoodFace)), new Vector3(w, h, OuterDepth));
+        bool hasDoor = !float.IsNaN(door);
+        float d = hasDoor ? door * flip : 0f;
+        foreach (var (a, b) in hasDoor ? new[] { (-half, d - doorHalf), (d + doorHalf, half) } : new[] { (-half, half) })
+        {
+            k.Box(s.Stone, new Vector3((a + b) * 0.5f, Base * 0.5f, OuterZ(OuterStoneFace)), new Vector3(b - a, Base, OuterDepth));
+            Timber((a + b) * 0.5f, Base + 0.08f, b - a, 0.16f);
+        }
+        Timber(0f, plate + 0.1f, 2f * half, 0.2f);
+
+        var posts = new List<float>();
+        foreach (var (offset, _) in windows)
+        {
+            float c = offset * flip;
+            foreach (float side in new[] { -1f, 1f })
+            {
+                posts.Add(c + side * (WindowHalf + Post * 0.5f));
+                if (hasDoor && Mathf.Abs(c + side * (WindowHalf + 0.32f) - d) < 2f * DoorHalf + 0.33f) continue; // the entrance's leaves fold back there
+                k.Box(s.Painted, new Vector3(c + side * (WindowHalf + 0.32f), (Sill + Head) * 0.5f, OuterWoodFace + 0.03f), new Vector3(0.56f, Head - Sill - 0.05f, 0.04f));
+            }
+            Timber(c, Head + 0.1f, 2f * WindowHalf, 0.16f);
+        }
+        bool lancets = GuildBuilding.HasLancets(seg);
+        if (lancets) foreach (float x in new[] { -2.78f, -1.1f, 1.1f, 2.78f }) posts.Add(x);
+        else
+            for (float x = -half + 3f; x < half - 1f; x += 3f)
+                if (!hasDoor || Mathf.Abs(x - d) > doorHalf + 0.2f) posts.Add(x);
+        foreach (float x in posts) Timber(x, (low + plate) * 0.5f, Post, plate - low);
+
+        // Braces in the bays without a window or door.
+        posts.Add(-half + 0.28f);
+        posts.Add(half - 0.28f);
+        posts.Sort();
+        for (int i = 0; i + 1 < posts.Count && !lancets; i++)
+        {
+            float a = posts[i] + Post * 0.5f, b = posts[i + 1] - Post * 0.5f, mid = (a + b) * 0.5f;
+            if (b - a < 0.9f || (hasDoor && d > a - doorHalf && d < b + doorHalf) || windows.Exists(w => Mathf.Abs(w.offset * flip - mid) < WindowHalf)) continue;
+            bool up = k.Chance(0.5f);
+            k.Beam(s.DarkWood, new Vector3(a, up ? low : plate, OuterZ(OuterWoodFace - 0.01f)), new Vector3(b, up ? plate : low, OuterZ(OuterWoodFace - 0.01f)), OuterDepth, 0.14f);
+        }
+        k.Pop();
+    }
+
+    // The timber of the gables that face outdoors, clear of their windows. Every ridge runs along x.
+    static void OuterGables(FurnitureKit k, Room room)
+    {
+        var s = k.S;
+        var r = room.Rect;
+        float top = WallTopOf(room.Kind), ridge = RidgeOf(room);
+        float half = r.Depth * 0.5f, slope = RoofPitch, z = OuterZ(OuterWoodFace), railZ = OuterZ(OuterWoodFace + 0.01f);
+        float[] rails = room.Kind switch // clear of the round window and of the lancets
+        {
+            RoomKind.Reception => new[] { 6.45f, 9.42f },
+            RoomKind.ClassRoom => new[] { 7.3f },
+            RoomKind.BossOffice => new[] { 5.4f },
+            _ => new float[0],
+        };
+        foreach (float end in room.Kind == RoomKind.Reception ? new[] { -1f } : room.Kind == RoomKind.Storage ? new[] { -1f, 1f } : new[] { 1f })
+        {
+        k.Push(new Vector3(end < 0f ? r.XMin : r.XMax, 0f, (r.ZMin + r.ZMax) * 0.5f), end * 90f);
+        foreach (float side in new[] { -1f, 1f })
+        {
+            k.Beam(s.DarkWood, new Vector3(0f, ridge - 0.1f, z), new Vector3(side * half, top - 0.1f, z), OuterDepth, 0.2f);
+            foreach (float x in room.Kind switch
+                     {
+                         RoomKind.Reception => new[] { 1.32f, 2.9f, 4.5f, 6.1f },
+                         RoomKind.ClassRoom => new[] { 1.1f, 2.78f },
+                         _ => new[] { half * 0.45f },
+                     })
+            {
+                float head = ridge - slope * x - 0.1f;
+                k.Box(s.DarkWood, new Vector3(side * x, (top + head) * 0.5f, z), new Vector3(0.17f, head - top, OuterDepth));
+            }
+        }
+        foreach (float y in rails) k.Box(s.DarkWood, new Vector3(0f, y, railZ), new Vector3(2f * ((ridge - y) / slope - 0.2f), 0.18f, OuterDepth));
+        if (rails.Length > 0)
+        {
+            float from = rails[rails.Length - 1];
+            k.Box(s.DarkWood, new Vector3(0f, (from + ridge - 0.1f) * 0.5f, z), new Vector3(0.17f, ridge - 0.1f - from, OuterDepth));
+        }
+        k.Pop();
+        }
+        if (room.Kind == RoomKind.Reception) InnerGable(k, room, ridge, z);
+        if (room.Kind == RoomKind.ClassRoom) // its higher roof ends in a step over Reception's
+        {
+            k.Push(new Vector3(r.XMin, 0f, (r.ZMin + r.ZMax) * 0.5f), -90f);
+            k.Beam(s.DarkWood, new Vector3(0f, ridge - 0.02f, z), new Vector3(half, top - 0.02f, z), OuterDepth, 0.2f); // yaw -90: local x is world z
+            k.Pop();
+        }
+    }
+
+    // Reception's east gable stands clear over the roofs of the two rooms behind it: timber only there, none may show inside them.
+    static void InnerGable(FurnitureKit k, Room reception, float ridge, float z)
+    {
+        var s = k.S;
+        var r = reception.Rect;
+        const float Over = 0.35f, Rail = 9.42f, Post = 0.17f;
+        float midZ = (r.ZMin + r.ZMax) * 0.5f, half = r.Depth * 0.5f, eave = ridge - RoofPitch * half;
+        float Behind(float worldZ) => RoofOver(new Vector3(r.XMax + 1f, 0f, worldZ));
+        k.Push(new Vector3(r.XMax, 0f, midZ), 90f); // local x is world -z
+        foreach (float side in new[] { -1f, 1f })
+        {
+            float reach = half;
+            while (reach > 0f && Behind(midZ - side * reach * 0.999f) + Over > ridge - RoofPitch * reach) reach -= 0.05f;
+            k.Beam(s.DarkWood, new Vector3(0f, ridge - 0.1f, z), new Vector3(side * reach, ridge - RoofPitch * reach - 0.1f, z), OuterDepth, 0.2f);
+            foreach (float x in new[] { 1.32f, 2.9f, 4.5f, 6.1f })
+            {
+                float foot = Mathf.Max(eave, Behind(midZ - side * x) + Over - 0.15f), head = ridge - RoofPitch * x - 0.1f;
+                if (head - foot > 0.4f) k.Box(s.DarkWood, new Vector3(side * x, (foot + head) * 0.5f, z), new Vector3(Post, head - foot, OuterDepth));
+            }
+        }
+        k.Box(s.DarkWood, new Vector3(0f, Rail, OuterZ(OuterWoodFace + 0.01f)), new Vector3(2f * ((ridge - Rail) / RoofPitch - 0.2f), 0.18f, OuterDepth));
+        k.Box(s.DarkWood, new Vector3(0f, (Rail + ridge - 0.1f) * 0.5f, z), new Vector3(Post, ridge - 0.1f - Rail, OuterDepth));
+        k.Pop();
+    }
+
     // Simple timber frame around an inner 1.2 m clear doorway (jambs outside the 1.2 m clear gap).
     static void InnerDoorFrame(FurnitureKit k, float centerX)
     {
@@ -1305,6 +1457,8 @@ public static class GuildHall
             var pivot = new GameObject("Hoja de entrada").transform;
             pivot.SetParent(root, false);
             pivot.localPosition = new Vector3(EntranceCenter.x + side * DoorHalf, 0f, EntranceCenter.z - LeafPivotOut);
+            if (modelled) GuildBuilding.EntranceLeaf(pivot, side);
+            else {
             var k = new FurnitureKit(7400 + n, s);
             const int Planks = 6;
             const float Meeting = 0.004f; // half the slit between the leaves
@@ -1326,6 +1480,7 @@ public static class GuildHall
             foreach (float y in new[] { 0.5f, 2.4f }) // hinges
                 k.Rod(s.Metal, new Vector3(0f, y - 0.09f, 0f), new Vector3(0f, y + 0.09f, 0f), 0.045f);
             k.Build("Hoja").transform.SetParent(pivot, false);
+            }
             var box = pivot.gameObject.AddComponent<BoxCollider>();
             box.center = new Vector3(-side * EntranceLeafWidth * 0.5f, 1.5f, 0f);
             box.size = new Vector3(EntranceLeafWidth, 3f, 2f * LeafColliderHalf);
@@ -1399,16 +1554,23 @@ public static class GuildHall
     }
 
     // Front gable over Reception's south entrance carrying the guild emblem.
+    static (float halfWidth, float peakY) EntranceGable => modelled ? (2.6f, 8.6f) : (2.0f, 6.1f);
+
     static void SouthEntranceGable(FurnitureKit k, Vector3 entPos, float wallTop)
     {
         var s = k.S;
-        const float HalfW = 2.0f, PeakY = 6.1f;
+        var (HalfW, PeakY) = EntranceGable;
         k.Push(new Vector3(entPos.x, 0f, entPos.z), 180f);
         k.Shape(s.Plaster, k.Temp(Extrude(new[] { new Vector2(-HalfW, wallTop), new Vector2(HalfW, wallTop), new Vector2(0f, PeakY) }, (Thick - 0.06f) * 0.5f)), Vector3.zero);
         k.Box(s.DarkWood, new Vector3(0f, (wallTop + PeakY) * 0.5f, 0f), new Vector3(0.18f, PeakY - wallTop, Thick + 0.04f));
         k.Box(s.DarkWood, new Vector3(0f, wallTop + 0.08f, 0f), new Vector3(2f * HalfW, 0.16f, Thick + 0.04f));
-        k.Push(new Vector3(0f, wallTop + 0.7f, Thick * 0.5f + 0.03f), 180f);
-        Furniture.HallEmblem(k, 0.84f); // between the rafters
+        if (modelled)
+        {
+            const float Collar = 2.45f;
+            k.Box(s.DarkWood, new Vector3(0f, wallTop + Collar, 0f), new Vector3(2f * HalfW * (1f - Collar / (PeakY - wallTop)), 0.16f, Thick + 0.05f));
+        }
+        k.Push(new Vector3(0f, wallTop + (modelled ? 1.25f : 0.7f), Thick * 0.5f + 0.03f), 180f);
+        Furniture.HallEmblem(k, modelled ? 1.15f : 0.84f); // between the rafters
         k.Pop();
         k.Pop();
     }
@@ -1456,7 +1618,7 @@ public static class GuildHall
     {
         var s = k.S;
         var r = room.Rect;
-        float wallTop = WallTopOf(room.Kind), ridgeY = RidgeYOf(room.Kind);
+        float wallTop = WallTopOf(room.Kind), ridgeY = RidgeOf(room);
         bool alongX = r.Width >= r.Depth;
         float halfAlong = (alongX ? r.Width : r.Depth) * 0.5f;
         float halfAcross = (alongX ? r.Depth : r.Width) * 0.5f;
@@ -1465,6 +1627,11 @@ public static class GuildHall
 
         float negEndOver = TouchesOnSide(room, alongX ? WallSide.West : WallSide.South, wallTop - 0.01f) ? 0.05f : RoofOverhang;
         float posEndOver = TouchesOnSide(room, alongX ? WallSide.East : WallSide.North, wallTop - 0.01f) ? 0.05f : RoofOverhang;
+        if (modelled) // the ends that meet another room stop on its wall: any further and the boards show inside
+        {
+            if (room.Kind == RoomKind.Reception) posEndOver = GuildBuilding.GableHalf;
+            else if (room.Kind != RoomKind.Storage) negEndOver = 0.05f;
+        }
         float negSlopeOver = TouchesOnSide(room, alongX ? WallSide.North : WallSide.West, wallTop - 0.5f) ? 0f : RoofOverhang; // yaw 90 turns local -x to world +z
         float posSlopeOver = TouchesOnSide(room, alongX ? WallSide.South : WallSide.East, wallTop - 0.5f) ? 0f : RoofOverhang;
 
@@ -1482,47 +1649,80 @@ public static class GuildHall
             var mid = new Vector3(side * run * 0.5f, ridgeY - slope * run * 0.5f, alongShift);
             var tilt = new Vector3(0f, 0f, -side * angle);
 
-            k.Box(s.Roof, mid + normal * 0.07f, new Vector3(len, 0.14f, alongLen), tilt);
-            k.Box(s.Planks, mid - normal * 0.005f, new Vector3(len, 0.01f, alongLen - 0.02f), tilt);
-            for (float z = -halfAlong; z <= halfAlong + 0.01f; z += 1f)
+            if (!modelled) k.Box(s.Roof, mid + normal * 0.07f, new Vector3(len, 0.14f, alongLen), tilt);
+            else // over the modelled boards, open where they are
+                foreach (var part in Cut(Rect.MinMaxRect(alongShift - alongLen * 0.5f, 0f, alongShift + alongLen * 0.5f, run), room.Kind == RoomKind.Reception ? GuildBuilding.RoofHoles(side > 0f) : null))
+                    k.Box(s.Roof, new Vector3(side * part.center.y, ridgeY - slope * part.center.y, part.center.x) + normal * 0.12f, new Vector3(part.height * len / run, 0.14f, part.width), tilt);
+            if (!modelled) k.Box(s.Planks, mid - normal * 0.005f, new Vector3(len, 0.01f, alongLen - 0.02f), tilt);
+            for (float z = -halfAlong; z <= halfAlong + 0.01f && !modelled; z += 1f)
                 k.Box(s.DarkWood, new Vector3(mid.x, mid.y, z) - normal * 0.09f, new Vector3(len - 0.2f, 0.16f, 0.09f), tilt);
             if (negEndOver > 0.1f)
                 k.Box(s.DarkWood, mid + normal * 0.07f + new Vector3(0f, 0f, -alongLen * 0.5f), new Vector3(len, 0.22f, 0.06f), tilt);
-            if (posEndOver > 0.1f)
+            if (posEndOver > 0.3f)
                 k.Box(s.DarkWood, mid + normal * 0.07f + new Vector3(0f, 0f, alongLen * 0.5f), new Vector3(len, 0.22f, 0.06f), tilt);
         }
-        k.Box(s.DarkWood, new Vector3(0f, ridgeY - 0.18f, alongShift), new Vector3(0.22f, 0.26f, alongLen - 0.1f));
-        k.Box(s.Roof, new Vector3(0f, ridgeY + 0.17f, alongShift), new Vector3(0.42f, 0.12f, alongLen + 0.06f));
+        if (!modelled) k.Box(s.DarkWood, new Vector3(0f, ridgeY - 0.18f, alongShift), new Vector3(0.22f, 0.26f, alongLen - 0.1f));
+        float capFrom = alongShift - alongLen * 0.5f - 0.03f, capTo = -capFrom + 2f * alongShift;
+        const float LanternHalf = 0.8f;
+        foreach (var (a, b) in modelled && room.Kind == RoomKind.Reception ? new[] { (capFrom, -LanternHalf), (LanternHalf, capTo) } : new[] { (capFrom, capTo) })
+            k.Box(s.Roof, new Vector3(0f, ridgeY + 0.17f, (a + b) * 0.5f), new Vector3(0.42f, 0.12f, b - a));
         k.Pop();
 
         if (room.Kind == RoomKind.Reception)
         {
             // Small gable roof over the south entrance matching the front gable triangle.
-            const float HalfW = 2.0f, PeakY = 6.1f;
-            float gSlope = (PeakY - wallTop) / HalfW;
-            float gAngle = Mathf.Atan(gSlope) * Mathf.Rad2Deg;
-            float gRun = HalfW + 0.35f, gLen = gRun * Mathf.Sqrt(1f + gSlope * gSlope), gDepth = 2.6f;
-            const float RoofThick = 0.14f; // of the main roof's slab
-            const float Eave = 0.45f;  // how far it hangs out over the door
-            const int Strips = 8;      // cut in strips along its slope, each only as deep as it stands over the main roof: none shows inside
-            k.Push(new Vector3(entPos.x, 0f, entPos.z - Eave), 0f);
-            foreach (float side in new[] { -1f, 1f })
-            {
-                var n = new Vector3(side * gSlope, 1f, 0f).normalized;
-                var mid = new Vector3(side * gRun * 0.5f, PeakY - gSlope * gRun * 0.5f, 0f);
-                var tilt = new Vector3(0f, 0f, -side * gAngle);
-                for (int i = 0; i < Strips; i++)
-                {
-                    float x = gRun * (i + 0.5f) / Strips, y = PeakY - gSlope * x;
-                    float depth = Mathf.Clamp(Eave + (y - wallTop - RoofThick) / slope, Eave - HalfThick, gDepth);
-                    k.Box(s.Roof, new Vector3(side * x, y, depth * 0.5f) + n * 0.06f, new Vector3(gLen / Strips + 0.01f, 0.12f, depth), tilt);
-                }
-                k.Box(s.DarkWood, mid + n * 0.06f, new Vector3(gLen, 0.2f, 0.05f), tilt);
-            }
-            float ridge = Mathf.Min(gDepth, Eave + (PeakY + 0.15f - wallTop) / slope);
-            k.Box(s.Roof, new Vector3(0f, PeakY + 0.15f, ridge * 0.5f), new Vector3(0.36f, 0.1f, ridge + 0.06f));
-            k.Pop();
+            var (halfW, peakY) = EntranceGable;
+            GableRoof(k, entPos, halfW + 0.35f, peakY, (peakY - wallTop) / halfW, wallTop, slope, 0.45f, modelled ? 5.4f : 2.6f);
+            if (modelled) GuildBuilding.RoofTops(k, roomCenter, ridgeY);
         }
+    }
+
+    // A little roof that runs back into the main one from a gable or a dormer: `at` is on the wall it covers, where the main roof stands at mainY.
+    internal static void GableRoof(FurnitureKit k, Vector3 at, float run, float peakY, float gSlope, float mainY, float mainSlope, float eave, float longest)
+    {
+        var s = k.S;
+        float roofThick = modelled ? 0.19f : 0.14f; // of the main roof's slab, boards included
+        int strips = modelled ? 24 : 8; // cut in strips along its slope, each only as deep as it stands over the main roof: none shows inside
+        float gAngle = Mathf.Atan(gSlope) * Mathf.Rad2Deg, gLen = run * Mathf.Sqrt(1f + gSlope * gSlope);
+        k.Push(new Vector3(at.x, 0f, at.z - eave), 0f);
+        foreach (float side in new[] { -1f, 1f })
+        {
+            var n = new Vector3(side * gSlope, 1f, 0f).normalized;
+            var mid = new Vector3(side * run * 0.5f, peakY - gSlope * run * 0.5f, 0f);
+            var tilt = new Vector3(0f, 0f, -side * gAngle);
+            for (int i = 0; i < strips; i++)
+            {
+                float x = run * (i + 0.5f) / strips, y = peakY - gSlope * x;
+                float depth = Mathf.Clamp(eave + (y - mainY - roofThick) / mainSlope, eave - HalfThick, longest);
+                k.Box(s.Roof, new Vector3(side * x, y, depth * 0.5f) + n * 0.06f, new Vector3(gLen / strips + 0.01f, 0.12f, depth), tilt);
+            }
+            k.Box(s.DarkWood, mid + n * 0.06f, new Vector3(gLen, 0.2f, 0.05f), tilt);
+        }
+        float ridge = Mathf.Min(longest, eave + (peakY + 0.15f - mainY) / mainSlope);
+        k.Box(s.Roof, new Vector3(0f, peakY + 0.15f, ridge * 0.5f), new Vector3(0.36f, 0.1f, ridge + 0.06f));
+        k.Pop();
+    }
+
+    // A rectangle less its holes, in rectangles.
+    static List<Rect> Cut(Rect whole, IEnumerable<Rect> holes)
+    {
+        var parts = new List<Rect> { whole };
+        if (holes == null) return parts;
+        foreach (var h in holes)
+        {
+            var next = new List<Rect>();
+            foreach (var p in parts)
+            {
+                if (!p.Overlaps(h)) { next.Add(p); continue; }
+                float y0 = Mathf.Max(p.yMin, h.yMin), y1 = Mathf.Min(p.yMax, h.yMax);
+                if (y0 > p.yMin) next.Add(Rect.MinMaxRect(p.xMin, p.yMin, p.xMax, y0));
+                if (y1 < p.yMax) next.Add(Rect.MinMaxRect(p.xMin, y1, p.xMax, p.yMax));
+                if (h.xMin > p.xMin) next.Add(Rect.MinMaxRect(p.xMin, y0, h.xMin, y1));
+                if (h.xMax < p.xMax) next.Add(Rect.MinMaxRect(h.xMax, y0, p.xMax, y1));
+            }
+            parts = next;
+        }
+        return parts;
     }
 
     const float BannerDoorClearance = 1.2f; // from the middle of a door: half the door, its frame and half a banner
@@ -1640,6 +1840,11 @@ public static class GuildHall
         // works (counter, display, board, mailbox, crystal, Boss desk and chair, bed) and the wall torches stay. A piece taken
         // out still takes its seed, so the ones left keep their look in old games.
         void Removed(int pieces = 1) => n += pieces;
+        void InnerTorch(float x, float z, float yaw) // the modelled building brings its lamps
+        {
+            if (modelled) Removed();
+            else Put(FurnitureType.Torch, x, z, yaw, true);
+        }
 
         // Reception
         HasCounterPlaced = false;
@@ -1667,10 +1872,10 @@ public static class GuildHall
         }
 
         Removed(8); // weapon rack, three banners, two chandeliers, two rugs
-        Put(FurnitureType.Torch, receptionInner.xMin, receptionInner.center.y, -90f, true);
-        Put(FurnitureType.Torch, receptionInner.xMax, receptionInner.center.y, 90f, true);
-        Put(FurnitureType.Torch, entPos.x - 2.0f, receptionInner.yMin, 180f, true);
-        Put(FurnitureType.Torch, entPos.x + 2.0f, receptionInner.yMin, 180f, true);
+        InnerTorch(receptionInner.xMin, receptionInner.center.y, -90f);
+        InnerTorch(receptionInner.xMax, receptionInner.center.y, 90f);
+        InnerTorch(entPos.x - 2.0f, receptionInner.yMin, 180f);
+        InnerTorch(entPos.x + 2.0f, receptionInner.yMin, 180f);
         // Outside torches flanking the main entrance, outside the open door leaves (or on the jamb faces if that lands on a window).
         float wallTorchOffset = DoorHalf + EntranceJambWidth + EntranceLeafWidth + EntranceTorchLeafClearance;
         float wallMinX = entranceWall.edge.XMin + PierWoodHalf + 0.1f;
@@ -1689,7 +1894,7 @@ public static class GuildHall
                     if (Mathf.Abs(tx - wx) <= clearHalf) tx = wx + side * (clearHalf + EntranceTorchLeafClearance);
                 }
             if (tx >= wallMinX && tx <= wallMaxX) // no room on this side: no torch rather than one through a leaf or a window
-                Put(FurnitureType.Torch, tx, entPos.z - WallWoodThick * 0.5f, 0f, true);
+                Put(FurnitureType.Torch, tx, entPos.z - (modelled ? OuterWoodFace : WallWoodThick * 0.5f), 0f, true);
         }
         Removed(); // barrel
         MailboxSeed = Hash(seed, n++);
@@ -1699,7 +1904,8 @@ public static class GuildHall
         HallMailbox = mailbox;
 
         // ClassRoom
-        if (!StartEmpty)
+        if (modelled) { n++; HasCrystalPlaced = true; }
+        else if (!StartEmpty)
         {
             var crystal = Furniture.CreateClassCrystal(Hash(seed, n++), style);
             Furniture.AddCollider(crystal);
@@ -1714,11 +1920,11 @@ public static class GuildHall
         {
             var cInner = InnerRect(classRoom.Rect);
             Removed(); // banner
-            Put(FurnitureType.Torch, cInner.xMax, cInner.yMin + 1.0f, 90f, true);
-            Put(FurnitureType.Torch, cInner.xMin, cInner.yMin + 0.7f, -90f, true);
+            InnerTorch(cInner.xMax, cInner.yMin + 1.0f, 90f);
+            InnerTorch(cInner.xMin, cInner.yMin + 0.7f, -90f);
         }
 
-        // BossOffice (12 x 10 presidential hall): wall torches always; desk and chair start empty when StartEmpty is true.
+        // BossOffice: wall torches always; desk and chair start empty when StartEmpty is true.
         BossChairSpot = Vector3.zero;
         var office = CurrentPlan.Rooms.FirstOrDefault(r => r.Kind == RoomKind.BossOffice);
         if (office != null)
@@ -1734,8 +1940,8 @@ public static class GuildHall
                 HasBossChairPlaced = BossSeat != null;
             }
             Removed(4); // the visitor chairs' seed, two bookcases, the rug
-            Put(FurnitureType.Torch, oInner.xMax - 1.55f, oInner.yMin, 180f, true);
-            Put(FurnitureType.Torch, oInner.xMax - 1.55f, oInner.yMax, 0f, true);
+            InnerTorch(oInner.xMax - 1.55f, oInner.yMin, 180f);
+            InnerTorch(oInner.xMax - 1.55f, oInner.yMax, 0f);
             Removed(3); // two banners, chandelier
         }
 
@@ -1758,7 +1964,7 @@ public static class GuildHall
             var sInner = InnerRect(storage.Rect);
             StorageSpot = new Vector3(sInner.center.x, 0f, sInner.center.y);
             Removed(4); // two bookcases, crate, barrel
-            Put(FurnitureType.Torch, sInner.xMin + 0.7f, sInner.yMin, 180f, true);
+            InnerTorch(sInner.xMin + 0.7f, sInner.yMin, 180f);
         }
     }
 

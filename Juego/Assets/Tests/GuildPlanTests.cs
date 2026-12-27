@@ -11,28 +11,25 @@ namespace AdventurersGuild.Core.Tests
         {
             var plan = GuildPlan.Starting();
             Assert.IsTrue(plan.IsValid, "Starting plan must be valid");
-            Assert.AreEqual(5, plan.Rooms.Count);
-            Assert.AreEqual(5, plan.Reachable().Count);
+            Assert.AreEqual(4, plan.Rooms.Count);
+            Assert.AreEqual(4, plan.Reachable().Count);
 
             var reception = plan.Rooms.Single(r => r.Kind == RoomKind.Reception);
             var classRoom = plan.Rooms.Single(r => r.Kind == RoomKind.ClassRoom);
             var office = plan.Rooms.Single(r => r.Kind == RoomKind.BossOffice);
-            var quarters = plan.Rooms.Single(r => r.Kind == RoomKind.BossQuarters);
             var storage = plan.Rooms.Single(r => r.Kind == RoomKind.Storage);
 
             Assert.AreEqual(new CellRect(-9, -4, 9, 14), reception.Rect);
             Assert.AreEqual((18, 18, 324), (reception.Rect.Width, reception.Rect.Depth, reception.Rect.Area));
-            Assert.AreEqual(new CellRect(-17, -4, -9, 4), classRoom.Rect);
-            Assert.AreEqual((8, 8, 64), (classRoom.Rect.Width, classRoom.Rect.Depth, classRoom.Rect.Area));
-            Assert.AreEqual(new CellRect(9, -4, 21, 6), office.Rect);
-            Assert.AreEqual((12, 10, 120), (office.Rect.Width, office.Rect.Depth, office.Rect.Area));
-            Assert.AreEqual(new CellRect(9, 6, 21, 12), quarters.Rect);
-            Assert.AreEqual((12, 6, 72), (quarters.Rect.Width, quarters.Rect.Depth, quarters.Rect.Area));
+            Assert.AreEqual(new CellRect(9, 5, 21, 14), classRoom.Rect);
+            Assert.AreEqual((12, 9, 108), (classRoom.Rect.Width, classRoom.Rect.Depth, classRoom.Rect.Area));
+            Assert.AreEqual(new CellRect(9, -4, 21, 5), office.Rect);
+            Assert.AreEqual((12, 9, 108), (office.Rect.Width, office.Rect.Depth, office.Rect.Area));
             Assert.AreEqual(new CellRect(-4, 14, 3, 19), storage.Rect);
             Assert.AreEqual((7, 5, 35), (storage.Rect.Width, storage.Rect.Depth, storage.Rect.Area));
 
             Assert.AreEqual(1, plan.Doors.Count(d => d.IsEntrance), "exactly one entrance");
-            Assert.AreEqual(4, plan.Doors.Count(d => !d.IsEntrance), "exactly four inner doors");
+            Assert.AreEqual(3, plan.Doors.Count(d => !d.IsEntrance), "exactly three inner doors");
 
             var entrance = plan.Entrance;
             Assert.IsNotNull(entrance);
@@ -42,17 +39,28 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(reception.Rect.ZMin, entrance.Edge.ZMin);
             Assert.IsTrue(entrance.Edge.XMin >= reception.Rect.XMin && entrance.Edge.XMax <= reception.Rect.XMax);
 
-            // BossQuarters shares a 6 m wall with Reception, yet connects only to BossOffice.
-            Assert.AreEqual(6, quarters.Rect.SharedEdgeLength(reception.Rect));
-            var quartersDoors = plan.Doors.Where(d => d.Connects(quarters.Id)).ToList();
-            Assert.AreEqual(1, quartersDoors.Count);
-            Assert.AreEqual(office.Id, quartersDoors[0].Other(quarters.Id));
+            // The two 12 x 9 rooms share a wall, yet each opens only on Reception, at the middle of its own side.
+            Assert.AreEqual(12, office.Rect.SharedEdgeLength(classRoom.Rect));
+            Assert.AreEqual(new CellEdge(9, 0, 9, 1), plan.Doors.Single(d => d.Connects(office.Id)).Edge);
+            Assert.AreEqual(new CellEdge(9, 9, 9, 10), plan.Doors.Single(d => d.Connects(classRoom.Id)).Edge);
+        }
+
+        // Five rooms with one reached only through another: what the rules of adding, moving and removing are tried on (the game's plan until 2026-12-27).
+        static GuildPlan FiveRooms()
+        {
+            var plan = new GuildPlan();
+            plan.Add(RoomKind.Reception, new CellRect(-9, -4, 9, 14));
+            plan.Add(RoomKind.ClassRoom, new CellRect(-17, -4, -9, 4));
+            plan.Add(RoomKind.BossOffice, new CellRect(9, -4, 21, 6));
+            plan.Add(RoomKind.BossQuarters, new CellRect(9, 6, 21, 12));
+            plan.Add(RoomKind.Storage, new CellRect(-4, 14, 3, 19));
+            return plan;
         }
 
         [Test]
         public void InvalidAdditionsAreRefusedWithTheRightPlanProblem()
         {
-            var plan = GuildPlan.Starting();
+            var plan = FiveRooms();
 
             Assert.IsFalse(plan.CanAdd(RoomKind.DiningHall, new CellRect(-2, 5, 3, 9), out var reason));
             Assert.AreEqual(PlanProblem.OverlapsRoom, reason);
@@ -86,7 +94,7 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void AddingDiningHallCreatesOneDoorOnLongestSharedWall()
         {
-            var plan = GuildPlan.Starting();
+            var plan = FiveRooms();
             var storage = plan.Rooms.Single(r => r.Kind == RoomKind.Storage);
 
             // Shares 3 m with Reception (z = 14, x = 3..6) and 5 m with Storage (x = 3, z = 14..19).
@@ -103,7 +111,7 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void EnlargingReceptionCostsAddedAreaAndIsBlockedUntilClassRoomMoves()
         {
-            var plan = GuildPlan.Starting();
+            var plan = FiveRooms();
             var reception = plan.Reception;
             var classRoom = plan.Rooms.Single(r => r.Kind == RoomKind.ClassRoom);
             var office = plan.Rooms.Single(r => r.Kind == RoomKind.BossOffice);
@@ -141,7 +149,7 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void MovingCostsShareOfRoomCostDisconnectingMoveOrRemovalRefusedAndReceptionIsFixed()
         {
-            var plan = GuildPlan.Starting();
+            var plan = FiveRooms();
             var reception = plan.Reception;
             var classRoom = plan.Rooms.Single(r => r.Kind == RoomKind.ClassRoom);
             var office = plan.Rooms.Single(r => r.Kind == RoomKind.BossOffice);
@@ -178,7 +186,7 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void ResizeReCentresDoorOnShortenedWallAndRefusesWhenWallBecomesTooShort()
         {
-            var plan = GuildPlan.Starting();
+            var plan = FiveRooms();
             var reception = plan.Reception;
             var classRoom = plan.Rooms.Single(r => r.Kind == RoomKind.ClassRoom);
             var storage = plan.Rooms.Single(r => r.Kind == RoomKind.Storage);
@@ -214,7 +222,7 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void ExteriorWallsAndDisplayTextCoverAllEnumValues()
         {
-            var plan = GuildPlan.Starting();
+            var plan = FiveRooms();
             var receptionWalls = plan.ExteriorWalls(plan.Reception.Id);
             // South (-9..9 at z=-4), North split around Storage (-9..-4 and 3..9 at z=14), West above ClassRoom (4..14 at x=-9), East above BossQuarters (12..14 at x=9).
             Assert.AreEqual(5, receptionWalls.Count);
@@ -235,7 +243,7 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void DoorRouteConnectsRoomsAndOutsideThroughExpectedDoors()
         {
-            var plan = GuildPlan.Starting();
+            var plan = FiveRooms();
             var reception = plan.Reception;
             var classRoom = plan.Rooms.Single(r => r.Kind == RoomKind.ClassRoom);
             var office = plan.Rooms.Single(r => r.Kind == RoomKind.BossOffice);

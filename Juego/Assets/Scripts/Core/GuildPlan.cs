@@ -346,7 +346,10 @@ namespace AdventurersGuild.Core
             return true;
         }
 
-        public Room Add(RoomKind kind, CellRect rect)
+        public Room Add(RoomKind kind, CellRect rect) => Add(kind, rect, null);
+
+        // opensOn: the room its door gives onto, when it must not be the one it shares the longest wall with.
+        Room Add(RoomKind kind, CellRect rect, Room opensOn)
         {
             if (!CanAdd(kind, rect, out var reason))
                 throw new InvalidOperationException($"Cannot add {kind} at {rect}: {reason}");
@@ -355,6 +358,7 @@ namespace AdventurersGuild.Core
             if (rooms.Count > 0)
             {
                 TryBestNeighbour(kind, rect, ignoreRoomId: 0, Room.GroundFloor, out var neighbour, out var shared, out _);
+                if (opensOn != null && rect.TrySharedEdge(opensOn.Rect, out var chosen)) (neighbour, shared) = (opensOn, chosen);
                 doors.Add(new Door(room.Id, neighbour.Id, shared.CenteredSlice(GuildPlanTuning.DoorWidth)));
             }
             rooms.Add(room);
@@ -620,15 +624,13 @@ namespace AdventurersGuild.Core
         }
 
         // Starting layout inside PlotHalf = 28 (56 x 56 plot):
-        // Reception 18 x 18, ClassRoom 8 x 8, BossOffice 12 x 10 (presidential hall),
-        // BossQuarters 12 x 6, Storage 7 x 5.
+        // Reception 18 x 18; east of it BossOffice and ClassRoom, 12 x 9 each; Storage 7 x 5. The west side is free to grow into.
         public static GuildPlan Starting()
         {
             var plan = new GuildPlan();
-            plan.Add(RoomKind.Reception, new CellRect(-9, -4, 9, 14));
-            plan.Add(RoomKind.ClassRoom, new CellRect(-17, -4, -9, 4));
-            plan.Add(RoomKind.BossOffice, new CellRect(9, -4, 21, 6));
-            plan.Add(RoomKind.BossQuarters, new CellRect(9, 6, 21, 12));
+            var hall = plan.Add(RoomKind.Reception, new CellRect(-9, -4, 9, 14));
+            plan.Add(RoomKind.ClassRoom, new CellRect(9, 5, 21, 14));
+            plan.Add(RoomKind.BossOffice, new CellRect(9, -4, 21, 5), opensOn: hall); // not on the class room beside it
             plan.Add(RoomKind.Storage, new CellRect(-4, 14, 3, 19));
             return plan;
         }

@@ -647,7 +647,8 @@ namespace AdventurersGuild.Core
         // 84: isekai titles & awakened class paths (UnlockedTitles, EquippedTitle, BossPath).
         // 85: dungeon overflows, world events & tavern feasts.
         // 86: tournament cooldown, the tavern's hired waiter and the weapon on the mannequin; older saves: none. BareHall: see SaveData.
-        public const int Version = 86;
+        // 87: the new hall (decision 2026-12-27): the class room moved east of Reception, the Boss's quarters are gone; see ToNewHall.
+        public const int Version = 87;
         const int OldDisplayCaseMaxLevel = 3;
         // A save from before happiness: each grudge already cost what a snub costs now. Never below 1, so nobody leaves on load.
         public static int OldSaveHappiness(int grudges) => Math.Max(1, Guild.StartHappiness + Guild.SnubHappiness * Math.Max(0, grudges));
@@ -1027,6 +1028,7 @@ namespace AdventurersGuild.Core
                     if (a != null) { a.Blessed = false; a.SuppliesToday = 0; a.TrainingsToday = 0; a.RentsStallToday = false; }
             }
             if (data.Version < 79) OldTunicToDress(data.PlayerGear?.Armour, data.BossClass, data.PlayerFemale);
+            if (data.Version < 87) ToNewHall(data.Placements);
             data.Version = Version;
             return data;
         }
@@ -1059,6 +1061,34 @@ namespace AdventurersGuild.Core
             m.DeliverToGuild = false;
             m.LetterId = 0;
             m.Escrow = 0;
+        }
+
+        static readonly CellRect ClassRoomV86 = new CellRect(-17, -4, -9, 4), BossOfficeV86 = new CellRect(9, -4, 21, 6), BossQuartersV86 = new CellRect(9, 6, 21, 12);
+        const float ClassRoomShiftX = 28f, ClassRoomShiftZ = 9.5f; // its centre, from (-13, 0) to (15, 9.5)
+        const float ClassRoomGrowX = 2f, ClassRoomGrowZ = 0.5f;    // each half of the room, from 8 x 8 to 12 x 9
+        const float WallBand = 1f;                                 // pieces this close to a wall follow it
+        const float OfficeNorthHalf = 1f, OfficeShrink = 1f;       // north of its middle, things follow the north wall 1 m south
+        public const float NowherePlace = -500f;                   // outside every room: the game gives the price back on loading
+        const string VocationCrystal = "ClassCrystal";             // comes with the class room now
+
+        // Everything the player had placed keeps its place in the room it was in; what stood in the quarters is refunded.
+        static void ToNewHall(List<PlacementData> placements)
+        {
+            if (placements == null) return;
+            placements.RemoveAll(p => p.Piece == VocationCrystal);
+            foreach (var p in placements)
+            {
+                if (InOldRoom(ClassRoomV86, p.X, p.Z))
+                {
+                    float dx = p.X - (ClassRoomV86.XMin + ClassRoomV86.XMax) * 0.5f, dz = p.Z - (ClassRoomV86.ZMin + ClassRoomV86.ZMax) * 0.5f;
+                    if (Math.Abs(dx) > ClassRoomV86.Width * 0.5f - WallBand) p.X += Math.Sign(dx) * ClassRoomGrowX;
+                    if (Math.Abs(dz) > ClassRoomV86.Depth * 0.5f - WallBand) p.Z += Math.Sign(dz) * ClassRoomGrowZ;
+                    p.X += ClassRoomShiftX;
+                    p.Z += ClassRoomShiftZ;
+                }
+                else if (InOldRoom(BossOfficeV86, p.X, p.Z)) { if (p.Z > OfficeNorthHalf + WallBand) p.Z -= OfficeShrink; }
+                else if (InOldRoom(BossQuartersV86, p.X, p.Z)) p.X = p.Z = NowherePlace;
+            }
         }
 
         static bool InOldRoom(CellRect r, float x, float z) =>

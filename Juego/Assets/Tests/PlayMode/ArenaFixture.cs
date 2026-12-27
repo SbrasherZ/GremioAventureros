@@ -38,7 +38,7 @@ public abstract class ArenaFixture
         held.Clear();
         left = right = false;
 
-        yield return SceneManager.LoadSceneAsync(ArenaBootstrap.SceneName);
+        yield return SceneSwitch.LoadAfterDestroys(ArenaBootstrap.SceneName);
         Arena = Object.FindAnyObjectByType<ArenaBootstrap>();
         if (!Arena)
         {

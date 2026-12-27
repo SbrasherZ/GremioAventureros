@@ -9,7 +9,7 @@ using UnityEngine.InputSystem;
 public partial class GuildBootstrap
 {
     const float ClassCrystalReach = 2.4f;        // metres from the crystal where E verifies
-    const float CrystalStandDistance = 0.9f;     // metres in front of the crystal where an NPC stands
+    const float CrystalStandDistance = 1.65f;    // metres in front of the crystal where an NPC stands, clear of its steps
     const int CrystalStandSpread = 50;           // degrees either side, so arrivals do not all stand on one point
     const float CrystalMarkerHeight = 1.85f;     // metres over the floor
     const float ClassTutorialTop = 92f, ClassTutorialWidth = 640f;

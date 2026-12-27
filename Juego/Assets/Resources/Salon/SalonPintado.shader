@@ -14,6 +14,7 @@ Shader "Gremio/SalonPintado"
         [HDR] _EmissionColor ("Emission", Color) = (0, 0, 0, 1)
         [NoScaleOffset] _EmissionMap ("Emission Map", 2D) = "white" {}
         _Cull ("Cull", Float) = 2
+        _Tone ("Vertex Colour (0 = off)", Float) = 0
     }
     SubShader
     {
@@ -30,10 +31,10 @@ Shader "Gremio/SalonPintado"
         CBUFFER_START(UnityPerMaterial)
             float4 _BaseMap_ST, _BaseMap_TexelSize;
             half4 _BaseColor, _EmissionColor;
-            half _BumpScale, _Metallic, _Cutoff, _Cull;
+            half _BumpScale, _Metallic, _Cutoff, _Cull, _Tone;
         CBUFFER_END
 
-        struct A { float4 p : POSITION; float3 n : NORMAL; float4 t : TANGENT; float2 uv : TEXCOORD0; UNITY_VERTEX_INPUT_INSTANCE_ID };
+        struct A { float4 p : POSITION; float3 n : NORMAL; float4 t : TANGENT; float2 uv : TEXCOORD0; half4 c : COLOR; UNITY_VERTEX_INPUT_INSTANCE_ID };
         struct D { float4 cs : SV_POSITION; float2 uv : TEXCOORD0; float3 n : TEXCOORD1; };
 
         void Cut(float2 uv)
@@ -82,7 +83,7 @@ Shader "Gremio/SalonPintado"
             float4 _HallFeet[MAX_FEET]; // floor x and z of each person, and where the shadow ends from there
             float4 _HallFeetLook;       // how many, radius in metres, strength
 
-            struct V { float4 cs : SV_POSITION; float2 uv : TEXCOORD0; float3 ws : TEXCOORD1; float3 n : TEXCOORD2; float4 t : TEXCOORD3; half fog : TEXCOORD4; };
+            struct V { float4 cs : SV_POSITION; float2 uv : TEXCOORD0; float3 ws : TEXCOORD1; float3 n : TEXCOORD2; float4 t : TEXCOORD3; half fog : TEXCOORD4; half3 tone : TEXCOORD5; };
 
             V Vert(A i)
             {
@@ -94,6 +95,7 @@ Shader "Gremio/SalonPintado"
                 o.t = float4(TransformObjectToWorldDir(i.t.xyz), i.t.w * GetOddNegativeScale());
                 o.uv = TRANSFORM_TEX(i.uv, _BaseMap);
                 o.fog = ComputeFogFactor(o.cs.z);
+                o.tone = _Tone > 0 ? SRGBToLinear(i.c.rgb) : 1; // wear and variety, stored as sRGB
                 return o;
             }
 
@@ -146,7 +148,7 @@ Shader "Gremio/SalonPintado"
             half4 Frag(V i, bool front : SV_IsFrontFace) : SV_Target
             {
                 Cut(i.uv);
-                half3 albedo = Painted(i.uv) * _BaseColor.rgb;
+                half3 albedo = Painted(i.uv) * _BaseColor.rgb * i.tone;
                 half grey = dot(albedo, half3(0.299h, 0.587h, 0.114h));
                 albedo = max(0, lerp(grey.xxx, albedo, SATURATION));
 

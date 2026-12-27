@@ -112,7 +112,7 @@ public partial class GuildBootstrap
     {
         var list = new List<int>();
         for (int i = 0; i < Catalog.Length; i++)
-            if (TabOf(i) == tab) list.Add(i);
+            if (TabOf(i) == tab && Catalog[i].model != FurnitureType.ClassCrystal) list.Add(i); // the class room brings its own
         return list.ToArray();
     }
 

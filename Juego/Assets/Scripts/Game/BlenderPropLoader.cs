@@ -192,7 +192,7 @@ public static class BlenderPropLoader
         return mat;
     }
 
-    static Material MakeGlass(string name, Color tint, float smoothness)
+    internal static Material MakeGlass(string name, Color tint, float smoothness)
     {
         var mat = new Material(MaterialFor(tint, 0.05f, Color.black, true, null, smoothness)) { name = name };
         return mat;

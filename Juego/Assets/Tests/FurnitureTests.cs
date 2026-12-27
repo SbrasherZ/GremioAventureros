@@ -140,9 +140,9 @@ namespace AdventurersGuild.Core.Tests
             Assert.IsTrue(GuildHall.Fits(Rect.MinMaxRect(12.5f, -3.5f, 13.5f, -2.5f), new Rect[0]), "free corner inside BossOffice");
             Assert.IsFalse(GuildHall.Fits(Rect.MinMaxRect(8.2f, -3.5f, 9.8f, -2.5f), new Rect[0]), "across the wall between Reception and BossOffice");
             Assert.IsFalse(GuildHall.Fits(Rect.MinMaxRect(0f, -8f, 2f, -6f), new Rect[0]), "outside the building");
-            Assert.IsFalse(GuildHall.Fits(Rect.MinMaxRect(-9.5f, -1.0f, -8.5f, 0.0f), new Rect[0]), "in the ClassRoom doorway");
+            Assert.IsFalse(GuildHall.Fits(Rect.MinMaxRect(8.5f, 9.0f, 9.5f, 10.0f), new Rect[0]), "in the ClassRoom doorway");
             Assert.IsFalse(GuildHall.Fits(Rect.MinMaxRect(-1.0f, -3.7f, 0.0f, -2.7f), new Rect[0]), "in the main entrance");
-            Assert.IsFalse(GuildHall.Fits(Rect.MinMaxRect(-12.5f, 0.5f, -11.5f, 1.5f), new Rect[0]), "on the summoning circle");
+            Assert.IsFalse(GuildHall.Fits(Rect.MinMaxRect(15.5f, 10.0f, 16.5f, 11.0f), new Rect[0]), "on the summoning circle");
             Assert.IsFalse(GuildHall.Fits(Rect.MinMaxRect(-1.5f, 9.8f, -0.5f, 10.8f), new Rect[0]), "where the queue forms at the counter");
             Assert.IsFalse(GuildHall.Fits(Rect.MinMaxRect(7.6f, 6.4f, 8.4f, 7.4f), new Rect[0]), "in front of the mission board");
             Assert.IsFalse(GuildHall.Fits(Rect.MinMaxRect(-6.0f, -2.5f, -5.0f, -1.5f), new Rect[0]), "in front of the display stand");
@@ -288,7 +288,7 @@ namespace AdventurersGuild.Core.Tests
                 var salon = GuildHall.Build(GuildPlan.Starting(), seed, taken);
                 try
                 {
-                    Assert.AreEqual(1f, GuildHall.CircleScale, 0.001f, $"seed {seed}: 8x8 ClassRoom should allow full CircleScale 1");
+                    Assert.AreEqual(1f, GuildHall.CircleScale, 0.001f, $"seed {seed}: the ClassRoom should allow full CircleScale 1");
 
                     for (int i = 0; i < taken.Count; i++)
                     {
@@ -393,6 +393,7 @@ namespace AdventurersGuild.Core.Tests
                             if (maxU <= dcU + 0.05f && maxU > meshLeft) meshLeft = maxU;
                             if (minU >= dcU - 0.05f && minU < meshRight) meshRight = minU;
                         }
+                        float hewn = plan == fourWayPlan ? 0.005f : 0.02f; // the modelled building's timber is hewn, not planed
                         float meshCenter = (meshLeft + meshRight) * 0.5f;
 
                         float colLeft = float.NegativeInfinity, colRight = float.PositiveInfinity;
@@ -411,10 +412,10 @@ namespace AdventurersGuild.Core.Tests
 
                         Assert.IsFalse(float.IsInfinity(meshLeft) || float.IsInfinity(meshRight), $"missing mesh jambs for door {door.Edge}");
                         Assert.IsFalse(float.IsInfinity(colLeft) || float.IsInfinity(colRight), $"missing collider gap for door {door.Edge}");
-                        Assert.AreEqual(dcU, meshCenter, 0.005f, $"mesh opening center mismatch for door {door.Edge}");
+                        Assert.AreEqual(dcU, meshCenter, hewn, $"mesh opening center mismatch for door {door.Edge}");
                         Assert.AreEqual(dcU, colCenter, 0.005f, $"collider gap center mismatch for door {door.Edge}");
-                        Assert.AreEqual(meshCenter, colCenter, 0.005f, $"mesh vs collider center mismatch for door {door.Edge}");
-                        Assert.AreEqual(meshRight - meshLeft, colRight - colLeft, 0.005f, $"mesh vs collider width mismatch for door {door.Edge}");
+                        Assert.AreEqual(meshCenter, colCenter, hewn, $"mesh vs collider center mismatch for door {door.Edge}");
+                        Assert.AreEqual(meshRight - meshLeft, colRight - colLeft, hewn, $"mesh vs collider width mismatch for door {door.Edge}");
                     }
                 }
                 finally

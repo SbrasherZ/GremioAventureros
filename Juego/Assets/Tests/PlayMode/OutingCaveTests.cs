@@ -69,7 +69,7 @@ public class OutingCaveTests
     IEnumerator BootWithOuting(Outing outing)
     {
         Outing.Current = outing;
-        yield return SceneManager.LoadSceneAsync(ArenaBootstrap.SceneName);
+        yield return SceneSwitch.LoadAfterDestroys(ArenaBootstrap.SceneName);
         Arena = Object.FindAnyObjectByType<ArenaBootstrap>();
         if (!Arena)
         {

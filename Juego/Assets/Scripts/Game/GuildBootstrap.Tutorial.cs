@@ -657,7 +657,7 @@ public partial class GuildBootstrap
                 }
                 else
                 {
-                    body = "Acércate al Cristal de vocación que colocaste y aprieta E para elegir tu clase. (Esc → Saltar tutorial)";
+                    body = "Acércate al Cristal de vocación, frente al círculo, y aprieta E para elegir tu clase. (Esc → Saltar tutorial)";
                     markerWorld = GuildHall.CrystalSpot + Vector3.up * CrystalMarkerHeight;
                     markerLabel = $"▼ Cristal de vocación · {CrystalDistance:0} m";
                     hideMarker = AtClassCrystal;

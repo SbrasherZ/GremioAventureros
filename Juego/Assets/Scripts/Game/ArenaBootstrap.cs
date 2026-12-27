@@ -1445,7 +1445,43 @@ public static class SceneSwitch
         SceneManager.sceneLoaded += Loaded;
         Loading = true;
         MainThreadWatchdog.Arm($"scene {scene} requested (old scene still up)");
-        SceneManager.LoadScene(scene);
+        AfterDestroys(() => SceneManager.LoadScene(scene));
+    }
+
+    static Action afterDestroys;
+
+    // Runs once at the end of this frame, when everything destroyed in it is gone. A scene asked for earlier starts to be read while those
+    // objects are still being destroyed, and the editor hangs: each thread waits for the other's lock (FALLOS 25). A coroutine's
+    // WaitForEndOfFrame never comes in batch runs.
+    static void AfterDestroys(Action act)
+    {
+        afterDestroys = act;
+        var loop = UnityEngine.LowLevel.PlayerLoop.GetCurrentPlayerLoop();
+        int last = Array.FindIndex(loop.subSystemList, s => s.type == typeof(UnityEngine.PlayerLoop.PostLateUpdate));
+        var steps = loop.subSystemList[last].subSystemList;
+        if (Array.Exists(steps, s => s.type == typeof(SceneSwitch))) return;
+        Array.Resize(ref steps, steps.Length + 1);
+        steps[steps.Length - 1] = new UnityEngine.LowLevel.PlayerLoopSystem { type = typeof(SceneSwitch), updateDelegate = RunAfterDestroys };
+        loop.subSystemList[last].subSystemList = steps;
+        UnityEngine.LowLevel.PlayerLoop.SetPlayerLoop(loop);
+    }
+
+    // The scene alone, without a boot: for the test fixtures. Read in one go: over several frames, something would be destroyed meanwhile.
+    public static System.Collections.IEnumerator LoadAfterDestroys(string scene)
+    {
+        bool loaded = false;
+        void Loaded(Scene s, LoadSceneMode mode) => loaded |= s.name == scene;
+        SceneManager.sceneLoaded += Loaded;
+        AfterDestroys(() => SceneManager.LoadScene(scene));
+        while (!loaded) yield return null;
+        SceneManager.sceneLoaded -= Loaded;
+    }
+
+    static void RunAfterDestroys()
+    {
+        var act = afterDestroys;
+        afterDestroys = null;
+        act?.Invoke();
     }
 }
 
