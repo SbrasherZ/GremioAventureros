@@ -11,6 +11,24 @@ public sealed class ForgePanel : GuildPanel
     WeaponFamily forgeFamily = WeaponFamily.Gauntlets;
     Rarity forgeRarity = Rarity.Common;
 
+    // Pays and rolls one temper; a failure is saved too, so a reload does not give the coins and the level back.
+    public EnchantResult Temper(Weapon main)
+    {
+        int copper = guild.PlayerCopper;
+        var res = EnchantRules.TryTemper(main, ref copper, rng, enchantProtectCrystal);
+        guild.PlayerCopper = copper;
+        enchantStatus = res switch
+        {
+            EnchantResult.Success => Loc.T($"¡Éxito! Tu arma ahora es +{main.History.TemperLevel}", $"Success! Weapon is now +{main.History.TemperLevel}"),
+            EnchantResult.FailedSafe => Loc.T("Falló el temple (cristal protegió / nivel ajustado).", "Temper failed."),
+            EnchantResult.NotEnoughCopper => Loc.T("No tienes suficiente cobre.", "Not enough copper."),
+            _ => Loc.T("No se pudo templar.", "Cannot temper."),
+        };
+        enchantStatusUntil = Time.unscaledTime + 4f;
+        if (res is EnchantResult.Success or EnchantResult.FailedSafe) Save();
+        return res;
+    }
+
     public override void Draw()
     {
         float s = UiTheme.Scale;
@@ -45,18 +63,7 @@ public sealed class ForgePanel : GuildPanel
             int nextCost = EnchantRules.TemperCost(t) + (enchantProtectCrystal ? EnchantTuning.ProtectionCrystalCost : 0);
             if (t < WeaponHistoryRules.MaxTemperLevel && GUILayout.Button(Loc.T($"Templar a +{t + 1} ({Currency.Format(nextCost)})", $"Temper to +{t + 1} ({Currency.Format(nextCost)})"), UiTheme.Button))
             {
-                int copper = guild.PlayerCopper;
-                var res = EnchantRules.TryTemper(main, ref copper, rng, enchantProtectCrystal);
-                guild.PlayerCopper = copper;
-                enchantStatus = res switch
-                {
-                    EnchantResult.Success => Loc.T($"¡Éxito! Tu arma ahora es +{main.History.TemperLevel}", $"Success! Weapon is now +{main.History.TemperLevel}"),
-                    EnchantResult.FailedSafe => Loc.T("Falló el temple (cristal protegió / nivel ajustado).", "Temper failed."),
-                    EnchantResult.NotEnoughCopper => Loc.T("No tienes suficiente cobre.", "Not enough copper."),
-                    _ => Loc.T("No se pudo templar.", "Cannot temper."),
-                };
-                enchantStatusUntil = Time.unscaledTime + 4f;
-                if (res is EnchantResult.Success or EnchantResult.FailedSafe) Save(); // a failure stays failed after a reload
+                Temper(main);
             }
 
             GUILayout.Space(8f * s);

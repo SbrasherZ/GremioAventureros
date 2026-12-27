@@ -1092,3 +1092,6 @@ Toda armadura que tenga versión femenina debe tener también la masculina (y al
 ## 2026-12-26: Unity ya no se cuelga al cargar mapas seguidos (FALLOS 25)
 - Causa, vista con el depurador: al vestir a un personaje se creaban colisionadores de medición y se destruían en el mismo cuadro. Si justo empezaba a cargar otra escena, el hilo principal y el de carga se esperaban para siempre. Las llamadas trabadas son del editor; en el juego compilado no se vio.
 - Los colisionadores de medición se reutilizan siempre (`HeavyArmour.Shell` y `FreeShell`). Regla: no crear y destruir un `MeshCollider` para medir.
+
+## 2026-12-26: Etapa B4: prueba del templado fallido
+- El templado de la forja pasó a un método propio (`ForgePanel.Temper`) para probar que un fallo queda guardado: ni las monedas ni el nivel vuelven al recargar. No cambia nada en pantalla.

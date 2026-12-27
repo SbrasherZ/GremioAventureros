@@ -50,6 +50,33 @@ public class PanelsTests : GuildSceneFixture
     }
 
     [UnityTest, Timeout(60000)]
+    public IEnumerator AFailedTemperIsSavedSoAReloadDoesNotUndoIt()
+    {
+        yield return null;
+        var guild = Game.Guild;
+        var sword = WeaponGenerator.Generate(WeaponFamily.Sword, 8);
+        var item = GearItem.OfWeapon(sword);
+        Assert.IsTrue(guild.PlayerGear.TryAddToBackpack(item));
+        Assert.IsTrue(guild.PlayerGear.Equip(System.Array.IndexOf(guild.PlayerGear.Backpack, item)));
+        Assert.AreSame(sword, guild.PlayerGear.MainHand.Weapon);
+        var forge = new ForgePanel(Game);
+        EnchantResult result;
+        int tries = 0, before;
+        do // +4 to +5 fails more than half of the time
+        {
+            WeaponHistoryRules.Ensure(sword).TemperLevel = 4;
+            before = guild.PlayerCopper = 100000;
+            Game.Save();
+            result = forge.Temper(sword);
+        } while (result != EnchantResult.FailedSafe && ++tries < 100);
+        Assert.AreEqual(EnchantResult.FailedSafe, result);
+
+        var loaded = SaveFormat.Restore(SaveFormat.Read(Saves.Json));
+        Assert.AreEqual(before - EnchantRules.TemperCost(4), loaded.PlayerCopper, "the coins came back");
+        Assert.AreEqual(3, loaded.PlayerGear.MainHand.Weapon.History.TemperLevel, "the level came back");
+    }
+
+    [UnityTest, Timeout(60000)]
     public IEnumerator PanelsSwitchCloseByTheirKeyAndNeverCoverAnotherMenu()
     {
         yield return Press(Key.F5);
