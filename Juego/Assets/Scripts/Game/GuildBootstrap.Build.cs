@@ -302,6 +302,8 @@ public partial class GuildBootstrap
             shownNoticeKey = null;
             shownNoticeHour = -1;
         }
+        HallLook.Attach(hall);
+        nextLampScan = 0f;
         BuildSquare(); // the square outside the door, in the same style
         BuildRoadAndGate(townPlan);
         if (HasTerritory()) territory.BindGuild(seed, guild);
@@ -327,6 +329,7 @@ public partial class GuildBootstrap
             BoardNotices.Attach(piece, ContractList.Build(guild));
         piece.transform.SetPositionAndRotation(position, rotation);
         WireEssentialPiece(entry, piece, position, rotation, seed);
+        if (GuildHall.IsInBuilding(position)) HallLook.Paint(piece);
         return piece;
     }
 
@@ -357,7 +360,7 @@ public partial class GuildBootstrap
             chair.name = "Sillón del Jefe";
             chair.transform.SetParent(piece.transform, false);
             chair.transform.localPosition = new Vector3(0f, 0f, 0.95f);
-            chair.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
+            chair.transform.localRotation = Quaternion.identity; // facing the desk
             Furniture.AddCollider(chair);
             var seat = chair.GetComponentInChildren<Seat>();
             GuildHall.SetBossChairPlacement(chair.transform.position, seat);

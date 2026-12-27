@@ -22,8 +22,7 @@ public sealed class HallAtmosphereFx : MonoBehaviour
     {
         shaftsRoot = new GameObject("VolumetricShaftsRoot");
         shaftsRoot.transform.SetParent(transform, false);
-        var shader = Shader.Find("Universal Render Pipeline/Particles/Unlit") ?? Shader.Find("Sprites/Default");
-        shaftMat = new Material(shader) { color = new Color(1f, 0.90f, 0.65f, 0.09f) };
+        shaftMat = SoftMaterial(new Color(1f, 0.90f, 0.65f, 0.09f));
         Vector3[] spots =
         {
             new Vector3(-3.8f, 2.8f, 1.5f),
@@ -74,17 +73,45 @@ public sealed class HallAtmosphereFx : MonoBehaviour
         col.enabled = true;
         var grad = new Gradient();
         grad.SetKeys(
-            new[] { new GradientColorKey(color, 0f), new GradientColorKey(color, 1f) },
-            new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(color.a, 0.25f), new GradientAlphaKey(color.a, 0.75f), new GradientAlphaKey(0f, 1f) });
+            new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
+            new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.25f), new GradientAlphaKey(1f, 0.75f), new GradientAlphaKey(0f, 1f) });
         col.color = grad;
 
         var r = go.GetComponent<ParticleSystemRenderer>();
-        var mat = new Material(Shader.Find("Universal Render Pipeline/Particles/Unlit") ?? Shader.Find("Particles/Standard Unlit") ?? Shader.Find("Sprites/Default"));
-        mat.color = color;
-        r.sharedMaterial = mat;
+        r.sharedMaterial = SoftMaterial(Color.white); // the colour is each particle's own
         r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         r.receiveShadows = false;
         return ps;
+    }
+
+    static Texture2D softDot;
+
+    // Light added to what is behind it, fading out from the middle: an opaque material drew hard little squares.
+    static Material SoftMaterial(Color color)
+    {
+        if (!softDot)
+        {
+            const int side = 32;
+            softDot = new Texture2D(side, side, TextureFormat.RGBA32, true) { name = "Punto suave", wrapMode = TextureWrapMode.Clamp };
+            var pixels = new Color[side * side];
+            for (int i = 0; i < pixels.Length; i++)
+            {
+                float x = (i % side + 0.5f) / side * 2f - 1f, y = (i / side + 0.5f) / side * 2f - 1f;
+                pixels[i] = new Color(1f, 1f, 1f, Mathf.SmoothStep(1f, 0f, Mathf.Sqrt(x * x + y * y)));
+            }
+            softDot.SetPixels(pixels);
+            softDot.Apply();
+        }
+        // The same keyword as the rain's: Resources/VariantesShader/particulas_transparente keeps it in a build.
+        var m = new Material(Shader.Find("Universal Render Pipeline/Particles/Unlit")) { color = color, mainTexture = softDot };
+        m.SetFloat("_Surface", 1f);
+        m.SetOverrideTag("RenderType", "Transparent");
+        m.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+        m.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.One);
+        m.SetFloat("_ZWrite", 0f);
+        m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+        m.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+        return m;
     }
 
     public void SetAtmosphere(float hourOfDay, float prestigeWarmth)

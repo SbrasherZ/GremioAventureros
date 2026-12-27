@@ -1,6 +1,6 @@
 ﻿# Estado del proyecto
 
-Actualizado: 2026-12-26. Es el punto de partida para retomar en una conversación nueva: con leer esto alcanza para seguir. Las decisiones con su motivo están en [DECISIONES.md](DECISIONES.md); lo que el autor tiene que contestar o mirar, en [borradores/pendientes_del_autor.md](borradores/pendientes_del_autor.md).
+Actualizado: 2026-12-27. Es el punto de partida para retomar en una conversación nueva: con leer esto alcanza para seguir. Las decisiones con su motivo están en [DECISIONES.md](DECISIONES.md); lo que el autor tiene que contestar o mirar, en [borradores/pendientes_del_autor.md](borradores/pendientes_del_autor.md).
 
 ## Ahora: Etapa A de la auditoría (2026-12-26)
 Leer `AUDITORIA_OPUS/EXECUTIVE_SUMMARY.md` y `AUDITORIA_OPUS/IMPROVEMENT_ROADMAP.md`. Release 0.3.1 cancelado.
@@ -20,7 +20,11 @@ Leer `AUDITORIA_OPUS/EXECUTIVE_SUMMARY.md` y `AUDITORIA_OPUS/IMPROVEMENT_ROADMAP
 - **Muebles y mascotas de Blender hundidos o acostados**: corregido.
 - **B1 pruebas en verde**: hecho; EditMode completo pasa en Unity.
 - **Pruebas comprobadas contra el error original**: hecho; tres huecos cerrados (C6, torneo, tecla F7).
-- **Sigue** (hoja de ruta): decisiones del autor A0 (repositorio) y B5 (fusionar a `master`), respuestas de `borradores/pendientes_del_autor.md`, muestra del estilo de arte, y luego C3 a C5.
+- **Estilo en el salón actual** (2026-12-27): hecho (`HallLook.cs`, `Resources/Salon/SalonPintado.shader`): luz cálida, sombra de la gente en los tres niveles gráficos, chispas suaves. No pulir más: puede reemplazarlo el gremio nuevo.
+- **Sillas y sillón del Jefe al revés**: corregido (`SeatDirectionTests`).
+- **Gremio nuevo desde cero**: muestra en Blender en otro chat (`docs/galeria/gremio_nuevo/`), un rincón en dos estilos; el autor elige antes de modelar el resto.
+- **Pendiente para el gremio nuevo**: el escudo del gremio ya no aparece en el mostrador, el tablón ni el sillón del Jefe desde que son modelos de Blender. `HallDoorTests.TheCrestChosenAtTheFoundingIsTheGuilds` queda en rojo por eso (y porque espera un estandarte que el salón no trae desde el 2026-12-09); `CrestGalleryTests.NewFigures` falla por el mismo estandarte.
+- **Sigue** (hoja de ruta): decisiones del autor A0 (repositorio) y B5 (fusionar a `master`), respuestas de `borradores/pendientes_del_autor.md`, elección del estilo del gremio nuevo, y luego C3 a C5.
 
 ## Rama `overhaul/v0.2.5` — `v0.1.8` → `v0.3.0` (2026-12-26)
 Trabajo aislado en `E:\GremioAventureros_v025` (rama `overhaul/v0.2.5`; el repo original `e:\GremioAventureros` sigue intacto en `0.1.7`). Resumen detallado en [`CHANGELOG_v018_a_v025.md`](../CHANGELOG_v018_a_v025.md) y anuncios para comunidad en [`discord/resumen_v018_a_v028.md`](discord/resumen_v018_a_v028.md) / [`discord/resumen_v030.md`](discord/resumen_v030.md).

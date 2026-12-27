@@ -363,9 +363,11 @@ public static partial class Furniture
                 break;
 
             case FurnitureType.Chair:
-            case FurnitureType.BossChair:
             case FurnitureType.VisitorChair:
-                AddSeatMarker(root.transform, new Vector3(0f, 0.48f, 0.14f));
+                AddSeatMarker(root.transform, ChairBackTop);
+                break;
+            case FurnitureType.BossChair:
+                AddSeatMarker(root.transform, new Vector3(0f, 0.48f, 0.17f));
                 break;
 
             case FurnitureType.PlazaBench:
@@ -578,6 +580,8 @@ public static partial class Furniture
         }
     }
 
+    static readonly Vector3 ChairBackTop = new Vector3(0f, 0.48f, 0.21f); // Silla_v: its back's inner face is 0.217 m behind the middle
+
     static void AddSeatMarker(Transform parent, Vector3 localPos)
     {
         var seat = new GameObject("Asiento").AddComponent<Seat>();
@@ -649,7 +653,7 @@ public static partial class Furniture
                     chair.transform.SetLocalPositionAndRotation(new Vector3(x, 0f, side * 0.70f), Quaternion.Euler(0f, yaw, 0f));
                     var s = new GameObject("Asiento").AddComponent<Seat>();
                     s.transform.SetParent(chair.transform, false);
-                    s.transform.SetLocalPositionAndRotation(new Vector3(0f, 0.48f, 0.14f), Quaternion.Euler(0f, 180f, 0f));
+                    s.transform.SetLocalPositionAndRotation(ChairBackTop, Quaternion.Euler(0f, 180f, 0f));
                     s.Chair = chair.transform;
                 }
             }
@@ -799,6 +803,8 @@ public static partial class Furniture
         }
         return new Finish(mat, 1);
     }
+
+    public static bool IsManaGlow(Material m) => ManaLampGlows.ContainsValue(m);
 
     public static void SetManaLampEmissionScale(float scale)
     {

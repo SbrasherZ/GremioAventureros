@@ -1116,3 +1116,12 @@ Toda armadura que tenga versión femenina debe tener también la masculina (y al
 - Se volvió a poner cada error original (26 en las reglas, 9 en el juego en marcha) y se miró que su prueba se pusiera en rojo. Después se restauró el código.
 - Tres huecos encontrados y cerrados: la prueba de C6 no pasaba por el código que arma la salida (`TheBoardAnnouncesTheModifiersOfTheOutingItStarts`); la del torneo recargaba la partida y tapaba el rango atrasado; la de teclas usaba un Jefe sin cuerpo, así que F7 podía ocultarlo sin que se notara.
 - Regla: una prueba de un error arreglado se da por buena cuando se la vio fallar con el error puesto.
+
+## 2026-12-27: El estilo aprobado, en el salón; y un gremio nuevo de muestra
+- El autor pidió llevar la muestra al salón y solo ahí. Los materiales 2K del salón usan una copia pintada (`HallLook.Paint`); el resto del juego sigue con URP Lit. Una prueba cuida que nada de afuera la use.
+- Faltaban las sombras porque las lámparas del salón no las proyectaban en ningún nivel, y Bajo no dibuja sombras de lámparas. Ahora proyecta una sola lámpara, y en Bajo el piso dibuja la sombra de cada persona.
+- Costo por cuadro a 1080p (RX 6600, mediana, dos corridas): Bajo +0,3 a +0,5 ms; Medio +1,1 a +2,9 ms; Alto +0,5 a +1,0 ms. Había otros programas abiertos.
+- Números: lámpara principal 44 de intensidad, 16 m, 128 grados, a 5,6 m de alto; dos rellenos de 3,8; una luz de 3 por cada otra habitación; tope de 1,8 por lámpara. Punto de apoyo de la espalda: silla 0,21 m, sillón del Jefe 0,17 m (antes 0,14 los dos).
+- Sillas: los modelos de Blender tenían el respaldo del lado contrario. Se corrige al cargarlos, y el sillón del Jefe mira al escritorio.
+- Pruebas cambiadas: el escudo del gremio se busca por su imagen, no por el material exacto; la del tutorial usa la última línea del diálogo, que pasó de 2 a 3 en la v0.3.0.
+- **Dirección para el gremio nuevo** (autor): «no lo quiero muy toon pero tampoco foto realista... porque rompe que es un juego tipo anime». Un mismo rincón en realista estilizado y en anime pintado, con un personaje al lado; elige él.

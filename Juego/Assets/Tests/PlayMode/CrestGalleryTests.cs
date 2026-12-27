@@ -205,7 +205,7 @@ public class CrestGalleryTests : GuildSceneFixture
         var e = GuildHall.EntranceCenter;
         e.y = 0f;
         var worn = CrestArt.MaterialOf(Game.Guild.Crest);
-        var pieces = UnityEngine.Object.FindObjectsByType<MeshRenderer>(FindObjectsInactive.Include).Where(r => r.sharedMaterial == worn).ToList();
+        var pieces = UnityEngine.Object.FindObjectsByType<MeshRenderer>(FindObjectsInactive.Include).Where(r => r.sharedMaterial && r.sharedMaterial.HasProperty("_BaseMap") && r.sharedMaterial.GetTexture("_BaseMap") == worn.GetTexture("_BaseMap")).ToList(); // the picture: the hall wears its own copy
         var banner = UnityEngine.Object.FindObjectsByType<Transform>().Where(t => t.name == "Estandarte").OrderByDescending(t => t.position.z).First();
         var lamp = new GameObject("Luz", typeof(Light)).GetComponent<Light>(); // the hall is dim at the founding's hour
         lamp.transform.position = Front(banner, 2.6f, 1.6f);

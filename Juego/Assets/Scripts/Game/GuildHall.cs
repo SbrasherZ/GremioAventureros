@@ -1728,7 +1728,7 @@ public static class GuildHall
             {
                 float deskX = oInner.xMax - 2.3f, deskZ = oInner.center.y;
                 Put(FurnitureType.BossDesk, deskX, deskZ, 90f);
-                var bossChair = Put(FurnitureType.BossChair, deskX + 0.95f, deskZ, -90f);
+                var bossChair = Put(FurnitureType.BossChair, deskX + 0.95f, deskZ, 90f); // facing the desk
                 BossChairSpot = bossChair.transform.position;
                 BossSeat = bossChair.GetComponentInChildren<Seat>();
                 HasBossChairPlaced = BossSeat != null;
@@ -1782,6 +1782,7 @@ public static class GuildHall
         if (HallBoard) Object.Destroy(HallBoard);
         HallBoard = CreateHallBoard(style, openContracts);
         HallBoard.transform.SetParent(hallRoot.transform, true);
+        HallLook.Paint(HallBoard);
     }
 
     static GameObject CreateHallMailbox(FurnitureStyle style, bool hasUnreadMail)
@@ -1803,5 +1804,6 @@ public static class GuildHall
         }
         HallMailbox = CreateHallMailbox(style, hasUnreadMail);
         HallMailbox.transform.SetParent(hallRoot.transform, true);
+        HallLook.Paint(HallMailbox);
     }
 }

@@ -76,7 +76,8 @@ public class PrebetaReportBugTests : GuildSceneFixture
 
         var lineField = typeof(GuildBootstrap).GetField("tutorialLineIndex", Any);
         var dialogueField = typeof(GuildBootstrap).GetField("tutorialDialogueOpen", Any);
-        lineField.SetValue(Game, 1); // final line whose button is "Recibir 5 de plata"
+        var lines = (string[])typeof(GuildBootstrap).GetMethods(Any).First(x => x.Name == "TutorialLinesFor").Invoke(Game, new object[] { TutorialStep.StartingGold });
+        lineField.SetValue(Game, lines.Length - 1); // final line whose button is "Recibir 5 de plata"
         dialogueField.SetValue(Game, true);
 
         Call("AdvanceTutorialDialogue");

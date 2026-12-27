@@ -182,7 +182,7 @@ public class HallDoorTests : GuildSceneFixture
         yield return null;
         Assert.AreEqual(Crest.FromSeed(8).Key(), Game.Guild.Crest.Key());
         var painted = CrestArt.MaterialOf(Game.Guild.Crest);
-        var shown = Object.FindObjectsByType<MeshRenderer>(FindObjectsInactive.Include).Where(r => r.sharedMaterial == painted && r.transform.parent)
+        var shown = Object.FindObjectsByType<MeshRenderer>(FindObjectsInactive.Include).Where(r => r.sharedMaterial && r.sharedMaterial.HasProperty("_BaseMap") && r.sharedMaterial.GetTexture("_BaseMap") == painted.GetTexture("_BaseMap") && r.transform.parent) // the picture: the hall wears its own copy of the material
             .Select(r => r.transform.parent.name).Distinct().ToList();
         foreach (var name in new[] { "Edificio", "Estandarte", "Sillón del Jefe", "Tablón de misiones del gremio", "Mostrador" })
             Assert.IsTrue(shown.Contains(name), $"{name} carries the crest ({string.Join(", ", shown)})");

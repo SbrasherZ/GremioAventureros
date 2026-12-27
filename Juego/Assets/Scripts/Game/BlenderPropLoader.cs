@@ -22,6 +22,9 @@ public static class BlenderPropLoader
             go.transform.SetParent(root.transform, false);
             go = root;
         }
+        // The chairs were modelled with the back on the side a sitter faces (-z).
+        if (resourcePath.Contains("/Silla_") || resourcePath.Contains("/SillonJefe_"))
+            foreach (Transform child in go.transform) child.RotateAround(go.transform.position, Vector3.up, 180f);
         if (!string.IsNullOrEmpty(instanceName)) go.name = instanceName;
         if (Mathf.Abs(scale - 1f) > 1e-4f) go.transform.localScale = Vector3.one * scale;
         BindMaterials(go);
