@@ -1088,3 +1088,7 @@ Toda armadura que tenga versión femenina debe tener también la masculina (y al
 
 ## 2026-12-26: Etapa B6: los paneles salen de GuildBootstrap
 - Los nueve paneles de F1 a F11 son clases propias con su estado (`*Panel.cs`). Lo que piden al salón está listado en `GuildPanel.cs`. Un panel nuevo se agrega así, no como otra parte de `GuildBootstrap`.
+
+## 2026-12-26: Unity ya no se cuelga al cargar mapas seguidos (FALLOS 25)
+- Causa, vista con el depurador: al vestir a un personaje se creaban colisionadores de medición y se destruían en el mismo cuadro. Si justo empezaba a cargar otra escena, el hilo principal y el de carga se esperaban para siempre. Las llamadas trabadas son del editor; en el juego compilado no se vio.
+- Los colisionadores de medición se reutilizan siempre (`HeavyArmour.Shell` y `FreeShell`). Regla: no crear y destruir un `MeshCollider` para medir.

@@ -146,11 +146,7 @@ public sealed partial class HeavyArmour
         }
         foreach (var (bone, rest) in arms) bone.localRotation = rest;
 
-        var go = new GameObject("PressShell") { layer = IgnoreRaycastLayer };
-        go.transform.SetPositionAndRotation(over.transform.position, over.transform.rotation);
-        var col = go.AddComponent<MeshCollider>();
-        col.cookingOptions = MeshColliderCookingOptions.UseFastMidphase;
-        col.sharedMesh = overBaked;
+        var col = Shell(0, overBaked, over.transform.position, over.transform.rotation);
         Physics.SyncTransforms();
         var v = baked.vertices;
         var verts = garment.sharedMesh.vertices;
@@ -174,8 +170,7 @@ public sealed partial class HeavyArmour
                 m[c] = skin[w.boneIndex0][c] * w.weight0 + skin[w.boneIndex1][c] * w.weight1 + skin[w.boneIndex2][c] * w.weight2 + skin[w.boneIndex3][c] * w.weight3;
             moved[QuantizePosition(verts[i])] = m.inverse.MultiplyVector(-outward * into);
         }
-        DestroyNow(go);
-        DestroyNow(overBaked);
+        FreeShell(col); // and overBaked with it
         DestroyNow(baked);
         if (moved.Count == 0) return;
         Mesh Pressed(Mesh from)
@@ -416,21 +411,12 @@ public sealed partial class HeavyArmour
         return v;
     }
 
-    static MeshCollider RestCollider(string name, List<Vector3> verts, List<int> tris)
+    static MeshCollider RestCollider(int slot, List<Vector3> verts, List<int> tris)
     {
-        var mesh = new Mesh { name = name, indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
+        var mesh = new Mesh { name = "RestShell", indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
         mesh.SetVertices(verts);
         mesh.SetTriangles(tris, 0);
-        var col = new GameObject(name) { layer = IgnoreRaycastLayer }.AddComponent<MeshCollider>();
-        col.cookingOptions = MeshColliderCookingOptions.UseFastMidphase;
-        col.sharedMesh = mesh;
-        return col;
-    }
-
-    static void Discard(MeshCollider col)
-    {
-        DestroyNow(col.sharedMesh);
-        DestroyNow(col.gameObject);
+        return Shell(slot, mesh, Vector3.zero, Quaternion.identity);
     }
 
     // The hair's locks: its vertices welded by shared place (the mesh splits them at seams), their edges and which lock each is of.
@@ -547,7 +533,7 @@ public sealed partial class HeavyArmour
             var mats = hood.sharedMaterials;
             for (int sub = 0; sub < hood.sharedMesh.subMeshCount && sub < mats.Length; sub++)
                 if (mats[sub] != null && !Array.Exists(HoodNotCloth, k => mats[sub].name.Contains(k))) cloth.AddRange(hood.sharedMesh.GetTriangles(sub));
-            shell = RestCollider("HoodShell", hv, cloth);
+            shell = RestCollider(0, hv, cloth);
 
             // What the front strands lie on: the hood's cape, the top, the body, only round the chest's front.
             var fv = new List<Vector3>();
@@ -566,7 +552,7 @@ public sealed partial class HeavyArmour
                     for (int e = 0; e < 3; e++) near.Add(start + all[t + e]);
                 }
             }
-            front = RestCollider("HoodFront", fv, near);
+            front = RestCollider(1, fv, near);
             Physics.SyncTransforms();
 
             var mesh = Instantiate(hair.sharedMesh);
@@ -658,8 +644,8 @@ public sealed partial class HeavyArmour
         finally
         {
             Physics.queriesHitBackfaces = backfaces;
-            if (shell != null) Discard(shell);
-            if (front != null) Discard(front);
+            if (shell != null) FreeShell(shell);
+            if (front != null) FreeShell(front);
         }
     }
 

@@ -250,7 +250,7 @@ public sealed partial class HeavyArmour
         MeshCollider shell = null, skull = null;
         try
         {
-            shell = RestCollider("HatShell", Mapped(hat.sharedMesh.vertices, headToHat * hatToHead), new List<int>(hat.sharedMesh.triangles));
+            shell = RestCollider(0, Mapped(hat.sharedMesh.vertices, headToHat * hatToHead), new List<int>(hat.sharedMesh.triangles));
             var weights = skin.sharedMesh.boneWeights;
             int head = Array.IndexOf(skin.bones, headBone);
             var tris = skin.sharedMesh.triangles;
@@ -258,7 +258,7 @@ public sealed partial class HeavyArmour
             for (int t = 0; t < tris.Length; t += 3)
                 if (weights[tris[t]].boneIndex0 == head && weights[tris[t + 1]].boneIndex0 == head && weights[tris[t + 2]].boneIndex0 == head)
                     for (int e = 0; e < 3; e++) onHead.Add(tris[t + e]);
-            skull = RestCollider("HatSkull", Mapped(ShapedVertices(skin), headToHat * skinToHead), onHead);
+            skull = RestCollider(1, Mapped(ShapedVertices(skin), headToHat * skinToHead), onHead);
             Physics.SyncTransforms();
             var space = MeasureHat(shell, skull);
 
@@ -307,8 +307,8 @@ public sealed partial class HeavyArmour
         finally
         {
             Physics.queriesHitBackfaces = backfaces;
-            if (shell != null) Discard(shell);
-            if (skull != null) Discard(skull);
+            if (shell != null) FreeShell(shell);
+            if (skull != null) FreeShell(skull);
         }
     }
 
