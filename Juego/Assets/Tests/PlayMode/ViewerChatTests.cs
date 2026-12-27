@@ -170,13 +170,14 @@ public class ViewerChatTests : GuildSceneFixture
 
         // !grupo: the three go to the counter and into a party; the Boss approves every request; each hears how it went.
         // A viewer turned away (another party waiting for the Boss, or a disbanded one) asks again once back in the hall.
+        // Three fresh adventurers win about half of their dungeons and each trip takes some 300 s: time for five or six tries.
         PutBossAt(AtCounter);
         var members = new[] { "Ana", "Bruno", "Ceci" };
         var lastSent = members.ToDictionary(m => m, m => Time.time);
         foreach (var name in members) chat.Send(name, "!grupo");
         bool Resolved(string name) => RepliesTo(name).Any(r => Regex.IsMatch(r, "«(Limpiar mazmorra|Misión de ascenso)[^»]*»: (Exito|Fracaso|Derrota)"));
         string FirstDungeonWin(string name) => RepliesTo(name).FirstOrDefault(r => Regex.IsMatch(r, "«(Limpiar mazmorra|Misión de ascenso)[^»]*»: Exito"));
-        yield return Until(() => members.All(Resolved) && members.Any(m => FirstDungeonWin(m) != null), 600, "the viewers' parties to be approved and resolved with at least one dungeon win", approve: true, everyFrame: () =>
+        yield return Until(() => members.All(Resolved) && members.Any(m => FirstDungeonWin(m) != null), 1800, "the viewers' parties to be approved and resolved with at least one dungeon win", approve: true, everyFrame: () =>
         {
             // The Crown's dungeons for the day may all be taken by now: keep one of their rank posted, as the board used to.
             if (!guild.Board.Exists(m => m.IsDungeon && !m.IsAscension && m.Rank == Rank.F))
@@ -215,7 +216,11 @@ public class ViewerChatTests : GuildSceneFixture
         var viewers = Npcs().Where(n => n.IsViewer).ToList();
         Assert.AreEqual(4, viewers.Count);
         Assert.IsTrue(viewers.All(n => n.Current == State.Idle && n.Mission == null), "loaded viewers start idle");
-        yield return Wait(10, () => Assert.IsTrue(viewers.All(n => n.Current == State.Idle), "a loaded viewer's adventurer moved on its own"));
+        yield return Wait(10, () => {
+            // It may buy, eat or chat on the square by itself; a contract, only when its viewer says so.
+            foreach (var n in viewers)
+                Assert.IsTrue(n.Mission == null && n.Current is not (State.ToBoard or State.Waiting or State.ToDoor or State.OnMission), $"{n.Data.Name} took a contract on its own: {n.Current}");
+        });
         chat.Send("Bruno", "!invocar");
         yield return Wait(0.5f);
         StringAssert.StartsWith("@Bruno ya tienes a Bruno: Hechicero", LastReplyTo("Bruno"));
@@ -694,7 +699,7 @@ public class ViewerChatTests : GuildSceneFixture
 
         chat.Send("Dani", "!globo hola");
         yield return null;
-        StringAssert.Contains("!invocar", LastReplyTo("Dani"));
+        StringAssert.Contains("!unirse", LastReplyTo("Dani")); // the command shown to viewers since 2026-12-03 (!invocar still works)
 
         Time.timeScale = 1;
     }
@@ -803,7 +808,7 @@ public class ViewerChatTests : GuildSceneFixture
         yield return Press(Key.E);
 
         Time.timeScale = TimeScale;
-        yield return Until(() => leader.Current is State.ToDoor or State.OnMission, 10f, "approved rank C job party to depart");
+        yield return Until(() => leader.Current is State.ToDoor or State.OnMission, GuildBootstrap.PartyGatherMaxSeconds + 10f, "approved rank C job party to depart"); // the group gathers on the square first
         Assert.IsNotNull(leader.Party, "approved rank C job must travel as a party so ReturnParty calls Guild.Resolve");
         Assert.GreaterOrEqual(leader.Party.Count, jobC.MinParty);
 

@@ -177,7 +177,8 @@ public class BotinOutingTests
         yield return Boot(FindOuting(meadow: true, start: 6200));
         Assert.IsTrue(Arena.InMeadowOuting);
         var run = Arena.ForestRun;
-        Assert.That(run.Loot.Count(n => n.Kind == LootNodeKind.Ground), Is.InRange(ForestLootTuning.GroundMin, ForestLootTuning.GroundMax));
+        // The wolves' stash (2 or 3 finds) comes on top of the ground loot.
+        Assert.That(run.Loot.Count(n => n.Kind == LootNodeKind.Ground) - WolfDens.StashLoot(Arena.ForestMap).Count, Is.InRange(ForestLootTuning.GroundMin, ForestLootTuning.GroundMax));
         int item = Find(n => n.Kind == LootNodeKind.Ground && n.Contents.Count > 0);
         Assert.GreaterOrEqual(item, 0);
         var (id, units) = run.Loot[item].Contents[0];

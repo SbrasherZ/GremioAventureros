@@ -116,6 +116,7 @@ public sealed partial class CombatFx : MonoBehaviour
         shape.scale = new Vector3(14f, 4.5f, 14f);
         var vel = ps.velocityOverLifetime;
         vel.enabled = true;
+        vel.x = vel.z = new ParticleSystem.MinMaxCurve(0f, 0f); // Unity wants the three axes in the same mode
         vel.y = new ParticleSystem.MinMaxCurve(-0.04f, 0.10f);
         var col = ps.colorOverLifetime;
         col.enabled = true;

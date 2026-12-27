@@ -157,6 +157,64 @@ public static partial class Furniture
     }
 
     public const float ShopCounterLength = 3f;
+    public const float MissionBoardBottom = 0.78f; // hung on the wall, its lower edge at waist height
+
+    // DisplayCase and EntranceArch stay in code: their models show neither the stock nor its signs, and span 3.7 m of a 14 to 18 m avenue.
+    // Pieces modelled in Blender: the same model in every guild, whatever its style. The rest are built by code from the style.
+    public static bool IsModelled(FurnitureType type) =>
+        type is FurnitureType.TableSet or FurnitureType.FlowerPots || ModelPath(type, 0, false, 0f) != null;
+
+    static string ModelPath(FurnitureType type, int variant, bool mounted, float width) => type switch
+    {
+        FurnitureType.Table => $"Modelos/Gremio/Mesa_v{variant}",
+        FurnitureType.Chair => $"Modelos/Gremio/Silla_v{variant}",
+        FurnitureType.Counter => width > 0.2f ? $"Modelos/Gremio/MostradorTienda_v{variant}" : $"Modelos/Gremio/MostradorMisiones_v{variant}",
+        FurnitureType.MissionBoard => $"Modelos/Gremio/Tablon_v{variant}",
+        FurnitureType.StorageRack => $"Modelos/Gremio/Almacen_v{variant}",
+        FurnitureType.PurificationAltar => $"Modelos/Gremio/AltarPurificacion_v{variant}",
+        FurnitureType.BossTrophy => $"Modelos/Gremio/TrofeoJefe_v{variant}",
+        FurnitureType.DisplayMannequin => $"Modelos/Gremio/Maniqui_v{variant}",
+        FurnitureType.TreasuryVault => $"Modelos/Gremio/Tesoro_v{variant}",
+        FurnitureType.TrainingDummy => $"Modelos/Gremio/Muneco_v{variant}",
+        FurnitureType.RunicAnvil => $"Modelos/Gremio/Yunque_v{variant}",
+        FurnitureType.KitchenHearth => $"Modelos/Gremio/Fogon_v{variant}",
+        FurnitureType.AuctionPodium => $"Modelos/Gremio/PodioSubasta_v{variant}",
+        FurnitureType.Crystal => $"Modelos/Gremio/Cristal_v{variant}",
+        FurnitureType.Bar => $"Modelos/Gremio/Barra_v{variant}",
+        FurnitureType.BossDesk => $"Modelos/Gremio/EscritorioJefe_v{variant}",
+        FurnitureType.BossChair => $"Modelos/Gremio/SillonJefe_v{variant}",
+        FurnitureType.AlchemyTable => $"Modelos/Gremio/MesaAlquimia_v{variant}",
+        FurnitureType.WeaponRack => $"Modelos/Gremio/Armero_v{variant}",
+        FurnitureType.Bed => $"Modelos/Gremio/Cama_v{variant}",
+        FurnitureType.Torch when mounted => $"Modelos/Gremio/Antorcha_v{variant}",
+        FurnitureType.Torch => $"Modelos/Gremio/Brasero_v{variant}",
+        FurnitureType.MapTable => $"Modelos/Gremio/MesaMapas_v{variant}",
+        FurnitureType.Mailbox => $"Modelos/Gremio/Buzon_v{variant}",
+        FurnitureType.Barrel => $"Modelos/Gremio/Barril_v{variant}",
+        FurnitureType.Crate => $"Modelos/Gremio/Caja_v{variant}",
+        FurnitureType.Bookcase => $"Modelos/Gremio/Estanteria_v{variant}",
+        FurnitureType.Chandelier => $"Modelos/Gremio/Candelabro_v{variant}",
+        FurnitureType.Fountain => $"Modelos/Gremio/Fuente_v{variant}",
+        FurnitureType.StreetLamp => $"Modelos/Gremio/Farol_v{variant}",
+        FurnitureType.PlazaBench => $"Modelos/Gremio/BancoPlaza_v{variant}",
+        FurnitureType.SmallWell => $"Modelos/Gremio/Pozo_v{variant}",
+        FurnitureType.Bench => $"Modelos/Gremio/BancoTaberna_v{variant}",
+        FurnitureType.Pedestal => $"Modelos/Gremio/Expositor_v{variant}",
+        FurnitureType.Hearth => $"Modelos/Gremio/Chimenea_v{variant}",
+        FurnitureType.ContractCabinet => $"Modelos/Gremio/Archivador_v{variant}",
+        FurnitureType.RealmOrb => $"Modelos/Gremio/OrbeReino_v{variant}",
+        FurnitureType.TrophyCase => $"Modelos/Gremio/VitrinaTrofeos_v{variant}",
+        FurnitureType.Hourglass => $"Modelos/Gremio/RelojArena_v{variant}",
+        FurnitureType.LiquorTable => $"Modelos/Gremio/MesitaLicores_v{variant}",
+        FurnitureType.VisitorChair => $"Modelos/Gremio/Silla_v{variant}",
+        FurnitureType.TreasureChest => $"Modelos/Mazmorra/Cofre_v{variant}",
+        FurnitureType.ManaLamp => $"Modelos/Gremio/FarolMana_v{variant}",
+        FurnitureType.StoneBench => $"Modelos/Gremio/BancoPiedra_v{variant}",
+        FurnitureType.FlowerPot => $"Modelos/Gremio/Maceta_v{variant}",
+        FurnitureType.Planter => $"Modelos/Gremio/Jardinera_v{variant}",
+        FurnitureType.StonePlanter => $"Modelos/Gremio/JardineraPiedra_v{variant}",
+        _ => null
+    };
 
     // mounted: hung on a wall (banner, torch) instead of standing on the floor; the back is then at z = 0, the front towards -z.
     // Pieces meant for walls (bookcase, hearth) always have their back at z = 0; the rest are centred on the origin.
@@ -182,59 +240,7 @@ public static partial class Furniture
             crystal.name = Names[(int)type];
             return crystal;
         }
-        string fbxPath = type switch
-        {
-            FurnitureType.Table => $"Modelos/Gremio/Mesa_v{variant}",
-            FurnitureType.Chair => $"Modelos/Gremio/Silla_v{variant}",
-            FurnitureType.Counter => width > 0.2f ? $"Modelos/Gremio/MostradorTienda_v{variant}" : $"Modelos/Gremio/MostradorMisiones_v{variant}",
-            FurnitureType.MissionBoard => $"Modelos/Gremio/Tablon_v{variant}",
-            FurnitureType.StorageRack => $"Modelos/Gremio/Almacen_v{variant}",
-            FurnitureType.PurificationAltar => $"Modelos/Gremio/AltarPurificacion_v{variant}",
-            FurnitureType.BossTrophy => $"Modelos/Gremio/TrofeoJefe_v{variant}",
-            FurnitureType.DisplayMannequin => $"Modelos/Gremio/Maniqui_v{variant}",
-            FurnitureType.TreasuryVault => $"Modelos/Gremio/Tesoro_v{variant}",
-            FurnitureType.TrainingDummy => $"Modelos/Gremio/Muneco_v{variant}",
-            FurnitureType.RunicAnvil => $"Modelos/Gremio/Yunque_v{variant}",
-            FurnitureType.KitchenHearth => $"Modelos/Gremio/Fogon_v{variant}",
-            FurnitureType.AuctionPodium => $"Modelos/Gremio/PodioSubasta_v{variant}",
-            FurnitureType.Crystal => $"Modelos/Gremio/Cristal_v{variant}",
-            FurnitureType.DisplayCase => $"Modelos/Gremio/Vitrina_v{variant}",
-            FurnitureType.Bar => $"Modelos/Gremio/Barra_v{variant}",
-            FurnitureType.BossDesk => $"Modelos/Gremio/EscritorioJefe_v{variant}",
-            FurnitureType.BossChair => $"Modelos/Gremio/SillonJefe_v{variant}",
-            FurnitureType.AlchemyTable => $"Modelos/Gremio/MesaAlquimia_v{variant}",
-            FurnitureType.WeaponRack => $"Modelos/Gremio/Armero_v{variant}",
-            FurnitureType.Bed => $"Modelos/Gremio/Cama_v{variant}",
-            FurnitureType.Torch when mounted => $"Modelos/Gremio/Antorcha_v{variant}",
-            FurnitureType.Torch => $"Modelos/Gremio/Brasero_v{variant}",
-            FurnitureType.MapTable => $"Modelos/Gremio/MesaMapas_v{variant}",
-            FurnitureType.Mailbox => $"Modelos/Gremio/Buzon_v{variant}",
-            FurnitureType.Barrel => $"Modelos/Gremio/Barril_v{variant}",
-            FurnitureType.Crate => $"Modelos/Gremio/Caja_v{variant}",
-            FurnitureType.Bookcase => $"Modelos/Gremio/Estanteria_v{variant}",
-            FurnitureType.Chandelier => $"Modelos/Gremio/Candelabro_v{variant}",
-            FurnitureType.Fountain => $"Modelos/Gremio/Fuente_v{variant}",
-            FurnitureType.StreetLamp => $"Modelos/Gremio/Farol_v{variant}",
-            FurnitureType.PlazaBench => $"Modelos/Gremio/BancoPlaza_v{variant}",
-            FurnitureType.SmallWell => $"Modelos/Gremio/Pozo_v{variant}",
-            FurnitureType.Bench => $"Modelos/Gremio/BancoTaberna_v{variant}",
-            FurnitureType.Pedestal => $"Modelos/Gremio/Expositor_v{variant}",
-            FurnitureType.Hearth => $"Modelos/Gremio/Chimenea_v{variant}",
-            FurnitureType.ContractCabinet => $"Modelos/Gremio/Archivador_v{variant}",
-            FurnitureType.RealmOrb => $"Modelos/Gremio/OrbeReino_v{variant}",
-            FurnitureType.TrophyCase => $"Modelos/Gremio/VitrinaTrofeos_v{variant}",
-            FurnitureType.Hourglass => $"Modelos/Gremio/RelojArena_v{variant}",
-            FurnitureType.LiquorTable => $"Modelos/Gremio/MesitaLicores_v{variant}",
-            FurnitureType.VisitorChair => $"Modelos/Gremio/Silla_v{variant}",
-            FurnitureType.TreasureChest => $"Modelos/Mazmorra/Cofre_v{variant}",
-            FurnitureType.ManaLamp => $"Modelos/Gremio/FarolMana_v{variant}",
-            FurnitureType.StoneBench => $"Modelos/Gremio/BancoPiedra_v{variant}",
-            FurnitureType.FlowerPot => $"Modelos/Gremio/Maceta_v{variant}",
-            FurnitureType.Planter => $"Modelos/Gremio/Jardinera_v{variant}",
-            FurnitureType.StonePlanter => $"Modelos/Gremio/JardineraPiedra_v{variant}",
-            FurnitureType.EntranceArch => $"Modelos/Gremio/ArcoEntrada_v{variant}",
-            _ => null
-        };
+        string fbxPath = ModelPath(type, variant, mounted, width);
         if (fbxPath != null)
         {
             var fbx = BlenderPropLoader.Instantiate(fbxPath, Names[(int)type]);
@@ -332,12 +338,20 @@ public static partial class Furniture
 
             case FurnitureType.MissionBoard:
                 EnsureWallPropFacesFront(root.transform);
-                AlignBottomY(root.transform, 0.78f);
+                AlignBottomY(root.transform, MissionBoardBottom);
                 AttachBlenderMissionNotices(root, notices, width, seed);
                 break;
 
             case FurnitureType.StorageRack:
                 root.AddComponent<StorageRackVisual>().BuildTiers(seed);
+                break;
+
+            case FurnitureType.AuctionPodium: // its model faces +z; furniture faces -z
+                root.transform.GetChild(0).RotateAround(root.transform.position, Vector3.up, 180f);
+                break;
+
+            case FurnitureType.BossTrophy:
+                AlignBottomY(root.transform, 0f);
                 break;
 
             case FurnitureType.PurificationAltar:

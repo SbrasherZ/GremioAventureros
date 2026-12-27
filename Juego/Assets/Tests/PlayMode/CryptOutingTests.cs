@@ -305,6 +305,12 @@ public class CryptOutingTests
             yield return null;
         }
 
+        // One of the undead falls; the others stay below.
+        var undead = Arena.Enemies.Where(e => e && !e.Ally && e.Alive).ToList();
+        Assert.Greater(undead.Count, 1, "the crypt has guardians");
+        undead[0].Hurt(99999f, "prueba");
+        Assert.IsFalse(undead[0].Alive);
+
         // Ascend back to the forest.
         Assert.IsTrue(Arena.ExitCryptForTest(), "ascending from crypt restores forest");
         // Enemies are restored exactly. Checked before the next frame: the party reappears at the door and ordinary
@@ -343,6 +349,7 @@ public class CryptOutingTests
         yield return null;
 
         Assert.AreEqual(firstCryptSeed, Arena.CryptMap.Seed, "revisiting opens the same crypt");
+        Assert.AreEqual(undead.Count - 1, Arena.Enemies.Count(e => e && !e.Ally && e.Alive), "the fallen guardian stays dead, the rest are at their posts");
         if (hadSecret)
         {
             Assert.IsTrue(Arena.CryptMap.Nav.SecretDoors[0].IsOpen, "opened secret door remains open on revisit");

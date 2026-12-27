@@ -22,7 +22,7 @@ public partial class GuildBootstrap
     // An approved group gathers on the square before it leaves: a member busy with a talk, a gathering or a meal at the
     // campfire finishes it for up to PartyFinishActivitySeconds; past PartyGatherMaxSeconds the group leaves with whoever is there.
     const float PartyFinishActivitySeconds = 10f;
-    const float PartyGatherMaxSeconds = 60f;
+    public const float PartyGatherMaxSeconds = 60f;
     const double GroupInviteChance = 0.4;       // chance to invite a free friend on an optional-party non-dungeon mission
     const double RankDJobSoloFailRisk = 0.25;   // solo failure risk at or above which a rank D job looks for company
     const int OptionalPartyTarget = 2;          // target party size when bringing company by choice on a non-dungeon mission

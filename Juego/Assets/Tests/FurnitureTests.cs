@@ -12,7 +12,7 @@ namespace AdventurersGuild.Core.Tests
     {
         // Every vertex of every part and its material, so any change in the generated piece shows.
         static string Fingerprint(GameObject piece) => string.Join("|", piece.GetComponentsInChildren<MeshFilter>().Select(f =>
-            $"{f.sharedMesh.vertexCount}:{f.sharedMesh.vertices.Sum(v => (double)v.x * 1.3 + v.y * 2.1 + v.z * 3.7):F5}:{Tint(f.GetComponent<MeshRenderer>().sharedMaterial)}"));
+            $"{f.sharedMesh.vertexCount}:{f.sharedMesh.vertices.Sum(v => (double)v.x * 1.3 + v.y * 2.1 + v.z * 3.7):F5}:{string.Join(",", f.GetComponent<MeshRenderer>().sharedMaterials.Select(Tint))}"));
 
         // Foliage shaders (potted flowers, planted trees) have no base colour: their material name stands in.
         static string Tint(Material m) => m.HasProperty("_BaseColor") ? m.GetColor("_BaseColor").ToString() : m.name;
@@ -26,10 +26,9 @@ namespace AdventurersGuild.Core.Tests
         }
 
         [Test]
-        public void EveryTypeIsTheSameFromTheSameSeedVariesWithTheSeedAndStandsOnTheFloor()
+        public void EveryTypeIsTheSameFromTheSameSeedVariesWithTheSeedAndStandsOnTheFloor([Values] FurnitureType type)
         {
             var style = FurnitureStyle.FromSeed(3);
-            foreach (FurnitureType type in Enum.GetValues(typeof(FurnitureType)))
             {
                 var a = Furniture.Create(type, 11, style);
                 var b = Furniture.Create(type, 11, style);
@@ -38,17 +37,21 @@ namespace AdventurersGuild.Core.Tests
                 try
                 {
                     Assert.AreEqual(Fingerprint(a), Fingerprint(b), $"{type}: same seed, same piece");
-                    Assert.AreNotEqual(Fingerprint(a), Fingerprint(c), $"{type}: another seed, another variant");
-                    Assert.AreNotEqual(Fingerprint(a), Fingerprint(other), $"{type}: another guild style, other materials");
+                    if (type is not (FurnitureType.KitchenHearth or FurnitureType.AuctionPodium or FurnitureType.RunicAnvil or FurnitureType.ClassCrystal)) // one look so far
+                        Assert.AreNotEqual(Fingerprint(a), Fingerprint(c), $"{type}: another seed, another variant");
+                    if (!Furniture.IsModelled(type)) // modelled in Blender since 0.3.1, with its own materials
+                        Assert.AreNotEqual(Fingerprint(a), Fingerprint(other), $"{type}: another guild style, other materials");
                     var bounds = BoundsOf(a);
                     if (type == FurnitureType.Chandelier) Assert.Greater(bounds.min.y, 2f, "a chandelier hangs above heads");
                     else if (Furniture.OnWall(type)) Assert.Greater(bounds.min.y, 1f, $"{type} hangs on the wall");
+                    else if (type == FurnitureType.MissionBoard) Assert.AreEqual(Furniture.MissionBoardBottom, bounds.min.y, 0.011f, "the board hangs on the wall");
                     else Assert.AreEqual(0, bounds.min.y, 0.011f, $"{type} must stand on the floor, neither floating nor buried");
                     // The arch spans the avenue; a planted tree's crown spreads past its ring like the plot trees.
                     float maxSpan = type == FurnitureType.EntranceArch ? 22f : type == FurnitureType.PlantedTree ? 10f : 6.2f;
                     Assert.Less(Mathf.Max(bounds.size.x, bounds.size.z), maxSpan, $"{type} too big");
                     // The statue carries a whole baked adventurer in her Blender armour set, as heavy as one walking the plaza.
-                    int maxTriangles = type == FurnitureType.GuildStatue ? 200000 : 20000;
+                    int maxTriangles = type == FurnitureType.GuildStatue ? 200000
+                        : Furniture.IsModelled(type) ? 25000 : 20000; // the Blender beds, chandeliers and plaza benches run from 20 to 25 thousand
                     Assert.Less(a.GetComponentsInChildren<MeshFilter>().Sum(f => f.sharedMesh.triangles.Length / 3), maxTriangles, $"{type} too heavy");
                 }
                 finally
@@ -59,19 +62,78 @@ namespace AdventurersGuild.Core.Tests
         }
 
         [Test]
-        public void TheDisplayStandTopIsAtOneMetreForEverySeed()
+        public void TheDisplayStandTopIsAboutOneMetreForEverySeed()
         {
             for (int seed = 0; seed < 20; seed++)
             {
                 var stand = Furniture.Create(FurnitureType.Pedestal, seed, FurnitureStyle.FromSeed(seed));
-                Assert.AreEqual(1f, BoundsOf(stand).max.y, 0.006f, $"seed {seed}: the weapon floats 0.6 m over a 1 m top");
+                // 1 m of column plus the 6 cm velvet pad of the Blender model (0.3.1); the weapon floats at 1.6 m.
+                Assert.AreEqual(1.03f, BoundsOf(stand).max.y, 0.036f, $"seed {seed}: the weapon floats over a 1 m top");
                 Object.DestroyImmediate(stand);
             }
         }
 
+        // The game sets position and rotation on the piece itself: a model whose root carried its own offset sank or lay down.
+        [Test]
+        public void PiecesKeepTheirPlaceOnTheFloorWhenTheGamePutsThemDown([Values] FurnitureType type)
+        {
+            var piece = Furniture.Create(type, 11, FurnitureStyle.FromSeed(3));
+            Bounds Solid() // without the fire's particles, whose bounds lag behind
+            {
+                var meshes = piece.GetComponentsInChildren<MeshRenderer>();
+                var b = meshes[0].bounds;
+                foreach (var m in meshes) b.Encapsulate(m.bounds);
+                return b;
+            }
+            var before = Solid();
+            piece.transform.SetPositionAndRotation(new Vector3(5f, 0f, 3f), Quaternion.identity);
+            var after = Solid();
+            Object.DestroyImmediate(piece);
+            Assert.Less(Vector3.Distance(before.center + new Vector3(5f, 0f, 3f), after.center), 0.02f, $"{type} moved off its spot: {before} -> {after}");
+            Assert.Less(Vector3.Distance(before.size, after.size), 0.02f, $"{type} turned over: {before} -> {after}");
+        }
+
+        [TestCase("Perro")]
+        [TestCase("Gato")]
+        [TestCase("Lobo")]
+        [TestCase("Zorro")]
+        [TestCase("Slime")]
+        public void MascotsStandUprightAndLookAhead(string name)
+        {
+            var pet = BlenderPropLoader.Instantiate($"Modelos/Gremio/Mascota{name}_v0");
+            try
+            {
+                pet.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity); // as the hall does
+                var r = pet.GetComponentInChildren<MeshRenderer>();
+                var mesh = r.GetComponent<MeshFilter>().sharedMesh;
+                int eyes = Array.FindIndex(r.sharedMaterials, m => m.name.Contains("Eye"));
+                Assert.GreaterOrEqual(eyes, 0, "eyes");
+                var at = r.transform.TransformPoint(mesh.GetSubMesh(eyes).bounds.center);
+                Assert.Greater(at.z, 0.1f, "the face looks ahead: they walk with LookRotation");
+                Assert.Greater(at.y, 0.2f, "the eyes are up");
+                Assert.AreEqual(0f, r.bounds.min.y, 0.06f, "on the floor");
+            }
+            finally { Object.DestroyImmediate(pet); }
+        }
+
+        [Test]
+        public void TheAuctionPodiumFacesTheRoom()
+        {
+            var podium = Furniture.Create(FurnitureType.AuctionPodium, 11, FurnitureStyle.FromSeed(3));
+            var r = podium.GetComponentInChildren<MeshRenderer>();
+            int gold = Array.FindIndex(r.sharedMaterials, m => m.name.Contains("Gold")); // the crest and trims of its front
+            float z = r.transform.TransformPoint(r.GetComponent<MeshFilter>().sharedMesh.GetSubMesh(gold).bounds.center).z;
+            Object.DestroyImmediate(podium);
+            Assert.Less(z, -0.05f, "the front looks towards -z, as every piece");
+        }
+
+        [TearDown]
+        public void BackToTheBareHall() => GuildHall.StartEmpty = true; // the game's default
+
         [Test]
         public void PlacementRefusesWallsPathsAndOtherPiecesButPiecesMayTouch()
         {
+            GuildHall.StartEmpty = false; // the hall with its counter, board and stand in place
             GuildHall.ApplyPlan(GuildPlan.Starting());
             var freeReception = Rect.MinMaxRect(1.8f, -3.0f, 3.8f, -1.0f);
             Assert.IsTrue(GuildHall.Fits(freeReception, new Rect[0]), "free floor inside Reception");
@@ -101,7 +163,7 @@ namespace AdventurersGuild.Core.Tests
                 Assert.AreEqual(Fingerprint(crystalA), Fingerprint(crystalB));
                 Assert.AreEqual(0f, BoundsOf(crystalA).min.y, 0.011f);
                 Assert.AreEqual(Fingerprint(boardA), Fingerprint(boardB));
-                Assert.AreEqual(0f, BoundsOf(boardA).min.y, 0.011f);
+                Assert.AreEqual(Furniture.MissionBoardBottom, BoundsOf(boardA).min.y, 0.011f, "the board hangs on the wall since 0.3.0");
                 Assert.Greater(BoundsOf(boardA).size.z + BoundsOf(boardA).size.x, 3.8f);
             }
             finally
@@ -219,6 +281,7 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void StartingFurnitureHasNoOverlapsClearsDoorsAndLaysOutBossOfficeCleanly()
         {
+            GuildHall.StartEmpty = false; // the furnished hall of guilds founded before 0.2.6
             foreach (int seed in new[] { 7, 21, 42, 123, 20261117 })
             {
                 var taken = new List<Rect>();

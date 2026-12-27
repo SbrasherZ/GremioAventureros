@@ -263,10 +263,11 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(SkillTuning.AllyTargetRange, r.Range, 1e-6);
             Assert.IsTrue(SkillRules.Shields(r));
             Assert.AreEqual(15f, r.Duration, 1e-6);
-            // It scales with healing power as Toque de Alivio's heal does: the same share of the same power.
+            // It scales with healing power as Toque de Alivio does; its share stayed at 80 % when Toque rose to 85 % (2026-12-23).
             var touch = SkillCatalog.Healer[0];
-            Assert.AreEqual(touch.Sum(SkillEffectKind.Heal), r.Sum(SkillEffectKind.Barrier), 1e-6);
-            Assert.AreEqual(SkillRules.HitHeal(50f, touch), SkillRules.BarrierPoints(r, 300f, 50f), 1e-4, "max mana does not count for it");
+            Assert.AreEqual(85f, touch.Sum(SkillEffectKind.Heal), 1e-6);
+            Assert.AreEqual(80f, r.Sum(SkillEffectKind.Barrier), 1e-6);
+            Assert.AreEqual(SkillRules.HitHeal(50f, touch) * 80f / 85f, SkillRules.BarrierPoints(r, 300f, 50f), 1e-4, "max mana does not count for it");
             Assert.AreEqual(2 * SkillRules.BarrierPoints(r, 0f, 50f), SkillRules.BarrierPoints(r, 0f, 100f), 1e-4);
 
             var circle = SkillCatalog.Healer[3];

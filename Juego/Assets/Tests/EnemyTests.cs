@@ -232,12 +232,12 @@ namespace AdventurersGuild.Core.Tests
                 Assert.IsFalse(darts[i].Heavy || darts[i].Unblockable);
                 Assert.AreSame(dartsRecipe, darts[i].Recipe);
                 Assert.AreEqual("magic_darts", darts[i].Id);
-                // Same damage as before the recipe halving: magic_darts is 22.5 % now and ShamanTuning.Power doubled to 16 (was 8 * 0.45).
-                Assert.AreEqual(16f * 0.225f, darts[i].Damage, 1e-4f);
+                // 32 % of ShamanTuning.Power since the skill balance of 2026-12-23 (22.5 % before): the shaman casts the player's recipe.
+                Assert.AreEqual(16f * 0.32f, darts[i].Damage, 1e-4f);
                 Assert.AreEqual(dartsRecipe.Range, darts[i].Reach, 1e-4f);
                 Assert.AreEqual(0.1f, darts[i].Active, 1e-4f);
                 Assert.AreEqual(i == 0 ? 10f : 0f, darts[i].Mana, 1e-4f);
-                Assert.AreEqual(i == 0 ? 0.3f + 0.35f : dartsRecipe.Interval, darts[i].Windup, 1e-4f);
+                Assert.AreEqual(i == 0 ? 0.25f + 0.35f : dartsRecipe.Interval, darts[i].Windup, 1e-4f);
                 Assert.AreEqual(i == 0 ? dartsRecipe.Cooldown : 0f, darts[i].Cooldown, 1e-4f);
                 Assert.AreEqual(i == darts.Length - 1 ? ShamanTuning.CastRecovery : 0.05f, darts[i].Recovery, 1e-4f);
             }
@@ -246,8 +246,8 @@ namespace AdventurersGuild.Core.Tests
             var orb = EnemyCatalog.FromRecipe(orbRecipe, ShamanTuning.Power);
             Assert.AreEqual(1, orb.Length);
             Assert.AreEqual(4f, orb[0].Radius, 1e-4f);
-            // Same damage as before the recipe halving: arcane_orb is 75 % now and ShamanTuning.Power doubled to 16 (was 8 * 1.5 = 12).
-            Assert.AreEqual(12f, orb[0].Damage, 1e-4f);
+            // 145 % of ShamanTuning.Power since 2026-12-23 (75 % before).
+            Assert.AreEqual(16f * 1.45f, orb[0].Damage, 1e-4f);
             Assert.IsFalse(orb[0].Ranged || orb[0].Heavy || orb[0].Unblockable);
 
             // Barrera de Mago took Onda de Maná's place: a quick self cast with no damage, like a self buff.
@@ -277,7 +277,8 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(6f, charge[0].Dash, 1e-4f);
             Assert.IsTrue(charge[0].Knockback);
             Assert.AreEqual(35f, charge[0].Power, 1e-4f);
-            Assert.AreEqual(40f, charge[0].VigorCost, 1e-4f);
+            // Costs and damages of the skill balance of 2026-12-23.
+            Assert.AreEqual(35f, charge[0].VigorCost, 1e-4f);
             Assert.AreEqual(0f, CombatRules.EnemyVigorCost(charge[0]), 1e-4f, "recipe skills spend SkillVigor, not stamina");
             Assert.AreEqual(0f, charge[0].Mana, 1e-4f);
 
@@ -292,13 +293,13 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(2, whirl.Length);
             Assert.AreEqual(3f, whirl[0].Radius, 1e-4f);
             Assert.AreEqual(3f, whirl[1].Radius, 1e-4f);
-            Assert.AreEqual(100f, whirl[0].VigorCost, 1e-4f);
+            Assert.AreEqual(80f, whirl[0].VigorCost, 1e-4f);
             Assert.AreEqual(0f, whirl[1].VigorCost, 1e-4f);
 
             var breaker = EnemyCatalog.FromRecipe(Find(SkillCatalog.Warrior, "breaker"), DuelTuning.WarriorSkillPower);
             Assert.AreEqual(1, breaker.Length);
             Assert.IsTrue(breaker[0].Heavy);
-            Assert.AreEqual(9f * 2.6f, breaker[0].Damage, 1e-4f);
+            Assert.AreEqual(9f * 2.8f, breaker[0].Damage, 1e-4f);
 
             var challenge = EnemyCatalog.FromRecipe(Find(SkillCatalog.Knight, "challenge"), DuelTuning.KnightSkillPower);
             Assert.AreEqual(1, challenge.Length);
@@ -314,7 +315,7 @@ namespace AdventurersGuild.Core.Tests
 
             var downpour = EnemyCatalog.FromRecipe(Find(SkillCatalog.Marksman, "feather_downpour"), DuelTuning.MarksmanSkillPower);
             Assert.AreEqual(3, downpour.Length);
-            Assert.AreEqual(75f, downpour[0].VigorCost, 1e-4f);
+            Assert.AreEqual(65f, downpour[0].VigorCost, 1e-4f);
             for (int i = 1; i < downpour.Length; i++)
             {
                 Assert.AreEqual(1f, downpour[i].Windup, 1e-4f);

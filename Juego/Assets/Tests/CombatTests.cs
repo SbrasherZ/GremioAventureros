@@ -524,8 +524,10 @@ namespace AdventurersGuild.Core.Tests
             Assert.IsFalse(new Loadout(Find(WeaponFamily.Bow, w => true)).CanGuard);
             Assert.IsFalse(new Loadout(Find(WeaponFamily.Crossbow, w => true)).CanGuard);
             Assert.IsFalse(new Loadout(Find(WeaponFamily.RepeatingCrossbow, w => true)).CanGuard);
-            Assert.IsTrue(new Loadout(Find(WeaponFamily.Staff, w => true)).CanGuard);
-            Assert.IsTrue(new Loadout(Find(WeaponFamily.Wand, w => true)).CanGuard);
+            // Focuses aim with the right button instead of guarding (author, 2026-12-14); with a shield they guard.
+            Assert.IsFalse(new Loadout(Find(WeaponFamily.Staff, w => true)).CanGuard);
+            Assert.IsFalse(new Loadout(Find(WeaponFamily.Wand, w => true)).CanGuard);
+            Assert.IsTrue(new Loadout(Find(WeaponFamily.Wand, w => true), Shield).CanGuard);
             Assert.IsTrue(new Loadout(Sword, Shield).CanGuard);
             Assert.IsTrue(new Loadout(Greatsword).CanGuard);
         }

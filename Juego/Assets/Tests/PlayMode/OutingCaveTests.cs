@@ -412,6 +412,9 @@ public class OutingCaveTests
         }
         CollectionAssert.AreEqual(expectedWeapons, Arena.OutingHaul.Weapons);
 
+        // A cleared dungeon waits for the player to leave with L (0.2.6).
+        Assert.IsNull(Outing.PendingReturn, "still inside until L");
+        yield return Press(Key.L);
         yield return WaitUntilUnscaled(() => Outing.PendingReturn != null, OutingTuning.ReturnDelaySeconds + 2f, "pending return populated");
         Assert.IsTrue(Outing.PendingReturn.Won);
     }

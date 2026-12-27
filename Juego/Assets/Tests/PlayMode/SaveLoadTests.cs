@@ -79,7 +79,8 @@ public class SaveLoadTests : GuildSceneFixture
                     $"everyone else starts idle in the hall: {n.name} {n.Current}");
             }
         }
-        var tables = UnityEngine.Object.FindObjectsByType<Transform>().Where(t => t.name == DisplayText.Of(Building.Table)).ToList();
+        var tables = UnityEngine.Object.FindObjectsByType<Transform>().Where(t => t.name == DisplayText.Of(Building.Table)
+            && !(t.parent && t.parent.name == t.name)).ToList(); // the imported model's own mesh carries the piece's name too
         Assert.AreEqual(1, tables.Count, "the Table piece did not come back once");
         Assert.AreEqual(tablePosition, tables[0].position);
         Game.Save();
@@ -140,7 +141,7 @@ public class SaveLoadTests : GuildSceneFixture
         Assert.IsNotNull(table, "the out-of-bounds table must be moved inside the new rooms");
         Assert.IsTrue(GuildHall.Inside(Furniture.Footprint(table)), "moved table must fit inside a room");
         Assert.AreEqual(515, Game.Guild.Copper, "out-of-bounds decoration cost (15) must be refunded");
-        Assert.IsTrue(Game.LogLinesForTest.Any(l => l.Contains("1 pieza") && l.Contains("reembols")), "Spanish refund log line expected in:\n" + string.Join("\n", Game.LogLinesForTest));
+        Assert.IsTrue(Game.Guild.Log.Entries(LogTab.Adventures).Any(e => e.Text.Contains("1 pieza") && e.Text.Contains("reembols")), "refund missing from the activity log"); // the 12 lines on screen may already show the new day
         Game.Save();
         Assert.AreEqual(2, SaveFormat.Read(Saves.Json).Placements.Count, "permanent shop counter and moved table remain saved");
     }

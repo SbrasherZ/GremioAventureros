@@ -23,5 +23,17 @@ namespace AdventurersGuild.Core.Tests
             Assert.Greater(SenseCatalog.Of(Species.Zombie).SightRange, 0f);
             Assert.Greater(SenseCatalog.Of(Species.Specter).SightRange, 0f);
         }
+
+        // A species without its own row stopped every crypt from loading (0.2.6 to 0.3.0).
+        [Test]
+        public void EverySpeciesHasItsFightingSkill()
+        {
+            foreach (Species s in System.Enum.GetValues(typeof(Species)))
+            {
+                var spec = new EnemySpec { Species = s, Seed = 5 };
+                int skill = EnemyPericia.Roll(spec) - (spec.IsBoss ? EnemyAiTuning.BossPericiaBonus : 0);
+                Assert.That(skill, Is.InRange(EnemyAiTuning.SpeciesPericiaMin[(int)s], EnemyAiTuning.SpeciesPericiaMax[(int)s]), s.ToString());
+            }
+        }
     }
 }

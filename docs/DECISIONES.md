@@ -1095,3 +1095,19 @@ Toda armadura que tenga versión femenina debe tener también la masculina (y al
 
 ## 2026-12-26: Etapa B4: prueba del templado fallido
 - El templado de la forja pasó a un método propio (`ForgePanel.Temper`) para probar que un fallo queda guardado: ni las monedas ni el nivel vuelven al recargar. No cambia nada en pantalla.
+
+## 2026-12-26: Muebles, mascotas y murallas de Blender en su lugar
+- Los modelos de una sola malla guardan su altura y su giro en la raíz, y el juego los pisaba al colocarlos: el almacén quedaba un metro bajo el piso y corrido, el yunque, el fogón, el podio y las mascotas, acostados, y otros unos centímetros hundidos. `BlenderPropLoader` pone ahora la malla debajo de una raíz limpia.
+- Pruebas: cada mueble se coloca como lo hace el juego y no se mueve ni se gira; las mascotas quedan de pie y mirando al frente. El podio de subastas además estaba de espaldas al salón y se giró.
+
+## 2026-12-26: Etapa B1: EditMode vuelve a estar en verde
+- Había 17 pruebas en rojo desde antes de la auditoría. Se separaron en dos grupos: fallos del juego (se arregló el juego) y cambios hechos a propósito (se actualizó lo que espera la prueba).
+- **Arreglado en el juego**: la vitrina y el arco de entrada vuelven a hacerse por código. El modelo importado de la vitrina no mostraba la mercadería ni los carteles; el del arco mide 3,7 m entre pilares, la avenida de 14 a 18 m, y no tenía choque propio en los pilares. Los FBX quedan en el proyecto.
+- **Arreglado en el juego**: 18 objetos (cuatro platos, sello purificador, núcleos y fragmentos) no estaban en el catálogo y en pantalla salía su nombre interno. Ya tienen nombre en los dos idiomas, precio y rareza. Precios de catálogo nuevos: estofado 70, asado 80, sopa arcana 90, banquete 150, sello 40; núcleos, el mismo que paga la Corona; fragmentos, un tercio de su núcleo.
+- **Arreglado en el juego**: el élite vampírico no se curaba (error de C1, lo encontró su prueba de combate).
+- **Arreglado en el juego, grave**: ninguna cripta con esqueletos, zombis o espectros se podía jugar desde la 0.2.6; faltaba su habilidad de combate y la salida se cortaba al entrar. Números nuevos (pericia): esqueleto 8 a 14, zombi 1 a 3, espectro 16 a 24.
+- **Arreglado en el juego**: al subir de una cripta al bosque, los muertos vivientes seguían al grupo. Ahora se quedan abajo y los que cayeron no vuelven en la siguiente bajada.
+- **Arreglado en el juego**: el tablón y el almacén tienen dos variantes de madera, pero salían iguales; la segunda ahora es más oscura.
+- **Expectativas actualizadas por cambios a propósito**: costos y daños de habilidades del balance del 2026-12-23; bastón y varita apuntan con el clic derecho y solo cubren con escudo; el tablón cuelga a 0,78 m; el expositor mide 1,06 m con la almohadilla; las carpas de Blender son más grandes que las viejas y deben entrar en los 3 m que el campamento deja a cada lado; los muebles de Blender no cambian con el estilo del gremio y pueden llegar a 25 000 triángulos (cama, candelabro y banco de plaza pasaban los 20 000); dos pruebas de salón piden el salón amueblado; de la mazmorra despejada se sale con L; un grupo aprobado se junta en la plaza antes de salir; el aventurero de un espectador puede comprar o charlar solo, pero nunca toma un contrato sin orden.
+- **Arreglado en el juego**: el polvo de las cuevas escribía un error en cada cuadro (unas 58 000 líneas por corrida de pruebas).
+- Barrera Protectora sigue en 80 % y Toque de Alivio en 85 %: antes eran iguales y una prueba lo exigía. Queda como pregunta de balance en pendientes.

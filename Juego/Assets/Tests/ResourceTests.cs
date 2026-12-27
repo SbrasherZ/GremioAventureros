@@ -111,14 +111,14 @@ namespace AdventurersGuild.Core.Tests
             };
 
             Assert.AreEqual(SkillRefusal.None, bar.Use(0, skillVigor, 10.0));
-            Assert.AreEqual(60f, skillVigor.Current, 1e-4f, "wide_slash spent 40 SkillVigor");
+            Assert.AreEqual(70f, skillVigor.Current, 1e-4f, "wide_slash spent 30 SkillVigor");
             Assert.AreEqual(100f, stamina.Current, 1e-4f, "stamina untouched");
 
             // Not regenerating before 1.5 s, regenerating at 1.5 s (no extra VigorHold on SkillVigor).
             skillVigor.Tick(0.5f, 10.0 + 1.49, blocking: false, recovery: 1f);
-            Assert.AreEqual(60f, skillVigor.Current, 1e-4f);
+            Assert.AreEqual(70f, skillVigor.Current, 1e-4f);
             skillVigor.Tick(0.5f, 10.0 + 1.5, blocking: false, recovery: 1f);
-            Assert.AreEqual(62f, skillVigor.Current, 1e-4f, "regenerating 1.5 s after SkillBar.Use");
+            Assert.AreEqual(72f, skillVigor.Current, 1e-4f, "regenerating 1.5 s after SkillBar.Use");
 
             // Mana skills still receive the extra VigorHold stamp.
             var sorcBar = new SkillBar(SkillCatalog.Sorcerer);
@@ -167,17 +167,17 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void AllVigorSkillCostsAreScaledAndManaAndKiCostsAreUnchanged()
         {
-            CollectionAssert.AreEqual(new[] { 40f, 40f, 40f, 60f, 100f }, Array.ConvertAll(SkillCatalog.Warrior, r => r.Cost));
-            CollectionAssert.AreEqual(new[] { 25f, 25f, 50f, 60f, 40f }, Array.ConvertAll(SkillCatalog.Knight, r => r.Cost));
-            CollectionAssert.AreEqual(new[] { 25f, 25f, 25f, 50f, 60f }, Array.ConvertAll(SkillCatalog.Thief, r => r.Cost));
-            CollectionAssert.AreEqual(new[] { 50f, 50f, 40f, 40f, 75f }, Array.ConvertAll(SkillCatalog.Marksman, r => r.Cost));
+            // Skill balance of 2026-12-23: every Vigor cost 10 to 25 % lower, a few mana costs too.
+            CollectionAssert.AreEqual(new[] { 30f, 35f, 35f, 55f, 80f }, Array.ConvertAll(SkillCatalog.Warrior, r => r.Cost));
+            CollectionAssert.AreEqual(new[] { 20f, 20f, 40f, 45f, 35f }, Array.ConvertAll(SkillCatalog.Knight, r => r.Cost));
+            CollectionAssert.AreEqual(new[] { 20f, 20f, 20f, 40f, 55f }, Array.ConvertAll(SkillCatalog.Thief, r => r.Cost));
+            CollectionAssert.AreEqual(new[] { 40f, 40f, 35f, 35f, 65f }, Array.ConvertAll(SkillCatalog.Marksman, r => r.Cost));
 
-            // Mana and Ki recipes unchanged.
             // Barrera de Mago (25) took Onda de Maná's slot and Barrera Protectora (20) Manto Sereno's on 2026-11-28; the other mana costs stay.
-            CollectionAssert.AreEqual(new[] { 10f, 25f, 20f, 35f, 45f }, Array.ConvertAll(SkillCatalog.Sorcerer, r => r.Cost));
-            CollectionAssert.AreEqual(new[] { 15f, 10f, 20f, 35f, 30f }, Array.ConvertAll(SkillCatalog.Healer, r => r.Cost));
-            CollectionAssert.AreEqual(new[] { 10f, 15f, 25f, 30f, 40f }, Array.ConvertAll(SkillCatalog.Warlock, r => r.Cost));
-            CollectionAssert.AreEqual(new[] { 0f, 15f, 25f, 30f, 60f }, Array.ConvertAll(SkillCatalog.Brawler, r => r.Cost));
+            CollectionAssert.AreEqual(new[] { 10f, 22f, 18f, 32f, 45f }, Array.ConvertAll(SkillCatalog.Sorcerer, r => r.Cost));
+            CollectionAssert.AreEqual(new[] { 14f, 10f, 18f, 32f, 28f }, Array.ConvertAll(SkillCatalog.Healer, r => r.Cost));
+            CollectionAssert.AreEqual(new[] { 10f, 15f, 22f, 28f, 35f }, Array.ConvertAll(SkillCatalog.Warlock, r => r.Cost));
+            CollectionAssert.AreEqual(new[] { 0f, 15f, 22f, 25f, 50f }, Array.ConvertAll(SkillCatalog.Brawler, r => r.Cost));
         }
 
         [Test]
@@ -246,7 +246,7 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(SkillRefusal.None, bar.Use(0, skillVigor, 0.0,
                 cooldownFactor: sheet.Factor(HiddenStat.SkillCooldown),
                 costFactor: sheet.Factor(HiddenStat.SkillCost)));
-            Assert.AreEqual(100f - 40f * 0.75f, skillVigor.Current, 1e-4f);
+            Assert.AreEqual(100f - 30f * 0.75f, skillVigor.Current, 1e-4f);
             Assert.AreEqual(SkillCatalog.Warrior[0].Cooldown * 0.80f, bar.CooldownLeft(0, 0.0), 1e-4f);
         }
     }

@@ -59,6 +59,8 @@ public sealed partial class ArenaBootstrap
     CryptMap cachedForestCryptMap;
     int cachedForestCryptZoneSeed;
     readonly List<ArenaEnemy> suspendedForestEnemies = new List<ArenaEnemy>();
+    readonly Dictionary<int, ArenaEnemy> cryptFoes = new Dictionary<int, ArenaEnemy>(); // by its number among the crypt's foe spots
+    readonly HashSet<int> fallenCryptFoes = new HashSet<int>();                         // of the forest's crypt: they stay dead on the next visit
 
     // Brief black fade when stepping between the mausoleum door and the crypt stairs
     CryptFadePhase cryptFadePhase;
@@ -191,6 +193,8 @@ public sealed partial class ArenaBootstrap
         forestMausoleumOutwardYaw = 180f;
         hasSuspendedForest = false;
         hasCachedForestCrypt = false;
+        cryptFoes.Clear();
+        fallenCryptFoes.Clear();
         cachedForestCryptMap = null;
         cachedForestCryptZoneSeed = 0;
         for (int i = 0; i < suspendedForestEnemies.Count; i++)
@@ -334,6 +338,7 @@ public sealed partial class ArenaBootstrap
             if (!cryptValid) Debug.LogWarning($"Crypt seed {cryptSeed} did not validate; using the last attempt.");
             cachedForestCryptZoneSeed = zoneSeed;
             hasCachedForestCrypt = true;
+            fallenCryptFoes.Clear();
 
             if (openedCryptSecretsByZoneSeed.TryGetValue(zoneSeed, out var opened))
             {
@@ -351,6 +356,19 @@ public sealed partial class ArenaBootstrap
     {
         if (!InCrypt || !hasSuspendedForest || ForestMap == null)
             return false;
+
+        // The undead stay below: they neither follow the party up nor come back once killed.
+        foreach (var pair in cryptFoes)
+        {
+            var foe = pair.Value;
+            if (!foe || !foe.Alive) fallenCryptFoes.Add(pair.Key);
+            if (!foe) continue;
+            tokens.Remove(foe);
+            Enemies.Remove(foe);
+            foe.gameObject.SetActive(false);
+            Destroy(foe.gameObject);
+        }
+        cryptFoes.Clear();
 
         DestroyCryptVisualsOnly();
         CryptMap = null;
@@ -436,10 +454,13 @@ public sealed partial class ArenaBootstrap
         // Spawn real undead guardians inside Crypt foe spots (Skeleton, Zombie, Specter).
         if (map.Spots != null)
         {
-            int foeIdx = 0;
+            cryptFoes.Clear();
+            int foeIdx = -1;
             foreach (var spot in map.Spots)
             {
                 if (spot.Kind != CryptSpotKind.Foe) continue;
+                foeIdx++;
+                if (map == cachedForestCryptMap && fallenCryptFoes.Contains(foeIdx)) continue;
                 var sp = spot.Foe switch
                 {
                     CryptFoe.Specter => Species.Specter,
@@ -447,8 +468,9 @@ public sealed partial class ArenaBootstrap
                     _ => Species.Skeleton,
                 };
                 var (wx, wz) = map.Nav.CellToWorld(spot.X, spot.Z);
-                var foe = Spawn(new EnemySpec { Species = sp, Seed = unchecked(map.Seed * 73 ^ foeIdx++ * 197), Element = sp == Species.Specter ? Element.Dark : Element.None }, new Vector3(wx, 0f, wz));
+                var foe = Spawn(new EnemySpec { Species = sp, Seed = unchecked(map.Seed * 73 ^ foeIdx * 197), Element = sp == Species.Specter ? Element.Dark : Element.None }, new Vector3(wx, 0f, wz));
                 if (foe) foe.ChamberId = -1;
+                cryptFoes[foeIdx] = foe;
             }
         }
 

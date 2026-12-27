@@ -13,6 +13,15 @@ public static class BlenderPropLoader
         var prefab = Resources.Load<GameObject>(resourcePath);
         if (!prefab) return null;
         var go = Object.Instantiate(prefab);
+        // A model of a single mesh carries its own height and turn on the root, which every caller then overwrites when it puts
+        // the piece in place: the rack sank a metre and the anvil lay on its side. The mesh goes under a clean root.
+        if (go.TryGetComponent<MeshFilter>(out _))
+        {
+            var root = new GameObject(go.name);
+            go.name = "Malla";
+            go.transform.SetParent(root.transform, false);
+            go = root;
+        }
         if (!string.IsNullOrEmpty(instanceName)) go.name = instanceName;
         if (Mathf.Abs(scale - 1f) > 1e-4f) go.transform.localScale = Vector3.one * scale;
         BindMaterials(go);
@@ -124,10 +133,12 @@ public static class BlenderPropLoader
             "WarmLamp" or "WarmGlow" or "LanternGlassWarm" or "ShopLanternGlow" => MakeEmissive(matName, new Color(1.0f, 0.86f, 0.52f), new Color(1.0f, 0.74f, 0.25f) * 2.6f),
 
             // v0.2.6 Counters, Mission Board & Storage Rack
-            "OakDark" or "WalnutDark" or "OakTrim" or "BoardFrameDark" or "BoardFrameWalnut" or "RackPostDark" or "RackPostWalnut"
+            "OakDark" or "WalnutDark" or "OakTrim" or "BoardFrameDark" or "RackPostDark"
                 => MakePbr(matName, "Terceros/Edificios/oak_veneer_01/oak_veneer_01_base", "Terceros/Edificios/oak_veneer_01/oak_veneer_01_nor", new Color(0.46f, 0.30f, 0.20f), 0f, 0.32f),
             "OakPanel" or "MahoganyPanel" or "HoneyOak" or "CedarWarm" or "RackShelfPlank"
                 => MakePbr(matName, "Terceros/Edificios/oak_veneer_01/oak_veneer_01_base", "Terceros/Edificios/oak_veneer_01/oak_veneer_01_nor", new Color(0.84f, 0.64f, 0.44f), 0f, 0.36f),
+            "BoardFrameWalnut" or "RackPostWalnut" // the second look of the board and the rack: darker, redder wood
+                => MakePbr(matName, "Terceros/Edificios/oak_veneer_01/oak_veneer_01_base", "Terceros/Edificios/oak_veneer_01/oak_veneer_01_nor", new Color(0.36f, 0.20f, 0.13f), 0f, 0.32f),
             "WarmCork" or "DeepCork"
                 => MakePbr(matName, "Terceros/Edificios/rough_linen/rough_linen_base", null, new Color(0.56f, 0.40f, 0.24f), 0f, 0.08f),
             "PlinthStone" or "ShopBase"

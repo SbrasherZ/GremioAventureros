@@ -2289,7 +2289,7 @@ public sealed partial class ArenaPlayer : MonoBehaviour
         }
         if (CombatRules.Shoves(a) && result != DefenceResult.Blocked && from && !(Current is Action.Airborne or Action.Down)) KnockedBy(from, a, d);
         if (taken > 0) Damage(taken, from);
-        if (taken > 0 && from && EliteAffixRules.Has(from.Affixes, EliteAffix.Vampiric)) from.Heal(taken * EliteAffixTuning.VampiricHealShare);
+        if (taken > 0 && from && EliteAffixRules.Has(from.Affixes, EliteAffix.Vampiric)) from.Regenerate(taken * EliteAffixTuning.VampiricHealShare);
         if (doRiposte && activeRiposte != null)
         {
             Note?.Invoke($"{DisplayText.Skill(activeRiposte)}: ¡contraataque!");

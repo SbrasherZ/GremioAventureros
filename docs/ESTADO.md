@@ -17,7 +17,9 @@ Leer `AUDITORIA_OPUS/EXECUTIVE_SUMMARY.md` y `AUDITORIA_OPUS/IMPROVEMENT_ROADMAP
 - **B6 paneles fuera de `GuildBootstrap`**: hecho.
 - **FALLOS 25** (Unity colgado al cargar mapas seguidos): causa encontrada y corregida.
 - **B4**: sumada la prueba del templado fallido (`PanelsTests`).
-- **Sigue**: el resto de las etapas A, B, C1 y C6 de la hoja de ruta.
+- **Muebles y mascotas de Blender hundidos o acostados**: corregido.
+- **B1 pruebas en verde**: hecho; EditMode completo pasa en Unity.
+- **Sigue** (hoja de ruta): decisiones del autor A0 (repositorio) y B5 (fusionar a `master`), respuestas de `borradores/pendientes_del_autor.md`, muestra del estilo de arte, y luego C3 a C5.
 
 ## Rama `overhaul/v0.2.5` — `v0.1.8` → `v0.3.0` (2026-12-26)
 Trabajo aislado en `E:\GremioAventureros_v025` (rama `overhaul/v0.2.5`; el repo original `e:\GremioAventureros` sigue intacto en `0.1.7`). Resumen detallado en [`CHANGELOG_v018_a_v025.md`](../CHANGELOG_v018_a_v025.md) y anuncios para comunidad en [`discord/resumen_v018_a_v028.md`](discord/resumen_v018_a_v028.md) / [`discord/resumen_v030.md`](discord/resumen_v030.md).
