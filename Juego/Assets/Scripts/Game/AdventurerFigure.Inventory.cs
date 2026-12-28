@@ -46,6 +46,8 @@ public partial class AdventurerFigure : MonoBehaviour
         if (top != null) pieces.Add(top + (tucks && gear.TopTuckedIn && legs != null ? GarmentStyles.TuckedSuffix : ""));
         if (legs != null) pieces.Add(legs);
         if (feet != null) pieces.Add(feet);
+        if (Of(GearSlot.Hands) is string hands) pieces.Add(hands);
+        if (Of(GearSlot.Head) is string head) pieces.Add(head);
         return pieces.ToArray();
     }
 
@@ -118,7 +120,7 @@ public partial class AdventurerFigure : MonoBehaviour
     {
         var worn = human.GetComponent<HeavyArmour>();
         if (worn == null) return;
-        foreach (var slot in new[] { GearSlot.Chest, GearSlot.Legs, GearSlot.Feet })
+        foreach (var slot in new[] { GearSlot.Chest, GearSlot.Legs, GearSlot.Feet, GearSlot.Hands, GearSlot.Head })
         {
             var item = gear.Civil[(int)slot];
             if (item == null || item.Kind != GearKind.Garment) continue;

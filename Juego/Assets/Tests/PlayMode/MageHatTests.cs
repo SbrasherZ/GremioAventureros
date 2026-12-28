@@ -138,9 +138,13 @@ public class MageHatTests : GuildSceneFixture
         File.WriteAllBytes(Path.Combine(Folder, "unity_inventario.jpg"), image.EncodeToJPG(88));
         Object.Destroy(image);
         Field("inventoryHideHelmet").SetValue(Game, true);
+        // Rebuilt here: the panel does it in OnGUI, which a batch run does not always call.
         Field("inventoryPreviewDirty").SetValue(Game, true);
         for (int i = 0; i < 60; i++) yield return null;
-        Assert.IsFalse(Worn(Figure()).Any(HeavyArmour.IsHat), "hidden with the helmet");
+        Debug.Log($"[QA] OnGUI rebuilt it: {!(bool)Field("inventoryPreviewDirty").GetValue(Game)}");
+        typeof(GuildBootstrap).GetMethod("InventoryPreviewRebuild", Any).Invoke(Game, new object[] { false });
+        yield return null;
+        Assert.IsFalse(Worn(Figure()).Any(HeavyArmour.IsHat), "hidden with the helmet: " + string.Join(", ", Worn(Figure())));
     }
 
     [Test]

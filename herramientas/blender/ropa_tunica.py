@@ -135,12 +135,17 @@ def cloth_maps():
     """2K grey linen, tileable: the game multiplies it by the garment's colour."""
     mat = pp.pbr_mat(MAT, dict(at.DECOR_BORDE, emit=0.0, col=(0.80, 0.80, 0.80), src="rough_linen", rep=5.0, nor=1.2, mix=0.55, grain=2.0,
                                rough=(0.70, 0.95)), sheen=0.15)
-    nt = mat.node_tree      # the dye, only for the sheets
+    return dyed(mat, COLOUR)
+
+
+def dyed(mat, colour):
+    """The dye, only for the sheets (the game multiplies the grey map itself)."""
+    nt = mat.node_tree
     bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
     src = bsdf.inputs["Base Color"].links[0].from_socket
     mul = nt.nodes.new("ShaderNodeVectorMath")
     mul.operation = "MULTIPLY"
-    mul.inputs[1].default_value = [((c + 0.055) / 1.055) ** 2.4 / 0.6 for c in COLOUR]
+    mul.inputs[1].default_value = [((c + 0.055) / 1.055) ** 2.4 / 0.6 for c in colour]
     nt.links.new(src, mul.inputs[0])
     nt.links.new(mul.outputs[0], bsdf.inputs["Base Color"])
     return mat

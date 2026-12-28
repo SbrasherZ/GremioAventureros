@@ -293,7 +293,7 @@ public sealed partial class HeavyArmour : MonoBehaviour
 
     static bool HasTop(string[] civil) => Array.Exists(civil, p => IsRobe(p) || IsDress(p) || IsLeatherTop(p) || IsCraneTop(p) || IsWarriorTop(p) || IsMageTop(p) || IsWitchTop(p) || IsArcherTop(p)
         || p.StartsWith(GarmentStyles.Piece(GearSlot.Chest, GarmentStyles.UniformTop, true), StringComparison.Ordinal)
-        || p == GarmentStyles.Piece(GearSlot.Chest, GearTuning.BossShirtStyle, true));
+        || p == GarmentStyles.Piece(GearSlot.Chest, GearTuning.BossShirtStyle, true) || GarmentStyles.IsBasicTop(p));
 
     void Build(HumanBody targetBody, int seed, string[] civil, bool kit)
     {
@@ -335,6 +335,7 @@ public sealed partial class HeavyArmour : MonoBehaviour
         var overUniform = new List<SkinnedMeshRenderer>(); // leather worn over the uniform's top: it goes in under them
         var tops = new List<SkinnedMeshRenderer>();        // the uniform's top, or the leather one
         string civilTopName = GarmentStyles.Piece(GearSlot.Chest, GarmentStyles.UniformTop, female);
+        string workTop = GarmentStyles.Piece(GearSlot.Chest, GearTuning.BossShirtStyle, female);
         float topHem = float.PositiveInfinity; // the uniform top's lowest point, body space at bind (pieces come top first)
         bool robeWorn = false;
         float robeHem = 0f; // body space at bind
@@ -433,15 +434,16 @@ public sealed partial class HeavyArmour : MonoBehaviour
                     smr.sharedMaterials = mats;
                 }
                 if (!civilPiece && Array.IndexOf(HairSettlePieces, piece) >= 0) torso = smr;
-                if (piece.StartsWith(civilTopName, StringComparison.Ordinal)) topHem = Mathf.Min(topHem, LowestBind(smr));
+                bool wornOut = piece.StartsWith(civilTopName, StringComparison.Ordinal) || GarmentStyles.IsBasicTop(piece) || piece == workTop; // hangs over the skirt or trousers
+                if (wornOut) topHem = Mathf.Min(topHem, LowestBind(smr));
                 // The uniform's top as well (author, 2026-11-28: the hair went through the uniform): the hair rests on its cloth.
-                bool clothTop = piece.StartsWith(civilTopName, StringComparison.Ordinal) || IsLeatherTop(piece);
+                bool clothTop = wornOut || IsLeatherTop(piece);
                 if (clothTop) tops.Add(smr);
                 if (IsLeatherTop(piece) || IsWarriorTop(piece) || IsMageTop(piece) || IsWitchTop(piece) || IsArcherTop(piece)) torso = smr; // the uniform's skirt goes in under its hem, as under a breastplate's
                 if (IsHood(piece) || ArcherHeadShapeOf(piece) == ArcherHeadHood) hood = smr; // the archer's hood: the leather hood's hair and face shade
                 if (ArcherHeadShapeOf(piece) == ArcherHeadCap) cap = smr;
                 if (ArcherHeadShapeOf(piece) is ArcherHeadBand or ArcherHeadCirclet) band = smr;
-                if (smr.name.StartsWith(HatPiece, StringComparison.Ordinal)) hat = smr;
+                if (smr.name.StartsWith(HatPiece, StringComparison.Ordinal) || piece == StrawHatPiece || piece == KnitCapPiece) hat = smr;
                 if (IsHood(piece) || piece.StartsWith(LeatherGloves, StringComparison.Ordinal) || piece.StartsWith(CraneWraps, StringComparison.Ordinal) || IsWarriorBracers(piece) || IsWitchGloves(piece) || IsArcherBracers(piece)) overUniform.Add(smr);
                 if (((IsCraneLegs(piece) || IsWarriorLegs(piece) || IsWitchLegs(piece) || IsArcherLegs(piece)) && !hanging) || piece == KnightLegs) craneLegs = smr;
                 if ((IsCraneTop(piece) || IsWarriorTop(piece) || IsMageTop(piece) || IsWitchTop(piece) || IsArcherTop(piece)) && !hanging) plates.Add((smr, true));
@@ -457,7 +459,7 @@ public sealed partial class HeavyArmour : MonoBehaviour
                 if (clothTop || Array.IndexOf(HairPlatePieces, piece) >= 0) plates.Add((smr, clothTop || Array.IndexOf(HairSettlePieces, piece) >= 0));
 
                 // With no civil top over it, the garment's waist goes in under the breastplate (and the skirt is held there).
-                if (civilPiece && torso != null && (piece == UniformSkirtPiece || piece == UniformTrousersPiece))
+                if (civilPiece && torso != null && (piece == UniformSkirtPiece || piece == UniformTrousersPiece || piece == GarmentStyles.CivilTrousers))
                 {
                     SyncShapes(smr, updateDent: false);
                     SyncShapes(torso, updateDent: false);
@@ -465,7 +467,7 @@ public sealed partial class HeavyArmour : MonoBehaviour
                     if (IsLeatherTop(torso.name) || IsWarriorTop(torso.name) || IsMageTop(torso.name) || IsWitchTop(torso.name) || IsArcherTop(torso.name)) PressUnder(smr, torso, toAxis: true); // leather lies closer than a plate: TuckUnder has no room there
                     topHem = Mathf.Min(topHem, LowestBind(torso));
                 }
-                if (piece == UniformTrousersPiece) trousers = smr;
+                if (piece == UniformTrousersPiece || piece == GarmentStyles.CivilTrousers) trousers = smr;
 
                 if (isClothPiece)
                 {
@@ -593,7 +595,7 @@ public sealed partial class HeavyArmour : MonoBehaviour
         if (trousers != null) // the breastplate's arming shirt goes in under them (it came out round the waist in dark specks)
         {
             SyncShapes(trousers, updateDent: false);
-            foreach (var shirt in renderers.FindAll(r => r != null && r.name.StartsWith("camisa", StringComparison.Ordinal)))
+            foreach (var shirt in renderers.FindAll(r => r != null && r.name.StartsWith("camisa", StringComparison.Ordinal) && !r.name.StartsWith(GarmentStyles.LinenShirt, StringComparison.Ordinal)))
             {
                 SyncShapes(shirt, updateDent: false);
                 PressUnder(shirt, trousers);
@@ -606,7 +608,8 @@ public sealed partial class HeavyArmour : MonoBehaviour
                 SyncShapes(uniformTop, updateDent: false);
                 SyncShapes(trousers, updateDent: false);
                 if (uniformTop.name.Contains(GarmentStyles.TuckedSuffix)) PressUnder(uniformTop, trousers, toAxis: true);
-                else PressUnder(trousers, uniformTop, toAxis: true);
+                else // the tunic's hem follows the thighs less than the basic trousers, which came out through it at a step (her skin there is not drawn)
+                    PressUnder(trousers, uniformTop, toAxis: true, gap: female && uniformTop.name.StartsWith(workTop, StringComparison.Ordinal) && trousers.name.StartsWith(GarmentStyles.CivilTrousers, StringComparison.Ordinal) ? TunicOverTrousers : PressGap);
             }
         if (helmet != null) TuckHair(helmet);
         if (hat != null) TuckHairUnderHat(hat);
@@ -633,7 +636,13 @@ public sealed partial class HeavyArmour : MonoBehaviour
             civilTop = true; // the thick work tunic shows nothing
             body.SetNippleShow(0f);
         }
-        body.SetUnderStrapsHidden(workTunic); // its wide neck would show the painted shoulder straps
+        bool basicTop = Array.Exists(civil, GarmentStyles.IsBasicTop);
+        if (basicTop)
+        {
+            civilTop = true; // the red shirt shows as the plain one
+            body.SetNippleShow(Array.IndexOf(civil, GarmentStyles.LinenShirt) >= 0 ? GarmentStyles.Nipple(GearSlot.Chest, 0) : 0f);
+        }
+        body.SetUnderStrapsHidden(workTunic || basicTop); // its wide neck would show the painted shoulder straps
         bool leatherTop = Array.Exists(civil, p => IsLeatherTop(p) || IsDress(p) || IsCraneTop(p) || IsWarriorTop(p) || IsMageTop(p) || IsWitchTop(p) || IsArcherTop(p));
         if (leatherTop)
         {
@@ -642,7 +651,7 @@ public sealed partial class HeavyArmour : MonoBehaviour
         }
         body.SetUnderTopHidden(leatherTop || Array.IndexOf(pieces, ArmingBodice) >= 0); // the bodice's neck and armholes would show the painted top
         SyncShapes();
-        CoverSkin(Concat(civil, knightWorn));
+        CoverSkin(Concat(civil, knightWorn), workTop);
         if (hood != null) WearHood(hood, tops.Count > 0 ? tops[0] : null);
         SetupSitKeys();
         ResetCloth();

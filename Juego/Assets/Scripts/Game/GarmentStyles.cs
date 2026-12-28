@@ -43,6 +43,10 @@ public static class GarmentStyles
     public const int UniformTop = 4, UniformSkirt = 3, UniformTrousers = 4, UniformShoes = 2;
     public const int KnightSkirt = 6; // placas_caballero.py; a man gets his trousers, as with the uniform's skirt
 
+    // The basic clothes (ropa_basica.py, 2026-12-28), grey maps dyed to each style's colour.
+    public const string LinenShirt = "camisa_lino", Doublet = "jubon_civil", CivilTrousers = "pantalon_civil", CivilBoots = "botas_civil", CivilGloves = "guantes_civil";
+    public static bool IsBasicTop(string piece) => piece == LinenShirt || piece == Doublet;
+
     // The 3D piece (Resources/Armaduras/<piece>_f|_m) a civil garment wears, or null when it is painted on the skin.
     // shortcut: each sex has one uniform lower piece, so the skirt on a man shows his trousers (and back); a male skirt
     // or female trousers would add their own rows here.
@@ -57,20 +61,39 @@ public static class GarmentStyles
         GearSlot.Chest when style == GearTuning.BossShirtStyle => "tunica_trabajo",
         GearSlot.Legs when style == GearTuning.BossTrousersStyle => female ? "pantalon_corto" : "uniforme_pantalon",
         GearSlot.Feet when style == GearTuning.BossBootsStyle => "uniforme_zapatos",
+        GearSlot.Chest => style == 0 || style == 2 ? LinenShirt : Doublet,
+        GearSlot.Legs => CivilTrousers,
+        GearSlot.Feet => CivilBoots,
+        GearSlot.Hands => CivilGloves,
+        GearSlot.Head => style == 0 ? HeavyArmour.StrawHatPiece : HeavyArmour.KnitCapPiece, // sombreros_civiles.py
         _ => null,
     };
 
     // The base colour that dyes a 3D work garment: its material's name, and what turns that map into the garment colour
     // (the tunic's map is grey; the uniform trousers' and shoes' carry their charcoal and dark brown, so a ratio).
-    static readonly Color TrousersDye = new Color(1.9f, 1.3f, 0.8f), BootsDye = new Color(1.9f, 1.7f, 1.4f);
+    static readonly Color TrousersDye = new Color(1.9f, 1.3f, 0.8f), BootsDye = new Color(1.9f, 1.7f, 1.4f), StrawRibbon = new Color(0.75f, 0.16f, 0.12f);
 
     public static (string Material, Color Dye)? WorkDye(GearSlot slot, int style) => slot switch
     {
         GearSlot.Chest when style == GearTuning.BossShirtStyle => ("ropa_tunica_trabajo", Color(slot, style)),
         GearSlot.Legs when style == GearTuning.BossTrousersStyle => ("uniforme_pantalon", TrousersDye),
         GearSlot.Feet when style == GearTuning.BossBootsStyle => ("uniforme_zapatos", BootsDye),
+        GearSlot.Head when style == 0 => ("sombrero_cinta_paja", StrawRibbon),
+        GearSlot.Chest when style < UniformTop => (style == 0 || style == 2 ? "ropa_camisa_lino" : "ropa_jubon", BasicDye(slot, style)),
+        GearSlot.Legs when style < UniformSkirt => ("ropa_pantalon_civil", BasicDye(slot, style)),
+        GearSlot.Feet when style < UniformShoes => ("ropa_botas", BasicDye(slot, style)),
+        GearSlot.Hands => ("ropa_guantes", BasicDye(slot, style)),
         _ => null,
     };
+
+    // Their maps average this grey: the dye makes up for it.
+    const float BasicGrey = 0.76f;
+    static Color BasicDye(GearSlot slot, int style)
+    {
+        var c = Color(slot, style) / BasicGrey;
+        c.a = 1f;
+        return c;
+    }
 
     // The uniform top tucked into the skirt or trousers (a look option of the same item, author 2026-11-25).
     public const string TuckedSuffix = "_dentro";
@@ -81,7 +104,6 @@ public static class GarmentStyles
         ("Guantes blancos", new Color(0.88f, 0.87f, 0.84f)),
     };
 
-    // Head garments are not drawn in 3D yet.
     static readonly (string Name, Color Color)[] HeadStyles =
     {
         ("Sombrero de paja", new Color(0.84f, 0.74f, 0.44f)),

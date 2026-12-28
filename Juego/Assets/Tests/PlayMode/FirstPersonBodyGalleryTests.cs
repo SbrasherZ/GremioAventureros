@@ -130,6 +130,38 @@ public class FirstPersonBodyGalleryTests : ArenaFixture
     }
 
     // Both arm styles with the sword and shield in the plate kit: idle, mid-swing, a charged heavy and the block, the view tilted down a little.
+    // The civil clothes from the Boss's own eyes: a hat only casts its shadow. Pictures in Logs/screenshots (by eye).
+    [UnityTest, Timeout(600000)]
+    public IEnumerator CivilClothesLeaveTheViewClear()
+    {
+        foreach (bool woman in new[] { true, false })
+            for (int style = 0; style < 2; style++)
+            {
+                var gear = Gear(false);
+                foreach (var slot in new[] { GearSlot.Head, GearSlot.Hands, GearSlot.Legs, GearSlot.Feet })
+                    gear.Civil[(int)slot] = GearItem.OfGarment(slot, slot == GearSlot.Head ? style : 0, 0);
+                gear.Civil[(int)GearSlot.Chest] = GearItem.OfGarment(GearSlot.Chest, style, 0);
+                var look = Look(woman, 100);
+                ArenaBootstrap.BossGear = gear;
+                ArenaBootstrap.BossLook = look;
+                Assert.IsTrue(Arena.SelectBossLoadout());
+                Player.AttachBody(look, gear);
+                yield return null;
+                string hat = GarmentStyles.Piece(GearSlot.Head, style, woman);
+                var worn = Player.Body.Figure.GetComponentsInChildren<SkinnedMeshRenderer>().Where(r => r.name.StartsWith(hat)).ToArray();
+                Assert.IsNotEmpty(worn, hat + " is worn");
+                Assert.IsTrue(worn.All(r => r.shadowCastingMode == ShadowCastingMode.ShadowsOnly), hat + " covers the view");
+                float yaw = Player.Yaw;
+                var tiles = new List<Texture2D>();
+                foreach (float pitch in new[] { 0f, 35f, 75f, -40f })
+                {
+                    yield return Look(yaw, pitch);
+                    tiles.Add(Tile($"civil {pitch}"));
+                }
+                Sheet(Path.Combine(Application.dataPath, "..", "Logs", "screenshots", $"civil_ojos_{(woman ? "f" : "m")}{style}.jpg"), tiles, 2);
+            }
+    }
+
     [UnityTest, Timeout(600000)]
     public IEnumerator CaptureArmStyles()
     {

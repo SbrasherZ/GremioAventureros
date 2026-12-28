@@ -1,7 +1,10 @@
 """What shows through civil clothes: skin that should be covered, and one layer through another, seen from outside with the
 backs of faces culled as in Unity. Counts sample points visible from any of 26 directions, per pose, bust bar and creator keys.
 
-    blender --background --factory-startup --python ropa_civil_medir.py -- sx=f piezas=uniforme_arriba_f,uniforme_falda_f [de=folder]
+    blender --background --factory-startup --python ropa_civil_medir.py -- sx=f piezas=uniforme_arriba_f,uniforme_falda_f [de=folder] [bajo=0.10] [capas=1]
+
+bajo: lowest skin height that must stay covered (x ZK; default LOW). capas=1: also the points of every piece that another one
+hides at rest (trousers in the boots, glove under the cuff) and that come into sight.
 """
 import os
 import sys
@@ -73,7 +76,7 @@ def deep(P, N0, ix, N, bvh):
     return np.array([i for i in ix if not ok[i] and (not len(vis) or np.linalg.norm(vis - P[i], axis=1).min() > INSIDE)], int)
 
 
-def samples(body, objs, top):
+def samples(body, objs, top, low=LOW, layers=False):
     """Skin points and shirt points that nothing shows of at rest (T, bust 35): what must stay hidden."""
     V, T, N, bvh = scene([body] + objs)
     nb = len(posed(body)[0])
@@ -81,13 +84,18 @@ def samples(body, objs, top):
     vn = tb.vnormals(V[:nb], TB)
     z = V[:nb, 2]
     A = 0.24 * (1.13 if tb.SEX == "m" else 1)
-    out = [(body, deep(V, vn, [i for i in range(nb) if LOW * tb.ZK < z[i] < 1.40 * tb.ZK and abs(V[i, 0]) < A], N, bvh))]
+    out = [(body, deep(V, vn, [i for i in range(nb) if low * tb.ZK < z[i] < 1.40 * tb.ZK and abs(V[i, 0]) < A], N, bvh))]
     if top is not None:
         P, TT, M = posed(top)
         names = [m.name for m in top.data.materials]
         white = np.unique(TT[M == names.index("uniforme_camisa")]) if "uniforme_camisa" in names else np.array([], int)
         nn = tb.vnormals(P, TT)
         out.append((top, deep(P, nn, white, N, bvh)))
+    if layers:
+        for o in objs:
+            P, TT, _ = posed(o)
+            # nearer than INSIDE to a hem is still hidden cloth: only what lies well under another piece counts
+            out.append((o, deep(P, tb.vnormals(P, TT), np.arange(0, len(P), 2), N, bvh)))
     return out
 
 
@@ -104,9 +112,10 @@ def main():
     top = next((o for o in obs if "arriba" in o.name), None)
     rh.pose(rig, "T")
     rh.set_shape([body] + obs, 35 if sx == "f" else 0, {})
-    pts = samples(body, obs, top)
-    print("MEDIDA muestras: piel %d%s" % (len(pts[0][1]), ", camisa bajo el chaleco %d" % len(pts[1][1]) if top else ""))
-    tot = np.zeros(2, int)
+    layers = "capas" in a
+    pts = samples(body, obs, None if layers else top, float(a.get("bajo", LOW)), layers)
+    print("MEDIDA muestras: piel %d%s" % (len(pts[0][1]), ", camisa bajo el chaleco %d" % len(pts[1][1]) if top and not layers else ""))
+    tot = np.zeros(len(pts) if layers else 2, int)
     for ps, bar, keys in CASES:
         if sx == "m" and bar not in (0, 35):
             continue
@@ -128,8 +137,10 @@ def main():
                 R = np.array([o.data.shape_keys.key_blocks[0].data[i].co for i in bad])
                 print("     %s: media x %.2f y %.2f z %.2f, z %.2f..%.2f" % (o.name, np.abs(R[:, 0]).mean(), R[:, 1].mean(), R[:, 2].mean(), R[:, 2].min(), R[:, 2].max()))
         tot[:len(res)] += res
-        print("MEDIDA %-9s busto %3d %-44s piel a la vista %3d%s" % (ps, bar, " ".join(keys), res[0], ", camisa que atraviesa %3d" % res[1] if len(res) > 1 else ""))
-    print("MEDIDA TOTAL piel %d, camisa %d" % tuple(tot))
+        print("MEDIDA %-9s busto %3d %-44s piel a la vista %3d%s" % (ps, bar, " ".join(keys), res[0],
+              "".join(", %s %d" % (o.name, n) for (o, _), n in zip(pts[1:], res[1:])) if layers else
+              ", camisa que atraviesa %3d" % res[1] if len(res) > 1 else ""))
+    print("MEDIDA TOTAL piel %d, " % tot[0] + (", ".join("%s %d de %d" % (o.name, n, len(ix)) for (o, ix), n in zip(pts[1:], tot[1:])) if layers else "camisa %d" % tot[1]))
 
 
 if __name__ == "__main__":

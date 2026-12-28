@@ -52,8 +52,10 @@ public partial class GuildBootstrap
             && HeavyArmour.MagePieces(chestItem, look.Female, cls).Length == 0;
         bool mageSkirt = chestModel == AdventurerFigure.ArmourModel.MageCommon;
         bool coverLegs = (robe || mageSkirt) && look.Female || (chestItem is { IsDress: true });
+        var hat = hideHelmet ? null : ClothHat(gear, look.Female, cls);
         bool SlotCovered(GearSlot slot)
         {
+            if (slot == GearSlot.Head && (hideHelmet || hat != null)) return true; // hidden headgear hides the civil hat too
             if (gear == null) return false;
             if (IsPlateEquipped(gear, slot)) return true;
             var item = gear.Armour[(int)slot];
@@ -67,7 +69,6 @@ public partial class GuildBootstrap
             if (coverLegs && slot == GearSlot.Legs) return true;
             return false;
         }
-        var hat = hideHelmet ? null : ClothHat(gear, look.Female, cls);
         var worn = CranePieces(gear, look.Female, cls);
         worn.AddRange(WarriorPieces(gear, look.Female, cls));
         worn.AddRange(WitchPieces(gear, look.Female, cls));

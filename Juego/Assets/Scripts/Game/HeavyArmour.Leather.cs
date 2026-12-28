@@ -85,6 +85,7 @@ public sealed partial class HeavyArmour
 
     const float PressReach = 0.03f; // a garment vertex this far out of the piece over it goes in (m)
     const float PressGap = 0.0025f; // this far under it
+    const float TunicOverTrousers = 0.014f; // the same, for the basic trousers under the work tunic
     const float PressPast = 0.004f; // looked for from a little outside the garment too
     const float PressArmsOut = 15f; // degrees the arms hang out from straight down while a top goes in under a cape
 
@@ -264,11 +265,26 @@ public sealed partial class HeavyArmour
     static readonly int[] CoverIds = { Shader.PropertyToID("_Cover0"), Shader.PropertyToID("_Cover1"), Shader.PropertyToID("_Cover2"), Shader.PropertyToID("_Cover3") };
     bool skinCovered;
 
-    void CoverSkin(string[] civil)
+    // The civil clothes: the doublet closes the torso and the arms to the wrist; the open necks leave the chest's middle; the
+    // trousers down to their hem. Hers in the rest frame of the covers above; his in humano_m's own heights, lowered by ManHeadLift.
+    static readonly Vector4 CoverDoublet = new Vector4(1.005f, 1.385f, 0f, 0.50f), CoverShirtWaist = new Vector4(1.005f, 1.22f, 0f, 0.20f),
+        CoverShirtArms = new Vector4(1.22f, 1.41f, 0.10f, 0.48f), CoverCivilTrousers = new Vector4(0.10f, 1.03f, 0f, 0.30f);
+    static readonly Vector4 CoverDoubletMan = new Vector4(1.06f, 1.49f, 0f, 0.56f), CoverShirtWaistMan = new Vector4(1.06f, 1.32f, 0f, 0.21f),
+        CoverShirtArmsMan = new Vector4(1.31f, 1.51f, 0.13f, 0.54f), CoverCivilTrousersMan = new Vector4(0.11f, 1.06f, 0f, 0.32f);
+    const float ManHeadLift = 0.1113f; // his Head joint over hers at rest: the covers' frame hangs from that joint
+
+    void CoverSkin(string[] civil, string workTop)
     {
         var covers = new List<Vector4>();
         foreach (var piece in civil)
             if (IsCraneMan(piece) || IsLeatherMan(piece) || IsMailMan(piece) || IsArcherManUncommon(piece) || IsArcherWomanMontaraz(piece) || (IsArcherRare(piece) && piece.EndsWith(MaleSuffix, StringComparison.Ordinal))) continue; // shortcut: no CoverSkin covers for these sets; add if skin shows through
+            else if (GarmentStyles.IsBasicTop(piece) || piece == workTop || piece == GarmentStyles.CivilTrousers)
+            {
+                void Cover(Vector4 hers, Vector4 his) => covers.Add(body.Female ? hers : his - new Vector4(ManHeadLift, ManHeadLift, 0f, 0f));
+                if (piece == GarmentStyles.CivilTrousers) Cover(CoverCivilTrousers, CoverCivilTrousersMan);
+                else if (piece == GarmentStyles.Doublet) Cover(CoverDoublet, CoverDoubletMan);
+                else { Cover(CoverShirtWaist, CoverShirtWaistMan); Cover(CoverShirtArms, CoverShirtArmsMan); }
+            }
             else if (IsCraneTop(piece)) covers.AddRange(new[] { CoverJacket, CoverJacketSides });
             else if (IsCraneLegs(piece) && !IsCraneRare(piece)) covers.Add(CoverTrousers);
             else if (IsLeatherCommon(piece)) continue; // the Common set's cuts bare skin on purpose (crop tops, shorts): nothing hidden

@@ -181,6 +181,10 @@ sealed class ArmourImport : AssetPostprocessor
         new MaterialSpec("decor_sombrero_cinta",   1f, 1.3f),
         new MaterialSpec("decor_sombrero_costura", 1f, 1.6f, msKey: "decor_sombrero_fieltro"),
         new MaterialSpec("sombrero_metal",         2f, 2.0f, norKey: "acero"),
+        // civil hats (sombreros_civiles.py): straw braid and red knit, coloured maps; the ribbon is dyed (GarmentStyles.WorkDye)
+        new MaterialSpec("sombrero_paja",          5f, 1.0f),
+        new MaterialSpec("sombrero_gorro",         5f, 1.0f),
+        new MaterialSpec("sombrero_cinta_paja",    1f, 1.3f, mapsKey: "decor_sombrero_cinta"),
         // the woman brawler's Rare set (luchador_rara_hydrogen.py): baked crimson/ivory/gold/black maps, never tinted by DyeCrane
         new MaterialSpec("luchador_rara_chaqueta",      5f, 1.6f, twoSided: true, print: true),
         new MaterialSpec("luchador_rara_faja",          5f, 1.6f, twoSided: true, print: true),
@@ -369,6 +373,14 @@ sealed class ArmourImport : AssetPostprocessor
         new MaterialSpec("bandido_mascara",        9f, 1.1f, twoSided: true),
         // work tunic (ropa_tunica.py): tileable grey linen, dyed
         new MaterialSpec("ropa_tunica_trabajo",     5f, 1.2f, twoSided: true),
+        // basic clothes (ropa_basica.py): grey maps dyed by GarmentStyles.WorkDye; the soles and the doublet's trim keep their colour
+        new MaterialSpec("ropa_camisa_lino",    5f, 1.3f),
+        new MaterialSpec("ropa_jubon_ribete",   6f, 1.0f),
+        new MaterialSpec("ropa_jubon",          4f, 1.2f),
+        new MaterialSpec("ropa_pantalon_civil", 4f, 1.1f),
+        new MaterialSpec("ropa_botas_suela",    4f, 1.0f),
+        new MaterialSpec("ropa_botas",          4f, 1.0f),
+        new MaterialSpec("ropa_guantes",        7f, 0.8f),
         // swimsuits (banador_f.py): fine knit, colour baked into each base map; one layer of cloth
         new MaterialSpec("banador_azul",   14f, 0.9f, twoSided: true),
         new MaterialSpec("banador_blanco", 14f, 0.9f, twoSided: true),

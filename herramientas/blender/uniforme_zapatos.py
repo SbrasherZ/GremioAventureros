@@ -70,6 +70,59 @@ def plan(F):
     return closed_smooth(np.column_stack([np.interp(s, d, C[:, k]) for k in (0, 1)]), 1)
 
 
+def sole(O, zs, heelw, y0, y1):
+    """Welt, side and bottom under the outline O: (its centre, points, triangles)."""
+    # sole: welt, side, bottom; the heel block a hair wider and taller
+    ax = np.array([O[:, 0].mean(), 0.5 * (y0 + y1)])
+    outn = np.column_stack([np.roll(O, -1, 0)[:, 1] - np.roll(O, 1, 0)[:, 1], -(np.roll(O, -1, 0)[:, 0] - np.roll(O, 1, 0)[:, 0])])
+    outn = ua.unit(outn)
+    if (outn * (O - ax)).sum() < 0:
+        outn = -outn
+    ring = lambda r, z: np.column_stack([O + outn * np.broadcast_to(r, N)[:, None], np.broadcast_to(z, N)])  # noqa: E731
+    lip = SOLE["lip"]
+    step = zs * 0.55
+    S = [ring(-0.004, zs + 0.0002), ring(lip * 0.8, zs + 0.0004), ring(lip, zs - 0.001), ring(lip, step), ring(lip * 0.45 + 0.0010 * heelw, step - 0.0008),
+         ring(lip * 0.45 + 0.0012 * heelw, 0.0004), ring(lip * 0.2, -0.0004), ring(-0.018, -0.0004)]
+    S = np.vstack(S)
+    m = len(S) // N
+    FS = ua.tri_of(ua.grid_faces(m, N, True)).tolist()
+    S = np.vstack([S, [[*ax, -0.0004]]])
+    FS += [(len(S) - 1, (m - 1) * N + c, (m - 1) * N + (c + 1) % N) for c in range(N)]
+    return ax, S, np.array(FS)
+
+
+def fasten(parts, flip, skin, foot, side, ids, ax, g, hold):
+    """Each part onto the garment g with the weights and keys of the foot under it; hold: share of the shin the foot takes."""
+    for X, Fc, mat in parts:
+        X = X * flip
+        Fc = np.asarray(Fc)
+        tri, b, _ = tb.bary_bind(X, skin.P, foot)
+        P = (skin.P[tri] * b[:, :, None]).sum(1)
+        W = (skin.W[tri] * b[:, :, None]).sum(1)
+        gr = ua.Graph(len(X), Fc)
+        W = gr.smooth(W, 8)
+        leg = [i for i, nme in enumerate(skin.names) if nme == side + "LowerLeg"]
+        h = hold(X)
+        W[:, ids[0]] += W[:, leg].sum(1) * h
+        W[:, leg] *= (1 - h)[:, None]
+        move = {}
+
+        def at_(key, X=X, tri=tri, b=b, P=P, gr=gr, move=move):
+            if key not in move:
+                move[key] = gr.smooth((skin.at(key)[tri] * b[:, :, None]).sum(1) - P, 4)
+            return X + move[key]
+        n = np.cross(X[Fc[:, 1]] - X[Fc[:, 0]], X[Fc[:, 2]] - X[Fc[:, 0]])
+        c = X[Fc[:, :3]].mean(1) - np.array([ax[0] * flip[0], ax[1], 0.012])
+        first = slice(0, N * 8) if mat == 0 and len(Fc) > N * 8 else slice(N * 2, N * 4) if mat == 1 else slice(None)
+        if (n[first] * c[first]).sum() < 0:
+            Fc = Fc[:, ::-1]
+        uv = X[Fc]
+        big = np.abs(np.cross(uv[:, 1] - uv[:, 0], uv[:, 2] - uv[:, 0])).argmax(1)      # flat from its own side, in metres
+        pick = np.array([[1, 2], [0, 2], [0, 1]])[big]
+        U = np.take_along_axis(uv, np.repeat(pick[:, None], uv.shape[1], 1), 2)
+        g.add(at_, W, Fc, mat, U)
+
+
 def shoe(skin, side, g):
     sg = 1.0 if side == "Left" else -1.0
     zk = 1.0 if SX == "f" else 1.10
@@ -144,23 +197,8 @@ def shoe(skin, side, g):
     nr = len(V) // N
     parts = [(V, ua.grid_faces(nr, N, True), 0)]
     O, zs = G[0, :, :2], G[0, :, 2]
-    # sole: welt, side, bottom; the heel block a hair wider and taller
-    ax = np.array([O[:, 0].mean(), 0.5 * (y0 + y1)])
-    outn = np.column_stack([np.roll(O, -1, 0)[:, 1] - np.roll(O, 1, 0)[:, 1], -(np.roll(O, -1, 0)[:, 0] - np.roll(O, 1, 0)[:, 0])])
-    outn = ua.unit(outn)
-    if (outn * (O - ax)).sum() < 0:
-        outn = -outn
-    ring = lambda r, z: np.column_stack([O + outn * np.broadcast_to(r, N)[:, None], np.broadcast_to(z, N)])  # noqa: E731
-    lip = SOLE["lip"]
-    step = zs * 0.55
-    S = [ring(-0.004, zs + 0.0002), ring(lip * 0.8, zs + 0.0004), ring(lip, zs - 0.001), ring(lip, step), ring(lip * 0.45 + 0.0010 * heelw, step - 0.0008),
-         ring(lip * 0.45 + 0.0012 * heelw, 0.0004), ring(lip * 0.2, -0.0004), ring(-0.018, -0.0004)]
-    S = np.vstack(S)
-    m = len(S) // N
-    FS = ua.tri_of(ua.grid_faces(m, N, True)).tolist()
-    S = np.vstack([S, [[*ax, -0.0004]]])
-    FS += [(len(S) - 1, (m - 1) * N + c, (m - 1) * N + (c + 1) % N) for c in range(N)]
-    parts.append((S, np.array(FS), 1))
+    ax, S, FS = sole(O, zs, heelw, y0, y1)
+    parts.append((S, FS, 1))
     # the strap over the vamp with the penny's slot, on the leather
     i0 = int(np.argmin(np.abs(O[:, 1] - (y0 + 0.40 * LN)) + (O[:, 0] < ax[0]) * 9))
     i1 = int(np.argmin(np.abs(O[:, 1] - (y0 + 0.40 * LN)) + (O[:, 0] > ax[0]) * 9))
@@ -185,33 +223,7 @@ def shoe(skin, side, g):
             Q.append(np.array(hit) + np.array(nor) * (h * (1 - ss(0.93, 1.0, abs(x))) - slot) * (1 if nor.dot(way) > 0 else -1))
     Q = np.array(Q)
     parts.append((Q, ua.grid_faces(len(xs), len(vs), False), 0))
-    for X, Fc, mat in parts:
-        X = X * flip
-        Fc = np.asarray(Fc)
-        tri, b, _ = tb.bary_bind(X, skin.P, foot)
-        P = (skin.P[tri] * b[:, :, None]).sum(1)
-        W = (skin.W[tri] * b[:, :, None]).sum(1)
-        gr = ua.Graph(len(X), Fc)
-        W = gr.smooth(W, 8)
-        leg = [i for i, nme in enumerate(skin.names) if nme == side + "LowerLeg"]
-        W[:, ids[0]] += W[:, leg].sum(1) * 0.7      # the top line hardly follows the shin
-        W[:, leg] *= 0.3
-        move = {}
-
-        def at_(key, X=X, tri=tri, b=b, P=P, gr=gr, move=move):
-            if key not in move:
-                move[key] = gr.smooth((skin.at(key)[tri] * b[:, :, None]).sum(1) - P, 4)
-            return X + move[key]
-        n = np.cross(X[Fc[:, 1]] - X[Fc[:, 0]], X[Fc[:, 2]] - X[Fc[:, 0]])
-        c = X[Fc[:, :3]].mean(1) - np.array([ax[0] * sg, ax[1], 0.012])
-        first = slice(0, N * 8) if mat == 0 and len(Fc) > N * 8 else slice(N * 2, N * 4) if mat else slice(None)
-        if (n[first] * c[first]).sum() < 0:
-            Fc = Fc[:, ::-1]
-        uv = X[Fc]
-        big = np.abs(np.cross(uv[:, 1] - uv[:, 0], uv[:, 2] - uv[:, 0])).argmax(1)      # flat from its own side, in metres
-        pick = np.array([[1, 2], [0, 2], [0, 1]])[big]
-        U = np.take_along_axis(uv, np.repeat(pick[:, None], uv.shape[1], 1), 2)
-        g.add(at_, W, Fc, mat, U)
+    fasten(parts, flip, skin, foot, side, ids, ax, g, lambda X: np.full(len(X), 0.7))      # the top line hardly follows the shin
 
 
 def build():

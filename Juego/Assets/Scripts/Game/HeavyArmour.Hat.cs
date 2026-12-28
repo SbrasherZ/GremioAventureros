@@ -8,7 +8,9 @@ using UnityEngine;
 public sealed partial class HeavyArmour
 {
     public const string HatPiece = "sombrero_mago";
+    public const string StrawHatPiece = "sombrero_paja", KnitCapPiece = "sombrero_gorro"; // civil hats, in the mage hat's frame
     const string HatOrnaments = "sombrero_adornos"; // the metal: its own mesh in the hat's file
+    public static bool IsCivilHat(string renderer) => renderer.StartsWith(StrawHatPiece, StringComparison.Ordinal) || renderer.StartsWith(KnitCapPiece, StringComparison.Ordinal);
     public static bool IsHat(string renderer) => renderer.StartsWith(HatPiece, StringComparison.Ordinal) || renderer.StartsWith(HatOrnaments, StringComparison.Ordinal);
 
     // ---------- Colours ----------

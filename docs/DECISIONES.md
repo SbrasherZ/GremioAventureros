@@ -1279,4 +1279,10 @@ Murallas, también aprobadas («sí, dejá así las murallas»): la plata queda 
 - Autor: «está arreglado, pero se ve fea la ropa.. super low». Rehechas en Blender las 11 piezas 3D: uniforme de mujer y de hombre (por fuera y metido), falda, pantalón, mocasines, túnica de trabajo del Jefe y pantalón corto.
 - La túnica cambió de corte: escote redondo con botones y ruedo unos centímetros más corto. **A confirmar por el autor.**
 - `HeavyArmour.SyncShapes`: los brazos gruesos ya no inflan la falda ni otras piezas de mujer que no tocan los brazos.
-- Falta: camisas, jubones y pantalones pintados sobre la piel; necesitan prendas 3D nuevas.
+- ~~Falta: camisas, jubones y pantalones pintados sobre la piel; necesitan prendas 3D nuevas.~~ Hecho el mismo día, abajo.
+
+## 2026-12-28: Ropa básica en 3D (pedido del autor)
+- Autor: «sigue el resto de ropas, incluye medias, guantes, etc- fijate si hace falta mejorarlas». Se revisó todo en el juego: las medias, los guantes de fantasía y la ropa interior estaban bien.
+- Rehechos en 3D, mujer y hombre: camisa con cordón, jubón, pantalón, botas, guantes de cuero, sombrero de paja y gorro de lana. Reemplazan a los pintados sobre la piel; mismos colores y mismos estilos de la tienda. **A confirmar por el autor.**
+- Corregidos: la aureola clara alrededor de la ropa pintada, los picos del traje de baño en el hombro y la banda rojiza en la cadera del hombre.
+- En primera persona el sombrero civil no se dibuja (solo su sombra), igual que los cascos.

@@ -36,8 +36,17 @@ def front(r, k):
         pg.side(r, s, "UpperArm", (1, 0, 0), 0)
 
 
+def fist(r, k):
+    """Arms forward, every finger closed."""
+    front(r, k)
+    for s in (1, -1):
+        for f in ("Index", "Middle", "Ring", "Little"):
+            for b in ("Proximal", "Intermediate", "Distal"):
+                pg.side(r, s, f + b, (0, 1, 0), 75)
+
+
 T = lambda r, k: None  # noqa: E731
-POSES = {"T": T, "abajo": down, "paso": al.pose_walk, "guardia": fb.pose_guard, "adelante": front, "sentada": fl.pose_sit}
+POSES = {"T": T, "abajo": down, "paso": al.pose_walk, "guardia": fb.pose_guard, "adelante": front, "punos": fist, "sentada": fl.pose_sit}
 HEAVY, THIN = {"Weight_Heavy": 1.0}, {"Weight_Thin": 1.0}
 MIX = {"Weight_Heavy": 0.6, "Hips_Wide": 0.7, "Shoulders_Wide": 0.6}
 SHOTS = {
@@ -52,7 +61,7 @@ SHOTS = {
     "mono": (1.335, 0.13, 0, "abajo", 35, {}), "hombro": (1.39, 0.12, -30, "abajo", 35, {}, -0.02),
     "axila_z": (1.29, 0.14, -70, "adelante", 75, {}, 0.02), "axila_c": (1.29, 0.12, -40, "abajo", 55, {}, 0.08),
     "axila": (1.24, 0.28, -70, "abajo", 55, {}), "axila_t": (1.26, 0.36, -30, "T", 55, {}, -0.14),
-    "axila_g": (1.26, 0.40, -50, "guardia", 55, {}), "axila_a": (1.26, 0.40, -70, "adelante", 75, {}),
+    "flaco": (1.15, 1.0, -30, "abajo", 0, THIN), "musculo": (1.15, 1.0, -30, "abajo", 0, {"Muscle_High": 1.0, "Arms_Thick": 1.0}), "axila_g": (1.26, 0.40, -50, "guardia", 55, {}), "axila_a": (1.26, 0.40, -70, "adelante", 75, {}),
     "puno": (1.20, 0.26, -25, "abajo", 35, {}, -0.17), "ruedo": (1.02, 0.34, -30, "abajo", 35, {}),
     "bajo_busto": (1.14, 0.34, -30, "abajo", 75, {}),
     "pesada": (1.18, 0.70, -30, "abajo", 35, HEAVY), "flaca": (1.18, 0.62, -30, "abajo", 35, THIN),
@@ -63,6 +72,8 @@ SHOTS = {
     "piernas_e": (0.62, 1.0, 180, "abajo", 35, {}), "piernas_s": (0.62, 1.0, -40, "sentada", 35, {}),
     "falda": (0.90, 0.45, -20, "abajo", 35, {}), "falda_e": (0.90, 0.45, 160, "abajo", 35, {}),
     "pie_i": (0.05, 0.24, 100, "paso", 35, {}, 0.0), "pie_l": (0.05, 0.30, -90, "T", 35, {}), "pie_a": (0.05, 0.30, 60, "T", 35, {}),
+    "puno_e": (0.98, 0.24, 180, "abajo", 35, {}, -0.27), "paso_c": (0.95, 0.55, -35, "paso", 55, {}), "puno_c": (1.34, 0.45, -50, "punos", 35, {}, -0.35), "cuello100": (1.30, 0.40, -15, "abajo", 100, {}), "mano": (1.34, 0.30, 0, "T", 35, {}, 0.66), "mano_a": (0.88, 0.26, -30, "abajo", 35, {}, -0.24), "mano_g": (1.25, 0.60, -35, "guardia", 35, {}, -0.2),
+    "flaco": (1.15, 1.0, -30, "abajo", 0, THIN), "musculo": (1.15, 1.0, -30, "abajo", 0, {"Muscle_High": 1.0, "Arms_Thick": 1.0}), "axila_g": (1.30, 0.30, 25, "guardia", 100, {}), "flaca_e": (1.0, 0.5, -150, "abajo", 35, THIN), "falda_paso": (1.0, 0.6, -140, "paso", 35, {}), "axila_h": (1.30, 0.12, -30, "abajo", 35, HEAVY, 0.10), "botas_p": (0.36, 0.5, 140, "paso", 35, {}), "botas_q": (0.30, 0.45, -60, "guardia", 35, {}), "botas_t": (0.17, 0.44, -35, "abajo", 35, THIN), "botas_h": (0.17, 0.44, -35, "abajo", 35, HEAVY), "botas": (0.17, 0.44, -35, "T", 35, {}), "botas_l": (0.17, 0.44, -90, "T", 35, {}), "botas_e": (0.17, 0.44, 150, "T", 35, {}), "cadera": (0.98, 0.40, -25, "abajo", 35, {}),
     "pies": (0.08, 0.36, -35, "T", 35, {}), "pies_f": (0.08, 0.36, 0, "T", 35, {}), "pies_e": (0.08, 0.36, 150, "T", 35, {}),
 }
 

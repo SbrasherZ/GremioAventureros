@@ -1724,7 +1724,15 @@ Shader "Gremio/AnimeToon"
                 float neckLine = nipH + lerp(_UnderTop2.y, _UnderTop2.z, backT) + scoop;
                 float dNeck = neckLine - h;
                 float armCutH = nipH - UNDER_ARMHOLE_DROP;
-                float dArmhole = max(_UnderTop2.w * hipHalfW - as, armCutH - h);
+                float armSide = _UnderTop2.w * hipHalfW;
+                if (!isSlingshot)
+                {
+                    // the armhole curves in to the strap's outer edge: a straight side left a pointed corner beside the strap
+                    float strapIn = _UnderTop2.x > 0.5 ? lerp(strapS, UNDER_RACER_BACK_S, backT) : strapS;
+                    float armT = saturate((h - armCutH) / max(nipH + lerp(_UnderTop2.y, _UnderTop2.z, backT) + UNDER_SUIT_SCOOP_LIFT - armCutH, 0.03));
+                    armSide = lerp(armSide, min(armSide, strapIn + 0.5 * _UnderTop1.z), sqrt(armT * (2.0 - armT)));
+                }
+                float dArmhole = max(armSide - as, armCutH - h);
                 float dSuitBody = min(dLeg, min(dNeck, dArmhole));
                 float frontAttach = isSlingshot ? 0.08 : min(nipH + _UnderTop2.y, nipH - 0.01);
                 float backAttach = isSlingshot ? 0.08 : min(nipH + _UnderTop2.z, nipH - 0.01);
@@ -2972,7 +2980,7 @@ Shader "Gremio/AnimeToon"
             {
                 float4 positionCS : SV_POSITION;
                 float2 uv : TEXCOORD0;
-                float legPos : TEXCOORD1;
+                float3 paintT : TEXCOORD1; // torso, arm and leg positions
                 nointerpolation float paintZone : TEXCOORD2;
                 float3 bindPos : TEXCOORD3;
                 float isRing : TEXCOORD4;
@@ -2986,7 +2994,7 @@ Shader "Gremio/AnimeToon"
                 UNITY_SETUP_INSTANCE_ID(input);
                 UNITY_TRANSFER_INSTANCE_ID(input, output);
                 output.uv = TRANSFORM_TEX(input.uv, _BaseMap);
-                output.legPos = input.paint.w;
+                output.paintT = input.paint.yzw;
                 output.paintZone = input.paint.x;
                 output.bindPos = input.bindPos;
                 output.isRing = _SkinPart > 0.5h ? input.stretch.w : 0.0; // meshes without UV5 (hair) read w = 1
@@ -3022,13 +3030,37 @@ Shader "Gremio/AnimeToon"
                     clip(-1.0);
                 if (StockingSideAt(input.bindPos.x).color.a > 0.5h && isRing && input.isRing < 1.5 && StockingIsLace((int)round(StockingSideAt(input.bindPos.x).bandStyle)))
                 {
-                    float2 legUV = StockingLegUV(input.bindPos, input.legPos);
+                    float2 legUV = StockingLegUV(input.bindPos, input.paintT.z);
                     half laceMask = StockingLaceMask(legUV, (int)round(StockingSideAt(input.bindPos.x).bandStyle));
                     clip(laceMask - STOCKING_LACE_CUTOFF);
                 }
                 half3 skinColor = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv).rgb * _Tint.rgb;
-                if (StockingSideAt(input.bindPos.x).color.a > 0.5h && (isRing || ((int)round(input.paintZone) == 3 && input.legPos < StockingSideAt(input.bindPos.x).top)))
+                if (StockingSideAt(input.bindPos.x).color.a > 0.5h && (isRing || ((int)round(input.paintZone) == 3 && input.paintT.z < StockingSideAt(input.bindPos.x).top)))
                     skinColor = lerp(skinColor, StockingSideAt(input.bindPos.x).color.rgb, isRing ? 1.0h : StockingSideAt(input.bindPos.x).sheer);
+                // Painted cloth, underwear and gloves take their own colour: in skin colour the line read as a bright halo round dark cloth.
+                int zone = (int)round(input.paintZone);
+                if (_PaintOn > 0.5h && !isRing)
+                {
+                    half4 c = half4(0.0h, 0.0h, 0.0h, 0.0h);
+                    if (zone == 1) c = input.paintT.x < _Waist ? _PantsColor : input.paintT.x < _Neckline ? _ShirtColor : c;
+                    else if (zone == 2) c = _CuffColor.a > 0.5h && input.paintT.y > _CuffFrom ? _CuffColor : input.paintT.y < _SleeveTo ? _SleeveColor : c;
+                    else if (zone == 3) c = input.paintT.z < _BootTop ? _BootColor : _PantsColor;
+                    skinColor = lerp(skinColor, c.rgb, step(0.5h, c.a));
+                }
+                if (_UnderOn > 0.5h && !isRing && (zone == 1 || zone == 3))
+                {
+                    float h = dot(input.bindPos, _StockingUp.xyz) - _UnderMetrics0.x;
+                    float f = dot(input.bindPos, _StockingForward.xyz) - _UnderMetrics0.y;
+                    float bottomD = -10.0, topD = -10.0;
+                    float2 sdf = UnderShapeSdf(abs(dot(input.bindPos, cross(_StockingUp.xyz, _StockingForward.xyz))), h, f, smoothstep(-UNDER_BACK_SPAN, UNDER_BACK_SPAN, -f), bottomD, topD);
+                    if ((zone == 3 ? bottomD : sdf.x) > 0.0) skinColor = _UnderColor.rgb;
+                }
+                if (zone == 2 && !isRing)
+                {
+                    ArmWear aw = ArmWearAt(input.bindPos.x);
+                    float along = dot(input.bindPos - aw.axis.xyz, aw.dir) / max(aw.axis.w, 1e-4);
+                    if (aw.color.a > 0.5h && along > aw.shape.x && along < aw.shape.y) skinColor = lerp(skinColor, aw.color.rgb, aw.fabric.y);
+                }
                 return half4(MixFog(skinColor * SKIN_OUTLINE_DARKEN, input.fogFactor), 1.0h);
             }
             ENDHLSL

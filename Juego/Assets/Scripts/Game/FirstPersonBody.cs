@@ -202,7 +202,7 @@ public sealed class FirstPersonBody : MonoBehaviour
         }
     }
 
-    static bool IsHelmet(SkinnedMeshRenderer r) =>
+    static bool IsHelmet(SkinnedMeshRenderer r) => HeavyArmour.IsCivilHat(r.name) ||
         HeavyArmour.IsHood(r.name) || HeavyArmour.IsHat(r.name) || HeavyArmour.IsArcherHead(r.name) || HeavyArmour.IsHelmetPiece(r.name) || r.name.IndexOf("casco", StringComparison.OrdinalIgnoreCase) >= 0 || (r.sharedMesh && r.sharedMesh.name.IndexOf("casco", StringComparison.OrdinalIgnoreCase) >= 0);
 
     void ShowHead()
