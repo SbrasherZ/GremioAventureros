@@ -352,11 +352,12 @@ sealed class ArmourImport : AssetPostprocessor
         // wool twill (FABRICS["sarga"]): roughness-only denim scan, the tint comes from the skirt's colour
         new MaterialSpec("decor_borde_sarga", 2.5f, 1.4f, twoSided: true),
         new MaterialSpec("decor_sarga",       2.5f, 1.4f, twoSided: true),
-        // school uniform (uniforme_f.py, uniforme_pantalon_m.py, uniforme_zapatos_f.py): colour baked into each base map
-        new MaterialSpec("uniforme_chaleco_rib",   40f, 1.0f),
-        new MaterialSpec("uniforme_chaleco",        6f, 1.2f),
+        // school uniform (uniforme_arriba.py, uniforme_falda_f.py, uniforme_pantalon_m.py, uniforme_zapatos.py): colour baked into each base map
+        new MaterialSpec("uniforme_chaleco_rib",    6f, 1.0f),
+        new MaterialSpec("uniforme_chaleco",        6f, 1.0f),
         new MaterialSpec("uniforme_camisa",         5f, 1.0f),
-        new MaterialSpec("uniforme_mono",           3f, 0.8f),
+        new MaterialSpec("uniforme_mono",           6f, 1.3f),
+        new MaterialSpec("uniforme_falda",          1f, 1.0f, twoSided: true), // pleats' own shading drawn in the map: UVs per pleat
         new MaterialSpec("uniforme_pantalon",     2.5f, 1.0f),
         new MaterialSpec("uniforme_zapatos_suela",  4f, 1.0f),
         new MaterialSpec("uniforme_zapatos",        4f, 1.0f),
@@ -366,8 +367,8 @@ sealed class ArmourImport : AssetPostprocessor
         new MaterialSpec("bandido_capucha",        9f, 1.1f, twoSided: true),
         new MaterialSpec("bandido_panuelo",        9f, 1.1f, twoSided: true),
         new MaterialSpec("bandido_mascara",        9f, 1.1f, twoSided: true),
-        // work tunic (ropa_tunica_trabajo.py): VRoid's painted map in grey with a linen weave on its own UVs, dyed
-        new MaterialSpec("ropa_tunica_trabajo",     1f, 1.2f, twoSided: true),
+        // work tunic (ropa_tunica.py): tileable grey linen, dyed
+        new MaterialSpec("ropa_tunica_trabajo",     5f, 1.2f, twoSided: true),
         // swimsuits (banador_f.py): fine knit, colour baked into each base map; one layer of cloth
         new MaterialSpec("banador_azul",   14f, 0.9f, twoSided: true),
         new MaterialSpec("banador_blanco", 14f, 0.9f, twoSided: true),

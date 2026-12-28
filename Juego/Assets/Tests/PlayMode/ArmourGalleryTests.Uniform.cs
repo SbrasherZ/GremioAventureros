@@ -66,6 +66,17 @@ public partial class ArmourGalleryTests
                 worn.SetClothActive(true);
                 worn.ResetCloth();
 
+                // thick arms do not swell the skirt: it came out through the vest (2026-12-28)
+                int arms = body.SkinRenderer.sharedMesh.GetBlendShapeIndex("Arms_Thick"), heavy = body.SkinRenderer.sharedMesh.GetBlendShapeIndex("Weight_Heavy");
+                float armsWere = body.SkinRenderer.GetBlendShapeWeight(arms);
+                body.SkinRenderer.SetBlendShapeWeight(arms, 60f);
+                worn.SyncShapes();
+                foreach (var r in worn.Renderers)
+                    if (r.name.StartsWith("uniforme_falda") && Mathf.Abs(r.GetBlendShapeWeight(r.sharedMesh.GetBlendShapeIndex("Weight_Heavy")) - body.SkinRenderer.GetBlendShapeWeight(heavy)) > 0.1f)
+                        problems.Add($"{label}: thick arms swell the skirt.");
+                body.SkinRenderer.SetBlendShapeWeight(arms, armsWere);
+                worn.SyncShapes();
+
                 var names = new List<string>();
                 foreach (var r in worn.Renderers) names.Add(r.name);
                 string sx = female ? "_f" : "_m";

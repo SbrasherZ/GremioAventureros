@@ -1271,3 +1271,9 @@ Murallas, también aprobadas («sí, dejá así las murallas»): la plata queda 
 - Autor: «Si, agrega también las medias caídas de los 90».
 - Tubo de punto con volumen (`HumanBody.LooseSocks.cs`), desde media pantorrilla y en rollos sobre el mocasín; sigue la pierna y su grosor. Siempre blancas. También están en el catálogo del jugador («Medias caídas»). Con botas de armadura pasan a ser una media lisa.
 - **Reparto nuevo, a confirmar por el autor** (reemplaza al del 2026-12-27): caídas 10 %, tobillo 10, caña 15, a la rodilla 30, sobre la rodilla 15, pantimedias 20.
+
+## 2026-12-28: Ropa civil rehecha (pedido del autor)
+- Autor: «está arreglado, pero se ve fea la ropa.. super low». Rehechas en Blender las 11 piezas 3D: uniforme de mujer y de hombre (por fuera y metido), falda, pantalón, mocasines, túnica de trabajo del Jefe y pantalón corto.
+- La túnica cambió de corte: escote redondo con botones y ruedo unos centímetros más corto. **A confirmar por el autor.**
+- `HeavyArmour.SyncShapes`: los brazos gruesos ya no inflan la falda ni otras piezas de mujer que no tocan los brazos.
+- Falta: camisas, jubones y pantalones pintados sobre la piel; necesitan prendas 3D nuevas.

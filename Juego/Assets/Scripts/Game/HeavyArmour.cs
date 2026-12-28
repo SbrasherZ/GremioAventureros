@@ -1838,6 +1838,9 @@ public sealed partial class HeavyArmour : MonoBehaviour
                 if (weights.TryGetValue(shapeName, out float w))
                     smr.SetBlendShapeWeight(i, w);
             }
+            // A piece with the body's own waist key was made with all of them: one it lacks does not reach it (thick arms
+            // swelled the school skirt out through the vest). His pieces get that key copied above, so they always go on.
+            if (body.Female && mesh.GetBlendShapeIndex("Waist_Wide") >= 0) return;
             ProxyMissingKeys(smr, mesh, weights, body.Female ? FemaleKeyProxies : MaleKeyProxies);
         }
 

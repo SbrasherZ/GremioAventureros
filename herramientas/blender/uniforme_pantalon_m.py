@@ -432,6 +432,80 @@ def fix(body, rig, ob):
 tb.POST = fix
 
 
+PRESS = dict(amp=0.0045, w=0.006)      # the pressed crease down the front and back of each leg
+SEAM = dict(amp=0.0022, w=0.0045)      # the sunk side seam
+
+
+def pressed(ob, skin):
+    """What made them read as grey pipes (author 2026-12-27, «se ve fea la ropa»): no crease, no seam, no folds. Finer
+    faces, and the same relief on every key along the basis normals."""
+    import bmesh
+    me = ob.data
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    ed = [e for e in bm.edges if e.calc_length() > 0.008]
+    bmesh.ops.subdivide_edges(bm, edges=ed, cuts=1, use_grid_fill=True, smooth=0.0)
+    bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4])
+    bm.to_mesh(me)
+    bm.free()
+    me.update()
+    kb = me.shape_keys.key_blocks
+    P = np.array([k.co for k in kb[0].data])
+    N = np.array([v.normal for v in me.vertices])
+    H_, K, F = (skin.joint("Left" + n) for n in ("UpperLeg", "LowerLeg", "Foot"))
+    sd = np.where(P[:, 0] > 0, 1.0, -1.0)
+    Q = P * np.column_stack([sd, np.ones((len(P), 2))])
+    z = Q[:, 2]
+    ax = np.column_stack([np.interp(z, (F[2], K[2], H_[2]), (F[i], K[i], H_[i])) for i in (0, 1)])
+    r = np.maximum(np.linalg.norm(Q[:, :2] - ax, axis=1), 1e-3)
+    phi = np.arctan2(Q[:, 0] - ax[:, 0], -(Q[:, 1] - ax[:, 1]))        # 0 in front, + outside
+    wrap = lambda a: (a + np.pi) % (2 * np.pi) - np.pi  # noqa: E731
+    ss = tb.smoothstep
+    low = SHORT if SHORT else 0.05
+    leg = 1 - ss(0.90 * H, 0.99 * H, z)
+    rim = ss(low + 0.012, low + 0.03, z)
+    h = np.zeros(len(P))
+    if not SHORT:
+        for a in (0.0, np.pi):
+            h = np.maximum(h, PRESS["amp"] * np.exp(-np.abs(wrap(phi - a)) * r / PRESS["w"]) * leg * (1 if a == 0 else ss(0.24, 0.34, z)))
+    h -= SEAM["amp"] * np.exp(-(wrap(phi - 1.62) * r / SEAM["w"]) ** 2) * (1 - ss(1.02 * H, 1.06 * H, z))
+    rng = np.random.default_rng(3)
+
+    def fold(a0, a1, z0, z1, amp, w):
+        """A slanted ridge from angle a0 to a1, steeper under it."""
+        nonlocal h
+        t = np.clip(wrap(phi - a0) / (a1 - a0), 0, 1)
+        dz = z - (z0 + (z1 - z0) * t)
+        off = np.minimum(np.abs(wrap(phi - a0)), np.abs(wrap(phi - a1))) * (np.abs(wrap(phi - a0) / (a1 - a0) - 0.5) > 0.5) * r
+        h = np.maximum(h, amp * np.sin(np.pi * (0.12 + 0.76 * t)) * np.exp(-(dz / np.where(dz < 0, w * 0.6, w * 1.3)) ** 2 - (off / 0.012) ** 2))
+    crotch = 0.93 * H
+    for i in range(4):      # out of the crotch, across the thigh
+        fold(-1.35, 0.55 - 0.18 * i, crotch - 0.020 - 0.030 * i, crotch + 0.030 - 0.042 * i, 0.0052 - 0.0007 * i, 0.010)
+        fold(-1.9, -3.0 + 0.1 * i, crotch - 0.030 - 0.026 * i, crotch - 0.005 - 0.040 * i, 0.0045 - 0.0006 * i, 0.010)
+    if not SHORT:
+        for i, dz in enumerate((0.055, 0.022, -0.012, -0.048)):       # behind and beside the knee
+            j = rng.uniform(-0.006, 0.006)
+            fold(2.0, 4.2, K[2] + dz + j, K[2] + dz - 0.02 + j, 0.0050 - 0.0006 * abs(i - 1), 0.010)
+            fold(0.9, 2.2, K[2] + dz + 0.03 + j, K[2] + dz + j, 0.0032, 0.009)
+        for i, zz in enumerate((0.215, 0.175, 0.140)):        # the break over the shoe
+            fold(-1.5 + 0.5 * i, 0.9 + 0.3 * i, zz, zz - 0.030, 0.0060, 0.010)
+            fold(1.7, 3.6, zz + 0.012, zz - 0.012, 0.0045, 0.009)
+    h *= rim
+    # a stitched hem
+    h -= 0.0014 * np.exp(-((z - (low + (0.022 if SHORT else 0.055))) / 0.003) ** 2)
+    mean = uc.neighbour_mean(me)
+    h = 0.6 * h + 0.4 * mean(h[:, None])[:, 0]
+    body_ = np.array([sum(1 for _ in v.groups) > 0 for v in me.vertices])
+    D = N * (h * body_)[:, None]
+    for k in kb:
+        X = np.array([q.co for q in k.data]) + D
+        k.data.foreach_set("co", X.ravel())
+    me.vertices.foreach_set("co", np.array([q.co for q in kb[0].data]).ravel())
+    me.update()
+    me.calc_loop_triangles()
+    print("raya, costuras y pliegues: %d vertices, %d triangulos" % (len(me.vertices), len(me.loop_triangles)))
+
+
 def sheet(body, rig, ob):
     body.hide_render = False
     pp.review_light()
@@ -452,9 +526,11 @@ def main(args):
     body, rig = pg.open_sex(tb.SEX)
     ob = tb.build(body, rig, ST)
     fix(body, rig, ob)
+    skin = uc.Skin(body, rig)
     if MALE:
         groin(ob)
-        skin = uc.Skin(body, rig)
+    pressed(ob, skin)
+    if MALE:
         z = skin.P[skin.T][:, :, 2]
         low = (z > LINING_Z[0]).all(1) & (z < LINING_Z[1]).all(1) & (np.abs(skin.P[skin.T][:, :, 0]) < 0.28).all(1)
         uc.skin_layer(ob, skin, skin.T[low], LINING_OFF, ob.data.materials[0], "forro")

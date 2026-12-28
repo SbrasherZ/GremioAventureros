@@ -2,8 +2,8 @@
 
     blender --background --factory-startup --python uniforme_exportar.py [-- uniforme_falda_f ...]
 
-In: salida/Armaduras/<piece>.blend (built by uniforme_f.py, uniforme_falda_f.py, uniforme_pantalon_m.py,
-uniforme_zapatos_f.py). Out: salida/Armaduras/<piece>.fbx (copy to Juego/Assets/Resources/Armaduras/ by hand, book 18).
+In: salida/Armaduras/<piece>.blend (built by uniforme_arriba.py, uniforme_falda_f.py, uniforme_pantalon_m.py,
+uniforme_zapatos.py). Out: salida/Armaduras/<piece>.fbx (copy to Juego/Assets/Resources/Armaduras/ by hand, book 18).
 Custom props kept (rareza, pezon) as gotica_casco.export does.
 """
 import os
