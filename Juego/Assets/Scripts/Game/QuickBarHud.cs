@@ -3,8 +3,8 @@ using AdventurersGuild.Core;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
-// The item slots of the action bar (QuickBar), drawn the same in the guild and in the arena: to the right of the five skill
-// diamonds, keys 6-9, and in a fight one more slot for the best health potion carried (Q). Items are dragged from the
+// The item slots of the action bar (QuickBar), drawn the same in the guild (bottom centre) and in the arena (after the five
+// skill slots): keys 6-9, and in a fight one more slot for the best health potion carried (Q). Items are dragged from the
 // inventory's backpack onto a slot and between slots; right click empties a slot; a click with a free cursor uses the item.
 // Also the small centred bar shown while an item is at the mouth.
 public sealed class QuickBarHud
@@ -13,25 +13,22 @@ public sealed class QuickBarHud
     public static readonly Key[] SlotKeys = { Key.Digit6, Key.Digit7, Key.Digit8, Key.Digit9 };
 
     // Unscaled pixels.
-    const float SlotSize = 44f, SlotGap = 8f;
-    const float BarOffsetX = 196f;     // from the screen centre to the first slot: past the fifth skill diamond
-    const float BarBottom = 82f;       // from the screen bottom to the slots' top
-    const float KeyCapWidth = 22f, KeyCapHeight = 18f, KeyCapGap = 3f;
+    public const float SkillSize = 50f, SkillGap = 9f; // the arena's skill slots, on the same line
+    const int SkillCount = 5;
+    const float SlotSize = 40f, SlotGap = 9f, GroupGap = 26f;
+    const float BarBottom = 16f;       // from the screen bottom to the slots
+    const float KeyHeight = 12f;       // the key number over the slot's corner
     const float ProgressHeight = 5f;
     const float CastWidth = 220f, CastHeight = 12f, CastLabelHeight = 20f;
     const float CastOffsetY = 96f;     // below the crosshair
     const float EmptyAlpha = 0.35f;    // a slot whose item ran out
     const int HealthSlot = -1, NoSlot = -2, FromPack = -3;
 
-    static readonly Color CooldownShade = new Color(0f, 0f, 0f, 0.68f);
     static readonly Color CastFill = new Color(0.18f, 0.75f, 0.44f);
 
     string dragId;
     int dragFrom = NoSlot;
     readonly GearItem[] icons = new GearItem[QuickBar.Size + 2]; // the health slot, the item slots, the dragged one
-    GUIStyle label;
-    int labelFont = -1;
-
 
     // A backpack cell was pressed: its item follows the cursor until the button is let go.
     public void BeginDrag(string itemId)
@@ -62,14 +59,22 @@ public sealed class QuickBarHud
         return char.ToUpperInvariant(unit[0]) + unit.Substring(1);
     }
 
-    /// The screen rectangle the bar takes, key caps included (GUI pixels): other panels keep out of it.
+    // Where the arena's row of skills and items starts, centred as a whole (GUI pixels).
+    public static float SkillsLeft => Mathf.Round((Screen.width - SkillsWidth - Px(GroupGap) - Width(true)) * 0.5f);
+    static float SkillsWidth => SkillCount * Px(SkillSize) + (SkillCount - 1) * Px(SkillGap);
+    static float Width(bool healthSlot)
+    {
+        int slots = QuickBar.Size + (healthSlot ? 1 : 0);
+        return slots * Px(SlotSize) + (slots - 1) * Px(SlotGap);
+    }
+    static float Px(float v) => HudKit.Px(v);
+
+    /// The screen rectangle the bar takes, key numbers included (GUI pixels): other panels keep out of it.
     public static Rect Bounds(bool healthSlot)
     {
-        float s = UiTheme.Scale;
-        float size = Mathf.Round(SlotSize * s), gap = Mathf.Round(SlotGap * s);
-        int slots = QuickBar.Size + (healthSlot ? 1 : 0);
-        return new Rect(Screen.width * 0.5f + Mathf.Round(BarOffsetX * s), Screen.height - Mathf.Round(BarBottom * s),
-            slots * size + (slots - 1) * gap, size + Mathf.Round(KeyCapGap * s) + Mathf.Round(KeyCapHeight * s));
+        float top = Screen.height - Px(BarBottom) - Px(SlotSize) - Px(KeyHeight);
+        float x = healthSlot ? SkillsLeft + SkillsWidth + Px(GroupGap) : Mathf.Round((Screen.width - Width(false)) * 0.5f);
+        return new Rect(x, top, Width(healthSlot), Px(SlotSize) + Px(KeyHeight));
     }
 
     // Draws the bar and handles its mouse. True when a slot changed; clicked is the item of a slot pressed and let go on it.
@@ -79,10 +84,9 @@ public sealed class QuickBarHud
         var evt = Event.current;
         if (bar == null || carried == null || evt == null) return false;
         float s = UiTheme.Scale;
-        EnsureStyle(s);
-        float size = Mathf.Round(SlotSize * s), gap = Mathf.Round(SlotGap * s);
-        float x0 = Screen.width * 0.5f + Mathf.Round(BarOffsetX * s);
-        float y = Screen.height - Mathf.Round(BarBottom * s);
+        float size = Px(SlotSize), gap = Px(SlotGap);
+        var bounds = Bounds(healthSlot);
+        float x0 = bounds.x, y = bounds.yMax - size;
         bool changed = false;
         int hover = NoSlot;
         int first = healthSlot ? HealthSlot : 0;
@@ -136,55 +140,41 @@ public sealed class QuickBarHud
     {
         if (use == null || !use.Active) return;
         float s = UiTheme.Scale;
-        EnsureStyle(s);
         float bw = Mathf.Round(CastWidth * s), bh = Mathf.Round(CastHeight * s), lh = Mathf.Round(CastLabelHeight * s);
         float x = Screen.width * 0.5f - bw * 0.5f, y = Screen.height * 0.5f + Mathf.Round(CastOffsetY * s);
         var def = use.Current;
         string title = Loc.IsEnglish
             ? $"{(def.IsDrink ? "Drinking" : "Eating")}… {Name(story, def.Id)}"
             : $"{(def.IsDrink ? "Bebiendo" : "Comiendo")}… {Name(story, def.Id)}";
-        var titleRect = new Rect(x - bw * 0.5f, y - lh - 2f, bw * 2f, lh);
-        Text(new Rect(titleRect.x + 1f, titleRect.y + 1f, titleRect.width, titleRect.height), title, new Color(0f, 0f, 0f, 0.85f), TextAnchor.MiddleCenter);
-        Text(titleRect, title, UiTheme.TextColor, TextAnchor.MiddleCenter);
-        var bar = new Rect(x, y, bw, bh);
-        Solid(bar, UiTheme.WindowBgColor);
-        Solid(new Rect(bar.x + 1f, bar.y + 1f, Mathf.Max(0f, (bar.width - 2f) * use.Progress), Mathf.Max(0f, bar.height - 2f)), CastFill);
-        Frame(bar, UiTheme.BorderColor);
-        Text(new Rect(bar.xMax + Mathf.Round(6f * s), bar.y - 4f, Mathf.Round(60f * s), bar.height + 8f),
-            $"{Mathf.Max(0f, def.UseSeconds - use.Elapsed):0.0} s", UiTheme.TextColor, TextAnchor.MiddleLeft);
+        HudKit.Text(new Rect(x - bw * 0.5f, y - lh - 2f, bw * 2f, lh), title, 15f, HudKit.White, anchor: TextAnchor.MiddleCenter, outline: true);
+        HudKit.Bar(new Rect(x, y, bw, bh), use.Progress, CastFill);
+        HudKit.Text(new Rect(x + bw + Mathf.Round(10f * s), y - 4f, Mathf.Round(60f * s), bh + 8f), $"{Mathf.Max(0f, def.UseSeconds - use.Elapsed):0.0} s", 13f, HudKit.White, outline: true);
     }
 
     void DrawSlot(Rect r, int slot, string id, int count, string keyText, NarrativeData story, ConsumableUse use, float s)
     {
-        Solid(r, UiTheme.WindowBgColor);
         var def = Consumables.Find(id);
+        HudKit.Slot(r, keyText, def != null && count > 0 ? HudKit.Light : new Color(HudKit.Light.r, HudKit.Light.g, HudKit.Light.b, 0.35f), def != null ? 1f : 0.6f);
         if (def != null)
         {
             var item = IconFor(slot - HealthSlot, id, story);
             var prev = GUI.color;
             GUI.color = new Color(1f, 1f, 1f, count > 0 ? 1f : EmptyAlpha);
-            GearIcons.Draw(r, item, GearText.OutlineColor(item), Name(story, id));
+            GearIcons.Draw(new Rect(r.x + 3f, r.y + 2f, r.width - 6f, r.height - 6f), item, Color.clear, Name(story, id));
             GUI.color = prev;
             if (use != null && def.SharesPotionCooldown && use.PotionCooldownLeft > 0f)
             {
                 float share = Mathf.Clamp01(use.PotionCooldownLeft / ConsumableTuning.PotionCooldownSeconds);
-                Solid(new Rect(r.x, r.y, r.width, r.height * share), CooldownShade);
-                Text(r, $"{use.PotionCooldownLeft:0.0}", UiTheme.WarningColor, TextAnchor.MiddleCenter);
+                HudKit.SlotShade(r, share);
+                HudKit.Text(r, $"{use.PotionCooldownLeft:0.0}", 16f, HudKit.White, big: true, anchor: TextAnchor.MiddleCenter);
             }
             if (use != null && use.Current == def)
             {
                 float ph = Mathf.Round(ProgressHeight * s);
                 Solid(new Rect(r.x, r.yMax - ph, r.width * use.Progress, ph), UiTheme.AccentColor);
             }
-            Text(new Rect(r.x, r.y, r.width - 3f, r.height - 1f), $"x{count}", count > 0 ? Color.white : UiTheme.WarningColor, TextAnchor.LowerRight);
+            HudKit.Text(new Rect(r.x, r.y, r.width - 2f, r.height - 1f), $"{count}", 13f, count > 0 ? HudKit.White : HudKit.Danger, big: true, anchor: TextAnchor.LowerRight, outline: true);
         }
-        else Frame(r, UiTheme.BorderColor);
-
-        float kw = Mathf.Round(KeyCapWidth * s), kh = Mathf.Round(KeyCapHeight * s);
-        var key = new Rect(r.center.x - kw * 0.5f, r.yMax + Mathf.Round(KeyCapGap * s), kw, kh);
-        Solid(key, UiTheme.WindowBgColor);
-        Frame(key, UiTheme.BorderColor);
-        Text(key, keyText, UiTheme.AccentColor, TextAnchor.MiddleCenter);
     }
 
     // One stack of the item, only to hand GearIcons its id and rarity; kept while the slot holds the same item.
@@ -196,38 +186,12 @@ public sealed class QuickBarHud
         return item;
     }
 
-    void EnsureStyle(float s)
-    {
-        int font = Mathf.RoundToInt(11f * s);
-        if (label != null && labelFont == font) return;
-        labelFont = font;
-        label = new GUIStyle(GUI.skin.label) { fontSize = font, fontStyle = FontStyle.Bold, wordWrap = false, clipping = TextClipping.Overflow, padding = new RectOffset(0, 0, 0, 0) };
-        label.normal.textColor = label.hover.textColor = label.active.textColor = label.focused.textColor = Color.white;
-    }
-
-    void Text(Rect r, string text, Color colour, TextAnchor anchor)
-    {
-        var prev = GUI.color;
-        GUI.color = colour;
-        label.alignment = anchor;
-        GUI.Label(r, text, label);
-        GUI.color = prev;
-    }
-
     static void Solid(Rect r, Color colour)
     {
         var prev = GUI.color;
         GUI.color = colour;
         GUI.DrawTexture(r, Texture2D.whiteTexture);
         GUI.color = prev;
-    }
-
-    static void Frame(Rect r, Color colour)
-    {
-        Solid(new Rect(r.x, r.y, r.width, 1f), colour);
-        Solid(new Rect(r.x, r.yMax - 1f, r.width, 1f), colour);
-        Solid(new Rect(r.x, r.y, 1f, r.height), colour);
-        Solid(new Rect(r.xMax - 1f, r.y, 1f, r.height), colour);
     }
 }
 

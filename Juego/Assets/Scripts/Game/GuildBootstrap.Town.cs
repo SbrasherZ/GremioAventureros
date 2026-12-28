@@ -1812,6 +1812,8 @@ public partial class GuildBootstrap
         float textW = panelW - UiTheme.Window.padding.horizontal;
         int sold = guild.Homes.Count(h => !h.ForSale), plots = territory ? territory.Plots.Count : 0;
         GUILayout.Label(Loc.IsEnglish ? $"[ Town · {guild.Name} ]" : $"[ Poblado · {guild.Name} ]", UiTheme.WindowTitle, GUILayout.Width(textW));
+        if (territory)
+            GUILayout.Label(Loc.IsEnglish ? $"Inhabitants: {territory.Inhabitants} · town radius {territory.BoundaryRadius:0} m" : $"Habitantes: {territory.Inhabitants} · límite del pueblo a {territory.BoundaryRadius:0} m", UiTheme.WindowText, GUILayout.Width(textW));
         var aimed = LookedAtFreePlot();
         if (aimed != null)
         {

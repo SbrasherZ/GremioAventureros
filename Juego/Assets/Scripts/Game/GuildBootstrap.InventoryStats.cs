@@ -10,7 +10,6 @@ public partial class GuildBootstrap
     const int InventoryStatsSummaryColumns = 4;
     const float InventoryJobRowHeight = 18f, InventoryJobMinRowHeight = 12f, InventoryJobRowGap = 2f, InventoryJobBarHeight = 15f;
     const float InventoryJobNameWidth = 96f, InventoryJobLevelWidth = 54f;
-    const float HudXpBarWidth = 360f, HudXpBarHeight = 18f, HudXpBarBottomMargin = 6f, HudXpBarSideMargin = 16f;
     const float XpBarBorderWidth = 1f;
 
     static readonly Color XpBarTrackColor = new Color(0.05f, 0.08f, 0.13f, 0.85f);
@@ -48,7 +47,7 @@ public partial class GuildBootstrap
     }
 
     // Draws the Boss's experience bar (shared by the Atributos page and the thin bottom Guild HUD bar).
-    void DrawBossExperienceBar(Rect rect, bool compact)
+    void DrawBossExperienceBar(Rect rect)
     {
         if (guild == null || rect.width <= 2f || rect.height <= 2f) return;
         EnsureXpBarStyles();
@@ -77,7 +76,7 @@ public partial class GuildBootstrap
         }
         DrawRectOutline(rect, UiTheme.BorderColor, XpBarBorderWidth);
 
-        var style = compact ? xpBarHudLabelStyle : xpBarLabelStyle;
+        var style = xpBarLabelStyle;
         Color prev = GUI.color;
         GUI.color = XpBarShadowColor;
         GUI.Label(new Rect(rect.x + 1f, rect.y + 1f, rect.width, rect.height), label, style);
@@ -113,23 +112,6 @@ public partial class GuildBootstrap
         GUI.color = prev;
     }
 
-    // Thin bottom experience bar visible while playing as the Boss; hides when a full-screen or modal menu is open.
-    void DrawHudExperienceBar()
-    {
-        if (guild == null || building || showPause || showInventoryMenu || showBossMenu || showStorageMenu || showShowcaseMenu
-            || openShop != null || showContractsMenu
-            || showPartyNote || showPlotNote || showTradeNote || counterMode || ReturnSummaryOpen || MapOpen)
-            return;
-
-        float s = UiTheme.Scale;
-        float barW = Mathf.Min(Mathf.Round(HudXpBarWidth * s), Screen.width - Mathf.Round(HudXpBarSideMargin * 2f * s));
-        float barH = Mathf.Round(HudXpBarHeight * s);
-        float bottom = Mathf.Round(HudXpBarBottomMargin * s);
-        var rect = new Rect((Screen.width - barW) * 0.5f, Screen.height - barH - bottom, barW, barH);
-        DrawBossExperienceBar(rect, compact: true);
-        DrawSkillChoiceHint();
-    }
-
     void DrawInventoryStatsPage(Rect rect, Vector2 mousePos, ref string hoveredTextTip)
     {
         float s = UiTheme.Scale;
@@ -148,7 +130,7 @@ public partial class GuildBootstrap
         string className = guild.ClassPending ? Loc.T("Sin clase", "Unassigned") : DisplayText.Of(guild.PlayerClass);
         GUI.Label(new Rect(x, y, w, headerH), Loc.IsEnglish ? $"Attributes · {className} · Level {stats.Level}" : $"Atributos · {className} · Nivel {stats.Level}", inventoryBoxHeadingStyle);
         y += headerH + barGap * 0.5f;
-        DrawBossExperienceBar(new Rect(x, y, w, barH), compact: false);
+        DrawBossExperienceBar(new Rect(x, y, w, barH));
         y += barH + barGap;
         GUI.Label(new Rect(x, y, w, rowH),
             Loc.IsEnglish

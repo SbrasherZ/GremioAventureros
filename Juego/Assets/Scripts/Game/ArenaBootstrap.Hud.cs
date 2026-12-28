@@ -19,7 +19,6 @@ public sealed partial class ArenaBootstrap
     Rect topRightHudRect;
     const float FloaterPopSeconds = 0.15f;
     const float FloaterStartScale = 1.4f;
-    const float BarShear = -0.25f;
     const float CastBarWidth = 220f;
     const float CastBarHeight = 14f;
     const float CastBarOffsetY = 40f;
@@ -31,7 +30,7 @@ public sealed partial class ArenaBootstrap
 
     static readonly Status[] AllStatuses = (Status[])System.Enum.GetValues(typeof(Status)); // the tags loop these every OnGUI event
     static readonly Buff[] AllBuffs = (Buff[])System.Enum.GetValues(typeof(Buff));
-    static readonly Color HealthGreen = new Color(0.18f, 0.75f, 0.44f);
+    static readonly Color HealthGreen = new Color(0.37f, 0.86f, 0.55f);
     static readonly Color HealthYellow = new Color(0.90f, 0.71f, 0.13f);
     static readonly Color HealthRed = new Color(0.84f, 0.23f, 0.23f);
     // VigorBarColor is stamina ("resistencia" on screen); SkillVigorBarColor is skill vigor ("vigor" on screen).
@@ -56,9 +55,8 @@ public sealed partial class ArenaBootstrap
     int lastSkillKey = -1;
     float lastSkillKeyUntil;
     int stylesFontSize = -1;
-    GUIStyle small, centred, big, tagStyle, floating, barLabelStyle, medallionStyle, bossNameStyle, pillTextStyle;
-    Texture2D eyeHalfTex, eyeOpenTex, medallionTex, vignetteTex;
-    Color32 medallionFillCached, medallionRingCached;
+    GUIStyle small, centred, big, floating;
+    Texture2D eyeHalfTex, eyeOpenTex, vignetteTex;
 
     public IReadOnlyList<string> Notes => notes;
 
@@ -154,24 +152,7 @@ public sealed partial class ArenaBootstrap
         small = new GUIStyle(GUI.skin.label) { fontSize = smallFont, wordWrap = true };
         centred = new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(13f * s), alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
         big = new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(20f * s), alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold, wordWrap = true };
-        tagStyle = new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(11f * s), alignment = TextAnchor.LowerCenter, fontStyle = FontStyle.Bold };
         floating = new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(18f * s), alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
-        barLabelStyle = new GUIStyle(GUI.skin.label)
-        {
-            fontSize = Mathf.RoundToInt(11f * s),
-            alignment = TextAnchor.MiddleRight,
-            fontStyle = FontStyle.Bold,
-            padding = new RectOffset(Mathf.RoundToInt(4f * s), Mathf.RoundToInt(6f * s), 0, 0)
-        };
-        medallionStyle = new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(20f * s), alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
-        bossNameStyle = new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(15f * s), alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
-        pillTextStyle = new GUIStyle(GUI.skin.label)
-        {
-            fontSize = Mathf.RoundToInt(11f * s),
-            alignment = TextAnchor.MiddleCenter,
-            fontStyle = FontStyle.Bold,
-            padding = new RectOffset(Mathf.RoundToInt(5f * s), Mathf.RoundToInt(5f * s), 0, 0)
-        };
     }
 
     void OnGUI()
@@ -253,7 +234,8 @@ public sealed partial class ArenaBootstrap
             string weaponsText = OutingHaul.Weapons.Count > 0
                 ? $" · {OutingHaul.Weapons.Count} {(OutingHaul.Weapons.Count == 1 ? Loc.T("arma", "weapon") : Loc.T("armas", "weapons"))}"
                 : "";
-            topRightBottom = DrawTopRightLine($"{ActiveOuting.Mission.Name} · {place} · {Loc.T("quedan", "left")} {alive} · {Loc.T("Botín", "Loot")}: {Currency.Format(OutingHaul.Copper)} · {OutingHaul.TotalResourceUnits} {Loc.T("recursos", "resources")}{weaponsText}", w, s);
+            topRightBottom = DrawTopRightLine($"{ActiveOuting.Mission.Name} · {place} · {Loc.T("quedan", "left")} {alive}", w, s);
+            topRightBottom = DrawTopRightLine(HaulLine(weaponsText), w, s, topRightBottom);
 
             var near = outingState == OutingState.RoomActive ? NearestCaveProp() : null;
             if (near != null)
@@ -295,7 +277,8 @@ public sealed partial class ArenaBootstrap
             string weaponsText = OutingHaul.Weapons.Count > 0
                 ? $" · {OutingHaul.Weapons.Count} {(OutingHaul.Weapons.Count == 1 ? Loc.T("arma", "weapon") : Loc.T("armas", "weapons"))}"
                 : "";
-            topRightBottom = DrawTopRightLine($"{ActiveOuting.Mission.Name} · {Loc.T("Sala", "Room")} {OutingRoomIndex + 1} {Loc.T("de", "of")} {OutingRoomCount} ({roomKind}){leftText} · {Loc.T("Botín", "Loot")}: {Currency.Format(OutingHaul.Copper)} · {OutingHaul.TotalResourceUnits} {Loc.T("recursos", "resources")}{weaponsText}", w, s);
+            topRightBottom = DrawTopRightLine($"{ActiveOuting.Mission.Name} · {Loc.T("Sala", "Room")} {OutingRoomIndex + 1} {Loc.T("de", "of")} {OutingRoomCount} ({roomKind}){leftText}", w, s);
+            topRightBottom = DrawTopRightLine(HaulLine(weaponsText), w, s, topRightBottom);
 
             if (outingState == OutingState.RoomActive && !propUsed && PlayerNearProp())
             {
@@ -319,12 +302,6 @@ public sealed partial class ArenaBootstrap
         }
 
         if (Duelists == null && ActiveOuting != null) DrawDownedPrompt(w, h, s);
-
-        if (Duelists == null && ActiveOuting != null && !InForestOuting && !InCrypt)
-        {
-            float xpY = topRightBottom > 0f ? topRightBottom + Mathf.Round(4f * s) : Mathf.Round(10f * s);
-            topRightBottom = DrawTopRightLine($"+{PendingBossExperience} exp en esta salida", w, s, xpY);
-        }
 
         if (ShowNumbers && MindLine() is string mind)
         {
@@ -359,6 +336,9 @@ public sealed partial class ArenaBootstrap
         }
     }
 
+    string HaulLine(string weaponsText) =>
+        $"{Loc.T("Botín", "Loot")}: {Currency.Format(OutingHaul.Copper)} · {OutingHaul.TotalResourceUnits} {Loc.T("recursos", "resources")}{weaponsText}";
+
     // One line below the E prompt's place, so both can show at the campfire.
     void DrawDownedPrompt(float w, float h, float s)
     {
@@ -366,26 +346,17 @@ public sealed partial class ArenaBootstrap
             DrawInteractPrompt(w, h + Mathf.Round(52f * s), s, prompt);
     }
 
-    void DrawInteractPrompt(float w, float h, float s, string prompt)
-    {
-        GUI.color = UiTheme.WarningColor;
-        float pw = Mathf.Round(420f * s), ph = Mathf.Round(24f * s);
-        GUI.Label(new Rect(w / 2 - pw * 0.5f, h / 2 + Mathf.Round(36f * s), pw, ph), prompt, centred);
-        GUI.color = Color.white;
-    }
+    void DrawInteractPrompt(float w, float h, float s, string prompt) => HudKit.Prompt(w * 0.5f, h * 0.5f + Mathf.Round(36f * s), prompt);
 
+    // The first line is the goal, in gold; the ones under it are smaller.
     float DrawTopRightLine(string text, float w, float s, float? topY = null)
     {
-        var content = new GUIContent(CoinIcons.TextForMeasure(text, UiTheme.WindowSmall.richText));
-        Vector2 textSize = UiTheme.WindowSmall.CalcSize(content);
-        float padH = Mathf.Round(10f * s), padV = Mathf.Round(4f * s);
-        float boxW = Mathf.Min(w * 0.62f, Mathf.Ceil(textSize.x) + padH * 2f);
-        float textH = Mathf.Ceil(UiTheme.WindowSmall.CalcHeight(content, boxW - padH * 2f));
-        float boxH = Mathf.Max(Mathf.Ceil(textSize.y), textH) + padV * 2f;
-        float margin = Mathf.Round(10f * s);
-        var r = new Rect(w - boxW - margin, topY ?? margin, boxW, boxH);
-        DrawThemedFrame(r, UiTheme.WindowBgColor, UiTheme.BorderColor, 1);
-        CoinIcons.Label(new Rect(r.x + padH, r.y + padV, r.width - padH * 2f, r.height - padV * 2f), text, UiTheme.WindowSmall);
+        float size = topY == null ? 15f : 13.5f, pad = HudKit.Px(16f), margin = HudKit.Px(14f);
+        float boxW = Mathf.Min(w * 0.42f, HudKit.Measure(text, size).x + pad * 2f + 2f);
+        float boxH = Mathf.Max(HudKit.Px(topY == null ? 32f : 26f), HudKit.Height(text, size, boxW - pad * 2f) + HudKit.Px(6f));
+        var r = new Rect(w - boxW - margin - HudKit.Px(4f), (topY ?? margin) + (topY == null ? 0f : HudKit.Px(3f)), boxW, boxH);
+        HudKit.Glass(r, topY == null ? HudKit.Gold : HudKit.Light, topY == null ? 1f : 0.85f);
+        HudKit.Text(new Rect(r.x + pad, r.y, r.width - pad * 2f, r.height - 2f), text, size, topY == null ? HudKit.White : HudKit.Dim, wrap: true);
         return r.yMax;
     }
 
@@ -400,8 +371,8 @@ public sealed partial class ArenaBootstrap
         if (lootFeed.Count == 0) return;
 
         float margin = Mathf.Round(12f * s);
-        float cardW = Mathf.Round(330f * s);
-        float cardH = Mathf.Round(46f * s);
+        float cardW = Mathf.Round(290f * s);
+        float cardH = Mathf.Round(42f * s);
         float gap = Mathf.Round(6f * s);
         float x = w - cardW - margin;
         float y = topRightBottom + Mathf.Round(12f * s);
@@ -417,17 +388,11 @@ public sealed partial class ArenaBootstrap
                 : Mathf.Clamp01(1f - (age - LootFeedHoldSeconds) / LootFeedFadeSeconds);
 
             var rect = new Rect(x, y, cardW, cardH);
-            GUI.color = new Color(0.08f, 0.11f, 0.16f, 0.82f * alpha);
-            GUI.DrawTexture(rect, Texture2D.whiteTexture);
-            GUI.color = new Color(e.Empty ? 0.55f : 0.92f, e.Empty ? 0.55f : 0.76f, e.Empty ? 0.58f : 0.36f, 0.90f * alpha);
-            GUI.DrawTexture(new Rect(rect.x, rect.y, Mathf.Round(4f * s), rect.height), Texture2D.whiteTexture);
-
-            GUI.color = Color.white;
-            GUI.contentColor = new Color(e.Empty ? 0.75f : 0.98f, e.Empty ? 0.75f : 0.85f, e.Empty ? 0.78f : 0.45f, alpha);
-            GUI.Label(new Rect(rect.x + Mathf.Round(12f * s), rect.y + Mathf.Round(4f * s), rect.width - Mathf.Round(18f * s), Mathf.Round(18f * s)), e.Header, small);
-
-            GUI.contentColor = new Color(1f, 1f, 1f, alpha);
-            CoinIcons.Label(new Rect(rect.x + Mathf.Round(12f * s), rect.y + Mathf.Round(22f * s), rect.width - Mathf.Round(18f * s), Mathf.Round(22f * s)), e.Body, UiTheme.WindowText);
+            HudKit.Glass(rect, e.Empty ? HudKit.Dim : HudKit.Gold, alpha);
+            float tx = rect.x + HudKit.Px(16f), tw = rect.width - HudKit.Px(28f);
+            Color head = e.Empty ? HudKit.Dim : HudKit.Pale;
+            HudKit.Text(new Rect(tx, rect.y + HudKit.Px(2f), tw, rect.height * 0.45f), e.Header, 12.5f, new Color(head.r, head.g, head.b, alpha));
+            HudKit.Text(new Rect(tx, rect.y + rect.height * 0.44f, tw, rect.height * 0.5f), e.Body, 14.5f, new Color(1f, 1f, 1f, alpha));
             y += cardH + gap;
         }
         GUI.contentColor = prevContent;
@@ -451,43 +416,20 @@ public sealed partial class ArenaBootstrap
             StyleRank.C => new Color(0.45f, 0.95f, 0.55f),
             _ => new Color(0.82f, 0.84f, 0.88f),
         };
-        float panelW = Mathf.Round(176f * s);
-        float panelH = Mathf.Round(82f * s);
-        float margin = Mathf.Round(16f * s);
-        float y = Mathf.Max(h * 0.28f, topRightBottom + Mathf.Round(12f * s));
-        var rect = new Rect(w - panelW - margin, y, panelW, panelH);
-        DrawThemedFrame(rect, new Color(UiTheme.WindowBgColor.r, UiTheme.WindowBgColor.g, UiTheme.WindowBgColor.b, 0.72f), accent, 2);
-
+        float panelW = HudKit.Px(170f), panelH = HudKit.Px(76f);
+        float y = Mathf.Max(h * 0.28f, topRightBottom + HudKit.Px(12f));
+        var rect = new Rect(w - panelW - HudKit.Px(22f), y, panelW, panelH);
+        HudKit.Glass(rect, accent, 0.85f);
+        float right = rect.xMax - HudKit.Px(12f);
         if (!string.IsNullOrEmpty(rankLabel))
-        {
-            var prevCol = GUI.color;
-            var rankStyle = new GUIStyle(big) { fontSize = Mathf.RoundToInt(34f * s), fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft };
-            GUI.color = accent;
-            GUI.Label(new Rect(rect.x + 12f * s, rect.y + 4f * s, 96f * s, 40f * s), rankLabel, rankStyle);
-            GUI.color = prevCol;
-        }
-        var hitStyle = new GUIStyle(UiTheme.WindowTitle) { fontSize = Mathf.RoundToInt(14f * s), alignment = TextAnchor.MiddleRight };
-        GUI.Label(new Rect(rect.x + 8f * s, rect.y + 8f * s, rect.width - 18f * s, 22f * s), $"{combo.Count} HIT", hitStyle);
-
+            HudKit.Text(new Rect(rect.x + HudKit.Px(16f), rect.y, HudKit.Px(80f), HudKit.Px(46f)), rankLabel, 34f, accent, big: true, outline: true);
+        HudKit.Text(new Rect(right - HudKit.Px(110f), rect.y + HudKit.Px(4f), HudKit.Px(110f), HudKit.Px(22f)), $"{combo.Count} HIT", 17f, HudKit.White, big: true, anchor: TextAnchor.MiddleRight);
         string title = CombatComboState.RankTitle(rank, Loc.IsEnglish);
         if (!string.IsNullOrEmpty(title))
-        {
-            var subStyle = new GUIStyle(UiTheme.WindowSmall) { fontSize = Mathf.RoundToInt(11f * s), fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleRight };
-            GUI.color = accent;
-            GUI.Label(new Rect(rect.x + 8f * s, rect.y + 28f * s, rect.width - 18f * s, 18f * s), title, subStyle);
-            GUI.color = Color.white;
-        }
-
-        var barRect = new Rect(rect.x + 12f * s, rect.y + 50f * s, rect.width - 24f * s, 7f * s);
-        GUI.color = new Color(0f, 0f, 0f, 0.55f);
-        GUI.DrawTexture(barRect, Texture2D.whiteTexture);
-        GUI.color = accent;
-        GUI.DrawTexture(new Rect(barRect.x, barRect.y, barRect.width * combo.DecayShare, barRect.height), Texture2D.whiteTexture);
-        GUI.color = Color.white;
-
-        string bonus = Loc.T($"+{combo.CritBonus * 100f:0}% crít · +{(combo.XpMultiplier - 1f) * 100f:0}% EXP", $"+{combo.CritBonus * 100f:0}% crit · +{(combo.XpMultiplier - 1f) * 100f:0}% XP");
-        var capStyle = new GUIStyle(UiTheme.WindowSmall) { fontSize = Mathf.RoundToInt(10f * s), alignment = TextAnchor.MiddleCenter };
-        GUI.Label(new Rect(rect.x + 6f * s, rect.y + 59f * s, rect.width - 12f * s, 18f * s), bonus, capStyle);
+            HudKit.Text(new Rect(right - HudKit.Px(110f), rect.y + HudKit.Px(25f), HudKit.Px(110f), HudKit.Px(18f)), title, 12.5f, accent, anchor: TextAnchor.MiddleRight);
+        HudKit.Bar(new Rect(rect.x + HudKit.Px(12f), rect.y + HudKit.Px(47f), panelW - HudKit.Px(26f), HudKit.Px(7f)), combo.DecayShare, accent);
+        string bonus = Loc.T($"+{combo.CritBonus * 100f:0}% crít · +{(combo.XpMultiplier - 1f) * 100f:0}% exp", $"+{combo.CritBonus * 100f:0}% crit · +{(combo.XpMultiplier - 1f) * 100f:0}% XP");
+        HudKit.Text(new Rect(rect.x, rect.y + HudKit.Px(56f), panelW, HudKit.Px(17f)), bonus, 12f, HudKit.Dim, anchor: TextAnchor.MiddleCenter);
     }
 
     void DrawWeaponActivePill(float w, float h, float s)
@@ -496,126 +438,54 @@ public sealed partial class ArenaBootstrap
         var spec = WeaponActiveRules.ForWeapon(Player.Loadout.Main);
         if (spec == null) return;
         var state = Player.WeaponActive;
-        float pw = 210f * s, ph = 32f * s;
-        var r = new Rect((w - pw) * 0.5f, h - ph - 20f * s, pw, ph);
-        bool ready = state.Ready;
-        Color fill = ready ? new Color(0.14f, 0.24f, 0.14f, 0.90f) : new Color(0.10f, 0.12f, 0.16f, 0.85f);
-        Color border = ready ? new Color(0.95f, 0.78f, 0.26f, 0.95f) : new Color(0.45f, 0.50f, 0.58f, 0.85f);
-        DrawThemedFrame(r, fill, border, 2);
-        if (!ready)
+        if (state.Ready)
         {
-            GUI.color = new Color(0.95f, 0.78f, 0.26f, 0.28f);
-            GUI.DrawTexture(new Rect(r.x + 2f, r.y + 2f, (r.width - 4f) * state.Share, r.height - 4f), Texture2D.whiteTexture);
-            GUI.color = Color.white;
+            HudKit.Action(w * 0.5f, h - HudKit.Px(128f), "G", WeaponActiveRules.Callout(spec.Value.Index, Loc.IsEnglish).Trim('!', '¡'), HudKit.Gold);
+            return;
         }
-        string label = ready
-            ? $"[G] {WeaponActiveRules.Callout(spec.Value.Index, Loc.IsEnglish).TrimEnd('!', '¡')}"
-            : $"[G] {state.CooldownLeft:0.0} s";
-        var style = new GUIStyle(UiTheme.WindowSmall)
-        {
-            alignment = TextAnchor.MiddleCenter,
-            fontStyle = FontStyle.Bold,
-            fontSize = Mathf.RoundToInt(11f * s),
-        };
-        style.normal.textColor = ready ? new Color(1f, 0.90f, 0.45f) : new Color(0.78f, 0.82f, 0.88f);
-        GUI.Label(r, label, style);
+        float bw = HudKit.Px(110f), y = h - HudKit.Px(106f);
+        HudKit.Bar(new Rect((w - bw) * 0.5f, y, bw, HudKit.Px(7f)), state.Share, HudKit.Gold);
+        HudKit.Text(new Rect((w - bw) * 0.5f, y - HudKit.Px(18f), bw, HudKit.Px(17f)), $"G · {state.CooldownLeft:0} s", 12.5f, HudKit.Dim, anchor: TextAnchor.MiddleCenter, outline: true);
     }
 
     void DrawArenaSurvivalBars(float w, float h, float s)
     {
         if (!Player || BossGuild == null) return;
-        var surv = Player.CurrentSurvival();
-        float bw = 164f * s, bh = 13f * s, gap = 4f * s;
-        float x = (w - bw) * 0.5f, y = h - 148f * s;
-        DrawMiniNeedBar(new Rect(x, y, bw, bh), Loc.T("Hambre", "Hunger"), (float)(surv.Hunger / NeedsTuning.Full),
-            new Color(0.92f, 0.58f, 0.16f), surv.IsHungry, surv.IsStarving, surv.IsHungry ? Loc.T(" (-FUE/-MAN)", " (-STR/-MP)") : "", s);
-        DrawMiniNeedBar(new Rect(x, y + bh + gap, bw, bh), Loc.T("Sed", "Thirst"), (float)(surv.Thirst / NeedsTuning.Full),
-            new Color(0.22f, 0.72f, 0.96f), surv.IsThirsty, surv.IsDehydrated, surv.IsThirsty ? Loc.T(" (-RES)", " (-STA)") : "", s);
-        if (surv.Buff != FoodBuffKind.None)
-        {
-            var spec = SurvivalRules.SpecOf(surv.Buff);
-            string bt = $"{(Loc.IsEnglish ? spec.DisplayNameEn : spec.DisplayNameEs)} · {surv.BuffRemainingSeconds:0}s";
-            var bs = new GUIStyle(UiTheme.WindowSmall) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold, fontSize = Mathf.RoundToInt(10f * s) };
-            bs.normal.textColor = new Color(0.62f, 0.96f, 0.62f);
-            GUI.Label(new Rect(x - 30f * s, y - 16f * s, bw + 60f * s, 15f * s), bt, bs);
-        }
-    }
-
-    static void DrawMiniNeedBar(Rect r, string label, float fill, Color color, bool warn, bool critical, string debuff, float s)
-    {
-        float pulse = critical ? 0.55f + 0.45f * Mathf.Sin(Time.unscaledTime * 8f) : 1f;
-        GUI.color = warn ? new Color(0.95f, 0.24f, 0.20f, 0.85f * pulse) : new Color(0.18f, 0.22f, 0.28f, 0.85f);
-        GUI.DrawTexture(new Rect(r.x - 1f, r.y - 1f, r.width + 2f, r.height + 2f), Texture2D.whiteTexture);
-        GUI.color = new Color(0.06f, 0.08f, 0.11f, 0.90f);
-        GUI.DrawTexture(r, Texture2D.whiteTexture);
-        GUI.color = color;
-        GUI.DrawTexture(new Rect(r.x + 1f, r.y + 1f, Mathf.Max(0f, (r.width - 2f) * Mathf.Clamp01(fill)), r.height - 2f), Texture2D.whiteTexture);
-        GUI.color = Color.white;
-        var st = new GUIStyle(UiTheme.WindowSmall) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold, fontSize = Mathf.RoundToInt(9f * s) };
-        st.normal.textColor = Color.white;
-        GUI.Label(r, $"{label} {fill * 100f:0}%{debuff}", st);
+        var bar = QuickBarHud.Bounds(true);
+        GuildBootstrap.DrawNeedDials(Player.CurrentSurvival(), bar.xMax + HudKit.Px(120f), bar.yMax);
     }
 
     void DrawDungeonExitBanner(float w, float h, float s)
     {
         if (!CoreRecoveredReadyToExit || ActiveOuting == null) return;
-        float bw = Mathf.Min(560f * s, w - 40f), bh = 42f * s;
-        var r = new Rect((w - bw) * 0.5f, 56f * s, bw, bh);
-        DrawThemedFrame(r, new Color(0.14f, 0.12f, 0.05f, 0.92f), new Color(0.96f, 0.78f, 0.24f, 0.96f), 2);
-        string msg = Loc.T(
-            "¡Mazmorra completada! Núcleo obtenido · [L] Salir (puedes seguir saqueando cofres)",
-            "Dungeon cleared! Core obtained · [L] Exit (you can keep looting chests)");
-        var st = new GUIStyle(UiTheme.WindowSmall) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold, fontSize = Mathf.RoundToInt(12f * s) };
-        st.normal.textColor = new Color(1f, 0.92f, 0.50f);
-        GUI.Label(r, msg, st);
+        HudKit.Action(w * 0.5f, 56f * s, "L", Loc.T(
+            "¡Mazmorra completada! Salir (puedes seguir saqueando cofres)",
+            "Dungeon cleared! Leave (you can keep looting chests)"), HudKit.Gold);
     }
 
     void DrawBanner(float w, float h, float s)
     {
-        var content = new GUIContent(banner);
-        float maxW = Mathf.Min(Mathf.Round(540f * s), w - Mathf.Round(40f * s));
-        Vector2 size = big.CalcSize(content);
-        float padH = Mathf.Round(20f * s), padV = Mathf.Round(10f * s);
-        float boxW = Mathf.Clamp(Mathf.Ceil(size.x) + padH * 2f, Mathf.Round(240f * s), maxW);
-        float innerH = Mathf.Ceil(big.CalcHeight(content, boxW - padH * 2f));
-        float boxH = Mathf.Max(Mathf.Round(44f * s), innerH + padV * 2f);
-        var r = new Rect(w / 2 - boxW * 0.5f, h * 0.20f, boxW, boxH);
-        GUI.Box(r, GUIContent.none, UiTheme.Window);
-        UiTheme.Corners(r);
-        Color prev = GUI.color;
-        GUI.color = UiTheme.TextColor;
-        GUI.Label(new Rect(r.x + padH, r.y + padV, r.width - padH * 2f, r.height - padV * 2f), content, big);
-        GUI.color = prev;
+        float boxW = Mathf.Min(HudKit.Px(720f), w - HudKit.Px(40f));
+        float a = Mathf.Clamp01((bannerUntil - Time.unscaledTime) / 0.3f);
+        var before = GUI.matrix;
+        var r = new Rect((w - boxW) * 0.5f, h * 0.17f, boxW, HudKit.Height(banner, 27f, boxW, true));
+        GUIUtility.RotateAroundPivot(-2f, r.center);
+        HudKit.Text(r, banner, 27f, new Color(HudKit.White.r, HudKit.White.g, HudKit.White.b, a), big: true, anchor: TextAnchor.MiddleCenter, outline: true, wrap: true);
+        GUI.matrix = before;
     }
 
     void DrawControlsAndHints(float w, float h, float s, float topRightBottom = 0f)
     {
         float margin = Mathf.Round(10f * s);
         float topY = Mathf.Max(Mathf.Round(42f * s), topRightBottom + Mathf.Round(6f * s));
-        if (Cave != null)
+        if (Cave != null && (!InForestOuting || ForestIsNight || InCrypt)) // the rest of the keys are in the H panel
         {
             float secs = PlayerTorchRemainingSeconds;
-            string torchStatus = HasActiveTorchInHand
+            topY = DrawTopRightLine(HasActiveTorchInHand
                 ? Loc.T(
-                    $"Antorcha {Mathf.FloorToInt(secs / 60f)}:{Mathf.FloorToInt(secs % 60f):00} · T: {(PlayerTorchLit ? "apagar" : "encender")} · G: lanzar",
-                    $"Torch {Mathf.FloorToInt(secs / 60f)}:{Mathf.FloorToInt(secs % 60f):00} · T: {(PlayerTorchLit ? "extinguish" : "light")} · G: throw")
-                : Loc.T("T: antorcha", "T: torch");
-            var caveContent = new GUIContent(InCrypt
-                ? (InStandaloneCrypt
-                    ? Loc.T($"{torchStatus} · E: subir / secreto · Ctrl: sigilo · L: otra cripta · H: controles · Esc: pausa", $"{torchStatus} · E: stairs / secret · Ctrl: stealth · L: another crypt · H: controls · Esc: pause")
-                    : Loc.T($"{torchStatus} · E: subir / secreto · Ctrl: sigilo · H: controles · Esc: pausa", $"{torchStatus} · E: stairs / secret · Ctrl: stealth · H: controls · Esc: pause"))
-                : InForestOuting
-                    ? (ForestIsNight
-                        ? Loc.T($"{torchStatus} · E: recoger / cripta / volver · Ctrl: sigilo · J: bosque · M: pradera · H: controles · Esc: pausa", $"{torchStatus} · E: gather / crypt / return · Ctrl: stealth · J: forest · M: meadow · H: controls · Esc: pause")
-                        : Loc.T("E: recoger / cripta / volver · Ctrl: sigilo · J: bosque · M: pradera · H: controles · Esc: pausa", "E: gather / crypt / return · Ctrl: stealth · J: forest · M: meadow · H: controls · Esc: pause"))
-                    : Loc.T($"{torchStatus} · E: interactuar · Ctrl: sigilo · H: controles · Esc: pausa", $"{torchStatus} · E: interact · Ctrl: stealth · H: controls · Esc: pause"));
-            Vector2 cSize = UiTheme.WindowSmall.CalcSize(caveContent);
-            float padH = Mathf.Round(8f * s), padV = Mathf.Round(3f * s);
-            float cw = Mathf.Ceil(cSize.x) + padH * 2f, ch = Mathf.Ceil(cSize.y) + padV * 2f;
-            var cr = new Rect(w - cw - margin, topY, cw, ch);
-            DrawThemedFrame(cr, UiTheme.WindowBgColor, UiTheme.BorderColor, 1);
-            GUI.Label(new Rect(cr.x + padH, cr.y + padV, cr.width - padH * 2f, cr.height - padV * 2f), caveContent, UiTheme.WindowSmall);
-            topY = cr.yMax + Mathf.Round(6f * s);
+                    $"Antorcha {Mathf.FloorToInt(secs / 60f)}:{Mathf.FloorToInt(secs % 60f):00} · T {(PlayerTorchLit ? "apagar" : "encender")} · G lanzar",
+                    $"Torch {Mathf.FloorToInt(secs / 60f)}:{Mathf.FloorToInt(secs % 60f):00} · T {(PlayerTorchLit ? "put out" : "light")} · G throw")
+                : Loc.T("T antorcha", "T torch"), w, s, Mathf.Max(HudKit.Px(10f), topRightBottom)) + Mathf.Round(6f * s);
         }
         // Remembered for next frame's enemy tags: they draw before this HUD and would peek out from under it.
         topRightHudRect = new Rect(w * TopRightHudLeftShare, 0f, w * (1f - TopRightHudLeftShare), topY);
@@ -661,20 +531,10 @@ public sealed partial class ArenaBootstrap
         }
 
         // Small "H: controles" key hint at bottom right.
-        var keyContent = new GUIContent("H");
-        var lblContent = new GUIContent(Loc.T("controles", "controls"));
-        Vector2 kSize = UiTheme.KeyCap.CalcSize(keyContent);
-        Vector2 lSize = UiTheme.WindowSmall.CalcSize(lblContent);
-        float keyW = Mathf.Max(Mathf.Round(20f * s), Mathf.Ceil(kSize.x) + 2f);
-        float rowH = Mathf.Max(Mathf.Ceil(kSize.y), Mathf.Ceil(lSize.y));
-        float gap = Mathf.Round(5f * s);
-        float padH2 = Mathf.Round(6f * s), padV2 = Mathf.Round(3f * s);
-        float hintW = keyW + gap + Mathf.Ceil(lSize.x) + padH2 * 2f;
-        float hintH = rowH + padV2 * 2f;
-        var hintRect = new Rect(w - hintW - margin, h - hintH - margin, hintW, hintH);
-        DrawThemedFrame(hintRect, UiTheme.WindowBgColor, UiTheme.BorderColor, 1);
-        GUI.Label(new Rect(hintRect.x + padH2, hintRect.y + padV2, keyW, rowH), keyContent, UiTheme.KeyCap);
-        GUI.Label(new Rect(hintRect.x + padH2 + keyW + gap, hintRect.y + padV2, Mathf.Ceil(lSize.x) + 2f, rowH), lblContent, UiTheme.WindowSmall);
+        string help = Loc.T("Controles", "Controls");
+        float hx = w - HudKit.Px(50f) - HudKit.Measure(help, 13f).x;
+        hx = HudKit.Key(hx, h - HudKit.Px(26f), "H", secondary: true);
+        HudKit.Text(new Rect(hx, h - HudKit.Px(37f), w - hx, HudKit.Px(22f)), help, 13f, HudKit.White, outline: true);
     }
 
     void DrawFloatingNumbers(float h, float s)
@@ -707,157 +567,78 @@ public sealed partial class ArenaBootstrap
 
     void DrawPlayerFrame(float h, float s)
     {
-        EnsureMedallionTexture();
         AdventurerClass playerClass = preset ?? AdventurerClass.Warrior;
-        string className = DisplayText.Of(playerClass);
-        string glyph = ClassGlyph(playerClass);
-
-        float marginX = Mathf.Round(14f * s);
-        float medalSize = Mathf.Round(52f * s);
-        float nvH = Mathf.Round(15f * s);
-        float tagsH = Mathf.Round(18f * s);
-        float bottomMargin = Mathf.Round(10f * s);
-
         var l = Player.Loadout;
-        float barW = Mathf.Round(210f * s);
-        float plateH = Mathf.Round(17f * s);
-        float hpH = Mathf.Round(15f * s);
-        float vigH = Mathf.Round(10f * s);
-        float resH = Mathf.Round(10f * s);
-        float rowGap = Mathf.Round(3f * s);
+        float face = HudKit.Px(74f), left = HudKit.Px(16f), bottom = h - HudKit.Px(16f);
+        float hpW = HudKit.Px(212f), barW = HudKit.Px(166f), hpH = HudKit.Px(17f), barH = HudKit.Px(9f), gap = HudKit.Px(8f);
 
-        bool showSkillVigor = SkillsAvailable && HasSkillResource(Player.Skills, SkillResource.Vigor);
-        bool showMana = l.IsMagic || (SkillsAvailable && HasSkillResource(Player.Skills, SkillResource.Mana));
-        bool showKi = preset == AdventurerClass.Brawler || (SkillsAvailable && HasSkillResource(Player.Skills, SkillResource.Ki));
-        bool showMag = Player.Magazine != null;
-        int extraBars = (showSkillVigor ? 1 : 0) + (showMana ? 1 : 0) + (showKi ? 1 : 0) + (showMag ? 1 : 0);
-        float barsTotalH = plateH + rowGap + hpH + rowGap + vigH + extraBars * (rowGap + resH);
-
-        float frameTop = h - bottomMargin - tagsH - Mathf.Round(4f * s) - Mathf.Max(medalSize + nvH, barsTotalH);
-        var medalRect = new Rect(marginX, frameTop, medalSize, medalSize);
-        GUI.color = Color.white;
-        GUI.DrawTexture(medalRect, medallionTex);
-
-        // Shadowed class glyph inside the medallion.
-        GUI.color = new Color(0f, 0f, 0f, 0.8f);
-        GUI.Label(new Rect(medalRect.x + 1f, medalRect.y + 1f, medalRect.width, medalRect.height), glyph, medallionStyle);
-        GUI.color = UiTheme.AccentColor;
-        GUI.Label(medalRect, glyph, medallionStyle);
-
-        // "nv <level>" badge under the medallion.
-        var nvRect = new Rect(marginX - Mathf.Round(2f * s), medalRect.yMax - Mathf.Round(2f * s), medalSize + Mathf.Round(4f * s), nvH);
-        DrawThemedFrame(nvRect, UiTheme.WindowBgColor, UiTheme.AccentColor, 1);
-        GUI.color = UiTheme.TextColor;
-        GUI.Label(nvRect, $"{Loc.T("nv", "lv")} {Player.Stats.Level}", pillTextStyle);
-        GUI.color = Color.white;
-
-        float barsX = medalRect.xMax + Mathf.Round(10f * s);
-
-        // Slanted name plate: "<adventurer or Jefe del gremio> · <class>"
-        var plateRect = new Rect(barsX, frameTop, barW, plateH);
-        DrawSlantedPlate(plateRect, $"{BossPlateName ?? Loc.T("Jefe del gremio", "Guildmaster")} · {className}");
-
-        // Health bar (red/yellow/green by shown fraction, ticks, label "<cur>/<max>")
-        var hpRect = new Rect(barsX, plateRect.yMax + rowGap, barW, hpH);
-        DrawFancyBar(hpRect, "player.hp", Player.Health / Player.MaxHealth, HealthRed, $"{Mathf.Max(0f, Player.Health):0}/{Player.MaxHealth:0}", ticks: true);
-        DrawBarrierStrip(hpRect, Player.Barrier, s);
-
-        // Stamina bar (Vigor in code, "resistencia" on screen; label only when not full)
-        var vigRect = new Rect(barsX, hpRect.yMax + rowGap, barW, vigH);
-        string vigLabel = Player.Vigor.Current < Player.Vigor.Max - 0.5f ? $"{Player.Vigor.Current:0}/{Player.Vigor.Max:0}" : null;
-        float vigFrac = Player.Vigor.Max > 0f ? Player.Vigor.Current / Player.Vigor.Max : 0f;
-        DrawFancyBar(vigRect, "player.vigor", vigFrac, VigorBarColor, vigLabel, ticks: false, isHealth: false);
-
-        float afterBarsY = vigRect.yMax;
-        // SkillVigor bar ("vigor" on screen): only when the skill bar has Vigor-resource skills; coexists with magazine.
-        if (showSkillVigor)
-        {
-            var skillVigRect = new Rect(barsX, afterBarsY + rowGap, barW, resH);
-            float skillVigFrac = Player.SkillVigor.Max > 0f ? Player.SkillVigor.Current / Player.SkillVigor.Max : 0f;
-            DrawFancyBar(skillVigRect, "player.skillvigor", skillVigFrac, SkillVigorBarColor, $"{Player.SkillVigor.Current:0}/{Player.SkillVigor.Max:0}", ticks: false, isHealth: false);
-            afterBarsY = skillVigRect.yMax;
-        }
-        if (showMana)
-        {
-            var manaRect = new Rect(barsX, afterBarsY + rowGap, barW, resH);
-            float manaFrac = Player.Mana.Max > 0f ? Player.Mana.Current / Player.Mana.Max : 0f;
-            DrawFancyBar(manaRect, "player.mana", manaFrac, ManaBarColor, $"{Player.Mana.Current:0}/{Player.Mana.Max:0}", ticks: false, isHealth: false);
-            if (l.IsMagic && l.SpellBoost > 0)
-            {
-                GUI.color = UiTheme.TextColor;
-                GUI.Label(new Rect(manaRect.xMax + Mathf.Round(8f * s), manaRect.y - Mathf.Round(3f * s), Mathf.Round(240f * s), Mathf.Round(18f * s)),
-                    Loc.T($"Orbe +{l.SpellBoost:0.#} · maná ×{l.RecoveryFactor:0.##}", $"Orb +{l.SpellBoost:0.#} · mana ×{l.RecoveryFactor:0.##}"), UiTheme.WindowSmall);
-                GUI.color = Color.white;
-            }
-            afterBarsY = manaRect.yMax;
-        }
-        // Ki bar: visible only for a Brawler.
-        if (showKi)
-        {
-            var kiRect = new Rect(barsX, afterBarsY + rowGap, barW, resH);
-            DrawFancyBar(kiRect, "player.ki", Player.Ki.Current / Player.Ki.Max, KiBarColor, $"{Player.Ki.Current:0}/{Player.Ki.Max:0}", ticks: false, isHealth: false);
-            afterBarsY = kiRect.yMax;
-        }
-        // Magazine bar for a repeating crossbow: coexists with vigor/mana/ki bars.
+        // Bars from the bottom up: what the class spends, then stamina, then life.
+        var rows = resourceRows;
+        rows.Clear();
         if (Player.Magazine is Magazine mag)
+            rows.Add(("player.mag", mag.Reloading ? 1f - mag.ReloadLeft / mag.ReloadTime : mag.Loaded / (float)mag.Size, MagazineBarColor,
+                mag.Reloading ? Loc.T($"Recargando {mag.ReloadLeft:0.0} s", $"Reloading {mag.ReloadLeft:0.0} s") : mag.Size > 1 ? $"{mag.Loaded}/{mag.Size}" : mag.Loaded > 0 ? Loc.T("Cargada", "Loaded") : Loc.T("Sin virote", "No bolt")));
+        if (preset == AdventurerClass.Brawler || (SkillsAvailable && HasSkillResource(Player.Skills, SkillResource.Ki)))
+            rows.Add(("player.ki", Player.Ki.Current / Player.Ki.Max, KiBarColor, $"{Player.Ki.Current:0}"));
+        if (l.IsMagic || (SkillsAvailable && HasSkillResource(Player.Skills, SkillResource.Mana)))
+            rows.Add(("player.mana", Player.Mana.Max > 0f ? Player.Mana.Current / Player.Mana.Max : 0f, ManaBarColor,
+                l.IsMagic && l.SpellBoost > 0 ? Loc.T($"{Player.Mana.Current:0} · orbe +{l.SpellBoost:0.#}", $"{Player.Mana.Current:0} · orb +{l.SpellBoost:0.#}") : $"{Player.Mana.Current:0}"));
+        if (SkillsAvailable && HasSkillResource(Player.Skills, SkillResource.Vigor))
+            rows.Add(("player.skillvigor", Player.SkillVigor.Max > 0f ? Player.SkillVigor.Current / Player.SkillVigor.Max : 0f, SkillVigorBarColor, $"{Player.SkillVigor.Current:0}"));
+        rows.Add(("player.vigor", Player.Vigor.Max > 0f ? Player.Vigor.Current / Player.Vigor.Max : 0f, VigorBarColor, $"{Player.Vigor.Current:0}"));
+
+        float barsH = hpH + rows.Count * (barH + gap);
+        float x = left + face + HudKit.Px(12f), y = bottom - barsH;
+        var medal = new Rect(left, bottom - face, face, face);
+        var hp = new Rect(x + HudKit.Px(6f), y, hpW, hpH);
+        HudKit.Text(new Rect(x + HudKit.Px(8f), y - HudKit.Px(28f), HudKit.Px(300f), HudKit.Px(24f)), BossPlateName ?? BossLook?.Name ?? Loc.T("Jefe del gremio", "Guildmaster"), 19f, HudKit.White, big: true, outline: true);
+        DrawFancyBar(hp, "player.hp", Player.Health / Player.MaxHealth, HealthRed, $"{Mathf.Max(0f, Player.Health):0}/{Player.MaxHealth:0}");
+        DrawBarrierStrip(hp, Player.Barrier, s);
+        y += hpH + gap;
+        for (int i = rows.Count - 1; i >= 0; i--, y += barH + gap)
         {
-            var magRect = new Rect(barsX, afterBarsY + rowGap, barW, resH);
-            string bolts = mag.Reloading ? Loc.T($"Recargando {mag.ReloadLeft:0.0}s", $"Reloading {mag.ReloadLeft:0.0}s") : mag.Size > 1 ? $"{mag.Loaded}/{mag.Size}" : mag.Loaded > 0 ? Loc.T("Cargada", "Loaded") : Loc.T("Sin virote", "No bolt");
-            float magFrac = mag.Reloading ? 1f - mag.ReloadLeft / mag.ReloadTime : mag.Loaded / (float)mag.Size;
-            DrawFancyBar(magRect, "player.mag", magFrac, MagazineBarColor, bolts, ticks: false, isHealth: false);
-            afterBarsY = magRect.yMax;
+            var bar = new Rect(x, y, barW, barH);
+            DrawFancyBar(bar, rows[i].id, rows[i].share, rows[i].fill, null, isHealth: false);
+            HudKit.Text(new Rect(bar.xMax + HudKit.Px(10f), y - HudKit.Px(5f), HudKit.Px(140f), barH + HudKit.Px(10f)), rows[i].label, 13f, HudKit.White, outline: true);
         }
+
+        HudKit.Face(medal, PlayerFace(), DisplayText.Of(playerClass), Player.Health < Player.MaxHealth * HealthYellowAbove ? HudKit.Danger : HudKit.Light);
+        var badge = new Rect(medal.xMax - HudKit.Px(24f), medal.yMax - HudKit.Px(24f), HudKit.Px(28f), HudKit.Px(24f));
+        HudKit.Glass(badge, HudKit.Gold);
+        HudKit.Text(badge, Player.Stats.Level.ToString(), 14f, HudKit.Pale, big: true, anchor: TextAnchor.MiddleCenter);
 
         // The quiver beside the bars: the count large, what is loaded under it; red when empty.
         if (Player.Quiver is Quiver quiver)
         {
             string count = quiver.Endless ? "∞" : quiver.Count.ToString();
             string loaded = quiver.Empty ? (quiver.Kind == AmmoKind.Arrow ? Loc.T("Sin flechas", "No arrows") : Loc.T("Sin virotes", "No bolts")) : QuickBarHud.Name(QuickStory, quiver.Current);
-            float pad = Mathf.Round(6f * s);
-            float qx = barsX + barW + Mathf.Round(10f * s);
-            float qw = Mathf.Ceil(Mathf.Max(UiTheme.WindowTitle.CalcSize(new GUIContent(count)).x, UiTheme.WindowSmall.CalcSize(new GUIContent(loaded)).x)) + 2 * pad;
-            // On its own dark plate, as the status tags: bare text is lost against sand and sky.
-            Color plate = UiTheme.WindowBgColor;
-            plate.a = Mathf.Max(plate.a, 0.85f);
-            DrawThemedFrame(new Rect(qx, hpRect.y - Mathf.Round(6f * s), qw, Mathf.Round(46f * s)), plate, quiver.Empty ? UiTheme.WarningColor : UiTheme.BorderColor, 1);
-            GUI.color = quiver.Empty ? UiTheme.WarningColor : UiTheme.AccentColor;
-            GUI.Label(new Rect(qx + pad, hpRect.y - Mathf.Round(4f * s), qw, Mathf.Round(22f * s)), count, UiTheme.WindowTitle);
-            GUI.color = quiver.Empty ? UiTheme.WarningColor : UiTheme.TextColor;
-            GUI.Label(new Rect(qx + pad, hpRect.y + Mathf.Round(18f * s), qw, Mathf.Round(18f * s)), loaded, UiTheme.WindowSmall);
-            GUI.color = Color.white;
+            float qx = hp.xMax + HudKit.Px(20f);
+            HudKit.Text(new Rect(qx, hp.y - HudKit.Px(8f), HudKit.Px(160f), HudKit.Px(26f)), count, 21f, quiver.Empty ? HudKit.Danger : HudKit.White, big: true, outline: true);
+            HudKit.Text(new Rect(qx, hp.y + HudKit.Px(17f), HudKit.Px(160f), HudKit.Px(18f)), loaded, 12.5f, quiver.Empty ? HudKit.Danger : HudKit.Dim, outline: true);
         }
 
-        // Player statuses, buffs, Sigilo, (corriendo) and (invulnerable) as small framed tags under the frame.
-        float tagX = marginX;
-        float tagY = Mathf.Max(nvRect.yMax, afterBarsY) + Mathf.Round(4f * s);
-        float tagGap = Mathf.Round(4f * s);
+        // Statuses, boons, stealth and the like as small tags over the frame.
+        float tagX = x + HudKit.Px(8f), tagGap = HudKit.Px(6f);
+        float tagY = hp.y - HudKit.Px(52f);
+        void Tag(string label, Color c) => tagX += DrawStatusTag(new Vector2(tagX, tagY), label, c, s) + tagGap;
         foreach (Status st in AllStatuses)
         {
             if (!Player.Statuses.Has(st)) continue;
             string stacks = st == Status.Poison && Player.Statuses.Stacks(st) > 1 ? $" ×{Player.Statuses.Stacks(st)}" : "";
-            string label = $"{DisplayText.Of(st)}{stacks} {Player.Statuses.Remaining(st):0.0}s";
-            Color border = StatusBorderColor(st);
-            tagX += DrawStatusTag(new Vector2(tagX, tagY), label, border, s) + tagGap;
+            Tag($"{DisplayText.Of(st)}{stacks} {Player.Statuses.Remaining(st):0} s", StatusBorderColor(st));
         }
         foreach (Buff bf in AllBuffs)
-        {
-            if (!Player.Buffs.Has(bf)) continue;
-            string label = $"{DisplayText.Of(bf)} {Player.Buffs.Remaining(bf):0.0}s";
-            tagX += DrawStatusTag(new Vector2(tagX, tagY), label, BuffBorderColor, s) + tagGap;
-        }
-        if (Player.Hidden)
-            tagX += DrawStatusTag(new Vector2(tagX, tagY), Loc.T($"Oculto {Player.StealthLeft:0.0}s", $"Hidden {Player.StealthLeft:0.0}s"), BuffBorderColor, s) + tagGap;
-        if (Player.Sneaking)
-            tagX += DrawStatusTag(new Vector2(tagX, tagY), Loc.T("Sigilo", "Stealth"), BuffBorderColor, s) + tagGap;
-        if (Player.Resting)
-            tagX += DrawStatusTag(new Vector2(tagX, tagY), Loc.T("Descansando", "Resting"), HealthGreen, s) + tagGap;
-        if (Player.InAlert)
-            tagX += DrawStatusTag(new Vector2(tagX, tagY), Loc.T("En alerta", "In combat"), UiTheme.WarningColor, s) + tagGap;
-        if (Player.Sprinting)
-            tagX += DrawStatusTag(new Vector2(tagX, tagY), Loc.T("(corriendo)", "(sprinting)"), UiTheme.BorderColor, s) + tagGap;
-        if (Player.GodMode)
-            DrawStatusTag(new Vector2(tagX, tagY), Loc.T("(invulnerable)", "(god mode)"), UiTheme.WarningColor, s);
+            if (Player.Buffs.Has(bf)) Tag($"{DisplayText.Of(bf)} {Player.Buffs.Remaining(bf):0} s", BuffBorderColor);
+        if (Player.Hidden) Tag(Loc.T($"Oculto {Player.StealthLeft:0} s", $"Hidden {Player.StealthLeft:0} s"), BuffBorderColor);
+        if (Player.Sneaking) Tag(Loc.T("Sigilo", "Stealth"), BuffBorderColor);
+        if (Player.Resting) Tag(Loc.T("Descansando", "Resting"), HealthGreen);
+        if (Player.InAlert) Tag(Loc.T("En alerta", "In combat"), HudKit.Gold);
+        if (Player.GodMode) Tag(Loc.T("(invulnerable)", "(god mode)"), HudKit.Gold);
     }
+
+    readonly List<(string id, float share, Color fill, string label)> resourceRows = new List<(string, float, Color, string)>();
+
+    Texture PlayerFace() => BossLook == null ? null : HudFaces.OfPlayer(BossLook, BossGear, BossClass);
 
     static bool HasSkillResource(SkillBar bar, SkillResource resource)
     {
@@ -867,63 +648,17 @@ public sealed partial class ArenaBootstrap
         return false;
     }
 
-    static string ClassGlyph(AdventurerClass c) => c switch
-    {
-        AdventurerClass.Warrior => "G",
-        AdventurerClass.Knight => "C",
-        AdventurerClass.Brawler => "L",
-        AdventurerClass.Thief => "D",
-        AdventurerClass.Marksman => "T",
-        AdventurerClass.Sorcerer => "H",
-        AdventurerClass.Warlock => "B",
-        AdventurerClass.Healer => "S",
-        _ => "G",
-    };
-
-    void DrawSlantedPlate(Rect r, string text)
-    {
-        Matrix4x4 prevMat = GUI.matrix;
-        Color prevCol = GUI.color;
-        Vector2 pivot = r.center;
-        Matrix4x4 shear = Matrix4x4.identity;
-        shear.m01 = BarShear;
-        GUI.matrix = prevMat * Matrix4x4.Translate(pivot) * shear * Matrix4x4.Translate(-pivot);
-
-        DrawThemedFrame(r, UiTheme.WindowBgColor, UiTheme.BorderColor, 1);
-        float accentW = Mathf.Max(2f, Mathf.Round(3f * UiTheme.Scale));
-        GUI.color = UiTheme.AccentColor;
-        GUI.DrawTexture(new Rect(r.x + 1f, r.y + 1f, accentW, r.height - 2f), Texture2D.whiteTexture);
-
-        GUI.matrix = prevMat;
-        float padL = accentW + Mathf.Round(6f * UiTheme.Scale);
-        GUI.color = new Color(0f, 0f, 0f, 0.75f);
-        GUI.Label(new Rect(r.x + padL + 1f, r.y + 1f, r.width - padL - 2f, r.height), text, UiTheme.WindowSmall);
-        GUI.color = UiTheme.TextColor;
-        GUI.Label(new Rect(r.x + padL, r.y, r.width - padL - 2f, r.height), text, UiTheme.WindowSmall);
-        GUI.color = prevCol;
-    }
-
     float DrawStatusTag(Vector2 pos, string text, Color borderColor, float s)
     {
-        var content = new GUIContent(text);
-        Vector2 size = pillTextStyle.CalcSize(content);
-        float w = Mathf.Ceil(size.x) + Mathf.Round(8f * s);
-        float h = Mathf.Max(Mathf.Round(16f * s), Mathf.Ceil(size.y) + Mathf.Round(2f * s));
+        float w = HudKit.Measure(text, 12f).x + HudKit.Px(16f), h = HudKit.Px(19f);
         var r = new Rect(pos.x, pos.y, w, h);
-        Color bg = UiTheme.WindowBgColor;
-        bg.a = Mathf.Max(bg.a, 0.85f);
-        DrawThemedFrame(r, bg, borderColor, 1);
-        Color prev = GUI.color;
-        GUI.color = new Color(0f, 0f, 0f, 0.8f);
-        GUI.Label(new Rect(r.x + 1f, r.y + 1f, r.width, r.height), content, pillTextStyle);
-        GUI.color = Color.Lerp(borderColor, Color.white, 0.45f);
-        GUI.Label(r, content, pillTextStyle);
-        GUI.color = prev;
+        HudKit.Glass(r, borderColor);
+        HudKit.Text(new Rect(r.x, r.y, r.width, r.height - 1f), text, 12f, Color.Lerp(borderColor, Color.white, 0.55f), anchor: TextAnchor.MiddleCenter);
         return w;
     }
 
-    // Skill diamonds at bottom centre: up to 5 rotated squares with key number below, short name above for last key pressed,
-    // cost in a corner, top-to-bottom cooldown overlay with seconds left, dimmed when locked (showing unlock level) or unaffordable.
+    // Skill slots at bottom centre, before the items: the key over the corner, the short name above for the last key pressed, the
+    // cost below on the right, the cooldown shade with its seconds, dimmed when locked (showing its level) or unaffordable.
     void SkillSlots(float w, float h)
     {
         if (!SkillsAvailable) return;
@@ -944,26 +679,15 @@ public sealed partial class ArenaBootstrap
             }
         }
 
-        float s = UiTheme.Scale;
-        float side = Mathf.Round(42f * s);
-        float step = Mathf.Round(64f * s);
-        float cy = h - Mathf.Round(58f * s);
-        float totalW = (count - 1) * step;
-        float startCx = w * 0.5f - totalW * 0.5f;
+        float side = HudKit.Px(QuickBarHud.SkillSize), step = side + HudKit.Px(QuickBarHud.SkillGap);
+        float x0 = QuickBarHud.SkillsLeft, y0 = QuickBarHud.Bounds(true).yMax - side;
         double now = Time.timeAsDouble;
 
         if (lastSkillKey >= 0 && lastSkillKey < count && Time.unscaledTime < lastSkillKeyUntil)
         {
-            string activeName = bar.Unchosen(lastSkillKey) ? "Habilidad por elegir" : DisplayText.Skill(bar.Slots[lastSkillKey]);
-            var nameContent = new GUIContent(activeName);
-            Vector2 nSize = pillTextStyle.CalcSize(nameContent);
-            float nw = Mathf.Ceil(nSize.x) + Mathf.Round(12f * s);
-            float nh = Mathf.Round(17f * s);
-            var nameRect = new Rect(w * 0.5f - nw * 0.5f, cy - side * 0.72f - nh - Mathf.Round(4f * s), nw, nh);
-            DrawThemedFrame(nameRect, UiTheme.WindowBgColor, UiTheme.AccentColor, 1);
-            GUI.color = UiTheme.TextColor;
-            GUI.Label(nameRect, nameContent, pillTextStyle);
-            GUI.color = Color.white;
+            string activeName = bar.Unchosen(lastSkillKey) ? Loc.T("Habilidad por elegir", "Skill to choose") : DisplayText.Skill(bar.Slots[lastSkillKey]);
+            float nw = HudKit.Px(260f);
+            HudKit.Text(new Rect(x0 + lastSkillKey * step + side * 0.5f - nw * 0.5f, y0 - HudKit.Px(34f), nw, HudKit.Px(20f)), activeName, 15f, HudKit.White, big: true, anchor: TextAnchor.MiddleCenter, outline: true);
         }
 
         for (int i = 0; i < count; i++)
@@ -979,65 +703,30 @@ public sealed partial class ArenaBootstrap
                 : (mana ? Player.Mana.Current : Player.SkillVigor.Current) >= cost);
             bool ready = unlocked && left <= 0f && affordable;
 
-            float cx = startCx + i * step;
-            var sq = new Rect(cx - side * 0.5f, cy - side * 0.5f, side, side);
-            Vector2 pivot = new Vector2(cx, cy);
+            var sq = new Rect(x0 + i * step, y0, side, side);
             float dim = (!unlocked || !affordable) ? 0.45f : 1f;
-
-            Matrix4x4 prevMat = GUI.matrix;
-            GUIUtility.RotateAroundPivot(45f, pivot);
-
-            Color borderCol = (lastSkillKey == i && Time.unscaledTime < lastSkillKeyUntil) ? Color.white : UiTheme.AccentColor;
-            borderCol.a *= dim;
-            Color bgCol = UiTheme.WindowBgColor;
-            bgCol.a = Mathf.Clamp01(bgCol.a * (ready ? 1f : 0.85f));
-            DrawThemedFrame(sq, bgCol, borderCol, 2);
+            Color line = lastSkillKey == i && Time.unscaledTime < lastSkillKeyUntil ? Color.white : ready ? HudKit.Light : HudKit.Dim;
+            HudKit.Slot(sq, (i + 1).ToString(), new Color(line.r, line.g, line.b, dim));
 
             float cooldown = Player.SkillCooldownFor(recipe);
-            if (unlocked && left > 0f && cooldown > 0f)
+            bool cooling = unlocked && left > 0f && cooldown > 0f;
+            // Its two letters, its level while locked, or the seconds while it cools.
+            string centerText = !unlocked ? (Player.Stats.Level >= bar.SlotLevel(i) ? "?" : Loc.T($"nv {bar.SlotLevel(i)}", $"lv {bar.SlotLevel(i)}")) : ShortSkillGlyph(recipe);
+            if (!cooling) HudKit.Text(sq, centerText, unlocked ? 18f : 13f, new Color(1f, 1f, 1f, dim), big: unlocked, anchor: TextAnchor.MiddleCenter);
+            else
             {
-                float cdFrac = Mathf.Clamp01(left / cooldown);
-                float inner = side - 4f;
-                GUI.color = new Color(0f, 0f, 0f, 0.68f);
-                GUI.DrawTexture(new Rect(sq.x + 2f, sq.y + 2f, inner, inner * cdFrac), Texture2D.whiteTexture);
+                HudKit.SlotShade(sq, left / cooldown);
+                HudKit.Text(sq, left < 10f ? $"{left:0.0}" : $"{left:0}", 19f, HudKit.White, big: true, anchor: TextAnchor.MiddleCenter);
             }
-            GUI.matrix = prevMat;
 
-            // Glyph or short abbreviation inside the diamond, unlock level when locked, or cooldown seconds when cooling down.
-            string centerText = !unlocked ? (Player.Stats.Level >= bar.SlotLevel(i) ? "?" : $"{bar.SlotLevel(i)}") : left > 0f ? $"{left:0.0}" : ShortSkillGlyph(recipe);
-            GUI.color = new Color(0f, 0f, 0f, 0.85f * dim);
-            GUI.Label(new Rect(sq.x + 1f, sq.y + 1f, sq.width, sq.height), centerText, pillTextStyle);
-            GUI.color = !unlocked
-                ? new Color(UiTheme.TextColor.r, UiTheme.TextColor.g, UiTheme.TextColor.b, dim)
-                : left > 0f
-                    ? UiTheme.WarningColor
-                    : new Color(UiTheme.TextColor.r, UiTheme.TextColor.g, UiTheme.TextColor.b, dim);
-            GUI.Label(sq, centerText, pillTextStyle);
-
-            // Cost in top-right corner of the diamond (or centred above when it also spends life).
+            if (bar.Unchosen(i) || !unlocked) continue;
             bool hasLifeCost = recipe.LifeShare > 0f;
-            string costText = bar.Unchosen(i) ? "" : hasLifeCost ? $"{cost:0} · {recipe.LifeShare * 100f:0} % vida"
-                : ki ? $"{cost:0} ki"
-                : $"{cost:0}";
-            Color costCol = hasLifeCost ? new Color(1f, 0.55f, 0.55f, dim)
+            Color costCol = hasLifeCost ? new Color(1f, 0.6f, 0.6f, dim)
                 : ki ? new Color(KiBarColor.r, KiBarColor.g, KiBarColor.b, dim)
-                : mana ? new Color(0.55f, 0.78f, 1f, dim)
-                : new Color(SkillVigorBarColor.r, SkillVigorBarColor.g, SkillVigorBarColor.b, dim);
-            float costW = Mathf.Round((hasLifeCost ? 86f : 44f) * s); // fits "100" and "60 ki" on one line
-            var costRect = new Rect(hasLifeCost ? cx - costW * 0.5f : cx + side * 0.22f, cy - side * 0.70f, costW, Mathf.Round(14f * s));
-            GUI.color = new Color(0f, 0f, 0f, 0.85f * dim);
-            GUI.Label(new Rect(costRect.x + 1f, costRect.y + 1f, costRect.width, costRect.height), costText, pillTextStyle);
-            GUI.color = costCol;
-            GUI.Label(costRect, costText, pillTextStyle);
-
-            // Key number under each diamond.
-            float keyW = Mathf.Round(22f * s), keyH = Mathf.Round(20f * s);
-            var keyRect = new Rect(cx - keyW * 0.5f, cy + side * 0.66f, keyW, keyH);
-            DrawThemedFrame(keyRect, UiTheme.WindowBgColor, UiTheme.BorderColor, 1);
-            GUI.color = new Color(UiTheme.AccentColor.r, UiTheme.AccentColor.g, UiTheme.AccentColor.b, dim);
-            GUI.Label(keyRect, (i + 1).ToString(), pillTextStyle);
+                : mana ? new Color(0.62f, 0.83f, 1f, dim)
+                : new Color(0.84f, 0.68f, 1f, dim);
+            HudKit.Text(new Rect(sq.x - side * 0.4f, sq.y, side * 1.36f, sq.height - 1f), hasLifeCost ? $"{cost:0}+{recipe.LifeShare * 100f:0}%" : $"{cost:0}", 11.5f, costCol, anchor: TextAnchor.LowerRight, outline: true);
         }
-        GUI.color = Color.white;
     }
 
     static string ShortSkillGlyph(SkillRecipe r)
@@ -1066,20 +755,13 @@ public sealed partial class ArenaBootstrap
             float sx = p.x, sy = Screen.height - p.y;
             bool isElite = !e.Ally && e.Spec.Elite != EliteKind.None;
             bool hasTrait = !e.Ally && !isElite && e.Spec.Trait != EnemyTrait.None;
-            float bw = Mathf.Round((isElite ? 104f : 86f) * s), bh = Mathf.Round((isElite ? 9f : 7f) * s);
+            float bw = Mathf.Round((isElite ? 92f : 62f) * s), bh = Mathf.Round((isElite ? 8f : 6f) * s);
             // Name and bar under the top-right HUD would peek out from beneath it: hidden while they overlap.
             if (topRightHudRect.Overlaps(new Rect(sx - Mathf.Round(120f * s), sy - Mathf.Round(40f * s), Mathf.Round(240f * s), Mathf.Round(50f * s)))) continue;
             var barRect = new Rect(sx - bw * 0.5f, sy - bh * 0.5f, bw, bh);
-            if (isElite || hasTrait)
-            {
-                // Subtle WoW-style metallic frame around Elite (gold) or Trait (silver) health bars.
-                Color frameCol = isElite ? new Color(1f, 0.80f, 0.20f, 0.95f) : new Color(0.75f, 0.82f, 0.90f, 0.85f);
-                float pad = isElite ? 2f : 1f;
-                DrawThemedFrame(new Rect(barRect.x - pad, barRect.y - pad, barRect.width + pad * 2f, barRect.height + pad * 2f),
-                    new Color(0.06f, 0.06f, 0.08f, 0.85f), frameCol, isElite ? 2 : 1);
-            }
             string barLabel = ShowNumbers ? $"{e.Health:0}/{e.MaxHealth:0}" : null;
-            DrawFancyBar(barRect, $"enemy.{e.GetHashCode()}", e.Health / e.MaxHealth, HealthRed, barLabel, ticks: false);
+            DrawFancyBar(barRect, $"enemy.{e.GetHashCode()}", e.Health / e.MaxHealth, e.Ally ? HudKit.Good : HudKit.Danger, barLabel,
+                isHealth: false, edge: isElite ? HudKit.Gold : hasTrait ? new Color(0.75f, 0.82f, 0.90f) : (Color?)null);
             DrawBarrierStrip(barRect, e.Barrier, s);
 
             string state = StateTag(e);
@@ -1095,11 +777,9 @@ public sealed partial class ArenaBootstrap
                 affixLine = $"\n[{string.Join(" · ", names)}]";
             }
             string nameTag = prefix + shown + extra + affixLine + (state != null ? $"\n{state}" : "");
-            float tw = Mathf.Round(240f * s), th = Mathf.Round((affixLine.Length > 0 ? 44f : 30f) * s);
-            GUI.color = new Color(0f, 0f, 0f, 0.8f);
-            GUI.Label(new Rect(sx - tw * 0.5f + 1f, sy - bh * 0.5f - th - 1f, tw, th), nameTag, tagStyle);
-            GUI.color = isElite ? new Color(1f, 0.85f, 0.28f) : hasTrait ? new Color(0.95f, 0.90f, 0.72f) : UiTheme.TextColor;
-            GUI.Label(new Rect(sx - tw * 0.5f, sy - bh * 0.5f - th - 2f, tw, th), nameTag, tagStyle);
+            float tw = HudKit.Px(260f), th = HudKit.Px(70f);
+            Color nameColor = isElite ? HudKit.Pale : hasTrait ? new Color(0.95f, 0.90f, 0.72f) : e.Ally ? HudKit.Good : HudKit.White;
+            HudKit.Text(new Rect(sx - tw * 0.5f, sy - bh * 0.5f - th - 2f, tw, th), nameTag, isElite ? 14.5f : 12.5f, nameColor, anchor: TextAnchor.LowerCenter, outline: true);
             if (e.Statuses.Any)
             {
                 float eTagX = sx - bw * 0.5f;
@@ -1118,36 +798,16 @@ public sealed partial class ArenaBootstrap
         if (boss)
         {
             float w = Screen.width;
-            float barW = Mathf.Round(380f * s), barH = Mathf.Round(14f * s);
-            float topY = Mathf.Round(10f * s);
-            float titleH = Mathf.Round(20f * s);
-
-            // Boss name in WarningColor bold + small red tag "JEFE" (with level if Duelist is present).
-            string bossTagText = boss.Spec.Duelist != null ? $"JEFE · nv {boss.Spec.Duelist.Stats.Level}" : "JEFE";
-            var nameContent = new GUIContent(boss.Name);
-            var tagContent = new GUIContent(bossTagText);
-            Vector2 nameSize = bossNameStyle.CalcSize(nameContent);
-            Vector2 tagSize = pillTextStyle.CalcSize(tagContent);
-            float tagW = Mathf.Ceil(tagSize.x) + Mathf.Round(10f * s);
-            float tagH = Mathf.Round(16f * s);
-            float gap = Mathf.Round(6f * s);
-            float rowW = Mathf.Ceil(nameSize.x) + gap + tagW;
-            float rowX = w * 0.5f - rowW * 0.5f;
-
-            GUI.color = new Color(0f, 0f, 0f, 0.85f);
-            GUI.Label(new Rect(rowX + 1f, topY + 1f, Mathf.Ceil(nameSize.x) + 4f, titleH), nameContent, bossNameStyle);
-            GUI.color = UiTheme.WarningColor;
-            GUI.Label(new Rect(rowX, topY, Mathf.Ceil(nameSize.x) + 4f, titleH), nameContent, bossNameStyle);
-            GUI.color = Color.white;
-
-            var jefeRect = new Rect(rowX + Mathf.Ceil(nameSize.x) + gap, topY + (titleH - tagH) * 0.5f, tagW, tagH);
-            DrawThemedFrame(jefeRect, new Color(0.45f, 0.08f, 0.08f, 0.92f), DebuffBorderColor, 1);
-            GUI.color = Color.white;
-            GUI.Label(jefeRect, tagContent, pillTextStyle);
+            float barW = HudKit.Px(400f), barH = HudKit.Px(14f), topY = HudKit.Px(12f), titleH = HudKit.Px(30f);
+            string bossTagText = boss.Spec.Duelist != null ? $"JEFE · nv {boss.Spec.Duelist.Stats.Level}" : Loc.T("JEFE", "BOSS");
+            float nameW = HudKit.Measure(boss.Name, 22f, true).x, tagW = HudKit.Measure(bossTagText, 13f, true).x + HudKit.Px(13f * 1.3f);
+            float rowX = (w - nameW - tagW - HudKit.Px(12f)) * 0.5f;
+            HudKit.Tag(rowX, topY + HudKit.Px(5f), bossTagText, 13f, HudKit.Danger, Color.white);
+            HudKit.Text(new Rect(rowX + tagW + HudKit.Px(12f), topY, nameW, titleH), boss.Name, 22f, HudKit.White, big: true, outline: true);
 
             string bossLabel = ShowNumbers ? $"{Mathf.Max(0f, boss.Health):0}/{boss.MaxHealth:0}" : null;
             var barRect = new Rect(w * 0.5f - barW * 0.5f, topY + titleH + Mathf.Round(3f * s), barW, barH);
-            DrawFancyBar(barRect, $"boss.{boss.GetHashCode()}", boss.Health / boss.MaxHealth, HealthRed, bossLabel, ticks: true);
+            DrawFancyBar(barRect, $"boss.{boss.GetHashCode()}", boss.Health / boss.MaxHealth, HudKit.Danger, bossLabel, isHealth: false, edge: HudKit.Gold);
             DrawBarrierStrip(barRect, boss.Barrier, s);
 
             // Phase threshold ticks at 65% and 30%.
@@ -1161,10 +821,8 @@ public sealed partial class ArenaBootstrap
             string phaseText = BossPhaseState.Subtitle(boss.BossPhase.Current, Loc.IsEnglish);
             if (!string.IsNullOrEmpty(phaseText))
             {
-                var pStyle = new GUIStyle(UiTheme.WindowSmall) { fontSize = Mathf.RoundToInt(10f * s), fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
-                GUI.color = boss.BossPhase.Current == BossPhase.Phase3Desperation ? new Color(1f, 0.35f, 0.25f) : new Color(1f, 0.82f, 0.25f);
-                GUI.Label(new Rect(barRect.x, barRect.yMax + Mathf.Round(2f * s), barRect.width, Mathf.Round(15f * s)), phaseText, pStyle);
-                GUI.color = Color.white;
+                HudKit.Text(new Rect(barRect.x, barRect.yMax + Mathf.Round(2f * s), barRect.width, Mathf.Round(18f * s)), phaseText, 13f,
+                    boss.BossPhase.Current == BossPhase.Phase3Desperation ? HudKit.Danger : HudKit.Gold, anchor: TextAnchor.MiddleCenter, outline: true);
             }
 
             // Boss statuses, buffs, and StateTag under the boss bar.
@@ -1241,26 +899,23 @@ public sealed partial class ArenaBootstrap
         _ => null,
     };
 
+    // The group down the left side, as in an MMO: face, name and life of each.
     void PartyHud()
     {
-        float s = UiTheme.Scale;
-        float x = Mathf.Round(16f * s);
-        float y = Mathf.Round(60f * s);
-        float nameW = Mathf.Round(135f * s);
-        float barW = Mathf.Round(105f * s);
-        float barH = Mathf.Round(12f * s);
-        float rowH = Mathf.Round(20f * s);
+        float face = HudKit.Px(44f), x = HudKit.Px(16f), y = HudKit.Px(18f);
+        float barW = HudKit.Px(124f), barH = HudKit.Px(9f), tx = x + face + HudKit.Px(9f);
         foreach (var e in Party)
         {
             if (!e) continue;
-            string label = e.Name + (!e.Alive ? Loc.T(" (caído)", " (downed)") : "");
-            GUI.color = UiTheme.TextColor;
-            GUI.Label(new Rect(x, y, nameW, rowH), label, UiTheme.WindowSmall);
-            GUI.color = Color.white;
-            DrawFancyBar(new Rect(x + nameW + Mathf.Round(4f * s), y + Mathf.Round(3f * s), barW, barH),
-                $"party.{e.GetHashCode()}", e.Health / e.MaxHealth, HealthGreen, $"{Mathf.Max(0, e.Health):0}/{e.MaxHealth:0}", ticks: false);
-            DrawBarrierStrip(new Rect(x + nameW + Mathf.Round(4f * s), y + Mathf.Round(3f * s), barW, barH), e.Barrier, s);
-            y += rowH;
+            float share = e.Health / e.MaxHealth;
+            HudKit.Face(new Rect(x, y, face, face), HudFaces.Of(e.GetComponentInChildren<AdventurerFigure>()), e.Name,
+                !e.Alive ? HudKit.Dim : share < HealthGreenAbove ? HudKit.Danger : HudKit.Light, 1f, out_: !e.Alive);
+            HudKit.Text(new Rect(tx, y + HudKit.Px(1f), HudKit.Px(240f), HudKit.Px(20f)), e.Name + (!e.Alive ? Loc.T(" (caído)", " (downed)") : ""), 14.5f, e.Alive ? HudKit.White : HudKit.Dim, outline: true);
+            var bar = new Rect(tx, y + HudKit.Px(26f), barW, barH);
+            DrawFancyBar(bar, $"party.{e.GetHashCode()}", share, HealthGreen, null);
+            DrawBarrierStrip(bar, e.Barrier, UiTheme.Scale);
+            HudKit.Text(new Rect(bar.xMax + HudKit.Px(8f), bar.y - HudKit.Px(5f), HudKit.Px(90f), barH + HudKit.Px(10f)), $"{Mathf.Max(0, e.Health):0}/{e.MaxHealth:0}", 12.5f, e.Alive ? HudKit.White : HudKit.Dim, outline: true);
+            y += face + HudKit.Px(9f);
         }
     }
 
@@ -1286,7 +941,7 @@ public sealed partial class ArenaBootstrap
         GUI.color = prev;
     }
 
-    void DrawFancyBar(Rect r, string id, float fraction, Color fill, string label, bool ticks, bool isHealth = true)
+    void DrawFancyBar(Rect r, string id, float fraction, Color fill, string label, bool ticks = false, bool isHealth = true, Color? edge = null)
     {
         float target = Mathf.Clamp01(fraction);
         if (!shownBars.TryGetValue(id, out float shown))
@@ -1300,52 +955,9 @@ public sealed partial class ArenaBootstrap
         }
         shownBars[id] = shown;
 
-        Color barColor = isHealth ? HealthColorFor(shown) : fill;
-        Matrix4x4 prevMat = GUI.matrix;
-        Color prevCol = GUI.color;
-
-        Vector2 pivot = r.center;
-        Matrix4x4 shear = Matrix4x4.identity;
-        shear.m01 = BarShear;
-        GUI.matrix = prevMat * Matrix4x4.Translate(pivot) * shear * Matrix4x4.Translate(-pivot);
-
-        // Dark track (black alpha 0.6) with a 1 px BorderColor frame.
-        DrawThemedFrame(r, new Color(0f, 0f, 0f, 0.6f), UiTheme.BorderColor, 1);
-
-        // Fill + highlight strip on the top third (white alpha 0.25).
-        float innerW = Mathf.Max(0f, (r.width - 2f) * shown);
-        float innerH = Mathf.Max(0f, r.height - 2f);
-        if (innerW > 0.5f && innerH > 0.5f)
-        {
-            GUI.color = barColor;
-            GUI.DrawTexture(new Rect(r.x + 1f, r.y + 1f, innerW, innerH), Texture2D.whiteTexture);
-            GUI.color = new Color(1f, 1f, 1f, 0.25f);
-            GUI.DrawTexture(new Rect(r.x + 1f, r.y + 1f, innerW, Mathf.Max(1f, innerH / 3f)), Texture2D.whiteTexture);
-        }
-
-        // Optional tick marks every 10 % (black alpha 0.4, 1 px).
-        if (ticks && r.width > 20f)
-        {
-            GUI.color = new Color(0f, 0f, 0f, 0.4f);
-            for (int i = 1; i < 10; i++)
-            {
-                float tx = r.x + 1f + (r.width - 2f) * (i * 0.1f);
-                GUI.DrawTexture(new Rect(tx, r.y + 1f, 1f, innerH), Texture2D.whiteTexture);
-            }
-        }
-
-        GUI.matrix = prevMat;
-
-        // Right-aligned label inside with a 1 px dark shadow.
+        HudKit.Bar(r, shown, isHealth ? HealthColorFor(shown) : fill, edge);
         if (!string.IsNullOrEmpty(label))
-        {
-            GUI.color = new Color(0f, 0f, 0f, 0.85f);
-            GUI.Label(new Rect(r.x + 1f, r.y + 1f, r.width, r.height), label, barLabelStyle);
-            GUI.color = UiTheme.TextColor;
-            GUI.Label(r, label, barLabelStyle);
-        }
-
-        GUI.color = prevCol;
+            HudKit.Text(r, label, Mathf.Clamp(r.height / UiTheme.Scale * 0.86f, 12f, 15f), HudKit.White, big: true, anchor: TextAnchor.MiddleCenter, outline: true);
     }
 
     // Legacy wrapper for ArenaBootstrap.Duel.cs.
@@ -1373,12 +985,7 @@ public sealed partial class ArenaBootstrap
 
         string title = Loc.T($"Casteando… {DisplayText.Skill(cast.Recipe)}", $"Casting… {DisplayText.Skill(cast.Recipe)}");
         var labelRect = new Rect(w * 0.5f - labelW * 0.5f, labelY, labelW, labelH);
-        Color prev = GUI.color;
-        GUI.color = new Color(0f, 0f, 0f, 0.85f);
-        GUI.Label(new Rect(labelRect.x + 1f, labelRect.y + 1f, labelRect.width, labelRect.height), title, centred);
-        GUI.color = UiTheme.TextColor;
-        GUI.Label(labelRect, title, centred);
-        GUI.color = prev;
+        HudKit.Text(labelRect, title, 15f, HudKit.White, anchor: TextAnchor.MiddleCenter, outline: true);
 
         // Track real-time cast progress directly without health-bar drain lag on fast spells.
         shownBars[CastBarId] = fraction;
@@ -1405,30 +1012,11 @@ public sealed partial class ArenaBootstrap
 
         string title = Loc.T($"Minando… {VeinOreDisplayName(MiningOre ?? CaveOre.None)}", $"Mining… {VeinOreDisplayName(MiningOre ?? CaveOre.None)}");
         var labelRect = new Rect(w * 0.5f - labelW * 0.5f, labelY, labelW, labelH);
-        Color prev = GUI.color;
-        GUI.color = new Color(0f, 0f, 0f, 0.85f);
-        GUI.Label(new Rect(labelRect.x + 1f, labelRect.y + 1f, labelRect.width, labelRect.height), title, centred);
-        GUI.color = UiTheme.TextColor;
-        GUI.Label(labelRect, title, centred);
-        GUI.color = prev;
+        HudKit.Text(labelRect, title, 15f, HudKit.White, anchor: TextAnchor.MiddleCenter, outline: true);
 
         shownBars[MineBarId] = fraction;
         var barRect = new Rect(w * 0.5f - barW * 0.5f, barY, barW, barH);
         DrawFancyBar(barRect, MineBarId, fraction, MineBarColor, $"{remaining:0.0} s", ticks: false, isHealth: false);
-    }
-
-    static void DrawThemedFrame(Rect r, Color fill, Color border, int borderPx)
-    {
-        Color prev = GUI.color;
-        GUI.color = fill;
-        GUI.DrawTexture(r, Texture2D.whiteTexture);
-        GUI.color = border;
-        float b = borderPx;
-        GUI.DrawTexture(new Rect(r.x, r.y, r.width, b), Texture2D.whiteTexture);
-        GUI.DrawTexture(new Rect(r.x, r.yMax - b, r.width, b), Texture2D.whiteTexture);
-        GUI.DrawTexture(new Rect(r.x, r.y + b, b, Mathf.Max(0f, r.height - b * 2f)), Texture2D.whiteTexture);
-        GUI.DrawTexture(new Rect(r.xMax - b, r.y + b, b, Mathf.Max(0f, r.height - b * 2f)), Texture2D.whiteTexture);
-        GUI.color = prev;
     }
 
     void AwarenessIndicator(float w, float h)
@@ -1447,52 +1035,6 @@ public sealed partial class ArenaBootstrap
         GUI.DrawTexture(new Rect(w / 2 - ew * 0.5f, cy, ew, eh), tex);
         GUI.Label(new Rect(w / 2 - lw * 0.5f, cy + eh, lw, lh), text, centred);
         GUI.color = Color.white;
-    }
-
-    void EnsureMedallionTexture()
-    {
-        Color32 fill = UiTheme.WindowBgColor;
-        Color32 ring = UiTheme.AccentColor;
-        if (medallionTex && fill.Equals(medallionFillCached) && ring.Equals(medallionRingCached)) return;
-        if (medallionTex) Destroy(medallionTex);
-        medallionFillCached = fill;
-        medallionRingCached = ring;
-        medallionTex = BuildMedallionTexture(UiTheme.WindowBgColor, UiTheme.AccentColor);
-    }
-
-    static Texture2D BuildMedallionTexture(Color fill, Color ring)
-    {
-        const int Size = 64;
-        const float OuterR = 31f;
-        const float InnerR = 28f; // 3 px ring
-        var tex = new Texture2D(Size, Size, TextureFormat.RGBA32, false)
-        {
-            filterMode = FilterMode.Bilinear,
-            wrapMode = TextureWrapMode.Clamp
-        };
-        float c = (Size - 1) * 0.5f;
-        Color clear = new Color(0f, 0f, 0f, 0f);
-        Color innerFill = fill;
-        innerFill.a = Mathf.Max(fill.a, 0.88f);
-        for (int y = 0; y < Size; y++)
-        {
-            for (int x = 0; x < Size; x++)
-            {
-                float dx = x - c, dy = y - c;
-                float d = Mathf.Sqrt(dx * dx + dy * dy);
-                Color col;
-                if (d > OuterR + 0.5f) col = clear;
-                else if (d >= InnerR)
-                {
-                    float edgeAlpha = Mathf.Clamp01(OuterR + 0.5f - d);
-                    col = new Color(ring.r, ring.g, ring.b, ring.a * edgeAlpha);
-                }
-                else col = innerFill;
-                tex.SetPixel(x, y, col);
-            }
-        }
-        tex.Apply();
-        return tex;
     }
 
     void EnsureVignetteTexture()
@@ -1568,7 +1110,6 @@ public sealed partial class ArenaBootstrap
         if (!SceneSwitch.Loading) MainThreadWatchdog.Disarm(); // a test teardown or leaving play: nothing beats any more
         if (eyeHalfTex) Destroy(eyeHalfTex);
         if (eyeOpenTex) Destroy(eyeOpenTex);
-        if (medallionTex) Destroy(medallionTex);
         if (vignetteTex) Destroy(vignetteTex);
     }
 }

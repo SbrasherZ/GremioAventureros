@@ -1266,6 +1266,9 @@ Murallas, también aprobadas («sí, dejá así las murallas»): la plata queda 
 - Las maquetas y el HUD muestran solo datos, textos y teclas que el juego ya tiene; lo nuevo se propone aparte (el autor rechazó una nota «A» por misión y la rueda para cambiar el precio).
 - **Propuesta de la sesión, a confirmar**: la plata del gremio no va fija arriba, porque se confunde con la del jugador; sale como «Caja del gremio» en el mostrador, la mesa y el modo construir, y un momento cuando cambia.
 - Maquetas para elegir en `borradores/hud/`: 1 el de hoy, 2 ventana del sistema, 3 madera y papel, 4 anime, 5 isekai; la 2 a la 5, en el gremio y en combate.
+- **Elegido y programado: 6, anime con isekai** (autor, 2026-12-28: «sí, programá el HUD de Anime + Isekai»). Reemplaza en el HUD al estilo de ventanas elegible en Opciones; las demás ventanas siguen como estaban. Tamaño normal chico; quien lo quiera grande tiene «tamaño de interfaz».
+- Incluidas como en la maqueta, **a confirmar por el autor**: la lista de quién te necesita (con el tiempo que le queda) y la franja al subir de nivel.
+- Salieron del HUD: título del gremio, barra de experiencia, experiencia de la salida, cuadro de habitantes y parcelas (los habitantes pasan al panel del poblado, tecla I) y las teclas que ya están en H. Hambre y sed se ven solo cuando están bajas.
 
 ## 2026-12-28: Medias caídas de los 90 (pedido del autor, construidas)
 - Autor: «Si, agrega también las medias caídas de los 90».

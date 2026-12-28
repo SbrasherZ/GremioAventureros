@@ -796,7 +796,6 @@ public partial class GuildBootstrap : MonoBehaviour
             TickHoloMenu();
             return; // the arena drives it (Tab, Esc)
         }
-        if (territory) territory.HideFacts = building || HudCoveredByPanel;
         if (showMainMenu || showCreator || showKingdomMenu)
         {
             CloseHoloImmediate();
@@ -3114,14 +3113,13 @@ public partial class GuildBootstrap : MonoBehaviour
     const float PanelWidth = 440, TextWidth = 410;
     const float LogPanelWidth = 620, LogTextWidth = 580, LogScrollGutter = 24, LogAllButtonWidth = 70;
     const float DevPanelMaxHeightRatio = 0.7f;
-    const float TopHudMargin = 8, TopHudAreaHeight = 140, HintBottomMargin = 14;
+    const float TopHudMargin = 8, HintBottomMargin = 14;
     const float BannerBaseWidth = 520f, BannerMinHeight = 80f, BannerTopMargin = 40f;
     const float FloatingNoteBaseWidth = 480f, FloatingNoteMinHeight = 56f;
     const float NpcSheetBaseWidth = 400f, NpcSheetLabelWidth = 88f, RenameInputHeight = 30f;
     const float NpcSheetCountWidth = 64f; // right-aligned count column of the "Lleva" rows
     const int NpcSheetPackPreviewLimit = 6; // haul rows on the card in the world; the Boss office lists them all
-    const float ActionPromptBaseWidth = 300f, ActionPromptMinRoom = 220f;
-    const float ToastWidth = 400, ToastAreaHeight = 120, PauseHintWidth = 110, PauseHintHeight = 20;
+    const float PauseHintWidth = 110, PauseHintHeight = 20;
     const int LogFontSize = 15, ToastFontSize = 12, PauseHintFontSize = 11, BubbleBaseFontSize = 14, ViewerBubbleFontSize = 22, BannerBaseFontSize = 20, NoteHintBaseFontSize = 11;
     static Texture2D hudBoxTex, noteBoxTex, noteButtonTex, noteButtonHoverTex;
     GUIStyle wrap, bubble, viewerBubble, bannerStyle, logStyle, logActorStyle, hudBoxStyle, hudLineStyle, toastStyle, pauseHintStyle, hintStyle;
@@ -3174,7 +3172,6 @@ public partial class GuildBootstrap : MonoBehaviour
             DrawTopHud();
             DrawViewerNotice();
             DrawMessengerLetter();
-            DrawHudExperienceBar();
         }
 
         float s = UiTheme.Scale;
@@ -3235,7 +3232,6 @@ public partial class GuildBootstrap : MonoBehaviour
         DrawBossMenu();
         DrawStorageMenu();
         DrawShowcaseMenu();
-        DrawFetchReminder();
         DrawTradeNote(); // after the showcase: its button opens that window for the next GUI pass
         DrawInventoryMenu();
         DrawQuickBar();
@@ -3713,110 +3709,6 @@ public partial class GuildBootstrap : MonoBehaviour
         return a.CanAscend ? Loc.T("prepararse para el ascenso", "preparing for ascension") : Loc.T("subir de nivel", "levelling up");
     }
 
-    void DrawTopHud()
-    {
-        float s = UiTheme.Scale;
-        float topAreaH = Mathf.Min(Mathf.Round(TopHudAreaHeight * s), Screen.height * 0.42f);
-        GUILayout.BeginArea(new Rect(0, TopHudMargin, Screen.width, topAreaH));
-        GUILayout.BeginHorizontal();
-        GUILayout.FlexibleSpace();
-        string guildTitle = string.IsNullOrWhiteSpace(guild?.Name) ? Guild.DefaultGuildName : guild.Name;
-        string accentHex = ColorUtility.ToHtmlStringRGB(UiTheme.AccentColor);
-        string firstLine = AdventurerMode
-            ? CalendarLine() // one's own money shows in the inventory only (author, 2026-11-29)
-            : (Loc.IsEnglish
-                ? $"{CalendarLine()} · Guild Coffers {Currency.Format(guild.Copper)}"
-                : $"{CalendarLine()} · Caja del gremio {Currency.Format(guild.Copper)}");
-        // Fixed width: the flexible spaces that centre each line would otherwise stretch the box across the screen.
-        float titleWidth = UiTheme.WindowText.CalcSize(new GUIContent(guildTitle)).x;
-        float firstLineWidth = UiTheme.WindowText.CalcSize(new GUIContent(CoinIcons.TextForMeasure(firstLine, true))).x;
-        float hudWidth = Mathf.Min(Screen.width - 20f, Mathf.Max(titleWidth, firstLineWidth) * 1.15f + UiTheme.Window.padding.horizontal + 8f);
-        float maxLineW = Mathf.Max(80f, hudWidth - UiTheme.Window.padding.horizontal);
-        GUILayout.BeginVertical(UiTheme.Window, GUILayout.Width(hudWidth));
-        DrawCenteredHudLine($"<color=#{accentHex}><b>{guildTitle}</b></color>", maxLineW);
-        DrawCenteredHudLine(firstLine, maxLineW);
-        var missionReq = BossMissionRequest ?? FirstProcessingMissionRequest();
-        if (missionReq != null)
-        {
-            GUI.contentColor = UiTheme.WarningColor;
-            DrawCenteredHudLine(missionReq.State == CounterRequestState.Processing
-                ? (Loc.IsEnglish
-                    ? $"Counter: party of {missionReq.Party.Count} · processing ({Mathf.Max(0f, missionReq.ProcessTotal - missionReq.ProcessTimer):0}s)"
-                    : $"Mostrador: grupo de {missionReq.Party.Count} · en trámite ({Mathf.Max(0f, missionReq.ProcessTotal - missionReq.ProcessTimer):0} s)")
-                : (Loc.IsEnglish
-                    ? $"Counter: party of {missionReq.Party.Count} · leaves in {PatienceLeft(missionReq):0}s"
-                    : $"Mostrador: grupo de {missionReq.Party.Count} · se va en {PatienceLeft(missionReq):0} s"), maxLineW);
-            GUI.contentColor = Color.white;
-        }
-        else if (party.Count > 0)
-        {
-            GUI.contentColor = UiTheme.WarningColor;
-            DrawCenteredHudLine(Loc.IsEnglish
-                ? $"Forming party ({party.Count}/{partyTarget})"
-                : $"Grupo en formación ({party.Count}/{partyTarget})", maxLineW);
-            GUI.contentColor = Color.white;
-        }
-        if (AdventurerMode && PlayerHint() is string hint)
-        {
-            GUI.contentColor = UiTheme.WarningColor;
-            DrawCenteredHudLine(hint, maxLineW);
-            GUI.contentColor = Color.white;
-        }
-        else if (PreparedOuting != null)
-        {
-            GUI.contentColor = UiTheme.WarningColor;
-            DrawCenteredHudLine(Loc.IsEnglish
-                ? $"Ready to depart: {PreparedOuting.Mission.Name} · head out the gate"
-                : $"Misión lista: {PreparedOuting.Mission.Name} · sal por el portón", maxLineW);
-            GUI.contentColor = Color.white;
-        }
-        GUILayout.EndVertical();
-        Rect hudRect = GUILayoutUtility.GetLastRect();
-        if (Event.current.type == EventType.Repaint && hudRect.height > 1f)
-            topHudBottomY = TopHudMargin + hudRect.yMax;
-        UiTheme.Corners(hudRect);
-        GUILayout.FlexibleSpace();
-        GUILayout.EndHorizontal();
-        GUILayout.EndArea();
-        DrawPlayerInviteBox();
-    }
-
-    static void DrawCenteredHudLine(string text, float maxWidth)
-    {
-        var content = new GUIContent(CoinIcons.TextForMeasure(text, true));
-        Vector2 size = UiTheme.WindowText.CalcSize(content);
-        float w = Mathf.Min(Mathf.Ceil(size.x) + 4f, maxWidth);
-        GUILayout.BeginHorizontal();
-        GUILayout.FlexibleSpace();
-        CoinIcons.LayoutLabel(text, UiTheme.WindowText, GUILayout.Width(w));
-        GUILayout.FlexibleSpace();
-        GUILayout.EndHorizontal();
-    }
-
-    void DrawLogToasts()
-    {
-        logToasts.RemoveAll(t => Time.unscaledTime >= t.until);
-        if (logToasts.Count == 0) return;
-        float s = UiTheme.Scale;
-        float width = Mathf.Min(420f * s, Screen.width * 0.4f);
-        float areaHeight = Mathf.Min(Mathf.Max(ToastAreaHeight, 220f * s), Screen.height * 0.45f);
-        float bottom = building && buildStripTop > 0f ? buildStripTop : Screen.height; // above the build menu's strip
-        float areaTop = bottom - areaHeight - 10f;
-        GUILayout.BeginArea(new Rect(10f, areaTop, width, areaHeight));
-        GUILayout.FlexibleSpace();
-        GUILayout.BeginVertical(UiTheme.Window, GUILayout.Width(width));
-        GUILayout.Label(Loc.T("[ Sistema ]", "[ System ]"), UiTheme.WindowTitle);
-        foreach (var (text, _, tint) in logToasts)
-        {
-            GUI.contentColor = tint;
-            CoinIcons.LayoutLabel(text, UiTheme.WindowSmall);
-        }
-        GUI.contentColor = Color.white;
-        GUILayout.EndVertical();
-        if (Event.current.type == EventType.Repaint) logToastsTop = areaTop + GUILayoutUtility.GetLastRect().y; // the viewers' chat stacks above it
-        GUILayout.EndArea();
-    }
-
     readonly List<(string key, string label)> actionRows = new List<(string, string)>();
 
     bool ActionTarget(out string title, List<(string key, string label)> rows)
@@ -3971,46 +3863,7 @@ public partial class GuildBootstrap : MonoBehaviour
             return;
         }
 
-        if (!ActionTarget(out string title, actionRows)) return;
-        float width = Mathf.Min(Mathf.Round(ActionPromptBaseWidth * s), Screen.width - 20f);
-        float x = Mathf.Clamp(Screen.width * 0.5f + 40f * s, 10f, Mathf.Max(10f, Screen.width - width - 10f));
-        float minRoom = Mathf.Min(Mathf.Round(ActionPromptMinRoom * s), Screen.height * 0.45f);
-        float y = Mathf.Clamp(Screen.height * 0.5f + 70f * s, 10f, Mathf.Max(10f, Screen.height - minRoom)); // below the crosshair, clamped inside screen
-        float minKeyW = Mathf.Round(22f * s);
-        float keyGap = Mathf.Round(6f * s);
-
-        GUILayout.BeginArea(new Rect(x, y, width, Mathf.Max(60f, Screen.height - y - 8f)));
-        GUILayout.BeginVertical(UiTheme.Window, GUILayout.Width(width));
-        GUILayout.Label(
-            Loc.IsEnglish
-                ? $"[ Action ] {title}"
-                : $"[ Acción ] {SpanishText.Polish(title)}",
-            UiTheme.WindowTitle);
-        bool anyLocked = false;
-        foreach (var (key, label) in actionRows)
-        {
-            if (key == null) { anyLocked = true; continue; }
-            var keyContent = new GUIContent(key);
-            Vector2 keySize = UiTheme.KeyCap.CalcSize(keyContent);
-            float keyW = Mathf.Max(minKeyW, Mathf.Ceil(keySize.x) + 2f);
-            float keyH = Mathf.Ceil(keySize.y);
-            GUILayout.BeginHorizontal();
-            GUILayout.Label(keyContent, UiTheme.KeyCap, GUILayout.Width(keyW), GUILayout.Height(keyH));
-            GUILayout.Space(keyGap);
-            GUILayout.Label(label, UiTheme.WindowText);
-            GUILayout.EndHorizontal();
-            GUILayout.Space(Mathf.Round(2f * s));
-        }
-        if (anyLocked)
-        {
-            UiTheme.Block(Loc.T("Bloqueado", "Locked"), UiTheme.WindowText);
-            foreach (var (key, label) in actionRows)
-                if (key == null) UiTheme.Note(label, UiTheme.WindowText);
-        }
-        GUILayout.EndVertical();
-        UiTheme.Corners(GUILayoutUtility.GetLastRect());
-        GUILayout.FlexibleSpace();
-        GUILayout.EndArea();
+        DrawActionHint();
     }
 
     void DrawReports()

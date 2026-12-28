@@ -2011,41 +2011,4 @@ public class Territory : MonoBehaviour
         m.SetFloat("_Smoothness", 0.1f); // the default Lit shines like plastic
         return m;
     }
-
-    public bool HideFacts; // the build menu's strip takes the bottom of the screen
-
-    // The facts' text, made again only when one of them changes (OnGUI runs several times a frame).
-    GUIContent factsLine, factsStacked;
-    (int, int, int, float) factsKey;
-
-    void OnGUI()
-    {
-        if (HideFacts || Event.current.type != EventType.Repaint) return; // draws only: no input
-        var key = (Inhabitants, free, Plots.Count, BoundaryRadius);
-        if (factsLine == null || !key.Equals(factsKey))
-        {
-            factsKey = key;
-            string[] facts = { $"Habitantes {Inhabitants}", $"Parcelas libres {free}/{Plots.Count}", $"Límite {BoundaryRadius:0} m" };
-            factsLine = new GUIContent(string.Join("   ", facts));
-            factsStacked = new GUIContent(string.Join("\n", facts));
-        }
-        RectOffset pad = UiTheme.Window.padding;
-        float margin = Mathf.Round(10f * UiTheme.Scale);
-        Rect Box(GUIContent c)
-        {
-            Vector2 textSize = UiTheme.WindowSmall.CalcSize(c);
-            float w = Mathf.Ceil(textSize.x) + pad.horizontal + 4f, h = Mathf.Ceil(textSize.y) + pad.vertical;
-            return new Rect(Screen.width - w - margin, Screen.height - h - margin, w, h);
-        }
-        var content = factsLine;
-        Rect boxRect = Box(content);
-        // On a narrow screen the one line runs under the item bar (keys 6-9): stacked, it fits beside it.
-        if (boxRect.Overlaps(QuickBarHud.Bounds(false)))
-        {
-            content = factsStacked;
-            boxRect = Box(content);
-        }
-        GUI.Box(boxRect, GUIContent.none, UiTheme.Window);
-        GUI.Label(new Rect(boxRect.x + pad.left, boxRect.y + pad.top, boxRect.width - pad.horizontal, boxRect.height - pad.vertical), content, UiTheme.WindowSmall);
-    }
 }

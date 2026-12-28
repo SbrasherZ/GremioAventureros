@@ -8,7 +8,6 @@ public partial class GuildBootstrap
     const float SkillsListShare = 0.5f; // of the page width; the passives take the rest
     const float SkillsButtonWidth = 92f, SkillsButtonHeight = 26f, SkillsKeyWidth = 26f, SkillsRankWidth = 40f, SkillsRowGap = 6f;
     const float SkillsReassignWidth = 110f;
-    const float SkillHintHeight = 24f;
 
     Vector2 skillsScroll, passivesScroll;
 
@@ -172,22 +171,5 @@ public partial class GuildBootstrap
         UiTheme.Note(can ? Loc.T("Gratis en el gremio", "Free in the guild") : Loc.T("Solo en el gremio", "Guild only"), UiTheme.WindowText, anchor: TextAnchor.UpperCenter);
         GUILayout.EndVertical();
         return clicked;
-    }
-
-    // Over the item bar while a skill is waiting to be chosen.
-    void DrawSkillChoiceHint()
-    {
-        int pending = guild.PendingSkillChoices;
-        if (pending == 0) return;
-        float s = UiTheme.Scale;
-        float w = Mathf.Round(HudXpBarWidth * s), h = Mathf.Round(SkillHintHeight * s);
-        var r = new Rect((Screen.width - w) * 0.5f, QuickBarHud.Bounds(false).y - h - Mathf.Round(InventoryHudGap * s), w, h);
-        DrawSolidRect(r, XpBarTrackColor);
-        DrawRectOutline(r, UiTheme.AccentColor, XpBarBorderWidth);
-        EnsureXpBarStyles();
-        string msg = Loc.IsEnglish
-            ? (pending == 1 ? "New skill unlock ready · Tab → Skills" : $"{pending} skill unlocks ready · Tab → Skills")
-            : (pending == 1 ? "Tienes una habilidad para elegir · Tab, Habilidades" : $"Tienes {pending} habilidades para elegir · Tab, Habilidades");
-        GUI.Label(r, msg, xpBarLabelStyle);
     }
 }

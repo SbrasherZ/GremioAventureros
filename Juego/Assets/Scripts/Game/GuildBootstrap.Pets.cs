@@ -113,9 +113,6 @@ public partial class GuildBootstrap
     void DrawPetPrompt()
     {
         if (showMainMenu || showCreator || showPause || !IsNearGuildPet()) return;
-        float s = UiTheme.Scale;
-        var box = new Rect((Screen.width - 260f * s) * 0.5f, Screen.height * 0.70f, 260f * s, 32f * s);
-        GUI.Box(box, GUIContent.none, UiTheme.Window);
-        GUI.Label(box, Loc.T($"[E] Acariciar mascota (Vínculo {guild.PetBond}/100)", $"[E] Pet mascot (Bond {guild.PetBond}/100)"), UiTheme.WindowSmall);
+        HudKit.Prompt(Screen.width * 0.5f, Screen.height * 0.70f, Loc.T($"[E] Acariciar mascota (Vínculo {guild.PetBond}/100)", $"[E] Pet mascot (Bond {guild.PetBond}/100)"));
     }
 }

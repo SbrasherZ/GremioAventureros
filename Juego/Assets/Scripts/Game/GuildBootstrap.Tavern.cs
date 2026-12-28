@@ -102,9 +102,6 @@ public partial class GuildBootstrap
         if (showMainMenu || showCreator || showPause) return;
         var near = NearestTavernMess();
         if (near == null) return;
-        float s = UiTheme.Scale;
-        var box = new Rect((Screen.width - 260f * s) * 0.5f, Screen.height * 0.64f, 260f * s, 32f * s);
-        GUI.Box(box, GUIContent.none, UiTheme.Window);
-        GUI.Label(box, Loc.T("[E] Limpiar taberna (+5c)", "[E] Clean tavern (+5c)"), UiTheme.WindowSmall);
+        HudKit.Prompt(Screen.width * 0.5f, Screen.height * 0.64f, Loc.T("[E] Limpiar taberna (+5c)", "[E] Clean tavern (+5c)"));
     }
 }

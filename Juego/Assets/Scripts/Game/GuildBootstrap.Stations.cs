@@ -63,9 +63,6 @@ public partial class GuildBootstrap
             FurnitureType.KitchenHearth => Loc.T("[E] Usar Fogón de Cocina [F5]", "[E] Use Kitchen Hearth [F5]"),
             _ => Loc.T("[E] Abrir Podio de Subastas [F7]", "[E] Open Auction Podium [F7]"),
         };
-        float s = UiTheme.Scale;
-        var box = new Rect((Screen.width - 260f * s) * 0.5f, Screen.height * 0.58f, 260f * s, 32f * s);
-        GUI.Box(box, GUIContent.none, UiTheme.Window);
-        GUI.Label(box, msg, UiTheme.WindowSmall);
+        HudKit.Prompt(Screen.width * 0.5f, Screen.height * 0.58f, msg);
     }
 }

@@ -613,7 +613,8 @@ public partial class GuildBootstrap
         int levels = guild.GainPlayerExperience(amount);
         string label = AdventurerMode ? $"Experiencia de {guild.PlayerAdventurer.ShownName}" : "Experiencia del Jefe";
         Log($"{label}: +{amount}" + (levels > 0 ? $" · ¡sube a nivel {guild.PlayerStats.Level}! ({levels * StatTuning.PointsPerLevel} puntos por repartir en Atributos y {levels} de pasiva en Habilidades)" : ""));
-        if (levels > 0 && guild.PendingSkillChoices > 0) ShowFloatingNote("Tienes una habilidad nueva para elegir: Tab, pestaña Habilidades");
+        if (levels > 0 && guild.PendingSkillChoices > 0) Log("Tienes una habilidad nueva para elegir: Tab, pestaña Habilidades");
+        if (levels > 0) HudKit.ShowLevelUp(guild.PlayerStats.Level - levels, guild.PlayerStats.Level);
         if (save) Save();
     }
 
@@ -1212,76 +1213,80 @@ public partial class GuildBootstrap
 
     const float ReturnSummaryCloseGraceSeconds = 0.4f;
     float returnSummaryOpenedAt = float.NegativeInfinity;
-    const float ReturnSummaryBaseWidth = 660f, ReturnSummaryBaseHeight = 560f, ReturnSummaryButtonHeight = 36f;
-    const float SummaryTitleBaseFont = 19f, SummarySectionBaseFont = 14f, CrownTitleBaseFont = 15f;
-    GUIStyle summaryTitleStyle, summarySectionStyle, crownBlockStyle, crownTitleStyle;
-    int summaryStylesVersion = -1;
+    const float ReturnSummaryBaseWidth = 640f;
     Vector2 returnSummaryScroll;
-
-    void EnsureSummaryStyles()
-    {
-        if (summaryTitleStyle != null && summaryStylesVersion == UiTheme.Version) return;
-        summaryStylesVersion = UiTheme.Version;
-        float s = UiTheme.Scale;
-        summaryTitleStyle = new GUIStyle(UiTheme.WindowTitle) { fontSize = Mathf.RoundToInt(SummaryTitleBaseFont * s), fontStyle = FontStyle.Bold, wordWrap = true };
-        summarySectionStyle = new GUIStyle(UiTheme.WindowText) { fontSize = Mathf.RoundToInt(SummarySectionBaseFont * s), fontStyle = FontStyle.Bold, wordWrap = true };
-        crownBlockStyle = new GUIStyle(UiTheme.Window);
-        crownTitleStyle = new GUIStyle(UiTheme.WindowText) { fontSize = Mathf.RoundToInt(CrownTitleBaseFont * s), fontStyle = FontStyle.Bold, wordWrap = true };
-        crownTitleStyle.normal.textColor = new Color(1f, 0.86f, 0.35f);
-    }
 
     void DrawReturnSummary()
     {
         if (!ReturnSummaryOpen) return;
-        EnsureSummaryStyles();
+        float w = Mathf.Min(HudKit.Px(ReturnSummaryBaseWidth), Screen.width - 40f), pad = HudKit.Px(24f), btnH = HudKit.Px(34f);
+        float room = Screen.height - 40f - HudKit.Px(92f) - btnH;
+        float inner = Mathf.Min(returnContentHeight > 0f ? returnContentHeight : HudKit.Px(280f), room);
+        float h = HudKit.Px(80f) + inner + btnH;
+        var area = new Rect((Screen.width - w) * 0.5f, (Screen.height - h) * 0.5f, w, h);
+        bool lost = returnTitle != null && !returnTitle.Contains("!");
+        HudKit.Window(area, lost ? HudKit.Danger : HudKit.Gold);
+        // "¡CONTRATO CUMPLIDO! · [E] Nombre": the news on a tilted label over the edge, the contract beside it.
+        string title = returnTitle ?? "", contract = "";
+        int cut = title.IndexOf(" · ", System.StringComparison.Ordinal);
+        if (cut > 0) { contract = title.Substring(cut + 3); title = title.Substring(0, cut); }
+        float tagW = HudKit.Tag(area.x + HudKit.Px(16f), area.y - HudKit.Px(16f), title, 23f, lost ? HudKit.Danger : HudKit.Gold, lost ? Color.white : HudKit.Ink);
+        HudKit.Text(new Rect(area.x + HudKit.Px(30f) + tagW, area.y + HudKit.Px(4f), area.width - tagW - HudKit.Px(50f), HudKit.Px(28f)), contract, 16f, HudKit.White);
 
-        float s = UiTheme.Scale;
-        float w = Mathf.Min(Mathf.Round(ReturnSummaryBaseWidth * s), Screen.width - 40f);
-        float h = Mathf.Min(Mathf.Round(ReturnSummaryBaseHeight * s), Screen.height - 40f);
-        Rect area = new Rect((Screen.width - w) * 0.5f, (Screen.height - h) * 0.5f, w, h);
-        GUILayout.BeginArea(area, UiTheme.Window);
-        GUILayout.Space(Mathf.Round(6f * s));
-        GUILayout.Label(returnTitle ?? "", summaryTitleStyle);
-        GUILayout.Space(Mathf.Round(8f * s));
-
-        returnSummaryScroll = GUILayout.BeginScrollView(returnSummaryScroll, GUILayout.ExpandHeight(true));
+        GUILayout.BeginArea(new Rect(area.x + pad, area.y + HudKit.Px(36f), w - pad * 2f, inner));
+        returnSummaryScroll = GUILayout.BeginScrollView(returnSummaryScroll, GUIStyle.none, returnContentHeight > room ? GUI.skin.verticalScrollbar : GUIStyle.none);
+        GUILayout.BeginVertical();
+        float textW = w - pad * 2f - (returnContentHeight > room ? 20f : 0f);
         if (returnGoalLines.Count > 0)
         {
-            GUILayout.Label(Loc.T("Objetivos", "Objectives"), summarySectionStyle);
-            foreach (var line in returnGoalLines)
-                GUILayout.Label("  " + line, UiTheme.WindowText);
-            GUILayout.Space(Mathf.Round(8f * s));
+            SheetLine(Loc.T("Objetivos", "Objectives"), 13f, HudKit.Light, textW);
+            foreach (var line in returnGoalLines) SheetLine(line, 15f, HudKit.White, textW);
+            GUILayout.Space(HudKit.Px(8f));
         }
-
-        GUILayout.Label(Loc.T("Grupo", "Party"), summarySectionStyle);
-        foreach (var line in returnCompanionLines)
-        {
-            GUILayout.BeginVertical(UiTheme.Window);
-            CoinIcons.LayoutLabel(line.Replace(" · ", "\n"), UiTheme.WindowText);
-            GUILayout.EndVertical();
-            GUILayout.Space(Mathf.Round(4f * s));
-        }
-
-        GUILayout.Space(Mathf.Round(8f * s));
-        GUILayout.Label(string.IsNullOrEmpty(returnHaulHeading) ? Loc.T("Botín traído", "Recovered loot") : returnHaulHeading, summarySectionStyle);
-        foreach (var line in returnHaulLines)
-            CoinIcons.LayoutLabel("  " + line, UiTheme.WindowText);
-
+        SheetLine(string.IsNullOrEmpty(returnHaulHeading) ? Loc.T("Botín traído", "Recovered loot") : returnHaulHeading, 13f, HudKit.Light, textW);
+        foreach (var line in returnHaulLines) SheetLine(line, 15f, HudKit.White, textW);
         if (ReturnSummaryHasCrownBlock)
         {
-            GUILayout.Space(Mathf.Round(10f * s));
-            GUILayout.BeginVertical(crownBlockStyle);
-            GUILayout.Label(Loc.T("Núcleo entregado a la Corona", "Core delivered to the Crown"), crownTitleStyle);
-            foreach (var line in returnCrownLines)
-                CoinIcons.LayoutLabel("  " + line, UiTheme.WindowText);
-            GUILayout.EndVertical();
+            GUILayout.Space(HudKit.Px(8f));
+            SheetLine(Loc.T("Núcleo entregado a la Corona", "Core delivered to the Crown"), 13f, HudKit.Gold, textW);
+            foreach (var line in returnCrownLines) SheetLine(line, 15f, HudKit.White, textW);
         }
+        GUILayout.Space(HudKit.Px(8f));
+        SheetLine(Loc.T("Grupo", "Party"), 13f, HudKit.Light, textW);
+        foreach (var line in returnCompanionLines) SheetLine(line, 15f, HudKit.White, textW, row: true);
+        GUILayout.EndVertical();
+        if (Event.current.type == EventType.Repaint) returnContentHeight = GUILayoutUtility.GetLastRect().height + 2f;
         GUILayout.EndScrollView();
-
-        GUILayout.Space(Mathf.Round(6f * s));
-        if (UiTheme.FitButton(Loc.T("Continuar (Enter / E)", "Continue (Enter / E)"), UiTheme.Button, Mathf.Round(ReturnSummaryButtonHeight * s)))
-            CloseReturnSummary();
         GUILayout.EndArea();
-        UiTheme.Corners(area);
+
+        if (HudButton(area.xMax - HudKit.Px(20f), area.yMax - HudKit.Px(24f), "E", Loc.T("Continuar", "Continue"))) CloseReturnSummary();
+    }
+
+    float returnContentHeight;
+
+    // One line of the sheet, as high as its text; row: on its own strip of light glass, the name before the colon in gold.
+    static void SheetLine(string text, float size, Color color, float width, bool row = false)
+    {
+        float padH = row ? HudKit.Px(12f) : 0f;
+        float h = HudKit.Height(text, size, width - padH * 2f) + HudKit.Px(row ? 8f : 2f);
+        var r = GUILayoutUtility.GetRect(width, h, GUIStyle.none);
+        if (row)
+        {
+            int colon = text.IndexOf(':');
+            if (colon > 0) text = $"<color=#ffd968>{text.Substring(0, colon)}</color>{text.Substring(colon)}";
+            HudKit.Fill(new Rect(r.x, r.y + 1f, r.width, r.height - HudKit.Px(3f)), new Color(0.43f, 0.86f, 1f, 0.09f));
+        }
+        HudKit.Text(new Rect(r.x + padH, r.y, width - padH * 2f, r.height - (row ? HudKit.Px(2f) : 0f)), text, size, color, wrap: true);
+    }
+
+    // A key and what it does, right-aligned on "right" and also a button; true when clicked.
+    static bool HudButton(float right, float centreY, string key, string label, bool secondary = false)
+    {
+        float w = HudKit.Px(40f) + HudKit.Measure(label, 15.5f).x, h = HudKit.Px(30f);
+        var r = new Rect(right - w, centreY - h * 0.5f, w, h);
+        bool over = r.Contains(Event.current.mousePosition);
+        float x = HudKit.Key(r.x, centreY, key, secondary);
+        HudKit.Text(new Rect(x, r.y, w, h), label, 15.5f, over ? HudKit.Pale : HudKit.White, outline: true);
+        return GUI.Button(r, GUIContent.none, GUIStyle.none);
     }
 }

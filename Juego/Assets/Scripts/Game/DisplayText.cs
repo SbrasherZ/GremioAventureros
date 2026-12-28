@@ -152,6 +152,7 @@ public static partial class DisplayText
     static readonly string[] SeasonArticles = { "de la", "del", "del", "del" }; // "de la Primavera", "del Verano"... Season order
     // A calendar date as the author wants it read: "Día 2 del Verano".
     public static string Date(int day) => DateIn(CalendarRules.DayOfMonth(day), CalendarRules.SeasonOf(day));
+    public static string OfSeason(Season s) => Loc.IsEnglish ? SeasonNamesEn[(int)s] : $"de {SeasonNames[(int)s].ToLowerInvariant()}"; // "de primavera"
     public static string DateIn(int dayOfMonth, Season s) => Loc.IsEnglish
         ? $"{SeasonNamesEn[(int)s]} · Day {dayOfMonth}"
         : $"Día {dayOfMonth} {SeasonArticles[(int)s]} {SeasonNames[(int)s]}";

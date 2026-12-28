@@ -706,7 +706,6 @@ public partial class GuildBootstrap
             aimedPlacedIndex = -1;
         }
         building = active;
-        if (territory) territory.HideFacts = active;
         ShowHomePreview(null);
         if (ghost) Destroy(ghost);
         if (marker) Destroy(marker);

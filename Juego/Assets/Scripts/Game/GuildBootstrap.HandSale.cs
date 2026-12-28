@@ -262,64 +262,72 @@ public partial class GuildBootstrap
         var wish = req.Offer.Wish;
         var a = wish.Customer;
         float s = UiTheme.Scale, gap = Mathf.Round(4f * s), btnH = Mathf.Round(BossButtonHeight * s);
-        bool showing = req.Fetching && heldPiece != null;
+        if (req.Fetching && heldPiece != null) { DrawHandSale(req); return; }
         bool yes = false, no = false;
 
-        BeginCentredNote(TradeNoteKind, left: showing); // the piece is on the counter, in the middle of the view
-        GUILayout.Label(showing ? Loc.T("Mostrar la pieza", "Show the piece") : Loc.T("Pedido en la tienda", "A request at the shop"), noteTitleStyle);
+        BeginCentredNote(TradeNoteKind);
+        GUILayout.Label(Loc.T("Pedido en la tienda", "A request at the shop"), noteTitleStyle);
         GUILayout.Space(gap);
-        if (!showing)
-        {
-            GUILayout.Label($"{SpanishText.Polish(a.ShownName)}: «{WishQuestion(wish)}»", noteTextStyle);
-            GUILayout.Space(gap);
-            UiTheme.Note(req.Fetching
-                ? Loc.IsEnglish ? $"Waiting for you: {Mathf.CeilToInt(req.FetchLeft)} s left. Take a piece from the storeroom (E there)."
-                    : $"Te espera: quedan {Mathf.CeilToInt(req.FetchLeft)} s. Toma una pieza en el almacén (E ahí)."
-                : Loc.T("No lo ve en el mostrador. Si le dices que espere, ve al almacén y tráele una pieza.",
-                    "It is not on display. If you ask them to wait, go to the storeroom and bring a piece."), noteTextStyle);
-            GUILayout.Space(gap * 2f);
-            GUILayout.BeginHorizontal();
-            yes = UiTheme.FitButton(req.Fetching ? Loc.T("Ya vuelvo (E)", "Back soon (E)") : Loc.T("Sí, espera (E)", "Yes, wait (E)"), noteButtonStyle, btnH);
-            no = UiTheme.FitButton(req.Fetching ? Loc.T("Al final no tengo (Q)", "I have none after all (Q)") : Loc.T("No tengo (Q)", "I have none (Q)"), noteButtonStyle, btnH);
-            GUILayout.EndHorizontal();
-        }
-        else
-        {
-            GUILayout.Label($"{GearText.Name(heldPiece)} · {DisplayText.Of(heldPiece.Kind == GearKind.Weapon ? heldPiece.Weapon.Rarity : heldPiece.Rarity)}", noteTextStyle);
-            UiTheme.Note(Loc.IsEnglish ? $"For {a.ShownName}, who wants {WishShort(wish)}." : $"Para {a.ShownName}, que busca {WishShort(wish)}.", noteTextStyle);
-            GUILayout.Space(gap * 2f);
-            GUILayout.BeginHorizontal();
-            UiTheme.Figure(Loc.T("Tu precio", "Your price"), Currency.Format(handPrice), Loc.IsEnglish ? $"suggested {Currency.Format(guild.HandPrice(heldPiece))}" : $"sugerido {Currency.Format(guild.HandPrice(heldPiece))}", noteTextStyle, UiTheme.Tone.Money);
-            UiTheme.Figure(Loc.T("Su bolsa", "Their purse"), Currency.Format(a.Copper), Loc.IsEnglish ? $"{HandSaleTuning.MaxOffers - req.OffersMade} tries left" : $"le quedan {HandSaleTuning.MaxOffers - req.OffersMade} intentos", noteTextStyle, UiTheme.Tone.Money);
-            GUILayout.EndHorizontal();
-            GUILayout.Space(gap);
-            GUILayout.BeginHorizontal();
-            float w = Mathf.Round(TradeQtyButtonWidth * s * 1.4f);
-            int step = Mathf.Max(1, Mathf.RoundToInt(handPrice * HandPriceStep));
-            foreach (var (label, steps) in PriceButtons)
-                if (UiTheme.FitButton(label, noteButtonStyle, w, btnH)) handPrice = Mathf.Max(1, handPrice + steps * step);
-            GUILayout.FlexibleSpace();
-            GUILayout.EndHorizontal();
-            if (req.Reply != null) UiTheme.Note($"{a.ShownName}: «{req.Reply}»", noteTextStyle, UiTheme.Tone.Risk);
-            GUILayout.Space(gap * 2f);
-            GUILayout.BeginHorizontal();
-            yes = UiTheme.FitButton(Loc.T("Ofrecer (E)", "Offer (E)"), noteButtonStyle, btnH);
-            no = UiTheme.FitButton(Loc.T("Guardarla (Q)", "Put it away (Q)"), noteButtonStyle, btnH);
-            GUILayout.EndHorizontal();
-        }
+        GUILayout.Label($"{SpanishText.Polish(a.ShownName)}: «{WishQuestion(wish)}»", noteTextStyle);
+        GUILayout.Space(gap);
+        UiTheme.Note(req.Fetching
+            ? Loc.IsEnglish ? $"Waiting for you: {Mathf.CeilToInt(req.FetchLeft)} s left. Take a piece from the storeroom (E there)."
+                : $"Te espera: quedan {Mathf.CeilToInt(req.FetchLeft)} s. Toma una pieza en el almacén (E ahí)."
+            : Loc.T("No lo ve en el mostrador. Si le dices que espere, ve al almacén y tráele una pieza.",
+                "It is not on display. If you ask them to wait, go to the storeroom and bring a piece."), noteTextStyle);
+        GUILayout.Space(gap * 2f);
+        GUILayout.BeginHorizontal();
+        yes = UiTheme.FitButton(req.Fetching ? Loc.T("Ya vuelvo (E)", "Back soon (E)") : Loc.T("Sí, espera (E)", "Yes, wait (E)"), noteButtonStyle, btnH);
+        no = UiTheme.FitButton(req.Fetching ? Loc.T("Al final no tengo (Q)", "I have none after all (Q)") : Loc.T("No tengo (Q)", "I have none (Q)"), noteButtonStyle, btnH);
+        GUILayout.EndHorizontal();
         EndCentredNote();
 
         if (yes)
         {
-            if (showing) OfferPiece(req);
-            else if (req.Fetching) CloseWishNote();
+            if (req.Fetching) CloseWishNote();
             else AskToWait(req);
         }
-        else if (no)
+        else if (no) SayNo(req);
+    }
+
+    // The haggling: a low strip under the piece on the counter and the customer's face.
+    void DrawHandSale(CounterRequest req)
+    {
+        var a = req.Offer.Wish.Customer;
+        float w = Mathf.Min(HudKit.Px(640f), Screen.width - 20f), h = HudKit.Px(112f);
+        var r = new Rect((Screen.width - w) * 0.5f, Screen.height - h - HudKit.Px(24f), w, h);
+        HudKit.Window(r, HudKit.Light);
+        HudKit.Tag(r.x + HudKit.Px(14f), r.y - HudKit.Px(15f), a.ShownName, 18f, HudKit.Gold, HudKit.Ink);
+        if (req.Reply != null)
+            HudKit.Action(r.center.x, r.y - HudKit.Px(42f), null, $"«{req.Reply}»", HudKit.Danger);
+
+        float x = r.x + HudKit.Px(20f), left = HudKit.Px(300f);
+        int suggested = Mathf.Max(1, guild.HandPrice(heldPiece));
+        HudKit.Text(new Rect(x, r.y + HudKit.Px(18f), left, HudKit.Px(26f)), GearText.Name(heldPiece), 17f, HudKit.White);
+        HudKit.Text(new Rect(x, r.y + HudKit.Px(43f), left, HudKit.Px(20f)), DisplayText.Of(heldPiece.Kind == GearKind.Weapon ? heldPiece.Weapon.Rarity : heldPiece.Rarity), 13.5f, GearText.OutlineColor(heldPiece));
+        int tries = HandSaleTuning.MaxOffers - req.OffersMade;
+        HudKit.Text(new Rect(x, r.y + HudKit.Px(70f), left, HudKit.Px(24f)), Loc.IsEnglish
+            ? $"Their purse {Currency.Format(a.Copper)} · {tries} {(tries == 1 ? "try" : "tries")} left"
+            : $"Su bolsa {Currency.Format(a.Copper)} · le {(tries == 1 ? "queda 1 intento" : $"quedan {tries} intentos")}", 13.5f, HudKit.Dim);
+
+        // The price between its buttons, two at each side.
+        float cx = r.xMax - HudKit.Px(156f), py = r.y + HudKit.Px(12f), b = HudKit.Px(28f);
+        int step = Mathf.Max(1, Mathf.RoundToInt(handPrice * HandPriceStep));
+        HudKit.Text(new Rect(cx - HudKit.Px(70f), py, HudKit.Px(140f), HudKit.Px(32f)), Currency.Format(handPrice), 23f, HudKit.Pale, anchor: TextAnchor.MiddleCenter);
+        HudKit.Text(new Rect(cx - HudKit.Px(100f), py + HudKit.Px(32f), HudKit.Px(200f), HudKit.Px(18f)), Loc.IsEnglish ? $"suggested {Currency.Format(suggested)}" : $"sugerido {Currency.Format(suggested)}", 12.5f, HudKit.Dim, anchor: TextAnchor.MiddleCenter);
+        for (int i = 0; i < PriceButtons.Length; i++)
         {
-            if (showing) ShowAnother(req);
-            else SayNo(req);
+            var (label, steps) = PriceButtons[i];
+            float bx = cx + HudKit.Px(i < 2 ? -134f + i * 32f : 74f + (i - 2) * 32f);
+            var at = new Rect(bx, py + HudKit.Px(2f), b, b);
+            bool over = at.Contains(Event.current.mousePosition);
+            HudKit.Glass(at, over ? HudKit.Gold : HudKit.Light);
+            HudKit.Text(at, label, 16f, over ? HudKit.Pale : HudKit.White, anchor: TextAnchor.MiddleCenter);
+            if (GUI.Button(at, GUIContent.none, GUIStyle.none)) handPrice = Mathf.Max(1, handPrice + steps * step);
         }
+        float ky = r.yMax - HudKit.Px(26f);
+        if (HudButton(cx + HudKit.Px(4f), ky, "E", Loc.T("Ofrecer", "Offer"))) OfferPiece(req);
+        else if (HudButton(cx + HudKit.Px(136f), ky, "Q", Loc.T("Guardarla", "Put away"), secondary: true)) ShowAnother(req);
     }
 
     // At the top of the storeroom's list while a customer waits: what would do for them.
@@ -339,20 +347,5 @@ public partial class GuildBootstrap
             if (take) { TakeForCustomer(piece); GUIUtility.ExitGUI(); }
         }
         GUILayout.Space(Mathf.Round(8f * s));
-    }
-
-    // While the customer waits and no window is open: who, what and how long.
-    void DrawFetchReminder()
-    {
-        if (ActiveTradeRequest is not { Fetching: true } req || showTradeNote || showStorageMenu || showPause || building) return;
-        float s = UiTheme.Scale, width = Mathf.Min(Mathf.Round(330f * s), Screen.width - 20f);
-        GUILayout.BeginArea(new Rect((Screen.width - width) * 0.5f, topHudBottomY + 10f * s, width, 140f * s));
-        GUILayout.BeginVertical(UiTheme.Window);
-        GUILayout.Label(Loc.IsEnglish ? $"{req.Offer.Adventurer.ShownName} waits · {Mathf.CeilToInt(req.FetchLeft)} s" : $"{req.Offer.Adventurer.ShownName} te espera · {Mathf.CeilToInt(req.FetchLeft)} s", UiTheme.WindowTitle);
-        GUILayout.Label(heldPiece != null
-            ? (Loc.IsEnglish ? $"You carry: {GearText.Name(heldPiece)}. Back to the shop." : $"Llevas: {GearText.Name(heldPiece)}. Vuelve a la tienda.")
-            : (Loc.IsEnglish ? $"Look in the storeroom for {WishShort(req.Offer.Wish)}." : $"Busca en el almacén {WishShort(req.Offer.Wish)}."), UiTheme.WindowSmall);
-        GUILayout.EndVertical();
-        GUILayout.EndArea();
     }
 }

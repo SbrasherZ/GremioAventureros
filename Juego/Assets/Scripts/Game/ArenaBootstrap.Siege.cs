@@ -402,7 +402,7 @@ public sealed partial class ArenaBootstrap
         float s = UiTheme.Scale;
         float w = 390f * s, h = activeSiege.Phase == SiegePhase.Finished ? 210f * s : 118f * s;
         var box = new Rect((Screen.width - w) * 0.5f, 12f * s, w, h);
-        GUI.Box(box, GUIContent.none, UiTheme.Window);
+        HudKit.Window(box, HudKit.Danger);
         float pad = 12f * s, x = box.x + pad, y = box.y + pad, iw = w - pad * 2f;
 
         if (activeSiege.Phase == SiegePhase.GateDefense)

@@ -7,11 +7,11 @@ using UnityEngine;
 // pieces, drawn once each by an off-screen camera (one per frame while the menu is open) and kept for the hall's style.
 public partial class GuildBootstrap
 {
-    const float BuildCardWidth = 150f, BuildCardHeight = 196f, BuildCardGap = 10f, BuildCardRaise = 10f;
-    const float BuildThumbHeight = 104f;
-    const float BuildStripPadding = 14f, BuildStripHeader = 46f, BuildStripBottom = 10f, BuildStripSide = 20f;
-    const float BuildDetailWidth = 520f, BuildDetailGap = 10f;
-    const float BuildTabHeight = 32f;
+    const float BuildCardWidth = 118f, BuildCardHeight = 156f, BuildCardGap = 9f, BuildCardRaise = 8f;
+    const float BuildThumbHeight = 80f;
+    const float BuildStripPadding = 12f, BuildStripHeader = 38f, BuildStripBottom = 10f, BuildStripSide = 20f;
+    const float BuildDetailWidth = 400f, BuildDetailGap = 10f;
+    const float BuildTabHeight = 26f;
     const int BuildThumbWidthPx = 276, BuildThumbHeightPx = 208;
     const float BuildThumbFov = 30f, BuildThumbPitch = 22f, BuildThumbYaw = 35f, BuildThumbFill = 0.9f; // fill: share of the picture the piece's box takes
     const float BuildThumbStageX = -60f, BuildThumbStageY = 1000f; // far from the play area and from the inventory stage (x 60)
@@ -163,11 +163,11 @@ public partial class GuildBootstrap
     {
         if (buildCardName != null && buildMenuStylesVersion == UiTheme.Version) return;
         buildMenuStylesVersion = UiTheme.Version;
-        buildCardName = new GUIStyle(UiTheme.WindowText) { wordWrap = true, fontStyle = FontStyle.Bold, alignment = TextAnchor.UpperLeft, padding = new RectOffset(0, 0, 0, 0) };
-        buildCardSmall = new GUIStyle(UiTheme.WindowSmall) { wordWrap = false, padding = new RectOffset(0, 0, 0, 0) };
+        buildCardName = new GUIStyle(HudKit.Style(13f)) { wordWrap = true, alignment = TextAnchor.UpperLeft, padding = new RectOffset(0, 0, 0, 0) };
+        buildCardSmall = new GUIStyle(HudKit.Style(13f)) { wordWrap = false, padding = new RectOffset(0, 0, 0, 0) };
         buildCardBadge = new GUIStyle(buildCardSmall) { alignment = TextAnchor.MiddleCenter };
-        buildDetailTitle = new GUIStyle(UiTheme.WindowTitle) { alignment = TextAnchor.UpperLeft, wordWrap = false };
-        buildDetailValue = new GUIStyle(UiTheme.WindowText) { wordWrap = true };
+        buildDetailTitle = new GUIStyle(HudKit.Style(18f, big: true)) { alignment = TextAnchor.UpperLeft, wordWrap = false };
+        buildDetailValue = new GUIStyle(HudKit.Style(13.5f)) { wordWrap = true };
     }
 
     // Draws the whole menu; called from DrawBottomHint while building.
@@ -187,13 +187,12 @@ public partial class GuildBootstrap
         int start = shown < entries.Length ? Mathf.Clamp(local - shown / 2, 0, entries.Length - shown) : 0;
 
         float rowW = shown * cw + (shown - 1) * gap;
-        float minW = Mathf.Round(860f * s); // the tabs and the ambience line need this much even with few cards
+        float minW = Mathf.Round(760f * s); // the tabs and the ambience line need this much even with few cards
         float stripW = Mathf.Min(Screen.width - 2f * Mathf.Round(BuildStripSide * s), Mathf.Max(rowW + 2f * pad, minW));
         float stripH = header + ch + Mathf.Round(BuildCardRaise * s) + pad + Mathf.Round(BuildStripBottom * s);
         var strip = new Rect(Mathf.Round((Screen.width - stripW) * 0.5f), Screen.height - stripH - Mathf.Round(BuildStripBottom * s), stripW, stripH);
         buildStripTop = strip.y;
-        GUI.Box(strip, GUIContent.none, UiTheme.Window);
-        UiTheme.Corners(strip);
+        HudKit.Window(strip, HudKit.Light);
 
         // Tabs.
         float tabH = Mathf.Round(BuildTabHeight * s);
@@ -202,9 +201,12 @@ public partial class GuildBootstrap
         for (int t = 0; t < BuildTabNames.Length; t++)
         {
             string tabLabel = BuildTabLabel(t);
-            float tw = Mathf.Ceil(UiTheme.Button.CalcSize(new GUIContent(tabLabel)).x) + Mathf.Round(24f * s);
-            GUI.contentColor = (BuildTab)t == buildTab ? UiTheme.AccentColor : prevContent;
-            if (UiTheme.FitButton(new Rect(tx, ty, tw, tabH), tabLabel, UiTheme.Button) && movingPieceIndex < 0)
+            float tw = HudKit.Measure(tabLabel, 15f).x + HudKit.Px(30f);
+            var tab = new Rect(tx, ty, tw, tabH);
+            bool on = (BuildTab)t == buildTab;
+            HudKit.Glass(tab, on ? HudKit.Gold : HudKit.Light);
+            HudKit.Text(tab, tabLabel, 15f, on ? HudKit.Pale : HudKit.White, anchor: TextAnchor.MiddleCenter);
+            if (GUI.Button(tab, GUIContent.none, GUIStyle.none) && movingPieceIndex < 0)
                 SetBuildTab((BuildTab)t);
             tx += tw + Mathf.Round(8f * s);
         }
@@ -259,7 +261,7 @@ public partial class GuildBootstrap
         Color prev = GUI.color;
         GUI.color = on ? BuildCardSelectedColor : BuildCardColor;
         GUI.DrawTexture(card, Texture2D.whiteTexture);
-        GUI.color = on ? UiTheme.AccentColor : UiTheme.BorderColor;
+        GUI.color = on ? HudKit.Gold : new Color(HudKit.Light.r, HudKit.Light.g, HudKit.Light.b, 0.45f);
         float line = on ? Mathf.Max(2f, Mathf.Round(3f * s)) : 1f;
         DrawFrame(card, line);
         GUI.color = prev;
@@ -276,7 +278,7 @@ public partial class GuildBootstrap
         }
 
         Color prevContent = GUI.contentColor;
-        GUI.contentColor = on ? UiTheme.AccentColor : UiTheme.TextColor;
+        GUI.contentColor = on ? HudKit.Pale : HudKit.White;
         string name = entry < 4 ? $"{entry + 1}. {NameOf(entry)}" : NameOf(entry);
         float nameY = pic.yMax + Mathf.Round(4f * s);
         float bottomH = Mathf.Round(24f * s);
@@ -377,8 +379,7 @@ public partial class GuildBootstrap
 
         float h = pad + stateH + titleH + Mathf.Round(6f * s) + rowsH + Mathf.Round(10f * s) + chipsH + pad;
         var box = new Rect(strip.xMax - w, strip.y - Mathf.Round(BuildDetailGap * s) - h, w, h);
-        GUI.Box(box, GUIContent.none, UiTheme.Window);
-        UiTheme.Corners(box);
+        HudKit.Window(box, HudKit.Light);
 
         float x = box.x + pad, y = box.y + pad;
         Color prevContent = GUI.contentColor;
@@ -387,14 +388,14 @@ public partial class GuildBootstrap
             GUI.Label(new Rect(x, y, innerW, stateH), state, UiTheme.WindowSmall);
             y += stateH;
         }
-        GUI.contentColor = UiTheme.AccentColor;
+        GUI.contentColor = HudKit.Pale;
         GUI.Label(new Rect(x, y, innerW, titleH), titleC, buildDetailTitle);
         GUI.contentColor = prevContent;
         y += titleH + Mathf.Round(6f * s);
         foreach (var r in rows)
         {
             float rh = valueStyle.CalcHeight(new GUIContent(CoinIcons.TextForMeasure(r.value, valueStyle.richText)), innerW - labelW);
-            GUI.Label(new Rect(x, y, labelW, rh), r.key, UiTheme.WindowSmall);
+            HudKit.Text(new Rect(x, y, labelW, rh), r.key, 13f, HudKit.Dim);
             CoinIcons.Label(new Rect(x + labelW, y, innerW - labelW, rh), r.value, valueStyle);
             y += rh + Mathf.Round(2f * s);
         }
@@ -402,11 +403,10 @@ public partial class GuildBootstrap
         foreach (var c in chips)
         {
             var at = new Rect(x + c.rect.x, y + c.rect.y, c.rect.width, c.rect.height);
-            GUI.Label(new Rect(at.x, at.y, c.keyW, at.height), c.key, UiTheme.KeyCap);
-            GUI.Label(new Rect(at.x + c.keyW + Mathf.Round(4f * s), at.y, at.width - c.keyW, at.height), c.label, UiTheme.WindowText);
+            float lx = c.key.Length > 0 ? HudKit.Key(at.x, at.center.y, c.key) : at.x;
+            HudKit.Text(new Rect(lx, at.y, at.width, at.height), c.label, 14f, HudKit.White);
         }
-        if (GUI.Button(new Rect(box.x + pad, box.y + pad, Mathf.Round(176f * s), Mathf.Round(24f * s)),
-                showBuildGuide ? Loc.T("Cerrar guía [H]", "Close guide [H]") : Loc.T("Guía de muebles [H]", "Furniture guide [H]"), UiTheme.Button))
+        if (HudButton(box.xMax - pad * 0.5f, box.y + pad + titleH * 0.5f + stateH, "H", showBuildGuide ? Loc.T("Cerrar guía", "Close guide") : Loc.T("Guía", "Guide"), secondary: true))
             showBuildGuide = !showBuildGuide;
         if (showBuildGuide) DrawBuildFurnitureGuide(s);
     }
@@ -462,17 +462,15 @@ public partial class GuildBootstrap
     {
         float s = UiTheme.Scale;
         var list = new List<(Rect, float, string, string)>();
-        float x = 0f, y = 0f, lineH = 0f, gapX = Mathf.Round(14f * s), gapY = Mathf.Round(6f * s), keyGap = Mathf.Round(4f * s);
+        float x = 0f, y = 0f, lineH = 0f, gapX = Mathf.Round(14f * s), gapY = Mathf.Round(6f * s);
         foreach (string raw in hint.Split(new[] { "   " }, System.StringSplitOptions.RemoveEmptyEntries))
         {
             string part = raw.Trim();
             int colon = part.IndexOf(": ", System.StringComparison.Ordinal);
             string key = colon > 0 ? part.Substring(0, colon) : "";
             string label = colon > 0 ? part.Substring(colon + 2) : part;
-            var ks = UiTheme.KeyCap.CalcSize(new GUIContent(key));
-            var ls = UiTheme.WindowText.CalcSize(new GUIContent(label));
-            float keyW = key.Length > 0 ? Mathf.Max(Mathf.Round(22f * s), Mathf.Ceil(ks.x) + 2f) : 0f;
-            float w = keyW + keyGap + Mathf.Ceil(ls.x) + 2f, h = Mathf.Ceil(Mathf.Max(ks.y, ls.y));
+            float keyW = key.Length > 0 ? Mathf.Max(HudKit.Px(23f), HudKit.Measure(key, 14f).x + HudKit.Px(12f)) + HudKit.Px(9f) : 0f;
+            float w = keyW + HudKit.Measure(label, 14f).x + 2f, h = HudKit.Px(26f);
             if (x > 0f && x + w > width) { x = 0f; y += lineH + gapY; lineH = 0f; }
             list.Add((new Rect(x, y, w, h), keyW, key, label));
             x += w + gapX;
