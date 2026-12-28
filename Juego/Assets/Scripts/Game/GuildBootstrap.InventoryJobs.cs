@@ -6,87 +6,43 @@ using UnityEngine;
 // its level, its experience bar and what its level gives now.
 public partial class GuildBootstrap
 {
-    const float InventoryJobsColumnGap = 18f;
-    const float InventoryJobsRankWidth = 92f;
-    const float InventoryJobsUnlearnedAlpha = 0.45f;
-    static string JobBenefitPending => Loc.T("Sube con el uso · beneficio por definir", "Levels through use · bonus in development");
-    GUIStyle jobNoteStyle, jobNoteSource; // the dim note, left-aligned under the job's name (the shared one is centred); remade with it
-    GUIStyle JobNoteStyle => jobNoteSource == inventoryDimNoteStyle ? jobNoteStyle
-        : jobNoteStyle = new GUIStyle(jobNoteSource = inventoryDimNoteStyle) { alignment = TextAnchor.MiddleLeft };
+    static string JobBenefitPending => Loc.T("Sube con el uso; todavía no da un beneficio", "Levels with use; gives no benefit yet");
 
-    void DrawInventoryJobsPage(Rect rect)
+    void DrawJobsPage(Rect page)
     {
-        float s = UiTheme.Scale;
-        float pad = Mathf.Round(InventoryStatsPadH * s);
-        float headerH = Mathf.Round(InventorySectionHeaderHeight * s);
-        float gap = Mathf.Round(InventorySmallGap * s);
-        float colGap = Mathf.Round(InventoryJobsColumnGap * s);
-
-        GUI.Box(rect, GUIContent.none, UiTheme.Window);
-        float x = rect.x + pad, y = rect.y + pad, w = Mathf.Max(0f, rect.width - pad * 2f);
-        float colW = Mathf.Max(0f, (w - colGap) * 0.5f);
-        float top = y + headerH + gap;
-        int rows = Mathf.Max(ShowcaseTuning.MainJobCount, GatherTuning.JobCount);
-        // a row is the name line and the benefit line; shrunk to fit a short window
-        float rowH = Mathf.Min(Mathf.Round((InventoryJobRowHeight + InventoryInfoRowHeight + InventoryJobRowGap * 3f) * s),
-            Mathf.Floor((rect.yMax - pad - top) / rows));
-
-        GUI.Label(new Rect(x, y, colW, headerH), Loc.T("Oficios principales", "Crafting trades"), inventoryBoxHeadingStyle);
+        float gap = HudKit.Px(26f), w = (page.width - gap) * 0.5f;
+        float y = HudKit.Heading(page.x, page.y, w, Loc.T("Oficios principales", "Crafts"));
+        float h = (page.yMax - y) / ShowcaseTuning.MainJobCount;
         for (int i = 0; i < ShowcaseTuning.MainJobCount; i++)
-            DrawMainJobRow(new Rect(x, top + i * rowH, colW, rowH), (MainJob)i);
-
-        float x2 = x + colW + colGap;
-        GUI.Label(new Rect(x2, y, colW, headerH), Loc.T("Oficios secundarios", "Gathering skills"), inventoryBoxHeadingStyle);
-        for (int i = 0; i < GatherTuning.JobCount; i++)
-            DrawGatherJobRow(new Rect(x2, top + i * rowH, colW, rowH), (GatherJob)i);
-    }
-
-    // Name, level, rank and bar on the first line; what the level gives on the second. Unlearned: dimmed, and where to learn it.
-    void DrawMainJobRow(Rect row, MainJob job)
-    {
-        int level = guild.PlayerMainJobLevel(job);
-        if (level <= 0)
         {
-            var prev = GUI.color;
-            GUI.color = new Color(prev.r, prev.g, prev.b, prev.a * InventoryJobsUnlearnedAlpha);
-            JobLines(row, out var top, out var note);
-            GUI.Label(top, DisplayText.Of(job), inventoryStatLeftStyle);
-            GUI.Label(note, Loc.T("Sin aprender · libro de principiante en el Mostrador", "Unlearned · buy manual at the Supply Counter"), JobNoteStyle);
-            GUI.color = prev;
-            return;
+            var job = (MainJob)i;
+            int level = guild.PlayerMainJobLevel(job);
+            var (_, current, need) = GatheringRules.ProgressFromExperience(guild.PlayerMainJobExperience(job));
+            DrawJobCard(new Rect(page.x, y + i * h, w, h - HudKit.Px(7f)), DisplayText.Of(job), level, level > 0 ? ArmourCraftTuning.RankAt(level) : null, current, need, level >= ShowcaseTuning.MaxMainJobLevel,
+                level > 0 ? MainJobBenefit(job, level) : Loc.T("Se aprende con un libro de principiante, en la tienda", "Learned from a beginner's book, at the shop"));
         }
-        var (_, current, need) = GatheringRules.ProgressFromExperience(guild.PlayerMainJobExperience(job));
-        DrawJobRow(row, DisplayText.Of(job), level, ArmourCraftTuning.RankAt(level), current, need, level >= ShowcaseTuning.MaxMainJobLevel, MainJobBenefit(job, level));
+        float x = page.x + w + gap;
+        HudKit.Heading(x, page.y, w, Loc.T("Recolección", "Gathering"));
+        for (int i = 0; i < GatherTuning.JobCount; i++)
+        {
+            var job = (GatherJob)i;
+            var (level, current, need) = GatheringRules.ProgressFromExperience(guild.ActivePlayerJobExperience(job));
+            DrawJobCard(new Rect(x, y + i * h, w, h - HudKit.Px(7f)), DisplayText.Of(job), level, null, current, need, level >= GatherTuning.MaxLevel, GatherJobBenefit(job, level));
+        }
     }
 
-    void DrawGatherJobRow(Rect row, GatherJob job)
+    // The level in big letters, the name with its rank, what it gives, and how far the next level is. Level 0: not learned.
+    static void DrawJobCard(Rect r, string name, int level, string rank, int current, int need, bool top, string gives)
     {
-        var (level, current, need) = GatheringRules.ProgressFromExperience(guild.ActivePlayerJobExperience(job));
-        DrawJobRow(row, DisplayText.Of(job), level, null, current, need, level >= GatherTuning.MaxLevel, GatherJobBenefit(job, level));
-    }
-
-    void DrawJobRow(Rect row, string name, int level, string rank, int current, int need, bool atCap, string benefit)
-    {
-        float s = UiTheme.Scale;
-        float gap = Mathf.Round(InventorySmallGap * s);
-        float nameW = Mathf.Round(InventoryJobNameWidth * s), levelW = Mathf.Round(InventoryJobLevelWidth * s);
-        float rankW = rank != null ? Mathf.Round(InventoryJobsRankWidth * s) : 0f;
-        JobLines(row, out var top, out var note);
-        GUI.Label(new Rect(top.x, top.y, nameW, top.height), name, inventoryStatLeftStyle);
-        GUI.Label(new Rect(top.x + nameW, top.y, levelW, top.height), Loc.IsEnglish ? $"Lv. {level}" : $"Nv. {level}", inventoryStatRightStyle);
-        float bx = top.x + nameW + levelW + gap;
-        if (rank != null) GUI.Label(new Rect(bx, top.y, rankW, top.height), rank, inventoryStatLeftStyle);
-        bx += rankW;
-        float barH = Mathf.Min(top.height, Mathf.Round(InventoryJobBarHeight * s));
-        DrawJobExperienceBar(new Rect(bx, top.y + (top.height - barH) * 0.5f, Mathf.Max(0f, top.xMax - bx), barH), current, need, atCap);
-        GUI.Label(note, benefit, JobNoteStyle);
-    }
-
-    static void JobLines(Rect row, out Rect top, out Rect note)
-    {
-        float lineH = Mathf.Floor(row.height * InventoryJobRowHeight / (InventoryJobRowHeight + InventoryInfoRowHeight + InventoryJobRowGap * 3f));
-        top = new Rect(row.x, row.y, row.width, lineH);
-        note = new Rect(row.x, row.y + lineH, row.width, Mathf.Max(0f, row.height - lineH - Mathf.Round(InventoryJobRowGap * 2f * UiTheme.Scale)));
+        bool known = level > 0;
+        HudKit.Card(r, back: known ? (Color?)null : new Color(0.10f, 0.16f, 0.32f, 0.35f));
+        HudKit.Fill(new Rect(r.x, r.y, HudKit.Px(3f), r.height), known ? HudKit.Good : HudKit.Dim);
+        HudKit.Text(new Rect(r.x + HudKit.Px(8f), r.y, HudKit.Px(48f), r.height), known ? level.ToString() : "—", 24f, known ? HudKit.Pale : HudKit.Dim, big: true, anchor: TextAnchor.MiddleCenter);
+        float x = r.x + HudKit.Px(66f), right = HudKit.Px(120f), half = r.height * 0.5f;
+        HudKit.Fit(new Rect(x, r.y + HudKit.Px(3f), r.xMax - right - x, half), rank != null ? $"{name}  <size={HudKit.Style(12.5f).fontSize}>{rank}</size>" : name, 16f, known ? HudKit.White : HudKit.Dim, big: true);
+        HudKit.Fit(new Rect(x, r.y + half, r.xMax - x - HudKit.Px(8f), half - HudKit.Px(3f)), gives, 12f, HudKit.Dim);
+        if (known) HudKit.Text(new Rect(r.xMax - right, r.y + HudKit.Px(3f), right - HudKit.Px(12f), half), top ? Loc.T("al máximo", "maxed") : $"{current} / {need} exp", 13f, HudKit.White, anchor: TextAnchor.MiddleRight);
+        HudKit.Tip(r, rank != null ? $"{name} · {rank}" : name, gives);
     }
 
     // Armour jobs: the best rarity and the quality range now, and the next rank's rarity. The rest give nothing by level yet.

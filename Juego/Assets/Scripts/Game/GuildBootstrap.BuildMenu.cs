@@ -420,11 +420,10 @@ public partial class GuildBootstrap
         var panel = new Rect(20f * s, 90f * s, w, h);
         GUI.Box(panel, GUIContent.none, UiTheme.Window);
         GUI.Box(panel, GUIContent.none, UiTheme.Window);
-        UiTheme.Corners(panel);
 
         float pad = 14f * s;
         float x = panel.x + pad, y = panel.y + pad, iw = w - pad * 2f;
-        GUI.Label(new Rect(x, y, iw, 26f * s), Loc.T("[ Guía de muebles esenciales ]", "[ Essential furniture guide ]"), buildDetailTitle);
+        GUI.Label(new Rect(x, y, iw, 26f * s), Loc.T("Guía de muebles esenciales", "Essential furniture guide"), buildDetailTitle);
         y += 32f * s;
         string[] lines = Loc.IsEnglish
             ? new[]

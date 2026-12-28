@@ -396,7 +396,7 @@ public partial class GuildBootstrap
 
         float s = UiTheme.Scale;
         GUILayout.BeginArea(new Rect(inner.x + 24f, inner.y + 18f, inner.width - 48f, inner.height - 36f));
-        GUILayout.Label(Loc.T("[ Destinos ]", "[ Destinations ]"), mapTitleStyle, GUILayout.Height(Mathf.Round(36f * s)));
+        GUILayout.Label(Loc.T("Destinos", "Destinations"), mapTitleStyle, GUILayout.Height(Mathf.Round(36f * s)));
         GUILayout.Space(8f);
 
         // Drawn map area with the town at the centre and the three destinations around it.

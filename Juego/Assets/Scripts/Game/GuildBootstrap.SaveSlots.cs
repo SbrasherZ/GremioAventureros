@@ -88,9 +88,9 @@ public partial class GuildBootstrap
         float gap = Mathf.Round(6f * s);
         GUILayout.Label(slotAction switch
         {
-            SlotAction.Save => Loc.T("[ Guardar partida ]", "[ Save game ]"),
-            SlotAction.Load => Loc.T("[ Cargar partida ]", "[ Load game ]"),
-            _ => Loc.T("[ Nueva partida: elige la ranura ]", "[ New game: pick a slot ]"),
+            SlotAction.Save => Loc.T("Guardar partida", "Save game"),
+            SlotAction.Load => Loc.T("Cargar partida", "Load game"),
+            _ => Loc.T("Nueva partida: elige la ranura", "New game: pick a slot"),
         }, UiTheme.WindowTitle);
         GUILayout.Space(Mathf.Round(8f * s));
 

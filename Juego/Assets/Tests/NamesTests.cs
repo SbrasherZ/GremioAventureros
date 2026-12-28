@@ -104,6 +104,30 @@ namespace AdventurersGuild.Core.Tests
         }
 
         [Test]
+        public void TalkingAfterTheHandshakeTellsOneThingAtATime()
+        {
+            var a = new Adventurer("Mira") { Traits = new List<string> { "greedy", "braggart" } };
+            var g = With(a);
+            g.Story = new NarrativeData { Traits = new List<Trait> { new Trait { Id = "greedy", Name = "Codicioso" }, new Trait { Id = "braggart", Name = "Fanfarrón" } } };
+            Assert.IsFalse(g.LearnAbout(a, out _), "a stranger tells nothing");
+            Assert.IsEmpty(g.KnownTraitsOf(a));
+            g.ShakeHands(a);
+            Assert.IsTrue(g.LearnAbout(a, out var first));
+            Assert.AreEqual("greedy", first.Id);
+            Assert.IsFalse(g.KnowsGoalOf(a));
+            Assert.IsTrue(g.LearnAbout(a, out var goal));
+            Assert.IsNull(goal, "then what they are after");
+            Assert.IsTrue(g.KnowsGoalOf(a));
+            Assert.IsFalse(g.KnowsAllOf(a));
+            var back = SaveFormat.Restore(SaveFormat.Read(SaveFormat.Write(SaveFormat.Capture(g)))).Adventurers[0];
+            Assert.AreEqual((1, true), (back.TraitsKnown, back.GoalKnown));
+            Assert.IsTrue(g.LearnAbout(a, out var second));
+            Assert.AreEqual("braggart", second.Id);
+            Assert.IsTrue(g.KnowsAllOf(a));
+            Assert.IsFalse(g.LearnAbout(a, out _));
+        }
+
+        [Test]
         public void SomeoneWhoDislikesThePlayerRefusesTheHand()
         {
             var a = new Adventurer("Bram") { BossRelation = Guild.HandshakeRefuseRelation };

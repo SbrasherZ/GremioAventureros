@@ -476,7 +476,6 @@ public partial class GuildBootstrap
             case PausePage.Slots: DrawSaveSlots(); break;
         }
         GUILayout.EndArea();
-        UiTheme.Corners(area);
     }
 
     void DrawPauseMain()
@@ -485,7 +484,7 @@ public partial class GuildBootstrap
         float btnH = Mathf.Round(PauseButtonHeight * s);
         float gap = Mathf.Round(4f * s);
 
-        GUILayout.Label(Loc.T("[ Pausa ]", "[ Pause ]"), UiTheme.WindowTitle);
+        GUILayout.Label(Loc.T("Pausa", "Pause"), UiTheme.WindowTitle);
         GUILayout.Space(Mathf.Round(10f * s));
         pauseMainScroll = GUILayout.BeginScrollView(pauseMainScroll, GUILayout.ExpandHeight(true));
         if (GUILayout.Button(Loc.T("Continuar", "Resume"), UiTheme.Button, GUILayout.Height(btnH))) ClosePauseMenu();
@@ -535,7 +534,7 @@ public partial class GuildBootstrap
         float scrollInnerW = Mathf.Max(120f, windowWidth - UiTheme.Window.padding.horizontal - 24f);
         string accentHex = ColorUtility.ToHtmlStringRGB(UiTheme.AccentColor);
 
-        GUILayout.Label(Loc.T("[ Controles ]", "[ Controls ]"), UiTheme.WindowTitle);
+        GUILayout.Label(Loc.T("Controles", "Controls"), UiTheme.WindowTitle);
         GUILayout.Space(Mathf.Round(8f * s));
         controlsScroll = GUILayout.BeginScrollView(controlsScroll, GUILayout.ExpandHeight(true));
         var groups = Loc.IsEnglish ? ControlGroupsEn : ControlGroupsEs;
@@ -581,7 +580,7 @@ public partial class GuildBootstrap
         string accentHex = ColorUtility.ToHtmlStringRGB(UiTheme.AccentColor);
         var page = TutorialPages[tutorialPage];
 
-        GUILayout.Label(Loc.T("[ Tutorial ]", "[ Guide ]"), UiTheme.WindowTitle);
+        GUILayout.Label(Loc.T("Tutorial", "Guide"), UiTheme.WindowTitle);
         GUILayout.Space(Mathf.Round(6f * s));
         string title = Loc.T(page.EsTitle, page.EnTitle);
         string body = Loc.T(page.EsBody, page.EnBody);
@@ -615,7 +614,7 @@ public partial class GuildBootstrap
         float tightGap = Mathf.Round(4f * s);
         string accentHex = ColorUtility.ToHtmlStringRGB(UiTheme.AccentColor);
 
-        GUILayout.Label(Loc.T("[ Opciones ]", "[ Options ]"), UiTheme.WindowTitle);
+        GUILayout.Label(Loc.T("Opciones", "Options"), UiTheme.WindowTitle);
         GUILayout.Space(Mathf.Round(6f * s));
 
         // Top horizontal category bar

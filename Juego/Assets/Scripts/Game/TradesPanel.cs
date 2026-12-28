@@ -23,10 +23,9 @@ public sealed class TradesPanel : GuildPanel
         var box = new Rect((Screen.width - w) * 0.5f, (Screen.height - h) * 0.5f, w, h);
         GUI.Box(box, GUIContent.none, UiTheme.Window);
         GUI.Box(box, GUIContent.none, UiTheme.Window);
-        UiTheme.Corners(box);
 
         float pad = 16f * s, x = box.x + pad, y = box.y + pad, iw = w - pad * 2f;
-        GUI.Label(new Rect(x, y, iw, 28f * s), Loc.T("[ Cocina y Oficios · Minijuegos ]", "[ Kitchen & Trades · Minigames ]"), UiTheme.WindowTitle);
+        GUI.Label(new Rect(x, y, iw, 28f * s), Loc.T("Cocina y Oficios · Minijuegos", "Kitchen & Trades · Minigames"), UiTheme.WindowTitle);
         y += 34f * s;
 
         GUI.Label(new Rect(x, y, iw, 22f * s), guild.PlayerMainJobLevel(MainJob.Cook) > 0

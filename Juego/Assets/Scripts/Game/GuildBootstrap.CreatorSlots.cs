@@ -87,7 +87,6 @@ public partial class GuildBootstrap
             GUILayout.EndHorizontal();
         }
         GUILayout.EndVertical();
-        UiTheme.Corners(GUILayoutUtility.GetLastRect());
         GUILayout.EndArea();
     }
 }

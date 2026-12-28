@@ -177,7 +177,6 @@ public partial class GuildBootstrap
         float w = Mathf.Min(ClassTutorialWidth * s, Screen.width - 40f), h = 86f * s, pad = 12f * s;
         var box = new Rect((Screen.width - w) * 0.5f, ClassTutorialTop * s, w, h);
         GUI.Box(box, GUIContent.none, UiTheme.Window);
-        UiTheme.Corners(box);
         float x = box.x + pad, inner = w - pad * 2f;
         UiTheme.FitLabel(new Rect(x, box.y + 6f * s, inner, 24f * s),
             Loc.T("[ Tutorial ] Acabas de reencarnar y todavía no tienes clase.", "[ Tutorial ] You have just reincarnated and have no class yet."),
@@ -213,7 +212,6 @@ public partial class GuildBootstrap
         var window = new Rect((Screen.width - w) * 0.5f, (Screen.height - h) * 0.5f, w, h);
         GUI.Box(window, GUIContent.none, UiTheme.Window);
         GUI.Box(window, GUIContent.none, UiTheme.Window); // twice: the theme's window is see-through and this one holds a lot of text
-        UiTheme.Corners(window);
         float pad = 18f * s;
         var inner = new Rect(window.x + pad, window.y + pad, w - pad * 2f, h - pad * 2f);
         if (classPage == ClassPage.Classes) DrawClassList(inner, s);
@@ -336,8 +334,7 @@ public partial class GuildBootstrap
             if (tag != null) UiTheme.FitLabel(new Rect(row.x + gap + nameW, row.y, tagW, row.height), tag, classAccentStyle);
             float bx = row.xMax - gap - btn * 2f - valueW, by = row.y + (row.height - btn) * 0.5f;
             float dx = row.x + gap * 2f + nameW + tagW;
-            string gives = StatGives(stat);
-            UiTheme.FitLabel(new Rect(dx, row.y, bx - dx - gap, row.height), gives.Substring(gives.IndexOf(':') + 2), classSmallStyle);
+            UiTheme.FitLabel(new Rect(dx, row.y, bx - dx - gap, row.height), StatShortEffect(stat), classSmallStyle);
             GUI.enabled = stats.CanRefund(stat);
             if (GUI.Button(new Rect(bx, by, btn, btn), "−", UiTheme.Button)) stats.Refund(stat);
             GUI.enabled = true;

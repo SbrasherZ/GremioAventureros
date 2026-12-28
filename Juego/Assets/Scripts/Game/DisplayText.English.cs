@@ -17,7 +17,7 @@ public static partial class DisplayText
     static readonly string[] WeekdayNamesEn = { "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday" };
     static readonly string[] ClassNamesEn = { "Warrior", "Knight", "Brawler", "Thief", "Marksman", "Sorcerer", "Warlock", "Healer" };
     static readonly string[] GatherJobNamesEn = { "Miner", "Woodcutter", "Skinner", "Herbalist", "Farmer", "Hunter", "Fisher" };
-    static readonly string[] MainJobNamesEn = { "Blacksmith", "Tanner", "Tailor", "Cook", "Carpenter", "Alchemist", "Builder" };
+    static readonly string[] MainJobNamesEn = { "Blacksmith", "Tanner", "Tailor", "Cook", "Carpenter", "Alchemist", "Builder", "Appraiser" };
 
     static readonly string[] TypeNamesEn =
     {
@@ -188,6 +188,9 @@ public static partial class DisplayText
         "fast, skittish prey—creep through tall grass",
         "roams the meadow in herds and bolts at danger",
         "a solitary giant—when it rears up on two legs, dodge clear",
+        "quick undead blade; parry its lunge or strike with light",
+        "slow relentless corpse; keep your distance and burn it",
+        "floating wraith; purge its curse with light",
     };
 
     static readonly string[] WeightNamesEn = { "Light", "Medium", "Heavy" };

@@ -20,11 +20,39 @@ public class HoloMenuTests : GuildSceneFixture
     static readonly FieldInfo HoloClockField = typeof(GuildBootstrap).GetField("HoloClockForTest", AnyStatic);
     static readonly Type UrpCamDataType = Type.GetType("UnityEngine.Rendering.Universal.UniversalAdditionalCameraData, Unity.RenderPipelines.Universal.Runtime");
 
+    // These are the 3D panel's: Tab opens on it only with the switch on (DECISIONES 2026-12-28).
+    static readonly FieldInfo HoloPanelSwitch = typeof(GuildBootstrap).GetField("TabOpensOnHoloPanel", AnyStatic);
+
+    [SetUp]
+    public void OpenOnTheHoloPanel() => HoloPanelSwitch.SetValue(null, true);
+
     [TearDown]
     public void ResetHoloTestState()
     {
+        HoloPanelSwitch.SetValue(null, false);
         SetHoloClock(null);
         Time.timeScale = 1f;
+    }
+
+    // As the game is played: Tab opens the player's window on "Personaje", with the 3D panel out of sight.
+    [UnityTest, Timeout(60000)]
+    public IEnumerator TabOpensThePlayersWindow()
+    {
+        HoloPanelSwitch.SetValue(null, false);
+        PlaceBossInOpenHall();
+        yield return null;
+        yield return Press(Key.Tab);
+        yield return WaitReal(0.6f);
+        Assert.AreEqual("Open", Game.HoloMenuStateName);
+        Assert.AreEqual("Stats", Game.CurrentInventoryPage);
+        Assert.Greater(Game.HoloWindowAlpha, 0.99f);
+        Assert.Greater(Game.HoloImguiAlpha, 0.99f);
+        Assert.Less(Game.HoloTextAlpha, 0.01f);
+        Assert.Less(Game.HoloFrameReveal, 0.01f);
+        yield return Press(Key.Tab);
+        yield return WaitReal(0.5f);
+        Assert.AreEqual("Closed", Game.HoloMenuStateName);
+        Assert.IsFalse(Game.InventoryMenuShown);
     }
 
     // a) One TAB opens: InventoryMenuShown true and Opening immediately; after release and 0.6 s real,

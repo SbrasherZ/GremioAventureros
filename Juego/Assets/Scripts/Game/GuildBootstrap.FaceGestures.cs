@@ -65,7 +65,6 @@ public partial class GuildBootstrap
             if (UiTheme.FitButton($"{i + 1}. {DisplayText.FaceGesture(FaceMoods.Gestures[i].Id)}", UiTheme.Button, rowH))
                 PlayBossFaceGesture(i);
         GUILayout.EndVertical();
-        UiTheme.Corners(GUILayoutUtility.GetLastRect());
         GUILayout.EndArea();
     }
 }

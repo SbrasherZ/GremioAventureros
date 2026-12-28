@@ -102,12 +102,12 @@ public class LettersUiTests : GuildSceneFixture
         StringAssert.Contains("Revisar el buzón", prompt.rows[0].label);
         StringAssert.Contains("2", prompt.rows[0].label, "Prompt text must include the unread letter count");
 
-        // Pressing E opens the Boss menu directly on the Cartas tab.
+        // Pressing E opens the Boss menu directly on the Correo tab.
         yield return Press(Key.E);
         Assert.IsTrue(Game.BossMenuShown, "Pressing E at mailbox should open Boss menu");
         var bossTabField = typeof(GuildBootstrap).GetField("bossTab", Any);
         Assert.IsNotNull(bossTabField);
-        Assert.AreEqual("Letters", bossTabField.GetValue(Game).ToString(), "Mailbox should open Boss menu directly on Cartas tab");
+        Assert.AreEqual("Mail", bossTabField.GetValue(Game).ToString(), "Mailbox should open Boss menu directly on Correo tab, where the letters are");
 
         // Accept -> post delivery errand -> stock resource -> fulfill via Guild API without exceptions.
         int copperBefore = guild.Copper;

@@ -10,14 +10,6 @@ public partial class GuildBootstrap
 {
     enum CounterMenuTab { Guild, Resources, Books, Utensils, Armour, Appraisal }
 
-    const float ShowcaseMenuWidth = 840f;
-    const float ShowcaseMenuHeight = 540f;
-    const float ShowcaseTabHeight = 32f;
-    const float ShowcasePriceWidth = 96f;
-    const float ShowcaseBuyButtonWidth = 96f;
-    const float ShowcaseBulkButtonWidth = 58f;
-    const float ShowcaseToggleButtonWidth = 96f;
-    const float ShowcasePutWeaponsButtonWidth = 220f;
     const int ShowcaseBulkUnits = 10;
     const int ShowcaseListingStepDivisor = 20;
 
@@ -34,7 +26,6 @@ public partial class GuildBootstrap
 
     bool showShowcaseMenu;
     CounterMenuTab counterMenuTab = CounterMenuTab.Guild;
-    Vector2 showcaseScroll;
     string showcaseFeedback;
 
     public bool ShowcaseMenuShown => showShowcaseMenu;
@@ -61,7 +52,7 @@ public partial class GuildBootstrap
     {
         if (showShowcaseMenu) return;
         showShowcaseMenu = true;
-        showcaseScroll = Vector2.zero;
+        ForgetGoods();
         showcaseFeedback = null;
         showReports = showWall = showTown = showLog = false;
         inspectedNpc = null;
@@ -212,463 +203,54 @@ public partial class GuildBootstrap
     void DrawShowcaseMenu()
     {
         if (!showShowcaseMenu || guild == null) return;
-        EnsureBossMenuStyles();
-
-        float s = UiTheme.Scale;
-        float width = Mathf.Min(Mathf.Round(ShowcaseMenuWidth * s), Screen.width - 40f);
-        float height = Mathf.Min(Mathf.Round(ShowcaseMenuHeight * s), Screen.height - 40f);
-        float tabH = Mathf.Round(ShowcaseTabHeight * s);
-        float btnH = Mathf.Round(BossButtonHeight * s);
-        float closeW = Mathf.Round(BossCloseButtonWidth * s);
-        var area = new Rect((Screen.width - width) * 0.5f, (Screen.height - height) * 0.5f, width, height);
-
-        bool switchToWeapons = false;
-        GUILayout.BeginArea(area, pauseBoxStyle);
-        GUILayout.Label(Loc.T("[ Tienda del gremio ]", "[ Guild Shop ]"), pauseTitleStyle);
-        GUILayout.Space(Mathf.Round(6f * s));
-
-        GUILayout.BeginHorizontal();
-        for (int i = 0; i < 6; i++)
+        var r = HudKit.BeginMenu(GoodsWidth, GoodsHeight, Loc.T("Tienda del gremio", "Guild shop"), out bool close);
+        var page = new Rect(r.x + P(26f), r.y + P(60f), r.width - P(52f), r.height - P(80f));
+        // The Boss orders the Crown's goods in the office.
+        var tabs = AdventurerMode ? (CounterMenuTab[])Enum.GetValues(typeof(CounterMenuTab)) : new[] { CounterMenuTab.Guild, CounterMenuTab.Armour, CounterMenuTab.Appraisal };
+        int at = Mathf.Max(0, Array.IndexOf(tabs, counterMenuTab)), now = HudKit.Tabs(page.x, r.y + P(24f), Array.ConvertAll(tabs, CounterTabLabel), at);
+        if (now != at || counterMenuTab != tabs[now])
         {
-            var tab = (CounterMenuTab)i;
-            if (!AdventurerMode && (tab is CounterMenuTab.Resources or CounterMenuTab.Books or CounterMenuTab.Utensils)) continue; // the Boss orders those in the office
-            GUI.contentColor = tab == counterMenuTab ? UiTheme.AccentColor : Color.white;
-            if (UiTheme.FitButton(CounterTabLabel(tab), UiTheme.Button, tabH))
-            {
-                counterMenuTab = tab;
-                showcaseScroll = Vector2.zero;
-                showcaseFeedback = null;
-            }
+            counterMenuTab = tabs[now];
+            ForgetGoods();
+            showcaseFeedback = null;
         }
-        GUI.contentColor = Color.white;
-        GUILayout.EndHorizontal();
-        GUILayout.Space(Mathf.Round(6f * s));
+        page.yMin += P(8f);
 
-        // The Boss sees whichever purse pays in the open tab: the till for the guild's business, their own for the rest.
-        string moneyLine;
-        if (!AdventurerMode && counterMenuTab == CounterMenuTab.Guild)
-            moneyLine = Loc.IsEnglish
-                ? $"Guild coffers: {Currency.Format(guild.Copper)} · {SlotsLine()}"
-                : $"Caja del gremio: {Currency.Format(guild.Copper)} · {SlotsLine()}";
-        else if (!AdventurerMode && counterMenuTab == CounterMenuTab.Armour && !guild.CrownArmourPack)
-            moneyLine = Loc.IsEnglish ? $"Guild coffers: {Currency.Format(guild.Copper)}" : $"Caja del gremio: {Currency.Format(guild.Copper)}";
-        else
-            moneyLine = (Loc.IsEnglish
-                ? $"Your coin: {Currency.Format(guild.PlayerCopper)} · free bag slots: {guild.PlayerGear.FreeCells}/{BossGear.BackpackSize}"
-                : $"Tus monedas: {Currency.Format(guild.PlayerCopper)} · huecos libres en mochila: {guild.PlayerGear.FreeCells}/{BossGear.BackpackSize}")
-                + (AdventurerMode || counterMenuTab == CounterMenuTab.Appraisal ? "" : $" · {SlotsLine()}");
-        CoinIcons.LayoutLabel(moneyLine, pauseHeadingStyle);
+        // The purse that pays in the open tab: the till for the guild's business, the player's own for the rest.
+        bool till = !AdventurerMode && counterMenuTab is CounterMenuTab.Guild or CounterMenuTab.Armour;
+        string purse = till ? Loc.T($"Caja {Currency.Format(guild.Copper)}", $"Coffers {Currency.Format(guild.Copper)}") : Loc.T($"Tus monedas {Currency.Format(guild.PlayerCopper)}", $"Your coin {Currency.Format(guild.PlayerCopper)}");
+        HudKit.Text(new Rect(page.x, r.y + P(24f), page.width - P(110f), P(28f)), purse + (till ? "     " + Capital(SlotsLine()) : ""), 15f, HudKit.Pale, anchor: TextAnchor.MiddleRight);
 
-        if (AdventurerMode && !guild.GuildShopOpen)
-        {
-            GUI.contentColor = UiTheme.WarningColor;
-            GUILayout.Label(Loc.T("La tienda está cerrada: no hay recepcionista atendiendo.", "The shop is closed — no receptionist on duty."), pauseHeadingStyle);
-            GUI.contentColor = Color.white;
-        }
-        if (!string.IsNullOrEmpty(showcaseFeedback))
-        {
-            GUI.contentColor = UiTheme.AccentColor;
-            CoinIcons.LayoutLabel(showcaseFeedback, pauseBodyStyle);
-            GUI.contentColor = Color.white;
-        }
-
-        GUILayout.Space(Mathf.Round(6f * s));
+        var line = new Rect(page.x, page.yMax - P(34f), page.width, P(34f));
+        string word = AdventurerMode && !guild.GuildShopOpen ? Loc.T("La tienda está cerrada: no hay recepcionista.", "The shop is closed: no receptionist on duty.") : showcaseFeedback;
+        bool counter = !AdventurerMode && counterMenuTab == CounterMenuTab.Guild, toWeapons = false;
+        if (counter || !string.IsNullOrEmpty(word)) page.yMax -= P(44f);
         switch (counterMenuTab)
         {
             case CounterMenuTab.Guild:
-                if (AdventurerMode) DrawCounterGuildAdventurerTab(s);
-                else DrawCounterGuildBossTab(s, ref switchToWeapons);
+                DrawGoods(page, AdventurerMode ? GuildStockForAdventurer() : CounterGoods(), Loc.T("No hay nada a la venta.", "Nothing for sale."));
                 break;
-            case CounterMenuTab.Resources:
-                DrawCrownShowcaseTab(ShowcaseTab.Resources, s);
-                break;
-            case CounterMenuTab.Books:
-                DrawCrownShowcaseTab(ShowcaseTab.Books, s);
-                break;
-            case CounterMenuTab.Utensils:
-                DrawCrownShowcaseTab(ShowcaseTab.Utensils, s);
-                break;
-            case CounterMenuTab.Armour:
-                DrawCounterArmourTab(s);
-                break;
-            case CounterMenuTab.Appraisal:
-                DrawCounterAppraisalTab(s);
-                break;
+            case CounterMenuTab.Resources: DrawGoods(page, CrownGoods(ShowcaseTab.Resources), Loc.T("Hoy no hay.", "None today.")); break;
+            case CounterMenuTab.Books: DrawGoods(page, CrownGoods(ShowcaseTab.Books), Loc.T("Hoy no hay.", "None today.")); break;
+            case CounterMenuTab.Utensils: DrawGoods(page, CrownGoods(ShowcaseTab.Utensils), Loc.T("Hoy no hay.", "None today.")); break;
+            case CounterMenuTab.Armour: DrawCounterArmourTab(page); break;
+            default: DrawGoods(page, WeaponsToAppraise(), Loc.T("No llevas armas sin tasar.", "You carry nothing to appraise.")); break;
         }
+        float wordX = line.x;
+        if (counter)
+        {
+            if (HudKit.Button(new Rect(line.x + P(5f), line.y, P(170f), line.height), Loc.T("Rellenar todo", "Refill all")) && guild.FillShop() > 0) Save();
+            toWeapons = HudKit.Button(new Rect(line.x + P(185f), line.y, P(210f), line.height), Loc.T("Poner armas a la venta", "Put weapons on sale"), HudKit.Look.Dark);
+            wordX += P(412f);
+        }
+        if (!string.IsNullOrEmpty(word)) HudKit.Fit(new Rect(wordX, line.y, line.xMax - wordX, line.height), word, 14.5f, AdventurerMode && !guild.GuildShopOpen ? HudKit.Danger : HudKit.Good);
+        HudKit.EndMenu();
 
-        GUILayout.Space(Mathf.Round(6f * s));
-        GUILayout.BeginHorizontal();
-        DrawCloseKeyHint();
-        GUILayout.FlexibleSpace();
-        if (UiTheme.FitButton(Loc.T("Cerrar", "Close"), UiTheme.Button, closeW, btnH))
-            CloseShowcaseMenu();
-        GUILayout.EndHorizontal();
-        GUILayout.EndArea();
-        UiTheme.Corners(area);
-
-        if (switchToWeapons)
+        if (close) CloseShowcaseMenu();
+        else if (toWeapons)
         {
             CloseShowcaseMenu();
             OpenStorageWeaponsTab();
         }
-    }
-
-    void DrawCounterGuildBossTab(float s, ref bool switchToWeapons)
-    {
-        float btnH = Mathf.Round(BossButtonHeight * s);
-        float smallW = Mathf.Round(StorageSmallButtonWidth * s);
-        float priceW = Mathf.Round(ShowcasePriceWidth * s);
-        float toggleW = Mathf.Round(ShowcaseToggleButtonWidth * s);
-        float putWeaponsW = Mathf.Round(ShowcasePutWeaponsButtonWidth * s);
-
-        GUILayout.BeginHorizontal();
-        if (UiTheme.FitButton(Loc.T("Poner armas a la venta", "Put weapons on sale"), UiTheme.Button, putWeaponsW, btnH))
-            switchToWeapons = true;
-        if (UiTheme.FitButton(Loc.T("Rellenar todo", "Refill all"), UiTheme.Button, putWeaponsW, btnH) && guild.FillShop() > 0) Save();
-        GUILayout.FlexibleSpace();
-        GUILayout.EndHorizontal();
-        GUILayout.Space(Mathf.Round(6f * s));
-
-        showcaseScroll = GUILayout.BeginScrollView(showcaseScroll, GUILayout.ExpandWidth(true), GUILayout.ExpandHeight(true));
-
-        DrawShopSlots(s, btnH);
-
-        GUILayout.Space(Mathf.Round(8f * s));
-        GUILayout.Label(Loc.IsEnglish ? $"Weapons for sale ({guild.SaleList.Count})" : $"Armas en venta ({guild.SaleList.Count})", pauseHeadingStyle);
-        GUILayout.Space(Mathf.Round(4f * s));
-
-        if (guild.SaleList.Count == 0)
-        {
-            GUILayout.Label(Loc.T("No hay armas a la venta.", "No weapons for sale."), pauseBodyStyle);
-        }
-        else
-        {
-            var offers = new List<SaleOffer>(guild.SaleList);
-            foreach (var offer in offers)
-            {
-                if (offer?.Weapon == null) continue;
-                var w = offer.Weapon;
-                int approxValue = w.AppraisedValue ?? guild.SuggestedPrice(w);
-
-                GUILayout.BeginHorizontal();
-                GUILayout.BeginVertical(GUILayout.ExpandWidth(true));
-                GUI.contentColor = WeaponModel.RarityColor[(int)w.Rarity];
-                GUILayout.Label(DisplayText.WeaponName(w), pauseHeadingStyle);
-                GUI.contentColor = Color.white;
-                CoinIcons.LayoutLabel(
-                    Loc.IsEnglish
-                        ? $"{DisplayText.Of(w.Rarity)} · Damage {w.Damage} · Est. value: ≈{Currency.Format(approxValue)}"
-                        : $"{DisplayText.Of(w.Rarity)} · Daño {w.Damage} · Valor aprox.: ≈{Currency.Format(approxValue)}",
-                    pauseBodyStyle);
-                DrawCompactWeaponMagicLines(w);
-                GUILayout.EndVertical();
-
-                bool prevEnabled = GUI.enabled;
-                bool canDec = offer.Price > 1;
-                GUI.enabled = canDec;
-                if (UiTheme.FitButton("−", canDec ? UiTheme.Button : UiTheme.ButtonOff, smallW, btnH) && canDec)
-                    AdjustSalePrice(offer, -1);
-                GUI.enabled = prevEnabled;
-
-                CoinIcons.LayoutLabel(Currency.Format(offer.Price), pauseHeadingStyle, GUILayout.Width(priceW));
-
-                if (UiTheme.FitButton("+", UiTheme.Button, smallW, btnH))
-                    AdjustSalePrice(offer, 1);
-
-                if (UiTheme.FitButton(Loc.T("Quitar", "Remove"), UiTheme.Button, toggleW, btnH))
-                {
-                    if (guild.TakeOffSale(w))
-                    {
-                        Log(Loc.IsEnglish ? $"Removed from sale: {DisplayText.WeaponName(w)}" : $"Retirado de la venta: {DisplayText.WeaponName(w)}", LogTab.Sales);
-                        Save();
-                    }
-                }
-                GUILayout.EndHorizontal();
-                GUILayout.Space(Mathf.Round(4f * s));
-            }
-        }
-
-        GUILayout.EndScrollView();
-    }
-
-    void DrawCounterGuildAdventurerTab(float s)
-    {
-        float btnH = Mathf.Round(BossButtonHeight * s);
-        float priceW = Mathf.Round(ShowcasePriceWidth * s);
-        float buyW = Mathf.Round(ShowcaseBuyButtonWidth * s);
-        float bulkW = Mathf.Round(ShowcaseBulkButtonWidth * s);
-
-        var listedResources = new List<(Resource r, int units)>();
-        if (narrative?.Resources != null)
-        {
-            foreach (var r in narrative.Resources)
-            {
-                if (Guild.IsGoods(r) || !guild.IsListed(r.Id)) continue;
-                int units = guild.OnShelf(r.Id);
-                if (units > 0)
-                    listedResources.Add((r, units));
-            }
-        }
-
-        var offers = new List<SaleOffer>();
-        foreach (var offer in guild.SaleList)
-            if (offer?.Weapon != null && !Weapon.HasHiddenMagic(offer.Weapon))
-                offers.Add(offer);
-
-        if (listedResources.Count == 0 && offers.Count == 0)
-        {
-            GUILayout.Label(Loc.T("El gremio no tiene recursos ni armas a la venta.", "The guild has no resources or weapons for sale."), pauseBodyStyle);
-            GUILayout.FlexibleSpace();
-            return;
-        }
-
-        showcaseScroll = GUILayout.BeginScrollView(showcaseScroll, GUILayout.ExpandWidth(true), GUILayout.ExpandHeight(true));
-
-        if (listedResources.Count > 0)
-        {
-            GUILayout.Label(Loc.T("Recursos del gremio", "Guild resources"), pauseHeadingStyle);
-            GUILayout.Space(Mathf.Round(4f * s));
-            foreach (var (r, units) in listedResources)
-            {
-                int unitPrice = guild.ListedResourcePlayerPrice(r.Id);
-                string reason1 = GuildListingCannotBuyReason(r, 1, units);
-                bool canBuy1 = reason1 == null;
-                string reason10 = GuildListingCannotBuyReason(r, ShowcaseBulkUnits, units);
-                bool canBuy10 = reason10 == null;
-                string unitName = ResourceText.Name(guild, r.Id, plural: false);
-                string label = !string.IsNullOrEmpty(unitName) ? Capital(unitName) : r.Id;
-
-                GUILayout.BeginHorizontal();
-                GUILayout.Label($"{label} · ×{units}", pauseBodyStyle, GUILayout.ExpandWidth(true));
-                CoinIcons.LayoutLabel(Currency.Format(unitPrice), pauseHeadingStyle, GUILayout.Width(priceW));
-
-                bool prevEnabled = GUI.enabled;
-                GUI.enabled = canBuy1;
-                if (UiTheme.FitButton(Loc.T("Comprar", "Buy"), canBuy1 ? UiTheme.Button : UiTheme.ButtonOff, buyW, btnH) && canBuy1)
-                    BuyGuildListedItem(r, 1);
-                GUI.enabled = canBuy10;
-                if (UiTheme.FitButton($"x{ShowcaseBulkUnits}", canBuy10 ? UiTheme.Button : UiTheme.ButtonOff, bulkW, btnH) && canBuy10)
-                    BuyGuildListedItem(r, ShowcaseBulkUnits);
-                GUI.enabled = prevEnabled;
-                GUILayout.EndHorizontal();
-
-                if (reason1 != null)
-                {
-                    GUI.contentColor = UiTheme.WarningColor;
-                    GUILayout.Label(reason1, UiTheme.WindowSmall);
-                    GUI.contentColor = Color.white;
-                }
-                GUILayout.Space(Mathf.Round(4f * s));
-            }
-        }
-
-        if (offers.Count > 0)
-        {
-            if (listedResources.Count > 0) GUILayout.Space(Mathf.Round(8f * s));
-            GUILayout.Label(Loc.T("Armas en venta", "Weapons for sale"), pauseHeadingStyle);
-            GUILayout.Space(Mathf.Round(4f * s));
-            foreach (var offer in offers)
-            {
-                var w = offer.Weapon;
-                int effectivePrice = guild.GuildWeaponPlayerPrice(offer);
-                int approxValue = w.AppraisedValue ?? guild.SuggestedPrice(w);
-                string reason = GuildWeaponCannotBuyReason(offer);
-                bool canBuy = reason == null;
-
-                GUILayout.BeginHorizontal();
-                GUILayout.BeginVertical(GUILayout.ExpandWidth(true));
-                GUI.contentColor = WeaponModel.RarityColor[(int)w.Rarity];
-                GUILayout.Label(DisplayText.WeaponName(w), pauseHeadingStyle);
-                GUI.contentColor = Color.white;
-                CoinIcons.LayoutLabel(
-                    Loc.IsEnglish
-                        ? $"{DisplayText.Of(w.Rarity)} · Damage {w.Damage} · Est. value: ≈{Currency.Format(approxValue)}"
-                        : $"{DisplayText.Of(w.Rarity)} · Daño {w.Damage} · Valor aprox.: ≈{Currency.Format(approxValue)}",
-                    pauseBodyStyle);
-                DrawCompactWeaponMagicLines(w);
-                GUILayout.EndVertical();
-
-                CoinIcons.LayoutLabel(Currency.Format(effectivePrice), pauseHeadingStyle, GUILayout.Width(priceW));
-
-                bool prevEnabled = GUI.enabled;
-                GUI.enabled = canBuy;
-                if (UiTheme.FitButton(Loc.T("Comprar", "Buy"), canBuy ? UiTheme.Button : UiTheme.ButtonOff, buyW, btnH) && canBuy)
-                    BuyGuildWeaponItem(offer);
-                GUI.enabled = prevEnabled;
-                GUILayout.EndHorizontal();
-
-                if (reason != null)
-                {
-                    GUI.contentColor = UiTheme.WarningColor;
-                    GUILayout.Label(reason, UiTheme.WindowSmall);
-                    GUI.contentColor = Color.white;
-                }
-                GUILayout.Space(Mathf.Round(4f * s));
-            }
-        }
-
-        GUILayout.EndScrollView();
-    }
-
-    void DrawCrownShowcaseTab(ShowcaseTab tab, float s)
-    {
-        float btnH = Mathf.Round(BossButtonHeight * s);
-        float priceW = Mathf.Round(ShowcasePriceWidth * s);
-        float buyW = Mathf.Round(ShowcaseBuyButtonWidth * s);
-        float bulkW = Mathf.Round(ShowcaseBulkButtonWidth * s);
-
-        var items = guild.ShowcaseItems(tab);
-        if (items.Count == 0)
-        {
-            GUILayout.Label(Loc.T("No hay artículos disponibles en esta pestaña.", "No items available in this tab."), pauseBodyStyle);
-            GUILayout.FlexibleSpace();
-            return;
-        }
-
-        showcaseScroll = GUILayout.BeginScrollView(showcaseScroll, GUILayout.ExpandWidth(true), GUILayout.ExpandHeight(true));
-        bool showBulk = tab == ShowcaseTab.Resources;
-        bool ammoBlock = false;
-        for (int i = 0; i < items.Count; i++)
-        {
-            var r = items[i];
-            // Arrows and bolts go by the sheaf; the last one is cut to what still fits in the quiver.
-            int sheaf = 1;
-            int? quiver = null;
-            if (Ammo.KindOf(r.Id) is AmmoKind ammoKind)
-            {
-                quiver = guild.PlayerGear.AmmoCount(ammoKind);
-                sheaf = Mathf.Clamp(AmmoTuning.QuiverSize - quiver.Value, 1, AmmoTuning.BundleSize);
-                if (!ammoBlock) UiTheme.Block(
-                    Loc.IsEnglish ? $"Ammunition, in bundles of {AmmoTuning.BundleSize}" : $"Munición, en haces de {AmmoTuning.BundleSize}",
-                    pauseBodyStyle, UiTheme.AccentColor);
-                ammoBlock = true;
-            }
-            int unitPrice = guild.ShowcasePlayerPrice(r) * sheaf;
-            string reason1 = ShowcaseCannotBuyReason(r, sheaf);
-            bool canBuy1 = reason1 == null;
-            string reason10 = showBulk ? ShowcaseCannotBuyReason(r, ShowcaseBulkUnits) : null;
-            bool canBuy10 = showBulk && reason10 == null;
-            string unitName = ResourceText.Name(guild, r.Id, plural: false);
-            string unitsName = ResourceText.Name(guild, r.Id, plural: true);
-            string label = !string.IsNullOrEmpty(unitName) ? Capital(unitName) : r.Id;
-            if (r.Id == ShowcaseTuning.CanteenId)
-                label += $" ({guild.PlayerCanteens()}/{ShowcaseTuning.CanteenCarry})";
-            if (quiver.HasValue)
-                label = $"{Capital(unitsName)} ({quiver.Value}/{AmmoTuning.QuiverSize})";
-
-            GUILayout.BeginHorizontal();
-            if (quiver.HasValue && GearIcons.OfResource(r.Id) is Texture2D ammoIcon)
-                GUILayout.Label(ammoIcon, GUILayout.Width(btnH), GUILayout.Height(btnH));
-            GUILayout.Label(label, pauseBodyStyle, GUILayout.ExpandWidth(true));
-            CoinIcons.LayoutLabel(Currency.Format(unitPrice), pauseHeadingStyle, GUILayout.Width(priceW));
-
-            bool prevEnabled = GUI.enabled;
-            GUI.enabled = canBuy1;
-            string buyBtn = quiver.HasValue
-                ? (Loc.IsEnglish ? $"Buy {sheaf}" : $"Comprar {sheaf}")
-                : Loc.T("Comprar", "Buy");
-            if (UiTheme.FitButton(buyBtn, canBuy1 ? UiTheme.Button : UiTheme.ButtonOff, buyW, btnH) && canBuy1)
-                BuyShowcaseItem(r, sheaf);
-            if (showBulk)
-            {
-                GUI.enabled = canBuy10;
-                if (UiTheme.FitButton($"x{ShowcaseBulkUnits}", canBuy10 ? UiTheme.Button : UiTheme.ButtonOff, bulkW, btnH) && canBuy10)
-                    BuyShowcaseItem(r, ShowcaseBulkUnits);
-            }
-            GUI.enabled = prevEnabled;
-            GUILayout.EndHorizontal();
-
-            if (reason1 != null)
-            {
-                GUI.contentColor = UiTheme.WarningColor;
-                GUILayout.Label(reason1, UiTheme.WindowSmall);
-                GUI.contentColor = Color.white;
-            }
-            if (tab == ShowcaseTab.Utensils || tab == ShowcaseTab.Books)
-            {
-                var purpose = ResourceText.PurposeLines(guild, r.Id);
-                for (int p = 0; p < purpose.Count; p++)
-                    UiTheme.Note(purpose[p], pauseBodyStyle);
-            }
-            GUILayout.Space(Mathf.Round(4f * s));
-        }
-        GUILayout.EndScrollView();
-    }
-
-    void DrawCounterAppraisalTab(float s)
-    {
-        float btnH = Mathf.Round(BossButtonHeight * s);
-        float priceW = Mathf.Round(ShowcasePriceWidth * s);
-        float buyW = Mathf.Round(ShowcaseBuyButtonWidth * s);
-
-        var weapons = new List<(Weapon weapon, string where)>();
-        var gear = guild.PlayerGear;
-        if (gear.MainHand?.Kind == GearKind.Weapon && Weapon.HasHiddenMagic(gear.MainHand.Weapon))
-            weapons.Add((gear.MainHand.Weapon, Loc.T("Mano principal", "Main hand")));
-        if (gear.OffHand?.Kind == GearKind.Weapon && Weapon.HasHiddenMagic(gear.OffHand.Weapon))
-            weapons.Add((gear.OffHand.Weapon, Loc.T("Mano secundaria", "Off hand")));
-        for (int i = 0; i < gear.Backpack.Length; i++)
-        {
-            var item = gear.Backpack[i];
-            if (item?.Kind == GearKind.Weapon && Weapon.HasHiddenMagic(item.Weapon))
-                weapons.Add((item.Weapon, Loc.T("Mochila", "Backpack")));
-        }
-
-        if (weapons.Count == 0)
-        {
-            GUILayout.Label(Loc.T("No tienes armas para tasar", "You have no unappraised weapons"), pauseBodyStyle);
-            GUILayout.FlexibleSpace();
-            return;
-        }
-
-        showcaseScroll = GUILayout.BeginScrollView(showcaseScroll, GUILayout.ExpandWidth(true), GUILayout.ExpandHeight(true));
-        foreach (var (w, where) in weapons)
-        {
-            int cost = guild.AppraisalCostOf(w);
-            string reason = PlayerAppraiseCannotReason(w);
-            bool canAppraise = reason == null;
-
-            GUILayout.BeginHorizontal();
-            GUILayout.BeginVertical(GUILayout.ExpandWidth(true));
-            GUI.contentColor = WeaponModel.RarityColor[(int)w.Rarity];
-            GUILayout.Label(DisplayText.WeaponName(w), pauseHeadingStyle);
-            GUI.contentColor = Color.white;
-            GUILayout.Label(
-                Loc.IsEnglish
-                    ? $"{DisplayText.Of(w.Rarity)} · Damage {w.Damage} · {where}"
-                    : $"{DisplayText.Of(w.Rarity)} · Daño {w.Damage} · {where}",
-                pauseBodyStyle);
-            GUILayout.Label(GearText.HiddenMagicLabel, UiTheme.WindowSmall);
-            GUILayout.EndVertical();
-
-            CoinIcons.LayoutLabel(Currency.Format(cost), pauseHeadingStyle, GUILayout.Width(priceW));
-
-            bool prevEnabled = GUI.enabled;
-            GUI.enabled = canAppraise;
-            if (UiTheme.FitButton(Loc.T("Tasar", "Appraise"), canAppraise ? UiTheme.Button : UiTheme.ButtonOff, buyW, btnH) && canAppraise)
-                AppraisePlayerCarriedWeapon(w);
-            GUI.enabled = prevEnabled;
-            GUILayout.EndHorizontal();
-
-            if (reason != null)
-            {
-                GUI.contentColor = UiTheme.WarningColor;
-                GUILayout.Label(reason, UiTheme.WindowSmall);
-                GUI.contentColor = Color.white;
-            }
-            GUILayout.Space(Mathf.Round(4f * s));
-        }
-        GUILayout.EndScrollView();
-    }
-
-    static void DrawCompactWeaponMagicLines(Weapon w)
-    {
-        var lines = GearText.WeaponMagicLines(w);
-        for (int i = 0; i < lines.Count; i++)
-        {
-            GUI.contentColor = GearText.PassiveColor(lines[i].tier);
-            GUILayout.Label(lines[i].text, UiTheme.WindowSmall);
-        }
-        GUI.contentColor = Color.white;
     }
 }

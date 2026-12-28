@@ -1,232 +1,177 @@
+using System;
+using System.Collections.Generic;
 using AdventurersGuild.Core;
 using UnityEngine;
 
-// The inventory's "Atributos" page: the Boss's seven stats with + and - buttons, like the arena's build panel, and what they give.
-// The jobs moved to their own page (GuildBootstrap.InventoryJobs.cs).
+// The "Personaje" page (docs/borradores/hud/menu_r6): who the player is, their figure, their stats with + and −, and what those
+// give. The mouse on a stat or a figure tells its numbers in full.
 public partial class GuildBootstrap
 {
-    const float InventoryStatsPageRowHeight = 26f, InventoryStatsPageButtonSize = 24f, InventoryStatsPageValueWidth = 70f;
-    const float InventoryStatsXpBarHeight = 22f;
-    const int InventoryStatsSummaryColumns = 4;
-    const float InventoryJobRowHeight = 18f, InventoryJobMinRowHeight = 12f, InventoryJobRowGap = 2f, InventoryJobBarHeight = 15f;
-    const float InventoryJobNameWidth = 96f, InventoryJobLevelWidth = 54f;
-    const float XpBarBorderWidth = 1f;
-
-    static readonly Color XpBarTrackColor = new Color(0.05f, 0.08f, 0.13f, 0.85f);
-    static readonly Color XpBarFillColor = new Color(0.46f, 0.34f, 0.78f, 0.94f);
-    static readonly Color GatherXpBarFillColor = new Color(0.76f, 0.52f, 0.22f, 0.94f);
-    static readonly Color XpBarHighlightColor = new Color(1f, 1f, 1f, 0.22f);
-    static readonly Color XpBarShadowColor = new Color(0f, 0f, 0f, 0.85f);
-
-    GUIStyle xpBarLabelStyle, xpBarHudLabelStyle;
-    int xpBarStylesVersion = -1;
-
-    void EnsureXpBarStyles()
+    void DrawStatsPage(Rect page)
     {
-        if (xpBarLabelStyle != null && xpBarStylesVersion == UiTheme.Version) return;
-        xpBarStylesVersion = UiTheme.Version;
-        float s = UiTheme.Scale;
-
-        xpBarLabelStyle = new GUIStyle(UiTheme.WindowSmall)
-        {
-            fontSize = Mathf.RoundToInt(12f * s),
-            fontStyle = FontStyle.Bold,
-            alignment = TextAnchor.MiddleCenter,
-            wordWrap = false,
-            clipping = TextClipping.Clip,
-            richText = false,
-            padding = new RectOffset(4, 4, 0, 0),
-            margin = new RectOffset(0, 0, 0, 0),
-        };
-        SetInventoryStyleTextColor(xpBarLabelStyle, Color.white);
-
-        xpBarHudLabelStyle = new GUIStyle(xpBarLabelStyle)
-        {
-            fontSize = Mathf.RoundToInt(11f * s),
-        };
-    }
-
-    // Draws the Boss's experience bar (shared by the Atributos page and the thin bottom Guild HUD bar).
-    void DrawBossExperienceBar(Rect rect)
-    {
-        if (guild == null || rect.width <= 2f || rect.height <= 2f) return;
-        EnsureXpBarStyles();
-
         var stats = guild.PlayerStats;
         var me = guild.PlayerAdventurer;
-        bool atCap = stats.Level >= (me?.LevelCap ?? BossXp.MaxLevel);
-        bool byRank = me != null && me.LevelCap < BossXp.MaxLevel;
-        int need = atCap ? 0 : BossXp.ToNextLevel(stats.Level);
-        float share = atCap ? 1f : (need > 0 ? Mathf.Clamp01((float)guild.PlayerExperience / need) : 1f);
-        string label = atCap
-            ? Loc.IsEnglish
-                ? $"Level {stats.Level} · " + (byRank ? $"promote to Rank {me.Rank + 1} to advance" : "alpha cap reached")
-                : $"Nivel {stats.Level} · " + (byRank ? $"asciende a rango {me.Rank + 1} para seguir" : "máximo por ahora")
-            : Loc.IsEnglish
-                ? $"Level {stats.Level} · {guild.PlayerExperience} / {need} XP"
-                : $"Nivel {stats.Level} · {guild.PlayerExperience} / {need} exp";
 
-        DrawSolidRect(rect, XpBarTrackColor);
-        float innerW = Mathf.Max(0f, (rect.width - XpBarBorderWidth * 2f) * share);
-        float innerH = Mathf.Max(0f, rect.height - XpBarBorderWidth * 2f);
-        if (innerW > 0.5f && innerH > 0.5f)
+        // Who.
+        float left = HudKit.Px(356f), y = page.y;
+        InventoryPreviewDraw(new Rect(page.x, page.y, left, page.height), buttons: false);
+        float x = page.x + HudKit.Px(16f), w = left - HudKit.Px(30f);
+        y += HudKit.Px(10f);
+        string alias = guild.PlayerLook?.Alias;
+        if (!string.IsNullOrWhiteSpace(alias))
         {
-            DrawSolidRect(new Rect(rect.x + XpBarBorderWidth, rect.y + XpBarBorderWidth, innerW, innerH), XpBarFillColor);
-            DrawSolidRect(new Rect(rect.x + XpBarBorderWidth, rect.y + XpBarBorderWidth, innerW, Mathf.Max(1f, innerH / 3f)), XpBarHighlightColor);
+            HudKit.Text(new Rect(x, y, w, HudKit.Px(20f)), $"«{alias}»", 15f, HudKit.Dim, outline: true);
+            y += HudKit.Px(22f);
         }
-        DrawRectOutline(rect, UiTheme.BorderColor, XpBarBorderWidth);
+        HudKit.Text(new Rect(x, y, w, HudKit.Px(44f)), stats.Level.ToString(), 42f, HudKit.Pale, big: true, outline: true);
+        y += HudKit.Px(46f);
+        HudKit.Text(new Rect(x, y, w, HudKit.Px(22f)), guild.ClassPending ? Loc.T("Sin clase", "No class") : DisplayText.Of(guild.PlayerClass), 17f, HudKit.White, big: true, outline: true);
+        y += HudKit.Px(23f);
+        bool top = stats.Level >= (me?.LevelCap ?? BossXp.MaxLevel), byRank = me != null && me.LevelCap < BossXp.MaxLevel;
+        HudKit.Text(new Rect(x, y, w, HudKit.Px(19f)), !top ? $"{guild.PlayerExperience} / {BossXp.ToNextLevel(stats.Level)} exp"
+            : byRank ? Loc.T($"Asciende a rango {me.Rank + 1} para seguir", $"Reach Rank {me.Rank + 1} to go on") : Loc.T("Nivel máximo por ahora", "Highest level for now"), 13f, HudKit.Dim, outline: true);
 
-        var style = xpBarLabelStyle;
-        Color prev = GUI.color;
-        GUI.color = XpBarShadowColor;
-        GUI.Label(new Rect(rect.x + 1f, rect.y + 1f, rect.width, rect.height), label, style);
-        GUI.color = Color.white;
-        GUI.Label(rect, label, style);
-        GUI.color = prev;
-    }
+        // Stats.
+        x = page.x + left + HudKit.Px(28f);
+        w = page.xMax - x;
+        y = page.y;
+        HudKit.Text(new Rect(x, y, w, HudKit.Px(28f)), Loc.T("Atributos", "Attributes"), 20f, HudKit.White, big: true);
+        var points = new Rect(x + w * 0.5f, y, w * 0.5f, HudKit.Px(28f));
+        if (stats.Unspent > 0)
+            HudKit.Text(points, stats.Unspent == 1 ? Loc.T("1 punto para repartir", "1 point to spend") : Loc.T($"{stats.Unspent} puntos para repartir", $"{stats.Unspent} points to spend"), 16f, HudKit.Good, big: true, anchor: TextAnchor.MiddleRight);
+        HudKit.Tip(points, null, Loc.T($"{StatRules.PointsAt(stats.Level)} puntos en total a nivel {stats.Level}. Ningún atributo pasa de {stats.Cap} por ahora.",
+            $"{StatRules.PointsAt(stats.Level)} points in all at level {stats.Level}. No attribute goes over {stats.Cap} for now."));
+        y += HudKit.Px(35f);
 
-    // Draws one thin job experience bar (the Oficios page).
-    void DrawJobExperienceBar(Rect rect, int current, int need, bool atCap)
-    {
-        if (rect.width <= 2f || rect.height <= 2f) return;
-        EnsureXpBarStyles();
-
-        float share = atCap ? 1f : (need > 0 ? Mathf.Clamp01((float)current / need) : 1f);
-        string label = atCap ? Loc.T("máximo", "max") : $"{current} / {need}";
-
-        DrawSolidRect(rect, XpBarTrackColor);
-        float innerW = Mathf.Max(0f, (rect.width - XpBarBorderWidth * 2f) * share);
-        float innerH = Mathf.Max(0f, rect.height - XpBarBorderWidth * 2f);
-        if (innerW > 0.5f && innerH > 0.5f)
-        {
-            DrawSolidRect(new Rect(rect.x + XpBarBorderWidth, rect.y + XpBarBorderWidth, innerW, innerH), GatherXpBarFillColor);
-            DrawSolidRect(new Rect(rect.x + XpBarBorderWidth, rect.y + XpBarBorderWidth, innerW, Mathf.Max(1f, innerH / 3f)), XpBarHighlightColor);
-        }
-        DrawRectOutline(rect, UiTheme.BorderColor, XpBarBorderWidth);
-
-        Color prev = GUI.color;
-        GUI.color = XpBarShadowColor;
-        GUI.Label(new Rect(rect.x + 1f, rect.y + 1f, rect.width, rect.height), label, xpBarHudLabelStyle);
-        GUI.color = Color.white;
-        GUI.Label(rect, label, xpBarHudLabelStyle);
-        GUI.color = prev;
-    }
-
-    void DrawInventoryStatsPage(Rect rect, Vector2 mousePos, ref string hoveredTextTip)
-    {
-        float s = UiTheme.Scale;
-        var stats = guild.PlayerStats;
-        float pad = Mathf.Round(InventoryStatsPadH * s);
-        float headerH = Mathf.Round(InventorySectionHeaderHeight * s);
-        float rowH = Mathf.Round(InventoryStatsPageRowHeight * s);
-        float barH = Mathf.Round(InventoryStatsXpBarHeight * s);
-        float barGap = Mathf.Round(InventorySmallGap * s);
-        float btn = Mathf.Round(InventoryStatsPageButtonSize * s);
-        float valueW = Mathf.Round(InventoryStatsPageValueWidth * s);
-
-        GUI.Box(rect, GUIContent.none, UiTheme.Window);
-        float x = rect.x + pad, w = Mathf.Max(0f, rect.width - pad * 2f), y = rect.y + pad;
-
-        string className = guild.ClassPending ? Loc.T("Sin clase", "Unassigned") : DisplayText.Of(guild.PlayerClass);
-        GUI.Label(new Rect(x, y, w, headerH), Loc.IsEnglish ? $"Attributes · {className} · Level {stats.Level}" : $"Atributos · {className} · Nivel {stats.Level}", inventoryBoxHeadingStyle);
-        y += headerH + barGap * 0.5f;
-        DrawBossExperienceBar(new Rect(x, y, w, barH));
-        y += barH + barGap;
-        GUI.Label(new Rect(x, y, w, rowH),
-            Loc.IsEnglish
-                ? $"Unspent points: {stats.Unspent} of {StatRules.PointsAt(stats.Level)} · stat cap {stats.Cap}"
-                : $"Puntos sin gastar: {stats.Unspent} de {StatRules.PointsAt(stats.Level)} · máximo por atributo {stats.Cap}",
-            inventoryDimNoteStyle);
-        y += rowH;
-
+        float row = HudKit.Px(44f), gap = HudKit.Px(5f), btn = HudKit.Px(38f), btnH = HudKit.Px(29f);
         for (int i = 0; i < StatBlock.Count; i++)
         {
             var stat = (Stat)i;
-            var row = new Rect(x, y, w, rowH);
-            float labelW = Mathf.Min(Mathf.Round(102f * s), w * 0.25f);
-            float effectW = Mathf.Max(0f, w - labelW - valueW - btn * 2f - pad * 2f);
-            GUI.Label(new Rect(x, y, labelW, rowH), DisplayText.Of(stat), inventoryStatLeftStyle);
-            if (effectW > 40f * s)
-                GUI.Label(new Rect(x + labelW + pad * 0.5f, y, effectW, rowH), StatShortEffect(stat), inventoryDimNoteStyle);
-            string value = stats[stat] > StatTuning.SoftCapFrom
-                ? Loc.IsEnglish ? $"{stats[stat]} (eff. {stats.E(stat):0.#})" : $"{stats[stat]} (vale {stats.E(stat):0.#})"
-                : stats[stat].ToString();
-            GUI.Label(new Rect(x + labelW + effectW + pad, y, valueW, rowH), value, inventoryStatRightStyle);
-            float bx = x + labelW + effectW + pad + valueW + pad;
-            GUI.enabled = stats.CanRefund(stat);
-            if (GUI.Button(new Rect(bx, y, btn, btn), "−", UiTheme.Button) && stats.Refund(stat)) RefreshBossHoloPanel();
-            GUI.enabled = stats.CanSpend(stat);
-            if (GUI.Button(new Rect(bx + btn, y, btn, btn), "+", UiTheme.Button)) SpendPlayerStat(stat);
-            GUI.enabled = true;
-            if (row.Contains(mousePos)) hoveredTextTip = StatGives(stat);
-            y += rowH;
+            var r = new Rect(x, y, w, row);
+            bool raised = stats[stat] > StatTuning.StatStart;
+            HudKit.Card(r);
+            HudKit.Fill(new Rect(r.x, r.y, HudKit.Px(3f), r.height), raised ? HudKit.Good : HudKit.Dim);
+            HudKit.Fit(new Rect(x + HudKit.Px(16f), y, HudKit.Px(150f), row), DisplayText.Of(stat), 16.5f, HudKit.White, big: true);
+            HudKit.Fit(new Rect(x + HudKit.Px(170f), y, w - HudKit.Px(330f), row), StatShortEffect(stat), 13.5f, HudKit.Dim);
+            float bx = r.xMax - (btn * 2f + HudKit.Px(18f)), by = y + (row - btnH) * 0.5f;
+            HudKit.Text(new Rect(bx - HudKit.Px(76f), y, HudKit.Px(62f), row), stats[stat].ToString(), 20f, HudKit.White, big: true, anchor: TextAnchor.MiddleRight);
+            HudKit.Tip(new Rect(r.x, r.y, bx - r.x, r.height), DisplayText.Of(stat), StatDetail(stat, stats));
+            if (HudKit.Button(new Rect(bx, by, btn, btnH), "−", HudKit.Look.Dark, stats.CanRefund(stat), size: 16f) && stats.Refund(stat)) RefreshBossHoloPanel();
+            if (HudKit.Button(new Rect(bx + btn + HudKit.Px(8f), by, btn, btnH), "+", HudKit.Look.Gold, stats.CanSpend(stat), size: 24f)) SpendPlayerStat(stat);
+            y += row + gap;
         }
 
-        // What the points give, as label and value cells in the same two rows the old run-on sentence took.
-        y += rowH * 0.5f;
-        var main = guild.PlayerGear.MainHand?.Weapon;
-        float cellGap = pad * 2f;
-        float cellW = Mathf.Max(0f, (w - cellGap * (InventoryStatsSummaryColumns - 1)) / InventoryStatsSummaryColumns);
-        Rect SummaryCell(int column, int line) => new Rect(x + column * (cellW + cellGap), y + line * rowH, cellW, rowH);
-        DrawStatRow(SummaryCell(0, 0), Loc.T("Vida", "Health"), $"{StatRules.MaxHealth(stats):0}");
-        DrawStatRow(SummaryCell(1, 0), Loc.T("Resistencia", "Stamina"), $"{StatRules.MaxStamina(stats):0}");
-        var (resource, _, resourceMax) = BossResource();
-        if (resource is SkillResource kind)
-            DrawStatRow(SummaryCell(2, 0), DisplayText.Of(kind), $"{resourceMax:0}");
-        if (main != null)
-            DrawStatRow(SummaryCell(3, 0), Loc.T("Potencia arma", "Weapon power"), $"{StatRules.Potency(stats, main):0.00}");
-        DrawStatRow(SummaryCell(0, 1), Loc.T("Crítico", "Crit chance"), $"{StatRules.CritChance(stats):P1}");
-        DrawStatRow(SummaryCell(1, 1), Loc.T("Crít. físico", "Phys. crit"), $"×{StatRules.CritMultiplier(stats, false):0.00}");
-        DrawStatRow(SummaryCell(2, 1), Loc.T("Crít. mágico", "Magic crit"), $"×{StatRules.CritMultiplier(stats, true):0.00}");
+        // What it all gives.
+        y += HudKit.Px(9f);
+        var gear = guild.PlayerGear;
+        var main = gear.MainHand?.Weapon;
+        var off = gear.OffHand?.Weapon;
+        var (resource, _, most) = BossResource();
+        var cells = new List<(string label, string value, Func<string> tip)>
+        {
+            (Loc.T("Vida", "Health"), $"{StatRules.MaxHealth(stats):0}", null),
+            (Loc.T("Resistencia", "Stamina"), $"{StatRules.MaxStamina(stats):0}", () => Loc.T("La gastan correr, esquivar y bloquear.", "Spent on running, dodging and blocking.")),
+            (resource is SkillResource kind ? Sentence(DisplayText.Of(kind)) : Loc.T("Recurso", "Resource"), resource == null ? "—" : $"{most:0}", () => Loc.T("Lo gastan tus habilidades.", "Spent by your skills.")),
+            (Loc.T("Daño", "Damage"), main != null ? main.Damage.ToString() : "—", () => (main == null ? Loc.T("Sin arma en la mano principal.", "No weapon in the main hand.")
+                : Loc.T($"Mano principal: {main.Damage}, por ×{StatRules.Potency(stats, main):0.00} de tu {DisplayText.Of(main.Traits.Stat)}.", $"Main hand: {main.Damage}, times ×{StatRules.Potency(stats, main):0.00} from your {DisplayText.Of(main.Traits.Stat)}."))
+                + (off != null ? Loc.T($"\nMano secundaria: {off.Damage}.", $"\nOff hand: {off.Damage}.") : "")),
+            (HiddenStatText.Name(HiddenStat.PhysicalDefence), HiddenStatText.Total(inventoryStats, HiddenStat.PhysicalDefence), () => HiddenStatText.Tip(inventoryStats, HiddenStat.PhysicalDefence)),
+            (HiddenStatText.Name(HiddenStat.MagicalDefence), HiddenStatText.Total(inventoryStats, HiddenStat.MagicalDefence), () => HiddenStatText.Tip(inventoryStats, HiddenStat.MagicalDefence)),
+            (Loc.T("Crítico", "Crit"), $"{StatRules.CritChance(stats) * 100f:0.#} %", () => Loc.T($"Probabilidad de golpe crítico.\nUn crítico físico pega ×{StatRules.CritMultiplier(stats, false):0.00} y uno mágico ×{StatRules.CritMultiplier(stats, true):0.00}.",
+                $"Chance of a critical hit.\nA physical one hits ×{StatRules.CritMultiplier(stats, false):0.00}, a magic one ×{StatRules.CritMultiplier(stats, true):0.00}.")),
+            (Loc.T("Peso", "Weight"), $"{gear.CombatLoadout().Weight:0.0} kg", GearWeightDetail),
+        };
+        float g = HudKit.Px(8f), cw = (w - g * 3f) / 4f, ch = HudKit.Px(42f);
+        for (int i = 0; i < cells.Count; i++)
+        {
+            var r = new Rect(x + i % 4 * (cw + g), y + i / 4 * (ch + g), cw, ch);
+            HudKit.Card(r);
+            HudKit.Fit(new Rect(r.x + HudKit.Px(10f), r.y, r.width * 0.54f - HudKit.Px(10f), ch), cells[i].label, 13f, HudKit.Dim);
+            HudKit.Fit(new Rect(r.x + r.width * 0.54f, r.y, r.width * 0.46f - HudKit.Px(10f), ch), cells[i].value, 16.5f, HudKit.White, big: true, anchor: TextAnchor.MiddleRight);
+            if (cells[i].tip != null && HudKit.Hovered(r)) HudKit.Tip(r, cells[i].label, cells[i].tip());
+        }
     }
 
-    static string StatShortEffect(Stat stat) => Loc.IsEnglish
-        ? stat switch
-        {
-            Stat.Strength => "Heavy weapons, stagger, block",
-            Stat.Dexterity => "Attack speed, dodge, phys. crit",
-            Stat.Intelligence => "Max mana & spell power",
-            Stat.Wisdom => "Mana regen, heals & status res.",
-            Stat.Constitution => "Health, poise & status res.",
-            Stat.Charisma => "Social (no combat effect yet)",
-            _ => "Critical hit chance",
-        }
-        : stat switch
+    string GearWeightDetail()
     {
-        Stat.Strength => "Armas pesadas, empuje, bloqueo",
-        Stat.Dexterity => "Vel. ataque, esquive, crít. físico",
-        Stat.Intelligence => "Maná máx. y daño mágico",
-        Stat.Wisdom => "Regen. maná, curación y res.",
-        Stat.Constitution => "Vida, aplomo y resistencia",
-        Stat.Charisma => "Social / sin efecto en combate",
-        _ => "Probabilidad de crítico",
+        var carried = guild.PlayerGear.CombatLoadout();
+        float felt = StatRules.FeltKg(guild.PlayerStats, carried.Weight);
+        return Loc.IsEnglish
+            ? $"Armour {carried.ArmourKg:0.0} kg & weapons {carried.Weight - carried.ArmourKg:0.0} kg"
+              + (felt < carried.Weight - 0.05f ? $"; feels like {felt:0.0} kg with your Strength" : "")
+              + $"\nDodge: {CombatRules.DodgeVigor(carried, felt):0.0} stamina, {CombatRules.DodgeDistance(carried, 0, felt):0.0} m"
+              + $"\nSprint: {CombatRules.SprintVigor(felt):0.0} stamina/s, {CombatRules.GearSpeed(felt) * CombatRules.RunFactor(CombatTuning.PlayerBodyKg + felt) / CombatTuning.RunFactorAtBody * 100f:0}% unencumbered speed"
+              + $"\nKnockback resistance mass: {CombatRules.PlayerKg(carried, CombatRules.BodyKg(guild.PlayerLook)):0} kg"
+            : $"Armadura {carried.ArmourKg:0.0} kg y armas {carried.Weight - carried.ArmourKg:0.0} kg"
+              + (felt < carried.Weight - 0.05f ? $"; con tu Fuerza lo sientes como {felt:0.0} kg" : "")
+              + $"\nPaso rápido: {CombatRules.DodgeVigor(carried, felt):0.0} de resistencia, {CombatRules.DodgeDistance(carried, 0, felt):0.0} m"
+              + $"\nCorrer: {CombatRules.SprintVigor(felt):0.0} de resistencia por segundo, {CombatRules.GearSpeed(felt) * CombatRules.RunFactor(CombatTuning.PlayerBodyKg + felt) / CombatTuning.RunFactorAtBody * 100f:0} % de la velocidad sin equipo"
+              + $"\nPeso total contra los empujes: {CombatRules.PlayerKg(carried, CombatRules.BodyKg(guild.PlayerLook)):0} kg";
+    }
+
+    static string StatShortEffect(Stat stat) => stat switch
+    {
+        Stat.Strength => Loc.T("Armas pesadas, empuje y bloqueo", "Heavy weapons, push and block"),
+        Stat.Dexterity => Loc.T("Velocidad de ataque y esquive", "Attack speed and dodge"),
+        Stat.Intelligence => Loc.T("Maná y daño mágico", "Mana and spell damage"),
+        Stat.Wisdom => Loc.T("Recuperar maná y curar", "Mana recovery and healing"),
+        Stat.Constitution => Loc.T("Vida, aplomo y resistencia a estados", "Health, poise and status resistance"),
+        Stat.Charisma => Loc.T("Todavía no hace nada", "Does nothing yet"),
+        _ => Loc.T("Probabilidad de crítico", "Critical chance"),
     };
 
-    // One line on what each stat gives (docs/borradores/estadisticas.md); the arena's panel C lists the full effects.
-    static string StatGives(Stat stat)
+    // Everything a stat does, with its number now and with one point more.
+    static string StatDetail(Stat stat, StatBlock now)
     {
-        if (Loc.IsEnglish)
+        if (stat == Stat.Charisma) return Loc.T("Todavía no hace nada en el juego.", "Does nothing in the game yet.");
+        var next = now.Copy();
+        next.Set(stat, now[stat] + 1);
+        var lines = new List<string>();
+        void Line(string es, string en, Func<StatBlock, float> value, string format, string unit = "", string before = "")
         {
-            return stat switch
-            {
-                Stat.Strength => "Strength: heavy weapon damage, knockback, blocking, and charge speed.",
-                Stat.Dexterity => "Dexterity: attack speed, dodge step, sprint speed, and physical crit.",
-                Stat.Intelligence => "Intelligence: maximum mana and spell damage.",
-                Stat.Wisdom => "Wisdom: mana recovery, healing output, and status resistance.",
-                Stat.Constitution => "Constitution: max health, stagger poise, and status resistance.",
-                Stat.Charisma => "Charisma: does not affect combat yet.",
-                _ => "Luck: critical hit chance.",
-            };
+            string a = value(now).ToString(format), b = value(next).ToString(format);
+            lines.Add($"{Loc.T(es, en)}: {before}{a}{unit}" + (a == b ? "" : $" → {before}{b}{unit}"));
         }
+        Line("Daño de las armas que usan este atributo", "Damage of weapons using this attribute", b => StatRules.Potency(b, stat), "0.00", before: "×");
         switch (stat)
         {
-            case Stat.Strength: return "Fuerza: daño de armas pesadas, empuje, bloqueo y carga.";
-            case Stat.Dexterity: return "Destreza: velocidad de ataque, paso rápido, correr y crítico físico.";
-            case Stat.Intelligence: return "Inteligencia: maná y daño de hechizos.";
-            case Stat.Wisdom: return "Sabiduría: recuperación de maná, curación y resistencia a estados.";
-            case Stat.Constitution: return "Constitución: vida, aplomo y resistencia a estados.";
-            case Stat.Charisma: return "Carisma: aún no da nada en combate.";
-            default: return "Suerte: probabilidad de crítico.";
+            case Stat.Strength:
+                Line("Fuerza al empujar", "Push strength", StatRules.Push, "0.#");
+                Line("Gasto al bloquear", "Cost of blocking", StatRules.BlockVigorFactor, "0.000", before: "×");
+                Line("10 kg de equipo se sienten como", "10 kg of gear feel like", b => StatRules.FeltKg(b, 10f), "0.0", " kg");
+                break;
+            case Stat.Dexterity:
+                Line("Velocidad de ataque", "Attack speed", StatRules.AttackSpeedFactor, "0.000", before: "×");
+                Line("Velocidad al tensar arco o ballesta", "Draw speed of bows and crossbows", StatRules.DrawSpeedFactor, "0.000", before: "×");
+                Line("Velocidad al correr", "Running speed", StatRules.RunDexterity, "0.000", before: "×");
+                Line("Distancia del paso rápido", "Quick step distance", StatRules.Agility, "0.000", before: "×");
+                Line("Gasto del paso rápido y tiempo en levantarte", "Quick step cost and time to get up", StatRules.Quickness, "0.000", before: "×");
+                Line("Tiempo sin recibir daño al esquivar", "Time out of harm in a dodge", b => StatRules.DodgeInvulnerable(b), "0.000", " s");
+                Line("Daño del crítico físico", "Physical critical damage", b => StatRules.CritMultiplier(b, false), "0.000", before: "×");
+                break;
+            case Stat.Intelligence:
+                Line("Maná máximo", "Maximum mana", StatRules.MaxMana, "0.#");
+                Line("Daño del crítico mágico", "Magic critical damage", b => StatRules.CritMultiplier(b, true), "0.000", before: "×");
+                break;
+            case Stat.Wisdom:
+                Line("Curación", "Healing", b => StatRules.HealFactor(b), "0.00", before: "×");
+                Line("Maná por segundo en combate", "Mana per second in combat", b => StatRules.ManaRegen(b, true), "0.00");
+                Line("Maná por segundo fuera de combate", "Mana per second out of combat", b => StatRules.ManaRegen(b, false), "0.00");
+                Line("Congelación, electrocución, ralentización y maldición duran", "Chill, shock, slow and curse last", b => -100f * StatRules.StatusResist(b, AdventurersGuild.Core.Status.Chill), "0.0", " %");
+                break;
+            case Stat.Constitution:
+                Line("Vida máxima", "Maximum health", StatRules.MaxHealth, "0");
+                Line("Aplomo contra los empujes", "Poise against pushes", StatRules.Poise, "0.#");
+                Line("Quemadura, veneno y sangrado duran", "Burn, poison and bleed last", b => -100f * StatRules.StatusResist(b, AdventurersGuild.Core.Status.Burn), "0.0", " %");
+                Line("Congelación, electrocución, ralentización y maldición duran", "Chill, shock, slow and curse last", b => -100f * StatRules.StatusResist(b, AdventurersGuild.Core.Status.Chill), "0.0", " %");
+                break;
+            default:
+                Line("Probabilidad de crítico", "Critical chance", b => 100f * StatRules.CritChance(b), "0.0", " %");
+                break;
         }
+        if (now[stat] >= StatTuning.SoftCapFrom)
+            lines.Add(Loc.T($"Desde {StatTuning.SoftCapFrom:0}, cada punto vale la mitad: los tuyos cuentan como {now.E(stat):0.#}.", $"From {StatTuning.SoftCapFrom:0} on each point is worth half: yours count as {now.E(stat):0.#}."));
+        lines.Add(now[stat] >= now.Cap ? Loc.T($"Está al máximo de tu nivel ({now.Cap}).", $"At your level's cap ({now.Cap}).") : Loc.T("La flecha es lo que da un punto más.", "The arrow is what one more point gives."));
+        return string.Join("\n", lines);
     }
 }

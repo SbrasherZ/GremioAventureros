@@ -16,7 +16,7 @@ public static partial class DisplayText
     static readonly string[] WeekdayNames = { "lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo" };
     static readonly string[] ClassNames = { "Guerrero", "Caballero", "Luchador", "Ladrón", "Tirador", "Hechicero", "Brujo", "Sanador" }; // same order as AdventurerClass
     static readonly string[] GatherJobNames = { "Minero", "Leñador", "Desollador", "Herborista", "Granjero", "Cazador", "Pescador" }; // same order as GatherJob
-    static readonly string[] MainJobNames = { "Herrero", "Curtidor", "Sastre", "Cocinero", "Carpintero", "Alquimista", "Constructor" }; // same order as MainJob
+    static readonly string[] MainJobNames = { "Herrero", "Curtidor", "Sastre", "Cocinero", "Carpintero", "Alquimista", "Constructor", "Tasador" }; // same order as MainJob
 
     // Same order as WeaponType, with the grammatical gender and number the suffixes agree with.
     static readonly (string name, bool feminine, bool plural)[] TypeNames =
@@ -234,6 +234,8 @@ public static partial class DisplayText
         "acercarse en silencio y atacar antes de que huya", "si se hiere, embiste con sus colmillos",
         "presa rápida y pequeña; acechar entre la hierba alta", "anda en rebaño por la pradera y huye si se asusta",
         "un gigante solitario: cuando se para en dos patas, esquiva el golpe",
+        "hoja rápida: haz parry a su estocada o golpéalo con luz", "cadáver lento que no se detiene: guarda distancia y quémalo",
+        "espectro que flota: la luz purga su maldición",
     };
 
     // e.g. "Goblin ágil de fuego", "Slime chico venenoso", "Caudillo hobgoblin", "Goblin de fuego acorazado de élite",

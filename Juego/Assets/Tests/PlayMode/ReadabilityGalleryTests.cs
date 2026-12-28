@@ -13,7 +13,7 @@ public class ReadabilityGalleryTests : GuildSceneFixture
 {
     static readonly string Folder = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Logs", "screenshots", "interfaz"));
     const BindingFlags Any = BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Instance;
-    const int BossTabCount = 4; // Aventureros, Caja, Gremio, Pueblo (Parcelas is a map and was not part of the pass)
+    const int BossTabCount = 6; // Aventureros, Caja, Gremio, Pueblo (Parcelas is a map and was not part of the pass)
     const int StatsInventoryPage = 1, OptionsPausePage = 3;
 
     [UnityTest, Timeout(600000)]

@@ -110,6 +110,7 @@ public sealed class HudFaces : MonoBehaviour
             var head = figure && figure.gameObject.activeInHierarchy ? figure.Human?.Bone("Head") : null;
             if (!head) { asked.Remove(who); if (copy) Destroy(copy); continue; }
             current = who;
+            if (figure.SimpleLod) figure.SetLod(false); // far away it is a plain silhouette; its owner puts it back next frame
             foreach (var r in figure.GetComponentsInChildren<Renderer>())
             {
                 moved.Add((r.gameObject, r.gameObject.layer));

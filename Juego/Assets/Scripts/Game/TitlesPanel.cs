@@ -27,7 +27,6 @@ public sealed class TitlesPanel : GuildPanel
             float tw = Mathf.Round(420f * s), th = Mathf.Round(44f * s);
             var toastRect = new Rect((Screen.width - tw) * 0.5f, Mathf.Round(68f * s), tw, th);
             GUI.Box(toastRect, GUIContent.none, UiTheme.Window);
-            UiTheme.Corners(toastRect);
             var style = new GUIStyle(UiTheme.WindowTitle) { alignment = TextAnchor.MiddleCenter };
             GUI.color = new Color(1f, 0.88f, 0.35f);
             GUI.Label(toastRect, titleToast, style);
@@ -98,6 +97,5 @@ public sealed class TitlesPanel : GuildPanel
         if (GUILayout.Button(Loc.T("Cerrar", "Close"), UiTheme.Button))
             ClosePanel();
         GUILayout.EndArea();
-        UiTheme.Corners(rect);
     }
 }

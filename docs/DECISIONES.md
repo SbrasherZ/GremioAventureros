@@ -1286,3 +1286,17 @@ Murallas, también aprobadas («sí, dejá así las murallas»): la plata queda 
 - Rehechos en 3D, mujer y hombre: camisa con cordón, jubón, pantalón, botas, guantes de cuero, sombrero de paja y gorro de lana. Reemplazan a los pintados sobre la piel; mismos colores y mismos estilos de la tienda. **A confirmar por el autor.**
 - Corregidos: la aureola clara alrededor de la ropa pintada, los picos del traje de baño en el hombro y la banda rojiza en la cadera del hombre.
 - En primera persona el sombrero civil no se dibuja (solo su sombra), igual que los cascos.
+
+## 2026-12-28: Todos los menús con el estilo del HUD (aprobado por el autor)
+- Autor, sobre las propuestas `borradores/hud/menu_r1..r6`: «Hazlo, me gusta el cambio». Menos texto: una línea por cosa y el detalle al pasar el mouse. Ventana azul oscura con el título torcido, pestañas y botones inclinados (`HudKit.Menu.cs`).
+- **Se conoce a la gente de a poco** (autor: «que lo "que quiere" y "es" lo descubra poco a poco al hablar con él personaje luego de estrechar su mano»): la primera charla de cada día cuenta una cosa: primero un rasgo, después su meta, después el resto. Quien ya se conocía en partidas viejas queda conocido (guardado 92).
+- **Habilidades y pasivas explicadas enteras** al pasar el mouse (autor: «que especifique todo detalladamente sin saltear nada»): números, a quién alcanza, cómo se comporta y qué hace cada estado que nombra (`DisplayText.Detail.cs`).
+- **Oficina, de 8 pestañas a 6**: Aventureros, Gremio, Dinero, Compras (pedidos a la Corona y lo que compra el gremio), Pueblo (muro y parcelas), Correo (cartas y encargos). Se fueron dos botones que no hacían nada, «Llamar» e «Inventario».
+- **Personaje, de 11 pestañas a 8**: Personaje (Estado y Atributos en una), Equipo, Habilidades, Oficios, Bestiario, Expresividad, Mascota y Clan. Se fueron Casa (era solo una foto del gremio) y Montura (no hay nada diseñado). **Mascota** funciona de verdad: se ve en 3D y se adopta desde ahí. **Clan** muestra lo aprobado en `borradores/clanes.md` y dice que todavía no está en el juego.
+- **Tab abre directo en «Personaje»** con el mismo acercamiento de cámara. El panel 3D de la ventana de estado queda apagado con un interruptor (`TabOpensOnHoloPanel`), sin borrar. **A confirmar por el autor.**
+- **Tiendas y almacén**: casillas con dibujo a la izquierda y, a la derecha, la elegida con su precio y sus botones; si algo no se puede, dice por qué (`GuildBootstrap.Goods.cs`).
+- La animación del sello al aprobar se queda: la hoja entra, el sello cae y la hoja sale hacia la puerta.
+
+## 2026-12-28: Menos daño por conocer a una especie
+- El bono de daño del bestiario baja de 5, 10 y 15 % a **1, 3 y 5 %** (5, 15 y 50 derrotados). Autor: «es mucho daño extra gratis sino».
+- Queda anotado para más adelante revisar el bestiario entero (`HOJA_DE_RUTA.md`).

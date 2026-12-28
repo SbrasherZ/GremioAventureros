@@ -11,8 +11,8 @@ using UnityEngine;
 // 5. Close the inventory window (calls InventoryPreviewClose) and verify no preview camera, lights, figure or RenderTexture remain active, and open with a null PlayerLook to check the Spanish fallback note.
 public partial class GuildBootstrap
 {
-    const int InventoryPreviewWidth = 720;
-    const int InventoryPreviewHeight = 400;
+    const int InventoryPreviewWidth = 1000;
+    const int InventoryPreviewHeight = 900;
     const int InventoryPreviewDepth = 24;
 
     const float InventoryStageX = 60f;
@@ -43,14 +43,12 @@ public partial class GuildBootstrap
     const float InventoryRimLightRange = 10f;
     const float InventoryRimLightIntensity = 6f;
 
-    static readonly Color InventoryBackdrop = new Color(0.08f, 0.11f, 0.17f, 1f);
+    static readonly Color InventoryBackdrop = new Color(0.045f, 0.085f, 0.235f, 1f);
     static readonly Vector3 InventoryKeyLightPos = new Vector3(1.5f, 2.3f, 2.2f);
     static readonly Color InventoryKeyLightColor = new Color(1f, 0.96f, 0.91f);
     static readonly Vector3 InventoryRimLightPos = new Vector3(-1.4f, 2.0f, -2.0f);
     static readonly Color InventoryRimLightColor = new Color(0.75f, 0.86f, 1f);
 
-    static readonly string[] InventoryYawPresetLabels = { "Frente", "Espalda", "Izq.", "Der." };
-    static readonly float[] InventoryYawPresetAngles = { 0f, 180f, 90f, 270f };
 
     bool inventoryPreviewDirty;
     bool inventoryCivilTab;
@@ -120,6 +118,8 @@ public partial class GuildBootstrap
         inventoryPreviewStage = null;
         inventoryPreviewCam = null;
         inventoryPreviewFigure = null;
+        previewPet = null;
+        previewPetKind = GuildPetKind.None;
         inventoryDragging = false;
         inventoryPreviewDirty = false;
         inventoryLastUpdateFrame = -1;
@@ -232,6 +232,15 @@ public partial class GuildBootstrap
             inventoryPreviewFigure.transform.localRotation = Quaternion.Euler(0f, inventoryYaw, 0f);
 
         if (inventoryPreviewCam == null) return;
+        if (previewPet)
+        {
+            previewPet.transform.localRotation = Quaternion.Euler(0f, inventoryYaw, 0f);
+            float half = Mathf.Max(previewPetBounds.extents.magnitude, 0.1f);
+            float away = half / Mathf.Sin(InventoryPreviewFov * 0.5f * Mathf.Deg2Rad) * Mathf.Lerp(1f, 0.6f, inventoryZoom);
+            inventoryPreviewCam.transform.localPosition = new Vector3(0f, previewPetBounds.center.y + away * 0.18f, away);
+            inventoryPreviewCam.transform.localRotation = Quaternion.LookRotation(new Vector3(0f, -0.18f, -1f));
+            return;
+        }
         float h = inventoryPreviewFigure != null && inventoryPreviewFigure.Height > 0.1f
             ? inventoryPreviewFigure.Height
             : InventoryDefaultHeight;
@@ -242,129 +251,118 @@ public partial class GuildBootstrap
         inventoryPreviewCam.transform.localRotation = Quaternion.LookRotation(Vector3.back);
     }
 
-    GUIStyle inventoryPreviewButtonStyle;
-    int inventoryPreviewButtonVersion = -1;
-
-    // The theme's button with a smaller one-line label: the view buttons are narrow and "Espalda" wrapped to two lines.
-    GUIStyle InventoryPreviewButtonStyle()
+    // The live figure (or the pet of the page) filling rect: drag to turn, wheel to come closer. buttons: what it can show, below.
+    void InventoryPreviewDraw(Rect rect, bool buttons = true)
     {
-        if (inventoryPreviewButtonStyle != null && inventoryPreviewButtonVersion == UiTheme.Version) return inventoryPreviewButtonStyle;
-        inventoryPreviewButtonVersion = UiTheme.Version;
-        inventoryPreviewButtonStyle = new GUIStyle(UiTheme.Button)
-        {
-            fontSize = Mathf.RoundToInt(12f * UiTheme.Scale),
-            wordWrap = false,
-            clipping = TextClipping.Clip,
-            padding = new RectOffset(2, 2, 0, 0),
-        };
-        return inventoryPreviewButtonStyle;
-    }
+        float btnH = HudKit.Px(25f), gap = HudKit.Px(6f);
+        var image = rect;
+        if (buttons) image.height = Mathf.Max(0f, image.height - (btnH + gap));
 
-    void InventoryPreviewDraw(Rect rect)
-    {
-        EnsureBossMenuStyles();
-
-        float s = UiTheme.Scale;
-        float btnH = Mathf.Round(InventoryPreviewButtonHeight * s);
-        float btnGap = Mathf.Round(InventoryPreviewButtonGap * s);
-        float controlsGap = Mathf.Round(InventoryPreviewControlsGap * s);
-        float controlsH = btnH + controlsGap;
-        var imageRect = new Rect(rect.x, rect.y, rect.width, Mathf.Max(0f, rect.height - controlsH));
-        var controlsRect = new Rect(rect.x, imageRect.yMax + controlsGap, rect.width, btnH);
-
+        DrawSolidRect(image, InventoryBackdrop);
         if (guild == null || guild.PlayerLook == null)
         {
-            GUI.Box(imageRect, GUIContent.none, pauseBoxStyle);
-            float pad = Mathf.Round(InventoryPreviewNotePadding * s);
-            var noteRect = new Rect(imageRect.x + pad, imageRect.y + pad, Mathf.Max(0f, imageRect.width - pad * 2f), Mathf.Max(0f, imageRect.height - pad * 2f));
-            GUI.Label(noteRect, "Todavía no creaste la apariencia del Jefe.", pauseBodyStyle);
+            HudKit.Text(image, Loc.T("Todavía no creaste la apariencia del Jefe", "You have not created the Boss's looks yet"), 14f, HudKit.Dim, anchor: TextAnchor.MiddleCenter, wrap: true);
             return;
         }
-
         if (inventoryPreviewStage == null) return;
 
         if ((inventoryPreviewDirty || inventoryBuiltCivilTab != PreviewCivil
                 || inventoryBuiltBareHands != (inventoryPage == InventoryPage.Expression)) && Time.frameCount != inventoryLastRebuildFrame)
-        {
-            inventoryPreviewDirty = false;
-            inventoryLastRebuildFrame = Time.frameCount;
-            InventoryPreviewRebuild(PreviewCivil);
-        }
+            RebuildInventoryPreviewNow();
 
         var evt = Event.current;
-        if (evt != null)
+        if (evt.type == EventType.MouseDown && evt.button == 0 && image.Contains(evt.mousePosition))
         {
-            if (evt.type == EventType.MouseDown && evt.button == 0 && imageRect.Contains(evt.mousePosition))
-            {
-                inventoryDragging = true;
-                evt.Use();
-            }
-            else if (evt.type == EventType.MouseDrag && evt.button == 0 && (inventoryDragging || imageRect.Contains(evt.mousePosition)))
-            {
-                inventoryYawTarget -= evt.delta.x * InventoryDragDegreesPerPixel;
-                evt.Use();
-            }
-            else if (evt.type == EventType.MouseUp && evt.button == 0 && inventoryDragging)
-            {
-                inventoryDragging = false;
-            }
-            else if (evt.type == EventType.ScrollWheel && imageRect.Contains(evt.mousePosition))
-            {
-                inventoryZoomTarget = Mathf.Clamp01(inventoryZoomTarget - evt.delta.y * InventoryZoomWheelStep);
-                evt.Use();
-            }
+            inventoryDragging = true;
+            evt.Use();
+        }
+        else if (evt.type == EventType.MouseDrag && evt.button == 0 && inventoryDragging)
+        {
+            inventoryYawTarget -= evt.delta.x * InventoryDragDegreesPerPixel;
+            evt.Use();
+        }
+        else if (evt.type == EventType.MouseUp && evt.button == 0) inventoryDragging = false;
+        else if (evt.type == EventType.ScrollWheel && image.Contains(evt.mousePosition))
+        {
+            inventoryZoomTarget = Mathf.Clamp01(inventoryZoomTarget - evt.delta.y * InventoryZoomWheelStep);
+            evt.Use();
         }
 
         InventoryPreviewUpdate();
+        if (inventoryPreviewTex != null) GUI.DrawTexture(image, inventoryPreviewTex, ScaleMode.ScaleAndCrop);
+        HudKit.Outline(image, new Color(HudKit.Light.r, HudKit.Light.g, HudKit.Light.b, 0.35f));
+        if (!buttons) return;
 
-        DrawSolidRect(imageRect, InventoryBackdrop);
-        if (inventoryPreviewTex != null)
-            GUI.DrawTexture(imageRect, inventoryPreviewTex, // Expresividad's tall narrow view crops the sides instead of shrinking the figure
-                inventoryPage == InventoryPage.Expression ? ScaleMode.ScaleAndCrop : ScaleMode.ScaleToFit);
-        DrawRectOutline(imageRect, UiTheme.BorderColor, InventoryPreviewBorderWidth);
-
-        bool canBind = guild?.PlayerLook != null && guild.PlayerLook.Female; // the binding is hers only (DECISIONES 2026-11-24)
-        int count = InventoryYawPresetLabels.Length + (PreviewCivil ? 0 : 1) + (canBind ? 1 : 0);
-        float totalGaps = btnGap * (count - 1);
-        float btnW = count > 0 ? Mathf.Max(1f, (controlsRect.width - totalGaps) / count) : 0f;
-        for (int i = 0; i < InventoryYawPresetLabels.Length; i++)
-        {
-            var r = new Rect(controlsRect.x + i * (btnW + btnGap), controlsRect.y, btnW, btnH);
-            if (GUI.Button(r, InventoryYawPresetLabels[i], InventoryPreviewButtonStyle()))
-                SetInventoryYawPreset(InventoryYawPresetAngles[i]);
-        }
-
+        var look = guild.PlayerLook;
+        bool canBind = look.Female, bound = look.Get(HumanBody.BindingLookId) == 1; // the binding is hers only (DECISIONES 2026-11-24)
+        int count = 2 + (PreviewCivil ? 0 : 1) + (canBind ? 1 : 0);
+        float w = (image.width - gap * (count - 1)) / count;
+        var r = new Rect(image.x, image.yMax + gap, w, btnH);
+        if (HudKit.Button(r, Loc.T("Frente", "Front"), HudKit.Look.Dark, size: 12.5f)) SetInventoryYawPreset(0f);
+        r.x += w + gap;
+        if (HudKit.Button(r, Loc.T("Espalda", "Back"), HudKit.Look.Dark, size: 12.5f)) SetInventoryYawPreset(180f);
         if (!PreviewCivil)
         {
-            var r = new Rect(controlsRect.x + InventoryYawPresetLabels.Length * (btnW + btnGap), controlsRect.y, btnW, btnH);
-            var prevColor = GUI.contentColor;
-            GUI.contentColor = !inventoryHideHelmet ? UiTheme.AccentColor : Color.white;
-            if (GUI.Button(r, "Cabeza", InventoryPreviewButtonStyle()))
+            r.x += w + gap;
+            if (HudKit.Button(r, Loc.T("Casco", "Helmet"), inventoryHideHelmet ? HudKit.Look.Dark : HudKit.Look.Gold, size: 12.5f))
             {
                 inventoryHideHelmet = !inventoryHideHelmet;
-                InventoryPreviewRebuild(PreviewCivil);
-                inventoryPreviewDirty = false;
-                inventoryLastRebuildFrame = Time.frameCount;
+                RebuildInventoryPreviewNow();
             }
-            GUI.contentColor = prevColor;
         }
-
         if (canBind)
         {
-            var look = guild.PlayerLook;
-            bool bound = look.Get(HumanBody.BindingLookId) == 1;
-            var r = new Rect(controlsRect.x + (count - 1) * (btnW + btnGap), controlsRect.y, btnW, btnH);
-            var prevColor = GUI.contentColor;
-            GUI.contentColor = bound ? UiTheme.AccentColor : Color.white;
-            if (GUI.Button(r, "Venda", InventoryPreviewButtonStyle()))
+            r.x += w + gap;
+            if (HudKit.Button(r, Loc.T("Venda", "Binding"), bound ? HudKit.Look.Gold : HudKit.Look.Dark, size: 12.5f))
             {
                 look.Set(HumanBody.BindingLookId, bound ? 0 : 1);
-                InventoryPreviewRebuild(PreviewCivil);
-                inventoryPreviewDirty = false;
-                inventoryLastRebuildFrame = Time.frameCount;
+                RebuildInventoryPreviewNow();
                 SpawnPlayerBody();
             }
-            GUI.contentColor = prevColor;
         }
+    }
+
+    void RebuildInventoryPreviewNow()
+    {
+        inventoryPreviewDirty = false;
+        inventoryLastRebuildFrame = Time.frameCount;
+        InventoryPreviewRebuild(PreviewCivil);
+    }
+
+    // ---- The pet of the "Mascota" page, on the figure's stage ----
+
+    GameObject previewPet;
+    GuildPetKind previewPetKind;
+    Bounds previewPetBounds;
+
+    // None: the figure is back.
+    void ShowPreviewPet(GuildPetKind kind)
+    {
+        if (inventoryPreviewStage == null) return;
+        if (kind != previewPetKind)
+        {
+            if (previewPet) Destroy(previewPet);
+            previewPet = null;
+            previewPetKind = kind;
+            if (kind != GuildPetKind.None)
+            {
+                previewPet = BlenderPropLoader.Instantiate(PetModel(kind), "InventarioMascota");
+                if (previewPet)
+                {
+                    previewPet.transform.SetParent(inventoryPreviewStage.transform, false);
+                    previewPet.transform.localPosition = Vector3.zero;
+                    previewPetBounds = new Bounds(new Vector3(0f, 0.3f, 0f), Vector3.one * 0.6f);
+                    bool first = true;
+                    foreach (var part in previewPet.GetComponentsInChildren<Renderer>())
+                    {
+                        var b = new Bounds(part.bounds.center - inventoryPreviewStage.transform.position, part.bounds.size);
+                        if (first) previewPetBounds = b; else previewPetBounds.Encapsulate(b);
+                        first = false;
+                    }
+                }
+            }
+        }
+        if (inventoryPreviewFigure != null && inventoryPreviewFigure.gameObject.activeSelf != (kind == GuildPetKind.None))
+            inventoryPreviewFigure.gameObject.SetActive(kind == GuildPetKind.None);
     }
 }

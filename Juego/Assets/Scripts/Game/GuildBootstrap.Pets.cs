@@ -11,6 +11,19 @@ public partial class GuildBootstrap
     float lastPetTime = -999f;
     const float PetReach = 2.2f;
 
+    static string PetModel(GuildPetKind kind) => "Modelos/Gremio/" + kind switch
+    {
+        GuildPetKind.TavernDog => "MascotaPerro_v0",
+        GuildPetKind.GuildCat => "MascotaGato_v0",
+        GuildPetKind.WolfPup => "MascotaLobo_v0",
+        GuildPetKind.ForestFox => "MascotaZorroComun_v0",
+        GuildPetKind.AzureSlime => "MascotaSlime_v0",
+        GuildPetKind.EmberFox => "MascotaZorro_v0",
+        GuildPetKind.ArcaneOwl => "MascotaBuho_v0",
+        GuildPetKind.GriffinChick => "MascotaGrifo_v0",
+        _ => "MascotaDragon_v0",
+    };
+
     void UpdateGuildPet(Keyboard k)
     {
         if (guild == null || showMainMenu || showCreator) return;
@@ -22,19 +35,7 @@ public partial class GuildBootstrap
             spawnedPetKind = guild.ActivePet;
             if (spawnedPetKind != GuildPetKind.None)
             {
-                string fbx = spawnedPetKind switch
-                {
-                    GuildPetKind.TavernDog => "Modelos/Gremio/MascotaPerro_v0",
-                    GuildPetKind.GuildCat => "Modelos/Gremio/MascotaGato_v0",
-                    GuildPetKind.WolfPup => "Modelos/Gremio/MascotaLobo_v0",
-                    GuildPetKind.ForestFox => "Modelos/Gremio/MascotaZorroComun_v0",
-                    GuildPetKind.AzureSlime => "Modelos/Gremio/MascotaSlime_v0",
-                    GuildPetKind.EmberFox => "Modelos/Gremio/MascotaZorro_v0",
-                    GuildPetKind.ArcaneOwl => "Modelos/Gremio/MascotaBuho_v0",
-                    GuildPetKind.GriffinChick => "Modelos/Gremio/MascotaGrifo_v0",
-                    _ => "Modelos/Gremio/MascotaDragon_v0",
-                };
-                activePetGo = BlenderPropLoader.Instantiate(fbx, $"GuildMascot_{spawnedPetKind}");
+                activePetGo = BlenderPropLoader.Instantiate(PetModel(spawnedPetKind), $"GuildMascot_{spawnedPetKind}");
                 if (!activePetGo)
                 {
                     activePetGo = GameObject.CreatePrimitive(PrimitiveType.Sphere);

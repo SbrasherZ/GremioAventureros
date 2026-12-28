@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace AdventurersGuild.Core
 {
@@ -77,6 +78,27 @@ namespace AdventurersGuild.Core
             else AddBossRelation(a, HandshakeRelationGain);
             LearnRealName(a);
             return Handshake.Done;
+        }
+
+        // What the player knows of someone's character: their own adventurer, whole; of the others, what they found out.
+        public IEnumerable<Trait> KnownTraitsOf(Adventurer a) => a == PlayerAdventurer ? TraitsOf(a) : TraitsOf(a).Take(a.TraitsKnown);
+        public bool KnowsGoalOf(Adventurer a) => a == PlayerAdventurer || a.GoalKnown;
+        public bool KnowsAllOf(Adventurer a) => KnowsGoalOf(a) && KnownTraitsOf(a).Count() == TraitsOf(a).Count();
+
+        // One thing more about them, on the first talk of a day and only after the handshake: a trait, then what they are after,
+        // then the other traits. trait: null when it was the goal. False: nothing new.
+        public bool LearnAbout(Adventurer a, out Trait trait)
+        {
+            trait = null;
+            if (a == null || !a.Met || KnowsAllOf(a)) return false;
+            var next = TraitsOf(a).Skip(a.TraitsKnown).FirstOrDefault();
+            if (next != null && (a.GoalKnown || a.TraitsKnown == 0))
+            {
+                a.TraitsKnown++;
+                trait = next;
+            }
+            else a.GoalKnown = true;
+            return true;
         }
 
         // Once told, a name is not forgotten when the relation cools. True when it was told just now.

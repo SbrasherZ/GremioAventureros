@@ -337,6 +337,8 @@ namespace AdventurersGuild.Core
         public List<string> SkillPicks;   // version 67: skills an older save had given (null when missing)
         public string Surname, Alias;     // version 68: given on loading when missing (Guild.EnsureNames)
         public bool Met, RealNameKnown;   // version 68: older saves have met those who already like the Boss enough
+        public int TraitsKnown;           // version 92: older saves already showed everything of whom they had met
+        public bool GoalKnown;            // version 92
         public int TalkedDay;             // version 75: the day of the last «Hablar» (-1, never, when missing)
         public int LastNoteDay;           // version 76: the day of the last outgoing note (-1, never, when missing)
         public bool Blessed;              // version 77: the temple's blessing; false when missing
@@ -658,7 +660,9 @@ namespace AdventurersGuild.Core
         // 88: one counter, with levels (decision 2026-12-27); the shop counter leaves Placements, its end of the counter takes over.
         // 90: each adventurer's goal and mood (AdventurerData.Drive); older saves: none until the next dawn.
         // 91: what each night contract finds (MissionData.NightFoe); older saves: awake.
-        public const int Version = 91;
+        // 92: what the player has found out about each one by talking (AdventurerData.TraitsKnown, GoalKnown); older saves: all of
+        //     whom they had shaken hands with, nothing of the rest.
+        public const int Version = 92;
         const int OldDisplayCaseMaxLevel = 3;
         // A save from before happiness: each grudge already cost what a snub costs now. Never below 1, so nobody leaves on load.
         public static int OldSaveHappiness(int grudges) => Math.Max(1, Guild.StartHappiness + Guild.SnubHappiness * Math.Max(0, grudges));
@@ -708,6 +712,7 @@ namespace AdventurersGuild.Core
                 if (data.Version < 50) a.ClassPending = false;
                 if (data.Version < 75) a.TalkedDay = -1;
                 if (data.Version < 68) a.Met = a.RealNameKnown = a.ViewerId == null && a.BossRelation >= Guild.RealNameBossRelation;
+                if (data.Version < 92) { a.GoalKnown = a.Met; a.TraitsKnown = a.Met ? a.Traits?.Count ?? 0 : 0; }
                 if (data.Version < 60) { a.Water = Math.Min(a.Water, ShowcaseTuning.CanteenCarry); a.EmptyCanteens = 0; }
                 if (data.Version < 79) OldTunicToDress(a.Armour, a.Class, a.Gender == Gender.Female);
                 if (!Enum.IsDefined(typeof(AdventurerClass), a.Class)) throw new SerializationException($"Unknown class {(int)a.Class}");
@@ -1212,7 +1217,7 @@ namespace AdventurersGuild.Core
                 Built = (int[])g.built.Clone(),
                 Adventurers = g.Adventurers.ConvertAll(a => new AdventurerData
                 {
-                    Name = a.Name, Surname = a.Surname, Alias = a.Alias, Met = a.Met, RealNameKnown = a.RealNameKnown, TalkedDay = a.TalkedDay, LastNoteDay = a.LastNoteDay, Gender = a.Gender, Class = a.Class, Rank = a.Rank, Level = a.Level, Experience = a.Experience,
+                    Name = a.Name, Surname = a.Surname, Alias = a.Alias, Met = a.Met, RealNameKnown = a.RealNameKnown, TraitsKnown = a.TraitsKnown, GoalKnown = a.GoalKnown, TalkedDay = a.TalkedDay, LastNoteDay = a.LastNoteDay, Gender = a.Gender, Class = a.Class, Rank = a.Rank, Level = a.Level, Experience = a.Experience,
                     JobExperience = (int[])a.jobExperience.Clone(), MainJobs = (int[])a.mainJobLevels.Clone(), MainJobExperience = (int[])a.mainJobExperience.Clone(), ClassPending = a.ClassPending, InjuredUntilDay = a.InjuredUntilDay,
                     AscensionCooldown = a.AscensionCooldown, Grudges = a.Grudges, Happiness = a.Happiness, BossRelation = a.BossRelation, Copper = a.Copper, Gear = a.Gear,
                     Weapon = Of(a.MainHand), OffHand = Of(a.OffHand), ViewerId = a.ViewerId, ChatName = a.ChatName, LookSeed = a.LookSeed, SkillPicks = a.SkillPicks == null ? null : new List<string>(a.SkillPicks),
@@ -1458,7 +1463,7 @@ namespace AdventurersGuild.Core
                     Gender = a.Gender, Class = a.Class, Level = Math.Clamp(a.Level, Adventurer.MinLevel(a.Rank), Adventurer.MaxLevel(a.Rank)),
                     Experience = a.Experience,
                     ClassPending = a.ClassPending,
-                    Surname = a.Surname, Alias = a.Alias, Met = a.Met, RealNameKnown = a.Met && a.RealNameKnown, TalkedDay = a.TalkedDay, LastNoteDay = d.Version < 76 ? -1 : a.LastNoteDay,
+                    Surname = a.Surname, Alias = a.Alias, Met = a.Met, RealNameKnown = a.Met && a.RealNameKnown, TraitsKnown = Math.Max(0, a.TraitsKnown), GoalKnown = a.GoalKnown, TalkedDay = a.TalkedDay, LastNoteDay = d.Version < 76 ? -1 : a.LastNoteDay,
                     AscensionCooldown = Math.Max(0, a.AscensionCooldown), Grudges = Math.Max(0, a.Grudges), Happiness = Math.Clamp(a.Happiness, 0, Guild.MaxHappiness),
                     BossRelation = Math.Clamp(a.BossRelation, -Guild.MaxBossRelation, Guild.MaxBossRelation), Copper = a.Copper, Gear = a.Gear,
                     MainHand = Of(a.Weapon), OffHand = Of(a.OffHand), ViewerId = a.ViewerId,

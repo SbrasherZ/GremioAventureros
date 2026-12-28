@@ -226,6 +226,7 @@ public partial class GuildBootstrap
 
     void DrawActionHint()
     {
+        if (showInventoryMenu || showBossMenu || showStorageMenu || showShowcaseMenu || openShop != null || showContractsMenu) return; // those keys wait
         if (!ActionTarget(out string title, actionRows)) return;
         if (Event.current.type != EventType.Repaint) return;
         float cx = Screen.width * 0.5f, y = Screen.height * 0.5f + HudKit.Px(52f);

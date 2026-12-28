@@ -697,7 +697,7 @@ public partial class GuildBootstrap
 
     // A full-screen or modal panel is open: the corner HUDs (inhabitants, viewers' feed, notices) stay hidden.
     bool HudCoveredByPanel => showPause || showMainMenu || showCreator || showKingdomMenu
-        || showBossMenu || showStorageMenu || showInventoryMenu
+        || showBossMenu || showStorageMenu || showShowcaseMenu || showInventoryMenu
         || openShop != null || showContractsMenu
         || showClassMenu || ReturnSummaryOpen || MapOpen || CounterModeActive || OpenedPanel != Panel.None;
 
@@ -728,7 +728,6 @@ public partial class GuildBootstrap
         var inner = new Rect(boxRect.x + UiTheme.Window.padding.left, boxRect.y + UiTheme.Window.padding.top, textW, Mathf.Max(16f, boxRect.height - padV));
         GUI.Label(inner, content, viewerNoticeStyle);
         GUI.contentColor = prevColor;
-        UiTheme.Corners(boxRect);
     }
 
     // F2: the simulated chat for manual testing. While open the cursor is free for the text field and the game ignores keys and mouse.
@@ -775,7 +774,6 @@ public partial class GuildBootstrap
         bool send = UiTheme.FitButton("Enviar", UiTheme.Button, sendW, inputH);
         GUILayout.EndHorizontal();
         GUILayout.EndArea();
-        UiTheme.Corners(area);
         if (focusChat) { GUI.FocusControl("chat"); focusChat = false; }
         if ((enter || send) && chatInput.Trim() != "") chat.SendLine(chatInput);
         if (enter || send) chatInput = "";

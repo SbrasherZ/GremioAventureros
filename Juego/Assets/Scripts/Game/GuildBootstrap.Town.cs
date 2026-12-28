@@ -802,9 +802,9 @@ public partial class GuildBootstrap
         if (!showPlotNote || req == null) return;
         var plot = HasTerritory() ? territory.PlotByPlanId(req.PlotId) : null;
         if (plot == null) return;
-        BeginCentredNote(PlotNoteKind);
-        DrawPlotRequestContent(req, noteTitleStyle, noteTextStyle, noteButtonStyle, out bool sell, out bool another, out bool cancel);
-        EndCentredNote();
+        HudKit.BeginOverlay();
+        DrawPlotPaper(req, out bool sell, out bool another, out bool cancel);
+        HudKit.EndOverlay();
 
         if (sell) SellAskedPlot(req);
         else if (another) AskAnotherPlot(req);
@@ -1811,7 +1811,7 @@ public partial class GuildBootstrap
         float panelW = Mathf.Min(460f * UiTheme.Scale, Screen.width * 0.42f);
         float textW = panelW - UiTheme.Window.padding.horizontal;
         int sold = guild.Homes.Count(h => !h.ForSale), plots = territory ? territory.Plots.Count : 0;
-        GUILayout.Label(Loc.IsEnglish ? $"[ Town · {guild.Name} ]" : $"[ Poblado · {guild.Name} ]", UiTheme.WindowTitle, GUILayout.Width(textW));
+        GUILayout.Label(Loc.IsEnglish ? $"Town · {guild.Name}" : $"Poblado · {guild.Name}", UiTheme.WindowTitle, GUILayout.Width(textW));
         if (territory)
             GUILayout.Label(Loc.IsEnglish ? $"Inhabitants: {territory.Inhabitants} · town radius {territory.BoundaryRadius:0} m" : $"Habitantes: {territory.Inhabitants} · límite del pueblo a {territory.BoundaryRadius:0} m", UiTheme.WindowText, GUILayout.Width(textW));
         var aimed = LookedAtFreePlot();

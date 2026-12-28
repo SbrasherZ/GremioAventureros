@@ -108,7 +108,6 @@ public sealed class CraftingMinigameHud : MonoBehaviour
 
         GUI.Box(box, GUIContent.none, UiTheme.Window);
         GUI.Box(box, GUIContent.none, UiTheme.Window);
-        UiTheme.Corners(box);
 
         var titleStyle = new GUIStyle(UiTheme.WindowTitle) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(18f * s) };
         GUI.Label(new Rect(box.x + 12f * s, box.y + 12f * s, w - 24f * s, 28f * s), activeTitle ?? active.Job.ToString(), titleStyle);

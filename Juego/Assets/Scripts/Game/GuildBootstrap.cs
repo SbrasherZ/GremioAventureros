@@ -522,7 +522,7 @@ public partial class GuildBootstrap : MonoBehaviour
         guild.Adventurers.Add(adventurer);
         guild.EnsureNames();
         Say(Spawn(adventurer, onCircle: true), "arrival", 0.5);
-        Log($"{adventurer.ShownName} fue invocado desde otro mundo{TraitList(adventurer, " ({0})")}", LogTab.Town, adventurer);
+        Log($"{adventurer.ShownName} fue invocado desde otro mundo", LogTab.Town, adventurer);
     }
 
     void EnsureNpcCooksAndLog()
@@ -555,6 +555,16 @@ public partial class GuildBootstrap : MonoBehaviour
         string names = string.Join(", ", guild.TraitsOf(a).Select(t => t.Name));
         return names == "" ? "" : string.Format(format, names);
     }
+
+    // Only what the player has found out by talking (Guild.LearnAbout).
+    string KnownTraitList(Adventurer a) => string.Join(", ", guild.KnownTraitsOf(a).Select(t => t.Name));
+
+    // How to find out what is still unknown of them; null: nothing left.
+    string GettingToKnow(Adventurer a) =>
+        guild.KnowsAllOf(a) ? null
+        : !a.Met ? Loc.T("Estréchale la mano y habla para conocerlo.", "Shake hands and talk to get to know them.").Replace("conocerlo", DisplayText.Gendered(a, "conocerlo", "conocerla"))
+        : a.TalkedDay == guild.Day ? Loc.T("Mañana puede contarte algo más.", "They may tell you more tomorrow.")
+        : Loc.T("Habla con esta persona para conocerla mejor.", "Talk to them to know them better.");
 
     // The NPC's root stays 1 m over the floor, where the old capsule's centre was; its figure hangs from it (AdventurerFigure).
     // Moved by transform and with no collider: its floor space is a CrowdMember, which parts it from the Boss and the others.
@@ -732,26 +742,6 @@ public partial class GuildBootstrap : MonoBehaviour
         nextTownCheck = Time.time + TownCheckSeconds;
         skipNextSimFrame = true;
         Save();
-    }
-
-    float stampFlashUntil;
-
-    void DrawWaxStampFlash()
-    {
-        if (Time.unscaledTime >= stampFlashUntil) return;
-        float s = UiTheme.Scale;
-        float left = stampFlashUntil - Time.unscaledTime;
-        float alpha = Mathf.Clamp01(left / 0.4f);
-        float pop = left > 1.1f ? Mathf.Lerp(1.35f, 1.0f, (1.35f - left) / 0.25f) : 1.0f;
-        float w = 260f * s * pop, h = 64f * s * pop;
-        var r = new Rect((Screen.width - w) * 0.5f, Screen.height * 0.26f - h * 0.5f, w, h);
-        var prev = GUI.color;
-        GUI.color = new Color(0.10f, 0.42f, 0.22f, 0.92f * alpha);
-        GUI.DrawTexture(r, Texture2D.whiteTexture);
-        GUI.color = new Color(0.95f, 0.80f, 0.28f, alpha);
-        var st = new GUIStyle(UiTheme.WindowTitle) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(24f * s * pop) };
-        GUI.Label(r, Loc.T("¡APROBADO!", "APPROVED!"), st);
-        GUI.color = prev;
     }
 
     bool AtCounter => GuildHall.HasCounterPlaced && (counterMode || GuildHall.NearCounter(player.transform.position, CounterReach));
@@ -1171,6 +1161,7 @@ public partial class GuildBootstrap : MonoBehaviour
         var mission = req.Mission;
         var departing = new List<AdventurerNpc>(req.Party);
         float duration = req.Duration;
+        if (byBoss) StampPaperOf(departing, mission);
         counterRequests.Remove(req);
         if (bossRequest == req) bossRequest = null;
         RefreshCounterPatienceCaps();
@@ -1217,7 +1208,6 @@ public partial class GuildBootstrap : MonoBehaviour
         if (guild.IsBloodMoon) guild.EmpowerForBloodMoon(mission);
         guild.Authorize(departing[0].Data, mission); // all passed CanAccept when joining; this takes it off the board and out of Reserved
         GuildSfx.PlayWaxStamp();
-        stampFlashUntil = Time.unscaledTime + 1.35f;
         guild.ReleaseReserved(mission);
         RefreshBoards();
         foreach (var npc in departing)
@@ -3154,6 +3144,7 @@ public partial class GuildBootstrap : MonoBehaviour
 
     void OnGUI()
     {
+        if (UiTheme.Skin is GUISkin skin) GUI.skin = skin;
         if (LoadingScreen.Open) return; // no HUD ghosting through the loading screen's fade (pasada 3, n.º 13)
         if (inventoryHost) { DrawInventoryHost(); return; }
         if (showMainMenu || showCreator || showKingdomMenu)
@@ -3190,7 +3181,6 @@ public partial class GuildBootstrap : MonoBehaviour
             else if (showTown) DrawTown();
             GUILayout.EndScrollView();
             GUILayout.EndVertical();
-            UiTheme.Corners(GUILayoutUtility.GetLastRect());
             GUILayout.FlexibleSpace();
             GUILayout.EndArea();
         }
@@ -3283,14 +3273,14 @@ public partial class GuildBootstrap : MonoBehaviour
         if (!showPartyNote || req == null || req.Party.Count == 0 || req.Mission == null) return;
         EnsurePartyNoteStyles();
 
-        BeginCentredNote(PartyNoteKind);
-        DrawPartyRequestContent(req, noteTitleStyle, noteHeadingStyle, noteTextStyle, noteButtonStyle,
-            out bool approve, out bool waitMore, out bool reject);
-        EndCentredNote();
+        HudKit.BeginOverlay();
+        DrawRequestPaper(req, out bool approve, out bool waitMore, out bool reject, out bool leave);
+        HudKit.EndOverlay();
 
         if (approve && CanApproveRequest(req)) { ClosePartyNote(); Approve(req, true); }
         else if (waitMore) WaitForOneMore(req);
         else if (reject) { ClosePartyNote(); DisbandParty(req, "rechazado por el Jefe", refused: true, rejected: true); }
+        else if (leave) ClosePartyNote();
     }
 
     void DrawNpcSheet()
@@ -3348,10 +3338,10 @@ public partial class GuildBootstrap : MonoBehaviour
         Row(Loc.T("Ahora", "Activity"), npc != null ? DisplayText.Of(npc.Current) : Loc.T("en el gremio", "in the hall"));
         if (a != guild.PlayerAdventurer) Row(Loc.T("Felicidad", "Morale"), HappinessText(a), HappinessTone(a));
         if (a != guild.PlayerAdventurer && DisplayText.MoodText(guild, a) is string mood) Row(Loc.T("Ánimo", "Mood"), mood);
-        Row(Loc.T("Meta", "Goal"), Goal(a));
-        string traits = TraitList(a);
-        if (traits != "")
-            Row(Loc.T("Rasgos", "Traits"), traits);
+        if (guild.KnowsGoalOf(a)) Row(Loc.T("Quiere", "Wants"), Goal(a));
+        string traits = KnownTraitList(a);
+        if (traits != "") Row(Loc.T("Es", "Is"), traits);
+        if (GettingToKnow(a) is string more) UiTheme.Note(more, body);
 
         bool anyJob = false;
         for (int i = 0; i < GatherTuning.JobCount; i++)
@@ -3673,7 +3663,6 @@ public partial class GuildBootstrap : MonoBehaviour
             }
         }
         GUILayout.EndVertical();
-        UiTheme.Corners(GUILayoutUtility.GetLastRect());
 
         if (doRemove)
         {
@@ -3870,7 +3859,7 @@ public partial class GuildBootstrap : MonoBehaviour
     {
         float panelW = Mathf.Min(460f * UiTheme.Scale, Screen.width * 0.42f);
         float textW = panelW - UiTheme.Window.padding.horizontal;
-        GUILayout.Label(Loc.T("[ Últimos partes ]", "[ Latest Reports ]"), UiTheme.WindowTitle, GUILayout.Width(textW));
+        GUILayout.Label(Loc.T("Últimos partes", "Latest Reports"), UiTheme.WindowTitle, GUILayout.Width(textW));
         if (reports.Count == 0) GUILayout.Label(Loc.T("Todavía no volvió nadie de una misión.", "Nobody has returned from a contract yet."), UiTheme.WindowText, GUILayout.Width(textW));
         for (int i = reports.Count - 1; i >= 0; i--) GUILayout.Label(reports[i], UiTheme.WindowText, GUILayout.Width(textW));
         GUILayout.Label(Loc.T("L: cerrar", "L: close"), UiTheme.WindowSmall, GUILayout.Width(textW));
@@ -3880,7 +3869,7 @@ public partial class GuildBootstrap : MonoBehaviour
     {
         float panelW = Mathf.Min(460f * UiTheme.Scale, Screen.width * 0.42f);
         float textW = panelW - UiTheme.Window.padding.horizontal;
-        GUILayout.Label(Loc.T("[ Muro de hazañas ]", "[ Wall of Deeds ]"), UiTheme.WindowTitle, GUILayout.Width(textW));
+        GUILayout.Label(Loc.T("Muro de hazañas", "Wall of Deeds"), UiTheme.WindowTitle, GUILayout.Width(textW));
         if (guild.Deeds.Count == 0) GUILayout.Label(Loc.T("Nada todavía: aquí quedan los primeros ascensos, los hallazgos legendarios y las armas perdidas.", "Nothing yet — first ascensions, major finds, and fallen blades are recorded here."), UiTheme.WindowText, GUILayout.Width(textW));
         for (int i = guild.Deeds.Count - 1; i >= 0; i--) GUILayout.Label("· " + guild.Deeds[i].Text, UiTheme.WindowText, GUILayout.Width(textW));
         GUILayout.Label(Loc.T("M: cerrar", "M: close"), UiTheme.WindowSmall, GUILayout.Width(textW));
@@ -3977,7 +3966,6 @@ public partial class GuildBootstrap : MonoBehaviour
         else if (devTab == DevTab.Adventurers) DrawAdventurersTab();
         else DrawLog();
         GUILayout.EndVertical();
-        UiTheme.Corners(GUILayoutUtility.GetLastRect());
         GUILayout.FlexibleSpace();
         GUILayout.EndArea();
     }
@@ -4083,7 +4071,7 @@ public partial class GuildBootstrap : MonoBehaviour
         float textW = panelW - UiTheme.Window.padding.horizontal;
         float tabH = Mathf.Round(DevTabButtonHeight * s);
         Color prevColor = GUI.contentColor;
-        GUILayout.Label(Loc.T("[ Registro de actividad ]", "[ Activity Log ]"), UiTheme.WindowTitle, GUILayout.Width(textW));
+        GUILayout.Label(Loc.T("Registro de actividad", "Activity Log"), UiTheme.WindowTitle, GUILayout.Width(textW));
         GUILayout.BeginHorizontal();
         for (int i = 0; i < LogTabNames.Length; i++)
         {

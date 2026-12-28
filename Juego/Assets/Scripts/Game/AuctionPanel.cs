@@ -72,10 +72,9 @@ public sealed class AuctionPanel : GuildPanel
         var box = new Rect((Screen.width - w) * 0.5f, (Screen.height - h) * 0.5f, w, h);
         GUI.Box(box, GUIContent.none, UiTheme.Window);
         GUI.Box(box, GUIContent.none, UiTheme.Window);
-        UiTheme.Corners(box);
 
         float pad = 16f * s, x = box.x + pad, y = box.y + pad, iw = w - pad * 2f;
-        GUI.Label(new Rect(x, y, iw, 28f * s), Loc.T("[ Subastas y Torneos del Gremio ]", "[ Guild Auctions & Tournaments ]"), UiTheme.WindowTitle);
+        GUI.Label(new Rect(x, y, iw, 28f * s), Loc.T("Subastas y Torneos del Gremio", "Guild Auctions & Tournaments"), UiTheme.WindowTitle);
         y += 32f * s;
 
         float half = (iw - 8f * s) * 0.5f;

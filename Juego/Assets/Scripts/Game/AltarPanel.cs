@@ -135,10 +135,9 @@ public sealed class AltarPanel : GuildPanel
         var box = new Rect((Screen.width - w) * 0.5f, (Screen.height - h) * 0.5f, w, h);
         GUI.Box(box, GUIContent.none, UiTheme.Window);
         GUI.Box(box, GUIContent.none, UiTheme.Window);
-        UiTheme.Corners(box);
 
         float pad = 16f * s, x = box.x + pad, y = box.y + pad, iw = w - pad * 2f;
-        GUI.Label(new Rect(x, y, iw, 28f * s), Loc.T("[ Altar de Purificación · Núcleos ]", "[ Purification Altar · Cores ]"), UiTheme.WindowTitle);
+        GUI.Label(new Rect(x, y, iw, 28f * s), Loc.T("Altar de Purificación · Núcleos", "Purification Altar · Cores"), UiTheme.WindowTitle);
         y += 34f * s;
 
         int seals = guild.PlayerGear.CountResource(CoreRules.PurifierSealId);

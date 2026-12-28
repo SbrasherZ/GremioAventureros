@@ -927,7 +927,6 @@ public partial class GuildBootstrap
         GUI.contentColor = prevColor;
 
         GUILayout.EndVertical();
-        UiTheme.Corners(GUILayoutUtility.GetLastRect());
         GUILayout.EndArea();
     }
 
@@ -960,7 +959,6 @@ public partial class GuildBootstrap
         GUILayout.EndScrollView();
 
         GUILayout.EndVertical();
-        UiTheme.Corners(GUILayoutUtility.GetLastRect());
         GUILayout.EndArea();
     }
 
@@ -1213,7 +1211,6 @@ public partial class GuildBootstrap
         GUILayout.Space(gap * 1.5f);
         draftLook.Alias = Field(Loc.T("Apodo", "Alias"), draftLook.Alias, AliasGen.MaxLength, () => { RollDraftAlias(); return draftLook.Alias; });
         GUILayout.EndHorizontal();
-        UiTheme.Corners(GUILayoutUtility.GetLastRect());
         GUILayout.EndArea();
     }
 
@@ -1278,7 +1275,6 @@ public partial class GuildBootstrap
         }
 
         GUILayout.EndHorizontal();
-        UiTheme.Corners(GUILayoutUtility.GetLastRect());
         GUILayout.EndArea();
     }
 }

@@ -63,10 +63,6 @@ public class InventoryGalleryTests : GuildSceneFixture
 
             Field("inventoryCivilTab").SetValue(Game, false);
             var pageField = Field("inventoryPage");
-            pageField.SetValue(Game, System.Enum.Parse(pageField.FieldType, "House"));
-            yield return new WaitForSecondsRealtime(1f);
-            yield return Shot($"inventario_{sex}_casa");
-
             // the "Oficios" page (2026-12-07): a Tailor past Oficial, a beginner Blacksmith, the rest unlearned
             Game.Guild.SetBossMainJobLevel(MainJob.Tailor, 30);
             Game.Guild.SetBossMainJobLevel(MainJob.Blacksmith, 1);
@@ -77,7 +73,6 @@ public class InventoryGalleryTests : GuildSceneFixture
             Call("CloseInventoryMenu");
             yield return null;
             Assert.IsNull(GameObject.Find("InventarioEscenario"), "closing the window removes the preview stage");
-            Assert.IsNull(GameObject.Find("InventarioCasaCamara"), "closing the window removes the house camera");
         }
     }
 

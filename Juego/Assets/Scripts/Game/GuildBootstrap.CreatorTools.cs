@@ -351,7 +351,6 @@ public partial class GuildBootstrap
         DrawCreatorOutfitPoseRow(btnH, gap);
 
         GUILayout.EndVertical();
-        UiTheme.Corners(GUILayoutUtility.GetLastRect());
         GUILayout.EndArea();
     }
 

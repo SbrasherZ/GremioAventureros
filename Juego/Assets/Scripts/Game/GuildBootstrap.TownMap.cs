@@ -147,7 +147,7 @@ public partial class GuildBootstrap
     public void OpenBossPlotsTab()
     {
         OpenBossMenu();
-        bossTab = BossTab.Plots;
+        bossTab = BossTab.Town;
         townMapDirty = true;
         RefreshTownMapTexture();
     }
@@ -957,8 +957,8 @@ public partial class GuildBootstrap
 
         GUILayout.Label(
             Loc.IsEnglish
-                ? $"[ Plot {planId + 1} ({DisplayText.Of(planPlot.District)}) ]"
-                : $"[ Parcela {planId + 1} ({DisplayText.Of(planPlot.District)}) ]",
+                ? $"Plot {planId + 1} ({DisplayText.Of(planPlot.District)})"
+                : $"Parcela {planId + 1} ({DisplayText.Of(planPlot.District)})",
             pauseHeadingStyle);
         GUILayout.Space(Mathf.Round(6f * s));
         GUILayout.Label(Loc.IsEnglish ? $"Zoning: {(isBusiness ? "Shop" : "House")}" : $"Uso: {(isBusiness ? "Tienda" : "Casa")}", pauseBodyStyle);
@@ -1035,7 +1035,7 @@ public partial class GuildBootstrap
     void DrawSelectedSitePanel(int siteId, float s, float btnH)
     {
         guild.Sites.TryGetValue(siteId, out var siteState);
-        GUILayout.Label(Loc.IsEnglish ? $"[ Guild Lot {siteId + 1} ]" : $"[ Solar {siteId + 1} ]", pauseHeadingStyle);
+        GUILayout.Label(Loc.IsEnglish ? $"Guild Lot {siteId + 1}" : $"Solar {siteId + 1}", pauseHeadingStyle);
         GUILayout.Space(Mathf.Round(6f * s));
 
         if (siteState == null)

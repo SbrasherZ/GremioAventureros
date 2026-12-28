@@ -7,7 +7,7 @@ using UnityEngine;
 // glass and light), shared by the guild and the fights: slanted dark glass with a line of light under it, slanted bars, yellow
 // key caps, round faces inside a ring, and the band of a new level. Sizes are pixels at interface scale 1; the caller gives
 // rectangles already scaled (HudKit.Px).
-public static class HudKit
+public static partial class HudKit
 {
     public static readonly Color Light = new Color(0.435f, 0.863f, 1f);
     public static readonly Color Gold = new Color(1f, 0.784f, 0.239f);
@@ -34,16 +34,17 @@ public static class HudKit
 
     // ---- Lettering ----
 
+    public static Font Black => black ? black : black = Resources.Load<Font>("Interfaz/Kanit-BlackItalic");
+    public static Font Medium => medium ? medium : medium = Resources.Load<Font>("Interfaz/Kanit-Medium");
+
     public static GUIStyle Style(float size, bool big = false, TextAnchor anchor = TextAnchor.MiddleLeft, bool wrap = false)
     {
         int font = Mathf.Max(1, Mathf.RoundToInt(size * UiTheme.Scale));
         var key = (font, big, anchor, wrap);
         if (styles.TryGetValue(key, out var st) && st.font) return st;
-        if (!black) black = Resources.Load<Font>("Interfaz/Kanit-BlackItalic");
-        if (!medium) medium = Resources.Load<Font>("Interfaz/Kanit-Medium");
         st = new GUIStyle
         {
-            font = big ? black : medium, fontSize = font, alignment = anchor, wordWrap = wrap, richText = true,
+            font = big ? Black : Medium, fontSize = font, alignment = anchor, wordWrap = wrap, richText = true,
             clipping = TextClipping.Overflow,
         };
         st.normal.textColor = Color.white;
@@ -97,7 +98,8 @@ public static class HudKit
         var before = GUI.matrix;
         var shear = Matrix4x4.identity;
         shear.m01 = slant;
-        Vector3 pivot = r.center;
+        GUI.matrix = Matrix4x4.identity;
+        Vector3 pivot = GUIUtility.GUIToScreenPoint(r.center); // the matrix acts outside any scroll or group
         GUI.matrix = before * Matrix4x4.Translate(pivot) * shear * Matrix4x4.Translate(-pivot);
         return before;
     }

@@ -115,7 +115,7 @@ public class ArmouryPlayTests : GuildSceneFixture
         guild.ArmourStorage.Add(GearItem.OfArmour(GearSlot.Head, Armour.Plate, Rarity.Uncommon, 5));
         guild.ArmourStorage.Add(GearItem.OfArmour(GearSlot.Chest, Armour.Leather, Rarity.Epic, 6));
         guild.PutArmourOnSale(guild.ArmourStorage[0], guild.SuggestedArmourPrice(guild.ArmourStorage[0]));
-        typeof(GuildBootstrap).GetField("showcaseScroll", Any).SetValue(Game, new Vector2(0, 10000));
+        typeof(GuildBootstrap).GetField("goodsScroll", Any).SetValue(Game, new Vector2(0, 10000));
         yield return Screens("pestana_almacen");
         typeof(GuildBootstrap).GetMethod("CloseShowcaseMenu", Any).Invoke(Game, null);
 

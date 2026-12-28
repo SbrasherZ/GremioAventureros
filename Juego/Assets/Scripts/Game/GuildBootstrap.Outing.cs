@@ -293,7 +293,7 @@ public partial class GuildBootstrap
         float panelW = Mathf.Min(460f * UiTheme.Scale, Screen.width * 0.42f);
         float textW = panelW - UiTheme.Window.padding.horizontal;
         Color prevColor = GUI.contentColor;
-        GUILayout.Label(Loc.T("[ Salir en persona ]", "[ Head Out ]"), UiTheme.WindowTitle, GUILayout.Width(textW));
+        GUILayout.Label(Loc.T("Salir en persona", "Head Out"), UiTheme.WindowTitle, GUILayout.Width(textW));
         if (PreparedOuting != null)
         {
             GUI.contentColor = UiTheme.AccentColor;

@@ -81,6 +81,5 @@ public sealed class WorldPanel : GuildPanel
         if (GUILayout.Button(Loc.T("Cerrar", "Close"), UiTheme.Button))
             ClosePanel();
         GUILayout.EndArea();
-        UiTheme.Corners(rect);
     }
 }

@@ -512,7 +512,7 @@ public sealed partial class ArenaBootstrap
                             ? Loc.T("E: hoguera / cofre / núcleo / pasaje / minar veta\nT: antorcha · H: controles\nTab: inventario · O: números", "E: campfire / chest / core / passage / mine vein\nT: torch · H: controls\nTab: inventory · O: numbers") + panelC + Loc.T("\nEsc: pausa (abandonar salida: vuelve al tablón)", "\nEsc: pause (abandon outing: back to board)")
                             : Loc.T("F1 un slime · F2 tres slimes · F3 goblins\nF4 lobos · F5 mixta · G mixta nueva · F6 jefe · F7 chamán\nR: reiniciar oleada · O: números · H: controles\nTab: inventario (con tu personaje)\nV: duelo de aventureros (repetir: otro)\nB: Duelo con habilidades (repetir: otro)\nP: aliados · J: encargo de bosque · M: pradera (prueba) · L: cripta (prueba)\nC: personaje (nivel y estadísticas)\nEsc: soltar el ratón · K: volver al gremio", "F1 one slime · F2 three slimes · F3 goblins\nF4 wolves · F5 mixed · G new mixed · F6 boss · F7 shaman\nR: reset wave · O: numbers · H: controls\nTab: inventory (with your character)\nV: adventurer duel (repeat: another)\nB: Skill duel (repeat: another)\nP: allies · J: forest errand · M: meadow (test) · L: crypt (test)\nC: character (level and stats)\nEsc: release mouse · K: return to guild"));
 
-            string ctrlTitle = Loc.T("[ Controles ]", "[ Controls ]");
+            string ctrlTitle = Loc.T("Controles", "Controls");
             string ctrlSub = Loc.T("ARENA DE COMBATE (prototipo)", "COMBAT ARENA (prototype)");
             float titleH = UiTheme.WindowTitle.CalcHeight(new GUIContent(ctrlTitle), innerW);
             float subH = UiTheme.WindowSmall.CalcHeight(new GUIContent(ctrlSub), innerW);
@@ -527,7 +527,6 @@ public sealed partial class ArenaBootstrap
             GUILayout.Label(body1, UiTheme.WindowSmall);
             GUILayout.Label(body2, UiTheme.WindowSmall);
             GUILayout.EndArea();
-            UiTheme.Corners(panelRect);
         }
 
         // Small "H: controles" key hint at bottom right.

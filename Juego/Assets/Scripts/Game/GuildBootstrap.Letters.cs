@@ -366,7 +366,7 @@ public partial class GuildBootstrap
         GUILayout.Space(Mathf.Round(6f * s));
 
         lettersBodyScroll = GUILayout.BeginScrollView(lettersBodyScroll, GUILayout.MaxHeight(Mathf.Round(LetterBodyMaxHeight * s)));
-        GUILayout.Label(letter.Body ?? "", body);
+        GUILayout.Label(letter.Body ?? "", UiTheme.NoteBox);
         GUILayout.EndScrollView();
         GUILayout.Space(Mathf.Round(6f * s));
 

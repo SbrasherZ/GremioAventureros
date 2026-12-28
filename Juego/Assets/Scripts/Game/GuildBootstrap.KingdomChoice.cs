@@ -194,7 +194,6 @@ public partial class GuildBootstrap
         var window = new Rect((Screen.width - w) * 0.5f, (Screen.height - h) * 0.5f, w, h);
         GUI.Box(window, GUIContent.none, UiTheme.Window);
         GUI.Box(window, GUIContent.none, UiTheme.Window); // twice: same legibility treatment as the class menu
-        UiTheme.Corners(window);
 
         float pad = 18f * s;
         float gap = 8f * s;

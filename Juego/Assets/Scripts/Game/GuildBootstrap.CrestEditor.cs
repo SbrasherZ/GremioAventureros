@@ -170,11 +170,10 @@ public partial class GuildBootstrap
         var window = new Rect((Screen.width - w) * 0.5f, (Screen.height - h) * 0.5f, w, h);
         GUI.Box(window, GUIContent.none, UiTheme.Window);
         GUI.Box(window, GUIContent.none, UiTheme.Window); // twice: as the founding menu
-        UiTheme.Corners(window);
         float pad = 18f * s, gap = 8f * s;
         var r = new Rect(window.x + pad, window.y + pad, w - pad * 2f, h - pad * 2f);
 
-        UiTheme.FitLabel(new Rect(r.x, r.y, r.width, 28f * s), Loc.T("[ Escudo del gremio ]", "[ Guild Crest ]"), UiTheme.WindowTitle);
+        UiTheme.FitLabel(new Rect(r.x, r.y, r.width, 28f * s), Loc.T("Escudo del gremio", "Guild Crest"), UiTheme.WindowTitle);
 
         float footerH = CrestFooterHeight * s, top = r.y + 38f * s, bottom = r.yMax - footerH - 12f * s;
         float previewW = Mathf.Min(CrestPreviewWidth * s, r.width * 0.4f);

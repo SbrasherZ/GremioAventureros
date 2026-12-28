@@ -824,7 +824,6 @@ public sealed partial class ArenaBootstrap
         var panelRect = new Rect(w * 0.5f - panelW * 0.5f, h * 0.5f - panelH * 0.5f, panelW, panelH);
 
         GUI.Box(panelRect, GUIContent.none, UiTheme.Window);
-        UiTheme.Corners(panelRect);
 
         float y = panelRect.y + pad;
         Color prev = GUI.color;

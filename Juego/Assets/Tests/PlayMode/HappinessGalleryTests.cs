@@ -62,7 +62,7 @@ public class HappinessGalleryTests : GuildSceneFixture
         PutBossAt(AtCounter);
         Game.Guild.Ambience = 38; // the approved example: fountain, statue, 4 lamps, 2 planters and a hearth
         Call("OpenBossMenu");
-        SetEnum("bossTab", 2); // Gremio
+        SetEnum("bossTab", 1); // Gremio
         yield return Shot("ambiente_sillon_gremio");
         Set("showBossMenu", false);
 

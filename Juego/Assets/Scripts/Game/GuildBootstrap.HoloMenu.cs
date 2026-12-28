@@ -39,8 +39,11 @@ public partial class GuildBootstrap
     // Test hook: when set, replaces the elapsed seconds of the Opening timeline so tests can inspect exact moments.
     internal static float? HoloClockForTest;
 
+    // Off since the menus wear the HUD's dress (DECISIONES 2026-12-28): Tab opens on "Personaje". On, Tab opens on the 3D panel.
+    internal static bool TabOpensOnHoloPanel;
+
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    static void ResetHoloMenuStatics() => HoloClockForTest = null;
+    static void ResetHoloMenuStatics() { HoloClockForTest = null; TabOpensOnHoloPanel = false; }
 
     HoloState holoState = HoloState.Closed;
     float holoElapsed;
@@ -53,6 +56,7 @@ public partial class GuildBootstrap
     float holoCloseStartLine, holoCloseStartFrame, holoCloseStartContent, holoCloseStartTextAlpha;
     float holoCurLine, holoCurFrame, holoCurContent, holoCurTextAlpha;
     float holoPageWindowAlpha = 1f;
+    float holoPop = 1f; // how far the window has opened, 0..1
 
     bool holoMovedCamera;
     bool holoReopeningFromClosing;
@@ -95,6 +99,7 @@ public partial class GuildBootstrap
         get
         {
             if (holoState == HoloState.Closed) return 1f;
+            if (inventoryPage != InventoryPage.State) return holoPop;
             if (holoState == HoloState.Open) return Smooth01(holoOpenElapsed / HoloImguiFadeSeconds);
             return 0f;
         }
@@ -108,11 +113,12 @@ public partial class GuildBootstrap
         var baseCam = cam.GetComponent<Camera>();
         if (!baseCam) return;
 
-        inventoryPage = InventoryPage.State;
+        inventoryPage = TabOpensOnHoloPanel ? InventoryPage.State : InventoryPage.Stats;
         stateSkillPickerSlot = -1;
         inventoryForcedPassiveHover = -1;
         SyncInventoryCameras();
-        holoPageWindowAlpha = 0f;
+        holoPageWindowAlpha = inventoryPage == InventoryPage.State ? 0f : 1f;
+        holoPop = 0f;
 
         bool fromClosing = holoState == HoloState.Closing && holoHasLastAppliedCam;
         holoCameraBlendStartWeight = holoState == HoloState.Closing ? holoCameraWeight : 0f;
@@ -208,7 +214,7 @@ public partial class GuildBootstrap
         holoCameraBlendStartWeight = 0f;
         holoCloseStartWeight = 0f;
         holoCurLine = holoCurFrame = holoCurContent = holoCurTextAlpha = 0f;
-        holoPageWindowAlpha = 1f;
+        holoPageWindowAlpha = holoPop = 1f;
         holoReopeningFromClosing = false;
         holoClosingFromReopen = false;
         holoHasLastAppliedCam = false;
@@ -253,8 +259,8 @@ public partial class GuildBootstrap
                         holoOpenElapsed = 0f;
                         holoReopeningFromClosing = false;
                         holoCameraWeight = 1f;
-                        holoCurLine = holoCurFrame = holoCurContent = 1f;
-                        holoCurTextAlpha = 1f;
+                        holoPop = 1f;
+                        holoCurLine = holoCurFrame = holoCurContent = holoCurTextAlpha = inventoryPage == InventoryPage.State ? 1f : 0f;
                         holoPageWindowAlpha = inventoryPage == InventoryPage.State ? 0f : 1f;
                         break;
                     }
@@ -302,6 +308,8 @@ public partial class GuildBootstrap
         holoCurFrame = Smooth01(Mathf.InverseLerp(HoloFrameStartSeconds, HoloFrameEndSeconds, elapsed));
         holoCurContent = Smooth01(Mathf.InverseLerp(HoloContentStartSeconds, HoloOpenSeconds, elapsed));
         holoCurTextAlpha = holoCurContent;
+        holoPop = holoCurFrame;
+        if (inventoryPage != InventoryPage.State) holoCurLine = holoCurFrame = holoCurContent = holoCurTextAlpha = 0f; // the window opens, not the panel
         float camT = Smooth01(Mathf.InverseLerp(HoloCameraStartSeconds, HoloOpenSeconds, elapsed));
         holoCameraWeight = Mathf.Lerp(holoCameraBlendStartWeight, 1f, camT);
     }

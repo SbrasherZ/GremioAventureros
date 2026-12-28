@@ -264,7 +264,6 @@ public partial class GuildBootstrap
             QuitGame();
 
         GUILayout.EndVertical();
-        UiTheme.Corners(GUILayoutUtility.GetLastRect());
         GUILayout.EndArea();
 
         DrawMainMenuVersionLabel(s);
@@ -302,7 +301,6 @@ public partial class GuildBootstrap
             case PausePage.Slots: DrawSaveSlots(); break;
         }
         GUILayout.EndVertical();
-        UiTheme.Corners(GUILayoutUtility.GetLastRect());
         GUILayout.EndArea();
     }
 

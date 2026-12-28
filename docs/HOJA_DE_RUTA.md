@@ -114,6 +114,7 @@ Diseño que todavía no existe o está solo esbozado. Conviene cerrarlo antes de
 | Economía: precios de referencia, impuestos, costo de parcelas y licencias | borrador en [borradores/economia.md](borradores/economia.md); el precio de la parcela lo fija el Jefe | pre-alfa y alfa de prueba |
 | Precio al que el gremio compra recursos a los aventureros; vitrinas | sin empezar | pre-alfa |
 | Misiones nocturnas: cuáles hay y qué cambia de noche | sin empezar | pre-alfa |
+| Bestiario: revisar la enciclopedia entera, qué tan bien hecha está (pedido del autor, 2026-12-28) | sin empezar; el bono de daño ya bajó a 1, 3 y 5 % | alfa |
 | Temporadas y final sin Héroes | esbozado en [MUNDO.md](MUNDO.md) y en el borrador de mundo | después |
 | Castigo por muerte del jugador | propuesta | alfa |
 | Qué comparte exactamente el linaje | esbozado; razón de mundo en [MUNDO.md](MUNDO.md) | alfa de prueba |

@@ -290,31 +290,110 @@ public static class UiTheme
             richText = true
         };
         SetButtonStates(noteButton, noteBtnTex, noteBtnHoverTex, currentPalette.NoteText, currentPalette.NoteText);
+        if (style == UiStyle.Isekai) DressLikeTheHud(s, inOnGui);
     }
 
-    /// <summary>
-    /// Draws two short L-shaped corner brackets at top-left and bottom-right of <paramref name="r"/> for the Isekai style.
-    /// </summary>
-    public static void Corners(Rect r)
+    // ---- The Isekai style: the HUD's lettering, glass, slanted buttons and yellow keys on every window (HudKit) ----
+
+    const int HudTex = 64;
+    static Texture2D hudWindow, hudButton, hudButtonHover, hudKey, hudPaper, hudPaperButton, hudPaperHover, hudThumb;
+    static GUISkin hudSkin;
+
+    /// <summary>The skin of the current style, for what has no style of its own (scroll bars, sliders, text fields); null: Unity's.</summary>
+    public static GUISkin Skin { get { Ensure(); return lastStyle == UiStyle.Isekai ? hudSkin : null; } }
+
+    static void DressLikeTheHud(float s, bool inOnGui)
     {
-        Ensure();
-        if (lastStyle != UiStyle.Isekai) return;
+        Font medium = HudKit.Medium, black = HudKit.Black;
+        if (!medium || !black) return;
+        if (!hudWindow)
+        {
+            Color line = HudKit.Light;
+            hudWindow = Paint((x, y) =>
+            {
+                if (y < 2 || y >= HudTex - 2) return line;
+                var c = Color.Lerp(new Color(0.035f, 0.078f, 0.21f, 0.95f), new Color(0.06f, 0.15f, 0.385f, 0.92f), (x + HudTex - y) / (2f * HudTex));
+                return y % 4 == 0 ? Color.Lerp(c, line, 0.03f) : c;
+            });
+            hudButton = Slanted(new Color(0.25f, 0.485f, 0.95f, 0.62f), new Color(0.13f, 0.30f, 0.72f, 0.72f), line);
+            hudButtonHover = Slanted(new Color(1f, 0.85f, 0.41f), new Color(0.94f, 0.68f, 0.12f), Color.white);
+            hudPaperButton = Slanted(new Color(0.86f, 0.74f, 0.50f), new Color(0.78f, 0.62f, 0.36f), new Color(0.48f, 0.30f, 0.12f));
+            hudPaperHover = Slanted(new Color(1f, 0.85f, 0.41f), new Color(0.94f, 0.68f, 0.12f), new Color(0.48f, 0.30f, 0.12f));
+            hudKey = Paint((x, y) => y < 6 ? new Color(0.66f, 0.46f, 0.03f) : HudKit.Gold);
+            hudPaper = Paint((x, y) =>
+            {
+                float dx = (x - 31.5f) / 32f, dy = (y - 38f) / 32f, d = Mathf.Clamp01((dx * dx + dy * dy) * 0.55f);
+                return Color.Lerp(new Color(0.985f, 0.937f, 0.81f), new Color(0.885f, 0.79f, 0.575f), d);
+            });
+            hudThumb = Paint((x, y) => new Color(line.r, line.g, line.b, 0.8f));
+        }
+        // The black italic is already bold and leaning: no synthetic style over it.
+        void Letter(GUIStyle st, Font font) { st.font = font; st.fontStyle = FontStyle.Normal; }
+        Letter(window, medium); Letter(windowText, medium); Letter(windowSmall, medium); Letter(noteBox, medium); Letter(noteText, medium);
+        Letter(keyCap, black); Letter(windowTitle, black); Letter(noteTitle, black); Letter(button, medium); Letter(buttonOff, medium); Letter(noteButton, medium);
+        window.border = new RectOffset(0, 0, 3, 3);
+        SetAllBackgrounds(window, hudWindow);
+        noteBox.border = new RectOffset(0, 0, 0, 0);
+        SetAllBackgrounds(noteBox, hudPaper);
+        SetAllTextColors(windowTitle, HudKit.Light);
+        keyCap.border = new RectOffset(0, 0, 0, 0);
+        SetAllBackgrounds(keyCap, hudKey);
+        SetAllTextColors(keyCap, HudKit.Ink);
+        void Lean(GUIStyle st, Texture2D rest, Texture2D over, Color ink, Color overInk)
+        {
+            st.border = new RectOffset(12, 12, 0, 0);
+            SetButtonStates(st, rest, over, ink, overInk);
+        }
+        Lean(button, hudButton, hudButtonHover, Color.white, HudKit.Ink);
+        Lean(buttonOff, hudButton, hudButton, new Color(1f, 1f, 1f, 0.42f), new Color(1f, 1f, 1f, 0.42f));
+        Lean(noteButton, hudPaperButton, hudPaperHover, currentPalette.NoteText, currentPalette.NoteText);
+        if (!inOnGui) return;
+        if (!hudSkin)
+        {
+            hudSkin = UnityEngine.Object.Instantiate(GUI.skin);
+            hudSkin.hideFlags = HideFlags.HideAndDontSave;
+        }
+        hudSkin.font = medium;
+        int bar = Mathf.Max(6, Mathf.RoundToInt(7f * s));
+        Texture2D track = SolidTex(new Color(0.015f, 0.04f, 0.13f, 0.75f));
+        void Bare(GUIStyle st) { st.normal.background = null; st.hover.background = null; st.active.background = null; st.fixedHeight = st.fixedWidth = 0.001f; }
+        void Rail(GUIStyle st, Texture2D tex, bool upright)
+        {
+            st.normal.background = st.hover.background = st.active.background = st.focused.background = tex;
+            st.border = new RectOffset(0, 0, 0, 0);
+            st.padding = new RectOffset(0, 0, 0, 0);
+            st.overflow = new RectOffset(0, 0, 0, 0);
+            if (upright) st.fixedWidth = bar; else st.fixedHeight = bar;
+        }
+        Rail(hudSkin.verticalScrollbar, track, true);
+        Rail(hudSkin.verticalScrollbarThumb, hudThumb, true);
+        Rail(hudSkin.horizontalScrollbar, track, false);
+        Rail(hudSkin.horizontalScrollbarThumb, hudThumb, false);
+        Bare(hudSkin.verticalScrollbarUpButton); Bare(hudSkin.verticalScrollbarDownButton);
+        Bare(hudSkin.horizontalScrollbarLeftButton); Bare(hudSkin.horizontalScrollbarRightButton);
+        Rail(hudSkin.horizontalSlider, track, false);
+        Rail(hudSkin.horizontalSliderThumb, hudKey, false);
+        hudSkin.horizontalSliderThumb.fixedWidth = Mathf.Round(12f * s);
+        hudSkin.horizontalSliderThumb.fixedHeight = Mathf.Round(16f * s);
+        hudSkin.horizontalSliderThumb.contentOffset = Vector2.zero;
+    }
 
-        float len = Mathf.Round(10f * Scale);
-        const float thick = 2f;
-        Texture2D tex = WhiteTex();
-        Color prev = GUI.color;
-        GUI.color = currentPalette.WinAccent;
+    // A leaning plate with its line of light at the bottom: the sides keep their slope at any width.
+    static Texture2D Slanted(Color top, Color bottom, Color line) => Paint((x, y) =>
+    {
+        float slope = 11f * y / (HudTex - 1f), left = Mathf.Clamp01(x + 0.5f - slope), right = Mathf.Clamp01(HudTex - 11f + slope - x - 0.5f);
+        Color c = y < 5 ? line : Color.Lerp(bottom, top, y / (float)HudTex);
+        c.a *= Mathf.Min(left, right);
+        return c;
+    });
 
-        // Top-left L bracket
-        GUI.DrawTexture(new Rect(r.xMin, r.yMin, len, thick), tex);
-        GUI.DrawTexture(new Rect(r.xMin, r.yMin, thick, len), tex);
-
-        // Bottom-right L bracket
-        GUI.DrawTexture(new Rect(r.xMax - len, r.yMax - thick, len, thick), tex);
-        GUI.DrawTexture(new Rect(r.xMax - thick, r.yMax - len, thick, len), tex);
-
-        GUI.color = prev;
+    static Texture2D Paint(Func<int, int, Color> at)
+    {
+        var tex = new Texture2D(HudTex, HudTex, TextureFormat.RGBA32, false) { hideFlags = HideFlags.HideAndDontSave, wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+        for (int y = 0; y < HudTex; y++)
+            for (int x = 0; x < HudTex; x++) tex.SetPixel(x, y, at(x, y));
+        tex.Apply();
+        return tex;
     }
 
     /// <summary>
@@ -825,6 +904,7 @@ public static class UiTheme
         if (!blockStyleCache.TryGetValue(key, out GUIStyle style))
         {
             style = new GUIStyle(source) { fontSize = size, fontStyle = face, alignment = anchor, wordWrap = true, richText = true };
+            if (lastStyle == UiStyle.Isekai && face == FontStyle.Bold) { style.font = HudKit.Black; style.fontStyle = FontStyle.Normal; }
             blockStyleCache[key] = style;
         }
         SetAllTextColors(style, color);
@@ -837,7 +917,7 @@ public static class UiTheme
         float s = Scale;
         Color ink = color ?? ToneColor(Tone.Dim, baseStyle);
         GUILayout.Space(Mathf.Round(BlockGap * s));
-        GUILayout.Label((title ?? string.Empty).ToUpperInvariant(), BlockStyle(baseStyle, SmallFontSize, FontStyle.Bold, TextAnchor.MiddleLeft, ink));
+        GUILayout.Label(title ?? string.Empty, BlockStyle(baseStyle, SmallFontSize, FontStyle.Bold, TextAnchor.MiddleLeft, ink));
         Rect rule = GUILayoutUtility.GetRect(1f, Mathf.Max(1f, Mathf.Round(s)), GUILayout.ExpandWidth(true));
         if (Event.current.type == EventType.Repaint)
         {
@@ -870,7 +950,7 @@ public static class UiTheme
         GUIStyle source = baseStyle ?? windowText;
         if (width > 0f) GUILayout.BeginVertical(GUILayout.Width(width));
         else GUILayout.BeginVertical();
-        GUILayout.Label((caption ?? string.Empty).ToUpperInvariant(), BlockStyle(source, SmallFontSize, FontStyle.Normal, TextAnchor.UpperLeft, ToneColor(Tone.Dim, source)));
+        GUILayout.Label(caption ?? string.Empty, BlockStyle(source, SmallFontSize, FontStyle.Normal, TextAnchor.UpperLeft, ToneColor(Tone.Dim, source)));
         CoinIcons.LayoutLabel(value ?? string.Empty, BlockStyle(source, BigNumberFontSize, FontStyle.Bold, TextAnchor.UpperLeft, ToneColor(tone, source)));
         if (!string.IsNullOrEmpty(note))
             CoinIcons.LayoutLabel(note, BlockStyle(source, SmallFontSize, FontStyle.Normal, TextAnchor.UpperLeft, ToneColor(Tone.Dim, source)));

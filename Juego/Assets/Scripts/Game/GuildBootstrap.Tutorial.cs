@@ -588,7 +588,6 @@ public partial class GuildBootstrap
         var box = new Rect((Screen.width - w) * 0.5f, Screen.height - h - Mathf.Round(TutorialBoxBottomMargin * s), w, h);
         GUI.Box(box, GUIContent.none, UiTheme.Window);
         GUI.Box(box, GUIContent.none, UiTheme.Window); // twice for crisp dialogue contrast over the 3D hall
-        UiTheme.Corners(box);
 
         var portraitRect = new Rect(box.x + pad, box.y + Mathf.Round((h - portraitSize) * 0.5f), portraitSize, portraitSize);
         DrawSolidRect(portraitRect, TutorialPortraitBackdrop);
@@ -607,7 +606,7 @@ public partial class GuildBootstrap
         float headerH = Mathf.Round(30f * s);
         float headerRightW = skipW + Mathf.Round(86f * s);
         UiTheme.FitLabel(new Rect(textX, box.y + pad, Mathf.Max(80f, textW - headerRightW), headerH),
-            $"[ {profile.Name} ]", tutorialNameStyle);
+            $"{profile.Name}", tutorialNameStyle);
 
         GUI.Label(new Rect(box.xMax - pad - skipW - Mathf.Round(80f * s), box.y + pad, Mathf.Round(72f * s), headerH),
             $"Paso {TutorialStepNumber(step)}/{TutorialTotalSteps}", tutorialStepStyle);
@@ -696,7 +695,6 @@ public partial class GuildBootstrap
         }
 
         GUI.Box(box, GUIContent.none, UiTheme.Window);
-        UiTheme.Corners(box);
         float x = box.x + pad;
         float innerW = w - pad * 2f;
         UiTheme.FitLabel(new Rect(x, box.y + 6f * s, innerW, 24f * s), title, tutorialHintAccentStyle);
@@ -736,10 +734,9 @@ public partial class GuildBootstrap
 
         GUI.Box(window, GUIContent.none, UiTheme.Window);
         GUI.Box(window, GUIContent.none, UiTheme.Window);
-        UiTheme.Corners(window);
 
         var inner = new Rect(window.x + pad, window.y + pad, w - pad * 2f, h - pad * 2f);
-        UiTheme.FitLabel(new Rect(inner.x, inner.y, inner.width, 28f * s), "[ Saltar tutorial ]", UiTheme.WindowTitle);
+        UiTheme.FitLabel(new Rect(inner.x, inner.y, inner.width, 28f * s), "Saltar tutorial", UiTheme.WindowTitle);
         string msg = guild != null && !guild.Tutorial.GoldGranted
             ? $"¿Seguro que quieres saltar el tutorial? Vas a recibir las 5 de plata iniciales ({Currency.Format(Guild.StartingCopper)}) y los aventureros empezarán a llegar al gremio."
             : "¿Seguro que quieres saltar el resto del tutorial? Los aventureros empezarán a llegar al gremio de inmediato.";

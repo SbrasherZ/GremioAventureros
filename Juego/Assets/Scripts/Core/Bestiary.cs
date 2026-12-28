@@ -11,9 +11,9 @@ namespace AdventurersGuild.Core
         public const int HunterKills = 15;
         public const int MasterKills = 50;
 
-        public const float StudiedDamageBonus = 0.05f;
-        public const float HunterDamageBonus = 0.10f;
-        public const float MasterDamageBonus = 0.15f;
+        public const float StudiedDamageBonus = 0.01f;
+        public const float HunterDamageBonus = 0.03f;
+        public const float MasterDamageBonus = 0.05f;
     }
 
     public sealed class BestiaryEntry

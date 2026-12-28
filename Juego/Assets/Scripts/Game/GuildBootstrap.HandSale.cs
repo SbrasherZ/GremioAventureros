@@ -329,23 +329,4 @@ public partial class GuildBootstrap
         if (HudButton(cx + HudKit.Px(4f), ky, "E", Loc.T("Ofrecer", "Offer"))) OfferPiece(req);
         else if (HudButton(cx + HudKit.Px(136f), ky, "Q", Loc.T("Guardarla", "Put away"), secondary: true)) ShowAnother(req);
     }
-
-    // At the top of the storeroom's list while a customer waits: what would do for them.
-    void DrawPiecesForCustomer()
-    {
-        if (ActiveTradeRequest is not { Fetching: true } req || req.Offer.Wish is not Wish wish) return;
-        float s = UiTheme.Scale, btnH = Mathf.Round(BossButtonHeight * s), takeW = Mathf.Round(StorageToBagButtonWidth * s);
-        GUILayout.Label(Loc.IsEnglish ? $"For {wish.Customer.ShownName}: {WishShort(wish)}" : $"Para {wish.Customer.ShownName}: {WishShort(wish)}", pauseHeadingStyle);
-        var fits = (wish.ForWeapon ? guild.Storage.Where(w => w != null).Select(GearItem.OfWeapon) : guild.ArmourStorage).Where(p => guild.Suits(wish, p)).ToList();
-        if (fits.Count == 0) GUILayout.Label(Loc.T("No hay nada guardado que le sirva.", "Nothing stored would do."), pauseBodyStyle);
-        foreach (var piece in fits)
-        {
-            GUILayout.BeginHorizontal();
-            if (piece.Kind == GearKind.Weapon) DrawWeaponRowInfo(piece.Weapon); else DrawArmourRowInfo(piece);
-            bool take = UiTheme.FitButton(Loc.T("Llevársela", "Take it"), UiTheme.Button, takeW, btnH);
-            GUILayout.EndHorizontal();
-            if (take) { TakeForCustomer(piece); GUIUtility.ExitGUI(); }
-        }
-        GUILayout.Space(Mathf.Round(8f * s));
-    }
 }

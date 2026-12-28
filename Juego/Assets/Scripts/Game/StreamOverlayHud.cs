@@ -142,6 +142,5 @@ public partial class GuildBootstrap
             showAdventurerCard = false;
         GUILayout.EndHorizontal();
         GUILayout.EndArea();
-        UiTheme.Corners(rect);
     }
 }
