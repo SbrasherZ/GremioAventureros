@@ -7,41 +7,36 @@ public sealed class HelpPanel : GuildPanel
 {
     public HelpPanel(GuildBootstrap hall) : base(hall) { }
 
+    static readonly (string key, string es, string en)[] Hall =
+    {
+        ("E", "Usar lo que tienes delante", "Use what is in front of you"), ("Tab", "Personaje y mochila", "Character and bag"), ("B", "Construir y amueblar", "Build and furnish"), ("H", "Guía de muebles, al construir", "Furniture guide, while building"),
+        ("G", "Habilidad del arma, en combate", "Weapon skill, in combat"), ("L", "Salir de la mazmorra despejada", "Leave the cleared dungeon"), ("F1", "Esta ayuda", "This help"),
+    };
+    static readonly (string key, string es, string en)[] Panels =
+    {
+        ("F3", "Licencias y defensa del pueblo", "Licences and the town's defence"), ("F5", "Cocina, taberna y alquimia", "Kitchen, tavern and alchemy"), ("F7", "Subastas y torneos", "Auctions and tournaments"),
+        ("F9", "Forja, fundición y armaduras", "Forge, smelting and armour"), ("F10", "Títulos y vía de clase", "Titles and class path"), ("F11", "El mundo hoy y banquetes", "The world today and feasts"),
+        ("F2", "Chat simulado", "Simulated chat"), ("F4", "Comandos de Twitch y Kick", "Twitch and Kick commands"), ("F6", "Panel de transmisión", "Stream overlay"), ("F8", "Placa de aventurero en PNG", "Adventurer plaque as PNG"),
+    };
+
     public override void Draw()
     {
-        float s = UiTheme.Scale;
-        float w = 520f * s, h = 420f * s;
-        var box = new Rect((Screen.width - w) * 0.5f, (Screen.height - h) * 0.5f, w, h);
-        GUI.Box(box, GUIContent.none, UiTheme.Window);
-        GUI.Box(box, GUIContent.none, UiTheme.Window);
+        var r = HudKit.BeginMenu(900f, 470f, Loc.T("Ayuda rápida", "Quick help"), out bool close);
+        float half = (r.width - HudKit.Px(84f)) * 0.5f, top = r.y + HudKit.Px(58f);
+        Column(new Rect(r.x + HudKit.Px(28f), top, half, 0f), Loc.T("Jugar", "Play"), Hall);
+        Column(new Rect(r.x + HudKit.Px(56f) + half, top, half, 0f), Loc.T("Abrir", "Open"), Panels);
+        HudKit.EndMenu();
+        if (close) ClosePanel();
+    }
 
-        float pad = 16f * s, x = box.x + pad, y = box.y + pad, iw = w - pad * 2f;
-        GUI.Label(new Rect(x, y, iw, 28f * s), Loc.T("Guía Rápida de Controles · F1", "Quick Controls Guide · F1"), UiTheme.WindowTitle);
-        y += 34f * s;
-
-        string[] lines =
+    static void Column(Rect at, string title, (string key, string es, string en)[] rows)
+    {
+        float y = HudKit.Heading(at.x, at.y, at.width, title), row = HudKit.Px(34f);
+        foreach (var (key, es, en) in rows)
         {
-            Loc.T("B  — Modo Construcción (muebles + vista previa de filas)", "B  — Build Mode (furniture + queue preview)"),
-            Loc.T("H  — Guía de muebles (dentro de Construcción)", "H  — Furniture guide (in Build Mode)"),
-            Loc.T("E  — Interactuar (mostradores, tablón, maniquí, altar, limpiar)", "E  — Interact (counters, board, mannequin, altar, clean)"),
-            Loc.T("G  — Habilidad activa de arma (en mazmorra / combate)", "G  — Weapon active skill (in dungeon / combat)"),
-            Loc.T("L  — Salir de mazmorra completada (exploración libre)", "L  — Exit cleared dungeon (free-roam)"),
-            Loc.T("F2 — Chat simulado (offline) / pruebas", "F2 — Simulated chat (offline) / testing"),
-            Loc.T("F3 — Licencias de Gremio e Invasiones", "F3 — Guild Licenses & Invasions"),
-            Loc.T("F4 — Guía de comandos Twitch / Kick", "F4 — Twitch / Kick command guide"),
-            Loc.T("F5 — Cocina y Oficios (minijuegos + Sellos Purificadores)", "F5 — Kitchen & Trades (minigames + Purifier Seals)"),
-            Loc.T("F6 — Overlay de Streamer (Hype + Encuestas)", "F6 — Streamer Overlay (Hype + Polls)"),
-            Loc.T("F7 — Subastas en Vivo y Torneos del Gremio", "F7 — Live Auctions & Guild Tournaments"),
-            Loc.T("F8 — Placa de Aventurero (exportar PNG)", "F8 — Adventurer Plaque (export PNG)"),
-            Loc.T("F9 — Forja Rúnica (Temple + Infusión Elemental)", "F9 — Runic Forge (Temper + Elemental Infusion)"),
-            Loc.T("F10 — Títulos Isekai y 16 Vías de Clase", "F10 — Isekai Titles & 16 Class Paths"),
-            Loc.T("F11 — Eventos del Mundo, Desbordes y Banquetes", "F11 — World Events, Overflows & Feasts"),
-        };
-
-        for (int i = 0; i < lines.Length; i++)
-        {
-            GUI.Label(new Rect(x, y, iw, 22f * s), lines[i], UiTheme.WindowSmall);
-            y += 22f * s;
+            HudKit.Key(at.x, y + row * 0.5f, key);
+            HudKit.Fit(new Rect(at.x + HudKit.Px(62f), y, at.width - HudKit.Px(62f), row), Loc.T(es, en), 15.5f, HudKit.White);
+            y += row;
         }
     }
 }

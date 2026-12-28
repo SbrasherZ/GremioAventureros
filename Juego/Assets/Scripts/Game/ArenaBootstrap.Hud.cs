@@ -1016,6 +1016,7 @@ public sealed partial class ArenaBootstrap
         shownBars[MineBarId] = fraction;
         var barRect = new Rect(w * 0.5f - barW * 0.5f, barY, barW, barH);
         DrawFancyBar(barRect, MineBarId, fraction, MineBarColor, $"{remaining:0.0} s", ticks: false, isHealth: false);
+        DrawSwing(barRect);
     }
 
     void AwarenessIndicator(float w, float h)

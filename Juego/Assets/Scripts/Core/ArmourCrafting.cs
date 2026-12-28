@@ -9,6 +9,7 @@ namespace AdventurersGuild.Core
     {
         // The quality a piece is rolled in at job level 1 and at level 100; in between, linear.
         public const float NoviceMin = 0.88f, NoviceMax = 1.00f, MasterMin = 1.05f, MasterMax = 1.15f;
+        public const float HandSpread = 0.01f; // around the quality a piece made by hand earned
         public const int ExperiencePerPiece = 40; // of the job, for a Common piece; as much again per rarity step
         public const int ShopDeposit = 6;         // pieces a shop keeps for sale
         public const int ShopPiecesPerDay = 1;    // besides Guild.CraftsPerDay of everything else
@@ -113,9 +114,14 @@ namespace AdventurersGuild.Core
         }
 
         // A piece's quality is its seed's, so the roll looks for a seed within the maker's range (one in three is).
-        static GearItem MakeArmour(ArmourRecipe recipe, Armour weight, GearSlot slot, int jobLevel, string maker, Random rng, int style = 0)
+        static GearItem MakeArmour(ArmourRecipe recipe, Armour weight, GearSlot slot, int jobLevel, string maker, Random rng, int style = 0, float? score = null)
         {
             var (min, max) = ArmourQualityRange(jobLevel);
+            if (score is float s) // made by hand: the work done chooses where in the range
+            {
+                float at = min + (max - min) * Math.Clamp(s, 0f, 1f);
+                (min, max) = (Math.Max(min, at - ArmourCraftTuning.HandSpread), Math.Min(max, at + ArmourCraftTuning.HandSpread));
+            }
             int seed;
             float quality;
             do
@@ -151,13 +157,13 @@ namespace AdventurersGuild.Core
         }
 
         // The piece goes where its materials came from: the guild's armour store or the player's backpack. Null: not made.
-        public GearItem CraftArmour(ArmourRecipe recipe, Armour weight, GearSlot slot, bool guildStock, Random rng, int style = 0)
+        public GearItem CraftArmour(ArmourRecipe recipe, Armour weight, GearSlot slot, bool guildStock, Random rng, int style = 0, float? score = null)
         {
             if (rng == null || ArmourCraftBlocker(recipe, weight, slot, guildStock, style) != null) return null;
             foreach (var (id, units) in recipe.Inputs(slot, style))
                 if (guildStock) Take(Stock, id, units);
                 else PlayerGear.RemoveResourceUnits(id, units);
-            var piece = MakeArmour(recipe, weight, slot, PlayerMainJobLevel(recipe.Job), PlayerMakerName, rng, style);
+            var piece = MakeArmour(recipe, weight, slot, PlayerMainJobLevel(recipe.Job), PlayerMakerName, rng, style, score);
             if (guildStock) ArmourStorage.Add(piece);
             else PlayerGear.TryAddToBackpack(piece);
             GainPlayerMainJobExperience(recipe.Job, recipe.Experience);

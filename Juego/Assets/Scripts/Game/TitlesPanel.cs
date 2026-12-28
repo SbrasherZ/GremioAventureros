@@ -13,89 +13,81 @@ public sealed class TitlesPanel : GuildPanel
     {
         var newly = TitleCatalog.EvaluateUnlocks(guild);
         if (newly.Count == 0) return;
-        titleToast = Loc.T($"¡TÍTULO OBTENIDO: {TitleCatalog.Name(newly[0])}!", $"TITLE UNLOCKED: {TitleCatalog.Name(newly[0], true)}!");
-        titleToastUntil = Time.unscaledTime + 4.5f;
+        titleToast = Loc.T($"Título nuevo: {TitleCatalog.Name(newly[0])}", $"New title: {TitleCatalog.Name(newly[0], true)}");
+        titleToastUntil = Time.unscaledTime + ToastSeconds;
         Save();
     }
 
     public override void DrawAlways()
     {
-        float s = UiTheme.Scale;
-
-        if (!string.IsNullOrEmpty(titleToast) && Time.unscaledTime < titleToastUntil)
-        {
-            float tw = Mathf.Round(420f * s), th = Mathf.Round(44f * s);
-            var toastRect = new Rect((Screen.width - tw) * 0.5f, Mathf.Round(68f * s), tw, th);
-            GUI.Box(toastRect, GUIContent.none, UiTheme.Window);
-            var style = new GUIStyle(UiTheme.WindowTitle) { alignment = TextAnchor.MiddleCenter };
-            GUI.color = new Color(1f, 0.88f, 0.35f);
-            GUI.Label(toastRect, titleToast, style);
-            GUI.color = Color.white;
-        }
+        if (string.IsNullOrEmpty(titleToast) || Time.unscaledTime >= titleToastUntil || CraftingMinigameHud.IsOpen) return;
+        float left = titleToastUntil - Time.unscaledTime, a = Mathf.Clamp01(left / 0.4f) * Mathf.Clamp01((ToastSeconds - left) / 0.25f);
+        Color prev = GUI.color;
+        GUI.color = new Color(1f, 1f, 1f, a);
+        float w = HudKit.Measure(titleToast, 24f, true).x + P(110f), h = P(56f);
+        var r = new Rect((Screen.width - w) * 0.5f, P(72f) - (1f - a) * P(24f), w, h);
+        HudKit.Glow(r.center, w * 0.42f, new Color(1f, 0.78f, 0.25f, 0.28f));
+        HudKit.Glass(r, HudKit.Gold);
+        HudKit.Text(r, titleToast, 24f, HudKit.Gold, big: true, anchor: TextAnchor.MiddleCenter, outline: true);
+        GUI.color = prev;
     }
+
+    const float Width = 980f, Height = 600f, ToastSeconds = 4.5f;
+    static float P(float v) => HudKit.Px(v);
 
     public override void Draw()
     {
-        float s = UiTheme.Scale;
-        float pw = Mathf.Min(Mathf.Round(560f * s), Screen.width - 40f);
-        float ph = Mathf.Min(Mathf.Round(480f * s), Screen.height - 40f);
-        var rect = new Rect((Screen.width - pw) * 0.5f, (Screen.height - ph) * 0.5f, pw, ph);
+        var r = HudKit.BeginMenu(Width, Height, Loc.T("Títulos y vía de clase", "Titles & class path"), out bool close);
+        var page = new Rect(r.x + P(26f), r.y + P(58f), r.width - P(52f), r.height - P(78f));
 
-        GUILayout.BeginArea(rect, UiTheme.Window);
-        GUILayout.Label(Loc.T("TÍTULOS ISEKAI Y VÍAS DE CLASE (F10)", "ISEKAI TITLES & CLASS PATHS (F10)"), UiTheme.WindowTitle);
-        string activeTitle = guild.EquippedTitle == TitleId.None ? Loc.T("Ninguno", "None") : TitleCatalog.Name(guild.EquippedTitle, Loc.IsEnglish);
-        GUILayout.Label(Loc.T($"Título equipado: {activeTitle}", $"Equipped title: {activeTitle}"), UiTheme.WindowSmall);
-
-        // Class Path Awakening (Level 15+)
+        // The class path: two ways, one choice for good.
         var options = ClassPathRules.OptionsFor(guild.PlayerClass);
-        int lv = guild.PlayerStats?.Level ?? 1;
-        GUILayout.Space(6f * s);
-        GUILayout.Label(Loc.T($"Vía de Clase ({DisplayText.Of(guild.PlayerClass)} · desbloqueo Nv {ClassPathRules.UnlockLevel}):", $"Class Path ({DisplayText.Of(guild.PlayerClass)} · unlocks Lv {ClassPathRules.UnlockLevel}):"), UiTheme.WindowTitle);
-        if (guild.BossPath != ClassPath.None)
+        bool open = (guild.PlayerStats?.Level ?? 1) >= ClassPathRules.UnlockLevel, chosen = guild.BossPath != ClassPath.None;
+        float y = HudKit.Heading(page.x, page.y, page.width, Loc.T($"Vía de {DisplayText.Of(guild.PlayerClass)}", $"{DisplayText.Of(guild.PlayerClass)} path"));
+        y = HudKit.Note(page.x, y, page.width, chosen ? Loc.T("Ya elegiste tu vía.", "You have chosen your path.") : open ? Loc.T("Elige una. No se puede cambiar.", "Choose one. It cannot be changed.") : Loc.T($"Se abre al nivel {ClassPathRules.UnlockLevel}.", $"It opens at level {ClassPathRules.UnlockLevel}."), open && !chosen ? HudKit.Gold : HudKit.Dim, 14.5f) + P(4f);
+        float gap = P(14f), w = (page.width - gap * Mathf.Max(0, options.Length - 1)) / Mathf.Max(1, options.Length), h = P(92f);
+        for (int i = 0; i < options.Length; i++)
         {
-            var chosen = ClassPathRules.Of(guild.BossPath);
-            GUILayout.Label(Loc.T($"Despierta: {chosen.NameEs} ({chosen.BonusEs})", $"Awakened: {chosen.NameEn} ({chosen.BonusEs})"), UiTheme.WindowSmall);
+            var opt = options[i];
+            var c = new Rect(page.x + i * (w + gap), y, w, h);
+            bool mine = guild.BossPath == opt.Path, free = open && !chosen;
+            bool click = HudKit.Pick(c, mine, free);
+            float shade = mine || free ? 1f : 0.55f;
+            var mark = new Vector2(c.x + P(40f), c.center.y);
+            if (mine || free && HudKit.Hovered(c)) HudKit.Glow(mark, P(40f), new Color(1f, 0.78f, 0.25f, 0.5f));
+            HudKit.Diamond(mark, P(28f), new Color(HudKit.Gold.r, HudKit.Gold.g, HudKit.Gold.b, shade), full: mine);
+            HudKit.Fit(new Rect(c.x + P(76f), c.y + P(16f), w - P(90f), P(30f)), Loc.IsEnglish ? opt.NameEn : opt.NameEs, 20f, new Color(1f, 1f, 1f, shade), big: true);
+            HudKit.Fit(new Rect(c.x + P(76f), c.y + P(48f), w - P(90f), P(24f)), opt.BonusEs, 15f, new Color(HudKit.Good.r, HudKit.Good.g, HudKit.Good.b, shade));
+            if (!click || !free) continue;
+            guild.BossPath = opt.Path;
+            HudKit.Reveal(HudKit.Scene.Magic, null, null, Loc.IsEnglish ? opt.NameEn : opt.NameEs, opt.BonusEs);
+            GuildSfx.PlayGachaChime(Rarity.Legendary);
+            Save();
         }
-        else
-        {
-            GUILayout.BeginHorizontal();
-            for (int i = 0; i < options.Length; i++)
-            {
-                var opt = options[i];
-                bool prev = GUI.enabled;
-                GUI.enabled = lv >= ClassPathRules.UnlockLevel;
-                if (GUILayout.Button($"{(Loc.IsEnglish ? opt.NameEn : opt.NameEs)}\n{opt.BonusEs}", UiTheme.Button))
-                {
-                    guild.BossPath = opt.Path;
-                    titleToast = Loc.T($"¡DESPERTAR: {opt.NameEs}!", $"AWAKENED: {opt.NameEn}!");
-                    titleToastUntil = Time.unscaledTime + 4.5f;
-                    Save();
-                }
-                GUI.enabled = prev;
-            }
-            GUILayout.EndHorizontal();
-        }
+        y += h + P(20f);
 
-        GUILayout.Space(8f * s);
-        GUILayout.Label(Loc.T($"Títulos desbloqueados ({guild.UnlockedTitles.Count}/{TitleCatalog.AwardedCount}):", $"Unlocked titles ({guild.UnlockedTitles.Count}/{TitleCatalog.AwardedCount}):"), UiTheme.WindowSmall);
-        titlesScroll = GUILayout.BeginScrollView(titlesScroll);
-        for (int i = 0; i < TitleCatalog.All.Length; i++)
+        y = HudKit.Heading(page.x, y, page.width, Loc.T($"Títulos · {guild.UnlockedTitles.Count} de {TitleCatalog.AwardedCount}", $"Titles · {guild.UnlockedTitles.Count} of {TitleCatalog.AwardedCount}"));
+        var owned = System.Array.FindAll(TitleCatalog.All, t => guild.UnlockedTitles.Contains(t.Id));
+        if (owned.Length == 0)
         {
-            var t = TitleCatalog.All[i];
-            bool owned = guild.UnlockedTitles.Contains(t.Id);
-            if (!owned) continue;
-            string label = $"{(Loc.IsEnglish ? t.NameEn : t.NameEs)} ({TitleCatalog.Summary(t, Loc.IsEnglish)})";
-            if (guild.EquippedTitle == t.Id) label = "★ " + label;
-            if (GUILayout.Button(label, UiTheme.Button))
+            HudKit.Note(page.x, y, page.width, Loc.T("Todavía no tienes títulos. Se ganan peleando, explorando y haciendo crecer el gremio.", "No titles yet. They are earned fighting, exploring and growing the guild."), size: 15f);
+        }
+        titlesScroll = GuildBootstrap.DrawThings(new Rect(page.x, y, page.width, page.yMax - y), titlesScroll, 2, 62f, owned.Length, (i, c) =>
+        {
+            var t = owned[i];
+            bool worn = guild.EquippedTitle == t.Id;
+            if (HudKit.Pick(c, worn) && !worn)
             {
                 guild.EquippedTitle = t.Id;
+                HudKit.Toast(Loc.T($"Ahora eres «{t.NameEs}»", $"You are now «{t.NameEn}»"));
+                GuildSfx.PlayCoinClink();
                 Save();
             }
-        }
-        GUILayout.EndScrollView();
-
-        if (GUILayout.Button(Loc.T("Cerrar", "Close"), UiTheme.Button))
-            ClosePanel();
-        GUILayout.EndArea();
+            HudKit.Fit(new Rect(c.x + P(16f), c.y + P(7f), c.width - P(120f), P(26f)), Loc.IsEnglish ? t.NameEn : t.NameEs, 17f, worn ? HudKit.Gold : HudKit.White, big: true);
+            HudKit.Fit(new Rect(c.x + P(16f), c.y + P(33f), c.width - P(32f), P(22f)), TitleCatalog.Summary(t, Loc.IsEnglish), 13.5f, HudKit.Good);
+            if (worn) HudKit.Text(new Rect(c.x, c.y + P(7f), c.width - P(14f), P(26f)), Loc.T("puesto", "worn"), 13.5f, HudKit.Gold, anchor: TextAnchor.MiddleRight);
+        });
+        HudKit.EndMenu();
+        if (close) ClosePanel();
     }
 }

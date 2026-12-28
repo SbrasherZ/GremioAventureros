@@ -40,7 +40,7 @@ public partial class GuildBootstrap
     }
 
     // The picture of somebody of the guild; null while it is not taken or they are away.
-    Texture FaceOf(Adventurer a, AdventurerNpc npc = null)
+    internal Texture FaceOf(Adventurer a, AdventurerNpc npc = null)
     {
         if (a == null) return null;
         if (a == guild.PlayerAdventurer) return PlayerFace();
@@ -522,7 +522,7 @@ public partial class GuildBootstrap
     }
 
     // A grid of things to choose, scrolled. draw gets the index and its rectangle.
-    static Vector2 DrawThings(Rect view, Vector2 at, int columns, float height, int count, Action<int, Rect> draw)
+    internal static Vector2 DrawThings(Rect view, Vector2 at, int columns, float height, int count, Action<int, Rect> draw)
     {
         float gap = HudKit.Px(10f), h = HudKit.Px(height);
         at = HudKit.BeginScroll(view, at, (count + columns - 1) / columns * (h + gap) - gap, out var inner);

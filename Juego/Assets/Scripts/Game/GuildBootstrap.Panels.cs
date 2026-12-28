@@ -32,7 +32,7 @@ public partial class GuildBootstrap
     {
         if (guild == null) return;
         foreach (var p in Panels.Values) p.DrawAlways();
-        if (OpenedPanel != Panel.None) Panels[OpenedPanel].Draw();
+        if (OpenedPanel != Panel.None && !CraftingMinigameHud.IsOpen) Panels[OpenedPanel].Draw();
     }
 
     static Panel PanelForKey(Keyboard k) =>
@@ -53,6 +53,7 @@ public partial class GuildBootstrap
     {
         if (panel == Panel.None || (OpenedPanel == Panel.None && !CanOpenPanel)) return false;
         OpenedPanel = panel;
+        ForgetGoods();
         panelOpenedFrame = Time.frameCount;
         Panels[panel].Opened();
         Cursor.lockState = CursorLockMode.None;

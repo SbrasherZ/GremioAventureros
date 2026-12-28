@@ -1062,6 +1062,18 @@ namespace AdventurersGuild.Core
             return true;
         }
 
+        // The player's own reading with the lens: no fee; the job's level, the crystals and how well it went set the error.
+        public bool AppraiseByHand(Weapon s, float score, int crystals, Random rng)
+        {
+            int level = PlayerMainJobLevel(MainJob.Appraiser);
+            if (s == null || s.AppraisedValue != null || rng == null || level <= 0) return false;
+            double precision = AppraisalRules.EffectivePrecision(level, crystals) * Math.Clamp(score, 0f, 1f);
+            double error = (1 - precision) * 0.5 * (rng.NextDouble() * 2 - 1);
+            s.AppraisedValue = Math.Max(1, (int)(MarketValue(s) * (1 + error)));
+            GainPlayerMainJobExperience(MainJob.Appraiser, AppraisalRules.BaseXp);
+            return true;
+        }
+
         bool OwnsPlayerWeapon(Weapon w)
         {
             if (w == null) return false;

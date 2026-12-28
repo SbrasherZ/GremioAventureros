@@ -175,7 +175,7 @@ public partial class GuildBootstrap
 
         if (pausePage == PausePage.Tutorial || pausePage == PausePage.Options || pausePage == PausePage.Slots)
         {
-            DrawMainMenuSubPage(s);
+            DrawMainMenuSubPage();
             DrawMainMenuVersionLabel(s);
             return;
         }
@@ -278,30 +278,10 @@ public partial class GuildBootstrap
         else OpenCreator(fromPause: false);
     }
 
-    void DrawMainMenuSubPage(float s)
+    void DrawMainMenuSubPage()
     {
         EnsurePauseStyles();
-        float desiredHeight = pausePage switch
-        {
-            PausePage.Tutorial => PauseTutorialHeight * s,
-            PausePage.Options => PauseOptionsHeight * s,
-            _ => PauseSlotsHeight * s,
-        };
-        float desiredWidth = pausePage == PausePage.Options ? Mathf.Round(PauseOptionsWidth * s) : PauseWindowWidth;
-        float width = Mathf.Min(desiredWidth, Screen.width - MainMenuSubPad);
-        float height = Mathf.Min(desiredHeight, Screen.height - MainMenuSubPad);
-        var area = new Rect((Screen.width - width) * 0.5f, (Screen.height - height) * 0.5f, width, height);
-
-        GUILayout.BeginArea(area);
-        GUILayout.BeginVertical(UiTheme.Window, GUILayout.Width(width), GUILayout.Height(height));
-        switch (pausePage)
-        {
-            case PausePage.Tutorial: DrawPauseTutorial(); break;
-            case PausePage.Options: DrawPauseOptions(); break;
-            case PausePage.Slots: DrawSaveSlots(); break;
-        }
-        GUILayout.EndVertical();
-        GUILayout.EndArea();
+        DrawPauseWindow();
     }
 
     void DrawMainMenuVersionLabel(float s)

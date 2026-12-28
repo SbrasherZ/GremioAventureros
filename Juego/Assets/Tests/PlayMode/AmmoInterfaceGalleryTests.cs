@@ -88,7 +88,7 @@ public class AmmoInterfaceGalleryTests : GuildSceneFixture
 
     T Field<T>(string name) => (T)typeof(GuildBootstrap).GetField(name, Any).GetValue(Game);
 
-    // docs/galeria/armas/municion_fabricar.jpg: the storeroom's "Munición" tab with planks (the button on) and without (off,
+    // docs/galeria/armas/municion_fabricar.jpg: the forge's "Flechas" tab with planks (the button on) and without (off,
     // with its reason), and inventario_720.jpg: at 1280x720 the inventory leaves the top sign and the item bar (6-9) clear, and
     // the inhabitants' panel keeps out of the bar.
     [UnityTest, Timeout(300000)]
@@ -100,16 +100,17 @@ public class AmmoInterfaceGalleryTests : GuildSceneFixture
         var guild = Game.Guild;
         guild.Stock[Guild.WoodId] = 7;
         guild.Stock.Remove("flecha_madera");
-        typeof(GuildBootstrap).GetField("fletchPlanks", Any).SetValue(Game, 3);
-        Call("OpenStorageAmmoTab");
+        Assert.IsTrue(Game.OpenPanel(GuildBootstrap.Panel.Forge));
+        var forge = ((System.Collections.IDictionary)typeof(GuildBootstrap).GetProperty("Panels", Any).GetValue(Game))[GuildBootstrap.Panel.Forge];
+        var tab = typeof(ForgePanel).GetField("tab", Any);
+        tab.SetValue(forge, System.Enum.Parse(tab.FieldType, "Arrows"));
         Texture2D with = null, made = null, without = null, open = null, closed = null;
         yield return Grab(t => with = t);
         Assert.AreEqual(15, guild.FletchStock("flecha_madera", 3), "three planks, fifteen arrows");
-        typeof(GuildBootstrap).GetField("fletchFeedback", Any).SetValue(Game, "Fabricaste 15 flechas de madera con 3 tablones");
         yield return Grab(t => made = t);
         guild.Stock.Remove(Guild.WoodId);
         yield return Grab(t => without = t);
-        Call("CloseStorageMenu");
+        Game.ClosePanel();
         SaveStack("municion_fabricar.jpg", with, made, without);
 
         guild.PlayerGear.AddResource("flecha_madera", 30);

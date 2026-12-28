@@ -37,7 +37,7 @@ public partial class GuildBootstrap
     public bool AdventurerMode => guild != null && guild.AdventurerMode;
     public Vector3 PlayerPosition => player ? player.transform.position : new Vector3(0f, PlayerFloorY, 0f);
     public AdventurerNpc PlayerAvatarNpc => playerAvatar;
-    bool BossRole => !AdventurerMode;
+    internal bool BossRole => !AdventurerMode;
 
     // Test hooks.
     public void StartAdventurerGameForTest(string name)

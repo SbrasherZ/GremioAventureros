@@ -266,7 +266,7 @@ public static class ResourceText
             bool isAlchemy = resourceId == Guild.PotionId || resourceId == Guild.AntidoteId
                 || resourceId == Guild.ManaPotionId || resourceId == Guild.VigorPotionId;
             lines.Add(isAlchemy
-                ? Loc.T("Se prepara en la mesa de alquimia o en Almacén → Alquimia.", "Brewed at the alchemy bench or via Storeroom → Alchemy.")
+                ? Loc.T("Se prepara en la mesa de alquimia o en la cocina (F5).", "Brewed at the alchemy bench or in the kitchen (F5).")
                 : Loc.T("Se fabrica en un taller", "Crafted at a workshop"));
         }
 
@@ -316,6 +316,38 @@ public static class ResourceText
             _ => "arma",
         };
 
-    static string Capital(string text) =>
+    // What it does for whoever uses it, and nothing of where it comes from or goes: for the workshops.
+    public static List<string> EffectLines(Guild guild, string id)
+    {
+        var lines = new List<string>();
+        void Add(string es, string en) => lines.Add(Loc.T(es, en));
+        void More(float mult, string es, string en) { if (mult > 1f) Add($"+{(mult - 1f) * 100f:0} % {es}", $"+{(mult - 1f) * 100f:0} % {en}"); }
+        if (id == CoreRules.PurifierSealId) Add("Purifica un núcleo en el altar.", "Purifies one core at the altar.");
+        else if (Ammo.KindOf(id) is AmmoKind) Add($"Daño del tiro: ×{Ammo.DamageFactor(id):0.#}", $"Shot damage: ×{Ammo.DamageFactor(id):0.#}");
+        else if (id == Guild.AntidoteId) Add("Cura venenos y protege en combate y misiones.", "Cures poison and guards against toxins in combat and missions.");
+        else if (id == Guild.ManaPotionId) Add($"Restaura {PotionRules.ManaShare * 100f:0} % de maná.", $"Restores {PotionRules.ManaShare * 100f:0} % mana.");
+        else if (id == Guild.VigorPotionId) Add($"Restaura {PotionRules.VigorAmount:0} de vigor.", $"Restores {PotionRules.VigorAmount:0} stamina.");
+        else if (Consumables.Find(id) is ConsumableDef d)
+        {
+            if (d.HealthShare > 0f) Add($"Restaura {d.HealthShare * 100f:0} % de vida.", $"Restores {d.HealthShare * 100f:0} % health.");
+            if (d.Hunger > 0) Add($"Comerlo da {d.Hunger:0} de hambre.", $"Restores {d.Hunger:0} hunger.");
+            if (d.Thirst > 0) Add($"Quita {d.Thirst:0} de sed.", $"Restores {d.Thirst:0} thirst.");
+            var b = SurvivalRules.SpecOf(SurvivalRules.BuffForFood(id));
+            if (b.Kind != FoodBuffKind.None)
+            {
+                Add($"Durante {b.DurationSeconds / 60f:0} minutos:", $"For {b.DurationSeconds / 60f:0} minutes:");
+                More(b.HealthMult, "de vida", "health");
+                More(b.StrengthMult, "de fuerza", "strength");
+                More(b.MaxStaminaMult, "de vigor", "stamina");
+                More(b.StaminaRegenMult, "de recuperación de vigor", "stamina recovery");
+                More(b.MaxManaMult, "de maná", "mana");
+                More(b.ManaRegenMult, "de recuperación de maná", "mana recovery");
+                More(1f + b.CritBonus, "de crítico", "critical chance");
+            }
+        }
+        return lines;
+    }
+
+    internal static string Capital(string text) =>
         string.IsNullOrEmpty(text) ? "" : char.ToUpperInvariant(text[0]) + text.Substring(1);
 }

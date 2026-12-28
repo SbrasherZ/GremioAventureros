@@ -470,7 +470,8 @@ namespace AdventurersGuild.Core
             return null;
         }
 
-        public bool BrewPotion(CraftRecipe recipe, bool fromGuildStock)
+        // extra: more of the same out of a brew done very well by hand.
+        public bool BrewPotion(CraftRecipe recipe, bool fromGuildStock, int extra = 0)
         {
             if (PotionBrewBlocker(recipe, fromGuildStock) != null) return false;
             bool guildStock = fromGuildStock && PlayerAdventurer == null;
@@ -480,7 +481,7 @@ namespace AdventurersGuild.Core
                 else PlayerGear.RemoveResourceUnits(id, need);
             }
             Rarity rarity = Story?.FindResource(recipe.ProductId)?.Rarity ?? Rarity.Common;
-            PlayerGear.AddResource(recipe.ProductId, 1, rarity);
+            PlayerGear.AddResource(recipe.ProductId, 1 + extra, rarity);
             GainPlayerMainJobExperience(MainJob.Alchemist, BrewExperience);
             return true;
         }

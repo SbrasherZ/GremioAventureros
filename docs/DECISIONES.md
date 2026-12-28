@@ -1322,3 +1322,25 @@ Murallas, también aprobadas («sí, dejá así las murallas»): la plata queda 
 - Reparto (`AliasGen.StyleWeights`): 35 dos o tres palabras, 20 su nombre un poco cambiado, 20 una sola palabra, 15 gamer con números y guiones bajos, 10 diminutivo. Cada rasgo suma 15 a su estilo: el fanfarrón y el temerario tiran a gamer, el alegre y el leal al diminutivo, el solitario y el orgulloso a una palabra.
 - Sin -chan ni -kun: así te llama otra persona, no se lo pone uno mismo.
 - Solo para apodos nuevos; quien ya tiene uno lo conserva.
+
+## 2026-12-28: Talleres, paneles de F y minijuegos de oficio nuevos (pedido del autor)
+- Autor: «Has los menús que faltan y sus interacciones. Estaría bueno que algunas cosas tengan sus "animaciones" simples pero bonitas a la vista. Ademas de mejorar los minijuegos implementados para los Jobs y Second Jobs».
+- **La forja (F9 o el yunque) junta todo lo que se hace con metal y manos**: tu arma, armas nuevas, fundición, armaduras y flechas. Antes el Jefe no tenía por dónde llegar a fundir ni a fabricar armaduras o flechas. Al forjar un arma ya se pueden usar materiales propios; comprar el metal sigue costando el triple.
+- **Rápido o a mano**: armaduras y pociones se pueden hacer rápido, como antes, o a mano con el minijuego. A mano, el resultado decide la calidad de la armadura dentro del mismo rango del nivel (`ArmourCraftTuning.HandSpread` 0,01). Rápido se sortea como siempre. Nadie está obligado a jugar.
+- **Un minijuego distinto por oficio**: herrero, anillos que se cierran a velocidades distintas (±22 %); cocinero, mantener el fuego en la franja y revolver hacia el lado que pide la olla (30 % del puntaje); alquimista, mantener para calentar y soltar en la marca (desborde −0,15); sastre, seguir la línea de tiza; curtidor, cortar siguiendo la veta antes de que el cuero se seque; tasador, runas escondidas que se mueven. El reloj espera al primer clic y antes se explica cómo se juega.
+- **Difíciles al principio** (autor, el mismo día: «Si sos nivel 1 en chef o nivel 1 en sastrería, no vas a tener tan grueso el pase… tampoco hacerlo imposible, pero que tenga que estar ahí un rato tratando de ser preciso»). El margen va del nivel 1 al 100 con raíz cuadrada: se nota más en los primeros niveles (`MinigameQualityRules.Margin`). Antes dejaba de mejorar en el nivel 10.
+
+| Oficio | Margen nivel 1 → 100 | Duración |
+|---|---|---|
+| Herrero | perfecto 0,025 → 0,075; muy bien 0,060 → 0,145; bien 0,110 → 0,250 | 7, 9, 11 o 14 golpes según la rareza (eran 5, 7, 9 y 12) |
+| Cocinero | franja 0,075 → 0,180; plato elaborado 0,060 → 0,150 | 10 s y 3 vueltas; elaborado 14 s y 4; 1,1 s para cada vuelta |
+| Alquimista | perfecto 0,020 → 0,055 (muy bien ×2,2; bien ×3,8) | 4 a 6 reactivos |
+| Sastre | 0,035 → 0,100 | 10 s + 1 por rareza |
+| Curtidor | 0,035 → 0,100 | 14 s como mucho, avanza 0,14 por segundo |
+| Tasador | 0,028 → 0,090 | 4 runas en 15 s; pierde valor desde los 8 s |
+| Minar y talar | perfecto 0,022 → 0,060; bien 0,060 → 0,130 | lo que dure la veta o el árbol |
+
+- **Premios**: obra maestra en la cocina da dos porciones; en pociones y sellos, con 0,85 o más, salen dos. Tasar con la lupa no cobra, pide el oficio, y el puntaje afina el precio.
+- **Oficios de recolección**: al minar y talar, un clic cuando la marca pasa por lo dorado adelanta el trabajo un 9 % (perfecto) o un 5 % (bien); mantener E solo sigue valiendo igual. Con todo perfecto, los 12 s del nivel 1 bajan a unos 7. La pesca ya tenía su minijuego y no se tocó.
+- Corregido: la lupa del altar escribía un porcentaje como si fuera el precio (≈70 cobres por cualquier arma).
+- La pestaña de mascotas salió del panel de licencias: se adoptan en Personaje, Mascota.

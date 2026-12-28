@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using AdventurersGuild.Core;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -44,47 +45,28 @@ public sealed class MannequinPanel : GuildPanel
 
     public override void Draw()
     {
-        float s = UiTheme.Scale;
-        float w = 460f * s, h = 380f * s;
-        var box = new Rect((Screen.width - w) * 0.5f, (Screen.height - h) * 0.5f, w, h);
-        GUI.Box(box, GUIContent.none, UiTheme.Window);
-        GUI.Box(box, GUIContent.none, UiTheme.Window);
-
-        float pad = 16f * s, x = box.x + pad, y = box.y + pad, iw = w - pad * 2f;
-        GUI.Label(new Rect(x, y, iw, 28f * s), Loc.T("Maniquí de Exhibición", "Display Mannequin"), UiTheme.WindowTitle);
-        y += 32f * s;
-        GUI.Label(new Rect(x, y, iw, 22f * s),
-            guild.MannequinWeapon != null
-                ? Loc.T($"Exhibiendo: {guild.MannequinWeapon.Rarity} {guild.MannequinWeapon.Family}", $"Showing: {guild.MannequinWeapon.Rarity} {guild.MannequinWeapon.Family}")
-                : Loc.T("Elige un arma del almacén para exhibir en 3D:", "Pick a weapon from storage to display in 3D:"),
-            UiTheme.WindowSmall);
-        y += 26f * s;
-
-        int shown = 0;
-        for (int i = 0; i < guild.Storage.Count && shown < 7; i++)
+        var r = HudKit.BeginMenu(1000f, 560f, Loc.T("Maniquí", "Mannequin"), out bool close);
+        var page = new Rect(r.x + HudKit.Px(26f), r.y + HudKit.Px(56f), r.width - HudKit.Px(52f), r.height - HudKit.Px(76f));
+        HudKit.Fit(new Rect(page.x, page.y, page.width, HudKit.Px(26f)), Loc.T("Elige el arma del almacén que quieres lucir en el salón.", "Pick the weapon from storage to show off in the hall."), 15f, HudKit.Dim);
+        page.yMin += HudKit.Px(38f);
+        var goods = new List<GuildBootstrap.Good>();
+        foreach (var w in guild.Storage)
         {
-            var wp = guild.Storage[i];
-            if (wp == null) continue;
-            if (GUI.Button(new Rect(x, y, iw, 28f * s), $"{wp.Rarity} {wp.Family}", UiTheme.Button))
+            if (w == null) continue;
+            var weapon = w;
+            bool shown = guild.MannequinWeapon == weapon;
+            var g = hall.WeaponGood("maniqui", weapon);
+            if (shown) { g.Corner = Loc.T("en el maniquí", "on the stand"); g.CornerColor = HudKit.Gold; }
+            goods.Add(g.Can(shown ? Loc.T("Quitarla", "Take it down") : Loc.T("Ponerla en el maniquí", "Put it on the stand"), () =>
             {
-                MountWeaponOnMannequin(activeMannequin, wp);
+                MountWeaponOnMannequin(activeMannequin, shown ? null : weapon);
                 GuildSfx.PlayWoodPlace();
                 Save();
-                ClosePanel();
-            }
-            y += 32f * s;
-            shown++;
+                if (!shown) ClosePanel();
+            }, look: shown ? HudKit.Look.Dark : HudKit.Look.Gold));
         }
-
-        if (guild.MannequinWeapon != null && GUI.Button(new Rect(x, box.yMax - pad - 28f * s, 140f * s, 28f * s), Loc.T("Quitar arma", "Clear"), UiTheme.Button))
-        {
-            MountWeaponOnMannequin(activeMannequin, null);
-            Save();
-        }
-
-        if (GUI.Button(new Rect(box.xMax - pad - 110f * s, box.yMax - pad - 28f * s, 110f * s, 28f * s), Loc.T("Cerrar [E]", "Close [E]"), UiTheme.Button))
-        {
-            ClosePanel();
-        }
+        hall.DrawGoods(page, goods, Loc.T("No hay armas en el almacén.", "No weapons in storage."));
+        HudKit.EndMenu();
+        if (close) ClosePanel();
     }
 }

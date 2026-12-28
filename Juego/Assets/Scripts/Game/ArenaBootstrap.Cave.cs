@@ -76,6 +76,7 @@ public sealed partial class ArenaBootstrap
     public int PlayerGatheringExperience => BossGatheringExperience + sessionGatheringExperience;
     public int PlayerGatheringLevel => GatheringRules.LevelFromExperience(PlayerGatheringExperience);
     public bool IsMining => miningVeinCell != null;
+    public bool Gathering => IsMining || activeFellPropIndex >= 0;
     public float MineProgress => miningVeinCell != null && mineDuration > 0f ? Mathf.Clamp01(mineHoldTime / mineDuration) : 0f;
     public float MineRemainingSeconds => miningVeinCell != null ? Mathf.Max(0f, mineDuration - mineHoldTime) : 0f;
     public CaveOre? MiningOre => miningVeinCell?.Vein?.Ore;
@@ -1961,6 +1962,7 @@ public sealed partial class ArenaBootstrap
             mineHoldTime = 0f;
             mineDuration = GatheringRules.MineSeconds(PlayerGatheringLevel);
             nextPickSoundAt = Time.time;
+            swing.Restart(PlayerGatheringLevel);
         }
 
         if (miningVeinCell.Mined || miningVeinCell.Vein == null || miningVeinCell.Vein.IsCellMined(miningVeinCell.CellX, miningVeinCell.CellZ))
@@ -1984,7 +1986,7 @@ public sealed partial class ArenaBootstrap
             nextPickSoundAt = Time.time + CaveTuningGame.PickSwingIntervalSeconds;
         }
 
-        mineHoldTime += Time.deltaTime;
+        mineHoldTime += Time.deltaTime + SwingGain(CaveTuningGame.PickSwingIntervalSeconds, mineDuration, miningVeinCell.WallSpot, () => { if (Fx) Fx.Pick(miningVeinCell.WallSpot); });
         if (mineHoldTime >= mineDuration)
             CompleteCaveMining(miningVeinCell);
     }

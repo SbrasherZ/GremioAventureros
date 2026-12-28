@@ -389,7 +389,7 @@ Detalle en `borradores/regreso_comision_felicidad.md`. Al volver cobran solos y 
 
 **Botín de equipo**: al volver de una misión puede aparecer armadura, se anuncia («X encontró…») y, si es de su clase y mejor, se la pone.
 
-**Fabricar armaduras** (en el prototipo: construido, guardado 69; pestaña «Armaduras» del almacén; falta seda de gusano y mitril): herrero hierro, curtidor cuero, sastre tela. La defensa sale al azar y el nivel del oficio sube el mínimo (novato 0,88 a 1,00, maestro 1,05 a 1,15); la rareza la da el metal o la fibra; la pieza dice quién la hizo; los NPC con oficio también fabrican y venden.
+**Fabricar armaduras** (en el prototipo: construido, guardado 69; pestaña «Armaduras» de la forja, F9; rápido o a mano con el minijuego del oficio, que decide la calidad dentro del rango del nivel, 2026-12-28; falta seda de gusano y mitril): herrero hierro, curtidor cuero, sastre tela. La defensa sale al azar y el nivel del oficio sube el mínimo (novato 0,88 a 1,00, maestro 1,05 a 1,15); la rareza la da el metal o la fibra; la pieza dice quién la hizo; los NPC con oficio también fabrican y venden.
 
 **Juegos por clase**: Guerrero, media, Norteña, Raro, «del Oso Gris»; Luchador, ligera, Monje, Raro, «de la Grulla» (sin metal). Primero mujer, después hombre, una sola rareza por ahora. **Mago**: su casco es el sombrero, de tela, con defensa, precio y rareza; la capucha del abrigo no es pieza aparte y al ponérsela lo oculta (conserva sus números, a confirmar). La capucha de mago es estética, abierta y con la cara a la vista; la de asesino oculta la parte alta del rostro.
 

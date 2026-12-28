@@ -5,81 +5,48 @@ public sealed class WorldPanel : GuildPanel
 {
     public WorldPanel(GuildBootstrap hall) : base(hall) { }
 
-    string worldEventNotice;
-    float worldEventNoticeUntil;
+    const float Width = 780f, Height = 470f;
+    static float P(float v) => HudKit.Px(v);
 
     public override void DrawAlways()
     {
-        float s = UiTheme.Scale;
-
-        // Subtle warning banner when a Dungeon Overflow threatens the town!
-        if (guild.OverflowActive)
-        {
-            float bw = Mathf.Round(460f * s), bh = Mathf.Round(34f * s);
-            var br = new Rect((Screen.width - bw) * 0.5f, Mathf.Round(10f * s), bw, bh);
-            GUI.Box(br, GUIContent.none, UiTheme.Window);
-            var st = new GUIStyle(UiTheme.WindowSmall) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
-            GUI.color = new Color(1f, 0.35f, 0.25f);
-            GUI.Label(br, Loc.T("¡INVASIÓN A LAS PUERTAS! Pulsa F3 para defender", "INVASION AT THE GATE! Press F3 to defend"), st);
-            GUI.color = Color.white;
-        }
+        if (!guild.OverflowActive || hall.OpenedPanel != GuildBootstrap.Panel.None || CraftingMinigameHud.IsOpen) return;
+        float beat = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 4f);
+        HudKit.Action(Screen.width * 0.5f, P(10f), "F3", Loc.T("¡Invasión a las puertas! Defiende el pueblo", "Invasion at the gate! Defend the town"), Color.Lerp(HudKit.Danger, Color.white, beat * 0.5f));
     }
 
     public override void Draw()
     {
-        float s = UiTheme.Scale;
-        float pw = Mathf.Min(Mathf.Round(490f * s), Screen.width - 40f);
-        float ph = Mathf.Min(Mathf.Round(360f * s), Screen.height - 40f);
-        var rect = new Rect((Screen.width - pw) * 0.5f, (Screen.height - ph) * 0.5f, pw, ph);
+        var r = HudKit.BeginMenu(Width, Height, Loc.T("El mundo hoy", "The world today"), out bool close);
+        var page = new Rect(r.x + P(28f), r.y + P(58f), r.width - P(56f), r.height - P(80f));
 
-        GUILayout.BeginArea(rect, UiTheme.Window);
-        GUILayout.Label(Loc.T("MUNDO, DESBORDES Y BANQUETES (F11)", "WORLD, OVERFLOWS & FEASTS (F11)"), UiTheme.WindowTitle);
-        GUILayout.Space(6f * s);
+        bool any = guild.ActiveWorldEvent != WorldEventKind.None;
+        float y = HudKit.Heading(page.x, page.y, page.width, any ? WorldEventRules.Name(guild.ActiveWorldEvent, Loc.IsEnglish) : Loc.T("Un día tranquilo", "A calm day"));
+        y = HudKit.Note(page.x, y, page.width, any ? WorldEventRules.Summary(guild.ActiveWorldEvent, Loc.IsEnglish) + Loc.T($". Hasta el día {guild.WorldEventUntilDay}.", $". Until day {guild.WorldEventUntilDay}.") : Loc.T("No pasa nada fuera de lo normal en el reino.", "Nothing out of the ordinary in the realm."), any ? HudKit.White : HudKit.Dim, 15.5f) + P(18f);
 
-        if (guild.ActiveWorldEvent != WorldEventKind.None)
+        float corruption = guild.OverflowPressure / (float)DungeonOverflowTuning.MaxPressure;
+        y = HudKit.Heading(page.x, y, page.width, Loc.T("Corrupción de las mazmorras", "Dungeon corruption"));
+        HudKit.Bar(new Rect(page.x + P(10f), y, page.width - P(20f), P(18f)), corruption, Color.Lerp(HudKit.Gold, HudKit.Danger, corruption));
+        HudKit.Text(new Rect(page.x, y, page.width, P(18f)), $"{guild.OverflowPressure}/{DungeonOverflowTuning.MaxPressure}", 13.5f, HudKit.White, anchor: TextAnchor.MiddleCenter, outline: true);
+        y += P(34f);
+        if (HudKit.Button(new Rect(page.xMax - P(236f), y, P(228f), P(34f)), Loc.T("Ver la defensa", "See the defence"), HudKit.Look.Dark)) hall.OpenPanel(GuildBootstrap.Panel.Licenses);
+        y += P(50f);
+
+        bool feast = GuildFestivals.FeastActive(guild), pays = guild.Copper >= GuildFestivalTuning.FeastCopperCost;
+        var card = new Rect(page.x, page.yMax - P(112f), page.width, P(112f));
+        HudKit.Card(card, HudKit.Gold);
+        var dish = new Rect(card.x + P(14f), card.y + P(14f), P(82f), P(82f));
+        if (feast) HudKit.Steam(new Rect(dish.x, dish.y - P(36f), dish.width, P(80f)), 1f, Color.white);
+        HudKit.Turned(dish.center, dish.width, dish.height, GearIcons.OfResource(SurvivalTuning.FeastId), Color.white, Mathf.Sin(Time.unscaledTime * 1.5f) * 3f);
+        HudKit.Text(new Rect(dish.xMax + P(16f), card.y + P(10f), card.width, P(28f)), Loc.T("Banquete para todos", "A feast for all"), 19f, HudKit.Gold, big: true);
+        HudKit.Note(dish.xMax + P(16f), card.y + P(40f), card.width - P(350f), feast ? Loc.T($"Dura hasta el día {guild.FeastBuffUntilDay}: +10 % de experiencia y aguante.", $"It lasts until day {guild.FeastBuffUntilDay}: +10 % experience and stamina.") : Loc.T("+18 de felicidad, nadie con hambre ni sed, y +10 % de experiencia y aguante.", "+18 happiness, nobody hungry or thirsty, and +10 % experience and stamina."), HudKit.White, 14f);
+        if (HudKit.Button(new Rect(card.xMax - P(226f), card.center.y - P(22f), P(212f), P(44f)), pays ? Loc.T($"Celebrar · {Currency.Format(GuildFestivalTuning.FeastCopperCost)}", $"Host it · {Currency.Format(GuildFestivalTuning.FeastCopperCost)}") : Loc.T("No alcanza la caja", "Not enough coin"), HudKit.Look.Gold, pays) && GuildFestivals.HostFeast(guild))
         {
-            GUILayout.Label(Loc.T($"Evento mundial: {WorldEventRules.Name(guild.ActiveWorldEvent)} — {WorldEventRules.Summary(guild.ActiveWorldEvent)}", $"World Event: {WorldEventRules.Name(guild.ActiveWorldEvent, true)} — {WorldEventRules.Summary(guild.ActiveWorldEvent, true)}"), UiTheme.WindowTitle);
-            GUILayout.Label(Loc.T($"Hasta el día {guild.WorldEventUntilDay}", $"Until day {guild.WorldEventUntilDay}"), UiTheme.WindowSmall);
+            HudKit.Reveal(HudKit.Scene.Pan, GearIcons.OfResource("pan"), GearIcons.OfResource(SurvivalTuning.FeastId), Loc.T("¡Banquete!", "Feast!"), Loc.T("+18 de felicidad para todo el gremio", "+18 happiness for the whole guild"));
+            GuildSfx.PlayGachaChime(Rarity.Rare);
+            Save();
         }
-        else
-            GUILayout.Label(Loc.T("Evento mundial: cielo tranquilo hoy.", "World Event: calm skies today."), UiTheme.WindowSmall);
-
-        GUILayout.Space(8f * s);
-        GUILayout.Label(Loc.T($"Corrupción de las mazmorras: {guild.OverflowPressure}/{DungeonOverflowTuning.MaxPressure}", $"Dungeon corruption: {guild.OverflowPressure}/{DungeonOverflowTuning.MaxPressure}"), UiTheme.WindowSmall);
-        if (guild.OverflowActive)
-            GUILayout.Label(Loc.T("Una horda espera a las puertas: defiéndelas desde Invasión (F3).", "A horde waits at the gate: defend it from Invasion (F3)."), UiTheme.WindowSmall);
-
-        GUILayout.Space(10f * s);
-        bool feastOn = GuildFestivals.FeastActive(guild);
-        GUILayout.Label(
-            feastOn
-                ? Loc.T($"Banquete activo hasta el día {guild.FeastBuffUntilDay} (+10% EXP y aguante)", $"Feast active until day {guild.FeastBuffUntilDay} (+10% XP & stamina)")
-                : Loc.T("Taberna: organiza un banquete para animar al gremio.", "Tavern: host a feast to boost guild morale."),
-            UiTheme.WindowSmall);
-        if (GUILayout.Button(Loc.T($"Organizar Banquete ({Currency.Format(GuildFestivalTuning.FeastCopperCost)})", $"Host Tavern Feast ({Currency.Format(GuildFestivalTuning.FeastCopperCost)})"), UiTheme.Button))
-        {
-            if (GuildFestivals.HostFeast(guild))
-            {
-                worldEventNotice = Loc.T("¡Banquete celebrado! +18 Felicidad y hambre/sed restaurados.", "Feast hosted! +18 Happiness & needs restored.");
-                worldEventNoticeUntil = Time.unscaledTime + 4f;
-                Save();
-            }
-            else
-            {
-                worldEventNotice = Loc.T("No hay suficiente cobre en la caja del gremio.", "Not enough copper in the guild till.");
-                worldEventNoticeUntil = Time.unscaledTime + 4f;
-            }
-        }
-
-        if (!string.IsNullOrEmpty(worldEventNotice) && Time.unscaledTime < worldEventNoticeUntil)
-        {
-            GUILayout.Space(6f * s);
-            GUILayout.Label(worldEventNotice, UiTheme.WindowSmall);
-        }
-
-        GUILayout.FlexibleSpace();
-        if (GUILayout.Button(Loc.T("Cerrar", "Close"), UiTheme.Button))
-            ClosePanel();
-        GUILayout.EndArea();
+        HudKit.EndMenu();
+        if (close) ClosePanel();
     }
 }

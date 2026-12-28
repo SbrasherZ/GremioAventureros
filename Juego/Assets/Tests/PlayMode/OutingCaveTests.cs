@@ -912,6 +912,53 @@ public class OutingCaveTests
         Assert.Less(Arena.PlayerTorchRemainingSeconds, afterBurn, "remaining fuel kept decreasing on the floor");
     }
 
+    // With E held, clicks on the gold of the strip shorten the vein's work and never swing the weapon.
+    [UnityTest]
+    public IEnumerator WellTimedClicksMineAVeinSooner()
+    {
+        const BindingFlags any = BindingFlags.NonPublic | BindingFlags.Instance;
+        T Get<T>(string field) => (T)typeof(ArenaBootstrap).GetField(field, any).GetValue(Arena);
+        yield return BootWithOuting(SampleOuting(42));
+        yield return ClearAllHostiles();
+        var veins = Get<System.Collections.IList>("caveVeinCells");
+        Assert.Greater(veins.Count, 0);
+        var spot = (Vector3)veins[0].GetType().GetField("WalkableSpot").GetValue(veins[0]);
+        var wall = (Vector3)veins[0].GetType().GetField("WallSpot").GetValue(veins[0]);
+        Player.Teleport(spot);
+        typeof(ArenaPlayer).GetField("yaw", any).SetValue(Player, Quaternion.LookRotation(Vector3.ProjectOnPlane(wall - spot, Vector3.up)).eulerAngles.y);
+        yield return null;
+        KeyDown(Key.E);
+        yield return WaitUntilUnscaled(() => Arena.IsMining, 3f, "mining to start");
+        var swing = Get<SwingRhythm>("swing");
+        float duration = Get<float>("mineDuration"), started = Time.time;
+        int hits = 0;
+        bool pictured = Application.isBatchMode;
+        while (Arena.IsMining && Time.time - started < duration + 2f)
+        {
+            if (!swing.Tried && swing.Phase >= SwingRhythm.Gold - 0.02f && swing.Phase < SwingRhythm.Gold + 0.05f)
+            {
+                yield return Click();
+                if (swing.Last is HitGrade.Perfect or HitGrade.Good) hits++;
+                Assert.AreEqual(ArenaPlayer.Action.Idle, Player.Current, "the click is the pickaxe's");
+                if (hits == 2 && !pictured)
+                {
+                    pictured = true;
+                    yield return new WaitForEndOfFrame();
+                    var tex = ScreenCapture.CaptureScreenshotAsTexture();
+                    string dir = System.IO.Path.GetFullPath(System.IO.Path.Combine(Application.dataPath, "..", "Logs", "screenshots", "talleres"));
+                    System.IO.Directory.CreateDirectory(dir);
+                    System.IO.File.WriteAllBytes(System.IO.Path.Combine(dir, "minar.png"), tex.EncodeToPNG());
+                    Object.Destroy(tex);
+                }
+            }
+            else yield return null;
+        }
+        float took = Time.time - started;
+        KeyUp(Key.E);
+        Assert.GreaterOrEqual(hits, 3);
+        Assert.Less(took, duration * 0.9f, "well-timed clicks shorten the work");
+    }
+
     [UnityTest]
     public IEnumerator EveryCaveFeatureHasAVisualObject()
     {

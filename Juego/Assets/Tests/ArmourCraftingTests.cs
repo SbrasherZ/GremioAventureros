@@ -232,5 +232,21 @@ namespace AdventurersGuild.Core.Tests
             data.Version = 68;
             Assert.IsEmpty(SaveFormat.Restore(SaveFormat.Read(SaveFormat.Write(data))).Homes.Single(h => h.IsShop).Armour, "older saves: none");
         }
+
+        [Test]
+        public void APieceMadeByHandLandsWhereTheWorkEarned()
+        {
+            for (int i = 0; i < 12; i++)
+            {
+                var g = NewGuild();
+                g.SetBossMainJobLevel(MainJob.Tailor, 1);
+                g.Stock[Guild.FlaxId] = 7;
+                var (min, max) = Guild.ArmourQualityRange(1);
+                float score = i / 11f;
+                var piece = g.CraftArmour(Recipe(MainJob.Tailor), Armour.Cloth, GearSlot.Chest, true, new Random(i), 0, score);
+                Assert.AreEqual(min + (max - min) * score, piece.Quality, ArmourCraftTuning.HandSpread + 0.0001f);
+                Assert.That(piece.Quality, Is.InRange(min, max));
+            }
+        }
     }
 }

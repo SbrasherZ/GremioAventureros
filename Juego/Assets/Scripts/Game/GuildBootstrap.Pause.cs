@@ -8,9 +8,9 @@ public partial class GuildBootstrap
 {
     const float PauseWindowWidth = 500f;
     const float PauseOptionsWidth = 760f;
-    const float PauseMainHeight = 421f; // two more buttons: Guardar and Cargar partida
+    const float PauseMainRow = 48f, PauseMainWidth = 420f, PauseMainHeight = 76f + 8f * PauseMainRow;
     const float PauseControlsHeight = 540f;
-    const float PauseTutorialHeight = 260f;
+    const float PauseTutorialHeight = 320f;
     const float PauseOptionsHeight = 620f;
     const float PauseButtonHeight = 34f;
     const float OptionsTabHeight = 34f;
@@ -343,12 +343,11 @@ public partial class GuildBootstrap
     float savedTimeScale = 1f;
     Vector2 controlsScroll;
     Vector2 optionsScroll;
-    Vector2 pauseMainScroll; // big text or a 720p screen would clip the last buttons of the fixed-height main page
     string twitchChannelInput;
     bool twitchChannelInputLoaded;
     bool chatPlatformKick; // options selector: Kick (true) or Twitch (false)
 
-    static Texture2D pauseBackdropTex, pauseBoxTex;
+    static Texture2D pauseBoxTex;
     GUIStyle pauseBoxStyle, pauseTitleStyle, pauseHeadingStyle, pauseBodyStyle;
     int pauseStylesVersion = -1;
 
@@ -450,77 +449,73 @@ public partial class GuildBootstrap
     {
         if (!showPause) return;
 
-        GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height), SolidTex(ref pauseBackdropTex, new Color(0f, 0f, 0f, 0.55f)));
+        DrawPauseWindow();
+    }
 
-        float s = UiTheme.Scale;
-        float desiredHeight = pausePage switch
+    string PauseTitle => pausePage switch
+    {
+        PausePage.Controls => Loc.T("Controles", "Controls"),
+        PausePage.Tutorial => Loc.T("Tutorial", "Guide"),
+        PausePage.Options => Loc.T("Opciones", "Options"),
+        PausePage.Slots => slotAction switch
+        {
+            SlotAction.Save => Loc.T("Guardar partida", "Save game"),
+            SlotAction.Load => Loc.T("Cargar partida", "Load game"),
+            _ => Loc.T("Partida nueva", "New game"),
+        },
+        _ => Loc.T("Pausa", "Pause"),
+    };
+
+    // The pause's window, and the main menu's when it shows one of these pages.
+    void DrawPauseWindow()
+    {
+        float height = pausePage switch
         {
             PausePage.Controls => PauseControlsHeight,
             PausePage.Tutorial => PauseTutorialHeight,
             PausePage.Options => PauseOptionsHeight,
             PausePage.Slots => PauseSlotsHeight,
-            _ => BossTutorialActive ? PauseMainHeight + PauseButtonHeight + 8f : PauseMainHeight,
+            _ => BossTutorialActive ? PauseMainHeight + PauseMainRow : PauseMainHeight,
         };
-        float desiredWidth = pausePage == PausePage.Options ? PauseOptionsWidth : PauseWindowWidth;
-        float width = Mathf.Min(Mathf.Round(desiredWidth * s), Screen.width - 40f);
-        float height = Mathf.Min(Mathf.Round(desiredHeight * s), Screen.height - 40f);
-        var area = new Rect((Screen.width - width) * 0.5f, (Screen.height - height) * 0.5f, width, height);
-
-        GUILayout.BeginArea(area, UiTheme.Window);
-        switch (pausePage)
+        var r = HudKit.BeginMenu(pausePage switch { PausePage.Options => PauseOptionsWidth, PausePage.Main => PauseMainWidth, _ => PauseWindowWidth }, height, PauseTitle, out bool close, dim: 0.6f);
+        var page = new Rect(r.x + P(26f), r.y + P(56f), r.width - P(52f), r.height - P(76f));
+        if (pausePage == PausePage.Main) DrawPauseMain(page);
+        else
         {
-            case PausePage.Main: DrawPauseMain(); break;
-            case PausePage.Controls: DrawPauseControls(width); break;
-            case PausePage.Tutorial: DrawPauseTutorial(); break;
-            case PausePage.Options: DrawPauseOptions(); break;
-            case PausePage.Slots: DrawSaveSlots(); break;
+            GUILayout.BeginArea(page);
+            switch (pausePage)
+            {
+                case PausePage.Controls: DrawPauseControls(page.width + UiTheme.Window.padding.horizontal); break;
+                case PausePage.Tutorial: DrawPauseTutorial(); break;
+                case PausePage.Options: DrawPauseOptions(); break;
+                case PausePage.Slots: DrawSaveSlots(); break;
+            }
+            GUILayout.EndArea();
         }
-        GUILayout.EndArea();
+        HudKit.EndMenu();
+        if (!close) return;
+        if (pausePage != PausePage.Main) pausePage = PausePage.Main;
+        else ClosePauseMenu();
     }
 
-    void DrawPauseMain()
+    void DrawPauseMain(Rect page)
     {
-        float s = UiTheme.Scale;
-        float btnH = Mathf.Round(PauseButtonHeight * s);
-        float gap = Mathf.Round(4f * s);
-
-        GUILayout.Label(Loc.T("Pausa", "Pause"), UiTheme.WindowTitle);
-        GUILayout.Space(Mathf.Round(10f * s));
-        pauseMainScroll = GUILayout.BeginScrollView(pauseMainScroll, GUILayout.ExpandHeight(true));
-        if (GUILayout.Button(Loc.T("Continuar", "Resume"), UiTheme.Button, GUILayout.Height(btnH))) ClosePauseMenu();
-        GUILayout.Space(gap);
-        if (GUILayout.Button(Loc.T("Controles", "Controls"), UiTheme.Button, GUILayout.Height(btnH)))
+        float y = page.y;
+        bool Row(string text, HudKit.Look look = HudKit.Look.Blue)
         {
-            controlsScroll = Vector2.zero;
-            pausePage = PausePage.Controls;
+            bool click = HudKit.Button(new Rect(page.x + P(6f), y, page.width - P(12f), P(PauseMainRow - 9f)), text, look, size: 16f);
+            y += P(PauseMainRow);
+            return click;
         }
-        GUILayout.Space(gap);
-        if (GUILayout.Button(Loc.T("Tutorial", "Tutorial"), UiTheme.Button, GUILayout.Height(btnH)))
-        {
-            tutorialPage = 0;
-            pausePage = PausePage.Tutorial;
-        }
-        if (BossTutorialActive)
-        {
-            GUILayout.Space(gap);
-            if (GUILayout.Button(Loc.T("Saltar tutorial", "Skip tutorial"), UiTheme.Button, GUILayout.Height(btnH)))
-                OpenTutorialSkipConfirmFromPause();
-        }
-        GUILayout.Space(gap);
-        if (GUILayout.Button(Loc.T("Opciones", "Options"), UiTheme.Button, GUILayout.Height(btnH)))
-        {
-            optionsScroll = Vector2.zero;
-            pausePage = PausePage.Options;
-        }
-        GUILayout.Space(gap);
-        if (GUILayout.Button(Loc.T("Guardar partida", "Save game"), UiTheme.Button, GUILayout.Height(btnH))) OpenSaveSlots(SlotAction.Save);
-        GUILayout.Space(gap);
-        if (GUILayout.Button(Loc.T("Cargar partida", "Load game"), UiTheme.Button, GUILayout.Height(btnH))) OpenSaveSlots(SlotAction.Load);
-        GUILayout.Space(gap);
-        if (GUILayout.Button(Loc.T("Partida nueva", "New game"), UiTheme.Button, GUILayout.Height(btnH))) OpenSaveSlots(SlotAction.NewGame);
-        GUILayout.Space(gap);
-        if (GUILayout.Button(Loc.T("Salir", "Quit"), UiTheme.Button, GUILayout.Height(btnH))) QuitGame();
-        GUILayout.EndScrollView();
+        if (Row(Loc.T("Continuar", "Resume"), HudKit.Look.Gold)) ClosePauseMenu();
+        if (Row(Loc.T("Controles", "Controls"))) { controlsScroll = Vector2.zero; pausePage = PausePage.Controls; }
+        if (Row(Loc.T("Tutorial", "Tutorial"))) { tutorialPage = 0; pausePage = PausePage.Tutorial; }
+        if (BossTutorialActive && Row(Loc.T("Saltar tutorial", "Skip tutorial"))) OpenTutorialSkipConfirmFromPause();
+        if (Row(Loc.T("Opciones", "Options"))) { optionsScroll = Vector2.zero; pausePage = PausePage.Options; }
+        if (Row(Loc.T("Guardar partida", "Save game"))) OpenSaveSlots(SlotAction.Save);
+        if (Row(Loc.T("Cargar partida", "Load game"))) OpenSaveSlots(SlotAction.Load);
+        if (Row(Loc.T("Partida nueva", "New game"))) OpenSaveSlots(SlotAction.NewGame);
+        if (Row(Loc.T("Salir", "Quit"), HudKit.Look.Dark)) QuitGame();
     }
 
     void DrawPauseControls(float windowWidth)
@@ -534,8 +529,6 @@ public partial class GuildBootstrap
         float scrollInnerW = Mathf.Max(120f, windowWidth - UiTheme.Window.padding.horizontal - 24f);
         string accentHex = ColorUtility.ToHtmlStringRGB(UiTheme.AccentColor);
 
-        GUILayout.Label(Loc.T("Controles", "Controls"), UiTheme.WindowTitle);
-        GUILayout.Space(Mathf.Round(8f * s));
         controlsScroll = GUILayout.BeginScrollView(controlsScroll, GUILayout.ExpandHeight(true));
         var groups = Loc.IsEnglish ? ControlGroupsEn : ControlGroupsEs;
         foreach (var group in groups)
@@ -580,8 +573,6 @@ public partial class GuildBootstrap
         string accentHex = ColorUtility.ToHtmlStringRGB(UiTheme.AccentColor);
         var page = TutorialPages[tutorialPage];
 
-        GUILayout.Label(Loc.T("Tutorial", "Guide"), UiTheme.WindowTitle);
-        GUILayout.Space(Mathf.Round(6f * s));
         string title = Loc.T(page.EsTitle, page.EnTitle);
         string body = Loc.T(page.EsBody, page.EnBody);
         GUILayout.Label($"<color=#{accentHex}><b>{tutorialPage + 1}/{TutorialPages.Length} · {title}</b></color>", UiTheme.WindowText);
@@ -614,8 +605,6 @@ public partial class GuildBootstrap
         float tightGap = Mathf.Round(4f * s);
         string accentHex = ColorUtility.ToHtmlStringRGB(UiTheme.AccentColor);
 
-        GUILayout.Label(Loc.T("Opciones", "Options"), UiTheme.WindowTitle);
-        GUILayout.Space(Mathf.Round(6f * s));
 
         // Top horizontal category bar
         GUILayout.BeginHorizontal();

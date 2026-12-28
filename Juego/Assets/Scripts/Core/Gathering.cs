@@ -214,4 +214,50 @@ namespace AdventurersGuild.Core
             return TryMineCell(vein, x, z, rng, out drop, gatheringLevel, kingdom);
         }
     }
+
+    // While E is held on a vein or a trunk, a mark runs along a strip, once every other swing: a click as it crosses the gold
+    // counts for a stretch of the work. Not clicking costs nothing; one try per run of the mark.
+    public sealed class SwingRhythm
+    {
+        public const float Gold = 0.70f;
+        public const float PerfectShare = 0.09f, GoodShare = 0.05f; // of the whole work
+
+        // The margins at each side of the gold, as wide as the gathering level allows.
+        public float PerfectHalf { get; private set; }
+        public float GoodHalf { get; private set; }
+        public float Phase { get; private set; } // of the mark along the strip, 0 to 1
+        public bool Tried { get; private set; }
+        public HitGrade Last { get; private set; }
+        public float SinceLast { get; private set; } = 99f; // seconds since the last try
+
+        public SwingRhythm(int level = 1) => Restart(level);
+
+        public void Restart(int level = 1)
+        {
+            Phase = 0f;
+            Tried = false;
+            SinceLast = 99f;
+            PerfectHalf = MinigameQualityRules.Margin(level, 0.022f, 0.060f);
+            GoodHalf = MinigameQualityRules.Margin(level, 0.060f, 0.130f);
+        }
+
+        public HitGrade GradeAt(float phase)
+        {
+            float d = Math.Abs(phase - Gold);
+            return d <= PerfectHalf ? HitGrade.Perfect : d <= GoodHalf ? HitGrade.Good : HitGrade.Miss;
+        }
+
+        // The share of the work a click gains now.
+        public float Tick(float dt, float period, bool click)
+        {
+            SinceLast += dt;
+            Phase += dt / Math.Max(0.1f, period);
+            if (Phase >= 1f) { Phase -= (float)Math.Floor(Phase); Tried = false; }
+            if (!click || Tried) return 0f;
+            Tried = true;
+            SinceLast = 0f;
+            Last = GradeAt(Phase);
+            return Last == HitGrade.Perfect ? PerfectShare : Last == HitGrade.Good ? GoodShare : 0f;
+        }
+    }
 }

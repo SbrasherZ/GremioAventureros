@@ -15,6 +15,7 @@ public static partial class HudKit
     const float TipWidth = 390f, ScrollBarRoom = 14f;
 
     static Matrix4x4 menuBefore = Matrix4x4.identity;
+    static Rect menuRect;
     static string tipTitle, tipBody;
     static Vector2 tipAt;
     static Texture2D paper;
@@ -31,11 +32,15 @@ public static partial class HudKit
     public static Rect BeginMenu(float w, float h, string title, out bool close, Texture crest = null, float dim = 0.5f, Rect? room = null, float size = 1f)
     {
         menuBefore = GUI.matrix;
+        menuColour = GUI.color;
         tipBody = tipTitle = null;
+        TakeRevealClick();
+        float open = Opening(title ?? $"{w}x{h}"), slow = 1f - (1f - open) * (1f - open);
         if (dim > 0f) Fill(new Rect(0f, 0f, Screen.width, Screen.height), new Color(0.02f, 0.03f, 0.08f, dim));
         float pw = Px(w), ph = Px(h), above = Px(26f);
         var into = room ?? new Rect(0f, 0f, Screen.width, Screen.height);
-        float k = Mathf.Min(1f, (into.width - 16f) / (pw + above), (into.height - 12f) / (ph + above)) * size;
+        float k = Mathf.Min(1f, (into.width - 16f) / (pw + above), (into.height - 12f) / (ph + above)) * size * Mathf.Lerp(0.94f, 1f, slow);
+        GUI.color = new Color(menuColour.r, menuColour.g, menuColour.b, menuColour.a * Mathf.Lerp(0.2f, 1f, slow));
         if (k < 1f) GUIUtility.ScaleAroundPivot(new Vector2(k, k), into.center);
         var r = new Rect(Mathf.Round(into.x + (into.width - pw) * 0.5f), Mathf.Round(into.y + (into.height - ph + above * 0.6f) * 0.5f), pw, ph);
         Fill(r, new Color(0.035f, 0.078f, 0.21f, 0.5f)); // what is behind must not be read through it
@@ -51,12 +56,16 @@ public static partial class HudKit
             Tag(x, r.y - Px(20f), title, 25f, Gold, Ink);
         }
         close = EscKey(r);
+        menuRect = r;
         return r;
     }
 
     public static void EndMenu()
     {
+        if (menuRect.width > 0f) { DrawToast(menuRect); DrawReveal(menuRect); }
+        DrawSparks();
         DrawTip();
+        GUI.color = menuColour;
         GUI.matrix = menuBefore;
     }
 
@@ -64,6 +73,8 @@ public static partial class HudKit
     public static void BeginOverlay()
     {
         menuBefore = GUI.matrix;
+        menuColour = GUI.color;
+        menuRect = default;
         tipBody = tipTitle = null;
     }
 
@@ -122,6 +133,16 @@ public static partial class HudKit
         GUI.matrix = before;
     }
 
+    // A light that runs across what the mouse is on.
+    static void Shine(Rect r)
+    {
+        float at = Frac(Now * 0.75f) * 1.5f - 0.25f, w = r.height * 0.5f;
+        var before = Slanted(r, Slant);
+        float x = r.x + at * r.width, from = Mathf.Max(r.x, x), to = Mathf.Min(r.xMax, x + w);
+        if (to > from) Fill(new Rect(from, r.y, to - from, r.height), new Color(1f, 1f, 1f, 0.22f));
+        GUI.matrix = before;
+    }
+
     public static bool Button(Rect r, string text, Look look = Look.Blue, bool on = true, string key = null, float size = 15f)
     {
         bool was = GUI.enabled;
@@ -140,8 +161,11 @@ public static partial class HudKit
         };
         Color ink = look == Look.Gold || look == Look.Paper ? Ink : White, line = look == Look.Dark ? CardLine : Color.white;
         if (lit) c = Color.Lerp(c, Color.white, 0.25f);
+        bool down = lit && live && UnityEngine.InputSystem.Mouse.current?.leftButton.isPressed == true;
+        if (down) r.y += Px(2f);
         if (!live) { c = new Color(0.16f, 0.24f, 0.42f, 0.55f); ink = new Color(Dim.r, Dim.g, Dim.b, 0.6f); line = new Color(CardLine.r, CardLine.g, CardLine.b, 0.25f); }
         Plate(r, c, line);
+        if (lit && live) Shine(r);
         if (key == null)
         {
             Fit(r, text, size, ink, big: look != Look.Dark, anchor: TextAnchor.MiddleCenter, pad: 10f);
@@ -267,6 +291,7 @@ public static partial class HudKit
         if (!Painting) return click;
         float textH = Px(foot == null ? 24f : 44f), side = Mathf.Min(r.width - Px(16f), r.height - textH - Px(14f));
         var pic = new Rect(r.center.x - side * 0.5f, r.y + Px(9f), side, side);
+        if (Over(r)) pic = new Rect(pic.x - side * 0.05f, pic.y - side * 0.07f, side * 1.1f, side * 1.1f); // it comes up to the hand
         if (icon)
         {
             Color prev = GUI.color;
@@ -275,7 +300,16 @@ public static partial class HudKit
             GUI.color = prev;
         }
         else if (!string.IsNullOrEmpty(name)) Text(pic, name.Substring(0, 1), 40f, new Color(Dim.r, Dim.g, Dim.b, 0.5f * alpha), big: true, anchor: TextAnchor.MiddleCenter); // no picture yet
-        Fit(new Rect(r.x, r.yMax - textH - Px(1f), r.width, Px(22f)), name, 13f, White, anchor: TextAnchor.MiddleCenter, pad: 5f);
+        var under = new Rect(r.x + Px(4f), r.yMax - textH - Px(1f), r.width - Px(8f), Px(22f));
+        if (Measure(name ?? "", 13f).x * 0.86f <= under.width || name.IndexOf(' ') < 0) Fit(under, name, 13f, White, anchor: TextAnchor.MiddleCenter, pad: 1f);
+        else
+        {
+            // Two short lines, split at the space nearest the middle.
+            int cut = -1;
+            for (int i = 1; i < name.Length; i++) if (name[i] == ' ' && (cut < 0 || Mathf.Abs(i - name.Length / 2) < Mathf.Abs(cut - name.Length / 2))) cut = i;
+            Fit(new Rect(under.x, under.y - Px(9f), under.width, Px(16f)), name.Substring(0, cut), 12f, White, anchor: TextAnchor.MiddleCenter);
+            Fit(new Rect(under.x, under.y + Px(5f), under.width, Px(16f)), name.Substring(cut + 1), 12f, White, anchor: TextAnchor.MiddleCenter);
+        }
         if (foot != null) Fit(new Rect(r.x, r.yMax - Px(25f), r.width, Px(22f)), foot, 14.5f, Pale, big: true, anchor: TextAnchor.MiddleCenter, pad: 5f);
         if (corner != null) Text(new Rect(r.x + Px(6f), r.y + Px(3f), r.width, Px(17f)), corner, 11.5f, cornerColor ?? Good);
         return click;

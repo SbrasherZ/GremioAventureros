@@ -1050,6 +1050,7 @@ public sealed partial class ArenaBootstrap
             fellHoldTime = 0f;
             fellDuration = FellingRules.FellSeconds(PlayerWoodcuttingLevel);
             nextAxeSoundAt = Time.time;
+            swing.Restart(PlayerWoodcuttingLevel);
         }
 
         if (activeFellPropIndex >= ForestMap.Props.Count || !FellingRules.IsFellable(ForestMap.Props[activeFellPropIndex]))
@@ -1080,7 +1081,12 @@ public sealed partial class ArenaBootstrap
             nextAxeSoundAt = Time.time + ForestGameTuning.AxeSwingIntervalSeconds;
         }
 
-        fellHoldTime += Time.deltaTime;
+        fellHoldTime += Time.deltaTime + SwingGain(ForestGameTuning.AxeSwingIntervalSeconds, fellDuration, fellTreeWorld + Vector3.up * 0.9f, () =>
+        {
+            if (!Fx) return;
+            GameAudio.Next(Snd.WoodChop);
+            Fx.Impact(fellTreeWorld + Vector3.up * 0.9f, (Player.transform.position - fellTreeWorld).normalized, heavy: true, slime: false, Element.None);
+        });
         if (fellHoldTime >= fellDuration)
             CompleteForestFelling(activeFellPropIndex);
     }
@@ -1494,6 +1500,7 @@ public sealed partial class ArenaBootstrap
         shownBars[FellBarId] = fraction;
         var barRect = new Rect(w * 0.5f - barW * 0.5f, barY, barW, barH);
         DrawFancyBar(barRect, FellBarId, fraction, ForestGameTuning.FellBarColor, $"{remaining:0.0} s", ticks: false, isHealth: false);
+        DrawSwing(barRect);
     }
 
     void DrawForestResultPanel(float w, float h, float s)

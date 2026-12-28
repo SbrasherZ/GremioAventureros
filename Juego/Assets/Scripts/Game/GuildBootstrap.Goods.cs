@@ -8,14 +8,17 @@ using UnityEngine;
 // left; what the chosen one is, its price and what can be done with it at the right.
 public partial class GuildBootstrap
 {
-    sealed class Deed
+    internal sealed class Deed
     {
-        public string Label, Blocker; // Blocker: why not now; null: it can
+        public string Label, Blocker; // Blocker: why not now (empty: said elsewhere); null: it can
         public HudKit.Look Look = HudKit.Look.Blue;
         public Action Do;
     }
 
-    sealed class Good
+    // A material a thing asks for.
+    internal struct Part { public Texture Icon; public string Name; public int Have, Units; }
+
+    internal sealed class Good
     {
         public string Id, Name, Foot, Corner, Kind, Text;
         public Texture Icon;
@@ -25,6 +28,7 @@ public partial class GuildBootstrap
         public string PriceLabel;
         public Action<int> Reprice;
         public bool CanLower = true;
+        public readonly List<Part> Needs = new List<Part>();
         public readonly List<Deed> Deeds = new List<Deed>();
 
         public Good Can(string label, Action act, string blocker = null, HudKit.Look look = HudKit.Look.Blue)
@@ -46,14 +50,14 @@ public partial class GuildBootstrap
         return $"{where}{n}";
     }
 
-    void ForgetGoods()
+    internal void ForgetGoods()
     {
         goodNumbers.Clear();
         pickedGood = null;
         goodsScroll = Vector2.zero;
     }
 
-    void DrawGoods(Rect page, List<Good> goods, string empty)
+    internal void DrawGoods(Rect page, List<Good> goods, string empty)
     {
         if (goods.Count == 0)
         {
@@ -87,7 +91,7 @@ public partial class GuildBootstrap
         for (int i = good.Deeds.Count - 1; i >= 0; i--)
         {
             var deed = good.Deeds[i];
-            if (deed.Blocker != null)
+            if (!string.IsNullOrEmpty(deed.Blocker))
             {
                 bottom -= P(19f);
                 HudKit.Fit(new Rect(x + P(4f), bottom, w, P(18f)), deed.Blocker, 12.5f, HudKit.Danger);
@@ -110,6 +114,20 @@ public partial class GuildBootstrap
                 if (turn != 0) good.Reprice(turn);
             }
         }
+        if (good.Needs.Count > 0)
+        {
+            float cell = Mathf.Min(P(62f), (w - P(6f) * (good.Needs.Count - 1)) / good.Needs.Count);
+            bottom -= cell + P(20f);
+            for (int i = 0; i < good.Needs.Count; i++)
+            {
+                var need = good.Needs[i];
+                bool enough = need.Have >= need.Units;
+                var at = new Rect(x + i * (cell + P(6f)), bottom, cell, cell);
+                HudKit.Well(at, need.Icon, edge: enough ? HudKit.Good : HudKit.Danger, alpha: enough ? 1f : 0.55f, name: need.Name);
+                HudKit.Fit(new Rect(at.x - P(4f), at.yMax, cell + P(8f), P(18f)), $"{need.Have}/{need.Units}", 13f, enough ? HudKit.Good : HudKit.Danger, big: true, anchor: TextAnchor.MiddleCenter);
+                HudKit.Tip(at, need.Name, Loc.T($"Hacen falta {need.Units}; hay {need.Have}.", $"It takes {need.Units}; there are {need.Have}."));
+            }
+        }
         if (string.IsNullOrEmpty(good.Text)) return;
         var room = new Rect(x, y, w, bottom - y - P(8f));
         bool cut = HudKit.Height(good.Text, 13.5f, w) > room.height;
@@ -121,7 +139,7 @@ public partial class GuildBootstrap
 
     // ---- What each kind of thing says of itself ----
 
-    Good WeaponGood(string where, Weapon w)
+    internal Good WeaponGood(string where, Weapon w)
     {
         bool hidden = Weapon.HasHiddenMagic(w);
         return new Good
@@ -141,10 +159,11 @@ public partial class GuildBootstrap
             + (string.IsNullOrEmpty(piece.Maker) ? "" : "\n" + GearText.MakerLine(piece)) + Loc.T($"\nVale ≈{Currency.Format(Guild.ArmourValue(piece))}", $"\nWorth ≈{Currency.Format(Guild.ArmourValue(piece))}"),
     };
 
-    Good ResourceGood(string where, Resource r) => new Good
+    // making: on a workshop's page it is one thing, and where it is sold or made goes without saying.
+    internal Good ResourceGood(string where, Resource r, bool making = false) => new Good
     {
-        Id = where + r.Id, Icon = GearIcons.OfResource(r.Id), Name = Capital(ResourceText.Name(guild, r.Id, plural: true) is { Length: > 0 } n ? n : r.Id),
-        Kind = DisplayText.Of(r.Rarity), Text = string.Join("\n", ResourceText.PurposeLines(guild, r.Id)),
+        Id = where + r.Id, Icon = GearIcons.OfResource(r.Id), Name = Capital(ResourceText.Name(guild, r.Id, plural: !making) is { Length: > 0 } n ? n : r.Id),
+        Kind = DisplayText.Of(r.Rarity), Text = string.Join("\n", making ? ResourceText.EffectLines(guild, r.Id) : ResourceText.PurposeLines(guild, r.Id)),
     };
 
     static string OnSaleCorner => Loc.T("a la venta", "on sale");

@@ -34,6 +34,7 @@ public class ArmourCraftPlayTests : GuildSceneFixture
         var guild = Game.Guild;
 
         Call("OpenStorageMenu");
+        Set("workFromStock", false);
         Set("storageTab", System.Enum.Parse(Field("storageTab").FieldType, "Armour"));
         yield return Screens("01_sin_oficio");
         guild.SetBossMainJobLevel(MainJob.Blacksmith, 1);
@@ -48,11 +49,10 @@ public class ArmourCraftPlayTests : GuildSceneFixture
         var recipe = Guild.ArmourRecipes.First(r => r.Job == MainJob.Blacksmith);
         var made = guild.CraftArmour(recipe, Armour.Plate, GearSlot.Chest, false, new System.Random(4));
         Assert.IsNotNull(made);
-        Set("craftResult", made);
         yield return Screens("04_resultado");
         guild.Stock[Guild.FlaxId] = 12;
         Set("craftJob", MainJob.Tailor);
-        Set("craftWithGuildStock", true);
+        Set("workFromStock", true);
         yield return Screens("05_sastre_almacen");
         Call("CloseStorageMenu");
 

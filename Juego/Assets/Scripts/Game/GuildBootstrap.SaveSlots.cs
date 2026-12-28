@@ -86,14 +86,6 @@ public partial class GuildBootstrap
         float s = UiTheme.Scale;
         float btnH = Mathf.Round(PauseButtonHeight * s);
         float gap = Mathf.Round(6f * s);
-        GUILayout.Label(slotAction switch
-        {
-            SlotAction.Save => Loc.T("Guardar partida", "Save game"),
-            SlotAction.Load => Loc.T("Cargar partida", "Load game"),
-            _ => Loc.T("Nueva partida: elige la ranura", "New game: pick a slot"),
-        }, UiTheme.WindowTitle);
-        GUILayout.Space(Mathf.Round(8f * s));
-
         if (slotConfirm >= 0)
         {
             GUILayout.Label(Loc.T($"Ranura {slotConfirm + 1}: {slotLines[slotConfirm]}", $"Slot {slotConfirm + 1}: {slotLines[slotConfirm]}"), pauseHeadingStyle);

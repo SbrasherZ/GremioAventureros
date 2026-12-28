@@ -782,7 +782,8 @@ public sealed partial class ArenaPlayer : MonoBehaviour
                 move = new Vector2((keyboard.dKey.isPressed ? 1 : 0) - (keyboard.aKey.isPressed ? 1 : 0), (keyboard.wKey.isPressed ? 1 : 0) - (keyboard.sKey.isPressed ? 1 : 0));
                 if (!dragging)
                 {
-                    if (!Sheath.Ready)
+                    if (arena.Gathering) held = false; // the click is the pickaxe's or the axe's (SwingRhythm)
+                    else if (!Sheath.Ready)
                     {
                         // Put away: a click draws it and the swing follows once it is out (no blow, no guard mid-gesture).
                         // A bow waits for its own draw (right button); in a town nobody without karma attacks.
