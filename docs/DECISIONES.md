@@ -1259,6 +1259,13 @@ Murallas, también aprobadas («sí, dejá así las murallas»): la plata queda 
 - **Números de la sesión, a confirmar por el autor**: cortas 30 % (tobillo 12, caña 18), a la rodilla 35, sobre la rodilla 15, pantimedias 20. Blancas 45 %, azul marino 30, negras 25; pantimedias negras 80 %, blancas 20.
 - La sombra de toda media es neutra: con la rosada de la piel, las blancas salían rosadas.
 
+## 2026-12-28: HUD nuevo, criterios del autor (estilo todavía sin elegir)
+- Las barras son solo para lo que se gasta o se vence (vida, maná, vigor, tiempo). Cuánto falta para algo va en números y en su lugar: el ascenso del gremio, en la mesa del Jefe, no en el HUD.
+- HUD limpio, sin llegar a minimalista: fuera la información que no hace falta a simple vista.
+- En combate se ve al costado el grupo con la vida de cada miembro, como en un MMORPG.
+- **Propuesta de la sesión, a confirmar**: la plata del gremio no va fija arriba, porque se confunde con la del jugador; sale como «Caja del gremio» en el mostrador, la mesa y el modo construir, y un momento cuando cambia.
+- Maquetas para elegir en `borradores/hud/`: 1 el de hoy, 2 ventana del sistema, 3 madera y papel, 4 anime, 5 isekai; la 2 a la 5, en el gremio y en combate.
+
 ## 2026-12-28: Medias caídas de los 90 (pedido del autor, construidas)
 - Autor: «Si, agrega también las medias caídas de los 90».
 - Tubo de punto con volumen (`HumanBody.LooseSocks.cs`), desde media pantorrilla y en rollos sobre el mocasín; sigue la pierna y su grosor. Siempre blancas. También están en el catálogo del jugador («Medias caídas»). Con botas de armadura pasan a ser una media lisa.
