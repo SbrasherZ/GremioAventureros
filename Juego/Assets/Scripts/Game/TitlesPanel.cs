@@ -68,12 +68,18 @@ public sealed class TitlesPanel : GuildPanel
 
         y = HudKit.Heading(page.x, y, page.width, Loc.T($"Títulos · {guild.UnlockedTitles.Count} de {TitleCatalog.AwardedCount}", $"Titles · {guild.UnlockedTitles.Count} of {TitleCatalog.AwardedCount}"));
         var owned = System.Array.FindAll(TitleCatalog.All, t => guild.UnlockedTitles.Contains(t.Id));
-        if (owned.Length == 0)
+        // Those still to earn come after, dim, with how: something to chase.
+        var toEarn = System.Array.FindAll(TitleCatalog.All, t => TitleCatalog.IsAwarded(t.Id) && !guild.UnlockedTitles.Contains(t.Id));
+        titlesScroll = GuildBootstrap.DrawThings(new Rect(page.x, y, page.width, page.yMax - y), titlesScroll, 2, 62f, owned.Length + toEarn.Length, (i, c) =>
         {
-            HudKit.Note(page.x, y, page.width, Loc.T("Todavía no tienes títulos. Se ganan peleando, explorando y haciendo crecer el gremio.", "No titles yet. They are earned fighting, exploring and growing the guild."), size: 15f);
-        }
-        titlesScroll = GuildBootstrap.DrawThings(new Rect(page.x, y, page.width, page.yMax - y), titlesScroll, 2, 62f, owned.Length, (i, c) =>
-        {
+            if (i >= owned.Length)
+            {
+                var next = toEarn[i - owned.Length];
+                HudKit.Card(c, new Color(HudKit.Light.r, HudKit.Light.g, HudKit.Light.b, 0.2f));
+                HudKit.Fit(new Rect(c.x + P(16f), c.y + P(7f), c.width - P(32f), P(26f)), Loc.IsEnglish ? next.NameEn : next.NameEs, 17f, new Color(HudKit.Dim.r, HudKit.Dim.g, HudKit.Dim.b, 0.75f), big: true);
+                HudKit.Fit(new Rect(c.x + P(16f), c.y + P(33f), c.width - P(32f), P(22f)), $"{TitleCatalog.Hint(next.Id, Loc.IsEnglish)} · {TitleCatalog.Summary(next, Loc.IsEnglish)}", 13.5f, HudKit.Dim);
+                return;
+            }
             var t = owned[i];
             bool worn = guild.EquippedTitle == t.Id;
             if (HudKit.Pick(c, worn) && !worn)

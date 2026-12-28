@@ -30,6 +30,32 @@ namespace AdventurersGuild.Core
         AwakenedSoul,
         RivalBreaker,
         GrandGuildmaster,
+        // Saved by number: new ones go at the end.
+        TinAlchemist,
+        AnvilRhythm,
+        IsekaiChef,
+        OfficialCosplayer,
+        SawItInAVideo,
+        Multiclass,
+        DiamondHands,
+        FirstTheWood,
+        OneMoreFish,
+        SlimeGrinder,
+        BoneBreaker,
+        BrainIntact,
+        GhostUnfriended,
+        BearHug,
+        RabbitTerror,
+        PlusFiveOrNothing,
+        PapersInOrder,
+        EndOfTheMonth,
+        NoGrass,
+        OneMoreRun,
+        Landlord,
+        ServerAdmin,
+        IDelegate,
+        LevelCapForNow,
+        PowerOfFriendship,
     }
 
     public readonly struct TitleInfo
@@ -82,6 +108,31 @@ namespace AdventurersGuild.Core
             new TitleInfo(TitleId.AwakenedSoul, "Alma Despierta", "Awakened Soul", damageBonus: 0.04f),
             new TitleInfo(TitleId.RivalBreaker, "Quebrantarivales", "Rival Breaker", critBonus: 0.03f),
             new TitleInfo(TitleId.GrandGuildmaster, "Gran Maestro del Gremio", "Grand Guildmaster", damageBonus: 0.05f, goldBonus: 0.08f),
+            new TitleInfo(TitleId.TinAlchemist, "Alquimista de Hojalata", "Tin Alchemist", damageBonus: 0.03f),
+            new TitleInfo(TitleId.AnvilRhythm, "Combo en el Yunque", "Anvil Combo", critBonus: 0.03f),
+            new TitleInfo(TitleId.IsekaiChef, "Chef de Otro Mundo", "Chef from Another World", xpBonus: 0.03f),
+            new TitleInfo(TitleId.OfficialCosplayer, "Cosplayer Oficial", "Official Cosplayer", xpBonus: 0.03f),
+            new TitleInfo(TitleId.SawItInAVideo, "Lo Vi en un Video", "Saw It in a Video", goldBonus: 0.04f),
+            new TitleInfo(TitleId.Multiclass, "Multiclase", "Multiclass", xpBonus: 0.05f),
+            new TitleInfo(TitleId.DiamondHands, "Manos de Diamante", "Diamond Hands", goldBonus: 0.04f),
+            new TitleInfo(TitleId.FirstTheWood, "Primero la Madera", "Wood Comes First", goldBonus: 0.03f),
+            new TitleInfo(TitleId.OneMoreFish, "Un Pez Más y Duermo", "One More Fish", goldBonus: 0.03f),
+            new TitleInfo(TitleId.SlimeGrinder, "Farmeador de Slimes", "Slime Grinder", xpBonus: 0.04f),
+            new TitleInfo(TitleId.BoneBreaker, "Calcio Gratis", "Free Calcium", damageBonus: 0.03f),
+            new TitleInfo(TitleId.BrainIntact, "Cerebro Intacto", "Brain Intact", damageBonus: 0.03f),
+            new TitleInfo(TitleId.GhostUnfriended, "Fantasma Bloqueado", "Ghost Blocked", critBonus: 0.03f),
+            new TitleInfo(TitleId.BearHug, "Abrazo de Oso", "Bear Hug", damageBonus: 0.03f),
+            new TitleInfo(TitleId.RabbitTerror, "Terror de los Conejos", "Rabbit Terror", critBonus: 0.02f),
+            new TitleInfo(TitleId.PlusFiveOrNothing, "Más Cinco o Nada", "Plus Five or Nothing", critBonus: 0.04f),
+            new TitleInfo(TitleId.PapersInOrder, "Papeles en Regla", "Papers in Order", goldBonus: 0.06f),
+            new TitleInfo(TitleId.EndOfTheMonth, "Llegar a Fin de Mes", "Broke Until Payday", goldBonus: 0.03f),
+            new TitleInfo(TitleId.NoGrass, "No Toco Pasto", "No Grass Touched", xpBonus: 0.04f),
+            new TitleInfo(TitleId.OneMoreRun, "Una Más y Me Voy", "One More and I Go", goldBonus: 0.06f),
+            new TitleInfo(TitleId.Landlord, "Casero del Barrio", "Neighbourhood Landlord", goldBonus: 0.04f),
+            new TitleInfo(TitleId.ServerAdmin, "Admin del Servidor", "Server Admin", xpBonus: 0.05f),
+            new TitleInfo(TitleId.IDelegate, "Ahora Delego", "I Delegate Now", goldBonus: 0.03f),
+            new TitleInfo(TitleId.LevelCapForNow, "Nivel Máximo, por Ahora", "Max Level, for Now", damageBonus: 0.05f),
+            new TitleInfo(TitleId.PowerOfFriendship, "El Poder de la Amistad", "Power of Friendship", xpBonus: 0.05f),
         };
 
         public static TitleInfo Of(TitleId id)
@@ -118,6 +169,74 @@ namespace AdventurersGuild.Core
             return english ? info.NameEn : info.NameEs;
         }
 
+        // How each one is earned; the same numbers as EvaluateUnlocks.
+        public static string Hint(TitleId id, bool english = false)
+        {
+            var (es, en) = HintOf(id);
+            return english ? en : es;
+        }
+
+        static (string es, string en) HintOf(TitleId id) => id switch
+        {
+            TitleId.Reincarnated => ("Elige tu clase", "Choose your class"),
+            TitleId.GuildFounder => ("Funda el gremio", "Found the guild"),
+            TitleId.SlimeSlayer => ("Vence 5 slimes", "Defeat 5 slimes"),
+            TitleId.GoblinBane => ("Vence 10 goblins", "Defeat 10 goblins"),
+            TitleId.WolfTamer => ("Vence 10 lobos", "Defeat 10 wolves"),
+            TitleId.BossSlayer => ("Vence a un jefe hobgoblin", "Defeat a hobgoblin chief"),
+            TitleId.MonsterScholar => ("Vence 25 criaturas", "Defeat 25 creatures"),
+            TitleId.BestiaryMaster => ("Vence 100 criaturas", "Defeat 100 creatures"),
+            TitleId.DungeonDelver => ("Completa una mazmorra", "Clear a dungeon"),
+            TitleId.VeteranDelver => ("Completa 5 mazmorras", "Clear 5 dungeons"),
+            TitleId.WealthyMerchant => ("Junta 1 moneda de oro en la caja", "Hold 1 gold coin in the coffers"),
+            TitleId.CrownFavorite => ("Llega a 25 de reputación", "Reach 25 reputation"),
+            TitleId.PackLeader => ("Reúne 6 aventureros", "Gather 6 adventurers"),
+            TitleId.AwakenedSoul => ("Llega al nivel 15", "Reach level 15"),
+            TitleId.GrandGuildmaster => ("Lleva el gremio al rango D", "Bring the guild to rank D"),
+            TitleId.TinAlchemist => ("Alquimista nivel 10", "Alchemist level 10"),
+            TitleId.AnvilRhythm => ("Herrero nivel 10", "Blacksmith level 10"),
+            TitleId.IsekaiChef => ("Cocinero nivel 10", "Cook level 10"),
+            TitleId.OfficialCosplayer => ("Sastre nivel 10", "Tailor level 10"),
+            TitleId.SawItInAVideo => ("Tasador nivel 10", "Appraiser level 10"),
+            TitleId.Multiclass => ("Cuatro oficios en nivel 5", "Four trades at level 5"),
+            TitleId.DiamondHands => ("Minero nivel 10", "Miner level 10"),
+            TitleId.FirstTheWood => ("Leñador nivel 10", "Woodcutter level 10"),
+            TitleId.OneMoreFish => ("Pescador nivel 10", "Fisher level 10"),
+            TitleId.SlimeGrinder => ("Vence 100 slimes", "Defeat 100 slimes"),
+            TitleId.BoneBreaker => ("Vence 10 esqueletos", "Defeat 10 skeletons"),
+            TitleId.BrainIntact => ("Vence 10 zombis", "Defeat 10 zombies"),
+            TitleId.GhostUnfriended => ("Vence 10 espectros", "Defeat 10 specters"),
+            TitleId.BearHug => ("Vence 5 osos", "Defeat 5 bears"),
+            TitleId.RabbitTerror => ("Caza 10 conejos", "Hunt 10 rabbits"),
+            TitleId.PlusFiveOrNothing => ("Lleva un arma con el temple máximo", "Wield a weapon at its best temper"),
+            TitleId.PapersInOrder => ("Compra todas las licencias", "Buy every licence"),
+            TitleId.EndOfTheMonth => ("Desde el día 5, quédate con menos de 100 cobres en la caja", "From day 5 on, be down to under 100 copper in the coffers"),
+            TitleId.NoGrass => ("Llega al día 30", "Reach day 30"),
+            TitleId.OneMoreRun => ("Completa 25 mazmorras", "Clear 25 dungeons"),
+            TitleId.Landlord => ("Que haya 10 casas o locales en el pueblo", "Have 10 homes or shops in town"),
+            TitleId.ServerAdmin => ("Reúne 20 aventureros", "Gather 20 adventurers"),
+            TitleId.IDelegate => ("Contrata al ayudante de la taberna", "Hire the tavern waiter"),
+            TitleId.LevelCapForNow => ($"Llega al nivel {BossXp.MaxLevel}", $"Reach level {BossXp.MaxLevel}"),
+            TitleId.PowerOfFriendship => ("Hazte amigo de 5 aventureros", "Befriend 5 adventurers"),
+            _ => ("", ""),
+        };
+
+        static int Kills(Guild g, Species s) => g.Bestiary.Get(s)?.Kills ?? 0;
+
+        static int TradesAt(Guild g, int level)
+        {
+            int n = 0;
+            foreach (MainJob job in Enum.GetValues(typeof(MainJob))) if (g.PlayerMainJobLevel(job) >= level) n++;
+            return n;
+        }
+
+        static int Friends(Guild g)
+        {
+            int n = 0;
+            foreach (var a in g.Adventurers) if (g.RelationWithPlayer(a) >= Guild.FriendAffinity) n++;
+            return n;
+        }
+
         public static List<TitleId> EvaluateUnlocks(Guild g)
         {
             var newly = new List<TitleId>();
@@ -146,6 +265,31 @@ namespace AdventurersGuild.Core
             Check(TitleId.PackLeader, g.Adventurers.Count >= 6);
             Check(TitleId.AwakenedSoul, (g.PlayerStats?.Level ?? 1) >= 15);
             Check(TitleId.GrandGuildmaster, g.Rank >= Rank.D);
+            Check(TitleId.TinAlchemist, g.PlayerMainJobLevel(MainJob.Alchemist) >= 10);
+            Check(TitleId.AnvilRhythm, g.PlayerMainJobLevel(MainJob.Blacksmith) >= 10);
+            Check(TitleId.IsekaiChef, g.PlayerMainJobLevel(MainJob.Cook) >= 10);
+            Check(TitleId.OfficialCosplayer, g.PlayerMainJobLevel(MainJob.Tailor) >= 10);
+            Check(TitleId.SawItInAVideo, g.PlayerMainJobLevel(MainJob.Appraiser) >= 10);
+            Check(TitleId.Multiclass, TradesAt(g, 5) >= 4);
+            Check(TitleId.DiamondHands, g.PlayerJobLevel(GatherJob.Miner) >= 10);
+            Check(TitleId.FirstTheWood, g.PlayerJobLevel(GatherJob.Woodcutter) >= 10);
+            Check(TitleId.OneMoreFish, g.PlayerJobLevel(GatherJob.Fisher) >= 10);
+            Check(TitleId.SlimeGrinder, Kills(g, Species.Slime) >= 100);
+            Check(TitleId.BoneBreaker, Kills(g, Species.Skeleton) >= 10);
+            Check(TitleId.BrainIntact, Kills(g, Species.Zombie) >= 10);
+            Check(TitleId.GhostUnfriended, Kills(g, Species.Specter) >= 10);
+            Check(TitleId.BearHug, Kills(g, Species.Bear) >= 5);
+            Check(TitleId.RabbitTerror, Kills(g, Species.Rabbit) >= 10);
+            Check(TitleId.PlusFiveOrNothing, (g.PlayerGear?.MainHand?.Weapon?.History?.TemperLevel ?? 0) >= WeaponHistoryRules.MaxTemperLevel);
+            Check(TitleId.PapersInOrder, g.UnlockedLicenses.Count >= GuildLicenseCatalog.All.Count);
+            Check(TitleId.EndOfTheMonth, g.Day >= 5 && g.Copper < 100);
+            Check(TitleId.NoGrass, g.Day >= 30);
+            Check(TitleId.OneMoreRun, g.DungeonsCompleted >= 25);
+            Check(TitleId.Landlord, g.Homes.Count >= 10);
+            Check(TitleId.ServerAdmin, g.Adventurers.Count >= 20);
+            Check(TitleId.IDelegate, g.TavernWaiter);
+            Check(TitleId.LevelCapForNow, (g.PlayerStats?.Level ?? 1) >= BossXp.MaxLevel);
+            Check(TitleId.PowerOfFriendship, Friends(g) >= 5);
             return newly;
         }
     }

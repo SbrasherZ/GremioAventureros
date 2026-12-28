@@ -1348,3 +1348,9 @@ Murallas, también aprobadas («sí, dejá así las murallas»): la plata queda 
 ## 2026-12-28: Modo desarrollador (pedido del autor, sin construir: después del reinicio de tokens de enero)
 - El juego normal pide estar en el lugar: para forjar hace falta la forja, para cocinar la cocina, y así. Hoy F3, F5, F7, F9, F10 y F11 abren sus paneles desde cualquier lado.
 - Todo lo que sirve para probar va a un **menú de desarrollador**: abrir cualquier panel a distancia, invocar enemigos como en la arena y lo que haga falta testear. Mientras sea pre-alfa tiene que estar a mano.
+
+## 2026-12-28: Más títulos y más frases (pedido del autor)
+- Autor: «Has títulos y frases.. usando todo lo nuevo agregado para pensar las frases tambien. Ademas de referencias gamers, otakus y de la vida real».
+- **25 títulos nuevos** (40 en total que se pueden ganar), por oficios, criaturas, tiempo jugado y vida del gremio. Dan de +2 % a +6 % de una sola cosa y se lleva uno puesto. Números en `Core/Titles.cs`.
+- La pantalla de títulos muestra también los que faltan, apagados, con cómo se ganan.
+- **131 frases nuevas** en `Narrativa.json`, dentro de los momentos que ya existían. Son guiños escritos para el juego, sin copiar citas de otras obras.

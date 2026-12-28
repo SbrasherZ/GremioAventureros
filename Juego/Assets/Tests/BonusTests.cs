@@ -48,14 +48,28 @@ namespace AdventurersGuild.Core.Tests
                 Assert.AreEqual(1f + t.XpBonus, b.Xp, 1e-5f, t.NameEn);
                 Assert.AreEqual(1f + t.GoldBonus, b.Copper, 1e-5f, t.NameEn);
                 Assert.IsNotEmpty(TitleCatalog.Summary(t), t.NameEn);
+                Assert.IsNotEmpty(TitleCatalog.Hint(t.Id), t.NameEn);
+                Assert.IsNotEmpty(TitleCatalog.Hint(t.Id, english: true), t.NameEn);
             }
 
             // A guild that has done everything there is to do holds exactly the titles the screen counts.
-            var g = new Guild { Day = 1, Copper = 1_000_000, Reputation = 1000, ClassPending = false, DungeonsCompleted = 50, Rank = Rank.A };
+            var g = new Guild { Day = 1, Copper = 10, Reputation = 1000, ClassPending = false, DungeonsCompleted = 50, Rank = Rank.A };
             g.PlayerStats.SetLevel(60);
-            for (int i = 0; i < 10; i++) g.Adventurers.Add(new Adventurer("A" + i));
-            foreach (var s in new[] { Species.Slime, Species.Goblin, Species.Wolf, Species.HobgoblinChief })
+            for (int i = 0; i < 20; i++) g.Adventurers.Add(new Adventurer("A" + i) { BossRelation = 100 });
+            foreach (MainJob job in Enum.GetValues(typeof(MainJob))) g.SetBossMainJobLevel(job, 20);
+            foreach (var job in new[] { GatherJob.Miner, GatherJob.Woodcutter, GatherJob.Fisher }) g.GainPlayerJobExperience(job, 5000);
+            foreach (var l in GuildLicenseCatalog.All) g.UnlockedLicenses.Add(l.License);
+            foreach (var a in g.Adventurers) g.Homes.Add(new Home { Owner = a });
+            var sword = WeaponGenerator.Generate(WeaponFamily.Sword, 3, null, Rarity.Common);
+            WeaponHistoryRules.Ensure(sword).TemperLevel = WeaponHistoryRules.MaxTemperLevel;
+            g.PlayerGear.TryAddToBackpack(GearItem.OfWeapon(sword));
+            g.PlayerGear.Equip(Array.FindIndex(g.PlayerGear.Backpack, i => i?.Weapon == sword), offHand: false);
+            g.TavernWaiter = true;
+            foreach (var s in new[] { Species.Slime, Species.Goblin, Species.Wolf, Species.HobgoblinChief, Species.Skeleton, Species.Zombie, Species.Specter, Species.Bear, Species.Rabbit })
                 for (int i = 0; i < 100; i++) g.Bestiary.RecordKill(s, false, true, 1);
+            g.Day = 30;
+            TitleCatalog.EvaluateUnlocks(g); // poor first, rich later
+            g.Copper = 1_000_000;
             TitleCatalog.EvaluateUnlocks(g);
             CollectionAssert.AreEquivalent(TitleCatalog.All.Select(t => t.Id).Where(TitleCatalog.IsAwarded), g.UnlockedTitles);
         }

@@ -18,6 +18,8 @@
 - Los aventureros tienen metas y estados de ánimo, y dicen por qué eligen cada misión.
 - A la gente la conoces de a poco, hablando. Y hay apodos mucho más variados.
 - La noche tiene vida propia.
+- 25 títulos nuevos, como «Farmeador de Slimes» o «No Toco Pasto», y ahora ves cómo ganar los que te faltan.
+- Más de 130 frases nuevas, con guiños gamers, otakus y de la vida misma.
 
 ## ⚔️ Mazmorras e invasiones
 - Las mazmorras que nadie despeja terminan trayendo una horda al pueblo. Defiende el portón tú mismo o déjalo a tus aventureros.
