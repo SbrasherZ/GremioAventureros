@@ -373,7 +373,12 @@ public partial class GuildBootstrap
         if (row.Stake == RivalStake.CrownSpecial) return Loc.T("Corona: para el primero", "Crown: first come");
         if (row.Stake == RivalStake.Race) return Loc.T("Desafío del gremio rival", "Rival guild challenge");
         if (row.Night && row.BloodMoon) return Loc.T("Noche, Luna de Sangre", "Night, Blood Moon");
-        if (row.Night) return Loc.T("Noche", "Night");
+        if (row.Night) return row.NightFoe switch
+        {
+            NightFoe.Asleep => Loc.T("Noche: duermen", "Night: asleep"),
+            NightFoe.Undead => Loc.T("Noche: no muertos", "Night: undead"),
+            _ => Loc.T("Noche", "Night"),
+        };
         if (row.BloodMoon) return Loc.T("Luna de Sangre", "Blood Moon");
         return "";
     }

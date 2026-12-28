@@ -229,6 +229,7 @@ namespace AdventurersGuild.Core
         public bool IsAscension;   // dungeon that raises the party one rank; its Difficulty is for a full party (see Guild.SuccessChance)
         public int PostedDay;      // the day the Crown posted it as a daily contract; 0: not a contract (a job on demand, an ascension), never expires
         public bool Night;         // a night contract: only taken at night, harder and better paid (Guild.Day.cs)
+        public NightFoe NightFoe;  // what the night finds there (Night.cs); Awake for a day contract
         public bool BloodMoon;     // empowered by a Blood Moon: harder and better paid
         public string Gathers;     // resource id for a gathering job; null otherwise
         public bool Personal;      // true for a personal trip (e.g. forest gathering): never on the board, unpaid

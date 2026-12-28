@@ -189,10 +189,10 @@ namespace AdventurersGuild.Core
         // split across ContractWaves waves (one per DayPhase: Morning at dawn, Day, Evening, Night; remainder in earlier waves).
         public const int DailyJobs = 15, DailyDungeons = 10, DailyGatherJobs = 3;
         public const int ContractWaves = 4;
-        // Plus the night contracts: posted at dawn, taken only at night, NightDifficulty harder (dungeon or job), and NightReward
-        // better paid.
-        public const int NightJobs = 1, NightDungeons = 2;
-        public const double NightDifficulty = 1.25, NightReward = 1.5;
+        // Plus the night contracts: posted at dawn, taken only at night, better paid (how hard, Night.cs). Few dungeons, since
+        // each has to be closed: NightDungeons, and one more from NightDungeonRank on.
+        public const int NightJobs = 4, NightDungeons = 1;
+        public const Rank NightDungeonRank = Rank.D;
         public const int ContractDays = 2;               // a contract stays the day it is posted and the next one
         public readonly GuildNews News = new GuildNews(); // hall talk (Rumours.cs); not saved
         public const int ExpiredContractReputation = -1; // per contract that expires unfinished
@@ -200,7 +200,7 @@ namespace AdventurersGuild.Core
         // adventurers lost 26-39 a dawn; pasada 3, n.º 8). Provisional: question in borradores/pendientes_del_autor.md.
         public const int MaxExpiredReputationPerDawn = 2;
         // The Crown posts no new contract while this many are open on the board (it reached 65 in two idle days).
-        public const int MaxBoardContracts = 40;
+        public const int MaxBoardContracts = 44;
         public const int TornContractReputation = ExpiredContractReputation; // per contract torn off the board
         // Absolute rank weights on the public board (F..S); rank S never appears on the public board (it goes to the Boss's office board, not built yet).
         public const int ContractWeightF = 40;
@@ -238,7 +238,7 @@ namespace AdventurersGuild.Core
         public int DailyDungeonCount => Kingdoms.ApplyContractsPerWave(Kingdom, ScaleForRoster(DailyDungeons + (int)Rank + BuiltCount(Building.MissionBoard), 2));
         public int DailyGatherCount => ScaleForRoster(DailyGatherJobs, 1);
         public int NightJobCount => ScaleForRoster(NightJobs, 0);
-        public int NightDungeonCount => ScaleForRoster(NightDungeons, 1);
+        public int NightDungeonCount => ScaleForRoster(NightDungeons + (Rank >= NightDungeonRank ? 1 : 0), 1);
 
         public static int WaveShare(int total, int wave) =>
             total <= 0 || wave < 0 || wave >= ContractWaves ? 0 : total / ContractWaves + (wave < total % ContractWaves ? 1 : 0);
@@ -346,14 +346,15 @@ namespace AdventurersGuild.Core
         // price follows it. Built Mission Boards raise both (RewardMultiplier).
         // Design: F contract of 5p with 4p to the party and 1p to the guild (25 % margin). With the base Commission (20 %), the
         // average reward of 400 gives a 480 contract: the party earns the same and the guild 80c; with one Tavern (25 %) it matches.
-        // A night contract pays NightReward more. Its Difficulty stays the scout's reading within the tier (what the receptionist
+        // A night contract pays NightPay more. Its Difficulty stays the scout's reading within the tier (what the receptionist
         // estimates); the night's own danger is known to all and applied on top (SuccessChance).
         public Mission Job(Rank tier, string name, bool night = false, Random rng = null)
         {
             var errand = RollBoardErrand(tier, night, rng);
+            var foe = !night ? NightFoe.Awake : errand != null ? NightFoeOf(errand) : RollNightFoe(tier, name, 1);
             if (errand != null)
-                return new Mission(errand.Title, tier, false, ErrandReward(errand, night)) { Night = night, Errand = errand };
-            return new Mission(name, tier, false, Kingdoms.ApplyContractPay(Kingdom, (int)(100 * ((int)tier + 1) * RewardMultiplier * (night ? NightReward : 1)))) { Night = night };
+                return new Mission(errand.Title, tier, false, ErrandReward(errand, night, foe)) { Night = night, NightFoe = foe, Errand = errand };
+            return new Mission(name, tier, false, Kingdoms.ApplyContractPay(Kingdom, (int)(100 * ((int)tier + 1) * RewardMultiplier * (night ? NightPay(foe) : 1)))) { Night = night, NightFoe = foe };
         }
 
         public Mission Gathering(Rank tier, string resourceId, string name, Random rng = null)
@@ -381,8 +382,9 @@ namespace AdventurersGuild.Core
         public Mission Dungeon(Rank tier, double difficulty, string name, bool night = false)
         {
             double scaled = difficulty * DangerOf(tier);
-            int baseReward = (int)(400 * ((int)tier + 1) * scaled * RewardMultiplier * (night ? NightReward : 1));
-            return new Mission(name, tier, true, Kingdoms.ApplyContractPay(Kingdom, baseReward), scaled) { Night = night };
+            var foe = night ? RollNightFoe(tier, name, scaled) : NightFoe.Awake;
+            int baseReward = (int)(400 * ((int)tier + 1) * scaled * RewardMultiplier * (night ? NightPay(foe) : 1));
+            return new Mission(name, tier, true, Kingdoms.ApplyContractPay(Kingdom, baseReward), scaled) { Night = night, NightFoe = foe };
         }
 
         public Mission Ascension(Rank tier, string name)
@@ -392,14 +394,24 @@ namespace AdventurersGuild.Core
         }
 
         // ---- Sleep --------------------------------------------------------------------------------------------------------
-        // The guild never closes: each of its own adventurers sleeps SleepHours at their own hour (from their name: some sleep at
-        // night, some by day), longer if their traits make them rest more, shorter in a better home. The presentation keeps at
+        // The guild never closes: each of its own adventurers sleeps SleepHours at their own hour. From their name, one in
+        // NightOwlShare is a night owl and sleeps by day; the rest go to bed over the evening and the night. Longer if their traits make them rest more, shorter in a better home. The presentation keeps at
         // least MinAwake adventurers up (anyone whose bedtime comes while fewer would stay up waits and sleeps less).
         // A viewer's adventurer never goes home on its own: it waits in the hall for its viewer, and its rest is not shown.
         public const double SleepHours = 7;
         public const int MinAwake = 3;
 
-        public static int BedHour(Adventurer a) => SaveFormat.StableHash(a.ViewerId ?? a.Name) % 24;
+        public const int NightOwlShare = 3;
+        public const int OwlBedFrom = 7, OwlBedHours = 7;  // bedtimes from 7:00 to 13:00
+        public const int BedFrom = 19, BedHours = 8;       // and from 19:00 to 2:00
+
+        public static bool IsNightOwl(Adventurer a) => BedRoll(a) % NightOwlShare == 0;
+        static int BedRoll(Adventurer a) => SaveFormat.StableHash(a.ViewerId ?? a.Name) & int.MaxValue;
+        public static int BedHour(Adventurer a)
+        {
+            int spread = BedRoll(a) / NightOwlShare;
+            return IsNightOwl(a) ? OwlBedFrom + spread % OwlBedHours : (BedFrom + spread % BedHours) % 24;
+        }
         public double SleepLength(Adventurer a) => SleepHours * Math.Clamp(RestFactor(a), 0.75, 1.5) * HomeRestFactor(a);
         public bool SleepTime(Adventurer a) => a.ViewerId == null && (Hour - BedHour(a) + 24) % 24 < SleepLength(a);
 

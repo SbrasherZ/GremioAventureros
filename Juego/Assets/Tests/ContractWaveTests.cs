@@ -111,7 +111,7 @@ namespace AdventurersGuild.Core.Tests
                 Assert.AreEqual(Guild.WaveShare(expectedJobs, 0), dawn.Posted.Count(m => !m.IsDungeon && !m.Night && m.Gathers == null));
                 Assert.AreEqual(Guild.WaveShare(expectedDungeons, 0), dawn.Posted.Count(m => m.IsDungeon && !m.Night));
                 Assert.AreEqual(Guild.NightJobs, dawn.Posted.Count(m => !m.IsDungeon && m.Night));
-                Assert.AreEqual(Guild.NightDungeons, dawn.Posted.Count(m => m.IsDungeon && m.Night));
+                Assert.AreEqual(g.NightDungeonCount, dawn.Posted.Count(m => m.IsDungeon && m.Night));
                 Assert.AreEqual(Guild.DailyGatherJobs, dawn.Posted.Count(m => m.Gathers != null));
 
                 var phaseWaveCounts = new Dictionary<DayPhase, (int jobs, int dungeons)>();
@@ -147,7 +147,7 @@ namespace AdventurersGuild.Core.Tests
                 Assert.AreEqual(expectedJobs, g.Board.Count(m => !m.IsDungeon && !m.Night && m.Gathers == null));
                 Assert.AreEqual(expectedDungeons, g.Board.Count(m => m.IsDungeon && !m.Night));
                 Assert.AreEqual(Guild.NightJobs, g.Board.Count(m => !m.IsDungeon && m.Night));
-                Assert.AreEqual(Guild.NightDungeons, g.Board.Count(m => m.IsDungeon && m.Night));
+                Assert.AreEqual(g.NightDungeonCount, g.Board.Count(m => m.IsDungeon && m.Night));
                 Assert.AreEqual(Guild.DailyGatherJobs, g.Board.Count(m => m.Gathers != null));
                 Assert.IsTrue(g.Board.TrueForAll(m => m.PostedDay == 1));
             }

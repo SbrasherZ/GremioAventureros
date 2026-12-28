@@ -173,6 +173,7 @@ public class AdventurerNpc : MonoBehaviour
     int recruitDestPlotId = -1;
     int lastRecruitPlotId = -1;
     int forcedSleepDay = -1;
+    const float CalledUpWait = 2f; // seconds in the hall before somebody woken for the night dungeon reads the board
     float holdLeft;
     float boardWalkTimer, boardReadLeft;
     public MissionReason Why;      // what decided its last pick at the board, and the contract it is about
@@ -1098,7 +1099,9 @@ public class AdventurerNpc : MonoBehaviour
             if (state == State.Idle && guild.IsPreparedForOuting(Data)) return;
             // Bedtime: idle in the hall, it goes home to sleep (never a viewer's adventurer).
             if (state == State.Idle && !hasIdleWalk && guild.GoesToBed(this)) { GoHome(); return; }
-            if (state == State.Idle && !IsViewer && !hasIdleWalk && Time.time >= nextChatCheck)
+            bool calledUp = guild != null && guild.IsCalledUp(this);
+            if (calledUp && state == State.Idle) wait = Mathf.Min(wait, CalledUpWait);
+            if (state == State.Idle && !IsViewer && !hasIdleWalk && !calledUp && Time.time >= nextChatCheck)
             {
                 nextChatCheck = Time.time + ChatCheckInterval;
                 if (TryStartBreadPurchase()) return;
@@ -1126,7 +1129,7 @@ public class AdventurerNpc : MonoBehaviour
                     ResetIdleWait();
                     return;
                 }
-                bool canOutingIdle = !justStrolled && !justGathered && guild != null && !IsViewer
+                bool canOutingIdle = !calledUp && !justStrolled && !justGathered && guild != null && !IsViewer
                     && !guild.IsPreparedForOuting(Data) && !guild.GoesToBed(this);
                 float fairChance = FairTendChanceOverride ?? FairTendChance;
                 if (canOutingIdle && CanTendFairNow()
@@ -1148,7 +1151,7 @@ public class AdventurerNpc : MonoBehaviour
                     return;
                 justStrolled = false;
                 justGathered = false;
-                if (guild?.Guild?.MoodOf(Data) == Mood.Sad && Random.value < DriveTuning.SadStayChance) // not today
+                if (!calledUp && guild?.Guild?.MoodOf(Data) == Mood.Sad && Random.value < DriveTuning.SadStayChance) // not today
                 {
                     ResetIdleWait();
                     return;

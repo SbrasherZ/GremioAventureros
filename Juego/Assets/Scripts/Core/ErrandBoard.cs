@@ -110,8 +110,8 @@ namespace AdventurersGuild.Core
         // Reusable errand zones shared across generated errands; saved with the guild.
         public readonly List<ErrandZone> ErrandZones = new List<ErrandZone>();
 
-        internal int ErrandReward(Errand errand, bool night) =>
-            Kingdoms.ApplyContractPay(Kingdom, (int)(errand.Reward * RewardMultiplier * (night ? NightReward : 1)));
+        internal int ErrandReward(Errand errand, bool night, NightFoe foe = NightFoe.Awake) =>
+            Kingdoms.ApplyContractPay(Kingdom, (int)(errand.Reward * RewardMultiplier * (night ? NightPay(foe) : 1)));
 
         internal Errand RollBoardErrand(Rank tier, bool night, Random rng)
         {

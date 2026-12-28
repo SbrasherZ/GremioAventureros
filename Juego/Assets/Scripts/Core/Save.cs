@@ -443,6 +443,7 @@ namespace AdventurersGuild.Core
         public bool IsAscension;
         public int PostedDay; // missing in older saves: 0, not a daily contract, never expires
         public bool Night;    // a night contract; missing before version 8: false
+        public NightFoe NightFoe; // version 91: what the night finds there; missing: Awake, as every night contract was
         public bool BloodMoon; // empowered by a Blood Moon; missing before version 18: false
         public string Gathers; // resource id for a gathering job; missing before version 14: null
         public RivalStake Stake; // version 71: special Crown contract or rival race; missing: None
@@ -656,7 +657,8 @@ namespace AdventurersGuild.Core
         // 87: the new hall (decision 2026-12-27): the class room moved east of Reception, the Boss's quarters are gone; see ToNewHall.
         // 88: one counter, with levels (decision 2026-12-27); the shop counter leaves Placements, its end of the counter takes over.
         // 90: each adventurer's goal and mood (AdventurerData.Drive); older saves: none until the next dawn.
-        public const int Version = 90;
+        // 91: what each night contract finds (MissionData.NightFoe); older saves: awake.
+        public const int Version = 91;
         const int OldDisplayCaseMaxLevel = 3;
         // A save from before happiness: each grudge already cost what a snub costs now. Never below 1, so nobody leaves on load.
         public static int OldSaveHappiness(int grudges) => Math.Max(1, Guild.StartHappiness + Guild.SnubHappiness * Math.Max(0, grudges));
@@ -2145,7 +2147,7 @@ namespace AdventurersGuild.Core
             new MissionData
             {
                 Name = m.Name, Rank = m.Rank, IsDungeon = m.IsDungeon, Reward = m.Reward, Difficulty = m.Difficulty,
-                IsAscension = m.IsAscension, PostedDay = m.PostedDay, Night = m.Night, BloodMoon = m.BloodMoon,
+                IsAscension = m.IsAscension, PostedDay = m.PostedDay, Night = m.Night, NightFoe = m.NightFoe, BloodMoon = m.BloodMoon,
                 Gathers = m.Gathers, Personal = m.Personal, Stake = m.Stake, Errand = Of(m.Errand),
                 MissionId = m.MissionId, Custom = m.Custom, MinPartyOverride = m.MinPartyOverride,
                 DeliverToGuild = m.DeliverToGuild, LetterId = m.LetterId, Escrow = m.Escrow,
@@ -2154,7 +2156,8 @@ namespace AdventurersGuild.Core
         static Mission Of(MissionData m, Dictionary<int, ErrandZone> zonesById = null, bool hasCustomData = true) =>
             new Mission(m.Name ?? "?", m.Rank, m.IsDungeon, m.Reward, m.Difficulty == 0 ? 1 : m.Difficulty)
             {
-                IsAscension = m.IsAscension, PostedDay = Math.Max(0, m.PostedDay), Night = m.Night, BloodMoon = m.BloodMoon,
+                IsAscension = m.IsAscension, PostedDay = Math.Max(0, m.PostedDay), Night = m.Night,
+                NightFoe = m.Night && Enum.IsDefined(typeof(NightFoe), m.NightFoe) ? m.NightFoe : NightFoe.Awake, BloodMoon = m.BloodMoon,
                 Gathers = m.Gathers, Personal = m.Personal, Stake = Enum.IsDefined(typeof(RivalStake), m.Stake) ? m.Stake : RivalStake.None,
                 Errand = Of(m.Errand, zonesById),
                 MissionId = hasCustomData ? Math.Max(0, m.MissionId) : 0,

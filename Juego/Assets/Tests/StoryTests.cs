@@ -432,7 +432,9 @@ namespace AdventurersGuild.Core.Tests
                         var result = (MissionResult)(seed % 3);
                         var haul = g.Gather(m, m.IsDungeon ? 2 : 1, result, new Random(seed));
                         Assert.AreEqual(night, haul.Place.Night, $"{haul.Place.Name} for a {(night ? "night" : "day")} contract");
-                        Assert.AreEqual(night, haul.Enemy.Night, $"{haul.Enemy.One} for a {(night ? "night" : "day")} contract");
+                        // Since 2026-12-27 the night also finds goblins asleep and skeletons, of the kind the contract says.
+                        if (night) Assert.AreEqual(m.NightFoe, haul.Enemy.NightKind, $"{haul.Enemy.One} for a night contract");
+                        else Assert.IsFalse(haul.Enemy.Night, $"{haul.Enemy.One} for a day contract");
                         var who = m.IsDungeon ? party : new[] { party[0] };
                         var r = new MissionReport { Mission = m, Party = who, Outcome = new Outcome { Result = result, Chance = 0.8 }, Haul = haul };
                         if (result == MissionResult.Defeat) r.Lost.Add((who[0], "Espada vieja"));

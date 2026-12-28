@@ -1239,13 +1239,19 @@ Murallas, también aprobadas («sí, dejá así las murallas»): la plata queda 
 - **Números provisionales, a confirmar por el autor**: estantería 120 de cobre (antes gratis) o 12 tablones; armero 100 o 7 tablones y 4 de hierro; perchero 40 o 4 tablones. Entre un pedido y el siguiente pasan al menos 120 s, para no tapar a los que vienen a comprar y vender. El cliente espera 90 s a que lo atiendan y 60 s a que vuelva el Jefe (el reloj para con el almacén o la nota abiertos). Rechaza lo que pasa de 1,2 veces el precio sugerido. Tras 3 ofertas rechazadas se va; tras un «No tengo» pide una sola cosa más. Si el Jefe no vuelve, le queda un recuerdo malo de peso 1.
 - El guardado no cambia.
 
-## 2026-12-27: La noche y el medidor de invasión (aprobado, sin construir)
+## 2026-12-27: La noche y el medidor de invasión (aprobado y construido)
 - Autor: la corrupción cuenta desde el rango F, «cada mazmorra da un poquito»; las mazmorras nocturnas son menos pero obligatorias, hay que cerrarlas para que no suba la barra; de noche se fortalecen los no muertos y los vampiros, los goblins pueden estar durmiendo; todo lo nocturno paga más por ser de noche, encargos incluidos.
 - **Medidor**, por mazmorra sin limpiar al amanecer: F 1, E 2, D 4, C 7, B 11, A 16, S 22; limpiarla baja lo mismo; tope por día 25. Hoy: F 0, E 4, D o más 8, tope 14.
 - **Mazmorras nocturnas**: una por noche, dos desde rango D (hoy 2). Aviso de la recepcionista a las 21 h; los despiertos la eligen primero y, si no alcanzan, se levanta a los que falten.
 - **Encargos nocturnos**: unos 4 por noche (hoy 1); no mueven el medidor. **Turno de noche**: un tercio de los aventureros duerme de día.
 - **Paga**: todo lo nocturno +50 %; los esqueletos, +75 %. **Dificultad de noche**: esqueletos +25 % (salen también de día, sin ese aumento); goblins, hobgoblins y lobos dormidos, −20 %.
 - **Enemigos** (autor): se siguen sumando monstruos. Zombis, espectros y vampiros no se tienen en cuenta todavía para las mazmorras de rango F, que usan los comunes: goblins, lobos, hobgoblins, esqueletos. Los zombis y los vampiros tendrán además su propia trama a futuro (un apocalipsis zombi, un lord vampiro). Zombis y espectros pueden salir también de día.
+- **Cómo quedó construido** (`Core/Night.cs`, `Game/GuildBootstrap.Night.cs`, `DungeonOverflow.cs`): al publicarse, cada contrato nocturno sortea qué hay (cosas despiertas, dormidas o no muertos) y el tablón lo dice. Si queda una mazmorra nocturna sin tomar, los despiertos la eligen antes que cualquier otra y se levanta gente hasta que haya 3 que puedan ir; los personajes de espectadores no se despiertan solos. El turno de noche sale del nombre: uno de cada tres duerme de 7 a 13 h en adelante, el resto se acuesta entre las 19 y las 2 h.
+- **Números de la sesión, a confirmar por el autor**: tope del tablón 40 → 44; gusto por la noche al elegir: 12 el turno de noche (los demás 3), temerarios 6 → 20.
+- Los murciélagos gigantes y fuegos fatuos (ya existían, solo de noche) quedan +25 % de dificultad y +50 % de paga. Rango F suma esqueletos.
+- **Falta**: si entra el jugador, los goblins de una mazmorra nocturna siguen despiertos; dormirlos solo está en la cuenta de los grupos de NPC.
+- Venta en mano: si el Jefe está fuera del edificio, los clientes no piden cosas del almacén (ocupaban la tienda esperándolo). Construir: F siempre cambia al otro modelo de la pieza.
+- Guardado versión 91 (`MissionData.NightFoe`); las partidas viejas quedan como estaban.
 
 ## 2026-12-27: Medias de colegiala bajo el uniforme (pedido del autor, construido)
 - Autor: «Agrega medias cortas, largas y pantimedias tipo colegialas japonesas. Que ninguna tenga medias es raro, medias blancas u oscuras».

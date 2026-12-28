@@ -48,7 +48,8 @@ namespace AdventurersGuild.Core
     // Ranks: letters of the tiers it appears in; null: all. Drop: the resource id a mission there yields (null: none).
     // Night: only for night contracts, which use these when their tier has any (and the others when it has none).
     public class Place { public string Kind, Ranks, Name, Drop; public bool Night; }
-    public class Enemy { public string Ranks, One, The, Many, TheMany, Drop; public bool Night; } // "un lobo", "el lobo", "lobos", "los lobos"
+    // Sleeps: at night it is found asleep; Undead: the night makes it stronger.
+    public class Enemy { public string Ranks, One, The, Many, TheMany, Drop; public bool Night, Sleeps, Undead; public NightFoe NightKind => Undead ? NightFoe.Undead : Sleeps ? NightFoe.Asleep : NightFoe.Awake; } // "un lobo", "el lobo", "lobos", "los lobos"
     // A named resource the guild sells to the Crown: "piel de lobo" / "pieles de lobo", and what the Crown pays per unit.
     public class Resource { public string Id, Unit, Units; public int Price; public Rarity Rarity; public bool Trivial; public bool Crafted; public string Goods; }
 
@@ -95,7 +96,19 @@ namespace AdventurersGuild.Core
 
         // The places and enemies a mission of this tier and kind can be about (the narrator and the resources use the same ones).
         public List<Place> PlacesFor(Mission m) => ForTime(Places.FindAll(p => p.Kind == (m.IsDungeon ? "dungeon" : "job") && InRank(p.Ranks, m.Rank)), p => p.Night, m.Night);
-        public List<Enemy> EnemiesFor(Mission m) => ForTime(Enemies.FindAll(e => InRank(e.Ranks, m.Rank)), e => e.Night, m.Night);
+        public List<Enemy> EnemiesFor(Mission m)
+        {
+            var all = Enemies.FindAll(e => InRank(e.Ranks, m.Rank));
+            if (m.Night && m.NightFoe != NightFoe.Awake)
+            {
+                var ofItsKind = all.FindAll(e => e.NightKind == m.NightFoe);
+                if (ofItsKind.Count > 0) return ofItsKind;
+            }
+            return ForTime(all, e => e.Night, m.Night);
+        }
+
+        // What can be met at night at this rank: what only comes out then, what sleeps and what the night strengthens.
+        public List<Enemy> NightEnemies(Rank rank) => Enemies.FindAll(e => InRank(e.Ranks, rank) && (e.Night || e.Sleeps || e.Undead));
         static bool InRank(string ranks, Rank rank) => string.IsNullOrEmpty(ranks) || ranks.Contains(rank.ToString());
 
         // Night entries for a night mission when there are any; never for a day one.

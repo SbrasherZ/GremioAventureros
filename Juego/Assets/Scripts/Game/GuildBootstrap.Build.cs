@@ -968,14 +968,16 @@ public partial class GuildBootstrap
         Save();
     }
 
+    // The Blender pieces have two models, by the seed's last bit: F always shows the other one.
+    int NextLook(int seed) => (rng.Next() & ~1) | (~seed & 1);
+
     void RerollPlacedPiece(int index)
     {
         if (index < 0 || index >= placed.Count || !placed[index].piece) return;
         var (entry, oldSeed, piece) = placed[index];
         bool statue = Catalog[entry].model == FurnitureType.GuildStatue;
         // The statue steps to the next class (its seed picks the class); everything else gets a random variant.
-        int newSeed = statue ? unchecked(oldSeed + 1) : rng.Next();
-        if (newSeed == oldSeed) newSeed = unchecked(oldSeed + 1);
+        int newSeed = statue ? unchecked(oldSeed + 1) : NextLook(oldSeed);
         var rebuilt = Make(entry, piece.transform.position, piece.transform.rotation, newSeed);
         if (piece == GuildHall.HallBoard)
             GuildHall.SetHallBoard(rebuilt, rebuilt.transform.position, rebuilt.transform.eulerAngles.y);
@@ -1087,7 +1089,7 @@ public partial class GuildBootstrap
             }
             else
             {
-                ghostSeed = rng.Next();
+                ghostSeed = NextLook(ghostSeed);
                 Select(selected);
             }
             aimedPlacedIndex = FindAimedPlacedPiece(ray, hasFloorHit, floorPoint);

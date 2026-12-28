@@ -1974,7 +1974,7 @@ public partial class GuildBootstrap : MonoBehaviour
         if (canJoinCurrent && !options.Contains(partyMission))
             options.Add(partyMission);
         // Guild NPCs who still need house materials prefer a takeable gathering mission for what they lack.
-        if (a.ViewerId == null && order != AdventurerNpc.Order.Party)
+        if (a.ViewerId == null && order != AdventurerNpc.Order.Party && !options.Exists(Guild.IsNightDuty))
         {
             var (woodNeed, stoneNeed) = guild.MaterialsNeeded(a);
             bool needsWood = woodNeed > guild.Owned(a, Guild.WoodId), needsStone = stoneNeed > guild.Owned(a, Guild.StoneId);
@@ -2029,7 +2029,7 @@ public partial class GuildBootstrap : MonoBehaviour
         bool goesAlone = false;
         if (mission.IsDungeon && party.Count == 0 && order != AdventurerNpc.Order.Party)
         {
-            var plan = guild.PlanSolo(a, mission, options, out goesAlone);
+            var plan = guild.PlanSolo(a, mission, why.Kind == ChoiceReason.Duty ? new List<Mission>() : options, out goesAlone);
             if (goesAlone && plan != mission)
             {
                 Log($"{a.ShownName} prefiere ir solo a «{plan.Name}», más seguro", actor: a);

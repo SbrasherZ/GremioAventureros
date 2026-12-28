@@ -27,7 +27,7 @@ public partial class GuildBootstrap
         get
         {
             if (nextWishAt < 0f) nextWishAt = Time.time + FirstWishAfter;
-            return Time.time >= nextWishAt;
+            return Time.time >= nextWishAt && player && GuildHall.IsInBuilding(player.transform.position, 0.5f); // nobody waits for a Boss who is out
         }
     }
 

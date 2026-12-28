@@ -59,7 +59,7 @@ public class GuildSimulationTests : GuildSceneFixture
         int batch = guild.Board.Count(m => m.PostedDay == 1);
         int rule = Guild.WaveShare(guild.DailyJobCount, (int)DayPhase.Morning)
             + Guild.WaveShare(guild.DailyDungeonCount, (int)DayPhase.Morning)
-            + Guild.DailyGatherJobs + Guild.NightJobs + Guild.NightDungeons;
+            + Guild.DailyGatherJobs + Guild.NightJobs + guild.NightDungeonCount;
         if (batch != rule) Problem($"day 1 posted {batch} contracts, the rule says {rule}");
         int dawns = 0;
         var rankAtLastFrame = guild.Rank;
@@ -107,7 +107,7 @@ public class GuildSimulationTests : GuildSceneFixture
                     int day = int.Parse(dawn.Groups[1].Value), posted = int.Parse(dawn.Groups[2].Value);
                     int expected(Rank r) => Guild.WaveShare(Guild.DailyJobs + (int)r, (int)DayPhase.Morning)
                         + Guild.WaveShare(Guild.DailyDungeons + (int)r + guild.BuiltCount(Building.MissionBoard), (int)DayPhase.Morning)
-                        + Guild.DailyGatherJobs + Guild.NightJobs + Guild.NightDungeons;
+                        + Guild.DailyGatherJobs + Guild.NightJobs + guild.NightDungeonCount;
                     if (day != guild.Day) Problem($"dawn of day {day} logged on day {guild.Day}");
                     if (posted != expected(rankAtLastFrame) && posted != expected(guild.Rank)) Problem($"day {day} posted {posted} contracts for a guild of rank {guild.Rank}");
                     if (guild.Board.Count(m => m.PostedDay == day) == 0) Problem($"day {day}'s contracts are not on the board");

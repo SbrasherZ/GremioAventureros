@@ -908,10 +908,11 @@ public partial class GuildBootstrap
 
     // Sleep (Guild.SleepTime): each of the guild's own NPCs at its own hours. Bedtime comes only while more than MinAwake
     // adventurers stay up, so the hall is never left empty; a viewer's adventurer is never sent to bed.
-    public bool SleepTime(AdventurerNpc npc) => guild.SleepTime(npc.Data);
+    // Whoever is called up for a night dungeon (GuildBootstrap.Night.cs) is up until it is taken.
+    public bool SleepTime(AdventurerNpc npc) => guild.SleepTime(npc.Data) && !calledUp.Contains(npc.Data);
     // A group member stays up until its group leaves (InAnyParty).
     public bool GoesToBed(AdventurerNpc npc) =>
-        guild.SleepTime(npc.Data) && HomeOnTheMap(npc.Data) && !InAnyParty(npc) && AwakeNpcCount() > Guild.MinAwake;
+        SleepTime(npc) && HomeOnTheMap(npc.Data) && !InAnyParty(npc) && AwakeNpcCount() > Guild.MinAwake;
 
     // States are read on every call: an NPC sent to bed earlier in the frame already counts as asleep.
     int AwakeNpcCount()

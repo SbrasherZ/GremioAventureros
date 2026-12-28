@@ -5,13 +5,12 @@ namespace AdventurersGuild.Core
     public static class DungeonOverflowTuning
     {
         public const int MaxPressure = 100;
-        // Per dungeon of rank E or above still on the board a day after it was posted, and the most a single dawn can add.
-        public const int PressurePerLowDungeon = 4;
-        public const int PressurePerHighDungeon = 8;
-        public const int MaxDailyPressure = 14;
-        // Taken away by clearing one, and by a dawn with none neglected.
-        public const int ReliefPerLowDungeon = 5;
-        public const int ReliefPerHighDungeon = 9;
+        // What each dungeon still on the board a day after it was posted adds, by rank F..S; clearing one takes the same away
+        // (approved by the author, 2026-12-27). And the most a single dawn can add.
+        static readonly int[] PressureByRank = { 1, 2, 4, 7, 11, 16, 22 };
+        public static int Pressure(Rank rank) => PressureByRank[Math.Clamp((int)rank, 0, PressureByRank.Length - 1)];
+        public const int MaxDailyPressure = 25;
+        // Taken away by a dawn with none neglected.
         public const int QuietDawnRelief = 5;
         public const int FirstInvasionDay = 10; // never at the start of a game, however bad it goes
         public const int BreachReputationPenalty = -15;
@@ -22,7 +21,7 @@ namespace AdventurersGuild.Core
     // fought or the next dawn, when it sacks the town. This is the only way an invasion starts.
     public static class DungeonOverflowRules
     {
-        static bool Corrupts(Mission m) => m != null && m.IsDungeon && m.PostedDay > 0 && m.Rank >= Rank.E;
+        static bool Corrupts(Mission m) => m != null && m.IsDungeon && m.PostedDay > 0;
 
         public static void AdvanceDawn(Guild g)
         {
@@ -37,7 +36,7 @@ namespace AdventurersGuild.Core
             int gain = 0;
             foreach (var m in g.Board)
                 if (Corrupts(m) && m.PostedDay < g.Day && !g.Reserved.Contains(m))
-                    gain += m.Rank >= Rank.D ? DungeonOverflowTuning.PressurePerHighDungeon : DungeonOverflowTuning.PressurePerLowDungeon;
+                    gain += DungeonOverflowTuning.Pressure(m.Rank);
             gain = gain > 0 ? Math.Min(gain, DungeonOverflowTuning.MaxDailyPressure) : -DungeonOverflowTuning.QuietDawnRelief;
             g.OverflowPressure = Math.Clamp(g.OverflowPressure + gain, 0, DungeonOverflowTuning.MaxPressure);
             g.OverflowActive = g.OverflowPressure >= DungeonOverflowTuning.MaxPressure && g.Day >= DungeonOverflowTuning.FirstInvasionDay;
@@ -46,8 +45,7 @@ namespace AdventurersGuild.Core
         public static void DungeonCleared(Guild g, Mission m)
         {
             if (g == null || g.OverflowActive || !Corrupts(m)) return;
-            g.OverflowPressure = Math.Max(0, g.OverflowPressure
-                - (m.Rank >= Rank.D ? DungeonOverflowTuning.ReliefPerHighDungeon : DungeonOverflowTuning.ReliefPerLowDungeon));
+            g.OverflowPressure = Math.Max(0, g.OverflowPressure - DungeonOverflowTuning.Pressure(m.Rank));
         }
 
         public static void EndInvasion(Guild g)

@@ -136,7 +136,7 @@ namespace AdventurersGuild.Core
                     threat = Math.Max(threat, enemies * PowerTuning.EncounterShare);
                 }
             }
-            return threat * RankFactor(m.Rank) * (m.Night ? Guild.NightDifficulty : 1) * (m.BloodMoon ? CalendarRules.BloodMoonDifficulty : 1);
+            return threat * RankFactor(m.Rank) * (m.Night ? Guild.NightDanger(m.NightFoe) : 1) * (m.BloodMoon ? CalendarRules.BloodMoonDifficulty : 1);
         }
 
         public static double Chance(double power, double threat)

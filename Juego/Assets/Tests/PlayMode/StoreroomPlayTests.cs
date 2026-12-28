@@ -152,7 +152,7 @@ public class StoreroomPlayTests : GuildSceneFixture
         yield return Press(Key.E);
         Assert.IsTrue(Game.FetchingForCustomer);
         var request = typeof(GuildBootstrap).GetProperty("ActiveTradeRequest", Any).GetValue(Game);
-        request.GetType().GetField("FetchLeft").SetValue(request, 0.01f);
+        request.GetType().GetField("FetchLeft").SetValue(request, 0f); // its time is up at the next frame, however short
         yield return null;
         yield return null;
         Assert.AreNotEqual(npc, Game.TradeAsker);

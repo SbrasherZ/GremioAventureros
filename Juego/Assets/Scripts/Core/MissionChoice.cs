@@ -12,7 +12,7 @@ namespace AdventurersGuild.Core
         public const double CowardSuccess = 2, RecklessSuccess = 0.4;
         public const double Expiring = 10, LoyalExpiring = 20;
         public const double Dungeon = 5, RecklessDungeon = 18, LonerDungeon = 0, CowardDungeon = -10;
-        public const double Night = 3, RecklessNight = 6, CowardNight = -15;
+        public const double Night = 3, OwlNight = 12, RecklessNight = 20, CowardNight = -15;
         public const double WonThere = 12, LostThere = -20, NearDeathThere = -30, Revenge = 25;
         public const double HearsayShare = 0.5;          // what others tell counts this much of what was lived
         public const double Temperature = 10;            // the higher, the more often a worse contract is taken
@@ -20,7 +20,7 @@ namespace AdventurersGuild.Core
         public const int ExpectedDungeonParty = 3;       // the company a dungeon is judged with: most look for a group
     }
 
-    public enum ChoiceReason { None, Trait, Pay, Poor, Safe, Expiring, Dungeon, Night, WonThere, Revenge, Avoids, Hearsay, Doubt, Materials, Wheat, Goal, Mood }
+    public enum ChoiceReason { None, Trait, Pay, Poor, Safe, Expiring, Dungeon, Night, WonThere, Revenge, Avoids, Hearsay, Doubt, Materials, Wheat, Goal, Mood, Duty }
 
     /// <summary>Why an adventurer took a contract: what weighed most, with the real names and figures. Not saved.</summary>
     public sealed class MissionReason
@@ -132,7 +132,8 @@ namespace AdventurersGuild.Core
                 x.Dungeon = coward ? MissionChoiceTuning.CowardDungeon : reckless ? MissionChoiceTuning.RecklessDungeon
                     : Has("loner") ? MissionChoiceTuning.LonerDungeon : MissionChoiceTuning.Dungeon;
             if (m.Night)
-                x.Night = coward ? MissionChoiceTuning.CowardNight : reckless ? MissionChoiceTuning.RecklessNight : MissionChoiceTuning.Night;
+                x.Night = coward ? MissionChoiceTuning.CowardNight : reckless ? MissionChoiceTuning.RecklessNight
+                    : IsNightOwl(a) ? MissionChoiceTuning.OwlNight : MissionChoiceTuning.Night;
             x.Memory = MemoryOf(a, MemoryPlaceOf(m));
             if (x.Memory != null)
             {

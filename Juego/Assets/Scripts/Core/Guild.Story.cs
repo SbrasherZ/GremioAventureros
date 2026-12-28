@@ -189,6 +189,12 @@ namespace AdventurersGuild.Core
         // What is left after the traits' fixed preferences is weighed (MissionChoice.cs); why: what really decided it.
         public Mission Choose(Adventurer a, List<Mission> options, Random rng, out MissionReason why)
         {
+            var duty = options.FindAll(IsNightDuty); // before any taste: it has to be closed
+            if (duty.Count > 0)
+            {
+                why = new MissionReason(ChoiceReason.Duty);
+                return duty[rng.Next(duty.Count)];
+            }
             Trait by = null;
             var pool = options;
             foreach (var t in TraitsOf(a))

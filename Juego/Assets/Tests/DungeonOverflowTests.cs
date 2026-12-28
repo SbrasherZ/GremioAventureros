@@ -42,17 +42,20 @@ namespace AdventurersGuild.Core.Tests
         }
 
         [Test]
-        public void NeverAtTheStartAndNeverFromBeginnerDungeons()
+        public void NeverAtTheStartAndEvenBeginnerDungeonsAddTheirBit()
         {
             Assert.GreaterOrEqual(FirstInvasion(30, 0, Rank.S, 60), DungeonOverflowTuning.FirstInvasionDay);
-            Assert.AreEqual(0, FirstInvasion(30, 0, Rank.F, 60));
+            // Since 2026-12-27 rank F counts too: a few left each day take weeks, and clearing half of them is enough.
+            Assert.Greater(FirstInvasion(3, 0, Rank.F, 60), 30);
+            Assert.AreEqual(0, FirstInvasion(4, 2, Rank.F, 60));
+            for (var r = Rank.F; r < Rank.S; r++) Assert.Less(DungeonOverflowTuning.Pressure(r), DungeonOverflowTuning.Pressure(r + 1));
         }
 
         [Test]
         public void PendingInvasionSurvivesASaveAndSacksTheTownIfUnanswered()
         {
             var g = new Guild { Day = 20, Copper = 1000, Reputation = 50, OverflowPressure = 95, SecretInvasionPool = 6 };
-            g.Board.Add(Dungeon(19, Rank.D));
+            g.Board.Add(Dungeon(19, Rank.C));
             DungeonOverflowRules.AdvanceDawn(g);
             Assert.IsTrue(g.OverflowActive);
             g = SaveFormat.Restore(SaveFormat.Read(SaveFormat.Write(SaveFormat.Capture(g))));

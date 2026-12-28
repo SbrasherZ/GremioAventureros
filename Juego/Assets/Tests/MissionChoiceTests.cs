@@ -164,7 +164,9 @@ namespace AdventurersGuild.Tests
                     {
                         var a = Member(t);
                         a.Copper = rng.Next(200);
-                        string kind = Kind(g.Choose(a, board, rng, out MissionReason _));
+                        var chosen = g.Choose(a, board, rng, out MissionReason _);
+                        if (Guild.IsNightDuty(chosen)) board.Remove(chosen); // the first to read the board takes it, as in the game
+                        string kind = Kind(chosen);
                         taken[kind] = taken.GetValueOrDefault(kind) + 1;
                     }
                 }

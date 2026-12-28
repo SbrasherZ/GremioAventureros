@@ -91,6 +91,9 @@ public class TownPlayTests : GuildSceneFixture
         Assert.IsFalse(sleeper.Visible, "inside the tent");
         var pitch = GuildBootstrap.Pitch(sleeper.Data.Tent.Value);
         Assert.Less(Vector2.Distance(new Vector2(sleeper.transform.position.x, sleeper.transform.position.z), new Vector2(pitch.x, pitch.z)), 2f, "at its own tent");
+        // Rich as she is, she could ask for a weapon at the shop, which is fine but not what this looks at (StoreroomPlayTests).
+        typeof(GuildBootstrap).GetField("nextWishAt", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(Game, float.MaxValue);
+        yield return Until(() => ana.Current == State.Idle, 120, "Ana back from any request at the shop");
         for (int hour = 0; hour < 24; hour++)
         {
             guild.DayTime = Guild.TimeAt(hour);

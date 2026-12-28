@@ -22,9 +22,11 @@ namespace AdventurersGuild.Core
         public readonly int DaysLeft;
         public readonly int? OpensAtHour;
         public readonly RivalStake Stake;
+        public readonly NightFoe NightFoe;
 
-        public ContractRow(string name, Rank rank, ContractKind kind, int reward, bool night, bool bloodMoon, int daysLeft, int? opensAtHour, RivalStake stake = RivalStake.None)
+        public ContractRow(string name, Rank rank, ContractKind kind, int reward, bool night, bool bloodMoon, int daysLeft, int? opensAtHour, RivalStake stake = RivalStake.None, NightFoe nightFoe = NightFoe.Awake)
         {
+            NightFoe = nightFoe;
             Stake = stake;
             Name = name;
             Rank = rank;
@@ -70,7 +72,8 @@ namespace AdventurersGuild.Core
                     m.BloodMoon,
                     daysLeft,
                     opensAt,
-                    m.Stake));
+                    m.Stake,
+                    m.NightFoe));
             }
 
             rows.Sort((a, b) =>

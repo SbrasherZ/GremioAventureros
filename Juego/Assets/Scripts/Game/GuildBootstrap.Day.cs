@@ -198,6 +198,7 @@ public partial class GuildBootstrap
                 Log("Sale la Luna de Sangre");
             }
         }
+        UpdateNightWatch();
         Weather now = guild.Weather;
         if (lastWeather != now)
         {
