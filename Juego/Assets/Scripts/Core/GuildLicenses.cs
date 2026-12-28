@@ -44,22 +44,22 @@ namespace AdventurersGuild.Core
         {
             new GuildLicenseDef(GuildLicense.GourmetTavern, 1500, 0,
                 "Taberna Gourmet", "Gourmet Tavern",
-                "+25% al precio de los platos servidos", "+25% price of the dishes you serve"),
+                "+25 % al precio de los platos servidos", "+25% price of the dishes you serve"),
             new GuildLicenseDef(GuildLicense.MasterAltar, 3500, 15,
                 "Altar Maestro", "Master Altar",
-                "+25% cobre al purificar Núcleos", "+25% copper from purifying Cores"),
+                "+25 % de monedas al purificar núcleos", "+25% copper from purifying Cores"),
             new GuildLicenseDef(GuildLicense.RoyalForge, 6000, 25,
                 "Forja Real", "Royal Forge",
-                "+15% ancho de bandas Dorada y Azul en Herrería", "+15% Gold & Blue ring width in Blacksmithing"),
+                "Es más fácil acertar los golpes en la forja (+15 %)", "Blows at the forge are easier to land (+15 %)"),
             new GuildLicenseDef(GuildLicense.NobleAuctions, 12000, 40,
                 "Subastas Nobles", "Noble Auctions",
-                "Los NPCs pujan hasta 2.3x en subastas en vivo", "NPCs bid up to 2.3x in live auctions"),
+                "En las subastas ofrecen hasta 2,3 veces el precio inicial", "Bids at auctions reach 2.3 times the starting price"),
             new GuildLicenseDef(GuildLicense.ArmoredVault, 25000, 55,
                 "Bóveda Blindada", "Armored Vault",
-                "+25% defensa del gremio en invasiones", "+25% guild defense power during invasions"),
+                "+25 % de defensa contra las invasiones", "+25% guild defense power during invasions"),
             new GuildLicenseDef(GuildLicense.ImperialGuild, 60000, 80,
                 "Gremio Imperial", "Imperial Guild",
-                "+20% cobre y reputación por vencer a una horda", "+20% copper & reputation for beating a horde"),
+                "+20 % de monedas y reputación al vencer a una horda", "+20% copper & reputation for beating a horde"),
         });
 
         public static GuildLicenseDef Of(GuildLicense license)

@@ -26,10 +26,30 @@ public static partial class HudKit
     static Color menuColour = Color.white;
 
     // 0 to 1 while the menu of that name comes in.
+    static Rect underHand;
+    static float underHandAt = -9f, tickAt = -9f;
+
+    // The sound of a thing that can be pressed. Ticks once as the pointer comes over it, not while a list scrolls under it.
+    static void Feel(Rect r, bool click)
+    {
+        if (click) { GuildSfx.PlayMenuClick(); return; }
+        if (!Painting || !Over(r)) return;
+        bool same = Now - underHandAt < 0.2f && Mathf.Abs(underHand.x - r.x) < 3f && Mathf.Abs(underHand.y - r.y) < 3f;
+        underHand = r;
+        underHandAt = Now;
+        if (same || Now - tickAt < 0.07f) return;
+        tickAt = Now;
+        GuildSfx.PlayMenuHover();
+    }
+
     static float Opening(string name)
     {
         float now = Now;
-        if (!openings.TryGetValue(name, out var o) || now - o.seen > OpenGap || now < o.from) o.from = now;
+        if (!openings.TryGetValue(name, out var o) || now - o.seen > OpenGap || now < o.from)
+        {
+            o.from = now;
+            GuildSfx.PlayMenuOpen();
+        }
         o.seen = now;
         openings[name] = o;
         return Mathf.Clamp01((now - o.from) / OpenSeconds);

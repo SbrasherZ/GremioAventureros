@@ -218,6 +218,8 @@ public partial class GuildBootstrap
                 "E: continuar el resumen de vuelta",
                 "Enter: elegir destino en el mapa o confirmar en paneles",
                 "N (dos veces): partida nueva (otra tecla cancela)",
+                "E: mantener para minar o talar, con el pico o el hacha en la mochila",
+                "Clic: al minar o talar, en lo dorado, para avanzar más",
                 "F2: chat simulado (Enter: enviar)",
                 "K: ir a la arena de combate",
                 "Esc: pausa (o cerrar panel / salir de construir)",
@@ -477,7 +479,7 @@ public partial class GuildBootstrap
             PausePage.Slots => PauseSlotsHeight,
             _ => BossTutorialActive ? PauseMainHeight + PauseMainRow : PauseMainHeight,
         };
-        var r = HudKit.BeginMenu(pausePage switch { PausePage.Options => PauseOptionsWidth, PausePage.Main => PauseMainWidth, _ => PauseWindowWidth }, height, PauseTitle, out bool close, dim: 0.6f);
+        var r = HudKit.BeginMenu(pausePage switch { PausePage.Options => PauseOptionsWidth, PausePage.Main => PauseMainWidth, _ => PauseWindowWidth }, height, PauseTitle, out bool close, dim: 0.6f, back: pausePage != PausePage.Main);
         var page = new Rect(r.x + P(26f), r.y + P(56f), r.width - P(52f), r.height - P(76f));
         if (pausePage == PausePage.Main) DrawPauseMain(page);
         else

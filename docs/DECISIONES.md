@@ -1344,3 +1344,7 @@ Murallas, también aprobadas («sí, dejá así las murallas»): la plata queda 
 - **Oficios de recolección**: al minar y talar, un clic cuando la marca pasa por lo dorado adelanta el trabajo un 9 % (perfecto) o un 5 % (bien); mantener E solo sigue valiendo igual. Con todo perfecto, los 12 s del nivel 1 bajan a unos 7. La pesca ya tenía su minijuego y no se tocó.
 - Corregido: la lupa del altar escribía un porcentaje como si fuera el precio (≈70 cobres por cualquier arma).
 - La pestaña de mascotas salió del panel de licencias: se adoptan en Personaje, Mascota.
+
+## 2026-12-28: Modo desarrollador (pedido del autor, sin construir: después del reinicio de tokens de enero)
+- El juego normal pide estar en el lugar: para forjar hace falta la forja, para cocinar la cocina, y así. Hoy F3, F5, F7, F9, F10 y F11 abren sus paneles desde cualquier lado.
+- Todo lo que sirve para probar va a un **menú de desarrollador**: abrir cualquier panel a distancia, invocar enemigos como en la arena y lo que haga falta testear. Mientras sea pre-alfa tiene que estar a mano.

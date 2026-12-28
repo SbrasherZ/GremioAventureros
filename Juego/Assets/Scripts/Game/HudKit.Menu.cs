@@ -29,7 +29,7 @@ public static partial class HudKit
 
     // The window in the middle of the screen, w × h. title null: the caller writes its own. Always closed by EndMenu.
     // room: the part of the screen it may use (all of it when null); size: under 1 while it opens.
-    public static Rect BeginMenu(float w, float h, string title, out bool close, Texture crest = null, float dim = 0.5f, Rect? room = null, float size = 1f)
+    public static Rect BeginMenu(float w, float h, string title, out bool close, Texture crest = null, float dim = 0.5f, Rect? room = null, float size = 1f, bool back = false)
     {
         menuBefore = GUI.matrix;
         menuColour = GUI.color;
@@ -55,7 +55,7 @@ public static partial class HudKit
             }
             Tag(x, r.y - Px(20f), title, 25f, Gold, Ink);
         }
-        close = EscKey(r);
+        close = EscKey(r, back);
         menuRect = r;
         return r;
     }
@@ -92,9 +92,9 @@ public static partial class HudKit
         GUI.color = prev;
     }
 
-    static bool EscKey(Rect window)
+    static bool EscKey(Rect window, bool back)
     {
-        string word = Loc.T("cerrar", "close");
+        string word = back ? Loc.T("volver", "back") : Loc.T("cerrar", "close");
         float w = Px(48f) + Measure(word, 13f).x;
         var r = new Rect(window.xMax - w - Px(20f), window.y + Px(16f), w, Px(26f));
         float x = Key(r.x, r.center.y, "Esc", secondary: true);
@@ -111,7 +111,9 @@ public static partial class HudKit
         for (int i = 0; i < labels.Length; i++)
         {
             var r = new Rect(x, y, Measure(labels[i], size).x + Px(28f), h);
-            if (GUI.Button(r, GUIContent.none, GUIStyle.none)) selected = i;
+            bool click = GUI.Button(r, GUIContent.none, GUIStyle.none);
+            if (click) selected = i;
+            Feel(r, click);
             bool on = i == selected;
             Plate(r, on ? Gold : Over(r) ? new Color(0.25f, 0.47f, 0.93f, 0.8f) : new Color(0.07f, 0.17f, 0.42f, 0.85f), on ? Color.white : CardLine);
             Text(r, labels[i], size, on ? Ink : White, anchor: TextAnchor.MiddleCenter);
@@ -149,6 +151,7 @@ public static partial class HudKit
         GUI.enabled = was && on;
         bool click = GUI.Button(r, GUIContent.none, GUIStyle.none);
         bool lit = Over(r), live = GUI.enabled;
+        Feel(r, click);
         GUI.enabled = was;
         if (!Painting) return click;
         Color c = look switch
@@ -253,6 +256,7 @@ public static partial class HudKit
     public static bool Pick(Rect r, bool selected, bool on = true)
     {
         bool click = GUI.Button(r, GUIContent.none, GUIStyle.none);
+        if (on) Feel(r, click);
         Card(r, selected ? Gold : CardLine, selected ? CardPicked : on && Over(r) ? CardOver : CardBack);
         return click;
     }

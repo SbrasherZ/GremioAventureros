@@ -28,6 +28,7 @@ public partial class GuildBootstrap
 
     readonly List<Need> needs = new List<Need>();
     long purseSeen = long.MinValue, purseChange;
+    float purseShown; // runs up or down to what the coffers hold
     float purseUntil;
 
     void DrawTopHud()
@@ -180,7 +181,8 @@ public partial class GuildBootstrap
     {
         if (AdventurerMode || Event.current.type != EventType.Repaint) return;
         long copper = guild.Copper;
-        if (purseSeen == long.MinValue) purseSeen = copper;
+        if (purseSeen == long.MinValue) { purseSeen = copper; purseShown = copper; }
+        purseShown = Mathf.Abs(purseShown - copper) < 1f ? copper : Mathf.Lerp(purseShown, copper, 1f - Mathf.Exp(-7f * Time.unscaledDeltaTime));
         if (copper != purseSeen)
         {
             purseChange = Time.unscaledTime < purseUntil ? purseChange + copper - purseSeen : copper - purseSeen;
@@ -189,7 +191,7 @@ public partial class GuildBootstrap
         }
         bool changed = Time.unscaledTime < purseUntil && purseChange != 0;
         if (HudCoveredByPanel || !changed && !building && !AtCounterFacing && !AtShopCounterFacing && !AtStorage && !AtBossChair) return;
-        string label = Loc.T("Caja del gremio", "Guild coffers"), money = Currency.Format(guild.Copper);
+        string label = Loc.T("Caja del gremio", "Guild coffers"), money = Currency.Format(purseShown == copper ? guild.Copper : Mathf.RoundToInt(purseShown));
         string delta = changed ? (purseChange > 0 ? "+" : "−") + Currency.Format(System.Math.Abs(purseChange)) : null;
         float pad = HudKit.Px(16f), gap = HudKit.Px(10f), h = HudKit.Px(36f);
         float lw = HudKit.Measure(label, 13f).x, mw = HudKit.Measure(money, 17f).x, dw = delta != null ? HudKit.Measure(delta, 14f).x + gap : 0f;

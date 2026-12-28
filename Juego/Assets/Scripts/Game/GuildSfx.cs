@@ -8,7 +8,7 @@ public static class GuildSfx
 {
     const int SampleRate = 44100;
     static AudioSource hostSource;
-    static AudioClip coinClip, stampClip, woodClip, gavelClip;
+    static AudioClip hoverClip, clickClip, openClip, coinClip, stampClip, woodClip, gavelClip;
     static readonly AudioClip[] gachaClips = new AudioClip[6];
 
     static void EnsureSource()
@@ -27,6 +27,27 @@ public static class GuildSfx
         EnsureSource();
         hostSource.pitch = pitch;
         hostSource.PlayOneShot(clip, volume);
+    }
+
+    // The menus under the hand: a tick on what lights up, a tap on what is pressed, a breath as a window opens.
+    public static void PlayMenuHover()
+    {
+        if (!hoverClip) hoverClip = BuildClip("sfx_menu_hover", 0.04f, t => Mathf.Exp(-t * 130f) * Mathf.Sin(2f * Mathf.PI * 1500f * t) * 0.6f);
+        Play(hoverClip, 0.10f);
+    }
+
+    public static void PlayMenuClick()
+    {
+        if (!clickClip)
+            clickClip = BuildClip("sfx_menu_click", 0.09f, t => (Mathf.Exp(-t * 70f) * Mathf.Sin(2f * Mathf.PI * 620f * t) + 0.5f * Mathf.Exp(-t * 90f) * Mathf.Sin(2f * Mathf.PI * 1240f * t)) * 0.6f);
+        Play(clickClip, 0.28f);
+    }
+
+    public static void PlayMenuOpen()
+    {
+        if (!openClip)
+            openClip = BuildClip("sfx_menu_open", 0.20f, t => Mathf.Sin(Mathf.PI * Mathf.Clamp01(t / 0.20f)) * Mathf.Sin(2f * Mathf.PI * (340f * t + 1100f * t * t)) * 0.5f);
+        Play(openClip, 0.16f);
     }
 
     public static void PlayCoinClink()
