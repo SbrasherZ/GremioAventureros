@@ -1134,7 +1134,7 @@ Aprobado por el autor sobre las muestras de Blender (`docs/galeria/gremio_nuevo/
 - **El Cristal de vocación viene con la sala de clase**: ya no se coloca (reemplaza el cristal gratis del catálogo).
 - **Mostrador único con tienda al lado**, progresivo: nivel 1, 2 y 3 (rangos F, E, C) con 1, 2 y 3 filas y 10, 15 y 20 casillas de hasta 20 unidades; armas y armaduras, una por casilla. La recepcionista rellena desde el almacén y vende solo lo expuesto. Se termina el stock infinito de la Corona. Pendiente en el juego.
 - **Venta mano a mano** del Jefe: el cliente pide algo que no está en la tienda, el Jefe lo busca en el almacén, contesta que sí o que no y el cliente decide. Pendiente.
-- **Fila tapada por un pilar**: el juego avisa y deja colocar el mostrador igual («Sí, solo avisar»). Pendiente.
+- **Fila tapada por un pilar**: el juego avisa y deja colocar el mostrador igual («Sí, solo avisar»). Hecho.
 - **Almacén** con estantería, armero y perchero que muestran lo guardado, y tres tamaños (7 x 5, 9 x 7, 9 x 10). **Sala del Jefe** con tres niveles (F, D, B), del despacho al salón del trono. Pendiente.
 - **Tres gráficos**: Alto lleva todo el detalle; Medio y Bajo, la misma forma con menos triángulos y texturas («cambiar sus graficos mas no su forma ni apariencia»).
 
@@ -1188,3 +1188,12 @@ Murallas, también aprobadas («sí, dejá así las murallas»): la plata queda 
 - Autor: «Quiero que se sientan mas "vivos"»; a la propuesta de meta personal, elegir por puntaje y motivo visible: «Si si, está bien».
 - Pidió además más contenido, más textos y que no sea «tanto ir del punto A al punto B, sino que su IA interno tenga mas "inteligencia" que lo programado». Desarrollado en `borradores/npc_vivos.md`, que espera su sí. Sin construir.
 - Tono de las frases y las 12 metas, aprobados («Si, me gustan, prepara la primera tanda»). Tanda 1 preparada en `borradores/npc_vivos_tanda1.md`; pesos y frases esperan su sí.
+
+## 2026-12-27: el mostrador único, construido
+- Una sola pieza: misiones a la izquierda del cliente, tienda a la derecha. E abre lo de la punta donde está parado el Jefe. El Mostrador de Tienda deja de existir como mueble.
+- Tres niveles con los precios aprobados (`CounterRules`): 1, 2 y 3 filas; 3,9, 5,8 y 8,6 m. Se mejora en la Oficina del Jefe. Si el nuevo no entra ni corriéndolo hasta 1,5 m, avisa y no cobra.
+- El tope de ventanillas pasa de 4 a 3 en los rangos A y S. Las ventanillas son las que permita el rango, hasta el nivel del mostrador.
+- Lugar del Jefe, decidido al construir: atiende la primera ventanilla sin recepcionista; si están todas ocupadas, la punta de la tienda.
+- Fila tapada: carril en rojo con el motivo al construir, aviso en el registro al colocar, y los clientes saltean ese lugar.
+- Partidas viejas (guardado 88): nivel según el rango. Si el mostrador no entra donde estaba, va al lugar libre más cercano.
+- Sin cambiar todavía: las existencias infinitas de la Corona y las casillas de la tienda. La mercadería que se ve en el mueble es fija.

@@ -8,10 +8,7 @@ using UnityEngine.InputSystem;
 public partial class GuildBootstrap
 {
     const float CounterMoveDuration = 0.5f;
-    const float CounterSpotOffsetX = GuildHall.BossCounterOffsetX;
-    const float CounterSpotOffsetZ = 1.15f;
     const float CounterStandingY = 1.1f;
-    const float CounterTargetYaw = 180f;
     const float CounterTargetPitch = 8f;
     const float CounterPlayerRadius = 0.5f;
     const float CounterReceptionistMinDist = 0.8f;
@@ -111,7 +108,7 @@ public partial class GuildBootstrap
     bool CounterModeActive => counterMode && counterTransition != CounterTransition.Exiting;
 
     bool AtCounterFacing =>
-        player && AtCounter && Facing(GuildHall.Counter);
+        player && AtCounter && !GuildHall.OnShopEnd(player.transform.position) && Facing(GuildHall.CounterAcross(player.transform.position));
 
     bool CanEnterCounterMode() =>
         !counterMode && BossRole && !building && !NearGate()
@@ -120,100 +117,106 @@ public partial class GuildBootstrap
         && inspectedNpc == null
         && AtCounterFacing;
 
+    // Where the Boss stands to serve: behind his window or, if something is in the way, at the nearest clear place along the counter.
     Vector3 FindCounterBehindSpot()
     {
-        var ideal = new Vector3(
-            GuildHall.Counter.x + CounterSpotOffsetX,
-            CounterStandingY,
-            GuildHall.Counter.z + CounterSpotOffsetZ);
-        if (IsCounterSpotClear(ideal.x, ideal.z))
-            return ideal;
-
-        var reception = GuildHall.CurrentPlan?.Reception;
-        if (reception == null) return ideal;
-        var inner = GuildHall.InnerRect(reception.Rect);
-        float xMin = inner.xMin + CounterPlayerRadius;
-        float xMax = inner.xMax - CounterPlayerRadius;
-        float zMin = Mathf.Max(GuildHall.Counter.z + CounterPlayerRadius, inner.yMin + CounterPlayerRadius);
-        float zMax = inner.yMax - CounterPlayerRadius;
-
-        Vector3 best = ideal;
-        float bestDistSq = float.MaxValue;
-        for (float z = zMin; z <= zMax + 0.001f; z += CounterSpotSearchStep)
-        {
-            for (float x = xMin; x <= xMax + 0.001f; x += CounterSpotSearchStep)
+        var ideal = GuildHall.BossCounterSpot;
+        ideal.y = CounterStandingY;
+        if (IsCounterSpotClear(ideal)) return ideal;
+        float half = GuildHall.CounterLength(GuildHall.CounterLevel) * 0.5f, lane = GuildHall.BossLane, back = GuildHall.CounterLocal(ideal).z;
+        for (float d = CounterSpotSearchStep; d <= 2f * half; d += CounterSpotSearchStep)
+            foreach (float x in new[] { lane - d, lane + d })
             {
-                if (!IsCounterSpotClear(x, z)) continue;
-                float dx = x - ideal.x, dz = z - ideal.z;
-                float d2 = dx * dx + dz * dz;
-                if (d2 < bestDistSq)
-                {
-                    bestDistSq = d2;
-                    best = new Vector3(x, CounterStandingY, z);
-                }
+                var spot = GuildHall.CounterPoint(x, back, CounterStandingY);
+                if (Mathf.Abs(x) <= half && IsCounterSpotClear(spot)) return spot;
             }
-        }
-        return best;
+        return ideal;
     }
 
-    bool IsCounterSpotClear(float x, float z)
+    bool IsCounterSpotClear(Vector3 spot)
     {
-        if (!IsBehindCounterAreaClear(x, z, CounterPlayerRadius))
-            return false;
-
+        if (!IsBehindCounterAreaClear(spot, CounterPlayerRadius)) return false;
         int activeWindows = ActiveWindowCount();
         for (int i = 0; i < activeWindows; i++)
         {
-            var rec = GuildHall.WindowSpot(i, activeWindows);
-            float rx = x - rec.x, rz = z - rec.z;
-            if (rx * rx + rz * rz < CounterReceptionistMinDist * CounterReceptionistMinDist)
-                return false;
+            var rec = GuildHall.WindowSpot(i);
+            if (new Vector2(spot.x - rec.x, spot.z - rec.z).magnitude < CounterReceptionistMinDist) return false;
         }
         return true;
     }
 
-    public bool IsWindowSpotClear(Vector3 spot)
-    {
-        if (!IsBehindCounterAreaClear(spot.x, spot.z, WindowSpotClearRadius))
-            return false;
+    public bool IsWindowSpotClear(Vector3 spot) => IsBehindCounterAreaClear(spot, WindowSpotClearRadius);
 
-        float bx = GuildHall.Counter.x + CounterSpotOffsetX, bz = GuildHall.Counter.z + CounterSpotOffsetZ;
-        float dx = spot.x - bx, dz = spot.z - bz;
-        return dx * dx + dz * dz >= CounterReceptionistMinDist * CounterReceptionistMinDist;
+    bool IsBehindCounterAreaClear(Vector3 spot, float radius)
+    {
+        var foot = new Rect(spot.x - radius, spot.z - radius, 2f * radius, 2f * radius);
+        return GuildHall.CounterLocal(spot).z > 0f && FloorBlocker(foot) == null;
     }
 
-    bool IsBehindCounterAreaClear(float x, float z, float radius)
+    // What covers that bit of floor inside the building, by its name on screen; null: nothing.
+    string FloorBlocker(Rect foot)
     {
-        var reception = GuildHall.CurrentPlan?.Reception;
-        if (reception != null)
-        {
-            var inner = GuildHall.InnerRect(reception.Rect);
-            if (x < inner.xMin + radius || x > inner.xMax - radius
-                || z < inner.yMin + radius || z > inner.yMax - radius)
-                return false;
-        }
-        if (z <= GuildHall.Counter.z) return false;
-
-        var foot = Rect.MinMaxRect(x - radius, z - radius, x + radius, z + radius);
+        if (!GuildHall.Inside(foot)) return Loc.T("una pared", "a wall");
         foreach (var r in hallTaken)
-            if (r.Overlaps(foot)) return false;
-        foreach (var p in placed)
-            if (Catalog[p.entry].model != FurnitureType.Rug && Furniture.TakesFloor(Catalog[p.entry].model)
-                && Furniture.Footprint(p.piece).Overlaps(foot))
-                return false;
-
-        if (GuildHall.KeepClear != null && GuildHall.KeepClear.Length > 0)
+            if (r.Overlaps(foot)) return Loc.T("un pilar", "a pillar");
+        for (int i = 0; i < placed.Count; i++)
         {
-            foreach (var kc in GuildHall.KeepClear)
-            {
-                if (kc.yMax > GuildHall.Counter.z + 0.1f && kc.yMin >= GuildHall.Counter.z - 0.01f
-                    && foot.xMin >= kc.xMin - 0.01f && foot.xMax <= kc.xMax + 0.01f
-                    && foot.yMin >= kc.yMin - 0.01f && foot.yMax <= kc.yMax + 0.01f)
-                    return true;
-            }
-            return false;
+            var (entry, _, piece) = placed[i];
+            if (piece && piece.activeInHierarchy && !IsCounter(entry) && Furniture.TakesFloor(Catalog[entry].model) && Furniture.Footprint(piece).Overlaps(foot))
+                return NameOf(entry);
         }
-        return true;
+        return null;
+    }
+
+    // ---------- Queues that something stands in ----------
+    // The Boss may put the counter anywhere: a covered place in a queue is only pointed out (author, 2026-12-27), and customers skip it.
+
+    const int QueuePlacesChecked = 4;
+    const float QueuePlaceRadius = 0.28f, QueueCheckSeconds = 2f;
+    readonly bool[,] queueCovered = new bool[CounterRules.MaxLevel + 1, QueuePlacesChecked];
+    float nextQueueCheck;
+
+    // What stands in queue `lane` of a counter at this place, or null; `covered` gets each place's answer.
+    string QueueBlocker(Vector3 at, float yaw, int level, int lane, bool[,] covered = null)
+    {
+        string first = null;
+        for (int i = 0; i < QueuePlacesChecked; i++)
+        {
+            var p = at + Quaternion.Euler(0f, yaw, 0f) * new Vector3(GuildHall.CounterLane(level, lane), 0f, QueueFirstZ - i * GuildHall.CounterQueueStepZ);
+            string what = FloorBlocker(new Rect(p.x - QueuePlaceRadius, p.z - QueuePlaceRadius, 2f * QueuePlaceRadius, 2f * QueuePlaceRadius));
+            if (covered != null) covered[lane, i] = what != null;
+            first ??= what;
+        }
+        return first;
+    }
+
+    const float QueueFirstZ = GuildHall.CounterFrontZ;
+
+    // "Fila 1 tapada por un pilar · fila de tienda tapada por Barril"; null: all free.
+    string QueueWarning(Vector3 at, float yaw, int level)
+    {
+        string text = null;
+        for (int lane = 0; lane <= level; lane++)
+            if (QueueBlocker(at, yaw, level, lane) is string what)
+            {
+                string name = lane == level ? Loc.T("fila de la tienda", "shop queue") : Loc.T($"fila {lane + 1}", $"queue {lane + 1}");
+                text = (text == null ? "" : text + " · ") + Loc.T($"{name} tapada por {what}", $"{name} blocked by {what}");
+            }
+        return text == null ? null : Capital(text);
+    }
+
+    bool QueuePlaceCovered(float lane, int depth)
+    {
+        if (depth >= QueuePlacesChecked) return false;
+        if (Time.time >= nextQueueCheck)
+        {
+            nextQueueCheck = Time.time + QueueCheckSeconds;
+            for (int l = 0; l <= GuildHall.CounterLevel; l++)
+                QueueBlocker(new Vector3(GuildHall.Counter.x, 0f, GuildHall.Counter.z), GuildHall.CounterYaw, GuildHall.CounterLevel, l, queueCovered);
+        }
+        for (int l = 0; l <= GuildHall.CounterLevel; l++)
+            if (Mathf.Abs(GuildHall.CounterLane(GuildHall.CounterLevel, l) - lane) < 0.01f) return queueCovered[l, depth];
+        return false;
     }
 
     void EnterCounterMode()
@@ -230,7 +233,7 @@ public partial class GuildBootstrap
         counterStartYaw = counterReturnYaw;
         counterStartPitch = counterReturnPitch;
         counterTargetPos = FindCounterBehindSpot();
-        counterTargetYaw = CounterTargetYaw;
+        counterTargetYaw = GuildHall.CounterYaw + 180f;
         counterTargetPitch = CounterTargetPitch;
         prevCounterControlledPos = counterStartPos;
 

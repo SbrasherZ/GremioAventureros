@@ -43,7 +43,7 @@ public sealed class GuildBuilding : MonoBehaviour
     static int Weight => Mathf.Clamp(QualitySettings.GetQualityLevel(), 0, Weights.Length - 1);
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    static void ResetStatics() { Merged.Clear(); looks = null; mergedWeight = -1; }
+    static void ResetStatics() { Merged.Clear(); looks = null; mergedWeight = looksWeight = -1; }
 
     public static bool Fits(GuildPlan plan)
     {
@@ -211,6 +211,90 @@ public sealed class GuildBuilding : MonoBehaviour
     }
 
     const string PartPrefix = "Parte ";
+    static int looksWeight = -1;
+
+    static void LoadLooks(int weight)
+    {
+        if (looksWeight == weight && looks != null && looks.Values.All(m => m)) return;
+        looks = new Dictionary<string, Material>();
+        looksWeight = weight;
+        foreach (string file in new[] { "materiales_", "materiales_mostrador_" })
+            foreach (var l in JsonUtility.FromJson<Looks>(Resources.Load<TextAsset>(Folder + file + Weights[weight]).text).materiales)
+                if (!looks.ContainsKey(l.n)) looks[l.n] = MaterialOf(l);
+    }
+
+    // ---------- Pieces of the same workshop that the player places ----------
+
+    // One model in the weight of the graphics level, changed when that level changes.
+    sealed class Piece : MonoBehaviour
+    {
+        string model;
+        int shown = -1;
+
+        public void Show(string name)
+        {
+            model = name;
+            shown = Weight;
+            LoadLooks(shown);
+            var old = transform.Find(ModelName);
+            if (old)
+            {
+                old.SetParent(null);
+                if (Application.isPlaying) Destroy(old.gameObject); else DestroyImmediate(old.gameObject);
+            }
+            var go = Instantiate(Resources.Load<GameObject>(Folder + Weights[shown] + "/" + model), transform, false);
+            go.name = ModelName;
+            foreach (var r in go.GetComponentsInChildren<MeshRenderer>())
+                r.sharedMaterials = r.sharedMaterials.Select(m => looks[LookName(m) == "Escudo" ? "RobleOscuro" : LookName(m)]).ToArray(); // a plain board behind the guild's own shield
+        }
+
+        void Update() { if (shown != Weight) Show(model); }
+        const string ModelName = "Modelo";
+    }
+
+    public const string ShopEnd = "Tienda"; // the child at the middle of the counter's shop end
+    const float CounterTop = 1.05f, CounterDepth = 0.8f, CanopyPost = 0.34f, CanopyTall = 3f, CanopyOut = 0.2f; // measured on the models
+    const float CounterShield = 0.42f, CounterShieldHeight = 0.565f, CounterShieldFace = -0.41f;
+    const float CounterLampHeight = 1.7f, CounterLampRange = 5.2f, CounterLampIntensity = 1.4f;
+
+    // The guild's counter at a level: its front towards -z.
+    public static GameObject Counter(int level, int seed, FurnitureStyle style)
+    {
+        var root = new GameObject("Mostrador");
+        root.AddComponent<Piece>().Show("Mostrador_" + level);
+        var shop = new GameObject(ShopEnd).transform;
+        shop.SetParent(root.transform, false);
+        shop.localPosition = new Vector3(GuildHall.CounterLane(level, level), 0f, 0f);
+
+        if (level == CounterRules.MaxLevel)
+        {
+            var k = new FurnitureKit(seed, style, false);
+            Furniture.HallEmblem(k, CounterShield);
+            var shield = k.Build("Escudo").transform;
+            shield.SetParent(root.transform, false);
+            shield.localPosition = new Vector3((GuildHall.CounterLane(level, 0) + GuildHall.CounterLane(level, level - 1)) * 0.5f, CounterShieldHeight, CounterShieldFace);
+        }
+
+        float length = GuildHall.CounterLength(level);
+        var solid = root.AddComponent<PieceColliders>();
+        solid.Boxes.Add((new Vector3(0f, CounterTop * 0.5f, 0f), new Vector3(length, CounterTop, CounterDepth)));
+        if (level > 1)
+            foreach (int side in new[] { -1, 1 })
+                solid.Boxes.Add((new Vector3(side * (length * 0.5f + CanopyOut), CanopyTall * 0.5f, 0f), new Vector3(CanopyPost, CanopyTall, CanopyPost)));
+        foreach (int side in new[] { -1, 1 })
+        {
+            var l = new GameObject("Luz del mostrador").AddComponent<Light>();
+            l.transform.SetParent(root.transform, false);
+            l.transform.localPosition = new Vector3(side * length * 0.25f, CounterLampHeight, 0f);
+            l.type = LightType.Point;
+            l.color = LampColor;
+            l.range = CounterLampRange;
+            l.intensity = CounterLampIntensity;
+            l.shadows = LightShadows.None;
+        }
+        return root;
+    }
+
 
     // One mesh per room, roof or not, and material; kept until the graphics level changes.
     static void Merge(int weight)
@@ -223,7 +307,7 @@ public sealed class GuildBuilding : MonoBehaviour
         Merged.Clear();
         mergedWeight = weight;
         string folder = Folder + Weights[weight] + "/";
-        looks = JsonUtility.FromJson<Looks>(Resources.Load<TextAsset>(Folder + "materiales_" + Weights[weight]).text).materiales.ToDictionary(l => l.n, MaterialOf);
+        LoadLooks(weight);
         var models = new Dictionary<string, (Mesh mesh, Matrix4x4 own, string[] materials)>();
         var parts = new Dictionary<(string room, bool roof, string material), List<CombineInstance>>();
         foreach (var p in Spots)

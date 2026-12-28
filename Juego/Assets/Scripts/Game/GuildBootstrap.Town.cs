@@ -570,7 +570,7 @@ public partial class GuildBootstrap
     // In front of the shop counter (its front is local -z), as far from it as the reception queue is from its own counter.
     static Vector3 ShopAskSpot(Transform counter)
     {
-        var spot = counter.position + counter.rotation * Vector3.back * (GuildHall.Counter.z - GuildHall.QueueCenter.z);
+        var spot = counter.position + counter.rotation * Vector3.forward * GuildHall.CounterFrontZ;
         spot.y = 1f;
         return spot;
     }
@@ -1858,7 +1858,7 @@ public partial class GuildBootstrap
         GUILayout.Label(
             Loc.IsEnglish
                 ? $"Listed at counter: {listedResources} {(listedResources == 1 ? "resource" : "resources")} · managed at Shop Counter"
-                : $"En venta en el mostrador: {listedResources} {(listedResources == 1 ? "recurso" : "recursos")} · se gestionan en el Mostrador de Tienda",
+                : $"En venta en el mostrador: {listedResources} {(listedResources == 1 ? "recurso" : "recursos")} · se gestionan en la tienda del mostrador",
             UiTheme.WindowText, GUILayout.Width(textW));
         GUILayout.Label(Loc.T("I: cerrar", "I: close"), UiTheme.WindowSmall, GUILayout.Width(textW));
     }

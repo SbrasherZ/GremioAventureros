@@ -989,7 +989,7 @@ public class AdventurerNpc : MonoBehaviour
         figure.Sync(Data); // rank plate and weapons in hand follow ascensions and loot
         bool inLine = ((state == State.Waiting && partyWaitMode == PartyWaitMode.AtCounter) || state == State.AskingPlot) && At(target);
         Vector3? face = BossTalkFace != null ? BossTalkFace : handshakeFace != null ? handshakeFace : inLine ? (state == State.AskingPlot && askLook != null ? askLook
-                : new Vector3(transform.position.x, 1f, GuildHall.Counter.z))
+                : GuildHall.CounterAcross(transform.position))
             : state == State.Escorting ? EscortFacingTarget()
             : state == State.Chatting && chatPartner != null ? chatPartner.transform.position
             : state == State.Strolling && strollPause > 0f ? strollFaceTarget

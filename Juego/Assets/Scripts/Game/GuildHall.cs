@@ -440,15 +440,68 @@ public static class GuildHall
     public static bool HasCrystalPlaced { get; private set; }
     public static bool HasBossChairPlaced { get; private set; }
 
-    public static void SetCounterPlacement(Vector3 pos, float yaw)
+    // The one counter. Its own axes: x along it to the customer's right, z towards the staff. Missions take the left end, one queue
+    // every two bays, and the shop the right end (distribucion.py has the same numbers).
+    const float CounterBay = 0.938f, CounterEnds = 0.16f;
+    static readonly int[] ShopBays = { 2, 2, 3 };
+    public const float CounterStaffZ = 1.15f, CounterFrontZ = -1.45f; // staff and the first customer, from its middle
+    public const float CounterQueueStepZ = 0.9f; // metres between customers queued single-file
+    const float CounterStaffDepth = 3f;          // floor behind the counter that is not for customers
+
+    public static Vector3 CounterDefault { get; private set; } // by the storeroom's door
+    public static int CounterLevel { get; private set; } = 1;
+    public static int CounterStaff { get; set; } // receptionists on duty: they take the queues from the left
+
+    public static float CounterLength(int level) => CounterEnds + CounterBay * (2 * level + ShopBays[level - 1]);
+
+    public static int CounterLevelOf(float length)
+    {
+        int level = 1;
+        while (level < CounterRules.MaxLevel && length > CounterLength(level) + CounterBay) level++;
+        return level;
+    }
+
+    // Middle of a queue along the counter: 0..level-1 for missions, `level` for the shop.
+    public static float CounterLane(int level, int lane)
+    {
+        float left = -CounterBay * (2 * level + ShopBays[level - 1]) * 0.5f;
+        return left + CounterBay * (lane < level ? 2 * lane + 1 : 2 * level + ShopBays[level - 1] * 0.5f);
+    }
+
+    static float ShopEdge(int level) => CounterLane(level, level) - CounterBay * ShopBays[level - 1] * 0.5f;
+
+    public static Vector3 CounterPoint(float x, float z, float y = 1f) =>
+        new Vector3(Counter.x, y, Counter.z) + Quaternion.Euler(0f, CounterYaw, 0f) * new Vector3(x, 0f, z);
+
+    public static Vector3 CounterLocal(Vector3 world) =>
+        Quaternion.Euler(0f, -CounterYaw, 0f) * new Vector3(world.x - Counter.x, 0f, world.z - Counter.z);
+
+    const float ShopEdgeSlack = 0.05f; // right at the edge: missions
+    public static bool OnShopEnd(Vector3 world) => CounterLocal(world).x > ShopEdge(CounterLevel) + ShopEdgeSlack;
+
+    // The bit of counter right across from someone.
+    public static Vector3 CounterAcross(Vector3 world) =>
+        CounterPoint(Mathf.Clamp(CounterLocal(world).x, -CounterLength(CounterLevel) * 0.5f, CounterLength(CounterLevel) * 0.5f), 0f, world.y);
+
+    const float CounterEndInset = 1f; // the reach is measured from the counter less a metre at each end
+    public static bool NearCounter(Vector3 world, float reach)
+    {
+        var at = CounterLocal(world);
+        at.x = Mathf.Max(0f, Mathf.Abs(at.x) - (CounterLength(CounterLevel) * 0.5f - CounterEndInset));
+        return at.magnitude < reach;
+    }
+
+    public static void SetCounterPlacement(Vector3 pos, float yaw, int level)
     {
         Counter = new Vector3(pos.x, 0.6f, pos.z);
         CounterYaw = yaw;
+        CounterLevel = level;
         HasCounterPlaced = true;
-        var rot = Quaternion.Euler(0f, yaw, 0f);
-        ReceptionistSpot = new Vector3(pos.x, 1f, pos.z) + rot * new Vector3(0f, 0f, 1.15f);
-        QueueCenter = new Vector3(pos.x, 1f, pos.z) + rot * new Vector3(0f, 0f, -1.45f);
+        ReceptionistSpot = CounterPoint(CounterLane(level, 0), CounterStaffZ);
+        QueueCenter = CounterPoint(0f, CounterFrontZ);
     }
+
+    public static void ClearCounterPlacement() => HasCounterPlaced = false;
 
     public static void SetCrystalPlacement(Vector3 pos)
     {
@@ -470,65 +523,32 @@ public static class GuildHall
         MissionBoardYaw = yaw;
     }
 
-    public const float BossCounterOffsetX = 1.7f;    // Boss counter-mode spot X offset from Counter.x
-    public const float CounterQueueStepZ = 0.9f;     // spacing (m) between customers queued single-file
-    public static float BossCounterSpotX => Counter.x + BossCounterOffsetX;
+    // The Boss attends the first window without a receptionist; with every window staffed, the shop end.
+    public static float BossLane => CounterLane(CounterLevel, Mathf.Min(CounterStaff, CounterLevel));
+    public static float BossCounterSpotX => CounterPoint(BossLane, CounterStaffZ).x;
+    public static Vector3 BossCounterSpot => CounterPoint(BossLane, CounterStaffZ);
 
-    public static Vector3 WaitingSpot(int i) => QueueLineSpot(BossCounterSpotX, i);
-    public static Vector3 PlotRequestSpot => new Vector3(Counter.x, 1f, Counter.z) + Quaternion.Euler(0f, CounterYaw, 0f) * new Vector3(2.5f, 0f, -1.45f);
-    public static Vector3 QueueSpot(float offsetX) => new Vector3(Counter.x, 1f, Counter.z) + Quaternion.Euler(0f, CounterYaw, 0f) * new Vector3(offsetX, 0f, -1.45f);
-    public static Vector3 QueueLineSpot(float x, int depth)
+    public static Vector3 WaitingSpot(int i) => QueueLineSpot(BossLane, i);
+    public static Vector3 PlotRequestSpot => CounterPoint(ShopEdge(CounterLevel), CounterFrontZ);
+    public static Vector3 QueueLineSpot(float lane, int depth) => ClampReceptionSpot(CounterPoint(lane, CounterFrontZ - depth * CounterQueueStepZ));
+
+    public static int WindowCapacity => CounterLevel;
+
+    // Behind the counter, where the receptionist of a window stands.
+    public static Vector3 WindowSpot(int index) => CounterPoint(CounterLane(CounterLevel, Mathf.Clamp(index, 0, CounterLevel - 1)), CounterStaffZ);
+
+    static bool BehindCounter(Vector3 p)
     {
-        float localX = x - Counter.x;
-        var spot = new Vector3(Counter.x, 1f, Counter.z) + Quaternion.Euler(0f, CounterYaw, 0f) * new Vector3(localX, 0f, -1.45f - depth * CounterQueueStepZ);
-        return ClampReceptionSpot(spot);
+        if (!HasCounterPlaced) return false;
+        var at = CounterLocal(p);
+        return Mathf.Abs(at.x) < CounterLength(CounterLevel) * 0.5f + 0.3f && at.z > -0.85f && at.z < CounterStaffDepth;
     }
-
-    const float ReceptionWindowSpacing = 1.0f;
-    const float ReceptionWindowCounterHalfSpan = 2.6f; // matches KeepClear behind the counter
-    const float ReceptionWindowBossClearance = 0.85f;  // clears CounterReceptionistMinDist (0.8 m)
-    const float ReceptionWindowEdgeClearance = 0.45f;  // wall and counter-end clearance
-
-    static (float westMin, float eastMax) ReceptionWindowXBounds()
-    {
-        float westMin = Mathf.Max(receptionInner.xMin + ReceptionWindowEdgeClearance,
-            Counter.x - ReceptionWindowCounterHalfSpan + ReceptionWindowEdgeClearance);
-        float eastMax = Mathf.Min(receptionInner.xMax - ReceptionWindowEdgeClearance,
-            Counter.x + ReceptionWindowCounterHalfSpan - ReceptionWindowEdgeClearance,
-            Counter.x + BossCounterOffsetX - ReceptionWindowBossClearance);
-        return (westMin, eastMax);
-    }
-
-    public static int WindowCapacity
-    {
-        get
-        {
-            var (westMin, eastMax) = ReceptionWindowXBounds();
-            if (eastMax < westMin - 0.001f) return 0;
-            return 1 + Mathf.FloorToInt((eastMax - westMin + 0.001f) / ReceptionWindowSpacing);
-        }
-    }
-
-        // Spot behind the counter for receptionist window i of n, spaced >= 1.0 m and centred west of the Boss's counter spot.
-        public static Vector3 WindowSpot(int index, int count)
-        {
-            int cap = WindowCapacity;
-            if (cap <= 0) return ReceptionistSpot;
-            int n = Mathf.Clamp(count, 1, cap);
-            int i = Mathf.Clamp(index, 0, n - 1);
-            var (westMin, eastMax) = ReceptionWindowXBounds();
-            float centerX = (westMin + eastMax) * 0.5f;
-            float x = centerX + (i - (n - 1) * 0.5f) * ReceptionWindowSpacing;
-            float localX = x - Counter.x;
-            return new Vector3(Counter.x, 1f, Counter.z) + Quaternion.Euler(0f, CounterYaw, 0f) * new Vector3(localX, 0f, 1.15f);
-        }
 
     public static Vector3 ClampReceptionSpot(Vector3 p)
     {
+        if (BehindCounter(p)) p = CounterPoint(CounterLocal(p).x, -0.85f);
         var inner = receptionInner;
-        float xMin = inner.xMin + 0.7f, xMax = inner.xMax - 0.7f;
-        float zMin = inner.yMin + 0.7f, zMax = Mathf.Min(Counter.z - 0.85f, inner.yMax - 0.7f);
-        return new Vector3(Mathf.Clamp(p.x, xMin, xMax), 1f, Mathf.Clamp(p.z, zMin, zMax));
+        return new Vector3(Mathf.Clamp(p.x, inner.xMin + 0.7f, inner.xMax - 0.7f), 1f, Mathf.Clamp(p.z, inner.yMin + 0.7f, inner.yMax - 0.7f));
     }
 
     // Random walkable spot inside Reception (for idling NPCs: they never wander into office, quarters or storage).
@@ -536,12 +556,13 @@ public static class GuildHall
     {
         var inner = receptionInner;
         float xMin = inner.xMin + 0.7f, xMax = inner.xMax - 0.7f;
-        float zMin = inner.yMin + 0.7f, zMax = Mathf.Min(Counter.z - 0.85f, inner.yMax - 0.7f);
+        float zMin = inner.yMin + 0.7f, zMax = inner.yMax - 0.7f;
         for (int attempt = 0; attempt < 20; attempt++)
         {
             float x = Random.Range(xMin, xMax);
             float z = Random.Range(zMin, zMax);
             var spot = new Vector3(x, 1f, z);
+            if (BehindCounter(spot)) continue;
             if ((new Vector2(x, z) - new Vector2(Display.x, Display.z)).sqrMagnitude < 1.1f * 1.1f) continue;
             return spot;
         }
@@ -633,6 +654,7 @@ public static class GuildHall
         float counterX = Mathf.Clamp(sDoor.x - 0.5f, receptionInner.xMin + 4.3f, receptionInner.xMax - 3.3f);
         float counterZ = receptionInner.yMax - 2.05f;
         Counter = new Vector3(counterX, 0.6f, counterZ);
+        CounterDefault = new Vector3(counterX, 0f, counterZ);
         ReceptionistSpot = new Vector3(counterX, 1f, counterZ + 1.15f);
         QueueCenter = new Vector3(counterX, 1f, counterZ - 1.45f);
 
@@ -667,7 +689,7 @@ public static class GuildHall
             CircleScale = 1f;
         }
 
-        // KeepClear: entrance path, circle, 1 m both sides of every door. Hardcoded counter/board/display zones only when pre-furnished.
+        // KeepClear: entrance path, circle, 1 m both sides of every door. Hardcoded board/display zones only when pre-furnished.
         float circleClear = Mathf.Max(CircleDaisRadius, CirclePylonOrbit * Mathf.Sqrt(0.5f) + CirclePylonRadius) * CircleScale + 0.25f;
         var clear = new List<Rect>
         {
@@ -676,9 +698,6 @@ public static class GuildHall
         };
         if (!StartEmpty)
         {
-            clear.Add(Rect.MinMaxRect(Counter.x - 2.6f, Counter.z - 2.2f, Counter.x + 2.6f, Counter.z));
-            clear.Add(Rect.MinMaxRect(Counter.x - 2.6f, Counter.z, Counter.x + 2.6f, receptionInner.yMax));
-            clear.Add(Rect.MinMaxRect(receptionInner.xMin + 0.65f, Counter.z - 1.0f, Counter.x - 2.6f, receptionInner.yMax));
             clear.Add(Rect.MinMaxRect(Display.x - 1.2f, receptionInner.yMin, Display.x + 1.2f, Display.z + 1.8f));
         }
         if (!StartEmpty)
@@ -1855,8 +1874,7 @@ public static class GuildHall
         CounterYaw = 0f;
         if (!StartEmpty)
         {
-            Put(FurnitureType.Counter, Counter.x, Counter.z, 0f);
-            HasCounterPlaced = true;
+            Removed(); // the counter: the player's own piece
             Put(FurnitureType.Pedestal, Display.x, Display.z, displayYaw);
             Removed(); // hearth
             MissionBoardSeed = Hash(seed, n++);

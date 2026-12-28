@@ -48,8 +48,7 @@ public partial class GuildBootstrap
             return true;
         }
 
-        if (!building && !NearGate() && !(AtCounter && HasCounterRequest) && !(BossRole && AtCounterFacing)
-            && !AtBossChair && !AtStorage && AtShopCounterFacing && keyboard.eKey.wasPressedThisFrame)
+        if (!building && !NearGate() && !AtBossChair && !AtStorage && AtShopCounterFacing && keyboard.eKey.wasPressedThisFrame)
         {
             if (BossRole && ArrivedTradeRequest != null) OpenTradeNote();
             else OpenShowcaseMenu();
@@ -225,7 +224,7 @@ public partial class GuildBootstrap
 
         bool switchToWeapons = false;
         GUILayout.BeginArea(area, pauseBoxStyle);
-        GUILayout.Label(Loc.T("[ Mostrador de Tienda ]", "[ Shop Counter ]"), pauseTitleStyle);
+        GUILayout.Label(Loc.T("[ Tienda del gremio ]", "[ Guild Shop ]"), pauseTitleStyle);
         GUILayout.Space(Mathf.Round(6f * s));
 
         GUILayout.BeginHorizontal();

@@ -488,17 +488,28 @@ public class ViewerChatTests : GuildSceneFixture
         Time.timeScale = 1;
     }
 
+    void GiveTwoWindows()
+    {
+        var guild = Game.Guild;
+        guild.Rank = Rank.E;
+        guild.Copper += guild.CounterUpgradeCost;
+        guild.Stock[Guild.WoodId] = CounterRules.Of(2).Wood;
+        Assert.IsTrue(Game.UpgradeCounter(), "the counter grows to two windows");
+    }
+
     [UnityTest, Timeout(300000)]
     public IEnumerator TwoTierZeroReceptionistsApproveTwoClosedRequestsInAboutThirtySeconds()
     {
+        GiveTwoWindows();
+        yield return null;
         int cap = GuildHall.WindowCapacity;
         Assert.GreaterOrEqual(cap, 2, "hall counter must fit at least two receptionist windows");
         for (int i = 0; i < cap; i++)
         {
-            var spot = GuildHall.WindowSpot(i, cap);
+            var spot = GuildHall.WindowSpot(i);
             Assert.IsTrue(Game.IsWindowSpotClear(spot), $"window spot {i}/{cap} at {spot} is not clear");
             if (i > 0)
-                Assert.GreaterOrEqual(Vector3.Distance(GuildHall.WindowSpot(i - 1, cap), spot), 1.0f - 0.001f);
+                Assert.GreaterOrEqual(Vector3.Distance(GuildHall.WindowSpot(i - 1), spot), 1.0f - 0.001f);
         }
 
         chat = new SimulatedChat();

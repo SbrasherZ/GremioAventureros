@@ -26,6 +26,57 @@ public class NewHallGalleryTests : GuildSceneFixture
         ("fuera_arriba", new Vector3(-10f, 24f, -20f), new Vector3(5f, 5f, 6f), 55f),
     };
 
+    // The one counter at its three levels, and the preview with a queue that a pillar covers: unity_mostrador_*.jpg.
+    [UnityTest, Explicit, Timeout(300000)]
+    public IEnumerator CaptureTheCounter()
+    {
+        string folder = Path.Combine(Application.dataPath, "../../docs/galeria/gremio_nuevo");
+        var target = new RenderTexture(1600, 900, 24) { antiAliasing = 4 };
+        var camera = new GameObject("Cámara de la galería").AddComponent<Camera>();
+        camera.allowHDR = true;
+        camera.nearClipPlane = 0.05f;
+        camera.targetTexture = target;
+        camera.enabled = false;
+        var picture = new Texture2D(target.width, target.height, TextureFormat.RGB24, false);
+        int before = QualitySettings.GetQualityLevel();
+        QualitySettings.SetQualityLevel(2, true);
+        void Shoot(string name, Vector3 from, Vector3 to)
+        {
+            camera.transform.SetPositionAndRotation(from, Quaternion.LookRotation(to - from));
+            camera.fieldOfView = 62f;
+            camera.Render();
+            camera.Render();
+            RenderTexture.active = target;
+            picture.ReadPixels(new Rect(0, 0, target.width, target.height), 0, 0);
+            picture.Apply();
+            RenderTexture.active = null;
+            File.WriteAllBytes(Path.Combine(folder, $"unity_mostrador_{name}.jpg"), picture.EncodeToJPG(88));
+        }
+        PutBossAt(new Vector3(7f, 1.1f, -2f));
+        var guild = Game.Guild;
+        guild.Rank = AdventurersGuild.Core.Rank.C;
+        guild.Copper = 30000;
+        guild.Stock.Clear();
+        guild.Stock[AdventurersGuild.Core.Guild.WoodId] = 120;
+        guild.Stock[AdventurersGuild.Core.Guild.StoneId] = 20;
+        Assert.IsTrue(Game.TryPlaceDecorationLikeBoss(FurnitureType.Counter, new Vector3(-0.5f, 0f, 11.7f), 0f, out _));
+        for (int level = 1; level <= 3; level++)
+        {
+            if (level > 1) Assert.IsTrue(Game.UpgradeCounter(), $"level {level}");
+            for (int i = 0; i < 5; i++) yield return null;
+            Shoot($"nivel{level}", new Vector3(0.5f, 1.7f, 5.2f), new Vector3(-0.5f, 1.35f, 11.7f));
+            if (level != 2) continue;
+            Shoot("detras", new Vector3(3.2f, 1.7f, 13.4f), new Vector3(-1f, 0.9f, 11.2f));
+        }
+        Game.ShopCounterPiece.parent.gameObject.SetActive(false); // only its preview in the picture
+        var ghost = Game.PreviewForPictures(FurnitureType.Counter, new Vector3(-2.2f, 0f, 11.7f), 0f);
+        for (int i = 0; i < 3; i++) yield return null;
+        Shoot("fila_tapada", new Vector3(1.5f, 5.2f, 4.6f), new Vector3(-2f, 0f, 10f));
+        Object.Destroy(ghost);
+        QualitySettings.SetQualityLevel(before, true);
+        Object.Destroy(target);
+    }
+
     [UnityTest, Explicit, Timeout(300000)]
     public IEnumerator CaptureTheNewHall()
     {

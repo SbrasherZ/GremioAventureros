@@ -58,14 +58,11 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(250, gNone.Copper);
             Assert.AreEqual(1, gNone.BuiltCount(Building.ShopCounter));
 
-            // 2) Old save with 2 counters in default kingdom: refunds 2 * ShopCounterCost and keeps saved placement.
+            // 2) Old save with 2 counters in default kingdom: refunds 2 * ShopCounterCost; its placement goes, the shop being an end of the one counter since 88.
             const string v56Two = "{\"Version\":56,\"Copper\":100,\"Built\":[1,0,0,0,0,2],"
                 + "\"Placements\":[{\"Type\":5,\"X\":2.5,\"Y\":0,\"Z\":4.0,\"Yaw\":90,\"Seed\":123}]}";
             var dTwo = SaveFormat.Read(v56Two);
-            Assert.AreEqual(1, dTwo.Placements.Count);
-            Assert.AreEqual(2.5f, dTwo.Placements[0].X);
-            Assert.AreEqual(4.0f, dTwo.Placements[0].Z);
-            Assert.AreEqual(90f, dTwo.Placements[0].Yaw);
+            Assert.AreEqual(0, dTwo.Placements.Count);
             var gTwo = SaveFormat.Restore(dTwo);
             Assert.AreEqual(100 + 2 * Guild.Cost(Building.ShopCounter), gTwo.Copper);
             Assert.AreEqual(1, gTwo.BuiltCount(Building.ShopCounter));

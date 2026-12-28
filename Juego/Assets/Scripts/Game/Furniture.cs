@@ -156,19 +156,17 @@ public static partial class Furniture
         }
     }
 
-    public const float ShopCounterLength = 3f;
     public const float MissionBoardBottom = 0.78f; // hung on the wall, its lower edge at waist height
 
     // DisplayCase and EntranceArch stay in code: their models show neither the stock nor its signs, and span 3.7 m of a 14 to 18 m avenue.
     // Pieces modelled in Blender: the same model in every guild, whatever its style. The rest are built by code from the style.
     public static bool IsModelled(FurnitureType type) =>
-        type is FurnitureType.TableSet or FurnitureType.FlowerPots || ModelPath(type, 0, false, 0f) != null;
+        type is FurnitureType.TableSet or FurnitureType.FlowerPots or FurnitureType.Counter || ModelPath(type, 0, false, 0f) != null;
 
     static string ModelPath(FurnitureType type, int variant, bool mounted, float width) => type switch
     {
         FurnitureType.Table => $"Modelos/Gremio/Mesa_v{variant}",
         FurnitureType.Chair => $"Modelos/Gremio/Silla_v{variant}",
-        FurnitureType.Counter => width > 0.2f ? $"Modelos/Gremio/MostradorTienda_v{variant}" : $"Modelos/Gremio/MostradorMisiones_v{variant}",
         FurnitureType.MissionBoard => $"Modelos/Gremio/Tablon_v{variant}",
         FurnitureType.StorageRack => $"Modelos/Gremio/Almacen_v{variant}",
         FurnitureType.PurificationAltar => $"Modelos/Gremio/AltarPurificacion_v{variant}",
@@ -220,7 +218,7 @@ public static partial class Furniture
     // Pieces meant for walls (bookcase, hearth) always have their back at z = 0; the rest are centred on the origin.
     // notices: how many paper notices a mission board carries (the open contracts), or goods a display case shows (the units on
     // sale); -1: as many as its seed says. width > 0 overrides MissionBoard width for the wide wall-mounted guild board and also
-    // sets the counter length. caseSigns: stall resource ids for DisplayCase (null entry for an empty stall).
+    // sets the counter length (its level). caseSigns: stall resource ids for DisplayCase (null entry for an empty stall).
     public static GameObject Create(FurnitureType type, int seed, FurnitureStyle style, bool mounted = false, int notices = -1, float width = 0, IReadOnlyList<string> caseSigns = null)
     {
         int variant = (seed & 1);
@@ -240,17 +238,14 @@ public static partial class Furniture
             crystal.name = Names[(int)type];
             return crystal;
         }
+        if (type == FurnitureType.Counter) return GuildBuilding.Counter(GuildHall.CounterLevelOf(width), seed, style);
         string fbxPath = ModelPath(type, variant, mounted, width);
         if (fbxPath != null)
         {
             var fbx = BlenderPropLoader.Instantiate(fbxPath, Names[(int)type]);
             if (fbx)
             {
-                if (type == FurnitureType.Counter && width > 0.2f && Mathf.Abs(width - 3.00f) > 0.05f)
-                {
-                    fbx.transform.localScale = new Vector3(width / 3.00f, 1f, 1f);
-                }
-                else if (type == FurnitureType.MissionBoard || (type == FurnitureType.Torch && mounted))
+                if (type == FurnitureType.MissionBoard || (type == FurnitureType.Torch && mounted))
                 {
                     // Always wrap so EnsureWallPropFacesFront / AlignBottomY / OffsetChildrenY transform the FBX mesh
                     // even when the imported FBX has its MeshFilter directly on the root object.
@@ -273,7 +268,6 @@ public static partial class Furniture
             case FurnitureType.TableSet: TableSet(k); break;
             case FurnitureType.Chair: Chair(k, backed: notices > 0); break;
             case FurnitureType.Bench: Bench(k); break;
-            case FurnitureType.Counter: Counter(k, width); break;
             case FurnitureType.MissionBoard: MissionBoard(k, notices, width); break;
             case FurnitureType.Bookcase: Bookcase(k); break;
             case FurnitureType.Barrel: Barrels(k); break;
@@ -326,16 +320,6 @@ public static partial class Furniture
     {
         switch (type)
         {
-            case FurnitureType.Counter:
-                if (width > 0.2f)
-                    AddPointLight(root.transform, new Vector3(1.28f, 1.62f, -0.02f), WarmLight, 5.2f, 1.5f, false);
-                else
-                {
-                    AddPointLight(root.transform, new Vector3(-2.15f, 1.64f, -0.05f), WarmLight, 5.2f, 1.4f, false);
-                    AddPointLight(root.transform, new Vector3(2.15f, 1.64f, -0.05f), WarmLight, 5.2f, 1.4f, false);
-                }
-                break;
-
             case FurnitureType.MissionBoard:
                 EnsureWallPropFacesFront(root.transform);
                 AlignBottomY(root.transform, MissionBoardBottom);

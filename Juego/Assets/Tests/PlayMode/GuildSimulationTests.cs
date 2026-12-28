@@ -263,7 +263,8 @@ public class GuildSimulationTests : GuildSceneFixture
 
                 float spent = Time.time - prev.since;
                 longest[prev.state] = Mathf.Max(longest.TryGetValue(prev.state, out var l) ? l : 0, spent);
-                if ((prev.state == State.ToBoard || prev.state == State.ToCounter) && npc.Current == State.Returning) // the board had nothing for them
+                if ((prev.state == State.ToBoard || prev.state == State.ToCounter) && npc.Current == State.Returning
+                    && !Game.InAnyParty(npc)) // the board had nothing for them; one called into a group on its way also turns back, with work
                 {
                     turnedAway++;
                     Debug.Log($"[QA] turned away: {npc.name} rank {npc.Data.Rank}, party {(Game.PartyClosed ? "closed" : Game.PartySize > 0 ? "forming" : "none")}, "

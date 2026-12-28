@@ -284,7 +284,7 @@ public partial class GuildBootstrap
 
         // Price at the bottom left, the ambience badge or the count at the bottom right.
         var bottom = new Rect(card.x + inset + 2f, card.yMax - bottomH - inset + Mathf.Round(2f * s), card.width - 2f * inset - 2f, bottomH);
-        bool counter = Catalog[entry].building == Building.ShopCounter;
+        bool counter = IsCounter(entry);
         GUI.contentColor = BuildPriceColor;
         int keptCount = StoredCount(entry);
         CoinIcons.Label(bottom, counter ? Loc.T("gratis", "free")
@@ -340,13 +340,15 @@ public partial class GuildBootstrap
         }
 
         var rows = new List<(string key, string value)>();
-        bool counter = Catalog[entry].building == Building.ShopCounter;
+        bool counter = IsCounter(entry);
         int kept = StoredCount(entry);
         rows.Add((Loc.T("Precio", "Price"), counter ? Loc.T("gratis", "free")
             : kept > 0 ? (Loc.IsEnglish ? $"free: {kept} stored" : $"gratis: tienes {kept} guardado{(kept > 1 ? "s" : "")}")
             : Currency.Format(CostOf(entry))));
         if (Catalog[entry].building == null)
             rows.Add((Loc.T("Materiales", "Materials"), (MaterialsText(entry) ?? Loc.T("solo con cobre", "copper only")) + (payWithMaterials ? Loc.T("   (pagas con materiales)", "   (paying with materials)") : "")));
+        if (counter && previewQueueWarning != null && ghost && ghost.activeInHierarchy)
+            rows.Add((Loc.T("Aviso", "Warning"), previewQueueWarning));
         int owned = OwnedCount(entry);
         if (Catalog[entry].building != null)
         {
@@ -427,8 +429,8 @@ public partial class GuildBootstrap
         string[] lines = Loc.IsEnglish
             ? new[]
             {
-                "• Quest Counter (Free): handles adventurer parties. Cyan/gold floor lanes show NPC queues; amber shows staff side.",
-                "• Shop Counter (Free to move): sells guild stock, tools & gear. Gold lane shows customer queue.",
+                "• Counter (Free): missions on the left, shop on the right. Blue lanes: missions; gold: shop; amber: staff; red: something is in the way.",
+                "• The Boss's office upgrades it: each level adds a queue and makes it longer.",
                 "• Storage Rack (Free): press E to open Guild Storage. Shelves visibly fill up across 4 tiers as stock grows!",
                 "• Contract Board (1st Free): displays live contracts visually on cork. +20% reward & +1 dungeon/day per extra board.",
                 "• Vocation Crystal (Free): press E to verify or choose your class.",
@@ -438,8 +440,8 @@ public partial class GuildBootstrap
             }
             : new[]
             {
-                "• Mostrador de Misiones (Gratis): atiende grupos. Vista previa: celeste/dorado = filas NPC, ámbar = personal.",
-                "• Mostrador de Tienda (Gratis mover): vende stock, equipo y herramientas. Franja dorada = fila de clientes.",
+                "• Mostrador (Gratis): misiones a la izquierda, tienda a la derecha. Celeste = misiones, dorado = tienda, ámbar = personal, rojo = fila tapada.",
+                "• Se mejora en la Oficina del Jefe: cada nivel suma una fila y lo alarga.",
                 "• Estantería de Almacén (Gratis): abre [E] Almacén. ¡Se llena visualmente en 4 niveles según tu stock!",
                 "• Tablón de Contratos (1.º Gratis): muestra los contratos reales en el corcho. Extras: +20% recompensa y +1 mazmorra/día.",
                 "• Cristal de Vocación (Gratis): aprieta E para verificar o elegir tu clase.",

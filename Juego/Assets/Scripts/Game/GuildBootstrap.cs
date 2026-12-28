@@ -327,14 +327,13 @@ public partial class GuildBootstrap : MonoBehaviour
         int effectiveHallSeed = save?.HallSeed ?? rng.Next();
         if (save != null && guild.Homes.Count > 0)
             guild.MapSavedPlots(TownPlan.Generate(effectiveHallSeed));
-        bool hasSavedQuestCounter = save?.Placements != null && save.Placements.Exists(p => p != null && p.Piece == FurnitureType.Counter.ToString());
-        GuildHall.StartEmpty = loadedFromSave ? save.BareHall || hasSavedQuestCounter : !FurnishedStartForTest;
+        GuildHall.StartEmpty = loadedFromSave ? save.BareHall : !FurnishedStartForTest;
         BuildHall(effectiveHallSeed);
         SpawnPlayerBody();
         ghostSeed = rng.Next();
         var taken = new List<Rect>(hallTaken);
         int refunded = 0;
-        bool hasShopCounter = false, hasEntranceArch = false;
+        bool hasCounter = false, hasEntranceArch = false;
         storedPieces.Clear();
         foreach (var p in save?.StoredPieces ?? new List<PlacementData>())
         {
@@ -347,8 +346,8 @@ public partial class GuildBootstrap : MonoBehaviour
             int entry = p.Piece == null ? System.Array.FindIndex(Catalog, c => c.building == p.Type)
                 : System.Array.FindIndex(Catalog, c => c.building == null && c.model.ToString() == p.Piece);
             if (entry < 0) { Debug.LogWarning($"Unknown piece in the save, left out: {p.Piece}"); continue; }
-            bool isShopCounter = Catalog[entry].building == Building.ShopCounter;
-            if (isShopCounter && hasShopCounter) continue;
+            bool isCounter = IsCounter(entry);
+            if (isCounter && hasCounter) continue; // there is only one
             var model = Catalog[entry].model;
             if (model == FurnitureType.EntranceArch && hasEntranceArch)
             {
@@ -368,19 +367,27 @@ public partial class GuildBootstrap : MonoBehaviour
                     : (takesFloor ? GuildHall.Fits(fp, taken) : GuildHall.Inside(fp));
             if (!fits)
             {
-                if (Catalog[entry].building is Building b)
+                if (isCounter || Catalog[entry].building != null)
                 {
                     if (GuildHall.TryNearestFreeSpot(candidate, pos, takesFloor, taken, out var movedPos, out var movedRot)
-                        || (isShopCounter && GuildHall.TryNearestFreeSpot(candidate, ShopCounterDefaultSpot(), takesFloor, taken, out movedPos, out movedRot)))
+                        || (isCounter && GuildHall.TryNearestFreeSpot(candidate, CounterDefaultSpot(), takesFloor, taken, out movedPos, out movedRot)))
                     {
                         candidate.transform.SetPositionAndRotation(movedPos, movedRot);
-                        fp = Furniture.Footprint(candidate);
+                        SyncMovedEssentialPiece(entry, candidate);
                         fits = true;
                     }
-                    else if (!isShopCounter)
+                    else if (isCounter)
                     {
                         Destroy(candidate);
-                        guild.Refund(b);
+                        GuildHall.ClearCounterPlacement();
+                        storedPieces.Add((entry, p.Seed));
+                        Log("El mostrador no entra en ningún lado: quedó guardado en construcción");
+                        continue;
+                    }
+                    else
+                    {
+                        Destroy(candidate);
+                        guild.Refund(Catalog[entry].building.Value);
                         refunded++;
                         continue;
                     }
@@ -393,13 +400,12 @@ public partial class GuildBootstrap : MonoBehaviour
                     continue;
                 }
             }
-            if (isShopCounter) hasShopCounter = true;
+            if (isCounter) hasCounter = true;
             if (model == FurnitureType.EntranceArch) hasEntranceArch = true;
             placed.Add((entry, p.Seed, candidate));
             if (takesFloor) AddOutdoorTakenRects(taken, model, candidate);
         }
-        if (!hasShopCounter && !GuildHall.StartEmpty)
-            EnsureShopCounterPlaced(taken);
+        if (!hasCounter && !GuildHall.StartEmpty) PlaceFurnishedCounter(taken);
         RefreshAmbience();
         if (refunded > 0)
             Log(refunded == 1 ? "Se devolvió 1 pieza que no cabía en el nuevo edificio y se reembolsó su costo"
@@ -686,7 +692,6 @@ public partial class GuildBootstrap : MonoBehaviour
         ArenaBootstrap.ClearConsumableHandover();
         GuildHall.StartEmpty = true;
         BuildHall(rng.Next());
-        if (!GuildHall.StartEmpty) EnsureShopCounterPlaced(new List<Rect>(hallTaken));
         SpawnPlayerBody(); // the new guild has no character yet: the old body goes
         if (building) Select(selected); // the preview takes the new style
         ClosePartyNote();
@@ -767,15 +772,15 @@ public partial class GuildBootstrap : MonoBehaviour
         GUI.color = prev;
     }
 
-    bool AtCounter => GuildHall.HasCounterPlaced && (counterMode || Vector3.Distance(player.transform.position, GuildHall.Counter) < CounterReach);
+    bool AtCounter => GuildHall.HasCounterPlaced && (counterMode || GuildHall.NearCounter(player.transform.position, CounterReach));
 
-    // The placed Mostrador de Tienda; null if there is none.
+    // The shop's end of the counter; null while no counter stands.
     public Transform ShopCounterPiece
     {
         get
         {
             foreach (var (entry, _, piece) in placed)
-                if (Catalog[entry].building == Building.ShopCounter && piece) return piece.transform;
+                if (IsCounter(entry) && piece) return piece.transform.Find(GuildBuilding.ShopEnd);
             return null;
         }
     }
@@ -791,8 +796,8 @@ public partial class GuildBootstrap : MonoBehaviour
         Vector3 pos = player.transform.position;
         float reach = facing ? ShopCounterOpenReach : ShopCounterReach;
         foreach (var (entry, _, piece) in placed)
-            if (Catalog[entry].building == Building.ShopCounter && piece && Vector3.Distance(pos, piece.transform.position) <= reach
-                && (!facing || Facing(piece.transform.position)))
+            if (IsCounter(entry) && piece && Vector3.Distance(pos, piece.transform.Find(GuildBuilding.ShopEnd).position) <= reach
+                && (!facing || (GuildHall.OnShopEnd(pos) && Facing(GuildHall.CounterAcross(pos)))))
                 return true;
         return false;
     }
@@ -1257,13 +1262,14 @@ public partial class GuildBootstrap : MonoBehaviour
     static bool QueueSpotsOverlap(Vector3 a, Vector3 b) =>
         Mathf.Abs(a.x - b.x) < QueueSpotOverlapTolerance && Mathf.Abs(a.z - b.z) < QueueSpotOverlapTolerance;
 
-    static Vector3 ClaimQueueSpot(float x, int depth, List<Vector3> occupied)
+    // The first place of a queue, from `depth` back, that nobody has taken and nothing covers.
+    Vector3 ClaimQueueSpot(float lane, int depth, List<Vector3> occupied)
     {
-        Vector3 spot = GuildHall.QueueLineSpot(x, depth);
-        while (occupied.Exists(o => QueueSpotsOverlap(o, spot)))
+        Vector3 spot = GuildHall.QueueLineSpot(lane, depth);
+        while (QueuePlaceCovered(lane, depth) || occupied.Exists(o => QueueSpotsOverlap(o, spot)))
         {
-            Vector3 stepped = GuildHall.ClampReceptionSpot(new Vector3(spot.x, spot.y, spot.z - GuildHall.CounterQueueStepZ));
-            if (Mathf.Abs(stepped.z - spot.z) < QueueSpotClampEpsilon) break;
+            Vector3 stepped = GuildHall.QueueLineSpot(lane, ++depth);
+            if ((stepped - spot).sqrMagnitude < QueueSpotClampEpsilon * QueueSpotClampEpsilon) break;
             spot = stepped;
         }
         occupied.Add(spot);
@@ -1290,15 +1296,14 @@ public partial class GuildBootstrap : MonoBehaviour
         if (forceBoss || activeWindows == 0)
         {
             assignedWindow = -1;
-            leader.SetCounterSpot(ClaimQueueSpot(GuildHall.BossCounterSpotX, bossDepth++, queueOccupiedScratch));
+            leader.SetCounterSpot(ClaimQueueSpot(GuildHall.BossLane, bossDepth++, queueOccupiedScratch));
             return;
         }
         int w = assignedWindow >= 0 && assignedWindow < activeWindows
             ? assignedWindow
             : ShortestWindowLine(activeWindows);
         assignedWindow = w;
-        float x = GuildHall.WindowSpot(w, activeWindows).x;
-        leader.SetCounterSpot(ClaimQueueSpot(x, queueDepthByWindowScratch[w]++, queueOccupiedScratch));
+        leader.SetCounterSpot(ClaimQueueSpot(GuildHall.CounterLane(GuildHall.CounterLevel, w), queueDepthByWindowScratch[w]++, queueOccupiedScratch));
     }
 
     // Assigns single-file queue positions in front of each active receptionist window (or the Boss spot when none is hired).
@@ -1366,17 +1371,17 @@ public partial class GuildBootstrap : MonoBehaviour
         foreach (var other in NpcsThisFrame())
         {
             if (!other || other == forNpc || other.Current != AdventurerNpc.State.ToCounter) continue;
-            Vector3 d = other.CounterDestination;
-            queueOccupiedScratch.Add(d);
+            queueOccupiedScratch.Add(other.CounterDestination);
+            float along = GuildHall.CounterLocal(other.CounterDestination).x;
             if (activeWindows == 0)
             {
-                if (Mathf.Abs(d.x - GuildHall.BossCounterSpotX) < QueueSpotOverlapTolerance) bossDepth++;
+                if (Mathf.Abs(along - GuildHall.BossLane) < QueueSpotOverlapTolerance) bossDepth++;
             }
             else
             {
                 for (int w = 0; w < activeWindows; w++)
                 {
-                    if (Mathf.Abs(d.x - GuildHall.WindowSpot(w, activeWindows).x) < QueueSpotOverlapTolerance)
+                    if (Mathf.Abs(along - GuildHall.CounterLane(GuildHall.CounterLevel, w)) < QueueSpotOverlapTolerance)
                     {
                         queueDepthByWindowScratch[w]++;
                         break;
@@ -1386,10 +1391,10 @@ public partial class GuildBootstrap : MonoBehaviour
         }
 
         if (activeWindows == 0)
-            return ClaimQueueSpot(GuildHall.BossCounterSpotX, bossDepth, queueOccupiedScratch);
+            return ClaimQueueSpot(GuildHall.BossLane, bossDepth, queueOccupiedScratch);
 
         int bestW = ShortestWindowLine(activeWindows);
-        return ClaimQueueSpot(GuildHall.WindowSpot(bestW, activeWindows).x, queueDepthByWindowScratch[bestW], queueOccupiedScratch);
+        return ClaimQueueSpot(GuildHall.CounterLane(GuildHall.CounterLevel, bestW), queueDepthByWindowScratch[bestW], queueOccupiedScratch);
     }
 
     const float BoardStandDistance = 1.0f;         // metres in front of the mission board wall
@@ -2037,7 +2042,7 @@ public partial class GuildBootstrap : MonoBehaviour
         if (preferred != null) Say(npc, "board", 0.5);
         if (mission.IsDungeon)
         {
-            if (party.Count == 0 && order != AdventurerNpc.Order.Party && !mission.IsAscension)
+            if (goesAlone)
             {
                 var plan = guild.PlanSolo(a, mission, options, out bool alone);
                 if (alone)
@@ -2548,7 +2553,7 @@ public partial class GuildBootstrap : MonoBehaviour
         int filled = guild.FillCanteens(guild.PlayerAdventurer); // null: the Boss
         ShowFloatingNote(filled > 0 ? $"Llenaste {filled} {(filled == 1 ? "cantimplora" : "cantimploras")}"
             : guild.PlayerCanteens() > 0 ? "No tienes cantimploras vacías."
-            : "No tienes cantimploras: se compran en el Mostrador de Tienda.");
+            : "No tienes cantimploras: se compran en la tienda del mostrador.");
     }
 
     // ---------- Bread trade and campfires ----------
@@ -3840,7 +3845,7 @@ public partial class GuildBootstrap : MonoBehaviour
         }
         if (AtShopCounterFacing)
         {
-            title = Loc.T("Mostrador de Tienda", "Shop Counter");
+            title = Loc.T("Tienda del gremio", "Guild Shop");
             rows.Add(("E", BossRole && ArrivedTradeRequest is CounterRequest trade
                 ? (Loc.IsEnglish ? $"Serve {trade.Party[0].Data.ShownName}" : $"Atender a {trade.Party[0].Data.ShownName}")
                 : Loc.T("Abrir mostrador", "Open counter")));

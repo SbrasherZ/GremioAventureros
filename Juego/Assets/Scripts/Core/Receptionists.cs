@@ -29,6 +29,7 @@ namespace AdventurersGuild.Core
         public static readonly int[] ReceptionistTierPrices = { 100, 200, 400, 800 };
         public static readonly double[] ReceptionistProcessSeconds = { 30, 25, 20, 15 };
 
+        // The counter's own level (CounterRules) caps the windows too.
         static readonly (int windows, int maxTier)[] ReceptionistLadder =
         {
             (1, 0), // F
@@ -36,15 +37,15 @@ namespace AdventurersGuild.Core
             (2, 1), // D
             (3, 1), // C
             (3, 2), // B
-            (4, 2), // A
-            (4, 3), // S
+            (3, 2), // A
+            (3, 3), // S
         };
 
         readonly List<ReceptionistShift> receptionists = new List<ReceptionistShift>();
 
         public IReadOnlyList<ReceptionistShift> Receptionists => receptionists;
         public bool ReceptionistHired => receptionists.Count > 0;
-        public int MaxWindows => ReceptionistLadder[(int)Rank].windows;
+        public int MaxWindows => Math.Min(ReceptionistLadder[(int)Rank].windows, CounterLevel);
         public int MaxReceptionistTier => ReceptionistLadder[(int)Rank].maxTier;
 
         public static int ReceptionistPrice(int tier)

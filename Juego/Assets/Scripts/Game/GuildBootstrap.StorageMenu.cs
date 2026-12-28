@@ -883,7 +883,7 @@ public partial class GuildBootstrap
         {
             GUILayout.Space(Mathf.Round(6f * s));
             UiTheme.Note(Loc.T(
-                "Para preparar pociones hace falta el Libro de Alquimista Principiante (Mostrador de Tienda, Libros de trabajo).",
+                "Para preparar pociones hace falta el Libro de Alquimista Principiante (tienda del mostrador, Libros de trabajo).",
                 "Brewing potions requires the Beginner Alchemist Tome (Shop Counter → Trade manuals)."),
                 pauseBodyStyle, UiTheme.Tone.Risk);
         }

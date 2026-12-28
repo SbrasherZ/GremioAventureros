@@ -22,6 +22,7 @@ namespace AdventurersGuild.Core
         public List<int> UnlockedLicenses; // v0.2.8: GuildLicense enum indices
         public int ActivePet; // v0.3.0: GuildPetKind enum index
         public int PetBond;   // v0.3.0: 0..100 mascot bond
+        public int CounterLevel; // version 88: 1..3; older saves: by the guild's rank
         public int WallLevel; // v0.3.0: 0..5 progressive town wall level
         public int NextTournamentDay; // version 86; older saves: 0, may hold one now
         public bool TavernWaiter;     // version 86; older saves: not hired
@@ -648,7 +649,8 @@ namespace AdventurersGuild.Core
         // 85: dungeon overflows, world events & tavern feasts.
         // 86: tournament cooldown, the tavern's hired waiter and the weapon on the mannequin; older saves: none. BareHall: see SaveData.
         // 87: the new hall (decision 2026-12-27): the class room moved east of Reception, the Boss's quarters are gone; see ToNewHall.
-        public const int Version = 87;
+        // 88: one counter, with levels (decision 2026-12-27); the shop counter leaves Placements, its end of the counter takes over.
+        public const int Version = 88;
         const int OldDisplayCaseMaxLevel = 3;
         // A save from before happiness: each grudge already cost what a snub costs now. Never below 1, so nobody leaves on load.
         public static int OldSaveHappiness(int grudges) => Math.Max(1, Guild.StartHappiness + Guild.SnubHappiness * Math.Max(0, grudges));
@@ -1029,6 +1031,11 @@ namespace AdventurersGuild.Core
             }
             if (data.Version < 79) OldTunicToDress(data.PlayerGear?.Armour, data.BossClass, data.PlayerFemale);
             if (data.Version < 87) ToNewHall(data.Placements);
+            if (data.Version < 88)
+            {
+                data.CounterLevel = CounterRules.LevelForRank(data.GuildRank);
+                data.Placements?.RemoveAll(p => p.Piece == null && p.Type == Building.ShopCounter);
+            }
             data.Version = Version;
             return data;
         }
@@ -1151,7 +1158,7 @@ namespace AdventurersGuild.Core
                 UnlockedLicenses = g.UnlockedLicenses.Count > 0 ? new List<int>(System.Linq.Enumerable.Select(g.UnlockedLicenses, l => (int)l)) : null,
                 ActivePet = (int)g.ActivePet,
                 PetBond = g.PetBond,
-                WallLevel = g.WallLevel,
+                WallLevel = g.WallLevel, CounterLevel = g.CounterLevel,
                 SecretInvasionPool = g.SecretInvasionPool,
                 NextTournamentDay = g.NextTournamentDay,
                 TavernWaiter = g.TavernWaiter,
@@ -1388,6 +1395,7 @@ namespace AdventurersGuild.Core
                 g.ActivePet = (GuildPetKind)d.ActivePet;
             g.PetBond = Math.Clamp(d.PetBond, 0, GuildPetRules.MaxBond);
             g.WallLevel = Math.Clamp(d.WallLevel, 0, WallRules.MaxLevel);
+            g.CounterLevel = Math.Clamp(d.CounterLevel, 1, CounterRules.MaxLevel);
             g.NextTournamentDay = Math.Max(0, d.NextTournamentDay);
             g.SecretInvasionPool = Math.Clamp(d.SecretInvasionPool, 0, SiegeEscalationRules.MaxPool);
             if (story != null) g.Story = story;

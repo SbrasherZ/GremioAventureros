@@ -47,8 +47,6 @@ public partial class GuildBootstrap
         (FurnitureType.Torch, null, 20, null),
         (FurnitureType.Chandelier, null, 60, null),
         (FurnitureType.Hearth, null, 120, null),
-        // Last, so the keys and the order of the four buildings above stay as they were.
-        (FurnitureType.Counter, Building.ShopCounter, 0, "mueve el mostrador existente gratis (no se compra otro)"),
         (FurnitureType.ManaLamp, null, ManaLampCost, null),
         (FurnitureType.PlazaBench, null, PlazaBenchCost, null),
         (FurnitureType.FlowerPot, null, FlowerPotCost, null),
@@ -75,7 +73,7 @@ public partial class GuildBootstrap
         (FurnitureType.SmallWell, null, SmallWellCost, null),
         (FurnitureType.AlchemyTable, null, AlchemyTableCost, "Estación de alquimia (E): prepara pociones y antídotos"),
         // Essential free guild pieces for empty-start customizable halls (appended last so saved catalog indices stay valid).
-        (FurnitureType.Counter, null, 0, "Mostrador de Misiones (gratis): atiende grupos y pedidos con vista previa de filas"),
+        (FurnitureType.Counter, null, 0, "Mostrador (gratis): misiones a la izquierda y tienda a la derecha, con vista previa de filas"),
         (FurnitureType.StorageRack, null, 0, "Estantería de Almacén (gratis): abre [E] Almacén y se llena visualmente según tu stock"),
         (FurnitureType.ClassCrystal, null, 0, "Cristal de Vocación (gratis): permite verificar o elegir tu clase"),
         (FurnitureType.BossDesk, null, 0, "Escritorio y Sillón del Jefe (gratis): abre la Oficina del Jefe"),
@@ -149,7 +147,6 @@ public partial class GuildBootstrap
             Building.MissionBoard => "+20% reward and +1 dungeon per day",
             Building.AppraisalCrystal => "+15% weapon and dungeon appraisal accuracy",
             Building.Tavern => "+5% guild share on Crown contracts",
-            Building.ShopCounter => "moves the existing shop counter for free (no duplicate)",
             _ => Catalog[entry].model == FurnitureType.AlchemyTable
                 ? "Alchemy station (E): brew potions and antidotes"
                 : Catalog[entry].effect,
@@ -167,7 +164,7 @@ public partial class GuildBootstrap
     float WidthOf(int entry)
     {
         var item = Catalog[entry];
-        if (item.building == Building.ShopCounter) return Furniture.ShopCounterLength;
+        if (item.model == FurnitureType.Counter) return GuildHall.CounterLength(guild?.CounterLevel ?? 1);
         if (item.model == FurnitureType.EntranceArch)
         {
             var plan = ActiveTownPlan();
@@ -203,29 +200,74 @@ public partial class GuildBootstrap
         target.Add(Furniture.Footprint(piece));
     }
 
-    static Vector3 ShopCounterDefaultSpot() => new Vector3(GuildHall.Counter.x + 4.5f, 0f, GuildHall.Counter.z);
+    static bool IsCounter(int entry) => Catalog[entry].model == FurnitureType.Counter;
+    int PlacedCounter => placed.FindIndex(q => IsCounter(q.entry) && q.piece);
 
-    void EnsureShopCounterPlaced(List<Rect> taken)
+    static Vector3 CounterDefaultSpot() => GuildHall.CounterDefault;
+
+    // Guilds founded before the bare hall start with their counter standing.
+    void PlaceFurnishedCounter(List<Rect> taken)
     {
-        int entry = System.Array.FindIndex(Catalog, c => c.building == Building.ShopCounter);
-        if (entry < 0) return;
-        for (int i = 0; i < placed.Count; i++)
-            if (Catalog[placed[i].entry].building == Building.ShopCounter && placed[i].piece) return;
-
-        int seed = rng != null ? rng.Next() : hallSeed;
-        var desired = ShopCounterDefaultSpot();
-        var rot = Quaternion.identity; // front (-z) faces south into Reception
-        var candidate = Make(entry, desired, rot, seed);
-        var fp = Furniture.Footprint(candidate);
-        if (!GuildHall.Fits(fp, taken)
-            && GuildHall.TryNearestFreeSpot(candidate, desired, takesFloor: true, taken, out var spot, out var freeRot))
+        int entry = System.Array.FindIndex(Catalog, c => c.model == FurnitureType.Counter), seed = rng != null ? rng.Next() : hallSeed;
+        var piece = Make(entry, CounterDefaultSpot(), Quaternion.identity, seed);
+        if (!GuildHall.Fits(Furniture.Footprint(piece), taken)
+            && GuildHall.TryNearestFreeSpot(piece, CounterDefaultSpot(), takesFloor: true, taken, out var spot, out var rot))
         {
-            candidate.transform.SetPositionAndRotation(spot, freeRot);
-            fp = Furniture.Footprint(candidate);
+            piece.transform.SetPositionAndRotation(spot, rot);
+            SyncMovedEssentialPiece(entry, piece);
         }
-        placed.Add((entry, seed, candidate));
-        taken.Add(fp);
+        placed.Add((entry, seed, piece));
+        taken.Add(Furniture.Footprint(piece));
         nextLampScan = 0f;
+    }
+
+    static readonly float[] CounterShifts = { 0f, -0.5f, 0.5f, -1f, 1f, -1.5f, 1.5f }; // metres along itself, to make room for a longer one
+
+    // The next level in the counter's place, moved along itself if that makes it fit. Says why not, and then costs nothing.
+    public bool UpgradeCounter()
+    {
+        int at = PlacedCounter;
+        if (guild.CounterUpgradeLack() != Guild.UpgradeLack.None) return false;
+        if (at < 0) { Log("Coloca primero el mostrador (B → Funcionales)"); return false; }
+        var (entry, seed, old) = placed[at];
+        int level = guild.CounterLevel + 1;
+        var trial = Furniture.Create(FurnitureType.Counter, seed, style, width: GuildHall.CounterLength(level));
+        var rot = old.transform.rotation;
+        Vector3? place = null;
+        foreach (float shift in CounterShifts)
+        {
+            var pos = old.transform.position + rot * Vector3.right * shift;
+            trial.transform.SetPositionAndRotation(pos, rot);
+            if (!Fits(entry, pos, rot.eulerAngles.y, Furniture.Footprint(trial), at)) continue;
+            place = pos;
+            break;
+        }
+        trial.SetActive(false);
+        Destroy(trial);
+        if (!(place is Vector3 spot))
+        {
+            Log($"El mostrador de nivel {level} mide {GuildHall.CounterLength(level):0.0} m y no entra ahí: hazle lugar o muévelo (no se cobró nada)");
+            return false;
+        }
+        if (!guild.UpgradeCounter()) return false;
+        old.SetActive(false);
+        Destroy(old);
+        placed[at] = (entry, seed, Make(entry, spot, rot, seed));
+        nextLampScan = 0f;
+        GuildSfx.PlayWoodPlace();
+        Log($"Mostrador mejorado a nivel {level}: {level} filas de misiones");
+        WarnOfCoveredQueues();
+        Save();
+        return true;
+    }
+
+    void WarnOfCoveredQueues()
+    {
+        nextQueueCheck = 0f;
+        int at = PlacedCounter;
+        if (at < 0) return;
+        var piece = placed[at].piece.transform;
+        if (QueueWarning(piece.position, piece.eulerAngles.y, guild.CounterLevel) is string warning) Log(warning);
     }
 
     readonly List<(int entry, int seed, GameObject piece)> placed = new List<(int, int, GameObject)>();
@@ -339,7 +381,7 @@ public partial class GuildBootstrap
         float yaw = rotation.eulerAngles.y;
         if (item.building == null && item.model == FurnitureType.Counter)
         {
-            GuildHall.SetCounterPlacement(position, yaw);
+            GuildHall.SetCounterPlacement(position, yaw, guild?.CounterLevel ?? 1);
         }
         else if (item.model == FurnitureType.ClassCrystal)
         {
@@ -527,30 +569,33 @@ public partial class GuildBootstrap
             notices: model == FurnitureType.MissionBoard ? (guild?.OpenContracts ?? -1) : -1,
             width: WidthOf(entry));
         ghost.name = "Vista previa"; // no collider: the Boss walks through the preview
-        if (model == FurnitureType.Counter)
-            AttachQueuePreview(ghost, isShopCounter: Catalog[entry].building == Building.ShopCounter);
+        if (model == FurnitureType.Counter) AttachQueuePreview(ghost, guild?.CounterLevel ?? 1);
         EnsureMarker();
     }
 
-    // Renders holographic floor lanes showing where NPCs queue (-Z front) and staff stand (+Z back) when placing counters.
-    static void AttachQueuePreview(GameObject ghost, bool isShopCounter)
+    static readonly Color LaneMissions = new Color(0.20f, 0.80f, 1f), LaneShop = new Color(0.98f, 0.80f, 0.24f), LaneStaff = new Color(0.98f, 0.56f, 0.16f), LaneCovered = new Color(1f, 0.16f, 0.12f);
+    const float LaneAlpha = 0.42f, LaneGlow = 1.3f, LaneWidth = 0.82f, LanePlace = 0.56f;
+    readonly List<Material> previewLanes = new List<Material>(); // one per queue: it turns red when something stands in it
+    string previewQueueWarning;
+
+    // Lights on the floor where customers will queue (missions blue, shop gold) and the staff stand (amber).
+    void AttachQueuePreview(GameObject ghost, int level)
     {
         ProceduralMesh.Init();
         var root = new GameObject("VistaPreviaFila");
         root.transform.SetParent(ghost.transform, false);
         root.AddComponent<QueuePreviewMarker>();
+        foreach (var old in previewLanes) Destroy(old);
+        previewLanes.Clear();
+        previewQueueWarning = null;
 
-        var npcMat = CombatFx.Transparent(new Color(0.18f, 0.78f, 1.0f, 0.42f), new Color(0.20f, 0.85f, 1.0f) * 1.4f);
-        var bossMat = CombatFx.Transparent(new Color(0.98f, 0.80f, 0.24f, 0.48f), new Color(1.0f, 0.82f, 0.28f) * 1.4f);
-        var staffMat = CombatFx.Transparent(new Color(0.98f, 0.56f, 0.16f, 0.34f), new Color(1.0f, 0.58f, 0.18f) * 1.1f);
-
-        void Strip(string name, Material mat, Vector3 pos, Vector3 scale, Mesh mesh = null)
+        void Strip(string name, Material mat, Vector3 pos, Vector3 scale, Mesh mesh)
         {
             var go = new GameObject(name, typeof(MeshFilter), typeof(MeshRenderer));
             go.transform.SetParent(root.transform, false);
             go.transform.localPosition = pos;
             go.transform.localScale = scale;
-            go.GetComponent<MeshFilter>().sharedMesh = mesh ? mesh : ProceduralMesh.cube;
+            go.GetComponent<MeshFilter>().sharedMesh = mesh;
             var r = go.GetComponent<MeshRenderer>();
             r.sharedMaterial = mat;
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
@@ -558,26 +603,48 @@ public partial class GuildBootstrap
         }
 
         const float y = 0.045f;
-        if (isShopCounter)
+        float run = (QueuePlacesChecked - 1) * GuildHall.CounterQueueStepZ;
+        for (int lane = 0; lane <= level; lane++)
         {
-            Strip("CarrilTienda", bossMat, new Vector3(0f, y, -2.05f), new Vector3(0.85f, 0.01f, 2.25f));
-            for (int i = 0; i < 3; i++)
-                Strip($"Cliente_{i}", bossMat, new Vector3(0f, y + 0.01f, -1.25f - i * 0.85f), new Vector3(0.56f, 0.012f, 0.56f), ProceduralMesh.cylinder);
-            Strip("ZonaVendedor", staffMat, new Vector3(0f, y, 1.05f), new Vector3(2.8f, 0.01f, 0.85f));
+            var mat = LaneMaterial(lane == level ? LaneShop : LaneMissions);
+            previewLanes.Add(mat);
+            float x = GuildHall.CounterLane(level, lane);
+            Strip($"Carril_{lane}", mat, new Vector3(x, y, QueueFirstZ - run * 0.5f), new Vector3(LaneWidth, 0.01f, run + LaneWidth), ProceduralMesh.cube);
+            for (int i = 0; i < QueuePlacesChecked; i++)
+                Strip($"Lugar_{lane}_{i}", mat, new Vector3(x, y + 0.01f, QueueFirstZ - i * GuildHall.CounterQueueStepZ), new Vector3(LanePlace, 0.012f, LanePlace), ProceduralMesh.cylinder);
         }
-        else
-        {
-            // Boss approval line on +X (matches GuildHall.BossCounterOffsetX = 1.7f) + receptionist line on -X.
-            Strip("CarrilJefe", bossMat, new Vector3(1.7f, y, -2.35f), new Vector3(0.82f, 0.01f, 2.85f));
-            Strip("CarrilRecep", npcMat, new Vector3(-0.7f, y, -2.35f), new Vector3(0.82f, 0.01f, 2.85f));
-            for (int i = 0; i < 4; i++)
-            {
-                float z = -1.45f - i * GuildHall.CounterQueueStepZ;
-                Strip($"FilaJefe_{i}", bossMat, new Vector3(1.7f, y + 0.01f, z), new Vector3(0.56f, 0.012f, 0.56f), ProceduralMesh.cylinder);
-                if (i < 3) Strip($"FilaRecep_{i}", npcMat, new Vector3(-0.7f, y + 0.01f, z), new Vector3(0.56f, 0.012f, 0.56f), ProceduralMesh.cylinder);
-            }
-            Strip("ZonaStaff", staffMat, new Vector3(0f, y, 1.15f), new Vector3(4.8f, 0.01f, 0.90f));
-        }
+        Strip("ZonaPersonal", LaneMaterial(LaneStaff), new Vector3(0f, y, GuildHall.CounterStaffZ), new Vector3(GuildHall.CounterLength(level) - 0.4f, 0.01f, 0.85f), ProceduralMesh.cube);
+    }
+
+    // Its own copy: CombatFx hands the same material to everyone who asks for a colour, and these are tinted one by one.
+    static Material LaneMaterial(Color c) => new Material(CombatFx.Transparent(new Color(c.r, c.g, c.b, LaneAlpha), c * LaneGlow));
+
+    static void TintLane(Material m, Color c)
+    {
+        m.SetColor("_BaseColor", new Color(c.r, c.g, c.b, LaneAlpha));
+        m.SetColor("_EmissionColor", c * LaneGlow);
+    }
+
+    // For tests: the preview of a piece at a place, as the Boss sees it while building.
+    public GameObject PreviewForPictures(FurnitureType model, Vector3 position, float yaw)
+    {
+        int entry = CatalogEntryOf(model);
+        CreateGhost(entry, ghostSeed);
+        ghost.transform.SetPositionAndRotation(position, Quaternion.Euler(0f, yaw, 0f));
+        SyncQueuePreview(entry);
+        return ghost;
+    }
+
+    // Each frame the counter's preview moves: red queues where something stands, and the words for it.
+    void SyncQueuePreview(int entry)
+    {
+        if (!IsCounter(entry)) { previewQueueWarning = null; return; }
+        int level = guild.CounterLevel;
+        var at = ghost.transform.position;
+        float yaw = ghost.transform.eulerAngles.y;
+        for (int lane = 0; lane <= level && lane < previewLanes.Count; lane++)
+            TintLane(previewLanes[lane], QueueBlocker(at, yaw, level, lane) != null ? LaneCovered : lane == level ? LaneShop : LaneMissions);
+        previewQueueWarning = QueueWarning(at, yaw, level);
     }
 
     void SyncBuildCursor(bool freeCursor)
@@ -710,12 +777,12 @@ public partial class GuildBootstrap
         if (!Furniture.TakesFloor(model)) return GuildHall.Inside(footprint); // rugs and chandeliers go under or over
         var p = player.transform.position;
         var taken = new List<Rect>(hallTaken) { Rect.MinMaxRect(p.x - 0.45f, p.z - 0.45f, p.x + 0.45f, p.z + 0.45f) };
-        bool movingShopCounter = Catalog[entry].building == Building.ShopCounter;
+        bool movingCounter = IsCounter(entry);
         for (int i = 0; i < placed.Count; i++)
         {
             if (i == ignorePlacedIndex || !placed[i].piece) continue;
             var q = placed[i];
-            if (movingShopCounter && Catalog[q.entry].building == Building.ShopCounter) continue;
+            if (movingCounter && IsCounter(q.entry)) continue;
             if (Furniture.TakesFloor(Catalog[q.entry].model)) taken.Add(Furniture.Footprint(q.piece));
         }
         return GuildHall.Fits(footprint, taken);
@@ -829,6 +896,7 @@ public partial class GuildBootstrap
         var footprint = Furniture.Footprint(ghost);
         bool fits = Fits(entry, snapPos, snapYaw, footprint, movingPieceIndex);
         ShowMarker(footprint, green: fits);
+        SyncQueuePreview(entry);
 
         if (justPicked || altHeld || !mouse.leftButton.wasPressedThisFrame) return;
         if (!fits) { LogRefusal(entry, movingPieceIndex); return; }
@@ -840,6 +908,7 @@ public partial class GuildBootstrap
         movingPieceIndex = -1;
         nextLampScan = 0f;
         Log($"Movido: {NameOf(moved.entry)}");
+        WarnOfCoveredQueues();
         Select(selected);
         Save();
     }
@@ -851,7 +920,7 @@ public partial class GuildBootstrap
         Vector3 pos = piece.transform.position;
         float yaw = piece.transform.rotation.eulerAngles.y;
         if (item.building == null && item.model == FurnitureType.Counter)
-            GuildHall.SetCounterPlacement(pos, yaw);
+            GuildHall.SetCounterPlacement(pos, yaw, guild?.CounterLevel ?? 1);
         else if (item.model == FurnitureType.ClassCrystal)
             GuildHall.SetCrystalPlacement(pos);
         else if (item.model == FurnitureType.MissionBoard && GuildHall.HallBoard == piece)
@@ -881,6 +950,7 @@ public partial class GuildBootstrap
             if (b == Building.Table) lastCapacity = Mathf.Min(lastCapacity, guild.Capacity);
         }
         else storedPieces.Add((entryIndex, seed)); // kept, not refunded: no copper from selling back what materials paid for
+        if (IsCounter(entryIndex)) GuildHall.ClearCounterPlacement();
         if (piece == GuildHall.HallBoard)
             GuildHall.SetHallBoard(null, Vector3.zero, 0f);
         piece.SetActive(false);
@@ -921,15 +991,13 @@ public partial class GuildBootstrap
             return;
         }
         if (!fits) { LogRefusal(selected); return; }
-        if (entry.building == Building.ShopCounter)
+        if (IsCounter(selected) && PlacedCounter is int existing && existing >= 0) // there is only one: it moves
         {
-            int existing = placed.FindIndex(q => Catalog[q.entry].building == Building.ShopCounter && q.piece);
-            if (existing >= 0)
-                placed[existing].piece.transform.SetPositionAndRotation(ghost.transform.position, ghost.transform.rotation);
-            else
-                Place(selected, ghost.transform.position, ghost.transform.rotation, ghostSeed);
-        GuildSfx.PlayWoodPlace();
+            placed[existing].piece.transform.SetPositionAndRotation(ghost.transform.position, ghost.transform.rotation);
+            SyncMovedEssentialPiece(selected, placed[existing].piece);
+            GuildSfx.PlayWoodPlace();
             Log($"Movido: {NameOf(selected)}");
+            WarnOfCoveredQueues();
             Save();
             return;
         }
@@ -954,6 +1022,7 @@ public partial class GuildBootstrap
         Place(selected, ghost.transform.position, ghost.transform.rotation, ghostSeed);
         GuildSfx.PlayWoodPlace();
         Log(stored >= 0 ? $"Colocado: {NameOf(selected)} (guardado)" : $"Construido: {NameOf(selected)}");
+        if (IsCounter(selected) || (Furniture.TakesFloor(entry.model) && !Furniture.IsOutdoor(entry.model))) WarnOfCoveredQueues();
         if (stored < 0 && entry.building == null && Furniture.IsOutdoor(entry.model))
             guild.News.Add(guild.Day, NewsKind.NewPiece, ("X", NameOf(selected)));
         ghostSeed = rng.Next(); // the next one is another variant
@@ -1070,6 +1139,7 @@ public partial class GuildBootstrap
         else
         {
             ShowMarker(footprint, green: fits);
+            SyncQueuePreview(selected);
         }
 
         if (altHeld || !mouse.leftButton.wasPressedThisFrame) return;

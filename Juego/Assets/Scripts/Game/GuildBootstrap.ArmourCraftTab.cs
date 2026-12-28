@@ -78,7 +78,7 @@ public partial class GuildBootstrap
         if (level <= 0)
             UiTheme.Note(Loc.IsEnglish
                 ? $"Requires the Apprentice {DisplayText.Of(craftJob)} Manual (Supply Counter → Trade Manuals)."
-                : $"Para fabricar hace falta el Libro de {DisplayText.Of(craftJob)} Principiante (Mostrador de Tienda, Libros de trabajo).", pauseBodyStyle, UiTheme.Tone.Risk);
+                : $"Para fabricar hace falta el Libro de {DisplayText.Of(craftJob)} Principiante (tienda del mostrador, Libros de trabajo).", pauseBodyStyle, UiTheme.Tone.Risk);
         else
             UiTheme.Note(Loc.IsEnglish
                 ? $"Quality at your level: {Percent(min)} to {Percent(max)} (Crown stock is {Percent(ArmouryTuning.QualityMin)}). "

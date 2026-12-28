@@ -57,13 +57,14 @@ namespace AdventurersGuild.Core.Tests
                 (Rank.D, 2, 1),
                 (Rank.C, 3, 1),
                 (Rank.B, 3, 2),
-                (Rank.A, 4, 2),
-                (Rank.S, 4, 3),
+                (Rank.A, 3, 2),
+                (Rank.S, 3, 3),
             };
 
             foreach (var (rank, windows, maxTier) in expected)
             {
-                var g = new Guild { Rank = rank, Copper = 10000 };
+                Assert.AreEqual(1, new Guild { Rank = rank }.MaxWindows, "a small counter has one window, whatever the rank");
+                var g = new Guild { Rank = rank, Copper = 10000, CounterLevel = CounterRules.MaxLevel };
                 Assert.AreEqual(windows, g.MaxWindows, $"{rank} windows");
                 Assert.AreEqual(maxTier, g.MaxReceptionistTier, $"{rank} max tier");
 
@@ -88,7 +89,7 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void EarlyDismissalRefundsNothing()
         {
-            var g = new Guild { Rank = Rank.E, Copper = 500 };
+            var g = new Guild { Rank = Rank.E, Copper = 500, CounterLevel = CounterRules.MaxLevel };
             var rng = new Random(5);
             Assert.IsTrue(g.HireReceptionist(0, rng));
             Assert.IsTrue(g.HireReceptionist(0, rng));
@@ -114,7 +115,7 @@ namespace AdventurersGuild.Core.Tests
         public void ShiftEndsAfterEightGameHoursWithoutAutoRenew()
         {
             var rng = new Random(11);
-            var g = new Guild { Rank = Rank.E, Copper = 1000 };
+            var g = new Guild { Rank = Rank.E, Copper = 1000, CounterLevel = CounterRules.MaxLevel };
             g.Advance(0, rng, Name); // day 1 at 06:00, ElapsedHours = 0
             Assert.IsTrue(g.HireReceptionist(0, rng));
             int copperAfterHire = g.Copper;
@@ -166,7 +167,7 @@ namespace AdventurersGuild.Core.Tests
         public void QueuePatienceCapScalesWithQueueAndActiveWindows()
         {
             // Boss only (no receptionists on shift): expected service = CounterPatienceSeconds (60 s).
-            var g = new Guild { Rank = Rank.S, Copper = 5000 };
+            var g = new Guild { Rank = Rank.S, Copper = 5000, CounterLevel = CounterRules.MaxLevel };
             Assert.AreEqual(Guild.CounterPatienceSeconds, Guild.ExpectedCounterServiceSeconds(g.Receptionists, g.MaxWindows), 1e-9);
             Assert.AreEqual(120.0, g.QueuePatienceCap(0, g.MaxWindows), 1e-9);
             Assert.AreEqual(360.0, g.QueuePatienceCap(2, g.MaxWindows), 1e-9);
@@ -187,7 +188,7 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(90.0, g.QueuePatienceCap(2, g.MaxWindows), 1e-9);
 
             // Mixed tiers use the slowest active tier divided by active windows; physical windowCapacity caps active windows.
-            var mixed = new Guild { Rank = Rank.S, Copper = 5000 };
+            var mixed = new Guild { Rank = Rank.S, Copper = 5000, CounterLevel = CounterRules.MaxLevel };
             Assert.IsTrue(mixed.HireReceptionist(1, rng)); // 25 s
             Assert.IsTrue(mixed.HireReceptionist(3, rng)); // 15 s
             Assert.AreEqual(12.5, Guild.ExpectedCounterServiceSeconds(mixed.Receptionists, mixed.MaxWindows), 1e-9);
@@ -217,7 +218,7 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void SaveRoundTripAndPreV36Migration()
         {
-            var g = new Guild { Rank = Rank.S, Copper = 2000, Day = 2, DayTime = 4 * Guild.HourSeconds, Seed = 77 };
+            var g = new Guild { Rank = Rank.S, CounterLevel = CounterRules.MaxLevel, Copper = 2000, Day = 2, DayTime = 4 * Guild.HourSeconds, Seed = 77 };
             var rng = new Random(17);
             Assert.IsTrue(g.HireReceptionist(1, rng));
             Assert.IsTrue(g.HireReceptionist(3, rng));

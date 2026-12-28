@@ -510,6 +510,37 @@ public partial class GuildBootstrap
         Save();
     }
 
+    void DrawCounterUpgrade(GUIStyle body, Color accent, float s, float btnH)
+    {
+        int level = guild.CounterLevel;
+        UiTheme.Block(Loc.T("Mostrador", "Counter"), body, accent);
+        GUILayout.BeginHorizontal();
+        UiTheme.ButtonRowCell(Loc.T($"Nivel {level} de {CounterRules.MaxLevel} · {level} {(level == 1 ? "fila" : "filas")} de misiones y tienda",
+            $"Level {level} of {CounterRules.MaxLevel} · {level} mission {(level == 1 ? "queue" : "queues")} and shop"), body, 0f, btnH, bold: true);
+        var lack = guild.CounterUpgradeLack();
+        bool can = lack == Guild.UpgradeLack.None && PlacedCounter >= 0, before = GUI.enabled;
+        if (lack != Guild.UpgradeLack.Maxed)
+        {
+            GUI.enabled = can;
+            if (UiTheme.FitButton(Loc.T($"Mejorar a nivel {level + 1}", $"Upgrade to level {level + 1}"), can ? UiTheme.Button : UiTheme.ButtonOff, Mathf.Round(300f * s), btnH) && can)
+                UpgradeCounter();
+            GUI.enabled = before;
+        }
+        GUILayout.EndHorizontal();
+        if (lack == Guild.UpgradeLack.Maxed) return;
+        var next = CounterRules.Of(level + 1);
+        string price = Loc.T($"Rango {next.Rank} · {Currency.Format(guild.CounterUpgradeCost)} · {next.Wood} de madera", $"Rank {next.Rank} · {Currency.Format(guild.CounterUpgradeCost)} · {next.Wood} wood")
+            + (next.Stone > 0 ? Loc.T($" · {next.Stone} de piedra", $" · {next.Stone} stone") : "") + Loc.T(" del almacén", " from storage");
+        string missing = lack switch
+        {
+            Guild.UpgradeLack.Rank => Loc.T("falta rango", "rank too low"),
+            Guild.UpgradeLack.Copper => Loc.T("no alcanza la caja", "not enough coin"),
+            Guild.UpgradeLack.Materials => Loc.T("faltan materiales", "not enough materials"),
+            _ => PlacedCounter < 0 ? Loc.T("primero coloca el mostrador", "place the counter first") : null,
+        };
+        UiTheme.Note(missing == null ? price : $"{price} ({missing})", body, missing == null ? UiTheme.Tone.Good : UiTheme.Tone.Risk);
+    }
+
     void DrawBossGuildTab()
     {
         float s = UiTheme.Scale;
@@ -553,6 +584,8 @@ public partial class GuildBootstrap
         GUILayout.EndHorizontal();
         GUILayout.Space(gap);
         GUILayout.Label(CalendarLine(), bossCalendarStyle);
+
+        DrawCounterUpgrade(body, accent, s, btnH);
 
         // What the Boss decides here: who serves the counter.
         UiTheme.Block(Loc.IsEnglish ? $"Receptionists · {usedWindows} of {maxWindows} desks" : $"Recepcionistas · {usedWindows} de {maxWindows} ventanillas", body, accent);
@@ -761,7 +794,7 @@ public partial class GuildBootstrap
         if (anyAtShop)
             UiTheme.Note(Loc.IsEnglish
                 ? $"\"{ResourceUseLabel(ResourceUse.Shop)}\": listed at the Shop Counter and cannot be changed here."
-                : $"«{UseNames[(int)ResourceUse.Shop]}»: está a la venta en el Mostrador de Tienda; no se cambia desde acá.", body);
+                : $"«{UseNames[(int)ResourceUse.Shop]}»: está a la venta en la tienda del mostrador; no se cambia desde acá.", body);
         GUILayout.EndVertical();
     }
 }

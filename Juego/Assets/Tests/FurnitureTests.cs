@@ -37,7 +37,7 @@ namespace AdventurersGuild.Core.Tests
                 try
                 {
                     Assert.AreEqual(Fingerprint(a), Fingerprint(b), $"{type}: same seed, same piece");
-                    if (type is not (FurnitureType.KitchenHearth or FurnitureType.AuctionPodium or FurnitureType.RunicAnvil or FurnitureType.ClassCrystal)) // one look so far
+                    if (type is not (FurnitureType.KitchenHearth or FurnitureType.AuctionPodium or FurnitureType.RunicAnvil or FurnitureType.ClassCrystal or FurnitureType.Counter)) // one look so far; the counter changes with its level
                         Assert.AreNotEqual(Fingerprint(a), Fingerprint(c), $"{type}: another seed, another variant");
                     if (!Furniture.IsModelled(type)) // modelled in Blender since 0.3.1, with its own materials
                         Assert.AreNotEqual(Fingerprint(a), Fingerprint(other), $"{type}: another guild style, other materials");
@@ -51,6 +51,7 @@ namespace AdventurersGuild.Core.Tests
                     Assert.Less(Mathf.Max(bounds.size.x, bounds.size.z), maxSpan, $"{type} too big");
                     // The statue carries a whole baked adventurer in her Blender armour set, as heavy as one walking the plaza.
                     int maxTriangles = type == FurnitureType.GuildStatue ? 200000
+                        : type == FurnitureType.Counter ? 42000 // one in the guild; its high-graphics model as approved (2026-12-27), 18 thousand in low
                         : Furniture.IsModelled(type) ? 25000 : 20000; // the Blender beds, chandeliers and plaza benches run from 20 to 25 thousand
                     Assert.Less(a.GetComponentsInChildren<MeshFilter>().Sum(f => f.sharedMesh.triangles.Length / 3), maxTriangles, $"{type} too heavy");
                 }
@@ -143,7 +144,7 @@ namespace AdventurersGuild.Core.Tests
             Assert.IsFalse(GuildHall.Fits(Rect.MinMaxRect(8.5f, 9.0f, 9.5f, 10.0f), new Rect[0]), "in the ClassRoom doorway");
             Assert.IsFalse(GuildHall.Fits(Rect.MinMaxRect(-1.0f, -3.7f, 0.0f, -2.7f), new Rect[0]), "in the main entrance");
             Assert.IsFalse(GuildHall.Fits(Rect.MinMaxRect(15.5f, 10.0f, 16.5f, 11.0f), new Rect[0]), "on the summoning circle");
-            Assert.IsFalse(GuildHall.Fits(Rect.MinMaxRect(-1.5f, 9.8f, -0.5f, 10.8f), new Rect[0]), "where the queue forms at the counter");
+            Assert.IsTrue(GuildHall.Fits(Rect.MinMaxRect(-1.5f, 9.8f, -0.5f, 10.8f), new Rect[0]), "the counter is the player's to move: a queue in the way is only pointed out (2026-12-27)");
             Assert.IsFalse(GuildHall.Fits(Rect.MinMaxRect(7.6f, 6.4f, 8.4f, 7.4f), new Rect[0]), "in front of the mission board");
             Assert.IsFalse(GuildHall.Fits(Rect.MinMaxRect(-6.0f, -2.5f, -5.0f, -1.5f), new Rect[0]), "in front of the display stand");
             Assert.IsFalse(GuildHall.Fits(freeReception, new[] { Rect.MinMaxRect(3.2f, -2.5f, 4.2f, -1.5f) }), "overlapping another piece");
@@ -173,21 +174,22 @@ namespace AdventurersGuild.Core.Tests
         }
 
         [Test]
-        public void ShopCounterIsHalfLengthAndDisplayCaseContainsAllGoodsInsideGlass()
+        public void TheCounterGrowsWithItsLevelAndDisplayCaseContainsAllGoodsInsideGlass()
         {
             foreach (int seed in new[] { 1, 7, 11, 21, 42 })
             {
                 var style = FurnitureStyle.FromSeed(seed);
-                var shopCounter = Furniture.Create(FurnitureType.Counter, seed, style, width: Furniture.ShopCounterLength);
-                var receptionCounter = Furniture.Create(FurnitureType.Counter, seed, style);
+                var counters = new[] { 1, 2, 3 }.Select(l => Furniture.Create(FurnitureType.Counter, seed, style, width: GuildHall.CounterLength(l))).ToArray();
                 var emptyCase = Furniture.Create(FurnitureType.DisplayCase, seed, style, notices: 0);
                 var fullCase = Furniture.Create(FurnitureType.DisplayCase, seed, style, notices: 20);
                 try
                 {
-                    var shopSize = BoundsOf(shopCounter).size;
-                    Assert.GreaterOrEqual(shopSize.x, 2.4f, $"seed {seed}: shop counter too short");
-                    Assert.LessOrEqual(shopSize.x, 3.2f, $"seed {seed}: shop counter too long");
-                    Assert.GreaterOrEqual(BoundsOf(receptionCounter).size.x, 4.8f, $"seed {seed}: reception counter must stay full length");
+                    for (int l = 1; l <= counters.Length; l++)
+                    {
+                        float across = BoundsOf(counters[l - 1]).size.x;
+                        Assert.GreaterOrEqual(across, GuildHall.CounterLength(l) - 0.02f, $"level {l}: shorter than its queues need");
+                        Assert.LessOrEqual(across, GuildHall.CounterLength(l) + 0.8f, $"level {l}: posts included");
+                    }
 
                     var emptyBounds = BoundsOf(emptyCase);
                     var fullBounds = BoundsOf(fullCase);
@@ -202,7 +204,7 @@ namespace AdventurersGuild.Core.Tests
                 }
                 finally
                 {
-                    foreach (var go in new[] { shopCounter, receptionCounter, emptyCase, fullCase }) Object.DestroyImmediate(go);
+                    foreach (var go in counters.Concat(new[] { emptyCase, fullCase })) Object.DestroyImmediate(go);
                 }
             }
         }

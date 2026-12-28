@@ -291,7 +291,7 @@ public partial class GuildBootstrap
         var place = CrowdMember.Add(go);
         place.Body.Fixed = true; // she stands behind her window: the others go round her
         place.Presence = () => figure && figure.Visible;
-        figure.FaceNow(180);
+        figure.FaceNow(GuildHall.CounterYaw + 180f);
         return figure;
     }
 
@@ -442,6 +442,7 @@ public partial class GuildBootstrap
         for (int i = 0; i < MaxReceptionistSlots; i++)
             activeReceptionistShifts[i] = i < activeCount ? guild.Receptionists[i] : null;
 
+        GuildHall.CounterStaff = activeCount;
         if (activeCount == 0) ForgetReview();
 
         for (int i = 0; i < MaxReceptionistSlots; i++)
@@ -449,7 +450,7 @@ public partial class GuildBootstrap
             if (i < activeCount)
             {
                 var shift = guild.Receptionists[i];
-                var spot = GuildHall.WindowSpot(i, activeCount);
+                var spot = GuildHall.WindowSpot(i);
                 if (!receptionists[i] || receptionistFigureSeeds[i] != shift.Seed)
                 {
                     if (receptionists[i])
@@ -471,7 +472,7 @@ public partial class GuildBootstrap
             {
                 if (i == 0 && !receptionists[0])
                 {
-                    receptionists[0] = SpawnReceptionistFigure(0, ReceptionistSeed, GuildHall.WindowSpot(0, 1));
+                    receptionists[0] = SpawnReceptionistFigure(0, ReceptionistSeed, GuildHall.WindowSpot(0));
                     receptionistFigureSeeds[0] = ReceptionistSeed;
                 }
                 if (receptionists[i]) receptionists[i].Show(false);
@@ -493,7 +494,7 @@ public partial class GuildBootstrap
             var fig = receptionists[i];
             if (!fig) continue;
             var spot = fig.transform.position;
-            var face = AtCounter && p.z < GuildHall.Counter.z ? p : new Vector3(spot.x, 1, GuildHall.CurrentPlan.Reception.Rect.ZMin);
+            var face = AtCounter && GuildHall.CounterLocal(p).z < 0f ? p : GuildHall.CounterPoint(GuildHall.CounterLocal(spot).x, -10f);
             fig.Tick(Time.deltaTime, face, false);
         }
 
