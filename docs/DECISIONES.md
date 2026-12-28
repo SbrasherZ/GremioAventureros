@@ -1246,3 +1246,9 @@ Murallas, también aprobadas («sí, dejá así las murallas»): la plata queda 
 - **Encargos nocturnos**: unos 4 por noche (hoy 1); no mueven el medidor. **Turno de noche**: un tercio de los aventureros duerme de día.
 - **Paga**: todo lo nocturno +50 %; los esqueletos, +75 %. **Dificultad de noche**: esqueletos +25 % (salen también de día, sin ese aumento); goblins, hobgoblins y lobos dormidos, −20 %.
 - **Enemigos** (autor): se siguen sumando monstruos. Zombis, espectros y vampiros no se tienen en cuenta todavía para las mazmorras de rango F, que usan los comunes: goblins, lobos, hobgoblins, esqueletos. Los zombis y los vampiros tendrán además su propia trama a futuro (un apocalipsis zombi, un lord vampiro). Zombis y espectros pueden salir también de día.
+
+## 2026-12-27: Medias de colegiala bajo el uniforme (pedido del autor, construido)
+- Autor: «Agrega medias cortas, largas y pantimedias tipo colegialas japonesas. Que ninguna tenga medias es raro, medias blancas u oscuras».
+- Toda aventurera que muestre la falda del uniforme lleva medias, sorteadas por su semilla (`StockingCatalog.School`), también las de partidas viejas. Las del Jefe y las del creador las elige el jugador.
+- **Números de la sesión, a confirmar por el autor**: cortas 30 % (tobillo 12, caña 18), a la rodilla 35, sobre la rodilla 15, pantimedias 20. Blancas 45 %, azul marino 30, negras 25; pantimedias negras 80 %, blancas 20.
+- La sombra de toda media es neutra: con la rosada de la piel, las blancas salían rosadas.

@@ -2406,6 +2406,8 @@ Shader "Gremio/AnimeToon"
                         if (bandStyle == 1)
                         {
                             half rib = 0.5h + 0.5h * (half)cos(legUV.x * (STOCKING_TWO_PI / STOCKING_RIB_SPACING));
+                            // finer than the pixels from afar: their average, not moire
+                            rib = lerp(rib, 0.5h, (half)smoothstep(0.25, 0.5, (abs(stockingDX.x) + abs(stockingDY.x)) / STOCKING_RIB_SPACING));
                             bandColor *= 1.0h - (1.0h - rib) * STOCKING_RIB_DEPTH;
                         }
                         if (stockingDetail)
@@ -2773,7 +2775,7 @@ Shader "Gremio/AnimeToon"
                 {
                     shadeColor = SKIN_SHADE_COLOR;
                     // fabric over the skin shades neutral: the pink skin shade turned white satin into skin colour
-                    shadeColor = lerp(shadeColor, UNDER_FABRIC_SHADE_COLOR, underOpacity * (1.0h - stockingOpacity));
+                    shadeColor = lerp(shadeColor, UNDER_FABRIC_SHADE_COLOR, 1.0h - (1.0h - underOpacity) * (1.0h - stockingOpacity)); // white socks came out pink
                     if (skinHigh)
                     {
                         softness = max(softness, SKIN_SOFTNESS_HIGH);

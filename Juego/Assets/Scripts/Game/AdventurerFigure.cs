@@ -343,6 +343,14 @@ public partial class AdventurerFigure : MonoBehaviour
         GarmentStyles.Piece(GearSlot.Feet, GarmentStyles.UniformShoes, female),
     };
 
+    // Under the uniform's skirt, never bare legs. The Boss's and the creator's stockings are the player's choice.
+    void WearSchoolSocks(int seed)
+    {
+        if (human == null || !human.Female || customLook != null || civil == null) return;
+        if (System.Array.IndexOf(civil, GarmentStyles.Piece(GearSlot.Legs, GarmentStyles.UniformSkirt, true)) >= 0)
+            human.SetStocking(StockingCatalog.School(seed));
+    }
+
     System.Func<string, bool> plate; // set before Build: which pieces of the plate kit are worn (null: none, or the attire's whole kit)
     bool helmeted, wornRobe, hooded, robeWoman;
     GearItem robeItem; // set before Build: the tunic worn, dyed by its seed (null: none)
@@ -434,6 +442,7 @@ public partial class AdventurerFigure : MonoBehaviour
             armour.SetClothActive(GameSettings.EffectiveArmourCloth && !distant);
             if (human.Female) { GuardOut = FemaleGuardOut; ElbowFlare = FemaleElbowFlare; }
         }
+        WearSchoolSocks(seed);
         if (hat != null && armour != null) armour.DyeHat(hat);
         if (robeItem != null && armour != null) armour.DyeRobe(robeItem, robeWoman);
         if (crane != null && armour != null)
@@ -1620,6 +1629,7 @@ public partial class AdventurerFigure : MonoBehaviour
             armour.SetClothActive(GameSettings.EffectiveArmourCloth && !distant);
             if (human.Female) { GuardOut = FemaleGuardOut; ElbowFlare = FemaleElbowFlare; } // the hands clear the skirt, as the kit's
         }
+        WearSchoolSocks(seed);
         if (hat != null && armour != null) armour.DyeHat(hat);
         if (robeItem != null && armour != null) armour.DyeRobe(robeItem, robeWoman);
         if (crane != null && armour != null)

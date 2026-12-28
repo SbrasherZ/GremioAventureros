@@ -40,6 +40,32 @@ public static class StockingCatalog
     static readonly Color WoolBrown = new Color(0.36f, 0.25f, 0.17f, 1f);
     static readonly Color Moss = new Color(0.27f, 0.33f, 0.20f, 1f);
 
+    // What an adventurer wears under the school skirt, by her seed (author, 2026-12-27: short, long and tights, white or dark).
+    public const float SchoolAnkleTop = 0.17f; // short sock showing a hand over the loafer (m)
+    public const double SchoolAnkleShare = 0.12, SchoolCrewShare = 0.18, SchoolKneeShare = 0.35, SchoolOverKneeShare = 0.15; // the rest: tights
+    public const double SchoolWhiteShare = 0.45, SchoolNavyShare = 0.30; // of the socks; the rest are black
+    public const double SchoolWhiteTightsShare = 0.2;                    // the rest are black, half of them opaque
+    public const float SchoolTightsSheer = 0.92f; // 80 den: at SheerThick they read as bare legs on dark skin
+    const int SchoolSeedSalt = 0x50C5;
+
+    public static StockingLook School(int seed)
+    {
+        var rng = new System.Random(seed ^ SchoolSeedSalt);
+        double length = rng.NextDouble(), colour = rng.NextDouble();
+        bool opaque = rng.Next(2) == 0;
+        float top = length < SchoolAnkleShare ? SchoolAnkleTop
+            : length < SchoolAnkleShare + SchoolCrewShare ? CrewSockTop
+            : length < SchoolAnkleShare + SchoolCrewShare + SchoolKneeShare ? KneeSockTop
+            : length < SchoolAnkleShare + SchoolCrewShare + SchoolKneeShare + SchoolOverKneeShare ? OverKneeLowTop : 0f;
+        if (top <= 0f)
+        {
+            bool white = colour < SchoolWhiteTightsShare;
+            return new StockingLook { Color = white ? White : Black, Sheer = white || opaque ? Opaque : SchoolTightsSheer, Tights = true, Welt = TightsPanty };
+        }
+        var sock = colour < SchoolWhiteShare ? White : colour < SchoolWhiteShare + SchoolNavyShare ? Navy : Black;
+        return new StockingLook { Color = sock, Top = top, Sheer = Opaque, Band = StockingBand.Ribbed };
+    }
+
     // Saves store a type by its index here: only append, never reorder or remove.
     public static readonly (string Name, StockingLook Look)[] All =
     {
