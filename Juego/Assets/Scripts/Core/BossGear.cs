@@ -153,11 +153,12 @@ namespace AdventurersGuild.Core
             new GearItem(GearKind.Resource, null, default, default, Rarity.Common, 0, 0, ShowcaseTuning.TorchId, 1,
                 fuel: Math.Clamp(fuel, 0f, ShowcaseTuning.TorchBurnSeconds));
 
-        public static GearItem OfGarment(GearSlot slot, int style, int seed)
+        // seed: its shape and details (0: the plain one). tint: the colour whoever sewed it chose, packed 0xRRGGBBAA; 0: the style's own.
+        public static GearItem OfGarment(GearSlot slot, int style, int seed, uint tint = 0)
         {
             if (!Enum.IsDefined(typeof(GearSlot), slot)) throw new ArgumentOutOfRangeException(nameof(slot));
             if (style < 0) throw new ArgumentOutOfRangeException(nameof(style));
-            return new GearItem(GearKind.Garment, null, slot, default, Rarity.Common, seed, style);
+            return new GearItem(GearKind.Garment, null, slot, default, Rarity.Common, seed, style, tint: tint);
         }
 
         // Stockings made by a tailor: a catalog type and the crafter's colours. A civil accessory, so no rarity.
@@ -187,6 +188,8 @@ namespace AdventurersGuild.Core
         public GearItem OffHand { get; internal set; }
         public readonly GearItem[] Armour = new GearItem[GearTuning.SlotCount];
         public readonly GearItem[] Civil = new GearItem[GearTuning.CivilSlotCount];
+        // The civil garments kept besides the ones worn (TailorTuning.WardrobeSize at most).
+        public readonly System.Collections.Generic.List<GearItem> Wardrobe = new System.Collections.Generic.List<GearItem>();
         // The player's one-leg option for the worn stockings: 0 both legs, 1 left only, 2 right only (the numbers of StockingSides).
         public int StockingSides { get; set; }
         // The same option for the worn gloves: 0 both arms, 1 left only, 2 right only.
@@ -634,6 +637,7 @@ namespace AdventurersGuild.Core
             Array.Clear(Backpack, 0, Backpack.Length);
             Array.Clear(Armour, 0, Armour.Length);
             Array.Clear(Civil, 0, Civil.Length);
+            Wardrobe.Clear();
             StockingSides = 0;
             GloveSides = 0;
             TopTuckedIn = false;
@@ -650,6 +654,8 @@ namespace AdventurersGuild.Core
             Array.Copy(other.Backpack, Backpack, Backpack.Length);
             Array.Copy(other.Armour, Armour, Armour.Length);
             Array.Copy(other.Civil, Civil, Civil.Length);
+            Wardrobe.Clear();
+            Wardrobe.AddRange(other.Wardrobe);
             MainHand = other.MainHand;
             OffHand = other.OffHand;
             StockingSides = other.StockingSides;

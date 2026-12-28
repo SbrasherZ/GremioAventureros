@@ -8,7 +8,7 @@ using UnityEngine;
 sealed class AnimationImport : AssetPostprocessor
 {
     const string AnimacionesRoot = "Assets/Resources/Animaciones/";
-    const uint ImporterVersion = 8;
+    const uint ImporterVersion = 10;
     const float GetUpTurn = -172f; // degrees about the vertical
     static readonly string[] LocomotionLoopSuffixes = { "_Walk", "_WalkFem", "_Run", "_RunArms_Bow", "_RunArms_Heavy" };
 
@@ -84,6 +84,8 @@ sealed class AnimationImport : AssetPostprocessor
             var clip = clips[i];
             bool dash = step || IsDashTake(clip.takeName, clip.name);
             clip.loopTime = step || (!dash && IsLoopTake(clip.takeName, clip.name));
+            // Hand-keyed fighting stances open on the T-pose their avatar is built on and a lead-in frame: not part of the take.
+            if (file.Contains("_Combate_") && !file.EndsWith("_Caster", StringComparison.Ordinal)) clip.firstFrame += 2;
             clip.lockRootRotation = true;
             clip.lockRootHeightY = true;
             // Dashes: the hips' XZ travel goes to root motion (centre of mass, the file's root stays still), so with

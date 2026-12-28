@@ -1,0 +1,16 @@
+giro 180 hombre: 0,38 s, pie sube max 5,9 cm, camino de los pies 37 cm por pie
+giro 180 mujer: 0,38 s, pie sube max 0,0 cm, camino de los pies 26 cm por pie
+hombre caminar: pie apoyado 0,50 m/s con cuerpo a 1,4 (36 %), peso de toma 1,00
+hombre trote: pie apoyado 1,76 m/s con cuerpo a 3,0 (59 %), peso de toma 1,00
+hombre correr: pie apoyado 3,47 m/s con cuerpo a 4,6 (75 %), peso de toma 1,00
+hombre atras: pie apoyado 0,42 m/s con cuerpo a 1,4 (30 %), peso de toma 1,00
+hombre costado: pie apoyado 0,97 m/s con cuerpo a 1,4 (69 %), peso de toma 1,00
+hombre costado izq: pie apoyado 1,00 m/s con cuerpo a 1,4 (71 %), peso de toma 1,00
+hombre diagonal: pie apoyado 0,51 m/s con cuerpo a 1,4 (36 %), peso de toma 1,00
+mujer caminar: pie apoyado 0,56 m/s con cuerpo a 1,4 (40 %), peso de toma 1,00
+mujer trote: pie apoyado 1,90 m/s con cuerpo a 3,0 (63 %), peso de toma 1,00
+mujer correr: pie apoyado 3,31 m/s con cuerpo a 4,6 (72 %), peso de toma 1,00
+mujer atras: pie apoyado 0,50 m/s con cuerpo a 1,4 (36 %), peso de toma 1,00
+mujer costado: pie apoyado 1,01 m/s con cuerpo a 1,4 (72 %), peso de toma 1,00
+mujer costado izq: pie apoyado 0,99 m/s con cuerpo a 1,4 (71 %), peso de toma 1,00
+mujer diagonal: pie apoyado 0,55 m/s con cuerpo a 1,4 (39 %), peso de toma 1,00

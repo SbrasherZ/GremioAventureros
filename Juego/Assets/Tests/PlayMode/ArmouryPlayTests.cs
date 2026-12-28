@@ -241,10 +241,27 @@ public class ArmouryPlayTests : GuildSceneFixture
         npc.Depart(new Mission("Encargo de prueba", Rank.F, false, 10), 2f);
         yield return null;
         yield return null;
+        Assert.IsTrue(npc.ChangingClothes, "he puts the armour on before he leaves");
+        Assert.IsEmpty(PlatesOf(npc), "not all at once");
+        float until = Time.time + 400;
+        Assert.IsNull(Game.Guild.HomeOf(npc.Data), "no house: he dresses in the hall");
+        var seen = new List<int>();
+        float nextShot = 0f;
+        while (npc.ChangingClothes && Time.time < until)
+        {
+            Assert.AreEqual(AdventurerNpc.State.ToDoor, npc.Current);
+            int plates = PlatesOf(npc).Count;
+            if (seen.Count == 0 || seen[seen.Count - 1] != plates) { seen.Add(plates); nextShot = Time.time + 0.6f; }
+            if (nextShot > 0f && Time.time > nextShot) { Shoot(npc, "vestirse_" + seen.Count); nextShot = 0f; }
+            if (npc.Visible && plates > 0) Assert.AreNotEqual(GuildPlan.Outside, GuildHall.NodeAt(npc.transform.position), "in the hall");
+            yield return null;
+        }
+        Assert.GreaterOrEqual(seen.Count, 4, "legs, chest and helmet, one after the other: " + string.Join(", ", seen));
+        yield return null;
+        yield return null;
         CollectionAssert.Contains(PlatesOf(npc), "peto_placas_m", "the armour goes on to leave");
         Shoot(npc, "sale_de_mision");
         Time.timeScale = 10;
-        float until = Time.time + 400;
         while (npc.Current != AdventurerNpc.State.Returning && Time.time < until) yield return null;
         Time.timeScale = 1;
         Assert.AreEqual(AdventurerNpc.State.Returning, npc.Current);
@@ -255,6 +272,157 @@ public class ArmouryPlayTests : GuildSceneFixture
         yield return null;
         yield return null;
         Assert.IsFalse(PlatesOf(npc).Contains("peto_placas_m"), "civil clothes once inside");
+    }
+
+    // Approved as a group: who has a house dresses in it, who has none in the hall, and they all leave together.
+    [UnityTest, Timeout(300000)]
+    public IEnumerator AGroupDressesAtHomeOrInTheHallAndLeavesTogether()
+    {
+        yield return BootWith(copper: 500, pack: false, new[]
+        {
+            new AdventurerData { Name = "Tobias", Class = AdventurerClass.Knight, Level = 1, Water = 1, ViewerId = "tobias", Armour = TestArmour.PlateData() },
+            new AdventurerData { Name = "Mira", Class = AdventurerClass.Warrior, Gender = Gender.Female, Level = 1, Water = 1, ViewerId = "mira", Armour = TestArmour.PlateData() },
+            new AdventurerData { Name = "Bruno", Class = AdventurerClass.Thief, Level = 1, Water = 1, ViewerId = "bruno" },
+        }, new HomeData { Owner = 0, Plot = 2, Stage = HomeStage.Cottage, Seed = 5 });
+        for (int i = 0; i < 90; i++) yield return null; // the town is laid out
+        var names = new[] { "Tobias", "Mira", "Bruno" };
+        var group = names.Select(x => Npcs().Single(n => n.Data.Name == x)).ToList();
+        AdventurerNpc tobias = group[0], mira = group[1];
+        yield return Accept(group);
+
+        Time.timeScale = 4;
+        bool atHome = false, inHall = false;
+        float until = Time.time + 400;
+        while (group.All(n => n.Mission == null) && Time.time < until)
+        {
+            atHome |= tobias.ChangingClothes && !tobias.Visible;
+            inHall |= mira.ChangingClothes && PlatesOf(mira).Count > 0;
+            Assert.IsTrue(mira.Visible, "nobody without a house goes in anywhere");
+            yield return null;
+        }
+        Time.timeScale = 1;
+        Debug.Log($"[wardrobe] the group left after {Time.time - (until - 400):F0} s");
+        Assert.IsTrue(atHome, "Tobias dressed in his house");
+        Assert.IsTrue(inHall, "Mira dressed in the hall");
+        Assert.IsTrue(group.All(n => n.Mission != null && n.Current == AdventurerNpc.State.ToDoor), "all leave together: " + string.Join(", ", group.Select(n => n.Current)));
+        Assert.IsFalse(group.Any(n => n.ChangingClothes));
+        foreach (var n in new[] { tobias, mira }) Assert.IsTrue(PlatesOf(n).Any(x => x.StartsWith("peto_") || x.StartsWith("placas_pecho_")), n.Data.Name + " in armour: " + string.Join(", ", PlatesOf(n)));
+        Assert.Less(group.Max(n => Vector3.Distance(n.transform.position, group[0].transform.position)), 8f, "from the square");
+        Shoot(tobias, "grupo_tobias");
+        Shoot(mira, "grupo_mira");
+
+        // Halfway through, called away at once: the armour is on and nobody stays behind.
+        foreach (var n in group) { n.Mission = null; n.Rest(); }
+        Time.timeScale = 10;
+        until = Time.time + 400;
+        while (group.Any(n => n.Current == AdventurerNpc.State.Returning) && Time.time < until) yield return null;
+        Time.timeScale = 1;
+        yield return null;
+        yield return null;
+        yield return null;
+        Assert.IsEmpty(PlatesOf(tobias), "called off: civil again once inside");
+        yield return Accept(group);
+        Time.timeScale = 4;
+        until = Time.time + 400;
+        while (!(tobias.ChangingClothes && !tobias.Visible) && Time.time < until) yield return null;
+        Time.timeScale = 1;
+        Assert.IsFalse(tobias.Visible, "inside his house");
+        tobias.Depart(new Mission("Encargo de prueba", Rank.F, false, 10), 2f);
+        yield return null;
+        yield return null;
+        yield return null;
+        Assert.IsTrue(tobias.Visible);
+        Assert.IsFalse(tobias.ChangingClothes);
+        Assert.IsTrue(PlatesOf(tobias).Any(x => x.StartsWith("peto_placas")), "in armour already");
+        Time.timeScale = 10;
+        until = Time.time + 200;
+        while (tobias.Current == AdventurerNpc.State.ToDoor && Time.time < until) yield return null;
+        Time.timeScale = 1;
+        Assert.AreEqual(AdventurerNpc.State.OnMission, tobias.Current, "he reaches the gate from his house");
+    }
+
+    IEnumerator Accept(List<AdventurerNpc> group)
+    {
+        var type = typeof(GuildBootstrap).GetNestedType("CounterRequest", Any);
+        object req = System.Activator.CreateInstance(type, true);
+        var mission = new Mission("Encargo de prueba", Rank.F, false, 10);
+        Game.Guild.Reserved.Add(mission); // its paper is at the counter
+        type.GetField("Mission").SetValue(req, mission);
+        type.GetField("Duration").SetValue(req, 60f);
+        ((List<AdventurerNpc>)type.GetField("Party").GetValue(req)).AddRange(group);
+        typeof(GuildBootstrap).GetMethod("Approve", Any).Invoke(Game, new[] { req, false });
+        yield return null;
+        yield return null;
+        Assert.IsTrue(group[0].ChangingClothes, "the leader goes to change at once");
+        Assert.IsEmpty(PlatesOf(group[0]));
+    }
+
+    // The Boss accepts: his own armour goes on there and then, his companion's before following him; called off, both take it off.
+    [UnityTest, Timeout(300000)]
+    public IEnumerator TheBossAndHisCompanionDressForTheirOuting()
+    {
+        yield return BootWith(copper: 500, pack: false, new[]
+        {
+            new AdventurerData { Name = "Mira", Class = AdventurerClass.Warrior, Gender = Gender.Female, Level = 1, Water = 1, Armour = TestArmour.PlateData() },
+            new AdventurerData { Name = "Tobias", Class = AdventurerClass.Knight, Level = 1, Water = 1, ViewerId = "tobias", Armour = TestArmour.PlateData() },
+        });
+        var guild = Game.Guild;
+        guild.PlayerLook = new CharacterLook
+        {
+            Name = "Jefe", Values = new Dictionary<string, int> { ["height"] = 50, ["muscle"] = 60, ["hair_style"] = 1, ["skin_color"] = 1, ["hair_color"] = 1, ["eye_color"] = 1 },
+        };
+        foreach (var slot in ArmouryTuning.BuyOrder) guild.PlayerGear.Armour[(int)slot] = GearItem.OfArmour(slot, Armour.Plate, Rarity.Common, 1);
+        typeof(GuildBootstrap).GetMethod("SpawnPlayerBody", Any).Invoke(Game, null);
+        yield return null;
+        bool BossArmoured() => ((AdventurerFigure)typeof(GuildBootstrap).GetField("playerFigure", Any).GetValue(Game)).Armour?.Renderers.Any(r => r && r.name == "peto_placas_m") == true;
+        Assert.IsFalse(BossArmoured());
+
+        // !armadura, as its viewer types it.
+        var tobias = Npcs().Single(n => n.Data.Name == "Tobias");
+        yield return null;
+        Assert.IsEmpty(PlatesOf(tobias));
+        foreach (bool shown in new[] { true, false })
+        {
+            typeof(GuildBootstrap).GetMethod("ToggleArmourAtHome", Any).Invoke(Game, new object[] { "tobias", tobias });
+            yield return null;
+            yield return null;
+            yield return null;
+            Assert.AreEqual(shown, PlatesOf(tobias).Contains("peto_placas_m"), "!armadura");
+        }
+
+        var mira = Npcs().Single(n => n.Data.Name == "Mira");
+        mira.HoldForInvite(5f);
+        Mission mission = null;
+        for (int seed = 1; seed <= 250 && mission == null; seed++)
+        {
+            var candidate = guild.Job(Rank.F, "Encargo de prueba", night: false, rng: new System.Random(seed));
+            if (ErrandBoardTuning.IsPlayableErrand(candidate)) guild.Board.Add(mission = candidate);
+        }
+        Assert.IsNotNull(mission, "an errand to go on");
+        Game.PrepareOutingForTest(mission, mira);
+        Assert.IsNotNull(Game.PreparedOuting);
+        yield return null;
+        yield return null;
+        Assert.IsTrue(BossArmoured(), "the Boss is in armour as soon as he accepts");
+        Assert.AreEqual(AdventurerNpc.State.Escorting, mira.Current);
+        Assert.IsTrue(mira.ChangingClothes);
+        float until = Time.time + 60;
+        while (mira.ChangingClothes && Time.time < until) yield return null;
+        yield return null;
+        yield return null;
+        Assert.IsTrue(PlatesOf(mira).Any(x => x.StartsWith("peto_") || x.StartsWith("placas_pecho_")));
+        typeof(GuildBootstrap).GetMethod("CancelPreparedOuting", Any).Invoke(Game, null);
+        yield return null;
+        yield return null;
+        Assert.IsFalse(BossArmoured(), "called off: civil again");
+        Time.timeScale = 10;
+        until = Time.time + 200;
+        while (mira.Current == AdventurerNpc.State.Returning && Time.time < until) yield return null;
+        Time.timeScale = 1;
+        yield return null;
+        yield return null;
+        yield return null;
+        Assert.IsEmpty(PlatesOf(mira));
     }
 
     // Logs/screenshots/ropero: the whole figure from the front.
@@ -283,13 +451,13 @@ public class ArmouryPlayTests : GuildSceneFixture
         Object.Destroy(image);
     }
 
-    IEnumerator BootWith(int copper, bool pack, AdventurerData[] adventurers)
+    IEnumerator BootWith(int copper, bool pack, AdventurerData[] adventurers, params HomeData[] homes)
     {
         foreach (var a in adventurers) { a.Hunger = NeedsTuning.Full; a.Thirst = NeedsTuning.Full; }
         Saves.Json = SaveFormat.Write(new SaveData
         {
             Version = SaveFormat.Version, TutorialStep = TutorialStep.Done, Copper = copper, Day = 1, CrownArmourPack = pack, ReceptionistDismissed = true,
-            DayTime = Guild.TimeAt(Guild.BedHour(new Adventurer(adventurers[0].Name)) + 11), Adventurers = adventurers.ToList(),
+            DayTime = Guild.TimeAt(Guild.BedHour(new Adventurer(adventurers[0].Name)) + 11), Adventurers = adventurers.ToList(), Homes = homes.ToList(),
         });
         yield return BootScene();
         foreach (var a in Game.Guild.Adventurers)
@@ -315,7 +483,7 @@ public class ArmouryPlayTests : GuildSceneFixture
     }
 
     static List<string> Worn(AdventurerNpc npc) => npc.Figure.Armour.Renderers.Where(r => r).Select(r => r.name).ToList();
-    static List<string> PlatesOf(AdventurerNpc npc) => Worn(npc).Where(n => !n.StartsWith("uniforme")).ToList();
+    static List<string> PlatesOf(AdventurerNpc npc) => Worn(npc).Where(n => !n.StartsWith("uniforme") && !n.StartsWith(GarmentStyles.LinenShirt)).ToList(); // his civil clothes aside
 
     IEnumerator Screens(string name)
     {

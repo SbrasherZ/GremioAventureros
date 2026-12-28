@@ -221,6 +221,7 @@ public partial class GuildBootstrap
                 "E: mantener para minar o talar, con el pico o el hacha en la mochila",
                 "Clic: al minar o talar, en lo dorado, para avanzar más",
                 "F2: chat simulado (Enter: enviar)",
+                "En pelea: estrella dorada, alza la guardia (parry); roja, esquiva; blanca, bloquea",
                 "K: ir a la arena de combate",
                 "Esc: pausa (o cerrar panel / salir de construir)",
             },
@@ -317,6 +318,18 @@ public partial class GuildBootstrap
             "Los aventureros cobran, comen, compran parcelas y levantan casas y tiendas. Con I ves el poblado; el uso y el precio de las parcelas se fijan en tu oficina.",
             "The Growing Town",
             "Adventurers earn coin, eat, buy empty plots, and build homes and workshops. Press I to inspect the town; plot zoning and land prices are managed from your office desk."
+        ),
+        (
+            "Los oficios",
+            "Compra el libro de un oficio en la tienda del mostrador y léelo para aprenderlo. La forja, la cocina, la alquimia y la mesa de sastre tienen su minijuego: hecho a mano, lo bien que trabajes decide el resultado. Al subir de nivel hay más margen. Al coser, la prenda va a tu ropero y puedes guardar su diseño.",
+            "Trades",
+            "Buy a trade's book at the shop counter and read it to learn it. The forge, the kitchen, alchemy and the tailor's table each have their own game: made by hand, how well you work decides the result. Levels give you more margin. What you sew goes to your wardrobe, and you can keep its design."
+        ),
+        (
+            "Las hordas",
+            "Las mazmorras que nadie despeja se acumulan y terminan mandando una horda al pueblo. Mejora la muralla en tu oficina, pestaña Pueblo. Cuando llegue, defiende el portón tú mismo desde F3 o deja que lo hagan tus aventureros.",
+            "Hordes",
+            "Dungeons nobody clears pile up and end up sending a horde to the town. Upgrade the wall in your office, Town tab. When it comes, defend the gate yourself from F3 or leave it to your adventurers."
         ),
     };
 

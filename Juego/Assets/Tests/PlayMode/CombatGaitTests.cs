@@ -35,13 +35,13 @@ public class CombatGaitTests
         return body;
     }
 
-    static IEnumerator Go(GoblinBody body, Vector3 velocity, float seconds, System.Action frame = null)
+    static IEnumerator Go(GoblinBody body, Vector3 velocity, float seconds, System.Action frame = null, EnemyState state = EnemyState.Engage)
     {
         var root = body.transform.parent;
         for (float t = 0f; t < seconds; t += Dt)
         {
             root.position += velocity * Dt;
-            body.Pose(null, EnemyState.Engage, 0f, Dt, root.position + Vector3.forward * 4f);
+            body.Pose(null, state, 0f, Dt, root.position + Vector3.forward * 4f);
             yield return null;
             frame?.Invoke();
         }
@@ -50,22 +50,22 @@ public class CombatGaitTests
     [UnityTest, Timeout(60000)]
     public IEnumerator LegsFollowTheClipUnderAGuard()
     {
-        var body = Fighter(AdventurerClass.Warrior, 4);
+        var body = Fighter(AdventurerClass.Knight, 4); // blocking, its guard is posed by code (the stances: FightingStanceTests)
         var figure = body.Figure;
         var hand = body.GetComponentInChildren<HumanBody>().Bone("RightHand");
-        yield return Go(body, Vector3.zero, 0.5f);
-        var guard = hand.rotation;
+        yield return Go(body, Vector3.zero, 0.5f, state: EnemyState.Block);
         float off = 0f, lowest = 1f;
-        yield return Go(body, Vector3.forward * 4.4f, 0.5f);
+        yield return Go(body, Vector3.forward * 4.4f, 0.5f, state: EnemyState.Block);
+        var guard = hand.rotation; // already running: at rest the class's stance turns the trunk under it
         yield return Go(body, Vector3.forward * 4.4f, 1f, () =>
         {
             off = Mathf.Max(off, Quaternion.Angle(guard, hand.rotation));
             lowest = Mathf.Min(lowest, figure.Clips.LocomotionWeight);
-        });
+        }, EnemyState.Block);
         Assert.AreEqual(1f, lowest, 0.01f, "chasing, the legs are the clip's");
         Assert.Less(off, 12f, "the guard stays as posed");
-        yield return Go(body, Vector3.right * 1.6f, 0.8f);
-        Assert.AreEqual(0f, figure.Clips.LocomotionWeight, "a sidestep is procedural");
+        yield return Go(body, Vector3.right * 1.6f, 0.8f, state: EnemyState.Block);
+        Assert.AreEqual(1f, figure.Clips.LocomotionWeight, 0.01f, "a sidestep walks on the clips too, the hips turned"); // since the 360-degree locomotion
         Object.Destroy(body.transform.parent.gameObject);
     }
 

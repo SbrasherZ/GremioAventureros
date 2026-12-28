@@ -26,6 +26,9 @@ public partial class AdventurerFigure
     // The shield on that hand held square in front, upright and facing forward, wherever the arm puts the hand (a guard). Otherwise
     // the hand keeps the straight arm's turn, and a shield strapped to it faces out to the side as it hangs or swings.
     public readonly bool[] ShieldFront = new bool[2];
+    public float ShieldFrontSeconds;                      // > 0: it comes up in about this long, eased (a stance); 0: at the arm's own snap (a block)
+    readonly float[] shieldFrontSpeed = new float[2];
+    readonly Vector3[] shieldWay = new Vector3[2], shieldWaySpeed = new Vector3[2]; // body space: what the fist gives for the board to clear the body
 
     bool Rigged => forearms[0] != null;
 
@@ -134,7 +137,9 @@ public partial class AdventurerFigure
             : heldShield[i] != null ? Quaternion.Euler(-ShieldGuardWrist, 0, 0) * Quaternion.Euler(0, 0, armRoll[i])
             : Quaternion.AngleAxis(180, Vector3.up) * Quaternion.Inverse(ShieldWant(i)) * ArmRest(i);
         var h = handSmooth[i] = Quaternion.Slerp(handSmooth[i], turn, k);
-        shieldFrontSmooth[i] = Mathf.Lerp(shieldFrontSmooth[i], ShieldFront[i] ? 1 : 0, k);
+        shieldFrontSmooth[i] = ShieldFrontSeconds > 0f && dt > 0f
+            ? Mathf.SmoothDamp(shieldFrontSmooth[i], ShieldFront[i] ? 1 : 0, ref shieldFrontSpeed[i], ShieldFrontSeconds, Mathf.Infinity, dt)
+            : Mathf.Lerp(shieldFrontSmooth[i], ShieldFront[i] ? 1 : 0, k);
         float extend = extendSmooth[i] = Mathf.Lerp(extendSmooth[i], ArmExtend[i], k);
         var shoulder = arms[i].localPosition;
         float side = i == 0 ? 1 : -1;
@@ -545,10 +550,26 @@ public partial class AdventurerFigure
         var grip = Vector3.Lerp(shieldGrip[i].carry, shieldGrip[i].guard, w); // the hand under the board's middle, or beside it
         float push = LayBoard(i, t, n, up, grip, true);
         var clear = FistClear(i);
-        if ((push > ShieldPushSlack || clear.sqrMagnitude > ShieldPushSlack * ShieldPushSlack) && FistOut(i, n * push + clear))
+        // In a stance the way out eases (the spheres and the board's edge meet or miss from one frame to the next: the arm jumped).
+        bool eased = ShieldFrontSeconds > 0f && Time.deltaTime > 0f, needed = push > ShieldPushSlack || clear.sqrMagnitude > ShieldPushSlack * ShieldPushSlack;
+        var way = Quaternion.Inverse(body.rotation) * (needed ? n * push + clear : Vector3.zero);
+        shieldWay[i] = eased ? Vector3.SmoothDamp(shieldWay[i], way, ref shieldWaySpeed[i], ShieldWaySeconds) : way;
+        var step = body.rotation * shieldWay[i];
+        if (eased) step = EaseReach(i, step);
+        if ((eased ? shieldWay[i].sqrMagnitude > 1e-6f : needed) && FistOut(i, step))
             LayBoard(i, t, n, up, grip, true); // the arm carries the board clear of the body
         if (clips != null && clips.Falling) LayShield(t, shieldBox[i], along, hands[i].position);
         FitStraps(i, t);
+    }
+
+    // A step of the fist that nears the arm's full length gives out little by little: at the end of its reach the elbow snapped straight.
+    const float ReachKnee = 0.88f, ReachMost = 0.985f; // of the arm's length
+    Vector3 EaseReach(int i, Vector3 step)
+    {
+        Vector3 root = upperArmBones[i].position, elbow = lowerArmBones[i].position, from = handBones[i].position - root, to = from + step;
+        float arm = Vector3.Distance(root, elbow) + Vector3.Distance(elbow, handBones[i].position), far = to.magnitude, knee = ReachKnee * arm, room = (ReachMost - ReachKnee) * arm;
+        if (far <= knee || far < 1e-4f) return step;
+        return to / far * Mathf.Max(Mathf.Min(from.magnitude, far), knee + room * (1f - Mathf.Exp((knee - far) / room))) - from;
     }
 
     // The board of shield t on arm i, its face along n and its top along up, the place `grip` of it (its own space) at the fist.
@@ -604,6 +625,7 @@ public partial class AdventurerFigure
         return push;
     }
 
+    const float ShieldWaySeconds = 0.5f; // about how long the fist takes to give way in a stance
     const float ShieldPushSlack = 0.005f; // m of push the fist does not follow (the strap's play)
     const float FistRadius = 0.15f;       // of the upper arm's length: the fist and the straps round it
 

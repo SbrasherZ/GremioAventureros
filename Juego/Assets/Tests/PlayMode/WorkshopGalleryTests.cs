@@ -25,6 +25,12 @@ public class WorkshopGalleryTests : GuildSceneFixture
         Directory.CreateDirectory(Folder);
         var guild = Game.Guild;
         Fill(guild);
+        for (int i = 0; i < 4; i++)
+        {
+            var sewn = GearItem.OfGarment(Guild.GarmentRecipes[i * 3].Slot, Guild.GarmentRecipes[i * 3].Style, 40 + i, StockingGear.Pack(new Color32(158, 38, 40, 255)));
+            guild.PlayerGear.Wardrobe.Add(sewn);
+            if (i > 0) Assert.IsNotNull(guild.KeepDesign(sewn, $"Del domingo {i}"));
+        }
         yield return new WaitForSecondsRealtime(3f); // faces
         foreach (var (w, h) in new[] { (1280, 720), (1920, 1080) })
         {
@@ -35,6 +41,7 @@ public class WorkshopGalleryTests : GuildSceneFixture
             prefix = $"{h}_";
             yield return Tabs(Panel.Forge, "tab", 5, "forja");
             yield return Tabs(Panel.Trades, "tab", 4, "cocina");
+            yield return Tabs(Panel.Tailor, "tab", 3, "sastre");
             yield return Tabs(Panel.Altar, "tab", 2, "altar");
             yield return Tabs(Panel.Licenses, "licensesTab", 2, "licencias");
             yield return Tabs(Panel.Auction, "auctionTab", 2, "subasta");

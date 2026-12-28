@@ -1228,6 +1228,9 @@ public partial class GuildBootstrap
     // A house's plot is on the map a moment after loading (Territory lays them out): until then its owner stays up.
     bool HomeOnTheMap(Adventurer a) => !(guild.HomeOf(a) is Home h && h.Finished) || HasTerritory() && territory.PlotByPlanId(h.Plot) != null;
 
+    // The way to their finished house, where they put the armour on; null without one, or while its plot is not on the map yet.
+    public List<Vector3> HouseRoute(Adventurer a) => guild.HomeOf(a) is { Finished: true } && HomeRoute(a) is { Count: > 1 } way ? way : null;
+
     // From the hall's door to where they go in: along the main avenue to the camp (tents), or along the esplanade and
     // TownPlan.RouteToGuild reversed to the house's own plot and door, never across another plot or the hall.
     public List<Vector3> HomeRoute(Adventurer a)

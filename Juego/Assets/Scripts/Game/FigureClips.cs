@@ -149,7 +149,7 @@ public sealed class FigureClips
     readonly float[] stepWeights = { 1f, 0f, 0f };
     float stepShare; // the share of the locomotion that steps back or sideways
     readonly AnimationMixerPlayable topMixer;   // 0 idle/sitting, 1 locomotion, 2 dash, 3 fall, 4 getting up, 5 an action's own legs
-    readonly AnimationLayerMixerPlayable layerMixer; // 0 the body, 1 the arms overlay (masked), 2 a cast, 3 an action (both masked)
+    readonly AnimationLayerMixerPlayable layerMixer; // 0 the body; masked over it: 1 the arms overlay, 2 the fighting stance, 3 a cast, 4 an action
     AnimationClipPlayable walkPlayable, trotPlayable, runPlayable, armsPlayable;
     AnimationClip walkClip, trotClip, runClip, armsClip;
     bool trotStandIn, captured;
@@ -186,8 +186,9 @@ public sealed class FigureClips
     float targetWeight;
 
     public ClipState State { get; private set; }
-    public float Weight => Mathf.Max(Mathf.Max(Mathf.Max(stateWeight, locoWeight), Mathf.Max(dashWeight, castWeight)), Mathf.Max(fallWeight, actWeight));
-    public float WeightOverWalk => Mathf.Max(Mathf.Max(stateWeight, dashWeight), Mathf.Max(castWeight, Mathf.Max(fallWeight, actWeight)));
+    public float Weight => Mathf.Max(Mathf.Max(Mathf.Max(living ? Mathf.SmoothStep(0f, 1f, stateWeight) : stateWeight, locoWeight), Mathf.Max(dashWeight, castWeight)), Mathf.Max(fallWeight, actWeight));
+    // A fighting stance gives way to arms posed by code (a side heavy's wind-up), as the walk does.
+    public float WeightOverWalk => Mathf.Max(Mathf.Max(living ? 0f : stateWeight, dashWeight), Mathf.Max(castWeight, Mathf.Max(fallWeight, actWeight)));
     public float FallLength => fallClip != null ? fallClip.length : 0f; // s of the fall take; 0: no take
     public bool Falling => fallPlayable.IsValid();
     public float FallWeight => fallWeight;
@@ -243,7 +244,7 @@ public sealed class FigureClips
         graph.Connect(mixer, 0, topMixer, 0);
         graph.Connect(locoMixer, 0, topMixer, 1);
         topMixer.SetInputWeight(0, 1f);
-        layerMixer = AnimationLayerMixerPlayable.Create(graph, 4);   // 2: a skill's gesture over trunk and arms; 3: an action's
+        layerMixer = AnimationLayerMixerPlayable.Create(graph, 5);
         graph.Connect(topMixer, 0, layerMixer, 0);
         layerMixer.SetInputWeight(0, 1f);
         layerMixer.SetLayerMaskFromAvatarMask(1, ArmsMask);
@@ -376,7 +377,7 @@ public sealed class FigureClips
     public void Still(bool still)
     {
         isStill = still;
-        if (still || Casting || Acting) return; // a gesture covers only the trunk and arms: the stance under it stays until it ends
+        if (still || Casting || Acting || InFightingStance) return; // a gesture covers only the trunk and arms: the stance under it stays until it ends
 
         stillTimer = 0f;
         if (State == ClipState.IdleIn || State == ClipState.IdleLoop)
@@ -471,7 +472,7 @@ public sealed class FigureClips
 
             StrideYaw = locoWeight <= 0f
                 ? targetStrideYaw
-                : Mathf.MoveTowards(StrideYaw, targetStrideYaw, StrideYawSpeed * dt);
+                : TurnStride(targetStrideYaw, dt);
 
             Pace = pace;
             // Slower than the trot take follows: part of the walk comes in and shortens the stride (a fight's 3 m/s slid).
@@ -483,7 +484,7 @@ public sealed class FigureClips
         }
         else
         {
-            StrideYaw = Mathf.MoveTowards(StrideYaw, 0f, StrideYawSpeed * dt);
+            StrideYaw = TurnStride(0f, dt);
         }
 
         locoWeight = Mathf.MoveTowards(locoWeight, moving ? 1f : 0f, blend);
@@ -496,7 +497,11 @@ public sealed class FigureClips
 
         float sum = 0f;
         for (int i = 0; i < paceWeights.Length; i++)
-            sum += paceWeights[i] = Mathf.MoveTowards(paceWeights[i], i == (int)Pace ? 1f - walkInTrot : i == (int)Gait.Walk ? walkInTrot : 0f, blend);
+        {
+            float share = i == (int)Pace ? 1f - walkInTrot : i == (int)Gait.Walk ? walkInTrot : 0f;
+            // Fighting, a change of pace settles softly: at a fixed rate the thighs stopped short as it ended.
+            sum += paceWeights[i] = living ? Mathf.Lerp(paceWeights[i], share, 1f - Mathf.Exp(-dt / BeatSeconds)) : Mathf.MoveTowards(paceWeights[i], share, blend);
+        }
         for (int i = 0; i < paceWeights.Length; i++) paceWeights[i] /= sum;
 
         // One normalized phase for every locomotion clip, advanced at the blended cycle rate: the feet of the paces land
@@ -506,6 +511,9 @@ public sealed class FigureClips
         if (walkInTrot > 0f && speed > 0f) // the mixed stride is as long as its parts' share: the beat that covers the speed
             cyclesPerSecond = speed / (paceWeights[0] * walkClipSpeed * walkClip.length + paceWeights[1] * trotClipSpeed * trotClip.length
                 + paceWeights[2] * runClipSpeed * runClip.length);
+        // In a fighting stance the beat follows the speed over a moment: a chase starting tripled it in one frame.
+        beat = living && locoWeight > 0.2f ? Mathf.Lerp(beat, cyclesPerSecond, 1f - Mathf.Exp(-dt / BeatSeconds)) : cyclesPerSecond;
+        cyclesPerSecond = beat;
         float prevPhase = locoPhase;
         float dirSign = MovingBackward ? -1f : 1f;
         locoPhase = Mathf.Repeat(locoPhase + dirSign * cyclesPerSecond * dt, 1f);
@@ -517,6 +525,14 @@ public sealed class FigureClips
         for (int i = 0; i < paceWeights.Length; i++) locoMixer.SetInputWeight(i, paceWeights[i]);
         locoMixer.SetInputWeight(3, 0f);
     }
+
+    const float BeatSeconds = 0.12f, StanceTurnSeconds = 0.11f;
+    float beat, strideTurn;
+
+    // Fighting, the hips start and end their turn softly; elsewhere at StrideYawSpeed.
+    float TurnStride(float target, float dt) => living
+        ? Mathf.SmoothDamp(StrideYaw, target, ref strideTurn, StanceTurnSeconds, StrideYawSpeed, dt)
+        : Mathf.MoveTowards(StrideYaw, target, StrideYawSpeed * dt);
 
     void UpdateLocomotionFootsteps(float speed, float dt, float prevPhase)
     {
@@ -651,6 +667,95 @@ public sealed class FigureClips
         }
     }
 
+    // ---------- Fighting stance: the whole body standing, trunk and arms over the walk (animacion_combate.py) ----------
+
+    public const string WarriorStance = "CombateGuerrero", ThiefStance = "CombateLadron", ThiefOneStance = "CombateLadronUna", // One: a single dagger, the left hand open
+        KnightStance = "CombateCaballero", BrawlerStance = "CombateLuchador", ArcherStance = "CombateTirador",
+        MageStance = "CombateHechicero", WarlockStance = "CombateBrujo", HealerStance = "CombateSanador";
+    // How each one walks: body metres the hips ride lower at a walk and at a trot, and the turn and forward pitch (deg) its
+    // hips have standing, which the walk's have not and the trunk makes up.
+    static readonly Dictionary<string, (float walk, float trot, float turn, float pitch)> FightingGaits = new Dictionary<string, (float, float, float, float)>(StringComparer.Ordinal)
+    {
+        [WarriorStance] = (0.085f, 0.06f, 20f, 0f),
+        [ThiefStance] = (0.09f, 0.065f, 32f, 4f),
+        [ThiefOneStance] = (0.09f, 0.065f, 32f, 4f),
+        [KnightStance] = (0.095f, 0.07f, 24f, 0f),
+        [BrawlerStance] = (0.075f, 0.055f, 22f, 2f),
+        [ArcherStance] = (0.06f, 0.05f, -30f, 0f), // the bow side ahead: turned the other way
+        [MageStance] = (0.06f, 0.05f, 26f, 0f),
+        [WarlockStance] = (0.08f, 0.06f, -18f, 4f),
+        [HealerStance] = (0.06f, 0.055f, 10f, 0f),
+    };
+    public (float walk, float trot, float turn, float pitch) FightingGait { get; private set; } // the last stance's, for its way out
+    const float GuardInSeconds = 0.35f;       // s the trunk and arms take to come into the stance: at BlendTime they stopped short
+    public const float GuardReturn = 0.35f;   // s a blow takes to settle back into the stance
+    AnimationClipPlayable guardPlayable;      // the stance's loop again, over whatever the legs do
+    float guardWeight, guardShare, guardWalk;
+    bool living;                              // the state playing is a fighting stance's (its exit included)
+
+    // Badly hurt (AdventurerFigure.Distress), how each one takes it: how much faster it moves, how hard its chest heaves (deg) and
+    // how much its hands shake (deg). A warrior heaves; a thief gets jumpy.
+    static readonly Dictionary<string, (float haste, float heave, float shake)> FightingDistress = new Dictionary<string, (float, float, float)>(StringComparer.Ordinal)
+    {
+        [WarriorStance] = (0.30f, 4.5f, 0.9f),
+        [ThiefStance] = (0.55f, 2.6f, 1.7f),
+        [ThiefOneStance] = (0.55f, 2.6f, 1.7f),
+        [KnightStance] = (0.22f, 4.8f, 0.7f),
+        [BrawlerStance] = (0.35f, 4.0f, 1.0f),
+        [ArcherStance] = (0.45f, 3.0f, 1.5f),
+        [MageStance] = (0.40f, 3.2f, 1.8f),
+        [WarlockStance] = (0.55f, 3.4f, 2.0f),
+        [HealerStance] = (0.45f, 3.4f, 1.6f),
+    };
+    public (float haste, float heave, float shake) DistressStyle { get; private set; }
+    public float Distress;                    // 0..1
+
+    public bool InFightingStance => stance != null && FightingGaits.ContainsKey(stance);
+    public float GuardWalk => guardWalk;      // 0..1: how much the figure is walking in its stance
+    public float GuardShare => guardShare * (1f - actWeight);
+
+    // Enters or leaves a class's fighting stance; false when this body has no takes for it (the caller poses the arms).
+    public bool SetFightingStance(bool on, string name)
+    {
+        if (on == (stance == name)) return on;
+        if (on)
+        {
+            if (!TryGetIdleClips(name, out var inClip, out var loop, out _)) return false;
+            FightingGait = FightingGaits[name];
+            DistressStyle = FightingDistress[name];
+            restStance = stance;
+            stillDelay = 0f;
+            stance = name;
+            if (guardPlayable.IsValid()) { graph.Disconnect(layerMixer, 2); guardPlayable.Destroy(); }
+            guardPlayable = CreateClipPlayable(loop, 0f, 0.0);
+            graph.Connect(guardPlayable, 0, layerMixer, 2);
+            layerMixer.SetLayerMaskFromAvatarMask(2, UpperBodyMask);
+            if (State is not (ClipState.IdleIn or ClipState.IdleLoop or ClipState.IdleOut)) return true;
+            living = true;     // from an idle, or back before the exit was over
+            State = ClipState.IdleIn;
+            targetWeight = 1f;
+            PlayClip(inClip, 1f, crossfade: true);
+            return true;
+        }
+        if (State is ClipState.IdleIn or ClipState.IdleLoop) BeginIdleOut();
+        stance = restStance ?? IdleStances.Normal;
+        stillDelay = StillDelay;
+        return false;
+    }
+
+    void StepGuard(float dt)
+    {
+        if (!guardPlayable.IsValid()) return;
+        bool looping = living && State == ClipState.IdleLoop && slots[activeSlot].IsValid();
+        if (looping)
+        {
+            slots[activeSlot].SetSpeed(1f + DistressStyle.haste * Distress);
+            guardPlayable.SetTime(slots[activeSlot].GetTime()); // one breath for both
+        }
+        bool on = InFightingStance && (looping || locoWeight > 0f);
+        guardWeight = Mathf.MoveTowards(guardWeight, on ? 1f : 0f, dt / (on ? GuardInSeconds : BlendTime));
+    }
+
     /// <summary>
     /// A skill's gesture over the trunk and arms: from the ready pose, the hand holds wound while the wind-up lasts (windup
     /// seconds, the effect lands at its end) and the follow-through and settle last `after` seconds.
@@ -669,8 +774,8 @@ public sealed class FigureClips
         castWindup = windup;
         castAfter = Mathf.Max(0.05f, after);
         castPlayable = CreateClipPlayable(clip, 0f, 0.0);   // its time is set each step from the game's clock
-        graph.Connect(castPlayable, 0, layerMixer, 2);
-        layerMixer.SetLayerMaskFromAvatarMask(2, UpperBodyMask);
+        graph.Connect(castPlayable, 0, layerMixer, 3);
+        layerMixer.SetLayerMaskFromAvatarMask(3, UpperBodyMask);
     }
 
     // Clip seconds at game time t of a cast: rest → wound (held through a long wind-up) → the effect at the end of the
@@ -714,7 +819,7 @@ public sealed class FigureClips
     void ClearCast()
     {
         if (!castPlayable.IsValid()) return;
-        graph.Disconnect(layerMixer, 2);
+        graph.Disconnect(layerMixer, 3);
         castPlayable.Destroy();
         castPlayable = default;
         castClip = null;
@@ -735,7 +840,7 @@ public sealed class FigureClips
     public enum ActionTake
     {
         SlashA, SlashB, SlashSpin, Chop, Smash, Lunge, Hook, Cross, Jab, Throw, Pounce, ShieldBash, ShieldCharge,
-        Block, HitChest, HitHead, GuardBreak, Consume,
+        Block, HitChest, HitHead, GuardBreak, Consume, HeavyRight, DaggerRight, DaggerLeft, DaggerBack,
     }
 
     // Each action's take and its marks, in frames at 30 fps: where it starts, wound (the weapon cocked, the pose a long wind-up
@@ -761,6 +866,10 @@ public sealed class FigureClips
         ("UAL_Hit_Head", 0, 2, 3, 13),              // HitHead
         ("UAL_Idle_Shield_Break", 0, 2, 4, 32),     // GuardBreak: thrown back off its guard
         ("UAL_Consume", 0, 13, 29, 40),             // Consume: the left hand to the mouth (a drink or a bite), there from wound to hit
+        ("AN_humano_m_TajoPesado", 1, 20, 25, 55),  // HeavyRight: keyed by hand (animacion_tajo.py), cocked high on the right, a step and a cut across
+        ("AN_humano_m_DagaDerecha", 2, 7, 10, 23),   // DaggerRight, DaggerLeft: a thief's cuts with reversed daggers (animacion_dagas.py)
+        ("AN_humano_m_DagaIzquierda", 2, 7, 10, 23),
+        ("AN_humano_m_DagaReves", 2, 7, 10, 23),    // DaggerBack: with one dagger, the cut back across
     };
     const float ActionFps = 30f;
     public const float ActBlendIn = 0.08f;     // s an action takes to cover the body
@@ -803,8 +912,8 @@ public sealed class FigureClips
         double at = ActionClipTime(take, windup, actAfter, 0f);
         actPlayable = CreateClipPlayable(clip, 0f, at);   // their time is set each step from the game's clock
         actBasePlayable = CreateClipPlayable(clip, 0f, at);
-        graph.Connect(actPlayable, 0, layerMixer, 3);
-        layerMixer.SetLayerMaskFromAvatarMask(3, UpperBodyMask);
+        graph.Connect(actPlayable, 0, layerMixer, 4);
+        layerMixer.SetLayerMaskFromAvatarMask(4, UpperBodyMask);
         graph.Connect(actBasePlayable, 0, topMixer, 5);
         return true;
     }
@@ -847,7 +956,7 @@ public sealed class FigureClips
             actPlayable.SetTime(at);
             actBasePlayable.SetTime(at);
         }
-        actWeight = Mathf.MoveTowards(actWeight, actOn ? 1f : 0f, dt / (actOn ? ActBlendIn : BlendTime));
+        actWeight = Mathf.MoveTowards(actWeight, actOn ? 1f : 0f, dt / (actOn ? ActBlendIn : living ? GuardReturn : BlendTime));
         if (!actOn && actWeight <= 0f) ClearAct();
     }
 
@@ -856,7 +965,7 @@ public sealed class FigureClips
         actOn = false;
         actWeight = actShare = 0f;
         if (!actPlayable.IsValid()) return;
-        graph.Disconnect(layerMixer, 3);
+        graph.Disconnect(layerMixer, 4);
         actPlayable.Destroy();
         actPlayable = default;
         graph.Disconnect(topMixer, 5);
@@ -921,7 +1030,7 @@ public sealed class FigureClips
 
         if (State == ClipState.None)
         {
-            if (isStill)
+            if (isStill || InFightingStance)
             {
                 stillTimer += dt;
                 if (stillTimer >= stillDelay && TryGetIdleClips(stance, out var inClip, out _, out _))
@@ -930,6 +1039,7 @@ public sealed class FigureClips
                     EnsureGraphActive();
                     State = ClipState.IdleIn;
                     targetWeight = 1f;
+                    living = InFightingStance;
                     PlayClip(inClip, 1f, crossfade: false);
                 }
             }
@@ -943,6 +1053,7 @@ public sealed class FigureClips
             AdvanceCrossfade(dt);
             AdvanceClipState();
         }
+        StepGuard(dt);
         StepDash(dt);
         StepCast(dt);
         StepAct(dt);
@@ -973,10 +1084,13 @@ public sealed class FigureClips
         // The dash overrides: it takes its weight from the others, or the whole clip pose when nothing else plays. A fall
         // overrides them all the same way.
         // An action brings its own legs: they take the stance's place as it comes in, and give way to the walk.
-        float act = actWeight * (1f - Mathf.Clamp01(locoWeight)), state = stateWeight * (1f - actWeight);
-        float others = state + locoWeight + act;
+        // In a fighting stance the legs go stance → walk → stance: it stays under both, and the shares ease in and out.
+        float loco = living ? Mathf.SmoothStep(0f, 1f, locoWeight) : locoWeight, blow = living ? Mathf.SmoothStep(0f, 1f, actWeight) : actWeight;
+        float legs = living && stance is ThiefStance or ThiefOneStance && actTake is not (ActionTake.DaggerRight or ActionTake.DaggerLeft or ActionTake.DaggerBack) ? 0f : blow; // a captured take would stand a thief up straight
+        float act = legs * (1f - Mathf.Clamp01(loco)), state = stateWeight * (1f - legs) * (living ? 1f - loco : 1f);
+        float others = state + loco + act;
         float dashShare = others > 0f ? dashWeight : dashWeight > 0f ? 1f : 0f;
-        float locoShare = others > 0f ? (1f - dashShare) * locoWeight / others : 0f;
+        float locoShare = others > 0f ? (1f - dashShare) * loco / others : 0f;
         float actBase = others > 0f ? (1f - dashShare) * act / others : 0f;
         float stateShare = others > 0f ? 1f - dashShare - locoShare - actBase : 0f;
         float fallShare = others + dashWeight > 0f ? fallWeight : fallWeight > 0f ? 1f : 0f;
@@ -990,8 +1104,11 @@ public sealed class FigureClips
         topMixer.SetInputWeight(4, fallShare * riseShare);
         topMixer.SetInputWeight(5, actShare);
         layerMixer.SetInputWeight(1, armsPlayable.IsValid() ? mixShare.loco * RunShare * (1f - stepShare) : 0f);
-        layerMixer.SetInputWeight(2, castWeight);
-        layerMixer.SetInputWeight(3, actWeight);
+        guardShare = Mathf.SmoothStep(0f, 1f, guardWeight) * (1f - dashShare) * rest;
+        guardWalk = guardShare * loco;
+        if (guardPlayable.IsValid()) layerMixer.SetInputWeight(2, guardShare);
+        layerMixer.SetInputWeight(3, castWeight);
+        layerMixer.SetInputWeight(4, blow);
         output.SetWeight(1f);
         if (!graph.IsPlaying()) graph.Play();
     }
@@ -1126,6 +1243,7 @@ public sealed class FigureClips
     void ReturnToNone()
     {
         State = ClipState.None;
+        living = false;
         chairSit = false;
         stateWeight = 0f;
         targetWeight = 0f;
@@ -1248,7 +1366,7 @@ public sealed class FigureClips
         if (string.IsNullOrEmpty(stanceName) || stanceName == IdleStances.Normal) return false;
 
         string sex = human.Female ? "f" : "m";
-        var clips = LoadClips(stanceName == CombatCasterStance ? $"{AnimPathPrefix}{sex}_Combate_Caster" : $"{AnimPathPrefix}{sex}_Idle_{stanceName}");
+        var clips = LoadClips(stanceName == CombatCasterStance ? $"{AnimPathPrefix}{sex}_Combate_Caster" : FightingGaits.ContainsKey(stanceName) ? $"{AnimPathPrefix}{sex}_{stanceName.Insert(7, "_")}" : $"{AnimPathPrefix}{sex}_Idle_{stanceName}");
         string loopSuffix = $"Idle_{stanceName}";
         for (int i = 0; i < clips.Length; i++)
         {
@@ -1293,9 +1411,7 @@ public sealed class FigureClips
         foreach (string file in CapturedFiles)
             foreach (var c in LoadClips(file))
                 if (c != null && c.name == name) return c;
-        foreach (var c in LoadClips(AnimFolder + name)) // a take in a file of its own
-            if (c != null && c.name == name) return c;
-        return null;
+        return LoadTake(name); // a take in a file of its own
     }
 
     // Floor speed of a captured take on this figure: its root motion (normalized by the Humanoid scale) at this body's size.

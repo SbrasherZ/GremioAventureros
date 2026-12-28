@@ -148,7 +148,7 @@ public static class GearText
             case GearKind.Garment:
                 if (item.Slot == GearSlot.Stockings) return StockingGear.Name(item.Style);
                 if (item.Slot == GearSlot.Gloves) return GloveGear.Name(item.Style);
-                return GarmentStyles.Name(item.Slot, item.Style);
+                return item.Tint != 0 ? GarmentStyles.PatternName(item.Slot, item.Style) : GarmentStyles.Name(item.Slot, item.Style);
             case GearKind.Resource:
                 return ResourceText.Name(guild, item);
             default:

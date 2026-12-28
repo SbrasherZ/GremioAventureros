@@ -31,7 +31,7 @@ public sealed partial class CombatFx : MonoBehaviour
     readonly System.Collections.Generic.List<GroundPoolState> groundPools = new System.Collections.Generic.List<GroundPoolState>();
     ParticleSystem sparks, dust, flash, gel;
     AudioSource source, ambienceSource;
-    static AudioClip sWhoosh, sThud, sClank, sRing, sHurt, sSlosh, sHorn, sDrip, sCaveAmbience, sPick;
+    static AudioClip sWhoosh, sThud, sClank, sRing, sHurt, sSlosh, sHorn, sDrip, sCaveAmbience, sPick, sParryCue, sDodgeCue, sParryHit;
 
     public AudioClip DripClip => sDrip ? sDrip : (sDrip = SynthesizeDrip());
     public bool CaveAmbiencePlaying => this && ambienceSource && ambienceSource.isPlaying;
@@ -263,7 +263,7 @@ public sealed partial class CombatFx : MonoBehaviour
 
     // ---------- Procedural VFX textures & unlit particle materials ----------
 
-    const int FxTexSoftGlow = 0, FxTexSlash = 1, FxTexFlame = 2;
+    const int FxTexSoftGlow = 0, FxTexSlash = 1, FxTexFlame = 2, FxTexStar = 3, FxTexZone = 4;
     static Texture2D softGlowTex, slashTex, flameTex;
     static readonly System.Collections.Generic.Dictionary<(Color, float, bool, int), Material> ParticleMats =
         new System.Collections.Generic.Dictionary<(Color, float, bool, int), Material>();
@@ -361,7 +361,7 @@ public sealed partial class CombatFx : MonoBehaviour
         float mult = glow > 0f ? 1f + glow * 0.55f : 1f;
         var hdr = new Color(color.r * mult, color.g * mult, color.b * mult, color.a);
         m.SetColor("_BaseColor", hdr);
-        m.SetTexture("_BaseMap", texKind == FxTexSlash ? SlashTexture() : texKind == FxTexFlame ? FlameTexture() : SoftGlowTexture());
+        m.SetTexture("_BaseMap", texKind == FxTexZone ? ZoneTexture() : texKind == FxTexStar ? StarTexture() : texKind == FxTexSlash ? SlashTexture() : texKind == FxTexFlame ? FlameTexture() : SoftGlowTexture());
         m.SetFloat("_Surface", 1f);
         m.SetFloat("_Blend", additive ? 2f : 0f);
         m.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
@@ -608,20 +608,23 @@ public sealed partial class CombatFx : MonoBehaviour
     public void Parry(Vector3 at)
     {
         if (!this) return;
-        Emit(flash, at, Vector3.up, 30, 7.5f, 0.07f, 0.32f, 1f);
-        Puff(at, 0.12f, 0.85f, LightTint, 0.8f, 4f, 0.16f);
-        Shock(at, Vector3.up, 0.15f, 1.15f, LightTint, 0.24f);
+        Emit(flash, at, Vector3.up, 8, 5f, 0.022f, 0.22f, 1f); // few and fine: it is by the player's eye
+        CombatStar.Burst(at, CombatStar.Pale, 0.7f);
         Play(sRing, 1f, 1f);
     }
 
     public void ParryShockwave(Vector3 at)
     {
         if (!this) return;
-        GroundRing(at, 0.3f, 3.2f, new Color(1f, 0.92f, 0.55f), 0.28f);
-        Shock(at, Vector3.up, 0.2f, 1.85f, new Color(1f, 0.96f, 0.72f), 0.26f);
-        Emit(sparks, at, Vector3.up, 28, 9f, 0.06f, 0.35f, 0.9f);
-        Play(sRing, 0.9f, 1.18f);
+        CombatStar.Burst(at, CombatStar.ParryGold, 1.1f);
+        Emit(sparks, at, Vector3.up, 14, 7f, 0.022f, 0.3f, 0.9f);
+        Play(sParryHit, 0.8f, 1f);
     }
+
+    // What the player hears as the star opens: a bright rising chime for a blow to parry, a low double knock for one to dodge.
+    public void WarnBlow(bool parry) => Play(parry ? sParryCue : sDodgeCue, parry ? 0.5f : 0.6f, 1f);
+    // Each level of a charged blow, higher than the last.
+    public void ChargeChime(int level) => Play(sParryCue, 0.22f, 0.7f + 0.12f * level);
 
     public void ElementalReactionBurst(Vector3 at, ElementalReactionKind kind, float aoERadius = 0f)
     {
@@ -792,28 +795,31 @@ public sealed partial class CombatFx : MonoBehaviour
     // ---------- Telegraph pieces and see-through materials ----------
 
     public static readonly Color Warn = new Color(1f, 0.85f, 0.35f), HeavyWarn = new Color(1f, 0.45f, 0.05f), RedWarn = new Color(1f, 0.08f, 0.05f);
-    static Mesh ringMesh;
+    static Mesh ringMesh, zoneMesh;
 
-    // A flat glowing ring with a faint filled disc, lying on the floor: where a blow will land. Scaled to the area's radius.
+    // Lying on the floor: where a blow will land. Scaled to the area's radius.
     public static Transform Marker(Transform parent)
     {
         Init();
-        if (!ringMesh) ringMesh = Ring(1, 0.035f, 40);
+        if (!zoneMesh)
+        {
+            zoneMesh = new Mesh { name = "Zona" };
+            zoneMesh.vertices = new[] { new Vector3(-1f, 0f, -1f), new Vector3(1f, 0f, -1f), new Vector3(1f, 0f, 1f), new Vector3(-1f, 0f, 1f) };
+            zoneMesh.uv = new[] { Vector2.zero, Vector2.right, Vector2.one, Vector2.up };
+            zoneMesh.colors = new[] { Color.white, Color.white, Color.white, Color.white };
+            zoneMesh.triangles = new[] { 0, 2, 1, 0, 3, 2 };
+            zoneMesh.RecalculateBounds();
+        }
         var root = new GameObject("Marca").transform;
         root.SetParent(parent, false);
-        var ring = Piece(root, "Anillo", ringMesh, MaterialFor(HeavyWarn, 0, HeavyWarn * 2, false));
-        ring.transform.localRotation = Quaternion.Euler(90, 0, 0);
-        var disc = Piece(root, "Area", cylinder, Transparent(new Color(1f, 0.5f, 0.1f, 0.22f), Color.black));
-        disc.transform.localScale = new Vector3(2, 0.001f, 2); // Unity's cylinder: 1 wide, 2 tall
+        Piece(root, "Zona", zoneMesh, FxMaterial(HeavyWarn, 0.6f, false, FxTexZone)).transform.localPosition = Vector3.up * 0.01f;
         root.gameObject.SetActive(false);
         return root;
     }
 
     public static void Tint(Transform marker, Color c)
     {
-        var rs = marker.GetComponentsInChildren<MeshRenderer>(true);
-        rs[0].sharedMaterial = MaterialFor(c, 0, c * 2, false);
-        rs[1].sharedMaterial = Transparent(new Color(c.r, c.g, c.b, 0.22f), Color.black);
+        marker.GetComponentInChildren<MeshRenderer>(true).sharedMaterial = FxMaterial(c, 0.6f, false, FxTexZone);
     }
 
     static GameObject Piece(Transform parent, string name, Mesh mesh, Material m)
@@ -827,13 +833,53 @@ public sealed partial class CombatFx : MonoBehaviour
         return go;
     }
 
-    // A small glowing ball (the glint on a weapon just before it strikes).
-    public static Transform Glint(Transform parent, Color c)
+    public static Material StarMaterial(Color c) => FxMaterial(c, 2.2f, true, FxTexStar);
+
+    static Texture2D zoneTex;
+    // Where a blow lands: a fine line, short marks pointing in at it and a wash of colour that fades to the middle.
+    static Texture2D ZoneTexture()
     {
-        Init();
-        var go = Piece(parent, "Destello", sphere, MaterialFor(c, 0, c * 4, false));
-        go.SetActive(false);
-        return go.transform;
+        if (zoneTex) return zoneTex;
+        const int Size = 512, Marks = 24;
+        var tex = new Texture2D(Size, Size, TextureFormat.RGBA32, true) { name = "FxZone", wrapMode = TextureWrapMode.Clamp };
+        var px = new Color[Size * Size];
+        float half = (Size - 1) * 0.5f;
+        float Band(float v, float at, float width) => Mathf.Clamp01(1.5f - Mathf.Abs(v - at) / width);
+        for (int y = 0; y < Size; y++)
+            for (int x = 0; x < Size; x++)
+            {
+                float dx = (x - half) / half, dy = (y - half) / half, r = Mathf.Sqrt(dx * dx + dy * dy);
+                float turn = Mathf.Repeat(Mathf.Atan2(dy, dx) / (2f * Mathf.PI) * Marks, 1f) - 0.5f;
+                float a = Band(r, 0.975f, 0.009f) * 0.9f;
+                if (r > 0.86f && r < 0.94f) a = Mathf.Max(a, Mathf.Clamp01((1f - Mathf.Abs(turn) / (0.22f * (r - 0.86f) / 0.08f + 0.01f)) * 4f) * 0.75f);
+                if (r < 0.975f) a = Mathf.Max(a, 0.04f + 0.26f * Mathf.Pow(r, 4f));
+                px[y * Size + x] = new Color(1f, 1f, 1f, r > 1f ? 0f : a);
+            }
+        tex.SetPixels(px);
+        tex.Apply(true, true);
+        return zoneTex = tex;
+    }
+
+    static Texture2D starTex;
+    // A crisp four-pointed star (an astroid) in a faint glow.
+    static Texture2D StarTexture()
+    {
+        if (starTex) return starTex;
+        const int Size = 128;
+        var tex = new Texture2D(Size, Size, TextureFormat.RGBA32, true) { name = "FxStar", wrapMode = TextureWrapMode.Clamp };
+        var px = new Color[Size * Size];
+        float half = (Size - 1) * 0.5f;
+        for (int y = 0; y < Size; y++)
+            for (int x = 0; x < Size; x++)
+            {
+                float dx = Mathf.Abs(x - half) / half, dy = Mathf.Abs(y - half) / half;
+                float points = Mathf.Clamp01((1f - Mathf.Sqrt(dx) - Mathf.Sqrt(dy)) * 5f);
+                float glow = Mathf.Pow(Mathf.Clamp01(1f - Mathf.Sqrt(dx * dx + dy * dy)), 3f) * 0.35f;
+                px[y * Size + x] = new Color(1f, 1f, 1f, Mathf.Clamp01(points + glow));
+            }
+        tex.SetPixels(px);
+        tex.Apply(true, true);
+        return starTex = tex;
     }
 
     static readonly System.Collections.Generic.Dictionary<(Color, Color), Material> Clear = new System.Collections.Generic.Dictionary<(Color, Color), Material>();
@@ -871,6 +917,20 @@ public sealed partial class CombatFx : MonoBehaviour
     // a slime's slosh and a goblin horn.
     void Synthesize()
     {
+        if (!sParryCue) sParryCue = Make("aviso_parry", 0.34f, (t, i, s) =>
+        {
+            float bend = 1f + 0.12f * Mathf.Clamp01(t / 0.06f);
+            return (Mathf.Sin(2 * Mathf.PI * 1760 * bend * t) + 0.45f * Mathf.Sin(2 * Mathf.PI * 2637 * bend * t) + 0.2f * Mathf.Sin(2 * Mathf.PI * 4190 * t))
+                * 0.36f * Mathf.Min(1f, t * 300f) * Mathf.Exp(-t * 13f);
+        });
+        if (!sDodgeCue) sDodgeCue = Make("aviso_esquiva", 0.32f, (t, i, s) =>
+        {
+            float u = t < 0.11f ? t : t - 0.11f; // two knocks
+            return (Mathf.Sin(2 * Mathf.PI * 233 * u) + 0.6f * Mathf.Sin(2 * Mathf.PI * 330 * u)) * 0.5f * Mathf.Min(1f, u * 400f) * Mathf.Exp(-u * 24f);
+        });
+        if (!sParryHit) sParryHit = Make("parry_logrado", 0.8f, (t, i, s) =>
+            (Mathf.Sin(2 * Mathf.PI * 1046 * t) + 0.7f * Mathf.Sin(2 * Mathf.PI * 1571 * t) + 0.5f * Mathf.Sin(2 * Mathf.PI * 2489 * t) + 0.25f * Mathf.Sin(2 * Mathf.PI * 3951 * t))
+                * 0.3f * Mathf.Min(1f, t * 500f) * Mathf.Exp(-t * 5.5f) + Mathf.Sin(2 * Mathf.PI * (95 - 90 * t) * t) * 0.55f * Mathf.Exp(-t * 20f));
         if (sWhoosh && sThud && sClank && sRing && sHurt && sSlosh && sHorn) return;
         var rng = new System.Random(7);
         float Noise() => (float)rng.NextDouble() * 2 - 1;

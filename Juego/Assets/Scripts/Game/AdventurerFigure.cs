@@ -68,7 +68,7 @@ public partial class AdventurerFigure : MonoBehaviour
     bool tagKnown;
     Color outfitColor;
     bool tagViewer, inParty, tagInParty, shown = true, simpleLod, distant, unscaledTime;
-    float scale = 1, legSwing = 1, yaw, yawSpeed, targetYaw, phase, walk, idleSeed, gestureClock, gesturePeriod, gesture = -1, lookYaw, celebrateTimer;
+    float scale = 1, legSwing = 1, yaw, yawSpeed, targetYaw, phase, walk, idleSeed, gesture = -1, lookYaw, celebrateTimer;
     public Vector3? LookTarget;
     Vector3 lastPosition;
 
@@ -211,6 +211,9 @@ public partial class AdventurerFigure : MonoBehaviour
         orb?.SetOpen(on);
         foreach (var go in held) if (go) go.SetActive(!on);
     }
+
+    // A melee class's fighting stance; false when this body has none and the caller poses its arms.
+    public bool SetFightingStance(bool on, string name) => clips != null && clips.SetFightingStance(on, name);
 
     public void Cast(FigureClips.CastTake take, float windup, float after, Element element = Element.None, Color? tintOverride = null)
     {
@@ -369,7 +372,8 @@ public partial class AdventurerFigure : MonoBehaviour
     Vector3 humanRestHipsLocalPos;
 
     // Re-equips an adventurer's armour in-place on the existing VRoid body without destroying the figure, skeleton or walk clips.
-    public void Redress(Adventurer a, bool wearArmour = true)
+    // pieces: only some of the armour, while it goes on piece by piece (null: all of it).
+    public void Redress(Adventurer a, bool wearArmour = true, GearItem[] pieces = null)
     {
         if (a == null || human == null || humanRestBones == null) return;
         int seed = LookSeedOf(a);
@@ -407,7 +411,7 @@ public partial class AdventurerFigure : MonoBehaviour
 
         if (armour != null) armour.ClearWorn();
 
-        DressAs(a, seed, wearArmour);
+        DressAs(a, seed, wearArmour, pieces);
         var look = Look.Of(attire, seed, a.Gender);
         bool uniformed = civil != null && civil.Length > 0;
         bool armoured = plate != null || (attire == Attire.Knight && !uniformed);
@@ -485,12 +489,12 @@ public partial class AdventurerFigure : MonoBehaviour
 
     // What an adventurer wears: the school uniform everyone arrives in (author, 2026-11-25 and 2026-11-29) and, over it, the
     // pieces they bought or found. A garment whose slot an armour piece covers is not drawn. Before Build.
-    void DressAs(Adventurer a, int seed, bool armoured)
+    void DressAs(Adventurer a, int seed, bool armoured, GearItem[] pieces = null)
     {
         bool woman = a.Gender == Gender.Female;
         inArmour = armoured;
         garments = a.Civil;
-        var armourWorn = armoured ? a.Armour : NoArmour;
+        var armourWorn = armoured ? pieces ?? a.Armour : NoArmour;
         var worn = HeavyArmour.ShownArmour(armourWorn, woman, a.Class); // a dress's legs where it has no one-piece model
         bool Plate(GearSlot slot) => ModelOf(worn[(int)slot]) == ArmourModel.PlateKit;
         bool robe = ModelOf(worn[(int)GearSlot.Chest], woman, a.Class) == ArmourModel.Robe; // it covers the top and a woman's skirt
@@ -727,7 +731,7 @@ public partial class AdventurerFigure : MonoBehaviour
     const float ClothJumpDegrees = 45f; // smaller ones (the first-person body, every frame) swing the cloth
 
     // Once per frame after moving. face: what to turn to when standing still (null: keep facing); waiting: in a queue
-    // or a party line, where they gesture now and then.
+    // or a party line.
     public void Tick(float dt, Vector3? face, bool waiting)
     {
         Unfollow();
@@ -786,14 +790,9 @@ public partial class AdventurerFigure : MonoBehaviour
         if (flapFront) flapFront.localRotation = Quaternion.Euler(-0.9f * Mathf.Max(0, Mathf.Max(left, right)), 0, 0);
         if (flapBack) flapBack.localRotation = Quaternion.Euler(0.9f * Mathf.Max(0, -Mathf.Min(left, right)), 0, 0);
 
-        // Idle: breathing, a slow sway and a look around; in a line, a raised hand now and then.
+        // Idle: breathing, a slow sway and a look around. No raised hand in a line: it came for nothing (the author, 2026-12-28).
         float t = (unscaledTime ? Time.unscaledTime : Time.time) + idleSeed;
         float still = 1 - walk;
-        if (waiting && !walking)
-        {
-            gestureClock += dt;
-            if (gestureClock > gesturePeriod) { gestureClock = 0; gesture = 0; }
-        }
         float g = 0;
         if (gesture >= 0)
         {
@@ -926,6 +925,9 @@ public partial class AdventurerFigure : MonoBehaviour
         if (w > 0f) clips.EaseTrunk(w - over); // under a guard the chest does not swing with the walk's arms
         if (over > 0f && spineBone) // the fight's lean over the walking trunk
             spineBone.rotation = Quaternion.AngleAxis(TorsoPitch * over, model.right) * Quaternion.AngleAxis(TorsoRoll * over, model.forward) * spineBone.rotation;
+        if (w > 0f && clips.GuardShare > 0f && spineBone) // a blow taken and tiredness still bend a trunk held by its stance
+            spineBone.rotation = Quaternion.AngleAxis((TorsoPitch - StanceLean) * clips.GuardShare * (1f - guarding), model.right) * spineBone.rotation;
+        if (w > 0f && clips.GuardShare > 0f) Suffer(clips.GuardShare * (1f - guarding));
         BlendBone(headBone, head.rotation * restRel["Head"], UpperWeight(w, guarding));
         bowStance = Mathf.MoveTowards(bowStance, drawingBow ? 1f : 0f, Time.deltaTime * BowStanceRate);
         if (bowStance > 0f && spineBone)
@@ -958,6 +960,7 @@ public partial class AdventurerFigure : MonoBehaviour
         }
         if (w > 0f) ApplyStrideYaw(w * clips.LocomotionWeight);
         if (w > 0f) StyleGait(w * clips.LocomotionWeight);
+        if (w > 0f) Crouch(w * clips.GuardWalk, w * clips.GuardShare * distress);
         if (w > 0f) Ground();
         else if (!solesKnown && walk <= 0f && Fall == 0f) LearnSoles();
         if (clips != null && clips.Falling)
@@ -979,11 +982,20 @@ public partial class AdventurerFigure : MonoBehaviour
         }
         ThumbForward();
         AimSpear();
+        StandHeld();
         // A fighting fist never sinks into its own body: the takes, made on a slim body, brought the goblins' fists into the
         // belly (a club's handle and a dagger through it at the end of a blow: 2026-12-09). The shield's has its own (PlaceShield).
         if (combatCarry)
             for (int i = 0; i < 2; i++)
-                if (heldShield[i] == null && HandHolds(i) && WeaponClear(i) is var clear && clear.sqrMagnitude > 1e-6f) FistOut(i, clear);
+            {
+                if (heldShield[i] != null || !HandHolds(i)) continue;
+                var clear = WeaponClear(i);
+                // Walking in a stance the hips turn under the fist: it gives way over a moment, not in a frame.
+                if (clips != null && clips.GuardShare > 0f) { if (Time.deltaTime > 0f) clear = Vector3.SmoothDamp(fistGave[i], clear, ref fistGaveSpeed[i], FistGiveSeconds); else clear = fistGave[i]; }
+                else fistGaveSpeed[i] = Vector3.zero;
+                fistGave[i] = clear;
+                if (clear.sqrMagnitude > 1e-6f) FistOut(i, clear);
+            }
         if (clips != null && clips.Falling) RestOnFloor();
         SheathReach();
         HangQuiver();
@@ -1154,6 +1166,70 @@ public partial class AdventurerFigure : MonoBehaviour
         if (upperArmBones[1] && guard[1] > 0.05f) upperArmBones[1].rotation = Quaternion.Slerp(upperArmBones[1].rotation, arm1, guard[1]);
     }
 
+    bool reversedDaggers;
+
+    // ---------- Hurt in a fight ----------
+    // 0 (fine) to 1 (about to fall): set by who owns the figure, taken up over a moment. Over the class's stance the breath
+    // turns into panting, the trunk bows and the knees give, the hands shake, and the stance itself beats faster (FigureClips).
+    public float Distress;
+    float distress, pantPhase;
+    const float DistressSeconds = 0.6f, SagDrop = 0.055f, BowDeg = 13f;
+    const float PantCalm = 6.5f, PantWorst = 11f; // rad/s: one breath a second, to nearly two
+
+    void Suffer(float k)
+    {
+        distress = Mathf.Lerp(distress, Distress, 1f - Mathf.Exp(-Time.deltaTime / DistressSeconds));
+        clips.Distress = distress;
+        k *= distress;
+        if (k <= 0.001f || !spineBone) return;
+        pantPhase += Mathf.Lerp(PantCalm, PantWorst, distress) * Time.deltaTime;
+        float Pant(float lag) => Mathf.Sin(pantPhase - lag + 0.5f * Mathf.Sin(pantPhase - lag)); // in quicker than out
+        // Two beats that never line up: a shake, not a hum.
+        float Shake(float seed) => (Mathf.PerlinNoise(Time.time * 9f, idleSeed + seed) - 0.5f) * 2f;
+        var (_, heave, shake) = clips.DistressStyle;
+        var headWas = headBone ? headBone.rotation : Quaternion.identity;
+        spineBone.rotation = Quaternion.AngleAxis((BowDeg - heave * Pant(0f)) * k, model.right) * spineBone.rotation;
+        for (int i = 0; i < 2; i++)
+        {
+            if (upperArmBones[i]) // the shoulders open and rise with the chest, a moment later
+                upperArmBones[i].rotation = Quaternion.AngleAxis((i == 0 ? 1f : -1f) * heave * 0.6f * Pant(0.7f) * k, model.forward) * upperArmBones[i].rotation;
+            if (lowerArmBones[i])
+                lowerArmBones[i].rotation = Quaternion.Euler(shake * k * Shake(i * 7f), shake * k * Shake(3f + i * 7f), 0f) * lowerArmBones[i].rotation;
+        }
+        // The eyes stay on the enemy: the head gives up only part of the bow, and nods with the breath.
+        if (headBone) headBone.rotation = Quaternion.AngleAxis((BowDeg * 0.35f - heave * 0.35f * Pant(1.1f)) * k, model.right) * headWas;
+    }
+
+    public const float StanceLean = 10f;  // deg of TorsoPitch a fighter at ease has (GoblinBody.Pose): the stance brings its own
+
+    // Walking in a fighting stance: the captured legs under lowered hips, each foot kept where the take puts it.
+    // sag: hurt, the knees give a little, standing too.
+    void Crouch(float k, float sag)
+    {
+        if ((k <= 0f && sag <= 0f) || hipsBone == null || spineBone == null) return;
+        var gait = clips.FightingGait;
+        float drop = Mathf.Lerp(gait.trot, gait.walk, clips.PaceShare(Gait.Walk)) * k + SagDrop * sag;
+        drop *= human.transform.lossyScale.y;
+        crouchFoot[0] = (footBones[0].position, footBones[0].rotation);
+        crouchFoot[1] = (footBones[1].position, footBones[1].rotation);
+        hipsBone.position += Vector3.down * drop;
+        for (int i = 0; i < 2; i++)
+        {
+            Transform upper = upperLegBones[i], lower = lowerLegBones[i], foot = footBones[i];
+            Vector3 hip = upper.position, knee = lower.position, ankle = foot.position;
+            // The knee bends the way the leg already points: ahead, turned with the hips.
+            var (bent, end) = TwoBoneIk.Solve(hip, crouchFoot[i].at, knee - (hip + ankle) * 0.5f + hipsForward() * (0.1f * Mathf.Max(k, 0f)), (knee - hip).magnitude, (ankle - knee).magnitude);
+            upper.rotation = Quaternion.FromToRotation(knee - hip, bent - hip) * upper.rotation;
+            lower.rotation = Quaternion.FromToRotation(foot.position - lower.position, end - lower.position) * lower.rotation;
+            foot.rotation = crouchFoot[i].turn;
+        }
+        spineBone.rotation = Quaternion.AngleAxis(gait.turn * k, model.up) * Quaternion.AngleAxis(gait.pitch * k, model.right) * spineBone.rotation;
+        Vector3 hipsForward() => Quaternion.AngleAxis(clips.StrideYaw, model.up) * model.forward;
+    }
+    const float FistGiveSeconds = 0.3f;
+    readonly Vector3[] fistGave = new Vector3[2], fistGaveSpeed = new Vector3[2];
+    readonly (Vector3 at, Quaternion turn)[] crouchFoot = new (Vector3, Quaternion)[2];
+
     void StyleGait(float k)
     {
         if (k <= 0f || clips == null || hipsBone == null || spineBone == null) return;
@@ -1298,7 +1374,7 @@ public partial class AdventurerFigure : MonoBehaviour
 
     void ThumbForward()
     {
-        float target = combatCarry && SteadyGrip && !(clips != null && (clips.Acting || clips.Casting || clips.Falling)) ? 1f : 0f;
+        float target = combatCarry && SteadyGrip && !(clips != null && (clips.Acting || clips.Casting || clips.Falling || clips.InFightingStance)) ? 1f : 0f; // a stance's fist is keyed
         steadyGrip = Mathf.MoveTowards(steadyGrip, target, Time.deltaTime * SteadyGripRate);
         if (steadyGrip <= 0f) return;
         for (int i = 0; i < 2; i++)
@@ -1391,6 +1467,75 @@ public partial class AdventurerFigure : MonoBehaviour
         hands[o].position = hand.position + hands[o].rotation * Vector3.down * PalmOffset;
     }
 
+    // In a class's stance a staff, a bow, a sceptre and a focus stand as they are used, the bow's string towards the archer and
+    // the other hand on it. The hand turns with what it holds, the handle through the fist as gripped (turned on its own, the
+    // bow lay across the fingers: the author, 2026-12-28). A blow, a spell or a shot takes them over.
+    readonly List<(Carried c, Vector3 home)> stood = new List<(Carried, Vector3)>();
+    float standing;
+    bool nocking;
+    const float StandRate = 3.5f;
+    const float SceptreLean = 22f, BowCant = 16f; // degrees they lean out, clear of the face
+    const float StaffFootGap = 0.06f, StaffMaxSlide = 0.8f; // m
+    void StandHeld()
+    {
+        bool on = clips != null && clips.InFightingStance && !clips.Acting && !clips.Casting && !aimingBow && !clips.Falling && ArmOverride[0] == null && ArmOverride[1] == null; // a blow posed by code moves the arms
+        standing = Mathf.MoveTowards(standing, on ? 1f : 0f, Time.deltaTime * StandRate);
+        float k = clips == null ? 0f : Mathf.SmoothStep(0f, 1f, standing) * clips.GuardShare;
+        bool archer = false;
+        foreach (var (c, home) in stood)
+        {
+            if (c.T == null) continue;
+            c.T.localPosition = home; // a staff slides back up for its spells
+            if (k <= 0f) continue;
+            int h = c.Hand;
+            bool bow = bowString && bowString.isActiveAndEnabled && bowHand == h;
+            float lean = (clips.Stance == FigureClips.HealerStance ? SceptreLean : bow ? BowCant : 0f) * (h == 0 ? -1f : 1f);
+            var want = body.rotation * Quaternion.AngleAxis(lean, Vector3.forward) * c.Want;
+            var turn = want * Quaternion.Inverse(Quaternion.Inverse(hands[h].rotation) * c.T.rotation);
+            HoldAt(h, FistWorld(h), turn, k);
+            if (bow)
+            {
+                archer = true;
+                // Hooked on the finger joints: the middle of the fist (a circle through them) jumps while the fingers are nearly straight.
+                HoldAt(1 - h, bowString.RestNockWorld, Quaternion.LookRotation(Vector3.up, -body.forward), k, Vector3.Lerp(FistHole(1 - h, 1), FistHole(1 - h), 0.3f));
+            }
+            // The mage's staff slides down through the fist until its foot is just off the floor.
+            if (clips.Stance != FigureClips.MageStance) continue;
+            float foot = float.PositiveInfinity;
+            foreach (var r in c.T.GetComponentsInChildren<MeshRenderer>()) foot = Mathf.Min(foot, r.bounds.min.y);
+            float drop = foot - FloorY - StaffFootGap;
+            if (drop > 0f && drop < StaffMaxSlide) c.T.position += Vector3.down * (drop * k);
+        }
+        bool fingers = archer && k > 0.5f;
+        if (fingers == nocking) return;
+        nocking = fingers;
+        if (!drawingBow) CurlFist(1 - bowHand, nocking); // on the string
+    }
+
+    // The real arm with its fist's hole at a world point, for this frame only.
+    void HoldAt(int i, Vector3 fist, Quaternion turn, float weight, Vector3? hole = null)
+    {
+        var (at, was) = (reachAt[i], reachTurn[i]); // a shot being drawn has its own
+        ReachFor(i, fist - turn * (hole is Vector3 at0 ? Vector3.Scale(at0, hands[i].lossyScale) : FistOffset(i)), turn);
+        Transform upper = upperArmBones[i], lower = lowerArmBones[i], hand = handBones[i];
+        if (!upper || !lower || !hand) { ReachFor(i, at, was); return; }
+        // Solved from the arm at rest, then blended in: from wherever the take has it, the shortest turn to the reach jumped sides.
+        var (u, l, h, node) = (upper.rotation, lower.rotation, hand.rotation, hands[i].rotation);
+        upper.rotation = body.rotation * restRel[UpperArmOf[i]];
+        lower.rotation = body.rotation * restRel[LowerArmOf[i]];
+        hand.rotation = body.rotation * restRel[HandBoneNames[i]];
+        SnapReach(i, 1f, body.rotation * new Vector3(i == 0 ? 0.35f : -0.35f, -0.85f, -0.35f)); // one bend for good: the reach's own choice flips the elbow
+        if (weight < 1f)
+        {
+            upper.rotation = Quaternion.Slerp(u, upper.rotation, weight);
+            lower.rotation = Quaternion.Slerp(l, lower.rotation, weight);
+            hand.rotation = Quaternion.Slerp(h, hand.rotation, weight);
+            hands[i].rotation = Quaternion.Slerp(node, hands[i].rotation, weight);
+            hands[i].position = hand.position + hands[i].rotation * Vector3.down * PalmOffset;
+        }
+        ReachFor(i, at, was);
+    }
+
     void SteadyCarried(float w)
     {
         foreach (var c in carried)
@@ -1423,8 +1568,6 @@ public partial class AdventurerFigure : MonoBehaviour
         scale = look.Height / BaseHeight;
         outfitColor = look.Dye;
         idleSeed = (seed % 1000) * 0.37f;
-        gesturePeriod = 4 + (seed % 7) * 0.5f;
-        gestureClock = (seed % 5) * 0.8f;
         float w = look.Width;
 
         Vector3 P(string name) => model.InverseTransformPoint(human.Bone(name).position) / scale;
@@ -1908,6 +2051,7 @@ public partial class AdventurerFigure : MonoBehaviour
         bowString = null;
         drawingBow = aimingBow = false;
         carried.Clear();
+        stood.Clear();
         ClearMounts();
         for (int i = 0; i < 2; i++) { heldShield[i] = null; shaftFist[i] = false; CurlFist(i, false); wrist[i] = Quaternion.identity; elbowBend[i] = 0f; reachAt[i] = null; } // a bow swapped mid-aim leaves no reach
         heldMain = main;
@@ -2013,11 +2157,14 @@ public partial class AdventurerFigure : MonoBehaviour
                 foreach (var piece in pieces) piece.SetParent(half, true);
                 Flatten(half.gameObject);
                 int i = side > 0 ? 0 : 1;
-                // The fist hangs knuckles down with its cuff up the forearm, in place of the bare hand.
+                // The fist hangs knuckles down with its cuff up the forearm, in place of the bare hand. The imported ones lie
+                // along the model's -z, their crest below: turned to the fingers, the crest on the back of the hand.
+                bool imported = half.Find("LuchadorDer") || half.Find("LuchadorIzq");
                 half.SetParent(hands[i], false);
                 half.localScale = Vector3.one / scale;
-                half.localRotation = Quaternion.AngleAxis(180, Vector3.right);
-                half.localPosition = new Vector3(0, 0.035f, 0.005f);
+                half.localRotation = imported ? Quaternion.AngleAxis(side * 90f, Vector3.up) * Quaternion.AngleAxis(-90f, Vector3.right) : Quaternion.AngleAxis(180, Vector3.right);
+                half.localPosition = new Vector3(0, 0.035f, imported ? 0f : 0.005f);
+                if (human != null) CurlFist(i, true, new WeaponModel.Grip(Vector3.zero, ThinGripRadius));
                 if (handMeshes[i]) handMeshes[i].gameObject.SetActive(false);
                 held.Add(half.gameObject);
             }
@@ -2108,10 +2255,19 @@ public partial class AdventurerFigure : MonoBehaviour
                 }
                 t.SetParent(anchor, false);
                 t.localRotation = Quaternion.Inverse(handTurn) * want;
+                // A thief fights with the blade out of the little finger's side, down the forearm (the author, 2026-11-24): turned
+                // in the hand, the fist as for any dagger. Nothing aims it ahead: it cuts and stabs back-handed.
+                if (reversedDaggers && w.Family == WeaponFamily.Dagger)
+                {
+                    t.localRotation *= Quaternion.AngleAxis(180, Vector3.right);
+                    levelled[hand] = null;
+                    combatHeld[hand] = null;
+                }
                 break;
         }
         t.localScale = Vector3.one / scale;
         t.localPosition = at - t.localRotation * grip / scale;
+        if (combatCarry && human != null && carry == Carry.Upright) stood.Add((new Carried { T = t, Hand = hand, Grip = grip, Want = want }, t.localPosition));
         if (!combatCarry && human != null && (carry == Carry.Upright || lowReach > 0f))
             carried.Add(new Carried { T = t, Hand = hand, Grip = grip, Reach = lowReach,
                 Want = carry == Carry.Upright ? want : Quaternion.AngleAxis(hand == 0 ? 90 : -90, Vector3.up) });

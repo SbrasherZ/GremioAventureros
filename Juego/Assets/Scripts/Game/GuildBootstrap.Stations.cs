@@ -6,6 +6,7 @@ using UnityEngine.InputSystem;
 // - Runic Anvil [E] -> opens Runic Forge & Tempering (F9)
 // - Kitchen Hearth [E] -> opens Kitchen, Trades & Tavern Service (F5)
 // - Auction Podium [E] -> opens Live Auctions & Tournaments (F7)
+// - Tailor's table [E] -> sewing, designs and the wardrobe
 public partial class GuildBootstrap
 {
     const float StationReach = 2.4f;
@@ -20,7 +21,7 @@ public partial class GuildBootstrap
         for (int i = 0; i < placed.Count; i++)
         {
             var m = Catalog[placed[i].entry].model;
-            if (m is not (FurnitureType.RunicAnvil or FurnitureType.KitchenHearth or FurnitureType.AuctionPodium)) continue;
+            if (m is not (FurnitureType.RunicAnvil or FurnitureType.KitchenHearth or FurnitureType.AuctionPodium or FurnitureType.TailorTable)) continue;
             var go = placed[i].piece;
             if (!go) continue;
             Vector3 d = p - go.transform.position;
@@ -49,6 +50,9 @@ public partial class GuildBootstrap
             case FurnitureType.AuctionPodium:
                 if (OpenPanel(Panel.Auction)) GuildSfx.PlayGavelBang();
                 break;
+            case FurnitureType.TailorTable:
+                if (OpenPanel(Panel.Tailor)) GuildSfx.PlayWoodPlace();
+                break;
         }
     }
 
@@ -61,6 +65,7 @@ public partial class GuildBootstrap
         {
             FurnitureType.RunicAnvil => Loc.T("[E] Usar Yunque Rúnico [F9]", "[E] Use Runic Anvil [F9]"),
             FurnitureType.KitchenHearth => Loc.T("[E] Usar Fogón de Cocina [F5]", "[E] Use Kitchen Hearth [F5]"),
+            FurnitureType.TailorTable => Loc.T("[E] Usar la mesa de sastre", "[E] Use the tailor's table"),
             _ => Loc.T("[E] Abrir Podio de Subastas [F7]", "[E] Open Auction Podium [F7]"),
         };
         HudKit.Prompt(Screen.width * 0.5f, Screen.height * 0.58f, msg);

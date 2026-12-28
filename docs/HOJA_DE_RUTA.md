@@ -89,6 +89,9 @@ Meta: un streamer con su comunidad, en línea.
 - Conectar `!pujar` y `!torneo` del chat Twitch/Kick a las subastas y torneos (`F7`).
 - Estaciones físicas interactivas en Blender (`Yunque_v0/1` para `F9` y `Fogon_v0/1` para `F5`) y leyenda rápida de controles (`F1`).
 
+## Más adelante (cuando el autor lo pida)
+- [ ] Estilo C, mezcla de realismo y toon anime, en todo: armaduras, armas, muebles, enemigos, vegetación, texturas, pueblo y mazmorras (DECISIONES 2026-12-28)
+
 ## Falta definir
 Diseño que todavía no existe o está solo esbozado. Conviene cerrarlo antes de la etapa que lo usa.
 

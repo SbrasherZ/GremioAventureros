@@ -61,6 +61,8 @@ namespace AdventurersGuild.Core
         // The civil clothes worn, by GearSlot (null: that piece of the school uniform shows). In the guild and the town only these
         // show, unless ArmourAtHome (null: nobody chose, their nature decides).
         public readonly GearItem[] Civil = new GearItem[GearTuning.CivilSlotCount];
+        // The civil garments kept besides the ones worn (TailorTuning.WardrobeSize at most).
+        public readonly List<GearItem> Wardrobe = new List<GearItem>();
         public bool? ArmourAtHome;
         public bool ShowsArmourAtHome => ArmourAtHome ?? (ViewerId == null && Traits != null && Traits.Contains(BraggartTrait));
         const string BraggartTrait = "braggart";

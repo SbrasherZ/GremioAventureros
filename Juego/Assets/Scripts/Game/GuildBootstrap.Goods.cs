@@ -44,7 +44,7 @@ public partial class GuildBootstrap
     Vector2 goodsScroll;
 
     // A weapon or a piece has no name of its own: a number for as long as it is seen.
-    string GoodId(string where, object thing)
+    internal string GoodId(string where, object thing)
     {
         if (!goodNumbers.TryGetValue(thing, out int n)) goodNumbers[thing] = n = goodNumbers.Count;
         return $"{where}{n}";

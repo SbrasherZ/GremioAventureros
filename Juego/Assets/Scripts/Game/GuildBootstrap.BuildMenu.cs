@@ -430,9 +430,9 @@ public partial class GuildBootstrap
             {
                 "• Counter (Free): missions on the left, shop on the right. Blue lanes: missions; gold: shop; amber: staff; red: something is in the way.",
                 "• The Boss's office upgrades it: each level adds a queue and makes it longer.",
-                "• Storage Rack (Free): press E to open Guild Storage. Shelves visibly fill up across 4 tiers as stock grows!",
+                "• Storage Rack: +100 resources in the storeroom, and shows what is kept.",
                 "• Contract Board (1st Free): displays live contracts visually on cork. +20% reward & +1 dungeon/day per extra board.",
-                "• Vocation Crystal (Free): press E to verify or choose your class.",
+                "• Stations, used with E: Runic Anvil, Kitchen Hearth, Alchemy Table, Tailor's Table and Auction Podium.",
                 "• Boss Desk & Chair (Free): sit & press E to manage guild taxes, staff & plots.",
                 "• Tables & Chairs / Tavern / Appraisal Crystal: expand roster cap, profit margin & appraisal accuracy.",
                 "Keys: [B] Build  [R] Rotate  [M] Move  [Del] Remove  [H] Toggle guide",
@@ -441,9 +441,9 @@ public partial class GuildBootstrap
             {
                 "• Mostrador (Gratis): misiones a la izquierda, tienda a la derecha. Celeste = misiones, dorado = tienda, ámbar = personal, rojo = fila tapada.",
                 "• Se mejora en la Oficina del Jefe: cada nivel suma una fila y lo alarga.",
-                "• Estantería de Almacén (Gratis): abre [E] Almacén. ¡Se llena visualmente en 4 niveles según tu stock!",
+                "• Estantería de almacén: +100 recursos en el almacén, y muestra lo guardado.",
                 "• Tablón de Contratos (1.º Gratis): muestra los contratos reales en el corcho. Extras: +20% recompensa y +1 mazmorra/día.",
-                "• Cristal de Vocación (Gratis): aprieta E para verificar o elegir tu clase.",
+                "• Estaciones, se usan con E: Yunque rúnico, Fogón de cocina, Mesa de alquimia, Mesa de sastre y Podio de subastas.",
                 "• Escritorio y Sillón del Jefe (Gratis): siéntate y aprieta E para administrar el gremio.",
                 "• Mesas / Taberna / Cristal de tasación: amplían cupo, margen de ganancia y precisión al tasar.",
                 "Teclas: [B] Construir  [R] Rotar  [M] Mover  [Supr] Quitar  [H] Guía",

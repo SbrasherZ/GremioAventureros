@@ -1,4 +1,4 @@
-# ✨ Guildmaster Respawn: lo nuevo
+# ✨ Guildmaster Respawn 0.4.0 (pre-alfa): lo nuevo
 
 🔗 **Descarga (Windows 64-bit):** (enlace al publicar)
 
@@ -9,6 +9,7 @@
 ## 🔨 Oficios con minijuego propio
 - Herrero, cocinero, alquimista, sastre, curtidor y tasador, cada uno con el suyo. En nivel 1 cuesta; al subir el oficio se vuelve más fácil.
 - La forja reúne todo: templar tu arma, forjar, fundir, hacer armaduras y flechas. Las armaduras y pociones también se pueden hacer rápido, sin jugar.
+- El tutorial está al día, con páginas nuevas de oficios y hordas.
 - Al minar y talar, un clic a tiempo adelanta el trabajo.
 
 ## 🏰 El gremio
@@ -23,14 +24,20 @@
 
 ## ⚔️ Mazmorras e invasiones
 - Las mazmorras que nadie despeja terminan trayendo una horda al pueblo. Defiende el portón tú mismo o déjalo a tus aventureros.
+- **Parry más claro:** estrella dorada, levanta la guardia cuando más brilla; roja, esquiva; blanca, solo bloquea. El rayo largo marca hacia dónde mirar.
 - Conocer a una especie baja el daño que te hace.
 
 ## 👗 Personajes
+- Cada una de las 8 clases tiene su propia pose de combate, que respira, se mueve y se nota cansada cuando está malherida.
+- Mesa de sastre: cose tu ropa en el color que quieras, guarda tus diseños con nombre y ten tu propio ropero.
+- Los aventureros se ponen la armadura al aceptar la misión, pieza por pieza.
 - Ropa civil nueva dentro del gremio; la armadura, solo al salir.
 - Muchos arreglos de ropa que atravesaba el cuerpo.
 
 ## 🐛 Arreglos
 - Las subastas usan monedas de verdad y entregan el arma.
+- El arco se tensa hasta la oreja y todos agarran bien su arma.
+- Fuera las partículas que flotaban sin motivo en el salón.
 - La lupa del altar ya no pone precios falsos.
 - Un temple fallido sigue fallido después de cargar.
 

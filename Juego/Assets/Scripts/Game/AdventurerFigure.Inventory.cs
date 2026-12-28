@@ -115,7 +115,7 @@ public partial class AdventurerFigure : MonoBehaviour
         DyeWorkClothes(gear.Civil);
     }
 
-    // The 3D work clothes wear maps of their own colour: dyed to the garment's.
+    // The 3D work clothes wear maps of their own colour: dyed to the garment's, with its seed's details.
     void DyeWorkClothes(GearItem[] garments)
     {
         var worn = human.GetComponent<HeavyArmour>();
@@ -124,8 +124,8 @@ public partial class AdventurerFigure : MonoBehaviour
         {
             var item = garments[(int)slot];
             if (item == null || item.Kind != GearKind.Garment) continue;
-            if (GarmentStyles.WorkDye(slot, item.Style) is { } work) worn.Dye(work.Material, work.Dye);
             if (slot == GearSlot.Legs && item.Style == GarmentStyles.KnightSkirt) worn.DyeKnightSkirt(item.Seed);
+            foreach (var part in GarmentStyles.Parts(item, human.Female)) worn.Dye(part);
         }
     }
 

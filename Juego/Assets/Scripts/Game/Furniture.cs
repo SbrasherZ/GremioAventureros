@@ -15,7 +15,7 @@ public enum FurnitureType
     StorageRack, ClassCrystal, PurificationAltar,
     BossTrophy, DisplayMannequin, TreasuryVault, TrainingDummy,
     RunicAnvil, KitchenHearth, AuctionPodium,
-    StoreWeaponRack, StoreArmourStand
+    StoreWeaponRack, StoreArmourStand, TailorTable
 }
 
 // A surface: one shared material and the metres one repeat of its texture covers.
@@ -127,7 +127,7 @@ public static partial class Furniture
         "Estantería de almacén", "Cristal de vocación", "Altar de purificación",
         "Trofeo de jefe", "Maniquí de exhibición", "Bóveda del tesoro", "Muñeco de entrenamiento",
         "Yunque rúnico", "Fogón de cocina", "Podio de subastas",
-        "Armero de almacén", "Perchero de armadura",
+        "Armero de almacén", "Perchero de armadura", "Mesa de sastre",
     };
 
     // Pieces that do not take floor: they can sit under or over others and need no collider.
@@ -184,6 +184,7 @@ public static partial class Furniture
         FurnitureType.BossDesk => $"Modelos/Gremio/EscritorioJefe_v{variant}",
         FurnitureType.BossChair => $"Modelos/Gremio/SillonJefe_v{variant}",
         FurnitureType.AlchemyTable => $"Modelos/Gremio/MesaAlquimia_v{variant}",
+        FurnitureType.TailorTable => $"Modelos/Gremio/MesaSastre_v{variant}",
         FurnitureType.WeaponRack => $"Modelos/Gremio/Armero_v{variant}",
         FurnitureType.Bed => $"Modelos/Gremio/Cama_v{variant}",
         FurnitureType.Torch when mounted => $"Modelos/Gremio/Antorcha_v{variant}",

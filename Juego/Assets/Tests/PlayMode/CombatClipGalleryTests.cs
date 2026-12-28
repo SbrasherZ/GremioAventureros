@@ -160,7 +160,7 @@ public class CombatClipGalleryTests
                 main = Find(WeaponFamily.Mace, w => w.Hands == Handedness.OneHanded);
                 off = Find(WeaponFamily.Shield, w => w.Type == WeaponType.Shield);
                 break;
-            case FigureClips.ActionTake.Throw: case FigureClips.ActionTake.Pounce:
+            case FigureClips.ActionTake.DaggerRight: case FigureClips.ActionTake.DaggerLeft: case FigureClips.ActionTake.DaggerBack: case FigureClips.ActionTake.Throw: case FigureClips.ActionTake.Pounce:
                 attire = Attire.Thief;
                 main = Find(WeaponFamily.Dagger, w => true);
                 off = Find(WeaponFamily.Dagger, w => w != main);

@@ -6,7 +6,7 @@ using UnityEngine;
 // bedtime walks out to its tent or house and comes back when it wakes. Walks inside the building always route through doors
 // using GuildHall.Route (BFS on the room/door graph).
 // Walking goes through Core's Walker (StepTo): around furniture and other characters, never overlapping anyone (CrowdMember).
-public class AdventurerNpc : MonoBehaviour
+public partial class AdventurerNpc : MonoBehaviour
 {
     public enum State { Idle, ToCounter, Waiting, ToDoor, OnMission, Returning, ToHome, Home, Escorting, Chatting, Strolling, AskingPlot, Gathering, ToBoard }
     public State Current => state; // read-only, for the PlayMode tests
@@ -18,7 +18,7 @@ public class AdventurerNpc : MonoBehaviour
     public const float AvatarQueueArriveMetres = 1.3f;  // within this of its queue spot counts as standing in the line
     bool NearAvatar(Vector3 p, float metres) => FlatDistance(transform.position, p) <= metres;
 
-    public bool AtPartySquare => state == State.Waiting
+    public bool AtPartySquare => state == State.Waiting && change == Change.None
         && (PlayerAvatar ? (partyWaitMode == PartyWaitMode.InSquare || partyWaitMode == PartyWaitMode.ToSquare) && NearAvatar(partySquareCenter, AvatarSquareArriveMetres)
             : partyWaitMode == PartyWaitMode.InSquare && route.Count == 0 && At(target));
     public bool AtCounterSpot => state == State.Waiting
@@ -237,11 +237,13 @@ public class AdventurerNpc : MonoBehaviour
     bool dressedInArmour, onOuting;
     static int lastChangeFrame = -1; // a change of clothes is costly: a party leaving together changes one by one
 
-    // In the guild and the town people wear civil clothes (author, 2026-12-28); the armour goes on to leave on a mission or
-    // with the Boss, and comes off once back inside.
+    // In the guild and the town people wear civil clothes (author, 2026-12-28); the armour goes on once a mission or an outing
+    // with the Boss is accepted (AdventurerNpc.Dressing.cs), and comes off once back inside.
     bool InArmour()
     {
-        if (state == State.Escorting || (Mission != null && state is State.ToDoor or State.OnMission)) onOuting = true;
+        if (change != Change.None) return piecesOn > 0 || Data.ShowsArmourAtHome;
+        if (state is not (State.Waiting or State.ToDoor or State.OnMission or State.Escorting)) readied = false;
+        if (readied || state == State.Escorting || (Mission != null && state is State.ToDoor or State.OnMission)) onOuting = true;
         else if (state != State.Returning) onOuting = false;
         return onOuting || Data.ShowsArmourAtHome;
     }
@@ -262,6 +264,8 @@ public class AdventurerNpc : MonoBehaviour
     void SyncArmour()
     {
         bool armoured = InArmour(), changed = armoured != dressedInArmour;
+        int pieces = change == Change.None || Data.ShowsArmourAtHome ? DressOrder.Length : piecesOn;
+        changed |= armoured && pieces != dressedPieces;
         bool redraw = changed && System.Array.Exists(Data.Armour, HasArmourModel);
         for (int i = 0; i < dressedCivil.Length; i++)
             if (dressedCivil[i] != Data.Civil[i]) changed = redraw = true;
@@ -276,10 +280,11 @@ public class AdventurerNpc : MonoBehaviour
         {
             if (lastChangeFrame == Time.frameCount) return; // next frame
             lastChangeFrame = Time.frameCount;
-            figure.Redress(Data, armoured);
+            figure.Redress(Data, armoured, pieces < DressOrder.Length ? ArmourSoFar(pieces) : null);
         }
         else figure.SyncArmourWeight(Data, armoured);
         dressedInArmour = armoured;
+        dressedPieces = pieces;
         Data.Armour.CopyTo(dressed, 0);
         Data.Civil.CopyTo(dressedCivil, 0);
     }
@@ -381,6 +386,7 @@ public class AdventurerNpc : MonoBehaviour
 
     void ClearRecruitAndHold()
     {
+        StopChange();
         recruitTarget = null;
         recruitDestNode = GuildPlan.Outside;
         recruitDestPlotId = -1;
@@ -390,6 +396,7 @@ public class AdventurerNpc : MonoBehaviour
 
     public void Depart(Mission mission, float duration, List<AdventurerNpc> party = null)
     {
+        bool cutShort = ChangingClothes;
         PendingRequestMessage = null;
         LastMissionName = mission?.Name ?? LastMissionName;
         partyWaitMode = PartyWaitMode.None;
@@ -405,6 +412,8 @@ public class AdventurerNpc : MonoBehaviour
         leaving = false;
         wait = duration;
         WalkOutToGate();
+        if (cutShort) readied = true; // the group or the Boss leaves now: the rest of it goes on along the way
+        else ChangeFirst(WalkOutToGate);
     }
 
     // Restores an adventurer already away on a mission after loading a save, matching one that left by the gate.
@@ -456,10 +465,12 @@ public class AdventurerNpc : MonoBehaviour
         if (InTown && GuildHall.NodeAt(transform.position) == GuildPlan.Outside && transform.position.z <= GuildHall.EntranceCenter.z - GateDirectSouthOffset)
         {
             GoTo(State.ToDoor, guild != null && guild.HasGate ? GateExitPoint() : GuildHall.EntranceOutside);
+            AlongTheStreets();
             return;
         }
         WalkThroughDoors(State.ToDoor, GuildHall.EntranceOutside);
         if (guild != null && guild.HasGate) route.Enqueue(GateExitPoint());
+        AlongTheStreets();
     }
 
     Vector3? handshakeFace;
@@ -703,6 +714,7 @@ public class AdventurerNpc : MonoBehaviour
         {
             GoTo(State.Returning, GuildHall.EntranceOutside);
             route.Enqueue(GuildHall.EntranceCenter);
+            AlongTheStreets();
             return;
         }
         WalkThroughDoors(State.Returning, GuildHall.RandomReceptionSpot());
@@ -754,11 +766,13 @@ public class AdventurerNpc : MonoBehaviour
         if (state == State.Home) SetShown(true);
         state = State.Escorting;
         target = transform.position;
+        ChangeFirst(null);
     }
 
     public void StopEscort()
     {
         if (state != State.Escorting) return;
+        StopChange();
         ClearIdleWalk();
         ClearStroll();
         LeaveGathering();
@@ -778,6 +792,7 @@ public class AdventurerNpc : MonoBehaviour
         {
             GoTo(State.Returning, GuildHall.EntranceCenter);
         }
+        AlongTheStreets();
     }
 
     public void ReturnToGuildFromGate(Vector3 startPos)
@@ -1023,8 +1038,10 @@ public class AdventurerNpc : MonoBehaviour
             : state == State.Waiting && partyWaitMode == PartyWaitMode.InSquare && At(target) ? partySquareCenter
             : state == State.Waiting && partyWaitMode == PartyWaitMode.Recruiting && recruitTarget != null && At(target) ? recruitTarget.transform.position
             : (Vector3?)null;
-        figure.Pace = state == State.Escorting ? escortPace : null;
+        figure.Pace = state == State.Escorting && change == Change.None ? escortPace : null;
+        ReachForPiece();
         figure.Tick(Time.deltaTime, face, inLine);
+        figure.HoldDressing();
     }
 
     void OnDestroy()
@@ -1046,6 +1063,7 @@ public class AdventurerNpc : MonoBehaviour
             if (holdLeft > 0f) return;
             holdLeft = 0f;
         }
+        if (change != Change.None) { StepChange(); return; }
         TryGreet();
         if (state == State.Chatting)
         {

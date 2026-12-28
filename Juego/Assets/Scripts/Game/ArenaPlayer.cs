@@ -162,6 +162,7 @@ public sealed partial class ArenaPlayer : MonoBehaviour
     public float Progress { get; private set; }   // 0..1 through a swing, a heavy or a dodge
     public int ComboStep { get; private set; }
     public int ChargeLevel { get; private set; }
+    public void ChargeChime(int level) => arena.Fx.ChargeChime(level);
     public float ChargeProgress { get; private set; }
     // A bow's draw (Loadout.Draws, a Charge): 0..1 through CombatRules.DrawTime; at 1 it is drawn and a left click looses.
     public float DrawProgress { get; private set; }
@@ -243,7 +244,7 @@ public sealed partial class ArenaPlayer : MonoBehaviour
         p.cam = cam.transform;
         p.cam.SetParent(go.transform, false);
         p.cam.localPosition = new Vector3(0, p.eyeHeight - 0.9f, 0);
-        p.View = cam.GetComponent<Camera>();
+        p.View = cam.GetComponent<Camera>(); CombatStar.Eye = p.View;
         p.View.nearClipPlane = 0.03f;
         p.View.fieldOfView = Fov;
         GraphicsApplier.SetOutingCamera(p.View);

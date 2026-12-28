@@ -549,8 +549,15 @@ public class ArenaGalleryTests : ArenaFixture
                 figure = e.GetComponentInChildren<AdventurerFigure>();
                 animator = e.GetComponentInChildren<Animator>();
                 filmed = e.transform;
-                while (Attacking(e) && row.Count < Cols) yield return null;
-                while (Attacking(e)) yield return null; // the rest of the combo still measured
+                float began = Time.time;
+                string seen = "";
+                EnemyState? was = null;
+                while (Attacking(e)) // the whole combo measured, the row's tiles filmed
+                {
+                    if (Time.time > began + 25f) Assert.Fail($"{name} {what} never ends: {(e ? "" : "DESTROYED ")}{e.State}, {e.StateTime:0.0} s in it, blow {e.Attack?.Id} {e.Step}, time scale {Time.timeScale}, the player {(Player.Alive ? "alive" : "dead")}, {seen}");
+                    if (was != e.State) seen += $"{was = e.State} {Time.time - began:0.0} ";
+                    yield return null;
+                }
                 filmed = null;
                 EndRun();
                 current = null;
@@ -672,7 +679,7 @@ public class ArenaGalleryTests : ArenaFixture
             {
                 var mesh = mf.sharedMesh;
                 var renderer = mf.GetComponent<Renderer>();
-                if (!mesh || !renderer || !renderer.enabled) continue;
+                if (!mesh || !mesh.isReadable || !renderer || !renderer.enabled) continue; // the imported fists lie on the forearm: nothing to measure
                 if (!clipSamples.TryGetValue(mesh, out var points))
                 {
                     var v = mesh.vertices;

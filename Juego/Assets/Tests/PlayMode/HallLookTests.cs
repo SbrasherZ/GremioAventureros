@@ -82,14 +82,9 @@ public class HallLookTests : GuildSceneFixture
     }
 
     [UnityTest]
-    public IEnumerator TheMotesAreSoftLightAndNotSquares()
+    public IEnumerator NothingFloatsWithoutASource()
     {
         yield return null;
-        foreach (string name in new[] { "HallDustMotes", "HallWarmEmbers" })
-        {
-            var m = GameObject.Find(name).GetComponent<ParticleSystemRenderer>().sharedMaterial;
-            Assert.GreaterOrEqual(m.renderQueue, 3000, $"{name} is see-through");
-            Assert.AreEqual(0f, ((Texture2D)m.mainTexture).GetPixel(0, 0).a, 1e-3f, $"{name}: nothing in the corners of the square");
-        }
+        foreach (string name in new[] { "HallDustMotes", "HallWarmEmbers" }) Assert.IsNull(GameObject.Find(name), name);
     }
 }

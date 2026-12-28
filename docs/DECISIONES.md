@@ -1287,19 +1287,11 @@ Murallas, también aprobadas («sí, dejá así las murallas»): la plata queda 
 - Corregidos: la aureola clara alrededor de la ropa pintada, los picos del traje de baño en el hombro y la banda rojiza en la cadera del hombre.
 - En primera persona el sombrero civil no se dibuja (solo su sombra), igual que los cascos.
 
-## 2026-12-28: Todos los menús con el estilo del HUD (aprobado por el autor)
-- Autor, sobre las propuestas `borradores/hud/menu_r1..r6`: «Hazlo, me gusta el cambio». Menos texto: una línea por cosa y el detalle al pasar el mouse. Ventana azul oscura con el título torcido, pestañas y botones inclinados (`HudKit.Menu.cs`).
-- **Se conoce a la gente de a poco** (autor: «que lo "que quiere" y "es" lo descubra poco a poco al hablar con él personaje luego de estrechar su mano»): la primera charla de cada día cuenta una cosa: primero un rasgo, después su meta, después el resto. Quien ya se conocía en partidas viejas queda conocido (guardado 92).
-- **Habilidades y pasivas explicadas enteras** al pasar el mouse (autor: «que especifique todo detalladamente sin saltear nada»): números, a quién alcanza, cómo se comporta y qué hace cada estado que nombra (`DisplayText.Detail.cs`).
-- **Oficina, de 8 pestañas a 6**: Aventureros, Gremio, Dinero, Compras (pedidos a la Corona y lo que compra el gremio), Pueblo (muro y parcelas), Correo (cartas y encargos). Se fueron dos botones que no hacían nada, «Llamar» e «Inventario».
-- **Personaje, de 11 pestañas a 8**: Personaje (Estado y Atributos en una), Equipo, Habilidades, Oficios, Bestiario, Expresividad, Mascota y Clan. Se fueron Casa (era solo una foto del gremio) y Montura (no hay nada diseñado). **Mascota** funciona de verdad: se ve en 3D y se adopta desde ahí. **Clan** muestra lo aprobado en `borradores/clanes.md` y dice que todavía no está en el juego.
-- **Tab abre directo en «Personaje»** con el mismo acercamiento de cámara. El panel 3D de la ventana de estado queda apagado con un interruptor (`TabOpensOnHoloPanel`), sin borrar. **A confirmar por el autor.**
-- **Tiendas y almacén**: casillas con dibujo a la izquierda y, a la derecha, la elegida con su precio y sus botones; si algo no se puede, dice por qué (`GuildBootstrap.Goods.cs`).
-- La animación del sello al aprobar se queda: la hoja entra, el sello cae y la hoja sale hacia la puerta.
-
-## 2026-12-28: Menos daño por conocer a una especie
-- El bono de daño del bestiario baja de 5, 10 y 15 % a **1, 3 y 5 %** (5, 15 y 50 derrotados). Autor: «es mucho daño extra gratis sino».
-- Queda anotado para más adelante revisar el bestiario entero (`HOJA_DE_RUTA.md`).
+## 2026-12-28: La mezcla C, estilo de todo el juego (anotado, para más adelante)
+- Autor: «C a todo entonces.. muebles. Enemigos, vegetación, texturas. Etc. Una mezcla de realismo y Toon anime. Ahora no obviamente pero mantenlo anotado». Extiende a todo la mezcla C de las armaduras (`galeria/gremio_nuevo/armaduras_votacion.jpg`) y precisa el «realista estilizado» del 2026-12-05: ya no es «toon solo en piel y cara».
+- Alcance: armaduras, armas, muebles, enemigos, vegetación, texturas, pueblo, mazmorras y exteriores. **No empezar hasta que el autor lo pida**; lo nuevo que se haga mientras tanto ya apunta a C.
+- Motivo: un comentario en el Discord sobre SAO Echoes of Aincrad (escenario realista con personajes anime). Al investigarlo, sus críticas van sobre todo por mundo vacío, enemigos repetidos y precio; del choque de estilos se encontró una sola queja, en una reseña de Steam. Igual el riesgo es real afuera del salón, que sigue con texturas realistas.
+- Propuesta de Claude para cuando se haga, sin aprobar: detalle real suavizado, sombra en dos tonos como la piel, metal con reflejos simples; partir de `SalonPintado.shader`; primero una muestra de un personaje en el pueblo y en una mazmorra, antes y después, y medir el costo por cuadro.
 
 ## 2026-12-28: Mucha ropa civil, ropero y sastres (pedido del autor; construido solo el paso 1)
 - **Ropa civil variada, primero la simple**: entrenamiento de un solo color para llevar bajo la armadura, camisas, pantalones, shorts, faldas, vestidos entre medievales y modernos, gótica simple, calzado y algún gorro, para mujer y hombre. Autor: «Mejor empezar con ropa simple, sin tanto decorado». La lista propuesta le gustó («Me gusta la lista»). La ropa elegante y de gala, más adelante, para eventos.
@@ -1317,11 +1309,37 @@ Murallas, también aprobadas («sí, dejá así las murallas»): la plata queda 
 - Tela: algo de lino en los encargos de pradera, esquilar ovejas sin matarlas (menos lana) y pedidos del sastre en el tablón.
 - Orden: (1) ropero y ropa civil a la vista; (2) mesa y recetas; (3) reparto del tiempo e IA de los oficios; (4) ropa nueva por grupos; (5) mesa propia en las tiendas.
 
+## 2026-12-28: Todos los menús con el estilo del HUD (aprobado por el autor)
+- Autor, sobre las propuestas `borradores/hud/menu_r1..r6`: «Hazlo, me gusta el cambio». Menos texto: una línea por cosa y el detalle al pasar el mouse. Ventana azul oscura con el título torcido, pestañas y botones inclinados (`HudKit.Menu.cs`).
+- **Se conoce a la gente de a poco** (autor: «que lo "que quiere" y "es" lo descubra poco a poco al hablar con él personaje luego de estrechar su mano»): la primera charla de cada día cuenta una cosa: primero un rasgo, después su meta, después el resto. Quien ya se conocía en partidas viejas queda conocido (guardado 92).
+- **Habilidades y pasivas explicadas enteras** al pasar el mouse (autor: «que especifique todo detalladamente sin saltear nada»): números, a quién alcanza, cómo se comporta y qué hace cada estado que nombra (`DisplayText.Detail.cs`).
+- **Oficina, de 8 pestañas a 6**: Aventureros, Gremio, Dinero, Compras (pedidos a la Corona y lo que compra el gremio), Pueblo (muro y parcelas), Correo (cartas y encargos). Se fueron dos botones que no hacían nada, «Llamar» e «Inventario».
+- **Personaje, de 11 pestañas a 8**: Personaje (Estado y Atributos en una), Equipo, Habilidades, Oficios, Bestiario, Expresividad, Mascota y Clan. Se fueron Casa (era solo una foto del gremio) y Montura (no hay nada diseñado). **Mascota** funciona de verdad: se ve en 3D y se adopta desde ahí. **Clan** muestra lo aprobado en `borradores/clanes.md` y dice que todavía no está en el juego.
+- **Tab abre directo en «Personaje»** con el mismo acercamiento de cámara. El panel 3D de la ventana de estado queda apagado con un interruptor (`TabOpensOnHoloPanel`), sin borrar. **A confirmar por el autor.**
+- **Tiendas y almacén**: casillas con dibujo a la izquierda y, a la derecha, la elegida con su precio y sus botones; si algo no se puede, dice por qué (`GuildBootstrap.Goods.cs`).
+- La animación del sello al aprobar se queda: la hoja entra, el sello cae y la hoja sale hacia la puerta.
+
+## 2026-12-28: pose de combate de todas las clases
+- El autor aprobó los bocetos de las 8 clases (`docs/galeria/animaciones/poses_combate/boceto_v1.jpg`) y empezar por el guerrero. Pidió que caminar y correr en combate se vean naturales, sin cambios bruscos, y que la pose se sienta viva (respiración y movimientos involuntarios de tensión).
+- Guerrero hecho, hombre y mujer. Aprobado por el autor.
+- El autor pidió que las clases varíen más entre sí, porque sus estilos de combate son distintos, y que los videos muestren a cada clase con su armadura (guerrero malla o placas, ladrón cuero).
+- Ladrón hecho, hombre y mujer, con dos cortes propios de daga invertida. **A confirmar por el autor.**
+
+## 2026-12-28: Menos daño por conocer a una especie
+- El bono de daño del bestiario baja de 5, 10 y 15 % a **1, 3 y 5 %** (5, 15 y 50 derrotados). Autor: «es mucho daño extra gratis sino».
+- Queda anotado para más adelante revisar el bestiario entero (`HOJA_DE_RUTA.md`).
+
 ## 2026-12-28: Apodos más variados (aprobado por el autor)
 - Autor: «No todos los apodos son de 2 o 3 palabras.. algunos seguramente pondrían sus apodos tipo Gamer que tuvieron en su vida real antes de encarnar.. o algun diminutivo de sus nombres, en Japón usan su nombre y lo varían un poco nomas». Investigación: `borradores/apodos.md`.
 - Reparto (`AliasGen.StyleWeights`): 35 dos o tres palabras, 20 su nombre un poco cambiado, 20 una sola palabra, 15 gamer con números y guiones bajos, 10 diminutivo. Cada rasgo suma 15 a su estilo: el fanfarrón y el temerario tiran a gamer, el alegre y el leal al diminutivo, el solitario y el orgulloso a una palabra.
 - Sin -chan ni -kun: así te llama otra persona, no se lo pone uno mismo.
 - Solo para apodos nuevos; quien ya tiene uno lo conserva.
+
+## 2026-12-28: Ponerse la armadura al aceptar, y telas que no atraviesen las piernas (pedidos del autor; la armadura al aceptar, construida)
+- **La armadura se pone al aceptar el encargo o la mazmorra**, no de golpe al echar a andar. Autor: «un sistema donde al aceptar un encargo o mazmorra se coloquen su armadura. Por ahora ahí en el gremio. Cuando tengan casa lo hagan en su casa».
+- **Faldas y vestidos no atraviesan las piernas**: «para que no atraviesen las piernas al momento de correr y demás». Vale para falda del uniforme, falda del Caballero, vestidos, túnicas y faldones, en mujer y hombre.
+- El autor quiere que se vea más agitado y estresado cuanta menos vida tenga: hecho para guerrero y ladrón (del 60 % al 15 % de vida), sin commit.
+- La pose del ladrón le gustó, pero la lee como de «ninja», quizás una subclase. **Abierto**: qué pose lleva el ladrón base (opciones en `docs/galeria/animaciones/poses_combate/ladron_opciones.jpg`) y si Ninja se agrega como subclase (hoy no figura en los documentos).
 
 ## 2026-12-28: Talleres, paneles de F y minijuegos de oficio nuevos (pedido del autor)
 - Autor: «Has los menús que faltan y sus interacciones. Estaría bueno que algunas cosas tengan sus "animaciones" simples pero bonitas a la vista. Ademas de mejorar los minijuegos implementados para los Jobs y Second Jobs».
@@ -1354,3 +1372,17 @@ Murallas, también aprobadas («sí, dejá así las murallas»): la plata queda 
 - **25 títulos nuevos** (40 en total que se pueden ganar), por oficios, criaturas, tiempo jugado y vida del gremio. Dan de +2 % a +6 % de una sola cosa y se lleva uno puesto. Números en `Core/Titles.cs`.
 - La pantalla de títulos muestra también los que faltan, apagados, con cómo se ganan.
 - **131 frases nuevas** en `Narrativa.json`, dentro de los momentos que ya existían. Son guiños escritos para el juego, sin copiar citas de otras obras.
+
+## 2026-12-28: Lo que entra en la versión de fin de año (0.4.0)
+- Autor: «Fíjate que nada de lo planeado haya quedado sin crear, y si es muy caro de hacer, no, si no, sí, hacerlo»; «Las demas poses faltaron.... hay que hacerlas si o si». El modelo base nuevo del personaje queda para dentro de 2 o 3 semanas.
+- **Poses de combate de las otras seis clases**, hombre y mujer, según el boceto aprobado: Caballero plantado detrás del escudo; Luchador que rebota como boxeador; Tirador quieto que barre el campo con la mirada; Hechicero erguido que dibuja con la mano libre; Brujo torcido sobre su foco, con la otra mano en garra; Sanador sereno que mira a los costados. Tirador y Brujo van con el lado derecho adelante porque el juego les pone el arma en esa mano. En el boceto el Hechicero tenía libro y el Brujo un orbe: acá llevan el bastón y el foco que el juego les da. **A confirmar por el autor.**
+- **Mesa de sastre** (90 de cobre, provisional; modo construir, Funcionales): coser ropa civil eligiendo entre diez colores, con el minijuego de la costura; libro de diseños con nombre; ropero. Reglas y precios, los del mismo día («Mucha ropa civil»). Falta: ver al personaje en 3D dentro del menú como en el boceto, que los NPC sastres la usen y la ropa nueva por grupos.
+- **Dibujos de los 24 objetos** que se veían como una letra (cuero, lana, lino, libros de oficio, comida, antorcha, hacha y otros; `herramientas/blender/iconos_faltantes.py`).
+- **Queda para enero**, por costo: modo desarrollador, estilo C en todo, reparto del tiempo de los oficios, tercera tanda de NPC vivos, creador de personaje con la forma nueva, clanes.
+- **Tutorial al día** (autor: «Acuérdate de modificar el tutorial si hace falta»): textos más cortos y corregidos (la estantería ya no es gratis y el cristal ya viene puesto), y se suman oficios, mesa de sastre, charlas, armadura al aceptar y hordas. Dos páginas nuevas en Pausa → Tutorial. Los pasos son los mismos.
+- **Fuera el polvo y las brasas que flotaban en el salón** (autor: «no hay nada que proporcione esas partículas… es al pedo»; `HallAtmosphereFx`). Regla: una partícula solo si algo a la vista la larga. Antorchas, chimenea y forja conservan sus chispas. Quedan los rayos de luz y, en las cuevas, su polvo.
+- **Armas bien agarradas en las poses** (autor: «revisa bien las armas de cada uno»). La mano gira con el arma, así el mango pasa siempre por el puño. Escudo derecho y al frente; guanteletes a lo largo del antebrazo (estaban a 90° en todos los personajes); bastón de pie, casi en el suelo; cetro inclinado 22° para no tapar la cara. **Arco rehecho**: la cuerda queda a un 11,5 % del largo desde el mango (antes pasaba por la mano), inclinado 16° y con la otra mano en la cuerda. Lo comprueba `FightingStanceTests.EveryWeaponIsHeldTheRightWay`.
+- **Nadie levanta el brazo porque sí en la fila** (era un gesto por código cada 4 a 7 s). El escudo de los pilares del salón va apoyado en la madera, entre las dos molduras.
+- **Aviso de golpe y parry nuevos** (autor: «ese círculo no me gusta… ni siquiera pude hacer un parry»; referencia: Silver Palace). La bola brillante pasa a ser una **estrella de cuatro puntas** (`CombatStar`), sola imagen y sonido, sin tocar reglas ni daño. **Dorada con campanita**: se le hace parry, y su mayor brillo es el momento de levantar la guardia. **Roja con doble golpe grave**: no se para, se esquiva. **Pálida y chica**: golpe básico, solo se bloquea (antes todos brillaban igual, en amarillo). Un rayo largo señala el lado hacia donde hay que mirar. El aviso sale 0,48 s antes (antes 0,25). El ataque cargado del jugador muestra la misma estrella y una nota más aguda por nivel. El parry logrado: destello dorado, chispas y sonido propio, sin aros. La ventana de parry sigue en 0,18 s.
+- **El arco se tensa hasta la oreja** (autor: «no estira hasta atrás la cuerda»): la mano se quedaba delante del mentón con el codo caído. Ancla −0,05 (antes +0,06), arco a 0,54 (antes 0,48), línea 0,12 al costado (antes 0,08), codo atrás y alto (`AdventurerFigure.SnapBow`).
+- **La marca del suelo** donde cae un golpe pasa de aro grueso amarillo a línea fina con muescas hacia adentro.

@@ -2,7 +2,7 @@ using AdventurersGuild.Core;
 using UnityEngine;
 
 // Fixed style palettes for the Boss's civil garments, indexed by GearSlot and style id.
-public static class GarmentStyles
+public static partial class GarmentStyles
 {
     static readonly (string Name, Color Color)[] ChestStyles =
     {
@@ -135,6 +135,16 @@ public static class GarmentStyles
     {
         var list = StylesFor(slot);
         return list[WrapIndex(style, list.Length)].Name;
+    }
+
+    // The name of a piece sewn in a colour of its own: the pattern's, without the colour it was first drawn in.
+    static readonly string[] ColourWords = { " azul del gremio", " roja", " rojo", " pardo" };
+    public static string PatternName(GearSlot slot, int style)
+    {
+        string name = Name(slot, style);
+        foreach (string word in ColourWords)
+            if (name.EndsWith(word, System.StringComparison.Ordinal)) return name.Substring(0, name.Length - word.Length);
+        return name;
     }
 
     public static float Nipple(GearSlot slot, int style) =>

@@ -1183,7 +1183,8 @@ public partial class GuildBootstrap : MonoBehaviour
                     SquareBaseAngle = req.SquareBaseAngle,
                 };
                 g.Members.AddRange(departing);
-                departing[0].WaitAtSquare(g.SquareCenter, g.SquareBaseAngle);
+                departing[0].DressThenWaitAtSquare(g.SquareCenter, g.SquareBaseAngle);
+                g.ChangeSeconds = departing[0].ChangeSeconds;
                 g.Called.Add(departing[0]);
                 gatheringParties.Add(g);
                 return;

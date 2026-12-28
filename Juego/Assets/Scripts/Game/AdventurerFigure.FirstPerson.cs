@@ -172,7 +172,7 @@ public partial class AdventurerFigure
     // ---------- Drawing a bow ----------
     // Figure units, from the middle of the shoulders: the bow's grip held out ahead, the drawing hand brought back to the jaw on
     // its own side, both on one line to the target, a little over the shoulders.
-    public const float BowGripAhead = 0.48f, BowAnchorAhead = 0.06f, BowAimSide = 0.08f, BowAimRise = 0.05f;
+    public const float BowGripAhead = 0.54f, BowAnchorAhead = -0.05f, BowAimSide = 0.12f, BowAimRise = 0.05f;
     // Drawing, the archer turns side-on, the bow's shoulder to the target, the head kept on it: square to it, the string ran
     // through the chest (2026-12-09). Degrees the spine turns, and how fast the stance comes and goes (per second).
     public const float BowStanceYaw = 45f, BowStanceRate = 5f;
@@ -252,7 +252,8 @@ public partial class AdventurerFigure
     {
         if (!aimingBow || !Rigged) return;
         SnapReach(bowHand);
-        if (drawingBow) SnapReach(1 - bowHand);
+        // The drawing elbow goes back in line with the arrow, a little over the shoulder: hanging, the string stopped before the chin.
+        if (drawingBow) SnapReach(1 - bowHand, 1f, body.rotation * new Vector3(bowHand == 0 ? -0.75f : 0.75f, 0.25f, -0.85f));
     }
 
     // ---------- A grimoire cradled (first person) ----------

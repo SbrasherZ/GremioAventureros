@@ -13,7 +13,7 @@ public enum EnemyState { Spawning, Engage, Windup, Strike, Recover, Flinch, Stag
 public sealed class ArenaEnemy : MonoBehaviour
 {
     public const float CorpseTime = 2.5f;
-    const float SpawnTime = 0.6f, GlintBefore = 0.25f, BlockTime = 0.9f, ParryStanceTime = 0.45f, DodgeTime = 0.3f, KnockDecay = 25;
+    const float SpawnTime = 0.6f, GlintBefore = 0.25f, WarnBefore = 0.48f, BlockTime = 0.9f, ParryStanceTime = 0.45f, DodgeTime = 0.3f, KnockDecay = 25;
     const float DodgeDistance = 1.7f;   // a sidestep or a step back
     const float MinDashClipTravel = 0.3f; // m: a skill dash shorter than this (already at the foe) plays no dash clip
     const float ChargeParryHold = 1.6f; // a parry readied against a charge waits this long at most for the release
@@ -111,7 +111,10 @@ public sealed class ArenaEnemy : MonoBehaviour
     EnemyAttack[] combo;
     int comboIndex = -1;
     double[] comboReadyAt;
-    Transform marker, glint, allyRing;
+    Transform marker, allyRing;
+    CombatStar glint;
+    public CombatStar Star => glint;
+    bool warned; // this blow has shown its star
     MeshRenderer[] renderers;
     Material[] originals;
     Material flashMaterial;
@@ -197,7 +200,7 @@ public sealed class ArenaEnemy : MonoBehaviour
         CrowdMember.Add(go, e.Radius).Presence = () => e.Alive && e.State != EnemyState.Airborne
             && !(e.State == EnemyState.Strike && e.Attack != null && e.Attack.Id == "hop");
         e.marker = CombatFx.Marker(go.transform);
-        e.glint = CombatFx.Glint(go.transform, CombatFx.Warn);
+        e.glint = CombatStar.Create(go.transform);
         if (ally)
         {
             var ring = CombatFx.Marker(go.transform);
@@ -467,6 +470,9 @@ public sealed class ArenaEnemy : MonoBehaviour
         body.Sit();
         return true;
     }
+
+    // In a fight, not on a stroll with nobody to fight: what decides a class's fighting stance.
+    public bool Fighting => !Dormant && !RunTarget.HasValue && (!Ally || FoeAlive || State != EnemyState.Engage);
 
     void Pose(float dt) => body.Pose(this, State, StateTime / Mathf.Max(stateLength, 1e-4f), dt, transform.position + Facing * 4);
 
@@ -2679,7 +2685,7 @@ public sealed class ArenaEnemy : MonoBehaviour
                 break;
             case EnemyResponse.Parry:
                 Enter(EnemyState.ParryStance, (Dueling || Foe != null || player.Current == ArenaPlayer.Action.Charge) ? ChargeParryHold : ParryStanceTime);
-                ShowGlint(new Color(0.6f, 0.85f, 1f));
+                glint.Warn(body.WeaponPoint, CombatStar.ParryBlue, CombatStar.BigSize * 0.7f, stateLength);
                 break;
             case EnemyResponse.Strike:
                 if (!HasClearLineToFoe() || distance > Spec.PreferredRange + 1.2f || Spec.Shoots || Mood != VigorMood.Fight) return;
@@ -2919,6 +2925,7 @@ public sealed class ArenaEnemy : MonoBehaviour
         if (Foe && !Attack.Ranged && !NonDamagingSkill) Foe.See(Attack.Heavy ? PlayerMove.Heavy : PlayerMove.Basic, transform.position, Facing);
         hitDone = false;
         dashDone = false;
+        warned = false;
         var toFoe = FoePosition - transform.position;
         toFoe.y = 0;
         var toFoeDir = toFoe.sqrMagnitude > 1e-4f ? toFoe.normalized : Facing;
@@ -3015,12 +3022,7 @@ public sealed class ArenaEnemy : MonoBehaviour
             PlaceMarker(landing);
         }
         else if (marker.gameObject.activeSelf) PlaceMarker(supportCast && IsGroundCast ? landing : AreaCentre());
-        if (left <= GlintBefore && !glint.gameObject.activeSelf) ShowGlint(supportCast ? HealMarkerColor : Attack.Unblockable ? CombatFx.RedWarn : Attack.GuardCrush ? CombatFx.HeavyWarn : CombatFx.Warn);
-        if (glint.gameObject.activeSelf)
-        {
-            glint.position = body.WeaponPoint.position;
-            glint.localScale = Vector3.one * (0.08f + 0.18f * Mathf.Sin(Mathf.Clamp01(1 - left / GlintBefore) * Mathf.PI)) / transform.localScale.x;
-        }
+        if (!warned) WarnOfBlow(Rushes || Attack.Id == "hop" ? left + Attack.Active : left, supportCast);
         if (StateTime >= stateLength) BeginStrike(player);
     }
 
@@ -3037,7 +3039,6 @@ public sealed class ArenaEnemy : MonoBehaviour
 
     void BeginStrike(ArenaPlayer player)
     {
-        glint.gameObject.SetActive(false);
         Enter(EnemyState.Strike, Attack.Active);
         if (Step == 0) castLifePaid = 0f;
         if (Step == 0 && Attack.Recipe != null) SkillsUsed++;
@@ -3312,16 +3313,27 @@ public sealed class ArenaEnemy : MonoBehaviour
     void HideTelegraph()
     {
         marker.gameObject.SetActive(false);
-        glint.gameObject.SetActive(false);
+        glint.Hide();
         body.Glow(null);
     }
 
-    void ShowGlint(Color c)
+    // Only what a guard can parry warns in gold, only what goes through it in red, each with its sound for the player it is
+    // aimed at; every other blow gives a small pale glint (they all flashed the same yellow: the author never landed a parry).
+    void WarnOfBlow(float toHit, bool supportCast)
     {
-        glint.GetComponent<MeshRenderer>().sharedMaterial = ProceduralMesh.MaterialFor(c, 0, c * 4, false);
-        glint.position = body.WeaponPoint.position;
-        glint.localScale = Vector3.one * 0.12f;
-        glint.gameObject.SetActive(true);
+        bool damages = !supportCast && !NonDamagingSkill;
+        bool parry = damages && Attack.Heavy && !Attack.Unblockable && !Attack.Ranged && !Attack.Cast, dodge = damages && Attack.Unblockable;
+        bool big = parry || dodge;
+        if (toHit > (big ? WarnBefore : GlintBefore)) return;
+        warned = true;
+        // Where the guard has to look, as the player sees it (CombatRules.GuardSide: a blow from its right is met looking left).
+        var side = !parry ? default : Attack.Arc switch
+        {
+            HeavyArc.Right => Vector2.left, HeavyArc.Left => Vector2.right, HeavyArc.Overhead => Vector2.up, _ => default(Vector2),
+        };
+        glint.Warn(body.WeaponPoint, supportCast ? HealMarkerColor : parry ? CombatStar.ParryGold : dodge ? CombatStar.DodgeRed : CombatStar.Pale,
+            big ? CombatStar.BigSize : CombatStar.SmallSize, big ? toHit - CombatStar.PressBefore : toHit * 0.5f, side);
+        if (big && !Ally && !Dueling && !Foe && arena.Player && arena.Player.Alive) arena.Fx.WarnBlow(parry);
     }
 
     // ---------- Taking blows ----------
@@ -3395,7 +3407,7 @@ public sealed class ArenaEnemy : MonoBehaviour
         {
             WakeAfterHit(from, by);
             if (Spec.UsesKi) Ki.Gain(CombatTuning.KiPerParry, Time.timeAsDouble);
-            glint.gameObject.SetActive(false);
+            glint.Hide();
             if (by) by.Parried(); else arena.Player.GetParried();
             arena.Floating(this, "¡parry!", new Color(0.6f, 0.85f, 1f));
             arena.Note(by ? $"{Name} hizo parry a {by.Name}" : $"{Name} hizo parry a tu pesado");

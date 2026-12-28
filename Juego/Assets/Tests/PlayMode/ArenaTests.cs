@@ -124,6 +124,53 @@ public class ArenaTests : ArenaFixture
         yield return WaitUntil(() => goblin.Health < before, 1, "the punish lands");
     }
 
+    // The star tells the truth: gold on a heavy, brightest when raising the guard parries it; pale on a blow only blocked.
+    // Pictures of what the player sees: Logs/screenshots/parry.
+    [UnityTest]
+    public IEnumerator TheGoldStarIsTheMomentToParry()
+    {
+        string folder = System.IO.Path.GetFullPath(System.IO.Path.Combine(Application.dataPath, "..", "Logs", "screenshots", "parry"));
+        System.IO.Directory.CreateDirectory(folder);
+        void Shoot(string name)
+        {
+            var target = new RenderTexture(960, 540, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            UnityEngine.Rendering.RenderPipeline.SubmitRenderRequest(Player.View, new UnityEngine.Rendering.RenderPipeline.StandardRequest { destination = target });
+            RenderTexture.active = target;
+            var image = new Texture2D(960, 540, TextureFormat.RGB24, false);
+            image.ReadPixels(new Rect(0, 0, 960, 540), 0, 0);
+            RenderTexture.active = null;
+            System.IO.File.WriteAllBytes(System.IO.Path.Combine(folder, name + ".jpg"), image.EncodeToJPG(90));
+            Object.Destroy(image);
+            target.Release();
+        }
+        var goblin = SpawnInFront(Goblin(GoblinWeapon.Club), 1.6f);
+        yield return Ready(goblin);
+        goblin.ForceAttack(0);
+        yield return WaitUntil(() => goblin.Star.Showing, 3, "the star");
+        Assert.AreEqual(CombatStar.ParryGold, goblin.Star.Colour, "a heavy to parry warns in gold");
+        Assert.Greater(goblin.TimeToStrike, 0.3f, "with time to react");
+        yield return Wait(0.06f);
+        Shoot("1_aviso");
+        yield return WaitUntil(() => goblin.State == EnemyState.Windup && goblin.TimeToStrike <= CombatStar.PressBefore + 0.01f, 2, "its brightest");
+        Shoot("2_ahora");
+        FaceHeavy(goblin, goblin.Attack.Arc);
+        RightButton(true);
+        yield return WaitUntil(() => goblin.State != EnemyState.Windup, 1, "the blow");
+        yield return null;
+        Assert.AreEqual(DefenceResult.Parried, Player.LastDefence);
+        Shoot("3_parry");
+        RightButton(false);
+        Arena.Clear();
+        yield return null;
+        var knight = SpawnInFront(Goblin(GoblinWeapon.Daggers), 1.6f);
+        yield return Ready(knight);
+        int basic = System.Array.FindIndex(knight.Spec.Combos, c => !c[0].Heavy && c[0].Damage > 0);
+        knight.ForceAttack(basic);
+        yield return WaitUntil(() => knight.Star.Showing, 3, "its small star");
+        Assert.AreEqual(CombatStar.Pale, knight.Star.Colour, "a basic blow is only blocked");
+        Shoot("4_basico");
+    }
+
     // Guard up with a shield, a left click shoves: a goblin goes back; the chief does not budge and the player goes back instead.
     [UnityTest]
     public IEnumerator AShieldBashPushesAGoblinButNotTheChief()

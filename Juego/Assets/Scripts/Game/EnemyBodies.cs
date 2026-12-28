@@ -780,6 +780,7 @@ public sealed class GoblinBody : EnemyBody
             | (Spec.Has(EnemyTrait.Brutish) ? 8 : 0) | (Spec.IsBoss ? 16 | 1 : 0) | (Spec.Elite != EliteKind.None ? 32 : 0);
         Color? eye = e != Element.None ? CombatFx.ElementColor(e) : Spec.Elite != EliteKind.None ? EliteGoblinEye : (Color?)null;
         var (main, off) = Weapons(Spec, r.Next());
+        oneBlade = off == null;
         var holder = Node("Figura", transform, new Vector3(0, scale, 0));
         holder.localScale = Vector3.one * scale;
         figure = Spec.Duelist != null ? AdventurerFigure.CreateFighter(holder, (Attire)(int)Spec.Duelist.Class, r.Next(), main, off, Spec.Duelist.Who, Spec.Bandit)
@@ -795,6 +796,22 @@ public sealed class GoblinBody : EnemyBody
     // A skilled spell caster (a focus in hand) fights in the caster's combat stance and casts with its gestures.
     bool Caster => Spec.Duelist != null && Spec.Weapon == GoblinWeapon.Focus
         && Spec.Duelist.Class is AdventurerClass.Sorcerer or AdventurerClass.Warlock or AdventurerClass.Healer;
+
+    bool oneBlade; // nothing in the off hand
+
+    // The class's living stance, which holds trunk and arms standing and walking; null: none, the arms posed by code.
+    string Stance => Spec.Duelist == null ? null : (Spec.Duelist.Class, Spec.Weapon) switch
+    {
+        (AdventurerClass.Warrior, GoblinWeapon.Club) when !Spec.HasShield => FigureClips.WarriorStance,
+        (AdventurerClass.Knight, GoblinWeapon.Club) when Spec.HasShield => FigureClips.KnightStance,
+        (AdventurerClass.Brawler, GoblinWeapon.None) => FigureClips.BrawlerStance,
+        (AdventurerClass.Marksman, GoblinWeapon.Bow) => FigureClips.ArcherStance,
+        (AdventurerClass.Sorcerer, _) => FigureClips.MageStance,
+        (AdventurerClass.Warlock, _) => FigureClips.WarlockStance,
+        (AdventurerClass.Healer, _) => FigureClips.HealerStance,
+        (AdventurerClass.Thief, GoblinWeapon.Daggers) => oneBlade ? FigureClips.ThiefOneStance : FigureClips.ThiefStance,
+        _ => null,
+    };
 
     public override void Cast(EnemyAttack attack, float windup, float after)
     {
@@ -826,9 +843,13 @@ public sealed class GoblinBody : EnemyBody
 
     // The take an attack plays, null when none fits. A side heavy stays procedural: its wind-up tells the player which way to
     // turn the guard, and the takes' sides have not been matched to it. Bows, shouts and a shield's guard have no take.
-    static FigureClips.ActionTake? TakeFor(EnemyAttack a, int step, GoblinWeapon weapon, bool shield)
+    // A duelist without a shield has its own take for the right one, cocked high on that side.
+    static FigureClips.ActionTake? TakeFor(EnemyAttack a, int step, GoblinWeapon weapon, bool shield, bool duelist, bool oneBlade)
     {
+        if (duelist && !shield && weapon == GoblinWeapon.Club && a.Heavy && a.Arc == HeavyArc.Right) return FigureClips.ActionTake.HeavyRight;
         if (a.Heavy && a.Arc is HeavyArc.Left or HeavyArc.Right) return null;
+        if (duelist && weapon == GoblinWeapon.Daggers && (a.Recipe != null ? RecipeMotion(a.Id, step) : a.Id) is "cut" or "claw" or "jab" or "heavy_cut" or "heavy_claw")
+            return step % 2 == 0 ? FigureClips.ActionTake.DaggerRight : oneBlade ? FigureClips.ActionTake.DaggerBack : FigureClips.ActionTake.DaggerLeft;
         switch (a.Id) // skills with a take of their own
         {
             case "thrown_dagger": return FigureClips.ActionTake.Throw;
@@ -869,7 +890,7 @@ public sealed class GoblinBody : EnemyBody
             lastState = s;
         }
         if (pending == null || e == null) return;
-        var take = TakeFor(pending, e.Step, Spec.Weapon, Spec.HasShield);
+        var take = TakeFor(pending, e.Step, Spec.Weapon, Spec.HasShield, Spec.Duelist != null, oneBlade);
         if (take == null || !figure.Act(take.Value, pendingWindup, pendingAfter)) figure.StopAct(); // a procedural blow: nothing left over it
         pending = null;
     }
@@ -887,6 +908,9 @@ public sealed class GoblinBody : EnemyBody
             }
             return WeaponGenerator.Generate(f, seed, null, rarity);
         }
+        // A thief of the guild fights with the daggers it carries, one or two.
+        if (spec.Duelist is { Class: AdventurerClass.Thief, Who: { MainHand: { Family: WeaponFamily.Dagger } } } thief)
+            return (thief.Who.MainHand, thief.Who.OffHand is { Family: WeaponFamily.Dagger } second ? second : null);
         if (spec.Duelist != null)
             return spec.Duelist.Class switch
             {
@@ -911,11 +935,17 @@ public sealed class GoblinBody : EnemyBody
         };
     }
 
+    // How much its wounds show in the stance: from HurtShowsFrom of its health, all of it at HurtWorstAt.
+    const float HurtShowsFrom = 0.6f, HurtWorstAt = 0.15f;
+    public static float DistressOf(float healthShare) => Mathf.InverseLerp(HurtShowsFrom, HurtWorstAt, healthShare);
+
     public override void Pose(ArenaEnemy e, EnemyState s, float t, float dt, Vector3 face)
     {
-        if (Caster) figure.SetCombatStance(s is EnemyState.Engage or EnemyState.Windup or EnemyState.Strike or EnemyState.Recover or EnemyState.Block or EnemyState.ParryStance);
+        if (e != null) figure.Distress = DistressOf(e.Health / Mathf.Max(e.MaxHealth, 1e-3f));
+        bool stanced = Stance is string stance && figure.SetFightingStance(s is not (EnemyState.Spawning or EnemyState.Flee or EnemyState.Dead) && (e == null || e.Fighting), stance);
         PlayTakes(e, s);
         var (right, left, lean) = Arms(e, s, t);
+        if (stanced && s is EnemyState.Engage or EnemyState.Flinch) right = left = null;
         if (figure.Acting) right = left = null; // the take moves the arms; free, the figure can walk on its clips under it
         // Tired: the arms sag towards hanging, the back hunches and heaves.
         float tired = Tired(e, s);
@@ -946,7 +976,8 @@ public sealed class GoblinBody : EnemyBody
         // heavy from its left drops it out of the way.
         var blow = e != null && s is EnemyState.Windup or EnemyState.Strike or EnemyState.Recover ? e.Attack : null;
         bool shieldSwung = blow != null && ((blow.Recipe != null ? RecipeMotion(blow.Id, e.Step) : blow.Id) == "shield_bash" || (blow.Heavy && blow.Arc == HeavyArc.Left));
-        figure.ShieldFront[1] = Spec.HasShield && (s is EnemyState.Block or EnemyState.ParryStance || (blow != null && !shieldSwung));
+        figure.ShieldFront[1] = Spec.HasShield && ((stanced && s is EnemyState.Engage or EnemyState.Flinch) || s is EnemyState.Block or EnemyState.ParryStance || (blow != null && !shieldSwung));
+        figure.ShieldFrontSeconds = stanced && s is EnemyState.Engage ? 0.25f : 0f;
         // An archer's string comes back with the wind-up of its shot and is let go at the strike.
         bool shooting = s is EnemyState.Windup or EnemyState.Strike && shot;
         figure.DrawBow(shooting ? face : (Vector3?)null, s == EnemyState.Windup ? Mathf.Clamp01(t) : 0f, true);

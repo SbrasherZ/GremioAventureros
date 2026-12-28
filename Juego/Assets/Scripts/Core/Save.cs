@@ -105,6 +105,7 @@ namespace AdventurersGuild.Core
         public int[] PlayerJobExperience; // version 56: per GatherJob experience for the Boss (by enum index)
         public int[] PlayerMainJobs;      // version 57: per MainJob levels for the Boss (by enum index; 0 = locked)
         public int[] PlayerMainJobExperience; // version 61: per MainJob experience for the Boss (by enum index)
+        public List<CraftDesign> Designs; // version 94: the player's book of designs (none when missing)
         public List<string> PlayerSkillPicks; // version 67: skills the player chose, in order (none when missing)
         public Dictionary<string, int> PlayerPassives; // version 67: PassiveId name -> rank (none when missing)
         public bool ClassPending;         // version 50: the player has not verified a class yet (false when missing)
@@ -189,6 +190,7 @@ namespace AdventurersGuild.Core
         public List<GearItemData> Backpack;
         public GearItemData MainHand, OffHand;
         public List<GearItemData> Armour, Civil;
+        public List<GearItemData> Wardrobe; // Version 94: garments kept; none when missing
         public int StockingSides; // Version 45: 0 both legs, 1 left only, 2 right only; 0 when missing
         public int GloveSides; // Version 48: the same for the gloves
         public bool ArmourAtHome; // Version 93: the armour shows in the guild too; false (civil clothes) when missing
@@ -341,6 +343,7 @@ namespace AdventurersGuild.Core
         public int TraitsKnown;           // version 92: older saves already showed everything of whom they had met
         public bool GoalKnown;            // version 92
         public List<GearItemData> Civil;  // version 93: by GearSlot; the school uniform when missing
+        public List<GearItemData> Wardrobe; // version 94: garments kept; none when missing
         public bool? ArmourAtHome;        // version 93: null, nobody chose, when missing
         public int TalkedDay;             // version 75: the day of the last «Hablar» (-1, never, when missing)
         public int LastNoteDay;           // version 76: the day of the last outgoing note (-1, never, when missing)
@@ -667,7 +670,9 @@ namespace AdventurersGuild.Core
         //     whom they had shaken hands with, nothing of the rest.
         // 93: the civil clothes each adventurer wears and whether their armour shows in the guild (AdventurerData.Civil,
         //     ArmourAtHome, GearData.ArmourAtHome); older saves: the school uniform, and civil clothes in the guild.
-        public const int Version = 93;
+        // 94: wardrobes (AdventurerData.Wardrobe, GearData.Wardrobe), the colour of a sewn garment (GearItemData.Tint) and the book of
+        //     designs (SaveData.Designs); older saves: empty, and each garment in its style's colour.
+        public const int Version = 94;
         const int OldDisplayCaseMaxLevel = 3;
         // A save from before happiness: each grudge already cost what a snub costs now. Never below 1, so nobody leaves on load.
         public static int OldSaveHappiness(int grudges) => Math.Max(1, Guild.StartHappiness + Guild.SnubHappiness * Math.Max(0, grudges));
@@ -1226,7 +1231,7 @@ namespace AdventurersGuild.Core
                     JobExperience = (int[])a.jobExperience.Clone(), MainJobs = (int[])a.mainJobLevels.Clone(), MainJobExperience = (int[])a.mainJobExperience.Clone(), ClassPending = a.ClassPending, InjuredUntilDay = a.InjuredUntilDay,
                     AscensionCooldown = a.AscensionCooldown, Grudges = a.Grudges, Happiness = a.Happiness, BossRelation = a.BossRelation, Copper = a.Copper, Gear = a.Gear,
                     Weapon = Of(a.MainHand), OffHand = Of(a.OffHand), ViewerId = a.ViewerId, ChatName = a.ChatName, LookSeed = a.LookSeed, SkillPicks = a.SkillPicks == null ? null : new List<string>(a.SkillPicks),
-                    Armour = a.Armour.Select(Of).ToList(), Civil = a.Civil.Select(Of).ToList(), ArmourAtHome = a.ArmourAtHome,
+                    Armour = a.Armour.Select(Of).ToList(), Civil = a.Civil.Select(Of).ToList(), Wardrobe = a.Wardrobe.ConvertAll(Of), ArmourAtHome = a.ArmourAtHome,
                     Traits = a.Traits == null ? null : new List<string>(a.Traits), Tent = a.Tent, Pack = Of(a.Pack),
                     Hunger = a.Hunger, Thirst = a.Thirst, Bread = a.Bread, Water = a.Water, EmptyCanteens = a.EmptyCanteens, Wheat = a.Wheat, Social = a.Social,
                     Potions = a.Potions, Antidotes = a.Antidotes, BigPack = a.BigPack, HasTorch = a.HasTorch, Blessed = a.Blessed,
@@ -1276,6 +1281,7 @@ namespace AdventurersGuild.Core
                 PlayerJobExperience = (int[])g.playerJobExperience.Clone(),
                 PlayerMainJobs = (int[])g.playerMainJobs.Clone(),
                 PlayerMainJobExperience = (int[])g.playerMainJobExperience.Clone(),
+                Designs = new List<CraftDesign>(g.Designs),
                 PlayerSkillPicks = new List<string>(g.PlayerSkillPicks), PlayerPassives = g.PlayerPassives.Ranks(),
                 ClassPending = g.ClassPending, BossClass = g.BossClass,
                 Kingdom = g.Kingdom, GuildName = g.Name, Hardcore = g.Hardcore, StreamerMode = g.StreamerMode, LastNpcArrivalHours = g.LastNpcArrivalHours, Crest = g.Crest?.Clone(), HallDoorClosed = g.HallDoorClosed,
@@ -1491,6 +1497,7 @@ namespace AdventurersGuild.Core
                 };
                 RestoreWorn(a.Armour, adventurer.Armour, GearKind.Armour);
                 RestoreWorn(a.Civil, adventurer.Civil, GearKind.Garment);
+                RestoreWardrobe(a.Wardrobe, adventurer.Wardrobe);
                 adventurer.ArmourAtHome = a.ArmourAtHome;
                 if (TakeLegsOffADress(adventurer.Armour) is GearItem oldLegs)
                     adventurer.Copper += Guild.MerchantArmourPay(oldLegs);
@@ -1682,6 +1689,7 @@ namespace AdventurersGuild.Core
                             g.PlayerGear.Civil[i] = garment;
                     }
                 }
+                RestoreWardrobe(d.PlayerGear.Wardrobe, g.PlayerGear.Wardrobe);
                 g.PlayerGear.StockingSides = d.PlayerGear.StockingSides is >= 0 and <= 2 ? d.PlayerGear.StockingSides : 0;
                 g.PlayerGear.GloveSides = d.PlayerGear.GloveSides is >= 0 and <= 2 ? d.PlayerGear.GloveSides : 0;
                 g.PlayerGear.ArmourAtHome = d.PlayerGear.ArmourAtHome;
@@ -1722,6 +1730,9 @@ namespace AdventurersGuild.Core
             RestoreMainJobs(d.PlayerMainJobs, d.PlayerMainJobExperience, g.playerMainJobs, g.playerMainJobExperience);
             g.ClassPending = d.ClassPending;
             g.BossClass = Enum.IsDefined(typeof(AdventurerClass), d.BossClass) ? d.BossClass : AdventurerClass.Warrior;
+            foreach (var design in d.Designs ?? new List<CraftDesign>())
+                if (design != null && Guild.RecipeOf(design.Slot, design.Style) != null && Guild.CleanDesignName(design.Name) != null && g.Designs.Count < TailorTuning.BookSize)
+                    g.Designs.Add(design);
             if (!g.ClassPending) g.PlayerSkillPicks.AddRange(SkillChoice.Clean(g.PlayerClass, d.PlayerSkillPicks, SkillChoice.Earned(stats.Level)));
             g.PlayerPassives.Load(d.PlayerPassives);
             g.Kingdom = Enum.IsDefined(typeof(KingdomId), d.Kingdom) ? d.Kingdom : KingdomId.None;
@@ -1988,6 +1999,12 @@ namespace AdventurersGuild.Core
             }
         }
 
+        static void RestoreWardrobe(List<GearItemData> from, List<GearItem> to)
+        {
+            foreach (var data in from ?? new List<GearItemData>())
+                if (Of(data) is { Kind: GearKind.Garment } garment && to.Count < TailorTuning.WardrobeSize) to.Add(garment);
+        }
+
         static GearItemData Of(GearItem item) => item == null ? null : new GearItemData
         {
             Kind = item.Kind,
@@ -2021,7 +2038,7 @@ namespace AdventurersGuild.Core
                     if (!Enum.IsDefined(typeof(GearSlot), d.Slot)) return null;
                     if (d.Slot == GearSlot.Stockings) return GearItem.OfStockings(Math.Max(0, d.Style), d.Tint, d.Tint2, d.BandTint, d.BowTint);
                     if (d.Slot == GearSlot.Gloves) return GearItem.OfGloves(Math.Max(0, d.Style), d.Tint, d.Tint2, d.BandTint, d.CuffTint, d.TrimTint, d.MetalTint, d.LeatherTint);
-                    return GearItem.OfGarment(d.Slot, Math.Max(0, d.Style), d.Seed);
+                    return GearItem.OfGarment(d.Slot, Math.Max(0, d.Style), d.Seed, d.Tint);
                 case GearKind.Resource:
                     if (string.IsNullOrEmpty(d.ResourceId)) return null;
                     if (d.ResourceId == ShowcaseTuning.TorchId && d.Count == 1 && d.Fuel > 0f)
@@ -2048,6 +2065,7 @@ namespace AdventurersGuild.Core
                 OffHand = Of(gear.OffHand),
                 Armour = armour,
                 Civil = civil,
+                Wardrobe = gear.Wardrobe.ConvertAll(Of),
                 StockingSides = gear.StockingSides,
                 GloveSides = gear.GloveSides,
                 TopTuckedIn = gear.TopTuckedIn,

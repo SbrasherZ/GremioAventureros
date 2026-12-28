@@ -67,6 +67,7 @@ public partial class GuildBootstrap
         public readonly HashSet<AdventurerNpc> Called = new HashSet<AdventurerNpc>(); // already sent to the square
         public Mission Mission;
         public float Duration, Since, SquareBaseAngle;
+        public float ChangeSeconds; // the longest any of them takes to put the armour on, a trip home included
         public bool ByBoss;
         public Vector3 SquareCenter;
     }
@@ -717,12 +718,13 @@ public partial class GuildBootstrap
                         allThere = false;
                         continue;
                     }
-                    n.WaitAtSquare(g.SquareCenter, g.SquareBaseAngle);
+                    n.DressThenWaitAtSquare(g.SquareCenter, g.SquareBaseAngle);
                     g.Called.Add(n);
+                    g.ChangeSeconds = Mathf.Max(g.ChangeSeconds, n.ChangeSeconds);
                 }
                 allThere &= n.AtPartySquare;
             }
-            if (!allThere && since < PartyGatherMaxSeconds) continue;
+            if (!allThere && since < PartyGatherMaxSeconds + g.ChangeSeconds) continue;
             if (!allThere)
                 Debug.LogWarning($"Party gathering timed out: {string.Join(", ", g.Members.FindAll(n => !n.AtPartySquare).ConvertAll(n => n.Data.ShownName))} never reached the square");
             gatheringParties.RemoveAt(i);

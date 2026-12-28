@@ -7,7 +7,7 @@ using UnityEngine.InputSystem;
 // or Esc closes it, another panel's key switches to that one.
 public partial class GuildBootstrap
 {
-    public enum Panel { None, Help, Licenses, Trades, Auction, Forge, Titles, World, Altar, Mannequin }
+    public enum Panel { None, Help, Licenses, Trades, Auction, Forge, Titles, World, Altar, Mannequin, Tailor }
 
     public Panel OpenedPanel { get; private set; }
     int panelOpenedFrame = -1;
@@ -18,6 +18,7 @@ public partial class GuildBootstrap
         [Panel.Forge] = new ForgePanel(this), [Panel.Titles] = new TitlesPanel(this), [Panel.World] = new WorldPanel(this),
         [Panel.Altar] = new AltarPanel(this), [Panel.Trades] = new TradesPanel(this), [Panel.Auction] = new AuctionPanel(this),
         [Panel.Mannequin] = new MannequinPanel(this), [Panel.Licenses] = new LicensesPanel(this), [Panel.Help] = new HelpPanel(this),
+        [Panel.Tailor] = new TailorPanel(this),
     };
 
     AuctionPanel AuctionHouse => (AuctionPanel)Panels[Panel.Auction];
@@ -83,6 +84,15 @@ public partial class GuildBootstrap
     // ---- What a panel needs from the hall (GuildPanel) ----
 
     internal System.Random Rng => rng;
+
+    // The Boss put on or took off a garment of the wardrobe.
+    internal void ClothesChanged()
+    {
+        inventoryPreviewDirty = true;
+        RefreshPlayerClothes();
+        RefreshBossHoloPanel();
+        Save();
+    }
 
     internal int CountPlacedModel(FurnitureType type)
     {

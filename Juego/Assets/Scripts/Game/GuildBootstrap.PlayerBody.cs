@@ -203,7 +203,8 @@ public partial class GuildBootstrap
         if (look == null || !player) { thirdPerson = false; return; }
         var root = new GameObject("CuerpoJefe").transform;
         root.SetParent(player.transform, false); // the figure hangs 1 m below its root, as the CharacterController's centre sits
-        playerFigure = guild.PlayerGear is { ArmourAtHome: true } && BossHasEquippedArmour(guild.PlayerGear) // else civil clothes (author, 2026-12-28)
+        bossReady = BossGoesOut;
+        playerFigure = (bossReady || guild.PlayerGear is { ArmourAtHome: true }) && BossHasEquippedArmour(guild.PlayerGear) // else civil clothes (author, 2026-12-28)
             ? BuildBossCombatFigure(root, look, guild.PlayerGear, inventoryHideHelmet, guild.PlayerClass)
             : AdventurerFigure.CreateBoss(root, look,
                 PaletteAt(SkinPalette, look.Get("skin_color")),
@@ -217,6 +218,20 @@ public partial class GuildBootstrap
         playerBody = FirstPersonBody.Create(playerFigure, cam, player.transform);
         playerBody.SetActive(!thirdPerson);
         EyeLocal = new Vector3(0, playerBody.EyeHeightAboveFeet - PlayerFeetBelowOrigin, 0);
+    }
+
+    // The Boss accepted an outing: he puts his armour on there and then, and takes it off if it is called off.
+    bool BossGoesOut => PreparedOuting != null;
+    bool bossReady; // as the walking body was last dressed
+
+    void DressBossForOuting()
+    {
+        if (!playerFigure || bossReady == BossGoesOut || Outing.Current != null) return;
+        bool changes = BossHasEquippedArmour(guild.PlayerGear) && !guild.PlayerGear.ArmourAtHome;
+        bossReady = BossGoesOut;
+        if (!changes) return;
+        SpawnPlayerBody();
+        Log(bossReady ? Loc.T("Te pones la armadura", "You put your armour on") : Loc.T("Te quitas la armadura", "You take your armour off"));
     }
 
     // After the civil clothes change in the inventory: the walking body is dressed again at once (3D pieces go on at Build).
@@ -246,6 +261,7 @@ public partial class GuildBootstrap
 
     void PlayerViewKeys(Keyboard keyboard)
     {
+        DressBossForOuting();
         PlayerSheath(keyboard);
         if (!keyboard.vKey.wasPressedThisFrame || !playerFigure) return;
         thirdPerson = !thirdPerson;

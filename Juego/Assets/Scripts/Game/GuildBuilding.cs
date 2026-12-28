@@ -96,7 +96,7 @@ public sealed class GuildBuilding : MonoBehaviour
     // The guild's own shield over every door, in place of the model's.
     internal static void GuildShields(FurnitureKit k)
     {
-        const float Face = 0.36f, PillarFace = 0.25f, PillarShieldHeight = 2.84f, PillarShield = 0.25f;
+        const float Face = 0.36f, PillarFace = 0.208f, PillarShieldHeight = 2.855f, PillarShield = 0.235f; // flat on the post, between its two mouldings (2.68 to 3.02 m)
         foreach (var p in Pillars)
             for (int side = 0; side < 4; side++)
             {

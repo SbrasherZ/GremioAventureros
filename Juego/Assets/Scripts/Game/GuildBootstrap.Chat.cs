@@ -542,7 +542,7 @@ public partial class GuildBootstrap
         $"ya tienes a {n.Data.ShownName}: {DisplayText.ClassOf(n.Data)} de rango {n.Data.Rank}, nivel {n.Data.Level}{(n.Data.IsHero ? ", Héroe" : "")}"
         + $"{TraitList(n.Data, " ({0})")}; {Doing(n)}; tiene {Currency.Format(n.Data.Copper)}; {HomeStatus(n.Data)}";
 
-    static string Doing(AdventurerNpc n) => n.Current switch
+    static string Doing(AdventurerNpc n) => n.ChangingClothes ? "se está poniendo la armadura" : n.Current switch
     {
         State.Idle => "espera órdenes en el salón",
         State.Chatting => "charla en el salón",

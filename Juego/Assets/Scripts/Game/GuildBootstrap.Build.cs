@@ -26,6 +26,7 @@ public partial class GuildBootstrap
     const int StoneBenchCost = 30, StonePlanterCost = 25, SmallWellCost = 80, AlchemyTableCost = 90;
     // Storeroom furniture (provisional, 2026-12-27), copper.
     const int StoreShelfCost = 120, StoreWeaponRackCost = 100, StoreArmourStandCost = 40;
+    const int TailorTableCost = 90; // as the alchemist's (provisional, 2026-12-28), copper
     const float MarkerY = 0.05f; // clears square cobbles (0.03 m) and main road crown (0.036 m) as well as hall planks
 
     enum BuildTab { Functional, Indoor, Outdoor }
@@ -89,6 +90,7 @@ public partial class GuildBootstrap
         (FurnitureType.AuctionPodium, null, 3000, "Podio de subastas (E): abre Subastas en Vivo y Torneos [F7]"),
         (FurnitureType.StoreWeaponRack, null, StoreWeaponRackCost, "+10 armas en el almacén; muestra las armas guardadas"),
         (FurnitureType.StoreArmourStand, null, StoreArmourStandCost, "+5 piezas de armadura en el almacén; muestra un conjunto guardado"),
+        (FurnitureType.TailorTable, null, TailorTableCost, "Mesa de sastre (E): cose ropa civil, guarda tus diseños y tu ropero"),
     };
 
     static readonly int[][] TabEntries =
@@ -104,7 +106,7 @@ public partial class GuildBootstrap
         if (item.building != null) return BuildTab.Functional;
         if (IsStoreFurniture(item.model) || item.model is FurnitureType.ClassCrystal or FurnitureType.BossDesk or FurnitureType.PurificationAltar
             or FurnitureType.BossTrophy or FurnitureType.DisplayMannequin or FurnitureType.TreasuryVault or FurnitureType.TrainingDummy
-            or FurnitureType.RunicAnvil or FurnitureType.KitchenHearth or FurnitureType.AuctionPodium)
+            or FurnitureType.RunicAnvil or FurnitureType.KitchenHearth or FurnitureType.AuctionPodium or FurnitureType.TailorTable)
             return BuildTab.Functional;
         if (item.model == FurnitureType.Counter) return BuildTab.Functional;
         return Furniture.IsOutdoor(item.model) ? BuildTab.Outdoor : BuildTab.Indoor;
@@ -135,7 +137,7 @@ public partial class GuildBootstrap
         "Storage Rack", "Vocation Crystal", "Purification Altar",
         "Boss Trophy", "Display Mannequin", "Treasury Vault", "Training Dummy",
         "Runic Anvil", "Kitchen Hearth", "Auction Podium",
-        "Storeroom Weapon Rack", "Armour Stand",
+        "Storeroom Weapon Rack", "Armour Stand", "Tailor's Table",
     };
 
     static string FurnitureLabel(FurnitureType type) =>
@@ -155,6 +157,7 @@ public partial class GuildBootstrap
             _ when Catalog[entry].model == FurnitureType.StorageRack => "+100 resources in the storeroom; shows 12 products with their names",
             _ when Catalog[entry].model == FurnitureType.StoreWeaponRack => "+10 weapons in the storeroom; shows the stored weapons",
             _ when Catalog[entry].model == FurnitureType.StoreArmourStand => "+5 armour pieces in the storeroom; shows a stored outfit",
+            _ when Catalog[entry].model == FurnitureType.TailorTable => "Tailor's table (E): sew civil clothes, keep your designs and your wardrobe",
             _ => Catalog[entry].model == FurnitureType.AlchemyTable
                 ? "Alchemy station (E): brew potions and antidotes"
                 : Catalog[entry].effect,

@@ -232,7 +232,8 @@ public sealed partial class FirstPersonRig : MonoBehaviour
     readonly Transform[] hands = new Transform[2], forearms = new Transform[2], held = new Transform[2];
     readonly Vector3[] tipLocal = new Vector3[2];
     readonly Weapon[] heldWeapon = new Weapon[2];
-    Transform glint;
+    CombatStar glint;
+    int chimed; // the charge level last heard
     BowString bowString; // of the bow in the left hand
     float sightRise;     // m from the main hand's grip up to the top of what it holds (a crossbow's rail or magazine)
     (Transform front, Transform back, Transform strap, Transform spine, System.Collections.Generic.List<Transform> ribbons) leaves; // a held grimoire's halves (WeaponModel.GrimoireLeaves)
@@ -252,8 +253,7 @@ public sealed partial class FirstPersonRig : MonoBehaviour
             rig.forearms[i] = Forearm(go.transform, i).transform;
             rig.hands[i] = Fist(go.transform, i).transform;
         }
-        rig.glint = Ball(go.transform, "Carga", Furniture.Glow(new Color(1f, 0.85f, 0.5f), 3f));
-        rig.glint.gameObject.SetActive(false);
+        rig.glint = CombatStar.Create(go.transform);
         return rig;
     }
 
@@ -461,14 +461,13 @@ public sealed partial class FirstPersonRig : MonoBehaviour
         PoseConsumable(p, left, shift);
         PoseTorch(p, shift);
 
-        // The charge shows as a growing glow at the weapon's tip.
+        // The charge shows as a star at the weapon's tip, larger with each level.
         bool charging = p.Current == ArenaPlayer.Action.Charge;
-        glint.gameObject.SetActive(charging && p.ChargeLevel > 0);
-        if (charging)
-        {
-            glint.position = loadout.IsRanged ? Muzzle : TipWorld(0);
-            glint.localScale = Vector3.one * (0.03f + 0.025f * p.ChargeLevel + 0.01f * Mathf.Sin(Time.unscaledTime * 30));
-        }
+        int level = charging ? p.ChargeLevel : 0;
+        if (level > 0) glint.Hold(loadout.IsRanged ? Muzzle : TipWorld(0), level >= CombatTuning.ChargeLevels ? CombatStar.ParryGold : CombatStar.Pale, 0.09f + 0.06f * level);
+        else glint.Hide();
+        if (level > chimed) p.ChargeChime(level);
+        chimed = level;
         // The string comes back with the hand that draws, the arrow on it while there is one to nock.
         if (bowString) bowString.Pull(DrawingHand, BowPull(p), p.HasAmmo);
     }
@@ -491,7 +490,7 @@ public sealed partial class FirstPersonRig : MonoBehaviour
 
     // From the eye (m): where the arrow lies on the bow while it is drawn, and the hand at full draw, under the cheek. The
     // arrow through both has its point by the crosshair.
-    static readonly Vector3 DrawRestAt = new Vector3(0.121f, -0.093f, 0.4f), DrawHandAt = new Vector3(0.165f, -0.12f, 0.22f);
+    static readonly Vector3 DrawRestAt = new Vector3(0.121f, -0.093f, 0.5f), DrawHandAt = new Vector3(0.172f, -0.122f, 0.19f); // as far back as the hand and the string stay in view
     const float BowStanceDegrees = 35f; // the body's turn to the right of the look while the bow is drawn
     /// Degrees the body stands turned from the look, drawing a bow (FirstPersonBody).
     public float BowStance { get; private set; }

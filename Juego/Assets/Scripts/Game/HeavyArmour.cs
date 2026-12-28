@@ -223,6 +223,7 @@ public sealed partial class HeavyArmour : MonoBehaviour
     readonly HashSet<SkinnedMeshRenderer> fittedParts = new HashSet<SkinnedMeshRenderer>(); // the robe's part off the Cloth: not a plate either
     readonly List<Cloth> cloths = new List<Cloth>();
     readonly List<(SkinnedMeshRenderer smr, Mesh near, Mesh far)> farMeshes = new List<(SkinnedMeshRenderer, Mesh, Mesh)>();
+    readonly Dictionary<Material, (float smooth, float bump, Vector2 tiling)> plainCloth = new Dictionary<Material, (float, float, Vector2)>();
     readonly List<Material> ownedMaterials = new List<Material>(); // tinted copies, freed with the armour
     readonly List<Mesh> tuckedGarments = new List<Mesh>(); // copies made by TuckUnder, freed with the armour
     Mesh tuckedHair; // the body's hair mesh squashed under the helmet, freed with the armour
@@ -1013,6 +1014,21 @@ public sealed partial class HeavyArmour : MonoBehaviour
     }
 
     // Sets the base colour of the worn materials named `material`..., on copies (the imported ones stay).
+    public void Dye(GarmentStyles.Part part)
+    {
+        Dye(part.Material, part.Dye);
+        foreach (var smr in renderers)
+            foreach (var m in smr != null ? smr.sharedMaterials : Array.Empty<Material>())
+            {
+                if (m == null || !m.name.StartsWith(part.Material, StringComparison.OrdinalIgnoreCase) || !ownedMaterials.Contains(m)) continue;
+                // From the imported values, not the current ones: a garment is dyed again without being rebuilt.
+                if (!plainCloth.TryGetValue(m, out var plain)) plainCloth[m] = plain = (m.GetFloat(SmoothnessId), m.GetFloat(BumpScaleId), m.GetTextureScale(BaseMapTexId));
+                m.SetFloat(SmoothnessId, plain.smooth * part.Smooth);
+                m.SetFloat(BumpScaleId, plain.bump * part.Bump);
+                m.SetTextureScale(BaseMapTexId, plain.tiling * part.Weave);
+            }
+    }
+
     public void Dye(string material, Color colour)
     {
         foreach (var smr in renderers)
@@ -1039,6 +1055,7 @@ public sealed partial class HeavyArmour : MonoBehaviour
         for (int i = 0; i < ownedMaterials.Count; i++)
             if (ownedMaterials[i] != null) DestroyNow(ownedMaterials[i]);
         ownedMaterials.Clear();
+        plainCloth.Clear();
         DropHood();
         if (tuckedHair != null) { DestroyNow(tuckedHair); tuckedHair = null; }
         for (int i = 0; i < renderers.Count; i++)
