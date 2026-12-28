@@ -24,7 +24,7 @@ public partial class GuildBootstrap
     const float BossSheetScrollPadding = 16f;
     const float BossPlotsScreenShare = 0.92f;
 
-    enum BossTab { Adventurers, Till, Guild, Town, Plots, Errands, Letters }
+    enum BossTab { Adventurers, Till, Guild, Town, Plots, Errands, Letters, Supplies }
     static readonly int[] TillContributions = { 10, 100, 1000 }; // copper, from the Boss's purse
 
     enum BossAdventurerSort { Rank, Copper, Happiness }
@@ -38,6 +38,7 @@ public partial class GuildBootstrap
         BossTab.Plots => Loc.T("Parcelas", "Plots"),
         BossTab.Errands => Loc.T("Encargos", "Errands"),
         BossTab.Letters => Loc.T("Cartas", "Letters"),
+        BossTab.Supplies => Loc.T("Pedidos", "Orders"),
         _ => "",
     };
 
@@ -190,7 +191,7 @@ public partial class GuildBootstrap
         GUILayout.Space(Mathf.Round(8f * s));
 
         GUILayout.BeginHorizontal();
-        for (int i = 0; i < 7; i++)
+        for (int i = 0; i < 8; i++)
         {
             var tab = (BossTab)i;
             GUI.contentColor = tab == bossTab ? UiTheme.AccentColor : Color.white;
@@ -210,6 +211,7 @@ public partial class GuildBootstrap
             case BossTab.Plots: DrawBossPlotsTab(width, height); break;
             case BossTab.Errands: DrawBossErrandsTab(width); break;
             case BossTab.Letters: DrawBossLettersTab(width); break;
+            case BossTab.Supplies: DrawBossSuppliesTab(); break;
         }
 
         GUILayout.Space(Mathf.Round(6f * s));

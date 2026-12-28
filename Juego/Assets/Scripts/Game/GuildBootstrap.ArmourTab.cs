@@ -27,17 +27,16 @@ public partial class GuildBootstrap
         float gap = Mathf.Round(4f * s);
         showcaseScroll = GUILayout.BeginScrollView(showcaseScroll, GUILayout.ExpandWidth(true), GUILayout.ExpandHeight(true));
 
-        if (guild.CrownArmourPack) DrawArmourStock(s, btnH, gap);
+        if (AdventurerMode && guild.CrownArmourPack) DrawArmourStock(s, btnH, gap);
         else if (AdventurerMode) GUILayout.Label(Loc.T("El gremio todavía no vende armaduras.", "The guild doesn't sell armour yet."), pauseBodyStyle);
-        else
+        else if (!guild.CrownArmourPack)
         {
             GUILayout.Label(Loc.T("Pack inicial de la Corona", "Crown Starter Pack"), pauseHeadingStyle);
             GUILayout.Space(gap);
             GUILayout.Label(Loc.T(
-                "La Corona entrega el primer lote de equipo. Desde entonces el mostrador vende sus piezas de tela, cuero y hierro, "
-                + "sueltas y sin límite: son las más simples; las mejores se encuentran en las salidas o se fabrican. La Corona cobra la mitad de cada venta "
-                + "y el resto queda en la caja. Se compra una sola vez.",
-                "The Crown supplies your first shipment of gear. From then on the counter stocks plain cloth, leather, and iron pieces in unlimited supply—stronger gear comes from expeditions or crafting. The Crown takes half of each sale and the guild keeps the rest. One-time unlock."), pauseBodyStyle);
+                "Llega al almacén una pieza simple de cada tipo: tela, cuero, cota y placas. Desde entonces puedes pedirle más a la Corona en la Oficina, pestaña Pedidos. "
+                + "Cada pieza a la venta ocupa una casilla del mostrador. Las mejores se encuentran en las salidas o se fabrican. Se compra una sola vez.",
+                "One plain piece of every kind reaches storage: cloth, leather, mail and plate. From then on you can order more from the Crown in the office, Orders tab. Each piece on sale takes a slot of the counter; better gear comes from expeditions or crafting. One-time unlock."), pauseBodyStyle);
             GUILayout.Space(gap * 2f);
             bool can = guild.Copper >= ArmouryTuning.CrownPackCost;
             bool prevEnabled = GUI.enabled;
@@ -46,8 +45,8 @@ public partial class GuildBootstrap
                     can ? UiTheme.Button : UiTheme.ButtonOff, Mathf.Round(ArmourPackButtonWidth * s), btnH) && can && guild.BuyCrownArmourPack())
             {
                 showcaseFeedback = Loc.IsEnglish
-                    ? $"Bought the Crown Starter Pack for {Currency.Format(ArmouryTuning.CrownPackCost)}: armour is now on sale."
-                    : $"Compraste el Pack inicial de la Corona por {Currency.Format(ArmouryTuning.CrownPackCost)}: ya se venden armaduras.";
+                    ? $"Bought the Crown Starter Pack for {Currency.Format(ArmouryTuning.CrownPackCost)}: its pieces are in storage."
+                    : $"Compraste el Pack inicial de la Corona por {Currency.Format(ArmouryTuning.CrownPackCost)}: sus piezas están en el almacén.";
                 Log(showcaseFeedback, LogTab.Sales);
                 Save();
             }
@@ -60,6 +59,9 @@ public partial class GuildBootstrap
             }
         }
 
+        if (!AdventurerMode && guild.CrownArmourPack && guild.ArmourSaleList.Count == 0 && guild.ArmourStorage.Count == 0)
+            GUILayout.Label(Loc.T("No hay armaduras a la venta ni en el almacén. Se piden a la Corona en la Oficina, pestaña Pedidos.",
+                "No armour on sale or in storage. Order it from the Crown in the office, Orders tab."), pauseBodyStyle);
         DrawArmourOnSale(s, btnH, gap);
         if (!AdventurerMode) DrawArmourStorage(s, btnH, gap);
         GUILayout.EndScrollView();
@@ -85,7 +87,7 @@ public partial class GuildBootstrap
         foreach (var slot in ArmouryTuning.BuyOrder)
         {
             var piece = guild.CrownPiece(weight, slot);
-            int price = guild.ArmourPlayerPrice(piece);
+            int price = guild.ArmourPrice(piece);
             string reason = ArmourCannotBuyReason(price);
             cannot ??= reason;
             GUILayout.Space(gap);
@@ -144,8 +146,8 @@ public partial class GuildBootstrap
         float priceW = Mathf.Round(ShowcasePriceWidth * s);
         GUILayout.Space(gap * 2f);
         GUILayout.Label(Loc.IsEnglish
-            ? $"Storeroom armour for sale ({guild.ArmourSaleList.Count}/{guild.SaleListCapacity})"
-            : $"Armaduras del almacén a la venta ({guild.ArmourSaleList.Count}/{guild.SaleListCapacity})", pauseHeadingStyle);
+            ? $"Armour for sale ({guild.ArmourSaleList.Count}) · {SlotsLine()}"
+            : $"Armaduras a la venta ({guild.ArmourSaleList.Count}) · {SlotsLine()}", pauseHeadingStyle);
         foreach (var offer in new List<ArmourOffer>(guild.ArmourSaleList))
         {
             GUILayout.Space(gap);
@@ -203,7 +205,7 @@ public partial class GuildBootstrap
             GUILayout.BeginHorizontal();
             DrawArmourRowInfo(piece);
             bool prevEnabled = GUI.enabled;
-            bool canList = guild.ArmourSaleList.Count < guild.SaleListCapacity;
+            bool canList = guild.ShopSlotsFree > 0;
             GUI.enabled = canList;
             int price = guild.SuggestedArmourPrice(piece);
             if (UiTheme.FitButton(Loc.T("A la venta", "List for sale"), canList ? UiTheme.Button : UiTheme.ButtonOff, saleW, btnH) && canList && guild.PutArmourOnSale(piece, price))

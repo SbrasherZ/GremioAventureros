@@ -208,7 +208,7 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void SomeNpcsBuyACraftersBookAndOpenItsShopWithADownPayment()
         {
-            var g = NewGuild();
+            var g = NewGuild().WithShelves(ShowcaseTuning.TailorBookId);
             string name = Enumerable.Range(0, 1000).Select(i => $"Aprendiz {i}").First(n => g.WantedBook(new Adventurer(n)) == ShowcaseTuning.TailorBookId);
             var a = Add(g, name);
             Assert.IsFalse(Guild.IsMerchant(a));

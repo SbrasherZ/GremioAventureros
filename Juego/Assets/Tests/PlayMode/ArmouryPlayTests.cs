@@ -56,7 +56,7 @@ public class ArmouryPlayTests : GuildSceneFixture
         Assert.IsFalse(Game.TradeNoteShown);
         Assert.AreEqual(offer.Armour.Seed, tobias.Armour[(int)GearSlot.Chest].Seed); // the offer is renewed every frame
         Assert.AreEqual(390 - offer.Price, tobias.Copper);
-        Assert.AreEqual(till + offer.Price - Guild.ArmourCrownCost(offer.Armour), guild.Copper);
+        Assert.AreEqual(till + offer.Price - Kingdoms.ApplySaleTax(guild.Kingdom, offer.Price), guild.Copper);
         yield return null;
         yield return null;
         Assert.AreSame(figureBefore, npc.Figure, "equipping bought armour never destroys the NPC figure");
@@ -217,6 +217,9 @@ public class ArmouryPlayTests : GuildSceneFixture
         foreach (var a in Game.Guild.Adventurers)
             if (System.Array.TrueForAll(adventurers, x => x.Name != a.Name)) a.Copper = 0; // whoever is summoned meanwhile must not queue at the shop ahead of the test's adventurer
         Assert.IsFalse(Game.Guild.ReceptionistHired);
+        if (pack) // on the counter: the Crown's pieces are no longer endless
+            foreach (var piece in Guild.CrownPackPieces().Where(p => p.Weight == Armour.Plate))
+                Game.Guild.ArmourSaleList.Add(new ArmourOffer { Piece = piece, Price = Game.Guild.SuggestedArmourPrice(piece) });
     }
 
     IEnumerator WaitForAsker(AdventurerNpc npc)

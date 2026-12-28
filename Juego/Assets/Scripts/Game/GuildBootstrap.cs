@@ -306,6 +306,7 @@ public partial class GuildBootstrap : MonoBehaviour
         {
             guild = new Guild { Copper = Guild.StartingCopper, BossCopper = Guild.StartingBossCopper, Seed = rng.Next() };
             guild.PlayerGear.AddResource(ShowcaseTuning.TorchId, 1);
+            guild.StockNewShop();
         }
         else
         {
@@ -678,6 +679,7 @@ public partial class GuildBootstrap : MonoBehaviour
             StreamerMode = streamer,
             Crest = crest,
         };
+        guild.StockNewShop();
         guild.NeedsEvent += OnNeedsEvent;
         guild.ClassPending = holdArrivals;
         if (startBossTutorial) guild.StartBossTutorial();
@@ -2011,7 +2013,8 @@ public partial class GuildBootstrap : MonoBehaviour
             {
                 var wheatRes = guild.Story?.FindResource(NeedsTuning.WheatId);
                 int wheatPrice = wheatRes != null ? guild.ShowcasePrice(wheatRes) : 0;
-                if (wheatPrice > 0 && a.Copper < wheatPrice * (NeedsTuning.WheatPerBread - a.Wheat))
+                int wheatLacking = NeedsTuning.WheatPerBread - a.Wheat;
+                if (wheatPrice > 0 && (a.Copper < wheatPrice * wheatLacking || (!guild.AdventurerMode && guild.OnShelf(NeedsTuning.WheatId) < wheatLacking)))
                 {
                     var gather = options.FindAll(m => m.Gathers == NeedsTuning.WheatId);
                     if (gather.Count == 0)

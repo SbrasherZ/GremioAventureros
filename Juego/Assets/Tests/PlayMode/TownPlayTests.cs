@@ -355,7 +355,7 @@ public class TownPlayTests : GuildSceneFixture
         Assert.IsTrue(guild.ListResource("piel_lobo"));
         Assert.AreEqual(ResourceUse.Shop, guild.UseOf("piel_lobo"));
         Assert.AreEqual(ResourceUse.Crown, guild.UseOf("gel_slime"));
-        Assert.AreEqual(60, guild.Stock["piel_lobo"], "listing sells directly from Stock");
+        Assert.AreEqual((20, 40), (guild.OnShelf("piel_lobo"), guild.Stock["piel_lobo"]), "a slot takes twenty; the rest stays in the storeroom");
 
         // Time passes: the NPCs buy supplies after their missions while the guild shop is open.
         Assert.IsTrue(guild.HireReceptionist(0, new System.Random(1)));
@@ -366,7 +366,7 @@ public class TownPlayTests : GuildSceneFixture
         {
             Assert.IsTrue(guild.Adventurers.TrueForAll(a => a.SuppliesToday <= Guild.SuppliesPerDay), "someone bought more than the daily demand");
             int have = guild.Stock.TryGetValue("piel_lobo", out int u) ? u : 0;
-            return have <= 60 - 4;
+            return have + guild.OnShelf("piel_lobo") <= 60 - 4;
         }, 900, "the adventurers to buy listed supplies from the counter");
         Time.timeScale = 0;
         yield return null;

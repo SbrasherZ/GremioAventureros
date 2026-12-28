@@ -10,7 +10,6 @@ namespace AdventurersGuild.Core
     {
         public const int QuiverSize = 60;   // arrows (all materials together) the player carries; the same again for bolts
         public const int BundleSize = 20;   // the showcase sells them in sheaves
-        public const int CrownCostDivisor = 2; // the guild buys them from the Crown at half the price it sells them for
         public const int StarterAmmo = 40;  // wooden ones a Marksman starts with (and an older save carrying a bow or crossbow)
         // A drawn shot over the plain basic blow, by material (iron ties with a sword over the same time). Unit prices
         // (4, 12 and 24 copper) and rarities are in Narrativa.json.

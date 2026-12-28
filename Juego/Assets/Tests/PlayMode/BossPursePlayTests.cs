@@ -71,6 +71,33 @@ public class BossPursePlayTests : GuildSceneFixture
     }
 
     [UnityTest, Timeout(300000)]
+    public IEnumerator CaptureTheShopSlotsAndTheOrders()
+    {
+        if (Application.isBatchMode) Assert.Ignore("IMGUI is not drawn in batch mode");
+        Boot(new AdventurerData { Name = "Tobias", Class = AdventurerClass.Knight, Level = 1, Water = 1, Copper = 10 });
+        yield return BootScene();
+        var guild = Game.Guild;
+        guild.StockNewShop();
+        guild.ShelfUnits[ShowcaseTuning.CanteenId] = 6;
+        guild.ShelfUnits[ShowcaseTuning.TorchId] = 0;
+        guild.Stock[ShowcaseTuning.CanteenId] = 9;
+        guild.Stock["piel_lobo"] = 26;
+        guild.Stock[Guild.WoodId] = 14;
+        guild.ListResource("piel_lobo");
+        Call("OpenShowcaseMenu");
+        yield return Screens("tienda_casillas");
+        Call("CloseShowcaseMenu");
+        guild.OrderSupplies(ShowcaseTuning.CanteenId, 10);
+        guild.SetStandingOrder(NeedsTuning.WheatId, 20);
+        SetEnum("bossTab", "Supplies");
+        Set("showBossMenu", true);
+        yield return Screens("oficina_pedidos");
+        SetEnum("supplyTab", "Armour");
+        yield return Screens("oficina_pedidos_armaduras");
+        Set("showBossMenu", false);
+    }
+
+    [UnityTest, Timeout(300000)]
     public IEnumerator CaptureTheAdventurersSignAndInventory()
     {
         if (Application.isBatchMode) Assert.Ignore("IMGUI is not drawn in batch mode");

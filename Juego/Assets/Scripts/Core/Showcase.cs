@@ -24,18 +24,14 @@ namespace AdventurersGuild.Core
         public const int MainJobCount = 8;
         public const string AppraiserBookId = "libro_tasador";
         public const int MaxMainJobLevel = 100;
-        public const int BookCrownCost = 100;
         public const int BookPrice = 200;
-        public const int CanteenCrownCost = 20;
         public const int CanteenPrice = 40;
         public const int CanteenCarry = 3;
-        public const int TorchCrownCost = 6;
         public const int TorchPrice = 12;
         public const float TorchBurnSeconds = 240f;
-        public const int AxeCrownCost = 30;
         public const int AxePrice = 60;
-        public const int RodCrownCost = 25, RodPrice = 50;   // fishing rod (cana_pescar)
-        public const int BaitCrownCost = 1, BaitPrice = 2;   // worms (lombrices), each
+        public const int RodPrice = 50;   // fishing rod (cana_pescar)
+        public const int BaitPrice = 2;   // worms (lombrices), each
         public const int ResourceCrownMarkup = 25;
         public const int ResourcePriceFactor = 2;
         public const int CookWishPercent = 25, CraftWishPercent = 15; // of the NPCs: the cook's book; each of the smith's, tanner's, tailor's and alchemist's
@@ -50,7 +46,7 @@ namespace AdventurersGuild.Core
         public const string GoodsUtensil = "utensilio";
     }
 
-    // The guild's permanent Shop Counter showcase (infinite Crown goods) and principal jobs.
+    // What the guild shop and the Crown trade in, its prices, and principal jobs. The goods themselves: ShopShelves.cs.
     public partial class Guild
     {
         internal readonly int[] playerMainJobs = new int[ShowcaseTuning.MainJobCount]; // per MainJob for the Boss (in adventurer mode, PlayerAdventurer holds it); internal: SaveFormat reads and restores it
@@ -136,49 +132,45 @@ namespace AdventurersGuild.Core
 
         public int ShowcaseCrownCost(Resource r)
         {
-            if (r == null) return 0;
-            if (IsBook(r)) return ShowcaseTuning.BookCrownCost;
-            if (Ammo.IsAmmo(r.Id)) return Math.Max(1, r.Price / AmmoTuning.CrownCostDivisor);
-            if (IsUtensil(r)) return r.Id switch
-            {
-                ShowcaseTuning.TorchId => ShowcaseTuning.TorchCrownCost,
-                ShowcaseTuning.AxeId => ShowcaseTuning.AxeCrownCost,
-                ShowcaseTuning.RodId => ShowcaseTuning.RodCrownCost,
-                ShowcaseTuning.BaitId => ShowcaseTuning.BaitCrownCost,
-                _ => ShowcaseTuning.CanteenCrownCost,
-            };
-            return Math.Max(1, PriceToday(r) * (100 + ShowcaseTuning.ResourceCrownMarkup) / 100);
+            return r == null ? 0 : ShopTuning.Wholesale(ListPrice(r));
         }
+
+        // Before the kingdom's sale rate.
+        int ListPrice(Resource r) => Ammo.IsAmmo(r.Id) ? r.Price
+            : IsBook(r) ? ShowcaseTuning.BookPrice
+            : IsUtensil(r) ? r.Id switch
+            {
+                ShowcaseTuning.TorchId => ShowcaseTuning.TorchPrice,
+                ShowcaseTuning.AxeId => ShowcaseTuning.AxePrice,
+                ShowcaseTuning.RodId => ShowcaseTuning.RodPrice,
+                ShowcaseTuning.BaitId => ShowcaseTuning.BaitPrice,
+                _ => ShowcaseTuning.CanteenPrice,
+            }
+            : Math.Max(1, PriceToday(r) * (100 + ShowcaseTuning.ResourceCrownMarkup) / 100) * ShowcaseTuning.ResourcePriceFactor;
 
         public int ShowcasePrice(Resource r)
         {
             int crownCost = ShowcaseCrownCost(r);
             if (crownCost <= 0) return 0;
             if (Ammo.IsAmmo(r.Id)) return Math.Max(crownCost, r.Price); // the approved unit price, the same in every kingdom
-            int basePrice = IsBook(r) ? ShowcaseTuning.BookPrice
-                : IsUtensil(r) ? r.Id switch
-                {
-                    ShowcaseTuning.TorchId => ShowcaseTuning.TorchPrice,
-                    ShowcaseTuning.AxeId => ShowcaseTuning.AxePrice,
-                    ShowcaseTuning.RodId => ShowcaseTuning.RodPrice,
-                    ShowcaseTuning.BaitId => ShowcaseTuning.BaitPrice,
-                    _ => ShowcaseTuning.CanteenPrice,
-                }
-                : crownCost * ShowcaseTuning.ResourcePriceFactor;
-            return Math.Max(crownCost, Kingdoms.ApplySalePrice(Kingdom, basePrice));
+            return Math.Max(crownCost, Kingdoms.ApplySalePrice(Kingdom, ListPrice(r)));
         }
 
         public bool PlayerHasAxe => PlayerGear.CountResource(ShowcaseTuning.AxeId) > 0;
 
-        // Unit price the current player pays at the counter (Crown cost for the Boss, sale price for an adventurer).
-        public int ShowcasePlayerPrice(Resource r) => AdventurerMode ? ShowcasePrice(r) : ShowcaseCrownCost(r);
+        // Unit price the current player pays at the counter: the sale price for an adventurer; the Boss, no more than the Crown's cost.
+        public int ShowcasePlayerPrice(Resource r) => AdventurerMode ? ShopPrice(r) : Math.Min(ShopPrice(r), ShowcaseCrownCost(r));
 
-        // Buys units of a showcase item into PlayerGear. All or nothing.
-        // Paid with the player's own money (an adventurer the sale price, with GuildShopOpen; the Boss the Crown's cost); the till
-        // keeps what the Crown does not take, so what the storeroom supplied is paid to the guild in full.
+        // What a customer pays for a unit: the price the Boss set, or the list price.
+        public int ShopPrice(Resource r) =>
+            r == null ? 0 : ListingPrice(r.Id) is int set && set > 0 ? Kingdoms.ApplySalePrice(Kingdom, set) : ShowcasePrice(r);
+
+        // Buys units from the counter's slots into PlayerGear, with the player's own money. All or nothing. The till keeps it all,
+        // but for what the Crown supplies in adventurer mode (CrownRunsShop).
         public bool BuyFromShowcase(Resource resource, int units)
         {
-            if (resource == null || units <= 0 || !IsSoldInShowcase(resource)) return false;
+            if (resource == null || units <= 0 || CanSell(resource.Id, units) < units) return false;
+            if (OnShelf(resource.Id) < units && !IsSoldInShowcase(resource)) return false;
             if (resource.Id == ShowcaseTuning.CanteenId && PlayerCanteens() + units > ShowcaseTuning.CanteenCarry)
                 return false;
             if (PlayerGear.RoomFor(resource.Id) < units) return false;
@@ -187,10 +179,10 @@ namespace AdventurersGuild.Core
             int unitPrice = ShowcasePlayerPrice(resource);
             long total = (long)unitPrice * units;
             if (unitPrice <= 0 || total > int.MaxValue || PlayerCopper < total) return false;
-            int fromStock = FromStock(resource.Id, units); // the storeroom first, the Crown only for the rest
-            int margin = (int)(total - (long)ShowcaseCrownCost(resource) * (units - fromStock));
+            int fromShelf = Math.Min(units, OnShelf(resource.Id));
+            int margin = (int)(total - (long)ShowcaseCrownCost(resource) * (units - fromShelf));
             if (PlayerGear.AddResource(resource.Id, units, resource.Rarity) != units) return false;
-            TakeStock(resource.Id, fromStock);
+            if (fromShelf > 0) Take(ShelfUnits, resource.Id, fromShelf);
             PlayerCopper -= (int)total;
             Copper += margin;
             ShopIncomeToday += margin;
@@ -246,7 +238,7 @@ namespace AdventurersGuild.Core
             a != null && SaveFormat.StableHash(a.Name) % 100 < ShowcaseTuning.CookWishPercent;
 
         public int ShowcaseBookSalePrice() =>
-            Math.Max(ShowcaseTuning.BookCrownCost, Kingdoms.ApplySalePrice(Kingdom, ShowcaseTuning.BookPrice));
+            Math.Max(ShopTuning.Wholesale(ShowcaseTuning.BookPrice), Kingdoms.ApplySalePrice(Kingdom, ShowcaseTuning.BookPrice));
 
         // Eligible NPCs with no principal job buy their beginner book (WantedBook) at the guild counter when open and they can comfortably afford it.
         public bool TryBuyJobBook(Adventurer adventurer) => TryBuyJobBook(adventurer, out _);

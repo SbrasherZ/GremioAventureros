@@ -895,7 +895,6 @@ namespace AdventurersGuild.Core
         public const int DefaultWeaponBuyShare = 25, MinWeaponBuyShare = 10, MaxWeaponBuyShare = 60, WeaponBuyShareStep = 5;
         public const Rarity DefaultWeaponBuyMinRarity = Rarity.Uncommon;
         public const int WeaponStorageCapacity = 40;
-        public int SaleListCapacity => WeaponStorageCapacity;
         public bool BossAtShop; // set each frame by Game; not saved
         public bool GuildShopOpen => BossAtShop || ReceptionistHired;
         public const int HomeSpareWeapons = 2, ShopDepositWeapons = 6;
@@ -1101,7 +1100,7 @@ namespace AdventurersGuild.Core
 
         public bool PutOnSale(Weapon w, int price)
         {
-            if (w == null || price < 1 || Weapon.HasHiddenMagic(w) || SaleList.Count >= SaleListCapacity || !Storage.Remove(w)) return false;
+            if (w == null || price < 1 || Weapon.HasHiddenMagic(w) || ShopSlotsFree <= 0 || !Storage.Remove(w)) return false;
             SaleList.Add(new SaleOffer { Weapon = w, Price = price });
             return true;
         }

@@ -112,6 +112,7 @@ namespace AdventurersGuild.Core
         public Dawn Advance(double seconds, Random rng, Func<Rank, bool, bool, string> name, Mission keep = null, Func<string, string> gatherName = null, List<Mission> posted = null)
         {
             LastPosted.Clear();
+            SuppliesArrived.Clear();
             if (Day == 0) return StartDay(rng, name, keep, gatherName, posted);
             WeatherToday ??= WeatherRules.Roll(Season, WeatherRng());
             double dt = Math.Max(0, seconds);
@@ -122,6 +123,8 @@ namespace AdventurersGuild.Core
             {
                 ExpireReceptionists();
                 FinishBuilding(null);
+                ReceiveSupplies();
+                RestockByReceptionist(dt / HourSeconds);
                 int nextPhase = (int)Phase;
                 for (int w = (int)prevPhase + 1; w <= nextPhase; w++)
                     PostWave(w, rng, name, null, posted);
@@ -143,6 +146,8 @@ namespace AdventurersGuild.Core
             }
             ExpireReceptionists();
             FinishBuilding(dawn);
+            ReceiveSupplies();
+            PlaceStandingOrders();
             if (IsMerchantHereToday) MerchantBuysPacks(dawn);
             foreach (var a in Adventurers)
             {

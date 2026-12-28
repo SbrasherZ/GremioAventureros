@@ -79,6 +79,9 @@ namespace AdventurersGuild.Core
         public List<CaseData> Cases;
         // Version 59: resource listings sold from guild Stock at the Shop Counter.
         public List<ListingData> Listings;
+        // Version 89: orders on their way from the Crown, and the ones repeated every dawn.
+        public List<SupplyData> SupplyOrders;
+        public List<StockData> StandingOrders;
         // Version 34: guild building sites on the esplanade; missing in older saves means none.
         public List<GuildSiteData> GuildSites;
         // Player character look: null in older saves means PlayerLook stays null.
@@ -262,7 +265,8 @@ namespace AdventurersGuild.Core
 
     public class StockData { public string Id; public int Units; }
 
-    public class ListingData { public string Id; public int Price; }
+    public class ListingData { public string Id; public int Price, Units; } // Units: version 89, on the counter
+    public class SupplyData { public string Id; public int Units; public double DueHours; }
 
     public class UseData { public string Id; public ResourceUse Use; }
 
@@ -650,7 +654,7 @@ namespace AdventurersGuild.Core
         // 86: tournament cooldown, the tavern's hired waiter and the weapon on the mannequin; older saves: none. BareHall: see SaveData.
         // 87: the new hall (decision 2026-12-27): the class room moved east of Reception, the Boss's quarters are gone; see ToNewHall.
         // 88: one counter, with levels (decision 2026-12-27); the shop counter leaves Placements, its end of the counter takes over.
-        public const int Version = 88;
+        public const int Version = 89;
         const int OldDisplayCaseMaxLevel = 3;
         // A save from before happiness: each grudge already cost what a snub costs now. Never below 1, so nobody leaves on load.
         public static int OldSaveHappiness(int grudges) => Math.Max(1, Guild.StartHappiness + Guild.SnubHappiness * Math.Max(0, grudges));
@@ -1036,8 +1040,46 @@ namespace AdventurersGuild.Core
                 data.CounterLevel = CounterRules.LevelForRank(data.GuildRank);
                 data.Placements?.RemoveAll(p => p.Piece == null && p.Type == Building.ShopCounter);
             }
+            if (data.Version < 89) ToShopSlots(data);
             data.Version = Version;
             return data;
+        }
+
+        // 89: what was for sale takes the counter's slots, the essentials first; what has no slot goes back to the storeroom.
+        static void ToShopSlots(SaveData data)
+        {
+            int free = ShopTuning.Slots(data.CounterLevel);
+            var listings = new List<ListingData>();
+            foreach (var id in ShopTuning.StartingGoods)
+                listings.Add(new ListingData { Id = id, Units = ShopTuning.SlotUnits });
+            foreach (var l in data.Listings ?? new List<ListingData>())
+            {
+                if (l == null || string.IsNullOrEmpty(l.Id) || listings.Count >= free || listings.Exists(x => x.Id == l.Id)) continue;
+                l.Units = 0;
+                foreach (var stored in data.Stock ?? new List<StockData>())
+                {
+                    if (stored?.Id != l.Id) continue;
+                    int move = Math.Clamp(stored.Units, 0, ShopTuning.SlotUnits - l.Units);
+                    stored.Units -= move;
+                    l.Units += move;
+                }
+                listings.Add(l);
+            }
+            data.Listings = listings;
+            free -= listings.Count;
+            if (data.SaleList?.Count > free)
+            {
+                (data.Storage ??= new List<WeaponData>()).AddRange(data.SaleList.Skip(free).Where(o => o?.Weapon != null).Select(o => o.Weapon));
+                data.SaleList = data.SaleList.Take(free).ToList();
+            }
+            free -= data.SaleList?.Count ?? 0;
+            data.ArmourStorage ??= new List<GearItemData>();
+            if (data.ArmourSaleList?.Count > free)
+            {
+                data.ArmourStorage.AddRange(data.ArmourSaleList.Skip(free).Where(o => o?.Piece != null).Select(o => o.Piece));
+                data.ArmourSaleList = data.ArmourSaleList.Take(free).ToList();
+            }
+            if (data.CrownArmourPack) data.ArmourStorage.AddRange(Guild.CrownPackPieces().Select(Of)); // no longer endless
         }
 
         // Counters since dawn come back only from a save made that same day; another day's (a hand-edited save) are dropped.
@@ -1258,7 +1300,9 @@ namespace AdventurersGuild.Core
                 }),
                 BuyShare = g.BuyShare,
                 Listings = g.Listings.OrderBy(p => p.Key, StringComparer.Ordinal)
-                    .Select(p => new ListingData { Id = p.Key, Price = p.Value }).ToList(),
+                    .Select(p => new ListingData { Id = p.Key, Price = p.Value, Units = g.OnShelf(p.Key) }).ToList(),
+                SupplyOrders = g.SupplyOrders.ConvertAll(o => new SupplyData { Id = o.Id, Units = o.Units, DueHours = o.DueHours }),
+                StandingOrders = g.StandingOrders.Select(p => new StockData { Id = p.Key, Units = p.Value }).ToList(),
                 WeaponBuyShare = g.WeaponBuyShare, WeaponBuyMinRarity = (int)g.WeaponBuyMinRarity, BuyTopWeapons = g.BuyTopWeapons,
                 Events = g.Events.ConvertAll(e => new PriceEventData
                 {
@@ -1549,8 +1593,16 @@ namespace AdventurersGuild.Core
                     && u.Use != ResourceUse.Crown && u.Use != ResourceUse.Shop)
                     g.Uses[u.Id] = u.Use;
             foreach (var l in d.Listings ?? new List<ListingData>())
-                if (l != null && !string.IsNullOrEmpty(l.Id) && l.Price >= 1 && !Guild.IsGoods(g.Story?.FindResource(l.Id)))
-                    g.Listings[l.Id] = l.Price;
+                if (l != null && !string.IsNullOrEmpty(l.Id))
+                {
+                    g.Listings[l.Id] = Math.Max(0, l.Price);
+                    if (l.Units > 0) g.ShelfUnits[l.Id] = Math.Min(l.Units, ShopTuning.SlotUnits);
+                }
+            foreach (var o in d.SupplyOrders ?? new List<SupplyData>())
+                if (o != null && !string.IsNullOrEmpty(o.Id) && o.Units > 0 && !double.IsNaN(o.DueHours))
+                    g.SupplyOrders.Add(new SupplyOrder { Id = o.Id, Units = o.Units, DueHours = o.DueHours });
+            foreach (var o in d.StandingOrders ?? new List<StockData>())
+                if (o != null) g.SetStandingOrder(o.Id, o.Units);
             g.SetBuyShare(d.BuyShare ?? Guild.DefaultBuyShare);
             g.SetWeaponBuyShare(d.WeaponBuyShare ?? Guild.DefaultWeaponBuyShare);
             g.SetWeaponBuyMinRarity((Rarity)(d.WeaponBuyMinRarity ?? (int)Guild.DefaultWeaponBuyMinRarity));

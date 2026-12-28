@@ -487,7 +487,7 @@ namespace AdventurersGuild.Core.Tests
             var book = data.FindResource(ShowcaseTuning.AlchemistBookId);
             Assert.IsNotNull(book);
             Assert.AreEqual(MainJob.Alchemist, Guild.JobForBook(ShowcaseTuning.AlchemistBookId));
-            Assert.IsTrue(g.BuyFromShowcase(book, 1));
+            Assert.IsTrue(g.WithShelves(book.Id).BuyFromShowcase(book, 1));
             Assert.IsTrue(g.ReadJobBook(ShowcaseTuning.AlchemistBookId, out var learned));
             Assert.AreEqual(MainJob.Alchemist, learned);
             Assert.AreEqual(1, g.PlayerMainJobLevel(MainJob.Alchemist));

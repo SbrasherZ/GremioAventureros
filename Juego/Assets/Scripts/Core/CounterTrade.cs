@@ -15,7 +15,7 @@ namespace AdventurersGuild.Core
         internal ArmourOffer Listed; // that piece comes from the storeroom's sale list (null: a Common one, from the Crown)
         internal Home Shop; // that piece is an NPC's, in its shop (Guild.BuyArmourAtShop)
         public bool FromStorage => Listed != null;
-        internal int Margin; // a purchase: what the till keeps (the rest is the Crown's)
+        internal int Margin; // a piece of the Crown's: what the till keeps
 
         internal TradeOffer(Adventurer adventurer, bool selling)
         {
@@ -144,8 +144,8 @@ namespace AdventurersGuild.Core
         {
             if (a == null || a == PlayerAdventurer || a.Water > 0 || a.EmptyCanteens > 0) return null;
             int price = ShowcasePrice(Story?.FindResource(ShowcaseTuning.CanteenId));
-            if (price <= 0 || a.Copper < price) return null;
-            return Purchase(a, ShowcaseTuning.CanteenId, 1, price, ShowcaseTuning.CanteenCrownCost);
+            if (price <= 0 || a.Copper < price || CanSell(ShowcaseTuning.CanteenId, 1) < 1) return null;
+            return Purchase(a, ShowcaseTuning.CanteenId, 1, price);
         }
 
         // Experienced adventurers with a free off-hand buy a torch for dark caves once they have mission experience and comfortable savings.
@@ -155,8 +155,8 @@ namespace AdventurersGuild.Core
             if (a.OffHand != null || a.MainHand?.Hands == Handedness.TwoHanded) return null;
             if (a.Experience <= 0 && a.Level <= 1 && a.Rank == Rank.F) return null;
             int price = ShowcasePrice(Story?.FindResource(ShowcaseTuning.TorchId));
-            if (price <= 0 || !CanComfortablyPay(a, price)) return null;
-            return Purchase(a, ShowcaseTuning.TorchId, 1, price, ShowcaseTuning.TorchCrownCost);
+            if (price <= 0 || !CanComfortablyPay(a, price) || CanSell(ShowcaseTuning.TorchId, 1) < 1) return null;
+            return Purchase(a, ShowcaseTuning.TorchId, 1, price);
         }
 
         // Disabled: NPCs buy a single canteen via CanteenDeal and refill it at the well instead of hoarding spares.
@@ -169,26 +169,22 @@ namespace AdventurersGuild.Core
             if (wheat == null) return null;
             int unitPrice = ShowcasePrice(wheat);
             if (unitPrice <= 0) return null;
-            int count = Math.Min(NeedsTuning.CookWheatBatch, Math.Max(0, a.Copper) / unitPrice);
+            int count = CanSell(NeedsTuning.WheatId, Math.Min(NeedsTuning.CookWheatBatch, Math.Max(0, a.Copper) / unitPrice));
             if (count <= 0) return null;
-            return Purchase(a, NeedsTuning.WheatId, count, count * unitPrice, count * ShowcaseCrownCost(wheat));
+            return Purchase(a, NeedsTuning.WheatId, count, count * unitPrice);
         }
 
         TradeOffer BookDeal(Adventurer a)
         {
             if (a == null || a == PlayerAdventurer || a.HasMainJob || !(WantedBook(a) is string book)) return null;
             int price = ShowcaseBookSalePrice();
-            if (a.Copper < (long)price * ShowcaseTuning.NpcBookComfort) return null;
-            return Purchase(a, book, 1, price, ShowcaseTuning.BookCrownCost);
+            if (a.Copper < (long)price * ShowcaseTuning.NpcBookComfort || CanSell(book, 1) < 1) return null;
+            return Purchase(a, book, 1, price);
         }
 
-        // Units of a showcase sale the storeroom covers; the Crown supplies the rest.
-        public int FromStock(string id, int units) =>
-            Math.Max(0, Math.Min(units, id != null && Stock.TryGetValue(id, out int had) ? had : 0));
-
-        static TradeOffer Purchase(Adventurer a, string id, int units, int price, int crownCost)
+        static TradeOffer Purchase(Adventurer a, string id, int units, int price)
         {
-            var o = new TradeOffer(a, false) { Price = price, Margin = Math.Max(0, price - crownCost) };
+            var o = new TradeOffer(a, false) { Price = price };
             o.Items.Add((id, units));
             return o;
         }
@@ -197,12 +193,9 @@ namespace AdventurersGuild.Core
         {
             var a = o.Adventurer;
             var (id, units) = o.Items[0];
-            // Author, 2026-11-28: what the storeroom holds goes first (the guild keeps all it is paid for it);
-            // only the rest is ordered from the Crown, which takes its cost out of the price.
-            int fromStock = FromStock(id, units);
-            TakeStock(id, fromStock);
-            int crownCost = (o.Price - o.Margin) / Math.Max(1, units) * (units - fromStock);
-            int income = Math.Max(0, o.Price - crownCost);
+            int fromShelf = Math.Min(units, OnShelf(id)); // all of them, but in adventurer mode (CrownRunsShop)
+            if (fromShelf > 0) Take(ShelfUnits, id, fromShelf);
+            int income = Math.Max(0, o.Price - ShowcaseCrownCost(Story?.FindResource(id)) * (units - fromShelf));
             a.Copper -= o.Price;
             Copper += income;
             ShopIncomeToday += income;

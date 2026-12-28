@@ -758,7 +758,7 @@ public partial class GuildBootstrap
             : (Loc.IsEnglish ? $"Replaces: {GearText.Name(worn)} ({GearText.BaseStatLine(worn)})." : $"Reemplaza: {GearText.Name(worn)} ({GearText.BaseStatLine(worn)})."),
             noteTextStyle);
         UiTheme.Note(offer.FromStorage
-            ? Loc.T("Sale del almacén.", "Supplied from storage.")
+            ? Loc.T("Sale del mostrador.", "From the counter.")
             : (Loc.IsEnglish ? $"Ordered from the Crown for {Currency.Format(Guild.ArmourCrownCost(piece))}." : $"Se le pide a la Corona, que se lleva {Currency.Format(Guild.ArmourCrownCost(piece))}."),
             noteTextStyle);
     }
@@ -839,11 +839,7 @@ public partial class GuildBootstrap
             GUILayout.EndHorizontal();
             if (!offer.Selling)
             {
-                int fromStock = guild.FromStock(id, units), fromCrown = units - fromStock;
-                UiTheme.Note(fromCrown == 0 ? (Loc.IsEnglish ? $"All {units} taken from guild storage." : $"Salen las {units} del almacén.")
-                    : fromStock == 0 ? (Loc.IsEnglish ? $"Out of stock: all {units} ordered from the Crown." : $"El almacén no tiene: las {units} se le piden a la Corona.")
-                    : (Loc.IsEnglish ? $"{fromStock} from storage, {fromCrown} ordered from the Crown." : $"Salen {fromStock} del almacén y {fromCrown} se le piden a la Corona."),
-                    noteTextStyle);
+                UiTheme.Note(Loc.IsEnglish ? $"{guild.OnShelf(id)} on the counter." : $"En el mostrador hay {guild.OnShelf(id)}.", noteTextStyle);
             }
         }
         if (offer.Selling && totalOffered > 1)

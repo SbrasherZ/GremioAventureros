@@ -12,7 +12,7 @@ namespace AdventurersGuild.Core.Tests
         {
             Copper = copper, Seed = 42, Day = 1, CounterApprovalNeeded = approval,
             Story = NarrativeData.Parse(File.ReadAllText("Assets/Resources/Narrativa.json")),
-        };
+        }.WithShelves(ShowcaseTuning.CanteenId, NeedsTuning.WheatId, ShowcaseTuning.CookBookId, ShowcaseTuning.TorchId);
 
         // water 1: carries a canteen, so no canteen offer
         static Adventurer Add(Guild g, string name, int copper = 0, bool cook = false, int water = 1)
@@ -169,13 +169,11 @@ namespace AdventurersGuild.Core.Tests
         public void AcceptingMovesMoneyAndGoodsLikeTheAutomaticPath()
         {
             var g = NewGuild();
-            var wheat = g.Story.FindResource(NeedsTuning.WheatId);
             var cook = Add(g, "Mira", 1000, cook: true);
             var o = g.NextTradeOffer(cook);
-            int margin = o.Price - o.Items[0].units * g.ShowcaseCrownCost(wheat);
             Assert.IsNull(g.TradeBlocker(o));
             Assert.IsTrue(g.AcceptTrade(o));
-            Assert.AreEqual((1000 - o.Price, NeedsTuning.CookWheatBatch, 1000 + margin, margin),
+            Assert.AreEqual((1000 - o.Price, NeedsTuning.CookWheatBatch, 1000 + o.Price, o.Price),
                 (cook.Copper, cook.Wheat, g.Copper, g.ShopIncomeToday));
             Assert.IsTrue(cook.Memories.Entries.Any(m => m.Kind == MemoryKind.Purchase));
 
@@ -194,31 +192,32 @@ namespace AdventurersGuild.Core.Tests
             Assert.IsFalse(g.AcceptTrade(o), "it no longer has the wood");
         }
 
-        // Author, 2026-11-28: the guild sold wheat it did not have. The storeroom goes first; the Crown only fills the rest.
+        // Author, 2026-12-27: only what is on the counter is sold, and the till keeps all of it.
         [Test]
-        public void ShowcaseSalesTakeTheStoreroomFirstAndOrderOnlyTheRest()
+        public void OnlyWhatIsOnTheCounterIsSoldAndTheTillKeepsItAll()
         {
             var g = NewGuild();
             var wheat = g.Story.FindResource(NeedsTuning.WheatId);
             int unitPrice = g.ShowcasePrice(wheat), unitCrown = g.ShowcaseCrownCost(wheat);
-            g.Stock[NeedsTuning.WheatId] = 3;
+            g.ShelfUnits[NeedsTuning.WheatId] = 3;
+            g.Stock[NeedsTuning.WheatId] = 7;
             var cook = Add(g, "Mira", 1000, cook: true);
             var o = g.NextTradeOffer(cook);
-            Assert.AreEqual(NeedsTuning.CookWheatBatch, o.Items[0].units);
-            Assert.AreEqual(3, g.FromStock(NeedsTuning.WheatId, o.Items[0].units));
+            Assert.AreEqual((3, 3 * unitPrice), (o.Items[0].units, o.Price));
             Assert.IsTrue(g.AcceptTrade(o));
-            int income = 3 * unitPrice + (NeedsTuning.CookWheatBatch - 3) * (unitPrice - unitCrown);
-            Assert.AreEqual((0, 1000 + income, NeedsTuning.CookWheatBatch), (g.StockUnits, g.Copper, cook.Wheat));
+            Assert.AreEqual((0, 7, 1000 + 3 * unitPrice, 3), (g.OnShelf(NeedsTuning.WheatId), g.StockUnits, g.Copper, cook.Wheat), "the storeroom is another inventory");
+            cook.Wheat = 0;
+            Assert.AreEqual(null, g.NextTradeOffer(cook)?.Items.Find(i => i.resourceId == NeedsTuning.WheatId).resourceId, "sold out");
 
-            // The player as an adventurer: same rule.
-            g.Stock[NeedsTuning.WheatId] = 2;
+            // The player as an adventurer: the Crown still supplies what the counter lacks, and takes its cost.
+            g.ShelfUnits[NeedsTuning.WheatId] = 2;
             g.BossAtShop = true; // the shop is open
             var me = Add(g, "Yo", 1000);
             me.ViewerId = Guild.PlayerViewerId;
             int till = g.Copper;
             Assert.IsTrue(g.BuyFromShowcase(wheat, 3));
             Assert.AreEqual((0, till + 2 * unitPrice + (unitPrice - unitCrown), 1000 - 3 * unitPrice),
-                (g.StockUnits, g.Copper, me.Copper));
+                (g.OnShelf(NeedsTuning.WheatId), g.Copper, me.Copper));
         }
 
         [Test]

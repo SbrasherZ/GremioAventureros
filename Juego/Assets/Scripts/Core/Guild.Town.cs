@@ -501,14 +501,14 @@ namespace AdventurersGuild.Core
         }
 
         // ---- The guild's resource listings at the Shop Counter ---------------------------------------------------------------
-        // Listed resources sell directly from guild Stock at the Boss's unit price (>= 1) and are excluded from Crown sales.
+        // A listed resource takes a slot of the counter (ShopShelves.cs) and is excluded from Crown sales.
         // shortcut: placeholder demand until crafting trades exist. Real demand will come from the crafters who need the materials;
         // until then the guild's own NPCs buy a unit as "supplies" after a mission, at most SuppliesPerDay a day each, while the
         // guild shop is open and the listing price does not exceed what they accept (AcceptedMarkup: from their name and thrift).
         public const int SuppliesPerDay = 3, DefaultShopMarkup = 25;
         public const int AcceptedMarkupMin = 15, AcceptedMarkupSpread = 45; // what an adventurer accepts: 15-60 %, divided by their thrift
 
-        public readonly Dictionary<string, int> Listings = new Dictionary<string, int>(); // resource id -> unit price (>= 1)
+        public readonly Dictionary<string, int> Listings = new Dictionary<string, int>(); // resource id -> unit price; 0: the list price
 
         public int DefaultStallPrice(Resource r) => r == null ? 1 : Math.Max(1, PriceToday(r) * (100 + DefaultShopMarkup) / 100);
         public int AcceptedMarkup(Adventurer a) => (int)((AcceptedMarkupMin + SaveFormat.StableHash(a.ViewerId ?? a.Name) % (AcceptedMarkupSpread + 1)) / Thrift(a));
@@ -520,28 +520,33 @@ namespace AdventurersGuild.Core
         {
             if (string.IsNullOrEmpty(id)) return false;
             var r = Story?.FindResource(id);
-            if (IsGoods(r)) return false;
             if (price.HasValue && price.Value < 1) return false;
-            Listings[id] = price ?? DefaultStallPrice(r);
+            if (!CanDisplay(r) || (!IsListed(id) && ShopSlotsFree <= 0)) return false;
+            Listings[id] = HasListPrice(r) ? 0 : price ?? DefaultStallPrice(r);
+            FillSlot(id);
             return true;
         }
 
         public bool SetListingPrice(string id, int price)
         {
-            if (string.IsNullOrEmpty(id) || price < 1 || !Listings.ContainsKey(id)) return false;
+            if (price < 1 || !IsListed(id) || HasListPrice(Story?.FindResource(id))) return false;
             Listings[id] = price;
             return true;
         }
 
-        public bool UnlistResource(string id) => !string.IsNullOrEmpty(id) && Listings.Remove(id);
+        // What its slot held goes back to the storeroom, even past its capacity.
+        public bool UnlistResource(string id)
+        {
+            if (string.IsNullOrEmpty(id) || !Listings.Remove(id)) return false;
+            if (ShelfUnits.Remove(id, out int left) && left > 0) Add(Stock, id, left);
+            return true;
+        }
 
         public int ListedResourcePlayerPrice(string id) =>
-            !string.IsNullOrEmpty(id) && Listings.TryGetValue(id, out int rawPrice) && rawPrice >= 1
-                ? Kingdoms.ApplySalePrice(Kingdom, rawPrice)
-                : 0;
+            IsListed(id) ? ShopPrice(Story?.FindResource(id)) : 0;
 
-        // One unit from the listed resource with the most units in Stock (ties broken by resource id) that the adventurer
-        // accepts and can afford, while the guild shop is open; money from them to the till, and the unit is taken from Stock.
+        // One unit from the listed resource with the most units on the counter (ties broken by resource id) that the adventurer
+        // accepts and can afford, while the guild shop is open; money from them to the till, and the unit is taken from its slot.
         public Resource BuySupplies(Adventurer a, out int price)
         {
             price = 0;
@@ -550,7 +555,8 @@ namespace AdventurersGuild.Core
             foreach (var pair in Listings)
             {
                 if (pair.Value < 1 || string.IsNullOrEmpty(pair.Key)) continue;
-                if (!Stock.TryGetValue(pair.Key, out int units) || units <= 0) continue;
+                int units = OnShelf(pair.Key);
+                if (units <= 0) continue;
                 if (Story?.FindResource(pair.Key) is Resource r && !IsGoods(r))
                     candidates.Add((pair.Key, units, pair.Value, r));
             }
@@ -570,34 +576,16 @@ namespace AdventurersGuild.Core
                 Copper += price;
                 ShopIncomeToday += price;
                 a.SuppliesToday++;
-                Take(Stock, id, 1);
+                Take(ShelfUnits, id, 1);
                 a.Memories.Add(MemoryKind.Purchase, Memory.BossId, null, Day, Feeling.Joy, MemoryWeights.Purchase);
                 return r;
             }
             return null;
         }
 
-        // Adventurer mode: buys units of a guild-listed resource from Stock into PlayerGear. All or nothing.
-        public bool BuyListedResource(string id, int units)
-        {
-            var me = PlayerAdventurer;
-            if (me == null || !GuildShopOpen || string.IsNullOrEmpty(id) || units <= 0) return false;
-            if (!Listings.TryGetValue(id, out int rawPrice) || rawPrice < 1) return false;
-            var r = Story?.FindResource(id);
-            if (IsGoods(r)) return false;
-            if (!Stock.TryGetValue(id, out int have) || have < units) return false;
-            if (PlayerGear.RoomFor(id) < units) return false;
-            int unitPrice = Kingdoms.ApplySalePrice(Kingdom, rawPrice);
-            long totalLong = (long)unitPrice * units;
-            if (unitPrice <= 0 || totalLong > int.MaxValue || me.Copper < totalLong) return false;
-            if (PlayerGear.AddResource(id, units, r?.Rarity ?? Rarity.Common) != units) return false;
-            Take(Stock, id, units);
-            int total = (int)totalLong;
-            me.Copper -= total;
-            Copper += total;
-            ShopIncomeToday += total;
-            return true;
-        }
+        // Adventurer mode: buys units of a guild-listed resource from its slot into PlayerGear. All or nothing.
+        public bool BuyListedResource(string id, int units) =>
+            PlayerAdventurer != null && AdventurerMode && OnShelf(id) >= units && BuyFromShowcase(id, units);
 
         public bool BuyListedResource(Resource r, int units) => r != null && BuyListedResource(r.Id, units);
 

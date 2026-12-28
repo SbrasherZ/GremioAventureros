@@ -189,25 +189,28 @@ namespace AdventurersGuild.Core.Tests
             foreach (AmmoKind kind in System.Enum.GetValues(typeof(AmmoKind)))
                 foreach (var id in Ammo.Ids(kind)) CollectionAssert.Contains(utensils, id);
             var iron = g.Story.FindResource(IronArrow);
-            Assert.AreEqual((6, 12), (g.ShowcaseCrownCost(iron), g.ShowcasePrice(iron)));
+            g.WithShelves(IronArrow, WoodArrow, WoodBolt);
+            g.ShelfUnits[WoodArrow] = 41;
+            Assert.AreEqual((8, 12), (g.ShowcaseCrownCost(iron), g.ShowcasePrice(iron)));
             Assert.IsTrue(g.BuyFromShowcase(iron, AmmoTuning.BundleSize));
-            Assert.AreEqual((1000 - 120, 1000), (g.BossCopper, g.Copper), "the Boss pays the Crown's cost: twenty iron arrows, 120 copper");
+            Assert.AreEqual((1000 - 160, 1160), (g.BossCopper, g.Copper), "the Boss pays what they cost the guild: twenty iron arrows, 160 copper");
             Assert.AreEqual(20, g.PlayerGear.CountResource(IronArrow));
             Assert.IsTrue(g.BuyFromShowcase(WoodArrow, 40));
             Assert.IsFalse(g.BuyFromShowcase(WoodArrow, 1), "the quiver is full");
             Assert.IsTrue(g.BuyFromShowcase(WoodBolt, 20), "bolts are another quiver");
-            Assert.AreEqual((1000 - 120 - 80 - 40, 1000), (g.BossCopper, g.Copper));
+            Assert.AreEqual((1000 - 160 - 80 - 40, 1280), (g.BossCopper, g.Copper));
 
-            // The storeroom's own first, paid to the guild; the Crown for the rest.
+            // Only what is on the counter.
             var stocked = new Guild { BossCopper = 100, Story = RealData(), Seed = 42, Day = 1 };
-            stocked.Stock[WoodArrow] = 5;
-            Assert.IsTrue(stocked.BuyFromShowcase(WoodArrow, 20));
-            Assert.AreEqual((100 - 40, 10), (stocked.BossCopper, stocked.Copper));
-            Assert.IsFalse(stocked.Stock.TryGetValue(WoodArrow, out int left) && left > 0);
+            stocked.WithShelves(WoodArrow);
+            stocked.ShelfUnits[WoodArrow] = 5;
+            Assert.IsFalse(stocked.BuyFromShowcase(WoodArrow, 20));
+            Assert.IsTrue(stocked.BuyFromShowcase(WoodArrow, 5));
+            Assert.AreEqual((100 - 10, 10, 0), (stocked.BossCopper, stocked.Copper, stocked.OnShelf(WoodArrow)));
         }
 
         [Test]
-        public void EverySaleLeavesTheGuildHalfThePrice()
+        public void TheCrownChargesTheGuildThirtyPercentLess()
         {
             var story = RealData();
             var g = new Guild { Story = story, Seed = 42, Day = 1 };
@@ -215,7 +218,7 @@ namespace AdventurersGuild.Core.Tests
                 for (int m = 0; m < 3; m++)
                 {
                     var r = story.FindResource(Ammo.Ids(kind)[m]);
-                    Assert.AreEqual((new[] { 2, 6, 12 }[m], new[] { 4, 12, 24 }[m]), (g.ShowcaseCrownCost(r), g.ShowcasePrice(r)), r.Id);
+                    Assert.AreEqual((new[] { 2, 8, 16 }[m], new[] { 4, 12, 24 }[m]), (g.ShowcaseCrownCost(r), g.ShowcasePrice(r)), r.Id);
                     Assert.Greater(g.ShowcasePrice(r), g.ShowcaseCrownCost(r), "never sold at a loss");
                 }
         }

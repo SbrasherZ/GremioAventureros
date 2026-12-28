@@ -65,7 +65,7 @@ namespace AdventurersGuild.Core.Tests
         }
 
         [Test]
-        public void TheStoreroomsUnitsArePaidToTheGuild()
+        public void WhatTheBossTakesFromTheCounterIsPaidToTheGuild()
         {
             var wheat = new Resource { Id = "trigo", Unit = "trigo", Units = "trigos", Price = 10, Rarity = Rarity.Common };
             var g = new Guild
@@ -74,10 +74,10 @@ namespace AdventurersGuild.Core.Tests
                 Story = new NarrativeData { Traits = new List<Trait>(), Reports = new List<ReportTemplate>(), Chatter = new List<ChatterLine>(),
                     Places = new List<Place>(), Enemies = new List<Enemy>(), Resources = new List<Resource> { wheat } },
             };
-            g.Stock[wheat.Id] = 3;
+            g.WithShelves(wheat.Id);
             int unit = g.ShowcaseCrownCost(wheat);
             Assert.IsTrue(g.BuyFromShowcase(wheat, 5));
-            Assert.AreEqual((1000 - 5 * unit, 3 * unit, 3 * unit), (g.BossCopper, g.Copper, g.ShopIncomeToday));
+            Assert.AreEqual((1000 - 5 * unit, 5 * unit, 5 * unit), (g.BossCopper, g.Copper, g.ShopIncomeToday));
         }
 
         [Test]

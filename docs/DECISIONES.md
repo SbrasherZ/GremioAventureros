@@ -1204,3 +1204,17 @@ Murallas, también aprobadas («sí, dejá así las murallas»): la plata queda 
 - Ese lugar se ve en el tablón, y el motivo en un globo, en la nota del mostrador y en el chat del viewer.
 - Un grupo ya no se lleva al NPC de un viewer que tenía su propio pedido; si su grupo cambia de misión, el chat lo avisa.
 - Cambios al construir: quien duda lo dice, pero no lee más tiempo; algunas frases se retocaron para entrar en 60 letras y no depender del género.
+
+## 2026-12-27: Casillas de la tienda y pedidos a la Corona, construidas
+- Aprobado por el autor («sí, así, seguí con las casillas de la tienda»). Se terminan las existencias infinitas: la tienda vende solo lo que hay en sus casillas.
+- **Casillas**: 10, 15 o 20 según el nivel del mostrador. Un producto ocupa una, con hasta 20 unidades; cada arma o pieza de armadura, otra. Reemplazan el tope de 40 armas en venta.
+- **Rellenar**: la recepcionista pasa del almacén a una casilla cada media hora de juego, primero la más vacía; sin ella, lo hace el Jefe. Cuando se vende una pieza simple de la Corona, pone otra igual si hay.
+- **Pedidos** (Oficina del Jefe): se pagan en el momento y llegan al almacén al amanecer. **Urgente**: una hora de juego, a precio de tienda. **Cada día**: se repite al amanecer si falta en el almacén; se saltea si la caja no alcanza. Lo que no entra en el almacén espera.
+- **Arranque**: cantimploras, trigo y antorchas, 20 de cada una.
+- La venta entera queda en la caja: a la Corona ya se le pagó al pedir. El Jefe se lleva cosas del mostrador al costo.
+- Números cambiados. La Corona cobra ahora el 70 % del precio de tienda: libro 100 → 140; cantimplora 20 → 28; antorcha 6 → 8; hacha 30 → 42; caña 25 → 35; lombriz 1 → 1; munición 50 % → 70 %; armadura simple 50 % → 70 % de su valor; recursos 125 % → 175 % del precio del día. Los precios de venta de los productos no cambian.
+- Decidido al construir, a confirmar por el autor:
+  - El Pack inicial de armaduras (10 de plata) entrega las 20 piezas simples, una de cada tipo, y desde ahí se piden como lo demás. Antes la Corona las daba sin fin.
+  - En modo Aventurero la Corona sigue surtiendo la tienda como antes: ahí nadie hace pedidos.
+  - Un cocinero sin trigo en el mostrador sale a buscarlo.
+- Partidas viejas (guardado 89): entran primero lo esencial y lo que ya estaba a la venta; lo que no tiene casilla vuelve al almacén. Quien tenía el Pack recibe las 20 piezas.

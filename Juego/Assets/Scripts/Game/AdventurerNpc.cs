@@ -1907,6 +1907,8 @@ public class AdventurerNpc : MonoBehaviour
 
         if (gatherWalkingOut)
         {
+            // Called while already past the door: its route does not cross the entrance.
+            if (!InTown && GuildHall.NodeAt(transform.position) == GuildPlan.Outside && transform.position.z < GuildHall.EntranceCenter.z) InTown = true;
             // How far it still is counts to the gathering itself, not just to the door: a far one is trotted to from the start.
             float speed = PaceSpeed(RemainingDistance(target, gatherRoute) + FlatDistance(GuildHall.EntranceOutside, gatherGroup.Center));
             if (!StepTo(target, speed, false)) return;

@@ -46,22 +46,22 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreSame(outside, g.SaleList[0].Weapon);
             Assert.AreEqual(50, g.SaleList[0].Price);
 
-            for (int i = 1; i < g.SaleListCapacity; i++)
+            for (int i = 1; i < g.ShopSlots; i++)
             {
                 var w = WeaponGenerator.Generate(WeaponFamily.Sword, i + 10, null, Rarity.Common); // Rare+ needs appraisal
                 g.Storage.Add(w);
                 Assert.IsTrue(g.PutOnSale(w, 40 + i));
             }
-            Assert.AreEqual(g.SaleListCapacity, g.SaleList.Count);
+            Assert.AreEqual((g.ShopSlots, 0), (g.SaleList.Count, g.ShopSlotsFree));
 
             var extra = WeaponGenerator.Generate(WeaponFamily.Sword, 99);
             g.Storage.Add(extra);
-            Assert.IsFalse(g.PutOnSale(extra, 60), "cannot exceed SaleListCapacity");
+            Assert.IsFalse(g.PutOnSale(extra, 60), "one weapon a slot");
             Assert.AreEqual(1, g.Storage.Count);
 
             Assert.IsFalse(g.TakeOffSale(extra));
             Assert.IsTrue(g.TakeOffSale(outside));
-            Assert.AreEqual(g.SaleListCapacity - 1, g.SaleList.Count);
+            Assert.AreEqual(g.ShopSlots - 1, g.SaleList.Count);
             Assert.AreEqual(2, g.Storage.Count);
             Assert.IsTrue(g.Storage.Contains(outside));
         }
@@ -283,10 +283,9 @@ namespace AdventurersGuild.Core.Tests
         }
 
         [Test]
-        public void SaleListCapacityMatchesWeaponStorageAndDisplayCaseCannotBeBuiltOrRefunded()
+        public void TheDisplayCaseCannotBeBuiltOrRefunded()
         {
             var g = new Guild { Copper = 2 * Guild.Cost(Building.DisplayCase) };
-            Assert.AreEqual(Guild.WeaponStorageCapacity, g.SaleListCapacity);
             Assert.IsFalse(g.Build(Building.DisplayCase));
             Assert.AreEqual(0, g.BuiltCount(Building.DisplayCase));
             Assert.AreEqual(2 * Guild.Cost(Building.DisplayCase), g.Copper);

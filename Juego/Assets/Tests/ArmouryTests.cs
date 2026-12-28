@@ -113,7 +113,7 @@ namespace AdventurersGuild.Core.Tests
             var piece = Piece(GearSlot.Chest, Armour.Plate, Rarity.Uncommon, 7);
             double expected = 140 * 5 * 1.5 * Math.Pow(piece.Quality / 0.85f, 4);
             Assert.AreEqual((int)Math.Round(expected), Guild.ArmourValue(piece));
-            Assert.AreEqual(Guild.ArmourValue(piece) / 2, Guild.ArmourCrownCost(piece));
+            Assert.AreEqual(Guild.ArmourValue(piece) * 70 / 100, Guild.ArmourCrownCost(piece));
             Assert.AreEqual(0, Guild.ArmourValue(null));
             Assert.AreEqual(0, Guild.ArmourValue(GearItem.OfGarment(GearSlot.Chest, 0, 1)));
             Assert.AreEqual(3.35, Math.Pow(ArmouryTuning.QualityMax / ArmouryTuning.QualityMin, ArmouryTuning.PriceExponent), 0.01, "the best Common against the Crown's");
@@ -136,6 +136,7 @@ namespace AdventurersGuild.Core.Tests
             g.Copper++;
             Assert.IsTrue(g.BuyCrownArmourPack());
             Assert.AreEqual((0, true), (g.Copper, g.CrownArmourPack));
+            Assert.AreEqual(20, g.ArmourStorage.Select(p => (p.Weight, p.Slot)).Distinct().Count(), "one of every kind reaches the storeroom");
             g.Copper = ArmouryTuning.CrownPackCost * 2;
             Assert.IsFalse(g.BuyCrownArmourPack(), "once");
             Assert.AreEqual(ArmouryTuning.CrownPackCost * 2, g.Copper);
@@ -161,7 +162,7 @@ namespace AdventurersGuild.Core.Tests
         {
             // The look (cut, colour) is the seed's: every Crown piece used to be seed 0, so every buyer wore the same tunic.
             var g = NewGuild(1000);
-            g.BossCopper = 10000;
+            Add(g, "Yo", copper: 10000, viewer: Guild.PlayerViewerId);
             for (int i = 0; i < 8; i++) Assert.IsTrue(g.BuyArmour(Armour.Cloth, GearSlot.Chest));
             var bought = g.PlayerGear.Backpack.Where(p => p != null && p.Slot == GearSlot.Chest).ToList();
             Assert.AreEqual(8, bought.Count);
@@ -175,12 +176,8 @@ namespace AdventurersGuild.Core.Tests
         {
             var g = NewGuild(1000);
             var piece = g.CrownPiece(Armour.Leather, GearSlot.Feet);
-            Assert.IsFalse(g.BuyArmour(Armour.Leather, GearSlot.Feet), "the till pays nothing the Boss wears");
             g.BossCopper = 100;
-            Assert.IsTrue(g.BuyArmour(Armour.Leather, GearSlot.Feet));
-            Assert.AreEqual((100 - Guild.ArmourCrownCost(piece), 1000), (g.BossCopper, g.Copper), "the Boss pays the Crown's cost");
-            Assert.AreEqual(1, g.PlayerGear.Backpack.Count(p => p != null && p.Slot == GearSlot.Feet && p.Weight == Armour.Leather && p.Quality == piece.Quality));
-            Assert.IsFalse(g.BuyArmour(Armour.Plate, GearSlot.Stockings), "not sold");
+            Assert.IsFalse(g.BuyArmour(Armour.Leather, GearSlot.Feet), "the Boss orders them for the storeroom");
 
             var me = Add(g, "Yo", copper: g.ArmourPrice(piece) - 1, viewer: Guild.PlayerViewerId);
             int till = g.Copper;
@@ -192,12 +189,14 @@ namespace AdventurersGuild.Core.Tests
             Assert.IsTrue(g.BuyArmour(piece.Weight, piece.Slot));
             int margin = g.ArmourPrice(piece) - Guild.ArmourCrownCost(piece);
             Assert.AreEqual((0, till + margin, margin), (me.Copper, g.Copper, g.ShopIncomeToday));
+            Assert.AreEqual(1, g.PlayerGear.Backpack.Count(p => p != null && p.Slot == GearSlot.Feet && p.Weight == Armour.Leather && p.Quality == piece.Quality));
+            Assert.IsFalse(g.BuyArmour(Armour.Plate, GearSlot.Stockings), "not sold");
         }
 
         [Test]
         public void AdventurersBuyTheCrownsPieceChestFirstAndOnlyTheirWeight()
         {
-            var g = NewGuild();
+            var g = NewGuild().WithCrownArmour();
             foreach (var c in new[] { AdventurerClass.Knight, AdventurerClass.Thief, AdventurerClass.Healer })
             {
                 var a = Add(g, $"Ana {c}", c);
@@ -220,7 +219,7 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void TheySaveForTheChestAndPayOnlyComfortably()
         {
-            var g = NewGuild();
+            var g = NewGuild().WithCrownArmour();
             int cheapest = g.ArmourPrice(g.CrownPiece(Armour.Plate, GearSlot.Chest));
             var a = Add(g, "Ana", copper: (int)Math.Ceiling(cheapest * Guild.BuyComfort) - 1);
             Assert.IsFalse(g.TryBuyArmour(a, out _, out _), "cheaper slots wait for the chest");
@@ -228,7 +227,7 @@ namespace AdventurersGuild.Core.Tests
             int till = g.Copper;
             Assert.IsTrue(g.TryBuyArmour(a, out var piece, out int price));
             Assert.AreEqual((GearSlot.Chest, cheapest), (piece.Slot, price));
-            Assert.AreEqual(till + price - Guild.ArmourCrownCost(piece), g.Copper, "the Crown takes half");
+            Assert.AreEqual(till + price - Kingdoms.ApplySaleTax(g.Kingdom, price), g.Copper, "the Crown was paid with the order");
             Assert.IsTrue(a.Memories.Entries.Exists(m => m.Kind == MemoryKind.Purchase));
         }
 
@@ -239,7 +238,7 @@ namespace AdventurersGuild.Core.Tests
             var a = Add(g, "Ana");
             foreach (var slot in ArmouryTuning.BuyOrder)
                 a.Armour[(int)slot] = Piece(slot, Armour.Cloth, Rarity.Common, SeedWithQuality(q => q > 1.1f));
-            Assert.IsFalse(g.TryBuyArmour(a, out _, out _), "the Crown's is only for an empty slot");
+            Assert.IsFalse(g.TryBuyArmour(a, out _, out _), "nothing on the counter");
             foreach (var slot in ArmouryTuning.BuyOrder)
                 a.Armour[(int)slot] = Piece(slot, Armour.Plate, Rarity.Common, SeedWithQuality(q => q > 1.1f));
             var close = Piece(GearSlot.Chest, Armour.Plate, Rarity.Common, SeedWithQuality(q => q > 1.14f));
@@ -264,7 +263,7 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void AViewersAdventurerQueuesBuysAndARejectionLeavesItWithout()
         {
-            var g = NewGuild(approval: true);
+            var g = NewGuild(approval: true).WithCrownArmour();
             var viewer = Add(g, "Tobias", viewer: "tobias");
             Assert.IsFalse(g.TryBuyArmour(viewer, out _, out _), "it has to ask");
             var offer = g.NextTradeAsker(new Dictionary<Adventurer, double>(), 1, _ => true);
@@ -293,7 +292,7 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void AnArmourOfferChangedSinceItWasMadeIsBlocked()
         {
-            var g = NewGuild(approval: true);
+            var g = NewGuild(approval: true).WithCrownArmour();
             var a = Add(g, "Ana");
             var offer = g.NextTradeOffer(a);
             g.Day++;
@@ -309,7 +308,7 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void ThirtyAskersAllGetTheirTurnAndTheNeedyGoFirst()
         {
-            var g = NewGuild(approval: true);
+            var g = NewGuild(approval: true).WithCrownArmour().WithShelves(ShowcaseTuning.CanteenId, NeedsTuning.WheatId);
             for (int i = 0; i < 30; i++) Add(g, $"Ana {i}", viewer: i % 2 == 0 ? $"v{i}" : null);
             var waits = new Dictionary<Adventurer, double>();
             var turns = g.Adventurers.ToDictionary(a => a, _ => 0);

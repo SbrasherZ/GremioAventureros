@@ -75,6 +75,7 @@ public partial class GuildBootstrap
             for (int i = 0; i < guild.Letters.Count; i++)
                 if (guild.Letters[i].Id > maxLetterIdBefore) maxLetterIdBefore = guild.Letters[i].Id;
         var dawn = guild.Advance(seconds, rng, ContractName, keepMission, GatherName);
+        LogSuppliesArrived();
         if (guild.Letters != null)
         {
             for (int i = 0; i < guild.Letters.Count; i++)

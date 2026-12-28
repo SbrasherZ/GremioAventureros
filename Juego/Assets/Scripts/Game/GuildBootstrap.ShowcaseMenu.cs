@@ -5,7 +5,7 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 
 // Permanent guild Shop Counter window opened with E at the counter without pausing the simulation.
-// Offers guild resource listings and weapons on sale ("Del gremio"), Crown showcase goods, and personal weapon appraisal ("Tasación").
+// The Boss runs its slots here (GuildBootstrap.ShopSlots.cs); an adventurer buys guild goods and, there, also the Crown's. Plus weapon appraisal.
 public partial class GuildBootstrap
 {
     enum CounterMenuTab { Guild, Resources, Books, Utensils, Armour, Appraisal }
@@ -231,6 +231,7 @@ public partial class GuildBootstrap
         for (int i = 0; i < 6; i++)
         {
             var tab = (CounterMenuTab)i;
+            if (!AdventurerMode && (tab is CounterMenuTab.Resources or CounterMenuTab.Books or CounterMenuTab.Utensils)) continue; // the Boss orders those in the office
             GUI.contentColor = tab == counterMenuTab ? UiTheme.AccentColor : Color.white;
             if (UiTheme.FitButton(CounterTabLabel(tab), UiTheme.Button, tabH))
             {
@@ -247,15 +248,15 @@ public partial class GuildBootstrap
         string moneyLine;
         if (!AdventurerMode && counterMenuTab == CounterMenuTab.Guild)
             moneyLine = Loc.IsEnglish
-                ? $"Guild coffers: {Currency.Format(guild.Copper)} · weapons for sale: {guild.SaleList.Count}/{guild.SaleListCapacity}"
-                : $"Caja del gremio: {Currency.Format(guild.Copper)} · armas en venta: {guild.SaleList.Count}/{guild.SaleListCapacity}";
+                ? $"Guild coffers: {Currency.Format(guild.Copper)} · {SlotsLine()}"
+                : $"Caja del gremio: {Currency.Format(guild.Copper)} · {SlotsLine()}";
         else if (!AdventurerMode && counterMenuTab == CounterMenuTab.Armour && !guild.CrownArmourPack)
             moneyLine = Loc.IsEnglish ? $"Guild coffers: {Currency.Format(guild.Copper)}" : $"Caja del gremio: {Currency.Format(guild.Copper)}";
         else
             moneyLine = (Loc.IsEnglish
                 ? $"Your coin: {Currency.Format(guild.PlayerCopper)} · free bag slots: {guild.PlayerGear.FreeCells}/{BossGear.BackpackSize}"
                 : $"Tus monedas: {Currency.Format(guild.PlayerCopper)} · huecos libres en mochila: {guild.PlayerGear.FreeCells}/{BossGear.BackpackSize}")
-                + (AdventurerMode || counterMenuTab == CounterMenuTab.Appraisal ? "" : Loc.T(" · al costo de la Corona", " · at Crown rate"));
+                + (AdventurerMode || counterMenuTab == CounterMenuTab.Appraisal ? "" : $" · {SlotsLine()}");
         CoinIcons.LayoutLabel(moneyLine, pauseHeadingStyle);
 
         if (AdventurerMode && !guild.GuildShopOpen)
@@ -323,91 +324,17 @@ public partial class GuildBootstrap
         GUILayout.BeginHorizontal();
         if (UiTheme.FitButton(Loc.T("Poner armas a la venta", "Put weapons on sale"), UiTheme.Button, putWeaponsW, btnH))
             switchToWeapons = true;
+        if (UiTheme.FitButton(Loc.T("Rellenar todo", "Refill all"), UiTheme.Button, putWeaponsW, btnH) && guild.FillShop() > 0) Save();
         GUILayout.FlexibleSpace();
         GUILayout.EndHorizontal();
         GUILayout.Space(Mathf.Round(6f * s));
 
         showcaseScroll = GUILayout.BeginScrollView(showcaseScroll, GUILayout.ExpandWidth(true), GUILayout.ExpandHeight(true));
 
-        GUILayout.Label(Loc.T("Recursos del almacén", "Storage resources"), pauseHeadingStyle);
-        GUILayout.Space(Mathf.Round(4f * s));
-
-        var stockResources = new List<Resource>();
-        if (narrative?.Resources != null)
-        {
-            foreach (var r in narrative.Resources)
-            {
-                if (Guild.IsGoods(r)) continue;
-                int units = guild.Stock.TryGetValue(r.Id, out int n) ? n : 0;
-                if (units > 0 || guild.IsListed(r.Id))
-                    stockResources.Add(r);
-            }
-        }
-
-        if (stockResources.Count == 0)
-        {
-            GUILayout.Label(Loc.T("No hay recursos en el almacén.", "No resources in storage."), pauseBodyStyle);
-        }
-        else
-        {
-            foreach (var r in stockResources)
-            {
-                int units = guild.Stock.TryGetValue(r.Id, out int n) ? n : 0;
-                int todayPrice = guild.PriceToday(r);
-                bool listed = guild.IsListed(r.Id);
-                string rName = ResourceText.Name(guild, r.Id, plural: true);
-
-                GUILayout.BeginHorizontal();
-                CoinIcons.LayoutLabel(
-                    Loc.IsEnglish
-                        ? $"{Capital(rName)} · ×{units} · today's rate {Currency.Format(todayPrice)}"
-                        : $"{Capital(r.Units)} · ×{units} · valor hoy {Currency.Format(todayPrice)}",
-                    pauseBodyStyle, GUILayout.ExpandWidth(true));
-
-                if (listed)
-                {
-                    int price = guild.ListingPrice(r.Id);
-                    bool prevEnabled = GUI.enabled;
-                    bool canDec = price > 1;
-                    GUI.enabled = canDec;
-                    if (UiTheme.FitButton("−", canDec ? UiTheme.Button : UiTheme.ButtonOff, smallW, btnH) && canDec)
-                        AdjustListingPrice(r, -1);
-                    GUI.enabled = prevEnabled;
-
-                    CoinIcons.LayoutLabel(Currency.Format(price), pauseHeadingStyle, GUILayout.Width(priceW));
-
-                    if (UiTheme.FitButton("+", UiTheme.Button, smallW, btnH))
-                        AdjustListingPrice(r, 1);
-
-                    if (UiTheme.FitButton(Loc.T("Quitar", "Remove"), UiTheme.Button, toggleW, btnH))
-                    {
-                        if (guild.UnlistResource(r.Id))
-                        {
-                            Log(Loc.IsEnglish ? $"Unlisted from counter: {Capital(rName)}" : $"Retirado del mostrador: {Capital(r.Units)}", LogTab.Sales);
-                            Save();
-                        }
-                    }
-                }
-                else
-                {
-                    if (UiTheme.FitButton(Loc.T("En venta", "List for sale"), UiTheme.Button, toggleW, btnH))
-                    {
-                        if (guild.ListResource(r.Id))
-                        {
-                            Log(Loc.IsEnglish
-                                ? $"Listed on counter: {Capital(rName)} at {Currency.Format(guild.ListingPrice(r.Id))}"
-                                : $"En venta en el mostrador: {Capital(r.Units)} a {Currency.Format(guild.ListingPrice(r.Id))}", LogTab.Sales);
-                            Save();
-                        }
-                    }
-                }
-                GUILayout.EndHorizontal();
-                GUILayout.Space(Mathf.Round(4f * s));
-            }
-        }
+        DrawShopSlots(s, btnH);
 
         GUILayout.Space(Mathf.Round(8f * s));
-        GUILayout.Label(Loc.IsEnglish ? $"Weapons for sale ({guild.SaleList.Count}/{guild.SaleListCapacity})" : $"Armas en venta ({guild.SaleList.Count}/{guild.SaleListCapacity})", pauseHeadingStyle);
+        GUILayout.Label(Loc.IsEnglish ? $"Weapons for sale ({guild.SaleList.Count})" : $"Armas en venta ({guild.SaleList.Count})", pauseHeadingStyle);
         GUILayout.Space(Mathf.Round(4f * s));
 
         if (guild.SaleList.Count == 0)
@@ -477,7 +404,8 @@ public partial class GuildBootstrap
             foreach (var r in narrative.Resources)
             {
                 if (Guild.IsGoods(r) || !guild.IsListed(r.Id)) continue;
-                if (guild.Stock.TryGetValue(r.Id, out int units) && units > 0)
+                int units = guild.OnShelf(r.Id);
+                if (units > 0)
                     listedResources.Add((r, units));
             }
         }

@@ -114,19 +114,21 @@ namespace AdventurersGuild.Core.Tests
         }
 
         [Test]
-        public void NpcCookBuysWheatAtTheCounterAndTheTillKeepsTheMargin()
+        public void NpcCookBuysWheatAtTheCounterAndTheTillKeepsIt()
         {
             var g = NewGuild(copper: 100);
             var cook = Add(g, "Mira", 1000, cook: true);
             Assert.IsFalse(g.TryBuyWheat(cook), "shop closed");
             g.BossAtShop = true;
+            Assert.IsFalse(g.TryBuyWheat(cook), "none on the counter");
+            g.WithShelves(NeedsTuning.WheatId);
             var wheat = g.Story.FindResource(NeedsTuning.WheatId);
-            int price = g.ShowcasePrice(wheat), margin = price - g.ShowcaseCrownCost(wheat);
+            int price = g.ShowcasePrice(wheat);
 
             Assert.IsTrue(g.TryBuyWheat(cook, out int bought, out int spent));
             Assert.AreEqual((NeedsTuning.CookWheatBatch, NeedsTuning.CookWheatBatch * price), (bought, spent));
             Assert.AreEqual((NeedsTuning.CookWheatBatch, 1000 - spent), (cook.Wheat, cook.Copper));
-            Assert.AreEqual((100 + bought * margin, bought * margin), (g.Copper, g.ShopIncomeToday));
+            Assert.AreEqual((100 + spent, spent), (g.Copper, g.ShopIncomeToday));
 
             var tight = Add(g, "Sen", 2 * price + price - 1, cook: true);
             Assert.IsTrue(g.TryBuyWheat(tight, out bought, out _));

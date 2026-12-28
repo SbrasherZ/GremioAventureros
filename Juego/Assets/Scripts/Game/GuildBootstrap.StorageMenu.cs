@@ -197,8 +197,8 @@ public partial class GuildBootstrap
 
         CoinIcons.LayoutLabel(
             Loc.IsEnglish
-                ? $"Storage {guild.Storage.Count}/{Guild.WeaponStorageCapacity} · for sale {guild.SaleList.Count}/{guild.SaleListCapacity} · coffers {Currency.Format(guild.Copper)}"
-                : $"Almacén {guild.Storage.Count}/{Guild.WeaponStorageCapacity} · a la venta {guild.SaleList.Count}/{guild.SaleListCapacity} · caja {Currency.Format(guild.Copper)}",
+                ? $"Storage {guild.Storage.Count}/{Guild.WeaponStorageCapacity} · for sale {guild.SaleList.Count} · shop {SlotsLine()} · coffers {Currency.Format(guild.Copper)}"
+                : $"Almacén {guild.Storage.Count}/{Guild.WeaponStorageCapacity} · a la venta {guild.SaleList.Count} · tienda: {SlotsLine()} · caja {Currency.Format(guild.Copper)}",
             pauseHeadingStyle);
         string shopLine = guild.GuildShopOpen
             ? Loc.IsEnglish
@@ -381,9 +381,8 @@ public partial class GuildBootstrap
         }
 
         bool needsAppraisal = Weapon.HasHiddenMagic(w);
-        if (guild.SaleListCapacity > 0)
         {
-            bool canPutOnSale = !needsAppraisal && guild.SaleList.Count < guild.SaleListCapacity;
+            bool canPutOnSale = !needsAppraisal && guild.ShopSlotsFree > 0;
             GUI.enabled = canPutOnSale;
             if (UiTheme.FitButton(Loc.T("A la venta", "Put on sale"), canPutOnSale ? UiTheme.Button : UiTheme.ButtonOff, actionW, btnH) && canPutOnSale)
             {
