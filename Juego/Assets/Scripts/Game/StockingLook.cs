@@ -33,6 +33,7 @@ public struct StockingLook
     public StockingStrap Strap; // thigh strap: leather with a buckle, or a gold armlet
     public Color StrapColor;  // leather strap colour; alpha 0 = brown
     public Color MetalColor;  // buckle, bell and gold armlet; alpha 0 = gold
+    public bool Loose;        // baggy knit slumped in rolls over the shoe (HumanBody.LooseSocks.cs)
     public bool Lacing;       // laced slit down the outer thigh, skin between crossed cords
 }
 

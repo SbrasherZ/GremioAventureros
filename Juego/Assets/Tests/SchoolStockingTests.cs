@@ -15,6 +15,7 @@ public class SchoolStockingTests
             var of = all.Where(s => !s.Tights && s.Top == top).ToList();
             Assert.IsTrue(of.Any(s => s.Color.g > 0.5f) && of.Any(s => s.Color.g < 0.5f), $"white and dark at {top} m");
         }
+        Assert.IsTrue(all.Any(s => s.Loose), "loose socks");
         Assert.IsTrue(all.Any(s => s.Tights && s.Color.g > 0.5f) && all.Any(s => s.Tights && s.Color.g < 0.5f), "white and dark tights");
     }
 }

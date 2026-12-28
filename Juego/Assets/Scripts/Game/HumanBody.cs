@@ -990,6 +990,9 @@ public sealed partial class HumanBody : MonoBehaviour
                 if (onR) EnsureStockingRing(stockingRings[1], 2, mmR, topR, StockingBandHeightFor(right.Band) / span, right.Band, bowR, metrics);
                 else ClearStockingRing(stockingRings[1]);
             }
+            // one mesh for both legs: the shader hides the bare one's
+            if ((onL && left.Loose) || (onR && right.Loose)) EnsureLooseSocks(onL && left.Loose ? left.Top : right.Top, metrics);
+            else ClearStockingRing(looseSocks);
         }
 
         UpdateStockingDent();
@@ -1054,6 +1057,7 @@ public sealed partial class HumanBody : MonoBehaviour
     void DestroyStockingRing()
     {
         foreach (var slot in stockingRings) ClearStockingRing(slot);
+        ClearStockingRing(looseSocks);
     }
 
     void ClearStockingRing(StockingRingSlot slot)
@@ -1156,6 +1160,7 @@ public sealed partial class HumanBody : MonoBehaviour
         if (skinnedRenderer == null) return;
         for (int s = 0; s < stockingRings.Length; s++) SyncRingBlendShapes(stockingRings[s]);
         SyncRingBlendShapes(legPlates);
+        SyncRingBlendShapes(looseSocks);
         for (int s = 0; s < gloveParts.Length; s++) SyncRingBlendShapes(gloveParts[s]);
     }
 

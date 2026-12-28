@@ -2392,6 +2392,7 @@ Shader "Gremio/AnimeToon"
                             half grain = SAMPLE_TEXTURE2D(_StockingJerseyMap, sampler_StockingJerseyMap, legUV * STOCKING_JERSEY_REPEAT).r;
                             partColor *= 1.0h - (1.0h - grain) * STOCKING_FABRIC_DARKEN;
                         }
+                        partColor *= 1.0h - 0.9h * (half)saturate(input.stretch.w - part) * (part == 5 ? 1.0h : 0.0h); // loose socks: the creases between rolls
                         stockingOpacity = 1.0h;
                         albedo.rgb = partColor;
                     }

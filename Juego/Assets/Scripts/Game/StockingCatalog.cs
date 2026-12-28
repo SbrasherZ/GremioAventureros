@@ -41,8 +41,9 @@ public static class StockingCatalog
     static readonly Color Moss = new Color(0.27f, 0.33f, 0.20f, 1f);
 
     // What an adventurer wears under the school skirt, by her seed (author, 2026-12-27: short, long and tights, white or dark).
+    public const float LooseSockTop = 0.34f; // loose socks of the nineties, mid calf (m)
     public const float SchoolAnkleTop = 0.17f; // short sock showing a hand over the loafer (m)
-    public const double SchoolAnkleShare = 0.12, SchoolCrewShare = 0.18, SchoolKneeShare = 0.35, SchoolOverKneeShare = 0.15; // the rest: tights
+    public const double SchoolAnkleShare = 0.10, SchoolCrewShare = 0.15, SchoolLooseShare = 0.10, SchoolKneeShare = 0.30, SchoolOverKneeShare = 0.15; // the rest: tights
     public const double SchoolWhiteShare = 0.45, SchoolNavyShare = 0.30; // of the socks; the rest are black
     public const double SchoolWhiteTightsShare = 0.2;                    // the rest are black, half of them opaque
     public const float SchoolTightsSheer = 0.92f; // 80 den: at SheerThick they read as bare legs on dark skin
@@ -53,6 +54,7 @@ public static class StockingCatalog
         var rng = new System.Random(seed ^ SchoolSeedSalt);
         double length = rng.NextDouble(), colour = rng.NextDouble();
         bool opaque = rng.Next(2) == 0;
+        if ((length -= SchoolLooseShare) < 0) return Loose; // always white, as they were worn
         float top = length < SchoolAnkleShare ? SchoolAnkleTop
             : length < SchoolAnkleShare + SchoolCrewShare ? CrewSockTop
             : length < SchoolAnkleShare + SchoolCrewShare + SchoolKneeShare ? KneeSockTop
@@ -65,6 +67,8 @@ public static class StockingCatalog
         var sock = colour < SchoolWhiteShare ? White : colour < SchoolWhiteShare + SchoolNavyShare ? Navy : Black;
         return new StockingLook { Color = sock, Top = top, Sheer = Opaque, Band = StockingBand.Ribbed };
     }
+
+    static readonly StockingLook Loose = new StockingLook { Color = White, Top = LooseSockTop, Sheer = Opaque, Band = StockingBand.Ribbed, Loose = true };
 
     // Saves store a type by its index here: only append, never reorder or remove.
     public static readonly (string Name, StockingLook Look)[] All =
@@ -109,5 +113,6 @@ public static class StockingCatalog
         ("Calzas de lino", new StockingLook { Color = Flax, Sheer = Opaque, Tights = true, Welt = TightsPanty }),
         ("Calzas sueltas al cinto", new StockingLook { Color = WoolBrown, Top = MaleHoseTop, Sheer = Opaque, Garters = true }), // garter straps = the points tied to the belt
         ("Polainas de vendas", new StockingLook { Color = WoolBrown, Top = MaleKneeTop, Sheer = Opaque, Pattern = StockingPattern.Bandage }), // winingas, wrapped from the ankle to the knee
+        ("Medias caídas", Loose),
     };
 }

@@ -1258,3 +1258,8 @@ Murallas, también aprobadas («sí, dejá así las murallas»): la plata queda 
 - Toda aventurera que muestre la falda del uniforme lleva medias, sorteadas por su semilla (`StockingCatalog.School`), también las de partidas viejas. Las del Jefe y las del creador las elige el jugador.
 - **Números de la sesión, a confirmar por el autor**: cortas 30 % (tobillo 12, caña 18), a la rodilla 35, sobre la rodilla 15, pantimedias 20. Blancas 45 %, azul marino 30, negras 25; pantimedias negras 80 %, blancas 20.
 - La sombra de toda media es neutra: con la rosada de la piel, las blancas salían rosadas.
+
+## 2026-12-28: Medias caídas de los 90 (pedido del autor, construidas)
+- Autor: «Si, agrega también las medias caídas de los 90».
+- Tubo de punto con volumen (`HumanBody.LooseSocks.cs`), desde media pantorrilla y en rollos sobre el mocasín; sigue la pierna y su grosor. Siempre blancas. También están en el catálogo del jugador («Medias caídas»). Con botas de armadura pasan a ser una media lisa.
+- **Reparto nuevo, a confirmar por el autor** (reemplaza al del 2026-12-27): caídas 10 %, tobillo 10, caña 15, a la rodilla 30, sobre la rodilla 15, pantimedias 20.

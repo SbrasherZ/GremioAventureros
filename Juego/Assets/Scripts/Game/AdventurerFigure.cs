@@ -348,7 +348,11 @@ public partial class AdventurerFigure : MonoBehaviour
     {
         if (human == null || !human.Female || customLook != null || civil == null) return;
         if (System.Array.IndexOf(civil, GarmentStyles.Piece(GearSlot.Legs, GarmentStyles.UniformSkirt, true)) >= 0)
-            human.SetStocking(StockingCatalog.School(seed));
+        {
+            var socks = StockingCatalog.School(seed);
+            socks.Loose &= System.Array.IndexOf(civil, GarmentStyles.Piece(GearSlot.Feet, GarmentStyles.UniformShoes, true)) >= 0; // no baggy knit through armour boots
+            human.SetStocking(socks);
+        }
     }
 
     System.Func<string, bool> plate; // set before Build: which pieces of the plate kit are worn (null: none, or the attire's whole kit)
