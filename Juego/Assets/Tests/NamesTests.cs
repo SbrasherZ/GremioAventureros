@@ -19,11 +19,12 @@ namespace AdventurersGuild.Core.Tests
                 var gender = (Gender)(seed % 2);
                 var c = (AdventurerClass)(seed % 8);
                 var traits = new[] { Traits[seed % Traits.Length] };
-                string Roll() => AliasGen.Make(new Random(seed), gender, c, traits, (KingdomId)(seed % 6));
+                string Roll() => AliasGen.Make(new Random(seed), gender, c, traits, (KingdomId)(seed % 6), null, Names[seed % Names.Length]);
                 string alias = Roll();
                 Assert.AreEqual(alias, Roll(), "same seed, same alias");
                 Assert.LessOrEqual(alias.Length, AliasGen.MaxLength, alias);
-                Assert.IsTrue(char.IsUpper(alias[0]) || alias.StartsWith("el ") || alias.StartsWith("la "), alias);
+                Assert.IsTrue(char.IsUpper(alias[0]) || alias.StartsWith("el ") || alias.StartsWith("la ") || Regex.IsMatch(alias, "^x[A-Z]\\w+x$"), alias);
+                Assert.AreNotEqual(Names[seed % Names.Length], alias, "a nickname, not the name itself");
                 made.Add(alias);
             }
             Assert.Greater(made.Count, 5000);
@@ -44,6 +45,28 @@ namespace AdventurersGuild.Core.Tests
                     Assert.IsFalse(a.StartsWith("Zorr"), "the fox only with its place: " + a);
                 }
             }
+        }
+
+        static readonly string[] Names = { "Aldric", "Tobias", "Haruto", "Dorian", "Bram", "Ren", "Mira", "Kaede", "Lyra", "Yuki", "Elise", "Marric", "Corwen", "Aldric 2" };
+
+        [Test]
+        public void NicknamesComeInEveryStyleAndTraitsPullTowardsTheirs()
+        {
+            int With(string[] traits, Func<string, bool> of)
+            {
+                int n = 0;
+                for (int seed = 0; seed < 4000; seed++)
+                    if (of(AliasGen.Make(new Random(seed), (Gender)(seed % 2), (AdventurerClass)(seed % 8), traits, KingdomId.None, null, "Mira"))) n++;
+                return n;
+            }
+            bool Spaced(string a) => a.Contains(" ");
+            bool Handle(string a) => Regex.IsMatch(a, "[_0-9]|^x[A-Z]|[a-z][A-Z]");
+            bool Pet(string a) => a == "Mirita" || a == "Mirito" || a == "Miri";
+            Assert.That(With(null, Spaced), Is.InRange(1200, 1700), "about a third keep two or three words");
+            Assert.That(With(null, Handle), Is.InRange(450, 800));
+            Assert.That(With(null, Pet), Is.InRange(250, 550));
+            Assert.Greater(With(new[] { "braggart" }, Handle), With(null, Handle) * 1.4);
+            Assert.Greater(With(new[] { "optimist" }, Pet), With(null, Pet) * 1.4);
         }
 
         static Guild With(params Adventurer[] people)

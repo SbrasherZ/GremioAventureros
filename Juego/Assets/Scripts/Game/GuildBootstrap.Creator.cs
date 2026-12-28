@@ -797,7 +797,7 @@ public partial class GuildBootstrap
 
     void RollDraftName() => draftLook.Name = NameGen.Make(rng, draftLook.Female ? Gender.Female : Gender.Male);
     void RollDraftSurname() => draftLook.Surname = NameGen.Surname(rng);
-    void RollDraftAlias() => draftLook.Alias = AliasGen.Make(rng, draftLook.Female ? Gender.Female : Gender.Male, null, null, KingdomId.None);
+    void RollDraftAlias() => draftLook.Alias = AliasGen.Make(rng, draftLook.Female ? Gender.Female : Gender.Male, null, null, KingdomId.None, null, draftLook.Name);
 
     // What stops the character from being created, or null.
     string DraftNameProblem() =>

@@ -1316,3 +1316,9 @@ Murallas, también aprobadas («sí, dejá así las murallas»): la plata queda 
 - Precios propuestos, sin objeción del autor (cobre; lino a 4 y lana a 5 pagados a quien los junta, mesa 2): gorro 14 (1 lana), short 18 (2 linos), falda o pantalón 26 (3), camisa 30 (4), zapatos 28 (1 cuero y 1 lino), vestido simple 50 (7).
 - Tela: algo de lino en los encargos de pradera, esquilar ovejas sin matarlas (menos lana) y pedidos del sastre en el tablón.
 - Orden: (1) ropero y ropa civil a la vista; (2) mesa y recetas; (3) reparto del tiempo e IA de los oficios; (4) ropa nueva por grupos; (5) mesa propia en las tiendas.
+
+## 2026-12-28: Apodos más variados (aprobado por el autor)
+- Autor: «No todos los apodos son de 2 o 3 palabras.. algunos seguramente pondrían sus apodos tipo Gamer que tuvieron en su vida real antes de encarnar.. o algun diminutivo de sus nombres, en Japón usan su nombre y lo varían un poco nomas». Investigación: `borradores/apodos.md`.
+- Reparto (`AliasGen.StyleWeights`): 35 dos o tres palabras, 20 su nombre un poco cambiado, 20 una sola palabra, 15 gamer con números y guiones bajos, 10 diminutivo. Cada rasgo suma 15 a su estilo: el fanfarrón y el temerario tiran a gamer, el alegre y el leal al diminutivo, el solitario y el orgulloso a una palabra.
+- Sin -chan ni -kun: así te llama otra persona, no se lo pone uno mismo.
+- Solo para apodos nuevos; quien ya tiene uno lo conserva.

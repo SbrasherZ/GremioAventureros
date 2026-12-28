@@ -51,7 +51,7 @@ namespace AdventurersGuild.Core
                 if (!string.IsNullOrEmpty(a.Alias)) used.Add(a.Alias);
             }
             if (!string.IsNullOrEmpty(PlayerLook?.Alias)) used.Add(PlayerLook.Alias);
-            return AliasGen.Make(new Random(SaveFormat.StableHash(name + "/alias")), gender, c, traits, Kingdom, used);
+            return AliasGen.Make(new Random(SaveFormat.StableHash(name + "/alias")), gender, c, traits, Kingdom, used, name);
         }
 
         Adventurer ByName(string name) => Adventurers.Find(a => a != null && a.Name == name);

@@ -1,6 +1,6 @@
-# Apodos de aventurero: más variedad (borrador, sin aprobar)
+# Apodos de aventurero: más variedad (investigación)
 
-Estado: propuesta de investigación. No hay código cambiado.
+Estado: programado el 2026-12-28 con otro reparto y sin sufijos japoneses; lo que vale es `DECISIONES.md`. Esto queda como la investigación de base.
 
 ## Qué hace hoy el generador
 
