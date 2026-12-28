@@ -219,6 +219,8 @@ public class GuildSimulationTests : GuildSceneFixture
             }
             if (!Game.PartyClosed || Game.PartyLeader != answeredLeader || Game.PartyMission != answeredMission)
             {
+                // The request left unanswered joined another group before it timed out: leave the next one unanswered instead.
+                if (answered && requests == 3 && !Log.Any(l => l.Contains("el Jefe los ignoró"))) requests = 2;
                 answered = false;
                 answeredLeader = null;
                 answeredMission = null;

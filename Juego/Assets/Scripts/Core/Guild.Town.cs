@@ -351,6 +351,7 @@ namespace AdventurersGuild.Core
             bool good = price >= r.Price;
             a.Memories.Add(good ? MemoryKind.GoodSale : MemoryKind.BadSale, Memory.BossId, null, Day,
                 good ? Feeling.Joy : Feeling.Shame, good ? MemoryWeights.GoodSale : MemoryWeights.BadSale);
+            if (good) Feel(a, MoodCause.GoodSale);
         }
 
         bool TrySellExcessAtFair(Adventurer a, ref int excess)
@@ -797,6 +798,7 @@ namespace AdventurersGuild.Core
             Homes.Add(new Home { Owner = a, Plot = plot, Seed = seed });
             a.Memories.Add(MemoryKind.Home, null, null, Day, Feeling.Joy, MemoryWeights.Home);
             AddHappiness(a, OwnHomeHappiness);
+            MetGoal(a, GoalKind.Home);
             return true;
         }
 
@@ -933,6 +935,7 @@ namespace AdventurersGuild.Core
             h.ForSale = false;
             a.Memories.Add(MemoryKind.Home, null, null, Day, Feeling.Joy, MemoryWeights.Home);
             AddHappiness(a, OwnHomeHappiness);
+            MetGoal(a, GoalKind.Home);
             return true;
         }
 
@@ -1120,6 +1123,7 @@ namespace AdventurersGuild.Core
                 h.Building = false;
                 h.BuildStartDay = 0;
                 h.Owner.Memories.Add(MemoryKind.Home, null, null, Day, Feeling.Joy, MemoryWeights.Home);
+                MetGoal(h.Owner, GoalKind.Home);
                 dawn?.Built.Add(h);
                 BuiltPending.Add(h);
             }
@@ -1545,6 +1549,7 @@ namespace AdventurersGuild.Core
                 {
                     other.Memories.Add(MemoryKind.FriendDied, a.Name, null, Day, Feeling.Affection, MemoryWeights.FriendDied);
                     AddHappiness(other, FriendDiedHappiness);
+                    Feel(other, MoodCause.FriendDied, a.Name);
                 }
             }
             Adventurers.Remove(a);

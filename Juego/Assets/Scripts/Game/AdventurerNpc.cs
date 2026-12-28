@@ -1136,7 +1136,7 @@ public class AdventurerNpc : MonoBehaviour
                 if (canOutingIdle && CanPrayNow()
                     && (prayChance >= 1f || Random.value < prayChance) && TryStartTemple())
                     return;
-                float trainChance = TrainChanceOverride ?? TrainChance;
+                float trainChance = TrainChanceOverride ?? TrainChance * (Guild.Wants(Data, GoalKind.Ascend) ? (float)DriveTuning.TrainingFactor : 1f);
                 if (canOutingIdle && CanTrainNow()
                     && (trainChance >= 1f || Random.value < trainChance) && TryStartTraining())
                     return;
@@ -1148,6 +1148,11 @@ public class AdventurerNpc : MonoBehaviour
                     return;
                 justStrolled = false;
                 justGathered = false;
+                if (guild?.Guild?.MoodOf(Data) == Mood.Sad && Random.value < DriveTuning.SadStayChance) // not today
+                {
+                    ResetIdleWait();
+                    return;
+                }
                 if (IsAngryResting || (guild != null && guild.InAnyParty(this))) // a group member waits for its group, not another job
                 {
                     ResetIdleWait();
@@ -2266,7 +2271,7 @@ public class AdventurerNpc : MonoBehaviour
         if (!CanChatBase()) return false;
         var g = guild.Guild;
         Adventurer partnerData = g?.PartnerOf(Data);
-        bool needSocial = Data.Social < NeedsTuning.ChatBelow;
+        bool needSocial = Data.Social < NeedsTuning.ChatBelow + (g?.MoodOf(Data) == Mood.Happy ? DriveTuning.HappyChatMargin : 0);
         if (!needSocial && (partnerData == null || Time.time < nextCoupleChat)) return false;
 
         float maxDist = (float)NeedsTuning.ChatRadius;

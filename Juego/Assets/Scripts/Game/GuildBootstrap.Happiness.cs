@@ -13,7 +13,8 @@ public partial class GuildBootstrap
     // Who already grumbled during this low spell (not saved: after loading they may say it once more).
     readonly HashSet<Adventurer> discontentSaid = new HashSet<Adventurer>();
     readonly HashSet<Adventurer> loyalStaySaid = new HashSet<Adventurer>();
-    float nextHappinessCheck;
+    float nextHappinessCheck, nextDriveTalk;
+    const float DriveTalkMin = 20f, DriveTalkMax = 45f; // s between two idle remarks about a goal or a mood
 
     static string DiscontentWord(Adventurer a) => DisplayText.Gendered(a, "descontento", "descontenta");
 
@@ -28,6 +29,8 @@ public partial class GuildBootstrap
     {
         if (guild == null || Time.time < nextHappinessCheck) return;
         nextHappinessCheck = Time.time + HappinessCheckSeconds;
+        TellDriveEvents();
+        TalkOfDrives();
         discontentSaid.RemoveWhere(a => !Guild.IsDiscontent(a) || !guild.Adventurers.Contains(a));
         loyalStaySaid.RemoveWhere(a => a.Happiness > 0 || !guild.Adventurers.Contains(a));
         foreach (var npc in IdleNpcsInHall())
@@ -39,6 +42,37 @@ public partial class GuildBootstrap
             Log($"{a.ShownName} anda {DiscontentWord(a)} (felicidad {a.Happiness})", LogTab.Social, actor: a);
             TellViewer(a, $"anda {DiscontentWord(a)} con el gremio (felicidad {a.Happiness})");
         }
+    }
+
+    // Goals met or given up: a bubble if they are in sight, the log and their viewer.
+    void TellDriveEvents()
+    {
+        if (guild.DriveEvents.Count == 0) return;
+        var npcs = NpcsThisFrame();
+        foreach (var e in guild.DriveEvents)
+        {
+            if (!guild.Adventurers.Contains(e.Who)) continue;
+            string text = DisplayText.GoalEnd(guild, e);
+            Log($"{e.Who.ShownName} {text}", LogTab.Social, actor: e.Who);
+            TellViewer(e.Who, text);
+            var npc = System.Array.Find(npcs, n => n && n.Data == e.Who);
+            string line = narrator.Chatter(e.Who.Traits, (e.Met ? "met_" : "drop_") + e.Goal.ToString().ToLowerInvariant(), rng, guild.GoalSlots(e.Who, e.Goal, e.About));
+            if (npc && npc.Visible && line != null) ShowBubble(npc, line, DiscontentBubbleSeconds);
+        }
+        guild.DriveEvents.Clear();
+    }
+
+    // Now and then somebody idle in the hall says how they are or what they are after.
+    void TalkOfDrives()
+    {
+        if (Time.time < nextDriveTalk) return;
+        nextDriveTalk = Time.time + Random.Range(DriveTalkMin, DriveTalkMax);
+        var idle = System.Linq.Enumerable.ToList(System.Linq.Enumerable.Where(IdleNpcsInHall(), n => n && !n.PlayerAvatar && n.Data != null));
+        if (idle.Count == 0) return;
+        var npc = idle[rng.Next(idle.Count)];
+        var (moment, slots) = guild.MoodLine(npc.Data);
+        if (moment == null || rng.Next(2) == 0) (moment, slots) = (guild.GoalMoment(npc.Data) ?? moment, guild.GoalMoment(npc.Data) != null ? guild.DriveSlots(npc.Data) : slots);
+        if (moment != null) Say(npc, moment, 1, slots);
     }
 
     // At dawn: a Loyal one who hit 0 stays and says it, once per spell.

@@ -31,7 +31,7 @@ namespace AdventurersGuild.Core
                 case "social": return a.Social < NeedsTuning.ChatBelow;
                 case "cansancio": return a.Memories?.Entries.Any(m => (m.Kind == MemoryKind.MissionWon || m.Kind == MemoryKind.MissionLost || m.Kind == MemoryKind.NearDeath)
                     && m.HeardFrom == null && Today - m.Day <= TiredDays) == true;
-                case "plata": return Goal().missing > 0;
+                case "plata": return a.Drive.Goal is GoalKind.None or GoalKind.Home && Goal().missing > 0; // who wants something else does not talk of saving
                 default: return false;
             }
         }

@@ -11,7 +11,7 @@ namespace AdventurersGuild.Core
         public const double PoorPay = 1.5, GreedyPay = 1.6;
         public const double CowardSuccess = 2, RecklessSuccess = 0.4;
         public const double Expiring = 10, LoyalExpiring = 20;
-        public const double Dungeon = 10, RecklessDungeon = 18, LonerDungeon = 0, CowardDungeon = -10;
+        public const double Dungeon = 5, RecklessDungeon = 18, LonerDungeon = 0, CowardDungeon = -10;
         public const double Night = 3, RecklessNight = 6, CowardNight = -15;
         public const double WonThere = 12, LostThere = -20, NearDeathThere = -30, Revenge = 25;
         public const double HearsayShare = 0.5;          // what others tell counts this much of what was lived
@@ -20,7 +20,7 @@ namespace AdventurersGuild.Core
         public const int ExpectedDungeonParty = 3;       // the company a dungeon is judged with: most look for a group
     }
 
-    public enum ChoiceReason { None, Trait, Pay, Poor, Safe, Expiring, Dungeon, Night, WonThere, Revenge, Avoids, Hearsay, Doubt, Materials, Wheat }
+    public enum ChoiceReason { None, Trait, Pay, Poor, Safe, Expiring, Dungeon, Night, WonThere, Revenge, Avoids, Hearsay, Doubt, Materials, Wheat, Goal, Mood }
 
     /// <summary>Why an adventurer took a contract: what weighed most, with the real names and figures. Not saved.</summary>
     public sealed class MissionReason
@@ -30,6 +30,10 @@ namespace AdventurersGuild.Core
         public readonly string Place;   // WonThere, Revenge, Avoids, Hearsay
         public readonly string Teller;  // Hearsay: who told it
         public readonly int Copper;     // Pay: its share; Poor: what it has left
+        public readonly GoalKind Goal;  // Goal only
+        public readonly Mood Mood;      // Mood only
+        readonly string line;           // Goal and Mood: the chatter moment, with its slots
+        readonly Dictionary<string, string> lineSlots;
 
         public MissionReason(ChoiceReason kind, Trait trait = null, string place = null, string teller = null, int copper = 0)
         {
@@ -40,11 +44,26 @@ namespace AdventurersGuild.Core
             Copper = copper;
         }
 
+        public MissionReason(GoalKind goal, string line, Dictionary<string, string> slots) : this(ChoiceReason.Goal)
+        {
+            Goal = goal;
+            this.line = line;
+            lineSlots = slots;
+        }
+
+        public MissionReason(Mood mood, string line, Dictionary<string, string> slots) : this(ChoiceReason.Mood)
+        {
+            Mood = mood;
+            this.line = line;
+            lineSlots = slots;
+        }
+
         /// <summary>The chatter moment of its lines in Narrativa.json; null when there is nothing to say.</summary>
-        public string Moment => Kind == ChoiceReason.None ? null : Kind == ChoiceReason.Trait ? "board" : "why_" + Kind.ToString().ToLowerInvariant();
+        public string Moment => line ?? (Kind == ChoiceReason.None ? null : Kind == ChoiceReason.Trait ? "board" : "why_" + Kind.ToString().ToLowerInvariant());
 
         public Dictionary<string, string> Slots()
         {
+            if (lineSlots != null) return new Dictionary<string, string>(lineSlots);
             var s = new Dictionary<string, string>();
             if (Place != null) s["M"] = Place;
             if (Teller != null) s["B"] = Teller;
@@ -89,9 +108,9 @@ namespace AdventurersGuild.Core
         {
             public Mission Mission;
             public Memory Memory;
-            public double Pay, Safe, Expiring, Dungeon, Night, Remembered;
+            public double Pay, Safe, Expiring, Dungeon, Night, Remembered, Goal, Mood;
             public int Share;
-            public double Total => Pay + Safe + Expiring + Dungeon + Night + Remembered;
+            public double Total => Pay + Safe + Expiring + Dungeon + Night + Remembered + Goal + Mood;
         }
 
         Appeal AppealOf(Adventurer a, Mission m, int share, int bestShare)
@@ -101,9 +120,12 @@ namespace AdventurersGuild.Core
             var x = new Appeal { Mission = m, Share = share };
             if (bestShare > 0)
                 x.Pay = MissionChoiceTuning.Pay * share / bestShare
-                    * (a.Copper < GoAnywayCopper ? MissionChoiceTuning.PoorPay : 1) * (Has("greedy") ? MissionChoiceTuning.GreedyPay : 1);
+                    * (a.Copper < GoAnywayCopper ? MissionChoiceTuning.PoorPay : 1) * (Has("greedy") ? MissionChoiceTuning.GreedyPay : 1)
+                    * (Wants(a, GoalKind.Home) ? DriveTuning.HomePay : 1);
+            var mood = MoodOf(a);
             x.Safe = SuccessChance(Enumerable.Repeat(a, ExpectedParty(m)).ToList(), m) * MissionChoiceTuning.Success
-                * (coward ? MissionChoiceTuning.CowardSuccess : reckless ? MissionChoiceTuning.RecklessSuccess : 1);
+                * (coward ? MissionChoiceTuning.CowardSuccess : reckless ? MissionChoiceTuning.RecklessSuccess : 1)
+                * (mood switch { Mood.Happy => DriveTuning.HappySuccess, Mood.Proud => DriveTuning.ProudSuccess, Mood.Scared => DriveTuning.ScaredSuccess, _ => 1 });
             if (m.PostedDay > 0 && m.PostedDay <= Day + 1 - ContractDays)
                 x.Expiring = Has("loyal") ? MissionChoiceTuning.LoyalExpiring : MissionChoiceTuning.Expiring;
             if (m.IsDungeon)
@@ -116,10 +138,19 @@ namespace AdventurersGuild.Core
             {
                 bool lived = x.Memory.HeardFrom == null;
                 x.Remembered = x.Memory.Kind == MemoryKind.MissionWon ? MissionChoiceTuning.WonThere
-                    : lived && (Has("proud") || Has("spiteful")) ? MissionChoiceTuning.Revenge
+                    : lived && (Has("proud") || Has("spiteful")) && LossesAt(a, x.Memory.Place) < 2 ? MissionChoiceTuning.Revenge
                     : x.Memory.Kind == MemoryKind.NearDeath ? MissionChoiceTuning.NearDeathThere : MissionChoiceTuning.LostThere;
-                if (!lived) x.Remembered *= MissionChoiceTuning.HearsayShare;
+                if (!lived) x.Remembered *= mood == Mood.Angry ? 0 : MissionChoiceTuning.HearsayShare; // angry: hears nobody out
             }
+            if (m.IsDungeon && a.Drive.Goal is GoalKind.Weapon or GoalKind.Ascend) x.Goal = DriveTuning.DungeonForGoal;
+            else if (Wants(a, GoalKind.Rookie) && Adventurers.Exists(b => IsRookieOf(a, b) && m.Rank <= b.Rank)) x.Goal = DriveTuning.RookieMission;
+            else if (Wants(a, GoalKind.Revenge) && a.Drive.About == MemoryPlaceOf(m))
+            {
+                x.Remembered = 0; // neither fear nor haste: it goes when it is ready
+                if (ReadyForRevenge(a)) x.Goal = DriveTuning.ReadyRevenge;
+            }
+            if (mood == Mood.Scared) x.Mood = (m.IsDungeon ? DriveTuning.ScaredDungeon : 0) + (m.Night ? DriveTuning.ScaredNight : 0);
+            else if (m.IsDungeon && mood is Mood.Angry or Mood.Proud) x.Mood = DriveTuning.BoldDungeon;
             return x;
         }
 
@@ -140,7 +171,7 @@ namespace AdventurersGuild.Core
             return chosen.Mission;
         }
 
-        static MissionReason ReasonFor(Adventurer a, Appeal chosen, List<Appeal> all)
+        MissionReason ReasonFor(Adventurer a, Appeal chosen, List<Appeal> all)
         {
             if (all.Count == 1) return new MissionReason(ChoiceReason.None);
             // The one it would have liked best, but for what it knows of the place.
@@ -152,16 +183,21 @@ namespace AdventurersGuild.Core
             var others = all.FindAll(x => x != chosen);
             double Lead(Func<Appeal, double> part) => part(chosen) - others.Average(part);
             bool poor = a.Copper < GoAnywayCopper;
+            MissionReason ByGoal() => new MissionReason(a.Drive.Goal, GoalMoment(a), DriveSlots(a));
+            // A better weapon or the next rank is looked for in dungeons, and a home is paid with wages: the goal is the reason then.
+            bool bold = a.Drive.Goal is GoalKind.Weapon or GoalKind.Ascend;
             var leads = new List<(double lead, Func<MissionReason> reason)>
             {
-                (Lead(x => x.Pay), () => new MissionReason(poor ? ChoiceReason.Poor : ChoiceReason.Pay, copper: poor ? a.Copper : chosen.Share)),
+                (Lead(x => x.Pay), () => !poor && Wants(a, GoalKind.Home) ? ByGoal() : new MissionReason(poor ? ChoiceReason.Poor : ChoiceReason.Pay, copper: poor ? a.Copper : chosen.Share)),
                 (Lead(x => x.Safe), () => new MissionReason(ChoiceReason.Safe)),
                 (Lead(x => x.Expiring), () => new MissionReason(ChoiceReason.Expiring)),
                 // Only where it adds: a coward is never in a dungeon because it is one.
-                (chosen.Dungeon > 0 ? Lead(x => x.Dungeon) : 0, () => new MissionReason(ChoiceReason.Dungeon)),
+                (chosen.Dungeon > 0 ? Lead(x => x.Dungeon + (bold ? x.Goal : 0)) : 0, () => bold ? ByGoal() : new MissionReason(ChoiceReason.Dungeon)),
                 (chosen.Night > 0 ? Lead(x => x.Night) : 0, () => new MissionReason(ChoiceReason.Night)),
                 (chosen.Remembered > 0 && chosen.Memory.HeardFrom == null ? Lead(x => x.Remembered) : 0, () => new MissionReason(
                     chosen.Memory.Kind == MemoryKind.MissionWon ? ChoiceReason.WonThere : ChoiceReason.Revenge, place: chosen.Memory.Place)),
+                (chosen.Goal > 0 && !bold ? Lead(x => x.Goal) : 0, ByGoal),
+                (chosen.Mood >= 0 ? Lead(x => x.Mood) : 0, () => { var (line, slots) = MoodLine(a); return new MissionReason(MoodOf(a), line, slots); }),
             };
             var strongest = leads.OrderByDescending(l => l.lead).First();
             return strongest.lead >= MissionChoiceTuning.MinLead ? strongest.reason() : new MissionReason(ChoiceReason.Doubt);

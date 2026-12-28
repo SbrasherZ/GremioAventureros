@@ -456,7 +456,7 @@ namespace AdventurersGuild.Core
             if (success)
             {
                 Pay(party, m, o);
-                if (m.IsAscension) foreach (var a in party) { a.Ascend(); AddHappiness(a, RankUpHappiness); }
+                if (m.IsAscension) foreach (var a in party) { a.Ascend(); AddHappiness(a, RankUpHappiness); Feel(a, MoodCause.Ascended); MetGoal(a, GoalKind.Ascend); }
                 o.Result = MissionResult.Success;
                 if (m.Custom && m.DeliverToGuild)
                     DeliverCustomBringToStock(m, ErrandResult.Completed, ErrandBoardTuning.FullProgress, null);
@@ -476,7 +476,7 @@ namespace AdventurersGuild.Core
                 FailCustomErrand(m);
                 foreach (var a in party)
                 {
-                    if (m.IsAscension) a.AscensionCooldown = AscensionCooldownMissions;
+                    if (m.IsAscension) { a.AscensionCooldown = AscensionCooldownMissions; FailedAscension(a); }
                     if (Defeat(a, party, m, rng, o)) o.Defeated.Add(a);
                 }
                 o.Result = o.Defeated.Count > 0 ? MissionResult.Defeat : MissionResult.Failure;
@@ -506,6 +506,7 @@ namespace AdventurersGuild.Core
                     }
                     a.Memories.Add(MemoryKind.NearDeath, CompanionName(a, party), MemoryPlaceOf(m), Day, Feeling.Fear, MemoryWeights.NearDeath);
                     AddHappiness(a, NearDeathHappiness);
+                    Feel(a, MoodCause.NearDeath, MemoryPlaceOf(m));
                 }
             foreach (var a in o.Defeated) // after the death rolls, so an antidote is used before it can be stolen
                 if (!o.Dead.Contains(a)) Rob(a, rng, o);
@@ -640,7 +641,7 @@ namespace AdventurersGuild.Core
                 if (m.IsAscension)
                 {
                     foreach (var a in settlementParty)
-                        if (a != null) { a.Ascend(); AddHappiness(a, RankUpHappiness); }
+                        if (a != null) { a.Ascend(); AddHappiness(a, RankUpHappiness); Feel(a, MoodCause.Ascended); MetGoal(a, GoalKind.Ascend); }
                     if (me != null)
                     {
                         PlayerStats.SetLevel(me.Level);
@@ -666,7 +667,7 @@ namespace AdventurersGuild.Core
                 FailCustomErrand(m); // a personal errand of another biome played as a plain outing: its escrow comes back
                 if (m.IsAscension)
                     foreach (var a in settlementParty)
-                        if (a != null) a.AscensionCooldown = AscensionCooldownMissions;
+                        if (a != null) { a.AscensionCooldown = AscensionCooldownMissions; FailedAscension(a); }
             }
 
             for (int i = 0; i < companions.Length; i++)
@@ -699,6 +700,7 @@ namespace AdventurersGuild.Core
                 {
                     a.Memories.Add(MemoryKind.NearDeath, CompanionName(a, settlementParty) ?? Memory.BossId, MemoryPlaceOf(m), Day, Feeling.Fear, MemoryWeights.NearDeath);
                     AddHappiness(a, NearDeathHappiness);
+                    Feel(a, MoodCause.NearDeath, MemoryPlaceOf(m));
                 }
             }
             return o;
@@ -776,11 +778,15 @@ namespace AdventurersGuild.Core
                     int weight = m.Rank > a.Rank ? MemoryWeights.MissionWonAboveRank : MemoryWeights.MissionWon;
                     a.Memories.Add(MemoryKind.MissionWon, other, MemoryPlaceOf(m), Day, Feeling.Pride, weight);
                     AddHappiness(a, m.Rank > a.Rank ? SuccessAboveRankHappiness : SuccessHappiness);
+                    Feel(a, m.Rank > a.Rank ? MoodCause.WonAboveRank : MoodCause.Won, MemoryPlaceOf(m));
+                    SettleRevenge(a, m, true);
                 }
                 else if (o.Result == MissionResult.Failure || o.Result == MissionResult.Defeat)
                 {
                     a.Memories.Add(MemoryKind.MissionLost, other, MemoryPlaceOf(m), Day, Feeling.Shame, MemoryWeights.MissionLost);
                     AddHappiness(a, FailureHappiness);
+                    Feel(a, MoodCause.Failed, MemoryPlaceOf(m));
+                    SettleRevenge(a, m, false);
                 }
             }
         }
@@ -941,7 +947,11 @@ namespace AdventurersGuild.Core
 
             var held = new[] { a.MainHand, a.OffHand, found };
             var (main, off) = BestHands(a, held);
-            if (main != a.MainHand || off != a.OffHand) a.Equip(main, off);
+            if (main != a.MainHand || off != a.OffHand)
+            {
+                a.Equip(main, off);
+                if (main == found || off == found) MetGoal(a, GoalKind.Weapon);
+            }
             foreach (var leftover in held)
                 if (leftover != null && leftover != main && leftover != off)
                     StashLeftover(a, leftover, rng);
@@ -1171,7 +1181,7 @@ namespace AdventurersGuild.Core
             // Roll only when something is offered, so a town without shops keeps the same random sequence as before.
             bool anyOffer = (GuildShopOpen && SaleList.Exists(o => o?.Weapon != null && !Weapon.HasHiddenMagic(o.Weapon)))
                 || Homes.Exists(h => h.IsShop && h.Owner != null && h.Owner != buyer && h.Weapons.Exists(w => !Weapon.HasHiddenMagic(w)));
-            if (!anyOffer || rng.NextDouble() >= WeaponBuyChance) return null;
+            if (!anyOffer || rng.NextDouble() >= WeaponBuyChance * (Wants(buyer, GoalKind.Weapon) ? DriveTuning.WeaponLooks : 1)) return null;
 
             SaleOffer bestOffer = null;
             Home bestShop = null;
@@ -1182,7 +1192,7 @@ namespace AdventurersGuild.Core
 
             void Consider(Weapon w, int price, SaleOffer offer, Home shop)
             {
-                if (w == null || Weapon.HasHiddenMagic(w) || price < 1 || !buyer.CanWield(w) || !CanComfortablyPay(buyer, price)) return;
+                if (w == null || Weapon.HasHiddenMagic(w) || price < 1 || !buyer.CanWield(w) || !WouldSpendOnGear(buyer, price)) return;
                 double believed = BelievedValue(w);
                 if (believed <= 0) return;
                 double ratio = price / believed;
@@ -1235,6 +1245,7 @@ namespace AdventurersGuild.Core
             var oldMain = buyer.MainHand;
             var oldOff = buyer.OffHand;
             buyer.Equip(bestMain, bestOff);
+            MetGoal(buyer, GoalKind.Weapon);
             buyer.Memories.Add(MemoryKind.Purchase, seller?.Name ?? Memory.BossId, null, Day, Feeling.Joy, MemoryWeights.Purchase);
             if (oldMain != null && oldMain != bestMain && oldMain != bestOff) StashLeftover(buyer, oldMain, rng);
             if (oldOff != null && oldOff != bestMain && oldOff != bestOff) StashLeftover(buyer, oldOff, rng);

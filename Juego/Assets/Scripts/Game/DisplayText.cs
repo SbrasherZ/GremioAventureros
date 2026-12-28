@@ -1100,6 +1100,15 @@ public static partial class DisplayText
         ChoiceReason.Doubt => "dudó entre varias",
         ChoiceReason.Materials => "junta materiales para su casa",
         ChoiceReason.Wheat => "le falta trigo para el pan",
+        ChoiceReason.Goal => why.Goal switch
+        {
+            GoalKind.Home => "ahorra para su casa",
+            GoalKind.Weapon => "busca un arma mejor",
+            GoalKind.Ascend => "se prepara para ascender",
+            GoalKind.Revenge => SpanishText.Polish($"quiere revancha en {why.Slots()["M"]}"),
+            _ => $"quiere cuidar a {why.Slots()["B"]}",
+        },
+        ChoiceReason.Mood => why.Mood == Mood.Scared ? "todavía tiene miedo" : why.Mood == Mood.Angry ? "sigue con el enojo" : "va con el orgullo en alto",
         _ => null,
     };
 
@@ -1119,6 +1128,75 @@ public static partial class DisplayText
         ChoiceReason.Doubt => "could not decide between several",
         ChoiceReason.Materials => "gathering materials for a house",
         ChoiceReason.Wheat => "short of wheat for bread",
+        ChoiceReason.Goal => why.Goal switch
+        {
+            GoalKind.Home => "saving up for a home",
+            GoalKind.Weapon => "after a better weapon",
+            GoalKind.Ascend => "getting ready to ascend",
+            GoalKind.Revenge => $"wants revenge at {why.Slots()["M"]}",
+            _ => $"looking after {why.Slots()["B"]}",
+        },
+        ChoiceReason.Mood => why.Mood == Mood.Scared ? "still frightened" : why.Mood == Mood.Angry ? "still angry" : "riding high",
         _ => null,
     };
+
+    // The card's goal row; saving for a home has its own, with the figures (GuildBootstrap.Goal).
+    public static string GoalText(Guild guild, Adventurer a)
+    {
+        var slots = guild.DriveSlots(a);
+        switch (a.Drive.Goal)
+        {
+            case GoalKind.Weapon: return Loc.T("conseguir un arma mejor", "get a better weapon");
+            case GoalKind.Ascend: return Loc.IsEnglish ? $"rise to rank {a.Rank + 1}" : $"ascender a rango {a.Rank + 1}";
+            case GoalKind.Rookie: return Loc.IsEnglish ? $"look after {slots["B"]}" : $"cuidar a {slots["B"]}";
+            case GoalKind.Revenge:
+                string wait = guild.ReadyForRevenge(a) ? "" : Loc.T(" (le falta una poción)", " (needs a potion)");
+                return Loc.IsEnglish ? $"revenge at {a.Drive.About}{wait}" : $"revancha en {a.Drive.About}{wait}";
+            default: return Loc.T("ninguna por ahora", "none for now");
+        }
+    }
+
+    public static string GoalEnd(Guild guild, DriveEvent e)
+    {
+        string rookie = e.Goal == GoalKind.Rookie ? guild.ShownNameOf(e.About) ?? e.About : null;
+        return e.Goal switch
+        {
+            GoalKind.Home => e.Met ? "cumplió su meta: avanzó con su casa" : "deja para otro día lo de la casa",
+            GoalKind.Weapon => e.Met ? "cumplió su meta: consiguió un arma mejor" : "deja de buscar un arma mejor",
+            GoalKind.Ascend => e.Met ? "cumplió su meta: ascendió" : "abandona por ahora lo de ascender",
+            GoalKind.Revenge => e.Met ? $"cumplió su meta: tuvo su revancha en {e.About}" : $"abandona su revancha en {e.About}",
+            _ => e.Met ? $"cumplió su meta: {rookie} ya se vale por su cuenta" : $"ya no cuida a {rookie}",
+        };
+    }
+
+    // How they are today and why; null when nothing stands out.
+    public static string MoodText(Guild guild, Adventurer a)
+    {
+        string about = a.Drive.MoodAbout, name = about == null ? null : guild.ShownNameOf(about) ?? about;
+        string mood = guild.MoodOf(a) switch
+        {
+            Mood.Happy => Loc.T(Gendered(a, "contento", "contenta"), "happy"),
+            Mood.Sad => Loc.T("triste", "sad"),
+            Mood.Angry => Loc.T(Gendered(a, "enojado", "enojada"), "angry"),
+            Mood.Scared => Loc.T(Gendered(a, "asustado", "asustada"), "scared"),
+            Mood.Proud => Loc.T(Gendered(a, "orgulloso", "orgullosa"), "proud"),
+            _ => null,
+        };
+        if (mood == null) return null;
+        string why = a.Drive.Cause switch
+        {
+            MoodCause.Won => Loc.T("le fue bien en la misión", "the mission went well"),
+            MoodCause.GoodSale => Loc.T("vendió a buen precio", "sold at a good price"),
+            MoodCause.Failed => Loc.T("fracasó en una misión", "failed a mission"),
+            MoodCause.DroppedGoal => Loc.T("abandonó su meta", "gave up a goal"),
+            MoodCause.FriendDied => Loc.IsEnglish ? $"{name} died" : $"murió {name}",
+            MoodCause.Refused => Loc.T("el Jefe le dijo que no", "the Boss said no"),
+            MoodCause.Snubbed => Loc.T("nadie le hizo caso en el mostrador", "ignored at the counter"),
+            MoodCause.NearDeath => about == null ? Loc.T("casi muere", "nearly died") : Loc.IsEnglish ? $"nearly died: {about}" : $"casi muere en {about}",
+            MoodCause.WonAboveRank => Loc.T("ganó por encima de su rango", "won above their rank"),
+            MoodCause.Ascended => Loc.T("ascendió", "ascended"),
+            _ => Loc.T("cumplió su meta", "met a goal"),
+        };
+        return $"{mood}: {why}";
+    }
 }

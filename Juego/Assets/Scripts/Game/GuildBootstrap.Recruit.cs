@@ -223,7 +223,7 @@ public partial class GuildBootstrap
         {
             if (other == recruiter) continue;
             if (!IsFreeForMission(other, mission)) continue;
-            if (guild.Affinity(a, other.Data) >= Guild.FriendAffinity) return true;
+            if (guild.IsRookieOf(a, other.Data) || guild.Affinity(a, other.Data) >= Guild.FriendAffinity) return true;
         }
         return false;
     }
@@ -438,7 +438,7 @@ public partial class GuildBootstrap
             if (!guild.CanAccept(npc.Data, partyMission)) continue; // only people who could go on this mission are asked
             if (partyMission.IsAscension && (!npc.Data.CanAscend || npc.Data.Rank != partyMission.Rank)) continue;
             if (!partyMission.IsAscension && npc.Data.CanAscend) continue; // ready to ascend: saves itself for its rank test
-            int standing = Guild.RecruitStanding(WorstPartyAffinity(npc.Data));
+            int standing = guild.IsRookieOf(recruiter, npc.Data) ? -1 : Guild.RecruitStanding(WorstPartyAffinity(npc.Data)); // the one it looks after, first
             int aff = guild.Affinity(recruiter, npc.Data);
             int order = guild.Adventurers.IndexOf(npc.Data);
             if (standing < bestStanding

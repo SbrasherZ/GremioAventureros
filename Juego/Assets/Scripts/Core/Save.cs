@@ -325,6 +325,7 @@ namespace AdventurersGuild.Core
         public bool BigPack;           // missing before version 24: false
         public bool HasTorch;
         public List<MemoryData> Memories; // missing before version 32: empty
+        public Drive Drive;               // version 90: goal and mood; none when missing (the next dawn gives a goal)
         public int BossRelation;          // missing before version 42: 0
         public int GatheringExperience;   // pre-version 56; migrated to JobExperience[Miner] on load
         public int[] JobExperience;       // version 56: per GatherJob experience (by enum index)
@@ -654,7 +655,8 @@ namespace AdventurersGuild.Core
         // 86: tournament cooldown, the tavern's hired waiter and the weapon on the mannequin; older saves: none. BareHall: see SaveData.
         // 87: the new hall (decision 2026-12-27): the class room moved east of Reception, the Boss's quarters are gone; see ToNewHall.
         // 88: one counter, with levels (decision 2026-12-27); the shop counter leaves Placements, its end of the counter takes over.
-        public const int Version = 89;
+        // 90: each adventurer's goal and mood (AdventurerData.Drive); older saves: none until the next dawn.
+        public const int Version = 90;
         const int OldDisplayCaseMaxLevel = 3;
         // A save from before happiness: each grudge already cost what a snub costs now. Never below 1, so nobody leaves on load.
         public static int OldSaveHappiness(int grudges) => Math.Max(1, Guild.StartHappiness + Guild.SnubHappiness * Math.Max(0, grudges));
@@ -1216,6 +1218,7 @@ namespace AdventurersGuild.Core
                     Traits = a.Traits == null ? null : new List<string>(a.Traits), Tent = a.Tent, Pack = Of(a.Pack),
                     Hunger = a.Hunger, Thirst = a.Thirst, Bread = a.Bread, Water = a.Water, EmptyCanteens = a.EmptyCanteens, Wheat = a.Wheat, Social = a.Social,
                     Potions = a.Potions, Antidotes = a.Antidotes, BigPack = a.BigPack, HasTorch = a.HasTorch, Blessed = a.Blessed,
+                    Drive = a.Drive.Copy(),
                     SuppliesToday = a.SuppliesToday, TrainingsToday = g.TrainingsToday(a), RentsStallToday = g.RentsStallToday(a),
                     Memories = a.Memories?.Entries.ConvertAll(m => new MemoryData
                     {
@@ -1480,6 +1483,8 @@ namespace AdventurersGuild.Core
                 RestoreJobExperience(a.JobExperience, adventurer.jobExperience);
                 RestoreMainJobs(a.MainJobs, a.MainJobExperience, adventurer.mainJobLevels, adventurer.mainJobExperience);
                 Units(a.Pack, adventurer.Pack);
+                if (a.Drive != null && Enum.IsDefined(typeof(GoalKind), a.Drive.Goal) && Enum.IsDefined(typeof(GoalKind), a.Drive.Dropped)
+                    && Enum.IsDefined(typeof(MoodCause), a.Drive.Cause)) adventurer.Drive = a.Drive.Copy();
                 foreach (var md in a.Memories ?? new List<MemoryData>())
                 {
                     if (md == null || !Enum.IsDefined(typeof(MemoryKind), md.Kind) || !Enum.IsDefined(typeof(Feeling), md.Feeling))

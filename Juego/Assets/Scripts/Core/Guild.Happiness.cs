@@ -72,10 +72,15 @@ namespace AdventurersGuild.Core
             if (a == null) return false;
             a.Grudges++;
             AddHappiness(a, SnubHappiness, HappinessCause.Snub);
+            Feel(a, MoodCause.Snubbed);
             return WantsToLeave(a);
         }
 
-        public void NoteRejected(Adventurer a) => AddHappiness(a, RejectedHappiness, HappinessCause.Rejected);
+        public void NoteRejected(Adventurer a)
+        {
+            AddHappiness(a, RejectedHappiness, HappinessCause.Rejected);
+            Feel(a, MoodCause.Refused);
+        }
 
         public void NoteWeaponLost(Adventurer a) => AddHappiness(a, WeaponLostHappiness);
 

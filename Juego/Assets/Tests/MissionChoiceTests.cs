@@ -188,7 +188,7 @@ namespace AdventurersGuild.Tests
             var narrator = new Narrator(RealData());
             foreach (ChoiceReason kind in System.Enum.GetValues(typeof(ChoiceReason)))
             {
-                if (kind is ChoiceReason.None or ChoiceReason.Trait) continue;
+                if (kind is ChoiceReason.None or ChoiceReason.Trait or ChoiceReason.Goal or ChoiceReason.Mood) continue; // the last two: DriveTests
                 var why = new MissionReason(kind, place: "la Cueva de Goteo", teller: kind == ChoiceReason.Hearsay ? "Bruno" : null, copper: 28);
                 var lines = Enumerable.Range(0, 200).Select(i => narrator.Chatter(new string[0], why.Moment, new Random(i), why.Slots())).Distinct().ToList();
                 Assert.GreaterOrEqual(lines.Count, 3, why.Moment);

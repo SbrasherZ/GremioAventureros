@@ -386,7 +386,7 @@ namespace AdventurersGuild.Core
                 {
                     float before = WornArmour.ScoreFor(worn, a) + WornArmour.ScoreFor(WornArmour.AlsoReplaced(a.Armour, piece), a);
                     if (price <= 0 || WornArmour.ScoreFor(piece, a) <= before * ArmouryTuning.UpgradeGain) return;
-                    if (!CanComfortablyPay(a, price)) { saving |= worn == null; return; }
+                    if (!WouldSpendOnGear(a, price)) { saving |= worn == null; return; }
                     float gain = WornArmour.ScoreFor(piece, a), had = WornArmour.ScoreFor(best?.Armour, a);
                     if (best != null && (gain < had || (gain == had && price >= best.Price))) return;
                     best = new TradeOffer(a, false) { Price = price, Margin = price - crownCost, Armour = piece, Listed = listed, Shop = shop };

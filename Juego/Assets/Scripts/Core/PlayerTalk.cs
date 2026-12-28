@@ -12,6 +12,7 @@ namespace AdventurersGuild.Core
         public const int DailyRelationGain = 1;
         public const int ColdRelation = Guild.HandshakeRefuseRelation; // at or under it they answer curtly, whatever they did
         public const double TodayChance = 0.7;  // with something lived today, how often they tell it
+        public const double MoodChance = 0.4;   // in a mood, how often it is what they talk about first
         public const double WantsChance = 0.6;  // otherwise, how often they tell a plan, a goal or a need over something random
 
         static readonly Dictionary<MemoryKind, string> TodayMoments = new Dictionary<MemoryKind, string>
@@ -30,6 +31,9 @@ namespace AdventurersGuild.Core
             var slots = new Dictionary<string, string>();
             if (guild.RelationWithPlayer(a) <= ColdRelation) return ("talk_cold", slots);
 
+            var (mood, moodSlots) = guild.MoodLine(a);
+            if (mood != null && rng.NextDouble() < MoodChance) return (mood, moodSlots);
+
             var today = a.Memories?.Entries
                 .Where(m => m.HeardFrom == null && m.Day == guild.Day && TodayMoments.ContainsKey(m.Kind))
                 .OrderByDescending(m => m.Weight).FirstOrDefault();
@@ -42,6 +46,7 @@ namespace AdventurersGuild.Core
 
             if (rng.NextDouble() < WantsChance)
             {
+                if (guild.GoalMoment(a) is string own && a.Drive.Goal != GoalKind.Home) return (own, guild.DriveSlots(a));
                 var wants = new List<string> { "talk_plan" };
                 var (goal, missing) = new TalkContext(guild, a).Goal();
                 if (goal != null && missing > 0)

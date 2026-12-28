@@ -3370,6 +3370,7 @@ public partial class GuildBootstrap : MonoBehaviour
         Row(Loc.T("Clase", "Class"), DisplayText.ClassOf(a));
         Row(Loc.T("Ahora", "Activity"), npc != null ? DisplayText.Of(npc.Current) : Loc.T("en el gremio", "in the hall"));
         if (a != guild.PlayerAdventurer) Row(Loc.T("Felicidad", "Morale"), HappinessText(a), HappinessTone(a));
+        if (a != guild.PlayerAdventurer && DisplayText.MoodText(guild, a) is string mood) Row(Loc.T("Ánimo", "Mood"), mood);
         Row(Loc.T("Meta", "Goal"), Goal(a));
         string traits = TraitList(a);
         if (traits != "")
@@ -3706,6 +3707,7 @@ public partial class GuildBootstrap : MonoBehaviour
 
     string Goal(Adventurer a)
     {
+        if (a.Drive.Goal is not (GoalKind.None or GoalKind.Home)) return DisplayText.GoalText(guild, a);
         var home = guild.HomeOf(a);
         if (home == null)
         {

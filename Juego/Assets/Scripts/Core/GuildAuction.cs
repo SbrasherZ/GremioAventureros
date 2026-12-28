@@ -66,7 +66,7 @@ namespace AdventurersGuild.Core
                 {
                     // Viewers only spend their coins by their own command.
                     var bidders = guild.Adventurers.FindAll(a => a != null && a != Leader && a != guild.PlayerAdventurer
-                        && !Guild.IsChatViewer(a) && guild.CanComfortablyPay(a, nextBid) && guild.WouldWield(a, Item));
+                        && !Guild.IsChatViewer(a) && guild.WouldSpendOnGear(a, nextBid) && guild.WouldWield(a, Item));
                     if (bidders.Count > 0) TryPlaceBid(guild, bidders[rng.Next(bidders.Count)], nextBid);
                 }
             }

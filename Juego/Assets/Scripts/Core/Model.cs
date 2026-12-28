@@ -77,6 +77,7 @@ namespace AdventurersGuild.Core
         // The temple's blessing, kept until their next mission.
         public bool Blessed;
         public MemoryBook Memories = new MemoryBook();
+        public Drive Drive = new Drive(); // its goal and mood (Drives.cs)
 
         public string ShownName => string.IsNullOrEmpty(Alias) ? Name : Alias; // what people call them and the guild's papers say
         public string RealName => string.IsNullOrEmpty(Surname) ? Name : $"{Name} {Surname}";

@@ -1218,3 +1218,14 @@ Murallas, también aprobadas («sí, dejá así las murallas»): la plata queda 
   - En modo Aventurero la Corona sigue surtiendo la tienda como antes: ahí nadie hace pedidos.
   - Un cocinero sin trigo en el mostrador sale a buscarlo.
 - Partidas viejas (guardado 89): entran primero lo esencial y lo que ya estaba a la venta; lo que no tiene casilla vuelve al almacén. Quien tenía el Pack recibe las 20 piezas.
+
+## 2026-12-27: NPC vivos, tanda 2 (metas y ánimo), aprobada y construida
+- Autor: «Dale», a las metas, los ánimos, las frases y bajar las mazmorras a +5. Propuesta y números en `borradores/npc_vivos_tanda2.md`; constantes en `DriveTuning` (`Core/Drives.cs`).
+- Número cambiado de la tanda 1: `MissionChoiceTuning.Dungeon`, de 10 a 5.
+- Detalles que la propuesta no fijaba (sesión):
+  - Avanzar: la casa mide monedas, madera y piedra; ascender, el nivel; el novato, su nivel. Arma y revancha no tienen avance: 10 días para lograrlas.
+  - Una meta abandonada no se repite al amanecer siguiente, salvo que no quede otra; entonces vuelve un día después.
+  - Dos derrotas en un lugar dan miedo también a los orgullosos y rencorosos.
+  - Un novato es de nivel menor a 6 y al menos 3 niveles por debajo de quien lo cuida. Nunca es el aventurero de un espectador.
+  - Cada 20 a 45 s alguien libre en la sala dice algo de su meta o su ánimo.
+- Guardado 90. Las partidas viejas reciben su meta al primer amanecer.

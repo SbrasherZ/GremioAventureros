@@ -154,6 +154,7 @@ namespace AdventurersGuild.Core
                 a.SuppliesToday = 0;
                 a.Memories.Forget(Day);
             }
+            UpdateGoals();
             MeltAtSmiths(dawn);
             CraftArmourAtShops(dawn, rng); // first: one piece a day, before the rest takes the materials
             CraftAtShops(dawn, rng);
