@@ -121,8 +121,8 @@ public partial class GuildBootstrap
     {
         float s = UiTheme.Scale, btnH = Mathf.Round(BossButtonHeight * s), gap = Mathf.Round(4f * s);
         CoinIcons.LayoutLabel(Loc.IsEnglish
-            ? $"Coffers: {Currency.Format(guild.Copper)} · storage {guild.StockUnits}/{Guild.StockCapacity} · armour {guild.ArmourStorage.Count}/{Guild.WeaponStorageCapacity}"
-            : $"Caja: {Currency.Format(guild.Copper)} · almacén {guild.StockUnits}/{Guild.StockCapacity} · armaduras {guild.ArmourStorage.Count}/{Guild.WeaponStorageCapacity}", pauseHeadingStyle);
+            ? $"Coffers: {Currency.Format(guild.Copper)} · storage {guild.StockUnits}/{guild.StockCapacity} · armour {guild.ArmourStorage.Count}/{guild.ArmourStorageCapacity}"
+            : $"Caja: {Currency.Format(guild.Copper)} · almacén {guild.StockUnits}/{guild.StockCapacity} · armaduras {guild.ArmourStorage.Count}/{guild.ArmourStorageCapacity}", pauseHeadingStyle);
         UiTheme.Note(Loc.T(
             $"Llega al almacén al amanecer, un {100 - ShopTuning.WholesalePercent} % más barato que en la tienda. Urgente: en una hora, al precio de tienda. «Cada día» repite el pedido al amanecer si hay plata, lugar y hace falta.",
             $"Reaches storage at dawn, {100 - ShopTuning.WholesalePercent}% below the shop price. Urgent: within the hour, at the shop price. \"Daily\" repeats the order at dawn while there is coin, room and need."), pauseBodyStyle);

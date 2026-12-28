@@ -1451,14 +1451,14 @@ public partial class GuildBootstrap
             && selectedItem.Kind == GearKind.Weapon
             && selectedItem.Weapon != null
             && (AtStorage || AtShopCounter)
-            && guild.Storage.Count < Guild.WeaponStorageCapacity;
+            && guild.Storage.Count < guild.WeaponStorageCapacity;
         bool canStoreResource = BossRole
             && selectedItem != null
             && selectedItem.Kind == GearKind.Resource
             && selectedItem.Count > 0
             && !Guild.IsGoods(guild.Story?.FindResource(selectedItem.ResourceId))
             && (AtStorage || AtShopCounter)
-            && guild.StockUnits < Guild.StockCapacity;
+            && guild.StockUnits < guild.StockCapacity;
 
         if (canStoreWeapon || canStoreResource)
         {
@@ -2475,7 +2475,7 @@ public partial class GuildBootstrap
         if (selectedBackpackIndex < 0 || selectedBackpackIndex >= BossGear.BackpackSize) return;
         var item = gear.Backpack[selectedBackpackIndex];
         if (item == null || item.Kind != GearKind.Weapon || item.Weapon == null) return;
-        if (!(AtStorage || AtShopCounter) || guild.Storage.Count >= Guild.WeaponStorageCapacity) return;
+        if (!(AtStorage || AtShopCounter) || guild.Storage.Count >= guild.WeaponStorageCapacity) return;
 
         gear.Backpack[selectedBackpackIndex] = null;
         guild.Storage.Add(item.Weapon);

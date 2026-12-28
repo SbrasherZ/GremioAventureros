@@ -84,7 +84,6 @@ namespace AdventurersGuild.Core
         public const int FoundationWood = 10, FoundationStone = 10, FrameWood = 20, FrameStone = 0, CottageWood = 10, CottageStone = 10;
         public const int HouseWood = FoundationWood, HouseStone = FoundationStone;
         public const double PriceSwing = 0.15;  // the Crown's price of each resource moves up to ±15 % from day to day
-        public const int StockCapacity = 150;   // units the guild can keep; there is no storage building yet
         public const int PackCapacity = 10;     // resource units carried on the body
         public const int HomeChestCapacity = 30;
         // The guild buys at BuyShare percent of today's Crown price, set by the Boss within the bounds.

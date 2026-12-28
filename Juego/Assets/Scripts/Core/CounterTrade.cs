@@ -12,6 +12,7 @@ namespace AdventurersGuild.Core
         public readonly List<(string resourceId, int units)> Items = new List<(string, int)>();
         public int Price; // total, copper
         public GearItem Armour; // a piece of armour instead of Items; it is put on at once
+        public Wish Wish; // what it looks for and is not on display, instead of a deal (HandSale.cs)
         internal ArmourOffer Listed; // that piece comes from the storeroom's sale list (null: a Common one, from the Crown)
         internal Home Shop; // that piece is an NPC's, in its shop (Guild.BuyArmourAtShop)
         public bool FromStorage => Listed != null;
@@ -44,15 +45,15 @@ namespace AdventurersGuild.Core
 
         // Who walks up next out of the free ones: somebody with no canteen first, then a cook out of wheat (the guild's bread), then
         // whoever has waited longest since its last turn: a Boss who never answers does not leave the same few ahead of everyone.
-        // cooldownUntil: when each may ask again, in game days (missing: never asked).
-        public TradeOffer NextTradeAsker(IReadOnlyDictionary<Adventurer, double> cooldownUntil, double now, Func<Adventurer, bool> free)
+        // cooldownUntil: when each may ask again, in game days (missing: never asked). wishes: also for what is not on display.
+        public TradeOffer NextTradeAsker(IReadOnlyDictionary<Adventurer, double> cooldownUntil, double now, Func<Adventurer, bool> free, bool wishes = true)
         {
             TradeOffer best = null;
             (int need, double since) bestKey = default;
             foreach (var a in Adventurers)
             {
                 double until = cooldownUntil.TryGetValue(a, out double u) ? u : double.MinValue;
-                if (a.ClassPending || now < until || !(NextTradeOffer(a) is TradeOffer offer)) continue;
+                if (a.ClassPending || now < until || !((NextTradeOffer(a) ?? (wishes ? WishOffer(a) : null)) is TradeOffer offer)) continue;
                 string id = !offer.Selling && offer.Items.Count > 0 ? offer.Items[0].resourceId : null;
                 int need = id == ShowcaseTuning.CanteenId ? 0 : id == NeedsTuning.WheatId ? 1 : 2;
                 if (best != null && (need == bestKey.need ? until >= bestKey.since : need > bestKey.need)) continue;
@@ -62,6 +63,10 @@ namespace AdventurersGuild.Core
             }
             return best;
         }
+
+        // Something it does not see on display, for the Boss to bring from the storeroom.
+        public TradeOffer WishOffer(Adventurer a, IReadOnlyCollection<Wish> refused = null) =>
+            NextWish(a, refused) is Wish wish ? new TradeOffer(a, false) { Wish = wish } : null;
 
         // Total copper price for a sale offer when buying only chosenUnits per resource (or the full offer when chosenUnits is null).
         public int TradePrice(TradeOffer o, IReadOnlyDictionary<string, int> chosenUnits = null)
@@ -82,7 +87,7 @@ namespace AdventurersGuild.Core
         // Why the offer cannot be accepted now (on screen), or null.
         public string TradeBlocker(TradeOffer o, IReadOnlyDictionary<string, int> chosenUnits = null)
         {
-            if (o == null) return "No hay trato";
+            if (o == null || o.Wish != null) return "No hay trato";
             var a = o.Adventurer;
             if (!o.Selling)
             {

@@ -37,7 +37,8 @@ namespace AdventurersGuild.Core.Tests
                 try
                 {
                     Assert.AreEqual(Fingerprint(a), Fingerprint(b), $"{type}: same seed, same piece");
-                    if (type is not (FurnitureType.KitchenHearth or FurnitureType.AuctionPodium or FurnitureType.RunicAnvil or FurnitureType.ClassCrystal or FurnitureType.Counter)) // one look so far; the counter changes with its level
+                    if (type is not (FurnitureType.KitchenHearth or FurnitureType.AuctionPodium or FurnitureType.RunicAnvil or FurnitureType.ClassCrystal or FurnitureType.Counter
+                        or FurnitureType.StorageRack or FurnitureType.StoreWeaponRack or FurnitureType.StoreArmourStand)) // one look so far; the counter changes with its level, the storeroom's with its goods
                         Assert.AreNotEqual(Fingerprint(a), Fingerprint(c), $"{type}: another seed, another variant");
                     if (!Furniture.IsModelled(type)) // modelled in Blender since 0.3.1, with its own materials
                         Assert.AreNotEqual(Fingerprint(a), Fingerprint(other), $"{type}: another guild style, other materials");

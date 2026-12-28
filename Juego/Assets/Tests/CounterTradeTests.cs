@@ -134,7 +134,7 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(o.Items.Sum(i => i.units * Buy(g, i.resourceId)), o.Price);
 
             string first = o.Items[0].resourceId;
-            g.Stock[Guild.StoneId] = Guild.StockCapacity - 1;
+            g.Stock[Guild.StoneId] = Guild.BaseStockCapacity - 1;
             CollectionAssert.AreEqual(new[] { (first, 1) }, Items(g.NextTradeOffer(a)));
             g.Stock.Clear();
             g.Copper = Buy(g, first);
@@ -260,7 +260,7 @@ namespace AdventurersGuild.Core.Tests
             g.Copper = 0;
             Blocked(sale, "No alcanza la caja");
             g.Copper = 1000;
-            g.Stock[Guild.StoneId] = Guild.StockCapacity - 4;
+            g.Stock[Guild.StoneId] = Guild.BaseStockCapacity - 4;
             Blocked(sale, "Almacén lleno");
             g.Stock.Clear();
             seller.Pack[Guild.WoodId] = 4;

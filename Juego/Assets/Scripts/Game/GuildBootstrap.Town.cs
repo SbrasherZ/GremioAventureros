@@ -560,7 +560,8 @@ public partial class GuildBootstrap
             return npc != null && npc.Current is AdventurerNpc.State.Idle or AdventurerNpc.State.Chatting
                 && !IsPreparedForOuting(a) && !GoesToBed(npc) ? npc : null;
         }
-        if (!(guild.NextTradeAsker(tradeAskCooldownUntil, CurrentGameDays(), a => FreeNpc(a) != null) is TradeOffer offer)) return;
+        if (!(guild.NextTradeAsker(tradeAskCooldownUntil, CurrentGameDays(), a => FreeNpc(a) != null, WishesDue) is TradeOffer offer)) return;
+        if (offer.Wish != null) nextWishAt = Time.time + WishEvery;
         var req = new CounterRequest { Kind = CounterRequestKind.Trade, Offer = offer, PatienceCap = TradeAskPatience };
         req.Party.Add(FreeNpc(offer.Adventurer));
         counterRequests.Add(req);
@@ -590,14 +591,16 @@ public partial class GuildBootstrap
         if (!asker || asker.Current != AdventurerNpc.State.AskingPlot)
         {
             counterRequests.Remove(req);
+            PutBack();
             return;
         }
-        if (GoesToBed(asker))
+        if (GoesToBed(asker) && !req.Fetching)
         {
             counterRequests.Remove(req);
             asker.SendToBed();
             return;
         }
+        if (req.Offer.Wish != null) { UpdateWish(req, ShopCounterPiece); return; }
         var offer = guild.NextTradeOffer(asker.Data); // null too once a receptionist is hired
         var counter = ShopCounterPiece;
         if (!counter || offer == null || offer.Selling != req.Offer.Selling)
@@ -675,6 +678,7 @@ public partial class GuildBootstrap
     void OpenTradeNote()
     {
         ResetTradeSelection();
+        LayOnCounter();
         showTradeNote = true;
         showReports = showWall = showTown = showLog = false;
         inspectedNpc = null;
@@ -695,6 +699,7 @@ public partial class GuildBootstrap
         if (!showTradeNote) return false;
         var req = ArrivedTradeRequest;
         if (req == null) { CloseTradeNote(); return false; }
+        if (req.Offer.Wish != null) { WishNoteKeys(keyboard, req); return true; }
         if (keyboard.escapeKey.wasPressedThisFrame) CloseTradeNote();
         else if (keyboard.eKey.wasPressedThisFrame) AcceptTradeRequest(req); // does nothing while blocked
         else if (keyboard.rKey.wasPressedThisFrame) { CloseTradeNote(); OpenShowcaseMenu(); }
@@ -810,6 +815,7 @@ public partial class GuildBootstrap
     {
         var req = ArrivedTradeRequest;
         if (!showTradeNote || req == null) return;
+        if (req.Offer.Wish != null) { DrawWishNote(req); return; }
 
         BeginCentredNote(TradeNoteKind);
         DrawTradeRequestContent(req, out bool accept, out bool refuse);
@@ -824,7 +830,7 @@ public partial class GuildBootstrap
     }
 
     // A parchment note in the middle of the screen; EndCentredNote adds the Esc hint and closes it.
-    void BeginCentredNote(int kind)
+    void BeginCentredNote(int kind, bool left = false)
     {
         centredNoteKind = kind;
         EnsurePartyNoteStyles();
@@ -840,7 +846,7 @@ public partial class GuildBootstrap
         GUILayout.BeginVertical();
         GUILayout.FlexibleSpace();
         GUILayout.BeginHorizontal();
-        GUILayout.FlexibleSpace();
+        if (left) GUILayout.Space(Mathf.Round(20f * s)); else GUILayout.FlexibleSpace();
         GUILayout.BeginVertical(noteBoxStyle, GUILayout.Width(width));
         bool fits = measured > 0f && measured <= maxH; // no scroll bar when every row is on screen
         centredNoteScroll = GUILayout.BeginScrollView(centredNoteScroll, false, false, GUIStyle.none,

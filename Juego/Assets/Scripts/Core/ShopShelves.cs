@@ -119,7 +119,7 @@ namespace AdventurersGuild.Core
         {
             bool armour = IsArmourKind(id, out _, out _);
             int coming = SupplyOrders.Where(o => IsArmourKind(o.Id, out _, out _) == armour).Sum(o => o.Units);
-            return Math.Max(0, (armour ? WeaponStorageCapacity - ArmourStorage.Count : StockCapacity - StockUnits) - coming);
+            return Math.Max(0, (armour ? ArmourStorageCapacity - ArmourStorage.Count : StockCapacity - StockUnits) - coming);
         }
 
         // Why the order cannot be placed (on screen), or null.
@@ -172,7 +172,7 @@ namespace AdventurersGuild.Core
                 if (o.DueHours > ElapsedHours) continue;
                 int got = 0;
                 if (IsArmourKind(o.Id, out var weight, out var slot))
-                    for (; got < o.Units && ArmourStorage.Count < WeaponStorageCapacity; got++)
+                    for (; got < o.Units && ArmourStorage.Count < ArmourStorageCapacity; got++)
                         ArmourStorage.Add(GearItem.OfArmour(slot, weight, Rarity.Common, ArmouryTuning.CrownLook(Day, (int)weight * 8 + (int)slot, o.Units - got)));
                 else got = AddStock(o.Id, o.Units);
                 if (got > 0) SuppliesArrived.Add((o.Id, got));

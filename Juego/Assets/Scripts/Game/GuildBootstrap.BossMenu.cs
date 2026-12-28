@@ -54,6 +54,7 @@ public partial class GuildBootstrap
     int bossMenuStylesVersion = -1;
 
     // Seated in the Boss chair (GuildBootstrap.Seats): the office is the administrative work done from it.
+    public bool BossSeated => AtBossChair;
     bool AtBossChair => seatPhase == SeatPhase.Seated && seat && seat == GuildHall.BossSeat && !AdventurerMode;
 
     const float MailboxCenterHeight = 0.9f;

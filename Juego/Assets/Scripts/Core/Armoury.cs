@@ -342,7 +342,7 @@ namespace AdventurersGuild.Core
         {
             int offer = (int)Math.Round(ArmourValue(piece) * WeaponBuyShare / 100.0, MidpointRounding.AwayFromZero);
             if (piece.Rarity >= WeaponBuyMinRarity && (BuyTopWeapons || piece.Rarity < Rarity.Legendary)
-                && ArmourStorage.Count < WeaponStorageCapacity && WeaponBuyShare >= WeaponAsk(a) && Copper >= offer)
+                && ArmourStorage.Count < ArmourStorageCapacity && WeaponBuyShare >= WeaponAsk(a) && Copper >= offer)
             {
                 Copper -= offer;
                 a.Copper += offer;

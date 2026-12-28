@@ -900,7 +900,6 @@ namespace AdventurersGuild.Core
         public const double JobLootChance = 0.25, DungeonLootChance = 0.5;
         public const int DefaultWeaponBuyShare = 25, MinWeaponBuyShare = 10, MaxWeaponBuyShare = 60, WeaponBuyShareStep = 5;
         public const Rarity DefaultWeaponBuyMinRarity = Rarity.Uncommon;
-        public const int WeaponStorageCapacity = 40;
         public bool BossAtShop; // set each frame by Game; not saved
         public bool GuildShopOpen => BossAtShop || ReceptionistHired;
         public const int HomeSpareWeapons = 2, ShopDepositWeapons = 6;

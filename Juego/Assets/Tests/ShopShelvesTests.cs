@@ -93,7 +93,7 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual("La Corona no lo envía", g.SupplyBlocker(Guild.ArmourKindId(Armour.Plate, GearSlot.Chest), 1), "not before the pack");
 
             // Room lost on the way: the rest waits at the door.
-            g.Stock[Guild.StoneId] = Guild.StockCapacity - 30;
+            g.Stock[Guild.StoneId] = Guild.BaseStockCapacity - 30;
             Pass(g, 23);
             Assert.AreEqual((30, 70), (g.Stored(Torch), g.SuppliesPending(Torch)));
             g.Stock.Clear();

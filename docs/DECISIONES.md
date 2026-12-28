@@ -1229,3 +1229,20 @@ Murallas, también aprobadas («sí, dejá así las murallas»): la plata queda 
   - Un novato es de nivel menor a 6 y al menos 3 niveles por debajo de quien lo cuida. Nunca es el aventurero de un espectador.
   - Cada 20 a 45 s alguien libre en la sala dice algo de su meta o su ánimo.
 - Guardado 90. Las partidas viejas reciben su meta al primer amanecer.
+
+## 2026-12-27: Almacén que muestra lo guardado y venta en mano, construidos
+- Aprobado por el autor («Sí, así»; «sí, seguí con el almacén y la venta en mano»).
+- **Muebles** que coloca el jugador (`Core/Storeroom.cs`, `Game/StoreFurniture.cs`): la estantería muestra 12 productos con su nombre y cuatro tamaños de pila (desde 1, 5, 15 y 40 unidades); el armero, 10 armas reales; el perchero, un conjunto real. Quitarlos no borra nada, solo impide guardar más.
+- **Capacidad**: sala vacía 150 recursos, 40 armas y 40 piezas de armadura; estantería +100, armero +10, perchero +5. Antes las armaduras usaban el tope de las armas.
+- **Venta en mano** (`Core/HandSale.cs`): el cliente pide algo que no está en exposición; el Jefe dice que espere o que no tiene, trae la pieza del almacén, pone el precio y el cliente decide. La nota no dice si hay en el almacén. La pieza sigue en la lista del almacén hasta que se paga.
+- Con la recepcionista contratada los clientes también piden, y ella avisa al Jefe en el registro. Ella vende solo lo expuesto.
+- **Números provisionales, a confirmar por el autor**: estantería 120 de cobre (antes gratis) o 12 tablones; armero 100 o 7 tablones y 4 de hierro; perchero 40 o 4 tablones. Entre un pedido y el siguiente pasan al menos 120 s, para no tapar a los que vienen a comprar y vender. El cliente espera 90 s a que lo atiendan y 60 s a que vuelva el Jefe (el reloj para con el almacén o la nota abiertos). Rechaza lo que pasa de 1,2 veces el precio sugerido. Tras 3 ofertas rechazadas se va; tras un «No tengo» pide una sola cosa más. Si el Jefe no vuelve, le queda un recuerdo malo de peso 1.
+- El guardado no cambia.
+
+## 2026-12-27: La noche y el medidor de invasión (aprobado, sin construir)
+- Autor: la corrupción cuenta desde el rango F, «cada mazmorra da un poquito»; las mazmorras nocturnas son menos pero obligatorias, hay que cerrarlas para que no suba la barra; de noche se fortalecen los no muertos y los vampiros, los goblins pueden estar durmiendo; todo lo nocturno paga más por ser de noche, encargos incluidos.
+- **Medidor**, por mazmorra sin limpiar al amanecer: F 1, E 2, D 4, C 7, B 11, A 16, S 22; limpiarla baja lo mismo; tope por día 25. Hoy: F 0, E 4, D o más 8, tope 14.
+- **Mazmorras nocturnas**: una por noche, dos desde rango D (hoy 2). Aviso de la recepcionista a las 21 h; los despiertos la eligen primero y, si no alcanzan, se levanta a los que falten.
+- **Encargos nocturnos**: unos 4 por noche (hoy 1); no mueven el medidor. **Turno de noche**: un tercio de los aventureros duerme de día.
+- **Paga**: todo lo nocturno +50 %; los esqueletos, +75 %. **Dificultad de noche**: esqueletos +25 % (salen también de día, sin ese aumento); goblins, hobgoblins y lobos dormidos, −20 %.
+- **Enemigos** (autor): se siguen sumando monstruos. Zombis, espectros y vampiros no se tienen en cuenta todavía para las mazmorras de rango F, que usan los comunes: goblins, lobos, hobgoblins, esqueletos. Los zombis y los vampiros tendrán además su propia trama a futuro (un apocalipsis zombi, un lord vampiro). Zombis y espectros pueden salir también de día.

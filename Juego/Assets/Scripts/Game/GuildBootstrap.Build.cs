@@ -24,6 +24,8 @@ public partial class GuildBootstrap
         BeastSkullCost = 80, TreasureChestCost = 90, HourglassCost = 70, LiquorTableCost = 40, BossPortraitCost = 50;
     // Stone versions split from the wooden ones, and the small well (author, 2026-12-07), copper.
     const int StoneBenchCost = 30, StonePlanterCost = 25, SmallWellCost = 80, AlchemyTableCost = 90;
+    // Storeroom furniture (provisional, 2026-12-27), copper.
+    const int StoreShelfCost = 120, StoreWeaponRackCost = 100, StoreArmourStandCost = 40;
     const float MarkerY = 0.05f; // clears square cobbles (0.03 m) and main road crown (0.036 m) as well as hall planks
 
     enum BuildTab { Functional, Indoor, Outdoor }
@@ -74,7 +76,7 @@ public partial class GuildBootstrap
         (FurnitureType.AlchemyTable, null, AlchemyTableCost, "Estación de alquimia (E): prepara pociones y antídotos"),
         // Essential free guild pieces for empty-start customizable halls (appended last so saved catalog indices stay valid).
         (FurnitureType.Counter, null, 0, "Mostrador (gratis): misiones a la izquierda y tienda a la derecha, con vista previa de filas"),
-        (FurnitureType.StorageRack, null, 0, "Estantería de Almacén (gratis): abre [E] Almacén y se llena visualmente según tu stock"),
+        (FurnitureType.StorageRack, null, StoreShelfCost, "+100 recursos en el almacén; muestra 12 productos con su nombre"),
         (FurnitureType.ClassCrystal, null, 0, "Cristal de Vocación (gratis): permite verificar o elegir tu clase"),
         (FurnitureType.BossDesk, null, 0, "Escritorio y Sillón del Jefe (gratis): abre la Oficina del Jefe"),
         (FurnitureType.PurificationAltar, null, 0, "Altar de Purificación (gratis): abre Núcleos de Mazmorra (gacha) con Sellos Purificadores"),
@@ -85,6 +87,8 @@ public partial class GuildBootstrap
         (FurnitureType.RunicAnvil, null, 2000, "Yunque rúnico (E): abre Forja Rúnica, temple e infusión elemental [F9]"),
         (FurnitureType.KitchenHearth, null, 1200, "Fogón de cocina (E): abre Cocina, Oficios y Taberna Viva [F5]"),
         (FurnitureType.AuctionPodium, null, 3000, "Podio de subastas (E): abre Subastas en Vivo y Torneos [F7]"),
+        (FurnitureType.StoreWeaponRack, null, StoreWeaponRackCost, "+10 armas en el almacén; muestra las armas guardadas"),
+        (FurnitureType.StoreArmourStand, null, StoreArmourStandCost, "+5 piezas de armadura en el almacén; muestra un conjunto guardado"),
     };
 
     static readonly int[][] TabEntries =
@@ -98,7 +102,7 @@ public partial class GuildBootstrap
     {
         var item = Catalog[entry];
         if (item.building != null) return BuildTab.Functional;
-        if (item.model is FurnitureType.StorageRack or FurnitureType.ClassCrystal or FurnitureType.BossDesk or FurnitureType.PurificationAltar
+        if (IsStoreFurniture(item.model) || item.model is FurnitureType.ClassCrystal or FurnitureType.BossDesk or FurnitureType.PurificationAltar
             or FurnitureType.BossTrophy or FurnitureType.DisplayMannequin or FurnitureType.TreasuryVault or FurnitureType.TrainingDummy
             or FurnitureType.RunicAnvil or FurnitureType.KitchenHearth or FurnitureType.AuctionPodium)
             return BuildTab.Functional;
@@ -131,6 +135,7 @@ public partial class GuildBootstrap
         "Storage Rack", "Vocation Crystal", "Purification Altar",
         "Boss Trophy", "Display Mannequin", "Treasury Vault", "Training Dummy",
         "Runic Anvil", "Kitchen Hearth", "Auction Podium",
+        "Storeroom Weapon Rack", "Armour Stand",
     };
 
     static string FurnitureLabel(FurnitureType type) =>
@@ -147,6 +152,9 @@ public partial class GuildBootstrap
             Building.MissionBoard => "+20% reward and +1 dungeon per day",
             Building.AppraisalCrystal => "+15% weapon and dungeon appraisal accuracy",
             Building.Tavern => "+5% guild share on Crown contracts",
+            _ when Catalog[entry].model == FurnitureType.StorageRack => "+100 resources in the storeroom; shows 12 products with their names",
+            _ when Catalog[entry].model == FurnitureType.StoreWeaponRack => "+10 weapons in the storeroom; shows the stored weapons",
+            _ when Catalog[entry].model == FurnitureType.StoreArmourStand => "+5 armour pieces in the storeroom; shows a stored outfit",
             _ => Catalog[entry].model == FurnitureType.AlchemyTable
                 ? "Alchemy station (E): brew potions and antidotes"
                 : Catalog[entry].effect,
@@ -354,6 +362,7 @@ public partial class GuildBootstrap
     void Place(int entry, Vector3 position, Quaternion rotation, int seed)
     {
         placed.Add((entry, seed, Make(entry, position, rotation, seed)));
+        CountStoreFurniture();
         RefreshAmbience();
         nextLampScan = 0f; // register any new light on the next frame so day/night scaling applies immediately
     }
@@ -390,11 +399,6 @@ public partial class GuildBootstrap
         else if (item.model == FurnitureType.MissionBoard && !GuildHall.HallBoard)
         {
             GuildHall.SetHallBoard(piece, position, yaw);
-        }
-        else if (item.model == FurnitureType.StorageRack)
-        {
-            lastStorageRackTotal = -1;
-            UpdateStorageRackVisuals();
         }
         else if (item.model == FurnitureType.BossDesk)
         {
@@ -956,6 +960,7 @@ public partial class GuildBootstrap
         piece.SetActive(false);
         Destroy(piece);
         placed.RemoveAt(index);
+        CountStoreFurniture();
         RefreshAmbience();
         nextLampScan = 0f;
         Log(entry.building != null ? $"Quitado: {NameOf(entryIndex)} (devuelve {Currency.Format(refund)})"
@@ -977,6 +982,7 @@ public partial class GuildBootstrap
         piece.SetActive(false);
         Destroy(piece);
         placed[index] = (entry, newSeed, rebuilt);
+        CountStoreFurniture();
         nextLampScan = 0f;
         Log(statue ? $"{NameOf(entry)}: ahora {DisplayText.Of(Furniture.StatueClassOf(newSeed))}" : $"Variante nueva: {NameOf(entry)}");
         Save();

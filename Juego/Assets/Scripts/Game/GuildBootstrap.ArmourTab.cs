@@ -197,8 +197,8 @@ public partial class GuildBootstrap
         float saleW = Mathf.Round(ShowcaseToggleButtonWidth * s);
         GUILayout.Space(gap * 2f);
         GUILayout.Label(Loc.IsEnglish
-            ? $"Armour in storeroom ({guild.ArmourStorage.Count}/{Guild.WeaponStorageCapacity})"
-            : $"Armaduras en el almacén ({guild.ArmourStorage.Count}/{Guild.WeaponStorageCapacity})", pauseHeadingStyle);
+            ? $"Armour in storeroom ({guild.ArmourStorage.Count}/{guild.ArmourStorageCapacity})"
+            : $"Armaduras en el almacén ({guild.ArmourStorage.Count}/{guild.ArmourStorageCapacity})", pauseHeadingStyle);
         foreach (var piece in new List<GearItem>(guild.ArmourStorage))
         {
             GUILayout.Space(gap);

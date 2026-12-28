@@ -104,6 +104,12 @@ public partial class GuildBootstrap : MonoBehaviour
         public bool PlotNoOtherLeft, PlotRepicked;
         public readonly HashSet<int> OfferedPlotIds = new HashSet<int>();
         public TradeOffer Offer;      // Trade only; refreshed while it waits
+        // A wish (Offer.Wish, HandSale.cs): asked to wait, seconds left, prices turned down, its last answer, what the Boss said no to.
+        public bool Fetching;
+        public float FetchLeft;
+        public int OffersMade;
+        public string Reply;
+        public readonly List<Wish> Refused = new List<Wish>();
         public Vector3 Spot;          // Trade only: where it was sent, to follow a moved shop counter
     }
 
@@ -206,15 +212,14 @@ public partial class GuildBootstrap : MonoBehaviour
             float reachSq = StorageReach * StorageReach;
             for (int i = 0; i < placed.Count; i++)
             {
-                if (Catalog[placed[i].entry].model != FurnitureType.StorageRack || !placed[i].piece) continue;
+                if (!IsStoreFurniture(Catalog[placed[i].entry].model) || !placed[i].piece) continue;
                 var d = pos - placed[i].piece.transform.position;
                 if (d.x * d.x + d.z * d.z <= reachSq) return true;
             }
+            var storage = GuildHall.CurrentPlan?.Rooms.FirstOrDefault(r => r.Kind == RoomKind.Storage); // the room itself keeps things, bare or not
+            if (storage != null) return GuildHall.InnerRect(storage.Rect).Contains(new Vector2(pos.x, pos.z));
             if (!GuildHall.StartEmpty)
             {
-                var storage = GuildHall.CurrentPlan?.Rooms.FirstOrDefault(r => r.Kind == RoomKind.Storage);
-                if (storage != null)
-                    return GuildHall.InnerRect(storage.Rect).Contains(new Vector2(pos.x, pos.z));
                 var d = pos - GuildHall.StorageSpot;
                 return d.x * d.x + d.z * d.z < reachSq;
             }
@@ -222,35 +227,9 @@ public partial class GuildBootstrap : MonoBehaviour
         }
     }
 
-    int lastStorageRackTotal = -1;
-    void UpdateStorageRackVisuals()
-    {
-        if (guild == null) return;
-        int total = (guild.Storage?.Count ?? 0) + (guild.ArmourStorage?.Count ?? 0);
-        if (guild.Stock != null)
-            foreach (var kv in guild.Stock) total += kv.Value;
-        for (int i = 0; i < placed.Count; i++)
-        {
-            if (!placed[i].piece) continue;
-            if (Catalog[placed[i].entry].model == FurnitureType.TreasuryVault)
-            {
-                var tv = placed[i].piece.GetComponent<TreasuryVaultVisual>();
-                if (tv) tv.SetCopper(guild.Copper);
-            }
-        }
-        if (total == lastStorageRackTotal) return;
-        lastStorageRackTotal = total;
-        for (int i = 0; i < placed.Count; i++)
-        {
-            if (Catalog[placed[i].entry].model != FurnitureType.StorageRack || !placed[i].piece) continue;
-            var vis = placed[i].piece.GetComponent<StorageRackVisual>();
-            if (vis) vis.SetFillLevel(total);
-        }
-    }
-
     void UpdateDisplayStand()
     {
-        UpdateStorageRackVisuals();
+        UpdateStoreroom();
         var current = guild.Storage.Count > 0 ? guild.Storage[0] : null;
         if (current != shown) Show(current);
         if (shownModel) shownModel.transform.Rotate(0, 40 * Time.deltaTime, 0);
@@ -406,6 +385,7 @@ public partial class GuildBootstrap : MonoBehaviour
             placed.Add((entry, p.Seed, candidate));
             if (takesFloor) AddOutdoorTakenRects(taken, model, candidate);
         }
+        CountStoreFurniture();
         if (!hasCounter && !GuildHall.StartEmpty) PlaceFurnishedCounter(taken);
         RefreshAmbience();
         if (refunded > 0)
@@ -3255,6 +3235,7 @@ public partial class GuildBootstrap : MonoBehaviour
         DrawBossMenu();
         DrawStorageMenu();
         DrawShowcaseMenu();
+        DrawFetchReminder();
         DrawTradeNote(); // after the showcase: its button opens that window for the next GUI pass
         DrawInventoryMenu();
         DrawQuickBar();

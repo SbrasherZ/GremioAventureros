@@ -123,7 +123,7 @@ namespace AdventurersGuild.Core.Tests
             Assert.IsFalse(ana.Pack.ContainsKey("piel_lobo"));
 
             g.Copper = 100000;
-            g.Stock["esporas"] = Guild.StockCapacity;
+            g.Stock["esporas"] = Guild.BaseStockCapacity;
             ana.Pack["mineral_cobre"] = 45; // 3 + 45 = 48 -> capped at 40 in deposit (37 moved, 8 <= PackCapacity left in pack)
             g.SellPack(ana);
             Assert.AreEqual(Guild.ShopStockCap, shop.ShopStock.Values.Sum());
@@ -400,7 +400,7 @@ namespace AdventurersGuild.Core.Tests
 
             // Fails if purchase would exceed StockCapacity.
             g.Copper = 10000;
-            g.Stock["esporas"] = Guild.StockCapacity - 4 - 1; // total StockUnits = StockCapacity - 1
+            g.Stock["esporas"] = Guild.BaseStockCapacity - 4 - 1; // total StockUnits = StockCapacity - 1
             Assert.IsFalse(g.BossBuysAtShop(shop, pelt, 2));
             Assert.AreEqual(10000, g.Copper);
             Assert.AreEqual(ownerMid, owner.Copper);
@@ -413,7 +413,7 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(ownerMid + unitPrice, owner.Copper);
             Assert.AreEqual(1, shop.ShopForSale[pelt.Id]);
             Assert.AreEqual(5, g.Stock[pelt.Id]);
-            Assert.AreEqual(Guild.StockCapacity, g.StockUnits);
+            Assert.AreEqual(Guild.BaseStockCapacity, g.StockUnits);
 
             g.Stock.Remove("esporas");
             Assert.IsTrue(g.BossBuysAtShop(shop, pelt, 1));

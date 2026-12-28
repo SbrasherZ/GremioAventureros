@@ -14,7 +14,8 @@ public enum FurnitureType
     StoneBench, StonePlanter, SmallWell, AlchemyTable,
     StorageRack, ClassCrystal, PurificationAltar,
     BossTrophy, DisplayMannequin, TreasuryVault, TrainingDummy,
-    RunicAnvil, KitchenHearth, AuctionPodium
+    RunicAnvil, KitchenHearth, AuctionPodium,
+    StoreWeaponRack, StoreArmourStand
 }
 
 // A surface: one shared material and the metres one repeat of its texture covers.
@@ -126,6 +127,7 @@ public static partial class Furniture
         "Estantería de almacén", "Cristal de vocación", "Altar de purificación",
         "Trofeo de jefe", "Maniquí de exhibición", "Bóveda del tesoro", "Muñeco de entrenamiento",
         "Yunque rúnico", "Fogón de cocina", "Podio de subastas",
+        "Armero de almacén", "Perchero de armadura",
     };
 
     // Pieces that do not take floor: they can sit under or over others and need no collider.
@@ -161,14 +163,14 @@ public static partial class Furniture
     // DisplayCase and EntranceArch stay in code: their models show neither the stock nor its signs, and span 3.7 m of a 14 to 18 m avenue.
     // Pieces modelled in Blender: the same model in every guild, whatever its style. The rest are built by code from the style.
     public static bool IsModelled(FurnitureType type) =>
-        type is FurnitureType.TableSet or FurnitureType.FlowerPots or FurnitureType.Counter || ModelPath(type, 0, false, 0f) != null;
+        type is FurnitureType.TableSet or FurnitureType.FlowerPots or FurnitureType.Counter
+            or FurnitureType.StorageRack or FurnitureType.StoreWeaponRack or FurnitureType.StoreArmourStand || ModelPath(type, 0, false, 0f) != null;
 
     static string ModelPath(FurnitureType type, int variant, bool mounted, float width) => type switch
     {
         FurnitureType.Table => $"Modelos/Gremio/Mesa_v{variant}",
         FurnitureType.Chair => $"Modelos/Gremio/Silla_v{variant}",
         FurnitureType.MissionBoard => $"Modelos/Gremio/Tablon_v{variant}",
-        FurnitureType.StorageRack => $"Modelos/Gremio/Almacen_v{variant}",
         FurnitureType.PurificationAltar => $"Modelos/Gremio/AltarPurificacion_v{variant}",
         FurnitureType.BossTrophy => $"Modelos/Gremio/TrofeoJefe_v{variant}",
         FurnitureType.DisplayMannequin => $"Modelos/Gremio/Maniqui_v{variant}",
@@ -239,6 +241,7 @@ public static partial class Furniture
             return crystal;
         }
         if (type == FurnitureType.Counter) return GuildBuilding.Counter(GuildHall.CounterLevelOf(width), seed, style);
+        if (type is FurnitureType.StorageRack or FurnitureType.StoreWeaponRack or FurnitureType.StoreArmourStand) return GuildBuilding.Store(type, Names[(int)type]);
         string fbxPath = ModelPath(type, variant, mounted, width);
         if (fbxPath != null)
         {
@@ -324,10 +327,6 @@ public static partial class Furniture
                 EnsureWallPropFacesFront(root.transform);
                 AlignBottomY(root.transform, MissionBoardBottom);
                 AttachBlenderMissionNotices(root, notices, width, seed);
-                break;
-
-            case FurnitureType.StorageRack:
-                root.AddComponent<StorageRackVisual>().BuildTiers(seed);
                 break;
 
             case FurnitureType.AuctionPodium: // its model faces +z; furniture faces -z
@@ -1145,80 +1144,6 @@ public sealed class NonCollidingPlant : MonoBehaviour { }
 
 // Marks holographic queue-preview overlays on counter ghosts so they never inflate floor footprints.
 public sealed class QueuePreviewMarker : MonoBehaviour { }
-
-// Progressively fills a Blender Almacen storage rack across 4 tiers as guild storage grows.
-public sealed class StorageRackVisual : MonoBehaviour
-{
-    readonly List<GameObject> tiers = new List<GameObject>(4);
-    int lastTier = -1;
-
-    public void BuildTiers(int seed)
-    {
-        ProceduralMesh.Init();
-        var r = new System.Random(seed ^ 0xA14C);
-        var crateMat = MaterialFor(new Color(0.56f, 0.40f, 0.23f), 0f, Color.black, false, Furniture.Grain, 0.22f);
-        var darkCrateMat = MaterialFor(new Color(0.38f, 0.26f, 0.15f), 0f, Color.black, false, Furniture.Timber, 0.24f);
-        var sackMat = MaterialFor(new Color(0.76f, 0.67f, 0.48f), 0f, Color.black, false, Furniture.Weave, 0.06f);
-        var ironMat = MaterialFor(new Color(0.55f, 0.58f, 0.62f), 0.88f, Color.black, false, null, 0.55f);
-        var goldMat = MaterialFor(new Color(0.92f, 0.74f, 0.24f), 0.92f, Color.black, false, null, 0.68f);
-
-        GameObject MakeTier(string name)
-        {
-            var g = new GameObject(name);
-            g.transform.SetParent(transform, false);
-            g.SetActive(false);
-            tiers.Add(g);
-            return g;
-        }
-
-        void AddProp(Transform parent, Mesh mesh, Material mat, Vector3 pos, Vector3 scale, float yaw = 0f)
-        {
-            var go = new GameObject("Carga", typeof(MeshFilter), typeof(MeshRenderer));
-            go.transform.SetParent(parent, false);
-            go.transform.SetLocalPositionAndRotation(pos, Quaternion.Euler(0f, yaw, 0f));
-            go.transform.localScale = scale;
-            go.GetComponent<MeshFilter>().sharedMesh = mesh;
-            go.GetComponent<MeshRenderer>().sharedMaterial = mat;
-        }
-
-        // Tier 1 (1..14 items): a small crate & grain sack on the bottom shelf.
-        var t1 = MakeTier("Nivel1").transform;
-        AddProp(t1, cube, crateMat, new Vector3(-0.62f, 0.46f, 0f), new Vector3(0.46f, 0.36f, 0.44f), (float)(r.NextDouble() - 0.5) * 8f);
-        AddProp(t1, sphere, sackMat, new Vector3(-0.10f, 0.44f, 0.04f), new Vector3(0.30f, 0.34f, 0.28f));
-
-        // Tier 2 (15..49 items): crates & barrel on bottom + iron ingots on middle shelf.
-        var t2 = MakeTier("Nivel2").transform;
-        AddProp(t2, cube, darkCrateMat, new Vector3(0.55f, 0.48f, -0.02f), new Vector3(0.52f, 0.40f, 0.46f), 4f);
-        AddProp(t2, cylinder, darkCrateMat, new Vector3(-0.72f, 1.15f, 0f), new Vector3(0.34f, 0.20f, 0.34f));
-        for (int i = 0; i < 3; i++)
-            AddProp(t2, cube, ironMat, new Vector3(-0.18f + i * 0.14f, 1.00f, -0.04f), new Vector3(0.11f, 0.09f, 0.22f), 5f);
-
-        // Tier 3 (50..149 items): fuller middle shelf + top supply bundles.
-        var t3 = MakeTier("Nivel3").transform;
-        AddProp(t3, cube, crateMat, new Vector3(0.58f, 1.16f, 0.02f), new Vector3(0.48f, 0.38f, 0.42f), -6f);
-        AddProp(t3, sphere, sackMat, new Vector3(0.18f, 1.12f, 0.06f), new Vector3(0.28f, 0.32f, 0.26f));
-        AddProp(t3, cube, darkCrateMat, new Vector3(-0.56f, 1.78f, 0f), new Vector3(0.44f, 0.32f, 0.40f), 3f);
-
-        // Tier 4 (150+ items): gold ingots & overflowing top crates/sacks.
-        var t4 = MakeTier("Nivel4").transform;
-        AddProp(t4, cube, crateMat, new Vector3(0.56f, 1.79f, 0f), new Vector3(0.46f, 0.34f, 0.42f), -4f);
-        AddProp(t4, sphere, sackMat, new Vector3(0.05f, 1.77f, 0.02f), new Vector3(0.32f, 0.32f, 0.28f));
-        for (int i = 0; i < 2; i++)
-            AddProp(t4, cube, goldMat, new Vector3(-0.16f + i * 0.15f, 1.08f, -0.06f), new Vector3(0.11f, 0.08f, 0.20f), -8f);
-        AddProp(t4, cube, crateMat, new Vector3(-0.62f, 0.77f, 0f), new Vector3(0.34f, 0.26f, 0.34f), 9f);
-
-        SetFillLevel(0);
-    }
-
-    public void SetFillLevel(int totalItems)
-    {
-        int tier = totalItems <= 0 ? 0 : totalItems < 15 ? 1 : totalItems < 50 ? 2 : totalItems < 150 ? 3 : 4;
-        if (tier == lastTier) return;
-        lastTier = tier;
-        for (int i = 0; i < tiers.Count; i++)
-            if (tiers[i]) tiers[i].SetActive(i < tier);
-    }
-}
 
 // Progressively fills a Blender TreasuryVault dais with growing gold coin mounds & bars as guild.Copper rises.
 public sealed class TreasuryVaultVisual : MonoBehaviour

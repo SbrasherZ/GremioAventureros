@@ -49,6 +49,18 @@ public static class GearText
     static string Pronoun(char form) => form switch { 'f' => "la", 'M' => "los", 'F' => "las", _ => "lo" };
     public static string ArmourPronoun(GearItem piece) => Pronoun(Form(piece));
 
+    // What a customer asks for, in general: "un peto", "unas botas de cuero".
+    public static string WantedArmour(GearSlot slot, Armour weight)
+    {
+        if (Loc.IsEnglish)
+        {
+            string name = ArmourBaseNamesEn[(int)slot, (int)weight].ToLowerInvariant();
+            return (slot is GearSlot.Hands or GearSlot.Legs or GearSlot.Feet ? "" : StartsWithVowel(name) ? "an " : "a ") + name;
+        }
+        string article = ArmourNameForms[(int)slot][(int)weight] switch { 'f' => "una", 'M' => "unos", 'F' => "unas", _ => "un" };
+        return $"{article} {ArmourBaseNames[(int)slot, (int)weight].ToLowerInvariant()}";
+    }
+
     // "un peto de hierro (Común)", "una túnica (Común)", "unas botas de cuero (Raro)".
     public static string ArmourPhrase(GearItem piece)
     {

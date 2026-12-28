@@ -914,13 +914,13 @@ namespace AdventurersGuild.Core.Tests
         public void FullStorageSendsLeftoverToMerchant()
         {
             var g = new Guild { Copper = 1000000 };
-            for (int i = 0; i < Guild.WeaponStorageCapacity; i++)
+            for (int i = 0; i < Guild.BaseWeaponCapacity; i++)
                 g.Storage.Add(WeaponGenerator.Generate(WeaponFamily.Sword, i + 10, null, Rarity.Rare));
 
             var a = SorcererWithAsk(g, Guild.WeaponAskMin, Guild.DefaultWeaponBuyShare);
             var rare = DropLeftover(g, a, Rarity.Rare, new Random(4));
             int merchantPay = (int)Math.Round(rare.Value * Guild.MerchantWeaponShare);
-            Assert.AreEqual(Guild.WeaponStorageCapacity, g.Storage.Count);
+            Assert.AreEqual(Guild.BaseWeaponCapacity, g.Storage.Count);
             CollectionAssert.DoesNotContain(g.Storage, rare);
             Assert.AreEqual(merchantPay, a.Copper);
             Assert.AreEqual(1000000, g.Copper);

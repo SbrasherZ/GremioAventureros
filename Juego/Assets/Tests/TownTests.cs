@@ -131,10 +131,10 @@ namespace AdventurersGuild.Core.Tests
 
             // The stock is full: what does not fit stays with them.
             g.Copper = 100000;
-            g.Stock["hueso_antiguo"] = Guild.StockCapacity - g.StockUnits - 1;
+            g.Stock["hueso_antiguo"] = Guild.BaseStockCapacity - g.StockUnits - 1;
             h = new Haul();
             g.SellPack(iris, h);
-            Assert.AreEqual((1, 1, true, Guild.StockCapacity), (h.Bought, h.Kept, h.Full, g.StockUnits));
+            Assert.AreEqual((1, 1, true, Guild.BaseStockCapacity), (h.Bought, h.Kept, h.Full, g.StockUnits));
 
             // At dawn the merchant buys whatever they still carry, at MerchantPrice of the new day's price, with money from outside.
             int before = ana.Copper + iris.Copper, till = g.Copper;

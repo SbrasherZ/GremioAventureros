@@ -218,7 +218,7 @@ public sealed class GuildBuilding : MonoBehaviour
         if (looksWeight == weight && looks != null && looks.Values.All(m => m)) return;
         looks = new Dictionary<string, Material>();
         looksWeight = weight;
-        foreach (string file in new[] { "materiales_", "materiales_mostrador_" })
+        foreach (string file in new[] { "materiales_", "materiales_mostrador_", "materiales_almacen_" })
             foreach (var l in JsonUtility.FromJson<Looks>(Resources.Load<TextAsset>(Folder + file + Weights[weight]).text).materiales)
                 if (!looks.ContainsKey(l.n)) looks[l.n] = MaterialOf(l);
     }
@@ -295,6 +295,25 @@ public sealed class GuildBuilding : MonoBehaviour
         return root;
     }
 
+
+    // The storeroom's furniture, bare: StoreFurniture lays the guild's goods on it. Front towards -z.
+    public static GameObject Store(FurnitureType type, string name)
+    {
+        var root = new GameObject(name);
+        var solid = root.AddComponent<PieceColliders>();
+        var (model, size, back) = type switch
+        {
+            FurnitureType.StorageRack => ("EstanteAlmacen", new Vector3(2f, 2.16f, 0.5f), 0f),
+            FurnitureType.StoreWeaponRack => ("ArmeroAlmacen", new Vector3(2.69f, 1.48f, 0.44f), 0f),
+            _ => ("Perchero", new Vector3(0.56f, 1.8f, 0.46f), 0.02f),
+        };
+        root.AddComponent<Piece>().Show(model);
+        solid.Boxes.Add((new Vector3(0f, size.y * 0.5f, back), size));
+        if (type == FurnitureType.StorageRack) root.AddComponent<StoreShelf>();
+        else if (type == FurnitureType.StoreWeaponRack) root.AddComponent<StoreWeaponRack>();
+        else root.AddComponent<StoreArmourStand>();
+        return root;
+    }
 
     // One mesh per room, roof or not, and material; kept until the graphics level changes.
     static void Merge(int weight)

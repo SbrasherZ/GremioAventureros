@@ -1,3 +1,4 @@
+using System.Reflection;
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -152,7 +153,7 @@ public class TownPlayTests : GuildSceneFixture
         var houseAfterStyle = Game.Houses[home].house;
         Assert.IsNotNull(houseAfterStyle);
         Assert.AreNotSame(houseBeforeStyle, houseAfterStyle, "RefreshTown must rebuild the house when its seed changes");
-        Assert.AreEqual(home.Seed, Game.Houses[home].seed);
+        Assert.AreEqual(unchecked(home.Seed * 4 + (home.DoorTurn & 3)), Game.Houses[home].seed, "the design and the side its door faces");
 
         Time.timeScale = 1;
         var plot = Territory.PlotByPlanId(home.Plot);
@@ -168,7 +169,7 @@ public class TownPlayTests : GuildSceneFixture
         var houseAfterBoss = Game.Houses[home].house;
         Assert.IsNotNull(houseAfterBoss);
         Assert.AreNotSame(houseBeforeBoss, houseAfterBoss, "F in build mode must rebuild the house object");
-        Assert.AreEqual(home.Seed, Game.Houses[home].seed);
+        Assert.AreEqual(unchecked(home.Seed * 4 + (home.DoorTurn & 3)), Game.Houses[home].seed, "the design and the side its door faces");
         Assert.IsTrue(Log.Any(l => l.Contains("El Jefe cambió el estilo de la casa de Ana")), "the log records the restyle");
         yield return Press(Key.B);
     }
@@ -665,6 +666,18 @@ public class TownPlayTests : GuildSceneFixture
         Assert.IsNotNull(Territory.SaleSignFor(plot.PlanId), "free plot sale sign model must remain");
     }
 
+    void FaceSeat(Seat seat)
+    {
+        const BindingFlags Private = BindingFlags.NonPublic | BindingFlags.Instance;
+        var stand = seat.transform.position - seat.transform.forward * 0.85f;
+        PutBossAt(new Vector3(stand.x, 1.1f, stand.z));
+        var to = seat.transform.position - Boss.transform.position;
+        to.y = 0f;
+        Boss.transform.rotation = Quaternion.LookRotation(to);
+        typeof(GuildBootstrap).GetField("pitch", Private).SetValue(Game, 35f);
+        ((Transform)typeof(GuildBootstrap).GetField("cam", Private).GetValue(Game)).localEulerAngles = new Vector3(35f, 0f, 0f);
+    }
+
     [UnityTest, Timeout(60000)]
     public IEnumerator BossCanSelectAFreePlotOnTheOfficeTownMapAndToggleItsUse()
     {
@@ -674,11 +687,16 @@ public class TownPlayTests : GuildSceneFixture
         Assert.IsFalse(guild.IsBusiness(plot.PlanId), "free plot starts as a house plot");
         Assert.AreEqual(-1, Game.SelectedMapPlot, "no plot is selected on the map initially");
 
-        PutBossAt(new Vector3(GuildHall.BossChairSpot.x - 1f, 1.1f, GuildHall.BossChairSpot.z));
+        // The office opens from the chair, and sitting takes a body.
+        guild.PlayerLook = new CharacterLook { Name = "Kriss", Values = new Dictionary<string, int>() };
+        typeof(GuildBootstrap).GetMethod("SpawnPlayerBody", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(Game, null);
+        FaceSeat(GuildHall.BossSeat);
         yield return null;
-
         yield return Press(Key.E);
-        Assert.IsTrue(Game.BossMenuShown, "E near the Boss chair must open the Boss office menu");
+        Assert.IsFalse(Game.BossMenuShown, "the first E sits him down");
+        yield return Until(() => Game.BossSeated, 10, "the Boss sitting in his chair");
+        yield return Press(Key.E);
+        Assert.IsTrue(Game.BossMenuShown, "E sitting in the Boss's chair must open the Boss office menu");
         Game.OpenBossPlotsTab();
         Assert.IsTrue(Game.BossPlotsTabShown, "the Parcelas tab must be active");
 

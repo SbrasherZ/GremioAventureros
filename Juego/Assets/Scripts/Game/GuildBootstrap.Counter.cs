@@ -802,7 +802,7 @@ public partial class GuildBootstrap
             noteTextStyle,
             UiTheme.Tone.Money);
         if (offer.Selling)
-            UiTheme.Figure(Loc.T("Almacén", "Storage"), Loc.IsEnglish ? $"{guild.StockUnits} of {Guild.StockCapacity}" : $"{guild.StockUnits} de {Guild.StockCapacity}", Loc.T("unidades guardadas", "units stored"), noteTextStyle);
+            UiTheme.Figure(Loc.T("Almacén", "Storage"), Loc.IsEnglish ? $"{guild.StockUnits} of {guild.StockCapacity}" : $"{guild.StockUnits} de {guild.StockCapacity}", Loc.T("unidades guardadas", "units stored"), noteTextStyle);
         GUILayout.EndHorizontal();
 
         if (offer.Armour != null) DrawTradeArmour(offer);

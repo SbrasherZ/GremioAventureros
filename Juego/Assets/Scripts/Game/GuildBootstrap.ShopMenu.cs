@@ -119,10 +119,10 @@ public partial class GuildBootstrap
                 pauseBodyStyle);
             CoinIcons.LayoutLabel(
                 Loc.IsEnglish
-                    ? $"Guild coffers: {Currency.Format(guild.Copper)} · guild storage: {guild.StockUnits}/{Guild.StockCapacity}"
-                    : $"Caja del gremio: {Currency.Format(guild.Copper)} · almacén del gremio: {guild.StockUnits}/{Guild.StockCapacity}",
+                    ? $"Guild coffers: {Currency.Format(guild.Copper)} · guild storage: {guild.StockUnits}/{guild.StockCapacity}"
+                    : $"Caja del gremio: {Currency.Format(guild.Copper)} · almacén del gremio: {guild.StockUnits}/{guild.StockCapacity}",
                 pauseHeadingStyle);
-            if (guild.StockUnits >= Guild.StockCapacity)
+            if (guild.StockUnits >= guild.StockCapacity)
                 GUILayout.Label(Loc.T(
                     "El almacén del gremio está lleno: vende a la Corona (C en el mostrador) para poder comprar.",
                     "Guild storage is full — sell stock to the Crown (C at the counter) to make room."),
@@ -237,7 +237,7 @@ public partial class GuildBootstrap
                 && guild.PlayerGear.RoomFor(r.Id) >= n
             : unitsInStock >= n
                 && (long)unitPrice * n <= (Guild.IsGoods(r) ? guild.BossCopper : guild.Copper)
-                && (Guild.IsGoods(r) ? guild.PlayerGear.RoomFor(r.Id) >= n : guild.StockUnits + n <= Guild.StockCapacity);
+                && (Guild.IsGoods(r) ? guild.PlayerGear.RoomFor(r.Id) >= n : guild.StockUnits + n <= guild.StockCapacity);
         GUI.enabled = canBuy;
         if (UiTheme.FitButton(Loc.IsEnglish ? $"Buy {n}" : $"Comprar {n}", canBuy ? UiTheme.Button : UiTheme.ButtonOff, buyW, btnH))
             BuyFromShop(shop, r, n);

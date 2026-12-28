@@ -146,7 +146,7 @@ namespace AdventurersGuild.Core
             if (level < need) return need == int.MaxValue ? "No se puede fabricar" : $"Requiere {ArmourCraftTuning.RankFor(recipe.Rarity)} (nivel {need})";
             var inputs = recipe.Inputs(slot, style);
             if (inputs.Any(i => MaterialAtHand(i.resourceId, guildStock) < i.units)) return "Faltan materiales";
-            if (guildStock) return ArmourStorage.Count < WeaponStorageCapacity ? null : "Almacén de armaduras lleno";
+            if (guildStock) return ArmourStorage.Count < ArmourStorageCapacity ? null : "Almacén de armaduras lleno";
             return PlayerGear.FreeCells + inputs.Sum(i => PlayerGear.CountCellsFreedByRemoving(i.resourceId, i.units)) > 0 ? null : "Mochila llena";
         }
 

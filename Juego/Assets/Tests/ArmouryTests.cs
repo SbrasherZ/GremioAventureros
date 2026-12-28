@@ -417,7 +417,7 @@ namespace AdventurersGuild.Core.Tests
                 if (better && old != null) { replaced++; if (old.Rarity == piece.Rarity) sameMetal++; }
                 if (gone == null) { Assert.AreEqual(copper, a.Copper); continue; }
                 left++;
-                bool bought = gone.Rarity >= g.WeaponBuyMinRarity && gone.Rarity < Rarity.Legendary && stored < Guild.WeaponStorageCapacity;
+                bool bought = gone.Rarity >= g.WeaponBuyMinRarity && gone.Rarity < Rarity.Legendary && stored < Guild.BaseArmourCapacity;
                 Assert.AreEqual(stored + (bought ? 1 : 0), g.ArmourStorage.Count);
                 Assert.AreEqual(copper + (bought ? (int)Math.Round(Guild.ArmourValue(gone) * g.WeaponBuyShare / 100.0) : Guild.MerchantArmourPay(gone)), a.Copper);
             }
