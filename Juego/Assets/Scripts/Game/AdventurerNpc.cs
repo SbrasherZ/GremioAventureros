@@ -107,6 +107,7 @@ public class AdventurerNpc : MonoBehaviour
     const float WalkTogetherChance = 0.5f, WalkTogetherOffset = 0.8f;
     const float RecruitEntranceHalfWidth = 1.2f;
     const float GateDirectSouthOffset = 1.5f; // south of the hall front so plaza/road NPCs head straight for the gate
+    const float BoardReadMin = 3f, BoardReadMax = 6f;   // s it stands reading the board before it picks
     const float BoardWalkTimeoutSeconds = 60f; // safety fallback so an unreachable board spot never stalls an NPC
 
     public Adventurer Data;
@@ -173,7 +174,9 @@ public class AdventurerNpc : MonoBehaviour
     int lastRecruitPlotId = -1;
     int forcedSleepDay = -1;
     float holdLeft;
-    float boardWalkTimer;
+    float boardWalkTimer, boardReadLeft;
+    public MissionReason Why;      // what decided its last pick at the board, and the contract it is about
+    public Mission WhyMission;
     GatherGroup gatherGroup;
     readonly Queue<Vector3> gatherRoute = new Queue<Vector3>();
     float gatherStayLeft;
@@ -611,6 +614,7 @@ public class AdventurerNpc : MonoBehaviour
             return;
         }
         boardWalkTimer = 0f;
+        boardReadLeft = Random.Range(BoardReadMin, BoardReadMax);
         Vector3 dest = guild != null ? guild.NextBoardSpot(this) : GuildHall.MissionBoardSpot;
         WalkToHallTarget(State.ToBoard, dest);
     }
@@ -990,6 +994,7 @@ public class AdventurerNpc : MonoBehaviour
         bool inLine = ((state == State.Waiting && partyWaitMode == PartyWaitMode.AtCounter) || state == State.AskingPlot) && At(target);
         Vector3? face = BossTalkFace != null ? BossTalkFace : handshakeFace != null ? handshakeFace : inLine ? (state == State.AskingPlot && askLook != null ? askLook
                 : GuildHall.CounterAcross(transform.position))
+            : state == State.ToBoard && At(target) ? new Vector3(GuildHall.MissionBoardSpot.x, 1f, GuildHall.MissionBoardSpot.z)
             : state == State.Escorting ? EscortFacingTarget()
             : state == State.Chatting && chatPartner != null ? chatPartner.transform.position
             : state == State.Strolling && strollPause > 0f ? strollFaceTarget
@@ -1227,6 +1232,7 @@ public class AdventurerNpc : MonoBehaviour
                 }
                 break;
             case State.ToBoard:
+                if ((boardReadLeft -= Time.deltaTime) > 0f) break; // reading
                 boardWalkTimer = 0f;
                 state = State.Waiting;
                 guild.RequestMission(this); // picks and reserves a paper, then goes to square or counter queue

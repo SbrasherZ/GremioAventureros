@@ -135,9 +135,9 @@ namespace AdventurersGuild.Core.Tests
             for (int i = 0; i < 30; i++)
             {
                 Assert.AreSame(high, g.Choose(reckless, new List<Mission> { low, high }, rng, out var by));
-                Assert.AreEqual("reckless", by.Id);
+                Assert.AreEqual("reckless", by.Trait.Id);
                 Assert.AreSame(low, g.Choose(reckless, new List<Mission> { low }, rng, out by), "nothing above: takes what there is");
-                Assert.IsNull(by);
+                Assert.IsNull(by.Trait);
                 Assert.AreSame(high, g.Choose(proud, new List<Mission> { low, high }, rng, out _), "the proud one never goes below their rank");
             }
             var careful = new Guild { Story = Data(new Trait { Id = "careful", Prefer = "notAbove" }, new Trait { Id = "greedy", Prefer = "reward" }) };

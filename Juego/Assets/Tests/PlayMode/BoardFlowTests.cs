@@ -108,6 +108,37 @@ public class BoardFlowTests : GuildSceneFixture
     }
 
     [UnityTest, Timeout(120000)]
+    public IEnumerator AnNpcReadsTheBoardForAWhileAndKeepsTheReasonOfItsPick()
+    {
+        var guild = Game.Guild;
+        guild.DayTime = Guild.TimeAt(12);
+        var npc = Npcs()[0];
+        npc.Data.Copper = 0;
+        guild.DayTime = Guild.TimeAt(Guild.BedHour(npc.Data) + 11);
+        HoldOtherNpcs(npc);
+        guild.Board.Clear();
+        guild.Reserved.Clear();
+        guild.Board.Add(new Mission("Encargo barato", Rank.F, false, 20));
+        guild.Board.Add(new Mission("Encargo caro", Rank.F, false, 400));
+
+        Time.timeScale = TimeScale;
+        yield return Until(() => GuildHall.IsInReception(npc.transform.position) && npc.Current == State.Idle, 30f, "the NPC idle in Reception");
+        npc.WhyMission = null;
+        npc.GoToBoard();
+        float arrived = -1f;
+        yield return Until(() => npc.WhyMission != null, 90f, "the NPC to pick a contract", () =>
+        {
+            if (npc.Current != State.ToBoard) npc.GoToBoard(); // something else called it away
+            else if (arrived < 0f && FlatDistance(npc.transform.position, npc.CounterDestination) < 0.3f) arrived = Time.time;
+        });
+        Assert.Greater(arrived, 0f, "it never stood at the board");
+        Assert.GreaterOrEqual(Time.time - arrived, 2.5f, "it picked without reading");
+        Assert.IsNotNull(npc.Why);
+        Debug.Log($"[QA] {npc.Data.Name} took {npc.WhyMission.Name}: {DisplayText.WhySpanish(npc.Why)}");
+        Time.timeScale = 1f;
+    }
+
+    [UnityTest, Timeout(120000)]
     public IEnumerator MandatoryPartyGiveUpReturnsReservedPaperAndRestoresOpenContracts()
     {
         var guild = Game.Guild;

@@ -122,6 +122,7 @@ namespace AdventurersGuild.Core
         public readonly List<Adventurer> LeveledUp = new List<Adventurer>();
         public readonly List<Adventurer> FirstVictory = new List<Adventurer>(); // viewers who just won for the first time
         public Haul Haul; // the resources handed to the guild, and the place and enemy they came from (null: none gathered)
+        public Place Place; // where the mission was (Guild.PlaceOf); null: any place of its tier
     }
 
     // Builds the narrated report: a main line for the result and, often, a second one for what traits, relationships, loot or
@@ -242,7 +243,7 @@ namespace AdventurersGuild.Core
             var m = r.Mission;
             // Where the resources came from, when they did; otherwise any place and enemy of the tier.
             var places = data.PlacesFor(m);
-            var place = r.Haul?.Place ?? (places.Count > 0 ? places[rng.Next(places.Count)] : null);
+            var place = r.Place ?? r.Haul?.Place ?? (places.Count > 0 ? places[rng.Next(places.Count)] : null);
             if (place != null) s["M"] = place.Name;
             var enemies = data.EnemiesFor(m);
             var e = r.Haul?.Enemy ?? (enemies.Count > 0 ? enemies[rng.Next(enemies.Count)] : null);

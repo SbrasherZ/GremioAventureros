@@ -1987,6 +1987,7 @@ public partial class GuildBootstrap : MonoBehaviour
             && (party.Count == 0 || a.Rank < Mission.GroupJobMandatoryRank))
             guild.Board.Add(guild.Job(a.Rank, ContractName(a.Rank, false), rng: rng));
 
+        var needed = ChoiceReason.None; // a need that decides before anything else is weighed
         var options = guild.Board.FindAll(Takeable);
         if (canJoinCurrent && !options.Contains(partyMission))
             options.Add(partyMission);
@@ -2004,6 +2005,7 @@ public partial class GuildBootstrap : MonoBehaviour
                     gather.Add(guild.ForestTrip(id, ForestTripName(id)));
                 }
                 options = gather;
+                needed = ChoiceReason.Materials;
             }
             else if (a.MainJobLevel(MainJob.Cook) > 0 && a.Wheat < NeedsTuning.WheatPerBread)
             {
@@ -2015,6 +2017,7 @@ public partial class GuildBootstrap : MonoBehaviour
                     if (gather.Count == 0)
                         gather.Add(guild.ForestTrip(NeedsTuning.WheatId, ForestTripName(NeedsTuning.WheatId)));
                     options = gather;
+                    needed = ChoiceReason.Wheat;
                 }
             }
         }
@@ -2038,21 +2041,30 @@ public partial class GuildBootstrap : MonoBehaviour
             return;
         }
         // Traits may prefer some of them (never all away: the choice is always among what was takeable).
-        var mission = guild.Choose(a, options, rng, out var preferred);
-        if (preferred != null) Say(npc, "board", 0.5);
+        var mission = guild.Choose(a, options, rng, out MissionReason why);
+        if (needed != ChoiceReason.None) why = new MissionReason(needed);
+        bool goesAlone = false;
+        if (mission.IsDungeon && party.Count == 0 && order != AdventurerNpc.Order.Party)
+        {
+            var plan = guild.PlanSolo(a, mission, options, out goesAlone);
+            if (goesAlone && plan != mission)
+            {
+                Log($"{a.ShownName} prefiere ir solo a «{plan.Name}», más seguro", actor: a);
+                why = new MissionReason(ChoiceReason.Safe);
+                mission = plan;
+            }
+        }
+        npc.Why = why;
+        npc.WhyMission = mission;
+        SayWhy(npc, why);
         if (mission.IsDungeon)
         {
             if (goesAlone)
             {
-                var plan = guild.PlanSolo(a, mission, options, out bool alone);
-                if (alone)
-                {
-                    if (plan != mission) Log($"{a.ShownName} prefiere ir solo a «{plan.Name}», más seguro", actor: a);
-                    ReserveMission(plan);
-                    StartSoloRequest(npc, plan);
-                    TellViewer(a, $"pide permiso para «{plan.Name}»; el Jefe decide");
-                    return;
-                }
+                ReserveMission(mission);
+                StartSoloRequest(npc, mission);
+                TellViewer(a, AsksLeave(mission, why));
+                return;
             }
             if (party.Count == 0) ReserveMission(mission);
             JoinParty(npc, mission);
@@ -2077,8 +2089,11 @@ public partial class GuildBootstrap : MonoBehaviour
         }
         ReserveMission(mission);
         StartSoloRequest(npc, mission);
-        TellViewer(a, $"pide permiso para «{mission.Name}»; el Jefe decide");
+        TellViewer(a, AsksLeave(mission, why));
     }
+
+    static string AsksLeave(Mission mission, MissionReason why) =>
+        $"pide permiso para «{mission.Name}»" + (DisplayText.WhySpanish(why) is string reason ? $" ({reason})" : "") + "; el Jefe decide";
 
     float AwayDuration(Vector3 from, float totalSeconds) =>
         Mathf.Max(0f, totalSeconds - AdventurerNpc.EstimateRoundTripSeconds(from, GateDoorwayCentre, HasGate));
@@ -2153,7 +2168,7 @@ public partial class GuildBootstrap : MonoBehaviour
         Log($"{a.ShownName} · {m.Name} · {DisplayText.Of(result)}" + payment + HaulNote(haul) + Supplies(survivors), actor: a);
         if (!died) PayShopInstallment(a, memberEarned);
         BuyAtShops(survivors);
-        var report = new MissionReport { Mission = m, Party = new[] { a }, Outcome = outcome, Haul = haul };
+        var report = new MissionReport { Mission = m, Party = new[] { a }, Outcome = outcome, Haul = haul, Place = guild.PlaceOf(m) };
         if (found != null) report.Found.Add((a, DisplayText.WeaponName(found), found.Rarity, DisplayText.Of(found.Rarity)));
         LogInjured(outcome, m);
         string story = Narrate(report, died ? System.Array.Empty<AdventurerNpc>() : new[] { npc }, new[] { levelBefore }, new[] { a.Rank }, guildRankBefore);
@@ -2212,7 +2227,7 @@ public partial class GuildBootstrap : MonoBehaviour
         var result = outcome.Result;
         var deadSet = new HashSet<Adventurer>(outcome.Dead);
         var survivors = data.FindAll(d => !deadSet.Contains(d));
-        var report = new MissionReport { Mission = m, Party = data, Outcome = outcome };
+        var report = new MissionReport { Mission = m, Party = data, Outcome = outcome, Place = guild.PlaceOf(m) };
         var earned = new int[data.Count];
         string text = $"Grupo de {data.Count} · {m.Name} · {DisplayText.Of(result)}";
         if (result == MissionResult.Success || result == MissionResult.Partial)
@@ -2874,6 +2889,8 @@ public partial class GuildBootstrap : MonoBehaviour
     const float BalloonTintSaturation = 0.45f, BalloonTintValue = 1f;
     const int BalloonHueBuckets = 360;
     float nextChatter;
+    const double WhyChance = 0.7;
+    readonly HashSet<string> saidWhy = new HashSet<string>();
     readonly List<(AdventurerNpc npc, string text, float until, Color tint, float width, bool viewerBalloon)> bubbles = new List<(AdventurerNpc, string, float, Color, float, bool)>();
     readonly List<(Vector3 world, string text, float until)> doorBubbles = new List<(Vector3, string, float)>();
 
@@ -2917,6 +2934,24 @@ public partial class GuildBootstrap : MonoBehaviour
         ShowBubble(npc, line);
         nextChatter = Time.time + ChatterGap;
         return true;
+    }
+
+    // Why it took that contract, in its own words. A line comes back only once the others that fit have been said.
+    void SayWhy(AdventurerNpc npc, MissionReason why)
+    {
+        if (why.Moment == null || Time.time < nextChatter || rng.NextDouble() >= WhyChance) return;
+        IList<string> traits = why.Trait != null ? new[] { why.Trait.Id } : npc.Data.Traits;
+        var slots = why.Slots();
+        string line = narrator.Chatter(traits, why.Moment, rng, slots, saidWhy);
+        if (line == null)
+        {
+            saidWhy.Clear();
+            line = narrator.Chatter(traits, why.Moment, rng, slots);
+        }
+        if (line == null) return;
+        saidWhy.Add(line);
+        ShowBubble(npc, line);
+        nextChatter = Time.time + ChatterGap;
     }
 
     public ChatTone RollChatTone(Adventurer a, Adventurer b) =>

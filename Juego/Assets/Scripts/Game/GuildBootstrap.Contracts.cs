@@ -293,6 +293,8 @@ public partial class GuildBootstrap
 
         string tags = ContractTags(row);
         string modTag = string.Join(", ", AnnouncedModifiers(mission).ConvertAll(m => DungeonModifierRules.Name(m, Loc.IsEnglish)));
+        if (mission != null && guild.MemoryPlaceOf(mission) is string place && place != mission.Name)
+            tags = tags.Length > 0 ? $"{place}, {tags}" : place;
         if (modTag.Length > 0) tags = tags.Length > 0 ? $"{tags}, {modTag}" : modTag;
         string title = tags.Length > 0 ? $"{row.Name} ({tags})" : row.Name;
         string timing = row.OpensAtHour is int openHour

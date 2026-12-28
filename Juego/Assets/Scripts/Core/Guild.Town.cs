@@ -177,9 +177,8 @@ namespace AdventurersGuild.Core
                 }
                 return h;
             }
-            var places = Story.PlacesFor(m);
             var enemies = Story.EnemiesFor(m);
-            if (places.Count > 0) h.Place = places[rng.Next(places.Count)];
+            h.Place = PlaceOf(m);
             if (enemies.Count > 0) h.Enemy = enemies[rng.Next(enemies.Count)];
             double expected = (m.IsDungeon ? DungeonHaul : JobHaul) * partySize * (0.75 + 0.5 * rng.NextDouble())
                 * (result == MissionResult.Success ? 1 : FailureHaul);

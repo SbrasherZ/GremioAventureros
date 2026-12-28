@@ -504,7 +504,7 @@ namespace AdventurersGuild.Core
                         Injure(a);
                         o.Injured.Add(a);
                     }
-                    a.Memories.Add(MemoryKind.NearDeath, CompanionName(a, party), m.Name, Day, Feeling.Fear, MemoryWeights.NearDeath);
+                    a.Memories.Add(MemoryKind.NearDeath, CompanionName(a, party), MemoryPlaceOf(m), Day, Feeling.Fear, MemoryWeights.NearDeath);
                     AddHappiness(a, NearDeathHappiness);
                 }
             foreach (var a in o.Defeated) // after the death rolls, so an antidote is used before it can be stolen
@@ -697,7 +697,7 @@ namespace AdventurersGuild.Core
                 }
                 if (IsFallen(a))
                 {
-                    a.Memories.Add(MemoryKind.NearDeath, CompanionName(a, settlementParty) ?? Memory.BossId, m.Name, Day, Feeling.Fear, MemoryWeights.NearDeath);
+                    a.Memories.Add(MemoryKind.NearDeath, CompanionName(a, settlementParty) ?? Memory.BossId, MemoryPlaceOf(m), Day, Feeling.Fear, MemoryWeights.NearDeath);
                     AddHappiness(a, NearDeathHappiness);
                 }
             }
@@ -774,12 +774,12 @@ namespace AdventurersGuild.Core
                 if (o.Result == MissionResult.Success)
                 {
                     int weight = m.Rank > a.Rank ? MemoryWeights.MissionWonAboveRank : MemoryWeights.MissionWon;
-                    a.Memories.Add(MemoryKind.MissionWon, other, m.Name, Day, Feeling.Pride, weight);
+                    a.Memories.Add(MemoryKind.MissionWon, other, MemoryPlaceOf(m), Day, Feeling.Pride, weight);
                     AddHappiness(a, m.Rank > a.Rank ? SuccessAboveRankHappiness : SuccessHappiness);
                 }
                 else if (o.Result == MissionResult.Failure || o.Result == MissionResult.Defeat)
                 {
-                    a.Memories.Add(MemoryKind.MissionLost, other, m.Name, Day, Feeling.Shame, MemoryWeights.MissionLost);
+                    a.Memories.Add(MemoryKind.MissionLost, other, MemoryPlaceOf(m), Day, Feeling.Shame, MemoryWeights.MissionLost);
                     AddHappiness(a, FailureHappiness);
                 }
             }

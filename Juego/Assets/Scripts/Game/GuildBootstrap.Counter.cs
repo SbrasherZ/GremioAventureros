@@ -588,6 +588,9 @@ public partial class GuildBootstrap
                 ? $"{req.Party[0].Data.ShownName}: \"I'd like to sign up for {mission.Name}\""
                 : $"{req.Party[0].Data.ShownName}: «Quiero registrarme para {mission.Name}»",
             textStyle);
+        var leader = req.Party[0];
+        if (leader.WhyMission == mission && DisplayText.Why(leader.Why) is string reason)
+            GUILayout.Label(Loc.IsEnglish ? $"Reason: {reason}" : $"Motivo: {reason}", textStyle);
         GUILayout.Space(gap * 2f);
 
         // The three things the Boss decides on, big: what it pays, how long they are away, how likely it goes well.

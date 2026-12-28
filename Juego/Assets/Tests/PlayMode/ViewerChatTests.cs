@@ -175,8 +175,8 @@ public class ViewerChatTests : GuildSceneFixture
         var members = new[] { "Ana", "Bruno", "Ceci" };
         var lastSent = members.ToDictionary(m => m, m => Time.time);
         foreach (var name in members) chat.Send(name, "!grupo");
-        bool Resolved(string name) => RepliesTo(name).Any(r => Regex.IsMatch(r, "«(Limpiar mazmorra|Misión de ascenso)[^»]*»: (Exito|Fracaso|Derrota)"));
-        string FirstDungeonWin(string name) => RepliesTo(name).FirstOrDefault(r => Regex.IsMatch(r, "«(Limpiar mazmorra|Misión de ascenso)[^»]*»: Exito"));
+        bool Resolved(string name) => RepliesTo(name).Any(r => Regex.IsMatch(r, "«(Limpiar mazmorra|Mazmorra nocturna|Misión de ascenso)[^»]*»: (Exito|Fracaso|Derrota)"));
+        string FirstDungeonWin(string name) => RepliesTo(name).FirstOrDefault(r => Regex.IsMatch(r, "«(Limpiar mazmorra|Mazmorra nocturna|Misión de ascenso)[^»]*»: Exito"));
         yield return Until(() => members.All(Resolved) && members.Any(m => FirstDungeonWin(m) != null), 1800, "the viewers' parties to be approved and resolved with at least one dungeon win", approve: true, everyFrame: () =>
         {
             // The Crown's dungeons for the day may all be taken by now: keep one of their rank posted, as the board used to.

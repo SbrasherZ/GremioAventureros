@@ -186,9 +186,10 @@ namespace AdventurersGuild.Core
 
         // Behaviour: which mission they pick at the counter. Each preference narrows the options only if something is left,
         // so a trait can never leave an adventurer without work. by: the trait that changed the choice, if any.
-        public Mission Choose(Adventurer a, List<Mission> options, Random rng, out Trait by)
+        // What is left after the traits' fixed preferences is weighed (MissionChoice.cs); why: what really decided it.
+        public Mission Choose(Adventurer a, List<Mission> options, Random rng, out MissionReason why)
         {
-            by = null;
+            Trait by = null;
             var pool = options;
             foreach (var t in TraitsOf(a))
             {
@@ -198,7 +199,9 @@ namespace AdventurersGuild.Core
                 pool = kept;
                 by ??= t;
             }
-            return pool[rng.Next(pool.Count)];
+            var chosen = Weigh(a, pool, rng, out why);
+            if (by != null) why = new MissionReason(ChoiceReason.Trait, by);
+            return chosen;
         }
 
         static bool Prefers(string prefer, Adventurer a, Mission m, List<Mission> pool) => prefer switch

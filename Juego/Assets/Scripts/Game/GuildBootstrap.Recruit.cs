@@ -564,7 +564,8 @@ public partial class GuildBootstrap
                 for (int m = 0; m < req.Party.Count; m++)
                 {
                     var member = req.Party[m];
-                    if (!member || member.Data == null || !member.Visible || member.PlayerAvatar || party.Contains(member) || HasFrictionWithParty(member.Data))
+                    // A viewer's adventurer only does what its viewer asked: another group never takes it along.
+                    if (!member || member.Data == null || !member.Visible || member.IsViewer || member.PlayerAvatar || party.Contains(member) || HasFrictionWithParty(member.Data))
                     {
                         valid = false;
                         break;
@@ -597,6 +598,9 @@ public partial class GuildBootstrap
         var otherLeader = best.Party[0];
         counterRequests.Remove(best);
         ReturnMissionToBoard(bestReturn);
+        if (bestKeep != partyMission)
+            foreach (var member in party)
+                TellViewer(member.Data, $"su grupo se une a otro y cambia de misión: ahora es «{bestKeep.Name}»");
         partyMission = bestKeep;
         for (int m = 0; m < best.Party.Count; m++)
         {

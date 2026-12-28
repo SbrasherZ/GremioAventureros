@@ -1197,3 +1197,10 @@ Murallas, también aprobadas («sí, dejá así las murallas»): la plata queda 
 - Fila tapada: carril en rojo con el motivo al construir, aviso en el registro al colocar, y los clientes saltean ese lugar.
 - Partidas viejas (guardado 88): nivel según el rango. Si el mostrador no entra donde estaba, va al lugar libre más cercano.
 - Sin cambiar todavía: las existencias infinitas de la Corona y las casillas de la tienda. La mercadería que se ve en el mueble es fija.
+
+## 2026-12-27: NPC vivos, tanda 1 (misión con criterio), construida
+- Pesos y frases aprobados por el autor («Si»). Números en `MissionChoiceTuning` (`Core/MissionChoice.cs`).
+- El lugar de un contrato queda fijo desde que se publica (`Guild.PlaceOf`); antes se sorteaba al volver. El recuerdo guarda el lugar y ya no el nombre del contrato, salvo en encargos con texto propio, ascensos y viajes personales. El guardado no cambia.
+- Ese lugar se ve en el tablón, y el motivo en un globo, en la nota del mostrador y en el chat del viewer.
+- Un grupo ya no se lleva al NPC de un viewer que tenía su propio pedido; si su grupo cambia de misión, el chat lo avisa.
+- Cambios al construir: quien duda lo dice, pero no lee más tiempo; algunas frases se retocaron para entrar en 60 letras y no depender del género.

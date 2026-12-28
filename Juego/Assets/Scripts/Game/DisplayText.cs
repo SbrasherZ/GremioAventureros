@@ -1080,4 +1080,45 @@ public static partial class DisplayText
         replaced = replaced.Trim();
         return replaced.Length > 0 ? char.ToUpper(replaced[0]) + replaced.Substring(1) : id;
     }
+
+    // Why an adventurer took a contract, for the Boss's note and the chat; null: nothing worth telling.
+    public static string Why(MissionReason why) => Loc.IsEnglish ? WhyEnglish(why) : WhySpanish(why);
+
+    public static string WhySpanish(MissionReason why) => why?.Kind switch
+    {
+        ChoiceReason.Trait => $"por carácter ({why.Trait.Name})",
+        ChoiceReason.Pay => $"paga bien, {Currency.Format(why.Copper)} para cada uno",
+        ChoiceReason.Poor => $"le quedan {Currency.Format(why.Copper)}",
+        ChoiceReason.Safe => "le parece la más segura",
+        ChoiceReason.Expiring => "vence hoy y nadie la tomó",
+        ChoiceReason.Dungeon => "tiene ganas de mazmorra",
+        ChoiceReason.Night => "le gusta salir de noche",
+        ChoiceReason.WonThere => SpanishText.Polish($"ya le fue bien en {why.Place}"),
+        ChoiceReason.Revenge => SpanishText.Polish($"quiere revancha en {why.Place}"),
+        ChoiceReason.Avoids => SpanishText.Polish($"no quiere volver a {why.Place}").Replace(" a el ", " al "),
+        ChoiceReason.Hearsay => SpanishText.Polish($"le hablaron mal de {why.Place}").Replace(" de el ", " del "),
+        ChoiceReason.Doubt => "dudó entre varias",
+        ChoiceReason.Materials => "junta materiales para su casa",
+        ChoiceReason.Wheat => "le falta trigo para el pan",
+        _ => null,
+    };
+
+    static string WhyEnglish(MissionReason why) => why?.Kind switch
+    {
+        ChoiceReason.Trait => $"in character ({why.Trait.Name})",
+        ChoiceReason.Pay => $"good pay, {Currency.Format(why.Copper)} each",
+        ChoiceReason.Poor => $"only {Currency.Format(why.Copper)} left",
+        ChoiceReason.Safe => "it looks the safest",
+        ChoiceReason.Expiring => "it is due today and nobody took it",
+        ChoiceReason.Dungeon => "in the mood for a dungeon",
+        ChoiceReason.Night => "likes going out at night",
+        ChoiceReason.WonThere => $"did well before at {why.Place}",
+        ChoiceReason.Revenge => $"wants revenge at {why.Place}",
+        ChoiceReason.Avoids => $"will not go back to {why.Place}",
+        ChoiceReason.Hearsay => $"heard bad things about {why.Place}",
+        ChoiceReason.Doubt => "could not decide between several",
+        ChoiceReason.Materials => "gathering materials for a house",
+        ChoiceReason.Wheat => "short of wheat for bread",
+        _ => null,
+    };
 }
