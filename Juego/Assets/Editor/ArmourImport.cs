@@ -17,6 +17,7 @@ sealed class ArmourImport : AssetPostprocessor
     const string LitShaderName = "Universal Render Pipeline/Lit";
 
     const uint ImporterVersion = 39; // bump when the settings below change so armour assets reimport
+    static readonly System.Text.RegularExpressions.Regex Compressed = new System.Text.RegularExpressions.Regex("bota|guante|brazal|greba|rodillera|codera|hombrera|casco|yelmo|capucha|placas");
     const float BlendShapePosEpsilonSq = 1e-8f; // 0.1 mm: vertices moving less than this are pruned for sparse storage
     const int ArmourBaseNorMaxSize = 2048; // keeps 2K crispness on Alto; Medio/Bajo scale down via globalTextureMipmapLimit
     const int ArmourMaskMaxSize = 1024; // metallic/smoothness masks vary smoothly; 1K cuts build size by 75%
@@ -575,7 +576,8 @@ sealed class ArmourImport : AssetPostprocessor
         importer.importBlendShapeNormals = keepBustNormals ? ModelImporterNormals.Calculate : ModelImporterNormals.None;
         // Any compression rounds bone weights to 1/31: a garment then follows the arm 3 to 6 % where the skin under it does 1 %,
         // and with the arms down the skin comes through (the uniform, 2026-12-27).
-        importer.meshCompression = ModelImporterMeshCompression.Off;
+        // Boots, gloves and rigid pieces keep it: with none compressed the build's resources.assets passes 4 GB, more than Unity reads.
+        importer.meshCompression = Compressed.IsMatch(fileName) ? ModelImporterMeshCompression.Low : ModelImporterMeshCompression.Off;
         importer.isReadable = true; // Cloth vertex-colour lookup and blend-shape sync need mesh access
         importer.importAnimation = false;
         importer.importCameras = false;

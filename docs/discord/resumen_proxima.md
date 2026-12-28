@@ -1,6 +1,6 @@
 # ✨ Guildmaster Respawn 0.4.0 (pre-alfa): lo nuevo
 
-🔗 **Descarga (Windows 64-bit):** (enlace al publicar)
+🔗 **Descarga (Windows 64-bit):** https://github.com/SbrasherZ/GremioAventureros/releases/tag/v0.4.0
 
 ## 🖥️ Interfaz nueva
 - Pantalla, menús, tienda, almacén, oficina, solicitudes y pausa con un estilo anime isekai, más chico y más limpio.

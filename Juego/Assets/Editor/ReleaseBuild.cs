@@ -67,6 +67,20 @@ public static class ReleaseBuild
             }
         }
         Debug.Log($"ReleaseBuild: {report.summary.result}, {report.summary.totalErrors} errors, {report.summary.totalSize / (1024 * 1024)} MB");
-        EditorApplication.Exit(report.summary.result == BuildResult.Succeeded ? 0 : 1);
+        // Unity still says Succeeded with the disk full, and the game crashes as it opens: the file's end is left in zeros
+        // (0.4.0's first builds). Past 4 GB it cannot be read either.
+        var resources = new System.IO.FileInfo(System.IO.Path.ChangeExtension(output, null) + "_Data/resources.assets");
+        bool sound = resources.Exists && resources.Length <= uint.MaxValue && EndsInData(resources);
+        Debug.Log($"ReleaseBuild: resources.assets {(resources.Exists ? resources.Length / (1024 * 1024) : 0)} of 4095 MB, {(sound ? "sound" : "BROKEN: free the disk that holds Library")}");
+        EditorApplication.Exit(report.summary.result == BuildResult.Succeeded && sound ? 0 : 1);
+    }
+
+    static bool EndsInData(System.IO.FileInfo file)
+    {
+        var tail = new byte[1024 * 1024];
+        using var stream = file.OpenRead();
+        stream.Seek(-System.Math.Min(tail.Length, file.Length), System.IO.SeekOrigin.End);
+        int read = stream.Read(tail, 0, tail.Length);
+        return tail.Take(read).Any(b => b != 0);
     }
 }
