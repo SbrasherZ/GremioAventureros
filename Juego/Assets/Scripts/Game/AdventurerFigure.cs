@@ -32,11 +32,7 @@ public partial class AdventurerFigure : MonoBehaviour
     const float GoblinBelowLook = 0.15f;       // m: the goblin model stands this much under its Look height (1.38-1.50; the old shell's legs were cut by 0.78)
     const float CombatGripAngle = 80;          // degrees a fighting goblin's mace or dagger points forward from back up the arm (90: square to it)
     const float FemaleKitArmSpread = 18;       // degrees from vertical: with less the hands go through the skirt or belly plate (book 12)
-    // The heel pose every clip made on the women's kit has baked in (the grebas_f boots, tacon_f.json): what HeelContent measures.
-    const float ClipHeelFootDeg = 28;          // the foot tips toes-down this much inside the boot...
-    const float ClipHeelHipLift = 0.0501f;     // ...and the body rises this much (m, unscaled body) to stand on the heel
     const float HeelEpsilon = 0.001f;
-    public static bool HeelFromBoots = true; // false: the old behaviour (clips keep their baked heel pose), for the locomotion test's baseline
 
     static readonly string[] SyncBoneNames =
     {
@@ -895,10 +891,10 @@ public partial class AdventurerFigure : MonoBehaviour
     {
         Unfollow();
         float w = clips != null ? clips.Weight : 0f;
-        // The boots decide the heel pose, not the clips: every clip made on the women's heeled kit (and the walk both sexes share)
-        // already carries it, so only what the clip mix lacks is added, and what flat boots do not want is taken off.
-        float clipHeel = HeelFromBoots && clips != null ? clips.HeelContent : 0f;
-        float heelDeg = bootHeelDeg - ClipHeelFootDeg * clipHeel, heelLift = bootHeelLift - ClipHeelHipLift * clipHeel;
+        // The boots decide the heel pose, not the clips: they all reach the body flat-footed. The women's own takes were made on
+        // heels, but their files' rest pose stands on them too, so the Humanoid import leaves nothing of it (measured 2026-12-28:
+        // taking 28 degrees off tipped every standing woman's toes up).
+        float heelDeg = bootHeelDeg, heelLift = bootHeelLift;
         float lying = clips != null && clips.Falling ? LyingLift * LyingShare(0.4f, 0.8f) * (1f - Risen(0.1f, 0.5f)) : 0f;
         // The procedural step's bob beats at its own pace (one step each GaitStride): under a clip it shook the hips.
         float bob = walkDrop * w;
@@ -1648,7 +1644,7 @@ public partial class AdventurerFigure : MonoBehaviour
             armour.DyeCrane(manArmour, false, manClass);
             armour.DyeArcher(manArmour, false, manClass);
         }
-        for (int i = 0; i < 2 && human != null; i++) // every human: the clips' heel pose may need taking off
+        for (int i = 0; i < 2 && human != null; i++) // every human: heeled boots tip them
         {
             toeBones[i] = human.Bone((i == 0 ? "Right" : "Left") + "Toes");
             if (toeBones[i]) toeRest[i] = toeBones[i].localRotation;

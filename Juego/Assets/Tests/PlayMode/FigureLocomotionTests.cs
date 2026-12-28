@@ -474,18 +474,13 @@ public class FigureLocomotionTests
 
     // Every kit, both sexes, at the game's speeds; the first kit of each class also at the other speeds and with a start-stop and a turn.
     [UnityTest, Timeout(1800000)]
-    public IEnumerator WalkAndRunReport() => Report("", true);
-
-    // The same matrix with the clips' baked heel pose left as it was: the "before" numbers. Never fails.
-    [UnityTest, Timeout(1800000)]
-    public IEnumerator WalkAndRunBaselineWithBakedHeels() => Report("_legacy", false);
+    public IEnumerator WalkAndRunReport() => Report();
 
     readonly List<string> pending = new List<string>();
 
-    IEnumerator Report(string suffix, bool heelFromBoots)
+    IEnumerator Report()
     {
         pending.Clear();
-        AdventurerFigure.HeelFromBoots = heelFromBoots;
         string folder = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Logs"));
         var csv = new StringBuilder(CsvHeader + "\n");
         var problems = new List<string>();
@@ -512,14 +507,13 @@ public class FigureLocomotionTests
         }
         finally
         {
-            AdventurerFigure.HeelFromBoots = true;
             Time.captureDeltaTime = 0f;
             UnityEngine.Object.Destroy(floor);
-            File.WriteAllText(Path.Combine(folder, "loco_report" + suffix + ".csv"), csv.ToString());
-            File.WriteAllText(Path.Combine(folder, "loco_defects" + suffix + ".txt"), string.Join("\n", problems));
-            File.WriteAllText(Path.Combine(folder, "loco_pending" + suffix + ".txt"), string.Join("\n", pending));
+            File.WriteAllText(Path.Combine(folder, "loco_report.csv"), csv.ToString());
+            File.WriteAllText(Path.Combine(folder, "loco_defects.txt"), string.Join("\n", problems));
+            File.WriteAllText(Path.Combine(folder, "loco_pending.txt"), string.Join("\n", pending));
         }
-        if (heelFromBoots) Assert.IsEmpty(problems, $"{problems.Count} walk/run defects (Logs/loco_defects.txt, loco_report.csv):\n" + string.Join("\n", problems.Take(40)));
+        Assert.IsEmpty(problems, $"{problems.Count} walk/run defects (Logs/loco_defects.txt, loco_report.csv):\n" + string.Join("\n", problems.Take(40)));
     }
 
     IEnumerator RunCase(string label, bool female, Func<Rig> build, string scenario, float speed,

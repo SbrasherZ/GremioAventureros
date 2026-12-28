@@ -201,23 +201,11 @@ public sealed class FigureClips
     public string WalkGait { get; private set; }
     public string RunGait { get; private set; }
     public string ArmsGait { get; private set; }
-    // The share of the heel pose (feet 28° toes-down, hips 5 cm up) the clips now playing carry, 0..1 of a full heel pose. Every
-    // clip is baked on the heeled women's kit: the women's own clips, and the one walk both sexes share. Only the men's run,
-    // idles, sits and dashes are flat-footed. The figure adds or removes the difference so the boots decide the pose.
     (float state, float loco, float dash) mixShare;
     // How much of the clip mix is walking, running or dashing (the clips whose feet go to the floor), 0..1, whatever the clips'
     // weight against the procedural pose. Standing idles count; sitting puts other body parts on the floor.
     public float GaitShare => Weight > 0f ? mixShare.loco + mixShare.dash + actShare + (Standing ? mixShare.state : 0f) : 0f;
     bool Standing => State == ClipState.IdleIn || State == ClipState.IdleLoop || State == ClipState.IdleOut;
-    public float HeelContent
-    {
-        get
-        {
-            if (Weight <= 0f) return 0f;
-            float sex = human.Female ? 1f : 0f;
-            return Weight * (mixShare.state * (chairSit ? 0f : sex) + mixShare.loco * (captured ? 0f : Mathf.Lerp(1f, sex, RunShare)) + mixShare.dash * sex);
-        }
-    }
     public string WalkClipName => walkClip != null ? walkClip.name : null;
     public string RunClipName => runClip != null ? runClip.name : null;
     public string TrotClipName => trotClip != null ? trotClip.name : null;
