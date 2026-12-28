@@ -1263,6 +1263,7 @@ Murallas, también aprobadas («sí, dejá así las murallas»): la plata queda 
 - Las barras son solo para lo que se gasta o se vence (vida, maná, vigor, tiempo). Cuánto falta para algo va en números y en su lugar: el ascenso del gremio, en la mesa del Jefe, no en el HUD.
 - HUD limpio, sin llegar a minimalista: fuera la información que no hace falta a simple vista.
 - En combate se ve al costado el grupo con la vida de cada miembro, como en un MMORPG.
+- Las maquetas y el HUD muestran solo datos, textos y teclas que el juego ya tiene; lo nuevo se propone aparte (el autor rechazó una nota «A» por misión y la rueda para cambiar el precio).
 - **Propuesta de la sesión, a confirmar**: la plata del gremio no va fija arriba, porque se confunde con la del jugador; sale como «Caja del gremio» en el mostrador, la mesa y el modo construir, y un momento cuando cambia.
 - Maquetas para elegir en `borradores/hud/`: 1 el de hoy, 2 ventana del sistema, 3 madera y papel, 4 anime, 5 isekai; la 2 a la 5, en el gremio y en combate.
 

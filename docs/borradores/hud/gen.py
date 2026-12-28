@@ -27,7 +27,7 @@ act=lambda t:f'<div class="o" style="position:absolute;left:0;right:0;top:496px;
 calm=guild('10:20',(75,11,'#ffd76a'))+act('Atender la recepción')+bar(False)
 todo=f'''<div class="p" style="right:26px;top:24px;width:392px;padding:4px 0">
 <div class="item"><div class="i">{bag}</div><div style="flex:1"><div>Tobias pide un <span class="g">peto</span></div><div class="d" style="font-size:17px">Te espera en la tienda</div><div class="t"><b style="width:62%"></b></div></div></div>
-<div class="item"><div class="i">{group}</div><div style="flex:1"><div>Grupo de 3 pide permiso</div><div class="d" style="font-size:17px">Mazmorra E, riesgo medio</div><div class="t"><b style="width:35%"></b></div></div></div>
+<div class="item"><div class="i">{group}</div><div style="flex:1"><div>Grupo de 3 pide permiso</div><div class="d" style="font-size:17px">Mazmorra E, riesgo moderado</div><div class="t"><b style="width:35%"></b></div></div></div>
 <div class="item"><div class="i">{moon}</div><div style="flex:1"><div>Mazmorra nocturna abierta</div><div class="d" style="font-size:17px">Hay que cerrarla antes de las 6:00</div></div></div></div>'''
 log='''<div class="o" style="position:absolute;left:30px;bottom:32px;font-size:20px;line-height:30px;width:560px"><div style="opacity:.6">Mira volvió de la cueva: éxito</div><div style="opacity:.85">Haruto se levanta para la mazmorra nocturna</div><div><span class="g">+</span> 27<i class="coin s"></i>a la caja del gremio</div></div>'''
 busy=guild('21:05',(165,29,'#dfe8ff'))+todo+log+act('Atender la recepción')+bar(True)
