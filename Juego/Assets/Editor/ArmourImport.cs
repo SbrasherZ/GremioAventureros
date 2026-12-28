@@ -560,7 +560,9 @@ sealed class ArmourImport : AssetPostprocessor
         importer.animationType = ModelImporterAnimationType.Generic;
         importer.importBlendShapes = true;
         importer.importBlendShapeNormals = keepBustNormals ? ModelImporterNormals.Calculate : ModelImporterNormals.None;
-        importer.meshCompression = ModelImporterMeshCompression.Low;
+        // Any compression rounds bone weights to 1/31: a garment then follows the arm 3 to 6 % where the skin under it does 1 %,
+        // and with the arms down the skin comes through (the uniform, 2026-12-27).
+        importer.meshCompression = ModelImporterMeshCompression.Off;
         importer.isReadable = true; // Cloth vertex-colour lookup and blend-shape sync need mesh access
         importer.importAnimation = false;
         importer.importCameras = false;
