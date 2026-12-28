@@ -88,7 +88,7 @@ namespace AdventurersGuild.Core.Tests
             StringAssert.Contains("\"Family\":16", json);
             StringAssert.Contains("\"Family\":17", json);
             StringAssert.Contains("\"Family\":15", json);
-            Assert.AreEqual(92, SaveFormat.Version); // 92: what the player found out about each one
+            Assert.AreEqual(93, SaveFormat.Version); // 93: civil clothes
             var r = SaveFormat.Restore(SaveFormat.Read(json));
             for (int i = 0; i < g.Adventurers.Count; i++)
             {

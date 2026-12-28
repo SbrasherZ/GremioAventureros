@@ -233,36 +233,55 @@ public class AdventurerNpc : MonoBehaviour
 
     const float FigureEase = 0.12f; // s: the walker goes from standing to full speed in a frame; what is seen does not
 
-    void CreateFigure()
+    readonly GearItem[] dressedCivil = new GearItem[GearTuning.CivilSlotCount];
+    bool dressedInArmour, onOuting;
+    static int lastChangeFrame = -1; // a change of clothes is costly: a party leaving together changes one by one
+
+    // In the guild and the town people wear civil clothes (author, 2026-12-28); the armour goes on to leave on a mission or
+    // with the Boss, and comes off once back inside.
+    bool InArmour()
     {
-        figure = AdventurerFigure.Create(transform, Data);
-        figure.EaseSeconds = FigureEase;
-        Data.Armour.CopyTo(dressed, 0);
+        if (state == State.Escorting || (Mission != null && state is State.ToDoor or State.OnMission)) onOuting = true;
+        else if (state != State.Returning) onOuting = false;
+        return onOuting || Data.ShowsArmourAtHome;
     }
 
-    // A piece bought or found: redrawn at once when it has a model.
+    void CreateFigure()
+    {
+        dressedInArmour = InArmour();
+        figure = AdventurerFigure.Create(transform, Data, dressedInArmour);
+        figure.EaseSeconds = FigureEase;
+        Data.Armour.CopyTo(dressed, 0);
+        Data.Civil.CopyTo(dressedCivil, 0);
+    }
+
+    bool HasArmourModel(GearItem piece) =>
+        AdventurerFigure.ModelOf(piece, Data.Gender == Gender.Female, Data.Class) != AdventurerFigure.ArmourModel.None;
+
+    // A piece bought or found, or the armour put on or off: redrawn at once when it has a model.
     void SyncArmour()
     {
-        bool changed = false, redraw = false;
+        bool armoured = InArmour(), changed = armoured != dressedInArmour;
+        bool redraw = changed && System.Array.Exists(Data.Armour, HasArmourModel);
+        for (int i = 0; i < dressedCivil.Length; i++)
+            if (dressedCivil[i] != Data.Civil[i]) changed = redraw = true;
         for (int i = 0; i < dressed.Length; i++)
         {
             if (dressed[i] == Data.Armour[i]) continue;
             changed = true;
-            var model = AdventurerFigure.ModelOf(Data.Armour[i], Data.Gender == Gender.Female, Data.Class);
-            var oldModel = AdventurerFigure.ModelOf(dressed[i], Data.Gender == Gender.Female, Data.Class);
-            redraw |= model != AdventurerFigure.ArmourModel.None || oldModel != AdventurerFigure.ArmourModel.None;
+            redraw |= (armoured || dressedInArmour) && (HasArmourModel(Data.Armour[i]) || HasArmourModel(dressed[i]));
         }
         if (!changed) return;
         if (redraw)
         {
-            figure.Redress(Data);
-            Data.Armour.CopyTo(dressed, 0);
+            if (lastChangeFrame == Time.frameCount) return; // next frame
+            lastChangeFrame = Time.frameCount;
+            figure.Redress(Data, armoured);
         }
-        else
-        {
-            figure.SyncArmourWeight(Data);
-            Data.Armour.CopyTo(dressed, 0);
-        }
+        else figure.SyncArmourWeight(Data, armoured);
+        dressedInArmour = armoured;
+        Data.Armour.CopyTo(dressed, 0);
+        Data.Civil.CopyTo(dressedCivil, 0);
     }
 
     // A viewer's !estilo: the figure again, from the adventurer's new look seed.

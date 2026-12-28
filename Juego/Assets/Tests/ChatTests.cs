@@ -20,6 +20,7 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual((ChatCommand.Summon, "guerrero"), Parse("!unirse guerrero"));
             Assert.AreEqual((ChatCommand.Look, (string)null), Parse("!Estilo"));
             Assert.AreEqual((ChatCommand.Purse, (string)null), Parse("!bolsa"));
+            Assert.AreEqual((ChatCommand.Armour, (string)null), Parse("!Armadura"));
             Assert.AreEqual((ChatCommand.Style, (string)null), Parse("!FACHADA"));
 
             foreach (var text in new[] { "hola", "invocar", "!", "! invocar", "!bailar", "!invocarr", "", "   ", null, "gg !grupo" })

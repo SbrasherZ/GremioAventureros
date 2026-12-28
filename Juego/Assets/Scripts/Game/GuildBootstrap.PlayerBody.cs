@@ -203,7 +203,7 @@ public partial class GuildBootstrap
         if (look == null || !player) { thirdPerson = false; return; }
         var root = new GameObject("CuerpoJefe").transform;
         root.SetParent(player.transform, false); // the figure hangs 1 m below its root, as the CharacterController's centre sits
-        playerFigure = BossHasEquippedArmour(guild.PlayerGear)
+        playerFigure = guild.PlayerGear is { ArmourAtHome: true } && BossHasEquippedArmour(guild.PlayerGear) // else civil clothes (author, 2026-12-28)
             ? BuildBossCombatFigure(root, look, guild.PlayerGear, inventoryHideHelmet, guild.PlayerClass)
             : AdventurerFigure.CreateBoss(root, look,
                 PaletteAt(SkinPalette, look.Get("skin_color")),

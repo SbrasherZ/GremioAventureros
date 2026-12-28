@@ -58,6 +58,12 @@ namespace AdventurersGuild.Core
         public Weapon MainHand, OffHand; // a two-handed weapon goes in the main hand and leaves the off hand empty
         // The worn pieces, by GearSlot (null: the school uniform shows). The player's own character wears PlayerGear.Armour instead.
         public readonly GearItem[] Armour = new GearItem[GearTuning.SlotCount];
+        // The civil clothes worn, by GearSlot (null: that piece of the school uniform shows). In the guild and the town only these
+        // show, unless ArmourAtHome (null: nobody chose, their nature decides).
+        public readonly GearItem[] Civil = new GearItem[GearTuning.CivilSlotCount];
+        public bool? ArmourAtHome;
+        public bool ShowsArmourAtHome => ArmourAtHome ?? (ViewerId == null && Traits != null && Traits.Contains(BraggartTrait));
+        const string BraggartTrait = "braggart";
         public string ViewerId; // the stream viewer who summoned and commands it (chat user id); null for the guild's own NPCs
         public List<string> SkillPicks; // skills an old save had already given (SkillChoice.AutoPicks); null: none
         public string ChatName; // original chat name when renamed by moderation; null unless renamed

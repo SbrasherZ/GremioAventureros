@@ -273,11 +273,12 @@ public partial class AdventurerFigure : MonoBehaviour
     static int LookSeedOf(Adventurer a) => a.LookSeed != 0 ? a.LookSeed : SaveFormat.StableHash(a.ViewerId ?? a.Name);
 
     // An adventurer, looking the same every time from their user id (a viewer) or their name.
-    public static AdventurerFigure Create(Transform root, Adventurer a)
+    // armoured: false in their civil clothes only, as in the guild and the town.
+    public static AdventurerFigure Create(Transform root, Adventurer a, bool armoured = true)
     {
         var f = root.gameObject.AddComponent<AdventurerFigure>();
         int seed = LookSeedOf(a);
-        f.DressAs(a, seed);
+        f.DressAs(a, seed, armoured);
         var shownClass = a.ClassPending ? AdventurerClass.Warrior : a.Class; // no class yet: nothing gives it away
         f.Build((Attire)(int)shownClass, seed, gender: a.Gender);
         f.clips?.SetStance(IdleStances.Pick(a.Gender == Gender.Female, a.Traits, seed));
@@ -368,7 +369,7 @@ public partial class AdventurerFigure : MonoBehaviour
     Vector3 humanRestHipsLocalPos;
 
     // Re-equips an adventurer's armour in-place on the existing VRoid body without destroying the figure, skeleton or walk clips.
-    public void Redress(Adventurer a)
+    public void Redress(Adventurer a, bool wearArmour = true)
     {
         if (a == null || human == null || humanRestBones == null) return;
         int seed = LookSeedOf(a);
@@ -406,7 +407,7 @@ public partial class AdventurerFigure : MonoBehaviour
 
         if (armour != null) armour.ClearWorn();
 
-        DressAs(a, seed);
+        DressAs(a, seed, wearArmour);
         var look = Look.Of(attire, seed, a.Gender);
         bool uniformed = civil != null && civil.Length > 0;
         bool armoured = plate != null || (attire == Attire.Knight && !uniformed);
@@ -443,6 +444,7 @@ public partial class AdventurerFigure : MonoBehaviour
             if (human.Female) { GuardOut = FemaleGuardOut; ElbowFlare = FemaleElbowFlare; }
         }
         WearSchoolSocks(seed);
+        if (garments != null && armour != null) DyeWorkClothes(garments);
         if (hat != null && armour != null) armour.DyeHat(hat);
         if (robeItem != null && armour != null) armour.DyeRobe(robeItem, robeWoman);
         if (crane != null && armour != null)
@@ -475,7 +477,7 @@ public partial class AdventurerFigure : MonoBehaviour
             if (humanRestBones[i] != null) humanRestBones[i].localRotation = savedRots[i];
         if (hipsBone != null) hipsBone.localPosition = savedHipsPos;
 
-        SyncArmourWeight(a);
+        SyncArmourWeight(a, wearArmour);
         armour?.DriveSitKeys();
         armour?.ResetCloth();
         ApplyVisibility();
@@ -483,10 +485,13 @@ public partial class AdventurerFigure : MonoBehaviour
 
     // What an adventurer wears: the school uniform everyone arrives in (author, 2026-11-25 and 2026-11-29) and, over it, the
     // pieces they bought or found. A garment whose slot an armour piece covers is not drawn. Before Build.
-    void DressAs(Adventurer a, int seed)
+    void DressAs(Adventurer a, int seed, bool armoured)
     {
         bool woman = a.Gender == Gender.Female;
-        var worn = HeavyArmour.ShownArmour(a.Armour, woman, a.Class); // a dress's legs where it has no one-piece model
+        inArmour = armoured;
+        garments = a.Civil;
+        var armourWorn = armoured ? a.Armour : NoArmour;
+        var worn = HeavyArmour.ShownArmour(armourWorn, woman, a.Class); // a dress's legs where it has no one-piece model
         bool Plate(GearSlot slot) => ModelOf(worn[(int)slot]) == ArmourModel.PlateKit;
         bool robe = ModelOf(worn[(int)GearSlot.Chest], woman, a.Class) == ArmourModel.Robe; // it covers the top and a woman's skirt
         bool mageSkirt = ModelOf(worn[(int)GearSlot.Chest], woman, a.Class) == ArmourModel.MageCommon; // the woman's mage tunic covers her skirt too
@@ -512,9 +517,12 @@ public partial class AdventurerFigure : MonoBehaviour
         var shown = new System.Collections.Generic.List<string>();
         foreach (var slot in new[] { GearSlot.Chest, GearSlot.Legs, GearSlot.Feet, GearSlot.Hands, GearSlot.Head }) // first: the uniform's waist goes in under the corset
             shown.AddRange(Extra(slot));
-        if (!Covered(GearSlot.Chest) && !robe) shown.Add(uniform[0]);
-        if (!Covered(GearSlot.Legs) && !((robe || mageSkirt) && woman)) shown.Add(uniform[1]);
-        if (!Covered(GearSlot.Feet)) shown.Add(uniform[2]);
+        // Their own garment, or the uniform's piece.
+        string Own(GearSlot slot) => garments[(int)slot] is { Kind: GearKind.Garment } g ? GarmentStyles.Piece(slot, g.Style, woman) : null;
+        if (!Covered(GearSlot.Chest) && !robe) shown.Add(Own(GearSlot.Chest) ?? uniform[0]);
+        if (!Covered(GearSlot.Legs) && !((robe || mageSkirt) && woman)) shown.Add(Own(GearSlot.Legs) ?? uniform[1]);
+        if (!Covered(GearSlot.Feet)) shown.Add(Own(GearSlot.Feet) ?? uniform[2]);
+        if (!Covered(GearSlot.Hands) && Own(GearSlot.Hands) is string ownGloves) shown.Add(ownGloves);
         if (robe) shown.Add(HeavyArmour.RobePieceOf(worn[(int)GearSlot.Chest].Seed, woman));
         wornRobe = robe;
         robeItem = robe ? worn[(int)GearSlot.Chest] : null;
@@ -522,27 +530,33 @@ public partial class AdventurerFigure : MonoBehaviour
         // Brawlers and healers wear cloth too, but not the pointed hat (author, 2026-11-29).
         hat = ModelOf(worn[(int)GearSlot.Head]) == ArmourModel.Hat && a.Class is (AdventurerClass.Sorcerer or AdventurerClass.Warlock) ? worn[(int)GearSlot.Head] : null;
         if (hat != null) shown.Add(HeavyArmour.HatPiece);
+        else if (!Covered(GearSlot.Head) && Own(GearSlot.Head) is string ownHat) shown.Add(ownHat);
         civil = shown.ToArray();
         hooded = Extra(GearSlot.Head).Length > 0;
         helmeted = Plate(GearSlot.Head);
-        if (System.Array.Exists(a.Armour, p => ModelOf(p) == ArmourModel.PlateKit))
+        plate = null; // the figure may be redressed without the plates it had
+        if (System.Array.Exists(armourWorn, p => ModelOf(p) == ArmourModel.PlateKit))
             plate = piece => GuildBootstrap.SlotForArmourPiece(piece) is GearSlot slot && Plate(slot);
         WearWeight(a);
     }
 
     void WearWeight(Adventurer a)
     {
-        wornWeight = WornArmour.Set(a.Armour).weight;
+        wornWeight = inArmour ? WornArmour.Set(a.Armour).weight : null;
         wornKg = wornWeight == null ? (float?)null : WornArmour.Kg(a.Armour);
     }
 
     // A piece with no model of its own was put on: only its weight shows, in how the figure moves.
-    public void SyncArmourWeight(Adventurer a)
+    public void SyncArmourWeight(Adventurer a, bool armoured)
     {
+        inArmour = armoured;
         WearWeight(a);
         Load = heldMain != null && Adventurer.CanHold(heldMain, heldOff) ? new Loadout(heldMain, heldOff, wornWeight, armourKg: wornKg).WeightClass : WeightClass.Light;
     }
 
+    static readonly GearItem[] NoArmour = new GearItem[GearTuning.SlotCount];
+    bool inArmour = true;
+    GearItem[] garments; // set before Build: an adventurer's own civil clothes (null: not an adventurer)
     string[] civil; // set before Build: 3D civil garments worn instead of the class's painted outfit and pieces
     bool bossClothes; // set before Build: the painted zones come from the Boss's garments (ShowBossCivil)
     CharacterLook customLook; // set by CreatePlayer before Build
@@ -572,8 +586,9 @@ public partial class AdventurerFigure : MonoBehaviour
     {
         var f = root.gameObject.AddComponent<AdventurerFigure>();
         f.combatCarry = true;
+        f.reversedDaggers = attire == Attire.Thief;
         f.sheathed = false; // duelists and companions fight with the weapon out
-        if (who != null) f.DressAs(who, seed = LookSeedOf(who));
+        if (who != null) f.DressAs(who, seed = LookSeedOf(who), armoured: true);
         Gender? gender = who?.Gender;
         (string Material, Color Dye)[] dyes = null;
         if (bandit && who == null)
@@ -1630,6 +1645,7 @@ public partial class AdventurerFigure : MonoBehaviour
             if (human.Female) { GuardOut = FemaleGuardOut; ElbowFlare = FemaleElbowFlare; } // the hands clear the skirt, as the kit's
         }
         WearSchoolSocks(seed);
+        if (garments != null && armour != null) DyeWorkClothes(garments);
         if (hat != null && armour != null) armour.DyeHat(hat);
         if (robeItem != null && armour != null) armour.DyeRobe(robeItem, robeWoman);
         if (crane != null && armour != null)

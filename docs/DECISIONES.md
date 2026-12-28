@@ -1300,3 +1300,19 @@ Murallas, también aprobadas («sí, dejá así las murallas»): la plata queda 
 ## 2026-12-28: Menos daño por conocer a una especie
 - El bono de daño del bestiario baja de 5, 10 y 15 % a **1, 3 y 5 %** (5, 15 y 50 derrotados). Autor: «es mucho daño extra gratis sino».
 - Queda anotado para más adelante revisar el bestiario entero (`HOJA_DE_RUTA.md`).
+
+## 2026-12-28: Mucha ropa civil, ropero y sastres (pedido del autor; construido solo el paso 1)
+- **Ropa civil variada, primero la simple**: entrenamiento de un solo color para llevar bajo la armadura, camisas, pantalones, shorts, faldas, vestidos entre medievales y modernos, gótica simple, calzado y algún gorro, para mujer y hombre. Autor: «Mejor empezar con ropa simple, sin tanto decorado». La lista propuesta le gustó («Me gusta la lista»). La ropa elegante y de gala, más adelante, para eventos.
+- **En el gremio y en el pueblo se ve solo la ropa civil**, con una opción para mostrar la armadura. Autor: «la ropa de civil es lo que… es su forma de ser»; «en el pueblo también de civil».
+- **Ropero**: cada personaje tiene su ropa civil propia.
+- **La ropa la hacen los sastres**: mesa de sastre en el gremio, de a uno por vez, con un uso barato de unos 2 de cobre «así no aumenta el valor de la ropa barata». Quien tenga tienda podrá poner su propia mesa del oficio que quiera.
+- **Los NPC sastres** hacen ropa, la venden y la usan. Conseguir sus materiales es una meta fuerte: vender, juntar dinero y abrir su tienda.
+- Cada prenda nueva lleva su valor aproximado y sus materiales. La tela tiene que ser fácil de conseguir «sin volverlo muy fácil».
+- **Sin perchero**: la ropa se vende con la compraventa mano a mano que ya existe, como el pan de los cocineros (autor, corrige la propuesta).
+- **Los NPC con oficio reparten su tiempo**: 50 % oficio y 50 % aventurero («para que no viva de uno ni del otro»); con tienda propia, 80 % oficio y 20 % aventurero. Solo los NPC; los jugadores deciden. Las misiones y el botín siguen siendo su ganancia fuerte.
+- **Mejorar la IA de todos los oficios, no solo el sastre**: «si los NPC chefs no cocinan mucho se quedan hambrientos todos».
+- **La ropa civil lleva semillas con variantes, como las armaduras** (autor: «el chiste del juego también es que nadie se parezca a propósito»). Vale para la que ya existe y para toda la nueva.
+- **Guardar el diseño al coser** (autor: «que sea el mismo sistema que el herrero… puede decidir si guardar la semilla, si le gusta el diseño»): al terminar una prenda, el sastre puede guardar su semilla y repetirla después. Es el «Libro del herrero» del 2026-11-21, que no estaba construido: se hace uno solo para todos los oficios, empezando por la sastrería. En armas la semilla de diseño ya está separada de la de valores; en armaduras la calidad sale de la misma semilla y hay que separarla antes de sumarlas.
+- Precios propuestos, sin objeción del autor (cobre; lino a 4 y lana a 5 pagados a quien los junta, mesa 2): gorro 14 (1 lana), short 18 (2 linos), falda o pantalón 26 (3), camisa 30 (4), zapatos 28 (1 cuero y 1 lino), vestido simple 50 (7).
+- Tela: algo de lino en los encargos de pradera, esquilar ovejas sin matarlas (menos lana) y pedidos del sastre en el tablón.
+- Orden: (1) ropero y ropa civil a la vista; (2) mesa y recetas; (3) reparto del tiempo e IA de los oficios; (4) ropa nueva por grupos; (5) mesa propia en las tiendas.

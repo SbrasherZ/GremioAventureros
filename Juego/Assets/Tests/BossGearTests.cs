@@ -287,12 +287,20 @@ namespace AdventurersGuild.Core.Tests
             gear.Backpack[17] = GearItem.OfGarment(GearSlot.Legs, style: 3, seed: 602);
             gear.Backpack[BossGear.BackpackSize - 1] = GearItem.OfWeapon(WeaponGenerator.Generate(WeaponFamily.Wand, 55, null, Rarity.Common));
 
-            gear.TopTuckedIn = true;
+            gear.TopTuckedIn = gear.ArmourAtHome = true;
+            var dressed = new Adventurer("Lía", Rank.F) { ArmourAtHome = false };
+            dressed.Civil[(int)GearSlot.Chest] = GearItem.OfGarment(GearSlot.Chest, 2, 7);
+            g.Adventurers.Add(dressed);
             Assert.AreEqual(SaveFormat.Version, SaveFormat.Version); // 81: torches carry remaining burn seconds (Fuel)
             var json = SaveFormat.Write(SaveFormat.Capture(g));
             var restored = SaveFormat.Restore(SaveFormat.Read(json));
             var loaded = restored.PlayerGear;
             Assert.IsTrue(loaded.TopTuckedIn);
+            Assert.IsTrue(loaded.ArmourAtHome);
+            var lia = restored.Adventurers.Single(a => a.Name == "Lía");
+            Assert.AreEqual(false, lia.ArmourAtHome);
+            AssertSameItem(dressed.Civil[(int)GearSlot.Chest], lia.Civil[(int)GearSlot.Chest]);
+            Assert.IsNull(lia.Civil[(int)GearSlot.Legs]);
             // A version 46 save has no TopTuckedIn: the top is worn over.
             Assert.IsFalse(SaveFormat.Restore(SaveFormat.Read(json.Replace("\"TopTuckedIn\":true", "\"TopTuckedIn_old\":true"))).PlayerGear.TopTuckedIn);
 

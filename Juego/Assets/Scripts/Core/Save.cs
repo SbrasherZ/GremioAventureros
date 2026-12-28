@@ -191,6 +191,7 @@ namespace AdventurersGuild.Core
         public List<GearItemData> Armour, Civil;
         public int StockingSides; // Version 45: 0 both legs, 1 left only, 2 right only; 0 when missing
         public int GloveSides; // Version 48: the same for the gloves
+        public bool ArmourAtHome; // Version 93: the armour shows in the guild too; false (civil clothes) when missing
         public bool TopTuckedIn; // Version 47: the uniform top tucked in; false (worn over) when missing
         public List<string> QuickBar; // Version 62: item ids of the action bar's item slots (null: an empty slot); empty when missing
         public List<string> AmmoChoice; // Version 63: the ammunition chosen per AmmoKind (resource ids; null: whatever is carried)
@@ -339,6 +340,8 @@ namespace AdventurersGuild.Core
         public bool Met, RealNameKnown;   // version 68: older saves have met those who already like the Boss enough
         public int TraitsKnown;           // version 92: older saves already showed everything of whom they had met
         public bool GoalKnown;            // version 92
+        public List<GearItemData> Civil;  // version 93: by GearSlot; the school uniform when missing
+        public bool? ArmourAtHome;        // version 93: null, nobody chose, when missing
         public int TalkedDay;             // version 75: the day of the last «Hablar» (-1, never, when missing)
         public int LastNoteDay;           // version 76: the day of the last outgoing note (-1, never, when missing)
         public bool Blessed;              // version 77: the temple's blessing; false when missing
@@ -662,7 +665,9 @@ namespace AdventurersGuild.Core
         // 91: what each night contract finds (MissionData.NightFoe); older saves: awake.
         // 92: what the player has found out about each one by talking (AdventurerData.TraitsKnown, GoalKnown); older saves: all of
         //     whom they had shaken hands with, nothing of the rest.
-        public const int Version = 92;
+        // 93: the civil clothes each adventurer wears and whether their armour shows in the guild (AdventurerData.Civil,
+        //     ArmourAtHome, GearData.ArmourAtHome); older saves: the school uniform, and civil clothes in the guild.
+        public const int Version = 93;
         const int OldDisplayCaseMaxLevel = 3;
         // A save from before happiness: each grudge already cost what a snub costs now. Never below 1, so nobody leaves on load.
         public static int OldSaveHappiness(int grudges) => Math.Max(1, Guild.StartHappiness + Guild.SnubHappiness * Math.Max(0, grudges));
@@ -1221,7 +1226,7 @@ namespace AdventurersGuild.Core
                     JobExperience = (int[])a.jobExperience.Clone(), MainJobs = (int[])a.mainJobLevels.Clone(), MainJobExperience = (int[])a.mainJobExperience.Clone(), ClassPending = a.ClassPending, InjuredUntilDay = a.InjuredUntilDay,
                     AscensionCooldown = a.AscensionCooldown, Grudges = a.Grudges, Happiness = a.Happiness, BossRelation = a.BossRelation, Copper = a.Copper, Gear = a.Gear,
                     Weapon = Of(a.MainHand), OffHand = Of(a.OffHand), ViewerId = a.ViewerId, ChatName = a.ChatName, LookSeed = a.LookSeed, SkillPicks = a.SkillPicks == null ? null : new List<string>(a.SkillPicks),
-                    Armour = a.Armour.Select(Of).ToList(),
+                    Armour = a.Armour.Select(Of).ToList(), Civil = a.Civil.Select(Of).ToList(), ArmourAtHome = a.ArmourAtHome,
                     Traits = a.Traits == null ? null : new List<string>(a.Traits), Tent = a.Tent, Pack = Of(a.Pack),
                     Hunger = a.Hunger, Thirst = a.Thirst, Bread = a.Bread, Water = a.Water, EmptyCanteens = a.EmptyCanteens, Wheat = a.Wheat, Social = a.Social,
                     Potions = a.Potions, Antidotes = a.Antidotes, BigPack = a.BigPack, HasTorch = a.HasTorch, Blessed = a.Blessed,
@@ -1484,7 +1489,9 @@ namespace AdventurersGuild.Core
                     Blessed = a.Blessed,
                     InjuredUntilDay = Math.Max(0, a.InjuredUntilDay),
                 };
-                RestoreArmour(a.Armour, adventurer.Armour);
+                RestoreWorn(a.Armour, adventurer.Armour, GearKind.Armour);
+                RestoreWorn(a.Civil, adventurer.Civil, GearKind.Garment);
+                adventurer.ArmourAtHome = a.ArmourAtHome;
                 if (TakeLegsOffADress(adventurer.Armour) is GearItem oldLegs)
                     adventurer.Copper += Guild.MerchantArmourPay(oldLegs);
                 RestoreJobExperience(a.JobExperience, adventurer.jobExperience);
@@ -1662,7 +1669,7 @@ namespace AdventurersGuild.Core
                     if (Adventurer.CanHold(g.PlayerGear.MainHand?.Weapon, off.Weapon)) g.PlayerGear.OffHand = off;
                     else g.PlayerGear.TryAddToBackpack(off);
                 }
-                RestoreArmour(d.PlayerGear.Armour, g.PlayerGear.Armour);
+                RestoreWorn(d.PlayerGear.Armour, g.PlayerGear.Armour, GearKind.Armour);
                 if (TakeLegsOffADress(g.PlayerGear.Armour) is GearItem playerLegs && !g.PlayerGear.TryAddToBackpack(playerLegs))
                     g.ArmourStorage.Add(playerLegs);
                 if (d.PlayerGear.Civil != null)
@@ -1677,6 +1684,7 @@ namespace AdventurersGuild.Core
                 }
                 g.PlayerGear.StockingSides = d.PlayerGear.StockingSides is >= 0 and <= 2 ? d.PlayerGear.StockingSides : 0;
                 g.PlayerGear.GloveSides = d.PlayerGear.GloveSides is >= 0 and <= 2 ? d.PlayerGear.GloveSides : 0;
+                g.PlayerGear.ArmourAtHome = d.PlayerGear.ArmourAtHome;
                 g.PlayerGear.TopTuckedIn = d.PlayerGear.TopTuckedIn; // missing (older than 47): false, worn over
                 g.PlayerGear.QuickBar.Load(d.PlayerGear.QuickBar); // missing (older than 62): empty
                 g.PlayerGear.LoadAmmoChoices(d.PlayerGear.AmmoChoice); // missing (older than 63): whatever is carried
@@ -1971,12 +1979,12 @@ namespace AdventurersGuild.Core
         }
 
         // Each piece in its own slot; anything else (only a hand-edited save) is dropped.
-        static void RestoreArmour(List<GearItemData> from, GearItem[] to)
+        static void RestoreWorn(List<GearItemData> from, GearItem[] to, GearKind kind)
         {
             for (int i = 0; i < to.Length && i < (from?.Count ?? 0); i++)
             {
                 var piece = Of(from[i]);
-                if (piece != null && piece.Kind == GearKind.Armour && (int)piece.Slot == i) to[i] = piece;
+                if (piece != null && piece.Kind == kind && (int)piece.Slot == i) to[i] = piece;
             }
         }
 
@@ -2043,6 +2051,7 @@ namespace AdventurersGuild.Core
                 StockingSides = gear.StockingSides,
                 GloveSides = gear.GloveSides,
                 TopTuckedIn = gear.TopTuckedIn,
+                ArmourAtHome = gear.ArmourAtHome,
                 QuickBar = new List<string>(gear.QuickBar.ToArray()),
                 AmmoChoice = new List<string>(gear.AmmoChoices),
             };

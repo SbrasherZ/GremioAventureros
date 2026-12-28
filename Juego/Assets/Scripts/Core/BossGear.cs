@@ -193,6 +193,8 @@ namespace AdventurersGuild.Core
         public int GloveSides { get; set; }
         // The uniform top's look option: tucked into the skirt or trousers (true) or worn over them.
         public bool TopTuckedIn { get; set; }
+        // The armour shows in the guild and the town too, not only on an outing.
+        public bool ArmourAtHome { get; set; }
         // The item slots of the action bar (keys 6-9): ids of consumables in this backpack.
         public readonly QuickBar QuickBar = new QuickBar();
         // The quiver is the pack itself: ammunition stacks in the backpack, at most AmmoTuning.QuiverSize of each kind, and the
@@ -635,6 +637,7 @@ namespace AdventurersGuild.Core
             StockingSides = 0;
             GloveSides = 0;
             TopTuckedIn = false;
+            ArmourAtHome = false;
             QuickBar.ClearAll();
             Array.Clear(ammoChoice, 0, ammoChoice.Length);
         }
@@ -652,6 +655,7 @@ namespace AdventurersGuild.Core
             StockingSides = other.StockingSides;
             GloveSides = other.GloveSides;
             TopTuckedIn = other.TopTuckedIn;
+            ArmourAtHome = other.ArmourAtHome;
             QuickBar.Load(other.QuickBar.ToArray());
             Array.Copy(other.ammoChoice, ammoChoice, ammoChoice.Length);
         }

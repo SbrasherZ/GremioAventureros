@@ -251,12 +251,20 @@ public partial class GuildBootstrap
         inventoryPreviewCam.transform.localRotation = Quaternion.LookRotation(Vector3.back);
     }
 
+    public void ChooseArmourAtHome(bool shown)
+    {
+        guild.PlayerGear.ArmourAtHome = shown;
+        RefreshPlayerClothes();
+        Save();
+    }
+
     // The live figure (or the pet of the page) filling rect: drag to turn, wheel to come closer. buttons: what it can show, below.
     void InventoryPreviewDraw(Rect rect, bool buttons = true)
     {
+        bool homeChoice = buttons && !PreviewCivil && !inventoryHost && guild?.PlayerGear != null; // the armour in the guild: shown or not
         float btnH = HudKit.Px(25f), gap = HudKit.Px(6f);
         var image = rect;
-        if (buttons) image.height = Mathf.Max(0f, image.height - (btnH + gap));
+        if (buttons) image.height = Mathf.Max(0f, image.height - (btnH + gap) * (homeChoice ? 2f : 1f));
 
         DrawSolidRect(image, InventoryBackdrop);
         if (guild == null || guild.PlayerLook == null)
@@ -319,6 +327,13 @@ public partial class GuildBootstrap
                 RebuildInventoryPreviewNow();
                 SpawnPlayerBody();
             }
+        }
+        if (homeChoice)
+        {
+            var gear = guild.PlayerGear;
+            if (HudKit.Button(new Rect(image.x, r.yMax + gap, image.width, btnH),
+                    gear.ArmourAtHome ? Loc.T("En el gremio: con armadura", "In the guild: armour") : Loc.T("En el gremio: de civil", "In the guild: civil clothes"), HudKit.Look.Dark, size: 12.5f))
+                ChooseArmourAtHome(!gear.ArmourAtHome);
         }
     }
 

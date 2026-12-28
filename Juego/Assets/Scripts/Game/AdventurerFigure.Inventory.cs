@@ -112,17 +112,17 @@ public partial class AdventurerFigure : MonoBehaviour
         if (pair != null) human.SetStocking(StockingGear.LookOf(pair, gear.StockingSides));
         var gloves = skipGloves ? null : gear.Civil[(int)GearSlot.Gloves];
         if (gloves != null) human.SetGloves(GloveGear.LookOf(gloves, gear.GloveSides));
-        DyeWorkClothes(gear);
+        DyeWorkClothes(gear.Civil);
     }
 
     // The 3D work clothes wear maps of their own colour: dyed to the garment's.
-    void DyeWorkClothes(BossGear gear)
+    void DyeWorkClothes(GearItem[] garments)
     {
         var worn = human.GetComponent<HeavyArmour>();
         if (worn == null) return;
         foreach (var slot in new[] { GearSlot.Chest, GearSlot.Legs, GearSlot.Feet, GearSlot.Hands, GearSlot.Head })
         {
-            var item = gear.Civil[(int)slot];
+            var item = garments[(int)slot];
             if (item == null || item.Kind != GearKind.Garment) continue;
             if (GarmentStyles.WorkDye(slot, item.Style) is { } work) worn.Dye(work.Material, work.Dye);
             if (slot == GearSlot.Legs && item.Style == GarmentStyles.KnightSkirt) worn.DyeKnightSkirt(item.Seed);

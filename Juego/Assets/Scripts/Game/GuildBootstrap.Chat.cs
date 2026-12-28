@@ -37,6 +37,7 @@ public partial class GuildBootstrap
         "<b>Extras</b>\n" +
         "!globo hola  —  tu aventurero lo dice en un globo\n" +
         "!estilo  —  aspecto nuevo al azar (hombre y mujer, uno y uno)\n" +
+        "!armadura  —  muestra u oculta tu armadura en el gremio\n" +
         "!bolsa  —  cuánta plata tienes\n" +
         "!perfil  —  tu rango y nivel   !top  —  ranking MVP\n" +
         "!apoyar  —  llenar barra de hype   !votar 1-3  —  encuesta\n" +
@@ -228,6 +229,7 @@ public partial class GuildBootstrap
         else if (command == ChatCommand.Purse) Reply(name, PurseCommand(npc.Data));
         else if (npc.Current is not (State.Idle or State.Home or State.ToHome or State.AskingPlot or State.Gathering)) Reply(name, $"{npc.Data.ShownName} {Doing(npc)}: espera a que termine");
         else if (command == ChatCommand.Look) Look(userId, name, npc);
+        else if (command == ChatCommand.Armour) ToggleArmourAtHome(name, npc);
         else if (command == ChatCommand.Request) Request(name, argument, npc);
         else
         {
@@ -424,6 +426,14 @@ public partial class GuildBootstrap
         npc.Restyle();
         Save();
         Reply(name, $"{npc.Data.ShownName} cambió de aspecto; usa !estilo otra vez si no te gusta");
+    }
+
+    void ToggleArmourAtHome(string name, AdventurerNpc npc)
+    {
+        npc.Data.ArmourAtHome = !npc.Data.ShowsArmourAtHome;
+        Save();
+        Reply(name, npc.Data.ShowsArmourAtHome ? $"{npc.Data.ShownName} lleva su armadura también en el gremio"
+            : $"{npc.Data.ShownName} viste de civil en el gremio; la armadura, solo al salir de misión");
     }
 
     void Balloon(string userId, string name, string argument, AdventurerNpc npc)

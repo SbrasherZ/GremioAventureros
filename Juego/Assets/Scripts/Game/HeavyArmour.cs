@@ -1576,7 +1576,9 @@ public sealed partial class HeavyArmour : MonoBehaviour
         smr.BakeMesh(scratch, true);
         var v = scratch.vertices;
         var tr = smr.transform;
-        for (int i = 0; i < v.Length; i++) v[i] = tr.position + tr.rotation * v[i];
+        var at = tr.position; // asked once: per vertex it was most of the time a change of clothes took
+        var turn = tr.rotation;
+        for (int i = 0; i < v.Length; i++) v[i] = at + turn * v[i];
         return v;
     }
 
@@ -1600,10 +1602,10 @@ public sealed partial class HeavyArmour : MonoBehaviour
         {
             var (world, weights, bones, quantile) = baked[m];
             var dist = new List<float>();
+            var counts = Array.ConvertAll(bones, bone => bone != null && onPart(bone.name)); // once per bone: a name is a new string each time
             for (int i = 0; i < world.Length && i < weights.Length; i++)
             {
-                var bone = bones[weights[i].boneIndex0]; // the bone that weighs most
-                if (bone == null || !onPart(bone.name)) continue;
+                if (!counts[weights[i].boneIndex0]) continue; // the bone that weighs most
                 float u = Mathf.Clamp01(Vector3.Dot(world[i] - a, d) / Mathf.Max(1e-8f, d.sqrMagnitude));
                 dist.Add(Vector3.Distance(world[i], a + d * u));
             }

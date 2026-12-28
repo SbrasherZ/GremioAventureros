@@ -42,6 +42,7 @@ public class ArmouryPlayTests : GuildSceneFixture
         var tobias = guild.Adventurers.Single(a => a.Name == "Tobias");
         var npc = Npcs().Single(n => n.Data == tobias);
         Assert.IsEmpty(PlatesOf(npc), "a Knight arrives in the uniform");
+        tobias.ArmourAtHome = true; // else civil clothes in the guild (author, 2026-12-28)
         yield return WaitForAsker(npc);
         yield return Press(Key.E);
         Assert.IsTrue(Game.TradeNoteShown);
@@ -159,10 +160,14 @@ public class ArmouryPlayTests : GuildSceneFixture
         SpawnBoss();
         yield return null;
         Assert.IsNotNull(BossFig());
+        foreach (var a in guild.Adventurers) a.ArmourAtHome = true;
 
         // 1. Boss equips Plate chest -> visually rendered on playerFigure in the guild world.
         guild.PlayerGear.Armour[(int)GearSlot.Chest] = GearItem.OfArmour(GearSlot.Chest, Armour.Plate, Rarity.Common, 1);
         RefreshBoss();
+        yield return null;
+        Assert.IsFalse(BossWorn().Contains("peto_placas_m"), "civil clothes in the guild until the Boss chooses otherwise");
+        Game.ChooseArmourAtHome(true);
         yield return null;
         CollectionAssert.Contains(BossWorn(), "peto_placas_m");
 
@@ -205,6 +210,79 @@ public class ArmouryPlayTests : GuildSceneFixture
         Assert.Less(clock.Elapsed.TotalMilliseconds, 250.0, $"Warm male Leather redress took {clock.Elapsed.TotalMilliseconds:F1} ms");
     }
 
+    [UnityTest, Timeout(180000)]
+    public IEnumerator CivilClothesInTheGuildArmourToLeaveOnAMission()
+    {
+        yield return BootWith(copper: 500, pack: false, new[]
+        {
+            new AdventurerData { Name = "Tobias", Class = AdventurerClass.Knight, Level = 1, Water = 1, ViewerId = "tobias", Armour = TestArmour.PlateData() },
+        });
+        var npc = Npcs().Single(n => n.Data.Name == "Tobias");
+        yield return null;
+        Assert.IsEmpty(PlatesOf(npc), "in the hall, his uniform");
+
+        npc.Data.Civil[(int)GearSlot.Chest] = GearItem.OfGarment(GearSlot.Chest, 0, 0);
+        yield return null;
+        yield return null;
+        CollectionAssert.Contains(Worn(npc), GarmentStyles.Piece(GearSlot.Chest, 0, false) + "_m", "his own shirt instead of the uniform's top");
+        Assert.IsFalse(Worn(npc).Any(n => n.StartsWith("uniforme_arriba")));
+
+        Shoot(npc, "civil");
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        for (int i = 0; i < 3; i++)
+            foreach (bool armoured in new[] { true, false })
+            {
+                clock.Restart();
+                npc.Figure.Redress(npc.Data, armoured);
+                Debug.Log($"[wardrobe] {(armoured ? "armour on" : "armour off")}, time {i + 1}: {clock.Elapsed.TotalMilliseconds:F0} ms");
+                yield return null;
+            }
+
+        npc.Depart(new Mission("Encargo de prueba", Rank.F, false, 10), 2f);
+        yield return null;
+        yield return null;
+        CollectionAssert.Contains(PlatesOf(npc), "peto_placas_m", "the armour goes on to leave");
+        Shoot(npc, "sale_de_mision");
+        Time.timeScale = 10;
+        float until = Time.time + 400;
+        while (npc.Current != AdventurerNpc.State.Returning && Time.time < until) yield return null;
+        Time.timeScale = 1;
+        Assert.AreEqual(AdventurerNpc.State.Returning, npc.Current);
+        CollectionAssert.Contains(PlatesOf(npc), "peto_placas_m", "and he comes back in it");
+        Time.timeScale = 10;
+        while (npc.Current == AdventurerNpc.State.Returning && Time.time < until) yield return null;
+        Time.timeScale = 1;
+        yield return null;
+        yield return null;
+        Assert.IsFalse(PlatesOf(npc).Contains("peto_placas_m"), "civil clothes once inside");
+    }
+
+    // Logs/screenshots/ropero: the whole figure from the front.
+    static void Shoot(AdventurerNpc npc, string name)
+    {
+        string dir = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Logs", "screenshots", "ropero"));
+        Directory.CreateDirectory(dir);
+        var cam = new GameObject("cam").AddComponent<Camera>();
+        var target = new RenderTexture(600, 900, 24);
+        var image = new Texture2D(600, 900, TextureFormat.RGB24, false);
+        var body = npc.Figure.Human.transform;
+        Vector3 middle = body.position + Vector3.up * 0.9f;
+        cam.transform.position = middle + body.forward * 2.6f;
+        cam.transform.LookAt(middle);
+        cam.fieldOfView = 45f;
+        cam.nearClipPlane = 1.9f; // past the furniture in between
+        cam.targetTexture = target;
+        cam.Render();
+        RenderTexture.active = target;
+        image.ReadPixels(new Rect(0, 0, 600, 900), 0, 0);
+        RenderTexture.active = null;
+        File.WriteAllBytes(Path.Combine(dir, name + ".jpg"), image.EncodeToJPG(90));
+        cam.targetTexture = null;
+        Object.Destroy(cam.gameObject);
+        Object.Destroy(target);
+        Object.Destroy(image);
+    }
+
     IEnumerator BootWith(int copper, bool pack, AdventurerData[] adventurers)
     {
         foreach (var a in adventurers) { a.Hunger = NeedsTuning.Full; a.Thirst = NeedsTuning.Full; }
@@ -236,7 +314,7 @@ public class ArmouryPlayTests : GuildSceneFixture
         Assert.IsTrue(Game.TradeAsker == npc && npc.AtPlotSpot, $"{npc.name} asks at the shop counter (it is {npc.Current})");
     }
 
-    static List<string> Worn(AdventurerNpc npc) => npc.GetComponentInChildren<HeavyArmour>().Renderers.Where(r => r).Select(r => r.name).ToList();
+    static List<string> Worn(AdventurerNpc npc) => npc.Figure.Armour.Renderers.Where(r => r).Select(r => r.name).ToList();
     static List<string> PlatesOf(AdventurerNpc npc) => Worn(npc).Where(n => !n.StartsWith("uniforme")).ToList();
 
     IEnumerator Screens(string name)
