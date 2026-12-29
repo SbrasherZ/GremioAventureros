@@ -336,6 +336,7 @@ public partial class GuildBootstrap
             ActivityLog.ContainsWholeWord(t.text, removedName)
             || (!string.IsNullOrEmpty(removedChatName) && ActivityLog.ContainsWholeWord(t.text, removedChatName)));
         RemoveNoticesForViewer(a);
+        milestones.Forget(a);
         ScrubName(removedName, null);
         if (!string.IsNullOrEmpty(removedChatName)) ScrubName(removedChatName, null);
         Log("El Jefe quitó a un aventurero del chat");

@@ -128,6 +128,13 @@ namespace AdventurersGuild.Core
             return true;
         }
 
+        /// <summary>Somebody taken out of the guild by a moderator: no card shows them.</summary>
+        public void Forget(Adventurer a)
+        {
+            waiting.RemoveAll(m => m.Who.Contains(a));
+            if (Shown != null && Shown.Who.Contains(a)) Shown = null;
+        }
+
         public void Clear()
         {
             waiting.Clear();

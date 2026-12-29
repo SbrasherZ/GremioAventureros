@@ -100,5 +100,18 @@ namespace AdventurersGuild.Core.Tests
                 StringAssert.Contains(a.ShownName, m.Detail(true));
             }
         }
+
+        [Test]
+        public void SomebodyTakenOutOfTheGuildHasNoCard()
+        {
+            var a = Someone("Ana", 3);
+            var q = new MilestoneQueue();
+            for (int i = 0; i < 2; i++) q.Add(new Milestone(MilestoneKind.Skill, new[] { a }, 3));
+            q.Tick(0.1f);
+            Assert.IsNotNull(q.Shown);
+            q.Forget(a);
+            Assert.IsNull(q.Shown);
+            Assert.AreEqual(0, q.Waiting);
+        }
     }
 }
