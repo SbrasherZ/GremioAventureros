@@ -1,0 +1,45 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <IsPackable>false</IsPackable>
+    <NoWarn>$(NoWarn);CS0169;CS0649;CS0414</NoWarn>
+    <Assets>$(MSBuildThisFileDirectory)../../Juego/Assets</Assets>
+  </PropertyGroup>
+  <!-- These build engine objects or read assets through Unity: they run only in the editor. -->
+  <ItemGroup>
+    <NeedsUnity Include="$(Assets)/Tests/AnimationClipTests.cs" />
+    <NeedsUnity Include="$(Assets)/Tests/BodyJiggleTests.cs" />
+    <NeedsUnity Include="$(Assets)/Tests/CrestImageTests.cs" />
+    <NeedsUnity Include="$(Assets)/Tests/FurnitureTests.cs" />
+    <NeedsUnity Include="$(Assets)/Tests/GameAudioTests.cs" />
+    <NeedsUnity Include="$(Assets)/Tests/GraphicsSettingsTests.cs" />
+    <NeedsUnity Include="$(Assets)/Tests/GraphicsUpgradeTests.cs" />
+    <NeedsUnity Include="$(Assets)/Tests/HairSpringTests.cs" />
+    <NeedsUnity Include="$(Assets)/Tests/HeadAccessoryTests.cs" />
+    <NeedsUnity Include="$(Assets)/Tests/LocalizationAndAlphaTests.cs" />
+    <NeedsUnity Include="$(Assets)/Tests/PbrSetsTests.cs" />
+    <NeedsUnity Include="$(Assets)/Tests/ReviewFixTests.cs" />
+    <NeedsUnity Include="$(Assets)/Tests/SchoolStockingTests.cs" />
+    <NeedsUnity Include="$(Assets)/Tests/SeatDirectionTests.cs" />
+    <NeedsUnity Include="$(Assets)/Tests/TwoBoneIkTests.cs" />
+    <NeedsUnity Include="$(Assets)/Tests/UiThemeFitTests.cs" />
+    <NeedsUnity Include="$(Assets)/Tests/VroidHairTests.cs" />
+    <NeedsUnity Include="$(Assets)/Tests/WeaponPiecesTests.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="UnityShim.cs" />
+    <Compile Include="$(Assets)/Scripts/Core/**/*.cs" LinkBase="Core" />
+    <Compile Include="$(Assets)/Scripts/Game/DisplayText*.cs;$(Assets)/Scripts/Game/GearText.cs;$(Assets)/Scripts/Game/ResourceText.cs;$(Assets)/Scripts/Game/Localization.cs;$(Assets)/Scripts/Game/ChatSource.cs;$(Assets)/Scripts/Game/TwitchChat.cs;$(Assets)/Scripts/Game/KickChat.cs" LinkBase="Game" />
+    <Compile Include="$(Assets)/Tests/*.cs;$(Assets)/Tests/EditMode/*.cs" LinkBase="Tests" />
+    <Compile Remove="@(NeedsUnity)" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+    <PackageReference Include="NUnit" Version="3.14.0" />
+    <PackageReference Include="NUnit3TestAdapter" Version="4.6.0" />
+  </ItemGroup>
+</Project>
