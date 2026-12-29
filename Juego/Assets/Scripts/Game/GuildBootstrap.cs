@@ -1770,8 +1770,8 @@ public partial class GuildBootstrap : MonoBehaviour
         if (!npc) return;
         var a = npc.Data;
         RemoveAdventurerNpc(a, npc, depositWeapons: false, walkOut: true, alreadyRemovedFromGuild: false);
-        Log($"{a.ShownName} deja el gremio: no es feliz acá (harto de esperar)", LogTab.Social, actor: a);
-        TellViewer(a, "deja el gremio: no es feliz acá (harto de esperar)");
+        Log($"{a.ShownName} deja el gremio: no es feliz aquí (harto de esperar)", LogTab.Social, actor: a);
+        TellViewer(a, "deja el gremio: no es feliz aquí (harto de esperar)");
     }
 
     void UpdateParty()
@@ -2406,7 +2406,9 @@ public partial class GuildBootstrap : MonoBehaviour
     static string TavernNote(Outcome o) => o.Tavern > 0 ? $" · la taberna del gremio cobró {Currency.Format(o.Tavern)}" : "";
 
     // The resources they brought, what the guild paid for them, and what they kept and why.
-    static string HaulNote(Haul h) => h.Units == 0 ? ""
+    static string HaulNote(Haul h) => HaulShares(h) + (h.SoldAway > 0 ? $"; venden {h.SoldAway} por su cuenta porque no les entran" : "");
+
+    static string HaulShares(Haul h) => h.Units == 0 ? ""
         : $" · traen {h.Describe()}" + (h.Bought > 0 ? $"; el gremio les compra {h.Bought} por {Currency.Format(h.Paid)}" : "")
             + (h.Kept > 0 ? $"; se quedan con {h.Kept} ({(h.AwaitsBoss ? "esperan que el Jefe las compre en el mostrador" : h.NoMoney ? "la caja no alcanza" : h.Full ? "el almacén está lleno" : "el Jefe no los compra")})" : "");
 

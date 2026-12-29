@@ -14,6 +14,7 @@ namespace AdventurersGuild.Core
         public int Bought, Paid, Kept;          // units the guild bought, the copper it paid for them, units the party kept
         public bool NotBought, NoMoney, Full;   // why some were kept: the Boss does not buy them, the till ran short, the stock is full
         public bool AwaitsBoss;                 // or they wait for the Boss to accept them at the counter
+        public int SoldAway;                    // units that did not fit in the pack and went to the fair or the merchant
 
         public int Units => Items.Sum(i => i.units);
 
@@ -125,24 +126,31 @@ namespace AdventurersGuild.Core
 
         // Deterministic from the guild's seed, the day and the resource, scaled by active price events
         // (Crown orders now; wars, harvests and taxes will plug in later).
-        public int PriceOn(Resource r, int day)
+        public int PriceOn(Resource r, int day, bool withCrownOrder = true)
         {
             double wave = SaveFormat.StableHash($"{Seed}/{day}/{r.Id}") % 2001 / 1000.0 - 1;
-            return Math.Max(1, (int)Math.Round(r.Price * (1 + PriceSwing * wave) * PriceIndexOn(day) * EventMultiplierOn(r.Id, day), MidpointRounding.AwayFromZero));
+            return Math.Max(1, (int)Math.Round(r.Price * (1 + PriceSwing * wave) * PriceIndexOn(day) * EventMultiplierOn(r.Id, day, withCrownOrder), MidpointRounding.AwayFromZero));
         }
 
         public int PriceToday(Resource r) => PriceOn(r, Day);
 
         // What the Crown would pay today for everything in stock (resources the data no longer knows are worth nothing),
-        // plus the loose value older saves had. SaleValue: only what C sells (all but what is kept for the display cases).
+        // plus the loose value older saves had. SaleValue: only what C sells (neither what the counter lists nor what the Boss said not to sell).
         public int StockValue => ValueOf(_ => true);
-        public int SaleValue => ValueOf(id => UseOf(id) != ResourceUse.Shop);
+        public int SaleValue => ValueOf(id => UseOf(id) == ResourceUse.Crown);
+        public int SaleUnits => Stock.Sum(pair => Story.FindResource(pair.Key) is Resource r && !IsGoods(r) && UseOf(pair.Key) == ResourceUse.Crown ? pair.Value : 0);
 
         int ValueOf(Func<string, bool> which)
         {
             int value = ResourceValue;
+            var order = ActiveCrownOrder;
             foreach (var pair in Stock)
-                if (which(pair.Key) && Story.FindResource(pair.Key) is Resource r && !IsGoods(r)) value += pair.Value * PriceToday(r);
+                if (which(pair.Key) && Story.FindResource(pair.Key) is Resource r && !IsGoods(r))
+                {
+                    // The Crown pays its order's price only for what it still lacks; the rest goes at the day's price.
+                    int ordered = order?.ResourceId == pair.Key ? Math.Clamp(order.Wanted - order.Delivered, 0, pair.Value) : 0;
+                    value += ordered * PriceToday(r) + (pair.Value - ordered) * PriceOn(r, Day, withCrownOrder: false);
+                }
             return Kingdoms.ApplySalePrice(Kingdom, value);
         }
 
@@ -232,6 +240,7 @@ namespace AdventurersGuild.Core
             var home = HomeOf(a);
             var shop = ShopOf(a);
             bool stockedShop = false;
+            var kept = new Dictionary<string, int>();
             foreach (var id in a.Pack.Keys.OrderBy(k => k, StringComparer.Ordinal).ToList())
             {
                 int n = SpareUnits(a, id, woodNeed, stoneNeed, home), buy = 0;
@@ -256,6 +265,7 @@ namespace AdventurersGuild.Core
                     }
                     h.Bought += buy;
                     h.Kept += n - buy;
+                    if (n > buy) kept[id] = n - buy;
                     int leftover = n - buy;
                     if (!waits && leftover > 0 && r != null && shop != null)
                     {
@@ -303,6 +313,7 @@ namespace AdventurersGuild.Core
                     excess -= move;
                 }
             }
+            var carried = new Dictionary<string, int>(a.Pack);
             if (excess > 0 && shop == null)
                 TrySellExcessAtFair(a, ref excess);
             if (excess > 0)
@@ -322,6 +333,13 @@ namespace AdventurersGuild.Core
                     Take(a.Pack, id, sell);
                     excess -= sell;
                 }
+            }
+            foreach (var pair in kept) // what was just sold elsewhere is not kept
+            {
+                int had = carried.TryGetValue(pair.Key, out int c) ? c : 0;
+                int sold = Math.Min(pair.Value, had - PackCount(a, pair.Key));
+                h.Kept -= sold;
+                h.SoldAway += sold;
             }
             if (stockedShop) RefillSaleList(shop);
             h.Paid += paid;
@@ -481,14 +499,14 @@ namespace AdventurersGuild.Core
             }
         }
 
-        // The Crown buys the stock at today's prices, except what is kept for the display cases; with debt it withholds 25 % of the sale until it is paid off.
+        // The Crown buys the stock at today's prices, except what is on the counter's list or marked not to be sold; with debt it withholds 25 % of the sale until it is paid off.
         public int SellResources()
         {
             int amount = SaleValue;
             var order = ActiveCrownOrder;
             int delivered = 0;
             foreach (var id in Stock.Keys.ToList())
-                if (Story.FindResource(id) is Resource r && !IsGoods(r) && UseOf(id) != ResourceUse.Shop)
+                if (Story.FindResource(id) is Resource r && !IsGoods(r) && UseOf(id) == ResourceUse.Crown)
                 {
                     if (order != null && id == order.ResourceId) delivered += Stock[id];
                     Stock.Remove(id);
