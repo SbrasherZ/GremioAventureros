@@ -234,6 +234,16 @@ namespace AdventurersGuild.Core
             return true;
         }
 
+        // Whether a cook out of wheat leaves for the farms: the counter has none, its purse does not reach, or nobody sold it to it
+        // (turnedAway: it asked the Boss, who did not answer or said no, and there is no receptionist).
+        public bool CookGoesForWheat(Adventurer a, bool turnedAway)
+        {
+            if (a == null || a.MainJobLevel(MainJob.Cook) <= 0 || a.Wheat >= NeedsTuning.WheatPerBread || !(Story?.FindResource(NeedsTuning.WheatId) is Resource wheat)) return false;
+            int price = ShowcasePrice(wheat), lacking = NeedsTuning.WheatPerBread - a.Wheat;
+            if (price <= 0) return false;
+            return a.Copper < price * lacking || !AdventurerMode && (OnShelf(NeedsTuning.WheatId) < lacking || CounterApprovalNeeded && turnedAway);
+        }
+
         // An NPC cook back from its own trip for wheat buys from the farmers, at ShowcasePrice, what it lacks to FarmWheat, as far
         // as its purse goes. The money goes to them, not to the till. Returns the units bought.
         public int BuyWheatAtFarm(Adventurer a, Mission trip, MissionResult result, out int spent)
@@ -272,6 +282,17 @@ namespace AdventurersGuild.Core
                 seller.Copper += cost;
                 buyer.Memories.Add(MemoryKind.Purchase, seller.Name, null, Day, Feeling.Joy, MemoryWeights.Purchase);
                 sales.Add((seller, count, cost));
+            }
+
+            if (ShopOf(buyer) is Home own && own.ShopForSale.TryGetValue(NeedsTuning.BreadId, out int loaves)) // a cook eats from its own shop, for nothing
+            {
+                int mine = Math.Min(loaves, NeedsTuning.CookKeepBread - buyer.Bread);
+                if (mine > 0)
+                {
+                    Take(own.ShopForSale, NeedsTuning.BreadId, mine);
+                    buyer.Bread += mine;
+                }
+                if (buyer.Bread >= NeedsTuning.BuyBelow) return sales;
             }
 
             foreach (var cook in sellersAround ?? Enumerable.Empty<Adventurer>())

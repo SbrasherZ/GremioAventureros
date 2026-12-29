@@ -306,7 +306,8 @@ namespace AdventurersGuild.Core
                 MoveNeededToChest(a, home, WoodId, woodNeed);
                 MoveNeededToChest(a, home, StoneId, stoneNeed);
             }
-            int excess = a.Pack.Values.Sum() - PackCapacityOf(a);
+            // The potions an alchemist brews and nobody buys by hand take no room from its food: they stop at a few of each (CarriesEnough).
+            int excess = a.Pack.Values.Sum() - PackCount(a, ManaPotionId) - PackCount(a, VigorPotionId) - PackCapacityOf(a);
             if (excess > 0 && shop != null)
             {
                 foreach (var id in FoodLast(a))
@@ -611,8 +612,31 @@ namespace AdventurersGuild.Core
                 int cmp = y.units.CompareTo(x.units);
                 return cmp != 0 ? cmp : string.CompareOrdinal(x.id, y.id);
             });
+            var bought = BuyFirst(a, candidates.ConvertAll(c => (c.id, c.listingPrice, c.r)), out price);
+            if (bought != null) a.SuppliesToday++;
+            return bought;
+        }
+
+        // Hungry, with nothing to eat on them and no bread to be had: the cheapest food on the open counter, a dish or fruit.
+        public Resource TryBuyMeal(Adventurer a, out int price)
+        {
+            price = 0;
+            if (a == null || a == PlayerAdventurer || !BuysByItself || a.Hunger >= NeedsTuning.EatBelow || a.Bread > 0
+                || ForagedFoods.Any(id => PackCount(a, id) > 0 && !IsCrownOrdered(id))) return null;
+            var food = new List<(string id, int listingPrice, Resource r)>();
+            foreach (var pair in Listings)
+                if (pair.Value >= 1 && !string.IsNullOrEmpty(pair.Key) && OnShelf(pair.Key) > 0 && !IsCrownOrdered(pair.Key) && Story?.FindResource(pair.Key) is Resource r
+                    && (ForagedFoods.Contains(pair.Key) || Consumables.Find(pair.Key) is ConsumableDef { Kind: ConsumableKind.Food })) food.Add((pair.Key, pair.Value, r));
+            food.Sort((x, y) => x.listingPrice != y.listingPrice ? x.listingPrice.CompareTo(y.listingPrice) : string.CompareOrdinal(x.id, y.id));
+            return BuyFirst(a, food, out price);
+        }
+
+        // The first of them that the adventurer accepts and can afford, off its slot; the money to the till.
+        Resource BuyFirst(Adventurer a, List<(string id, int listingPrice, Resource r)> candidates, out int price)
+        {
+            price = 0;
             int accepted = AcceptedMarkup(a);
-            foreach (var (id, _, listingPrice, r) in candidates)
+            foreach (var (id, listingPrice, r) in candidates)
             {
                 int maxPrice = PriceToday(r) * (100 + accepted) / 100;
                 int effectivePrice = Kingdoms.ApplySalePrice(Kingdom, listingPrice);
@@ -621,7 +645,6 @@ namespace AdventurersGuild.Core
                 a.Copper -= price;
                 Copper += price;
                 ShopIncomeToday += price;
-                a.SuppliesToday++;
                 Take(ShelfUnits, id, 1);
                 HandOver(a, id);
                 a.Memories.Add(MemoryKind.Purchase, Memory.BossId, null, Day, Feeling.Joy, MemoryWeights.Purchase);
