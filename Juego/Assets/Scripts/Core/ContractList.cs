@@ -97,8 +97,10 @@ namespace AdventurersGuild.Core
 
         public static int Count(Guild guild) => guild.Board.Count(m => m != null && Shown(m));
 
-        // Days the paper stays: a special Crown contract goes to the rival sooner (Guild.SpecialContractDays).
-        public static int DaysLeft(Guild guild, Mission m) => m.Custom ? NoDeadline :
-            Math.Max(0, (m.Stake == RivalStake.CrownSpecial ? Guild.SpecialContractDays : Guild.ContractDays) - (guild.Day - m.PostedDay));
+        // Days the paper stays: a special Crown contract goes to the rival sooner (Guild.SpecialContractDays), and an errand
+        // posted for a letter leaves with it, the dawn after its due day (Guild.ExpireLetters).
+        public static int DaysLeft(Guild guild, Mission m) => m.Custom
+            ? guild.FindLetter(m.LetterId) is Letter letter ? Math.Max(0, letter.DueDay - guild.Day + 1) : NoDeadline
+            : Math.Max(0, (m.Stake == RivalStake.CrownSpecial ? Guild.SpecialContractDays : Guild.ContractDays) - (guild.Day - m.PostedDay));
     }
 }

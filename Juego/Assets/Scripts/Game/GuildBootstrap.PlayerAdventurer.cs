@@ -424,7 +424,9 @@ public partial class GuildBootstrap
     void UpdatePlayerInvite()
     {
         if (!PlayerInviteEligible(alreadyAsked: true)) { playerInviteOpen = false; return; } // the group or the player changed: nothing to answer
-        if (Time.time >= playerInviteUntil) AnswerPlayerInvite(false);
+        if (playerInviteAnswer != 0) AnswerPlayerInvite(playerInviteAnswer > 0); // clicked over an open menu, where the keys do not reach
+        else if (OtherGuildMenuOpen) playerInviteUntil += Time.deltaTime; // busy, not saying no
+        else if (Time.time >= playerInviteUntil) AnswerPlayerInvite(false);
     }
 
     void AnswerPlayerInvite(bool accept)

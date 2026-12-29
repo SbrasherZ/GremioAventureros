@@ -64,7 +64,7 @@ public partial class GuildBootstrap
 
     static string OutingErrandRowText(Mission m)
     {
-        string dist = m.Errand != null ? $" · {DisplayText.Of(m.Errand.Distance)}" : "";
+        string dist = m.Errand != null ? $" · {DisplayText.Of(m.Errand.Distance)} ({ErrandTuning.DistanceHours(m.Errand.Distance)} h)" : ""; // the hours the guild lives meanwhile
         string night = m.Night ? Loc.T(" · Noche", " · Night") : "";
         return $"[{m.Rank}] {m.Name} · {Currency.Format(m.Reward)}{dist}{night}";
     }
@@ -1054,7 +1054,7 @@ public partial class GuildBootstrap
         int totalPaid = errandOutcome.Result == ErrandResult.Completed
             ? mission.Reward
             : errandOutcome.Result == ErrandResult.Partial
-                ? (int)Math.Round(mission.Reward * progress)
+                ? (int)Math.Round(mission.Reward * progress, MidpointRounding.AwayFromZero)
                 : 0;
 
         var livingParty = settlementParty.FindAll(a => !dead.Contains(a));

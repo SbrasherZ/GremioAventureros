@@ -29,7 +29,7 @@ namespace AdventurersGuild.Core
             if (guild == null) return 0;
             var powers = new List<int>();
             foreach (var a in guild.Adventurers)
-                if (a != null && !guild.IsInjured(a) && away?.Contains(a) != true && !guild.Away.Exists(p => p.Members.Contains(a))) powers.Add(10 + a.Level * 6 + (a.MainHand?.Damage ?? 6));
+                if (a != null && !guild.IsInjured(a) && away?.Contains(a) != true && !guild.Away.Exists(p => p.Members.Contains(a))) powers.Add(10 + a.Level * 6 + (a.MainHand != null ? WeaponHistoryRules.EffectiveDamage(a.MainHand) : 6));
             powers.Sort();
             int roster = guild.WallLevel * DefensePerWallLevel;
             for (int i = Math.Max(0, powers.Count - GateDefenders); i < powers.Count; i++) roster += powers[i];

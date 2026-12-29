@@ -98,5 +98,18 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(1, rows.Count);
             Assert.AreEqual((own.Name, ContractList.NoDeadline), (rows[0].Name, rows[0].DaysLeft));
         }
+
+        // An errand posted for a letter read "sin plazo" and was gone the dawn after the letter's due day.
+        [Test]
+        public void ALettersErrandSaysTheDayItLeaves()
+        {
+            var g = new Guild { Day = 5 };
+            var m = new Mission("Leña", Rank.F, false, 40) { Custom = true, MissionId = 9, LetterId = 4, Escrow = 40 };
+            g.Letters.Add(new Letter { Id = 4, Kind = LetterKind.Request, State = LetterState.Posted, ResourceId = Guild.WoodId, Count = 5, Offer = 30, DueDay = 7, MissionLink = 9 });
+            g.Board.Add(m);
+            Assert.AreEqual(3, ContractList.Build(g)[0].DaysLeft);
+            g.Day = 7;
+            Assert.AreEqual(1, ContractList.Build(g)[0].DaysLeft, "due today, as any paper on its last day");
+        }
     }
 }

@@ -156,7 +156,10 @@ public partial class GuildBootstrap : MonoBehaviour
             return null;
         }
         if (bossRequest == null || !counterRequests.Contains(bossRequest) || !IsClaimableByBoss(bossRequest))
+        {
+            if (bossRequest != null) HudKit.Settle(); // a receptionist took it: another paper comes under his hand
             bossRequest = PickBossMissionRequest();
+        }
         ShowPendingRequestBubble(bossRequest);
         return bossRequest;
     }

@@ -595,6 +595,12 @@ namespace AdventurersGuild.Core
             return dead;
         }
 
+        void CameBackWithTheBoss(Adventurer a, Mission m)
+        {
+            AddBossRelation(a, OutingRelationGain);
+            a.Memories.Add(MemoryKind.OutingWithBoss, Memory.BossId, MemoryPlaceOf(m), Day, Feeling.Pride, MemoryWeights.OutingWithBoss);
+        }
+
         // Settles a Boss-led or adventurer-led outing: reuses Pay (money only), DistributeLoot, relationship, preference and reputation rules.
         // In adventurer mode, PlayerAdventurer is included as a real party member (index 0) for contract split, relations, memories and ascension.
         // Each companion keeps their kill experience (companionExperience, aligned with outing.Party; null = zeros). fallen holds
@@ -699,11 +705,7 @@ namespace AdventurersGuild.Core
             foreach (var a in companions)
             {
                 if (a == null || a == me || o.Dead.Contains(a)) continue;
-                if (me == null)
-                {
-                    AddBossRelation(a, OutingRelationGain);
-                    a.Memories.Add(MemoryKind.OutingWithBoss, Memory.BossId, MemoryPlaceOf(m), Day, Feeling.Pride, MemoryWeights.OutingWithBoss);
-                }
+                if (me == null) CameBackWithTheBoss(a, m);
                 if (IsFallen(a))
                 {
                     a.Memories.Add(MemoryKind.NearDeath, CompanionName(a, settlementParty) ?? Memory.BossId, MemoryPlaceOf(m), Day, Feeling.Fear, MemoryWeights.NearDeath);
