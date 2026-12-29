@@ -335,7 +335,7 @@ public partial class GuildBootstrap
             g.Foot = $"× {units}";
             g.Price = price;
             g.PriceLabel = Loc.T("Vale hoy", "Worth today");
-            g.Corner = use == ResourceUse.Shop ? OnSaleCorner : use == ResourceUse.Crown ? Loc.T("para la Corona", "for the Crown") : null;
+            g.Corner = use == ResourceUse.Shop ? OnSaleCorner : use == ResourceUse.Crown && !Guild.IsGoods(r) ? Loc.T("para la Corona", "for the Crown") : null;
             g.CornerColor = use == ResourceUse.Crown ? HudKit.Gold : HudKit.Good;
             g.Kind = Loc.T($"{DisplayText.Of(r.Rarity)}\n{units} en el almacén", $"{DisplayText.Of(r.Rarity)}\n{units} in storage");
             int move = Math.Min(Math.Min(units, StorageToBagUnits), guild.PlayerGear.RoomFor(r.Id));
@@ -404,7 +404,8 @@ public partial class GuildBootstrap
                 g.Reprice = turn => AdjustListingPrice(r, turn);
             }
             g.Can(Loc.T("Rellenar", "Refill"), () => { if (guild.FillSlot(id) > 0) Save(); }, units >= ShopTuning.SlotUnits ? Loc.T("La casilla está llena", "The slot is full") : stored <= 0 ? Loc.T("No queda en el almacén", "None left in storage") : null, HudKit.Look.Gold);
-            g.Can(sheaf > 1 ? Loc.T($"Llevarte {sheaf}", $"Take {sheaf}") : Loc.T("Llevarte uno", "Take one"), () => BuyShowcaseItem(r, sheaf), units <= 0 ? Loc.T("Agotado", "Sold out") : ShowcaseCannotBuyReason(r, sheaf));
+            string cost = Currency.Format(guild.ShowcasePlayerPrice(r) * sheaf);
+            g.Can(sheaf > 1 ? Loc.T($"Llevarte {sheaf}: {cost}", $"Take {sheaf}: {cost}") : Loc.T($"Llevarte uno: {cost}", $"Take one: {cost}"), () => BuyShowcaseItem(r, sheaf), units <= 0 ? Loc.T("Agotado", "Sold out") : ShowcaseCannotBuyReason(r, sheaf));
             goods.Add(g.Can(Loc.T("Quitar del mostrador", "Take off the counter"), () =>
             {
                 if (!guild.UnlistResource(id)) return;

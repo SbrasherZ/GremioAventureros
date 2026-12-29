@@ -171,6 +171,9 @@ public static class ResourceText
         return lines;
     }
 
+    // "raro" is "rara" beside a feminine word; "común" does not change.
+    static string Feminine(string adjective) => adjective.EndsWith("o", System.StringComparison.Ordinal) ? adjective.Substring(0, adjective.Length - 1) + "a" : adjective;
+
     public static List<string> PurposeLines(Guild guild, string resourceId)
     {
         var lines = new List<string>();
@@ -245,7 +248,7 @@ public static class ResourceText
             if (recipe.Uses(resourceId))
                 lines.Add(Loc.IsEnglish
                     ? $"Used to craft: {DisplayText.Of(recipe.Rarity).ToLowerInvariant()} armour ({DisplayText.Of(recipe.Job)})"
-                    : $"Se usa para fabricar: armadura {DisplayText.Of(recipe.Rarity).ToLowerInvariant()} ({DisplayText.Of(recipe.Job)})");
+                    : $"Se usa para fabricar: armadura {Feminine(DisplayText.Of(recipe.Rarity).ToLowerInvariant())} ({DisplayText.Of(recipe.Job)})");
 
         if (r != null && r.Crafted)
         {

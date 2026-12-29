@@ -545,7 +545,7 @@ public partial class GuildBootstrap
             ReturnMissionToBoard(mission);
             ShowFloatingNote(AdventurerMode
                 ? "La misión preparada ya no está disponible; toma otra del tablón"
-                : "La misión preparada ya no está disponible; elegí otra (tecla O)");
+                : "La misión preparada ya no está disponible; elige otra (tecla O)");
             return;
         }
 
@@ -561,7 +561,7 @@ public partial class GuildBootstrap
                 ReturnMissionToBoard(mission);
                 ShowFloatingNote(AdventurerMode
                     ? "Los aventureros elegidos ya no están listos; arma otro grupo desde el tablón"
-                    : "Los aventureros elegidos ya no están listos; elegí otra vez (tecla O)");
+                    : "Los aventureros elegidos ya no están listos; elige otra vez (tecla O)");
                 return;
             }
             departing.Add(npc);
@@ -882,8 +882,7 @@ public partial class GuildBootstrap
             {
                 var coreTier = CoreRules.RollTierForRank(mission.Rank, rng);
                 string shardId = CoreRules.ShardIdForTier(coreTier);
-                if (guild.PlayerGear.AddResource(shardId, 1) == 0)
-                    guild.Stock[shardId] = guild.Stock.TryGetValue(shardId, out int curShard) ? curShard + 1 : 1;
+                guild.PackOrStock(shardId, 1);
                 Log($"   +1 {CoreRules.ShardDisplayName(coreTier)} (todo el grupo recibió 1 fragmento · 3 = 1 núcleo)");
                 ReturnSummaryHasCrownBlock = true;
                 int repDelta = guild.Reputation - guildRepBefore;

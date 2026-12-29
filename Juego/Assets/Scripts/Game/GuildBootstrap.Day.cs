@@ -221,7 +221,7 @@ public partial class GuildBootstrap
             if (a == null) continue;
             var npc = System.Array.Find(allNpcs, n => n && n.Data == a);
             if (npc) CleanupAndDestroyNpc(npc);
-            TellViewer(a, "deja el gremio: no es feliz acá"); // happiness at 0 (Core logs it)
+            TellViewer(a, "deja el gremio: no es feliz aquí"); // happiness at 0 (Core logs it)
         }
         RefreshTown();
     }
