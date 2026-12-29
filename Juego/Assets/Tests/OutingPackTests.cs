@@ -39,6 +39,24 @@ namespace AdventurersGuild.Core.Tests
         }
 
         [Test]
+        public void AMealEatenOnTheOutingCountsOnceAndItsBuffComesBackPartlySpent()
+        {
+            var away = new Guild { BossHunger = 20, BossThirst = 60 };
+            string departureSave = SaveFormat.Write(SaveFormat.Capture(away));
+            ConsumableRules.ApplyBossNeeds(Consumables.Find(SurvivalTuning.StewId), away);
+            away.BossFoodBuff.Tick(100f);
+
+            var home = SaveFormat.Restore(SaveFormat.Read(departureSave));
+            home.AdoptBossFrom(away);
+            home.AdoptBossFrom(away);
+
+            Assert.AreEqual(20 + SurvivalTuning.StewHunger, home.BossHunger, 1e-6);
+            Assert.AreEqual(60, home.BossThirst, 1e-6);
+            Assert.AreEqual(FoodBuffKind.HeartyStew, home.BossFoodBuff.Kind);
+            Assert.AreEqual(SurvivalRules.SpecOf(FoodBuffKind.HeartyStew).DurationSeconds - 100f, home.BossFoodBuff.RemainingSeconds, 1e-3f);
+        }
+
+        [Test]
         public void CarryHomeFillsThePackAndSendsTheRestToTheStock()
         {
             var g = new Guild();

@@ -297,7 +297,7 @@ public partial class GuildBootstrap
         }
         if (mission != outingMission)
             outingMission = mission;
-        outingPicked.RemoveAll(n => !n || n.Current is not (State.Idle or State.Chatting) || !OutingRules.CanJoin(n.Data, mission, guild));
+        outingPicked.RemoveAll(n => !n || n.Current is not (State.Idle or State.Chatting) || !OutingRules.CanJoin(n.Data, mission, guild) || InAnyParty(n));
         if (outingPicked.Contains(npc)) return;
         if (outingPicked.Count >= OutingTuning.PartySize) { ShowFloatingNote("Tu grupo ya está completo: sal por el portón"); return; }
         var block = OutingRules.BlockReason(npc.Data, mission, guild);

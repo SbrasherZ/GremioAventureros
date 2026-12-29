@@ -1369,6 +1369,8 @@ namespace AdventurersGuild.Core
             if (g.Reserved.Count > 0 || boardRefunds != null)
             {
                 var added = new HashSet<Mission>(g.Board);
+                foreach (var p in inFlight ?? Array.Empty<AwayParty>())
+                    if (p?.Mission != null) added.Add(p.Mission); // its group is saved with it: it is not on offer
                 foreach (var m in g.Reserved)
                     if (m != null && added.Add(m)) data.Board.Add(Of(m));
                 if (boardRefunds != null)
