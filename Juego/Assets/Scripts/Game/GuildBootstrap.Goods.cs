@@ -20,6 +20,7 @@ public partial class GuildBootstrap
 
     internal sealed class Good
     {
+        public object Thing;        // what it is, whatever list it is shown in: put on sale it is still the one picked
         public string Id, Name, Foot, Corner, Kind, Text;
         public Texture Icon;
         public Color Rarity = HudKit.White;
@@ -41,6 +42,8 @@ public partial class GuildBootstrap
     const float GoodsWidth = 1120f, GoodsHeight = 610f, GoodsSide = 372f;
     readonly Dictionary<object, int> goodNumbers = new Dictionary<object, int>();
     string pickedGood;
+    object pickedThing;
+    int pickedAt;
     Vector2 goodsScroll;
 
     // A weapon or a piece has no name of its own: a number for as long as it is seen.
@@ -54,6 +57,8 @@ public partial class GuildBootstrap
     {
         goodNumbers.Clear();
         pickedGood = null;
+        pickedThing = null;
+        pickedAt = 0;
         goodsScroll = Vector2.zero;
     }
 
@@ -64,7 +69,17 @@ public partial class GuildBootstrap
             HudKit.Text(page, empty, 16f, HudKit.Dim, anchor: TextAnchor.MiddleCenter, wrap: true);
             return;
         }
-        var good = goods.Find(g => g.Id == pickedGood) ?? goods[0];
+        var good = goods.Find(g => g.Id == pickedGood);
+        if (good == null && pickedGood != null)
+        {
+            // Sold, used up or moved to another list: follow it, or stay beside where it was, and let no second click act on another thing.
+            good = goods.Find(g => pickedThing != null && pickedThing.Equals(g.Thing)) ?? goods[Mathf.Min(pickedAt, goods.Count - 1)];
+            HudKit.Settle();
+        }
+        good ??= goods[0];
+        pickedGood = good.Id;
+        pickedThing = good.Thing;
+        pickedAt = goods.IndexOf(good);
         float sideW = P(GoodsSide);
         var side = new Rect(page.xMax - sideW, page.y, sideW, page.height);
         goodsScroll = DrawThings(new Rect(page.x, page.y, page.width - sideW - P(20f), page.height), goodsScroll, 5, 146f, goods.Count, (i, r) =>
@@ -144,7 +159,7 @@ public partial class GuildBootstrap
         bool hidden = Weapon.HasHiddenMagic(w);
         return new Good
         {
-            Id = GoodId(where, w), Icon = GearIcons.OfWeapon(w), Name = DisplayText.WeaponName(w), Rarity = WeaponModel.RarityColor[(int)w.Rarity],
+            Id = GoodId(where, w), Thing = w, Icon = GearIcons.OfWeapon(w), Name = DisplayText.WeaponName(w), Rarity = WeaponModel.RarityColor[(int)w.Rarity],
             Kind = Loc.T($"{DisplayText.Of(w.Rarity)} · {DisplayText.MetalOf(w.Rarity)}\nDaño {WeaponHistoryRules.EffectiveDamage(w)}", $"{DisplayText.Of(w.Rarity)} · {DisplayText.MetalOf(w.Rarity)}\nDamage {WeaponHistoryRules.EffectiveDamage(w)}"),
             Text = string.Join("\n", new[] { DisplayText.Traits(w) }.Concat(GearText.WeaponMagicLines(w).Select(l => l.text)))
                 + (hidden ? "" : "\n" + (w.AppraisedValue is int v ? Loc.T($"Tasada en ≈{Currency.Format(v)}", $"Appraised at ≈{Currency.Format(v)}") : Loc.T("Sin tasar", "Not appraised"))),
@@ -153,7 +168,7 @@ public partial class GuildBootstrap
 
     Good ArmourGood(string where, GearItem piece) => new Good
     {
-        Id = GoodId(where, piece), Icon = GearIcons.Of(piece), Name = GearText.Name(piece), Rarity = GearText.RarityColor(piece),
+        Id = GoodId(where, piece), Thing = piece, Icon = GearIcons.Of(piece), Name = GearText.Name(piece), Rarity = GearText.RarityColor(piece),
         Kind = $"{DisplayText.Of(piece.Rarity)}\n{GearText.TypeLine(piece)}",
         Text = string.Join("\n", GearText.StatLines(piece).Concat(GearText.PassiveLines(piece).Select(l => l.text)))
             + Loc.T($"\nVale ≈{Currency.Format(Guild.ArmourValue(piece))}", $"\nWorth ≈{Currency.Format(Guild.ArmourValue(piece))}"),
@@ -162,7 +177,7 @@ public partial class GuildBootstrap
     // making: on a workshop's page it is one thing, and where it is sold or made goes without saying.
     internal Good ResourceGood(string where, Resource r, bool making = false) => new Good
     {
-        Id = where + r.Id, Icon = GearIcons.OfResource(r.Id), Name = Capital(ResourceText.Name(guild, r.Id, plural: !making) is { Length: > 0 } n ? n : r.Id),
+        Id = where + r.Id, Thing = r.Id, Icon = GearIcons.OfResource(r.Id), Name = Capital(ResourceText.Name(guild, r.Id, plural: !making) is { Length: > 0 } n ? n : r.Id),
         Kind = DisplayText.Of(r.Rarity), Text = string.Join("\n", making ? ResourceText.EffectLines(guild, r.Id) : ResourceText.PurposeLines(guild, r.Id)),
     };
 

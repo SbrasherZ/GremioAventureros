@@ -249,7 +249,7 @@ public partial class GuildBootstrap
         if (HudKit.Button(new Rect(r.x, r.y, half, r.height), Loc.T("Renombrar", "Rename"), HudKit.Look.Dark)) StartRenameViewer(a);
         bool confirming = confirmRemoveAdventurer == a;
         if (!HudKit.Button(new Rect(r.x + half + P(10f), r.y, half, r.height), confirming ? Loc.T("Sí, quitar", "Yes, dismiss") : Loc.T("Quitar del gremio", "Dismiss"), confirming ? HudKit.Look.Red : HudKit.Look.Dark)) return;
-        if (!confirming) { confirmRemoveAdventurer = a; return; }
+        if (!confirming) { confirmRemoveAdventurer = a; HudKit.Settle(); return; } // the question is read before it is answered
         confirmRemoveAdventurer = null;
         RemoveViewerFromGuild(a);
         selectedBossAdventurer = null;
@@ -363,6 +363,7 @@ public partial class GuildBootstrap
         if (!window) y = HudKit.Note(x, y, w, Loc.T("Todas las ventanillas están atendidas.", "Every desk is served."));
         if (later.Count > 0) y = HudKit.Note(x, y, w, Loc.T("Más adelante: ", "Later on: ") + string.Join(", ", later), size: 12.5f);
         HudKit.Note(x, y, w, Loc.T("Al atender: ", "At the desk: ") + PolicyName(guild.Policy), size: 12.5f);
+        if (dismiss >= 0 || hire >= 0) HudKit.Settle(); // the rows move: "Contratar" leaves a "Despedir" in its place
         if (dismiss >= 0) DismissReceptionistAt(dismiss);
         else if (hire >= 0) HireReceptionistTier(hire);
         return y;
@@ -575,7 +576,7 @@ public partial class GuildBootstrap
         int dawn = guild.SupplyCost(id), soon = guild.SupplyCost(id, true);
         Way(Loc.T("Al amanecer", "At dawn"), Loc.T($"{Currency.Format(dawn)} cada una", $"{Currency.Format(dawn)} each"), dawn * units, Loc.T("Pedir", "Order"), HudKit.Look.Gold, guild.SupplyBlocker(id, units), () => Order(false));
         Way(Loc.T("Urgente", "Urgent"), Loc.T($"en una hora, {Currency.Format(soon)} cada una", $"within the hour, {Currency.Format(soon)} each"), soon * units, Loc.T("Pedir", "Order"), HudKit.Look.Blue, guild.SupplyBlocker(id, units, true), () => Order(true));
-        Way(Loc.T("Cada día", "Every day"), daily > 0 ? Loc.T($"llegan {daily} cada amanecer", $"{daily} arrive each dawn") : Loc.T("mientras haya monedas y lugar", "while there is coin and room"), dawn * (daily > 0 ? daily : units),
+        Way(Loc.T("Cada día", "Every day"), daily > 0 ? Loc.T($"se piden al amanecer si quedan menos de {daily}", $"ordered at dawn if fewer than {daily} are left") : Loc.T("mientras haya monedas y lugar", "while there is coin and room"), dawn * (daily > 0 ? daily : units),
             daily > 0 ? Loc.T("Dejar", "Stop") : Loc.T("Repetir", "Repeat"), HudKit.Look.Blue, null, () => { guild.SetStandingOrder(id, daily > 0 ? 0 : units); Save(); });
     }
 

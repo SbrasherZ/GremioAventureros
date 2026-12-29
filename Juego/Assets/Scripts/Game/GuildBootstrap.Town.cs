@@ -533,7 +533,7 @@ public partial class GuildBootstrap
                 ShowPlotBubble(req);
             }
             if (req.State == CounterRequestState.Processing) continue;
-            req.QueueWait += Time.deltaTime;
+            if (!(showPlotNote && req == ActivePlotRequest)) req.QueueWait += Time.deltaTime; // deciding is not waiting
             if (req.QueueWait >= req.PatienceCap)
             {
                 var a = asker.Data;
@@ -618,6 +618,7 @@ public partial class GuildBootstrap
             ShowBubble(asker, offer.Selling ? "Quiero vender" : "Quiero comprar");
             req.NextBubbleAt = Time.time + RequestBubbleEvery;
         }
+        if (showTradeNote) return; // deciding is not waiting
         req.QueueWait += Time.deltaTime;
         if (req.QueueWait < req.PatienceCap) return;
         Log($"{asker.Data.ShownName} se cansó de esperar en el mostrador", LogTab.Sales, asker.Data);
