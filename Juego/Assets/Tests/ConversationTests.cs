@@ -89,6 +89,9 @@ namespace AdventurersGuild.Tests
             var talk = new Conversation { recuerdo = nameof(MemoryKind.NearDeath), lineas = new[] { "Casi me muero en {lugar}.", "x" } };
             a.Memories.Add(MemoryKind.NearDeath, null, "Se busca escolta para la carreta", 1, Feeling.Fear, 3);
             Assert.AreEqual("Casi me muero en el encargo «Se busca escolta para la carreta».", Conversations.Turn(talk, 0, "a", "Beto", data: new TalkContext(g, a, null).DataFor(talk)));
+            var back = new Conversation { recuerdo = nameof(MemoryKind.NearDeath), lineas = new[] { "Volví de {lugar}. No vuelvo a {lugar}.", "x" } };
+            Assert.AreEqual("Volví del encargo «Se busca escolta para la carreta». No vuelvo al encargo «Se busca escolta para la carreta».",
+                Conversations.Turn(back, 0, "a", "Beto", data: new TalkContext(g, a, null).DataFor(back)));
             var b = new Adventurer("Beto");
             b.Memories.Add(MemoryKind.NearDeath, null, g.Story.Places[0].Name, 1, Feeling.Fear, 3);
             StringAssert.DoesNotContain("encargo", Conversations.Turn(talk, 0, "o", "Ana", data: new TalkContext(g, b, null).DataFor(talk)));
