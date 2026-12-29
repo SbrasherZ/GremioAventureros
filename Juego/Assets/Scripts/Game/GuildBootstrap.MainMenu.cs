@@ -20,7 +20,6 @@ public partial class GuildBootstrap
     const float MainMenuVersionWidth = 120f;
     const float MainMenuVersionHeight = 26f;
     const float MainMenuEdgeMargin = 16f;
-    const float MainMenuSubPad = 40f;
 
     static readonly Color MainMenuBgTopColor = new Color(0.05f, 0.12f, 0.24f, 1f);
     static readonly Color MainMenuBgBottomColor = new Color(0.015f, 0.025f, 0.05f, 1f);
@@ -204,8 +203,15 @@ public partial class GuildBootstrap
         float btnH = Mathf.Round(MainMenuButtonHeight * s);
         float gap = Mathf.Round(MainMenuButtonGap * s);
         float wantH = MainMenuRowCount * btnH + (MainMenuRowCount - 1) * gap + UiTheme.Window.padding.vertical + Mathf.Round(MainMenuColumnSlack * s);
-        float colH = Mathf.Min(wantH, Screen.height - subY - subH - MainMenuSubPad);
-        float colY = Mathf.Max(subY + subH + Mathf.Round(MainMenuSubTopGap * s), (Screen.height - colH) * 0.5f + Mathf.Round(24f * s));
+        float highest = subY + subH + Mathf.Round(MainMenuSubTopGap * s), room = Screen.height - highest - MainMenuEdgeMargin;
+        if (wantH > room) // large text on a small screen: lower buttons, so that Quit is always in sight
+        {
+            float fixedH = UiTheme.Window.padding.vertical, fit = Mathf.Max(0.5f, (room - fixedH) / (wantH - fixedH));
+            btnH = Mathf.Floor(btnH * fit);
+            gap = Mathf.Floor(gap * fit);
+        }
+        float colH = Mathf.Min(wantH, room);
+        float colY = Mathf.Clamp((Screen.height - colH) * 0.5f + Mathf.Round(24f * s), highest, highest + room - colH);
         var colArea = new Rect(left, colY, colW, colH);
 
         GUILayout.BeginArea(colArea);

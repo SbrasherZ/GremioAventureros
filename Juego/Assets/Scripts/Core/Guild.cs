@@ -133,6 +133,9 @@ namespace AdventurersGuild.Core
             return PlayerStats.Level - before;
         }
 
+        // No more levels for now: the top of the rank for the player's adventurer, the top of this version for the Boss.
+        public bool PlayerAtTopLevel => PlayerAdventurer is Adventurer me ? me.Level >= Adventurer.MaxLevel(me.Rank) : PlayerStats.Level >= BossXp.MaxLevel;
+
         // Adds secondary job experience to the active player character (PlayerAdventurer in adventurer mode, otherwise the Boss).
         // Returns job levels gained.
         public int GainPlayerJobExperience(GatherJob job, int amount)
@@ -242,6 +245,9 @@ namespace AdventurersGuild.Core
         public double Precision => Math.Min(1, 0.5 + 0.15 * BuiltCount(Building.AppraisalCrystal));
         public double Commission => Math.Min(0.4, 0.2 + 0.05 * BuiltCount(Building.Tavern));
 
+        // One more of this building would be paid for and add nothing to its rule.
+        public bool AtFullEffect(Building b) => b == Building.AppraisalCrystal ? Precision >= 1 : b == Building.Tavern && Commission >= 0.4;
+
         // Any mission accepts its own rank, one below and one above. An ascension, only those ready to ascend from its rank.
         public bool IsInjured(Adventurer a) => a != null && Day < a.InjuredUntilDay;
 
@@ -307,7 +313,8 @@ namespace AdventurersGuild.Core
 
         // shortcut: a second weapon (or a shield, or a focus) helps but is not a second main hand.
         public const double OffHandShare = 0.5;
-        static double WieldedDamage(Weapon main, Weapon off) => (main?.Damage ?? 0) + OffHandShare * (off?.Damage ?? 0);
+        internal static double WieldedDamage(Weapon main, Weapon off) => HitsFor(main) + OffHandShare * HitsFor(off);
+        static double HitsFor(Weapon w) => w == null ? 0 : w.Damage * WeaponHistoryRules.DamageFactor(w); // its temper and its kills, as on the card
         public static double WieldedDamage(Adventurer a) => WieldedDamage(a.MainHand, a.OffHand);
 
         // Ascension: difficulty for a full party, above any normal dungeon of the tier (0.8-1.3), and scaled to the members who go
@@ -568,7 +575,7 @@ namespace AdventurersGuild.Core
 
         void RaiseDanger(Rank tier) => DungeonDanger[tier] = Math.Min(MaxDungeonDanger, DangerOf(tier) + DeathDangerStep);
 
-        void Injure(Adventurer a) => a.InjuredUntilDay = Day + InjuryDays;
+        internal void Injure(Adventurer a) => a.InjuredUntilDay = Day + InjuryDays;
 
         public int OutingBonus(Rank rank, bool down) =>
             down ? (int)(OutingContractBonus(rank) * DownedBonusShare) : OutingContractBonus(rank);
@@ -586,6 +593,12 @@ namespace AdventurersGuild.Core
                 if (m.IsDungeon) RaiseDanger(m.Rank);
             }
             return dead;
+        }
+
+        void CameBackWithTheBoss(Adventurer a, Mission m)
+        {
+            AddBossRelation(a, OutingRelationGain);
+            a.Memories.Add(MemoryKind.OutingWithBoss, Memory.BossId, MemoryPlaceOf(m), Day, Feeling.Pride, MemoryWeights.OutingWithBoss);
         }
 
         // Settles a Boss-led or adventurer-led outing: reuses Pay (money only), DistributeLoot, relationship, preference and reputation rules.
@@ -692,11 +705,7 @@ namespace AdventurersGuild.Core
             foreach (var a in companions)
             {
                 if (a == null || a == me || o.Dead.Contains(a)) continue;
-                if (me == null)
-                {
-                    AddBossRelation(a, OutingRelationGain);
-                    a.Memories.Add(MemoryKind.OutingWithBoss, Memory.BossId, m.Name, Day, Feeling.Pride, MemoryWeights.OutingWithBoss);
-                }
+                if (me == null) CameBackWithTheBoss(a, m);
                 if (IsFallen(a))
                 {
                     a.Memories.Add(MemoryKind.NearDeath, CompanionName(a, settlementParty) ?? Memory.BossId, MemoryPlaceOf(m), Day, Feeling.Fear, MemoryWeights.NearDeath);
@@ -711,10 +720,13 @@ namespace AdventurersGuild.Core
         // Coins are split equally between the player and the companions.
         // Boss mode: resources to guild Stock, weapons to guild Storage.
         // Adventurer mode: weapons and resources go to PlayerGear backpack, overflow to PlayerStorage.
+        // Both: armour that did not fit the pack goes to the guild's armour store.
         // A lost or abandoned outing applies nothing.
         public OutingHaulDistribution ApplyOutingHaul(OutingHaul haul, bool won, IReadOnlyList<Adventurer> companions = null)
         {
             if (!won || haul == null) return new OutingHaulDistribution();
+            foreach (var piece in haul.Armour)
+                if (piece != null) ArmourStorage.Add(piece);
             if (AdventurerMode)
                 return OutingRules.DistributeAdventurerHaul(haul, PlayerAdventurer, companions, PlayerGear, PlayerStorage, Story);
             var shared = OutingRules.ShareHaulCopper(haul, companions);
@@ -725,6 +737,27 @@ namespace AdventurersGuild.Core
             foreach (var w in haul.Weapons)
                 if (w != null) Storage.Add(w);
             return shared;
+        }
+
+        // Something paid from the till that goes straight into the player's pack (a seal, a dish): returns the units that fitted.
+        // With no room, or without the money, nothing is charged and nothing is made.
+        public int PayIntoPack(int price, string id, int units = 1)
+        {
+            int made = Math.Min(units, PlayerGear.RoomFor(id));
+            if (made <= 0 || price < 0 || Copper < price) return 0;
+            Copper -= price;
+            return PlayerGear.AddResource(id, made, Story?.FindResource(id)?.Rarity ?? Rarity.Common);
+        }
+
+        // Something made in the hall: into the player's pack while it fits, the rest to the guild's stock, over its capacity if need be
+        // (an adventurer's, to his own storage, as in CarryHome).
+        public void PackOrStock(string id, int units)
+        {
+            if (string.IsNullOrEmpty(id) || units <= 0) return;
+            int packed = PlayerGear.AddResource(id, units, Story?.FindResource(id)?.Rarity ?? Rarity.Common);
+            if (packed >= units) return;
+            if (AdventurerMode) PlayerStorage.AddResource(id, units - packed);
+            else Add(Stock, id, units - packed);
         }
 
         // What the player carried back himself (an errand's surplus): into his own pack while it fits, the rest to the guild's
@@ -813,12 +846,16 @@ namespace AdventurersGuild.Core
 
         static void Finished(Adventurer a) { if (a.AscensionCooldown > 0) a.AscensionCooldown--; }
 
+        // Of a contract's experience, what whoever ends an outing unconscious gets.
+        public static int DownedShare(int experience) => (int)(experience * DownedBonusShare);
+
         // The Crown pays the contract (reward + Commission); the reward is split evenly and the guild keeps the rest.
         void Pay(IReadOnlyList<Adventurer> party, Mission m, Outcome o, Func<Adventurer, bool> getsExperience = null) =>
             PayAmount(party, m, o, m.Reward, ErrandBoardTuning.FullProgress, getsExperience);
 
         // bossInParty: the Boss went in person in Boss mode and takes one share like any member (decision 2026-12-07).
-        void PayAmount(IReadOnlyList<Adventurer> party, Mission m, Outcome o, int paid, double xpScale, Func<Adventurer, bool> getsExperience = null, bool bossInParty = false)
+        void PayAmount(IReadOnlyList<Adventurer> party, Mission m, Outcome o, int paid, double xpScale, Func<Adventurer, bool> getsExperience = null, bool bossInParty = false,
+            IReadOnlyList<Adventurer> down = null)
         {
             int heads = party.Count + (bossInParty ? 1 : 0);
             int wages = heads > 0 ? paid : 0; // nobody left alive to pay: the guild keeps it all
@@ -855,7 +892,7 @@ namespace AdventurersGuild.Core
                     int xp = xpScale >= ErrandBoardTuning.FullProgress
                         ? ExperienceFor(party[i], m, Kingdom)
                         : (int)Math.Round(ExperienceFor(party[i], m, Kingdom) * xpScale);
-                    party[i].GainExperience(xp);
+                    party[i].GainExperience(down != null && IsInList(party[i], down) ? DownedShare(xp) : xp);
                 }
                 SpendAtTavern(party[i], share, o);
             }
@@ -874,6 +911,12 @@ namespace AdventurersGuild.Core
         {
             if (m == null || !m.Custom) return;
             RefundCustomEscrow(m);
+            ReopenLetter(m);
+        }
+
+        // Its errand is over: the letter is delivered from the storeroom if what came is enough, and can be posted again if not.
+        void ReopenLetter(Mission m)
+        {
             var letter = FindLetter(m.LetterId);
             if (letter == null || letter.State != LetterState.Posted || letter.MissionLink != m.MissionId) return;
             letter.State = LetterState.Accepted;
@@ -1014,7 +1057,7 @@ namespace AdventurersGuild.Core
         static (Weapon main, Weapon off) BestHands(Adventurer a, IEnumerable<Weapon> pool)
         {
             double Score(Weapon main, Weapon off) =>
-                (main != null && a.CanWield(main) ? main.Damage : 0) + OffHandShare * (off != null && a.CanWield(off) ? off.Damage : 0);
+                WieldedDamage(main != null && a.CanWield(main) ? main : null, off != null && a.CanWield(off) ? off : null);
             var best = (a.MainHand, a.OffHand);
             double bestScore = Score(a.MainHand, a.OffHand);
             var options = new List<Weapon>(pool) { null }; // an empty hand is always an option

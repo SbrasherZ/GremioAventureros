@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using AdventurersGuild.Core;
 using UnityEngine;
 
@@ -73,6 +74,7 @@ public partial class GuildBootstrap
     }
 
     readonly List<GatheringParty> gatheringParties = new List<GatheringParty>();
+    public IEnumerable<(Mission mission, IReadOnlyList<AdventurerNpc> members)> GatheringGroups => gatheringParties.Select(g => (g.Mission, (IReadOnlyList<AdventurerNpc>)g.Members));
 
     public bool TryGetPartySlot(AdventurerNpc npc, out int index, out int count)
     {
@@ -198,6 +200,9 @@ public partial class GuildBootstrap
         Log($"Grupo de 1 pide permiso para {mission.Name}");
     }
 
+    // Invited by the Boss and waiting for the rest of that group.
+    bool SaidYesToTheBoss(AdventurerNpc npc) => npc.Held && outingPicked.Contains(npc);
+
     bool IsFreeForMission(AdventurerNpc candidate, Mission mission)
     {
         if (!candidate || candidate.Data == null || !candidate.Visible || candidate.IsViewer) return false;
@@ -206,7 +211,7 @@ public partial class GuildBootstrap
         if (!ReachableForRecruit(candidate.transform.position) && candidate.StrollPlotId < 0) return false;
         if (InAnyParty(candidate)) return false;
         if (GoesToBed(candidate) || candidate.Current is AdventurerNpc.State.ToHome or AdventurerNpc.State.Home) return false;
-        if (IsPreparedForOuting(candidate.Data) || candidate.Current == AdventurerNpc.State.Escorting) return false;
+        if (IsPreparedForOuting(candidate.Data) || SaidYesToTheBoss(candidate) || candidate.Current == AdventurerNpc.State.Escorting) return false;
         if ((candidate.Current == AdventurerNpc.State.Waiting && !counterQueue.Contains(candidate))
             || candidate.Current == AdventurerNpc.State.AskingPlot) return false;
         if (candidate.Current is AdventurerNpc.State.Returning or AdventurerNpc.State.ToDoor) return false;
@@ -296,11 +301,17 @@ public partial class GuildBootstrap
         }
 
         bool walkTimedOut = Time.time - partyStageSince > PartyWalkMaxSeconds;
+        if (partyLedByPlayer && partyStage is PartyFormStage.WalkingToSquare or PartyFormStage.WalkingToCounter
+            && Time.time - partyStageSince > PlayerWalkMaxSeconds)
+        {
+            DisbandFormingParty(partyStage == PartyFormStage.WalkingToSquare ? "no llegaste a la plaza" : "no llegaste al mostrador");
+            return;
+        }
         if (partyStage == PartyFormStage.WalkingToCounter)
         {
-            if (walkTimedOut && !party[0].AtCounterSpot && !PlayerInParty)
+            if (walkTimedOut && !party[0].AtCounterSpot && !partyLedByPlayer)
                 Debug.LogWarning($"Party walk to the counter timed out: {party[0].Data.ShownName} never reached its spot");
-            if (party[0].AtCounterSpot || (walkTimedOut && !PlayerInParty))
+            if (party[0].AtCounterSpot || (walkTimedOut && !partyLedByPlayer))
             {
                 partyStage = PartyFormStage.AtCounter;
                 CloseParty();
@@ -480,7 +491,7 @@ public partial class GuildBootstrap
         if (InAnyParty(candidate)) return "grupo";
         if (GoesToBed(candidate) || candidate.Current is AdventurerNpc.State.ToHome or AdventurerNpc.State.Home)
             return "dormir";
-        if (IsPreparedForOuting(candidate.Data) || candidate.Current == AdventurerNpc.State.Escorting)
+        if (IsPreparedForOuting(candidate.Data) || SaidYesToTheBoss(candidate) || candidate.Current == AdventurerNpc.State.Escorting)
             return "salida";
         if ((candidate.Current == AdventurerNpc.State.Waiting && !counterQueue.Contains(candidate))
             || candidate.Current == AdventurerNpc.State.AskingPlot)
@@ -525,7 +536,7 @@ public partial class GuildBootstrap
         recruitTalkData = new Dictionary<string, string>
         {
             ["mision"] = partyMission.Name,
-            ["rango"] = partyMission.Rank.ToString(),
+            ["rango"] = (partyMission.IsAscension ? partyMission.Rank + 1 : partyMission.Rank).ToString(), // an ascension is spoken of by the rank they go for
             ["otro"] = FrictionMember(candidate.Data)?.Data.ShownName ?? "ese",
         };
         recruitTalkTurn = 0;
@@ -556,6 +567,7 @@ public partial class GuildBootstrap
                 var req = counterRequests[i];
                 if (req == null || req.Mission == null || req.Mission.IsAscension || req.Mission.Personal) continue;
                 if (req.Kind is not (CounterRequestKind.Party or CounterRequestKind.SoloJob)) continue;
+                if (req == bossRequest) continue; // the paper the Boss has in front of him: it may not be the first in line
                 if (pass == 0 && req.State != CounterRequestState.WaitingToRecruit) continue;
                 // Never steal the active request at the front of the counter queue (i == 0) that is awaiting the Boss's answer.
                 if (pass == 1 && (req.State != CounterRequestState.Queued || i == 0)) continue;
@@ -702,7 +714,11 @@ public partial class GuildBootstrap
             if (g.Members.Count == 0 || g.Members.Count < g.Mission.MinParty || !IsMissionActive(g.Mission))
             {
                 gatheringParties.RemoveAt(i);
-                foreach (var n in g.Members) n.Rest();
+                foreach (var n in g.Members)
+                {
+                    TellViewer(n.Data, $"tu grupo para «{g.Mission.Name}» se disolvió: faltan miembros; puedes pedir otro encargo");
+                    n.Rest();
+                }
                 ReturnMissionToBoard(g.Mission);
                 Log("Grupo disuelto: faltan miembros para la misión");
                 continue;
