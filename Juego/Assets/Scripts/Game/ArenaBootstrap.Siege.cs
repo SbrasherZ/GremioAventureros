@@ -403,6 +403,8 @@ public sealed partial class ArenaBootstrap
 
     static string RetreatHint => Loc.T("[K] Retirarse (cuenta como derrota)", "[K] Retreat (counts as a defeat)");
 
+    string DefendersLine => Loc.T($"Defensores en pie: {SiegeDefenders}", $"Defenders standing: {SiegeDefenders}");
+
     void DrawSiegeHud()
     {
         if (activeSiege == null) return;
@@ -421,7 +423,7 @@ public sealed partial class ArenaBootstrap
             string gateStr = activeSiege.WallLevel <= 0
                 ? Loc.T("Sin muralla (abierto)", "No wall (open)")
                 : Loc.T($"Portón: {activeSiege.GateHp:0}/{activeSiege.GateMaxHp:0} HP", $"Gate: {activeSiege.GateHp:0}/{activeSiege.GateMaxHp:0} HP");
-            GUI.Label(new Rect(x, y, iw, 20f * s), gateStr, UiTheme.WindowSmall);
+            GUI.Label(new Rect(x, y, iw, 20f * s), $"{gateStr} · {DefendersLine}", UiTheme.WindowSmall);
             y += 22f * s;
             GUI.Label(new Rect(x, y, iw, 20f * s),
                 Loc.T($"Infiltrados en pueblo: {activeSiege.BreachedEnemies.Count} · Bajas: {activeSiege.KilledAtGate} · Faltan: {activeSiege.Queue.Waiting}",
@@ -432,8 +434,10 @@ public sealed partial class ArenaBootstrap
         else if (activeSiege.Phase == SiegePhase.TownDefense)
         {
             GUI.Label(new Rect(x, y, iw, 22f * s),
-                Loc.T("ASEDIO · FASE 2 (DEFENSA DE LA CIUDAD)", "SIEGE · PHASE 2 (TOWN DEFENSE)"), UiTheme.WindowTitle);
-            y += 26f * s;
+                Loc.T($"ASEDIO · FASE 2 (CIUDAD) · Oleada {activeSiege.Queue.WaveNumber}/{activeSiege.Queue.TotalWaves}", $"SIEGE · PHASE 2 (TOWN) · Wave {activeSiege.Queue.WaveNumber}/{activeSiege.Queue.TotalWaves}"), UiTheme.WindowTitle);
+            y += 24f * s;
+            GUI.Label(new Rect(x, y, iw, 20f * s), $"{DefendersLine} · {Loc.T("Faltan", "To come")}: {activeSiege.Queue.Waiting}", UiTheme.WindowSmall);
+            y += 22f * s;
             GUI.Label(new Rect(x, y, iw, 20f * s),
                 Loc.T($"Daño a propiedad: {activeSiege.PropertyDamageCopper}c · Casas afectadas: {activeSiege.DamagedHomeOwners.Count}",
                       $"Property damage: {activeSiege.PropertyDamageCopper}c · Homes hit: {activeSiege.DamagedHomeOwners.Count}"), UiTheme.WindowSmall);
