@@ -1198,6 +1198,7 @@ public partial class GuildBootstrap : MonoBehaviour
         var departing = new List<AdventurerNpc>(req.Party);
         float duration = req.Duration;
         if (byBoss) StampPaperOf(departing, mission);
+        GuildSfx.PlayWaxStamp();
         counterRequests.Remove(req);
         if (bossRequest == req) bossRequest = null;
         RefreshCounterPatienceCaps();
@@ -1244,7 +1245,6 @@ public partial class GuildBootstrap : MonoBehaviour
     {
         if (guild.IsBloodMoon) guild.EmpowerForBloodMoon(mission);
         guild.Authorize(departing[0].Data, mission); // all passed CanAccept when joining; this takes it off the board and out of Reserved
-        GuildSfx.PlayWaxStamp();
         guild.ReleaseReserved(mission);
         RefreshBoards();
         foreach (var npc in departing)

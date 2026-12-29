@@ -151,6 +151,7 @@ namespace AdventurersGuild.Core
         public IReadOnlyList<Adventurer> Defenders { get; }                     // from the first wave (SiegeDefenceRules)
         public readonly HashSet<string> Fallen = new HashSet<string>();          // the names of those who did not get up again
         public readonly HashSet<string> OnTheRoad = new HashSet<string>();       // the names of those out of the guild when it began
+        readonly double rewardFactor;                                            // the licences the guild had when it began
         public double Seconds { get; private set; }                              // how long it lasted, in the guild clock's seconds
         readonly List<AwayParty> toReturn = new List<AwayParty>();
 
@@ -170,8 +171,9 @@ namespace AdventurersGuild.Core
 
         public bool GateBroken => GateHp <= 0f;
 
-        SiegeSession(int seed, int wallLevel, float gateMaxHp, int escalatedExtraEnemies, SiegeQueue queue, IReadOnlyList<Adventurer> defenders)
+        SiegeSession(int seed, int wallLevel, float gateMaxHp, int escalatedExtraEnemies, SiegeQueue queue, IReadOnlyList<Adventurer> defenders, double rewardFactor)
         {
+            this.rewardFactor = rewardFactor;
             Seed = seed;
             WallLevel = wallLevel;
             GateMaxHp = gateMaxHp;
@@ -198,7 +200,7 @@ namespace AdventurersGuild.Core
                 if (!heldBack) road.Add(party);
             }
             var session = new SiegeSession(seed, level, maxHp, extra, new SiegeQueue(SiegeWaveRules.Roll(guild, new Random(seed), extra)),
-                SiegeDefenceRules.Defenders(guild, outside));
+                SiegeDefenceRules.Defenders(guild, outside), guild != null && guild.HasLicense(GuildLicense.ImperialGuild) ? GuildLicenseCatalog.ImperialRewardFactor : 1);
             foreach (var party in road)
             {
                 session.toReturn.Add(party);
@@ -277,8 +279,8 @@ namespace AdventurersGuild.Core
             }
             else
             {
-                RewardCopper = 260 + (PerfectGateDefense ? PerfectBonusCopper : 0);
-                RewardReputation = 50 + (PerfectGateDefense ? PerfectBonusRep : 0);
+                RewardCopper = (int)Math.Round((260 + (PerfectGateDefense ? PerfectBonusCopper : 0)) * rewardFactor);
+                RewardReputation = (int)Math.Round((50 + (PerfectGateDefense ? PerfectBonusRep : 0)) * rewardFactor);
                 RewardShardTier = WallLevel >= 4 ? CoreTier.Epic : CoreTier.Rare;
                 RewardShardCount = 2;
             }
@@ -295,11 +297,6 @@ namespace AdventurersGuild.Core
                 guild.Copper = Math.Max(0, guild.Copper - GuildRepairCost);
             if (!Defeated)
             {
-                if (guild.HasLicense(GuildLicense.ImperialGuild))
-                {
-                    RewardCopper = (int)Math.Round(RewardCopper * GuildLicenseCatalog.ImperialRewardFactor);
-                    RewardReputation = (int)Math.Round(RewardReputation * GuildLicenseCatalog.ImperialRewardFactor);
-                }
                 guild.Copper += RewardCopper;
                 guild.Earn(RewardReputation);
                 guild.PackOrStock(CoreRules.ShardIdForTier(RewardShardTier), RewardShardCount);

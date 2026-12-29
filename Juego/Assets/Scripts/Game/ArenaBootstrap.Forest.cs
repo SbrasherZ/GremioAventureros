@@ -1413,6 +1413,10 @@ public sealed partial class ArenaBootstrap
         {
             DrawInteractPrompt(w, h, s, LootPrompt(nearLoot));
         }
+        else if (ForestIsNight && NearestDroppedTorch() >= 0)
+        {
+            DrawInteractPrompt(w, h, s, PickUpTorchPrompt);
+        }
         else if (CanEnterForestCrypt())
         {
             DrawInteractPrompt(w, h, s, Loc.T("E: bajar a la cripta", "E: descend into the crypt"));
@@ -1649,7 +1653,9 @@ public sealed partial class ArenaBootstrap
         for (int i = 0; i < ForestRun.Errand.Goals.Count; i++)
         {
             var g = ForestRun.Errand.Goals[i];
-            parts.Add($"{GoalLabelSpanish(g, ForestRun.Errand)} {done[i]}/{g.Count}");
+            parts.Add(g.Kind == ErrandGoalKind.Investigate && ForestRun.AllCluesExamined() && !ForestRun.HasAccused
+                ? Loc.T($"Pistas {g.Count}/{g.Count}: acusa a un sospechoso", $"Clues {g.Count}/{g.Count}: accuse a suspect")
+                : $"{GoalLabelSpanish(g, ForestRun.Errand)} {done[i]}/{g.Count}");
         }
         return string.Join(" · ", parts);
     }

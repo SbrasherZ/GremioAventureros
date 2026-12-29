@@ -185,5 +185,19 @@ namespace AdventurersGuild.Core.Tests
             Assert.IsEmpty(s.Tick(g, 1000));
             Assert.AreEqual(10, s.Seconds);
         }
+
+        // The report on screen ends the siege in the arena; the hall pays it later. With the Imperial licence they used to differ.
+        [Test]
+        public void TheReportShowsWhatTheHallPays()
+        {
+            var g = With("A");
+            g.UnlockedLicenses.Add(GuildLicense.ImperialGuild);
+            var s = SiegeSession.Create(g, 7);
+            s.Conclude();
+            int copper = s.RewardCopper, reputation = s.RewardReputation, till = g.Copper;
+            s.Apply(g);
+            Assert.AreEqual((copper, reputation), (g.Copper - till, s.RewardReputation));
+            Assert.AreEqual(492, copper, "410 with the licence's fifth more, as before");
+        }
     }
 }
