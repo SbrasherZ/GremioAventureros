@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using AdventurersGuild.Core;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 // The six pages of the Boss's office (redesign approved on 2026-12-28, docs/borradores/hud/menu_r1..r4): who is in the guild,
 // how the guild stands, the money, the purchases, the town and the mail. State and opening: GuildBootstrap.BossMenu.cs.
@@ -161,9 +162,9 @@ public partial class GuildBootstrap
             if (shop != null)
             {
                 Say(Loc.T("Tienda", "Shop"), $"{DisplayText.Of(shop.Trade)} · " + Loc.T($"parcela {shop.Plot + 1}", $"plot {shop.Plot + 1}"));
-                Say(Loc.T("A la venta", "For sale"), Loc.T($"{shop.ShopForSale.Values.Sum()} cosas", $"{shop.ShopForSale.Values.Sum()} goods")
-                    + (shop.Weapons.Count > 0 ? Loc.T($", {shop.Weapons.Count} armas", $", {shop.Weapons.Count} weapons") : "")
-                    + (shop.Armour.Count > 0 ? Loc.T($", {shop.Armour.Count} piezas de armadura", $", {shop.Armour.Count} armour pieces") : ""));
+                Say(Loc.T("A la venta", "For sale"), Loc.T(SpanishText.Count(shop.ShopForSale.Values.Sum(), "cosa", "cosas"), SpanishText.Count(shop.ShopForSale.Values.Sum(), "good", "goods"))
+                    + (shop.Weapons.Count > 0 ? ", " + Loc.T(SpanishText.Count(shop.Weapons.Count, "arma", "armas"), SpanishText.Count(shop.Weapons.Count, "weapon", "weapons")) : "")
+                    + (shop.Armour.Count > 0 ? ", " + Loc.T(SpanishText.Count(shop.Armour.Count, "pieza de armadura", "piezas de armadura"), SpanishText.Count(shop.Armour.Count, "armour piece", "armour pieces")) : ""));
                 Say(Loc.T("Depósito", "Stockroom"), Loc.T($"{shop.ShopStock.Values.Sum()} de {Guild.ShopStockCap}", $"{shop.ShopStock.Values.Sum()} of {Guild.ShopStockCap}")
                     + (shop.Trade == Trade.Smith ? Loc.T($" · chatarra {shop.Scrap.Count} de {Guild.ScrapCapacity}", $" · scrap {shop.Scrap.Count} of {Guild.ScrapCapacity}") : ""));
             }
@@ -321,11 +322,31 @@ public partial class GuildBootstrap
         HudKit.Text(new Rect(outing.x + P(18f), outing.y + P(5f), P(400f), P(26f)), Loc.T("Salir en persona", "Head out yourself"), 18f, HudKit.White, big: true);
         HudKit.Text(new Rect(outing.x + P(18f), outing.y + P(29f), P(420f), P(20f)), Loc.T("Elige destino y compañeros", "Pick a place and your companions"), 13f, HudKit.Dim);
         float bh = P(36f), by = outing.y + P(10f), right = outing.xMax - P(18f);
-        if (HudKit.Button(new Rect(right - P(150f), by, P(150f), bh), Loc.T("Salir", "Go"), HudKit.Look.Gold, key: "O")) { CloseBossMenu(); OpenOutingPanel(); }
+        if (HudKit.Button(new Rect(right - P(150f), by, P(150f), bh), Loc.T("Salir", "Go"), HudKit.Look.Gold, key: "O")) LeaveOfficeFor(OfficeExit.Outing);
         right -= P(168f);
-        if (HudKit.Button(new Rect(right - P(130f), by, P(130f), bh), Loc.T("Poblado", "Town"), HudKit.Look.Dark, key: "I")) { CloseBossMenu(); showTown = true; showReports = showWall = false; }
-        if (HudKit.Button(new Rect(right - P(270f), by, P(130f), bh), Loc.T("Hazañas", "Deeds"), HudKit.Look.Dark, key: "M")) { CloseBossMenu(); showWall = true; showReports = showTown = false; }
-        if (HudKit.Button(new Rect(right - P(410f), by, P(130f), bh), Loc.T("Partes", "Reports"), HudKit.Look.Dark, key: "L")) { CloseBossMenu(); showReports = true; showWall = showTown = false; }
+        if (HudKit.Button(new Rect(right - P(130f), by, P(130f), bh), Loc.T("Poblado", "Town"), HudKit.Look.Dark, key: "I")) LeaveOfficeFor(OfficeExit.Town);
+        if (HudKit.Button(new Rect(right - P(270f), by, P(130f), bh), Loc.T("Hazañas", "Deeds"), HudKit.Look.Dark, key: "M")) LeaveOfficeFor(OfficeExit.Deeds);
+        if (HudKit.Button(new Rect(right - P(410f), by, P(130f), bh), Loc.T("Partes", "Reports"), HudKit.Look.Dark, key: "L")) LeaveOfficeFor(OfficeExit.Reports);
+    }
+
+    enum OfficeExit { Outing, Town, Deeds, Reports }
+
+    // The letters drawn on those four buttons.
+    void OfficeGuildKeys(Keyboard k)
+    {
+        if (k.oKey.wasPressedThisFrame) LeaveOfficeFor(OfficeExit.Outing);
+        else if (k.iKey.wasPressedThisFrame) LeaveOfficeFor(OfficeExit.Town);
+        else if (k.mKey.wasPressedThisFrame) LeaveOfficeFor(OfficeExit.Deeds);
+        else if (k.lKey.wasPressedThisFrame) LeaveOfficeFor(OfficeExit.Reports);
+    }
+
+    void LeaveOfficeFor(OfficeExit to)
+    {
+        CloseBossMenu();
+        showTown = to == OfficeExit.Town;
+        showWall = to == OfficeExit.Deeds;
+        showReports = to == OfficeExit.Reports;
+        if (to == OfficeExit.Outing) OpenOutingPanel();
     }
 
     float DrawOfficeReceptionists(float x, float y, float w)

@@ -361,7 +361,7 @@ namespace AdventurersGuild.Core
             if (to.LastNoteDay >= 0 && Day - to.LastNoteDay < LetterTuning.NoteCooldownDays)
             {
                 int wait = LetterTuning.NoteCooldownDays - (Day - to.LastNoteDay);
-                return $"Ya enviaste una nota hace poco; espera {wait} días.";
+                return $"Ya enviaste una nota hace poco; espera {SpanishText.Count(wait, "día", "días")}.";
             }
             if (copperGift < 0)
                 return "El regalo de cobre no puede ser negativo.";

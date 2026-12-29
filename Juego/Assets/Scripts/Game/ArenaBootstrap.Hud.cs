@@ -237,7 +237,7 @@ public sealed partial class ArenaBootstrap
             topRightBottom = DrawTopRightLine($"{ActiveOuting.Mission.Name} · {place} · {Loc.T("quedan", "left")} {alive}", w, s);
             topRightBottom = DrawTopRightLine(HaulLine(weaponsText), w, s, topRightBottom);
 
-            var near = outingState == OutingState.RoomActive ? NearestCaveProp() : null;
+            var near = CanExplore ? NearestCaveProp() : null;
             if (near != null)
             {
                 string prompt = near.Room.Kind switch
@@ -251,18 +251,18 @@ public sealed partial class ArenaBootstrap
                 };
                 if (prompt != null) DrawInteractPrompt(w, h, s, prompt);
             }
-            else if (outingState == OutingState.RoomActive && NearestClosedSecretDoor() >= 0)
+            else if (CanExplore && NearestClosedSecretDoor() >= 0)
             {
                 string prompt = secretHoldTime > 0
                     ? Loc.T($"Mantén E para abrir el pasaje ({secretHoldTime:0.0}/{CaveTuningGame.SecretOpenSeconds:0.0} s)", $"Hold E to open the passage ({secretHoldTime:0.0}/{CaveTuningGame.SecretOpenSeconds:0.0} s)")
                     : Loc.T("Mantén E para examinar la roca", "Hold E to examine the rock");
                 DrawInteractPrompt(w, h, s, prompt);
             }
-            else if (outingState == OutingState.RoomActive && NearestDroppedTorch() >= 0)
+            else if (CanExplore && NearestDroppedTorch() >= 0)
             {
                 DrawInteractPrompt(w, h, s, Loc.T("Pulsa E para recoger la antorcha", "Press E to pick up the torch"));
             }
-            else if (outingState == OutingState.RoomActive && !IsMining && NearestMineableVeinCell() is CaveVeinCellEntry veinCell)
+            else if (CanExplore && !IsMining && NearestMineableVeinCell() is CaveVeinCellEntry veinCell)
             {
                 string prompt = ActiveOuting.HasPickaxe
                     ? Loc.T($"Mantén E para minar ({VeinOreDisplayName(veinCell.Vein.Ore)})", $"Hold E to mine ({VeinOreDisplayName(veinCell.Vein.Ore)})")

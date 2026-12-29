@@ -702,7 +702,11 @@ public partial class GuildBootstrap
             if (g.Members.Count == 0 || g.Members.Count < g.Mission.MinParty || !IsMissionActive(g.Mission))
             {
                 gatheringParties.RemoveAt(i);
-                foreach (var n in g.Members) n.Rest();
+                foreach (var n in g.Members)
+                {
+                    TellViewer(n.Data, $"tu grupo para «{g.Mission.Name}» se disolvió: faltan miembros; puedes pedir otro encargo");
+                    n.Rest();
+                }
                 ReturnMissionToBoard(g.Mission);
                 Log("Grupo disuelto: faltan miembros para la misión");
                 continue;
