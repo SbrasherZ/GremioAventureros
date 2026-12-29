@@ -23,6 +23,7 @@ namespace AdventurersGuild.Core
         public const int NearDeathHappiness = -3;
         public const int RejectedHappiness = -3;                           // the Boss turned their request down (Q)
         public const int SnubHappiness = -15;                              // ignored at the counter until they gave up
+        public const int GrudgeForgetDays = 7; // each week everyone forgets one time they were ignored at the counter
         public const int FriendDiedHappiness = -10;                        // a friend or their partner died
         public const int HungryDayHappiness = -2;                          // a day they went hungry or thirsty (IsStarving)
         public const int RivalDayHappiness = -1, MaxRivalsCounted = 2;     // per day, per rival in the guild (up to the cap)
@@ -116,6 +117,7 @@ namespace AdventurersGuild.Core
                 else if (a.Happiness < HappinessRest) a.Happiness = Math.Min(HappinessRest, a.Happiness + HappinessDailyDrift);
                 if (a.StarvedToday) AddHappiness(a, HungryDayHappiness, HappinessCause.Hunger);
                 a.StarvedToday = false;
+                if (a.Grudges > 0 && Day % GrudgeForgetDays == 0) a.Grudges--;
                 if (!HasTrait(a, LonerTrait))
                 {
                     int friends = CountRelations(a, true, MaxFriendsCounted);

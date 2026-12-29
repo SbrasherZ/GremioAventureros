@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using AdventurersGuild.Core;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -23,6 +24,8 @@ public partial class GuildBootstrap
 
     AuctionPanel AuctionHouse => (AuctionPanel)Panels[Panel.Auction];
     public void StartAuction(Weapon weapon, int startingBid) => AuctionHouse.StartAuction(weapon, startingBid);
+
+    bool AwardTitles() => !guild.ClassPending && ((TitlesPanel)Panels[Panel.Titles]).Award();
 
     void TickPanels()
     {
@@ -122,6 +125,14 @@ public partial class GuildBootstrap
     internal Adventurer[] DinersInTown() =>
         System.Array.ConvertAll(System.Array.FindAll(NpcsThisFrame(), n => n && !n.PlayerAvatar && n.Current != AdventurerNpc.State.OnMission), n => n.Data);
 
+    internal Adventurer[] OutOnMission() =>
+        System.Array.ConvertAll(System.Array.FindAll(NpcsThisFrame(), n => n && n.Current == AdventurerNpc.State.OnMission), n => n.Data);
+
+    // With a mission but still on their way to the gate: a siege holds their departure.
+    HashSet<Adventurer> StillLeaving() =>
+        new HashSet<Adventurer>(NpcsThisFrame().Where(n => n && n.Mission != null && n.Current != AdventurerNpc.State.OnMission).Select(n => n.Data)
+            .Concat(gatheringParties.SelectMany(g => g.Members).Where(n => n).Select(n => n.Data)));
+
     public void DefendGateInPerson()
     {
         if (!guild.OverflowActive) return;
@@ -134,7 +145,7 @@ public partial class GuildBootstrap
         ArenaBootstrap.BossSkillPicks = guild.ClassPending ? null : guild.PlayerSkillPicks.ToArray();
         ArenaBootstrap.BossPassives = guild.PlayerPassives.Ranks();
         ArenaBootstrap.BossKingdom = guild.Kingdom;
-        ArenaBootstrap.PendingSiege = SiegeSession.Create(guild, rng.Next());
+        ArenaBootstrap.PendingSiege = SiegeSession.Create(guild, rng.Next(), InFlight(null), StillLeaving());
         Save();
         SceneSwitch.Load(ArenaBootstrap.SceneName, ArenaBootstrap.Boot,
             Loc.T("Defensa del Portón", "Gate Defense"),

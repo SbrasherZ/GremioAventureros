@@ -419,6 +419,39 @@ public class OutingCaveTests
         Assert.IsTrue(Outing.PendingReturn.Won);
     }
 
+    // The banner says «puedes seguir saqueando cofres»: with the core taken, E still opens them until the player leaves with L.
+    [UnityTest]
+    public IEnumerator AChestStillOpensAfterTakingTheCore()
+    {
+        int seed = FindSeedWith(p => p.Rooms.Exists(r => r.Kind == DungeonRoomKind.Chest));
+        yield return BootWithOuting(SampleOuting(seed));
+        yield return ClearAllHostiles();
+        const BindingFlags any = BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Instance;
+        var props = (System.Collections.IList)typeof(ArenaBootstrap).GetField("caveProps", any).GetValue(Arena);
+        object Prop(DungeonRoomKind kind)
+        {
+            foreach (var p in props)
+                if (((DungeonRoom)p.GetType().GetField("Room").GetValue(p)).Kind == kind) return p;
+            return null;
+        }
+        Arena.TeleportPartyToChamberForTest((int)Prop(DungeonRoomKind.Core).GetType().GetField("ChamberId").GetValue(Prop(DungeonRoomKind.Core)));
+        yield return null;
+        Arena.InteractForTest();
+        Assert.IsTrue(Arena.OutingWon);
+
+        var chest = Prop(DungeonRoomKind.Chest);
+        var used = chest.GetType().GetField("Used");
+        Assert.IsFalse((bool)used.GetValue(chest));
+        Player.Teleport((Vector3)chest.GetType().GetField("Position").GetValue(chest) + Vector3.forward * 0.8f);
+        yield return null;
+        yield return Press(Key.E);
+        Assert.IsTrue((bool)used.GetValue(chest), "the chest opens");
+        Assert.IsTrue(Arena.OutingWon, "and the dungeon is still won");
+        yield return Press(Key.L);
+        yield return WaitUntilUnscaled(() => Outing.PendingReturn != null, OutingTuning.ReturnDelaySeconds + 2f, "pending return populated");
+        Assert.IsTrue(Outing.PendingReturn.Won);
+    }
+
     [UnityTest]
     public IEnumerator NpcPartyWalksCavesForTheAuthor()
     {

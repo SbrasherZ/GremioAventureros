@@ -171,6 +171,16 @@ public static class ResourceText
         return lines;
     }
 
+    // What a food fills, or null when it is not one.
+    static string MealLine(string resourceId)
+    {
+        var def = Consumables.Find(resourceId);
+        if (def == null || def.Kind != ConsumableKind.Food) return null;
+        return def.Thirst > 0
+            ? Loc.T($"Comerlo da {def.Hunger:0} de hambre y {def.Thirst:0} de sed.", $"Restores {def.Hunger:0} hunger and {def.Thirst:0} thirst.")
+            : Loc.T($"Comerlo da {def.Hunger:0} de hambre.", $"Restores {def.Hunger:0} hunger.");
+    }
+
     public static List<string> PurposeLines(Guild guild, string resourceId)
     {
         var lines = new List<string>();
@@ -191,12 +201,12 @@ public static class ResourceText
                     "Lights caves and nights when held in your off-hand (T: toggle flame, G: toss on the ground). Right-click or double-click to equip."));
             else if (resourceId == ShowcaseTuning.AxeId)
                 lines.Add(Loc.T(
-                    "No se equipa: llévala en la mochila. Los árboles del pueblo no se talan; toma un encargo de bosque en el tablón de contratos (o con O), sal por el portón y mantén E frente a un árbol.",
-                    "Not equipped — keep it in your pack. Town trees cannot be felled; take a forest errand at the contract board (or press O), exit through the gate, and hold E at a tree."));
+                    "No se equipa: llévala en la mochila. Los árboles del pueblo no se talan; toma un encargo de bosque en el tablón de contratos, sal por el portón y mantén E frente a un árbol.",
+                    "Not equipped — keep it in your pack. Town trees cannot be felled; take a forest errand at the contract board, exit through the gate, and hold E at a tree."));
             else if (resourceId == ShowcaseTuning.RodId)
                 lines.Add(Loc.T(
-                    "No se equipa: llévala en la mochila con carnada. Toma un encargo de bosque en el tablón de contratos (o con O), sal por el portón y mantén E en la orilla del río.",
-                    "Not equipped — keep it in your pack with bait. Take a forest errand at the contract board (or press O), exit through the gate, and hold E at a riverbank."));
+                    "No se equipa: llévala en la mochila con carnada. Toma un encargo de bosque en el tablón de contratos, sal por el portón y mantén E en la orilla del río.",
+                    "Not equipped — keep it in your pack with bait. Take a forest errand at the contract board, exit through the gate, and hold E at a riverbank."));
             else if (resourceId == ShowcaseTuning.BaitId)
                 lines.Add(Loc.T("Carnada para la caña: se va una con cada pez que pica. También se cavan en la tierra húmeda de las orillas.", "Fishing bait: uses one per bite. You can also dig up more along damp riverbanks."));
             else if (Ammo.KindOf(resourceId) is AmmoKind ammo)
@@ -213,12 +223,11 @@ public static class ResourceText
                 lines.Add(Loc.IsEnglish
                     ? $"Restores {NeedsTuning.WaterRestores} thirst and empties the canteen."
                     : $"Beberla da {NeedsTuning.WaterRestores} de sed y queda vacía.");
-            else if (resourceId == NeedsTuning.BreadId)
-                lines.Add(Loc.IsEnglish
-                    ? $"Restores {NeedsTuning.BreadRestores} hunger."
-                    : $"Comerlo da {NeedsTuning.BreadRestores} de hambre.");
+            else if (MealLine(resourceId) is string goodsMeal) lines.Add(goodsMeal);
             return lines;
         }
+
+        if (MealLine(resourceId) is string meal) lines.Add(meal);
 
         switch (guild.UseOf(resourceId))
         {

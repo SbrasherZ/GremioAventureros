@@ -318,8 +318,8 @@ public partial class GuildBootstrap
             classTextStyle);
         UiTheme.FitLabel(new Rect(r.x, r.y + 108f * s, r.width, 26f * s),
             Loc.IsEnglish
-                ? $"{stats.Unspent} points left · max per attribute {stats.Cap}"
-                : $"Quedan {stats.Unspent} puntos · máximo por estadística {stats.Cap}",
+                ? $"{SpanishText.Count(stats.Unspent, "point", "points")} left · max per attribute {stats.Cap}"
+                : $"{(stats.Unspent == 1 ? "Queda" : "Quedan")} {SpanishText.Count(stats.Unspent, "punto", "puntos")} · máximo por estadística {stats.Cap}",
             classAccentStyle);
         float y = r.y + 140f * s, footer = 90f * s;
         float rowH = (r.yMax - footer - y) / StatBlock.Count;
