@@ -15,6 +15,24 @@ namespace AdventurersGuild.Core.Tests
         static NarrativeData RealData() =>
             NarrativeData.Parse(File.ReadAllText(Path.Combine(Application.dataPath, "Resources", "Narrativa.json")));
 
+        // The return line says "they keep N (they wait for the Boss at the counter)": it counted what had just been sold for want of room.
+        [Test]
+        public void WhatTheReturnLineSaysTheyKeepIsStillInTheirPack()
+        {
+            var g = new Guild { Copper = 1000, Story = RealData(), CounterApprovalNeeded = true };
+            var a = new Adventurer("Mira") { Water = 1, Traits = new List<string>() };
+            g.Adventurers.Add(a);
+            a.Pack[Guild.WoodId] = 8;
+            var h = new Haul();
+            h.Items.Add((g.Story.FindResource(Guild.StoneId), 8));
+            g.HandIn(h, new[] { a });
+
+            Assert.IsTrue(h.AwaitsBoss);
+            Assert.AreEqual(a.Pack.Values.Sum(), h.Kept);
+            Assert.AreEqual(16, h.Kept + h.SoldAway);
+            Assert.Greater(h.SoldAway, 0);
+        }
+
         [Test]
         public void EveryEnemyAndDropOfTheDataNamesAResourceWithAPrice()
         {

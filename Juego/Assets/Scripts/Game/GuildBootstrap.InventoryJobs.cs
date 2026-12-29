@@ -45,9 +45,17 @@ public partial class GuildBootstrap
         HudKit.Tip(r, rank != null ? $"{name} · {rank}" : name, gives);
     }
 
-    // Armour jobs: the best rarity and the quality range now, and the next rank's rarity. The rest give nothing by level yet.
-    static string MainJobBenefit(MainJob job, int level)
+    // Armour jobs: the best rarity and the quality range now, and the next rank's rarity. Cook and alchemist: more margin by hand. Appraiser: precision. The rest give nothing by level yet.
+    string MainJobBenefit(MainJob job, int level)
     {
+        switch (job)
+        {
+            case MainJob.Cook: return Loc.T("Cuanto más nivel, más margen con el fuego · una obra maestra da dos porciones", "The higher the level, the more room for error at the fire · a masterwork serves two");
+            case MainJob.Alchemist: return Loc.T("Cuanto más nivel, más margen con el caldero · a mano y muy bien hecha, salen dos", "The higher the level, the more room for error at the cauldron · very well made by hand, you get two");
+            case MainJob.Appraiser:
+                string precision = $"{AppraisalRules.EffectivePrecision(level, guild.BuiltCount(Building.AppraisalCrystal)) * 100f:0} %";
+                return Loc.T($"Tasas gratis con la lupa · precisión hasta {precision}", $"Free appraisals with the lens · up to {precision} precise");
+        }
         if (!Guild.ArmourRecipes.Any(r => r.Job == job)) return JobBenefitPending;
         var best = ArmourCraftTuning.BestAt(level);
         var (min, max) = Guild.ArmourQualityRange(level);

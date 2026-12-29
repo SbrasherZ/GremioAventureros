@@ -1582,7 +1582,7 @@ public partial class GuildBootstrap
             int foundationFee = guild.WorkerFee(plot.PriceFactor);
             return $"compraste la parcela {plotId + 1} ({DisplayText.Of(plot.District)}) por {Currency.Format(price)}; con !parcela otra vez pagas {DisplayText.HomeStageCost(HomeStage.Foundation, Guild.FoundationWood, Guild.FoundationStone, 0, foundationFee)}";
         }
-        if (h.Building) return $"la obra de {StageName(h.Stage + 1)} sigue en la parcela {h.Plot + 1}{DistrictSuffix(h.Plot)}: tarda un día desde que empezó";
+        if (h.Building) return $"la obra de {StageName(h.Stage + 1)} sigue en la parcela {h.Plot + 1}{DistrictSuffix(h.Plot)}: {(h.Stage < HomeStage.Cottage ? "cada etapa tarda 8 horas" : "tarda un día")} desde que empezó";
         if (!(guild.NextStage(h) is HomeStage next)) return $"tu {StageName(h.Stage)} en la parcela {h.Plot + 1}{DistrictSuffix(h.Plot)} ya es lo mejor que se puede construir";
         double factor = PlotPriceFactor(h.Plot);
         int upgradeCost = guild.UpgradeCostOf(next, factor), fee = guild.WorkerFee(factor), totalCost = upgradeCost + fee;
