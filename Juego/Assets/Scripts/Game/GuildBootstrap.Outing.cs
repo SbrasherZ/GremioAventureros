@@ -701,8 +701,8 @@ public partial class GuildBootstrap
             foreach (var scar in ArenaBootstrap.PendingBossScars)
                 if (ScarRules.Apply(guild.PlayerLook, scar)) applied = true;
         }
+        ScarRules.StampBruises(guild?.PlayerLook, guild?.Day ?? 0, ArenaBootstrap.PendingBossScars); // also the ones the arena already wrote into this same look
         ArenaBootstrap.PendingBossScars.Clear();
-        ScarRules.StampBruises(guild?.PlayerLook, guild?.Day ?? 0); // also the ones the arena already wrote into this same look
         if (!applied) return;
         SpawnPlayerBody();
         Save();

@@ -1807,7 +1807,7 @@ public sealed partial class ArenaPlayer : MonoBehaviour
     float HealScaled(float baseHeal, SkillUse use)
     {
         if (baseHeal <= 0f) return 0f;
-        bool crit = StatRules.RollCrit(Stats, Rng, false, Sheet.Total(HiddenStat.CritChance) + Bonuses.Crit);
+        bool crit = StatRules.RollCrit(Stats, Rng, false, ExtraCrit);
         if (crit) Note?.Invoke("¡crítico!");
         return SkillRules.AlwaysOnHeal(baseHeal, Stats, Passives, crit, Sheet.Total(HiddenStat.CritMultiplier))
             * Sheet.HealingDoneFactor * (use?.OverchargeFactor ?? 1f);

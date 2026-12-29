@@ -137,7 +137,7 @@ public sealed partial class ArenaBootstrap
     bool OpenForestLoot(int index)
     {
         if (ForestRun == null || Cave == null) return false;
-        var n = ForestRun.OpenLoot(index);
+        var n = ForestRun.OpenLoot(index, Bonuses.Copper);
         if (n == null) return false;
         foreach (var (id, units) in n.Contents) ForestRun.CarryLoot(id, CarryResource(id, units)); // the rest goes home with the errand
         var visual = index < forestLootVisuals.Length ? forestLootVisuals[index] : null;
