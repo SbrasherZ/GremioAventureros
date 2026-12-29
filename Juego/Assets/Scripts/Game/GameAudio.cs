@@ -392,7 +392,7 @@ public sealed class GameAudio : MonoBehaviour
             if (fight) lastFightAt = Time.time;
             bool fighting = Time.time - lastFightAt <= CombatHoldSeconds && (!arena.Player || arena.Player.Alive);
             if (arena.InCrypt) { track = Snd.MusicCrypt; a = Snd.AmbCave; }
-            else if (arena.InForestOuting) { track = Snd.MusicForest; a = Snd.AmbBirds; b = Snd.AmbWind; }
+            else if (arena.InForestOuting) { track = Snd.MusicForest; a = arena.ForestIsNight ? null : Snd.AmbBirds; b = Snd.AmbWind; }
             else if (arena.Cave != null) { track = Snd.MusicCave; a = Snd.AmbCave; }
             else a = Snd.AmbWind; // the training yard: quiet until someone attacks
             if (fighting) track = boss ? Snd.MusicBoss : Snd.MusicCombat;
@@ -407,7 +407,7 @@ public sealed class GameAudio : MonoBehaviour
                 track = night ? Snd.MusicNight : indoors ? Snd.MusicGuild : Snd.MusicTown;
                 // amb_tavern (a pub recording) carries its own music under the murmur and clashed with ours: fire only indoors.
                 if (indoors) a = Snd.AmbFire;
-                else { a = Snd.AmbWind; b = night ? null : Snd.AmbBirds; }
+                else if (!guild.IsInTownHouse(guild.BossPosition)) { a = Snd.AmbWind; b = night ? null : Snd.AmbBirds; }
             }
         }
         music.Set(track);

@@ -136,6 +136,49 @@ namespace AdventurersGuild.Core.Tests
             Assert.GreaterOrEqual(fronts.Distinct().Count(), 6);
         }
 
+        // After an outing in person the guild is read again from its save: other objects, the same people.
+        [Test]
+        public void ThePaperGoesOnWithTheSameGuildReadAgain()
+        {
+            var (g, paper, a, b) = Town();
+            paper.Hear(Back(MissionResult.Success, a));
+            Assert.AreEqual(1, paper.Print(1, new Random(1)).Number);
+            paper.Hear(Back(MissionResult.Failure, b));
+
+            var (again, _, a2, b2) = Town();
+            again.Seed = g.Seed;
+            paper.Follow(again);
+            Assert.AreSame(again, paper.Of);
+            Assert.AreEqual(1, paper.Last.Number, "yesterday's paper is still there to read");
+            Assert.AreSame(a2, paper.Last.Front.Who);
+            again.SetCouple(a2, b2);
+            var next = paper.Print(2, new Random(1));
+            Assert.AreEqual(2, next.Number);
+            Assert.AreEqual(1, next.Failed, "what was heard before leaving is told");
+            Assert.AreEqual(0, next.Arrived, "nobody is a newcomer");
+            Assert.AreEqual(GazetteKind.Couple, next.Front.Kind);
+            Assert.IsFalse(next.Briefs.Append(next.Front).Any(x => x.Kind == GazetteKind.Left || x.Kind == GazetteKind.Newcomer));
+
+            var other = new Guild { Seed = g.Seed + 1 };
+            paper.Follow(other);
+            Assert.IsNull(paper.Last, "another guild has its own paper");
+        }
+
+        [Test]
+        public void TheBossInPersonIsToldByName()
+        {
+            var (_, paper, a, _) = Town();
+            paper.Hear(Back(MissionResult.Success), "Tadeo");
+            var alone = paper.Print(1, new Random(1));
+            Assert.AreEqual(1, alone.Done);
+            StringAssert.Contains("Tadeo", alone.Front.TitleEs + alone.Front.TextEs);
+            Assert.IsNull(alone.Front.Who);
+
+            paper.Hear(Back(MissionResult.Success, a), "Tadeo");
+            var led = paper.Print(2, new Random(1)).Front;
+            StringAssert.Contains("Tadeo y Ana", led.TextEs);
+        }
+
         // On a stream a name that was taken down cannot come back at dawn on the front page.
         [Test]
         public void ANameTakenDownIsInNoPage()

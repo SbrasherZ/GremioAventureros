@@ -16,6 +16,36 @@ public partial class GuildBootstrap
         foreach (var m in Milestone.Of(r, levelBefore, rankBefore)) milestones.Add(m);
     }
 
+    // An outing led in person, once settled: the paper tells who went, and each companion's good news has its card.
+    void TellOuting(Mission mission, Outcome outcome, Adventurer[] party, int[] levelBefore)
+    {
+        var companions = new List<Adventurer>();
+        var levels = new List<int>();
+        for (int i = 0; i < party.Length; i++)
+        {
+            if (party[i] == null) continue;
+            companions.Add(party[i]);
+            levels.Add(levelBefore[i]);
+        }
+        MissionReport Report(List<Adventurer> who)
+        {
+            var r = new MissionReport { Mission = mission, Party = who, Outcome = outcome };
+            foreach (var a in who)
+                if (outcome.Found.TryGetValue(a, out var found) && found != null)
+                    r.Found.Add((a, DisplayText.WeaponName(found), found.Rarity, DisplayText.Of(found.Rarity)));
+            return r;
+        }
+        HearMilestones(Report(companions), levels, companions.ConvertAll(a => a.Rank));
+        var me = guild.PlayerAdventurer;
+        if (me != null && !companions.Contains(me)) companions.Insert(0, me);
+        Paper.Hear(Report(companions), me == null ? guild.PlayerMakerName : null);
+    }
+
+    void CardForFinishedHome(Home h)
+    {
+        if (h?.Owner != null && h.Stage >= HomeStage.Cottage && !h.IsShop) milestones.Add(new Milestone(MilestoneKind.House, new[] { h.Owner }));
+    }
+
     void DrawMilestone()
     {
         if (Event.current.type != EventType.Repaint || HudCoveredByPanel || showLog || building) return; // it waits for its turn to be seen

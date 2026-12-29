@@ -146,7 +146,9 @@ namespace AdventurersGuild.Core
         {
             var all = Members(g);
             double top = Adventurer.MaxLevel(g.Rank);
-            var ready = all.FindAll(a => a.CanAscend);
+            var able = all.FindAll(a => a.CanAscend);
+            // The exam is taken by a group of the same rank: whoever has no one yet cannot take it.
+            var ready = able.FindAll(a => able.Count(b => b.Rank == a.Rank) >= g.Ascension(a.Rank, "").MinParty);
             var green = all.OrderBy(a => a.Level).ThenBy(a => a.Experience).FirstOrDefault();
             return Mark(InspectionArea.Training, all.Count == 0 ? 0 : all.Average(a => Math.Min(1.0, a.Level / top)) * 100, new[]
             {
@@ -154,8 +156,8 @@ namespace AdventurersGuild.Core
                 ("Saben por qué lado se agarra la espada. Casi todos.", "They know which end of the sword to hold. Nearly all of them."),
                 ("Vi a alguien perder contra el muñeco de práctica. Hubo revancha. Perdió otra vez.", "I saw someone lose to the training dummy. There was a rematch. They lost again."),
             },
-            ready.Count > 0 ? (ready.Count == 1 ? $"{ready[0].ShownName} ya puede dar el examen de ascenso." : $"{ready.Count} ya pueden dar el examen de ascenso, {ready[0].ShownName} para empezar.",
-                ready.Count == 1 ? $"{ready[0].ShownName} can take the ascension exam." : $"{ready.Count} can take the ascension exam, {ready[0].ShownName} among them.")
+            ready.Count > 0 ? ($"{ready.Count} ya pueden dar el examen de ascenso, {ready[0].ShownName} para empezar.", $"{ready.Count} can take the ascension exam, {ready[0].ShownName} among them.")
+            : able.Count > 0 ? ($"A {able[0].ShownName} le falta compañía para el examen: alguien más de rango {able[0].Rank} al tope de nivel.", $"{able[0].ShownName} needs company for the exam: somebody else of rank {able[0].Rank} at the top level.")
             : green != null && green.Level < top ? ($"{green.ShownName} es quien menos experiencia tiene (nivel {green.Level}): mejor si sale en grupo.", $"{green.ShownName} is the greenest (level {green.Level}): send them out with company.")
             : Keep);
         }

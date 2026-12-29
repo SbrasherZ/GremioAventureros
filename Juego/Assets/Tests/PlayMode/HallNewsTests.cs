@@ -83,6 +83,51 @@ public class HallNewsTests : GuildSceneFixture
         Assert.AreEqual(GuildBootstrap.Panel.None, Game.OpenedPanel);
     }
 
+    // The hall's scene is made anew after an outing: the paper goes on, and tells who went.
+    [UnityTest, Timeout(300000)]
+    public IEnumerator TheOutingLedInPersonIsInThePaper()
+    {
+        yield return null;
+        var mission = Game.Guild.Board.First(m => m.IsDungeon && !m.IsAscension && Game.Guild.Available(m));
+        var party = Npcs().Where(n => OutingRules.CanJoin(n.Data, mission, Game.Guild)).Take(2).Select(n => n.Data).ToArray();
+        Assert.AreEqual(2, party.Length);
+        party[0].Name = party[0].Alias = "Prueba Uno"; // names the generator cannot repeat
+        party[1].Name = party[1].Alias = "Prueba Dos";
+        var paper = Get<GazettePanel>("Paper");
+        paper.Hear(Back(MissionResult.Success, party[0]));
+        Assert.IsTrue(paper.Print(1));
+        yield return null;
+        Game.Save();
+        ArenaBootstrap.ReturningBoss = Game.Guild;
+        Outing.PendingReturn = new OutingReturn(new Outing(mission, party, 123), won: true, abandoned: false, fallen: new Adventurer[0], elapsedSeconds: 30.0);
+        try
+        {
+            yield return BootScene();
+            paper = Get<GazettePanel>("Paper");
+            Assert.IsTrue(paper.HasIssue, "yesterday's paper can still be read");
+            Assert.IsTrue(paper.Print(2));
+            var issue = ((Gazette)typeof(GazettePanel).GetField("gazette", Any).GetValue(paper)).Last;
+            Assert.AreEqual(2, issue.Number);
+            Assert.GreaterOrEqual(issue.Done, 1, "the outing");
+        }
+        finally
+        {
+            Outing.PendingReturn = null;
+            ArenaBootstrap.ReturningBoss = null;
+        }
+    }
+
+    [UnityTest]
+    public IEnumerator AFinishedHouseThatIsBoughtHasItsCard()
+    {
+        yield return null;
+        Cards.Clear();
+        var owner = Game.Guild.Adventurers.First(a => a != null && Game.Guild.HomeOf(a) == null);
+        Call("CardForFinishedHome", new Home { Owner = owner, Stage = HomeStage.House });
+        Call("CardForFinishedHome", new Home { Owner = owner, Stage = HomeStage.Frame });
+        Assert.AreEqual(1, Cards.Waiting + (Cards.Shown == null ? 0 : 1), "one card: the frame of a house is not a house");
+    }
+
     [UnityTest, Timeout(300000)]
     public IEnumerator CaptureThem()
     {

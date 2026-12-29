@@ -69,6 +69,23 @@ namespace AdventurersGuild.Core.Tests
                     Assert.AreSame(hurt, line.To);
         }
 
+        // Their own is back in one piece: the bandages are for the other one.
+        [Test]
+        public void ThePartnerOfWhoCameBackWholeLooksAtTheOneWhoIsHurt()
+        {
+            var (g, back, hurt, partner) = Hall();
+            g.SetCouple(back, partner);
+            hurt.InjuredUntilDay = g.Day + 2;
+            int said = 0;
+            for (int seed = 0; seed < 30; seed++)
+                foreach (var line in Welcome.React(g, new[] { back, hurt }, WelcomeOutcome.Hurt, new[] { partner }, new Random(seed)))
+                {
+                    said++;
+                    Assert.AreSame(hurt, line.Moment.StartsWith("welcome_reply") ? line.Who : line.To, line.Moment);
+                }
+            Assert.Greater(said, 0);
+        }
+
         [Test]
         public void NobodyWelcomesThemselvesNorTalksToAnEmptyHall()
         {

@@ -340,12 +340,14 @@ namespace AdventurersGuild.Core
         }
 
         // "Ana", "Ana y Bruno", "Ana, Bruno e Iris".
-        public static string Names(IReadOnlyList<Adventurer> party)
+        public static string Names(IReadOnlyList<Adventurer> party) => Names(party.Select(a => a.ShownName).ToList());
+
+        public static string Names(IReadOnlyList<string> names)
         {
-            if (party.Count == 1) return party[0].ShownName;
-            string last = party[party.Count - 1].ShownName;
+            string last = names[names.Count - 1];
+            if (names.Count == 1) return last;
             bool e = Regex.IsMatch(last, "^(?i)(i|hi)(?!e)");
-            return string.Join(", ", party.Take(party.Count - 1).Select(a => a.ShownName)) + (e ? " e " : " y ") + last;
+            return string.Join(", ", names.Take(names.Count - 1)) + (e ? " e " : " y ") + last;
         }
 
         // freshOnly: nothing rather than a line told in the last RecentMemory reports.

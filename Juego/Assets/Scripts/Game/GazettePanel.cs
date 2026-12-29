@@ -8,7 +8,8 @@ public sealed class GazettePanel : GuildPanel
 {
     const float Width = 980f, Height = 680f;
 
-    readonly Gazette gazette;
+    static Gazette lastHall; // the hall's scene is made anew after an outing: its paper waits here, as Outing.PendingReturn does
+    Gazette gazette;
 
     public GazettePanel(GuildBootstrap hall) : base(hall)
     {
@@ -26,9 +27,17 @@ public sealed class GazettePanel : GuildPanel
     public override void Tick(Keyboard k)
     {
         if (guild != null && gazette.Of != guild) gazette.Begin(guild); // a new game or a loaded one
+        lastHall = gazette;
     }
 
-    public void Hear(MissionReport r) { if (gazette.Of == guild) gazette.Hear(r); }
+    // Back from an outing or a siege: the same guild, read again.
+    public void Follow()
+    {
+        if (lastHall != null) gazette = lastHall;
+        gazette.Follow(guild);
+    }
+
+    public void Hear(MissionReport r, string boss = null) { if (gazette.Of == guild) gazette.Hear(r, boss); }
 
     public bool Print(int dayTold) => gazette.Of == guild && gazette.Print(dayTold, rng) != null;
 

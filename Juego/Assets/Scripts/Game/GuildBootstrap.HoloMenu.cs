@@ -469,9 +469,10 @@ public partial class GuildBootstrap
         var stats = guild.PlayerStats;
         var me = guild.PlayerAdventurer;
 
-        float maxHealth = StatRules.MaxHealth(stats);
+        var survival = PlayerSurvival();
+        float maxHealth = StatRules.MaxHealth(stats) * survival.MaxHealthMult;
         var (resource, resourceNow, resourceMax) = BossResource();
-        float maxStamina = StatRules.MaxStamina(stats);
+        float maxStamina = StatRules.MaxStamina(stats) * survival.MaxStaminaMult;
 
         int cap = me?.LevelCap ?? BossXp.MaxLevel;
         bool atCap = stats.Level >= cap;
@@ -588,7 +589,7 @@ public partial class GuildBootstrap
         switch (skills[0].Resource)
         {
             case SkillResource.Mana:
-                float mana = StatRules.MaxMana(guild.PlayerStats);
+                float mana = StatRules.MaxMana(guild.PlayerStats) * PlayerSurvival().MaxManaMult;
                 return (SkillResource.Mana, mana, mana);
             case SkillResource.Ki:
                 return (SkillResource.Ki, new PassiveCombat(guild.PlayerPassives).StartingKi, CombatTuning.KiMax);

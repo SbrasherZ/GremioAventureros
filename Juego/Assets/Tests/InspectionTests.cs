@@ -36,6 +36,22 @@ namespace AdventurersGuild.Core.Tests
             }
         }
 
+        // The exam is taken by two or more of the same rank.
+        [Test]
+        public void NobodyIsSentAloneToAnExamForTwo()
+        {
+            var g = With(2);
+            void Ready(Adventurer a)
+            {
+                while (!a.CanAscend && a.Level < 100) a.GainExperience(Adventurer.ExperienceToLevelUp(a.Level));
+                Assert.IsTrue(a.CanAscend);
+            }
+            Ready(g.Adventurers[0]);
+            StringAssert.Contains("le falta compañía", Of(g, InspectionArea.Training).NextEs);
+            Ready(g.Adventurers[1]);
+            StringAssert.Contains("ya pueden dar el examen", Of(g, InspectionArea.Training).NextEs);
+        }
+
         [Test]
         public void HeNamesTheOneWhoIsWorstOff()
         {

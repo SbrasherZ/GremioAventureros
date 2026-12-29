@@ -80,6 +80,29 @@ namespace AdventurersGuild.Core
             Look();
         }
 
+        /// <summary>The same guild read again from its save, as after an outing in person: the paper goes on where it was.</summary>
+        public void Follow(Guild g)
+        {
+            if (g == Of) return;
+            if (g == null || Of == null || Of.Seed != g.Seed)
+            {
+                Begin(g);
+                return;
+            }
+            var now = g.Adventurers.Where(a => a != null).ToList();
+            Adventurer Same(Adventurer a) => a == null ? null : now.Find(n => n.Name == a.Name) ?? a;
+            var seen = new Dictionary<Adventurer, Seen>();
+            foreach (var (a, was) in before.Select(p => (Same(p.Key), p.Value)))
+            {
+                was.Partner = Same(was.Partner);
+                seen[a] = was;
+            }
+            before = seen;
+            foreach (var i in heard) i.Who = Same(i.Who);
+            if (Last != null) foreach (var article in Last.Briefs.Append(Last.Front)) article.Who = Same(article.Who);
+            Of = g;
+        }
+
         void Look()
         {
             heard.Clear();
@@ -89,20 +112,22 @@ namespace AdventurersGuild.Core
 
         Seen See(Adventurer a) => new Seen { Rank = a.Rank, Partner = Of.PartnerOf(a), House = Of.HomeOf(a) is Home h && h.Stage >= HomeStage.Cottage, Hurt = Of.IsInjured(a) };
 
-        /// <summary>A mission that came back.</summary>
-        public void Hear(MissionReport r)
+        /// <summary>A mission that came back. boss: the Boss's name if he led it in person; he is not one of the party.</summary>
+        public void Hear(MissionReport r, string boss = null)
         {
-            if (Of == null || r?.Mission == null || r.Outcome == null || r.Mission.Personal || r.Party == null || r.Party.Count == 0) return;
+            if (Of == null || r?.Mission == null || r.Outcome == null || r.Mission.Personal || r.Party == null || r.Party.Count == 0 && boss == null) return;
             bool won = r.Outcome.Result == MissionResult.Success;
             if (won) done++; else if (r.Outcome.Result != MissionResult.Partial) failed++;
-            var slots = new Dictionary<string, string> { ["A"] = r.Party[0].ShownName, ["G"] = Narrator.Names(r.Party), ["M"] = r.Mission.Name };
+            var names = r.Party.Select(a => a.ShownName).ToList();
+            if (boss != null) names.Insert(0, boss);
+            var slots = new Dictionary<string, string> { ["A"] = names[0], ["G"] = Narrator.Names(names), ["M"] = r.Mission.Name };
             foreach (var f in r.Found)
                 if (f.rarity >= GuildNews.RareLootFrom)
                     heard.Add(new Item { Kind = GazetteKind.Find, Who = f.who, Slots = new Dictionary<string, string>(slots) { ["A"] = f.who.ShownName, ["X"] = f.weapon } });
             foreach (var a in r.Outcome.Dead)
                 heard.Add(new Item { Kind = GazetteKind.Death, Who = a, Slots = new Dictionary<string, string>(slots) { ["A"] = a.ShownName } });
             if (r.Mission.IsAscension || r.Outcome.Dead.Count > 0 || r.Outcome.Result == MissionResult.Partial) return; // told by the rank, or no day for jokes
-            heard.Add(new Item { Kind = won ? GazetteKind.Victory : GazetteKind.Failure, Who = r.Party[0], Group = r.Party.Count > 1, Slots = slots });
+            heard.Add(new Item { Kind = won ? GazetteKind.Victory : GazetteKind.Failure, Who = boss == null ? r.Party[0] : null, Group = names.Count > 1, Slots = slots });
         }
 
         /// <summary>A moderator renamed somebody (newName) or took them out (newName null): no page, printed or to come, keeps that name.</summary>

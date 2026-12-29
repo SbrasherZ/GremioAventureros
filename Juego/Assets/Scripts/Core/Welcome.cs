@@ -41,7 +41,7 @@ namespace AdventurersGuild.Core
                 // With somebody hurt, that is whom they look at, whatever they are to each other.
                 var hurt = outcome == WelcomeOutcome.Hurt ? party.FirstOrDefault(g.IsInjured) : null;
                 (string tie, Adventurer to, int weight) =
-                    partner != null && party.Contains(partner) ? ("partner", partner, 4)
+                    partner != null && party.Contains(partner) && (hurt == null || g.IsInjured(partner)) ? ("partner", partner, 4)
                     : g.Affinity(a, hurt ?? closest) >= Guild.FriendAffinity ? ("friend", hurt ?? closest, 3)
                     : g.Affinity(a, hurt ?? worst) <= Guild.RivalAffinity ? ("rival", hurt ?? worst, 2)
                     : ("any", hurt ?? party[0], 1);
