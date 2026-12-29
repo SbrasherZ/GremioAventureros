@@ -293,11 +293,19 @@ namespace AdventurersGuild.Core
         {
             int room = FreeCells * GearTuning.StackMax;
             for (int i = 0; i < Backpack.Length; i++)
-                if (Backpack[i] != null && Backpack[i].Kind == GearKind.Resource && Backpack[i].ResourceId == resourceId)
+                if (Backpack[i] != null && Backpack[i].Kind == GearKind.Resource && Backpack[i].ResourceId == resourceId && !Backpack[i].HasPartialTorchFuel)
                     room += GearTuning.StackMax - Backpack[i].Count;
             if (Ammo.KindOf(resourceId) is AmmoKind kind) room = Math.Min(room, Math.Max(0, AmmoTuning.QuiverSize - AmmoCount(kind)));
             return room;
         }
+
+        // The other piece that comes off when this one goes on, a dress and leg pieces not being worn together; null when none does.
+        public GearItem TakenOffBy(GearItem item) => SlotTakenOffBy(item) is int i && i >= 0 ? Armour[i] : null;
+
+        int SlotTakenOffBy(GearItem item) =>
+            item == null || item.Kind != GearKind.Armour ? -1
+            : item.IsDress ? (int)GearSlot.Legs
+            : item.Slot == GearSlot.Legs && Armour[(int)GearSlot.Chest] is { IsDress: true } ? (int)GearSlot.Chest : -1;
 
         // Adds as many units as fit (filling its stacks first, then free cells) and returns how many went in.
         public int AddResource(string resourceId, int count, Rarity rarity = Rarity.Common)
@@ -480,8 +488,7 @@ namespace AdventurersGuild.Core
                     int slot = (int)item.Slot;
                     var prev = Armour[slot];
                     // A dress takes the Legs piece off, and Legs armour the dress, as a two-handed weapon both hands.
-                    int other = item.IsDress ? (int)GearSlot.Legs
-                        : item.Slot == GearSlot.Legs && Armour[(int)GearSlot.Chest] is { IsDress: true } ? (int)GearSlot.Chest : -1;
+                    int other = SlotTakenOffBy(item);
                     var prev2 = other >= 0 ? Armour[other] : null;
                     if (prev != null && prev2 != null && FreeCells < 1) return false;
                     Backpack[backpackIndex] = null;

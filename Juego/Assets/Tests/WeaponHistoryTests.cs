@@ -6,6 +6,18 @@ namespace AdventurersGuild.Core.Tests
     [TestFixture]
     public class WeaponHistoryTests
     {
+        // The bag compared the bare damage: a +5 sword looked worse than a fresh one it beats.
+        [Test]
+        public void TheDamageToCompareCountsTheTemperAndTheKills()
+        {
+            var w = new Weapon { Damage = 20 };
+            Assert.AreEqual((0, 20), (WeaponHistoryRules.EffectiveDamage(null), WeaponHistoryRules.EffectiveDamage(w)));
+            w.History = new WeaponChronicle { TemperLevel = WeaponHistoryRules.MaxTemperLevel };
+            Assert.AreEqual(26, WeaponHistoryRules.EffectiveDamage(w)); // +30 %
+            w.History.Kills = WeaponHistoryRules.KillsPerMilestone * WeaponHistoryRules.MaxSoulboundMilestones;
+            Assert.AreEqual(29, WeaponHistoryRules.EffectiveDamage(w)); // and +10 %
+        }
+
         [Test]
         public void RecordsKillsComputesEpithetsAndRoundTripsInSave83()
         {

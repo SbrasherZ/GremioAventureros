@@ -214,7 +214,7 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void SmallTalkLinesAreWellFormedAndSlotsAreFilled()
         {
-            var all = new[] { SmallTalk.Lines, SmallTalk.PositiveLines, SmallTalk.NegativeLines, SmallTalk.MissionLines, SmallTalk.StrollLines, SmallTalk.BackLines };
+            var all = new[] { SmallTalk.Lines, SmallTalk.PositiveLines, SmallTalk.NegativeLines, SmallTalk.MissionLines, SmallTalk.StrollLines, SmallTalk.SunnyStrollLines, SmallTalk.BackLines, SmallTalk.WonBackLines };
             foreach (var arr in all)
                 foreach (var line in arr)
                 {
@@ -231,6 +231,23 @@ namespace AdventurersGuild.Core.Tests
                 StringAssert.DoesNotContain("{", SmallTalk.Stroll(rng, "a"));
                 StringAssert.DoesNotContain("{", SmallTalk.Back(rng, "a"));
             }
+        }
+
+        // Someone carried in after a defeat said "Misión cumplida", and the sun shone at midnight.
+        [Test]
+        public void NobodyBoastsAfterADefeatNorPraisesTheSunAtNight()
+        {
+            var rng = new Random(5);
+            var won = new HashSet<string>();
+            for (int i = 0; i < 2000; i++)
+            {
+                CollectionAssert.DoesNotContain(SmallTalk.WonBackLines, SmallTalk.Back(rng));
+                CollectionAssert.DoesNotContain(SmallTalk.SunnyStrollLines, SmallTalk.Stroll(rng));
+                won.Add(SmallTalk.Back(rng, won: true));
+                won.Add(SmallTalk.Stroll(rng, sunny: true));
+            }
+            CollectionAssert.IsSubsetOf(SmallTalk.WonBackLines, won);
+            CollectionAssert.IsSubsetOf(SmallTalk.SunnyStrollLines, won);
         }
     }
 }

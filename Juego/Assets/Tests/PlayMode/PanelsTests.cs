@@ -55,6 +55,41 @@ public class PanelsTests : GuildSceneFixture
         }
     }
 
+    // The office draws L, M, I and O on four buttons of its guild page: each letter does what its button does.
+    [UnityTest, Timeout(60000)]
+    public IEnumerator TheLettersOfTheOfficeButtonsWork()
+    {
+        const BindingFlags Hidden = BindingFlags.Instance | BindingFlags.NonPublic;
+        var tab = typeof(GuildBootstrap).GetField("bossTab", Hidden);
+        var open = typeof(GuildBootstrap).GetMethod("OpenBossMenu", Hidden, null, System.Type.EmptyTypes, null);
+        PutBossAt(new Vector3(0f, 1.1f, -4f));
+        yield return null;
+        foreach (var (key, shown) in new[] { (Key.L, "showReports"), (Key.M, "showWall"), (Key.I, "showTown"), (Key.O, "showOuting") })
+        {
+            tab.SetValue(Game, System.Enum.Parse(tab.FieldType, "Guild"));
+            open.Invoke(Game, null);
+            yield return null;
+            yield return Press(key);
+            Assert.IsFalse(Game.BossMenuShown, $"{key} left the office open");
+            Assert.IsTrue(Flag(shown), $"{key} did not open {shown}");
+        }
+        yield return Press(Key.Escape);
+    }
+
+    // The plaque frees the mouse for its two buttons, and closing it gives the mouse back to the camera.
+    [UnityTest, Timeout(60000)]
+    public IEnumerator ThePlaqueGivesTheMouseBack()
+    {
+        PutBossAt(new Vector3(0f, 1.1f, -4f));
+        yield return null;
+        yield return Press(Key.F8);
+        Assert.IsTrue(Flag("showAdventurerCard"));
+        Assert.IsTrue(Flag("sheetCursorFreed"));
+        yield return Press(Key.F8);
+        yield return null;
+        Assert.IsFalse(Flag("sheetCursorFreed"));
+    }
+
     [UnityTest, Timeout(60000)]
     public IEnumerator AFailedTemperIsSavedSoAReloadDoesNotUndoIt()
     {

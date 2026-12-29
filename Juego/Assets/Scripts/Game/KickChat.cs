@@ -180,6 +180,7 @@ public sealed class KickChat : IChatLink
                 case KickProtocol.FrameKind.Chat:
                     moderators[userId] = isMod;
                     subscribers[userId] = isSub;
+                    if (!ChatCommands.WorthQueueing(text, incoming.Count, MaxQueuedMessages)) break;
                     incoming.Enqueue((userId, userName, text));
                     while (incoming.Count > MaxQueuedMessages && incoming.TryDequeue(out _)) { }
                     break;
