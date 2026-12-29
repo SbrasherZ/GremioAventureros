@@ -547,7 +547,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         }
         string waveName = DisplayText.WaveName((int)kind, WaveNames[(int)kind]);
         Banner(waveName + (kind == WaveKind.Mixed ? $" ({Loc.T("semilla", "seed")} {WaveSeed})" : ""), 2.5f);
-        Note(Loc.T($"Oleada: {waveName} · {specs.Count} enemigos", $"Wave: {waveName} · {specs.Count} enemies"));
+        Note(Loc.T($"Oleada: {waveName} · {SpanishText.Count(specs.Count, "enemigo", "enemigos")}", $"Wave: {waveName} · {SpanishText.Count(specs.Count, "enemy", "enemies")}"));
     }
 
     // An empty floor (keeping living companions), the player at full and where a wave starts (tests and screenshots spawn their own).
