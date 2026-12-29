@@ -118,13 +118,13 @@ namespace AdventurersGuild.Core
             double dt = Math.Max(0, seconds);
             DayPhase prevPhase = Phase;
             AdvanceNeeds(dt);
+            RestockByReceptionist(HoursOnDuty(dt / HourSeconds)); // before her shift can end: she worked those hours, also across a dawn
             DayTime += dt;
             if (DayTime < DaySeconds)
             {
                 ExpireReceptionists();
                 FinishBuilding(null);
                 ReceiveSupplies();
-                RestockByReceptionist(dt / HourSeconds);
                 int nextPhase = (int)Phase;
                 for (int w = (int)prevPhase + 1; w <= nextPhase; w++)
                     PostWave(w, rng, name, null, posted);

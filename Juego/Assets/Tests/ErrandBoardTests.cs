@@ -502,5 +502,20 @@ namespace AdventurersGuild.Core.Tests
             }
             Assert.AreEqual(Gain(false) / 2, Gain(true));
         }
+
+        // A dungeon beside the Boss brought them closer and an errand did nothing.
+        [Test]
+        public void AnErrandBesideTheBossBringsThemCloserAsADungeonDoes()
+        {
+            var g = new Guild { Copper = 5000 };
+            var a = new Adventurer("Ana", Rank.F);
+            g.Adventurers.Add(a);
+            int before = a.BossRelation;
+            var done = new ErrandOutcome { Result = ErrandResult.Completed, Progress = 1 };
+            g.SettleErrand(new List<Adventurer> { a }, new Mission("Leña", Rank.F, false, 100), done, new List<Adventurer>(), null, null, new Random(1));
+            Assert.AreEqual(before, a.BossRelation, "the Boss stayed home");
+            g.SettleErrand(new List<Adventurer> { a }, new Mission("Leña", Rank.F, false, 100), done, new List<Adventurer>(), null, null, new Random(1), bossInPerson: true);
+            Assert.AreEqual(before + Guild.OutingRelationGain, a.BossRelation);
+        }
     }
 }

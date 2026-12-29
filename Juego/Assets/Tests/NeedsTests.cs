@@ -366,5 +366,18 @@ namespace AdventurersGuild.Core.Tests
             g.SellPack(a);
             Assert.AreEqual(NeedsTuning.KeepForaged, Guild.PackCount(a, "manzana"));
         }
+
+        // The hours of an outing fall on the hall at once: whoever had only empty canteens came out at 0, beside a free well.
+        [Test]
+        public void NobodyGoesThirstyBesideTheWellWhileTheBossIsOut()
+        {
+            var g = Hall(1);
+            g.Day = 5;
+            g.DayTime = Guild.TimeAt(12);
+            var a = g.Adventurers[0];
+            (a.Thirst, a.Hunger, a.Water, a.EmptyCanteens, a.Bread) = (70, 100, 0, 2, 3);
+            g.Advance(12 * Guild.HourSeconds, new Random(1), (r, d, n) => "Contrato");
+            Assert.IsFalse(a.StarvedToday, $"thirst {a.Thirst}, hunger {a.Hunger}");
+        }
     }
 }

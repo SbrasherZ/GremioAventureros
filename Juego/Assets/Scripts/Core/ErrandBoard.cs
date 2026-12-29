@@ -264,6 +264,8 @@ namespace AdventurersGuild.Core
             }
 
             RecordOutcome(livingParty, mission, o);
+            if (bossInPerson && me == null)
+                foreach (var a in livingParty) CameBackWithTheBoss(a, mission); // as from a dungeon (SettleOuting)
             return o;
         }
 

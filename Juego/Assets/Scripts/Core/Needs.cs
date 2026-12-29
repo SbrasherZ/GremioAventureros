@@ -84,7 +84,19 @@ namespace AdventurersGuild.Core
             if (ate) NeedsEvent?.Invoke(a, "come lo que juntó");
         }
 
+        // An outing gives all its hours at once: they are lived one by one, so that nobody beside the well goes thirsty meanwhile.
         void AdvanceNeeds(double seconds)
+        {
+            for (; seconds >= HourSeconds; seconds -= HourSeconds)
+            {
+                AdvanceNeedsStep(HourSeconds);
+                foreach (var a in Adventurers)
+                    if (NeedsWellTrip(a)) FillCanteens(a);
+            }
+            AdvanceNeedsStep(seconds);
+        }
+
+        void AdvanceNeedsStep(double seconds)
         {
             if (seconds <= 0) return;
             double hours = seconds / HourSeconds;
