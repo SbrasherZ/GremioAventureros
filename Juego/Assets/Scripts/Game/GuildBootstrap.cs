@@ -835,6 +835,7 @@ public partial class GuildBootstrap : MonoBehaviour
         UpdateStations(Keyboard.current);
         UpdateGuildPet(Keyboard.current);
         TickRumours();
+        TickWelcome();
         TickHappiness();
         AdvanceViewerNotice();
         UpdateLight();
@@ -2806,6 +2807,7 @@ public partial class GuildBootstrap : MonoBehaviour
             if (a.Rank == rankBefore[i] && a.Level > levelBefore[i]) r.LeveledUp.Add(a);
             if (success && a.ViewerId != null && rankBefore[i] == Rank.F && levelBefore[i] == 1) r.FirstVictory.Add(a);
         }
+        ExpectHome(r);
         string story = narrator.Report(r, rng, null);
         if (story != null)
         {
