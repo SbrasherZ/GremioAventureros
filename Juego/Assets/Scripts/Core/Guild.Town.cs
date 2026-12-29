@@ -134,9 +134,10 @@ namespace AdventurersGuild.Core
         public int PriceToday(Resource r) => PriceOn(r, Day);
 
         // What the Crown would pay today for everything in stock (resources the data no longer knows are worth nothing),
-        // plus the loose value older saves had. SaleValue: only what C sells (all but what is kept for the display cases).
+        // plus the loose value older saves had. SaleValue: only what C sells (neither what the counter lists nor what the Boss said not to sell).
         public int StockValue => ValueOf(_ => true);
-        public int SaleValue => ValueOf(id => UseOf(id) != ResourceUse.Shop);
+        public int SaleValue => ValueOf(id => UseOf(id) == ResourceUse.Crown);
+        public int SaleUnits => Stock.Sum(pair => Story.FindResource(pair.Key) is Resource r && !IsGoods(r) && UseOf(pair.Key) == ResourceUse.Crown ? pair.Value : 0);
 
         int ValueOf(Func<string, bool> which)
         {
@@ -481,14 +482,14 @@ namespace AdventurersGuild.Core
             }
         }
 
-        // The Crown buys the stock at today's prices, except what is kept for the display cases; with debt it withholds 25 % of the sale until it is paid off.
+        // The Crown buys the stock at today's prices, except what is on the counter's list or marked not to be sold; with debt it withholds 25 % of the sale until it is paid off.
         public int SellResources()
         {
             int amount = SaleValue;
             var order = ActiveCrownOrder;
             int delivered = 0;
             foreach (var id in Stock.Keys.ToList())
-                if (Story.FindResource(id) is Resource r && !IsGoods(r) && UseOf(id) != ResourceUse.Shop)
+                if (Story.FindResource(id) is Resource r && !IsGoods(r) && UseOf(id) == ResourceUse.Crown)
                 {
                     if (order != null && id == order.ResourceId) delivered += Stock[id];
                     Stock.Remove(id);
