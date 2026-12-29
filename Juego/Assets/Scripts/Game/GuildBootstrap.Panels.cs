@@ -25,14 +25,6 @@ public partial class GuildBootstrap
     AuctionPanel AuctionHouse => (AuctionPanel)Panels[Panel.Auction];
     public void StartAuction(Weapon weapon, int startingBid) => AuctionHouse.StartAuction(weapon, startingBid);
 
-    GazettePanel Paper => (GazettePanel)Panels[Panel.Gazette];
-
-    internal AdventurerFigure FigureOf(Adventurer a)
-    {
-        var npc = System.Array.Find(NpcsThisFrame(), n => n && n.Data == a);
-        return npc ? npc.Figure : null;
-    }
-
     void TickPanels()
     {
         foreach (var p in Panels.Values) p.Tick(Keyboard.current);
@@ -57,6 +49,14 @@ public partial class GuildBootstrap
         : Panel.None;
 
     internal bool CanOpenPanel => !building && !OtherGuildMenuOpen && !showFaceGestures && !chatOpen && !showMainMenu && !showCreator && !showKingdomMenu;
+
+    GazettePanel Paper => (GazettePanel)Panels[Panel.Gazette];
+
+    internal AdventurerFigure FigureOf(Adventurer a)
+    {
+        var npc = System.Array.Find(NpcsThisFrame(), n => n && n.Data == a);
+        return npc ? npc.Figure : null;
+    }
 
     // From an object of the hall (E) or a key. False when another menu is on screen.
     public bool OpenPanel(Panel panel)
