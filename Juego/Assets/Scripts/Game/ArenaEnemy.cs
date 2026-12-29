@@ -219,6 +219,7 @@ public sealed class ArenaEnemy : MonoBehaviour
         e.HomePosition = go.transform.position;
         e.homeYaw = yaw;
         e.lastSeenPlayerPos = arena.Player ? arena.OnGround(arena.Player.transform.position) : e.HomePosition;
+        e.ResetPursuit(); // the chase starts now: with no sight of the player it goes where it was called, instead of giving up at once
         e.alertness.OnHurt();
         e.cooldownUntil = Time.time + 0.6f + (float)e.rng.NextDouble() * 1.2f; // staggered first attacks
         e.strafe = e.rng.Next(2) == 0 ? -1 : 1;
@@ -1584,6 +1585,15 @@ public sealed class ArenaEnemy : MonoBehaviour
         lastSightPos = lastSeenPlayerPos;
     }
 
+    // A guardian at its post, awake: it joins the fight when it sees the player close by, like one that came home from a chase.
+    public void StandGuard()
+    {
+        givenUp = true;
+        searchUntil = 0f;
+        HomePosition = transform.position;
+        homeYaw = yaw;
+    }
+
     // True while it has given up the chase. It holds on while it sees the player or fights a companion.
     bool UpdatePursuit(bool playerAlive, bool playerHidden)
     {
@@ -2259,12 +2269,13 @@ public sealed class ArenaEnemy : MonoBehaviour
         ReleaseToken();
         if (Passive || Statuses.Stunned || Seated) return; // seated: no heals until it rises (TickRestSit)
 
-        ArenaEnemy closestEnemy = null, clearEnemy = null;
+        ArenaEnemy closestEnemy = null, clearEnemy = null, focus = PlayerFocus;
         float closestDist = float.PositiveInfinity, clearDist = float.PositiveInfinity;
         for (int i = 0; i < arena.Enemies.Count; i++)
         {
             var e = arena.Enemies[i];
             if (!e || !e.Alive || e.Ally || e.Dueling || e.Dormant || (e.Spec.IsPrey && !e.IsHostilePrey)) continue;
+            if (AllyTierOf(e, focus) == AllyTargetRules.None) continue; // no part of this fight: like the others, it follows the player
             float d = FlatDistance(transform.position, e.transform.position);
             if (d < closestDist) { closestDist = d; closestEnemy = e; }
             if (d < clearDist && arena.HasClearSight(transform.position, e.transform.position))

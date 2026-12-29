@@ -80,9 +80,17 @@ public sealed partial class CombatFx : MonoBehaviour
         stopUntil = Mathf.Max(stopUntil, Time.unscaledTime + seconds);
     }
 
+    // Whoever stops the clock (the pause) ends it first, or it would keep the frozen speed as the normal one.
+    public void EndHitStop()
+    {
+        if (!stopping) return;
+        Time.timeScale = savedScale;
+        stopping = false;
+    }
+
     void Update()
     {
-        if (stopping && Time.unscaledTime >= stopUntil) { Time.timeScale = savedScale; stopping = false; }
+        if (Time.unscaledTime >= stopUntil) EndHitStop();
         TickFistRays(Time.deltaTime);
         TickGroundPools(Time.deltaTime);
         TickSkillFx(Time.deltaTime);
@@ -139,7 +147,7 @@ public sealed partial class CombatFx : MonoBehaviour
     void OnDestroy()
     {
         StopAmbientMotes();
-        if (stopping) Time.timeScale = savedScale;
+        EndHitStop();
         for (int i = 0; i < fistRays.Count; i++)
             if (fistRays[i].Root) Destroy(fistRays[i].Root);
         fistRays.Clear();

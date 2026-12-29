@@ -21,6 +21,7 @@ public partial class ArenaBootstrap
         if (ActiveOuting == null || !k.escapeKey.wasPressedThisFrame || BuildPanelOpen || !Player.Alive) return false;
         outingPauseOpen = true;
         GameSettings.SetMenuFrameCap(true);
+        Fx.EndHitStop();
         outingPauseTimeScale = Time.timeScale;
         Time.timeScale = 0f;
         outingPauseInputBefore = Player.InputEnabled;
