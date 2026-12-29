@@ -521,7 +521,7 @@ public partial class GuildBootstrap : MonoBehaviour
 
     void SummonNpc()
     {
-        var used = new HashSet<string>(guild.Adventurers.Select(a => a.Name), System.StringComparer.OrdinalIgnoreCase);
+        var used = guild.NamesTaken();
         string starter = System.Array.Find(Names, n => !used.Contains(n));
         Gender gender = starter != null
             ? (NameGen.StartingGender(starter) ?? NameGen.GuessGender(starter))
