@@ -171,9 +171,6 @@ public static class ResourceText
         return lines;
     }
 
-    // "raro" is "rara" beside a feminine word; "común" does not change.
-    static string Feminine(string adjective) => adjective.EndsWith("o", System.StringComparison.Ordinal) ? adjective.Substring(0, adjective.Length - 1) + "a" : adjective;
-
     public static List<string> PurposeLines(Guild guild, string resourceId)
     {
         var lines = new List<string>();
@@ -366,4 +363,7 @@ public static class ResourceText
 
     internal static string Capital(string text) =>
         string.IsNullOrEmpty(text) ? "" : char.ToUpperInvariant(text[0]) + text.Substring(1);
+
+    // "raro" is "rara" beside a feminine word; "común" does not change.
+    static string Feminine(string adjective) => adjective.EndsWith("o", System.StringComparison.Ordinal) ? adjective.Substring(0, adjective.Length - 1) + "a" : adjective;
 }
