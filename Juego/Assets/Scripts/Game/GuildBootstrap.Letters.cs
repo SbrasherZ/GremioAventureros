@@ -563,8 +563,10 @@ public partial class GuildBootstrap
             Loc.IsEnglish ? $"Ship & collect (+{Currency.Format(letter.Offer)})" : $"Enviar y cobrar (+{Currency.Format(letter.Offer)})",
             canFulfill ? UiTheme.Button : UiTheme.ButtonOff, btnH) && canFulfill)
         {
+            var rankBefore = guild.Rank;
             if (guild.FulfillLetter(letter.Id))
             {
+                if (guild.Rank > rankBefore) Promote();
                 letterActionFeedback = Loc.IsEnglish
                     ? $"Order delivered to {letter.FromName}: +{Currency.Format(letter.Offer)}."
                     : $"Pedido entregado a {letter.FromName}: +{Currency.Format(letter.Offer)}.";

@@ -416,6 +416,10 @@ public partial class GuildBootstrap
                     break;
                 }
             }
+            if (BossRole && newIndexOfOld[oldIdx] < 0 && guild.ElapsedHours >= oldShift.ShiftEnd - 1e-9) // not dismissed: her hours are over
+                ShowFloatingNote(guild.ReceptionistHired
+                    ? Loc.T("Terminó el turno de una recepcionista", "A receptionist's shift is over")
+                    : Loc.T("Terminó el turno de la recepcionista: las solicitudes esperan al Jefe", "The receptionist's shift is over: requests wait for the Boss"));
         }
 
         for (int i = 0; i < counterRequests.Count; i++)

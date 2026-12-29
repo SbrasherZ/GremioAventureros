@@ -1153,9 +1153,11 @@ public partial class GuildBootstrap : MonoBehaviour
     {
         if (guild.SaleValue <= 0) return;
         int debtBefore = guild.Debt, units = guild.StockUnits;
+        var rankBefore = guild.Rank;
         int collected = guild.SellResources();
         Log($"La Corona compró {SpanishText.Count(units - guild.StockUnits, "recurso", "recursos")} y pagó {Currency.Format(collected)}" + Withholding(debtBefore), LogTab.Sales);
         if (guild.TakeOrderFilled() != null) Log(OrderFilledLine);
+        if (guild.Rank > rankBefore) Promote();
         Save();
     }
 
@@ -3939,7 +3941,7 @@ public partial class GuildBootstrap : MonoBehaviour
         float panelW = Mathf.Min(460f * UiTheme.Scale, Screen.width * 0.42f);
         float textW = panelW - UiTheme.Window.padding.horizontal;
         GUILayout.Label(Loc.T("Últimos partes", "Latest Reports"), UiTheme.WindowTitle, GUILayout.Width(textW));
-        if (reports.Count == 0) GUILayout.Label(Loc.T("Todavía no volvió nadie de una misión.", "Nobody has returned from a contract yet."), UiTheme.WindowText, GUILayout.Width(textW));
+        if (reports.Count == 0) GUILayout.Label(Loc.T("Nadie volvió de una misión desde que abriste la partida.", "Nobody has returned from a contract since you opened this game."), UiTheme.WindowText, GUILayout.Width(textW));
         for (int i = reports.Count - 1; i >= 0; i--) GUILayout.Label(reports[i], UiTheme.WindowText, GUILayout.Width(textW));
         GUILayout.Label(Loc.T("L: cerrar", "L: close"), UiTheme.WindowSmall, GUILayout.Width(textW));
     }

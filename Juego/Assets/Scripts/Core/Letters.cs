@@ -290,7 +290,7 @@ namespace AdventurersGuild.Core
                 return null;
 
             var letter = FindLetter(id);
-            var mission = CreateCustomErrand(templateId, rank, reward, minParty, itemCount: letter.Count);
+            var mission = CreateCustomErrand(templateId, rank, reward, minParty, itemCount: letter.Count, resourceId: letter.ResourceId);
             if (mission == null)
                 return null;
 

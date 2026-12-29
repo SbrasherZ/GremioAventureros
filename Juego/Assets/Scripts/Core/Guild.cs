@@ -904,6 +904,12 @@ namespace AdventurersGuild.Core
         {
             if (m == null || !m.Custom) return;
             RefundCustomEscrow(m);
+            ReopenLetter(m);
+        }
+
+        // Its errand is over: the letter is delivered from the storeroom if what came is enough, and can be posted again if not.
+        void ReopenLetter(Mission m)
+        {
             var letter = FindLetter(m.LetterId);
             if (letter == null || letter.State != LetterState.Posted || letter.MissionLink != m.MissionId) return;
             letter.State = LetterState.Accepted;

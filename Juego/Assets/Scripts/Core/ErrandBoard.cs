@@ -287,6 +287,7 @@ namespace AdventurersGuild.Core
                 if (string.IsNullOrEmpty(resourceId) || Story?.FindResource(resourceId) == null) continue;
                 Add(Stock, resourceId, delivered);
             }
+            ReopenLetter(mission);
         }
 
         static List<Adventurer> ExcludeFromList(IReadOnlyList<Adventurer> source, IReadOnlyList<Adventurer> excluded)

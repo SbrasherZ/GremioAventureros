@@ -1591,6 +1591,7 @@ namespace AdventurersGuild.Core
         void Unlist(Adventurer a)
         {
             Forget(a);
+            PendingReplies.RemoveAll(p => p != null && a.Name != null && p.AdventurerName == a.Name); // nobody answers a note from the grave
             trainingsToday.Remove(a);
             fairRentersToday.Remove(a);
             foreach (var p in Away) p.Members.Remove(a);
