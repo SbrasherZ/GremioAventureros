@@ -525,7 +525,7 @@ public partial class GuildBootstrap
         if (!gateAudio) return;
         if (GameAudio.PlayAt(gateTargetOpen ? Snd.DoorOpen : Snd.DoorClose, gateAudio.transform.position)) return;
         gateCreakClip ??= SynthesizeGateCreak();
-        gateAudio.PlayOneShot(gateCreakClip, 0.85f);
+        gateAudio.PlayOneShot(gateCreakClip, 0.85f * GameAudio.SfxVolume);
     }
 
     static AudioClip SynthesizeGateCreak()
