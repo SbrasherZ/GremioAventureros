@@ -101,6 +101,9 @@ public sealed class GameAudio : MonoBehaviour
     public static float SfxVolume { get => PlayerPrefs.GetFloat(SfxVolumeKey, DefaultSfxVolume); set => SetVolume(SfxVolumeKey, DefaultSfxVolume, value); }
     public static float AmbienceVolume { get => PlayerPrefs.GetFloat(AmbienceVolumeKey, DefaultAmbienceVolume); set => SetVolume(AmbienceVolumeKey, DefaultAmbienceVolume, value); }
 
+    // For the sources that play on their own: 1 with the slider where it comes, so they sound as they were mixed.
+    public static float AmbienceScale => AmbienceVolume / DefaultAmbienceVolume;
+
     // The sliders set these on every GUI event: written and saved only when the value moved (as GameSettings.Volume).
     static void SetVolume(string key, float fallback, float value)
     {

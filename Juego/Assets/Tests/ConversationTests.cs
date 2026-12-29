@@ -10,7 +10,7 @@ namespace AdventurersGuild.Tests
     public class ConversationTests
     {
         static readonly string[] ClassNames = { "Guerrero", "Caballero", "Luchador", "Ladrón", "Tirador", "Hechicero", "Brujo", "Sanador" };
-        static readonly string[] Slots = { "{o}", "{nombre}", "{clase}", "{claseOtro}" };
+        static readonly string[] Slots = { "{o}", "{oOtro}", "{a}", "{aOtro}", "{nombre}", "{clase}", "{claseOtro}" };
         static readonly string[] MemorySlots = { "{lugar}", "{otro}", "{veces}" }, MoneySlots = { "{falta}", "{meta}" }, SituationSlots = { "{apodo}", "{jugador}", "{reino}" };
         static readonly string[] Needs = { "hambre", "sed", "social", "cansancio", "plata" };
 
@@ -53,6 +53,48 @@ namespace AdventurersGuild.Tests
                     Assert.IsFalse(left.Contains("{") || left.Contains("}"), "unknown slot: " + l);
                 }
             }
+        }
+
+        static List<Conversation> LoadRecruitment() =>
+            Resources.LoadAll<TextAsset>("Reclutamiento").SelectMany(f => Conversations.Parse(f.text).conversaciones).ToList();
+
+        // Who talks says their own class, and what they say of the other one goes in the other one's gender.
+        [Test]
+        public void EachOneSpeaksOfTheRightPerson()
+        {
+            var bad = new List<string>();
+            foreach (var c in LoadAll().Concat(LoadRecruitment()))
+                foreach (var l in c.lineas)
+                {
+                    if (System.Text.RegularExpressions.Regex.IsMatch(l, @"\b([Ss]oy|[Mm]i) \{claseOtro\}|\b([Ee]res|[Tt]u) \{clase\}|\b[Uu]n \{clase")) bad.Add(l);
+                    if (System.Text.RegularExpressions.Regex.IsMatch(l, @"\b([Ee]res|[Ee]stás|[Aa]ndas|[Ee]stabas|[Ss]eas|[Tt]e ves) (tan |muy )?\w+\{o\}")) bad.Add(l);
+                }
+            Assert.IsEmpty(bad, string.Join(" | ", bad));
+
+            var talk = new Conversation { lineas = new[] { "Soy un{a} {clase} list{o}; tú, un{aOtro} {claseOtro} list{oOtro}", "x" } };
+            Assert.AreEqual("Soy una maga lista; tú, un guerrero listo", Conversations.Turn(talk, 0, "a", "Beto", "maga", "guerrero", null, "o"));
+            Assert.AreEqual("Soy un guerrero listo; tú, una maga lista", Conversations.Turn(talk, 0, "o", "Ana", "guerrero", "maga", null, "a"));
+        }
+
+        // A sale, a house or a date keeps no place, so nobody can say where it was; an errand is told by its title.
+        [Test]
+        public void NobodySaysAPlaceTheMemoryDoesNotHold()
+        {
+            var placeless = new[] { MemoryKind.GoodSale, MemoryKind.BadSale, MemoryKind.Home, MemoryKind.Couple }.Select(k => k.ToString()).ToArray();
+            foreach (var c in LoadAll().Where(c => placeless.Contains(c.recuerdo)))
+                foreach (var l in c.lineas) Assert.IsFalse(l.Contains("{lugar}"), l);
+
+            var g = new Guild { Story = NarrativeData.Parse(System.IO.File.ReadAllText(System.IO.Path.Combine(Application.dataPath, "Resources", "Narrativa.json"))) };
+            var a = new Adventurer("Ana");
+            var talk = new Conversation { recuerdo = nameof(MemoryKind.NearDeath), lineas = new[] { "Casi me muero en {lugar}.", "x" } };
+            a.Memories.Add(MemoryKind.NearDeath, null, "Se busca escolta para la carreta", 1, Feeling.Fear, 3);
+            Assert.AreEqual("Casi me muero en el encargo «Se busca escolta para la carreta».", Conversations.Turn(talk, 0, "a", "Beto", data: new TalkContext(g, a, null).DataFor(talk)));
+            var back = new Conversation { recuerdo = nameof(MemoryKind.NearDeath), lineas = new[] { "Volví de {lugar}. No vuelvo a {lugar}.", "x" } };
+            Assert.AreEqual("Volví del encargo «Se busca escolta para la carreta». No vuelvo al encargo «Se busca escolta para la carreta».",
+                Conversations.Turn(back, 0, "a", "Beto", data: new TalkContext(g, a, null).DataFor(back)));
+            var b = new Adventurer("Beto");
+            b.Memories.Add(MemoryKind.NearDeath, null, g.Story.Places[0].Name, 1, Feeling.Fear, 3);
+            StringAssert.DoesNotContain("encargo", Conversations.Turn(talk, 0, "o", "Ana", data: new TalkContext(g, b, null).DataFor(talk)));
         }
 
         // Nobody says a real name in the world: talks name people only through slots, which carry aliases (or a viewer's chat name).

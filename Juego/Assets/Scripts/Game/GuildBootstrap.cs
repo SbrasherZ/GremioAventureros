@@ -30,13 +30,13 @@ public partial class GuildBootstrap : MonoBehaviour
     const float LogToastSeconds = 8f;
     const int LogToastCount = 3;
     readonly List<(string text, float until, Color tint)> logToasts = new List<(string, float, Color)>();
-    readonly ActivityLog activityLog = new ActivityLog();
+    ActivityLog activityLog = new ActivityLog(); // not saved; it goes along on an outing with the guild and comes back (Start)
 
     // Traits, report templates and hall chatter, from Assets/Resources/Narrativa.json (writers edit it). Without it the game
     // still runs: plain result lines and no traits.
     NarrativeData narrative = NarrativeData.Empty;
     Narrator narrator = new Narrator(NarrativeData.Empty);
-    readonly List<string> reports = new List<string>(); // the last narrated reports, for the L panel
+    static readonly List<string> reports = new List<string>(); // the last narrated reports, for the L panel; kept through outings (Start)
     const int ReportHistory = 12;
     enum DevTab { Numbers, Adventurers, Log }
     bool showReports, showWall, showLog;
@@ -279,6 +279,10 @@ public partial class GuildBootstrap : MonoBehaviour
         narrative = LoadNarrative();
         LoadConversations();
         narrator = new Narrator(narrative);
+        // Back from an outing the hall boots anew, but it is still the same session: its history goes on.
+        bool backFromOuting = ArenaBootstrap.ReturningBoss?.Log != null;
+        if (backFromOuting) activityLog = ArenaBootstrap.ReturningBoss.Log;
+        else reports.Clear();
         guild = SaveFormat.Load(Repository, Debug.LogWarning, out var save, narrative);
         loadedFromSave = guild != null;
         if (guild == null)
@@ -289,7 +293,7 @@ public partial class GuildBootstrap : MonoBehaviour
         }
         else
         {
-            Log("Partida cargada");
+            if (!backFromOuting) Log("Partida cargada");
             if (guild.PlayerLook == null) guild.PlayerLook = new CharacterLook { Name = "Jefe" };
             if (guild.Day > 0 && guild.BloodMoonToday)
             {
@@ -307,7 +311,8 @@ public partial class GuildBootstrap : MonoBehaviour
         int effectiveHallSeed = save?.HallSeed ?? rng.Next();
         if (save != null && guild.Homes.Count > 0)
             guild.MapSavedPlots(TownPlan.Generate(effectiveHallSeed));
-        GuildHall.StartEmpty = loadedFromSave ? save.BareHall : !FurnishedStartForTest;
+        // An adventurer's game saved bare had no way to get a board or a counter: loading it brings them.
+        GuildHall.StartEmpty = loadedFromSave ? save.BareHall && !guild.AdventurerMode : !FurnishedStartForTest;
         BuildHall(effectiveHallSeed);
         SpawnPlayerBody();
         ghostSeed = rng.Next();
@@ -391,6 +396,8 @@ public partial class GuildBootstrap : MonoBehaviour
         if (refunded > 0)
             Log(refunded == 1 ? "Se devolvió 1 pieza que no cabía en el nuevo edificio y se reembolsó su costo"
                 : $"Se devolvieron {refunded} piezas que no cabían en el nuevo edificio y se reembolsó su costo");
+        var siege = ArenaBootstrap.ReturningSiege;
+        var heldBack = SiegeDefenceRules.ResumeAway(guild, siege);
         var awayByAdventurer = new Dictionary<Adventurer, List<AdventurerNpc>>();
         var awayGroups = new List<(AwayParty party, List<AdventurerNpc> npcs)>();
         foreach (var aw in guild.Away)
@@ -407,11 +414,14 @@ public partial class GuildBootstrap : MonoBehaviour
             if (awayByAdventurer.TryGetValue(a, out var npcs))
                 npcs.Add(npc);
         }
+        // The others' road went on too, as long as the town's clock will: an errand settled in person takes its full hours.
+        var back = Outing.PendingReturn;
+        double outing = back?.Outing == null ? 0 : back.Outing.Errand != null && !back.Abandoned ? ErrandBoardTuning.ElapsedOutingSeconds(back.Outing.Errand, back.ElapsedSeconds) : back.ElapsedSeconds;
         foreach (var (aw, npcs) in awayGroups)
         {
             var partyList = (aw.Mission.IsDungeon || aw.Mission.MinParty > 1 || npcs.Count > 1) ? npcs : null;
             foreach (var npc in npcs)
-                npc.ResumeAway(aw.Mission, (float)aw.RemainingSeconds, partyList);
+                npc.ResumeAway(aw.Mission, (float)System.Math.Max(0, aw.RemainingSeconds - outing), partyList);
         }
         guild.Away.Clear();
         SummonUpToCapacity();
@@ -440,10 +450,13 @@ public partial class GuildBootstrap : MonoBehaviour
             PlaceAtGateReturn();
         }
         else AdvanceDay(0); // a new guild (or a save from before days) starts its first day now: the Crown posts the morning's contracts
-        ApplySiegeReturn();
+        var laidUp = ApplySiegeReturn(heldBack);
+        if (packAdopted && AwardTitles()) Save();
         if (guild.ClassPending) PlaceAtSummoningCircle(); // quit before reaching the crystal
         SyncTutorialAfterLoad();
         RefreshTown();
+        foreach (var npc in NpcsThisFrame()) // once the town is there, with their tent or house
+            if (laidUp.Contains(npc.Data)) npc.LieInBed();
         prevPlayerPos = player.transform.position;
         skipNextSimFrame = true;
         // Tests must not see the menu: it freezes the world.
@@ -510,7 +523,7 @@ public partial class GuildBootstrap : MonoBehaviour
 
     void SummonNpc()
     {
-        var used = new HashSet<string>(guild.Adventurers.Select(a => a.Name), System.StringComparer.OrdinalIgnoreCase);
+        var used = guild.NamesTaken();
         string starter = System.Array.Find(Names, n => !used.Contains(n));
         Gender gender = starter != null
             ? (NameGen.StartingGender(starter) ?? NameGen.GuessGender(starter))
@@ -590,11 +603,28 @@ public partial class GuildBootstrap : MonoBehaviour
     public void Save()
     {
         if (inventoryHost) { InventoryHostChanged(); return; } // mid-outing: the save made at departure stays (quitting = abandoning)
-        if (guild == null) return; // quit before Start: nothing loaded, nothing to overwrite
+        if (guild == null || (showCreator || showKingdomMenu) && !GameInPlay) return; // quit before Start or while founding: nothing loaded, nothing to overwrite
         if (showMainMenu && !GameInPlay) return; // quitting from the first main menu: no blank guild in slot 1
+        Mission outingMission = Outing.Current?.Mission;
+        var data = SaveFormat.Capture(guild, InFlight(outingMission), outingMission != null ? new[] { outingMission } : null);
+        data.HallSeed = hallSeed;
+        data.BareHall = GuildHall.StartEmpty;
+        data.StoredPieces = storedPieces.ConvertAll(p => new PlacementData { Piece = Catalog[p.entry].model.ToString(), Seed = p.seed });
+        data.Placements = placed.ConvertAll(p =>
+        {
+            var c = Catalog[p.entry];
+            var t = p.piece.transform;
+            return new PlacementData { Type = c.building ?? default, Piece = c.building == null ? c.model.ToString() : null, Seed = p.seed,
+                X = t.position.x, Y = t.position.y, Z = t.position.z, Yaw = t.eulerAngles.y };
+        });
+        WriteSave(data);
+    }
+
+    // Every group with a mission still to resolve, but the one the Boss leads.
+    List<AwayParty> InFlight(Mission outingMission)
+    {
         var inFlight = new List<AwayParty>();
         var byMission = new Dictionary<Mission, AwayParty>();
-        Mission outingMission = Outing.Current?.Mission;
         foreach (var npc in NpcsThisFrame())
         {
             var m = npc.Mission;
@@ -611,19 +641,15 @@ public partial class GuildBootstrap : MonoBehaviour
             }
             entry.Members.Add(npc.Data);
         }
-        var data = SaveFormat.Capture(guild, inFlight, outingMission != null ? new[] { outingMission } : null);
-        data.HallSeed = hallSeed;
-        data.BareHall = GuildHall.StartEmpty;
-        data.StoredPieces = storedPieces.ConvertAll(p => new PlacementData { Piece = Catalog[p.entry].model.ToString(), Seed = p.seed });
-        data.Placements = placed.ConvertAll(p =>
+        // Approved and still gathering on the square: they have the paper already, so a load finds them on their way.
+        foreach (var g in gatheringParties)
         {
-            var c = Catalog[p.entry];
-            var t = p.piece.transform;
-            return new PlacementData { Type = c.building ?? default, Piece = c.building == null ? c.model.ToString() : null, Seed = p.seed,
-                X = t.position.x, Y = t.position.y, Z = t.position.z, Yaw = t.eulerAngles.y };
-        });
-        try { Repository.Write(SaveFormat.Write(data)); }
-        catch (System.Exception e) { Debug.LogWarning($"Could not save the game: {e.Message}"); }
+            var entry = new AwayParty { Mission = g.Mission, RemainingSeconds = AwayDuration(GuildHall.QueueCenter, g.Duration) };
+            foreach (var npc in g.Members)
+                if (npc && npc.Data != null) entry.Members.Add(npc.Data);
+            if (entry.Members.Count >= g.Mission.MinParty) inFlight.Add(entry);
+        }
+        return inFlight;
     }
 
     void OnApplicationQuit()
@@ -636,7 +662,7 @@ public partial class GuildBootstrap : MonoBehaviour
     // Starts over in place: the scene stays; the guild, its NPCs and its buildings go, and the hall is built anew in another style.
     // holdArrivals: a new Boss is alone until the tutorial lets the others in (ArrivalsOnHold).
     void NewGame(bool holdArrivals = false, KingdomId kingdom = KingdomId.None, string guildName = null, bool startBossTutorial = false,
-        bool hardcore = false, Crest crest = null, bool streamer = false)
+        bool hardcore = false, Crest crest = null, bool streamer = false, bool adventurer = false)
     {
         MoveToNewGameSlot();
         staggerArrivals = false;
@@ -682,18 +708,27 @@ public partial class GuildBootstrap : MonoBehaviour
         ArenaBootstrap.PendingBossWoodcuttingExperience = 0;
         ArenaBootstrap.PendingBossScars.Clear();
         ArenaBootstrap.ClearConsumableHandover();
-        GuildHall.StartEmpty = true;
+        // The Boss furnishes the bare hall himself. An adventurer cannot build (B is the Boss's): his guild already has its board and counter.
+        GuildHall.StartEmpty = !adventurer;
         BuildHall(rng.Next());
+        if (adventurer) PlaceFurnishedCounter(new List<Rect>(hallTaken));
         SpawnPlayerBody(); // the new guild has no character yet: the old body goes
         if (building) Select(selected); // the preview takes the new style
         ClosePartyNote();
         CloseCounterModeImmediate();
         CloseBossMenu();
         ResetBossErrandsAndLettersUiState();
+        ResetTavernService();
+        PutBack(); // a piece carried to a customer of the guild that is gone
+        messengerLetters.Clear();
+        currentLetter = null;
+        currentLetterLeft = 0f;
         CloseStorageMenu();
         CloseShowcaseMenu();
         CloseHoloImmediate();
         CloseInventoryMenu();
+        ClosePanel();
+        panels = null; // an auction or a tournament of the game left behind must not go on (and be paid) here
         CloseShopMenu();
         CloseContractsMenu();
         CancelPlayerCooking();
@@ -711,6 +746,7 @@ public partial class GuildBootstrap : MonoBehaviour
         ResetPartyState();
         ResetPlotState();
         bloodMoonWarnedDay = bloodMoonStartedDay = 0;
+        nightToldDay = -1;
         lastWeather = null;
         showOuting = false;
         outingMission = null;
@@ -886,7 +922,7 @@ public partial class GuildBootstrap : MonoBehaviour
         {
             CloseHoloImmediate();
             CancelPlayerCooking();
-            Save();
+            if (!SavedForSure()) return; // the hall boots from the disk on the way back
             ArenaBootstrap.BossGear = guild.PlayerGear;
             ArenaBootstrap.BossGuild = guild;
             ArenaBootstrap.BossLook = guild.PlayerLook;
@@ -895,6 +931,7 @@ public partial class GuildBootstrap : MonoBehaviour
             ArenaBootstrap.BossSkillPicks = guild.ClassPending ? null : guild.PlayerSkillPicks.ToArray();
             ArenaBootstrap.BossPassives = guild.PlayerPassives.Ranks();
             ArenaBootstrap.BossKingdom = guild.Kingdom;
+            ArenaBootstrap.BossPlateName = AdventurerMode ? guild.PlayerAdventurer.ShownName : null;
             ArenaBootstrap.BossGatheringExperience = guild.ActivePlayerJobExperience(GatherJob.Miner);
             ArenaBootstrap.BossWoodcuttingExperience = guild.ActivePlayerJobExperience(GatherJob.Woodcutter);
             SceneSwitch.Load(ArenaBootstrap.SceneName, ArenaBootstrap.Boot, "Arena", "Preparando la arena…");
@@ -980,13 +1017,13 @@ public partial class GuildBootstrap : MonoBehaviour
         return best;
     }
 
-    // An open adventurer card frees the mouse for its buttons and holds the camera still; walking still works (and walking
+    // An open adventurer card (or the plaque, F8) frees the mouse for its buttons and holds the camera still; walking still works (and walking
     // away closes it). Re-checked every frame because a menu opened over the card locks the cursor again when it closes.
     bool sheetCursorFreed;
 
     void SyncSheetCursor()
     {
-        bool want = inspectedNpc != null;
+        bool want = inspectedNpc != null || showAdventurerCard;
         if (want && Cursor.lockState != CursorLockMode.None)
         {
             Cursor.lockState = CursorLockMode.None;
@@ -1023,7 +1060,8 @@ public partial class GuildBootstrap : MonoBehaviour
     void UpdateNpcSheet(Keyboard keyboard)
     {
         if (!keyboard.eKey.wasPressedThisFrame) return;
-        if (NearGate() || (AtCounter && HasCounterRequest) || AtBossChair || AtMailbox || AtStorage || AtShopCounter || AtMissionBoard || AtWell || AtSummoningCircle || AtCampfire || AtAlchemyFacing || NearbyShop() != null || NearbyOpenHouseDoor(out _) != null) return;
+        // Only what the prompt offers E for: with the back to the fire or the counter it says "Ver estado", and that is what E does.
+        if (NearGate() || (BossRole && AtCounterFacing) || AtBossChair || AtMailbox || AtStorage || AtShopCounterFacing || AtMissionBoard || AtWell || AtSummoningCircle || AtCampfireFacing || AtAlchemyFacing || NearbyShop() != null || NearbyOpenHouseDoor(out _) != null) return;
         if (inspectedNpc != null)
         {
             inspectedNpc = null;
@@ -1110,7 +1148,7 @@ public partial class GuildBootstrap : MonoBehaviour
         if (guild.SaleValue <= 0) return;
         int debtBefore = guild.Debt, units = guild.StockUnits;
         int collected = guild.SellResources();
-        Log($"La Corona compró {units - guild.StockUnits} recursos y pagó {Currency.Format(collected)}" + Withholding(debtBefore), LogTab.Sales);
+        Log($"La Corona compró {SpanishText.Count(units - guild.StockUnits, "recurso", "recursos")} y pagó {Currency.Format(collected)}" + Withholding(debtBefore), LogTab.Sales);
         Save();
     }
 
@@ -1162,6 +1200,7 @@ public partial class GuildBootstrap : MonoBehaviour
         var departing = new List<AdventurerNpc>(req.Party);
         float duration = req.Duration;
         if (byBoss) StampPaperOf(departing, mission);
+        GuildSfx.PlayWaxStamp();
         counterRequests.Remove(req);
         if (bossRequest == req) bossRequest = null;
         RefreshCounterPatienceCaps();
@@ -1208,7 +1247,6 @@ public partial class GuildBootstrap : MonoBehaviour
     {
         if (guild.IsBloodMoon) guild.EmpowerForBloodMoon(mission);
         guild.Authorize(departing[0].Data, mission); // all passed CanAccept when joining; this takes it off the board and out of Reserved
-        GuildSfx.PlayWaxStamp();
         guild.ReleaseReserved(mission);
         RefreshBoards();
         foreach (var npc in departing)
@@ -1770,8 +1808,8 @@ public partial class GuildBootstrap : MonoBehaviour
         if (!npc) return;
         var a = npc.Data;
         RemoveAdventurerNpc(a, npc, depositWeapons: false, walkOut: true, alreadyRemovedFromGuild: false);
-        Log($"{a.ShownName} deja el gremio: no es feliz acá (harto de esperar)", LogTab.Social, actor: a);
-        TellViewer(a, "deja el gremio: no es feliz acá (harto de esperar)");
+        Log($"{a.ShownName} deja el gremio: no es feliz aquí (harto de esperar)", LogTab.Social, actor: a);
+        TellViewer(a, "deja el gremio: no es feliz aquí (harto de esperar)");
     }
 
     void UpdateParty()
@@ -1927,6 +1965,7 @@ public partial class GuildBootstrap : MonoBehaviour
         if (!GuildHall.HallBoard || !GuildHall.HasCounterPlaced)
         {
             npc.Pending = AdventurerNpc.Order.None;
+            TellViewer(npc.Data, NoBoardNote);
             npc.Rest();
             return;
         }
@@ -2084,6 +2123,8 @@ public partial class GuildBootstrap : MonoBehaviour
         }
         // A viewer's adventurer is never called over: it counts only if its viewer already sent it to the board/counter for a party.
         var partners = System.Array.FindAll(NpcsThisFrame(), n => n != npc && n.Data.CanAscend && !guild.IsInjured(n.Data) && n.Data.Rank == a.Rank
+            && !InAnyParty(n) && !SaidYesToTheBoss(n) // already in another group, on its way or in line
+            && !n.PlayerAvatar                        // the player says himself where he goes
             && guild.Affinity(a, n.Data) > Guild.FrictionAffinity
             && (n.IsViewer ? (n.Current is AdventurerNpc.State.ToCounter or AdventurerNpc.State.ToBoard) && n.Pending == AdventurerNpc.Order.Party
                 : n.Current is AdventurerNpc.State.Idle or AdventurerNpc.State.Chatting or AdventurerNpc.State.ToCounter or AdventurerNpc.State.ToBoard or AdventurerNpc.State.Gathering or AdventurerNpc.State.Strolling));
@@ -2125,6 +2166,7 @@ public partial class GuildBootstrap : MonoBehaviour
         var guildRankBefore = guild.Rank;
         var outcome = guild.ResolveAlone(a, m, rng);
         var result = outcome.Result;
+        npc.CameBackWell = result == MissionResult.Success && !guild.IsInjured(a);
         bool died = outcome.Dead.Contains(a);
         int memberEarned = a.Copper - memberCopperBefore;
         int profit = guild.Copper - copperBefore - outcome.Tavern; // before the loot, which also moves the till
@@ -2138,7 +2180,10 @@ public partial class GuildBootstrap : MonoBehaviour
         var haul = died ? new Haul() : guild.Gather(m, 1, result, rng);
         var survivors = died ? System.Array.Empty<Adventurer>() : new[] { a };
         if (!died) guild.HandIn(haul, survivors);
-        Log($"{a.ShownName} · {m.Name} · {DisplayText.Of(result)}" + payment + HaulNote(haul) + Supplies(survivors), actor: a);
+        int farmPrice = 0;
+        int farmWheat = died ? 0 : guild.BuyWheatAtFarm(a, m, result, out farmPrice);
+        string fromFarm = farmWheat == 0 ? "" : $" · compra {farmWheat} {(farmWheat == 1 ? "fardo" : "fardos")} de trigo en la granja por {Currency.Format(farmPrice)}";
+        Log($"{a.ShownName} · {m.Name} · {DisplayText.Of(result)}" + payment + HaulNote(haul) + fromFarm + Supplies(survivors), actor: a);
         if (!died) PayShopInstallment(a, memberEarned);
         BuyAtShops(survivors);
         var report = new MissionReport { Mission = m, Party = new[] { a }, Outcome = outcome, Haul = haul, Place = guild.PlaceOf(m) };
@@ -2198,6 +2243,7 @@ public partial class GuildBootstrap : MonoBehaviour
         var guildRankBefore = guild.Rank;
         var outcome = guild.Resolve(data, m, rng); // all passed CanAccept when joining and rank has not changed since
         var result = outcome.Result;
+        npc.CameBackWell = result == MissionResult.Success && !guild.IsInjured(npc.Data); // the others spoke before it was known
         var deadSet = new HashSet<Adventurer>(outcome.Dead);
         var survivors = data.FindAll(d => !deadSet.Contains(d));
         var report = new MissionReport { Mission = m, Party = data, Outcome = outcome, Place = guild.PlaceOf(m) };
@@ -2406,9 +2452,12 @@ public partial class GuildBootstrap : MonoBehaviour
     static string TavernNote(Outcome o) => o.Tavern > 0 ? $" · la taberna del gremio cobró {Currency.Format(o.Tavern)}" : "";
 
     // The resources they brought, what the guild paid for them, and what they kept and why.
-    static string HaulNote(Haul h) => h.Units == 0 ? ""
+    static string HaulNote(Haul h) => HaulShares(h) + (h.SoldAway > 0 ? $"; venden {h.SoldAway} por su cuenta porque no les entran" : "");
+
+    static string HaulShares(Haul h) => h.Units == 0 ? ""
         : $" · traen {h.Describe()}" + (h.Bought > 0 ? $"; el gremio les compra {h.Bought} por {Currency.Format(h.Paid)}" : "")
-            + (h.Kept > 0 ? $"; se quedan con {h.Kept} ({(h.AwaitsBoss ? "esperan que el Jefe las compre en el mostrador" : h.NoMoney ? "la caja no alcanza" : h.Full ? "el almacén está lleno" : "el Jefe no los compra")})" : "");
+            + (h.Kept > 0 ? $"; se quedan con {h.Kept} ({(h.AwaitsBoss ? "esperan que el Jefe las compre en el mostrador" : h.NoMoney ? "la caja no alcanza" : h.Full ? "el almacén está lleno" : "el Jefe no los compra")})" : "")
+            + (h.ToEat > 0 ? $"; guardan {h.ToEat} para comer" : "");
 
     // The guild's own NPCs buy a unit as supplies at the Shop Counter after a mission (viewers' adventurers do not).
     string Supplies(IEnumerable<Adventurer> party)
@@ -2831,11 +2880,12 @@ public partial class GuildBootstrap : MonoBehaviour
     }
 
     // The siege was fought on a copy of the guild: its report is paid here, once, and saved.
-    void ApplySiegeReturn()
+    // Returns those who fell, badly hurt and in bed. heldBack: contracts whose group can no longer leave.
+    List<Adventurer> ApplySiegeReturn(List<Mission> heldBack)
     {
         var siege = ArenaBootstrap.ReturningSiege;
         ArenaBootstrap.ReturningSiege = null;
-        if (siege == null) return;
+        if (siege == null) return new List<Adventurer>();
         var rankBefore = guild.Rank;
         siege.Apply(guild);
         Log(siege.Defeated
@@ -2844,7 +2894,24 @@ public partial class GuildBootstrap : MonoBehaviour
             : Loc.T($"¡Pueblo defendido! +{Currency.Format(siege.RewardCopper)}, +{siege.RewardReputation} de reputación, reparaciones {Currency.Format(siege.GuildRepairCost)}",
                     $"Town defended! +{Currency.Format(siege.RewardCopper)}, +{siege.RewardReputation} reputation, repairs {Currency.Format(siege.GuildRepairCost)}"));
         if (guild.Rank > rankBefore) Promote();
+        AdvanceOutingTime(siege.Seconds); // the horde is gone: a dawn on the way does not find it at the gate
+        foreach (var npc in NpcsThisFrame()) // back while it lasted: what they did out there first, then their wounds
+            if (npc && npc.Mission != null && siege.OnTheRoad.Contains(npc.Data.Name) && npc.RemainingMissionSeconds <= 0f)
+            {
+                ReturnFromMission(npc);
+                if (npc && npc.gameObject.activeSelf) npc.Return();
+            }
+        var laidUp = SiegeDefenceRules.LayUp(guild, siege.Fallen);
+        if (laidUp.Count > 0)
+        {
+            string who = Narrator.Names(laidUp);
+            Log(Loc.T($"Caídos en la defensa: {who}. Guardan cama hasta recuperarse", $"Fell in the defence: {who}. They stay in bed until they recover"));
+        }
+        foreach (var m in heldBack)
+            Log(Loc.T($"«{m.Name}» vuelve al tablón: su grupo quedó sin gente para salir", $"“{m.Name}” goes back to the board: its group is too short-handed to leave"));
+        if (heldBack.Count > 0) RefreshBoards();
         Save();
+        return laidUp;
     }
 
     // The Crown raises the guild's charter: a log line and a banner with what the new rank unlocks.
@@ -2953,18 +3020,18 @@ public partial class GuildBootstrap : MonoBehaviour
 
     public void SayConversationTurn(AdventurerNpc speaker, Conversation conv, int turn, AdventurerNpc listener, Dictionary<string, string> data = null) =>
         ShowBubble(speaker, Conversations.Turn(conv, turn, DisplayText.Gendered(speaker.Data, "o", "a"), listener.Data.ShownName,
-            ClassWord(speaker.Data), ClassWord(listener.Data), data), (float)NeedsTuning.ChatLineSeconds);
+            ClassWord(speaker.Data), ClassWord(listener.Data), data, DisplayText.Gendered(listener.Data, "o", "a")), (float)NeedsTuning.ChatLineSeconds);
 
     public const double StrollBubbleChance = 0.25, BackBubbleChance = 0.2;
 
     public void SayStroll(AdventurerNpc npc)
     {
-        if (rng.NextDouble() < StrollBubbleChance) ShowBubble(npc, SmallTalk.Stroll(rng, DisplayText.Gendered(npc.Data, "o", "a")));
+        if (rng.NextDouble() < StrollBubbleChance) ShowBubble(npc, SmallTalk.Stroll(rng, DisplayText.Gendered(npc.Data, "o", "a"), !guild.IsNight && guild.Weather == Weather.Clear));
     }
 
     public void SayBack(AdventurerNpc npc)
     {
-        if (rng.NextDouble() < BackBubbleChance) ShowBubble(npc, SmallTalk.Back(rng, DisplayText.Gendered(npc.Data, "o", "a")));
+        if (rng.NextDouble() < BackBubbleChance) ShowBubble(npc, SmallTalk.Back(rng, DisplayText.Gendered(npc.Data, "o", "a"), npc.CameBackWell));
     }
 
     public void Greet(AdventurerNpc npc, string otherName) =>

@@ -469,7 +469,7 @@ public sealed partial class ArenaBootstrap
                 };
                 var (wx, wz) = map.Nav.CellToWorld(spot.X, spot.Z);
                 var foe = Spawn(new EnemySpec { Species = sp, Seed = unchecked(map.Seed * 73 ^ foeIdx * 197), Element = sp == Species.Specter ? Element.Dark : Element.None }, new Vector3(wx, 0f, wz));
-                if (foe) foe.ChamberId = -1;
+                if (foe) { foe.ChamberId = -1; foe.StandGuard(); }
                 cryptFoes[foeIdx] = foe;
             }
         }
@@ -516,7 +516,7 @@ public sealed partial class ArenaBootstrap
             }
             else
             {
-                c.gameObject.SetActive(false);
+                c.DragTo(Clamp(anchorWorld - forward * CryptGameTuning.FallenBehind + side * (i - 1), CryptGameTuning.CompanionSpawnRadius)); // the group carries its fallen
             }
         }
     }
@@ -747,6 +747,7 @@ public sealed partial class ArenaBootstrap
                 : Loc.T("Mantén E para examinar la pared", "Hold E to examine the wall");
             DrawInteractPrompt(w, h, s, prompt);
         }
+        else if (NearestDroppedTorch() >= 0) DrawInteractPrompt(w, h, s, PickUpTorchPrompt);
         else if (CanAscendCryptStairs())
         {
             DrawInteractPrompt(w, h, s, Loc.T("E: subir", "E: climb up"));

@@ -18,8 +18,8 @@
    "resultado": "acepta",
    "tono": "Neutral",
    "lineas": [
-    "Compadre, necesito un {claseOtro} para {mision}. ¿Te vienes?",
-    "Cuenta conmigo, compadre. Hace tiempo que no salgo."
+    "Compañer{oOtro}, necesito un{aOtro} {claseOtro} para {mision}. ¿Te vienes?",
+    "Cuenta conmigo, compañer{oOtro}. Hace tiempo que no salgo."
    ]
   },
   {
@@ -64,7 +64,7 @@
    "resultado": "roce",
    "tono": "Neutral",
    "lineas": [
-    "¿Vienes a {mision}? Necesito un {claseOtro}.",
+    "¿Vienes a {mision}? Necesito un{aOtro} {claseOtro}.",
     "Con ganas, pero {otro} y yo no nos podemos ver.",
     "Qué pena. Gracias por decírmelo."
    ]
@@ -117,7 +117,7 @@
    "resultado": "acepta",
    "tono": "Neutral",
    "lineas": [
-    "Quiero ver cómo trabaja un {claseOtro}. ¿Vienes a {mision}?",
+    "Quiero ver cómo trabaja un{aOtro} {claseOtro}. ¿Vienes a {mision}?",
     "Mejor lo ves en acción. Vamos y te muestro."
    ]
   },
@@ -236,7 +236,7 @@
    "resultado": "acepta",
    "tono": "Neutral",
    "lineas": [
-    "¿Un {claseOtro} libre un martes? Qué suerte. Vamos a {mision}.",
+    "¿Un{aOtro} {claseOtro} libre un martes? Qué suerte. Vamos a {mision}.",
     "Libre y aburrid{o}. Me apunto, {nombre}."
    ]
   },
@@ -409,7 +409,7 @@
    "resultado": "acepta",
    "tono": "Neutral",
    "lineas": [
-    "Mira, {nombre}, tengo un plan para {mision} y falta un {claseOtro}. Tú.",
+    "Mira, {nombre}, tengo un plan para {mision} y falta un{aOtro} {claseOtro}. Tú.",
     "Un plan con mi nombre me halaga. Cuenta conmigo.",
     "Sabía que dirías que sí.",
     "Siempre digo que sí si hay pago."
@@ -486,7 +486,7 @@
    "resultado": "roce",
    "tono": "Neutral",
    "lineas": [
-    "Oye, me falta un {claseOtro} para {mision}. ¿Tú?",
+    "Oye, me falta un{aOtro} {claseOtro} para {mision}. ¿Tú?",
     "¿Quién más va? ¿{otro}? Ya sabes que no.",
     "No sabía, perdona. Entonces mejor no."
    ]
@@ -683,7 +683,7 @@
    "motivo": "salida",
    "tono": "Neutral",
    "lineas": [
-    "{mision} necesita un {claseOtro} como tú.",
+    "{mision} necesita un{aOtro} {claseOtro} como tú.",
     "Gracias, pero ya me comprometí con un encargo del gremio.",
     "Es lo que hay. Suerte."
    ]
@@ -817,7 +817,7 @@
    "claseB": "Tirador",
    "lineas": [
     "Tú mantienes la distancia, yo me muevo en la sombra. ¿Nos damos una vuelta por {mision}?",
-    "Un {claseOtro} callado y un {clase} callado: qué pareja tan silenciosa. Acepto.",
+    "Un{aOtro} {claseOtro} callad{oOtro} y un{a} {clase} callad{o}: qué pareja tan silenciosa. Acepto.",
     "Si algo suena, será culpa de otro.",
     "Obvio. Voy por mis flechas."
    ]
@@ -885,7 +885,7 @@
    "motivo": "dormir",
    "tono": "Neutral",
    "lineas": [
-    "Falta un {claseOtro} para {mision}. ¿Te apuntas?",
+    "Falta un{aOtro} {claseOtro} para {mision}. ¿Te apuntas?",
     "Estoy molid{o}, {nombre}. Si no duermo ahora, mañana no sirvo para nada.",
     "Ve a acostarte tranquilo."
    ]
@@ -990,7 +990,7 @@
    "motivo": "vuelve",
    "tono": "Neutral",
    "lineas": [
-    "Me falta un {claseOtro} para {mision}. ¿Vienes?",
+    "Me falta un{aOtro} {claseOtro} para {mision}. ¿Vienes?",
     "Vengo volviendo de afuera con la mochila llena, {nombre}. Primero cobro.",
     "Haces bien, nos vemos después."
    ]

@@ -81,7 +81,7 @@
 "¿Por qué mi diario está abierto en tu cama?",
 "Lo encontré, y lo estaba leyendo por si acaso.",
 "Por si acaso qué, ¿que te insulté?",
-"Me llamaste «el de las botas de lluvia». Estoy ofendido."
+"Me llamaste «el de las botas de lluvia». Estoy ofendid{o}."
 ]
 },
 {
@@ -92,7 +92,7 @@
 "lineas": [
 "Siento que me dieron la peor parte del botín.",
 "Te di dos monedas de oro, no te quejes.",
-"Las monedas de oro son tres, hermano, cuenta bien.",
+"Las monedas de oro son tres, herman{oOtro}, cuenta bien.",
 "Cuento mal por la emoción. Tomá la tercera."
 ]
 },
@@ -161,6 +161,7 @@
 "tono": "Negative",
 "afinidadMin": -100,
 "afinidadMax": 100,
+"situacion": "recepcionista",
 "lineas": [
 "La recepcionista dice que tú rompiste el banco.",
 "Se rompió solo, yo solo me senté.",
@@ -186,7 +187,7 @@
 "afinidadMin": -100,
 "afinidadMax": 100,
 "lineas": [
-"Tu risa se oye hasta la plaza, tío.",
+"Tu risa se oye hasta la plaza, tí{oOtro}.",
 "Es que me río con alma.",
 "Con alma y con trompeta, parece.",
 "La trompeta venía incluida con el alma, no es mi culpa."
