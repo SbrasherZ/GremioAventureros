@@ -503,7 +503,7 @@ namespace AdventurersGuild.Core
 
         // Hardly anybody buys these from a shop: without a limit it brews them until its deposit is full, and healing potions no longer fit.
         static bool HoldsEnough(Home shop, CraftRecipe recipe) =>
-            (recipe == MinorManaPotionRecipe || recipe == MinorVigorPotionRecipe || recipe == AntidoteRecipe)
+            (recipe == MinorManaPotionRecipe || recipe == MinorVigorPotionRecipe || recipe == AntidoteRecipe || recipe == BigPackRecipe) // one big pack lasts a life
             && shop.ShopStock.GetValueOrDefault(recipe.ProductId) + shop.ShopForSale.GetValueOrDefault(recipe.ProductId) >= AlchemistStockPotions;
 
         public CraftRecipe PickNpcBrewRecipe(Adventurer alchemist)
@@ -584,9 +584,19 @@ namespace AdventurersGuild.Core
         // Of each potion that is not the healing one, an apothecary's list takes no more than this: they filled it and nobody found a healing potion there any more.
         public const int ShopOtherPotionUnits = ShopSaleUnits / 5;
 
-        static int SaleRoomFor(Home shop, string id, int free) =>
-            shop.Trade == Trade.Apothecary && (id == ManaPotionId || id == VigorPotionId || id == AntidoteId)
-                ? Math.Min(free, ShopOtherPotionUnits - shop.ShopForSale.GetValueOrDefault(id)) : free;
+        // Loot the owner could not sell elsewhere leaves this much of the list to what a cook's or an alchemist's shop is for.
+        public const int ShopOwnProductUnits = ShopSaleUnits / 3;
+
+        static bool IsOwnProduct(Home shop, string id) => shop.Trade == Trade.Food ? id == NeedsTuning.BreadId
+            : id == PotionId || id == ManaPotionId || id == VigorPotionId || id == AntidoteId;
+
+        static int SaleRoomFor(Home shop, string id, int free)
+        {
+            if (shop.Trade == Trade.Apothecary && (id == ManaPotionId || id == VigorPotionId || id == AntidoteId) || shop.Trade == Trade.Tanner && id == BigPackId)
+                return Math.Min(free, ShopOtherPotionUnits - shop.ShopForSale.GetValueOrDefault(id));
+            if (shop.Trade is not (Trade.Food or Trade.Apothecary) || IsOwnProduct(shop, id)) return free;
+            return Math.Min(free, ShopSaleUnits - ShopOwnProductUnits - shop.ShopForSale.Where(p => !IsOwnProduct(shop, p.Key)).Sum(p => p.Value));
+        }
 
         // Moves spare brewed potions from an alchemist into its Trade.Apothecary shop's ShopForSale.
         public void StockApothecaryShop(Adventurer alchemist)

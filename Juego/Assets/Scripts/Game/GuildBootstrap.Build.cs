@@ -803,6 +803,11 @@ public partial class GuildBootstrap
             }
             return GuildHall.FitsOutdoor(footprint, ActiveTownPlan(), outdoorTaken);
         }
+        // Rugs, chandeliers and wall pieces go over or under others, but not inside one like themselves (a double click paid two).
+        if (Furniture.OnWall(model) || !Furniture.TakesFloor(model))
+            for (int i = 0; i < placed.Count; i++)
+                if (i != ignorePlacedIndex && placed[i].entry == entry && placed[i].piece
+                    && (placed[i].piece.transform.position - position).sqrMagnitude < BuildGridStep * BuildGridStep) return false;
         // shortcut: wall pieces only keep off doors (KeepClear), not off the board or each other; check those if players stack them.
         if (Furniture.OnWall(model)) return GuildHall.Fits(footprint, System.Array.Empty<Rect>());
         if (!Furniture.TakesFloor(model)) return GuildHall.Inside(footprint); // rugs and chandeliers go under or over
@@ -1214,12 +1219,12 @@ public partial class GuildBootstrap
         ghost.transform.SetPositionAndRotation(snapPos, Quaternion.Euler(0, snapYaw, 0));
         var footprint = Furniture.Footprint(ghost);
         bool fits = Fits(selected, snapPos, snapYaw, footprint);
-        if (hoveringPlaced)
+        if (hoveringPlaced && !fits)
         {
             ghost.SetActive(false);
             ShowMarker(Furniture.Footprint(placed[aimedPlacedIndex].piece), green: true);
         }
-        else
+        else // also over another piece where it fits: the click places it there, so it has to be seen
         {
             ShowMarker(footprint, green: fits);
             SyncQueuePreview(selected);

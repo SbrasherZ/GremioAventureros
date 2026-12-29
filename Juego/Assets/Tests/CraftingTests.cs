@@ -624,5 +624,48 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(1, buyer.Potions);
             Assert.AreEqual(0, g.PlayerGear.CountResource(Guild.PotionId));
         }
+
+        // Pelts and goblin ears the owner could not sell took all fifteen places, and a cook's shop had no bread.
+        [Test]
+        public void LootLeavesRoomForWhatACooksOrAnAlchemistsShopIsFor()
+        {
+            var g = new Guild { Story = RealData() };
+            foreach (var (job, trade) in new[] { (MainJob.Cook, Trade.Food), (MainJob.Alchemist, Trade.Apothecary) })
+            {
+                var a = new Adventurer(job.ToString()) { Copper = 100000, Bread = 20, Potions = 20 };
+                a.SetMainJobLevel(job, 1);
+                g.Adventurers.Add(a);
+                var shop = new Home { Owner = a, Plot = g.Homes.Count, IsShop = true, Trade = trade };
+                g.Homes.Add(shop);
+                shop.ShopStock["piel_lobo"] = 20;
+                shop.ShopStock["seda_arana"] = 20;
+                g.RefillSaleList(shop);
+                g.StockFoodShop(a);
+                g.StockApothecaryShop(a);
+                Assert.AreEqual(Guild.ShopOwnProductUnits, shop.ShopForSale.GetValueOrDefault(trade == Trade.Food ? NeedsTuning.BreadId : Guild.PotionId), trade.ToString());
+                Assert.AreEqual(Guild.ShopSaleUnits, shop.ShopForSale.Values.Sum(), trade.ToString());
+            }
+        }
+
+        // Each adventurer buys one in their life; the tanner went on buying pelts for packs that filled its list for ever.
+        [Test]
+        public void ATannerStopsAtAFewBigPacks()
+        {
+            var g = new Guild { Story = RealData() };
+            var a = new Adventurer("Curt") { Copper = 100000 };
+            g.Adventurers.Add(a);
+            var shop = new Home { Owner = a, IsShop = true, Trade = Trade.Tanner };
+            g.Homes.Add(shop);
+            shop.ShopStock[Guild.BigPackId] = 12;
+            shop.ShopStock["hierbas"] = 20;
+            g.RefillSaleList(shop);
+            Assert.AreEqual((Guild.ShopOtherPotionUnits, Guild.ShopSaleUnits - Guild.ShopOtherPotionUnits),
+                (shop.ShopForSale.GetValueOrDefault(Guild.BigPackId), shop.ShopForSale.GetValueOrDefault("hierbas")));
+            shop.ShopStock["piel_lobo"] = 8;
+            shop.ShopStock["seda_arana"] = 4;
+            g.Day = 5;
+            g.Advance(Guild.DaySeconds, new Random(1), (r, d, n) => "Contrato"); // its workshop opens at dawn
+            Assert.AreEqual(8, shop.ShopStock.GetValueOrDefault("piel_lobo"), "no more packs");
+        }
     }
 }

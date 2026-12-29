@@ -99,7 +99,7 @@
 "claseA": "Sanador",
 "claseB": "Ladrón",
 "lineas": [
-"Siempre vuelves entero de esas aventuras raras, {nombre}. ¿Cuál es tu secreto?",
+"Siempre vuelves enter{oOtro} de esas aventuras raras, {nombre}. ¿Cuál es tu secreto?",
 "Salgo antes de que me vean. Si el enemigo no me ve, no me golpea.",
 "Qué buena regla de vida. Me la apunto para cuando me toque ir a una pelea."
 ]

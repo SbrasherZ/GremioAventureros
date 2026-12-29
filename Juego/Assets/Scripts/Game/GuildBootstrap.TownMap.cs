@@ -598,7 +598,7 @@ public partial class GuildBootstrap
                 : Loc.T("En venta", "For sale");
         if (home.Building)
         {
-            if (home.GuildBuilt)
+            if (home.GuildBuilt && home.Owner == null) // once sold, the works are its owner's
                 return Loc.IsEnglish ? $"Guild construction, {GuildBuildRemainingHours(home)}h left" : $"En obra del gremio, faltan {GuildBuildRemainingHours(home)} h";
             HomeStage targetStage = home.Stage < HomeStage.Manor ? home.Stage + 1 : home.Stage;
             return Loc.IsEnglish ? $"Building: {StageName(targetStage)}" : $"En obra: {StageName(targetStage)}";
