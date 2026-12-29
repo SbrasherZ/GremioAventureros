@@ -240,8 +240,8 @@ public partial class GuildBootstrap
         else if (npc.Data.ClassPending && command is (ChatCommand.Mission or ChatCommand.Party)) Reply(name, $"{npc.Data.ShownName} todavía va al Cristal de vocación: pídelo de nuevo cuando verifique su clase"); // no contract takes them before
         else if (command == ChatCommand.Look) Look(userId, name, npc);
         else if (command == ChatCommand.Armour) ToggleArmourAtHome(name, npc);
-        else if (command == ChatCommand.Request) Request(name, argument, npc);
         else if (!GuildHall.HallBoard || !GuildHall.HasCounterPlaced) Reply(name, NoBoardNote);
+        else if (command == ChatCommand.Request) Request(name, argument, npc);
         else
         {
             npc.Command(command == ChatCommand.Mission ? Order.Mission : Order.Party);
@@ -481,6 +481,11 @@ public partial class GuildBootstrap
         if (clean == null)
         {
             Reply(name, "usa !globo seguido de lo que quieres decir, hasta 80 letras");
+            return;
+        }
+        if (!npc.Visible)
+        {
+            Reply(name, $"{npc.Data.ShownName} {Doing(npc)}: ahora nadie lo oye");
             return;
         }
         lastBalloon[userId] = ChatNow;

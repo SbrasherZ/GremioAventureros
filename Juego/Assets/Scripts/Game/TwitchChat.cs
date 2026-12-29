@@ -239,6 +239,7 @@ public sealed class TwitchChat : IChatLink
 
     void EnqueueMessage(string userId, string userName, string text)
     {
+        if (!ChatCommands.WorthQueueing(text, incoming.Count, MaxQueuedMessages)) return;
         incoming.Enqueue((userId, userName, text));
         while (incoming.Count > MaxQueuedMessages && incoming.TryDequeue(out _)) { }
     }

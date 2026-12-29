@@ -57,6 +57,10 @@ namespace AdventurersGuild.Core
             return ChatCommand.None;
         }
 
+        // Nobody reads the chat while the player is away on an outing. Half of what may wait is kept for commands, so that talk,
+        // which the guild does not use, never pushes an early !unirse out.
+        public static bool WorthQueueing(string text, int waiting, int max) => waiting < max / 2 || Parse(text, out _) != ChatCommand.None;
+
         // Who may summon: everyone, or only subscribers when the Boss says so; the streamer and moderators always may.
         public static bool MaySummon(bool subscribersOnly, bool isModerator, bool isSubscriber) => !subscribersOnly || isModerator || isSubscriber;
 
@@ -128,8 +132,10 @@ namespace AdventurersGuild.Core
         {
             var clean = new StringBuilder();
             raw = DropLoneSurrogates(raw ?? "");
-            foreach (char c in raw)
+            for (int i = 0; i < raw.Length; i++)
             {
+                char c = raw[i];
+                if (c == '\uDB40') { i++; continue; } // U+E0000 and its tags: invisible, chat clients add one to a repeated message
                 if (char.IsControl(c) || c == '<' || c == '>' || CharUnicodeInfo.GetUnicodeCategory(c) == UnicodeCategory.Format) continue;
                 if (char.IsWhiteSpace(c)) { if (clean.Length > 0 && clean[clean.Length - 1] != ' ') clean.Append(' '); continue; }
                 clean.Append(c);
@@ -150,6 +156,13 @@ namespace AdventurersGuild.Core
 
         public const string FilteredName = "Aventurero", NoName = "Anónimo"; // stand in for a name that cannot be shown
 
+        static readonly string[] LogWords =
+        {
+            "a", "al", "con", "de", "del", "el", "ella", "en", "es", "la", "las", "lo", "los", "no", "para", "por", "que", "se", "si", "su", "sus", "un", "una", "y",
+            "aventurero", "aventurera", "caja", "carta", "casa", "contrato", "corona", "dia", "encargo", "gremio", "grupo", "jefe", "mazmorra", "mision", "nivel", "oro",
+            "parcela", "pedido", "pueblo", "rango", "recepcionista", "registro", "reino", "reputacion", "salon", "tablon", "tienda", "viewer",
+        };
+
         public static string SanitizeName(string name)
         {
             string text = TruncateSurrogateSafe(StripAndCollapse(name), MaxNameLength);
@@ -160,7 +173,8 @@ namespace AdventurersGuild.Core
                     return FilteredName;
             }
             // Memories name the Boss with a reserved id; a viewer called that would read as the Boss.
-            if (string.Equals(text, Memory.BossId, StringComparison.OrdinalIgnoreCase)) text += ReservedNameSuffix;
+            // And a viewer called like a word of the log would change every line that has it when they are renamed or removed.
+            if (string.Equals(text, Memory.BossId, StringComparison.OrdinalIgnoreCase) || Array.IndexOf(LogWords, folded) >= 0) text += ReservedNameSuffix;
             return text;
         }
 

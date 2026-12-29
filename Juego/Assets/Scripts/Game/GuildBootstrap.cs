@@ -1760,6 +1760,7 @@ public partial class GuildBootstrap : MonoBehaviour
             }
             TellViewer(npc.Data, rejected && members.Count == 1 && refusedMission != null
                 ? $"el Jefe dijo que no a «{refusedMission.Name}»: busca grupo con !grupo"
+                : members.Count == 1 ? $"tu pedido se canceló: {reason.Replace("los ignoró", "te ignoró")}" // nobody else was in it
                 : $"el grupo se disolvió: {reason}");
         }
         var refusedParty = refused ? members.FindAll(n => n && n.Data != null).ConvertAll(n => n.Data) : null;
@@ -2048,6 +2049,7 @@ public partial class GuildBootstrap : MonoBehaviour
                 TellViewer(a, party.Count > 0
                     ? (party[0] && party[0].PlayerAvatar
                         ? "se está armando un grupo por invitación; prueba en un momento"
+                        : guild.CanAccept(a, partyMission) ? $"ya se está armando un grupo para «{partyMission.Name}»; prueba en un momento" // full, on its way, or with somebody they do not get along with
                         : $"el grupo que se forma es para «{partyMission.Name}», fuera de tu alcance")
                     : guild.Board.Exists(m => m.IsDungeon && !m.IsAscension && !guild.Available(m) && guild.CanAccept(a, m)) ? $"las mazmorras nocturnas del tablón abren a las {Guild.PhaseHours[(int)DayPhase.Night]}:00; prueba !mision"
                     : guild.Board.Exists(m => m.IsDungeon && !m.IsAscension) ? $"ninguna mazmorra del tablón es para tu rango (la Corona le da hasta rango {guild.MaxDungeonRank} a este gremio)"

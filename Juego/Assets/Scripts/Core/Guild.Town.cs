@@ -842,7 +842,7 @@ namespace AdventurersGuild.Core
         // One home plot per adventurer. Money goes from the adventurer to the till. Also buys a resale home on the plot.
         public bool BuyPlot(Adventurer a, int plot, int seed, double priceFactor = 1.0)
         {
-            if (a == null || plot < 0 || HomeOf(a) != null || IsBusiness(plot)) return false;
+            if (a == null || !Adventurers.Contains(a) || plot < 0 || HomeOf(a) != null || IsBusiness(plot)) return false;
             var resale = ResaleHome(plot);
             if (resale != null) return BuyResale(a, resale, priceFactor);
             int price = PriceFor(priceFactor);

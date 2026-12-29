@@ -158,6 +158,50 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual("ana", ChatCommands.NormalizeTargetName("ana"));
         }
 
+        // Chat clients add an invisible U+E0000 to a message sent twice, or the platform drops it.
+        [Test]
+        public void ARepeatedCommandStillFindsItsTarget()
+        {
+            const string repeated = " \U000E0000";
+            Assert.AreEqual(ChatCommand.Remove, ChatCommands.Parse("!quitar @pepe" + repeated, out string target));
+            Assert.AreEqual("pepe", ChatCommands.NormalizeTargetName(target));
+            Assert.AreEqual("José 🎲", ChatCommands.SanitizeName("José 🎲" + repeated), "other emoji stay");
+        }
+
+        // While the player is away nobody reads the chat: talk never takes the place of a command that waits.
+        [Test]
+        public void TalkLeavesRoomForTheCommandsWaiting()
+        {
+            const int max = 500;
+            var queue = new System.Collections.Generic.List<string>();
+            void Say(string text) { if (ChatCommands.WorthQueueing(text, queue.Count, max)) queue.Add(text); }
+            Say("!unirse guerrero");
+            for (int i = 0; i < max * 2; i++) Say("jaja " + i);
+            Say("!mision");
+            Assert.Less(queue.Count, max);
+            Assert.AreEqual(("!unirse guerrero", "!mision"), (queue[0], queue[queue.Count - 1]));
+        }
+
+        // A viewer called like a word of the log would take that word off every line when removed.
+        [Test]
+        public void ANameThatIsAWordOfTheLogIsMarked()
+        {
+            Assert.AreEqual("gremio_", ChatCommands.SanitizeName("gremio"));
+            Assert.AreEqual("Jefe_", ChatCommands.SanitizeName("Jefe"));
+            Assert.AreEqual("del_", ChatCommands.SanitizeName("del"));
+            Assert.AreEqual("Gremlin", ChatCommands.SanitizeName("Gremlin"));
+        }
+
+        [Test]
+        public void SomeoneWhoLeftTheGuildBuysNoPlot()
+        {
+            var guild = new Guild();
+            var a = new Adventurer("Pepe") { ViewerId = "1", Copper = 1000000 };
+            guild.Adventurers.Add(a);
+            guild.Depart(a);
+            Assert.IsFalse(guild.BuyPlot(a, 3, 1, 1.0));
+        }
+
         // Every name the filter turned into "Aventurero" used to be the same person for memories, the log and !quitar.
         [Test]
         public void ANameAlreadyTakenGetsANumber()
