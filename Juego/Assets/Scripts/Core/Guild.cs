@@ -133,6 +133,9 @@ namespace AdventurersGuild.Core
             return PlayerStats.Level - before;
         }
 
+        // No more levels for now: the top of the rank for the player's adventurer, the top of this version for the Boss.
+        public bool PlayerAtTopLevel => PlayerAdventurer is Adventurer me ? me.Level >= Adventurer.MaxLevel(me.Rank) : PlayerStats.Level >= BossXp.MaxLevel;
+
         // Adds secondary job experience to the active player character (PlayerAdventurer in adventurer mode, otherwise the Boss).
         // Returns job levels gained.
         public int GainPlayerJobExperience(GatherJob job, int amount)
@@ -568,7 +571,7 @@ namespace AdventurersGuild.Core
 
         void RaiseDanger(Rank tier) => DungeonDanger[tier] = Math.Min(MaxDungeonDanger, DangerOf(tier) + DeathDangerStep);
 
-        void Injure(Adventurer a) => a.InjuredUntilDay = Day + InjuryDays;
+        internal void Injure(Adventurer a) => a.InjuredUntilDay = Day + InjuryDays;
 
         public int OutingBonus(Rank rank, bool down) =>
             down ? (int)(OutingContractBonus(rank) * DownedBonusShare) : OutingContractBonus(rank);

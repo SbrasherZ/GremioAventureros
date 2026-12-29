@@ -449,6 +449,9 @@ namespace AdventurersGuild.Core
             return new NoBossVerdict(false, v.Below != null ? ReceptionReason.BelowRank : ReceptionReason.TooDangerous, v.Below);
         }
 
+        // No group with this adventurer in it would be let out on that contract, whatever the rest of the group is like.
+        public bool ReceptionAlwaysRefuses(Adventurer a, Mission m) => a.Rank < m.Rank && Policy != ReceptionPolicy.Trusting;
+
         // The automatic receptionist: with no Boss to hire anyone, a free one of the lowest tier stands at a window whenever none does.
         public bool EnsureAutoReceptionist(Random rng)
         {

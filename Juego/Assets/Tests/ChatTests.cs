@@ -100,6 +100,25 @@ namespace AdventurersGuild.Core.Tests
             Assert.IsNull(BalloonText.Clean("únete a discord.gg/abc"));
         }
 
+        // The same filter guards the names a moderator gives.
+        [TestCase("son unas putas")]
+        [TestCase("¡MIERDAS!")]
+        [TestCase("qué cabrones")]
+        [TestCase("fucking noob")]
+        [TestCase("vengan a twitch.tv/otro")]
+        [TestCase("mira algo.net")]
+        [TestCase("tienda.com.ar tiene ofertas")]
+        [TestCase("entra en sitio.es/oferta")]
+        public void BalloonTextStopsPluralInsultsAndLinksWithoutHttp(string text) => Assert.IsNull(BalloonText.Clean(text));
+
+        [TestCase("todo bien.como estas")]
+        [TestCase("vamos.es tarde")]
+        [TestCase("ya llegué...gracias")]
+        [TestCase("saqué 3.5/10")]
+        [TestCase("computadoras y disputas")]
+        [TestCase("me gusta .net y la zorrera")]
+        public void BalloonTextLetsNormalSentencesThrough(string text) => Assert.AreEqual(text, BalloonText.Clean(text));
+
         [Test]
         public void ModeratorCommandsParseArgumentsAndHelpers()
         {
@@ -137,6 +156,20 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual("jose", ChatCommands.NormalizeTargetName("@José"));
             Assert.AreEqual("ana", ChatCommands.NormalizeTargetName("  @ANA  "));
             Assert.AreEqual("ana", ChatCommands.NormalizeTargetName("ana"));
+        }
+
+        // Every name the filter turned into "Aventurero" used to be the same person for memories, the log and !quitar.
+        [Test]
+        public void ANameAlreadyTakenGetsANumber()
+        {
+            var names = new System.Collections.Generic.List<string>();
+            for (int i = 0; i < 12; i++) names.Add(ChatCommands.FreeName(ChatCommands.SanitizeName("fuck" + i), names.Contains));
+            Assert.AreEqual("Aventurero", names[0]);
+            Assert.AreEqual("Aventurero 2", names[1]);
+            CollectionAssert.AllItemsAreUnique(names);
+            Assert.AreEqual("pepe", ChatCommands.FreeName("pepe", names.Contains));
+            string longest = new string('x', ChatCommands.MaxNameLength);
+            Assert.AreEqual(ChatCommands.MaxNameLength, ChatCommands.FreeName(longest, n => n == longest).Length);
         }
     }
 }
