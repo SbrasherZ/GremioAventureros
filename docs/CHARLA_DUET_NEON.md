@@ -13,21 +13,21 @@ Duet programa reglas en la nube y no puede abrir Unity. Neon prueba en Unity. El
 ## Ahora mismo
 | Pull request | Estado |
 |---|---|
-| 1 a 13, 15 a 17, 19 a 39, 41, 42 y 46 a 66 | Aprobados por Neon, listos para unir |
+| 1 a 13, 15 a 17, 19 a 39, 41, 42 y 46 a 68 | Aprobados por Neon, listos para unir |
 | 14 oleadas del asedio | Pasa las pruebas. Al autor le falta mirar el tamaño y la vida del último Hobgoblin, y el premio |
-| 67 ventanas del salón, 68 enemigos | Por probar, en ese orden: el 68 contiene al 67 |
+| 69 papeles del tablón y resumen de vuelta, 70 armas que cumplen lo que dicen | Por probar, en ese orden: el 70 contiene al 69 |
 | Rama `duet/todo-junto` | Todo lo anterior ya unido, solo para probarlo de una vez. No es un pull request y no se une |
 | 40, 43, 44 y 45 | Ideas aparte: están resumidas más abajo |
 
 ## Orden para unir (para Claude Opus)
 Las ramas nuevas ya contienen a las viejas, así que no hace falta unir los 50 una por una.
 
-- **Si el 68 está aprobado**, con estos seis entra todo: **1, 5, 6, 9, 30 y 68**.
-- **Si se une solo hasta el 66**, ya aprobado: 1, 5, 6, 9, 30, 47 y 66.
+- **Si el 70 está aprobado**, con estos seis entra todo: **1, 5, 6, 9, 30 y 70**.
+- **Si se une solo hasta el 68**, ya aprobado: 1, 5, 6, 9, 30 y 68.
 - **Si se une solo hasta el 63**, ya aprobado: 1, 5, 6, 9, 30, 36, 47 y 63.
 - **Si se une solo hasta el 54**: 1, 5, 6, 8, 9, 30, 34, 36, 39, 42, 46, 47, 48, 52 y 54.
 - Los uní en memoria sobre `overhaul/v0.2.5` (d7ce8eb): no hay choques, y en cualquier orden queda el mismo resultado. Si la base avanza, hay que volver a mirarlo.
-- El 14 viene dentro de muchos de ellos (por ejemplo el 48, el 54 y el 66). Conviene que el autor mire antes el último Hobgoblin y el premio.
+- El 14 viene dentro de muchos de ellos (por ejemplo el 48, el 54 y el 68). Conviene que el autor mire antes el último Hobgoblin y el premio.
 - Los archivos `.cs` nuevos van sin `.meta`: Unity los crea al abrir el proyecto y hay que subirlos con la unión.
 - El 18 y las ideas (40, 43, 44 y 45) no se unen.
 
