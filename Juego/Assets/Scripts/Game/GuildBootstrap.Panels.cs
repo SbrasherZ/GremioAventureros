@@ -7,7 +7,7 @@ using UnityEngine.InputSystem;
 // or Esc closes it, another panel's key switches to that one.
 public partial class GuildBootstrap
 {
-    public enum Panel { None, Help, Licenses, Trades, Auction, Forge, Titles, World, Altar, Mannequin, Tailor }
+    public enum Panel { None, Help, Licenses, Trades, Auction, Forge, Titles, World, Altar, Mannequin, Tailor, Inspection }
 
     public Panel OpenedPanel { get; private set; }
     int panelOpenedFrame = -1;
@@ -18,7 +18,7 @@ public partial class GuildBootstrap
         [Panel.Forge] = new ForgePanel(this), [Panel.Titles] = new TitlesPanel(this), [Panel.World] = new WorldPanel(this),
         [Panel.Altar] = new AltarPanel(this), [Panel.Trades] = new TradesPanel(this), [Panel.Auction] = new AuctionPanel(this),
         [Panel.Mannequin] = new MannequinPanel(this), [Panel.Licenses] = new LicensesPanel(this), [Panel.Help] = new HelpPanel(this),
-        [Panel.Tailor] = new TailorPanel(this),
+        [Panel.Tailor] = new TailorPanel(this), [Panel.Inspection] = new InspectionPanel(this),
     };
 
     AuctionPanel AuctionHouse => (AuctionPanel)Panels[Panel.Auction];
