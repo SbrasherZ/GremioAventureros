@@ -441,6 +441,7 @@ public partial class GuildBootstrap : MonoBehaviour
         }
         else AdvanceDay(0); // a new guild (or a save from before days) starts its first day now: the Crown posts the morning's contracts
         ApplySiegeReturn();
+        if (packAdopted && AwardTitles()) Save();
         if (guild.ClassPending) PlaceAtSummoningCircle(); // quit before reaching the crystal
         SyncTutorialAfterLoad();
         RefreshTown();
@@ -1110,7 +1111,7 @@ public partial class GuildBootstrap : MonoBehaviour
         if (guild.SaleValue <= 0) return;
         int debtBefore = guild.Debt, units = guild.StockUnits;
         int collected = guild.SellResources();
-        Log($"La Corona compró {units - guild.StockUnits} recursos y pagó {Currency.Format(collected)}" + Withholding(debtBefore), LogTab.Sales);
+        Log($"La Corona compró {SpanishText.Count(units - guild.StockUnits, "recurso", "recursos")} y pagó {Currency.Format(collected)}" + Withholding(debtBefore), LogTab.Sales);
         Save();
     }
 

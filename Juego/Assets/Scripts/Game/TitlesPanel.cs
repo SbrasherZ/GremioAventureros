@@ -11,11 +11,19 @@ public sealed class TitlesPanel : GuildPanel
 
     public override void Opened()
     {
+        if (Award()) Save();
+    }
+
+    // Gives the titles earned by now and says so; also at dawn and on the way back from an outing (GuildBootstrap.AwardTitles).
+    public bool Award()
+    {
         var newly = TitleCatalog.EvaluateUnlocks(guild);
-        if (newly.Count == 0) return;
-        titleToast = Loc.T($"Título nuevo: {TitleCatalog.Name(newly[0])}", $"New title: {TitleCatalog.Name(newly[0], true)}");
+        if (newly.Count == 0) return false;
+        string names = string.Join(", ", newly.ConvertAll(t => TitleCatalog.Name(t, Loc.IsEnglish)));
+        titleToast = newly.Count == 1 ? Loc.T($"Título nuevo: {names}", $"New title: {names}") : Loc.T($"Títulos nuevos: {names}", $"New titles: {names}");
+        if (newly.Count > MaxNamedTitles) titleToast = Loc.T($"{newly.Count} títulos nuevos (F10)", $"{newly.Count} new titles (F10)");
         titleToastUntil = Time.unscaledTime + ToastSeconds;
-        Save();
+        return true;
     }
 
     public override void DrawAlways()
@@ -33,6 +41,7 @@ public sealed class TitlesPanel : GuildPanel
     }
 
     const float Width = 980f, Height = 600f, ToastSeconds = 4.5f;
+    const int MaxNamedTitles = 2; // more do not fit on a line
     static float P(float v) => HudKit.Px(v);
 
     public override void Draw()
@@ -57,10 +66,10 @@ public sealed class TitlesPanel : GuildPanel
             if (mine || free && HudKit.Hovered(c)) HudKit.Glow(mark, P(40f), new Color(1f, 0.78f, 0.25f, 0.5f));
             HudKit.Diamond(mark, P(28f), new Color(HudKit.Gold.r, HudKit.Gold.g, HudKit.Gold.b, shade), full: mine);
             HudKit.Fit(new Rect(c.x + P(76f), c.y + P(16f), w - P(90f), P(30f)), Loc.IsEnglish ? opt.NameEn : opt.NameEs, 20f, new Color(1f, 1f, 1f, shade), big: true);
-            HudKit.Fit(new Rect(c.x + P(76f), c.y + P(48f), w - P(90f), P(24f)), opt.BonusEs, 15f, new Color(HudKit.Good.r, HudKit.Good.g, HudKit.Good.b, shade));
+            HudKit.Fit(new Rect(c.x + P(76f), c.y + P(48f), w - P(90f), P(24f)), Loc.IsEnglish ? opt.BonusEn : opt.BonusEs, 15f, new Color(HudKit.Good.r, HudKit.Good.g, HudKit.Good.b, shade));
             if (!click || !free) continue;
             guild.BossPath = opt.Path;
-            HudKit.Reveal(HudKit.Scene.Magic, null, null, Loc.IsEnglish ? opt.NameEn : opt.NameEs, opt.BonusEs);
+            HudKit.Reveal(HudKit.Scene.Magic, null, null, Loc.IsEnglish ? opt.NameEn : opt.NameEs, Loc.IsEnglish ? opt.BonusEn : opt.BonusEs);
             GuildSfx.PlayGachaChime(Rarity.Legendary);
             Save();
         }

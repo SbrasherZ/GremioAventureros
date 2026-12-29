@@ -100,6 +100,25 @@ namespace AdventurersGuild.Core.Tests
             Assert.IsNull(BalloonText.Clean("únete a discord.gg/abc"));
         }
 
+        // The same filter guards the names a moderator gives.
+        [TestCase("son unas putas")]
+        [TestCase("¡MIERDAS!")]
+        [TestCase("qué cabrones")]
+        [TestCase("fucking noob")]
+        [TestCase("vengan a twitch.tv/otro")]
+        [TestCase("mira algo.net")]
+        [TestCase("tienda.com.ar tiene ofertas")]
+        [TestCase("entra en sitio.es/oferta")]
+        public void BalloonTextStopsPluralInsultsAndLinksWithoutHttp(string text) => Assert.IsNull(BalloonText.Clean(text));
+
+        [TestCase("todo bien.como estas")]
+        [TestCase("vamos.es tarde")]
+        [TestCase("ya llegué...gracias")]
+        [TestCase("saqué 3.5/10")]
+        [TestCase("computadoras y disputas")]
+        [TestCase("me gusta .net y la zorrera")]
+        public void BalloonTextLetsNormalSentencesThrough(string text) => Assert.AreEqual(text, BalloonText.Clean(text));
+
         [Test]
         public void ModeratorCommandsParseArgumentsAndHelpers()
         {
