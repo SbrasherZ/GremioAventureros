@@ -10,7 +10,7 @@ public sealed class HelpPanel : GuildPanel
     static readonly (string key, string es, string en)[] Hall =
     {
         ("E", "Usar lo que tienes delante", "Use what is in front of you"), ("Tab", "Personaje y mochila", "Character and bag"), ("B", "Construir y amueblar", "Build and furnish"), ("H", "Guía de muebles, al construir", "Furniture guide, while building"),
-        ("G", "Habilidad del arma, en combate", "Weapon skill, in combat"), ("L", "Salir de la mazmorra despejada", "Leave the cleared dungeon"), ("F1", "Esta ayuda", "This help"),
+        ("G", "Habilidad del arma, en combate", "Weapon skill, in combat"), ("L", "Salir de la mazmorra despejada", "Leave the cleared dungeon"), ("F1", "Esta ayuda", "This help"), ("P", "La Gaceta del Gremio", "The Guild Gazette"),
     };
     static readonly (string key, string es, string en)[] Panels =
     {
