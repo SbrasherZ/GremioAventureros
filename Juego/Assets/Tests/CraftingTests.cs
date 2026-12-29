@@ -484,6 +484,8 @@ namespace AdventurersGuild.Core.Tests
             var g = new Guild { Story = data, Day = 1, Copper = 1000, BossCopper = 500 };
 
             // Reading the beginner book unlocks MainJob.Alchemist and allows Boss brewing with XP gain.
+            foreach (var id in new[] { ShowcaseTuning.CookBookId, ShowcaseTuning.SmithBookId, ShowcaseTuning.TannerBookId, ShowcaseTuning.TailorBookId, ShowcaseTuning.AlchemistBookId, ShowcaseTuning.AppraiserBookId })
+                Assert.IsNotNull(data.FindResource(id), id + ": a trade whose book does not exist can never be learnt");
             var book = data.FindResource(ShowcaseTuning.AlchemistBookId);
             Assert.IsNotNull(book);
             Assert.AreEqual(MainJob.Alchemist, Guild.JobForBook(ShowcaseTuning.AlchemistBookId));
