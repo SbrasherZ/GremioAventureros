@@ -83,5 +83,20 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(Guild.ContractDays - 1, rows.Single(r => r.Name == "Ayer").DaysLeft);
             Assert.AreEqual(0, rows.Single(r => r.Name == "Retenida").DaysLeft);
         }
+
+        // Posted from the office, and the board never showed it: not in the list, the count or the papers on the cork.
+        [Test]
+        public void TheGuildsOwnErrandIsOnTheBoardWithNoDeadline()
+        {
+            var g = new Guild { Day = 9 };
+            var own = new Mission("Leña para el invierno", Rank.F, false, 120) { Custom = true, MissionId = 1 };
+            var trip = new Mission("Al bosque", Rank.F, false, 0) { Personal = true };
+            g.Board.Add(own);
+            g.Board.Add(trip);
+            var rows = ContractList.Build(g);
+            Assert.AreEqual(rows.Count, ContractList.Count(g), "as many papers on the cork as rows in the list");
+            Assert.AreEqual(1, rows.Count);
+            Assert.AreEqual((own.Name, ContractList.NoDeadline), (rows[0].Name, rows[0].DaysLeft));
+        }
     }
 }

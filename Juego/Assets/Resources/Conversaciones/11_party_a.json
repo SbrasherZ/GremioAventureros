@@ -31,7 +31,7 @@
 "afinidadMax": 100,
 "lineas": [
 "¿Buscas party, {nombre}? Yo voy a la mazmorra del norte.",
-"Sí, ando solo y ya me aburrí de hablar con los slimes.",
+"Sí, ando sol{o} y ya me aburrí de hablar con los slimes.",
 "Jaja, yo igual. Soy {clase}, ¿y tú?",
 "{clase}, o sea que nos complementamos. Vamos."
 ]
@@ -54,7 +54,7 @@
 "afinidadMin": -100,
 "afinidadMax": 100,
 "lineas": [
-"Me dijeron que eres {clase}. ¿Quieres venir a la misión de goblins?",
+"Me dijeron que eres {claseOtro}. ¿Quieres venir a la misión de goblins?",
 "Sí, y me muero de ganas de salir del gremio.",
 "Yo igual, ya me sé de memoria el techo de la barraca.",
 "Pues nos vemos en la puerta al amanecer."
@@ -79,7 +79,7 @@
 "afinidadMax": 100,
 "lineas": [
 "Ey, ¿puedo unirme a tu party? Soy {clase} y aprendo rápido.",
-"Claro, bienvenid{o}. Solo no me robes el último pan.",
+"Claro, bienvenid{oOtro}. Solo no me robes el último pan.",
 "Eso ya depende de cuánto aguante el hambre.",
 "Jaja, trato: tú el pan, yo la sopa."
 ]
@@ -91,8 +91,8 @@
 "afinidadMax": 100,
 "lineas": [
 "Voy a una misión de rango E y estoy un poco nervios{o}. ¿Vienes?",
-"Tranquil{o}, yo voy contigo. Soy {clase}, no es que sea muy valiente.",
-"Con eso me basta, no quiero ir solo.",
+"Tranquil{oOtro}, yo voy contigo. Soy {clase}, no es que sea muy valiente.",
+"Con eso me basta, no quiero ir sol{o}.",
 "Entonces dos nerviosos juntos: seguro sale bien."
 ]
 },
@@ -114,7 +114,7 @@
 "afinidadMin": -100,
 "afinidadMax": 100,
 "lineas": [
-"{nombre}, ¿quieres ser parte de nuestra party? Falta un {claseOtro}.",
+"{nombre}, ¿quieres ser parte de nuestra party? Falta un{aOtro} {claseOtro}.",
 "¿De verdad? Nunca me habían invitado a nada así.",
 "Pues desde hoy sí. Mañana temprano partimos.",
 "Voy a llegar antes que todos, ya verás."
@@ -151,7 +151,7 @@
 "afinidadMax": 100,
 "lineas": [
 "Soy {clase} y busco party. ¿Tú qué haces en combate?",
-"Yo soy {claseOtro}, protejo a los demás.",
+"Yo soy {clase}, protejo a los demás.",
 "Qué bueno, así yo me concentro en lo mío sin miedo.",
 "Entonces desde ya somos buen equipo."
 ]
@@ -188,7 +188,7 @@
 "lineas": [
 "Tengo ganas de salir del gremio, ¿vamos a la misión del bosque?",
 "Uy sí, necesito aire fresco y no oler a taberna.",
-"Dicho y hecho. ¿Eres {clase}, verdad?",
+"Dicho y hecho. ¿Eres {claseOtro}, verdad?",
 "Sí, y te prometo que no me voy a perder."
 ]
 },
@@ -198,7 +198,7 @@
 "afinidadMin": -100,
 "afinidadMax": 100,
 "lineas": [
-"¿Qué hace un {clase} en una party, {nombre}?",
+"¿Qué hace un{aOtro} {claseOtro} en una party, {nombre}?",
 "Pues apoyo desde atrás, aunque a veces me toca ir al frente.",
 "Con {claseOtro} en el grupo, creo que vamos balanceados.",
 "Ojalá. Para eso nos juntamos."
@@ -224,7 +224,7 @@
 "lineas": [
 "Ya somos cuatro: me falta quien lleve el botín.",
 "Eso lo hago yo, cargo cosas desde mi curro de mudanzas.",
-"¡Perfecto! Un porteador y un {claseOtro} es todo lo que quería.",
+"¡Perfecto! Un porteador y un{aOtro} {claseOtro} es todo lo que quería.",
 "Y yo traigo la mochila más grande, ya verás."
 ]
 },
@@ -248,7 +248,7 @@
 "lineas": [
 "Oye, me caíste bien. ¿Te vienes a una misión mía?",
 "Acepto, pero ¿de qué rango? Soy rango F todavía.",
-"Es F también, tranquil{o}. Será un paseo.",
+"Es F también, tranquil{oOtro}. Será un paseo.",
 "Los paseos del gremio nunca lo son, pero vamos."
 ]
 },
@@ -331,8 +331,8 @@
 "afinidadMax": 100,
 "lineas": [
 "Cuéntame, ¿qué sabes hacer? Quiero armar la party bien.",
-"Soy {clase}. Mi truco es saber cuándo quedarme quieto.",
-"Eso vale oro. Yo soy {claseOtro} y no sé quedarme quieto.",
+"Soy {clase}. Mi truco es saber cuándo quedarme quiet{o}.",
+"Eso vale oro. Yo soy {clase} y no sé quedarme quiet{o}.",
 "Entonces te pongo de ancla y yo de ariete."
 ]
 },
@@ -402,9 +402,9 @@
 "afinidadMin": -100,
 "afinidadMax": 100,
 "lineas": [
-"Siendo {clase}, ¿qué es lo que más temes en una mazmorra?",
+"Siendo {claseOtro}, ¿qué es lo que más temes en una mazmorra?",
 "Los pasillos largos y oscuros. Me recuerdan a mi edificio sin luz.",
-"Jaja, a mí los techos bajos. Pero contigo me siento más tranquilo.",
+"Jaja, a mí los techos bajos. Pero contigo me siento más tranquil{o}.",
 "Y yo contigo, así que juntos es mejor."
 ]
 },
@@ -462,7 +462,7 @@
 "afinidadMin": -100,
 "afinidadMax": 100,
 "lineas": [
-"Mañana me toca misión con un {claseOtro}. No lo conozco.",
+"Mañana me toca misión con un{aOtro} {claseOtro}. Nunca hemos hablado.",
 "Yo sí, es de fiar. Habla poco pero cumple.",
 "Mejor así, los charlatanes me dan dolor de cabeza.",
 "Y lo que come, no se lo disputes."
@@ -474,7 +474,7 @@
 "afinidadMin": -100,
 "afinidadMax": 100,
 "lineas": [
-"No estoy seguro de querer unirme a esa party.",
+"No estoy segur{o} de querer unirme a esa party.",
 "¿Por qué? Hay buena paga y un buen grupo.",
 "Es que me da miedo meterme sin saber qué clase de bicho nos espera.",
 "Entonces pregunta antes de decidir."
@@ -498,7 +498,7 @@
 "afinidadMin": -100,
 "afinidadMax": 100,
 "lineas": [
-"¿Podrías unirte a nosotros? Nos falta un {claseOtro}.",
+"¿Podrías unirte a nosotros? Nos falta un{aOtro} {claseOtro}.",
 "Me halaga, pero ya tengo otro compromiso.",
 "Qué lástima. ¿Y si cambias de idea?",
 "Te aviso apenas pueda, de verdad."
@@ -510,7 +510,7 @@
 "afinidadMin": -100,
 "afinidadMax": 100,
 "lineas": [
-"Gracias por invitarme, pero prefiero ir solo.",
+"Gracias por invitarme, pero prefiero ir sol{o}.",
 "Entiendo. A mucha gente le pasa lo mismo.",
 "No es nada contra ustedes, solo me concentro mejor así.",
 "Sin rencores. Si cambias de idea, avísame."
@@ -559,7 +559,7 @@
 "afinidadMax": 100,
 "lineas": [
 "¿Sabes si ese grupo de ahí busca gente?",
-"Creo que sí, pero necesitan un {claseOtro}.",
+"Creo que sí, pero necesitan un{aOtro} {claseOtro}.",
 "Ah, yo no lo soy. Qué lástima.",
 "Igual pregunta, a veces aceptan reemplazos."
 ]
@@ -583,7 +583,7 @@
 "afinidadMax": 100,
 "lineas": [
 "¿Qué tal te fue ayer en la mazmorra?",
-"Mal. Fui solo y me atraparon unos slimes.",
+"Mal. Fui sol{o} y me atraparon unos slimes.",
 "Eso te pasa por no formar party. Te lo dije.",
 "Ya, ya. La próxima voy con gente."
 ]
@@ -633,7 +633,7 @@
 "¿A qué hora salimos? Soy {clase} y me duermo temprano.",
 "A las seis, no antes. Los goblins no se levantan antes.",
 "Menos mal, en mi trabajo anterior ya madrugaba demasiado.",
-"Tranquilo, aquí madrugar es solo por el pan caliente."
+"Tranquil{oOtro}, aquí madrugar es solo por el pan caliente."
 ]
 },
 {
@@ -642,7 +642,7 @@
 "afinidadMin": -100,
 "afinidadMax": 100,
 "lineas": [
-"Se nos cayó el {claseOtro} de la party a último minuto.",
+"Nos quedamos sin {claseOtro} en la party a último minuto.",
 "Qué fastidio. ¿Y ahora qué hacemos?",
 "Buscar a otro. Mientras, nos sentamos a esperar.",
 "Tráeme pan, que la espera se hace larga."
@@ -714,7 +714,7 @@
 "afinidadMin": -100,
 "afinidadMax": 100,
 "lineas": [
-"¿Cuánto cobra un {clase} por una misión así?",
+"¿Cuánto cobra un{a} {clase} por una misión así?",
 "Lo mismo que cualquiera, depende del trato.",
 "Entonces voy a negociar. En mi trabajo anterior no me dejaban.",
 "Aquí sí, pero no te pases, que se enojan."

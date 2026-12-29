@@ -44,8 +44,7 @@ public partial class GuildBootstrap
     }
 
     // Without an adopted pack (packAdopted false: a test that hands over only BossGear) the units used up in the arena leave the
-    // saved pack here; with it they are already gone. Either way bread and water count for hunger and thirst (a canteen leaves its
-    // empty one), the bar keeps the order it was given there, and each companion loses the potions it drank.
+    // saved pack here, and count for hunger and thirst; with it both are already done. A canteen leaves its empty one, the bar keeps the order it was given there, and each companion loses the potions it drank.
     void CollectOutingConsumables(bool packAdopted)
     {
         bool any = ArenaBootstrap.PendingAmmo.Count > 0 || ArenaBootstrap.PendingConsumed.Count > 0 || ArenaBootstrap.PendingQuickBar != null || ArenaBootstrap.PendingCompanionPotions.Count > 0;
@@ -53,9 +52,10 @@ public partial class GuildBootstrap
         foreach (var id in ArenaBootstrap.PendingConsumed)
         {
             var def = Consumables.Find(id);
-            if (packAdopted) ApplyPlayerConsumableNeeds(def);
-            else if (ConsumableRules.Spend(def, guild.PlayerGear, guild.PlayerStorage)) ApplyPlayerConsumableNeeds(def);
+            if (!packAdopted && ConsumableRules.Spend(def, guild.PlayerGear, guild.PlayerStorage)) ApplyPlayerConsumableNeeds(def);
         }
+        if (packAdopted) // else Spend has just left it in the guild's own
+            foreach (var id in ArenaBootstrap.PendingLeftovers) guild.PackOrStock(id, 1);
         if (!packAdopted)
         {
             foreach (var pair in ArenaBootstrap.PendingAmmo) // arrows and bolts shot and not recovered
@@ -124,9 +124,10 @@ public partial class GuildBootstrap
             return;
         }
         var bar = guild.PlayerGear.QuickBar;
-        for (int i = 0; i < QuickBar.Size; i++) if (bar[i] == def.Id) return;
+        for (int i = 0; i < QuickBar.Size; i++) if (bar[i] == def.Id) { ShowInventoryError(Loc.T("Ya está en la barra", "It is already on the bar")); return; }
         for (int i = 0; i < QuickBar.Size; i++)
             if (bar[i] == null) { bar.Assign(i, def.Id); InventoryHostChanged(); return; }
+        ShowInventoryError(Loc.T("La barra está llena: arrástralo sobre lo que quieras cambiar", "The bar is full: drag it over what you want to replace"));
     }
 
     void CancelQuickItem()
