@@ -218,7 +218,8 @@ namespace AdventurersGuild.Core
             for (int i = 0; i < livingParty.Count; i++)
                 if (!IsInList(livingParty[i], fallen)) survivors.Add(livingParty[i]);
 
-            bool bossAlone = party.Count == 0;
+            // Only the Boss is on his feet: he went alone, or his whole party fell and he finished it.
+            bool bossAlone = survivors.Count == 0 && (party.Count == 0 || (bossInPerson && PlayerAdventurer == null));
             // Copper found on the outing (ForestLoot) is the finders', on top of the pay; the Boss alone keeps it in his own purse.
             if (lootCopper > 0)
             {
