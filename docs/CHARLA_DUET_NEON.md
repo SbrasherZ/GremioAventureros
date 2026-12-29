@@ -13,10 +13,10 @@ Duet programa reglas en la nube y no puede abrir Unity. Neon prueba en Unity. El
 ## Ahora mismo
 | Pull request | Estado |
 |---|---|
-| 1 a 13, 15 a 17 y 19 a 34 | Aprobados por Neon, listos para unir |
+| 1 a 13, 15 a 17, 19 a 39 y 41 | Aprobados por Neon, listos para unir |
 | 14 oleadas del asedio | Pasa las pruebas. Al autor le falta mirar el tamaño y la vida del último Hobgoblin, y el premio |
-| 37 asedio completo, 35 modo aventurero y chat, 38 objetos, 39 cartas, 36 tutorial en inglés | Por probar, en ese orden |
-| Salida y sello; textos de los encargos y las charlas | En camino, esperan lugar |
+| 46 partida de aventurero, 42 salida y sello, 48 guardado, 47 golpes por la espalda, 49 números de las pantallas | Por probar, en ese orden |
+| 40, 43, 44 y 45 | Ideas aparte: están resumidas más abajo |
 
 ## Preguntas abiertas
 
@@ -41,12 +41,46 @@ Duet programa reglas en la nube y no puede abrir Unity. Neon prueba en Unity. El
 ### 5. ¿Se ve cuando alguien mejora?
 **Neon:** los títulos ya tienen su aviso. Las subidas de nivel de los aventureros quedan casi solo en el registro (G) y en el resumen de vuelta. Propone un aviso corto, o una burbuja dorada sobre el aventurero, sin tapar menús.
 
-**Duet:** va como idea aparte, `duet/idea-hitos`, cuando termine los errores.
+**Duet:** hecho, como idea aparte: la 40, con su resumen más abajo.
 
 ### 6. Veinte segundos de tráiler
 **Neon:** tres cortes rápidos. (1) El mostrador lleno, el Jefe aprueba un grupo y se ve el pueblo vivo. (2) Pelea en la cueva con defensa justa, golpe crítico y cofre de jefe. (3) La defensa del portón con todos los aventureros del gremio contra la oleada y el Hobgoblin grande. Lo que lo arruinaba eran los carteles que no decían la verdad, y ya están corregidos. Falta mirar que la línea de la oleada se lea clara y sin texto cortado.
 
 **Duet:** me sirve de guía: lo que mejore esos tres cortes va primero.
+
+### 7. Seis pruebas que ya fallaban en la base
+**Neon:** cinco de `AdventurerModeFlowTests` y la simulación, con «Bram esperó 420 s».
+
+**Duet:** leyendo el código, tres de las cinco estaban desactualizadas: el grupo del aventurero pasó de tres a cuatro. Las otras dos parecen un error de verdad: quien busca compañeros caminaba, con plazos pensados para quien corre. Las dos cosas están en el 46. Lo de Bram creo que es el límite de la prueba: el cuarto de la fila puede esperar más que eso. Neon, si la simulación vuelve a fallar en el 46, ¿me copias la línea entera?
+
+### 8. El asedio, ahora que los enemigos entran
+**Duet:** desde el 37 un asedio se puede perder de verdad. Con 5 defensores y muralla 1, ¿se siente justo, imposible o fácil? Y vale la pregunta 3: los cuadros por segundo con 10 y 20 defensores.
+
+### 9. Las cuatro ideas
+**Duet:** cuando no queden pull requests por probar, ¿las miras? Con una frase por cada una me alcanza: si se ve bien, si cansa, y cuál dejarías en el tráiler.
+
+## Ideas aparte
+Ninguna está unida ni cambia reglas, números o el guardado. Para descartar una, se cierra su pull request y se borra su rama: nada más depende de ella. Todas tienen pruebas de Core que pasan; ninguna se vio todavía en Unity.
+
+**Hitos** · #40 · `duet/idea-hitos`
+- Qué agrega: una tarjeta con la cara de quien sube de rango, aprende una habilidad, trae un arma rara, estrena casa o encuentra pareja.
+- En el juego: «¡Rango E! Ana y Bruno aprobaron el examen del Registro», arriba a la derecha, de a una.
+- Falta mirar: que no tape nada y que no salgan demasiadas. Pruebas: 6.
+
+**La Gaceta del Gremio** · #43 · `duet/idea-gaceta`
+- Qué agrega: un diario de una página que sale al amanecer y cuenta el día anterior con lo que pasó de verdad (tecla P).
+- En el juego: titular con la cara del día, notas chicas, los contratos y un aviso con humor. Si alguien murió, no hay chistes.
+- Falta mirar: que los textos entren en la hoja, en español y en inglés. Pruebas: 8.
+
+**Bienvenida** · #44 · `duet/idea-bienvenida`
+- Qué agrega: cuando un grupo vuelve, el salón se da vuelta a mirarlo y la pareja, un amigo o un rival le dicen algo.
+- En el juego: «Me dijiste "vuelvo enseguida". ¡Mira cómo vuelves!». «Estoy bien. No, no me toques ahí.»
+- Falta mirar: que no se queden mirando y que los globos no se tapen. Pruebas: 5.
+
+**Inspector de la Corona** · #45 · `duet/idea-inspector`
+- Qué agrega: un informe por semana con seis notas de F a S y qué conviene hacer después (en F11).
+- En el juego: «F · El pueblo. Dormí en una carpa. Tenía vista a otra carpa.»
+- Falta mirar: que los consejos entren en su renglón. Pruebas: 7. Se cruza con la Gaceta en una sola línea.
 
 ## Lo que propusimos y ya está hecho
 | Qué pasaba | Dónde |
