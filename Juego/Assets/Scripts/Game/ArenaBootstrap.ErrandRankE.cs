@@ -385,6 +385,8 @@ public sealed partial class ArenaBootstrap
                 : ForestRun.CargoLate ? Loc.T("Carga: sin tiempo", "Cargo: out of time")
                 : ForestRun.CargoLifted ? Loc.T($"Carga: {FormatCargoClock(ForestRun.CargoSecondsLeft)} · golpes {ForestRun.CargoHits}/{ErrandRunTuning.CargoMaxHits}", $"Cargo: {FormatCargoClock(ForestRun.CargoSecondsLeft)} · hits {ForestRun.CargoHits}/{ErrandRunTuning.CargoMaxHits}")
                 : Loc.T("Carga: esperando a la entrada", "Cargo: waiting at entrance"));
+            if (ForestRun.CargoLifted && !ForestRun.CargoDelivered && !ForestRun.CargoFailed && forestSiteVisuals && WayTo(forestSiteVisuals.CargoDestinationWorld) is string way)
+                parts.Add(Loc.T($"Destino a {way}", $"Destination {way}"));
         }
         if (ForestRun.HornSite >= 0)
             parts.Add(ForestRun.HornSabotaged ? Loc.T("Cuerno roto", "Horn broken") : ForestRun.HornBlown ? Loc.T("Cuerno: sonó", "Horn: sounded") : Loc.T("Cuerno: intacto", "Horn: intact"));

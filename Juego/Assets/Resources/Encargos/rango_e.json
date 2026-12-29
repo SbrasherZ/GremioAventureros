@@ -224,6 +224,7 @@
       "Goals": [
         {
           "Do": "repair",
+          "Target": "bridge",
           "Item": "madera",
           "Min": 3,
           "Max": 4
