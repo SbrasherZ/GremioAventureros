@@ -13,7 +13,7 @@ namespace AdventurersGuild.Core
     public enum ErrandDistance { Near, Medium, Far }
     public enum ErrandResult { Completed, Partial, Failed }
     public enum ErrandSpecies { Slime, Goblin, Wolf, Bandit }
-    public enum ErrandSpot { Patrol, Camp }
+    public enum ErrandSpot { Patrol, Camp, Bridge } // Bridge: only where a repair is due; nobody camps on it
     public enum ErrandGoalKind { Clear, Bring, Herd, Free, Repair, Track, Defend, Escort, Investigate, Nest, Beast, Raid, Cargo, Game }
 
     public static class ErrandTuning
@@ -316,6 +316,7 @@ namespace AdventurersGuild.Core
                 if (e == null) throw new ArgumentException($"Errand '{id}' has a null enemy entry.");
                 var species = ParseEnum<ErrandSpecies>(e.Species, id, "species");
                 var spot = ParseEnum<ErrandSpot>(e.At, id, "spot");
+                if (spot == ErrandSpot.Bridge) throw new ArgumentException($"Errand '{id}' puts enemies on the bridge.");
                 if (e.Min < 1 || e.Max < e.Min) throw new ArgumentException($"Errand '{id}' has invalid enemy range {e.Min}..{e.Max}.");
                 enemies.Add(new ErrandEnemyDef { Species = species, At = spot, Min = e.Min, Max = e.Max });
                 occupiedSpots.Add(spot);
@@ -363,7 +364,7 @@ namespace AdventurersGuild.Core
                     if (g.Min < 1 || g.Max < g.Min) throw new ArgumentException($"Errand '{id}' has invalid repair range {g.Min}..{g.Max} for '{g.Item}'.");
                     if (bringItems.Contains(g.Item) || gameItems.Contains(g.Item)) throw new ArgumentException($"Errand '{id}' cannot use '{g.Item}' for both {kind} and Bring/Game.");
                     repairItems.Add(g.Item);
-                    goals.Add(new ErrandGoalDef { Kind = kind, Item = g.Item, Min = g.Min, Max = g.Max });
+                    goals.Add(new ErrandGoalDef { Kind = kind, Target = string.IsNullOrEmpty(g.Target) ? default : ParseEnum<ErrandSpot>(g.Target, id, "spot"), Item = g.Item, Min = g.Min, Max = g.Max });
                 }
                 else
                 {
@@ -580,7 +581,7 @@ namespace AdventurersGuild.Core
                     if (g.Kind == ErrandGoalKind.Bring || g.Kind == ErrandGoalKind.Game) bringCounts[g.Item] = count;
                     string itemId = g.Kind == ErrandGoalKind.Bring || g.Kind == ErrandGoalKind.Repair || g.Kind == ErrandGoalKind.Game
                         || g.Kind == ErrandGoalKind.Beast ? g.Item : null; // a Beast's item: which beast (ErrandRunTuning.BearBeastId)
-                    goals.Add(new ErrandGoal { Kind = g.Kind, ItemId = itemId, Count = count });
+                    goals.Add(new ErrandGoal { Kind = g.Kind, Spot = g.Target, ItemId = itemId, Count = count });
                 }
             }
 
