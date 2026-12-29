@@ -140,6 +140,7 @@ public class StoreroomPlayTests : GuildSceneFixture
     {
         yield return BootWithCustomer();
         var g = Game.Guild;
+        g.CrownArmourPack = true; // nobody asks for armour in a guild that has never dealt in it
         var a = g.Adventurers.Single(x => x.Name == "Tobias");
         var npc = Npcs().Single(n => n.Data == a);
         yield return WaitForCustomer(npc);

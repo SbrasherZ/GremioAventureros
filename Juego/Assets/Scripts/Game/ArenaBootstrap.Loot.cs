@@ -50,21 +50,21 @@ public sealed partial class ArenaBootstrap
         return false;
     }
 
-    // Chest armour (any weight: what the Boss cannot wear is for selling) has no place in the outing's shared haul: into the
-    // pack while it fits, else straight to the guild's armour store.
+    // Chest armour (any weight: what the Boss cannot wear is for selling): into the pack while it fits, else to the outing's haul,
+    // which leaves it in the guild's armour store. BossGuild here is a copy that is dropped on the way back.
     void CarryArmour(GearItem piece)
     {
         if (piece == null) return;
         if (BossGear != null && IsGuildOuting && BossGear.TryAddToBackpack(piece)) return;
-        if (IsGuildOuting) PackFullNote();
-        BossGuild?.ArmourStorage.Add(piece);
+        if (IsGuildOuting) PackFullNote(toGuild: true);
+        OutingHaul.Armour.Add(piece);
     }
 
-    void PackFullNote()
+    void PackFullNote(bool toGuild = false)
     {
         if (Time.unscaledTime < packFullNoteAt + PackFullNoteSeconds || !Player) return;
         packFullNoteAt = Time.unscaledTime;
-        string text = BossPlateName != null ? "Mochila llena: va a tu depósito" : "Mochila llena: va al almacén";
+        string text = BossPlateName != null && !toGuild ? "Mochila llena: va a tu depósito" : "Mochila llena: va al almacén";
         Floating(Player.transform.position + Player.Forward * 1.2f + Vector3.up * 0.6f, text, UiTheme.WarningColor);
         Note(text);
     }
@@ -137,7 +137,7 @@ public sealed partial class ArenaBootstrap
     bool OpenForestLoot(int index)
     {
         if (ForestRun == null || Cave == null) return false;
-        var n = ForestRun.OpenLoot(index);
+        var n = ForestRun.OpenLoot(index, Bonuses.Copper);
         if (n == null) return false;
         foreach (var (id, units) in n.Contents) ForestRun.CarryLoot(id, CarryResource(id, units)); // the rest goes home with the errand
         var visual = index < forestLootVisuals.Length ? forestLootVisuals[index] : null;
@@ -186,7 +186,8 @@ public sealed partial class ArenaBootstrap
     }
 
     // Items and copper found so far, for the result panel; empty when nothing was found.
-    string ForestLootSummary()
+    // lost: the whole group fell, and the coins found with it (what is in the bag stays).
+    string ForestLootSummary(bool lost = false)
     {
         if (ForestRun == null) return "";
         var totals = new SortedDictionary<string, int>(StringComparer.Ordinal);
@@ -197,7 +198,7 @@ public sealed partial class ArenaBootstrap
         }
         var parts = new List<string>();
         foreach (var pair in totals) parts.Add($"{pair.Value} {LootItemName(pair.Key, pair.Value)}");
-        if (ForestRun.LootCopper > 0) parts.Add(Loc.T($"{ForestRun.LootCopper} de cobre", $"{ForestRun.LootCopper} copper"));
+        if (ForestRun.LootCopper > 0 && !lost) parts.Add(Loc.T($"{ForestRun.LootCopper} de cobre", $"{ForestRun.LootCopper} copper"));
         return parts.Count == 0 ? "" : Loc.T("Botín: ", "Loot: ") + string.Join(", ", parts);
     }
 

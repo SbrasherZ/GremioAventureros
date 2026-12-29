@@ -367,17 +367,21 @@ public partial class GuildBootstrap
 
             var missionReq = BossMissionRequest;
             var plotReq = ActivePlotRequest;
+            if (HudKit.Settling) return true; // the next paper is not read yet
             if (missionReq != null)
             {
+                var read = missionReq;
                 if (keyboard.eKey.wasPressedThisFrame) { if (CanApproveRequest(missionReq)) Approve(missionReq, true); }
                 else if (keyboard.rKey.wasPressedThisFrame && CanWaitForOneMore(missionReq)) WaitForOneMore(missionReq);
                 else if (keyboard.qKey.wasPressedThisFrame) DisbandParty(missionReq, "rechazado por el Jefe", refused: true, rejected: true);
+                if (BossMissionRequest != read) HudKit.Settle(); // a second press does not answer the next group
             }
             else if (plotReq != null)
             {
                 if (keyboard.eKey.wasPressedThisFrame) SellAskedPlot(plotReq);
                 else if (keyboard.rKey.wasPressedThisFrame && !plotReq.PlotNoOtherLeft) AskAnotherPlot(plotReq);
                 else if (keyboard.qKey.wasPressedThisFrame) CancelPlotRequest(plotReq);
+                if (ActivePlotRequest != plotReq) HudKit.Settle();
             }
             return true;
         }

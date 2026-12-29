@@ -73,7 +73,7 @@ namespace AdventurersGuild.Core
 
         static double FighterPower(Adventurer a, Random rng)
         {
-            double basePwr = (a?.Level ?? 1) * 10.0 + (a?.MainHand?.Damage ?? 8) * 1.5;
+            double basePwr = (a?.Level ?? 1) * 10.0 + (a?.MainHand != null ? WeaponHistoryRules.EffectiveDamage(a.MainHand) : 8) * 1.5;
             double luck = (rng?.NextDouble() ?? 0.5) * 18.0;
             return basePwr + luck;
         }

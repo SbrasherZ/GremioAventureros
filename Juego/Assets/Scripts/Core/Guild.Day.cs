@@ -118,13 +118,13 @@ namespace AdventurersGuild.Core
             double dt = Math.Max(0, seconds);
             DayPhase prevPhase = Phase;
             AdvanceNeeds(dt);
+            RestockByReceptionist(HoursOnDuty(dt / HourSeconds)); // before her shift can end: she worked those hours, also across a dawn
             DayTime += dt;
             if (DayTime < DaySeconds)
             {
                 ExpireReceptionists();
                 FinishBuilding(null);
                 ReceiveSupplies();
-                RestockByReceptionist(dt / HourSeconds);
                 int nextPhase = (int)Phase;
                 for (int w = (int)prevPhase + 1; w <= nextPhase; w++)
                     PostWave(w, rng, name, null, posted);
@@ -202,9 +202,13 @@ namespace AdventurersGuild.Core
         // The Crown posts no new contract while this many are open on the board (it reached 65 in two idle days).
         public const int MaxBoardContracts = 44;
         public const int TornContractReputation = ExpiredContractReputation; // per contract torn off the board
+        // The top rank of any contract of the Crown's or the rival's while the game is in alpha, whatever the guild's rank: what can
+        // be played today (author, 2026-12-29). Raise it, and set the weights below, when the next rank opens.
+        public const Rank MaxContractRank = Rank.E;
         // Absolute rank weights on the public board (F..S); rank S never appears on the public board (it goes to the Boss's office board, not built yet).
-        public const int ContractWeightF = 40;
-        public const int ContractWeightE = 28;
+        // Up to MaxContractRank they are the odds: from rank E on, one contract in five is E (author, 2026-12-29).
+        public const int ContractWeightF = 80;
+        public const int ContractWeightE = 20;
         public const int ContractWeightD = 18;
         public const int ContractWeightC = 9;
         public const int ContractWeightB = 5;
@@ -262,7 +266,7 @@ namespace AdventurersGuild.Core
 
         Rank RollContractRank(bool dungeon, Random rng)
         {
-            int maxRank = Math.Clamp(dungeon ? Math.Min((int)Rank, (int)MaxDungeonRank) : (int)Rank, 0, ContractRankWeights.Length - 1);
+            int maxRank = Math.Min((int)(dungeon ? MaxDungeonRank : Rank), (int)MaxContractRank);
             int total = 0;
             int last = 0;
             for (int i = 0; i <= maxRank; i++)
@@ -448,6 +452,9 @@ namespace AdventurersGuild.Core
             if (v.Approve) return new NoBossVerdict(true, ReceptionReason.None, null);
             return new NoBossVerdict(false, v.Below != null ? ReceptionReason.BelowRank : ReceptionReason.TooDangerous, v.Below);
         }
+
+        // No group with this adventurer in it would be let out on that contract, whatever the rest of the group is like.
+        public bool ReceptionAlwaysRefuses(Adventurer a, Mission m) => a.Rank < m.Rank && Policy != ReceptionPolicy.Trusting;
 
         // The automatic receptionist: with no Boss to hire anyone, a free one of the lowest tier stands at a window whenever none does.
         public bool EnsureAutoReceptionist(Random rng)
