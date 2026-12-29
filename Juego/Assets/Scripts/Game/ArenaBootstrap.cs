@@ -69,6 +69,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
     public static void ClearHandover()
     {
         BossGear = null;
+        GuildBootstrap.bannedViewerIds.Clear();
         BossGuild = null;
         ReturningBoss = null;
         PendingSiege = ReturningSiege = null;
@@ -135,6 +136,8 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
     public bool OutingLost => outingState == OutingState.Lost;
     public bool OutingEnded => outingState is OutingState.Won or OutingState.Lost or OutingState.Abandoned;
     public bool CoreRecoveredReadyToExit { get; private set; }
+    // The rooms still answer to E: until the outing ends and, with the core taken, until the player leaves with L.
+    bool CanExplore => outingState == OutingState.RoomActive || (CoreRecoveredReadyToExit && outingState == OutingState.Won);
     // Test equipment and levels (Alt + number, panel C) belong here only, never in a real outing.
     public bool PracticeArena => !IsGuildOuting && !InSiege;
     bool IsGuildOuting => ActiveOuting != null && !ActiveOuting.IsTest && !InStandaloneCrypt;
@@ -253,7 +256,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         if (ActiveOuting != null)
         {
             UpdateCryptFade();
-            if (outingState == OutingState.RoomActive || (CoreRecoveredReadyToExit && outingState == OutingState.Won))
+            if (CanExplore)
             {
                 if (CoreRecoveredReadyToExit && Keyboard.current != null && Keyboard.current.lKey.wasPressedThisFrame)
                 {
@@ -547,7 +550,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         }
         string waveName = DisplayText.WaveName((int)kind, WaveNames[(int)kind]);
         Banner(waveName + (kind == WaveKind.Mixed ? $" ({Loc.T("semilla", "seed")} {WaveSeed})" : ""), 2.5f);
-        Note(Loc.T($"Oleada: {waveName} · {specs.Count} enemigos", $"Wave: {waveName} · {specs.Count} enemies"));
+        Note(Loc.T($"Oleada: {waveName} · {SpanishText.Count(specs.Count, "enemigo", "enemigos")}", $"Wave: {waveName} · {SpanishText.Count(specs.Count, "enemy", "enemies")}"));
     }
 
     // An empty floor (keeping living companions), the player at full and where a wave starts (tests and screenshots spawn their own).
@@ -1211,8 +1214,9 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         if (e.Dueling) { DuelOver(e); return; }
         if (e.Ally)
         {
-            if (ActiveOuting != null && outingCompanions.TryGetValue(e, out var adv) && !outingFallen.Contains(adv))
+            if (ActiveOuting != null && ForestOutcome == null && outingCompanions.TryGetValue(e, out var adv) && !outingFallen.Contains(adv))
                 outingFallen.Add(adv);
+            if (InSiege && siegeDefenders.TryGetValue(e, out var defender)) activeSiege.Fallen.Add(defender.Name);
             Note($"{e.Name} cae");
             return;
         }
@@ -1312,6 +1316,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
             Note(Loc.T("Derrota", "Defeat"));
             return;
         }
+        if (InSiege) return; // TickSiege moves the fight to the town, or ends it there: no practice wave to restart
         Banner(Loc.T("Has caído. La oleada empieza de nuevo…", "You fell. Restarting wave…"), 2.5f);
         restartAt = Time.unscaledTime + 2.5f;
     }

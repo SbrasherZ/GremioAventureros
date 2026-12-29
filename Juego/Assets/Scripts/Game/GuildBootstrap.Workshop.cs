@@ -91,7 +91,7 @@ public partial class GuildBootstrap
         DrawGoods(page, goods, "");
     }
 
-    static string BagFullLine => Loc.T("Tu mochila está llena", "Your bag is full");
+    internal static string BagFullLine => Loc.T("Tu mochila está llena", "Your bag is full");
 
     // ---- Wooden arrows and bolts, out of the storeroom's planks (Guild.FletchStock) ----
 
@@ -237,15 +237,13 @@ public partial class GuildBootstrap
         seal.Text += "\n" + bonus;
         goods.Add(seal.Can(ByHand, () => CraftingMinigameHud.Open(new AlchemistCauldronSession(level, 1, rng.Next()), $"{DisplayText.Of(MainJob.Alchemist)} · {seal.Name}", done =>
         {
-            if (guild.Copper < SealBrewCost) return;
-            int made = 1 + ((AlchemistCauldronSession)done).BonusUnits, before = guild.PlayerMainJobLevel(MainJob.Alchemist);
-            guild.Copper -= SealBrewCost;
-            guild.PlayerGear.AddResource(CoreRules.PurifierSealId, made);
+            int made = guild.PayIntoPack(SealBrewCost, CoreRules.PurifierSealId, 1 + ((AlchemistCauldronSession)done).BonusUnits), before = guild.PlayerMainJobLevel(MainJob.Alchemist);
+            if (made <= 0) return;
             guild.GainPlayerMainJobExperience(MainJob.Alchemist, 20);
             RevealBrew(CoreRules.PurifierSealId, made, done);
             TellTradeLevel(MainJob.Alchemist, before);
             Save();
-        }), level <= 0 ? Loc.T("Falta el oficio", "Trade not learned") : guild.Copper < SealBrewCost ? Loc.T("No alcanza la caja", "The coffers fall short") : null, HudKit.Look.Gold));
+        }), level <= 0 ? Loc.T("Falta el oficio", "Trade not learned") : guild.PlayerGear.RoomFor(CoreRules.PurifierSealId) <= 0 ? BagFullLine : guild.Copper < SealBrewCost ? Loc.T("No alcanza la caja", "The coffers fall short") : null, HudKit.Look.Gold));
         DrawGoods(page, goods, "");
     }
 

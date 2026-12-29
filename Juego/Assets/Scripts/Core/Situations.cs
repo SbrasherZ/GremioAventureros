@@ -13,6 +13,9 @@ namespace AdventurersGuild.Core
         static readonly int FirstChoiceLevel = SkillTuning.UnlockLevels[1], UltimateLevel = SkillTuning.UnlockLevels[4];
         public const string NotPrefix = "no:", ListenerPrefix = "otro:", TraitPrefix = "rasgo:", KingdomPrefix = "reino:";
 
+        /// <summary>A house to sleep in: a bare plot or one still going up is not a home yet.</summary>
+        public static bool HasHouse(Guild g, Adventurer a) => g?.HomeOf(a) is Home h && h.Stage >= HomeStage.Cottage;
+
         static bool HasMemory(Adventurer a, params MemoryKind[] kinds) =>
             a.Memories != null && a.Memories.Entries.Any(m => m.HeardFrom == null && kinds.Contains(m.Kind));
 
@@ -31,7 +34,7 @@ namespace AdventurersGuild.Core
             ["confianza"] = (g, a) => a.RealNameKnown,
             ["enojado"] = (g, a) => Guild.IsAngryAtBoss(a),
             ["viewer"] = (g, a) => Guild.IsChatViewer(a),
-            ["casa"] = (g, a) => g.HomeOf(a) != null,
+            ["casa"] = HasHouse,
             ["pareja"] = (g, a) => g.PartnerOf(a) != null,
             ["pan"] = (g, a) => a.Bread > 0,
             ["cocinero"] = (g, a) => a.MainJobLevel(MainJob.Cook) > 0,

@@ -459,8 +459,8 @@ public partial class GuildBootstrap
                 return new[]
                 {
                     $"Ya conoces tu oficina y cómo amueblar el salón. Solo te falta el fondo inicial para poner en marcha «{guildName}».",
-                    $"La Corona me encargó entregarte 5 de plata ({Currency.Format(Guild.StartingCopper)}) para la caja del gremio. Administralos bien: sirven para mejoras, recepcionistas y lo que les compres a los aventureros. Tus cosas las pagas con tu propia plata, que ves en el inventario (Tab).",
-                    "Cuida el hambre y la sed: la sed baja tu estamina, y el hambre tu fuerza y tu maná. Para fabricar cosas aprende un oficio con su libro, que se vende en la tienda del mostrador. Cada oficio tiene su minijuego: al principio cuesta y con el nivel se vuelve más fácil.",
+                    $"La Corona me encargó entregarte 5 de plata ({Currency.Format(Guild.StartingCopper)}) para la caja del gremio. Adminístralos bien: sirven para mejoras, recepcionistas y lo que les compres a los aventureros. Tus cosas las pagas con tu propio dinero, que ves en el inventario (Tab).",
+                    "Cuida el hambre y la sed: la sed baja tu estamina, y el hambre tu fuerza y tu maná. Para fabricar cosas aprende un oficio con su libro: encárgalo en tu oficina, en Compras, y cuando llegue sácalo del almacén o ponlo a la venta en el mostrador. Cada oficio tiene su minijuego: al principio cuesta y con el nivel se vuelve más fácil.",
                 };
 
             case TutorialStep.NpcTutorial when guild != null && guild.StreamerMode: // author, 2026-12-03: the streamer's own step 6

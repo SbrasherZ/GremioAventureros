@@ -767,6 +767,8 @@ public sealed partial class ArenaBootstrap
 
         if (!Player || !Player.Alive) { CancelForestPickup(); return; }
 
+        if (ForestOutcome != null) { CancelForestPickup(); return; } // settled: nothing counts any more, however long the panel stays open
+
         UpdateForestNoiseWolves();
         UpdateForestDefend();
         UpdateForestEscort();
@@ -1252,7 +1254,7 @@ public sealed partial class ArenaBootstrap
 
     void OnForestEnemyKilled(ArenaEnemy e)
     {
-        if (!InForestOuting || ForestRun == null || e == null) return;
+        if (!InForestOuting || ForestRun == null || ForestOutcome != null || e == null) return;
         forestNoiseWolves.Remove(e);
         forestNoiseWolfTargets.Remove(e);
         forestWildlife.Remove(e);
@@ -1294,6 +1296,8 @@ public sealed partial class ArenaBootstrap
         ForestOutcome = ForestRun.Evaluate(groupFell, expired: false);
         outingState = ForestOutcome.Result == ErrandResult.Failed ? OutingState.Lost : OutingState.Won;
         if (Player) Player.InputEnabled = false;
+        foreach (var e in Enemies)
+            if (e) e.Passive = true; // he cannot defend himself behind the panel: nobody strikes any more
         Cursor.lockState = CursorLockMode.None;
         bool isTest = ActiveOuting == null || ActiveOuting.IsTest;
         if (!isTest)
@@ -1323,7 +1327,7 @@ public sealed partial class ArenaBootstrap
         string goalAndCarry = string.IsNullOrEmpty(repairMat)
             ? goalsLine
             : (string.IsNullOrEmpty(goalsLine) ? repairMat : $"{goalsLine} · {repairMat}");
-        string pen = PenDirectionText();
+        string pen = PenDirectionText() ?? FirstClueText();
         if (pen != null) goalAndCarry = string.IsNullOrEmpty(goalAndCarry) ? pen : $"{goalAndCarry} · {pen}";
         string progressText = string.IsNullOrEmpty(goalAndCarry)
             ? Loc.T($"Entrada a {dist:0} m", $"Entrance {dist:0} m")
@@ -1352,7 +1356,7 @@ public sealed partial class ArenaBootstrap
         {
             int hpCur = Mathf.CeilToInt(escortHealth);
             int hpMax = Mathf.CeilToInt(EscortMaxHealth);
-            string status = escortLost ? Loc.T("Mercader caído", "Merchant fallen") : Loc.T($"Salud mercader: {hpCur}/{hpMax}", $"Merchant HP: {hpCur}/{hpMax}");
+            string status = escortLost ? Loc.T("Escolta fallida", "Escort failed") : Loc.T($"Salud de tu escolta: {hpCur}/{hpMax}", $"Escort HP: {hpCur}/{hpMax}");
             topRightBottom = DrawTopRightLine(status, w, s, topRightBottom + Mathf.Round(4f * s));
             float barW = Mathf.Round(170f * s), barH = Mathf.Round(10f * s);
             var barRect = new Rect(w - barW - Mathf.Round(10f * s), topRightBottom + Mathf.Round(3f * s), barW, barH);
@@ -1532,7 +1536,7 @@ public sealed partial class ArenaBootstrap
             goalsH += Mathf.Ceil(UiTheme.WindowText.CalcHeight(new GUIContent(goalLines[i]), innerW)) + gap * 0.5f;
         float payH = Mathf.Ceil(UiTheme.WindowText.CalcHeight(new GUIContent(payLine), innerW));
         float footH = Mathf.Ceil(UiTheme.WindowSmall.CalcHeight(new GUIContent(footerLine), innerW));
-        string lootLine = ForestLootSummary();
+        string lootLine = ForestLootSummary(lost: forestGroupFell);
         float lootH = string.IsNullOrEmpty(lootLine) ? 0f : Mathf.Ceil(UiTheme.WindowText.CalcHeight(new GUIContent(lootLine), innerW)) + gap * 0.5f;
 
         float panelH = pad * 2f + titleH + resH + goalsH + lootH + payH + footH + gap * 5f;
@@ -1610,15 +1614,31 @@ public sealed partial class ArenaBootstrap
             var g = ForestRun.Errand.Goals[i];
             if (g != null && g.Kind == ErrandGoalKind.Herd && ForestRun.Done[i] < g.Count) { herdLeft = true; break; }
         }
-        if (!herdLeft) return null;
-        Vector3 to = forestSiteVisuals.PenWorldCenter - Player.transform.position;
+        if (!herdLeft || !System.Linq.Enumerable.Any(ForestRun.Sites, x => x.Kind == ErrandGoalKind.Herd && !x.Done && !x.Lost)) return null; // none left to bring in
+        string way = WayTo(forestSiteVisuals.PenWorldCenter);
+        return way == null ? null : Loc.T($"Corral a {way}", $"Pen {way}");
+    }
+
+    // The poster says where the trail starts; the prints lead from one clue to the next.
+    string FirstClueText()
+    {
+        if (ForestRun == null || ForestRun.NextClue != 0 || !TryGetTrackSiteWorld(0, out var place)) return null;
+        string way = WayTo(place);
+        return way == null ? null : Loc.T($"El rastro empieza a {way}", $"The trail starts {way}");
+    }
+
+    // "120 m, a la derecha": how far a place is and on which side of where the player looks; null when it is unknown or right here.
+    string WayTo(Vector3 place)
+    {
+        if (!Player || place == Vector3.zero) return null;
+        Vector3 to = place - Player.transform.position;
         to.y = 0f;
-        if (forestSiteVisuals.PenWorldCenter == Vector3.zero || to.sqrMagnitude < 0.01f) return null;
+        if (to.sqrMagnitude < 0.01f) return null;
         Vector3 look = Player.View ? Player.View.transform.forward : Player.transform.forward;
         look.y = 0f;
         float angle = Vector3.SignedAngle(look, to, Vector3.up);
         string side = Mathf.Abs(angle) <= 45f ? Loc.T("adelante", "ahead") : Mathf.Abs(angle) >= 135f ? Loc.T("atrás", "behind") : angle > 0f ? Loc.T("a la derecha", "to the right") : Loc.T("a la izquierda", "to the left");
-        return Loc.T($"Corral a {to.magnitude:0} m, {side}", $"Pen {to.magnitude:0} m {side}");
+        return Loc.T($"{to.magnitude:0} m, {side}", $"{to.magnitude:0} m {side}");
     }
 
     string FormatForestGoalsInline()
@@ -1661,7 +1681,7 @@ public sealed partial class ArenaBootstrap
             case ErrandGoalKind.Defend:
                 return Loc.T("Oleadas", "Waves");
             case ErrandGoalKind.Escort:
-                return Loc.T("Mercader llega", "Merchant escorted");
+                return Loc.T("Escolta a salvo", "Escort safe");
             case ErrandGoalKind.Investigate:
                 return Loc.T("Pistas", "Clues");
             case ErrandGoalKind.Nest:

@@ -354,7 +354,7 @@ public partial class GuildBootstrap
         int owned = OwnedCount(entry);
         if (Catalog[entry].building != null)
         {
-            rows.Add((Loc.T("Efecto", "Effect"), EffectOf(entry)));
+            rows.Add((Loc.T("Efecto", "Effect"), guild.AtFullEffect(Catalog[entry].building.Value) ? Loc.T("ya está al máximo: otro no suma nada", "already at its best: one more adds nothing") : EffectOf(entry)));
             rows.Add((Loc.T("Tienes", "Owned"), owned.ToString()));
         }
         else

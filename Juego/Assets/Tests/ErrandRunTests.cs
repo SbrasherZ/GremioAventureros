@@ -528,6 +528,12 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(2, surplus[WildlifeTuning.HideId], "Requested 5 units are delivered; 2 extra remain as surplus");
             Assert.AreEqual(2, surplus[WildlifeTuning.WoolId], "Unrelated wool stays intact");
 
+            // Half the job is paid by half: the client takes the units counted, not all it asked for.
+            var bring = errand.Goals.First(g => g.Kind == ErrandGoalKind.Game);
+            var partial = ErrandBoardTuning.ComputeSurplus(new Errand { Goals = new[] { bring } }, new Dictionary<string, int> { [bring.ItemId] = bring.Count },
+                ErrandResult.Partial, groupFell: false, done: new[] { bring.Count - 1 });
+            Assert.AreEqual(1, partial[bring.ItemId]);
+
             var exactSurplus = ErrandBoardTuning.ComputeSurplus(
                 errand,
                 new Dictionary<string, int> { [WildlifeTuning.HideId] = 5 },
