@@ -82,6 +82,9 @@ public class SiegeReturnTests : GuildSceneFixture
     [UnityTest, Timeout(120000)]
     public IEnumerator InvadersComeInTwoForEachDefender()
     {
+        // The Boss and one more: with the whole guild up the wave comes in at once and nobody is left waiting outside.
+        var fit = SiegeDefenceRules.Defenders(Game.Guild, null);
+        for (int i = 1; i < fit.Count; i++) fit[i].InjuredUntilDay = Game.Guild.Day + 2;
         Game.Guild.OverflowActive = true;
         Game.Guild.OverflowPressure = 100;
         Game.DefendGateInPerson();
@@ -89,9 +92,12 @@ public class SiegeReturnTests : GuildSceneFixture
         int Invaders() => arena.Enemies.FindAll(e => e && e.Alive && !e.Ally).Count;
         yield return WaitFor(() => (arena = Object.FindAnyObjectByType<ArenaBootstrap>()) && arena.InSiege && Invaders() > 0, "the siege");
         int limit = SiegeQueue.Limit(1 + arena.Enemies.FindAll(e => e && e.Alive && e.Ally).Count);
-        Assert.AreEqual(Mathf.Min(limit, SiegeWaveRules.WaveEnemies), Invaders());
-        arena.Enemies.Find(e => e && e.Alive && !e.Ally).Hurt(1e6f, "prueba");
-        yield return WaitFor(() => Invaders() >= limit, "the next one");
+        Assert.Less(limit, SiegeWaveRules.WaveEnemies, "some must still be waiting outside");
+        Assert.AreEqual(limit, Invaders());
+        var first = arena.Enemies.FindAll(e => e && !e.Ally);
+        first[0].Hurt(1e6f, "prueba");
+        yield return WaitFor(() => arena.Enemies.Exists(e => e && !e.Ally && !first.Contains(e)), "the next one");
+        Assert.LessOrEqual(Invaders(), limit);
         ArenaBootstrap.ToGuild();
         yield return WaitFor(() => Object.FindAnyObjectByType<GuildBootstrap>() && ArenaBootstrap.ReturningSiege == null, "the hall");
     }
