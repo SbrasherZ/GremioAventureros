@@ -701,7 +701,7 @@ namespace AdventurersGuild.Core
                 if (me == null)
                 {
                     AddBossRelation(a, OutingRelationGain);
-                    a.Memories.Add(MemoryKind.OutingWithBoss, Memory.BossId, m.Name, Day, Feeling.Pride, MemoryWeights.OutingWithBoss);
+                    a.Memories.Add(MemoryKind.OutingWithBoss, Memory.BossId, MemoryPlaceOf(m), Day, Feeling.Pride, MemoryWeights.OutingWithBoss);
                 }
                 if (IsFallen(a))
                 {

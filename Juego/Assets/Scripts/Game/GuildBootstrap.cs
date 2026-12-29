@@ -3008,7 +3008,7 @@ public partial class GuildBootstrap : MonoBehaviour
 
     public void SayConversationTurn(AdventurerNpc speaker, Conversation conv, int turn, AdventurerNpc listener, Dictionary<string, string> data = null) =>
         ShowBubble(speaker, Conversations.Turn(conv, turn, DisplayText.Gendered(speaker.Data, "o", "a"), listener.Data.ShownName,
-            ClassWord(speaker.Data), ClassWord(listener.Data), data), (float)NeedsTuning.ChatLineSeconds);
+            ClassWord(speaker.Data), ClassWord(listener.Data), data, DisplayText.Gendered(listener.Data, "o", "a")), (float)NeedsTuning.ChatLineSeconds);
 
     public const double StrollBubbleChance = 0.25, BackBubbleChance = 0.2;
 
