@@ -1247,7 +1247,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
             for (int i = 0; i < ActiveOuting.Party.Length && i < outingCompanionExperience.Length; i++)
                 if (ActiveOuting.Party[i] != null && !outingFallen.Contains(ActiveOuting.Party[i]))
                     outingCompanionExperience[i] += xp;
-        if (xp > 0) Floating(e, $"+{xp} exp", new Color(0.6f, 1f, 0.6f));
+        if (xp > 0) Floating(e, $"+{(IsGuildOuting ? bossXp : xp)} exp", new Color(0.6f, 1f, 0.6f)); // what the summary will add up
         Note(xp > 0 ? $"{e.Name} derrotado: +{xp} de experiencia" : $"{e.Name} derrotado");
         if (IsGuildOuting && !InForestOuting && !InCrypt && OutingPlan != null)
         {

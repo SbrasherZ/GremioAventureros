@@ -618,7 +618,7 @@ public partial class GuildBootstrap
             ShowBubble(asker, offer.Selling ? "Quiero vender" : "Quiero comprar");
             req.NextBubbleAt = Time.time + RequestBubbleEvery;
         }
-        if (showTradeNote) return; // deciding is not waiting
+        if (showTradeNote || showShowcaseMenu) return; // deciding is not waiting, nor is looking at the prices from its paper
         req.QueueWait += Time.deltaTime;
         if (req.QueueWait < req.PatienceCap) return;
         Log($"{asker.Data.ShownName} se cansó de esperar en el mostrador", LogTab.Sales, asker.Data);
@@ -664,7 +664,6 @@ public partial class GuildBootstrap
         var a = req.Offer.Adventurer;
         Log($"El Jefe rechazó la {(req.Offer.Selling ? "venta" : "compra")} de {a.ShownName}", LogTab.Sales, a);
         EndTradeRequest(req);
-        HudKit.Settle(); // a second Q would turn away the group in line, whose paper nobody has opened
     }
 
     // Answered or timed out: the asker leaves and waits before asking again.
@@ -692,6 +691,7 @@ public partial class GuildBootstrap
     {
         if (!showTradeNote) return;
         showTradeNote = false;
+        HudKit.Settle(); // a second Q would turn away the group in line, whose paper nobody has opened
         ResetTradeSelection();
         Cursor.lockState = chatOpen ? CursorLockMode.None : CursorLockMode.Locked;
     }

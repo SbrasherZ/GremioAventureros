@@ -200,8 +200,7 @@ public static class BoardNotices
 
     static string DaysLine(int daysLeft) =>
         daysLeft == ContractList.NoDeadline ? "Sin plazo"
-        : daysLeft <= 0 ? "Vence hoy"
-        : daysLeft == 1 ? "Queda 1 día"
+        : daysLeft <= 1 ? "Vence hoy" // it leaves at the next dawn, as the board's window says
         : $"Quedan {daysLeft} días";
 
     static List<string> WrapName(string name, int maxChars, int maxLines)

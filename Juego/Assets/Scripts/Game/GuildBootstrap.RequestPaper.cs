@@ -182,6 +182,7 @@ public partial class GuildBootstrap
         else if (cancel) CancelPlotRequest(plot);
         else if (contracts) OpenContractsMenu();
         else if (leave) BeginExitCounterMode();
+        if (approve || wait || reject || sell || cancel) HudKit.Settle(); // the next paper comes under the mouse
     }
 
     bool DrawCounterQueue(CounterRequest shown, bool withLeave, ref bool leave)

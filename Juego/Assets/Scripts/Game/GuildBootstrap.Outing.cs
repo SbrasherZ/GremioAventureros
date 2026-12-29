@@ -1054,7 +1054,7 @@ public partial class GuildBootstrap
         int totalPaid = errandOutcome.Result == ErrandResult.Completed
             ? mission.Reward
             : errandOutcome.Result == ErrandResult.Partial
-                ? (int)Math.Round(mission.Reward * progress)
+                ? (int)Math.Round(mission.Reward * progress, MidpointRounding.AwayFromZero)
                 : 0;
 
         var livingParty = settlementParty.FindAll(a => !dead.Contains(a));
