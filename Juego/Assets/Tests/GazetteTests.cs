@@ -135,5 +135,23 @@ namespace AdventurersGuild.Core.Tests
             }
             Assert.GreaterOrEqual(fronts.Distinct().Count(), 6);
         }
+
+        // On a stream a name that was taken down cannot come back at dawn on the front page.
+        [Test]
+        public void ANameTakenDownIsInNoPage()
+        {
+            var (g, paper, a, b) = Town();
+            paper.Hear(Back(MissionResult.Success, a, b));
+            paper.Print(1, new Random(1));
+            paper.Hear(Back(MissionResult.Success, a));
+            paper.Hear(Back(MissionResult.Success, b, a));
+            g.Adventurers.Remove(a);
+            paper.ScrubName("Ana", null, "alguien");
+            bool Named(GazetteIssue i) => i.Briefs.Append(i.Front).Any(x => new[] { x.TitleEs, x.TextEs, x.TitleEn, x.TextEn }.Any(t => t.Contains("Ana")) || x.Who == a);
+            Assert.IsFalse(Named(paper.Last), "yesterday's");
+            var next = paper.Print(2, new Random(1));
+            Assert.IsFalse(Named(next), "tomorrow's");
+            Assert.IsFalse(next.Briefs.Append(next.Front).Any(x => x.Kind == GazetteKind.Left), "no farewell");
+        }
     }
 }

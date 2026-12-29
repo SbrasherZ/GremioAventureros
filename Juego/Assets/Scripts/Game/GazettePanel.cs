@@ -32,6 +32,8 @@ public sealed class GazettePanel : GuildPanel
 
     public bool Print(int dayTold) => gazette.Of == guild && gazette.Print(dayTold, rng) != null;
 
+    public void ScrubName(string oldName, string newName, string removedText) => gazette.ScrubName(oldName, newName, removedText);
+
     static float P(float v) => HudKit.Px(v);
 
     public override void Draw()

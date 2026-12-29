@@ -105,6 +105,26 @@ namespace AdventurersGuild.Core
             heard.Add(new Item { Kind = won ? GazetteKind.Victory : GazetteKind.Failure, Who = r.Party[0], Group = r.Party.Count > 1, Slots = slots });
         }
 
+        /// <summary>A moderator renamed somebody (newName) or took them out (newName null): no page, printed or to come, keeps that name.</summary>
+        public void ScrubName(string oldName, string newName, string removedText)
+        {
+            if (string.IsNullOrEmpty(oldName)) return;
+            string Clean(string text) => text == null ? null : ActivityLog.ReplaceWholeWord(text, oldName, newName ?? removedText);
+            if (newName == null)
+            {
+                heard.RemoveAll(i => i.Who?.Name == oldName);
+                if (before != null) foreach (var gone in before.Keys.Where(a => a.Name == oldName).ToList()) before.Remove(gone); // no farewell on the front page
+            }
+            foreach (var i in heard)
+                foreach (var slot in i.Slots.Keys.ToList()) i.Slots[slot] = Clean(i.Slots[slot]);
+            if (Last == null) return;
+            foreach (var article in Last.Briefs.Append(Last.Front))
+            {
+                (article.TitleEs, article.TextEs, article.TitleEn, article.TextEn) = (Clean(article.TitleEs), Clean(article.TextEs), Clean(article.TitleEn), Clean(article.TextEn));
+                if (newName == null && article.Who?.Name == oldName) article.Who = null;
+            }
+        }
+
         /// <summary>At dawn. Null when nothing worth telling happened. Then it starts to look at the new day.</summary>
         public GazetteIssue Print(int dayTold, Random rng)
         {
