@@ -215,5 +215,29 @@ namespace AdventurersGuild.Core.Tests
             var oldGuild = SaveFormat.Restore(oldData);
             Assert.IsEmpty(oldGuild.Events);
         }
+
+        // It asked for 41 ingots of cursed steel in 10 days: only rank A and S foes leave them, and the contracts stop at E.
+        [TestCase(Rank.F)]
+        [TestCase(Rank.E)]
+        public void TheCrownOrdersOnlyWhatTheGuildsContractsCanBringHome(Rank rank)
+        {
+            var story = NarrativeData.Parse(System.IO.File.ReadAllText(System.IO.Path.Combine(UnityEngine.Application.dataPath, "Resources", "Narrativa.json")));
+            bool Open(string ranks) => string.IsNullOrEmpty(ranks) || ranks.Contains("F") || rank == Rank.E && ranks.Contains("E");
+            var reachable = new HashSet<string>(story.Enemies.Where(e => Open(e.Ranks)).Select(e => e.Drop).Concat(story.Places.Where(p => Open(p.Ranks)).Select(p => p.Drop)).Where(d => !string.IsNullOrEmpty(d)));
+            int orders = 0;
+            for (int s = 1; s <= 10; s++)
+            {
+                var g = new Guild { Rank = rank, Story = story, Kingdom = KingdomId.Corvenna, Seed = s * 31, Copper = 5000 };
+                var rng = new Random(s * 977);
+                for (int d = 0; d < 60; d++)
+                {
+                    var dawn = g.Advance(Guild.DaySeconds, rng, (r, dungeon, night) => "Contrato");
+                    if (dawn?.OrderStarted == null) continue;
+                    orders++;
+                    Assert.IsTrue(reachable.Contains(dawn.OrderStarted), dawn.OrderStarted);
+                }
+            }
+            Assert.Greater(orders, 5);
+        }
     }
 }

@@ -983,6 +983,7 @@ public partial class GuildBootstrap
         if (IsCounter(entryIndex)) GuildHall.ClearCounterPlacement();
         if (piece == GuildHall.HallBoard)
             GuildHall.SetHallBoard(null, Vector3.zero, 0f);
+        if (entry.building == null && entry.model == FurnitureType.BossDesk) GuildHall.SetBossChairPlacement(Vector3.zero, null); // another desk standing takes over below
         piece.SetActive(false);
         Destroy(piece);
         placed.RemoveAt(index);

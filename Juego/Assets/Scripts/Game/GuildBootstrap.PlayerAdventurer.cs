@@ -140,7 +140,7 @@ public partial class GuildBootstrap
         if (m == null) return "Ese contrato ya no está";
         bool playableErrand = ErrandBoardTuning.IsPlayableErrand(m);
         if ((!m.IsDungeon || m.IsAscension) && !playableErrand)
-            return "Solo puedes tomar mazmorras o encargos de bosque de rango F";
+            return NotInPerson(m) ? CaveJobNote : Loc.T("Solo puedes tomar mazmorras y encargos de bosque o pradera", "You can only take dungeons and forest or meadow errands");
         if (party.Count > 0)
         {
             if (party[0] == me) return "Ya estás armando un grupo";

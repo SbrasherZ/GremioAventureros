@@ -52,11 +52,18 @@ namespace AdventurersGuild.Core
         List<Resource> CrownOrderCandidates()
         {
             if (Story == null) return new List<Resource>();
+            // Only what the contracts open to the guild can bring home: it asked for cursed steel, which nobody can reach yet.
+            bool Open(string ranks)
+            {
+                for (var r = Rank.F; r <= Rank && r <= MaxContractRank; r++)
+                    if (NarrativeData.InRank(ranks, r)) return true;
+                return false;
+            }
             var dropped = new HashSet<string>(StringComparer.Ordinal);
             foreach (var p in Story.Places)
-                if (!string.IsNullOrEmpty(p.Drop)) dropped.Add(p.Drop);
+                if (!string.IsNullOrEmpty(p.Drop) && Open(p.Ranks)) dropped.Add(p.Drop);
             foreach (var e in Story.Enemies)
-                if (!string.IsNullOrEmpty(e.Drop)) dropped.Add(e.Drop);
+                if (!string.IsNullOrEmpty(e.Drop) && Open(e.Ranks)) dropped.Add(e.Drop);
             var candidates = new List<Resource>();
             foreach (var id in dropped.OrderBy(id => id, StringComparer.Ordinal))
             {

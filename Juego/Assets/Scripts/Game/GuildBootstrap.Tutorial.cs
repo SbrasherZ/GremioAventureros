@@ -81,7 +81,7 @@ public partial class GuildBootstrap
         && !showPartyNote && !showPlotNote && !showTradeNote && !MapOpen && !ReturnSummaryOpen && !chatOpen;
 
     bool TutorialDialogueVisible => BossTutorialActive && tutorialDialogueOpen && TutorialOverlaysClear;
-    bool TutorialHintVisible => BossTutorialActive && !tutorialSkipConfirm && !TutorialDialogueVisible && TutorialOverlaysClear && guild.Tutorial.RequiresPlayerAction;
+    bool TutorialHintVisible => BossTutorialActive && !tutorialSkipConfirm && !TutorialDialogueVisible && TutorialOverlaysClear && OpenedPanel == Panel.None && guild.Tutorial.RequiresPlayerAction;
 
     void ResetTutorialState(bool startActive)
     {
@@ -172,7 +172,8 @@ public partial class GuildBootstrap
         {
             Log($"La Corona entregó {Currency.Format(Guild.StartingCopper)} como capital inicial del gremio", LogTab.Town);
             ShowFloatingNote(Loc.T($"Tutorial saltado. Recibiste {Currency.Format(Guild.StartingCopper)} y ", $"Tutorial skipped. You received {Currency.Format(Guild.StartingCopper)} and ")
-                + (guild.StreamerMode ? Loc.T("tus viewers ya pueden entrar con !unirse.", "your viewers can now come in with !unirse.") : Loc.T("los aventureros ya empiezan a llegar.", "the adventurers are on their way.")));
+                + (guild.StreamerMode ? Loc.T("tus viewers ya pueden entrar con !unirse.", "your viewers can now come in with !unirse.") : Loc.T("los aventureros ya empiezan a llegar.", "the adventurers are on their way."))
+                + (GuildHall.HallBoard && GuildHall.HasCounterPlaced ? "" : Loc.T(" Coloca el Tablón y el Mostrador (B → Funcionales, gratis): sin ellos nadie toma misiones.", " Place the Contract Board and the Counter (B → Functional, free): without them nobody takes contracts.")));
         }
         BeginStaggeredArrivals();
         if (TutorialOverlaysClear)
@@ -431,7 +432,7 @@ public partial class GuildBootstrap
         var profile = KingdomAdvisors.For(guild.Kingdom);
         string guildName = string.IsNullOrWhiteSpace(guild?.Name) ? Guild.DefaultGuildName : guild.Name;
         string realmPhrase = guild != null && Kingdoms.IsPlayable(guild.Kingdom)
-            ? $"en {Kingdoms.Of(guild.Kingdom).Name}"
+            ? (guild.Kingdom == KingdomId.Ondar ? "en la " : "en ") + Kingdoms.Of(guild.Kingdom).Name
             : "en estas tierras";
 
         switch (step)
@@ -470,7 +471,7 @@ public partial class GuildBootstrap
                 return new[]
                 {
                     "¡Escucha! El círculo se activó, pero este gremio no se llena con desconocidos: se llena con la gente de tu mundo que te está mirando.",
-                    "Conecta tu canal en Pausa → Opciones → Twitch o Kick. Ellos entran escribiendo !unirse y una clase, por ejemplo «!unirse guerrero».",
+                    "Conecta tu canal en Pausa → Opciones → Stream (Twitch o Kick). Ellos entran escribiendo !unirse y una clase, por ejemplo «!unirse guerrero».",
                     "Aprieta F4 para mostrarles los comandos. Lo que el gremio les responde sale en el panel de abajo a la izquierda.",
                     "¿Pocos viewers? Ven al círculo de invocación y aprieta E para traer un reencarnado. Las mesas y el rango del gremio dan más lugar.",
                     "Para las mazmorras arman grupo frente al mostrador y esperan tu permiso (E). Si quieres salir tú, elige misión en el tablón o con O y cruza el portón. No dejes mazmorras abandonadas: tarde o temprano mandan una horda al pueblo.",
@@ -658,7 +659,7 @@ public partial class GuildBootstrap
                 }
                 else
                 {
-                    body = "Acércate al Cristal de vocación, frente al círculo, y aprieta E para elegir tu clase. (Esc → Saltar tutorial)";
+                    body = (building ? "Aprieta B para dejar de construir. " : "") + "Acércate al Cristal de vocación, frente al círculo, y aprieta E para elegir tu clase. (Esc → Saltar tutorial)";
                     markerWorld = GuildHall.CrystalSpot + Vector3.up * CrystalMarkerHeight;
                     markerLabel = $"▼ {Loc.T("Cristal de vocación", "Vocation Crystal")} · {CrystalDistance:0} m";
                     hideMarker = AtClassCrystal;

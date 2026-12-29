@@ -111,7 +111,7 @@ namespace AdventurersGuild.Core
 
         // What can be met at night at this rank: what only comes out then, what sleeps and what the night strengthens.
         public List<Enemy> NightEnemies(Rank rank) => Enemies.FindAll(e => InRank(e.Ranks, rank) && (e.Night || e.Sleeps || e.Undead));
-        static bool InRank(string ranks, Rank rank) => string.IsNullOrEmpty(ranks) || ranks.Contains(rank.ToString());
+        internal static bool InRank(string ranks, Rank rank) => string.IsNullOrEmpty(ranks) || ranks.Contains(rank.ToString());
 
         // Night entries for a night mission when there are any; never for a day one.
         static List<T> ForTime<T>(List<T> all, Predicate<T> night, bool atNight)

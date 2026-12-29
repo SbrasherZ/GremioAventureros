@@ -288,7 +288,9 @@ public sealed partial class ArenaBootstrap
         MainThreadWatchdog.Mark("forest: built, first frames");
         OutingGateOpen = false;
         outingState = OutingState.RoomActive;
-        Banner($"{errand.Title}\n— {errand.SignerName}", ForestGameTuning.StartBannerSeconds);
+        // One map in four has no room for the cave the paper speaks of: the bear is at a lair in the open.
+        string bearOut = errand.TemplateId == "oso_de_la_cueva" && !ForestRun.BeastInDen ? Loc.T("\nEl oso salió de su cueva: búscalo entre los árboles", "\nThe bear has left its cave: look for it among the trees") : "";
+        Banner($"{errand.Title}\n— {errand.SignerName}{bearOut}", ForestGameTuning.StartBannerSeconds);
         Note(errand.Body);
     }
 

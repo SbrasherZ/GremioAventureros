@@ -8,7 +8,7 @@ public partial class GuildBootstrap
     {
         string advisor = KingdomAdvisors.For(guild.Kingdom).Name;
         string guildName = string.IsNullOrWhiteSpace(guild.Name) ? Guild.DefaultGuildName : guild.Name;
-        string realm = Kingdoms.IsPlayable(guild.Kingdom) ? $"in {Kingdoms.Of(guild.Kingdom).Name}" : "in these lands";
+        string realm = Kingdoms.IsPlayable(guild.Kingdom) ? $"in {(guild.Kingdom == KingdomId.Ondar ? "the " : "")}{KingdomName(Kingdoms.Of(guild.Kingdom))}" : "in these lands";
         switch (step)
         {
             case TutorialStep.Welcome:
@@ -45,7 +45,7 @@ public partial class GuildBootstrap
                 return new[]
                 {
                     "Listen! The circle has woken up, but this guild does not fill with strangers: it fills with the people of your world who are watching you.",
-                    "Connect your channel under Pause → Options → Twitch or Kick. They come in by typing !unirse and a class, for example «!unirse guerrero».",
+                    "Connect your channel under Pause → Options → Stream (Twitch or Kick). They come in by typing !unirse and a class, for example «!unirse guerrero».",
                     "Press F4 to show them the commands. What the guild answers appears in the panel at the bottom left.",
                     "Few viewers? Come to the summoning circle and press E to bring in someone reborn. Tables and the guild's rank make more room.",
                     "For dungeons they form a party in front of the counter and wait for your permission (E). To go out yourself, choose a contract at the board or with O and walk through the gate. Do not leave dungeons abandoned: sooner or later they send a horde to the town.",
@@ -84,7 +84,7 @@ public partial class GuildBootstrap
         return step switch
         {
             TutorialStep.ClassCrystal => (title("Verify your class"), GuildHall.HasCrystalPlaced
-                ? "Walk up to the Vocation Crystal, in front of the circle, and press E to choose your class." + Skip
+                ? (building ? "Press B to stop building. " : "") + "Walk up to the Vocation Crystal, in front of the circle, and press E to choose your class." + Skip
                 : "Press B → Functional and place the Vocation Crystal (free) wherever you like; then press E at it. (H: furniture guide)"),
             TutorialStep.BossDesk => (title("Open the Guildmaster's office"), GuildHall.HasBossChairPlaced
                 ? (building ? "Press B to stop building. " : "") + "Go to your desk, sit in the Guildmaster's Chair (E) and press E again." + Skip
