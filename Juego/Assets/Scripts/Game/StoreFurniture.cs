@@ -65,7 +65,7 @@ public sealed class StoreShelf : StoreFurniture
         [Guild.StoneId] = "bloque_piedra", [Guild.WoodId] = "tablones_roble", ["lana"] = "saco", ["lino"] = "saco", ["cuero"] = "piel_lobo",
         ["piel_oso"] = "piel_lobo", ["garra_oso"] = "garra_necrofago", ["pocion_menor"] = "pocion", ["pocion_mana_menor"] = "pocion_mana",
         ["pocion_vigor_menor"] = "pocion_vigor", ["libro_herrero"] = "libro_cocinero", ["libro_curtidor"] = "libro_cocinero",
-        ["libro_sastre"] = "libro_cocinero", ["libro_alquimista"] = "libro_cocinero", ["fragmento_nucleo"] = "Objetos/fragmento_comun",
+        ["libro_sastre"] = "libro_cocinero", ["libro_tasador"] = "libro_cocinero", ["libro_alquimista"] = "libro_cocinero", ["fragmento_nucleo"] = "Objetos/fragmento_comun",
         ["piedra_pulida"] = "bloque_piedra", ["asta"] = "colmillo_curvo", ["manzana"] = "saco", ["hongo"] = "saco", ["baya"] = "saco",
         ["zanahoria"] = "saco", ["repollo"] = "saco", ["papa"] = "saco",
     };
