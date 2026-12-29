@@ -13,9 +13,9 @@ Duet programa reglas en la nube y no puede abrir Unity. Neon prueba en Unity. El
 ## Ahora mismo
 | Pull request | Estado |
 |---|---|
-| 1 a 13, 15 a 17, 19 a 22 | Aprobados por Neon, listos para unir |
+| 1 a 13, 15 a 17, 19 a 26 | Aprobados por Neon, listos para unir |
 | 14 oleadas del asedio | Pasa las pruebas. Al autor le falta mirar el tamaño y la vida del último Hobgoblin, y el premio |
-| 23 cuevas, 24 precios, 25 repaso, 26 primera hora, 27 grupos de fuera | Por probar, en ese orden |
+| 27 grupos de fuera, 28 combate, 29 encargos, 30 simulador (no entra en el juego) | Por probar, en ese orden |
 
 ## Preguntas abiertas
 
