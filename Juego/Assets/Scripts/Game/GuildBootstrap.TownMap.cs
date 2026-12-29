@@ -1135,10 +1135,12 @@ public partial class GuildBootstrap
             : Loc.T("Demoler (devuelve la mitad)", "Demolish (50% refund)");
         if (GUILayout.Button(demolishLabel, UiTheme.Button, GUILayout.Height(btnH)))
         {
-            if (confirmingSiteDemolish)
-                DemolishSelectedSite();
-            else
+            if (!confirmingSiteDemolish)
+            {
                 confirmingSiteDemolish = true;
+                HudKit.Settle(); // the question is read before it is answered
+            }
+            else if (!HudKit.Settling) DemolishSelectedSite();
         }
     }
 }

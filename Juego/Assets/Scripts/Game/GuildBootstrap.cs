@@ -1101,7 +1101,7 @@ public partial class GuildBootstrap : MonoBehaviour
         renameInput = "";
         renameError = null;
         focusRename = false;
-        if (wasOpen && !showBossMenu && !showPause && !chatOpen && !showLog && !showPartyNote && !showPlotNote && !showTradeNote && !counterMode && !ReturnSummaryOpen && !MapOpen && !showOuting)
+        if (wasOpen && !showBossMenu && !showPause && !chatOpen && !showLog && !showPartyNote && !showPlotNote && !showTradeNote && !counterMode && !ReturnSummaryOpen && !MapOpen && !showOuting && OpenedPanel == Panel.None)
             Cursor.lockState = CursorLockMode.Locked;
     }
 
@@ -3680,8 +3680,12 @@ public partial class GuildBootstrap : MonoBehaviour
                 if (confirming) GUI.contentColor = UiTheme.WarningColor;
                 if (UiTheme.FitButton(confirming ? Loc.T("Confirmar quitar", "Confirm remove") : Loc.T("Quitar del gremio", "Dismiss from guild"), UiTheme.Button, actionBtnH))
                 {
-                    if (confirming) doRemove = true;
-                    else confirmRemoveAdventurer = a;
+                    if (!confirming)
+                    {
+                        confirmRemoveAdventurer = a;
+                        HudKit.Settle(); // the question is read before it is answered
+                    }
+                    else if (!HudKit.Settling) doRemove = true;
                 }
                 GUI.contentColor = prevCol;
                 GUILayout.EndHorizontal();
