@@ -19,7 +19,9 @@ public partial class ArenaBootstrap
             if (k.escapeKey.wasPressedThisFrame) CloseOutingPause();
             return true;
         }
-        if (PracticeArena || !k.escapeKey.wasPressedThisFrame || BuildPanelOpen || !Player.Alive) return false;
+        if ((ActiveOuting == null && !InSiege) || !k.escapeKey.wasPressedThisFrame || BuildPanelOpen) return false;
+        bool testOver = ActiveOuting != null && ActiveOuting.IsTest && ForestOutcome != null; // its result says that Esc goes back
+        if (!Player.Alive && !testOver) return false;
         outingPauseOpen = true;
         GameSettings.SetMenuFrameCap(true);
         Fx.EndHitStop();
