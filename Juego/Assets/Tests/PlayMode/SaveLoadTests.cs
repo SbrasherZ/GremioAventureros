@@ -98,7 +98,7 @@ public class SaveLoadTests : GuildSceneFixture
         yield return Press(Key.N);
         Assert.AreEqual(1, Game.Guild.BuiltCount(Building.Table), "N twice must not start over");
         typeof(GuildBootstrap).GetMethod("NewGame", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
-            .Invoke(Game, new object[] { false, KingdomId.None, null, false, false, null, false });
+            .Invoke(Game, new object[] { false, KingdomId.None, null, false, false, null, false, false });
         yield return null;
         Assert.AreEqual(0, Game.Guild.BuiltCount(Building.Table));
         Assert.AreEqual(500, Game.Guild.Copper);
