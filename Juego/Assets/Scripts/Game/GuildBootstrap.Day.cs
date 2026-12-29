@@ -589,6 +589,7 @@ public partial class GuildBootstrap
 
     void ReceptionKeys(Keyboard keyboard)
     {
+        if (building) return; // H there is the build guide
         if (AdventurerMode) return; // policy and hiring are the Boss's; the automatic receptionist needs neither
         if (keyboard.hKey.wasPressedThisFrame)
         {

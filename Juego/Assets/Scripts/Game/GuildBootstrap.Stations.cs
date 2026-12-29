@@ -11,34 +11,50 @@ public partial class GuildBootstrap
 {
     const float StationReach = 2.4f;
 
-    FurnitureType? NearestStation(out Transform stationTransform)
+    // What E acts on among the pieces, the mascot and the tavern's messes: of those in reach and in front, only the one looked at.
+    (FurnitureType? type, Transform piece, TavernMess mess, bool pet) LookedAt()
     {
-        stationTransform = null;
-        if (!player) return null;
-        Vector3 p = player.transform.position;
-        float bestSq = StationReach * StationReach;
-        FurnitureType? best = null;
-        for (int i = 0; i < placed.Count; i++)
+        (FurnitureType? type, Transform piece, TavernMess mess, bool pet) best = default;
+        if (!player) return best;
+        float bestAngle = float.PositiveInfinity;
+        bool Closer(Vector3 spot, float reach)
         {
-            var m = Catalog[placed[i].entry].model;
-            if (m is not (FurnitureType.RunicAnvil or FurnitureType.KitchenHearth or FurnitureType.AuctionPodium or FurnitureType.TailorTable)) continue;
-            var go = placed[i].piece;
-            if (!go) continue;
-            Vector3 d = p - go.transform.position;
-            float sq = d.x * d.x + d.z * d.z;
-            if (sq <= bestSq)
-            {
-                bestSq = sq;
-                best = m;
-                stationTransform = go.transform;
-            }
+            Vector3 to = spot - player.transform.position;
+            to.y = 0f;
+            if (to.sqrMagnitude > reach * reach || !Facing(spot)) return false;
+            float angle = cam && to.sqrMagnitude >= 0.01f ? Vector3.Angle(new Vector3(cam.forward.x, 0f, cam.forward.z), to) : 0f;
+            if (angle >= bestAngle) return false;
+            bestAngle = angle;
+            return true;
         }
+        foreach (var p in placed)
+        {
+            if (!p.piece) continue;
+            var type = Catalog[p.entry].model;
+            float reach = type switch
+            {
+                FurnitureType.RunicAnvil or FurnitureType.KitchenHearth or FurnitureType.AuctionPodium or FurnitureType.TailorTable => StationReach,
+                FurnitureType.PurificationAltar => AltarPanel.AltarReach,
+                FurnitureType.DisplayMannequin => MannequinPanel.MannequinReach,
+                _ => 0f,
+            };
+            if (reach > 0f && Closer(p.piece.transform.position, reach)) best = (type, p.piece.transform, null, false);
+        }
+        foreach (var m in TavernService.Messes)
+            if (!m.Cleaned && Closer(new Vector3(m.X, 0f, m.Z), TavernMessReach)) best = (null, null, m, false);
+        if (activePetGo && Closer(activePetGo.transform.position, PetReach)) best = (null, null, null, true);
         return best;
+    }
+
+    internal Transform LookedAtPiece(FurnitureType type)
+    {
+        var at = LookedAt();
+        return at.type == type ? at.piece : null;
     }
 
     void UpdateStations(Keyboard k)
     {
-        if (k == null || !k.eKey.wasPressedThisFrame || !CanOpenPanel || NearestStation(out _) is not FurnitureType station) return;
+        if (k == null || !k.eKey.wasPressedThisFrame || !CanOpenPanel || LookedAt().type is not FurnitureType station) return;
         switch (station)
         {
             case FurnitureType.RunicAnvil:
@@ -59,13 +75,15 @@ public partial class GuildBootstrap
     void DrawStationPrompt()
     {
         if (!CanOpenPanel) return;
-        var st = NearestStation(out _);
+        var st = LookedAt().type;
         if (st == null) return;
         string msg = st.Value switch
         {
             FurnitureType.RunicAnvil => Loc.T("[E] Usar Yunque Rúnico [F9]", "[E] Use Runic Anvil [F9]"),
             FurnitureType.KitchenHearth => Loc.T("[E] Usar Fogón de Cocina [F5]", "[E] Use Kitchen Hearth [F5]"),
             FurnitureType.TailorTable => Loc.T("[E] Usar la mesa de sastre", "[E] Use the tailor's table"),
+            FurnitureType.PurificationAltar => Loc.T("[E] Usar el altar de purificación", "[E] Use the purification altar"),
+            FurnitureType.DisplayMannequin => Loc.T("[E] Usar el maniquí", "[E] Use the mannequin"),
             _ => Loc.T("[E] Abrir Podio de Subastas [F7]", "[E] Open Auction Podium [F7]"),
         };
         HudKit.Prompt(Screen.width * 0.5f, Screen.height * 0.58f, msg);

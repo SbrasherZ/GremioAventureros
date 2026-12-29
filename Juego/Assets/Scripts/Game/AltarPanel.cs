@@ -9,7 +9,7 @@ public sealed class AltarPanel : GuildPanel
 {
     public AltarPanel(GuildBootstrap hall) : base(hall) { }
 
-    const float AltarReach = 2.6f;
+    internal const float AltarReach = 2.6f;
     float gachaRevealTimer;
     GameObject gachaPillar;
     GameObject gachaOrb;
@@ -91,7 +91,7 @@ public sealed class AltarPanel : GuildPanel
         }
 
         if (k == null || CraftingMinigameHud.IsOpen) return;
-        if (k.eKey.wasPressedThisFrame && hall.CanOpenPanel && NearestPurificationAltar()) hall.OpenPanel(GuildBootstrap.Panel.Altar);
+        if (k.eKey.wasPressedThisFrame && hall.CanOpenPanel && hall.LookedAtPiece(FurnitureType.PurificationAltar)) hall.OpenPanel(GuildBootstrap.Panel.Altar);
     }
 
     void TriggerGachaBeam(Transform altar, Rarity rarity)
