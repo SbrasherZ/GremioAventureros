@@ -265,6 +265,26 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(0, loaded.Reputation);
         }
 
+        // A group with its paper approved, still gathering on the square when the Boss leaves: the contract is theirs, not back on offer.
+        [Test]
+        public void AGroupStillGatheringKeepsItsContractInTheSave()
+        {
+            var g = new Guild();
+            var a = new Adventurer("Aldric", Rank.F) { Class = AdventurerClass.Warrior };
+            g.Adventurers.Add(a);
+            Mission theirs = new Mission("Mazmorra", Rank.F, true, 400) { PostedDay = 1 }, other = new Mission("Cueva", Rank.F, true, 300) { PostedDay = 1 };
+            g.Board.Add(theirs);
+            g.Board.Add(other);
+            Assert.IsTrue(g.Reserve(theirs) && g.Reserve(other));
+            var group = new AwayParty { Mission = theirs, RemainingSeconds = 90 };
+            group.Members.Add(a);
+
+            var loaded = SaveFormat.Restore(SaveFormat.Read(SaveFormat.Write(SaveFormat.Capture(g, new[] { group }))));
+
+            CollectionAssert.AreEqual(new[] { "Cueva" }, loaded.Board.ConvertAll(m => m.Name));
+            Assert.AreEqual("Mazmorra", loaded.Away[0].Mission.Name);
+        }
+
         [Test]
         public void OutingHaulHasCoreMarksHaulNonEmpty()
         {

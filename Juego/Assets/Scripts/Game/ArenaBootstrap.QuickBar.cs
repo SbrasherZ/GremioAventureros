@@ -11,6 +11,8 @@ public sealed partial class ArenaBootstrap
 {
     // Item ids used up since leaving the guild, one entry per unit; the guild takes them out of the saved pack on return.
     public static readonly List<string> PendingConsumed = new List<string>();
+    // What an item left behind (an empty canteen) with no room for it in the pack.
+    public static readonly List<string> PendingLeftovers = new List<string>();
     // The item slots as rearranged here (null: untouched).
     public static string[] PendingQuickBar;
     // Potions each companion drank, by name.
@@ -34,6 +36,7 @@ public sealed partial class ArenaBootstrap
     {
         PendingAmmo.Clear();
         PendingConsumed.Clear();
+        PendingLeftovers.Clear();
         PendingQuickBar = null;
         PendingCompanionPotions.Clear();
     }
@@ -128,7 +131,7 @@ public sealed partial class ArenaBootstrap
             if (e.Downed || e.State == EnemyState.Stagger) drink.Use.Interrupt();
             else if (!drink.Use.Active && e.Health < e.MaxHealth * ConsumableTuning.CompanionDrinkBelow
                 && drink.Use.Start(potion, adv.Potions) == ConsumableBlock.None)
-                Floating(e, "bebe una poción", HealthGreen);
+                Floating(e, Loc.T("bebe una poción", "drinks a potion"), HealthGreen);
             if (drink.Use.Tick(dt) == null || adv.Potions <= 0) continue;
             adv.Potions--;
             if (IsGuildOuting) PendingCompanionPotions[adv.Name] = (PendingCompanionPotions.TryGetValue(adv.Name, out int drunk) ? drunk : 0) + 1;

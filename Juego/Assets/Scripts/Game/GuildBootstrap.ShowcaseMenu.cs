@@ -137,8 +137,8 @@ public partial class GuildBootstrap
             : $"Compraste {itemLabel} por {Currency.Format(paid)}.";
         if (r.Id == ShowcaseTuning.AxeId)
             showcaseFeedback += Loc.T(
-                " Llévala en la mochila y toma un encargo de bosque (tecla O o tablón) saliendo por el portón para talar con E.",
-                " Keep it in your pack and take a forest errand (key O or board) out through the gate to chop trees with E.");
+                " Llévala en la mochila y toma un encargo de bosque en el tablón de contratos saliendo por el portón para talar con E.",
+                " Keep it in your pack and take a forest errand at the contract board out through the gate to chop trees with E.");
         else if (r.Id == ShowcaseTuning.RodId)
             showcaseFeedback += Loc.T(
                 " Llévala en la mochila con carnada en un encargo de bosque fuera del portón para pescar con E.",

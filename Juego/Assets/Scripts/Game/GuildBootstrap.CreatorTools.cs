@@ -132,7 +132,7 @@ public partial class GuildBootstrap
             }
         }
 
-        creatorStagePointLight = new GameObject("CreadorLuzPuntual").AddComponent<Light>();
+        creatorStagePointLight = new GameObject("CreadorLuzPuntual", typeof(StageLight)).AddComponent<Light>();
         creatorStagePointLight.transform.SetParent(creatorStage.transform, false);
         creatorStagePointLight.type = LightType.Point;
         creatorStagePointLight.shadows = LightShadows.None;

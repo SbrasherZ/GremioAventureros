@@ -178,8 +178,9 @@ namespace AdventurersGuild.Core.Tests
             var look = new CharacterLook();
             look.Set("mark1_shape", ScarRules.ShapeBruise); // from a fight
             look.Set("mark2_shape", ScarRules.ShapeClaw);
-            ScarRules.StampBruises(look, 10);
-            look.Set("mark3_shape", ScarRules.ShapeBruise); // picked in the creator afterwards: never stamped
+            look.Set("mark3_shape", ScarRules.ShapeBruise); // picked in the creator, before the fight: never stamped
+            look.Set("mark3_place", 3);
+            ScarRules.StampBruises(look, 10, new[] { new ScarMark(ScarRules.ShapeBruise, 0, 0, 0, 0, 0), new ScarMark(ScarRules.ShapeClaw, 0, 0, 0, 0, 0) });
 
             Assert.IsFalse(ScarRules.FadeBruises(look, 10 + ScarRules.BruiseDays - 1));
             Assert.AreEqual(ScarRules.ShapeBruise, look.Get("mark1_shape"));
@@ -194,11 +195,11 @@ namespace AdventurersGuild.Core.Tests
         {
             var look = new CharacterLook();
             look.Set("mark1_shape", ScarRules.ShapeBruise);
-            ScarRules.StampBruises(look, 1);
+            ScarRules.StampBruises(look, 1, new[] { new ScarMark(ScarRules.ShapeBruise, 0, 0, 0, 0, 0) });
             look.Set("mark1_shape", ScarRules.ShapeNone); // removed by hand in the creator: the stamp stays behind
             Assert.IsTrue(ScarRules.Apply(look, new ScarMark(ScarRules.ShapeBruise, 0, ScarRules.SizeMin, 0, 0, 0)));
             Assert.AreEqual(0, look.Get("mark1_day"));
-            ScarRules.StampBruises(look, 30);
+            ScarRules.StampBruises(look, 30, new[] { new ScarMark(ScarRules.ShapeBruise, 0, ScarRules.SizeMin, 0, 0, 0) });
             Assert.IsFalse(ScarRules.FadeBruises(look, 30), "the new bruise counts from its own day");
             Assert.AreEqual(ScarRules.ShapeBruise, look.Get("mark1_shape"));
         }
