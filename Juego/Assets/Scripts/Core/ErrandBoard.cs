@@ -75,7 +75,8 @@ namespace AdventurersGuild.Core
             Errand errand,
             IReadOnlyDictionary<string, int> gathered,
             ErrandResult result,
-            bool groupFell)
+            bool groupFell,
+            IReadOnlyList<int> done = null) // units each goal counted, which are the ones paid; null: all it asked for
         {
             var surplus = new Dictionary<string, int>(StringComparer.Ordinal);
             if (groupFell || gathered == null || gathered.Count == 0) return surplus;
@@ -92,7 +93,7 @@ namespace AdventurersGuild.Core
                     if (goal == null || (goal.Kind != ErrandGoalKind.Bring && goal.Kind != ErrandGoalKind.Game) || string.IsNullOrEmpty(goal.ItemId) || goal.Count <= 0)
                         continue;
                     if (!surplus.TryGetValue(goal.ItemId, out int have)) continue;
-                    int left = have - goal.Count;
+                    int left = have - (done != null && i < done.Count ? Math.Min(done[i], goal.Count) : goal.Count);
                     if (left > 0) surplus[goal.ItemId] = left;
                     else surplus.Remove(goal.ItemId);
                 }

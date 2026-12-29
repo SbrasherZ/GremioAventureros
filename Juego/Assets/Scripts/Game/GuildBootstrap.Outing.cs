@@ -1048,7 +1048,7 @@ public partial class GuildBootstrap
                     : 0;
         }
 
-        var surplus = ErrandBoardTuning.ComputeSurplus(errand, ret.ErrandGathered, errandOutcome.Result, ret.GroupFell);
+        var surplus = ErrandBoardTuning.ComputeSurplus(errand, ret.ErrandGathered, errandOutcome.Result, ret.GroupFell, ret.ErrandDone);
         bool bossAlone = settlementParty.Count == 0;
         int lootCopper = ret.GroupFell ? 0 : ret.ErrandLootCopper; // the group fell: what was found is lost, like the gathered items
         // The surplus is what the player picked up himself: it goes home in his own pack (CarryHome), not to the group.
@@ -1171,8 +1171,8 @@ public partial class GuildBootstrap
         }
         if (carried.ResourcesToBackpack.Count == 0 && carried.ResourcesToStorage.Count == 0)
             returnHaulLines.Add(ret.GroupFell
-                ? Loc.T("No trajiste nada: el grupo cayó y se perdió lo recogido.", "Nothing brought back: the party fell and gathered items were lost.")
-                : Loc.T("No trajiste nada.", "Nothing brought back."));
+                ? Loc.T("El grupo cayó y se perdió lo recogido para el encargo. Lo de tu mochila sigue contigo.", "The party fell and what was gathered for the errand is lost. What was in your bag is still yours.")
+                : Loc.T("Sin sobrante del encargo. Lo de tu mochila sigue contigo.", "Nothing left over from the errand. What is in your bag is still yours."));
         if (lootCopper > 0 && (survivors.Count > 0 || bossAlone))
         {
             string to = bossAlone ? Loc.T("a tu bolsa", "to your purse") : Loc.T("repartido en el grupo", "split with the party");

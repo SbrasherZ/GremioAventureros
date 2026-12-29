@@ -186,7 +186,8 @@ public sealed partial class ArenaBootstrap
     }
 
     // Items and copper found so far, for the result panel; empty when nothing was found.
-    string ForestLootSummary()
+    // lost: the whole group fell, and the coins found with it (what is in the bag stays).
+    string ForestLootSummary(bool lost = false)
     {
         if (ForestRun == null) return "";
         var totals = new SortedDictionary<string, int>(StringComparer.Ordinal);
@@ -197,7 +198,7 @@ public sealed partial class ArenaBootstrap
         }
         var parts = new List<string>();
         foreach (var pair in totals) parts.Add($"{pair.Value} {LootItemName(pair.Key, pair.Value)}");
-        if (ForestRun.LootCopper > 0) parts.Add(Loc.T($"{ForestRun.LootCopper} de cobre", $"{ForestRun.LootCopper} copper"));
+        if (ForestRun.LootCopper > 0 && !lost) parts.Add(Loc.T($"{ForestRun.LootCopper} de cobre", $"{ForestRun.LootCopper} copper"));
         return parts.Count == 0 ? "" : Loc.T("Botín: ", "Loot: ") + string.Join(", ", parts);
     }
 

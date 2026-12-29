@@ -1214,7 +1214,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         if (e.Dueling) { DuelOver(e); return; }
         if (e.Ally)
         {
-            if (ActiveOuting != null && outingCompanions.TryGetValue(e, out var adv) && !outingFallen.Contains(adv))
+            if (ActiveOuting != null && ForestOutcome == null && outingCompanions.TryGetValue(e, out var adv) && !outingFallen.Contains(adv))
                 outingFallen.Add(adv);
             if (InSiege && siegeDefenders.TryGetValue(e, out var defender)) activeSiege.Fallen.Add(defender.Name);
             Note($"{e.Name} cae");

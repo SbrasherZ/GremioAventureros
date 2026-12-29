@@ -346,9 +346,9 @@ public sealed partial class ArenaBootstrap
                 if (nextOrder >= 0 && TryGetTrackSiteWorld(nextOrder, out Vector3 nextWorld))
                 {
                     Vector3 refPos = Player ? Player.transform.position : siteWorld;
-                    string compass = CompassWordSpanish(nextWorld - refPos);
-                    Note($"Rastro: {compass}");
-                    Floating(siteWorld + Vector3.up * 0.7f, compass, ErrandSiteTuning.TrackBarColor);
+                    string way = WayTo(nextWorld) ?? CompassWordSpanish(nextWorld - refPos); // nothing on screen shows the north
+                    Note(Loc.T($"El rastro sigue: {way}", $"The trail goes on: {way}"));
+                    Floating(siteWorld + Vector3.up * 0.7f, way, ErrandSiteTuning.TrackBarColor);
                 }
                 else
                 {
