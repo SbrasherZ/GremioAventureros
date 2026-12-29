@@ -349,9 +349,7 @@ namespace AdventurersGuild.Core
             "Algún día voy a vivir en una calle como esta.",
             "Qué tranquilo está todo hoy.",
             "Hay más gente que ayer en la plaza.",
-            "Me encanta cómo brilla la plaza al mediodía.",
             "Voy a ver qué trajeron al mercado.",
-            "Con este solcito da ganas de no volver.",
             "Alguien arregló la fuente; ahora sí funciona.",
             "Siempre descubro un rincón nuevo en este pueblo.",
             "Ojalá hoy encuentre una moneda en el camino.",
@@ -366,11 +364,16 @@ namespace AdventurersGuild.Core
             "Qué bien suena el pueblo a esta hora."
         };
 
+        // Only by day and with no clouds over the town.
+        public static readonly string[] SunnyStrollLines =
+        {
+            "Me encanta cómo brilla la plaza al mediodía.",
+            "Con este solcito da ganas de no volver.",
+        };
+
         public static readonly string[] BackLines =
         {
-            "¡Volví de una pieza!",
             "Qué ganas de un buen plato caliente.",
-            "Misión cumplida, ahora a descansar.",
             "Por fin en casa; las botas ya no dan más.",
             "Qué lindo es volver al gremio.",
             "Necesito una jarra y una silla.",
@@ -379,20 +382,27 @@ namespace AdventurersGuild.Core
             "Que alguien me traiga pan, por favor.",
             "Primero un baño, después el informe.",
             "El salón huele a hogar.",
-            "Otra misión menos en el tablón.",
             "Qué bien se siente pisar piso firme.",
             "Estoy tan cansad{o} que podría dormir parad{o}.",
-            "A cobrar, que me lo gané.",
             "Qué largo se hizo el camino de vuelta.",
             "Prometo no salir otra vez hasta mañana.",
-            "Me duele todo, pero valió la pena.",
             "Hay que contarle esto a alguien.",
             "Esta vez sí fue difícil.",
             "Qué bueno ver caras conocidas.",
             "El camino de regreso siempre es el más bonito.",
+        };
+
+        // Only for whoever comes back unhurt from a mission that went well.
+        public static readonly string[] WonBackLines =
+        {
+            "¡Volví de una pieza!",
+            "Misión cumplida, ahora a descansar.",
+            "Otra misión menos en el tablón.",
+            "A cobrar, que me lo gané.",
+            "Me duele todo, pero valió la pena.",
             "Ya quiero ver cuánto me pagan.",
             "Un día más, un monstruo menos.",
-            "Me merezco un postre."
+            "Me merezco un postre.",
         };
 
         public static string Line(Random rng) => Line(ChatTone.Neutral, rng);
@@ -409,9 +419,15 @@ namespace AdventurersGuild.Core
             return Fill(line, speakerGenderSuffix, listener, lastMission);
         }
 
-        public static string Stroll(Random rng, string suffix = "o") => Fill(StrollLines[rng.Next(StrollLines.Length)], suffix, null, null);
+        public static string Stroll(Random rng, string suffix = "o", bool sunny = false) => PickWith(StrollLines, sunny ? SunnyStrollLines : null, rng, suffix);
 
-        public static string Back(Random rng, string suffix = "o") => Fill(BackLines[rng.Next(BackLines.Length)], suffix, null, null);
+        public static string Back(Random rng, string suffix = "o", bool won = false) => PickWith(BackLines, won ? WonBackLines : null, rng, suffix);
+
+        static string PickWith(string[] lines, string[] more, Random rng, string suffix)
+        {
+            int i = rng.Next(lines.Length + (more?.Length ?? 0));
+            return Fill(i < lines.Length ? lines[i] : more[i - lines.Length], suffix, null, null);
+        }
 
         static string PickLine(ChatTone tone, Random rng, string lastMission)
         {

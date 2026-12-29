@@ -18,12 +18,16 @@ public partial class GuildBootstrap
 
     public bool TearContractFromBoard(Mission mission)
     {
-        if (guild == null || mission == null || !guild.TearContract(mission)) return false;
+        if (guild == null || mission == null || !(mission.Custom ? guild.CancelCustomErrand(mission) : guild.TearContract(mission))) return false;
         Log(Loc.IsEnglish ? $"The Guildmaster tore down contract \"{mission.Name}\"" : $"El Jefe rompe el contrato «{mission.Name}»");
         RefreshBoards();
         Save();
         return true;
     }
+
+    // A job in a cave has no map to play it on: the guild's adventurers do it.
+    static bool NotInPerson(Mission m) => m != null && !m.IsDungeon && !m.IsAscension && m.Errand != null && m.Rank <= ErrandBoardTuning.HighestPlayableRank && !ErrandBoardTuning.IsPlayableErrand(m);
+    static string CaveJobNote => Loc.T("Este encargo lo hacen solo los aventureros del gremio", "Only the guild's adventurers do this job");
 
     // The Boss takes a paper and needs no counter: an errand is ready to leave at once, alone or with whoever joins;
     // a dungeon opens the outing panel to choose its two companions.
@@ -33,7 +37,7 @@ public partial class GuildBootstrap
         int row = AvailableOutingMissions().IndexOf(mission);
         if (row < 0) return false;
         CloseContractsMenu();
-        if (ErrandBoardTuning.IsPlayableErrand(mission))
+        if (ErrandBoardTuning.IsPlayableErrand(mission) && mission.MinParty <= 1) // one of his own that asks for more goes by the panel, like a dungeon
         {
             outingMission = mission;
             outingPicked.Clear();
@@ -60,7 +64,7 @@ public partial class GuildBootstrap
     {
         foreach (var m in guild.Board)
         {
-            if (m == null || m.PostedDay <= 0 || m.Personal || matched.Contains(m)) continue;
+            if (m == null || !ContractList.Shown(m) || matched.Contains(m)) continue;
             int daysLeft = ContractList.DaysLeft(guild, m);
             if ((m.Name ?? "") == row.Name && m.Rank == row.Rank && m.Reward == row.Reward
                 && m.Night == row.Night && m.BloodMoon == row.BloodMoon
@@ -200,7 +204,7 @@ public partial class GuildBootstrap
     }
 
     static string TimeLeft(ContractRow row) => row.OpensAtHour is int hour ? Loc.T($"abre a las {hour}", $"opens at {hour}:00")
-        : row.DaysLeft <= 1 ? Loc.T("vence hoy", "due today") : Loc.T($"{row.DaysLeft} días", $"{row.DaysLeft} days");
+        : row.DaysLeft == ContractList.NoDeadline ? Loc.T("sin plazo", "no deadline") : row.DaysLeft <= 1 ? Loc.T("vence hoy", "due today") : Loc.T($"{row.DaysLeft} días", $"{row.DaysLeft} days");
 
     void DrawContractsPage(Rect page, out Mission taken, out Mission toTear)
     {
@@ -215,7 +219,11 @@ public partial class GuildBootstrap
             HudKit.Text(page, Loc.T("El tablón está vacío. Mañana llegan papeles nuevos.", "The board is empty. New papers arrive tomorrow."), 17f, HudKit.Dim, anchor: TextAnchor.MiddleCenter);
             return;
         }
-        if (selectedBoardMission == null || !missions.Contains(selectedBoardMission)) selectedBoardMission = missions.Find(m => m != null);
+        if (selectedBoardMission == null || !missions.Contains(selectedBoardMission))
+        {
+            if (selectedBoardMission != null) HudKit.Settle(); // torn, taken or run out: another paper comes under the mouse
+            selectedBoardMission = missions.Find(m => m != null);
+        }
 
         float sideW = P(470f), listW = page.width - sideW - P(24f), rowH = P(ContractRowHeight), gap = P(7f);
         HudKit.Text(new Rect(page.x, page.y, listW, P(24f)), (rows.Count == 1 ? Loc.T("1 abierto", "1 open") : Loc.T($"{rows.Count} abiertos", $"{rows.Count} open"))
@@ -245,7 +253,7 @@ public partial class GuildBootstrap
     void DrawContractPaper(Rect side, ContractRow row, Mission mission, ref Mission taken, ref Mission toTear)
     {
         string cannot = AdventurerMode ? PlayerCannotTake(mission) : AvailableOutingMissions().Contains(mission) ? null
-            : row.OpensAtHour is int hour ? Loc.T($"Abre a las {hour}", $"Opens at {hour}:00") : Loc.T("Ahora no se puede tomar", "It cannot be taken now");
+            : row.OpensAtHour is int hour ? Loc.T($"Abre a las {hour}", $"Opens at {hour}:00") : NotInPerson(mission) ? CaveJobNote : Loc.T("Ahora no se puede tomar", "It cannot be taken now");
         float buttonsH = P(cannot != null ? 80f : 56f), pad = P(26f);
         var paper = new Rect(side.x, side.y, side.width - P(6f), side.height - buttonsH - P(8f));
         HudKit.Paper(paper);
@@ -288,7 +296,9 @@ public partial class GuildBootstrap
         {
             var tear = new Rect(paper.x + half + P(12f), by, half, P(44f));
             if (HudKit.Button(tear, Loc.T("Romper", "Tear up"), HudKit.Look.Red, !mission.IsAscension, size: 19f)) toTear = mission;
-            HudKit.Tip(tear, Loc.T("Romper el papel", "Tear the paper up"), mission.IsAscension ? Loc.T("Un ascenso no se rompe.", "An ascension is not torn up.") : Loc.T($"Lo saca del tablón. Cuesta {Mathf.Abs(Guild.TornContractReputation)} de reputación.", $"Takes it off the board. Costs {Mathf.Abs(Guild.TornContractReputation)} reputation."));
+            HudKit.Tip(tear, Loc.T("Romper el papel", "Tear the paper up"), mission.IsAscension ? Loc.T("Un ascenso no se rompe.", "An ascension is not torn up.") : mission.Custom ? Loc.T("Es un encargo tuyo: sale del tablón y recuperas la paga.", "It is your own errand: it leaves the board and you get the pay back.")
+                : mission.Stake == RivalStake.Race ? Loc.T($"Le regala el desafío al gremio rival. Cuesta {Mathf.Abs(Guild.TornContractReputation + Guild.RivalChallengeLossReputation)} de reputación.", $"Hands the challenge to the rival guild. Costs {Mathf.Abs(Guild.TornContractReputation + Guild.RivalChallengeLossReputation)} reputation.")
+                : Loc.T($"Lo saca del tablón. Cuesta {Mathf.Abs(Guild.TornContractReputation)} de reputación.", $"Takes it off the board. Costs {Mathf.Abs(Guild.TornContractReputation)} reputation."));
         }
         if (cannot != null) HudKit.Fit(new Rect(paper.x, by + P(47f), paper.width, P(22f)), cannot, 14f, HudKit.Danger);
         else HudKit.Tip(new Rect(paper.x, by, boss ? half : paper.width, P(44f)), Loc.T("Tomar", "Take it"), boss ? Loc.T("Sales tú, solo o con compañía.", "You head out, alone or with company.")

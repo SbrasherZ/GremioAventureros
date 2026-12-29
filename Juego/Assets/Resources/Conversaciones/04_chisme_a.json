@@ -269,6 +269,7 @@
 "tono": "Neutral",
 "afinidadMin": -100,
 "afinidadMax": 100,
+"situacion": "recepcionista",
 "lineas": [
 "Parece que la recepcionista le dijo algo al Jefe y él se puso colorado.",
 "¿Qué le diría?",
@@ -497,6 +498,7 @@
 "tono": "Neutral",
 "afinidadMin": -100,
 "afinidadMax": 100,
+"situacion": "recepcionista",
 "lineas": [
 "Parece que la recepcionista le hizo una trampa a un aventurero.",
 "¿Cómo?",

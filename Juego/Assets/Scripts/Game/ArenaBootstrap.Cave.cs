@@ -157,8 +157,7 @@ public sealed partial class ArenaBootstrap
         SpawnCaveContents();
         OutingGateOpen = false;
         outingState = OutingState.RoomActive;
-        Banner(outing.Mission.Name, 3f);
-        Note(outing.Mission.Name);
+        AnnounceDungeon();
     }
 
     void ClearCaveVisualsAndState()
@@ -215,6 +214,31 @@ public sealed partial class ArenaBootstrap
         companionTorches.Clear();
         companionTorchProps.Clear();
         droppedTorches.Clear();
+    }
+
+    // A torch thrown down stays where it was thrown: the forest keeps its own while the party is in the crypt, and the crypt its own.
+    readonly List<DroppedTorchEntry> forestTorches = new List<DroppedTorchEntry>(), cryptTorches = new List<DroppedTorchEntry>();
+
+    void LeaveTorches(List<DroppedTorchEntry> place)
+    {
+        foreach (var t in droppedTorches)
+            if (t.Root)
+            {
+                t.Root.SetActive(false);
+                place.Add(t);
+            }
+        droppedTorches.Clear();
+    }
+
+    void FindTorches(List<DroppedTorchEntry> place)
+    {
+        foreach (var t in place)
+            if (t.Root)
+            {
+                t.Root.SetActive(true);
+                droppedTorches.Add(t);
+            }
+        place.Clear();
     }
 
     void SetupCaveTorches(int seed)
@@ -524,9 +548,10 @@ public sealed partial class ArenaBootstrap
                 else t.Velocity.z = 0f;
 
                 pos.y += t.Velocity.y * dt;
-                if (pos.y <= TorchFloorY)
+                float floor = GroundY(pos.x, pos.z) + TorchFloorY; // a meadow is not flat
+                if (pos.y <= floor)
                 {
-                    pos.y = TorchFloorY;
+                    pos.y = floor;
                     t.Velocity = Vector3.zero;
                     t.Settled = true;
                     t.Root.transform.rotation = Quaternion.Euler(72f, t.Root.transform.eulerAngles.y, 0f);
@@ -1164,7 +1189,7 @@ public sealed partial class ArenaBootstrap
                 src.minDistance = 1f;
                 src.maxDistance = CaveTuningGame.DripAudibleRange;
                 src.rolloffMode = AudioRolloffMode.Linear;
-                src.volume = CaveTuningGame.DripVolume;
+                src.volume = CaveTuningGame.DripVolume * GameAudio.AmbienceScale;
                 float firstDelay = (float)cellRng.NextDouble() * CaveTuningGame.DripMaxInterval;
                 dripEmitters.Add(new DripEmitter { Source = src, NextDripAt = Time.time + firstDelay, Rng = cellRng });
             }
@@ -1807,10 +1832,16 @@ public sealed partial class ArenaBootstrap
         }
 
         var k = UnityEngine.InputSystem.Keyboard.current;
-        if (k != null && Player.Alive && Player.InputEnabled && outingState == OutingState.RoomActive)
+        if (k != null && Player.Alive && Player.InputEnabled && CanExplore)
         {
             TickLivingDungeon();
             if (!k.eKey.isPressed) mineNeedsRelease = false;
+            if (k.eKey.wasPressedThisFrame && UseLivingNode())
+            {
+                coreHoldTime = secretHoldTime = 0f;
+                CancelCaveMining(requireRelease: true);
+                return;
+            }
 
             var near = NearestCaveProp();
             if (near != null)

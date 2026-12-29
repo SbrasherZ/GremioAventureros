@@ -584,7 +584,9 @@ public partial class GuildBootstrap
         if (fromPause) NewGameAsAdventurer = NewGameAsStreamer = false;
         showKingdomMenu = false;
         pendingBossLook = null;
-        draftHardcore = false; // an abandoned creation must not leave the next guild in hardcore
+        draftHardcore = false; // an abandoned creation must not leave the next guild in hardcore, nor with its name and crest
+        draftGuildName = Guild.DefaultGuildName;
+        draftCrest = null;
         showCreator = true;
         creatorFromPause = fromPause;
         if (fromPause)
@@ -842,6 +844,8 @@ public partial class GuildBootstrap
         if (keyboard.escapeKey.wasPressedThisFrame)
         {
             if (GUIUtility.keyboardControl != 0) GUIUtility.keyboardControl = 0; // the first Esc only leaves the name field, so the draft is not thrown away
+            else if (creatorHideUi) creatorHideUi = false;
+            else if (showCreatorDesigns) showCreatorDesigns = false;
             else ReturnFromCreator();
         }
         else

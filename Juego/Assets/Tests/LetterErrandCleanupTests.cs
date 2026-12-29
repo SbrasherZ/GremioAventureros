@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Reflection;
 using NUnit.Framework;
 
@@ -112,6 +113,98 @@ namespace AdventurersGuild.Core.Tests
                 Assert.AreEqual(LetterState.Accepted, letter.State);
                 Assert.AreEqual(0, letter.MissionLink);
             }
+        }
+
+        static ErrandLibrary Library() => ErrandLibrary.Parse(System.IO.Directory
+            .GetFiles(System.IO.Path.Combine(UnityEngine.Application.dataPath, "Resources", "Encargos"), "*.json").Select(System.IO.File.ReadAllText));
+
+        static Guild RealGuild() => new Guild
+        {
+            Day = 6, Copper = 50000, Seed = 77, Errands = Library(),
+            Story = NarrativeData.Parse(System.IO.File.ReadAllText(System.IO.Path.Combine(UnityEngine.Application.dataPath, "Resources", "Narrativa.json"))),
+        };
+
+        static void Deliver(Guild g, Mission m, ErrandResult result, double progress) =>
+            typeof(Guild).GetMethod("DeliverCustomBringToStock", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(g, new object[] { m, result, progress, null });
+
+        // A stone letter answered with "wood and stone for a house" brought the client's number of logs. (Leather has no errand of its own.)
+        [Test]
+        public void WhateverALetterAsksForItsErrandBringsAndItCanBeDelivered()
+        {
+            foreach (var id in LetterTuning.Requestable)
+            {
+                var templates = CustomErrandCatalog.DeliveryTemplatesFor(id);
+                foreach (var template in templates)
+                {
+                    var g = RealGuild();
+                    if (g.Story.FindResource(id) == null) continue; // no letter asks for it either
+                    const int asked = 14;
+                    var letter = new Letter { Id = 1, Kind = LetterKind.Request, State = LetterState.Accepted, ResourceId = id, Count = asked, Offer = LetterTuning.ComputeOffer(asked, g.Story.FindResource(id).Price), DueDay = 12 };
+                    g.Letters.Add(letter);
+                    var rank = CustomErrandCatalog.CustomTemplatesFor(g.Errands, Rank.F).Any(t => t.Id == template) ? Rank.F : Rank.E;
+                    if (rank == Rank.E) g.Adventurers.Add(new Adventurer("Noe", Rank.E));
+                    var m = g.PostLetterErrand(1, template, rank, CustomErrandTuning.MinRewardFor(rank));
+                    Assert.IsNotNull(m, $"{id}, {template}: {g.PostLetterErrandBlocker(1, template, rank, CustomErrandTuning.MinRewardFor(rank))}");
+                    g.Board.Remove(m);
+                    Deliver(g, m, ErrandResult.Completed, 1.0);
+                    Assert.IsNull(g.FulfillLetterBlocker(1), $"{id}, {template}: {g.Stored(id)} of {asked}");
+                }
+            }
+        }
+
+        // It came back with half: the letter said "Publicada" until it expired, and could be neither delivered nor posted again.
+        [Test]
+        public void ALetterWhoseErrandBroughtTooLittleCanBePostedAgain()
+        {
+            var g = RealGuild();
+            var letter = new Letter { Id = 1, Kind = LetterKind.Request, State = LetterState.Accepted, ResourceId = Guild.StoneId, Count = 14, Offer = LetterTuning.ComputeOffer(14, 15), DueDay = 12 };
+            g.Letters.Add(letter);
+            var m = g.PostLetterErrand(1, ErrandBoardTuning.StoneGatherTemplateId, Rank.F, CustomErrandTuning.MinRewardFor(Rank.F));
+            g.Board.Remove(m);
+            Deliver(g, m, ErrandResult.Partial, 0.5);
+            Assert.AreEqual((7, LetterState.Accepted), (g.Stored(Guild.StoneId), letter.State));
+            Assert.IsNull(g.PostLetterErrandBlocker(1, ErrandBoardTuning.StoneGatherTemplateId, Rank.F, CustomErrandTuning.MinRewardFor(Rank.F)));
+        }
+
+        [Test]
+        public void NobodyAnswersANoteFromTheGrave()
+        {
+            var g = RealGuild();
+            var a = new Adventurer("Noe", Rank.F) { Met = true };
+            g.Adventurers.Add(a);
+            g.Adventurers.Add(new Adventurer("Ivo", Rank.F));
+            Assert.IsNull(g.SendNote(a, LetterTuning.NoteKindOfferErrand));
+            g.Bury(a);
+            g.DayTime = Guild.DaySeconds - 1;
+            g.Advance(5, new System.Random(1), (r, d, n) => "x");
+            Assert.IsFalse(g.Letters.Exists(l => l.Kind == LetterKind.Reply));
+        }
+
+        // The letter ran out while somebody had its errand at the counter; turned down, the paper went back for nobody, escrow held.
+        [Test]
+        public void AnErrandWhoseLetterRanOutLeavesTheBoardAtTheNextDawn()
+        {
+            var (g, letter, m) = Posted();
+            g.Reserved.Add(m);
+            g.Day = letter.DueDay + 1;
+            var expire = typeof(Guild).GetMethod("ExpireLetters", BindingFlags.Instance | BindingFlags.NonPublic);
+            expire.Invoke(g, null);
+            Assert.AreEqual(LetterState.Expired, letter.State);
+            g.Reserved.Remove(m);
+            g.Board.Add(m);
+            g.Day++;
+            expire.Invoke(g, null);
+            Assert.IsEmpty(g.Board);
+            Assert.AreEqual(Escrow, g.Copper);
+        }
+
+        [Test]
+        public void CancellingTheErrandFreesItsLetter()
+        {
+            var (g, letter, m) = Posted();
+            g.Board.Add(m);
+            Assert.IsTrue(g.CancelCustomErrand(m));
+            Assert.AreEqual((LetterState.Accepted, 0, Escrow), (letter.State, letter.MissionLink, g.Copper));
         }
     }
 }

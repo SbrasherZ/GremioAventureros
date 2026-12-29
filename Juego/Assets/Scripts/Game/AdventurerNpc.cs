@@ -175,6 +175,8 @@ public partial class AdventurerNpc : MonoBehaviour
     int forcedSleepDay = -1;
     const float CalledUpWait = 2f; // seconds in the hall before somebody woken for the night dungeon reads the board
     float holdLeft;
+    public bool Held => holdLeft > 0f;
+    [System.NonSerialized] public bool CameBackWell; // from the mission just resolved: what they say on the way in
     float boardWalkTimer, boardReadLeft;
     public MissionReason Why;      // what decided its last pick at the board, and the contract it is about
     public Mission WhyMission;
@@ -382,6 +384,7 @@ public partial class AdventurerNpc : MonoBehaviour
 
     // duration counts from reaching the gate (or the door when there is no gate); a party shares the same one to come back together.
     public string LastMissionName { get; private set; }
+    public bool Leaving => leaving; // for good, not on a mission
     public float RemainingMissionSeconds => !leaving && (state == State.ToDoor || state == State.OnMission) ? Mathf.Max(0f, wait) : 0f;
 
     void ClearRecruitAndHold()
@@ -633,7 +636,24 @@ public partial class AdventurerNpc : MonoBehaviour
         GoHome();
     }
 
-    bool AsleepNow => (guild != null && guild.SleepTime(this))
+    // Badly hurt and brought home: already in bed, not walking there.
+    public void LieInBed()
+    {
+        if (guild == null || state is not (State.Idle or State.Returning)) return;
+        ClearIdleWalk();
+        route.Clear();
+        trail.Clear();
+        var way = guild.HomeRoute(Data);
+        for (int i = 0; i < way.Count - 1; i++) trail.Push(way[i]); // walked back once they get up
+        transform.position = target = way[way.Count - 1];
+        InTown = true;
+        headingToEntrance = false;
+        state = State.Home;
+        SetShown(false);
+        wait = Random.Range(0f, 6f);
+    }
+
+    bool AsleepNow => (guild != null && (guild.SleepTime(this) || guild.Guild?.KeepsToBed(Data) == true))
         || (forcedSleepDay >= 0 && guild?.Guild != null && guild.Guild.Day == forcedSleepDay);
 
     // From wherever it is: walks to the mission board to read and pick a contract before heading to the square or counter.
@@ -733,6 +753,7 @@ public partial class AdventurerNpc : MonoBehaviour
         ClearRecruitAndHold();
         if (Guild.IsAngryAtBoss(Data)) MarkAngryRest();
         guild?.SayBack(this);
+        CameBackWell = false;
         CancelChat();
         ClearStroll();
         LeaveGathering();
@@ -841,7 +862,7 @@ public partial class AdventurerNpc : MonoBehaviour
 
     float PaceSpeed(float remainingMetres)
     {
-        bool brisk = state == State.ToDoor || (state == State.Waiting && (partyWaitMode == PartyWaitMode.ToSquare || partyWaitMode == PartyWaitMode.ToCounter));
+        bool brisk = state == State.ToDoor || (state == State.Waiting && (partyWaitMode is PartyWaitMode.ToSquare or PartyWaitMode.ToCounter or PartyWaitMode.Recruiting));
         if (brisk && remainingMetres > PartyBriskStopMetres) return GearTrot;
         return GaitRules.Speed(GaitRules.Npc(remainingMetres), GearTrot, 1f);
     }
@@ -1423,7 +1444,7 @@ public partial class AdventurerNpc : MonoBehaviour
         foreach (var other in guild.NpcsThisFrame())
         {
             if (other == this || other.state != State.Idle || other.hasIdleWalk || other.IsViewer) continue;
-            if (guild.IsPreparedForOuting(other.Data) || guild.GoesToBed(other)) continue;
+            if (guild.IsPreparedForOuting(other.Data) || guild.SaidYesToTheBoss(other) || guild.GoesToBed(other)) continue;
             if (!GuildHall.IsInReception(other.transform.position)) continue;
             if (partnerData != null && other.Data == partnerData) { companion = other; break; }
             int aff = g.Affinity(Data, other.Data);
@@ -1695,11 +1716,11 @@ public partial class AdventurerNpc : MonoBehaviour
             recipe = g.PickNpcBrewRecipe(Data);
         }
         if (recipe == null) return false;
-        Vector3 bench = guild.NearestAlchemySpot(transform.position);
+        Vector3 bench = guild.NearestAlchemySpot(transform.position, out Vector3 front);
         float zOff = ((AdventurersGuild.Core.SaveFormat.StableHash(Data.Name) & 7) - 3.5f) * 0.07f;
         var group = new GatherGroup
         {
-            Center = new Vector3(bench.x + 1.15f, 1f, bench.z + zOff),
+            Center = front != Vector3.zero ? new Vector3(bench.x, 1f, bench.z) + front : new Vector3(bench.x + 1.15f, 1f, bench.z + zOff),
             FaceTarget = new Vector3(bench.x, 1f, bench.z),
             Venue = GatherVenue.Alchemy,
         };
@@ -1898,6 +1919,8 @@ public partial class AdventurerNpc : MonoBehaviour
         return true;
     }
 
+    bool GatheringIndoors => gatherGroup != null && GuildHall.NodeAt(gatherGroup.Center) != GuildPlan.Outside;
+
     void BeginGathering(GatherGroup group, float stayMin = GatherStayMin, float stayMax = GatherStayMax)
     {
         CancelChat();
@@ -1914,6 +1937,15 @@ public partial class AdventurerNpc : MonoBehaviour
         gatherWalkTime = 0f;
         gatherRoute.Clear();
         state = State.Gathering;
+        if (GatheringIndoors) // a table bought for the hall: from room to room, never through the street
+        {
+            InTown = false;
+            gatherWalkingOut = true;
+            foreach (var p in GuildHall.Route(transform.position, group.Center)) gatherRoute.Enqueue(p);
+            gatherRoute.Enqueue(group.Center);
+            target = gatherRoute.Dequeue();
+            return;
+        }
         if (transform.position.z <= GuildHall.EntranceOutside.z)
         {
             InTown = true;
@@ -1953,11 +1985,12 @@ public partial class AdventurerNpc : MonoBehaviour
         if (gatherWalkingOut)
         {
             // Called while already past the door: its route does not cross the entrance.
-            if (!InTown && GuildHall.NodeAt(transform.position) == GuildPlan.Outside && transform.position.z < GuildHall.EntranceCenter.z) InTown = true;
+            bool indoors = GatheringIndoors;
+            if (!indoors && !InTown && GuildHall.NodeAt(transform.position) == GuildPlan.Outside && transform.position.z < GuildHall.EntranceCenter.z) InTown = true;
             // How far it still is counts to the gathering itself, not just to the door: a far one is trotted to from the start.
-            float speed = PaceSpeed(RemainingDistance(target, gatherRoute) + FlatDistance(GuildHall.EntranceOutside, gatherGroup.Center));
+            float speed = PaceSpeed(RemainingDistance(target, gatherRoute) + (indoors ? 0f : FlatDistance(GuildHall.EntranceOutside, gatherGroup.Center)));
             if (!StepTo(target, speed, false)) return;
-            if (FlatDistance(target, GuildHall.EntranceCenter) < 0.05f) InTown = true;
+            if (!indoors && FlatDistance(target, GuildHall.EntranceCenter) < 0.05f) InTown = true;
             if (gatherRoute.Count > 0)
             {
                 target = gatherRoute.Dequeue();
