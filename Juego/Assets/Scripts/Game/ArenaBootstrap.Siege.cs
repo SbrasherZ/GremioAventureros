@@ -26,10 +26,12 @@ public sealed partial class ArenaBootstrap
     readonly List<SiegeHouseNode> siegeHouses = new List<SiegeHouseNode>();
     readonly Dictionary<ArenaEnemy, SiegeEnemyEntry> siegeEnemyMeta = new Dictionary<ArenaEnemy, SiegeEnemyEntry>();
     readonly Dictionary<ArenaEnemy, float> siegeHitTimers = new Dictionary<ArenaEnemy, float>();
+    readonly Dictionary<ArenaEnemy, Adventurer> siegeDefenders = new Dictionary<ArenaEnemy, Adventurer>();
     float siegeWaveDelay;
     int siegeArrivals; // spreads the newcomers along the line
     const float SiegeWaveDelay = 2f, SiegeLaneWidth = 2.1f, SiegeRowDepth = 1.6f, SiegeGateArrivalZ = 8.5f, SiegeTownArrivalZ = 6.5f;
-    const int SiegeLanes = 5;
+    const int SiegeLanes = 5, SiegeFiles = 8;
+    const float SiegeFileWidth = 2.2f, SiegeRankDepth = 1.8f, SiegeDefenceZ = -5.2f;
 
     sealed class SiegeHouseNode
     {
@@ -67,7 +69,7 @@ public sealed partial class ArenaBootstrap
         siegeRoot.transform.SetParent(transform, false);
 
         BuildSiegeWallProp(session.WallLevel);
-        SpawnSiegeAllies();
+        SpawnSiegeDefenders();
         if (Player)
             Player.transform.position = new Vector3(0f, 0f, -3.5f);
 
@@ -136,24 +138,32 @@ public sealed partial class ArenaBootstrap
         }
     }
 
-    void SpawnSiegeAllies()
+    // In ranks around the player, as themselves: their class, level and skills, as on an outing.
+    void SpawnSiegeDefenders()
     {
-        if (BossGuild?.Adventurers == null) return;
-        int count = 0;
-        for (int i = 0; i < BossGuild.Adventurers.Count && count < 3; i++)
+        siegeDefenders.Clear();
+        for (int i = 0; i < activeSiege.Defenders.Count; i++)
         {
-            var adv = BossGuild.Adventurers[i];
-            if (adv == null) continue;
-            var spec = new EnemySpec
-            {
-                Species = Species.Goblin,
-                Seed = activeSiege.Seed + 100 + i,
-            };
-            Vector3 pos = new Vector3((count - 1) * 2.2f, 0f, -5.2f);
-            var ally = Spawn(spec, pos, ally: true, yaw: 0f);
-            if (ally) ally.name = adv.ShownName;
-            count++;
+            int file = i % SiegeFiles, rank = i / SiegeFiles;
+            SpawnSiegeDefender(activeSiege.Defenders[i], new Vector3((file - (SiegeFiles - 1) * 0.5f) * SiegeFileWidth, 0f, SiegeDefenceZ + rank * SiegeRankDepth), 0f);
         }
+    }
+
+    void SpawnSiegeDefender(Adventurer a, Vector3 at, float yaw)
+    {
+        var d = OutingRules.Companion(a);
+        var ally = Spawn(new EnemySpec { Species = Species.Goblin, Weapon = DuelRules.Style(d), Duelist = d, Seed = rng.Next(1, int.MaxValue) }, at, ally: true, yaw: yaw);
+        ally.Name = ally.gameObject.name = a.ShownName;
+        siegeDefenders[ally] = a;
+    }
+
+    // The player or an adventurer still standing within reach: invaders fight whoever stands in their way.
+    bool SiegeDefenderNear(Vector3 at)
+    {
+        if (Player && Player.Alive && FlatDistance(at, Player.transform.position) <= SiegeEngageRange) return true;
+        foreach (var ally in siegeDefenders.Keys)
+            if (ally && ally.Alive && FlatDistance(at, ally.transform.position) <= SiegeEngageRange) return true;
+        return false;
     }
 
     void AnnounceSiegeWave()
@@ -212,12 +222,12 @@ public sealed partial class ArenaBootstrap
             aliveEnemies++;
             if (!siegeEnemyMeta.TryGetValue(e, out var meta)) continue;
 
-            float distToPlayer = Player && Player.Alive ? FlatDistance(e.transform.position, Player.transform.position) : 999f;
+            bool engaged = SiegeDefenderNear(e.transform.position);
 
             if (activeSiege.Phase == SiegePhase.GateDefense)
             {
-                // Engaged closely by player -> stay in normal combat; otherwise push the gate / breach line.
-                if (distToPlayer > SiegeEngageRange)
+                // Engaged closely by a defender -> stay in normal combat; otherwise push the gate / breach line.
+                if (!engaged)
                 {
                     if (!activeSiege.GateBroken && e.transform.position.z > SiegeGateZ + 0.8f)
                     {
@@ -254,7 +264,7 @@ public sealed partial class ArenaBootstrap
             }
             else if (activeSiege.Phase == SiegePhase.TownDefense && siegeHouses.Count > 0)
             {
-                if (distToPlayer > SiegeEngageRange)
+                if (!engaged)
                 {
                     SiegeHouseNode nearest = siegeHouses[0];
                     float bestSq = (nearest.Position - e.transform.position).sqrMagnitude;

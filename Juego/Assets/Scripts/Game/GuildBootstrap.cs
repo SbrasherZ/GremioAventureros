@@ -391,6 +391,8 @@ public partial class GuildBootstrap : MonoBehaviour
         if (refunded > 0)
             Log(refunded == 1 ? "Se devolvió 1 pieza que no cabía en el nuevo edificio y se reembolsó su costo"
                 : $"Se devolvieron {refunded} piezas que no cabían en el nuevo edificio y se reembolsó su costo");
+        var siege = ArenaBootstrap.ReturningSiege;
+        var heldBack = SiegeDefenceRules.ResumeAway(guild, siege);
         var awayByAdventurer = new Dictionary<Adventurer, List<AdventurerNpc>>();
         var awayGroups = new List<(AwayParty party, List<AdventurerNpc> npcs)>();
         foreach (var aw in guild.Away)
@@ -440,10 +442,12 @@ public partial class GuildBootstrap : MonoBehaviour
             PlaceAtGateReturn();
         }
         else AdvanceDay(0); // a new guild (or a save from before days) starts its first day now: the Crown posts the morning's contracts
-        ApplySiegeReturn();
+        var laidUp = ApplySiegeReturn(heldBack);
         if (guild.ClassPending) PlaceAtSummoningCircle(); // quit before reaching the crystal
         SyncTutorialAfterLoad();
         RefreshTown();
+        foreach (var npc in NpcsThisFrame()) // once the town is there, with their tent or house
+            if (laidUp.Contains(npc.Data)) npc.LieInBed();
         prevPlayerPos = player.transform.position;
         skipNextSimFrame = true;
         // Tests must not see the menu: it freezes the world.
@@ -2831,11 +2835,12 @@ public partial class GuildBootstrap : MonoBehaviour
     }
 
     // The siege was fought on a copy of the guild: its report is paid here, once, and saved.
-    void ApplySiegeReturn()
+    // Returns those who fell, badly hurt and in bed. heldBack: contracts whose group can no longer leave.
+    List<Adventurer> ApplySiegeReturn(List<Mission> heldBack)
     {
         var siege = ArenaBootstrap.ReturningSiege;
         ArenaBootstrap.ReturningSiege = null;
-        if (siege == null) return;
+        if (siege == null) return new List<Adventurer>();
         var rankBefore = guild.Rank;
         siege.Apply(guild);
         Log(siege.Defeated
@@ -2844,7 +2849,17 @@ public partial class GuildBootstrap : MonoBehaviour
             : Loc.T($"¡Pueblo defendido! +{Currency.Format(siege.RewardCopper)}, +{siege.RewardReputation} de reputación, reparaciones {Currency.Format(siege.GuildRepairCost)}",
                     $"Town defended! +{Currency.Format(siege.RewardCopper)}, +{siege.RewardReputation} reputation, repairs {Currency.Format(siege.GuildRepairCost)}"));
         if (guild.Rank > rankBefore) Promote();
+        var laidUp = SiegeDefenceRules.LayUp(guild, siege.Fallen);
+        if (laidUp.Count > 0)
+        {
+            string who = Narrator.Names(laidUp);
+            Log(Loc.T($"Caídos en la defensa: {who}. Guardan cama hasta recuperarse", $"Fell in the defence: {who}. They stay in bed until they recover"));
+        }
+        foreach (var m in heldBack)
+            Log(Loc.T($"«{m.Name}» vuelve al tablón: su grupo quedó sin gente para salir", $"“{m.Name}” goes back to the board: its group is too short-handed to leave"));
+        if (heldBack.Count > 0) RefreshBoards();
         Save();
+        return laidUp;
     }
 
     // The Crown raises the guild's charter: a log line and a banner with what the new rank unlocks.

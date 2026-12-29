@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using AdventurersGuild.Core;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -122,6 +123,10 @@ public partial class GuildBootstrap
     internal Adventurer[] DinersInTown() =>
         System.Array.ConvertAll(System.Array.FindAll(NpcsThisFrame(), n => n && !n.PlayerAvatar && n.Current != AdventurerNpc.State.OnMission), n => n.Data);
 
+    // Past the gate already: those still on their way to it are not (the siege holds their departure).
+    HashSet<Adventurer> OutsideTheGuild() =>
+        new HashSet<Adventurer>(NpcsThisFrame().Where(n => n && n.Current == AdventurerNpc.State.OnMission).Select(n => n.Data));
+
     public void DefendGateInPerson()
     {
         if (!guild.OverflowActive) return;
@@ -134,7 +139,7 @@ public partial class GuildBootstrap
         ArenaBootstrap.BossSkillPicks = guild.ClassPending ? null : guild.PlayerSkillPicks.ToArray();
         ArenaBootstrap.BossPassives = guild.PlayerPassives.Ranks();
         ArenaBootstrap.BossKingdom = guild.Kingdom;
-        ArenaBootstrap.PendingSiege = SiegeSession.Create(guild, rng.Next());
+        ArenaBootstrap.PendingSiege = SiegeSession.Create(guild, rng.Next(), OutsideTheGuild());
         Save();
         SceneSwitch.Load(ArenaBootstrap.SceneName, ArenaBootstrap.Boot,
             Loc.T("Defensa del Portón", "Gate Defense"),

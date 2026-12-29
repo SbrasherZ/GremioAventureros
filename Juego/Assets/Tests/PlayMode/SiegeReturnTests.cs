@@ -95,4 +95,32 @@ public class SiegeReturnTests : GuildSceneFixture
         ArenaBootstrap.ToGuild();
         yield return WaitFor(() => Object.FindAnyObjectByType<GuildBootstrap>() && ArenaBootstrap.ReturningSiege == null, "the hall");
     }
+
+    // Everyone fit at the guild fights as themselves; whoever falls is hurt and in bed once back, and the rest go on.
+    [UnityTest, Timeout(240000)]
+    public IEnumerator TheGuildDefendsAndTheFallenEndUpInBed()
+    {
+        var before = Game.Guild;
+        Assert.Greater(before.Adventurers.Count, 1);
+        before.OverflowActive = true;
+        before.OverflowPressure = 100;
+        Game.DefendGateInPerson();
+        ArenaBootstrap arena = null;
+        yield return WaitFor(() => (arena = Object.FindAnyObjectByType<ArenaBootstrap>()) && arena.InSiege && arena.Enemies.Count > 0, "the siege");
+        var defenders = arena.Enemies.FindAll(e => e && e.Ally);
+        CollectionAssert.AreEquivalent(SiegeDefenceRules.Defenders(before, null).ConvertAll(a => a.ShownName), defenders.ConvertAll(e => e.Name));
+        Assert.IsTrue(defenders.TrueForAll(e => e.Spec.Duelist?.Who != null), "themselves, not goblins with their name");
+        var fallen = defenders[0].Spec.Duelist.Who.Name;
+        defenders[0].Hurt(1e6f, "prueba");
+        yield return WaitFor(() => !defenders[0] || !defenders[0].Alive, "the fall");
+
+        ArenaBootstrap.ToGuild();
+        GuildBootstrap hall = null;
+        yield return WaitFor(() => (hall = Object.FindAnyObjectByType<GuildBootstrap>()) && hall.Guild != null && hall.Guild != before && ArenaBootstrap.ReturningSiege == null, "the hall");
+        var hurt = hall.Guild.Adventurers.Find(a => a.Name == fallen);
+        Assert.IsTrue(hall.Guild.IsInjured(hurt));
+        var npc = System.Array.Find(Npcs(), n => n.Data == hurt);
+        Assert.AreEqual(AdventurerNpc.State.Home, npc.Current);
+        Assert.AreEqual(1, hall.Guild.Adventurers.FindAll(hall.Guild.IsInjured).Count);
+    }
 }

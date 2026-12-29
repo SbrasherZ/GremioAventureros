@@ -148,6 +148,8 @@ namespace AdventurersGuild.Core
         public SiegePhase Phase { get; private set; } = SiegePhase.GateDefense;
         public SiegeQueue Queue { get; }
         public int EscalatedExtraEnemies { get; }
+        public IReadOnlyList<Adventurer> Defenders { get; }                     // from the first wave (SiegeDefenceRules)
+        public readonly HashSet<string> Fallen = new HashSet<string>();          // the names of those who did not get up again
 
         public readonly List<SiegeEnemyEntry> BreachedEnemies = new List<SiegeEnemyEntry>();
         public readonly HashSet<string> DamagedHomeOwners = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -165,7 +167,7 @@ namespace AdventurersGuild.Core
 
         public bool GateBroken => GateHp <= 0f;
 
-        SiegeSession(int seed, int wallLevel, float gateMaxHp, int escalatedExtraEnemies, SiegeQueue queue)
+        SiegeSession(int seed, int wallLevel, float gateMaxHp, int escalatedExtraEnemies, SiegeQueue queue, IReadOnlyList<Adventurer> defenders)
         {
             Seed = seed;
             WallLevel = wallLevel;
@@ -173,14 +175,17 @@ namespace AdventurersGuild.Core
             GateHp = gateMaxHp;
             EscalatedExtraEnemies = Math.Max(0, escalatedExtraEnemies);
             Queue = queue;
+            Defenders = defenders;
         }
 
-        public static SiegeSession Create(Guild guild, int seed)
+        // outside: those already out of the guild, who do not come.
+        public static SiegeSession Create(Guild guild, int seed, ICollection<Adventurer> outside = null)
         {
             int level = guild != null ? Math.Clamp(guild.WallLevel, 0, WallRules.MaxLevel) : 0;
             float maxHp = WallRules.GateMaxHpFor(guild);
             int extra = guild != null ? Math.Clamp(guild.SecretInvasionPool, 0, SiegeEscalationRules.MaxPool) : 0;
-            return new SiegeSession(seed, level, maxHp, extra, new SiegeQueue(SiegeWaveRules.Roll(guild, new Random(seed), extra)));
+            return new SiegeSession(seed, level, maxHp, extra, new SiegeQueue(SiegeWaveRules.Roll(guild, new Random(seed), extra)),
+                SiegeDefenceRules.Defenders(guild, outside));
         }
 
         public void DamageGate(float dmg)

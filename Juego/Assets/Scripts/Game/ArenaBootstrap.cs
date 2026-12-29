@@ -1215,6 +1215,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         {
             if (ActiveOuting != null && outingCompanions.TryGetValue(e, out var adv) && !outingFallen.Contains(adv))
                 outingFallen.Add(adv);
+            if (InSiege && siegeDefenders.TryGetValue(e, out var defender)) activeSiege.Fallen.Add(defender.Name);
             Note($"{e.Name} cae");
             return;
         }
