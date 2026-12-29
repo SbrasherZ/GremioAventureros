@@ -53,6 +53,77 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(7, result.ResourcesToStorage[Ore]);
         }
 
+        // The arena's copy of the guild is dropped on the way back: only what travels in the haul arrives.
+        [Test]
+        public void ChestArmourThatDidNotFitThePackReachesTheArmourStore()
+        {
+            foreach (bool adventurer in new[] { false, true })
+            {
+                var g = new Guild();
+                if (adventurer) g.Adventurers.Add(new Adventurer("Lena") { ViewerId = Guild.PlayerViewerId });
+                Assert.AreEqual(adventurer, g.AdventurerMode);
+                int before = g.ArmourStorage.Count;
+                var haul = new OutingHaul();
+                haul.Armour.Add(GearItem.OfArmour(GearSlot.Chest, Armour.Plate, Rarity.Rare, 5000));
+                Assert.IsFalse(haul.IsEmpty);
+                g.ApplyOutingHaul(haul, false);
+                Assert.AreEqual(before, g.ArmourStorage.Count, "a lost outing brings nothing");
+                g.ApplyOutingHaul(haul, true);
+                Assert.AreEqual(before + 1, g.ArmourStorage.Count);
+            }
+        }
+
+        static void FillPack(Guild g, int freeCells = 0)
+        {
+            for (int i = 0; i < BossGear.BackpackSize; i++)
+                g.PlayerGear.Backpack[i] = i < freeCells ? null : GearItem.OfResource(Guild.StoneId, GearTuning.StackMax);
+        }
+
+        [Test]
+        public void ASealOrADishIsNeverPaidForWithoutRoomForIt()
+        {
+            var g = new Guild { Copper = 500 };
+            FillPack(g);
+            foreach (string id in new[] { CoreRules.PurifierSealId, SurvivalTuning.StewId, NeedsTuning.BreadId })
+            {
+                Assert.AreEqual(0, g.PayIntoPack(40, id));
+                Assert.AreEqual(500, g.Copper, id + ": nothing given, nothing charged");
+            }
+
+            FillPack(g, freeCells: 1);
+            Assert.AreEqual(1, g.PayIntoPack(40, CoreRules.PurifierSealId));
+            Assert.AreEqual((460, 1), (g.Copper, g.PlayerGear.CountResource(CoreRules.PurifierSealId)));
+            Assert.AreEqual(0, g.PayIntoPack(461, CoreRules.PurifierSealId), "the till falls short");
+            Assert.AreEqual((460, 1), (g.Copper, g.PlayerGear.CountResource(CoreRules.PurifierSealId)));
+        }
+
+        [Test]
+        public void AMasterworkWithRoomForOneGivesOneAndSaysSo()
+        {
+            var g = new Guild { Copper = 100 };
+            FillPack(g, freeCells: 1);
+            g.PlayerGear.AddResource(SurvivalTuning.StewId, GearTuning.StackMax - 1);
+            Assert.AreEqual(1, g.PayIntoPack(35, SurvivalTuning.StewId, 2));
+            Assert.AreEqual((65, GearTuning.StackMax), (g.Copper, g.PlayerGear.CountResource(SurvivalTuning.StewId)));
+        }
+
+        [Test]
+        public void WhatTheAltarGivesGoesToTheStoreroomWhenThePackIsFull()
+        {
+            var g = new Guild();
+            FillPack(g);
+            g.PackOrStock(Ore, 3);
+            Assert.AreEqual((0, 3), (g.PlayerGear.CountResource(Ore), g.Stock[Ore]));
+
+            FillPack(g, freeCells: 1);
+            g.PlayerGear.AddResource(Ore, GearTuning.StackMax - 1);
+            g.PackOrStock(Ore, 3);
+            Assert.AreEqual((GearTuning.StackMax, 5), (g.PlayerGear.CountResource(Ore), g.Stock[Ore]), "one in the pack, two more in the storeroom");
+            g.PackOrStock(null, 3);
+            g.PackOrStock(Ore, 0);
+            Assert.AreEqual(5, g.Stock[Ore]);
+        }
+
         [Test]
         public void ADungeonWonInBossModePaysTheCompanionsTheTillAndTheBossAWageShareAndHisShareOfTheCoins()
         {

@@ -245,7 +245,7 @@ public static class ResourceText
             if (recipe.Uses(resourceId))
                 lines.Add(Loc.IsEnglish
                     ? $"Used to craft: {DisplayText.Of(recipe.Rarity).ToLowerInvariant()} armour ({DisplayText.Of(recipe.Job)})"
-                    : $"Se usa para fabricar: armadura {DisplayText.Of(recipe.Rarity).ToLowerInvariant()} ({DisplayText.Of(recipe.Job)})");
+                    : $"Se usa para fabricar: armadura {Feminine(DisplayText.Of(recipe.Rarity).ToLowerInvariant())} ({DisplayText.Of(recipe.Job)})");
 
         if (r != null && r.Crafted)
         {
@@ -263,7 +263,20 @@ public static class ResourceText
                 lines.Add(Loc.IsEnglish
                     ? $"Restores {(int)PotionRules.VigorAmount} stamina."
                     : $"Restaura {(int)PotionRules.VigorAmount} de vigor.");
-            bool isAlchemy = resourceId == Guild.PotionId || resourceId == Guild.AntidoteId
+            else if (resourceId == CoreRules.PurifierSealId)
+                lines.AddRange(EffectLines(guild, resourceId));
+            // Dungeon loot, not workshop goods: what they are for is the altar.
+            else if (CoreRules.TierOfId(resourceId) != null)
+            {
+                lines.Add(Loc.T("Se purifica en el altar con un sello: da un arma sin tasar, monedas y un material.", "Purified at the altar with a seal: gives an unappraised weapon, coins and a material."));
+                return lines;
+            }
+            else if (CoreRules.IsShard(resourceId))
+            {
+                lines.Add(Loc.T($"En el altar, {CoreRules.ShardsPerCore} fragmentos iguales forman un núcleo.", $"At the altar, {CoreRules.ShardsPerCore} matching shards make one core."));
+                return lines;
+            }
+            bool isAlchemy = resourceId == CoreRules.PurifierSealId || resourceId == Guild.PotionId || resourceId == Guild.AntidoteId
                 || resourceId == Guild.ManaPotionId || resourceId == Guild.VigorPotionId;
             lines.Add(isAlchemy
                 ? Loc.T("Se prepara en la mesa de alquimia o en la cocina (F5).", "Brewed at the alchemy bench or in the kitchen (F5).")
@@ -350,4 +363,7 @@ public static class ResourceText
 
     internal static string Capital(string text) =>
         string.IsNullOrEmpty(text) ? "" : char.ToUpperInvariant(text[0]) + text.Substring(1);
+
+    // "raro" is "rara" beside a feminine word; "común" does not change.
+    static string Feminine(string adjective) => adjective.EndsWith("o", System.StringComparison.Ordinal) ? adjective.Substring(0, adjective.Length - 1) + "a" : adjective;
 }
