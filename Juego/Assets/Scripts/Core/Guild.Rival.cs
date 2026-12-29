@@ -212,7 +212,7 @@ namespace AdventurersGuild.Core
 
         Mission PostStake(RivalStake stake, Random rng, Func<Rank, bool, bool, string> name)
         {
-            var tier = (Rank)Math.Min((int)MaxDungeonRank, (int)Rank.A); // rank S never goes on the public board
+            var tier = MaxDungeonRank;
             var m = Dungeon(tier, Mission.MinDifficulty + (Mission.MaxDifficulty - Mission.MinDifficulty) * rng.NextDouble(), PlaceName(tier, rng, name));
             m.Stake = stake;
             m.PostedDay = Day;

@@ -202,9 +202,13 @@ namespace AdventurersGuild.Core
         // The Crown posts no new contract while this many are open on the board (it reached 65 in two idle days).
         public const int MaxBoardContracts = 44;
         public const int TornContractReputation = ExpiredContractReputation; // per contract torn off the board
+        // The top rank of any contract of the Crown's or the rival's while the game is in alpha, whatever the guild's rank: what can
+        // be played today (author, 2026-12-29). Raise it, and set the weights below, when the next rank opens.
+        public const Rank MaxContractRank = Rank.E;
         // Absolute rank weights on the public board (F..S); rank S never appears on the public board (it goes to the Boss's office board, not built yet).
-        public const int ContractWeightF = 40;
-        public const int ContractWeightE = 28;
+        // Up to MaxContractRank they are the odds: from rank E on, one contract in ten is E (author, 2026-12-29).
+        public const int ContractWeightF = 90;
+        public const int ContractWeightE = 10;
         public const int ContractWeightD = 18;
         public const int ContractWeightC = 9;
         public const int ContractWeightB = 5;
@@ -262,7 +266,7 @@ namespace AdventurersGuild.Core
 
         Rank RollContractRank(bool dungeon, Random rng)
         {
-            int maxRank = Math.Clamp(dungeon ? Math.Min((int)Rank, (int)MaxDungeonRank) : (int)Rank, 0, ContractRankWeights.Length - 1);
+            int maxRank = Math.Min((int)(dungeon ? MaxDungeonRank : Rank), (int)MaxContractRank);
             int total = 0;
             int last = 0;
             for (int i = 0; i <= maxRank; i++)
