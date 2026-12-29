@@ -119,7 +119,7 @@ namespace AdventurersGuild.Core.Tests
 
             Assert.IsTrue(resItems.Exists(r => r.Id == "trigo"));
             Assert.IsFalse(resItems.Exists(r => r.Crafted || Guild.IsGoods(r)));
-            CollectionAssert.AreEquivalent(new[] { ShowcaseTuning.CookBookId, ShowcaseTuning.SmithBookId, ShowcaseTuning.TannerBookId, ShowcaseTuning.TailorBookId, ShowcaseTuning.AlchemistBookId }, bookItems.Select(r => r.Id).ToArray());
+            CollectionAssert.AreEquivalent(new[] { ShowcaseTuning.CookBookId, ShowcaseTuning.SmithBookId, ShowcaseTuning.TannerBookId, ShowcaseTuning.TailorBookId, ShowcaseTuning.AlchemistBookId, ShowcaseTuning.AppraiserBookId }, bookItems.Select(r => r.Id).ToArray());
             CollectionAssert.AreEqual(new[] { ShowcaseTuning.CanteenId, ShowcaseTuning.TorchId, ShowcaseTuning.AxeId, ShowcaseTuning.RodId, ShowcaseTuning.BaitId }, utensilItems.Select(r => r.Id).Where(id => !Ammo.IsAmmo(id)).ToArray());
             var rod = g.Story.FindResource(ShowcaseTuning.RodId);
             var bait = g.Story.FindResource(ShowcaseTuning.BaitId);
@@ -694,6 +694,21 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(1000 + expectedSelvardaRefund, gSelvarda.Copper);
             Assert.Less(expectedSelvardaRefund, 2000);
             Assert.AreEqual(0, gSelvarda.BuiltCount(Building.DisplayCase));
+        }
+
+        // A catch the errand did not ask for goes home with whoever fished it, so both need to exist and be worth something.
+        [Test]
+        public void EveryFishCaughtIsARealResourceTheCrownBuys()
+        {
+            var data = RealData();
+            foreach (var id in new[] { "pez_rio", "carpa_dorada" })
+            {
+                var fish = data.FindResource(id);
+                Assert.IsNotNull(fish, id);
+                Assert.Greater(fish.Price, 0, id);
+                Assert.IsFalse(Guild.IsGoods(fish), id);
+            }
+            Assert.Greater(data.FindResource("carpa_dorada").Price, data.FindResource("pez_rio").Price);
         }
     }
 }
