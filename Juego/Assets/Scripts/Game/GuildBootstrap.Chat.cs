@@ -67,9 +67,13 @@ public partial class GuildBootstrap
     readonly Dictionary<string, float> lastBalloon = new Dictionary<string, float>();
     readonly Dictionary<string, float> lastLook = new Dictionary<string, float>();
     internal static readonly HashSet<string> bannedViewerIds = new HashSet<string>(System.StringComparer.OrdinalIgnoreCase); // until the game is closed: every outing boots the hall anew
-    readonly List<(string userId, string name, AdventurerClass type, string note)> pendingSummons = new List<(string, string, AdventurerClass, string)>();
+    static readonly List<(string userId, string name, AdventurerClass type, string note)> pendingSummons = new List<(string, string, AdventurerClass, string)>(); // too: nobody loses the place in the line
     readonly List<string> twitchVisibleReplies = new List<string>(MaxVisibleReplies);
     static Texture2D twitchFeedBgTex;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetChatStatics() => pendingSummons.Clear();
+
     GUIStyle twitchFeedStyle;
     int twitchFeedStyleVersion = -1;
     Vector2 chatScroll;
@@ -169,7 +173,7 @@ public partial class GuildBootstrap
         lastCommand[userId] = Time.time;
 
         string name = ChatCommands.SanitizeName(userName);
-        if (name == "") name = "Anónimo";
+        if (name == "") name = ChatCommands.NoName;
         if (command == ChatCommand.Cheer)
         {
             bool boom = StreamHype.Cheer(userId, Time.unscaledTime);
@@ -337,7 +341,7 @@ public partial class GuildBootstrap
             || (!string.IsNullOrEmpty(removedChatName) && ActivityLog.ContainsWholeWord(t.text, removedChatName)));
         RemoveNoticesForViewer(a);
         ScrubName(removedName, null);
-        if (!string.IsNullOrEmpty(removedChatName)) ScrubName(removedChatName, null);
+        if (!string.IsNullOrEmpty(removedChatName) && !guild.Adventurers.Exists(o => o != a && o.Name == removedChatName)) ScrubName(removedChatName, null);
         Log("El Jefe quitó a un aventurero del chat");
         SummonUpToCapacity();
         RefreshTown();
@@ -354,7 +358,7 @@ public partial class GuildBootstrap
             error = "nombre no válido";
             return false;
         }
-        if (guild.Adventurers.Exists(other => string.Equals(other.Name, clean, System.StringComparison.OrdinalIgnoreCase)))
+        if (guild.Adventurers.Exists(other => other != a && string.Equals(other.Name, clean, System.StringComparison.OrdinalIgnoreCase)))
         {
             error = "ese nombre ya está en uso";
             return false;
@@ -492,6 +496,7 @@ public partial class GuildBootstrap
         while (pendingSummons.Count > 0 && !ArrivalsOnHold)
         {
             var (userId, name, type, note) = pendingSummons[0];
+            if (guild.Adventurers.Exists(a => a.ViewerId == userId)) { pendingSummons.RemoveAt(0); continue; } // another save already has them
             if (guild.Adventurers.Count >= guild.Capacity)
             {
                 if (FullOfViewers) { Reply(name, GuildFull); pendingSummons.RemoveAt(0); continue; }
@@ -502,14 +507,16 @@ public partial class GuildBootstrap
             pendingSummons.RemoveAt(0);
             // Traits from the user id: the same viewer always gets the same personality.
             var gender = rng.Next(2) == 0 ? Gender.Male : Gender.Female;
-            var adventurer = new Adventurer(name) { Gender = gender, Class = type, ViewerId = userId, Traits = guild.RollTraits(SaveFormat.StableHash(userId)) };
+            string asked = name;
+            name = ChatCommands.FreeName(name, n => guild.Adventurers.Exists(a => string.Equals(a.Name, n, System.StringComparison.OrdinalIgnoreCase)));
+            var adventurer = new Adventurer(name) { ChatName = name == asked || asked is ChatCommands.FilteredName or ChatCommands.NoName ? null : asked, Gender = gender, Class = type, ViewerId = userId, Traits = guild.RollTraits(SaveFormat.StableHash(userId)) };
             Arrive(adventurer);
             TriggerSummoningBeam();
             guild.Adventurers.Add(adventurer);
             Say(Spawn(adventurer, onCircle: true), "arrival");
             Log($"{name} fue invocado desde el chat{TraitList(adventurer, " ({0})")}", actor: adventurer);
             string next = adventurer.ClassPending ? "Vas al Cristal de vocación a verificar tu clase; después usa" : "Usa";
-            Reply(name, $"llegaste al gremio: {DisplayText.Of(type)} de rango F, nivel 1{TraitList(adventurer, " ({0})")}. {next} !mision o !grupo; !estilo cambia tu aspecto y !bolsa muestra tu dinero{note}");
+            Reply(asked, $"llegaste al gremio: {DisplayText.Of(type)} de rango F, nivel 1{TraitList(adventurer, " ({0})")}. {next} !mision o !grupo; !estilo cambia tu aspecto y !bolsa muestra tu dinero{note}");
             Save();
         }
     }

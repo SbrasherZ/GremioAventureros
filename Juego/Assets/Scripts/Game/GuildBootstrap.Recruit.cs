@@ -301,6 +301,12 @@ public partial class GuildBootstrap
         }
 
         bool walkTimedOut = Time.time - partyStageSince > PartyWalkMaxSeconds;
+        if (partyLedByPlayer && partyStage is PartyFormStage.WalkingToSquare or PartyFormStage.WalkingToCounter
+            && Time.time - partyStageSince > PlayerWalkMaxSeconds)
+        {
+            DisbandFormingParty(partyStage == PartyFormStage.WalkingToSquare ? "no llegaste a la plaza" : "no llegaste al mostrador");
+            return;
+        }
         if (partyStage == PartyFormStage.WalkingToCounter)
         {
             if (walkTimedOut && !party[0].AtCounterSpot && !PlayerInParty)

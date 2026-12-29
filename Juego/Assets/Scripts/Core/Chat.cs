@@ -148,6 +148,8 @@ namespace AdventurersGuild.Core
         // Configurable profanity filter hook: blocks obvious slurs/offensive tokens for stream safety.
         public static readonly string[] BlockedNameTokens = { "nazi", "hitler", "puta", "mierda", "fuck", "shit" };
 
+        public const string FilteredName = "Aventurero", NoName = "Anónimo"; // stand in for a name that cannot be shown
+
         public static string SanitizeName(string name)
         {
             string text = TruncateSurrogateSafe(StripAndCollapse(name), MaxNameLength);
@@ -155,11 +157,22 @@ namespace AdventurersGuild.Core
             for (int i = 0; i < BlockedNameTokens.Length; i++)
             {
                 if (folded.Contains(BlockedNameTokens[i]))
-                    return "Aventurero";
+                    return FilteredName;
             }
             // Memories name the Boss with a reserved id; a viewer called that would read as the Boss.
             if (string.Equals(text, Memory.BossId, StringComparison.OrdinalIgnoreCase)) text += ReservedNameSuffix;
             return text;
+        }
+
+        // Names stand for people in memories, in the log and in the moderators' commands: a second "pepe" becomes "pepe 2".
+        public static string FreeName(string name, Func<string, bool> taken)
+        {
+            if (!taken(name)) return name;
+            for (int i = 2; ; i++)
+            {
+                string tail = " " + i, free = TruncateSurrogateSafe(name, MaxNameLength - tail.Length) + tail;
+                if (!taken(free)) return free;
+            }
         }
     }
 }

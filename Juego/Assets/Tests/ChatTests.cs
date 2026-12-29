@@ -157,5 +157,19 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual("ana", ChatCommands.NormalizeTargetName("  @ANA  "));
             Assert.AreEqual("ana", ChatCommands.NormalizeTargetName("ana"));
         }
+
+        // Every name the filter turned into "Aventurero" used to be the same person for memories, the log and !quitar.
+        [Test]
+        public void ANameAlreadyTakenGetsANumber()
+        {
+            var names = new System.Collections.Generic.List<string>();
+            for (int i = 0; i < 12; i++) names.Add(ChatCommands.FreeName(ChatCommands.SanitizeName("fuck" + i), names.Contains));
+            Assert.AreEqual("Aventurero", names[0]);
+            Assert.AreEqual("Aventurero 2", names[1]);
+            CollectionAssert.AllItemsAreUnique(names);
+            Assert.AreEqual("pepe", ChatCommands.FreeName("pepe", names.Contains));
+            string longest = new string('x', ChatCommands.MaxNameLength);
+            Assert.AreEqual(ChatCommands.MaxNameLength, ChatCommands.FreeName(longest, n => n == longest).Length);
+        }
     }
 }

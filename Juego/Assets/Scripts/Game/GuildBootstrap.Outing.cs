@@ -612,6 +612,12 @@ public partial class GuildBootstrap
         if (amount <= 0) return;
         int levels = guild.GainPlayerExperience(amount);
         string label = AdventurerMode ? $"Experiencia de {guild.PlayerAdventurer.ShownName}" : "Experiencia del Jefe";
+        if (levels == 0 && guild.PlayerAtTopLevel)
+        {
+            Log($"{label}: ya está en el nivel {guild.PlayerStats.Level}, el máximo {(AdventurerMode ? $"del rango {guild.PlayerAdventurer.Rank}" : "por ahora")}");
+            if (save) Save();
+            return;
+        }
         Log($"{label}: +{amount}" + (levels > 0 ? $" · ¡sube a nivel {guild.PlayerStats.Level}! ({levels * StatTuning.PointsPerLevel} puntos por repartir en Atributos y {levels} de pasiva en Habilidades)" : ""));
         if (levels > 0 && guild.PendingSkillChoices > 0) Log("Tienes una habilidad nueva para elegir: Tab, pestaña Habilidades");
         if (levels > 0) HudKit.ShowLevelUp(guild.PlayerStats.Level - levels, guild.PlayerStats.Level);
