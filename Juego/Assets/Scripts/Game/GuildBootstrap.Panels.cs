@@ -7,7 +7,7 @@ using UnityEngine.InputSystem;
 // or Esc closes it, another panel's key switches to that one.
 public partial class GuildBootstrap
 {
-    public enum Panel { None, Help, Licenses, Trades, Auction, Forge, Titles, World, Altar, Mannequin, Tailor }
+    public enum Panel { None, Help, Licenses, Trades, Auction, Forge, Titles, World, Altar, Mannequin, Tailor, Gazette }
 
     public Panel OpenedPanel { get; private set; }
     int panelOpenedFrame = -1;
@@ -19,6 +19,7 @@ public partial class GuildBootstrap
         [Panel.Altar] = new AltarPanel(this), [Panel.Trades] = new TradesPanel(this), [Panel.Auction] = new AuctionPanel(this),
         [Panel.Mannequin] = new MannequinPanel(this), [Panel.Licenses] = new LicensesPanel(this), [Panel.Help] = new HelpPanel(this),
         [Panel.Tailor] = new TailorPanel(this),
+        [Panel.Gazette] = new GazettePanel(this),
     };
 
     AuctionPanel AuctionHouse => (AuctionPanel)Panels[Panel.Auction];
@@ -49,6 +50,14 @@ public partial class GuildBootstrap
 
     internal bool CanOpenPanel => !building && !OtherGuildMenuOpen && !showFaceGestures && !chatOpen && !showMainMenu && !showCreator && !showKingdomMenu;
 
+    GazettePanel Paper => (GazettePanel)Panels[Panel.Gazette];
+
+    internal AdventurerFigure FigureOf(Adventurer a)
+    {
+        var npc = System.Array.Find(NpcsThisFrame(), n => n && n.Data == a);
+        return npc ? npc.Figure : null;
+    }
+
     // From an object of the hall (E) or a key. False when another menu is on screen.
     public bool OpenPanel(Panel panel)
     {
@@ -72,6 +81,8 @@ public partial class GuildBootstrap
     {
         if (CraftingMinigameHud.IsOpen) return true; // it reads its own keys
         var asked = PanelForKey(k);
+        // A letter key: only from the hall or to close it, as another panel may have a name being typed.
+        if (k.pKey.wasPressedThisFrame && (OpenedPanel == Panel.None && Paper.HasIssue || OpenedPanel == Panel.Gazette)) asked = Panel.Gazette;
         if (OpenedPanel == Panel.None) return OpenPanel(asked);
         if (panelOpenedFrame == Time.frameCount) return true; // the E that opened it
         bool closedByE = k.eKey.wasPressedThisFrame
