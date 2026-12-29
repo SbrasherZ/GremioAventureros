@@ -61,7 +61,8 @@ namespace AdventurersGuild.Core.Tests
             var poor = new Adventurer("Ana", Rank.C) { Level = 40, Copper = 10, ViewerId = "u1" };
             var rich = new Adventurer("Bram", Rank.F) { Alias = "Bolsillos", Level = 2, Copper = 700, ViewerId = "u2" };
             var row = ViewerTitles.Richest(new[] { npc, null, poor, rich });
-            Assert.AreEqual(("Bolsillos", 700, "RICO"), (row?.Name, row?.Copper, row?.Badge));
+            Assert.IsTrue(row.HasValue);
+            Assert.AreEqual(("Bolsillos", 700, "RICO"), (row.Value.Name, row.Value.Copper, row.Value.Badge));
             Assert.IsNull(ViewerTitles.Richest(new[] { npc }));
             Assert.IsNull(ViewerTitles.Richest(null));
         }
