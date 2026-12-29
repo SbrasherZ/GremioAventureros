@@ -420,8 +420,8 @@ public partial class GuildBootstrap
         Pile(0, Loc.T("Caja del gremio", "Guild coffers"), Currency.Format(guild.Copper), Loc.T("Paga contratos, muebles y pedidos", "Pays contracts, furniture and orders"), HudKit.Gold);
         Pile(1, Loc.T("Tu bolsa", "Your purse"), Currency.Format(guild.BossCopper), Loc.T($"+{Currency.Format(guild.BossSalary)} cada amanecer, de la Corona", $"+{Currency.Format(guild.BossSalary)} each dawn, from the Crown"), HudKit.Light);
         Pile(2, Loc.T("Recursos para vender", "Resources to sell"), guild.SaleValue > 0 ? Currency.Format(guild.SaleValue) : Loc.T("nada", "nothing"),
-            guild.SaleValue > 0 ? Loc.T($"{guild.StockUnits} {(guild.StockUnits == 1 ? "unidad" : "unidades")}, al precio de hoy", $"{guild.StockUnits} {(guild.StockUnits == 1 ? "unit" : "units")}, at today's price")
-            : guild.StockUnits > 0 ? Loc.T("Lo del almacén está a la venta en la tienda", "What is in storage is for sale at the shop") : Loc.T("El almacén está vacío", "Storage is empty"), HudKit.Light);
+            guild.SaleValue > 0 ? Loc.T($"{guild.SaleUnits} {(guild.SaleUnits == 1 ? "unidad" : "unidades")}, al precio de hoy", $"{guild.SaleUnits} {(guild.SaleUnits == 1 ? "unit" : "units")}, at today's price")
+            : guild.StockUnits > 0 ? Loc.T("Nada del almacén es para la Corona", "Nothing in storage is for the Crown") : Loc.T("El almacén está vacío", "Storage is empty"), HudKit.Light);
 
         y += h + P(20f);
         float hy = HudKit.Heading(page.x, y, w * 2f + gap, Loc.T("Pasar de tu bolsa a la caja", "From your purse to the coffers"));
