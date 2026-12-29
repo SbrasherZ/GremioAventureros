@@ -14,6 +14,7 @@ namespace AdventurersGuild.Core
         public int Bought, Paid, Kept;          // units the guild bought, the copper it paid for them, units the party kept
         public bool NotBought, NoMoney, Full;   // why some were kept: the Boss does not buy them, the till ran short, the stock is full
         public bool AwaitsBoss;                 // or they wait for the Boss to accept them at the counter
+        public int SoldAway;                    // units that did not fit in the pack and went to the fair or the merchant
 
         public int Units => Items.Sum(i => i.units);
 
@@ -239,6 +240,7 @@ namespace AdventurersGuild.Core
             var home = HomeOf(a);
             var shop = ShopOf(a);
             bool stockedShop = false;
+            var kept = new Dictionary<string, int>();
             foreach (var id in a.Pack.Keys.OrderBy(k => k, StringComparer.Ordinal).ToList())
             {
                 int n = SpareUnits(a, id, woodNeed, stoneNeed, home), buy = 0;
@@ -263,6 +265,7 @@ namespace AdventurersGuild.Core
                     }
                     h.Bought += buy;
                     h.Kept += n - buy;
+                    if (n > buy) kept[id] = n - buy;
                     int leftover = n - buy;
                     if (!waits && leftover > 0 && r != null && shop != null)
                     {
@@ -310,6 +313,7 @@ namespace AdventurersGuild.Core
                     excess -= move;
                 }
             }
+            var carried = new Dictionary<string, int>(a.Pack);
             if (excess > 0 && shop == null)
                 TrySellExcessAtFair(a, ref excess);
             if (excess > 0)
@@ -329,6 +333,13 @@ namespace AdventurersGuild.Core
                     Take(a.Pack, id, sell);
                     excess -= sell;
                 }
+            }
+            foreach (var pair in kept) // what was just sold elsewhere is not kept
+            {
+                int had = carried.TryGetValue(pair.Key, out int c) ? c : 0;
+                int sold = Math.Min(pair.Value, had - PackCount(a, pair.Key));
+                h.Kept -= sold;
+                h.SoldAway += sold;
             }
             if (stockedShop) RefillSaleList(shop);
             h.Paid += paid;
