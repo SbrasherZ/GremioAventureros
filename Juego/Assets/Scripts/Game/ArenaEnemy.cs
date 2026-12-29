@@ -67,6 +67,7 @@ public sealed class ArenaEnemy : MonoBehaviour
     public float AlertLevel => alertness.Level;
     public Vector3 HomePosition { get; private set; }
     public bool AlertedByPlayer { get; private set; }
+    public bool FelledByCompanion { get; private set; } // the last blow was not the player's
     public float CritMultiplier => Spec.Duelist != null ? StatRules.CritMultiplier(Spec.Duelist.Stats, Spec.Duelist.Caster) : StatTuning.CritMultBase;
     // Current enemy target: the other fighter in a duel, the targeted hostile for a companion, or the targeted companion
     // for a hostile (null when targeting the player). Dueling is set only by the V and B duels.
@@ -218,6 +219,7 @@ public sealed class ArenaEnemy : MonoBehaviour
         e.HomePosition = go.transform.position;
         e.homeYaw = yaw;
         e.lastSeenPlayerPos = arena.Player ? arena.OnGround(arena.Player.transform.position) : e.HomePosition;
+        e.ResetPursuit(); // the chase starts now: with no sight of the player it goes where it was called, instead of giving up at once
         e.alertness.OnHurt();
         e.cooldownUntil = Time.time + 0.6f + (float)e.rng.NextDouble() * 1.2f; // staggered first attacks
         e.strafe = e.rng.Next(2) == 0 ? -1 : 1;
@@ -309,9 +311,9 @@ public sealed class ArenaEnemy : MonoBehaviour
         {
             float owed = bleedOwed;
             bleedOwed = 0;
-            string dotLabel = Statuses.Has(Status.Poison) && !Statuses.Has(Status.Bleed) ? "veneno"
-                : Statuses.Has(Status.Burn) && !Statuses.Has(Status.Bleed) ? "quemadura"
-                : "sangrado";
+            string dotLabel = Statuses.Has(Status.Poison) && !Statuses.Has(Status.Bleed) ? Loc.T("veneno", "poison")
+                : Statuses.Has(Status.Burn) && !Statuses.Has(Status.Bleed) ? Loc.T("quemadura", "burn")
+                : Loc.T("sangrado", "bleed");
             Hurt(owed, dotLabel);
             if (!Alive) return;
         }
@@ -595,7 +597,7 @@ public sealed class ArenaEnemy : MonoBehaviour
     {
         if (!Barrier.Active || damage <= 0) return damage;
         float through = Barrier.Absorb(damage, out bool broke);
-        arena.Floating(this, broke ? "¡barrera rota!" : $"barrera −{damage - through:0.#}", CombatFx.PureTint);
+        arena.Floating(this, broke ? Loc.T("¡barrera rota!", "barrier broken!") : Loc.T($"barrera −{damage - through:0.#}", $"barrier −{damage - through:0.#}"), CombatFx.PureTint);
         return through;
     }
 
@@ -646,6 +648,10 @@ public sealed class ArenaEnemy : MonoBehaviour
     }
 
     public void StopRun() => RunTarget = null;
+
+    // A siege's invader with no defender near looks where it goes: the gate, the breach, a house.
+    public Vector3? SiegeHeading;
+    public bool OnItsFeet => State is not (EnemyState.Spawning or EnemyState.Flinch or EnemyState.Stagger or EnemyState.Airborne or EnemyState.Down or EnemyState.Dead) && !Statuses.Stunned;
 
     void RunToTarget(float dt)
     {
@@ -1570,7 +1576,7 @@ public sealed class ArenaEnemy : MonoBehaviour
         if (!stealthLossNotified)
         {
             stealthLossNotified = true;
-            arena.Floating(this, "? te perdió", LostFloatingColor);
+            arena.Floating(this, Loc.T("? te perdió", "? lost you"), LostFloatingColor);
         }
     }
 
@@ -1581,6 +1587,15 @@ public sealed class ArenaEnemy : MonoBehaviour
         nextSightCheckAt = 0f;
         holdOnUntil = 0f;
         lastSightPos = lastSeenPlayerPos;
+    }
+
+    // A guardian at its post, awake: it joins the fight when it sees the player close by, like one that came home from a chase.
+    public void StandGuard()
+    {
+        givenUp = true;
+        searchUntil = 0f;
+        HomePosition = transform.position;
+        homeYaw = yaw;
     }
 
     // True while it has given up the chase. It holds on while it sees the player or fights a companion.
@@ -1614,7 +1629,7 @@ public sealed class ArenaEnemy : MonoBehaviour
         searchUntil = fromHome > PursuitTuning.LeashDistance ? 0f : Time.time + PursuitTuning.SearchSeconds; // too far: straight home
         lostSearchYaw = yaw;
         lostScanTime = 0f;
-        arena.Floating(this, "? se rinde", LostFloatingColor);
+        arena.Floating(this, Loc.T("? se rinde", "? gives up"), LostFloatingColor);
         return true;
     }
 
@@ -1965,7 +1980,7 @@ public sealed class ArenaEnemy : MonoBehaviour
         bool clearLine = HasClearLineToFoe();
         bool clearSight = HasClearSightToFoe();
         var (dir, side) = MovementBasis(toPlayer, distance, clearLine);
-        Turn(clearSight ? toPlayer : dir, 360, dt);
+        Turn(SiegeHeading is Vector3 ahead && !Spec.Shoots ? ahead : clearSight ? toPlayer : dir, 360, dt); // a shooter aims while it advances
         if (!FoeAlive || Passive || Statuses.Stunned) { ReleaseToken(); return; }
         float speed = MoveSpeed;
 
@@ -2258,12 +2273,13 @@ public sealed class ArenaEnemy : MonoBehaviour
         ReleaseToken();
         if (Passive || Statuses.Stunned || Seated) return; // seated: no heals until it rises (TickRestSit)
 
-        ArenaEnemy closestEnemy = null, clearEnemy = null;
+        ArenaEnemy closestEnemy = null, clearEnemy = null, focus = PlayerFocus;
         float closestDist = float.PositiveInfinity, clearDist = float.PositiveInfinity;
         for (int i = 0; i < arena.Enemies.Count; i++)
         {
             var e = arena.Enemies[i];
             if (!e || !e.Alive || e.Ally || e.Dueling || e.Dormant || (e.Spec.IsPrey && !e.IsHostilePrey)) continue;
+            if (AllyTierOf(e, focus) == AllyTargetRules.None) continue; // no part of this fight: like the others, it follows the player
             float d = FlatDistance(transform.position, e.transform.position);
             if (d < closestDist) { closestDist = d; closestEnemy = e; }
             if (d < clearDist && arena.HasClearSight(transform.position, e.transform.position))
@@ -2546,7 +2562,7 @@ public sealed class ArenaEnemy : MonoBehaviour
         }
         if (supportBarrier > 0f && (ally ? ally.Shield(supportBarrier, r.Duration, Name) : player.Shield(supportBarrier, r.Duration, Name)))
         {
-            if (ally) arena.Floating(ally, $"barrera {supportBarrier:0}", CombatFx.PureTint);
+            if (ally) arena.Floating(ally, Loc.T($"barrera {supportBarrier:0}", $"barrier {supportBarrier:0}"), CombatFx.PureTint);
             arena.Note(ally ? $"{Name} ({skillName}): barrera de {supportBarrier:0} en {ally.Name}" : $"{Name} ({skillName}): barrera de {supportBarrier:0}, {r.Duration:0} s");
         }
         if (SkillRules.Cleanses(r))
@@ -2858,7 +2874,7 @@ public sealed class ArenaEnemy : MonoBehaviour
             if (passives != null)
             {
                 skillUse = passives.BeginSkill(recipe, rng);
-                if (skillUse.Overcharged) arena.Floating(this, "¡sobrecarga!", new Color(1f, 0.85f, 0.3f));
+                if (skillUse.Overcharged) arena.Floating(this, Loc.T("¡sobrecarga!", "overcharge!"), new Color(1f, 0.85f, 0.3f));
                 if (skillUse.ExtraProjectiles > 0) combo = ExtendShots(chosen, recipe, skillUse.TakeExtraProjectile());
             }
             arena.Note($"{Name} usa {DisplayText.Skill(recipe)}");
@@ -3353,7 +3369,7 @@ public sealed class ArenaEnemy : MonoBehaviour
         // Weak points do not exist yet: a weak-point multiplier would apply here.
         if (!b.Crit && by == null) arena.Note("¡crítico!");
         b = b.ForceCrit();
-        arena.Floating(this, "¡por la espalda!", new Color(1f, 0.85f, 0.25f));
+        arena.Floating(this, Loc.T("¡por la espalda!", "from behind!"), new Color(1f, 0.85f, 0.25f));
         arena.Note($"{Name}: ¡por la espalda!");
         return b;
     }
@@ -3375,7 +3391,7 @@ public sealed class ArenaEnemy : MonoBehaviour
         if (Ally && (by == null || by.Ally)) return false;       // companions cannot be hurt by the player or each other
         if (by == null && !Dueling) { playerFocus = this; playerFocusAt = Time.time; } // the companions' focus
         if (!Dueling) { givenUp = false; holdOnUntil = Time.time + PursuitTuning.FightBackSeconds; } // a blow: it fights back
-        if (State == EnemyState.Dodge || (State == EnemyState.Windup && Attack?.Recipe is { InvulnerableDash: true })) { arena.Floating(this, "esquiva", Color.white); return false; }
+        if (State == EnemyState.Dodge || (State == EnemyState.Windup && Attack?.Recipe is { InvulnerableDash: true })) { arena.Floating(this, Loc.T("esquiva", "dodges"), Color.white); return false; }
         var toAttacker = from - transform.position;
         toAttacker.y = 0;
         bool behind = Vector3.Angle(Facing, toAttacker) > CombatTuning.BehindAngle;
@@ -3392,12 +3408,12 @@ public sealed class ArenaEnemy : MonoBehaviour
                 Interrupt();
                 body.Recoil(-toAttacker, RecoilHeavy);
                 Enter(EnemyState.Stagger, CombatTuning.StaggerTime);
-                arena.Floating(this, "¡guardia rota!", new Color(1f, 0.85f, 0.3f));
+                arena.Floating(this, Loc.T("¡guardia rota!", "guard broken!"), new Color(1f, 0.85f, 0.3f));
                 return false;
             }
             // Stopped by the shield: nothing gets through, the guard holds, no stagger.
             arena.Fx.Deflect(Center + toAttacker.normalized * Radius * 0.8f, toAttacker.normalized);
-            arena.Floating(this, "bloqueado", new Color(0.75f, 0.75f, 0.8f));
+            arena.Floating(this, Loc.T("bloqueado", "blocked"), new Color(0.75f, 0.75f, 0.8f));
             body.Recoil(-toAttacker, RecoilLight * RecoilDeflected);
             return false;
         }
@@ -3425,6 +3441,7 @@ public sealed class ArenaEnemy : MonoBehaviour
             wound = new Wound(ThroughBarrier(wound.Damage * Buffs.DamageTakenFactor), wound.Deflected, wound.GuardBroken);
         LastDamageTaken = wound.Damage;
         Health -= wound.Damage;
+        FelledByCompanion = by != null && Health <= 0;
         if (wound.Damage > 0)
         {
             passives?.TookHit(Time.timeAsDouble);
@@ -3499,7 +3516,7 @@ public sealed class ArenaEnemy : MonoBehaviour
                 RefundCast();
                 Interrupt();
                 Enter(EnemyState.Stagger, CombatTuning.StaggerTime);
-                arena.Floating(this, "¡guardia rota!", new Color(1f, 0.85f, 0.3f));
+                arena.Floating(this, Loc.T("¡guardia rota!", "guard broken!"), new Color(1f, 0.85f, 0.3f));
             }
             else if (poise.Hit(b.Poise * (wound.Deflected ? 0.5f : 1), Time.timeAsDouble))
             {
@@ -3722,7 +3739,7 @@ public sealed class ArenaEnemy : MonoBehaviour
             body.Recoil(dir, RecoilHeld);
             return false;
         }
-        arena.Floating(this, k.Down && !k.Flies ? "¡al suelo!" : DisplayText.Of(k.Result), new Color(1f, 0.85f, 0.3f));
+        arena.Floating(this, k.Down && !k.Flies ? Loc.T("¡al suelo!", "knocked down!") : DisplayText.Of(k.Result), new Color(1f, 0.85f, 0.3f));
         body.Recoil(dir, k.Result == ShoveResult.Launched ? RecoilLaunched : k.Result == ShoveResult.Pushed ? RecoilPushed : RecoilHeld);
         RefundCast();
         Interrupt();
@@ -3739,7 +3756,7 @@ public sealed class ArenaEnemy : MonoBehaviour
         {
             // Slammed into the floor where it stands.
             arena.Fx.Dust(transform.position, 10);
-            Hurt(k.SlamDamage, "contra el suelo");
+            Hurt(k.SlamDamage, Loc.T("contra el suelo", "against the ground"));
             if (Alive) Enter(EnemyState.Down, DownSeconds(k.GetUp));
             return true;
         }
@@ -3759,7 +3776,7 @@ public sealed class ArenaEnemy : MonoBehaviour
             transform.position = arena.OnGround(arena.Clamp(p, Radius, transform.position));
             body.Recoil(-flightDir, RecoilLaunched);
             arena.Fx.Dust(transform.position, 10);
-            Hurt(CombatRules.ImpactDamage(CombatRules.FlightSpeed(flight, StateTime)), "contra el muro");
+            Hurt(CombatRules.ImpactDamage(CombatRules.FlightSpeed(flight, StateTime)), Loc.T("contra el muro", "against the wall"));
             if (Alive) Enter(EnemyState.Down, DownSeconds(flight.GetUp));
             return;
         }
@@ -3813,7 +3830,7 @@ public sealed class ArenaEnemy : MonoBehaviour
         double now = Time.timeAsDouble;
         if (now < stunImmuneUntil)
         {
-            arena.Floating(this, "resiste", new Color(0.55f, 0.85f, 1f));
+            arena.Floating(this, Loc.T("resiste", "resists"), new Color(0.55f, 0.85f, 1f));
             return false;
         }
         stunImmuneUntil = now + seconds + SkillTuning.StunResist;
@@ -3823,7 +3840,7 @@ public sealed class ArenaEnemy : MonoBehaviour
             Interrupt();
             float length = State == EnemyState.Stagger ? Mathf.Max(stateLength - StateTime, seconds) : seconds;
             Enter(EnemyState.Stagger, length);
-            arena.Floating(this, "aturdido", new Color(1f, 0.85f, 0.3f));
+            arena.Floating(this, Loc.T("aturdido", "stunned"), new Color(1f, 0.85f, 0.3f));
         }
         return true;
     }
@@ -3833,7 +3850,7 @@ public sealed class ArenaEnemy : MonoBehaviour
     {
         if (!Alive || seconds <= 0f || State == EnemyState.Spawning) return;
         Statuses.Apply(Status.Slow, buffs: Buffs, seconds: seconds);
-        arena.Floating(this, "ralentizado", new Color(0.85f, 0.72f, 0.30f));
+        arena.Floating(this, Loc.T("ralentizado", "slowed"), new Color(0.85f, 0.72f, 0.30f));
     }
 
     // Forces this hostile enemy to target by (the player or a living companion) for seconds (+ bonusSeconds from Voz de Mando); bosses take a shorter duration and resist while immune.
@@ -3848,13 +3865,13 @@ public sealed class ArenaEnemy : MonoBehaviour
             : seconds + bonusSeconds;
         if (duration <= 0)
         {
-            arena.Floating(this, "resiste", new Color(0.55f, 0.85f, 1f));
+            arena.Floating(this, Loc.T("resiste", "resists"), new Color(0.55f, 0.85f, 1f));
             return false;
         }
         provokedBy = by;
         provokeUntil = now + duration;
         if (Spec.IsBoss) bossProvokeImmuneUntil = now + duration + SkillTuning.BossProvokeImmunity;
-        arena.Floating(this, "provocado", new Color(1f, 0.6f, 0.2f));
+        arena.Floating(this, Loc.T("provocado", "taunted"), new Color(1f, 0.6f, 0.2f));
         return true;
     }
 
@@ -3880,7 +3897,7 @@ public sealed class ArenaEnemy : MonoBehaviour
         if (!Alive || State != EnemyState.Windup || Attack is not { Cast: true }) return false;
         if (passives != null && passives.HoldsCast(rng))
         {
-            arena.Floating(this, "resiste", new Color(0.55f, 0.85f, 1f));
+            arena.Floating(this, Loc.T("resiste", "resists"), new Color(0.55f, 0.85f, 1f));
             return false;
         }
         Interrupt();

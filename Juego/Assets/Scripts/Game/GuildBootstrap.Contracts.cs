@@ -25,6 +25,10 @@ public partial class GuildBootstrap
         return true;
     }
 
+    // A job in a cave has no map to play it on: the guild's adventurers do it.
+    static bool NotInPerson(Mission m) => m != null && !m.IsDungeon && !m.IsAscension && m.Errand != null && m.Rank <= ErrandBoardTuning.HighestPlayableRank && !ErrandBoardTuning.IsPlayableErrand(m);
+    static string CaveJobNote => Loc.T("Este encargo lo hacen solo los aventureros del gremio", "Only the guild's adventurers do this job");
+
     // The Boss takes a paper and needs no counter: an errand is ready to leave at once, alone or with whoever joins;
     // a dungeon opens the outing panel to choose its two companions.
     public bool TakeContractAsBoss(Mission mission)
@@ -33,7 +37,7 @@ public partial class GuildBootstrap
         int row = AvailableOutingMissions().IndexOf(mission);
         if (row < 0) return false;
         CloseContractsMenu();
-        if (ErrandBoardTuning.IsPlayableErrand(mission))
+        if (ErrandBoardTuning.IsPlayableErrand(mission) && mission.MinParty <= 1) // one of his own that asks for more goes by the panel, like a dungeon
         {
             outingMission = mission;
             outingPicked.Clear();
@@ -245,7 +249,7 @@ public partial class GuildBootstrap
     void DrawContractPaper(Rect side, ContractRow row, Mission mission, ref Mission taken, ref Mission toTear)
     {
         string cannot = AdventurerMode ? PlayerCannotTake(mission) : AvailableOutingMissions().Contains(mission) ? null
-            : row.OpensAtHour is int hour ? Loc.T($"Abre a las {hour}", $"Opens at {hour}:00") : Loc.T("Ahora no se puede tomar", "It cannot be taken now");
+            : row.OpensAtHour is int hour ? Loc.T($"Abre a las {hour}", $"Opens at {hour}:00") : NotInPerson(mission) ? CaveJobNote : Loc.T("Ahora no se puede tomar", "It cannot be taken now");
         float buttonsH = P(cannot != null ? 80f : 56f), pad = P(26f);
         var paper = new Rect(side.x, side.y, side.width - P(6f), side.height - buttonsH - P(8f));
         HudKit.Paper(paper);

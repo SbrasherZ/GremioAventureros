@@ -109,7 +109,7 @@ namespace AdventurersGuild.Core
             return null;
         }
 
-        public Mission CreateCustomErrand(string templateId, Rank rank, int reward, int minParty, int itemCount = 0, int seedSalt = 0)
+        public Mission CreateCustomErrand(string templateId, Rank rank, int reward, int minParty, int itemCount = 0, int seedSalt = 0, string resourceId = null)
         {
             if (CustomErrandBlocker(templateId, rank, reward, minParty, itemCount) != null)
                 return null;
@@ -123,11 +123,15 @@ namespace AdventurersGuild.Core
             {
                 int clamped = Math.Clamp(itemCount, 1, CustomErrandTuning.MaxItems);
                 var updated = new List<ErrandGoal>(errand.Goals.Count);
+                // The count is for what was asked: of an errand that brings two things, not the first one it names.
+                int asked = -1;
+                for (int i = 0; i < errand.Goals.Count && resourceId != null && asked < 0; i++)
+                    if (errand.Goals[i] is { Kind: ErrandGoalKind.Bring } bring && ErrandBoardTuning.ResourceIdFor(bring.ItemId) == ErrandBoardTuning.ResourceIdFor(resourceId)) asked = i;
                 bool modified = false;
                 for (int i = 0; i < errand.Goals.Count; i++)
                 {
                     var g = errand.Goals[i];
-                    if (!modified && g != null && g.Kind == ErrandGoalKind.Bring)
+                    if (!modified && g != null && g.Kind == ErrandGoalKind.Bring && (asked < 0 || i == asked))
                     {
                         updated.Add(new ErrandGoal
                         {
@@ -172,7 +176,7 @@ namespace AdventurersGuild.Core
             if (m == null || !m.Custom) return false;
             if (Reserved.Contains(m) || IsMissionTakenByAway(m)) return false;
             if (!Board.Remove(m)) return false;
-            RefundCustomEscrow(m);
+            FailCustomErrand(m); // its letter can be posted again, or delivered
             return true;
         }
 

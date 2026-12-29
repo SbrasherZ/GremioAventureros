@@ -10,7 +10,7 @@ public sealed partial class ArenaBootstrap
     const string SiteBarId = "player.site";
     const string DefendHpBarId = "forest.defend.hp";
     const string EscortHpBarId = "forest.escort.hp";
-    static string NeedRepairMaterialLine => Loc.T("Necesitas un tronco de madera para reparar esta cerca", "You need a log of wood to repair this fence");
+    static string NeedRepairMaterialLine => Loc.T("Necesitas un tronco de madera para reparar este tramo", "You need a log of wood to repair this section");
     static string AlertFreeLine => Loc.T("En alerta: no puedes liberar", "In combat: cannot free captive");
     static string AlertRepairLine => Loc.T("En alerta: no puedes reparar", "In combat: cannot repair");
     static string AlertTrackLine => Loc.T("En alerta: no puedes examinar", "In combat: cannot inspect");
@@ -152,7 +152,7 @@ public sealed partial class ArenaBootstrap
             GameAudio.Play(Snd.Pickup);
             Note("Oveja en el corral");
             if (forestSiteVisuals != null)
-                Floating(forestSiteVisuals.PenWorldCenter + Vector3.up * 0.9f, "¡Al corral!", ForestGameTuning.PickupBarColor);
+                Floating(forestSiteVisuals.PenWorldCenter + Vector3.up * 0.9f, Loc.T("¡Al corral!", "Into the pen!"), ForestGameTuning.PickupBarColor);
         }
         return spot;
     }
@@ -322,7 +322,7 @@ public sealed partial class ArenaBootstrap
                 string thanks = forestSiteVisuals != null
                     ? forestSiteVisuals.ReleaseCaptive(siteIndex)
                     : ErrandSiteTuning.FreeThankLines[0];
-                Floating(siteWorld + Vector3.up * 1.1f, "¡Libre!", ErrandSiteTuning.FreeBarColor);
+                Floating(siteWorld + Vector3.up * 1.1f, Loc.T("¡Libre!", "Free!"), ErrandSiteTuning.FreeBarColor);
                 Note(thanks);
                 CancelForestSiteHold(requireRelease: true);
                 return true;
@@ -332,8 +332,7 @@ public sealed partial class ArenaBootstrap
                 if (!ForestRun.Repair(siteIndex)) return false;
                 GameAudio.Play(Snd.WoodChop);
                 forestSiteVisuals?.ApplyRepairVisual(siteIndex);
-                Floating(siteWorld + Vector3.up * 0.9f, "Cerca reparada", ErrandSiteTuning.RepairBarColor);
-                Note("Tramo reparado");
+                Floating(siteWorld + Vector3.up * 0.9f, Loc.T("Tramo reparado", "Section repaired"), ErrandSiteTuning.RepairBarColor);
                 CancelForestSiteHold(requireRelease: true);
                 return true;
             }
@@ -347,9 +346,9 @@ public sealed partial class ArenaBootstrap
                 if (nextOrder >= 0 && TryGetTrackSiteWorld(nextOrder, out Vector3 nextWorld))
                 {
                     Vector3 refPos = Player ? Player.transform.position : siteWorld;
-                    string compass = CompassWordSpanish(nextWorld - refPos);
-                    Note($"Rastro: {compass}");
-                    Floating(siteWorld + Vector3.up * 0.7f, compass, ErrandSiteTuning.TrackBarColor);
+                    string way = WayTo(nextWorld) ?? CompassWordSpanish(nextWorld - refPos); // nothing on screen shows the north
+                    Note(Loc.T($"El rastro sigue: {way}", $"The trail goes on: {way}"));
+                    Floating(siteWorld + Vector3.up * 0.7f, way, ErrandSiteTuning.TrackBarColor);
                 }
                 else
                 {
@@ -416,7 +415,7 @@ public sealed partial class ArenaBootstrap
         defendSpawnedWaves = 0;
         GameAudio.Play(Snd.Pickup);
         SpawnNextDefendWave();
-        Floating(siteWorld + Vector3.up * 1.4f, "¡Defensa iniciada!", ErrandSiteTuning.DefendBarColor);
+        Floating(siteWorld + Vector3.up * 1.4f, Loc.T("¡Defensa iniciada!", "Defence begun!"), ErrandSiteTuning.DefendBarColor);
     }
 
     void SpawnNextDefendWave()
@@ -573,7 +572,7 @@ public sealed partial class ArenaBootstrap
             {
                 defendLost = true;
                 Note("¡Han destruido el portón! Defensa perdida");
-                Floating(defendSiteWorld + Vector3.up * 1.4f, "¡Portón caído!", UiTheme.WarningColor);
+                Floating(defendSiteWorld + Vector3.up * 1.4f, Loc.T("¡Portón caído!", "Gate down!"), UiTheme.WarningColor);
                 return;
             }
         }
@@ -653,7 +652,7 @@ public sealed partial class ArenaBootstrap
         }
 
         Note("¡Emboscada en el camino!");
-        Floating(merchantPos + Vector3.up * 1.4f, "¡Emboscada!", UiTheme.WarningColor);
+        Floating(merchantPos + Vector3.up * 1.4f, Loc.T("¡Emboscada!", "Ambush!"), UiTheme.WarningColor);
     }
 
     void OnEscortArrivedFromScene()
@@ -662,9 +661,9 @@ public sealed partial class ArenaBootstrap
         if (!ForestRun.Arrived()) return;
         escortArrived = true;
         GameAudio.Play(Snd.Pickup);
-        Note("El mercader llegó a destino");
+        Note(Loc.T("Tu escolta terminó: llegó a destino", "Your escort is done: safely there"));
         Vector3 at = forestSiteVisuals != null ? forestSiteVisuals.EscortDestinationWorld : Vector3.zero;
-        Floating(at + Vector3.up * 1.1f, "¡A salvo!", ForestGameTuning.PickupBarColor);
+        Floating(at + Vector3.up * 1.1f, Loc.T("¡A salvo!", "Safe!"), ForestGameTuning.PickupBarColor);
     }
 
     void UpdateForestEscort()
@@ -696,8 +695,8 @@ public sealed partial class ArenaBootstrap
             {
                 escortLost = true;
                 forestSiteVisuals.MarkEscortDead();
-                Note("El mercader ha caído");
-                Floating(merch.position + Vector3.up * 1.2f, "Mercader caído", UiTheme.WarningColor);
+                Note(Loc.T("Cayó a quien escoltabas", "The one you escorted has fallen"));
+                Floating(merch.position + Vector3.up * 1.2f, Loc.T("Escolta fallida", "Escort failed"), UiTheme.WarningColor);
             }
         }
     }
@@ -730,7 +729,7 @@ public sealed partial class ArenaBootstrap
             sheepBiteTimers.Remove(i);
             sheep.MarkLost();
             Note(SheepLostLine);
-            Floating(sheep.transform.position + Vector3.up * 0.9f, "¡Oveja perdida!", UiTheme.WarningColor);
+            Floating(sheep.transform.position + Vector3.up * 0.9f, Loc.T("¡Oveja perdida!", "Sheep lost!"), UiTheme.WarningColor);
         }
     }
 
