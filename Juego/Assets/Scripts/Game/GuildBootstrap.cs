@@ -690,6 +690,11 @@ public partial class GuildBootstrap : MonoBehaviour
         CloseCounterModeImmediate();
         CloseBossMenu();
         ResetBossErrandsAndLettersUiState();
+        ResetTavernService();
+        PutBack(); // a piece carried to a customer of the guild that is gone
+        messengerLetters.Clear();
+        currentLetter = null;
+        currentLetterLeft = 0f;
         CloseStorageMenu();
         CloseShowcaseMenu();
         CloseHoloImmediate();
@@ -711,6 +716,7 @@ public partial class GuildBootstrap : MonoBehaviour
         ResetPartyState();
         ResetPlotState();
         bloodMoonWarnedDay = bloodMoonStartedDay = 0;
+        nightToldDay = -1;
         lastWeather = null;
         showOuting = false;
         outingMission = null;
