@@ -24,6 +24,15 @@ namespace AdventurersGuild.Core.Tests
             Assert.Greater(SenseCatalog.Of(Species.Specter).SightRange, 0f);
         }
 
+        // It reached 12 m at once, like a sword with a very long blade: no bolt in the air, and through the rock.
+        [Test]
+        public void TheWraithsBoltIsASpellInFlight()
+        {
+            var bolt = EnemyCatalog.Of(Species.Specter).Combos[0][0];
+            Assert.IsTrue(bolt.Ranged && bolt.Spell);
+            Assert.AreEqual(Status.Curse, bolt.Inflicts);
+        }
+
         // A species without its own row stopped every crypt from loading (0.2.6 to 0.3.0).
         [Test]
         public void EverySpeciesHasItsFightingSkill()

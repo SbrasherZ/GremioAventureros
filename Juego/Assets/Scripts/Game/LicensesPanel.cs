@@ -66,7 +66,7 @@ public sealed class LicensesPanel : GuildPanel
     bool DrawInvasion(Rect page)
     {
         int trophies = hall.CountPlacedModel(FurnitureType.BossTrophy), dummies = hall.CountPlacedModel(FurnitureType.TrainingDummy);
-        int defence = GuildInvasionRules.ComputeDefensePower(guild, trophies, dummies), threat = GuildInvasionRules.ComputeThreatPower(guild);
+        int defence = GuildInvasionRules.ComputeDefensePower(guild, trophies, dummies, hall.OutOnMission()), threat = GuildInvasionRules.ComputeThreatPower(guild);
         float y = page.y, corruption = guild.OverflowPressure / (float)DungeonOverflowTuning.MaxPressure;
 
         y = HudKit.Heading(page.x, y, page.width, Loc.T("Corrupción de las mazmorras", "Dungeon corruption"));
@@ -83,7 +83,7 @@ public sealed class LicensesPanel : GuildPanel
         float third = (page.width - P(24f)) / 3f;
         HudKit.Figure(new Rect(page.x, y, third, P(54f)), Loc.T("Muralla", "Wall"), Loc.T($"Nivel {guild.WallLevel}", $"Level {guild.WallLevel}"), Loc.IsEnglish ? spec.NameEn : spec.NameEs);
         HudKit.Figure(new Rect(page.x + third + P(12f), y, third, P(54f)), Loc.T("Portón", "Gate"), $"{WallRules.GateMaxHpFor(guild):0}", Loc.T("de vida", "health"));
-        HudKit.Figure(new Rect(page.x + (third + P(12f)) * 2f, y, third, P(54f)), Loc.T("Trofeos y muñecos", "Trophies & dummies"), $"{trophies + dummies}", Loc.T("ayudan a defender", "help the defence"));
+        HudKit.Figure(new Rect(page.x + (third + P(12f)) * 2f, y, third, P(54f)), Loc.T("Trofeos y muñecos", "Trophies & dummies"), $"{Mathf.Min(GuildInvasionRules.CountedPieces, trophies) + Mathf.Min(GuildInvasionRules.CountedPieces, dummies)}", Loc.T($"ayudan, hasta {GuildInvasionRules.CountedPieces} de cada uno", $"help, up to {GuildInvasionRules.CountedPieces} of each"));
         y = HudKit.Note(page.x, y + P(62f), page.width, Loc.T("La muralla se mejora en el escritorio del Jefe, en Pueblo.", "The wall is raised at the Boss's desk, under Town."), size: 13.5f);
 
         bool now = guild.OverflowActive;
@@ -92,14 +92,10 @@ public sealed class LicensesPanel : GuildPanel
         if (HudKit.Button(new Rect(page.x + P(8f), by, page.width * 0.56f, h), Loc.T("Defender el portón tú mismo", "Defend the gate yourself"), HudKit.Look.Gold, now, size: 18f)) { hall.DefendGateInPerson(); return true; }
         if (!HudKit.Button(new Rect(page.x + page.width * 0.56f + P(24f), by, page.width * 0.44f - P(32f), h), Loc.T("Dejarlo a tus aventureros", "Leave it to your adventurers"), HudKit.Look.Blue, now, size: 16f)) return false;
         var rankBefore = guild.Rank;
-        var res = GuildInvasionRules.ResolveDefense(guild, trophies, dummies, rng);
+        var res = GuildInvasionRules.ResolveDefense(guild, trophies, dummies, rng, hall.OutOnMission());
         if (res == null) return false;
         if (res.Victory && res.ShardCount > 0)
-        {
-            string sid = CoreRules.ShardIdForTier(res.ShardTier);
-            if (guild.PlayerGear.AddResource(sid, res.ShardCount) < res.ShardCount)
-                guild.Stock[sid] = (guild.Stock.TryGetValue(sid, out int c) ? c : 0) + res.ShardCount;
-        }
+            guild.PackOrStock(CoreRules.ShardIdForTier(res.ShardTier), res.ShardCount);
         HudKit.Reveal(HudKit.Scene.Magic, null, res.Victory ? GearIcons.OfResource(CoreRules.ShardIdForTier(res.ShardTier)) : GearIcons.OfResource("arma_shield"), res.Victory ? Loc.T("¡Victoria!", "Victory!") : Loc.T("Contenida, con pérdidas", "Held, at a cost"), Loc.IsEnglish ? res.SummaryEn : res.SummaryEs, res.Victory ? HudKit.Gold : HudKit.Danger);
         if (res.Victory) GuildSfx.PlayGachaChime(Rarity.Legendary); else GuildSfx.PlayWaxStamp();
         if (guild.Rank > rankBefore) Promote();

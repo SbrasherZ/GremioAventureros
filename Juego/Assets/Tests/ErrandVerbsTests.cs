@@ -404,6 +404,7 @@ namespace AdventurersGuild.Core.Tests
                     new ForestSpot { Kind = ForestSpotKind.Bridge, X = 3, Z = 2 },
                     new ForestSpot { Kind = ForestSpotKind.Farm, X = 4, Z = 1 },
                     new ForestSpot { Kind = ForestSpotKind.Clearing, X = 6, Z = 2 },
+                    new ForestSpot { Kind = ForestSpotKind.Clearing, X = 10, Z = 3 },
                     new ForestSpot { Kind = ForestSpotKind.Item, X = 8, Z = 2 },
                     new ForestSpot { Kind = ForestSpotKind.Wood, X = 5, Z = 3 },
                     new ForestSpot { Kind = ForestSpotKind.Wood, X = 7, Z = 3 },
@@ -421,7 +422,8 @@ namespace AdventurersGuild.Core.Tests
 
             var run = new ErrandRun(errand, map, 31);
             Assert.AreEqual(4, run.Sites.Count);
-            Assert.AreEqual((3, 2), run.Sites[0].Position, "Bridge spot must be selected first for Repair");
+            Assert.AreEqual((4, 1), run.Sites[0].Position, "a fence is at the farm first; only an errand that says so works at the bridge (ErrandSenseTests)");
+            Assert.IsFalse(run.Sites.Any(s => s.Position == (3, 2)), "never on the bridge");
             Assert.AreEqual(0, run.Carried("madera"));
             Assert.AreEqual(0, run.Carried("unknown_id"));
             Assert.AreEqual(0, run.Carried(""));
