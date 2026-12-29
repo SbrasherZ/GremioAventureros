@@ -12,10 +12,19 @@ namespace AdventurersGuild.Core
         public Enemy Enemy;
         public readonly List<(Resource resource, int units)> Items = new List<(Resource, int)>();
         public int Bought, Paid, Kept;          // units the guild bought, the copper it paid for them, units the party kept
+        public int ToEat;                       // and the fruits and vegetables they keep in their packs to eat
         public bool NotBought, NoMoney, Full;   // why some were kept: the Boss does not buy them, the till ran short, the stock is full
         public bool AwaitsBoss;                 // or they wait for the Boss to accept them at the counter
 
         public int Units => Items.Sum(i => i.units);
+
+        public void Add(Resource r, int units)
+        {
+            if (r == null || units <= 0) return;
+            int i = Items.FindIndex(x => x.resource.Id == r.Id);
+            if (i < 0) Items.Add((r, units));
+            else Items[i] = (r, Items[i].units + units);
+        }
 
         // "3 pieles de lobo y 1 trozo de mineral de hierro".
         public string Describe()
@@ -192,7 +201,20 @@ namespace AdventurersGuild.Core
             if (fromEnemy != null && fromEnemy.Id == WoodId) enemyUnits = ReduceWoodDrop(enemyUnits);
             if (fromPlace != null && placeUnits > 0) h.Items.Add((fromPlace, placeUnits));
             if (fromEnemy != null && enemyUnits > 0) h.Items.Add((fromEnemy, enemyUnits));
+            if (!m.IsDungeon && !m.IsAscension && result != MissionResult.Defeat) BringFood(h, partySize, rng);
             return h;
+        }
+
+        // On top of the rest: from a farm, wheat; from any other place, a few fruits or vegetables of one kind.
+        void BringFood(Haul h, int partySize, Random rng)
+        {
+            for (int i = 0; i < partySize; i++)
+            {
+                if (h.Place != null && h.Place.Farm && rng.Next(100) < NeedsTuning.FarmWheatPercent)
+                    h.Add(Story.FindResource(NeedsTuning.WheatId), rng.Next(NeedsTuning.FarmWheatMin, NeedsTuning.FarmWheatMax + 1));
+                else if (rng.Next(100) < NeedsTuning.ForagePercent)
+                    h.Add(Story.FindResource(ForagedFoods[rng.Next(ForagedFoods.Count)]), rng.Next(NeedsTuning.ForageMin, NeedsTuning.ForageMax + 1));
+            }
         }
 
         // The resources belong to whoever brought them: the units are dealt round the party into their packs, and each one sells
@@ -235,6 +257,7 @@ namespace AdventurersGuild.Core
             foreach (var id in a.Pack.Keys.OrderBy(k => k, StringComparer.Ordinal).ToList())
             {
                 int n = SpareUnits(a, id, woodNeed, stoneNeed, home), buy = 0;
+                h.ToEat += ForagedToKeep(a, id);
                 var r = Story.FindResource(id);
                 if (n > 0)
                 {
@@ -331,12 +354,12 @@ namespace AdventurersGuild.Core
         bool GuildBuys(Resource r) =>
             r != null && !r.Crafted && string.IsNullOrEmpty(r.Goods) && UseOf(r.Id) != ResourceUse.NotBought;
 
-        // Pack units their owner does not need to start building (what the home chest already holds counts).
-        static int SpareUnits(Adventurer a, string id, int woodNeed, int stoneNeed, Home home)
+        // Pack units their owner does not need to start building (what the home chest already holds counts) nor keeps to eat.
+        int SpareUnits(Adventurer a, string id, int woodNeed, int stoneNeed, Home home)
         {
             int keepGoal = id == WoodId ? woodNeed : id == StoneId ? stoneNeed : 0;
             int inChest = home != null && home.Chest.TryGetValue(id, out int c) ? c : 0;
-            return Math.Max(0, a.Pack[id] - Math.Max(0, keepGoal - inChest));
+            return Math.Max(0, a.Pack[id] - Math.Max(0, keepGoal - inChest) - ForagedToKeep(a, id));
         }
 
         // The till pays for units out of an adventurer's pack, which go into the stock; it remembers whether the price was fair.

@@ -2138,7 +2138,10 @@ public partial class GuildBootstrap : MonoBehaviour
         var haul = died ? new Haul() : guild.Gather(m, 1, result, rng);
         var survivors = died ? System.Array.Empty<Adventurer>() : new[] { a };
         if (!died) guild.HandIn(haul, survivors);
-        Log($"{a.ShownName} · {m.Name} · {DisplayText.Of(result)}" + payment + HaulNote(haul) + Supplies(survivors), actor: a);
+        int farmPrice = 0;
+        int farmWheat = died ? 0 : guild.BuyWheatAtFarm(a, m, result, out farmPrice);
+        string fromFarm = farmWheat == 0 ? "" : $" · compra {farmWheat} {(farmWheat == 1 ? "fardo" : "fardos")} de trigo en la granja por {Currency.Format(farmPrice)}";
+        Log($"{a.ShownName} · {m.Name} · {DisplayText.Of(result)}" + payment + HaulNote(haul) + fromFarm + Supplies(survivors), actor: a);
         if (!died) PayShopInstallment(a, memberEarned);
         BuyAtShops(survivors);
         var report = new MissionReport { Mission = m, Party = new[] { a }, Outcome = outcome, Haul = haul, Place = guild.PlaceOf(m) };
@@ -2408,7 +2411,8 @@ public partial class GuildBootstrap : MonoBehaviour
     // The resources they brought, what the guild paid for them, and what they kept and why.
     static string HaulNote(Haul h) => h.Units == 0 ? ""
         : $" · traen {h.Describe()}" + (h.Bought > 0 ? $"; el gremio les compra {h.Bought} por {Currency.Format(h.Paid)}" : "")
-            + (h.Kept > 0 ? $"; se quedan con {h.Kept} ({(h.AwaitsBoss ? "esperan que el Jefe las compre en el mostrador" : h.NoMoney ? "la caja no alcanza" : h.Full ? "el almacén está lleno" : "el Jefe no los compra")})" : "");
+            + (h.Kept > 0 ? $"; se quedan con {h.Kept} ({(h.AwaitsBoss ? "esperan que el Jefe las compre en el mostrador" : h.NoMoney ? "la caja no alcanza" : h.Full ? "el almacén está lleno" : "el Jefe no los compra")})" : "")
+            + (h.ToEat > 0 ? $"; guardan {h.ToEat} para comer" : "");
 
     // The guild's own NPCs buy a unit as supplies at the Shop Counter after a mission (viewers' adventurers do not).
     string Supplies(IEnumerable<Adventurer> party)
