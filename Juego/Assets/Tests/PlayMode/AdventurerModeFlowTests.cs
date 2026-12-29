@@ -56,6 +56,8 @@ public class AdventurerModeFlowTests : GuildSceneFixture
         Assert.IsNotNull(Game.PlayerAvatarNpc);
         Assert.AreEqual(Rank.F, Game.Guild.PlayerAdventurer.Rank);
         Assert.IsTrue(Game.Guild.ReceptionistHired, "the automatic receptionist stands at a window");
+        Assert.IsTrue(GuildHall.HallBoard, "an adventurer cannot build: the contract board must already be there");
+        Assert.IsTrue(GuildHall.HasCounterPlaced, "and the counter where his groups ask for permission");
 
         PutBossAt(InFrontOfCounter);
         yield return Press(Key.E);
@@ -118,8 +120,10 @@ public class AdventurerModeFlowTests : GuildSceneFixture
         }
         Assert.IsNotNull(Game.PreparedOuting, "the receptionist approved and the outing is ready at the gate: " + string.Join(" | ", Log.TakeLast(8)));
         Assert.AreEqual(m, Game.PreparedOuting.Mission);
-        Assert.AreEqual(2, Game.PreparedOuting.Party.Length);
+        Assert.AreEqual(OutingTuning.PartySize, Game.PreparedOuting.Party.Length);
     }
+
+    static readonly string GroupRefused = $"rechaza el grupo de {OutingTuning.PartySize + 1}"; // the player and the companions
 
     [UnityTest, Timeout(120000)]
     public IEnumerator ReceptionistSendsAnUnderRankedGroupAwayInsteadOfHoldingIt()
@@ -139,14 +143,14 @@ public class AdventurerModeFlowTests : GuildSceneFixture
 
         Time.timeScale = 4f;
         float until = Time.realtimeSinceStartup + 90f;
-        while (Game.PreparedOuting == null && !Log.Any(l => l.Contains("rechaza el grupo de 3")) && Time.realtimeSinceStartup < until)
+        while (Game.PreparedOuting == null && !Log.Any(l => l.Contains(GroupRefused)) && Time.realtimeSinceStartup < until)
         {
             if (Game.PartyStageForTest == "WalkingToSquare") PutBossAt(Game.PartySquareForTest);
             else if (Game.PartyStageForTest != "Recruiting" && Game.PlayerAvatarNpc.Current == AdventurerNpc.State.Waiting) PutBossAt(Game.PlayerAvatarNpc.CounterDestination);
             yield return null;
         }
         Assert.IsNull(Game.PreparedOuting);
-        Assert.IsTrue(Log.Any(l => l.Contains("rechaza el grupo de 3") && l.Contains("alguien más")), string.Join(" | ", Log.TakeLast(8)));
+        Assert.IsTrue(Log.Any(l => l.Contains(GroupRefused) && l.Contains("alguien más")), string.Join(" | ", Log.TakeLast(8)));
         Assert.IsTrue(guild.Board.Contains(m) && !guild.Reserved.Contains(m), "the paper goes back to the board");
     }
 
@@ -244,7 +248,7 @@ public class AdventurerModeFlowTests : GuildSceneFixture
         }
         Assert.IsNotNull(Game.PreparedOuting, "the receptionist approved and the outing is ready at the gate: " + string.Join(" | ", Log.TakeLast(8)));
         Assert.AreEqual(groupMission, Game.PreparedOuting.Mission);
-        Assert.AreEqual(2, Game.PreparedOuting.Party.Length, "the leader and one more NPC go with the player");
+        Assert.AreEqual(OutingTuning.PartySize, Game.PreparedOuting.Party.Length, "the leader and the other NPCs go with the player");
         Assert.IsTrue(Game.PreparedOuting.Party.Contains(groupLeader.Data));
     }
 

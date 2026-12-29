@@ -360,7 +360,7 @@ namespace AdventurersGuild.Core
 
         // Kinds of skill derived from recipe data (passives act on kinds, never on skill ids).
         public static bool IsHeavy(SkillRecipe r) => r.Motion == SkillMotion.Heavy;
-        public static bool IsDisplacement(SkillRecipe r) => r.Has(SkillEffectKind.SelfDash);
+        public static bool IsDisplacement(SkillRecipe r) => r.Has(SkillEffectKind.SelfDash) || r.Has(SkillEffectKind.BlinkBehind);
         public static bool IsProjectile(SkillRecipe r) => r.Shape == SkillShape.Shot;
         public static bool IsMagic(SkillRecipe r) => r.Resource == SkillResource.Mana;
         public static bool UsesKi(SkillRecipe r) => r != null && r.Resource == SkillResource.Ki;
@@ -459,7 +459,7 @@ namespace AdventurersGuild.Core
         // Expected damage per hit for tooltips and non-combat previews; returns 0 if the recipe deals no damage.
         public static float ExpectedHit(Loadout l, SkillRecipe r, StatBlock stats, PassiveCombat passives = null, float ammo = CombatTuning.DrawnShotDamage) =>
             l != null && r != null && stats != null && r.Has(SkillEffectKind.Damage)
-                ? ExpectedBlow(l, r, stats, passives, ammo).Damage
+                ? ExpectedBlow(l, r, stats, passives, ammo).Damage * WeaponHistoryRules.DamageFactor(l.Main)
                 : 0f;
 
         // Shared heal scaling used by both ArenaPlayer.HealScaled and ExpectedHeal.

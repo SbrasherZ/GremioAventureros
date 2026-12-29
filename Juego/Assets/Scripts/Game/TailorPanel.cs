@@ -111,7 +111,7 @@ public sealed class TailorPanel : GuildPanel
         CraftingMinigameHud.Open(game, $"{DisplayText.Of(MainJob.Tailor)} · {title}", done =>
         {
             int before = guild.PlayerMainJobLevel(MainJob.Tailor);
-            if (guild.SewGarment(recipe, seed, tint, hall.WorkFromStock, done.NormalizedScore) is not GearItem made) return;
+            if (guild.SewGarment(recipe, seed, tint, hall.WorkFromStock, done.NormalizedScore) is not GearItem made) { HudKit.Toast(GuildBootstrap.WorkBlocked, good: false); return; }
             HudKit.Reveal(HudKit.Scene.Magic, null, GearIcons.Of(made), title, Loc.T("Está en tu ropero. Si te gusta, guarda su diseño.", "It is in your wardrobe. If you like it, keep its design."), HudKit.Pale, CraftingMinigameHud.StarsOf(done.Quality));
             hall.TellTradeLevel(MainJob.Tailor, before);
             Save();
@@ -130,6 +130,7 @@ public sealed class TailorPanel : GuildPanel
             if (Guild.RecipeOf(design.Slot, design.Style) is not GarmentRecipe recipe) continue;
             var g = GarmentGood(hall.GoodId("diseno", design), recipe, design.Name);
             g.Kind = Named(design.Slot, design.Style) + DyeName(design.Tint);
+            g.Text = Loc.T($"Uso de la mesa: {Currency.Format(TailorTuning.TableFee)}", $"Use of the table: {Currency.Format(TailorTuning.TableFee)}");
             string blocker = Translate(guild.SewBlocker(recipe, hall.WorkFromStock));
             goods.Add(g.Can(Loc.T("Coser igual", "Sew it again"), () => Sew(recipe, design.Seed, design.Style), blocker, HudKit.Look.Gold)
                 .Can(Loc.T("Cambiar nombre", "Rename"), () => { if (guild.RenameDesign(design, name)) { name = ""; Save(); } }, NameBlocker())
