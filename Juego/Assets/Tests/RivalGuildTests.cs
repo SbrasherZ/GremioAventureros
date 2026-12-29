@@ -38,6 +38,46 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(Rank.C, RivalGuild.Create(11, 500, ours).Rank, "an older save's rival starts level with our reputation");
         }
 
+        static Guild WithADuelTomorrow(out Adventurer best, out Adventurer second)
+        {
+            var g = new Guild { Seed = 7, Day = 9, DayTime = 0, Copper = 1000, Rival = RivalGuild.Create(7, 20, null) };
+            g.Adventurers.Add(best = new Adventurer("Bruna") { Level = 12 });
+            g.Adventurers.Add(second = new Adventurer("Ciro") { Level = 4 });
+            g.Rival.DuelDay = 10;
+            g.Rival.TheirChampion = "Otro";
+            g.Rival.NextChallengeDay = 99;
+            g.SetSiteCount(4);
+            g.Sites[0] = new GuildSiteState { SiteId = 0, Kind = GuildSiteKind.TrainingGround, Level = 1 }; // without one the rival sends no duel
+            return g;
+        }
+
+        // The best one "at home": neither badly hurt in bed nor out on a contract.
+        [TestCase(true)]
+        [TestCase(false)]
+        public void TheDuelIsNotFoughtByWhoeverIsInBedOrOut(bool hurt)
+        {
+            var g = WithADuelTomorrow(out var best, out var second);
+            if (hurt) best.InjuredUntilDay = 15;
+            else g.OutOn = a => a == best ? new Mission("Cueva", Rank.F, true, 100, 1) : null;
+            g.Advance(Guild.DaySeconds, new Random(1), (r, d, n) => "Contrato");
+            var duel = g.RivalInbox.Single(n => n.Duel && n.Kind is RivalNewsKind.ChallengeWon or RivalNewsKind.ChallengeLost);
+            Assert.AreEqual(second.Name, duel.Champion);
+        }
+
+        [Test]
+        public void TheRaceIsStillOnWhileOurGroupHasItsPaper()
+        {
+            var g = WithADuelTomorrow(out var best, out _);
+            var race = new Mission("Cueva", Rank.F, true, 100, 1) { Stake = RivalStake.Race, PostedDay = 9 };
+            g.Board.Add(race);
+            Assert.IsTrue(g.Reserve(race));
+            Assert.AreSame(race, g.ActiveRace, "a party is forming");
+            g.ReleaseReserved(race);
+            Assert.IsNull(g.ActiveRace);
+            g.OutOn = a => a == best ? race : null;
+            Assert.AreSame(race, g.ActiveRace, "on the road");
+        }
+
         [Test]
         public void RivalRankFollowsOurThresholdsAndIsNeverTakenAway()
         {
@@ -166,6 +206,24 @@ namespace AdventurersGuild.Core.Tests
             g.Advance(Guild.DaySeconds, new Random(1), Names);
             Assert.IsNotNull(g.Rival);
             Assert.GreaterOrEqual(g.Rival.Reputation, 200);
+        }
+
+        // The letter told a duel in the training ground the player had demolished the day before.
+        [Test]
+        public void WithNoTrainingGroundNobodyFightsInIt()
+        {
+            foreach (bool demolished in new[] { false, true })
+            {
+                var g = Dawned();
+                g.Adventurers.Add(new Adventurer("Ana") { Class = AdventurerClass.Warrior });
+                g.SetSiteCount(4);
+                g.Sites[0] = new GuildSiteState { SiteId = 0, Kind = GuildSiteKind.TrainingGround, Level = 1 };
+                g.Rival.DuelDay = g.Day + 1;
+                g.Rival.TheirChampion = "Kenta";
+                if (demolished) g.DemolishSite(0);
+                g.Advance(Guild.DaySeconds, new Random(1), Names);
+                Assert.AreEqual(demolished ? null : "Ana", g.RivalInbox.Single(n => n.Duel).Champion);
+            }
         }
     }
 }

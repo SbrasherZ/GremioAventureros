@@ -26,7 +26,7 @@ public static class GuildSfx
         if (!clip || BatchMute.Active || GameSettings.UnderTest) return;
         EnsureSource();
         hostSource.pitch = pitch;
-        hostSource.PlayOneShot(clip, volume);
+        hostSource.PlayOneShot(clip, volume * GameAudio.SfxVolume);
     }
 
     // The menus under the hand: a tick on what lights up, a tap on what is pressed, a breath as a window opens.

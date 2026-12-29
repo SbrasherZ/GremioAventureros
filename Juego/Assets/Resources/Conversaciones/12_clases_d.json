@@ -99,7 +99,7 @@
 "claseA": "Sanador",
 "claseB": "Ladrón",
 "lineas": [
-"Siempre vuelves entero de esas aventuras raras, {nombre}. ¿Cuál es tu secreto?",
+"Siempre vuelves enter{oOtro} de esas aventuras raras, {nombre}. ¿Cuál es tu secreto?",
 "Salgo antes de que me vean. Si el enemigo no me ve, no me golpea.",
 "Qué buena regla de vida. Me la apunto para cuando me toque ir a una pelea."
 ]
@@ -281,7 +281,7 @@
 "claseA": "Guerrero",
 "claseB": "Caballero",
 "lineas": [
-"Te quedaste parado mientras yo cargaba contra el jefe, {nombre}. ¿Qué pasó con el escudo?",
+"Te quedaste parad{oOtro} mientras yo cargaba contra el jefe, {nombre}. ¿Qué pasó con el escudo?",
 "Esperaba el momento justo. Cargar sin plan es pelear con los ojos cerrados.",
 "Mi plan es golpear primero. El tuyo es esperar a que otros se lastimen."
 ]

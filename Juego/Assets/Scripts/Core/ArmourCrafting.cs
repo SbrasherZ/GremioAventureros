@@ -171,7 +171,7 @@ namespace AdventurersGuild.Core
         }
 
         // Older saves' Boss has no adventurer's name.
-        string PlayerMakerName => !string.IsNullOrEmpty(PlayerShownName) ? PlayerShownName
+        public string PlayerMakerName => !string.IsNullOrEmpty(PlayerShownName) ? PlayerShownName
             : !string.IsNullOrEmpty(PlayerLook?.Name) ? PlayerLook.Name : "el Jefe";
 
         // ---------- NPC shops ----------

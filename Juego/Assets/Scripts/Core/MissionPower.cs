@@ -35,7 +35,7 @@ namespace AdventurersGuild.Core
         {
             var stats = StatRules.Suggested(c, level);
             var lead = main ?? off;
-            double damage = (main?.Damage ?? 0) + Guild.OffHandShare * (off?.Damage ?? 0);
+            double damage = Guild.WieldedDamage(main, off);
             // Fists hit with the class's own stat; a weapon with its type's. A poor weapon in the wrong hands is never worse than fists.
             double blow = PowerTuning.UnarmedDamage * StatRules.Potency(stats, MainStat(c)) * StatRules.CritFactor(stats, false);
             if (lead != null && damage > 0)

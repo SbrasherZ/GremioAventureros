@@ -96,6 +96,13 @@ namespace AdventurersGuild.Core
         public const float ArmouredHealthFactor = 0.9f;
     }
 
+    // The siege's last Hobgoblin. Its size carries its body, hit area, weight and vigor with it; its blows stay the chief's own.
+    public static class WarlordTuning
+    {
+        public const float HealthFactor = 1.5f;
+        public const float SizeFactor = 1.25f;
+    }
+
     // Balance numbers for elite enemies: a step between a common minion and a boss.
     public static class EliteTuning
     {
@@ -137,6 +144,7 @@ namespace AdventurersGuild.Core
         public PassiveId[] Passives; // the shaman's passives (null for everything else)
         public int? Pericia; // optional override (1..100, e.g. set by DungeonDirector on the boss); null keeps EnemyPericia.Roll's default roll
         public float Empower = 1; // combat multiplier (e.g. Blood Moon); ignored for a Duelist
+        public bool Warlord; // the Hobgoblin at the head of a siege's last wave: bigger and harder to bring down (WarlordTuning)
         public float OpeningBarrier; // points of the barrier it starts the fight under (Core/Barrier), until broken; 0: none
         public EliteAffix[] Affixes; // optional RPG affixes rolled for elites (EliteAffixRules.Roll)
 
@@ -217,7 +225,8 @@ namespace AdventurersGuild.Core
             : a.Recipe != null && a.Recipe.Element != Element.None ? a.Recipe.Element : Element;
 
         public float MaxHealth => Duelist != null ? StatRules.MaxHealth(Duelist.Stats) : Data.Health * (Has(EnemyTrait.Agile) ? 0.8f : 1) * (Has(EnemyTrait.Armoured) ? EnemyDefenceTuning.ArmouredHealthFactor : 1)
-            * (Has(EnemyTrait.Brutish) ? 1.4f : 1) * (Small ? 0.35f : 1) * (Elite != EliteKind.None ? EliteTuning.HealthFactor : 1) * Empower;
+            * (Has(EnemyTrait.Brutish) ? 1.4f : 1) * (Small ? 0.35f : 1) * (Elite != EliteKind.None ? EliteTuning.HealthFactor : 1)
+            * (Warlord ? WarlordTuning.HealthFactor : 1) * Empower;
 
         // Enemy max health scaled for the kingdom (Ascuria +10 %); duelists are adventurers, never dungeon monsters.
         public float MaxHealthFor(KingdomId kingdom) =>
@@ -251,7 +260,7 @@ namespace AdventurersGuild.Core
             * (Elite == EliteKind.Swift ? EliteTuning.SwiftCooldownFactor : 1);
         public float Size => (Has(EnemyTrait.Brutish) ? 1.3f : 1) * (Has(EnemyTrait.Agile) ? 0.9f : 1) * (Small ? 0.6f : 1)
             * (Species == Species.Slime && Has(EnemyTrait.Brutish) ? 1.2f : 1)
-            * (Elite != EliteKind.None ? EliteTuning.SizeFactor : 1);
+            * (Elite != EliteKind.None ? EliteTuning.SizeFactor : 1) * (Warlord ? WarlordTuning.SizeFactor : 1);
 
         // Weight in kg (CombatTuning, "Weight and shoving"): the species' (body and gear) scaled by its size, more with armour.
         public float Weight => Data.Weight * Size * (Has(EnemyTrait.Armoured) ? CombatTuning.ArmouredWeightFactor : 1);
@@ -474,7 +483,7 @@ namespace AdventurersGuild.Core
                 Teaches = "floating wraith; purge its curse with light",
                 Combos = new[]
                 {
-                    new[] { WithStatus(Status.Curse, A("wraith_bolt", 0.55f, 0.12f, 0.75f, 13, 12f)) },
+                    new[] { WithStatus(Status.Curse, Bolt(A("wraith_bolt", 0.55f, 0.12f, 0.75f, 13, 12f))) },
                 },
             },
         };

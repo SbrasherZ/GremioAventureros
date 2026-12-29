@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using AdventurersGuild.Core;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 // The six pages of the Boss's office (redesign approved on 2026-12-28, docs/borradores/hud/menu_r1..r4): who is in the guild,
 // how the guild stands, the money, the purchases, the town and the mail. State and opening: GuildBootstrap.BossMenu.cs.
@@ -161,9 +162,9 @@ public partial class GuildBootstrap
             if (shop != null)
             {
                 Say(Loc.T("Tienda", "Shop"), $"{DisplayText.Of(shop.Trade)} · " + Loc.T($"parcela {shop.Plot + 1}", $"plot {shop.Plot + 1}"));
-                Say(Loc.T("A la venta", "For sale"), Loc.T($"{shop.ShopForSale.Values.Sum()} cosas", $"{shop.ShopForSale.Values.Sum()} goods")
-                    + (shop.Weapons.Count > 0 ? Loc.T($", {shop.Weapons.Count} armas", $", {shop.Weapons.Count} weapons") : "")
-                    + (shop.Armour.Count > 0 ? Loc.T($", {shop.Armour.Count} piezas de armadura", $", {shop.Armour.Count} armour pieces") : ""));
+                Say(Loc.T("A la venta", "For sale"), Loc.T(SpanishText.Count(shop.ShopForSale.Values.Sum(), "cosa", "cosas"), SpanishText.Count(shop.ShopForSale.Values.Sum(), "good", "goods"))
+                    + (shop.Weapons.Count > 0 ? ", " + Loc.T(SpanishText.Count(shop.Weapons.Count, "arma", "armas"), SpanishText.Count(shop.Weapons.Count, "weapon", "weapons")) : "")
+                    + (shop.Armour.Count > 0 ? ", " + Loc.T(SpanishText.Count(shop.Armour.Count, "pieza de armadura", "piezas de armadura"), SpanishText.Count(shop.Armour.Count, "armour piece", "armour pieces")) : ""));
                 Say(Loc.T("Depósito", "Stockroom"), Loc.T($"{shop.ShopStock.Values.Sum()} de {Guild.ShopStockCap}", $"{shop.ShopStock.Values.Sum()} of {Guild.ShopStockCap}")
                     + (shop.Trade == Trade.Smith ? Loc.T($" · chatarra {shop.Scrap.Count} de {Guild.ScrapCapacity}", $" · scrap {shop.Scrap.Count} of {Guild.ScrapCapacity}") : ""));
             }
@@ -249,7 +250,7 @@ public partial class GuildBootstrap
         if (HudKit.Button(new Rect(r.x, r.y, half, r.height), Loc.T("Renombrar", "Rename"), HudKit.Look.Dark)) StartRenameViewer(a);
         bool confirming = confirmRemoveAdventurer == a;
         if (!HudKit.Button(new Rect(r.x + half + P(10f), r.y, half, r.height), confirming ? Loc.T("Sí, quitar", "Yes, dismiss") : Loc.T("Quitar del gremio", "Dismiss"), confirming ? HudKit.Look.Red : HudKit.Look.Dark)) return;
-        if (!confirming) { confirmRemoveAdventurer = a; return; }
+        if (!confirming) { confirmRemoveAdventurer = a; HudKit.Settle(); return; } // the question is read before it is answered
         confirmRemoveAdventurer = null;
         RemoveViewerFromGuild(a);
         selectedBossAdventurer = null;
@@ -263,7 +264,7 @@ public partial class GuildBootstrap
         var list = new List<string>();
         if (guild.Rank >= Rank.S) return list;
         var next = guild.Rank + 1;
-        list.Add(Loc.T($"Contratos y mazmorras de rango {next}", $"Rank {next} contracts and dungeons"));
+        if (next <= Guild.MaxContractRank) list.Add(Loc.T($"Contratos y mazmorras de rango {next}", $"Rank {next} contracts and dungeons"));
         for (int level = 2; level <= CounterRules.MaxLevel; level++)
             if (CounterRules.Of(level).Rank == next) list.Add(Loc.T($"Mostrador de nivel {level}", $"Counter level {level}"));
         for (int t = Guild.MinReceptionistTier; t <= Guild.MaxReceptionistTierCap; t++)
@@ -297,7 +298,7 @@ public partial class GuildBootstrap
         float fw = (w - gap * 3f) / 4f, fh = P(56f);
         int night = guild.OpenNightContracts, decor = AmbienceRules.HappinessPerDay(guild.Ambience), toNext = AmbienceRules.ToNextHappiness(guild.Ambience);
         HudKit.Figure(new Rect(x, y, fw, fh), Loc.T("Aventureros", "Adventurers"), $"{guild.Adventurers.Count}/{guild.Capacity}");
-        HudKit.Figure(new Rect(x + (fw + gap), y, fw, fh), Loc.T("Contratos abiertos", "Open contracts"), guild.OpenContracts.ToString(), night == 0 ? null
+        HudKit.Figure(new Rect(x + (fw + gap), y, fw, fh), Loc.T("Contratos abiertos", "Open contracts"), ContractList.Count(guild).ToString(), night == 0 ? null
             : Loc.T($"{night} {(night == 1 ? "nocturno" : "nocturnos")}", $"{night} at night") + (guild.IsNight ? "" : Loc.T($", desde las {Guild.PhaseHours[(int)DayPhase.Night]}", $", from {Guild.PhaseHours[(int)DayPhase.Night]}:00")));
         var amb = new Rect(x + (fw + gap) * 2f, y, fw, fh);
         HudKit.Figure(amb, Loc.T("Ambiente", "Ambience"), guild.Ambience.ToString(), decor > 0 ? Loc.T($"+{decor} felicidad por día", $"+{decor} morale a day") : Loc.T($"faltan {toNext}", $"{toNext} to go"));
@@ -321,11 +322,31 @@ public partial class GuildBootstrap
         HudKit.Text(new Rect(outing.x + P(18f), outing.y + P(5f), P(400f), P(26f)), Loc.T("Salir en persona", "Head out yourself"), 18f, HudKit.White, big: true);
         HudKit.Text(new Rect(outing.x + P(18f), outing.y + P(29f), P(420f), P(20f)), Loc.T("Elige destino y compañeros", "Pick a place and your companions"), 13f, HudKit.Dim);
         float bh = P(36f), by = outing.y + P(10f), right = outing.xMax - P(18f);
-        if (HudKit.Button(new Rect(right - P(150f), by, P(150f), bh), Loc.T("Salir", "Go"), HudKit.Look.Gold, key: "O")) { CloseBossMenu(); OpenOutingPanel(); }
+        if (HudKit.Button(new Rect(right - P(150f), by, P(150f), bh), Loc.T("Salir", "Go"), HudKit.Look.Gold, key: "O")) LeaveOfficeFor(OfficeExit.Outing);
         right -= P(168f);
-        if (HudKit.Button(new Rect(right - P(130f), by, P(130f), bh), Loc.T("Poblado", "Town"), HudKit.Look.Dark, key: "I")) { CloseBossMenu(); showTown = true; showReports = showWall = false; }
-        if (HudKit.Button(new Rect(right - P(270f), by, P(130f), bh), Loc.T("Hazañas", "Deeds"), HudKit.Look.Dark, key: "M")) { CloseBossMenu(); showWall = true; showReports = showTown = false; }
-        if (HudKit.Button(new Rect(right - P(410f), by, P(130f), bh), Loc.T("Partes", "Reports"), HudKit.Look.Dark, key: "L")) { CloseBossMenu(); showReports = true; showWall = showTown = false; }
+        if (HudKit.Button(new Rect(right - P(130f), by, P(130f), bh), Loc.T("Poblado", "Town"), HudKit.Look.Dark, key: "I")) LeaveOfficeFor(OfficeExit.Town);
+        if (HudKit.Button(new Rect(right - P(270f), by, P(130f), bh), Loc.T("Hazañas", "Deeds"), HudKit.Look.Dark, key: "M")) LeaveOfficeFor(OfficeExit.Deeds);
+        if (HudKit.Button(new Rect(right - P(410f), by, P(130f), bh), Loc.T("Partes", "Reports"), HudKit.Look.Dark, key: "L")) LeaveOfficeFor(OfficeExit.Reports);
+    }
+
+    enum OfficeExit { Outing, Town, Deeds, Reports }
+
+    // The letters drawn on those four buttons.
+    void OfficeGuildKeys(Keyboard k)
+    {
+        if (k.oKey.wasPressedThisFrame) LeaveOfficeFor(OfficeExit.Outing);
+        else if (k.iKey.wasPressedThisFrame) LeaveOfficeFor(OfficeExit.Town);
+        else if (k.mKey.wasPressedThisFrame) LeaveOfficeFor(OfficeExit.Deeds);
+        else if (k.lKey.wasPressedThisFrame) LeaveOfficeFor(OfficeExit.Reports);
+    }
+
+    void LeaveOfficeFor(OfficeExit to)
+    {
+        CloseBossMenu();
+        showTown = to == OfficeExit.Town;
+        showWall = to == OfficeExit.Deeds;
+        showReports = to == OfficeExit.Reports;
+        if (to == OfficeExit.Outing) OpenOutingPanel();
     }
 
     float DrawOfficeReceptionists(float x, float y, float w)
@@ -357,12 +378,14 @@ public partial class GuildBootstrap
             HudKit.Card(row);
             HudKit.Text(new Rect(x + P(14f), y, w, rowH), ReceptionistTierName(t), 16f, HudKit.White, big: true);
             HudKit.Text(new Rect(x + P(130f), y, w, rowH), Loc.T($"{Guild.ProcessSeconds(t):0} s por solicitud · {Currency.Format(price)}", $"{Guild.ProcessSeconds(t):0} s a request · {Currency.Format(price)}"), 13f, guild.Copper >= price ? HudKit.Dim : HudKit.Danger);
-            if (HudKit.Button(new Rect(row.xMax - btnW - P(12f), y + P(7f), btnW, P(30f)), Loc.T("Contratar", "Hire"), HudKit.Look.Gold, guild.Copper >= price, size: 14f)) hire = t;
+            if (HudKit.Button(new Rect(row.xMax - btnW - P(12f), y + P(7f), btnW, P(30f)), Loc.T("Contratar", "Hire"), HudKit.Look.Gold, guild.Copper >= price && GuildHall.HasCounterPlaced, size: 14f)) hire = t;
             y += rowH + P(6f);
         }
         if (!window) y = HudKit.Note(x, y, w, Loc.T("Todas las ventanillas están atendidas.", "Every desk is served."));
+        else if (!GuildHall.HasCounterPlaced) y = HudKit.Note(x, y, w, Loc.T("Primero coloca el mostrador.", "Place the counter first."));
         if (later.Count > 0) y = HudKit.Note(x, y, w, Loc.T("Más adelante: ", "Later on: ") + string.Join(", ", later), size: 12.5f);
         HudKit.Note(x, y, w, Loc.T("Al atender: ", "At the desk: ") + PolicyName(guild.Policy), size: 12.5f);
+        if (dismiss >= 0 || hire >= 0) HudKit.Settle(); // the rows move: "Contratar" leaves a "Despedir" in its place
         if (dismiss >= 0) DismissReceptionistAt(dismiss);
         else if (hire >= 0) HireReceptionistTier(hire);
         return y;
@@ -420,8 +443,8 @@ public partial class GuildBootstrap
         Pile(0, Loc.T("Caja del gremio", "Guild coffers"), Currency.Format(guild.Copper), Loc.T("Paga contratos, muebles y pedidos", "Pays contracts, furniture and orders"), HudKit.Gold);
         Pile(1, Loc.T("Tu bolsa", "Your purse"), Currency.Format(guild.BossCopper), Loc.T($"+{Currency.Format(guild.BossSalary)} cada amanecer, de la Corona", $"+{Currency.Format(guild.BossSalary)} each dawn, from the Crown"), HudKit.Light);
         Pile(2, Loc.T("Recursos para vender", "Resources to sell"), guild.SaleValue > 0 ? Currency.Format(guild.SaleValue) : Loc.T("nada", "nothing"),
-            guild.SaleValue > 0 ? Loc.T($"{guild.StockUnits} {(guild.StockUnits == 1 ? "unidad" : "unidades")}, al precio de hoy", $"{guild.StockUnits} {(guild.StockUnits == 1 ? "unit" : "units")}, at today's price")
-            : guild.StockUnits > 0 ? Loc.T("Lo del almacén está a la venta en la tienda", "What is in storage is for sale at the shop") : Loc.T("El almacén está vacío", "Storage is empty"), HudKit.Light);
+            guild.SaleValue > 0 ? Loc.T($"{guild.SaleUnits} {(guild.SaleUnits == 1 ? "unidad" : "unidades")}, al precio de hoy", $"{guild.SaleUnits} {(guild.SaleUnits == 1 ? "unit" : "units")}, at today's price")
+            : guild.StockUnits > 0 ? Loc.T("Nada del almacén es para la Corona", "Nothing in storage is for the Crown") : Loc.T("El almacén está vacío", "Storage is empty"), HudKit.Light);
 
         y += h + P(20f);
         float hy = HudKit.Heading(page.x, y, w * 2f + gap, Loc.T("Pasar de tu bolsa a la caja", "From your purse to the coffers"));
@@ -478,7 +501,7 @@ public partial class GuildBootstrap
         HudKit.Well(new Rect(ox, crown.y + P(48f), P(84f), P(84f)), GearIcons.OfResource(order.ResourceId));
         HudKit.Text(new Rect(ox + P(102f), crown.y + P(48f), half, P(28f)), Capital(string.IsNullOrEmpty(wanted) ? order.ResourceId : wanted), 18f, HudKit.White, big: true);
         HudKit.Text(new Rect(ox + P(102f), crown.y + P(78f), half, P(22f)), Loc.T($"{order.Delivered} de {order.Wanted} entregados", $"{order.Delivered} of {order.Wanted} delivered"), 14.5f, HudKit.White);
-        HudKit.Text(new Rect(ox + P(102f), crown.y + P(102f), half, P(22f)), days == 1 ? Loc.T("queda 1 día", "1 day left") : Loc.T($"quedan {days} días", $"{days} days left"), 14.5f, HudKit.Danger);
+        HudKit.Text(new Rect(ox + P(102f), crown.y + P(102f), half, P(22f)), days == 0 ? Loc.T("vence hoy", "last day") : days == 1 ? Loc.T("queda 1 día", "1 day left") : Loc.T($"quedan {days} días", $"{days} days left"), 14.5f, HudKit.Danger);
     }
 
     // ---------- Purchases ----------
@@ -575,7 +598,7 @@ public partial class GuildBootstrap
         int dawn = guild.SupplyCost(id), soon = guild.SupplyCost(id, true);
         Way(Loc.T("Al amanecer", "At dawn"), Loc.T($"{Currency.Format(dawn)} cada una", $"{Currency.Format(dawn)} each"), dawn * units, Loc.T("Pedir", "Order"), HudKit.Look.Gold, guild.SupplyBlocker(id, units), () => Order(false));
         Way(Loc.T("Urgente", "Urgent"), Loc.T($"en una hora, {Currency.Format(soon)} cada una", $"within the hour, {Currency.Format(soon)} each"), soon * units, Loc.T("Pedir", "Order"), HudKit.Look.Blue, guild.SupplyBlocker(id, units, true), () => Order(true));
-        Way(Loc.T("Cada día", "Every day"), daily > 0 ? Loc.T($"llegan {daily} cada amanecer", $"{daily} arrive each dawn") : Loc.T("mientras haya plata y lugar", "while there is coin and room"), dawn * (daily > 0 ? daily : units),
+        Way(Loc.T("Cada día", "Every day"), daily > 0 ? Loc.T($"se piden al amanecer si quedan menos de {daily}", $"ordered at dawn if fewer than {daily} are left") : Loc.T("mientras haya monedas y lugar", "while there is coin and room"), dawn * (daily > 0 ? daily : units),
             daily > 0 ? Loc.T("Dejar", "Stop") : Loc.T("Repetir", "Repeat"), HudKit.Look.Blue, null, () => { guild.SetStandingOrder(id, daily > 0 ? 0 : units); Save(); });
     }
 
@@ -597,7 +620,7 @@ public partial class GuildBootstrap
         turn = HudKit.Stepper(box, $"{guild.WeaponBuyShare} %", guild.WeaponBuyShare > Guild.MinWeaponBuyShare, guild.WeaponBuyShare < Guild.MaxWeaponBuyShare);
         if (turn != 0) ChangeWeaponBuyShare(turn * Guild.WeaponBuyShareStep);
         box = Setting(2, Loc.T("Compra armas desde", "Buys weapons from"), "");
-        turn = HudKit.Stepper(box, DisplayText.Of(guild.WeaponBuyMinRarity), guild.WeaponBuyMinRarity > Rarity.Common);
+        turn = HudKit.Stepper(box, DisplayText.Of(guild.WeaponBuyMinRarity), guild.WeaponBuyMinRarity > Rarity.Common, guild.WeaponBuyMinRarity < ArmouryTuning.AlphaMaxRarity);
         if (turn != 0) ChangeWeaponBuyMinRarity(turn);
         var top = new Rect(box.x, y + P(75f), box.width, P(24f));
         if (GUI.Button(top, GUIContent.none, GUIStyle.none))
@@ -609,7 +632,7 @@ public partial class GuildBootstrap
         CheckLine(top, Loc.T("También legendarias y míticas", "Legendary and mythic too"), guild.BuyTopWeapons);
 
         y = HudKit.Heading(page.x, y + h + P(16f), page.width, Loc.T("Recursos: toca uno para dejar de comprarlo o volver a comprarlo", "Resources: click one to stop or resume buying it"));
-        var rows = ResourceRows();
+        var rows = ResourceRows().FindAll(r => !Guild.IsGoods(r)); // tools and books are nobody's to hand in
         if (rows.Count == 0) HudKit.Note(page.x, y, page.width, Loc.T("El almacén todavía no tiene recursos.", "No resources in storage yet."), size: 15f);
         buybackScroll = DrawThings(new Rect(page.x, y, page.width, page.yMax - y), buybackScroll, 8, 146f, rows.Count, (i, r) =>
         {
@@ -627,7 +650,7 @@ public partial class GuildBootstrap
                 Save();
             }
             HudKit.Tip(r, name, Loc.T($"En el almacén: {units}\nLa Corona paga {Currency.Format(guild.PriceToday(res))} por unidad\nEl gremio paga {Currency.Format(guild.BuyPrice(res))} a quien lo trae", $"In storage: {units}\nThe Crown pays {Currency.Format(guild.PriceToday(res))} each\nThe guild pays {Currency.Format(guild.BuyPrice(res))} to whoever brings it")
-                + (use == ResourceUse.Shop ? Loc.T("\nEstá a la venta en la tienda: se quita desde allá.", "\nIt is for sale at the shop: remove it there.") : ""));
+                + ResourceText.OrderNote(guild, res) + (use == ResourceUse.Shop ? Loc.T("\nEstá a la venta en la tienda: se quita desde allí.", "\nIt is for sale at the shop: remove it there.") : ""));
         });
     }
 

@@ -681,10 +681,11 @@ namespace AdventurersGuild.Core
 
             float potency = StatRules.Potency(stats, loadout.Main);
             float basicFactor = passives?.BasicDamageFactor ?? 1f;
-            float basicDamage = (loadout.IsMagic ? loadout.MainDamage : loadout.MainDamage * potency) * basicFactor;
+            float history = WeaponHistoryRules.DamageFactor(loadout.Main);
+            float basicDamage = (loadout.IsMagic ? loadout.MainDamage : loadout.MainDamage * potency) * basicFactor * history;
             // Always-on part of ChargedHeavyFactor (Brazo de Yunque); Encadenado Feroz depends on consecutive hits (conditional).
             float heavyFactor = passives?.HeavySkillFactor ?? 1f;
-            float heavyDamage = CombatRules.Heavy(loadout, CombatTuning.ChargeLevels).Damage * potency * heavyFactor;
+            float heavyDamage = CombatRules.Heavy(loadout, CombatTuning.ChargeLevels).Damage * potency * heavyFactor * history;
 
             float critChance = StatRules.CritChance(stats);
             float critMultFactor = passives?.CritMultiplierFactor ?? 1f;

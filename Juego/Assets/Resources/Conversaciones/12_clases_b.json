@@ -320,7 +320,7 @@
 "claseA": "Caballero",
 "claseB": "Guerrero",
 "lineas": [
-"En mi mundo había una orden de caballeros, {nombre}. Aquí soy el único con escudo del gremio.",
+"En mi mundo había una orden de caballeros, {nombre}. Aquí nadie más lleva escudo en el gremio.",
 "Y yo el único que prefiere atacar. Por eso nos llevamos bien, nadie nos copia.",
 "No se me ocurre mejor compañero. Pero guarda esa espada cuando entramos a la taberna."
 ]
@@ -450,8 +450,8 @@
 "claseA": "Tirador",
 "claseB": "Caballero",
 "lineas": [
-"Cuando te veo plantado frente al jefe, sé que no me va a tocar, {nombre}. Disparo tranquilo.",
-"Y yo disparo tranquilo mi ira sabiendo que tienes mi flanco libre.",
+"Cuando te veo plantad{oOtro} frente al jefe, sé que no me va a tocar, {nombre}. Disparo tranquil{o}.",
+"Y yo disparo tranquil{o} mi ira sabiendo que tienes mi flanco libre.",
 "Entonces entre los dos aguantamos lo que venga. Hasta rango S, a este paso."
 ]
 },
@@ -517,7 +517,7 @@
 "lineas": [
 "Me dejaste con media vida a propósito para que aprenda, ¿verdad, {nombre}?",
 "Te curé lo justo. Si te curo todo, te lanzas otra vez sin pensar.",
-"Eso no es cuidar, es regañar con magia. Ya me tienes harto del sermón."
+"Eso no es cuidar, es regañar con magia. Ya me tienes hart{o} del sermón."
 ]
 }
 ]

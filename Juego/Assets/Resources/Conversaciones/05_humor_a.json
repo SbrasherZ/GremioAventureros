@@ -170,6 +170,7 @@
 "tono": "Neutral",
 "afinidadMin": -100,
 "afinidadMax": 100,
+"situacion": "recepcionista",
 "lineas": [
 "La recepcionista me pidió que guardara silencio con los hechizos.",
 "¿Por qué?",
@@ -633,7 +634,7 @@
 "afinidadMin": -100,
 "afinidadMax": 100,
 "lineas": [
-"Un conjuro de «silencio» me dejó mudo una hora.",
+"Un conjuro de «silencio» me dejó mud{o} una hora.",
 "¿Qué hiciste?",
 "Descubrí que mi pareja de equipo habla más de lo que respira."
 ]
@@ -643,6 +644,7 @@
 "tono": "Neutral",
 "afinidadMin": -100,
 "afinidadMax": 100,
+"situacion": "recepcionista",
 "lineas": [
 "La recepcionista me dijo que mi misión «ya fue tomada».",
 "¿Por quién?",

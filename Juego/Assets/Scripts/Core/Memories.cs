@@ -141,8 +141,9 @@ namespace AdventurersGuild.Core
             TrimToCapacity(today);
         }
 
+        // What was lived with the Boss, not what others told about their own.
         public List<Memory> WithBoss() =>
-            Entries.FindAll(m => string.Equals(m.Other, BossId, StringComparison.Ordinal));
+            Entries.FindAll(m => m.HeardFrom == null && string.Equals(m.Other, BossId, StringComparison.Ordinal));
 
         public Memory Pick(string listenerName, int today, Random rng)
         {
@@ -153,7 +154,7 @@ namespace AdventurersGuild.Core
             double totalScore = 0;
             foreach (var m in Entries)
             {
-                if (m.ToldTo != null && m.ToldTo.Contains(listenerName)) continue;
+                if (m.Other == listenerName || m.HeardFrom == listenerName || m.ToldTo != null && m.ToldTo.Contains(listenerName)) continue; // they were there
                 double s = Score(m, today);
                 if (s <= 0) continue;
                 candidates.Add(m);
@@ -262,8 +263,23 @@ namespace AdventurersGuild.Core
                             if (m.ToldTo[i] == oldName) m.ToldTo[i] = newName;
                 }
             }
+            string Clean(string text) => ActivityLog.ReplaceWholeWord(text, oldName, newName ?? deedName);
             foreach (var deed in Deeds)
-                if (deed?.Text != null) deed.Text = ActivityLog.ReplaceWholeWord(deed.Text, oldName, newName ?? deedName);
+                if (deed?.Text != null) deed.Text = Clean(deed.Text);
+            foreach (var fact in News.Facts) // the hall's talk
+                foreach (var slot in new List<string>(fact.Slots.Keys)) fact.Slots[slot] = Clean(fact.Slots[slot]);
+            foreach (var l in Letters)
+            {
+                if (l == null) continue;
+                (l.FromName, l.ToName, l.Subject, l.Body) = (Clean(l.FromName), Clean(l.ToName), Clean(l.Subject), Clean(l.Body));
+                if (l.AdventurerName == oldName) l.AdventurerName = newName ?? deedName;
+            }
+            foreach (var p in PendingReplies)
+            {
+                if (p == null) continue;
+                (p.FromName, p.ToName, p.Subject, p.Body) = (Clean(p.FromName), Clean(p.ToName), Clean(p.Subject), Clean(p.Body));
+                if (p.AdventurerName == oldName) p.AdventurerName = newName ?? deedName; // Unlist finds the reply by it
+            }
         }
     }
 }
