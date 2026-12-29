@@ -266,5 +266,27 @@ namespace AdventurersGuild.Core.Tests
             for (int i = 0; i < 40; i++) g.ApplyChat(mira, ren, ChatTone.Neutral, rng);
             Assert.IsTrue(ren.Memories.Entries.Exists(m => m.HeardFrom == "Mira" && m.Place == "Mina Vieja"));
         }
+
+        // A mate told them three falls beside the Boss, and a neighbour who never went out with them shut the door.
+        [Test]
+        public void WhatOthersLivedWithTheBossIsNotOnesOwnAndIsNotToldBack()
+        {
+            var g = new Guild();
+            var ana = new Adventurer("Ana");
+            var beto = new Adventurer("Beto");
+            g.Adventurers.Add(ana);
+            g.Adventurers.Add(beto);
+            foreach (var place in new[] { "Cueva", "Cripta", "Bosque" })
+                ana.Memories.Add(MemoryKind.NearDeath, Memory.BossId, place, g.Day, Feeling.Fear, MemoryWeights.NearDeath);
+            var rng = new Random(5);
+            for (int i = 0; i < 40; i++)
+            {
+                g.ApplyChat(ana, beto, ChatTone.Positive, rng);
+                g.ApplyChat(beto, ana, ChatTone.Positive, rng);
+            }
+            Assert.IsTrue(beto.Memories.Entries.Any(m => m.HeardFrom == "Ana" && m.Other == Memory.BossId), "she told it");
+            Assert.AreEqual(0, DoorKnock.Regard(beto));
+            Assert.IsFalse(ana.Memories.Entries.Any(m => m.HeardFrom == "Beto" && m.Other == Memory.BossId), "her own story, told back to her");
+        }
     }
 }

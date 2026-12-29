@@ -141,8 +141,9 @@ namespace AdventurersGuild.Core
             TrimToCapacity(today);
         }
 
+        // What was lived with the Boss, not what others told about their own.
         public List<Memory> WithBoss() =>
-            Entries.FindAll(m => string.Equals(m.Other, BossId, StringComparison.Ordinal));
+            Entries.FindAll(m => m.HeardFrom == null && string.Equals(m.Other, BossId, StringComparison.Ordinal));
 
         public Memory Pick(string listenerName, int today, Random rng)
         {
@@ -153,7 +154,7 @@ namespace AdventurersGuild.Core
             double totalScore = 0;
             foreach (var m in Entries)
             {
-                if (m.Other == listenerName || m.ToldTo != null && m.ToldTo.Contains(listenerName)) continue; // they were there
+                if (m.Other == listenerName || m.HeardFrom == listenerName || m.ToldTo != null && m.ToldTo.Contains(listenerName)) continue; // they were there
                 double s = Score(m, today);
                 if (s <= 0) continue;
                 candidates.Add(m);
