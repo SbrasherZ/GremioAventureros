@@ -37,6 +37,31 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(baseGel, g.PriceToday(gel));
         }
 
+        [TestCase(20, 0)]
+        [TestCase(20, 15)]
+        [TestCase(200, 0)]
+        public void TheCrownPaysItsOrdersPriceOnlyForWhatItStillLacks(int wanted, int delivered)
+        {
+            var data = RealData();
+            var g = new Guild { Story = data, Day = 3, Seed = 42 };
+            var pelt = data.FindResource("piel_lobo");
+            int plain = g.PriceToday(pelt);
+            g.Events.Add(new PriceEvent
+            {
+                Kind = Guild.CrownOrderKind,
+                ResourceId = pelt.Id,
+                Multiplier = Guild.CrownOrderMultiplier,
+                EndDay = g.Day + 5,
+                Wanted = wanted,
+                Delivered = delivered,
+            });
+            int better = g.PriceToday(pelt), ordered = Math.Min(200, wanted - delivered);
+            g.Stock[pelt.Id] = 200;
+            int expected = Kingdoms.ApplySalePrice(g.Kingdom, ordered * better + (200 - ordered) * plain);
+            Assert.AreEqual(expected, g.SaleValue);
+            Assert.AreEqual(expected, g.SellResources());
+        }
+
         [Test]
         public void SellingStockCountsDeliveryAndFillingEndsOrderWithReputation()
         {
@@ -67,8 +92,9 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(Guild.CrownOrderReputation, g.Reputation);
             Assert.AreEqual(basePelt, g.PriceToday(pelt));
 
+            Assert.AreEqual(pelt.Id, g.TakeOrderFilled(), "told at the sale");
             var dawn = g.Advance(Guild.DaySeconds, new Random(99), (r, d, n) => "Contrato");
-            Assert.AreEqual(pelt.Id, dawn.OrderFilled);
+            Assert.IsNull(dawn.OrderFilled, "and only once");
         }
 
         [Test]
@@ -188,6 +214,30 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(SaveFormat.Version, oldData.Version);
             var oldGuild = SaveFormat.Restore(oldData);
             Assert.IsEmpty(oldGuild.Events);
+        }
+
+        // It asked for 41 ingots of cursed steel in 10 days: only rank A and S foes leave them, and the contracts stop at E.
+        [TestCase(Rank.F)]
+        [TestCase(Rank.E)]
+        public void TheCrownOrdersOnlyWhatTheGuildsContractsCanBringHome(Rank rank)
+        {
+            var story = NarrativeData.Parse(System.IO.File.ReadAllText(System.IO.Path.Combine(UnityEngine.Application.dataPath, "Resources", "Narrativa.json")));
+            bool Open(string ranks) => string.IsNullOrEmpty(ranks) || ranks.Contains("F") || rank == Rank.E && ranks.Contains("E");
+            var reachable = new HashSet<string>(story.Enemies.Where(e => Open(e.Ranks)).Select(e => e.Drop).Concat(story.Places.Where(p => Open(p.Ranks)).Select(p => p.Drop)).Where(d => !string.IsNullOrEmpty(d)));
+            int orders = 0;
+            for (int s = 1; s <= 10; s++)
+            {
+                var g = new Guild { Rank = rank, Story = story, Kingdom = KingdomId.Corvenna, Seed = s * 31, Copper = 5000 };
+                var rng = new Random(s * 977);
+                for (int d = 0; d < 60; d++)
+                {
+                    var dawn = g.Advance(Guild.DaySeconds, rng, (r, dungeon, night) => "Contrato");
+                    if (dawn?.OrderStarted == null) continue;
+                    orders++;
+                    Assert.IsTrue(reachable.Contains(dawn.OrderStarted), dawn.OrderStarted);
+                }
+            }
+            Assert.Greater(orders, 5);
         }
     }
 }

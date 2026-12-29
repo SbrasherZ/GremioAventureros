@@ -184,7 +184,7 @@ public partial class GuildBootstrap
             return true;
         }
 
-        if (guild != null && !building && !counterMode && !(BossRole && AtCounterFacing) && !(AtCounter && HasCounterRequest)
+        if (guild != null && !building && !counterMode
             && openShop == null && !showContractsMenu && !showShowcaseMenu
             && tabPressed)
         {
@@ -1480,8 +1480,7 @@ public partial class GuildBootstrap
         if (item.Kind == GearKind.Weapon && item.Weapon != null)
         {
             var equipped = item.Weapon.Hands == Handedness.OffHandOnly ? gear.OffHand?.Weapon : gear.MainHand?.Weapon;
-            int equippedDamage = equipped != null ? equipped.Damage : 0;
-            int diff = item.Weapon.Damage - equippedDamage;
+            int diff = WeaponHistoryRules.EffectiveDamage(item.Weapon) - WeaponHistoryRules.EffectiveDamage(equipped);
             if (diff > 0)
             {
                 shortDelta = $"(+{diff})";
@@ -1505,6 +1504,8 @@ public partial class GuildBootstrap
         {
             var equipped = gear.Armour[(int)item.Slot];
             float equippedDef = equipped != null ? equipped.PhysicalDefence : 0f;
+            var alsoOff = gear.TakenOffBy(item); // a dress and leg pieces are not worn together
+            if (alsoOff != null) equippedDef += alsoOff.PhysicalDefence;
             float diff = item.PhysicalDefence - equippedDef;
             if (diff > InventoryCompareEpsilon)
             {
@@ -1650,6 +1651,21 @@ public partial class GuildBootstrap
         guild.Storage.Add(item.Weapon);
         selectedBackpackIndex = -1;
         Log($"{Loc.T("Guardado en almacén", "Stored")}: {DisplayText.WeaponName(item.Weapon)}", LogTab.Sales);
+        Save();
+    }
+
+    void MoveSelectedArmourToStorage()
+    {
+        if (!BossRole) return;
+        var gear = guild.PlayerGear;
+        if (selectedBackpackIndex < 0 || selectedBackpackIndex >= BossGear.BackpackSize) return;
+        if (gear.Backpack[selectedBackpackIndex] is not { Kind: GearKind.Armour } piece) return;
+        if (!(AtStorage || AtShopCounter) || guild.ArmourStorage.Count >= guild.ArmourStorageCapacity) return;
+
+        gear.Backpack[selectedBackpackIndex] = null;
+        guild.ArmourStorage.Add(piece);
+        selectedBackpackIndex = -1;
+        Log($"{Loc.T("Guardado en almacén", "Stored")}: {GearText.Name(piece)}", LogTab.Sales);
         Save();
     }
 

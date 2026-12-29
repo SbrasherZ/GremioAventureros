@@ -67,6 +67,15 @@ public sealed class ArenaEnemy : MonoBehaviour
     public float AlertLevel => alertness.Level;
     public Vector3 HomePosition { get; private set; }
     public bool AlertedByPlayer { get; private set; }
+    // Whose the last wound was: the fall, the wall, the bleed or the poison that finishes it counts as theirs.
+    bool? woundedByPlayer;
+    bool woundedByWeapon; // the player's, not a bare shove of the shield
+    public bool FelledByCompanion => woundedByPlayer == false;
+    void WoundedBy(bool player, bool weapon)
+    {
+        woundedByPlayer = player;
+        woundedByWeapon = weapon;
+    }
     public float CritMultiplier => Spec.Duelist != null ? StatRules.CritMultiplier(Spec.Duelist.Stats, Spec.Duelist.Caster) : StatTuning.CritMultBase;
     // Current enemy target: the other fighter in a duel, the targeted hostile for a companion, or the targeted companion
     // for a hostile (null when targeting the player). Dueling is set only by the V and B duels.
@@ -218,6 +227,7 @@ public sealed class ArenaEnemy : MonoBehaviour
         e.HomePosition = go.transform.position;
         e.homeYaw = yaw;
         e.lastSeenPlayerPos = arena.Player ? arena.OnGround(arena.Player.transform.position) : e.HomePosition;
+        e.ResetPursuit(); // the chase starts now: with no sight of the player it goes where it was called, instead of giving up at once
         e.alertness.OnHurt();
         e.cooldownUntil = Time.time + 0.6f + (float)e.rng.NextDouble() * 1.2f; // staggered first attacks
         e.strafe = e.rng.Next(2) == 0 ? -1 : 1;
@@ -300,7 +310,7 @@ public sealed class ArenaEnemy : MonoBehaviour
             if (regenTimer >= 1f)
             {
                 regenTimer -= 1f;
-                Health = Mathf.Min(MaxHealth, Health + MaxHealth * EliteAffixTuning.RegenHealthSharePerSecond);
+                Health = Mathf.Min(MaxHealth, Health + MaxHealth * EliteAffixTuning.RegenHealthSharePerSecond * Statuses.HealReceivedFactor);
             }
         }
         // Bleed hurts while moving or attacking; Burn and Poison tick every frame.
@@ -309,9 +319,9 @@ public sealed class ArenaEnemy : MonoBehaviour
         {
             float owed = bleedOwed;
             bleedOwed = 0;
-            string dotLabel = Statuses.Has(Status.Poison) && !Statuses.Has(Status.Bleed) ? "veneno"
-                : Statuses.Has(Status.Burn) && !Statuses.Has(Status.Bleed) ? "quemadura"
-                : "sangrado";
+            string dotLabel = Statuses.Has(Status.Poison) && !Statuses.Has(Status.Bleed) ? Loc.T("veneno", "poison")
+                : Statuses.Has(Status.Burn) && !Statuses.Has(Status.Bleed) ? Loc.T("quemadura", "burn")
+                : Loc.T("sangrado", "bleed");
             Hurt(owed, dotLabel);
             if (!Alive) return;
         }
@@ -595,7 +605,7 @@ public sealed class ArenaEnemy : MonoBehaviour
     {
         if (!Barrier.Active || damage <= 0) return damage;
         float through = Barrier.Absorb(damage, out bool broke);
-        arena.Floating(this, broke ? "¡barrera rota!" : $"barrera −{damage - through:0.#}", CombatFx.PureTint);
+        arena.Floating(this, broke ? Loc.T("¡barrera rota!", "barrier broken!") : Loc.T($"barrera −{damage - through:0.#}", $"barrier −{damage - through:0.#}"), CombatFx.PureTint);
         return through;
     }
 
@@ -647,6 +657,10 @@ public sealed class ArenaEnemy : MonoBehaviour
 
     public void StopRun() => RunTarget = null;
 
+    // A siege's invader with no defender near looks where it goes: the gate, the breach, a house.
+    public Vector3? SiegeHeading;
+    public bool OnItsFeet => State is not (EnemyState.Spawning or EnemyState.Flinch or EnemyState.Stagger or EnemyState.Airborne or EnemyState.Down or EnemyState.Dead) && !Statuses.Stunned;
+
     void RunToTarget(float dt)
     {
         var target = RunTarget.Value;
@@ -665,7 +679,7 @@ public sealed class ArenaEnemy : MonoBehaviour
     // An errand beast licking its wounds at a lair (Heal is for companions and duelists only).
     public void Regenerate(float amount)
     {
-        if (Alive && amount > 0f) Health = Mathf.Min(MaxHealth, Health + amount);
+        if (Alive && amount > 0f) Health = Mathf.Min(MaxHealth, Health + amount * Statuses.HealReceivedFactor);
     }
 
     public void SetDormant(int chamberId)
@@ -1570,7 +1584,7 @@ public sealed class ArenaEnemy : MonoBehaviour
         if (!stealthLossNotified)
         {
             stealthLossNotified = true;
-            arena.Floating(this, "? te perdió", LostFloatingColor);
+            arena.Floating(this, Loc.T("? te perdió", "? lost you"), LostFloatingColor);
         }
     }
 
@@ -1581,6 +1595,15 @@ public sealed class ArenaEnemy : MonoBehaviour
         nextSightCheckAt = 0f;
         holdOnUntil = 0f;
         lastSightPos = lastSeenPlayerPos;
+    }
+
+    // A guardian at its post, awake: it joins the fight when it sees the player close by, like one that came home from a chase.
+    public void StandGuard()
+    {
+        givenUp = true;
+        searchUntil = 0f;
+        HomePosition = transform.position;
+        homeYaw = yaw;
     }
 
     // True while it has given up the chase. It holds on while it sees the player or fights a companion.
@@ -1614,7 +1637,7 @@ public sealed class ArenaEnemy : MonoBehaviour
         searchUntil = fromHome > PursuitTuning.LeashDistance ? 0f : Time.time + PursuitTuning.SearchSeconds; // too far: straight home
         lostSearchYaw = yaw;
         lostScanTime = 0f;
-        arena.Floating(this, "? se rinde", LostFloatingColor);
+        arena.Floating(this, Loc.T("? se rinde", "? gives up"), LostFloatingColor);
         return true;
     }
 
@@ -1965,7 +1988,7 @@ public sealed class ArenaEnemy : MonoBehaviour
         bool clearLine = HasClearLineToFoe();
         bool clearSight = HasClearSightToFoe();
         var (dir, side) = MovementBasis(toPlayer, distance, clearLine);
-        Turn(clearSight ? toPlayer : dir, 360, dt);
+        Turn(SiegeHeading is Vector3 ahead && !Spec.Shoots ? ahead : clearSight ? toPlayer : dir, 360, dt); // a shooter aims while it advances
         if (!FoeAlive || Passive || Statuses.Stunned) { ReleaseToken(); return; }
         float speed = MoveSpeed;
 
@@ -2258,12 +2281,13 @@ public sealed class ArenaEnemy : MonoBehaviour
         ReleaseToken();
         if (Passive || Statuses.Stunned || Seated) return; // seated: no heals until it rises (TickRestSit)
 
-        ArenaEnemy closestEnemy = null, clearEnemy = null;
+        ArenaEnemy closestEnemy = null, clearEnemy = null, focus = PlayerFocus;
         float closestDist = float.PositiveInfinity, clearDist = float.PositiveInfinity;
         for (int i = 0; i < arena.Enemies.Count; i++)
         {
             var e = arena.Enemies[i];
             if (!e || !e.Alive || e.Ally || e.Dueling || e.Dormant || (e.Spec.IsPrey && !e.IsHostilePrey)) continue;
+            if (AllyTierOf(e, focus) == AllyTargetRules.None) continue; // no part of this fight: like the others, it follows the player
             float d = FlatDistance(transform.position, e.transform.position);
             if (d < closestDist) { closestDist = d; closestEnemy = e; }
             if (d < clearDist && arena.HasClearSight(transform.position, e.transform.position))
@@ -2546,7 +2570,7 @@ public sealed class ArenaEnemy : MonoBehaviour
         }
         if (supportBarrier > 0f && (ally ? ally.Shield(supportBarrier, r.Duration, Name) : player.Shield(supportBarrier, r.Duration, Name)))
         {
-            if (ally) arena.Floating(ally, $"barrera {supportBarrier:0}", CombatFx.PureTint);
+            if (ally) arena.Floating(ally, Loc.T($"barrera {supportBarrier:0}", $"barrier {supportBarrier:0}"), CombatFx.PureTint);
             arena.Note(ally ? $"{Name} ({skillName}): barrera de {supportBarrier:0} en {ally.Name}" : $"{Name} ({skillName}): barrera de {supportBarrier:0}, {r.Duration:0} s");
         }
         if (SkillRules.Cleanses(r))
@@ -2825,7 +2849,7 @@ public sealed class ArenaEnemy : MonoBehaviour
         BeginStep(1);
     }
 
-    bool Rushes => Attack.Id == "lunge" || Attack == EnemyCatalog.ShieldCharge; // a strike that carries the body forward
+    bool Rushes => Attack.Id is "lunge" or "tusk_charge" || Attack == EnemyCatalog.ShieldCharge; // a strike that carries the body forward
     bool IsGroundCast => Attack != null && Attack.Recipe is { Shape: SkillShape.Ground };
     bool TracksFoe => Attack != null && (Attack.Id == "hop" || (IsGroundCast && !IsSupportAttack(Attack)));
     bool NonDamagingSkill => Attack != null && (Attack.Grants != null || Attack.Provoke > 0 || IsSupportAttack(Attack) || SkillRules.Shields(Attack.Recipe)) && Attack.Damage <= 0;
@@ -2858,7 +2882,7 @@ public sealed class ArenaEnemy : MonoBehaviour
             if (passives != null)
             {
                 skillUse = passives.BeginSkill(recipe, rng);
-                if (skillUse.Overcharged) arena.Floating(this, "¡sobrecarga!", new Color(1f, 0.85f, 0.3f));
+                if (skillUse.Overcharged) arena.Floating(this, Loc.T("¡sobrecarga!", "overcharge!"), new Color(1f, 0.85f, 0.3f));
                 if (skillUse.ExtraProjectiles > 0) combo = ExtendShots(chosen, recipe, skillUse.TakeExtraProjectile());
             }
             arena.Note($"{Name} usa {DisplayText.Skill(recipe)}");
@@ -2917,9 +2941,9 @@ public sealed class ArenaEnemy : MonoBehaviour
                 }
             }
         }
-        float windup = Mathf.Max(0.15f, (Attack.Windup * Spec.WindupFactor + Spec.WindupShift) * PrepFactorFor(Attack) / Buffs.AttackSpeedFactor) * windupFactor;
+        float windup = Mathf.Max(0.15f, (Attack.Windup * Spec.WindupFactor + Spec.WindupShift) * PrepFactorFor(Attack) / Buffs.AttackSpeedFactor / Statuses.AttackSpeedFactor) * windupFactor;
         Enter(EnemyState.Windup, windup);
-        body.Cast(Attack, windup, Attack.Active + Attack.Recovery);
+        body.Cast(Attack, windup, Attack.Active + RecoveryTime);
         // Self-buffs and non-damaging provokes are not strikes at the foe; a shot is seen as it leaves (Strike), not on the draw.
         // Enemy heavies are committed swings (never feinted), so send PlayerMove.Heavy so allies and duelists of all Pericia bands react.
         if (Foe && !Attack.Ranged && !NonDamagingSkill) Foe.See(Attack.Heavy ? PlayerMove.Heavy : PlayerMove.Basic, transform.position, Facing);
@@ -3170,8 +3194,10 @@ public sealed class ArenaEnemy : MonoBehaviour
         }
         HideTelegraph();
         body.Glow(null);
-        Enter(EnemyState.Recover, Attack.Recovery);
+        Enter(EnemyState.Recover, RecoveryTime);
     }
+
+    float RecoveryTime => Attack.Recovery / Statuses.AttackSpeedFactor; // chilled: slower to strike and slower to be ready again
 
     Vector3 AreaCentre() => Attack.Recipe is { Shape: SkillShape.Area } ? transform.position
         : Attack.Radius > 0 && Attack.Id != "hop"
@@ -3353,7 +3379,7 @@ public sealed class ArenaEnemy : MonoBehaviour
         // Weak points do not exist yet: a weak-point multiplier would apply here.
         if (!b.Crit && by == null) arena.Note("¡crítico!");
         b = b.ForceCrit();
-        arena.Floating(this, "¡por la espalda!", new Color(1f, 0.85f, 0.25f));
+        arena.Floating(this, Loc.T("¡por la espalda!", "from behind!"), new Color(1f, 0.85f, 0.25f));
         arena.Note($"{Name}: ¡por la espalda!");
         return b;
     }
@@ -3375,7 +3401,7 @@ public sealed class ArenaEnemy : MonoBehaviour
         if (Ally && (by == null || by.Ally)) return false;       // companions cannot be hurt by the player or each other
         if (by == null && !Dueling) { playerFocus = this; playerFocusAt = Time.time; } // the companions' focus
         if (!Dueling) { givenUp = false; holdOnUntil = Time.time + PursuitTuning.FightBackSeconds; } // a blow: it fights back
-        if (State == EnemyState.Dodge || (State == EnemyState.Windup && Attack?.Recipe is { InvulnerableDash: true })) { arena.Floating(this, "esquiva", Color.white); return false; }
+        if (State == EnemyState.Dodge || (State == EnemyState.Windup && Attack?.Recipe is { InvulnerableDash: true })) { arena.Floating(this, Loc.T("esquiva", "dodges"), Color.white); return false; }
         var toAttacker = from - transform.position;
         toAttacker.y = 0;
         bool behind = Vector3.Angle(Facing, toAttacker) > CombatTuning.BehindAngle;
@@ -3392,12 +3418,12 @@ public sealed class ArenaEnemy : MonoBehaviour
                 Interrupt();
                 body.Recoil(-toAttacker, RecoilHeavy);
                 Enter(EnemyState.Stagger, CombatTuning.StaggerTime);
-                arena.Floating(this, "¡guardia rota!", new Color(1f, 0.85f, 0.3f));
+                arena.Floating(this, Loc.T("¡guardia rota!", "guard broken!"), new Color(1f, 0.85f, 0.3f));
                 return false;
             }
             // Stopped by the shield: nothing gets through, the guard holds, no stagger.
             arena.Fx.Deflect(Center + toAttacker.normalized * Radius * 0.8f, toAttacker.normalized);
-            arena.Floating(this, "bloqueado", new Color(0.75f, 0.75f, 0.8f));
+            arena.Floating(this, Loc.T("bloqueado", "blocked"), new Color(0.75f, 0.75f, 0.8f));
             body.Recoil(-toAttacker, RecoilLight * RecoilDeflected);
             return false;
         }
@@ -3417,48 +3443,7 @@ public sealed class ArenaEnemy : MonoBehaviour
         }
         bool staggered = State == EnemyState.Stagger || Downed;
         b = ApplyAmbush(b, from, by);
-        // The player's blow (no attacker given): Punto Vital on distracted foes, Oportunista/Primer Golpe, Ventaja from behind,
-        // Style combo crit bonus, weapon passives, and Permafrost/Superconduct elemental follow-ups.
-        if (by == null)
-        {
-            var player = arena.Player;
-            var wp = player.WeaponPassives;
-            float extraCrit = StatRules.CritChance(player.Stats) + player.Combo.CritBonus + wp.CritBonus;
-            if (!b.Crit && player.Passives.RollVitalPoint(extraCrit, Foe != null || lostPlayer || givenUp, player.Rng))
-            {
-                arena.Note("¡crítico!");
-                b = b.ForceCrit();
-            }
-            float dmgMult = wp.DamageFactor;
-            Element effectiveElement = b.Element;
-            if (player.Loadout?.Main != null)
-            {
-                dmgMult *= WeaponHistoryRules.TemperDamageFactor(player.Loadout.Main)
-                    * WeaponHistoryRules.SoulboundDamageFactor(player.Loadout.Main);
-                if (effectiveElement == Element.None && player.Loadout.Main.History?.EnchantmentElement is Element ench && ench != Element.None)
-                    effectiveElement = ench;
-            }
-            if (Spec.IsBoss || Spec.Elite != EliteKind.None) dmgMult *= wp.VsEliteBossFactor;
-            if (EliteAffixRules.Has(Affixes, EliteAffix.Ironhide)) dmgMult *= EliteAffixTuning.IronhideDamageTakenFactor;
-            if (ArenaBootstrap.BossGuild != null)
-            {
-                var bg = ArenaBootstrap.BossGuild;
-                dmgMult *= 1f + bg.Bestiary.DamageBonusFor(Spec.Species);
-                dmgMult *= arena.Bonuses.Damage;
-            }
-            if (nextHeavyBonusUntil > Time.time && b.Heavy)
-            {
-                dmgMult *= 1f + nextHeavyBonusShare;
-                nextHeavyBonusUntil = 0f;
-                nextHeavyBonusShare = 0f;
-            }
-            if (defenceShredUntil > Time.time && b.Kind != DamageKind.Magic)
-                dmgMult *= 1f + defenceShredShare;
-            b = b.Times(dmgMult
-                * player.Passives.TargetFactor(this, staggered || Statuses.Stunned)
-                * player.Passives.BehindDamageFactor(behind)
-                * player.Passives.AfflictedTargetFactor(Statuses));
-        }
+        if (by == null) b = PlayerBlow(b, staggered, behind);
         bool guarding = State == EnemyState.Block && !behind;
         var wound = CombatRules.DamageTo(Spec, b, behind, staggered, guarding, Vigor, Time.timeAsDouble,
             by == null ? arena.Player.Passives.GuardBreakFactor : 1);
@@ -3468,71 +3453,14 @@ public sealed class ArenaEnemy : MonoBehaviour
         Health -= wound.Damage;
         if (wound.Damage > 0)
         {
+            WoundedBy(player: by == null, weapon: by == null);
             passives?.TookHit(Time.timeAsDouble);
             if (Spec.UsesKi) Ki.RecordCombat(Time.timeAsDouble);
             if (Ally) lastCombatNoiseAt = Time.time;
             if (Seated) Rise(fast: true);
         }
         arena.Struck(this, b, wound, behind);
-        if (by == null && wound.Damage > 0)
-        {
-            var wp = arena.Player.WeaponPassives;
-            if (wp.LifestealShare > 0f)
-            {
-                float stolen = arena.Player.Heal(wound.Damage * wp.LifestealShare);
-                if (stolen >= 1f) arena.Note($"Sed de sangre: +{stolen:0.#} vida");
-            }
-            if (wp.VigorOnHit > 0f) arena.Player.Vigor.Gain(wp.VigorOnHit);
-            if (Time.time >= reactionReadyAt)
-            {
-                var rx = ElementalReactionRules.Resolve(
-                    b.Element != Element.None ? b.Element : (arena.Player?.Loadout?.Main?.History?.EnchantmentElement ?? Element.None),
-                    pierce ? Status.Bleed : null, Statuses, wound.Damage);
-                if (rx.IsReaction)
-                {
-                    reactionReadyAt = Time.time + ElementalReactionTuning.TargetCooldownSeconds;
-                    if (rx.ConsumedStatus is Status consumed) Statuses.Remove(consumed);
-                    if (rx.BonusDamage > 0f)
-                    {
-                        Health -= rx.BonusDamage;
-                        LastDamageTaken += rx.BonusDamage;
-                    }
-                    if (rx.LifestealShare > 0f && rx.BonusDamage > 0f)
-                        arena.Player.Heal(rx.BonusDamage * rx.LifestealShare);
-                    if (rx.DefenceShredSeconds > 0f)
-                    {
-                        defenceShredUntil = Time.time + rx.DefenceShredSeconds;
-                        defenceShredShare = rx.DefenceShredShare;
-                    }
-                    if (rx.SlowSeconds > 0f) Slowed(rx.SlowSeconds);
-                    if (rx.NextHeavyBonusShare > 0f)
-                    {
-                        nextHeavyBonusUntil = Time.time + 6f;
-                        nextHeavyBonusShare = rx.NextHeavyBonusShare;
-                    }
-                    if (rx.PoiseBreak > 0f && poise.Hit(rx.PoiseBreak, Time.timeAsDouble) && !Downed)
-                    {
-                        Interrupt();
-                        Enter(EnemyState.Stagger, CombatTuning.StaggerTime * 0.7f);
-                    }
-                    if (rx.AoERadius > 0f && rx.AoEDamage > 0f)
-                    {
-                        float rSq = rx.AoERadius * rx.AoERadius;
-                        foreach (var other in arena.Enemies)
-                        {
-                            if (!other || other == this || !other.Alive || other.Ally || other.Dueling) continue;
-                            if ((other.transform.position - transform.position).sqrMagnitude <= rSq)
-                                other.Hurt(rx.AoEDamage, ElementalReactionRules.Callout(rx.Kind, Loc.IsEnglish));
-                        }
-                    }
-                    arena.Fx.ElementalReactionBurst(Center, rx.Kind, rx.AoERadius);
-                    arena.Floating(this, ElementalReactionRules.Callout(rx.Kind, Loc.IsEnglish), CombatFx.ReactionColor(rx.Kind));
-                    arena.Note($"{ElementalReactionRules.Callout(rx.Kind, Loc.IsEnglish)} (+{rx.BonusDamage:0.#})");
-                    arena.Player.Combo.Register(StyleEvent.Reaction);
-                    arena.Player.AddShake(0.24f);
-                }
-            }
-        }
+        if (by == null && wound.Damage > 0) PlayerHitEffects(b, wound, pierce);
         Flash(true);
         var hitPoint = Center + toAttacker.normalized * Radius * 0.8f;
         if (wound.Deflected) arena.Fx.Deflect(hitPoint, toAttacker.normalized);
@@ -3540,8 +3468,6 @@ public sealed class ArenaEnemy : MonoBehaviour
 
         if (Health <= 0)
         {
-            if (by == null && arena.Player?.Loadout?.Main != null)
-                WeaponHistoryRules.RecordKill(arena.Player.Loadout.Main, Spec.IsBoss, ArenaBootstrap.BossGuild?.PlayerLook?.Name, arena.ActiveOuting?.Mission?.Name);
             if (by == null && (Spec.IsBoss || Spec.Elite != EliteKind.None))
             {
                 arena.Fx.HitStop(0.14f);
@@ -3599,7 +3525,7 @@ public sealed class ArenaEnemy : MonoBehaviour
                 RefundCast();
                 Interrupt();
                 Enter(EnemyState.Stagger, CombatTuning.StaggerTime);
-                arena.Floating(this, "¡guardia rota!", new Color(1f, 0.85f, 0.3f));
+                arena.Floating(this, Loc.T("¡guardia rota!", "guard broken!"), new Color(1f, 0.85f, 0.3f));
             }
             else if (poise.Hit(b.Poise * (wound.Deflected ? 0.5f : 1), Time.timeAsDouble))
             {
@@ -3651,8 +3577,120 @@ public sealed class ArenaEnemy : MonoBehaviour
         return true;
     }
 
-    // A shove (the player's shield bash): its weak blow, then what the weight contest gave (CombatRules.KnockOf). Held: it does not budge.
-    public bool Shoved(Blow b, Knock k, Vector3 from)
+    // The player's blow with all he carries: Punto Vital on distracted foes, Oportunista/Primer Golpe, Ventaja from behind,
+    // Style combo crit bonus, the weapon's temper and passives, and Permafrost/Superconduct elemental follow-ups.
+    Blow PlayerBlow(Blow b, bool staggered, bool behind)
+    {
+        var player = arena.Player;
+        var wp = player.WeaponPassives;
+        float extraCrit = StatRules.CritChance(player.Stats, player.ExtraCrit); // what the blow already rolled
+        if (!b.Crit && player.Passives.RollVitalPoint(extraCrit, Foe != null || lostPlayer || givenUp, player.Rng))
+        {
+            arena.Note("¡crítico!");
+            b = b.ForceCrit();
+        }
+        float dmgMult = wp.DamageFactor;
+        Element effectiveElement = b.Element;
+        if (player.Loadout?.Main != null)
+        {
+            dmgMult *= WeaponHistoryRules.TemperDamageFactor(player.Loadout.Main)
+                * WeaponHistoryRules.SoulboundDamageFactor(player.Loadout.Main);
+            if (effectiveElement == Element.None && player.Loadout.Main.History?.EnchantmentElement is Element ench && ench != Element.None)
+                effectiveElement = ench;
+        }
+        if (Spec.IsBoss || Spec.Elite != EliteKind.None) dmgMult *= wp.VsEliteBossFactor;
+        if (EliteAffixRules.Has(Affixes, EliteAffix.Ironhide)) dmgMult *= EliteAffixTuning.IronhideDamageTakenFactor;
+        if (ArenaBootstrap.BossGuild != null)
+        {
+            var bg = ArenaBootstrap.BossGuild;
+            dmgMult *= 1f + bg.Bestiary.DamageBonusFor(Spec.Species);
+            dmgMult *= arena.Bonuses.Damage;
+        }
+        if (nextHeavyBonusUntil > Time.time && b.Heavy)
+        {
+            dmgMult *= 1f + nextHeavyBonusShare;
+            nextHeavyBonusUntil = 0f;
+            nextHeavyBonusShare = 0f;
+        }
+        if (defenceShredUntil > Time.time && b.Kind != DamageKind.Magic)
+            dmgMult *= 1f + defenceShredShare;
+        return b.Times(dmgMult
+            * player.Passives.TargetFactor(this, staggered || Statuses.Stunned)
+            * player.Passives.BehindDamageFactor(behind)
+            * player.Passives.AfflictedTargetFactor(Statuses));
+    }
+
+    // What the player's blow does besides its damage: the weapon's life and vigor on hit, and an elemental reaction.
+    void PlayerHitEffects(Blow b, Wound wound, bool pierce)
+    {
+        var wp = arena.Player.WeaponPassives;
+        if (wp.LifestealShare > 0f)
+        {
+            float stolen = arena.Player.Heal(wound.Damage * wp.LifestealShare);
+            if (stolen >= 1f) arena.Note($"Sed de sangre: +{stolen:0.#} vida");
+        }
+        if (wp.VigorOnHit > 0f) arena.Player.Vigor.Gain(wp.VigorOnHit);
+        if (Time.time >= reactionReadyAt)
+        {
+            var rx = ElementalReactionRules.Resolve(
+                b.Element != Element.None ? b.Element : (arena.Player?.Loadout?.Main?.History?.EnchantmentElement ?? Element.None),
+                pierce ? Status.Bleed : null, Statuses, wound.Damage);
+            if (rx.IsReaction)
+            {
+                reactionReadyAt = Time.time + ElementalReactionTuning.TargetCooldownSeconds;
+                if (rx.ConsumedStatus is Status consumed) Statuses.Remove(consumed);
+                if (rx.BonusDamage > 0f)
+                {
+                    Health -= rx.BonusDamage;
+                    LastDamageTaken += rx.BonusDamage;
+                }
+                if (rx.LifestealShare > 0f && rx.BonusDamage > 0f)
+                    arena.Player.Heal(rx.BonusDamage * rx.LifestealShare);
+                if (rx.DefenceShredSeconds > 0f)
+                {
+                    defenceShredUntil = Time.time + rx.DefenceShredSeconds;
+                    defenceShredShare = rx.DefenceShredShare;
+                }
+                if (rx.SlowSeconds > 0f) Slowed(rx.SlowSeconds);
+                if (rx.NextHeavyBonusShare > 0f)
+                {
+                    nextHeavyBonusUntil = Time.time + 6f;
+                    nextHeavyBonusShare = rx.NextHeavyBonusShare;
+                }
+                if (rx.PoiseBreak > 0f && poise.Hit(rx.PoiseBreak, Time.timeAsDouble) && !Downed)
+                {
+                    Interrupt();
+                    Enter(EnemyState.Stagger, CombatTuning.StaggerTime * 0.7f);
+                }
+                if (rx.AoERadius > 0f && rx.AoEDamage > 0f)
+                {
+                    float rSq = rx.AoERadius * rx.AoERadius;
+                    foreach (var other in arena.Enemies.ToArray()) // a kill may spawn more (a slime splits)
+                    {
+                        if (!other || other == this || !other.Alive || other.Ally || other.Dueling) continue;
+                        if ((other.transform.position - transform.position).sqrMagnitude <= rSq && arena.HasClearSight(transform.position, other.transform.position))
+                            other.Hurt(rx.AoEDamage, ElementalReactionRules.Callout(rx.Kind, Loc.IsEnglish), byWeapon: true);
+                    }
+                }
+                arena.Fx.ElementalReactionBurst(Center, rx.Kind, rx.AoERadius);
+                arena.Floating(this, ElementalReactionRules.Callout(rx.Kind, Loc.IsEnglish), CombatFx.ReactionColor(rx.Kind));
+                arena.Note($"{ElementalReactionRules.Callout(rx.Kind, Loc.IsEnglish)} (+{rx.BonusDamage:0.#})");
+                arena.Player.Combo.Register(StyleEvent.Reaction);
+                arena.Player.AddShake(0.24f);
+            }
+        }
+    }
+
+    // Practice kills teach the weapon nothing.
+    void RecordWeaponKill()
+    {
+        if (arena.PracticeArena || arena.Player?.Loadout?.Main == null) return;
+        WeaponHistoryRules.RecordKill(arena.Player.Loadout.Main, Spec.IsBoss, ArenaBootstrap.BossGuild?.PlayerLook?.Name, arena.ActiveOuting?.Mission?.Name);
+    }
+
+    // A shove: its weak blow, then what the weight contest gave (CombatRules.KnockOf). Held: it does not budge.
+    // withWeapon: a skill that pushes, which hits with the weapon like any other; the shield bash does not.
+    public bool Shoved(Blow b, Knock k, Vector3 from, bool withWeapon)
     {
         LastDamageTaken = 0f;
         if (Dueling || Ally || !Alive || State == EnemyState.Spawning || State == EnemyState.Dodge) return false;
@@ -3660,19 +3698,33 @@ public sealed class ArenaEnemy : MonoBehaviour
         away.y = 0;
         away = away.sqrMagnitude > 1e-6f ? away.normalized : -Facing;
         bool open = State == EnemyState.Stagger || Downed;
+        bool behind = Vector3.Angle(Facing, -away) > CombatTuning.BehindAngle; // as TakeBlow: the front armour does not cover its back
+        playerFocus = this; // the companions' focus, as with any other blow
+        playerFocusAt = Time.time;
         b = ApplyAmbush(b, from, by: null);
-        b = b.Times(arena.Player.Passives.TargetFactor(this, open || Statuses.Stunned)
-            * arena.Player.Passives.AfflictedTargetFactor(Statuses)); // only the player shoves
-        var wound = CombatRules.DamageTo(Spec, b, false, open, false);
+        if (withWeapon) b = PlayerBlow(b, open, behind);
+        else
+            b = b.Times(arena.Player.Passives.TargetFactor(this, open || Statuses.Stunned)
+                * arena.Player.Passives.AfflictedTargetFactor(Statuses)); // only the player shoves
+        var wound = CombatRules.DamageTo(Spec, b, behind, open, false);
         if (Buffs.DamageTakenFactor != 1 || Barrier.Active)
             wound = new Wound(ThroughBarrier(wound.Damage * Buffs.DamageTakenFactor), wound.Deflected, wound.GuardBroken);
         LastDamageTaken = wound.Damage;
         Health -= wound.Damage;
-        if (wound.Damage > 0) passives?.TookHit(Time.timeAsDouble);
-        arena.Struck(this, b, wound, false);
+        if (wound.Damage > 0)
+        {
+            WoundedBy(player: true, weapon: withWeapon);
+            passives?.TookHit(Time.timeAsDouble);
+        }
+        arena.Struck(this, b, wound, behind);
+        if (withWeapon && wound.Damage > 0) PlayerHitEffects(b, wound, pierce: false);
         Flash(true);
         arena.Fx.Impact(Center - away * Radius * 0.8f, away + Vector3.up * 0.3f, false, Spec.Species == Species.Slime, Spec.Element);
-        if (Health <= 0) { Die(); return true; }
+        if (Health <= 0)
+        {
+            Die();
+            return true;
+        }
         if (Spec.IsPrey && Spec.FightsWhenHurt)
         {
             preyFighting = true;
@@ -3699,7 +3751,7 @@ public sealed class ArenaEnemy : MonoBehaviour
             body.Recoil(dir, RecoilHeld);
             return false;
         }
-        arena.Floating(this, k.Down && !k.Flies ? "¡al suelo!" : DisplayText.Of(k.Result), new Color(1f, 0.85f, 0.3f));
+        arena.Floating(this, k.Down && !k.Flies ? Loc.T("¡al suelo!", "knocked down!") : DisplayText.Of(k.Result), new Color(1f, 0.85f, 0.3f));
         body.Recoil(dir, k.Result == ShoveResult.Launched ? RecoilLaunched : k.Result == ShoveResult.Pushed ? RecoilPushed : RecoilHeld);
         RefundCast();
         Interrupt();
@@ -3716,7 +3768,7 @@ public sealed class ArenaEnemy : MonoBehaviour
         {
             // Slammed into the floor where it stands.
             arena.Fx.Dust(transform.position, 10);
-            Hurt(k.SlamDamage, "contra el suelo");
+            Hurt(k.SlamDamage, Loc.T("contra el suelo", "against the ground"));
             if (Alive) Enter(EnemyState.Down, DownSeconds(k.GetUp));
             return true;
         }
@@ -3736,7 +3788,7 @@ public sealed class ArenaEnemy : MonoBehaviour
             transform.position = arena.OnGround(arena.Clamp(p, Radius, transform.position));
             body.Recoil(-flightDir, RecoilLaunched);
             arena.Fx.Dust(transform.position, 10);
-            Hurt(CombatRules.ImpactDamage(CombatRules.FlightSpeed(flight, StateTime)), "contra el muro");
+            Hurt(CombatRules.ImpactDamage(CombatRules.FlightSpeed(flight, StateTime)), Loc.T("contra el muro", "against the wall"));
             if (Alive) Enter(EnemyState.Down, DownSeconds(flight.GetUp));
             return;
         }
@@ -3750,10 +3802,11 @@ public sealed class ArenaEnemy : MonoBehaviour
     }
 
     // Damage that is no blow of the player's (a wall, the floor).
-    public void Hurt(float damage, string what)
+    public void Hurt(float damage, string what, bool byWeapon = false)
     {
         damage = ThroughBarrier(damage * Buffs.DamageTakenFactor);
         if (damage <= 0) return;
+        if (byWeapon) WoundedBy(player: true, weapon: true);
         Health -= damage;
         passives?.TookHit(Time.timeAsDouble);
         Flash(true);
@@ -3790,7 +3843,7 @@ public sealed class ArenaEnemy : MonoBehaviour
         double now = Time.timeAsDouble;
         if (now < stunImmuneUntil)
         {
-            arena.Floating(this, "resiste", new Color(0.55f, 0.85f, 1f));
+            arena.Floating(this, Loc.T("resiste", "resists"), new Color(0.55f, 0.85f, 1f));
             return false;
         }
         stunImmuneUntil = now + seconds + SkillTuning.StunResist;
@@ -3800,7 +3853,7 @@ public sealed class ArenaEnemy : MonoBehaviour
             Interrupt();
             float length = State == EnemyState.Stagger ? Mathf.Max(stateLength - StateTime, seconds) : seconds;
             Enter(EnemyState.Stagger, length);
-            arena.Floating(this, "aturdido", new Color(1f, 0.85f, 0.3f));
+            arena.Floating(this, Loc.T("aturdido", "stunned"), new Color(1f, 0.85f, 0.3f));
         }
         return true;
     }
@@ -3810,7 +3863,7 @@ public sealed class ArenaEnemy : MonoBehaviour
     {
         if (!Alive || seconds <= 0f || State == EnemyState.Spawning) return;
         Statuses.Apply(Status.Slow, buffs: Buffs, seconds: seconds);
-        arena.Floating(this, "ralentizado", new Color(0.85f, 0.72f, 0.30f));
+        arena.Floating(this, Loc.T("ralentizado", "slowed"), new Color(0.85f, 0.72f, 0.30f));
     }
 
     // Forces this hostile enemy to target by (the player or a living companion) for seconds (+ bonusSeconds from Voz de Mando); bosses take a shorter duration and resist while immune.
@@ -3825,13 +3878,13 @@ public sealed class ArenaEnemy : MonoBehaviour
             : seconds + bonusSeconds;
         if (duration <= 0)
         {
-            arena.Floating(this, "resiste", new Color(0.55f, 0.85f, 1f));
+            arena.Floating(this, Loc.T("resiste", "resists"), new Color(0.55f, 0.85f, 1f));
             return false;
         }
         provokedBy = by;
         provokeUntil = now + duration;
         if (Spec.IsBoss) bossProvokeImmuneUntil = now + duration + SkillTuning.BossProvokeImmunity;
-        arena.Floating(this, "provocado", new Color(1f, 0.6f, 0.2f));
+        arena.Floating(this, Loc.T("provocado", "taunted"), new Color(1f, 0.6f, 0.2f));
         return true;
     }
 
@@ -3857,7 +3910,7 @@ public sealed class ArenaEnemy : MonoBehaviour
         if (!Alive || State != EnemyState.Windup || Attack is not { Cast: true }) return false;
         if (passives != null && passives.HoldsCast(rng))
         {
-            arena.Floating(this, "resiste", new Color(0.55f, 0.85f, 1f));
+            arena.Floating(this, Loc.T("resiste", "resists"), new Color(0.55f, 0.85f, 1f));
             return false;
         }
         Interrupt();
@@ -3892,6 +3945,7 @@ public sealed class ArenaEnemy : MonoBehaviour
     {
         Health = 0;
         Dormant = false;
+        if (woundedByWeapon && predator == null) RecordWeaponKill();
         if (!Ally && predator == null && EliteAffixRules.Has(Affixes, EliteAffix.Vengeful) && arena && arena.Player && arena.Player.Alive)
         {
             float r = EliteAffixTuning.VengefulBlastRadius;

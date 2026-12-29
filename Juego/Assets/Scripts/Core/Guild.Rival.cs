@@ -124,7 +124,12 @@ namespace AdventurersGuild.Core
         public RivalGuild Rival; // null until the first dawn (a new guild, or a save from before the rival)
         public readonly List<RivalNews> RivalInbox = new List<RivalNews>(); // not saved: the Game layer drains it
 
-        public Mission ActiveRace => Board.Find(m => m.Stake == RivalStake.Race) ?? Away.Find(p => p.Mission?.Stake == RivalStake.Race)?.Mission;
+        public Func<Adventurer, Mission> OutOn; // the contract an adventurer is out on, or null: set by the hall, which holds the groups on the road (Away is only filled to be saved)
+
+        // Still a race while a party forms for it or runs it.
+        public Mission ActiveRace => Board.Find(m => m.Stake == RivalStake.Race) ?? Reserved.Find(m => m?.Stake == RivalStake.Race)
+            ?? Away.Find(p => p.Mission?.Stake == RivalStake.Race)?.Mission
+            ?? (OutOn == null ? null : Adventurers.Select(a => OutOn(a)).FirstOrDefault(m => m?.Stake == RivalStake.Race));
 
         // At dawn, before the old contracts expire. Its own random stream, like the weather: it never shifts the shared rolls.
         void UpdateRival(Func<Rank, bool, bool, string> name, Mission keep)
@@ -151,7 +156,7 @@ namespace AdventurersGuild.Core
 
             if (rival.DuelDay > 0 && Day >= rival.DuelDay)
             {
-                var champion = Champion();
+                var champion = FinishedSiteCount(GuildSiteKind.TrainingGround) > 0 ? Champion() : null; // with the field demolished since, nobody goes out to it
                 double odds = champion == null ? 0 : DuelOdds(champion.Level, ChampionLevel(rival.Rank));
                 SettleChallenge(rng.NextDouble() < odds, null, rival.Rank, champion, rival.TheirChampion);
                 rival.DuelDay = 0;
@@ -212,7 +217,7 @@ namespace AdventurersGuild.Core
 
         Mission PostStake(RivalStake stake, Random rng, Func<Rank, bool, bool, string> name)
         {
-            var tier = (Rank)Math.Min((int)MaxDungeonRank, (int)Rank.A); // rank S never goes on the public board
+            var tier = MaxDungeonRank;
             var m = Dungeon(tier, Mission.MinDifficulty + (Mission.MaxDifficulty - Mission.MinDifficulty) * rng.NextDouble(), PlaceName(tier, rng, name));
             m.Stake = stake;
             m.PostedDay = Day;
@@ -220,8 +225,8 @@ namespace AdventurersGuild.Core
             return m;
         }
 
-        // Our strongest adventurer at home, who fights the duel; null if there is nobody.
-        Adventurer Champion() => Adventurers.Where(a => a != null && !Away.Exists(p => p.Members.Contains(a)))
+        // Our strongest adventurer at home and on their feet, who fights the duel; null if there is nobody.
+        Adventurer Champion() => Adventurers.Where(a => a != null && !IsInjured(a) && OutOn?.Invoke(a) == null && !Away.Exists(p => p.Members.Contains(a)))
             .OrderByDescending(a => a.Level).ThenBy(a => a.Name, StringComparer.Ordinal).FirstOrDefault();
 
         public static int ChampionLevel(Rank rank) => Adventurer.MinLevel(rank) + Adventurer.TierSize(rank) / 2;

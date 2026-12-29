@@ -74,6 +74,7 @@ public partial class GuildBootstrap
         if (guild.Letters != null)
             for (int i = 0; i < guild.Letters.Count; i++)
                 if (guild.Letters[i].Id > maxLetterIdBefore) maxLetterIdBefore = guild.Letters[i].Id;
+        var rankBefore = guild.Rank;
         var dawn = guild.Advance(seconds, rng, ContractName, keepMission, GatherName);
         LogSuppliesArrived();
         if (guild.Letters != null)
@@ -87,6 +88,7 @@ public partial class GuildBootstrap
             RefreshMailbox();
         }
         TellRivalNews();
+        if (guild.Rank > rankBefore) Promote(); // a duel won at dawn can be the reputation that was missing
         if (dawn != null && dawn.Left.Count > 0) HandleDawnDepartures(dawn.Left);
         if (dawn != null) HandleLoyalStays(dawn.StayedLoyal);
         if (dawn != null && ScarRules.FadeBruises(guild.PlayerLook, guild.Day)) SpawnPlayerBody(); // fight bruises last ScarRules.BruiseDays
@@ -131,10 +133,10 @@ public partial class GuildBootstrap
                 Log("La misión preparada cerró al amanecer");
             }
             int dungeons = dawn.Posted.Count(m => m.IsDungeon), night = dawn.Posted.Count(m => m.Night);
-            string line = $"Amanece el día {dawn.Day}: la Corona trae {dawn.Posted.Count} contratos ({dawn.Posted.Count - dungeons} encargos, {dungeons} mazmorras; {night} nocturnos)";
+            string line = $"Amanece el día {dawn.Day}: la Corona trae {SpanishText.Count(dawn.Posted.Count, "contrato", "contratos")} ({SpanishText.Count(dawn.Posted.Count - dungeons, "encargo", "encargos")}, {SpanishText.Count(dungeons, "mazmorra", "mazmorras")}; {SpanishText.Count(night, "nocturno", "nocturnos")})";
             if (dawn.Expired > 0) line += $" · vencieron {dawn.Expired} sin cumplir ({dawn.Reputation} de reputación)";
-            if (dawn.MerchantUnits > 0) line += $" · el mercader ambulante les compró a los aventureros {dawn.MerchantUnits} recursos por {Currency.Format(dawn.MerchantPaid)}";
-            if (dawn.Crafted > 0) line += $" · las tiendas fabricaron {dawn.Crafted} productos";
+            if (dawn.MerchantUnits > 0) line += $" · el mercader ambulante les compró a los aventureros {SpanishText.Count(dawn.MerchantUnits, "recurso", "recursos")} por {Currency.Format(dawn.MerchantPaid)}";
+            if (dawn.Crafted > 0) line += $" · las tiendas fabricaron {SpanishText.Count(dawn.Crafted, "producto", "productos")}";
             if (dawn.Recycled > 0) line += $" · la herrería fundió {dawn.Recycled} {(dawn.Recycled == 1 ? "arma" : "armas")}";
             if (dawn.Rent > 0) line += $" · alquiler de las tiendas: {Currency.Format(dawn.Rent)}";
             if (dawn.BossSalary > 0) line += $" · la Corona te pagó tu sueldo: {Currency.Format(dawn.BossSalary)}";
@@ -146,7 +148,7 @@ public partial class GuildBootstrap
                 Log(Loc.T("¡La corrupción de las mazmorras descuidadas trae una horda a las puertas! Hay que enfrentarla antes del próximo amanecer",
                           "Corruption from neglected dungeons brings a horde to the gate! It must be met before the next dawn"));
             if (dawn.OrderFilled != null)
-                Log($"Pedido de la Corona cumplido (+{Guild.CrownOrderReputation} de reputación)");
+                Log(OrderFilledLine);
             if (dawn.OrderExpired != null)
                 Log("El pedido de la Corona venció");
             if (dawn.OrderStarted != null && guild.ActiveCrownOrder is PriceEvent order)
@@ -156,6 +158,8 @@ public partial class GuildBootstrap
                 Log($"La Corona pide {order.Wanted} {units} en {order.EndDay - dawn.Day} días: se pagan ×{mult}");
             }
             if (dawn.NewSeason && dawn.Day > 1) Log($"Empieza {DisplayText.Of(guild.Season)} del año {guild.Year}");
+            if (!AdventurerMode && Inspection.VisitsOn(dawn.Day))
+                Log(Loc.T("Pasó el inspector de la Corona y dejó su informe (F11)", "The Crown's inspector came by and left his report (F11)"));
             LogBuilt();
             foreach (var site in dawn.SitesBuilt)
             {
@@ -166,7 +170,9 @@ public partial class GuildBootstrap
                 townMapDirty = true;
             }
             SyncReceptionistWindows();
+            if (Paper.Print(dawn.Day - 1)) Log(Loc.T("Salió La Gaceta del Gremio (P para leerla)", "The Guild Gazette is out (P to read it)"));
             RefreshBoards();
+            AwardTitles();
             Save();
         }
         else
@@ -220,8 +226,8 @@ public partial class GuildBootstrap
             var a = left[i];
             if (a == null) continue;
             var npc = System.Array.Find(allNpcs, n => n && n.Data == a);
-            if (npc) CleanupAndDestroyNpc(npc);
-            TellViewer(a, "deja el gremio: no es feliz acá"); // happiness at 0 (Core logs it)
+            if (npc) RemoveAdventurerNpc(a, npc, depositWeapons: false, walkOut: false, alreadyRemovedFromGuild: false); // whatever contract they were on comes back
+            TellViewer(a, "deja el gremio: no es feliz aquí"); // happiness at 0 (Core logs it)
         }
         RefreshTown();
     }
@@ -415,6 +421,10 @@ public partial class GuildBootstrap
                     break;
                 }
             }
+            if (BossRole && newIndexOfOld[oldIdx] < 0 && guild.ElapsedHours >= oldShift.ShiftEnd - 1e-9) // not dismissed: her hours are over
+                ShowFloatingNote(guild.ReceptionistHired
+                    ? Loc.T("Terminó el turno de una recepcionista", "A receptionist's shift is over")
+                    : Loc.T("Terminó el turno de la recepcionista: las solicitudes esperan al Jefe", "The receptionist's shift is over: requests wait for the Boss"));
         }
 
         for (int i = 0; i < counterRequests.Count; i++)
@@ -468,7 +478,7 @@ public partial class GuildBootstrap
                 {
                     receptionists[i].transform.position = spot;
                 }
-                receptionists[i].Show(true);
+                receptionists[i].Show(GuildHall.HasCounterPlaced);
             }
             else
             {
@@ -589,6 +599,7 @@ public partial class GuildBootstrap
 
     void ReceptionKeys(Keyboard keyboard)
     {
+        if (building) return; // H there is the build guide
         if (AdventurerMode) return; // policy and hiring are the Boss's; the automatic receptionist needs neither
         if (keyboard.hKey.wasPressedThisFrame)
         {
@@ -614,6 +625,14 @@ public partial class GuildBootstrap
     const float DismissConfirmSeconds = 3f;
     float dismissConfirmUntil; // unscaled time until which a J dismisses the receptionist
 
+    // With no counter she stands behind nothing and her paid hours run out.
+    bool NoCounterToHireFor()
+    {
+        if (GuildHall.HasCounterPlaced) return false;
+        ShowFloatingNote(Loc.T("Coloca primero el mostrador", "Place the counter first"));
+        return true;
+    }
+
     void ToggleReceptionist()
     {
         if (guild.ReceptionistHired)
@@ -623,6 +642,7 @@ public partial class GuildBootstrap
                 ? "Despediste a una recepcionista"
                 : "Despediste a la recepcionista: las solicitudes esperan al Jefe");
         }
+        else if (NoCounterToHireFor()) return;
         else if (guild.Receptionists.Count < MaxWindowCount() && guild.HireReceptionist(0, rng))
         {
             Log($"Contrataste una recepcionista por {Currency.Format(Guild.ReceptionistPrice(0))} (turno de {Guild.ReceptionistShiftHours:0} h)");
@@ -642,6 +662,7 @@ public partial class GuildBootstrap
             Log("Todas las ventanillas están ocupadas");
             return;
         }
+        if (NoCounterToHireFor()) return;
         if (guild.HireReceptionist(tier, rng))
         {
             Log($"Contrataste a {ReceptionistTierName(tier)} por {Currency.Format(Guild.ReceptionistPrice(tier))} (turno de {Guild.ReceptionistShiftHours:0} h)");
@@ -755,6 +776,7 @@ public partial class GuildBootstrap
     const float MoonLightElevation = 35f, MoonFullIntensity = 0.3f, MoonNewIntensity = 0.15f;
     const float CloudSunDimStart = 0.4f, CloudSunDimMax = 0.55f;
     const float RainAmbientDimMax = 0.3f, RainFogEndShrinkMax = 0.45f;
+    const float MistStart = 25f, MistEnd = 380f; // metres: an autumn rain comes with mist (WeatherDay.Fog)
     const float ManaLampDayEmissionScale = 0.45f, ManaLampNightEmissionScale = 1.25f;
     const float LightningSunBoost = RainFx.LightningSunBoost;
     static readonly Color MoonLightColor = new Color(0.62f, 0.70f, 1f);
@@ -818,7 +840,7 @@ public partial class GuildBootstrap
             nextLampScan = Time.unscaledTime + LampScanInterval;
             foreach (var l in FindObjectsByType<Light>())
             {
-                if (l.type != LightType.Directional && !lamps.ContainsKey(l))
+                if (l.type != LightType.Directional && !lamps.ContainsKey(l) && !l.GetComponent<StageLight>())
                 {
                     lamps[l] = l.intensity;
                     if (l.shadows != LightShadows.None) shadowLamps.Add(l);
@@ -948,7 +970,7 @@ public partial class GuildBootstrap
         skyPainter.Paint(sunDir, f, guild.Season, daySeed, cover, rain, darkClouds, bloodMoon, moonPhase);
 
         var viewCam = cam ? cam : GraphicsApplier.ActiveCamera is Camera active && active ? active.transform : null;
-        bool sheltered = viewCam && GuildHall.IsInBuilding(viewCam.position);
+        bool sheltered = viewCam && (GuildHall.IsInBuilding(viewCam.position) || IsInTownHouse(viewCam.position));
         rainFx.Set(rain, weather == Weather.Storm, sheltered);
         float flash = rainFx.FlashIntensity;
 
@@ -985,7 +1007,10 @@ public partial class GuildBootstrap
         Color fogCol = fogBase * tint;
         Color fogNow = Color.Lerp(fogCol, RainFogGrey * tint, rain);
         if (!RenderSettings.fogColor.Equals(fogNow)) RenderSettings.fogColor = fogNow;
-        float fogEnd = Territory.FogEnd * (1f - RainFogEndShrinkMax * rain); // Territory sets the town fog in its Start
+        float mist = guild.WeatherToday?.Fog == true ? rain : 0f;
+        float fogStart = Mathf.Lerp(Territory.FogStart, MistStart, mist); // Territory sets the town fog in its Start
+        float fogEnd = Mathf.Lerp(Territory.FogEnd * (1f - RainFogEndShrinkMax * rain), MistEnd, mist);
+        if (RenderSettings.fogStartDistance != fogStart) RenderSettings.fogStartDistance = fogStart;
         if (RenderSettings.fogEndDistance != fogEnd) RenderSettings.fogEndDistance = fogEnd;
         float lamp = Mathf.Lerp(a.lamps, b.lamps, t);
         foreach (var pair in lamps)

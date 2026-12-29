@@ -62,7 +62,7 @@
 "afinidadMax": 100,
 "lineas": [
 "Un lobo me siguió casi un kilómetro y no se atrevió a atacar.",
-"Los lobos huelen el miedo, tío. Seguro estabas sudando como en un examen.",
+"Los lobos huelen el miedo, tí{oOtro}. Seguro estabas sudando como en un examen.",
 "Era literalmente un examen. Uno de supervivencia."
 ]
 },
@@ -150,7 +150,7 @@
 "afinidadMax": 100,
 "lineas": [
 "Se me rompió la espada en pleno combate.",
-"Siempre hay que revisar el filo antes de salir, hermano.",
+"Siempre hay que revisar el filo antes de salir, herman{oOtro}.",
 "Lo revisé. Me pareció que estaba bien. Mal me pareció."
 ]
 },
@@ -337,7 +337,7 @@
 "afinidadMax": 100,
 "lineas": [
 "Me pasé la tarde pelando goblins y solo gané tres monedas.",
-"Ay, hermano. Con eso no te compras ni el pan.",
+"Ay, herman{oOtro}. Con eso no te compras ni el pan.",
 "Peor: en el gremio el pan es gratis. Me gané la nada."
 ]
 },

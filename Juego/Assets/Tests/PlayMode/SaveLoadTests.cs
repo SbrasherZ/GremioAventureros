@@ -44,7 +44,9 @@ public class SaveLoadTests : GuildSceneFixture
         Assert.IsTrue(guild.HireReceptionist(0, new System.Random(1)));
         var awayBefore = Npcs().Where(n => n.Mission != null)
             .ToDictionary(n => n.Data.Name, n => (mission: n.Mission.Name, wait: n.RemainingMissionSeconds));
-        int expectedBoard = guild.Board.Count + guild.Reserved.Count;
+        // Approved and still on the square: the paper is theirs, so a load finds them on their way.
+        var gatheringBefore = Game.GatheringGroups.SelectMany(g => g.members.Select(n => (n.Data.Name, mission: g.mission.Name))).ToDictionary(x => x.Name, x => x.mission);
+        int expectedBoard = guild.Board.Count + guild.Reserved.Count - Game.GatheringGroups.Count();
         // Paced arrivals (2026-12-03): past the first 10, one every Guild.HoursPerSummon, so the Table's 2 places may still be empty.
         int peopleBefore = guild.Adventurers.Count;
         Assert.GreaterOrEqual(peopleBefore, Guild.StartPopulation);
@@ -73,6 +75,11 @@ public class SaveLoadTests : GuildSceneFixture
                 Assert.AreEqual(expected.mission, n.Mission?.Name, $"{n.name} kept wrong mission");
                 Assert.AreEqual(expected.wait, n.RemainingMissionSeconds, 2f, $"{n.name} kept wrong remaining wait");
             }
+            else if (gatheringBefore.TryGetValue(n.Data.Name, out string theirs))
+            {
+                Assert.AreEqual(State.OnMission, n.Current, $"{n.name} should be on the way with its group");
+                Assert.AreEqual(theirs, n.Mission?.Name, $"{n.name} lost its approved contract");
+            }
             else
             {
                 Assert.IsTrue((n.Current == State.Idle || n.Current == State.ToHome && Game.SleepTime(n)) && n.Mission == null,
@@ -91,7 +98,7 @@ public class SaveLoadTests : GuildSceneFixture
         yield return Press(Key.N);
         Assert.AreEqual(1, Game.Guild.BuiltCount(Building.Table), "N twice must not start over");
         typeof(GuildBootstrap).GetMethod("NewGame", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
-            .Invoke(Game, new object[] { false, KingdomId.None, null, false, false, null, false });
+            .Invoke(Game, new object[] { false, KingdomId.None, null, false, false, null, false, false });
         yield return null;
         Assert.AreEqual(0, Game.Guild.BuiltCount(Building.Table));
         Assert.AreEqual(500, Game.Guild.Copper);
