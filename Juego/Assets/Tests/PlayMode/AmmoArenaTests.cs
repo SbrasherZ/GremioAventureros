@@ -63,6 +63,27 @@ public class AmmoArenaTests : ArenaFixture
         }
     }
 
+    // Any change in the Tab inventory equipped everything again: the crossbow came back loaded, and half of what was shot with it.
+    [UnityTest]
+    public IEnumerator AChangeInTheInventoryNeitherLoadsTheCrossbowNorBringsBoltsBack()
+    {
+        ArenaBootstrap.PendingAmmo.Clear();
+        var gear = new BossGear();
+        gear.AddResource("virote_madera", 3);
+        Assert.IsTrue(gear.TryAddToBackpack(GearItem.OfWeapon(Plain(WeaponFamily.Crossbow))));
+        Assert.IsTrue(gear.Equip(System.Array.FindIndex(gear.Backpack, i => i?.Weapon != null)));
+        Assert.IsTrue(Player.EquipBoss(gear));
+        yield return null;
+        yield return Click();
+        yield return WaitUntil(() => Player.Magazine.Reloading, 1, "loading");
+        int bolts = gear.CountResource("virote_madera"), shot = Player.Quiver.ShotCount;
+        Assert.AreEqual((2, 1), (bolts, shot));
+        Assert.IsTrue(Player.EquipBoss(gear, sameFight: true));
+        Assert.IsTrue(Player.Magazine.Reloading, "still loading");
+        Assert.AreEqual((bolts, shot), (gear.CountResource("virote_madera"), Player.Quiver.ShotCount));
+        ArenaBootstrap.PendingAmmo.Clear();
+    }
+
     [UnityTest]
     public IEnumerator ABowSpendsItsArrowsAndHalfComeBackAfterTheFight()
     {

@@ -2295,6 +2295,7 @@ public static partial class Furniture
             go.transform.localScale = Vector3.one * StatueFigureScale;
             go.transform.localPosition = new Vector3(0f, plinthTop - combined.bounds.min.y * StatueFigureScale, 0f);
             go.AddComponent<MeshFilter>().sharedMesh = combined;
+            go.AddComponent<OwnedMeshes>().Meshes.Add(combined);
             go.AddComponent<MeshRenderer>().sharedMaterial = stone;
             go.AddComponent<NonCollidingPlant>(); // like potted plants, out of the footprint: a held bow or spear may reach past the plinth
         }
