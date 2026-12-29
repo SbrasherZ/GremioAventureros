@@ -123,4 +123,27 @@ public class SiegeReturnTests : GuildSceneFixture
         Assert.AreEqual(AdventurerNpc.State.Home, npc.Current);
         Assert.AreEqual(1, hall.Guild.Adventurers.FindAll(hall.Guild.IsInjured).Count);
     }
+
+    // Out when the horde comes, due back while it lasts: they join from behind, and their mission is settled once home.
+    [UnityTest, Timeout(240000)]
+    public IEnumerator WhoeverIsDueBackJoinsTheDefence()
+    {
+        var before = Game.Guild;
+        var traveller = System.Array.Find(Npcs(), n => SiegeDefenceRules.CanDefend(before, n.Data));
+        var mission = new Mission("Encargo de prueba", traveller.Data.Rank, false, 50);
+        traveller.ResumeAway(mission, 3f);
+        before.OverflowActive = true;
+        before.OverflowPressure = 100;
+        Game.DefendGateInPerson();
+        string name = traveller.Data.ShownName;
+        ArenaBootstrap arena = null;
+        yield return WaitFor(() => (arena = Object.FindAnyObjectByType<ArenaBootstrap>()) && arena.InSiege && arena.Enemies.Count > 0, "the siege");
+        Assert.IsFalse(arena.Enemies.Exists(e => e && e.Ally && e.Name == name), "still out");
+        yield return WaitFor(() => arena.Enemies.Exists(e => e && e.Ally && e.Name == name), "the return");
+
+        ArenaBootstrap.ToGuild();
+        GuildBootstrap hall = null;
+        yield return WaitFor(() => (hall = Object.FindAnyObjectByType<GuildBootstrap>()) && hall.Guild != null && hall.Guild != before && ArenaBootstrap.ReturningSiege == null, "the hall");
+        Assert.IsFalse(System.Array.Exists(Npcs(), n => n.Mission?.Name == mission.Name), "the mission was settled");
+    }
 }

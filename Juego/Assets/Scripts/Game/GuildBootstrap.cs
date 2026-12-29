@@ -596,9 +596,27 @@ public partial class GuildBootstrap : MonoBehaviour
         if (inventoryHost) { InventoryHostChanged(); return; } // mid-outing: the save made at departure stays (quitting = abandoning)
         if (guild == null) return; // quit before Start: nothing loaded, nothing to overwrite
         if (showMainMenu && !GameInPlay) return; // quitting from the first main menu: no blank guild in slot 1
+        Mission outingMission = Outing.Current?.Mission;
+        var data = SaveFormat.Capture(guild, InFlight(outingMission), outingMission != null ? new[] { outingMission } : null);
+        data.HallSeed = hallSeed;
+        data.BareHall = GuildHall.StartEmpty;
+        data.StoredPieces = storedPieces.ConvertAll(p => new PlacementData { Piece = Catalog[p.entry].model.ToString(), Seed = p.seed });
+        data.Placements = placed.ConvertAll(p =>
+        {
+            var c = Catalog[p.entry];
+            var t = p.piece.transform;
+            return new PlacementData { Type = c.building ?? default, Piece = c.building == null ? c.model.ToString() : null, Seed = p.seed,
+                X = t.position.x, Y = t.position.y, Z = t.position.z, Yaw = t.eulerAngles.y };
+        });
+        try { Repository.Write(SaveFormat.Write(data)); }
+        catch (System.Exception e) { Debug.LogWarning($"Could not save the game: {e.Message}"); }
+    }
+
+    // Every group with a mission still to resolve, but the one the Boss leads.
+    List<AwayParty> InFlight(Mission outingMission)
+    {
         var inFlight = new List<AwayParty>();
         var byMission = new Dictionary<Mission, AwayParty>();
-        Mission outingMission = Outing.Current?.Mission;
         foreach (var npc in NpcsThisFrame())
         {
             var m = npc.Mission;
@@ -615,19 +633,7 @@ public partial class GuildBootstrap : MonoBehaviour
             }
             entry.Members.Add(npc.Data);
         }
-        var data = SaveFormat.Capture(guild, inFlight, outingMission != null ? new[] { outingMission } : null);
-        data.HallSeed = hallSeed;
-        data.BareHall = GuildHall.StartEmpty;
-        data.StoredPieces = storedPieces.ConvertAll(p => new PlacementData { Piece = Catalog[p.entry].model.ToString(), Seed = p.seed });
-        data.Placements = placed.ConvertAll(p =>
-        {
-            var c = Catalog[p.entry];
-            var t = p.piece.transform;
-            return new PlacementData { Type = c.building ?? default, Piece = c.building == null ? c.model.ToString() : null, Seed = p.seed,
-                X = t.position.x, Y = t.position.y, Z = t.position.z, Yaw = t.eulerAngles.y };
-        });
-        try { Repository.Write(SaveFormat.Write(data)); }
-        catch (System.Exception e) { Debug.LogWarning($"Could not save the game: {e.Message}"); }
+        return inFlight;
     }
 
     void OnApplicationQuit()
@@ -2849,6 +2855,13 @@ public partial class GuildBootstrap : MonoBehaviour
             : Loc.T($"¡Pueblo defendido! +{Currency.Format(siege.RewardCopper)}, +{siege.RewardReputation} de reputación, reparaciones {Currency.Format(siege.GuildRepairCost)}",
                     $"Town defended! +{Currency.Format(siege.RewardCopper)}, +{siege.RewardReputation} reputation, repairs {Currency.Format(siege.GuildRepairCost)}"));
         if (guild.Rank > rankBefore) Promote();
+        AdvanceDay((float)siege.Seconds); // the horde is gone: a dawn on the way does not find it at the gate
+        foreach (var npc in NpcsThisFrame()) // back while it lasted: what they did out there first, then their wounds
+            if (npc && npc.Mission != null && siege.OnTheRoad.Contains(npc.Data.Name) && npc.RemainingMissionSeconds <= 0f)
+            {
+                ReturnFromMission(npc);
+                if (npc && npc.gameObject.activeSelf) npc.Return();
+            }
         var laidUp = SiegeDefenceRules.LayUp(guild, siege.Fallen);
         if (laidUp.Count > 0)
         {

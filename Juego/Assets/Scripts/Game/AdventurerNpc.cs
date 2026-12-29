@@ -636,7 +636,7 @@ public partial class AdventurerNpc : MonoBehaviour
     // Badly hurt and brought home: already in bed, not walking there.
     public void LieInBed()
     {
-        if (guild == null || state != State.Idle) return;
+        if (guild == null || state is not (State.Idle or State.Returning)) return;
         ClearIdleWalk();
         route.Clear();
         trail.Clear();

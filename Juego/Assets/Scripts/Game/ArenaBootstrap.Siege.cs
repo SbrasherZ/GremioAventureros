@@ -32,6 +32,7 @@ public sealed partial class ArenaBootstrap
     const float SiegeWaveDelay = 2f, SiegeLaneWidth = 2.1f, SiegeRowDepth = 1.6f, SiegeGateArrivalZ = 8.5f, SiegeTownArrivalZ = 6.5f;
     const int SiegeLanes = 5, SiegeFiles = 8;
     const float SiegeFileWidth = 2.2f, SiegeRankDepth = 1.8f, SiegeDefenceZ = -5.2f;
+    const float SiegeReturnZ = 10f; // behind the invaders of either phase
 
     sealed class SiegeHouseNode
     {
@@ -157,6 +158,18 @@ public sealed partial class ArenaBootstrap
         siegeDefenders[ally] = a;
     }
 
+    // Back from a mission to find the horde at the gate: they fall on it from behind.
+    void SpawnSiegeReturns(List<Adventurer> back)
+    {
+        if (back.Count == 0) return;
+        for (int i = 0; i < back.Count; i++)
+            SpawnSiegeDefender(back[i], new Vector3((i - (back.Count - 1) * 0.5f) * SiegeFileWidth, 0f, SiegeReturnZ), 180f);
+        string who = Narrator.Names(back);
+        Banner(back.Count == 1
+            ? Loc.T($"¡{who} vuelve de su salida y se une a la defensa!", $"{who} is back and joins the defence!")
+            : Loc.T($"¡{who} vuelven de su salida y se unen a la defensa!", $"{who} are back and join the defence!"), 3f);
+    }
+
     // The player or an adventurer still standing within reach: invaders fight whoever stands in their way.
     bool SiegeDefenderNear(Vector3 at)
     {
@@ -212,6 +225,7 @@ public sealed partial class ArenaBootstrap
         }
 
         float dt = Time.deltaTime;
+        SpawnSiegeReturns(activeSiege.Tick(BossGuild, dt));
         int aliveEnemies = 0;
         var toBreach = new List<ArenaEnemy>();
 

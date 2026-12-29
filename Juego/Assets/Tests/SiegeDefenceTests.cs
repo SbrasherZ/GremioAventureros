@@ -16,7 +16,7 @@ namespace AdventurersGuild.Core.Tests
 
         static Adventurer Of(Guild g, string name) => g.Adventurers.Find(a => a.Name == name);
 
-        static AwayParty Leaving(Guild g, Mission m, params string[] names)
+        static AwayParty Away(Guild g, Mission m, params string[] names)
         {
             var party = new AwayParty { Mission = m, RemainingSeconds = 300 };
             party.Members.AddRange(names.Select(n => Of(g, n)));
@@ -46,7 +46,8 @@ namespace AdventurersGuild.Core.Tests
             Of(g, "New").ClassPending = true;
             Of(g, "Me").ViewerId = Guild.PlayerViewerId;
             Of(g, "Viewer").ViewerId = "7";
-            var s = SiegeSession.Create(g, 1, new HashSet<Adventurer> { Of(g, "Out") });
+            Away(g, new Mission("Cueva", Rank.F, true, 100), "Out");
+            var s = SiegeSession.Create(g, 1, g.Away);
             CollectionAssert.AreEqual(new[] { "Fit", "Viewer" }, s.Defenders.Select(a => a.Name));
         }
 
@@ -85,7 +86,7 @@ namespace AdventurersGuild.Core.Tests
         public void AGroupLeavesWithoutItsFallenWhenEnoughAreLeft()
         {
             var g = With("A", "B", "C");
-            var party = Leaving(g, new Mission("Cueva", Rank.F, true, 100) { MinPartyOverride = 2 }, "A", "B", "C");
+            var party = Away(g, new Mission("Cueva", Rank.F, true, 100) { MinPartyOverride = 2 }, "A", "B", "C");
             Assert.IsEmpty(SiegeDefenceRules.ResumeAway(g, After(g, "B")));
             CollectionAssert.AreEqual(new[] { Of(g, "A"), Of(g, "C") }, party.Members);
             Assert.AreEqual(300, party.RemainingSeconds, "it was on hold");
@@ -97,8 +98,8 @@ namespace AdventurersGuild.Core.Tests
         {
             var g = With("A", "B", "C");
             var m = new Mission("Cueva", Rank.F, true, 100) { MinPartyOverride = 2 };
-            Leaving(g, m, "A", "B");
-            var other = Leaving(g, new Mission("Otra", Rank.F, true, 100), "C");
+            Away(g, m, "A", "B");
+            var other = Away(g, new Mission("Otra", Rank.F, true, 100), "C");
             CollectionAssert.AreEqual(new[] { m }, SiegeDefenceRules.ResumeAway(g, After(g, "A")));
             CollectionAssert.AreEqual(new[] { m }, g.Board);
             CollectionAssert.AreEqual(new[] { other }, g.Away);
@@ -108,7 +109,7 @@ namespace AdventurersGuild.Core.Tests
         public void APersonalTripIsJustDropped()
         {
             var g = With("A");
-            Leaving(g, new Mission("Bosque", Rank.F, false, 0) { Personal = true }, "A");
+            Away(g, new Mission("Bosque", Rank.F, false, 0) { Personal = true }, "A");
             Assert.IsEmpty(SiegeDefenceRules.ResumeAway(g, After(g, "A")));
             Assert.IsEmpty(g.Board);
             Assert.IsEmpty(g.Away);
@@ -118,11 +119,71 @@ namespace AdventurersGuild.Core.Tests
         public void WithNobodyDownNothingChanges()
         {
             var g = With("A");
-            Leaving(g, new Mission("Cueva", Rank.F, true, 100), "A");
+            Away(g, new Mission("Cueva", Rank.F, true, 100), "A");
             Assert.IsEmpty(SiegeDefenceRules.ResumeAway(g, null));
             Assert.IsEmpty(SiegeDefenceRules.ResumeAway(g, After(g)));
             Assert.AreEqual(1, g.Away.Count);
             Assert.IsEmpty(SiegeDefenceRules.LayUp(g, null));
+        }
+
+        [Test]
+        public void WhoeverComesBackDuringTheSiegeJoinsItOnce()
+        {
+            var g = With("Home", "Soon", "Hurt", "Late");
+            Away(g, new Mission("Corta", Rank.F, true, 100), "Soon", "Hurt").RemainingSeconds = 60;
+            Away(g, new Mission("Larga", Rank.F, true, 100), "Late").RemainingSeconds = 500;
+            Of(g, "Hurt").InjuredUntilDay = g.Day + 1;
+            var s = SiegeSession.Create(g, 1, g.Away);
+            CollectionAssert.AreEqual(new[] { "Home" }, s.Defenders.Select(a => a.Name));
+            var back = new List<string>();
+            for (int i = 0; i < 100; i++)
+            {
+                var now = s.Tick(g, 1).ConvertAll(a => a.Name);
+                if (now.Count > 0) Assert.AreEqual(60, s.Seconds, 0.001);
+                back.AddRange(now);
+            }
+            CollectionAssert.AreEqual(new[] { "Soon" }, back);
+        }
+
+        [Test]
+        public void TimeRunsForThoseOutsideAndStopsForThoseLeaving()
+        {
+            var g = With("Out", "Back", "Leaving");
+            var long_ = Away(g, new Mission("Larga", Rank.F, true, 100), "Out");
+            var short_ = Away(g, new Mission("Corta", Rank.F, true, 100), "Back");
+            var held = Away(g, new Mission("Por salir", Rank.F, true, 100), "Leaving");
+            short_.RemainingSeconds = 50;
+            var s = SiegeSession.Create(g, 1, g.Away, new HashSet<Adventurer> { Of(g, "Leaving") });
+            CollectionAssert.AreEqual(new[] { "Leaving" }, s.Defenders.Select(a => a.Name));
+            s.Tick(g, 120);
+            s.Fallen.Add("Back"); // fell after coming back: its mission was already done
+            Assert.IsEmpty(SiegeDefenceRules.ResumeAway(g, s));
+            Assert.AreEqual((180.0, 0.0, 300.0), (long_.RemainingSeconds, short_.RemainingSeconds, held.RemainingSeconds));
+            CollectionAssert.AreEqual(new[] { Of(g, "Back") }, short_.Members);
+        }
+
+        [Test]
+        public void AGroupStillWaitingForOneAtTheGuildDoesNotComeBack()
+        {
+            var g = With("AtTheGate", "Inside");
+            var party = Away(g, new Mission("Cueva", Rank.F, true, 100), "AtTheGate", "Inside");
+            var s = SiegeSession.Create(g, 1, g.Away, new HashSet<Adventurer> { Of(g, "Inside") });
+            CollectionAssert.AreEqual(new[] { "Inside" }, s.Defenders.Select(a => a.Name), "whoever is past the gate does not come");
+            Assert.IsEmpty(s.Tick(g, 1000));
+            SiegeDefenceRules.ResumeAway(g, s);
+            Assert.AreEqual(300, party.RemainingSeconds);
+        }
+
+        [Test]
+        public void TheClockStopsWithTheSiege()
+        {
+            var g = With("Out");
+            Away(g, new Mission("Cueva", Rank.F, true, 100), "Out");
+            var s = SiegeSession.Create(g, 1, g.Away);
+            s.Tick(g, 10);
+            s.Conclude();
+            Assert.IsEmpty(s.Tick(g, 1000));
+            Assert.AreEqual(10, s.Seconds);
         }
     }
 }

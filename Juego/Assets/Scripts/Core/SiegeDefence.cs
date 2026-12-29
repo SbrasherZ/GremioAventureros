@@ -16,7 +16,8 @@ namespace AdventurersGuild.Core
             g == null ? new List<Adventurer>() : g.Adventurers.Where(a => CanDefend(g, a) && outside?.Contains(a) != true).ToList();
 
         // The hall boots from the save made on the way to the gate: names, unique in a guild, tell who is who there.
-        // The groups that were leaving go on without those who fell. When too few are left, their contract goes back to the board.
+        // Time went by for the groups out of the guild. Those that were leaving go on from where they were, without whoever fell;
+        // when too few are left, their contract goes back to the board.
         public static List<Mission> ResumeAway(Guild g, SiegeSession siege)
         {
             var cancelled = new List<Mission>();
@@ -25,6 +26,11 @@ namespace AdventurersGuild.Core
             for (int i = g.Away.Count - 1; i >= 0; i--)
             {
                 var party = g.Away[i];
+                if (party.Members.Exists(a => siege.OnTheRoad.Contains(a.Name)))
+                {
+                    party.RemainingSeconds = Math.Max(0, party.RemainingSeconds - siege.Seconds);
+                    continue;
+                }
                 if (party.Members.RemoveAll(a => fallen.Contains(a.Name)) == 0) continue;
                 if (party.Members.Count >= Math.Max(1, party.Mission.MinParty)) continue;
                 g.Away.RemoveAt(i);
