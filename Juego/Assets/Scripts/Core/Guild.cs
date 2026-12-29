@@ -714,10 +714,13 @@ namespace AdventurersGuild.Core
         // Coins are split equally between the player and the companions.
         // Boss mode: resources to guild Stock, weapons to guild Storage.
         // Adventurer mode: weapons and resources go to PlayerGear backpack, overflow to PlayerStorage.
+        // Both: armour that did not fit the pack goes to the guild's armour store.
         // A lost or abandoned outing applies nothing.
         public OutingHaulDistribution ApplyOutingHaul(OutingHaul haul, bool won, IReadOnlyList<Adventurer> companions = null)
         {
             if (!won || haul == null) return new OutingHaulDistribution();
+            foreach (var piece in haul.Armour)
+                if (piece != null) ArmourStorage.Add(piece);
             if (AdventurerMode)
                 return OutingRules.DistributeAdventurerHaul(haul, PlayerAdventurer, companions, PlayerGear, PlayerStorage, Story);
             var shared = OutingRules.ShareHaulCopper(haul, companions);
@@ -728,6 +731,24 @@ namespace AdventurersGuild.Core
             foreach (var w in haul.Weapons)
                 if (w != null) Storage.Add(w);
             return shared;
+        }
+
+        // Something paid from the till that goes straight into the player's pack (a seal, a dish): returns the units that fitted.
+        // With no room, or without the money, nothing is charged and nothing is made.
+        public int PayIntoPack(int price, string id, int units = 1)
+        {
+            int made = Math.Min(units, PlayerGear.RoomFor(id));
+            if (made <= 0 || price < 0 || Copper < price) return 0;
+            Copper -= price;
+            return PlayerGear.AddResource(id, made, Story?.FindResource(id)?.Rarity ?? Rarity.Common);
+        }
+
+        // Something made in the hall: into the player's pack while it fits, the rest to the guild's stock, over its capacity if need be.
+        public void PackOrStock(string id, int units)
+        {
+            if (string.IsNullOrEmpty(id) || units <= 0) return;
+            int packed = PlayerGear.AddResource(id, units, Story?.FindResource(id)?.Rarity ?? Rarity.Common);
+            if (packed < units) Add(Stock, id, units - packed);
         }
 
         // What the player carried back himself (an errand's surplus): into his own pack while it fits, the rest to the guild's

@@ -136,7 +136,7 @@ namespace AdventurersGuild.Core
             {
                 if (!Depart(a)) continue;
                 dawn?.Left.Add(a);
-                Log?.Add(LogTab.Social, Day, Hour, a.Name, $"{a.ShownName} deja el gremio: no es feliz acá");
+                Log?.Add(LogTab.Social, Day, Hour, a.Name, $"{a.ShownName} deja el gremio: no es feliz aquí");
             }
         }
     }

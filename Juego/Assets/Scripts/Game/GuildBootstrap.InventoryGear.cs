@@ -69,8 +69,8 @@ public partial class GuildBootstrap
         // Numbers.
         y += row + HudKit.Px(10f);
         float line = HudKit.Px(21f), half = (rect.width - HudKit.Px(30f)) * 0.5f, x2 = rect.x + half + HudKit.Px(30f);
-        GearFigure(new Rect(rect.x, y, half, line), Loc.T("Daño principal", "Main hand damage"), gear.MainHand?.Weapon != null ? gear.MainHand.Weapon.Damage.ToString() : "—");
-        GearFigure(new Rect(x2, y, half, line), Loc.T("Daño secundario", "Off hand damage"), gear.OffHand?.Weapon != null ? gear.OffHand.Weapon.Damage.ToString() : "—");
+        GearFigure(new Rect(rect.x, y, half, line), Loc.T("Daño principal", "Main hand damage"), gear.MainHand?.Weapon != null ? WeaponHistoryRules.EffectiveDamage(gear.MainHand.Weapon).ToString() : "—");
+        GearFigure(new Rect(x2, y, half, line), Loc.T("Daño secundario", "Off hand damage"), gear.OffHand?.Weapon != null ? WeaponHistoryRules.EffectiveDamage(gear.OffHand.Weapon).ToString() : "—");
         y += line;
         GearFigure(new Rect(rect.x, y, half, line), HiddenStat.PhysicalDefence);
         GearFigure(new Rect(x2, y, half, line), HiddenStat.MagicalDefence);

@@ -1504,6 +1504,8 @@ public partial class GuildBootstrap
         {
             var equipped = gear.Armour[(int)item.Slot];
             float equippedDef = equipped != null ? equipped.PhysicalDefence : 0f;
+            var alsoOff = gear.TakenOffBy(item); // a dress and leg pieces are not worn together
+            if (alsoOff != null) equippedDef += alsoOff.PhysicalDefence;
             float diff = item.PhysicalDefence - equippedDef;
             if (diff > InventoryCompareEpsilon)
             {

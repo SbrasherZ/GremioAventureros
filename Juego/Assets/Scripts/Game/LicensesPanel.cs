@@ -95,11 +95,7 @@ public sealed class LicensesPanel : GuildPanel
         var res = GuildInvasionRules.ResolveDefense(guild, trophies, dummies, rng, hall.OutOnMission());
         if (res == null) return false;
         if (res.Victory && res.ShardCount > 0)
-        {
-            string sid = CoreRules.ShardIdForTier(res.ShardTier);
-            if (guild.PlayerGear.AddResource(sid, res.ShardCount) < res.ShardCount)
-                guild.Stock[sid] = (guild.Stock.TryGetValue(sid, out int c) ? c : 0) + res.ShardCount;
-        }
+            guild.PackOrStock(CoreRules.ShardIdForTier(res.ShardTier), res.ShardCount);
         HudKit.Reveal(HudKit.Scene.Magic, null, res.Victory ? GearIcons.OfResource(CoreRules.ShardIdForTier(res.ShardTier)) : GearIcons.OfResource("arma_shield"), res.Victory ? Loc.T("¡Victoria!", "Victory!") : Loc.T("Contenida, con pérdidas", "Held, at a cost"), Loc.IsEnglish ? res.SummaryEn : res.SummaryEs, res.Victory ? HudKit.Gold : HudKit.Danger);
         if (res.Victory) GuildSfx.PlayGachaChime(Rarity.Legendary); else GuildSfx.PlayWaxStamp();
         if (guild.Rank > rankBefore) Promote();
