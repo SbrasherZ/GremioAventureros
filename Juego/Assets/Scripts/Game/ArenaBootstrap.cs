@@ -325,7 +325,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
                 return;
             }
         }
-        else
+        else if (!InSiege)
         {
             if (restartAt > 0 && Time.unscaledTime >= restartAt) { restartAt = -1; StartWave(Wave, WaveSeed); }
             if (!WaveCleared && restartAt < 0 && Enemies.Exists(e => !e.Ally && (!e.Spec.IsPrey || e.IsHostilePrey)) && !Enemies.Exists(e => !e.Ally && (!e.Spec.IsPrey || e.IsHostilePrey) && e.Alive))
@@ -1233,7 +1233,8 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         if (BossGuild != null && (IsGuildOuting || InSiege)) // practice kills teach nothing
             BossGuild.Bestiary.RecordKill(e.Spec.Species, e.Spec.Elite != EliteKind.None, e.Spec.IsBoss, BossGuild.Day);
         // Once the outing is decided (the Boss fell: defeat, DECISIONES 2026-11-26) the fight still on screen earns nobody experience.
-        int xp = ActiveOuting != null && OutingEnded && !CoreRecoveredReadyToExit ? 0 : e.Spec.XpFor(ActiveKingdom);
+        // Nor does a siege, which pays none.
+        int xp = InSiege || ActiveOuting != null && OutingEnded && !CoreRecoveredReadyToExit ? 0 : e.Spec.XpFor(ActiveKingdom);
         xp = (int)Math.Round(xp * DungeonModifierRules.XpMultiplier(OutingPlan?.Modifiers) * Bonuses.Xp, MidpointRounding.AwayFromZero);
         WaveXp += xp;
         TotalXp += xp;

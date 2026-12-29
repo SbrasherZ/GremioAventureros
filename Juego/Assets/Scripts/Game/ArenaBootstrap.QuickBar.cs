@@ -128,7 +128,7 @@ public sealed partial class ArenaBootstrap
             if (e.Downed || e.State == EnemyState.Stagger) drink.Use.Interrupt();
             else if (!drink.Use.Active && e.Health < e.MaxHealth * ConsumableTuning.CompanionDrinkBelow
                 && drink.Use.Start(potion, adv.Potions) == ConsumableBlock.None)
-                Floating(e, "bebe una poción", HealthGreen);
+                Floating(e, Loc.T("bebe una poción", "drinks a potion"), HealthGreen);
             if (drink.Use.Tick(dt) == null || adv.Potions <= 0) continue;
             adv.Potions--;
             if (IsGuildOuting) PendingCompanionPotions[adv.Name] = (PendingCompanionPotions.TryGetValue(adv.Name, out int drunk) ? drunk : 0) + 1;

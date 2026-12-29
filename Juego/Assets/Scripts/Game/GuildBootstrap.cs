@@ -880,6 +880,7 @@ public partial class GuildBootstrap : MonoBehaviour
         RefreshBoards();
         UpdateTown();
         TickHallDoor();
+        TickGate();
         RefreshMailbox();
         var keyboard = Keyboard.current;
         var mouse = Mouse.current;
@@ -2929,7 +2930,8 @@ public partial class GuildBootstrap : MonoBehaviour
     {
         string unlocks = $"mazmorras de la Corona hasta rango {guild.MaxDungeonRank} · préstamo de {Currency.Format(guild.Loan)} al {guild.LoanInterest} %";
         Log($"¡La Corona eleva al gremio a rango {guild.Rank}! Ahora: {unlocks}");
-        banner = $"¡EL GREMIO ASCIENDE A RANGO {guild.Rank}!\n{unlocks}";
+        banner = Loc.T($"¡EL GREMIO ASCIENDE A RANGO {guild.Rank}!\n{unlocks}",
+            $"THE GUILD RISES TO RANK {guild.Rank}!\nCrown dungeons up to rank {guild.MaxDungeonRank} · loan of {Currency.Format(guild.Loan)} at {guild.LoanInterest} %");
         bannerUntil = Time.unscaledTime + 8;
     }
 

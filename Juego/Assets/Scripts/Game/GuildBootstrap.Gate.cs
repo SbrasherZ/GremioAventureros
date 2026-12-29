@@ -153,6 +153,41 @@ public partial class GuildBootstrap
             && Facing(new Vector3(Mathf.Clamp(p.x, c.x - GateWidth * 0.5f, c.x + GateWidth * 0.5f), 0f, c.z));
     }
 
+    const float GateWalkerReach = 2.6f, GateWalkerDelay = 0.6f;
+    float gateBusyUntil;
+    bool GateSwingsOpen => gateTargetOpen || Time.time < gateBusyUntil;
+
+    // Runs with a menu open too, or the leaves stop halfway. A shut gate opens for an adventurer who goes through and shuts behind.
+    void TickGate()
+    {
+        if (!gateTargetOpen && SomeoneWalksThroughGate())
+        {
+            bool wasShut = !GateSwingsOpen;
+            gateBusyUntil = Time.time + GateWalkerDelay;
+            if (wasShut) PlayGateCreak();
+        }
+        float target = GateSwingsOpen ? 1f : 0f;
+        if (!Mathf.Approximately(gateOpenFraction, target))
+        {
+            gateOpenFraction = Mathf.MoveTowards(gateOpenFraction, target, Time.deltaTime / GateSwingSeconds);
+            ApplyGateDoorState();
+        }
+        GateOpen = gateTargetOpen && gateOpenFraction >= 0.85f;
+    }
+
+    bool SomeoneWalksThroughGate()
+    {
+        foreach (var m in CrowdMember.All)
+        {
+            if (!m || (player && m.gameObject == player.gameObject) || (m.Presence != null && !m.Presence())) continue;
+            var to = m.transform.position - GateDoorwayCentre;
+            if (Mathf.Abs(to.x) > GateWidth * 0.5f || Mathf.Abs(to.z) > GateWalkerReach) continue;
+            if (m.GetComponent<AdventurerNpc>() is AdventurerNpc npc && npc && npc.Current == AdventurerNpc.State.Escorting) continue; // follows the player, who has hands
+            return true;
+        }
+        return false;
+    }
+
     void UpdateGate(Keyboard keyboard)
     {
         if (!player) return;
@@ -163,18 +198,10 @@ public partial class GuildBootstrap
             PlayGateCreak();
         }
 
-        float target = gateTargetOpen ? 1f : 0f;
-        if (!Mathf.Approximately(gateOpenFraction, target))
-        {
-            gateOpenFraction = Mathf.MoveTowards(gateOpenFraction, target, Time.deltaTime / GateSwingSeconds);
-            ApplyGateDoorState();
-        }
-        GateOpen = gateTargetOpen && gateOpenFraction >= 0.85f;
-
         Vector3 curr = player.transform.position;
         float gateZ = GateDoorwayCentre.z;
         // Shut doors stop a body by rule as well as by collider: the collider alone let the Boss through.
-        bool shut = !gateTargetOpen && gateOpenFraction < 0.35f;
+        bool shut = !GateSwingsOpen && gateOpenFraction < 0.35f;
         if (shut && (prevPlayerPos.z > gateZ) != (curr.z > gateZ) && Mathf.Abs(curr.x - GateDoorwayCentre.x) <= GateWidth * 0.5f
             && (curr - prevPlayerPos).sqrMagnitude <= MaxStepCrossDistanceSq)
         {
@@ -517,13 +544,13 @@ public partial class GuildBootstrap
         float angle = Mathf.SmoothStep(0f, GateOpenAngle, gateOpenFraction);
         if (leftDoorPivot) leftDoorPivot.localRotation = Quaternion.Euler(0f, angle, 0f);
         if (rightDoorPivot) rightDoorPivot.localRotation = Quaternion.Euler(0f, -angle, 0f);
-        if (doorwayBlocker) doorwayBlocker.enabled = !gateTargetOpen && gateOpenFraction < 0.35f;
+        if (doorwayBlocker) doorwayBlocker.enabled = !GateSwingsOpen && gateOpenFraction < 0.35f;
     }
 
     void PlayGateCreak()
     {
         if (!gateAudio) return;
-        if (GameAudio.PlayAt(gateTargetOpen ? Snd.DoorOpen : Snd.DoorClose, gateAudio.transform.position)) return;
+        if (GameAudio.PlayAt(GateSwingsOpen ? Snd.DoorOpen : Snd.DoorClose, gateAudio.transform.position)) return;
         gateCreakClip ??= SynthesizeGateCreak();
         gateAudio.PlayOneShot(gateCreakClip, 0.85f * GameAudio.SfxVolume);
     }

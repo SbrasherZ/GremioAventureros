@@ -51,6 +51,28 @@ public class SiegeReturnTests : GuildSceneFixture
         Assert.AreEqual(1, saved.Bestiary.Get(species)?.Kills);
     }
 
+    // It glided along the floor to the gate, and hit it lying down. And a siege is not the practice arena: no wave of it is cleared.
+    [UnityTest, Timeout(240000)]
+    public IEnumerator AnInvaderOnTheGroundStaysWhereItFell()
+    {
+        Game.Guild.OverflowActive = true;
+        Game.Guild.OverflowPressure = 100;
+        Game.DefendGateInPerson();
+        ArenaBootstrap arena = null;
+        yield return WaitFor(() => (arena = Object.FindAnyObjectByType<ArenaBootstrap>()) && arena.InSiege && arena.Enemies.Exists(e => e && e.Alive && !e.Ally && e.OnItsFeet), "the invaders");
+        var foe = arena.Enemies.Find(e => e && e.Alive && !e.Ally && e.OnItsFeet);
+        yield return null;
+        yield return null;
+        foe.Statuses.Apply(Status.Shock, seconds: 2f);
+        yield return null;
+        Assert.IsFalse(foe.OnItsFeet);
+        var at = foe.transform.position;
+        for (float end = Time.time + 0.5f; Time.time < end;) yield return null;
+        Assert.Less(Vector3.Distance(at, foe.transform.position), 0.6f, "3.1 m/s towards the gate would be 1.5 m");
+        ArenaBootstrap.ToGuild();
+        yield return WaitFor(() => Object.FindAnyObjectByType<GuildBootstrap>(), "the hall");
+    }
+
     // Falling at the gate is not the end: the fight goes on in the town, with the player whole again.
     [UnityTest, Timeout(240000)]
     public IEnumerator FallingAtTheGateMovesTheFightToTheTown()

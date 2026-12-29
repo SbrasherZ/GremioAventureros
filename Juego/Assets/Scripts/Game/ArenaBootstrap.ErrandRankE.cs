@@ -133,7 +133,7 @@ public sealed partial class ArenaBootstrap
             if (ForestRun.BeastKilled())
             {
                 Note("¡La bestia marcada cayó!");
-                Floating(beast.transform.position + Vector3.up * 1.4f, "¡Bestia abatida!", ForestGameTuning.PickupBarColor);
+                Floating(beast.transform.position + Vector3.up * 1.4f, Loc.T("¡Bestia abatida!", "Beast down!"), ForestGameTuning.PickupBarColor);
             }
             return;
         }
@@ -150,7 +150,7 @@ public sealed partial class ArenaBootstrap
                 beastLastDrop = beast.transform.position;
                 forestSiteVisuals?.AddBloodDrop(beastLastDrop);
                 Note(BeastFleeLine);
-                Floating(beast.transform.position + Vector3.up * 1.6f, "¡Huye!", UiTheme.WarningColor);
+                Floating(beast.transform.position + Vector3.up * 1.6f, Loc.T("¡Huye!", "It flees!"), UiTheme.WarningColor);
             }
         }
 
@@ -220,7 +220,7 @@ public sealed partial class ArenaBootstrap
         if (raidRunner.Dormant) raidRunner.Wake(propagate: false);
         raidRunner.RunTo(hornWorld);
         Note("¡Un centinela corre al cuerno!");
-        Floating(raidRunner.transform.position + Vector3.up * 1.6f, "¡Al cuerno!", UiTheme.WarningColor);
+        Floating(raidRunner.transform.position + Vector3.up * 1.6f, Loc.T("¡Al cuerno!", "To the horn!"), UiTheme.WarningColor);
     }
 
     bool AnyCampEnemy(bool awakeOnly)
@@ -307,7 +307,7 @@ public sealed partial class ArenaBootstrap
         if (!ForestRun.DeliverCargo()) return;
         GameAudio.Play(Snd.Pickup);
         Note("¡Carga entregada a tiempo!");
-        Floating(forestSiteVisuals.CargoDestinationWorld + Vector3.up * 1.2f, "¡Entregada!", ForestGameTuning.PickupBarColor);
+        Floating(forestSiteVisuals.CargoDestinationWorld + Vector3.up * 1.2f, Loc.T("¡Entregada!", "Delivered!"), ForestGameTuning.PickupBarColor);
         SetCargoDownVisual();
     }
 
@@ -338,7 +338,7 @@ public sealed partial class ArenaBootstrap
                 forestSiteVisuals?.BurnSiteVisual(siteIndex);
                 GameAudio.Play(Snd.Pickup);
                 Note("Nido quemado");
-                Floating(siteWorld + Vector3.up * 1.0f, "¡Nido quemado!", ErrandSiteTuning.NestBarColor);
+                Floating(siteWorld + Vector3.up * 1.0f, Loc.T("¡Nido quemado!", "Nest burnt!"), ErrandSiteTuning.NestBarColor);
                 return true;
             case ErrandGoalKind.Raid when site.Order == ErrandRunTuning.RaidHornOrder:
                 if (!ForestRun.SabotageHorn()) return false;
@@ -353,7 +353,7 @@ public sealed partial class ArenaBootstrap
                 forestSiteVisuals?.BurnSiteVisual(siteIndex);
                 GameAudio.Play(Snd.Pickup);
                 Note("Pertrechos quemados");
-                Floating(siteWorld + Vector3.up * 1.0f, "¡Quemados!", ErrandSiteTuning.NestBarColor);
+                Floating(siteWorld + Vector3.up * 1.0f, Loc.T("¡Quemados!", "Burnt!"), ErrandSiteTuning.NestBarColor);
                 return true;
             case ErrandGoalKind.Cargo:
                 bool first = !ForestRun.CargoLifted;

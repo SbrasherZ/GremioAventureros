@@ -1824,7 +1824,7 @@ public sealed partial class ArenaPlayer : MonoBehaviour
             Note?.Invoke($"{skillName}: ya hay una barrera más fuerte");
             return;
         }
-        if (ally) arena.Floating(ally, $"barrera {points:0}", CombatFx.PureTint);
+        if (ally) arena.Floating(ally, Loc.T($"barrera {points:0}", $"barrier {points:0}"), CombatFx.PureTint);
         Note?.Invoke(ally ? $"{skillName}: barrera de {points:0} en {ally.Name}, {r.Duration:0} s" : $"{skillName}: barrera de {points:0}, {r.Duration:0} s");
     }
 

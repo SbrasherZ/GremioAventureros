@@ -258,7 +258,9 @@ public sealed partial class ArenaBootstrap
             aliveEnemies++;
             if (!siegeEnemyMeta.TryGetValue(e, out var meta)) continue;
 
-            bool engaged = SiegeDefenderNear(e.transform.position);
+            // Knocked down, in the air or stunned it goes nowhere and breaks nothing.
+            bool engaged = SiegeDefenderNear(e.transform.position) || !e.OnItsFeet;
+            e.SiegeHeading = null;
 
             if (activeSiege.Phase == SiegePhase.GateDefense)
             {
@@ -270,9 +272,11 @@ public sealed partial class ArenaBootstrap
                         Vector3 pos = e.transform.position;
                         Vector3 dir = (new Vector3(0f, pos.y, SiegeGateZ + 0.5f) - pos).normalized;
                         e.transform.position = pos + dir * (SiegeEnemyMoveSpeed * dt);
+                        e.SiegeHeading = dir;
                     }
                     else if (!activeSiege.GateBroken)
                     {
+                        e.SiegeHeading = Vector3.back;
                         float t = (siegeHitTimers.TryGetValue(e, out float prev) ? prev : 0f) - dt;
                         if (t <= 0f)
                         {
@@ -293,6 +297,7 @@ public sealed partial class ArenaBootstrap
                         Vector3 pos = e.transform.position;
                         pos.z -= SiegeEnemyMoveSpeed * 1.15f * dt;
                         e.transform.position = pos;
+                        e.SiegeHeading = Vector3.back;
                         if (pos.z <= -(Half - e.Radius) + SiegeBreachReach)
                             toBreach.Add(e);
                     }
@@ -309,6 +314,7 @@ public sealed partial class ArenaBootstrap
                         float sq = (siegeHouses[h].Position - e.transform.position).sqrMagnitude;
                         if (sq < bestSq) { bestSq = sq; nearest = siegeHouses[h]; }
                     }
+                    e.SiegeHeading = nearest.Position - e.transform.position;
                     if (bestSq > 6.5f)
                     {
                         Vector3 dir = (nearest.Position - e.transform.position).normalized;
@@ -428,14 +434,22 @@ public sealed partial class ArenaBootstrap
 
     string DefendersLine => Loc.T($"Defensores en pie: {SiegeDefenders}", $"Defenders standing: {SiegeDefenders}");
 
+    Rect SiegeWindow
+    {
+        get
+        {
+            float s = UiTheme.Scale, w = 390f * s;
+            return new Rect((Screen.width - w) * 0.5f, 12f * s, w, (activeSiege?.Phase == SiegePhase.Finished ? 210f : 118f) * s);
+        }
+    }
+
     void DrawSiegeHud()
     {
         if (activeSiege == null) return;
         float s = UiTheme.Scale;
-        float w = 390f * s, h = activeSiege.Phase == SiegePhase.Finished ? 210f * s : 118f * s;
-        var box = new Rect((Screen.width - w) * 0.5f, 12f * s, w, h);
+        var box = SiegeWindow;
         HudKit.Window(box, HudKit.Danger);
-        float pad = 12f * s, x = box.x + pad, y = box.y + pad, iw = w - pad * 2f;
+        float pad = 12f * s, x = box.x + pad, y = box.y + pad, iw = box.width - pad * 2f;
 
         if (activeSiege.Phase == SiegePhase.GateDefense)
         {

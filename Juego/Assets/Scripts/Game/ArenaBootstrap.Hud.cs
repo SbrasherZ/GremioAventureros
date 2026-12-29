@@ -48,7 +48,7 @@ public sealed partial class ArenaBootstrap
     static readonly Color BuffBorderColor = new Color(0.35f, 0.85f, 1.00f);
 
     readonly List<string> notes = new List<string>();
-    readonly List<(Vector3 at, string text, Color color, float born)> floaters = new List<(Vector3, string, Color, float)>();
+    readonly List<(Vector3 at, string text, Color color, float born, int line)> floaters = new List<(Vector3, string, Color, float, int)>();
     readonly Dictionary<string, float> shownBars = new Dictionary<string, float>();
     string banner;
     float bannerUntil, hurtUntil, hurtStrength;
@@ -78,11 +78,11 @@ public sealed partial class ArenaBootstrap
         CancelCaveMining(requireRelease: true, reason: Loc.T("Minado interrumpido", "Mining interrupted"));
         hurtUntil = Time.unscaledTime + 0.35f;
         hurtStrength = Mathf.Clamp(amount / 20f, 0.25f, 0.6f);
-        if (showNumber) floaters.Add((PlayerFloaterSpot, $"-{amount:0.#}", new Color(1f, 0.35f, 0.3f), Time.unscaledTime));
+        if (showNumber) floaters.Add((PlayerFloaterSpot, $"-{amount:0.#}", new Color(1f, 0.35f, 0.3f), Time.unscaledTime, 0));
     }
 
     public void DotFloater(float amount, Status kind) =>
-        floaters.Add((PlayerFloaterSpot, $"-{amount:0.#}", kind == Status.Burn ? BurnFloaterColor : StatusBorderColor(kind), Time.unscaledTime));
+        floaters.Add((PlayerFloaterSpot, $"-{amount:0.#}", kind == Status.Burn ? BurnFloaterColor : StatusBorderColor(kind), Time.unscaledTime, 0));
 
     Vector3 PlayerFloaterSpot => Player.transform.position + Player.Forward * 1.2f + Vector3.up * 0.4f;
 
@@ -95,9 +95,19 @@ public sealed partial class ArenaBootstrap
         else Floating(Player.transform.position + Player.Forward * 1.2f + Vector3.up * 0.4f, text, HealthGreen);
     }
 
-    public void Floating(ArenaEnemy e, string text, Color c) => floaters.Add((e.Center + Vector3.up * (e.Height * 0.6f), text, c, Time.unscaledTime));
+    public void Floating(ArenaEnemy e, string text, Color c) => floaters.Add((e.Center + Vector3.up * (e.Height * 0.6f), text, c, Time.unscaledTime, SaidNow(e)));
 
-    public void Floating(Vector3 at, string text, Color c) => floaters.Add((at, text, c, Time.unscaledTime));
+    // How many texts were born over it in this same frame: the next one goes a line above, not on top.
+    int SaidNow(ArenaEnemy e, string only = null)
+    {
+        int n = 0;
+        var at = e.Center + Vector3.up * (e.Height * 0.6f);
+        foreach (var f in floaters)
+            if (f.born == Time.unscaledTime && (f.at - at).sqrMagnitude < 0.01f && (only == null || f.text == only)) n++;
+        return n;
+    }
+
+    public void Floating(Vector3 at, string text, Color c) => floaters.Add((at, text, c, Time.unscaledTime, 0));
 
     // A blow of the player landed: floating number always, a line in the log when the numbers are shown, "desviado" when deflected.
     public void Struck(ArenaEnemy e, Blow b, Wound w, bool behind)
@@ -110,14 +120,14 @@ public sealed partial class ArenaBootstrap
             : b.Heavy ? new Color(1f, 0.6f, 0.2f)
             : Color.white;
         string numText = b.Crit ? $"{w.Damage:0.#}!" : $"{w.Damage:0.#}";
-        floaters.Add((e.Center + Vector3.up * (e.Height * 0.5f) + jitter, numText, numColor, Time.unscaledTime));
+        floaters.Add((e.Center + Vector3.up * (e.Height * 0.5f) + jitter, numText, numColor, Time.unscaledTime, 0));
         if (b.Crit && Fx) Fx.HitStop(0.045f);
         if (w.GuardBroken)
         {
-            Floating(e, Loc.T("¡GUARDIA ROTA!", "GUARD BROKEN!"), new Color(0.35f, 0.9f, 1f));
+            if (SaidNow(e, Loc.T("¡guardia rota!", "guard broken!")) == 0) Floating(e, Loc.T("¡GUARDIA ROTA!", "GUARD BROKEN!"), new Color(0.35f, 0.9f, 1f));
             if (Fx) Fx.HitStop(0.055f);
         }
-        else if (behind && !w.Deflected)
+        else if (behind && !w.Deflected && SaidNow(e, Loc.T("¡por la espalda!", "from behind!")) == 0) // an ambush has said it already
         {
             Floating(e, Loc.T("¡ESPALDA!", "BACKSTAB!"), new Color(1f, 0.72f, 0.28f));
         }
@@ -295,7 +305,7 @@ public sealed partial class ArenaBootstrap
                 if (prompt != null) DrawInteractPrompt(w, h, s, prompt);
             }
         }
-        else
+        else if (!InSiege)
         {
             string waveLine = $"{DisplayText.WaveName((int)Wave, WaveNames[(int)Wave])}" + (Wave == WaveKind.Mixed ? $" ({Loc.T("semilla", "seed")} {WaveSeed})" : "")
                 + $" · {Loc.T("quedan", "left")} {alive} · {Loc.T("exp de la oleada", "wave xp")} +{WaveXp} · {Loc.T("total", "total")} {TotalXp} · {Loc.T("caídas", "downs")} {Deaths}";
@@ -471,7 +481,8 @@ public sealed partial class ArenaBootstrap
         float boxW = Mathf.Min(HudKit.Px(720f), w - HudKit.Px(40f));
         float a = Mathf.Clamp01((bannerUntil - Time.unscaledTime) / 0.3f);
         var before = GUI.matrix;
-        var r = new Rect((w - boxW) * 0.5f, h * 0.17f, boxW, HudKit.Height(banner, 27f, boxW, true));
+        float top = InSiege ? Mathf.Max(h * 0.17f, SiegeWindow.yMax + HudKit.Px(80f)) : h * 0.17f; // under the siege's window and the chief's bar
+        var r = new Rect((w - boxW) * 0.5f, top, boxW, HudKit.Height(banner, 27f, boxW, true));
         GUIUtility.RotateAroundPivot(-2f, r.center);
         HudKit.Text(r, banner, 27f, new Color(HudKit.White.r, HudKit.White.g, HudKit.White.b, a), big: true, anchor: TextAnchor.MiddleCenter, outline: true, wrap: true);
         GUI.matrix = before;
@@ -544,7 +555,7 @@ public sealed partial class ArenaBootstrap
     void DrawFloatingNumbers(float h, float s)
     {
         int baseFont = Mathf.RoundToInt(18f * s);
-        foreach (var (at, text, color, born) in floaters)
+        foreach (var (at, text, color, born, line) in floaters)
         {
             float age = Time.unscaledTime - born;
             if (age < 0 || age > FloaterLifetime) continue;
@@ -558,7 +569,7 @@ public sealed partial class ArenaBootstrap
 
             float fw = Mathf.Max(Mathf.Round(180f * s), Mathf.Ceil(floating.CalcSize(new GUIContent(text)).x) + Mathf.Round(16f * s));
             float fh = Mathf.Round(36f * s);
-            float sx = p.x - fw * 0.5f, sy = h - p.y - fh * 0.5f;
+            float sx = p.x - fw * 0.5f, sy = h - p.y - fh * 0.5f - line * Mathf.Round(22f * s);
             GUI.color = new Color(0f, 0f, 0f, 0.9f * alpha);
             for (int dx = -1; dx <= 1; dx += 2) // outline on all four diagonals so it reads on any ground
                 for (int dy = -1; dy <= 1; dy += 2)
@@ -802,7 +813,7 @@ public sealed partial class ArenaBootstrap
         if (boss)
         {
             float w = Screen.width;
-            float barW = HudKit.Px(400f), barH = HudKit.Px(14f), topY = HudKit.Px(12f), titleH = HudKit.Px(30f);
+            float barW = HudKit.Px(400f), barH = HudKit.Px(14f), topY = InSiege ? SiegeWindow.yMax + HudKit.Px(6f) : HudKit.Px(12f), titleH = HudKit.Px(30f);
             string bossTagText = boss.Spec.Duelist != null ? $"{Loc.T("JEFE · nv", "BOSS · Lv.")} {boss.Spec.Duelist.Stats.Level}" : Loc.T("JEFE", "BOSS");
             float nameW = HudKit.Measure(boss.Name, 22f, true).x, tagW = HudKit.Measure(bossTagText, 13f, true).x + HudKit.Px(13f * 1.3f);
             float rowX = (w - nameW - tagW - HudKit.Px(12f)) * 0.5f;
@@ -831,7 +842,7 @@ public sealed partial class ArenaBootstrap
 
             // Boss statuses, buffs, and StateTag under the boss bar.
             float bTagX = barRect.x;
-            float bTagY = barRect.yMax + Mathf.Round(4f * s);
+            float bTagY = barRect.yMax + Mathf.Round((string.IsNullOrEmpty(phaseText) ? 4f : 22f) * s);
             float bGap = Mathf.Round(4f * s);
             foreach (Status st in AllStatuses)
             {
