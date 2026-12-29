@@ -404,7 +404,7 @@
 "Me dijeron que mañana hay una misión de escolta.",
 "Si vas tú, voy yo.",
 "¿Aunque sea de rango C?",
-"Aunque sea de rango S. No te dejo solo."
+"Aunque sea de rango S. No te dejo sol{oOtro}."
 ]
 },
 {
@@ -678,7 +678,7 @@
 "afinidadMin": 20,
 "afinidadMax": 100,
 "lineas": [
-"Me sentí seguro toda la pelea porque estabas atrás.",
+"Me sentí segur{o} toda la pelea porque estabas atrás.",
 "Pues yo no sabía qué hacía, solo empujaba.",
 "Y funcionó. Eso es lo que cuenta.",
 "Qué lindo oírtelo, {nombre}."

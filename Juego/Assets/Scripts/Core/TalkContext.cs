@@ -43,11 +43,12 @@ namespace AdventurersGuild.Core
             kind != null && kind.EndsWith(Conversations.RepeatedMark) ? Memory(kind.TrimEnd(Conversations.RepeatedMark[0]))?.Count >= 2 : Memory(kind) != null;
 
         // The speaker's own strongest memory of this kind (most recent on a tie), while it is still so: the talks of a couple are
-        // about who they are with today, told to somebody else, and those of a home wait until there is a house to live in.
+        // about who they are with today, told to somebody else, and those of a home wait until there is a house to live in. Those of
+        // a refusal speak of a contract: a customer left waiting at the counter (HandSale.LeftWaiting) has none to name.
         Memory Memory(string kind) =>
             !Enum.TryParse(kind, out MemoryKind k) || a.Memories == null || k == MemoryKind.Home && !Situations.HasHouse(guild, a) ? null
             : k == MemoryKind.Couple ? CoupleMemory()
-            : a.Memories.Entries.Where(m => m.Kind == k && m.HeardFrom == null).OrderByDescending(m => m.Weight).ThenByDescending(m => m.Day).FirstOrDefault();
+            : a.Memories.Entries.Where(m => m.Kind == k && m.HeardFrom == null && !(k == MemoryKind.RefusedByBoss && m.Place == null)).OrderByDescending(m => m.Weight).ThenByDescending(m => m.Day).FirstOrDefault();
 
         Memory CoupleMemory()
         {

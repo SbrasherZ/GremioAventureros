@@ -87,7 +87,7 @@
    "tono": "Neutral",
    "lineas": [
     "¿Te sumas a {mision}?",
-    "Preferiría ir solo antes que con {otro}. Lo siento.",
+    "Preferiría ir sol{o} antes que con {otro}. Lo siento.",
     "Está bien, {nombre}. Cada quien decide."
    ]
   },
@@ -887,7 +887,7 @@
    "lineas": [
     "Falta un{aOtro} {claseOtro} para {mision}. ¿Te apuntas?",
     "Estoy molid{o}, {nombre}. Si no duermo ahora, mañana no sirvo para nada.",
-    "Ve a acostarte tranquilo."
+    "Ve a acostarte tranquil{oOtro}."
    ]
   },
   {
@@ -969,7 +969,7 @@
    "lineas": [
     "¡{nombre}! Justo te cruzo. ¿Vamos a {mision}?",
     "Recién vuelvo de una salida, dejame pasar por el mostrador primero.",
-    "Claro, ve a entregar el informe tranquilo."
+    "Claro, ve a entregar el informe tranquil{oOtro}."
    ]
   },
   {

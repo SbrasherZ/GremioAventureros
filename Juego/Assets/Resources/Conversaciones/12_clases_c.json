@@ -100,7 +100,7 @@
 "claseB": "Ladrón",
 "lineas": [
 "Debo admitir que tu forma de resolver problemas sin violencia me parece admirable, {nombre}.",
-"Gracias. La violencia siempre sale cara, y yo ando corto de monedas.",
+"Gracias. La violencia siempre sale cara, y yo ando cort{o} de monedas.",
 "Pues cuando te falten monedas, el gremio y yo te cubrimos con gusto."
 ]
 },

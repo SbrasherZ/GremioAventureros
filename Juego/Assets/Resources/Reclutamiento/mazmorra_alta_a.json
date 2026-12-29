@@ -28,9 +28,9 @@
    "resultado": "acepta",
    "tono": "Neutral",
    "lineas": [
-    "Mira, {mision} paga el doble porque nadie quiere ir. ¿Vamos tú y yo?",
+    "Mira, {mision} paga el doble porque nadie quiere ir. ¿Vamos?",
     "Si paga el doble, mi bolsillo dice que sí. ¿Quién más va?",
-    "Ya somos un grupo completo. Salimos al amanecer."
+    "Ya vamos siendo un grupo. Nos juntamos en la plaza."
    ]
   },
   {
@@ -698,7 +698,7 @@
    "lineas": [
     "Oye, {nombre}, nos falta uno para {mision}, rango {rango}. ¿Vienes?",
     "No doy más del sueño, {nombre}. Me estoy yendo a la cama.",
-    "Ve a dormir tranquilo, mañana hablamos."
+    "Ve a dormir tranquil{oOtro}, mañana hablamos."
    ]
   },
   {
@@ -793,7 +793,7 @@
    "lineas": [
     "¡{nombre}! Justo a tiempo, vamos a {mision}, rango {rango}.",
     "Recién cruzo la puerta de vuelta, dame un respiro antes de otra mazmorra.",
-    "Tienes razón, deja la mochila tranquilo."
+    "Tienes razón, deja la mochila tranquil{oOtro}."
    ]
   },
   {

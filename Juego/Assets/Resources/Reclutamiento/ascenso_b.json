@@ -277,7 +277,7 @@
    "resultado": "acepta",
    "tono": "Neutral",
    "lineas": [
-    "Mira {nombre}, la Corona examina a dos al mismo tiempo. ¿Probamos?",
+    "Mira {nombre}, la Corona examina al grupo entero. ¿Probamos?",
     "Probemos. Prefiero fallar contigo que acertar sol{o}.",
     "Qué bonito, aunque confío en acertar.",
     "Lo haremos, ya verás."
@@ -315,7 +315,7 @@
    "lineas": [
     "¿Has pensado en el rango {rango}, {nombre}? Yo ya no aguanto las ganas.",
     "Pensando tengo meses. Vamos, no me hagas esperar más.",
-    "Nos vemos al amanecer frente al gremio.",
+    "Nos vemos en la plaza.",
     "Con el café en la mano."
    ]
   },
@@ -411,8 +411,8 @@
    "lineas": [
     "Oye, {nombre}, ¿te apuntas al ascenso? Va a estar buenísimo.",
     "Dale, me prendo. Hace rato que quiero subir.",
-    "Entonces mañana a primera hora, no me falles.",
-    "Jamás te fallo. Hasta mañana."
+    "Entonces en la plaza, no me falles.",
+    "Jamás te fallo. Voy."
    ]
   },
   {
@@ -459,8 +459,8 @@
    "lineas": [
     "{nombre}, cuando subamos de rango, me acuerdo de invitarte a cenar.",
     "Eso es cobrar por adelantado. ¡Voy a la prueba!",
-    "Me gusta que seas directo. Mañana a las ocho.",
-    "A las ocho, puntual."
+    "Me gusta que seas direct{oOtro}. Te espero en la plaza.",
+    "En la plaza, puntual."
    ]
   },
   {
@@ -493,7 +493,7 @@
    "resultado": "acepta",
    "tono": "Neutral",
    "lineas": [
-    "Hola {nombre}. Quiero subir de rango y creo que tú eres la pareja ideal.",
+    "Hola {nombre}. Quiero subir de rango y creo que tú eres la compañía ideal.",
     "Qué responsabilidad. Intentaré no defraudar.",
     "Tranquil{oOtro}. Solo hay que llegar al final.",
     "Llegamos, lo prometo."
@@ -915,7 +915,7 @@
    "lineas": [
     "¿Subimos a rango {rango}, {nombre}? Nos falta tu {claseOtro}.",
     "Vengo llegando del camino, todavía ni cobré el encargo anterior.",
-    "Ve a cobrar tranquilo, después hablamos."
+    "Ve a cobrar tranquil{oOtro}, después hablamos."
    ]
   },
   {

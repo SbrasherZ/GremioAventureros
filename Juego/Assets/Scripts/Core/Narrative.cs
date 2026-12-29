@@ -163,12 +163,26 @@ namespace AdventurersGuild.Core
         {
             Reports++;
             LastUsed.Clear();
+            if (r.Outcome.Dead.Count > 0) r = OfSurvivors(r);
+            if (r.Party.Count == 0) return fallback;
             var baseSlots = BaseSlots(r, rng);
             var lead = r.Party.FirstOrDefault(a => a.ViewerId != null) ?? r.Party[rng.Next(r.Party.Count)];
             string main = Main(r, lead, baseSlots, rng);
             if (main == null) { Fallbacks++; return fallback; }
             string color = Color(r, baseSlots, rng);
             return color == null ? main : main + " " + color;
+        }
+
+        // Hardcore: the story is told of those who came back; a death has its own line, and nobody returns from it.
+        static MissionReport OfSurvivors(MissionReport r)
+        {
+            var dead = r.Outcome.Dead;
+            var told = new MissionReport { Mission = r.Mission, Party = r.Party.Where(a => !dead.Contains(a)).ToList(), Outcome = r.Outcome, Haul = r.Haul, Place = r.Place };
+            told.Found.AddRange(r.Found.Where(f => !dead.Contains(f.who)));
+            told.Lost.AddRange(r.Lost.Where(l => !dead.Contains(l.who)));
+            told.LeveledUp.AddRange(r.LeveledUp.Where(a => !dead.Contains(a)));
+            told.FirstVictory.AddRange(r.FirstVictory.Where(a => !dead.Contains(a)));
+            return told;
         }
 
         string Main(MissionReport r, Adventurer lead, Dictionary<string, string> baseSlots, Random rng)
@@ -204,7 +218,7 @@ namespace AdventurersGuild.Core
                 }
 
             // Moments that applied: always told when one decided the result, otherwise most of the time.
-            var moments = r.Outcome.Moments;
+            var moments = r.Outcome.Moments.FindAll(x => !r.Outcome.Dead.Contains(x.A) && !r.Outcome.Dead.Contains(x.B));
             if (moments.Count > 0 && (r.Outcome.Decisive || moments.Exists(x => x.Decisive) || rng.NextDouble() < MomentChance))
                 foreach (var m in moments.OrderBy(x => x.Decisive ? 0 : 1).ThenBy(_ => rng.Next()).ToList())
                 {

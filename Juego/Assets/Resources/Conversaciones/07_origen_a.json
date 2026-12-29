@@ -247,7 +247,7 @@
 "afinidadMax": 100,
 "lineas": [
 "Che, ¿qué carajo es ese bicho verde que se me pegó a la bota?",
-"Es un slime, tranquilo. En mi tierra eso sería juguete de niños.",
+"Es un slime, tranquil{oOtro}. En mi tierra eso sería juguete de niños.",
 "Juguete que me está comiendo la suela. ¡Sacámelo!"
 ]
 },
@@ -624,7 +624,7 @@
 "afinidadMax": 100,
 "lineas": [
 "¿Qué harías primero si el gremio te pagara en dólares?",
-"Compraría una pizza grande y me comería toda sola sin compartir.",
+"Compraría una pizza grande y me la comería entera sin compartir.",
 "Eso sí es una meta de vida. Te sigo."
 ]
 },

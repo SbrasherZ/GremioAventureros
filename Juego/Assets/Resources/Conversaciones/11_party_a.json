@@ -92,7 +92,7 @@
 "lineas": [
 "Voy a una misión de rango E y estoy un poco nervios{o}. ¿Vienes?",
 "Tranquil{oOtro}, yo voy contigo. Soy {clase}, no es que sea muy valiente.",
-"Con eso me basta, no quiero ir solo.",
+"Con eso me basta, no quiero ir sol{o}.",
 "Entonces dos nerviosos juntos: seguro sale bien."
 ]
 },
@@ -404,7 +404,7 @@
 "lineas": [
 "Siendo {claseOtro}, ¿qué es lo que más temes en una mazmorra?",
 "Los pasillos largos y oscuros. Me recuerdan a mi edificio sin luz.",
-"Jaja, a mí los techos bajos. Pero contigo me siento más tranquilo.",
+"Jaja, a mí los techos bajos. Pero contigo me siento más tranquil{o}.",
 "Y yo contigo, así que juntos es mejor."
 ]
 },
@@ -510,7 +510,7 @@
 "afinidadMin": -100,
 "afinidadMax": 100,
 "lineas": [
-"Gracias por invitarme, pero prefiero ir solo.",
+"Gracias por invitarme, pero prefiero ir sol{o}.",
 "Entiendo. A mucha gente le pasa lo mismo.",
 "No es nada contra ustedes, solo me concentro mejor así.",
 "Sin rencores. Si cambias de idea, avísame."
@@ -633,7 +633,7 @@
 "¿A qué hora salimos? Soy {clase} y me duermo temprano.",
 "A las seis, no antes. Los goblins no se levantan antes.",
 "Menos mal, en mi trabajo anterior ya madrugaba demasiado.",
-"Tranquilo, aquí madrugar es solo por el pan caliente."
+"Tranquil{oOtro}, aquí madrugar es solo por el pan caliente."
 ]
 },
 {

@@ -178,7 +178,7 @@
 "Quiero un buen par de guantes para pelear.",
 "Los míos están rotos de los dedos.",
 "Pues pide un par prestado, mientras tanto.",
-"Ni loco, que los prestados siempre huelen raro."
+"Ni loc{o}, que los prestados siempre huelen raro."
 ]
 },
 {
@@ -199,7 +199,7 @@
 "afinidadMin": -100,
 "afinidadMax": 100,
 "lineas": [
-"Dime que no soy el único que extraña la música.",
+"Dime que alguien más extraña la música.",
 "Para nada. Yo extraño hasta la del ascensor.",
 "Yo tatareo una a veces cuando camino por el bosque.",
 "Tatarea fuerte, que los goblins se asusten."

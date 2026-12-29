@@ -349,7 +349,7 @@
 "afinidadMax": 100,
 "lineas": [
 "Hoy escuché que había un dragón en la montaña.",
-"Lo dices tan tranquilo. ¿Y si es verdad?",
+"Lo dices tan tranquil{oOtro}. ¿Y si es verdad?",
 "Si es verdad, yo me mudo de pueblo."
 ]
 },
@@ -458,7 +458,7 @@
 "afinidadMin": -100,
 "afinidadMax": 100,
 "lineas": [
-"Llegué a casa con el casco abollado y orgulloso.",
+"Llegué a casa con el casco abollado y orgullos{o}.",
 "¿Qué te golpeó?",
 "Una rama. Pero se lo cuento a todos como si fuera un ogro."
 ]

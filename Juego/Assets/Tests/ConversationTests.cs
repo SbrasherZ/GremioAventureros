@@ -55,6 +55,28 @@ namespace AdventurersGuild.Tests
             }
         }
 
+        // What a talk says about oneself, or of whoever listens, goes in their gender: {o} and {oOtro}, never one written down.
+        [Test]
+        public void NobodyIsGivenAFixedGender()
+        {
+            string[] fixedOnes =
+            {
+                "Me siento millonario", "Me siento un inútil", " ir solo", "estar solo", "estoy agotada", "Estoy corto", "ando corto", "el más feliz", "Me sentí seguro", "siento más tranquilo",
+                "soy el único", "estaba loca", "jefa de grupo", "tú solo.", "Ve tranquilo", "ve tranquilo", "tú mismo", "Qué amargado", "Eres un grande", "mi mejor amigo en este", "Era mi compañero",
+            };
+            var said = LoadAll().Concat(LoadRecruitment()).SelectMany(c => c.lineas).Where(l => fixedOnes.Any(l.Contains)).ToList();
+            Assert.IsEmpty(said, string.Join(" | ", said));
+        }
+
+        // The party of an ascension is of four and leaves from the square at once.
+        [Test]
+        public void AnAscensionTalkAgreesWithTheParty()
+        {
+            string[] false_ = { "de a dos", "pide dos", "exige dos", "examina a dos", "ormamos pareja", "ñana", "A las ocho", "en dos días", "esta noche.", "al amanecer" };
+            var said = LoadRecruitment().Where(c => c.resultado == "acepta" && c.tipo.StartsWith("ascenso")).SelectMany(c => c.lineas).Where(l => false_.Any(l.Contains)).ToList();
+            Assert.IsEmpty(said, string.Join(" | ", said));
+        }
+
         static List<Conversation> LoadRecruitment() =>
             Resources.LoadAll<TextAsset>("Reclutamiento").SelectMany(f => Conversations.Parse(f.text).conversaciones).ToList();
 

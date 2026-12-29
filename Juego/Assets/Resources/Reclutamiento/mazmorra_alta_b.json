@@ -52,7 +52,7 @@
    "lineas": [
     "Sé que rango {rango} impone, pero en grupo se maneja. ¿Vienes?",
     "Si nos organizamos bien, no es tan temible. Va.",
-    "Eso mismo pensaba. Organicemos esta noche."
+    "Eso mismo pensaba. Nos juntamos en la plaza."
    ]
   },
   {
@@ -117,7 +117,7 @@
    "lineas": [
     "Esto es entrar y no mirar atrás. Rango {rango}. ¿Vienes?",
     "Miraré atrás solo para asegurarme de que me sigas. Voy.",
-    "Ja, tranquilo, no me quedo."
+    "Ja, tranquil{oOtro}, no me quedo."
    ]
   },
   {
@@ -844,7 +844,7 @@
    "lineas": [
     "Me falta un{aOtro} {claseOtro} para {mision}. ¿Te animas a rango {rango}?",
     "Vengo volviendo del camino con los pies destruidos. Dame un rato.",
-    "Descansa tranquilo, ya busco a otro."
+    "Descansa tranquil{oOtro}, ya busco a otro."
    ]
   },
   {
@@ -856,7 +856,7 @@
    "lineas": [
     "¡{nombre}! ¿Te sumas a {mision}, rango {rango}?",
     "Recién regreso al salón, todavía tengo que liquidar lo que traje.",
-    "Ve al mostrador tranquilo."
+    "Ve al mostrador tranquil{oOtro}."
    ]
   },
   {

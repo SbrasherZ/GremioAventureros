@@ -112,6 +112,7 @@ namespace AdventurersGuild.Core
                 part = Strip(part, NotPrefix, out bool not);
                 part = Strip(part, ListenerPrefix, out bool ofListener);
                 var who = ofListener ? listener : speaker;
+                if (part == "pareja" && who != null && g.PartnerOf(who) is Adventurer partner && (partner == speaker || partner == listener)) return false; // these talks speak of the partner to somebody else
                 bool holds;
                 if (part.StartsWith(KingdomPrefix, StringComparison.Ordinal)) holds = g.Kingdom.ToString() == part.Substring(KingdomPrefix.Length);
                 else if (OfGuild.TryGetValue(part, out var ofGuild)) holds = ofGuild(g);

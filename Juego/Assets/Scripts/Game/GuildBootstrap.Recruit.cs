@@ -536,7 +536,7 @@ public partial class GuildBootstrap
         recruitTalkData = new Dictionary<string, string>
         {
             ["mision"] = partyMission.Name,
-            ["rango"] = partyMission.Rank.ToString(),
+            ["rango"] = (partyMission.IsAscension ? partyMission.Rank + 1 : partyMission.Rank).ToString(), // an ascension is spoken of by the rank they go for
             ["otro"] = FrictionMember(candidate.Data)?.Data.ShownName ?? "ese",
         };
         recruitTalkTurn = 0;

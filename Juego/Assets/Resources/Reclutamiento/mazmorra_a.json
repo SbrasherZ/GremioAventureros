@@ -34,7 +34,7 @@
     "Mi espada abre paso y tú mantienes a todos en pie. ¿Vamos a {mision}?",
     "Una espada que va de frente necesita remiendos después. Cuenta conmigo.",
     "Perfecto, {nombre}. Yo me como los golpes y tú las curas.",
-    "Trato hecho. Pero no te lances solo, ¿eh?"
+    "Trato hecho. Pero no te lances sol{oOtro}, ¿eh?"
    ]
   },
   {
@@ -468,7 +468,7 @@
    "lineas": [
     "Con mi escudo al frente, tu magia no tiene que preocuparse por nada. ¿Vamos a {mision}?",
     "Que alguien me cuide mientras hechizo es un sueño. Voy.",
-    "Detrás de mi escudo estarás más seguro que en casa.",
+    "Detrás de mi escudo estarás más segur{oOtro} que en casa.",
     "Eso lo verifico yo mismo en la mazmorra, ja."
    ]
   },
@@ -939,7 +939,7 @@
    "lineas": [
     "¡{nombre}! ¿Te sumas a {mision}?",
     "Recién vuelvo de afuera, dame un rato para pasar por el mostrador.",
-    "Tienes razón, entrega tus cosas tranquilo."
+    "Tienes razón, entrega tus cosas tranquil{oOtro}."
    ]
   },
   {

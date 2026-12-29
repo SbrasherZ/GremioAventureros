@@ -2339,7 +2339,7 @@ public partial class GuildBootstrap : MonoBehaviour
             Log(m.IsDungeon
                 ? $"{a.ShownName} murió en {m.Name}; la mazmorra de rango {m.Rank} ahora es más peligrosa (x{guild.DangerOf(m.Rank):0.00})"
                 : $"{a.ShownName} murió en {m.Name}", LogTab.Deaths, a);
-            guild.Bury(a, $"{a.ShownName} murió en «{m.Name}»");
+            guild.Bury(a, $"{a.ShownName} murió en «{m.Name}»", guild.MemoryPlaceOf(m));
             if (home != null)
                 Log($"La parcela {home.Plot + 1}{DistrictSuffix(home.Plot)} de {a.ShownName} vuelve al gremio y queda en venta por {Currency.Format(ResalePriceFor(home))}", LogTab.Town, a);
             TellViewer(a, $"murió en «{m.Name}»" + (story != null ? $". {story}" : "") + "; puedes volver a entrar con !unirse");
@@ -2839,10 +2839,11 @@ public partial class GuildBootstrap : MonoBehaviour
         guild.News.Hear(r, guild.Day);
         if (m.Personal)
         {
-            string personalStory = success ? null
-                : r.Party.Count > 1
-                    ? $"{Narrator.Names(r.Party)} se cruzaron con un animal salvaje cerca del pueblo y volvieron a medias."
-                    : $"{r.Party[0].ShownName} se cruzó con un animal salvaje cerca del pueblo y volvió a medias.";
+            var back = r.Party.Where(a => !r.Outcome.Dead.Contains(a)).ToList(); // each death has its own line
+            string personalStory = success || back.Count == 0 ? null
+                : back.Count > 1
+                    ? $"{Narrator.Names(back)} se cruzaron con un animal salvaje cerca del pueblo y volvieron a medias."
+                    : $"{back[0].ShownName} se cruzó con un animal salvaje cerca del pueblo y volvió a medias.";
             if (personalStory != null)
             {
                 Log("   " + personalStory, actor: r.Party.Count == 1 ? r.Party[0] : null);
@@ -2855,6 +2856,7 @@ public partial class GuildBootstrap : MonoBehaviour
         for (int i = 0; i < r.Party.Count; i++)
         {
             var a = r.Party[i];
+            if (r.Outcome.Dead.Contains(a)) continue;
             if (a.Rank == rankBefore[i] && a.Level > levelBefore[i]) r.LeveledUp.Add(a);
             if (success && a.ViewerId != null && rankBefore[i] == Rank.F && levelBefore[i] == 1) r.FirstVictory.Add(a);
         }

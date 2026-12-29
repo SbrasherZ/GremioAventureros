@@ -1601,7 +1601,7 @@ namespace AdventurersGuild.Core
         }
 
         // Someone died: remove from the guild and its relationships, record a deed, and put any home up for resale.
-        public void Bury(Adventurer a, string deed = null)
+        public void Bury(Adventurer a, string deed = null, string place = null)
         {
             if (a == null) return;
             foreach (var other in Adventurers)
@@ -1609,7 +1609,7 @@ namespace AdventurersGuild.Core
                 if (other == null || other == a) continue;
                 if (Affinity(other, a) >= FriendAffinity || AreCouple(other, a))
                 {
-                    other.Memories.Add(MemoryKind.FriendDied, a.Name, null, Day, Feeling.Affection, MemoryWeights.FriendDied);
+                    other.Memories.Add(MemoryKind.FriendDied, a.Name, place, Day, Feeling.Affection, MemoryWeights.FriendDied);
                     AddHappiness(other, FriendDiedHappiness);
                     Feel(other, MoodCause.FriendDied, a.Name);
                 }
