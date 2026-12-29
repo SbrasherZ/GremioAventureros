@@ -63,8 +63,8 @@ namespace AdventurersGuild.Core.Tests
             var rng = new System.Random(4);
             for (int i = 0; i < 600; i++)
             {
-                var e = guild.RollBoardErrand(Rank.F, true, rng);
-                if (e.Night) StringAssert.DoesNotContain("plena luz", e.Body, e.TemplateId);
+                var e = guild.Job(Rank.F, "Encargo", night: true, rng: rng).Errand;
+                if (e != null && e.Night) StringAssert.DoesNotContain("plena luz", e.Body, e.TemplateId);
             }
         }
     }
