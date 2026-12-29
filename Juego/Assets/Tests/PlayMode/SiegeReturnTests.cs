@@ -68,10 +68,12 @@ public class SiegeReturnTests : GuildSceneFixture
         Assert.IsTrue(arena.Player.Alive);
         Assert.Greater(arena.Player.Health, arena.Player.MaxHealth * 0.5f, "whole, less what the invaders took since");
 
-        // Past the practice arena's restart (2.5 s): still the siege, and no wave of slimes on top of it.
+        // Past the practice arena's restart (2.5 s): still the siege and its invaders. That restart would destroy them all.
+        var invaders = arena.Enemies.FindAll(e => e && !e.Ally);
+        Assert.IsNotEmpty(invaders);
         yield return new WaitForSecondsRealtime(3f);
         Assert.IsTrue(arena.InSiege);
-        Assert.IsFalse(arena.Enemies.Exists(e => e && !e.Ally && e.Spec.Species == Species.Slime));
+        Assert.IsTrue(invaders.Exists(e => e), "the practice wave replaced the invaders");
         ArenaBootstrap.ToGuild();
         yield return WaitFor(() => Object.FindAnyObjectByType<GuildBootstrap>() && ArenaBootstrap.ReturningSiege == null, "the hall");
     }
