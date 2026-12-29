@@ -3672,18 +3672,21 @@ public sealed class ArenaEnemy : MonoBehaviour
         away.y = 0;
         away = away.sqrMagnitude > 1e-6f ? away.normalized : -Facing;
         bool open = State == EnemyState.Stagger || Downed;
+        bool behind = Vector3.Angle(Facing, -away) > CombatTuning.BehindAngle; // as TakeBlow: the front armour does not cover its back
+        playerFocus = this; // the companions' focus, as with any other blow
+        playerFocusAt = Time.time;
         b = ApplyAmbush(b, from, by: null);
-        if (withWeapon) b = PlayerBlow(b, open, behind: false);
+        if (withWeapon) b = PlayerBlow(b, open, behind);
         else
             b = b.Times(arena.Player.Passives.TargetFactor(this, open || Statuses.Stunned)
                 * arena.Player.Passives.AfflictedTargetFactor(Statuses)); // only the player shoves
-        var wound = CombatRules.DamageTo(Spec, b, false, open, false);
+        var wound = CombatRules.DamageTo(Spec, b, behind, open, false);
         if (Buffs.DamageTakenFactor != 1 || Barrier.Active)
             wound = new Wound(ThroughBarrier(wound.Damage * Buffs.DamageTakenFactor), wound.Deflected, wound.GuardBroken);
         LastDamageTaken = wound.Damage;
         Health -= wound.Damage;
         if (wound.Damage > 0) passives?.TookHit(Time.timeAsDouble);
-        arena.Struck(this, b, wound, false);
+        arena.Struck(this, b, wound, behind);
         if (withWeapon && wound.Damage > 0) PlayerHitEffects(b, wound, pierce: false);
         Flash(true);
         arena.Fx.Impact(Center - away * Radius * 0.8f, away + Vector3.up * 0.3f, false, Spec.Species == Species.Slime, Spec.Element);
