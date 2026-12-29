@@ -545,7 +545,7 @@ public partial class GuildBootstrap
             ReturnMissionToBoard(mission);
             ShowFloatingNote(AdventurerMode
                 ? "La misión preparada ya no está disponible; toma otra del tablón"
-                : "La misión preparada ya no está disponible; elegí otra (tecla O)");
+                : "La misión preparada ya no está disponible; elige otra (tecla O)");
             return;
         }
 
@@ -561,7 +561,7 @@ public partial class GuildBootstrap
                 ReturnMissionToBoard(mission);
                 ShowFloatingNote(AdventurerMode
                     ? "Los aventureros elegidos ya no están listos; arma otro grupo desde el tablón"
-                    : "Los aventureros elegidos ya no están listos; elegí otra vez (tecla O)");
+                    : "Los aventureros elegidos ya no están listos; elige otra vez (tecla O)");
                 return;
             }
             departing.Add(npc);
@@ -730,6 +730,8 @@ public partial class GuildBootstrap
             returnTitle = Loc.IsEnglish ? $"OUTING ABANDONED · [{mission.Rank}] {mission.Name}" : $"SALIDA ABANDONADA · [{mission.Rank}] {mission.Name}";
             if (guild.PlayerAdventurer is Adventurer abandonedPlayer && playerKillExperience > 0)
                 returnCompanionLines.Add(Loc.IsEnglish ? $"{abandonedPlayer.ShownName} (you): returned · +{playerKillExperience} XP · no pay" : $"{abandonedPlayer.ShownName} (tú): volvió · +{playerKillExperience} exp · sin paga");
+            else if (guild.PlayerAdventurer == null)
+                returnCompanionLines.Add(Loc.IsEnglish ? $"Guildmaster: returned · +{playerKillExperience} XP · no pay" : $"Jefe: volvió · +{playerKillExperience} exp · sin paga");
             for (int i = 0; i < partyOut.Length; i++)
             {
                 var a = partyOut[i];
@@ -878,12 +880,18 @@ public partial class GuildBootstrap
                     : (Loc.IsEnglish ? $"Weapons to storage (bag full): {joined}" : $"Armas al almacén (mochila llena): {joined}"));
             }
 
+            if (ret.Haul != null && ret.Haul.Armour.Count > 0) // always to the guild's store: nobody has one of their own
+            {
+                string joined = string.Join(", ", ret.Haul.Armour.ConvertAll(p => $"{GearText.Name(p)} [{DisplayText.Of(p.Rarity)}]"));
+                Log($"   Armaduras al almacén (no entraron en la mochila): {joined}");
+                returnHaulLines.Add(Loc.IsEnglish ? $"Armour to storage (bag full): {joined}" : $"Armaduras al almacén (mochila llena): {joined}");
+            }
+
             if (ret.Haul != null && ret.Haul.HasCore)
             {
                 var coreTier = CoreRules.RollTierForRank(mission.Rank, rng);
                 string shardId = CoreRules.ShardIdForTier(coreTier);
-                if (guild.PlayerGear.AddResource(shardId, 1) == 0)
-                    guild.Stock[shardId] = guild.Stock.TryGetValue(shardId, out int curShard) ? curShard + 1 : 1;
+                guild.PackOrStock(shardId, 1);
                 Log($"   +1 {CoreRules.ShardDisplayName(coreTier)} (todo el grupo recibió 1 fragmento · 3 = 1 núcleo)");
                 ReturnSummaryHasCrownBlock = true;
                 int repDelta = guild.Reputation - guildRepBefore;
@@ -925,7 +933,9 @@ public partial class GuildBootstrap
                     returnCompanionLines.Add(Loc.IsEnglish ? $"{a.ShownName}: returned · +{killXp} XP · no pay{lvlNote}" : $"{a.ShownName}: volvió · +{killXp} exp · sin paga{lvlNote}");
                 }
             }
-            if (playerAdv == null) returnCompanionLines.Insert(0, Loc.IsEnglish ? $"Guildmaster: returned · +{playerKillExperience} XP · no pay" : $"Jefe: volvió · +{playerKillExperience} exp · sin paga");
+            returnCompanionLines.Insert(0, Loc.IsEnglish
+                ? $"{(playerAdv == null ? "Guildmaster" : playerAdv.ShownName + " (you)")}: returned · +{playerKillExperience} XP · no pay"
+                : $"{(playerAdv == null ? "Jefe" : playerAdv.ShownName + " (tú)")}: volvió · +{playerKillExperience} exp · sin paga");
             returnHaulLines.Add(Loc.T("Sin paga; se pierde el botín que no entró en tu mochila (lo de la mochila sigue contigo).", "No pay; unbagged loot was lost (everything in your backpack was kept)."));
             foreach (var t in outcome.Stolen)
             {
@@ -1053,7 +1063,7 @@ public partial class GuildBootstrap
         }
         else
         {
-            int wagesPaid = livingParty.Count > 0 ? totalPaid : 0;
+            int wagesPaid = livingParty.Count > 0 || outcome.BossPay > 0 ? totalPaid : 0; // the Boss alone takes a wage too
             Log($"Encargo · {mission.Name} · {DisplayText.Of(outcome.Result)} · la Corona pagó {Currency.Format(outcome.Profit + wagesPaid)}, quedan {Currency.Format(outcome.Profit)} al gremio"
                 + Withholding(debtBefore) + TavernNote(outcome));
         }

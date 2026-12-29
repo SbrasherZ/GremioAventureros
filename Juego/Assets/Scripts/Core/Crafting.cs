@@ -465,7 +465,7 @@ namespace AdventurersGuild.Core
                     return $"Falta {name} ({have}/{need}).";
                 }
             }
-            if (PlayerGear.RoomFor(recipe.ProductId) < 1)
+            if (PlayerGear.RoomFor(recipe.ProductId) < 1 && (guildStock || recipe.Inputs.Sum(i => PlayerGear.CountCellsFreedByRemoving(i.resourceId, i.units)) < 1))
                 return "Sin espacio en la mochila.";
             return null;
         }
@@ -497,6 +497,10 @@ namespace AdventurersGuild.Core
             return true;
         }
 
+        // Mana and vigor potions go in the pack and only leave through its shop: without one it would brew them for ever.
+        static bool CarriesEnough(Adventurer alchemist, CraftRecipe recipe) =>
+            (recipe == MinorManaPotionRecipe || recipe == MinorVigorPotionRecipe) && PackCount(alchemist, recipe.ProductId) >= AlchemistStockPotions;
+
         public CraftRecipe PickNpcBrewRecipe(Adventurer alchemist)
         {
             if (alchemist == null || alchemist.MainJobLevel(MainJob.Alchemist) <= 0) return null;
@@ -504,8 +508,8 @@ namespace AdventurersGuild.Core
                 return MinorPotionRecipe;
             if (alchemist.Antidotes < 2 && NpcHasPotionInputs(alchemist, AntidoteRecipe))
                 return AntidoteRecipe;
-            if (NpcHasPotionInputs(alchemist, MinorManaPotionRecipe)) return MinorManaPotionRecipe;
-            if (NpcHasPotionInputs(alchemist, MinorVigorPotionRecipe)) return MinorVigorPotionRecipe;
+            if (!CarriesEnough(alchemist, MinorManaPotionRecipe) && NpcHasPotionInputs(alchemist, MinorManaPotionRecipe)) return MinorManaPotionRecipe;
+            if (!CarriesEnough(alchemist, MinorVigorPotionRecipe) && NpcHasPotionInputs(alchemist, MinorVigorPotionRecipe)) return MinorVigorPotionRecipe;
             if (NpcHasPotionInputs(alchemist, MinorPotionRecipe)) return MinorPotionRecipe;
             if (NpcHasPotionInputs(alchemist, AntidoteRecipe)) return AntidoteRecipe;
             return null;
@@ -536,6 +540,7 @@ namespace AdventurersGuild.Core
             {
                 if (recipe == AntidoteRecipe && alchemist.Antidotes >= 2) continue;
                 if (recipe == MinorPotionRecipe && alchemist.Potions >= AlchemistStockPotions) continue;
+                if (CarriesEnough(alchemist, recipe)) continue;
                 var plan = new List<(string id, int missing, int cost)>();
                 int totalCost = 0;
                 bool possible = true;
