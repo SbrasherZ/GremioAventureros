@@ -157,6 +157,7 @@ namespace AdventurersGuild.Core
         TradeOffer TorchDeal(Adventurer a)
         {
             if (a == null || a == PlayerAdventurer || a.ClassPending || a.HasTorch) return null;
+            if (a.Water <= 0 && a.EmptyCanteens <= 0) return null; // water first: with no canteens left to sell it keeps its money for one
             if (a.OffHand != null || a.MainHand?.Hands == Handedness.TwoHanded) return null;
             if (a.Experience <= 0 && a.Level <= 1 && a.Rank == Rank.F) return null;
             int price = ShowcasePrice(Story?.FindResource(ShowcaseTuning.TorchId));

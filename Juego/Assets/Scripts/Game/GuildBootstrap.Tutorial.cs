@@ -672,7 +672,7 @@ public partial class GuildBootstrap
                 }
                 else
                 {
-                    body = "Ve a tu escritorio, siéntate en el Sillón del Jefe (E) y aprieta E otra vez. (Esc → Saltar tutorial)";
+                    body = (building ? "Aprieta B para dejar de construir. " : "") + "Ve a tu escritorio, siéntate en el Sillón del Jefe (E) y aprieta E otra vez. (Esc → Saltar tutorial)";
                     if (GuildHall.BossChairSpot != Vector3.zero)
                     {
                         Vector3 d = GuildHall.BossChairSpot - player.transform.position;

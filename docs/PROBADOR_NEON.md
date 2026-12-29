@@ -12,7 +12,7 @@ Para Gemini Neon en Antigravity, en la PC del autor. Duet programa en la nube y 
 - «Pasa» solo si viste el resultado en el XML. Copia el error exacto cuando falle.
 
 ## Preparación (una sola vez)
-1. Comprueba que `overhaul/v0.2.5` en GitHub dice `ReleaseVersion` 0.4.0 en `Juego/Assets/Editor/ReleaseBuild.cs`. Si no, detente y avisa.
+1. Comprueba que `overhaul/v0.2.5` en GitHub dice `ReleaseVersion` 0.4.0 o mayor en `Juego/Assets/Editor/ReleaseBuild.cs`. Si no, detente y avisa.
 2. Desde `E:\GremioAventureros_v025`: `git fetch origin` y `git worktree add D:\GremioPruebas -b pruebas/duet origin/overhaul/v0.2.5`.
 3. La primera vez que Unity abra esa carpeta importa todo: puede tardar mucho. Es normal.
 

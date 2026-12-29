@@ -51,6 +51,8 @@ namespace AdventurersGuild.Core
                 var wish = new Wish(a, a.MainHand != null && a.CanWield(a.MainHand) ? a.MainHand.Family : ClassWeapons.Of(a.Class)[0]);
                 if (!Refused(wish)) return wish;
             }
+            // Nobody asks for armour in a guild that has never dealt in it: a new Boss cannot afford the Crown's pack yet.
+            if (!CrownArmourPack && ArmourStorage.Count == 0 && ArmourSaleList.Count == 0) return null;
             var weight = ArmouryTuning.CrownWeightOf(a);
             foreach (var slot in ArmouryTuning.BuyOrder)
             {

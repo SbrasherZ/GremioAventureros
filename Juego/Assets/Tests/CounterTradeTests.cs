@@ -31,6 +31,20 @@ namespace AdventurersGuild.Core.Tests
         static (string, int)[] Items(TradeOffer o) => o.Items.Select(i => (i.resourceId, i.units)).ToArray();
 
         [Test]
+        public void WithoutACanteenItWantsOneAndNeverATorchFirst()
+        {
+            var g = NewGuild();
+            var a = Add(g, "Mira", copper: 5000, water: 0);
+            a.Experience = 50;
+            Assert.AreEqual(ShowcaseTuning.CanteenId, g.NextTradeOffer(a).Items[0].resourceId);
+            g.ShelfUnits[ShowcaseTuning.CanteenId] = 0;
+            Assert.IsFalse(g.NextTradeOffer(a)?.Items.Any(i => i.resourceId == ShowcaseTuning.TorchId) ?? false, "none left: it keeps its money");
+            a.Water = 1;
+            (g.CounterApprovalNeeded, g.BossAtShop) = (false, true);
+            Assert.IsTrue(g.TryBuyTorch(a), "with water, a torch");
+        }
+
+        [Test]
         public void SellPackKeepsTheUnitsOnlyWhileTheBossHasToApprove()
         {
             var g = NewGuild();

@@ -2728,8 +2728,7 @@ public partial class GuildBootstrap : MonoBehaviour
 
     // Why the player cannot bake a loaf right now; null when they can.
     string CookBlocker() =>
-        guild.PlayerMainJobLevel(MainJob.Cook) <= 0 ? "Necesitas el Libro de Cocinero Principiante."
-        : guild.PlayerGear.CountResource(NeedsTuning.WheatId) < NeedsTuning.WheatPerBread ? $"Necesitas {NeedsTuning.WheatPerBread} fardos de trigo."
+        guild.PlayerGear.CountResource(NeedsTuning.WheatId) < NeedsTuning.WheatPerBread ? $"Necesitas {NeedsTuning.WheatPerBread} fardos de trigo."
         : guild.CanCook(guild.PlayerAdventurer) ? null : "Sin espacio en la mochila.";
 
     void CancelPlayerCooking()

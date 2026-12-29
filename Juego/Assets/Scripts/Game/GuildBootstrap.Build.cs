@@ -167,7 +167,6 @@ public partial class GuildBootstrap
     static string NameOf(int entry) => Catalog[entry].building is Building b ? DisplayText.Of(b) : FurnitureLabel(Catalog[entry].model);
     int CostOf(int entry)
     {
-        if (Catalog[entry].building == Building.MissionBoard && !GuildHall.HallBoard) return 0;
         return Catalog[entry].building is Building b
             ? (guild != null ? guild.CostOf(b) : Guild.Cost(b))
             : (guild != null ? guild.DecorationCost(Catalog[entry].cost) : Catalog[entry].cost);

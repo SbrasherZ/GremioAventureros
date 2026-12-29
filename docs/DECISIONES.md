@@ -1386,3 +1386,13 @@ Murallas, también aprobadas («sí, dejá así las murallas»): la plata queda 
 - **Aviso de golpe y parry nuevos** (autor: «ese círculo no me gusta… ni siquiera pude hacer un parry»; referencia: Silver Palace). La bola brillante pasa a ser una **estrella de cuatro puntas** (`CombatStar`), sola imagen y sonido, sin tocar reglas ni daño. **Dorada con campanita**: se le hace parry, y su mayor brillo es el momento de levantar la guardia. **Roja con doble golpe grave**: no se para, se esquiva. **Pálida y chica**: golpe básico, solo se bloquea (antes todos brillaban igual, en amarillo). Un rayo largo señala el lado hacia donde hay que mirar. El aviso sale 0,48 s antes (antes 0,25). El ataque cargado del jugador muestra la misma estrella y una nota más aguda por nivel. El parry logrado: destello dorado, chispas y sonido propio, sin aros. La ventana de parry sigue en 0,18 s.
 - **El arco se tensa hasta la oreja** (autor: «no estira hasta atrás la cuerda»): la mano se quedaba delante del mentón con el codo caído. Ancla −0,05 (antes +0,06), arco a 0,54 (antes 0,48), línea 0,12 al costado (antes 0,08), codo atrás y alto (`AdventurerFigure.SnapBow`).
 - **La marca del suelo** donde cae un golpe pasa de aro grueso amarillo a línea fina con muescas hacia adentro.
+
+### 2026-12-28, primeras notas del autor jugando la 0.4.0 (van en la próxima versión; 0.4.1 no se publica sola)
+- **Primer tablón gratis de verdad** (`Guild.CostOf`): decía 0 y cobraba 150. Quitarlo no devuelve dinero.
+- **Escritorio del Jefe**: el modelo venía girado, los cajones miran ahora al sillón.
+- **Mochila**: clic derecho sobre comida o agua la consume; sobre una poción, la pone en la barra 6-9. Al arrastrar, los cuadros 6-9 brillan en dorado, aceptan el objeto también un poco afuera y lo colocan al instante de soltar.
+- **Compras**: quien no tiene cantimplora no gasta en antorchas, aunque no queden cantimploras. Nadie pide armaduras hasta que el gremio tenga alguna o haya comprado el lote de la Corona.
+- **Piel de las aventureras** (autor: más parecidas al anime, sin quitar ninguna): de cada 100, de más clara a más oscura, 34, 28, 18, 10, 5, 3 y 2; antes las siete salían igual (14). Los hombres, sin cambio.
+- **Efectos activos** (Equipo, junto al personaje): sed, hambre, plato comido y banquete, cada uno con sus porcentajes. Sed y hambre penalizan desde 50 hacia abajo.
+- **Pan sin libro para el jugador** (autor): se hornea en la fogata o en la cocina sin saber el oficio, y así no da experiencia. El Libro de Cocinero queda para los demás platos. Los NPC siguen igual: el gremio nombra solo a sus cocineros.
+- **Galería limpia** (autor): fuera las capturas de armaduras, modelos y animaciones anteriores a la 0.4.0 y el trailer viejo; ver `galeria/LEEME.md`.

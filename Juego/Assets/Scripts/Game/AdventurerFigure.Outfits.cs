@@ -36,6 +36,14 @@ public partial class AdventurerFigure
             new Color(0.99f, 0.86f, 0.76f), new Color(0.96f, 0.79f, 0.66f), new Color(0.9f, 0.7f, 0.54f), new Color(0.8f, 0.58f, 0.41f),
             new Color(0.66f, 0.46f, 0.31f), new Color(0.5f, 0.33f, 0.22f), new Color(0.38f, 0.25f, 0.17f),
         };
+        // Of a hundred women, how many have each skin: mostly fair, as in anime, with every tone still there (author, 2026-12-28).
+        static readonly int[] WomensSkins = { 34, 28, 18, 10, 5, 3, 2 };
+        static int WomensSkin(int roll)
+        {
+            int i = 0;
+            while (roll >= WomensSkins[i]) roll -= WomensSkins[i++];
+            return i;
+        }
         static readonly Color[] NaturalHair =
         {
             new Color(0.08f, 0.07f, 0.07f), new Color(0.2f, 0.13f, 0.08f), new Color(0.38f, 0.24f, 0.13f), new Color(0.56f, 0.24f, 0.1f),
@@ -77,7 +85,7 @@ public partial class AdventurerFigure
             var l = new Look { R = r };
             l.Height = 1.7f + 0.2f * (float)r.NextDouble();
             l.Width = new[] { 0.92f, 1f, 1.1f }[r.Next(3)];
-            l.Skin = Skins[r.Next(Skins.Length)];
+            l.Skin = gender == Gender.Female && attire != Attire.Goblin ? Skins[WomensSkin(r.Next(100))] : Skins[r.Next(Skins.Length)];
             l.Hair = r.NextDouble() < 0.3 ? BrightHair[r.Next(BrightHair.Length)] : NaturalHair[r.Next(NaturalHair.Length)];
             bool gendered = gender.HasValue && attire != Attire.Goblin && attire != Attire.Receptionist && attire != Attire.Worker;
             l.HairStyle = gendered

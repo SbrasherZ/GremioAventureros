@@ -28,6 +28,8 @@ public sealed class QuickBarHud
 
     string dragId;
     int dragFrom = NoSlot;
+    bool dragHeld; // the button has been seen down since the drag began
+    const float DropReach = 26f; // how far over and under the bar a dragged item still lands on it
     readonly GearItem[] icons = new GearItem[QuickBar.Size + 2]; // the health slot, the item slots, the dragged one
 
     // A backpack cell was pressed: its item follows the cursor until the button is let go.
@@ -36,6 +38,7 @@ public sealed class QuickBarHud
         if (Consumables.Find(itemId) == null) return;
         dragId = itemId;
         dragFrom = FromPack;
+        dragHeld = false;
     }
 
     // The item whose key went down this frame, or null: 6-9 for the slots, and with healthKey the best health potion carried
@@ -83,6 +86,7 @@ public sealed class QuickBarHud
         clicked = null;
         var evt = Event.current;
         if (bar == null || carried == null || evt == null) return false;
+        var cursor = evt.mousePosition; // read once: drawing a slanted slot changes GUI.matrix, and Unity recomputes it
         float s = UiTheme.Scale;
         float size = Px(SlotSize), gap = Px(SlotGap);
         var bounds = Bounds(healthSlot);
@@ -95,7 +99,16 @@ public sealed class QuickBarHud
             var r = new Rect(x0 + (i - first) * (size + gap), y, size, size);
             string id = i == HealthSlot ? Consumables.BestHealthPotion(carried)?.Id : bar[i];
             DrawSlot(r, i, id, id != null ? carried(id) : 0, i == HealthSlot ? "Q" : (i + 6).ToString(), story, use, s);
-            if (!r.Contains(evt.mousePosition)) continue;
+            // A dragged item takes the whole strip around the bar, with no dead gaps between the slots.
+            var reach = dragId == null ? r : new Rect(r.x - gap * 0.5f, r.y - Px(DropReach), r.width + gap, r.height + Px(DropReach) * 2f);
+            if (dragId != null && i >= 0)
+            {
+                bool over = reach.Contains(cursor);
+                float glow = over ? 0.55f : 0.14f + 0.10f * Mathf.Sin(Time.unscaledTime * 6f);
+                HudKit.Fill(r, new Color(HudKit.Gold.r, HudKit.Gold.g, HudKit.Gold.b, glow));
+                HudKit.Outline(r, HudKit.Gold, over ? 4f : 2f);
+            }
+            if (!reach.Contains(cursor)) continue;
             hover = i;
             if (evt.type != EventType.MouseDown) continue;
             if (evt.button == 1 && i >= 0)
@@ -108,12 +121,15 @@ public sealed class QuickBarHud
             {
                 dragId = id;
                 dragFrom = i;
+                dragHeld = false;
                 evt.Use();
             }
         }
 
-        // rawType: the backpack cell that started the drag owns the release and has already used the event.
-        if (dragId != null && evt.rawType == EventType.MouseUp && evt.button == 0)
+        // Let go: by its event, or by the button itself when the backpack cell that started the drag has kept the event.
+        bool down = Mouse.current != null && Mouse.current.leftButton.isPressed;
+        dragHeld |= down;
+        if (dragId != null && (evt.rawType == EventType.MouseUp && evt.button == 0 || evt.type == EventType.Repaint && dragHeld && !down))
         {
             if (hover != NoSlot && hover == dragFrom) clicked = dragId;
             else if (hover >= 0 && dragFrom >= 0) changed |= bar.Swap(dragFrom, hover);
@@ -123,14 +139,10 @@ public sealed class QuickBarHud
         }
         if (dragId != null && evt.type == EventType.Repaint)
         {
-            // The release was never seen (the panel closed under the cursor): drop the drag.
-            if (Mouse.current != null && !Mouse.current.leftButton.isPressed) { dragId = null; dragFrom = NoSlot; }
-            else
-            {
-                var item = IconFor(icons.Length - 1, dragId, story);
-                var at = evt.mousePosition;
-                GearIcons.Draw(new Rect(at.x - size * 0.5f, at.y - size * 0.5f, size, size), item, GearText.OutlineColor(item), Name(story, dragId));
-            }
+            var item = IconFor(icons.Length - 1, dragId, story);
+            var at = cursor;
+            float big = size * 1.35f;
+            GearIcons.Draw(new Rect(at.x - big * 0.5f, at.y - big * 0.5f, big, big), item, GearText.OutlineColor(item), Name(story, dragId));
         }
         return changed;
     }

@@ -63,7 +63,7 @@ public sealed class TradesPanel : GuildPanel
             g.Foot = Currency.Format(dish.cost);
             g.Text += "\n" + Loc.T("Si queda una obra maestra, salen dos porciones.", "A masterwork serves two.");
             goods.Add(g.Can(Loc.T($"Cocinar · {Currency.Format(dish.cost)}", $"Cook · {Currency.Format(dish.cost)}"), () =>
-                CraftingMinigameHud.Open(new CookFlameSession(level, dish.elaborated, rng.Next()), $"{DisplayText.Of(MainJob.Cook)} · {g.Name}", done =>
+                CraftingMinigameHud.Open(new CookFlameSession(Mathf.Max(1, level), dish.elaborated, rng.Next()), $"{DisplayText.Of(MainJob.Cook)} · {g.Name}", done =>
                 {
                     if (guild.Copper < dish.cost) return;
                     guild.Copper -= dish.cost;
@@ -74,7 +74,7 @@ public sealed class TradesPanel : GuildPanel
                     GuildSfx.PlayGachaChime(made > 1 ? Rarity.Rare : Rarity.Common);
                     hall.TellTradeLevel(MainJob.Cook, level);
                     Save();
-                }, g.Icon), level <= 0 ? NoTrade : guild.Copper < dish.cost ? NoCoffers : null, HudKit.Look.Gold));
+                }, g.Icon), level <= 0 && dish.elaborated ? NoTrade : guild.Copper < dish.cost ? NoCoffers : null, HudKit.Look.Gold));
         }
         hall.DrawGoods(page, goods, "");
     }

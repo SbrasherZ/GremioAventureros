@@ -70,6 +70,8 @@ public class HallLookTests : GuildSceneFixture
             var to = desk.position - GuildHall.BossSeat.transform.position;
             to.y = 0f;
             Assert.Greater(Vector3.Dot(GuildHall.BossSeat.transform.forward, to.normalized), 0.9f, which);
+            float Away(string part) => Vector3.Distance(desk.GetComponentsInChildren<Renderer>().First(r => r.name.StartsWith(part)).bounds.center, GuildHall.BossSeat.transform.position);
+            Assert.Less(Away("Drawer_"), Away("CrestShield"), $"{which}: the drawers on the Boss's side, the crest on the visitors'");
         }
         string name = Furniture.Names[(int)FurnitureType.BossDesk];
         Check(Object.FindObjectsByType<Transform>().First(t => t.name == name), "the furnished hall's");

@@ -146,12 +146,12 @@ namespace AdventurersGuild.Core
 
         bool IsPlayerCook(Adventurer a) => a == null || a == PlayerAdventurer;
 
-        // Whether the adventurer (null = Boss) can bake one loaf right now: Cook level > 0, wheat, and backpack room for player/Boss.
+        // Whether the adventurer (null = Boss) can bake one loaf right now: an NPC needs the Cook trade and wheat;
+        // the player wheat and room (plain bread needs no book, only the other dishes do).
         public bool CanCook(Adventurer a)
         {
             if (IsPlayerCook(a))
             {
-                if (PlayerMainJobLevel(MainJob.Cook) <= 0) return false;
                 if (PlayerGear.CountResource(NeedsTuning.WheatId) < NeedsTuning.WheatPerBread) return false;
                 int room = PlayerGear.RoomFor(NeedsTuning.BreadId)
                     + PlayerGear.CountCellsFreedByRemoving(NeedsTuning.WheatId, NeedsTuning.WheatPerBread) * GearTuning.StackMax;

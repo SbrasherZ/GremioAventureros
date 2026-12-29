@@ -167,7 +167,8 @@ namespace AdventurersGuild.Core
             _ => 400, // Tavern
         };
 
-        public int CostOf(Building b) => Kingdoms.ApplyBuildingCost(Kingdom, Cost(b));
+        // The first mission board is free: a new guild has no money and earns none without it. Taken down, it refunds nothing.
+        public int CostOf(Building b) => b == Building.MissionBoard && built[(int)b] == 0 ? 0 : Kingdoms.ApplyBuildingCost(Kingdom, Cost(b));
         public int DecorationCost(int baseCost) => Kingdoms.ApplyBuildingCost(Kingdom, baseCost);
 
         public int BuiltCount(Building b) => built[(int)b];

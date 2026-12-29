@@ -36,6 +36,7 @@ public partial class GuildBootstrap
 
         float height = (cell + gap) * InventoryGearSlots.Length - gap;
         InventoryPreviewDraw(new Rect(rect.x + cell + HudKit.Px(14f), rect.y, rect.width - (cell + HudKit.Px(14f)) * 2f, height));
+        DrawActiveEffects(new Rect(rect.x + cell + HudKit.Px(24f), rect.y + HudKit.Px(8f), HudKit.Px(188f), height));
 
         // Combat or civil, and what goes with each.
         float y = rect.y + height + HudKit.Px(13f), row = HudKit.Px(56f);
@@ -77,6 +78,60 @@ public partial class GuildBootstrap
         var weight = new Rect(rect.x, y, half, line);
         GearFigure(weight, Loc.T("Peso del equipo", "Gear weight"), $"{gear.CombatLoadout().Weight:0.0} kg");
         if (HudKit.Hovered(weight)) HudKit.Tip(weight, Loc.T("Peso del equipo", "Gear weight"), GearWeightDetail());
+    }
+
+    // What helps or hurts the Boss right now (hunger, thirst, the last dish, the feast), beside the figure.
+    void DrawActiveEffects(Rect r)
+    {
+        var now = PlayerSurvival();
+        float y = r.y;
+        void Line(string text, float size, Color color)
+        {
+            HudKit.Fit(new Rect(r.x, y, r.width, HudKit.Px(18f)), text, size, color);
+            y += HudKit.Px(18f);
+        }
+        void Part(float mult, string es, string en)
+        {
+            int percent = Mathf.RoundToInt((mult - 1f) * 100f);
+            if (percent != 0) Line($"{(percent > 0 ? "+" : "−")}{Mathf.Abs(percent)} % {Loc.T(es, en)}", 12f, HudKit.White);
+        }
+        void Parts(float health, float strength, float stamina, float staminaRegen, float mana, float manaRegen, float crit)
+        {
+            Part(health, "de vida", "health");
+            Part(strength, "de fuerza", "strength");
+            Part(stamina, "de vigor", "stamina");
+            Part(staminaRegen, "de recuperar vigor", "stamina recovery");
+            Part(mana, "de maná", "mana");
+            Part(manaRegen, "de recuperar maná", "mana recovery");
+            Part(1f + crit, "de crítico", "critical chance");
+            y += HudKit.Px(5f);
+        }
+        void Need(SurvivalSnapshot s) => Parts(s.MaxHealthMult, s.StrengthMult, s.MaxStaminaMult, s.StaminaRegenMult, s.MaxManaMult, s.ManaRegenMult, s.CritBonus);
+
+        Line(Loc.T("Efectos activos", "Active effects"), 13.5f, HudKit.Dim);
+        float start = y;
+        if (now.Thirst < SurvivalTuning.DebuffStartsBelow)
+        {
+            Line(Loc.T($"Sed ({now.Thirst:0} de 100)", $"Thirst ({now.Thirst:0} of 100)"), 13f, HudKit.Danger);
+            Need(SurvivalRules.Evaluate(NeedsTuning.Full, now.Thirst));
+        }
+        if (now.Hunger < SurvivalTuning.DebuffStartsBelow)
+        {
+            Line(Loc.T($"Hambre ({now.Hunger:0} de 100)", $"Hunger ({now.Hunger:0} of 100)"), 13f, HudKit.Danger);
+            Need(SurvivalRules.Evaluate(now.Hunger, NeedsTuning.Full));
+        }
+        if (now.Buff != FoodBuffKind.None)
+        {
+            var b = SurvivalRules.SpecOf(now.Buff);
+            Line($"{Loc.T(b.DisplayNameEs, b.DisplayNameEn)} · {now.BuffRemainingSeconds:0} s", 13f, HudKit.Good);
+            Parts(b.HealthMult, b.StrengthMult, b.MaxStaminaMult, b.StaminaRegenMult, b.MaxManaMult, b.ManaRegenMult, b.CritBonus);
+        }
+        if (GuildFestivals.FeastActive(guild))
+        {
+            Line(Loc.T($"Banquete, hasta el día {guild.FeastBuffUntilDay}", $"Feast, until day {guild.FeastBuffUntilDay}"), 13f, HudKit.Good);
+            Part(1f + GuildFestivalTuning.FeastXpBonus, "de experiencia", "experience");
+        }
+        if (y == start) Line(Loc.T("Ninguno", "None"), 12f, HudKit.Dim);
     }
 
     void GearFigure(Rect r, HiddenStat stat)
@@ -164,7 +219,7 @@ public partial class GuildBootstrap
         else if (!weapon && !resource)
         {
             float ky = y + HudKit.Px(16f), kx = HudKit.Key(rect.x, ky, Loc.T("Clic der.", "Right click"));
-            string put = Loc.T("poner o quitar", "put on or off");
+            string put = Loc.T("poner, quitar o usar", "put on, take off or use");
             HudKit.Text(new Rect(kx, y, rect.width, HudKit.Px(32f)), put, 13f, HudKit.Dim);
             kx = HudKit.Key(kx + HudKit.Measure(put, 13f).x + HudKit.Px(18f), ky, "Shift", secondary: true);
             HudKit.Text(new Rect(kx, y, rect.width, HudKit.Px(32f)), Loc.T("con clic der.: a la otra mano", "with right click: other hand"), 13f, HudKit.Dim);
@@ -218,5 +273,6 @@ public partial class GuildBootstrap
         else if (Guild.JobForBook(item.ResourceId).HasValue) TryReadJobBookFromBackpack(index);
         else if (item.ResourceId == ShowcaseTuning.AxeId || item.ResourceId == ShowcaseTuning.RodId) ShowPassiveToolBackpackHint(item.ResourceId);
         else if (Ammo.IsAmmo(item.ResourceId)) ChooseAmmoFromBackpack(item);
+        else if (Consumables.Find(item.ResourceId) is ConsumableDef consumable) UseConsumableFromBackpack(consumable);
     }
 }

@@ -14,6 +14,111 @@ public class InventoryGalleryTests : GuildSceneFixture
     static readonly string Folder = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Logs", "screenshots", "interfaz"));
     const BindingFlags Any = BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Instance;
 
+    [UnityTest, Timeout(120000)]
+    public IEnumerator ARightClickOnAFullCanteenDrinksIt()
+    {
+        var g = Game.Guild;
+        Empty(g.PlayerGear);
+        g.BossThirst = 0;
+        g.PlayerGear.AddResource(ShowcaseTuning.FullCanteenId, 1);
+        Call("OpenInventoryMenu");
+        yield return new WaitForSecondsRealtime(1.5f);
+        if (!Application.isBatchMode)
+        {
+            Directory.CreateDirectory(Folder);
+            yield return Shot("inventario_efectos_sed");
+        }
+        int cell = FindResourceBagIndex(g.PlayerGear);
+        typeof(GuildBootstrap).GetMethod("UseFromBackpack", Any).Invoke(Game, new object[] { cell, g.PlayerGear.Backpack[cell], false });
+        yield return new WaitForSeconds(ConsumableTuning.CanteenUseSeconds + 1f);
+        Assert.Greater(g.BossThirst, 40, "it drank");
+        Assert.AreEqual((0, 1), (g.PlayerGear.CountResource(ShowcaseTuning.FullCanteenId), g.PlayerGear.CountResource(ShowcaseTuning.CanteenId)));
+    }
+
+    [UnityTest, Timeout(120000)]
+    public IEnumerator ARightClickEatsBreadAndRawFood()
+    {
+        var g = Game.Guild;
+        foreach (string id in new[] { NeedsTuning.BreadId, ForestLootTuning.AppleId, ForestLootTuning.CarrotId, ForestLootTuning.CabbageId, ForestLootTuning.PotatoId })
+        {
+            Empty(g.PlayerGear);
+            g.BossHunger = 20;
+            g.PlayerGear.AddResource(id, 1);
+            Call("OpenInventoryMenu");
+            yield return null;
+            int cell = FindResourceBagIndex(g.PlayerGear);
+            typeof(GuildBootstrap).GetMethod("UseFromBackpack", Any).Invoke(Game, new object[] { cell, g.PlayerGear.Backpack[cell], false });
+            yield return new WaitForSeconds(Consumables.Find(id).UseSeconds + 0.5f);
+            Assert.AreEqual(0, g.PlayerGear.CountResource(id), $"{id} was eaten");
+            Assert.Greater(g.BossHunger, 25, id);
+        }
+    }
+
+    // The backpack cell keeps the release's event, so the bar has to notice the button by itself, in every slot.
+    [UnityTest, Timeout(60000)]
+    public IEnumerator ADraggedItemLandsOnEverySlotWhenTheButtonIsLetGo()
+    {
+        if (Application.isBatchMode) Assert.Ignore("IMGUI is not drawn in batch mode");
+        // As ArenaFixture: the simulated mouse counts even when the window has no focus.
+        var before = UnityEngine.InputSystem.InputSystem.settings;
+        var settings = Object.Instantiate(before);
+        settings.editorInputBehaviorInPlayMode = UnityEngine.InputSystem.InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+        settings.backgroundBehavior = UnityEngine.InputSystem.InputSettings.BackgroundBehavior.IgnoreFocus;
+        UnityEngine.InputSystem.InputSystem.settings = settings;
+        var mouse = UnityEngine.InputSystem.InputSystem.AddDevice<UnityEngine.InputSystem.Mouse>();
+        mouse.MakeCurrent();
+        var pad = new GameObject("DragPad").AddComponent<DragPad>();
+        try
+        {
+            for (int slot = 0; slot < QuickBar.Size; slot++)
+            {
+                var bar = new QuickBar();
+                pad.Bar = bar;
+                pad.Slot = slot;
+                pad.Hud.BeginDrag(NeedsTuning.BreadId);
+                foreach (ushort button in new ushort[] { 1, 0 })
+                {
+                    UnityEngine.InputSystem.InputSystem.QueueStateEvent(mouse, new UnityEngine.InputSystem.LowLevel.MouseState { buttons = button });
+                    yield return null; // the state is read
+                    yield return null;
+                    int drawn = pad.Drawn;
+                    float until = Time.realtimeSinceStartup + 5f;
+                    while (pad.Drawn < drawn + 2 && Time.realtimeSinceStartup < until) yield return null; // an unfocused window repaints when it likes
+                    Assert.AreEqual(button == 1, UnityEngine.InputSystem.Mouse.current.leftButton.isPressed, "the simulated button");
+                    Assert.AreEqual(button == 1 ? null : NeedsTuning.BreadId, bar[slot], $"slot {slot + 6}, button {button}; {pad.Drawn} repaints, {pad.Seen}; the bar holds [{string.Join(",", bar.ToArray())}]");
+                }
+            }
+        }
+        finally
+        {
+            Object.Destroy(pad.gameObject);
+            UnityEngine.InputSystem.InputSystem.RemoveDevice(mouse);
+            UnityEngine.InputSystem.InputSystem.settings = before;
+            Object.Destroy(settings);
+        }
+    }
+
+    sealed class DragPad : MonoBehaviour
+    {
+        public readonly QuickBarHud Hud = new QuickBarHud();
+        public QuickBar Bar;
+        public int Slot, Drawn;
+        public string Seen = "never drawn";
+
+        void OnGUI()
+        {
+            if (Bar == null || Event.current.type != EventType.Repaint) return;
+            var real = Event.current;
+            var bounds = QuickBarHud.Bounds(false);
+            var at = new Vector2(bounds.x + bounds.width * (Slot + 0.5f) / QuickBar.Size, bounds.yMax - 5f);
+            Event.current = new Event { type = EventType.Repaint, mousePosition = at };
+            Seen = $"cursor {at}, event {Event.current.type} {Event.current.mousePosition}, bar {bounds}, held {typeof(QuickBarHud).GetField("dragHeld", Any).GetValue(Hud)}";
+            try { Hud.Draw(Bar, _ => 1, null, null, false, out _); }
+            finally { Event.current = real; }
+            Drawn++;
+        }
+    }
+
     [UnityTest, Timeout(300000)]
     public IEnumerator CaptureInventoryWithGear()
     {

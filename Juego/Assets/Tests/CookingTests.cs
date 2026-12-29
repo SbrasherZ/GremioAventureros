@@ -87,10 +87,12 @@ namespace AdventurersGuild.Core.Tests
 
             // The Boss (null) works from the backpack.
             g.PlayerGear.AddResource(NeedsTuning.WheatId, need + 1);
-            Assert.IsFalse(g.Cook(null), "does not know how");
+            Assert.IsTrue(g.Cook(null), "plain bread needs no book");
+            Assert.AreEqual((1, 1, 0), (Wheat(g), Pan(g), g.PlayerMainJobExperience(MainJob.Cook)), "and teaches no trade");
             g.SetBossMainJobLevel(MainJob.Cook, 1);
+            g.PlayerGear.AddResource(NeedsTuning.WheatId, need);
             Assert.IsTrue(g.Cook(null));
-            Assert.AreEqual((1, 1, NeedsTuning.CookXp), (Wheat(g), Pan(g), g.PlayerMainJobExperience(MainJob.Cook)));
+            Assert.AreEqual((1, 2, NeedsTuning.CookXp), (Wheat(g), Pan(g), g.PlayerMainJobExperience(MainJob.Cook)));
 
             // No room for the loaf: nothing is consumed. The last wheat of a stack frees its cell for it.
             FillBackpack(g, need + 1);

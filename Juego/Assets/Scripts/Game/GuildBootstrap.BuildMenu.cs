@@ -215,9 +215,9 @@ public partial class GuildBootstrap
 
         // The guild's ambience and what the chosen piece would add.
         string amb = AmbienceLine();
-        var ambSize = UiTheme.WindowSmall.CalcSize(new GUIContent(amb));
+        var ambSize = buildCardSmall.CalcSize(new GUIContent(amb));
         float ambX = Mathf.Max(tx + Mathf.Round(70f * s), strip.xMax - pad - ambSize.x);
-        GUI.Label(new Rect(ambX, ty + (tabH - ambSize.y) * 0.5f, strip.xMax - pad - ambX, ambSize.y), amb, UiTheme.WindowSmall);
+        GUI.Label(new Rect(ambX, ty + (tabH - ambSize.y) * 0.5f, strip.xMax - pad - ambX, ambSize.y), amb, buildCardSmall); // on one line: wrapped, the row cut it
 
         // Cards.
         float cx = strip.x + Mathf.Round((strip.width - rowW) * 0.5f);
@@ -289,7 +289,7 @@ public partial class GuildBootstrap
         bool counter = IsCounter(entry);
         GUI.contentColor = BuildPriceColor;
         int keptCount = StoredCount(entry);
-        CoinIcons.Label(bottom, counter ? Loc.T("gratis", "free")
+        CoinIcons.Label(bottom, counter || keptCount == 0 && CostOf(entry) == 0 ? Loc.T("gratis", "free")
             : keptCount > 0 ? (Loc.IsEnglish ? $"stored ×{keptCount}" : $"guardado ×{keptCount}")
             : payWithMaterials && Catalog[entry].building == null ? (ShortMaterials(entry) ?? Loc.T("solo cobre", "copper only"))
             : Currency.Format(CostOf(entry)), buildCardSmall);
@@ -344,7 +344,7 @@ public partial class GuildBootstrap
         var rows = new List<(string key, string value)>();
         bool counter = IsCounter(entry);
         int kept = StoredCount(entry);
-        rows.Add((Loc.T("Precio", "Price"), counter ? Loc.T("gratis", "free")
+        rows.Add((Loc.T("Precio", "Price"), counter || kept == 0 && CostOf(entry) == 0 ? Loc.T("gratis", "free")
             : kept > 0 ? (Loc.IsEnglish ? $"free: {kept} stored" : $"gratis: tienes {kept} guardado{(kept > 1 ? "s" : "")}")
             : Currency.Format(CostOf(entry))));
         if (Catalog[entry].building == null)

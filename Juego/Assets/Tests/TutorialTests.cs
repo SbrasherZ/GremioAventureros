@@ -9,6 +9,17 @@ namespace AdventurersGuild.Core.Tests
         static readonly TutorialEvent[] AllEvents = (TutorialEvent[])Enum.GetValues(typeof(TutorialEvent));
 
         [Test]
+        public void ANewGuildWithoutMoneyCanPutUpItsFirstBoard()
+        {
+            var g = new Guild { Copper = 0 };
+            Assert.AreEqual(0, g.CostOf(Building.MissionBoard));
+            Assert.IsTrue(g.Build(Building.MissionBoard));
+            Assert.IsFalse(g.Build(Building.MissionBoard), "the second one is paid for");
+            Assert.AreEqual(0, g.Demolish(Building.MissionBoard), "a free one gives no money back");
+            Assert.AreEqual(0, g.Copper);
+        }
+
+        [Test]
         public void DefaultGuildSkipsTutorialAndAllowsArrivals()
         {
             var g = new Guild();

@@ -112,6 +112,23 @@ public partial class GuildBootstrap
             ShowFloatingNote($"No te queda: {QuickBarHud.Name(narrative, itemId)}");
     }
 
+    // Right click on it in the backpack: in the guild, food and water are taken at once (the window closes: it is done walking);
+    // a potion, or anything on an outing, goes to the first free slot of the bar.
+    void UseConsumableFromBackpack(ConsumableDef def)
+    {
+        if (!inventoryHost && def.Kind is (ConsumableKind.Food or ConsumableKind.Water))
+        {
+            CloseInventoryMenu();
+            quickTickFrame = Time.frameCount;
+            UseQuickItem(def.Id);
+            return;
+        }
+        var bar = guild.PlayerGear.QuickBar;
+        for (int i = 0; i < QuickBar.Size; i++) if (bar[i] == def.Id) return;
+        for (int i = 0; i < QuickBar.Size; i++)
+            if (bar[i] == null) { bar.Assign(i, def.Id); InventoryHostChanged(); return; }
+    }
+
     void CancelQuickItem()
     {
         if (quickUse.Interrupt()) ShowFloatingNote("Interrumpido: no se gastó.");

@@ -11,7 +11,7 @@ namespace AdventurersGuild.Core.Tests
     {
         static Guild NewGuild() => new Guild
         {
-            Copper = 1000, Seed = 42, Day = 1, CounterApprovalNeeded = true,
+            Copper = 1000, Seed = 42, Day = 1, CounterApprovalNeeded = true, CrownArmourPack = true,
             Story = NarrativeData.Parse(File.ReadAllText("Assets/Resources/Narrativa.json")),
         };
 
@@ -50,6 +50,17 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void APileGrowsInFourSteps() =>
             CollectionAssert.AreEqual(new[] { 0, 1, 1, 2, 3, 4, 4 }, new[] { 0, 1, 4, 5, 15, 40, 900 }.Select(StoreroomTuning.PileOf));
+
+        [Test]
+        public void NobodyAsksForArmourBeforeTheGuildDealsInIt()
+        {
+            var g = NewGuild();
+            g.CrownArmourPack = false;
+            var a = Customer(g, copper: 2000);
+            Assert.IsNull(g.NextWish(a));
+            Piece(g, GearSlot.Chest, Armour.Plate);
+            Assert.AreEqual(GearSlot.Chest, g.NextWish(a).Slot, "with armour in the storeroom it does");
+        }
 
         [Test]
         public void ItAsksOnlyForWhatIsNotOnDisplayAndItCouldPay()
