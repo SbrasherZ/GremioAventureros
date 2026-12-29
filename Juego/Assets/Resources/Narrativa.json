@@ -1142,7 +1142,7 @@
     { "Moment": "welcome_friend_won", "Text": "¡Ahí llega {B}! ¿Quién invita?" },
     { "Moment": "welcome_friend_won", "Text": "¡{B}! Sabía que podías. Bueno, lo sospechaba." },
     { "Moment": "welcome_friend_won", "Text": "¡Eso! Ven, que te guardé un lugar." },
-    { "Moment": "welcome_friend_won", "Text": "¡Miren quién volvió con las botas llenas de barro y de gloria!" },
+    { "Moment": "welcome_friend_won", "Text": "¡Miren quién volvió, con barro hasta en el nombre!" },
     { "Trait": "greedy", "Moment": "welcome_friend_won", "Text": "¡{B}! ¿Cuánto? Digo... ¿cómo estás?" },
     { "Trait": "glutton", "Moment": "welcome_friend_won", "Text": "¡{B}! Justo a tiempo: hay comida." },
     { "Trait": "nostalgic", "Moment": "welcome_friend_won", "Text": "¡{B}! Suena la música de victoria. En mi cabeza, pero suena." },
