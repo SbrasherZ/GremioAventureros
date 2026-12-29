@@ -61,7 +61,7 @@ public class PrebetaReportBugTests : GuildSceneFixture
     [UnityTest, Timeout(60000)]
     public IEnumerator ReceivingStarterSilverDoesNotSpawnWholeInitialPopulationInSameFrame()
     {
-        Call("NewGame", true, KingdomId.None, null, true, false, null, false);
+        Call("NewGame", true, KingdomId.None, null, true, false, null, false, false);
         yield return null;
 
         var guild = Game.Guild;
