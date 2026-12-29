@@ -386,7 +386,7 @@ public partial class GuildBootstrap
 
     void CreateTutorialPortraitLight(string lightName, Vector3 localPos, Color color, float range, float intensity)
     {
-        var light = new GameObject(lightName).AddComponent<Light>();
+        var light = new GameObject(lightName, typeof(StageLight)).AddComponent<Light>();
         light.transform.SetParent(tutorialPortraitStage.transform, false);
         light.transform.localPosition = localPos;
         light.type = LightType.Point;

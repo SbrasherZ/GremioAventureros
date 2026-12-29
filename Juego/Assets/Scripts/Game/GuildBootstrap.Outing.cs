@@ -502,6 +502,14 @@ public partial class GuildBootstrap
         }
     }
 
+    // Leaving the hall by another way (the arena, the gate): a prepared outing does not survive it, so it is said.
+    void CallOffPreparedOuting()
+    {
+        if (PreparedOuting == null) return;
+        CancelPreparedOuting();
+        ShowFloatingNote(Loc.T("Salida cancelada: el papel vuelve al tablón", "Outing called off: the paper goes back to the board"));
+    }
+
     void CancelPreparedOuting()
     {
         if (PreparedOuting == null) return;

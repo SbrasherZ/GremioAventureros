@@ -92,7 +92,7 @@ public partial class GuildBootstrap
 
     void CreateBuildThumbLight(Vector3 localPos, Color color, float intensity)
     {
-        var light = new GameObject("MiniaturasLuz").AddComponent<Light>();
+        var light = new GameObject("MiniaturasLuz", typeof(StageLight)).AddComponent<Light>();
         light.transform.SetParent(buildThumbStage.transform, false);
         light.transform.localPosition = localPos * 2f; // the pieces are bigger than a body: twice as far, four times the range
         light.type = LightType.Point;

@@ -392,7 +392,8 @@ public partial class GuildBootstrap : MonoBehaviour
             if (takesFloor) AddOutdoorTakenRects(taken, model, candidate);
         }
         CountStoreFurniture();
-        if (!hasCounter && !GuildHall.StartEmpty) PlaceFurnishedCounter(taken);
+        bool putAway = !AdventurerMode && storedPieces.Exists(p => IsCounter(p.entry)); // the Boss took it off: it waits in the build menu
+        if (!hasCounter && !putAway && !GuildHall.StartEmpty) PlaceFurnishedCounter(taken);
         RefreshAmbience();
         if (refunded > 0)
             Log(refunded == 1 ? "Se devolvió 1 pieza que no cabía en el nuevo edificio y se reembolsó su costo"
@@ -924,6 +925,7 @@ public partial class GuildBootstrap : MonoBehaviour
         {
             CloseHoloImmediate();
             CancelPlayerCooking();
+            CallOffPreparedOuting();
             if (!SavedForSure()) return; // the hall boots from the disk on the way back
             ArenaBootstrap.BossGear = guild.PlayerGear;
             ArenaBootstrap.BossGuild = guild;

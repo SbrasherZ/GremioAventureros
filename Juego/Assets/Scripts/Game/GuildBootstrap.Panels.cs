@@ -140,7 +140,9 @@ public partial class GuildBootstrap
 
     public void DefendGateInPerson()
     {
-        if (!guild.OverflowActive || !SavedForSure()) return;
+        if (!guild.OverflowActive) return;
+        CallOffPreparedOuting();
+        if (!SavedForSure()) return;
         ClosePanel();
         ArenaBootstrap.BossGuild = guild;
         ArenaBootstrap.BossPlateName = AdventurerMode ? guild.PlayerAdventurer.ShownName : null;

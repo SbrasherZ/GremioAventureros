@@ -819,7 +819,7 @@ public partial class GuildBootstrap
             nextLampScan = Time.unscaledTime + LampScanInterval;
             foreach (var l in FindObjectsByType<Light>())
             {
-                if (l.type != LightType.Directional && !lamps.ContainsKey(l))
+                if (l.type != LightType.Directional && !lamps.ContainsKey(l) && !l.GetComponent<StageLight>())
                 {
                     lamps[l] = l.intensity;
                     if (l.shadows != LightShadows.None) shadowLamps.Add(l);

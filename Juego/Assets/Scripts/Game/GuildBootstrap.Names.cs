@@ -62,7 +62,8 @@ public partial class GuildBootstrap
         ShowBubble(npc, string.Format(MetLines[rng.Next(MetLines.Length)], a.ShownName), NameBubbleSeconds);
         Log($"{(AdventurerMode ? guild.PlayerAdventurer.ShownName : "El Jefe")} y {a.ShownName} se estrechan la mano", LogTab.Social, a);
         OnNameLearned(a);
-        if (handshake != null) StopCoroutine(handshake);
+        if (handshake != null) { StopCoroutine(handshake); EndHandshake(); } // the hand it was holding is let go first
+        shakingWith = npc;
         handshake = StartCoroutine(HandshakeGesture(npc));
         Save();
         return result;
@@ -110,8 +111,16 @@ public partial class GuildBootstrap
             if (playerFigure) playerFigure.HandTo(at, weight);
             yield return null;
         }
-        if (npc) { npc.Figure.HandTo(null, 0); npc.LookAtForHandshake(null); }
+        EndHandshake();
+    }
+
+    AdventurerNpc shakingWith;
+
+    void EndHandshake()
+    {
+        if (shakingWith) { shakingWith.Figure.HandTo(null, 0); shakingWith.LookAtForHandshake(null); }
         if (playerFigure) playerFigure.HandTo(null, 0);
+        shakingWith = null;
         handshake = null;
     }
 }
