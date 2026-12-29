@@ -46,7 +46,7 @@
 {"tema": "rasgos", "tono": "Neutral", "situacion": "rasgo:glutton", "lineas": ["Cambiaría mi apodo por un guiso.", "¿Cualquier guiso?", "No, con papas. Uno tiene dignidad."]},
 {"tema": "rasgos", "tono": "Positive", "situacion": "rasgo:glutton,cocinero", "lineas": ["Me hice cocinero para no tener que esperar a nadie.", "¿Y los clientes?", "Esperan ellos. Qué sensación tan nueva."]},
 {"tema": "rasgos", "tono": "Neutral", "situacion": "rasgo:lazy", "lineas": ["Hoy hice mi parte: me levanté.", "¿Y mañana?", "Mañana reviso los resultados."]},
-{"tema": "rasgos", "tono": "Positive", "situacion": "rasgo:lazy,otro:rasgo:optimist", "lineas": ["¿Cómo hacés para despertarte así de content{o}?", "Pienso que hoy puede pasar algo increíble.", "Yo pienso que hoy puede pasar una siesta."]},
+{"tema": "rasgos", "tono": "Positive", "situacion": "rasgo:lazy,otro:rasgo:optimist", "lineas": ["¿Cómo hacés para despertarte así de content{oOtro}?", "Pienso que hoy puede pasar algo increíble.", "Yo pienso que hoy puede pasar una siesta."]},
 {"tema": "rasgos", "tono": "Neutral", "situacion": "rasgo:braggart,salidas", "lineas": ["En mi última salida éramos cuatro contra treinta.", "Ayer eran veinte.", "Es que los fui recordando."]},
 {"tema": "rasgos", "tono": "Negative", "situacion": "rasgo:braggart,otro:rasgo:proud", "lineas": ["De los dos, el más famoso soy yo.", "La fama se busca, el respeto te encuentra.", "A mí me encuentran los dos."]},
 {"tema": "rasgos", "tono": "Neutral", "situacion": "rasgo:proud", "lineas": ["Yo no pido ayuda. Pido testigos.", "¿Testigos de qué?", "De que no pedí ayuda."]},

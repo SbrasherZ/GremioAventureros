@@ -18,7 +18,7 @@
    "motivo": "excusa",
    "tono": "Neutral",
    "lineas": [
-    "Voy a {mision} y quiero un {claseOtro} conmigo. ¿Tú?",
+    "Voy a {mision} y quiero un{aOtro} {claseOtro} conmigo. ¿Tú?",
     "Hoy es mi día libre, {nombre}. No pienso tocar un arma.",
     "Entiendo. Disfruta tu día."
    ]
@@ -139,8 +139,8 @@
    "resultado": "acepta",
    "tono": "Neutral",
    "lineas": [
-    "Hermano, ¿te animas a {mision}? Está piola, no es tan jodida.",
-    "Piola suena bien. Vamos, hermano."
+    "Herman{oOtro}, ¿te animas a {mision}? Está piola, no es tan jodida.",
+    "Piola suena bien. Vamos, herman{oOtro}."
    ]
   },
   {
@@ -208,8 +208,8 @@
    "resultado": "acepta",
    "tono": "Neutral",
    "lineas": [
-    "Tío, que voy a {mision} y me falta gente. ¿Te vienes?",
-    "Pues claro, tío. Vámonos a darle caña."
+    "Tí{oOtro}, que voy a {mision} y me falta gente. ¿Te vienes?",
+    "Pues claro, tí{oOtro}. Vámonos a darle caña."
    ]
   },
   {
@@ -361,7 +361,7 @@
    "resultado": "acepta",
    "tono": "Neutral",
    "lineas": [
-    "Un {claseOtro} como tú falta en mi grupo. ¿Qué dices de {mision}?",
+    "Un{aOtro} {claseOtro} como tú falta en mi grupo. ¿Qué dices de {mision}?",
     "Pocos me piden así de bien. Acepto encantad{o}."
    ]
   },
@@ -396,7 +396,7 @@
    "resultado": "acepta",
    "tono": "Neutral",
    "lineas": [
-    "Estoy list{o} para {mision}, pero solo no me atrevo. ¿Me acompañas?",
+    "Estoy list{o} para {mision}, pero sol{o} no me atrevo. ¿Me acompañas?",
     "Te acompaño, {nombre}. A veces todos necesitamos compañía."
    ]
   },
@@ -408,7 +408,7 @@
    "tono": "Neutral",
    "claseB": "Sanador",
    "lineas": [
-    "Un {claseOtro} más y completamos para {mision}. ¿Te animas?",
+    "Un{aOtro} {claseOtro} más y completamos para {mision}. ¿Te animas?",
     "Estoy preparando una poción y no se puede dejar.",
     "Entiendo, es delicado. Suerte con eso."
    ]
@@ -467,7 +467,7 @@
    "claseB": "Hechicero",
    "lineas": [
     "Con mi escudo al frente, tu magia no tiene que preocuparse por nada. ¿Vamos a {mision}?",
-    "Un {claseOtro} que me cuide mientras hechizo es un sueño. Voy.",
+    "Que alguien me cuide mientras hechizo es un sueño. Voy.",
     "Detrás de mi escudo estarás más seguro que en casa.",
     "Eso lo verifico yo mismo en la mazmorra, ja."
    ]
@@ -570,7 +570,7 @@
    "resultado": "acepta",
    "tono": "Neutral",
    "lineas": [
-    "Dime que sí. Necesito un {claseOtro} en {mision} o me vuelvo loc{o}.",
+    "Dime que sí. Necesito un{aOtro} {claseOtro} en {mision} o me vuelvo loc{o}.",
     "Que no se pierda tu cordura. Voy."
    ]
   },
@@ -614,7 +614,7 @@
    "claseB": "Sanador",
    "lineas": [
     "Mis hechizos queman, tus curas arreglan lo que yo no pueda. ¿Qué tal {mision}?",
-    "Un {claseOtro} que quema y una {clase} que repara: así se hacen los grupos buenos.",
+    "Un{aOtro} {claseOtro} que quema y un{a} {clase} que repara: así se hacen los grupos buenos.",
     "Prometo no quemar nada nuestro.",
     "Más te vale, {nombre}. ¡Voy!"
    ]
@@ -625,7 +625,7 @@
    "resultado": "acepta",
    "tono": "Neutral",
    "lineas": [
-    "Tengo mapa y antorchas. Solo me falta un {claseOtro}. ¿Vienes a {mision}?",
+    "Tengo mapa y antorchas. Solo me falta un{aOtro} {claseOtro}. ¿Vienes a {mision}?",
     "Con mapa y antorchas no me hago de rogar. Voy."
    ]
   },
@@ -635,7 +635,7 @@
    "resultado": "roce",
    "tono": "Neutral",
    "lineas": [
-    "Necesito un {claseOtro} para {mision}. ¿Te interesa?",
+    "Necesito un{aOtro} {claseOtro} para {mision}. ¿Te interesa?",
     "¿Con quién vas? ¿Con {otro}? Ni loc{o}.",
     "No sabía que había problema. Perdona."
    ]
@@ -647,7 +647,7 @@
    "motivo": "salida",
    "tono": "Neutral",
    "lineas": [
-    "Mira, tengo {mision} y necesito un {claseOtro}. ¿Vienes?",
+    "Mira, tengo {mision} y necesito un{aOtro} {claseOtro}. ¿Vienes?",
     "Estoy en medio de una cacería, {nombre}. No me puedo ir.",
     "Pues buena caza. Otro día."
    ]
@@ -856,8 +856,8 @@
    "resultado": "acepta",
    "tono": "Neutral",
    "lineas": [
-    "Necesito un {claseOtro} en este grupo para {mision}. ¿Qué dices?",
-    "Un {claseOtro} no se hace de rogar si pagan. Voy."
+    "Necesito un{aOtro} {claseOtro} en este grupo para {mision}. ¿Qué dices?",
+    "Un{a} {clase} no se hace de rogar si pagan. Voy."
    ]
   },
   {
@@ -890,7 +890,7 @@
    "motivo": "salida",
    "tono": "Neutral",
    "lineas": [
-    "¿Te apuntas a {mision}, {nombre}? Nos falta un {claseOtro}.",
+    "¿Te apuntas a {mision}, {nombre}? Nos falta un{aOtro} {claseOtro}.",
     "Ya tengo una salida aprobada con el Jefe. Estoy por partir.",
     "Bueno, que te vaya bien en el camino."
    ]
@@ -925,7 +925,7 @@
    "motivo": "grupo",
    "tono": "Neutral",
    "lineas": [
-    "Busco un {claseOtro} para {mision}. ¿Te animas?",
+    "Busco un{aOtro} {claseOtro} para {mision}. ¿Te animas?",
     "Me encantaría, {nombre}, pero ya me sumé a otro equipo.",
     "No pasa nada, ¡buena suerte!"
    ]

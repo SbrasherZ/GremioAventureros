@@ -6,7 +6,7 @@ namespace AdventurersGuild.Core
     // sentence takes its capital.
     public static class SpanishText
     {
-        static readonly Regex Join = new Regex(@"\b(de|a|De|A) el (?=\p{Lu})", RegexOptions.CultureInvariant);
+        static readonly Regex Join = new Regex(@"\b(de|a|De|A) el (?=\p{Lu}|encargo «)", RegexOptions.CultureInvariant);
         static readonly Regex Start = new Regex(@"(^[\s·]*|(?<!\.)[.!?] )([¿¡«]?)([el])([al]) (?=\p{Lu})", RegexOptions.CultureInvariant);
 
         // "1 arma", "3 armas".
