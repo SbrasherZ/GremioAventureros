@@ -158,6 +158,8 @@ public partial class GuildBootstrap
                 Log($"La Corona pide {order.Wanted} {units} en {order.EndDay - dawn.Day} días: se pagan ×{mult}");
             }
             if (dawn.NewSeason && dawn.Day > 1) Log($"Empieza {DisplayText.Of(guild.Season)} del año {guild.Year}");
+            if (!AdventurerMode && Inspection.VisitsOn(dawn.Day))
+                Log(Loc.T("Pasó el inspector de la Corona y dejó su informe (F11)", "The Crown's inspector came by and left his report (F11)"));
             LogBuilt();
             foreach (var site in dawn.SitesBuilt)
             {
@@ -168,6 +170,7 @@ public partial class GuildBootstrap
                 townMapDirty = true;
             }
             SyncReceptionistWindows();
+            if (Paper.Print(dawn.Day - 1)) Log(Loc.T("Salió La Gaceta del Gremio (P para leerla)", "The Guild Gazette is out (P to read it)"));
             RefreshBoards();
             AwardTitles();
             Save();

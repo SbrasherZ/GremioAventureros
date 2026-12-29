@@ -364,6 +364,7 @@ public partial class GuildBootstrap
             ActivityLog.ContainsWholeWord(t.text, removedName)
             || (!string.IsNullOrEmpty(removedChatName) && ActivityLog.ContainsWholeWord(t.text, removedChatName)));
         RemoveNoticesForViewer(a);
+        milestones.Forget(a);
         ScrubName(removedName, null);
         if (!string.IsNullOrEmpty(removedChatName) && !guild.Adventurers.Exists(o => o != a && o.Name == removedChatName)) ScrubName(removedChatName, null);
         Log("El Jefe quitó a un aventurero del chat");
@@ -414,6 +415,7 @@ public partial class GuildBootstrap
     {
         string shown = newName ?? RemovedNameText;
         guild.ScrubName(oldName, newName, RemovedNameText);
+        Paper.ScrubName(oldName, newName, RemovedNameText);
         activityLog.ReplaceName(oldName, shown);
         if (string.Equals(logActorFilter, oldName, System.StringComparison.Ordinal)) logActorFilter = newName;
         for (int i = 0; i < log.Count; i++)

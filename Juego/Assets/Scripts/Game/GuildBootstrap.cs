@@ -775,6 +775,7 @@ public partial class GuildBootstrap : MonoBehaviour
         reports.Clear();
         bubbles.Clear();
         doorBubbles.Clear();
+        milestones.Clear();
         banner = null;
         Log("Partida nueva");
         SummonUpToCapacity();
@@ -877,6 +878,7 @@ public partial class GuildBootstrap : MonoBehaviour
         UpdateStations(Keyboard.current);
         UpdateGuildPet(Keyboard.current);
         TickRumours();
+        TickWelcome();
         TickHappiness();
         AdvanceViewerNotice();
         UpdateLight();
@@ -2871,6 +2873,7 @@ public partial class GuildBootstrap : MonoBehaviour
         var m = r.Mission;
         bool success = r.Outcome.Result == MissionResult.Success;
         guild.News.Hear(r, guild.Day);
+        Paper.Hear(r);
         if (m.Personal)
         {
             var back = r.Party.Where(a => !r.Outcome.Dead.Contains(a)).ToList(); // each death has its own line
@@ -2894,6 +2897,7 @@ public partial class GuildBootstrap : MonoBehaviour
             if (a.Rank == rankBefore[i] && a.Level > levelBefore[i]) r.LeveledUp.Add(a);
             if (success && a.ViewerId != null && rankBefore[i] == Rank.F && levelBefore[i] == 1) r.FirstVictory.Add(a);
         }
+        ExpectHome(r);
         string story = narrator.Report(r, rng, null);
         if (story != null)
         {
@@ -2914,6 +2918,7 @@ public partial class GuildBootstrap : MonoBehaviour
             else Say(speaker, success ? "good" : "bad", 0.35);
         }
 
+        HearMilestones(r, levelBefore, rankBefore);
         if (guild.Rank > guildRankBefore) Promote();
         return story;
     }
@@ -3126,6 +3131,7 @@ public partial class GuildBootstrap : MonoBehaviour
         {
             Log($"{a.ShownName} y {b.ShownName} {milestone}", LogTab.Social, a);
             Log($"{b.ShownName} y {a.ShownName} {milestone}", LogTab.Social, b);
+            if (moment == Guild.Couple) milestones.Add(new Milestone(MilestoneKind.Couple, new[] { a, b }));
         }
     }
 

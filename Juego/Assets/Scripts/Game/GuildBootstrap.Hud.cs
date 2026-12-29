@@ -41,6 +41,7 @@ public partial class GuildBootstrap
             if (!building && !(showOuting || showReports || showWall || showTown)) DrawNeeds(y + HudKit.Px(13f));
         }
         DrawPurse();
+        DrawMilestone();
         if (AdventurerMode && PlayerHint() is string hint && !HudCoveredByPanel)
             topHudBottomY = HudKit.Action(Screen.width * 0.5f, HudKit.Px(HudMargin), null, hint, HudKit.Gold);
         DrawPlayerInviteBox();
