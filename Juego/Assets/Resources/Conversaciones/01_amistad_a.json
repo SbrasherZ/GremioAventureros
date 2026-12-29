@@ -235,7 +235,7 @@
 "Mira, un slime con forma de sombrero.",
 "Pónselo a {nombre}, le queda perfecto.",
 "¡Ey, que yo no soy un sombrero andante!",
-"Es un cumplido, compadre."
+"Es un cumplido, compañer{oOtro}."
 ]
 },
 {
@@ -244,7 +244,7 @@
 "afinidadMin": 20,
 "afinidadMax": 100,
 "lineas": [
-"Anoche te vi practicando solo en el patio.",
+"Anoche te vi practicando sol{oOtro} en el patio.",
 "¿Me espiabas? Qué vergüenza.",
 "Nada de vergüenza. Me inspiraste a entrenar también.",
 "Pues mañana entrenamos juntos."
@@ -257,7 +257,7 @@
 "afinidadMax": 100,
 "lineas": [
 "Si algún día sales de aquí, ¿te acordarás de mí?",
-"Qué pregunta, claro que sí, tonto.",
+"Qué pregunta, claro que sí, tont{oOtro}.",
 "Yo también. Y de tus chistes malísimos.",
 "Esos son los que más extrañarás."
 ]
@@ -351,6 +351,7 @@
 "tono": "Positive",
 "afinidadMin": 20,
 "afinidadMax": 100,
+"situacion": "recepcionista",
 "lineas": [
 "La recepcionista me sonrió hoy.",
 "¿Y eso es raro?",
@@ -376,7 +377,7 @@
 "afinidadMin": 20,
 "afinidadMax": 100,
 "lineas": [
-"Cuando me hirieron, fuiste el primero en llegar.",
+"Cuando me hirieron, llegaste antes que nadie.",
 "Era lo mínimo, {nombre}.",
 "No lo digas así. Para mí fue mucho.",
 "Pues entonces somos oficialmente amigos."
@@ -389,7 +390,7 @@
 "afinidadMax": 100,
 "lineas": [
 "¿Te sobra una moneda para el agua?",
-"Toma dos, que andas flaquit{o}.",
+"Toma dos, que andas flaquit{oOtro}.",
 "No es para tanto, ya como bien.",
 "Pues come mejor. Es una orden de amigo."
 ]
@@ -403,7 +404,7 @@
 "Me dijeron que mañana hay una misión de escolta.",
 "Si vas tú, voy yo.",
 "¿Aunque sea de rango C?",
-"Aunque sea de rango S. No te dejo solo."
+"Aunque sea de rango S. No te dejo sol{oOtro}."
 ]
 },
 {
@@ -426,7 +427,7 @@
 "lineas": [
 "¿Cómo te llamabas en tu trabajo, por curiosidad?",
 "Analista junior, nada glamuroso.",
-"Aquí eres aventurer{o}. Mejora bastante.",
+"Aquí eres aventurer{oOtro}. Mejora bastante.",
 "Un poquito sí, aunque pague peor."
 ]
 },
@@ -474,7 +475,7 @@
 "lineas": [
 "Esta noche hago guardia yo, tú descansa.",
 "No, hagamos turnos. No quiero que te agotes.",
-"Eres terco, {nombre}.",
+"Eres terc{oOtro}, {nombre}.",
 "Y tú muy buen amigo. Ahora duerme."
 ]
 },
@@ -567,6 +568,7 @@
 "tono": "Positive",
 "afinidadMin": 20,
 "afinidadMax": 100,
+"situacion": "noche,despejado",
 "lineas": [
 "Hoy no pude dormir pensando en la misión.",
 "A mí me pasa igual, ¿vamos a caminar?",
@@ -605,7 +607,7 @@
 "afinidadMax": 100,
 "lineas": [
 "¿Quieres compartir mi poción? Me sobra un poco.",
-"No, tómala tú, que te vi pálid{o}.",
+"No, tómala tú, que te vi pálid{oOtro}.",
 "Insisto, somos un equipo.",
 "Bueno, a medias entonces. Salud."
 ]
@@ -676,7 +678,7 @@
 "afinidadMin": 20,
 "afinidadMax": 100,
 "lineas": [
-"Me sentí seguro toda la pelea porque estabas atrás.",
+"Me sentí segur{o} toda la pelea porque estabas atrás.",
 "Pues yo no sabía qué hacía, solo empujaba.",
 "Y funcionó. Eso es lo que cuenta.",
 "Qué lindo oírtelo, {nombre}."
@@ -691,7 +693,7 @@
 "Hoy me tocó un goblin que tartamudeaba, qué raro.",
 "¿Y le tuviste lástima?",
 "Un poquito, le dejé ir sin pelear.",
-"Eres demasiado bueno, {nombre}. Pero me gusta."
+"Eres demasiado buen{oOtro}, {nombre}. Pero me gusta."
 ]
 },
 {

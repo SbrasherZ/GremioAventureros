@@ -284,5 +284,87 @@ namespace AdventurersGuild.Core.Tests
             for (int i = 0; i < 20; i++)
                 Assert.IsTrue(seen.Contains(SmallTalk.Line(rng)));
         }
+
+        static Guild Hall(int people)
+        {
+            var g = new Guild { Seed = 7, Copper = 50000, Story = NarrativeData.Parse(System.IO.File.ReadAllText(System.IO.Path.Combine(UnityEngine.Application.dataPath, "Resources", "Narrativa.json"))) };
+            for (int i = 0; i < people; i++) g.Adventurers.Add(new Adventurer("Npc" + i) { Traits = new List<string>(), Copper = 1000, Water = 1 });
+            g.Advance(0, new System.Random(1), (r, d, n) => "x");
+            return g;
+        }
+
+        // No receptionist and a Boss who does not answer the queue: the wheat on display kept the cooks from the farms, and the whole guild starved with money.
+        [Test]
+        public void ACookNobodyServesGoesToTheFarmsForWheat()
+        {
+            var g = Hall(1);
+            var cook = g.Adventurers[0];
+            cook.SetMainJobLevel(MainJob.Cook, 1);
+            g.StockNewShop();
+            g.CounterApprovalNeeded = true;
+            Assert.IsFalse(g.CookGoesForWheat(cook, turnedAway: false), "asks at the counter first: the Boss may sell it");
+            var rng = new System.Random(3);
+            int hungry = 0;
+            for (int h = 0; h < 120; h++)
+            {
+                g.Advance(Guild.HourSeconds, rng, (r, d, n) => "x");
+                g.FillCanteens(cook);
+                if (cook.Hunger <= 0) hungry++;
+                if (cook.Bread < NeedsTuning.CookStockBread && cook.Wheat < NeedsTuning.WheatPerBread) g.TryBuyWheat(cook);
+                while (cook.Bread < NeedsTuning.CookStockBread && g.Cook(cook)) { }
+                if (g.CookGoesForWheat(cook, turnedAway: true)) g.BuyWheatAtFarm(cook, g.ForestTrip(NeedsTuning.WheatId, "granja"), MissionResult.Success, out _);
+            }
+            Assert.AreEqual(0, hungry, $"hours at zero hunger with {cook.Copper} c and {g.OnShelf(NeedsTuning.WheatId)} wheat on the counter");
+        }
+
+        [Test]
+        public void ACookEatsTheBreadOfItsOwnShop()
+        {
+            var g = Hall(1);
+            var cook = g.Adventurers[0];
+            cook.SetMainJobLevel(MainJob.Cook, 1);
+            cook.Copper = 5;
+            var shop = new Home { Owner = cook, Plot = 1, IsShop = true, Trade = Trade.Food };
+            g.Homes.Add(shop);
+            shop.ShopForSale[NeedsTuning.BreadId] = 12;
+            cook.Bread = 0;
+            Assert.IsEmpty(g.TryBuyBread(cook, g.Adventurers));
+            Assert.AreEqual((NeedsTuning.CookKeepBread, 12 - NeedsTuning.CookKeepBread, 5), (cook.Bread, shop.ShopForSale[NeedsTuning.BreadId], cook.Copper));
+        }
+
+        [Test]
+        public void AHungryAdventurerWithNoBreadBuysTheFoodOnTheCounter()
+        {
+            var g = Hall(1);
+            var a = g.Adventurers[0];
+            g.BossAtShop = true;
+            foreach (var id in new[] { "manzana", "estofado_aventurero" })
+            {
+                g.AddStock(id, 20);
+                g.ListResource(id);
+            }
+            a.Hunger = 80;
+            Assert.IsNull(g.TryBuyMeal(a, out _), "not hungry");
+            a.Hunger = 10;
+            int till = g.Copper, purse = a.Copper;
+            Assert.AreEqual("manzana", g.TryBuyMeal(a, out int paid)?.Id, "the cheapest");
+            Assert.AreEqual((1, till + paid, purse - paid), (Guild.PackCount(a, "manzana"), g.Copper, a.Copper));
+            Assert.IsNull(g.TryBuyMeal(a, out _), "it has something to eat");
+            g.CounterApprovalNeeded = true;
+            a.Pack.Clear();
+            Assert.IsNull(g.TryBuyMeal(a, out _), "with no receptionist the Boss serves");
+        }
+
+        // Six mana and six vigor potions, which nobody buys by hand, filled a pack of ten: the fruit it kept to eat was sold.
+        [Test]
+        public void AnAlchemistsUnsoldPotionsDoNotPushOutItsFood()
+        {
+            var g = Hall(1);
+            var a = g.Adventurers[0];
+            a.Pack[Guild.ManaPotionId] = a.Pack[Guild.VigorPotionId] = Guild.AlchemistStockPotions;
+            a.Pack["manzana"] = NeedsTuning.KeepForaged;
+            g.SellPack(a);
+            Assert.AreEqual(NeedsTuning.KeepForaged, Guild.PackCount(a, "manzana"));
+        }
     }
 }
