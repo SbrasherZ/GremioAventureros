@@ -313,7 +313,8 @@ namespace AdventurersGuild.Core
 
         // shortcut: a second weapon (or a shield, or a focus) helps but is not a second main hand.
         public const double OffHandShare = 0.5;
-        static double WieldedDamage(Weapon main, Weapon off) => (main?.Damage ?? 0) + OffHandShare * (off?.Damage ?? 0);
+        internal static double WieldedDamage(Weapon main, Weapon off) => HitsFor(main) + OffHandShare * HitsFor(off);
+        static double HitsFor(Weapon w) => w == null ? 0 : w.Damage * WeaponHistoryRules.DamageFactor(w); // its temper and its kills, as on the card
         public static double WieldedDamage(Adventurer a) => WieldedDamage(a.MainHand, a.OffHand);
 
         // Ascension: difficulty for a full party, above any normal dungeon of the tier (0.8-1.3), and scaled to the members who go
@@ -1054,7 +1055,7 @@ namespace AdventurersGuild.Core
         static (Weapon main, Weapon off) BestHands(Adventurer a, IEnumerable<Weapon> pool)
         {
             double Score(Weapon main, Weapon off) =>
-                (main != null && a.CanWield(main) ? main.Damage : 0) + OffHandShare * (off != null && a.CanWield(off) ? off.Damage : 0);
+                WieldedDamage(main != null && a.CanWield(main) ? main : null, off != null && a.CanWield(off) ? off : null);
             var best = (a.MainHand, a.OffHand);
             double bestScore = Score(a.MainHand, a.OffHand);
             var options = new List<Weapon>(pool) { null }; // an empty hand is always an option

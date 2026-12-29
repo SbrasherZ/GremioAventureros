@@ -455,11 +455,14 @@ public sealed partial class ArenaPlayer : MonoBehaviour
 
     public Blow SkillBlowNonCritForTest(SkillRecipe r) => SkillBlow(r, suppressCrit: true);
 
+    // On top of the stats' own chance: the gear's sheet, food, the guild's bonuses, the style combo the HUD shows and the weapon's passive.
+    public float ExtraCrit => Sheet.Total(HiddenStat.CritChance) + CurrentSurvival().CritBonus + Bonuses.Crit + Combo.CritBonus + WeaponPassives.CritBonus;
+
     // The blow with this build's potency (omitted for a focus's basic attack), Fortaleza, Maldición, Concentración, Luz Severa and, if it crits, the critical multiplier.
     Blow WithStats(Blow b, bool forceCrit = false, bool basicFocus = false, bool suppressCrit = false)
     {
         var surv = CurrentSurvival();
-        bool crit = !suppressCrit && StatRules.RollCrit(Stats, Rng, forceCrit, Sheet.Total(HiddenStat.CritChance) + surv.CritBonus + Bonuses.Crit);
+        bool crit = !suppressCrit && StatRules.RollCrit(Stats, Rng, forceCrit, ExtraCrit);
         var weapon = b.Hand == 1 ? Loadout.Off : Loadout.Main;
         bool magic = weapon.Traits.Damage == DamageKind.Magic;
         float critMultFactor = Passives.CritMultiplierFactor;
@@ -831,7 +834,7 @@ public sealed partial class ArenaPlayer : MonoBehaviour
                         Guard(mouse);
                     }
                     if (keyboard.uKey.wasPressedThisFrame && Current == Action.Idle && !Blocking && Cast == null && Loadout.MainProfile.Family != WeaponFamily.Gauntlets) Sheath.Toggle();
-                    if (keyboard.gKey.wasPressedThisFrame && Current == Action.Idle && Sheath.Ready && !arena.CarryingCargo && WeaponActive.Ready && Loadout?.Main != null && WeaponActiveRules.ForWeapon(Loadout.Main) is WeaponActiveSpec act)
+                    if (keyboard.gKey.wasPressedThisFrame && Current == Action.Idle && Sheath.Ready && !arena.CarryingCargo && WeaponActive.Ready && WeaponActiveRules.ForWeapon(WeaponWithActive) is WeaponActiveSpec act)
                         TriggerWeaponActive(act);
                     if (keyboard.spaceKey.wasPressedThisFrame) Dodge(move, now);
                 }
@@ -1344,6 +1347,9 @@ public sealed partial class ArenaPlayer : MonoBehaviour
         }
         return hits;
     }
+
+    // The hand that G uses: the main one, or the off hand's when only that one has an active (a shield, an orb).
+    public Weapon WeaponWithActive => WeaponActiveRules.ForWeapon(Loadout?.Main) != null ? Loadout.Main : Loadout?.Off;
 
     void TriggerWeaponActive(WeaponActiveSpec act)
     {

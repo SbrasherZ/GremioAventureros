@@ -3581,7 +3581,7 @@ public sealed class ArenaEnemy : MonoBehaviour
     {
         var player = arena.Player;
         var wp = player.WeaponPassives;
-        float extraCrit = StatRules.CritChance(player.Stats) + player.Combo.CritBonus + wp.CritBonus;
+        float extraCrit = StatRules.CritChance(player.Stats, player.ExtraCrit); // what the blow already rolled
         if (!b.Crit && player.Passives.RollVitalPoint(extraCrit, Foe != null || lostPlayer || givenUp, player.Rng))
         {
             arena.Note("¡crítico!");

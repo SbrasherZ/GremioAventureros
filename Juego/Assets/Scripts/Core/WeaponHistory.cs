@@ -55,6 +55,14 @@ namespace AdventurersGuild.Core
             return 1f + Math.Min(0.75f, bonus);
         }
 
+        // The appraiser's figure follows what the weapon goes through afterwards: nobody can have it appraised twice.
+        public static void Reappraise(Weapon w, float multiplierBefore)
+        {
+            float now = AppraisalValueMultiplier(w);
+            if (w.AppraisedValue is int value && now != multiplierBefore)
+                w.AppraisedValue = Math.Max(1, (int)Math.Round(value * now / multiplierBefore, MidpointRounding.AwayFromZero));
+        }
+
         public static string Epithet(Weapon w, bool english = false)
         {
             var h = w?.History;
@@ -74,8 +82,10 @@ namespace AdventurersGuild.Core
         {
             if (w == null || w.Bare) return;
             var h = Ensure(w);
+            float before = AppraisalValueMultiplier(w);
             h.Kills++;
             if (isBoss) h.BossKills++;
+            Reappraise(w, before);
             if (string.IsNullOrEmpty(h.FinderName) && !string.IsNullOrEmpty(finderName)) h.FinderName = finderName;
             if (string.IsNullOrEmpty(h.OriginDungeon) && !string.IsNullOrEmpty(origin)) h.OriginDungeon = origin;
         }
