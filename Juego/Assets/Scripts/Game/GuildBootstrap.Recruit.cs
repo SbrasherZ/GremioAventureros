@@ -309,9 +309,9 @@ public partial class GuildBootstrap
         }
         if (partyStage == PartyFormStage.WalkingToCounter)
         {
-            if (walkTimedOut && !party[0].AtCounterSpot && !PlayerInParty)
+            if (walkTimedOut && !party[0].AtCounterSpot && !partyLedByPlayer)
                 Debug.LogWarning($"Party walk to the counter timed out: {party[0].Data.ShownName} never reached its spot");
-            if (party[0].AtCounterSpot || (walkTimedOut && !PlayerInParty))
+            if (party[0].AtCounterSpot || (walkTimedOut && !partyLedByPlayer))
             {
                 partyStage = PartyFormStage.AtCounter;
                 CloseParty();

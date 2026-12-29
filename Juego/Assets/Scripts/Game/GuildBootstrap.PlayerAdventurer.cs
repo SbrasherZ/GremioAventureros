@@ -266,7 +266,7 @@ public partial class GuildBootstrap
         {
             Candidate = npc.Data, Inviter = me.Data, Party = party.ConvertAll(n => n.Data), PartyTarget = partyTarget,
             BusyReason = RecruitBusyReason(npc, rankIsBusy: false),
-            CanAccept = guild.CanAccept(npc.Data, partyMission),
+            CanAccept = guild.CanAccept(npc.Data, partyMission) && !guild.ReceptionAlwaysRefuses(npc.Data, partyMission),
             WorstAffinity = WorstPartyAffinity(npc.Data),
         };
         var answer = GroupInviteRules.Decide(ctx, rng);
@@ -392,7 +392,8 @@ public partial class GuildBootstrap
         if (party[0] == me || party.Contains(me)) return false;
         if (!partyMission.IsDungeon || partyMission.IsAscension || ErrandBoardTuning.IsPlayableErrand(partyMission)) return false;
         if (party.Count > PlayerPartySize - 1) return false;
-        if (!guild.CanAccept(me.Data, partyMission) || guild.ReceptionAlwaysRefuses(me.Data, partyMission)) return false;
+        if (!guild.CanAccept(me.Data, partyMission) || guild.ReceptionAlwaysRefuses(me.Data, partyMission)
+            || party.Exists(n => guild.ReceptionAlwaysRefuses(n.Data, partyMission))) return false;
         if (PreparedOuting != null || Outing.Current != null) return false;
         if (counterRequests.Exists(r => r.Party.Contains(me))) return false;
         if (playerAskedByGroup && !alreadyAsked) return false;
