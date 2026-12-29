@@ -25,6 +25,8 @@ public partial class GuildBootstrap
     AuctionPanel AuctionHouse => (AuctionPanel)Panels[Panel.Auction];
     public void StartAuction(Weapon weapon, int startingBid) => AuctionHouse.StartAuction(weapon, startingBid);
 
+    bool AwardTitles() => !guild.ClassPending && ((TitlesPanel)Panels[Panel.Titles]).Award();
+
     void TickPanels()
     {
         foreach (var p in Panels.Values) p.Tick(Keyboard.current);
@@ -123,9 +125,11 @@ public partial class GuildBootstrap
     internal Adventurer[] DinersInTown() =>
         System.Array.ConvertAll(System.Array.FindAll(NpcsThisFrame(), n => n && !n.PlayerAvatar && n.Current != AdventurerNpc.State.OnMission), n => n.Data);
 
+    internal Adventurer[] OutOnMission() =>
+        System.Array.ConvertAll(System.Array.FindAll(NpcsThisFrame(), n => n && n.Current == AdventurerNpc.State.OnMission), n => n.Data);
+
     // Past the gate already: those still on their way to it are not (the siege holds their departure).
-    HashSet<Adventurer> OutsideTheGuild() =>
-        new HashSet<Adventurer>(NpcsThisFrame().Where(n => n && n.Current == AdventurerNpc.State.OnMission).Select(n => n.Data));
+    HashSet<Adventurer> OutsideTheGuild() => new HashSet<Adventurer>(OutOnMission());
 
     public void DefendGateInPerson()
     {
