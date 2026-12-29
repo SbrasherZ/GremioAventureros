@@ -238,6 +238,8 @@ public sealed partial class ArenaBootstrap
         if (activeSiege == null) return;
         var k = Keyboard.current;
 
+        float dt = Time.deltaTime;
+        TickSiegeWall(dt); // it goes on falling behind the report
         if (activeSiege.Phase == SiegePhase.Finished)
         {
             if (k != null && (k.lKey.wasPressedThisFrame || k.enterKey.wasPressedThisFrame))
@@ -245,8 +247,6 @@ public sealed partial class ArenaBootstrap
             return;
         }
 
-        float dt = Time.deltaTime;
-        TickSiegeWall(dt);
         SpawnSiegeReturns(activeSiege.Tick(BossGuild, dt));
         int aliveEnemies = 0;
         var toBreach = new List<ArenaEnemy>();
