@@ -4,7 +4,9 @@ using System.IO;
 using System.Linq;
 using NUnit.Framework;
 using UnityEngine;
+#if UNITY_5_3_OR_NEWER
 using Object = UnityEngine.Object;
+#endif
 using Random = System.Random;
 
 namespace AdventurersGuild.Core.Tests
@@ -769,6 +771,7 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(ChatCommand.Plot, ChatCommands.Parse("!casa", out _));
         }
 
+#if UNITY_5_3_OR_NEWER
         // ---------- The town's generated pieces (Game layer) ----------
 
         static string Fingerprint(GameObject piece) => string.Join("|", piece.GetComponentsInChildren<MeshFilter>().Select(f =>
@@ -921,5 +924,6 @@ namespace AdventurersGuild.Core.Tests
                 }
             }
         }
+#endif
     }
 }
