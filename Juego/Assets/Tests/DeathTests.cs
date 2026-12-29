@@ -101,8 +101,12 @@ namespace AdventurersGuild.Core.Tests
             g2.DungeonDanger[Rank.E] = 1.3;
             var rng2 = new Random(7);
             g2.Advance(0, rng2, Name);
-            g2.Advance(Guild.DaySeconds - 1, rng2, Name);
-            var tierEDungeons = g2.Board.FindAll(m => m.IsDungeon && m.Rank == Rank.E);
+            var tierEDungeons = new List<Mission>(); // a few a day are E: look at ten days' worth
+            for (int d = 0; d < 10; d++)
+            {
+                g2.Advance(Guild.DaySeconds - 1, rng2, Name);
+                tierEDungeons.AddRange(g2.LastPosted.FindAll(m => m.IsDungeon && m.Rank == Rank.E));
+            }
             Assert.IsNotEmpty(tierEDungeons);
             foreach (var m in tierEDungeons)
                 Assert.GreaterOrEqual(m.Difficulty, Mission.MinDifficulty * 1.3 - 1e-9);

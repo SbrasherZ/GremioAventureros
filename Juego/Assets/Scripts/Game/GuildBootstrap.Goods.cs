@@ -20,6 +20,7 @@ public partial class GuildBootstrap
 
     internal sealed class Good
     {
+        public object Thing;        // what it is, whatever list it is shown in: put on sale it is still the one picked
         public string Id, Name, Foot, Corner, Kind, Text;
         public Texture Icon;
         public Color Rarity = HudKit.White;
@@ -41,6 +42,8 @@ public partial class GuildBootstrap
     const float GoodsWidth = 1120f, GoodsHeight = 610f, GoodsSide = 372f;
     readonly Dictionary<object, int> goodNumbers = new Dictionary<object, int>();
     string pickedGood;
+    object pickedThing;
+    int pickedAt;
     Vector2 goodsScroll;
 
     // A weapon or a piece has no name of its own: a number for as long as it is seen.
@@ -54,6 +57,8 @@ public partial class GuildBootstrap
     {
         goodNumbers.Clear();
         pickedGood = null;
+        pickedThing = null;
+        pickedAt = 0;
         goodsScroll = Vector2.zero;
     }
 
@@ -64,7 +69,17 @@ public partial class GuildBootstrap
             HudKit.Text(page, empty, 16f, HudKit.Dim, anchor: TextAnchor.MiddleCenter, wrap: true);
             return;
         }
-        var good = goods.Find(g => g.Id == pickedGood) ?? goods[0];
+        var good = goods.Find(g => g.Id == pickedGood);
+        if (good == null && pickedGood != null)
+        {
+            // Sold, used up or moved to another list: follow it, or stay beside where it was, and let no second click act on another thing.
+            good = goods.Find(g => pickedThing != null && pickedThing.Equals(g.Thing)) ?? goods[Mathf.Min(pickedAt, goods.Count - 1)];
+            HudKit.Settle();
+        }
+        good ??= goods[0];
+        pickedGood = good.Id;
+        pickedThing = good.Thing;
+        pickedAt = goods.IndexOf(good);
         float sideW = P(GoodsSide);
         var side = new Rect(page.xMax - sideW, page.y, sideW, page.height);
         goodsScroll = DrawThings(new Rect(page.x, page.y, page.width - sideW - P(20f), page.height), goodsScroll, 5, 146f, goods.Count, (i, r) =>
@@ -144,8 +159,8 @@ public partial class GuildBootstrap
         bool hidden = Weapon.HasHiddenMagic(w);
         return new Good
         {
-            Id = GoodId(where, w), Icon = GearIcons.OfWeapon(w), Name = DisplayText.WeaponName(w), Rarity = WeaponModel.RarityColor[(int)w.Rarity],
-            Kind = Loc.T($"{DisplayText.Of(w.Rarity)} · {DisplayText.MetalOf(w.Rarity)}\nDaño {w.Damage}", $"{DisplayText.Of(w.Rarity)} · {DisplayText.MetalOf(w.Rarity)}\nDamage {w.Damage}"),
+            Id = GoodId(where, w), Thing = w, Icon = GearIcons.OfWeapon(w), Name = DisplayText.WeaponName(w), Rarity = WeaponModel.RarityColor[(int)w.Rarity],
+            Kind = Loc.T($"{DisplayText.Of(w.Rarity)} · {DisplayText.MetalOf(w.Rarity)}\nDaño {WeaponHistoryRules.EffectiveDamage(w)}", $"{DisplayText.Of(w.Rarity)} · {DisplayText.MetalOf(w.Rarity)}\nDamage {WeaponHistoryRules.EffectiveDamage(w)}"),
             Text = string.Join("\n", new[] { DisplayText.Traits(w) }.Concat(GearText.WeaponMagicLines(w).Select(l => l.text)))
                 + (hidden ? "" : "\n" + (w.AppraisedValue is int v ? Loc.T($"Tasada en ≈{Currency.Format(v)}", $"Appraised at ≈{Currency.Format(v)}") : Loc.T("Sin tasar", "Not appraised"))),
         };
@@ -153,16 +168,16 @@ public partial class GuildBootstrap
 
     Good ArmourGood(string where, GearItem piece) => new Good
     {
-        Id = GoodId(where, piece), Icon = GearIcons.Of(piece), Name = GearText.Name(piece), Rarity = GearText.RarityColor(piece),
+        Id = GoodId(where, piece), Thing = piece, Icon = GearIcons.Of(piece), Name = GearText.Name(piece), Rarity = GearText.RarityColor(piece),
         Kind = $"{DisplayText.Of(piece.Rarity)}\n{GearText.TypeLine(piece)}",
         Text = string.Join("\n", GearText.StatLines(piece).Concat(GearText.PassiveLines(piece).Select(l => l.text)))
-            + (string.IsNullOrEmpty(piece.Maker) ? "" : "\n" + GearText.MakerLine(piece)) + Loc.T($"\nVale ≈{Currency.Format(Guild.ArmourValue(piece))}", $"\nWorth ≈{Currency.Format(Guild.ArmourValue(piece))}"),
+            + Loc.T($"\nVale ≈{Currency.Format(Guild.ArmourValue(piece))}", $"\nWorth ≈{Currency.Format(Guild.ArmourValue(piece))}"),
     };
 
     // making: on a workshop's page it is one thing, and where it is sold or made goes without saying.
     internal Good ResourceGood(string where, Resource r, bool making = false) => new Good
     {
-        Id = where + r.Id, Icon = GearIcons.OfResource(r.Id), Name = Capital(ResourceText.Name(guild, r.Id, plural: !making) is { Length: > 0 } n ? n : r.Id),
+        Id = where + r.Id, Thing = r.Id, Icon = GearIcons.OfResource(r.Id), Name = Capital(ResourceText.Name(guild, r.Id, plural: !making) is { Length: > 0 } n ? n : r.Id),
         Kind = DisplayText.Of(r.Rarity), Text = string.Join("\n", making ? ResourceText.EffectLines(guild, r.Id) : ResourceText.PurposeLines(guild, r.Id)),
     };
 
@@ -335,10 +350,12 @@ public partial class GuildBootstrap
             g.Foot = $"× {units}";
             g.Price = price;
             g.PriceLabel = Loc.T("Vale hoy", "Worth today");
-            g.Corner = use == ResourceUse.Shop ? OnSaleCorner : use == ResourceUse.Crown ? Loc.T("para la Corona", "for the Crown") : null;
+            g.Corner = use == ResourceUse.Shop ? OnSaleCorner : use == ResourceUse.Crown && !Guild.IsGoods(r) ? Loc.T("para la Corona", "for the Crown") : null;
             g.CornerColor = use == ResourceUse.Crown ? HudKit.Gold : HudKit.Good;
             g.Kind = Loc.T($"{DisplayText.Of(r.Rarity)}\n{units} en el almacén", $"{DisplayText.Of(r.Rarity)}\n{units} in storage");
             int move = Math.Min(Math.Min(units, StorageToBagUnits), guild.PlayerGear.RoomFor(r.Id));
+            bool canteens = r.Id == ShowcaseTuning.CanteenId;
+            if (canteens) move = Math.Max(0, Math.Min(move, ShowcaseTuning.CanteenCarry - guild.PlayerCanteens()));
             g.Can(move > 0 ? Loc.T($"{move} a la mochila", $"{move} to your bag") : Loc.T("A la mochila", "To your bag"), () =>
             {
                 if (!guild.TakeStock(r.Id, move)) return;
@@ -347,8 +364,9 @@ public partial class GuildBootstrap
                 if (added <= 0) return;
                 Log(Loc.T($"A la mochila: {g.Name} ×{added}", $"To bag: {g.Name} ×{added}"), LogTab.Sales);
                 Save();
-            }, move > 0 ? null : units > 0 ? BagFull ?? Loc.T("No entra en tu mochila", "It does not fit in your bag") : Loc.T("No queda", "None left"));
-            if (use != ResourceUse.Shop)
+            }, move > 0 ? null : canteens && units > 0 && guild.PlayerCanteens() >= ShowcaseTuning.CanteenCarry
+                ? Loc.T($"Máximo {ShowcaseTuning.CanteenCarry} cantimploras en la mochila", $"Max {ShowcaseTuning.CanteenCarry} canteens in your bag") : units > 0 ? BagFull ?? Loc.T("No entra en tu mochila", "It does not fit in your bag") : Loc.T("No queda", "None left"));
+            if (use != ResourceUse.Shop && !Guild.IsGoods(r)) // the Crown takes no books, tools or ammunition
                 g.Can(use == ResourceUse.Crown ? Loc.T("No venderlo a la Corona", "Do not sell to the Crown") : Loc.T("Venderlo a la Corona", "Sell to the Crown"), () =>
                 {
                     var next = use == ResourceUse.Crown ? ResourceUse.NotBought : ResourceUse.Crown;
@@ -404,7 +422,8 @@ public partial class GuildBootstrap
                 g.Reprice = turn => AdjustListingPrice(r, turn);
             }
             g.Can(Loc.T("Rellenar", "Refill"), () => { if (guild.FillSlot(id) > 0) Save(); }, units >= ShopTuning.SlotUnits ? Loc.T("La casilla está llena", "The slot is full") : stored <= 0 ? Loc.T("No queda en el almacén", "None left in storage") : null, HudKit.Look.Gold);
-            g.Can(sheaf > 1 ? Loc.T($"Llevarte {sheaf}", $"Take {sheaf}") : Loc.T("Llevarte uno", "Take one"), () => BuyShowcaseItem(r, sheaf), units <= 0 ? Loc.T("Agotado", "Sold out") : ShowcaseCannotBuyReason(r, sheaf));
+            string cost = Currency.Format(guild.ShowcasePlayerPrice(r) * sheaf);
+            g.Can(sheaf > 1 ? Loc.T($"Llevarte {sheaf}: {cost}", $"Take {sheaf}: {cost}") : Loc.T($"Llevarte uno: {cost}", $"Take one: {cost}"), () => BuyShowcaseItem(r, sheaf), units <= 0 ? Loc.T("Agotado", "Sold out") : ShowcaseCannotBuyReason(r, sheaf));
             goods.Add(g.Can(Loc.T("Quitar del mostrador", "Take off the counter"), () =>
             {
                 if (!guild.UnlistResource(id)) return;

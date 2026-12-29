@@ -125,7 +125,7 @@ public sealed partial class ArenaPlayer : MonoBehaviour
     float kiAtCast;
     public float Health { get; private set; }
     bool ShieldOrHeavy => Loadout != null && (Loadout.HasShield || Loadout.WeightClass == WeightClass.Heavy);
-    public float MaxHealth => StatRules.MaxHealth(Stats) * Passives.MaxHealthFactor(ShieldOrHeavy) * Sheet.Factor(HiddenStat.MaxHealth);
+    public float MaxHealth => StatRules.MaxHealth(Stats) * Passives.MaxHealthFactor(ShieldOrHeavy) * Sheet.Factor(HiddenStat.MaxHealth) * CurrentSurvival().MaxHealthMult;
     public bool GodMode;       // hits land and are shown but take no health (the scripted bot)
     public bool InputEnabled = true;
     // The weapon put away or in the hand (author, 2026-11-28). Outside it starts put away and the first click draws it.

@@ -89,8 +89,14 @@ namespace AdventurersGuild.Core
         public bool IsBoss;
         public string Label;
         public int PropertyDamagePerHit;
+        public readonly EnemySpec Spec; // weapon, element, traits and seed: the same invader at the gate and in the town
 
-        public SiegeEnemyEntry(Species species, EliteKind elite = EliteKind.None, bool isBoss = false, string label = null, int propertyDamagePerHit = 18)
+        public const int DamagePerHit = 18, EliteDamagePerHit = 28, BossDamagePerHit = 45;
+
+        public SiegeEnemyEntry(EnemySpec spec) : this(spec.Species, spec.Elite, spec.IsBoss, null,
+            spec.IsBoss ? BossDamagePerHit : spec.Elite != EliteKind.None ? EliteDamagePerHit : DamagePerHit) => Spec = spec;
+
+        public SiegeEnemyEntry(Species species, EliteKind elite = EliteKind.None, bool isBoss = false, string label = null, int propertyDamagePerHit = DamagePerHit)
         {
             Species = species;
             Elite = elite;
@@ -131,7 +137,6 @@ namespace AdventurersGuild.Core
 
     public sealed class SiegeSession
     {
-        public const int DefaultTotalWaves = 3;
         public const int PerfectBonusCopper = 150;
         public const int PerfectBonusRep = 20;
         public const int DefeatReputationLoss = 20;
@@ -141,9 +146,13 @@ namespace AdventurersGuild.Core
         public float GateMaxHp { get; }
         public float GateHp { get; private set; }
         public SiegePhase Phase { get; private set; } = SiegePhase.GateDefense;
-        public int CurrentWave { get; set; } = 1;
-        public int TotalWaves { get; } = DefaultTotalWaves;
+        public SiegeQueue Queue { get; }
         public int EscalatedExtraEnemies { get; }
+        public IReadOnlyList<Adventurer> Defenders { get; }                     // from the first wave (SiegeDefenceRules)
+        public readonly HashSet<string> Fallen = new HashSet<string>();          // the names of those who did not get up again
+        public readonly HashSet<string> OnTheRoad = new HashSet<string>();       // the names of those out of the guild when it began
+        public double Seconds { get; private set; }                              // how long it lasted, in the guild clock's seconds
+        readonly List<AwayParty> toReturn = new List<AwayParty>();
 
         public readonly List<SiegeEnemyEntry> BreachedEnemies = new List<SiegeEnemyEntry>();
         public readonly HashSet<string> DamagedHomeOwners = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -161,21 +170,57 @@ namespace AdventurersGuild.Core
 
         public bool GateBroken => GateHp <= 0f;
 
-        SiegeSession(int seed, int wallLevel, float gateMaxHp, int escalatedExtraEnemies)
+        SiegeSession(int seed, int wallLevel, float gateMaxHp, int escalatedExtraEnemies, SiegeQueue queue, IReadOnlyList<Adventurer> defenders)
         {
             Seed = seed;
             WallLevel = wallLevel;
             GateMaxHp = gateMaxHp;
             GateHp = gateMaxHp;
             EscalatedExtraEnemies = Math.Max(0, escalatedExtraEnemies);
+            Queue = queue;
+            Defenders = defenders;
         }
 
-        public static SiegeSession Create(Guild guild, int seed)
+        // away: every group on a mission. leaving: those of them still inside, who stay to defend and hold their group back.
+        public static SiegeSession Create(Guild guild, int seed, IEnumerable<AwayParty> away = null, ICollection<Adventurer> leaving = null)
         {
             int level = guild != null ? Math.Clamp(guild.WallLevel, 0, WallRules.MaxLevel) : 0;
             float maxHp = WallRules.GateMaxHpFor(guild);
             int extra = guild != null ? Math.Clamp(guild.SecretInvasionPool, 0, SiegeEscalationRules.MaxPool) : 0;
-            return new SiegeSession(seed, level, maxHp, extra);
+            var outside = new HashSet<Adventurer>();
+            var road = new List<AwayParty>();
+            foreach (var party in away ?? Array.Empty<AwayParty>())
+            {
+                bool heldBack = false;
+                foreach (var a in party.Members)
+                    if (leaving?.Contains(a) == true) heldBack = true;
+                    else outside.Add(a);
+                if (!heldBack) road.Add(party);
+            }
+            var session = new SiegeSession(seed, level, maxHp, extra, new SiegeQueue(SiegeWaveRules.Roll(guild, new Random(seed), extra)),
+                SiegeDefenceRules.Defenders(guild, outside));
+            foreach (var party in road)
+            {
+                session.toReturn.Add(party);
+                foreach (var a in party.Members) session.OnTheRoad.Add(a.Name);
+            }
+            return session;
+        }
+
+        // The clock runs for those out of the guild: who comes back now, in the middle of it, joins the defence.
+        public List<Adventurer> Tick(Guild guild, double seconds)
+        {
+            var back = new List<Adventurer>();
+            if (Phase == SiegePhase.Finished || seconds <= 0) return back;
+            Seconds += seconds;
+            for (int i = toReturn.Count - 1; i >= 0; i--)
+            {
+                if (toReturn[i].RemainingSeconds > Seconds) continue;
+                foreach (var a in toReturn[i].Members)
+                    if (SiegeDefenceRules.CanDefend(guild, a)) back.Add(a);
+                toReturn.RemoveAt(i);
+            }
+            return back;
         }
 
         public void DamageGate(float dmg)
@@ -197,6 +242,7 @@ namespace AdventurersGuild.Core
                     if (e != null) BreachedEnemies.Add(e);
             }
             Phase = SiegePhase.TownDefense;
+            Queue.MoveToTown(BreachedEnemies);
         }
 
         public void RecordPropertyHit(int damageCopper, string ownerName = null)
@@ -256,9 +302,7 @@ namespace AdventurersGuild.Core
                 }
                 guild.Copper += RewardCopper;
                 guild.Earn(RewardReputation);
-                string sid = CoreRules.ShardIdForTier(RewardShardTier);
-                if (guild.PlayerGear == null || guild.PlayerGear.AddResource(sid, RewardShardCount) < RewardShardCount)
-                    guild.Stock[sid] = (guild.Stock.TryGetValue(sid, out int c) ? c : 0) + RewardShardCount;
+                guild.PackOrStock(CoreRules.ShardIdForTier(RewardShardTier), RewardShardCount);
             }
             else
             {

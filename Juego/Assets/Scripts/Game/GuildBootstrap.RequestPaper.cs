@@ -91,7 +91,7 @@ public partial class GuildBootstrap
         HudKit.Tip(dial, Loc.T("Cómo puede salir", "How it may go"),
             Loc.T($"Que alguien caiga: ~{fall} %\n{(guild.Hardcore ? "Que muera" : "Herida grave")}: ~{harm} %", $"Somebody goes down: ~{fall}%\n{(guild.Hardcore ? "Death" : "Severe injury")}: ~{harm}%")
             + (mission.Personal ? "" : Loc.T($"\nPoder del grupo {Mathf.RoundToInt((float)req.Power)} contra peligro ~{Mathf.RoundToInt((float)req.ShownThreat)}", $"\nParty power {Mathf.RoundToInt((float)req.Power)} against danger ~{Mathf.RoundToInt((float)req.ShownThreat)}"))
-            + Loc.T($"\nEste cálculo acierta el {Mathf.RoundToInt((float)(guild.Precision * 100))} %: mejora con el rango del gremio.", $"\nThis estimate is {Mathf.RoundToInt((float)(guild.Precision * 100))}% right: it improves with the guild's rank."));
+            + Loc.T($"\nEste cálculo acierta el {Mathf.RoundToInt((float)(guild.Precision * 100))} %: mejora con el cristal de tasación.", $"\nThis estimate is {Mathf.RoundToInt((float)(guild.Precision * 100))}% right: it improves with the appraisal crystal."));
         float fx = dial.xMax + P(34f), fw = paper.xMax - pad - fx;
         void Say(string label, string value, string note, Color color)
         {
@@ -149,9 +149,11 @@ public partial class GuildBootstrap
         Say(0, DisplayText.Of(plot.District), Loc.T($"parcela {req.PlotId + 1}", $"plot {req.PlotId + 1}"));
         Say(1, Loc.T("Precio", "Price"), Currency.Format(price));
         Say(2, Loc.T("Tiene", "Has"), Currency.Format(a.Copper));
+        bool canPay = a.Copper >= price; // the price can rise while they wait
+        if (!canPay && !req.PlotNoOtherLeft) HudKit.Text(new Rect(x, y + P(56f), w - pad * 2f, P(22f)), Loc.T("Ya no le alcanza para esta parcela", "They can no longer afford this plot"), 13.5f, HudKit.PaperDim);
         if (req.PlotNoOtherLeft) HudKit.Text(new Rect(x, y + P(56f), w - pad * 2f, P(22f)), Loc.T("No puede pagar ninguna otra parcela libre", "They cannot afford any other free plot"), 13.5f, HudKit.PaperDim);
         float by = paper.yMax + P(12f), half = (w - P(12f)) * 0.5f;
-        sell = HudKit.Button(new Rect(paper.x, by, half, P(46f)), Loc.T("Vender", "Sell"), HudKit.Look.Gold, true, "E", 19f);
+        sell = HudKit.Button(new Rect(paper.x, by, half, P(46f)), Loc.T("Vender", "Sell"), HudKit.Look.Gold, canPay, "E", 19f);
         cancel = HudKit.Button(new Rect(paper.x + half + P(12f), by, half, P(46f)), Loc.T("Cancelar", "Cancel"), HudKit.Look.Red, true, "Q", 19f);
         another = HudKit.Button(new Rect(paper.x, by + P(54f), half, P(34f)), Loc.T("Que pida otra", "Offer another"), HudKit.Look.Dark, !req.PlotNoOtherLeft, "R", 15f);
     }

@@ -1480,8 +1480,7 @@ public partial class GuildBootstrap
         if (item.Kind == GearKind.Weapon && item.Weapon != null)
         {
             var equipped = item.Weapon.Hands == Handedness.OffHandOnly ? gear.OffHand?.Weapon : gear.MainHand?.Weapon;
-            int equippedDamage = equipped != null ? equipped.Damage : 0;
-            int diff = item.Weapon.Damage - equippedDamage;
+            int diff = WeaponHistoryRules.EffectiveDamage(item.Weapon) - WeaponHistoryRules.EffectiveDamage(equipped);
             if (diff > 0)
             {
                 shortDelta = $"(+{diff})";
@@ -1505,6 +1504,8 @@ public partial class GuildBootstrap
         {
             var equipped = gear.Armour[(int)item.Slot];
             float equippedDef = equipped != null ? equipped.PhysicalDefence : 0f;
+            var alsoOff = gear.TakenOffBy(item); // a dress and leg pieces are not worn together
+            if (alsoOff != null) equippedDef += alsoOff.PhysicalDefence;
             float diff = item.PhysicalDefence - equippedDef;
             if (diff > InventoryCompareEpsilon)
             {
