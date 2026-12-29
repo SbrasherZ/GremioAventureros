@@ -140,6 +140,14 @@ public partial class GuildBootstrap
     // The last write failed: told once, until one works again.
     public bool SaveFailing { get; private set; }
 
+    // Before leaving the scene, which boots again from the save: with none written, what was played since the last one would be lost.
+    bool SavedForSure()
+    {
+        SaveFailing = false; // a failure here is always told
+        Save();
+        return !SaveFailing;
+    }
+
     void WriteSave(SaveData data)
     {
         try
@@ -162,16 +170,16 @@ public partial class GuildBootstrap
             case SlotAction.Save:
                 int before = CurrentSaveSlot;
                 UseSaveSlot(slot);
-                SaveFailing = false; // asked for by hand: a failure is always told
-                Save();
-                if (SaveFailing) UseSaveSlot(before); // the game goes on in the slot that holds it
+                bool saved = SavedForSure();
+                if (!saved) UseSaveSlot(before); // the game goes on in the slot that holds it
                 RefreshSaveSlots();
-                if (!SaveFailing) ShowFloatingNote(Loc.T($"Partida guardada en la ranura {slot + 1}", $"Saved to slot {slot + 1}"));
+                if (saved) ShowFloatingNote(Loc.T($"Partida guardada en la ranura {slot + 1}", $"Saved to slot {slot + 1}"));
                 break;
             case SlotAction.Load:
                 LoadSaveSlot(slot);
                 break;
             case SlotAction.NewGame:
+                if (GameInPlay && slot != CurrentSaveSlot && !SavedForSure()) break;
                 pendingNewGameSlot = slot;
                 pausePage = PausePage.Main;
                 OpenCreator(fromPause: showPause);
@@ -182,7 +190,7 @@ public partial class GuildBootstrap
     void LoadSaveSlot(int slot)
     {
         if (showMainMenu && slot == CurrentSaveSlot && loadedFromSave) { CloseMainMenuAndResume(); return; } // already the one loaded
-        if (GameInPlay && slot != CurrentSaveSlot) Save(); // the game left behind stays in its own slot; reloading the one in play rolls back to its last save
+        if (GameInPlay && slot != CurrentSaveSlot && !SavedForSure()) return; // the game left behind stays in its own slot; reloading the one in play rolls back to its last save
         UseSaveSlot(slot);
         Time.timeScale = 1f;
         Paused = false;

@@ -567,6 +567,7 @@ public partial class GuildBootstrap
             departing.Add(npc);
         }
 
+        if (!SavedForSure()) return;
         bool isErrand = ErrandBoardTuning.IsPlayableErrand(mission);
         DisbandMissionRequests(mission, isErrand ? "el Jefe tomó el encargo" : "el Jefe tomó la mazmorra");
 
