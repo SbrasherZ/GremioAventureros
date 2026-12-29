@@ -184,6 +184,24 @@ namespace AdventurersGuild.Tests
             }
         }
 
+        // Hardcore: a report is told of those who came back.
+        [Test]
+        public void TheReportDoesNotBringTheDeadHome()
+        {
+            var narrator = new Narrator(RealData());
+            for (int seed = 0; seed < 300; seed++)
+            {
+                var p = new[] { new Adventurer("Ana"), new Adventurer("Beto"), new Adventurer("Caro") };
+                var o = new Outcome { Result = MissionResult.Defeat };
+                o.Defeated.Add(p[1]);
+                o.Dead.Add(p[1]);
+                var r = new MissionReport { Mission = new Mission("Mazmorra", Rank.F, true, 100, 1), Party = p, Outcome = o };
+                StringAssert.DoesNotContain("Beto", narrator.Report(r, new Random(seed), null));
+                o.Dead.AddRange(new[] { p[0], p[2] });
+                Assert.IsNull(narrator.Report(r, new Random(seed), null), "nobody came back to tell it");
+            }
+        }
+
         [Test]
         public void EveryReasonHasLinesForAnyoneWithTheirSlotsFilled()
         {

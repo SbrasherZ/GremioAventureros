@@ -84,8 +84,9 @@ public partial class GuildBootstrap
         activePetGo.transform.position = next;
 
         if (k != null && CanOpenPanel
-            && k.eKey.wasPressedThisFrame && IsNearGuildPet())
+            && k.eKey.wasPressedThisFrame && LookedAt().pet)
         {
+            hallTookE = true;
             if (GuildPetRules.TryPet(guild, Time.unscaledTime, ref lastPetTime))
             {
                 CombatFx.PetHeartBurst(activePetGo.transform.position + Vector3.up * 0.45f);
@@ -104,16 +105,9 @@ public partial class GuildBootstrap
         }
     }
 
-    bool IsNearGuildPet()
-    {
-        if (!activePetGo || !player) return false;
-        Vector3 d = player.transform.position - activePetGo.transform.position;
-        return (d.x * d.x + d.z * d.z) <= PetReach * PetReach;
-    }
-
     void DrawPetPrompt()
     {
-        if (showMainMenu || showCreator || showPause || !IsNearGuildPet()) return;
+        if (showMainMenu || showCreator || showPause || !LookedAt().pet) return;
         HudKit.Prompt(Screen.width * 0.5f, Screen.height * 0.70f, Loc.T($"[E] Acariciar mascota (Vínculo {guild.PetBond}/100)", $"[E] Pet mascot (Bond {guild.PetBond}/100)"));
     }
 }

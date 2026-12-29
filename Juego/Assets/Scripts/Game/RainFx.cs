@@ -202,7 +202,7 @@ public sealed class RainFx : MonoBehaviour
         }
 
         // AudioListener.volume is driven by GameSettings.Apply(), so AudioSource.volume stays unscaled by GameSettings.Volume.
-        float targetVol = currentStrength * RainVolumeScale * (sheltered ? ShelteredVolumeScale : 1f) * (snow ? 0.22f : 1f);
+        float targetVol = currentStrength * RainVolumeScale * (sheltered ? ShelteredVolumeScale : 1f) * (snow ? 0.22f : 1f) * GameAudio.AmbienceScale;
         rainLowPass.cutoffFrequency = sheltered ? RainShelteredCutoffHz : RainOutdoorCutoffHz;
         rainSource.volume = targetVol;
         if (targetVol > 0.001f)
@@ -287,7 +287,7 @@ public sealed class RainFx : MonoBehaviour
         var clip = sThunderClips[rng.Next(sThunderClips.Length)];
         if (!clip) return;
         float vol = isSheltered ? ThunderVolumeSheltered : ThunderVolumeOutdoors;
-        thunderSource.PlayOneShot(clip, vol);
+        thunderSource.PlayOneShot(clip, vol * GameAudio.AmbienceScale);
     }
 
     static float EvaluateFlash(float elapsed)

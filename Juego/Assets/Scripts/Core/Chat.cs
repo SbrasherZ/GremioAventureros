@@ -57,6 +57,10 @@ namespace AdventurersGuild.Core
             return ChatCommand.None;
         }
 
+        // Nobody reads the chat while the player is away on an outing. Half of what may wait is kept for commands, so that talk,
+        // which the guild does not use, never pushes an early !unirse out.
+        public static bool WorthQueueing(string text, int waiting, int max) => waiting < max / 2 || Parse(text, out _) != ChatCommand.None;
+
         // Who may summon: everyone, or only subscribers when the Boss says so; the streamer and moderators always may.
         public static bool MaySummon(bool subscribersOnly, bool isModerator, bool isSubscriber) => !subscribersOnly || isModerator || isSubscriber;
 
@@ -91,8 +95,19 @@ namespace AdventurersGuild.Core
         {
             string s = StripAndCollapse(raw);
             if (s.Length > 0 && s[0] == '@') s = s.Substring(1).TrimStart();
-            return Fold(s);
+            return Fold(LoginOf(s));
         }
+
+        // The guild keeps a viewer called "Carta" as "Carta_" (SanitizeName): the chat goes on writing, and being answered, by the account's own name.
+        public static string LoginOf(string name)
+        {
+            if (name == null || !name.EndsWith(ReservedNameSuffix, StringComparison.Ordinal)) return name;
+            string login = name.Substring(0, name.Length - ReservedNameSuffix.Length);
+            return IsReserved(login) ? login : name;
+        }
+
+        static bool IsReserved(string name) =>
+            string.Equals(name, Memory.BossId, StringComparison.OrdinalIgnoreCase) || Array.IndexOf(LogWords, Fold(name)) >= 0;
 
         public static AdventurerClass? ParseClass(string word)
         {
@@ -128,8 +143,10 @@ namespace AdventurersGuild.Core
         {
             var clean = new StringBuilder();
             raw = DropLoneSurrogates(raw ?? "");
-            foreach (char c in raw)
+            for (int i = 0; i < raw.Length; i++)
             {
+                char c = raw[i];
+                if (c == '\uDB40') { i++; continue; } // U+E0000 and its tags: invisible, chat clients add one to a repeated message
                 if (char.IsControl(c) || c == '<' || c == '>' || CharUnicodeInfo.GetUnicodeCategory(c) == UnicodeCategory.Format) continue;
                 if (char.IsWhiteSpace(c)) { if (clean.Length > 0 && clean[clean.Length - 1] != ' ') clean.Append(' '); continue; }
                 clean.Append(c);
@@ -148,6 +165,15 @@ namespace AdventurersGuild.Core
         // Configurable profanity filter hook: blocks obvious slurs/offensive tokens for stream safety.
         public static readonly string[] BlockedNameTokens = { "nazi", "hitler", "puta", "mierda", "fuck", "shit" };
 
+        public const string FilteredName = "Aventurero", NoName = "Anónimo"; // stand in for a name that cannot be shown
+
+        static readonly string[] LogWords =
+        {
+            "a", "al", "con", "de", "del", "el", "ella", "en", "es", "la", "las", "lo", "los", "no", "para", "por", "que", "se", "si", "su", "sus", "un", "una", "y",
+            "aventurero", "aventurera", "caja", "carta", "casa", "contrato", "corona", "dia", "encargo", "gremio", "grupo", "jefe", "mazmorra", "mision", "nivel", "oro",
+            "parcela", "pedido", "pueblo", "rango", "recepcionista", "registro", "reino", "reputacion", "salon", "tablon", "tienda", "viewer",
+        };
+
         public static string SanitizeName(string name)
         {
             string text = TruncateSurrogateSafe(StripAndCollapse(name), MaxNameLength);
@@ -155,11 +181,23 @@ namespace AdventurersGuild.Core
             for (int i = 0; i < BlockedNameTokens.Length; i++)
             {
                 if (folded.Contains(BlockedNameTokens[i]))
-                    return "Aventurero";
+                    return FilteredName;
             }
             // Memories name the Boss with a reserved id; a viewer called that would read as the Boss.
-            if (string.Equals(text, Memory.BossId, StringComparison.OrdinalIgnoreCase)) text += ReservedNameSuffix;
+            // And a viewer called like a word of the log would change every line that has it when they are renamed or removed.
+            if (IsReserved(text)) text += ReservedNameSuffix;
             return text;
+        }
+
+        // Names stand for people in memories, in the log and in the moderators' commands: a second "pepe" becomes "pepe 2".
+        public static string FreeName(string name, Func<string, bool> taken)
+        {
+            if (!taken(name)) return name;
+            for (int i = 2; ; i++)
+            {
+                string tail = " " + i, free = TruncateSurrogateSafe(name, MaxNameLength - tail.Length) + tail;
+                if (!taken(free)) return free;
+            }
         }
     }
 }
