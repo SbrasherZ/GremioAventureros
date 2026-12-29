@@ -188,7 +188,7 @@
 "lineas": [
 "Tengo antojo de arepas con queso.",
 "¿Y de dónde sacas la harina?",
-"Del molino del pueblo, hermano, con paciencia.",
+"Del molino del pueblo, herman{oOtro}, con paciencia.",
 "Pues si las haces bien, me invitas una."
 ]
 },
@@ -416,7 +416,7 @@
 "lineas": [
 "Qué ganas de calzones limpios y secos.",
 "Ay, {nombre}, no entres en detalles.",
-"Es una necesidad real, hermano.",
+"Es una necesidad real, herman{oOtro}.",
 "Pues cómpralos, hombre, no me cuentes más."
 ]
 },

@@ -18,7 +18,7 @@
 "afinidadMin": -100,
 "afinidadMax": 100,
 "lineas": [
-"Tío, ¿te vienes a la mazmorra? Nos falta alguien con puntería.",
+"Tí{oOtro}, ¿te vienes a la mazmorra? Nos falta alguien con puntería.",
 "Pues mira, justo soy {clase}. Me apunto, ¿qué os pagan?",
 "Poca cosa, pero el botín es a partes iguales.",
 "Vale, me parece guay. Y llevo bocatas."
@@ -32,7 +32,7 @@
 "lineas": [
 "Oye, huevón, ¿vamos juntos a la misión del pantano?",
 "Ya po, soy {clase}. Pero el barro no es lo mío.",
-"Yo te empujo si te quedas pegado, tranqui.",
+"Yo te empujo si te quedas pegad{oOtro}, tranqui.",
 "Jaja, dale po. Gracias por invitarme."
 ]
 },
@@ -54,7 +54,7 @@
 "afinidadMin": -100,
 "afinidadMax": 100,
 "lineas": [
-"Causa, ¿te animas a la party? Falta un {claseOtro}.",
+"Causa, ¿te animas a la party? Falta un{aOtro} {claseOtro}.",
 "Ya pues, causa. Pero no sé si soy ese.",
 "Ven igual, aprendes sobre la marcha, como todos.",
 "Chévere, entonces voy. Gracias por la confianza."
@@ -92,7 +92,7 @@
 "lineas": [
 "¿Qué clase eres tú? Es para ver si el grupo está completo.",
 "Soy {clase}, sé hacer lo mío sin hacer ruido.",
-"Entonces eres lo que me faltaba. Yo soy {claseOtro}.",
+"Entonces eres lo que me faltaba. Yo soy {clase}.",
 "Con eso cubrimos casi todo, solo falta quien cure."
 ]
 },
@@ -139,7 +139,7 @@
 "afinidadMax": 100,
 "lineas": [
 "Me alegra que me invitaras. Pensé que nadie me veía.",
-"Siempre te vi. Eres {clase} y trabajas más que todos.",
+"Siempre te vi. Eres {claseOtro} y trabajas más que todos.",
 "Qué lindo detalle. Ahora no me defraudes.",
 "No lo haré. Mañana a las seis, ¿ok?"
 ]
@@ -211,7 +211,7 @@
 "afinidadMax": 100,
 "lineas": [
 "Estoy emocionad{o}, es mi primera misión de verdad.",
-"Y yo estoy nervios{o}, pero con un {claseOtro} al lado me siento mejor.",
+"Y yo estoy nervios{o}, pero con un{aOtro} {claseOtro} al lado me siento mejor.",
 "Eso me hace sentir útil. Gracias.",
 "Gracias a ti por venir. Vamos."
 ]
@@ -235,7 +235,7 @@
 "afinidadMax": 100,
 "lineas": [
 "¿Hay algo que quieras avisarme antes de salir?",
-"Que soy lento para correr. Siempre fui así.",
+"Que soy lent{o} para correr. Siempre fui así.",
 "No pasa nada, yo corro por los dos.",
 "Gracias. Y si me atrapan, grita fuerte."
 ]
@@ -246,7 +246,7 @@
 "afinidadMin": -100,
 "afinidadMax": 100,
 "lineas": [
-"Les presento a {nombre}, nuestro nuevo {claseOtro}.",
+"Les presento a {nombre}, que también es {claseOtro}.",
 "Mucho gusto a todos. Ojalá no los decepcione.",
 "Mientras no pelees con el slime del fondo, estás bien.",
 "Jaja, trato hecho, a ese lo dejo en paz."
@@ -260,7 +260,7 @@
 "lineas": [
 "¿Qué te traes en la mochila para la misión?",
 "Pan, agua y una lista de cosas que no hay que tocar.",
-"Qué precavid{o}. Yo solo traje ganas.",
+"Qué precavid{oOtro}. Yo solo traje ganas.",
 "Con ganas y una lista nos va a ir bien."
 ]
 },
@@ -270,7 +270,7 @@
 "afinidadMin": -100,
 "afinidadMax": 100,
 "lineas": [
-"Cuando era chico quería ser héroe. Ahora lo soy, un poco.",
+"Cuando era chic{o} quería ser héroe. Ahora lo soy, un poco.",
 "Más o menos. Aún no hemos hecho nada.",
 "Es cierto, pero estamos en camino.",
 "Y de paso, con buena compañía."
@@ -306,7 +306,7 @@
 "afinidadMin": -100,
 "afinidadMax": 100,
 "lineas": [
-"¿Tu primera vez en una party como {clase}?",
+"¿Tu primera vez en una party como {claseOtro}?",
 "Sí, y no sé qué se espera de mí.",
 "Que hagas tu parte y no te mueras. Más no pido.",
 "Eso sí puedo prometer, jaja."
@@ -318,7 +318,7 @@
 "afinidadMin": -100,
 "afinidadMax": 100,
 "lineas": [
-"Me contaron que eres bueno en combate. ¿Vienes con nosotros?",
+"Me contaron que eres buen{oOtro} en combate. ¿Vienes con nosotros?",
 "Algo sé, pero no soy un héroe. Soy {clase}, nada más.",
 "Con eso basta. El resto lo arreglamos entre todos.",
 "Bueno, acepto. Pero si fallo, no me culpen."
@@ -356,7 +356,7 @@
 "lineas": [
 "¿Y si hacemos una misión sin pelear?",
 "¿Sin pelear? ¿Eso existe?",
-"Sí, entregar cartas. Un {clase} también puede hacerlo.",
+"Sí, entregar cartas. Un{a} {clase} también puede hacerlo.",
 "Perfecto, empecemos por lo fácil."
 ]
 },
@@ -403,7 +403,7 @@
 "afinidadMax": 100,
 "lineas": [
 "Hoy me toca ir con esos de la otra party. Ni los conozco.",
-"Yo tampoco. Solo sé que el {claseOtro} habla sin parar.",
+"Yo tampoco. Solo sé que hay alguien que habla sin parar.",
 "Qué pereza. Al menos pagan por adelantado.",
 "Entonces aguantamos y listo."
 ]
@@ -427,7 +427,7 @@
 "afinidadMax": 100,
 "lineas": [
 "Si nos toca el botín, ¿quién lo carga?",
-"El que menos pelee, que es el {claseOtro}.",
+"Quien menos pelee. O sea tú, que eres {claseOtro}.",
 "Eso me parece injusto, siempre me toca.",
 "Pues entonces lo cargamos a turnos."
 ]
@@ -450,7 +450,7 @@
 "afinidadMin": -100,
 "afinidadMax": 100,
 "lineas": [
-"¿Qué tan fuerte es tu {clase}? Es para saber qué esperar.",
+"¿Qué tan fuerte eres como {claseOtro}? Es para saber qué esperar.",
 "Regular. No hago milagros, pero cumplo.",
 "Eso me sirve. Prefiero uno que cumpla que uno que presuma.",
 "Entonces nos llevaremos bien."
@@ -499,7 +499,7 @@
 "afinidadMax": 100,
 "lineas": [
 "¿Cuál de los dos lleva la lámpara?",
-"Tú, que eres {clase} y siempre hay luz alrededor.",
+"Tú, que eres {claseOtro} y siempre hay luz alrededor.",
 "No tiene nada que ver, eso no es mi trabajo.",
 "Está bien, la llevo yo. Pero me debes una."
 ]
@@ -534,7 +534,7 @@
 "afinidadMin": -100,
 "afinidadMax": 100,
 "lineas": [
-"La recepcionista dice que nos falta un {claseOtro} para salir.",
+"La recepcionista dice que nos falta un{aOtro} {claseOtro} para salir.",
 "Siempre falta alguien. Es como un puzle.",
 "Voy a preguntar por ahí, quizás alguien acepta.",
 "Si no, esperamos al lunes."
@@ -679,7 +679,7 @@
 "afinidadMax": 100,
 "lineas": [
 "No sé qué decirle a la party. Quiero irme.",
-"Dile la verdad: que no te sientes cómod{o}.",
+"Dile la verdad: que no te sientes cómod{oOtro}.",
 "Me da vergüenza, pero lo haré.",
 "Es mejor que quedarte y sufrir."
 ]

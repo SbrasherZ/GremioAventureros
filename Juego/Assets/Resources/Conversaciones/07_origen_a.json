@@ -167,7 +167,7 @@
 "afinidadMin": -100,
 "afinidadMax": 100,
 "lineas": [
-"Cuando era chico, mi abuela me despertaba con olor a pan recién hecho.",
+"Cuando era chic{o}, mi abuela me despertaba con olor a pan recién hecho.",
 "Qué bonito. Aquí me despierta el olor a tu armadura sin lavar.",
 "Perdón, es que el jabón está caro. Dime que en tu mundo olía mejor."
 ]
@@ -613,7 +613,7 @@
 "Vos que sos de Rosario, ¿cierto? Contame algo de allá.",
 "Que el río es enorme y el fútbol una religión. Y todo el mundo discute por todo.",
 "Entonces te sentís en casa en el gremio. Aquí discutimos hasta por el pan.",
-"Ahí sí, hermano. Nos vamos a llevar de maravilla."
+"Ahí sí, herman{oOtro}. Nos vamos a llevar de maravilla."
 ]
 },
 {
@@ -645,7 +645,7 @@
 "afinidadMax": 100,
 "lineas": [
 "Eres de España, ¿no? Se nota en cómo dices vale a todo.",
-"Vale, tío. Y tú de México, por cómo dices órale cada cinco minutos.",
+"Vale, tí{oOtro}. Y tú de México, por cómo dices órale cada cinco minutos.",
 "Órale, nos descubrieron. Qué buena combinación para un gremio.",
 "Mazmorra y tapas. Es lo único que nos falta."
 ]

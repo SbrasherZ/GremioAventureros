@@ -56,7 +56,7 @@
 "Me muero por una espada nueva, esta ya parece cuchara.",
 "Es que la usas para abrir latas de conserva.",
 "Fue una sola vez. Y era una emergencia.",
-"Una espada no es abrelatas, hermano."
+"Una espada no es abrelatas, herman{oOtro}."
 ]
 },
 {
@@ -320,7 +320,7 @@
 "Voy a comprarme unas botas decentes.",
 "Las tuyas tienen agujero en la suela, sí.",
 "Y en el talón. Entra el agua del pantano.",
-"Ya era hora, hermano. Que no se te pudran los pies."
+"Ya era hora, herman{oOtro}. Que no se te pudran los pies."
 ]
 },
 {
@@ -415,7 +415,7 @@
 "lineas": [
 "Tengo ganas de un churro con chocolate calentito.",
 "No me hables de eso con el estómago vacío.",
-"Perdona. Es que el pan duro ya me tiene harto.",
+"Perdona. Es que el pan duro ya me tiene hart{o}.",
 "Mójalo en el agua. Es lo más parecido."
 ]
 },
