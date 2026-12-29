@@ -77,10 +77,11 @@ public partial class GuildBootstrap
     bool TutorialOverlaysClear =>
         !showMainMenu && !showCreator && !showKingdomMenu && !showPause
         && !showClassMenu && !showBossMenu && !showStorageMenu && !showShowcaseMenu && !showInventoryMenu
-        && openShop == null && !showContractsMenu && !counterMode
+        && openShop == null && !showContractsMenu && !counterMode && !showOuting && !showLog
         && !showPartyNote && !showPlotNote && !showTradeNote && !MapOpen && !ReturnSummaryOpen && !chatOpen;
 
     bool TutorialDialogueVisible => BossTutorialActive && tutorialDialogueOpen && TutorialOverlaysClear;
+    bool TutorialHintVisible => BossTutorialActive && !tutorialSkipConfirm && !TutorialDialogueVisible && TutorialOverlaysClear && OpenedPanel == Panel.None && guild.Tutorial.RequiresPlayerAction;
 
     void ResetTutorialState(bool startActive)
     {
@@ -170,7 +171,9 @@ public partial class GuildBootstrap
         if (grantedGold)
         {
             Log($"La Corona entregó {Currency.Format(Guild.StartingCopper)} como capital inicial del gremio", LogTab.Town);
-            ShowFloatingNote($"Tutorial saltado. Recibiste {Currency.Format(Guild.StartingCopper)} y " + (guild.StreamerMode ? "tus viewers ya pueden entrar con !unirse." : "los aventureros ya empiezan a llegar."));
+            ShowFloatingNote(Loc.T($"Tutorial saltado. Recibiste {Currency.Format(Guild.StartingCopper)} y ", $"Tutorial skipped. You received {Currency.Format(Guild.StartingCopper)} and ")
+                + (guild.StreamerMode ? Loc.T("tus viewers ya pueden entrar con !unirse.", "your viewers can now come in with !unirse.") : Loc.T("los aventureros ya empiezan a llegar.", "the adventurers are on their way."))
+                + (GuildHall.HallBoard && GuildHall.HasCounterPlaced ? "" : Loc.T(" Coloca el Tablón y el Mostrador (B → Funcionales, gratis): sin ellos nadie toma misiones.", " Place the Contract Board and the Counter (B → Functional, free): without them nobody takes contracts.")));
         }
         BeginStaggeredArrivals();
         if (TutorialOverlaysClear)
@@ -215,7 +218,7 @@ public partial class GuildBootstrap
                     if (grantedNow)
                     {
                         Log($"La Corona entregó {Currency.Format(Guild.StartingCopper)} como capital inicial del gremio", LogTab.Town);
-                        ShowFloatingNote($"Recibiste 5 de plata ({Currency.Format(Guild.StartingCopper)}) para la caja del gremio.");
+                        ShowFloatingNote(Loc.T($"Recibiste 5 de plata ({Currency.Format(Guild.StartingCopper)}) para la caja del gremio.", $"You received 5 silver ({Currency.Format(Guild.StartingCopper)}) for the guild's till."));
                     }
                     BeginStaggeredArrivals();
                     tutorialLineIndex = 0;
@@ -385,7 +388,7 @@ public partial class GuildBootstrap
 
     void CreateTutorialPortraitLight(string lightName, Vector3 localPos, Color color, float range, float intensity)
     {
-        var light = new GameObject(lightName).AddComponent<Light>();
+        var light = new GameObject(lightName, typeof(StageLight)).AddComponent<Light>();
         light.transform.SetParent(tutorialPortraitStage.transform, false);
         light.transform.localPosition = localPos;
         light.type = LightType.Point;
@@ -425,10 +428,11 @@ public partial class GuildBootstrap
 
     string[] TutorialLinesFor(TutorialStep step)
     {
+        if (Loc.IsEnglish) return TutorialLinesEn(step);
         var profile = KingdomAdvisors.For(guild.Kingdom);
         string guildName = string.IsNullOrWhiteSpace(guild?.Name) ? Guild.DefaultGuildName : guild.Name;
         string realmPhrase = guild != null && Kingdoms.IsPlayable(guild.Kingdom)
-            ? $"en {Kingdoms.Of(guild.Kingdom).Name}"
+            ? (guild.Kingdom == KingdomId.Ondar ? "en la " : "en ") + Kingdoms.Of(guild.Kingdom).Name
             : "en estas tierras";
 
         switch (step)
@@ -459,15 +463,15 @@ public partial class GuildBootstrap
                 return new[]
                 {
                     $"Ya conoces tu oficina y cómo amueblar el salón. Solo te falta el fondo inicial para poner en marcha «{guildName}».",
-                    $"La Corona me encargó entregarte 5 de plata ({Currency.Format(Guild.StartingCopper)}) para la caja del gremio. Administralos bien: sirven para mejoras, recepcionistas y lo que les compres a los aventureros. Tus cosas las pagas con tu propia plata, que ves en el inventario (Tab).",
-                    "Cuida el hambre y la sed: la sed baja tu estamina, y el hambre tu fuerza y tu maná. Para fabricar cosas aprende un oficio con su libro, que se vende en la tienda del mostrador. Cada oficio tiene su minijuego: al principio cuesta y con el nivel se vuelve más fácil.",
+                    $"La Corona me encargó entregarte 5 de plata ({Currency.Format(Guild.StartingCopper)}) para la caja del gremio. Adminístralos bien: sirven para mejoras, recepcionistas y lo que les compres a los aventureros. Tus cosas las pagas con tu propio dinero, que ves en el inventario (Tab).",
+                    "Cuida el hambre y la sed: la sed baja tu estamina, y el hambre tu fuerza y tu maná. Para fabricar cosas aprende un oficio con su libro: encárgalo en tu oficina, en Compras, y cuando llegue sácalo del almacén o ponlo a la venta en el mostrador. Cada oficio tiene su minijuego: al principio cuesta y con el nivel se vuelve más fácil.",
                 };
 
             case TutorialStep.NpcTutorial when guild != null && guild.StreamerMode: // author, 2026-12-03: the streamer's own step 6
                 return new[]
                 {
                     "¡Escucha! El círculo se activó, pero este gremio no se llena con desconocidos: se llena con la gente de tu mundo que te está mirando.",
-                    "Conecta tu canal en Pausa → Opciones → Twitch o Kick. Ellos entran escribiendo !unirse y una clase, por ejemplo «!unirse guerrero».",
+                    "Conecta tu canal en Pausa → Opciones → Stream (Twitch o Kick). Ellos entran escribiendo !unirse y una clase, por ejemplo «!unirse guerrero».",
                     "Aprieta F4 para mostrarles los comandos. Lo que el gremio les responde sale en el panel de abajo a la izquierda.",
                     "¿Pocos viewers? Ven al círculo de invocación y aprieta E para traer un reencarnado. Las mesas y el rango del gremio dan más lugar.",
                     "Para las mazmorras arman grupo frente al mostrador y esperan tu permiso (E). Si quieres salir tú, elige misión en el tablón o con O y cruza el portón. No dejes mazmorras abandonadas: tarde o temprano mandan una horda al pueblo.",
@@ -479,7 +483,7 @@ public partial class GuildBootstrap
                 {
                     "¡Escucha! El círculo se activó y ya están llegando los primeros aventureros. Cada uno verificará su clase en el cristal y después pasará por el tablón de contratos.",
                     "Los encargos simples los toman solos, pero para las mazmorras arman grupo frente al mostrador y esperan tu permiso: acércate al mostrador y aprieta E para aprobar o rechazar.",
-                    "Si quieres salir tú a combatir, minar o talar, elige misión en el tablón o con O y cruza el portón: te pones la armadura al aceptar. Para talar hace falta el hacha de la tienda, y los árboles del pueblo no se tocan. Al despejar la mazmorra, sal con L cuando quieras.",
+                    "Si quieres salir tú a combatir, minar o talar, elige misión en el tablón o con O y cruza el portón: te pones la armadura al aceptar. Para talar hace falta un hacha, que también se encarga en Compras, y los árboles del pueblo no se tocan. Al despejar la mazmorra, sal con L cuando quieras.",
                     "Habla con tu gente (T): cada día te cuentan algo de sí mismos. Y no dejes mazmorras abandonadas: tarde o temprano mandan una horda al pueblo. Puedes defender el portón tú mismo o dejárselo a ellos.",
                     "Teclas que conviene recordar: Tab tu personaje · B construir · O misiones · F3 licencias y defensa · F10 títulos · F1 ayuda con todas las demás. ¡Éxitos con tu gremio, Jefe!",
                 };
@@ -491,7 +495,8 @@ public partial class GuildBootstrap
 
     string TutorialNextButtonLabel(TutorialStep step, bool lastLine)
     {
-        if (!lastLine) return "Siguiente";
+        if (!lastLine) return Loc.T("Siguiente", "Next");
+        if (Loc.IsEnglish) return TutorialNextButtonEn(step);
         return step switch
         {
             TutorialStep.Welcome => "Ir al cristal",
@@ -568,8 +573,7 @@ public partial class GuildBootstrap
             return;
         }
 
-        if (TutorialOverlaysClear && guild.Tutorial.RequiresPlayerAction)
-            DrawTutorialActionHint();
+        if (TutorialHintVisible) DrawTutorialActionHint();
     }
 
     void DrawTutorialDialogueBox()
@@ -610,10 +614,10 @@ public partial class GuildBootstrap
             $"{profile.Name}", tutorialNameStyle);
 
         GUI.Label(new Rect(box.xMax - pad - skipW - Mathf.Round(80f * s), box.y + pad, Mathf.Round(72f * s), headerH),
-            $"Paso {TutorialStepNumber(step)}/{TutorialTotalSteps}", tutorialStepStyle);
+            $"{Loc.T("Paso", "Step")} {TutorialStepNumber(step)}/{TutorialTotalSteps}", tutorialStepStyle);
 
         var skipRect = new Rect(box.xMax - pad - skipW, box.y + pad, skipW, Mathf.Round(28f * s));
-        if (GUI.Button(skipRect, "Saltar tutorial", UiTheme.Button))
+        if (GUI.Button(skipRect, Loc.T("Saltar tutorial", "Skip tutorial"), UiTheme.Button))
             tutorialSkipConfirm = true;
 
         float bodyTop = box.y + pad + headerH + Mathf.Round(8f * s);
@@ -621,9 +625,7 @@ public partial class GuildBootstrap
         float bodyH = Mathf.Max(40f, footerY - bodyTop - Mathf.Round(6f * s));
         CoinIcons.Label(new Rect(textX, bodyTop, textW, bodyH), bodyText, tutorialBodyStyle);
 
-        string keyHint = lines.Length > 1
-            ? $"({clampedIndex + 1}/{lines.Length}) · Espacio o Enter para continuar"
-            : "Espacio o Enter para continuar";
+        string keyHint = (lines.Length > 1 ? $"({clampedIndex + 1}/{lines.Length}) · " : "") + Loc.T("Espacio o Enter para continuar", "Space or Enter to go on");
         GUI.Label(new Rect(textX, footerY, Mathf.Max(80f, textW - nextW - 10f), btnH), keyHint, UiTheme.WindowSmall);
 
         string nextLabel = TutorialNextButtonLabel(step, clampedIndex + 1 >= lines.Length);
@@ -657,9 +659,9 @@ public partial class GuildBootstrap
                 }
                 else
                 {
-                    body = "Acércate al Cristal de vocación, frente al círculo, y aprieta E para elegir tu clase. (Esc → Saltar tutorial)";
+                    body = (building ? "Aprieta B para dejar de construir. " : "") + "Acércate al Cristal de vocación, frente al círculo, y aprieta E para elegir tu clase. (Esc → Saltar tutorial)";
                     markerWorld = GuildHall.CrystalSpot + Vector3.up * CrystalMarkerHeight;
-                    markerLabel = $"▼ Cristal de vocación · {CrystalDistance:0} m";
+                    markerLabel = $"▼ {Loc.T("Cristal de vocación", "Vocation Crystal")} · {CrystalDistance:0} m";
                     hideMarker = AtClassCrystal;
                 }
                 break;
@@ -678,7 +680,7 @@ public partial class GuildBootstrap
                         Vector3 d = GuildHall.BossChairSpot - player.transform.position;
                         d.y = 0f;
                         markerWorld = GuildHall.BossChairSpot + Vector3.up * TutorialBossChairMarkerHeight;
-                        markerLabel = $"▼ Oficina del Jefe · {d.magnitude:0} m";
+                        markerLabel = $"▼ {Loc.T("Oficina del Jefe", "Guildmaster's office")} · {d.magnitude:0} m";
                         hideMarker = AtBossChair;
                     }
                 }
@@ -686,7 +688,7 @@ public partial class GuildBootstrap
 
             case TutorialStep.BuildMode:
                 title = $"[ Tutorial · Paso 4/{TutorialTotalSteps} ] Prueba el modo construcción";
-                body = guild.Tutorial.BuildModeOpened
+                body = building && guild.Tutorial.BuildModeOpened // a load or a trip to the arena can close it before the step ends
                     ? "Bien. Mira el catálogo con la rueda o 1–4 y vuelve a apretar B para cerrar el modo construcción."
                     : "Aprieta B para abrir el modo construcción (no necesitas gastar nada todavía). (Esc → Saltar tutorial)";
                 break;
@@ -694,6 +696,7 @@ public partial class GuildBootstrap
             default:
                 return;
         }
+        if (Loc.IsEnglish) (title, body) = TutorialHintEn(guild.Tutorial.Step);
 
         GUI.Box(box, GUIContent.none, UiTheme.Window);
         float x = box.x + pad;
@@ -737,18 +740,20 @@ public partial class GuildBootstrap
         GUI.Box(window, GUIContent.none, UiTheme.Window);
 
         var inner = new Rect(window.x + pad, window.y + pad, w - pad * 2f, h - pad * 2f);
-        UiTheme.FitLabel(new Rect(inner.x, inner.y, inner.width, 28f * s), "Saltar tutorial", UiTheme.WindowTitle);
+        UiTheme.FitLabel(new Rect(inner.x, inner.y, inner.width, 28f * s), Loc.T("Saltar tutorial", "Skip tutorial"), UiTheme.WindowTitle);
         string msg = guild != null && !guild.Tutorial.GoldGranted
-            ? $"¿Seguro que quieres saltar el tutorial? Vas a recibir las 5 de plata iniciales ({Currency.Format(Guild.StartingCopper)}) y los aventureros empezarán a llegar al gremio."
-            : "¿Seguro que quieres saltar el resto del tutorial? Los aventureros empezarán a llegar al gremio de inmediato.";
+            ? Loc.T($"¿Seguro que quieres saltar el tutorial? Vas a recibir las 5 de plata iniciales ({Currency.Format(Guild.StartingCopper)}) y los aventureros empezarán a llegar al gremio.",
+                $"Skip the tutorial? You will receive the first 5 silver ({Currency.Format(Guild.StartingCopper)}) and the adventurers will start arriving at the guild.")
+            : Loc.T("¿Seguro que quieres saltar el resto del tutorial? Los aventureros empezarán a llegar al gremio de inmediato.",
+                "Skip the rest of the tutorial? The adventurers will start arriving at the guild right away.");
         CoinIcons.Label(new Rect(inner.x, inner.y + 38f * s, inner.width, inner.height - btnH - 46f * s), msg, tutorialBodyStyle);
 
         float gap = Mathf.Round(10f * s);
         float btnW = (inner.width - gap) * 0.5f;
         float btnY = inner.yMax - btnH;
-        if (GUI.Button(new Rect(inner.x, btnY, btnW, btnH), "Sí, saltar", UiTheme.Button))
+        if (GUI.Button(new Rect(inner.x, btnY, btnW, btnH), Loc.T("Sí, saltar", "Yes, skip"), UiTheme.Button))
             FinishTutorialBySkip();
-        if (GUI.Button(new Rect(inner.x + btnW + gap, btnY, btnW, btnH), "No, seguir", UiTheme.Button))
+        if (GUI.Button(new Rect(inner.x + btnW + gap, btnY, btnW, btnH), Loc.T("No, seguir", "No, go on"), UiTheme.Button))
         {
             tutorialSkipConfirm = false;
             if (!TutorialDialogueVisible) RestoreGameplayCursorAfterTutorialDialogue();

@@ -184,7 +184,7 @@
    "tono": "Neutral",
    "lineas": [
     "Mira, {nombre}, mis pactos me traen hasta la prueba de ascenso. ¿Me acompañas?",
-    "¿Y los pactos no cobran un precio, {clase}?",
+    "¿Y los pactos no cobran un precio, {claseOtro}?",
     "Todos cobran. Pero este lo pago con gusto. ¿Vienes?",
     "Vale. Con precio o sin él, no me lo pierdo."
    ],
@@ -227,7 +227,7 @@
     "{nombre}, soy {clase} y voy a la prueba de {rango}. ¿Te quedas a mi lado?",
     "Si me curas, me quedo hasta el final.",
     "Eso es justo lo mío. Nadie cae si estoy cerca.",
-    "Entonces estoy seguro de que nos va bien."
+    "Entonces estoy segur{o} de que nos va bien."
    ],
    "claseA": "Sanador"
   },
@@ -277,7 +277,7 @@
    "resultado": "acepta",
    "tono": "Neutral",
    "lineas": [
-    "Mira {nombre}, la Corona examina a dos al mismo tiempo. ¿Probamos?",
+    "Mira {nombre}, la Corona examina al grupo entero. ¿Probamos?",
     "Probemos. Prefiero fallar contigo que acertar sol{o}.",
     "Qué bonito, aunque confío en acertar.",
     "Lo haremos, ya verás."
@@ -315,7 +315,7 @@
    "lineas": [
     "¿Has pensado en el rango {rango}, {nombre}? Yo ya no aguanto las ganas.",
     "Pensando tengo meses. Vamos, no me hagas esperar más.",
-    "Nos vemos al amanecer frente al gremio.",
+    "Nos vemos en la plaza.",
     "Con el café en la mano."
    ]
   },
@@ -411,8 +411,8 @@
    "lineas": [
     "Oye, {nombre}, ¿te apuntas al ascenso? Va a estar buenísimo.",
     "Dale, me prendo. Hace rato que quiero subir.",
-    "Entonces mañana a primera hora, no me falles.",
-    "Jamás te fallo. Hasta mañana."
+    "Entonces en la plaza, no me falles.",
+    "Jamás te fallo. Voy."
    ]
   },
   {
@@ -459,8 +459,8 @@
    "lineas": [
     "{nombre}, cuando subamos de rango, me acuerdo de invitarte a cenar.",
     "Eso es cobrar por adelantado. ¡Voy a la prueba!",
-    "Me gusta que seas directo. Mañana a las ocho.",
-    "A las ocho, puntual."
+    "Me gusta que seas direct{oOtro}. Te espero en la plaza.",
+    "En la plaza, puntual."
    ]
   },
   {
@@ -493,9 +493,9 @@
    "resultado": "acepta",
    "tono": "Neutral",
    "lineas": [
-    "Hola {nombre}. Quiero subir de rango y creo que tú eres la pareja ideal.",
+    "Hola {nombre}. Quiero subir de rango y creo que tú eres la compañía ideal.",
     "Qué responsabilidad. Intentaré no defraudar.",
-    "Tranquil{o}. Solo hay que llegar al final.",
+    "Tranquil{oOtro}. Solo hay que llegar al final.",
     "Llegamos, lo prometo."
    ]
   },
@@ -745,7 +745,7 @@
    "tono": "Neutral",
    "lineas": [
     "{nombre}, ¿te sumas a la prueba? Mis maldiciones ya están listas.",
-    "Hoy estoy atado a un compromiso que no puedo romper.",
+    "Hoy estoy atad{o} a un compromiso que no puedo romper.",
     "Los compromisos con pactos son serios. Lo entiendo.",
     "Sí, y no querrás ver qué pasa si lo rompo."
    ],
@@ -760,7 +760,7 @@
    "lineas": [
     "¿Vienes al ascenso, {nombre}? Sale hoy mismo.",
     "No, justo estoy comiendo. Mira qué plato.",
-    "Huele rico. Termina tranquil{o}.",
+    "Huele rico. Termina tranquil{oOtro}.",
     "Si quieres, te guardo un poco."
    ]
   },
@@ -915,7 +915,7 @@
    "lineas": [
     "¿Subimos a rango {rango}, {nombre}? Nos falta tu {claseOtro}.",
     "Vengo llegando del camino, todavía ni cobré el encargo anterior.",
-    "Ve a cobrar tranquilo, después hablamos."
+    "Ve a cobrar tranquil{oOtro}, después hablamos."
    ]
   },
   {
@@ -1071,7 +1071,7 @@
    "tono": "Neutral",
    "lineas": [
     "{nombre}, mis hechizos y yo vamos al ascenso. ¿Te sumas?",
-    "Me gustaría, pero {otro} me tiene harto.",
+    "Me gustaría, pero {otro} me tiene hart{o}.",
     "Ya veo. Es lo que hay.",
     "Perdona. Ojalá otra ocasión."
    ],
@@ -1122,7 +1122,7 @@
    "lineas": [
     "Hola {nombre}, mi espada va a rango {rango}. ¿Vienes?",
     "No con {otro} al lado. Perdona, es personal.",
-    "Tranquil{o}, no quiero meterme.",
+    "Tranquil{oOtro}, no quiero meterme.",
     "Sabía que lo entenderías."
    ],
    "claseA": "Guerrero"

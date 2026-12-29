@@ -22,6 +22,7 @@ public static class CryptGameTuning
     public const float CryptFadeOutSeconds = 0.25f;
     public const float CryptFadeInSeconds = 0.25f;
     public const float CompanionSpawnRadius = 0.6f;
+    public const float FallenBehind = 1.2f; // metres behind the group, where it sets down whoever it carries
 
     // Dark ambient, fog, stair daylight, and capped wall brazier lights
     public static readonly Color CryptDarkAmbient = new Color(0.025f, 0.028f, 0.038f);

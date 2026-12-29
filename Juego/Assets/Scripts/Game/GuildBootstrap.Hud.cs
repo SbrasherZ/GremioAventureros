@@ -229,7 +229,7 @@ public partial class GuildBootstrap
     void DrawActionHint()
     {
         if (showInventoryMenu || showBossMenu || showStorageMenu || showShowcaseMenu || openShop != null || showContractsMenu) return; // those keys wait
-        if (!ActionTarget(out string title, actionRows)) return;
+        if (LookingAtMessOrPet || !ActionTarget(out string title, actionRows)) return;
         if (Event.current.type != EventType.Repaint) return;
         float cx = Screen.width * 0.5f, y = Screen.height * 0.5f + HudKit.Px(52f);
         HudKit.Text(new Rect(cx - HudKit.Px(300f), y, HudKit.Px(600f), HudKit.Px(22f)), Loc.IsEnglish ? title : SpanishText.Polish(title), 15f, HudKit.Light,
