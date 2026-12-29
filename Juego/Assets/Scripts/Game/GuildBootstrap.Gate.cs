@@ -210,7 +210,7 @@ public partial class GuildBootstrap
             player.enabled = true;
             curr = player.transform.position;
         }
-        if (GateOpen && prevPlayerPos.z > gateZ && curr.z <= gateZ
+        if (!shut && prevPlayerPos.z > gateZ && curr.z <= gateZ
             && (curr - prevPlayerPos).sqrMagnitude <= MaxStepCrossDistanceSq)
         {
             float t = (gateZ - prevPlayerPos.z) / (curr.z - prevPlayerPos.z);

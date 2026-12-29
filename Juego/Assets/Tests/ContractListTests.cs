@@ -94,6 +94,7 @@ namespace AdventurersGuild.Core.Tests
             g.Board.Add(own);
             g.Board.Add(trip);
             var rows = ContractList.Build(g);
+            Assert.AreEqual(rows.Count, ContractList.Count(g), "as many papers on the cork as rows in the list");
             Assert.AreEqual(1, rows.Count);
             Assert.AreEqual((own.Name, ContractList.NoDeadline), (rows[0].Name, rows[0].DaysLeft));
         }

@@ -708,6 +708,15 @@ public partial class GuildBootstrap
         Save();
     }
 
+    // What an outing taught somebody, for the log and the summary: at their level cap, nothing (Adventurer.GainExperience). who null: the Boss.
+    static string GainedExp(int xp, int levelBefore, Adventurer who, bool log = false, bool fell = false)
+    {
+        bool english = Loc.IsEnglish && !log; // the log is written in Spanish
+        if (levelBefore >= (who?.LevelCap ?? BossXp.MaxLevel)) return english ? "at the top level for now" : "ya en su nivel máximo por ahora";
+        if (fell) return english ? $"+{xp} XP before falling" : $"+{xp} exp de antes de caer";
+        return english ? $"+{xp} XP" : log ? $"+{xp} de experiencia" : $"+{xp} exp";
+    }
+
     // playerKillExperience and playerLevelBefore describe the player before the kills were collected, for the summary line.
     void ApplyOutingReturn(int playerKillExperience, int playerLevelBefore)
     {
@@ -784,9 +793,9 @@ public partial class GuildBootstrap
             Log($"Salida en persona · {mission.Name} · abandonada (el contrato vuelve al tablón; se pierde el botín que no entró en la mochila)");
             returnTitle = Loc.IsEnglish ? $"OUTING ABANDONED · [{mission.Rank}] {mission.Name}" : $"SALIDA ABANDONADA · [{mission.Rank}] {mission.Name}";
             if (guild.PlayerAdventurer is Adventurer abandonedPlayer && playerKillExperience > 0)
-                returnCompanionLines.Add(Loc.IsEnglish ? $"{abandonedPlayer.ShownName} (you): returned · +{playerKillExperience} XP · no pay" : $"{abandonedPlayer.ShownName} (tú): volvió · +{playerKillExperience} exp · sin paga");
+                returnCompanionLines.Add(Loc.IsEnglish ? $"{abandonedPlayer.ShownName} (you): returned · {GainedExp(playerKillExperience, playerLevelBefore, abandonedPlayer)} · no pay" : $"{abandonedPlayer.ShownName} (tú): volvió · {GainedExp(playerKillExperience, playerLevelBefore, abandonedPlayer)} · sin paga");
             else if (guild.PlayerAdventurer == null)
-                returnCompanionLines.Add(Loc.IsEnglish ? $"Guildmaster: returned · +{playerKillExperience} XP · no pay" : $"Jefe: volvió · +{playerKillExperience} exp · sin paga");
+                returnCompanionLines.Add(Loc.IsEnglish ? $"Guildmaster: returned · {GainedExp(playerKillExperience, playerLevelBefore, null)} · no pay" : $"Jefe: volvió · {GainedExp(playerKillExperience, playerLevelBefore, null)} · sin paga");
             for (int i = 0; i < partyOut.Length; i++)
             {
                 var a = partyOut[i];
@@ -799,13 +808,13 @@ public partial class GuildBootstrap
                     returnCompanionLines.Add(Loc.IsEnglish ? $"{a.ShownName}: fell in battle" : $"{a.ShownName}: murió en combate");
                 else if (fallen.Contains(a))
                 {
-                    Log($"   {a.ShownName}: volvió inconsciente · +{killXp} exp de antes de caer{lvlNote}", actor: a);
-                    returnCompanionLines.Add(Loc.IsEnglish ? $"{a.ShownName}: returned unconscious · +{killXp} XP before falling · no pay{lvlNote}" : $"{a.ShownName}: volvió inconsciente · +{killXp} exp de antes de caer · sin paga{lvlNote}");
+                    Log($"   {a.ShownName}: volvió inconsciente · {GainedExp(killXp, prevLevel, a, log: true, fell: true)}{lvlNote}", actor: a);
+                    returnCompanionLines.Add(Loc.IsEnglish ? $"{a.ShownName}: returned unconscious · {GainedExp(killXp, prevLevel, a, fell: true)} · no pay{lvlNote}" : $"{a.ShownName}: volvió inconsciente · {GainedExp(killXp, prevLevel, a, fell: true)} · sin paga{lvlNote}");
                 }
                 else
                 {
-                    Log($"   {a.ShownName}: volvió al gremio · +{killXp} de experiencia{lvlNote}", actor: a);
-                    returnCompanionLines.Add(Loc.IsEnglish ? $"{a.ShownName}: returned to the hall · +{killXp} XP · no pay{lvlNote}" : $"{a.ShownName}: volvió al gremio · +{killXp} exp · sin paga{lvlNote}");
+                    Log($"   {a.ShownName}: volvió al gremio · {GainedExp(killXp, prevLevel, a, log: true)}{lvlNote}", actor: a);
+                    returnCompanionLines.Add(Loc.IsEnglish ? $"{a.ShownName}: returned to the hall · {GainedExp(killXp, prevLevel, a)} · no pay{lvlNote}" : $"{a.ShownName}: volvió al gremio · {GainedExp(killXp, prevLevel, a)} · sin paga{lvlNote}");
                 }
             }
             returnHaulLines.Add(Loc.T("El contrato vuelve al tablón; se pierde el botín que no entró en tu mochila (lo de la mochila sigue contigo).", "Contract returned to the board; unbagged loot was lost (everything in your backpack was kept)."));
@@ -856,8 +865,8 @@ public partial class GuildBootstrap
                 string playerLvlNote = playerAdv.Level > playerLevelBefore
                     ? (Loc.IsEnglish ? $" · reached level {playerAdv.Level}!" + (playerAdv.IsHero ? " (Hero!)" : "") : $" · ¡sube a nivel {playerAdv.Level}!" + (playerAdv.IsHero ? " (¡Héroe!)" : ""))
                     : "";
-                Log($"   {playerAdv.ShownName}: +{Currency.Format(playerPaid)} · +{contractBonus} de experiencia por contrato{playerLvlNote}", actor: playerAdv);
-                returnCompanionLines.Add(Loc.IsEnglish ? $"{playerAdv.ShownName} (you): returned · +{Currency.Format(playerPaid)} · +{playerKillExperience + contractBonus} XP{playerLvlNote}" : $"{playerAdv.ShownName} (tú): volvió · +{Currency.Format(playerPaid)} · +{playerKillExperience + contractBonus} exp{playerLvlNote}");
+                Log($"   {playerAdv.ShownName}: +{Currency.Format(playerPaid)} · {GainedExp(contractBonus, playerLevelBefore, playerAdv, log: true)}{playerLvlNote}", actor: playerAdv);
+                returnCompanionLines.Add(Loc.IsEnglish ? $"{playerAdv.ShownName} (you): returned · +{Currency.Format(playerPaid)} · {GainedExp(playerKillExperience + contractBonus, playerLevelBefore, playerAdv)}{playerLvlNote}" : $"{playerAdv.ShownName} (tú): volvió · +{Currency.Format(playerPaid)} · {GainedExp(playerKillExperience + contractBonus, playerLevelBefore, playerAdv)}{playerLvlNote}");
             }
             for (int i = 0; i < partyOut.Length; i++)
             {
@@ -873,13 +882,13 @@ public partial class GuildBootstrap
                 if (fallen.Contains(a))
                 {
                     int downXp = killXp + guild.OutingBonus(mission.Rank, down: true);
-                    Log($"   {a.ShownName}: volvió inconsciente · +{Currency.Format(paid)} · +{downXp} de experiencia{lvlNote}", actor: a);
-                    returnCompanionLines.Add(Loc.IsEnglish ? $"{a.ShownName}: returned unconscious · +{Currency.Format(paid)} · +{downXp} XP{lvlNote}" : $"{a.ShownName}: volvió inconsciente · +{Currency.Format(paid)} · +{downXp} exp{lvlNote}");
+                    Log($"   {a.ShownName}: volvió inconsciente · +{Currency.Format(paid)} · {GainedExp(downXp, levelBefore[i], a, log: true)}{lvlNote}", actor: a);
+                    returnCompanionLines.Add(Loc.IsEnglish ? $"{a.ShownName}: returned unconscious · +{Currency.Format(paid)} · {GainedExp(downXp, levelBefore[i], a)}{lvlNote}" : $"{a.ShownName}: volvió inconsciente · +{Currency.Format(paid)} · {GainedExp(downXp, levelBefore[i], a)}{lvlNote}");
                     continue;
                 }
                 int xp = killXp + contractBonus;
-                string line = $"   {a.ShownName}: +{Currency.Format(paid)} · +{xp} de experiencia{lvlNote}";
-                string summaryLine = Loc.IsEnglish ? $"{a.ShownName}: returned · +{Currency.Format(paid)} · +{xp} XP{lvlNote}" : $"{a.ShownName}: volvió · +{Currency.Format(paid)} · +{xp} exp{lvlNote}";
+                string line = $"   {a.ShownName}: +{Currency.Format(paid)} · {GainedExp(xp, levelBefore[i], a, log: true)}{lvlNote}";
+                string summaryLine = Loc.IsEnglish ? $"{a.ShownName}: returned · +{Currency.Format(paid)} · {GainedExp(xp, levelBefore[i], a)}{lvlNote}" : $"{a.ShownName}: volvió · +{Currency.Format(paid)} · {GainedExp(xp, levelBefore[i], a)}{lvlNote}";
                 outcome.Found.TryGetValue(a, out var found);
                 outcome.FoundArmour.TryGetValue(a, out var foundArmour);
                 if (found != null && found.Rarity >= Rarity.Legendary)
@@ -898,8 +907,8 @@ public partial class GuildBootstrap
                 Log($"   Botín en cobre: +{Currency.Format(haulCopper)} repartido con el grupo (tu parte +{Currency.Format(haulDist.PlayerCopper)})", actor: playerAdv);
             if (playerAdv == null) // the Boss in person: his share of the coins goes to his purse; the contract's money to the till
                 returnCompanionLines.Insert(0, Loc.IsEnglish
-                    ? $"Guildmaster: returned · +{Currency.Format(outcome.BossPay)} pay · +{playerKillExperience + contractBonus} XP · coin share +{Currency.Format(haulDist.PlayerCopper)} · guild earns {Currency.Format(outcome.Profit)}"
-                    : $"Jefe: volvió · +{Currency.Format(outcome.BossPay)} de sueldo · +{playerKillExperience + contractBonus} exp · tu parte de las monedas +{Currency.Format(haulDist.PlayerCopper)} · el gremio cobra {Currency.Format(outcome.Profit)}");
+                    ? $"Guildmaster: returned · +{Currency.Format(outcome.BossPay)} pay · {GainedExp(playerKillExperience + contractBonus, playerLevelBefore, null)} · coin share +{Currency.Format(haulDist.PlayerCopper)} · guild earns {Currency.Format(outcome.Profit)}"
+                    : $"Jefe: volvió · +{Currency.Format(outcome.BossPay)} de sueldo · {GainedExp(playerKillExperience + contractBonus, playerLevelBefore, null)} · tu parte de las monedas +{Currency.Format(haulDist.PlayerCopper)} · el gremio cobra {Currency.Format(outcome.Profit)}");
 
             if (ret.Haul != null && ret.Haul.Resources.Count > 0)
             {
@@ -977,18 +986,18 @@ public partial class GuildBootstrap
                     returnCompanionLines.Add(Loc.IsEnglish ? $"{a.ShownName}: fell in battle" : $"{a.ShownName}: murió en combate");
                 else if (isFallen)
                 {
-                    Log($"   {a.ShownName}: volvió inconsciente · +{killXp} exp de antes de caer{lvlNote}", actor: a);
-                    returnCompanionLines.Add(Loc.IsEnglish ? $"{a.ShownName}: returned unconscious · +{killXp} XP before falling · no pay{lvlNote}" : $"{a.ShownName}: volvió inconsciente · +{killXp} exp de antes de caer · sin paga{lvlNote}");
+                    Log($"   {a.ShownName}: volvió inconsciente · {GainedExp(killXp, levelBefore[i], a, log: true, fell: true)}{lvlNote}", actor: a);
+                    returnCompanionLines.Add(Loc.IsEnglish ? $"{a.ShownName}: returned unconscious · {GainedExp(killXp, levelBefore[i], a, fell: true)} · no pay{lvlNote}" : $"{a.ShownName}: volvió inconsciente · {GainedExp(killXp, levelBefore[i], a, fell: true)} · sin paga{lvlNote}");
                 }
                 else
                 {
-                    Log($"   {a.ShownName}: vuelve · +{killXp} de experiencia{lvlNote}", actor: a);
-                    returnCompanionLines.Add(Loc.IsEnglish ? $"{a.ShownName}: returned · +{killXp} XP · no pay{lvlNote}" : $"{a.ShownName}: volvió · +{killXp} exp · sin paga{lvlNote}");
+                    Log($"   {a.ShownName}: vuelve · {GainedExp(killXp, levelBefore[i], a, log: true)}{lvlNote}", actor: a);
+                    returnCompanionLines.Add(Loc.IsEnglish ? $"{a.ShownName}: returned · {GainedExp(killXp, levelBefore[i], a)} · no pay{lvlNote}" : $"{a.ShownName}: volvió · {GainedExp(killXp, levelBefore[i], a)} · sin paga{lvlNote}");
                 }
             }
             returnCompanionLines.Insert(0, Loc.IsEnglish
-                ? $"{(playerAdv == null ? "Guildmaster" : playerAdv.ShownName + " (you)")}: returned · +{playerKillExperience} XP · no pay"
-                : $"{(playerAdv == null ? "Jefe" : playerAdv.ShownName + " (tú)")}: volvió · +{playerKillExperience} exp · sin paga");
+                ? $"{(playerAdv == null ? "Guildmaster" : playerAdv.ShownName + " (you)")}: returned · {GainedExp(playerKillExperience, playerLevelBefore, playerAdv)} · no pay"
+                : $"{(playerAdv == null ? "Jefe" : playerAdv.ShownName + " (tú)")}: volvió · {GainedExp(playerKillExperience, playerLevelBefore, playerAdv)} · sin paga");
             returnHaulLines.Add(Loc.T("Sin paga; se pierde el botín que no entró en tu mochila (lo de la mochila sigue contigo).", "No pay; unbagged loot was lost (everything in your backpack was kept)."));
             foreach (var t in outcome.Stolen)
             {
@@ -1132,14 +1141,14 @@ public partial class GuildBootstrap
             string playerLvlNote = playerAdv.Level > playerLevelBefore
                 ? (Loc.IsEnglish ? $" · reached level {playerAdv.Level}!" + (playerAdv.IsHero ? " (Hero!)" : "") : $" · ¡sube a nivel {playerAdv.Level}!" + (playerAdv.IsHero ? " (¡Héroe!)" : ""))
                 : "";
-            Log($"   {playerAdv.ShownName}: +{Currency.Format(playerPaid)} · +{playerTotalXp} de experiencia{playerLvlNote}", actor: playerAdv);
-            returnCompanionLines.Add(Loc.IsEnglish ? $"{playerAdv.ShownName} (you): +{Currency.Format(playerPaid)} · +{playerTotalXp} XP{playerLvlNote}" : $"{playerAdv.ShownName} (tú): +{Currency.Format(playerPaid)} · +{playerTotalXp} exp{playerLvlNote}");
+            Log($"   {playerAdv.ShownName}: +{Currency.Format(playerPaid)} · {GainedExp(playerTotalXp, playerLevelBefore, playerAdv, log: true)}{playerLvlNote}", actor: playerAdv);
+            returnCompanionLines.Add(Loc.IsEnglish ? $"{playerAdv.ShownName} (you): +{Currency.Format(playerPaid)} · {GainedExp(playerTotalXp, playerLevelBefore, playerAdv)}{playerLvlNote}" : $"{playerAdv.ShownName} (tú): +{Currency.Format(playerPaid)} · {GainedExp(playerTotalXp, playerLevelBefore, playerAdv)}{playerLvlNote}");
         }
         else if (playerKillExperience > 0 || bossAlone || outcome.BossPay > 0)
         {
             string pay = outcome.BossPay > 0 ? (Loc.IsEnglish ? $" · +{Currency.Format(outcome.BossPay)} pay" : $" · +{Currency.Format(outcome.BossPay)} de sueldo") : "";
             string earned = Loc.IsEnglish ? $" · guild earns {Currency.Format(outcome.Profit)}" : $" · el gremio cobra {Currency.Format(outcome.Profit)}";
-            returnCompanionLines.Add(Loc.IsEnglish ? $"Guildmaster: +{playerKillExperience} XP{pay}{earned}" : $"Jefe: +{playerKillExperience} exp{pay}{earned}");
+            returnCompanionLines.Add(Loc.IsEnglish ? $"Guildmaster: {GainedExp(playerKillExperience, playerLevelBefore, null)}{pay}{earned}" : $"Jefe: {GainedExp(playerKillExperience, playerLevelBefore, null)}{pay}{earned}");
         }
 
         for (int i = 0; i < partyOut.Length; i++)
@@ -1158,8 +1167,8 @@ public partial class GuildBootstrap
             int totalXp = compMissionXp + killXp;
             string lvlNote = a.Level > levelBefore[i] ? (Loc.IsEnglish ? $" · reached level {a.Level}!" + (a.IsHero ? " (Hero!)" : "") : $" · ¡sube a nivel {a.Level}!" + (a.IsHero ? " (¡Héroe!)" : "")) : "";
             string status = fallen.Contains(a) ? Loc.T("volvió inconsciente", "returned unconscious") : Loc.T("volvió", "returned");
-            Log($"   {a.ShownName}: {status} · +{Currency.Format(paid)} · +{totalXp} de experiencia{lvlNote}", actor: a);
-            returnCompanionLines.Add(Loc.IsEnglish ? $"{a.ShownName}: {status} · +{Currency.Format(paid)} · +{totalXp} XP{lvlNote}" : $"{a.ShownName}: {status} · +{Currency.Format(paid)} · +{totalXp} exp{lvlNote}");
+            Log($"   {a.ShownName}: {status} · +{Currency.Format(paid)} · {GainedExp(totalXp, levelBefore[i], a, log: true)}{lvlNote}", actor: a);
+            returnCompanionLines.Add(Loc.IsEnglish ? $"{a.ShownName}: {status} · +{Currency.Format(paid)} · {GainedExp(totalXp, levelBefore[i], a)}{lvlNote}" : $"{a.ShownName}: {status} · +{Currency.Format(paid)} · {GainedExp(totalXp, levelBefore[i], a)}{lvlNote}");
         }
 
         var survivors = livingParty.FindAll(a => !fallen.Contains(a));

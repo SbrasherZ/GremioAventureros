@@ -580,6 +580,8 @@ public partial class GuildBootstrap
             }
         }
         GUI.enabled = prevEnabled;
+        if (!canFulfill && stock >= letter.Count)
+            GUILayout.Label(Loc.T(fulfillBlocker, "The posted errand is already under way; wait for the group to return."), body);
     }
 
     void DrawWriteNoteSection(float s, float btnH, GUIStyle body, Color accent)

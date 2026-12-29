@@ -337,14 +337,14 @@ public partial class GuildBootstrap
         var townPlan = TownPlan.Generate(seed);
         activeTownPlan = townPlan;
         ApplyRoadAndGatePlan(townPlan);
-        hall = GuildHall.Build(GuildPlan.Starting(), seed, hallTaken, guild?.OpenContracts ?? -1, CrestArt.Guild, HasUnreadLetters());
+        hall = GuildHall.Build(GuildPlan.Starting(), seed, hallTaken, guild != null ? ContractList.Count(guild) : -1, CrestArt.Guild, HasUnreadLetters());
         ResetHallDoor();
         shownMailboxUnread = HasUnreadLetters();
         if (guild != null)
         {
             var rows = ContractList.Build(guild);
             BoardNotices.Attach(GuildHall.HallBoard, rows);
-            shownNotices = guild.OpenContracts;
+            shownNotices = ContractList.Count(guild);
             shownNoticeKey = NoticeKey(rows);
             shownNoticeHour = NoticeHourStamp(guild);
         }
@@ -374,7 +374,7 @@ public partial class GuildBootstrap
     {
         var model = Catalog[entry].model;
         var piece = Furniture.Create(model, seed, style,
-            notices: model == FurnitureType.MissionBoard ? (guild?.OpenContracts ?? -1) : -1,
+            notices: model == FurnitureType.MissionBoard ? (guild != null ? ContractList.Count(guild) : -1) : -1,
             width: WidthOf(entry));
         piece.name = NameOf(entry);
         if (Furniture.TakesFloor(model)) Furniture.AddCollider(piece);
@@ -466,7 +466,7 @@ public partial class GuildBootstrap
     void RefreshBoards()
     {
         if (guild == null) return;
-        int open = guild.OpenContracts;
+        int open = ContractList.Count(guild);
         int hour = NoticeHourStamp(guild);
         if (open != shownNotices || hour != shownNoticeHour)
         {
@@ -588,7 +588,7 @@ public partial class GuildBootstrap
     {
         var model = Catalog[entry].model;
         var piece = Furniture.Create(model, seed, style,
-            notices: model == FurnitureType.MissionBoard ? (guild?.OpenContracts ?? -1) : -1,
+            notices: model == FurnitureType.MissionBoard ? (guild != null ? ContractList.Count(guild) : -1) : -1,
             width: WidthOf(entry));
         if (model == FurnitureType.BossDesk) AddBossChair(piece, seed);
         return piece;
