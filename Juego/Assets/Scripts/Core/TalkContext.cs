@@ -57,6 +57,12 @@ namespace AdventurersGuild.Core
             return (null, 0);
         }
 
+        // An errand, custom work or an ascension is remembered by its title (Guild.MemoryPlaceOf), which is no place to be in.
+        string PlaceWords(string place) =>
+            string.IsNullOrEmpty(place) ? "aquella salida"
+            : guild?.Story == null || guild.Story.Places.Exists(p => p.Name == place) ? place
+            : $"el encargo «{place}»";
+
         // Slot values for a picked conversation: {lugar}, {otro}, {veces} from its memory; {falta}, {meta} from the money goal;
         // {apodo} the speaker's own alias, {jugador} how they call the player, {reino} the guild's kingdom.
         public Dictionary<string, string> DataFor(Conversation c)
@@ -65,7 +71,7 @@ namespace AdventurersGuild.Core
             if (c == null) return data;
             if (!string.IsNullOrEmpty(c.recuerdo) && Memory(c.recuerdo) is Memory m)
             {
-                data["lugar"] = string.IsNullOrEmpty(m.Place) ? "aquella salida" : m.Place;
+                data["lugar"] = PlaceWords(m.Place);
                 data["otro"] = m.Other == Core.Memory.BossId ? BossWord : string.IsNullOrEmpty(m.Other) ? "alguien" : guild?.ShownNameOf(m.Other) ?? m.Other;
                 data["veces"] = m.Count.ToString();
             }
