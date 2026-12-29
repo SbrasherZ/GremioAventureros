@@ -156,7 +156,16 @@ public static class ResourceText
         var r = guild.Story?.FindResource(item.ResourceId);
         if (r == null) return null;
         string fmt = Currency.Format(guild.PriceToday(r));
-        return Loc.IsEnglish ? $"Worth ~{fmt} each today" : $"Vale unos {fmt} c/u hoy";
+        return (Loc.IsEnglish ? $"Worth ~{fmt} each today" : $"Vale unos {fmt} c/u hoy") + OrderNote(guild, r);
+    }
+
+    // With a Crown order on, the day's price holds only for the units it still lacks.
+    public static string OrderNote(Guild guild, Resource r)
+    {
+        if (guild?.ActiveCrownOrder is not PriceEvent order || r == null || order.ResourceId != r.Id) return "";
+        int left = System.Math.Max(0, order.Wanted - order.Delivered);
+        string rest = Currency.Format(guild.PriceOn(r, guild.Day, withCrownOrder: false));
+        return Loc.T($"\nEse precio es por los {left} que pide la Corona; el resto, a {rest}", $"\nThat price is for the {left} the Crown still wants; the rest, at {rest}");
     }
 
     public static List<string> PurposeLines(Guild guild, GearItem item)
@@ -172,6 +181,16 @@ public static class ResourceText
             lines.Add(Loc.IsEnglish ? $"Burn time left: {min}:{rem:00} min" : $"Duración restante: {min}:{rem:00} min.");
         }
         return lines;
+    }
+
+    // What a food fills, or null when it is not one.
+    static string MealLine(string resourceId)
+    {
+        var def = Consumables.Find(resourceId);
+        if (def == null || def.Kind != ConsumableKind.Food) return null;
+        return def.Thirst > 0
+            ? Loc.T($"Comerlo da {def.Hunger:0} de hambre y {def.Thirst:0} de sed.", $"Restores {def.Hunger:0} hunger and {def.Thirst:0} thirst.")
+            : Loc.T($"Comerlo da {def.Hunger:0} de hambre.", $"Restores {def.Hunger:0} hunger.");
     }
 
     public static List<string> PurposeLines(Guild guild, string resourceId)
@@ -194,12 +213,12 @@ public static class ResourceText
                     "Lights caves and nights when held in your off-hand (T: toggle flame, G: toss on the ground). Right-click or double-click to equip."));
             else if (resourceId == ShowcaseTuning.AxeId)
                 lines.Add(Loc.T(
-                    "No se equipa: llévala en la mochila. Los árboles del pueblo no se talan; toma un encargo de bosque en el tablón de contratos (o con O), sal por el portón y mantén E frente a un árbol.",
-                    "Not equipped — keep it in your pack. Town trees cannot be felled; take a forest errand at the contract board (or press O), exit through the gate, and hold E at a tree."));
+                    "No se equipa: llévala en la mochila. Los árboles del pueblo no se talan; toma un encargo de bosque en el tablón de contratos, sal por el portón y mantén E frente a un árbol.",
+                    "Not equipped — keep it in your pack. Town trees cannot be felled; take a forest errand at the contract board, exit through the gate, and hold E at a tree."));
             else if (resourceId == ShowcaseTuning.RodId)
                 lines.Add(Loc.T(
-                    "No se equipa: llévala en la mochila con carnada. Toma un encargo de bosque en el tablón de contratos (o con O), sal por el portón y mantén E en la orilla del río.",
-                    "Not equipped — keep it in your pack with bait. Take a forest errand at the contract board (or press O), exit through the gate, and hold E at a riverbank."));
+                    "No se equipa: llévala en la mochila con carnada. Toma un encargo de bosque en el tablón de contratos, sal por el portón y mantén E en la orilla del río.",
+                    "Not equipped — keep it in your pack with bait. Take a forest errand at the contract board, exit through the gate, and hold E at a riverbank."));
             else if (resourceId == ShowcaseTuning.BaitId)
                 lines.Add(Loc.T("Carnada para la caña: se va una con cada pez que pica. También se cavan en la tierra húmeda de las orillas.", "Fishing bait: uses one per bite. You can also dig up more along damp riverbanks."));
             else if (Ammo.KindOf(resourceId) is AmmoKind ammo)
@@ -208,6 +227,7 @@ public static class ResourceText
                     ? Loc.T("Munición de arco.", "Bow ammunition.")
                     : Loc.T("Munición de ballesta.", "Crossbow ammunition."));
                 lines.Add($"{Loc.T("Daño del tiro", "Shot damage")}: ×{Ammo.DamageFactor(resourceId):0.#}");
+                if (ammo == AmmoKind.Bolt) lines.Add(RepeatingNote);
                 lines.Add(guild.PlayerGear.ChosenAmmo(ammo) == resourceId
                     ? Loc.T("En uso.", "Equipped.")
                     : Loc.T("Doble clic para usarla.", "Double-click to equip."));
@@ -216,12 +236,13 @@ public static class ResourceText
                 lines.Add(Loc.IsEnglish
                     ? $"Restores {NeedsTuning.WaterRestores} thirst and empties the canteen."
                     : $"Beberla da {NeedsTuning.WaterRestores} de sed y queda vacía.");
-            else if (resourceId == NeedsTuning.BreadId)
-                lines.Add(Loc.IsEnglish
-                    ? $"Restores {NeedsTuning.BreadRestores} hunger."
-                    : $"Comerlo da {NeedsTuning.BreadRestores} de hambre.");
+            else if (MealLine(resourceId) is string goodsMeal) lines.Add(goodsMeal);
             return lines;
         }
+
+        bool dish = SurvivalRules.BuffForFood(resourceId) != FoodBuffKind.None;
+        if (dish) lines.AddRange(EffectLines(guild, resourceId)); // a dish is carried for what it does besides filling
+        else if (MealLine(resourceId) is string meal) lines.Add(meal);
 
         switch (guild.UseOf(resourceId))
         {
@@ -248,7 +269,21 @@ public static class ResourceText
             if (recipe.Uses(resourceId))
                 lines.Add(Loc.IsEnglish
                     ? $"Used to craft: {DisplayText.Of(recipe.Rarity).ToLowerInvariant()} armour ({DisplayText.Of(recipe.Job)})"
-                    : $"Se usa para fabricar: armadura {DisplayText.Of(recipe.Rarity).ToLowerInvariant()} ({DisplayText.Of(recipe.Job)})");
+                    : $"Se usa para fabricar: armadura {Feminine(DisplayText.Of(recipe.Rarity).ToLowerInvariant())} ({DisplayText.Of(recipe.Job)})");
+
+        foreach (var recipe in WeaponCrafting.Recipes)
+            if (Takes(recipe.Inputs, resourceId))
+                lines.Add(Loc.T($"En el yunque: arma {Feminine(DisplayText.Of(recipe.Rarity).ToLowerInvariant())}", $"At the anvil: {DisplayText.Of(recipe.Rarity).ToLowerInvariant()} weapon"));
+        foreach (var recipe in Guild.GarmentRecipes)
+            if (Takes(recipe.Inputs, resourceId))
+            {
+                lines.Add(Loc.T("En la mesa de sastre: ropa", "At the tailor's table: clothes"));
+                break;
+            }
+        if (resourceId == NeedsTuning.WheatId) lines.Add(Loc.T("En la cocina: pan", "In the kitchen: bread"));
+        if (resourceId == Guild.WoodId || resourceId == Guild.StoneId)
+            lines.Add(Loc.T("Con esto se levantan las casas del pueblo", "The town's houses are built with it"));
+        if (resourceId == Guild.WoodId) lines.Add(Loc.T("En el taller: flechas y virotes de madera", "At the workshop: wooden arrows and bolts"));
 
         if (r != null && r.Crafted)
         {
@@ -266,14 +301,34 @@ public static class ResourceText
                 lines.Add(Loc.IsEnglish
                     ? $"Restores {(int)PotionRules.VigorAmount} stamina."
                     : $"Restaura {(int)PotionRules.VigorAmount} de vigor.");
-            bool isAlchemy = resourceId == Guild.PotionId || resourceId == Guild.AntidoteId
+            else if (resourceId == CoreRules.PurifierSealId)
+                lines.AddRange(EffectLines(guild, resourceId));
+            // Dungeon loot, not workshop goods: what they are for is the altar.
+            else if (CoreRules.TierOfId(resourceId) != null)
+            {
+                lines.Add(Loc.T("Se purifica en el altar con un sello: da un arma sin tasar, monedas y un material.", "Purified at the altar with a seal: gives an unappraised weapon, coins and a material."));
+                return lines;
+            }
+            else if (CoreRules.IsShard(resourceId))
+            {
+                lines.Add(Loc.T($"En el altar, {CoreRules.ShardsPerCore} fragmentos iguales forman un núcleo.", $"At the altar, {CoreRules.ShardsPerCore} matching shards make one core."));
+                return lines;
+            }
+            bool isAlchemy = resourceId == CoreRules.PurifierSealId || resourceId == Guild.PotionId || resourceId == Guild.AntidoteId
                 || resourceId == Guild.ManaPotionId || resourceId == Guild.VigorPotionId;
-            lines.Add(isAlchemy
+            lines.Add(dish ? Loc.T("Se cocina en la cocina (F5).", "Cooked in the kitchen (F5).") : isAlchemy
                 ? Loc.T("Se prepara en la mesa de alquimia o en la cocina (F5).", "Brewed at the alchemy bench or in the kitchen (F5).")
                 : Loc.T("Se fabrica en un taller", "Crafted at a workshop"));
         }
 
         return lines;
+    }
+
+    static bool Takes(IReadOnlyList<(string resourceId, int units)> inputs, string resourceId)
+    {
+        for (int i = 0; i < inputs.Count; i++)
+            if (inputs[i].resourceId == resourceId) return true;
+        return false;
     }
 
     static bool UsesInput(CraftRecipe recipe, string resourceId)
@@ -319,6 +374,9 @@ public static class ResourceText
             _ => "arma",
         };
 
+    // CombatRules.ShotFactor: only the bow and the single-shot crossbow gain from the ammunition's material.
+    static string RepeatingNote => Loc.T("La ballesta de repetición pega igual con cualquier virote.", "The repeating crossbow hits the same with any bolt.");
+
     // What it does for whoever uses it, and nothing of where it comes from or goes: for the workshops.
     public static List<string> EffectLines(Guild guild, string id)
     {
@@ -326,7 +384,11 @@ public static class ResourceText
         void Add(string es, string en) => lines.Add(Loc.T(es, en));
         void More(float mult, string es, string en) { if (mult > 1f) Add($"+{(mult - 1f) * 100f:0} % {es}", $"+{(mult - 1f) * 100f:0} % {en}"); }
         if (id == CoreRules.PurifierSealId) Add("Purifica un núcleo en el altar.", "Purifies one core at the altar.");
-        else if (Ammo.KindOf(id) is AmmoKind) Add($"Daño del tiro: ×{Ammo.DamageFactor(id):0.#}", $"Shot damage: ×{Ammo.DamageFactor(id):0.#}");
+        else if (Ammo.KindOf(id) is AmmoKind kind)
+        {
+            Add($"Daño del tiro: ×{Ammo.DamageFactor(id):0.#}", $"Shot damage: ×{Ammo.DamageFactor(id):0.#}");
+            if (kind == AmmoKind.Bolt) lines.Add(RepeatingNote);
+        }
         else if (id == Guild.AntidoteId) Add("Cura venenos y protege en combate y misiones.", "Cures poison and guards against toxins in combat and missions.");
         else if (id == Guild.ManaPotionId) Add($"Restaura {PotionRules.ManaShare * 100f:0} % de maná.", $"Restores {PotionRules.ManaShare * 100f:0} % mana.");
         else if (id == Guild.VigorPotionId) Add($"Restaura {PotionRules.VigorAmount:0} de vigor.", $"Restores {PotionRules.VigorAmount:0} stamina.");
@@ -353,4 +415,7 @@ public static class ResourceText
 
     internal static string Capital(string text) =>
         string.IsNullOrEmpty(text) ? "" : char.ToUpperInvariant(text[0]) + text.Substring(1);
+
+    // "raro" is "rara" beside a feminine word; "común" does not change.
+    static string Feminine(string adjective) => adjective.EndsWith("o", System.StringComparison.Ordinal) ? adjective.Substring(0, adjective.Length - 1) + "a" : adjective;
 }

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace AdventurersGuild.Core
 {
@@ -53,7 +54,7 @@ namespace AdventurersGuild.Core
             int nightOpensAt = Guild.PhaseHours[(int)DayPhase.Night];
             foreach (var m in guild.Board)
             {
-                if (m == null || m.PostedDay <= 0 || m.Personal) continue;
+                if (m == null || !Shown(m)) continue;
 
                 ContractKind kind = m.IsAscension ? ContractKind.Ascension
                     : m.IsDungeon ? ContractKind.Dungeon
@@ -89,8 +90,15 @@ namespace AdventurersGuild.Core
             return rows;
         }
 
+        public const int NoDeadline = int.MaxValue; // the guild's own errands stay until taken or cancelled
+
+        // The papers of the board: the Crown's and the guild's own, not a trip somebody makes for themselves.
+        public static bool Shown(Mission m) => (m.PostedDay > 0 || m.Custom) && !m.Personal;
+
+        public static int Count(Guild guild) => guild.Board.Count(m => m != null && Shown(m));
+
         // Days the paper stays: a special Crown contract goes to the rival sooner (Guild.SpecialContractDays).
-        public static int DaysLeft(Guild guild, Mission m) =>
+        public static int DaysLeft(Guild guild, Mission m) => m.Custom ? NoDeadline :
             Math.Max(0, (m.Stake == RivalStake.CrownSpecial ? Guild.SpecialContractDays : Guild.ContractDays) - (guild.Day - m.PostedDay));
     }
 }

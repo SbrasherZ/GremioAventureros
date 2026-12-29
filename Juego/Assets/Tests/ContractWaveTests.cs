@@ -18,74 +18,36 @@ namespace AdventurersGuild.Core.Tests
             g.Advance(Guild.DaySeconds - 1, rng, Name);
         }
 
-        [Test]
-        public void RankMixMatchesWeightedTableForRankCOnlyFAtRankFAndNeverSAtRankS()
+        static int[] RanksPostedBy(Rank guildRank, int days)
         {
-            CollectionAssert.AreEqual(
-                new[] { 40, 28, 18, 9, 5, 2, 0 },
-                Guild.ContractRankWeights);
-
-            // Rank F guild: every contract is Rank F.
-            var guildF = new Guild { Rank = Rank.F };
-            var rngF = new Random(101);
-            int totalF = 0;
-            for (int d = 0; d < 40; d++)
+            var g = new Guild { Rank = guildRank };
+            var rng = new Random(101 + (int)guildRank);
+            var counts = new int[Enum.GetValues(typeof(Rank)).Length];
+            for (int d = 0; d < days; d++)
             {
-                guildF.Board.Clear();
-                PostFullDay(guildF, rngF);
-                foreach (var m in guildF.Board)
-                {
-                    if (m.Gathers != null) continue;
-                    totalF++;
-                    Assert.AreEqual(Rank.F, m.Rank);
-                }
+                g.Board.Clear();
+                PostFullDay(g, rng);
+                foreach (var m in g.Board) if (m.Gathers == null) counts[(int)m.Rank]++;
             }
-            Assert.Greater(totalF, 0);
+            return counts;
+        }
 
-            // Rank C guild: F > E > D > C, and never above C.
-            var guildC = new Guild { Rank = Rank.C };
-            var rngC = new Random(202);
-            var countsC = new int[Enum.GetValues(typeof(Rank)).Length];
-            for (int d = 0; d < 120; d++)
-            {
-                guildC.Board.Clear();
-                PostFullDay(guildC, rngC);
-                foreach (var m in guildC.Board)
-                {
-                    if (m.Gathers != null) continue;
-                    countsC[(int)m.Rank]++;
-                }
-            }
-            Assert.Greater(countsC[(int)Rank.F], countsC[(int)Rank.E]);
-            Assert.Greater(countsC[(int)Rank.E], countsC[(int)Rank.D]);
-            Assert.Greater(countsC[(int)Rank.D], countsC[(int)Rank.C]);
-            Assert.Greater(countsC[(int)Rank.C], 0);
-            Assert.AreEqual(0, countsC[(int)Rank.B]);
-            Assert.AreEqual(0, countsC[(int)Rank.A]);
-            Assert.AreEqual(0, countsC[(int)Rank.S]);
+        [Test]
+        public void ARankFGuildGetsOnlyRankF()
+        {
+            var counts = RanksPostedBy(Rank.F, 40);
+            Assert.Greater(counts[(int)Rank.F], 0);
+            Assert.AreEqual(counts[(int)Rank.F], counts.Sum());
+        }
 
-            // Rank S guild: rank A appears on the public board (rare), S never (it goes to the Boss's office board, not built yet).
-            var guildS = new Guild { Rank = Rank.S };
-            var rngS = new Random(303);
-            var countsS = new int[Enum.GetValues(typeof(Rank)).Length];
-            for (int d = 0; d < 120; d++)
-            {
-                guildS.Board.Clear();
-                PostFullDay(guildS, rngS);
-                foreach (var m in guildS.Board)
-                {
-                    if (m.Gathers != null) continue;
-                    countsS[(int)m.Rank]++;
-                }
-            }
-            Assert.Greater(countsS[(int)Rank.F], countsS[(int)Rank.E]);
-            Assert.Greater(countsS[(int)Rank.E], countsS[(int)Rank.D]);
-            Assert.Greater(countsS[(int)Rank.D], countsS[(int)Rank.C]);
-            Assert.Greater(countsS[(int)Rank.C], countsS[(int)Rank.B]);
-            Assert.Greater(countsS[(int)Rank.B], 0);
-            Assert.Greater(countsS[(int)Rank.B], countsS[(int)Rank.A]);
-            Assert.Greater(countsS[(int)Rank.A], 0);
-            Assert.AreEqual(0, countsS[(int)Rank.S]);
+        // The author's rule (2026-12-29): a small chance of E from guild rank E on, and nothing above it while in alpha.
+        [Test]
+        public void FromRankEOnAFewAreEAndNoneIsAbove([Range((int)Rank.E, (int)Rank.S)] int guildRank)
+        {
+            Assert.AreEqual(Rank.E, Guild.MaxContractRank);
+            var counts = RanksPostedBy((Rank)guildRank, 120);
+            Assert.AreEqual(counts.Sum(), counts[(int)Rank.F] + counts[(int)Rank.E]);
+            Assert.AreEqual(0.20, counts[(int)Rank.E] / (double)counts.Sum(), 0.02);
         }
 
         [Test]

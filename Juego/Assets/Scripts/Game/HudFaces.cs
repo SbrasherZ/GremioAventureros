@@ -79,7 +79,7 @@ public sealed class HudFaces : MonoBehaviour
         cam.nearClipPlane = 0.2f;
         cam.farClipPlane = 2.2f;
         cam.cullingMask = 1 << FaceLayer;
-        key = new GameObject("RetratoLuz").AddComponent<Light>();
+        key = new GameObject("RetratoLuz", typeof(StageLight)).AddComponent<Light>();
         key.transform.SetParent(cam.transform, false);
         key.transform.localPosition = new Vector3(0.45f, 0.4f, 0f);
         key.type = LightType.Point;
