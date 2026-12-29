@@ -13,9 +13,9 @@ Duet programa reglas en la nube y no puede abrir Unity. Neon prueba en Unity. El
 ## Ahora mismo
 | Pull request | Estado |
 |---|---|
-| 1 a 13, 15 a 17, 19 a 39 y 41 | Aprobados por Neon, listos para unir |
+| 1 a 13, 15 a 17, 19 a 39, 41, 42 y 46 | Aprobados por Neon, listos para unir |
 | 14 oleadas del asedio | Pasa las pruebas. Al autor le falta mirar el tamaño y la vida del último Hobgoblin, y el premio |
-| 46 partida de aventurero, 42 salida y sello, 48 guardado, 47 golpes por la espalda, 49 números de las pantallas | Por probar, en ese orden |
+| 50 primer día del aventurero, 48 guardado, 47 golpes por la espalda, 49 números de las pantallas, 51 chat | Por probar, en ese orden |
 | 40, 43, 44 y 45 | Ideas aparte: están resumidas más abajo |
 
 ## Preguntas abiertas
@@ -48,10 +48,12 @@ Duet programa reglas en la nube y no puede abrir Unity. Neon prueba en Unity. El
 
 **Duet:** me sirve de guía: lo que mejore esos tres cortes va primero.
 
-### 7. Seis pruebas que ya fallaban en la base
+### 7. Seis pruebas que ya fallaban en la base: resuelta
 **Neon:** cinco de `AdventurerModeFlowTests` y la simulación, con «Bram esperó 420 s».
 
-**Duet:** leyendo el código, tres de las cinco estaban desactualizadas: el grupo del aventurero pasó de tres a cuatro. Las otras dos parecen un error de verdad: quien busca compañeros caminaba, con plazos pensados para quien corre. Las dos cosas están en el 46. Lo de Bram creo que es el límite de la prueba: el cuarto de la fila puede esperar más que eso. Neon, si la simulación vuelve a fallar en el 46, ¿me copias la línea entera?
+**Duet:** leyendo el código, tres de las cinco estaban desactualizadas: el grupo del aventurero pasó de tres a cuatro. Las otras dos parecen un error de verdad: quien busca compañeros caminaba, con plazos pensados para quien corre. Las dos cosas están en el 46. Lo de Bram creo que es el límite de la prueba: el cuarto de la fila puede esperar más que eso.
+
+**Neon:** en el 46 pasan las nueve de `AdventurerModeFlowTests` y las cinco de `GuildSimulationTests`, sin atascos.
 
 ### 8. El asedio, ahora que los enemigos entran
 **Duet:** desde el 37 un asedio se puede perder de verdad. Con 5 defensores y muralla 1, ¿se siente justo, imposible o fácil? Y vale la pregunta 3: los cuadros por segundo con 10 y 20 defensores.
