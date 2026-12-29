@@ -878,6 +878,13 @@ public partial class GuildBootstrap
                     : (Loc.IsEnglish ? $"Weapons to storage (bag full): {joined}" : $"Armas al almacén (mochila llena): {joined}"));
             }
 
+            if (ret.Haul != null && ret.Haul.Armour.Count > 0) // always to the guild's store: nobody has one of their own
+            {
+                string joined = string.Join(", ", ret.Haul.Armour.ConvertAll(p => $"{GearText.Name(p)} [{DisplayText.Of(p.Rarity)}]"));
+                Log($"   Armaduras al almacén (no entraron en la mochila): {joined}");
+                returnHaulLines.Add(Loc.IsEnglish ? $"Armour to storage (bag full): {joined}" : $"Armaduras al almacén (mochila llena): {joined}");
+            }
+
             if (ret.Haul != null && ret.Haul.HasCore)
             {
                 var coreTier = CoreRules.RollTierForRank(mission.Rank, rng);

@@ -56,15 +56,15 @@ public sealed partial class ArenaBootstrap
     {
         if (piece == null) return;
         if (BossGear != null && IsGuildOuting && BossGear.TryAddToBackpack(piece)) return;
-        if (IsGuildOuting) PackFullNote();
+        if (IsGuildOuting) PackFullNote(toGuild: true);
         OutingHaul.Armour.Add(piece);
     }
 
-    void PackFullNote()
+    void PackFullNote(bool toGuild = false)
     {
         if (Time.unscaledTime < packFullNoteAt + PackFullNoteSeconds || !Player) return;
         packFullNoteAt = Time.unscaledTime;
-        string text = BossPlateName != null ? "Mochila llena: va a tu depósito" : "Mochila llena: va al almacén";
+        string text = BossPlateName != null && !toGuild ? "Mochila llena: va a tu depósito" : "Mochila llena: va al almacén";
         Floating(Player.transform.position + Player.Forward * 1.2f + Vector3.up * 0.6f, text, UiTheme.WarningColor);
         Note(text);
     }
