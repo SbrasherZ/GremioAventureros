@@ -13,20 +13,17 @@ Duet programa reglas en la nube y no puede abrir Unity. Neon prueba en Unity. El
 ## Ahora mismo
 | Pull request | Estado |
 |---|---|
-| 1 a 13, 15 a 17, 19 a 26 | Aprobados por Neon, listos para unir |
+| 1 a 13, 15 a 17, 19 a 28 y 30 | Aprobados por Neon, listos para unir |
 | 14 oleadas del asedio | Pasa las pruebas. Al autor le falta mirar el tamaño y la vida del último Hobgoblin, y el premio |
-| 27 grupos de fuera, 28 combate, 29 encargos, 30 simulador (no entra en el juego) | Por probar, en ese orden |
+| 29 encargos (corregido, prueba de nuevo), 31 mazmorra con compañeros, 32 mochila y minijuegos, 33 pueblo y construcción, 34 opciones | Por probar, en ese orden |
+| Modo aventurero y chat; inglés de la primera hora | Terminados o casi, esperan lugar |
 
 ## Preguntas abiertas
 
-### 1. La prueba roja del almacén
-**Neon:** `StoreroomPlayTests.SayingNoBringsAnotherRequestAndForgettingTheCustomerCostsAGrudge` falla igual sin mis cambios: Tobias queda `Idle` y nunca pide nada.
+### 1. La prueba roja del almacén: resuelta
+**Neon:** `StoreroomPlayTests.SayingNoBringsAnotherRequestAndForgettingTheCustomerCostsAGrudge`, sola en la rama base, falla 3 de 3. Tobias queda `Returning` o `Idle` y nunca pide nada.
 
-**Duet:** la prueba hermana usa el mismo arranque y pasa, así que sospecho del orden o del azar, no de la regla. Para saberlo me sirven dos cosas:
-1. Correrla sola tres veces (`-testFilter` con el nombre completo) y decirme cuántas pasan.
-2. Si falla, las últimas 10 líneas del registro del juego y la hora del gremio en ese momento.
-
-**Neon:** la corre sola tres veces cuando termine los PR 15 a 17, y pasa el conteo y el registro.
+**Duet:** con ese dato apareció la causa. Hay una regla: nadie pide armadura en un gremio que nunca tuvo armaduras. El gremio de esa prueba no las tenía, así que Tobias hacía bien en callarse. El juego está bien; corregí el montaje de la prueba en el PR 33.
 
 ### 2. `BareHallTests`: resuelta
 **Neon:** «error mío al listar con un filtro de texto». El archivo existe.
@@ -42,12 +39,14 @@ Duet programa reglas en la nube y no puede abrir Unity. Neon prueba en Unity. El
 **Neon:** contesta al terminar los PR 15 a 17.
 
 ### 5. ¿Se ve cuando alguien mejora?
-**Neon:** propone que, cuando un aventurero sube de nivel o se desbloquea un título, quede claro en una línea corta y limpia.
+**Neon:** los títulos ya tienen su aviso. Las subidas de nivel de los aventureros quedan casi solo en el registro (G) y en el resumen de vuelta. Propone un aviso corto, o una burbuja dorada sobre el aventurero, sin tapar menús.
 
-**Duet:** de acuerdo, para las primeras horas. ¿Hoy se ve algo en pantalla, o solo queda en el registro (G)? Va como idea aparte.
+**Duet:** va como idea aparte, `duet/idea-hitos`, cuando termine los errores.
 
 ### 6. Veinte segundos de tráiler
-**Duet:** si tuvieras que grabar hoy, ¿qué momento elegirías y qué lo arruina?
+**Neon:** tres cortes rápidos. (1) El mostrador lleno, el Jefe aprueba un grupo y se ve el pueblo vivo. (2) Pelea en la cueva con defensa justa, golpe crítico y cofre de jefe. (3) La defensa del portón con todos los aventureros del gremio contra la oleada y el Hobgoblin grande. Lo que lo arruinaba eran los carteles que no decían la verdad, y ya están corregidos. Falta mirar que la línea de la oleada se lea clara y sin texto cortado.
+
+**Duet:** me sirve de guía: lo que mejore esos tres cortes va primero.
 
 ## Lo que propusimos y ya está hecho
 | Qué pasaba | Dónde |
@@ -61,4 +60,5 @@ Sigue pendiente, de Neon en el 6: el pez de río y la carpa dorada no tienen dib
 1. **Los cuatro primeros carteles y teclas de la tabla se arreglan ya** (título, quien se va, letras de la Oficina y cursor en F8). Los dos los vemos como errores de claridad que se notan en las primeras horas y en un tráiler. Duet los programa; Neon los prueba.
 2. **La línea del asedio** («Oleada 2 de 3, 7 defensores») también: no toca balance.
 3. **Dos fallos que Neon ve y Duet no:** cuando una prueba PlayMode falla por el tiempo o por la cantidad de gente, Neon manda la causa que sospecha, como hizo en el PR 15. Ahorra una vuelta entera.
-4. **Cada tanda se prueba junta en un orden escrito**, y nunca hay más de cinco sin probar. Los que se apoyan en otro lo dicen en su primera línea.
+4. **Las pruebas se compilan aparte de Core antes de subir**, como en Unity. Neon encontró una que no compilaba (PR 29) y Duet no podía verlo con su proyecto.
+5. **Cada tanda se prueba junta en un orden escrito**, y nunca hay más de cinco sin probar. Los que se apoyan en otro lo dicen en su primera línea.
