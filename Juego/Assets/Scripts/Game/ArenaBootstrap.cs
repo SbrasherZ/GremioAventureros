@@ -69,6 +69,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
     public static void ClearHandover()
     {
         BossGear = null;
+        GuildBootstrap.bannedViewerIds.Clear();
         BossGuild = null;
         ReturningBoss = null;
         PendingSiege = ReturningSiege = null;

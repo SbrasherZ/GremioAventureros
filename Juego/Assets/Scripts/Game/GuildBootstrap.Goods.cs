@@ -322,6 +322,22 @@ public partial class GuildBootstrap
                 Save();
             }, BagFull, HudKit.Look.Dark));
         }
+        for (int i = 0; i < guild.PlayerGear.Backpack.Length; i++)
+        {
+            int cell = i;
+            if (guild.PlayerGear.Backpack[i] is not { Kind: GearKind.Armour } piece) continue;
+            var g = ArmourGood("mochila", piece);
+            g.Corner = InBagCorner;
+            g.CornerColor = HudKit.Light;
+            goods.Add(g.Can(Loc.T("Dejarla en el almacén", "Leave it in the storeroom"), () =>
+            {
+                if (guild.PlayerGear.Backpack[cell] != piece || guild.ArmourStorage.Count >= guild.ArmourStorageCapacity) return;
+                guild.PlayerGear.Backpack[cell] = null;
+                guild.ArmourStorage.Add(piece);
+                Log(Loc.T($"Depositado en el almacén: {GearText.Name(piece)}", $"Stored in guild: {GearText.Name(piece)}"), LogTab.Sales);
+                Save();
+            }, guild.ArmourStorage.Count < guild.ArmourStorageCapacity ? null : Loc.T("El almacén de armaduras está lleno", "The armour store is full")));
+        }
     }
 
     List<Good> StoredResources()
