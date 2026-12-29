@@ -216,6 +216,31 @@ public sealed partial class ArenaBootstrap
         droppedTorches.Clear();
     }
 
+    // A torch thrown down stays where it was thrown: the forest keeps its own while the party is in the crypt, and the crypt its own.
+    readonly List<DroppedTorchEntry> forestTorches = new List<DroppedTorchEntry>(), cryptTorches = new List<DroppedTorchEntry>();
+
+    void LeaveTorches(List<DroppedTorchEntry> place)
+    {
+        foreach (var t in droppedTorches)
+            if (t.Root)
+            {
+                t.Root.SetActive(false);
+                place.Add(t);
+            }
+        droppedTorches.Clear();
+    }
+
+    void FindTorches(List<DroppedTorchEntry> place)
+    {
+        foreach (var t in place)
+            if (t.Root)
+            {
+                t.Root.SetActive(true);
+                droppedTorches.Add(t);
+            }
+        place.Clear();
+    }
+
     void SetupCaveTorches(int seed)
     {
         ClearCaveTorches();

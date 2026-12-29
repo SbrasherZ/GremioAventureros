@@ -72,7 +72,7 @@ public sealed partial class ArenaPlayer
         }
         float gained = ConsumableRules.ApplyPools(def, Mana, SkillVigor, Statuses);
         Note?.Invoke($"{def.Id}: +{health:0.#} vida en {def.HealSeconds:0.#} s, efecto {gained:0.#}");
-        if (def.LeavesId != null && gear.CountResource(def.LeavesId) == empties) arena.OutingHaul?.AddResource(def.LeavesId, 1); // no room for the empty canteen: it goes home with the haul
+        if (def.LeavesId != null && gear.CountResource(def.LeavesId) == empties) ArenaBootstrap.PendingLeftovers.Add(def.LeavesId); // no room for the empty canteen: the guild finds it on the way back, however the outing ends
         ConsumableEnded?.Invoke(def, true);
     }
 }

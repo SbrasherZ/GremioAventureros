@@ -54,6 +54,8 @@ public partial class GuildBootstrap
             var def = Consumables.Find(id);
             if (!packAdopted && ConsumableRules.Spend(def, guild.PlayerGear, guild.PlayerStorage)) ApplyPlayerConsumableNeeds(def);
         }
+        if (packAdopted) // else Spend has just left it in the guild's own
+            foreach (var id in ArenaBootstrap.PendingLeftovers) guild.PackOrStock(id, 1);
         if (!packAdopted)
         {
             foreach (var pair in ArenaBootstrap.PendingAmmo) // arrows and bolts shot and not recovered

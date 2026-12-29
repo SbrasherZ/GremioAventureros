@@ -656,6 +656,8 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
             Debug.Log(OutingPlan.Describe());
         }
         OutingHaul = new OutingHaul();
+        forestTorches.Clear();
+        cryptTorches.Clear();
         sessionGatheringExperience = 0;
         sessionWoodcuttingExperience = 0;
         OutingRoomIndex = 0;

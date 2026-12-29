@@ -44,7 +44,7 @@ public sealed partial class ArenaBootstrap
 
     void SpawnLockedBossChest(Vector3 centre, int chamberIndex, Transform parent)
     {
-        var pos = centre + new Vector3(-2.4f, 0f, 1.4f);
+        var pos = BesideCentre(centre, ChestOffsets);
         var root = BlenderPropLoader.Instantiate($"Modelos/Mazmorra/CofreJefe_v{Mathf.Abs(chamberIndex) & 1}", "LockedBossChest");
         Transform lid = null;
         if (root)
@@ -95,16 +95,25 @@ public sealed partial class ArenaBootstrap
 
     static readonly (float x, float z)[] ShrineOffsets = { (2.4f, 1.2f), (-2.4f, 1.2f), (2.4f, -1.2f), (-2.4f, -1.2f) };
 
-    void SpawnCaveShrine(Vector3 centre, int chamberIndex, Transform parent)
+    static readonly (float x, float z)[] ChestOffsets = { (-2.4f, 1.4f), (2.4f, 1.4f), (-2.4f, -1.4f), (2.4f, -1.4f) };
+
+    // Beside the campfire or the core, on whichever side is not rock.
+    Vector3 BesideCentre(Vector3 centre, (float x, float z)[] sides)
     {
-        var kind = ShrineRules.Roll(ActiveOuting?.Seed ?? 1, chamberIndex);
         var pos = centre;
-        foreach (var (x, z) in ShrineOffsets) // beside the campfire, on whichever side is not rock
+        foreach (var (x, z) in sides)
         {
             pos = centre + new Vector3(x, 0f, z);
             var (cx, cz) = Cave.WorldToCell(pos.x, pos.z);
             if (Cave.Walkable(cx, cz)) break;
         }
+        return pos;
+    }
+
+    void SpawnCaveShrine(Vector3 centre, int chamberIndex, Transform parent)
+    {
+        var kind = ShrineRules.Roll(ActiveOuting?.Seed ?? 1, chamberIndex);
+        var pos = BesideCentre(centre, ShrineOffsets);
         var root = new GameObject($"Shrine_{kind}");
         root.transform.SetParent(parent, true);
         root.transform.position = pos;

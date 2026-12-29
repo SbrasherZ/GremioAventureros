@@ -843,12 +843,16 @@ namespace AdventurersGuild.Core
 
         static void Finished(Adventurer a) { if (a.AscensionCooldown > 0) a.AscensionCooldown--; }
 
+        // Of a contract's experience, what whoever ends an outing unconscious gets.
+        public static int DownedShare(int experience) => (int)(experience * DownedBonusShare);
+
         // The Crown pays the contract (reward + Commission); the reward is split evenly and the guild keeps the rest.
         void Pay(IReadOnlyList<Adventurer> party, Mission m, Outcome o, Func<Adventurer, bool> getsExperience = null) =>
             PayAmount(party, m, o, m.Reward, ErrandBoardTuning.FullProgress, getsExperience);
 
         // bossInParty: the Boss went in person in Boss mode and takes one share like any member (decision 2026-12-07).
-        void PayAmount(IReadOnlyList<Adventurer> party, Mission m, Outcome o, int paid, double xpScale, Func<Adventurer, bool> getsExperience = null, bool bossInParty = false)
+        void PayAmount(IReadOnlyList<Adventurer> party, Mission m, Outcome o, int paid, double xpScale, Func<Adventurer, bool> getsExperience = null, bool bossInParty = false,
+            IReadOnlyList<Adventurer> down = null)
         {
             int heads = party.Count + (bossInParty ? 1 : 0);
             int wages = heads > 0 ? paid : 0; // nobody left alive to pay: the guild keeps it all
@@ -885,7 +889,7 @@ namespace AdventurersGuild.Core
                     int xp = xpScale >= ErrandBoardTuning.FullProgress
                         ? ExperienceFor(party[i], m, Kingdom)
                         : (int)Math.Round(ExperienceFor(party[i], m, Kingdom) * xpScale);
-                    party[i].GainExperience(xp);
+                    party[i].GainExperience(down != null && IsInList(party[i], down) ? DownedShare(xp) : xp);
                 }
                 SpendAtTavern(party[i], share, o);
             }

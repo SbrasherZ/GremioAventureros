@@ -476,5 +476,31 @@ namespace AdventurersGuild.Core.Tests
                 Assert.AreEqual((expected.Goals[i].Kind, expected.Goals[i].Spot, expected.Goals[i].ItemId, expected.Goals[i].Count),
                     (actual.Goals[i].Kind, actual.Goals[i].Spot, actual.Goals[i].ItemId, actual.Goals[i].Count));
         }
+
+        // DECISIONES 2026-11-26: half the bonus for whoever ends unconscious. A dungeon did it and an errand paid it whole.
+        [TestCase(true)]
+        [TestCase(false)]
+        public void WhoEndsAnOutingUnconsciousGetsHalfTheContractsExperience(bool errand)
+        {
+            int Gain(bool down)
+            {
+                var g = new Guild { Copper = 5000 };
+                var a = new Adventurer("Bram", Rank.F) { Class = AdventurerClass.Warrior };
+                var b = new Adventurer("Lira", Rank.F) { Class = AdventurerClass.Marksman };
+                g.Adventurers.Add(a);
+                g.Adventurers.Add(b);
+                var fallen = down ? new[] { a } : new Adventurer[0];
+                var m = new Mission("Salida", Rank.F, !errand, 100);
+                if (errand)
+                {
+                    m.Errand = new Errand { Rank = Rank.F, Reward = 100, Goals = new[] { new ErrandGoal { Kind = ErrandGoalKind.Bring, ItemId = Guild.WoodId, Count = 10 } } };
+                    g.SettleErrand(new[] { a, b }, m, new ErrandOutcome { Result = ErrandResult.Completed, Progress = 1.0, Pay = 100 }, fallen, null, null, new System.Random(1), 0, bossInPerson: true);
+                }
+                else g.SettleOuting(new Outing(m, new[] { a, b }, 1), true, fallen, new System.Random(1), new int[2], bossInPerson: true);
+                Assert.Greater(a.Experience, 0);
+                return a.Experience;
+            }
+            Assert.AreEqual(Gain(false) / 2, Gain(true));
+        }
     }
 }

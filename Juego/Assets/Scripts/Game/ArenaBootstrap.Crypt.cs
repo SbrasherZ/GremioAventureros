@@ -253,6 +253,13 @@ public sealed partial class ArenaBootstrap
             if (cryptFadeTimer < CryptGameTuning.CryptFadeOutSeconds) return;
 
             var kind = cryptTransitionKind;
+            // Fell on the way through the door, or the errand was decided meanwhile: the outing ends where it is.
+            if (kind != CryptTransitionKind.ExitStandalone && (!Player || !Player.Alive || ForestOutcome != null))
+            {
+                cryptFadePhase = CryptFadePhase.None;
+                cryptTransitionKind = CryptTransitionKind.None;
+                return;
+            }
             switch (kind)
             {
                 case CryptTransitionKind.EnterFromForest:
@@ -312,6 +319,8 @@ public sealed partial class ArenaBootstrap
         DropDragged();
         ClearPuddles();
         tokens.Clear();
+
+        LeaveTorches(forestTorches);
 
         // Hide the forest intact without destroying it: keep enemies, pickups, goals, and errand run untouched.
         if (forestRoot) forestRoot.SetActive(false);
@@ -375,6 +384,7 @@ public sealed partial class ArenaBootstrap
         hasSuspendedForest = false;
         secretHoldTime = 0f;
         cryptNeedsReleaseE = true;
+        LeaveTorches(cryptTorches);
 
         // Restore forest navigation, visuals, enemies, lighting, and torches.
         Cave = ForestMap.Nav;
@@ -402,6 +412,7 @@ public sealed partial class ArenaBootstrap
         {
             ClearCaveTorches();
         }
+        FindTorches(forestTorches);
         if (Fx && Fx.CaveAmbiencePlaying) Fx.StopCaveAmbience();
 
         // Place player and living companions back at the mausoleum door facing outward.
@@ -485,6 +496,7 @@ public sealed partial class ArenaBootstrap
         PlacePartyAtPosition(cryptStairsWorld, entranceYaw, behindPlayer: false);
 
         SetupCaveTorches(torchSeed);
+        FindTorches(cryptTorches);
         if (Fx && !Fx.CaveAmbiencePlaying) Fx.StartCaveAmbience(CaveTuningGame.CaveAmbienceVolume);
 
         string rarityLabel = CryptRaritySpanish(map.EffectiveRarity);

@@ -1057,10 +1057,11 @@ public partial class GuildBootstrap
                 : errandOutcome.Result == ErrandResult.Partial
                     ? (int)Math.Round(baseXp * progress)
                     : 0;
+            if (fallen.Contains(member)) missionXpByMember[member] = Guild.DownedShare(missionXpByMember[member]);
         }
 
         var surplus = ErrandBoardTuning.ComputeSurplus(errand, ret.ErrandGathered, errandOutcome.Result, ret.GroupFell, ret.ErrandDone);
-        bool bossAlone = settlementParty.Count == 0;
+        bool bossAlone = settlementParty.Count == 0 || (playerAdv == null && livingParty.TrueForAll(fallen.Contains)); // as SettleErrand pays it
         int lootCopper = ret.GroupFell ? 0 : ret.ErrandLootCopper; // the group fell: what was found is lost, like the gathered items
         // The surplus is what the player picked up himself: it goes home in his own pack (CarryHome), not to the group.
         var carriedHome = new SortedDictionary<string, int>(StringComparer.Ordinal);

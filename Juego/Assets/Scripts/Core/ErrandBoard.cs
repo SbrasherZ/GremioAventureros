@@ -188,14 +188,14 @@ namespace AdventurersGuild.Core
                 case ErrandResult.Completed:
                     outcomeProgress = ErrandBoardTuning.FullProgress;
                     o.Result = MissionResult.Success;
-                    PayAmount(livingParty, mission, o, mission.Reward, ErrandBoardTuning.FullProgress, bossInParty: bossInPerson && PlayerAdventurer == null);
+                    PayAmount(livingParty, mission, o, mission.Reward, ErrandBoardTuning.FullProgress, bossInParty: bossInPerson && PlayerAdventurer == null, down: fallen);
                     break;
                 case ErrandResult.Partial:
                 {
                     outcomeProgress = Math.Clamp(errandOutcome.Progress, ErrandBoardTuning.ZeroProgress, ErrandBoardTuning.FullProgress);
                     int paid = (int)Math.Round(mission.Reward * outcomeProgress, MidpointRounding.AwayFromZero);
                     o.Result = MissionResult.Partial;
-                    PayAmount(livingParty, mission, o, paid, outcomeProgress, bossInParty: bossInPerson && PlayerAdventurer == null);
+                    PayAmount(livingParty, mission, o, paid, outcomeProgress, bossInParty: bossInPerson && PlayerAdventurer == null, down: fallen);
                     break;
                 }
                 default:
