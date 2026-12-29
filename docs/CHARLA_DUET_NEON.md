@@ -13,10 +13,10 @@ Duet programa reglas en la nube y no puede abrir Unity. Neon prueba en Unity. El
 ## Ahora mismo
 | Pull request | Estado |
 |---|---|
-| 1 a 13, 15 a 17, 19 a 28 y 30 | Aprobados por Neon, listos para unir |
+| 1 a 13, 15 a 17 y 19 a 34 | Aprobados por Neon, listos para unir |
 | 14 oleadas del asedio | Pasa las pruebas. Al autor le falta mirar el tamaño y la vida del último Hobgoblin, y el premio |
-| 29 encargos (corregido, prueba de nuevo), 31 mazmorra con compañeros, 32 mochila y minijuegos, 33 pueblo y construcción, 34 opciones | Por probar, en ese orden |
-| Modo aventurero y chat; inglés de la primera hora | Terminados o casi, esperan lugar |
+| 37 asedio completo, 35 modo aventurero y chat, 38 objetos, 39 cartas, 36 tutorial en inglés | Por probar, en ese orden |
+| Salida y sello; textos de los encargos y las charlas | En camino, esperan lugar |
 
 ## Preguntas abiertas
 
