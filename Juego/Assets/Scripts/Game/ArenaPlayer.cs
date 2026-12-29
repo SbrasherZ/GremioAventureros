@@ -1364,9 +1364,7 @@ public sealed partial class ArenaPlayer : MonoBehaviour
             d.y = 0f;
             if (d.sqrMagnitude > rSq) continue;
             if (act.Index == 0 && d.sqrMagnitude > 0.25f && Vector3.Angle(Forward, d) > WeaponActiveTuning.DimensionalHalfAngle) continue;
-            e.Hurt(baseDmg, callout);
-            if (!e.Alive && !arena.PracticeArena && Loadout?.Main != null)
-                WeaponHistoryRules.RecordKill(Loadout.Main, e.Spec.IsBoss, ArenaBootstrap.BossGuild?.PlayerLook?.Name, arena.ActiveOuting?.Mission?.Name);
+            e.Hurt(baseDmg, callout, byPlayer: true);
             if (act.Inflicts is Status st) e.Afflict(st);
             hitCount++;
         }
@@ -2440,7 +2438,7 @@ public sealed partial class ArenaPlayer : MonoBehaviour
             var setBonus = ArmourSetBonus;
             amount *= WeaponPassives.DamageTakenFactor * setBonus.DamageTakenFactor;
             if (setBonus.ThornsDamage > 0f && from.Alive)
-                from.Hurt(setBonus.ThornsDamage, Loc.T("espinas", "thorns"));
+                from.Hurt(setBonus.ThornsDamage, Loc.T("espinas", "thorns"), byPlayer: true);
             if (amount >= 16f) Combo.ResetOnHeavyHit();
         }
         if (!GodMode) Health = Mathf.Max(0, Health - amount);
