@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 
 namespace AdventurersGuild.Core
 {
@@ -148,8 +150,7 @@ namespace AdventurersGuild.Core
             if (look == null || mark.Shape <= ShapeNone) return false;
             // the arena may share this look object with the guild: a mark it already wrote is not added twice
             for (int s = 0; s < SlotCount; s++)
-                if (look.Get(ShapeLookIds[s]) == mark.Shape && look.Get(PlaceLookIds[s]) == mark.Place
-                    && look.Get(SizeLookIds[s]) == mark.Size && look.Get(RotLookIds[s]) == mark.Rot) return false;
+                if (IsMarkOf(look, s, mark)) return false;
             int slot = FirstEmptySlot(look);
             if (slot < 0) return false;
             look.Set(ShapeLookIds[slot], mark.Shape);
@@ -161,6 +162,10 @@ namespace AdventurersGuild.Core
             look.Values?.Remove(DayLookIds[slot]); // a stamp left by an earlier bruise in this slot would fade the new one early
             return true;
         }
+
+        static bool IsMarkOf(CharacterLook look, int slot, ScarMark mark) =>
+            look.Get(ShapeLookIds[slot]) == mark.Shape && look.Get(PlaceLookIds[slot]) == mark.Place
+            && look.Get(SizeLookIds[slot]) == mark.Size && look.Get(RotLookIds[slot]) == mark.Rot;
 
         // Rolls for a scar on knock-down, writes it into the first empty slot of look, and returns a short Spanish description (or null).
         public static string TryInflict(Random rng, ScarSource source, CharacterLook look, out ScarMark mark)
@@ -183,13 +188,13 @@ namespace AdventurersGuild.Core
             TryInflict(rng, source, look, out _);
 
         // Removes all scar shapes (1, 2, 3, 9) while keeping tattoos (4..8). Returns how many slots were cleared.
-        // Gives today's day to fight bruises that have none yet (called when the guild takes the Boss's new marks).
+        // Gives today's day to the fight's bruises that have none yet (called when the guild takes the Boss's new marks: fromFight).
         // A bruise picked in the creator is never stamped, so it stays until the player changes it.
-        public static void StampBruises(CharacterLook look, int day)
+        public static void StampBruises(CharacterLook look, int day, IReadOnlyCollection<ScarMark> fromFight)
         {
             if (look == null) return;
             for (int s = 0; s < SlotCount; s++)
-                if (look.Get(ShapeLookIds[s]) == ShapeBruise && look.Get(DayLookIds[s]) <= 0)
+                if (look.Get(ShapeLookIds[s]) == ShapeBruise && look.Get(DayLookIds[s]) <= 0 && fromFight.Any(m => IsMarkOf(look, s, m)))
                     look.Set(DayLookIds[s], day + 1);
         }
 

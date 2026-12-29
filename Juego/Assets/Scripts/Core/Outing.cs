@@ -68,6 +68,7 @@ namespace AdventurersGuild.Core
         public int Copper;
         public readonly Dictionary<string, int> Resources = new Dictionary<string, int>();
         public readonly List<Weapon> Weapons = new List<Weapon>();
+        public readonly List<GearItem> Armour = new List<GearItem>(); // chest armour that did not fit the pack
         public bool HasCore;
 
         public int TotalResourceUnits
@@ -80,7 +81,7 @@ namespace AdventurersGuild.Core
             }
         }
 
-        public bool IsEmpty => Copper <= 0 && TotalResourceUnits == 0 && Weapons.Count == 0 && !HasCore;
+        public bool IsEmpty => Copper <= 0 && TotalResourceUnits == 0 && Weapons.Count == 0 && Armour.Count == 0 && !HasCore;
 
         public void AddResource(string id, int units)
         {

@@ -15,6 +15,7 @@ namespace AdventurersGuild.Core
         // From this rank on: elite group leaders and the verb twists (defend elite, escort lure, herd wolves).
         public const Rank TwistMinRank = Rank.E;
         public const int EliteGroupMinCount = 3;
+        public const int BridgeRepairRadius = 12, BridgeRepairSpacing = 4; // metres: the sections stay in sight of the bridge and apart from each other
         public const int GatherUnitsPerSpot = 3, DefaultUnitsPerSpot = 1;
         public const float PickupHoldSeconds = 2.5f, ReturnRadiusMetres = 4f;
         public const int TrackClueMinSpacing = 6, InvestigateClueMinSpacing = 6, MinHerdEntranceDistance = 15, EscortStartSearchRadius = 4, CampFallbackRadius = 8, NoGoalIndex = -1;
@@ -278,7 +279,7 @@ namespace AdventurersGuild.Core
         };
         static readonly ForestSpotKind[] RepairTiers =
         {
-            ForestSpotKind.Bridge, ForestSpotKind.Farm, ForestSpotKind.Clearing, ForestSpotKind.Item,
+            ForestSpotKind.Farm, ForestSpotKind.Clearing, ForestSpotKind.Item, // a fence is never on a bridge: see PlaceBridgeRepairs
             ForestSpotKind.Wood, ForestSpotKind.Herb, ForestSpotKind.Stone, ForestSpotKind.Patrol
         };
         static readonly ForestSpotKind[] DefendTiers =
@@ -450,7 +451,8 @@ namespace AdventurersGuild.Core
                         PlaceFreeSites(g, goal.Count, map, rng, usedCells, camp);
                         break;
                     case ErrandGoalKind.Repair:
-                        AddSitesFromTiers(g, goal.Count, ErrandGoalKind.Repair, map, rng, usedCells, RepairTiers, preferAwayFromEntrance: false);
+                        int atBridge = goal.Spot == ErrandSpot.Bridge ? PlaceBridgeRepairs(g, goal.Count, map, usedCells) : 0;
+                        AddSitesFromTiers(g, goal.Count - atBridge, ErrandGoalKind.Repair, map, rng, usedCells, RepairTiers, preferAwayFromEntrance: false);
                         PlacePickups(goal.ItemId, goal.Count, ErrandRunTuning.NoGoalIndex, map, rng, usedCells, recoverAtCamp, camp);
                         break;
                     case ErrandGoalKind.Track:
@@ -792,7 +794,8 @@ namespace AdventurersGuild.Core
 
         // Takes, breaks or opens one loot node: its contents go to the gathered items and its copper to LootCopper.
         // Returns the node the first time, null after that or for a bad index.
-        public LootNode OpenLoot(int index)
+        // copperFactor: the outing's copper bonuses (titles, pets, world events).
+        public LootNode OpenLoot(int index, float copperFactor = 1f)
         {
             if (index < 0 || index >= loot.Count || loot[index].Opened) return null;
             var node = loot[index];
@@ -803,7 +806,8 @@ namespace AdventurersGuild.Core
                 if (string.IsNullOrEmpty(id) || units <= 0) continue;
                 lootGathered[id] = (lootGathered.TryGetValue(id, out int had) ? had : 0) + units;
             }
-            LootCopper += Math.Max(0, node.Copper);
+            node.Copper = Math.Max(0, (int)Math.Round(node.Copper * copperFactor, MidpointRounding.AwayFromZero));
+            LootCopper += node.Copper;
             return node;
         }
 
@@ -943,6 +947,36 @@ namespace AdventurersGuild.Core
                     placed++;
                 }
             }
+        }
+
+        // The sections of a broken bridge: on both banks, beside it and out of the way of who crosses. Returns how many fit.
+        int PlaceBridgeRepairs(int goalIndex, int count, ForestMap map, HashSet<(int X, int Z)> usedCells)
+        {
+            var bridges = map.SpotsOf(ForestSpotKind.Bridge);
+            if (bridges.Count == 0 || map.Nav == null) return 0;
+            var bridge = bridges[0];
+            int r = ErrandRunTuning.BridgeRepairRadius, spacing = ErrandRunTuning.BridgeRepairSpacing;
+            var banks = new List<ForestSpot>();
+            for (int z = Math.Max(0, bridge.Z - r); z <= Math.Min(map.Nav.Height - 1, bridge.Z + r); z++)
+                for (int x = Math.Max(0, bridge.X - r); x <= Math.Min(map.Nav.Width - 1, bridge.X + r); x++)
+                    if (!usedCells.Contains((x, z)) && map.Nav.Walkable(x, z) && DistSq(x, z, bridge.X, bridge.Z) <= r * r
+                        && map.At(x, z) is ForestGround.Grass or ForestGround.TallGrass or ForestGround.Woods or ForestGround.Field)
+                        banks.Add(new ForestSpot { X = x, Z = z });
+            banks.Sort((a, b) =>
+            {
+                int d = DistSq(a.X, a.Z, bridge.X, bridge.Z).CompareTo(DistSq(b.X, b.Z, bridge.X, bridge.Z));
+                return d != 0 ? d : (a.Z, a.X).CompareTo((b.Z, b.X));
+            });
+            var chosen = new List<ForestSpot>();
+            foreach (var s in banks)
+            {
+                if (chosen.Count >= count) break;
+                if (chosen.Exists(o => DistSq(o.X, o.Z, s.X, s.Z) < spacing * spacing)) continue;
+                chosen.Add(s);
+                usedCells.Add((s.X, s.Z));
+                sites.Add(new ErrandSite { Position = (s.X, s.Z), Kind = ErrandGoalKind.Repair, GoalIndex = goalIndex, Order = 0 });
+            }
+            return chosen.Count;
         }
 
         void PlaceFreeSites(int goalIndex, int count, ForestMap map, Random rng, HashSet<(int X, int Z)> usedCells, ForestSpot camp)

@@ -28,9 +28,9 @@
    "resultado": "acepta",
    "tono": "Neutral",
    "lineas": [
-    "Mira, {mision} paga el doble porque nadie quiere ir. ¿Vamos tú y yo?",
+    "Mira, {mision} paga el doble porque nadie quiere ir. ¿Vamos?",
     "Si paga el doble, mi bolsillo dice que sí. ¿Quién más va?",
-    "Ya somos un grupo completo. Salimos al amanecer."
+    "Ya vamos siendo un grupo. Nos juntamos en la plaza."
    ]
   },
   {
@@ -209,7 +209,7 @@
    "resultado": "acepta",
    "tono": "Neutral",
    "lineas": [
-    "Hermano, rango {rango}, grupo completo, buena paga. Faltas tú.",
+    "Herman{oOtro}, rango {rango}, grupo completo, buena paga. Faltas tú.",
     "Pucha, qué presión. Ya, voy contigo igual."
    ]
   },
@@ -366,7 +366,7 @@
    "resultado": "acepta",
    "tono": "Neutral",
    "lineas": [
-    "Un {clase} necesita quien lo recomponga. ¿Vienes de {claseOtro} a {mision}?",
+    "Un{a} {clase} necesita quien cure sus heridas. ¿Vienes de {claseOtro} a {mision}?",
     "Mientras sigas en pie, yo te curo. Me parece justo. Voy.",
     "Entonces ninguno cae. Vamos."
    ],
@@ -418,7 +418,7 @@
    "tono": "Neutral",
    "lineas": [
     "Si tú sostienes el frente con el escudo, mis flechas hacen el resto en {mision}.",
-    "Y si sostengo el frente, tú te quedas tranquil{o}. Me sumo."
+    "Y si sostengo el frente, tú te quedas tranquil{oOtro}. Me sumo."
    ],
    "claseA": "Tirador",
    "claseB": "Caballero"
@@ -469,7 +469,7 @@
    "lineas": [
     "Rango {rango} es peligroso, por eso te busco. ¿Vienes a {mision}?",
     "Justo ahora voy a comer. Con rango {rango} y el estómago vacío, mejor no.",
-    "Come tranquil{o}. Te busco otro día."
+    "Come tranquil{oOtro}. Te busco otro día."
    ]
   },
   {
@@ -648,7 +648,7 @@
    "motivo": "excusa",
    "tono": "Neutral",
    "lineas": [
-    "Tío, mazmorra de rango {rango}, ¿te vienes?",
+    "Tí{oOtro}, mazmorra de rango {rango}, ¿te vienes?",
     "Joder, hoy no. Me da pánico lo de rango {rango}.",
     "Tranqui, no hay prisa. Otra vez será."
    ]
@@ -685,7 +685,7 @@
    "tono": "Neutral",
    "lineas": [
     "Mazmorra de rango {rango}, grupo completo. ¿Te animas?",
-    "Si fuera rango {rango} y con más práctica, vería. Ahora no me siento listo.",
+    "Si fuera rango {rango} y con más práctica, vería. Ahora no me siento list{o}.",
     "Más vale reconocerlo, {nombre}. Entrena y volvemos a hablar."
    ]
   },
@@ -698,7 +698,7 @@
    "lineas": [
     "Oye, {nombre}, nos falta uno para {mision}, rango {rango}. ¿Vienes?",
     "No doy más del sueño, {nombre}. Me estoy yendo a la cama.",
-    "Ve a dormir tranquilo, mañana hablamos."
+    "Ve a dormir tranquil{oOtro}, mañana hablamos."
    ]
   },
   {
@@ -720,7 +720,7 @@
    "motivo": "salida",
    "tono": "Neutral",
    "lineas": [
-    "¿Vienes a {mision}, {nombre}? Necesitamos un {claseOtro} para rango {rango}.",
+    "¿Vienes a {mision}, {nombre}? Necesitamos un{aOtro} {claseOtro} para rango {rango}.",
     "Ya tengo una salida aprobada con el Jefe. Estoy por partir.",
     "Éxitos con eso, entonces."
    ]
@@ -756,7 +756,7 @@
    "motivo": "grupo",
    "tono": "Neutral",
    "lineas": [
-    "Me falta un {claseOtro} para {mision}, rango {rango}. ¿Te animas?",
+    "Me falta un{aOtro} {claseOtro} para {mision}, rango {rango}. ¿Te animas?",
     "No puedo, {nombre}, ya me anoté con otro equipo en la plaza.",
     "Claro, no pasa nada."
    ]
@@ -793,7 +793,7 @@
    "lineas": [
     "¡{nombre}! Justo a tiempo, vamos a {mision}, rango {rango}.",
     "Recién cruzo la puerta de vuelta, dame un respiro antes de otra mazmorra.",
-    "Tienes razón, deja la mochila tranquilo."
+    "Tienes razón, deja la mochila tranquil{oOtro}."
    ]
   },
   {
@@ -917,7 +917,7 @@
    "resultado": "roce",
    "tono": "Neutral",
    "lineas": [
-    "¿Te interesa {mision}? Falta un {claseOtro}.",
+    "¿Te interesa {mision}? Falta un{aOtro} {claseOtro}.",
     "Solo si {otro} se queda en casa. Si no, paso.",
     "Eso no puedo prometerte. Gracias igual."
    ]

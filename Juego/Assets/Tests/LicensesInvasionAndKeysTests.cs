@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Collections.Generic;
 using AdventurersGuild.Core;
 using NUnit.Framework;
@@ -59,6 +60,41 @@ namespace AdventurersGuild.Core.Tests
             Assert.IsNull(res.loot.AppraisedValue);
             Assert.GreaterOrEqual(res.loot.Rarity, Rarity.Rare);
             Assert.IsFalse(keys.TryUnlockChest(Rank.C, new Random(6), 6).unlocked);
+        }
+
+        [Test]
+        public void WhoIsOutOnAMissionDoesNotHoldTheGate()
+        {
+            var g = new Guild();
+            var home = new Adventurer("Mira", Rank.F) { Level = 3 };
+            var away = new Adventurer("Bram", Rank.F) { Level = 9 };
+            g.Adventurers.Add(home);
+            int alone = GuildInvasionRules.ComputeDefensePower(g, 0, 0);
+            g.Adventurers.Add(away);
+            Assert.Greater(GuildInvasionRules.ComputeDefensePower(g, 0, 0), alone);
+            Assert.AreEqual(alone, GuildInvasionRules.ComputeDefensePower(g, 0, 0, new[] { away }));
+            var party = new AwayParty();
+            party.Members.Add(away);
+            g.Away.Add(party);
+            Assert.AreEqual(alone, GuildInvasionRules.ComputeDefensePower(g, 0, 0), "nor one on a saved mission");
+            g.Away.Clear();
+            away.InjuredUntilDay = g.Day + 2;
+            Assert.AreEqual(alone, GuildInvasionRules.ComputeDefensePower(g, 0, 0), "nor the badly hurt, who keep to bed as in the siege");
+        }
+
+        [TestCase(1, "1 arma")]
+        [TestCase(0, "0 armas")]
+        [TestCase(3, "3 armas")]
+        public void ThingsAreCountedInTheSingularOrThePlural(int n, string expected) => Assert.AreEqual(expected, SpanishText.Count(n, "arma", "armas"));
+
+        [Test]
+        public void EveryClassPathSaysItsBonusInBothLanguages()
+        {
+            foreach (var p in ClassPathRules.All)
+            {
+                Assert.AreEqual(p.BonusEs.Count(char.IsDigit), p.BonusEn.Count(char.IsDigit), p.NameEn);
+                foreach (var word in new[] { "daño", "crít", "aplomo", "sagrado", "físico" }) StringAssert.DoesNotContain(word, p.BonusEn);
+            }
         }
     }
 }

@@ -77,6 +77,7 @@
 "tono": "Neutral",
 "afinidadMin": -100,
 "afinidadMax": 100,
+"situacion": "recepcionista",
 "lineas": [
 "Tengo ganas de una siesta larguísima, de las del domingo.",
 "Duerme, que el tablón no se va.",
@@ -177,7 +178,7 @@
 "Quiero un buen par de guantes para pelear.",
 "Los míos están rotos de los dedos.",
 "Pues pide un par prestado, mientras tanto.",
-"Ni loco, que los prestados siempre huelen raro."
+"Ni loc{o}, que los prestados siempre huelen raro."
 ]
 },
 {
@@ -188,7 +189,7 @@
 "lineas": [
 "Tengo antojo de arepas con queso.",
 "¿Y de dónde sacas la harina?",
-"Del molino del pueblo, hermano, con paciencia.",
+"Del molino del pueblo, herman{oOtro}, con paciencia.",
 "Pues si las haces bien, me invitas una."
 ]
 },
@@ -198,7 +199,7 @@
 "afinidadMin": -100,
 "afinidadMax": 100,
 "lineas": [
-"Dime que no soy el único que extraña la música.",
+"Dime que alguien más extraña la música.",
 "Para nada. Yo extraño hasta la del ascensor.",
 "Yo tatareo una a veces cuando camino por el bosque.",
 "Tatarea fuerte, que los goblins se asusten."
@@ -416,7 +417,7 @@
 "lineas": [
 "Qué ganas de calzones limpios y secos.",
 "Ay, {nombre}, no entres en detalles.",
-"Es una necesidad real, hermano.",
+"Es una necesidad real, herman{oOtro}.",
 "Pues cómpralos, hombre, no me cuentes más."
 ]
 },
@@ -593,6 +594,7 @@
 "tono": "Neutral",
 "afinidadMin": -100,
 "afinidadMax": 100,
+"situacion": "verano",
 "lineas": [
 "Qué ganas de un jugo de naranja bien frío.",
 "Con este calor, hasta el agua del pozo sirve.",

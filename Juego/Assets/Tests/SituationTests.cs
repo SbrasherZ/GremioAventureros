@@ -61,6 +61,34 @@ namespace AdventurersGuild.Core.Tests
             Assert.IsFalse(Situations.Known(""));
         }
 
+        // A talk about one's partner is for somebody else, not for the partner.
+        [Test]
+        public void NobodyTellsThePartnerAboutThePartner()
+        {
+            var g = new Guild();
+            Adventurer a = new Adventurer("Ana") { Gender = Gender.Female }, b = new Adventurer("Beto") { Gender = Gender.Male }, c = new Adventurer("Caro");
+            g.Adventurers.AddRange(new[] { a, b, c });
+            g.SetAffinity(a, b, 100);
+            Assert.AreEqual(Guild.Couple, g.ApplyChat(a, b, ChatTone.Positive));
+            Assert.AreSame(b, g.PartnerOf(a));
+            Assert.IsTrue(Situations.Hold("pareja", g, a, c));
+            Assert.IsFalse(Situations.Hold("pareja", g, a, b));
+            Assert.IsFalse(Situations.Hold("no:pareja", g, a, b));
+        }
+
+        // Left waiting at the counter is no refused contract.
+        [Test]
+        public void ARefusalWithNoContractIsNotToldAsOne()
+        {
+            var g = new Guild();
+            var a = new Adventurer("Ana");
+            var ctx = new TalkContext(g, a);
+            a.Memories.Add(MemoryKind.RefusedByBoss, Memory.BossId, null, g.Day, Feeling.Grudge, HandSaleTuning.ForgottenWeight);
+            Assert.IsFalse(ctx.HasMemory("RefusedByBoss"));
+            a.Memories.Add(MemoryKind.RefusedByBoss, Memory.BossId, "Cueva", g.Day, Feeling.Grudge, 1);
+            Assert.IsTrue(ctx.HasMemory("RefusedByBoss"));
+        }
+
         [Test]
         public void ATalkAboutASituationOnlyComesUpWhileItHolds()
         {
