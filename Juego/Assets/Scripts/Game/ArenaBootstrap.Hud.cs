@@ -343,7 +343,7 @@ public sealed partial class ArenaBootstrap
     // One line below the E prompt's place, so both can show at the campfire.
     void DrawDownedPrompt(float w, float h, float s)
     {
-        if (outingState == OutingState.RoomActive && DownedPrompt() is string prompt)
+        if (CanExplore && DownedPrompt() is string prompt)
             DrawInteractPrompt(w, h + Mathf.Round(52f * s), s, prompt);
     }
 

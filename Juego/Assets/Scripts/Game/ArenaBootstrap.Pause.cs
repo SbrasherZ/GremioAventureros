@@ -7,7 +7,7 @@ using UnityEngine.InputSystem;
 public partial class ArenaBootstrap
 {
     bool outingPauseOpen, outingPauseInputBefore;
-    float outingPauseTimeScale = 1f;
+    float outingPauseTimeScale = 1f, outingPausedAt;
 
     public bool OutingPauseOpen => outingPauseOpen;
 
@@ -21,6 +21,7 @@ public partial class ArenaBootstrap
         }
         if (PracticeArena || !k.escapeKey.wasPressedThisFrame || BuildPanelOpen || !Player.Alive) return false;
         outingPauseOpen = true;
+        outingPausedAt = Time.unscaledTime;
         GameSettings.SetMenuFrameCap(true);
         Fx.EndHitStop();
         outingPauseTimeScale = Time.timeScale;
@@ -36,6 +37,7 @@ public partial class ArenaBootstrap
     {
         if (!outingPauseOpen) return;
         outingPauseOpen = false;
+        outingStartUnscaled += Time.unscaledTime - outingPausedAt; // the guild's clock does not run while paused
         GameSettings.SetMenuFrameCap(false);
         Time.timeScale = outingPauseTimeScale;
         Player.InputEnabled = outingPauseInputBefore;

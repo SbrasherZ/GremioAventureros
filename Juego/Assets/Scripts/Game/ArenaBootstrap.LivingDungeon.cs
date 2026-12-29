@@ -303,7 +303,8 @@ public sealed partial class ArenaBootstrap
         if (ch.Lid) ch.Lid.localRotation = Quaternion.Euler(-75f, 0f, 0f);
         if (ch.Glow) ch.Glow.intensity = 2.6f;
         bonusCopper = FindCopper(bonusCopper);
-        OutingHaul.AddResource(CoreRules.ShardIdForTier(shardTier), 1);
+        string shard = CoreRules.ShardIdForTier(shardTier);
+        if (CarryResource(shard, 1) == 0) OutingHaul.AddResource(shard, 1);
         if (loot != null && !CarryWeapon(loot)) OutingHaul.Weapons.Add(loot);
         GuildSfx.PlayGachaChime(loot?.Rarity ?? Rarity.Rare);
         Fx.ElementalReactionBurst(ch.Position + Vector3.up * 0.9f, ElementalReactionKind.SacredPurge, 2.4f);
