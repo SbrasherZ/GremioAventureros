@@ -633,9 +633,25 @@ public partial class GuildBootstrap
             return;
         }
         Log($"{label}: +{amount}" + (levels > 0 ? $" · ¡sube a nivel {guild.PlayerStats.Level}! ({levels * StatTuning.PointsPerLevel} puntos por repartir en Atributos y {levels} de pasiva en Habilidades)" : ""));
-        if (levels > 0 && guild.PendingSkillChoices > 0) Log("Tienes una habilidad nueva para elegir: Tab, pestaña Habilidades");
-        if (levels > 0) HudKit.ShowLevelUp(guild.PlayerStats.Level - levels, guild.PlayerStats.Level);
+        TellPlayerLevelUp(levels);
         if (save) Save();
+    }
+
+    void TellPlayerLevelUp(int levels)
+    {
+        if (levels <= 0) return;
+        if (guild.PendingSkillChoices > 0) Log("Tienes una habilidad nueva para elegir: Tab, pestaña Habilidades");
+        HudKit.ShowLevelUp(guild.PlayerStats.Level - levels, guild.PlayerStats.Level);
+    }
+
+    // The town lived the hours of the outing; the dish the player ate already ran down out there, second by second.
+    void AdvanceOutingTime(double seconds, Mission keep = null)
+    {
+        var meal = guild.PlayerAdventurer?.FoodBuff ?? guild.BossFoodBuff;
+        var left = new FoodBuffState();
+        left.CopyFrom(meal);
+        AdvanceDay((float)seconds, keep: keep);
+        meal.CopyFrom(left);
     }
 
     // Miner experience earned mining in a cave outing; logs 'Minero nivel N' on level up.
@@ -744,7 +760,7 @@ public partial class GuildBootstrap
             foreach (var a in partyOut) if (a != null) a.Blessed = false;
             if (guild.PlayerAdventurer != null) guild.PlayerAdventurer.Blessed = false;
             ReturnMissionToBoard(mission);
-            AdvanceDay((float)ret.ElapsedSeconds, keep: mission);
+            AdvanceOutingTime(ret.ElapsedSeconds, mission);
             guild.ClaimOutingDead(mission, fallen); // a settled outing does this inside SettleOuting
             Log($"Salida en persona · {mission.Name} · abandonada (el contrato vuelve al tablón; se pierde el botín que no entró en la mochila)");
             returnTitle = Loc.IsEnglish ? $"OUTING ABANDONED · [{mission.Rank}] {mission.Name}" : $"SALIDA ABANDONADA · [{mission.Rank}] {mission.Name}";
@@ -791,7 +807,7 @@ public partial class GuildBootstrap
         guild.Board.Remove(mission);
         guild.ReleaseReserved(mission);
         RefreshBoards();
-        AdvanceDay((float)ret.ElapsedSeconds);
+        AdvanceOutingTime(ret.ElapsedSeconds);
 
         var copperBefore = new int[partyOut.Length];
         var levelBefore = new int[partyOut.Length];
@@ -988,7 +1004,7 @@ public partial class GuildBootstrap
         guild.ReleaseReserved(mission);
         RefreshBoards();
         double elapsedSeconds = ErrandBoardTuning.ElapsedOutingSeconds(errand, ret.ElapsedSeconds);
-        AdvanceDay((float)elapsedSeconds);
+        AdvanceOutingTime(elapsedSeconds);
 
         var playerAdv = guild.PlayerAdventurer;
         var settlementParty = new List<Adventurer>(partyOut.Length + 1);
@@ -1044,7 +1060,9 @@ public partial class GuildBootstrap
             if (string.IsNullOrEmpty(resourceId) || guild.Story?.FindResource(resourceId) == null) continue;
             carriedHome[resourceId] = (carriedHome.TryGetValue(resourceId, out int had) ? had : 0) + pair.Value;
         }
+        int shownLevel = guild.PlayerStats.Level;
         var outcome = guild.SettleErrand(settlementParty, mission, errandOutcome, fallen, null, null, rng, lootCopper, bossInPerson: true);
+        TellPlayerLevelUp(guild.PlayerStats.Level - shownLevel); // an adventurer's contract experience comes inside the settlement
         var carried = guild.CarryHome(carriedHome);
 
         int KillXp(int slot) => ret.CompanionExperience != null && slot < ret.CompanionExperience.Length

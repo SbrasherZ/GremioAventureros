@@ -158,7 +158,7 @@ namespace AdventurersGuild.Core
 
         public void RollDailyLetters(Random rng)
         {
-            if (rng == null || Day < LetterTuning.MinArrivalDay || Story == null)
+            if (rng == null || Day < LetterTuning.MinArrivalDay || Story == null || AdventurerMode) // no Boss to open them
                 return;
             if (PendingRequestCount >= LetterTuning.MaxUnreadRequests)
                 return;

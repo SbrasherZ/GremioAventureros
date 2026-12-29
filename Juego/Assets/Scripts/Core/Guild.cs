@@ -746,12 +746,15 @@ namespace AdventurersGuild.Core
             return PlayerGear.AddResource(id, made, Story?.FindResource(id)?.Rarity ?? Rarity.Common);
         }
 
-        // Something made in the hall: into the player's pack while it fits, the rest to the guild's stock, over its capacity if need be.
+        // Something made in the hall: into the player's pack while it fits, the rest to the guild's stock, over its capacity if need be
+        // (an adventurer's, to his own storage, as in CarryHome).
         public void PackOrStock(string id, int units)
         {
             if (string.IsNullOrEmpty(id) || units <= 0) return;
             int packed = PlayerGear.AddResource(id, units, Story?.FindResource(id)?.Rarity ?? Rarity.Common);
-            if (packed < units) Add(Stock, id, units - packed);
+            if (packed >= units) return;
+            if (AdventurerMode) PlayerStorage.AddResource(id, units - packed);
+            else Add(Stock, id, units - packed);
         }
 
         // What the player carried back himself (an errand's surplus): into his own pack while it fits, the rest to the guild's

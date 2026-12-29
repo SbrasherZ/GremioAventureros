@@ -45,7 +45,7 @@ namespace AdventurersGuild.Core
         // Those who fell are badly hurt, as on a mission that went wrong. Nobody dies in a siege, not even in hardcore.
         public static List<Adventurer> LayUp(Guild g, ICollection<string> fallen)
         {
-            var hurt = g == null || fallen == null ? new List<Adventurer>() : g.Adventurers.FindAll(a => fallen.Contains(a.Name));
+            var hurt = g == null || fallen == null ? new List<Adventurer>() : g.Adventurers.FindAll(a => a != g.PlayerAdventurer && fallen.Contains(a.Name)); // the player may share a name with a defender
             foreach (var a in hurt) g.Injure(a);
             return hurt;
         }

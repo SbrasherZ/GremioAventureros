@@ -291,7 +291,7 @@ public partial class GuildBootstrap
             && (new Vector2(ownerNpc.transform.position.x - doorStepWorld.x, ownerNpc.transform.position.z - doorStepWorld.z)).sqrMagnitude <= OwnerAroundDistance * OwnerAroundDistance;
         bool ownerAround = inHome || nearbyVisible;
         bool asleep = inHome && guild.SleepTime(owner);
-        int regard = DoorKnock.Regard(owner);
+        int regard = DoorKnock.Regard(guild, owner);
         bool knockedToday = knockedDay.TryGetValue(doorHome, out int lastDay) && lastDay == guild.Day;
         var answer = DoorKnock.Answer(doorHome, ownerAround, asleep, regard, knockedToday);
         if (answer == KnockAnswer.NoKnock)
@@ -327,7 +327,7 @@ public partial class GuildBootstrap
             state.TargetOpen = true;
             ApplyHouseDoorState(state);
         }
-        DoorKnock.RememberVisit(owner, answer, guild.Day, null);
+        if (!AdventurerMode) DoorKnock.RememberVisit(owner, answer, guild.Day, null);
     }
 
     static string KnockLine(KnockAnswer a) => a switch
