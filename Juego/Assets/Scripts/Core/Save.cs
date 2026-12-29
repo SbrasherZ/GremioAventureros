@@ -1815,14 +1815,23 @@ namespace AdventurersGuild.Core
             {
                 if (h == null || h.Plot < 0 || !Enum.IsDefined(typeof(HomeStage), h.Stage) || g.PlotTaken(h.Plot)) continue;
                 if (h.ForSale && h.Owner < 0)
-                    g.Homes.Add(new Home
+                {
+                    var resale = new Home
                     {
                         Owner = null, Plot = h.Plot,
                         Stage = h.IsShop ? HomeStage.Plot : h.Stage,
                         Building = false, Seed = h.Seed, DoorTurn = h.DoorTurn & 3,
                         ForSale = true, IsShop = h.IsShop,
                         GuildBuilt = h.GuildBuilt,
-                    });
+                    };
+                    if (!h.IsShop) // what its dead owner kept there goes to whoever buys it
+                    {
+                        Units(h.Chest, resale.Chest);
+                        foreach (var wd in h.Weapons ?? new List<WeaponData>())
+                            if (Of(wd) is Weapon w) resale.Weapons.Add(w);
+                    }
+                    g.Homes.Add(resale);
+                }
                 else if (!h.ForSale && h.Owner < 0 && h.Building)
                 {
                     double buildStartDay = double.IsNaN(h.BuildStartDay) || double.IsInfinity(h.BuildStartDay) || h.BuildStartDay <= 0 ? g.GameDays : h.BuildStartDay;
