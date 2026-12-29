@@ -31,6 +31,7 @@ public sealed partial class CombatFx : MonoBehaviour
     readonly System.Collections.Generic.List<GroundPoolState> groundPools = new System.Collections.Generic.List<GroundPoolState>();
     ParticleSystem sparks, dust, flash, gel;
     AudioSource source, ambienceSource;
+    float ambienceMix; // the bed's volume before the Ambience slider
     static AudioClip sWhoosh, sThud, sClank, sRing, sHurt, sSlosh, sHorn, sDrip, sCaveAmbience, sPick, sParryCue, sDodgeCue, sParryHit;
 
     public AudioClip DripClip => sDrip ? sDrip : (sDrip = SynthesizeDrip());
@@ -94,6 +95,7 @@ public sealed partial class CombatFx : MonoBehaviour
         TickFistRays(Time.deltaTime);
         TickGroundPools(Time.deltaTime);
         TickSkillFx(Time.deltaTime);
+        if (ambienceSource) ambienceSource.volume = ambienceMix * GameAudio.AmbienceScale; // the slider moves while it plays
     }
 
     ParticleSystem ambientMotes;
@@ -742,7 +744,8 @@ public sealed partial class CombatFx : MonoBehaviour
             ambienceSource.loop = true;
         }
         ambienceSource.clip = sCaveAmbience;
-        ambienceSource.volume = volume;
+        ambienceMix = volume;
+        ambienceSource.volume = volume * GameAudio.AmbienceScale;
         if (!ambienceSource.isPlaying) ambienceSource.Play();
     }
 
@@ -756,7 +759,7 @@ public sealed partial class CombatFx : MonoBehaviour
         if (!this || !clip || !source) return;
         if (GameAudio.TrySynth(clip, volume, pitch)) return; // a recorded sound when there is one; the synthesized clip otherwise
         source.pitch = pitch;
-        source.PlayOneShot(clip, volume);
+        source.PlayOneShot(clip, volume * GameAudio.SfxVolume);
     }
 
     // ---------- Element auras ----------

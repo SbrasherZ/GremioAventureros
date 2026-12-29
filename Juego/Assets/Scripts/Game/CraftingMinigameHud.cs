@@ -362,6 +362,6 @@ public sealed class CraftingMinigameHud : MonoBehaviour
             HitGrade.Good => 0.88f,
             _ => 0.62f,
         };
-        src.PlayOneShot(anvilClip, 0.55f);
+        src.PlayOneShot(anvilClip, 0.55f * GameAudio.SfxVolume);
     }
 }

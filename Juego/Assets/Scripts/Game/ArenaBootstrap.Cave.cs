@@ -1165,7 +1165,7 @@ public sealed partial class ArenaBootstrap
                 src.minDistance = 1f;
                 src.maxDistance = CaveTuningGame.DripAudibleRange;
                 src.rolloffMode = AudioRolloffMode.Linear;
-                src.volume = CaveTuningGame.DripVolume;
+                src.volume = CaveTuningGame.DripVolume * GameAudio.AmbienceScale;
                 float firstDelay = (float)cellRng.NextDouble() * CaveTuningGame.DripMaxInterval;
                 dripEmitters.Add(new DripEmitter { Source = src, NextDripAt = Time.time + firstDelay, Rng = cellRng });
             }
