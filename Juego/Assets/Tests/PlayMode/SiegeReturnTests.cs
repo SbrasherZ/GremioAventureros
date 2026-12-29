@@ -152,4 +152,25 @@ public class SiegeReturnTests : GuildSceneFixture
         yield return WaitFor(() => (hall = Object.FindAnyObjectByType<GuildBootstrap>()) && hall.Guild != null && hall.Guild != before && ArenaBootstrap.ReturningSiege == null, "the hall");
         Assert.IsFalse(System.Array.Exists(Npcs(), n => n.Mission?.Name == mission.Name), "the mission was settled");
     }
+
+    // With no wall in the way, whoever nobody stops goes through to the town: the field's edge used to hold them for ever.
+    [UnityTest, Timeout(240000)]
+    public IEnumerator AnInvaderNobodyStopsGetsIntoTheTown()
+    {
+        Game.Guild.OverflowActive = true;
+        Game.Guild.OverflowPressure = 100;
+        Game.Guild.WallLevel = 0;
+        Game.DefendGateInPerson();
+        ArenaBootstrap arena = null;
+        yield return WaitFor(() => (arena = Object.FindAnyObjectByType<ArenaBootstrap>()) && arena.InSiege && arena.Enemies.Count > 0, "the siege");
+        foreach (var ally in arena.Enemies.FindAll(e => e && e.Ally)) ally.transform.position = new Vector3(8f, 0f, 9f);
+        arena.Player.Teleport(new Vector3(-8f, 0f, 9f));
+        arena.Enemies.Find(e => e && e.Alive && !e.Ally).transform.position = new Vector3(0f, 0f, -9.5f);
+        var siege = (SiegeSession)typeof(ArenaBootstrap).GetField("activeSiege", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(arena);
+        float end = Time.realtimeSinceStartup + 5f;
+        while (siege.BreachedEnemies.Count == 0 && Time.realtimeSinceStartup < end) yield return null;
+        Assert.Greater(siege.BreachedEnemies.Count, 0);
+        ArenaBootstrap.ToGuild();
+        yield return WaitFor(() => Object.FindAnyObjectByType<GuildBootstrap>() && ArenaBootstrap.ReturningSiege == null, "the hall");
+    }
 }

@@ -1217,6 +1217,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
                 outingFallen.Add(adv);
             if (InSiege && siegeDefenders.TryGetValue(e, out var defender)) activeSiege.Fallen.Add(defender.Name);
             Note($"{e.Name} cae");
+            if (InSiege) PushLootFeed(e.Name, Loc.T("Cae en la defensa", "Falls in the defence"), empty: true);
             return;
         }
         if (predator != null)
