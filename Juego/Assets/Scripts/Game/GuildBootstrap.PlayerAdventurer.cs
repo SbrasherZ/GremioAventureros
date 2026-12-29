@@ -14,6 +14,7 @@ using State = AdventurerNpc.State;
 public partial class GuildBootstrap
 {
     public const int PlayerPartySize = OutingTuning.PartySize + 1;   // the player and the arena's companions
+    const float PlayerWalkMaxSeconds = 240f;                          // to the square, and again to the counter: the guild forms one group at a time
     const float PlayerRecruitMaxSeconds = 240f;                       // a person walks and talks slower than the NPC recruiter (RecruitMaxSeconds)
     const float InviteHoldSeconds = 45f;                              // an NPC who said yes to the Boss waits this long for the rest
     const float InviteBubbleSeconds = 4f;
@@ -153,6 +154,7 @@ public partial class GuildBootstrap
         if (PreparedOuting != null || Outing.Current != null) return "Ya tienes una salida preparada";
         if (me.Data.ClassPending) return "Primero verifica tu clase en el Cristal de vocación";
         if (!guild.CanAccept(me.Data, m)) return "Tu rango no alcanza para ese contrato";
+        if (guild.ReceptionAlwaysRefuses(me.Data, m)) return $"La recepción solo aprueba contratos de rango {m.Rank} a quien ya es de rango {m.Rank}";
         if (!guild.Available(m) || !IsMissionTimeOpen(m)) return "Ese contrato no está disponible ahora";
         return null;
     }
@@ -255,7 +257,7 @@ public partial class GuildBootstrap
         }
         if (!me || party.Count == 0 || party[0] != me)
         {
-            ShowFloatingNote("Primero toma un contrato del tablón para armar tu grupo");
+            ShowFloatingNote(PreparedOuting != null ? "Tu grupo ya está aprobado: sal por el portón" : "Primero toma un contrato del tablón para armar tu grupo");
             return;
         }
         if (partyStage != PartyFormStage.Recruiting) { ShowFloatingNote("Tu grupo ya salió a la plaza"); return; }
@@ -264,7 +266,7 @@ public partial class GuildBootstrap
         {
             Candidate = npc.Data, Inviter = me.Data, Party = party.ConvertAll(n => n.Data), PartyTarget = partyTarget,
             BusyReason = RecruitBusyReason(npc, rankIsBusy: false),
-            CanAccept = guild.CanAccept(npc.Data, partyMission),
+            CanAccept = guild.CanAccept(npc.Data, partyMission) && !guild.ReceptionAlwaysRefuses(npc.Data, partyMission),
             WorstAffinity = WorstPartyAffinity(npc.Data),
         };
         var answer = GroupInviteRules.Decide(ctx, rng);
@@ -297,7 +299,7 @@ public partial class GuildBootstrap
         }
         if (mission != outingMission)
             outingMission = mission;
-        outingPicked.RemoveAll(n => !n || n.Current is not (State.Idle or State.Chatting) || !OutingRules.CanJoin(n.Data, mission, guild));
+        outingPicked.RemoveAll(n => !n || n.Current is not (State.Idle or State.Chatting) || !OutingRules.CanJoin(n.Data, mission, guild) || InAnyParty(n));
         if (outingPicked.Contains(npc)) return;
         if (outingPicked.Count >= OutingTuning.PartySize) { ShowFloatingNote("Tu grupo ya está completo: sal por el portón"); return; }
         var block = OutingRules.BlockReason(npc.Data, mission, guild);
@@ -390,7 +392,8 @@ public partial class GuildBootstrap
         if (party[0] == me || party.Contains(me)) return false;
         if (!partyMission.IsDungeon || partyMission.IsAscension || ErrandBoardTuning.IsPlayableErrand(partyMission)) return false;
         if (party.Count > PlayerPartySize - 1) return false;
-        if (!guild.CanAccept(me.Data, partyMission)) return false;
+        if (!guild.CanAccept(me.Data, partyMission) || guild.ReceptionAlwaysRefuses(me.Data, partyMission)
+            || party.Exists(n => guild.ReceptionAlwaysRefuses(n.Data, partyMission))) return false;
         if (PreparedOuting != null || Outing.Current != null) return false;
         if (counterRequests.Exists(r => r.Party.Contains(me))) return false;
         if (playerAskedByGroup && !alreadyAsked) return false;

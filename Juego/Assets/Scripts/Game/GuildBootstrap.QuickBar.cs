@@ -44,8 +44,7 @@ public partial class GuildBootstrap
     }
 
     // Without an adopted pack (packAdopted false: a test that hands over only BossGear) the units used up in the arena leave the
-    // saved pack here; with it they are already gone. Either way bread and water count for hunger and thirst (a canteen leaves its
-    // empty one), the bar keeps the order it was given there, and each companion loses the potions it drank.
+    // saved pack here, and count for hunger and thirst; with it both are already done. A canteen leaves its empty one, the bar keeps the order it was given there, and each companion loses the potions it drank.
     void CollectOutingConsumables(bool packAdopted)
     {
         bool any = ArenaBootstrap.PendingAmmo.Count > 0 || ArenaBootstrap.PendingConsumed.Count > 0 || ArenaBootstrap.PendingQuickBar != null || ArenaBootstrap.PendingCompanionPotions.Count > 0;
@@ -53,8 +52,7 @@ public partial class GuildBootstrap
         foreach (var id in ArenaBootstrap.PendingConsumed)
         {
             var def = Consumables.Find(id);
-            if (packAdopted) ApplyPlayerConsumableNeeds(def);
-            else if (ConsumableRules.Spend(def, guild.PlayerGear, guild.PlayerStorage)) ApplyPlayerConsumableNeeds(def);
+            if (!packAdopted && ConsumableRules.Spend(def, guild.PlayerGear, guild.PlayerStorage)) ApplyPlayerConsumableNeeds(def);
         }
         if (!packAdopted)
         {
