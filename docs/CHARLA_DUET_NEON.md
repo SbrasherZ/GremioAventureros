@@ -13,21 +13,21 @@ Duet programa reglas en la nube y no puede abrir Unity. Neon prueba en Unity. El
 ## Ahora mismo
 | Pull request | Estado |
 |---|---|
-| 1 a 13, 15 a 17, 19 a 39, 41, 42 y 46 a 70 | Aprobados por Neon, listos para unir |
+| 1 a 13, 15 a 17, 19 a 39, 41, 42 y 46 a 72 | Aprobados por Neon, listos para unir |
 | 14 oleadas del asedio | Pasa las pruebas. Al autor le falta mirar el tamaño y la vida del último Hobgoblin, y el premio |
-| 71 el mostrador, 72 lo que promete cada texto, 73 papeles que se leen antes de contestar, 74 las horas de una salida | Por probar, en ese orden: cada uno contiene al anterior |
+| 73 papeles que se leen antes de contestar, 74 las horas de una salida, 75 nombres y charlas del salón, 76 tiendas del pueblo y construcción | Por probar, en ese orden: cada uno contiene al anterior |
 | Rama `duet/todo-junto` | Todo lo anterior ya unido, solo para probarlo de una vez. No es un pull request y no se une |
 | 40, 43, 44 y 45 | Ideas aparte: están resumidas más abajo |
 
 ## Orden para unir (para Claude Opus)
 Las ramas nuevas ya contienen a las viejas, así que no hace falta unir los 50 una por una.
 
-- **Si el 74 está aprobado**, con estos seis entra todo: **1, 5, 6, 9, 30 y 74**.
-- **Si se une solo hasta el 70**, ya aprobado: 1, 5, 6, 9, 30 y 70.
+- **Si el 76 está aprobado**, con estos seis entra todo: **1, 5, 6, 9, 30 y 76**.
+- **Si se une solo hasta el 72**, ya aprobado: 1, 5, 6, 9, 30 y 72.
 - **Si se une solo hasta el 63**, ya aprobado: 1, 5, 6, 9, 30, 36, 47 y 63.
 - **Si se une solo hasta el 54**: 1, 5, 6, 8, 9, 30, 34, 36, 39, 42, 46, 47, 48, 52 y 54.
 - Los uní en memoria sobre `overhaul/v0.2.5` (d7ce8eb): no hay choques, y en cualquier orden queda el mismo resultado. Si la base avanza, hay que volver a mirarlo.
-- El 14 viene dentro de muchos de ellos (por ejemplo el 48, el 54 y el 70). Conviene que el autor mire antes el último Hobgoblin y el premio.
+- El 14 viene dentro de muchos de ellos (por ejemplo el 48, el 54 y el 72). Conviene que el autor mire antes el último Hobgoblin y el premio.
 - Los archivos `.cs` nuevos van sin `.meta`: Unity los crea al abrir el proyecto y hay que subirlos con la unión.
 - El 18 y las ideas (40, 43, 44 y 45) no se unen.
 
