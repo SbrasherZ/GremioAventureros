@@ -242,6 +242,9 @@ namespace AdventurersGuild.Core
         public double Precision => Math.Min(1, 0.5 + 0.15 * BuiltCount(Building.AppraisalCrystal));
         public double Commission => Math.Min(0.4, 0.2 + 0.05 * BuiltCount(Building.Tavern));
 
+        // One more of this building would be paid for and add nothing to its rule.
+        public bool AtFullEffect(Building b) => b == Building.AppraisalCrystal ? Precision >= 1 : b == Building.Tavern && Commission >= 0.4;
+
         // Any mission accepts its own rank, one below and one above. An ascension, only those ready to ascend from its rank.
         public bool IsInjured(Adventurer a) => a != null && Day < a.InjuredUntilDay;
 
@@ -568,7 +571,7 @@ namespace AdventurersGuild.Core
 
         void RaiseDanger(Rank tier) => DungeonDanger[tier] = Math.Min(MaxDungeonDanger, DangerOf(tier) + DeathDangerStep);
 
-        void Injure(Adventurer a) => a.InjuredUntilDay = Day + InjuryDays;
+        internal void Injure(Adventurer a) => a.InjuredUntilDay = Day + InjuryDays;
 
         public int OutingBonus(Rank rank, bool down) =>
             down ? (int)(OutingContractBonus(rank) * DownedBonusShare) : OutingContractBonus(rank);

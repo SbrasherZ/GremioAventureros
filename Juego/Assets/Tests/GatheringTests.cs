@@ -338,5 +338,26 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(0, restored.Reward);
             Assert.AreEqual("Ir al bosque por madera", restored.Name);
         }
+
+        // Wood brought home during the 8 hours of the foundation used to be sold, though the frame needs 20 right after.
+        [Test]
+        public void MaterialsForTheNextStageAreKeptWhileTheHouseIsBeingBuilt()
+        {
+            var g = new Guild { Story = RealData(), Copper = 100000, Seed = 5 };
+            var ana = new Adventurer("Ana") { Copper = 1000000 };
+            g.Adventurers.Add(ana);
+            Assert.IsTrue(g.BuyPlot(ana, 3, 1));
+            ana.Pack[Guild.WoodId] = Guild.FoundationWood;
+            ana.Pack[Guild.StoneId] = Guild.FoundationStone;
+            Assert.IsTrue(g.StartBuilding(ana));
+
+            ana.Pack[Guild.WoodId] = 8;
+            g.SellPack(ana);
+            Assert.AreEqual(8, g.Owned(ana, Guild.WoodId));
+
+            ana.Pack[Guild.WoodId] = Guild.FrameWood + 5;
+            g.SellPack(ana);
+            Assert.AreEqual(Guild.FrameWood, g.Owned(ana, Guild.WoodId), "only what the frame needs");
+        }
     }
 }

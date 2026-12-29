@@ -22,12 +22,13 @@ namespace AdventurersGuild.Core
         public const int DefensePerWallLevel = 20;
         public const int ThreatBase = 120, ThreatPerDay = 8, ThreatPerGuildRank = 60, ThreatPerEscalation = 6;
 
-        public static int ComputeDefensePower(Guild guild, int trophyCount, int dummyCount)
+        // away: who is out on a mission in the scene, where guild.Away is empty (it is filled only to be saved).
+        public static int ComputeDefensePower(Guild guild, int trophyCount, int dummyCount, ICollection<Adventurer> away = null)
         {
             if (guild == null) return 0;
             var powers = new List<int>();
             foreach (var a in guild.Adventurers)
-                if (a != null) powers.Add(10 + a.Level * 6 + (a.MainHand?.Damage ?? 6));
+                if (a != null && !guild.IsInjured(a) && away?.Contains(a) != true && !guild.Away.Exists(p => p.Members.Contains(a))) powers.Add(10 + a.Level * 6 + (a.MainHand?.Damage ?? 6));
             powers.Sort();
             int roster = guild.WallLevel * DefensePerWallLevel;
             for (int i = Math.Max(0, powers.Count - GateDefenders); i < powers.Count; i++) roster += powers[i];
@@ -45,11 +46,11 @@ namespace AdventurersGuild.Core
         }
 
         // The roster meets the horde without the player. Null when none is at the gate: each invasion is resolved once.
-        public static GuildInvasionResult ResolveDefense(Guild guild, int trophyCount, int dummyCount, Random rng)
+        public static GuildInvasionResult ResolveDefense(Guild guild, int trophyCount, int dummyCount, Random rng, ICollection<Adventurer> away = null)
         {
             if (guild == null || !guild.OverflowActive) return null;
             var r = rng ?? new Random();
-            int def = ComputeDefensePower(guild, trophyCount, dummyCount) + r.Next(0, 26);
+            int def = ComputeDefensePower(guild, trophyCount, dummyCount, away) + r.Next(0, 26);
             int threat = ComputeThreatPower(guild) + r.Next(0, 20);
             DungeonOverflowRules.EndInvasion(guild);
             bool won = def >= threat;

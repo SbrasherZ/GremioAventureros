@@ -149,9 +149,11 @@ public partial class GuildBootstrap
         Say(0, DisplayText.Of(plot.District), Loc.T($"parcela {req.PlotId + 1}", $"plot {req.PlotId + 1}"));
         Say(1, Loc.T("Precio", "Price"), Currency.Format(price));
         Say(2, Loc.T("Tiene", "Has"), Currency.Format(a.Copper));
+        bool canPay = a.Copper >= price; // the price can rise while they wait
+        if (!canPay && !req.PlotNoOtherLeft) HudKit.Text(new Rect(x, y + P(56f), w - pad * 2f, P(22f)), Loc.T("Ya no le alcanza para esta parcela", "They can no longer afford this plot"), 13.5f, HudKit.PaperDim);
         if (req.PlotNoOtherLeft) HudKit.Text(new Rect(x, y + P(56f), w - pad * 2f, P(22f)), Loc.T("No puede pagar ninguna otra parcela libre", "They cannot afford any other free plot"), 13.5f, HudKit.PaperDim);
         float by = paper.yMax + P(12f), half = (w - P(12f)) * 0.5f;
-        sell = HudKit.Button(new Rect(paper.x, by, half, P(46f)), Loc.T("Vender", "Sell"), HudKit.Look.Gold, true, "E", 19f);
+        sell = HudKit.Button(new Rect(paper.x, by, half, P(46f)), Loc.T("Vender", "Sell"), HudKit.Look.Gold, canPay, "E", 19f);
         cancel = HudKit.Button(new Rect(paper.x + half + P(12f), by, half, P(46f)), Loc.T("Cancelar", "Cancel"), HudKit.Look.Red, true, "Q", 19f);
         another = HudKit.Button(new Rect(paper.x, by + P(54f), half, P(34f)), Loc.T("Que pida otra", "Offer another"), HudKit.Look.Dark, !req.PlotNoOtherLeft, "R", 15f);
     }
