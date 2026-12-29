@@ -47,7 +47,7 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(Rank.E, Guild.MaxContractRank);
             var counts = RanksPostedBy((Rank)guildRank, 120);
             Assert.AreEqual(counts.Sum(), counts[(int)Rank.F] + counts[(int)Rank.E]);
-            Assert.AreEqual(0.10, counts[(int)Rank.E] / (double)counts.Sum(), 0.02);
+            Assert.AreEqual(0.20, counts[(int)Rank.E] / (double)counts.Sum(), 0.02);
         }
 
         [Test]

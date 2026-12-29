@@ -206,9 +206,9 @@ namespace AdventurersGuild.Core
         // be played today (author, 2026-12-29). Raise it, and set the weights below, when the next rank opens.
         public const Rank MaxContractRank = Rank.E;
         // Absolute rank weights on the public board (F..S); rank S never appears on the public board (it goes to the Boss's office board, not built yet).
-        // Up to MaxContractRank they are the odds: from rank E on, one contract in ten is E (author, 2026-12-29).
-        public const int ContractWeightF = 90;
-        public const int ContractWeightE = 10;
+        // Up to MaxContractRank they are the odds: from rank E on, one contract in five is E (author, 2026-12-29).
+        public const int ContractWeightF = 80;
+        public const int ContractWeightE = 20;
         public const int ContractWeightD = 18;
         public const int ContractWeightC = 9;
         public const int ContractWeightB = 5;
