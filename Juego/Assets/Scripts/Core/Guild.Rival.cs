@@ -156,7 +156,7 @@ namespace AdventurersGuild.Core
 
             if (rival.DuelDay > 0 && Day >= rival.DuelDay)
             {
-                var champion = Champion();
+                var champion = FinishedSiteCount(GuildSiteKind.TrainingGround) > 0 ? Champion() : null; // with the field demolished since, nobody goes out to it
                 double odds = champion == null ? 0 : DuelOdds(champion.Level, ChampionLevel(rival.Rank));
                 SettleChallenge(rng.NextDouble() < odds, null, rival.Rank, champion, rival.TheirChampion);
                 rival.DuelDay = 0;

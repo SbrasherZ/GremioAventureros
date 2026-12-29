@@ -297,6 +297,7 @@ public partial class GuildBootstrap
             var tear = new Rect(paper.x + half + P(12f), by, half, P(44f));
             if (HudKit.Button(tear, Loc.T("Romper", "Tear up"), HudKit.Look.Red, !mission.IsAscension, size: 19f)) toTear = mission;
             HudKit.Tip(tear, Loc.T("Romper el papel", "Tear the paper up"), mission.IsAscension ? Loc.T("Un ascenso no se rompe.", "An ascension is not torn up.") : mission.Custom ? Loc.T("Es un encargo tuyo: sale del tablón y recuperas la paga.", "It is your own errand: it leaves the board and you get the pay back.")
+                : mission.Stake == RivalStake.Race ? Loc.T($"Le regala el desafío al gremio rival. Cuesta {Mathf.Abs(Guild.TornContractReputation + Guild.RivalChallengeLossReputation)} de reputación.", $"Hands the challenge to the rival guild. Costs {Mathf.Abs(Guild.TornContractReputation + Guild.RivalChallengeLossReputation)} reputation.")
                 : Loc.T($"Lo saca del tablón. Cuesta {Mathf.Abs(Guild.TornContractReputation)} de reputación.", $"Takes it off the board. Costs {Mathf.Abs(Guild.TornContractReputation)} reputation."));
         }
         if (cannot != null) HudKit.Fit(new Rect(paper.x, by + P(47f), paper.width, P(22f)), cannot, 14f, HudKit.Danger);

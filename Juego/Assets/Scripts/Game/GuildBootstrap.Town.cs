@@ -365,7 +365,7 @@ public partial class GuildBootstrap
                     {
                         var npc = System.Array.Find(NpcsThisFrame(), n => n.Data == a);
                         if (npc != null && npc.Current is AdventurerNpc.State.Idle or AdventurerNpc.State.Chatting
-                            && !IsPreparedForOuting(a) && !GoesToBed(npc) && !InAnyParty(npc))
+                            && !IsPreparedForOuting(a) && !SaidYesToTheBoss(npc) && !GoesToBed(npc) && !InAnyParty(npc))
                             StartPlotRequest(npc, plotId);
                     }
                 }
@@ -558,7 +558,7 @@ public partial class GuildBootstrap
             npcs ??= NpcsThisFrame();
             var npc = System.Array.Find(npcs, n => n.Data == a);
             return npc != null && npc.Current is AdventurerNpc.State.Idle or AdventurerNpc.State.Chatting
-                && !IsPreparedForOuting(a) && !GoesToBed(npc) && !InAnyParty(npc) ? npc : null; // a group called away in the middle of a deal leaves without a word
+                && !IsPreparedForOuting(a) && !SaidYesToTheBoss(npc) && !GoesToBed(npc) && !InAnyParty(npc) ? npc : null; // a group called away in the middle of a deal leaves without a word
         }
         if (!(guild.NextTradeAsker(tradeAskCooldownUntil, CurrentGameDays(), a => FreeNpc(a) != null, WishesDue) is TradeOffer offer)) return;
         if (offer.Wish != null) nextWishAt = Time.time + WishEvery;
@@ -1798,8 +1798,10 @@ public partial class GuildBootstrap
         Save();
     }
 
-    void TownKeys(Keyboard keyboard)
+    void PanelKeys(Keyboard keyboard)
     {
+        if (keyboard.lKey.wasPressedThisFrame) { showReports = !showReports; showWall = showTown = false; }
+        if (keyboard.mKey.wasPressedThisFrame && !building) { showWall = !showWall; showReports = showTown = false; }
         if (keyboard.iKey.wasPressedThisFrame) { showTown = !showTown; showReports = showWall = false; }
     }
 

@@ -165,6 +165,8 @@ public partial class GuildBootstrap
         return true;
     }
 
+    bool saveSetAside; // the save of this slot could not be read when the hall started
+
     void DrawMainMenu()
     {
         if (!showMainMenu) return;
@@ -213,6 +215,15 @@ public partial class GuildBootstrap
         float colH = Mathf.Min(wantH, room);
         float colY = Mathf.Clamp((Screen.height - colH) * 0.5f + Mathf.Round(24f * s), highest, highest + room - colH);
         var colArea = new Rect(left, colY, colW, colH);
+
+        if (saveSetAside)
+        {
+            var lost = new GUIContent(loadedFromSave
+                ? Loc.T("La última partida guardada no se pudo leer. Se cargó la anterior, y la otra quedó aparte, en la misma carpeta.", "The last save could not be read. The one before it was loaded, and the other was set aside in the same folder.")
+                : Loc.T("La partida guardada no se pudo leer: está dañada o es de una versión más nueva. Quedó aparte, en la misma carpeta.", "The save could not be read: it is damaged or from a newer version. It was set aside in the same folder."));
+            float lostW = Mathf.Min(Mathf.Round(420f * s), Screen.width - left - colW - 2f * MainMenuEdgeMargin);
+            if (lostW > 0f) GUI.Label(new Rect(left + colW + MainMenuEdgeMargin, colY, lostW, Mathf.Ceil(UiTheme.WindowSmall.CalcHeight(lost, lostW)) + 2f), lost, UiTheme.WindowSmall);
+        }
 
         GUILayout.BeginArea(colArea);
         GUILayout.BeginVertical(UiTheme.Window, GUILayout.Width(colW));
