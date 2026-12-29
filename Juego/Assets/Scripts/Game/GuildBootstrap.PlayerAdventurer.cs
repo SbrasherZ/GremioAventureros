@@ -43,7 +43,7 @@ public partial class GuildBootstrap
     // Test hooks.
     public void StartAdventurerGameForTest(string name)
     {
-        NewGame(kingdom: Guild.AdventurerTestKingdom);
+        NewGame(kingdom: Guild.AdventurerTestKingdom, adventurer: true);
         BecomeAdventurer(new CharacterLook { Name = name, Values = new Dictionary<string, int>() });
         skipNextSimFrame = true;
     }

@@ -861,7 +861,7 @@ public partial class AdventurerNpc : MonoBehaviour
 
     float PaceSpeed(float remainingMetres)
     {
-        bool brisk = state == State.ToDoor || (state == State.Waiting && (partyWaitMode == PartyWaitMode.ToSquare || partyWaitMode == PartyWaitMode.ToCounter));
+        bool brisk = state == State.ToDoor || (state == State.Waiting && (partyWaitMode is PartyWaitMode.ToSquare or PartyWaitMode.ToCounter or PartyWaitMode.Recruiting));
         if (brisk && remainingMetres > PartyBriskStopMetres) return GearTrot;
         return GaitRules.Speed(GaitRules.Npc(remainingMetres), GearTrot, 1f);
     }

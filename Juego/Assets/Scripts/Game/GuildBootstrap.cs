@@ -311,7 +311,8 @@ public partial class GuildBootstrap : MonoBehaviour
         int effectiveHallSeed = save?.HallSeed ?? rng.Next();
         if (save != null && guild.Homes.Count > 0)
             guild.MapSavedPlots(TownPlan.Generate(effectiveHallSeed));
-        GuildHall.StartEmpty = loadedFromSave ? save.BareHall : !FurnishedStartForTest;
+        // An adventurer's game saved bare had no way to get a board or a counter: loading it brings them.
+        GuildHall.StartEmpty = loadedFromSave ? save.BareHall && !guild.AdventurerMode : !FurnishedStartForTest;
         BuildHall(effectiveHallSeed);
         SpawnPlayerBody();
         ghostSeed = rng.Next();
@@ -660,7 +661,7 @@ public partial class GuildBootstrap : MonoBehaviour
     // Starts over in place: the scene stays; the guild, its NPCs and its buildings go, and the hall is built anew in another style.
     // holdArrivals: a new Boss is alone until the tutorial lets the others in (ArrivalsOnHold).
     void NewGame(bool holdArrivals = false, KingdomId kingdom = KingdomId.None, string guildName = null, bool startBossTutorial = false,
-        bool hardcore = false, Crest crest = null, bool streamer = false)
+        bool hardcore = false, Crest crest = null, bool streamer = false, bool adventurer = false)
     {
         MoveToNewGameSlot();
         staggerArrivals = false;
@@ -706,8 +707,10 @@ public partial class GuildBootstrap : MonoBehaviour
         ArenaBootstrap.PendingBossWoodcuttingExperience = 0;
         ArenaBootstrap.PendingBossScars.Clear();
         ArenaBootstrap.ClearConsumableHandover();
-        GuildHall.StartEmpty = true;
+        // The Boss furnishes the bare hall himself. An adventurer cannot build (B is the Boss's): his guild already has its board and counter.
+        GuildHall.StartEmpty = !adventurer;
         BuildHall(rng.Next());
+        if (adventurer) PlaceFurnishedCounter(new List<Rect>(hallTaken));
         SpawnPlayerBody(); // the new guild has no character yet: the old body goes
         if (building) Select(selected); // the preview takes the new style
         ClosePartyNote();
@@ -2108,6 +2111,7 @@ public partial class GuildBootstrap : MonoBehaviour
         }
         // A viewer's adventurer is never called over: it counts only if its viewer already sent it to the board/counter for a party.
         var partners = System.Array.FindAll(NpcsThisFrame(), n => n != npc && n.Data.CanAscend && !guild.IsInjured(n.Data) && n.Data.Rank == a.Rank
+            && !InAnyParty(n) && !SaidYesToTheBoss(n) // already in another group, on its way or in line
             && guild.Affinity(a, n.Data) > Guild.FrictionAffinity
             && (n.IsViewer ? (n.Current is AdventurerNpc.State.ToCounter or AdventurerNpc.State.ToBoard) && n.Pending == AdventurerNpc.Order.Party
                 : n.Current is AdventurerNpc.State.Idle or AdventurerNpc.State.Chatting or AdventurerNpc.State.ToCounter or AdventurerNpc.State.ToBoard or AdventurerNpc.State.Gathering or AdventurerNpc.State.Strolling));
