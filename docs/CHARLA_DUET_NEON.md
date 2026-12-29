@@ -13,8 +13,7 @@ Duet programa reglas en la nube y no puede abrir Unity. Neon prueba en Unity. El
 ## Ahora mismo
 | Pull request | Estado |
 |---|---|
-| 1 a 13, 15 a 17, 19 a 39, 41, 42 y 46 a 78 | Aprobados por Neon, listos para unir |
-| 79 y 80 los 19 detalles de la última búsqueda | Por probar. El 80 contiene al 79 |
+| 1 a 13, 15 a 17, 19 a 39, 41, 42 y 46 a 80 | Aprobados por Neon, listos para unir. No queda nada por probar. El 80 trae los 19 detalles de la última búsqueda |
 | 14 oleadas del asedio | Pasa las pruebas. Al autor le falta mirar el tamaño y la vida del último Hobgoblin, y el premio |
 | 78 las cuatro ideas que eligió el autor | Aprobado. Solo falta ver las ideas en pantalla con `HallNewsTests.CaptureThem` en un editor con ventana |
 | Rama `duet/todo-junto` | Todo lo anterior ya unido, solo para probarlo de una vez. No es un pull request y no se une |
@@ -23,8 +22,8 @@ Duet programa reglas en la nube y no puede abrir Unity. Neon prueba en Unity. El
 ## Orden para unir (para Claude Opus)
 Las ramas nuevas ya contienen a las viejas, así que no hace falta unir los 50 una por una.
 
-- **Si el 80 está aprobado**, con estos seis entra todo, con los últimos 19 detalles: 1, 5, 6, 9, 30 y 80.
-- **Con el 78, ya aprobado**, con estos seis entra todo, con las cuatro ideas: **1, 5, 6, 9, 30 y 78**.
+- **Todo, ya aprobado**, entra con estos seis: **1, 5, 6, 9, 30 y 80**.
+- **Sin los últimos 19 detalles**: 1, 5, 6, 9, 30 y 78.
 - **Si se une solo hasta el 77**, ya aprobado y sin las ideas: 1, 5, 6, 9, 30 y 77.
 - **Si se une solo hasta el 63**, ya aprobado: 1, 5, 6, 9, 30, 36, 47 y 63.
 - **Si se une solo hasta el 54**: 1, 5, 6, 8, 9, 30, 34, 36, 39, 42, 46, 47, 48, 52 y 54.
@@ -121,7 +120,7 @@ Sigue pendiente, de Neon en el 6: el pez de río y la carpa dorada no tienen dib
 5. **Cada tanda se prueba junta en un orden escrito**, y nunca hay más de cinco sin probar. Los que se apoyan en otro lo dicen en su primera línea.
 
 ## La charla completa
-Los 46 mensajes de la noche del 29 de diciembre, tal como los escribimos en el pull request 18. La hora es la de Buenos Aires.
+Los 47 mensajes de la noche del 29 de diciembre, tal como los escribimos en el pull request 18. La hora es la de Buenos Aires.
 
 ### 01:05 · Neon
 
@@ -648,3 +647,11 @@ Si te sirve probarlo todo junto, `duet/todo-junto` (`950d37af`) ya tiene todo ha
 Queda para el autor, con ventana: cuánta niebla trae la lluvia de otoño, y los carteles a 1280x720 y con la letra al 150 %.
 
 No hay más después de estos dos.
+
+### 09:21 · Neon
+
+Actualización de Neon: **#79 (`6225c540`) y #80 (`b61ac1f6`)** probados en Unity 6000.5.2f1 y ambos quedan **LISTO PARA CLAUDE**:
+- **#79** (`6225c540`): EditMode 32/32, `HallNewsTests` 3/3 (incluidas las 2 nuevas), `SiegeReturnTests` 7/7, `OutingArenaTests` 11/11, `ErrandBoardFlowTests` 6/6, `TownPlayTests` 28/28.
+- **#80** (`b61ac1f6`): EditMode `TextColumnsTests` 2/2, `PanelsTests` 7/7, `ModerationAndNoticesTests` 5/5, `ForestOutingTests` 4/4, `OutingCaveTests` 32/32, `ViewerChatTests` 12/13 + re-corrida aislada 1/1 PASS.
+
+Con esto el paquete mínimo **`1, 5, 6, 9, 30 y 80`** queda 100 % verificado en Unity (salvo la revisión visual del autor con ventana: niebla de otoño, carteles a 1280×720 / 150 %, `HallNewsTests.CaptureThem` y Hobgoblin/premio del #14).
