@@ -155,7 +155,7 @@
 "afinidadMin": -100,
 "afinidadMax": 100,
 "lineas": [
-"Sabes qué extraño? Las pizzas del barrio, con la masa gordita.",
+"¿Sabes qué extraño? Las pizzas del barrio, con la masa gordita.",
 "¿Gordita? Yo las prefiero finas, como las de Madrid.",
 "Mejor ni discutir de pizza. Aquí lo único parecido es el pan con queso del gremio.",
 "Que sea nuestro secreto, pero ese pan con queso casi me convence."
@@ -496,6 +496,7 @@
 "tono": "Neutral",
 "afinidadMin": -100,
 "afinidadMax": 100,
+"situacion": "recepcionista",
 "lineas": [
 "En mi trabajo había un jefe que gritaba por todo. Y ahora la recepcionista me da miedo igual.",
 "Es el mismo arquetipo. Seguro viajó con nosotros desde algún lado.",

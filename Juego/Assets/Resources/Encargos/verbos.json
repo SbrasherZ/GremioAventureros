@@ -135,7 +135,7 @@
       ],
       "Bodies": [
         "Unos bandidos asaltaron la caravana en {@zone} y se llevaron gente para pedir rescate. Los tienen enjaulados en su campamento. Ábranles las jaulas; no hace falta pelear con todos.",
-        "Mis peones siguen presos de los bandidos del {@path}. Libérenlos y que vuelvan solos al camino; el pago es el mismo si nadie más sale herido.",
+        "Hay peones que siguen presos de los bandidos del {@path}. Libérenlos y que vuelvan solos al camino; el pago es el mismo si nadie más sale herido.",
         "Los bandidos de {@zone} cobran por cada viajero que devuelven. No vamos a pagar: entren, abran las jaulas y dejen que los nuestros vuelvan al camino."
       ]
     },
@@ -378,7 +378,7 @@
         "Pisadas hacia el monte"
       ],
       "Bodies": [
-        "Me robaron y se escaparon campo traviesa por {@zone}. Dejaron rastro: pisadas, una tela rota, ramas quebradas. Síganlo hasta su escondite y echenlos.",
+        "Robaron en el pueblo y se escaparon a campo traviesa por {@zone}. Dejaron rastro: pisadas, una tela rota, ramas quebradas. Síganlo hasta su escondite y échenlos.",
         "Los bandidos no usan el camino; cortan por el monte. Lean el rastro desde la entrada de {@zone} y encuentren su campamento.",
         "Los ladrones dejaron pisadas y ramas rotas al huir por {@zone}. Sigan el rastro sin perderlo y saquen a los bandidos de su escondite."
       ]

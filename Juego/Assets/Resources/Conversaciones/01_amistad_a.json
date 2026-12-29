@@ -351,6 +351,7 @@
 "tono": "Positive",
 "afinidadMin": 20,
 "afinidadMax": 100,
+"situacion": "recepcionista",
 "lineas": [
 "La recepcionista me sonrió hoy.",
 "¿Y eso es raro?",
@@ -567,6 +568,7 @@
 "tono": "Positive",
 "afinidadMin": 20,
 "afinidadMax": 100,
+"situacion": "noche,despejado",
 "lineas": [
 "Hoy no pude dormir pensando en la misión.",
 "A mí me pasa igual, ¿vamos a caminar?",

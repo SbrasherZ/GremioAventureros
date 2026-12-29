@@ -281,6 +281,7 @@
 "tono": "Neutral",
 "afinidadMin": -100,
 "afinidadMax": 100,
+"situacion": "noche,despejado",
 "lineas": [
 "Esta noche la luna es enorme. Allá solo veía una mancha entre los edificios.",
 "Aquí hay dos lunas, ¿no te diste cuenta?",

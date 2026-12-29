@@ -1,7 +1,7 @@
 {"conversaciones":[
 {"tema": "clima y estaciones", "tono": "Neutral", "situacion": "invierno,sinPlata", "lineas": ["En invierno una bolsa vacía pesa más.", "Movete. El trabajo calienta y encima pagan."]},
 {"tema": "clima y estaciones", "tono": "Neutral", "situacion": "noche", "lineas": ["De noche el salón habla solo. Crujen hasta las monedas.", "Son los del almacén haciendo cuentas.", "Prefiero los fantasmas."]},
-{"tema": "clima y estaciones", "tono": "Positive", "situacion": "noche,no:lluvia", "lineas": ["Vení, mirá. Acá se ven estrellas que en el otro mundo tapaban las luces.", "Yo no sabía que había tantas. Pensé que exageraban en las canciones."]},
+{"tema": "clima y estaciones", "tono": "Positive", "situacion": "noche,despejado", "lineas": ["Vení, mirá. Acá se ven estrellas que en el otro mundo tapaban las luces.", "Yo no sabía que había tantas. Pensé que exageraban en las canciones."]},
 {"tema": "clima y estaciones", "tono": "Neutral", "situacion": "noche,rasgo:glutton", "lineas": ["A esta hora mi estómago ya escribe cartas de despedida.", "Cenaste hace una hora.", "Eran cartas cortas."]},
 {"tema": "clima y estaciones", "tono": "Neutral", "situacion": "lunaRoja", "lineas": ["Hoy la luna viene roja. ¿Te quedás adentro?", "Me quedo adentro, con la puerta cerca y la espalda en la pared."]},
 {"tema": "clima y estaciones", "tono": "Negative", "situacion": "lunaRoja", "lineas": ["Salir con luna roja es de irresponsables.", "Pagan más.", "Pagan más porque somos menos los que volvemos."]},

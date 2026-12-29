@@ -42,10 +42,19 @@ namespace AdventurersGuild.Core
         public bool HasMemory(string kind) =>
             kind != null && kind.EndsWith(Conversations.RepeatedMark) ? Memory(kind.TrimEnd(Conversations.RepeatedMark[0]))?.Count >= 2 : Memory(kind) != null;
 
-        // The speaker's own strongest memory of this kind (most recent on a tie).
+        // The speaker's own strongest memory of this kind (most recent on a tie), while it is still so: the talks of a couple are
+        // about who they are with today, told to somebody else, and those of a home wait until there is a house to live in.
         Memory Memory(string kind) =>
-            !Enum.TryParse(kind, out MemoryKind k) || a.Memories == null ? null
+            !Enum.TryParse(kind, out MemoryKind k) || a.Memories == null || k == MemoryKind.Home && !Situations.HasHouse(guild, a) ? null
+            : k == MemoryKind.Couple ? CoupleMemory()
             : a.Memories.Entries.Where(m => m.Kind == k && m.HeardFrom == null).OrderByDescending(m => m.Weight).ThenByDescending(m => m.Day).FirstOrDefault();
+
+        Memory CoupleMemory()
+        {
+            var partner = guild?.PartnerOf(a);
+            return partner == null || partner == listener ? null
+                : a.Memories.Entries.Where(m => m.Kind == MemoryKind.Couple && m.HeardFrom == null && m.Other == partner.Name).OrderByDescending(m => m.Day).FirstOrDefault();
+        }
 
         // Next thing to pay for: the plot when homeless, else the next stage of the house. missing 0 when there is none or it is paid.
         public (string goal, int missing) Goal()
@@ -58,9 +67,10 @@ namespace AdventurersGuild.Core
         }
 
         // An errand, custom work or an ascension is remembered by its title (Guild.MemoryPlaceOf), which is no place to be in.
-        string PlaceWords(string place) =>
+        // Places are written with their article ("la cueva"), titles with a capital: one the story no longer has is still a place.
+        public string PlaceWords(string place) =>
             string.IsNullOrEmpty(place) ? "aquella salida"
-            : guild?.Story == null || guild.Story.Places.Exists(p => p.Name == place) ? place
+            : guild?.Story == null || char.IsLower(place[0]) || guild.Story.Places.Exists(p => p.Name == place) ? place
             : $"el encargo «{place}»";
 
         // Slot values for a picked conversation: {lugar}, {otro}, {veces} from its memory; {falta}, {meta} from the money goal;

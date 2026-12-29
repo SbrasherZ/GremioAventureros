@@ -148,6 +148,7 @@
 "tono": "Neutral",
 "afinidadMin": -100,
 "afinidadMax": 100,
+"situacion": "recepcionista",
 "lineas": [
 "La recepcionista me dijo que no hay encargos hoy.",
 "¿Ni siquiera uno de limpiar establos?",

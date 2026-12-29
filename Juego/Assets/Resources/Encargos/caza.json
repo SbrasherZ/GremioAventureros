@@ -126,14 +126,14 @@
         }
       ],
       "Titles": [
-        "Pieles escogidas de {@trees}",
+        "Pieles escogidas del {@trees}",
         "Batida por cuero fino en {@zone}",
         "Pedido urgente de la casa noble: {cuero}"
       ],
       "Bodies": [
-        "Un comprador de la capital encargó capas y arreos para su escolta y exige género de primera. Entren en {@trees}, cacen ciervos o jabalíes y despellejen hasta completar {cuero}; varias manadas de lobos defienden el coto.",
+        "Un comprador de la capital encargó capas y arreos para su escolta y exige género de primera. Entren en el {@trees}, cacen ciervos o jabalíes y despellejen hasta completar {cuero}; varias manadas de lobos defienden el coto.",
         "El precio del cuero subió y piden {cuero} antes de que parta la caravana. Las espesuras de {@zone} guardan buena caza, pero tendrán que abrirse paso entre lobos que ya se adueñaron del claro.",
-        "Quieren pieles gruesas sin marcas de podredumbre. Búsquenlas en {@trees} abatiendo piezas mayores hasta reunir {cuero}, y no subestimen a los lobos que rondan y se guarecen en la zona."
+        "Quieren pieles gruesas sin marcas de podredumbre. Búsquenlas en el {@trees} abatiendo piezas mayores hasta reunir {cuero}, y no subestimen a los lobos que rondan y se guarecen en la zona."
       ]
     },
     {

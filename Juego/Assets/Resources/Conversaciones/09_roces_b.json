@@ -161,6 +161,7 @@
 "tono": "Negative",
 "afinidadMin": -100,
 "afinidadMax": 100,
+"situacion": "recepcionista",
 "lineas": [
 "La recepcionista dice que tú rompiste el banco.",
 "Se rompió solo, yo solo me senté.",

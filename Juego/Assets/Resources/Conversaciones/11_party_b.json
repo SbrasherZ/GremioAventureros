@@ -329,6 +329,7 @@
 "tono": "Positive",
 "afinidadMin": -100,
 "afinidadMax": 100,
+"situacion": "noche,despejado",
 "lineas": [
 "Vamos al bosque, hoy hay luna llena y dicen que hay lobos.",
 "Qué miedo, pero qué ganas de ir también.",
@@ -533,6 +534,7 @@
 "tono": "Neutral",
 "afinidadMin": -100,
 "afinidadMax": 100,
+"situacion": "recepcionista",
 "lineas": [
 "La recepcionista dice que nos falta un{aOtro} {claseOtro} para salir.",
 "Siempre falta alguien. Es como un puzle.",

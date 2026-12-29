@@ -101,7 +101,7 @@
       "Bodies": [
         "Media aldea está con fiebre y la única raíz que sirve crece en {@zone}, justo donde caza la manada. Tráiganme {hierbas} y no se separen.",
         "Necesito {hierbas} para los emplastos de la temporada. Crecen en {@zone}, pero los lobos ya mataron a un perro allá. Junten rápido y vuelvan juntos.",
-        "Mi abuelo dice que los lobos de {@zone} tienen una cabeza que manda. Tengan cuidado con esa y tráiganme {hierbas} antes de que oscurezca."
+        "En el pueblo dicen que los lobos de {@zone} tienen una cabeza que manda. Tengan cuidado con esa y tráiganme {hierbas} antes de que oscurezca."
       ]
     },
     {
@@ -191,7 +191,7 @@
         "Los leñadores que no volvieron"
       ],
       "Bodies": [
-        "Tres de mis leñadores están enjaulados en el campamento de los duendes de {@zone}. Las jaulas tienen guardia día y noche: vayan por las jaulas, no por la gloria.",
+        "Tres leñadores están enjaulados en el campamento de los duendes de {@zone}. Las jaulas tienen guardia día y noche: vayan por las jaulas, no por la gloria.",
         "Los duendes del {@clearing} encierran gente y la cuidan con los suyos al lado de las jaulas. Ábranlas todas; cada uno que vuelva a casa vale la paga.",
         "No volvieron del {@clearing} y vimos humo de campamento. Tienen a los nuestros en jaulas y un grupo entero mirándolas. Sáquenlos de ahí."
       ]
