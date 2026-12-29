@@ -50,14 +50,14 @@ public sealed partial class ArenaBootstrap
         return false;
     }
 
-    // Chest armour (any weight: what the Boss cannot wear is for selling) has no place in the outing's shared haul: into the
-    // pack while it fits, else straight to the guild's armour store.
+    // Chest armour (any weight: what the Boss cannot wear is for selling): into the pack while it fits, else to the outing's haul,
+    // which leaves it in the guild's armour store. BossGuild here is a copy that is dropped on the way back.
     void CarryArmour(GearItem piece)
     {
         if (piece == null) return;
         if (BossGear != null && IsGuildOuting && BossGear.TryAddToBackpack(piece)) return;
         if (IsGuildOuting) PackFullNote();
-        BossGuild?.ArmourStorage.Add(piece);
+        OutingHaul.Armour.Add(piece);
     }
 
     void PackFullNote()
