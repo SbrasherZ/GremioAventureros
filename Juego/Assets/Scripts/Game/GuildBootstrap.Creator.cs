@@ -844,6 +844,8 @@ public partial class GuildBootstrap
         if (keyboard.escapeKey.wasPressedThisFrame)
         {
             if (GUIUtility.keyboardControl != 0) GUIUtility.keyboardControl = 0; // the first Esc only leaves the name field, so the draft is not thrown away
+            else if (creatorHideUi) creatorHideUi = false;
+            else if (showCreatorDesigns) showCreatorDesigns = false;
             else ReturnFromCreator();
         }
         else

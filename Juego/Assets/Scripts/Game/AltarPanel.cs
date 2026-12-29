@@ -172,7 +172,7 @@ public sealed class AltarPanel : GuildPanel
             {
                 Id = id, Icon = GearIcons.OfResource(id), Name = name, Rarity = WeaponModel.RarityColor[(int)rarity], Kind = DisplayText.Of(rarity), Foot = $"×{cores}",
                 Corner = shards > 0 ? Loc.T($"{shards} de {CoreRules.ShardsPerCore} fragmentos", $"{shards} of {CoreRules.ShardsPerCore} shards") : null, CornerColor = HudKit.Pale,
-                Text = Loc.T("Al purificarlo sale un arma sin tasar y algunas monedas, a veces un material.", "Purifying it gives an unappraised weapon and some coins, sometimes a material."),
+                Text = Loc.T("Al purificarlo sale un arma sin tasar, algunas monedas y algo de mineral o lingotes.", "Purifying it gives an unappraised weapon, some coins and some ore or ingots."),
             };
             g.Needs.Add(new GuildBootstrap.Part { Icon = g.Icon, Name = name, Have = cores, Units = 1 });
             g.Needs.Add(new GuildBootstrap.Part { Icon = GearIcons.OfResource(CoreRules.PurifierSealId), Name = Loc.T("Sello purificador", "Purifier seal"), Have = seals, Units = 1 });

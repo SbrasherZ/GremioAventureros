@@ -201,7 +201,7 @@ public partial class GuildBootstrap
     }
 
     // Invited by the Boss and waiting for the rest of that group.
-    bool SaidYesToTheBoss(AdventurerNpc npc) => npc.Held && outingPicked.Contains(npc);
+    internal bool SaidYesToTheBoss(AdventurerNpc npc) => npc.Held && outingPicked.Contains(npc);
 
     bool IsFreeForMission(AdventurerNpc candidate, Mission mission)
     {

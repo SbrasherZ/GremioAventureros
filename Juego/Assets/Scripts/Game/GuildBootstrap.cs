@@ -286,7 +286,7 @@ public partial class GuildBootstrap : MonoBehaviour
         bool backFromOuting = ArenaBootstrap.ReturningBoss?.Log != null;
         if (backFromOuting) activityLog = ArenaBootstrap.ReturningBoss.Log;
         else reports.Clear();
-        guild = SaveFormat.Load(Repository, Debug.LogWarning, out var save, narrative);
+        guild = SaveFormat.Load(Repository, why => { Debug.LogWarning(why); saveSetAside = true; }, out var save, narrative);
         loadedFromSave = guild != null;
         if (guild == null)
         {
@@ -958,6 +958,8 @@ public partial class GuildBootstrap : MonoBehaviour
         if (TickSeat(keyboard))
         {
             PlayerViewKeys(keyboard);
+            PanelKeys(keyboard); // the Office opens these panels from the chair: the key they show has to close them there too
+            if (playerCooking) UpdateCampfire(keyboard);
             prevPlayerPos = player.transform.position;
             return;
         }
@@ -993,9 +995,7 @@ public partial class GuildBootstrap : MonoBehaviour
         PlayerViewKeys(keyboard);
         if (keyboard.rKey.wasPressedThisFrame && !building) TryInviteLookedAt();
         if (keyboard.tKey.wasPressedThisFrame && !building) TryTalkLookedAt();
-        if (keyboard.lKey.wasPressedThisFrame) { showReports = !showReports; showWall = showTown = false; }
-        if (keyboard.mKey.wasPressedThisFrame && !building) { showWall = !showWall; showReports = showTown = false; }
-        TownKeys(keyboard);
+        PanelKeys(keyboard);
         if (keyboard.bKey.wasPressedThisFrame && BossRole) SetBuildMode(!building);
         if (building) Build(keyboard, mouse);
         if (AtCounter && BossRole) Serve(keyboard); // also in build mode: its keys (1-4, R, click, B) do not overlap E/Q/C
@@ -2587,7 +2587,7 @@ public partial class GuildBootstrap : MonoBehaviour
     void UpdateSummoningCircle(Keyboard keyboard)
     {
         if (!keyboard.eKey.wasPressedThisFrame || !AtSummoningCircle || AtClassCrystal) return;
-        if (ArrivalsOnHold) { ShowFloatingNote("Todavía no: termina primero la guía del consejero."); return; }
+        if (ArrivalsOnHold) { ShowFloatingNote(ArrivalsOnHoldNote()); return; }
         if (guild.NpcPlacesLeft <= 0) { ShowFloatingNote(NoNpcPlaceNote()); return; }
         SummonNpc();
         EnsureNpcCooksAndLog();
@@ -2596,9 +2596,11 @@ public partial class GuildBootstrap : MonoBehaviour
         Save();
     }
 
+    static string ArrivalsOnHoldNote() => Loc.T("Todavía no: termina primero la guía del consejero.", "Not yet: finish the advisor's guide first.");
+
     string NoNpcPlaceNote() => guild.Adventurers.Count >= guild.Capacity
-        ? $"El gremio está lleno ({guild.Capacity})."
-        : "No hay lugar para más reencarnados: compra mesas o sube de rango el gremio.";
+        ? Loc.T($"El gremio está lleno ({guild.Capacity}).", $"The guild is full ({guild.Capacity}).")
+        : Loc.T("No hay lugar para más reencarnados: compra mesas o sube de rango el gremio.", "No room for more reincarnated people: buy tables or raise the guild's rank.");
 
     void UpdateWell(Keyboard keyboard)
     {
@@ -2640,8 +2642,12 @@ public partial class GuildBootstrap : MonoBehaviour
 
     const float AlchemyReach = 2.4f;
 
-    public Vector3 NearestAlchemySpot(Vector3 from)
+    public Vector3 NearestAlchemySpot(Vector3 from) => NearestAlchemySpot(from, out _);
+
+    // toFront: from the table to where one stands to use it, or zero for the one in the square, which keeps its own side.
+    public Vector3 NearestAlchemySpot(Vector3 from, out Vector3 toFront)
     {
+        toFront = Vector3.zero;
         Vector3 best = Furniture.PlazaAlchemySpot(GuildHall.EntranceCenter);
         float bestSq = FlatDistSq(from, best);
         for (int i = 0; i < placed.Count; i++)
@@ -2649,10 +2655,16 @@ public partial class GuildBootstrap : MonoBehaviour
             var (entry, _, piece) = placed[i];
             if (!piece || Catalog[entry].model != FurnitureType.AlchemyTable) continue;
             float sq = FlatDistSq(from, piece.transform.position);
-            if (sq < bestSq) { bestSq = sq; best = piece.transform.position; }
+            if (sq >= bestSq) continue;
+            bestSq = sq;
+            best = piece.transform.position;
+            toFront = piece.transform.forward * AlchemyStandDistance;
+            if (GuildHall.NodeAt(best + toFront) != GuildHall.NodeAt(best)) toFront = -toFront; // its front against a wall
         }
         return best;
     }
+
+    const float AlchemyStandDistance = 0.95f;
 
     bool AtAlchemyTable => player && FlatDistSq(player.transform.position, NearestAlchemySpot(player.transform.position)) <= AlchemyReach * AlchemyReach;
     bool AtAlchemyFacing => AtAlchemyTable && Facing(NearestAlchemySpot(player.transform.position));
@@ -3901,7 +3913,7 @@ public partial class GuildBootstrap : MonoBehaviour
         {
             title = Loc.T("Círculo de invocación", "Summoning Circle");
             int left = guild.NpcPlacesLeft;
-            rows.Add(left > 0
+            rows.Add(ArrivalsOnHold ? (null, ArrivalsOnHoldNote()) : left > 0
                 ? ("E", Loc.IsEnglish ? $"Summon reincarnated ({left} left)" : $"Invocar reencarnado (quedan {left})")
                 : (null, NoNpcPlaceNote()));
             return true;
@@ -3941,7 +3953,7 @@ public partial class GuildBootstrap : MonoBehaviour
             rows.Add((null, Loc.T("Invitar a un trago", "Buy a drink")));
             return true;
         }
-        return SeatActionTarget(ref title, rows);
+        return inspectedNpc == null && SeatActionTarget(ref title, rows); // with a card open E closes it
     }
 
     void DrawBottomHint()

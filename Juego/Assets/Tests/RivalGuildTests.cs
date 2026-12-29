@@ -46,6 +46,8 @@ namespace AdventurersGuild.Core.Tests
             g.Rival.DuelDay = 10;
             g.Rival.TheirChampion = "Otro";
             g.Rival.NextChallengeDay = 99;
+            g.SetSiteCount(4);
+            g.Sites[0] = new GuildSiteState { SiteId = 0, Kind = GuildSiteKind.TrainingGround, Level = 1 }; // without one the rival sends no duel
             return g;
         }
 
@@ -204,6 +206,24 @@ namespace AdventurersGuild.Core.Tests
             g.Advance(Guild.DaySeconds, new Random(1), Names);
             Assert.IsNotNull(g.Rival);
             Assert.GreaterOrEqual(g.Rival.Reputation, 200);
+        }
+
+        // The letter told a duel in the training ground the player had demolished the day before.
+        [Test]
+        public void WithNoTrainingGroundNobodyFightsInIt()
+        {
+            foreach (bool demolished in new[] { false, true })
+            {
+                var g = Dawned();
+                g.Adventurers.Add(new Adventurer("Ana") { Class = AdventurerClass.Warrior });
+                g.SetSiteCount(4);
+                g.Sites[0] = new GuildSiteState { SiteId = 0, Kind = GuildSiteKind.TrainingGround, Level = 1 };
+                g.Rival.DuelDay = g.Day + 1;
+                g.Rival.TheirChampion = "Kenta";
+                if (demolished) g.DemolishSite(0);
+                g.Advance(Guild.DaySeconds, new Random(1), Names);
+                Assert.AreEqual(demolished ? null : "Ana", g.RivalInbox.Single(n => n.Duel).Champion);
+            }
         }
     }
 }
