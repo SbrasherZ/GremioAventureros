@@ -272,17 +272,24 @@ public sealed partial class ArenaPlayer : MonoBehaviour
         if (Loadout != null) { Body.OnEquip(Loadout); Body.SetSheathed(!Sheath.InHand); }
     }
 
+    (float physical, float magical) wornDefence; // of the last EquipBoss
+
     // ammo: the pack the arrows or bolts come from (the Boss's own); null: endless wooden ones.
-    public void Equip(Loadout l, BossGear ammo = null)
+    // sameFight: something else was changed in the middle of it; a weapon that stays in the hand keeps its bolts, its reload and what it shot.
+    public void Equip(Loadout l, BossGear ammo = null, bool sameFight = false)
     {
-        RecoverAmmo();
+        bool keepsWeapon = sameFight && Loadout != null && ReferenceEquals(Loadout.Main, l.Main);
+        if (!keepsWeapon) RecoverAmmo();
         Loadout = l;
         Sheet.Add(HiddenStat.PhysicalDefence, DefenceRules.Defence(l.Armour, l.ArmourTier, false), StatSources.ArmourSource);
         Sheet.Add(HiddenStat.MagicalDefence, DefenceRules.Defence(l.Armour, l.ArmourTier, true), StatSources.ArmourSource);
-        Quiver = Ammo.KindFor(l.MainProfile.Family) is AmmoKind kind ? new Quiver(kind, ammo) : null;
-        Magazine = l.MainProfile.Magazine > 0 ? new Magazine(l.MainProfile.Magazine, l.MainProfile.Reload)
-            : LoadsBolt ? new Magazine(1, CombatRules.CrossbowReload(l.Main)) : null;
-        Magazine?.Refill(AmmoLeft);
+        if (!keepsWeapon)
+        {
+            Quiver = Ammo.KindFor(l.MainProfile.Family) is AmmoKind kind ? new Quiver(kind, ammo) : null;
+            Magazine = l.MainProfile.Magazine > 0 ? new Magazine(l.MainProfile.Magazine, l.MainProfile.Reload)
+                : LoadsBolt ? new Magazine(1, CombatRules.CrossbowReload(l.Main)) : null;
+            Magazine?.Refill(AmmoLeft);
+        }
         if (l.MainProfile.Family == WeaponFamily.Gauntlets) Sheath.DrawNow(); // worn, never put away
         Rig.Equip(l);
         if (Body) { Body.OnEquip(l); Body.SetSheathed(!Sheath.InHand); }
@@ -294,12 +301,15 @@ public sealed partial class ArenaPlayer : MonoBehaviour
     }
 
     // The Boss's own gear: its weapons and armour weight class, with the defence of the pieces actually worn (none worn: none).
-    // An empty main hand fights with the fists. False, changing nothing, without gear.
-    public bool EquipBoss(BossGear gear)
+    // An empty main hand fights with the fists. sameFight: in the middle of an outing, only what changed. False, changing nothing, without gear.
+    public bool EquipBoss(BossGear gear, bool sameFight = false)
     {
         var l = gear?.CombatLoadout();
         if (l == null) return false;
-        Equip(l, gear);
+        if (sameFight && Loadout != null && ReferenceEquals(Loadout.Main, l.Main) && ReferenceEquals(Loadout.Off, l.Off) && Loadout.Armour == l.Armour
+            && Loadout.ArmourTier == l.ArmourTier && Loadout.ArmourKg == l.ArmourKg && wornDefence == (gear.PhysicalDefence, gear.MagicalDefence)) return true; // a potion moved, bolts chosen: nothing worn changed
+        Equip(l, gear, sameFight);
+        wornDefence = (gear.PhysicalDefence, gear.MagicalDefence);
         Sheet.RemoveSource(StatSources.ArmourSource);
         Sheet.Add(HiddenStat.PhysicalDefence, gear.PhysicalDefence, StatSources.ArmourSource);
         Sheet.Add(HiddenStat.MagicalDefence, gear.MagicalDefence, StatSources.ArmourSource);

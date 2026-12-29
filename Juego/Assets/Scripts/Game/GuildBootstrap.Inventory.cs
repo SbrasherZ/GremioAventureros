@@ -184,7 +184,7 @@ public partial class GuildBootstrap
             return true;
         }
 
-        if (guild != null && !building && !counterMode && !(BossRole && AtCounterFacing) && !(AtCounter && HasCounterRequest)
+        if (guild != null && !building && !counterMode
             && openShop == null && !showContractsMenu && !showShowcaseMenu
             && tabPressed)
         {

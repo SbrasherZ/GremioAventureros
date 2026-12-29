@@ -722,6 +722,12 @@ public partial class GuildBootstrap
             CloseBuildThumbStage();
             aimedPlacedIndex = -1;
         }
+        else // a card on screen would hold the camera, and its clicks and keys would reach the pieces behind it
+        {
+            inspectedNpc = null;
+            ClearModerationUiState();
+            showAdventurerCard = false;
+        }
         building = active;
         ShowHomePreview(null);
         if (ghost) Destroy(ghost);

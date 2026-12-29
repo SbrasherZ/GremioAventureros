@@ -602,7 +602,7 @@ namespace AdventurersGuild.Core
             {
                 if (pair.Value < 1 || string.IsNullOrEmpty(pair.Key)) continue;
                 int units = OnShelf(pair.Key);
-                if (units <= 0 || pair.Key == PotionId && a.Potions >= CarryPotions || pair.Key == AntidoteId && a.Antidotes > 0) continue;
+                if (units <= 0 || pair.Key == PotionId && a.Potions >= CarryPotions || pair.Key == AntidoteId && a.Antidotes > 0 || pair.Key == BigPackId && a.BigPack) continue;
                 if (Story?.FindResource(pair.Key) is Resource r && !IsGoods(r))
                     candidates.Add((pair.Key, units, pair.Value, r));
             }
@@ -635,6 +635,7 @@ namespace AdventurersGuild.Core
         {
             if (id == PotionId) a.Potions++;
             else if (id == AntidoteId) a.Antidotes++;
+            else if (id == BigPackId) a.BigPack = true;
             else if (ForagedFoods.Contains(id)) Add(a.Pack, id, 1);
             else if (Consumables.Find(id) is ConsumableDef def && def.Kind == ConsumableKind.Food) ConsumableRules.ApplyNeeds(def, a);
         }
@@ -905,7 +906,7 @@ namespace AdventurersGuild.Core
             {
                 if (need <= 0) break;
                 if (IsOwnInput(shop, id)) continue; // a crafter keeps the materials of its own recipes in the deposit
-                int move = Math.Min(need, shop.ShopStock[id]);
+                int move = Math.Min(SaleRoomFor(shop, id, need), shop.ShopStock[id]);
                 if (move <= 0) continue;
                 Take(shop.ShopStock, id, move);
                 Add(shop.ShopForSale, id, move);

@@ -296,7 +296,7 @@ namespace AdventurersGuild.Core
             }
             else if (Story?.FindResource(recipe.ProductId) == null) return false;
 
-            if (!(SuppliesFor(shop, recipe.Inputs) is ShopSupplies supplies)) return false;
+            if (HoldsEnough(shop, recipe) || !(SuppliesFor(shop, recipe.Inputs) is ShopSupplies supplies)) return false;
             if (recipe.WeaponRarity == null && shop.ShopStock.Values.Sum() - supplies.FromDeposit + 1 > ShopStockCap) return false;
             TakeSupplies(shop, supplies);
             if (recipe.WeaponRarity is Rarity weaponRarity)
@@ -501,6 +501,11 @@ namespace AdventurersGuild.Core
         static bool CarriesEnough(Adventurer alchemist, CraftRecipe recipe) =>
             (recipe == MinorManaPotionRecipe || recipe == MinorVigorPotionRecipe) && PackCount(alchemist, recipe.ProductId) >= AlchemistStockPotions;
 
+        // Only the Boss buys these two from a shop: without a limit it brews them for ever.
+        static bool HoldsEnough(Home shop, CraftRecipe recipe) =>
+            (recipe == MinorManaPotionRecipe || recipe == MinorVigorPotionRecipe)
+            && shop.ShopStock.GetValueOrDefault(recipe.ProductId) + shop.ShopForSale.GetValueOrDefault(recipe.ProductId) >= AlchemistStockPotions;
+
         public CraftRecipe PickNpcBrewRecipe(Adventurer alchemist)
         {
             if (alchemist == null || alchemist.MainJobLevel(MainJob.Alchemist) <= 0) return null;
@@ -576,6 +581,13 @@ namespace AdventurersGuild.Core
             return false;
         }
 
+        // Of each potion that is not the healing one, an apothecary's list takes no more than this: they filled it and nobody found a healing potion there any more.
+        public const int ShopOtherPotionUnits = ShopSaleUnits / 5;
+
+        static int SaleRoomFor(Home shop, string id, int free) =>
+            shop.Trade == Trade.Apothecary && (id == ManaPotionId || id == VigorPotionId || id == AntidoteId)
+                ? Math.Min(free, ShopOtherPotionUnits - shop.ShopForSale.GetValueOrDefault(id)) : free;
+
         // Moves spare brewed potions from an alchemist into its Trade.Apothecary shop's ShopForSale.
         public void StockApothecaryShop(Adventurer alchemist)
         {
@@ -585,7 +597,7 @@ namespace AdventurersGuild.Core
             void MoveIntoShop(string id, int spare, Action<int> take)
             {
                 if (spare <= 0) return;
-                int room = ShopSaleUnits - shop.ShopForSale.Values.Sum();
+                int room = SaleRoomFor(shop, id, ShopSaleUnits - shop.ShopForSale.Values.Sum());
                 if (room <= 0) return;
                 int move = Math.Min(spare, room);
                 take(move);

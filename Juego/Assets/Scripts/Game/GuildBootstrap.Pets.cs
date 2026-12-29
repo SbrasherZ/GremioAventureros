@@ -86,6 +86,7 @@ public partial class GuildBootstrap
         if (k != null && CanOpenPanel
             && k.eKey.wasPressedThisFrame && LookedAt().pet)
         {
+            hallTookE = true;
             if (GuildPetRules.TryPet(guild, Time.unscaledTime, ref lastPetTime))
             {
                 CombatFx.PetHeartBurst(activePetGo.transform.position + Vector3.up * 0.45f);

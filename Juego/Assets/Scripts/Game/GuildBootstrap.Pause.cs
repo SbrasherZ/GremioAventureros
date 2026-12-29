@@ -409,6 +409,7 @@ public partial class GuildBootstrap
 
         if (!keyboard.escapeKey.wasPressedThisFrame) return false;
         if (inspectedNpc != null) { inspectedNpc = null; ClearModerationUiState(); return true; }
+        if (showAdventurerCard) { showAdventurerCard = false; return true; }
         if (building)
         {
             if (CancelBuildMoveIfActive()) return true;

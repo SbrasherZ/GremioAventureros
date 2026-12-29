@@ -457,17 +457,20 @@ public partial class GuildBootstrap
     }
 
     // F and X answer the box; it is only reached when no menu or panel took the frame, and never in build mode.
-    void PlayerInviteKeys(Keyboard keyboard)
+    // True when it answered: the same F would also shake the hand of whoever's card is open.
+    bool PlayerInviteKeys(Keyboard keyboard)
     {
         int answer = playerInviteAnswer;
         playerInviteAnswer = 0;
-        if (!AdventurerMode || !playerInviteOpen) return;
+        if (!AdventurerMode || !playerInviteOpen) return false;
         if (!building)
         {
             if (keyboard.fKey.wasPressedThisFrame) answer = 1;
             else if (keyboard.xKey.wasPressedThisFrame) answer = -1;
         }
-        if (answer != 0) AnswerPlayerInvite(answer > 0);
+        if (answer == 0) return false;
+        AnswerPlayerInvite(answer > 0);
+        return true;
     }
 
     void DrawPlayerInviteBox()

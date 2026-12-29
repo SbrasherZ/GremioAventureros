@@ -52,6 +52,11 @@ public partial class GuildBootstrap
         return at.type == type ? at.piece : null;
     }
 
+    bool hallTookE; // E cleaned a mess or stroked the mascot this frame: nothing else answers it (a card, a chair, the counter)
+
+    // E is for the mess or the mascot in front: the prompt of anything else waits.
+    bool LookingAtMessOrPet => CanOpenPanel && LookedAt() is var at && (at.mess != null || at.pet);
+
     void UpdateStations(Keyboard k)
     {
         if (k == null || !k.eKey.wasPressedThisFrame || !CanOpenPanel || LookedAt().type is not FurnitureType station) return;

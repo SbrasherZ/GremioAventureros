@@ -918,7 +918,9 @@ public partial class GuildBootstrap : MonoBehaviour
         }
         CloseStaleNpcSheet();
         if (PauseMenuOpen(keyboard)) { CancelPlayerCooking(); prevPlayerPos = player.transform.position; return; }
-        PlayerInviteKeys(keyboard);
+        bool eTaken = hallTookE;
+        hallTookE = false;
+        if (PlayerInviteKeys(keyboard) || eTaken) { prevPlayerPos = player.transform.position; return; }
         ReceptionKeys(keyboard);
         QuickBarUpdate(keyboard);
         if (keyboard.kKey.wasPressedThisFrame) // to the combat arena; the guild is saved and boots again from it on the way back

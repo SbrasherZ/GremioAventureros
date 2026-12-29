@@ -38,6 +38,54 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(Guild.MinorManaPotionRecipe, again);
         }
 
+        // The guild's customers buy healing potions and antidotes; the rest filled the shop's list, and by the second week it sold nothing.
+        [Test]
+        public void AnApothecarysShopGoesOnSellingHealingPotions()
+        {
+            var g = new Guild { Story = RealData(), Copper = 100000, Kingdom = KingdomId.Marhold };
+            var rng = new Random(5);
+            g.Advance(0, rng, (r, d, n) => "x");
+            Adventurer Npc(string name) => new Adventurer(name) { Traits = new List<string>(), Copper = 1000000 };
+            var owner = Npc(NameForTrade(Trade.Apothecary));
+            owner.SetMainJobLevel(MainJob.Alchemist, 1);
+            g.Adventurers.Add(owner);
+            var buyers = Enumerable.Range(0, 6).Select(i => Npc("Cliente" + i)).ToList();
+            g.Adventurers.AddRange(buyers);
+            g.SetPlotUse(0, true);
+            Assert.IsTrue(g.BuyShopPlot(owner, 0, 1));
+            int late = 0;
+            for (int day = 0; day < 30; day++)
+            {
+                foreach (var r in Guild.AlchemistRecipes)
+                    foreach (var (id, _) in r.Inputs) g.Stock[id] = 20;
+                g.Advance(Guild.DaySeconds, rng, (r, d, n) => "x");
+                foreach (var b in buyers)
+                {
+                    b.Potions = 0;
+                    b.Hunger = b.Thirst = 100;
+                    b.Happiness = 60;
+                    g.BuyNeeds(b);
+                    if (day >= 15) late += b.Potions;
+                }
+                owner.Hunger = owner.Thirst = 100;
+                owner.Happiness = 60;
+            }
+            Assert.Greater(late, 0, "from day 15 on the shop sells no healing potion at all");
+        }
+
+        [Test]
+        public void ABigPackBoughtAtTheCounterIsWornAndNotBoughtTwice()
+        {
+            var g = new Guild { BossAtShop = true, Story = RealData(), Copper = 100000, Day = 3 };
+            g.Stock[Guild.BigPackId] = 3;
+            Assert.IsTrue(g.ListResource(Guild.BigPackId));
+            var a = Enumerable.Range(0, 40).Select(i => new Adventurer("Comprador" + i) { Traits = new List<string>(), Copper = 100000 })
+                .First(x => g.BuySupplies(x, out _) != null);
+            Assert.AreEqual((true, 2), (a.BigPack, g.OnShelf(Guild.BigPackId)));
+            a.SuppliesToday = 0;
+            Assert.IsNull(g.BuySupplies(a, out _), "one is enough");
+        }
+
         [Test]
         public void RecipePricesMatchCraftMarkupWithinTenPercent()
         {

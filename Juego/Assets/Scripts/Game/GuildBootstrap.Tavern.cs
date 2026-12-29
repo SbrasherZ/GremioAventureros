@@ -36,6 +36,7 @@ public partial class GuildBootstrap
         if (k != null && CanOpenPanel
             && k.eKey.wasPressedThisFrame && LookedAt().mess is TavernMess near)
         {
+            hallTookE = true;
             if (TavernService.CleanMess(near.Id, guild))
             {
                 GuildSfx.PlayCoinClink();
