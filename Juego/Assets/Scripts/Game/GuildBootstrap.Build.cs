@@ -956,11 +956,24 @@ public partial class GuildBootstrap
         }
         else storedPieces.Add((entryIndex, seed)); // kept, not refunded: no copper from selling back what materials paid for
         if (IsCounter(entryIndex)) GuildHall.ClearCounterPlacement();
-        if (piece == GuildHall.HallBoard)
+        bool wasBoard = piece == GuildHall.HallBoard;
+        if (wasBoard)
             GuildHall.SetHallBoard(null, Vector3.zero, 0f);
         piece.SetActive(false);
         Destroy(piece);
         placed.RemoveAt(index);
+        // Another counter, board or desk still standing takes over.
+        var gone = entry.model;
+        if (gone == FurnitureType.Counter || wasBoard || gone == FurnitureType.BossDesk)
+            foreach (var other in placed)
+            {
+                if (!other.piece || Catalog[other.entry].model != gone) continue;
+                var at = other.piece.transform;
+                if (wasBoard) GuildHall.SetHallBoard(other.piece, at.position, at.eulerAngles.y);
+                else if (gone == FurnitureType.Counter) GuildHall.SetCounterPlacement(at.position, at.eulerAngles.y, guild?.CounterLevel ?? 1);
+                else if (other.piece.GetComponentInChildren<Seat>() is Seat seat) GuildHall.SetBossChairPlacement(seat.transform.position, seat);
+                break;
+            }
         CountStoreFurniture();
         RefreshAmbience();
         nextLampScan = 0f;
