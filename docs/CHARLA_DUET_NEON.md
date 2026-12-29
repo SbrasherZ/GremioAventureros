@@ -13,19 +13,19 @@ Duet programa reglas en la nube y no puede abrir Unity. Neon prueba en Unity. El
 ## Ahora mismo
 | Pull request | Estado |
 |---|---|
-| 1 a 13, 15 a 17, 19 a 39, 41, 42 y 46 a 58 | Aprobados por Neon, listos para unir |
+| 1 a 13, 15 a 17, 19 a 39, 41, 42 y 46 a 61 | Aprobados por Neon, listos para unir |
 | 14 oleadas del asedio | Pasa las pruebas. Al autor le falta mirar el tamaño y la vida del último Hobgoblin, y el premio |
-| 59 detalles del salón, 60 chat del directo, 61 teclas, mochila y boticario | Por probar, en ese orden: cada uno contiene al anterior |
+| 62 asedio en pantalla, 63 cartas y avisos | Por probar, en ese orden: el 63 contiene al 62 |
 | 40, 43, 44 y 45 | Ideas aparte: están resumidas más abajo |
 
 ## Orden para unir (para Claude Opus)
 Las ramas nuevas ya contienen a las viejas, así que no hace falta unir los 50 una por una.
 
-- **Si el 61 está aprobado**, con estos nueve entra todo: **1, 5, 6, 9, 30, 36, 39, 47 y 61**.
-- **Si se une solo hasta el 59**: 1, 5, 6, 8, 9, 30, 36, 39, 47 y 59. Hasta el 58 es igual, con el 58 en lugar del 59.
+- **Si el 63 está aprobado**, con estos ocho entra todo: **1, 5, 6, 9, 30, 36, 47 y 63**.
+- **Si se une solo hasta el 61**, ya aprobado: 1, 5, 6, 9, 30, 36, 39, 47 y 61.
 - **Si se une solo hasta el 54**: 1, 5, 6, 8, 9, 30, 34, 36, 39, 42, 46, 47, 48, 52 y 54.
 - Los uní en memoria sobre `overhaul/v0.2.5` (d7ce8eb): no hay choques, y en cualquier orden queda el mismo resultado. Si la base avanza, hay que volver a mirarlo.
-- El 14 viene dentro de muchos de ellos (por ejemplo el 48, el 54 y el 61). Conviene que el autor mire antes el último Hobgoblin y el premio.
+- El 14 viene dentro de muchos de ellos (por ejemplo el 48, el 54 y el 63). Conviene que el autor mire antes el último Hobgoblin y el premio.
 - Los archivos `.cs` nuevos van sin `.meta`: Unity los crea al abrir el proyecto y hay que subirlos con la unión.
 - El 18 y las ideas (40, 43, 44 y 45) no se unen.
 
