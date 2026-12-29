@@ -175,6 +175,8 @@ public partial class AdventurerNpc : MonoBehaviour
     int forcedSleepDay = -1;
     const float CalledUpWait = 2f; // seconds in the hall before somebody woken for the night dungeon reads the board
     float holdLeft;
+    public bool Held => holdLeft > 0f;
+    [System.NonSerialized] public bool CameBackWell; // from the mission just resolved: what they say on the way in
     float boardWalkTimer, boardReadLeft;
     public MissionReason Why;      // what decided its last pick at the board, and the contract it is about
     public Mission WhyMission;
@@ -750,6 +752,7 @@ public partial class AdventurerNpc : MonoBehaviour
         ClearRecruitAndHold();
         if (Guild.IsAngryAtBoss(Data)) MarkAngryRest();
         guild?.SayBack(this);
+        CameBackWell = false;
         CancelChat();
         ClearStroll();
         LeaveGathering();

@@ -73,6 +73,7 @@ public partial class GuildBootstrap
     }
 
     readonly List<GatheringParty> gatheringParties = new List<GatheringParty>();
+    public IEnumerable<(Mission mission, IReadOnlyList<AdventurerNpc> members)> GatheringGroups => gatheringParties.Select(g => (g.Mission, (IReadOnlyList<AdventurerNpc>)g.Members));
 
     public bool TryGetPartySlot(AdventurerNpc npc, out int index, out int count)
     {
@@ -198,6 +199,9 @@ public partial class GuildBootstrap
         Log($"Grupo de 1 pide permiso para {mission.Name}");
     }
 
+    // Invited by the Boss and waiting for the rest of that group.
+    bool SaidYesToTheBoss(AdventurerNpc npc) => npc.Held && outingPicked.Contains(npc);
+
     bool IsFreeForMission(AdventurerNpc candidate, Mission mission)
     {
         if (!candidate || candidate.Data == null || !candidate.Visible || candidate.IsViewer) return false;
@@ -206,7 +210,7 @@ public partial class GuildBootstrap
         if (!ReachableForRecruit(candidate.transform.position) && candidate.StrollPlotId < 0) return false;
         if (InAnyParty(candidate)) return false;
         if (GoesToBed(candidate) || candidate.Current is AdventurerNpc.State.ToHome or AdventurerNpc.State.Home) return false;
-        if (IsPreparedForOuting(candidate.Data) || candidate.Current == AdventurerNpc.State.Escorting) return false;
+        if (IsPreparedForOuting(candidate.Data) || SaidYesToTheBoss(candidate) || candidate.Current == AdventurerNpc.State.Escorting) return false;
         if ((candidate.Current == AdventurerNpc.State.Waiting && !counterQueue.Contains(candidate))
             || candidate.Current == AdventurerNpc.State.AskingPlot) return false;
         if (candidate.Current is AdventurerNpc.State.Returning or AdventurerNpc.State.ToDoor) return false;
@@ -480,7 +484,7 @@ public partial class GuildBootstrap
         if (InAnyParty(candidate)) return "grupo";
         if (GoesToBed(candidate) || candidate.Current is AdventurerNpc.State.ToHome or AdventurerNpc.State.Home)
             return "dormir";
-        if (IsPreparedForOuting(candidate.Data) || candidate.Current == AdventurerNpc.State.Escorting)
+        if (IsPreparedForOuting(candidate.Data) || SaidYesToTheBoss(candidate) || candidate.Current == AdventurerNpc.State.Escorting)
             return "salida";
         if ((candidate.Current == AdventurerNpc.State.Waiting && !counterQueue.Contains(candidate))
             || candidate.Current == AdventurerNpc.State.AskingPlot)

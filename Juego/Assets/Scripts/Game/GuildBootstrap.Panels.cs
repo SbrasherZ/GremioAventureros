@@ -130,7 +130,8 @@ public partial class GuildBootstrap
 
     // With a mission but still on their way to the gate: a siege holds their departure.
     HashSet<Adventurer> StillLeaving() =>
-        new HashSet<Adventurer>(NpcsThisFrame().Where(n => n && n.Mission != null && n.Current != AdventurerNpc.State.OnMission).Select(n => n.Data));
+        new HashSet<Adventurer>(NpcsThisFrame().Where(n => n && n.Mission != null && n.Current != AdventurerNpc.State.OnMission).Select(n => n.Data)
+            .Concat(gatheringParties.SelectMany(g => g.Members).Where(n => n).Select(n => n.Data)));
 
     public void DefendGateInPerson()
     {

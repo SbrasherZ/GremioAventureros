@@ -409,11 +409,12 @@ public partial class GuildBootstrap : MonoBehaviour
             if (awayByAdventurer.TryGetValue(a, out var npcs))
                 npcs.Add(npc);
         }
+        double outing = Outing.PendingReturn?.Outing != null ? Outing.PendingReturn.ElapsedSeconds : 0; // the others' road went on too
         foreach (var (aw, npcs) in awayGroups)
         {
             var partyList = (aw.Mission.IsDungeon || aw.Mission.MinParty > 1 || npcs.Count > 1) ? npcs : null;
             foreach (var npc in npcs)
-                npc.ResumeAway(aw.Mission, (float)aw.RemainingSeconds, partyList);
+                npc.ResumeAway(aw.Mission, (float)System.Math.Max(0, aw.RemainingSeconds - outing), partyList);
         }
         guild.Away.Clear();
         SummonUpToCapacity();
@@ -633,6 +634,14 @@ public partial class GuildBootstrap : MonoBehaviour
                 entry.RemainingSeconds = System.Math.Min(entry.RemainingSeconds, npc.RemainingMissionSeconds);
             }
             entry.Members.Add(npc.Data);
+        }
+        // Approved and still gathering on the square: they have the paper already, so a load finds them on their way.
+        foreach (var g in gatheringParties)
+        {
+            var entry = new AwayParty { Mission = g.Mission, RemainingSeconds = AwayDuration(GuildHall.QueueCenter, g.Duration) };
+            foreach (var npc in g.Members)
+                if (npc && npc.Data != null) entry.Members.Add(npc.Data);
+            if (entry.Members.Count >= g.Mission.MinParty) inFlight.Add(entry);
         }
         return inFlight;
     }
@@ -2136,6 +2145,7 @@ public partial class GuildBootstrap : MonoBehaviour
         var guildRankBefore = guild.Rank;
         var outcome = guild.ResolveAlone(a, m, rng);
         var result = outcome.Result;
+        npc.CameBackWell = result == MissionResult.Success && !guild.IsInjured(a);
         bool died = outcome.Dead.Contains(a);
         int memberEarned = a.Copper - memberCopperBefore;
         int profit = guild.Copper - copperBefore - outcome.Tavern; // before the loot, which also moves the till
@@ -2212,6 +2222,7 @@ public partial class GuildBootstrap : MonoBehaviour
         var guildRankBefore = guild.Rank;
         var outcome = guild.Resolve(data, m, rng); // all passed CanAccept when joining and rank has not changed since
         var result = outcome.Result;
+        npc.CameBackWell = result == MissionResult.Success && !guild.IsInjured(npc.Data); // the others spoke before it was known
         var deadSet = new HashSet<Adventurer>(outcome.Dead);
         var survivors = data.FindAll(d => !deadSet.Contains(d));
         var report = new MissionReport { Mission = m, Party = data, Outcome = outcome, Place = guild.PlaceOf(m) };
@@ -2994,12 +3005,12 @@ public partial class GuildBootstrap : MonoBehaviour
 
     public void SayStroll(AdventurerNpc npc)
     {
-        if (rng.NextDouble() < StrollBubbleChance) ShowBubble(npc, SmallTalk.Stroll(rng, DisplayText.Gendered(npc.Data, "o", "a")));
+        if (rng.NextDouble() < StrollBubbleChance) ShowBubble(npc, SmallTalk.Stroll(rng, DisplayText.Gendered(npc.Data, "o", "a"), !guild.IsNight && guild.Weather == Weather.Clear));
     }
 
     public void SayBack(AdventurerNpc npc)
     {
-        if (rng.NextDouble() < BackBubbleChance) ShowBubble(npc, SmallTalk.Back(rng, DisplayText.Gendered(npc.Data, "o", "a")));
+        if (rng.NextDouble() < BackBubbleChance) ShowBubble(npc, SmallTalk.Back(rng, DisplayText.Gendered(npc.Data, "o", "a"), npc.CameBackWell));
     }
 
     public void Greet(AdventurerNpc npc, string otherName) =>
