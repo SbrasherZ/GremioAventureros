@@ -10,7 +10,7 @@ public sealed class HelpPanel : GuildPanel
     static readonly (string key, string es, string en)[] Hall =
     {
         ("E", "Usar lo que tienes delante", "Use what is in front of you"), ("Tab", "Personaje y mochila", "Character and bag"), ("B", "Construir y amueblar", "Build and furnish"), ("H", "Guía de muebles, al construir", "Furniture guide, while building"),
-        ("G", "Habilidad del arma, en combate", "Weapon skill, in combat"), ("L", "Salir de la mazmorra despejada", "Leave the cleared dungeon"), ("O", "Elegir misión y salir", "Pick a mission and head out"), ("T", "Hablar con quien miras", "Talk to whom you look at"), ("I", "El pueblo", "The town"), ("F1", "Esta ayuda", "This help"),
+        ("G", "Habilidad del arma, en combate", "Weapon skill, in combat"), ("L", "Salir de la mazmorra despejada", "Leave the cleared dungeon"), ("O", "Elegir misión y salir", "Pick a mission and head out"), ("T", "Hablar con quien miras", "Talk to whom you look at"), ("I", "El pueblo", "The town"), ("P", "La Gaceta de ayer", "Yesterday's Gazette"), ("F1", "Esta ayuda", "This help"),
     };
     static readonly (string key, string es, string en)[] Panels =
     {
@@ -21,7 +21,7 @@ public sealed class HelpPanel : GuildPanel
 
     public override void Draw()
     {
-        var r = HudKit.BeginMenu(900f, 484f, Loc.T("Ayuda rápida", "Quick help"), out bool close);
+        var r = HudKit.BeginMenu(900f, 518f, Loc.T("Ayuda rápida", "Quick help"), out bool close);
         float half = (r.width - HudKit.Px(84f)) * 0.5f, top = r.y + HudKit.Px(58f);
         Column(new Rect(r.x + HudKit.Px(28f), top, half, 0f), Loc.T("Jugar", "Play"), Hall);
         Column(new Rect(r.x + HudKit.Px(56f) + half, top, half, 0f), Loc.T("Abrir", "Open"), Panels);
