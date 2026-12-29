@@ -380,7 +380,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
             StartMeadowTestOuting(rng.Next(1, int.MaxValue));
             return;
         }
-        if ((!inOuting || InCrypt) && k.lKey.wasPressedThisFrame)
+        if ((!inOuting || InStandaloneCrypt) && k.lKey.wasPressedThisFrame)
         {
             Rarity nextRarity = InCrypt ? NextTestCryptRarity(CryptMap.Rarity) : Rarity.Common;
             StartCryptTestOuting(nextRarity, rng.Next(1, int.MaxValue));

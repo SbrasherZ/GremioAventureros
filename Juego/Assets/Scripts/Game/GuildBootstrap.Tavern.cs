@@ -34,7 +34,7 @@ public partial class GuildBootstrap
         }
 
         if (k != null && CanOpenPanel
-            && k.eKey.wasPressedThisFrame && NearestTavernMess() is TavernMess near)
+            && k.eKey.wasPressedThisFrame && LookedAt().mess is TavernMess near)
         {
             if (TavernService.CleanMess(near.Id, guild))
             {
@@ -45,22 +45,6 @@ public partial class GuildBootstrap
                 Save();
             }
         }
-    }
-
-    TavernMess NearestTavernMess()
-    {
-        if (!player) return null;
-        Vector3 p = player.transform.position;
-        float bestSq = TavernMessReach * TavernMessReach;
-        TavernMess best = null;
-        foreach (var m in TavernService.Messes)
-        {
-            if (m.Cleaned) continue;
-            float dx = p.x - m.X, dz = p.z - m.Z;
-            float sq = dx * dx + dz * dz;
-            if (sq <= bestSq) { bestSq = sq; best = m; }
-        }
-        return best;
     }
 
     void SpawnMessVisual(TavernMess m)
@@ -108,7 +92,7 @@ public partial class GuildBootstrap
     void DrawTavernPrompt()
     {
         if (showMainMenu || showCreator || showPause) return;
-        var near = NearestTavernMess();
+        var near = LookedAt().mess;
         if (near == null) return;
         HudKit.Prompt(Screen.width * 0.5f, Screen.height * 0.64f, Loc.T("[E] Limpiar taberna (+5c)", "[E] Clean tavern (+5c)"));
     }
