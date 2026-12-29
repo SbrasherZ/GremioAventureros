@@ -83,7 +83,7 @@ public sealed class LicensesPanel : GuildPanel
         float third = (page.width - P(24f)) / 3f;
         HudKit.Figure(new Rect(page.x, y, third, P(54f)), Loc.T("Muralla", "Wall"), Loc.T($"Nivel {guild.WallLevel}", $"Level {guild.WallLevel}"), Loc.IsEnglish ? spec.NameEn : spec.NameEs);
         HudKit.Figure(new Rect(page.x + third + P(12f), y, third, P(54f)), Loc.T("Portón", "Gate"), $"{WallRules.GateMaxHpFor(guild):0}", Loc.T("de vida", "health"));
-        HudKit.Figure(new Rect(page.x + (third + P(12f)) * 2f, y, third, P(54f)), Loc.T("Trofeos y muñecos", "Trophies & dummies"), $"{trophies + dummies}", Loc.T("ayudan a defender", "help the defence"));
+        HudKit.Figure(new Rect(page.x + (third + P(12f)) * 2f, y, third, P(54f)), Loc.T("Trofeos y muñecos", "Trophies & dummies"), $"{Mathf.Min(GuildInvasionRules.CountedPieces, trophies) + Mathf.Min(GuildInvasionRules.CountedPieces, dummies)}", Loc.T($"ayudan, hasta {GuildInvasionRules.CountedPieces} de cada uno", $"help, up to {GuildInvasionRules.CountedPieces} of each"));
         y = HudKit.Note(page.x, y + P(62f), page.width, Loc.T("La muralla se mejora en el escritorio del Jefe, en Pueblo.", "The wall is raised at the Boss's desk, under Town."), size: 13.5f);
 
         bool now = guild.OverflowActive;

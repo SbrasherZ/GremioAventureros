@@ -6,6 +6,7 @@ using UnityEngine;
 // its level, its experience bar and what its level gives now.
 public partial class GuildBootstrap
 {
+    static string JobNotPractised => Loc.T("Todavía no gana experiencia ni da un beneficio", "Earns no experience and gives no benefit yet");
     static string JobBenefitPending => Loc.T("Sube con el uso; todavía no da un beneficio", "Levels with use; gives no benefit yet");
 
     void DrawJobsPage(Rect page)
@@ -76,7 +77,9 @@ public partial class GuildBootstrap
 
     static string GatherJobBenefit(GatherJob job, int level)
     {
-        if (job != GatherJob.Miner) return JobBenefitPending;
+        if (job == GatherJob.Woodcutter)
+            return Loc.T($"Talar un árbol: {FellingRules.FellSeconds(level):0.#} s", $"Felling a tree: {FellingRules.FellSeconds(level):0.#} s");
+        if (job != GatherJob.Miner) return JobNotPractised; // only mining and felling teach the Boss's own hands
         return Loc.IsEnglish
             ? $"Mine {GatheringRules.MineSeconds(level):0.#} s · +{GatheringRules.OreChanceBonus(level) * 100f:0.#}% ore · +{GatheringRules.ExtraOreChance(level) * 100f:0.#}% extra drop"
             : $"Minado {GatheringRules.MineSeconds(level):0.#} s · +{GatheringRules.OreChanceBonus(level) * 100f:0.#} % mena · +{GatheringRules.ExtraOreChance(level) * 100f:0.#} % unidad extra";

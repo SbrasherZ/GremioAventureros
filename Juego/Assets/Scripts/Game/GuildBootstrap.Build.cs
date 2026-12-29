@@ -84,7 +84,7 @@ public partial class GuildBootstrap
         (FurnitureType.BossTrophy, null, 1000, "Trofeo de jefe: +18 de defensa contra las hordas (hasta 3)"),
         (FurnitureType.DisplayMannequin, null, 1200, "Maniquí de exhibición: muestra un arma del almacén"),
         (FurnitureType.TreasuryVault, null, 1500, "Bóveda del tesoro: muestra tu riqueza en montañas de oro crecientes"),
-        (FurnitureType.TrainingDummy, null, 800, "Muñeco de entrenamiento: +15 EXP/día a aventureros en el salón (hasta 3)"),
+        (FurnitureType.TrainingDummy, null, 800, "Muñeco de entrenamiento: +15 EXP/día a cada aventurero del gremio (hasta 3)"),
         (FurnitureType.RunicAnvil, null, 2000, "Yunque rúnico (E): abre Forja Rúnica, temple e infusión elemental [F9]"),
         (FurnitureType.KitchenHearth, null, 1200, "Fogón de cocina (E): abre Cocina, Oficios y Taberna Viva [F5]"),
         (FurnitureType.AuctionPodium, null, 3000, "Podio de subastas (E): abre Subastas en Vivo y Torneos [F7]"),

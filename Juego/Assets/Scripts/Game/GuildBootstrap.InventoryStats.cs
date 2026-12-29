@@ -67,18 +67,21 @@ public partial class GuildBootstrap
         var main = gear.MainHand?.Weapon;
         var off = gear.OffHand?.Weapon;
         var (resource, _, most) = BossResource();
+        int mainDamage = WeaponHistoryRules.EffectiveDamage(main); // with its temper and its kills, as it hits
+        float extraCrit = GuildBonuses.Of(guild, default).Crit;    // title, path and pet: the fight adds them too
         var cells = new List<(string label, string value, Func<string> tip)>
         {
             (Loc.T("Vida", "Health"), $"{StatRules.MaxHealth(stats):0}", null),
             (Loc.T("Resistencia", "Stamina"), $"{StatRules.MaxStamina(stats):0}", () => Loc.T("La gastan correr, esquivar y bloquear.", "Spent on running, dodging and blocking.")),
             (resource is SkillResource kind ? Sentence(DisplayText.Of(kind)) : Loc.T("Recurso", "Resource"), resource == null ? "—" : $"{most:0}", () => Loc.T("Lo gastan tus habilidades.", "Spent by your skills.")),
-            (Loc.T("Daño", "Damage"), main != null ? main.Damage.ToString() : "—", () => (main == null ? Loc.T("Sin arma en la mano principal.", "No weapon in the main hand.")
-                : Loc.T($"Mano principal: {main.Damage}, por ×{StatRules.Potency(stats, main):0.00} de tu {DisplayText.Of(main.Traits.Stat)}.", $"Main hand: {main.Damage}, times ×{StatRules.Potency(stats, main):0.00} from your {DisplayText.Of(main.Traits.Stat)}."))
-                + (off != null ? Loc.T($"\nMano secundaria: {off.Damage}.", $"\nOff hand: {off.Damage}.") : "")),
+            (Loc.T("Daño", "Damage"), main != null ? mainDamage.ToString() : "—", () => (main == null ? Loc.T("Sin arma en la mano principal.", "No weapon in the main hand.")
+                : Loc.T($"Mano principal: {mainDamage}, por ×{StatRules.Potency(stats, main):0.00} de tu {DisplayText.Of(main.Traits.Stat)}.", $"Main hand: {mainDamage}, times ×{StatRules.Potency(stats, main):0.00} from your {DisplayText.Of(main.Traits.Stat)}."))
+                + (off != null ? Loc.T($"\nMano secundaria: {WeaponHistoryRules.EffectiveDamage(off)}.", $"\nOff hand: {WeaponHistoryRules.EffectiveDamage(off)}.") : "")),
             (HiddenStatText.Name(HiddenStat.PhysicalDefence), HiddenStatText.Total(inventoryStats, HiddenStat.PhysicalDefence), () => HiddenStatText.Tip(inventoryStats, HiddenStat.PhysicalDefence)),
             (HiddenStatText.Name(HiddenStat.MagicalDefence), HiddenStatText.Total(inventoryStats, HiddenStat.MagicalDefence), () => HiddenStatText.Tip(inventoryStats, HiddenStat.MagicalDefence)),
-            (Loc.T("Crítico", "Crit"), $"{StatRules.CritChance(stats) * 100f:0.#} %", () => Loc.T($"Probabilidad de golpe crítico.\nUn crítico físico pega ×{StatRules.CritMultiplier(stats, false):0.00} y uno mágico ×{StatRules.CritMultiplier(stats, true):0.00}.",
-                $"Chance of a critical hit.\nA physical one hits ×{StatRules.CritMultiplier(stats, false):0.00}, a magic one ×{StatRules.CritMultiplier(stats, true):0.00}.")),
+            (Loc.T("Crítico", "Crit"), $"{StatRules.CritChance(stats, extraCrit) * 100f:0.#} %", () => Loc.T($"Probabilidad de golpe crítico.\nUn crítico físico pega ×{StatRules.CritMultiplier(stats, false):0.00} y uno mágico ×{StatRules.CritMultiplier(stats, true):0.00}.",
+                $"Chance of a critical hit.\nA physical one hits ×{StatRules.CritMultiplier(stats, false):0.00}, a magic one ×{StatRules.CritMultiplier(stats, true):0.00}.")
+                + (extraCrit > 0f ? Loc.T($"\nTu título, tu senda y tu mascota suman {extraCrit * 100f:0.#} %.", $"\nYour title, path and pet add {extraCrit * 100f:0.#}%.") : "")),
             (Loc.T("Peso", "Weight"), $"{gear.CombatLoadout().Weight:0.0} kg", GearWeightDetail),
         };
         float g = HudKit.Px(8f), cw = (w - g * 3f) / 4f, ch = HudKit.Px(42f);
@@ -95,16 +98,18 @@ public partial class GuildBootstrap
     string GearWeightDetail()
     {
         var carried = guild.PlayerGear.CombatLoadout();
-        float felt = StatRules.FeltKg(guild.PlayerStats, carried.Weight);
+        var stats = guild.PlayerStats;
+        float felt = StatRules.FeltKg(stats, carried.Weight);
+        float dodgeCost = CombatRules.DodgeVigor(carried, felt) * StatRules.Quickness(stats), dodgeReach = CombatRules.DodgeDistance(carried, 0, felt) * StatRules.Agility(stats); // as the fight counts them
         return Loc.IsEnglish
             ? $"Armour {carried.ArmourKg:0.0} kg & weapons {carried.Weight - carried.ArmourKg:0.0} kg"
               + (felt < carried.Weight - 0.05f ? $"; feels like {felt:0.0} kg with your Strength" : "")
-              + $"\nDodge: {CombatRules.DodgeVigor(carried, felt):0.0} stamina, {CombatRules.DodgeDistance(carried, 0, felt):0.0} m"
+              + $"\nDodge: {dodgeCost:0.0} stamina, {dodgeReach:0.0} m"
               + $"\nSprint: {CombatRules.SprintVigor(felt):0.0} stamina/s, {CombatRules.GearSpeed(felt) * CombatRules.RunFactor(CombatTuning.PlayerBodyKg + felt) / CombatTuning.RunFactorAtBody * 100f:0}% unencumbered speed"
               + $"\nKnockback resistance mass: {CombatRules.PlayerKg(carried, CombatRules.BodyKg(guild.PlayerLook)):0} kg"
             : $"Armadura {carried.ArmourKg:0.0} kg y armas {carried.Weight - carried.ArmourKg:0.0} kg"
               + (felt < carried.Weight - 0.05f ? $"; con tu Fuerza lo sientes como {felt:0.0} kg" : "")
-              + $"\nPaso rápido: {CombatRules.DodgeVigor(carried, felt):0.0} de resistencia, {CombatRules.DodgeDistance(carried, 0, felt):0.0} m"
+              + $"\nPaso rápido: {dodgeCost:0.0} de resistencia, {dodgeReach:0.0} m"
               + $"\nCorrer: {CombatRules.SprintVigor(felt):0.0} de resistencia por segundo, {CombatRules.GearSpeed(felt) * CombatRules.RunFactor(CombatTuning.PlayerBodyKg + felt) / CombatTuning.RunFactorAtBody * 100f:0} % de la velocidad sin equipo"
               + $"\nPeso total contra los empujes: {CombatRules.PlayerKg(carried, CombatRules.BodyKg(guild.PlayerLook)):0} kg";
     }
@@ -132,7 +137,8 @@ public partial class GuildBootstrap
             string a = value(now).ToString(format), b = value(next).ToString(format);
             lines.Add($"{Loc.T(es, en)}: {before}{a}{unit}" + (a == b ? "" : $" → {before}{b}{unit}"));
         }
-        Line("Daño de las armas que usan este atributo", "Damage of weapons using this attribute", b => StatRules.Potency(b, stat), "0.00", before: "×");
+        if (stat != Stat.Luck) // no weapon scales with it
+            Line("Daño de las armas que usan este atributo", "Damage of weapons using this attribute", b => StatRules.Potency(b, stat), "0.00", before: "×");
         switch (stat)
         {
             case Stat.Strength:

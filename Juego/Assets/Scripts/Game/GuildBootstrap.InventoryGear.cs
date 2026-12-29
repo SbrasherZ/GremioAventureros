@@ -130,6 +130,7 @@ public partial class GuildBootstrap
         {
             Line(Loc.T($"Banquete, hasta el día {guild.FeastBuffUntilDay}", $"Feast, until day {guild.FeastBuffUntilDay}"), 13f, HudKit.Good);
             Part(1f + GuildFestivalTuning.FeastXpBonus, "de experiencia", "experience");
+            Part(1f + GuildFestivalTuning.FeastStaminaRegenBonus, "de recuperar vigor", "stamina recovery");
         }
         if (y == start) Line(Loc.T("Ninguno", "None"), 12f, HudKit.Dim);
     }

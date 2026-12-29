@@ -91,7 +91,7 @@ public partial class GuildBootstrap
         HudKit.Tip(dial, Loc.T("Cómo puede salir", "How it may go"),
             Loc.T($"Que alguien caiga: ~{fall} %\n{(guild.Hardcore ? "Que muera" : "Herida grave")}: ~{harm} %", $"Somebody goes down: ~{fall}%\n{(guild.Hardcore ? "Death" : "Severe injury")}: ~{harm}%")
             + (mission.Personal ? "" : Loc.T($"\nPoder del grupo {Mathf.RoundToInt((float)req.Power)} contra peligro ~{Mathf.RoundToInt((float)req.ShownThreat)}", $"\nParty power {Mathf.RoundToInt((float)req.Power)} against danger ~{Mathf.RoundToInt((float)req.ShownThreat)}"))
-            + Loc.T($"\nEste cálculo acierta el {Mathf.RoundToInt((float)(guild.Precision * 100))} %: mejora con el rango del gremio.", $"\nThis estimate is {Mathf.RoundToInt((float)(guild.Precision * 100))}% right: it improves with the guild's rank."));
+            + Loc.T($"\nEste cálculo acierta el {Mathf.RoundToInt((float)(guild.Precision * 100))} %: mejora con el cristal de tasación.", $"\nThis estimate is {Mathf.RoundToInt((float)(guild.Precision * 100))}% right: it improves with the appraisal crystal."));
         float fx = dial.xMax + P(34f), fw = paper.xMax - pad - fx;
         void Say(string label, string value, string note, Color color)
         {

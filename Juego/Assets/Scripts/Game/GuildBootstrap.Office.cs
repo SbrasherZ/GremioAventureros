@@ -263,7 +263,7 @@ public partial class GuildBootstrap
         var list = new List<string>();
         if (guild.Rank >= Rank.S) return list;
         var next = guild.Rank + 1;
-        list.Add(Loc.T($"Contratos y mazmorras de rango {next}", $"Rank {next} contracts and dungeons"));
+        if (next <= Guild.MaxContractRank) list.Add(Loc.T($"Contratos y mazmorras de rango {next}", $"Rank {next} contracts and dungeons"));
         for (int level = 2; level <= CounterRules.MaxLevel; level++)
             if (CounterRules.Of(level).Rank == next) list.Add(Loc.T($"Mostrador de nivel {level}", $"Counter level {level}"));
         for (int t = Guild.MinReceptionistTier; t <= Guild.MaxReceptionistTierCap; t++)
