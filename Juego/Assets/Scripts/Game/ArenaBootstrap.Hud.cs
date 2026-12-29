@@ -238,7 +238,8 @@ public sealed partial class ArenaBootstrap
             topRightBottom = DrawTopRightLine(HaulLine(weaponsText), w, s, topRightBottom);
 
             var near = CanExplore ? NearestCaveProp() : null;
-            if (near != null)
+            if (CanExplore && LivingNodePrompt() is string nodePrompt) DrawInteractPrompt(w, h, s, nodePrompt);
+            else if (near != null)
             {
                 string prompt = near.Room.Kind switch
                 {
@@ -260,7 +261,7 @@ public sealed partial class ArenaBootstrap
             }
             else if (CanExplore && NearestDroppedTorch() >= 0)
             {
-                DrawInteractPrompt(w, h, s, Loc.T("Pulsa E para recoger la antorcha", "Press E to pick up the torch"));
+                DrawInteractPrompt(w, h, s, PickUpTorchPrompt);
             }
             else if (CanExplore && !IsMining && NearestMineableVeinCell() is CaveVeinCellEntry veinCell)
             {
@@ -345,6 +346,8 @@ public sealed partial class ArenaBootstrap
         if (outingState == OutingState.RoomActive && DownedPrompt() is string prompt)
             DrawInteractPrompt(w, h + Mathf.Round(52f * s), s, prompt);
     }
+
+    static string PickUpTorchPrompt => Loc.T("Pulsa E para recoger la antorcha", "Press E to pick up the torch");
 
     void DrawInteractPrompt(float w, float h, float s, string prompt) => HudKit.Prompt(w * 0.5f, h * 0.5f + Mathf.Round(36f * s), prompt);
 
