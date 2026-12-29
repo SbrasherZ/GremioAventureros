@@ -66,7 +66,7 @@ public partial class GuildBootstrap
     readonly Dictionary<string, float> lastCommand = new Dictionary<string, float>();
     readonly Dictionary<string, float> lastBalloon = new Dictionary<string, float>();
     readonly Dictionary<string, float> lastLook = new Dictionary<string, float>();
-    readonly HashSet<string> bannedViewerIds = new HashSet<string>(System.StringComparer.OrdinalIgnoreCase);
+    internal static readonly HashSet<string> bannedViewerIds = new HashSet<string>(System.StringComparer.OrdinalIgnoreCase); // until the game is closed: every outing boots the hall anew
     readonly List<(string userId, string name, AdventurerClass type, string note)> pendingSummons = new List<(string, string, AdventurerClass, string)>();
     readonly List<string> twitchVisibleReplies = new List<string>(MaxVisibleReplies);
     static Texture2D twitchFeedBgTex;
@@ -519,7 +519,7 @@ public partial class GuildBootstrap
     {
         AdventurerNpc pick = null;
         foreach (var n in NpcsThisFrame())
-            if (!n.IsViewer && (n.Current is State.Idle or State.Chatting or State.ToCounter or State.ToBoard or State.Returning or State.ToHome or State.Home) && (pick == null || n.Current == State.Idle))
+            if (!n.IsViewer && !InAnyParty(n) && (n.Current is State.Idle or State.Chatting or State.ToCounter or State.ToBoard or State.Returning or State.ToHome or State.Home) && (pick == null || n.Current == State.Idle))
                 pick = n;
         return pick;
     }

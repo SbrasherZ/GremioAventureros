@@ -30,13 +30,13 @@ public partial class GuildBootstrap : MonoBehaviour
     const float LogToastSeconds = 8f;
     const int LogToastCount = 3;
     readonly List<(string text, float until, Color tint)> logToasts = new List<(string, float, Color)>();
-    readonly ActivityLog activityLog = new ActivityLog();
+    ActivityLog activityLog = new ActivityLog(); // not saved; it goes along on an outing with the guild and comes back (Start)
 
     // Traits, report templates and hall chatter, from Assets/Resources/Narrativa.json (writers edit it). Without it the game
     // still runs: plain result lines and no traits.
     NarrativeData narrative = NarrativeData.Empty;
     Narrator narrator = new Narrator(NarrativeData.Empty);
-    readonly List<string> reports = new List<string>(); // the last narrated reports, for the L panel
+    static readonly List<string> reports = new List<string>(); // the last narrated reports, for the L panel; kept through outings (Start)
     const int ReportHistory = 12;
     enum DevTab { Numbers, Adventurers, Log }
     bool showReports, showWall, showLog;
@@ -279,6 +279,10 @@ public partial class GuildBootstrap : MonoBehaviour
         narrative = LoadNarrative();
         LoadConversations();
         narrator = new Narrator(narrative);
+        // Back from an outing the hall boots anew, but it is still the same session: its history goes on.
+        bool backFromOuting = ArenaBootstrap.ReturningBoss?.Log != null;
+        if (backFromOuting) activityLog = ArenaBootstrap.ReturningBoss.Log;
+        else reports.Clear();
         guild = SaveFormat.Load(Repository, Debug.LogWarning, out var save, narrative);
         loadedFromSave = guild != null;
         if (guild == null)
@@ -289,7 +293,7 @@ public partial class GuildBootstrap : MonoBehaviour
         }
         else
         {
-            Log("Partida cargada");
+            if (!backFromOuting) Log("Partida cargada");
             if (guild.PlayerLook == null) guild.PlayerLook = new CharacterLook { Name = "Jefe" };
             if (guild.Day > 0 && guild.BloodMoonToday)
             {
