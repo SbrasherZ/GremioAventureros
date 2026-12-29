@@ -760,15 +760,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         {
             case DungeonRoomKind.Entrance:
                 OutingGateOpen = true;
-                string bannerText = ActiveOuting.Mission.Name;
-                if (OutingPlan != null && OutingPlan.Modifiers.Count > 0)
-                {
-                    var modNames = new string[OutingPlan.Modifiers.Count];
-                    for (int mi = 0; mi < modNames.Length; mi++) modNames[mi] = DungeonModifierRules.Name(OutingPlan.Modifiers[mi], Loc.IsEnglish);
-                    bannerText += $"\n[{string.Join(" · ", modNames)}]";
-                }
-                Banner(bannerText, 3.8f);
-                Note(bannerText.Replace("\n", " "));
+                AnnounceDungeon();
                 break;
             case DungeonRoomKind.Combat:
             case DungeonRoomKind.Boss:
@@ -1205,6 +1197,16 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         var e = ArenaEnemy.Spawn(this, spec, Clamp(at, 0.6f), facingYaw, ally);
         Enemies.Add(e);
         return e;
+    }
+
+    // The name of the dungeon at its entrance, with what is special about it.
+    void AnnounceDungeon()
+    {
+        string text = ActiveOuting.Mission.Name;
+        if (OutingPlan != null && OutingPlan.Modifiers.Count > 0)
+            text += $"\n[{string.Join(" · ", OutingPlan.Modifiers.ConvertAll(m => DungeonModifierRules.Name(m, Loc.IsEnglish)))}]";
+        Banner(text, 3.8f);
+        Note(text.Replace("\n", " "));
     }
 
     public void Killed(ArenaEnemy e) => Killed(e, predator: null);

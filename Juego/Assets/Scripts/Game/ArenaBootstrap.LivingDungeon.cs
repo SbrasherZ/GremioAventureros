@@ -93,10 +93,18 @@ public sealed partial class ArenaBootstrap
         Note(Loc.T("Encontraste una Llave de Jefe. Busca el Cofre Sellado.", "Found a Boss Key. Look for the Locked Boss Chest."));
     }
 
+    static readonly (float x, float z)[] ShrineOffsets = { (2.4f, 1.2f), (-2.4f, 1.2f), (2.4f, -1.2f), (-2.4f, -1.2f) };
+
     void SpawnCaveShrine(Vector3 centre, int chamberIndex, Transform parent)
     {
         var kind = ShrineRules.Roll(ActiveOuting?.Seed ?? 1, chamberIndex);
-        var pos = centre + new Vector3(2.4f, 0f, 1.2f);
+        var pos = centre;
+        foreach (var (x, z) in ShrineOffsets) // beside the campfire, on whichever side is not rock
+        {
+            pos = centre + new Vector3(x, 0f, z);
+            var (cx, cz) = Cave.WorldToCell(pos.x, pos.z);
+            if (Cave.Walkable(cx, cz)) break;
+        }
         var root = new GameObject($"Shrine_{kind}");
         root.transform.SetParent(parent, true);
         root.transform.position = pos;
@@ -262,7 +270,9 @@ public sealed partial class ArenaBootstrap
                 return DungeonKeys.HasBossKey ? Loc.T("Pulsa E para abrir el Cofre Sellado", "Press E to open the Locked Boss Chest")
                     : Loc.T("Cofre Sellado: necesitas la Llave de Jefe", "Locked Boss Chest: you need the Boss Key");
             case LivingNode.Shrine:
-                return Loc.T($"Pulsa E para activar: {ShrineRules.Name(caveShrines[i].Kind, false)}", $"Press E to activate: {ShrineRules.Name(caveShrines[i].Kind, true)}");
+                int cost = Mathf.RoundToInt(ShrineRules.Activate(caveShrines[i].Kind).HealthCostShare * 100f);
+                return Loc.T($"Pulsa E para activar: {ShrineRules.Name(caveShrines[i].Kind, false)}{(cost > 0 ? $" (cuesta {cost} % de tu vida)" : "")}",
+                             $"Press E to activate: {ShrineRules.Name(caveShrines[i].Kind, true)}{(cost > 0 ? $" (costs {cost}% of your health)" : "")}");
             default:
                 return null;
         }
@@ -320,7 +330,7 @@ public sealed partial class ArenaBootstrap
         sh.Used = true;
         if (sh.Glow) sh.Glow.intensity = 0.2f;
         var fx = ShrineRules.Activate(sh.Kind, rank);
-        if (fx.HealthCostShare > 0f) Player.StruckForTest(null, Player.MaxHealth * fx.HealthCostShare);
+        if (fx.HealthCostShare > 0f) Player.StruckForTest(null, Mathf.Min(Player.MaxHealth * fx.HealthCostShare, Player.Health - 1f)); // a pact, not a death
         if (fx.HealShare > 0f) Player.Heal(Player.MaxHealth * fx.HealShare);
         if (fx.ManaRestoreShare > 0f) Player.Mana.Gain(Player.Mana.Max * fx.ManaRestoreShare);
         if (fx.CleanseAll) Player.Statuses.Clear();

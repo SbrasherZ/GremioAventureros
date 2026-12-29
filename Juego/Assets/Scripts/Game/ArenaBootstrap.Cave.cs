@@ -157,8 +157,7 @@ public sealed partial class ArenaBootstrap
         SpawnCaveContents();
         OutingGateOpen = false;
         outingState = OutingState.RoomActive;
-        Banner(outing.Mission.Name, 3f);
-        Note(outing.Mission.Name);
+        AnnounceDungeon();
     }
 
     void ClearCaveVisualsAndState()

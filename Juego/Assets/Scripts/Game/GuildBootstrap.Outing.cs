@@ -534,7 +534,6 @@ public partial class GuildBootstrap
             ReturnMissionToBoard(PreparedOuting.Mission);
         if (!samePrepared)
             ReserveMission(outingMission);
-        if (guild.IsBloodMoon) guild.EmpowerForBloodMoon(outingMission);
         ReleasePreparedEscorts();
         var partyData = outingPicked.ConvertAll(n => n.Data).ToArray();
         PreparedOuting = BuildGuildOuting(outingMission, partyData);
@@ -581,6 +580,11 @@ public partial class GuildBootstrap
             departing.Add(npc);
         }
 
+        if (guild.IsBloodMoon && mission.IsDungeon && !mission.BloodMoon) // the moon they leave under counts, not the one they prepared under
+        {
+            guild.EmpowerForBloodMoon(mission);
+            outing = BuildGuildOuting(mission, partyMembers);
+        }
         if (!SavedForSure()) return;
         bool isErrand = ErrandBoardTuning.IsPlayableErrand(mission);
         DisbandMissionRequests(mission, isErrand ? "el Jefe tomó el encargo" : "el Jefe tomó la mazmorra");
@@ -899,10 +903,8 @@ public partial class GuildBootstrap
                     ? (Loc.IsEnglish ? $"Resources: {joined}{overflowNote}" : $"Recursos: {joined}{overflowNote}")
                     : (Loc.IsEnglish ? $"To storage (bag full): {joined}" : $"Al almacén (mochila llena): {joined}"));
             }
-            else if (AdventurerMode)
-            {
-                returnHaulLines.Add(Loc.T("Recursos: ninguno", "Resources: none"));
-            }
+            else if (AdventurerMode) // what fitted went straight to the bag, node by node
+                returnHaulLines.Add(Loc.T("Lo que hayas juntado está en tu mochila.", "Whatever you gathered is in your bag."));
 
             if (ret.Haul != null && ret.Haul.Weapons.Count > 0)
             {

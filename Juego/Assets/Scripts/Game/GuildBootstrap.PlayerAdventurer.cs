@@ -510,7 +510,6 @@ public partial class GuildBootstrap
             return;
         }
         if (playerAvatar) playerAvatar.Rest();
-        if (guild.IsBloodMoon) guild.EmpowerForBloodMoon(mission);
         var companionData = companions.ConvertAll(c => c.Data).ToArray();
         PreparedOuting = BuildGuildOuting(mission, companionData);
         for (int i = 0; i < companions.Count; i++) companions[i].StartEscort(i);
