@@ -568,7 +568,7 @@ namespace AdventurersGuild.Core
 
         void RaiseDanger(Rank tier) => DungeonDanger[tier] = Math.Min(MaxDungeonDanger, DangerOf(tier) + DeathDangerStep);
 
-        void Injure(Adventurer a) => a.InjuredUntilDay = Day + InjuryDays;
+        internal void Injure(Adventurer a) => a.InjuredUntilDay = Day + InjuryDays;
 
         public int OutingBonus(Rank rank, bool down) =>
             down ? (int)(OutingContractBonus(rank) * DownedBonusShare) : OutingContractBonus(rank);
@@ -695,7 +695,7 @@ namespace AdventurersGuild.Core
                 if (me == null)
                 {
                     AddBossRelation(a, OutingRelationGain);
-                    a.Memories.Add(MemoryKind.OutingWithBoss, Memory.BossId, m.Name, Day, Feeling.Pride, MemoryWeights.OutingWithBoss);
+                    a.Memories.Add(MemoryKind.OutingWithBoss, Memory.BossId, MemoryPlaceOf(m), Day, Feeling.Pride, MemoryWeights.OutingWithBoss);
                 }
                 if (IsFallen(a))
                 {

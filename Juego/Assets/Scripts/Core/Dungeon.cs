@@ -455,8 +455,7 @@ namespace AdventurersGuild.Core
 
             plan.Rooms.Add(UtilityRoom(DungeonRoomKind.Entrance));
 
-            double eliteChance = DungeonTuning.EliteChanceByMood[(int)mood] + DungeonTuning.EliteChancePerRank * (int)m.Rank;
-            if (m.BloodMoon) eliteChance *= CalendarRules.BloodMoonEliteFactor;
+            double eliteChance = EliteChance(mood, m.Rank, m.BloodMoon);
             int elitesPlaced = 0;
             int chests = 0;
             for (int c = 0; c < tensions.Count; c++)
@@ -534,6 +533,21 @@ namespace AdventurersGuild.Core
             }
 
             return plan;
+        }
+
+        public static double EliteChance(DirectorMood mood, Rank rank, bool bloodMoon) =>
+            (DungeonTuning.EliteChanceByMood[(int)mood] + DungeonTuning.EliteChancePerRank * (int)rank) * (bloodMoon ? CalendarRules.BloodMoonEliteFactor : 1);
+
+        // So many enemies as a room of this tension would hold them, for a fight outside the dungeon (a siege's wave).
+        public static List<EnemySpec> RollGroup(Rank rank, double difficulty, double tension, int count, double eliteChance, Random rng)
+        {
+            var party = new PartyProfile { Count = 1, Ranged = 1 }; // neither all melee nor many archers: the plain odds
+            var room = new DungeonRoom { Kind = DungeonRoomKind.Combat, Tension = tension };
+            if (count > 0 && tension >= DungeonTuning.LowTensionThreshold && rng.NextDouble() < eliteChance)
+                room.Enemies.Add(RollRoomElite(party, rng));
+            int plain = count - room.Enemies.Count;
+            FillGoblinCampRoom(room, int.MaxValue, plain, plain, rank, difficulty, party, rng);
+            return room.Enemies;
         }
 
         public static DirectorMood RollMood(Rank rank, double preparedness, Random rng)

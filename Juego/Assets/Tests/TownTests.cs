@@ -15,6 +15,41 @@ namespace AdventurersGuild.Core.Tests
         static NarrativeData RealData() =>
             NarrativeData.Parse(File.ReadAllText(Path.Combine(Application.dataPath, "Resources", "Narrativa.json")));
 
+        // The return line says "they keep N (they wait for the Boss at the counter)": it counted what had just been sold for want of room.
+        [Test]
+        public void WhatTheReturnLineSaysTheyKeepIsStillInTheirPack()
+        {
+            var g = new Guild { Copper = 1000, Story = RealData(), CounterApprovalNeeded = true };
+            var a = new Adventurer("Mira") { Water = 1, Traits = new List<string>() };
+            g.Adventurers.Add(a);
+            a.Pack[Guild.WoodId] = 8;
+            var h = new Haul();
+            h.Items.Add((g.Story.FindResource(Guild.StoneId), 8));
+            g.HandIn(h, new[] { a });
+
+            Assert.IsTrue(h.AwaitsBoss);
+            Assert.AreEqual(a.Pack.Values.Sum(), h.Kept);
+            Assert.AreEqual(16, h.Kept + h.SoldAway);
+            Assert.Greater(h.SoldAway, 0);
+        }
+
+        // Four apples to eat and nine hides that wait for the Boss: what does not fit is hides, not the food the line says they keep.
+        [Test]
+        public void WhatDoesNotFitGoesBeforeTheFoodTheyKeep()
+        {
+            var g = new Guild { Copper = 5000, Story = RealData(), CounterApprovalNeeded = true };
+            var a = new Adventurer("Mira") { Traits = new List<string>() };
+            g.Adventurers.Add(a);
+            a.Pack[ForestLootTuning.AppleId] = NeedsTuning.KeepForaged;
+            var h = new Haul();
+            h.Items.Add((g.Story.FindResource("piel_lobo"), 9));
+            g.HandIn(h, new[] { a });
+
+            Assert.AreEqual((NeedsTuning.KeepForaged, NeedsTuning.KeepForaged), (h.ToEat, a.Pack[ForestLootTuning.AppleId]));
+            Assert.Greater(h.SoldAway, 0);
+            Assert.AreEqual(9, h.Kept + h.SoldAway);
+        }
+
         [Test]
         public void EveryEnemyAndDropOfTheDataNamesAResourceWithAPrice()
         {
@@ -37,7 +72,7 @@ namespace AdventurersGuild.Core.Tests
             for (int i = 0; i < 200; i++)
             {
                 var j = g.Gather(new Mission("Encargo", Rank.F, false, 100), 1, MissionResult.Success, rng);
-                job += j.Units;
+                job += j.Items.Where(x => x.resource.Id == j.Enemy.Drop || x.resource.Id == j.Place.Drop).Sum(x => x.units); // the food is on top (CookingTests)
                 var d = g.Gather(new Mission("Mazmorra", Rank.F, true, 400), 4, MissionResult.Success, rng);
                 dungeon += d.Units;
                 failed += g.Gather(new Mission("Mazmorra", Rank.F, true, 400), 4, MissionResult.Failure, rng).Units;

@@ -450,7 +450,7 @@
 "claseA": "Tirador",
 "claseB": "Caballero",
 "lineas": [
-"Cuando te veo plantado frente al jefe, sé que no me va a tocar, {nombre}. Disparo tranquilo.",
+"Cuando te veo plantad{oOtro} frente al jefe, sé que no me va a tocar, {nombre}. Disparo tranquil{o}.",
 "Y yo disparo tranquilo mi ira sabiendo que tienes mi flanco libre.",
 "Entonces entre los dos aguantamos lo que venga. Hasta rango S, a este paso."
 ]
@@ -517,7 +517,7 @@
 "lineas": [
 "Me dejaste con media vida a propósito para que aprenda, ¿verdad, {nombre}?",
 "Te curé lo justo. Si te curo todo, te lanzas otra vez sin pensar.",
-"Eso no es cuidar, es regañar con magia. Ya me tienes harto del sermón."
+"Eso no es cuidar, es regañar con magia. Ya me tienes hart{o} del sermón."
 ]
 }
 ]

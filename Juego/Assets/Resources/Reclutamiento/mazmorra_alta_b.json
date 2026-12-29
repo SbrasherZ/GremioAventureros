@@ -95,7 +95,7 @@
    "lineas": [
     "Necesitamos a alguien serio para {mision}. Pensé en ti.",
     "Qué bueno que pensaste en mí. Con mi {clase} les doy lo mejor.",
-    "Con tu {clase} dentro, me siento más seguro."
+    "Con un{aOtro} {claseOtro} dentro, me siento más segur{o}."
    ]
   },
   {
@@ -169,7 +169,7 @@
    "resultado": "acepta",
    "tono": "Neutral",
    "lineas": [
-    "Vente, tío, que {mision} es de las buenas. Rango {rango} y pasta fresca.",
+    "Vente, tí{oOtro}, que {mision} es de las buenas. Rango {rango} y pasta fresca.",
     "Vale, me convences con lo de la pasta. Vamos.",
     "Así me gusta. Que no se hable más."
    ]
@@ -180,7 +180,7 @@
    "resultado": "acepta",
    "tono": "Neutral",
    "lineas": [
-    "Loco, hay mazmorra de rango {rango} y mucho para ganar. ¿Vamos?",
+    "Loc{oOtro}, hay mazmorra de rango {rango} y mucho para ganar. ¿Vamos?",
     "Vamos, aunque se me retuerza la panza de nervios.",
     "A mí también, pero se pasa con el primer golpe."
    ]
@@ -192,7 +192,7 @@
    "tono": "Neutral",
    "lineas": [
     "Mi hermano, qué cosa tan grande {mision}. Necesito gente de confianza.",
-    "De confianza soy yo. Cuenta conmigo, hermano.",
+    "De confianza soy yo. Cuenta conmigo, herman{oOtro}.",
     "Gracias. Se agradece, de verdad."
    ]
   },
@@ -236,7 +236,7 @@
    "tono": "Neutral",
    "lineas": [
     "Me pidieron un grupo para rango {rango} y pensé en los más tercos. ¿Vienes?",
-    "Lo de terco lo tomo como cumplido. Voy.",
+    "Lo de terc{o} lo tomo como cumplido. Voy.",
     "Lo era, {nombre}."
    ]
   },
@@ -247,7 +247,7 @@
    "tono": "Neutral",
    "lineas": [
     "Si volvemos de {mision}, la primera ronda va por mi cuenta.",
-    "Ya estaba convencido. Pero con la ronda, más. Voy."
+    "Ya estaba convencid{o}. Pero con la ronda, más. Voy."
    ]
   },
   {
@@ -327,7 +327,7 @@
    "resultado": "acepta",
    "tono": "Neutral",
    "lineas": [
-    "Un {clase} bien plantado es un muro. Pero un muro necesita compañía en rango {rango}.",
+    "Un{a} {clase} bien plantad{o} es un muro. Pero un muro necesita compañía en rango {rango}.",
     "Compañía ofrezco. Me sumo a {mision}.",
     "Entonces hay muro, hay equipo."
    ],
@@ -510,7 +510,7 @@
    "motivo": "salida",
    "tono": "Neutral",
    "lineas": [
-    "Voy a {mision}. Necesito un {claseOtro} con experiencia.",
+    "Voy a {mision}. Necesito un{aOtro} {claseOtro} con experiencia.",
     "Experiencia tengo, pero estoy a la mitad de un encargo. Disculpa.",
     "No hay problema. Termina y luego hablamos."
    ]
@@ -595,7 +595,7 @@
    "tono": "Neutral",
    "lineas": [
     "Parce, vamos a rango {rango}. Falta alguien de {claseOtro}.",
-    "Hoy ando con la familia, hermano. Mejor otro día.",
+    "Hoy ando con la familia, herman{oOtro}. Mejor otro día.",
     "Listo, parce. A disfrutar entonces."
    ]
   },
@@ -713,7 +713,7 @@
    "motivo": "dormir",
    "tono": "Neutral",
    "lineas": [
-    "Busco un {claseOtro} para {mision}, rango {rango}. ¿Vamos?",
+    "Busco un{aOtro} {claseOtro} para {mision}, rango {rango}. ¿Vamos?",
     "Estoy agotad{o}, hoy no me da el cuerpo ni para caminar hasta allá.",
     "Mejor descansa, que rango {rango} no perdona."
    ]
@@ -842,7 +842,7 @@
    "motivo": "vuelve",
    "tono": "Neutral",
    "lineas": [
-    "Me falta un {claseOtro} para {mision}. ¿Te animas a rango {rango}?",
+    "Me falta un{aOtro} {claseOtro} para {mision}. ¿Te animas a rango {rango}?",
     "Vengo volviendo del camino con los pies destruidos. Dame un rato.",
     "Descansa tranquilo, ya busco a otro."
    ]

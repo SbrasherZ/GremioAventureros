@@ -21,7 +21,7 @@ namespace AdventurersGuild.Core
         public const float BreadHealSeconds = 10f;        // seconds over which it restores it
         public const float CanteenUseSeconds = 2.5f;      // seconds to drink a canteen
         public const float SnackUseSeconds = 2f;          // seconds to eat an apple or a raw vegetable found outdoors
-        public const double AppleHunger = 10, VegetableHunger = 8; // hunger points they restore (a loaf: NeedsTuning.BreadRestores)
+        public const double AppleHunger = 10, VegetableHunger = 8, ForageHunger = 5; // hunger points they restore (a loaf: NeedsTuning.BreadRestores)
         public const float CompanionDrinkBelow = 0.4f;    // health share under which a companion drinks one of its potions
     }
 
@@ -74,6 +74,8 @@ namespace AdventurersGuild.Core
             new ConsumableDef(ForestLootTuning.CarrotId, ConsumableKind.Food, ConsumableTuning.SnackUseSeconds, hunger: ConsumableTuning.VegetableHunger),
             new ConsumableDef(ForestLootTuning.CabbageId, ConsumableKind.Food, ConsumableTuning.SnackUseSeconds, hunger: ConsumableTuning.VegetableHunger),
             new ConsumableDef(ForestLootTuning.PotatoId, ConsumableKind.Food, ConsumableTuning.SnackUseSeconds, hunger: ConsumableTuning.VegetableHunger),
+            new ConsumableDef(ForestLootTuning.MushroomId, ConsumableKind.Food, ConsumableTuning.SnackUseSeconds, hunger: ConsumableTuning.ForageHunger),
+            new ConsumableDef(ForestLootTuning.BerryId, ConsumableKind.Food, ConsumableTuning.SnackUseSeconds, hunger: ConsumableTuning.ForageHunger),
             // Elaborated foods that grant timed buffs (bread remains basic with no buff).
             new ConsumableDef(SurvivalTuning.StewId, ConsumableKind.Food, ConsumableTuning.BreadUseSeconds,
                 healthShare: 0.12f, healSeconds: 8f, hunger: SurvivalTuning.StewHunger),
