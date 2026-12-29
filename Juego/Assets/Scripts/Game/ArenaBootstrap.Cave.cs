@@ -524,9 +524,10 @@ public sealed partial class ArenaBootstrap
                 else t.Velocity.z = 0f;
 
                 pos.y += t.Velocity.y * dt;
-                if (pos.y <= TorchFloorY)
+                float floor = GroundY(pos.x, pos.z) + TorchFloorY; // a meadow is not flat
+                if (pos.y <= floor)
                 {
-                    pos.y = TorchFloorY;
+                    pos.y = floor;
                     t.Velocity = Vector3.zero;
                     t.Settled = true;
                     t.Root.transform.rotation = Quaternion.Euler(72f, t.Root.transform.eulerAngles.y, 0f);
@@ -1807,10 +1808,16 @@ public sealed partial class ArenaBootstrap
         }
 
         var k = UnityEngine.InputSystem.Keyboard.current;
-        if (k != null && Player.Alive && Player.InputEnabled && outingState == OutingState.RoomActive)
+        if (k != null && Player.Alive && Player.InputEnabled && CanExplore)
         {
             TickLivingDungeon();
             if (!k.eKey.isPressed) mineNeedsRelease = false;
+            if (k.eKey.wasPressedThisFrame && UseLivingNode())
+            {
+                coreHoldTime = secretHoldTime = 0f;
+                CancelCaveMining(requireRelease: true);
+                return;
+            }
 
             var near = NearestCaveProp();
             if (near != null)

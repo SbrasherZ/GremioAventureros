@@ -17,6 +17,7 @@ public sealed partial class ArenaBootstrap
     const float SiegeBreachZ = -10.5f;
     const float SiegeEngageRange = 3.2f;
     const float SiegeEnemyMoveSpeed = 3.1f;
+    static readonly Vector3 TownPlaza = new Vector3(0f, 0f, -2.5f); // where phase 2 starts
 
     SiegeSession activeSiege;
     GameObject siegeRoot;
@@ -33,6 +34,7 @@ public sealed partial class ArenaBootstrap
     }
 
     public bool InSiege => activeSiege != null;
+    public SiegePhase? SiegePhaseNow => activeSiege?.Phase;
 
     // Leaving before the end is losing: otherwise walking out would undo a bad fight.
     void HandOverSiege()
@@ -385,8 +387,10 @@ public sealed partial class ArenaBootstrap
         BuildSiegeTownHouses();
         if (Player)
         {
-            Player.Heal(Player.MaxHealth);
-            Player.transform.position = new Vector3(0f, 0f, -2.5f);
+            // Fallen at the gate: Heal does nothing on the dead, so the player gets up whole in the plaza.
+            if (Player.Alive) Player.Heal(Player.MaxHealth);
+            else Player.Restore(TownPlaza, 0f);
+            Player.Teleport(TownPlaza);
         }
         SpawnBreachedInvaders();
         Banner(Loc.T($"FASE 2: ¡DEFENSA DE LA CIUDAD! ({activeSiege.BreachedEnemies.Count} infiltrados)",

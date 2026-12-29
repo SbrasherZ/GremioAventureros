@@ -52,6 +52,7 @@ public partial class ArenaBootstrap
         bool test = ActiveOuting == null || ActiveOuting.IsTest || InStandaloneCrypt;
         string leaveLabel = test
             ? Loc.T("Volver al gremio", "Return to Guild")
+            : outingState == OutingState.Won ? Loc.T("Volver al gremio con el botín", "Return to Guild with the loot")
             : Loc.T("Abandonar salida (vuelve al tablón)", "Abandon expedition (return to board)");
         if (GUILayout.Button(leaveLabel, UiTheme.Button, GUILayout.Height(btnH)))
         {

@@ -50,4 +50,31 @@ public class SiegeReturnTests : GuildSceneFixture
         Assert.IsFalse(saved.OverflowActive, "the outcome must be saved, not only shown");
         Assert.AreEqual(1, saved.Bestiary.Get(species)?.Kills);
     }
+
+    // Falling at the gate is not the end: the fight goes on in the town, with the player whole again.
+    [UnityTest, Timeout(240000)]
+    public IEnumerator FallingAtTheGateMovesTheFightToTheTown()
+    {
+        Game.Guild.OverflowActive = true;
+        Game.Guild.OverflowPressure = 100;
+        Game.DefendGateInPerson();
+        ArenaBootstrap arena = null;
+        yield return WaitFor(() => (arena = Object.FindAnyObjectByType<ArenaBootstrap>()) && arena.InSiege && arena.Enemies.Count > 0, "the siege");
+        Assert.AreEqual(SiegePhase.GateDefense, arena.SiegePhaseNow);
+
+        arena.Player.HurtForTest(1e6f);
+        yield return WaitFor(() => arena.SiegePhaseNow != SiegePhase.GateDefense, "the end of the gate defence");
+        Assert.AreEqual(SiegePhase.TownDefense, arena.SiegePhaseNow);
+        Assert.IsTrue(arena.Player.Alive);
+        Assert.Greater(arena.Player.Health, arena.Player.MaxHealth * 0.5f, "whole, less what the invaders took since");
+
+        // Past the practice arena's restart (2.5 s): still the siege and its invaders. That restart would destroy them all.
+        var invaders = arena.Enemies.FindAll(e => e && !e.Ally);
+        Assert.IsNotEmpty(invaders);
+        yield return new WaitForSecondsRealtime(3f);
+        Assert.IsTrue(arena.InSiege);
+        Assert.IsTrue(invaders.Exists(e => e), "the practice wave replaced the invaders");
+        ArenaBootstrap.ToGuild();
+        yield return WaitFor(() => Object.FindAnyObjectByType<GuildBootstrap>() && ArenaBootstrap.ReturningSiege == null, "the hall");
+    }
 }

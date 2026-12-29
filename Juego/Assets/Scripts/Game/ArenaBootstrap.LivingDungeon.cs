@@ -84,6 +84,7 @@ public sealed partial class ArenaBootstrap
     void TryDropBossKey(ArenaEnemy e)
     {
         if (e == null || !IsGuildOuting || DungeonKeys.HasBossKey) return;
+        if (!lockedChests.Exists(c => !c.Opened)) return; // an errand's forest or crypt has no sealed chest to look for
         if (!e.Spec.IsBoss && e.Spec.Elite == EliteKind.None) return;
         if (!DungeonKeys.GrantKey()) return;
         GuildSfx.PlayCoinClink();
@@ -185,7 +186,6 @@ public sealed partial class ArenaBootstrap
     void TickLivingDungeon()
     {
         if (!Player || !Player.Alive || ActiveOuting == null || OutingPlan == null) return;
-        var k = Keyboard.current;
         var p = Player.transform.position;
         float detectR = TrapRules.DetectRadius(BossGuild?.PlayerClass ?? AdventurerClass.Warrior, (int)(Player.Stats?.E(Stat.Luck) ?? 10f));
         Rank rank = OutingPlan.Rank;
@@ -200,20 +200,6 @@ public sealed partial class ArenaBootstrap
                 t.State.Detected = true;
                 if (t.Marker) t.Marker.SetActive(true);
                 Note(Loc.T($"¡Trampa detectada: {TrapRules.Name(t.State.Kind)}! [E] Desactivar", $"Trap detected: {TrapRules.Name(t.State.Kind, true)}! [E] Disarm"));
-            }
-            if (t.State.Detected && dist <= OutingTuning.InteractRange && k != null && k.eKey.wasPressedThisFrame)
-            {
-                var (xp, copper) = TrapRules.Disarm(t.State, rank);
-                if (t.Marker) t.Marker.SetActive(false);
-                if (xp > 0)
-                {
-                    PendingBossExperience += xp;
-                    TotalXp += xp;
-                    copper = FindCopper(copper);
-                    Floating(Player.transform.position + Vector3.up * 1.4f, $"+{xp} exp · +{copper}c", new Color(0.6f, 1f, 0.65f));
-                    Note(Loc.T($"Trampa desactivada: {TrapRules.Name(t.State.Kind)} (+{xp} EXP, +{copper}c)", $"Trap disarmed: {TrapRules.Name(t.State.Kind, true)} (+{xp} XP, +{copper}c)"));
-                }
-                continue;
             }
             if (dist <= TrapTuning.TriggerRadius)
             {
@@ -238,53 +224,110 @@ public sealed partial class ArenaBootstrap
             if (!sh.Used && sh.Glow)
                 sh.Glow.intensity = 1.45f + 0.32f * Mathf.Sin(time * 2.6f + i * 1.7f) + 0.14f * Mathf.Sin(time * 6.3f + i);
         }
+    }
 
-        if (k != null && k.eKey.wasPressedThisFrame)
+    enum LivingNode { None, Trap, SealedChest, Shrine }
+
+    // What E works on besides the rooms' own props. A closer campfire, chest or core keeps the key: one press, one thing.
+    LivingNode NearestLivingNode(out int index)
+    {
+        index = -1;
+        if (!Player || Cave == null) return LivingNode.None;
+        var kind = LivingNode.None;
+        var p = Player.transform.position;
+        float best = OutingTuning.InteractRange;
+        void Offer(LivingNode what, int i, Vector3 at, ref int chosen)
         {
-            for (int i = 0; i < lockedChests.Count; i++)
-            {
-                var ch = lockedChests[i];
-                if (ch.Opened || FlatDistance(p, ch.Position) > OutingTuning.InteractRange) continue;
-                if (!DungeonKeys.HasBossKey)
-                {
-                    Note(Loc.T("Cofre Sellado: necesitas la Llave de Jefe.", "Locked Boss Chest: you need the Boss Key."));
-                    return;
-                }
-                var (unlocked, loot, bonusCopper, shardTier) = DungeonKeys.TryUnlockChest(rank, new System.Random(ActiveOuting.Seed + 909), ActiveOuting.Seed + 909);
-                if (!unlocked) continue;
-                ch.Opened = true;
-                if (ch.Lid) ch.Lid.localRotation = Quaternion.Euler(-75f, 0f, 0f);
-                if (ch.Glow) ch.Glow.intensity = 2.6f;
-                bonusCopper = FindCopper(bonusCopper);
-                OutingHaul.AddResource(CoreRules.ShardIdForTier(shardTier), 1);
-                if (loot != null && !CarryWeapon(loot)) OutingHaul.Weapons.Add(loot);
-                GuildSfx.PlayGachaChime(loot?.Rarity ?? Rarity.Rare);
-                Fx.ElementalReactionBurst(ch.Position + Vector3.up * 0.9f, ElementalReactionKind.SacredPurge, 2.4f);
-                Banner(Loc.T($"¡COFRE DE JEFE ABIERTO! (+{bonusCopper}c)", $"BOSS CHEST OPENED! (+{bonusCopper}c)"), 3.0f);
-                Note(Loc.T($"Botín del Cofre de Jefe: {loot?.Rarity} {loot?.Family} (sin tasar), +{bonusCopper}c y +1 Fragmento ({shardTier}).",
-                           $"Boss Chest loot: {loot?.Rarity} {loot?.Family} (unappraised), +{bonusCopper}c & +1 Shard ({shardTier})."));
-                return;
-            }
-
-            for (int i = 0; i < caveShrines.Count; i++)
-            {
-                var sh = caveShrines[i];
-                if (sh.Used || FlatDistance(p, sh.Position) > OutingTuning.InteractRange) continue;
-                sh.Used = true;
-                if (sh.Glow) sh.Glow.intensity = 0.2f;
-                var fx = ShrineRules.Activate(sh.Kind, rank);
-                if (fx.HealthCostShare > 0f) Player.StruckForTest(null, Player.MaxHealth * fx.HealthCostShare);
-                if (fx.HealShare > 0f) Player.Heal(Player.MaxHealth * fx.HealShare);
-                if (fx.ManaRestoreShare > 0f) Player.Mana.Gain(Player.Mana.Max * fx.ManaRestoreShare);
-                if (fx.CleanseAll) Player.Statuses.Clear();
-                if (fx.BuffGranted is Buff bf) Player.Buffs.Apply(bf, fx.BuffSeconds);
-                if (fx.BonusCopper > 0) FindCopper(fx.BonusCopper);
-                Fx.ElementalReactionBurst(sh.Position + Vector3.up * 1.2f, ElementalReactionKind.SacredPurge, 2.2f);
-                string sName = ShrineRules.Name(sh.Kind, Loc.IsEnglish);
-                Banner(Loc.T($"¡{sName} activado!", $"{sName} activated!"), 2.8f);
-                Note(Loc.T($"Santuario activado: {sName}", $"Shrine activated: {sName}"));
-                break;
-            }
+            float d = FlatDistance(p, at);
+            if (d > best) return;
+            (best, kind, chosen) = (d, what, i);
         }
+        for (int i = 0; i < caveTraps.Count; i++)
+            if (caveTraps[i].State is { Armed: true, Disarmed: false, Detected: true }) Offer(LivingNode.Trap, i, caveTraps[i].Position, ref index);
+        for (int i = 0; i < lockedChests.Count; i++)
+            if (!lockedChests[i].Opened) Offer(LivingNode.SealedChest, i, lockedChests[i].Position, ref index);
+        for (int i = 0; i < caveShrines.Count; i++)
+            if (!caveShrines[i].Used) Offer(LivingNode.Shrine, i, caveShrines[i].Position, ref index);
+        if (kind != LivingNode.None && NearestCaveProp() is CavePropEntry prop && FlatDistance(p, prop.Position) < best) return LivingNode.None;
+        return kind;
+    }
+
+    string LivingNodePrompt()
+    {
+        switch (NearestLivingNode(out int i))
+        {
+            case LivingNode.Trap:
+                return Loc.T($"Pulsa E para desactivar: {TrapRules.Name(caveTraps[i].State.Kind)}", $"Press E to disarm: {TrapRules.Name(caveTraps[i].State.Kind, true)}");
+            case LivingNode.SealedChest:
+                return DungeonKeys.HasBossKey ? Loc.T("Pulsa E para abrir el Cofre Sellado", "Press E to open the Locked Boss Chest")
+                    : Loc.T("Cofre Sellado: necesitas la Llave de Jefe", "Locked Boss Chest: you need the Boss Key");
+            case LivingNode.Shrine:
+                return Loc.T($"Pulsa E para activar: {ShrineRules.Name(caveShrines[i].Kind, false)}", $"Press E to activate: {ShrineRules.Name(caveShrines[i].Kind, true)}");
+            default:
+                return null;
+        }
+    }
+
+    // True when E was pressed on one of them: nothing else answers to that press.
+    bool UseLivingNode()
+    {
+        if (OutingPlan == null) return false;
+        var kind = NearestLivingNode(out int i);
+        if (kind == LivingNode.None || (kind == LivingNode.SealedChest && !DungeonKeys.HasBossKey)) return false; // locked: the prompt says it
+        mineNeedsRelease = true;
+        if (kind == LivingNode.Trap) DisarmTrap(caveTraps[i], OutingPlan.Rank);
+        else if (kind == LivingNode.SealedChest) OpenSealedChest(lockedChests[i], OutingPlan.Rank);
+        else ActivateShrine(caveShrines[i], OutingPlan.Rank);
+        return true;
+    }
+
+    void DisarmTrap(ActiveTrapNode t, Rank rank)
+    {
+        var (xp, copper) = TrapRules.Disarm(t.State, rank);
+        if (t.Marker) t.Marker.SetActive(false);
+        if (xp > 0)
+        {
+            PendingBossExperience += xp;
+            TotalXp += xp;
+            copper = FindCopper(copper);
+            Floating(Player.transform.position + Vector3.up * 1.4f, $"+{xp} exp · +{copper}c", new Color(0.6f, 1f, 0.65f));
+            Note(Loc.T($"Trampa desactivada: {TrapRules.Name(t.State.Kind)} (+{xp} EXP, +{copper}c)", $"Trap disarmed: {TrapRules.Name(t.State.Kind, true)} (+{xp} XP, +{copper}c)"));
+        }
+    }
+
+    void OpenSealedChest(ActiveLockedChestNode ch, Rank rank)
+    {
+        var (unlocked, loot, bonusCopper, shardTier) = DungeonKeys.TryUnlockChest(rank, new System.Random(ActiveOuting.Seed + 909), ActiveOuting.Seed + 909);
+        if (!unlocked) return;
+        ch.Opened = true;
+        if (ch.Lid) ch.Lid.localRotation = Quaternion.Euler(-75f, 0f, 0f);
+        if (ch.Glow) ch.Glow.intensity = 2.6f;
+        bonusCopper = FindCopper(bonusCopper);
+        OutingHaul.AddResource(CoreRules.ShardIdForTier(shardTier), 1);
+        if (loot != null && !CarryWeapon(loot)) OutingHaul.Weapons.Add(loot);
+        GuildSfx.PlayGachaChime(loot?.Rarity ?? Rarity.Rare);
+        Fx.ElementalReactionBurst(ch.Position + Vector3.up * 0.9f, ElementalReactionKind.SacredPurge, 2.4f);
+        Banner(Loc.T($"¡COFRE DE JEFE ABIERTO! (+{bonusCopper}c)", $"BOSS CHEST OPENED! (+{bonusCopper}c)"), 3.0f);
+        string found = $"{(loot != null ? $"{DisplayText.WeaponName(loot)} [{DisplayText.Of(loot.Rarity)}], " : "")}{Currency.Format(bonusCopper)}, {CoreRules.ShardDisplayName(shardTier, Loc.IsEnglish)}";
+        string title = Loc.T("Cofre de Jefe", "Boss Chest");
+        PushLootFeed(title, found);
+        Note($"{title}: {found}");
+    }
+
+    void ActivateShrine(ActiveShrineNode sh, Rank rank)
+    {
+        sh.Used = true;
+        if (sh.Glow) sh.Glow.intensity = 0.2f;
+        var fx = ShrineRules.Activate(sh.Kind, rank);
+        if (fx.HealthCostShare > 0f) Player.StruckForTest(null, Player.MaxHealth * fx.HealthCostShare);
+        if (fx.HealShare > 0f) Player.Heal(Player.MaxHealth * fx.HealShare);
+        if (fx.ManaRestoreShare > 0f) Player.Mana.Gain(Player.Mana.Max * fx.ManaRestoreShare);
+        if (fx.CleanseAll) Player.Statuses.Clear();
+        if (fx.BuffGranted is Buff bf) Player.Buffs.Apply(bf, fx.BuffSeconds);
+        if (fx.BonusCopper > 0) FindCopper(fx.BonusCopper);
+        Fx.ElementalReactionBurst(sh.Position + Vector3.up * 1.2f, ElementalReactionKind.SacredPurge, 2.2f);
+        string sName = ShrineRules.Name(sh.Kind, Loc.IsEnglish);
+        Banner(Loc.T($"¡{sName} activado!", $"{sName} activated!"), 2.8f);
+        Note(Loc.T($"Santuario activado: {sName}", $"Shrine activated: {sName}"));
     }
 }
