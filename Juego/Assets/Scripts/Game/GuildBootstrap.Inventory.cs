@@ -1653,6 +1653,21 @@ public partial class GuildBootstrap
         Save();
     }
 
+    void MoveSelectedArmourToStorage()
+    {
+        if (!BossRole) return;
+        var gear = guild.PlayerGear;
+        if (selectedBackpackIndex < 0 || selectedBackpackIndex >= BossGear.BackpackSize) return;
+        if (gear.Backpack[selectedBackpackIndex] is not { Kind: GearKind.Armour } piece) return;
+        if (!(AtStorage || AtShopCounter) || guild.ArmourStorage.Count >= guild.ArmourStorageCapacity) return;
+
+        gear.Backpack[selectedBackpackIndex] = null;
+        guild.ArmourStorage.Add(piece);
+        selectedBackpackIndex = -1;
+        Log($"{Loc.T("Guardado en almacén", "Stored")}: {GearText.Name(piece)}", LogTab.Sales);
+        Save();
+    }
+
     void MoveSelectedResourceToStorage()
     {
         if (!BossRole) return;
