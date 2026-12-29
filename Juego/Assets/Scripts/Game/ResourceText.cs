@@ -205,6 +205,7 @@ public static class ResourceText
                     ? Loc.T("Munición de arco.", "Bow ammunition.")
                     : Loc.T("Munición de ballesta.", "Crossbow ammunition."));
                 lines.Add($"{Loc.T("Daño del tiro", "Shot damage")}: ×{Ammo.DamageFactor(resourceId):0.#}");
+                if (ammo == AmmoKind.Bolt) lines.Add(RepeatingNote);
                 lines.Add(guild.PlayerGear.ChosenAmmo(ammo) == resourceId
                     ? Loc.T("En uso.", "Equipped.")
                     : Loc.T("Doble clic para usarla.", "Double-click to equip."));
@@ -316,6 +317,9 @@ public static class ResourceText
             _ => "arma",
         };
 
+    // CombatRules.ShotFactor: only the bow and the single-shot crossbow gain from the ammunition's material.
+    static string RepeatingNote => Loc.T("La ballesta de repetición pega igual con cualquier virote.", "The repeating crossbow hits the same with any bolt.");
+
     // What it does for whoever uses it, and nothing of where it comes from or goes: for the workshops.
     public static List<string> EffectLines(Guild guild, string id)
     {
@@ -323,7 +327,11 @@ public static class ResourceText
         void Add(string es, string en) => lines.Add(Loc.T(es, en));
         void More(float mult, string es, string en) { if (mult > 1f) Add($"+{(mult - 1f) * 100f:0} % {es}", $"+{(mult - 1f) * 100f:0} % {en}"); }
         if (id == CoreRules.PurifierSealId) Add("Purifica un núcleo en el altar.", "Purifies one core at the altar.");
-        else if (Ammo.KindOf(id) is AmmoKind) Add($"Daño del tiro: ×{Ammo.DamageFactor(id):0.#}", $"Shot damage: ×{Ammo.DamageFactor(id):0.#}");
+        else if (Ammo.KindOf(id) is AmmoKind kind)
+        {
+            Add($"Daño del tiro: ×{Ammo.DamageFactor(id):0.#}", $"Shot damage: ×{Ammo.DamageFactor(id):0.#}");
+            if (kind == AmmoKind.Bolt) lines.Add(RepeatingNote);
+        }
         else if (id == Guild.AntidoteId) Add("Cura venenos y protege en combate y misiones.", "Cures poison and guards against toxins in combat and missions.");
         else if (id == Guild.ManaPotionId) Add($"Restaura {PotionRules.ManaShare * 100f:0} % de maná.", $"Restores {PotionRules.ManaShare * 100f:0} % mana.");
         else if (id == Guild.VigorPotionId) Add($"Restaura {PotionRules.VigorAmount:0} de vigor.", $"Restores {PotionRules.VigorAmount:0} stamina.");
