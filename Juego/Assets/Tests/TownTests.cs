@@ -33,6 +33,23 @@ namespace AdventurersGuild.Core.Tests
             Assert.Greater(h.SoldAway, 0);
         }
 
+        // Four apples to eat and nine hides that wait for the Boss: what does not fit is hides, not the food the line says they keep.
+        [Test]
+        public void WhatDoesNotFitGoesBeforeTheFoodTheyKeep()
+        {
+            var g = new Guild { Copper = 5000, Story = RealData(), CounterApprovalNeeded = true };
+            var a = new Adventurer("Mira") { Traits = new List<string>() };
+            g.Adventurers.Add(a);
+            a.Pack[ForestLootTuning.AppleId] = NeedsTuning.KeepForaged;
+            var h = new Haul();
+            h.Items.Add((g.Story.FindResource("piel_lobo"), 9));
+            g.HandIn(h, new[] { a });
+
+            Assert.AreEqual((NeedsTuning.KeepForaged, NeedsTuning.KeepForaged), (h.ToEat, a.Pack[ForestLootTuning.AppleId]));
+            Assert.Greater(h.SoldAway, 0);
+            Assert.AreEqual(9, h.Kept + h.SoldAway);
+        }
+
         [Test]
         public void EveryEnemyAndDropOfTheDataNamesAResourceWithAPrice()
         {

@@ -77,6 +77,9 @@ namespace AdventurersGuild.Core.Tests
             party.Members.Add(away);
             g.Away.Add(party);
             Assert.AreEqual(alone, GuildInvasionRules.ComputeDefensePower(g, 0, 0), "nor one on a saved mission");
+            g.Away.Clear();
+            away.InjuredUntilDay = g.Day + 2;
+            Assert.AreEqual(alone, GuildInvasionRules.ComputeDefensePower(g, 0, 0), "nor the badly hurt, who keep to bed as in the siege");
         }
 
         [TestCase(1, "1 arma")]

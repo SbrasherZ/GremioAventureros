@@ -39,16 +39,16 @@ namespace AdventurersGuild.Core
             {
                 // The extras are shared out, the remainder with the last waves.
                 int extras = extraEnemies / sources.Count + (i >= sources.Count - extraEnemies % sources.Count ? 1 : 0);
-                waves.Add(RollWave(sources[i], rng, extras, last: i == sources.Count - 1));
+                waves.Add(RollWave(g, sources[i], rng, extras, last: i == sources.Count - 1));
             }
             return waves;
         }
 
-        static SiegeWave RollWave(Mission m, Random rng, int extras, bool last)
+        static SiegeWave RollWave(Guild g, Mission m, Random rng, int extras, bool last)
         {
             var rank = m?.Rank ?? Rank.F;
             double difficulty = m?.Difficulty ?? 1.0;
-            var wave = new SiegeWave(m?.Name, rank);
+            var wave = new SiegeWave(m == null ? null : g?.PlaceOf(m)?.Name ?? m.Name, rank);
             double eliteChance = DungeonDirector.EliteChance(DungeonDirector.RollMood(rank, 0, rng), rank, m?.BloodMoon == true);
             int elites = 0;
             for (int i = 0; i < GroupSizes.Length; i++)

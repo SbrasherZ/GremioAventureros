@@ -36,6 +36,15 @@ namespace AdventurersGuild.Core.Tests
             Assert.IsTrue(waves.TrueForAll(w => w.Enemies.Count == SiegeWaveRules.WaveEnemies));
         }
 
+        // Every dungeon contract is called "Limpiar mazmorra de rango F": the notice names the place.
+        [Test]
+        public void AWaveIsToldByThePlaceItComesFrom()
+        {
+            var g = Corrupted(Neglected("Limpiar mazmorra de rango F", Rank.F, 10));
+            g.Story = NarrativeData.Parse(System.IO.File.ReadAllText(System.IO.Path.Combine(UnityEngine.Application.dataPath, "Resources", "Narrativa.json")));
+            Assert.AreEqual(g.PlaceOf(g.Board[0]).Name, SiegeWaveRules.Roll(g, new Random(1), 0)[0].Dungeon);
+        }
+
         [Test]
         public void AHobgoblinLeadsEachWaveAndTheLastOneIsTheWarlord([Range(1, 6)] int seed)
         {

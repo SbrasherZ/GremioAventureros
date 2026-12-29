@@ -265,7 +265,6 @@ namespace AdventurersGuild.Core
             foreach (var id in a.Pack.Keys.OrderBy(k => k, StringComparer.Ordinal).ToList())
             {
                 int n = SpareUnits(a, id, woodNeed, stoneNeed, home), buy = 0;
-                h.ToEat += ForagedToKeep(a, id);
                 var r = Story.FindResource(id);
                 if (n > 0)
                 {
@@ -309,7 +308,7 @@ namespace AdventurersGuild.Core
             int excess = a.Pack.Values.Sum() - PackCapacityOf(a);
             if (excess > 0 && shop != null)
             {
-                foreach (var id in a.Pack.Keys.OrderBy(k => k, StringComparer.Ordinal).ToList())
+                foreach (var id in FoodLast(a))
                 {
                     if (excess <= 0) break;
                     if (Story.FindResource(id) == null) continue;
@@ -324,7 +323,7 @@ namespace AdventurersGuild.Core
             }
             if (excess > 0 && home != null)
             {
-                foreach (var id in a.Pack.Keys.OrderBy(k => k, StringComparer.Ordinal).ToList())
+                foreach (var id in FoodLast(a))
                 {
                     if (excess <= 0) break;
                     int room = Math.Max(0, HomeChestCapacity - home.Chest.Values.Sum());
@@ -340,7 +339,7 @@ namespace AdventurersGuild.Core
                 TrySellExcessAtFair(a, ref excess);
             if (excess > 0)
             {
-                foreach (var id in a.Pack.Keys.OrderBy(k => k, StringComparer.Ordinal).ToList())
+                foreach (var id in FoodLast(a))
                 {
                     if (excess <= 0) break;
                     var r = Story.FindResource(id);
@@ -363,6 +362,7 @@ namespace AdventurersGuild.Core
                 h.Kept -= sold;
                 h.SoldAway += sold;
             }
+            h.ToEat += ForagedFoods.Sum(id => ForagedToKeep(a, id));
             if (stockedShop) RefillSaleList(shop);
             h.Paid += paid;
             return paid;
@@ -393,6 +393,10 @@ namespace AdventurersGuild.Core
             if (good) Feel(a, MoodCause.GoodSale);
         }
 
+        // What does not fit goes out in this order: the food its owner keeps to eat is the last to leave.
+        List<string> FoodLast(Adventurer a) =>
+            a.Pack.Keys.OrderBy(id => ForagedToKeep(a, id) > 0).ThenBy(id => id, StringComparer.Ordinal).ToList();
+
         bool TrySellExcessAtFair(Adventurer a, ref int excess)
         {
             if (a == null || excess <= 0) return false;
@@ -403,7 +407,7 @@ namespace AdventurersGuild.Core
             int remaining = excess;
             int fairPay = 0, merchantPay = 0;
             var plan = new List<(string id, int sell, int pay)>();
-            foreach (var id in a.Pack.Keys.OrderBy(k => k, StringComparer.Ordinal).ToList())
+            foreach (var id in FoodLast(a))
             {
                 if (remaining <= 0) break;
                 var r = Story.FindResource(id);
