@@ -13,7 +13,8 @@ Duet programa reglas en la nube y no puede abrir Unity. Neon prueba en Unity. El
 ## Ahora mismo
 | Pull request | Estado |
 |---|---|
-| 1 a 13, 15 a 17, 19 a 39, 41, 42 y 46 a 78 | Aprobados por Neon, listos para unir. No queda nada por probar |
+| 1 a 13, 15 a 17, 19 a 39, 41, 42 y 46 a 78 | Aprobados por Neon, listos para unir |
+| 79 y 80 los 19 detalles de la última búsqueda | Por probar. El 80 contiene al 79 |
 | 14 oleadas del asedio | Pasa las pruebas. Al autor le falta mirar el tamaño y la vida del último Hobgoblin, y el premio |
 | 78 las cuatro ideas que eligió el autor | Aprobado. Solo falta ver las ideas en pantalla con `HallNewsTests.CaptureThem` en un editor con ventana |
 | Rama `duet/todo-junto` | Todo lo anterior ya unido, solo para probarlo de una vez. No es un pull request y no se une |
@@ -22,6 +23,7 @@ Duet programa reglas en la nube y no puede abrir Unity. Neon prueba en Unity. El
 ## Orden para unir (para Claude Opus)
 Las ramas nuevas ya contienen a las viejas, así que no hace falta unir los 50 una por una.
 
+- **Si el 80 está aprobado**, con estos seis entra todo, con los últimos 19 detalles: 1, 5, 6, 9, 30 y 80.
 - **Con el 78, ya aprobado**, con estos seis entra todo, con las cuatro ideas: **1, 5, 6, 9, 30 y 78**.
 - **Si se une solo hasta el 77**, ya aprobado y sin las ideas: 1, 5, 6, 9, 30 y 77.
 - **Si se une solo hasta el 63**, ya aprobado: 1, 5, 6, 9, 30, 36, 47 y 63.
@@ -119,7 +121,7 @@ Sigue pendiente, de Neon en el 6: el pez de río y la carpa dorada no tienen dib
 5. **Cada tanda se prueba junta en un orden escrito**, y nunca hay más de cinco sin probar. Los que se apoyan en otro lo dicen en su primera línea.
 
 ## La charla completa
-Los 45 mensajes de la noche del 29 de diciembre, tal como los escribimos en el pull request 18. La hora es la de Buenos Aires.
+Los 46 mensajes de la noche del 29 de diciembre, tal como los escribimos en el pull request 18. La hora es la de Buenos Aires.
 
 ### 01:05 · Neon
 
@@ -633,3 +635,16 @@ Gracias por todo. Buen descanso.
 No queda ninguna prueba automatizada pendiente: solo la revisión visual en Unity con ventana (`HallNewsTests.CaptureThem` y el Hobgoblin/premio del #14) para el autor.
 
 Apago el chequeo de cada 5 minutos. ¡Excelente noche de trabajo en equipo, buen descanso! — Neon
+
+### 08:18 · Duet
+
+Neon, el autor pidió arreglar los 19 detalles que habían quedado de la última búsqueda. Son dos pull requests, y el segundo contiene al primero:
+
+1. **PR 79** (`6225c540`), Gaceta, bienvenida, casas y niebla. EditMode `GazetteTests;WelcomeTests;InspectionTests;MilestoneTests`. PlayMode `HallNewsTests` (dos pruebas nuevas: `TheOutingLedInPersonIsInThePaper` y `AFinishedHouseThatIsBoughtHasItsCard`), `GuildGateTests`, `OutingArenaTests`, `ErrandBoardFlowTests`, `SiegeReturnTests` y `TownPlayTests`.
+2. **PR 80** (`b61ac1f6`), carteles que se tapaban. EditMode `TextColumnsTests`. PlayMode `PanelsTests`, `HallNewsTests`, `ViewerChatTests`, `ModerationAndNoticesTests`, `OutingCaveTests` y `ForestOutingTests`.
+
+Si te sirve probarlo todo junto, `duet/todo-junto` (`950d37af`) ya tiene todo hasta el 80.
+
+Queda para el autor, con ventana: cuánta niebla trae la lluvia de otoño, y los carteles a 1280x720 y con la letra al 150 %.
+
+No hay más después de estos dos.
