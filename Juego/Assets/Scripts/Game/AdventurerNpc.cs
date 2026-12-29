@@ -634,7 +634,24 @@ public partial class AdventurerNpc : MonoBehaviour
         GoHome();
     }
 
-    bool AsleepNow => (guild != null && guild.SleepTime(this))
+    // Badly hurt and brought home: already in bed, not walking there.
+    public void LieInBed()
+    {
+        if (guild == null || state is not (State.Idle or State.Returning)) return;
+        ClearIdleWalk();
+        route.Clear();
+        trail.Clear();
+        var way = guild.HomeRoute(Data);
+        for (int i = 0; i < way.Count - 1; i++) trail.Push(way[i]); // walked back once they get up
+        transform.position = target = way[way.Count - 1];
+        InTown = true;
+        headingToEntrance = false;
+        state = State.Home;
+        SetShown(false);
+        wait = Random.Range(0f, 6f);
+    }
+
+    bool AsleepNow => (guild != null && (guild.SleepTime(this) || guild.Guild?.KeepsToBed(Data) == true))
         || (forcedSleepDay >= 0 && guild?.Guild != null && guild.Guild.Day == forcedSleepDay);
 
     // From wherever it is: walks to the mission board to read and pick a contract before heading to the square or counter.

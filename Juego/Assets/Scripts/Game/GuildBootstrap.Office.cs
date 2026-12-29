@@ -162,9 +162,9 @@ public partial class GuildBootstrap
             if (shop != null)
             {
                 Say(Loc.T("Tienda", "Shop"), $"{DisplayText.Of(shop.Trade)} · " + Loc.T($"parcela {shop.Plot + 1}", $"plot {shop.Plot + 1}"));
-                Say(Loc.T("A la venta", "For sale"), Loc.T($"{shop.ShopForSale.Values.Sum()} cosas", $"{shop.ShopForSale.Values.Sum()} goods")
-                    + (shop.Weapons.Count > 0 ? Loc.T($", {shop.Weapons.Count} armas", $", {shop.Weapons.Count} weapons") : "")
-                    + (shop.Armour.Count > 0 ? Loc.T($", {shop.Armour.Count} piezas de armadura", $", {shop.Armour.Count} armour pieces") : ""));
+                Say(Loc.T("A la venta", "For sale"), Loc.T(SpanishText.Count(shop.ShopForSale.Values.Sum(), "cosa", "cosas"), SpanishText.Count(shop.ShopForSale.Values.Sum(), "good", "goods"))
+                    + (shop.Weapons.Count > 0 ? ", " + Loc.T(SpanishText.Count(shop.Weapons.Count, "arma", "armas"), SpanishText.Count(shop.Weapons.Count, "weapon", "weapons")) : "")
+                    + (shop.Armour.Count > 0 ? ", " + Loc.T(SpanishText.Count(shop.Armour.Count, "pieza de armadura", "piezas de armadura"), SpanishText.Count(shop.Armour.Count, "armour piece", "armour pieces")) : ""));
                 Say(Loc.T("Depósito", "Stockroom"), Loc.T($"{shop.ShopStock.Values.Sum()} de {Guild.ShopStockCap}", $"{shop.ShopStock.Values.Sum()} of {Guild.ShopStockCap}")
                     + (shop.Trade == Trade.Smith ? Loc.T($" · chatarra {shop.Scrap.Count} de {Guild.ScrapCapacity}", $" · scrap {shop.Scrap.Count} of {Guild.ScrapCapacity}") : ""));
             }

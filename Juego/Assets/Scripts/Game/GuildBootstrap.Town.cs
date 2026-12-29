@@ -912,7 +912,8 @@ public partial class GuildBootstrap
     public bool SleepTime(AdventurerNpc npc) => guild.SleepTime(npc.Data) && !calledUp.Contains(npc.Data);
     // A group member stays up until its group leaves (InAnyParty).
     public bool GoesToBed(AdventurerNpc npc) =>
-        SleepTime(npc) && HomeOnTheMap(npc.Data) && !InAnyParty(npc) && AwakeNpcCount() > Guild.MinAwake;
+        HomeOnTheMap(npc.Data) && !InAnyParty(npc)
+        && (guild.KeepsToBed(npc.Data) || SleepTime(npc) && AwakeNpcCount() > Guild.MinAwake);
 
     // States are read on every call: an NPC sent to bed earlier in the frame already counts as asleep.
     int AwakeNpcCount()
