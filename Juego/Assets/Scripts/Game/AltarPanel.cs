@@ -152,11 +152,9 @@ public sealed class AltarPanel : GuildPanel
         HudKit.Card(strip);
         HudKit.Well(new Rect(strip.x + P(4f), strip.y + P(3f), P(38f), P(38f)), GearIcons.OfResource(CoreRules.PurifierSealId));
         HudKit.Fit(new Rect(strip.x + P(54f), strip.y, P(420f), strip.height), Loc.T($"Sellos purificadores: {seals}. Cada núcleo gasta uno.", $"Purifier seals: {seals}. Each core takes one."), 15f, HudKit.White);
-        bool pays = guild.Copper >= CoreRules.PurifierSealPrice;
-        if (HudKit.Button(new Rect(strip.xMax - P(230f), strip.y + P(6f), P(218f), P(33f)), Loc.T($"Comprar sello · {Currency.Format(CoreRules.PurifierSealPrice)}", $"Buy a seal · {Currency.Format(CoreRules.PurifierSealPrice)}"), HudKit.Look.Blue, pays))
+        bool room = guild.PlayerGear.RoomFor(CoreRules.PurifierSealId) > 0, pays = guild.Copper >= CoreRules.PurifierSealPrice;
+        if (HudKit.Button(new Rect(strip.xMax - P(230f), strip.y + P(6f), P(218f), P(33f)), !room ? GuildBootstrap.BagFullLine : Loc.T($"Comprar sello · {Currency.Format(CoreRules.PurifierSealPrice)}", $"Buy a seal · {Currency.Format(CoreRules.PurifierSealPrice)}"), HudKit.Look.Blue, room && pays) && guild.PayIntoPack(CoreRules.PurifierSealPrice, CoreRules.PurifierSealId) > 0)
         {
-            guild.Copper -= CoreRules.PurifierSealPrice;
-            guild.PlayerGear.AddResource(CoreRules.PurifierSealId, 1);
             HudKit.Toast(Loc.T("+1 sello purificador", "+1 purifier seal"));
             GuildSfx.PlayCoinClink();
             Save();
@@ -195,9 +193,7 @@ public sealed class AltarPanel : GuildPanel
     void Fuse(CoreTier tier, Texture icon)
     {
         if (!ConsumeOwnedShards(tier, CoreRules.ShardsPerCore)) return;
-        string cid = CoreRules.IdForTier(tier);
-        if (guild.PlayerGear.AddResource(cid, 1) == 0)
-            guild.Stock[cid] = guild.Stock.TryGetValue(cid, out int cur) ? cur + 1 : 1;
+        guild.PackOrStock(CoreRules.IdForTier(tier), 1);
         HudKit.Reveal(HudKit.Scene.Magic, GearIcons.OfResource(CoreRules.ShardIdForTier(tier)), icon, CoreRules.DisplayName(tier, Loc.IsEnglish), Loc.T($"Uniste {CoreRules.ShardsPerCore} fragmentos", $"You fused {CoreRules.ShardsPerCore} shards"), WeaponModel.RarityColor[(int)tier]);
         GuildSfx.PlayGachaChime(Rarity.Common);
         Save();
@@ -210,7 +206,7 @@ public sealed class AltarPanel : GuildPanel
         var res = CoreRules.Purify(tier, rng, rng.Next(), guild.HasLicense(GuildLicense.MasterAltar) ? GuildLicenseCatalog.AltarCopperFactor : 1);
         if (res.Weapon != null) guild.Storage.Add(res.Weapon);
         guild.Copper += res.BonusCopper;
-        if (!string.IsNullOrEmpty(res.MaterialId)) guild.PlayerGear.AddResource(res.MaterialId, res.MaterialUnits);
+        guild.PackOrStock(res.MaterialId, res.MaterialUnits);
         TriggerGachaBeam(NearestPurificationAltar(), res.Rarity);
         string extra = string.IsNullOrEmpty(res.MaterialId) ? "" : $" · +{res.MaterialUnits} {ResourceText.Name(guild, res.MaterialId, plural: res.MaterialUnits != 1)}";
         HudKit.Reveal(HudKit.Scene.Magic, icon, res.Weapon != null ? GearIcons.OfWeapon(res.Weapon) : GearIcons.OfResource(res.MaterialId), res.Weapon != null ? DisplayText.WeaponName(res.Weapon) : res.DisplayTitle,
