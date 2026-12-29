@@ -18,8 +18,8 @@ namespace AdventurersGuild.Core
         }
     }
 
-    // Each corrupted dungeon still on the board sends one wave of its own enemies, the worst dungeon last, with the Hobgoblin
-    // leading it. What comes, and with which weapons, elements, traits and elites, follows the dungeon's own rules.
+    // Each corrupted dungeon still on the board sends one wave of its own enemies, the worst dungeon last. A Hobgoblin
+    // leads each wave, and the last one's is the warlord (WarlordTuning). What comes, and with which weapons, elements, traits and elites, follows the dungeon's own rules.
     public static class SiegeWaveRules
     {
         // A wave's three groups, as a dungeon's rooms: its tension decides who may come (slimes only in the calm first one).
@@ -54,10 +54,11 @@ namespace AdventurersGuild.Core
             for (int i = 0; i < GroupSizes.Length; i++)
             {
                 int size = GroupSizes[i] + extras / GroupSizes.Length + (i >= GroupSizes.Length - extras % GroupSizes.Length ? 1 : 0);
-                bool chief = last && i == GroupSizes.Length - 1;
+                bool chief = i == GroupSizes.Length - 1;
                 if (chief)
                 {
                     var spec = EnemyGenerator.Chief(rng.Next());
+                    spec.Warlord = last;
                     spec.Pericia = DungeonDirector.BossPericia(rank, difficulty);
                     wave.Enemies.Insert(0, new SiegeEnemyEntry(spec));
                     size--;

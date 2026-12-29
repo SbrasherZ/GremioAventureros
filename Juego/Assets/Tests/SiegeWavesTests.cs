@@ -37,13 +37,30 @@ namespace AdventurersGuild.Core.Tests
         }
 
         [Test]
-        public void OnlyTheLastWaveHasAHobgoblinAndHeLeadsIt([Range(1, 6)] int seed)
+        public void AHobgoblinLeadsEachWaveAndTheLastOneIsTheWarlord([Range(1, 6)] int seed)
         {
             var g = Corrupted(Neglected("A", Rank.F, 15), Neglected("B", Rank.B, 15), Neglected("C", Rank.S, 15));
             var waves = SiegeWaveRules.Roll(g, new Random(seed), 7);
             for (int i = 0; i < waves.Count; i++)
-                Assert.AreEqual(i == waves.Count - 1 ? 1 : 0, waves[i].Enemies.Count(e => e.IsBoss));
-            Assert.IsTrue(waves[^1].Enemies[0].IsBoss);
+            {
+                Assert.AreEqual(1, waves[i].Enemies.Count(e => e.IsBoss));
+                Assert.IsTrue(waves[i].Enemies[0].IsBoss);
+                Assert.AreEqual(i == waves.Count - 1, waves[i].Enemies[0].Spec.Warlord);
+            }
+        }
+
+        [Test]
+        public void ALoneWaveIsAlsoTheLastSoItBringsTheWarlord() =>
+            Assert.IsTrue(SiegeWaveRules.Roll(Corrupted(Neglected("A", Rank.F, 15)), new Random(2), 0)[0].Enemies[0].Spec.Warlord);
+
+        [Test]
+        public void TheWarlordIsBiggerAndTougherButHitsAsTheOtherHobgoblins()
+        {
+            EnemySpec chief = EnemyGenerator.Chief(4), warlord = EnemyGenerator.Chief(4);
+            warlord.Warlord = true;
+            Assert.AreEqual(chief.MaxHealth * WarlordTuning.HealthFactor, warlord.MaxHealth, 0.01f);
+            Assert.AreEqual(chief.Size * WarlordTuning.SizeFactor, warlord.Size, 0.001f);
+            Assert.AreEqual(chief.DamageFactor, warlord.DamageFactor);
         }
 
         [Test]
