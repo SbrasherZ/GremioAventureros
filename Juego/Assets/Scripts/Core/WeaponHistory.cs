@@ -23,6 +23,9 @@ namespace AdventurersGuild.Core
         public const int MaxSoulboundMilestones = 10; // up to +10%
         public const float DamagePerMilestone = 0.01f;
 
+        // What every blow of the player is multiplied by for the weapon's own story.
+        public static float DamageFactor(Weapon w) => TemperDamageFactor(w) * SoulboundDamageFactor(w);
+
         public static float TemperDamageFactor(Weapon w)
         {
             int t = Math.Clamp(w?.History?.TemperLevel ?? 0, 0, MaxTemperLevel);

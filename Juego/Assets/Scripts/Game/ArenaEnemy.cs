@@ -67,6 +67,7 @@ public sealed class ArenaEnemy : MonoBehaviour
     public float AlertLevel => alertness.Level;
     public Vector3 HomePosition { get; private set; }
     public bool AlertedByPlayer { get; private set; }
+    public bool FelledByCompanion { get; private set; } // the last blow was not the player's
     public float CritMultiplier => Spec.Duelist != null ? StatRules.CritMultiplier(Spec.Duelist.Stats, Spec.Duelist.Caster) : StatTuning.CritMultBase;
     // Current enemy target: the other fighter in a duel, the targeted hostile for a companion, or the targeted companion
     // for a hostile (null when targeting the player). Dueling is set only by the V and B duels.
@@ -218,6 +219,7 @@ public sealed class ArenaEnemy : MonoBehaviour
         e.HomePosition = go.transform.position;
         e.homeYaw = yaw;
         e.lastSeenPlayerPos = arena.Player ? arena.OnGround(arena.Player.transform.position) : e.HomePosition;
+        e.ResetPursuit(); // the chase starts now: with no sight of the player it goes where it was called, instead of giving up at once
         e.alertness.OnHurt();
         e.cooldownUntil = Time.time + 0.6f + (float)e.rng.NextDouble() * 1.2f; // staggered first attacks
         e.strafe = e.rng.Next(2) == 0 ? -1 : 1;
@@ -1583,6 +1585,15 @@ public sealed class ArenaEnemy : MonoBehaviour
         lastSightPos = lastSeenPlayerPos;
     }
 
+    // A guardian at its post, awake: it joins the fight when it sees the player close by, like one that came home from a chase.
+    public void StandGuard()
+    {
+        givenUp = true;
+        searchUntil = 0f;
+        HomePosition = transform.position;
+        homeYaw = yaw;
+    }
+
     // True while it has given up the chase. It holds on while it sees the player or fights a companion.
     bool UpdatePursuit(bool playerAlive, bool playerHidden)
     {
@@ -2258,12 +2269,13 @@ public sealed class ArenaEnemy : MonoBehaviour
         ReleaseToken();
         if (Passive || Statuses.Stunned || Seated) return; // seated: no heals until it rises (TickRestSit)
 
-        ArenaEnemy closestEnemy = null, clearEnemy = null;
+        ArenaEnemy closestEnemy = null, clearEnemy = null, focus = PlayerFocus;
         float closestDist = float.PositiveInfinity, clearDist = float.PositiveInfinity;
         for (int i = 0; i < arena.Enemies.Count; i++)
         {
             var e = arena.Enemies[i];
             if (!e || !e.Alive || e.Ally || e.Dueling || e.Dormant || (e.Spec.IsPrey && !e.IsHostilePrey)) continue;
+            if (AllyTierOf(e, focus) == AllyTargetRules.None) continue; // no part of this fight: like the others, it follows the player
             float d = FlatDistance(transform.position, e.transform.position);
             if (d < closestDist) { closestDist = d; closestEnemy = e; }
             if (d < clearDist && arena.HasClearSight(transform.position, e.transform.position))
@@ -3466,6 +3478,7 @@ public sealed class ArenaEnemy : MonoBehaviour
             wound = new Wound(ThroughBarrier(wound.Damage * Buffs.DamageTakenFactor), wound.Deflected, wound.GuardBroken);
         LastDamageTaken = wound.Damage;
         Health -= wound.Damage;
+        FelledByCompanion = by != null && Health <= 0;
         if (wound.Damage > 0)
         {
             passives?.TookHit(Time.timeAsDouble);
