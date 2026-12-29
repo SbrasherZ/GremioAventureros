@@ -413,5 +413,170 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(4, promoted.Count);
             Assert.AreEqual(0, g.EnsureNpcCooks());
         }
+
+        // ---- Food from outside, and cooks who look after the bread (author, 2026-12-29) ----
+
+        static int Packed(Adventurer a) => Guild.ForagedFoods.Sum(id => Guild.PackCount(a, id));
+
+        // "Guardan 4 para comer": the dawn merchant, who empties the packs, leaves them that food.
+        [Test]
+        public void TheMerchantOfTheDawnLeavesThemTheFoodTheyKeep()
+        {
+            var g = NewGuild(100000);
+            var a = new Adventurer("Mira") { Traits = new System.Collections.Generic.List<string>(), Bread = 5, Water = 5 };
+            g.Adventurers.Add(a);
+            g.Advance(0, new Random(1), (r, d, n) => "Contrato");
+            a.Pack[ForestLootTuning.AppleId] = NeedsTuning.KeepForaged + 2;
+            Dawn dawn = null;
+            for (int i = 0; i < 48 && dawn == null; i++) dawn = g.Advance(Guild.DaySeconds / 48, new Random(1), (r, d, n) => "Contrato");
+            Assert.IsNotNull(dawn);
+            Assert.AreEqual((2, NeedsTuning.KeepForaged), (dawn.MerchantUnits, Guild.PackCount(a, ForestLootTuning.AppleId)));
+        }
+
+        [Test]
+        public void EveryFruitAndVegetableOfTheGameIsForagedAndFillsAnNpcLikeThePlayer()
+        {
+            var g = NewGuild();
+            Assert.AreEqual(6, Guild.ForagedFoods.Distinct().Count());
+            foreach (var id in ForestLootTuning.VegetableIds) CollectionAssert.Contains(Guild.ForagedFoods, id);
+            double last = double.MaxValue;
+            foreach (var id in Guild.ForagedFoods)
+            {
+                Assert.IsNotNull(g.Story.FindResource(id), id);
+                double fills = Consumables.Find(id).Hunger;
+                Assert.That(fills, Is.GreaterThan(0).And.LessThanOrEqualTo(last).And.LessThan(NeedsTuning.BreadRestores), id);
+                last = fills;
+                var a = Add(g, id);
+                a.Hunger = NeedsTuning.EatBelow - 1;
+                a.Pack[id] = 1;
+            }
+            g.Advance(0, new Random(1), (r, d, n) => "Contrato");
+            g.Advance(1, new Random(1), (r, d, n) => "Contrato");
+            foreach (var a in g.Adventurers)
+            {
+                Assert.AreEqual(0, Guild.PackCount(a, a.Name));
+                Assert.AreEqual(NeedsTuning.EatBelow - 1 + Consumables.Find(a.Name).Hunger, a.Hunger, 0.1, a.Name);
+            }
+        }
+
+        [Test]
+        public void AnNpcEatsWhatItGatheredOnlyWithoutBreadAndNoMoreThanItNeeds()
+        {
+            var g = NewGuild();
+            var fed = Add(g, "Ana");
+            var hungry = Add(g, "Bram");
+            var me = AddPlayer(g);
+            foreach (var a in new[] { fed, hungry, me })
+            {
+                a.Hunger = 35;
+                a.Pack[ForestLootTuning.AppleId] = 3;
+            }
+            fed.Bread = 1;
+            g.Advance(0, new Random(1), (r, d, n) => "Contrato");
+            g.Advance(1, new Random(1), (r, d, n) => "Contrato");
+            Assert.AreEqual((0, 3), (fed.Bread, Packed(fed)), "bread first");
+            Assert.AreEqual(1, Packed(hungry), "two apples take it over the line");
+            Assert.AreEqual(3, Packed(me), "the player eats by hand");
+        }
+
+        [Test]
+        public void AnNpcKeepsAFewFruitsToEatAndSellsTheRest()
+        {
+            var g = NewGuild(copper: 10000);
+            var a = Add(g, "Ana");
+            a.Pack[ForestLootTuning.AppleId] = 3;
+            a.Pack[ForestLootTuning.BerryId] = 5;
+            var haul = new Haul();
+            Assert.Greater(g.SellPack(a, haul), 0);
+            Assert.AreEqual((3, 1), (Guild.PackCount(a, ForestLootTuning.AppleId), Guild.PackCount(a, ForestLootTuning.BerryId)), "the most filling first");
+            Assert.AreEqual((4, 0, NeedsTuning.KeepForaged), (haul.Bought, haul.Kept, haul.ToEat));
+            Assert.AreEqual(4, g.Stock[ForestLootTuning.BerryId]);
+        }
+
+        [Test]
+        public void WhatTheCrownAsksForIsSoldAndNeverEaten()
+        {
+            var g = NewGuild(copper: 10000);
+            g.Events.Add(new PriceEvent { Kind = Guild.CrownOrderKind, ResourceId = ForestLootTuning.PotatoId, EndDay = 5, Wanted = 50, Multiplier = 2 });
+            var a = Add(g, "Ana");
+            a.Hunger = 10;
+            a.Pack[ForestLootTuning.PotatoId] = 3;
+            g.Advance(0, new Random(1), (r, d, n) => "Contrato");
+            g.Advance(1, new Random(1), (r, d, n) => "Contrato");
+            Assert.AreEqual(3, Packed(a));
+            g.SellPack(a);
+            Assert.AreEqual((0, 3), (Packed(a), g.Stock[ForestLootTuning.PotatoId]));
+        }
+
+        [Test]
+        public void JobsBringWheatFromTheFarmsAndFoodFromTheRest()
+        {
+            var g = NewGuild();
+            CollectionAssert.AreEquivalent(new[] { "el camino del molino", "la granja de los Ortiz" },
+                g.Story.Places.Where(p => p.Farm).Select(p => p.Name));
+            int farmJobs = 0, withWheat = 0, others = 0, withFood = 0;
+            for (int seed = 0; seed < 4000; seed++)
+            {
+                var m = new Mission($"Encargo {seed}", Rank.F, false, 100);
+                var h = g.Gather(m, 1, MissionResult.Success, new Random(seed));
+                var wheat = h.Items.Where(i => i.resource.Id == NeedsTuning.WheatId).ToList();
+                var food = h.Items.Where(i => Guild.ForagedFoods.Contains(i.resource.Id)).ToList();
+                foreach (var (_, units) in wheat) Assert.That(units, Is.InRange(NeedsTuning.FarmWheatMin, NeedsTuning.FarmWheatMax));
+                foreach (var (_, units) in food) Assert.That(units, Is.InRange(NeedsTuning.ForageMin, NeedsTuning.ForageMax));
+                if (h.Place.Farm) { farmJobs++; withWheat += wheat.Count; }
+                else { Assert.IsEmpty(wheat, h.Place.Name); others++; withFood += food.Count; }
+            }
+            Assert.AreEqual(NeedsTuning.FarmWheatPercent / 100.0, withWheat / (double)farmJobs, 0.04);
+            Assert.AreEqual(NeedsTuning.ForagePercent / 100.0, withFood / (double)others, 0.04);
+        }
+
+        [Test]
+        public void OnlyAnOrdinaryJobThatDidNotEndInDefeatBringsFood()
+        {
+            var g = NewGuild();
+            bool Food(Mission m, MissionResult result) => Enumerable.Range(0, 60).Any(seed =>
+                g.Gather(m, 4, result, new Random(seed)).Items.Any(i => i.resource.Id == NeedsTuning.WheatId || Guild.ForagedFoods.Contains(i.resource.Id)));
+            Assert.IsTrue(Food(new Mission("Encargo", Rank.F, false, 100), MissionResult.Success));
+            Assert.IsFalse(Food(new Mission("Encargo", Rank.F, false, 100), MissionResult.Defeat));
+            Assert.IsFalse(Food(new Mission("Mazmorra", Rank.F, true, 400), MissionResult.Success));
+            Assert.IsFalse(Food(new Mission("Madera", Rank.F, false, 100) { Gathers = Guild.WoodId }, MissionResult.Success));
+        }
+
+        [Test]
+        public void APartyBringsOneEntryPerResource()
+        {
+            var g = NewGuild();
+            for (int seed = 0; seed < 300; seed++)
+            {
+                var ids = g.Gather(new Mission($"Encargo {seed}", Rank.F, false, 100), 4, MissionResult.Success, new Random(seed)).Items.Select(i => i.resource.Id).ToList();
+                CollectionAssert.AllItemsAreUnique(ids);
+            }
+        }
+
+        [Test]
+        public void ACookBuysAtTheFarmWhatItsOwnTripLacks()
+        {
+            var g = NewGuild(copper: 500);
+            var trip = g.ForestTrip(NeedsTuning.WheatId, "Ir por trigo");
+            int price = g.ShowcasePrice(g.Story.FindResource(NeedsTuning.WheatId));
+            var cook = Add(g, "Mira", 1000, cook: true);
+            cook.Wheat = 5;
+            Assert.AreEqual(NeedsTuning.FarmWheat - 5, g.BuyWheatAtFarm(cook, trip, MissionResult.Success, out int spent));
+            Assert.AreEqual((NeedsTuning.FarmWheat, 1000 - spent, 500), (cook.Wheat, cook.Copper, g.Copper), "the farmers keep the money");
+            Assert.AreEqual((NeedsTuning.FarmWheat - 5) * price, spent);
+            Assert.AreEqual(0, g.BuyWheatAtFarm(cook, trip, MissionResult.Success, out spent), "it has enough");
+            Assert.AreEqual(0, spent);
+
+            var poor = Add(g, "Bruno", 2 * price + price - 1, cook: true);
+            Assert.AreEqual(2, g.BuyWheatAtFarm(poor, trip, MissionResult.Success, out _), "as far as its purse goes");
+            Assert.AreEqual(price - 1, poor.Copper);
+
+            var other = Add(g, "Lia", 1000, cook: true);
+            Assert.AreEqual(0, g.BuyWheatAtFarm(other, trip, MissionResult.Failure, out _));
+            Assert.AreEqual(0, g.BuyWheatAtFarm(other, g.ForestTrip(Guild.WoodId, "Madera"), MissionResult.Success, out _));
+            Assert.AreEqual(0, g.BuyWheatAtFarm(other, new Mission("Trigo", Rank.F, false, 90) { Gathers = NeedsTuning.WheatId }, MissionResult.Success, out _), "a contract's wheat");
+            Assert.AreEqual(0, g.BuyWheatAtFarm(Add(g, "Tobias", 1000), trip, MissionResult.Success, out _), "not a cook");
+            Assert.AreEqual((0, 1000), (other.Wheat, other.Copper));
+        }
     }
 }

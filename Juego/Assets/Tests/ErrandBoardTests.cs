@@ -47,10 +47,11 @@ namespace AdventurersGuild.Core.Tests
 
             // With Errands library: rank F and E non-dungeon contracts carry errands; dungeons, ascensions, personal trips and D..A do not.
             var g = new Guild { Rank = Rank.A, Errands = lib };
-            for (int day = 0; day < 4; day++)
-                g.Advance(day == 0 ? 0 : Guild.DaySeconds, new Random(100 + day), ContractName);
+            var postedJobs = new List<Mission>();
+            for (int day = 0; day < 10; day++)
+                g.Advance(day == 0 ? 0 : Guild.DaySeconds, new Random(100 + day), ContractName, posted: postedJobs);
 
-            var rankFJobs = g.Board.Where(m => m.Rank <= ErrandBoardTuning.HighestPlayableRank && !m.IsDungeon && !m.Personal).ToList();
+            var rankFJobs = postedJobs.Where(m => m.Rank <= ErrandBoardTuning.HighestPlayableRank && !m.IsDungeon && !m.Personal).ToList();
             Assert.IsNotEmpty(rankFJobs);
             Assert.IsTrue(rankFJobs.Any(m => m.Rank == Rank.E), "a rank A guild posts rank E jobs too");
             foreach (var m in rankFJobs)
@@ -64,9 +65,8 @@ namespace AdventurersGuild.Core.Tests
             Assert.IsNotEmpty(dungeons);
             Assert.IsTrue(dungeons.All(m => m.Errand == null), "dungeons must not carry errands");
 
-            var higherJobs = g.Board.Where(m => m.Rank > ErrandBoardTuning.HighestPlayableRank && !m.IsDungeon).ToList();
-            Assert.IsNotEmpty(higherJobs);
-            Assert.IsTrue(higherJobs.All(m => m.Errand == null), "ranks D..A jobs must not carry errands");
+            for (var rank = ErrandBoardTuning.HighestPlayableRank + 1; rank <= Rank.A; rank++) // none on the board while in alpha
+                Assert.IsNull(g.Job(rank, "Encargo", rng: new Random(5)).Errand, "ranks D..A jobs must not carry errands");
 
             Assert.IsNull(g.Ascension(Rank.F, "Ascenso F").Errand);
             Assert.IsNull(g.ForestTrip(Guild.WoodId, "Buscar madera").Errand);

@@ -158,7 +158,7 @@ namespace AdventurersGuild.Core
 
         public void RollDailyLetters(Random rng)
         {
-            if (rng == null || Day < LetterTuning.MinArrivalDay || Story == null)
+            if (rng == null || Day < LetterTuning.MinArrivalDay || Story == null || AdventurerMode) // no Boss to open them
                 return;
             if (PendingRequestCount >= LetterTuning.MaxUnreadRequests)
                 return;
@@ -361,7 +361,7 @@ namespace AdventurersGuild.Core
             if (to.LastNoteDay >= 0 && Day - to.LastNoteDay < LetterTuning.NoteCooldownDays)
             {
                 int wait = LetterTuning.NoteCooldownDays - (Day - to.LastNoteDay);
-                return $"Ya enviaste una nota hace poco; espera {wait} días.";
+                return $"Ya enviaste una nota hace poco; espera {SpanishText.Count(wait, "día", "días")}.";
             }
             if (copperGift < 0)
                 return "El regalo de cobre no puede ser negativo.";
