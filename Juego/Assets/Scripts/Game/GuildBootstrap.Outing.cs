@@ -91,10 +91,23 @@ public partial class GuildBootstrap
         };
     }
 
+    float cancelOutingUntil; // an adventurer's second O within this time calls the prepared outing off
+
     bool OutingPanelOpen(Keyboard keyboard)
     {
         if (keyboard.oKey.wasPressedThisFrame && AdventurerMode && !OtherGuildMenuOpen && !showFaceGestures)
         {
+            if (PreparedOuting != null)
+            {
+                // Twice, so a slip does not send the group home: he has no outing panel to cancel it from.
+                if (Time.unscaledTime < cancelOutingUntil) { CancelPreparedOuting(); ShowFloatingNote(Loc.T("Salida cancelada: el papel vuelve al tablón", "Outing called off: the paper goes back to the board")); }
+                else
+                {
+                    cancelOutingUntil = Time.unscaledTime + FloatingNoteSeconds;
+                    ShowFloatingNote(Loc.T($"«{PreparedOuting.Mission?.Name}» está lista: sal por el portón, o pulsa O otra vez para cancelarla", $"\"{PreparedOuting.Mission?.Name}\" is ready: leave by the gate, or press O again to call it off"));
+                }
+                return true;
+            }
             ShowFloatingNote(Loc.T(
                 "Como aventurero, toma una mazmorra o encargo directamente en el tablón de contratos del salón",
                 "As an adventurer, take a dungeon or errand directly from the hall's contract board"));
@@ -489,12 +502,21 @@ public partial class GuildBootstrap
         }
     }
 
+    // Leaving the hall by another way (the arena, the gate): a prepared outing does not survive it, so it is said.
+    void CallOffPreparedOuting()
+    {
+        if (PreparedOuting == null) return;
+        CancelPreparedOuting();
+        ShowFloatingNote(Loc.T("Salida cancelada: el papel vuelve al tablón", "Outing called off: the paper goes back to the board"));
+    }
+
     void CancelPreparedOuting()
     {
         if (PreparedOuting == null) return;
         var mission = PreparedOuting.Mission;
         ReleasePreparedEscorts();
         PreparedOuting = null;
+        cancelOutingUntil = 0f;
         inviteMission = null;
         ReturnMissionToBoard(mission);
         outingPicked.Clear();
@@ -520,7 +542,6 @@ public partial class GuildBootstrap
             ReturnMissionToBoard(PreparedOuting.Mission);
         if (!samePrepared)
             ReserveMission(outingMission);
-        if (guild.IsBloodMoon) guild.EmpowerForBloodMoon(outingMission);
         ReleasePreparedEscorts();
         var partyData = outingPicked.ConvertAll(n => n.Data).ToArray();
         PreparedOuting = BuildGuildOuting(outingMission, partyData);
@@ -545,7 +566,7 @@ public partial class GuildBootstrap
             ReturnMissionToBoard(mission);
             ShowFloatingNote(AdventurerMode
                 ? "La misión preparada ya no está disponible; toma otra del tablón"
-                : "La misión preparada ya no está disponible; elegí otra (tecla O)");
+                : "La misión preparada ya no está disponible; elige otra (tecla O)");
             return;
         }
 
@@ -561,12 +582,18 @@ public partial class GuildBootstrap
                 ReturnMissionToBoard(mission);
                 ShowFloatingNote(AdventurerMode
                     ? "Los aventureros elegidos ya no están listos; arma otro grupo desde el tablón"
-                    : "Los aventureros elegidos ya no están listos; elegí otra vez (tecla O)");
+                    : "Los aventureros elegidos ya no están listos; elige otra vez (tecla O)");
                 return;
             }
             departing.Add(npc);
         }
 
+        if (guild.IsBloodMoon && mission.IsDungeon && !mission.BloodMoon) // the moon they leave under counts, not the one they prepared under
+        {
+            guild.EmpowerForBloodMoon(mission);
+            outing = BuildGuildOuting(mission, partyMembers);
+        }
+        if (!SavedForSure()) return;
         bool isErrand = ErrandBoardTuning.IsPlayableErrand(mission);
         DisbandMissionRequests(mission, isErrand ? "el Jefe tomó el encargo" : "el Jefe tomó la mazmorra");
 
@@ -612,10 +639,32 @@ public partial class GuildBootstrap
         if (amount <= 0) return;
         int levels = guild.GainPlayerExperience(amount);
         string label = AdventurerMode ? $"Experiencia de {guild.PlayerAdventurer.ShownName}" : "Experiencia del Jefe";
+        if (levels == 0 && guild.PlayerAtTopLevel)
+        {
+            Log($"{label}: ya está en el nivel {guild.PlayerStats.Level}, el máximo {(AdventurerMode ? $"del rango {guild.PlayerAdventurer.Rank}" : "por ahora")}");
+            if (save) Save();
+            return;
+        }
         Log($"{label}: +{amount}" + (levels > 0 ? $" · ¡sube a nivel {guild.PlayerStats.Level}! ({levels * StatTuning.PointsPerLevel} puntos por repartir en Atributos y {levels} de pasiva en Habilidades)" : ""));
-        if (levels > 0 && guild.PendingSkillChoices > 0) Log("Tienes una habilidad nueva para elegir: Tab, pestaña Habilidades");
-        if (levels > 0) HudKit.ShowLevelUp(guild.PlayerStats.Level - levels, guild.PlayerStats.Level);
+        TellPlayerLevelUp(levels);
         if (save) Save();
+    }
+
+    void TellPlayerLevelUp(int levels)
+    {
+        if (levels <= 0) return;
+        if (guild.PendingSkillChoices > 0) Log("Tienes una habilidad nueva para elegir: Tab, pestaña Habilidades");
+        HudKit.ShowLevelUp(guild.PlayerStats.Level - levels, guild.PlayerStats.Level);
+    }
+
+    // The town lived the hours of the outing; the dish the player ate already ran down out there, second by second.
+    void AdvanceOutingTime(double seconds, Mission keep = null)
+    {
+        var meal = guild.PlayerAdventurer?.FoodBuff ?? guild.BossFoodBuff;
+        var left = new FoodBuffState();
+        left.CopyFrom(meal);
+        AdvanceDay((float)seconds, keep: keep);
+        meal.CopyFrom(left);
     }
 
     // Miner experience earned mining in a cave outing; logs 'Minero nivel N' on level up.
@@ -724,12 +773,14 @@ public partial class GuildBootstrap
             foreach (var a in partyOut) if (a != null) a.Blessed = false;
             if (guild.PlayerAdventurer != null) guild.PlayerAdventurer.Blessed = false;
             ReturnMissionToBoard(mission);
-            AdvanceDay((float)ret.ElapsedSeconds, keep: mission);
+            AdvanceOutingTime(ret.ElapsedSeconds, mission);
             guild.ClaimOutingDead(mission, fallen); // a settled outing does this inside SettleOuting
             Log($"Salida en persona · {mission.Name} · abandonada (el contrato vuelve al tablón; se pierde el botín que no entró en la mochila)");
             returnTitle = Loc.IsEnglish ? $"OUTING ABANDONED · [{mission.Rank}] {mission.Name}" : $"SALIDA ABANDONADA · [{mission.Rank}] {mission.Name}";
             if (guild.PlayerAdventurer is Adventurer abandonedPlayer && playerKillExperience > 0)
                 returnCompanionLines.Add(Loc.IsEnglish ? $"{abandonedPlayer.ShownName} (you): returned · +{playerKillExperience} XP · no pay" : $"{abandonedPlayer.ShownName} (tú): volvió · +{playerKillExperience} exp · sin paga");
+            else if (guild.PlayerAdventurer == null)
+                returnCompanionLines.Add(Loc.IsEnglish ? $"Guildmaster: returned · +{playerKillExperience} XP · no pay" : $"Jefe: volvió · +{playerKillExperience} exp · sin paga");
             for (int i = 0; i < partyOut.Length; i++)
             {
                 var a = partyOut[i];
@@ -769,7 +820,7 @@ public partial class GuildBootstrap
         guild.Board.Remove(mission);
         guild.ReleaseReserved(mission);
         RefreshBoards();
-        AdvanceDay((float)ret.ElapsedSeconds);
+        AdvanceOutingTime(ret.ElapsedSeconds);
 
         var copperBefore = new int[partyOut.Length];
         var levelBefore = new int[partyOut.Length];
@@ -860,10 +911,8 @@ public partial class GuildBootstrap
                     ? (Loc.IsEnglish ? $"Resources: {joined}{overflowNote}" : $"Recursos: {joined}{overflowNote}")
                     : (Loc.IsEnglish ? $"To storage (bag full): {joined}" : $"Al almacén (mochila llena): {joined}"));
             }
-            else if (AdventurerMode)
-            {
-                returnHaulLines.Add(Loc.T("Recursos: ninguno", "Resources: none"));
-            }
+            else if (AdventurerMode) // what fitted went straight to the bag, node by node
+                returnHaulLines.Add(Loc.T("Lo que hayas juntado está en tu mochila.", "Whatever you gathered is in your bag."));
 
             if (ret.Haul != null && ret.Haul.Weapons.Count > 0)
             {
@@ -878,12 +927,18 @@ public partial class GuildBootstrap
                     : (Loc.IsEnglish ? $"Weapons to storage (bag full): {joined}" : $"Armas al almacén (mochila llena): {joined}"));
             }
 
+            if (ret.Haul != null && ret.Haul.Armour.Count > 0) // always to the guild's store: nobody has one of their own
+            {
+                string joined = string.Join(", ", ret.Haul.Armour.ConvertAll(p => $"{GearText.Name(p)} [{DisplayText.Of(p.Rarity)}]"));
+                Log($"   Armaduras al almacén (no entraron en la mochila): {joined}");
+                returnHaulLines.Add(Loc.IsEnglish ? $"Armour to storage (bag full): {joined}" : $"Armaduras al almacén (mochila llena): {joined}");
+            }
+
             if (ret.Haul != null && ret.Haul.HasCore)
             {
                 var coreTier = CoreRules.RollTierForRank(mission.Rank, rng);
                 string shardId = CoreRules.ShardIdForTier(coreTier);
-                if (guild.PlayerGear.AddResource(shardId, 1) == 0)
-                    guild.Stock[shardId] = guild.Stock.TryGetValue(shardId, out int curShard) ? curShard + 1 : 1;
+                guild.PackOrStock(shardId, 1);
                 Log($"   +1 {CoreRules.ShardDisplayName(coreTier)} (todo el grupo recibió 1 fragmento · 3 = 1 núcleo)");
                 ReturnSummaryHasCrownBlock = true;
                 int repDelta = guild.Reputation - guildRepBefore;
@@ -925,7 +980,9 @@ public partial class GuildBootstrap
                     returnCompanionLines.Add(Loc.IsEnglish ? $"{a.ShownName}: returned · +{killXp} XP · no pay{lvlNote}" : $"{a.ShownName}: volvió · +{killXp} exp · sin paga{lvlNote}");
                 }
             }
-            if (playerAdv == null) returnCompanionLines.Insert(0, Loc.IsEnglish ? $"Guildmaster: returned · +{playerKillExperience} XP · no pay" : $"Jefe: volvió · +{playerKillExperience} exp · sin paga");
+            returnCompanionLines.Insert(0, Loc.IsEnglish
+                ? $"{(playerAdv == null ? "Guildmaster" : playerAdv.ShownName + " (you)")}: returned · +{playerKillExperience} XP · no pay"
+                : $"{(playerAdv == null ? "Jefe" : playerAdv.ShownName + " (tú)")}: volvió · +{playerKillExperience} exp · sin paga");
             returnHaulLines.Add(Loc.T("Sin paga; se pierde el botín que no entró en tu mochila (lo de la mochila sigue contigo).", "No pay; unbagged loot was lost (everything in your backpack was kept)."));
             foreach (var t in outcome.Stolen)
             {
@@ -958,7 +1015,7 @@ public partial class GuildBootstrap
         guild.ReleaseReserved(mission);
         RefreshBoards();
         double elapsedSeconds = ErrandBoardTuning.ElapsedOutingSeconds(errand, ret.ElapsedSeconds);
-        AdvanceDay((float)elapsedSeconds);
+        AdvanceOutingTime(elapsedSeconds);
 
         var playerAdv = guild.PlayerAdventurer;
         var settlementParty = new List<Adventurer>(partyOut.Length + 1);
@@ -1002,7 +1059,7 @@ public partial class GuildBootstrap
                     : 0;
         }
 
-        var surplus = ErrandBoardTuning.ComputeSurplus(errand, ret.ErrandGathered, errandOutcome.Result, ret.GroupFell);
+        var surplus = ErrandBoardTuning.ComputeSurplus(errand, ret.ErrandGathered, errandOutcome.Result, ret.GroupFell, ret.ErrandDone);
         bool bossAlone = settlementParty.Count == 0;
         int lootCopper = ret.GroupFell ? 0 : ret.ErrandLootCopper; // the group fell: what was found is lost, like the gathered items
         // The surplus is what the player picked up himself: it goes home in his own pack (CarryHome), not to the group.
@@ -1014,7 +1071,9 @@ public partial class GuildBootstrap
             if (string.IsNullOrEmpty(resourceId) || guild.Story?.FindResource(resourceId) == null) continue;
             carriedHome[resourceId] = (carriedHome.TryGetValue(resourceId, out int had) ? had : 0) + pair.Value;
         }
+        int shownLevel = guild.PlayerStats.Level;
         var outcome = guild.SettleErrand(settlementParty, mission, errandOutcome, fallen, null, null, rng, lootCopper, bossInPerson: true);
+        TellPlayerLevelUp(guild.PlayerStats.Level - shownLevel); // an adventurer's contract experience comes inside the settlement
         var carried = guild.CarryHome(carriedHome);
 
         int KillXp(int slot) => ret.CompanionExperience != null && slot < ret.CompanionExperience.Length
@@ -1053,7 +1112,7 @@ public partial class GuildBootstrap
         }
         else
         {
-            int wagesPaid = livingParty.Count > 0 ? totalPaid : 0;
+            int wagesPaid = livingParty.Count > 0 || outcome.BossPay > 0 ? totalPaid : 0; // the Boss alone takes a wage too
             Log($"Encargo · {mission.Name} · {DisplayText.Of(outcome.Result)} · la Corona pagó {Currency.Format(outcome.Profit + wagesPaid)}, quedan {Currency.Format(outcome.Profit)} al gremio"
                 + Withholding(debtBefore) + TavernNote(outcome));
         }
@@ -1123,8 +1182,8 @@ public partial class GuildBootstrap
         }
         if (carried.ResourcesToBackpack.Count == 0 && carried.ResourcesToStorage.Count == 0)
             returnHaulLines.Add(ret.GroupFell
-                ? Loc.T("No trajiste nada: el grupo cayó y se perdió lo recogido.", "Nothing brought back: the party fell and gathered items were lost.")
-                : Loc.T("No trajiste nada.", "Nothing brought back."));
+                ? Loc.T("El grupo cayó y se perdió lo recogido para el encargo. Lo de tu mochila sigue contigo.", "The party fell and what was gathered for the errand is lost. What was in your bag is still yours.")
+                : Loc.T("Sin sobrante del encargo. Lo de tu mochila sigue contigo.", "Nothing left over from the errand. What is in your bag is still yours."));
         if (lootCopper > 0 && (survivors.Count > 0 || bossAlone))
         {
             string to = bossAlone ? Loc.T("a tu bolsa", "to your purse") : Loc.T("repartido en el grupo", "split with the party");

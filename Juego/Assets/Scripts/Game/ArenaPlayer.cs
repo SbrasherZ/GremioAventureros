@@ -125,7 +125,7 @@ public sealed partial class ArenaPlayer : MonoBehaviour
     float kiAtCast;
     public float Health { get; private set; }
     bool ShieldOrHeavy => Loadout != null && (Loadout.HasShield || Loadout.WeightClass == WeightClass.Heavy);
-    public float MaxHealth => StatRules.MaxHealth(Stats) * Passives.MaxHealthFactor(ShieldOrHeavy) * Sheet.Factor(HiddenStat.MaxHealth);
+    public float MaxHealth => StatRules.MaxHealth(Stats) * Passives.MaxHealthFactor(ShieldOrHeavy) * Sheet.Factor(HiddenStat.MaxHealth) * CurrentSurvival().MaxHealthMult;
     public bool GodMode;       // hits land and are shown but take no health (the scripted bot)
     public bool InputEnabled = true;
     // The weapon put away or in the hand (author, 2026-11-28). Outside it starts put away and the first click draws it.
@@ -184,7 +184,7 @@ public sealed partial class ArenaPlayer : MonoBehaviour
     public bool Whiffed { get; private set; }      // the heavy in recovery missed: goblins punish it
     public bool InHeavyRecovery => Current == Action.Heavy && Progress > CombatTuning.HeavyHitAt;
     public bool Attacking => Current is Action.Swing or Action.Heavy;
-    public bool Invulnerable => Current == Action.Dodge && ActionTime < StatRules.DodgeInvulnerable(Stats, Passives.DodgeInvulnerableBonus);
+    public bool Invulnerable => Current == Action.Dodge && (pendingDashRecipe != null || ActionTime < StatRules.DodgeInvulnerable(Stats, Passives.DodgeInvulnerableBonus)); // Paso Fugaz: all the way through
     public bool Alive => Current != Action.Dead;
     public float HorizontalSpeed { get; private set; }
     public float TurnRate { get; private set; }
@@ -596,10 +596,11 @@ public sealed partial class ArenaPlayer : MonoBehaviour
     void OnEnemyKilled(ArenaEnemy e)
     {
         if (!Alive || !e || e.Ally || e.Dueling) return;
+        TryContagion(e); // the curse is the player's, whoever lands the last blow
+        if (e.FelledByCompanion) return;
         Combo.Register(StyleEvent.Kill, e.Spec.IsBoss ? 2f : e.Spec.Elite != EliteKind.None ? 1.5f : 1f);
         float vig = WeaponPassives.VigorOnKill;
         if (vig > 0f) Vigor.Gain(vig);
-        TryContagion(e);
         if (inPlayerBlow) { killedInBlow = true; return; }
         TryVanish();
     }
@@ -652,13 +653,18 @@ public sealed partial class ArenaPlayer : MonoBehaviour
             if (arena.Enemies[i]) arena.Enemies[i].OnStealthEnded();
     }
 
+    void RefundSkill(int slot)
+    {
+        float hp = Health;
+        Skills.Refund(slot, SkillVigor, ref hp, MaxHealth, Mana, Ki);
+        Health = hp;
+    }
+
     void Reset(Action a, bool refund = true)
     {
         if (refund && a != Action.Dead && Cast != null && Cast.Landed == 0 && castSlot >= 0)
         {
-            float hp = Health;
-            Skills.Refund(castSlot, SkillVigor, ref hp, MaxHealth, Mana, Ki);
-            Health = hp;
+            RefundSkill(castSlot);
             Note?.Invoke($"{DisplayText.Skill(Cast.Recipe)}: casteo cortado, se puede volver a lanzar");
         }
         Current = a;
@@ -815,7 +821,7 @@ public sealed partial class ArenaPlayer : MonoBehaviour
                         Guard(mouse);
                     }
                     if (keyboard.uKey.wasPressedThisFrame && Current == Action.Idle && !Blocking && Cast == null && Loadout.MainProfile.Family != WeaponFamily.Gauntlets) Sheath.Toggle();
-                    if (keyboard.gKey.wasPressedThisFrame && Current == Action.Idle && WeaponActive.Ready && Loadout?.Main != null && WeaponActiveRules.ForWeapon(Loadout.Main) is WeaponActiveSpec act)
+                    if (keyboard.gKey.wasPressedThisFrame && Current == Action.Idle && Sheath.Ready && !arena.CarryingCargo && WeaponActive.Ready && Loadout?.Main != null && WeaponActiveRules.ForWeapon(Loadout.Main) is WeaponActiveSpec act)
                         TriggerWeaponActive(act);
                     if (keyboard.spaceKey.wasPressedThisFrame) Dodge(move, now);
                 }
@@ -1349,6 +1355,8 @@ public sealed partial class ArenaPlayer : MonoBehaviour
             if (d.sqrMagnitude > rSq) continue;
             if (act.Index == 0 && d.sqrMagnitude > 0.25f && Vector3.Angle(Forward, d) > WeaponActiveTuning.DimensionalHalfAngle) continue;
             e.Hurt(baseDmg, callout);
+            if (!e.Alive && !arena.PracticeArena && Loadout?.Main != null)
+                WeaponHistoryRules.RecordKill(Loadout.Main, e.Spec.IsBoss, ArenaBootstrap.BossGuild?.PlayerLook?.Name, arena.ActiveOuting?.Mission?.Name);
             if (act.Inflicts is Status st) e.Afflict(st);
             hitCount++;
         }
@@ -1765,7 +1773,9 @@ public sealed partial class ArenaPlayer : MonoBehaviour
     // The living enemy a homing skill marks: the one closest to the crosshair within its range (SkillRules.Mark).
     ArenaEnemy MarkFor(SkillRecipe r)
     {
-        var alive = arena.Enemies.FindAll(e => e && e.Alive && !e.Ally);
+        bool leaps = r.Has(SkillEffectKind.BlinkBehind); // it goes there: the way has to be open, not just in sight
+        var alive = arena.Enemies.FindAll(e => e && e.Alive && !e.Ally
+            && (leaps ? arena.HasClearLine(transform.position, e.transform.position) : arena.HasClearSight(transform.position, e.transform.position)));
         var candidates = alive.ConvertAll(e =>
         {
             var d = e.transform.position - cam.position;
@@ -1796,7 +1806,14 @@ public sealed partial class ArenaPlayer : MonoBehaviour
         float points = SkillRules.BarrierPoints(r, Mana.Max, healPower);
         string skillName = DisplayText.Skill(r);
         bool up = ally ? ally.Shield(points, r.Duration, "Jefe") : Shield(points, r.Duration);
-        if (!up) { Note?.Invoke($"{skillName}: ya hay una barrera más fuerte"); return; }
+        if (!up)
+        {
+            // Nothing happened, so nothing is paid (unless the skill did something else besides).
+            int slot = System.Array.IndexOf(Skills.Slots, r);
+            if (slot >= 0 && !SkillRules.Heals(r) && !SkillRules.Cleanses(r)) RefundSkill(slot);
+            Note?.Invoke($"{skillName}: ya hay una barrera más fuerte");
+            return;
+        }
         if (ally) arena.Floating(ally, $"barrera {points:0}", CombatFx.PureTint);
         Note?.Invoke(ally ? $"{skillName}: barrera de {points:0} en {ally.Name}, {r.Duration:0} s" : $"{skillName}: barrera de {points:0}, {r.Duration:0} s");
     }
@@ -1890,6 +1907,18 @@ public sealed partial class ArenaPlayer : MonoBehaviour
     // Where the crosshair's ray meets the ground (terrain height when relief is active, else y = 0), at most max metres away on the flat.
     Vector3 GroundPoint(float max)
     {
+        var at = AimedGround(max);
+        if (!arena || arena.HasClearSight(transform.position, at)) return at;
+        for (float share = 0.9f; share > 0.05f; share -= 0.1f) // it lands on this side of the wall
+        {
+            var nearer = Vector3.Lerp(transform.position, at, share);
+            if (arena.HasClearSight(transform.position, nearer)) return arena.OnGround(nearer);
+        }
+        return arena.OnGround(transform.position);
+    }
+
+    Vector3 AimedGround(float max)
+    {
         var f = cam.forward;
         float flat = new Vector2(f.x, f.z).magnitude;
         if (arena && arena.Cave != null && arena.Cave.Relief)
@@ -1962,7 +1991,7 @@ public sealed partial class ArenaPlayer : MonoBehaviour
         float nearestDistance = float.MaxValue;
         foreach (var e in arena.Enemies.ToArray()) // a kill may spawn more (a slime splits)
         {
-            if (!e || !e.Alive || e.Ally) continue;
+            if (!e || !e.Alive || e.Ally || !arena.HasClearSight(origin, e.transform.position)) continue; // no skill goes through a wall
             var d = e.transform.position - origin;
             d.y = 0;
             if (r.Shape == SkillShape.Line)
@@ -2290,8 +2319,10 @@ public sealed partial class ArenaPlayer : MonoBehaviour
             ForceFastStandUp();
         }
         if (CombatRules.Shoves(a) && result != DefenceResult.Blocked && from && !(Current is Action.Airborne or Action.Down)) KnockedBy(from, a, d);
+        float healthBefore = Health;
         if (taken > 0) Damage(taken, from);
-        if (taken > 0 && from && EliteAffixRules.Has(from.Affixes, EliteAffix.Vampiric)) from.Regenerate(taken * EliteAffixTuning.VampiricHealShare);
+        float lost = healthBefore - Health; // what a barrier took feeds nobody
+        if (lost > 0 && from && EliteAffixRules.Has(from.Affixes, EliteAffix.Vampiric)) from.Regenerate(lost * EliteAffixTuning.VampiricHealShare);
         if (doRiposte && activeRiposte != null)
         {
             Note?.Invoke($"{DisplayText.Skill(activeRiposte)}: ¡contraataque!");

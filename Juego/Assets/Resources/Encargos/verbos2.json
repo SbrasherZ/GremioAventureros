@@ -81,7 +81,7 @@
       ],
       "Bodies": [
         "Una manada grande ronda las {@farm} buscando abrir el aprisco. Vayan al portón de madera, inicien la defensa cuando estén listos y rechacen a los lobos.",
-        "El portón del corral en {@zone} no aguanta otra embestida. Quédenle cerca y espanten cada oleada antes de que rompan las tablas.",
+        "El portón del corral en {@zone} no aguanta otra embestida. Quédense cerca y espanten cada oleada antes de que rompan las tablas.",
         "Las ovejas están encerradas en el {@clearing}, pero los lobos ya tantean la entrada. Defiendan el portón hasta que se cansen y se retiren."
       ]
     },
@@ -221,7 +221,7 @@
           "Clues": [
             "Pisadas de botas con tachas de hierro saliendo juntas rumbo al monte.",
             "Un retazo de capa sucia y una hebilla rota junto al portillo abierto.",
-            "Cuerda cortada a cuchillo y una hacha mellada tirada entre los yuyos.",
+            "Cuerda cortada a cuchillo y un hacha mellada tirada entre los yuyos.",
             "Restos de fogón frío y huesos asados con filo de navaja en el claro."
           ]
         },
