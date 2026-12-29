@@ -135,6 +135,8 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
     public bool OutingLost => outingState == OutingState.Lost;
     public bool OutingEnded => outingState is OutingState.Won or OutingState.Lost or OutingState.Abandoned;
     public bool CoreRecoveredReadyToExit { get; private set; }
+    // The rooms still answer to E: until the outing ends and, with the core taken, until the player leaves with L.
+    bool CanExplore => outingState == OutingState.RoomActive || (CoreRecoveredReadyToExit && outingState == OutingState.Won);
     // Test equipment and levels (Alt + number, panel C) belong here only, never in a real outing.
     public bool PracticeArena => !IsGuildOuting && !InSiege;
     bool IsGuildOuting => ActiveOuting != null && !ActiveOuting.IsTest && !InStandaloneCrypt;
@@ -253,7 +255,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         if (ActiveOuting != null)
         {
             UpdateCryptFade();
-            if (outingState == OutingState.RoomActive || (CoreRecoveredReadyToExit && outingState == OutingState.Won))
+            if (CanExplore)
             {
                 if (CoreRecoveredReadyToExit && Keyboard.current != null && Keyboard.current.lKey.wasPressedThisFrame)
                 {
@@ -1312,6 +1314,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
             Note(Loc.T("Derrota", "Defeat"));
             return;
         }
+        if (InSiege) return; // TickSiege moves the fight to the town, or ends it there: no practice wave to restart
         Banner(Loc.T("Has caído. La oleada empieza de nuevo…", "You fell. Restarting wave…"), 2.5f);
         restartAt = Time.unscaledTime + 2.5f;
     }
