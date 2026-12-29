@@ -19,6 +19,7 @@ public partial class GuildBootstrap
     int pendingNewGameSlot = -1;   // where the new game goes; NewGame moves to it
     readonly string[] slotLines = new string[SaveSlotCount];
     readonly bool[] slotFilled = new bool[SaveSlotCount];
+    readonly bool[] slotLost = new bool[SaveSlotCount]; // neither the save nor the one before it can be read
 
     static int CurrentSaveSlot => Mathf.Clamp(PlayerPrefs.GetInt(SaveSlotPref, 0), 0, SaveSlotCount - 1);
 
@@ -44,24 +45,37 @@ public partial class GuildBootstrap
     {
         for (int i = 0; i < SaveSlotCount; i++)
         {
-            slotFilled[i] = false;
+            slotFilled[i] = slotLost[i] = false;
             slotLines[i] = Loc.T("Vacía", "Empty");
             string path = SaveSlotPath(i);
             if (!File.Exists(path)) continue;
-            try
+            slotFilled[i] = true;
+            // Loading a save that cannot be read falls back to the one before it (SaveFormat.Load): the slot says so.
+            if (SlotLine(path) is string line) slotLines[i] = line;
+            else if (SlotLine(path + ".bak") is string before) slotLines[i] = before + Loc.T(" (guardado anterior)", " (previous save)");
+            else
             {
-                var d = SaveFormat.Read(File.ReadAllText(path));
-                string name = string.IsNullOrWhiteSpace(d.GuildName) ? Guild.DefaultGuildName : d.GuildName;
-                string mode = d.StreamerMode ? Loc.T("Modo Streamer", "Streamer mode") : Loc.T("Un jugador", "Single-player");
-                slotLines[i] = Loc.T($"«{name}» · Rango {d.GuildRank} · {mode}", $"\"{name}\" · Rank {d.GuildRank} · {mode}");
-                slotFilled[i] = true;
+                slotLost[i] = true;
+                slotLines[i] = Loc.T("Partida dañada: no se puede cargar", "Corrupted save: it cannot be loaded");
             }
-            catch (System.Exception e)
-            {
-                Debug.LogWarning($"Could not read save slot {i + 1}: {e.Message}");
-                slotLines[i] = Loc.T("Partida dañada", "Corrupted save");
-                slotFilled[i] = true;
-            }
+        }
+    }
+
+    // What a slot shows of a save, or null when there is none to read.
+    static string SlotLine(string path)
+    {
+        if (!File.Exists(path)) return null;
+        try
+        {
+            var d = SaveFormat.Read(File.ReadAllText(path));
+            string name = string.IsNullOrWhiteSpace(d.GuildName) ? Guild.DefaultGuildName : d.GuildName;
+            string mode = d.StreamerMode ? Loc.T("Modo Streamer", "Streamer mode") : Loc.T("Un jugador", "Single-player");
+            return Loc.T($"«{name}» · Rango {d.GuildRank} · {mode}", $"\"{name}\" · Rank {d.GuildRank} · {mode}");
+        }
+        catch (System.Exception e)
+        {
+            Debug.LogWarning($"Could not read the save {path}: {e.Message}");
+            return null;
         }
     }
 
@@ -104,7 +118,7 @@ public partial class GuildBootstrap
         for (int i = 0; i < SaveSlotCount; i++)
         {
             bool inPlay = i == CurrentSaveSlot && GameInPlay;
-            bool usable = slotAction != SlotAction.Load || slotFilled[i];
+            bool usable = slotAction != SlotAction.Load || (slotFilled[i] && !slotLost[i]);
             string head = Loc.T($"Ranura {i + 1}{(inPlay ? "  (en juego)" : "")}", $"Slot {i + 1}{(inPlay ? "  (active)" : "")}");
             if (GUILayout.Button($"{head}\n{slotLines[i]}", usable ? UiTheme.Button : UiTheme.ButtonOff, GUILayout.Height(slotH)) && usable)
             {
@@ -123,20 +137,49 @@ public partial class GuildBootstrap
         }
     }
 
+    // The last write failed: told once, until one works again.
+    public bool SaveFailing { get; private set; }
+
+    // Before leaving the scene, which boots again from the save: with none written, what was played since the last one would be lost.
+    bool SavedForSure()
+    {
+        SaveFailing = false; // a failure here is always told
+        Save();
+        return !SaveFailing;
+    }
+
+    void WriteSave(SaveData data)
+    {
+        try
+        {
+            Repository.Write(SaveFormat.Write(data));
+            SaveFailing = false;
+        }
+        catch (System.Exception e)
+        {
+            Debug.LogWarning($"Could not save the game: {e.Message}");
+            if (!SaveFailing) ShowFloatingNote(Loc.T("No se pudo guardar la partida: revisa el espacio en el disco", "The game could not be saved: check your free disk space"));
+            SaveFailing = true;
+        }
+    }
+
     void ActOnSlot(int slot)
     {
         switch (slotAction)
         {
             case SlotAction.Save:
+                int before = CurrentSaveSlot;
                 UseSaveSlot(slot);
-                Save();
+                bool saved = SavedForSure();
+                if (!saved) UseSaveSlot(before); // the game goes on in the slot that holds it
                 RefreshSaveSlots();
-                ShowFloatingNote(Loc.T($"Partida guardada en la ranura {slot + 1}", $"Saved to slot {slot + 1}"));
+                if (saved) ShowFloatingNote(Loc.T($"Partida guardada en la ranura {slot + 1}", $"Saved to slot {slot + 1}"));
                 break;
             case SlotAction.Load:
                 LoadSaveSlot(slot);
                 break;
             case SlotAction.NewGame:
+                if (GameInPlay && slot != CurrentSaveSlot && !SavedForSure()) break;
                 pendingNewGameSlot = slot;
                 pausePage = PausePage.Main;
                 OpenCreator(fromPause: showPause);
@@ -147,7 +190,7 @@ public partial class GuildBootstrap
     void LoadSaveSlot(int slot)
     {
         if (showMainMenu && slot == CurrentSaveSlot && loadedFromSave) { CloseMainMenuAndResume(); return; } // already the one loaded
-        if (GameInPlay && slot != CurrentSaveSlot) Save(); // the game left behind stays in its own slot; reloading the one in play rolls back to its last save
+        if (GameInPlay && slot != CurrentSaveSlot && !SavedForSure()) return; // the game left behind stays in its own slot; reloading the one in play rolls back to its last save
         UseSaveSlot(slot);
         Time.timeScale = 1f;
         Paused = false;

@@ -199,7 +199,8 @@ public static class BoardNotices
     }
 
     static string DaysLine(int daysLeft) =>
-        daysLeft <= 0 ? "Vence hoy"
+        daysLeft == ContractList.NoDeadline ? "Sin plazo"
+        : daysLeft <= 0 ? "Vence hoy"
         : daysLeft == 1 ? "Queda 1 día"
         : $"Quedan {daysLeft} días";
 

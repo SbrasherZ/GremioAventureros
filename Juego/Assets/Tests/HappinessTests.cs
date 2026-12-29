@@ -162,6 +162,29 @@ namespace AdventurersGuild.Core.Tests
         }
 
         [Test]
+        public void EachWeekEveryoneForgetsOneSnub()
+        {
+            var g = new Guild { Day = 1 };
+            var a = With("Ana", 90);
+            a.Grudges = 2;
+            g.Adventurers.Add(a);
+            var rng = new Random(4);
+            int Pass(int days)
+            {
+                for (int i = 0; i < days; i++)
+                {
+                    a.Happiness = 90;
+                    g.Advance(Guild.DaySeconds, rng, (r, d, n) => "Contrato");
+                }
+                return a.Grudges;
+            }
+            Assert.LessOrEqual(DoorKnock.Regard(a), DoorKnock.RivalRegard, "two of them: the door stays shut");
+            Assert.AreEqual(1, Pass(Guild.GrudgeForgetDays));
+            Assert.AreEqual(0, Pass(Guild.GrudgeForgetDays));
+            Assert.AreEqual(0, Pass(Guild.GrudgeForgetDays));
+        }
+
+        [Test]
         public void TraitsWeighTheEvents()
         {
             var g = new Guild();

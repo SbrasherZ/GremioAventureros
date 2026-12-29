@@ -57,7 +57,7 @@
 "Te traje un sombrero para el sol de la pradera.",
 "Es enorme. Parezco un hongo.",
 "Un hongo precioso, el más bonito del bosque.",
-"Qué casualidad, tú pareces un tonto adorable."
+"Qué casualidad, tú pareces un{aOtro} tont{oOtro} adorable."
 ]
 },
 {
@@ -81,7 +81,7 @@
 "Vi a otro aventurero invitándote a una taberna.",
 "Le dije que no. Ya tengo plan.",
 "¿Con quién?",
-"Contigo, bobo. Siempre es contigo."
+"Contigo, bob{oOtro}. Siempre es contigo."
 ]
 },
 {
@@ -139,7 +139,7 @@
 "afinidadMax": 100,
 "lineas": [
 "Perdona que sea tan pegajos{o}.",
-"No eres pegajos{o}, eres cálid{o}.",
+"No eres pegajos{oOtro}, eres cálid{oOtro}.",
 "¿Es lo mismo?",
 "No, pero me gusta más tu versión."
 ]
@@ -164,7 +164,7 @@
 "lineas": [
 "Anoche me quedé despiert{o} escuchando la lluvia.",
 "¿Y yo no te acompañé?",
-"Ibas dormid{o} al lado, y roncabas muy bajito.",
+"Ibas dormid{oOtro} al lado, y roncabas muy bajito.",
 "Eso no es cierto. ¿Es cierto?"
 ]
 },
@@ -211,8 +211,8 @@
 "afinidadMax": 100,
 "lineas": [
 "¿Por qué me miras así?",
-"Porque estás despeinad{o} y te ves precios{o}.",
-"Me peiné con la mano, no seas exagerad{o}.",
+"Porque estás despeinad{oOtro} y te ves precios{oOtro}.",
+"Me peiné con la mano, no seas exagerad{oOtro}.",
 "No exagero. Dame que te acomodo un mechón."
 ]
 },
@@ -246,7 +246,7 @@
 "afinidadMin": 60,
 "afinidadMax": 100,
 "lineas": [
-"Mañana tengo la prueba de ascenso y estoy muerto de nervios.",
+"Mañana tengo la prueba de ascenso y estoy muert{o} de nervios.",
 "Respira. Vas a estar genial.",
 "¿Y si fallo?",
 "Pues te invito a cenar igual. Con postre."

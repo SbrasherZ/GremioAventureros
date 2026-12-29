@@ -251,6 +251,11 @@ namespace AdventurersGuild.Core.Tests
                 carcass.Contents.Select(c => c.ItemId));
             Assert.IsNull(felled.OpenLoot(idx), "skinned once");
 
+            // "+35% cobre encontrado en salidas" (titles, pets, the Gold Rush) paid the bare coins on every errand.
+            int had = felled.LootCopper;
+            var purse = felled.OpenLoot(felled.AddLoot(new LootNode { Copper = 20 }), copperFactor: 1.35f);
+            Assert.AreEqual((27, had + 27), (purse.Copper, felled.LootCopper), "what the pickup says is what goes home");
+
             Assert.Throws<ArgumentException>(() => ErrandLibrary.Parse(new[] { Json("", "{ 'Do': 'beast', 'Item': 'dragon', 'Min': 1, 'Max': 1 }") }),
                 "a beast goal names only a known beast");
         }
