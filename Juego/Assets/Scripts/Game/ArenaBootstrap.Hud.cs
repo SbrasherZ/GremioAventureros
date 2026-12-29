@@ -798,7 +798,7 @@ public sealed partial class ArenaBootstrap
         {
             float w = Screen.width;
             float barW = HudKit.Px(400f), barH = HudKit.Px(14f), topY = HudKit.Px(12f), titleH = HudKit.Px(30f);
-            string bossTagText = boss.Spec.Duelist != null ? $"JEFE · nv {boss.Spec.Duelist.Stats.Level}" : Loc.T("JEFE", "BOSS");
+            string bossTagText = boss.Spec.Duelist != null ? $"{Loc.T("JEFE · nv", "BOSS · Lv.")} {boss.Spec.Duelist.Stats.Level}" : Loc.T("JEFE", "BOSS");
             float nameW = HudKit.Measure(boss.Name, 22f, true).x, tagW = HudKit.Measure(bossTagText, 13f, true).x + HudKit.Px(13f * 1.3f);
             float rowX = (w - nameW - tagW - HudKit.Px(12f)) * 0.5f;
             HudKit.Tag(rowX, topY + HudKit.Px(5f), bossTagText, 13f, HudKit.Danger, Color.white);
