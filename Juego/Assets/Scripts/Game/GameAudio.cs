@@ -540,17 +540,17 @@ public sealed class GameAudio : MonoBehaviour
     }
 
     // The guild tells what happens only as lines of its log; the jingles hang from their wording.
-    // shortcut: tied to the Spanish text of GuildBootstrap's Log calls, upgrade to a typed event if those lines get reworded.
+    // shortcut: tied to the text of GuildBootstrap's Log calls (most are Spanish in both languages), upgrade to a typed event if those lines get reworded.
     void OnGuildLog(string line)
     {
         if (string.IsNullOrEmpty(line)) return;
         string key =
-            line.Contains("sube a nivel") || line.Contains("Aprendiste") ? Snd.LevelUp
-            : line.Contains("Falta dinero") || line.Contains("No se pudo") || line.Contains("está llena") || line.Contains("no presta") ? Snd.UiError
+            line.Contains("sube a nivel") || line.Contains("Aprendiste") || line.StartsWith("Learned ") ? Snd.LevelUp
+            : line.Contains("Falta dinero") || line.StartsWith("Not enough coin") || line.Contains("No se pudo") || line.Contains("está llena") || line.Contains("no presta") ? Snd.UiError
             : line.Contains("volvió") || line.Contains("vuelve ·") ? Snd.GroupReturn
             : line.Contains("cumplido") || line.Contains("Terminó la obra") ? Snd.QuestComplete
             : line.Contains("Misión lista") || line.Contains("aprueba el grupo") ? Snd.QuestAccept
-            : line.Contains("compró") || line.Contains("pagó") || line.Contains("Botín en cobre") || line.Contains("prestó") ? Snd.Coins
+            : line.Contains("compró") || line.Contains("pagó") || line.Contains(" bought ") || line.Contains(" paid ") || line.Contains("Botín en cobre") || line.Contains("prestó") ? Snd.Coins
             : null;
         if (key == null) return;
         if (lastNoticeAt.TryGetValue(key, out float at) && Time.unscaledTime - at < RepeatGuardSeconds) return;

@@ -171,7 +171,8 @@ public partial class GuildBootstrap
         if (grantedGold)
         {
             Log($"La Corona entregó {Currency.Format(Guild.StartingCopper)} como capital inicial del gremio", LogTab.Town);
-            ShowFloatingNote($"Tutorial saltado. Recibiste {Currency.Format(Guild.StartingCopper)} y " + (guild.StreamerMode ? "tus viewers ya pueden entrar con !unirse." : "los aventureros ya empiezan a llegar."));
+            ShowFloatingNote(Loc.T($"Tutorial saltado. Recibiste {Currency.Format(Guild.StartingCopper)} y ", $"Tutorial skipped. You received {Currency.Format(Guild.StartingCopper)} and ")
+                + (guild.StreamerMode ? Loc.T("tus viewers ya pueden entrar con !unirse.", "your viewers can now come in with !unirse.") : Loc.T("los aventureros ya empiezan a llegar.", "the adventurers are on their way.")));
         }
         BeginStaggeredArrivals();
         if (TutorialOverlaysClear)
@@ -216,7 +217,7 @@ public partial class GuildBootstrap
                     if (grantedNow)
                     {
                         Log($"La Corona entregó {Currency.Format(Guild.StartingCopper)} como capital inicial del gremio", LogTab.Town);
-                        ShowFloatingNote($"Recibiste 5 de plata ({Currency.Format(Guild.StartingCopper)}) para la caja del gremio.");
+                        ShowFloatingNote(Loc.T($"Recibiste 5 de plata ({Currency.Format(Guild.StartingCopper)}) para la caja del gremio.", $"You received 5 silver ({Currency.Format(Guild.StartingCopper)}) for the guild's till."));
                     }
                     BeginStaggeredArrivals();
                     tutorialLineIndex = 0;
@@ -426,6 +427,7 @@ public partial class GuildBootstrap
 
     string[] TutorialLinesFor(TutorialStep step)
     {
+        if (Loc.IsEnglish) return TutorialLinesEn(step);
         var profile = KingdomAdvisors.For(guild.Kingdom);
         string guildName = string.IsNullOrWhiteSpace(guild?.Name) ? Guild.DefaultGuildName : guild.Name;
         string realmPhrase = guild != null && Kingdoms.IsPlayable(guild.Kingdom)
@@ -492,7 +494,8 @@ public partial class GuildBootstrap
 
     string TutorialNextButtonLabel(TutorialStep step, bool lastLine)
     {
-        if (!lastLine) return "Siguiente";
+        if (!lastLine) return Loc.T("Siguiente", "Next");
+        if (Loc.IsEnglish) return TutorialNextButtonEn(step);
         return step switch
         {
             TutorialStep.Welcome => "Ir al cristal",
@@ -610,10 +613,10 @@ public partial class GuildBootstrap
             $"{profile.Name}", tutorialNameStyle);
 
         GUI.Label(new Rect(box.xMax - pad - skipW - Mathf.Round(80f * s), box.y + pad, Mathf.Round(72f * s), headerH),
-            $"Paso {TutorialStepNumber(step)}/{TutorialTotalSteps}", tutorialStepStyle);
+            $"{Loc.T("Paso", "Step")} {TutorialStepNumber(step)}/{TutorialTotalSteps}", tutorialStepStyle);
 
         var skipRect = new Rect(box.xMax - pad - skipW, box.y + pad, skipW, Mathf.Round(28f * s));
-        if (GUI.Button(skipRect, "Saltar tutorial", UiTheme.Button))
+        if (GUI.Button(skipRect, Loc.T("Saltar tutorial", "Skip tutorial"), UiTheme.Button))
             tutorialSkipConfirm = true;
 
         float bodyTop = box.y + pad + headerH + Mathf.Round(8f * s);
@@ -621,9 +624,7 @@ public partial class GuildBootstrap
         float bodyH = Mathf.Max(40f, footerY - bodyTop - Mathf.Round(6f * s));
         CoinIcons.Label(new Rect(textX, bodyTop, textW, bodyH), bodyText, tutorialBodyStyle);
 
-        string keyHint = lines.Length > 1
-            ? $"({clampedIndex + 1}/{lines.Length}) · Espacio o Enter para continuar"
-            : "Espacio o Enter para continuar";
+        string keyHint = (lines.Length > 1 ? $"({clampedIndex + 1}/{lines.Length}) · " : "") + Loc.T("Espacio o Enter para continuar", "Space or Enter to go on");
         GUI.Label(new Rect(textX, footerY, Mathf.Max(80f, textW - nextW - 10f), btnH), keyHint, UiTheme.WindowSmall);
 
         string nextLabel = TutorialNextButtonLabel(step, clampedIndex + 1 >= lines.Length);
@@ -659,7 +660,7 @@ public partial class GuildBootstrap
                 {
                     body = "Acércate al Cristal de vocación, frente al círculo, y aprieta E para elegir tu clase. (Esc → Saltar tutorial)";
                     markerWorld = GuildHall.CrystalSpot + Vector3.up * CrystalMarkerHeight;
-                    markerLabel = $"▼ Cristal de vocación · {CrystalDistance:0} m";
+                    markerLabel = $"▼ {Loc.T("Cristal de vocación", "Vocation Crystal")} · {CrystalDistance:0} m";
                     hideMarker = AtClassCrystal;
                 }
                 break;
@@ -678,7 +679,7 @@ public partial class GuildBootstrap
                         Vector3 d = GuildHall.BossChairSpot - player.transform.position;
                         d.y = 0f;
                         markerWorld = GuildHall.BossChairSpot + Vector3.up * TutorialBossChairMarkerHeight;
-                        markerLabel = $"▼ Oficina del Jefe · {d.magnitude:0} m";
+                        markerLabel = $"▼ {Loc.T("Oficina del Jefe", "Guildmaster's office")} · {d.magnitude:0} m";
                         hideMarker = AtBossChair;
                     }
                 }
@@ -694,6 +695,7 @@ public partial class GuildBootstrap
             default:
                 return;
         }
+        if (Loc.IsEnglish) (title, body) = TutorialHintEn(guild.Tutorial.Step);
 
         GUI.Box(box, GUIContent.none, UiTheme.Window);
         float x = box.x + pad;
@@ -737,18 +739,20 @@ public partial class GuildBootstrap
         GUI.Box(window, GUIContent.none, UiTheme.Window);
 
         var inner = new Rect(window.x + pad, window.y + pad, w - pad * 2f, h - pad * 2f);
-        UiTheme.FitLabel(new Rect(inner.x, inner.y, inner.width, 28f * s), "Saltar tutorial", UiTheme.WindowTitle);
+        UiTheme.FitLabel(new Rect(inner.x, inner.y, inner.width, 28f * s), Loc.T("Saltar tutorial", "Skip tutorial"), UiTheme.WindowTitle);
         string msg = guild != null && !guild.Tutorial.GoldGranted
-            ? $"¿Seguro que quieres saltar el tutorial? Vas a recibir las 5 de plata iniciales ({Currency.Format(Guild.StartingCopper)}) y los aventureros empezarán a llegar al gremio."
-            : "¿Seguro que quieres saltar el resto del tutorial? Los aventureros empezarán a llegar al gremio de inmediato.";
+            ? Loc.T($"¿Seguro que quieres saltar el tutorial? Vas a recibir las 5 de plata iniciales ({Currency.Format(Guild.StartingCopper)}) y los aventureros empezarán a llegar al gremio.",
+                $"Skip the tutorial? You will receive the first 5 silver ({Currency.Format(Guild.StartingCopper)}) and the adventurers will start arriving at the guild.")
+            : Loc.T("¿Seguro que quieres saltar el resto del tutorial? Los aventureros empezarán a llegar al gremio de inmediato.",
+                "Skip the rest of the tutorial? The adventurers will start arriving at the guild right away.");
         CoinIcons.Label(new Rect(inner.x, inner.y + 38f * s, inner.width, inner.height - btnH - 46f * s), msg, tutorialBodyStyle);
 
         float gap = Mathf.Round(10f * s);
         float btnW = (inner.width - gap) * 0.5f;
         float btnY = inner.yMax - btnH;
-        if (GUI.Button(new Rect(inner.x, btnY, btnW, btnH), "Sí, saltar", UiTheme.Button))
+        if (GUI.Button(new Rect(inner.x, btnY, btnW, btnH), Loc.T("Sí, saltar", "Yes, skip"), UiTheme.Button))
             FinishTutorialBySkip();
-        if (GUI.Button(new Rect(inner.x + btnW + gap, btnY, btnW, btnH), "No, seguir", UiTheme.Button))
+        if (GUI.Button(new Rect(inner.x + btnW + gap, btnY, btnW, btnH), Loc.T("No, seguir", "No, go on"), UiTheme.Button))
         {
             tutorialSkipConfirm = false;
             if (!TutorialDialogueVisible) RestoreGameplayCursorAfterTutorialDialogue();
