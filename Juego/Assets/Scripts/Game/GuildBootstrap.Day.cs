@@ -99,7 +99,7 @@ public partial class GuildBootstrap
             {
                 int xp = dummies * 15;
                 for (int i = 0; i < guild.Adventurers.Count; i++)
-                    guild.Adventurers[i].Experience += xp;
+                    guild.Adventurers[i].GainExperience(xp);
             }
         }
         if (!ArrivalsOnHold && (guild.Capacity > lastCapacity || guild.NpcArrivalDue))
