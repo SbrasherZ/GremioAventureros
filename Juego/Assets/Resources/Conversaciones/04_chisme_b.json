@@ -292,6 +292,7 @@
 "tono": "Neutral",
 "afinidadMin": -100,
 "afinidadMax": 100,
+"situacion": "recepcionista",
 "lineas": [
 "Escuché que la recepcionista le negó una misión a alguien por ser maleducado.",
 "¿Y qué le dijo?",

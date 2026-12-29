@@ -155,7 +155,7 @@
 "afinidadMin": -100,
 "afinidadMax": 100,
 "lineas": [
-"Sabes qué extraño? Las pizzas del barrio, con la masa gordita.",
+"¿Sabes qué extraño? Las pizzas del barrio, con la masa gordita.",
 "¿Gordita? Yo las prefiero finas, como las de Madrid.",
 "Mejor ni discutir de pizza. Aquí lo único parecido es el pan con queso del gremio.",
 "Que sea nuestro secreto, pero ese pan con queso casi me convence."
@@ -167,7 +167,7 @@
 "afinidadMin": -100,
 "afinidadMax": 100,
 "lineas": [
-"Cuando era chico, mi abuela me despertaba con olor a pan recién hecho.",
+"Cuando era chic{o}, mi abuela me despertaba con olor a pan recién hecho.",
 "Qué bonito. Aquí me despierta el olor a tu armadura sin lavar.",
 "Perdón, es que el jabón está caro. Dime que en tu mundo olía mejor."
 ]
@@ -247,7 +247,7 @@
 "afinidadMax": 100,
 "lineas": [
 "Che, ¿qué carajo es ese bicho verde que se me pegó a la bota?",
-"Es un slime, tranquilo. En mi tierra eso sería juguete de niños.",
+"Es un slime, tranquil{oOtro}. En mi tierra eso sería juguete de niños.",
 "Juguete que me está comiendo la suela. ¡Sacámelo!"
 ]
 },
@@ -496,6 +496,7 @@
 "tono": "Neutral",
 "afinidadMin": -100,
 "afinidadMax": 100,
+"situacion": "recepcionista",
 "lineas": [
 "En mi trabajo había un jefe que gritaba por todo. Y ahora la recepcionista me da miedo igual.",
 "Es el mismo arquetipo. Seguro viajó con nosotros desde algún lado.",
@@ -613,7 +614,7 @@
 "Vos que sos de Rosario, ¿cierto? Contame algo de allá.",
 "Que el río es enorme y el fútbol una religión. Y todo el mundo discute por todo.",
 "Entonces te sentís en casa en el gremio. Aquí discutimos hasta por el pan.",
-"Ahí sí, hermano. Nos vamos a llevar de maravilla."
+"Ahí sí, herman{oOtro}. Nos vamos a llevar de maravilla."
 ]
 },
 {
@@ -623,7 +624,7 @@
 "afinidadMax": 100,
 "lineas": [
 "¿Qué harías primero si el gremio te pagara en dólares?",
-"Compraría una pizza grande y me comería toda sola sin compartir.",
+"Compraría una pizza grande y me la comería entera sin compartir.",
 "Eso sí es una meta de vida. Te sigo."
 ]
 },
@@ -645,7 +646,7 @@
 "afinidadMax": 100,
 "lineas": [
 "Eres de España, ¿no? Se nota en cómo dices vale a todo.",
-"Vale, tío. Y tú de México, por cómo dices órale cada cinco minutos.",
+"Vale, tí{oOtro}. Y tú de México, por cómo dices órale cada cinco minutos.",
 "Órale, nos descubrieron. Qué buena combinación para un gremio.",
 "Mazmorra y tapas. Es lo único que nos falta."
 ]

@@ -248,8 +248,9 @@ public partial class GuildBootstrap
             GUILayout.Label(Loc.T("No hay encargos propios publicados en el tablón.", "No custom errands currently posted."), body);
         GUILayout.EndScrollView();
 
-        if (cancelTarget != null)
+        if (cancelTarget != null && !HudKit.Settling)
         {
+            HudKit.Settle(); // the next errand takes its row
             int refund = cancelTarget.Escrow;
             if (guild.CancelCustomErrand(cancelTarget))
             {
@@ -555,6 +556,9 @@ public partial class GuildBootstrap
         GUILayout.Space(Mathf.Round(4f * s));
 
         string fulfillBlocker = guild.FulfillLetterBlocker(letter.Id);
+        // guild.Away is empty while the hall lives: whoever is out with its errand is a walking adventurer.
+        if (fulfillBlocker == null && letter.MissionLink > 0 && System.Array.Exists(NpcsThisFrame(), n => n && n.Mission != null && n.Mission.MissionId == letter.MissionLink))
+            fulfillBlocker = "El encargo publicado ya está en marcha; espera a que vuelva el grupo.";
         bool canFulfill = fulfillBlocker == null;
         bool prevEnabled = GUI.enabled;
         GUI.enabled = canFulfill;
@@ -562,8 +566,10 @@ public partial class GuildBootstrap
             Loc.IsEnglish ? $"Ship & collect (+{Currency.Format(letter.Offer)})" : $"Enviar y cobrar (+{Currency.Format(letter.Offer)})",
             canFulfill ? UiTheme.Button : UiTheme.ButtonOff, btnH) && canFulfill)
         {
+            var rankBefore = guild.Rank;
             if (guild.FulfillLetter(letter.Id))
             {
+                if (guild.Rank > rankBefore) Promote();
                 letterActionFeedback = Loc.IsEnglish
                     ? $"Order delivered to {letter.FromName}: +{Currency.Format(letter.Offer)}."
                     : $"Pedido entregado a {letter.FromName}: +{Currency.Format(letter.Offer)}.";
