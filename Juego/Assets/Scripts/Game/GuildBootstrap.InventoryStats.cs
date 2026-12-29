@@ -68,10 +68,11 @@ public partial class GuildBootstrap
         var off = gear.OffHand?.Weapon;
         var (resource, _, most) = BossResource();
         int mainDamage = WeaponHistoryRules.EffectiveDamage(main); // with its temper and its kills, as it hits
-        float extraCrit = GuildBonuses.Of(guild, default).Crit;    // title, path and pet: the fight adds them too
+        var fight = FightSummary();
+        float extraCrit = ExtraCrit;
         var cells = new List<(string label, string value, Func<string> tip)>
         {
-            (Loc.T("Vida", "Health"), $"{StatRules.MaxHealth(stats):0}", null),
+            (Loc.T("Vida", "Health"), $"{fight.MaxHealth:0}", null),
             (Loc.T("Resistencia", "Stamina"), $"{StatRules.MaxStamina(stats):0}", () => Loc.T("La gastan correr, esquivar y bloquear.", "Spent on running, dodging and blocking.")),
             (resource is SkillResource kind ? Sentence(DisplayText.Of(kind)) : Loc.T("Recurso", "Resource"), resource == null ? "—" : $"{most:0}", () => Loc.T("Lo gastan tus habilidades.", "Spent by your skills.")),
             (Loc.T("Daño", "Damage"), main != null ? mainDamage.ToString() : "—", () => (main == null ? Loc.T("Sin arma en la mano principal.", "No weapon in the main hand.")
@@ -79,8 +80,8 @@ public partial class GuildBootstrap
                 + (off != null ? Loc.T($"\nMano secundaria: {WeaponHistoryRules.EffectiveDamage(off)}.", $"\nOff hand: {WeaponHistoryRules.EffectiveDamage(off)}.") : "")),
             (HiddenStatText.Name(HiddenStat.PhysicalDefence), HiddenStatText.Total(inventoryStats, HiddenStat.PhysicalDefence), () => HiddenStatText.Tip(inventoryStats, HiddenStat.PhysicalDefence)),
             (HiddenStatText.Name(HiddenStat.MagicalDefence), HiddenStatText.Total(inventoryStats, HiddenStat.MagicalDefence), () => HiddenStatText.Tip(inventoryStats, HiddenStat.MagicalDefence)),
-            (Loc.T("Crítico", "Crit"), $"{StatRules.CritChance(stats, extraCrit) * 100f:0.#} %", () => Loc.T($"Probabilidad de golpe crítico.\nUn crítico físico pega ×{StatRules.CritMultiplier(stats, false):0.00} y uno mágico ×{StatRules.CritMultiplier(stats, true):0.00}.",
-                $"Chance of a critical hit.\nA physical one hits ×{StatRules.CritMultiplier(stats, false):0.00}, a magic one ×{StatRules.CritMultiplier(stats, true):0.00}.")
+            (Loc.T("Crítico", "Crit"), $"{StatRules.CritChance(stats, extraCrit) * 100f:0.#} %", () => Loc.T($"Probabilidad de golpe crítico.\nUn crítico físico pega ×{StatRules.CritMultiplier(stats, false, fight.CritMultiplierFactor):0.00} y uno mágico ×{StatRules.CritMultiplier(stats, true, fight.CritMultiplierFactor):0.00}.",
+                $"Chance of a critical hit.\nA physical one hits ×{StatRules.CritMultiplier(stats, false, fight.CritMultiplierFactor):0.00}, a magic one ×{StatRules.CritMultiplier(stats, true, fight.CritMultiplierFactor):0.00}.")
                 + (extraCrit > 0f ? Loc.T($"\nTu título, tu senda y tu mascota suman {extraCrit * 100f:0.#} %.", $"\nYour title, path and pet add {extraCrit * 100f:0.#}%.") : "")),
             (Loc.T("Peso", "Weight"), $"{gear.CombatLoadout().Weight:0.0} kg", GearWeightDetail),
         };
@@ -95,21 +96,24 @@ public partial class GuildBootstrap
         }
     }
 
+    // The arena's own sums (its C panel uses the same), with the gear worn and the passives bought.
+    CombatStatSummary FightSummary() => CombatStatSummary.Compute(guild.PlayerStats, guild.PlayerGear.CombatLoadout(), null,
+        new PassiveCombat(guild.PlayerPassives), 1f, CombatRules.BodyKg(guild.PlayerLook));
+
     string GearWeightDetail()
     {
         var carried = guild.PlayerGear.CombatLoadout();
-        var stats = guild.PlayerStats;
-        float felt = StatRules.FeltKg(stats, carried.Weight);
-        float dodgeCost = CombatRules.DodgeVigor(carried, felt) * StatRules.Quickness(stats), dodgeReach = CombatRules.DodgeDistance(carried, 0, felt) * StatRules.Agility(stats); // as the fight counts them
+        var fight = FightSummary();
+        float felt = StatRules.FeltKg(guild.PlayerStats, carried.Weight);
         return Loc.IsEnglish
             ? $"Armour {carried.ArmourKg:0.0} kg & weapons {carried.Weight - carried.ArmourKg:0.0} kg"
               + (felt < carried.Weight - 0.05f ? $"; feels like {felt:0.0} kg with your Strength" : "")
-              + $"\nDodge: {dodgeCost:0.0} stamina, {dodgeReach:0.0} m"
+              + $"\nDodge: {fight.DodgeVigor:0.0} stamina, {fight.DodgeDistance:0.0} m"
               + $"\nSprint: {CombatRules.SprintVigor(felt):0.0} stamina/s, {CombatRules.GearSpeed(felt) * CombatRules.RunFactor(CombatTuning.PlayerBodyKg + felt) / CombatTuning.RunFactorAtBody * 100f:0}% unencumbered speed"
               + $"\nKnockback resistance mass: {CombatRules.PlayerKg(carried, CombatRules.BodyKg(guild.PlayerLook)):0} kg"
             : $"Armadura {carried.ArmourKg:0.0} kg y armas {carried.Weight - carried.ArmourKg:0.0} kg"
               + (felt < carried.Weight - 0.05f ? $"; con tu Fuerza lo sientes como {felt:0.0} kg" : "")
-              + $"\nPaso rápido: {dodgeCost:0.0} de resistencia, {dodgeReach:0.0} m"
+              + $"\nPaso rápido: {fight.DodgeVigor:0.0} de resistencia, {fight.DodgeDistance:0.0} m"
               + $"\nCorrer: {CombatRules.SprintVigor(felt):0.0} de resistencia por segundo, {CombatRules.GearSpeed(felt) * CombatRules.RunFactor(CombatTuning.PlayerBodyKg + felt) / CombatTuning.RunFactorAtBody * 100f:0} % de la velocidad sin equipo"
               + $"\nPeso total contra los empujes: {CombatRules.PlayerKg(carried, CombatRules.BodyKg(guild.PlayerLook)):0} kg";
     }
@@ -126,7 +130,9 @@ public partial class GuildBootstrap
     };
 
     // Everything a stat does, with its number now and with one point more.
-    static string StatDetail(Stat stat, StatBlock now)
+    float ExtraCrit => GuildBonuses.Of(guild, default).Crit; // title, path and pet: the fight adds them too
+
+    string StatDetail(Stat stat, StatBlock now)
     {
         if (stat == Stat.Charisma) return Loc.T("Todavía no hace nada en el juego.", "Does nothing in the game yet.");
         var next = now.Copy();
@@ -172,7 +178,7 @@ public partial class GuildBootstrap
                 Line("Congelación, electrocución, ralentización y maldición duran", "Chill, shock, slow and curse last", b => -100f * StatRules.StatusResist(b, AdventurersGuild.Core.Status.Chill), "0.0", " %");
                 break;
             default:
-                Line("Probabilidad de crítico", "Critical chance", b => 100f * StatRules.CritChance(b), "0.0", " %");
+                Line("Probabilidad de crítico", "Critical chance", b => 100f * StatRules.CritChance(b, ExtraCrit), "0.0", " %");
                 break;
         }
         if (now[stat] >= StatTuning.SoftCapFrom)
