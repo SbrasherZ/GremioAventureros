@@ -3108,7 +3108,7 @@ public partial class GuildBootstrap : MonoBehaviour
 
     void ApplyChatAndLogMilestone(Adventurer a, Adventurer b, ChatTone tone, out string moment)
     {
-        moment = guild?.ApplyChat(a, b, tone);
+        moment = guild?.ApplyChat(a, b, tone, rng);
         string milestone = SocialMomentText(moment);
         if (milestone != null)
         {
