@@ -95,8 +95,19 @@ namespace AdventurersGuild.Core
         {
             string s = StripAndCollapse(raw);
             if (s.Length > 0 && s[0] == '@') s = s.Substring(1).TrimStart();
-            return Fold(s);
+            return Fold(LoginOf(s));
         }
+
+        // The guild keeps a viewer called "Carta" as "Carta_" (SanitizeName): the chat goes on writing, and being answered, by the account's own name.
+        public static string LoginOf(string name)
+        {
+            if (name == null || !name.EndsWith(ReservedNameSuffix, StringComparison.Ordinal)) return name;
+            string login = name.Substring(0, name.Length - ReservedNameSuffix.Length);
+            return IsReserved(login) ? login : name;
+        }
+
+        static bool IsReserved(string name) =>
+            string.Equals(name, Memory.BossId, StringComparison.OrdinalIgnoreCase) || Array.IndexOf(LogWords, Fold(name)) >= 0;
 
         public static AdventurerClass? ParseClass(string word)
         {
@@ -174,7 +185,7 @@ namespace AdventurersGuild.Core
             }
             // Memories name the Boss with a reserved id; a viewer called that would read as the Boss.
             // And a viewer called like a word of the log would change every line that has it when they are renamed or removed.
-            if (string.Equals(text, Memory.BossId, StringComparison.OrdinalIgnoreCase) || Array.IndexOf(LogWords, folded) >= 0) text += ReservedNameSuffix;
+            if (IsReserved(text)) text += ReservedNameSuffix;
             return text;
         }
 

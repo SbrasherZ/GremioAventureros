@@ -616,7 +616,7 @@ public partial class GuildBootstrap
         if (Guild.IsChatViewer(a)) Reply(a.ChatName ?? a.Name, text);
     }
 
-    void Reply(string name, string text) => ChatSource.Reply($"@{name} {text}");
+    void Reply(string name, string text) => ChatSource.Reply($"@{ChatCommands.LoginOf(name)} {text}");
 
     static string NoticeResultText(MissionResult result) => result switch
     {

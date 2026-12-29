@@ -215,5 +215,17 @@ namespace AdventurersGuild.Core.Tests
             string longest = new string('x', ChatCommands.MaxNameLength);
             Assert.AreEqual(ChatCommands.MaxNameLength, ChatCommands.FreeName(longest, n => n == longest).Length);
         }
+
+        [TestCase("Carta")]
+        [TestCase("Grupo")]
+        [TestCase("Boss")]
+        public void AViewerCalledLikeAWordOfTheLogIsFoundAndAnsweredByTheirLogin(string login)
+        {
+            string kept = ChatCommands.SanitizeName(login);
+            Assert.AreNotEqual(login, kept, "kept apart from the word");
+            Assert.AreEqual(ChatCommands.NormalizeTargetName(kept), ChatCommands.NormalizeTargetName("@" + login));
+            Assert.AreEqual(login, ChatCommands.LoginOf(kept));
+            Assert.AreEqual("pepe_", ChatCommands.LoginOf("pepe_"), "an ordinary name that ends like that stays");
+        }
     }
 }
