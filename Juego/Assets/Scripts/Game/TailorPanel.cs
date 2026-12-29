@@ -111,7 +111,7 @@ public sealed class TailorPanel : GuildPanel
         CraftingMinigameHud.Open(game, $"{DisplayText.Of(MainJob.Tailor)} · {title}", done =>
         {
             int before = guild.PlayerMainJobLevel(MainJob.Tailor);
-            if (guild.SewGarment(recipe, seed, tint, hall.WorkFromStock, done.NormalizedScore) is not GearItem made) return;
+            if (guild.SewGarment(recipe, seed, tint, hall.WorkFromStock, done.NormalizedScore) is not GearItem made) { HudKit.Toast(GuildBootstrap.WorkBlocked, good: false); return; }
             HudKit.Reveal(HudKit.Scene.Magic, null, GearIcons.Of(made), title, Loc.T("Está en tu ropero. Si te gusta, guarda su diseño.", "It is in your wardrobe. If you like it, keep its design."), HudKit.Pale, CraftingMinigameHud.StarsOf(done.Quality));
             hall.TellTradeLevel(MainJob.Tailor, before);
             Save();

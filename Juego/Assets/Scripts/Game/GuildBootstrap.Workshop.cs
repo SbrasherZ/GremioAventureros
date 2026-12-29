@@ -183,10 +183,13 @@ public partial class GuildBootstrap
     };
 
     // by: the game played, or null when made quickly (its quality is then rolled, as an NPC's).
+    // The shops and the NPCs use the guild's materials too: they can be gone when the minigame ends.
+    internal static string WorkBlocked => Loc.T("No se pudo terminar: ya no están los materiales o no hay lugar. No gastaste nada.", "It could not be finished: the materials are gone or there is no room. Nothing was spent.");
+
     void MakeArmourPiece(ArmourRecipe recipe, Armour weight, GearSlot slot, int style, ICraftingMinigame by)
     {
         int before = guild.PlayerMainJobLevel(recipe.Job);
-        if (guild.CraftArmour(recipe, weight, slot, WorkFromStock, rng, style, by?.NormalizedScore) is not GearItem made) return;
+        if (guild.CraftArmour(recipe, weight, slot, WorkFromStock, rng, style, by?.NormalizedScore) is not GearItem made) { HudKit.Toast(WorkBlocked, good: false); return; }
         string where = WorkFromStock ? Loc.T("Queda en el almacén", "It goes to storage") : Loc.T("Va a tu mochila", "It goes to your bag");
         HudKit.Reveal(by == null ? recipe.Job == MainJob.Blacksmith ? HudKit.Scene.Anvil : HudKit.Scene.Bench : HudKit.Scene.Magic, by == null ? GearIcons.OfResource(recipe.MainMaterial) : null, GearIcons.Of(made), GearText.Name(made),
             $"{(by == null ? "" : QualityWord(by.Quality) + " · ")}{Loc.T("calidad", "quality")} {Percent(made.Quality)} · {ShortDefence(made)}\n{where}", GearText.RarityColor(made), by == null ? 0 : CraftingMinigameHud.StarsOf(by.Quality));
@@ -250,7 +253,7 @@ public partial class GuildBootstrap
     void Brew(CraftRecipe recipe, AlchemistCauldronSession by)
     {
         int before = guild.PlayerMainJobLevel(MainJob.Alchemist), extra = by != null && guild.PlayerGear.RoomFor(recipe.ProductId) > 1 ? by.BonusUnits : 0;
-        if (!guild.BrewPotion(recipe, WorkFromStock, extra)) return;
+        if (!guild.BrewPotion(recipe, WorkFromStock, extra)) { HudKit.Toast(WorkBlocked, good: false); return; }
         RevealBrew(recipe.ProductId, 1 + extra, by, recipe.Inputs[0].resourceId);
         Log(Loc.T($"Preparaste {1 + extra} {ResourceText.Name(guild, recipe.ProductId, plural: extra > 0)}", $"Brewed {1 + extra} {ResourceText.Name(guild, recipe.ProductId, plural: extra > 0)}"), LogTab.Sales, guild.PlayerAdventurer);
         playerFigure?.Gesture();

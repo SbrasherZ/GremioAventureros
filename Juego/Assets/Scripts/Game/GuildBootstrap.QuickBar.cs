@@ -122,9 +122,10 @@ public partial class GuildBootstrap
             return;
         }
         var bar = guild.PlayerGear.QuickBar;
-        for (int i = 0; i < QuickBar.Size; i++) if (bar[i] == def.Id) return;
+        for (int i = 0; i < QuickBar.Size; i++) if (bar[i] == def.Id) { ShowInventoryError(Loc.T("Ya está en la barra", "It is already on the bar")); return; }
         for (int i = 0; i < QuickBar.Size; i++)
             if (bar[i] == null) { bar.Assign(i, def.Id); InventoryHostChanged(); return; }
+        ShowInventoryError(Loc.T("La barra está llena: arrástralo sobre lo que quieras cambiar", "The bar is full: drag it over what you want to replace"));
     }
 
     void CancelQuickItem()
