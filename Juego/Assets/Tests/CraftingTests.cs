@@ -53,8 +53,8 @@ namespace AdventurersGuild.Core.Tests
             g.Adventurers.AddRange(buyers);
             g.SetPlotUse(0, true);
             Assert.IsTrue(g.BuyShopPlot(owner, 0, 1));
-            int late = 0;
-            for (int day = 0; day < 30; day++)
+            int early = 0, late = 0;
+            for (int day = 0; day < 90; day++)
             {
                 foreach (var r in Guild.AlchemistRecipes)
                     foreach (var (id, _) in r.Inputs) g.Stock[id] = 20;
@@ -65,12 +65,14 @@ namespace AdventurersGuild.Core.Tests
                     b.Hunger = b.Thirst = 100;
                     b.Happiness = 60;
                     g.BuyNeeds(b);
-                    if (day >= 15) late += b.Potions;
+                    if (day >= 10 && day < 40) early += b.Potions;
+                    if (day >= 60) late += b.Potions;
                 }
                 owner.Hunger = owner.Thirst = 100;
                 owner.Happiness = 60;
             }
-            Assert.Greater(late, 0, "from day 15 on the shop sells no healing potion at all");
+            Assert.Greater(early, 0, "by the second week the shop sold no healing potion at all");
+            Assert.GreaterOrEqual(late, early, "and it does not choke later on");
         }
 
         [Test]

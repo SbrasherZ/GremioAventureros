@@ -138,6 +138,7 @@ public partial class GuildBootstrap
         var next = now.Copy();
         next.Set(stat, now[stat] + 1);
         var lines = new List<string>();
+        var fight = FightSummary(); // the same factors as the cards
         void Line(string es, string en, Func<StatBlock, float> value, string format, string unit = "", string before = "")
         {
             string a = value(now).ToString(format), b = value(next).ToString(format);
@@ -159,11 +160,11 @@ public partial class GuildBootstrap
                 Line("Distancia del paso rápido", "Quick step distance", StatRules.Agility, "0.000", before: "×");
                 Line("Gasto del paso rápido y tiempo en levantarte", "Quick step cost and time to get up", StatRules.Quickness, "0.000", before: "×");
                 Line("Tiempo sin recibir daño al esquivar", "Time out of harm in a dodge", b => StatRules.DodgeInvulnerable(b), "0.000", " s");
-                Line("Daño del crítico físico", "Physical critical damage", b => StatRules.CritMultiplier(b, false), "0.000", before: "×");
+                Line("Daño del crítico físico", "Physical critical damage", b => StatRules.CritMultiplier(b, false, fight.CritMultiplierFactor), "0.000", before: "×");
                 break;
             case Stat.Intelligence:
                 Line("Maná máximo", "Maximum mana", StatRules.MaxMana, "0.#");
-                Line("Daño del crítico mágico", "Magic critical damage", b => StatRules.CritMultiplier(b, true), "0.000", before: "×");
+                Line("Daño del crítico mágico", "Magic critical damage", b => StatRules.CritMultiplier(b, true, fight.CritMultiplierFactor), "0.000", before: "×");
                 break;
             case Stat.Wisdom:
                 Line("Curación", "Healing", b => StatRules.HealFactor(b), "0.00", before: "×");
@@ -172,7 +173,7 @@ public partial class GuildBootstrap
                 Line("Congelación, electrocución, ralentización y maldición duran", "Chill, shock, slow and curse last", b => -100f * StatRules.StatusResist(b, AdventurersGuild.Core.Status.Chill), "0.0", " %");
                 break;
             case Stat.Constitution:
-                Line("Vida máxima", "Maximum health", StatRules.MaxHealth, "0");
+                Line("Vida máxima", "Maximum health", b => StatRules.MaxHealth(b) * fight.LivingBulwarkFactor, "0");
                 Line("Aplomo contra los empujes", "Poise against pushes", StatRules.Poise, "0.#");
                 Line("Quemadura, veneno y sangrado duran", "Burn, poison and bleed last", b => -100f * StatRules.StatusResist(b, AdventurersGuild.Core.Status.Burn), "0.0", " %");
                 Line("Congelación, electrocución, ralentización y maldición duran", "Chill, shock, slow and curse last", b => -100f * StatRules.StatusResist(b, AdventurersGuild.Core.Status.Chill), "0.0", " %");

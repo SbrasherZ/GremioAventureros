@@ -886,6 +886,7 @@ public partial class GuildBootstrap : MonoBehaviour
         if (keyboard == null || mouse == null) return;
         TickCounterTransition();
         SyncTalkHold();
+        if (hallTookE) { hallTookE = false; prevPlayerPos = player.transform.position; return; }
         if (!showPause)
         {
             // the skip-tutorial confirmation is modal: nothing opens under it
@@ -918,9 +919,7 @@ public partial class GuildBootstrap : MonoBehaviour
         }
         CloseStaleNpcSheet();
         if (PauseMenuOpen(keyboard)) { CancelPlayerCooking(); prevPlayerPos = player.transform.position; return; }
-        bool eTaken = hallTookE;
-        hallTookE = false;
-        if (PlayerInviteKeys(keyboard) || eTaken) { prevPlayerPos = player.transform.position; return; }
+        if (PlayerInviteKeys(keyboard)) { prevPlayerPos = player.transform.position; return; }
         ReceptionKeys(keyboard);
         QuickBarUpdate(keyboard);
         if (keyboard.kKey.wasPressedThisFrame) // to the combat arena; the guild is saved and boots again from it on the way back

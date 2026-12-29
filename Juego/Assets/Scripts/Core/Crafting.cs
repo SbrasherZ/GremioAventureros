@@ -501,9 +501,9 @@ namespace AdventurersGuild.Core
         static bool CarriesEnough(Adventurer alchemist, CraftRecipe recipe) =>
             (recipe == MinorManaPotionRecipe || recipe == MinorVigorPotionRecipe) && PackCount(alchemist, recipe.ProductId) >= AlchemistStockPotions;
 
-        // Only the Boss buys these two from a shop: without a limit it brews them for ever.
+        // Hardly anybody buys these from a shop: without a limit it brews them until its deposit is full, and healing potions no longer fit.
         static bool HoldsEnough(Home shop, CraftRecipe recipe) =>
-            (recipe == MinorManaPotionRecipe || recipe == MinorVigorPotionRecipe)
+            (recipe == MinorManaPotionRecipe || recipe == MinorVigorPotionRecipe || recipe == AntidoteRecipe)
             && shop.ShopStock.GetValueOrDefault(recipe.ProductId) + shop.ShopForSale.GetValueOrDefault(recipe.ProductId) >= AlchemistStockPotions;
 
         public CraftRecipe PickNpcBrewRecipe(Adventurer alchemist)
