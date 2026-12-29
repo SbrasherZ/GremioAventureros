@@ -195,7 +195,7 @@ public sealed class ForgePanel : GuildPanel
             var hist = WeaponHistoryRules.Ensure(forged);
             hist.TemperLevel = Mathf.Min(WeaponHistoryRules.MaxTemperLevel, hist.TemperLevel + (int)done.Quality);
             HudKit.Reveal(HudKit.Scene.Magic, null, GearIcons.OfWeapon(forged), DisplayText.WeaponName(forged) + (hist.TemperLevel > 0 ? $" +{hist.TemperLevel}" : ""),
-                $"{GuildBootstrap.QualityWord(done.Quality)} · {Loc.T("daño", "damage")} {forged.Damage}", WeaponModel.RarityColor[(int)rarity], CraftingMinigameHud.StarsOf(done.Quality));
+                $"{GuildBootstrap.QualityWord(done.Quality)} · {Loc.T("daño", "damage")} {WeaponHistoryRules.EffectiveDamage(forged)}", WeaponModel.RarityColor[(int)rarity], CraftingMinigameHud.StarsOf(done.Quality));
             GuildSfx.PlayGachaChime(rarity);
             hall.TellTradeLevel(MainJob.Blacksmith, level);
             Save();

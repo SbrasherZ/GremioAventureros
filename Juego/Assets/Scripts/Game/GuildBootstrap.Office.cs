@@ -298,7 +298,7 @@ public partial class GuildBootstrap
         float fw = (w - gap * 3f) / 4f, fh = P(56f);
         int night = guild.OpenNightContracts, decor = AmbienceRules.HappinessPerDay(guild.Ambience), toNext = AmbienceRules.ToNextHappiness(guild.Ambience);
         HudKit.Figure(new Rect(x, y, fw, fh), Loc.T("Aventureros", "Adventurers"), $"{guild.Adventurers.Count}/{guild.Capacity}");
-        HudKit.Figure(new Rect(x + (fw + gap), y, fw, fh), Loc.T("Contratos abiertos", "Open contracts"), guild.OpenContracts.ToString(), night == 0 ? null
+        HudKit.Figure(new Rect(x + (fw + gap), y, fw, fh), Loc.T("Contratos abiertos", "Open contracts"), ContractList.Count(guild).ToString(), night == 0 ? null
             : Loc.T($"{night} {(night == 1 ? "nocturno" : "nocturnos")}", $"{night} at night") + (guild.IsNight ? "" : Loc.T($", desde las {Guild.PhaseHours[(int)DayPhase.Night]}", $", from {Guild.PhaseHours[(int)DayPhase.Night]}:00")));
         var amb = new Rect(x + (fw + gap) * 2f, y, fw, fh);
         HudKit.Figure(amb, Loc.T("Ambiente", "Ambience"), guild.Ambience.ToString(), decor > 0 ? Loc.T($"+{decor} felicidad por día", $"+{decor} morale a day") : Loc.T($"faltan {toNext}", $"{toNext} to go"));

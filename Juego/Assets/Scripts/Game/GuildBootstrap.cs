@@ -433,7 +433,7 @@ public partial class GuildBootstrap : MonoBehaviour
         SyncCounterApproval(); // before an outing return hands resources in
         bool packAdopted = AdoptReturningBoss(); // before the experience: it levels up the stats that came back
         int outingKillExperience = ArenaBootstrap.PendingBossExperience;
-        int levelBeforeReturn = guild.PlayerAdventurer?.Level ?? 0;
+        int levelBeforeReturn = guild.PlayerAdventurer?.Level ?? guild.PlayerStats?.Level ?? 0;
         CollectBossExperience(outingKillExperience);
         ArenaBootstrap.PendingBossExperience = 0;
         CollectBossGatheringExperience(ArenaBootstrap.PendingBossGatheringExperience);
@@ -3783,7 +3783,10 @@ public partial class GuildBootstrap : MonoBehaviour
                 ? $"gathering materials for {DisplayText.Of(next)} ({string.Join(", ", mats)}; workers {Currency.Format(fee)})"
                 : $"juntar materiales para {DisplayText.Of(next)} ({string.Join(", ", mats)}; obreros {Currency.Format(fee)})";
         }
-        return a.CanAscend ? Loc.T("prepararse para el ascenso", "preparing for ascension") : Loc.T("subir de nivel", "levelling up");
+        if (a.CanAscend) return Loc.T("prepararse para el ascenso", "preparing for ascension");
+        if (a.Level >= BossXp.MaxLevel) return Loc.T("mantenerse en lo más alto", "staying at the very top"); // no higher level is open
+        if (a.Level >= a.LevelCap) return Loc.T("volver a intentar el ascenso", "trying the ascension again"); // failed: some missions first
+        return Loc.T("subir de nivel", "levelling up");
     }
 
     readonly List<(string key, string label)> actionRows = new List<(string, string)>();
@@ -4086,9 +4089,9 @@ public partial class GuildBootstrap : MonoBehaviour
         int night = guild.OpenNightContracts; // shown as closed by day: nobody can take them until night
         GUILayout.Label(
             Loc.IsEnglish
-                ? $"Day {guild.Day} · {Clock(guild.Hour)} ({PhaseName(guild.Phase)}) · open contracts: {guild.OpenContracts}"
+                ? $"Day {guild.Day} · {Clock(guild.Hour)} ({PhaseName(guild.Phase)}) · open contracts: {ContractList.Count(guild)}"
                   + (night == 0 ? "" : $", {night} night" + (guild.IsNight ? "" : $" (from {Guild.PhaseHours[(int)DayPhase.Night]}:00)"))
-                : $"Día {guild.Day} · {Clock(guild.Hour)} ({PhaseNames[(int)guild.Phase]}) · contratos abiertos: {guild.OpenContracts}"
+                : $"Día {guild.Day} · {Clock(guild.Hour)} ({PhaseNames[(int)guild.Phase]}) · contratos abiertos: {ContractList.Count(guild)}"
                   + (night == 0 ? "" : $", {night} nocturnos" + (guild.IsNight ? "" : $" (desde las {Guild.PhaseHours[(int)DayPhase.Night]}:00)")),
             UiTheme.WindowText, GUILayout.Width(textW));
         GUILayout.Label(guild.ReceptionistHired

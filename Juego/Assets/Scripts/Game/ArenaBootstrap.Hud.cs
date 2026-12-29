@@ -447,8 +447,8 @@ public sealed partial class ArenaBootstrap
 
     void DrawWeaponActivePill(float w, float h, float s)
     {
-        if (!Player || Player.Loadout?.Main == null) return;
-        var spec = WeaponActiveRules.ForWeapon(Player.Loadout.Main);
+        if (!Player) return;
+        var spec = WeaponActiveRules.ForWeapon(Player.WeaponWithActive);
         if (spec == null) return;
         var state = Player.WeaponActive;
         if (state.Ready)

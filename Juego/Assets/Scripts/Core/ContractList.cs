@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace AdventurersGuild.Core
 {
@@ -93,6 +94,8 @@ namespace AdventurersGuild.Core
 
         // The papers of the board: the Crown's and the guild's own, not a trip somebody makes for themselves.
         public static bool Shown(Mission m) => (m.PostedDay > 0 || m.Custom) && !m.Personal;
+
+        public static int Count(Guild guild) => guild.Board.Count(m => m != null && Shown(m));
 
         // Days the paper stays: a special Crown contract goes to the rival sooner (Guild.SpecialContractDays).
         public static int DaysLeft(Guild guild, Mission m) => m.Custom ? NoDeadline :

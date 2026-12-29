@@ -74,6 +74,7 @@ public partial class GuildBootstrap
         if (guild.Letters != null)
             for (int i = 0; i < guild.Letters.Count; i++)
                 if (guild.Letters[i].Id > maxLetterIdBefore) maxLetterIdBefore = guild.Letters[i].Id;
+        var rankBefore = guild.Rank;
         var dawn = guild.Advance(seconds, rng, ContractName, keepMission, GatherName);
         LogSuppliesArrived();
         if (guild.Letters != null)
@@ -87,6 +88,7 @@ public partial class GuildBootstrap
             RefreshMailbox();
         }
         TellRivalNews();
+        if (guild.Rank > rankBefore) Promote(); // a duel won at dawn can be the reputation that was missing
         if (dawn != null && dawn.Left.Count > 0) HandleDawnDepartures(dawn.Left);
         if (dawn != null) HandleLoyalStays(dawn.StayedLoyal);
         if (dawn != null && ScarRules.FadeBruises(guild.PlayerLook, guild.Day)) SpawnPlayerBody(); // fight bruises last ScarRules.BruiseDays

@@ -1241,7 +1241,8 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         WaveXp += xp;
         TotalXp += xp;
         // Guild outings (dungeons and board errands) award kill XP; the practice arena, test crypts and test forest errands do not.
-        if (BossStats != null && IsGuildOuting) PendingBossExperience += xp; // shortcut: no x0.5 / x1.3 for a mission a rank below / above (enemigos.md 6.2)
+        int bossXp = Player ? (int)Math.Round(xp * Player.Combo.XpMultiplier, MidpointRounding.AwayFromZero) : xp; // the style bonus the HUD shows is the player's own
+        if (BossStats != null && IsGuildOuting) PendingBossExperience += bossXp; // shortcut: no x0.5 / x1.3 for a mission a rank below / above (enemigos.md 6.2)
         if (IsGuildOuting && ActiveOuting.Party != null)
             for (int i = 0; i < ActiveOuting.Party.Length && i < outingCompanionExperience.Length; i++)
                 if (ActiveOuting.Party[i] != null && !outingFallen.Contains(ActiveOuting.Party[i]))
