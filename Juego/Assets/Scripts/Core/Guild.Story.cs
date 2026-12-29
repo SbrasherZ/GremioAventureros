@@ -507,7 +507,7 @@ namespace AdventurersGuild.Core
 
         // What the rank unlocks: the top tier of dungeon the Crown entrusts to the guild (jobs and ascensions are never gated),
         // and the size and interest of its loan. At F the loan is the old 500 for 600.
-        public Rank MaxDungeonRank => Rank;
+        public Rank MaxDungeonRank => Rank < MaxContractRank ? Rank : MaxContractRank;
         static readonly int[] LoanByRank = { 500, 1000, 2000, 4000, 8000, 16000, 32000 };
         static readonly int[] LoanInterestByRank = { 20, 18, 15, 12, 10, 10, 10 }; // percent of the loan, fixed
         public int Loan => LoanByRank[(int)Rank];

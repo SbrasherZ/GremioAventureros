@@ -17,8 +17,9 @@ public partial class GuildBootstrap
         var a = npc.Data;
         var (moment, slots) = PlayerTalk.Topic(guild, a, rng);
         string line = narrator.Chatter(a.Traits, moment, rng, slots) ?? narrator.Chatter(a.Traits, "talk_random", rng);
+        int relation = guild.RelationWithPlayer(a);
         bool firstToday = PlayerTalk.CountTalk(guild, a);
-        if (firstToday) ShowFloatingNote($"+{PlayerTalk.DailyRelationGain} de relación con {SeenName(a)}");
+        if (guild.RelationWithPlayer(a) > relation) ShowFloatingNote($"+{PlayerTalk.DailyRelationGain} de relación con {SeenName(a)}");
         if (firstToday && moment != "talk_cold" && guild.LearnAbout(a, out var trait))
         {
             string found;
