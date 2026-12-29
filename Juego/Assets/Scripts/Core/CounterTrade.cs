@@ -216,7 +216,7 @@ namespace AdventurersGuild.Core
         TradeOffer SaleOffer(Adventurer a)
         {
             bool cook = a.MainJobLevel(MainJob.Cook) > 0; // a cook keeps its wheat to bake
-            var (woodNeed, stoneNeed) = MaterialsNeeded(a);
+            var (woodNeed, stoneNeed) = MaterialsToKeep(a);
             var home = HomeOf(a);
             var wanted = a.Pack.Keys.Select(id => (r: Story?.FindResource(id), n: SpareUnits(a, id, woodNeed, stoneNeed, home)))
                 .Where(x => GuildBuys(x.r) && !(cook && x.r.Id == NeedsTuning.WheatId))
