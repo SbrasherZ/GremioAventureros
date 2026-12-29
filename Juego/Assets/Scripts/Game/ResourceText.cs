@@ -171,6 +171,16 @@ public static class ResourceText
         return lines;
     }
 
+    // What a food fills, or null when it is not one.
+    static string MealLine(string resourceId)
+    {
+        var def = Consumables.Find(resourceId);
+        if (def == null || def.Kind != ConsumableKind.Food) return null;
+        return def.Thirst > 0
+            ? Loc.T($"Comerlo da {def.Hunger:0} de hambre y {def.Thirst:0} de sed.", $"Restores {def.Hunger:0} hunger and {def.Thirst:0} thirst.")
+            : Loc.T($"Comerlo da {def.Hunger:0} de hambre.", $"Restores {def.Hunger:0} hunger.");
+    }
+
     public static List<string> PurposeLines(Guild guild, string resourceId)
     {
         var lines = new List<string>();
@@ -213,12 +223,11 @@ public static class ResourceText
                 lines.Add(Loc.IsEnglish
                     ? $"Restores {NeedsTuning.WaterRestores} thirst and empties the canteen."
                     : $"Beberla da {NeedsTuning.WaterRestores} de sed y queda vacía.");
-            else if (resourceId == NeedsTuning.BreadId)
-                lines.Add(Loc.IsEnglish
-                    ? $"Restores {NeedsTuning.BreadRestores} hunger."
-                    : $"Comerlo da {NeedsTuning.BreadRestores} de hambre.");
+            else if (MealLine(resourceId) is string goodsMeal) lines.Add(goodsMeal);
             return lines;
         }
+
+        if (MealLine(resourceId) is string meal) lines.Add(meal);
 
         switch (guild.UseOf(resourceId))
         {
