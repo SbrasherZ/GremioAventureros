@@ -16,6 +16,28 @@ namespace AdventurersGuild.Core.Tests
         static string NameForTrade(Trade trade) =>
             Enumerable.Range(0, 200).Select(i => $"Artesano{i}").First(n => Guild.TradeOf(n) == trade);
 
+        // Without a shop nobody buys mana or vigor potions from it: it emptied its purse and the storeroom's herbs into its pack.
+        [Test]
+        public void AnAlchemistWithoutAShopStopsBrewingWhatItCannotSell()
+        {
+            var g = new Guild { Copper = 1000, Story = RealData() };
+            var a = new Adventurer("Mira") { Copper = 100000, Potions = Guild.AlchemistStockPotions, Antidotes = 2, Traits = new List<string>() };
+            a.SetMainJobLevel(MainJob.Alchemist, 1);
+            g.Adventurers.Add(a);
+            foreach (var recipe in new[] { Guild.MinorManaPotionRecipe, Guild.MinorVigorPotionRecipe })
+                foreach (var (id, _) in recipe.Inputs) g.Stock[id] = 100;
+            for (int i = 0; i < 100; i++)
+            {
+                if (g.PickNpcBrewRecipe(a) == null) g.TryBuyAlchemistReagents(a, out _, out _, out _);
+                if (g.PickNpcBrewRecipe(a) is CraftRecipe r) g.NpcBrewPotion(a, r);
+            }
+
+            Assert.AreEqual((Guild.AlchemistStockPotions, Guild.AlchemistStockPotions), (Guild.PackCount(a, Guild.ManaPotionId), Guild.PackCount(a, Guild.VigorPotionId)));
+            a.Pack.Remove(Guild.ManaPotionId); // a shop took them: it brews again
+            Assert.IsTrue(g.TryBuyAlchemistReagents(a, out var again, out _, out _));
+            Assert.AreEqual(Guild.MinorManaPotionRecipe, again);
+        }
+
         [Test]
         public void RecipePricesMatchCraftMarkupWithinTenPercent()
         {

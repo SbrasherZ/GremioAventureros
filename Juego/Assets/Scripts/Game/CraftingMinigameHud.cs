@@ -163,7 +163,7 @@ public sealed class CraftingMinigameHud : MonoBehaviour
             case CookFlameSession g: DrawCook(page, g); break;
             case AlchemistCauldronSession g: DrawAlchemist(page, g); break;
             case TailorSeamSession g:
-                var cloth = Work(page, g.Elapsed / g.Duration, g.NormalizedScore, g.Elapsed);
+                var cloth = Work(page, g.Elapsed / g.Duration, g.ScoreSoFar, g.Elapsed);
                 HudKit.DrawSeam(cloth, g, trail);
                 SteerWithin(cloth);
                 break;
@@ -245,7 +245,7 @@ public sealed class CraftingMinigameHud : MonoBehaviour
 
     void DrawCook(Rect page, CookFlameSession g)
     {
-        var room = Work(page, g.Elapsed / g.Duration, g.TimeInZone / Mathf.Max(0.2f, g.Elapsed), g.Elapsed);
+        var room = Work(page, g.Elapsed / g.Duration, g.ScoreSoFar, g.Elapsed);
         HudKit.Gauge(new Rect(room.x + P(22f), room.y + P(26f), P(34f), room.height - P(46f)), g.Heat, g.TargetCenter - g.TargetHalfWidth, g.TargetCenter + g.TargetHalfWidth, g.InZone, new Color(1f, 0.45f + 0.35f * (1f - g.Heat), 0.14f));
         var pot = new Rect(room.center.x - P(150f), room.center.y - P(66f), P(300f), P(190f));
         HudKit.Flame(new Rect(pot.x + P(30f), pot.yMax - P(26f), pot.width - P(60f), P(82f)), 0.15f + g.Heat);
@@ -269,7 +269,7 @@ public sealed class CraftingMinigameHud : MonoBehaviour
 
     void DrawAlchemist(Rect page, AlchemistCauldronSession g)
     {
-        var room = Work(page, g.AddedReagents / (float)g.RequiredReagents, g.Marks > 0 ? g.NormalizedScore * g.RequiredReagents / Mathf.Max(1, g.AddedReagents) : 0f, g.Marks);
+        var room = Work(page, g.AddedReagents / (float)g.RequiredReagents, g.Marks > 0 ? g.ScoreSoFar : 0f, g.Marks);
         Color brew = Brews[g.AddedReagents % Brews.Length];
         if (g.Heat > 0.9f) brew = Color.Lerp(brew, HudKit.Danger, 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 24f));
         float jump = g.Heat > 0.85f ? Mathf.Sin(Time.unscaledTime * 60f) * P(3f) * g.Heat : 0f;

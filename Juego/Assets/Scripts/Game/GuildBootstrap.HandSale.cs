@@ -82,7 +82,7 @@ public partial class GuildBootstrap
             ShowBubble(asker, WishQuestion(req.Offer.Wish));
             req.NextBubbleAt = Time.time + RequestBubbleEvery;
         }
-        if (showTradeNote || showStorageMenu) return; // deciding is not waiting
+        if (showTradeNote || showStorageMenu || showPause) return; // deciding is not waiting, and neither is a pause (the fetch runs on the real clock)
         if (req.Fetching)
         {
             if ((req.FetchLeft -= Time.unscaledDeltaTime) > 0f) return;

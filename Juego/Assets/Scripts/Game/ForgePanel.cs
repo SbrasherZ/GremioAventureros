@@ -191,7 +191,7 @@ public sealed class ForgePanel : GuildPanel
         CraftingMinigameHud.Open(new BlacksmithRingSession(rarity, level, guild.HasLicense(GuildLicense.RoyalForge), rng.Next()), $"{DisplayText.Of(MainJob.Blacksmith)} · {DisplayText.Of(family)}", done =>
         {
             var forged = WeaponCrafting.Forge(guild, family, rarity, rng, stock, buyMetal);
-            if (forged == null) return;
+            if (forged == null) { HudKit.Toast(GuildBootstrap.WorkBlocked, good: false); return; }
             var hist = WeaponHistoryRules.Ensure(forged);
             hist.TemperLevel = Mathf.Min(WeaponHistoryRules.MaxTemperLevel, hist.TemperLevel + (int)done.Quality);
             HudKit.Reveal(HudKit.Scene.Magic, null, GearIcons.OfWeapon(forged), DisplayText.WeaponName(forged) + (hist.TemperLevel > 0 ? $" +{hist.TemperLevel}" : ""),

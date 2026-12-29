@@ -138,6 +138,16 @@ namespace AdventurersGuild.Core
         public bool InZone => Math.Abs(Heat - TargetCenter) <= TargetHalfWidth;
         public bool Completed => Elapsed >= Duration;
         public float NormalizedScore => Duration <= 0f ? 0f : Math.Clamp(TimeInZone / Duration * (1f - StirShare) + GoodStirs / (float)Stirs * StirShare, 0f, 1f);
+        // What it would get if the rest went as well as this far; the stars on screen while it is being made.
+        public float ScoreSoFar
+        {
+            get
+            {
+                if (Elapsed <= 0f) return 0f;
+                float fire = TimeInZone / Elapsed;
+                return Math.Clamp(Marks == 0 ? fire : fire * (1f - StirShare) + GoodStirs / (float)Marks * StirShare, 0f, 1f);
+            }
+        }
         public CraftQuality Quality => MinigameQualityRules.FromScore(NormalizedScore);
 
         readonly Random rng;
@@ -205,6 +215,7 @@ namespace AdventurersGuild.Core
         public int Marks { get; private set; }
         public bool Completed => AddedReagents >= RequiredReagents;
         public float NormalizedScore => Math.Clamp(points / (100f * RequiredReagents) - Overboils * OverboilPenalty, 0f, 1f);
+        public float ScoreSoFar => Math.Clamp((AddedReagents == 0 ? 1f : points / (100f * AddedReagents)) - Overboils * OverboilPenalty, 0f, 1f);
         public CraftQuality Quality => MinigameQualityRules.FromScore(NormalizedScore);
         public int BonusUnits => NormalizedScore >= 0.85f ? 1 : 0;
 
@@ -270,6 +281,7 @@ namespace AdventurersGuild.Core
         public int Marks => 0;
         public bool Completed => Elapsed >= Duration;
         public float NormalizedScore => Duration <= 0f ? 0f : Math.Clamp(AlignedTime / Duration, 0f, 1f);
+        public float ScoreSoFar => Elapsed <= 0f ? 0f : Math.Clamp(AlignedTime / Elapsed, 0f, 1f);
         public CraftQuality Quality => MinigameQualityRules.FromScore(NormalizedScore);
 
         readonly float turn;

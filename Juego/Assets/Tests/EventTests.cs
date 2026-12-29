@@ -37,6 +37,31 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(baseGel, g.PriceToday(gel));
         }
 
+        [TestCase(20, 0)]
+        [TestCase(20, 15)]
+        [TestCase(200, 0)]
+        public void TheCrownPaysItsOrdersPriceOnlyForWhatItStillLacks(int wanted, int delivered)
+        {
+            var data = RealData();
+            var g = new Guild { Story = data, Day = 3, Seed = 42 };
+            var pelt = data.FindResource("piel_lobo");
+            int plain = g.PriceToday(pelt);
+            g.Events.Add(new PriceEvent
+            {
+                Kind = Guild.CrownOrderKind,
+                ResourceId = pelt.Id,
+                Multiplier = Guild.CrownOrderMultiplier,
+                EndDay = g.Day + 5,
+                Wanted = wanted,
+                Delivered = delivered,
+            });
+            int better = g.PriceToday(pelt), ordered = Math.Min(200, wanted - delivered);
+            g.Stock[pelt.Id] = 200;
+            int expected = Kingdoms.ApplySalePrice(g.Kingdom, ordered * better + (200 - ordered) * plain);
+            Assert.AreEqual(expected, g.SaleValue);
+            Assert.AreEqual(expected, g.SellResources());
+        }
+
         [Test]
         public void SellingStockCountsDeliveryAndFillingEndsOrderWithReputation()
         {
