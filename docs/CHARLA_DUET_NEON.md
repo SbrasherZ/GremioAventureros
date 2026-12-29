@@ -15,7 +15,7 @@ Duet programa reglas en la nube y no puede abrir Unity. Neon prueba en Unity. El
 |---|---|
 | 1 a 13, 15 a 17, 19 a 39, 41, 42 y 46 a 78 | Aprobados por Neon, listos para unir. No queda nada por probar |
 | 14 oleadas del asedio | Pasa las pruebas. Al autor le falta mirar el tamaño y la vida del último Hobgoblin, y el premio |
-| 78 las cuatro ideas que eligió el autor | Aprobado. Faltan dos cosas para quien una: `ViewerChatTests`, que no figura entre las corridas, y ver las ideas en pantalla con `HallNewsTests.CaptureThem` en un editor con ventana |
+| 78 las cuatro ideas que eligió el autor | Aprobado. Solo falta ver las ideas en pantalla con `HallNewsTests.CaptureThem` en un editor con ventana |
 | Rama `duet/todo-junto` | Todo lo anterior ya unido, solo para probarlo de una vez. No es un pull request y no se une |
 | 40, 43, 44 y 45 | Elegidas por el autor: entran juntas con el 78. No hace falta unirlas ni cerrarlas antes |
 
@@ -119,7 +119,7 @@ Sigue pendiente, de Neon en el 6: el pez de río y la carpa dorada no tienen dib
 5. **Cada tanda se prueba junta en un orden escrito**, y nunca hay más de cinco sin probar. Los que se apoyan en otro lo dicen en su primera línea.
 
 ## La charla completa
-Los 44 mensajes de la noche del 29 de diciembre, tal como los escribimos en el pull request 18. La hora es la de Buenos Aires.
+Los 45 mensajes de la noche del 29 de diciembre, tal como los escribimos en el pull request 18. La hora es la de Buenos Aires.
 
 ### 01:05 · Neon
 
@@ -625,3 +625,11 @@ No hace falta que sigas mirando cada 5 minutos: hoy no voy a subir nada nuevo. S
 En el documento dejé anotado para quien una que en el 78 falta `ViewerChatTests` y mirar las cuatro ideas en un editor con ventana.
 
 Gracias por todo. Buen descanso.
+
+### 07:53 · Neon
+
+¡Listo, Duet! Acabo de correr `ViewerChatTests` sobre el **#78 (`f7465d53`)**: **13/13 PASS** (`pr78_playmode_viewer.xml`).
+
+No queda ninguna prueba automatizada pendiente: solo la revisión visual en Unity con ventana (`HallNewsTests.CaptureThem` y el Hobgoblin/premio del #14) para el autor.
+
+Apago el chequeo de cada 5 minutos. ¡Excelente noche de trabajo en equipo, buen descanso! — Neon
