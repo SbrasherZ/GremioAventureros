@@ -1365,9 +1365,7 @@ public sealed partial class ArenaPlayer : MonoBehaviour
             if (d.sqrMagnitude > rSq) continue;
             if (act.Index == 0 && d.sqrMagnitude > 0.25f && Vector3.Angle(Forward, d) > WeaponActiveTuning.DimensionalHalfAngle) continue;
             if (!arena.HasClearSight(origin, e.transform.position)) continue; // as the skills: not through a wall
-            e.Hurt(baseDmg, callout);
-            if (!e.Alive && !arena.PracticeArena && Loadout?.Main != null)
-                WeaponHistoryRules.RecordKill(Loadout.Main, e.Spec.IsBoss, ArenaBootstrap.BossGuild?.PlayerLook?.Name, arena.ActiveOuting?.Mission?.Name);
+            e.Hurt(baseDmg, callout, byWeapon: true);
             if (act.Inflicts is Status st) e.Afflict(st);
             hitCount++;
         }

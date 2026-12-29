@@ -70,7 +70,7 @@ public sealed class Projectile : MonoBehaviour
         var d = target - from;
         float time = Mathf.Max(0.01f, d.magnitude / EnemyArrowSpeed);
         var v = d / time + Vector3.up * (0.5f * Gravity * time);
-        bool bolt = owner.Spec.Duelist is { Caster: true } || owner.Spec.Weapon == GoblinWeapon.Focus;
+        bool bolt = owner.Spec.Duelist is { Caster: true } || owner.Spec.Weapon == GoblinWeapon.Focus || a is { Spell: true };
         var recipeElement = a?.Recipe != null ? a.Recipe.Element : Element.None;
         Color? boltTint = bolt && recipeElement == Element.None && owner.Spec.Element == Element.None
             && owner.Spec.Duelist?.Class == AdventurerClass.Healer ? CombatFx.HealTint : (Color?)null;
@@ -206,7 +206,7 @@ public sealed class Projectile : MonoBehaviour
             if (!e || e == hit || !e.Alive || e.Ally) continue;
             var d = e.transform.position - at;
             d.y = 0;
-            if (d.magnitude - e.Radius <= blow.Area) e.TakeBlow(blow.Splash, origin, true);
+            if (d.magnitude - e.Radius <= blow.Area && arena.HasClearSight(at, e.transform.position)) e.TakeBlow(blow.Splash, origin, true);
         }
     }
 

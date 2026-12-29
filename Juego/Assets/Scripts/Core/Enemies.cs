@@ -483,7 +483,7 @@ namespace AdventurersGuild.Core
                 Teaches = "floating wraith; purge its curse with light",
                 Combos = new[]
                 {
-                    new[] { WithStatus(Status.Curse, A("wraith_bolt", 0.55f, 0.12f, 0.75f, 13, 12f)) },
+                    new[] { WithStatus(Status.Curse, Bolt(A("wraith_bolt", 0.55f, 0.12f, 0.75f, 13, 12f))) },
                 },
             },
         };

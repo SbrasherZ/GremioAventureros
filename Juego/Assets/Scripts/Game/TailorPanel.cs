@@ -130,6 +130,7 @@ public sealed class TailorPanel : GuildPanel
             if (Guild.RecipeOf(design.Slot, design.Style) is not GarmentRecipe recipe) continue;
             var g = GarmentGood(hall.GoodId("diseno", design), recipe, design.Name);
             g.Kind = Named(design.Slot, design.Style) + DyeName(design.Tint);
+            g.Text = Loc.T($"Uso de la mesa: {Currency.Format(TailorTuning.TableFee)}", $"Use of the table: {Currency.Format(TailorTuning.TableFee)}");
             string blocker = Translate(guild.SewBlocker(recipe, hall.WorkFromStock));
             goods.Add(g.Can(Loc.T("Coser igual", "Sew it again"), () => Sew(recipe, design.Seed, design.Style), blocker, HudKit.Look.Gold)
                 .Can(Loc.T("Cambiar nombre", "Rename"), () => { if (guild.RenameDesign(design, name)) { name = ""; Save(); } }, NameBlocker())

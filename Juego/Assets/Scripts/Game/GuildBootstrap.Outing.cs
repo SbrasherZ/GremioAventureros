@@ -240,6 +240,14 @@ public partial class GuildBootstrap
         outingPicked.RemoveAll(n => !n || n.Current is not (State.Idle or State.Chatting) || !OutingRules.CanJoin(n.Data, m, guild));
     }
 
+    // The one chosen went (a group took it, dawn ran it out): the first comes in its place, but not under a click or an Enter meant for the other.
+    void KeepOutingMission(List<Mission> missions)
+    {
+        if (outingMission != null && missions.Contains(outingMission)) return;
+        if (outingMission != null) HudKit.Settle();
+        SelectOutingMission(missions.Count > 0 ? missions[0] : null);
+    }
+
     void ToggleOutingPick(AdventurerNpc npc)
     {
         if (outingPicked.Contains(npc)) { outingPicked.Remove(npc); return; }
@@ -255,8 +263,7 @@ public partial class GuildBootstrap
         }
 
         var missions = AvailableOutingMissions();
-        if (outingMission == null || !missions.Contains(outingMission))
-            SelectOutingMission(missions.Count > 0 ? missions[0] : null);
+        KeepOutingMission(missions);
 
         var idle = IdleNpcsInHall();
         var eligible = outingMission == null
@@ -275,7 +282,7 @@ public partial class GuildBootstrap
 
         bool space = keyboard.spaceKey.wasPressedThisFrame;
         bool enter = keyboard.enterKey.wasPressedThisFrame || keyboard.numpadEnterKey.wasPressedThisFrame;
-        if (!space && !enter) return;
+        if (!space && !enter || HudKit.Settling) return;
 
         if (PreparedOuting != null && outingCursor == cancelRow)
         {
@@ -323,8 +330,7 @@ public partial class GuildBootstrap
         var missions = new List<Mission>(dungeons.Count + errands.Count);
         missions.AddRange(dungeons);
         missions.AddRange(errands);
-        if (outingMission == null || !missions.Contains(outingMission))
-            SelectOutingMission(missions.Count > 0 ? missions[0] : null);
+        KeepOutingMission(missions);
         if (Event.current.type == EventType.Layout && hoveredOutingErrand != null && !errands.Contains(hoveredOutingErrand))
             hoveredOutingErrand = null;
 
@@ -475,7 +481,7 @@ public partial class GuildBootstrap
         GUI.enabled = canConfirm;
         bool confirmFocused = canConfirm && outingCursor == confirmRow;
         GUI.contentColor = confirmFocused ? UiTheme.AccentColor : prevColor;
-        if (GUILayout.Button($"{(confirmFocused ? "> " : "")}{Loc.T("Preparar salida (Enter)", "Prepare outing (Enter)")}", canConfirm ? UiTheme.Button : UiTheme.ButtonOff, GUILayout.Width(textW - 16f)))
+        if (GUILayout.Button($"{(confirmFocused ? "> " : "")}{Loc.T("Preparar salida (Enter)", "Prepare outing (Enter)")}", canConfirm ? UiTheme.Button : UiTheme.ButtonOff, GUILayout.Width(textW - 16f)) && !HudKit.Settling)
             ConfirmOuting();
         GUI.contentColor = prevColor;
         GUI.enabled = true;

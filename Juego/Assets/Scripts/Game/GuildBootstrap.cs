@@ -1101,7 +1101,7 @@ public partial class GuildBootstrap : MonoBehaviour
         renameInput = "";
         renameError = null;
         focusRename = false;
-        if (wasOpen && !showBossMenu && !showPause && !chatOpen && !showLog && !showPartyNote && !showPlotNote && !showTradeNote && !counterMode && !ReturnSummaryOpen && !MapOpen && !showOuting)
+        if (wasOpen && !showBossMenu && !showPause && !chatOpen && !showLog && !showPartyNote && !showPlotNote && !showTradeNote && !counterMode && !ReturnSummaryOpen && !MapOpen && !showOuting && OpenedPanel == Panel.None)
             Cursor.lockState = CursorLockMode.Locked;
     }
 
@@ -2028,19 +2028,13 @@ public partial class GuildBootstrap : MonoBehaviour
                 options = gather;
                 needed = ChoiceReason.Materials;
             }
-            else if (a.MainJobLevel(MainJob.Cook) > 0 && a.Wheat < NeedsTuning.WheatPerBread)
+            else if (guild.CookGoesForWheat(a, turnedAway: tradeAskCooldownUntil.TryGetValue(a, out double askAgainAt) && CurrentGameDays() < askAgainAt))
             {
-                var wheatRes = guild.Story?.FindResource(NeedsTuning.WheatId);
-                int wheatPrice = wheatRes != null ? guild.ShowcasePrice(wheatRes) : 0;
-                int wheatLacking = NeedsTuning.WheatPerBread - a.Wheat;
-                if (wheatPrice > 0 && (a.Copper < wheatPrice * wheatLacking || (!guild.AdventurerMode && guild.OnShelf(NeedsTuning.WheatId) < wheatLacking)))
-                {
-                    var gather = options.FindAll(m => m.Gathers == NeedsTuning.WheatId);
-                    if (gather.Count == 0)
-                        gather.Add(guild.ForestTrip(NeedsTuning.WheatId, ForestTripName(NeedsTuning.WheatId)));
-                    options = gather;
-                    needed = ChoiceReason.Wheat;
-                }
+                var gather = options.FindAll(m => m.Gathers == NeedsTuning.WheatId);
+                if (gather.Count == 0)
+                    gather.Add(guild.ForestTrip(NeedsTuning.WheatId, ForestTripName(NeedsTuning.WheatId)));
+                options = gather;
+                needed = ChoiceReason.Wheat;
             }
         }
         // Empty only for a viewer's party order when no dungeon fits or another party is under way,
@@ -2766,6 +2760,15 @@ public partial class GuildBootstrap : MonoBehaviour
             {
                 sellerNpc.Figure?.Gesture();
                 ShowBubble(sellerNpc, $"¡Pan vendido! (+{Currency.Format(spent)})");
+            }
+        }
+        if (guild.TryBuyMeal(buyer, out int paid) is Resource meal)
+        {
+            Log($"{buyer.ShownName} tenía hambre y compró {SpanishText.Count(1, meal.Unit, meal.Units)} en el mostrador por {Currency.Format(paid)}", LogTab.Sales, buyer);
+            if (buyerNpc != null)
+            {
+                buyerNpc.ShowTradeProp(ConsumableKind.Food, 2.2f);
+                buyerNpc.Figure?.UseItem();
             }
         }
     }
@@ -3677,8 +3680,12 @@ public partial class GuildBootstrap : MonoBehaviour
                 if (confirming) GUI.contentColor = UiTheme.WarningColor;
                 if (UiTheme.FitButton(confirming ? Loc.T("Confirmar quitar", "Confirm remove") : Loc.T("Quitar del gremio", "Dismiss from guild"), UiTheme.Button, actionBtnH))
                 {
-                    if (confirming) doRemove = true;
-                    else confirmRemoveAdventurer = a;
+                    if (!confirming)
+                    {
+                        confirmRemoveAdventurer = a;
+                        HudKit.Settle(); // the question is read before it is answered
+                    }
+                    else if (!HudKit.Settling) doRemove = true;
                 }
                 GUI.contentColor = prevCol;
                 GUILayout.EndHorizontal();

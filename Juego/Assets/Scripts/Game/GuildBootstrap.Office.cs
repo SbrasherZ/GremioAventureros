@@ -619,7 +619,7 @@ public partial class GuildBootstrap
         turn = HudKit.Stepper(box, $"{guild.WeaponBuyShare} %", guild.WeaponBuyShare > Guild.MinWeaponBuyShare, guild.WeaponBuyShare < Guild.MaxWeaponBuyShare);
         if (turn != 0) ChangeWeaponBuyShare(turn * Guild.WeaponBuyShareStep);
         box = Setting(2, Loc.T("Compra armas desde", "Buys weapons from"), "");
-        turn = HudKit.Stepper(box, DisplayText.Of(guild.WeaponBuyMinRarity), guild.WeaponBuyMinRarity > Rarity.Common);
+        turn = HudKit.Stepper(box, DisplayText.Of(guild.WeaponBuyMinRarity), guild.WeaponBuyMinRarity > Rarity.Common, guild.WeaponBuyMinRarity < ArmouryTuning.AlphaMaxRarity);
         if (turn != 0) ChangeWeaponBuyMinRarity(turn);
         var top = new Rect(box.x, y + P(75f), box.width, P(24f));
         if (GUI.Button(top, GUIContent.none, GUIStyle.none))

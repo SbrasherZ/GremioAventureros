@@ -57,6 +57,9 @@ public partial class GuildBootstrap
     {
         if (panel == Panel.None || (OpenedPanel == Panel.None && !CanOpenPanel)) return false;
         OpenedPanel = panel;
+        inspectedNpc = null; // a card left open lay under the panel and took its clicks
+        ClearModerationUiState();
+        showReports = showWall = showTown = showLog = false;
         ForgetGoods();
         panelOpenedFrame = Time.frameCount;
         Panels[panel].Opened();

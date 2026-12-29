@@ -67,7 +67,15 @@ public sealed class ArenaEnemy : MonoBehaviour
     public float AlertLevel => alertness.Level;
     public Vector3 HomePosition { get; private set; }
     public bool AlertedByPlayer { get; private set; }
-    public bool FelledByCompanion { get; private set; } // the last blow was not the player's
+    // Whose the last wound was: the fall, the wall, the bleed or the poison that finishes it counts as theirs.
+    bool? woundedByPlayer;
+    bool woundedByWeapon; // the player's, not a bare shove of the shield
+    public bool FelledByCompanion => woundedByPlayer == false;
+    void WoundedBy(bool player, bool weapon)
+    {
+        woundedByPlayer = player;
+        woundedByWeapon = weapon;
+    }
     public float CritMultiplier => Spec.Duelist != null ? StatRules.CritMultiplier(Spec.Duelist.Stats, Spec.Duelist.Caster) : StatTuning.CritMultBase;
     // Current enemy target: the other fighter in a duel, the targeted hostile for a companion, or the targeted companion
     // for a hostile (null when targeting the player). Dueling is set only by the V and B duels.
@@ -302,7 +310,7 @@ public sealed class ArenaEnemy : MonoBehaviour
             if (regenTimer >= 1f)
             {
                 regenTimer -= 1f;
-                Health = Mathf.Min(MaxHealth, Health + MaxHealth * EliteAffixTuning.RegenHealthSharePerSecond);
+                Health = Mathf.Min(MaxHealth, Health + MaxHealth * EliteAffixTuning.RegenHealthSharePerSecond * Statuses.HealReceivedFactor);
             }
         }
         // Bleed hurts while moving or attacking; Burn and Poison tick every frame.
@@ -671,7 +679,7 @@ public sealed class ArenaEnemy : MonoBehaviour
     // An errand beast licking its wounds at a lair (Heal is for companions and duelists only).
     public void Regenerate(float amount)
     {
-        if (Alive && amount > 0f) Health = Mathf.Min(MaxHealth, Health + amount);
+        if (Alive && amount > 0f) Health = Mathf.Min(MaxHealth, Health + amount * Statuses.HealReceivedFactor);
     }
 
     public void SetDormant(int chamberId)
@@ -2841,7 +2849,7 @@ public sealed class ArenaEnemy : MonoBehaviour
         BeginStep(1);
     }
 
-    bool Rushes => Attack.Id == "lunge" || Attack == EnemyCatalog.ShieldCharge; // a strike that carries the body forward
+    bool Rushes => Attack.Id is "lunge" or "tusk_charge" || Attack == EnemyCatalog.ShieldCharge; // a strike that carries the body forward
     bool IsGroundCast => Attack != null && Attack.Recipe is { Shape: SkillShape.Ground };
     bool TracksFoe => Attack != null && (Attack.Id == "hop" || (IsGroundCast && !IsSupportAttack(Attack)));
     bool NonDamagingSkill => Attack != null && (Attack.Grants != null || Attack.Provoke > 0 || IsSupportAttack(Attack) || SkillRules.Shields(Attack.Recipe)) && Attack.Damage <= 0;
@@ -3441,9 +3449,9 @@ public sealed class ArenaEnemy : MonoBehaviour
             wound = new Wound(ThroughBarrier(wound.Damage * Buffs.DamageTakenFactor), wound.Deflected, wound.GuardBroken);
         LastDamageTaken = wound.Damage;
         Health -= wound.Damage;
-        FelledByCompanion = by != null && Health <= 0;
         if (wound.Damage > 0)
         {
+            WoundedBy(player: by == null, weapon: by == null);
             passives?.TookHit(Time.timeAsDouble);
             if (Spec.UsesKi) Ki.RecordCombat(Time.timeAsDouble);
             if (Ally) lastCombatNoiseAt = Time.time;
@@ -3458,7 +3466,6 @@ public sealed class ArenaEnemy : MonoBehaviour
 
         if (Health <= 0)
         {
-            if (by == null) RecordWeaponKill();
             if (by == null && (Spec.IsBoss || Spec.Elite != EliteKind.None))
             {
                 arena.Fx.HitStop(0.14f);
@@ -3659,8 +3666,8 @@ public sealed class ArenaEnemy : MonoBehaviour
                     foreach (var other in arena.Enemies.ToArray()) // a kill may spawn more (a slime splits)
                     {
                         if (!other || other == this || !other.Alive || other.Ally || other.Dueling) continue;
-                        if ((other.transform.position - transform.position).sqrMagnitude <= rSq)
-                            other.Hurt(rx.AoEDamage, ElementalReactionRules.Callout(rx.Kind, Loc.IsEnglish));
+                        if ((other.transform.position - transform.position).sqrMagnitude <= rSq && arena.HasClearSight(transform.position, other.transform.position))
+                            other.Hurt(rx.AoEDamage, ElementalReactionRules.Callout(rx.Kind, Loc.IsEnglish), byWeapon: true);
                     }
                 }
                 arena.Fx.ElementalReactionBurst(Center, rx.Kind, rx.AoERadius);
@@ -3702,14 +3709,17 @@ public sealed class ArenaEnemy : MonoBehaviour
             wound = new Wound(ThroughBarrier(wound.Damage * Buffs.DamageTakenFactor), wound.Deflected, wound.GuardBroken);
         LastDamageTaken = wound.Damage;
         Health -= wound.Damage;
-        if (wound.Damage > 0) passives?.TookHit(Time.timeAsDouble);
+        if (wound.Damage > 0)
+        {
+            WoundedBy(player: true, weapon: withWeapon);
+            passives?.TookHit(Time.timeAsDouble);
+        }
         arena.Struck(this, b, wound, behind);
         if (withWeapon && wound.Damage > 0) PlayerHitEffects(b, wound, pierce: false);
         Flash(true);
         arena.Fx.Impact(Center - away * Radius * 0.8f, away + Vector3.up * 0.3f, false, Spec.Species == Species.Slime, Spec.Element);
         if (Health <= 0)
         {
-            if (withWeapon) RecordWeaponKill();
             Die();
             return true;
         }
@@ -3790,10 +3800,11 @@ public sealed class ArenaEnemy : MonoBehaviour
     }
 
     // Damage that is no blow of the player's (a wall, the floor).
-    public void Hurt(float damage, string what)
+    public void Hurt(float damage, string what, bool byWeapon = false)
     {
         damage = ThroughBarrier(damage * Buffs.DamageTakenFactor);
         if (damage <= 0) return;
+        if (byWeapon) WoundedBy(player: true, weapon: true);
         Health -= damage;
         passives?.TookHit(Time.timeAsDouble);
         Flash(true);
@@ -3932,6 +3943,7 @@ public sealed class ArenaEnemy : MonoBehaviour
     {
         Health = 0;
         Dormant = false;
+        if (woundedByWeapon && predator == null) RecordWeaponKill();
         if (!Ally && predator == null && EliteAffixRules.Has(Affixes, EliteAffix.Vengeful) && arena && arena.Player && arena.Player.Alive)
         {
             float r = EliteAffixTuning.VengefulBlastRadius;

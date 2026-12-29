@@ -9,8 +9,11 @@ public sealed class TitlesPanel : GuildPanel
     string titleToast;
     float titleToastUntil;
 
+    ClassPath asked; // the path clicked once: the choice is for good, so it asks
+
     public override void Opened()
     {
+        asked = ClassPath.None;
         if (Award()) Save();
     }
 
@@ -66,8 +69,16 @@ public sealed class TitlesPanel : GuildPanel
             if (mine || free && HudKit.Hovered(c)) HudKit.Glow(mark, P(40f), new Color(1f, 0.78f, 0.25f, 0.5f));
             HudKit.Diamond(mark, P(28f), new Color(HudKit.Gold.r, HudKit.Gold.g, HudKit.Gold.b, shade), full: mine);
             HudKit.Fit(new Rect(c.x + P(76f), c.y + P(16f), w - P(90f), P(30f)), Loc.IsEnglish ? opt.NameEn : opt.NameEs, 20f, new Color(1f, 1f, 1f, shade), big: true);
-            HudKit.Fit(new Rect(c.x + P(76f), c.y + P(48f), w - P(90f), P(24f)), Loc.IsEnglish ? opt.BonusEn : opt.BonusEs, 15f, new Color(HudKit.Good.r, HudKit.Good.g, HudKit.Good.b, shade));
-            if (!click || !free) continue;
+            bool sure = free && asked == opt.Path;
+            HudKit.Fit(new Rect(c.x + P(76f), c.y + P(48f), w - P(90f), P(24f)), sure ? Loc.T("¿Seguro? Aprieta otra vez para quedártela", "Sure? Press again to keep it") : Loc.IsEnglish ? opt.BonusEn : opt.BonusEs, 15f,
+                sure ? HudKit.Gold : new Color(HudKit.Good.r, HudKit.Good.g, HudKit.Good.b, shade));
+            if (!click || !free || HudKit.Settling) continue;
+            if (!sure)
+            {
+                asked = opt.Path;
+                HudKit.Settle();
+                continue;
+            }
             guild.BossPath = opt.Path;
             HudKit.Reveal(HudKit.Scene.Magic, null, null, Loc.IsEnglish ? opt.NameEn : opt.NameEs, Loc.IsEnglish ? opt.BonusEn : opt.BonusEs);
             GuildSfx.PlayGachaChime(Rarity.Legendary);
