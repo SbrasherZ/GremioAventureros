@@ -67,6 +67,7 @@ public sealed class ArenaEnemy : MonoBehaviour
     public float AlertLevel => alertness.Level;
     public Vector3 HomePosition { get; private set; }
     public bool AlertedByPlayer { get; private set; }
+    public bool FelledByCompanion { get; private set; } // the last blow was not the player's
     public float CritMultiplier => Spec.Duelist != null ? StatRules.CritMultiplier(Spec.Duelist.Stats, Spec.Duelist.Caster) : StatTuning.CritMultBase;
     // Current enemy target: the other fighter in a duel, the targeted hostile for a companion, or the targeted companion
     // for a hostile (null when targeting the player). Dueling is set only by the V and B duels.
@@ -3466,6 +3467,7 @@ public sealed class ArenaEnemy : MonoBehaviour
             wound = new Wound(ThroughBarrier(wound.Damage * Buffs.DamageTakenFactor), wound.Deflected, wound.GuardBroken);
         LastDamageTaken = wound.Damage;
         Health -= wound.Damage;
+        FelledByCompanion = by != null && Health <= 0;
         if (wound.Damage > 0)
         {
             passives?.TookHit(Time.timeAsDouble);
