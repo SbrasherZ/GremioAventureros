@@ -151,7 +151,7 @@ public partial class GuildBootstrap
             var other = counterRequests.Find(r => r.Party.Contains(me)).Party[0];
             return other == me ? "Tu pedido ya está en el mostrador" : $"Ya estás en el grupo de {other.Data.ShownName}";
         }
-        if (PreparedOuting != null || Outing.Current != null) return "Ya tienes una salida preparada";
+        if (PreparedOuting != null || Outing.Current != null) return "Ya tienes una salida preparada: sal por el portón o cancélala con O";
         if (me.Data.ClassPending) return "Primero verifica tu clase en el Cristal de vocación";
         if (!guild.CanAccept(me.Data, m)) return "Tu rango no alcanza para ese contrato";
         if (guild.ReceptionAlwaysRefuses(me.Data, m)) return $"La recepción solo aprueba contratos de rango {m.Rank} a quien ya es de rango {m.Rank}";

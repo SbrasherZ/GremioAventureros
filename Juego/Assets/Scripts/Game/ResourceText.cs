@@ -201,12 +201,12 @@ public static class ResourceText
                     "Lights caves and nights when held in your off-hand (T: toggle flame, G: toss on the ground). Right-click or double-click to equip."));
             else if (resourceId == ShowcaseTuning.AxeId)
                 lines.Add(Loc.T(
-                    "No se equipa: llévala en la mochila. Los árboles del pueblo no se talan; toma un encargo de bosque en el tablón de contratos (o con O), sal por el portón y mantén E frente a un árbol.",
-                    "Not equipped — keep it in your pack. Town trees cannot be felled; take a forest errand at the contract board (or press O), exit through the gate, and hold E at a tree."));
+                    "No se equipa: llévala en la mochila. Los árboles del pueblo no se talan; toma un encargo de bosque en el tablón de contratos, sal por el portón y mantén E frente a un árbol.",
+                    "Not equipped — keep it in your pack. Town trees cannot be felled; take a forest errand at the contract board, exit through the gate, and hold E at a tree."));
             else if (resourceId == ShowcaseTuning.RodId)
                 lines.Add(Loc.T(
-                    "No se equipa: llévala en la mochila con carnada. Toma un encargo de bosque en el tablón de contratos (o con O), sal por el portón y mantén E en la orilla del río.",
-                    "Not equipped — keep it in your pack with bait. Take a forest errand at the contract board (or press O), exit through the gate, and hold E at a riverbank."));
+                    "No se equipa: llévala en la mochila con carnada. Toma un encargo de bosque en el tablón de contratos, sal por el portón y mantén E en la orilla del río.",
+                    "Not equipped — keep it in your pack with bait. Take a forest errand at the contract board, exit through the gate, and hold E at a riverbank."));
             else if (resourceId == ShowcaseTuning.BaitId)
                 lines.Add(Loc.T("Carnada para la caña: se va una con cada pez que pica. También se cavan en la tierra húmeda de las orillas.", "Fishing bait: uses one per bite. You can also dig up more along damp riverbanks."));
             else if (Ammo.KindOf(resourceId) is AmmoKind ammo)

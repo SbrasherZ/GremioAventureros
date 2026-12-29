@@ -91,10 +91,23 @@ public partial class GuildBootstrap
         };
     }
 
+    float cancelOutingUntil; // an adventurer's second O within this time calls the prepared outing off
+
     bool OutingPanelOpen(Keyboard keyboard)
     {
         if (keyboard.oKey.wasPressedThisFrame && AdventurerMode && !OtherGuildMenuOpen && !showFaceGestures)
         {
+            if (PreparedOuting != null)
+            {
+                // Twice, so a slip does not send the group home: he has no outing panel to cancel it from.
+                if (Time.unscaledTime < cancelOutingUntil) { CancelPreparedOuting(); ShowFloatingNote(Loc.T("Salida cancelada: el papel vuelve al tablón", "Outing called off: the paper goes back to the board")); }
+                else
+                {
+                    cancelOutingUntil = Time.unscaledTime + FloatingNoteSeconds;
+                    ShowFloatingNote(Loc.T($"«{PreparedOuting.Mission?.Name}» está lista: sal por el portón, o pulsa O otra vez para cancelarla", $"\"{PreparedOuting.Mission?.Name}\" is ready: leave by the gate, or press O again to call it off"));
+                }
+                return true;
+            }
             ShowFloatingNote(Loc.T(
                 "Como aventurero, toma una mazmorra o encargo directamente en el tablón de contratos del salón",
                 "As an adventurer, take a dungeon or errand directly from the hall's contract board"));
@@ -495,6 +508,7 @@ public partial class GuildBootstrap
         var mission = PreparedOuting.Mission;
         ReleasePreparedEscorts();
         PreparedOuting = null;
+        cancelOutingUntil = 0f;
         inviteMission = null;
         ReturnMissionToBoard(mission);
         outingPicked.Clear();

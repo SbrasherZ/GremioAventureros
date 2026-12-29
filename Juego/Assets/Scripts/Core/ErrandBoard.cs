@@ -22,7 +22,7 @@ namespace AdventurersGuild.Core
         public const Rank HighestPlayableRank = Rank.E;
 
         public const int MinPartySize = 1;
-        public const int MaxPartySize = 3;
+        public const int MaxPartySize = 3; // companions: a player who is himself one of the guild's adventurers goes on top of them
 
         public const double FullProgress = 1.0;
         public const double ZeroProgress = 0.0;
@@ -160,8 +160,9 @@ namespace AdventurersGuild.Core
         {
             if (party == null) throw new ArgumentNullException(nameof(party));
             bool tooFew = party.Count < ErrandBoardTuning.MinPartySize && !(party.Count == 0 && PlayerAdventurer == null);
-            if (tooFew || party.Count > ErrandBoardTuning.MaxPartySize)
-                throw new ArgumentException($"Errand party must have between {ErrandBoardTuning.MinPartySize} and {ErrandBoardTuning.MaxPartySize} members.", nameof(party));
+            int most = ErrandBoardTuning.MaxPartySize + (PlayerAdventurer != null && System.Linq.Enumerable.Contains(party, PlayerAdventurer) ? 1 : 0);
+            if (tooFew || party.Count > most)
+                throw new ArgumentException($"Errand party must have between {ErrandBoardTuning.MinPartySize} and {most} members.", nameof(party));
             for (int i = 0; i < party.Count; i++)
                 if (party[i] == null) throw new ArgumentException("Errand party contains a null member.", nameof(party));
             if (mission == null) throw new ArgumentNullException(nameof(mission));

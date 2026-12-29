@@ -2112,6 +2112,7 @@ public partial class GuildBootstrap : MonoBehaviour
         // A viewer's adventurer is never called over: it counts only if its viewer already sent it to the board/counter for a party.
         var partners = System.Array.FindAll(NpcsThisFrame(), n => n != npc && n.Data.CanAscend && !guild.IsInjured(n.Data) && n.Data.Rank == a.Rank
             && !InAnyParty(n) && !SaidYesToTheBoss(n) // already in another group, on its way or in line
+            && !n.PlayerAvatar                        // the player says himself where he goes
             && guild.Affinity(a, n.Data) > Guild.FrictionAffinity
             && (n.IsViewer ? (n.Current is AdventurerNpc.State.ToCounter or AdventurerNpc.State.ToBoard) && n.Pending == AdventurerNpc.Order.Party
                 : n.Current is AdventurerNpc.State.Idle or AdventurerNpc.State.Chatting or AdventurerNpc.State.ToCounter or AdventurerNpc.State.ToBoard or AdventurerNpc.State.Gathering or AdventurerNpc.State.Strolling));
