@@ -416,8 +416,9 @@ public partial class GuildBootstrap
     void DrawBuildFurnitureGuide(float s)
     {
         float w = Mathf.Min(560f * s, Screen.width - 40f);
-        float h = Mathf.Min(360f * s, Screen.height - 140f);
-        var panel = new Rect(20f * s, 90f * s, w, h);
+        float top = (TutorialHintVisible ? TutorialHintTop + TutorialHintHeight + 10f : 90f) * s; // under the tutorial's own hint, which sends here
+        float h = Mathf.Min(360f * s, Screen.height - top - 50f);
+        var panel = new Rect(20f * s, top, w, h);
         GUI.Box(panel, GUIContent.none, UiTheme.Window);
         GUI.Box(panel, GUIContent.none, UiTheme.Window);
 

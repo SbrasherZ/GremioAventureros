@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using AdventurersGuild.Core;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 // The six pages of the Boss's office (redesign approved on 2026-12-28, docs/borradores/hud/menu_r1..r4): who is in the guild,
 // how the guild stands, the money, the purchases, the town and the mail. State and opening: GuildBootstrap.BossMenu.cs.
@@ -321,11 +322,31 @@ public partial class GuildBootstrap
         HudKit.Text(new Rect(outing.x + P(18f), outing.y + P(5f), P(400f), P(26f)), Loc.T("Salir en persona", "Head out yourself"), 18f, HudKit.White, big: true);
         HudKit.Text(new Rect(outing.x + P(18f), outing.y + P(29f), P(420f), P(20f)), Loc.T("Elige destino y compañeros", "Pick a place and your companions"), 13f, HudKit.Dim);
         float bh = P(36f), by = outing.y + P(10f), right = outing.xMax - P(18f);
-        if (HudKit.Button(new Rect(right - P(150f), by, P(150f), bh), Loc.T("Salir", "Go"), HudKit.Look.Gold, key: "O")) { CloseBossMenu(); OpenOutingPanel(); }
+        if (HudKit.Button(new Rect(right - P(150f), by, P(150f), bh), Loc.T("Salir", "Go"), HudKit.Look.Gold, key: "O")) LeaveOfficeFor(OfficeExit.Outing);
         right -= P(168f);
-        if (HudKit.Button(new Rect(right - P(130f), by, P(130f), bh), Loc.T("Poblado", "Town"), HudKit.Look.Dark, key: "I")) { CloseBossMenu(); showTown = true; showReports = showWall = false; }
-        if (HudKit.Button(new Rect(right - P(270f), by, P(130f), bh), Loc.T("Hazañas", "Deeds"), HudKit.Look.Dark, key: "M")) { CloseBossMenu(); showWall = true; showReports = showTown = false; }
-        if (HudKit.Button(new Rect(right - P(410f), by, P(130f), bh), Loc.T("Partes", "Reports"), HudKit.Look.Dark, key: "L")) { CloseBossMenu(); showReports = true; showWall = showTown = false; }
+        if (HudKit.Button(new Rect(right - P(130f), by, P(130f), bh), Loc.T("Poblado", "Town"), HudKit.Look.Dark, key: "I")) LeaveOfficeFor(OfficeExit.Town);
+        if (HudKit.Button(new Rect(right - P(270f), by, P(130f), bh), Loc.T("Hazañas", "Deeds"), HudKit.Look.Dark, key: "M")) LeaveOfficeFor(OfficeExit.Deeds);
+        if (HudKit.Button(new Rect(right - P(410f), by, P(130f), bh), Loc.T("Partes", "Reports"), HudKit.Look.Dark, key: "L")) LeaveOfficeFor(OfficeExit.Reports);
+    }
+
+    enum OfficeExit { Outing, Town, Deeds, Reports }
+
+    // The letters drawn on those four buttons.
+    void OfficeGuildKeys(Keyboard k)
+    {
+        if (k.oKey.wasPressedThisFrame) LeaveOfficeFor(OfficeExit.Outing);
+        else if (k.iKey.wasPressedThisFrame) LeaveOfficeFor(OfficeExit.Town);
+        else if (k.mKey.wasPressedThisFrame) LeaveOfficeFor(OfficeExit.Deeds);
+        else if (k.lKey.wasPressedThisFrame) LeaveOfficeFor(OfficeExit.Reports);
+    }
+
+    void LeaveOfficeFor(OfficeExit to)
+    {
+        CloseBossMenu();
+        showTown = to == OfficeExit.Town;
+        showWall = to == OfficeExit.Deeds;
+        showReports = to == OfficeExit.Reports;
+        if (to == OfficeExit.Outing) OpenOutingPanel();
     }
 
     float DrawOfficeReceptionists(float x, float y, float w)

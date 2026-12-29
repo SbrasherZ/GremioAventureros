@@ -601,7 +601,7 @@ public partial class GuildBootstrap : MonoBehaviour
     public void Save()
     {
         if (inventoryHost) { InventoryHostChanged(); return; } // mid-outing: the save made at departure stays (quitting = abandoning)
-        if (guild == null) return; // quit before Start: nothing loaded, nothing to overwrite
+        if (guild == null || (showCreator || showKingdomMenu) && !GameInPlay) return; // quit before Start or while founding: nothing loaded, nothing to overwrite
         if (showMainMenu && !GameInPlay) return; // quitting from the first main menu: no blank guild in slot 1
         Mission outingMission = Outing.Current?.Mission;
         var data = SaveFormat.Capture(guild, InFlight(outingMission), outingMission != null ? new[] { outingMission } : null);
@@ -615,8 +615,7 @@ public partial class GuildBootstrap : MonoBehaviour
             return new PlacementData { Type = c.building ?? default, Piece = c.building == null ? c.model.ToString() : null, Seed = p.seed,
                 X = t.position.x, Y = t.position.y, Z = t.position.z, Yaw = t.eulerAngles.y };
         });
-        try { Repository.Write(SaveFormat.Write(data)); }
-        catch (System.Exception e) { Debug.LogWarning($"Could not save the game: {e.Message}"); }
+        WriteSave(data);
     }
 
     // Every group with a mission still to resolve, but the one the Boss leads.
@@ -717,10 +716,17 @@ public partial class GuildBootstrap : MonoBehaviour
         CloseCounterModeImmediate();
         CloseBossMenu();
         ResetBossErrandsAndLettersUiState();
+        ResetTavernService();
+        PutBack(); // a piece carried to a customer of the guild that is gone
+        messengerLetters.Clear();
+        currentLetter = null;
+        currentLetterLeft = 0f;
         CloseStorageMenu();
         CloseShowcaseMenu();
         CloseHoloImmediate();
         CloseInventoryMenu();
+        ClosePanel();
+        panels = null; // an auction or a tournament of the game left behind must not go on (and be paid) here
         CloseShopMenu();
         CloseContractsMenu();
         CancelPlayerCooking();
@@ -738,6 +744,7 @@ public partial class GuildBootstrap : MonoBehaviour
         ResetPartyState();
         ResetPlotState();
         bloodMoonWarnedDay = bloodMoonStartedDay = 0;
+        nightToldDay = -1;
         lastWeather = null;
         showOuting = false;
         outingMission = null;
@@ -922,6 +929,7 @@ public partial class GuildBootstrap : MonoBehaviour
             ArenaBootstrap.BossSkillPicks = guild.ClassPending ? null : guild.PlayerSkillPicks.ToArray();
             ArenaBootstrap.BossPassives = guild.PlayerPassives.Ranks();
             ArenaBootstrap.BossKingdom = guild.Kingdom;
+            ArenaBootstrap.BossPlateName = AdventurerMode ? guild.PlayerAdventurer.ShownName : null;
             ArenaBootstrap.BossGatheringExperience = guild.ActivePlayerJobExperience(GatherJob.Miner);
             ArenaBootstrap.BossWoodcuttingExperience = guild.ActivePlayerJobExperience(GatherJob.Woodcutter);
             SceneSwitch.Load(ArenaBootstrap.SceneName, ArenaBootstrap.Boot, "Arena", "Preparando la arena…");
@@ -1007,13 +1015,13 @@ public partial class GuildBootstrap : MonoBehaviour
         return best;
     }
 
-    // An open adventurer card frees the mouse for its buttons and holds the camera still; walking still works (and walking
+    // An open adventurer card (or the plaque, F8) frees the mouse for its buttons and holds the camera still; walking still works (and walking
     // away closes it). Re-checked every frame because a menu opened over the card locks the cursor again when it closes.
     bool sheetCursorFreed;
 
     void SyncSheetCursor()
     {
-        bool want = inspectedNpc != null;
+        bool want = inspectedNpc != null || showAdventurerCard;
         if (want && Cursor.lockState != CursorLockMode.None)
         {
             Cursor.lockState = CursorLockMode.None;
@@ -1050,7 +1058,8 @@ public partial class GuildBootstrap : MonoBehaviour
     void UpdateNpcSheet(Keyboard keyboard)
     {
         if (!keyboard.eKey.wasPressedThisFrame) return;
-        if (NearGate() || (AtCounter && HasCounterRequest) || AtBossChair || AtMailbox || AtStorage || AtShopCounter || AtMissionBoard || AtWell || AtSummoningCircle || AtCampfire || AtAlchemyFacing || NearbyShop() != null || NearbyOpenHouseDoor(out _) != null) return;
+        // Only what the prompt offers E for: with the back to the fire or the counter it says "Ver estado", and that is what E does.
+        if (NearGate() || (BossRole && AtCounterFacing) || AtBossChair || AtMailbox || AtStorage || AtShopCounterFacing || AtMissionBoard || AtWell || AtSummoningCircle || AtCampfireFacing || AtAlchemyFacing || NearbyShop() != null || NearbyOpenHouseDoor(out _) != null) return;
         if (inspectedNpc != null)
         {
             inspectedNpc = null;
@@ -1954,6 +1963,7 @@ public partial class GuildBootstrap : MonoBehaviour
         if (!GuildHall.HallBoard || !GuildHall.HasCounterPlaced)
         {
             npc.Pending = AdventurerNpc.Order.None;
+            TellViewer(npc.Data, NoBoardNote);
             npc.Rest();
             return;
         }

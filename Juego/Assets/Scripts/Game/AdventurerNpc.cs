@@ -384,6 +384,7 @@ public partial class AdventurerNpc : MonoBehaviour
 
     // duration counts from reaching the gate (or the door when there is no gate); a party shares the same one to come back together.
     public string LastMissionName { get; private set; }
+    public bool Leaving => leaving; // for good, not on a mission
     public float RemainingMissionSeconds => !leaving && (state == State.ToDoor || state == State.OnMission) ? Mathf.Max(0f, wait) : 0f;
 
     void ClearRecruitAndHold()

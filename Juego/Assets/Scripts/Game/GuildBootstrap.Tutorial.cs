@@ -77,10 +77,11 @@ public partial class GuildBootstrap
     bool TutorialOverlaysClear =>
         !showMainMenu && !showCreator && !showKingdomMenu && !showPause
         && !showClassMenu && !showBossMenu && !showStorageMenu && !showShowcaseMenu && !showInventoryMenu
-        && openShop == null && !showContractsMenu && !counterMode
+        && openShop == null && !showContractsMenu && !counterMode && !showOuting && !showLog
         && !showPartyNote && !showPlotNote && !showTradeNote && !MapOpen && !ReturnSummaryOpen && !chatOpen;
 
     bool TutorialDialogueVisible => BossTutorialActive && tutorialDialogueOpen && TutorialOverlaysClear;
+    bool TutorialHintVisible => BossTutorialActive && !tutorialSkipConfirm && !TutorialDialogueVisible && TutorialOverlaysClear && guild.Tutorial.RequiresPlayerAction;
 
     void ResetTutorialState(bool startActive)
     {
@@ -479,7 +480,7 @@ public partial class GuildBootstrap
                 {
                     "¡Escucha! El círculo se activó y ya están llegando los primeros aventureros. Cada uno verificará su clase en el cristal y después pasará por el tablón de contratos.",
                     "Los encargos simples los toman solos, pero para las mazmorras arman grupo frente al mostrador y esperan tu permiso: acércate al mostrador y aprieta E para aprobar o rechazar.",
-                    "Si quieres salir tú a combatir, minar o talar, elige misión en el tablón o con O y cruza el portón: te pones la armadura al aceptar. Para talar hace falta el hacha de la tienda, y los árboles del pueblo no se tocan. Al despejar la mazmorra, sal con L cuando quieras.",
+                    "Si quieres salir tú a combatir, minar o talar, elige misión en el tablón o con O y cruza el portón: te pones la armadura al aceptar. Para talar hace falta un hacha, que también se encarga en Compras, y los árboles del pueblo no se tocan. Al despejar la mazmorra, sal con L cuando quieras.",
                     "Habla con tu gente (T): cada día te cuentan algo de sí mismos. Y no dejes mazmorras abandonadas: tarde o temprano mandan una horda al pueblo. Puedes defender el portón tú mismo o dejárselo a ellos.",
                     "Teclas que conviene recordar: Tab tu personaje · B construir · O misiones · F3 licencias y defensa · F10 títulos · F1 ayuda con todas las demás. ¡Éxitos con tu gremio, Jefe!",
                 };
@@ -568,8 +569,7 @@ public partial class GuildBootstrap
             return;
         }
 
-        if (TutorialOverlaysClear && guild.Tutorial.RequiresPlayerAction)
-            DrawTutorialActionHint();
+        if (TutorialHintVisible) DrawTutorialActionHint();
     }
 
     void DrawTutorialDialogueBox()
@@ -686,7 +686,7 @@ public partial class GuildBootstrap
 
             case TutorialStep.BuildMode:
                 title = $"[ Tutorial · Paso 4/{TutorialTotalSteps} ] Prueba el modo construcción";
-                body = guild.Tutorial.BuildModeOpened
+                body = building && guild.Tutorial.BuildModeOpened // a load or a trip to the arena can close it before the step ends
                     ? "Bien. Mira el catálogo con la rueda o 1–4 y vuelve a apretar B para cerrar el modo construcción."
                     : "Aprieta B para abrir el modo construcción (no necesitas gastar nada todavía). (Esc → Saltar tutorial)";
                 break;
