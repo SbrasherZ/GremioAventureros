@@ -37,7 +37,7 @@ namespace AdventurersGuild.Core.Tests
             for (int i = 0; i < 200; i++)
             {
                 var j = g.Gather(new Mission("Encargo", Rank.F, false, 100), 1, MissionResult.Success, rng);
-                job += j.Units;
+                job += j.Items.Where(x => x.resource.Id == j.Enemy.Drop || x.resource.Id == j.Place.Drop).Sum(x => x.units); // the food is on top (CookingTests)
                 var d = g.Gather(new Mission("Mazmorra", Rank.F, true, 400), 4, MissionResult.Success, rng);
                 dungeon += d.Units;
                 failed += g.Gather(new Mission("Mazmorra", Rank.F, true, 400), 4, MissionResult.Failure, rng).Units;
