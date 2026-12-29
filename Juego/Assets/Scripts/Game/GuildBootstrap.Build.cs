@@ -1107,6 +1107,7 @@ public partial class GuildBootstrap
             if (keyboard.deleteKey.wasPressedThisFrame)
             {
                 RemovePlacedPiece(aimedPlacedIndex);
+                Select(selected); // the ghost takes the look of a piece that just went into storage
                 aimedPlacedIndex = FindAimedPlacedPiece(ray, hasFloorHit, floorPoint);
             }
         }

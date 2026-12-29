@@ -257,7 +257,7 @@ namespace AdventurersGuild.Core
                 a.Pack.Remove(NeedsTuning.WheatId);
             }
             int paid = 0;
-            var (woodNeed, stoneNeed) = MaterialsNeeded(a);
+            var (woodNeed, stoneNeed) = MaterialsToKeep(a);
             var home = HomeOf(a);
             var shop = ShopOf(a);
             bool stockedShop = false;
@@ -501,7 +501,7 @@ namespace AdventurersGuild.Core
         {
             foreach (var a in Adventurers)
             {
-                var (woodNeed, stoneNeed) = MaterialsNeeded(a);
+                var (woodNeed, stoneNeed) = MaterialsToKeep(a);
                 var home = HomeOf(a);
                 var ids = new HashSet<string>(a.Pack.Keys, StringComparer.Ordinal);
                 if (home != null) ids.UnionWith(home.Chest.Keys);
@@ -1031,6 +1031,13 @@ namespace AdventurersGuild.Core
             return MaterialsFor(h.Stage + 1);
         }
 
+        // What an adventurer does not sell: the materials above or, while the workers build a stage, those of the one after it.
+        (int wood, int stone) MaterialsToKeep(Adventurer a)
+        {
+            var h = HomeOf(a);
+            return h != null && h.Building && h.Stage + 1 < HomeStage.Cottage ? MaterialsFor(h.Stage + 2) : MaterialsNeeded(a);
+        }
+
         // Buys missing wood and stone for an unstarted plot: first from other adventurers who do not need them (at Price),
         // then from the guild's Stock (at DefaultStallPrice). Puts purchases into the buyer's home chest (or pack if homeless).
         // Returns a short Spanish description of what was bought, or null.
@@ -1062,7 +1069,7 @@ namespace AdventurersGuild.Core
                 foreach (var seller in Adventurers)
                 {
                     if (seller == a || need <= 0) continue;
-                    var (sWood, sStone) = MaterialsNeeded(seller);
+                    var (sWood, sStone) = MaterialsToKeep(seller);
                     int keep = id == WoodId ? sWood : sStone;
                     int avail = Math.Max(0, Owned(seller, id) - keep);
                     int unitPrice = seller == PlayerAdventurer ? Kingdoms.ApplySalePrice(Kingdom, r.Price) : r.Price;
