@@ -36,6 +36,10 @@ namespace AdventurersGuild.Core
             return 1f + milestones * DamagePerMilestone;
         }
 
+        // What the weapon really hits for before the strike's own factor: the number to compare two weapons by.
+        public static int EffectiveDamage(Weapon w) =>
+            w == null ? 0 : (int)Math.Round(w.Damage * TemperDamageFactor(w) * SoulboundDamageFactor(w), MidpointRounding.AwayFromZero);
+
         public static float AppraisalValueMultiplier(Weapon w)
         {
             if (w?.History == null) return 1f;

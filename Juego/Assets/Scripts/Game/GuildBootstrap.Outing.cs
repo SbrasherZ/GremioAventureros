@@ -91,10 +91,23 @@ public partial class GuildBootstrap
         };
     }
 
+    float cancelOutingUntil; // an adventurer's second O within this time calls the prepared outing off
+
     bool OutingPanelOpen(Keyboard keyboard)
     {
         if (keyboard.oKey.wasPressedThisFrame && AdventurerMode && !OtherGuildMenuOpen && !showFaceGestures)
         {
+            if (PreparedOuting != null)
+            {
+                // Twice, so a slip does not send the group home: he has no outing panel to cancel it from.
+                if (Time.unscaledTime < cancelOutingUntil) { CancelPreparedOuting(); ShowFloatingNote(Loc.T("Salida cancelada: el papel vuelve al tablón", "Outing called off: the paper goes back to the board")); }
+                else
+                {
+                    cancelOutingUntil = Time.unscaledTime + FloatingNoteSeconds;
+                    ShowFloatingNote(Loc.T($"«{PreparedOuting.Mission?.Name}» está lista: sal por el portón, o pulsa O otra vez para cancelarla", $"\"{PreparedOuting.Mission?.Name}\" is ready: leave by the gate, or press O again to call it off"));
+                }
+                return true;
+            }
             ShowFloatingNote(Loc.T(
                 "Como aventurero, toma una mazmorra o encargo directamente en el tablón de contratos del salón",
                 "As an adventurer, take a dungeon or errand directly from the hall's contract board"));
@@ -495,6 +508,7 @@ public partial class GuildBootstrap
         var mission = PreparedOuting.Mission;
         ReleasePreparedEscorts();
         PreparedOuting = null;
+        cancelOutingUntil = 0f;
         inviteMission = null;
         ReturnMissionToBoard(mission);
         outingPicked.Clear();
@@ -612,6 +626,12 @@ public partial class GuildBootstrap
         if (amount <= 0) return;
         int levels = guild.GainPlayerExperience(amount);
         string label = AdventurerMode ? $"Experiencia de {guild.PlayerAdventurer.ShownName}" : "Experiencia del Jefe";
+        if (levels == 0 && guild.PlayerAtTopLevel)
+        {
+            Log($"{label}: ya está en el nivel {guild.PlayerStats.Level}, el máximo {(AdventurerMode ? $"del rango {guild.PlayerAdventurer.Rank}" : "por ahora")}");
+            if (save) Save();
+            return;
+        }
         Log($"{label}: +{amount}" + (levels > 0 ? $" · ¡sube a nivel {guild.PlayerStats.Level}! ({levels * StatTuning.PointsPerLevel} puntos por repartir en Atributos y {levels} de pasiva en Habilidades)" : ""));
         if (levels > 0 && guild.PendingSkillChoices > 0) Log("Tienes una habilidad nueva para elegir: Tab, pestaña Habilidades");
         if (levels > 0) HudKit.ShowLevelUp(guild.PlayerStats.Level - levels, guild.PlayerStats.Level);
@@ -730,6 +750,8 @@ public partial class GuildBootstrap
             returnTitle = Loc.IsEnglish ? $"OUTING ABANDONED · [{mission.Rank}] {mission.Name}" : $"SALIDA ABANDONADA · [{mission.Rank}] {mission.Name}";
             if (guild.PlayerAdventurer is Adventurer abandonedPlayer && playerKillExperience > 0)
                 returnCompanionLines.Add(Loc.IsEnglish ? $"{abandonedPlayer.ShownName} (you): returned · +{playerKillExperience} XP · no pay" : $"{abandonedPlayer.ShownName} (tú): volvió · +{playerKillExperience} exp · sin paga");
+            else if (guild.PlayerAdventurer == null)
+                returnCompanionLines.Add(Loc.IsEnglish ? $"Guildmaster: returned · +{playerKillExperience} XP · no pay" : $"Jefe: volvió · +{playerKillExperience} exp · sin paga");
             for (int i = 0; i < partyOut.Length; i++)
             {
                 var a = partyOut[i];
@@ -925,7 +947,9 @@ public partial class GuildBootstrap
                     returnCompanionLines.Add(Loc.IsEnglish ? $"{a.ShownName}: returned · +{killXp} XP · no pay{lvlNote}" : $"{a.ShownName}: volvió · +{killXp} exp · sin paga{lvlNote}");
                 }
             }
-            if (playerAdv == null) returnCompanionLines.Insert(0, Loc.IsEnglish ? $"Guildmaster: returned · +{playerKillExperience} XP · no pay" : $"Jefe: volvió · +{playerKillExperience} exp · sin paga");
+            returnCompanionLines.Insert(0, Loc.IsEnglish
+                ? $"{(playerAdv == null ? "Guildmaster" : playerAdv.ShownName + " (you)")}: returned · +{playerKillExperience} XP · no pay"
+                : $"{(playerAdv == null ? "Jefe" : playerAdv.ShownName + " (tú)")}: volvió · +{playerKillExperience} exp · sin paga");
             returnHaulLines.Add(Loc.T("Sin paga; se pierde el botín que no entró en tu mochila (lo de la mochila sigue contigo).", "No pay; unbagged loot was lost (everything in your backpack was kept)."));
             foreach (var t in outcome.Stolen)
             {
@@ -1053,7 +1077,7 @@ public partial class GuildBootstrap
         }
         else
         {
-            int wagesPaid = livingParty.Count > 0 ? totalPaid : 0;
+            int wagesPaid = livingParty.Count > 0 || outcome.BossPay > 0 ? totalPaid : 0; // the Boss alone takes a wage too
             Log($"Encargo · {mission.Name} · {DisplayText.Of(outcome.Result)} · la Corona pagó {Currency.Format(outcome.Profit + wagesPaid)}, quedan {Currency.Format(outcome.Profit)} al gremio"
                 + Withholding(debtBefore) + TavernNote(outcome));
         }
