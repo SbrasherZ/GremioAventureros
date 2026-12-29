@@ -1797,8 +1797,8 @@ public partial class GuildBootstrap : MonoBehaviour
         if (!npc) return;
         var a = npc.Data;
         RemoveAdventurerNpc(a, npc, depositWeapons: false, walkOut: true, alreadyRemovedFromGuild: false);
-        Log($"{a.ShownName} deja el gremio: no es feliz acá (harto de esperar)", LogTab.Social, actor: a);
-        TellViewer(a, "deja el gremio: no es feliz acá (harto de esperar)");
+        Log($"{a.ShownName} deja el gremio: no es feliz aquí (harto de esperar)", LogTab.Social, actor: a);
+        TellViewer(a, "deja el gremio: no es feliz aquí (harto de esperar)");
     }
 
     void UpdateParty()

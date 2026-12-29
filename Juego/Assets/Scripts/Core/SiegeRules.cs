@@ -302,9 +302,7 @@ namespace AdventurersGuild.Core
                 }
                 guild.Copper += RewardCopper;
                 guild.Earn(RewardReputation);
-                string sid = CoreRules.ShardIdForTier(RewardShardTier);
-                if (guild.PlayerGear == null || guild.PlayerGear.AddResource(sid, RewardShardCount) < RewardShardCount)
-                    guild.Stock[sid] = (guild.Stock.TryGetValue(sid, out int c) ? c : 0) + RewardShardCount;
+                guild.PackOrStock(CoreRules.ShardIdForTier(RewardShardTier), RewardShardCount);
             }
             else
             {

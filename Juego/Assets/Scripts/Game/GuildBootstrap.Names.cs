@@ -21,7 +21,7 @@ public partial class GuildBootstrap
     };
     static readonly string[] RealNameLines =
     {
-        "Entre nosotros: me llamo {0}.", "Te ganaste saberlo. Mi nombre es {0}.", "Antes de ser {1} me llamaban {0}. Que quede acá.",
+        "Entre nosotros: me llamo {0}.", "Te ganaste saberlo. Mi nombre es {0}.", "Antes de ser {1} me llamaban {0}. Que quede aquí.",
     };
     static readonly string[] RefusedHandLines = { "No tengo nada que estrecharte.", "Guárdate la mano.", "Contigo, ni el saludo." };
 

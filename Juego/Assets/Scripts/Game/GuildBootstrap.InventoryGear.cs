@@ -69,8 +69,8 @@ public partial class GuildBootstrap
         // Numbers.
         y += row + HudKit.Px(10f);
         float line = HudKit.Px(21f), half = (rect.width - HudKit.Px(30f)) * 0.5f, x2 = rect.x + half + HudKit.Px(30f);
-        GearFigure(new Rect(rect.x, y, half, line), Loc.T("Daño principal", "Main hand damage"), gear.MainHand?.Weapon != null ? gear.MainHand.Weapon.Damage.ToString() : "—");
-        GearFigure(new Rect(x2, y, half, line), Loc.T("Daño secundario", "Off hand damage"), gear.OffHand?.Weapon != null ? gear.OffHand.Weapon.Damage.ToString() : "—");
+        GearFigure(new Rect(rect.x, y, half, line), Loc.T("Daño principal", "Main hand damage"), gear.MainHand?.Weapon != null ? WeaponHistoryRules.EffectiveDamage(gear.MainHand.Weapon).ToString() : "—");
+        GearFigure(new Rect(x2, y, half, line), Loc.T("Daño secundario", "Off hand damage"), gear.OffHand?.Weapon != null ? WeaponHistoryRules.EffectiveDamage(gear.OffHand.Weapon).ToString() : "—");
         y += line;
         GearFigure(new Rect(rect.x, y, half, line), HiddenStat.PhysicalDefence);
         GearFigure(new Rect(x2, y, half, line), HiddenStat.MagicalDefence);
@@ -130,6 +130,7 @@ public partial class GuildBootstrap
         {
             Line(Loc.T($"Banquete, hasta el día {guild.FeastBuffUntilDay}", $"Feast, until day {guild.FeastBuffUntilDay}"), 13f, HudKit.Good);
             Part(1f + GuildFestivalTuning.FeastXpBonus, "de experiencia", "experience");
+            Part(1f + GuildFestivalTuning.FeastStaminaRegenBonus, "de recuperar vigor", "stamina recovery");
         }
         if (y == start) Line(Loc.T("Ninguno", "None"), 12f, HudKit.Dim);
     }

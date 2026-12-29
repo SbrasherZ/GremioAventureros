@@ -101,7 +101,7 @@ public partial class GuildBootstrap
     {
         ReceptionReason.PartyTooSmall => $"Para «{m.Name}» hacen falta {System.Math.Max(m.MinParty, required)}. Ve a buscar compañeros.",
         ReceptionReason.BelowRank => $"{v.Below?.ShownName ?? "Alguien"} no tiene el rango para «{m.Name}». Ve con alguien más.",
-        _ => "Eso se ve demasiado peligroso para ustedes. Ve con alguien más o elegí otro contrato.",
+        _ => "Eso se ve demasiado peligroso para ustedes. Ve con alguien más o elige otro contrato.",
     };
 
     // The request finished processing and nobody is at the counter: she approves it under her policy or turns it down and says why.

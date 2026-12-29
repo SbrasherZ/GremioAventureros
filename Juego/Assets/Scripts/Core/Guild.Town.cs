@@ -144,9 +144,10 @@ namespace AdventurersGuild.Core
         public int PriceToday(Resource r) => PriceOn(r, Day);
 
         // What the Crown would pay today for everything in stock (resources the data no longer knows are worth nothing),
-        // plus the loose value older saves had. SaleValue: only what C sells (all but what is kept for the display cases).
+        // plus the loose value older saves had. SaleValue: only what C sells (neither what the counter lists nor what the Boss said not to sell).
         public int StockValue => ValueOf(_ => true);
-        public int SaleValue => ValueOf(id => UseOf(id) != ResourceUse.Shop);
+        public int SaleValue => ValueOf(id => UseOf(id) == ResourceUse.Crown);
+        public int SaleUnits => Stock.Sum(pair => Story.FindResource(pair.Key) is Resource r && !IsGoods(r) && UseOf(pair.Key) == ResourceUse.Crown ? pair.Value : 0);
 
         int ValueOf(Func<string, bool> which)
         {
@@ -257,7 +258,7 @@ namespace AdventurersGuild.Core
                 a.Pack.Remove(NeedsTuning.WheatId);
             }
             int paid = 0;
-            var (woodNeed, stoneNeed) = MaterialsNeeded(a);
+            var (woodNeed, stoneNeed) = MaterialsToKeep(a);
             var home = HomeOf(a);
             var shop = ShopOf(a);
             bool stockedShop = false;
@@ -501,7 +502,7 @@ namespace AdventurersGuild.Core
         {
             foreach (var a in Adventurers)
             {
-                var (woodNeed, stoneNeed) = MaterialsNeeded(a);
+                var (woodNeed, stoneNeed) = MaterialsToKeep(a);
                 var home = HomeOf(a);
                 var ids = new HashSet<string>(a.Pack.Keys, StringComparer.Ordinal);
                 if (home != null) ids.UnionWith(home.Chest.Keys);
@@ -525,14 +526,14 @@ namespace AdventurersGuild.Core
             }
         }
 
-        // The Crown buys the stock at today's prices, except what is kept for the display cases; with debt it withholds 25 % of the sale until it is paid off.
+        // The Crown buys the stock at today's prices, except what is on the counter's list or marked not to be sold; with debt it withholds 25 % of the sale until it is paid off.
         public int SellResources()
         {
             int amount = SaleValue;
             var order = ActiveCrownOrder;
             int delivered = 0;
             foreach (var id in Stock.Keys.ToList())
-                if (Story.FindResource(id) is Resource r && !IsGoods(r) && UseOf(id) != ResourceUse.Shop)
+                if (Story.FindResource(id) is Resource r && !IsGoods(r) && UseOf(id) == ResourceUse.Crown)
                 {
                     if (order != null && id == order.ResourceId) delivered += Stock[id];
                     Stock.Remove(id);
@@ -600,7 +601,7 @@ namespace AdventurersGuild.Core
             {
                 if (pair.Value < 1 || string.IsNullOrEmpty(pair.Key)) continue;
                 int units = OnShelf(pair.Key);
-                if (units <= 0) continue;
+                if (units <= 0 || pair.Key == PotionId && a.Potions >= CarryPotions || pair.Key == AntidoteId && a.Antidotes > 0) continue;
                 if (Story?.FindResource(pair.Key) is Resource r && !IsGoods(r))
                     candidates.Add((pair.Key, units, pair.Value, r));
             }
@@ -621,10 +622,20 @@ namespace AdventurersGuild.Core
                 ShopIncomeToday += price;
                 a.SuppliesToday++;
                 Take(ShelfUnits, id, 1);
+                HandOver(a, id);
                 a.Memories.Add(MemoryKind.Purchase, Memory.BossId, null, Day, Feeling.Joy, MemoryWeights.Purchase);
                 return r;
             }
             return null;
+        }
+
+        // What can serve the buyer reaches it: potions and fruit are carried, a dish is eaten there. Materials are used up, as ever.
+        static void HandOver(Adventurer a, string id)
+        {
+            if (id == PotionId) a.Potions++;
+            else if (id == AntidoteId) a.Antidotes++;
+            else if (ForagedFoods.Contains(id)) Add(a.Pack, id, 1);
+            else if (Consumables.Find(id) is ConsumableDef def && def.Kind == ConsumableKind.Food) ConsumableRules.ApplyNeeds(def, a);
         }
 
         // Adventurer mode: buys units of a guild-listed resource from its slot into PlayerGear. All or nothing.
@@ -1031,6 +1042,13 @@ namespace AdventurersGuild.Core
             return MaterialsFor(h.Stage + 1);
         }
 
+        // What an adventurer does not sell: the materials above or, while the workers build a stage, those of the one after it.
+        (int wood, int stone) MaterialsToKeep(Adventurer a)
+        {
+            var h = HomeOf(a);
+            return h != null && h.Building && h.Stage + 1 < HomeStage.Cottage ? MaterialsFor(h.Stage + 2) : MaterialsNeeded(a);
+        }
+
         // Buys missing wood and stone for an unstarted plot: first from other adventurers who do not need them (at Price),
         // then from the guild's Stock (at DefaultStallPrice). Puts purchases into the buyer's home chest (or pack if homeless).
         // Returns a short Spanish description of what was bought, or null.
@@ -1062,7 +1080,7 @@ namespace AdventurersGuild.Core
                 foreach (var seller in Adventurers)
                 {
                     if (seller == a || need <= 0) continue;
-                    var (sWood, sStone) = MaterialsNeeded(seller);
+                    var (sWood, sStone) = MaterialsToKeep(seller);
                     int keep = id == WoodId ? sWood : sStone;
                     int avail = Math.Max(0, Owned(seller, id) - keep);
                     int unitPrice = seller == PlayerAdventurer ? Kingdoms.ApplySalePrice(Kingdom, r.Price) : r.Price;

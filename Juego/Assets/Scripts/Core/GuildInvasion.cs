@@ -20,6 +20,7 @@ namespace AdventurersGuild.Core
     {
         public const int GateDefenders = 8; // only so many fit at the gate, so a crowd of beginners is no wall
         public const int DefensePerWallLevel = 20;
+        public const int CountedPieces = 3; // only so many boss trophies, and as many dummies, help the defence
         public const int ThreatBase = 120, ThreatPerDay = 8, ThreatPerGuildRank = 60, ThreatPerEscalation = 6;
 
         // away: who is out on a mission in the scene, where guild.Away is empty (it is filled only to be saved).
@@ -32,7 +33,7 @@ namespace AdventurersGuild.Core
             powers.Sort();
             int roster = guild.WallLevel * DefensePerWallLevel;
             for (int i = Math.Max(0, powers.Count - GateDefenders); i < powers.Count; i++) roster += powers[i];
-            int bonus = Math.Min(3, Math.Max(0, trophyCount)) * 18 + Math.Min(3, Math.Max(0, dummyCount)) * 12;
+            int bonus = Math.Min(CountedPieces, Math.Max(0, trophyCount)) * 18 + Math.Min(CountedPieces, Math.Max(0, dummyCount)) * 12;
             int total = roster + bonus + (GuildPetRules.SpecOf(guild.ActivePet)?.InvasionPowerBonus ?? 0);
             if (guild.HasLicense(GuildLicense.ArmoredVault))
                 total = (int)Math.Round(total * 1.25);

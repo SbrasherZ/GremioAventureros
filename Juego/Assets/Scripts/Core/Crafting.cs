@@ -465,7 +465,7 @@ namespace AdventurersGuild.Core
                     return $"Falta {name} ({have}/{need}).";
                 }
             }
-            if (PlayerGear.RoomFor(recipe.ProductId) < 1)
+            if (PlayerGear.RoomFor(recipe.ProductId) < 1 && (guildStock || recipe.Inputs.Sum(i => PlayerGear.CountCellsFreedByRemoving(i.resourceId, i.units)) < 1))
                 return "Sin espacio en la mochila.";
             return null;
         }
