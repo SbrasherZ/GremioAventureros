@@ -220,7 +220,7 @@ public partial class GuildBootstrap
             var a = left[i];
             if (a == null) continue;
             var npc = System.Array.Find(allNpcs, n => n && n.Data == a);
-            if (npc) CleanupAndDestroyNpc(npc);
+            if (npc) RemoveAdventurerNpc(a, npc, depositWeapons: false, walkOut: false, alreadyRemovedFromGuild: false); // whatever contract they were on comes back
             TellViewer(a, "deja el gremio: no es feliz acá"); // happiness at 0 (Core logs it)
         }
         RefreshTown();
