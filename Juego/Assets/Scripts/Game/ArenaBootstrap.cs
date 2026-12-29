@@ -1229,7 +1229,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         if (BossGuild != null && (IsGuildOuting || InSiege)) // practice kills teach nothing
             BossGuild.Bestiary.RecordKill(e.Spec.Species, e.Spec.Elite != EliteKind.None, e.Spec.IsBoss, BossGuild.Day);
         // Once the outing is decided (the Boss fell: defeat, DECISIONES 2026-11-26) the fight still on screen earns nobody experience.
-        int xp = ActiveOuting != null && OutingEnded ? 0 : e.Spec.XpFor(ActiveKingdom);
+        int xp = ActiveOuting != null && OutingEnded && !CoreRecoveredReadyToExit ? 0 : e.Spec.XpFor(ActiveKingdom);
         xp = (int)Math.Round(xp * DungeonModifierRules.XpMultiplier(OutingPlan?.Modifiers) * Bonuses.Xp, MidpointRounding.AwayFromZero);
         WaveXp += xp;
         TotalXp += xp;
