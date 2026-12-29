@@ -237,8 +237,9 @@ public sealed partial class ArenaBootstrap
             topRightBottom = DrawTopRightLine($"{ActiveOuting.Mission.Name} · {place} · {Loc.T("quedan", "left")} {alive}", w, s);
             topRightBottom = DrawTopRightLine(HaulLine(weaponsText), w, s, topRightBottom);
 
-            var near = outingState == OutingState.RoomActive ? NearestCaveProp() : null;
-            if (near != null)
+            var near = CanExplore ? NearestCaveProp() : null;
+            if (CanExplore && LivingNodePrompt() is string nodePrompt) DrawInteractPrompt(w, h, s, nodePrompt);
+            else if (near != null)
             {
                 string prompt = near.Room.Kind switch
                 {
@@ -251,18 +252,18 @@ public sealed partial class ArenaBootstrap
                 };
                 if (prompt != null) DrawInteractPrompt(w, h, s, prompt);
             }
-            else if (outingState == OutingState.RoomActive && NearestClosedSecretDoor() >= 0)
+            else if (CanExplore && NearestClosedSecretDoor() >= 0)
             {
                 string prompt = secretHoldTime > 0
                     ? Loc.T($"Mantén E para abrir el pasaje ({secretHoldTime:0.0}/{CaveTuningGame.SecretOpenSeconds:0.0} s)", $"Hold E to open the passage ({secretHoldTime:0.0}/{CaveTuningGame.SecretOpenSeconds:0.0} s)")
                     : Loc.T("Mantén E para examinar la roca", "Hold E to examine the rock");
                 DrawInteractPrompt(w, h, s, prompt);
             }
-            else if (outingState == OutingState.RoomActive && NearestDroppedTorch() >= 0)
+            else if (CanExplore && NearestDroppedTorch() >= 0)
             {
-                DrawInteractPrompt(w, h, s, Loc.T("Pulsa E para recoger la antorcha", "Press E to pick up the torch"));
+                DrawInteractPrompt(w, h, s, PickUpTorchPrompt);
             }
-            else if (outingState == OutingState.RoomActive && !IsMining && NearestMineableVeinCell() is CaveVeinCellEntry veinCell)
+            else if (CanExplore && !IsMining && NearestMineableVeinCell() is CaveVeinCellEntry veinCell)
             {
                 string prompt = ActiveOuting.HasPickaxe
                     ? Loc.T($"Mantén E para minar ({VeinOreDisplayName(veinCell.Vein.Ore)})", $"Hold E to mine ({VeinOreDisplayName(veinCell.Vein.Ore)})")
@@ -342,9 +343,11 @@ public sealed partial class ArenaBootstrap
     // One line below the E prompt's place, so both can show at the campfire.
     void DrawDownedPrompt(float w, float h, float s)
     {
-        if (outingState == OutingState.RoomActive && DownedPrompt() is string prompt)
+        if (CanExplore && DownedPrompt() is string prompt)
             DrawInteractPrompt(w, h + Mathf.Round(52f * s), s, prompt);
     }
+
+    static string PickUpTorchPrompt => Loc.T("Pulsa E para recoger la antorcha", "Press E to pick up the torch");
 
     void DrawInteractPrompt(float w, float h, float s, string prompt) => HudKit.Prompt(w * 0.5f, h * 0.5f + Mathf.Round(36f * s), prompt);
 
@@ -495,8 +498,8 @@ public sealed partial class ArenaBootstrap
             float panelW = Mathf.Min(Mathf.Round(310f * s), w - margin * 2f);
             float innerW = panelW - UiTheme.Window.padding.horizontal;
             string body1 = Loc.T(
-                "Clic izq.: golpe (clics seguidos: cadena de 3)\nMantener clic izq.: cargar pesado, soltar: golpear\n(cargando, un giro rápido del ratón a un lado o arriba:\nel pesado sale desde ese lado)\n(ballesta de repetición: mantener = ráfaga hasta vaciar el cargador)\nArco: clic der. mantenido tensa; tensado, clic izq.\ndispara (mantener: tiro cargado); una flecha por tensada\nBallesta: clic izq. dispara; se carga sola después, caminando lento\nN: cambiar de flechas o virotes\nClic der. mantenido: guardia (al alzarla: parry a pesados;\nno con arco ni ballesta)\nEstrella dorada: alza la guardia al brillar más\nRoja: esquiva · Blanca: basta con bloquear\nEl rayo largo dice hacia dónde mirar\nCon guardia y escudo, clic izq.: golpe de escudo\nEspacio + dirección: paso rápido (solo Espacio: atrás)\nShift mantenido: correr (gasta un poco de resistencia)\nCtrl izq. mantenido: sigilo\nX: descansar (W: levantarse, doble W: rápido)\nU: enfundar o desenfundar (enfundada, un clic la saca)\nF: arrastrar a un compañero caído (junto a una fogata despierta)\nWASD y ratón: moverse y mirar",
-                "Left click: attack (tap chain: 3-hit combo)\nHold left click: charge heavy, release: strike\n(while charging, flick mouse sideways or up:\nheavy swings from that angle)\n(repeating crossbow: hold = burst until magazine empties)\nBow: hold right click to draw; left click fires\n(hold: power shot); one arrow per draw\nCrossbow: left click fires; reloads automatically while walking slowly\nN: switch arrows or bolts\nHold right click: guard (raising into a heavy parries;\nnot available with bow or crossbow)\nGold star: raise your guard as it shines brightest\nRed: dodge · White: just block\nThe long ray shows which side to look\nWhile guarding with a shield, left click: shield bash\nSpace + direction: quickstep (Space alone: backstep)\nHold Shift: sprint (spends stamina)\nHold Left Ctrl: stealth\nX: rest (W: stand up, double-tap W: fast rise)\nU: sheathe or draw weapon (when sheathed, clicking draws)\nF: drag a downed companion (wakes beside a campfire)\nWASD and mouse: move and look");
+                "Clic izq.: golpe (clics seguidos: cadena de 3)\nMantener clic izq.: cargar pesado, soltar: golpear\n(cargando, un giro rápido del ratón a un lado o arriba:\nel pesado sale desde ese lado)\n(ballesta de repetición: mantener = ráfaga hasta vaciar el cargador)\nArco: mantén clic der. hasta tensar y suéltalo para disparar\n(si lo mantienes más: tiro cargado); clic izq. cancela\nBallesta: clic izq. dispara; se carga sola después, caminando lento\nN: cambiar de flechas o virotes\nClic der. mantenido: guardia (al alzarla: parry a pesados;\nno con arco ni ballesta)\nEstrella dorada: alza la guardia al brillar más\nRoja: esquiva · Blanca: basta con bloquear\nEl rayo largo dice hacia dónde mirar\nCon guardia y escudo, clic izq.: golpe de escudo\nEspacio + dirección: paso rápido (solo Espacio: atrás)\nShift mantenido: correr (gasta un poco de resistencia)\nCtrl izq. mantenido: sigilo\nX: descansar (W: levantarse, doble W: rápido)\nU: enfundar o desenfundar (enfundada, un clic la saca)\nF: arrastrar a un compañero caído (junto a una fogata despierta)\nWASD y ratón: moverse y mirar",
+                "Left click: attack (tap chain: 3-hit combo)\nHold left click: charge heavy, release: strike\n(while charging, flick mouse sideways or up:\nheavy swings from that angle)\n(repeating crossbow: hold = burst until magazine empties)\nBow: hold right click until drawn, release to fire\n(hold longer: power shot); left click cancels\nCrossbow: left click fires; reloads automatically while walking slowly\nN: switch arrows or bolts\nHold right click: guard (raising into a heavy parries;\nnot available with bow or crossbow)\nGold star: raise your guard as it shines brightest\nRed: dodge · White: just block\nThe long ray shows which side to look\nWhile guarding with a shield, left click: shield bash\nSpace + direction: quickstep (Space alone: backstep)\nHold Shift: sprint (spends stamina)\nHold Left Ctrl: stealth\nX: rest (W: stand up, double-tap W: fast rise)\nU: sheathe or draw weapon (when sheathed, clicking draws)\nF: drag a downed companion (wakes beside a campfire)\nWASD and mouse: move and look");
             string panelC = PracticeArena ? Loc.T("\nC: personaje (nivel y estadísticas)", "\nC: character (level and stats)") : "";
             string body2 = (SkillsAvailable ? Loc.T($"1-5: habilidades de {DisplayText.Of(preset ?? AdventurerClass.Warrior)}\n", $"1-5: {DisplayText.Of(preset ?? AdventurerClass.Warrior)} skills\n") : "")
                 + (PracticeArena ? Loc.T("Alt + 1-8: armas (repetir: otra versión)\n1 espada y escudo · 2 dos armas · 3 a dos manos · 4 arco\n5 bastón · 6 ballesta de repetición · 7 varita y orbe\n8 grimorio y orbe\n", "Alt + 1-8: weapons (repeat: variant)\n1 sword & shield · 2 dual wield · 3 two-handed · 4 bow\n5 staff · 6 repeating crossbow · 7 wand & orb\n8 grimoire & orb\n") : "")
@@ -510,10 +513,12 @@ public sealed partial class ArenaBootstrap
                           + Loc.T("\nH: controles · Tab: inventario · O: números", "\nH: controls · Tab: inventory · O: numbers") + panelC + Loc.T("\nEsc: pausa (volver al gremio)", "\nEsc: pause (return to guild)")
                         : ActiveOuting != null
                             ? Loc.T("E: hoguera / cofre / núcleo / pasaje / minar veta\nT: antorcha · H: controles\nTab: inventario · O: números", "E: campfire / chest / core / passage / mine vein\nT: torch · H: controls\nTab: inventory · O: numbers") + panelC + Loc.T("\nEsc: pausa (abandonar salida: vuelve al tablón)", "\nEsc: pause (abandon outing: back to board)")
+                        : InSiege
+                            ? Loc.T("H: controles · Tab: inventario · O: números\nEsc: pausa · K: retirarse (cuenta como derrota)", "H: controls · Tab: inventory · O: numbers\nEsc: pause · K: retreat (counts as a defeat)")
                             : Loc.T("F1 un slime · F2 tres slimes · F3 goblins\nF4 lobos · F5 mixta · G mixta nueva · F6 jefe · F7 chamán\nR: reiniciar oleada · O: números · H: controles\nTab: inventario (con tu personaje)\nV: duelo de aventureros (repetir: otro)\nB: Duelo con habilidades (repetir: otro)\nP: aliados · J: encargo de bosque · M: pradera (prueba) · L: cripta (prueba)\nC: personaje (nivel y estadísticas)\nEsc: soltar el ratón · K: volver al gremio", "F1 one slime · F2 three slimes · F3 goblins\nF4 wolves · F5 mixed · G new mixed · F6 boss · F7 shaman\nR: reset wave · O: numbers · H: controls\nTab: inventory (with your character)\nV: adventurer duel (repeat: another)\nB: Skill duel (repeat: another)\nP: allies · J: forest errand · M: meadow (test) · L: crypt (test)\nC: character (level and stats)\nEsc: release mouse · K: return to guild"));
 
             string ctrlTitle = Loc.T("Controles", "Controls");
-            string ctrlSub = Loc.T("ARENA DE COMBATE (prototipo)", "COMBAT ARENA (prototype)");
+            string ctrlSub = PracticeArena ? Loc.T("ARENA DE COMBATE (prototipo)", "COMBAT ARENA (prototype)") : "";
             float titleH = UiTheme.WindowTitle.CalcHeight(new GUIContent(ctrlTitle), innerW);
             float subH = UiTheme.WindowSmall.CalcHeight(new GUIContent(ctrlSub), innerW);
             float b1H = UiTheme.WindowSmall.CalcHeight(new GUIContent(body1), innerW);
@@ -523,7 +528,7 @@ public sealed partial class ArenaBootstrap
             var panelRect = new Rect(w - panelW - margin, topY, panelW, panelH);
             GUILayout.BeginArea(panelRect, UiTheme.Window);
             GUILayout.Label(ctrlTitle, UiTheme.WindowTitle);
-            GUILayout.Label(ctrlSub, UiTheme.WindowSmall);
+            if (ctrlSub != "") GUILayout.Label(ctrlSub, UiTheme.WindowSmall);
             GUILayout.Label(body1, UiTheme.WindowSmall);
             GUILayout.Label(body2, UiTheme.WindowSmall);
             GUILayout.EndArea();
@@ -798,7 +803,7 @@ public sealed partial class ArenaBootstrap
         {
             float w = Screen.width;
             float barW = HudKit.Px(400f), barH = HudKit.Px(14f), topY = HudKit.Px(12f), titleH = HudKit.Px(30f);
-            string bossTagText = boss.Spec.Duelist != null ? $"JEFE · nv {boss.Spec.Duelist.Stats.Level}" : Loc.T("JEFE", "BOSS");
+            string bossTagText = boss.Spec.Duelist != null ? $"{Loc.T("JEFE · nv", "BOSS · Lv.")} {boss.Spec.Duelist.Stats.Level}" : Loc.T("JEFE", "BOSS");
             float nameW = HudKit.Measure(boss.Name, 22f, true).x, tagW = HudKit.Measure(bossTagText, 13f, true).x + HudKit.Px(13f * 1.3f);
             float rowX = (w - nameW - tagW - HudKit.Px(12f)) * 0.5f;
             HudKit.Tag(rowX, topY + HudKit.Px(5f), bossTagText, 13f, HudKit.Danger, Color.white);

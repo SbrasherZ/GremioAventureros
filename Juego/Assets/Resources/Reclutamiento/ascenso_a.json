@@ -9,7 +9,7 @@
     "¡{nombre}! Subo a rango {rango} y mi espada necesita compañía. ¿Vienes a la prueba?",
     "¿La de la Corona? Me pone nervios{o}, pero contigo al frente me animo.",
     "Yo corto, tú cubres lo que yo no vea. {mision} es nuestra.",
-    "Trato hecho, {clase}. Que la Corona vea de qué estamos hech{o}s."
+    "Trato hecho, {claseOtro}. Que la Corona vea de qué estamos hech{o}s."
    ],
    "claseA": "Guerrero"
   },
@@ -19,7 +19,7 @@
    "resultado": "acepta",
    "tono": "Neutral",
    "lineas": [
-    "{nombre}, ¿list{o} para el ascenso? Yo voy de frente con la espada y necesito curas.",
+    "{nombre}, ¿list{oOtro} para el ascenso? Yo voy de frente con la espada y necesito curas.",
     "Ay, la prueba me tiene temblando, pero tus heridas las cierro yo, {claseOtro}.",
     "Entonces tú me mantienes en pie y yo abro camino. ¿Vamos?",
     "Vamos. Rango {rango} no se nos escapa."
@@ -48,7 +48,7 @@
    "lineas": [
     "{nombre}, subimos a {rango} los dos. Yo detengo lo que venga con el escudo.",
     "Y yo les pongo flechas desde atrás mientras tú aguantas. Me gusta el plan.",
-    "Eso, tú apuntas tranquil{o} y yo hago de muralla. ¿Te apuntas?",
+    "Eso, tú apuntas tranquil{oOtro} y yo hago de muralla. ¿Te apuntas?",
     "Claro que sí. La Corona va a ver una buena pareja."
    ],
    "claseA": "Caballero",
@@ -89,7 +89,7 @@
    "lineas": [
     "Psst, {nombre}. Subo de rango y las cerraduras de la prueba son cosa mía. ¿Vienes?",
     "¿Y las trampas? Dicen que la Corona pone trampas finas, me da cosa.",
-    "Las veo antes de pisarlas, tranquil{o}. Tú solo sígueme en silencio.",
+    "Las veo antes de pisarlas, tranquil{oOtro}. Tú solo sígueme en silencio.",
     "Si lo dices así, me apunto. {mision} y a rango {rango}."
    ],
    "claseA": "Ladrón"
@@ -130,7 +130,7 @@
     "{nombre}, mi ballesta y tu espada hacen buen dúo para el ascenso. ¿Vamos?",
     "Tú los frenas a distancia y yo termino lo que quede. Suena justo.",
     "Exacto, yo disparo, tú abres el paso. La Corona no sabe lo que le espera.",
-    "Pues vamos, {clase}. Rango {rango} nos llama."
+    "Pues vamos, {claseOtro}. Rango {rango} nos llama."
    ],
    "claseA": "Tirador",
    "claseB": "Guerrero"
@@ -157,7 +157,7 @@
     "{nombre}, subimos a {rango}. Yo lanzo fuego, necesito alguien con escudo al frente.",
     "Pues justo soy yo. Tu magia detrás y mi escudo delante, sin dudas.",
     "Cuando prepare un rayo grande, tú aguantas. Es lo único que te pido.",
-    "Aguanto lo que haga falta. Me apunto, {clase}."
+    "Aguanto lo que haga falta. Me apunto, {claseOtro}."
    ],
    "claseA": "Hechicero",
    "claseB": "Caballero"
@@ -225,7 +225,7 @@
     "{nombre}, mi espada y tus maldiciones: pareja rara pero fuerte. ¿Vamos a rango {rango}?",
     "Rara, sí. Mis pactos te dejan al enemigo débil y tú lo despachas.",
     "Pues sin mucho teatro: voy primero y tú me susurras tus cosas oscuras.",
-    "Me parece bien, {clase}. Te sigo."
+    "Me parece bien, {claseOtro}. Te sigo."
    ],
    "claseA": "Guerrero",
    "claseB": "Brujo"
@@ -267,7 +267,7 @@
     "{nombre}, ¿vienes conmigo al ascenso? Yo quemo; tú mantienes a todos de pie.",
     "Me parece justo: tú das el golpe grande y yo, el respiro. Cuenta conmigo.",
     "Y los jueces de la Corona nos verán como un solo cuerpo.",
-    "Eso quiero. A rango {rango}, {clase}."
+    "Eso quiero. A rango {rango}, {claseOtro}."
    ],
    "claseA": "Hechicero",
    "claseB": "Sanador"
@@ -290,7 +290,7 @@
    "resultado": "acepta",
    "tono": "Neutral",
    "lineas": [
-    "{nombre}, ¿list{o} para el rango {rango}? Nos toca juntos.",
+    "{nombre}, ¿list{oOtro} para el rango {rango}? Nos toca juntos.",
     "Siempre que me presentes a la Corona con una sonrisa, voy.",
     "Con esa cara de susto no creo, pero me lo tomo.",
     "Tú ríete ahora; en la prueba hablamos."
@@ -315,9 +315,9 @@
    "tono": "Neutral",
    "lineas": [
     "Mira {nombre}, la prueba de la Corona se acerca y no quiero ir sol{o}.",
-    "No vas a ir sol{o}. Me aprendí hasta el reglamento de ascenso.",
+    "No vas a ir sol{oOtro}. Me aprendí hasta el reglamento de ascenso.",
     "Qué alivio. Contigo me siento más tranquil{o}.",
-    "Pues a calentar, que mañana hay que subir."
+    "Pues a calentar, que hoy hay que subir."
    ]
   },
   {
@@ -338,10 +338,10 @@
    "resultado": "acepta",
    "tono": "Neutral",
    "lineas": [
-    "¿Quieres ser rango {rango} conmigo, {nombre}? La prueba es de a dos.",
+    "¿Quieres ser rango {rango} conmigo, {nombre}? La prueba se pasa en grupo.",
     "Dime dónde firmo. Llevo años queriendo subir.",
     "Nada de firmas, solo ven y no te me duermas en {mision}.",
-    "Tranquil{o}, ni dormid{o} te dejo sol{o}."
+    "Tranquil{oOtro}, ni dormid{o} te dejo sol{oOtro}."
    ]
   },
   {
@@ -350,9 +350,9 @@
    "resultado": "acepta",
    "tono": "Neutral",
    "lineas": [
-    "{nombre}, mañana es la prueba de ascenso. ¿Descansas bien y vamos?",
+    "{nombre}, hoy es la prueba de ascenso. ¿Respiras hondo y vamos?",
     "Ya compré provisiones y todo. Estaba esperando que me llamaras.",
-    "¡Menos mal! Pensé que ya tenías pareja.",
+    "¡Menos mal! Pensé que ya tenías grupo.",
     "Ni de broma. Eres mi primera opción."
    ]
   },
@@ -386,8 +386,8 @@
    "resultado": "acepta",
    "tono": "Neutral",
    "lineas": [
-    "{nombre}, me dijeron que tú también estás para el ascenso. ¿Formamos pareja?",
-    "Eso mismo iba a proponerte. Rango {rango} se ve más lindo de a dos.",
+    "{nombre}, me dijeron que tú también estás para el ascenso. ¿Formamos grupo?",
+    "Eso mismo iba a proponerte. Rango {rango} se ve más lindo en compañía.",
     "Y la Corona no sabrá a quién mirar primero.",
     "Ja, ja. Dale, vamos."
    ]
@@ -412,7 +412,7 @@
    "lineas": [
     "Vamos a rango {rango}, {nombre}. ¿Te animas o prefieres esperar?",
     "Esperar para qué. Ya llevo demasiado tiempo en el mismo rango.",
-    "Así se habla. Mañana al amanecer salimos.",
+    "Así se habla. Nos juntamos en la plaza y salimos.",
     "Allí estaré, con el desayuno incluido."
    ]
   },
@@ -434,9 +434,9 @@
    "resultado": "acepta",
    "tono": "Neutral",
    "lineas": [
-    "{nombre}, hay que subir de rango y la prueba pide dos. ¿Contigo?",
+    "{nombre}, hay que subir de rango y la prueba se hace en grupo. ¿Contigo?",
     "Contigo hasta el fin del mundo, o de {mision}.",
-    "Exagerad{o}. Nos vemos en la plaza.",
+    "Exagerad{oOtro}. Nos vemos en la plaza.",
     "Allí llego, no te me adelantes."
    ]
   },
@@ -460,8 +460,8 @@
    "lineas": [
     "{nombre}, ¿sigues queriendo el rango {rango}? Yo ya me inscribí.",
     "¡Ya era hora! Pues yo también, a ver si coincidimos.",
-    "Coincidimos. La prueba es en dos días.",
-    "Perfecto. Dos días para convencerme de que no estoy nervios{o}."
+    "Coincidimos. La prueba no espera.",
+    "Perfecto. Me queda el camino para convencerme de que no estoy nervios{o}."
    ]
   },
   {
@@ -715,7 +715,7 @@
    "lineas": [
     "¿Vienes a la prueba, {nombre}? Ya me dieron la fecha.",
     "No me voy a mover de aquí, tengo mucho papeleo que hacer.",
-    "Qué pena. Pensé que ya estabas list{o}.",
+    "Qué pena. Pensé que ya estabas list{oOtro}.",
     "List{o} estoy, solo que ocupad{o}. No te enojes."
    ]
   },
@@ -809,7 +809,7 @@
    "lineas": [
     "¿Vienes, {nombre}? Es una buena oportunidad para subir.",
     "Perdona, voy a recoger mi paga primero.",
-    "Entiendo. Vete tranquil{o}.",
+    "Entiendo. Vete tranquil{oOtro}.",
     "Gracias, vuelvo y hablamos."
    ]
   },
@@ -917,7 +917,7 @@
    "motivo": "grupo",
    "tono": "Neutral",
    "lineas": [
-    "Necesito un {claseOtro} para subir a rango {rango}. ¿Vamos, {nombre}?",
+    "Necesito un{aOtro} {claseOtro} para subir a rango {rango}. ¿Vamos, {nombre}?",
     "Perdona, ya armé grupo con otros compañeros en la plaza."
    ]
   },
@@ -930,7 +930,7 @@
    "lineas": [
     "¡{nombre}! ¿Vamos ya mismo a la prueba de ascenso?",
     "Recién vuelvo de afuera, dejame entregar el informe antes de pensar en la Corona.",
-    "Tienes razón, pasa por el mostrador tranquilo."
+    "Tienes razón, pasa por el mostrador tranquil{oOtro}."
    ]
   },
   {
@@ -965,7 +965,7 @@
    "lineas": [
     "Busco compañero para {mision}, {nombre}. ¿Vienes?",
     "Vengo llegando al salón, {nombre}. Primero tengo que rendir cuentas en recepción.",
-    "Claro, ve tranquilo."
+    "Claro, ve tranquil{oOtro}."
    ]
   },
   {
@@ -1072,7 +1072,7 @@
    "lineas": [
     "{nombre}, mi arco y yo vamos a la prueba. ¿Te sumas?",
     "No me gusta cómo trata {otro} a los demás. Paso.",
-    "Tranquil{o}, no te voy a obligar.",
+    "Tranquil{oOtro}, no te voy a obligar.",
     "Gracias. Que les vaya bien."
    ],
    "claseA": "Tirador"
@@ -1085,7 +1085,7 @@
    "lineas": [
     "{nombre}, ¿vienes a rango {rango} con nosotros?",
     "Si es con {otro}, no cuentes conmigo.",
-    "Lo sé, hubo roces. Pero la prueba exige dos.",
+    "Lo sé, hubo roces. Pero la prueba exige un grupo.",
     "Entonces que vaya con otro. Yo no."
    ]
   },
@@ -1172,7 +1172,7 @@
    "lineas": [
     "Psst, {nombre}, ¿te vienes al ascenso? Yo me ocupo de las trampas.",
     "Con {otro} cerca ni de broma. Me roba la paciencia.",
-    "Uf. Tranquil{o}, no insisto.",
+    "Uf. Tranquil{oOtro}, no insisto.",
     "Gracias. Y cuídate en la prueba."
    ],
    "claseA": "Ladrón"

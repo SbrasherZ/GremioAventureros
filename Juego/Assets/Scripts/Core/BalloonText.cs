@@ -1,4 +1,5 @@
 using System;
+using System.Text.RegularExpressions;
 
 namespace AdventurersGuild.Core
 {
@@ -12,14 +13,17 @@ namespace AdventurersGuild.Core
         static readonly string[] BlockedWords =
         {
             "puta", "puto", "mierda", "pendejo", "pendeja", "gilipollas", "cabron", "maricon", "zorra",
-            "fuck", "shit", "bitch", "asshole", "faggot", "nigger"
+            "fuck", "fucking", "fucker", "shit", "bitch", "asshole", "faggot", "nigger"
         };
 
-        static readonly string[] UrlTokens = { "http", "www.", ".com", ".gg/" };
+        static readonly string[] UrlTokens = { "http", "www." };
+        // A site without http: "x.com", "x.tv/y". A word that merely starts like one after a missing space ("bien.como") is not;
+        // endings that are also Spanish words (.es, .me) count only with a slash.
+        static readonly Regex Site = new Regex(@"[a-z0-9]\.(?:[a-z]{2,}/|(?:com|net|org|tv|gg|io|xyz|ly|app|dev|live|shop|link|stream|ru)(?![a-z0-9]))", RegexOptions.CultureInvariant);
 
         /// <summary>
         /// Removes control/format characters and rich-text brackets, collapses spaces, rejects URLs and blocked
-        /// whole words, and trims to <see cref="MaxLength"/> without splitting a surrogate pair.
+        /// whole words (and their plurals), and trims to <see cref="MaxLength"/> without splitting a surrogate pair.
         /// </summary>
         public static string Clean(string text)
         {
@@ -29,7 +33,7 @@ namespace AdventurersGuild.Core
             string folded = ChatCommands.Fold(cleaned);
             foreach (var token in UrlTokens)
                 if (folded.Contains(token)) return null;
-            if (ContainsBlockedWord(folded)) return null;
+            if (Site.IsMatch(folded) || ContainsBlockedWord(folded)) return null;
 
             cleaned = ChatCommands.TruncateSurrogateSafe(cleaned, MaxLength);
             return cleaned.Length == 0 ? null : cleaned;
@@ -43,9 +47,12 @@ namespace AdventurersGuild.Core
                 while (i < folded.Length && !char.IsLetterOrDigit(folded[i])) i++;
                 int start = i;
                 while (i < folded.Length && char.IsLetterOrDigit(folded[i])) i++;
-                if (i > start && Array.IndexOf(BlockedWords, folded.Substring(start, i - start)) >= 0) return true;
+                if (i > start && IsBlocked(folded.Substring(start, i - start))) return true;
             }
             return false;
         }
+
+        static bool IsBlocked(string word) =>
+            Array.Exists(BlockedWords, b => word == b || word == b + "s" || word == b + "es");
     }
 }

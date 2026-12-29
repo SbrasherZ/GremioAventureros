@@ -123,7 +123,13 @@ namespace AdventurersGuild.Core
             {
                 me.ClassPending = awayMe.ClassPending;
                 me.Class = awayMe.Class;
+                me.Hunger = awayMe.Hunger; // what was eaten and drunk there took effect there
+                me.Thirst = awayMe.Thirst;
+                me.FoodBuff.CopyFrom(awayMe.FoodBuff);
             }
+            BossHunger = away.BossHunger;
+            BossThirst = away.BossThirst;
+            BossFoodBuff.CopyFrom(away.BossFoodBuff);
             PlayerGear.CopyFrom(away.PlayerGear);
             PlayerStats = away.PlayerStats.Copy();
             PlayerSkillPicks.Clear();
