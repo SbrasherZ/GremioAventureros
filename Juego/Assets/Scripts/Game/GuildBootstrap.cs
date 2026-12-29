@@ -2872,6 +2872,7 @@ public partial class GuildBootstrap : MonoBehaviour
         var m = r.Mission;
         bool success = r.Outcome.Result == MissionResult.Success;
         guild.News.Hear(r, guild.Day);
+        Paper.Hear(r);
         if (m.Personal)
         {
             var back = r.Party.Where(a => !r.Outcome.Dead.Contains(a)).ToList(); // each death has its own line

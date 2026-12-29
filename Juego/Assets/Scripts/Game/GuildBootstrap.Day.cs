@@ -168,6 +168,7 @@ public partial class GuildBootstrap
                 townMapDirty = true;
             }
             SyncReceptionistWindows();
+            if (Paper.Print(dawn.Day - 1)) Log(Loc.T("Salió La Gaceta del Gremio (P para leerla)", "The Guild Gazette is out (P to read it)"));
             RefreshBoards();
             AwardTitles();
             Save();

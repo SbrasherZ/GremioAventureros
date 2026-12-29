@@ -415,6 +415,7 @@ public partial class GuildBootstrap
     {
         string shown = newName ?? RemovedNameText;
         guild.ScrubName(oldName, newName, RemovedNameText);
+        Paper.ScrubName(oldName, newName, RemovedNameText);
         activityLog.ReplaceName(oldName, shown);
         if (string.Equals(logActorFilter, oldName, System.StringComparison.Ordinal)) logActorFilter = newName;
         for (int i = 0; i < log.Count; i++)
