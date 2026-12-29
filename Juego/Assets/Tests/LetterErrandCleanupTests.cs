@@ -137,6 +137,7 @@ namespace AdventurersGuild.Core.Tests
                 foreach (var template in templates)
                 {
                     var g = RealGuild();
+                    if (g.Story.FindResource(id) == null) continue; // no letter asks for it either
                     const int asked = 14;
                     var letter = new Letter { Id = 1, Kind = LetterKind.Request, State = LetterState.Accepted, ResourceId = id, Count = asked, Offer = LetterTuning.ComputeOffer(asked, g.Story.FindResource(id).Price), DueDay = 12 };
                     g.Letters.Add(letter);
@@ -177,6 +178,33 @@ namespace AdventurersGuild.Core.Tests
             g.DayTime = Guild.DaySeconds - 1;
             g.Advance(5, new System.Random(1), (r, d, n) => "x");
             Assert.IsFalse(g.Letters.Exists(l => l.Kind == LetterKind.Reply));
+        }
+
+        // The letter ran out while somebody had its errand at the counter; turned down, the paper went back for nobody, escrow held.
+        [Test]
+        public void AnErrandWhoseLetterRanOutLeavesTheBoardAtTheNextDawn()
+        {
+            var (g, letter, m) = Posted();
+            g.Reserved.Add(m);
+            g.Day = letter.DueDay + 1;
+            var expire = typeof(Guild).GetMethod("ExpireLetters", BindingFlags.Instance | BindingFlags.NonPublic);
+            expire.Invoke(g, null);
+            Assert.AreEqual(LetterState.Expired, letter.State);
+            g.Reserved.Remove(m);
+            g.Board.Add(m);
+            g.Day++;
+            expire.Invoke(g, null);
+            Assert.IsEmpty(g.Board);
+            Assert.AreEqual(Escrow, g.Copper);
+        }
+
+        [Test]
+        public void CancellingTheErrandFreesItsLetter()
+        {
+            var (g, letter, m) = Posted();
+            g.Board.Add(m);
+            Assert.IsTrue(g.CancelCustomErrand(m));
+            Assert.AreEqual((LetterState.Accepted, 0, Escrow), (letter.State, letter.MissionLink, g.Copper));
         }
     }
 }

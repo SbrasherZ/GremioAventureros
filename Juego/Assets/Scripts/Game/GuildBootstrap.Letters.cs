@@ -556,6 +556,9 @@ public partial class GuildBootstrap
         GUILayout.Space(Mathf.Round(4f * s));
 
         string fulfillBlocker = guild.FulfillLetterBlocker(letter.Id);
+        // guild.Away is empty while the hall lives: whoever is out with its errand is a walking adventurer.
+        if (fulfillBlocker == null && letter.MissionLink > 0 && System.Array.Exists(NpcsThisFrame(), n => n && n.Mission != null && n.Mission.MissionId == letter.MissionLink))
+            fulfillBlocker = "El encargo publicado ya está en marcha; espera a que vuelva el grupo.";
         bool canFulfill = fulfillBlocker == null;
         bool prevEnabled = GUI.enabled;
         GUI.enabled = canFulfill;

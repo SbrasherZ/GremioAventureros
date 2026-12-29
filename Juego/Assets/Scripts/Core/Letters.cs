@@ -448,6 +448,9 @@ namespace AdventurersGuild.Core
                 }
                 l.State = LetterState.Expired;
             }
+            // A paper that was at the counter when its letter ran out went back to the board for nobody, with its escrow held.
+            foreach (var m in Board.FindAll(m => m != null && m.Custom && m.LetterId > 0 && FindLetter(m.LetterId)?.State != LetterState.Posted))
+                CancelCustomErrand(m);
         }
 
         internal void DeliverPendingReplies()
