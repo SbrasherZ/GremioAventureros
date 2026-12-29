@@ -234,6 +234,32 @@ public class TownPlayTests : GuildSceneFixture
         Assert.IsTrue(guild.Adventurers.Where(a => a != buyer).All(a => guild.HomeOf(a) == null), "nobody without the money bought one");
     }
 
+    // While the Boss reads the note, the one who asks does not lose patience and leave.
+    [UnityTest, Timeout(120000)]
+    public IEnumerator TheAskerDoesNotTireWhileTheBossReadsThePlotNote()
+    {
+        var save = new SaveData
+        {
+            Version = SaveFormat.Version, TutorialStep = TutorialStep.Done, Copper = 500, Day = 1, DayTime = Guild.TimeAt(Guild.BedHour(new Adventurer("Vecino 0")) + 11),
+            Adventurers = Enumerable.Range(0, 8).Select(i => new AdventurerData { Name = $"Vecino {i}", Class = (AdventurerClass)i, Level = 1, Copper = i == 0 ? 500000 : 0 }).ToList(),
+        };
+        Saves.Json = SaveFormat.Write(save);
+        yield return BootScene();
+        var buyerNpc = Npcs().Single(n => n.Data.Name == "Vecino 0");
+        PutBossAt(AtCounter);
+        Time.timeScale = TimeScale;
+        yield return Until(() => Game.PlotAsker == buyerNpc && buyerNpc.Current == State.AskingPlot, 60, "Vecino 0 to ask for a plot");
+        Time.timeScale = 1;
+        yield return Press(Key.E);
+        Assert.IsTrue(Game.PlotNoteShown);
+        var request = typeof(GuildBootstrap).GetProperty("ActivePlotRequest", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(Game);
+        request.GetType().GetField("QueueWait").SetValue(request, 100000f - 0.001f); // about to tire
+        request.GetType().GetField("PatienceCap").SetValue(request, 100000f);
+        for (int i = 0; i < 20; i++) yield return null;
+        Assert.IsTrue(Game.PlotNoteShown, "the note closed by itself");
+        Assert.AreEqual(buyerNpc, Game.PlotAsker);
+    }
+
     // Cancelling a plot request buys nothing and puts the asker on cooldown.
     [UnityTest, Timeout(120000)]
     public IEnumerator ACancelledPlotRequestBuysNothingAndWaitsTwoDays()

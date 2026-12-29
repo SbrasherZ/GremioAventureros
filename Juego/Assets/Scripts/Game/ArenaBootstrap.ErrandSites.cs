@@ -10,7 +10,7 @@ public sealed partial class ArenaBootstrap
     const string SiteBarId = "player.site";
     const string DefendHpBarId = "forest.defend.hp";
     const string EscortHpBarId = "forest.escort.hp";
-    static string NeedRepairMaterialLine => Loc.T("Necesitas un tronco de madera para reparar esta cerca", "You need a log of wood to repair this fence");
+    static string NeedRepairMaterialLine => Loc.T("Necesitas un tronco de madera para reparar este tramo", "You need a log of wood to repair this section");
     static string AlertFreeLine => Loc.T("En alerta: no puedes liberar", "In combat: cannot free captive");
     static string AlertRepairLine => Loc.T("En alerta: no puedes reparar", "In combat: cannot repair");
     static string AlertTrackLine => Loc.T("En alerta: no puedes examinar", "In combat: cannot inspect");
@@ -332,8 +332,7 @@ public sealed partial class ArenaBootstrap
                 if (!ForestRun.Repair(siteIndex)) return false;
                 GameAudio.Play(Snd.WoodChop);
                 forestSiteVisuals?.ApplyRepairVisual(siteIndex);
-                Floating(siteWorld + Vector3.up * 0.9f, "Cerca reparada", ErrandSiteTuning.RepairBarColor);
-                Note("Tramo reparado");
+                Floating(siteWorld + Vector3.up * 0.9f, Loc.T("Tramo reparado", "Section repaired"), ErrandSiteTuning.RepairBarColor);
                 CancelForestSiteHold(requireRelease: true);
                 return true;
             }
@@ -347,9 +346,9 @@ public sealed partial class ArenaBootstrap
                 if (nextOrder >= 0 && TryGetTrackSiteWorld(nextOrder, out Vector3 nextWorld))
                 {
                     Vector3 refPos = Player ? Player.transform.position : siteWorld;
-                    string compass = CompassWordSpanish(nextWorld - refPos);
-                    Note($"Rastro: {compass}");
-                    Floating(siteWorld + Vector3.up * 0.7f, compass, ErrandSiteTuning.TrackBarColor);
+                    string way = WayTo(nextWorld) ?? CompassWordSpanish(nextWorld - refPos); // nothing on screen shows the north
+                    Note(Loc.T($"El rastro sigue: {way}", $"The trail goes on: {way}"));
+                    Floating(siteWorld + Vector3.up * 0.7f, way, ErrandSiteTuning.TrackBarColor);
                 }
                 else
                 {
@@ -662,7 +661,7 @@ public sealed partial class ArenaBootstrap
         if (!ForestRun.Arrived()) return;
         escortArrived = true;
         GameAudio.Play(Snd.Pickup);
-        Note("El mercader llegó a destino");
+        Note(Loc.T("Tu escolta terminó: llegó a destino", "Your escort is done: safely there"));
         Vector3 at = forestSiteVisuals != null ? forestSiteVisuals.EscortDestinationWorld : Vector3.zero;
         Floating(at + Vector3.up * 1.1f, "¡A salvo!", ForestGameTuning.PickupBarColor);
     }
@@ -696,8 +695,8 @@ public sealed partial class ArenaBootstrap
             {
                 escortLost = true;
                 forestSiteVisuals.MarkEscortDead();
-                Note("El mercader ha caído");
-                Floating(merch.position + Vector3.up * 1.2f, "Mercader caído", UiTheme.WarningColor);
+                Note(Loc.T("Cayó a quien escoltabas", "The one you escorted has fallen"));
+                Floating(merch.position + Vector3.up * 1.2f, Loc.T("Escolta fallida", "Escort failed"), UiTheme.WarningColor);
             }
         }
     }

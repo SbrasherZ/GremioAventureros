@@ -38,6 +38,7 @@ namespace AdventurersGuild.Core
         public string Results;  // "success", "failure", "defeat", comma-separated; null: any
         public string Party;    // "solo" or "group"; null: any
         public string Kind;     // "dungeon" or "job"; null: any
+        public string Goals;    // ErrandGoalKind names, comma-separated: only for an errand that asked for one of them; null: any
         public bool Rule;       // tells what the trait's rule did: only when it really applied, never as idle flavour
         public bool Night;      // only for night contracts, which tell these first when one fits
         public string Disabled; // why it is not used yet; null: in use
@@ -47,7 +48,8 @@ namespace AdventurersGuild.Core
     public class ChatterLine { public string Trait, Moment, Text; } // Trait null: anyone
     // Ranks: letters of the tiers it appears in; null: all. Drop: the resource id a mission there yields (null: none).
     // Night: only for night contracts, which use these when their tier has any (and the others when it has none).
-    public class Place { public string Kind, Ranks, Name, Drop; public bool Night; }
+    // Farm: the party of a job there may come home with wheat (NeedsTuning.FarmWheatPercent).
+    public class Place { public string Kind, Ranks, Name, Drop; public bool Night, Farm; }
     // Sleeps: at night it is found asleep; Undead: the night makes it stronger.
     public class Enemy { public string Ranks, One, The, Many, TheMany, Drop; public bool Night, Sleeps, Undead; public NightFoe NightKind => Undead ? NightFoe.Undead : Sleeps ? NightFoe.Asleep : NightFoe.Awake; } // "un lobo", "el lobo", "lobos", "los lobos"
     // A named resource the guild sells to the Crown: "piel de lobo" / "pieles de lobo", and what the Crown pays per unit.
@@ -254,12 +256,21 @@ namespace AdventurersGuild.Core
         {
             var s = new Dictionary<string, string>();
             var m = r.Mission;
-            // Where the resources came from, when they did; otherwise any place and enemy of the tier.
-            var places = data.PlacesFor(m);
-            var place = r.Place ?? r.Haul?.Place ?? (places.Count > 0 ? places[rng.Next(places.Count)] : null);
-            if (place != null) s["M"] = place.Name;
-            var enemies = data.EnemiesFor(m);
-            var e = r.Haul?.Enemy ?? (enemies.Count > 0 ? enemies[rng.Next(enemies.Count)] : null);
+            Enemy e;
+            if (m.Errand != null) // the paper said where and against whom: the haul's place and enemy are not it
+            {
+                if (GroundWords.TryGetValue(m.Errand.Biome ?? "", out string ground)) s["M"] = ground;
+                e = ErrandEnemy(m.Errand, rng);
+            }
+            else
+            {
+                // Where the resources came from, when they did; otherwise any place and enemy of the tier.
+                var places = data.PlacesFor(m);
+                var place = r.Place ?? r.Haul?.Place ?? (places.Count > 0 ? places[rng.Next(places.Count)] : null);
+                if (place != null) s["M"] = place.Name;
+                var enemies = data.EnemiesFor(m);
+                e = r.Haul?.Enemy ?? (enemies.Count > 0 ? enemies[rng.Next(enemies.Count)] : null);
+            }
             if (e != null) (s["un_E"], s["el_E"], s["Es"], s["los_Es"]) = (e.One, e.The, e.Many, e.TheMany);
             if (r.Haul != null && r.Haul.Units > 0) s["X"] = r.Haul.Describe();
             if (r.Party.Count > 1) s["G"] = Names(r.Party);
@@ -270,6 +281,29 @@ namespace AdventurersGuild.Core
             }
             return s;
         }
+
+        static readonly Dictionary<string, string> GroundWords = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            [ErrandBoardTuning.ForestBiome] = "el bosque", [ErrandBoardTuning.MeadowBiome] = "la pradera", ["cave"] = "la cueva",
+        };
+
+        // One of the errand's own kinds of enemy, with its words; null when it has none.
+        Enemy ErrandEnemy(Errand errand, Random rng)
+        {
+            if (errand.Enemies == null || errand.Enemies.Count == 0) return null;
+            string one = errand.Enemies[rng.Next(errand.Enemies.Count)].Species switch
+            {
+                ErrandSpecies.Slime => "un slime",
+                ErrandSpecies.Goblin => "un goblin",
+                ErrandSpecies.Wolf => "un lobo",
+                ErrandSpecies.Bandit => "un bandido",
+                _ => null,
+            };
+            return data.Enemies?.Find(x => x.One == one);
+        }
+
+        static bool AskedFor(string goals, Mission m) =>
+            string.IsNullOrEmpty(goals) || m.Errand?.Goals != null && goals.Split(',').Any(k => m.Errand.Goals.Any(g => g.Kind.ToString() == k.Trim()));
 
         // A is who the line is about; B someone else in the party (given, or any).
         static Dictionary<string, string> With(Dictionary<string, string> baseSlots, Adventurer a, Adventurer b, MissionReport r, Random rng)
@@ -308,6 +342,7 @@ namespace AdventurersGuild.Core
                 && (!t.Rule || applied) && (!t.Night || r.Mission.Night)
                 && (string.IsNullOrEmpty(t.Results) || t.Results.Split(',').Any(x => x.Trim() == result))
                 && (string.IsNullOrEmpty(t.Kind) || t.Kind == kind) && (string.IsNullOrEmpty(t.Party) || t.Party == size)
+                && AskedFor(t.Goals, r.Mission)
                 && Fill(t.Text, slots) != null);
             if (usable.Exists(t => t.Night)) usable = usable.FindAll(t => t.Night); // a night contract sounds like one
             if (usable.Count == 0) return null;

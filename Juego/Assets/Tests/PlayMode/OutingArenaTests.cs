@@ -376,6 +376,25 @@ public class OutingArenaTests
         Assert.IsTrue(Arena.OutingGateOpen);
     }
 
+    // Esc within a blow's hit-stop kept its frozen speed as the normal one: the rest of the outing ran at 5 %.
+    [UnityTest]
+    public IEnumerator PausingOnABlowDoesNotLeaveTheOutingInSlowMotion()
+    {
+        yield return BootWithOuting(SampleOuting());
+        Arena.Fx.HitStopEnabled = true;
+        Arena.Fx.HitStop(0.5f);
+        Assert.Less(Time.timeScale, 0.5f);
+
+        yield return Press(Key.Escape);
+        Assert.IsTrue(Arena.OutingPauseOpen, "Esc opens the outing pause");
+        for (float t = Time.unscaledTime + 0.7f; Time.unscaledTime < t;) yield return null;
+        Assert.AreEqual(0f, Time.timeScale, "the world went on behind the pause");
+
+        yield return Press(Key.Escape);
+        Assert.IsFalse(Arena.OutingPauseOpen);
+        Assert.AreEqual(1f, Time.timeScale, 1e-4f);
+    }
+
     [UnityTest]
     public IEnumerator PlayerDyingInCombatRoomEndsOutingLostWithEmptyHaulInReturn()
     {

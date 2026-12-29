@@ -281,7 +281,7 @@
 "claseA": "Guerrero",
 "claseB": "Caballero",
 "lineas": [
-"Te quedaste parado mientras yo cargaba contra el jefe, {nombre}. ¿Qué pasó con el escudo?",
+"Te quedaste parad{oOtro} mientras yo cargaba contra el jefe, {nombre}. ¿Qué pasó con el escudo?",
 "Esperaba el momento justo. Cargar sin plan es pelear con los ojos cerrados.",
 "Mi plan es golpear primero. El tuyo es esperar a que otros se lastimen."
 ]

@@ -46,6 +46,7 @@ public sealed partial class ArenaBootstrap
         raidRunnerSent = false;
         raidReinforcements.Clear();
         cargoFailNoted = false;
+        cargoHeld = false;
     }
 
     int RankESeed => unchecked(ActiveOuting?.Seed ?? ForestRun?.Errand?.Seed ?? 1);
@@ -280,10 +281,14 @@ public sealed partial class ArenaBootstrap
 
     // ---------- Cargo ----------
 
+    bool cargoHeld; // in his hands at the last frame: a blow or the clock takes it from them
+
     void UpdateForestCargo()
     {
         if (!forestSiteVisuals || !forestSiteVisuals.CargoCrate || !Player) return;
+        bool held = cargoHeld;
         ForestRun.TickCargo(Time.deltaTime);
+        cargoHeld = ForestRun.CargoCarrying;
         if (ForestRun.CargoFailed && !cargoFailNoted)
         {
             cargoFailNoted = true;
@@ -291,7 +296,7 @@ public sealed partial class ArenaBootstrap
             Note(line);
             Floating(Player.transform.position + Vector3.up * 1.4f, line, UiTheme.WarningColor);
             if (ForestRun.CargoBroken) forestSiteVisuals.BreakCargoVisual();
-            SetCargoDownVisual();
+            if (held) SetCargoDownVisual(); // left on the ground, it stays where it is
             return;
         }
         if (!ForestRun.CargoCarrying) return;
@@ -309,6 +314,7 @@ public sealed partial class ArenaBootstrap
     void SetCargoDown()
     {
         if (ForestRun == null || !ForestRun.DropCargo()) return;
+        cargoHeld = false;
         SetCargoDownVisual();
         siteNeedsRelease = true;
         Note("Dejas la carga en el suelo");
@@ -385,6 +391,8 @@ public sealed partial class ArenaBootstrap
                 : ForestRun.CargoLate ? Loc.T("Carga: sin tiempo", "Cargo: out of time")
                 : ForestRun.CargoLifted ? Loc.T($"Carga: {FormatCargoClock(ForestRun.CargoSecondsLeft)} · golpes {ForestRun.CargoHits}/{ErrandRunTuning.CargoMaxHits}", $"Cargo: {FormatCargoClock(ForestRun.CargoSecondsLeft)} · hits {ForestRun.CargoHits}/{ErrandRunTuning.CargoMaxHits}")
                 : Loc.T("Carga: esperando a la entrada", "Cargo: waiting at entrance"));
+            if (ForestRun.CargoLifted && !ForestRun.CargoDelivered && !ForestRun.CargoFailed && forestSiteVisuals && WayTo(forestSiteVisuals.CargoDestinationWorld) is string way)
+                parts.Add(Loc.T($"Destino a {way}", $"Destination {way}"));
         }
         if (ForestRun.HornSite >= 0)
             parts.Add(ForestRun.HornSabotaged ? Loc.T("Cuerno roto", "Horn broken") : ForestRun.HornBlown ? Loc.T("Cuerno: sonó", "Horn: sounded") : Loc.T("Cuerno: intacto", "Horn: intact"));

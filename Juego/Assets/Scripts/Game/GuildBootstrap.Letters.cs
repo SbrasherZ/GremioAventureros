@@ -248,8 +248,9 @@ public partial class GuildBootstrap
             GUILayout.Label(Loc.T("No hay encargos propios publicados en el tablón.", "No custom errands currently posted."), body);
         GUILayout.EndScrollView();
 
-        if (cancelTarget != null)
+        if (cancelTarget != null && !HudKit.Settling)
         {
+            HudKit.Settle(); // the next errand takes its row
             int refund = cancelTarget.Escrow;
             if (guild.CancelCustomErrand(cancelTarget))
             {
