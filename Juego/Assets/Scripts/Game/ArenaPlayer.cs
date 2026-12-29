@@ -1364,7 +1364,8 @@ public sealed partial class ArenaPlayer : MonoBehaviour
             d.y = 0f;
             if (d.sqrMagnitude > rSq) continue;
             if (act.Index == 0 && d.sqrMagnitude > 0.25f && Vector3.Angle(Forward, d) > WeaponActiveTuning.DimensionalHalfAngle) continue;
-            e.Hurt(baseDmg, callout, byPlayer: true);
+            if (!arena.HasClearSight(origin, e.transform.position)) continue; // as the skills: not through a wall
+            e.Hurt(baseDmg, callout, byWeapon: true);
             if (act.Inflicts is Status st) e.Afflict(st);
             hitCount++;
         }
@@ -1413,7 +1414,7 @@ public sealed partial class ArenaPlayer : MonoBehaviour
         killedInBlow = false;
         try
         {
-            if (target.Shoved(WithStats(CombatRules.ShieldBash(Loadout)).Times(Passives.ConsumeShieldEdge(now)), knock, transform.position))
+            if (target.Shoved(WithStats(CombatRules.ShieldBash(Loadout)).Times(Passives.ConsumeShieldEdge(now)), knock, transform.position, withWeapon: false))
             {
                 EndStealth();
                 CombatAlert.RecordCombat(now);
@@ -2062,7 +2063,7 @@ public sealed partial class ArenaPlayer : MonoBehaviour
                 var knock = CombatRules.ForcedKnock(forcedPush, e.Spec.Weight);
                 LastShove = knock.Result;
                 moved = knock.Result != ShoveResult.Held;
-                hit = e.Shoved(blow, knock, from);
+                hit = e.Shoved(blow, knock, from, withWeapon: true);
             }
             else if (pushPower > 0)
             {
@@ -2070,7 +2071,7 @@ public sealed partial class ArenaPlayer : MonoBehaviour
                 var knock = CombatRules.KnockOf(ratio, HeavyArc.Thrust, e.Spec.Weight);
                 LastShove = knock.Result;
                 moved = knock.Result != ShoveResult.Held;
-                hit = e.Shoved(blow, knock, from);
+                hit = e.Shoved(blow, knock, from, withWeapon: true);
             }
             else hit = e.TakeBlow(blow, from, projectile, arc: releasedArc);
             if (!hit) return 0; // dodged, parried, shield-blocked or not its fight
@@ -2438,7 +2439,7 @@ public sealed partial class ArenaPlayer : MonoBehaviour
             var setBonus = ArmourSetBonus;
             amount *= WeaponPassives.DamageTakenFactor * setBonus.DamageTakenFactor;
             if (setBonus.ThornsDamage > 0f && from.Alive)
-                from.Hurt(setBonus.ThornsDamage, Loc.T("espinas", "thorns"), byPlayer: true);
+                from.Hurt(setBonus.ThornsDamage, Loc.T("espinas", "thorns"));
             if (amount >= 16f) Combo.ResetOnHeavyHit();
         }
         if (!GodMode) Health = Mathf.Max(0, Health - amount);

@@ -712,7 +712,8 @@ public sealed partial class ArenaBootstrap
             float left = bar.CooldownLeft(i, now);
             bool mana = recipe.Resource == SkillResource.Mana;
             bool ki = recipe.Resource == SkillResource.Ki;
-            bool canPayLife = SkillRules.CanPayLife(recipe, Player.Health, Player.MaxHealth);
+            float lifeCostFactor = Player.Passives.SkillLifeCostFactor(recipe);
+            bool canPayLife = SkillRules.CanPayLife(recipe, Player.Health, Player.MaxHealth, lifeCostFactor);
             float cost = recipe.Cost * Player.SkillCostFactorFor(recipe); // what UseSkill will charge
             bool affordable = canPayLife && (ki ? Player.Ki.Current >= cost
                 : (mana ? Player.Mana.Current : Player.SkillVigor.Current) >= cost);
@@ -740,7 +741,7 @@ public sealed partial class ArenaBootstrap
                 : ki ? new Color(KiBarColor.r, KiBarColor.g, KiBarColor.b, dim)
                 : mana ? new Color(0.62f, 0.83f, 1f, dim)
                 : new Color(0.84f, 0.68f, 1f, dim);
-            HudKit.Text(new Rect(sq.x - side * 0.4f, sq.y, side * 1.36f, sq.height - 1f), hasLifeCost ? $"{cost:0}+{recipe.LifeShare * 100f:0}%" : $"{cost:0}", 11.5f, costCol, anchor: TextAnchor.LowerRight, outline: true);
+            HudKit.Text(new Rect(sq.x - side * 0.4f, sq.y, side * 1.36f, sq.height - 1f), hasLifeCost ? $"{cost:0}+{recipe.LifeShare * lifeCostFactor * 100f:0}%" : $"{cost:0}", 11.5f, costCol, anchor: TextAnchor.LowerRight, outline: true);
         }
     }
 
