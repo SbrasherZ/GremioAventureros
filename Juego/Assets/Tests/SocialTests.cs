@@ -214,7 +214,7 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void SmallTalkLinesAreWellFormedAndSlotsAreFilled()
         {
-            var all = new[] { SmallTalk.Lines, SmallTalk.PositiveLines, SmallTalk.NegativeLines, SmallTalk.MissionLines, SmallTalk.StrollLines, SmallTalk.BackLines };
+            var all = new[] { SmallTalk.Lines, SmallTalk.PositiveLines, SmallTalk.NegativeLines, SmallTalk.MissionLines, SmallTalk.StrollLines, SmallTalk.SunnyStrollLines, SmallTalk.BackLines, SmallTalk.WonBackLines };
             foreach (var arr in all)
                 foreach (var line in arr)
                 {
@@ -231,6 +231,40 @@ namespace AdventurersGuild.Core.Tests
                 StringAssert.DoesNotContain("{", SmallTalk.Stroll(rng, "a"));
                 StringAssert.DoesNotContain("{", SmallTalk.Back(rng, "a"));
             }
+        }
+
+        // Someone carried in after a defeat said "Misión cumplida", and the sun shone at midnight.
+        [Test]
+        public void NobodyBoastsAfterADefeatNorPraisesTheSunAtNight()
+        {
+            var rng = new Random(5);
+            var won = new HashSet<string>();
+            for (int i = 0; i < 2000; i++)
+            {
+                CollectionAssert.DoesNotContain(SmallTalk.WonBackLines, SmallTalk.Back(rng));
+                CollectionAssert.DoesNotContain(SmallTalk.SunnyStrollLines, SmallTalk.Stroll(rng));
+                won.Add(SmallTalk.Back(rng, won: true));
+                won.Add(SmallTalk.Stroll(rng, sunny: true));
+            }
+            CollectionAssert.IsSubsetOf(SmallTalk.WonBackLines, won);
+            CollectionAssert.IsSubsetOf(SmallTalk.SunnyStrollLines, won);
+        }
+
+        // The hall's talks rolled the tone apart and never told anything: nobody heard of a place from anybody.
+        [Test]
+        public void InTheHallsTalksSomebodyTellsWhatTheyLived()
+        {
+            var g = new Guild { Day = 5 };
+            Adventurer mira = new Adventurer("Mira"), ren = new Adventurer("Ren");
+            g.Adventurers.Add(mira);
+            g.Adventurers.Add(ren);
+            mira.Memories.Add(MemoryKind.MissionLost, "Ren", "La Cripta", g.Day, Feeling.Shame, MemoryWeights.MissionLost); // they were together: no news
+            var rng = new Random(3);
+            for (int i = 0; i < 40; i++) g.ApplyChat(mira, ren, ChatTone.Neutral, rng);
+            Assert.IsFalse(ren.Memories.Entries.Exists(m => m.HeardFrom == "Mira"));
+            mira.Memories.Add(MemoryKind.MissionLost, null, "Mina Vieja", g.Day, Feeling.Shame, MemoryWeights.MissionLost);
+            for (int i = 0; i < 40; i++) g.ApplyChat(mira, ren, ChatTone.Neutral, rng);
+            Assert.IsTrue(ren.Memories.Entries.Exists(m => m.HeardFrom == "Mira" && m.Place == "Mina Vieja"));
         }
     }
 }

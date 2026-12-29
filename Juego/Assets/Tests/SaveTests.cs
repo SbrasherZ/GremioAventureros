@@ -367,6 +367,22 @@ namespace AdventurersGuild.Core.Tests
             Assert.Greater(seen.Count, 190, "contracts share dungeons");
         }
 
+        // Leaving under a blood moon raises the pay and adds Blood Frenzy; what the paper announced is still in there.
+        [Test]
+        public void ABloodMoonKeepsWhatThePaperAnnounced()
+        {
+            for (int i = 0; i < 200; i++)
+            {
+                var g = new Guild();
+                var m = new Mission("Cueva " + i, i % 2 == 0 ? Rank.F : Rank.E, true, 200 + i, 1.0) { PostedDay = 28 };
+                int seed = m.DungeonSeed;
+                var told = DungeonModifierRules.Roll(seed, m.Rank, m.BloodMoon);
+                g.EmpowerForBloodMoon(m);
+                Assert.AreEqual(seed, m.DungeonSeed);
+                CollectionAssert.IsSubsetOf(told, DungeonPlan(m));
+            }
+        }
+
         static List<DungeonModifier> DungeonPlan(Mission m) => DungeonDirector.Plan(m, PartyProfile.Of(new[] { new Adventurer("Ana") }), m.DungeonSeed).Modifiers;
 
         [Test]

@@ -90,7 +90,7 @@
 "afinidadMin": 20,
 "afinidadMax": 100,
 "lineas": [
-"Te vi muy concentrad{o} con ese libro de hechizos.",
+"Te vi muy concentrad{oOtro} con ese libro de hechizos.",
 "Sí, intento aprender uno de luz.",
 "¿Quieres que te haga de conejillo de indias?",
 "Con gusto, pero ponte lejos."
@@ -163,7 +163,7 @@
 "afinidadMax": 100,
 "lineas": [
 "Ya no me da miedo el slime rojo.",
-"Eso es progreso, compadre.",
+"Eso es progreso, compañer{oOtro}.",
 "Gracias a que te quedaste a mi lado.",
 "Obvio, no te iba a dejar ahí tirado."
 ]
@@ -234,9 +234,9 @@
 "afinidadMin": 20,
 "afinidadMax": 100,
 "lineas": [
-"Cuando estés cansad{o}, apóyate en mí.",
+"Cuando estés cansad{oOtro}, apóyate en mí.",
 "Gracias, pero peso mucho.",
-"Para eso me hice fuerte, amigo.",
+"Para eso me hice fuerte, amig{oOtro}.",
 "Entonces acepto. Solo un ratito."
 ]
 },
@@ -354,7 +354,7 @@
 "afinidadMin": 20,
 "afinidadMax": 100,
 "lineas": [
-"Anoche me quedé hablando solo con la luna.",
+"Anoche me quedé hablando sol{o} con la luna.",
 "¿Y qué te dijo?",
 "Que me hace falta dormir más.",
 "Qué sabia es la luna. Hazle caso."
@@ -561,7 +561,7 @@
 "Si volvemos a casa algún día, ¿nos seguimos viendo?",
 "Ni lo dudes. Te busco por el barrio.",
 "Te voy a esperar en la parada del bus.",
-"Pues ahí nos vemos, compadre."
+"Pues ahí nos vemos, compañer{oOtro}."
 ]
 },
 {

@@ -39,10 +39,12 @@ public partial class GuildBootstrap
         if (guild == null || !player) return false;
         Vector3 boss = player.transform.position;
         var near = IdleNpcsInHall().Where(n => !n.PlayerAvatar && (n.transform.position - boss).sqrMagnitude <= RumourNearMetres * RumourNearMetres).ToList();
-        var speakers = Rumours.PickSpeakers(near, lastRumourTeller, rng);
-        if (speakers.Count == 0) return false;
+        if (near.Count == 0) return false;
         var fact = guild.News.Pick(guild.Day);
         if (fact == null) return false;
+        if (fact.Slots.TryGetValue("A", out string about)) near.RemoveAll(n => n.Data.ShownName == about); // nobody tells their own news as another's
+        var speakers = Rumours.PickSpeakers(near, lastRumourTeller, rng);
+        if (speakers.Count == 0) return false;
         var lines = Rumours.Round(narrator, fact, speakers.ConvertAll(s => (IList<string>)s.Data.Traits), rng);
         if (lines.Count == 0) return false;
         rumourRound.Clear();

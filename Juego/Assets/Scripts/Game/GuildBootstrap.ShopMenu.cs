@@ -88,7 +88,9 @@ public partial class GuildBootstrap
         var page = new Rect(r.x + P(26f), r.y + P(60f), r.width - P(52f), r.height - P(80f));
         HudKit.Text(new Rect(page.x, r.y + P(20f), page.width - P(120f), P(24f)), Loc.T($"Tus monedas {Currency.Format(guild.PlayerCopper)}", $"Your coin {Currency.Format(guild.PlayerCopper)}")
             + (AdventurerMode ? "" : Loc.T($"     Caja {Currency.Format(guild.Copper)}", $"     Coffers {Currency.Format(guild.Copper)}")), 15f, HudKit.Pale, anchor: TextAnchor.MiddleRight);
-        DrawGoods(page, TownShopGoods(openShop), Loc.T("Hoy no tiene nada a la venta.", "Nothing for sale today."));
+        DrawGoods(page, TownShopGoods(openShop), openShop.Weapons.Count > 0
+            ? Loc.T("Hoy solo tiene armas, y las vende a los aventureros.", "Only weapons today, and they are sold to the adventurers.")
+            : Loc.T("Hoy no tiene nada a la venta.", "Nothing for sale today."));
         HudKit.EndMenu();
         if (close) CloseShopMenu();
     }
