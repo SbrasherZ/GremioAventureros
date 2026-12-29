@@ -165,6 +165,8 @@ public partial class GuildBootstrap
                 "Ratón: mirar alrededor",
                 "Shift izq.: correr",
                 "U: desenfundar o enfundar el arma",
+                "Z: caminar despacio (otra vez: normal)",
+                "V: primera o tercera persona",
             },
         },
         new ControlGroup
@@ -215,6 +217,8 @@ public partial class GuildBootstrap
             Entries = new[]
             {
                 "E: acción con lo que tengas cerca (portón, mostrador, almacén, sillón del Jefe, tienda, puerta, pozo, fogata, aventurero)",
+                "T: hablar con el aventurero que miras · R: invitarlo al grupo · F: darle la mano",
+                "Y: gestos",
                 "E: continuar el resumen de vuelta",
                 "Enter: elegir destino en el mapa o confirmar en paneles",
                 "E: mantener para minar o talar, con el pico o el hacha en la mochila",
@@ -238,6 +242,8 @@ public partial class GuildBootstrap
                 "Mouse: look around",
                 "Left Shift: sprint",
                 "U: draw or sheathe weapon",
+                "Z: walk slowly (again: normal)",
+                "V: first or third person",
             },
         },
         new ControlGroup
@@ -288,6 +294,8 @@ public partial class GuildBootstrap
             Entries = new[]
             {
                 "E: interact with target (gate, counter, storeroom, GuildMaster chair, shop, door, well, campfire, adventurer)",
+                "T: talk to the adventurer you look at · R: invite them to the group · F: shake hands",
+                "Y: gestures",
                 "E: continue debrief",
                 "Enter: confirm destination or dialog",
                 "F2: simulated chat (Enter: send)",
@@ -307,9 +315,9 @@ public partial class GuildBootstrap
         ),
         (
             "El portón y la tala",
-            "El portón al final de la calle ya empieza abierto: elige una mazmorra o encargo con O (o en el tablón de contratos) con hasta tres compañeros y cruza el umbral caminando para partir (E abre o cierra sus hojas). Los árboles del pueblo no se talan: compra el hacha en el Mostrador de Tienda, llévala en la mochila y mantén E frente a los árboles de los encargos de bosque.",
+            "El portón al final de la calle ya empieza abierto: elige una mazmorra o encargo con O (o en el tablón de contratos) con hasta tres compañeros y cruza el umbral caminando para partir (E abre o cierra sus hojas). Los árboles del pueblo no se talan: compra el hacha en el mostrador (si no hay, el Jefe la encarga en su oficina, en Compras), llévala en la mochila y mantén E frente a los árboles de los encargos de bosque.",
             "The Gate & Woodcutting",
-            "The gate at the end of the road starts open: pick a dungeon or errand with O (or at the contract board) with up to three companions and walk through the threshold to depart (E opens or closes the gate doors). Town trees cannot be chopped: buy an axe at the Shop Counter, keep it in your backpack, and hold E at trees during forest errands."
+            "The gate at the end of the road starts open: pick a dungeon or errand with O (or at the contract board) with up to three companions and walk through the threshold to depart (E opens or closes the gate doors). Town trees cannot be chopped: buy an axe at the counter (if there is none, the Guildmaster orders it in the office, under Purchases), keep it in your backpack, and hold E at trees during forest errands."
         ),
         (
             "El pueblo",
@@ -319,9 +327,9 @@ public partial class GuildBootstrap
         ),
         (
             "Los oficios",
-            "Compra el libro de un oficio en la tienda del mostrador y léelo para aprenderlo. La forja, la cocina, la alquimia y la mesa de sastre tienen su minijuego: hecho a mano, lo bien que trabajes decide el resultado. Al subir de nivel hay más margen. Al coser, la prenda va a tu ropero y puedes guardar su diseño.",
+            "Compra el libro de un oficio en el mostrador y léelo para aprenderlo; si no hay, el Jefe lo encarga en su oficina, en Compras. La forja, la cocina, la alquimia y la mesa de sastre tienen su minijuego: hecho a mano, lo bien que trabajes decide el resultado. Al subir de nivel hay más margen. Al coser, la prenda va a tu ropero y puedes guardar su diseño.",
             "Trades",
-            "Buy a trade's book at the shop counter and read it to learn it. The forge, the kitchen, alchemy and the tailor's table each have their own game: made by hand, how well you work decides the result. Levels give you more margin. What you sew goes to your wardrobe, and you can keep its design."
+            "Buy a trade's book at the counter and read it to learn it; if there is none, the Guildmaster orders it in the office, under Purchases. The forge, the kitchen, alchemy and the tailor's table each have their own game: made by hand, how well you work decides the result. Levels give you more margin. What you sew goes to your wardrobe, and you can keep its design."
         ),
         (
             "Las hordas",

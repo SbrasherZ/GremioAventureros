@@ -75,7 +75,7 @@ public partial class GuildBootstrap
 
         if (!building && keyboard.eKey.wasPressedThisFrame)
         {
-            if (AtBossChair) { OpenBossMenu(); return true; }
+            if (AtBossChair) { OpenBossMenu(); NotifyTutorialBossDeskOpened(); return true; }
             if (AtMailbox) { OpenBossMail(); return true; }
         }
         return false;
@@ -89,7 +89,6 @@ public partial class GuildBootstrap
         inspectedNpc = null;
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
-        NotifyTutorialBossDeskOpened();
     }
 
     void OpenBossMenu(BossTab tab)

@@ -591,7 +591,7 @@ public partial class GuildBootstrap : MonoBehaviour
     {
         if (inventoryHost) { InventoryHostChanged(); return; } // mid-outing: the save made at departure stays (quitting = abandoning)
         if (guild == null) return; // quit before Start: nothing loaded, nothing to overwrite
-        if (showMainMenu && !GameInPlay) return; // quitting from the first main menu: no blank guild in slot 1
+        if ((showMainMenu || showCreator || showKingdomMenu) && !GameInPlay) return; // quitting before the game begins: no blank guild in the slot
         var inFlight = new List<AwayParty>();
         var byMission = new Dictionary<Mission, AwayParty>();
         Mission outingMission = Outing.Current?.Mission;
