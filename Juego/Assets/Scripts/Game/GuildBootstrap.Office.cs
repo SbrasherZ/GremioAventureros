@@ -378,10 +378,11 @@ public partial class GuildBootstrap
             HudKit.Card(row);
             HudKit.Text(new Rect(x + P(14f), y, w, rowH), ReceptionistTierName(t), 16f, HudKit.White, big: true);
             HudKit.Text(new Rect(x + P(130f), y, w, rowH), Loc.T($"{Guild.ProcessSeconds(t):0} s por solicitud · {Currency.Format(price)}", $"{Guild.ProcessSeconds(t):0} s a request · {Currency.Format(price)}"), 13f, guild.Copper >= price ? HudKit.Dim : HudKit.Danger);
-            if (HudKit.Button(new Rect(row.xMax - btnW - P(12f), y + P(7f), btnW, P(30f)), Loc.T("Contratar", "Hire"), HudKit.Look.Gold, guild.Copper >= price, size: 14f)) hire = t;
+            if (HudKit.Button(new Rect(row.xMax - btnW - P(12f), y + P(7f), btnW, P(30f)), Loc.T("Contratar", "Hire"), HudKit.Look.Gold, guild.Copper >= price && GuildHall.HasCounterPlaced, size: 14f)) hire = t;
             y += rowH + P(6f);
         }
         if (!window) y = HudKit.Note(x, y, w, Loc.T("Todas las ventanillas están atendidas.", "Every desk is served."));
+        else if (!GuildHall.HasCounterPlaced) y = HudKit.Note(x, y, w, Loc.T("Primero coloca el mostrador.", "Place the counter first."));
         if (later.Count > 0) y = HudKit.Note(x, y, w, Loc.T("Más adelante: ", "Later on: ") + string.Join(", ", later), size: 12.5f);
         HudKit.Note(x, y, w, Loc.T("Al atender: ", "At the desk: ") + PolicyName(guild.Policy), size: 12.5f);
         if (dismiss >= 0 || hire >= 0) HudKit.Settle(); // the rows move: "Contratar" leaves a "Despedir" in its place

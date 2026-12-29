@@ -1186,13 +1186,13 @@ public partial class GuildBootstrap : MonoBehaviour
         var missionReq = BossMissionRequest;
         if (missionReq != null)
         {
-            if (keyboard.qKey.wasPressedThisFrame) DisbandParty(missionReq, "rechazado por el Jefe", refused: true, rejected: true);
+            if (keyboard.qKey.wasPressedThisFrame && !HudKit.Settling) DisbandParty(missionReq, "rechazado por el Jefe", refused: true, rejected: true);
             return;
         }
         var plotReq = ActivePlotRequest;
         if (plotReq != null)
         {
-            if (keyboard.qKey.wasPressedThisFrame) CancelPlotRequest(plotReq);
+            if (keyboard.qKey.wasPressedThisFrame && !HudKit.Settling) CancelPlotRequest(plotReq);
         }
     }
 
@@ -1501,7 +1501,17 @@ public partial class GuildBootstrap : MonoBehaviour
         };
         req.Party.AddRange(members);
         req.Estimate = guild.EstimateDifficulty(req.Mission, guild.Precision, rng);
-        // The real odds (the same number the roll will use); the appraisal only blurs what is shown.
+        SetOdds(req);
+        req.Duration = (float)(Guild.MissionHours(req.Mission, rng) * Guild.HourSeconds);
+
+        counterRequests.Add(req);
+        RefreshCounterPatienceCaps();
+        return req;
+    }
+
+    // The real odds of who is in the group now (the same number the roll will use); the appraisal only blurs what is shown.
+    void SetOdds(CounterRequest req)
+    {
         var data = req.Party.ConvertAll(n => n.Data);
         var raw = guild.RealRisk(data, req.Mission);
         double precision = guild.Precision;
@@ -1511,11 +1521,6 @@ public partial class GuildBootstrap : MonoBehaviour
         req.ShownThreat = MissionPower.ThreatFor(req.Power, success);
         double failScale = raw.success < 1 ? (1 - success) / (1 - raw.success) : 1;
         req.Risk = (success, System.Math.Min(1, raw.fall * failScale), System.Math.Min(1, raw.death * failScale));
-        req.Duration = (float)(Guild.MissionHours(req.Mission, rng) * Guild.HourSeconds);
-
-        counterRequests.Add(req);
-        RefreshCounterPatienceCaps();
-        return req;
     }
 
     void RefreshCounterPatienceCaps()
@@ -1856,7 +1861,8 @@ public partial class GuildBootstrap : MonoBehaviour
         {
             var req = counterRequests[i];
             if (!IsMissionRequest(req)) continue;
-            req.Party.RemoveAll(n => !n || n.Data == null || !guild.Adventurers.Contains(n.Data));
+            bool left = req.Party.RemoveAll(n => !n || n.Data == null || !guild.Adventurers.Contains(n.Data)) > 0;
+            if (left && req.Party.Count > 0) SetOdds(req);
             if (req.Party.Count > 0 && !req.LedByPlayer && req.Party[0].PlayerAvatar)
             {
                 DisbandParty(req, "el líder dejó el grupo"); // the player never becomes leader by accident
@@ -1959,8 +1965,10 @@ public partial class GuildBootstrap : MonoBehaviour
             {
                 DisbandParty(req, "faltan miembros para la misión");
             }
-            else if (wasLeader)
+            else
             {
+                if (req.Mission != null) SetOdds(req);
+                if (!wasLeader) continue;
                 SyncCounterQueuePositions();
                 SyncActivePartySquareCenter();
             }

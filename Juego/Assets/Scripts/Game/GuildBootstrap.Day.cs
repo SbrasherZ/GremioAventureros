@@ -475,7 +475,7 @@ public partial class GuildBootstrap
                 {
                     receptionists[i].transform.position = spot;
                 }
-                receptionists[i].Show(true);
+                receptionists[i].Show(GuildHall.HasCounterPlaced);
             }
             else
             {
@@ -622,6 +622,14 @@ public partial class GuildBootstrap
     const float DismissConfirmSeconds = 3f;
     float dismissConfirmUntil; // unscaled time until which a J dismisses the receptionist
 
+    // With no counter she stands behind nothing and her paid hours run out.
+    bool NoCounterToHireFor()
+    {
+        if (GuildHall.HasCounterPlaced) return false;
+        ShowFloatingNote(Loc.T("Coloca primero el mostrador", "Place the counter first"));
+        return true;
+    }
+
     void ToggleReceptionist()
     {
         if (guild.ReceptionistHired)
@@ -631,6 +639,7 @@ public partial class GuildBootstrap
                 ? "Despediste a una recepcionista"
                 : "Despediste a la recepcionista: las solicitudes esperan al Jefe");
         }
+        else if (NoCounterToHireFor()) return;
         else if (guild.Receptionists.Count < MaxWindowCount() && guild.HireReceptionist(0, rng))
         {
             Log($"Contrataste una recepcionista por {Currency.Format(Guild.ReceptionistPrice(0))} (turno de {Guild.ReceptionistShiftHours:0} h)");
@@ -650,6 +659,7 @@ public partial class GuildBootstrap
             Log("Todas las ventanillas están ocupadas");
             return;
         }
+        if (NoCounterToHireFor()) return;
         if (guild.HireReceptionist(tier, rng))
         {
             Log($"Contrataste a {ReceptionistTierName(tier)} por {Currency.Format(Guild.ReceptionistPrice(tier))} (turno de {Guild.ReceptionistShiftHours:0} h)");
