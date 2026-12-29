@@ -30,6 +30,7 @@ public sealed class WorldPanel : GuildPanel
         HudKit.Text(new Rect(page.x, y, page.width, P(18f)), $"{guild.OverflowPressure}/{DungeonOverflowTuning.MaxPressure}", 13.5f, HudKit.White, anchor: TextAnchor.MiddleCenter, outline: true);
         y += P(34f);
         if (HudKit.Button(new Rect(page.xMax - P(236f), y, P(228f), P(34f)), Loc.T("Ver la defensa", "See the defence"), HudKit.Look.Dark)) hall.OpenPanel(GuildBootstrap.Panel.Licenses);
+        if (!hall.AdventurerMode && HudKit.Button(new Rect(page.x, y, P(248f), P(34f)), Loc.T("Informe del inspector", "The inspector's report"), HudKit.Look.Dark)) hall.OpenPanel(GuildBootstrap.Panel.Inspection);
         y += P(50f);
 
         bool feast = GuildFestivals.FeastActive(guild), pays = guild.Copper >= GuildFestivalTuning.FeastCopperCost;
