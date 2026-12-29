@@ -28,6 +28,7 @@ public sealed class TwitchChat : IChatLink
 
     const int AnonymousNickMin = 10000;
     const int AnonymousNickMaxExclusive = 100000;
+    const int IdleTimeoutMs = 360000; // Twitch pings about every 5 minutes; silence for longer means a dead socket, and it connects again
     const int ReaderBufferBytes = 4096;
     const int WriterBufferBytes = 1024;
     const int DisposeJoinTimeoutMs = 2000;
@@ -151,6 +152,7 @@ public sealed class TwitchChat : IChatLink
                     activeClient = client;
                 }
 
+                client.ReceiveTimeout = IdleTimeoutMs;
                 client.Connect(host, port);
                 if (IsDisposed) break;
 

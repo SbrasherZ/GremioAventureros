@@ -6,6 +6,7 @@ using UnityEngine;
 // its level, its experience bar and what its level gives now.
 public partial class GuildBootstrap
 {
+    static string JobNotPractised => Loc.T("Todavía no gana experiencia ni da un beneficio", "Earns no experience and gives no benefit yet");
     static string JobBenefitPending => Loc.T("Sube con el uso; todavía no da un beneficio", "Levels with use; gives no benefit yet");
 
     void DrawJobsPage(Rect page)
@@ -45,9 +46,17 @@ public partial class GuildBootstrap
         HudKit.Tip(r, rank != null ? $"{name} · {rank}" : name, gives);
     }
 
-    // Armour jobs: the best rarity and the quality range now, and the next rank's rarity. The rest give nothing by level yet.
-    static string MainJobBenefit(MainJob job, int level)
+    // Armour jobs: the best rarity and the quality range now, and the next rank's rarity. Cook and alchemist: more margin by hand. Appraiser: precision. The rest give nothing by level yet.
+    string MainJobBenefit(MainJob job, int level)
     {
+        switch (job)
+        {
+            case MainJob.Cook: return Loc.T("Cuanto más nivel, más margen con el fuego · una obra maestra da dos porciones", "The higher the level, the more room for error at the fire · a masterwork serves two");
+            case MainJob.Alchemist: return Loc.T("Cuanto más nivel, más margen con el caldero · a mano y muy bien hecha, salen dos", "The higher the level, the more room for error at the cauldron · very well made by hand, you get two");
+            case MainJob.Appraiser:
+                string precision = $"{AppraisalRules.EffectivePrecision(level, guild.BuiltCount(Building.AppraisalCrystal)) * 100f:0} %";
+                return Loc.T($"Tasas gratis con la lupa · precisión hasta {precision}", $"Free appraisals with the lens · up to {precision} precise");
+        }
         if (!Guild.ArmourRecipes.Any(r => r.Job == job)) return JobBenefitPending;
         var best = ArmourCraftTuning.BestAt(level);
         var (min, max) = Guild.ArmourQualityRange(level);
@@ -68,7 +77,9 @@ public partial class GuildBootstrap
 
     static string GatherJobBenefit(GatherJob job, int level)
     {
-        if (job != GatherJob.Miner) return JobBenefitPending;
+        if (job == GatherJob.Woodcutter)
+            return Loc.T($"Talar un árbol: {FellingRules.FellSeconds(level):0.#} s", $"Felling a tree: {FellingRules.FellSeconds(level):0.#} s");
+        if (job != GatherJob.Miner) return JobNotPractised; // only mining and felling teach the Boss's own hands
         return Loc.IsEnglish
             ? $"Mine {GatheringRules.MineSeconds(level):0.#} s · +{GatheringRules.OreChanceBonus(level) * 100f:0.#}% ore · +{GatheringRules.ExtraOreChance(level) * 100f:0.#}% extra drop"
             : $"Minado {GatheringRules.MineSeconds(level):0.#} s · +{GatheringRules.OreChanceBonus(level) * 100f:0.#} % mena · +{GatheringRules.ExtraOreChance(level) * 100f:0.#} % unidad extra";

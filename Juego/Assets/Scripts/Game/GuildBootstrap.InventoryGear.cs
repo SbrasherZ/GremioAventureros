@@ -69,8 +69,8 @@ public partial class GuildBootstrap
         // Numbers.
         y += row + HudKit.Px(10f);
         float line = HudKit.Px(21f), half = (rect.width - HudKit.Px(30f)) * 0.5f, x2 = rect.x + half + HudKit.Px(30f);
-        GearFigure(new Rect(rect.x, y, half, line), Loc.T("Daño principal", "Main hand damage"), gear.MainHand?.Weapon != null ? gear.MainHand.Weapon.Damage.ToString() : "—");
-        GearFigure(new Rect(x2, y, half, line), Loc.T("Daño secundario", "Off hand damage"), gear.OffHand?.Weapon != null ? gear.OffHand.Weapon.Damage.ToString() : "—");
+        GearFigure(new Rect(rect.x, y, half, line), Loc.T("Daño principal", "Main hand damage"), gear.MainHand?.Weapon != null ? WeaponHistoryRules.EffectiveDamage(gear.MainHand.Weapon).ToString() : "—");
+        GearFigure(new Rect(x2, y, half, line), Loc.T("Daño secundario", "Off hand damage"), gear.OffHand?.Weapon != null ? WeaponHistoryRules.EffectiveDamage(gear.OffHand.Weapon).ToString() : "—");
         y += line;
         GearFigure(new Rect(rect.x, y, half, line), HiddenStat.PhysicalDefence);
         GearFigure(new Rect(x2, y, half, line), HiddenStat.MagicalDefence);
@@ -130,6 +130,7 @@ public partial class GuildBootstrap
         {
             Line(Loc.T($"Banquete, hasta el día {guild.FeastBuffUntilDay}", $"Feast, until day {guild.FeastBuffUntilDay}"), 13f, HudKit.Good);
             Part(1f + GuildFestivalTuning.FeastXpBonus, "de experiencia", "experience");
+            Part(1f + GuildFestivalTuning.FeastStaminaRegenBonus, "de recuperar vigor", "stamina recovery");
         }
         if (y == start) Line(Loc.T("Ninguno", "None"), 12f, HudKit.Dim);
     }
@@ -203,20 +204,23 @@ public partial class GuildBootstrap
         bool near = BossRole && picked != null && (AtStorage || AtShopCounter);
         bool weapon = near && picked.Kind == GearKind.Weapon && picked.Weapon != null && guild.Storage.Count < guild.WeaponStorageCapacity;
         bool resource = near && picked.Kind == GearKind.Resource && picked.Count > 0 && !Guild.IsGoods(guild.Story?.FindResource(picked.ResourceId)) && guild.StockUnits < guild.StockCapacity;
-        if (weapon || resource)
+        bool armour = near && picked.Kind == GearKind.Armour && guild.ArmourStorage.Count < guild.ArmourStorageCapacity;
+        bool canStore = weapon || resource || armour;
+        if (canStore)
         {
             if (HudKit.Button(new Rect(rect.x + HudKit.Px(6f), y, HudKit.Px(230f), HudKit.Px(32f)), Loc.T("Guardar en el almacén", "Put in the storeroom")))
             {
                 if (weapon) MoveSelectedWeaponToStorage();
+                else if (armour) MoveSelectedArmourToStorage();
                 else MoveSelectedResourceToStorage();
             }
         }
         if (Time.unscaledTime < inventoryErrorUntil && !string.IsNullOrEmpty(inventoryErrorText))
         {
-            float ex = weapon || resource ? HudKit.Px(250f) : 0f;
+            float ex = canStore ? HudKit.Px(250f) : 0f;
             HudKit.Fit(new Rect(rect.x + ex, y, rect.width - ex, HudKit.Px(32f)), inventoryErrorText, 14f, HudKit.Danger);
         }
-        else if (!weapon && !resource)
+        else if (!canStore)
         {
             float ky = y + HudKit.Px(16f), kx = HudKit.Key(rect.x, ky, Loc.T("Clic der.", "Right click"));
             string put = Loc.T("poner, quitar o usar", "put on, take off or use");

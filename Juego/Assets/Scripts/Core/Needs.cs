@@ -26,8 +26,14 @@ namespace AdventurersGuild.Core
         public const int CookXp = 10; // Cook main-job experience per loaf baked
         public const int WheatPerBread = 3;
         public const int CookKeepBread = 2; // loaves a cook keeps for itself before selling or stocking
-        public const int CookStockBread = 6; // loaves a cook bakes up to
-        public const int CookWheatBatch = 9; // wheat units an NPC cook buys at once
+        // Cooks look after the guild's bread: they buy more wheat at a time and bake more to sell (author, 2026-12-29).
+        public const int CookStockBread = 12; // loaves a cook bakes up to
+        public const int CookWheatBatch = 18; // wheat units an NPC cook buys at once
+        public const int FarmWheat = 24; // wheat a cook comes home with from its own trip to the farms: what it did not gather it buys there
+        // Food from outside: each member of a job's party may bring wheat from a farm (Place.Farm) or something to eat from elsewhere.
+        public const int FarmWheatPercent = 60, FarmWheatMin = 3, FarmWheatMax = 6;
+        public const int ForagePercent = 50, ForageMin = 1, ForageMax = 3;
+        public const int KeepForaged = 4; // fruits and vegetables an NPC keeps to eat, all kinds together; the rest is sold
         public const int StartingNpcCooks = 2;
         public const int TargetCookPercent = 40; // share of non-player NPCs promoted to Cook as the roster grows (4 of 10)
         public const string WheatId = "trigo";
@@ -41,6 +47,42 @@ namespace AdventurersGuild.Core
         public double BossHunger = NeedsTuning.Full;
         public double BossThirst = NeedsTuning.Full;
         public readonly FoodBuffState BossFoodBuff = new FoodBuffState();
+
+        // Fruits and vegetables an NPC eats raw, the most filling first; each restores what it does for the player (Consumables).
+        public static readonly IReadOnlyList<string> ForagedFoods = Array.AsReadOnly(new[]
+        {
+            ForestLootTuning.AppleId, ForestLootTuning.PotatoId, ForestLootTuning.CarrotId, ForestLootTuning.CabbageId,
+            ForestLootTuning.MushroomId, ForestLootTuning.BerryId,
+        });
+
+        // Units of a fruit or vegetable an NPC keeps out of a sale: KeepForaged of all kinds, the most filling first, and none
+        // of what the Crown is asking for.
+        int ForagedToKeep(Adventurer a, string id)
+        {
+            if (a == PlayerAdventurer || IsCrownOrdered(id)) return 0;
+            int left = NeedsTuning.KeepForaged;
+            foreach (var food in ForagedFoods)
+            {
+                int kept = IsCrownOrdered(food) || !a.Pack.TryGetValue(food, out int n) ? 0 : Math.Min(left, n);
+                if (food == id) return kept;
+                left -= kept;
+            }
+            return 0;
+        }
+
+        // Hungry and out of bread: an NPC eats what it gathered outside, never what the Crown is asking for.
+        void EatForaged(Adventurer a)
+        {
+            bool ate = false;
+            foreach (var id in ForagedFoods)
+                while (a.Hunger < NeedsTuning.EatBelow && !IsCrownOrdered(id) && a.Pack.TryGetValue(id, out int n) && n > 0)
+                {
+                    Take(a.Pack, id, 1);
+                    a.Hunger = Math.Min(NeedsTuning.Full, a.Hunger + Consumables.Find(id).Hunger);
+                    ate = true;
+                }
+            if (ate) NeedsEvent?.Invoke(a, "come lo que juntó");
+        }
 
         void AdvanceNeeds(double seconds)
         {
@@ -65,6 +107,7 @@ namespace AdventurersGuild.Core
                     if (a == player) PlayerGear.RemoveResourceUnits(NeedsTuning.BreadId, 1);
                     else a.Bread--;
                 }
+                if (a != player) EatForaged(a);
                 int full = a == player ? PlayerGear.CountResource(ShowcaseTuning.FullCanteenId) : a.Water;
                 int had = full;
                 AdvanceNeed(a, ref a.Thirst, ref full, thirstLoss, NeedsTuning.DrinkBelow, NeedsTuning.WaterRestores, "bebe agua", "pasa sed");
@@ -189,6 +232,24 @@ namespace AdventurersGuild.Core
             bought = deal.Items[0].units;
             spent = deal.Price;
             return true;
+        }
+
+        // An NPC cook back from its own trip for wheat buys from the farmers, at ShowcasePrice, what it lacks to FarmWheat, as far
+        // as its purse goes. The money goes to them, not to the till. Returns the units bought.
+        public int BuyWheatAtFarm(Adventurer a, Mission trip, MissionResult result, out int spent)
+        {
+            spent = 0;
+            if (a == null || a == PlayerAdventurer || a.MainJobLevel(MainJob.Cook) <= 0 || trip == null || !trip.Personal
+                || trip.Gathers != NeedsTuning.WheatId || result != MissionResult.Success
+                || !(Story?.FindResource(NeedsTuning.WheatId) is Resource wheat)) return 0;
+            int price = ShowcasePrice(wheat);
+            if (price <= 0) return 0;
+            int units = Math.Min(NeedsTuning.FarmWheat - a.Wheat, Math.Max(0, a.Copper) / price);
+            if (units <= 0) return 0;
+            spent = units * price;
+            a.Copper -= spent;
+            a.Wheat += units;
+            return units;
         }
 
         // Buys bread for an NPC whose Bread is below BuyBelow up to CarryBread: first hand to hand from cook NPCs in
