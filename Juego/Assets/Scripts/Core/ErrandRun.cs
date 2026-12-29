@@ -794,7 +794,8 @@ namespace AdventurersGuild.Core
 
         // Takes, breaks or opens one loot node: its contents go to the gathered items and its copper to LootCopper.
         // Returns the node the first time, null after that or for a bad index.
-        public LootNode OpenLoot(int index)
+        // copperFactor: the outing's copper bonuses (titles, pets, world events).
+        public LootNode OpenLoot(int index, float copperFactor = 1f)
         {
             if (index < 0 || index >= loot.Count || loot[index].Opened) return null;
             var node = loot[index];
@@ -805,7 +806,8 @@ namespace AdventurersGuild.Core
                 if (string.IsNullOrEmpty(id) || units <= 0) continue;
                 lootGathered[id] = (lootGathered.TryGetValue(id, out int had) ? had : 0) + units;
             }
-            LootCopper += Math.Max(0, node.Copper);
+            node.Copper = Math.Max(0, (int)Math.Round(node.Copper * copperFactor, MidpointRounding.AwayFromZero));
+            LootCopper += node.Copper;
             return node;
         }
 

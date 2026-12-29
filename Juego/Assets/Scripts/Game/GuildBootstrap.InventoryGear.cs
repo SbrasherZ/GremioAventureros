@@ -99,8 +99,8 @@ public partial class GuildBootstrap
         {
             Part(health, "de vida", "health");
             Part(strength, "de fuerza", "strength");
-            Part(stamina, "de vigor", "stamina");
-            Part(staminaRegen, "de recuperar vigor", "stamina recovery");
+            Part(stamina, "de resistencia", "stamina");
+            Part(staminaRegen, "de recuperar resistencia", "stamina recovery");
             Part(mana, "de maná", "mana");
             Part(manaRegen, "de recuperar maná", "mana recovery");
             Part(1f + crit, "de crítico", "critical chance");
@@ -130,7 +130,7 @@ public partial class GuildBootstrap
         {
             Line(Loc.T($"Banquete, hasta el día {guild.FeastBuffUntilDay}", $"Feast, until day {guild.FeastBuffUntilDay}"), 13f, HudKit.Good);
             Part(1f + GuildFestivalTuning.FeastXpBonus, "de experiencia", "experience");
-            Part(1f + GuildFestivalTuning.FeastStaminaRegenBonus, "de recuperar vigor", "stamina recovery");
+            Part(1f + GuildFestivalTuning.FeastStaminaRegenBonus, "de recuperar resistencia", "stamina recovery");
         }
         if (y == start) Line(Loc.T("Ninguno", "None"), 12f, HudKit.Dim);
     }

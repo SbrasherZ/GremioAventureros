@@ -403,8 +403,8 @@ public static class ResourceText
                 Add($"Durante {b.DurationSeconds / 60f:0} minutos:", $"For {b.DurationSeconds / 60f:0} minutes:");
                 More(b.HealthMult, "de vida", "health");
                 More(b.StrengthMult, "de fuerza", "strength");
-                More(b.MaxStaminaMult, "de vigor", "stamina");
-                More(b.StaminaRegenMult, "de recuperación de vigor", "stamina recovery");
+                More(b.MaxStaminaMult, "de resistencia", "stamina");
+                More(b.StaminaRegenMult, "de recuperación de resistencia", "stamina recovery");
                 More(b.MaxManaMult, "de maná", "mana");
                 More(b.ManaRegenMult, "de recuperación de maná", "mana recovery");
                 More(1f + b.CritBonus, "de crítico", "critical chance");

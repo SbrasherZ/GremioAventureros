@@ -2941,9 +2941,9 @@ public sealed class ArenaEnemy : MonoBehaviour
                 }
             }
         }
-        float windup = Mathf.Max(0.15f, (Attack.Windup * Spec.WindupFactor + Spec.WindupShift) * PrepFactorFor(Attack) / Buffs.AttackSpeedFactor) * windupFactor;
+        float windup = Mathf.Max(0.15f, (Attack.Windup * Spec.WindupFactor + Spec.WindupShift) * PrepFactorFor(Attack) / Buffs.AttackSpeedFactor / Statuses.AttackSpeedFactor) * windupFactor;
         Enter(EnemyState.Windup, windup);
-        body.Cast(Attack, windup, Attack.Active + Attack.Recovery);
+        body.Cast(Attack, windup, Attack.Active + RecoveryTime);
         // Self-buffs and non-damaging provokes are not strikes at the foe; a shot is seen as it leaves (Strike), not on the draw.
         // Enemy heavies are committed swings (never feinted), so send PlayerMove.Heavy so allies and duelists of all Pericia bands react.
         if (Foe && !Attack.Ranged && !NonDamagingSkill) Foe.See(Attack.Heavy ? PlayerMove.Heavy : PlayerMove.Basic, transform.position, Facing);
@@ -3194,8 +3194,10 @@ public sealed class ArenaEnemy : MonoBehaviour
         }
         HideTelegraph();
         body.Glow(null);
-        Enter(EnemyState.Recover, Attack.Recovery);
+        Enter(EnemyState.Recover, RecoveryTime);
     }
+
+    float RecoveryTime => Attack.Recovery / Statuses.AttackSpeedFactor; // chilled: slower to strike and slower to be ready again
 
     Vector3 AreaCentre() => Attack.Recipe is { Shape: SkillShape.Area } ? transform.position
         : Attack.Radius > 0 && Attack.Id != "hop"

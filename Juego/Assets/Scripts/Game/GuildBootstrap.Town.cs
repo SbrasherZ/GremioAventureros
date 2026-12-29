@@ -365,7 +365,7 @@ public partial class GuildBootstrap
                     {
                         var npc = System.Array.Find(NpcsThisFrame(), n => n.Data == a);
                         if (npc != null && npc.Current is AdventurerNpc.State.Idle or AdventurerNpc.State.Chatting
-                            && !IsPreparedForOuting(a) && !GoesToBed(npc))
+                            && !IsPreparedForOuting(a) && !GoesToBed(npc) && !InAnyParty(npc))
                             StartPlotRequest(npc, plotId);
                     }
                 }
@@ -500,7 +500,7 @@ public partial class GuildBootstrap
                 ClearPlotRequest(req);
                 continue;
             }
-            if (GoesToBed(asker))
+            if (GoesToBed(asker) && !(PlotNoteShown && req == ActivePlotRequest)) // not with its paper in the Boss's hands
             {
                 ClearPlotRequest(req);
                 asker.SendToBed();
@@ -533,7 +533,7 @@ public partial class GuildBootstrap
                 ShowPlotBubble(req);
             }
             if (req.State == CounterRequestState.Processing) continue;
-            if (!(showPlotNote && req == ActivePlotRequest)) req.QueueWait += Time.deltaTime; // deciding is not waiting
+            if (!(PlotNoteShown && req == ActivePlotRequest)) req.QueueWait += Time.deltaTime; // deciding is not waiting
             if (req.QueueWait >= req.PatienceCap)
             {
                 var a = asker.Data;
@@ -558,7 +558,7 @@ public partial class GuildBootstrap
             npcs ??= NpcsThisFrame();
             var npc = System.Array.Find(npcs, n => n.Data == a);
             return npc != null && npc.Current is AdventurerNpc.State.Idle or AdventurerNpc.State.Chatting
-                && !IsPreparedForOuting(a) && !GoesToBed(npc) ? npc : null;
+                && !IsPreparedForOuting(a) && !GoesToBed(npc) && !InAnyParty(npc) ? npc : null; // a group called away in the middle of a deal leaves without a word
         }
         if (!(guild.NextTradeAsker(tradeAskCooldownUntil, CurrentGameDays(), a => FreeNpc(a) != null, WishesDue) is TradeOffer offer)) return;
         if (offer.Wish != null) nextWishAt = Time.time + WishEvery;
@@ -594,7 +594,7 @@ public partial class GuildBootstrap
             PutBack();
             return;
         }
-        if (GoesToBed(asker) && !req.Fetching)
+        if (GoesToBed(asker) && !req.Fetching && !showTradeNote)
         {
             counterRequests.Remove(req);
             asker.SendToBed();
@@ -664,6 +664,7 @@ public partial class GuildBootstrap
         var a = req.Offer.Adventurer;
         Log($"El Jefe rechazó la {(req.Offer.Selling ? "venta" : "compra")} de {a.ShownName}", LogTab.Sales, a);
         EndTradeRequest(req);
+        HudKit.Settle(); // a second Q would turn away the group in line, whose paper nobody has opened
     }
 
     // Answered or timed out: the asker leaves and waits before asking again.
@@ -772,7 +773,14 @@ public partial class GuildBootstrap
     {
         if (req == null || req.Party.Count == 0 || req.PlotNoOtherLeft) return;
         var a = req.Party[0].Data;
-        if (guild.PickPlotFor(a, OpenPlotChoices(req.OfferedPlotIds), comfortably: true) is int nextPlotId)
+        int? next = guild.PickPlotFor(a, OpenPlotChoices(req.OfferedPlotIds), comfortably: true);
+        if (next == null && req.OfferedPlotIds.Count > 1) // all seen: round again, for one passed over by mistake
+        {
+            req.OfferedPlotIds.Clear();
+            req.OfferedPlotIds.Add(req.PlotId);
+            next = guild.PickPlotFor(a, OpenPlotChoices(req.OfferedPlotIds), comfortably: true);
+        }
+        if (next is int nextPlotId)
         {
             req.PlotId = nextPlotId;
             req.OfferedPlotIds.Add(nextPlotId);
