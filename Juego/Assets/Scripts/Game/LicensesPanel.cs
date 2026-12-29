@@ -66,7 +66,7 @@ public sealed class LicensesPanel : GuildPanel
     bool DrawInvasion(Rect page)
     {
         int trophies = hall.CountPlacedModel(FurnitureType.BossTrophy), dummies = hall.CountPlacedModel(FurnitureType.TrainingDummy);
-        int defence = GuildInvasionRules.ComputeDefensePower(guild, trophies, dummies), threat = GuildInvasionRules.ComputeThreatPower(guild);
+        int defence = GuildInvasionRules.ComputeDefensePower(guild, trophies, dummies, hall.OutOnMission()), threat = GuildInvasionRules.ComputeThreatPower(guild);
         float y = page.y, corruption = guild.OverflowPressure / (float)DungeonOverflowTuning.MaxPressure;
 
         y = HudKit.Heading(page.x, y, page.width, Loc.T("Corrupción de las mazmorras", "Dungeon corruption"));
@@ -92,7 +92,7 @@ public sealed class LicensesPanel : GuildPanel
         if (HudKit.Button(new Rect(page.x + P(8f), by, page.width * 0.56f, h), Loc.T("Defender el portón tú mismo", "Defend the gate yourself"), HudKit.Look.Gold, now, size: 18f)) { hall.DefendGateInPerson(); return true; }
         if (!HudKit.Button(new Rect(page.x + page.width * 0.56f + P(24f), by, page.width * 0.44f - P(32f), h), Loc.T("Dejarlo a tus aventureros", "Leave it to your adventurers"), HudKit.Look.Blue, now, size: 16f)) return false;
         var rankBefore = guild.Rank;
-        var res = GuildInvasionRules.ResolveDefense(guild, trophies, dummies, rng);
+        var res = GuildInvasionRules.ResolveDefense(guild, trophies, dummies, rng, hall.OutOnMission());
         if (res == null) return false;
         if (res.Victory && res.ShardCount > 0)
         {

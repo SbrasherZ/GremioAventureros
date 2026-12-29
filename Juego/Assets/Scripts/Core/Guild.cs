@@ -568,7 +568,7 @@ namespace AdventurersGuild.Core
 
         void RaiseDanger(Rank tier) => DungeonDanger[tier] = Math.Min(MaxDungeonDanger, DangerOf(tier) + DeathDangerStep);
 
-        void Injure(Adventurer a) => a.InjuredUntilDay = Day + InjuryDays;
+        internal void Injure(Adventurer a) => a.InjuredUntilDay = Day + InjuryDays;
 
         public int OutingBonus(Rank rank, bool down) =>
             down ? (int)(OutingContractBonus(rank) * DownedBonusShare) : OutingContractBonus(rank);

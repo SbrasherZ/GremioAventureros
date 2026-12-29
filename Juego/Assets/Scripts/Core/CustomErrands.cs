@@ -172,7 +172,7 @@ namespace AdventurersGuild.Core
             if (m == null || !m.Custom) return false;
             if (Reserved.Contains(m) || IsMissionTakenByAway(m)) return false;
             if (!Board.Remove(m)) return false;
-            RefundCustomEscrow(m);
+            FailCustomErrand(m); // its letter can be posted again, or delivered
             return true;
         }
 
