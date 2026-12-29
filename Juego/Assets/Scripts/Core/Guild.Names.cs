@@ -20,6 +20,15 @@ namespace AdventurersGuild.Core
         internal readonly Dictionary<string, string> aliases = new Dictionary<string, string>(StringComparer.Ordinal);
         public IReadOnlyDictionary<string, string> Aliases => aliases;
 
+        // Taken for good: a newcomer named as someone who died or left would get their surname, alias and face too.
+        public HashSet<string> NamesTaken()
+        {
+            var taken = new HashSet<string>(aliases.Keys, StringComparer.OrdinalIgnoreCase);
+            foreach (var a in Adventurers)
+                if (a?.Name != null) taken.Add(a.Name);
+            return taken;
+        }
+
         // The guild's own adventurers get a surname and an alias (newcomers and older saves); viewers and the player do not.
         public void EnsureNames()
         {

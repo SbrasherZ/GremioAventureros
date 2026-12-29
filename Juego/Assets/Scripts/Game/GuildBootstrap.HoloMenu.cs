@@ -559,7 +559,7 @@ public partial class GuildBootstrap
             Name = InventoryInfoValue(InventoryInfoField.Name),
             Nickname = guild.PlayerLook?.Alias,
             ClassName = classPending ? Loc.T("Sin clase", "No class") : DisplayText.Of(guild.PlayerClass),
-            TitleText = Loc.T("Sin título", "No title"),
+            TitleText = TitleCatalog.Of(guild.EquippedTitle) is { Id: not TitleId.None } title ? Loc.T(title.NameEs, title.NameEn) : Loc.T("Sin título", "No title"),
             XpText = xpText,
             XpShare = xpShare,
             HealthText = $"{maxHealth:0} / {maxHealth:0}",

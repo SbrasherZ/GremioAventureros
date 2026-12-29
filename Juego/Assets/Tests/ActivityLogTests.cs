@@ -125,5 +125,22 @@ namespace AdventurersGuild.Core.Tests
             Assert.IsEmpty(ana.Memories.Entries);
             Assert.AreEqual("un aventurero venció al jefe; Malote miraba", g.Deeds[0].Text);
         }
+
+        // An offensive name taken down was still told in the hall for two days, and read in the mailbox.
+        [TestCase(null, "un aventurero")]
+        [TestCase("Bueno", "Bueno")]
+        public void ScrubbingANameCleansTheRumoursAndTheMailbox(string newName, string shown)
+        {
+            var g = new Guild { Copper = 1000, Day = 5 };
+            var rude = new Adventurer("Malo") { ViewerId = "tw:1", Met = true };
+            g.Adventurers.Add(rude);
+            g.News.Add(g.Day, NewsKind.Injured, ("A", "Malo"), ("M", "La Cripta"));
+            g.Letters.Add(new Letter { Id = 1, FromName = "Malo", ToName = "Malo", Subject = "Para Malo", Body = "Hola, Malo." });
+            g.PendingReplies.Add(new PendingLetterReply { DeliverDay = 6, FromName = "Malo", Subject = "Re: Malo", Body = "Gracias. Malo", AdventurerName = "Malo" });
+            g.ScrubName("Malo", newName, "un aventurero");
+            Assert.AreEqual(shown, g.News.Facts[0].Slots["A"]);
+            Assert.AreEqual((shown, $"Hola, {shown}."), (g.Letters[0].ToName, g.Letters[0].Body));
+            Assert.AreEqual((shown, $"Gracias. {shown}", shown), (g.PendingReplies[0].FromName, g.PendingReplies[0].Body, g.PendingReplies[0].AdventurerName));
+        }
     }
 }

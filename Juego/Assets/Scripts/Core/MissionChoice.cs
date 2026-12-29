@@ -175,11 +175,12 @@ namespace AdventurersGuild.Core
         MissionReason ReasonFor(Adventurer a, Appeal chosen, List<Appeal> all)
         {
             if (all.Count == 1) return new MissionReason(ChoiceReason.None);
+            var words = new TalkContext(this, a);
             // The one it would have liked best, but for what it knows of the place.
             var tempting = all.OrderByDescending(x => x.Total - x.Remembered).First();
             if (tempting != chosen && tempting.Remembered < 0 && tempting.Total < chosen.Total)
                 return new MissionReason(tempting.Memory.HeardFrom != null ? ChoiceReason.Hearsay : ChoiceReason.Avoids,
-                    place: tempting.Memory.Place, teller: tempting.Memory.HeardFrom);
+                    place: words.PlaceWords(tempting.Memory.Place), teller: tempting.Memory.HeardFrom);
 
             var others = all.FindAll(x => x != chosen);
             double Lead(Func<Appeal, double> part) => part(chosen) - others.Average(part);
@@ -196,7 +197,7 @@ namespace AdventurersGuild.Core
                 (chosen.Dungeon > 0 ? Lead(x => x.Dungeon + (bold ? x.Goal : 0)) : 0, () => bold ? ByGoal() : new MissionReason(ChoiceReason.Dungeon)),
                 (chosen.Night > 0 ? Lead(x => x.Night) : 0, () => new MissionReason(ChoiceReason.Night)),
                 (chosen.Remembered > 0 && chosen.Memory.HeardFrom == null ? Lead(x => x.Remembered) : 0, () => new MissionReason(
-                    chosen.Memory.Kind == MemoryKind.MissionWon ? ChoiceReason.WonThere : ChoiceReason.Revenge, place: chosen.Memory.Place)),
+                    chosen.Memory.Kind == MemoryKind.MissionWon ? ChoiceReason.WonThere : ChoiceReason.Revenge, place: words.PlaceWords(chosen.Memory.Place))),
                 (chosen.Goal > 0 && !bold ? Lead(x => x.Goal) : 0, ByGoal),
                 (chosen.Mood >= 0 ? Lead(x => x.Mood) : 0, () => { var (line, slots) = MoodLine(a); return new MissionReason(MoodOf(a), line, slots); }),
             };

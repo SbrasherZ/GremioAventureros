@@ -169,5 +169,22 @@ namespace AdventurersGuild.Core.Tests
             g.Copper = 0;
             Assert.IsFalse(GuildTournamentBracket.CanHold(g), "no purse, no tournament");
         }
+
+        // Somebody inside a dungeon led the bids, paid, and the weapon left the storage for their hands.
+        [Test]
+        public void NobodyBidsFromInsideADungeon()
+        {
+            foreach (bool away in new[] { false, true })
+            {
+                var g = new Guild();
+                var a = new Adventurer("Ana") { Class = AdventurerClass.Warrior, Copper = 100000 };
+                g.Adventurers.Add(a);
+                if (away) g.OutOn = _ => new Mission("La Cripta", Rank.F, true, 100);
+                var session = new GuildAuctionSession(Sword(g), 100);
+                var rng = new Random(2);
+                while (!session.Tick(0.5f, g, rng)) { }
+                Assert.AreEqual(away ? null : a, session.Leader);
+            }
+        }
     }
 }
