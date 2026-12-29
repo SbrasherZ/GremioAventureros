@@ -609,8 +609,7 @@ public partial class GuildBootstrap : MonoBehaviour
             return new PlacementData { Type = c.building ?? default, Piece = c.building == null ? c.model.ToString() : null, Seed = p.seed,
                 X = t.position.x, Y = t.position.y, Z = t.position.z, Yaw = t.eulerAngles.y };
         });
-        try { Repository.Write(SaveFormat.Write(data)); }
-        catch (System.Exception e) { Debug.LogWarning($"Could not save the game: {e.Message}"); }
+        WriteSave(data);
     }
 
     // Every group with a mission still to resolve, but the one the Boss leads.
@@ -710,6 +709,8 @@ public partial class GuildBootstrap : MonoBehaviour
         CloseShowcaseMenu();
         CloseHoloImmediate();
         CloseInventoryMenu();
+        ClosePanel();
+        panels = null; // an auction or a tournament of the game left behind must not go on (and be paid) here
         CloseShopMenu();
         CloseContractsMenu();
         CancelPlayerCooking();
@@ -912,6 +913,7 @@ public partial class GuildBootstrap : MonoBehaviour
             ArenaBootstrap.BossSkillPicks = guild.ClassPending ? null : guild.PlayerSkillPicks.ToArray();
             ArenaBootstrap.BossPassives = guild.PlayerPassives.Ranks();
             ArenaBootstrap.BossKingdom = guild.Kingdom;
+            ArenaBootstrap.BossPlateName = AdventurerMode ? guild.PlayerAdventurer.ShownName : null;
             ArenaBootstrap.BossGatheringExperience = guild.ActivePlayerJobExperience(GatherJob.Miner);
             ArenaBootstrap.BossWoodcuttingExperience = guild.ActivePlayerJobExperience(GatherJob.Woodcutter);
             SceneSwitch.Load(ArenaBootstrap.SceneName, ArenaBootstrap.Boot, "Arena", "Preparando la arena…");

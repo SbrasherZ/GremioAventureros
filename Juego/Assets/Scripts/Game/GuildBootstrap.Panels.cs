@@ -137,6 +137,7 @@ public partial class GuildBootstrap
         if (!guild.OverflowActive) return;
         ClosePanel();
         ArenaBootstrap.BossGuild = guild;
+        ArenaBootstrap.BossPlateName = AdventurerMode ? guild.PlayerAdventurer.ShownName : null;
         ArenaBootstrap.BossGear = guild.PlayerGear;
         ArenaBootstrap.BossLook = guild.PlayerLook;
         ArenaBootstrap.BossStats = guild.PlayerStats;

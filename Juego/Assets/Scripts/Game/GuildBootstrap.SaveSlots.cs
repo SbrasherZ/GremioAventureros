@@ -137,15 +137,36 @@ public partial class GuildBootstrap
         }
     }
 
+    // The last write failed: told once, until one works again.
+    public bool SaveFailing { get; private set; }
+
+    void WriteSave(SaveData data)
+    {
+        try
+        {
+            Repository.Write(SaveFormat.Write(data));
+            SaveFailing = false;
+        }
+        catch (System.Exception e)
+        {
+            Debug.LogWarning($"Could not save the game: {e.Message}");
+            if (!SaveFailing) ShowFloatingNote(Loc.T("No se pudo guardar la partida: revisa el espacio en el disco", "The game could not be saved: check your free disk space"));
+            SaveFailing = true;
+        }
+    }
+
     void ActOnSlot(int slot)
     {
         switch (slotAction)
         {
             case SlotAction.Save:
+                int before = CurrentSaveSlot;
                 UseSaveSlot(slot);
+                SaveFailing = false; // asked for by hand: a failure is always told
                 Save();
+                if (SaveFailing) UseSaveSlot(before); // the game goes on in the slot that holds it
                 RefreshSaveSlots();
-                ShowFloatingNote(Loc.T($"Partida guardada en la ranura {slot + 1}", $"Saved to slot {slot + 1}"));
+                if (!SaveFailing) ShowFloatingNote(Loc.T($"Partida guardada en la ranura {slot + 1}", $"Saved to slot {slot + 1}"));
                 break;
             case SlotAction.Load:
                 LoadSaveSlot(slot);
