@@ -35,6 +35,13 @@ namespace AdventurersGuild.Core.Tests
                 GameSettings.PlanarReflections = false;
                 Assert.AreEqual(GraphicsLevel.Custom, GameSettings.GraphicsLevel);
                 Assert.IsFalse(GameSettings.PlanarReflections);
+
+                // Choosing a preset puts both back where that preset has them, and a later detail does not move them.
+                GameSettings.VolumetricLightShafts = true;
+                GameSettings.ApplyPreset(GraphicsLevel.Low);
+                Assert.IsFalse(GameSettings.VolumetricLightShafts, "on by hand, then the low preset");
+                GameSettings.Bloom = !GameSettings.Bloom;
+                Assert.IsFalse(GameSettings.VolumetricLightShafts, "another detail changed");
             }
             finally
             {

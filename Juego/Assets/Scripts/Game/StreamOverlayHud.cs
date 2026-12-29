@@ -35,15 +35,7 @@ public partial class GuildBootstrap
         var k = Keyboard.current;
         if (k == null || building || showCreator || showClassMenu) return;
         if (k.f6Key.wasPressedThisFrame) showStreamOverlay = !showStreamOverlay;
-        if (k.f8Key.wasPressedThisFrame)
-        {
-            showAdventurerCard = !showAdventurerCard;
-            if (showAdventurerCard)
-            {
-                Cursor.lockState = CursorLockMode.None;
-                Cursor.visible = true;
-            }
-        }
+        if (k.f8Key.wasPressedThisFrame) showAdventurerCard = !showAdventurerCard; // SyncSheetCursor frees the mouse and gives it back
     }
 
     public void TriggerSummoningBeam()

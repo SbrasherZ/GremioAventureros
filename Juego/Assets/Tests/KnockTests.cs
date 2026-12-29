@@ -29,6 +29,20 @@ namespace AdventurersGuild.Core.Tests
         }
 
         [Test]
+        public void TheLastVisitIsTheOneThatCounts()
+        {
+            var a = new Adventurer("Ana");
+            DoorKnock.RememberVisit(a, KnockAnswer.SleepyRefused, 1, "Casa");
+            Assert.AreEqual(-DoorKnock.VisitWeight, DoorKnock.Regard(a));
+            DoorKnock.RememberVisit(a, KnockAnswer.Neutral, 2, "Casa");
+            Assert.AreEqual(DoorKnock.VisitWeight, DoorKnock.Regard(a));
+            DoorKnock.RememberVisit(a, KnockAnswer.Nobody, 3, "Casa");
+            Assert.AreEqual(DoorKnock.VisitWeight, DoorKnock.Regard(a), "nobody home: nothing to remember");
+            DoorKnock.RememberVisit(a, KnockAnswer.Refused, 4, "Casa");
+            Assert.AreEqual(-DoorKnock.VisitWeight, DoorKnock.Regard(a));
+        }
+
+        [Test]
         public void Answer_CoversAllBranches()
         {
             var owner = new Adventurer("Ana");

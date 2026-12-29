@@ -144,5 +144,31 @@ namespace AdventurersGuild.Core.Tests
             siege.Settle(loaded);
             Assert.AreEqual(0, loaded.SecretInvasionPool);
         }
+
+        [Test]
+        public void TheShardsWonAreTheTiersOwnAndNoneIsPaidTwiceWhenOnlyPartFits()
+        {
+            var g = new Guild
+            {
+                Copper = 1000, WallLevel = 2,
+                Story = NarrativeData.Parse(System.IO.File.ReadAllText(System.IO.Path.Combine(UnityEngine.Application.dataPath, "Resources", "Narrativa.json"))),
+            };
+            var siege = SiegeSession.Create(g, 9);
+            siege.Settle(g);
+            Assert.IsFalse(siege.Defeated);
+            Assert.Greater(siege.RewardShardCount, 1);
+            string id = CoreRules.ShardIdForTier(siege.RewardShardTier);
+            var cell = System.Array.Find(g.PlayerGear.Backpack, i => i?.ResourceId == id);
+            Assert.AreEqual(g.Story.FindResource(id).Rarity, cell.Rarity, "a rare shard reads as rare");
+
+            // One unit fits on the pile and the pack has no other room.
+            var full = new Guild { Copper = 1000, WallLevel = 2, Story = g.Story };
+            for (int i = 0; i < full.PlayerGear.Backpack.Length; i++)
+                full.PlayerGear.Backpack[i] = GearItem.OfResource(i == 0 ? id : "piedra", i == 0 ? GearTuning.StackMax - 1 : GearTuning.StackMax);
+            var second = SiegeSession.Create(full, 9);
+            second.Settle(full);
+            Assert.AreEqual(GearTuning.StackMax, full.PlayerGear.CountResource(id));
+            Assert.AreEqual(second.RewardShardCount - 1, full.Stock.TryGetValue(id, out int stored) ? stored : 0);
+        }
     }
 }
