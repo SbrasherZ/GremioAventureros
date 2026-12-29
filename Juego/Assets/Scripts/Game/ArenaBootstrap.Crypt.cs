@@ -747,6 +747,7 @@ public sealed partial class ArenaBootstrap
                 : Loc.T("Mantén E para examinar la pared", "Hold E to examine the wall");
             DrawInteractPrompt(w, h, s, prompt);
         }
+        else if (NearestDroppedTorch() >= 0) DrawInteractPrompt(w, h, s, PickUpTorchPrompt);
         else if (CanAscendCryptStairs())
         {
             DrawInteractPrompt(w, h, s, Loc.T("E: subir", "E: climb up"));
