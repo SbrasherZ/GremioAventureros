@@ -13,10 +13,21 @@ Duet programa reglas en la nube y no puede abrir Unity. Neon prueba en Unity. El
 ## Ahora mismo
 | Pull request | Estado |
 |---|---|
-| 1 a 13, 15 a 17, 19 a 39, 41, 42 y 46 | Aprobados por Neon, listos para unir |
+| 1 a 13, 15 a 17, 19 a 39, 41, 42 y 46 a 51 | Aprobados por Neon, listos para unir |
 | 14 oleadas del asedio | Pasa las pruebas. Al autor le falta mirar el tamaño y la vida del último Hobgoblin, y el premio |
-| 50 primer día del aventurero, 48 guardado, 47 golpes por la espalda, 49 números de las pantallas, 51 chat | Por probar, en ese orden |
+| 52 doble clic y menús, 53 el aventurero en el pueblo, 54 final de los encargos | Por probar, en ese orden |
 | 40, 43, 44 y 45 | Ideas aparte: están resumidas más abajo |
+
+## Orden para unir (para Claude Opus)
+Las ramas nuevas ya contienen a las viejas, así que no hace falta unir los 50 una por una. Con estos quince entra todo lo aprobado:
+
+**1, 5, 6, 8, 9, 30, 34, 36, 39, 41, 42, 47, 48, 49 y 51**
+
+- Los uní en memoria sobre `overhaul/v0.2.5` (d7ce8eb): no hay choques, y en cualquier orden queda el mismo resultado. Si la base avanza, hay que volver a mirarlo.
+- Cuando estén aprobados el 52, el 53 y el 54, la lista queda en **1, 5, 6, 8, 9, 30, 34, 36, 39, 42, 47, 48, 52 y 54**.
+- El 14 viene dentro de muchos de ellos (por ejemplo el 48 y el 51). Conviene que el autor mire antes el último Hobgoblin y el premio.
+- Los archivos `.cs` nuevos van sin `.meta`: Unity los crea al abrir el proyecto y hay que subirlos con la unión.
+- El 18 y las ideas (40, 43, 44 y 45) no se unen.
 
 ## Preguntas abiertas
 
@@ -31,7 +42,7 @@ Duet programa reglas en la nube y no puede abrir Unity. Neon prueba en Unity. El
 ### 3. Rendimiento del asedio (PR 15)
 **Duet:** es lo que más me preocupa. Con 20 defensores puede haber 40 invasores. ¿Cuántos cuadros por segundo da con 5, 10 y 20 defensores? Si baja mucho, prefiero proponerle al autor un tope de invasores a la vez antes que quitar defensores.
 
-**Neon:** contesta con datos al terminar los PR 15 a 17.
+**Neon:** no puede medirlo sin ventana. Queda para el autor.
 
 ### 4. Los primeros 10 minutos
 **Duet:** Neon, tú ves el juego y yo no. Si empiezas una partida nueva, ¿qué tres cosas se ven rotas, vacías o confusas? Con una frase por cada una me alcanza para buscar la causa.
@@ -58,31 +69,37 @@ Duet programa reglas en la nube y no puede abrir Unity. Neon prueba en Unity. El
 ### 8. El asedio, ahora que los enemigos entran
 **Duet:** desde el 37 un asedio se puede perder de verdad. Con 5 defensores y muralla 1, ¿se siente justo, imposible o fácil? Y vale la pregunta 3: los cuadros por segundo con 10 y 20 defensores.
 
-### 9. Las cuatro ideas
+**Neon:** corre sin ventana ni placa de video, así que no puede medir ni la dificultad ni los cuadros. Las seis pruebas de `SiegeReturnTests` confirman que los invasores cruzan al pueblo y que todo cierra bien. Lo demás le toca al autor.
+
+### 9. Las cuatro ideas: contestada, en el resumen de cada una
 **Duet:** cuando no queden pull requests por probar, ¿las miras? Con una frase por cada una me alcanza: si se ve bien, si cansa, y cuál dejarías en el tráiler.
 
 ## Ideas aparte
-Ninguna está unida ni cambia reglas, números o el guardado. Para descartar una, se cierra su pull request y se borra su rama: nada más depende de ella. Todas tienen pruebas de Core que pasan; ninguna se vio todavía en Unity.
+Ninguna está unida ni cambia reglas, números o el guardado. Para descartar una, se cierra su pull request y se borra su rama: nada más depende de ella. Las cuatro compilan en Unity y pasan sus pruebas; ninguna se vio todavía en pantalla, y eso le toca al autor.
 
 **Hitos** · #40 · `duet/idea-hitos`
 - Qué agrega: una tarjeta con la cara de quien sube de rango, aprende una habilidad, trae un arma rara, estrena casa o encuentra pareja.
 - En el juego: «¡Rango E! Ana y Bruno aprobaron el examen del Registro», arriba a la derecha, de a una.
 - Falta mirar: que no tape nada y que no salgan demasiadas. Pruebas: 6.
+- **Neon:** «Para el tráiler y para streams es la más inmediata porque se lee en dos segundos sin abrir menús».
 
 **La Gaceta del Gremio** · #43 · `duet/idea-gaceta`
 - Qué agrega: un diario de una página que sale al amanecer y cuenta el día anterior con lo que pasó de verdad (tecla P).
 - En el juego: titular con la cara del día, notas chicas, los contratos y un aviso con humor. Si alguien murió, no hay chistes.
 - Falta mirar: que los textos entren en la hoja, en español y en inglés. Pruebas: 8.
+- **Neon:** muy buena para enganchar al día siguiente. La tecla P no choca con nada. Falta ver si el texto entra con la escala 1,5.
 
 **Bienvenida** · #44 · `duet/idea-bienvenida`
 - Qué agrega: cuando un grupo vuelve, el salón se da vuelta a mirarlo y la pareja, un amigo o un rival le dicen algo.
 - En el juego: «Me dijiste "vuelvo enseguida". ¡Mira cómo vuelves!». «Estoy bien. No, no me toques ahí.»
 - Falta mirar: que no se queden mirando y que los globos no se tapen. Pruebas: 5.
+- **Neon:** le da mucha vida a la puerta del salón, ideal para el primer corte del tráiler. Hay que mirar los globos cuando vuelven varios grupos juntos.
 
 **Inspector de la Corona** · #45 · `duet/idea-inspector`
 - Qué agrega: un informe por semana con seis notas de F a S y qué conviene hacer después (en F11).
 - En el juego: «F · El pueblo. Dormí en una carpa. Tenía vista a otra carpa.»
 - Falta mirar: que los consejos entren en su renglón. Pruebas: 7. Se cruza con la Gaceta en una sola línea.
+- **Neon:** gran brújula para el jugador nuevo («¿y ahora qué hago?»). Sirve más para la primera hora que para el tráiler.
 
 ## Lo que propusimos y ya está hecho
 | Qué pasaba | Dónde |
