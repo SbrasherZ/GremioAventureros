@@ -590,7 +590,7 @@ public partial class GuildBootstrap : MonoBehaviour
     public void Save()
     {
         if (inventoryHost) { InventoryHostChanged(); return; } // mid-outing: the save made at departure stays (quitting = abandoning)
-        if (guild == null) return; // quit before Start: nothing loaded, nothing to overwrite
+        if (guild == null || (showCreator || showKingdomMenu) && !GameInPlay) return; // quit before Start or while founding: nothing loaded, nothing to overwrite
         if (showMainMenu && !GameInPlay) return; // quitting from the first main menu: no blank guild in slot 1
         var inFlight = new List<AwayParty>();
         var byMission = new Dictionary<Mission, AwayParty>();
@@ -690,6 +690,11 @@ public partial class GuildBootstrap : MonoBehaviour
         CloseCounterModeImmediate();
         CloseBossMenu();
         ResetBossErrandsAndLettersUiState();
+        ResetTavernService();
+        PutBack(); // a piece carried to a customer of the guild that is gone
+        messengerLetters.Clear();
+        currentLetter = null;
+        currentLetterLeft = 0f;
         CloseStorageMenu();
         CloseShowcaseMenu();
         CloseHoloImmediate();
@@ -711,6 +716,7 @@ public partial class GuildBootstrap : MonoBehaviour
         ResetPartyState();
         ResetPlotState();
         bloodMoonWarnedDay = bloodMoonStartedDay = 0;
+        nightToldDay = -1;
         lastWeather = null;
         showOuting = false;
         outingMission = null;
@@ -980,13 +986,13 @@ public partial class GuildBootstrap : MonoBehaviour
         return best;
     }
 
-    // An open adventurer card frees the mouse for its buttons and holds the camera still; walking still works (and walking
+    // An open adventurer card (or the plaque, F8) frees the mouse for its buttons and holds the camera still; walking still works (and walking
     // away closes it). Re-checked every frame because a menu opened over the card locks the cursor again when it closes.
     bool sheetCursorFreed;
 
     void SyncSheetCursor()
     {
-        bool want = inspectedNpc != null;
+        bool want = inspectedNpc != null || showAdventurerCard;
         if (want && Cursor.lockState != CursorLockMode.None)
         {
             Cursor.lockState = CursorLockMode.None;
@@ -1023,7 +1029,8 @@ public partial class GuildBootstrap : MonoBehaviour
     void UpdateNpcSheet(Keyboard keyboard)
     {
         if (!keyboard.eKey.wasPressedThisFrame) return;
-        if (NearGate() || (AtCounter && HasCounterRequest) || AtBossChair || AtMailbox || AtStorage || AtShopCounter || AtMissionBoard || AtWell || AtSummoningCircle || AtCampfire || AtAlchemyFacing || NearbyShop() != null || NearbyOpenHouseDoor(out _) != null) return;
+        // Only what the prompt offers E for: with the back to the fire or the counter it says "Ver estado", and that is what E does.
+        if (NearGate() || (BossRole && AtCounterFacing) || AtBossChair || AtMailbox || AtStorage || AtShopCounterFacing || AtMissionBoard || AtWell || AtSummoningCircle || AtCampfireFacing || AtAlchemyFacing || NearbyShop() != null || NearbyOpenHouseDoor(out _) != null) return;
         if (inspectedNpc != null)
         {
             inspectedNpc = null;
@@ -1927,6 +1934,7 @@ public partial class GuildBootstrap : MonoBehaviour
         if (!GuildHall.HallBoard || !GuildHall.HasCounterPlaced)
         {
             npc.Pending = AdventurerNpc.Order.None;
+            TellViewer(npc.Data, NoBoardNote);
             npc.Rest();
             return;
         }

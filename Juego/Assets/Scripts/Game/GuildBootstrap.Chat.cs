@@ -231,6 +231,7 @@ public partial class GuildBootstrap
         else if (command == ChatCommand.Look) Look(userId, name, npc);
         else if (command == ChatCommand.Armour) ToggleArmourAtHome(name, npc);
         else if (command == ChatCommand.Request) Request(name, argument, npc);
+        else if (!GuildHall.HallBoard || !GuildHall.HasCounterPlaced) Reply(name, NoBoardNote);
         else
         {
             npc.Command(command == ChatCommand.Mission ? Order.Mission : Order.Party);
@@ -542,7 +543,9 @@ public partial class GuildBootstrap
         $"ya tienes a {n.Data.ShownName}: {DisplayText.ClassOf(n.Data)} de rango {n.Data.Rank}, nivel {n.Data.Level}{(n.Data.IsHero ? ", Héroe" : "")}"
         + $"{TraitList(n.Data, " ({0})")}; {Doing(n)}; tiene {Currency.Format(n.Data.Copper)}; {HomeStatus(n.Data)}";
 
-    static string Doing(AdventurerNpc n) => n.ChangingClothes ? "se está poniendo la armadura" : n.Current switch
+    static string NoBoardNote => GuildHall.HallBoard ? "ahora no hay mostrador en el salón: pídele al Jefe que lo ponga" : "ahora no hay tablón en el salón: pídele al Jefe que lo ponga";
+
+    static string Doing(AdventurerNpc n) => n.Leaving ? "se va del gremio" : n.ChangingClothes ? "se está poniendo la armadura" : n.Current switch
     {
         State.Idle => "espera órdenes en el salón",
         State.Chatting => "charla en el salón",
