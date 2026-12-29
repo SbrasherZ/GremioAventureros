@@ -53,6 +53,24 @@ public class NamesPlayTests : GuildSceneFixture
         Assert.IsFalse(Log.Any(l => l.Contains("Mira") && !l.Contains("nombre real")), string.Join("\n", Log));
     }
 
+    // Shaking a second hand while the first gesture runs lets the first one go.
+    [UnityTest, Timeout(300000)]
+    public IEnumerator ASecondHandshakeFreesTheFirst()
+    {
+        Boot();
+        yield return BootScene();
+        AdventurerNpc first = Npcs().First(n => n.Data.Name == "Mira"), second = Npcs().First(n => n.Data.Name == "Bram");
+        object Face(AdventurerNpc npc) => typeof(AdventurerNpc).GetField("handshakeFace", Any).GetValue(npc);
+        Assert.AreEqual(Handshake.Done, Game.ShakeHandsWith(first));
+        yield return null;
+        Assert.IsNotNull(Face(first), "it faces the player meanwhile");
+        Assert.AreEqual(Handshake.Done, Game.ShakeHandsWith(second));
+        yield return null;
+        Assert.IsNull(Face(first), "let go");
+        Assert.IsNull(typeof(AdventurerFigure).GetField("handAt", Any).GetValue(first.Figure), "and so its hand");
+        Assert.IsNotNull(Face(second));
+    }
+
     [UnityTest, Timeout(300000)]
     public IEnumerator CaptureNamesAndTheHandshake()
     {

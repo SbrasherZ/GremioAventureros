@@ -57,8 +57,13 @@ public sealed partial class ArenaPlayer
     void FinishConsumable(ConsumableDef def)
     {
         var gear = ArenaBootstrap.BossGear;
+        int empties = gear?.CountResource(def.LeavesId) ?? 0;
         if (gear == null || !ConsumableRules.Spend(def, gear)) { ConsumableEnded?.Invoke(def, false); return; } // the pack changed meanwhile: nothing to apply
-        ArenaBootstrap.PendingConsumed.Add(def.Id); // for hunger and thirst on the way back (CollectOutingConsumables)
+        ArenaBootstrap.PendingConsumed.Add(def.Id); // for a guild that takes back no pack (CollectOutingConsumables)
+        var guild = ArenaBootstrap.BossGuild;
+        if (guild?.PlayerAdventurer != null) ConsumableRules.ApplyNeeds(def, guild.PlayerAdventurer);
+        else ConsumableRules.ApplyBossNeeds(def, guild);
+        SyncPoolMaxes();
         float health = ConsumableRules.HealthTotal(def, MaxHealth);
         if (health > 0f)
         {
@@ -67,6 +72,7 @@ public sealed partial class ArenaPlayer
         }
         float gained = ConsumableRules.ApplyPools(def, Mana, SkillVigor, Statuses);
         Note?.Invoke($"{def.Id}: +{health:0.#} vida en {def.HealSeconds:0.#} s, efecto {gained:0.#}");
+        if (def.LeavesId != null && gear.CountResource(def.LeavesId) == empties) ArenaBootstrap.PendingLeftovers.Add(def.LeavesId); // no room for the empty canteen: the guild finds it on the way back, however the outing ends
         ConsumableEnded?.Invoke(def, true);
     }
 }

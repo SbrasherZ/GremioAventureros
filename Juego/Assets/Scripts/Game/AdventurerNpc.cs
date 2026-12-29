@@ -175,6 +175,8 @@ public partial class AdventurerNpc : MonoBehaviour
     int forcedSleepDay = -1;
     const float CalledUpWait = 2f; // seconds in the hall before somebody woken for the night dungeon reads the board
     float holdLeft;
+    public bool Held => holdLeft > 0f;
+    [System.NonSerialized] public bool CameBackWell; // from the mission just resolved: what they say on the way in
     float boardWalkTimer, boardReadLeft;
     public MissionReason Why;      // what decided its last pick at the board, and the contract it is about
     public Mission WhyMission;
@@ -382,6 +384,7 @@ public partial class AdventurerNpc : MonoBehaviour
 
     // duration counts from reaching the gate (or the door when there is no gate); a party shares the same one to come back together.
     public string LastMissionName { get; private set; }
+    public bool Leaving => leaving; // for good, not on a mission
     public float RemainingMissionSeconds => !leaving && (state == State.ToDoor || state == State.OnMission) ? Mathf.Max(0f, wait) : 0f;
 
     void ClearRecruitAndHold()
@@ -633,7 +636,24 @@ public partial class AdventurerNpc : MonoBehaviour
         GoHome();
     }
 
-    bool AsleepNow => (guild != null && guild.SleepTime(this))
+    // Badly hurt and brought home: already in bed, not walking there.
+    public void LieInBed()
+    {
+        if (guild == null || state is not (State.Idle or State.Returning)) return;
+        ClearIdleWalk();
+        route.Clear();
+        trail.Clear();
+        var way = guild.HomeRoute(Data);
+        for (int i = 0; i < way.Count - 1; i++) trail.Push(way[i]); // walked back once they get up
+        transform.position = target = way[way.Count - 1];
+        InTown = true;
+        headingToEntrance = false;
+        state = State.Home;
+        SetShown(false);
+        wait = Random.Range(0f, 6f);
+    }
+
+    bool AsleepNow => (guild != null && (guild.SleepTime(this) || guild.Guild?.KeepsToBed(Data) == true))
         || (forcedSleepDay >= 0 && guild?.Guild != null && guild.Guild.Day == forcedSleepDay);
 
     // From wherever it is: walks to the mission board to read and pick a contract before heading to the square or counter.
@@ -733,6 +753,7 @@ public partial class AdventurerNpc : MonoBehaviour
         ClearRecruitAndHold();
         if (Guild.IsAngryAtBoss(Data)) MarkAngryRest();
         guild?.SayBack(this);
+        CameBackWell = false;
         CancelChat();
         ClearStroll();
         LeaveGathering();
@@ -841,7 +862,7 @@ public partial class AdventurerNpc : MonoBehaviour
 
     float PaceSpeed(float remainingMetres)
     {
-        bool brisk = state == State.ToDoor || (state == State.Waiting && (partyWaitMode == PartyWaitMode.ToSquare || partyWaitMode == PartyWaitMode.ToCounter));
+        bool brisk = state == State.ToDoor || (state == State.Waiting && (partyWaitMode is PartyWaitMode.ToSquare or PartyWaitMode.ToCounter or PartyWaitMode.Recruiting));
         if (brisk && remainingMetres > PartyBriskStopMetres) return GearTrot;
         return GaitRules.Speed(GaitRules.Npc(remainingMetres), GearTrot, 1f);
     }

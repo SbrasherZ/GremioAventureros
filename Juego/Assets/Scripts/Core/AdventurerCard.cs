@@ -28,7 +28,7 @@ namespace AdventurersGuild.Core
                 GuildName = guild.Name ?? Guild.DefaultGuildName,
                 Kingdom = guild.Kingdom,
                 Class = guild.PlayerClass,
-                Rank = guild.Rank,
+                Rank = guild.PlayerAdventurer?.Rank ?? guild.Rank, // the Boss's is his guild's
                 Level = guild.PlayerStats?.Level ?? 1,
                 Copper = guild.PlayerCopper,
                 BestWeaponName = weaponName ?? "—",

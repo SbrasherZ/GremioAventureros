@@ -100,7 +100,7 @@
 "claseB": "Ladrón",
 "lineas": [
 "Debo admitir que tu forma de resolver problemas sin violencia me parece admirable, {nombre}.",
-"Gracias. La violencia siempre sale cara, y yo ando corto de monedas.",
+"Gracias. La violencia siempre sale cara, y yo ando cort{o} de monedas.",
 "Pues cuando te falten monedas, el gremio y yo te cubrimos con gusto."
 ]
 },
@@ -282,7 +282,7 @@
 "claseB": "Guerrero",
 "lineas": [
 "Te metiste en mi línea de tiro otra vez, {nombre}. ¿Cuántas veces te lo tengo que decir?",
-"Si me quedo quieto, el goblin me mastica. No es para tanto un rasguño.",
+"Si me quedo quiet{o}, el goblin me mastica. No es para tanto un rasguño.",
 "El rasguño casi es una flecha en el hombro. Aprende a moverte hacia el costado."
 ]
 },
@@ -385,7 +385,7 @@
 "claseA": "Sanador",
 "claseB": "Caballero",
 "lineas": [
-"Cada vez que alzas el escudo por mí, me dan ganas de curarte sin que estés herido, {nombre}.",
+"Cada vez que alzas el escudo por mí, me dan ganas de curarte sin que estés herid{oOtro}, {nombre}.",
 "Entonces cúrame el cansancio, que el escudo pesa más de lo que aparenta.",
 "Con gusto. Un poco de luz y un buen descanso. Mañana tendrás energía de sobra."
 ]
@@ -438,7 +438,7 @@
 "claseB": "Guerrero",
 "lineas": [
 "Dime la verdad, {nombre}: ¿te gusta que te cure o sólo lo aguantas?",
-"Me gusta, claro. Pero también me gusta cuando me duele; me recuerda que sigo vivo.",
+"Me gusta, claro. Pero también me gusta cuando me duele; me recuerda que sigo viv{o}.",
 "Qué filosofía más rara. En mi mundo hubieras terminado en terapia."
 ]
 },
