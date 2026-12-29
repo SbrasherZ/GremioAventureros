@@ -749,6 +749,11 @@ public partial class GuildBootstrap
         }
         var resale = guild.ResaleHome(req.PlotId);
         int price = resale != null ? guild.ResalePrice(resale, plot.PriceFactor) : guild.PriceFor(plot.PriceFactor);
+        if (a.Copper < price)
+        {
+            Log($"A {a.ShownName} ya no le alcanza para la parcela {req.PlotId + 1} ({Currency.Format(price)})", LogTab.Town, a);
+            return; // the note stays: another plot can still be offered
+        }
         if (guild.BuyPlot(a, req.PlotId, rng.Next(), plot.PriceFactor))
         {
             if (resale == null) PickWidestDoor(req.PlotId);
@@ -912,7 +917,8 @@ public partial class GuildBootstrap
     public bool SleepTime(AdventurerNpc npc) => guild.SleepTime(npc.Data) && !calledUp.Contains(npc.Data);
     // A group member stays up until its group leaves (InAnyParty).
     public bool GoesToBed(AdventurerNpc npc) =>
-        SleepTime(npc) && HomeOnTheMap(npc.Data) && !InAnyParty(npc) && AwakeNpcCount() > Guild.MinAwake;
+        HomeOnTheMap(npc.Data) && !InAnyParty(npc)
+        && (guild.KeepsToBed(npc.Data) || SleepTime(npc) && AwakeNpcCount() > Guild.MinAwake);
 
     // States are read on every call: an NPC sent to bed earlier in the frame already counts as asleep.
     int AwakeNpcCount()
@@ -1582,7 +1588,7 @@ public partial class GuildBootstrap
             int foundationFee = guild.WorkerFee(plot.PriceFactor);
             return $"compraste la parcela {plotId + 1} ({DisplayText.Of(plot.District)}) por {Currency.Format(price)}; con !parcela otra vez pagas {DisplayText.HomeStageCost(HomeStage.Foundation, Guild.FoundationWood, Guild.FoundationStone, 0, foundationFee)}";
         }
-        if (h.Building) return $"la obra de {StageName(h.Stage + 1)} sigue en la parcela {h.Plot + 1}{DistrictSuffix(h.Plot)}: tarda un día desde que empezó";
+        if (h.Building) return $"la obra de {StageName(h.Stage + 1)} sigue en la parcela {h.Plot + 1}{DistrictSuffix(h.Plot)}: {(h.Stage < HomeStage.Cottage ? "cada etapa tarda 8 horas" : "tarda un día")} desde que empezó";
         if (!(guild.NextStage(h) is HomeStage next)) return $"tu {StageName(h.Stage)} en la parcela {h.Plot + 1}{DistrictSuffix(h.Plot)} ya es lo mejor que se puede construir";
         double factor = PlotPriceFactor(h.Plot);
         int upgradeCost = guild.UpgradeCostOf(next, factor), fee = guild.WorkerFee(factor), totalCost = upgradeCost + fee;
@@ -1813,7 +1819,8 @@ public partial class GuildBootstrap
     {
         float panelW = Mathf.Min(460f * UiTheme.Scale, Screen.width * 0.42f);
         float textW = panelW - UiTheme.Window.padding.horizontal;
-        int sold = guild.Homes.Count(h => !h.ForSale), plots = territory ? territory.Plots.Count : 0;
+        int sold = guild.Homes.Count(h => h.Owner != null), ours = guild.Homes.Count - sold;
+        int vacant = Mathf.Max(0, (territory ? territory.Plots.Count : 0) - guild.Homes.Count);
         GUILayout.Label(Loc.IsEnglish ? $"Town · {guild.Name}" : $"Poblado · {guild.Name}", UiTheme.WindowTitle, GUILayout.Width(textW));
         if (territory)
             GUILayout.Label(Loc.IsEnglish ? $"Inhabitants: {territory.Inhabitants} · town radius {territory.BoundaryRadius:0} m" : $"Habitantes: {territory.Inhabitants} · límite del pueblo a {territory.BoundaryRadius:0} m", UiTheme.WindowText, GUILayout.Width(textW));
@@ -1833,9 +1840,9 @@ public partial class GuildBootstrap
         }
         GUILayout.Label(
             Loc.IsEnglish
-                ? $"Plots: {sold} sold, {Mathf.Max(0, plots - sold)} vacant · base price {Currency.Format(guild.PlotPrice)} "
+                ? $"Plots: {sold} sold, {ours} the guild's, {vacant} vacant · base price {Currency.Format(guild.PlotPrice)} "
                   + $"({Currency.Format(Guild.MinPlotPrice)}-{Currency.Format(Guild.MaxPlotPrice)}) · {tents.Count} tents"
-                : $"Parcelas: {sold} vendidas, {Mathf.Max(0, plots - sold)} libres · precio base {Currency.Format(guild.PlotPrice)} "
+                : $"Parcelas: {sold} vendidas, {ours} del gremio, {vacant} libres · precio base {Currency.Format(guild.PlotPrice)} "
                   + $"({Currency.Format(Guild.MinPlotPrice)}-{Currency.Format(Guild.MaxPlotPrice)}) · {tents.Count} carpas",
             UiTheme.WindowText, GUILayout.Width(textW));
         GUILayout.Label(

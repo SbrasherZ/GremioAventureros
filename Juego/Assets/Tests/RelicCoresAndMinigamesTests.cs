@@ -21,6 +21,12 @@ namespace AdventurersGuild.Core.Tests
             Assert.IsFalse(CoreRules.CanFuseShards(2));
             Assert.IsTrue(CoreRules.CanFuseShards(CoreRules.ShardsPerCore));
             Assert.AreEqual(CoreRules.ShardMythicId, CoreRules.ShardIdForTier(CoreTier.Mythic));
+            foreach (CoreTier tier in Enum.GetValues(typeof(CoreTier)))
+            {
+                Assert.IsTrue(CoreRules.IsShard(CoreRules.ShardIdForTier(tier)));
+                Assert.IsFalse(CoreRules.IsShard(CoreRules.IdForTier(tier)), "a core is no shard");
+            }
+            Assert.IsFalse(CoreRules.IsShard(CoreRules.PurifierSealId) || CoreRules.IsShard(null));
 
             Assert.Less(CoreRules.CrownSellPrice(CoreTier.Common), CoreRules.CrownSellPrice(CoreTier.Uncommon));
             Assert.Less(CoreRules.CrownSellPrice(CoreTier.Uncommon), CoreRules.CrownSellPrice(CoreTier.Rare));

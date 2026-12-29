@@ -241,6 +241,27 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(100, player.Copper);
         }
 
+        // The Boss finishes the errand on his feet; his only companion came back unconscious.
+        [Test]
+        public void WhatWasFoundAndWhatTheGuildOrderedComeHomeWhenOnlyTheBossIsStanding([Values] bool companionDown)
+        {
+            var g = new Guild { Copper = 5000, Story = RealStory() };
+            var a = new Adventurer("Bram", Rank.F) { Class = AdventurerClass.Warrior };
+            g.Adventurers.Add(a);
+            var errand = new Errand
+            {
+                Rank = Rank.F,
+                Reward = 100,
+                Goals = new[] { new ErrandGoal { Kind = ErrandGoalKind.Bring, ItemId = Guild.WoodId, Count = 10 } },
+            };
+            var m = new Mission("Acopio", Rank.F, false, 100) { Errand = errand, Custom = true, DeliverToGuild = true };
+            var done = new ErrandOutcome { Result = ErrandResult.Completed, Progress = 1.0, Pay = 100 };
+            int before = g.BossCopper + a.Copper;
+            var o = g.SettleErrand(new[] { a }, m, done, companionDown ? new[] { a } : new Adventurer[0], null, null, new Random(1), 60, bossInPerson: true);
+            Assert.AreEqual(before + 100 + 60, g.BossCopper + a.Copper + o.Tavern, "the pay and the coins found");
+            Assert.AreEqual(10, g.Stock[Guild.WoodId]);
+        }
+
         [Test]
         public void SettleErrandForTheBossAlonePaysTheGuildAndStoresTheSurplus()
         {

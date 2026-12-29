@@ -224,7 +224,7 @@ public static class GearText
         switch (item.Kind)
         {
             case GearKind.Weapon:
-                return item.Weapon != null ? $"{Loc.T("Daño", "Damage")} {item.Weapon.Damage}" : "";
+                return item.Weapon != null ? $"{Loc.T("Daño", "Damage")} {WeaponHistoryRules.EffectiveDamage(item.Weapon)}" : "";
             case GearKind.Armour:
                 return Loc.IsEnglish
                     ? $"Phys. Defence {item.PhysicalDefence:0.0}  ·  Mag. Defence {item.MagicalDefence:0.0}  ·  Weight {item.Kg:0.0} kg"
@@ -267,11 +267,25 @@ public static class GearText
     {
         var lines = new List<(string text, PassiveTier tier)>();
         if (w == null) return lines;
-        if (Weapon.HasHiddenMagic(w))
+        if (Weapon.HasHiddenMagic(w)) lines.Add((HiddenMagicLabel, PassiveTier.Low));
+        else AddMagic(w, lines);
+        if (w.History != null) // what the smith and the fights added is in plain sight
         {
-            lines.Add((HiddenMagicLabel, PassiveTier.Low));
-            return lines;
+            if (w.History.TemperLevel > 0)
+                lines.Add((Loc.T($"Temple +{w.History.TemperLevel} (+{w.History.TemperLevel * 6}% daño)", $"Temper +{w.History.TemperLevel} (+{w.History.TemperLevel * 6}% dmg)"), PassiveTier.Good));
+            if (w.History.EnchantmentElement != Element.None)
+                lines.Add((Loc.T($"Encantamiento: {DisplayText.Of(w.History.EnchantmentElement)}", $"Enchant: {DisplayText.Of(w.History.EnchantmentElement)}"), PassiveTier.Great));
+            string ep = WeaponHistoryRules.Epithet(w, Loc.IsEnglish);
+            if (!string.IsNullOrEmpty(ep))
+                lines.Add((ep, PassiveTier.Great));
+            if (w.History.Kills > 0)
+                lines.Add((Loc.T($"Bajas registradas: {w.History.Kills} (Jefes: {w.History.BossKills})", $"Kills recorded: {w.History.Kills} (Bosses: {w.History.BossKills})"), PassiveTier.Low));
         }
+        return lines;
+    }
+
+    static void AddMagic(Weapon w, List<(string text, PassiveTier tier)> lines)
+    {
         int scale = (int)w.Rarity + 1;
         foreach (var (type, value) in w.Effects)
         {
@@ -286,19 +300,6 @@ public static class GearText
             lines.Add(($"{Loc.T("Pasiva", "Passive")}: {DisplayText.Passive(passive)}", PassiveTier.Great));
         if (w.Active is int active && active >= 0 && active < WeaponGenerator.ActiveCount)
             lines.Add(($"{Loc.T("Activa", "Active")}: {DisplayText.Active(active)}", PassiveTier.Great));
-        if (w.History != null)
-        {
-            if (w.History.TemperLevel > 0)
-                lines.Add((Loc.T($"Temple +{w.History.TemperLevel} (+{w.History.TemperLevel * 6}% daño)", $"Temper +{w.History.TemperLevel} (+{w.History.TemperLevel * 6}% dmg)"), PassiveTier.Good));
-            if (w.History.EnchantmentElement != Element.None)
-                lines.Add((Loc.T($"Encantamiento: {DisplayText.Of(w.History.EnchantmentElement)}", $"Enchant: {DisplayText.Of(w.History.EnchantmentElement)}"), PassiveTier.Great));
-            string ep = WeaponHistoryRules.Epithet(w, Loc.IsEnglish);
-            if (!string.IsNullOrEmpty(ep))
-                lines.Add((ep, PassiveTier.Great));
-            if (w.History.Kills > 0)
-                lines.Add((Loc.T($"Bajas registradas: {w.History.Kills} (Jefes: {w.History.BossKills})", $"Kills recorded: {w.History.Kills} (Bosses: {w.History.BossKills})"), PassiveTier.Low));
-        }
-        return lines;
     }
 
     public static List<(string text, PassiveTier tier)> PassiveLines(GearItem item)

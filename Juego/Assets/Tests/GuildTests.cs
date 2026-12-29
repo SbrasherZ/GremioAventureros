@@ -1249,5 +1249,21 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual((22, 1095), (again.Adventurers[1].Level, again.Adventurers[1].Experience));
             Assert.AreEqual(123, again.PlayerExperience);
         }
+
+        // The build menu promises "+5 %" for each bar and "+15 %" for each crystal, and kept promising it past the cap.
+        [Test]
+        public void ABuildingSaysWhenOneMoreAddsNothing()
+        {
+            var g = new Guild { Copper = 1000000 };
+            foreach (var b in new[] { Building.Tavern, Building.AppraisalCrystal })
+                for (int i = 0; i < 6; i++)
+                {
+                    bool full = g.AtFullEffect(b);
+                    double before = g.Commission + g.Precision;
+                    Assert.IsTrue(g.Build(b));
+                    Assert.AreEqual(full, g.Commission + g.Precision <= before + 1e-9, $"{b} {i + 1}");
+                }
+            Assert.IsFalse(g.AtFullEffect(Building.Table));
+        }
     }
 }
