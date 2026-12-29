@@ -77,4 +77,22 @@ public class SiegeReturnTests : GuildSceneFixture
         ArenaBootstrap.ToGuild();
         yield return WaitFor(() => Object.FindAnyObjectByType<GuildBootstrap>() && ArenaBootstrap.ReturningSiege == null, "the hall");
     }
+
+    // Two invaders for each defender on their feet, and one comes in for each that falls.
+    [UnityTest, Timeout(120000)]
+    public IEnumerator InvadersComeInTwoForEachDefender()
+    {
+        Game.Guild.OverflowActive = true;
+        Game.Guild.OverflowPressure = 100;
+        Game.DefendGateInPerson();
+        ArenaBootstrap arena = null;
+        int Invaders() => arena.Enemies.FindAll(e => e && e.Alive && !e.Ally).Count;
+        yield return WaitFor(() => (arena = Object.FindAnyObjectByType<ArenaBootstrap>()) && arena.InSiege && Invaders() > 0, "the siege");
+        int limit = SiegeQueue.Limit(1 + arena.Enemies.FindAll(e => e && e.Alive && e.Ally).Count);
+        Assert.AreEqual(Mathf.Min(limit, SiegeWaveRules.WaveEnemies), Invaders());
+        arena.Enemies.Find(e => e && e.Alive && !e.Ally).Hurt(1e6f, "prueba");
+        yield return WaitFor(() => Invaders() >= limit, "the next one");
+        ArenaBootstrap.ToGuild();
+        yield return WaitFor(() => Object.FindAnyObjectByType<GuildBootstrap>() && ArenaBootstrap.ReturningSiege == null, "the hall");
+    }
 }
