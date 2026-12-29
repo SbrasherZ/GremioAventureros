@@ -339,6 +339,8 @@ public partial class GuildBootstrap
             g.CornerColor = use == ResourceUse.Crown ? HudKit.Gold : HudKit.Good;
             g.Kind = Loc.T($"{DisplayText.Of(r.Rarity)}\n{units} en el almacén", $"{DisplayText.Of(r.Rarity)}\n{units} in storage");
             int move = Math.Min(Math.Min(units, StorageToBagUnits), guild.PlayerGear.RoomFor(r.Id));
+            bool canteens = r.Id == ShowcaseTuning.CanteenId;
+            if (canteens) move = Math.Max(0, Math.Min(move, ShowcaseTuning.CanteenCarry - guild.PlayerCanteens()));
             g.Can(move > 0 ? Loc.T($"{move} a la mochila", $"{move} to your bag") : Loc.T("A la mochila", "To your bag"), () =>
             {
                 if (!guild.TakeStock(r.Id, move)) return;
@@ -347,8 +349,9 @@ public partial class GuildBootstrap
                 if (added <= 0) return;
                 Log(Loc.T($"A la mochila: {g.Name} ×{added}", $"To bag: {g.Name} ×{added}"), LogTab.Sales);
                 Save();
-            }, move > 0 ? null : units > 0 ? BagFull ?? Loc.T("No entra en tu mochila", "It does not fit in your bag") : Loc.T("No queda", "None left"));
-            if (use != ResourceUse.Shop)
+            }, move > 0 ? null : canteens && units > 0 && guild.PlayerCanteens() >= ShowcaseTuning.CanteenCarry
+                ? Loc.T($"Máximo {ShowcaseTuning.CanteenCarry} cantimploras en la mochila", $"Max {ShowcaseTuning.CanteenCarry} canteens in your bag") : units > 0 ? BagFull ?? Loc.T("No entra en tu mochila", "It does not fit in your bag") : Loc.T("No queda", "None left"));
+            if (use != ResourceUse.Shop && !Guild.IsGoods(r)) // the Crown takes no books, tools or ammunition
                 g.Can(use == ResourceUse.Crown ? Loc.T("No venderlo a la Corona", "Do not sell to the Crown") : Loc.T("Venderlo a la Corona", "Sell to the Crown"), () =>
                 {
                     var next = use == ResourceUse.Crown ? ResourceUse.NotBought : ResourceUse.Crown;

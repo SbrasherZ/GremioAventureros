@@ -601,7 +601,7 @@ namespace AdventurersGuild.Core
             {
                 if (pair.Value < 1 || string.IsNullOrEmpty(pair.Key)) continue;
                 int units = OnShelf(pair.Key);
-                if (units <= 0) continue;
+                if (units <= 0 || pair.Key == PotionId && a.Potions >= CarryPotions || pair.Key == AntidoteId && a.Antidotes > 0) continue;
                 if (Story?.FindResource(pair.Key) is Resource r && !IsGoods(r))
                     candidates.Add((pair.Key, units, pair.Value, r));
             }
@@ -622,10 +622,20 @@ namespace AdventurersGuild.Core
                 ShopIncomeToday += price;
                 a.SuppliesToday++;
                 Take(ShelfUnits, id, 1);
+                HandOver(a, id);
                 a.Memories.Add(MemoryKind.Purchase, Memory.BossId, null, Day, Feeling.Joy, MemoryWeights.Purchase);
                 return r;
             }
             return null;
+        }
+
+        // What can serve the buyer reaches it: potions and fruit are carried, a dish is eaten there. Materials are used up, as ever.
+        static void HandOver(Adventurer a, string id)
+        {
+            if (id == PotionId) a.Potions++;
+            else if (id == AntidoteId) a.Antidotes++;
+            else if (ForagedFoods.Contains(id)) Add(a.Pack, id, 1);
+            else if (Consumables.Find(id) is ConsumableDef def && def.Kind == ConsumableKind.Food) ConsumableRules.ApplyNeeds(def, a);
         }
 
         // Adventurer mode: buys units of a guild-listed resource from its slot into PlayerGear. All or nothing.
