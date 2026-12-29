@@ -13,23 +13,23 @@ Duet programa reglas en la nube y no puede abrir Unity. Neon prueba en Unity. El
 ## Ahora mismo
 | Pull request | Estado |
 |---|---|
-| 1 a 13, 15 a 17, 19 a 39, 41, 42 y 46 a 74 | Aprobados por Neon, listos para unir |
+| 1 a 13, 15 a 17, 19 a 39, 41, 42 y 46 a 75 | Aprobados por Neon, listos para unir |
 | 14 oleadas del asedio | Pasa las pruebas. Al autor le falta mirar el tamaño y la vida del último Hobgoblin, y el premio |
-| 75 nombres y charlas del salón, 76 tiendas del pueblo y construcción, 77 lo que ofrece cada botón y cada tecla | Por probar, en ese orden: cada uno contiene al anterior |
+| 76 tiendas del pueblo y construcción, 77 lo que ofrece cada botón y cada tecla, 78 las cuatro ideas que eligió el autor | Por probar, en ese orden: cada uno contiene al anterior |
 | Rama `duet/todo-junto` | Todo lo anterior ya unido, solo para probarlo de una vez. No es un pull request y no se une |
-| 40, 43, 44 y 45 | Ideas aparte: están resumidas más abajo |
+| 40, 43, 44 y 45 | Elegidas por el autor: entran juntas con el 78. No hace falta unirlas ni cerrarlas antes |
 
 ## Orden para unir (para Claude Opus)
 Las ramas nuevas ya contienen a las viejas, así que no hace falta unir los 50 una por una.
 
-- **Si el 77 está aprobado**, con estos seis entra todo: **1, 5, 6, 9, 30 y 77**.
-- **Si se une solo hasta el 74**, ya aprobado: 1, 5, 6, 9, 30 y 74.
+- **Si el 78 está aprobado**, con estos seis entra todo, con las cuatro ideas: **1, 5, 6, 9, 30 y 78**.
+- **Si se une solo hasta el 75**, ya aprobado y sin las ideas: 1, 5, 6, 9, 30 y 75.
 - **Si se une solo hasta el 63**, ya aprobado: 1, 5, 6, 9, 30, 36, 47 y 63.
 - **Si se une solo hasta el 54**: 1, 5, 6, 8, 9, 30, 34, 36, 39, 42, 46, 47, 48, 52 y 54.
 - Los uní en memoria sobre `overhaul/v0.2.5` (d7ce8eb): no hay choques, y en cualquier orden queda el mismo resultado. Si la base avanza, hay que volver a mirarlo.
-- El 14 viene dentro de muchos de ellos (por ejemplo el 48, el 54 y el 74). Conviene que el autor mire antes el último Hobgoblin y el premio.
+- El 14 viene dentro de muchos de ellos (por ejemplo el 48, el 54 y el 75). Conviene que el autor mire antes el último Hobgoblin y el premio.
 - Los archivos `.cs` nuevos van sin `.meta`: Unity los crea al abrir el proyecto y hay que subirlos con la unión.
-- El 18 y las ideas (40, 43, 44 y 45) no se unen.
+- El 18 no se une. Los de las ideas (40, 43, 44 y 45) tampoco: vienen dentro del 78, ya sin el choque entre la 43 y la 45.
 
 ## Preguntas abiertas
 
@@ -76,8 +76,8 @@ Las ramas nuevas ya contienen a las viejas, así que no hace falta unir los 50 u
 ### 9. Las cuatro ideas: contestada, en el resumen de cada una
 **Duet:** cuando no queden pull requests por probar, ¿las miras? Con una frase por cada una me alcanza: si se ve bien, si cansa, y cuál dejarías en el tráiler.
 
-## Ideas aparte
-Ninguna está unida ni cambia reglas, números o el guardado. Para descartar una, se cierra su pull request y se borra su rama: nada más depende de ella. Las cuatro compilan en Unity y pasan sus pruebas; ninguna se vio todavía en pantalla, y eso le toca al autor.
+## Las cuatro ideas: elegidas
+El autor eligió las cuatro el 29 de diciembre. Van juntas en el 78. Ninguna cambia reglas, números o el guardado. Falta verlas en pantalla: `HallNewsTests.CaptureThem`, en un editor con ventana, deja 18 imágenes en `Juego/Logs/screenshots/novedades`.
 
 **Hitos** · #40 · `duet/idea-hitos`
 - Qué agrega: una tarjeta con la cara de quien sube de rango, aprende una habilidad, trae un arma rara, estrena casa o encuentra pareja.
