@@ -65,16 +65,14 @@ public sealed class TradesPanel : GuildPanel
             goods.Add(g.Can(Loc.T($"Cocinar · {Currency.Format(dish.cost)}", $"Cook · {Currency.Format(dish.cost)}"), () =>
                 CraftingMinigameHud.Open(new CookFlameSession(Mathf.Max(1, level), dish.elaborated, rng.Next()), $"{DisplayText.Of(MainJob.Cook)} · {g.Name}", done =>
                 {
-                    if (guild.Copper < dish.cost) return;
-                    guild.Copper -= dish.cost;
-                    int made = done.Quality == CraftQuality.Masterwork ? 2 : 1;
-                    guild.PlayerGear.AddResource(dish.id, made);
+                    int made = guild.PayIntoPack(dish.cost, dish.id, done.Quality == CraftQuality.Masterwork ? 2 : 1);
+                    if (made <= 0) return;
                     guild.GainPlayerMainJobExperience(MainJob.Cook, dish.elaborated ? 24 : 10);
                     HudKit.Reveal(HudKit.Scene.Magic, null, g.Icon, $"+{made} {ResourceText.Name(guild, dish.id, plural: made > 1)}", GuildBootstrap.QualityWord(done.Quality), new Color(1f, 0.72f, 0.32f), CraftingMinigameHud.StarsOf(done.Quality));
                     GuildSfx.PlayGachaChime(made > 1 ? Rarity.Rare : Rarity.Common);
                     hall.TellTradeLevel(MainJob.Cook, level);
                     Save();
-                }, g.Icon), level <= 0 && dish.elaborated ? NoTrade : guild.Copper < dish.cost ? NoCoffers : null, HudKit.Look.Gold));
+                }, g.Icon), level <= 0 && dish.elaborated ? NoTrade : guild.PlayerGear.RoomFor(dish.id) <= 0 ? GuildBootstrap.BagFullLine : guild.Copper < dish.cost ? NoCoffers : null, HudKit.Look.Gold));
         }
         hall.DrawGoods(page, goods, "");
     }

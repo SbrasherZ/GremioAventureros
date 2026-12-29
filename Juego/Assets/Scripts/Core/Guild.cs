@@ -133,6 +133,9 @@ namespace AdventurersGuild.Core
             return PlayerStats.Level - before;
         }
 
+        // No more levels for now: the top of the rank for the player's adventurer, the top of this version for the Boss.
+        public bool PlayerAtTopLevel => PlayerAdventurer is Adventurer me ? me.Level >= Adventurer.MaxLevel(me.Rank) : PlayerStats.Level >= BossXp.MaxLevel;
+
         // Adds secondary job experience to the active player character (PlayerAdventurer in adventurer mode, otherwise the Boss).
         // Returns job levels gained.
         public int GainPlayerJobExperience(GatherJob job, int amount)
@@ -241,6 +244,9 @@ namespace AdventurersGuild.Core
         public double RewardMultiplier => 1 + 0.2 * BuiltCount(Building.MissionBoard);
         public double Precision => Math.Min(1, 0.5 + 0.15 * BuiltCount(Building.AppraisalCrystal));
         public double Commission => Math.Min(0.4, 0.2 + 0.05 * BuiltCount(Building.Tavern));
+
+        // One more of this building would be paid for and add nothing to its rule.
+        public bool AtFullEffect(Building b) => b == Building.AppraisalCrystal ? Precision >= 1 : b == Building.Tavern && Commission >= 0.4;
 
         // Any mission accepts its own rank, one below and one above. An ascension, only those ready to ascend from its rank.
         public bool IsInjured(Adventurer a) => a != null && Day < a.InjuredUntilDay;
@@ -568,7 +574,7 @@ namespace AdventurersGuild.Core
 
         void RaiseDanger(Rank tier) => DungeonDanger[tier] = Math.Min(MaxDungeonDanger, DangerOf(tier) + DeathDangerStep);
 
-        void Injure(Adventurer a) => a.InjuredUntilDay = Day + InjuryDays;
+        internal void Injure(Adventurer a) => a.InjuredUntilDay = Day + InjuryDays;
 
         public int OutingBonus(Rank rank, bool down) =>
             down ? (int)(OutingContractBonus(rank) * DownedBonusShare) : OutingContractBonus(rank);
@@ -711,10 +717,13 @@ namespace AdventurersGuild.Core
         // Coins are split equally between the player and the companions.
         // Boss mode: resources to guild Stock, weapons to guild Storage.
         // Adventurer mode: weapons and resources go to PlayerGear backpack, overflow to PlayerStorage.
+        // Both: armour that did not fit the pack goes to the guild's armour store.
         // A lost or abandoned outing applies nothing.
         public OutingHaulDistribution ApplyOutingHaul(OutingHaul haul, bool won, IReadOnlyList<Adventurer> companions = null)
         {
             if (!won || haul == null) return new OutingHaulDistribution();
+            foreach (var piece in haul.Armour)
+                if (piece != null) ArmourStorage.Add(piece);
             if (AdventurerMode)
                 return OutingRules.DistributeAdventurerHaul(haul, PlayerAdventurer, companions, PlayerGear, PlayerStorage, Story);
             var shared = OutingRules.ShareHaulCopper(haul, companions);
@@ -725,6 +734,27 @@ namespace AdventurersGuild.Core
             foreach (var w in haul.Weapons)
                 if (w != null) Storage.Add(w);
             return shared;
+        }
+
+        // Something paid from the till that goes straight into the player's pack (a seal, a dish): returns the units that fitted.
+        // With no room, or without the money, nothing is charged and nothing is made.
+        public int PayIntoPack(int price, string id, int units = 1)
+        {
+            int made = Math.Min(units, PlayerGear.RoomFor(id));
+            if (made <= 0 || price < 0 || Copper < price) return 0;
+            Copper -= price;
+            return PlayerGear.AddResource(id, made, Story?.FindResource(id)?.Rarity ?? Rarity.Common);
+        }
+
+        // Something made in the hall: into the player's pack while it fits, the rest to the guild's stock, over its capacity if need be
+        // (an adventurer's, to his own storage, as in CarryHome).
+        public void PackOrStock(string id, int units)
+        {
+            if (string.IsNullOrEmpty(id) || units <= 0) return;
+            int packed = PlayerGear.AddResource(id, units, Story?.FindResource(id)?.Rarity ?? Rarity.Common);
+            if (packed >= units) return;
+            if (AdventurerMode) PlayerStorage.AddResource(id, units - packed);
+            else Add(Stock, id, units - packed);
         }
 
         // What the player carried back himself (an errand's surplus): into his own pack while it fits, the rest to the guild's

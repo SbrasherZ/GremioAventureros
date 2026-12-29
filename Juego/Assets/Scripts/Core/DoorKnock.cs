@@ -46,6 +46,14 @@ namespace AdventurersGuild.Core
             return sum - a.Grudges * GrudgeRegard;
         }
 
+        // Who knocks is the guild's own adventurer when there is no Boss: what counts is how the owner gets on with him.
+        public static int Regard(Guild guild, Adventurer owner)
+        {
+            if (owner == null || guild?.PlayerAdventurer == null) return Regard(owner);
+            int affinity = guild.RelationWithPlayer(owner);
+            return affinity >= Guild.FriendAffinity ? FriendRegard : affinity <= Guild.RivalAffinity ? RivalRegard : 0;
+        }
+
         public static KnockAnswer Answer(Home home, bool ownerAround, bool asleep, int regard, bool knockedToday)
         {
             if (home == null || home.Owner == null || home.ForSale) return KnockAnswer.NoKnock;
@@ -62,19 +70,14 @@ namespace AdventurersGuild.Core
         public static void RememberVisit(Adventurer owner, KnockAnswer k, int day, string place)
         {
             if (owner?.Memories == null) return;
-            switch (k)
+            Feeling? feeling = k switch
             {
-                case KnockAnswer.Welcome:
-                case KnockAnswer.Neutral:
-                case KnockAnswer.SleepyOpen:
-                    owner.Memories.Add(MemoryKind.BossVisit, Memory.BossId, place, day, Feeling.Affection, VisitWeight);
-                    break;
-                case KnockAnswer.Refused:
-                case KnockAnswer.SleepyRefused:
-                case KnockAnswer.AlreadyTalked:
-                    owner.Memories.Add(MemoryKind.BossVisit, Memory.BossId, place, day, Feeling.Grudge, VisitWeight);
-                    break;
-            }
+                KnockAnswer.Welcome or KnockAnswer.Neutral or KnockAnswer.SleepyOpen => Feeling.Affection,
+                KnockAnswer.Refused or KnockAnswer.SleepyRefused or KnockAnswer.AlreadyTalked => Feeling.Grudge,
+                _ => null,
+            };
+            // The same memory each time, with how the last visit went.
+            if (feeling is Feeling f) owner.Memories.Add(MemoryKind.BossVisit, Memory.BossId, place, day, f, VisitWeight).Feeling = f;
         }
     }
 }

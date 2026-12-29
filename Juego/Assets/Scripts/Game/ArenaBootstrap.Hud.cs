@@ -237,7 +237,7 @@ public sealed partial class ArenaBootstrap
             topRightBottom = DrawTopRightLine($"{ActiveOuting.Mission.Name} · {place} · {Loc.T("quedan", "left")} {alive}", w, s);
             topRightBottom = DrawTopRightLine(HaulLine(weaponsText), w, s, topRightBottom);
 
-            var near = outingState == OutingState.RoomActive ? NearestCaveProp() : null;
+            var near = CanExplore ? NearestCaveProp() : null;
             if (near != null)
             {
                 string prompt = near.Room.Kind switch
@@ -251,18 +251,18 @@ public sealed partial class ArenaBootstrap
                 };
                 if (prompt != null) DrawInteractPrompt(w, h, s, prompt);
             }
-            else if (outingState == OutingState.RoomActive && NearestClosedSecretDoor() >= 0)
+            else if (CanExplore && NearestClosedSecretDoor() >= 0)
             {
                 string prompt = secretHoldTime > 0
                     ? Loc.T($"Mantén E para abrir el pasaje ({secretHoldTime:0.0}/{CaveTuningGame.SecretOpenSeconds:0.0} s)", $"Hold E to open the passage ({secretHoldTime:0.0}/{CaveTuningGame.SecretOpenSeconds:0.0} s)")
                     : Loc.T("Mantén E para examinar la roca", "Hold E to examine the rock");
                 DrawInteractPrompt(w, h, s, prompt);
             }
-            else if (outingState == OutingState.RoomActive && NearestDroppedTorch() >= 0)
+            else if (CanExplore && NearestDroppedTorch() >= 0)
             {
                 DrawInteractPrompt(w, h, s, Loc.T("Pulsa E para recoger la antorcha", "Press E to pick up the torch"));
             }
-            else if (outingState == OutingState.RoomActive && !IsMining && NearestMineableVeinCell() is CaveVeinCellEntry veinCell)
+            else if (CanExplore && !IsMining && NearestMineableVeinCell() is CaveVeinCellEntry veinCell)
             {
                 string prompt = ActiveOuting.HasPickaxe
                     ? Loc.T($"Mantén E para minar ({VeinOreDisplayName(veinCell.Vein.Ore)})", $"Hold E to mine ({VeinOreDisplayName(veinCell.Vein.Ore)})")
@@ -495,8 +495,8 @@ public sealed partial class ArenaBootstrap
             float panelW = Mathf.Min(Mathf.Round(310f * s), w - margin * 2f);
             float innerW = panelW - UiTheme.Window.padding.horizontal;
             string body1 = Loc.T(
-                "Clic izq.: golpe (clics seguidos: cadena de 3)\nMantener clic izq.: cargar pesado, soltar: golpear\n(cargando, un giro rápido del ratón a un lado o arriba:\nel pesado sale desde ese lado)\n(ballesta de repetición: mantener = ráfaga hasta vaciar el cargador)\nArco: clic der. mantenido tensa; tensado, clic izq.\ndispara (mantener: tiro cargado); una flecha por tensada\nBallesta: clic izq. dispara; se carga sola después, caminando lento\nN: cambiar de flechas o virotes\nClic der. mantenido: guardia (al alzarla: parry a pesados;\nno con arco ni ballesta)\nEstrella dorada: alza la guardia al brillar más\nRoja: esquiva · Blanca: basta con bloquear\nEl rayo largo dice hacia dónde mirar\nCon guardia y escudo, clic izq.: golpe de escudo\nEspacio + dirección: paso rápido (solo Espacio: atrás)\nShift mantenido: correr (gasta un poco de resistencia)\nCtrl izq. mantenido: sigilo\nX: descansar (W: levantarse, doble W: rápido)\nU: enfundar o desenfundar (enfundada, un clic la saca)\nF: arrastrar a un compañero caído (junto a una fogata despierta)\nWASD y ratón: moverse y mirar",
-                "Left click: attack (tap chain: 3-hit combo)\nHold left click: charge heavy, release: strike\n(while charging, flick mouse sideways or up:\nheavy swings from that angle)\n(repeating crossbow: hold = burst until magazine empties)\nBow: hold right click to draw; left click fires\n(hold: power shot); one arrow per draw\nCrossbow: left click fires; reloads automatically while walking slowly\nN: switch arrows or bolts\nHold right click: guard (raising into a heavy parries;\nnot available with bow or crossbow)\nGold star: raise your guard as it shines brightest\nRed: dodge · White: just block\nThe long ray shows which side to look\nWhile guarding with a shield, left click: shield bash\nSpace + direction: quickstep (Space alone: backstep)\nHold Shift: sprint (spends stamina)\nHold Left Ctrl: stealth\nX: rest (W: stand up, double-tap W: fast rise)\nU: sheathe or draw weapon (when sheathed, clicking draws)\nF: drag a downed companion (wakes beside a campfire)\nWASD and mouse: move and look");
+                "Clic izq.: golpe (clics seguidos: cadena de 3)\nMantener clic izq.: cargar pesado, soltar: golpear\n(cargando, un giro rápido del ratón a un lado o arriba:\nel pesado sale desde ese lado)\n(ballesta de repetición: mantener = ráfaga hasta vaciar el cargador)\nArco: mantén clic der. hasta tensar y suéltalo para disparar\n(si lo mantienes más: tiro cargado); clic izq. cancela\nBallesta: clic izq. dispara; se carga sola después, caminando lento\nN: cambiar de flechas o virotes\nClic der. mantenido: guardia (al alzarla: parry a pesados;\nno con arco ni ballesta)\nEstrella dorada: alza la guardia al brillar más\nRoja: esquiva · Blanca: basta con bloquear\nEl rayo largo dice hacia dónde mirar\nCon guardia y escudo, clic izq.: golpe de escudo\nEspacio + dirección: paso rápido (solo Espacio: atrás)\nShift mantenido: correr (gasta un poco de resistencia)\nCtrl izq. mantenido: sigilo\nX: descansar (W: levantarse, doble W: rápido)\nU: enfundar o desenfundar (enfundada, un clic la saca)\nF: arrastrar a un compañero caído (junto a una fogata despierta)\nWASD y ratón: moverse y mirar",
+                "Left click: attack (tap chain: 3-hit combo)\nHold left click: charge heavy, release: strike\n(while charging, flick mouse sideways or up:\nheavy swings from that angle)\n(repeating crossbow: hold = burst until magazine empties)\nBow: hold right click until drawn, release to fire\n(hold longer: power shot); left click cancels\nCrossbow: left click fires; reloads automatically while walking slowly\nN: switch arrows or bolts\nHold right click: guard (raising into a heavy parries;\nnot available with bow or crossbow)\nGold star: raise your guard as it shines brightest\nRed: dodge · White: just block\nThe long ray shows which side to look\nWhile guarding with a shield, left click: shield bash\nSpace + direction: quickstep (Space alone: backstep)\nHold Shift: sprint (spends stamina)\nHold Left Ctrl: stealth\nX: rest (W: stand up, double-tap W: fast rise)\nU: sheathe or draw weapon (when sheathed, clicking draws)\nF: drag a downed companion (wakes beside a campfire)\nWASD and mouse: move and look");
             string panelC = PracticeArena ? Loc.T("\nC: personaje (nivel y estadísticas)", "\nC: character (level and stats)") : "";
             string body2 = (SkillsAvailable ? Loc.T($"1-5: habilidades de {DisplayText.Of(preset ?? AdventurerClass.Warrior)}\n", $"1-5: {DisplayText.Of(preset ?? AdventurerClass.Warrior)} skills\n") : "")
                 + (PracticeArena ? Loc.T("Alt + 1-8: armas (repetir: otra versión)\n1 espada y escudo · 2 dos armas · 3 a dos manos · 4 arco\n5 bastón · 6 ballesta de repetición · 7 varita y orbe\n8 grimorio y orbe\n", "Alt + 1-8: weapons (repeat: variant)\n1 sword & shield · 2 dual wield · 3 two-handed · 4 bow\n5 staff · 6 repeating crossbow · 7 wand & orb\n8 grimoire & orb\n") : "")

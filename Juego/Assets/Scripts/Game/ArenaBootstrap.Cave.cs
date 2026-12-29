@@ -1807,7 +1807,7 @@ public sealed partial class ArenaBootstrap
         }
 
         var k = UnityEngine.InputSystem.Keyboard.current;
-        if (k != null && Player.Alive && Player.InputEnabled && outingState == OutingState.RoomActive)
+        if (k != null && Player.Alive && Player.InputEnabled && CanExplore)
         {
             TickLivingDungeon();
             if (!k.eKey.isPressed) mineNeedsRelease = false;

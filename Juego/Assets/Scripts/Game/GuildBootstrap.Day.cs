@@ -131,10 +131,10 @@ public partial class GuildBootstrap
                 Log("La misión preparada cerró al amanecer");
             }
             int dungeons = dawn.Posted.Count(m => m.IsDungeon), night = dawn.Posted.Count(m => m.Night);
-            string line = $"Amanece el día {dawn.Day}: la Corona trae {dawn.Posted.Count} contratos ({dawn.Posted.Count - dungeons} encargos, {dungeons} mazmorras; {night} nocturnos)";
+            string line = $"Amanece el día {dawn.Day}: la Corona trae {SpanishText.Count(dawn.Posted.Count, "contrato", "contratos")} ({SpanishText.Count(dawn.Posted.Count - dungeons, "encargo", "encargos")}, {SpanishText.Count(dungeons, "mazmorra", "mazmorras")}; {SpanishText.Count(night, "nocturno", "nocturnos")})";
             if (dawn.Expired > 0) line += $" · vencieron {dawn.Expired} sin cumplir ({dawn.Reputation} de reputación)";
-            if (dawn.MerchantUnits > 0) line += $" · el mercader ambulante les compró a los aventureros {dawn.MerchantUnits} recursos por {Currency.Format(dawn.MerchantPaid)}";
-            if (dawn.Crafted > 0) line += $" · las tiendas fabricaron {dawn.Crafted} productos";
+            if (dawn.MerchantUnits > 0) line += $" · el mercader ambulante les compró a los aventureros {SpanishText.Count(dawn.MerchantUnits, "recurso", "recursos")} por {Currency.Format(dawn.MerchantPaid)}";
+            if (dawn.Crafted > 0) line += $" · las tiendas fabricaron {SpanishText.Count(dawn.Crafted, "producto", "productos")}";
             if (dawn.Recycled > 0) line += $" · la herrería fundió {dawn.Recycled} {(dawn.Recycled == 1 ? "arma" : "armas")}";
             if (dawn.Rent > 0) line += $" · alquiler de las tiendas: {Currency.Format(dawn.Rent)}";
             if (dawn.BossSalary > 0) line += $" · la Corona te pagó tu sueldo: {Currency.Format(dawn.BossSalary)}";
@@ -167,6 +167,7 @@ public partial class GuildBootstrap
             }
             SyncReceptionistWindows();
             RefreshBoards();
+            AwardTitles();
             Save();
         }
         else
@@ -220,8 +221,8 @@ public partial class GuildBootstrap
             var a = left[i];
             if (a == null) continue;
             var npc = System.Array.Find(allNpcs, n => n && n.Data == a);
-            if (npc) CleanupAndDestroyNpc(npc);
-            TellViewer(a, "deja el gremio: no es feliz acá"); // happiness at 0 (Core logs it)
+            if (npc) RemoveAdventurerNpc(a, npc, depositWeapons: false, walkOut: false, alreadyRemovedFromGuild: false); // whatever contract they were on comes back
+            TellViewer(a, "deja el gremio: no es feliz aquí"); // happiness at 0 (Core logs it)
         }
         RefreshTown();
     }

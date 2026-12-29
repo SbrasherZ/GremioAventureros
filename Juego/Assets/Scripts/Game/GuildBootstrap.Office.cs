@@ -161,9 +161,9 @@ public partial class GuildBootstrap
             if (shop != null)
             {
                 Say(Loc.T("Tienda", "Shop"), $"{DisplayText.Of(shop.Trade)} · " + Loc.T($"parcela {shop.Plot + 1}", $"plot {shop.Plot + 1}"));
-                Say(Loc.T("A la venta", "For sale"), Loc.T($"{shop.ShopForSale.Values.Sum()} cosas", $"{shop.ShopForSale.Values.Sum()} goods")
-                    + (shop.Weapons.Count > 0 ? Loc.T($", {shop.Weapons.Count} armas", $", {shop.Weapons.Count} weapons") : "")
-                    + (shop.Armour.Count > 0 ? Loc.T($", {shop.Armour.Count} piezas de armadura", $", {shop.Armour.Count} armour pieces") : ""));
+                Say(Loc.T("A la venta", "For sale"), Loc.T(SpanishText.Count(shop.ShopForSale.Values.Sum(), "cosa", "cosas"), SpanishText.Count(shop.ShopForSale.Values.Sum(), "good", "goods"))
+                    + (shop.Weapons.Count > 0 ? ", " + Loc.T(SpanishText.Count(shop.Weapons.Count, "arma", "armas"), SpanishText.Count(shop.Weapons.Count, "weapon", "weapons")) : "")
+                    + (shop.Armour.Count > 0 ? ", " + Loc.T(SpanishText.Count(shop.Armour.Count, "pieza de armadura", "piezas de armadura"), SpanishText.Count(shop.Armour.Count, "armour piece", "armour pieces")) : ""));
                 Say(Loc.T("Depósito", "Stockroom"), Loc.T($"{shop.ShopStock.Values.Sum()} de {Guild.ShopStockCap}", $"{shop.ShopStock.Values.Sum()} of {Guild.ShopStockCap}")
                     + (shop.Trade == Trade.Smith ? Loc.T($" · chatarra {shop.Scrap.Count} de {Guild.ScrapCapacity}", $" · scrap {shop.Scrap.Count} of {Guild.ScrapCapacity}") : ""));
             }
@@ -263,7 +263,7 @@ public partial class GuildBootstrap
         var list = new List<string>();
         if (guild.Rank >= Rank.S) return list;
         var next = guild.Rank + 1;
-        list.Add(Loc.T($"Contratos y mazmorras de rango {next}", $"Rank {next} contracts and dungeons"));
+        if (next <= Guild.MaxContractRank) list.Add(Loc.T($"Contratos y mazmorras de rango {next}", $"Rank {next} contracts and dungeons"));
         for (int level = 2; level <= CounterRules.MaxLevel; level++)
             if (CounterRules.Of(level).Rank == next) list.Add(Loc.T($"Mostrador de nivel {level}", $"Counter level {level}"));
         for (int t = Guild.MinReceptionistTier; t <= Guild.MaxReceptionistTierCap; t++)
@@ -420,8 +420,8 @@ public partial class GuildBootstrap
         Pile(0, Loc.T("Caja del gremio", "Guild coffers"), Currency.Format(guild.Copper), Loc.T("Paga contratos, muebles y pedidos", "Pays contracts, furniture and orders"), HudKit.Gold);
         Pile(1, Loc.T("Tu bolsa", "Your purse"), Currency.Format(guild.BossCopper), Loc.T($"+{Currency.Format(guild.BossSalary)} cada amanecer, de la Corona", $"+{Currency.Format(guild.BossSalary)} each dawn, from the Crown"), HudKit.Light);
         Pile(2, Loc.T("Recursos para vender", "Resources to sell"), guild.SaleValue > 0 ? Currency.Format(guild.SaleValue) : Loc.T("nada", "nothing"),
-            guild.SaleValue > 0 ? Loc.T($"{guild.StockUnits} {(guild.StockUnits == 1 ? "unidad" : "unidades")}, al precio de hoy", $"{guild.StockUnits} {(guild.StockUnits == 1 ? "unit" : "units")}, at today's price")
-            : guild.StockUnits > 0 ? Loc.T("Lo del almacén está a la venta en la tienda", "What is in storage is for sale at the shop") : Loc.T("El almacén está vacío", "Storage is empty"), HudKit.Light);
+            guild.SaleValue > 0 ? Loc.T($"{guild.SaleUnits} {(guild.SaleUnits == 1 ? "unidad" : "unidades")}, al precio de hoy", $"{guild.SaleUnits} {(guild.SaleUnits == 1 ? "unit" : "units")}, at today's price")
+            : guild.StockUnits > 0 ? Loc.T("Nada del almacén es para la Corona", "Nothing in storage is for the Crown") : Loc.T("El almacén está vacío", "Storage is empty"), HudKit.Light);
 
         y += h + P(20f);
         float hy = HudKit.Heading(page.x, y, w * 2f + gap, Loc.T("Pasar de tu bolsa a la caja", "From your purse to the coffers"));
@@ -575,7 +575,7 @@ public partial class GuildBootstrap
         int dawn = guild.SupplyCost(id), soon = guild.SupplyCost(id, true);
         Way(Loc.T("Al amanecer", "At dawn"), Loc.T($"{Currency.Format(dawn)} cada una", $"{Currency.Format(dawn)} each"), dawn * units, Loc.T("Pedir", "Order"), HudKit.Look.Gold, guild.SupplyBlocker(id, units), () => Order(false));
         Way(Loc.T("Urgente", "Urgent"), Loc.T($"en una hora, {Currency.Format(soon)} cada una", $"within the hour, {Currency.Format(soon)} each"), soon * units, Loc.T("Pedir", "Order"), HudKit.Look.Blue, guild.SupplyBlocker(id, units, true), () => Order(true));
-        Way(Loc.T("Cada día", "Every day"), daily > 0 ? Loc.T($"llegan {daily} cada amanecer", $"{daily} arrive each dawn") : Loc.T("mientras haya plata y lugar", "while there is coin and room"), dawn * (daily > 0 ? daily : units),
+        Way(Loc.T("Cada día", "Every day"), daily > 0 ? Loc.T($"llegan {daily} cada amanecer", $"{daily} arrive each dawn") : Loc.T("mientras haya monedas y lugar", "while there is coin and room"), dawn * (daily > 0 ? daily : units),
             daily > 0 ? Loc.T("Dejar", "Stop") : Loc.T("Repetir", "Repeat"), HudKit.Look.Blue, null, () => { guild.SetStandingOrder(id, daily > 0 ? 0 : units); Save(); });
     }
 
@@ -609,7 +609,7 @@ public partial class GuildBootstrap
         CheckLine(top, Loc.T("También legendarias y míticas", "Legendary and mythic too"), guild.BuyTopWeapons);
 
         y = HudKit.Heading(page.x, y + h + P(16f), page.width, Loc.T("Recursos: toca uno para dejar de comprarlo o volver a comprarlo", "Resources: click one to stop or resume buying it"));
-        var rows = ResourceRows();
+        var rows = ResourceRows().FindAll(r => !Guild.IsGoods(r)); // tools and books are nobody's to hand in
         if (rows.Count == 0) HudKit.Note(page.x, y, page.width, Loc.T("El almacén todavía no tiene recursos.", "No resources in storage yet."), size: 15f);
         buybackScroll = DrawThings(new Rect(page.x, y, page.width, page.yMax - y), buybackScroll, 8, 146f, rows.Count, (i, r) =>
         {
@@ -627,7 +627,7 @@ public partial class GuildBootstrap
                 Save();
             }
             HudKit.Tip(r, name, Loc.T($"En el almacén: {units}\nLa Corona paga {Currency.Format(guild.PriceToday(res))} por unidad\nEl gremio paga {Currency.Format(guild.BuyPrice(res))} a quien lo trae", $"In storage: {units}\nThe Crown pays {Currency.Format(guild.PriceToday(res))} each\nThe guild pays {Currency.Format(guild.BuyPrice(res))} to whoever brings it")
-                + (use == ResourceUse.Shop ? Loc.T("\nEstá a la venta en la tienda: se quita desde allá.", "\nIt is for sale at the shop: remove it there.") : ""));
+                + (use == ResourceUse.Shop ? Loc.T("\nEstá a la venta en la tienda: se quita desde allí.", "\nIt is for sale at the shop: remove it there.") : ""));
         });
     }
 
