@@ -237,8 +237,9 @@ public sealed partial class ArenaBootstrap
             topRightBottom = DrawTopRightLine($"{ActiveOuting.Mission.Name} · {place} · {Loc.T("quedan", "left")} {alive}", w, s);
             topRightBottom = DrawTopRightLine(HaulLine(weaponsText), w, s, topRightBottom);
 
-            var near = outingState == OutingState.RoomActive ? NearestCaveProp() : null;
-            if (near != null)
+            var near = CanExplore ? NearestCaveProp() : null;
+            if (CanExplore && LivingNodePrompt() is string nodePrompt) DrawInteractPrompt(w, h, s, nodePrompt);
+            else if (near != null)
             {
                 string prompt = near.Room.Kind switch
                 {
@@ -251,18 +252,18 @@ public sealed partial class ArenaBootstrap
                 };
                 if (prompt != null) DrawInteractPrompt(w, h, s, prompt);
             }
-            else if (outingState == OutingState.RoomActive && NearestClosedSecretDoor() >= 0)
+            else if (CanExplore && NearestClosedSecretDoor() >= 0)
             {
                 string prompt = secretHoldTime > 0
                     ? Loc.T($"Mantén E para abrir el pasaje ({secretHoldTime:0.0}/{CaveTuningGame.SecretOpenSeconds:0.0} s)", $"Hold E to open the passage ({secretHoldTime:0.0}/{CaveTuningGame.SecretOpenSeconds:0.0} s)")
                     : Loc.T("Mantén E para examinar la roca", "Hold E to examine the rock");
                 DrawInteractPrompt(w, h, s, prompt);
             }
-            else if (outingState == OutingState.RoomActive && NearestDroppedTorch() >= 0)
+            else if (CanExplore && NearestDroppedTorch() >= 0)
             {
-                DrawInteractPrompt(w, h, s, Loc.T("Pulsa E para recoger la antorcha", "Press E to pick up the torch"));
+                DrawInteractPrompt(w, h, s, PickUpTorchPrompt);
             }
-            else if (outingState == OutingState.RoomActive && !IsMining && NearestMineableVeinCell() is CaveVeinCellEntry veinCell)
+            else if (CanExplore && !IsMining && NearestMineableVeinCell() is CaveVeinCellEntry veinCell)
             {
                 string prompt = ActiveOuting.HasPickaxe
                     ? Loc.T($"Mantén E para minar ({VeinOreDisplayName(veinCell.Vein.Ore)})", $"Hold E to mine ({VeinOreDisplayName(veinCell.Vein.Ore)})")
@@ -342,9 +343,11 @@ public sealed partial class ArenaBootstrap
     // One line below the E prompt's place, so both can show at the campfire.
     void DrawDownedPrompt(float w, float h, float s)
     {
-        if (outingState == OutingState.RoomActive && DownedPrompt() is string prompt)
+        if (CanExplore && DownedPrompt() is string prompt)
             DrawInteractPrompt(w, h + Mathf.Round(52f * s), s, prompt);
     }
+
+    static string PickUpTorchPrompt => Loc.T("Pulsa E para recoger la antorcha", "Press E to pick up the torch");
 
     void DrawInteractPrompt(float w, float h, float s, string prompt) => HudKit.Prompt(w * 0.5f, h * 0.5f + Mathf.Round(36f * s), prompt);
 
@@ -510,10 +513,12 @@ public sealed partial class ArenaBootstrap
                           + Loc.T("\nH: controles · Tab: inventario · O: números", "\nH: controls · Tab: inventory · O: numbers") + panelC + Loc.T("\nEsc: pausa (volver al gremio)", "\nEsc: pause (return to guild)")
                         : ActiveOuting != null
                             ? Loc.T("E: hoguera / cofre / núcleo / pasaje / minar veta\nT: antorcha · H: controles\nTab: inventario · O: números", "E: campfire / chest / core / passage / mine vein\nT: torch · H: controls\nTab: inventory · O: numbers") + panelC + Loc.T("\nEsc: pausa (abandonar salida: vuelve al tablón)", "\nEsc: pause (abandon outing: back to board)")
+                        : InSiege
+                            ? Loc.T("H: controles · Tab: inventario · O: números\nEsc: pausa · K: retirarse (cuenta como derrota)", "H: controls · Tab: inventory · O: numbers\nEsc: pause · K: retreat (counts as a defeat)")
                             : Loc.T("F1 un slime · F2 tres slimes · F3 goblins\nF4 lobos · F5 mixta · G mixta nueva · F6 jefe · F7 chamán\nR: reiniciar oleada · O: números · H: controles\nTab: inventario (con tu personaje)\nV: duelo de aventureros (repetir: otro)\nB: Duelo con habilidades (repetir: otro)\nP: aliados · J: encargo de bosque · M: pradera (prueba) · L: cripta (prueba)\nC: personaje (nivel y estadísticas)\nEsc: soltar el ratón · K: volver al gremio", "F1 one slime · F2 three slimes · F3 goblins\nF4 wolves · F5 mixed · G new mixed · F6 boss · F7 shaman\nR: reset wave · O: numbers · H: controls\nTab: inventory (with your character)\nV: adventurer duel (repeat: another)\nB: Skill duel (repeat: another)\nP: allies · J: forest errand · M: meadow (test) · L: crypt (test)\nC: character (level and stats)\nEsc: release mouse · K: return to guild"));
 
             string ctrlTitle = Loc.T("Controles", "Controls");
-            string ctrlSub = Loc.T("ARENA DE COMBATE (prototipo)", "COMBAT ARENA (prototype)");
+            string ctrlSub = PracticeArena ? Loc.T("ARENA DE COMBATE (prototipo)", "COMBAT ARENA (prototype)") : "";
             float titleH = UiTheme.WindowTitle.CalcHeight(new GUIContent(ctrlTitle), innerW);
             float subH = UiTheme.WindowSmall.CalcHeight(new GUIContent(ctrlSub), innerW);
             float b1H = UiTheme.WindowSmall.CalcHeight(new GUIContent(body1), innerW);
@@ -523,7 +528,7 @@ public sealed partial class ArenaBootstrap
             var panelRect = new Rect(w - panelW - margin, topY, panelW, panelH);
             GUILayout.BeginArea(panelRect, UiTheme.Window);
             GUILayout.Label(ctrlTitle, UiTheme.WindowTitle);
-            GUILayout.Label(ctrlSub, UiTheme.WindowSmall);
+            if (ctrlSub != "") GUILayout.Label(ctrlSub, UiTheme.WindowSmall);
             GUILayout.Label(body1, UiTheme.WindowSmall);
             GUILayout.Label(body2, UiTheme.WindowSmall);
             GUILayout.EndArea();
