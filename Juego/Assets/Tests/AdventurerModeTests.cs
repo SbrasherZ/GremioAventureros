@@ -350,5 +350,34 @@ namespace AdventurersGuild.Core.Tests
             Assert.IsFalse(Guild.IsChatViewer(npc));
             Assert.IsFalse(Guild.IsChatViewer(null));
         }
+
+        // The board used to hand over rank E contracts that the reception then refused every single time.
+        [Test]
+        public void TheReceptionAlwaysRefusesARankAboveOneOfTheGroup()
+        {
+            var g = new Guild();
+            var me = new Adventurer("Yo") { ViewerId = Guild.PlayerViewerId };
+            g.Adventurers.Add(me);
+            var party = new System.Collections.Generic.List<Adventurer> { me, new Adventurer("A") { Rank = Rank.E, Level = 20 }, new Adventurer("B") { Rank = Rank.E, Level = 20 } };
+            foreach (ReceptionPolicy policy in System.Enum.GetValues(typeof(ReceptionPolicy)))
+                foreach (var rank in new[] { Rank.F, Rank.E })
+                {
+                    g.Policy = policy;
+                    var m = new Mission("Mazmorra", rank, true, 100);
+                    Assert.AreEqual(!g.ReviewWithoutBoss(party, m, 0, 3).Approve, g.ReceptionAlwaysRefuses(me, m), $"{policy} {rank}");
+                }
+        }
+
+        [Test]
+        public void TheTopOfTheRankStopsThePlayersExperience()
+        {
+            var g = new Guild();
+            var me = new Adventurer("Yo") { ViewerId = Guild.PlayerViewerId };
+            g.Adventurers.Add(me);
+            Assert.IsFalse(g.PlayerAtTopLevel);
+            me.Level = Adventurer.MaxLevel(Rank.F);
+            Assert.IsTrue(g.PlayerAtTopLevel);
+            Assert.AreEqual(0, g.GainPlayerExperience(100000));
+        }
     }
 }

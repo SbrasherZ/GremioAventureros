@@ -77,7 +77,7 @@ public sealed partial class ArenaBootstrap
                 Player.UseSkillSet(SkillChoice.Order(c, BossSkillPicks), SkillChoice.Clean(c, BossSkillPicks).Count);
             inventorySkillKey = skillKey;
             if (BossStats != null) Player.UpdateStats(BossStats.Copy());
-            Player.EquipBoss(BossGear);
+            Player.EquipBoss(BossGear, sameFight: true);
             SyncPlayerTorchFromGear(inventoryHadTorchBefore);
             inventoryHadTorchBefore = HasActiveTorchInHand;
         }

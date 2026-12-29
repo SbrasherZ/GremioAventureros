@@ -60,6 +60,17 @@ public class MainMenuCreatorFlowTests : GuildSceneFixture
         }
     }
 
+    // Closing the window halfway through the first character used to leave a guild nobody founded in the slot.
+    [UnityTest, Timeout(60000)]
+    public IEnumerator ClosingTheGameInTheFirstCreatorSavesNothing()
+    {
+        Saves.Json = null;
+        Game.OpenCreator(fromPause: false);
+        yield return null;
+        Game.Save(); // what quitting calls
+        Assert.IsNull(Saves.Json, "a guild nobody founded was saved");
+    }
+
     [UnityTest, Timeout(60000)]
     public IEnumerator ConfirmCreateCharacterAlwaysStartsFreshDayOneMorningGuild()
     {

@@ -38,7 +38,7 @@ public partial class GuildBootstrap
             var a = npc.Data;
             if (npc.PlayerAvatar || a == null || !Guild.IsDiscontent(a) || discontentSaid.Contains(a)) continue;
             discontentSaid.Add(a);
-            ShowBubble(npc, a.Happiness <= 0 ? LoyalStayLine : $"Ando {DiscontentWord(a)} con este gremio...", DiscontentBubbleSeconds);
+            ShowBubble(npc, a.Happiness <= 0 && !guild.WantsToLeave(a) ? LoyalStayLine : $"Ando {DiscontentWord(a)} con este gremio...", DiscontentBubbleSeconds);
             Log($"{a.ShownName} anda {DiscontentWord(a)} (felicidad {a.Happiness})", LogTab.Social, actor: a);
             TellViewer(a, $"anda {DiscontentWord(a)} con el gremio (felicidad {a.Happiness})");
         }

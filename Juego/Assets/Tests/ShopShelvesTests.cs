@@ -171,5 +171,19 @@ namespace AdventurersGuild.Core.Tests
             g.Storage.Add(WeaponGenerator.Generate(WeaponFamily.Sword, seed + 10, null, Rarity.Common));
             return g;
         }
+
+        // Paid for eight hours, and the shelves were as empty on the return: a dawn, or the end of her shift, in the middle
+        // of the outing lost all her work.
+        [TestCase(1.0, 7.0, TestName = "AcrossADawnTheReceptionistFillsTheShelves")]
+        [TestCase(8.0, 9.0, TestName = "TheHoursBeforeHerShiftEndsFillTheShelves")]
+        public void TheReceptionistFillsTheShelvesWhileTheBossIsOut(double from, double hours)
+        {
+            var g = new Guild { Copper = 10000, Day = 5, DayTime = Guild.TimeAt(from) };
+            g.Stock["piel_lobo"] = 60;
+            g.Listings["piel_lobo"] = 10;
+            Assert.IsTrue(g.HireReceptionist(0, new Random(1)));
+            g.Advance(hours * Guild.HourSeconds, new Random(1), (r, d, n) => "Contrato");
+            Assert.AreEqual(ShopTuning.SlotUnits, g.OnShelf("piel_lobo"));
+        }
     }
 }

@@ -8,7 +8,7 @@ public sealed class MannequinPanel : GuildPanel
 {
     public MannequinPanel(GuildBootstrap hall) : base(hall) { }
 
-    const float MannequinReach = 2.4f;
+    internal const float MannequinReach = 2.4f;
     Transform activeMannequin;
     GameObject mountedPreview;
     Weapon previewed; // what mountedPreview shows
@@ -24,7 +24,7 @@ public sealed class MannequinPanel : GuildPanel
             if (stand || guild.MannequinWeapon == null) MountWeaponOnMannequin(stand, guild.MannequinWeapon);
         }
         if (k == null || CraftingMinigameHud.IsOpen) return;
-        if (k.eKey.wasPressedThisFrame && hall.CanOpenPanel && hall.NearestPiece(FurnitureType.DisplayMannequin, MannequinReach) is Transform man
+        if (k.eKey.wasPressedThisFrame && hall.CanOpenPanel && hall.LookedAtPiece(FurnitureType.DisplayMannequin) is Transform man
             && hall.OpenPanel(GuildBootstrap.Panel.Mannequin)) activeMannequin = man;
     }
 
