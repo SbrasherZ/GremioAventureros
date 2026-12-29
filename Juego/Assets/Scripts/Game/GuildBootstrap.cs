@@ -980,13 +980,13 @@ public partial class GuildBootstrap : MonoBehaviour
         return best;
     }
 
-    // An open adventurer card frees the mouse for its buttons and holds the camera still; walking still works (and walking
+    // An open adventurer card (or the plaque, F8) frees the mouse for its buttons and holds the camera still; walking still works (and walking
     // away closes it). Re-checked every frame because a menu opened over the card locks the cursor again when it closes.
     bool sheetCursorFreed;
 
     void SyncSheetCursor()
     {
-        bool want = inspectedNpc != null;
+        bool want = inspectedNpc != null || showAdventurerCard;
         if (want && Cursor.lockState != CursorLockMode.None)
         {
             Cursor.lockState = CursorLockMode.None;
@@ -1023,7 +1023,8 @@ public partial class GuildBootstrap : MonoBehaviour
     void UpdateNpcSheet(Keyboard keyboard)
     {
         if (!keyboard.eKey.wasPressedThisFrame) return;
-        if (NearGate() || (AtCounter && HasCounterRequest) || AtBossChair || AtMailbox || AtStorage || AtShopCounter || AtMissionBoard || AtWell || AtSummoningCircle || AtCampfire || AtAlchemyFacing || NearbyShop() != null || NearbyOpenHouseDoor(out _) != null) return;
+        // Only what the prompt offers E for: with the back to the fire or the counter it says "Ver estado", and that is what E does.
+        if (NearGate() || (BossRole && AtCounterFacing) || AtBossChair || AtMailbox || AtStorage || AtShopCounterFacing || AtMissionBoard || AtWell || AtSummoningCircle || AtCampfireFacing || AtAlchemyFacing || NearbyShop() != null || NearbyOpenHouseDoor(out _) != null) return;
         if (inspectedNpc != null)
         {
             inspectedNpc = null;
@@ -1927,6 +1928,7 @@ public partial class GuildBootstrap : MonoBehaviour
         if (!GuildHall.HallBoard || !GuildHall.HasCounterPlaced)
         {
             npc.Pending = AdventurerNpc.Order.None;
+            TellViewer(npc.Data, NoBoardNote);
             npc.Rest();
             return;
         }
