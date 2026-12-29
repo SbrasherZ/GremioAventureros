@@ -145,7 +145,7 @@ public partial class GuildBootstrap
         return new Good
         {
             Id = GoodId(where, w), Icon = GearIcons.OfWeapon(w), Name = DisplayText.WeaponName(w), Rarity = WeaponModel.RarityColor[(int)w.Rarity],
-            Kind = Loc.T($"{DisplayText.Of(w.Rarity)} · {DisplayText.MetalOf(w.Rarity)}\nDaño {w.Damage}", $"{DisplayText.Of(w.Rarity)} · {DisplayText.MetalOf(w.Rarity)}\nDamage {w.Damage}"),
+            Kind = Loc.T($"{DisplayText.Of(w.Rarity)} · {DisplayText.MetalOf(w.Rarity)}\nDaño {WeaponHistoryRules.EffectiveDamage(w)}", $"{DisplayText.Of(w.Rarity)} · {DisplayText.MetalOf(w.Rarity)}\nDamage {WeaponHistoryRules.EffectiveDamage(w)}"),
             Text = string.Join("\n", new[] { DisplayText.Traits(w) }.Concat(GearText.WeaponMagicLines(w).Select(l => l.text)))
                 + (hidden ? "" : "\n" + (w.AppraisedValue is int v ? Loc.T($"Tasada en ≈{Currency.Format(v)}", $"Appraised at ≈{Currency.Format(v)}") : Loc.T("Sin tasar", "Not appraised"))),
         };
@@ -156,7 +156,7 @@ public partial class GuildBootstrap
         Id = GoodId(where, piece), Icon = GearIcons.Of(piece), Name = GearText.Name(piece), Rarity = GearText.RarityColor(piece),
         Kind = $"{DisplayText.Of(piece.Rarity)}\n{GearText.TypeLine(piece)}",
         Text = string.Join("\n", GearText.StatLines(piece).Concat(GearText.PassiveLines(piece).Select(l => l.text)))
-            + (string.IsNullOrEmpty(piece.Maker) ? "" : "\n" + GearText.MakerLine(piece)) + Loc.T($"\nVale ≈{Currency.Format(Guild.ArmourValue(piece))}", $"\nWorth ≈{Currency.Format(Guild.ArmourValue(piece))}"),
+            + Loc.T($"\nVale ≈{Currency.Format(Guild.ArmourValue(piece))}", $"\nWorth ≈{Currency.Format(Guild.ArmourValue(piece))}"),
     };
 
     // making: on a workshop's page it is one thing, and where it is sold or made goes without saying.
