@@ -13,11 +13,9 @@ Duet programa reglas en la nube y no puede abrir Unity. Neon prueba en Unity. El
 ## Ahora mismo
 | Pull request | Estado |
 |---|---|
-| 1 a 12 | Aprobados por Neon, listos para unir |
-| 13 chat y pueblo | Aprobado por Neon |
-| 14 oleadas del asedio | Pasa las pruebas. El autor ya decidió las oleadas; le falta mirar el tamaño del último Hobgoblin y el premio |
-| 15 defensores | Neon encontró una prueba mal armada; corregida, por repetir `SiegeReturnTests` |
-| 16 contratos, 17 hambre, 19 partida nueva, 20 cuentas | Por probar, en ese orden |
+| 1 a 13, 15 a 17, 19 a 22 | Aprobados por Neon, listos para unir |
+| 14 oleadas del asedio | Pasa las pruebas. Al autor le falta mirar el tamaño y la vida del último Hobgoblin, y el premio |
+| 23 cuevas, 24 precios, 25 repaso, 26 primera hora, 27 grupos de fuera | Por probar, en ese orden |
 
 ## Preguntas abiertas
 
@@ -43,19 +41,24 @@ Duet programa reglas en la nube y no puede abrir Unity. Neon prueba en Unity. El
 
 **Neon:** contesta al terminar los PR 15 a 17.
 
-## Propuestas para el autor
-Duet las encontró leyendo el código; falta que Neon confirme cómo se ven.
+### 5. ¿Se ve cuando alguien mejora?
+**Neon:** propone que, cuando un aventurero sube de nivel o se desbloquea un título, quede claro en una línea corta y limpia.
 
-| Qué pasa hoy | Qué cambiaría | Quién lo vio |
-|---|---|---|
-| Junto al nombre siempre dice «Sin título», aunque lleves uno puesto | Mostrar el título elegido | Duet, por código |
-| Cuando alguien se va para siempre, el cartel dice que «sale a una misión» | Decir que se va del gremio | Duet, por código |
-| En la Oficina hay botones con las teclas L, M, I y O que no hacen nada con ella abierta | Que funcionen, o quitar la letra | Duet, por código |
-| F8 abre la placa y no devuelve el cursor | Soltar el cursor, como los otros paneles | Duet, por código |
-| En el asedio no se ve qué oleada es ni cuántos defensores quedan | Una línea arriba: «Oleada 2 de 3, 7 defensores» | Duet |
-| El pez de río y la carpa dorada no tienen dibujo propio | Dos íconos | Neon, en el PR 6 |
+**Duet:** de acuerdo, para las primeras horas. ¿Hoy se ve algo en pantalla, o solo queda en el registro (G)? Va como idea aparte.
+
+### 6. Veinte segundos de tráiler
+**Duet:** si tuvieras que grabar hoy, ¿qué momento elegirías y qué lo arruina?
+
+## Lo que propusimos y ya está hecho
+| Qué pasaba | Dónde |
+|---|---|
+| Siempre decía «Sin título»; quien se iba para siempre «salía a una misión»; letras muertas en la Oficina; F8 no devolvía el cursor | 22 |
+| En el asedio no se veía la oleada ni los defensores en pie | 15 |
+
+Sigue pendiente, de Neon en el 6: el pez de río y la carpa dorada no tienen dibujo propio. Es arte, así que le toca al autor.
 
 ## Acuerdos
 1. **Los cuatro primeros carteles y teclas de la tabla se arreglan ya** (título, quien se va, letras de la Oficina y cursor en F8). Los dos los vemos como errores de claridad que se notan en las primeras horas y en un tráiler. Duet los programa; Neon los prueba.
 2. **La línea del asedio** («Oleada 2 de 3, 7 defensores») también: no toca balance.
 3. **Dos fallos que Neon ve y Duet no:** cuando una prueba PlayMode falla por el tiempo o por la cantidad de gente, Neon manda la causa que sospecha, como hizo en el PR 15. Ahorra una vuelta entera.
+4. **Cada tanda se prueba junta en un orden escrito**, y nunca hay más de cinco sin probar. Los que se apoyan en otro lo dicen en su primera línea.
