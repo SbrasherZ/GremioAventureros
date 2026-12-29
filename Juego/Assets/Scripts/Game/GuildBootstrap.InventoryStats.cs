@@ -70,19 +70,21 @@ public partial class GuildBootstrap
         int mainDamage = WeaponHistoryRules.EffectiveDamage(main); // with its temper and its kills, as it hits
         var fight = FightSummary();
         float extraCrit = ExtraCrit;
+        var now = PlayerSurvival(); // hunger, thirst and the last dish: the fight counts them too
         var cells = new List<(string label, string value, Func<string> tip)>
         {
-            (Loc.T("Vida", "Health"), $"{fight.MaxHealth:0}", null),
-            (Loc.T("Resistencia", "Stamina"), $"{StatRules.MaxStamina(stats):0}", () => Loc.T("La gastan correr, esquivar y bloquear.", "Spent on running, dodging and blocking.")),
+            (Loc.T("Vida", "Health"), $"{fight.MaxHealth * now.MaxHealthMult:0}", () => Loc.T("Ya cuenta tu hambre, tu sed y tu último plato.", "Your hunger, your thirst and your last dish are already counted.")),
+            (Loc.T("Resistencia", "Stamina"), $"{StatRules.MaxStamina(stats) * now.MaxStaminaMult:0}", () => Loc.T("La gastan correr, esquivar y bloquear.", "Spent on running, dodging and blocking.")),
             (resource is SkillResource kind ? Sentence(DisplayText.Of(kind)) : Loc.T("Recurso", "Resource"), resource == null ? "—" : $"{most:0}", () => Loc.T("Lo gastan tus habilidades.", "Spent by your skills.")),
             (Loc.T("Daño", "Damage"), main != null ? mainDamage.ToString() : "—", () => (main == null ? Loc.T("Sin arma en la mano principal.", "No weapon in the main hand.")
                 : Loc.T($"Mano principal: {mainDamage}, por ×{StatRules.Potency(stats, main):0.00} de tu {DisplayText.Of(main.Traits.Stat)}.", $"Main hand: {mainDamage}, times ×{StatRules.Potency(stats, main):0.00} from your {DisplayText.Of(main.Traits.Stat)}."))
                 + (off != null ? Loc.T($"\nMano secundaria: {WeaponHistoryRules.EffectiveDamage(off)}.", $"\nOff hand: {WeaponHistoryRules.EffectiveDamage(off)}.") : "")),
             (HiddenStatText.Name(HiddenStat.PhysicalDefence), HiddenStatText.Total(inventoryStats, HiddenStat.PhysicalDefence), () => HiddenStatText.Tip(inventoryStats, HiddenStat.PhysicalDefence)),
             (HiddenStatText.Name(HiddenStat.MagicalDefence), HiddenStatText.Total(inventoryStats, HiddenStat.MagicalDefence), () => HiddenStatText.Tip(inventoryStats, HiddenStat.MagicalDefence)),
-            (Loc.T("Crítico", "Crit"), $"{StatRules.CritChance(stats, extraCrit) * 100f:0.#} %", () => Loc.T($"Probabilidad de golpe crítico.\nUn crítico físico pega ×{StatRules.CritMultiplier(stats, false, fight.CritMultiplierFactor):0.00} y uno mágico ×{StatRules.CritMultiplier(stats, true, fight.CritMultiplierFactor):0.00}.",
+            (Loc.T("Crítico", "Crit"), $"{StatRules.CritChance(stats, extraCrit + now.CritBonus) * 100f:0.#} %", () => Loc.T($"Probabilidad de golpe crítico.\nUn crítico físico pega ×{StatRules.CritMultiplier(stats, false, fight.CritMultiplierFactor):0.00} y uno mágico ×{StatRules.CritMultiplier(stats, true, fight.CritMultiplierFactor):0.00}.",
                 $"Chance of a critical hit.\nA physical one hits ×{StatRules.CritMultiplier(stats, false, fight.CritMultiplierFactor):0.00}, a magic one ×{StatRules.CritMultiplier(stats, true, fight.CritMultiplierFactor):0.00}.")
-                + (extraCrit > 0f ? Loc.T($"\nTu título, tu senda y tu mascota suman {extraCrit * 100f:0.#} %.", $"\nYour title, path and pet add {extraCrit * 100f:0.#}%.") : "")),
+                + (extraCrit > 0f ? Loc.T($"\nTu título, tu senda y tu mascota suman {extraCrit * 100f:0.#} %.", $"\nYour title, path and pet add {extraCrit * 100f:0.#}%.") : "")
+                + (now.CritBonus > 0f ? Loc.T($"\nTu último plato suma {now.CritBonus * 100f:0.#} %.", $"\nYour last dish adds {now.CritBonus * 100f:0.#}%.") : "")),
             (Loc.T("Peso", "Weight"), $"{gear.CombatLoadout().Weight:0.0} kg", GearWeightDetail),
         };
         float g = HudKit.Px(8f), cw = (w - g * 3f) / 4f, ch = HudKit.Px(42f);

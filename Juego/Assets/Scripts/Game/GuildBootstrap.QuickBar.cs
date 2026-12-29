@@ -25,6 +25,7 @@ public partial class GuildBootstrap
         ArenaBootstrap.BossGuild = null;
         if (away == null || guild == null || away == guild) return false;
         guild.AdoptBossFrom(away);
+        Paper.Follow();
         if (away.PlayerLook != null)
         {
             if (guild.PlayerLook == null)

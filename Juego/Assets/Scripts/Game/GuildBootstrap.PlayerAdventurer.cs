@@ -494,6 +494,7 @@ public partial class GuildBootstrap
         GUILayout.EndHorizontal();
         GUILayout.EndVertical();
         GUILayout.EndArea();
+        topHudBottomY = rect.yMax;
     }
 
     // ---- The approved request: the player goes out with the group ---------------------------------------------------

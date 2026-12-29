@@ -776,6 +776,7 @@ public partial class GuildBootstrap
     const float MoonLightElevation = 35f, MoonFullIntensity = 0.3f, MoonNewIntensity = 0.15f;
     const float CloudSunDimStart = 0.4f, CloudSunDimMax = 0.55f;
     const float RainAmbientDimMax = 0.3f, RainFogEndShrinkMax = 0.45f;
+    const float MistStart = 25f, MistEnd = 380f; // metres: an autumn rain comes with mist (WeatherDay.Fog)
     const float ManaLampDayEmissionScale = 0.45f, ManaLampNightEmissionScale = 1.25f;
     const float LightningSunBoost = RainFx.LightningSunBoost;
     static readonly Color MoonLightColor = new Color(0.62f, 0.70f, 1f);
@@ -969,7 +970,7 @@ public partial class GuildBootstrap
         skyPainter.Paint(sunDir, f, guild.Season, daySeed, cover, rain, darkClouds, bloodMoon, moonPhase);
 
         var viewCam = cam ? cam : GraphicsApplier.ActiveCamera is Camera active && active ? active.transform : null;
-        bool sheltered = viewCam && GuildHall.IsInBuilding(viewCam.position);
+        bool sheltered = viewCam && (GuildHall.IsInBuilding(viewCam.position) || IsInTownHouse(viewCam.position));
         rainFx.Set(rain, weather == Weather.Storm, sheltered);
         float flash = rainFx.FlashIntensity;
 
@@ -1006,7 +1007,10 @@ public partial class GuildBootstrap
         Color fogCol = fogBase * tint;
         Color fogNow = Color.Lerp(fogCol, RainFogGrey * tint, rain);
         if (!RenderSettings.fogColor.Equals(fogNow)) RenderSettings.fogColor = fogNow;
-        float fogEnd = Territory.FogEnd * (1f - RainFogEndShrinkMax * rain); // Territory sets the town fog in its Start
+        float mist = guild.WeatherToday?.Fog == true ? rain : 0f;
+        float fogStart = Mathf.Lerp(Territory.FogStart, MistStart, mist); // Territory sets the town fog in its Start
+        float fogEnd = Mathf.Lerp(Territory.FogEnd * (1f - RainFogEndShrinkMax * rain), MistEnd, mist);
+        if (RenderSettings.fogStartDistance != fogStart) RenderSettings.fogStartDistance = fogStart;
         if (RenderSettings.fogEndDistance != fogEnd) RenderSettings.fogEndDistance = fogEnd;
         float lamp = Mathf.Lerp(a.lamps, b.lamps, t);
         foreach (var pair in lamps)

@@ -778,6 +778,7 @@ public partial class GuildBootstrap
         var inner = new Rect(boxRect.x + UiTheme.Window.padding.left, boxRect.y + UiTheme.Window.padding.top, textW, Mathf.Max(16f, boxRect.height - padV));
         GUI.Label(inner, content, viewerNoticeStyle);
         GUI.contentColor = prevColor;
+        topHudBottomY = boxRect.yMax;
     }
 
     // F2: the simulated chat for manual testing. While open the cursor is free for the text field and the game ignores keys and mouse.

@@ -8,6 +8,7 @@ using UnityEngine;
 public partial class GuildBootstrap
 {
     const float HudMargin = 14f;                   // pixels at interface scale 1, like every size below
+    const float ClockHeight = 46f;
     const float NeedRowHeight = 42f, NeedRowGap = 11f, NeedDial = 46f, NeedRowText = 176f;
     const int NeedRowsMax = 5;
     const float PatienceShort = 0.25f;             // share of the wait left under which its ring turns red
@@ -33,22 +34,35 @@ public partial class GuildBootstrap
 
     void DrawTopHud()
     {
-        topHudBottomY = TopHudMargin; // the centre of the top is free unless the player has a hint
+        // The centre of the top: the invasion's notice, the player's hint, an invitation, a viewer's notice and the banner, each
+        // under the one before.
         if (guild == null) return;
+        if (InvasionNoticeShown) topHudBottomY = HudKit.Px(WorldPanel.NoticeTop + 33f);
+        string hint = AdventurerMode && !HudCoveredByPanel ? PlayerHint() : null;
+        float hintY = InvasionNoticeShown ? topHudBottomY + HudKit.Px(6f) : HudKit.Px(HudMargin), hintLeft = 0f;
+        if (hint != null) hintLeft = (Screen.width - HudKit.ActionWidth(null, hint)) * 0.5f;
         if (!HudCoveredByPanel && !showLog)
         {
-            float y = DrawClock();
+            var clock = DrawClock();
+            float y = clock.yMax;
+            if (StreamBoxShown) y = StreamBox.yMax;
+            if (hint != null && hintLeft < clock.xMax + HudKit.Px(8f)) // big letters or a narrow window: the hint takes the line under it
+            {
+                hintY = Mathf.Max(hintY, y + HudKit.Px(8f));
+                y = hintY + HudKit.Px(33f);
+            }
             if (!building && !(showOuting || showReports || showWall || showTown)) DrawNeeds(y + HudKit.Px(13f));
         }
         DrawPurse();
         DrawMilestone();
-        if (AdventurerMode && PlayerHint() is string hint && !HudCoveredByPanel)
-            topHudBottomY = HudKit.Action(Screen.width * 0.5f, HudKit.Px(HudMargin), null, hint, HudKit.Gold);
+        if (hint != null) topHudBottomY = HudKit.Action(Screen.width * 0.5f, hintY, null, hint, HudKit.Gold);
         DrawPlayerInviteBox();
         if (!HudCoveredByPanel) HudKit.DrawLevelUp(HudKit.LevelUpShown ? PlayerFace() : null, guild.PlayerLook?.Name);
     }
 
-    float DrawClock()
+    public bool InvasionNoticeShown => guild != null && guild.OverflowActive && OpenedPanel == Panel.None && !CraftingMinigameHud.IsOpen && (!HudCoveredByPanel || CounterModeActive);
+
+    Rect DrawClock()
     {
         string date = Loc.IsEnglish
             ? $"{DisplayText.Weekday(guild.Weekday)}, {DisplayText.DateIn(guild.DayOfMonth, guild.Season)}"
@@ -57,7 +71,7 @@ public partial class GuildBootstrap
         string sky = guild.IsBloodMoon ? Loc.T("Luna de Sangre", "Blood Moon")
             : guild.Weather is Weather.Rain or Weather.Storm ? DisplayText.Of(guild.Weather) : null;
         string hour = Clock(guild.Hour);
-        float h = HudKit.Px(46f), icon = HudKit.Px(22f), pad = HudKit.Px(14f);
+        float h = HudKit.Px(ClockHeight), icon = HudKit.Px(22f), pad = HudKit.Px(14f);
         float hourW = HudKit.Measure(hour, 25f, true).x;
         float textW = Mathf.Max(HudKit.Measure(date, 13.5f).x, sky != null ? HudKit.Measure(sky, 12.5f).x : 0f);
         var r = new Rect(HudKit.Px(HudMargin + 6f), HudKit.Px(HudMargin), pad * 2f + icon + hourW + textW + HudKit.Px(22f), h);
@@ -74,7 +88,7 @@ public partial class GuildBootstrap
             HudKit.Text(new Rect(x, r.y + HudKit.Px(5f), textW, h * 0.45f), date, 13.5f, HudKit.White);
             HudKit.Text(new Rect(x, r.y + h * 0.48f, textW, h * 0.42f), sky, 12.5f, guild.IsBloodMoon ? HudKit.Danger : HudKit.Dim);
         }
-        return r.yMax;
+        return r;
     }
 
     // ---- Who needs the player ----
@@ -230,6 +244,7 @@ public partial class GuildBootstrap
     void DrawActionHint()
     {
         if (showInventoryMenu || showBossMenu || showStorageMenu || showShowcaseMenu || openShop != null || showContractsMenu) return; // those keys wait
+        if (quickUse.Active) return; // its bar takes this place, and the hands are busy
         if (LookingAtMessOrPet || !ActionTarget(out string title, actionRows)) return;
         if (Event.current.type != EventType.Repaint) return;
         float cx = Screen.width * 0.5f, y = Screen.height * 0.5f + HudKit.Px(52f);
@@ -245,7 +260,8 @@ public partial class GuildBootstrap
     // ---- Hunger and thirst: only when they run low ----
 
     // Rings to the left of the item slots, the food's boon over them.
-    public static void DrawNeedDials(SurvivalSnapshot surv, float right, float bottom)
+    // dishAbove: the line of the last dish goes over the dials, where there is something at their left.
+    public static void DrawNeedDials(SurvivalSnapshot surv, float right, float bottom, bool dishAbove = false)
     {
         if (Event.current.type != EventType.Repaint) return;
         float size = HudKit.Px(42f), x = right;
@@ -265,6 +281,7 @@ public partial class GuildBootstrap
         if (surv.Buff == FoodBuffKind.None) return;
         var spec = SurvivalRules.SpecOf(surv.Buff);
         float w = HudKit.Px(220f);
+        if (dishAbove) (x, bottom) = (right, bottom - size - HudKit.Px(18f));
         HudKit.Text(new Rect(x - w, bottom - HudKit.Px(26f), w, HudKit.Px(20f)), $"{(Loc.IsEnglish ? spec.DisplayNameEn : spec.DisplayNameEs)} · {surv.BuffRemainingSeconds:0} s", 13f, HudKit.Good,
             anchor: TextAnchor.MiddleRight, outline: true);
     }

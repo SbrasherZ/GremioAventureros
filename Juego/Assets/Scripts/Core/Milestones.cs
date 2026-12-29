@@ -78,7 +78,7 @@ namespace AdventurersGuild.Core
             return Kind switch
             {
                 MilestoneKind.RankUp => english ? $"{who} passed the Registry's exam" : $"{who} {(many ? "aprobaron" : "aprobó")} el examen del Registro",
-                MilestoneKind.ExamReady => english ? $"{who} can take the exam to leave rank {Rank}" : $"{who} ya puede dar el examen para dejar el rango {Rank}",
+                MilestoneKind.ExamReady => english ? $"{who} is at the top of rank {Rank}. The exam is taken in a group" : $"{who} llegó al tope del rango {Rank}. El examen se da en grupo",
                 MilestoneKind.Find => english ? $"{who} came back with {Thing}" : $"{who} volvió con {Thing}",
                 MilestoneKind.Couple => english ? $"{who} are together" : $"{who} son pareja desde hoy",
                 MilestoneKind.FirstVictory => english ? $"{who} is an adventurer now, for real" : $"{who} ya puede contarlo en la taberna",

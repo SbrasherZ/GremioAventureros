@@ -213,6 +213,15 @@ public partial class GuildBootstrap
         }
     }
 
+    // Only the houses open to walk into have an inside.
+    public bool IsInTownHouse(Vector3 p)
+    {
+        if (openHouses.Count == 0 || !HasTerritory()) return false;
+        foreach (var h in openHouses)
+            if (houses.TryGetValue(h, out var entry) && entry.house && IsBossInsideHouse(h, entry.house.transform, p)) return true;
+        return false;
+    }
+
     bool IsBossInsideHouse(Home h, Transform houseTf, Vector3 bossWorld)
     {
         var plot = territory.PlotByPlanId(h.Plot);
@@ -762,6 +771,7 @@ public partial class GuildBootstrap
             Log(resale != null
                 ? $"{a.ShownName} compró la casa en reventa de la parcela {req.PlotId + 1} ({DisplayText.Of(plot.District)}) por {Currency.Format(price)}"
                 : $"{a.ShownName} compró la parcela {req.PlotId + 1} ({DisplayText.Of(plot.District)}) por {Currency.Format(price)}", LogTab.Town, a);
+            CardForFinishedHome(resale);
             RefreshTown();
             Save();
         }
@@ -1563,7 +1573,7 @@ public partial class GuildBootstrap
                 continue;
             }
             Log($"Obra terminada: {StageName(h.Stage)} de {h.Owner.ShownName} (parcela {h.Plot + 1}{DistrictSuffix(h.Plot)})", LogTab.Town, h.Owner);
-            if (h.Stage == HomeStage.Cottage && !h.IsShop) milestones.Add(new Milestone(MilestoneKind.House, new[] { h.Owner }));
+            if (h.Stage == HomeStage.Cottage) CardForFinishedHome(h); // later stages are improvements
             TellViewer(h.Owner, $"tu obra terminó: {StageName(h.Stage)} en la parcela {h.Plot + 1}{DistrictSuffix(h.Plot)}");
         }
         guild.BuiltPending.Clear();

@@ -789,7 +789,9 @@ public partial class GuildBootstrap
             if (guild.PlayerAdventurer != null) guild.PlayerAdventurer.Blessed = false;
             ReturnMissionToBoard(mission);
             AdvanceOutingTime(ret.ElapsedSeconds, mission);
-            guild.ClaimOutingDead(mission, fallen); // a settled outing does this inside SettleOuting
+            var lost = new Outcome { Result = MissionResult.Partial }; // neither won nor lost: the contract is still there
+            lost.Dead.AddRange(guild.ClaimOutingDead(mission, fallen)); // a settled outing does this inside SettleOuting
+            if (lost.Dead.Count > 0) Paper.Hear(new MissionReport { Mission = mission, Party = lost.Dead, Outcome = lost });
             Log($"Salida en persona · {mission.Name} · abandonada (el contrato vuelve al tablón; se pierde el botín que no entró en la mochila)");
             returnTitle = Loc.IsEnglish ? $"OUTING ABANDONED · [{mission.Rank}] {mission.Name}" : $"SALIDA ABANDONADA · [{mission.Rank}] {mission.Name}";
             if (guild.PlayerAdventurer is Adventurer abandonedPlayer && playerKillExperience > 0)
@@ -1008,6 +1010,7 @@ public partial class GuildBootstrap
             }
         }
 
+        TellOuting(mission, outcome, partyOut, levelBefore);
         BuryOutingDead(dead, mission);
         if (guild.Rank > guildRankBefore) Promote();
         OpenReturnSummary();
@@ -1207,6 +1210,7 @@ public partial class GuildBootstrap
             returnHaulLines.Add(Loc.IsEnglish ? $"Coin found: {Currency.Format(lootCopper)} ({to})" : $"Monedas encontradas: {Currency.Format(lootCopper)} ({to})");
         }
 
+        TellOuting(mission, outcome, partyOut, levelBefore);
         BuryOutingDead(dead, mission);
         if (guild.Rank > guildRankBefore) Promote();
         OpenReturnSummary();
