@@ -1397,7 +1397,7 @@ public sealed partial class ArenaPlayer : MonoBehaviour
         killedInBlow = false;
         try
         {
-            if (target.Shoved(WithStats(CombatRules.ShieldBash(Loadout)).Times(Passives.ConsumeShieldEdge(now)), knock, transform.position))
+            if (target.Shoved(WithStats(CombatRules.ShieldBash(Loadout)).Times(Passives.ConsumeShieldEdge(now)), knock, transform.position, withWeapon: false))
             {
                 EndStealth();
                 CombatAlert.RecordCombat(now);
@@ -2025,7 +2025,7 @@ public sealed partial class ArenaPlayer : MonoBehaviour
                 var knock = CombatRules.ForcedKnock(forcedPush, e.Spec.Weight);
                 LastShove = knock.Result;
                 moved = knock.Result != ShoveResult.Held;
-                hit = e.Shoved(blow, knock, from);
+                hit = e.Shoved(blow, knock, from, withWeapon: true);
             }
             else if (pushPower > 0)
             {
@@ -2033,7 +2033,7 @@ public sealed partial class ArenaPlayer : MonoBehaviour
                 var knock = CombatRules.KnockOf(ratio, HeavyArc.Thrust, e.Spec.Weight);
                 LastShove = knock.Result;
                 moved = knock.Result != ShoveResult.Held;
-                hit = e.Shoved(blow, knock, from);
+                hit = e.Shoved(blow, knock, from, withWeapon: true);
             }
             else hit = e.TakeBlow(blow, from, projectile, arc: releasedArc);
             if (!hit) return 0; // dodged, parried, shield-blocked or not its fight
