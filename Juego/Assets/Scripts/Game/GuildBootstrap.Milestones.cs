@@ -69,7 +69,7 @@ public partial class GuildBootstrap
         slide = 1f - (1f - slide) * (1f - slide);
         Color line = m.Kind == MilestoneKind.Find ? WeaponModel.RarityColor[(int)m.Rarity] : m.Kind == MilestoneKind.Couple ? new Color(1f, 0.55f, 0.68f) : HudKit.Gold;
         float w = HudKit.Px(MilestoneWidth), h = HudKit.Px(MilestoneHeight), face = h - HudKit.Px(12f);
-        var r = new Rect(Screen.width - (w + HudKit.Px(HudMargin + 6f)) * slide, HudKit.Px(MilestoneTop), w, h);
+        var r = new Rect(Screen.width - (w + HudKit.Px(HudMargin + 6f)) * slide, Mathf.Max(HudKit.Px(MilestoneTop), messengerBottom + HudKit.Px(8f)), w, h);
         Color prev = GUI.color;
         GUI.color = new Color(1f, 1f, 1f, slide * prev.a);
         HudKit.Glass(r, line);

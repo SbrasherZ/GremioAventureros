@@ -3270,6 +3270,7 @@ public partial class GuildBootstrap : MonoBehaviour
         }
         if (showPause) GUI.depth = PauseGuiDepth;
         EnsureHudStyles();
+        topHudBottomY = TopHudMargin;
         if (!TutorialDialogueVisible)
         {
             DrawBubbles();
@@ -3307,7 +3308,7 @@ public partial class GuildBootstrap : MonoBehaviour
         {
             float bw = Mathf.Min(Mathf.Round(BannerBaseWidth * s), Screen.width - 24f);
             float bh = Mathf.Min(Mathf.Max(Mathf.Round(BannerMinHeight * s), bannerStyle.CalcHeight(new GUIContent(banner), bw) + bannerStyle.padding.vertical), Screen.height * 0.35f);
-            float by = Mathf.Clamp(Mathf.Round(BannerTopMargin * s), 8f, Mathf.Max(8f, Screen.height - bh - 8f));
+            float by = Mathf.Clamp(Mathf.Max(Mathf.Round(BannerTopMargin * s), topHudBottomY + Mathf.Round(NoticeGapBelowHud * s)), 8f, Mathf.Max(8f, Screen.height - bh - 8f));
             GUI.Label(new Rect((Screen.width - bw) * 0.5f, by, bw, bh), banner, bannerStyle);
         }
         if (FloatingNote != null)

@@ -108,8 +108,11 @@ public partial class GuildBootstrap
     // so it never lies on top of another paper (author, 2026-12-03).
     bool MessengerLetterHidden => showMainMenu || showCreator || showKingdomMenu || OtherGuildMenuOpen;
 
+    float messengerBottom; // where the letter on the screen ends (GUI pixels); 0 without one
+
     void DrawMessengerLetter()
     {
+        messengerBottom = 0f;
         if (currentLetter == null || currentLetterLeft <= 0f)
         {
             currentLetter = messengerLetters.Count > 0 ? messengerLetters.Dequeue() : (MessengerLetter?)null;
@@ -126,6 +129,7 @@ public partial class GuildBootstrap
         float h = UiTheme.NoteBox.padding.vertical + Mathf.Max(crest, contractsPosterTitleStyle.CalcHeight(new GUIContent(letter.Title), textW)
             + contractsRowStyle.CalcHeight(new GUIContent(letter.Text), textW) + Mathf.Round(4f * s));
         var area = new Rect(Screen.width - w - Mathf.Round(16f * s), Mathf.Round(MessengerLetterTop * s), w, h);
+        messengerBottom = area.yMax;
         GUILayout.BeginArea(area, UiTheme.NoteBox);
         GUILayout.BeginHorizontal();
         if (letter.Seal != null) GUILayout.Label(CrestArt.Shield(letter.Seal, SheetCrestPixels), GUILayout.Width(crest), GUILayout.Height(crest));

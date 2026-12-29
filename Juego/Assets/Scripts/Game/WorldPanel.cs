@@ -8,11 +8,13 @@ public sealed class WorldPanel : GuildPanel
     const float Width = 780f, Height = 470f;
     static float P(float v) => HudKit.Px(v);
 
+    public const float NoticeTop = 10f;
+
     public override void DrawAlways()
     {
-        if (!guild.OverflowActive || hall.OpenedPanel != GuildBootstrap.Panel.None || CraftingMinigameHud.IsOpen) return;
+        if (!hall.InvasionNoticeShown) return;
         float beat = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 4f);
-        HudKit.Action(Screen.width * 0.5f, P(10f), "F3", Loc.T("¡Invasión a las puertas! Defiende el pueblo", "Invasion at the gate! Defend the town"), Color.Lerp(HudKit.Danger, Color.white, beat * 0.5f));
+        HudKit.Action(Screen.width * 0.5f, P(NoticeTop), "F3", Loc.T("¡Invasión a las puertas! Defiende el pueblo", "Invasion at the gate! Defend the town"), Color.Lerp(HudKit.Danger, Color.white, beat * 0.5f));
     }
 
     public override void Draw()

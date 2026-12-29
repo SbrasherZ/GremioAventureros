@@ -323,12 +323,12 @@ public sealed partial class ArenaBootstrap
         if (Party.Length > 0 && !BuildPanelOpen) PartyHud();
         if (banner != null && Time.unscaledTime < bannerUntil) DrawBanner(w, h, s);
 
-        DrawControlsAndHints(w, h, s, topRightBottom);
+        topRightBottom = DrawControlsAndHints(w, h, s, topRightBottom);
+        topRightBottom = DrawLootFeed(w, s, topRightBottom);
         DrawStyleComboHud(w, h, s, topRightBottom);
         DrawWeaponActivePill(w, h, s);
         DrawArenaSurvivalBars(w, h, s);
         DrawDungeonExitBanner(w, h, s);
-        DrawLootFeed(w, s, topRightBottom);
         if (BuildPanelOpen) BuildPanel(w, h);
         DrawOutingPause(w, h, s);
         if (InForestOuting && ForestOutcome != null) DrawForestResultPanel(w, h, s);
@@ -350,11 +350,11 @@ public sealed partial class ArenaBootstrap
     string HaulLine(string weaponsText) =>
         $"{Loc.T("Botín", "Loot")}: {Currency.Format(OutingHaul.Copper)} · {OutingHaul.TotalResourceUnits} {Loc.T("recursos", "resources")}{weaponsText}";
 
-    // One line below the E prompt's place, so both can show at the campfire.
+    // One line below the E prompt's place, so both can show at the campfire. What is being eaten or drunk shows there too.
     void DrawDownedPrompt(float w, float h, float s)
     {
-        if (CanExplore && DownedPrompt() is string prompt)
-            DrawInteractPrompt(w, h + Mathf.Round(52f * s), s, prompt);
+        if (CanExplore && Player && !Player.Consumable.Active && DownedPrompt() is string prompt)
+            DrawInteractPrompt(w, h + Mathf.Round(76f * s), s, prompt); // the line is centred: half of this
     }
 
     static string PickUpTorchPrompt => Loc.T("Pulsa E para recoger la antorcha", "Press E to pick up the torch");
@@ -373,15 +373,16 @@ public sealed partial class ArenaBootstrap
         return r.yMax;
     }
 
-    void DrawLootFeed(float w, float s, float topRightBottom)
+    // Returns where its last card ends.
+    float DrawLootFeed(float w, float s, float topRightBottom)
     {
-        if (lootFeed.Count == 0) return;
+        if (lootFeed.Count == 0) return topRightBottom;
         float now = Time.unscaledTime;
         float totalLife = LootFeedHoldSeconds + LootFeedFadeSeconds;
         for (int i = lootFeed.Count - 1; i >= 0; i--)
             if (now - lootFeed[i].CreatedAt >= totalLife)
                 lootFeed.RemoveAt(i);
-        if (lootFeed.Count == 0) return;
+        if (lootFeed.Count == 0) return topRightBottom;
 
         float margin = Mathf.Round(12f * s);
         float cardW = Mathf.Round(290f * s);
@@ -400,16 +401,18 @@ public sealed partial class ArenaBootstrap
                 ? 1f
                 : Mathf.Clamp01(1f - (age - LootFeedHoldSeconds) / LootFeedFadeSeconds);
 
-            var rect = new Rect(x, y, cardW, cardH);
+            float tx = x + HudKit.Px(16f), tw = cardW - HudKit.Px(28f);
+            float line = cardH * 0.5f, bodyH = Mathf.Max(line, HudKit.Height(e.Body, 14.5f, tw)); // a long list takes as many lines as it needs
+            var rect = new Rect(x, y, cardW, cardH + bodyH - line);
             HudKit.Glass(rect, e.Empty ? HudKit.Dim : HudKit.Gold, alpha);
-            float tx = rect.x + HudKit.Px(16f), tw = rect.width - HudKit.Px(28f);
             Color head = e.Empty ? HudKit.Dim : HudKit.Pale;
-            HudKit.Text(new Rect(tx, rect.y + HudKit.Px(2f), tw, rect.height * 0.45f), e.Header, 12.5f, new Color(head.r, head.g, head.b, alpha));
-            HudKit.Text(new Rect(tx, rect.y + rect.height * 0.44f, tw, rect.height * 0.5f), e.Body, 14.5f, new Color(1f, 1f, 1f, alpha));
-            y += cardH + gap;
+            HudKit.Text(new Rect(tx, rect.y + HudKit.Px(2f), tw, cardH * 0.45f), e.Header, 12.5f, new Color(head.r, head.g, head.b, alpha));
+            HudKit.Text(new Rect(tx, rect.y + cardH * 0.44f, tw, bodyH), e.Body, 14.5f, new Color(1f, 1f, 1f, alpha), wrap: true);
+            y += rect.height + gap;
         }
         GUI.contentColor = prevContent;
         GUI.color = prev;
+        return y - gap;
     }
 
     void DrawStyleComboHud(float w, float h, float s, float topRightBottom)
@@ -465,7 +468,7 @@ public sealed partial class ArenaBootstrap
     {
         if (!Player || BossGuild == null) return;
         var bar = QuickBarHud.Bounds(true);
-        GuildBootstrap.DrawNeedDials(Player.CurrentSurvival(), bar.xMax + HudKit.Px(120f), bar.yMax);
+        GuildBootstrap.DrawNeedDials(Player.CurrentSurvival(), bar.xMax + HudKit.Px(120f), bar.yMax, dishAbove: true);
     }
 
     void DrawDungeonExitBanner(float w, float h, float s)
@@ -488,18 +491,20 @@ public sealed partial class ArenaBootstrap
         GUI.matrix = before;
     }
 
-    void DrawControlsAndHints(float w, float h, float s, float topRightBottom = 0f)
+    // Returns where the last line of the top right corner ends.
+    float DrawControlsAndHints(float w, float h, float s, float topRightBottom = 0f)
     {
         float margin = Mathf.Round(10f * s);
         float topY = Mathf.Max(Mathf.Round(42f * s), topRightBottom + Mathf.Round(6f * s));
         if (Cave != null && (!InForestOuting || ForestIsNight || InCrypt)) // the rest of the keys are in the H panel
         {
             float secs = PlayerTorchRemainingSeconds;
-            topY = DrawTopRightLine(HasActiveTorchInHand
+            topRightBottom = DrawTopRightLine(HasActiveTorchInHand
                 ? Loc.T(
                     $"Antorcha {Mathf.FloorToInt(secs / 60f)}:{Mathf.FloorToInt(secs % 60f):00} · T {(PlayerTorchLit ? "apagar" : "encender")} · G lanzar",
                     $"Torch {Mathf.FloorToInt(secs / 60f)}:{Mathf.FloorToInt(secs % 60f):00} · T {(PlayerTorchLit ? "put out" : "light")} · G throw")
-                : Loc.T("T antorcha", "T torch"), w, s, Mathf.Max(HudKit.Px(10f), topRightBottom)) + Mathf.Round(6f * s);
+                : Loc.T("T antorcha", "T torch"), w, s, Mathf.Max(HudKit.Px(10f), topRightBottom));
+            topY = topRightBottom + Mathf.Round(6f * s);
         }
         // Remembered for next frame's enemy tags: they draw before this HUD and would peek out from under it.
         topRightHudRect = new Rect(w * TopRightHudLeftShare, 0f, w * (1f - TopRightHudLeftShare), topY);
@@ -532,17 +537,23 @@ public sealed partial class ArenaBootstrap
             string ctrlSub = PracticeArena ? Loc.T("ARENA DE COMBATE (prototipo)", "COMBAT ARENA (prototype)") : "";
             float titleH = UiTheme.WindowTitle.CalcHeight(new GUIContent(ctrlTitle), innerW);
             float subH = UiTheme.WindowSmall.CalcHeight(new GUIContent(ctrlSub), innerW);
-            float b1H = UiTheme.WindowSmall.CalcHeight(new GUIContent(body1), innerW);
-            float b2H = UiTheme.WindowSmall.CalcHeight(new GUIContent(body2), innerW);
-            float panelH = Mathf.Min(h - topY - Mathf.Round(36f * s), titleH + subH + b1H + b2H + UiTheme.Window.padding.vertical + Mathf.Round(20f * s));
+            float around = titleH + subH + UiTheme.Window.padding.vertical + Mathf.Round(20f * s);
+            // What does not fit in the height of the screen goes on in another column.
+            int fits = Mathf.Max(1, Mathf.FloorToInt((w - margin * 2f - UiTheme.Window.padding.horizontal) / innerW));
+            var columns = TextColumns.Split(body1 + "\n" + body2, h - topY - Mathf.Round(36f * s) - around, fits, t => UiTheme.WindowSmall.CalcHeight(new GUIContent(t), innerW));
+            float bodyH = 0f;
+            foreach (string column in columns) bodyH = Mathf.Max(bodyH, UiTheme.WindowSmall.CalcHeight(new GUIContent(column), innerW));
+            panelW = innerW * columns.Count + UiTheme.Window.padding.horizontal;
 
-            var panelRect = new Rect(w - panelW - margin, topY, panelW, panelH);
-            GUILayout.BeginArea(panelRect, UiTheme.Window);
-            GUILayout.Label(ctrlTitle, UiTheme.WindowTitle);
-            if (ctrlSub != "") GUILayout.Label(ctrlSub, UiTheme.WindowSmall);
-            GUILayout.Label(body1, UiTheme.WindowSmall);
-            GUILayout.Label(body2, UiTheme.WindowSmall);
-            GUILayout.EndArea();
+            var panelRect = new Rect(w - panelW - margin, topY, panelW, Mathf.Min(h - topY - margin, around + bodyH));
+            GUI.Box(panelRect, GUIContent.none, UiTheme.Window);
+            float px = panelRect.x + UiTheme.Window.padding.left, py = panelRect.y + UiTheme.Window.padding.top;
+            GUI.Label(new Rect(px, py, innerW, titleH), ctrlTitle, UiTheme.WindowTitle);
+            py += titleH;
+            if (ctrlSub != "") GUI.Label(new Rect(px, py, innerW, subH), ctrlSub, UiTheme.WindowSmall);
+            py += subH;
+            for (int i = 0; i < columns.Count; i++)
+                GUI.Label(new Rect(px + innerW * i, py, innerW, bodyH), columns[i], UiTheme.WindowSmall);
         }
 
         // Small "H: controles" key hint at bottom right.
@@ -550,6 +561,7 @@ public sealed partial class ArenaBootstrap
         float hx = w - HudKit.Px(50f) - HudKit.Measure(help, 13f).x;
         hx = HudKit.Key(hx, h - HudKit.Px(26f), "H", secondary: true);
         HudKit.Text(new Rect(hx, h - HudKit.Px(37f), w - hx, HudKit.Px(22f)), help, 13f, HudKit.White, outline: true);
+        return topRightBottom;
     }
 
     void DrawFloatingNumbers(float h, float s)
@@ -586,6 +598,10 @@ public sealed partial class ArenaBootstrap
         var l = Player.Loadout;
         float face = HudKit.Px(74f), left = HudKit.Px(16f), bottom = h - HudKit.Px(16f);
         float hpW = HudKit.Px(212f), barW = HudKit.Px(166f), hpH = HudKit.Px(17f), barH = HudKit.Px(9f), gap = HudKit.Px(8f);
+
+        // Big letters, a low window or a quiver: with no room beside the skills, the frame goes over them.
+        float reach = left + face + HudKit.Px(18f) + hpW + (Player.Quiver != null ? HudKit.Px(130f) : 0f);
+        if (reach > (SkillsAvailable ? QuickBarHud.SkillsLeft : QuickBarHud.Bounds(true).x)) bottom = QuickBarHud.Bounds(true).y - HudKit.Px(36f);
 
         // Bars from the bottom up: what the class spends, then stamina, then life.
         var rows = resourceRows;
