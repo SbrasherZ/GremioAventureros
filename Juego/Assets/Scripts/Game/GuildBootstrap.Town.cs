@@ -1548,6 +1548,7 @@ public partial class GuildBootstrap
                 continue;
             }
             Log($"Obra terminada: {StageName(h.Stage)} de {h.Owner.ShownName} (parcela {h.Plot + 1}{DistrictSuffix(h.Plot)})", LogTab.Town, h.Owner);
+            if (h.Stage == HomeStage.Cottage && !h.IsShop) milestones.Add(new Milestone(MilestoneKind.House, new[] { h.Owner }));
             TellViewer(h.Owner, $"tu obra terminó: {StageName(h.Stage)} en la parcela {h.Plot + 1}{DistrictSuffix(h.Plot)}");
         }
         guild.BuiltPending.Clear();
